@@ -96,7 +96,7 @@ not to the lip.
 - **The grab** is taken at once and let go a third of a second before the wall
   (sooner in a hop). In it he is a ball: hips down on the deck, knees folded
   past two radians, the board brought up to him. The grabs are the four of his
-  that fold up small (Indy, Mute, Nose, Tail), a session's first the Indy and
+  that fold up small (Indy, Mute, Nose, Tail), a take's first the Indy and
   never the same twice running. A hop of under half a second gets part of a
   grab; under a fifth, the crouch alone.
 - **For the wall**: letting go of the board he opens out of the ball only as
@@ -120,11 +120,12 @@ in), so it is as quick as his other grabs and no quicker.
 
 **One transfer in three goes over forwards as well** (`spineTransferFlips`),
 given 0.62 s or more of flight to the far wall: of the transfers with that
-flight, the first of a session, then its fifth and its eighth, one of every
+flight, the first of a take, then its fifth and its eighth, one of every
 three, chosen by the transfer's number among them so that a replay draws the
-same one. A hop too short for it is not counted (`Player.spineFlipsFor`).
+same one (a take starts at a level load or a restart, and its count starts
+again with it: `TAKE_START_FIELDS` in `src/player.ts`). A hop too short for it is not counted (`Player.spineFlipsFor`).
 Timed to the real touchdown, Side Pipe Lab's cascade hop has just enough
-flight when it is made at the lip, so a fresh session's first transfer there
+flight when it is made at the lip, so a take's first transfer there
 goes over; made late, by hand, it has not and never does.
 The transfer is already half a turn forwards about its own axis; the flip is
 whole turns more in the same sense (one in most flights, two from about a

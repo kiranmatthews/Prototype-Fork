@@ -13,7 +13,7 @@
 //     a second before the wall, for as much of a grab as the flight has room
 //     for; his legs go out as it is let go and the stretch of that is given
 //     up again by the landing; the grabs are the four that fold up small, a
-//     session's first the Indy and never the same one twice running;
+//     take's first the Indy and never the same one twice running;
 //   · VERT AIR: with nothing asked of him the rider's head, chest and arms hang
 //     back down the wall on the way up and trail up it on the way down, his
 //     knees tuck at the top and reach coming down, no quarter second of the
@@ -98,7 +98,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   assert.ok(Math.abs(spineTransferTurn(0.5) - 0.5) < 1e-12 && spineTransferTurn(-1) === 0 && spineTransferTurn(2) === 1, 'the turn is half made at half its clock');
   {
     const run = Array.from({ length: 240 }, (_, k) => spineTransferGrab(k + 1));
-    assert.equal(run[0], 'indy', 'a session\'s first transfer is in the Indy');
+    assert.equal(run[0], 'indy', 'a take\'s first transfer is in the Indy');
     assert.ok(run.every(grab => SPINE_TRANSFER_GRABS.includes(grab)), 'every transfer is in one of the grabs that fold up small');
     assert.ok(run.every((grab, k) => !k || grab !== run[k - 1]), 'and never in the same one twice running');
     assert.ok(SPINE_TRANSFER_GRABS.every(grab => run.filter(g => g === grab).length >= 40), 'each of them comes round about as often as the others');
@@ -184,9 +184,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   const node = name => p.riderG.getObjectByName(name);
   const where = name => node(name).getWorldPosition(new THREE.Vector3());
   const UP = new THREE.Vector3(0, 1, 0);
-  /** Step the real simulation as the game does: decide, step (the step draws the pose itself, once), observe. */
-  const drive = (opts, seconds, each) => {
+  /** Step the real simulation as the game does: decide, step (the step draws the pose itself, once), observe.
+   * `ready` runs once the run has begun: a new run is a new take, and starts what the take counts over. */
+  const drive = (opts, seconds, each, ready = () => {}) => {
     const run = bot.start(opts);
+    ready();
     for (let k = 0; k < seconds * 60; k++) {
       const pad = run.decide(), input = Object.assign(makeInput({ moveX: pad.moveX, moveY: pad.moveY }), pad);
       p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep); p.stepDropInPresentation();
@@ -297,8 +299,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
 
   // The cascade's two transfers.
   {
-    // (as the second and third of a session's with the flight for a flip: neither goes over. That one is test-spine-transfer-flip's.)
-    p.spineFlipChances = 1;
+    // (as the second and third of a take's with the flight for a flip: neither goes over. That one is test-spine-transfer-flip's.
+    // The take is put there once the run has begun, since a new run starts its count over.)
     const frames = [], after = [[], []], popped = [pace(), pace()], paid = [], redraws = [[], []];
     let worstSole = 0, evenStep = 0, wasNormal = null, turns = 0, wasTurning = false, sinceLanding = -1, letGoFor = 0;
     const score = p.score.bind(p);
@@ -334,7 +336,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       letGoFor = d.grabDrawn === 0 && d.elapsed > 0.5 * d.flight ? letGoFor + 1 : 0;
       if ((lastHeld && !redraws[turns - 1].length) || letGoFor === 4) { redraws[turns - 1].push({ held: d.grabDrawn, ...redrawnAsSeen(input) }); popped[turns - 1].skip(); }
       return true;
-    });
+    }, () => { p.spineFlipChances = 1; });
     p.score = score;
     const each = [1, 2].map(turn => frames.filter(f => f.turn === turn));
     if (process.env.VERT_AIR_TRACE) console.log('TRACE transfers', JSON.stringify({ turns, worstSole, evenStep, paid, redraws, pops: popped.map(turn => turn.worst),
@@ -381,9 +383,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     }
   }
 
-  // The cascade's transfers once more, for the soles alone, and between the frames too: each frame of a
-  // turn is also drawn at seven instants on the way to the next (the transfer's own clock moved on by an
-  // eighth of a step, and nothing else). The feet are planted, so against the deck a sole does not turn,
+  // The cascade's transfers once more in the same take (back on its deck the way a death puts him back, so
+  // they are its fourth and fifth, and the long one goes over), for the soles alone, and between the frames
+  // too: each frame of a turn is also drawn at seven instants on the way to the next (the transfer's own
+  // clock moved on by an eighth of a step, and nothing else). The feet are planted, so against the deck a sole does not turn,
   // and it stays on it. Under his proportions a knee's world matrix is sheared: an ankle set against a
   // rotation read back out of one sat on either of two attitudes some ten degrees apart, chosen by a
   // branch of the conversion and changing from one instant to the next, and where neither would hold the
@@ -395,9 +398,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       const e = new THREE.Matrix4().copy(p.boardG.matrixWorld).invert().multiply(node(`ankle-${side}`).matrixWorld).elements;
       return [0, 4, 8].map(i => new THREE.Vector3(e[i], e[i + 1], e[i + 2]).normalize()); });
     const drawAt = (elapsed, input) => { p.spinePoseElapsed = elapsed; p.updateSurfaceAlignment(0); p.syncVisual(input, 0); p.group.updateMatrixWorld(true); };
-    drive({ from: [C1.westLip - 3, C1.westLipY + 0.15] }, 12, (k, input) => {
+    let flips = 0;
+    drive({ from: [C1.westLip - 3, C1.westLipY + 0.15], again: true }, 12, (k, input) => {
       const turning = p.spinePoseDuration > 0 && p.vertAir && !p.grounded;
-      if (turning && !wasTurning) turns++;
+      if (turning && !wasTurning) { turns++; flips += p.spinePoseFlips; }
       if (!turning && wasTurning && turns === 2) return false;
       wasTurning = turning;
       if (!turning) { last = null; return true; }
@@ -413,7 +417,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       return true;
     });
     if (process.env.VERT_AIR_TRACE) console.log('TRACE soles', JSON.stringify({ turns, instants, worstSole, worstTurn }));
-    assert.ok(turns === 2 && instants > 500, `reference: both transfers again, drawn at ${instants} instants`);
+    assert.ok(turns === 2 && instants > 500 && flips === 1, `reference: both transfers again, one of them going over (${flips}), drawn at ${instants} instants`);
     assert.ok(worstSole < 0.003, `at every one of them both soles are on the deck (worst ${(worstSole * 1000).toFixed(1)} mm)`);
     assert.ok(worstTurn < 0.02, `and against the deck neither sole jumps: the most one turns between two instants is ${worstTurn.toFixed(4)} rad ` +
       `(read back out of a sheared knee it flipped by 0.11)`);
@@ -428,7 +432,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
 // ---- the same transfers, drawn the way the game draws them ---------------------------------------
 // Everything above poses the rider with the native controller alone. The game also runs its authored
 // animation runtime, which stands his legs a little differently, and it was there that this was seen: in
-// the cascade's first transfer, as the first transfer of a session with Jump on the third step of the hang,
+// the cascade's first transfer, as the first transfer of a take with Jump on the third step of the hang,
 // one sole was 13.1 mm off the deck for a single frame, at 0.72 of the turn, with a millimetre either side.
 // The knee's sheared world matrix sat on a branch of the matrix-to-quaternion conversion there; the ankle,
 // set against whichever rotation came back out of it, took one of two attitudes on each refinement step,
@@ -459,7 +463,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   if (process.env.VERT_AIR_TRACE) console.log('TRACE authored', JSON.stringify({ turns, frames: [1, 2].map(t => frames.filter(f => f.turn === t).length), worst,
     firstTransfer: first.map(f => +(f.sole * 1000).toFixed(2)) }));
   assert.ok(turns === 2 && first.length > 20 && first[0].variant === 1, `reference: the cascade's two transfers through the game's own animation runtime, ` +
-    `the first of them (${first.length} frames) the first transfer of the session`);
+    `the first of them (${first.length} frames) the first transfer of the take`);
   assert.ok(worst.sole < 0.003, `drawn the way the game draws them, both soles are within 3 mm of the deck on every frame of both transfers ` +
     `(worst ${(worst.sole * 1000).toFixed(2)} mm, on frame ${frames.filter(f => f.turn === worst.turn).indexOf(worst) + 1} of transfer ${worst.turn} at ${(worst.progress ?? 0).toFixed(2)} of the turn; ` +
     `set against a rotation read back out of the sheared knee: 13.13 mm on frame 22 of the first, at 0.72)`);

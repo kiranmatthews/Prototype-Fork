@@ -49,8 +49,9 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
   down it. He is never stood on the deck's edge, lifted onto it from just under it, or stopped under it
   on the way up.
 - `sideOn` on an east/west **zone** declares the stretch one line. On the board the heading stays on the
-  travel axis and the stick held against travel is the pull-back brake (which rolls to a stop and steps
-  off). Without it a reversal is a carve, and on a zero-depth plane a carve has nowhere to go: the board
+  travel axis and the stick held against travel is the pull-back brake: it stops the board, and held on
+  through the stop it turns him round where he stands, still on the board (a fresh press, or X, pushes
+  off; Circle takes him off it). Without it a reversal is a carve, and on a zero-depth plane a carve has nowhere to go: the board
   rubs the plane wall and keeps rolling. A rail caught there also ignores the direction that was held at
   the catch until it is released: left/right is the balance on every rail, and on a side-on line it is
   also the way you were travelling.
@@ -80,7 +81,7 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 | Riding | The heading is locked to the cross axis, and the stick never turns the board. Any held direction **carves** the walls for speed, and X held on a wall **pumps**. **The stick pressed against the travel brakes** (35 m/s², easing off near rest), and nothing carves or pumps while it does. Heading down a wall it takes at most 60% of the wall's pull, so the board still runs down. Heading up one, the swing turns round lower. On the floor the board stops, the held stick turns the rider round, and a fresh press or Jump pushes off. A direction held as the board turns round, or as it arrives on the pipe, is stale: it carves until it is let go or turned, so one held throughout carves every wall. Circle is still the brake. The swing reverses wherever it dies, low on the transition included. |
 | Reaching a lip | The ordinary coping launch: a vertical hang. |
 | **Tap Jump with the stick held out** over the lip during the hang | A pipe across the ridge takes priority for a **spine transfer**. Otherwise the board drifts out at `vertDrift` (4.5 m/s), even over open space or a death gap. Hold the direction until the board clears the lip or any raised landing. A deck or rail can guide the timing. The rider can miss, fall or land normally. |
-| Landing that pop-out | **On the board, like any other air**, rolling out at about 4.5 m/s, whatever the stick is doing. Leaving a pipe does not take the board away: he gets off it there the way he gets off it anywhere, by braking (the brake button, or the stick pulled back against the roll) or by letting it roll to a stop. A spine transfer and a rail keep it the same way. |
+| Landing that pop-out | **On the board, like any other air**, rolling out at about 4.5 m/s, whatever the stick is doing. Leaving a pipe does not take the board away: he gets off it there the way he gets off it anywhere, with the brake button (Circle), which stops the board and steps him off it. The stick pulled back against the roll stops the board too, but held on it turns him round on it, and a board let roll to a stop leaves him stood on it. A spine transfer and a rail keep it the same way. |
 | Hang, anything else | Drops back into the pipe: onto the curve where it left it, or, off a straight face, onto that face just under the lip. The stick alone does nothing, however long it is held. |
 | **Double-tap Jump** in the hang or during a transfer | **Abandon Ship** needs two fresh presses within 0.30 s, timed from press to press as in an ollie. The tap that transfers counts as the first. Hold the second for up to 0.4 s to charge. A slower tap keeps the board and can retry a missed exit. |
 | Airborne on the board in side view | **Up and down spin in opposite directions** on an ollie, grab or pipe hang. Up has the usual right spin and down has the usual left spin. Left and right remain available for travel and aiming an exit. |
@@ -159,7 +160,7 @@ expanded course was laid out with.
 | `trampoline`, `bounce` 19.56 | A landing from the air launches 5.63 m, or 11.13 m with Jump held at contact or a body slam (`amp` 1.4). | Both clear the 3 m wall. The high bounce reaches the upper perch. |
 | A ledge near that bounce | The perch sits 6.8 m above the net. | A normal bounce can now end in a ledge grab. |
 | Holding Jump | The spring launches at 27.384 m/s with Jump held. | Land on the west half of the net. Ease off Right over the near edge of the perch to land before the crate stack. |
-| `mover` on `y` (a lift) | a walker under a descending deck is collected onto it, unhurt | the first lift can rest flush in a 0.5 m recess over solid ground; over a drop let the deck dip 0.4 m under the bank, so boarding is a step down for over a second |
+| `mover` on `y` (a lift) | a walker under a descending deck is collected onto it, unhurt; pressed into the ledge a rising deck carries him to, he clambers it once its top is within 1.9 m of his feet (the box clamber every level has) | the first lift can rest flush in a 0.5 m recess over solid ground; over a drop let the deck dip 0.4 m under the bank, so boarding is a step down for over a second |
 | `mover` on `x` (a ferry), 5.9 m each way at 0.8 rad/s | within 0.45 m of a bank for 0.86 s in every 7.85 s | rest gap 0.1 m; a 0.25–0.5 m gap is walked over at a run |
 | `phasepad`, 4 s cycle, lit share 0.6 | lit 2.4 s, strobing through the last 0.9; two pads half a cycle apart overlap for 0.4 s | "when the pad under you starts to strobe, the one ahead has just lit" |
 | `crusher` | hangs 4.4 m up; passable while hanging and for the last half of its rise, about 1.6 s in each 3.2 | ≥ 6 m of fixed floor before the first; 5–6 m between two half a cycle apart |
@@ -168,14 +169,21 @@ expanded course was laid out with.
 | Whirler (`spinner`) | blades out 2.2 s, in 1.35 s | a plain floor ≥ 6 m short of it to wait on |
 | A stack of boxes in the lane | its cap drops into the lane when the base is spun; a second spin takes it, a hop onto it is a 2.9 m bounce | keep stacks ≥ 9 m back from a brink or a timed footing |
 
-## The wall yard (behind the start)
+## The wall yard (the start)
 
-Walk west from the start instead of east. Four quarters of the same 2.5 m curve stand on each other's
-decks, each with more straight wall above the curve than the last, and nothing else changes between them.
-Met on foot, what a runner does at the top of each is decided by the lip's height above the last place his
-feet hold (`docs/VERT_RUN_UP.md`): 1.25 m, he bounds over the lip; 2.6 m, he runs two steps up the wall and
-mantles out; 3.75 m, he leaps, catches the lip and hangs; 4.9 m, he leaps, comes up short, slides down the
-face and is rolled back onto his feet. Nothing in the yard is on the course.
+The run starts on top of it: the spawn is on the deck behind its highest coping, and the course goes on
+down it. Four quarters of the same 2.5 m curve stand on each other's decks, each with more straight wall
+above the curve than the last, and nothing else changes between them. Walked east from the spawn, he is on
+his board at the highest coping, waiting, and Jump drops him in. Let run, the board is flat out after one
+drop-in and airs the rest (a staircase of verts, above). The route bot brakes all the way down: on each
+wall the stick against the travel (the pipe brake, pressed a few frames after he is on the wall, since a
+direction held as he arrives on a pipe is a carve), on each deck Circle. It airs the two middle lips, waits
+on the lowest coping, drops in again and is stopped by Circle on the floor at the foot, on his feet there
+before the conveyor and the boxes riding it (4.5 s after the spawn, 1.1 m short of the belt, having flown
+the two lips at 21 and 19 m/s). Met on foot from below, what a runner does at the top of each
+wall is decided by the lip's height above the last place his feet hold (`docs/VERT_RUN_UP.md`): 1.25 m, he
+bounds over the lip; 2.6 m, he runs two steps up the wall and mantles out; 3.75 m, he leaps, catches the lip
+and hangs; 4.9 m, he leaps, comes up short, slides down the face and is rolled back onto his feet.
 
 They are not a kind of their own. They are plain `vertramp` quarters with `lipRise` and `deck`, standing
 in the course's side-on zone, so they are pipes: ridden at on the board from the east, a wall throws the
@@ -234,9 +242,12 @@ coping, dropped straight into, or flown off.
 npm run check:side-pipe
 ```
 
-`tools/test-side-pipe-lab.mjs` plays the course with the real player — right held, Jump at each lip he
-is waiting on and in each east hang, a wait for each lift, ferry, timed pad, crusher and Whirler
-(`tools/side-pipe-lab-bot.mjs` reads each hazard's own clock) — and asserts each claim: the long lens,
+`tools/test-side-pipe-lab.mjs` plays the course with the real player — down the wall yard from the spawn on
+the brake, then right held, Jump at each lip he is waiting on and in each east hang, a wait for each lift
+(stood still on its deck until it is level with its ledge: pressed into that ledge he would clamber it),
+ferry, timed pad, crusher and Whirler (`tools/side-pipe-lab-bot.mjs` reads each hazard's own clock) — and
+asserts each claim: the start (on his board at the yard's top coping, in with Jump, and off the board at its
+foot before the conveyor), the long lens,
 the walker brought to each lip at a walk and put on his board there, the wait (eight seconds of right
 held and nothing else leaves him on P0's coping; the stick let go and pressed again drops him in), the
 drop-ins and the curve they are
@@ -246,22 +257,26 @@ the transfer, the pumped shortcut, the plunge's air and its box, the falling sta
 bounces, the Mossback's shell, the lifts, ferry, pads and crushers (and that a run which waits for
 nothing dies there), every enemy kind, the valley's stack and crab, the switch making the exit slab solid,
 the two cascade transfers, the short rail on the travel stick, the long rail lost on it and ridden on the
-balance, the grind button held too early, a step that is bumped and not grabbed (walked into, rolled
-into, and ollied at off the board at the take's own 5.5 m/s; a 2.4 m wall a tap jump comes up short of
-is not caught either, and a 3.2 m one still is), a thrown board coming
-to rest, the one-line brake and the checkpoint a death returns to; and three things as they are drawn,
+balance, the grind button held too early, a step that is never hung from (rolled into on the board it is
+bumped; walked into, it is clambered, as on every level; ollied at off the board at the take's own 5.5 m/s
+it is gone up with the board, or, with a top too thin to ride on, it stops him; a 2.4 m wall a tap jump falls short of is clambered, not caught, and a 3.2 m one is still
+caught), a thrown board coming to rest, the one-line brake (the stick against the roll stops the board, and
+held on turns him round on it) and the checkpoint a death returns to; and three things as they are drawn,
 frame to frame: a hang off the straight face of the yard's second wall coming back to that face (no step
 on the deck behind the lip, the board turned under 4° and moved under 0.15 m against his hips in any
 frame of the way back), the board against the curve at the foot of that wall, up into it and down it and
 out along the deck below (within 3° of the ground under it, no frame turning it 2° more than that ground
-turned, his pelvis within 0.1 m over it), and the first frames of the air out of P0.
+turned, his pelvis within 0.1 m over it), and the first frames of the air out of P0, read off the board as
+it is drawn (in a board air the board rules' air attitude owns `alignPose`).
 `npm run check:pipe` covers the unchanged symmetric pipe.
 
 `tools/test-side-pipe-lab-forward.mjs` then holds the forward copy to its claims: the same parts, all
-sixteen verts on the analytic backing with no side-on zone round them, the frame east on the course and
-west in the yard, the same route bot finishing the course on a stick held forward (in over each lip, out
-of each hang, over each ridge, down both rails, with no plane walls keeping it on the centre line), the
-four yard walls answered from behind, and the whole width of the floor being play.
+sixteen verts on the analytic backing with no side-on zone round them, the frame east everywhere, the yard
+included, the same route bot finishing the course on a stick held forward from the spawn on top of the yard
+(in over each lip, out of each hang, over each ridge, down both rails, with no plane walls keeping it on
+the centre line), forward from the spawn putting him on his board at the yard's top coping, the four yard
+walls answered from behind by a runner coming back up them from their foot, and the whole width of the
+floor being play.
 
 The same command then runs `tools/test-vert-air-motion.mjs` (`npm run check:vert-air` on its own), which
 films nothing and measures everything: the hang off P0's east lip and the cascade's two transfers on the
@@ -295,21 +310,17 @@ with the lens behind the rider. What replaces the side view, its travel zone and
 play to one plane:
 
 - **A lane** from the west end to the east end. With no zone over it the lane owns the frame: the camera
-  follows from behind looking east, and **forward on the stick is down the course**.
-- **A view over the wall yard** (`cameraView`, yaw 90, heading only) that turns the frame round to face
-  west, because the yard is played away from the course. The turn is asked for over the 2.5 m behind
-  the spawn and passes through the side view; the rig takes about a second to come round, so a walker who
-  runs straight back has it behind him again about as he reaches the first wall, 11 m from the spawn. A
-  direction held through it keeps its meaning (back from the spawn goes on being west); the next fresh
-  press is read against the picture as it then is, where forward is at the walls.
+  follows from behind looking east, and **forward on the stick is down the course** from the very first
+  vert: the run starts down the wall yard, so there is no view of its own over the yard. Run back up its
+  walls from their foot, he runs at them toward the camera.
 - **Edge walls** at the two sides of the 6 m the floors are deep. The whole width is play: a walker can
   go round a stack, a board carves on the floors between pipes.
 - **Its own follow rig** (`cameraRig` 6.5 m back, 7.5 m up, 34° down, 56°; `cameraAirLift: 1`). A pipe
   met head-on has a near wall, and the game's default rig (5 m back, 5 m up) loses the rider behind its
   deck on the way down and out of the top of the frame in a hang. This one rides higher and steeper and
   rises with him, so a hang 10 m over a lip stays in the picture.
-- The stopwatch stands beside the lane back to the yard instead of in it (on the side-scrolling plane
-  there is nowhere else for it to stand).
+- The stopwatch stands beside the lane instead of in it, on the floor at the foot of the yard (on the
+  side-scrolling plane there is nowhere else for it to stand).
 
 Nothing about the pipes is different. Each vert is marked `sideOn`, which outside a side-on zone is what
 says the course crosses it, so the moves are the same ones met going into the picture instead of across
@@ -329,10 +340,10 @@ steer along it** (the ride is locked to the line across it, exactly as in the si
 pipe as far off the centre line as he entered it. Both rails and the `!` over the switch pipe hang on the
 centre line: line up on the deck before the lip.
 
-Measured by `tools/test-side-pipe-lab-forward.mjs`: the route bot finishes in the same 126.5 s as on the
-side-scrolling lab, never more than a centimetre off the centre line with nothing holding it there, with
-the same 7 pop-outs, 3 spine transfers and 2 rails; the yard view has come round within 2 s of leaving
-the spawn, and forward at the walls takes the first three and fails at the fourth.
+Measured by `tools/test-side-pipe-lab-forward.mjs`: the route bot finishes in 144.2 s (140.6 s on the
+side-scrolling lab), never more than a centimetre off the centre line with nothing holding it there, with
+the same 7 pop-outs, 3 spine transfers and 2 rails; the frame looks east from the spawn on, and a runner
+pulling back at the walls from their foot takes the first three and fails at the fourth.
 
 ## What the expansion added to the runtime
 
@@ -358,8 +369,12 @@ They live outside the side-on code and apply everywhere.
   hang, the lip is not caught, whether he jumped, ollied or fell to it. (The first step of the course,
   past the roll-in pipe's landing floor, is 1.6 m: caught out of an ollie, he hung from it with his feet
   0.35 m off the floor.) He lands
-  on such a step or comes off its face. A lip with more than his reach of drop under it is caught as it
-  always was, and a vert's lip has no such rule: under one he lies along the curve, not down a wall.
+  on such a step or comes off its face, unless another move takes him up it first: on foot, a top within
+  1.9 m of his feet is clambered (`src/shopifySkate/boxClamber.ts`, on every level: pushed into from the
+  ground, or met in a short hop that will not clear it), and on the board a step he can ride away along is
+  gone up with the board (`BOARD_LEDGE` in `src/player.ts`). A lip with more than his reach of drop under
+  it is caught as it always was, and a vert's lip has no such rule: under one he lies along the curve, not
+  down a wall.
 - **A hang's arms hold still** (`alignAuthoredLedgeHands` in `src/player.ts`). Three things shook them.
   The first two were the hang's own, on every ledge in the game; the third is this kind of course's.
   - When his arms would have to be longer than they are to reach his holds, the hung body is lifted a
@@ -385,3 +400,10 @@ They live outside the side-on code and apply everywhere.
   the one face it cannot fit beside and resolves against everything else. Its fall speed is capped at
   60 m/s, and it lands on a halfpipe's transition instead of dropping through it (the pipe's ribbon is
   double-sided with no promised winding; its riding side is now always read as facing up).
+- **A crack is stepped over** (`stepRide` in `src/player.ts`). The ground under a rider is read by one ray
+  down his middle, and a seam narrower than a foot can let it through to a floor more than a metre below,
+  which the step down then dropped him onto. A falling slab shakes 6 cm either way through its warning, so
+  the seam between the slab over the trench and the rest floor it abuts opened and closed under him: a runner
+  crossing it dropped into the 1.5 m trench under the slab, against the face of the floor beyond, and
+  clambered out. Ground at his own level 0.2 m on across the seam is what he stands on now. Takes recorded before it (`GEOMETRY_POLICY`
+  8 and earlier, `src/footMovementPolicy.ts`) replay as they were recorded.

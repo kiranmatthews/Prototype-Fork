@@ -508,7 +508,7 @@ and never taken (see `docs/CHARACTER_ELASTICITY.md`).
 
 A crossing with the flight for it (0.62 s to the far wall or more) may go
 over forwards as well: of the crossings with that flight, the first of a
-session, then its fifth and its eighth, one of every three, by the crossing's
+take (the count starts again with each one), then its fifth and its eighth, one of every three, by the crossing's
 number among them, as Shopify's skater throws a front flip on one spine
 crossing in three. A crossing too short for it is not counted, so it cannot
 use up the turn of one that would have gone over. It is the transfer's own

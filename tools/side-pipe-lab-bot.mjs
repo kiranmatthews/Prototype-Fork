@@ -31,6 +31,9 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
   const dt = CONST.fixedStep;
   const RUN = 9, ACCEL = 12; // on foot: top speed (m/s) and how fast it is reached (m/s²)
   const TAP_JUMP = 5.25; // metres a tapped running jump carries on the flat
+  const LIFT_LEVEL = 0.3; // a lift's deck this far under its ledge is level enough to walk off onto it
+  // the wall yard: from the coping of its highest wall to the end of the run-up floor at the foot of its lowest
+  const YARD_TOP = lab.YARD_MISS.lipX, YARD_END = lab.CONVEYOR.x0;
   /** Seconds to cover `d` metres on foot from speed `v`, holding the stick. */
   const eta = (d, v) => { if (d <= 0) return 0; const ta = (RUN - v) / ACCEL, da = v * ta + ACCEL * ta * ta / 2;
     return d <= da ? (-v + Math.sqrt(v * v + 2 * ACCEL * d)) / ACCEL : ta + (d - da) / RUN; };
@@ -86,18 +89,23 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
    * rises straight off its shell; `go: 'stick'` tells him to drop in off a
    * coping by letting the stick go and pressing it again instead of with
    * Jump, and `go: 'wait'` never tells him; `until` ends the run early.
+   * A run is a new take: the hard respawn of a new run starts the rider's
+   * take over, the counts his drawn variants keep included. `again: true`
+   * goes on with the take instead, the way a death does: a soft respawn to
+   * the last checkpoint (and then `from`).
    */
   const start = (opts = {}) => {
     const { pump = false, spin = true, pop = true, grind = true, until = () => false, seconds = 240, from = null, depth = 0,
-      jumpInAt = null, patient = true, balance = true, heldBounce = false, stompTurtle = false, trace = false, traceX = null, ride = false, go = 'jump' } = opts;
-    level.reset(true);
-    p.respawn(level, true);
+      jumpInAt = null, patient = true, balance = true, heldBounce = false, stompTurtle = false, trace = false, traceX = null, ride = false, go = 'jump',
+      again = false } = opts;
+    if (again) p.respawn(level, false);
+    else { level.reset(true); p.respawn(level, true); }
     if (from) { p.pos.set(from[0], from[1], 0); p.prevPos.copy(p.pos); }
     const log = { mounts: [], perches: [], hangs: [], stalls: [], exits: new Map(), transfers: new Map(), kills: [], waits: new Map(),
       switchAt: null, grinds: [], maxZ: 0, deaths: 0, bails: 0, grabs: 0, finished: false, t: 0, checkpoints: 0,
       respawns: [], firstEastReach: new Map(), eastmostBeforeSwitch: -Infinity, trouble: [], maxHeadingZ: 0,
       peak: new Map(), bounces: [], rides: [], cratesBroken: 0, topSpeed: new Map(), minY: Infinity, maxY: -Infinity,
-      stairs: new Set(), pads: new Set(), slots: new Set(), stomps: [] };
+      stairs: new Set(), pads: new Set(), slots: new Set(), stomps: [], yardOff: null };
     let jump = 0, jumpFrames = 14, stuck = 0, lastX = p.pos.x, spinWas = false, spinAge = 0, grindWas = false, grindAge = 0, hang = 0, heldWas = false;
     let perched = 0;
     let prev = { free: p.freeSkate, vert: p.vertAir, bail: p.isBailing, state: p.state, deaths: p.totalDeaths, stall: false, perch: false, pipe: false,
@@ -107,7 +115,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
     const wait = (name) => log.waits.set(name, (log.waits.get(name) ?? 0) + dt);
     const startJump = (frames = 14) => { jump = 1; jumpFrames = frames; };
     const committed = new Set(); // brinks the bot has already decided to cross
-    let turtleWas = null, straightUp = false, exitAir = false, hungWas = false;
+    let turtleWas = null, straightUp = false, exitAir = false, hungWas = false, downYard = false, wallFrames = 0;
     let frame = 0, shown = { standing: false, moveX: 1 };
     /** What the pad does this step, from what the player can see now. */
     const decide = () => {
@@ -122,8 +130,18 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (hungWas && !p.vertAir && p.state === 'air' && p.freeSkate) exitAir = true;          // carried out over a lip
       hungWas = p.vertAir;
       if (exitAir && (onFoot || p.vertAir || (p.grounded && p.groundHit?.halfpipe))) exitAir = false;
-      const braking = !ride && exitAir && p.grounded;
-      if (!ride && exitAir && (p.vVel < 0 || p.grounded)) moveX = 0;
+      // THE WALL YARD, from the top: the run starts on the deck over its highest wall, and the yard is four
+      // quarters, each on the deck below the last. Ridden flat out its staircase is one drop-in and then airs
+      // (a 5 m wall hands him 23 m/s at its foot), but the riding boxes and the slot steps after it are met on
+      // foot, so the bot takes the walls one at a time: it drops in, lets go and then holds the stick against
+      // the travel down the wall (a side-on pipe's brake: a stick already held as he arrives on it is a carve),
+      // and holds Circle on the deck or floor at its foot until he is off the board.
+      if (p.freeSkate && !p.dropInPerch && x > YARD_TOP && x < YARD_END) downYard = true;
+      if (onFoot) downYard = false;
+      const onWall = downYard && p.grounded && !!p.groundHit?.halfpipe && !p.dropInPerch;
+      wallFrames = onWall ? wallFrames + 1 : 0;
+      const braking = !ride && p.grounded && (exitAir || (downYard && !onWall && !p.dropInPerch));
+      if (!ride && ((exitAir && (p.vVel < 0 || p.grounded)) || downYard)) moveX = wallFrames > 3 ? -1 : 0;
       /** Stop short of `edge` until `ok()` says the crossing can be made from here, then commit to it. */
       const brink = (name, edge, ok) => {
         if (x < edge - 6 || x > edge - 0.05) { if (x > edge + 1) committed.delete(name); return; }
@@ -153,7 +171,12 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
 
       if (patient && walking) {
         const v = Math.max(0, p.speed);
-        // LIFT over a drop: step on while its deck is at or under the bank, then lean on the far wall
+        // A LIFT is ridden up standing. Pressed into the ledge it rises to, a walker clambers it (the box clamber
+        // takes any still top 0.53 to 1.9 m over his feet), so the stick is let go on the deck until it is level
+        // with the ledge, and then he walks off.
+        const lift = [LIFT1, LIFT2].find(l => inside(x, l.x0 - 0.3, l.x1 + 0.3));
+        if (lift && p.surfaceName === 'moving platform' && lift.high - y > LIFT_LEVEL) standing = true;
+        // LIFT over a drop: step on while its deck is at or under the bank
         const onLift2 = p.surfaceName === 'moving platform' && inside(x, LIFT2.x0 - 0.3, LIFT2.x1 + 0.3);
         if (!onLift2 && Math.abs(y - LIFT2.low) < 0.3) brink('second lift', LIFT2.x0, () => {
           const ta = now + eta(LIFT2.x0 - x, v), deck = t => lift2.base.y + 0.25 + moverAt(lift2, t) - LIFT2.low;
@@ -326,6 +349,8 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       // the air off the rail's end: how far the board is turned in it (radians)
       const off = log.grinds.at(-1);
       if (off?.flying) { if (p.state === 'air') off.exitSpin = Math.max(off.exitSpin, Math.abs(p.grabSpinAngle)); else off.flying = false; }
+      // off the board for the first time, at the foot of the wall yard the run starts on top of
+      if (log.yardOff === null && prev.free && !p.freeSkate && p.pos.x < YARD_END) log.yardOff = { x: p.pos.x, y: p.pos.y, t: log.t, bailed: p.isBailing };
       if (p.state === 'hang' && prev.state !== 'hang') { log.grabs++; log.trouble.push(`ledge grab at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
       if (p.isBailing && !prev.bail) { log.bails++; log.trouble.push(`bailed at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
       log.checkpoints = level.checkpoints.filter(c => c.active).length;

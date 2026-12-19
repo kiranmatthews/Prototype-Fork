@@ -3,22 +3,24 @@
 // The forward copy is the side-scrolling lab's own component list without its
 // camera group: no travel zone, no single-plane walls, no long lens. A lane
 // owns the frame instead, so the camera follows from behind and FORWARD on the
-// stick is down the course. This test holds it to that:
+// stick is down the course, from the deck on top of the wall yard where the
+// run starts. This test holds it to that:
 //
 //   - the data: the same parts (one stopwatch moved aside), every vert marked
-//     as crossed (`sideOn`), a lane, a view that turns the yard round, and
+//     as crossed (`sideOn`), a lane, no view of its own over the yard, and
 //     walls at the edges of the full width;
 //   - the build: all sixteen verts ride the analytic side-on profile with no
-//     side-on zone round them, and the frame points east on the course and
-//     west in the yard;
+//     side-on zone round them, and the frame points east everywhere, the yard
+//     included;
 //   - the course: the route bot of the side-scrolling lab plays it to the gate
 //     through an adapter that holds its decisions the way a forward player
 //     holds the pad (forward for east, the camera's own heading each step, as
 //     the game reads it). On his board at each lip he walks up to, in with
 //     Jump, out of each hang with Jump and the stick held forward, over each
 //     ridge, down both rails;
-//   - the yard: run back from the start, the view comes round, and the four
-//     walls answer a runner as they do in the side view;
+//   - the yard: forward from the spawn is down it, and run back up it from its
+//     foot (toward the camera) its four walls answer a runner as they do in
+//     the side view;
 //   - the width: a walker can leave the centre line and is stopped at the edge.
 //
 // Run with: node tools/test-side-pipe-lab-forward.mjs (part of npm run check:side-pipe)
@@ -30,7 +32,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const lab = await server.ssrLoadModule('/src/levels/side-pipe-lab.ts');
   const { Level, findLevel, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   const { P0, P1, L1, DEEP, VALLEY, SWITCH_PIPE, C1, C2, C3, RAIL_PIPE, RAIL_CATCH, LONG_PIPE, FINISH, BASIN, VALLEY_BRINK,
-    YARD_VAULT, YARD_CLIMB, YARD_GRAB, YARD_MISS, FORWARD_YARD_VIEW } = lab;
+    YARD_VAULT, YARD_CLIMB, YARD_GRAB, YARD_MISS, SPAWN_X, SPAWN_Y } = lab;
   stock.dispose();
   const dt = CONST.fixedStep, f1 = v => v.toFixed(1);
 
@@ -43,8 +45,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const strip = list => list.filter(c => c.grp !== CAMERA).map(c => c.t === 'clock' ? { ...c, p: [c.p[0], c.p[1], 0] } : c);
   assert.deepEqual(strip(parts), strip(sideParts), 'outside the camera group the two levels are the same parts, in the same order');
   assert.equal(parts.filter(c => c.t === 'clock').length, 1);
-  assert.ok(Math.abs(parts.find(c => c.t === 'clock').p[2]) > 1.5, 'the stopwatch stands beside the lane back to the yard, not in it');
+  assert.ok(Math.abs(parts.find(c => c.t === 'clock').p[2]) > 1.5, 'the stopwatch stands beside the lane, not in it');
   assert.deepEqual(entry.data.spawn, sideEntry.data.spawn, 'the same spawn');
+  assert.ok(entry.data.spawn[0] === SPAWN_X && entry.data.spawn[1] === SPAWN_Y && SPAWN_X < YARD_MISS.lipX && SPAWN_X > YARD_MISS.lipX - YARD_MISS.deck &&
+    SPAWN_Y > YARD_MISS.lipY, 'it is on the deck on top of the wall yard, behind its highest coping');
   assert.equal(parts.filter(c => c.t === 'gate').length, 1, 'one finish gate');
   assert.equal(parts.filter(c => c.t === 'zone').length, 0, 'no travel zone: the lane owns the frame');
   assert.ok(sideParts.some(c => c.t === 'zone' && c.sideOn === true), '(the side-scrolling lab keeps its side-on zone)');
@@ -53,9 +57,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const lane = parts.filter(c => c.t === 'camnode' && !c.cameraView);
   assert.ok(lane.length === 2 && lane[0].p[0] < entry.data.spawn[0] && lane[1].p[0] > FINISH.x1 && lane[0].p[2] === 0 && lane[1].p[2] === 0,
     'a two-node lane from west of the yard to east of the finish');
-  const views = parts.filter(c => c.t === 'camnode' && c.cameraView);
-  assert.ok(views.length === 1 && views[0].yaw === 90 && !views[0].cameraPresentationOnly && !views[0].cameraPosition,
-    'one heading-only view, facing west, over the yard');
+  assert.equal(parts.filter(c => c.t === 'camnode' && c.cameraView).length, 0,
+    'no view of its own: the run starts on top of the wall yard and goes down it, so forward is down the course from the first vert');
   const edges = parts.filter(c => c.t === 'wall' && c.invisible && c.s[0] > 100);
   assert.ok(edges.length === 2 && edges.every(c => Math.abs(Math.abs(c.p[2]) - c.s[2] / 2 - 3) < 1e-9 && c.p[1] + c.s[1] / 2 > YARD_MISS.lipY + 10),
     'two edge walls whose inner faces stand at the edges of the 6 m floors, taller than the yard');
@@ -89,17 +92,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.equal(level.zoneAt(entry.data.spawn[0], entry.data.spawn[2]), null);
   assert.ok(level.laneActive, 'the lane is live');
   const dirAt = x => level.cameraDirAt(x, 4, 0);
-  for (const x of [entry.data.spawn[0], P0.cross, BASIN.x0 + 10, VALLEY.cross, FINISH.x0 + 5]) {
+  for (const x of [entry.data.spawn[0], YARD_GRAB.lipX, YARD_VAULT.baseX, P0.cross, BASIN.x0 + 10, VALLEY.cross, FINISH.x0 + 5]) {
     const d = dirAt(x);
     assert.ok(d && d.x > 0.999 && Math.abs(d.z) < 0.01, `the frame points east down the course at x ${f1(x)}`);
-  }
-  for (const x of [FORWARD_YARD_VIEW.x1 - FORWARD_YARD_VIEW.turn - 0.1, YARD_VAULT.baseX, YARD_GRAB.lipX, YARD_MISS.lipX - 2]) {
-    const d = dirAt(x);
-    assert.ok(d && d.x < -0.999 && Math.abs(d.z) < 0.02, `...and west in the wall yard at x ${f1(x)}`);
-  }
-  {
-    const mid = dirAt(FORWARD_YARD_VIEW.x1 - FORWARD_YARD_VIEW.turn / 2);
-    assert.ok(Math.abs(mid.x) < 0.05 && mid.z < -0.99, 'the turn between them passes through the side view (looking north)');
   }
 
   // ---- the frame, as the game supplies it -------------------------------------
@@ -179,31 +174,35 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     assert.equal(p.sideOnTravelStick(hp), 0, 'a stick at rest to the side is nothing in either view');
   }
 
-  // ---- 3 · the wall yard, from behind -----------------------------------------
-  // Back from the spawn on the stick (toward the camera); the view comes round over the next few metres; then
-  // forward is at the walls. Each answers a runner as it does in the side view: out over the first two, a
-  // catch and a pull-up on the third, and the fourth is too high.
+  // ---- 3 · the wall yard, both ways ---------------------------------------------
+  // The run starts on top of it, so forward from the spawn is down it: on his board at its highest coping,
+  // waiting to be told (the route above drops in there and rides the yard down). Run back up it from its
+  // foot instead, the stick pulled back toward the camera, and each wall answers a runner as it does in
+  // the side view: out over the first two, a catch and a pull-up on the third, and the fourth is too high.
   {
+    const V = p.pos.constructor;
     level.reset(true); p.respawn(level, true); resetCamera();
     assert.ok(cam.x > 0.999, 'at the spawn the camera looks down the course');
-    let turnedAt = null, hung = false, top = -Infinity, west = Infinity, fresh = 0;
+    for (let i = 0; i < 180 && !p.dropInPerch; i++) step(makeInput({ moveX: 0, moveY: 1 }));
+    assert.ok(p.dropInPerch && p.freeSkate && Math.abs(p.pos.x - YARD_MISS.lipX) < 1e-6 && Math.abs(p.pos.y - YARD_MISS.lipY) < 1e-6,
+      `forward from the spawn: on his board at the highest wall's coping, waiting (x ${f1(p.pos.x)}, y ${f1(p.pos.y)})`);
+    level.reset(true);
+    p.respawn(level, true, false, { position: new V(YARD_VAULT.baseX + 3, YARD_VAULT.floorY + 0.12, 0), heading: new V(-1, 0, 0) });
+    resetCamera();
+    let hung = false, top = -Infinity, west = Infinity, turned = false;
     const decks = new Set();
     for (let i = 0; i < 1500; i++) {
-      // back until the view has turned; let go for a moment (a held direction keeps its meaning through a
-      // camera turn); then forward, which is now west
-      let pad = { moveX: 0, moveY: 0 };
-      if (turnedAt === null) { pad = { moveX: 0, moveY: -1 }; if (cam.x < -0.995) turnedAt = i; }
-      else if (++fresh > 6) pad = { moveX: 0, moveY: 1 };
-      step(makeInput(pad));
+      step(makeInput({ moveX: 0, moveY: -1 }));
+      turned ||= cam.x < 0.999;
       if (p.state === 'hang') hung = true;
       if (p.grounded && p.state === 'ride') {
         for (const wall of [YARD_VAULT, YARD_CLIMB, YARD_GRAB, YARD_MISS]) if (Math.abs(p.pos.y - wall.lipY) < 0.05 && p.pos.x < wall.lipX - 0.3) decks.add(wall.name);
       }
       top = Math.max(top, p.pos.y); west = Math.min(west, p.pos.x);
     }
-    assert.ok(turnedAt !== null && turnedAt < 120, `the view has come round within ${turnedAt} steps of leaving the spawn`);
-    assert.ok(decks.has(YARD_VAULT.name) && decks.has(YARD_CLIMB.name) && decks.has(YARD_GRAB.name), `forward at the walls takes the first three (${[...decks].join(', ')})`);
-    assert.ok(hung, 'the third is caught by the lip and pulled up over with the stick held forward');
+    assert.ok(!turned, 'the frame goes on looking east: he runs at the walls toward the camera');
+    assert.ok(decks.has(YARD_VAULT.name) && decks.has(YARD_CLIMB.name) && decks.has(YARD_GRAB.name), `back at the walls takes the first three (${[...decks].join(', ')})`);
+    assert.ok(hung, 'the third is caught by the lip and pulled up over with the stick held back');
     assert.ok(!decks.has(YARD_MISS.name) && top < YARD_MISS.lipY - 0.5 && west > YARD_MISS.lipX - 0.2, `the fourth is too high (reached y ${f1(top)} of ${YARD_MISS.lipY})`);
     assert.equal(p.totalDeaths, 0);
   }
@@ -211,11 +210,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // ---- 4 · the whole width is play --------------------------------------------
   // (on the arrival floor past the slot steps, a short walk from P0)
   {
-    const V = p.pos.constructor;
-    level.reset(true); p.respawn(level, true, false, { position: new V(-6, entry.data.spawn[1], 0), heading: new V(1, 0, 0) }); resetCamera();
+    const V = p.pos.constructor, floorY = lab.SLOT_START_TOP + 0.12;
+    level.reset(true); p.respawn(level, true, false, { position: new V(-6, floorY, 0), heading: new V(1, 0, 0) }); resetCamera();
     for (let i = 0; i < 150; i++) step(makeInput({ moveX: 1, moveY: 0 })); // right of a camera looking east: south
     assert.ok(p.pos.z > 2.2 && p.pos.z < 3, `a walker leaves the centre line and is stopped at the edge of the floor (z ${p.pos.z.toFixed(2)})`);
-    assert.ok(p.grounded && Math.abs(p.pos.y - entry.data.spawn[1]) < 0.2, 'still on the floor');
+    assert.ok(p.grounded && Math.abs(p.pos.y - floorY) < 0.2, 'still on the floor');
     for (let i = 0; i < 300; i++) step(makeInput({ moveX: -1, moveY: 0 }));
     assert.ok(p.pos.z < -2.2 && p.pos.z > -3, `...and at the other (z ${p.pos.z.toFixed(2)})`);
     // down the course along that edge: to P0's lip a long way off the centre line, and it is the same lip there
@@ -233,5 +232,5 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   level.dispose();
   console.log(`PASS Side Pipe Lab (Forward): the same ${parts.filter(c => c.grp !== CAMERA).length} parts met head-on; finished in ${f1(run.t)} s on a stick held forward ` +
     `(max |z| ${sideways.toFixed(2)} with no plane walls), ${run.exits.size} pop-outs, ${run.transfers.size} spine transfers, ${run.grinds.length} rails; ` +
-    'the yard turns round and its four walls answer a runner from behind.');
+    'the run starts down the wall yard, and its four walls answer a runner from behind.');
 });

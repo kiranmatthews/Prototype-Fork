@@ -64,8 +64,9 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 const DEPTH = 6; // every floor and pipe is this deep; the play plane is z = 0
 const BASE = -26; // floors are solid blocks down to here, below any camera frame (the basin floor is at -2.4)
 const PIT_DROP = 7; // a pit's pool sits this far under the floors it divides
-// A step up on an on-foot stretch. It is JUMPED: a tap rises 2.1 m. (Walking
-// into a wall lower than the skater's own reach is a bump, never a grab.)
+// A step up on an on-foot stretch. It is JUMPED: a tap rises 2.1 m. (A wall
+// lower than the skater's own reach is never a grab: walked into, a top 0.53
+// to 1.9 m over his feet is clambered, as on every level.)
 const STEP = 1.6;
 const STEP_CP = 2.8; // where the checkpoint on top of a step stands, from its edge
 const STEP_BOXES = 4.4; // ...and where its stack of boxes starts
@@ -254,9 +255,10 @@ slotWall(-61, SLOT_VIEW.x1, START_TOP + 7, [SLOT_DEBUT, ...SLOT_RUN]);
 for (const x of [-6, -4, -2]) fruit(x, START_TOP + 1.15);
 export const P0 = pipe('P0 roll-in pipe', 4, START_TOP - 3.5, 2.5, [3.5, 3.5], [4, 6]);
 
-// =========================================== 0b · THE WALL YARD (optional) ==
-// Behind the start, four verts met ON FOOT, each on the last one's deck.
-// What a runner does at the top of a transition depends on one measurement:
+// ========================================== 0b · THE WALL YARD (the start) ==
+// The spawn is on top of it: four verts, each on the last one's deck, that the
+// run drops into from the highest coping and goes down. Met ON FOOT from below,
+// what a runner does at the top of a transition depends on one measurement:
 // the lip's height above the last place a running foot holds (where the wall
 // passes 60°; src/vertRunUp.ts). The four walls are the same 2.5 m curve
 // with more straight vertical above it each time, so the only thing that
@@ -265,7 +267,7 @@ export const P0 = pipe('P0 roll-in pipe', 4, START_TOP - 3.5, 2.5, [3.5, 3.5], [
 //   2.6 m   he climbs out: two steps up the wall, hands on the coping, a mantle
 //   3.75 m  he leaps, catches the lip at the top of the jump and hangs (then the ordinary pull-up)
 //   4.9 m   he leaps, comes up short, slides down the face and is thrown back down the transition.
-// Nothing here is on the course: it is a place to see all of them in a row.
+// Run back up from the run-up floor at its foot, it is a place to see all of them in a row.
 /** A quarter facing east (its wall rises to the west), with a deck behind its lip, on solid ground. */
 function yardWall(name: string, baseX: number, floorY: number, lipRise: number, deck: number): YardWall {
   const RADIUS = 2.5, lipX = baseX - RADIUS, lipY = r(floorY + RADIUS + lipRise);

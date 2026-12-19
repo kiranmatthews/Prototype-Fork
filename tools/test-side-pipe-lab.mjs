@@ -1,14 +1,18 @@
 // Side Pipe Lab: the REAL Player and Level play the course a side-scrolling
 // player would — right held from the first step to the gate, a jump at each
 // gap, step and falling stair, a spin at each enemy, box and checkpoint, Jump
-// in each east hang to pop out or transfer, a wait for each lift, ferry,
-// timed pad, crusher and Whirler, the grind button at the two rails — and
-// every claim the level makes is measured rather than assumed.
+// in each east hang to pop out or transfer, the brake down the wall yard the
+// run starts on top of, a wait for each lift, ferry, timed pad, crusher and
+// Whirler, the grind button at the two rails — and every claim the level
+// makes is measured rather than assumed.
 //
 //   node tools/test-side-pipe-lab.mjs        (npm run check:side-pipe)
 //
 // What is asserted:
-//   · THE SLOT STEPS at the start: the plane opens to the floors' whole depth
+//   · THE START, on the deck on top of the wall yard: on his board at its
+//     highest coping, in with Jump, and down its walls on the brake, off the
+//     board before the boxes riding the conveyor at its foot;
+//   · THE SLOT STEPS after it: the plane opens to the floors' whole depth
 //     there and funnels back to its line after; a walker by the cliff keeps the
 //     going step's last sliver well after one on the centre line loses it; a
 //     step's edge is caught like a ledge, and a step going into the wall carries
@@ -57,8 +61,9 @@
 //   · on a rail the stick held at the catch is not a lean (held or let go, the
 //     needle ends in the same place), and in the air off a rail's end the
 //     stick toward travel never spins the board;
-//   · a step lower than the skater's reach is BUMPED, on foot or on the
-//     board — never grabbed — and jumped;
+//   · a step lower than the skater's reach is never hung from: rolled into
+//     on the board it is BUMPED, and walked into or jumped at on foot it is
+//     clambered (the box clamber every level has);
 //   · a board thrown away in a hang falls, lands in the pipe and comes to rest;
 //   · on the one-line zone the stick against travel brakes the board, and the
 //     pipe is ridden back westward the same way;
@@ -85,7 +90,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const { CameraViewFraming } = await server.ssrLoadModule('/src/cameraViews.ts');
   const { P0, P1, L1, SPINE_LANDING, DEEP, BIG_AIR, CRUMBLE_STAIRS, BASIN, TRAMPOLINE, LEDGE_A, PERCH, LIFT1, LEDGE_B, PHASE_DEBUT, PHASE_PAIR,
     LIFT2, LEDGE_C, FERRY, GALLERY, VALLEY_BRINK, VALLEY, VALLEY_STACK, SWITCH_PIPE, SWITCH_SLAB, C1, C2, C3, RAIL_PIPE, RAIL, RAIL_CATCH,
-    LONG_PIPE, LONG_RAIL, FINISH } = lab;
+    LONG_PIPE, LONG_RAIL, FINISH, YARD_VAULT, YARD_MISS, CONVEYOR } = lab;
   stock.dispose();
 
   // ---- the data contract ----------------------------------------------------
@@ -219,8 +224,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       hold({}, 0.3);
     };
     const SLOT_START_TOP = lab.SLOT_START_TOP;
-    // In depth, here and only here: up walks to the cliff, down to the front edge.
-    place(SPAWN_X, 0); hold({ moveY: 1 }, 2);
+    // In depth, here and only here: up walks to the cliff, down to the front edge. (On the fixed floor between
+    // the debut and the three: the run starts on top of the wall yard, and the belt before the debut carries
+    // a walker east while he walks in depth.)
+    const between = (SLOT_DEBUT.x1 + SLOT_RUN[0].x0 - 3) / 2;
+    place(between, 0); hold({ moveY: 1 }, 2);
     const back = p.pos.z; hold({ moveY: -1 }, 3);
     assert.ok(back < SLOT.face + 0.6 && p.pos.z > -SLOT.face - 0.6, `on the slot stretch the whole depth is play: from z ${f1(back)} by the cliff to ${f1(p.pos.z)} at the front`);
     place(SLOT_VIEW.x1 + 8, 0); hold({ moveY: 1 }, 1.5);
@@ -249,8 +257,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     // THE CAMERA: the course's one flat long lens frames the stretch too.
     const { cameraViewAt } = await server.ssrLoadModule('/src/cameraViews.ts');
     const views = level.cameraPresentationViews, at = x => cameraViewAt(views, x, SLOT_START_TOP + 1, 0)?.view;
-    assert.ok(at(SPAWN_X) === views[0] && at((SLOT_RUN[1].x0 + SLOT_RUN[1].x1) / 2) === views[0] && at(P0.westLip) === views[0],
-      'the slot steps are seen through the same flat long lens as the rest of the course');
+    assert.ok(at(SPAWN_X) === views[0] && at(between) === views[0] && at((SLOT_RUN[1].x0 + SLOT_RUN[1].x1) / 2) === views[0] && at(P0.westLip) === views[0],
+      'the slot steps are seen through the same flat long lens as the rest of the course, from the spawn on');
     // A LEDGE: the edge of a step is caught like any other; as the step goes into the wall it carries the
     // hands with it, and the cliff under the slot knocks the body off.
     const hang = z => {
@@ -284,7 +292,16 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.equal(run.deaths + run.bails, 0, `no death or bail on the intended line (${run.trouble.join('; ')})`);
   assert.equal(run.grabs, 0, `nothing on the course is climbed by the hands: every step is jumped (${run.trouble.join('; ')})`);
   assert.ok(run.maxZ < 0.4, `the ride never leaves the play plane (max |z| ${run.maxZ.toFixed(2)})`);
-  assert.equal(run.slots.size, 4, `the start: the debut slot step is walked across and each of the three is stood on (${[...run.slots]})`);
+  // THE START is on top of the wall yard, and forward is down it: on his board at its highest coping, in with
+  // Jump, and down its walls on the brake, so he is on his feet before the boxes riding the conveyor at its foot.
+  const [yardPerch] = run.perches, [yardMount] = run.mounts;
+  assert.ok(yardPerch && yardPerch.fromFoot && Math.abs(yardPerch.x - YARD_MISS.lipX) < 1e-6 && Math.abs(yardPerch.y - YARD_MISS.lipY) < 1e-6 &&
+    yardMount?.fromPerch && Math.abs(yardMount.x - YARD_MISS.lipX) < 0.2,
+    `the run starts on top of the wall yard: on his board at its highest coping, and in with Jump (${yardPerch ? `${f1(yardPerch.x)}, ${f1(yardPerch.y)}` : 'never'})`);
+  assert.ok(run.yardOff && !run.yardOff.bailed && run.yardOff.x < CONVEYOR.x0 && run.yardOff.x > YARD_VAULT.baseX - 0.5,
+    `...and braked down it he is off the board at its foot, before the conveyor (${run.yardOff ? `x ${f1(run.yardOff.x)}, ${f1(run.yardOff.t)} s` : 'never'})`);
+  measured.yard = `off the board at x ${f1(run.yardOff.x)} ${f1(run.yardOff.t)} s after the spawn, ${f1(CONVEYOR.x0 - run.yardOff.x)} m short of the conveyor`;
+  assert.equal(run.slots.size, 4, `the slot steps: the debut is walked across and each of the three is stood on (${[...run.slots]})`);
   assert.ok(Math.abs(run.minY - BASIN.top) < 0.05 && run.maxY > VALLEY_BRINK.top + 5,
     `the run goes from the basin floor to well over the valley brink (y ${f1(run.minY)} to ${f1(run.maxY)})`);
   // AT EACH LIP HE WALKS UP TO he is on his board, tail on the coping, and waits there to be told. (He used
@@ -411,33 +428,40 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       'the stick let go and pressed on again drops him in, and the pipe is ridden and left as before');
   }
 
-  // ---- 5 · a wall lower than the skater's reach is a bump, not a ledge ----------
+  // ---- 5 · a wall lower than the skater's reach is never a ledge ---------------
   // The first step of the course is 1.6 m; the skater stands 2.8 m and reaches
-  // 2.55 m. Walking into it, and then rolling into it on the board, must do
-  // nothing but stop: no hang, no climb, no spill. A jump takes it.
+  // 2.55 m. Rolled into on the board it must do nothing but stop: no hang, no
+  // climb, no spill. Walked into, it is never hung from either: on foot it is
+  // the box clamber, which takes any still top 0.53 to 1.9 m over his feet on
+  // every level, up onto it in one movement. A jump takes it too.
   {
     const wall = steps[0];
     const walkInto = (mounted) => {
       level.reset(true); p.respawn(level, true);
       p.pos.set(wall.x - (mounted ? 17 : 6), wall.below + 0.12, 0); p.prevPos.copy(p.pos);
       const input = makeInput();
-      let hung = false, bailed = false, eastmost = -Infinity, hitSpeed = 0;
+      const rules = p.rideRulesView, clambers = rules?.clamber.count ?? 0;
+      let hung = false, gripped = false, bailed = false, eastmost = -Infinity, hitSpeed = 0, began = null;
       for (let k = 0; k < 60 * 6; k++) {
-        input.moveX = 1;
+        // (the stick let go once a clamber is under way, as that clamber's own test does: he stops on the top)
+        if (rules?.clamber.active) began ??= k;
+        input.moveX = began !== null && k >= began + 8 ? 0 : 1;
         // X + a direction for a moment is the ordinary push-off onto the board
         // (letting go of X pops a small ollie, which lands well short of the step)
         const push = mounted && k < 40;
         input.jumpPressed = push && k === 0; input.jumpReleased = mounted && k === 40; input.jumpHeld = push;
         step(input);
         hung ||= p.state === 'hang'; bailed ||= p.isBailing;
+        gripped ||= p.state === 'hang' && p.ledgePhase === 'grip'; // (hanging from the lip by the hands)
         if (p.freeSkate && p.grounded && p.pos.x > wall.x - 4 && p.pos.x < wall.x - 1) hitSpeed = Math.max(hitSpeed, Math.abs(p.speed));
         eastmost = Math.max(eastmost, p.pos.x);
       }
-      return { hung, bailed, eastmost, hitSpeed };
+      return { hung, gripped, bailed, eastmost, hitSpeed, clambered: (rules?.clamber.count ?? 0) - clambers };
     };
     const onFoot = walkInto(false);
-    assert.ok(!onFoot.hung, 'on foot: walking into a 1.6 m step is not a ledge grab');
-    assert.ok(onFoot.eastmost < wall.x && p.pos.y < wall.below + 0.3, `on foot: the step simply stops the walker (x ${onFoot.eastmost.toFixed(2)}, step at ${wall.x})`);
+    assert.ok(!onFoot.gripped && !onFoot.bailed, 'on foot: walking into a 1.6 m step is not a ledge grab: he never hangs from its lip');
+    assert.ok(onFoot.clambered === 1 && p.grounded && p.state === 'ride' && Math.abs(p.pos.y - (wall.below + wall.rise)) < 0.1 && p.pos.x > wall.x,
+      `on foot: the step is clambered, and he stands on its top (${onFoot.clambered} clamber, x ${p.pos.x.toFixed(2)} y ${p.pos.y.toFixed(2)}, step at ${wall.x}, top ${f1(wall.below + wall.rise)})`);
     const onBoard = walkInto(true);
     assert.ok(onBoard.hitSpeed > 8 && onBoard.hitSpeed < 12.5, `reference: the second approach rolls into it on the board, under wipe-out speed (${onBoard.hitSpeed.toFixed(1)} m/s)`);
     assert.ok(!onBoard.hung, 'on the board: rolling into the step is not a ledge grab either');
@@ -483,8 +507,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     // ...AND IN THE AIR. A lip he could reach standing on the ground under it is too low to hang from,
     // however he comes to it: hung there his legs would be in that ground. (The owner's take: an ollie on
     // the board into the course's 1.6 m step came up short and left him hanging from it, feet a hand's
-    // breadth off the floor, for six seconds.) Jumped at, such a wall stops him and he is back on the
-    // floor. A lip above his reach is still caught by a jump that comes up short, as it always was.
+    // breadth off the floor, for six seconds.) A lip above his reach is still caught by a jump that comes
+    // up short, as it always was.
+    // On foot, a wall whose top he can stand on is clambered now when a jump at it comes up short (the box
+    // clamber every level has takes a hop that will not clear a top within 1.9 m of his feet as he meets its
+    // face): the tap jump at a 2.4 m wall never comes to its lip, and he is up on the top. That jump's own
+    // height is read at a wall nothing takes, a 6 m one: too high to clamber, its lip out of his reach.
     // On the board, a step whose top he can ride away along is gone up WITH the board now (BOARD_LEDGE in
     // src/player.ts, tools/test-board-ledge.mjs), the take's own among them: that ollie is a board clamber
     // and never comes to the hang. So the rule is held on the board where that move stands aside, on a
@@ -504,7 +532,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       scene.updateMatrixWorld(true);
       p.respawn(fixture, true);
       const input = makeInput();
-      let hung = 0, bailed = false, apex = 0, jumped = -1, met = false, was = false, coasting = false, moved = '';
+      let hung = 0, grip = 0, clambered = 0, bailed = false, apex = 0, jumped = -1, met = false, was = false, coasting = false, moved = '';
       for (let k = 0; k < 60 * 6; k++) {
         // On the board, as in the take: after the push-off he is coasting at 5.5 m/s with the stick at rest,
         // and Jump is held for ten frames and let go 1.7 m short of the face.
@@ -516,13 +544,16 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
         if (jumped < 0 && !push && k > 60 && p.grounded && (mounted ? coasting && p.pos.x > 2.36 : p.pos.x > 5 - 2.3 && p.pos.x < 5 - 1.2)) jumped = k;
         const held = push || (jumped >= 0 && k - jumped < (mounted ? 10 : 4));
         input.jumpPressed = held && !was; input.jumpReleased = !held && was; input.jumpHeld = held; was = held;
+        const clambers = p.rideRulesView?.clamber.count ?? 0;
         p.step(CONST.fixedStep, input, fixture); fixture.update(CONST.fixedStep); input.consumeEdges();
+        clambered += (p.rideRulesView?.clamber.count ?? 0) - clambers;
         if (p.state === 'hang') hung++;
+        if (p.state === 'hang' && p.ledgePhase === 'grip') grip++; // (hung from the lip; the box clamber is a 'hang' too)
         moved ||= p.boardLedge?.kind ?? ''; // (gone up with the board: 'clamber' or 'grab')
         bailed ||= p.isBailing;
         if (jumped >= 0 && !p.grounded) { apex = Math.max(apex, p.pos.y); met ||= p.pos.x > 5 - 0.56; }
       }
-      const end = { hung, bailed, apex, met, moved, jumped: jumped >= 0, x: p.pos.x, y: p.pos.y, grounded: p.grounded, board: p.freeSkate };
+      const end = { hung, grip, clambered, bailed, apex, met, moved, jumped: jumped >= 0, x: p.pos.x, y: p.pos.y, grounded: p.grounded, board: p.freeSkate, state: p.state };
       fixture.dispose();
       return end;
     };
@@ -535,11 +566,17 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     const ontoTop = leap(1.6, true);
     assert.ok(ontoTop.jumped && ontoTop.met && ontoTop.hung === 0,
       `an ollie on the board into a 1.6 m step he can ride away along does not hang from it either (hung ${ontoTop.hung} steps${ontoTop.moved ? `; gone up by a board ${ontoTop.moved}` : ''})`);
+    const jumpedClear = leap(6, false);
+    assert.ok(jumpedClear.jumped && jumpedClear.met && jumpedClear.hung === 0 && jumpedClear.clambered === 0 && jumpedClear.apex < 2.4,
+      `reference: a tap jump on foot comes up short of 2.4 m (rose ${jumpedClear.apex.toFixed(2)} m at a 6 m wall)`);
     const jumpedLow = leap(2.4, false);
-    assert.ok(jumpedLow.jumped && jumpedLow.met && jumpedLow.apex < 2.4, `reference: a tap jump on foot comes up short of a 2.4 m wall (rose ${jumpedLow.apex.toFixed(2)} m)`);
-    assert.ok(jumpedLow.hung === 0, `...and a 2.4 m wall, still inside his standing reach, is not hung from either (hung ${jumpedLow.hung} steps)`);
+    assert.ok(jumpedLow.jumped && jumpedLow.met && jumpedLow.grip === 0 && !jumpedLow.bailed,
+      `...and a 2.4 m wall, still inside his standing reach, is not hung from either (hung from its lip ${jumpedLow.grip} steps)`);
+    assert.ok(jumpedLow.clambered === 1 && jumpedLow.grounded && jumpedLow.state === 'ride' && Math.abs(jumpedLow.y - 2.4) < 0.05 && jumpedLow.x > 5,
+      `...the same jump at it is clambered, and he stands on its top (clambered ${jumpedLow.clambered}, ended x ${jumpedLow.x.toFixed(2)} y ${jumpedLow.y.toFixed(2)})`);
     const jumpedHigh = leap(3.2, false);
-    assert.ok(jumpedHigh.hung > 20, `a 3.2 m wall, over his reach, is caught by the same jump as it always was (hung ${jumpedHigh.hung} steps)`);
+    assert.ok(jumpedHigh.grip > 20 && jumpedHigh.clambered === 0,
+      `a 3.2 m wall, over his reach, is caught by the same jump as it always was (hung from its lip ${jumpedHigh.grip} steps)`);
     p.respawn(level, true);
   }
 
@@ -630,8 +667,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // ---- 8 · on one line, the stick against travel is the brake --------------------
   // Out of P0 the rider is on foot. Push off onto the board (X + right), then
   // hold left: on a plane there is no U-turn to carve, so it has to stop the
-  // board and step off. Walking back over the EAST coping drops in again,
-  // heading west, and Jump + left in the west hang pops out onto the west deck.
+  // board. Held on through the stop it turns him round where he stands, still on
+  // the board, and pushes nothing (the board rules every level has: a stopped
+  // board is stood on, and Circle is what takes him off it). Let go and pressed
+  // afresh, it pushes him off west: he rolls back over the EAST coping and drops
+  // in, heading west, and Jump + left in the west hang pops out onto the west deck.
   {
     play({ from: ARRIVAL, until: (log, q) => log.exits.get(P0.name)?.onFoot === true && q.grounded && q.pos.x > P0.eastLip + 1.5, seconds: 20 });
     assert.ok(p.grounded && !p.freeSkate, 'reference: on foot on the deck past P0');
@@ -644,24 +684,38 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     for (let k = 0; k < 90 && (k < 2 || !p.grounded); k++) { input.moveX = 1; step(input); }
     assert.ok(p.freeSkate && p.grounded && p.speed > 3.5, `reference: X + right pushes off onto the board (${p.speed.toFixed(1)} m/s)`);
     const turnedAt = p.pos.x;
-    let eastmost = turnedAt, onFootAt = null, westDropIn = false, eastPerch = false, home = false, hangW = 0, heldWas = false;
+    let eastmost = turnedAt, onFoot = false, stoppedAt = null, roundAt = null;
+    for (let k = 0; k < 120; k++) {
+      input.moveX = -1; step(input);
+      eastmost = Math.max(eastmost, p.pos.x);
+      onFoot ||= !p.freeSkate;
+      if (stoppedAt === null && Math.abs(p.speed) < 1e-3) stoppedAt = k + 1;
+      if (roundAt === null && p.axisF.x < -0.999) roundAt = k + 1;
+    }
+    assert.ok(eastmost - turnedAt < 6, `held left stops the board within a few metres (rolled ${(eastmost - turnedAt).toFixed(2)} m on)`);
+    const stood = p.pos.x;
+    for (let k = 0; k < 60; k++) { input.moveX = -1; step(input); onFoot ||= !p.freeSkate; }
+    const secs = k => k === null ? 'never' : `${(k * CONST.fixedStep).toFixed(2)} s`;
+    assert.ok(!onFoot && p.freeSkate && p.grounded && stoppedAt !== null && roundAt !== null && Math.abs(p.speed) < 1e-3 && Math.abs(p.pos.x - stood) < 1e-3,
+      `held on, it turns him round where he stands, still on the board, and pushes nothing (stopped in ${secs(stoppedAt)}, facing west in ${secs(roundAt)}` +
+      `${onFoot ? '; stepped off' : ''}, moved ${(p.pos.x - stood).toFixed(3)} m in the second after)`);
+    for (let k = 0; k < 6; k++) { input.moveX = 0; step(input); }
+    let fromDeck = false, setUp = false, westDropIn = false, home = false, hangW = 0, heldWas = false;
     for (let k = 0; k < 1100 && !home; k++) {
-      const wasFree = p.freeSkate, wasPerch = p.dropInPerch;
       input.moveX = -1;
       hangW = p.vertAir && p.pos.x < P0.cross ? hangW + 1 : 0;
       const held = hangW >= 3 && hangW < 7;
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;
       step(input);
-      eastmost = Math.max(eastmost, p.pos.x);
-      if (onFootAt === null && !p.freeSkate && p.grounded) onFootAt = p.pos.x;
-      // back at the east coping on foot he is on his board there, facing west, and (told to go) drops in that way
-      if (!wasFree && p.freeSkate && p.dropInPerch && Math.abs(p.pos.x - P0.eastLip) < 1e-6 && p.axisF.x < 0) eastPerch = true;
-      if (wasPerch && !p.dropInPerch && p.freeSkate && p.groundHit?.halfpipe && p.axisF.x < 0) westDropIn = true;
+      onFoot ||= !p.freeSkate;
+      // (from the deck east of P0, over its coping onto the wall: the drop-in's set-up, heading west)
+      if (p.grounded && !p.groundHit?.halfpipe && p.pos.x > P0.eastLip) fromDeck = true;
+      setUp ||= fromDeck && p.dropInSetup !== null && p.axisF.x < 0;
+      if (fromDeck && setUp && p.freeSkate && p.grounded && p.groundHit?.halfpipe && p.axisF.x < 0) westDropIn = true;
       home = p.grounded && p.pos.x < P0.westLip - 1 && Math.abs(p.pos.y - P0.westLipY) < 0.1;
     }
-    assert.ok(eastmost - turnedAt < 6, `held left stops the board within a few metres (rolled ${(eastmost - turnedAt).toFixed(2)} m on)`);
-    assert.ok(onFootAt !== null, 'the brake steps the rider off the board');
-    assert.ok(eastPerch && westDropIn, `walking back to the east coping puts him on his board there, and he drops in again, heading west (${eastPerch ? 'on the coping' : 'never on the coping'}${westDropIn ? '' : ', never dropped in'})`);
+    assert.ok(westDropIn && !onFoot, `let go and pressed afresh, it pushes him off west, back over the east coping, and he drops in, heading west` +
+      ` (${westDropIn ? 'dropped in' : setUp ? 'set up, never on the wall' : 'never set up'}${onFoot ? '; stepped off on the way' : ''})`);
     assert.ok(home && p.freeSkate, 'and Jump + left in the west hang pops out onto the west deck, still on the board: the pipe works in both directions');
   }
 
@@ -838,7 +892,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   {
     level.reset(true); p.respawn(level, true);
     p.pos.set(P0.westLip - 3, P0.westLipY + 0.15, 0); p.prevPos.copy(p.pos);
-    const rows = [];
+    const rows = [], UPRIGHT = new THREE.Vector3(0, 1, 0);
     let hang = 0, heldWas = false, popped = -1, landed = -1;
     for (let k = 0; k < 600 && (landed < 0 || rows.length < landed + 12); k++) {
       const input = makeInput(); input.moveX = 1;
@@ -849,7 +903,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       step(input);
       if (popped < 0 && wasVert && !p.vertAir && !p.grounded) popped = rows.length;
       if (popped >= 0 && landed < 0 && p.grounded) landed = rows.length;
-      rows.push({ x: p.pos.x, y: p.pos.y, lying: p.alignPose, board: p.freeSkate, ...boardDrawn() });
+      // (how far over he is drawn, from upright, 0, to lying along a wall, 1: his board's tilt off level as a share of a
+      // right angle. The engine's alignPose is not that in a board air: the board rules' air attitude takes it over there,
+      // at 1 about the flight's own up.)
+      const drawn = boardDrawn();
+      rows.push({ x: p.pos.x, y: p.pos.y, lying: drawn.grip.angleTo(UPRIGHT) / (Math.PI / 2), board: p.freeSkate, ...drawn });
     }
     assert.ok(popped > 1 && landed > popped + 20 && rows[landed].board && rows[landed].x > P0.eastLip + 1 && Math.abs(rows[landed].y - P0.eastLipY) < 0.05,
       `P0: reference: popped out three frames into the east hang, he lands on its deck on his board (${landed - popped} steps of air)`);
@@ -1017,7 +1075,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const waited = [...run.waits.values()].reduce((a, b) => a + b, 0);
   // The numbers docs/SIDE_ON_PIPES.md quotes, printed by every run.
   const carry = q => f1(run.exits.get(q.name).x - q.eastLip);
-  console.log(`MEASURED flat speeds ${[DEEP, VALLEY, C1, C2, C3, RAIL_CATCH].map(q => `${q.name.slice(0, 3).trim()} ${f1(run.topSpeed.get(q.name))}`).join(', ')} m/s; ` +
+  console.log(`MEASURED down the wall yard ${measured.yard}; flat speeds ${[DEEP, VALLEY, C1, C2, C3, RAIL_CATCH].map(q => `${q.name.slice(0, 3).trim()} ${f1(run.topSpeed.get(q.name))}`).join(', ')} m/s; ` +
     `pop-outs carry ${[P0, L1, DEEP, VALLEY, C3, RAIL_CATCH].map(q => `${q.name.slice(0, 3).trim()} ${carry(q)}`).join(', ')} m past the lip; ` +
     `plunge air ${measured.plungeApex} m over the east lip unpopped; second ridge crossed ${f1(run.peak.get(C2.name) - C2.eastLipY)} m up, ` +
     `${f1(run.transfers.get(C2.name).t - run.transfers.get(C1.name).t)} s after the first; short rail ${short.seconds.toFixed(2)} s to ${f1(short.speed)} m/s; ` +

@@ -26,7 +26,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -985,6 +985,8 @@ const CRAWL_BASIS = new THREE.Matrix4();
 const CRAWL_AXIS_X = new THREE.Vector3();
 const CRAWL_AXIS_Y = new THREE.Vector3();
 const CRAWL_AXIS_Z = new THREE.Vector3();
+/** A seam narrower than this (m) is a crack, stepped over: no foot or board fits down it. */
+const CRACK = .2;
 const VERT_RAY_O = new THREE.Vector3();
 const VERT_RAY_D = new THREE.Vector3();
 const FACE_BOX = new THREE.Box3();
@@ -11747,6 +11749,17 @@ export class Player {
     // (and the face he is lying on stops him: he does not step level through it, in under its deck)
     if (this.isBailing && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ))
       hit = this.queryGround(level) ?? previousGroundHit;
+    // A crack is stepped over, not fallen down. The ray under his middle can
+    // pass down a seam narrower than a foot (a falling slab shaking away from
+    // the floor it abuts) and find a floor a metre or more below, which the
+    // snap would drop him onto in one step. Ground at his own level just
+    // across the crack is what he is on.
+    if (!legacyCrackReplay() && this.grounded && !this.isBailing && !flewFromMesh && previousGroundHit !== null &&
+        !previousGroundHit.halfpipe && previousNormalY > .94 && (hit === null || this.pos.y - hit.y > FOOT_STEP)) {
+      const dx = this.pos.x - stepFromX, dz = this.pos.z - stepFromZ, d = Math.hypot(dx, dz);
+      const across = d > 1e-4 ? this.queryGround(level, dx / d * CRACK, dz / d * CRACK, this.pos.y + FOOT_STEP) : null;
+      if (across !== null && !across.halfpipe && across.normal.y > .94 && across.y >= this.pos.y - FOOT_STEP) hit = across;
+    }
     const steepHit = hit !== null && hit.normal.y < CONST.steepSnapNormal;
     const upWindow = steepHit ? TUNING.wallStick : 0.8;
     // Leaving a closed authored deck must clear its side before falling to

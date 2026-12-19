@@ -8,20 +8,21 @@
 // the transfer's number among those. It is the transfer drawn another way and nothing else. This holds
 // it to that:
 //
-//   - which transfers go over: never one with too little flight; of those with it, the session's
-//     first, then its fifth and its eighth, one of every three, never two running and never more than
+//   - which transfers go over: never one with too little flight; of those with it, the take's (the
+//     run's) first, then its fifth and its eighth, one of every three, never two running and never more than
 //     four without; one turn where the flight is short and two in a long one, never turning faster
 //     than he can; and a hop too short to go over is not counted;
 //   - its turn: from nothing to the whole of it over the transfer's own clock, at one pace, gathered
 //     and lost at the ends, never back;
-//   - on the rig, in the Side Pipe Lab's cascade, four times through in one session with nothing put
-//     in place: the hop goes over the first time and the third, the long transfer the fourth. The
+//   - on the rig, in the Side Pipe Lab's cascade, four times through in one take with nothing put
+//     in place: the hop goes over the first time and the third, the long transfer the fourth; and a
+//     new run starts the count over, as its replay starts from a level load. The
 //     drawn body makes a whole turn more than the lie the simulation keeps (which turns as evenly as
 //     ever), about his hips; he is in the grab the whole way round, knees folded, his hand on the
 //     board, and halfway he is upside down with the board over him; it is round before he lands and
 //     he lands it; both soles stay on the deck; no grab is taken, no trick is called and nothing more
-//     is scored than the plain transfer from the same place scores; the same instant drawn again is
-//     the same pose;
+//     is scored than a plain transfer at the same place in a take scores; the same instant drawn again
+//     is the same pose;
 //   - a turn the landing cuts short is brought round the nearer way, quickly and without a jump;
 //   - the same through the game's own animation runtime.
 //
@@ -33,11 +34,12 @@ import { makeCourseBot } from './side-pipe-lab-bot.mjs';
 
 const f2 = v => v.toFixed(2), deg = v => v * 180 / Math.PI;
 
-/** The Side Pipe Lab's cascade, ridden once more in the session as it stands: every frame of each of its
- * transfers. With `stage`, the session is first put where it says: `variant` transfers made so far, and
- * `chances` of them with the flight to go over. */
-function cascade({ p, level, CONST, THREE, bot, lab }, each = () => {}, stage = null) {
-  const run = bot.start({ from: [lab.C1.westLip - 3, lab.C1.westLipY + 0.15] });
+/** The Side Pipe Lab's cascade, ridden once: every frame of each of its transfers. A new run is a new
+ * take, and a take starts its count over; `again` rides it once more in the take as it stands instead,
+ * back on its deck the way a death puts him back. With `stage`, the take is first put where it says:
+ * `variant` transfers made so far, and `chances` of them with the flight to go over. */
+function cascade({ p, level, CONST, THREE, bot, lab }, each = () => {}, stage = null, again = false) {
+  const run = bot.start({ from: [lab.C1.westLip - 3, lab.C1.westLipY + 0.15], again });
   if (stage) { p.spinePoseVariant = stage.variant; p.spineFlipChances = stage.chances; }
   const UP = new THREE.Vector3(0, 1, 0), node = name => p.riderG.getObjectByName(name);
   // Everything the game pays while this goes on, by its label (the route's own pickups are not paid through here).
@@ -103,7 +105,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     assert.ok(numbers.every(n => spineTransferFlips(n, SPINE_FLIP.least - 0.01) === 0), 'with too little flight no transfer goes over');
     assert.ok(spineTransferFlips(0, room) === 0, 'nor does one that was never counted');
     assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => spineTransferFlips(n, room)), [1, 0, 0, 0, 1, 0, 0, 1],
-      'of the transfers with the flight, the session\'s first goes over, then its fifth and its eighth');
+      'of the transfers with the flight, the take\'s first goes over, then its fifth and its eighth');
     const over = numbers.map(n => spineTransferFlips(n, room)), share = over.reduce((a, b) => a + b, 0) / over.length;
     assert.ok(over.every(v => v === 0 || v === 1) && Math.abs(share - SPINE_FLIP.odds) < 1e-9, `one in three of them does (${f2(share)})`);
     let run = 0, longest = 0, gap = 0, widest = 0;
@@ -145,10 +147,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   const node = name => p.riderG.getObjectByName(name), where = name => node(name).getWorldPosition(new THREE.Vector3());
   const TRUNK = ['spine', 'chest', 'neck', 'head'], ARMS = ['elbow-left', 'wrist-left', 'elbow-right', 'wrist-right'];
 
-  // Ridden again and again in the one session, nothing put in place. Both of the cascade's transfers have
-  // the flight for it (the hop only just: two thirds of a second to the wall), so each time through is two
-  // of the session's chances: the hop is its first (over), its third (plain), its fifth (over) and its
-  // seventh (plain); the long transfer its second, fourth and sixth (plain) and its eighth (over).
+  // Ridden again and again in the one take, nothing put in place: a new run, then back on the cascade's deck
+  // three times the way a death puts him back. Both of the cascade's transfers have the flight for it (the
+  // hop only just: two thirds of a second to the wall), so each time through is two of the take's chances:
+  // the hop is its first (over), its third (plain), its fifth (over) and its seventh (plain); the long
+  // transfer its second, fourth and sixth (plain) and its eighth (over).
   let repeat = null;
   const first = cascade(world, (turn, frame, input) => {
     // The same instant drawn four more times, a third of the way round: the same pose.
@@ -159,7 +162,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
         shifted: p.bodyGroup.position.distanceTo(at), moved: Math.max(...ARMS.map((name, i) => where(name).distanceTo(arms[i]))) };
     }
   });
-  const second = cascade(world), third = cascade(world), fourth = cascade(world);
+  const second = cascade(world, undefined, null, true), third = cascade(world, undefined, null, true), fourth = cascade(world, undefined, null, true);
   const passes = [first, second, third, fourth], all = passes.flat();
   // A rigid grab could pass the turn and grip checks purely by spinning
   // about the hips. Look for follow-through inside that moving frame.
@@ -180,11 +183,16 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
 
   assert.ok(passes.every(turns => turns.length === 2), 'reference: the cascade makes its two transfers each time through');
   assert.ok(all.every(t => t.flight >= SPINE_FLIP.least), `reference: both have the flight for it (${f2(first[0].flight)} s and ${f2(first[1].flight)} s to the wall)`);
-  assert.deepEqual(all.map(t => t.number), [1, 2, 3, 4, 5, 6, 7, 8], 'reference: eight transfers into the session');
+  assert.deepEqual(all.map(t => t.number), [1, 2, 3, 4, 5, 6, 7, 8], 'reference: eight transfers into the take');
   assert.deepEqual(all.map(t => t.chance), [1, 2, 3, 4, 5, 6, 7, 8], 'every one of them is counted towards the next to go over');
   assert.deepEqual(passes.map(turns => turns.map(t => t.flips)), [[1, 0], [0, 0], [1, 0], [0, 1]],
-    'the hop goes over the first time through and the third, the long transfer the fourth: the session\'s first, fifth and eighth with the flight for it');
+    'the hop goes over the first time through and the third, the long transfer the fourth: the take\'s first, fifth and eighth with the flight for it');
   assert.ok(all.every(t => t.flips > 0 || t.frames.every(f => f.flip === 0)), 'and a transfer that does not go over is turned not at all');
+  // A new run is a new take, and its replay starts from a level load: the count starts over with it, so the
+  // replay draws the same transfers going over as the run did.
+  const fresh = cascade(world);
+  assert.deepEqual(fresh.map(t => [t.number, t.chance, t.flips]), [[1, 1, 1], [2, 2, 0]],
+    `a new run starts the count over: the hop is its first transfer again, and goes over (${JSON.stringify(fresh.map(t => [t.number, t.chance, t.flips]))})`);
 
   // Each that goes over, against the plain transfer from the same place.
   const hopPlain = second[0], longPlain = first[1];
@@ -224,8 +232,20 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   assert.ok(all.every(t => t.taken === 0 && t.trick === 0), 'no grab is taken and no trick is called in any of them: the grab he is drawn in is the transfer\'s, not a trick');
   assert.ok(passes.every(turns => turns.paid.every(entry => entry.label === 'Spine Transfer') && turns.paid.length === 2), 'nothing is paid, the whole way through, but the two transfers');
   assert.ok(all.every(t => t.paid.length === 1 && t.paidInFlight.length === 0), 'each is paid once, as it is made, and nothing more while he is in the air');
-  assert.ok(passes.every(turns => turns[0].paid[0].pay === hopPlain.paid[0].pay && turns[1].paid[0].pay === longPlain.paid[0].pay),
-    `and one that goes over is paid what the plain one from the same place is (${hopPlain.paid[0].pay} and ${longPlain.paid[0].pay})`);
+  // In one take each Spine Transfer pays less than the one before it (a trick loses value as a run repeats it),
+  // so the plain transfer to set one that goes over against is the one at the same place in another take: one
+  // put a chance on, nothing else, in which the long transfer goes over the second time through and the hop
+  // the fourth, and every transfer that goes over above is plain.
+  const shifted = [cascade(world, undefined, { variant: 0, chances: 1 })];
+  for (let k = 0; k < 3; k++) shifted.push(cascade(world, undefined, null, true));
+  const payOf = runs => runs.flat().map(t => t.paid[0]?.pay ?? null);
+  assert.deepEqual(shifted.map(turns => turns.map(t => t.flips)), [[0, 0], [0, 1], [0, 0], [1, 0]],
+    'reference: put a chance on, the long transfer goes over the second time through and the hop the fourth');
+  assert.ok(shifted.every(turns => turns.length === 2 && turns.paid.length === 2 && turns.paid.every(entry => entry.label === 'Spine Transfer')),
+    'reference: and nothing is paid there either but the two transfers each time through');
+  assert.deepEqual(payOf(passes), payOf(shifted),
+    `and one that goes over is paid what the plain one at the same place in the take is (${payOf(passes).join(', ')}: ` +
+    `the first, fifth and eighth over here and plain there, the fourth and seventh the other way round)`);
   assert.ok(repeat && repeat.turned < 1e-4 && repeat.shifted < 1e-4 && repeat.moved < 0.001,
     `drawing one instant of it five times gives one pose (trunk and head ${repeat?.turned.toExponential(1)} rad, elbows and wrists ${(1000 * (repeat?.moved ?? 1)).toFixed(2)} mm)`);
 
@@ -253,7 +273,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
 
   level.dispose();
   const [hop, , long] = [first[0], third[0], fourth[1]];
-  console.log(`PASS spine transfer flip: of the transfers with the flight for it the session's first, fifth and eighth go over forwards (one of every three), ` +
+  console.log(`PASS spine transfer flip: of the transfers with the flight for it the take's first, fifth and eighth go over forwards (one of every three), ` +
     `never one too short (the Side Pipe Lab's cascade, four times through: the hop, nothing, the hop, the long one); ` +
     `the hop's drawn body turns ${deg(hop.bodySwept).toFixed(0)} degrees for a lie that turns ${deg(hop.lieSwept).toFixed(0)}, about his hips, in his ${hop.kind} grab, ` +
     `${deg(sharpest(hop)).toFixed(1)} degrees a frame at most (the long one: ${deg(sharpest(long)).toFixed(1)}); round before the wall; soles on the deck; no grab taken, no trick called, nothing paid beyond the transfer; cut short, it finishes the nearer way.`);
@@ -268,10 +288,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   scene.updateMatrixWorld(true);
   p.competitionMode = false; p.endlessDeaths = true;
   const bot = makeCourseBot({ p, level, CONST, lab, makeInput, parts: entry.data.components });
-  // (a session's first transfer with the flight: the hop)
+  // (a take's first transfer with the flight: the hop)
   const [hop] = cascade({ p, level, CONST, THREE, bot, lab });
   assert.ok(hop && hop.flips === 1 && Math.abs(Math.max(...hop.frames.map(f => f.flip)) - 2 * Math.PI) < 1e-6 && hop.left === 0,
-    'through the game\'s own animation runtime the session\'s first transfer goes over forwards, a whole turn, with nothing of it left');
+    'through the game\'s own animation runtime the take\'s first transfer goes over forwards, a whole turn, with nothing of it left');
   assert.ok(hop.bodySwept - hop.lieSwept > 2 * Math.PI - 0.6, `the drawn body turns a whole turn more than his lie (${f2(deg(hop.bodySwept))} against ${f2(deg(hop.lieSwept))} degrees)`);
   assert.ok(hop.sole < 0.003 && hop.end.state === 'ride' && hop.end.grounded && !hop.end.bail, `both soles on the deck (worst ${(hop.sole * 1000).toFixed(2)} mm), landed and riding`);
   assert.ok(hop.taken === 0 && hop.trick === 0 && hop.paid.length === 1 && hop.paid[0].label === 'Spine Transfer', 'and it is no trick there either');
