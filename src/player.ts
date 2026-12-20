@@ -1146,6 +1146,7 @@ interface GroundHit {
   crate?: Crate; // identity-bearing temporary lid support
   moverId?: number; // standing on a moving platform: ride along with it
   conveyorId?: number; // standing on a conveyor belt: carried along while free to move
+  conveyorBelt?: boolean; // moving-belt collider (e.g. Shopify park conveyor)
   crumbleId?: number; // standing on a crumble pad: it starts breaking
   slippy?: boolean; // an icy/slick plank: friction cut so you skate on and can't stop short
   iceGrip?: number; // authored multiplier; absence uses the shared surface default
@@ -2903,6 +2904,8 @@ export class Player {
   private readonly naturalGrindEnd = new THREE.Vector3();
   private prevPos = new THREE.Vector3(); // for travel-direction facing
   private readonly conveyorCarry = new THREE.Vector3(); // world carry applied by conveyor/conveyor-crate this tick
+  private readonly activeBeltVel = new THREE.Vector3(); // horizontal velocity of conveyor belt under wheels this tick
+  private readonly prevConveyorVel = new THREE.Vector3(); // last tick's conveyor belt velocity while mounted & grounded
   /** Cumulative coordinate rebases, consumed by the camera (never a respawn). */
   verticalLoopOffset = 0;
   private readonly loopRebaseMatrix=new THREE.Matrix4();
@@ -6640,6 +6643,8 @@ export class Player {
     this.characterBounds.makeEmpty();this.previousCharacterBounds.makeEmpty();
     this.groundHit = null;
     this.conveyorCarry.set(0, 0, 0);
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.loopRide = null;
     this.loopFall = false;
     this.sideView = null;
@@ -7288,16 +7293,23 @@ export class Player {
       }
     }
     this.conveyorCarry.set(0, 0, 0);
+    this.activeBeltVel.set(0, 0, 0);
+    let onConveyorBelt = false;
     if (this.grounded && this.groundHit) {
       level.ropeBridges.carry(this,this.groundHit.mesh,this.pos);
       if (this.groundHit.moverId !== undefined) {
         const delta = level.moverDelta(this.groundHit.moverId, this.pos);
         this.pos.add(delta);
+        if (this.groundHit.conveyorBelt) {
+          this.conveyorCarry.copy(delta);
+          onConveyorBelt = true;
+        }
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
       } else if (this.groundHit.conveyorId !== undefined) {
         const delta = level.conveyorDelta(this.groundHit.conveyorId);
         this.pos.add(delta);
         this.conveyorCarry.copy(delta);
+        onConveyorBelt = true;
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
       } else if (this.groundHit.crate?.lastDelta && this.groundHit.crate.lastDelta.lengthSq() > 0) {
         const delta = this.groundHit.crate.lastDelta;
@@ -7313,6 +7325,49 @@ export class Player {
         }
       }
       if (this.groundHit.crumbleId !== undefined) level.touchCrumble(this.groundHit.crumbleId);
+    }
+    if (onConveyorBelt && dt > 0) {
+      this.activeBeltVel.set(this.conveyorCarry.x / dt, 0, this.conveyorCarry.z / dt);
+    }
+    const mountedBeltEligible =
+      !this.isBailing && !this.wallriding && !this.vertAir && !this.pipeHang &&
+      !this.loopRide && !this.tightropeRail && this.lipStallT <= 0 &&
+      ((this.state === 'ride' && this.freeSkate) || (this.state === 'air' && (this.freeSkate || this.airFromSkate)));
+    if (!mountedBeltEligible) {
+      this.prevConveyorVel.set(0, 0, 0);
+    } else if (this.grounded && this.state === 'ride' && this.activeBeltVel.lengthSq() > 1e-6) {
+      if (this.prevConveyorVel.lengthSq() <= 1e-6) {
+        // Entry handoff: preserve world horizontal speed along heading (against belt adds |bPar|; with belt clamps >= 0).
+        const bPar = this.activeBeltVel.x * this.axisF.x + this.activeBeltVel.z * this.axisF.z;
+        if (this.speed > 0.15) this.speed = Math.max(0, this.speed - bPar);
+      }
+      this.prevConveyorVel.copy(this.activeBeltVel);
+    } else if (this.prevConveyorVel.lengthSq() > 1e-6) {
+      // Exit handoff (rolled off belt onto floor, off ledge, or first air tick after ollie): convert to world velocity.
+      const vx = this.axisF.x * this.speed + this.prevConveyorVel.x;
+      const vz = this.axisF.z * this.speed + this.prevConveyorVel.z;
+      const worldSpd = Math.hypot(vx, vz);
+      if (worldSpd <= 0.05) {
+        this.speed = 0;
+      } else {
+        const dot = vx * this.axisF.x + vz * this.axisF.z;
+        if (dot < 0) {
+          const oldStance = this.stance;
+          this.stance = (-oldStance) as 1 | -1;
+          this.visualYaw = wrapAngle(this.visualYaw + oldStance * Math.PI * this.sidePose);
+        }
+        const onSideLine = level.zoneAt(this.pos.x, this.pos.z)?.line === true;
+        if (onSideLine) {
+          const sx = Math.abs(vx) > 1e-4 ? Math.sign(vx) : Math.sign(this.axisF.x || 1);
+          this.axisF.set(sx, 0, 0);
+        } else {
+          this.axisF.set(vx / worldSpd, 0, vz / worldSpd);
+        }
+        this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+        this.speed = worldSpd;
+        this.endParkBoardStop();
+      }
+      this.prevConveyorVel.set(0, 0, 0);
     }
     level.playerPos.copy(this.pos); // the boulder chase reads this
     // A foot jump keeps the slippery descent's on-foot ownership. Clearing
@@ -7837,6 +7892,8 @@ export class Player {
       if (this.comboFailT <= 0 && this.state !== 'dead' && this.state !== 'gameover') {
         this.comboDied = true;
         this.state = 'dead';
+        this.activeBeltVel.set(0, 0, 0);
+        this.prevConveyorVel.set(0, 0, 0);
         this.bailing = false;
         this.respawnTimer = CONST.respawnDelay;
         this.onDeath(); // fade to black; the respawn restores normal dress
@@ -8594,6 +8651,9 @@ export class Player {
     this.walkVelocity.set(0, 0, 0);
     this.rideNormal.set(0, 1, 0);
     this.groundHit = null;
+    this.conveyorCarry.set(0, 0, 0);
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     const entrySpeed = originalPaddleboardReplay() ? 0 : -Math.min(4.6, .65 + Math.abs(this.vVel) * .36);
     const initial = mounted ? entrySpeed : Math.max(-3, Math.min(2, this.vVel));
     this.vVel = wading ? 0 : initial - 5 * plunge;
@@ -10531,6 +10591,8 @@ export class Player {
         this.softSkateImpactT = 0;
         this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
+        this.activeBeltVel.set(0, 0, 0);
+        this.prevConveyorVel.set(0, 0, 0);
         this.skatePose = this.sidePose = this.deckPose = 0;
         this.chargeTimer = this.skateCharge = this.walkRamp = 0;
         this.walkVelocity.set(0,0,0);
@@ -10736,7 +10798,28 @@ export class Player {
     // Flattened after a slam OR knocked down by a bail. A slam stays parked;
     // a bail's latter phase routes held movement through its roll-up below.
     const slamFlat = this.slamFlatT > 0 || this.bailDownT > 0;
-    if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) return;
+    if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) {
+      if (this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined) {
+        const hit = this.queryGround(level);
+        if (hit && hit.y >= this.pos.y - 1.4 && hit.y <= this.pos.y + 0.8) {
+          this.pos.y = hit.y;
+          this.groundHit = hit;
+          this.surfaceName = hit.name;
+          this.crateFloor = hit.crate ?? null;
+          if (hit.outOfBounds) { this.returnFromOutOfBounds(level); return; }
+          if (hit.lethal) { this.die(); return; }
+        } else {
+          this.state = 'air';
+          this.grounded = false;
+          this.groundHit = hit;
+          this.airFromSkate = this.freeSkate;
+          this.airGrav = 'board';
+          this.endParkBoardStop();
+          this.coyoteTimer = CONST.coyoteTime;
+        }
+      }
+      return;
+    }
 
     // Letting go of Circle forgets the slide->crawl chain and lifts the Circle
     // brake's crouch lock (both re-arm only on a fresh press).
@@ -10941,7 +11024,10 @@ export class Player {
       this.walkVelocity.set(0, 0, 0);
       this.walkTurnaround = false;
       this.walkIntent.set(0, 0, 0);
+      if (this.activeBeltVel.lengthSq() > 1e-6) this.prevConveyorVel.copy(this.activeBeltVel);
     } else if (!free && this.freeSkate) {
+      this.activeBeltVel.set(0, 0, 0);
+      this.prevConveyorVel.set(0, 0, 0);
       if (this.grounded && steppedOff && !this.isBailing) {
         sfx.play('dismount', .35);
         this.sound.hit(this.supportSound(), .29);
@@ -11195,6 +11281,9 @@ export class Player {
       let pipeBrake = 0; // a side-on pipe's brake (m/s²): it slows the swing without cancelling the walls' pull
       const hill = this.ridingHill;
       let climbAsked = false;
+      const onBelt = this.activeBeltVel.lengthSq() > 1e-6;
+      const beltPar = onBelt ? this.activeBeltVel.x * this.axisF.x + this.activeBeltVel.z * this.axisF.z : 0;
+      const beltDrag = onBelt && beltPar < 0 ? 2.5 * (-beltPar) : 0;
       if (this.slideTimer > 0) {
         this.slideContactLatch = true;
         // The attack covers its authored distance. Dry ground brakes to a
@@ -11263,7 +11352,7 @@ export class Player {
         const s = Math.abs(this.speed);
         const ramp = Math.min(1, this.brakeT / TUNING.brakeRampTime);
         const ease = 0.25 + 0.75 * Math.min(1, s / Math.max(TUNING.cruiseSpeed, 1));
-        const rate = TUNING.turnaround * ramp * ramp * ease * iceGrip;
+        const rate = TUNING.turnaround * ramp * ramp * ease * iceGrip + beltDrag;
         this.speed = Math.sign(this.speed) * Math.max(0, s - rate * dt);
         braking = true;
         // screech only once the brake is really biting, not on a light tap
@@ -11393,7 +11482,7 @@ export class Player {
             }
             const s = Math.abs(this.speed);
             const ease = 0.25 + 0.75 * Math.min(1, s / Math.max(TUNING.cruiseSpeed, 1));
-            this.speed = Math.max(0, this.speed - TUNING.turnaround * ease * slick * dt);
+            this.speed = Math.max(0, this.speed - (TUNING.turnaround * ease * slick + beltDrag) * dt);
             braking = true;
             // Prevent a held brake from becoming an immediate reverse sprint.
             if (this.speed <= TUNING.walkSpeed + 0.5) this.brakeLockT = TUNING.brakeLockTime;
@@ -11432,7 +11521,26 @@ export class Player {
             // hard-earned downhill overspeed back down (that read as greasy).
             if (this.charging && this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
               this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
-            else if (!this.charging && !onPipe) this.cruiseEase(dt, steepGround);
+            else if (!this.charging && !onPipe) {
+              if (onBelt) {
+                const rawMag = Math.hypot(rx, ry);
+                const stickScale = rawMag > 1 ? 1 / rawMag : 1;
+                const wishX = (cfc.x * ry - cfc.z * rx) * stickScale;
+                const stickDrive = sideLine
+                  ? Math.max(0, wishX * this.axisF.x)
+                  : Math.min(1, rawMag);
+                const cruiseTarget = Math.min(TUNING.cruiseSpeed, TUNING.maxSpeed, groundSpeedLimit(this.groundHit)) * stickDrive * stickDrive;
+                if (!steepGround && this.speed <= cruiseTarget) {
+                  this.speed = Math.min(cruiseTarget, this.speed + TUNING.chargeDecay * this.authoredIceGrip() * dt);
+                } else {
+                  this.frictionBleed(dt, steepGround);
+                  if (beltDrag > 0 && this.softSkateImpactT <= 0) this.speed = Math.max(cruiseTarget, this.speed - beltDrag * dt);
+                  else if (this.speed < cruiseTarget) this.speed = cruiseTarget;
+                }
+              } else {
+                this.cruiseEase(dt, steepGround);
+              }
+            }
           }
         } else if (this.charging && this.speed > 1 && pipeBrake === 0) {
           this.chaseBrakeAngle = null;
@@ -11450,6 +11558,8 @@ export class Player {
               !this.groundHit?.slippy && !this.groundHit?.beachSand)
             this.speed = parkCoastSpeed(this.speed, dt);
           else if (!onPipe) this.frictionBleed(dt, steepGround);
+          if (!onPipe && beltDrag > 0 && this.softSkateImpactT <= 0)
+            this.speed = Math.max(0, this.speed - beltDrag * dt);
         }
       } else if (this.charging) {
         // build toward maxSpeed in the stick's direction; with no direction
@@ -14647,6 +14757,8 @@ export class Player {
       // DetachBoardForTraversal boundary.
       this.detachBoardForTraversal(level);
       this.state = 'rope';
+      this.activeBeltVel.set(0, 0, 0);
+      this.prevConveyorVel.set(0, 0, 0);
       // ...and the slide-jump arc's launch too. These only cleared on a
       // WHEELS-DOWN landing, so catching a rope mid slide-jump carried the
       // cross-heading drift and the air-steer lockout into the NEXT air.
@@ -16815,6 +16927,8 @@ export class Player {
     }
     this.bailEntryTravel.copy(BAIL_V);
     this.cancelWipeoutActions();
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.bailDownT = Math.max(0.05, duration);
     this.bailRecoverDuration = Math.min(BAIL_RECOVER_TIME, this.bailDownT);
     this.bailRecoverT = -1;
@@ -17711,6 +17825,8 @@ export class Player {
     const alongVel = worldVx * sample.tangent.x + worldVz * sample.tangent.z;
     this.grindDir = alongVel >= 0 ? 1 : -1;
     this.state = 'grind';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.grounded = false;
     this.vVel = 0;
     this.crawling = false;
@@ -22618,6 +22734,8 @@ export class Player {
     // zone/lane system — the hang must never rotate them (that scrambles the
     // controls after you let go). The hang's facing is owned by syncVisual.
     this.state = 'hang';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.clearTightropeState(true);
     this.boardOllieAir = false;
     this.emergencyEjectCharging = false;
@@ -23018,6 +23136,8 @@ export class Player {
     this.ledgeHands.reset(); this.ledgeVisualCentre = null;
     this.setHangClip(null);
     this.state = 'hang';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.speed = 0; this.vVel = 0;
     this.walkVelocity.set(0, 0, 0); this.walkIntent.set(0, 0, 0); this.walkTurnaround = false;
     this.grounded = false; this.charging = false; this.chargeTimer = 0;
@@ -27602,6 +27722,8 @@ export class Player {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
     this.state = 'dead';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.lensFlick = cause === 'flick'; this.lensRun = null;
     this.runLevel?.lockTrialClock();
     this.gameOverPending = false;
@@ -27982,6 +28104,7 @@ export class Player {
       skateCamera: hit.object.userData.skateCamera === true,
       moverId: hit.object.userData.moverId as number | undefined,
       conveyorId: hit.object.userData.conveyorId as number | undefined,
+      conveyorBelt: hit.object.userData.conveyorBelt === true,
       crumbleId: hit.object.userData.crumbleId as number | undefined,
       slippy: hit.object.userData.slippy as boolean | undefined,
       iceGrip: hit.object.userData.iceGrip as number | undefined,

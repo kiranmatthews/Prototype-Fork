@@ -634,6 +634,7 @@ export class ShopifyParkMotion {
       mesh.matrixAutoUpdate = false;
       const mover: MoverEntry = {mesh, base: mesh.position.clone(), axisV: UP.clone(), amp: 0, speed: 0, phase: 0, lastDelta: new THREE.Vector3()};
       mesh.userData.moverId = this.level.movers.length;
+      mesh.userData.conveyorBelt = true;
       this.level.movers.push(mover);
       belt.parts.push({mesh, rest: mesh.position.clone(), mover});
     }
