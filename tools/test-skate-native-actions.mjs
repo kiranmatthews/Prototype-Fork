@@ -147,7 +147,9 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
   for(let f=0;f<20;f++)step({jumpHeld:true});
   assert.equal(motion.phase,'charge');
   assert.ok(motion.time>beforeTime&&hipQ().angleTo(beforeTurn)>2,'rolling stance change restarted the clip or kept the old hips');
-  run('manual and release',()=>{},p=>p.manualing!==0||Math.abs(p.manualPitch)>.001,
+  // A pushing foot can still be behind the tail at manual entry. It gets
+  // .135 s to return in deck space, then the controller owns every joint.
+  run('manual and release',()=>{},settled(p=>p.manualing!==0||Math.abs(p.manualPitch)>.001,.135),
     f=>({moveY:f===1?1:f===3?-1:0,jumpHeld:f===35,jumpPressed:f===35,jumpReleased:f===36}),100);
   assert.equal(p.manualing,0,'ollie did not release the manual');rejoined();
   run('ice stride and brace',p=>{p.pos.set(300,.2,0);p.prevPos.copy(p.pos);p.groundHit=p.queryGround(level);},
@@ -171,7 +173,9 @@ await withSkateRuntime(async({server,scene,level,Player,CONST,THREE})=>{
   for(const [name,setup,owns] of [
     // (the wobble is come to out of the library's pose over a tenth of a second; after that it is the controller's alone)
     ['sketchy landing',p=>{p.sketchyT=.6;},p=>p.sketchyT>0&&p.sketchyT<.48],
-    ['wallride release',p=>{air(p);p.wallridePose=1;p.wallNormal.set(1,0,0);},p=>p.wallridePose>.001],
+    // Carry the previous air through the catch. After nine ticks even the
+    // fading wall pose must remain exactly as the controller solved it.
+    ['wallride release',p=>{air(p);p.wallridePose=1;p.wallNormal.set(1,0,0);},settled(p=>p.wallridePose>.001,.15)],
     ['spring flight',p=>{air(p);p.trampolineAir=p.bounceJump=true;p.trampolineLaunchSpeed=56;},p=>p.trampolineAir],
   ])run(name,setup,owns,()=>({}),35);
   motion.dispose();runtimes.forEach(r=>r.dispose());

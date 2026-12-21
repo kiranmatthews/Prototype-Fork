@@ -4287,7 +4287,11 @@ function updateCamera(dt: number): void {
     ? {x:1,z:0} : level.laneDirAt(subject.x, subject.y, subject.z) ??
       (level.hudMode === 'bonus' ? {x:1,z:0} : null);
   cameraViewFraming.apply(camera, viewMatch, subject, framingSnap,
-    level.hudMode === 'bonus' ? { groundY: player.waterDeathSurface ?? (player.groundBelowY !== null && player.groundBelowY > level.killY ? player.groundBelowY : null), grounded: player.grounded || player.waterDeathSurface !== null, dt } : undefined,
+    level.hudMode === 'bonus' ? {
+      groundY: player.waterDeathSurface ?? (cameraFallHold.followingDrop ? subject.y :
+        player.groundBelowY !== null && player.groundBelowY > level.killY ? player.groundBelowY : null),
+      grounded: player.grounded || player.waterDeathSurface !== null, dt,
+    } : undefined,
     level.hudMode === 'bonus' ? undefined : {travel:viewTravel,distance:Math.hypot(TUNING.camDist,TUNING.camHeight-1.3),dt});
   // The chase rig has its own heading; authored view volumes still own the
   // canonical input direction, independently from this presentation layer.
@@ -5211,6 +5215,7 @@ function advanceFrame(nowMs: number): void {
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);
     // A flicked body on the lens goes with the shot as it is drawn, knock and all (its steps placed it a frame earlier).
     player.holdLensRunToShot(camera, renderAlpha);
+    player.presentPitExit(camera, renderAlpha);
   // Puffs integrate on the RENDER clock, not the fixed step: they are pure
   // decoration with no gameplay authority, and they must billboard against the
   // camera basis that was settled a line ago or they lag the shot by a frame.

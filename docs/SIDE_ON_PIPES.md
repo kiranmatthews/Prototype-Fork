@@ -93,8 +93,8 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 Nothing in `src/tuning.ts` changed.
 
 How a hang and a transfer are *drawn* — the trail behind the deck on the way up, the tuck and float at
-the top, the reach and the brace coming down, and a transfer that winds up, is driven over, runs past
-the far wall and is caught — is in `docs/CHARACTER_ELASTICITY.md` (Vert air and spine transfer). None of
+the top, the reach and the brace coming down, and a transfer that gathers speed out of the hang
+and eases onto the far wall — is in `docs/CHARACTER_ELASTICITY.md` (Vert air and spine transfer). None of
 it moves the rider, his clock or his contacts: the rows above are the whole of what the pipe does.
 
 The pop-out is drawn up off the wall on a curve. In the hang the whole of him lies along the wall; the
@@ -103,6 +103,8 @@ upright, eased in and eased out (in a shorter air, over four fifths of the time 
 down, and never in under 0.18 s), and goes on doing so across a touchdown that comes sooner. The first
 frame of that air turns him a degree or two; left to the ease that lays him onto a wall it turned him
 18° to 36°, his board half a metre to a metre from where it had been against his hips.
+On both decks of High Chief's stage and in the lab, the pop-out keeps the hang's reduced limb
+stretch until touchdown. Clearing the lip therefore leaves the legs moving through one continuous air.
 
 On the wall the whole of him lies on the ground his board is riding, and it is that ground which turns
 him. From the flat into the foot of a curve, up it, and back down it and out along the flat, the drawn
@@ -177,9 +179,10 @@ above the curve than the last, and nothing else changes between them. Walked eas
 his board at the highest coping, waiting, and Jump drops him in. Let run, the board is flat out after one
 drop-in and airs the rest (a staircase of verts, above). The route bot brakes all the way down: on each
 wall the stick against the travel (the pipe brake, pressed a few frames after he is on the wall, since a
-direction held as he arrives on a pipe is a carve), on each deck Circle. It airs the two middle lips, waits
-on the lowest coping, drops in again and is stopped by Circle on the floor at the foot, on his feet there
-before the conveyor and the boxes riding it (4.5 s after the spawn, 1.1 m short of the belt, having flown
+direction held as he arrives on a pipe is a carve), on each deck Circle. It airs the two middle lips,
+spinning through the floating wood on the second descent before it catches his head. He waits on the
+lowest coping, drops in again and brakes to a stop on the floor at the foot. He steps off the board
+before the conveyor and the boxes riding it (4.7 s after the spawn, 1.1 m short of the belt, having flown
 the two lips at 21 and 19 m/s). Met on foot from below, what a runner does at the top of each
 wall is decided by the lip's height above the last place his feet hold (`docs/VERT_RUN_UP.md`): 1.25 m, he
 bounds over the lip; 2.6 m, he runs two steps up the wall and mantles out; 3.75 m, he leaps, catches the lip
@@ -191,6 +194,23 @@ rider into the air over its coping, and the stick over the lip with Jump carries
 deck; rolled up to from above, each lip is whatever his speed makes it: waited on with the tail set on the
 coping, dropped straight into, or flown off.
 
+## Ladders beside the start
+
+Walk **left** from spawn on foot. The steel ladder is 4 m away. Hold **Up** within reach of its
+rungs and keep climbing to step onto the raised deck. Walk across the deck and press **Down**
+at its far edge to take the rope ladder down. Neutral holds the current rung, even through a
+swing. Jump releases on button-up as on a swing rope. Either ladder can be taken in either
+direction, caught during a jump or passed on the floor without grabbing it.
+
+In the editor, **fixed ladder** (`ladder`) and **rope ladder** (`ropeladder`) place the centre of
+the top rung at `p`, level with the landing. The ladder extends `len` metres downward (2.4–30,
+default 5.6). Its face points toward +Z before `yaw` in degrees. Keep the climb clear in front
+of it. To step off at the top, provide a platform behind the ladder or at either side, about
+1.3 m from the climbing line. A ladder with no landing holds at the top for a jump. On the
+rope version `amp` sets swing in radians, `speed` is radians per second (0 picks the natural
+pendulum rate), and `phase` is the starting angle on the clock. Leave room for the lower
+end to swing. Run `node tools/test-ladders.mjs` to replay both examples and check contacts.
+
 ## Authoring rules the test course paid for
 
 - **Keep a pipe that must be read at a glance about 12 m lip to lip.** The view shows 13.4 m ahead of a
@@ -201,10 +221,11 @@ coping, dropped straight into, or flown off.
   boxes and small platforms can follow a deck directly and be played on foot; rolling on, the same floor
   is taken on the board from that speed up to its cruise. Give the landing deck and the floor behind it
   the 7 m, and nothing lethal in the first 3 m past the touchdown. The exits that arrive FAST are a rail's
-  landing and an open-sided ramp's run-out. There a rider arrives at 20 m/s or more, a floor crate or
-  a **checkpoint** under 12.5 m/s is a tumble, a wall is a wipe-out, and his crate-contact box is about
-  3.7 m tall, so "overhead" rows start 3.4 m up (a full on-foot jump heads 3.8 m). End such a stretch
-  with the gate or another pipe, not a step.
+  landing and an open-sided ramp's run-out. There a rider arrives at 20 m/s or more and can break
+  floor wood or bank a **checkpoint** even with a neutral stick. A neutral coast under 12.5 m/s
+  rebounds. A low metal crate can trip the rider and a tall metal stack acts as a wall.
+  Allow 3.4 m below overhead rows to clear the head. A full on-foot jump heads 3.8 m.
+  End such a stretch with the gate or another pipe.
 - **How far a pop-out carries depends on how high the hang was when Jump was pressed**: 2 m out of a low
   hang, 4–7 m from the walls on this course. Give a decked exit ≥ 12 m of plain floor before anything
   that hurts.

@@ -31,7 +31,9 @@ export async function withSkateRuntime(run, options = {}) {
     globalThis.document.documentElement.style.setProperty ??= (() => {});
   }
   await options.prepareRuntime?.();
-  const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true },
+  // This is a single test run. A file edit during an SSR load must not
+  // invalidate half the module graph and register the level sources twice.
+  const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, watch: null },
     plugins: options.vitePlugins });
   const warn = console.warn, error = console.error;
   console.warn = (...a) => { if (!/failed|GLB|procedural skateboard/i.test(String(a[0]))) warn(...a); };
@@ -53,7 +55,8 @@ export async function withSkateRuntime(run, options = {}) {
       Player=class extends BasePlayer{
         constructor(scene){super(scene);
           const rig=RigBinding.fromSculptRuntime(this.animationRig.root).definition;
-          animationDisposables.push(createCharacterAnimationRuntime(this,gameplayAnimationDocument(createPlayerStarterAnimationSuite(rig),rig,jak)),
+          this.animationRuntime=createCharacterAnimationRuntime(this,gameplayAnimationDocument(createPlayerStarterAnimationSuite(rig),rig,jak));
+          animationDisposables.push(this.animationRuntime,
             new GameplayAnimationPresentation(this,scene,{jak,skate,ink}));
         }
       };

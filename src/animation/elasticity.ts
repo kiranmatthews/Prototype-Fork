@@ -7,6 +7,7 @@ import { sampleSkateRevert } from '../skateBodyMotion';
 import { sampleBackflip, sampleFootFlip, sampleImpossible } from '../skateTricks';
 import { RAIL_VAULT_ELASTIC_BEATS } from './railVault';
 import { BOX_CLAMBER_ELASTIC_BEATS } from './boxClamber';
+import { pitFallElasticity } from './pitFall';
 import { BOARD_CLAMBER_ELASTIC_BEATS, BOARD_LEDGE_GRAB_ELASTIC_BEATS, CLAMBER_REACH, GRAB_REACH } from './boardLedge';
 import type { SpineTransferMotion, VertAirPose } from '../vertSkateMotion';
 
@@ -17,6 +18,7 @@ const PROFILES:Record<string,Amplitudes> = {
   idle:[.022,.012,.022,.008,.010], walk:[.040,.020,.035,.035,.048], run:[.070,.025,.050,.055,.080],
   'ice-skate':[.040,.020,.045,0,0], // independent upper-body rebound; feet retain deck contact
   'skate-spin':[.085,.13,.16,0,0],
+  'skate-crate':[.14,.11,.16,.08,.105], // impact, extension and catch with both soles solved to the deck
   'skate-air':[.075,.09,.12,0,0], // open on the pop, fold into the tuck, keep both soles on the deck
   'vert-pump':[.055,.025,.045,0,0],
   'storm-avatar':[.075,.12,.14,0,0], // expressive cartoon rib-cage squash/stretch and raised-arm reach; planted feet stay fixed
@@ -24,6 +26,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'vert-air':[.045,.055,.085,0,0], // a thrown arm lengthens and the trunk gives with the tuck; the deck keeps both leg lengths
   'ice-walk':[.045,.025,.055,.008,.012], // delayed balance arms, restrained leg lengths keep low scuffs
   'sticky-walk':[.060,.035,.055,0,0], // chest and working arms; the clip keys its own leg lengths (the stuck leg's stretch and snap)
+  'run-to-sticky':[0,.060,.085,0,0], 'sticky-to-run':[0,.045,.075,0,0], // keyed torso and planted legs, spring through the arms
   'ice-glide':[.035,.030,.055,0,0], // the chest and the balancing arms give and rebound; both gliding shoes keep their lengths
   'slope-slide':[.030,.025,.035,0,0], // upper-body rebound; both sliding shoes retain their lengths
   'swim-idle':[.025,.035,.045,.015,.022], swim:[.055,.060,.090,.045,.060],
@@ -79,6 +82,7 @@ const PROFILES:Record<string,Amplitudes> = {
   'pancake-slam-impact':[0,.28,.40,.30,.40], // limbs spread longer at contact; never shorten into the floor
   bail:[.045,.045,.060,.060,.080],
   death:[.040,.020,.030,.025,.035], spin:[.045,.030,.045,.025,.040],
+  'pit-fall':[.48,.37,.49,.36,.48],
 };
 /** Shared segment amplitudes for imported creature rigs as well as player clips.
  * Callers receive a copy so per-character tuning cannot change player defaults. */
@@ -122,6 +126,7 @@ export function withCharacterElasticity(clip:AnimationClip,rig?:RigDefinition):A
         :name==='roll-land'?[[0,0],[.10,-.75],[.34,-1],[.53,-.8],[.68,.45],[.84,-.12],[1,0]]
         :name==='vert-climb'?[[0,0],[.09,-.85],[.18,.75],[.26,.2],[.42,-.9],[.58,.55],[.73,-.65],[.87,.7],[1,0]]
         :name==='box-clamber'?BOX_CLAMBER_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
+        :name==='pit-fall'?pitFallElasticity(part)
         :name==='rail-vault'?RAIL_VAULT_ELASTIC_BEATS.map(([phase,value])=>[phase,value])
         :name==='board-clamber'?(part===1||part===2?CLAMBER_REACH:BOARD_CLAMBER_ELASTIC_BEATS).map(([phase,value])=>[phase,value])
         :name==='board-ledge-grab'?(part===1||part===2?GRAB_REACH:BOARD_LEDGE_GRAB_ELASTIC_BEATS).map(([phase,value])=>[phase,value])
@@ -176,10 +181,10 @@ export function skateVertAirElasticity(air:VertAirPose):Record<string,number>{
 /** Maximum independent arm-shaft reach multiplier used by Tornado Twist and Kite Grab. */
 export const SKATE_ARM_REACH_LIMIT = 2.5;
 
-/** Tornado Twist reaches to its leading-hand Weddle grip from a high pelvis. */
+/** The shoulder takes part of the Weddle reach as the knees gather. */
 export function skate900Elasticity(weight:number,stance:number):Record<string,number> {
   const t=Math.max(0,Math.min(1,weight)),reach=t*t*(3-2*t),side=stance>0?'right':'left';
-  return {[`deform.arm.upper.${side}.length`]:1+1.1*reach,[`deform.arm.lower.${side}.length`]:1+1.3*reach};
+  return {[`deform.arm.upper.${side}.length`]:1+.82*reach,[`deform.arm.lower.${side}.length`]:1+.90*reach};
 }
 
 /** One independently stretched hanging arm and a finite torso rebound.
@@ -246,7 +251,7 @@ export function skateFootFlipElasticity(motion:ReturnType<typeof sampleFootFlip>
   const values={...ollie};
   for(const [id,part] of ELASTIC_LENGTH_CONTROLS){
     if(part===1||part===2){
-      if(motion.scoopFlip){const base=ollie[id]??1;values[id]=base+((part===1?1.25:1.35)-base)*motion.arms;}
+      if(motion.scoopFlip){const base=ollie[id]??1;values[id]=base+((part===1?1.16:1.22)-base)*motion.arms;}
       continue;
     }
     const target=part===0?.94:part===3?.88:.84,base=ollie[id]??1;
@@ -267,7 +272,7 @@ export function skateImpossibleElasticity(motion:ReturnType<typeof sampleImpossi
   const values={...ollie};
   for(const [id,part] of ELASTIC_LENGTH_CONTROLS){
     const leading=id.includes(`.${stance>0?'right':'left'}.`);
-    const target=part===0?.88:part===1?1.45:part===2?1.55:leading?(part===3?.60:.56):(part===3?1.02:1.04);
+    const target=part===0?.88:part===1?1.20:part===2?1.26:leading?(part===3?.60:.56):(part===3?1.02:1.04);
     const base=ollie[id]??1;values[id]=base+(target-base)*motion.wrap;
   }
   return values;

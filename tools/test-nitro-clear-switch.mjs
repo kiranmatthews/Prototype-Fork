@@ -217,7 +217,7 @@ console.error = (...args) => {
 
 const fixtures = [];
 try {
-  const { BUILTIN_LEVELS, Level } = await server.ssrLoadModule("/src/level.ts");
+  const { BUILTIN_LEVELS, Level, levelList, setUserLevels } = await server.ssrLoadModule("/src/level.ts");
   const { Player } = await server.ssrLoadModule("/src/player.ts");
   const { swirls } = await server.ssrLoadModule("/src/swirls.ts");
 
@@ -395,16 +395,18 @@ try {
     "generated switch leaked through hand-built capture",
   );
 
-  // Exercise the actual shipped registry and published overrides. A strict
-  // support search is only useful if every current Nitro course can satisfy
-  // it; this catches a switch silently disappearing after level geometry is
-  // replaced or its gate rotates.
-  const published = JSON.parse(
+  // Test every shipped source plus playable overrides from the frozen
+  // archive. Import the latter through the game's registry so a deleted
+  // course in an old save cannot be constructed as a live campaign slot.
+  const archive = JSON.parse(
     await readFile(path.join(ROOT, "public/levels.json"), "utf8"),
   );
+  const overrides = archive.levels.filter(supportedPackEntry);
+  assert.ok(setUserLevels(overrides), "could not import archived editor fixtures");
+  const playable = new Set(levelList().map(entry => entry.id));
   const shippedEntries = [
     ...BUILTIN_LEVELS,
-    ...(Array.isArray(published.levels) ? published.levels.filter(supportedPackEntry) : []),
+    ...overrides.filter(entry => playable.has(entry.id)),
   ];
   for (const entry of shippedEntries) {
     const level = new Level(new THREE.Scene(), entry);

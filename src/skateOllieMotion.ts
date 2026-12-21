@@ -35,6 +35,7 @@ const ARMS:Record<Phase,Keys>={rise:[[0,-.3],[.1,-.85],[.5,-.7],[1,.1]],fall:[[0
 
 export interface SkateOllieMotionInput {
   active:boolean; grounded:boolean; verticalVelocity:number; launchVelocity:number;
+  vertAir?:boolean;
   airborneSeconds:number; fallReferenceVelocity:number; time?:number; reset?:boolean;
 }
 export interface SkateOlliePose {
@@ -64,9 +65,13 @@ export class SkateOllieMotion {
     const time=phase==='rise'?clamp(1-p.verticalVelocity/Math.max(1,p.launchVelocity),0,1)
       :phase==='fall'?clamp(-p.verticalVelocity/Math.max(1,p.fallReferenceVelocity),0,1):this.landingAge;
     const takeoff=air?smooth(p.airborneSeconds/.05):1;
+    // On a wall the long rise held the ollie's horizontal pop at full
+    // stretch for half a second. Keep the segment accents, but let the
+    // knees and waist do most of the gathering in a vert air.
+    const stretch = air && p.vertAir ? .26 : 1;
     let deviation=0;
     for(const part of Object.keys(this.lengths) as LengthPart[]){
-      const target=phase?1+(sample(SKATE_OLLIE_LENGTH_KEYS[part][phase],time)-1)*takeoff:1;
+      const target=phase?1+(sample(SKATE_OLLIE_LENGTH_KEYS[part][phase],time)-1)*takeoff*stretch:1;
       const rate=part.startsWith('arm')?24:34;
       this.lengths[part]+=(target-this.lengths[part])*(1-Math.exp(-rate*t));
       deviation=Math.max(deviation,Math.abs(this.lengths[part]-1));

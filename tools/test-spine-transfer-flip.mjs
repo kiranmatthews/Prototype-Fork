@@ -130,9 +130,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     const pace = turn.slice(1).map((v, k) => (v - turn[k]) * N), fastest = Math.max(...pace);
     assert.ok(pace.every(v => v >= -1e-12), 'it never goes back');
     const steady = pace.filter(v => v > fastest * 0.999).length / N;
-    assert.ok(fastest < 1.09 && steady > 1 - 2 * SPINE_FLIP.ease - 0.01,
+    assert.ok(pace[0] < .001 && pace.at(-1) < .001 && fastest < 1.18 && steady > 1 - 2 * SPINE_FLIP.ease - 0.01,
       `it goes round at one pace from the lip to the landing (${f2(fastest)} of an even turn, and at that for ${f2(steady)} of the flight)`);
-    assert.ok(Math.max(...pace.slice(1).map((v, k) => Math.abs(v - pace[k]))) < fastest * 0.02, 'and gathers and loses that pace gradually: no step of it is a jerk');
+    assert.ok(Math.max(...pace.slice(1).map((v, k) => Math.abs(v - pace[k]))) <= fastest * .0101, 'velocity eases into and out of the extra rotation without a jerk');
   }
 
   // ---- on the rig, in the Side Pipe Lab's cascade -----------------------------------------------

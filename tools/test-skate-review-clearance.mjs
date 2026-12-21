@@ -33,10 +33,13 @@ await withSkateRuntime(async({player:p,THREE,server})=>{
           const feet=at('socket-foot-left').add(at('socket-foot-right')).multiplyScalar(.5);
           assert.ok(at('hips').sub(feet).dot(normal)>(melon||method||stalefish||japan?.30:endGrab||mute?.55:.75),'captured grab squats below supported reach');
           const settings=p.boardG.userData.settings,scale=settings.overallScale,parity=Math.cos(state.deckYaw)<0?-1:1;
-          const x=endGrab?0:settings.deckHalfWidth*scale*state.stance*parity*(melon||method||stalefish?-1:1),z=nosegrab?settings.deckNoseLength*scale*.96:tailgrab?-settings.deckTailLength*scale*.96:(melon||method||mute||japan?.10:-.10)*parity;
+          const x=endGrab?0:settings.deckHalfWidth*scale*state.stance*parity*(melon||method||stalefish?-1:1);
+          // Seated Melon reaches past the leading thigh along the heel edge.
+          const z=nosegrab?settings.deckNoseLength*scale*.96:tailgrab?-settings.deckTailLength*scale*.96:
+            (melon?.26:method||mute||japan?.10:-.10)*parity;
           const target=p.boardG.localToWorld(new THREE.Vector3(x,(settings.boardToGroundDistance+evaluateSkateboardSurfaceHeight(settings,x/scale,z/scale))*scale,z));
           const side=endGrab?(state.stance*parity*(nosegrab?1:-1)>0?'right':'left'):(state.stance>0)!==(melon||method||mute||japan)?'left':'right';
-          const gripError=at(`socket-grip-${side}`).distanceTo(target);assert.ok(gripError<.008,`captured grab loses its edge contact at ${time}: ${gripError}; weight ${state.grabWeight}`);
+          const gripError=at(`socket-grip-${side}`).distanceTo(target);assert.ok(gripError<.008,`${clip.name} loses its edge contact at ${time}, error ${gripError} at weight ${state.grabWeight}`);
           if(method||japan){
             const toe=new THREE.Vector3(0,0,1).transformDirection(p.bodyGroup.matrixWorld),up=new THREE.Vector3(0,1,0);
             assert.ok(at('hips').sub(feet).dot(toe)>.25,'captured tweak must pull the board behind the hips');

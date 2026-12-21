@@ -22,16 +22,29 @@ export class SkateBalanceArms {
   private danger=0;
   private critical=0;
   private tilt=0;
-  reset():void {this.phase=this.weight=this.danger=this.critical=this.tilt=0;}
-  step(dt:number,active:boolean,balance:number,pegged:boolean) {
+  private reach=0;
+  private loadedSide=0;
+  reset():void {this.phase=this.weight=this.danger=this.critical=this.tilt=this.reach=this.loadedSide=0;}
+  step(dt:number,active:boolean,balance:number,pegged:boolean,supportSide:number|null=null) {
     const ease=1-Math.exp(-8*Math.max(0,dt));
     this.weight+=((active?1:0)-this.weight)*ease;
     this.danger+=(smooth((Math.abs(balance)-.35)/.65)-this.danger)*ease;
     this.critical+=((active&&pegged?1:0)-this.critical)*ease;
     this.tilt+=((active?clamp(balance,-1,1):0)-this.tilt)*ease;
+    // Let the loaded foot lead a shoulder correction. Its opposite elbow
+    // folds in a little later. Ease across truck changes as well as exits.
+    this.reach+=((active&&supportSide!==null?1:0)-this.reach)*ease;
+    this.loadedSide+=((active?supportSide??0:0)-this.loadedSide)*ease;
     this.phase=(this.phase+Math.PI*2*(1.10+.45*this.danger+.15*this.critical)*Math.max(0,dt))%(Math.PI*2);
     const amplitude=(.10*this.danger+.12*this.danger*this.danger+.05*this.critical)*this.weight;
-    return {tilt:this.tilt,swing:Math.sin(this.phase)*amplitude};
+    // Leave room for the needle at the edge of balance. A centred rider
+    // keeps making small adjustments without ever needing to peg it.
+    const room=1-.85*this.danger, reach=this.reach*room, side=this.loadedSide*room;
+    const swing=Math.sin(this.phase);
+    return {tilt:this.tilt,swing:swing*amplitude,
+      lower:.15*reach, lift:.21*side+.075*reach*swing,
+      sweep:.26*side+.10*reach*Math.cos(this.phase),
+      bend:.24*reach, fold:.18*side+.075*reach*Math.sin(this.phase-.7)};
   }
 }
 
@@ -43,12 +56,13 @@ export interface SkateBodyMotionInput {
   contactBounce: number;
   mount: number;
   manual?: boolean;
+  supportFlex?: number;
 }
 
 /** Nominal knee flex for the dimension/contact solve, not a root scale.
  * These are presentation phases; neither the spring nor its clock moves physics. */
 export function skateBodyFlexTarget(p: SkateBodyMotionInput): number {
-  if (p.grounded) return clamp((p.manual ? .55 : .65) + .45*smooth(p.charge) + .24*p.mount + .55*p.contactBounce, .52, 1.24);
+  if (p.grounded) return clamp((p.manual ? .55 : .65) + (p.supportFlex??0) + .45*smooth(p.charge) + .24*p.mount + .55*p.contactBounce, .52, 1.24);
   const launch = Math.max(1, Math.abs(p.launchVelocity));
   if (p.verticalVelocity > 0) {
     const rise = 1-clamp(p.verticalVelocity/launch,0,1);

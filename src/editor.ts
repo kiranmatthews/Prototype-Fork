@@ -21,6 +21,7 @@ import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,enemyThumbnail} from './enemies/catalog';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
+import { LADDER } from "./ladder";
 import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -1433,6 +1434,16 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
           cycle: 4,
         }),
       },
+      ...(["ladder", "ropeladder"] as const).map((t): PalItem => ({
+        label: t === "ladder" ? "fixed ladder" : "rope ladder",
+        icon: (x) => {
+          x.fillStyle = t === "ladder" ? "#f69323" : "#a8845a";
+          for (const rail of [4, 12]) x.fillRect(rail, 1, 2, 16);
+          x.fillStyle = t === "ladder" ? "#dce8ef" : "#ffbe68";
+          for (let y = 2; y <= 14; y += 4) x.fillRect(3, y, 12, 1.5);
+        },
+        make: (at) => ({ t, p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length }),
+      })),
       {
         label: "rope swing",
         icon: (x) => {
@@ -1906,6 +1917,8 @@ const RESIZABLE = new Set([
   "enemy",
   "pendulum",
   "ropeswing",
+  "ladder",
+  "ropeladder",
   "trampoline",
   "speedpad",
   "trickgate",
@@ -3949,6 +3962,10 @@ export class Editor {
       case "pendulum":
         if (c.len != null) c.len = Math.max(1, c.len * sy); // arm length is vertical
         break;
+      case "ladder":
+      case "ropeladder":
+        c.len = THREE.MathUtils.clamp((c.len ?? LADDER.length) * sy, LADDER.min, LADDER.max);
+        break;
       case "ropeswing":
         if (c.len != null) c.len = Math.max(2, c.len * sy); // rope length is vertical
         if (c.range != null) {
@@ -4669,6 +4686,7 @@ export class Editor {
       c.len = c.len ?? 12;
     else if (c.t === "enemy") c.range = c.range ?? 5;
     else if (c.t === "pendulum") c.len = c.len ?? 5;
+    else if (c.t === "ladder" || c.t === "ropeladder") c.len ??= LADDER.length;
     else if (c.t === "ropeswing") c.len = c.len ?? 6;
     else if (c.t === "terrain") {
       c.w = c.w ?? 12;
@@ -5139,6 +5157,12 @@ export class Editor {
         0,
         false,
       );
+    } else if (c.t === "ladder" || c.t === "ropeladder") {
+      defs.push({
+        pos: P.clone().setY(P.y - (c.len ?? LADDER.length)),
+        dir: new THREE.Vector3(0, -1, 0),
+        apply: (orig, cc, d) => { cc.len = THREE.MathUtils.clamp((orig.len ?? LADDER.length) + d, LADDER.min, LADDER.max); },
+      });
     } else if (c.t === "pendulum" || c.t === "ropeswing") {
       const len = c.len ?? (c.t === "ropeswing" ? 6 : 5);
       defs.push({
@@ -7295,6 +7319,8 @@ export class Editor {
       "enemy",
       "pendulum",
       "ropeswing",
+      "ladder",
+      "ropeladder",
       "pit",
       "gate",
       "vertramp",
@@ -7722,6 +7748,8 @@ export class Editor {
         "rock",
         "pendulum",
         "ropeswing",
+        "ladder",
+        "ropeladder",
         "enemy",
         "rail",
         "trickrail",
@@ -9618,6 +9646,14 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       ); // spins the whole gallows + swing plane
+    } else if (c.t === "ladder" || c.t === "ropeladder") {
+      num("length", () => c.len ?? LADDER.length, (v) => (c.len = THREE.MathUtils.clamp(v, LADDER.min, LADDER.max)));
+      num("yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
+      if (c.t === "ropeladder") {
+        num("swing amp", () => c.amp ?? LADDER.swing, (v) => (c.amp = THREE.MathUtils.clamp(v, .01, LADDER.maxSwing)), .01);
+        num("speed", () => c.speed ?? 0, (v) => (c.speed = THREE.MathUtils.clamp(v, 0, LADDER.maxSpeed)), .1);
+        num("phase", () => c.phase ?? 0, (v) => (c.phase = v), .2);
+      }
     } else if (c.t === "ropeswing") {
       num(
         "rope len",
@@ -9684,7 +9720,7 @@ export class Editor {
     // must all obey the same transform contract.
     const rotatable = new Set<CustomComponent["t"]>([
       "platform", "thorn", "ramp", "rail", "trickrail", "wall", "pit", "crumble", "spinbridge",
-      "rock", "pendulum", "ropeswing", "enemy", "gate", "vertramp", "rope",
+      "rock", "pendulum", "ropeswing", "ladder", "ropeladder", "enemy", "gate", "vertramp", "rope",
       "trampoline", "speedpad", "trickgate", "returnportal", "grindosaurus",
       "angryball", "decor", "crusher", "mover", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",

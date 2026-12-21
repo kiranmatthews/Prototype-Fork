@@ -245,7 +245,7 @@ export const TUNING = {
   tripCarryMax: 0.72, // maximum entry-speed fraction carried through a low trip
   hugeDropDistance: 24, // only a truly huge apex-to-touchdown descent can trigger a heavy-landing bail
   hugeDropImpact: 20, // minimum velocity into the landing normal for a heavy-landing bail
-  crateTripSpeed: 6, // coast into wood between this speed and smashSpeed to trip over it
+  crateTripSpeed: 6, // minimum head-on speed to trip over a low metal crate
   // Shared grind/manual/lip dynamics: a controllable middle, escalating edge
   // pull, and carried velocity that requires corrections before the brink.
   balanceInertia: 0.7, // quicker braking, with carried momentum and overshoot
@@ -1009,10 +1009,10 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   hugeDropImpact:
     'Minimum velocity into the landing surface for a huge-drop bail. A fast but well-aligned transition landing remains safe.',
   crateTripSpeed:
-    'Minimum coasting speed for a head-on trip over a plain wooden crate or checkpoint. A slower coast stops at the box. Directional input breaks the wood at any speed.',
+    'Minimum approach speed for a head-on trip over a low metal crate. Jump to step over it. A taller metal stack causes a wall impact.',
   crawlSpeed: 'Movement speed of the all-fours Circle-crawl. The crawl animation keeps pace: one cycle for every 0.9 m covered.',
   smashSpeed:
-    'Speed at which a coasting rider smashes ordinary wood and banks checkpoints. Any movement input also does this on the board. TNT side impacts use this speed for immediate detonation.',
+    'A coasting rider smashes wood and banks checkpoints at this speed. A slower coast rebounds. Steering or grinding breaks wood at any speed. TNT side impacts use this speed for immediate detonation.',
   arrowBounce:
     'Launch velocity of the yellow arrow-crate super bounce. Compare it against the crateBounce slider, which is what a plain crate stomp gives you.',
   arrowBoostMult:

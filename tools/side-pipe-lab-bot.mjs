@@ -31,6 +31,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
   const dt = CONST.fixedStep;
   const RUN = 9, ACCEL = 12; // on foot: top speed (m/s) and how fast it is reached (m/s²)
   const TAP_JUMP = 5.25; // metres a tapped running jump carries on the flat
+  const SPIN_REPEAT = 27; // attack plus cooldown, in fixed steps
   const LIFT_LEVEL = 0.3; // a lift's deck this far under its ledge is level enough to walk off onto it
   // the wall yard: from the coping of its highest wall to the end of the run-up floor at the foot of its lowest
   const YARD_TOP = lab.YARD_MISS.lipX, YARD_END = lab.CONVEYOR.x0;
@@ -198,7 +199,9 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
         // thrown when the step he leaves still holds him at take-off and the one ahead will at touchdown
         if (Math.abs(y - lab.SLOT_START_TOP) < 0.3 && x < SLOT_RUN.at(-1).x1 + 1) {
           const z = p.pos.z;
-          brink('slot debut', SLOT_DEBUT.x0, () => slotHoldsThrough(slotDebut, now + eta(SLOT_DEBUT.x0 - x, v) - 0.05, now + eta(SLOT_DEBUT.x1 - x, v) + 0.25, z));
+          // The conveyor can still carry a walker whose own speed is zero.
+          // Wait for visible support before committing to the first step.
+          brink('slot debut', SLOT_DEBUT.x0, () => slotHoldsThrough(slotDebut, now, now + eta(SLOT_DEBUT.x1 - x, v) + 0.25, z));
           for (const [k, [edge, from, to]] of SLOT_HOPS.entries()) brink(`slot hop ${k + 1}`, edge, () => {
             const takeoff = now + eta(edge - 0.9 - x, v), land = takeoff + SLOT_FLIGHT;
             return (from === null || slotHolds(slotRun[from], takeoff + 0.05, z)) && (to === null || slotHoldsThrough(slotRun[to], land - 0.05, land + 0.35, z));
@@ -251,7 +254,9 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
 
       stuck = walking && !standing && moveX !== 0 && Math.abs(x - lastX) < 0.002 ? stuck + 1 : 0;
       const liftShaft = inside(x, LIFT1.x0 - 0.6, LIFT1.x1 + 0.3) || inside(x, LIFT2.x0 - 0.6, LIFT2.x1 + 0.3);
-      if (stuck > 15 && jump === 0 && !liftShaft) startJump(); // a box in the lane: hop it
+      // Give a spin through a stack one more press before trying a hop.
+      // Jumping on cooldown puts the skull into the next overhead row.
+      if (stuck > 15 + (spinWas ? SPIN_REPEAT : 0) && jump === 0 && !liftShaft) startJump();
       let held = false;
       if (jump > 0) { jump++; held = jump <= jumpFrames; if (jump > 40) jump = 0; }
       if (pump && p.freeSkate && p.grounded && p.groundHit?.halfpipe) held = true;
@@ -264,8 +269,10 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (hang >= 3 && hang < 7) held = true;
       if (go === 'jump' && perched >= 6 && perched < 9) held = true;
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;
+      // Wait until the Spring Frog is in arm's reach. An early attack
+      // passes underneath it and ends before the frog lands.
       const foe = spin && level.enemies.find(e => e.alive && e.kind !== 'turtle' && (e.kind !== 'spinner' || e.state === 'in') &&
-        Math.abs(e.group.position.x - x) < (p.freeSkate ? 5.5 : 2.6) && Math.abs(e.group.position.y - y) < 2.5);
+        Math.abs(e.group.position.x - x) < (p.freeSkate ? 5.5 : e.kind === 'hopper' ? 1.3 : 2.6) && Math.abs(e.group.position.y - y) < 2.5);
       // A checkpoint is spun once it is level with him. The spin reaches out to the sides, never below his feet,
       // so one thrown while he drops onto a checkpoint from above cannot touch it — and on foot in the air it is
       // the mid-air spin glide, which catches the fall and carries him over the box he meant to break.
@@ -274,10 +281,14 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       // a box standing in the lane of an on-foot floor: spin through it, as a player does
       const box = spin && onFoot && level.crates.find(c => c.alive && !c.pending && !c.bang &&
         c.mesh.position.x > x && c.mesh.position.x - x < 1.7 && Math.abs(c.mesh.position.y - y) < 2.4);
-      const wantSpin = !!(foe || post || box);
+      // A fast descent of the wall yard reaches the floating wood still
+      // airborne. Spin through the row before it catches the rider's head.
+      const overhead = spin && downYard && p.state === 'air' && level.crates.some(c => c.alive && !c.pending && !c.bang &&
+        c.mesh.position.x > x && c.mesh.position.x - x < 2 && c.box.min.y - y > .95 && c.box.min.y - y < 3.3);
+      const wantSpin = !!(foe || post || box || overhead);
       // (a spin is pressed again while something is still in reach: a stack's cap drops into the lane)
       spinAge = wantSpin ? spinAge + 1 : 0;
-      input.spinHeld = wantSpin; input.spinPressed = wantSpin && (!spinWas || spinAge % 27 === 0); spinWas = wantSpin;
+      input.spinHeld = wantSpin; input.spinPressed = wantSpin && (!spinWas || spinAge % SPIN_REPEAT === 0); spinWas = wantSpin;
       const wantGrind = (grind && p.state === 'air' && RAILS.some(([q, rail]) => Math.abs(x - q.eastLip) < 1 && y > rail.y0 - 1.9)) ||
         (grind === 'early' && log.stalls.length === 0 && p.freeSkate && at === RAIL_PIPE);
       input.grindHeld = wantGrind || p.state === 'grind'; input.grindPressed = wantGrind && !grindWas; grindWas = wantGrind;

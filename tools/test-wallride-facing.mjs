@@ -54,6 +54,10 @@ await withSkateRuntime(async({player:p,Level,THREE,CONST})=>{
       assert.equal(p.wallriding,true,'a valid direction lost its wallride');
       const f=p.riderG.getWorldDirection(v()),horizontal=Math.hypot(f.x,f.z);
       assert.ok(-(f.x*p.wallNormal.x+f.z*p.wallNormal.z)/horizontal>.9,'torso turned its back to the wall while riding');
+      if(frame>=16 && (movement==='up'||movement==='down')){
+        const gaze=p.headLookSocket.getWorldDirection(v());
+        assert.ok(gaze.dot(p.wallNormal)<-.75 && gaze.y*p.vVel>0,'a vertical wall ride looked down a fictitious tangent');
+      }
     }
     if (jump) {
       p.stepWallride(1/60,makeInput({jumpReleased:true}),level);

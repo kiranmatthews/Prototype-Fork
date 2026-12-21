@@ -12,6 +12,7 @@ import { buildSlopeSlideClip, SLOPE_SLIDE_CLIP_ID } from './slopeSlide';
 import { buildStickyEnterClip, buildStickyExitClip, buildStickyWalkClip, STICKY_ENTER_CLIP_ID, STICKY_EXIT_CLIP_ID, STICKY_WALK_CLIP_ID } from './stickyWalk';
 import { buildLegacyStickyWalkClip } from './stickyWalkLegacy';
 import { buildRollLandingClip, ROLL_LANDING_CLIP_ID } from './rollLanding';
+import { buildPitFallClip, PIT_FALL_CLIP_ID } from './pitFall';
 import { buildVertRunClips, VERT_RUN_CLIP_IDS } from './vertRunUp';
 import { buildRailVaultClip, RAIL_VAULT_CLIP_ID, RAIL_VAULT_SECONDS } from './railVault';
 import { buildBoxClamberClip, BOX_CLAMBER_CLIP_ID } from './boxClamber';
@@ -158,6 +159,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
   'player.slam',
   'player.bail',
   'player.death',
+  PIT_FALL_CLIP_ID,
   'player.spin',
 ] as const;
 
@@ -167,7 +169,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 49;
+export const PLAYER_STARTER_CATALOG_VERSION = 50;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -468,6 +470,7 @@ const PLAYER_STARTER_CLIP_INTRODUCED_IN_VERSION: Record<
   'player.slam': 1,
   'player.bail': 1,
   'player.death': 21,
+  [PIT_FALL_CLIP_ID]: 50,
   'player.spin': 1,
 };
 
@@ -1617,6 +1620,7 @@ function buildPlayerStarterClips(rig: string | RigDefinition, referenceMotion: b
     buildUnitySlam(rigId),
     placeholder('player.bail', 'Bail', 1.1, rigId),
     buildDeath(rigId, includeTorsoRoot),
+    buildPitFallClip(rigId),
     placeholder('player.spin', 'Spin', 0.8, rigId),
   ].map(clip=>{
     if(referenceMotion)clip=withJumpReferenceMotion(clip);

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
-await withSkateRuntime(async ({ THREE, server, player, level, CONST }) => {
+await withSkateRuntime(async ({ THREE, server, player, level, CONST, TUNING }) => {
   const { BailObstruction } = await server.ssrLoadModule('/src/character/bailObstruction.ts');
   const { BailTrial } = await server.ssrLoadModule('/src/bailLab/trials.ts');
+  const { groundSpeedForGait } = await server.ssrLoadModule('/src/animation/locomotionBlend.ts');
   const step = CONST.fixedStep, detector = new BailObstruction();
   const root = new THREE.Vector3(), centre = new THREE.Vector3(0, .8, .25);
   const carrier = new THREE.Object3D();
@@ -70,7 +71,18 @@ await withSkateRuntime(async ({ THREE, server, player, level, CONST }) => {
   assert.ok(player.grounded && player.state === 'ride' && player.groundHit?.name === 'wood');
   const railExit = player.pos.clone();
   passive.moveX = -1;
-  for (let tick = 0; tick < 30; tick++) trial.tick(step, passive);
+  // A fresh walk now covers 0.87 m in half a second. Check every step
+  // against the ordinary walk-to-run curve, including the first input
+  // after recovery. A delayed release from the rail must fail here.
+  const rampTicks = Math.ceil(TUNING.walkRampTime / step);
+  for (let tick = 1; tick <= rampTicks; tick++) {
+    const before = player.pos.x;
+    trial.tick(step, passive);
+    const gait = Math.min(1, tick * step / TUNING.walkRampTime);
+    const inland = groundSpeedForGait(gait) * TUNING.walkSpeed * player.axisL.x * step;
+    assert.ok(player.grounded && Math.abs(before - player.pos.x - inland) < .002,
+      `rail interfered with the recovered stride on step ${tick}`);
+  }
   assert.ok(player.grounded && player.pos.x < railExit.x - 1, 'could not steer inland from the rope');
   passive.moveX = 0;
   for (let tick = 0; tick < 45; tick++) trial.tick(step, passive);

@@ -1,6 +1,13 @@
-# Modular wipeouts
+# Bone Yard wipeout tests
 
-Bone Man now loses existing modular body parts during recoverable bails and fatal hits:
+For the current results of each impact, see [wipeout behavior](WIPEOUT_BEHAVIOR.md).
+Ride or run past the second checkpoint into the centre of the gap. Once the pit is fatal,
+the skater looks down, scrambles and stretches out of view. Take the yellow bridge on the
+left to skip the pit. The [motion reference](SKATER_MOTION.md) lists the animation timings.
+
+## Original modular effects
+
+These were the original breakup tests. The current game keeps recoverable impacts intact.
 
 - **Head pop:** a fast frontal high-wall or clothesline hit knocks the skull away while the body rebounds.
 - **Waist split:** low walls, crate trips and crossbar trips send the upper body forward. The lower body and discarded board stay near the trip.

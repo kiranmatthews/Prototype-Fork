@@ -1198,7 +1198,7 @@ export class SkaterRagdollRig {
 
   /** Hold each foot, and each palm while it is down, where the get-up has it. Solved after the
    * pose and after segment lengths: gameplay never reads it. */
-  plantRise(joints: readonly (Object3D | null)[], _phase: number): void {
+  plantRise(joints: readonly (Object3D | null)[], _phase: number, seatTorso?: () => void): void {
     const reach = this.riseReach;
     const front = this.normal.set(0, 0, 1).applyQuaternion(this.riseBody);
     const side = this.basisX.set(1, 0, 0).applyQuaternion(this.riseBody);
@@ -1286,6 +1286,9 @@ export class SkaterRagdollRig {
       this.weighLimb(k, hip, knee, ankle, weight);
     }
     this.plantedThisStep = false;
+    // Foot reach can lower the hips. Clear any second support under the
+    // chest from this height, before measuring the shoulders for the palms.
+    seatTorso?.();
     if (this.handWeight < 0.002) return;
     joints[2]!.getWorldPosition(this.mark).lerp(joints[5]!.getWorldPosition(this.to), 0.5);
     const shoulderSide = this.mark.dot(side);

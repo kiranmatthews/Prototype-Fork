@@ -20,7 +20,7 @@ import type { Player } from './player';
  *   lifts while he travels at the lens;
  * - its height is anchored to the ground under him, so a jump rises through the frame, and it rides a
  *   rail, a followed drop and deep water with him;
- * - the shot holds where it is over a fall that ends in the void;
+ * - the shot follows the live rider, then holds for a fatal pit plunge;
  * - the lens widens with board speed, and the horizon rolls with the grind needle.
  *
  * Not here, because a plain course has none of them: the chase camera (skate parks, and the tuner's

@@ -1632,7 +1632,7 @@ pipe. Measured from a wait at each lip (4 m/s onto the wall) with the stick held
 | Hang over the entry lip on the swing back | feet 6 m over it between equal 3.5 m walls, 5 m over a 2.5 m wall facing a 7 m one | a crate floated ≥ 5.6 m over a lip is hang-only (a double jump heads 5.5 m), and the first swing back reaches it |
 | Rail caught from a hang | the grind starts at 3.5 m/s | run exit rails downhill, steepest first |
 | Grind button held up the wall | a lip stall on the coping, not a hang; it settles back into the pipe | a rail over a lip starts ≥ 3 m above it, so it reads as "press in the air", and nothing behind a bare wall is the stall's fault |
-| A mounted rider's crate-contact box | about 3.7 m tall, 0.85 m to each side | where a rider arrives still on the board (a rail's landing, an open ramp's run-out) a floor crate or a checkpoint trips him under 12.5 m/s; overhead rows start 3.4 m up |
+| A mounted rider's crate-contact box | about 3.7 m tall, 0.85 m to each side | At the end of a rail or ramp a slow neutral coast rebounds from ordinary wood or a checkpoint. A raised row can strike the head. Allow 3.4 m below it to pass safely. |
 | Deep pipe: 8.5 m entry wall, 3.5 m decked far wall | 29 m/s on the flat; the air off the far lip has 10.1 m in it (5.1 m more than the brink) and hangs 1.7 s; popped out at once it still lands 6.5 m past the lip | the severe way down: a plunge by board; hang a reward for the *ridden* air 1.2 m inside the lip, clear of the popped one |
 | Valley: 7 m drop into a 28 m flat | 27 m/s along the flat | a stack on the line is a smash (≥ 12.5 m/s), an enemy beyond it a spin at twice walking speed |
 | Spine cascade: each floor 7 m under the ridge before it | the first ridge (3.5 m wall into a 5.5 m one) is cleared by 1 m on the first swing, 0.8 s in the air; the hang over the second tops out 6.8 m above it, 1.6 s after the first | chained spines are a staircase down; no pump is needed after the first. A first ridge 2 m over the entry wall is a short window from a standing drop-in, and a miss costs one swing (the next hang is 5.8 m over it) |
@@ -1689,8 +1689,8 @@ measured, and a layout has to allow for:
 - **A roof over a walker** is at least 2.6 m up (lower, the ground under it misreads or a jump ends in the
   slab), and a jump under 2.6 m rises 1.16 m.
 - **A portal on the ground is sunk 0.3 m** into it: it tests the point at a walker's feet.
-- **A checkpoint on a board line** is banked by a spin, a stomp or 12.5 m/s; at the board's 12 m/s cruise
-  a rider trips over it and does not bank it.
+- **A checkpoint on a board line** banks with a direction held, a spin, a stomp or a coast of at least
+  12.5 m/s. At a neutral 12 m/s cruise the rider bobs off and turns back.
 - **A rope bridge** (`bridgeSpan`) 22 m long gives 0.5 m under a runner, 0.8 m under a body stood at its
   middle and 1.4 m when jumped on.
 - **A `spinbridge` with `hold` throws back, as a wipeout.** Whoever is on the leaf, or in the air over it,

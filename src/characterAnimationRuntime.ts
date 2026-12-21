@@ -18,6 +18,7 @@ import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { RAIL_VAULT_CLIP_ID } from './animation/railVault';
 import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
 import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, isBoardLedgeClip } from './animation/boardLedge';
+import { PIT_FALL_CLIP_ID } from './animation/pitFall';
 import { RUN_STOP_CLIP_ID, RUN_MOVE_INTENT_INPUT, RUN_STOP_COAST_FRACTION } from './animation/runStop';
 import { jakSkidSize } from './animation/jakSkid';
 import {
@@ -40,6 +41,7 @@ import {
   UNITY_ROPE_TIMING,
   blendPoses,
   clipTimeAt,
+  mirrorPose,
   createProceduralMotionContext,
   sampleComposedClip,
   type AnimationClip,
@@ -75,6 +77,7 @@ export const ACTION_PROGRESS_TIMELINE_CLIP_IDS = [
   'player.rope-climb',
   'player.rope-release',
   'player.slam',
+  PIT_FALL_CLIP_ID,
 ] as const;
 /** Gameplay routes whose proven procedural presentation remains authoritative.
  * Their clips stay selectable for Studio/manual preview without double-writing
@@ -187,6 +190,7 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   from = nativeAir(from); to = nativeAir(to)!;
   if (!from) return 0;
   if (to === 'player.spin' && AIRBORNE_CLIP_IDS.has(from)) return .115;
+  if (to === PIT_FALL_CLIP_ID) return .08;
   if (to === LAUNCH_CLIPS.slam) return .035;
   if (from === LAUNCH_CLIPS.slam && to === LAUNCH_CLIPS.rise) return 0; // already moving with the rise
   if (isLaunchClip(to)) return to === LAUNCH_CLIPS.rise || to === LAUNCH_CLIPS.boardRise ? .075 : .14;
@@ -209,9 +213,8 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   if (isBoardLedgeClip(from)) return .1;
   if (to === ROLL_LANDING_CLIP_ID) return .045;
   if (from === ROLL_LANDING_CLIP_ID) return to === 'player.run' ? 0 : .12;
-  if (to === STICKY_ENTER_CLIP_ID) return .07;
-  if (from === STICKY_ENTER_CLIP_ID) return to === STICKY_WALK_CLIP_ID ? .06 : .12;
-  if (to === STICKY_EXIT_CLIP_ID) return .07;
+  if (to === STICKY_ENTER_CLIP_ID || to === STICKY_EXIT_CLIP_ID) return .12;
+  if (from === STICKY_ENTER_CLIP_ID) return to === STICKY_WALK_CLIP_ID ? 0 : .12;
   if (from === STICKY_EXIT_CLIP_ID) return to === 'player.run' ? .10 : .12;
   if (to === STICKY_WALK_CLIP_ID) return .14;
   if (from === STICKY_WALK_CLIP_ID) return .16;
@@ -345,6 +348,7 @@ export class CharacterAnimationRuntime {
   /** Authored-range offset used for phase-continuous loop handoffs. */
   private playbackOffset = 0;
   private pendingRunHandoffOffset: number | null = null;
+  private stickyMirrored = false;
   private pendingIdleHandoffOffset: number | null = null;
   private recoveryIdle: { source: ClipId; offset: number; clock: number } | null = null;
   private directRecovery: {
@@ -829,6 +833,19 @@ export class CharacterAnimationRuntime {
           (previousClipId === 'player.idle' && (clip.id === 'player.run' || clip.id === PLAYER_WALK_CLIP_ID)) ||
           (clip.metadata?.jakDirect && previousClipId === RUN_STOP_CLIP_ID && clip.id === 'player.run'));
       const previousClip = previousClipId ? this.findPlayableClip(previousClipId) : null;
+      const stickyStep = this.manualClipId === null &&
+        (clip.id === STICKY_ENTER_CLIP_ID || clip.id === STICKY_EXIT_CLIP_ID);
+      // The catch can be made with either foot. Carry that choice into
+      // the walk's matching support phase, half a cycle apart.
+      const stickyLoop = this.manualClipId === null && previousClipId === STICKY_ENTER_CLIP_ID && clip.id === STICKY_WALK_CLIP_ID;
+      const stickyOffset = stickyLoop && this.stickyMirrored ? (clip.range.end - clip.range.start) * .5 : 0;
+      this.stickyMirrored = false;
+      if (stickyStep && this.lastSampledPose) {
+        const from = canonicalizePose(this.lastSampledPose, this.binding);
+        const plant = this.samplePoseAt(clip, Math.min(clip.range.end, clip.range.start + .06), intent.motion, true);
+        this.stickyMirrored = this.strideDifference(from, mirrorPose(plant, this.binding.definition)) <
+          this.strideDifference(from, plant);
+      }
       const directDoubleSwitch = this.manualClipId === null && clip.metadata?.jakDirect &&
         clip.id === 'player.double-jump' && previousClip?.metadata?.jakDirect;
       // Upright hops need less rotation to unwind; finish that shorter blend
@@ -837,9 +854,9 @@ export class CharacterAnimationRuntime {
       // A steady outgoing loop keeps moving as it fades. If input reverses
       // during a fade, start from the last fully mixed pose instead: restarting
       // a raw source there would pop the entire skeleton back to that source.
-      this.locomotionOutgoing = locomotionSwitch && !this.switchOutgoingPose && previousClip?.loop.mode === 'loop' && this.motionContext
+      this.locomotionOutgoing = (locomotionSwitch || stickyStep) && !this.switchOutgoingPose && previousClip?.loop.mode === 'loop' && this.motionContext
         ? { clip: previousClip, playbackSeconds: this.playbackSeconds, offset: this.playbackOffset,
-            rate: this.locomotionPlaybackScale(previousClip, this.motionContext), motion: this.motionContext }
+            rate: this.locomotionPlaybackScale(previousClip, this.motionContext) * (clip.id === STICKY_ENTER_CLIP_ID ? .3 : 1), motion: this.motionContext }
         : null;
       // Finish the interrupted airborne motion as it fades; a frozen flip
       // followed by a three-frame upright snap hides the second impulse.
@@ -857,12 +874,17 @@ export class CharacterAnimationRuntime {
         ? this.closestLocomotionOffset(clip, this.lastSampledPose, intent.motion) : null;
       const runHandoffOffset =
         this.manualClipId === null &&
-        (previousClipId === LAND_CLIP_ID || previousClipId === ROLL_LANDING_CLIP_ID || previousClip?.metadata?.jakDirect) && clip.id === 'player.run'
+        (previousClipId === LAND_CLIP_ID || previousClipId === ROLL_LANDING_CLIP_ID || previousClipId === STICKY_EXIT_CLIP_ID ||
+          previousClip?.metadata?.jakDirect) && clip.id === 'player.run'
           ? this.pendingRunHandoffOffset
           : null;
       const idleHandoffOffset = this.manualClipId === null && clip.id === 'player.idle' &&
         (previousClipId === LAND_CLIP_ID || previousClipId === RUN_STOP_CLIP_ID || previousClipId === ROLL_LANDING_CLIP_ID || previousClip?.metadata?.jakDirect)
         ? this.pendingIdleHandoffOffset : null;
+      // A sticky exit has already reached the live run on its last frame.
+      // Starting a second blend here would briefly pause the planted foot.
+      const stickyRun = previousClipId === STICKY_EXIT_CLIP_ID && runHandoffOffset !== null;
+      const matchedHandoff = idleHandoffOffset !== null || stickyRun || (runHandoffOffset !== null && clip.metadata?.jakDirect);
       const keyed = inertiaOf(clip), keyedBefore = inertiaOf(previousClip);
       // Between standing, the crouch and the crawl the suite may say how the body is carried.
       const lowCuts = this.lowCuts(), lowClip = (id: ClipId | null) => id === CROUCH_CLIP_IDS.idle || id === CROUCH_CLIP_IDS.move;
@@ -909,7 +931,7 @@ export class CharacterAnimationRuntime {
       if (!inertial || keyed || keyedBefore || this.leaping) this.lowCarry = false;
       else if (lowCut) this.lowCarry = true;
       const switchBlendDuration = this.inertiaCut ? 0 : this.manualClipId === null
-        ? idleHandoffOffset !== null || runHandoffOffset !== null && clip.metadata?.jakDirect ? 0 : previousClipId === RUN_STOP_CLIP_ID ? .12 : locomotionSwitch
+        ? matchedHandoff ? 0 : previousClipId === RUN_STOP_CLIP_ID ? .12 : locomotionSwitch
           ? clip.id === 'player.idle' ? LOCOMOTION_STOP_BLEND_SECONDS : LOCOMOTION_START_BLEND_SECONDS
           : (intent.motion.inputs?.starAge ?? -1) >= 0 && clip.id === 'player.jump' ? .19
           : clip.metadata?.jakDirect ? (previousClipId ? directDoubleSwitch ? directDoubleBlend : clip.id === LAND_CLIP_ID ? .02
@@ -942,8 +964,11 @@ export class CharacterAnimationRuntime {
       this.switchOutgoingCrawlPalmWeight = switchBlendDuration > 0 ? this.crawlPalmWeight : 0;
       this.currentClipId = clip.id;
       this.elapsedSeconds = 0;
-      this.playbackSeconds = 0;
-      this.playbackOffset = idleHandoffOffset ?? runHandoffOffset ?? matchedOffset ?? 0;
+      // Both transition tails already show the next loop. Advance it once
+      // on the join so the planted foot keeps moving with the ground.
+      this.playbackSeconds = stickyLoop || stickyRun
+        ? dt * this.runtimeSpeed * this.locomotionPlaybackScale(clip, intent.motion) : 0;
+      this.playbackOffset = idleHandoffOffset ?? runHandoffOffset ?? matchedOffset ?? stickyOffset;
       this.pendingRunHandoffOffset = null;
       this.pendingIdleHandoffOffset = null;
       this.restartPending = false;
@@ -1076,6 +1101,7 @@ export class CharacterAnimationRuntime {
       : null;
     this.authoredPlaybackSpeed = clip.playbackSpeed;
     let pose = this.samplePoseAt(clip, this.timelineTime, motion, this.manualClipId === null);
+    if (this.stickyMirrored) pose = mirrorPose(pose, this.binding.definition);
     // A keyed skid is baked at a few sizes. The one for the pace he let go
     // at is sampled in its place, on its clock, for the whole of this stop.
     if (this.manualClipId === null && clip.metadata?.jakSkidSizes) {
@@ -1172,7 +1198,17 @@ export class CharacterAnimationRuntime {
       this.recoveryIdle = null;
       this.pendingIdleHandoffOffset = null;
     }
-    if (this.manualClipId === null && clip.metadata?.jakDirect &&
+    let stickyFit: number | null = null;
+    if (this.manualClipId === null && clip.id === STICKY_EXIT_CLIP_ID) {
+      // The dry ground takes the stride back during the heel flick. Keep
+      // the arm whip and torso recoil for the full authored duration.
+      const phase = (this.timelineTime - clip.range.start) / Math.max(1e-6, clip.range.end - clip.range.start);
+      const stride = smoothstep01((phase - .08) / .38);
+      pose = this.recoverDirectLocomotion(clip, pose, motion, phase, dt, stride);
+      // Seat the first dry footfall. Let the next flight rise with the
+      // normal run while the shoulders are still unwinding.
+      stickyFit = 1 - smoothstep01((phase - .54) / .39);
+    } else if (this.manualClipId === null && clip.metadata?.jakDirect &&
         (this.transient?.kind === 'landing' || clip.id === 'player.climb' || clip.metadata?.pancakeSlam&&motion.grounded ||
           !!keyedClip&&this.inertiaSegment===1)) {
       const recovery = motion.inputs?.jakLedgeClimbRecovery ?? -1;
@@ -1348,7 +1384,8 @@ export class CharacterAnimationRuntime {
     }
     this.player.setLowPoseCarry(this.lowCarry && this.inertia.active ? this.inertia.rootLeft : null, this.lowCarrySerial,
       this.transient?.kind === 'crawl-rise', this.lowCarry && this.inertia.active ? this.inertia.feet : null);
-    this.player.setKeyedSoleFit(this.manualClipId === null && !!clip.metadata?.jakSoleFit);
+    if (this.manualClipId === null && clip.id === STICKY_ENTER_CLIP_ID) stickyFit = contactTransitionWeight;
+    this.player.setKeyedSoleFit(this.manualClipId === null && !!clip.metadata?.jakSoleFit, stickyFit);
     // (With how much is left of the pelvis's carry into the clip, which the floor fit hands over along.)
     this.player.setKeyedSoleHold(this.manualClipId !== null ? null : clip.metadata?.jakSkid ? 'skid' : clip.metadata?.jakSoleHold ? 'stand' : null,
       this.timelineTime, this.keyedEntry && this.inertia.active ? this.inertia.rootLeft : 0);
@@ -1414,7 +1451,7 @@ export class CharacterAnimationRuntime {
   /** Resume strides under the source rebound. The waist and root finish their
    * bounce independently of the legs, then hand off at the very same phase. */
   private recoverDirectLocomotion(clip: AnimationClip, pose: PoseBuffer, motion: ProceduralMotionContext,
-    phase: number, dt: number): PoseBuffer {
+    phase: number, dt: number, strideWeight: number | null = null): PoseBuffer {
     const run = this.findPlayableClip('player.run'), idle = this.findPlayableClip('player.idle');
     if (!run || !idle) return pose;
     const climb = clip.id === 'player.climb';
@@ -1445,11 +1482,11 @@ export class CharacterAnimationRuntime {
     // the arms and torso settling over them through its tail.
     const window = (range: unknown) => Array.isArray(range) && this.timelineTime !== null
       ? smoothstep01((this.timelineTime - Number(range[0])) / Math.max(.001, Number(range[1]) - Number(range[0]))) : null;
-    const pancakeLegs = clip.metadata?.pancakeSlam ? window(clip.metadata.pancakeLegsBlend) : window(clip.metadata?.recoveryLegsBlend);
+    const legWindow = strideWeight ?? (clip.metadata?.pancakeSlam ? window(clip.metadata.pancakeLegsBlend) : window(clip.metadata?.recoveryLegsBlend));
     const pancakeBody = clip.metadata?.pancakeSlam ? window(clip.metadata.pancakeBodyBlend) : window(clip.metadata?.recoveryBodyBlend);
     const movingLegs = motion.inputs?.jakSlideFree ? window(clip.metadata?.recoveryMovingLegsBlend) : null;
     const bodyWeight = pancakeBody ?? smoothstep01((phase - (climb ? .62 : .45)) / (climb ? .38 : .55));
-    const restingLegsWeight = pancakeLegs ?? smoothstep01((phase - (climb ? .62 : .12)) / (climb ? .38 : .5));
+    const restingLegsWeight = legWindow ?? smoothstep01((phase - (climb ? .62 : .12)) / (climb ? .38 : .5));
     // The first stride starts as the feet clear the lip, and is fully live on
     // the deck. Keep the torso's separate rebound instead of freezing both
     // legs in the final mantle pose for the whole recovery window.
@@ -1459,7 +1496,7 @@ export class CharacterAnimationRuntime {
     const stride = blendPoses(source, target, legsWeight);
     // The slam's pelvis arrives with its legs, so the soles it planted stay
     // put while only the spine and arms go on settling.
-    for (const id of [...(pancakeLegs === null ? [] : ['root','hips','torsoRoot']),
+    for (const id of [...(legWindow === null ? [] : ['root','hips','torsoRoot']),
         'hipLeft','hipRight','kneeLeft','kneeRight','ankleLeft','ankleRight','toeLeft','toeRight'])
       if (stride.joints[id]) result.joints[id] = stride.joints[id];
     for (const [id, value] of Object.entries(stride.scalars ?? {}))
@@ -1561,6 +1598,15 @@ export class CharacterAnimationRuntime {
       { evaluators: this.proceduralEvaluators });
     return blendPoses(withControlDefaults(canonicalizePose(pose, this.binding), this.controlDefaults),
       withControlDefaults(canonicalizePose(alternatePose, this.binding), this.controlDefaults), weight);
+  }
+
+  private strideDifference(from: PoseBuffer, to: PoseBuffer): number {
+    let difference = 0;
+    for (const id of ['hipLeft', 'hipRight', 'kneeLeft', 'kneeRight', 'ankleLeft', 'ankleRight']) {
+      const q = from.joints[id]?.quaternion, r = to.joints[id]?.quaternion;
+      if (q && r) difference += 1 - Math.abs(q[0]*r[0] + q[1]*r[1] + q[2]*r[2] + q[3]*r[3]);
+    }
+    return difference;
   }
 
   /** Choose a compatible incoming pose before the fade, using both arms and
@@ -1783,6 +1829,7 @@ export class CharacterAnimationRuntime {
     this.crawlPalmWeight = 0;
     this.switchOutgoingCrawlPalmWeight = 0;
     this.currentClipId = null;
+    this.stickyMirrored = false;
     this.directRecovery = null;
     if (clearRequest) this.requestedClipId = null;
     this.elapsedSeconds = 0;
@@ -1874,4 +1921,5 @@ export const PLAYER_STATE_CLIP_IDS: readonly PlayerAnimationClipHint[] = [
   BOX_CLAMBER_CLIP_ID,
   BOARD_CLAMBER_CLIP_ID,
   BOARD_LEDGE_GRAB_CLIP_ID,
+  PIT_FALL_CLIP_ID,
 ];

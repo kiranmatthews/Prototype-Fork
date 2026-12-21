@@ -12,6 +12,15 @@ await withSkateRuntime(async({player:p,THREE,server,Level,TUNING})=>{
   const point=v(),matrix=new THREE.Matrix4();
   let frames=0,vertices=0,minShorts=Infinity,minCoping=Infinity,maxFoot=0,maxKnee=0,minHip=Infinity,stalls=0,flips=0;
   const failures=[];
+  let subframes=0;
+  function checkCoping(label,center,out,held,alpha){
+    p.group.updateMatrixWorld(true);
+    for(let i=0;i<deck.geometry.attributes.position.count;i++){
+      point.fromBufferAttribute(deck.geometry.attributes.position,i).applyMatrix4(deck.matrixWorld).sub(center);
+      const distance=Math.hypot(point.dot(out),point.y);minCoping=Math.min(minCoping,distance);
+      if(distance<.088&&failures.length<12)failures.push({label,kind:'coping',distance,held,alpha});
+    }
+  }
   function garment(label){
     p.group.updateMatrixWorld(true);
     const s=p.boardG.userData.settings,k=s.overallScale;
@@ -56,7 +65,7 @@ await withSkateRuntime(async({player:p,THREE,server,Level,TUNING})=>{
       if(!entered&&f>=11){if(requested==='tip')input.moveX=stance;else if(requested==='rock')input.moveY=-1;}
       if(entered&&!exit){p.balanceBoostT=0;p.balance=.72*Math.sin(held*.18);p.balanceVel=0;}
       if(held>=55&&!exit){input.jumpPressed=input.jumpHeld=true;exit=true;}
-      p.step(1/60,input,level);frames++;
+      p.beginFixedStep();p.step(1/60,input,level);p.commitRenderStep(level);frames++;
       if(f%15===0)trace.push({f,pos:p.pos.toArray(),heading:p.axisF.toArray(),state:p.state,stall:p.lipStallT});
       if(p.lipStallT>0){
         entered=true;held++;assert.equal(p.lipStyle,expected,label);
@@ -69,10 +78,13 @@ await withSkateRuntime(async({player:p,THREE,server,Level,TUNING})=>{
           assert.ok(nose.dot(out)*(reversed?-1:1)>.75,`${label}: tip stall turned away from entry`);
         }
         const center=out.clone().multiplyScalar(hp.lipX);center.y=hp.lipY+.05;
-        for(let i=0;i<deck.geometry.attributes.position.count;i++){
-          point.fromBufferAttribute(deck.geometry.attributes.position,i).applyMatrix4(deck.matrixWorld).sub(center);
-          const distance=Math.hypot(point.dot(out),point.y);minCoping=Math.min(minCoping,distance);
-          if(distance<.088&&failures.length<12)failures.push({label,kind:'coping',distance});
+        checkCoping(label,center,out,held,1);
+        // Two safe ticks can still sweep the tip through the tube. Exercise
+        // the game's render interpolator throughout the 0.18 s entry.
+        if(held<=12)for(const alpha of [.25,.5,.75]){
+          p.applyRenderInterpolation(alpha);
+          checkCoping(label,center,out,held,alpha);subframes++;
+          p.restoreRenderPose();
         }
       }else if(entered){garment(label);if(p.grounded)break;}
       assert.equal(p.isBailing,false,`${label}: stalled route bailed ${JSON.stringify({f,entered,held,exit,pos:p.pos.toArray(),hp:{lipX:hp.lipX,lipY:hp.lipY},failures})}`);
@@ -108,7 +120,8 @@ await withSkateRuntime(async({player:p,THREE,server,Level,TUNING})=>{
     assert.equal(p.comboPoints,2500);assert.equal(p.comboMult,1);flips++;
   }
   runtime.dispose();pipes.forEach(l=>l.dispose());
-  console.log({stalls,flips,frames,vertices,minShorts,minCoping,minHip,maxKneeDegrees:maxKnee*180/Math.PI,maxFoot,failures});
+  assert.equal(subframes,stalls*12*3);
+  console.log({stalls,flips,frames,subframes,vertices,minShorts,minCoping,minHip,maxKneeDegrees:maxKnee*180/Math.PI,maxFoot,failures});
   assert.deepEqual(failures,[]);assert.ok(maxFoot<.006);
   console.log(`PASS ${flips} native Backflips and ${stalls} lip stalls: orientation, shallow legs, garment/board and coping clearance.`);
 });

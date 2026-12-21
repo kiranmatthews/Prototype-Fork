@@ -60,7 +60,7 @@ await withSkateRuntime(async ({ player: p, level, THREE, server }) => {
     nodes.forEach((node, i) => { node.matrixWorldNeedsUpdate = list[i].endsWith('1'); });
   };
 
-  let solves = 0, fallbacks = 0, inFast = false, fastMs = 0, walkingMs = 0;
+  let solves = 0, fallbacks = 0, alignedBackflipFeet = 0, inFast = false, fastMs = 0, walkingMs = 0;
   const variants = new Map();
   proto.solveByWalking = function (...args) { if (inFast) fallbacks++; return walking.apply(this, args); };
   proto.solve = function (limb, target, rotation, pole, weight = 1, iterations = 64, frame, aligned = false) {
@@ -69,6 +69,16 @@ await withSkateRuntime(async ({ player: p, level, THREE, server }) => {
     // that the solve itself overwrites (the rotation scratch is shared).
     const args = () => [limb, target.clone(), rotation.clone(), pole.clone(), weight, iterations, frame, aligned];
     const before = snapshot(this, nodes);
+    // Backflips now plant the sole on the rotating deck. Exercise the old
+    // body-relative orientation too, from the identical moving target,
+    // then put it back before comparing the two live, aligned solves.
+    if (aligned && frame === this.body && p.specialFlip?.id === 'backflip' && this.feet.includes(limb)) {
+      alignedBackflipFeet++;
+      this.solve(limb, target.clone(), rotation.clone(), pole.clone(), weight, iterations, frame, false);
+      restore(this, nodes, before);
+      restoreFlags(nodes, before.flags);
+      assert.deepEqual(snapshot(this, nodes), before, 'the reference backflip leaked into the live pose');
+    }
     let t0 = performance.now();
     const expectedValue = walking.apply(this, args());
     walkingMs += performance.now() - t0;
@@ -148,6 +158,7 @@ await withSkateRuntime(async ({ player: p, level, THREE, server }) => {
   }
 
   assert.equal(fallbacks, 0, 'every limb of this rig is one line of joints, and was solved without walking');
+  assert.ok(alignedBackflipFeet >= 100, 'backflip soles did not follow the deck through the turn');
   const count = text => [...variants].filter(([label]) => label.startsWith(text)).reduce((sum, [, n]) => sum + n, 0);
   for (const kind of ['foot, laid on a plane', 'foot, against the body', 'foot, against the world', 'hand, laid on a plane', 'hand, against the world'])
     assert.ok(count(kind) >= 100, `only ${count(kind)} solves compared of the kind "${kind}"`);

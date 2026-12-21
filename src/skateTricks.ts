@@ -208,7 +208,10 @@ export function sampleImpossible(progress:number) {
   const turn=u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)*(1-u)/(2*r*(1-r)):(u-r/2)/(1-r);
   const angle=2*Math.PI*turn,wrap=smooth(t/.12)*(1-smooth((t-.84)/.16));
   const wave=Math.sin(angle),raised=wave*wave*wrap;
-  const free=wrap*(1-smooth((t-.68)/.20));
+  // The rear shoe starts the wrap while the leading knee is still rising.
+  // Throwing both on the same three ticks moved the free foot half a metre
+  // in one frame. It only needs to clear the nose as it starts to pass.
+  const free=smooth(t/.20)*(1-smooth((t-.68)/.20));
   const rearLift=.38*wrap+.18*raised;
   return {turn,angle,wrap,raised,rearLift,frontLift:rearLift+.60*free,frontOut:.38*free,
     rearBack:-.18*raised,rearSide:.09*wave*wrap,rearToe:.95*wave*wrap,

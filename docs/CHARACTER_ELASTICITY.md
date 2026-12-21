@@ -50,10 +50,52 @@ deformation now sits alongside that knee motion; foot IK runs after both. The
 bridge composes the elastic multiplier with any authored scalar pose, restores
 it before the next frame and does not accumulate transformations.
 
+## Crates on the board
+
+`src/skateCrateMotion.ts` samples the collision clock. A lid compresses both
+legs before the arms spring up. A second jump drives the leading hand and
+nose higher. On metal, the front knee and opposite arm lift first, then the
+tail clears the lip. A slow bump rocks onto the rear wheels. A smash sends
+the shoulder forward with both trucks down.
+
+The `skate-crate` profile blends out the ordinary ollie stretch during the
+impact. Each arm stretches with its own swing. The foot solve runs after
+those length changes and again during the transition from ordinary flight.
+`node tools/test-skate-crate-motion.mjs` checks the final pose and sole
+clearance in both stances.
+
 ## Vert air and spine transfer
 
 `src/vertSkateMotion.ts` holds both. They are drawn only: no position, speed,
 timer, contact or input window reads them.
+
+The street and vert poses use the same timing cues. In the motion study,
+`OLLIE_LOW_A` raises the front knee first. In `OLLIE_HIGH_A` the trailing
+knee then catches up as the board levels and the chest folds over the knees.
+The street overlay in `src/skateReferenceLab/airMotion.ts` keeps the low
+ollie's leading foot slide and adds that gather before the landing extension.
+A vert air uses 26% of the native ollie's segment length changes in flight.
+The knees bend over their respective shoes and the hips settle heelward to
+balance the forward fold. The arms spread relative to the shoulders, so a
+half turn can pass through a side-on pose without dropping both hands.
+
+During a deck trick the shoulders ease out of that pose while the flick
+and wrap follow the moving deck from the first tick. The arms open from
+the shoulders. Upper-arm and forearm reach peak at 1.16× and 1.22× on the
+scoop flips, and 1.20× and 1.26× during the Impossible. Indy and Mute bring
+the toe edge closer with bent knees and let the eyes lift ahead of release.
+
+The final leg solve in `PlayableSkateMotion.blendTrick` keeps the controller's
+shoe targets through the upper-body blend. For Backflip and Tornado Twist,
+the shoes ride the board through the whole turn. `tools/test-skate-air-motion.mjs`
+checks the displayed shoes against both faces of the moving deck in both
+stances across all eight flips and both specials.
+
+In Tornado Twist the shoulder and knee bend bring the grip within reach.
+The leading upper arm and forearm peak at 1.82× and 1.90× rest length.
+The elbow clears the outside of the thigh. Fit the head offset again after
+the final gaze rotation so the neck gap stays constant in the saved pose.
+This last pass moves only the head mount and leaves the limb lengths alone.
 
 **A vert air nobody is steering** (`VertAirMotion`) is not a held pose. Its
 phases follow the rider's vertical speed as a share of the speed he left the lip
@@ -84,12 +126,15 @@ the far wall. It is timed to the wall he actually meets (a hand's width inside
 the far lip, where the wall is all but upright, so a metre or more below it),
 not to the lip.
 
-- **The turn** (`spineTransferTurn`) goes from one wall's normal to the other's
-  at very nearly one pace, half linear and half eased, so he is turning as he
-  leaves and as he arrives. It never winds up and never runs past the far
-  wall. The simulation's own lie (`spineTransferNormal`, which eases
-  `alignNormal` and which a skate camera reads) is the same turn: the drawn
-  body is on it at every frame.
+- **The turn** (`spineTransferTurn`) builds speed over its first fifth, coasts
+  and eases onto the receiving wall over its last fifth. Speed and acceleration
+  both start and finish at zero. The board passes wheels-down even on exactly
+  opposed walls. Shopify Beach uses the same curve with a fresh landing
+  estimate as it flies, adjusting only the turn still to go.
+- **The crossing** keeps the camera and rider together. A paired halfpipe
+  or shared mesh coping mirrors the collision point immediately. The renderer
+  carries that distance across the ridge in up to 0.30 seconds, including
+  between simulation steps. The Beach already flies across the gap.
 - **The crouch** comes in over the first sixth of a second and is his to the
   landing: knees bent over the board, arms out and forward, folded a little at
   the waist. He is never handed back stood straight.
@@ -99,12 +144,11 @@ not to the lip.
   that fold up small (Indy, Mute, Nose, Tail), a take's first the Indy and
   never the same twice running. A hop of under half a second gets part of a
   grab; under a fifth, the crouch alone.
-- **For the wall**: letting go of the board he opens out of the ball only as
-  far as that crouch, so he comes to the wall low over bent knees (about 1.3
-  radians, where his ride stands at 0.65), as the Shopify skater does, and
-  not stood up into the hang he left in (the `spine-transfer` profile reads
-  the tuck and the rebound out of it). On the wall his knees take the landing
-  up and come back out of it while the stance fades.
+- **Arrival** opens the knees toward the trucks as the legs extend. The
+  rider comes in low with about 1.45 radians of knee flex. On contact the
+  knees compress a little further and rebound over 0.22 seconds as the
+  ordinary riding stance takes over. The `spine-transfer` profile follows
+  the tuck and rebound.
 
 The grab is drawn only. The rig is given its own drawn kind
 (`Player.grabDrawnKind`); the trick system's grab is never set, no grab phase
@@ -114,9 +158,14 @@ grab or a board flip the player takes part-way through is theirs: a flip takes
 the stance away and it is eased back after; a grab in another style is reached
 for once the drawn one has been let go.
 
-The fold into the grab and out of it is the game's own grab transition (nine
-frames each way, with the hang's leg stretch given up as the grab clip comes
-in), so it is as quick as his other grabs and no quicker.
+Paired halfpipes, mesh ridges and projected park crossings share the same
+handover. The head leads the fold while the shoulders retain the swing of
+the hang. The knees gather over 0.16 seconds or the first quarter of the
+flight, whichever is shorter. The arm eases into the solved grip as a
+chain so the elbow keeps its bend. The reach takes up to 0.18 seconds and
+the release up to 0.20 seconds. Both shorten with the flight. The cosmetic
+grab clip takes over at 60% reach, then gives way to the same air on
+release. A grab the player commands keeps its usual timing.
 
 **One transfer in three goes over forwards as well** (`spineTransferFlips`),
 given 0.62 s or more of flight to the far wall: of the transfers with that
@@ -130,8 +179,8 @@ goes over; made late, by hand, it has not and never does.
 The transfer is already half a turn forwards about its own axis; the flip is
 whole turns more in the same sense (one in most flights, two from about a
 second and a half, never more than three and never faster than he can turn),
-at one steady pace from the lip to the landing (`spineTransferFlipTurn`), as
-the Shopify skater's is. It turns board and rider together about his posed
+gathering speed and settling over the first and last 15% of the turn
+(`spineTransferFlipTurn`). It turns board and rider together about his posed
 hips, so the hips stay over the board's place and the soles stay on the grip.
 He goes round in the transfer's own grab, folded small, and lets go for the
 wall as a plain transfer does. Cut short by an early landing it finishes the
@@ -176,24 +225,24 @@ Two rules that both layers depend on:
    changes hemisphere from one frame of a hang to the next, and on that course
    the soles sit flatter on the deck (0.6° out of its plane at the median, from
    1.8°) and square across it.
-2. **Nothing is switched.** The idle's weight follows how much "up the wall"
-   still means as the body comes upright, and a transfer takes the upper body
-   off the idle over its first quarter; the way his chest faces is a direction
-   that goes round with him in a spin, not a sign.
+2. **The hang blends into the crouch.** The upper body keeps the hang's
+   momentum while the knees gather. The last of that swing fades over at
+   most 0.176 seconds. The shoulders turn with the chest through a spin.
 
 `npm run check:vert-air` (`tools/test-vert-air-motion.mjs`) pins the curves,
 then the real rig in real pipes: head 0.36 m under the hips' line going up and
 0.19 m over it coming down, the up-wall arm lower on the rise than on the fall,
 neither arm ever held (the old pose froze for its last 14 frames), soles within 3 mm, one instant drawn five
 times giving one pose, no part's pace changing by more than 0.02 rad from one
-frame to the next in a hang, and in a transfer the drawn body behind the even
-turn, then ahead of it, then 0.20 rad past the far wall and on it at the end.
-The cascade's transfers are drawn once more at eight instants a frame: both
-soles within 3 mm of the deck at all 720, and neither turning against it by
-more than 0.02 rad between two of them (0.002 measured; 0.11 before). They are
-then drawn the way the game draws them, through its authored animation
-runtime, where the centimetre was: within 3 mm on all 90 frames (1.00 mm
-measured; 13.13 mm on frame 22 of the first before).
+frame to the next in a hang. The cascade's transfers stay on the eased turn
+all the way to the far wall. At eight samples per frame both soles must stay
+within 3 mm of the deck and neither may turn against it by more than 0.02 rad
+between samples. The authored animation runtime checks the soles again and
+tests the camera and the rider at the start, middle and end of the first
+rendered step across each ridge. `tools/test-authored-lip-contact.mjs`
+also checks the diagonal mesh crossing. `npm run check:shopify-beach`
+rides a projected transfer at the plaza pool and a late one at the spiral
+bowl. Both must ride away with only the transfer points.
 A test steps the Player with `step()` alone: the step draws the pose itself,
 and a second `syncVisual` runs every spring at twice its speed.
 

@@ -86,9 +86,16 @@ await withSkateRuntime(async({THREE,player:p,level,step,server})=>{
  assert.ok(p.vertAir&&p.lockedCoping===line,'the approach must launch from the near mesh');
  for(let f=0;f<8;f++)step(makeInput());
  step(makeInput({moveY:1,jumpHeld:true,jumpPressed:true}));
- const before=p.vVel;
+ p.commitRenderStep(level);
+ const before=p.vVel, hanging=p.pos.clone(), up=p.alignNormal.clone(), snap=p.renderSnapVersion;
  step(makeInput({moveY:1,jumpReleased:true}));
  assert.ok(p.vertNormal.dot(out)>.99&&p.comboLabels.includes('Spine Transfer')&&p.vVel<=before,'aimed release mirrors the arc onto the opposite wall');
+ p.commitRenderStep(level);
+ p.applyRenderInterpolation(1);
+ assert.equal(p.renderSnapVersion,snap,'rotated coping preserves the render history');
+ assert.ok(Math.abs(p.renderPosition.clone().sub(hanging).dot(out))<.003&&p.alignNormal.angleTo(up)<.015,
+   'position and tilt start smoothly along a diagonal crossing');
+ p.restoreRenderPose();
  for(let f=0;f<180&&!p.grounded;f++)step(makeInput());
  assert.ok(p.grounded&&p.freeSkate&&!p.isBailing&&p.groundHit?.mesh===far,'the rider must land on the receiving transition');
  console.log('PASS rotated mesh spine release, far-side landing and bare-wall rejection');

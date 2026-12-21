@@ -150,6 +150,7 @@ import {
   BEACHFRONT_COURSE_LENGTH,
   beachfrontPointAtDistance,
 } from "./beachfrontCourse";
+import { Ladder, LADDER } from "./ladder";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
@@ -874,6 +875,8 @@ export interface CustomComponent {
     | "slotstep" // STEP THAT RECEDES INTO A SLOT in the wall behind it, instead of vanishing: p = top centre of the step when fully out, s = [w, thickness, depth out of the wall]; the slot is on its -Z side (before yaw). It takes turns like a phasepad (`cycle`, `beats`, `beat`, `phase`): out for its turn, then it slides into the slot over `slide` seconds (default half a turn) as the next turn's step slides out. The floor is only the part still out of the wall, so a body standing (or landing) close enough to the wall keeps its footing on the last sliver; a body standing on it is never carried. Its edges are ledges: a hang rides the step, and when the step goes in, the wall at the slot knocks the hanging body off. Solid sides; no edge grinds. Leave an opening in the wall for its frame
     | "stone" // rolling boulder: p = [x, floorY, z] (patrol center), range = half the travel along Z, speed, radius
     | "pendulum" // swinging bob: p = [x, pivotY, z], len arm, amp radians, speed
+    | "ladder" // fixed ladder: p = top rung at landing height, len down, yaw degrees (face toward local +Z). Provide a deck behind or beside it.
+    | "ropeladder" // same anchors and controls, with two swinging cords: amp radians, speed rad/s (0 = natural), phase radians
     | "ropeswing" // swinging grab-rope: p = [x, anchorY, z], len rope, amp radians, speed (0 = natural pendulum), phase, yaw = swing plane. `range` + `cycle` send the whole anchor TRAVELLING along `axis` — a swing that also ferries
     | "gate" // finish gate: crossing its plane ends the run; p = [x, deckY, z], yaw turns it with the course. One per level.
     | "clock" // time-trial activator: the stopwatch near the start; p = [x, deckY, z]. One per level.
@@ -2862,7 +2865,7 @@ export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "platform", "ramp", "wall", "wallpath", "rail", "pipe", "vertramp", "crumble",
   "pit", "crate", "metal", "rock", "camnode", "outline", "checkpoint",
   "enemy", "crusher", "mover", "conveyor", "spinbridge", "firetiki", "torch", "phasepad", "slotstep", "stone", "pendulum",
-  "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
+  "ladder", "ropeladder", "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
   "woodpath", "trampoline", "speedpad", "trickgate", "trickrail",
   "returnportal", "grindosaurus", "angryball", "thorn", "decor", "wumpa", "crystal",
   "bonusplatform", "worldmap", "tumblezone", "coastwall", "mesh",
@@ -3370,7 +3373,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const breakGroups = new Map<number, BreakableKind>();
   let breakableCount = 0;
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
-    "stone", "pendulum", "ropeswing", "grindosaurus", "angryball", "crumble",
+    "stone", "pendulum", "ladder", "ropeladder", "ropeswing", "grindosaurus", "angryball", "crumble",
     "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
   for (const component of source.components) {
     // Keep ordinary meshes in older editor copies of the loose box stacks.
@@ -3896,6 +3899,15 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         )
           return null;
         break;
+      case "ladder":
+      case "ropeladder": {
+        const length = component.len ?? LADDER.length;
+        if (length < LADDER.min || length > LADDER.max) return null;
+        if (component.t === "ropeladder" && ((component.amp ?? LADDER.swing) <= 0 ||
+            (component.amp ?? LADDER.swing) > LADDER.maxSwing || (component.speed ?? 0) < 0 ||
+            (component.speed ?? 0) > LADDER.maxSpeed)) return null;
+        break;
+      }
       case "ropeswing":
         if (
           (component.len ?? 6) < 2 ||
@@ -4789,6 +4801,7 @@ export class Level {
   private blockworksSurfaces: BlockworksSurfaces | null = null;
   private blockworksAssets: BlockworksAssetKit | null = null;
   private blockworksMattes: BlockworksMattes | null = null;
+  readonly ladders: Ladder[] = [];
   ropeSwings: RopeSwing[] = [];
   /** The chains of the swinging balls, as lines to catch and hold (see ChainGrab). */
   chainGrabs: ChainGrab[] = [];
@@ -9273,6 +9286,25 @@ export class Level {
               undefined,
               c,
             );
+          } else if (c.t === "ladder" || c.t === "ropeladder") {
+            const ladder = new Ladder(c);
+            this.ladders.push(ladder);
+            this.root.add(ladder.root);
+            if (!ladder.rope) {
+              // A rigid frame stops a walker in depth. Use the existing
+              // oriented wall solver at the back of the rails, clear of
+              // the climbing line and of side-on traffic passing in front.
+              const base = ladder.anchor.clone().addScaledVector(ladder.out, -.1);
+              base.y -= ladder.len;
+              const spine = [-1, 1].map(sign => base.clone().addScaledVector(ladder.right, sign * LADDER.halfWidth));
+              const bounds = new THREE.Box3().setFromPoints(spine).expandByScalar(.03);
+              bounds.max.y = ladder.anchor.y;
+              const path = this.makeWallPathRuntime(spine, .03, ladder.len, false);
+              path.colliderOnly = true;
+              this.wallPathByBox.set(bounds, path);
+              this.unplantableWalls.add(bounds);
+              this.walls.push(bounds);
+            }
           } else if (c.t === "ropeswing") {
             this.ropeSwing(
               c.p[0],
@@ -10595,6 +10627,12 @@ export class Level {
     }
   }
 
+  // Player.step runs before Level.update. Sample ahead for the active grip
+  // so both the planted pose and the drawn rungs belong to this same tick.
+  syncLadders(): void {
+    for (const ladder of this.ladders) if (ladder.rope) ladder.update(this.time);
+  }
+
   update(dt: number): void {
     this.motuBeach?.update(this.standingWaterClock.value);
     this.rainWeather?.update(dt);
@@ -11192,6 +11230,8 @@ export class Level {
         if (dz < 26 && dx < 26) sfx.play("woosh", 0.28, 1.25);
       }
     }
+
+    this.syncLadders();
 
     // Swing ropes: driven pendulums (the player attaches via player code —
     // here they just keep swinging).

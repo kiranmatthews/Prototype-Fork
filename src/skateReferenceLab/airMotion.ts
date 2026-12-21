@@ -16,7 +16,9 @@ export function skateAirMotion(age: number, vy: number, launch: number, second: 
   const progress = Math.min(1, .76 * rise + .24 * age / .38);
   const catchWeight = smooth(-vy, -1, 13);
   const open = smooth(age, 0, .12) * (1 - smooth(progress, .36, .91));
-  const tuck = smooth(progress, .34, .97) * (1 - catchWeight);
+  // The front knee is already up in OLLIE_LOW_A. Gather the trailing leg
+  // as the nose levels, then release both before the wheels come down.
+  const tuck = smooth(progress, .29, .92) * (1 - catchWeight);
   // Arms and weight continue to shift even after the source runs out,
   // including the level part of a long float and a terminal-speed fall.
   const balance = smooth(age, .15, .41);
@@ -24,8 +26,8 @@ export function skateAirMotion(age: number, vy: number, launch: number, second: 
   // shoulders change direction, even on an unusually long descent.
   const sway = -balance * Math.cos(7.2 * age);
   const reach = balance * Math.sin(7.2 * age);
-  const lift = (second ? .13 : .055) * tuck;
-  const bend = (second ? .085 : .04) * tuck + .017 * reach;
+  const lift = (second ? .15 : .13) * tuck;
+  const bend = (second ? .10 : .085) * tuck + .017 * reach;
   return {progress, catchWeight, open, tuck, sway, reach, lift, bend, second};
 }
 
@@ -35,10 +37,10 @@ export function skateAirMotion(age: number, vy: number, launch: number, second: 
 export function poseSkateAir(rt: SkateRetargeter, stance: number, air: ReturnType<typeof skateAirMotion>,
     lengths: Record<string, number>): void {
   const {open, tuck, sway, reach, second} = air;
-  const drive = second ? 1 : .34;
+  const drive = second ? 1 : .62;
   const joint = (id: string) => rt.rig.jointsById.get(id)!.node;
   const twist = drive * (.18 * open - .27 * tuck) + .055 * sway;
-  const fold = drive * (.25 * tuck - .13 * open) + .04 * reach;
+  const fold = .25 * tuck - drive * .13 * open + .04 * reach;
   joint('torsoRoot').rotateX(fold);
   joint('chest').rotateY(stance * twist);
   joint('head').rotateY(-stance * twist * .78);

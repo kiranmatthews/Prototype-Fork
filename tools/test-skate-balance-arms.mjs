@@ -13,6 +13,19 @@ await withSkateRuntime(async({player:p,server,THREE,level})=>{
     assert.ok(Math.abs(sample.swing)<.28);
   }
   assert.ok(peak>.15,'danger still needs readable arm corrections');assert.ok(maxSwingStep<.05,'critical toggles create a flail spike');assert.ok(Math.abs(previous)<1e-7,'arm correction did not settle after exit');
+  // Neutral support is still a balancing act. Switch trucks while moving
+  // and then step off. Neither change should produce an arm cut.
+  motion.reset();
+  let lastSample, high=-Infinity,low=Infinity;
+  for(let f=0;f<360;f++){
+    const sample=motion.step(1/60,f<180,0,false,f<90?1:f<180?-1:null);
+    if(f>30&&f<90){high=Math.max(high,sample.lift);low=Math.min(low,sample.lift);}
+    if(lastSample)for(const key of ['lift','sweep','lower','bend','fold'])
+      assert.ok(Math.abs(sample[key]-lastSample[key])<.09,`truck switch snapped ${key}`);
+    lastSample=sample;
+  }
+  assert.ok(high-low>.13&&low>0,'quiet balance should adjust without changing the loaded side');
+  for(const key of ['lift','sweep','lower','bend','fold'])assert.ok(Math.abs(lastSample[key])<1e-7,`stale rail ${key}`);
   const rail=new Rail([new THREE.Vector3(0,5,1000),new THREE.Vector3(0,5,-1000)],false),results=[];
   const joints=['shoulder-left','shoulder-right','elbow-left','elbow-right'].map(n=>p.riderG.getObjectByName(n));
   for(const stance of [-1,1])for(const clock of [0,600]){
@@ -41,6 +54,9 @@ await withSkateRuntime(async({player:p,server,THREE,level})=>{
     const front=p.boardG.localToWorld(new THREE.Vector3(0,h,settings.frontTruckLocalZ*k));
     const rear=p.boardG.localToWorld(new THREE.Vector3(0,h,settings.rearTruckLocalZ*k));
     const supported=style==='nose'?front:rear,raised=style==='nose'?rear:front;
+    const loadedLeft=-p.stance*inputY*Math.sign(Math.cos(p.deckYawOffset))>0;
+    const [loaded,free]=loadedLeft?[p.elbowR,p.elbowL]:[p.elbowL,p.elbowR];
+    assert.ok(Math.abs(free.rotation.x)-Math.abs(loaded.rotation.x)>.15,`${style} should keep the free elbow softer`);
     assert.ok(Math.abs(supported.y-5.09)<.002,`${style} is not on its named truck`);assert.ok(raised.y-supported.y>.15,`${style} raises the wrong end`);mappings++;
   }
   console.log('PASS',mappings,'normal/fakie and both-direction input/contact mappings: UP Nosegrind/front truck, DOWN 5-0/rear truck.');

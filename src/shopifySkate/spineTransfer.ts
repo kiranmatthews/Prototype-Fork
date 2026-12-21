@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {copingPlane} from '../vertHangPlane';
 import {spineTransferDirectionHeld} from '../vertBoardRelease';
+import {spineTransferNormal, SPINE_TRANSFER} from '../vertSkateMotion';
 import {legacyVertLandingReplay} from '../boardEjectPolicy';
 import {CONST, TUNING} from '../tuning';
 import {sfx} from '../audio';
 import type {Input} from '../input';
 import type {Level} from '../level';
 import {PARK_SCALE} from './riderScale';
-import {AirProjector, shopifyBlendTime, shopifyEaseTurn, type PredictedLanding} from './airProjection';
+import {AirProjector, shopifyBlendTime, type PredictedLanding} from './airProjection';
 
 /** Paired opposite coping behind a lip (park metres). Widened slightly beyond
  * Shopify's 1.5 m to catch broader spines and angled transfers reliably. */
@@ -31,7 +32,6 @@ const EXIT_RAIL_GRACE = .45;
 const EXIT_SPEEDS = [2.2, 3.2, TUNING.vertDrift, 6.5, 8.8, 10.5] as const;
 /** Live spine tilt tracking parameters (matching Shopify's `stepSpineTilt`). */
 const TILT_PLOT_EVERY = .06;
-const TILT_FLUSH_BEFORE = .06;
 const TILT_LIVE_ANGLE = THREE.MathUtils.degToRad(60);
 const TILT_MAX_RATE = Math.PI * 3; // 540 deg/s ceiling for tight late transfers
 
@@ -63,7 +63,7 @@ interface SpineTilt {
   hasLive: boolean;
   current: THREE.Vector3;
   elapsed: number;
-  time: number;
+  progress: number;
   total: number;
   plotIn: number;
 }
@@ -115,8 +115,6 @@ export class SpineTransfers {
     velocity: new THREE.Vector3(),
     lethal: false,
   };
-  private readonly qFrom = new THREE.Quaternion();
-  private readonly qTo = new THREE.Quaternion();
   private readonly desiredUp = new THREE.Vector3();
   private readonly rotAxis = new THREE.Vector3();
   private readonly rotQ = new THREE.Quaternion();
@@ -322,7 +320,7 @@ export class SpineTransfers {
       hasLive: false,
       current: startUp.clone(),
       elapsed: 0,
-      time: landTime,
+      progress: 0,
       total: landTime,
       plotIn: 0,
     };
@@ -407,14 +405,13 @@ export class SpineTransfers {
         tilt.total = shopifyBlendTime(tilt.total, tilt.elapsed, tilt.liveRemaining, dt, .12);
       }
 
-      const denom = Math.max(tilt.total - TILT_FLUSH_BEFORE, dt, .08);
-      const prog = Math.min(1, tilt.elapsed / denom);
-      const eased = shopifyEaseTurn(prog, .5);
-      // Slerp through UP (wheels-down over the spine apex!) onto the live curved wall normal.
-      this.qFrom.setFromUnitVectors(UP, tilt.from);
-      this.qTo.setFromUnitVectors(UP, tilt.normal);
-      this.qFrom.slerp(this.qTo, eased);
-      this.desiredUp.copy(UP).applyQuaternion(this.qFrom).normalize();
+      // Retime only the remaining turn. A later landing forecast must never
+      // rewind a flip or replay the entry from the hang. With a steady ETA
+      // this is exactly elapsed / duration, as on a pair of ordinary pipes.
+      const duration = Math.max(tilt.total - SPINE_TRANSFER.settle, .08);
+      const remaining = Math.max(dt, duration - tilt.elapsed + dt);
+      tilt.progress += (1 - tilt.progress) * (dt / remaining);
+      spineTransferNormal(tilt.from, tilt.normal, tilt.progress, this.desiredUp);
 
       const angle = tilt.current.angleTo(this.desiredUp);
       if (angle > 1e-5) {
@@ -428,7 +425,7 @@ export class SpineTransfers {
       // round, by the wall he will really meet (Shopify re-times its somersault to the landing the same way).
       if (p.spinePoseDuration > 0) {
         p.spinePoseFlight = Math.max(tilt.elapsed, tilt.total);
-        p.spinePoseDuration = denom;
+        p.spinePoseDuration = tilt.progress < 1 ? tilt.elapsed / tilt.progress : Math.min(duration, tilt.elapsed);
         p.spinePoseElapsed = tilt.elapsed;
       }
     }

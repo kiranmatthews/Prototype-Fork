@@ -327,9 +327,10 @@ When a board breaks a crate, play the full smash animation with pieces of its pa
 
 | Side contact | Result |
 |---|---|
-| Ordinary wood or checkpoint, stick neutral | On a head-on coast, below `crateTripSpeed` (default 6 m/s) a plain box stops the rider. From there up to `smashSpeed` (12.5 m/s) the rider trips. At or above smash speed the board breaks the wood or banks the checkpoint. |
-| Wooden arrow, stick neutral | A slow side contact meets the solid box. A fast side contact breaks it. Landing on its lid launches the rider. |
+| Ordinary wood, wooden arrow or checkpoint, stick neutral | Below `smashSpeed` (12.5 m/s), a head-on coast rocks the rider back and turns the board away. At or above smash speed the board breaks the wood or banks the checkpoint. |
 | Wood stack | A board can clear several boxes in the same contact. One fixed-step side smash takes 8% of board speed, shared across the overlapping ordinary boxes. |
+| Raised box | A side impact with the skull knocks the rider down and leaves the box intact. A stomp, headbutt from beneath, spin, grind, slide or slam keeps its usual effect. |
+| Metal | From `crateTripSpeed` (6 m/s), rolling squarely into a low metal crate trips the rider. Jump into it to step over the edge. A stack higher than one crate above the wheels or a ceiling blocking the step causes a wall impact. |
 | TNT | A slow board bump above 1.5 m/s lights the fuse. A side hit at smash speed detonates it. |
 | Nitro, steel, switches | Nitro detonates on contact. Steel remains solid. Switches keep their own activation rules. |
 
@@ -357,7 +358,7 @@ the row (or a crate stacked on it) ends the rail.
 
 | Crate obstructing the grind | Result |
 |---|---|
-| Ordinary wood, including a wooden arrow | Holding any movement direction smashes it at any grind speed. A neutral grind at 12.5 m/s or faster also smashes it. A slower neutral grind knocks the rider off. |
+| Ordinary wood, including a wooden arrow | Grinding through it breaks it at any speed. |
 | TNT | A slow hit knocks the rider off. A fast hit detonates it. |
 | Steel | Knocks the rider off unless protected. |
 | `!` | The grind triggers the switch and continues. |
@@ -376,7 +377,7 @@ through is not.** A blast covers about two crates on each side of the explosive.
 |---|---|
 | Height gate | A three-high stack is within double-jump reach. Check the floor, nearby bounce supports and any ceiling when a tool should be necessary (XV.2). |
 | Lid-to-lid chain | Space single crates about five crate widths apart on foot or six on the board at cruise. |
-| Smash or trip | Any held direction breaks ordinary crates on a board. A neutral coast breaks them at 12.5 m/s. At speed a board can clear a whole two- or three-high stack. A floating target can demand an ollie or grind-jump. |
+| Smash or rebound | Any held direction breaks ordinary crates on a board. A neutral coast breaks them at 12.5 m/s. At speed a board can clear a whole two- or three-high stack. A floating target can demand an ollie or grind-jump. |
 | TNT approach | A stomp starts the fuse. A fast board hit can detonate TNT immediately. Check the entry and blast escape. |
 | Consumable bridge | A row of crate lids is a one-way grind as the crates break. Test the exit and the retry. |
 | Explosive on a rail | Ride the jump and re-grind, the rail switch, or the puzzle that clears the threat (XVI.10). |
@@ -474,7 +475,7 @@ in the editor takes the next turn of its clock.
 | Pendulums | `yaw: 0` shows the whole swing along a side-scrolling route. At 90° the swing crosses the route and reads as high and low. Leave clearance for its posts, 7.2 m to either side in the standard setup. |
 | Climbable ball chain | Provide at least 4.7 m of chain and a raised approach. The hold extends from 1 m below the post to 3.3 m above the ball. Climb speed is 2.4 m/s. A 2.4 m ledge ending 3.2 m short of the post gives a running tap a catch. At `yaw: 100` the near post leaves the climber visible from the side. |
 | Sentry and overhead cover | A sentry sees 32 m forward and backward and shoots 0.7 m above the floor. A rear wall above its muzzle or a 1.6 m dip can provide cover on one line. Leave at least 2.6 m under a roof for a walking route. |
-| Portals and checkpoints | Sink a grounded portal 0.3 m to meet the walker's feet. Any movement input on a board banks a checkpoint on contact. A neutral 12 m/s coast can trip over it. A fast coast, spin, slide or stomp also banks it. |
+| Portals and checkpoints | Sink a grounded portal 0.3 m to meet the walker's feet. Any movement input on a board banks a checkpoint on contact. A neutral 12 m/s coast rebounds. A fast coast, spin, slide or stomp also banks it. |
 | Rope and spin bridges (`bridgeSpan`, `spinbridge`) | Allow sag on a rope span. On a 22 m span the centre can drop 1.4 m on a landing. For a folding `spinbridge`, allow 7 m of floor behind the hinge and 8 m overhead. A rider thrown by the leaf loses the board and gets up on the bank. |
 | Boardwalk supports (`woodpath`) | Use `baySpacing` near 4.5 m. Over water or pits, set `supportBaseY` just under the surface for level pile feet. The deck and the end columns supply collision. Keep 2.3 m of under-deck clearance for a walking route. |
 | Sticky ground and ice | Goo uses `tex: 'goo'`, a white tint and `groundSpeedLimit` (1.4 m/s for a trudge). It slows walking, crawling and the board. Time overlying hazards for that speed. A pendulum at `speed: 0.9` allows a 3.5 s half swing. Give ice a run-out for the player's coast. |
@@ -526,7 +527,7 @@ pipe. The table gives the layout consequences for each approach.
 | Hang over the entry lip on the swing back | a crate floated ≥ 5.6 m over a lip is hang-only (a double jump heads 5.5 m), and the first swing back reaches it |
 | Rail caught from a hang | run exit rails downhill, steepest first |
 | Grind button held up the wall | a rail over a lip starts ≥ 3 m above it, so it reads as "press in the air", and nothing behind a bare wall is the stall's fault |
-| A mounted rider's crate-contact box | a rider holding a direction breaks floor wood and banks a checkpoint, even on a slow run-out. A neutral coast can trip. Overhead rows start 3.4 m up |
+| A mounted rider's crate-contact box | a rider holding a direction breaks floor wood and banks a checkpoint, even on a slow run-out. A slow neutral coast rebounds. Overhead rows start 3.4 m up |
 | Deep pipe: 8.5 m entry wall, 3.5 m decked far wall | the severe way down: a plunge by board; hang a reward for the *ridden* air 1.2 m inside the lip, clear of the popped one |
 | Valley: 7 m drop into a 28 m flat | a held direction or a fast coast smashes the stack, an enemy beyond it a spin at twice walking speed |
 | Spine cascade: each floor 7 m under the ridge before it | chained spines are a staircase down; no pump is needed after the first. A first ridge 2 m over the entry wall is a short window from a standing drop-in, and a miss costs one swing (the next hang is 5.8 m over it) |
@@ -670,7 +671,7 @@ One crate width is 1.152 m. Author on the 0.96 m grid. Ride each approach at its
 
 ### XVI.1 Smash lane
 
-Put a short line of wooden crates on a readable straight or descent. Ride it slowly with a direction held and confirm the boxes break. Coast into the same line at cruise speed to check the trip, then try a fast coast and an on-foot spin. Use the spacing to shape steering and recovery time.
+Put a short line of wooden crates on a readable straight or descent. Ride it slowly with a direction held and confirm the boxes break. Coast into the same line at cruise speed to check the rebound, then try a fast coast and an on-foot spin. Use the spacing to shape steering and recovery time.
 
 ### XVI.2 Board stomp chain
 - **Engine**: a board landing on a lid is a stomp (2.87 m bounce, speed kept).
@@ -712,7 +713,7 @@ Put a short line of wooden crates on a readable straight or descent. Ride it slo
 
 ### XVI.8 Wood on a rail
 
-An ordinary crate on the line can be broken by steering, even on a slow grind. A fast neutral grind can also break it. A grind-jump or a parallel rail gives the rider another way past. Use an avoidable explosive when the obstacle needs the player to solve a rail hazard.
+Grinding through ordinary wood breaks it at any speed, even with a neutral stick. A grind-jump or a parallel rail gives the rider another way past. Use an avoidable explosive when the obstacle needs the player to solve a rail hazard.
 
 ### XVI.9 Rail pickups above and beside
 - **Engine**: above — floating crates within grind-jump apex (≈ 2.4 m over the rail) break on contact

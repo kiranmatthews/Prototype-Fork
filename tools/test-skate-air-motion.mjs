@@ -20,6 +20,26 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
   const control = new Player(scene);
   const dt = CONST.fixedStep, settings = skateboardSettings.value, scale = settings.overallScale;
   const point = new THREE.Vector3();
+  const shoes = ['left','right'].flatMap(side=>['sole','shoe','shoe-foxing'].map(part=>
+    p.riderG.getObjectByName(`${part}-${side}`)));
+  // The board can be upside down. Test the two faces of the moving
+  // deck against the shoe that is actually drawn, after the handover.
+  function checkFlipClearance(label) {
+    const inverse=p.boardG.matrixWorld.clone().invert();
+    for(const mesh of shoes) {
+      const vertices=mesh.geometry.attributes.position;
+      const toDeck=inverse.clone().multiply(mesh.matrixWorld);
+      for(let i=0;i<vertices.count;i++) {
+        point.fromBufferAttribute(vertices,i).applyMatrix4(toDeck);
+        const x=point.x/scale,z=point.z/scale;
+        if(Math.abs(x)>.95*settings.deckHalfWidth||z<-.95*settings.deckTailLength||z>.95*settings.deckNoseLength)continue;
+        const top=scale*(settings.boardToGroundDistance+evaluateSkateboardSurfaceHeight(settings,x,z));
+        const depth=top-point.y;
+        if(depth>.001&&depth<scale*settings.deckThickness-.001)
+          assert.fail(`${label}: ${mesh.name} inside the rotating deck`);
+      }
+    }
+  }
   // Measure the actual shoes on the curved deck, including Lab proportions.
   const clearance = ({sole}) => {
     const toBoard = p.boardG.matrixWorld.clone().invert().multiply(sole.matrixWorld);
@@ -44,7 +64,9 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
       gaps:p.proceduralFootwear.map(clearance), phase:motion.phase, owner:motion.diagnostics.nativeOwner, vy:p.vVel};
   };
   let ticks = 0;
-  function fly(stance, pop, {drop=0, grab=false, hold=35, spin=false, recharge=false}={}) {
+  function fly(stance, pop, {drop=0, grab=false, hold=35, spin=false, recharge=false, trick=[]}={}) {
+    // Specials need a full meter and one directional tap before the button.
+    const [x,y,kind,tap]=trick, twist=kind==='tornado', button=tap?10:8;
     motion.setActive(false);
     for (const rider of [p,control]) {
       rider.competitionMode=false;
@@ -58,9 +80,12 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
     let held=false, landed=-1;
     for (let f=-hold-25; f<200; f++) {
       const jump = f>=-hold && f<0 || f>=pop-2 && f<pop || recharge && f>pop+20;
+      const start=!!kind&&f===button;
+      if(tap&&f===7)for(const rider of [p,control])rider.special.award(1200);
       const input = makeInput({jumpHeld:jump, jumpPressed:!held&&jump, jumpReleased:held&&!jump,
-        moveX:spin && f>0 && Math.abs(p.grabSpinAngle)<Math.PI-.02 && landed<0 ? 1 : 0,
-        grabPressed:grab&&f===pop+6, grabHeld:grab&&f>=pop+6&&f<pop+17});
+        spinHeld:start&&!twist, spinPressed:start&&!twist, moveY:start?y:0,
+        moveX:start?x:tap&&f===8?tap:spin && f>0 && Math.abs(p.grabSpinAngle)<Math.PI-.02 && landed<0 ? 1 : 0,
+        grabPressed:twist?start:grab&&f===pop+6, grabHeld:twist?f>=10&&f<66:grab&&f>=pop+6&&f<pop+17});
       held=jump;
       for (const rider of [p,control]) {
         if(f===1 && drop){rider.pos.y+=drop; rider.prevPos.y+=drop;}
@@ -75,6 +100,11 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
       if(f===pop)assert.equal(p.lastJumpType,'Board Double Jump');
       if(p.grounded && landed<0)landed=f;
       frames.push(sample());
+      if(start){
+        if(tap)assert.ok(twist?p.specialGrab:p.specialFlip,kind);
+        else assert.equal(p.flipKind,kind);
+      }
+      if(kind&&(p.flipT>0||p.grabPose>0))checkFlipClearance(`${kind} stance ${stance} frame ${f}`);
       if(landed>=0 && f>=landed+22)break;
     }
     assert.ok(landed>0 && !p.isBailing && p.freeSkate, 'did not land riding');
@@ -102,7 +132,11 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
         assert.ok(maxStep(frames.slice(landed-1,landed+1),'head')<.05,'cut on touchdown');
         assert.ok(air.slice(6).every(f=>f.gaps.every(g=>g>=-.002 && g<.011)),'a shoe missed the deck');
         if (options.recharge) assert.equal(frames.at(-1).phase,'charge');
-        if (!Number.isFinite(pop)) continue;
+        if (!Number.isFinite(pop)) {
+          const apex=air.reduce((a,b)=>Math.abs(a.vy)<Math.abs(b.vy)?a:b);
+          assert.ok(air.at(-1).height-apex.height>.23,'single ollie needs a visible gather and extension');
+          continue;
+        }
         const rise=air.slice(pop), apex=rise.reduce((a,b)=>Math.abs(a.vy)<Math.abs(b.vy)?a:b);
         const reversal=air.slice(pop-1,pop+1);
         assert.ok(['head','left','right'].every(key=>maxStep(reversal,key)<.07),'snapped into second pop');
@@ -120,8 +154,13 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
       const spinning=turn.frames.slice(0,turn.landed);
       assert.ok(spinning[0].nose.angleTo(spinning.at(-1).nose)>3,'missing half turn');
       assert.ok(spinning.slice(1).every((f,i)=>f.nose.angleTo(spinning[i].nose)<.31),'jerk in a spinning double');
+      for(const trick of [[-1,0,'kick'],[1,0,'heel'],[0,-1,'shove'],[0,1,'imposs'],
+        [-1,-1,'varial'],[1,-1,'varial-heel'],[-1,1,'hardflip'],[1,1,'inward-heel'],
+        [1,0,'backflip',-1],[0,-1,'tornado',1]]) {
+        fly(stance,Infinity,{drop:trick[3]?20:0,trick});
+      }
     }
-    console.log(`PASS ${ticks} ticks in both stances. Short, apex and late doubles, drops, recharge, grab and spin, with unchanged travel.`);
+    console.log(`PASS ${ticks} ticks in both stances. Ollies, doubles, drops, recharge, grab, spin, all eight flips and both air specials, with unchanged travel.`);
   } finally {
     motion.dispose(); runtime.dispose();
   }

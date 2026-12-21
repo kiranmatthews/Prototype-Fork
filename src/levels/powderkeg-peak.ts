@@ -362,9 +362,9 @@ const runRail = (path: Path, s0: number, s1: number, lat: number, lift: number, 
 const railPosts: { path: Path; s0: number; s1: number; lat: number; lift: number }[] = [];
 const runNitro = (path: Path, s: number, side: -1 | 1, nm: string) => { for (const lat of [4.5, 5.46]) { const q = on(path, s, side * lat); crate(q[0], q[1], q[2], 'nitro', nm); } };
 
-// First Tracks. One decision every second or two at 23 m/s. Speed is the key to every box on a run: below 12.5 m/s a
-// crate trips the board, and a checkpoint is a box like any other. So each checkpoint closes its crate group rather
-// than opening one: a rider who restarts there has clear snow in which to get going again.
+// First Tracks. One decision every second or two at 23 m/s. A slow neutral coast rebounds from wood
+// and checkpoints. Steering or coasting at 12.5 m/s breaks through. Each checkpoint closes its group
+// so a rider who restarts there has clear snow in which to get going again.
 runFruit(RUN1, 8, 40, 0, 0, 6);
 runStack(RUN1, 46, 0, ['wood', 'wood'], 'First stack, dead ahead at the foot of the first pitch (teach: a board at speed smashes a whole stack)');
 runFruit(RUN1, 56, 88, -1.5, 3, 5);

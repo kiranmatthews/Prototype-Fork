@@ -528,7 +528,14 @@ try {
   for (let iteration = 0; iteration < 100; iteration++) layer.apply(shaped);
   assert.deepEqual(snapshot(scene.root), once, '100 proportion passes do not accumulate');
   scene.nodes.get('head').quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7);
+  // A wallride can aim the skull after the hand and foot contacts have
+  // settled. Redrawing it must match a fresh application of proportions.
+  layer.refreshHeadPlacement();
+  const afterAim = snapshot(scene.root);
+  layer.refreshHeadPlacement();
+  assert.deepEqual(snapshot(scene.root), afterAim, 'late head placement accumulates');
   layer.apply(shaped);
+  assert.deepEqual(snapshot(scene.root), afterAim, 'a captured gaze moved on playback');
   near(scene.nodes.get('head').rotation.y, 0.7, 1e-6);
   const resolvedHeadOffset = headPresentation.position.clone()
     .multiply(scene.nodes.get('head').scale)

@@ -5,9 +5,9 @@
 // What is asserted, first on the samplers and then on the real Player in real
 // pipes (Side Pipe Lab), with the same route bot the course test uses:
 //   · SPINE TRANSFER: it is drawn the way the Shopify skater makes his. The
-//     turn goes from the one wall to the other at very nearly one pace, never
-//     behind the first wall and never past the second, and is still turning
-//     as he leaves and as he arrives; he is in the transfer's own crouch a
+//     turn accelerates out of the hang, coasts and eases onto the other wall,
+//     never behind the first wall and never past the second, with no step
+//     in angular speed at either end; he is in the transfer's own crouch a
 //     sixth of a second in and keeps it to the landing (he is never handed
 //     back stood straight); the board is taken at once and let go a third of
 //     a second before the wall, for as much of a grab as the flight has room
@@ -47,7 +47,7 @@ import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 import { makeCourseBot } from './side-pipe-lab-bot.mjs';
 
 await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, THREE }) => {
-  const { sampleSpineTransfer, spineTransferTurn, spineTransferGrab, SPINE_TRANSFER, SPINE_TRANSFER_GRABS, VertAirMotion, VERT_AIR } =
+  const { sampleSpineTransfer, spineTransferTurn, spineTransferNormal, spineTransferGrab, SPINE_TRANSFER, SPINE_TRANSFER_GRABS, VertAirMotion, VERT_AIR } =
     await server.ssrLoadModule('/src/vertSkateMotion.ts');
   const f2 = v => v.toFixed(2);
 
@@ -63,8 +63,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     // its pace against an even turn's (1), over the clock
     const pace = [], turned = samples.filter(s => s.progress < 1);
     for (let k = 1; k < turned.length; k++) pace.push((turned[k].turn - turned[k - 1].turn) / (turned[k].progress - turned[k - 1].progress));
-    assert.ok(Math.max(...pace) < 1.26 && Math.min(...pace) > 0.49,
-      `${name}: it is turned at very nearly one pace, and is turning as he leaves and as he arrives (${f2(Math.min(...pace))} to ${f2(Math.max(...pace))} of an even turn's)`);
+    assert.ok(pace[0] < .001 && pace.at(-1) < .002 && Math.max(...pace) < 1.26 &&
+      pace.filter(speed => speed > 1.24).length > .59 * pace.length &&
+      pace.every((v,k) => v > 0 && (!k || Math.abs(v - pace[k-1]) < .02)),
+      `${name}: the turn leaves and arrives at rest and reaches a steady cruising speed without a kick`);
     // the crouch: on a sixth of a second in (sooner in a hop), and his to the landing
     const inAt = Math.min(SPINE_TRANSFER.crouchIn, 0.25 * flight);
     assert.ok(first.crouch === 0 && samples.every((s, k) => flight * k / N < inAt || Math.abs(s.crouch - 1) < 1e-9),
@@ -90,12 +92,18 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     let jump = 0;
     for (let k = 1; k <= N; k++) for (const key of ['crouch', 'tuck', 'reach', 'rebound', 'head', 'busy', 'hold'])
       jump = Math.max(jump, Math.abs(samples[k][key] - samples[k - 1][key]));
-    // (the quickest of them is `busy`, a smooth step over a twentieth of a second: 30 a second at its steepest)
+    // The hang follows the fold instead of being switched off on release.
     const rate = jump / (flight / N);
-    assert.ok(rate < 31, `${name}: nothing but the grab's own step jumps (nothing changes faster than ${rate.toFixed(1)} a second)`);
+    assert.ok(rate < 16 && first.busy === 0 && first.hold === 0 && at(.05).hold < .5,
+      `${name}: hang gives way to the transfer over the crouch (peak rate ${rate.toFixed(1)} a second)`);
   }
   assert.ok(sampleSpineTransfer(0.1, 0.2, 0.2).grab === 0 && sampleSpineTransfer(0.1, 0.2, 0.2).crouch > 0.99, 'a hop with no room for a grab is the crouch alone');
   assert.ok(Math.abs(spineTransferTurn(0.5) - 0.5) < 1e-12 && spineTransferTurn(-1) === 0 && spineTransferTurn(2) === 1, 'the turn is half made at half its clock');
+  for (let yaw = 0; yaw < Math.PI * 2; yaw += .07) {
+    const wall = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), far = wall.clone().negate();
+    const up = spineTransferNormal(wall, far, .5, new THREE.Vector3());
+    assert.ok(up.y > .99999, `opposed copings at yaw ${yaw} pass through wheels-down regardless of slerp rounding`);
+  }
   {
     const run = Array.from({ length: 240 }, (_, k) => spineTransferGrab(k + 1));
     assert.equal(run[0], 'indy', 'a take\'s first transfer is in the Indy');
@@ -129,7 +137,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   assert.ok(Math.max(...up.map(s => s.pose.arms[0].trail)) > 0.5 && Math.min(...down.map(s => s.pose.arms[1].trail)) < -0.4,
     'the arms hang back from the motion too: down the wall going up, up it coming down');
   const topOf = flying.reduce((best, s) => Math.abs(s.vV) < Math.abs(best.vV) ? s : best);
-  assert.ok(topOf.pose.knee > 0.25 && topOf.pose.arms[0].spread > 0.4, `at the top he tucks (${f2(topOf.pose.knee)} rad more knee) and his arms stand off him`);
+  assert.ok(topOf.pose.knee > 0.70 && topOf.pose.crouch > 0.30 && topOf.pose.arms[0].spread > 0.4,
+    `at the top he gathers both knees (${f2(topOf.pose.knee)} rad), folds at the waist and spreads his arms`);
   assert.ok(Math.min(...down.map(s => s.pose.knee)) < -0.03, 'coming down his legs reach for the wall');
   const flat = pose => [pose.lean, pose.bow, pose.twist, pose.crouch, pose.head, pose.look, pose.knee, pose.hipAlong * 4, pose.hipAcross * 4,
     pose.boardPitch, pose.boardRoll, pose.boardYaw, ...pose.arms.flatMap(a => [a.trail, a.spread, a.swing, a.elbow])];
@@ -247,7 +256,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       } };
   };
   /** How much each part's pace may change from one frame to the next in a transfer (see `pace`). */
-  const POP = { trunk: 0.19, head: 0.16, reach: 0.23 };
+  const POP = { trunk: 0.19, head: 0.16, reach: 0.15 };
 
   // A hang off P0's east lip, with Jump never pressed.
   {
@@ -357,12 +366,16 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       const ball = mine.filter(f => f.grab > 0.95);
       assert.ok(ball.length >= 6 && ball.every(f => f.hand < 0.005), `transfer ${turn}, drawn: his hand is on the board for all of it ` +
         `(${(1000 * Math.max(...ball.map(f => f.hand))).toFixed(1)} mm off at most over ${ball.length} frames)`);
-      assert.ok(ball.slice(2).every(f => f.knee > 2 && f.hips < 0.5 * mine[0].hips),
+      // The hang now stretches less at launch. Keep the ball itself low
+      // and require a substantial fold even from that shorter starting pose.
+      assert.ok(ball.slice(2).every(f => f.knee > 2 && f.hips < .72 && f.hips < .60 * mine[0].hips),
         `transfer ${turn}, drawn: in it his knees are folded ${f2(Math.min(...ball.slice(2).map(f => f.knee)))} rad and his hips are down to ` +
         `${f2(Math.max(...ball.slice(2).map(f => f.hips)))} m off the deck (${f2(mine[0].hips)} m as he left the lip)`);
       const kept = mine.filter(f => f.elapsed >= Math.min(SPINE_TRANSFER.crouchIn, 0.25 * flight));
       assert.ok(kept.every(f => f.knee > 1), `transfer ${turn}, drawn: once he is in the crouch his knees are never straighter than one to the wall ` +
         `(${f2(Math.min(...kept.map(f => f.knee)))} rad at the least; a stood ride is 0.65)`);
+      assert.ok(mine.at(-1).knee > 1.36 && Math.abs(after[i][0] - mine.at(-1).knee) < .045,
+        `transfer ${turn}, drawn: land low with no jump in knee bend at contact`);
       assert.ok(Math.max(...after[i].slice(0, 12)) > mine.at(-1).knee + 0.1 && Math.min(...after[i].slice(12)) < 1,
         `transfer ${turn}, drawn: the wall takes his knees up (${f2(mine.at(-1).knee)} to ${f2(Math.max(...after[i].slice(0, 12)))} rad) and they come back out of it`);
       assert.ok(redraws[i].length === 2 && redraws[i][0].held > 0.95 && redraws[i][1].held === 0, `reference: transfer ${turn} is drawn again in the grab and out of it`);
@@ -370,8 +383,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
         `(trunk and head ${Math.max(...redraws[i].map(r => r.turned)).toExponential(1)} rad, elbows and wrists ${(1000 * Math.max(...redraws[i].map(r => r.moved))).toFixed(2)} mm)`);
     }
     assert.ok(worstSole < 0.003, `both soles stay on the deck through both transfers (worst ${(worstSole * 1000).toFixed(1)} mm)`);
-    // He is folded into the grab in the grab's own time (it is the game's, nine frames) and out of it in the
-    // same, so this is a quicker thing than the hang, and the limits are its own. A shorter flight is flown
+    // Fold and release are timed to the flight, so this is a quicker thing
+    // than the hang, and the limits are its own. A shorter flight is flown
     // harder still: a part's pace changes from frame to frame as the square of how much shorter. The limits
     // are those of a flight of two thirds of a second; a longer one is held to the same.
     for (const [i, mine] of each.entries()) {
@@ -447,12 +460,36 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const bot = makeCourseBot({ p, level, CONST, lab, makeInput, parts: entry.data.components });
   const run = bot.start({ from: [lab.C1.westLip - 3, lab.C1.westLipY + 0.15] });
   const frames = []; let turns = 0, wasTurning = false;
+  const seen = p.pos.clone(), up = p.alignNormal.clone();
   for (let k = 0; k < 12 * 60; k++) {
     const pad = run.decide(), input = Object.assign(makeInput({ moveX: pad.moveX, moveY: pad.moveY }), pad);
-    p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep); p.stepDropInPresentation();
+    const snap = p.renderSnapVersion, variant = p.vertAirVariant;
+    p.beginFixedStep();
+    p.step(CONST.fixedStep, input, level); level.update(CONST.fixedStep); p.commitRenderStep(level);
     const over = run.observe();
     const turning = p.spinePoseDuration > 0 && p.vertAir && !p.grounded;
-    if (turning && !wasTurning) turns++;
+    if (turning && !wasTurning) {
+      turns++;
+      assert.ok(p.pos.x - seen.x > .2, 'reference: collision has mirrored onto the far wall');
+      assert.equal(p.renderSnapVersion, snap, 'a spine transfer keeps the camera and render history');
+      p.applyRenderInterpolation(0);
+      assert.ok(p.renderPosition.distanceTo(seen) < .001, 'the first interpolated frame continues from the last hang');
+      p.restoreRenderPose();
+      p.applyRenderInterpolation(.5);
+      assert.ok(Math.abs(p.renderPosition.x - seen.x) < .001, 'no rebound between the fixed frames');
+      p.restoreRenderPose();
+      assert.ok(up.angleTo(p.alignNormal) < .015, 'no kick in the turn on release');
+    }
+    p.applyRenderInterpolation(1);
+    if (turning) {
+      assert.equal(p.vertAirVariant, variant, 'the cosmetic grab and release remain part of the same air');
+      const dx = p.renderPosition.x - seen.x;
+      assert.ok(dx >= -1e-6 && dx < (wasTurning ? .035 : .002), `continuous forward travel across the lip: ${dx} m`);
+      if (p.spinePoseElapsed > .30)
+        assert.ok(p.renderPosition.distanceTo(p.pos) < .001, 'the crossing settles before the wheels need to touch the far wall');
+    }
+    seen.copy(p.renderPosition); up.copy(p.alignNormal);
+    p.restoreRenderPose();
     if (!turning && wasTurning && turns === 2) break;
     wasTurning = turning;
     if (turning) frames.push({ turn: turns, variant: p.spinePoseVariant, progress: p.spinePoseElapsed / p.spinePoseDuration, sole: p.boardG.userData.skateContact.footError });

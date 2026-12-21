@@ -14,14 +14,23 @@ await withSkateRuntime(async({player:p,server,THREE,Level})=>{
   const v=(...xyz)=>new THREE.Vector3(...xyz),joint=name=>p.riderG.getObjectByName(name).getWorldPosition(v());
   const shorts=p.riderG.getObjectByName('meshy-shorts-surface');
   const vertex=v(),toBoard=new THREE.Matrix4();
+  const inDeck=name=>p.boardG.worldToLocal(joint(name)),closest=v();
+  let minArmClearance=Infinity,highestGaze=-Infinity;
   let frames=0,vertices=0,minClearance=Infinity,maxFoot=0,maxHand=0,maxShaftGap=0,minHipHeight=Infinity,maxKnee=0,backLean=0;
   const errors=[];
   function checkShorts(context){
     p.group.updateMatrixWorld(true);
     const s=p.boardG.userData.settings,scale=s.overallScale;
+    const held=context.source==='native'&&p.specialGrab&&p.grabPose>.95;
+    const side=context.stance>0?'right':'left';
+    const forearm=held?new THREE.Line3(inDeck('elbow-'+side),inDeck('wrist-'+side)):null;
     toBoard.copy(p.boardG.matrixWorld).invert().multiply(shorts.matrixWorld);
     for(let i=0;i<shorts.geometry.attributes.position.count;i++){
       shorts.getVertexPosition(i,vertex).applyMatrix4(toBoard);vertices++;
+      if(forearm){
+        forearm.closestPointToPoint(vertex,true,closest);
+        minArmClearance=Math.min(minArmClearance,closest.distanceTo(vertex));
+      }
       if(Math.abs(vertex.x)>s.deckHalfWidth*scale||vertex.z< -s.deckTailLength*scale||vertex.z>s.deckNoseLength*scale)continue;
       const top=(s.boardToGroundDistance+evaluateSkateboardSurfaceHeight(s,vertex.x/scale,vertex.z/scale))*scale;
       const gap=vertex.y-top;minClearance=Math.min(minClearance,gap);
@@ -57,6 +66,7 @@ await withSkateRuntime(async({player:p,server,THREE,Level})=>{
         const knees=['left','right'].map(side=>joint(`knee-${side}`).sub(joint(`hip-${side}`)).angleTo(joint(`ankle-${side}`).sub(joint(`knee-${side}`))));
         maxKnee=Math.max(maxKnee,...knees);
         maxHand=Math.max(maxHand,p.boardG.userData.skateGrab?.error??Infinity);
+        highestGaze=Math.max(highestGaze,p.headLookSocket.getWorldDirection(v()).y);
         assert.equal(p.boardG.userData.skateGrab?.hand,`socket-grip-${stance>0?'right':'left'}`,'the leading-hand grip changed');
         const facing=p.riderG.getWorldDirection(v());facing.y=0;facing.normalize();
         const lean=joint('neck').sub(joint('spine')).normalize().dot(facing);backLean=Math.min(backLean,lean);
@@ -78,10 +88,12 @@ await withSkateRuntime(async({player:p,server,THREE,Level})=>{
     checkShorts({source:'review',f});
   }
   p.exitAnimationPreview();level.dispose();
-  console.log({frames,vertices,minClearance,minHipHeight,maxKneeDegrees:maxKnee*180/Math.PI,maxFoot,maxHand,maxShaftGap,backLean,errors});
+  console.log({frames,vertices,minClearance,minArmClearance,highestGaze,minHipHeight,maxKneeDegrees:maxKnee*180/Math.PI,maxFoot,maxHand,maxShaftGap,backLean,errors});
   assert.equal(errors.length,0,'shorts must remain above the board through the complete move');
   assert.ok(minHipHeight>.65&&maxKnee<1.4,'the pose collapsed into a deep squat');
   assert.ok(backLean<-.08,'the upper body does not lean back');
+  assert.ok(highestGaze<0,'the held twist lost sight of the landing');
+  assert.ok(minArmClearance>.04,'the grabbing forearm swept through the shorts');
   assert.ok(maxFoot<.006&&maxHand<.006,'foot or grab contact detached');
   assert.ok(maxShaftGap<.002,'reaching arm has a visible bone gap');
   console.log('PASS native Tornado Twist in both stances/headings: complete 900, high pelvis/back lean, planted leading grip/feet, continuous arm shafts and skinned-shorts clearance.');

@@ -22,7 +22,7 @@ await withSkateRuntime(async ({ THREE, Player, Level, CONST, player: rotationPla
         { t: 'camnode', p: [travel.x * 40, 0, travel.z * 40] },
       ],
     } });
-    if (kind === 'crate') { level.crate(0, 0, 0, undefined, { noAuto: true }); height = level.crates.at(-1).box.max.y; }
+    if (kind === 'crate') { level.crate(0, 0, 0, 'metal', { noAuto: true }); height = level.crates.at(-1).box.max.y; }
     const p = new Player(scene); p.rawInput = input; p.respawn(level, true);
     // Only classic mode throws the controller over the obstacle. Active
     // falls resolve the impact through the moving limbs at the near face.

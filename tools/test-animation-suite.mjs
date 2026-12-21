@@ -344,7 +344,8 @@ try {
   );
 
   const starterClips = createPlayerStarterClips();
-  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 48);
+  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 50);
+  // (50 added the pit fall one-shot)
   // (46 retimed and reauthored both board climbs)
   // (45 added going up a ledge with the board: the board clamber and the board ledge grab)
   // (44 added the clamber onto a box on foot)
@@ -352,7 +353,8 @@ try {
   // (42 added the vault over a rail on foot)
   // (41 rebuilt the sticky walk: strain, pop and splat, and a loop with no join)
   // (40 added the ice glide and the sticky walk, and made the ice walk a sliding stride)
-  assert.equal(starterClips.length, 49);
+  assert.equal(starterClips.length, 52);
+  assert.ok(starterClips.some(clip=>clip.id==='player.pit-fall'));
   assert.ok(starterClips.some(clip=>clip.id==='player.launch-slam'));
   for (const id of ['player.rail-vault', 'player.box-clamber', 'player.board-clamber', 'player.board-ledge-grab']) assert.ok(starterClips.some((clip) => clip.id === id), `missing starter clip ${id}`);
   for (const id of ['player.ice-glide', 'player.sticky-walk']) assert.ok(starterClips.some((clip) => clip.id === id), `missing starter clip ${id}`);
@@ -370,6 +372,12 @@ try {
   const parsedSuite = parseAnimationSuite(suite);
   assert.equal(parsedSuite.activeClipId, 'player.idle');
   assert.equal(parsedSuite.metadata.playerStarterCatalogVersion, PLAYER_STARTER_CATALOG_VERSION);
+  const priorSuite = { ...parsedSuite, clips: parsedSuite.clips.filter(c => c.id !== 'player.pit-fall'),
+    metadata: { ...parsedSuite.metadata, playerStarterCatalogVersion: 49 } };
+  const withPitFall = reconcilePlayerStarterAnimationSuite(priorSuite, binding.definition);
+  assert.equal(findClip(withPitFall, 'player.pit-fall').metadata.elasticityProfile, 'pit-fall');
+  assert.equal(findClip(withPitFall, 'player.death'), findClip(priorSuite, 'player.death'),
+    'adding the pit clip replaced the saved ordinary death');
 
   const jump = findClip(parsedSuite, 'player.jump');
   const fall = findClip(parsedSuite, 'player.fall');

@@ -16,7 +16,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   const L = await server.ssrLoadModule('/src/level.ts');
   const lab = await server.ssrLoadModule('/src/levels/side-platform-lab.ts');
   const a = await server.ssrLoadModule('/src/animation/index.ts');
-  const { buildStickyWalkClip, STICKY_WALK_CLIP_ID: STICKY, STICKY_WALK_PLANTED } = await server.ssrLoadModule('/src/animation/stickyWalk.ts');
+  const { buildStickyWalkClip, STICKY_WALK_CLIP_ID: STICKY, STICKY_WALK_PLANTED,
+    STICKY_ENTER_CLIP_ID: ENTER, STICKY_EXIT_CLIP_ID: EXIT } = await server.ssrLoadModule('/src/animation/stickyWalk.ts');
   const { buildLegacyStickyWalkClip } = await server.ssrLoadModule('/src/animation/stickyWalkLegacy.ts');
   const { withCharacterElasticity } = await server.ssrLoadModule('/src/animation/elasticity.ts');
   const { sampleClip } = await server.ssrLoadModule('/src/animation/sampling.ts');
@@ -110,6 +111,66 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   const snapped = p.gooDiagnostics.snapped - snapped0;
   assert.ok(snapped >= 8, `strands are drawn off his soles and let go (${snapped})`);
   console.log(`  in the game: shoes planted and still, no jolt above the legs (head ${jolt.head.toFixed(2)}), head ${headAlong.toFixed(2)} m and hands ${wristAlong.toFixed(2)} m along his way in a cycle; ${snapped} strands let go`);
+
+  // Cross the actual lab seam with each shoe leading. Inspect what is drawn,
+  // including the step immediately before and after each one-shot.
+  const runtime = p.animationRuntime;
+  const cross = (entering, direction, runup, interrupt = false) => {
+    const edge = entering === (direction > 0) ? G.from : G.to;
+    const label = `${entering ? 'enter' : 'exit'} ${direction}, run-up ${runup}`;
+    level.reset(true); level.time = 0;
+    p.respawn(level, true, false, { position: new THREE.Vector3(edge - direction * runup, S.top + .15, 0),
+      heading: new THREE.Vector3(direction, 0, 0) });
+    runtime.restart();
+    for (let i = 0; i < 20; i++) tick(makeInput());
+    const out = [];
+    let seam = -1;
+    const point = node => node.getWorldPosition(new THREE.Vector3()).sub(p.pos);
+    for (let i = 0; i < 160 && (seam < 0 || i <= seam + 35); i++) {
+      const jump = interrupt && seam >= 0 ? i - seam : -1;
+      tick(makeInput({ moveX: direction, jumpPressed: jump === 3, jumpHeld: jump >= 3 && jump < 8, jumpReleased: jump === 8 }));
+      if (seam < 0 && !!p.groundHit?.sticky === entering) seam = i;
+      if (jump === 8) {
+        assert.ok(!p.grounded && p.vVel > 0 && p.stickySoleFit === null, `${label}: jump release was delayed`);
+        assert.ok(![ENTER, EXIT].includes(runtime.activeClipId), `${label}: one-shot held the jump`);
+        return;
+      }
+      const feet = ['left', 'right'].map(side => point(sockets['socket-foot-' + side]));
+      out.push({ clip: runtime.activeClipId, time: runtime.diagnostics.timelineTime,
+        head: point(joints.head), feet, lead: Math.sign((feet[0].x - feet[1].x) * direction),
+        sole: Math.min(...Object.values(sockets).map(socket => point(socket).y)) });
+    }
+    assert.ok(!interrupt && seam > 0, `${label}: missed seam`);
+    const action = entering ? ENTER : EXIT;
+    assert.equal(out[seam].clip, action, `${label}: missing transition`);
+    const finish = out.findIndex((f, i) => i > seam && f.clip !== action);
+    assert.ok(finish > seam + 20, `${label}: cut the transition short`);
+    assert.equal(out[finish].clip, entering ? STICKY : 'player.run', `${label}: missing next stride`);
+    assert.equal(out[seam - 1].lead, out[seam + 6].lead, `${label}: swapped feet at the seam`);
+    for (let i = seam; i <= finish + 2; i++) {
+      const frame = out[i], prev = out[i - 1];
+      assert.ok(frame.head.distanceTo(prev.head) < .18, `${label}: head snapped on tick ${i - seam}`);
+      for (const j of [0, 1])
+        assert.ok(frame.feet[j].distanceTo(prev.feet[j]) < .30, `${label}: shoe snapped on tick ${i - seam}`);
+    }
+    if (entering) {
+      assert.ok(out.slice(seam + 8, finish + 2).every(f => f.sole < .025), `${label}: lost the stuck shoe`);
+      assert.equal(out[finish].time > D / 2, out[seam - 1].lead < 0, `${label}: wrong walk phase`);
+    } else {
+      const strike = out.slice(seam + 10, seam + 17);
+      assert.ok(strike.some(f => f.sole < .035), `${label}: missed the first dry footfall`);
+      assert.ok(out.slice(seam + 10, seam + 22).some(f => f.lead !== out[seam].lead),
+        `${label}: feet waited for the shoulders before running`);
+    }
+    return out[seam - 1].lead;
+  };
+  for (const entering of [true, false]) {
+    const leads = [cross(entering, 1, entering ? 5 : 1.5), cross(entering, 1, entering ? 3 : 2)];
+    assert.equal(new Set(leads).size, 2, 'both lead shoes were exercised');
+    cross(entering, -1, entering ? 4.4 : 2.3);
+    cross(entering, 1, entering ? 3 : 1.5, true);
+  }
+  console.log('  six crossings in both directions matched the supporting leg, with immediate jump release on both surfaces');
 
   // ---- the saved suite --------------------------------------------------------------------------------------
   const suite = a.createPlayerStarterAnimationSuite(rig);

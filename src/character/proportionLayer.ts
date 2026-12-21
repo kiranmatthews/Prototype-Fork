@@ -101,6 +101,7 @@ function runtimeDeformations(root: THREE.Object3D): RuntimeDeformation[] {
  * squash/stretch and preview snapshot restoration without frame accumulation.
  */
 export class CharacterProportionLayer {
+  private readonly headOffset = new THREE.Vector3();
   private readonly states = new Map<THREE.Object3D, TransformState>();
   private readonly reusableStates = new WeakMap<THREE.Object3D, TransformState>();
   private readonly namedNodes = new Map<string, THREE.Object3D>();
@@ -113,6 +114,28 @@ export class CharacterProportionLayer {
 
   get appliedObjectCount(): number {
     return this.states.size;
+  }
+
+  private localHeadOffset(head: THREE.Object3D): THREE.Vector3 {
+    const offset = HEAD_PRESENTATION_OFFSET.copy(this.headOffset)
+      .applyQuaternion(HEAD_PRESENTATION_INVERSE.copy(head.quaternion).invert());
+    offset.x /= Math.abs(head.scale.x) > 1e-6 ? head.scale.x : 1;
+    offset.y /= Math.abs(head.scale.y) > 1e-6 ? head.scale.y : 1;
+    offset.z /= Math.abs(head.scale.z) > 1e-6 ? head.scale.z : 1;
+    return offset;
+  }
+
+  /** A late gaze solve can turn the skull after the proportions pass.
+   * Keep the configured gap in neck space without reapplying limb lengths
+   * or disturbing a pose that independently moved the head mount. */
+  refreshHeadPlacement(): void {
+    const head = this.namedNodes.get('head');
+    const mount = this.namedNodes.get('head-presentation');
+    const state = mount && this.states.get(mount);
+    if (!head || !mount || !state?.movesPosition ||
+        mount.position.distanceToSquared(state.appliedPosition) > EPSILON_SQ) return;
+    mount.position.copy(state.basePosition).add(this.localHeadOffset(head));
+    state.appliedPosition.copy(mount.position);
   }
 
   clear(): void {
@@ -278,34 +301,9 @@ export class CharacterProportionLayer {
     // while the semantic head is looking around. Convert that desired parent-
     // space displacement through the animated head's inverse local transform
     // before applying it to the non-rig child mount.
-    if (head && headPresentation && headPresentation !== head) {
-      HEAD_PRESENTATION_OFFSET.set(
-        0,
-        MESHY_HEAD_DEFAULT_GAP * (value.neckLength - 1),
-        value.headForwardOffset,
-      ).applyQuaternion(HEAD_PRESENTATION_INVERSE.copy(head.quaternion).invert());
-      HEAD_PRESENTATION_OFFSET.set(
-        HEAD_PRESENTATION_OFFSET.x /
-          (Math.abs(head.scale.x) > 1e-6 ? head.scale.x : 1),
-        HEAD_PRESENTATION_OFFSET.y /
-          (Math.abs(head.scale.y) > 1e-6 ? head.scale.y : 1),
-        HEAD_PRESENTATION_OFFSET.z /
-          (Math.abs(head.scale.z) > 1e-6 ? head.scale.z : 1),
-      );
-      this.addPosition(
-        headPresentation,
-        HEAD_PRESENTATION_OFFSET.x,
-        HEAD_PRESENTATION_OFFSET.y,
-        HEAD_PRESENTATION_OFFSET.z,
-      );
-    } else {
-      this.addPosition(
-        headPresentation,
-        0,
-        MESHY_HEAD_DEFAULT_GAP * (value.neckLength - 1),
-        value.headForwardOffset,
-      );
-    }
+    this.headOffset.set(0, MESHY_HEAD_DEFAULT_GAP * (value.neckLength - 1), value.headForwardOffset);
+    const offset = head && headPresentation !== head ? this.localHeadOffset(head) : this.headOffset;
+    this.addPosition(headPresentation, offset.x, offset.y, offset.z);
     // Neutral pitch is part of the selected surface's baseline presentation.
     // It lives off the semantic rig and carries across every animation without
     // contaminating TransformControls or saved `head` keyframes.

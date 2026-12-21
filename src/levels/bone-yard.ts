@@ -16,7 +16,7 @@ export const BONE_YARD_LEVEL: CustomLevelData = {
     { t: 'rail', p: [-7, .62, -55], len: 7, yaw: 90, nm: 'Low crossbar vault' },
     { t: 'rail', p: [7, 1.18, -55], len: 7, yaw: 90, trip: true, nm: 'High clothesline' },
     { t: 'checkpoint', p: [0, 0, -65], nm: 'Pit checkpoint' },
-    { t: 'pit', p: [3, -2, -78], s: [20, 1, 8], nm: 'Fatal scatter · bypass on left' },
+    { t: 'pit', p: [3, -2, -78], s: [20, 1, 8], nm: 'Pit scramble · bypass on left' },
     { t: 'gate', p: [0, 0, -106], nm: 'Finish' },
     { t: 'camnode', p: [0, 0, 10] },
     { t: 'camnode', p: [0, 0, -112] },

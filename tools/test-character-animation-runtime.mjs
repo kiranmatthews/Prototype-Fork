@@ -71,10 +71,10 @@ try {
   // (40 with the three vert run-up one-shots: docs/VERT_RUN_UP.md; 42 with the ice glide and the sticky walk; 43 with the rail vault;
   // 44 with the low-box clamber: src/animation/boxClamber.ts; 46 with the board clamber and the board ledge grab:
   // src/animation/boardLedge.ts)
-  assert.equal(allIds.length, 47);
-  assert.equal(new Set(allIds).size, 47);
+  assert.equal(allIds.length, 50);
+  assert.equal(new Set(allIds).size, 50);
   for (const id of ['player.swim', 'player.swim-idle', 'player.death', 'player.vert-climb', 'player.vert-leap', 'player.vert-miss', 'player.ice-glide', 'player.sticky-walk', 'player.rail-vault',
-    'player.box-clamber', 'player.board-clamber', 'player.board-ledge-grab'])
+    'player.box-clamber', 'player.board-clamber', 'player.board-ledge-grab', 'player.pit-fall'])
     assert.ok(allIds.includes(id), `missing authored ${id} route`);
   assert.deepEqual(LEGACY_GAMEPLAY_PRESENTATION_CLIP_IDS, ['player.skate']);
   assert.deepEqual(ACTION_PROGRESS_TIMELINE_CLIP_IDS, [
@@ -84,7 +84,7 @@ try {
     'player.launch-rise', 'player.launch-gather', 'player.launch-board-rise', 'player.launch-board-gather', 'player.launch-slam',
     'player.roll-land', 'player.vert-climb', 'player.vert-leap', 'player.vert-miss', 'player.box-clamber', 'player.rail-vault',
     'player.board-clamber', 'player.board-ledge-grab', 'player.rope-climb',
-    'player.rope-release', 'player.slam',
+    'player.rope-release', 'player.slam', 'player.pit-fall',
   ]);
 
   const actionProgressTimelineIds = new Set(ACTION_PROGRESS_TIMELINE_CLIP_IDS);

@@ -423,6 +423,48 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
       assert.ok(landed && p.grounded && p.pos.y < 14 && p.speed > 0, `globe ${angle}° failed to roll out`);
     }
 
+    // The plaza pool and spiral bowl cross with a live landing forecast.
+    // The same turn must work on release near the lip and late in the fall.
+    const { PARK_SCALE } = await server.ssrLoadModule('/src/shopifySkate/riderScale.ts');
+    for (const [x, z, dx, dz, late] of [[13.7, 47.39, .09, -.95, false], [142.86, -39.57, .57, -.77, true]]) {
+      const dir = new THREE.Vector3(dx, 0, dz).normalize();
+      const position = new THREE.Vector3(x, 7, z).addScaledVector(dir, -6).multiplyScalar(PARK_SCALE);
+      p.respawn(level, true, true, {position, heading: dir});
+      // Place the rider as in the browser's transfer fixture, six park
+      // metres behind the lip, rolling along its actual fall line.
+      p.axisF.copy(dir); p.axisL.set(dir.z, 0, -dir.x); p.camDir.copy(dir);
+      p.groundHit = p.queryGround(level, 0, 0, position.y + 1.3 * PARK_SCALE);
+      p.pos.y = p.groundHit.y; p.rideNormal.copy(p.groundHit.normal); p.prevPos.copy(p.pos);
+      p.skateMountT = -1; p.sidePose = p.deckPose = p.skatePose = 1;
+      p.speed = 16 * PARK_SCALE;
+      let hang = 0, pressed = -1, crossing = 0, flip = 0, high = 0, lastGrip = 0;
+      const prev = new THREE.Vector3();
+      for (let i = 0; i < 180; i++) {
+        if (p.vertAir) {
+          hang++;
+          if (pressed < 0 && (late ? p.vVel < -5 : hang === 3)) pressed = i;
+        }
+        prev.copy(p.alignNormal);
+        const tap = pressed === i, release = pressed >= 0 && i === pressed + 1;
+        stride(makeInput({moveY: tap || release ? 1 : 0, jumpPressed: tap, jumpHeld: tap, jumpReleased: release}));
+        const transfer = p.spineTransferDiagnostics;
+        if (transfer.duration > 0) {
+          const step = p.alignNormal.angleTo(prev);
+          assert.ok(step < (crossing ? .16 : .01), 'the projected turn eases out of the hang and keeps its rate limit');
+          assert.ok(transfer.flipped >= flip && p.alignNormal.y >= -1e-6, 'a new forecast never rewinds a flip or takes the board through inverted');
+          flip = transfer.flipped; lastGrip = transfer.grabDrawn;
+          high = Math.max(high, p.alignNormal.y);
+          crossing++;
+        }
+        if (hang && p.grounded) break;
+      }
+      assert.ok(crossing > 20 && high > .98 && lastGrip < .05,
+        `wheels down over the spine and free of the grip before landing ${JSON.stringify({late, hang, pressed, crossing, high, lastGrip})}`);
+      assert.ok(late ? flip === 0 : Math.abs(flip - 2 * Math.PI) < .001, 'only the longer flight adds a flip');
+      assert.ok(p.grounded && p.freeSkate && !p.isBailing && p.points + p.comboPoints === CONST.ptsSpine,
+        'the turn lands riding and earns just the transfer');
+    }
+
     // Two approaches from the same take. On the short quarter the grind
     // line runs through the chest sweep. On the long curved wall, a ray
     // along the takeoff tangent predicts a flat landing inside the bowl.

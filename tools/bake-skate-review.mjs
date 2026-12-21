@@ -128,7 +128,9 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
           ...(nativeBackflip?{backflip:!!p.specialFlip}:{}),
           ...(nativeFootFlip?{flipping:p.flipT>0}:{}),
           ...(nativeGrab?{grabPhase:p.grabPhase,grabWeight:p.grabPose,stance:p.stance,deckYaw:p.deckYawOffset}:{})});
-        if(nativeGrind&&f===(id==='darkslide'?2:0)){
+        // The grind input buffers in the air. Read the style at the catch,
+        // when the rail actually owns the deck, and throughout the hold.
+        if(nativeGrind&&p.state==='grind'){
           assert.equal(p.grindStyle,id==='darkslide'?'board':id,`Wrong entry for ${entry.name}`);
           if(id==='darkslide')assert.equal(p.specialGrind?.id,'darkslide');
         }
@@ -172,7 +174,8 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       p.state='air';p.grounded=false;p.grindRail=null;p.regrindCd=0;
       p.grindVel=p.speed=12;p.vVel=-1;p.balanceBoostT=60;p.balance=p.balanceVel=0;p.stance=1;
       level.grindRails.length=0;level.rails.length=0;level.grindRails.push(runRail);level.rails.push(runRail);
-      p.pos.set(id==='lip'?.12:id==='board'?-.12:0,.8+.25,0);p.prevPos.copy(p.pos);
+      // Leave room to approach from this side until the buffered catch.
+      p.pos.set(id==='lip'?.12:id==='board'?-.40:0,.8+.25,0);p.prevPos.copy(p.pos);
       p.axisF.set(id==='lip'||id==='board'?.3:0,0,-1).normalize();p.axisL.set(p.axisF.z,0,-p.axisF.x);
       p.visualYaw=Math.atan2(p.axisF.x,p.axisF.z)-Math.PI;
       if(id==='darkslide')p.special.award(1200);
@@ -186,7 +189,11 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       p.axisF.set(-.45,0,-1).normalize();p.axisL.set(p.axisF.z,0,-p.axisF.x);p.airFromSkate=p.freeSkate=true;p.airMomentum=true;p.airGrav='board';
     }else if(nativeManual||nativeRevert||nativeFootFlip||nativeGrab){
       level.grindRails.length=0;level.rails.length=0;p.pos.set(0,0,0);p.prevPos.copy(p.pos);p.state='ride';p.grounded=true;p.speed=12;p.manualing=0;p.balanceBoostT=60;
-      if(nativeFootFlip||nativeGrab){p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);p.charging=false;p.chargeTimer=0;p.speed=8;if(level.skatepark)p.parkVelocity.copy(p.axisF).multiplyScalar(8);}
+      if(nativeFootFlip||nativeGrab){
+        p.groundHit=p.queryGround(level);p.rideNormal.copy(p.groundHit.normal);
+        // Park and campaign grabs now share the rider's speed and axis.
+        p.charging=false;p.chargeTimer=0;p.speed=8;
+      }
     }
     for(let f=0;f<=Math.round(entry.duration*tickFps);f++){
       pose(f/tickFps);if(f%2!==0&&!nativeLip&&!nativeBackflip&&!nativeFootFlip&&!nativeRevert&&!nativeGrab)continue;

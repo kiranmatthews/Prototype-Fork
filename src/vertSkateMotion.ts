@@ -46,7 +46,8 @@ export interface SpineTransferMotion {
  * spine is a pull of the knees and a hand going down, no more. He is in his
  * crouch `crouchIn` seconds after the transfer starts. `settle` is how long
  * before the landing his turn is made and his clock has run out. */
-export const SPINE_TRANSFER = {grabAfter:.03,release:.32,releaseShare:.46,letGo:.20,least:.20,full:.52,crouchIn:.15,settle:.05};
+export const SPINE_TRANSFER = {grabAfter:.03,fold:.18,release:.32,releaseShare:.46,letGo:.20,
+  least:.20,full:.52,crouchIn:.16,settle:.05,ease:.20};
 
 /** The grabs he is drawn in, one to a transfer (`variant`: its number in the
  * session). The Shopify skater takes one of his ten at random; these are
@@ -86,7 +87,7 @@ export function spineTransferGrab(variant:number):SpineTransferGrab {
  * The pace is gathered and lost over `ease` of the flight at each end; and a
  * turn the landing cuts short is brought the nearer way round at no less than
  * `finish` radians a second, in `finishIn` seconds. */
-export const SPINE_FLIP = {least:.62,odds:1/3,rate:350,most:3,fastest:1.4,ease:.07,finish:9,finishIn:.12};
+export const SPINE_FLIP = {least:.62,odds:1/3,rate:350,most:3,fastest:1.4,ease:.15,finish:9,finishIn:.12};
 
 /** Whole forward turns a transfer adds to its own, with `flight` seconds to
  * land in. `chance` is its number among the session's transfers that had the
@@ -105,10 +106,26 @@ export function spineTransferFlips(chance:number,flight:number):number {
   return turns;
 }
 
-/** Share of those turns made at `progress` of the transfer: one steady pace, gathered and lost at the ends. */
+/** As on a short pop-out over a deck, gather speed, coast, then settle.
+ * Integrate a smoothstep in *velocity* on each end. Angular velocity and
+ * acceleration both match the hang, the steady middle and the far wall.
+ * The area under the speed curve is 1 - ramp, whatever the flight time. */
+function carriedTurn(progress:number,ramp:number):number {
+  const u=clamp(progress),edge=Math.min(u,1-u),s=edge/ramp;
+  const distance=(s<1?ramp*s*s*s*(1-.5*s):edge-.5*ramp)/(1-ramp);
+  return u<.5?distance:1-distance;
+}
+
+/** The extra whole turns come up to speed slightly sooner than the wall turn. */
 export function spineTransferFlipTurn(progress:number):number {
-  const u=clamp(progress),r=SPINE_FLIP.ease;
-  return u<r?u*u/(2*r*(1-r)):u>1-r?1-(1-u)*(1-u)/(2*r*(1-r)):(u-r/2)/(1-r);
+  return carriedTurn(progress,SPINE_FLIP.ease);
+}
+
+/** Seconds for the hips, deck and hand to fold together or open for the wall.
+ * Short hops scale both beats to the time available on that side of the grab. */
+export function spineTransferGrabSeconds(flight:number,taking:boolean):number {
+  return taking ? Math.min(SPINE_TRANSFER.fold,.30*flight)
+    : Math.min(SPINE_TRANSFER.letGo,.6*SPINE_TRANSFER.releaseShare*flight);
 }
 
 /** One transfer, `elapsed` seconds into a clock of `duration`, with `flight`
@@ -120,41 +137,48 @@ export function sampleSpineTransfer(elapsed:number,duration:number,flight=durati
   const T=Math.max(.001,duration,flight),t=clamp(elapsed,0,T),left=T-t,p=clamp(t/Math.max(.001,duration));
   // How much of a grab there is the flight for, and when it is let go.
   const size=smooth((T-SPINE_TRANSFER.least)/(SPINE_TRANSFER.full-SPINE_TRANSFER.least));
-  const before=Math.min(SPINE_TRANSFER.release,SPINE_TRANSFER.releaseShare*T),letGo=Math.min(SPINE_TRANSFER.letGo,.6*before);
+  const before=Math.min(SPINE_TRANSFER.release,SPINE_TRANSFER.releaseShare*T),letGo=spineTransferGrabSeconds(T,false);
   const taken=t>=Math.min(SPINE_TRANSFER.grabAfter,.1*T)&&left>before;
   // Small while it is held, out of it as it is let go, and the legs gone out to the wall from there to the landing.
-  const out=smooth((before-left)/letGo),small=smooth((t-SPINE_TRANSFER.grabAfter)/Math.min(.16,.3*T))*(1-out);
+  const out=smooth((before-left)/letGo),small=smooth((t-SPINE_TRANSFER.grabAfter)/spineTransferGrabSeconds(T,true))*(1-out);
+  // Let the hang travel into the fold. The eyes go first, then the hips,
+  // with the shoulders and free arm keeping a little of the incoming swing.
+  const gather=t/Math.min(SPINE_TRANSFER.crouchIn,.25*T);
+  const lead=smooth(gather/.48)*(1-smooth((gather-.48)/.72));
   return {progress:p,
     grab:taken?size:0,
-    crouch:smooth(t/Math.min(SPINE_TRANSFER.crouchIn,.25*T)),
+    crouch:smooth(gather),
     tuck:(.45+.55*size)*small,
     reach:out,
     rebound:Math.sin(Math.PI*clamp((before-left)/before)),
     turn:spineTransferTurn(p),
-    head:.20*out,
-    arms:[.55*out,.38*out],
-    busy:smooth(t/.05),
-    hold:smooth(t/.12),
+    head:.19*lead+.20*out,
+    arms:[.19*lead+.55*out,.08*lead+.38*out],
+    busy:smooth(gather),
+    hold:smooth(gather/1.1),
   };
 }
 
-/** Share of the transfer's turn made at `progress` of its clock. The Shopify
- * skater's goes at very nearly one pace from the lip to the far wall, only
- * half eased at each end: he is turning as he leaves and still turning as he
- * arrives, never held on one wall and then swung to the other. */
+/** Share of the turn from the take-off wall to the receiving wall. */
 export function spineTransferTurn(progress:number):number {
-  const u=clamp(progress);
-  return .5*(u+smooth(u));
+  return carriedTurn(progress,SPINE_TRANSFER.ease);
 }
 
 /** Interpolate rotations through wheels-down, never normalize a lerp between
  * opposite normals (which stalls on one wall, then snaps to the other). */
 export function spineTransferNormal(from:THREE.Vector3,to:THREE.Vector3,progress:number,out:THREE.Vector3):THREE.Vector3 {
-  const up=new THREE.Vector3(0,1,0);
-  const a=new THREE.Quaternion().setFromUnitVectors(up,from);
-  const b=new THREE.Quaternion().setFromUnitVectors(up,to);
-  return out.copy(up).applyQuaternion(a.slerp(b,spineTransferTurn(progress))).normalize();
+  const u=spineTransferTurn(progress);
+  const a=fromTurn.setFromUnitVectors(up,from), b=toTurn.setFromUnitVectors(up,to);
+  // At 180 degrees even a rounding error can make slerp choose the arc
+  // underneath the coping. Explicitly pass through upright on that tie.
+  if(a.dot(b)<=1e-8){
+    const q=u<.5?a:b;
+    return out.copy(up).applyQuaternion(q.slerp(identity,2*Math.min(u,1-u))).normalize();
+  }
+  return out.copy(up).applyQuaternion(a.slerp(b,u)).normalize();
 }
+const up=new THREE.Vector3(0,1,0),identity=new THREE.Quaternion();
+const fromTurn=new THREE.Quaternion(),toTurn=new THREE.Quaternion();
 
 // ------------------------------------------------------------ the vert air --
 // A vert air with nothing asked of it is not a held pose. The deck is thrown
@@ -254,7 +278,7 @@ export const VERT_AIR = {
   /** The shoulders open the way he is going. */
   twist:.15,
   /** At the top he folds over the board and tucks his knees; coming down he reaches. */
-  crouch:.07,tuck:.42,reach:.14,
+  crouch:.50,tuck:.91,reach:.18,
   /** The head looks up the wall while it climbs, and has found the lip before the top. */
   look:[.14,.45],level:.80,
   /** The arms hang back from the motion (on the way up, on the way down; the
@@ -267,7 +291,7 @@ export const VERT_AIR = {
    * [radians, radians], and the trunk squares up to the wall by this share. */
   brace:[.5,.5,.30,.25,.5],
   /** The hips lag the deck along the wall, and sit toward the chest at the top. */
-  hips:[.07,.06,.03],
+  hips:[.07,.06,-.055],
   /** The deck is not on rails. */
   board:[.10,.07,.12],
   /** The slow drift under all of it: [share, beats per second, beats per second].
@@ -321,20 +345,23 @@ export class VertAirMotion {
     const A=VERT_AIR;
     // The trail is worst leaving the lip and eases well before the top.
     const drag=Math.pow(rise,1.5);
+    // Start folding as the trailing truck clears the lip. The springs
+    // take time to follow, so lead the apex and ease out towards the wall.
+    const gather=Math.exp(-((u-.15)**2)/(.52**2));
     // Coming back to the wall he stops trailing and gets ready for it.
     const brace=smooth((fall-A.brace[0])/A.brace[1]),trailing=fall*(1-A.brace[4]*brace);
     const lean=this.lean.step(own*(-A.lean[0]*drag+A.lean[1]*trailing+.05*float*drift(21)),t);
     const bow=this.bow.step(own*(-A.bow[0]*drag+A.bow[1]*trailing+.05*float*v(11)),t);
     const turnLead = clamp(p.turnLead ?? 0, -1, 1);
     const twist=this.twist.step(own*(A.twist*u+.04*float*drift(22)+.22*turnLead),t);
-    const crouch=this.crouch.step(own*float*(A.crouch+.03*drift(23)),t);
+    const crouch=this.crouch.step(own*(.14*rise+gather*(A.crouch+.03*drift(23))),t);
     // He looks where he is going, and that is the lip well before he gets to the top.
     const along=A.look[0]*rise-A.look[1]*smooth((.25-u)/.6);
     const head=this.head.step(own*(along-A.level*(lean+bow)),t);
     const look=this.look.step(own*(.10*float*drift(24)+.28*turnLead),t);
-    const knee=this.knee.step(own*(A.tuck*float-A.reach*fall),t);
+    const knee=this.knee.step(own*(.42*rise+A.tuck*gather-A.reach*fall),t);
     const hipAlong=this.hipAlong.step(own*(-A.hips[0]*drag+A.hips[1]*fall),t);
-    const hipAcross=this.hipAcross.step(own*float*(A.hips[2]+.015*drift(25)),t);
+    const hipAcross=this.hipAcross.step(own*gather*(A.hips[2]+.012*drift(25)),t);
     const boardPitch=this.boardPitch.step(own*(float*(A.board[0]*v(12)+.05*drift(26))+.05*u),t);
     const boardRoll=this.boardRoll.step(own*(.4+.6*float)*(A.board[1]*drift(27,A.quick)+.04*v(13)),t);
     const boardYaw=this.boardYaw.step(own*((.4+.6*float)*A.board[2]*drift(28,A.quick)+.05*v(14)),t);

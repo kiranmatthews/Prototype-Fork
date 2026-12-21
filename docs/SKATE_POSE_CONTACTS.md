@@ -17,6 +17,14 @@
 | Boardslide / Lipslide | Deck underside, opposing 10° offsets from crosswise; entry path distinguishes them |
 | Darkslide | Inverted griptape; close stance on the underside between trucks |
 
+Keep the wheels, hangers or deck on the support while the rider balances.
+On a single truck, the shoulder over that truck opens and the opposite
+elbow softens. Reversing the board swaps those roles. With both trucks
+supported, the leading shoulder makes the smaller correction. The knees
+absorb the catch through the same spring as the landing. The slow arm
+adjustment gives way to the existing danger cue as the needle approaches
+the edge. Manuals keep their own fore-and-aft correction.
+
 A nosegrind uses the front truck; pressing the deck tip is a different contact. See [skatedeluxe's nosegrind lesson](https://www.skatedeluxe.com/blog/en/trick-tips/skateboard/curb-rail/how-to-nosegrind/).
 
 | Grab | Hand / contact |
@@ -126,17 +134,39 @@ S40 now uses a ~0.68 m stance between the trucks and a proportion-aware upright 
 
 `tools/test-skate-hang-darkslide.mjs` drives 2,744 actual controller frames across both stances and travel directions. It checks the complete entry, hold, return, release and landing: both truck grips remain within 1 mm through the swing, head bounds clear the rail, visible arm shafts meet their joints, and Darkslide stays narrow with the groin above the knees. The existing 10,206-frame contact audit, 1,344-frame ollie regression, 1,890-frame review playback check, stretchable-bone integration and production build pass. Catalogue revision 5 refreshes unedited Lab captures and preserves user repairs.
 
-## Facing-only wallride and staged S42 entry
+## Wallride facing and staged S42 entry
 
-Wallride acquisition now compares the rendered rider's horizontal forward axis with the inward wall normal, independently of velocity and head-only glances. The old approach-angle setting now describes the body-facing tolerance; a back-to-wall pose is always rejected. Speed eligibility includes vertical motion, and a vertical ride can continue through its apex. While attached, the body faces into the current wall normal, including on curved walls and during reverse travel. Ground contact, wall bounds, the existing timer, jump release and the facing rule still end the ride.
+Test the rendered hips against the inward wall normal when the rider catches
+a wall. The outer animation root can face down the course while the hips
+turn underneath it. Looking over a shoulder cannot qualify a back-facing
+catch. Vertical speed counts and a vertical ride can continue through its apex.
+
+During the catch, ease the incoming air pose into the contact solve over
+0.15 s. Keep the chest toward the wall, including as a curved wall turns.
+Set the deck nose from stance and the physical end leading into the ride.
+Aim the eyes along travel, over the other shoulder when travelling back.
+When the rider has no sideways speed, follow the rise or fall along the
+face. Ground contact, wall bounds, the timer, jump release and the facing
+rule still end the ride.
 
 S42 now has a 0.72-second staged entry: the feet flick the board crosswise, the skater hops clear with tucked feet, the body drops beside the rail, and the hands catch the trucks late. Return and release have separate contact timing. Held upper-arm/forearm lengths are about 2.8×/3.0×, reduced from 3.65×/3.85×; the return uses a smaller reach extension as needed. Head clearance is about 8 cm below the rail underside, with the shared hanging anchor reduced to 3.15 m. Existing authoring limits remain available so saved custom poses remain valid.
 
-`tools/test-wallride-facing.mjs` covers 360 straight/curved-wall cases across both sides, stances, five body-facing angles and six movement directions. It exercises 144 allowed catches and 2,880 native ride frames, including reverse, head-on, upward and downward travel, back-facing rejection, head-look independence and the continuation guard. `tools/test-skate-hang-darkslide.mjs` also checks the ordered foot-flick/jump/late-catch sequence, visible shoe clearance, continuous shafts, roughly 8 cm held headroom and truck-grip error below 2.4 mm through the return.
+`npm run check:wallride` covers 504 approaches to straight and curved walls,
+including repeated catches with a jump release, five body angles and six
+directions of motion. It also checks the rendered head, hips, deck and feet
+in both animation systems across four wall normals, both directions, both
+stances and both board orientations. The additional moving approaches
+include half turns into the wall. `tools/test-skate-hang-darkslide.mjs`
+checks S42's foot flick, jump, late catch, shoe clearance, continuous shafts,
+roughly 8 cm held headroom and truck grip within 2.4 mm on the return.
 
 For local gameplay review, open `wallride-facing-review.html?playtest&level=codex-lab&lite` under Vite, or remove `lite` for full rendering. This test-only page exposes native facing and travel cases without saving settings or progress. Browser checks confirm a back-to-wall rejection and valid reverse/head-on/vertical rides; the sheet shows S42's flick, airborne beat and shorter-arm catch. Catalogue revision 6 refreshes S08/S42 and preserves authored studies. Focused wallride, hang/Darkslide, contact, ollie and review tests plus build pass; no full suite.
 
 ## S39 Tornado Twist
+
+**Current pose, revision 33.** The rider leans back, draws the knees up and drops the leading shoulder toward the Weddle grip. The elbow passes outside the thigh and the glove closes on the toe edge between the shoes, 7 cm behind centre. The upper arm reaches 1.82× rest length and the forearm reaches 1.90×. Mirror the shoulder and elbow when the stance changes. Keep both feet on the board through all 900 degrees and aim the gaze at the landing.
+
+### Revision 7 history
 
 S39 keeps its pelvis high with a shallow knee spring, leans the torso back and extends the leading arm to the Weddle grip. Shared upper-arm/forearm elasticity reaches 2.1×/2.3× independently, preserving the planted shoes and hand without pulling the chest down. The pose and leading-hand contact persist through release, followed by the existing finite landing rebound. The move is now named **Tornado Twist** in gameplay, the Trick Guide, sheet and Lab. Its stable `the-900` ID, full 900° rotation, input and score remain unchanged.
 

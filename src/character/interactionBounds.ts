@@ -321,21 +321,24 @@ export class CharacterInteractionBounds {
     return this.transformed;
   }
 
-  measure(root: THREE.Object3D, out: THREE.Box3, worldMatricesReady = false, intactBail = false, collectSupport = intactBail): boolean {
+  measure(root: THREE.Object3D, out: THREE.Box3, worldMatricesReady = false, intactBail = false, collectSupport = intactBail,
+    head?: THREE.Object3D | null, headBounds?: THREE.Box3): boolean {
     if (!worldMatricesReady) {
       root.updateWorldMatrix(true,true);
       if (intactBail) root.updateMatrixWorld(true);
     }
     out.makeEmpty();this.meshCount=0;
+    headBounds?.makeEmpty();
     // An exact live silhouette can share its visible mesh list with the
     // immediately following support query too. This does not enable envelopes
     // after control returns; bounds accuracy and hierarchy reuse are separate.
     this.measuredSupportRoot = collectSupport ? root : null;
     let supportCount = 0;
-    const visit=(node:THREE.Object3D):void=>{
+    const visit=(node:THREE.Object3D, onHead = false):void=>{
       // The root may be hidden by a temporary presentation effect. Visibility
       // below it still selects the actual current head, outfit and limbs.
       if(node!==root&&!node.visible)return;
+      onHead ||= node === head;
       if(node instanceof THREE.Mesh){
         if(hasVisibleMaterial(node.material)){
           if (collectSupport) this.measuredSupportMeshes[supportCount++] = node;
@@ -347,13 +350,17 @@ export class CharacterInteractionBounds {
               for(let i=0;i<node.count;i++){
                 node.getMatrixAt(i,this.instance);this.world.multiplyMatrices(node.matrixWorld,this.instance);
                 out.union(this.transformBounds(box,this.world));
+                if (onHead) headBounds?.union(this.transformed);
               }
-            }else out.union(this.transformBounds(box,node.matrixWorld));
+            }else {
+              out.union(this.transformBounds(box,node.matrixWorld));
+              if (onHead) headBounds?.union(this.transformed);
+            }
             this.meshCount++;
           }
         }
       }
-      for(const child of node.children)visit(child);
+      for(const child of node.children)visit(child, onHead);
     };
     visit(root);
     this.measuredSupportMeshes.length = supportCount;
@@ -361,14 +368,15 @@ export class CharacterInteractionBounds {
       Number.isFinite(out.min.z) && Number.isFinite(out.max.x) && Number.isFinite(out.max.y) && Number.isFinite(out.max.z);
   }
 
-  /** Rare presentation snapshot in a moving local frame. Read posed vertices:
+  /** Rare snapshot in a local frame (null for world space). Read posed vertices:
    * rotated mesh-box corners overestimate the height of a crouched/tilted head.
    * Keep the cached world-box path above for ordinary per-tick interactions. */
-  measureRelative(root: THREE.Object3D, reference: THREE.Object3D, out: THREE.Box3): boolean {
+  measureRelative(root: THREE.Object3D, reference: THREE.Object3D | null, out: THREE.Box3): boolean {
     root.updateWorldMatrix(true, true);
     // Attached skins refresh their bind inverse here, not in updateWorldMatrix.
     root.updateMatrixWorld(true);
-    this.referenceInverse.copy(reference.matrixWorld).invert();
+    if (reference) this.referenceInverse.copy(reference.matrixWorld).invert();
+    else this.referenceInverse.identity();
     out.makeEmpty();
     const visit = (node: THREE.Object3D): void => {
       if (node !== root && !node.visible) return;

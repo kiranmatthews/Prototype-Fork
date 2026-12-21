@@ -25,6 +25,7 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
  * The height of the course is the other subject. It climbs, plunges, bottoms
  * out, climbs half as far again and comes down twice, 860 m in all:
  *
+ *      LADDERS  left of spawn, two ways up to the practice deck.
  *  00  SLOT      steps that slide into the cliff behind them: one met over a
  *                gap a jump clears, then three taking turns over a drop. A
  *                walker by the cliff keeps the last sliver of a step going in.
@@ -302,6 +303,22 @@ export const YARD_MISS = yardWall('Wall yard 4: too high', YARD_GRAB.lipX - YARD
 /** Spawn on the deck at the top of the leftmost vert (YARD_MISS), overlooking the Wall Yard and course. */
 export const SPAWN_X = r(YARD_MISS.lipX - YARD_MISS.deck / 2);
 export const SPAWN_Y = r(YARD_MISS.lipY + 0.12);
+// Optional practice bay immediately left of spawn. Up catches either ladder,
+// Down at either edge of the shared deck climbs back onto it. The level
+// floor runs uninterrupted beneath the swinging end for a safe retry.
+export const LADDERS = {
+  fixed: SPAWN_X - 4, rope: SPAWN_X - 11.5, floor: YARD_MISS.lipY, top: r(YARD_MISS.lipY + 5.6),
+};
+floor(LADDERS.rope - 3.5, YARD_MISS.lipX - YARD_MISS.deck, LADDERS.floor, 'Ladders: practice floor');
+slab(LADDERS.rope + .73, LADDERS.fixed - .73, LADDERS.top, 'Ladders: shared landing');
+for (const [t, x] of [['ladder', LADDERS.fixed], ['ropeladder', LADDERS.rope]] as const) {
+  add({ t, p: [x, LADDERS.top, -.46], len: 5.6, grp: GR.hazards,
+    ...(t === 'ropeladder' ? { amp: .21, speed: 1.6 } : {}),
+    nm: t === 'ladder' ? 'Ladders: fixed steel' : 'Ladders: swinging rope' });
+  add({ t: 'wall', p: [x, r(LADDERS.top - .24), -.7], s: [1.46, .24, .23],
+    color: STONE_DARK, grp: GR.floor, nm: 'Ladders: anchor bracket' });
+}
+for (const x of [-1, 0, 1]) fruit((LADDERS.rope + LADDERS.fixed) / 2 + x, LADDERS.top + 1.15);
 fruitOnWall(P0, -1, 3);
 fruitOnWall(P0, 1, 3);
 for (const x of [-1.5, 0, 1.5]) fruit(P0.cross + x, P0.floorY + 1.0);
@@ -647,7 +664,7 @@ overhead(FINISH.x0 + 26, FINISH_TOP, ['wood', 'wood', 'wood'], 'Finish: overhead
 add({ t: 'gate', p: [FINISH.x0 + 38, FINISH_TOP, 0], yaw: 90, grp: GR.finish, nm: 'Finish gate' });
 
 // ====================================================== camera and plane ==
-const X_MIN = YARD_MISS.lipX - YARD_MISS.deck;
+const X_MIN = LADDERS.rope - 3.5;
 const X_MAX = FINISH.x1;
 const MID = (X_MIN + X_MAX) / 2;
 const SPAN = X_MAX - X_MIN;
@@ -696,7 +713,7 @@ const groups: CustomGroup[] = [
   { id: GR.pipes, nm: 'Side-on pipes', editorOnly: true },
   { id: GR.crates, nm: 'Crates and fruit', editorOnly: true },
   { id: GR.enemies, nm: 'Enemies', editorOnly: true },
-  { id: GR.hazards, nm: 'Slot steps, lifts, ferry, timed pads, falling slabs and crushers', editorOnly: true },
+  { id: GR.hazards, nm: 'Ladders, slot steps, lifts, ferry, timed pads, falling slabs and crushers', editorOnly: true },
   { id: GR.camera, nm: 'Side view, travel zone and play plane', editorOnly: true },
   { id: GR.switchExit, nm: 'Switch pipe: the ! and its exit slab' },
   { id: GR.finish, nm: 'Exit rail and finish', editorOnly: true },

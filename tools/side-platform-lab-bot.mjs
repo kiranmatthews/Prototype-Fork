@@ -115,6 +115,9 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         const shelf = s.top + 4.6, high = s.endTop, M = s.marks;
         if (p.pos.y < shelf - 0.4 && p.pos.x < M.wall1) { api.plan([tap(M.arrow - 3.1)]); return run(); }
         if (p.pos.x >= M.wall2 - 0.2 && p.pos.y > high - 0.3) return run();
+        // The running jump onto the steel deck meets the hanging wood
+        // forehead first. Spin while rising into it, before the side hit.
+        if (p.state === 'air' && p.pos.x >= M.steel - .95 && p.pos.x < M.steel + .5) api.spin();
         if (p.pos.x < M.steelArrow - 3.3 && !m.leapt) { api.plan([tap(M.arrow - 3.1), tap(M.steel - 3.4), tap(M.block - 2.5)]); return run(); }
         if (p.grounded && p.pos.y < shelf + 0.3 && !m.leapt && p.pos.x >= M.steelArrow - 3.1) { api.jump(2); m.leapt = k; return run(); }
         // in the air toward the steel arrow: Jump pressed at the top of the hop (the double jump) and HELD
@@ -347,7 +350,13 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         const a = s.x0, along = stoneNear(s.marks.along), across = stoneNear(s.marks.across);
         if (p.pos.x < s.marks.along + 10.5) {
           const sx = (along.box.min.x + along.box.max.x) / 2, gap = sx - p.pos.x;
-          if (p.pos.x < a + 12.5 && !m.in) { if (along.dir < 0 && gap < 17 && gap > 9) m.in = true; else return standAt(a + 12); }
+          // Wait at the end of the run-up until the stone has room to
+          // pass under the jump. A late start can put its turnaround right
+          // under the landing, where it rolls with us instead of past us.
+          if (!m.in) {
+            if (p.pos.x >= a + 11 && along.dir < 0 && gap < 17 && gap > 14) m.in = true;
+            else return standAt(a + 12);
+          }
           // jump so that the top of the hop is over it: he closes at 9 m/s and it at 5, and a tap peaks 0.36 s after it leaves
           if (p.grounded && gap > 0 && gap < (along.dir < 0 ? 5.3 : 2.6) && gap > 1.2) api.jump(2);
           return run();
@@ -460,6 +469,9 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         const key = second ? 'ring2' : 'ring1';
         if (st.active) { api.fact(`${key}In`, log.facts[`${key}In`] ?? +Math.abs(p.speed).toFixed(1)); api.fact(`${key}Top`, Math.max(log.facts[`${key}Top`] ?? 0, +(p.pos.y - (second ? M.low : s.top)).toFixed(1))); }
         api.fact('rings', st.completed);
+        // He still has about 25 m/s here. Start braking on the run-out
+        // so there's room to dismount and wait for the moving rail.
+        if (st.completed === 2 && p.pos.x >= s.x1 - 15) return p.freeSkate ? { grab: true } : run();
         if (!p.freeSkate && p.grounded) return mount();
         if (!second) return run();
         return { moveX: 1, jump: p.pos.x < M.ring2 + 1 || st.active };
@@ -472,7 +484,8 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         if (p.state === 'grind') { if (!m.rode) { m.rode = true; api.fact('ferryCaught', +(p.pos.x - M.brink).toFixed(1)); } if (rail && Math.max(...ends) - p.pos.x < 0.9) api.jump(2); return {}; }
         if (m.rode) return run();
         if (p.pos.x > M.far - 0.5) return run();
-        if (p.freeSkate && p.grounded) return p.pos.x < M.brink - 9 ? run() : { moveX: -1 }; // on the board: pull back to a stop, and off it
+        // Holding back stops the board. Hold the brake until he steps off.
+        if (p.freeSkate && p.grounded) return { grab: true };
         if (!rail) return run();
         const west = Math.min(...ends);
         if (!p.grounded) return { moveX: 1, grind: p.pos.x > M.brink - 1 };
@@ -513,8 +526,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         if (p.state === 'grind') { m.rode = true; return {}; }
         if (saur && !saur.alive && !m.beaten) { m.beaten = true; api.fact('spineBeaten', true); }
         if (m.rode || !saur || saur.alive === false) return run();
-        // (a rider pulls back to a stop short of the step, and is on his feet for it)
-        if (p.freeSkate && p.grounded && p.pos.x < M.step - 4) return { moveX: -1 };
+        if (p.freeSkate && p.grounded && p.pos.x < M.step - 4) return { grab: true };
         if (p.pos.y < s.top + 0.9 && p.pos.x < M.step - 0.4) { api.plan([tap(M.step - 6.3)]); return run(); }
         if (!p.grounded) return { moveX: 1, grind: p.pos.x > M.step - 0.6 };
         const west = saur.position.x - 2.1 - M.step, coming = saur.direction < 0;
@@ -537,7 +549,6 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
 
       // ridden: the panes break on him, and the plane between the posts takes his board
       glass: s => {
-        api.fact('panesBroken', level.breakableScenery.brokenCount); api.fact('boardTrips', p.checkpointTripCount);
         if (!p.freeSkate && p.grounded && p.pos.x < s.marks.glass - 4) return mount();
         return run();
       },
@@ -586,8 +597,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       if (p.state === 'grind') { m.grindAge = (m.grindAge ?? 0) + 1; const lead = p.balance + p.balanceVel * 0.12; want.moveX = m.grindAge < 4 || Math.abs(lead) < 0.05 ? 0 : -Math.sign(lead); want.grind = true; }
       else m.grindAge = 0;
       // boxes and checkpoints in the way are spun through, unless something that explodes is within reach of the spin
-      // (a rider spins them too, a little sooner: under 12.5 m/s a board that meets a box trips over it, and a
-      // checkpoint tripped over is not banked)
+      // A rider spins a little sooner so a slow neutral coast can still bank the checkpoint.
       if (!skip('spin') && p.grounded && p.state === 'ride') {
         const reach = p.freeSkate ? Math.max(0.75, Math.abs(p.speed) * 0.14) : 0.75;
         const ahead = box => box.min.x - (p.pos.x + 0.5) < reach && box.max.x > p.pos.x && box.max.y > p.pos.y + 0.1 && box.min.y < p.pos.y + 1;
@@ -615,6 +625,12 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       // what the station's object did, read off the game's own state
       if (s) {
         const e = (log.evidence[s.id] ??= {});
+        // The controls are skipped during a bail. Read the impact after
+        // the step even when the tumble carries him out of this station.
+        if (s.id === 'glass') {
+          api.fact('panesBroken', level.breakableScenery.brokenCount);
+          api.fact('boardTrips', p.checkpointTripCount);
+        }
         if (p.state !== prevState) { if (p.state === 'grind') e.grinds = (e.grinds ?? 0) + 1; if (p.state === 'rope') e.swings = (e.swings ?? 0) + 1; if (p.state === 'swim') e.swims = (e.swims ?? 0) + 1; if (p.state === 'hang') e.hangs = (e.hangs ?? 0) + 1; }
         if (Math.abs(p.pos.x - xBefore) > 15 || Math.abs(p.pos.y - (m.yBefore ?? p.pos.y)) > 8) e.doors = (e.doors ?? 0) + 1;
         m.yBefore = p.pos.y;
@@ -627,8 +643,18 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         }
       }
 
-      log.reached = Math.max(log.reached, p.pos.x); log.maxZ = Math.max(log.maxZ, Math.abs(p.pos.z - (p.sideLaneZ ?? 0))); // (off the line, or off the lane a side loop holds him in)
-      if (p.isBailing && !prevBail) log.bails++;
+      const offLine = Math.abs(p.pos.z - (p.sideLaneZ ?? 0));
+      const bailed = p.isBailing && !prevBail;
+      log.reached = Math.max(log.reached, p.pos.x);
+      log.maxZ = Math.max(log.maxZ, offLine);
+      if (bailed) log.bails++;
+      // A tumble or a move out of lane belongs to its own station.
+      // The pendulum chain has a tighter tolerance than the rest of the run.
+      const visit = s && log.visited.get(s.id);
+      if (visit) {
+        visit.maxZ = Math.max(visit.maxZ ?? 0, offLine);
+        visit.bails = (visit.bails ?? 0) + Number(bailed);
+      }
       prevBail = p.isBailing;
       if (p.state === 'dead' && prevState !== 'dead') { log.died.push({ t: +(k * DT).toFixed(2), x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), station: s?.id ?? null }); if (!opts.carryOn) break; }
       if (trace && (p.state !== prevState || k % trace === 0)) console.log(`## t${(k * DT).toFixed(2)} x${p.pos.x.toFixed(2)} y${p.pos.y.toFixed(2)} v${p.speed.toFixed(1)} vV${p.vVel.toFixed(1)} ${p.state}/${p.freeSkate ? 'board' : 'foot'}/${p.grounded ? 'gnd' : 'air'}${p.isBailing ? '/BAIL' : ''} ${s?.id ?? '-'} want ${JSON.stringify(want)}${held.jump ? ' J' : ''}${held.spin ? ' S' : ''}${held.grind ? ' G' : ''} boxes ${level.crates.filter(c => c.alive).length}${opts.watch ? ' ' + opts.watch(p, level) : ''}`);

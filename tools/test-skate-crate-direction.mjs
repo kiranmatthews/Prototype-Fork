@@ -3,12 +3,25 @@ import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
 const kinds = ['wood', 'life', 'multihit', 'bouncy', 'metal', 'tnt', 'nitro'];
 const components = [
-  { t: 'platform', p: [36, -.5, 0], s: [110, 1, 50], edgeGrinding: false },
+  { t: 'platform', p: [88, -.5, 0], s: [216, 1, 50], edgeGrinding: false },
   ...kinds.map((kind, i) => ({ t: 'crate', kind, p: [i * 8, 0, 0] })),
   { t: 'checkpoint', p: [72, 0, 0] },
   ...['wood', 'bouncy'].flatMap((kind, i) => [
     { t: 'rail', p: [80 + i * 8, 1, 0], len: 16, yaw: 0 },
     { t: 'crate', kind, p: [80 + i * 8, 1, 0] },
+  ]),
+  // A raised box can touch the skull while clearing the movement collider.
+  ...['wood', 'metal'].map((kind, i) => ({ t: 'crate', kind, p: [96 + 8 * i, 2.15, 0] })),
+  ...[.96, 0].map(y => ({ t: 'crate', kind: 'metal', p: [112, y, 0] })),
+  ...[0, .96].map(y => ({ t: 'crate', kind: 'metal', p: [120, y, 0] })),
+  ...[1.92, .96, 0].map(y => ({ t: 'crate', kind: 'wood', p: [128, y, 0] })),
+  { t: 'crate', kind: 'wood', p: [136, 3.45, 0] },
+  { t: 'checkpoint', p: [144, 2.15, 0] },
+  ...[0, -.96].map(z => ({ t: 'crate', kind: 'metal', p: [152, 0, z] })),
+  ...[-.48, .48].map(dx => ({ t: 'crate', kind: 'metal', p: [160 + dx, 0, 0] })),
+  ...[168, 176].flatMap(x => [
+    { t: 'crate', kind: 'metal', p: [x, 0, 0] },
+    { t: 'platform', p: [x, x === 168 ? 3 : 6, -.35], s: [4, .4, 2], edgeGrinding: false },
   ]),
   { t: 'gate', p: [40, 0, -20] },
 ];
@@ -18,6 +31,9 @@ const levelEntry = { id: 'skate-crate-contact', name: 'Skate crate contact',
 await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   const forward = new THREE.Vector3(0, 0, -1);
   const impacts = [];
+  const bails = [];
+  const bail = player.bail.bind(player);
+  player.bail = (...args) => { bails.push(args[1]); return bail(...args); };
   const emit = level.crateEffects.emit.bind(level.crateEffects);
   level.crateEffects.emit = (kind, center, size, groundY, explosion, surface) => {
     impacts.push({ kind, surface, explosion });
@@ -32,6 +48,7 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   }
   function approach(x, speed, { board = true, y = .02, z = 1.35 } = {}) {
     impacts.length = 0;
+    bails.length = 0;
     level.reset(true);
     level.update(CONST.fixedStep);
     const start = new THREE.Vector3(x, y, z);
@@ -75,11 +92,29 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     assert.equal(crateAt(x).alive, false, `slow side contact failed on ${kind}`);
     assertFullSmash(crateAt(x));
   }
-  for (const [speed, breaks, trips] of [[3, false, false], [9, false, true], [16, true, false]]) {
+  for (const [speed, breaks] of [[3, false], [9, false], [12, false], [16, true]]) {
     approach(0, speed);
-    assert.equal(ride({}), trips, `coasting trip at ${speed}`);
+    assert.equal(ride({}, 12), false, `wood tripped a coasting rider at ${speed}`);
     assert.equal(!crateAt(0).alive, breaks, `coasting smash at ${speed}`);
     if (breaks) assertFullSmash(crateAt(0));
+    else assert.ok(player.speed * player.axisF.z > 0, 'slow board did not turn away from wood');
+    assert.equal(player.crateMotion?.kind, breaks ? 'smash' : 'bump');
+  }
+  for (const [x, z, dx, dz] of [[-.95, 2.6, .37, -.92], [.95, 2.6, -.37, -.92], [0, -2.6, 0, 1]]) {
+    approach(x, 9, { z });
+    player.axisF.set(dx, 0, dz).normalize();
+    player.axisL.set(player.axisF.z, 0, -player.axisF.x);
+    assert.equal(ride({}, 17), false);
+    assert.ok(crateAt(0).alive && player.crateMotion?.kind === 'bump');
+    assert.ok(player.axisF.z * player.speed * z > 0 && player.speed < 9, 'the board must turn away from either face');
+    if (dx) assert.ok(player.axisF.x * dx > 0, 'a glancing rebound reversed its along-face motion');
+  }
+  for (const x of [8, 16, 24, 72]) {
+    approach(x, 9, { z: 2.4 });
+    assert.equal(ride({}, 16), false, 'coasting rider tripped over wood or checkpoint');
+    assert.ok(player.axisF.z * player.speed > 0 && player.crateMotion?.kind === 'bump');
+    assert.equal(player.cratesBroken, 0);
+    assert.ok(x === 72 ? !level.checkpoints[0].active : crateAt(x).alive);
   }
   approach(0, 3);
   ride({ grindHeld: true });
@@ -94,10 +129,119 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   player.state = 'air'; player.grounded = false; player.airFromSkate = true; player.vVel = -4;
   ride({ moveX: .01 }, 10);
   assert.ok(arrow.alive && player.vVel > 0, 'steering onto an arrow lid must still bounce');
+  assert.equal(player.crateMotion?.kind, 'bounce');
+  step(makeInput({ jumpPressed: true, jumpHeld: true }));
+  step(makeInput({ jumpReleased: true }));
+  assert.equal(player.crateMotion?.kind, 'jump');
+  assert.ok(player.freeSkate && player.vVel > 0 && player.animationClipHint === 'player.skate',
+    'the follow-up jump must keep the deck and mounted pose');
   const steelX = kinds.indexOf('metal') * 8;
   approach(steelX, 3);
   ride({ moveX: .01 });
-  assert.ok(crateAt(steelX).alive, 'steel broke');
+  assert.ok(crateAt(steelX).alive && !bails.length, 'slow steel contact broke or tripped');
+  for (const speed of [9, 18]) {
+    approach(steelX, speed, { z: 3 });
+    ride({}, 22);
+    assert.deepEqual(bails, ['trip'], 'rolling into low steel must trip');
+    assert.ok(crateAt(steelX).alive);
+  }
+  const jumpInto = (x, release, spin = false) => {
+    approach(x, 15, { z: 5 });
+    let stepped = false, peak = 0, drop = 0;
+    for (let i = 0; i < 55; i++) {
+      const y = player.pos.y;
+      const motion = player.crateMotion;
+      step(makeInput({ jumpPressed: i === release - 3, jumpHeld: i >= release - 3 && i < release,
+        jumpReleased: i === release, spinPressed: spin && i === release + 1, spinHeld: spin && i > release }));
+      if (stepped && player.crateMotion?.kind === 'step') assert.equal(player.crateMotion, motion, 'metal seam restarted the step');
+      stepped ||= player.crateMotion?.kind === 'step';
+      peak = Math.max(peak, player.pos.y);
+      drop = Math.max(drop, y - player.pos.y);
+    }
+    return { stepped, peak, drop };
+  };
+  for (const release of [3, 8, 14]) {
+    const { stepped, peak, drop } = jumpInto(steelX, release);
+    assert.ok(stepped && peak >= crateAt(steelX).box.max.y && player.pos.z < -2, 'short ollie failed to clear metal');
+    assert.ok(!bails.length && player.freeSkate && crateAt(steelX).alive && drop < .45, 'step lost the board or snapped to ground');
+  }
+  assert.ok(jumpInto(steelX, 8, true).stepped, 'a deck trick cancelled the jump over metal');
+  assert.equal(jumpInto(steelX + 1.16, 8).stepped, false, 'board nose reach extended sideways');
+  assert.deepEqual(bails, []);
+  for (const x of [152, 160, 176]) {
+    const { stepped, drop } = jumpInto(x, 8);
+    assert.ok(stepped && drop < .45 && player.pos.z < -2 && !bails.length, 'clear metal crossing interrupted');
+  }
+  assert.equal(jumpInto(168, 8).stepped, false, 'step lifted the rider through a low ceiling');
+  assert.deepEqual(bails, ['wall']);
+  for (const x of [112, 120]) {
+    approach(x, 16, { z: 4 });
+    ride({}, 18);
+    assert.deepEqual(bails, ['wall'], 'stacked metal was treated as a low trip');
+    assert.equal(jumpInto(x, 8).stepped, false);
+    assert.deepEqual(bails, ['wall'], 'jumping into a tall stack missed the wall bail');
+  }
+  for (const x of [96, 104]) {
+    for (const board of [true, false]) {
+      approach(x, 16, { board, z: 4 });
+      for (let i = 0; i < 65 && !player.isBailing; i++) step(makeInput({ moveY: 1 }));
+      assert.deepEqual(bails, ['wall'], 'side-on head strike missed the raised crate');
+      assert.ok(player.isBailing && player.ragActive && crateAt(x).alive, `missing ragdoll at x=${x}, board=${board}`);
+      // The empty corner of a rotated bounding box used to trigger the
+      // fall with a visible gap of a fifth of a metre to the forehead.
+      const gap = player.interactionMeasure.minimumPlaneDistance(player.headM, new THREE.Vector3(0, 0, 1), crateAt(x).box.max);
+      assert.ok(gap >= -1e-5 && gap < .045, `skull missed the struck face by ${gap} m`);
+      for (let i = 0; i < 24; i++) {
+        const skull = player.characterHeadBounds, box = crateAt(x).box;
+        if (skull.max.y > box.min.y && skull.min.y < box.max.y)
+          assert.ok(skull.min.z >= box.max.z - 1e-5, 'skull entered the box during the ragdoll');
+        step(makeInput());
+      }
+      assert.ok(crateAt(x).alive && bails.length === 1, 'head strike later broke the box or triggered twice');
+    }
+    jumpInto(x, 8);
+    assert.deepEqual(bails, ['wall'], 'rising beside the crate counted as a headbutt');
+    assert.ok(crateAt(x).alive);
+  }
+  approach(128, 16, { z: 4 });
+  ride({}, 18);
+  assert.equal(player.cratesBroken, 3, 'wood stack did not break as one side contact');
+  assert.deepEqual(bails, []);
+  approach(136, 16, { z: 4 });
+  ride({}, 26);
+  assert.ok(crateAt(136).alive && !bails.length && player.pos.z < -1, 'clear overhead box blocked travel');
+  approach(144, 16, { z: 4 });
+  ride({}, 20);
+  assert.deepEqual(bails, ['wall'], 'head strike on a raised checkpoint missed the ragdoll');
+  assert.equal(player.cratesBroken, 0, 'head strike banked a raised checkpoint');
+  approach(96 - 4, 16, { z: 0 });
+  player.axisF.set(1, 0, 0);
+  player.axisL.set(0, 0, -1);
+  ride({}, 20);
+  assert.deepEqual(bails, ['wall'], 'head strike along X missed the ragdoll');
+  assert.ok(crateAt(96).alive);
+  approach(96 - 4, 16, { z: 0 });
+  player.axisF.set(1, 0, 0);
+  player.axisL.set(0, 0, -1);
+  for (let i = 0; i < 20; ++i) step(makeInput({ spinPressed: i === 5, spinHeld: i >= 5 }));
+  assertFullSmash(crateAt(96));
+  assert.deepEqual(bails, [], 'mounted spin failed to clear a box at head height');
+  // Begin in a moving jump close enough to overlap with the skull itself,
+  // even though a spin would ordinarily reach the box first.
+  for (const spin of [true, false]) {
+    approach(96, 8, { board: false, y: .35, z: .5 });
+    player.state = 'air'; player.grounded = false; player.airFromSkate = false; player.vVel = 4;
+    const smash = player.smashCrate;
+    player.smashCrate = function (l, c) {
+      assert.ok(this.characterHeadBounds.intersectsBox(c.box) && this.pos.z < .5, 'attack missed the head contact');
+      assert.ok(spin ? this.spinning : this.slamActive);
+      return smash.call(this, l, c);
+    };
+    step(makeInput({ moveY: 1, spinPressed: spin, spinHeld: spin, grabPressed: !spin, grabHeld: !spin }));
+    player.smashCrate = smash;
+    assertFullSmash(crateAt(96));
+    assert.deepEqual(bails, [], 'explicit attack at head height caused a wall bail');
+  }
   const tntX = kinds.indexOf('tnt') * 8;
   approach(tntX, 6);
   ride({ moveX: .01 });
@@ -119,16 +263,16 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   level.activateCheckpoint(checkpoint, 0);
   assert.equal(impacts.length, 0, 'a checkpoint warp must be quiet');
 
-  for (const x of [80, 88]) {
+  for (const x of [80, 88]) for (const moveY of [0, .01]) {
     approach(x, 8, { y: 1 + CONST.railRideHeight + .05, z: 4 });
     player.state = 'air'; player.grounded = false; player.airFromSkate = true;
     for (let i = 0; i < 16 && player.state !== 'grind'; ++i)
       step(makeInput({ grindPressed: i === 0, grindHeld: true }));
     assert.equal(player.state, 'grind', 'fixture did not catch the rail');
-    ride({ grindHeld: true, moveY: .01 }, 42);
-    assert.equal(crateAt(x).alive, false, 'slow steered grind failed to smash rail obstacle');
+    ride({ grindHeld: true, moveY }, 42);
+    assert.equal(crateAt(x).alive, false, 'slow grind failed to smash rail obstacle');
     assertFullSmash(crateAt(x));
-    assert.equal(player.state, 'grind', 'steered rider lost the rail');
+    assert.equal(player.state, 'grind', 'grinder lost the rail');
   }
 }, { levelEntry });
-console.log('Passed directional board contact, coasting, typed crates, checkpoints and grinding.');
+console.log('Passed wood rebounds, head strikes, metal steps and bails, typed launches, checkpoints and grinds.');

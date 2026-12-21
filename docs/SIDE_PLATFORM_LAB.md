@@ -47,9 +47,9 @@ Distances are from each station's start; heights are over its floor.
 | 22 | Ropes | 1166–1236 | a 13 m `rope` over a trench; a 21 m one over a drop (it snaps after 3 s of grinding) | jump, **Grind**; you come off its far end on the board |
 | 23 | Speed pad | 1236–1340 | a `speedpad` (22 m/s, riders only), its green chevrons running east; a 2×2 wall of boxes; a 3 m ramp down | mounted (Jump held with a direction for 0.55 s), over the pad at 21.9 m/s, through the boxes at 20.9 |
 | 24 | Loops | 1340–1536 | two side loops, each open at both ends: a 4 m one with a pad (36 m/s) 8 m before its foot; a 4 m way down to a 5 m one with no pad | the pad carries you round the first with nothing held; **Jump held** from the second's checkpoint, down the way down and all the way round. Both go round backwards too, on the accelerator: the first from its second checkpoint, the second from its run-out. On foot each is a wall you come up short on; see [loops](#loops) |
-| 25 | Ferrying rail | 1536–1586 | a 12 m `rail` travelling 4.6 m each way over a 19 m drop | pull back to a stop; jump with Grind as its west end comes to the brink; off its east end onto the floor |
+| 25 | Ferrying rail | 1536–1586 | a 12 m `rail` travelling 4.6 m each way over a 19 m drop | Hold Circle on the run-out from the second loop until the rider steps off. Jump with Grind as the west end nears the brink. Hop off the east end. |
 | 26 | Trick gate and trick rail | 1586–1682 | a `trickgate` (kickflip); a `trickrail` (heelflip) | an ollie and **Spin with the stick at rest** in the air that goes through the gate; an ollie, **Spin with the stick right**, and Grind at the rail the flip makes real |
-| 27 | The spine | 1682–1726 | a 1.2 m step; a `grindosaurus` walking 3 m each way | pull back to a stop and get onto the step; jump with Grind onto its back as it comes west; ride it off the east end |
+| 27 | The spine | 1682–1726 | a 1.2 m step and a `grindosaurus` walking 3 m each way | Hold Circle to step off the board and jump onto the step. Jump with Grind onto its back as it comes west. Ride off the east end. |
 | 28 | The ball | 1726–1757 | a side-on pipe with an `angryball` in it | drop in; spin as the ball comes; pop out east |
 | 29 | Glass and the board trip | 1757–1807 | two glass panes and a hung sign (`breakable`); a `tumblezone` with `checkpointTrip` between two posts | ride through all three; the plane takes your board and puts you on your feet |
 | 30 | Portals and prizes | 1807–1919 | a `returnportal` over a 32 m chasm; an arrow under a door in the air (`airOnly`) to a `cloudRoad` with the blue `colouredgem` and a portal back; a steel arrow up to the ledge the `bonusplatform` stands on; the `crystal`; the `gate` | see [the finale](#the-finale) |
@@ -88,6 +88,12 @@ the lab's piece of it.
 Slow ground painted as goo (`tex: 'goo'` with a `groundSpeedLimit`) is a sticky floor. The pace is the
 limit's, as it is in sand; what changes is what it looks like, and it changes for whatever is on it.
 
+- **Crossing the edge.** Sprint in from either side. The shoe nearest the next
+  plant catches first and the shoulders pitch forward. That shoe stays down as
+  the walk starts. On dry ground the legs pick up the running stride while the
+  upper body finishes pulling free. The first push-off gives way to the normal
+  flight between running steps. Jumping interrupts either transition immediately.
+  Check both lead feet with `npm run check:goo`.
 - **On foot** a step is a strain, a pop and a splat. The shoe behind him is stuck and he goes on without
   it: the pelvis is held back and turned toward it, the chest leans into the pull, and the leg goes straight
   and then longer than itself (up to a third). Then the whole sole lets go at once: the leg snaps short, the
@@ -331,9 +337,9 @@ Rules that were not written down before this course was built, each measured her
 - **An arrow stands against its wall.** A jump at the wall comes down on it and the bounce goes up the
   face.
 - **A log is an obstacle only:** it has no top to stand on.
-- **A checkpoint on a board line.** A board cruises at 12 m/s, and under 12.5 it trips over a checkpoint
-  and does not bank it. A rider banks one by spinning it as he passes, by stomping it, or by arriving
-  above 12.5 m/s (the pad, a descent, or the accelerator held).
+- **A checkpoint on a board line.** At a 12 m/s cruise, hold a direction to bank the checkpoint.
+  Coasting with a neutral stick rebounds at that speed and banks it from 12.5 m/s. Spinning or
+  stomping also works.
 - **In a board's air the stick left or right spins him.** A flip is thrown with the stick at rest or
   pressed for the flip alone; a direction held on into the landing is a landing half turned.
 - **A stone needs flat ground under all of its run**: the slab the crossing stone rolls on is 24 m deep.

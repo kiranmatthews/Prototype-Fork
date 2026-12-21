@@ -593,8 +593,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.deepEqual([...course.visited.keys()], STATIONS.map(s => s.id), 'the stations are visited in order');
   assert.ok(course.maxZ < 0.6, `the whole course is played on one line (|z| ${course.maxZ.toFixed(2)})`);
   assert.equal(course.bails, 1, 'he falls once on the way, at the plane that takes the board');
-  for (const s of STATIONS) DONE[s.id]({ ...course, seconds: course.visited.get(s.id).t1 === null ? course.seconds - course.visited.get(s.id).t0 : course.visited.get(s.id).t1 - course.visited.get(s.id).t0,
-    bails: alone[s.id].bails }, course.evidence[s.id] ?? {});
+  assert.equal(course.visited.get('glass').bails, 1, 'the one fall belongs to the glass station');
+  for (const s of STATIONS) {
+    const { t0, t1, maxZ, bails } = course.visited.get(s.id);
+    DONE[s.id]({ ...course, seconds: (t1 ?? course.seconds) - t0, maxZ, bails }, course.evidence[s.id] ?? {});
+  }
   assert.ok(Math.abs(ISLAND.top - S.finale.top - 14) < 1e-9, 'the cloud is 14 m over the finale');
 
   level.dispose();
