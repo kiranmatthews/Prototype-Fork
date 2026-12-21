@@ -3,7 +3,7 @@ import { SPECIAL_TRICKS } from '../specialTricks';
 import type { AnimationClip, AnimationSuiteDocument, RigDefinition } from './types';
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
-export const SKATE_REVIEW_REVISION = 32;
+export const SKATE_REVIEW_REVISION = 33;
 export interface SkateReviewEntry {
   id: string;
   clipId: string;

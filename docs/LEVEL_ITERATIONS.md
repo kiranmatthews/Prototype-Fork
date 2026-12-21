@@ -19340,3 +19340,21 @@ Time: the request arrived at 07:11 UTC. `npm run check:side-pipe` first passed i
 - `npm run check:levels` and the focused checks above pass, as do main's own changed tests, `tools/test-wipeout-policy.mjs` and `tools/test-caldera-titan.mjs`.
 - `npm run build` and `npm run check:release` pass: 3,382 files, 954,499,260 of 1,000,000,000 bytes.
 - The browser pass gave the same results on the merged build (`build 12-21 00:56 UTC`), with no console errors.
+
+## 2026-12-21 — Skater motion, crate contacts and climbable ladders
+
+**Prompt to playable took 105 min 43 s.** The first production build reached Side Pipe Lab through MENU at MAX/native, 1920×1080. The first climb up the steel ladder, walk across the deck and descent on the rope ladder finished 30 seconds later.
+
+The [skater motion guide](SKATER_MOTION.md) maps the actions to playable examples, timings and source files for the Unreal port. The hang carries into the same eased transfer on Caldera Vert, paired walls and mesh copings. The rider gathers the knees on ascent, sights the landing, follows the loaded truck in a grind and clears the coping between frames in a stall. Wallrides use travel for gaze and the wall for chest direction. The sticky walk matches the planted foot on the way into and out of a run. An unrecoverable pit fall now holds the shot through the scramble and plunge.
+
+On the board, wood breaks under drive or at 12.5 m/s and above. A slow coast rocks back and turns. A side strike at skull height bails. Jumping into low metal steps over it, riding into it at speed trips, and a high or obstructed step takes the wall impact. On foot, walk left from Side Pipe Lab spawn to the steel ladder at 4 m and the swaying rope ladder at 11.5 m.
+
+The focused checks covered 504 wallride cases, 48 stalls with 1,728 interpolated poses each on entry and release, 4,848 air ticks, 1,416 intermediate air poses and both sticky-foot leads. Both 832 m Side Pipe Lab routes finished with three transfers apiece. The 1,943 m Side Platform Lab route passed all 30 stations without a death. The board crossed ice and goo and completed both loops in both directions.
+
+The separate timed-bridge checks in `check:side-platform` still fail. At 1 m along the leaf, the rider rebounds 0.10 m against a requirement above 0.30 m. All five throws on foot and on the board reproduced the same spin, rebound and resting positions as unmodified `6332e94d8`. The bridge physics and checks are unchanged.
+
+Animation Lab revision 33 updates 36 of 41 studies with the final gameplay poses. S05 records a charged ollie and S39 records a 900° turn off the 3 m pipe, both at 60 Hz. All eight deck flips use 240 Hz capture with 60 Hz inputs. Importing revision 32 preserved an edited key, custom names, playback speed and a deletion. The Tornado Twist test covered 792 game frames and 121 replay samples. The leading hand stayed within 1 mm of the grip in both stances, including a tail-first launch.
+
+The handover now fits each limb segment to its blended joints. The deck stays on the coping as the drop-in starts. The skate playtest reads the shipped motion bank and uses one long and one shorter charge to exercise the push below its speed threshold.
+
+The final local `Codex/sol fork` build (12-21 08:40 UTC) passed `npm run build` and `npm run check:release` with 3,382 files and 956,142,745 bytes. At MAX/native 1920×1080, the MENU run covered both ladders, all 12 checkpoint jumps, a pit respawn at the exact checkpoint with one fewer life and the finish gate. The game and 41-card gallery logged no console errors. The input-only Caldera Vert checks beat High Chief in all three rounds on foot and on the board. Early and late pop-outs on both sides landed at deck height (4.5 m).
