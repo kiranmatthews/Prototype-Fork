@@ -35,7 +35,12 @@ await withSkateRuntime(async({THREE,server,Player,Level,CONST,TUNING})=>{
     {t:'platform',p:[0,-.5,0],s:[200,1,200],edgeGrinding:false},
     {t:'platform',p:[0,2,-10],s:[12,4,1],edgeGrinding:false},{t:'gate',p:[70,0,-70]},
   ]}});
-  const p=new Player(scene),input=makeInput({});p.rawInput=input;p.respawn(level,true);
+  // These rest and face-up checks exercise BailKnockdown, which controls
+  // the classic get-up. The active solver rises on contact feedback. Its
+  // handoff is covered by the continuity, interruption and bank tests.
+  const p=new Player(scene),input=makeInput({});
+  p.bailPhysics='classic';
+  p.rawInput=input;p.respawn(level,true);
   const pair=createRiggedCartoonHandPairFromScene(gltf.scene);attachAndSyncRiggedCartoonHandPair(pair,p.gloveLeft,p.gloveRight);
   p.riggedCartoonHands=pair;p.riggedCartoonHandState='ready';removeProceduralCartoonGloveSurface(p.gloveLeft);removeProceduralCartoonGloveSurface(p.gloveRight);
   p.rebuildCharacterRenderBatches();p.syncCharacterAppearance();
@@ -105,6 +110,63 @@ await withSkateRuntime(async({THREE,server,Player,Level,CONST,TUNING})=>{
       rows.push(row);
     }
     assert.ok(rows.some(r=>r.cause==='heavy-wall'&&r.faceUpFrames>=15),'no high-speed wall slam rested flat on its back');
-    console.log(JSON.stringify({passed:true,cases:rows.length,realHandTriangles:pair.triangleCount,rows},null,2));
+    // Repeat the same active recovery after falls with different roll axes.
+    // The articulated solver owns the roll. A stale classic axis used to
+    // pitch the supporting hand through the floor for up to nine ticks.
+    p.bailPhysics='active';
+    const hands=['left','right'].map(s=>p.riderG.getObjectByName('artist-hand-surface-'+s+'_1'));
+    assert.ok(hands.every(h=>h?.isSkinnedMesh),'missing rigged glove surface');
+    const active=[],vertex=new THREE.Vector3(),reference=[];
+    const tick=()=>{
+      p.restoreRenderPose();p.beginFixedStep();
+      p.step(CONST.fixedStep,input,level);level.update(CONST.fixedStep);
+      p.flushLevelCrateRewards(level);p.commitRenderStep(level);input.consumeEdges();
+      p.applyRenderInterpolation(1);p.group.updateMatrixWorld(true);
+    };
+    const reset=()=>{
+      let seed=42;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      p.restoreRenderPose();
+      p.respawn(level,true,true,{position:new THREE.Vector3(30,.04,0),heading:new THREE.Vector3(0,0,-1)});
+      level.discardedBoards.clear();p.invulnTimer=0;tick();p.speed=10;p.freeSkate=true;
+    };
+    for(const prior of ['side-right','balance','side-left']){
+      reset();
+      if(prior==='balance'){p.balance=-1;p.bail(10,'balance');}
+      else p.beginPvpKnockdown(5,prior==='side-left'?-1:1);
+      for(let i=0;i<480;i++){tick();if(!p.isBailing&&p.bailRiseAge<0)break;}
+      assert.ok(!p.isBailing&&p.bailRiseAge<0,prior+' did not settle');
+      reset();
+      p.enterManual(1);
+      for(let i=0;i<12;i++){p.balance=.8;tick();}
+      p.balance=1;p.balanceVel=5;p.balanceCritT=TUNING.bailGrace+.05;tick();
+      let rise=-1,planted=0,lowest=Infinity,maxLift=0,maxStep=0,drift=0,completed=false;
+      const prev=[null,null,null,null];
+      for(let frame=0;frame<240;frame++){
+        tick();
+        if(rise>=0&&!p.isBailing){completed=true;break;}
+        if(p.bailRecoverT<0)continue;
+        if(rise<0)rise=frame;
+        assert.ok(p.articulated?.active,'expected an active get-up');
+        for(const h of hands)for(let i=0;i<h.geometry.attributes.position.count;i++){
+          h.getVertexPosition(i,vertex).applyMatrix4(h.matrixWorld);
+          lowest=Math.min(lowest,vertex.y-p.groundHit.y);
+        }
+        // The load-bearing part of this get-up, before the run resumes.
+        if(frame-rise<8||frame-rise>21)continue;
+        planted++;maxLift=Math.max(maxLift,p.bailSupportOffset);
+        [p.elbowL,p.wristL,p.elbowR,p.wristR].forEach((joint,i)=>{
+          const at=joint.getWorldPosition(new THREE.Vector3());
+          if(prev[i])maxStep=Math.max(maxStep,at.distanceTo(prev[i]));
+          prev[i]=at;
+          if(!active.length)reference.push(at);
+          else drift=Math.max(drift,at.distanceTo(reference[(planted-1)*4+i]));
+        });
+      }
+      const result={prior,rise,planted,completed,lowest,maxLift,maxStep,drift};
+      assert.ok(completed&&planted===14&&lowest>=-.002&&lowest<.04&&maxStep<.16&&maxLift<.025,JSON.stringify(result));
+      assert.ok(drift<.001,'prior fall changed the next hand plant '+JSON.stringify(result));
+      active.push(result);
+    }
+    console.log(JSON.stringify({passed:true,cases:rows.length,realHandTriangles:pair.triangleCount,active,rows},null,2));
   } finally {Math.random=random;runtime.dispose();level.dispose();}
 });

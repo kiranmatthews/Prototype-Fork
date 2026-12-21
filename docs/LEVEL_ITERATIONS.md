@@ -19382,3 +19382,11 @@ In the final 1920 × 1080 production browser run, the in-game menu opened each l
 The first build with the bank correction was ready at 15:01 UTC, 32 minutes after the visible jump was isolated. At the south wall in Jungle Cup, control returned on tick 244 in both production browser recordings. The head had moved 88 cm in that one tick. With the feet gathering under the outgoing stance, the head moved 1.8 cm, the hips 9 mm and each ankle 2 mm. The steeper line uses the first step to begin standing upright.
 
 The new regression reproduced the 88 cm jump before the correction. All 24 checks now pass, covering both rigs, two curved exits, level ground and banks under neutral or held input. The wall and lip runs also passed 62 consecutive falls and 60 deck, corner, seam and transition cases. The 1920 × 1080 production check finished without console errors. The release contains 3,382 files using 956,416,698 bytes.
+
+### Repeating the get-up after different falls
+
+The hand correction reached a local production build at 15:36 UTC, 28 minutes after the investigation began. After a knockdown to the right, the next failed manual could inherit the old roll during recovery. In both earlier builds the fingertips went 31.8 cm through a flat floor. Each get-up now uses its own lean. The elbow can fold to clear the measured length of an open glove while the wrist remains over the floor.
+
+The [recovery test](../tools/test-bail-human-getup.mjs) checks the real gloves after left and right knockdowns and a balance fall. All three gave identical arm positions through the push, with 1.78 cm minimum clearance. The skater still began to rise on tick 59 and regained control on 98 in this fixture. The test also runs the 28 original classic cases with their own knockdown timing. The build passed the release budget at 956,416,876 bytes for 3,382 files.
+
+Both rigs repeated the same hand positions in the 1920 × 1080 browser test. The final production Jungle Cup trace matched the bank correction above. Across 120 interruptions, four falls still put the underside of the shirt more than 12 mm into the floor, down from eight contact warnings. The deepest was 44 mm on a second fall during recovery. All joints held and the test measured no such crossing during the next get-up.

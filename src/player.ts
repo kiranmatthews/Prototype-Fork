@@ -31506,8 +31506,13 @@ export class Player {
         if (Number.isFinite(floor)) gap = (y - floor) * support.normal.y;
       }
       let under = BAIL_LIMB_CLEARANCE - gap;
-      // (far under it, he is over a lower floor than the one the game has him on: a stair's tread behind him)
-      if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
+      if (!(under > 0)) continue;
+      // During a get-up the open fingers can hang farther below the wrist
+      // than the cutoff for a lower stair. Reject the lower tread by wrist
+      // depth and let the elbow fold enough to clear the whole glove.
+      const gloveReach = limb < 2 && !this.ragActive && this.bailRecoverT >= 0 && under > BAIL_LIMB_MOST
+        ? Math.max(0, end.getWorldPosition(BAIL_SWING_A).sub(BAIL_SWING_B).dot(support.normal)) : 0;
+      if (under > BAIL_LIMB_REACH + gloveReach) continue;
       // First it is turned about its own joint: a shoe stood on its toe is laid over, and a glove on its
       // fingertips. What is under the floor is the far end of it, half a metre from his ankle; the solver has a
       // foot a third of that long. (It used to be raised whole, as it lay: and the foot of a leg he was kneeling
@@ -31531,9 +31536,8 @@ export class Player {
           if (!(under > 0.002)) continue;
         }
       }
-      // (by a hand's breadth at the most: deeper than that it is a blow going through it for a step, and the arm is
-      // not thrown a foot up and back for one)
-      const rise = Math.min(under, BAIL_LIMB_MOST) / (sole ? 1 : support.normal.y);
+      // Keep the short correction on a falling limb during a hard impact.
+      const rise = Math.min(under, Math.max(BAIL_LIMB_MOST, gloveReach)) / (sole ? 1 : support.normal.y);
       // (it is raised as it lies. Left to turn with the limb that raises it, a shoe on its toe tipped as it came up:
       // it came up by more than it was under, and by less the step after.)
       end.getWorldQuaternion(BAIL_SWING_Q);
@@ -34086,7 +34090,10 @@ export class Player {
     if (this.bailStagger.active && !this.playerAnimationBridge.previewActive) this.poseBailStagger();
     if (recover > 0 && !this.playerAnimationBridge.previewActive) {
       const pose = this.bailGetUpPose, side = this.bailRecoverSide;
-      pose.sample(this.bailRecoverT / Math.max(.05, this.bailRecoverDuration), side, this.bailRecoveryMotion.sideRoll, this.bailResponse.recoveryFace);
+      // The articulated get-up owns its roll. The classic curve can still
+      // contain the last fall's direction until this recovery initializes it.
+      const roll = this.bailRecoveryMotionReady ? this.bailRecoveryMotion.sideRoll : 0;
+      pose.sample(this.bailRecoverT / Math.max(.05, this.bailRecoverDuration), side, roll, this.bailResponse.recoveryFace);
       // The pelvis continues the incoming roll while the chest curls and
       // twists independently. One foot gathers under the bent torso; the
       // trailing leg and free hand counterbalance instead of rising as a plank.
