@@ -19333,3 +19333,10 @@ Time: the request arrived at 07:11 UTC. `npm run check:side-pipe` first passed i
   - K took him back to the spawn. L took him through all twelve checkpoints, and he stood at each one with it banked.
   - He walked into the finish gate, and the course finished.
   - The only console warnings were the page's two unrecognized viewport keys and the headless GPU's ReadPixels stall.
+
+**Published** on 21 December. Main had moved on by nine commits: the conveyor's carry and board physics, the yard walls' footings lowered 6 cm against z-fighting, and the Caldera Vert revision. Only this log conflicted. On the merged tree:
+
+- `npm run check:side-pipe` passes again in 7 min 14 s, with the same measurements: 140.6 s side-on, 144.2 s forward, and off the board at x −62.1, 4.5 s after the spawn.
+- `npm run check:levels` and the focused checks above pass, as do main's own changed tests, `tools/test-wipeout-policy.mjs` and `tools/test-caldera-titan.mjs`.
+- `npm run build` and `npm run check:release` pass: 3,382 files, 954,499,260 of 1,000,000,000 bytes.
+- The browser pass gave the same results on the merged build (`build 12-21 00:56 UTC`), with no console errors.
