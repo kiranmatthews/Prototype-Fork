@@ -31,6 +31,7 @@ const TRANSITION_OWNER = 'vert / transition';
 const SKETCHY_OWNER = 'sketchy landing';
 // (Player's own state: any state but riding and the air is its owner by name)
 const GRIND_OWNER = 'grind';
+const LIP_OWNER = 'lip stall / release';
 const EJECT_OWNER = 'abandon ship';
 const MANUAL_OWNER = 'manual / release';
 const BALANCE_OWNER = 'surface balance';
@@ -262,12 +263,21 @@ export class PlayableSkateMotion {
   // These observations are private in the full game and intentionally exposed
   // only to this opt-in local study, as in jump-browser-review.ts.
   private readonly p: any;
+  private readonly lengthTips: {control:string; node:THREE.Object3D; axis:THREE.Vector3; rest:number}[] = [];
   private readonly boardMaterials: {material: THREE.Material; opacity: number; transparent: boolean; depthWrite: boolean}[] = [];
   private readonly clonedBoardMeshes = new WeakSet<THREE.Mesh>();
 
   constructor(player: Player, data: MotionData, private readonly options: {continuousTransitions?: boolean} = {}) {
     this.p = player;
     const rig = player.enterAnimationPreview();
+    for (const policy of rig.deformations) {
+      const axis = new THREE.Vector3().fromArray(policy.lengthAxis).normalize();
+      for (const id of policy.downstreamJointIds) {
+        const joint = rig.jointsById.get(id)!;
+        const rest = new THREE.Vector3().fromArray(joint.rest.position).dot(axis);
+        if (Math.abs(rest) > 1e-6) this.lengthTips.push({control:policy.controlId,node:joint.node,axis,rest});
+      }
+    }
     player.applyAnimationDeformations({});
     player.syncCharacterAppearance({upperArmRestAngleWeight:0});
     const leg = rig.jointsById.get('kneeLeft')!.node.position.length() + rig.jointsById.get('ankleLeft')!.node.position.length();
@@ -421,13 +431,16 @@ export class PlayableSkateMotion {
     if(p.grabPhase!=='none'||p.grabPose>.001||p.specialGrab)return GRAB_OWNER;
     // (a rig whose hips and deck cannot be carried round has no way across to its other stance: its spun air is the controller's, as it was)
     if(!this.carried.length&&!p.grounded&&Math.abs(p.grabSpinAngle)>.0001)return 'air spin';
-    if(p.manualing||Math.abs(p.manualPitch)>.001)return MANUAL_OWNER;
+    // Stall balance shares the manual pitch channel. Neither that lean
+    // nor the Axle Stall's residual yaw should delay the airborne blend.
+    const lipAir=p.freeSkate&&p.state==='air'&&p.lipCoolT>0;
+    if(p.manualing||p.lipStallT<=0&&!lipAir&&Math.abs(p.manualPitch)>.001)return MANUAL_OWNER;
     if(p.revertPoseT>0)return 'revert';
     if(p.wallriding||p.wallridePose>.001)return WALLRIDE_OWNER;
     if(p.wallPlantOwnsRide)return WALLPLANT_OWNER;
     if(p.dropInOwnsRide)return DROP_IN_OWNER;
     if(p.railVaultOwnsRide)return RAIL_VAULT_OWNER;
-    if(p.lipStallT>0||Math.abs(p.lipYawPose)>.001)return 'lip stall / release';
+    if(p.lipStallT>0||!lipAir&&Math.abs(p.lipYawPose)>.001)return LIP_OWNER;
     if(p.vertAir||p.pipeHang||p.freeSkate&&p.grounded&&p.onTransition)return TRANSITION_OWNER;
     const crate = this.retarget.board.userData.cratePose;
     if (p.freeSkate && crate) return CRATE_OWNER + crate.kind;
@@ -555,11 +568,25 @@ export class PlayableSkateMotion {
       n.scale.lerp(from[i].s, 1-weight);
     });
   }
-  private blendTransition(dt: number): void {
+  /** A transition moves the joint ends, including the outgoing velocity.
+   * Give each visible shaft that same length. Leaving the incoming stretch
+   * in place opens a gap at the knee or wrist until the blend finishes. */
+  private fitBlendLengths(applyDeformations: PlayerAnimationOverlayContext['applyDeformations']): void {
+    const lengths = {...this.p.playerAnimationBridge.currentDeformations};
+    for (const {control,node,axis,rest} of this.lengthTips) lengths[control] = node.position.dot(axis) / rest;
+    // Remove the old deformation before returning the ends to neutral. The
+    // reapplication below retains transverse offsets and the blended pose.
+    applyDeformations({});
+    for (const {node,axis,rest} of this.lengthTips) node.position.addScaledVector(axis,rest-node.position.dot(axis));
+    applyDeformations(lengths);
+  }
+  private blendTransition(dt: number, applyDeformations: PlayerAnimationOverlayContext['applyDeformations']): void {
     if (!this.fromPose || this.fade>=1) return;
     this.transitionAge+=dt;
     if (!this.options.continuousTransitions || !this.fromPreviousPose) {
-      this.blend(this.fromPose,smooth(this.fade)); return;
+      this.blend(this.fromPose,smooth(this.fade));
+      this.fitBlendLengths(applyDeformations);
+      return;
     }
     // Continue the outgoing velocity briefly instead of holding a still pose.
     // Its travel decays to a finite limit as the new clip takes over. Source
@@ -581,6 +608,7 @@ export class PlayableSkateMotion {
       n.quaternion.slerp(q,1-weight);
       n.scale.lerp(from.s.clone().addScaledVector(from.s.clone().sub(previous.s),travel).max(new THREE.Vector3(.001,.001,.001)),1-weight);
     });
+    this.fitBlendLengths(applyDeformations);
   }
   /** Turn what the root holds, his hips and the deck, about the root's up, in a stored pose. */
   private carry(pose: Pose, about: THREE.Quaternion): void {
@@ -612,6 +640,11 @@ export class PlayableSkateMotion {
   /** A deck flip turns the deck out from under his feet. The Backflip turns him over with his deck
    * under them: that deck is ridden all the way round, as a grabbed one is. */
   private get deckFlipped(): boolean {return this.p.flipT>0&&!this.p.specialFlip;}
+  private get sweepsPastKnee(): boolean {
+    const p=this.p;
+    return this.nativeOwner===GRAB_OWNER&&!p.specialGrab&&!p.specialFlip&&!p.vertAir&&
+      (p.grabKind==='method'||p.grabKind==='japan');
+  }
   /** A trick in a board air is come to out of the pose the library had him in. The library writes his
    * root along his heading and puts the side-on turn of his stance in his hips; the controller turns
    * the root itself a quarter round. So the pose he is leaving is written the controller's way round
@@ -627,8 +660,12 @@ export class PlayableSkateMotion {
     const flipped=this.deckFlipped;
     this.trickHandover={arrived,root:this.body.quaternion.clone(),deck:!flipped,feet:null};
     this.drawRerooted();
-    // (a flipped deck is the controller's at once, under its own mount: that is not drawn part-way either)
-    if(flipped)p.holdRenderRewrite?.([this.boardMount]);
+    // The rider is reoriented in one step. Draw the flick or sweep from
+    // the previous deck in that frame so it starts under the outgoing soles.
+    if((flipped||this.sweepsPastKnee)&&this.carried.length){
+      const board=leaving[this.carried[1][1]];
+      p.blendBoardFrom(board.p,board.q,board.s);
+    }
   }
   /** One step of a trick's hand-over: the controller's pose, as it stands on the rig, `arrived` of the
    * way from the pose he is leaving.
@@ -669,6 +706,7 @@ export class PlayableSkateMotion {
     // the torso put the soles through the deck as it turned edge-on. Keep
     // the displayed foot targets, including the Impossible's wrap.
     const special=!!p.specialFlip || !!p.specialGrab;
+    const sweep=this.sweepsPastKnee;
     if(flick||special)p.syncCharacterAppearance({upperArmRestAngleWeight:0});
     const feet=trick.deck||flick?this.captureFootContacts():null;
     if(flick||special)p.clearCharacterAppearance();
@@ -691,6 +729,21 @@ export class PlayableSkateMotion {
       new THREE.Matrix4().copy(mount.matrixWorld).invert().multiply(deck).decompose(board.position,board.quaternion,board.scale);
     }
     applyDeformations(Object.fromEntries(lengths.map(([id,length])=>[id,THREE.MathUtils.lerp(1,length,arrived)])));
+    // The steep end-over-end tricks tip the nose up before the outgoing
+    // crouch has opened. Lift the hips through the flick, then fit the legs
+    // to the original foot targets so neither foot leaves its wrap.
+    if(flick&&(p.flipKind==='imposs'||p.flipKind==='hardflip')){
+      const height=p.flipKind==='imposs'?.22:.24;
+      const t=Math.min(1,this.handoverAge/.19);
+      this.rider.position.y+=height*Math.sin(Math.PI*t)**2/this.body.scale.y;
+    }else if(sweep){
+      // Sweep the deck around the thigh as the knees fold in. Finish the
+      // arc exactly at the grip, even when the grab is started late.
+      const t=THREE.MathUtils.clamp((this.handoverAge/this.handoverSeconds-.31)/.69,0,1);
+      const target=board.getWorldPosition(new THREE.Vector3());
+      const normal=new THREE.Vector3().setFromMatrixColumn(board.matrixWorld,1).normalize();
+      board.position.copy(mount.worldToLocal(target.addScaledVector(normal,-.115*Math.sin(Math.PI*t)**2)));
+    }
     if(feet&&flick){
       p.syncCharacterAppearance({upperArmRestAngleWeight:0});
       this.fitBlendedFeet(feet);
@@ -701,7 +754,9 @@ export class PlayableSkateMotion {
       const crate = this.nativeOwner?.startsWith(CRATE_OWNER);
       const fitSoles = this.nativeOwner === WALLRIDE_OWNER || this.nativeOwner === GRAB_OWNER && !!p.vertAir || special || !!crate;
       if (fitSoles) p.syncCharacterAppearance({upperArmRestAngleWeight:0});
-      this.fitBlendedFeet(trick.feet, feet, arrived, fitSoles);
+      // On a flat-ground grab the contacts are in the original ankle
+      // frame. Check the rotating sole in that frame before scaling it.
+      this.fitBlendedFeet(trick.feet, feet, arrived, fitSoles || sweep);
       // A spring changes the length of the legs under the blend. Close the
       // residual gap at the visible sole, including a jump off another pop.
       if (crate && !p.grounded) fitAirFeet(this.retarget, 1, 0);
@@ -1109,6 +1164,7 @@ export class PlayableSkateMotion {
           }
         }
       }
+      if(this.handover)this.fitBlendLengths(applyDeformations);
       this.lastPose=this.capture();p.syncCharacterAppearance();
       this.poseYaw=null;this.across=0;
       this.iceBlend=0;
@@ -1258,11 +1314,17 @@ export class PlayableSkateMotion {
       for(const pose of new Set([this.fromPose,this.fromPreviousPose]))if(pose)this.turnRoot(pose,turned);
       this.drawRerooted();
     }
+    if(previousOwner===LIP_OWNER&&p.lipCoolT>0&&this.phase==='air'&&this.fromPose&&this.body.parent){
+      // Drop-in physics repositions the rider inside the pipe on release.
+      // Keep the last two displayed poses on the coping in world space.
+      const shift=p.prevPos.clone().sub(p.pos).applyQuaternion(this.body.parent.quaternion.clone().invert());
+      for(const pose of new Set([this.fromPose,this.fromPreviousPose]))if(pose)pose[0].p.add(shift);
+    }
     if(!mounted)this.previousFootSpeed=p.walkVelocity.length();
     if (this.phase === 'foot') {
       this.opacity(1);
       if(nativeLengths)applyDeformations(nativeLengths);
-      this.blendTransition(dt);
+      this.blendTransition(dt,applyDeformations);
       this.prepareMount(dt,applyDeformations);
       this.lastPose = this.capture();
       this.poseYaw=null;this.across=0;
@@ -1379,7 +1441,7 @@ export class PlayableSkateMotion {
     const mountBoard=this.phase==='mount'?this.retarget.board.matrixWorld.clone():null;
     const mountHips=mountBoard?this.retarget.rig.jointsById.get('hips')!.node.getWorldPosition(new THREE.Vector3()):null;
     if (loopEntry || startStanding) {this.fromPose = this.fromPreviousPose = null; this.fade = 1;}
-    this.blendTransition(dt);
+    this.blendTransition(dt,applyDeformations);
     // Body anticipation blends into the hop; the released board follows its
     // source path continuously instead of blending back through a carried pose.
     if(mountBoard&&mountHips){

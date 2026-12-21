@@ -92,10 +92,17 @@ export class RenderInterpolator {
   private presentationApplied = false;
   /** Captured world matrices no fixed step has run past yet. */
   private fixedMatricesPending = false;
-  private readonly held = new Set<THREE.Object3D>();
+  // A null origin holds the new transform. A supplied origin is the
+  // previous pose expressed in the object's new parent frame.
+  private readonly rewrites = new Map<THREE.Object3D, Pick<THREE.Object3D, 'position' | 'quaternion' | 'scale'> | null>();
 
   get hasPose(): boolean {
     return this.ready;
+  }
+
+  /** Only moving tracks get their local transforms restored after draw. */
+  isInterpolating(object: THREE.Object3D): boolean {
+    return this.presentationApplied && this.tracks.get(object)?.active === true;
   }
 
   /** Rebase a periodic world without blending the player through a full cell.
@@ -133,7 +140,12 @@ export class RenderInterpolator {
    * named objects where that step has them, and they are drawn from there.
    */
   hold(objects: Iterable<THREE.Object3D>): void {
-    for (const object of objects) this.held.add(object);
+    for (const object of objects) this.rewrites.set(object, null);
+  }
+
+  /** Continue the motion of a prop even when its parent has to be held. */
+  blendFrom(object: THREE.Object3D, position: THREE.Vector3, quaternion: THREE.Quaternion, scale: THREE.Vector3): void {
+    this.rewrites.set(object, {position, quaternion, scale});
   }
 
   /** Discard history at a semantic teleport/pause boundary. */
@@ -143,7 +155,7 @@ export class RenderInterpolator {
     this.restore();
     this.tracks.clear();
     this.seen.clear();
-    this.held.clear();
+    this.rewrites.clear();
     this.snapPending = true;
     this.ready = false;
     this.fixedMatricesPending = false;
@@ -247,7 +259,8 @@ export class RenderInterpolator {
       // hide/show edge so a reused pooled object cannot reappear at the stale
       // place it occupied before it was hidden. An object held for this step
       // (see hold) has no motion to draw across it either.
-      if (track.visible !== object.visible || this.held.has(object)) {
+      const origin = this.rewrites.get(object);
+      if (track.visible !== object.visible || origin === null) {
         track.previousPosition.copy(object.position);
         track.currentPosition.copy(object.position);
         track.previousQuaternion.copy(object.quaternion);
@@ -259,9 +272,9 @@ export class RenderInterpolator {
         track.active = false;
         continue;
       }
-      track.previousPosition.copy(track.currentPosition);
-      track.previousQuaternion.copy(track.currentQuaternion);
-      track.previousScale.copy(track.currentScale);
+      track.previousPosition.copy(origin?.position ?? track.currentPosition);
+      track.previousQuaternion.copy(origin?.quaternion ?? track.currentQuaternion);
+      track.previousScale.copy(origin?.scale ?? track.currentScale);
       track.currentPosition.copy(object.position);
       track.currentQuaternion.copy(object.quaternion);
       track.currentScale.copy(object.scale);
@@ -304,7 +317,7 @@ export class RenderInterpolator {
     }
     for (const track of this.tracks.values()) holdFixedMatrices(track);
     this.fixedMatricesPending = true;
-    this.held.clear();
+    this.rewrites.clear();
     this.snapPending = false;
     this.ready = true;
   }

@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
+import {GAMEPLAY_BANK,readBank} from './skate-gameplay-motion.mjs';
 
-const data=JSON.parse(await readFile(process.argv[2] || '.skate-reference-data/motion.json','utf8'));
+const data=process.argv[2]?JSON.parse(await readFile(process.argv[2],'utf8')):await readBank(GAMEPLAY_BANK);
 await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
   const {PlayableSkateMotion}=await server.ssrLoadModule('/src/skateReferenceLab/playableMotion.ts');
   const {boardGroundClearance}=await server.ssrLoadModule('/src/skateReferenceLab/boardGrounding.ts');
@@ -113,7 +114,9 @@ await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
   const visits=new Set();
   let groundedEquipmentFrames=0;
   for(let f=0;f<900;f++){
-    const time=f/60,held=time>.4&&time<3.5 || time>11&&time<13;
+    // One long charge and one shorter one. The long charge leaves the
+    // rider cruising above the 19 m/s threshold for a foot push.
+    const time=f/60,held=time>.4&&time<3.5 || time>11&&time<12.2;
     const input=makeInput({moveY:time<4.8 || time>10?1:0,jumpHeld:held,jumpPressed:held&&!jump,jumpReleased:!held&&jump,grabHeld:time>4.8&&time<8.4});jump=held;
     for(const rider of [p,control]){rider.rawInput=input;rider.step(1/60,input,level);}
     level.update(1/60);frames++;

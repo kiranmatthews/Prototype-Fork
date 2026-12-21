@@ -221,7 +221,8 @@ export function sampleImpossible(progress:number) {
   return {turn,angle,wrap,raised,rearLift,frontLift:rearLift+.60*free,frontOut:.38*free,
     rearBack:-.18*raised,rearSide:.09*wave*wrap,rearToe:.95*wave*wrap,
     rearYaw:.14*wave*wrap,rearRoll:.16*wave*wrap,
-    slide:(.50*wave-.125*(1-Math.cos(angle)))*wrap,
+    // Slide the trailing shoe onto the kick before the knee passes it.
+    slide:(.50*wave-.175*(1-Math.cos(angle)))*wrap,
     edge:Math.sin(Math.PI*turn)**2*wrap,
     arms:smooth(t/.16)*(1-smooth((t-.80)/.20)),
     armSweep:smooth((t-.58)/.32),counter:.10*Math.sin(2*angle)*wrap,

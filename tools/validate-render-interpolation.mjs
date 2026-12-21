@@ -149,6 +149,27 @@ try {
   near(Math.atan2(facing().x, facing().z), 0.1, 1e-6, "motion after a held rewrite");
   rewrite.restore();
 
+  // A prop can keep moving across a change of parent coordinates. Its
+  // supplied origin is valid for one frame and the draw is reversible.
+  flipped.quaternion.identity();
+  carried.position.x = 3;
+  carried.quaternion.identity();
+  rewrite.hold([flipped, carried]);
+  rewrite.blendFrom(carried, new THREE.Vector3(-1, 0, 0), new THREE.Quaternion(), carried.scale);
+  rewrite.capture([flipped, carried]);
+  rewrite.apply(.25);
+  assert.equal(rewrite.isInterpolating(flipped), false);
+  assert.equal(rewrite.isInterpolating(carried), true);
+  near(carried.position.x, 0, 1e-6, "rebased prop");
+  carried.position.x += .02;
+  rewrite.restore();
+  near(carried.position.x, 3, 1e-6, "prop after draw");
+  carried.position.x = 4;
+  rewrite.capture([flipped, carried]);
+  rewrite.apply(.5);
+  near(carried.position.x, 3.5, 1e-6, "prop following a rebase");
+  rewrite.restore();
+
   // Semantic snap restores an installed presentation pose before discarding
   // history, then the next capture seeds both endpoints at the destination.
   root.position.x = 4;

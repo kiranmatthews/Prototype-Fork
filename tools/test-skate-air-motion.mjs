@@ -20,13 +20,17 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
   const control = new Player(scene);
   const dt = CONST.fixedStep, settings = skateboardSettings.value, scale = settings.overallScale;
   const point = new THREE.Vector3();
-  const shoes = ['left','right'].flatMap(side=>['sole','shoe','shoe-foxing'].map(part=>
+  const shoes = ['left','right'].flatMap(side=>['sole','shoe','shoe-foxing','shoe-tongue'].map(part=>
     p.riderG.getObjectByName(`${part}-${side}`)));
+  const wrapParts=[...shoes];
+  for(const side of ['left','right'])p.riderG.getObjectByName(`stretch-bone-lower-leg-${side}`).traverse(mesh=>{
+    if(mesh.isMesh)wrapParts.push(mesh);
+  });
   // The board can be upside down. Test the two faces of the moving
   // deck against the shoe that is actually drawn, after the handover.
   function checkFlipClearance(label) {
     const inverse=p.boardG.matrixWorld.clone().invert();
-    for(const mesh of shoes) {
+    for(const mesh of p.flipKind==='imposs'&&p.flipT>0?wrapParts:shoes) {
       const vertices=mesh.geometry.attributes.position;
       const toDeck=inverse.clone().multiply(mesh.matrixWorld);
       for(let i=0;i<vertices.count;i++) {
@@ -53,6 +57,11 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
     return gap;
   };
   const joint = id => p.animationRig.jointsById.get(id).node;
+  const {directStretchableBones}=await server.ssrLoadModule('/src/character/stretchableBone.ts');
+  const tips=p.animationRig.deformations.flatMap(policy=>
+    directStretchableBones(joint(policy.jointId)).map(bone=>[bone.distalSocket,joint(policy.downstreamJointIds[0])]));
+  assert.ok(tips.length>=8,'both arm and leg segments must be checked');
+  const tipPosition=new THREE.Vector3(),jointPosition=new THREE.Vector3();
   const sample = () => {
     p.group.updateMatrixWorld(true);
     const upright = p.rootSurfaceAlignment.clone().invert();
@@ -63,10 +72,11 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
     return {head, left, right, local, height:hips.y-at(p.boardG).y, nose,
       gaps:p.proceduralFootwear.map(clearance), phase:motion.phase, owner:motion.diagnostics.nativeOwner, vy:p.vVel};
   };
-  let ticks = 0;
+  let ticks = 0, subframes = 0;
   function fly(stance, pop, {drop=0, grab=false, hold=35, spin=false, recharge=false, trick=[]}={}) {
     // Specials need a full meter and one directional tap before the button.
     const [x,y,kind,tap]=trick, twist=kind==='tornado', button=tap?10:8;
+    const tweak=kind==='method'||kind==='japan';
     motion.setActive(false);
     for (const rider of [p,control]) {
       rider.competitionMode=false;
@@ -86,14 +96,23 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
         spinHeld:start&&!twist, spinPressed:start&&!twist, moveY:start?y:0,
         moveX:start?x:tap&&f===8?tap:spin && f>0 && Math.abs(p.grabSpinAngle)<Math.PI-.02 && landed<0 ? 1 : 0,
         grabPressed:twist?start:grab&&f===pop+6, grabHeld:twist?f>=10&&f<66:grab&&f>=pop+6&&f<pop+17});
+      if(tweak){
+        input.spinPressed=input.spinHeld=false;
+        input.grabPressed=start;input.grabHeld=f>=button&&f<button+18;
+      }
       held=jump;
       for (const rider of [p,control]) {
+        rider.beginFixedStep();
         if(f===1 && drop){rider.pos.y+=drop; rider.prevPos.y+=drop;}
         rider.rawInput=input;
         rider.step(dt,input,level);
         rider.commitRenderStep(level);
       }
       level.update(dt); ticks++;
+      for(const [tip,end] of tips){
+        const gap=tip.getWorldPosition(tipPosition).distanceTo(end.getWorldPosition(jointPosition));
+        assert.ok(gap<.002,`${motion.phase} ${kind??'ollie'} frame ${f}: ${end.name} detached by ${gap} m`);
+      }
       assert.ok(p.pos.distanceTo(control.pos)<1e-9, 'animation moved player');
       for (const key of ['state','grounded','freeSkate','speed','vVel','stance']) assert.equal(p[key],control[key],key);
       if(f<0)continue;
@@ -102,9 +121,20 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
       frames.push(sample());
       if(start){
         if(tap)assert.ok(twist?p.specialGrab:p.specialFlip,kind);
+        else if(tweak)assert.equal(p.grabKind,kind);
         else assert.equal(p.flipKind,kind);
       }
-      if(kind&&(p.flipT>0||p.grabPose>0))checkFlipClearance(`${kind} stance ${stance} frame ${f}`);
+      if(kind&&(p.flipT>0||p.grabPose>0)){
+        const label=`${kind} stance ${stance} frame ${f}`;
+        checkFlipClearance(label);
+        const fixed=p.boardG.position.clone();
+        if(!tap)for(const alpha of [.25,.5,.75]){
+          p.applyRenderInterpolation(alpha);p.group.updateMatrixWorld(true);
+          checkFlipClearance(`${label} +${alpha}`);subframes++;
+          p.restoreRenderPose();
+          assert.ok(p.boardG.position.equals(fixed),`${label}: drawing changed the fixed board`);
+        }
+      }
       if(landed>=0 && f>=landed+22)break;
     }
     assert.ok(landed>0 && !p.isBailing && p.freeSkate, 'did not land riding');
@@ -156,11 +186,12 @@ await withSkateRuntime(async ({server, scene, player:p, Player, level, CONST, TH
       assert.ok(spinning.slice(1).every((f,i)=>f.nose.angleTo(spinning[i].nose)<.31),'jerk in a spinning double');
       for(const trick of [[-1,0,'kick'],[1,0,'heel'],[0,-1,'shove'],[0,1,'imposs'],
         [-1,-1,'varial'],[1,-1,'varial-heel'],[-1,1,'hardflip'],[1,1,'inward-heel'],
-        [1,0,'backflip',-1],[0,-1,'tornado',1]]) {
+        [-1,1,'method'],[1,-1,'japan'],[1,0,'backflip',-1],[0,-1,'tornado',1]]) {
         fly(stance,Infinity,{drop:trick[3]?20:0,trick});
       }
     }
-    console.log(`PASS ${ticks} ticks in both stances. Ollies, doubles, drops, recharge, grab, spin, all eight flips and both air specials, with unchanged travel.`);
+    assert.ok(subframes>1000);
+    console.log(`PASS ${ticks} ticks and ${subframes} intermediate poses in both stances. Ollies, doubles, drops, recharge, grabs, spin, all eight flips and both air specials, with unchanged travel.`);
   } finally {
     motion.dispose(); runtime.dispose();
   }

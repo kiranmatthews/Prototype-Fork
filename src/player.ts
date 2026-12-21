@@ -5289,6 +5289,10 @@ export class Player {
     this.renderInterpolator.hold(objects);
   }
 
+  blendBoardFrom(position: THREE.Vector3, rotation: THREE.Quaternion, scale: THREE.Vector3): void {
+    if (this.boardG) this.renderInterpolator.blendFrom(this.boardG, position, rotation, scale);
+  }
+
   /** Freeze both endpoints at current without introducing resume latency. */
   collapseRenderInterpolation(): void {
     this.previousSpineMirrorWeight = this.spineMirrorWeight;
@@ -5636,6 +5640,14 @@ export class Player {
     // The body a wall plant's push holds back is only drawn there: the camera keeps to the real one.
     if (posed) this.renderPosition.sub(_renderDelta.lerpVectors(this.wallPlantHoldBackBefore,this.wallPlantHoldBackDrawn,alpha));
     this.clothWind?.present(alpha);
+    if (this.freeSkate && !this.grounded && alpha > 0 && alpha < 1 && this.boardG) {
+      const flick = this.flipT > 0 && !this.specialFlip &&
+        (this.flipKind === 'imposs' || this.flipDuration - this.flipT <= 2 * CONST.fixedStep + 1e-6);
+      const sweep = (this.grabPhase === 'enter' || this.grabPhase === 'exit') &&
+        (this.grabKind === 'method' || this.grabKind === 'japan');
+      if ((flick || sweep) && this.renderInterpolator.isInterpolating(this.boardG))
+        this.skateAnimation?.fitDrawnDeck(this.stance);
+    }
   }
 
   /**

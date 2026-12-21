@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { solveTwoBoneIk } from './animation/ik';
 import { GRAB_CONTACTS, GRIND_CONTACTS, LIP_CONTACTS, skateContactBounce, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, tornadoTuck, type DeckTrickKind, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
 import { DEFAULT_SKATEBOARD_SETTINGS, type SkateboardSettingsValue } from './skateboard/settings';
-import { evaluateSkateboardSurfaceHeight } from './skateboard/model';
+import { evaluateSkateboardHalfWidth, evaluateSkateboardSurfaceHeight } from './skateboard/model';
 import { groundSpinArm, type GroundSpinMotion } from './skateGroundSpin';
 import type { CharacterInteractionBounds } from './character/interactionBounds';
 import type { Rail } from './rails';
@@ -319,6 +319,28 @@ export class SkateAnimation {
     this.board.parent!.worldToLocal(this.board.position);
     this.worldRotation(this.board, this.boardQ);
     this.board.updateWorldMatrix(true, true);
+  }
+
+  /** The chord between two fixed deck positions can cut through a turning
+   * shoe. Project the displayed deck back onto its moving support plane.
+   * This only touches the interpolated transform, never the fixed pose. */
+  fitDrawnDeck(stance: number): void {
+    if (!this.feet) return;
+    const board = this.board, wrap = board.userData.skateImpossible;
+    const settings = board.userData.settings ?? DEFAULT_SKATEBOARD_SETTINGS;
+    board.updateWorldMatrix(true, false);
+    let lift = 0;
+    for (const [i, side] of ['right', 'left'].entries()) {
+      // Only the trailing shoe wraps. The leading foot can be on the
+      // other side of the deck between release and catch.
+      if (wrap && wrap.turn > .02 && wrap.turn < .98 && i === (stance > 0 ? 0 : 1)) continue;
+      const ankle = this.feet[i].end;
+      for (const part of ['sole', 'shoe', 'shoe-foxing', 'shoe-tongue']) {
+        const mesh = ankle.getObjectByName(`${part}-${side}`) as THREE.Mesh | undefined;
+        if (mesh) lift = Math.max(lift, skateShoeLift(mesh, board.matrixWorld, settings, .001));
+      }
+    }
+    if (lift > 0) board.translateY(-lift * board.scale.y);
   }
 
   /** Put a limb's socket on `target` with its end joint turned to `rotation`:
@@ -1655,8 +1677,13 @@ export class SkateAnimation {
         const toeLimit=Math.max(...samples.map(point=>point.dot(axis)))-.045;
         const advance=Math.max(0,Math.min(.23*inverted,(toeLimit-pivotWorld.dot(axis))/Math.max(.1,toeTangent.dot(axis))));
         pivotWorld.addScaledVector(toeTangent,advance);
-        const x=-s.deckHalfWidth*scale*.98*p.stance*parity*impossible.edge;
-        const z=clamp((-footSpan+impossible.slide)*parity,-s.deckTailLength*scale*.86,s.deckNoseLength*scale*.86);
+        // Let the wrap reach the kick while inverted. A pivot stuck partway
+        // along the deck swung the end through the bent knee. Follow the
+        // taper of the physical end under the shoe, including after a shove.
+        const reach=.86+.10*impossible.edge;
+        const z=clamp((-footSpan+impossible.slide)*parity,-s.deckTailLength*scale*reach,s.deckNoseLength*scale*reach);
+        const width=evaluateSkateboardHalfWidth(s,2*z/(scale*(s.deckTailLength+s.deckNoseLength)));
+        const x=-width*scale*.98*p.stance*parity*impossible.edge;
         const pivot=new THREE.Vector3(x,surface(x,z),z);
         this.boardP.copy(pivotWorld).sub(pivot.clone().applyQuaternion(this.boardQ));this.putBoard();
         const inverse=new THREE.Matrix4().copy(this.board.matrixWorld).invert();let closest=Infinity;

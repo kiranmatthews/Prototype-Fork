@@ -3,8 +3,9 @@ import fs from 'node:fs/promises';
 import cp from 'node:child_process';
 import assert from 'node:assert/strict';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
+import {GAMEPLAY_BANK,readBank} from './skate-gameplay-motion.mjs';
 
-await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
+await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
   const level=new Level(new THREE.Scene(),{id:'skate-review-capture',name:'Skate review capture',data:{v:1,name:'Skate review capture',spawn:[0,.02,0],killY:-30,
     components:[{t:'platform',p:[0,-.5,0],s:[1000,1,1000]},{t:'gate',p:[0,0,-450]}]}});
   const lipLevel=new Level(new THREE.Scene(),{id:'skate-review-pipe',name:'Skate review pipe',data:{v:1,name:'Skate review pipe',spawn:[0,.02,2.8],killY:-30,
@@ -29,7 +30,12 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
   const {Rail}=await server.ssrLoadModule('/src/rails.ts');
   const base=a.RigBinding.fromSculptRuntime(p.animationRig.root).definition;
   const rig=withSkatePresentationRig(base),binding=a.RigBinding.fromDefinition(p.animationRig.root,rig);
-  const runtime=createCharacterAnimationRuntime(p,a.createPlayerStarterAnimationSuite(base));
+  // Player.step supplies the events. The final gameplay layer supplies the
+  // visible ride, airborne tuck and handovers into and out of each trick.
+  const {GameplayAnimationPresentation,gameplayAnimationDocument}=await server.ssrLoadModule('/src/gameplayAnimationScheme.ts');
+  const assets={jak:await readBank('public/motion-study/jak/motion.json.gz'),skate:await readBank(GAMEPLAY_BANK),ink:new THREE.Texture()};
+  const runtime=createCharacterAnimationRuntime(p,gameplayAnimationDocument(a.createPlayerStarterAnimationSuite(base),base,assets.jak));
+  const presentation=new GameplayAnimationPresentation(p,scene,assets);
   const rail=new Rail([new THREE.Vector3(0,.8,4),new THREE.Vector3(0,.8,-4)],false);
   const runRail=new Rail([new THREE.Vector3(0,.8,70),new THREE.Vector3(0,.8,-70)],false);
   level.grindRails.push(runRail);level.rails.push(runRail);
@@ -40,11 +46,12 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       const previous=previousClips.get(entry.clipId);assert.ok(previous,`Missing preserved capture: ${entry.name}`);
       clips.push({...previous,metadata:{...previous.metadata,skateReviewRevision:SKATE_REVIEW_REVISION}});continue;
     }
+    presentation.skate.setActive(false);
     p.respawn(level,true,true,{position:new THREE.Vector3(),heading:new THREE.Vector3(0,0,-1)});runtime.restart();
     p.freeSkate=p.airFromSkate=true;p.skateMountT=-1;p.sidePose=p.deckPose=1;
     p.alignPose=p.slopePose=p.slopeRoll=0;p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);p.visualYaw=0;
     const [category,id]=entry.id.split(':');
-    const denseCapture=['imposs','varial','varial-heel','hardflip','inward-heel'].includes(id);
+    const denseCapture=category==='flip';
     const tickFps=denseCapture?240:60,dt=1/tickFps,substeps=tickFps/60;
     let previousCommand=null;
     const nativeGrind=category==='grind'||id==='darkslide';
@@ -117,14 +124,14 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
           for(const key of Object.keys(command))if(/Pressed$|Released$/.test(key))command[key]=false;
         }
         if((pipeStudy||flatJump)&&landedAt!==null&&time>landedAt+.25){p.runTime+=dt;p.syncVisual(makeInput(),dt);}
-        else p.step(dt,command,arena);
+        else {p.rawInput=command;p.step(dt,command,arena);}
         if(nativeLip&&p.lipStallT>0&&lipEnteredAt===null){lipEnteredAt=time;assert.equal(p.lipStyle,id,'wrong lip-stall entry');}
         if(nativeLip&&lipExitSent&&p.grounded&&p.lipStallT<=0&&landedAt===null)landedAt=time;
         if((flatJump||vertSpecial)&&airFrames>0&&p.grounded&&landedAt===null)landedAt=time;
         stateTrace.push({time,state:p.state,lip:p.lipStallT>0,wall:p.wallriding,manual:p.manualing,grounded:p.grounded,y:p.pos.y,
           ...(nativeGrind?{x:p.pos.x,railLateral:p.grindAirLat}:{}),
           ...(nativeRevert?{stance:p.stance,reverting:p.revertPoseT>0}:{}),
-          ...(nativeOllie?{ollie:p.boardOllieAir,velocity:p.vVel}:{}),
+          ...(nativeOllie?{ollie:p.boardOllieAir,velocity:p.vVel,source:presentation.skate.sourceName}:{}),
           ...(nativeTwist?{twist:p.specialGrab?.id===id,completed:p.specialGrabLanding,rotation:p.grabSpinAngle-p.specialGrabStartAngle,stance:p.stance,grabWeight:p.grabPose}:{}),
           ...(nativeBackflip?{backflip:!!p.specialFlip}:{}),
           ...(nativeFootFlip?{flipping:p.flipT>0}:{}),
@@ -170,6 +177,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       if(native){p.state='ride';p.grounded=true;p.grindRail=null;p.grindStyle='normal';p.specialGrind=null;p.manualing=0;p.lipStallT=0;p.wallriding=false;p.pos.set(0,0,0);p.prevPos.copy(p.pos);}
       p.syncVisual(makeInput(),dt);
     }
+    presentation.skate.setActive(native);
     for(let i=0;i<90;i++)pose(-1);
     if(nativeGrind){
       p.state='air';p.grounded=false;p.grindRail=null;p.regrindCd=0;
@@ -204,7 +212,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
       p.playerAnimationBridge.restoreDeformationStates(true);
       const captured=binding.capturePose();captured.scalars=scalars;
       // Round-trip the exact same bone/deformation data used by the Studio.
-      binding.applyPose(captured,{resetUnspecified:true});p.playerAnimationBridge.applyDeformations(scalars);p.syncCharacterAppearance();
+      binding.applyPose(captured,{resetUnspecified:true});p.playerAnimationBridge.applyDeformations(scalars);p.syncCharacterAppearance({upperArmRestAngleWeight:0});
       let i=0;for(const node of binding.joints.values())maxRoundtrip=Math.max(maxRoundtrip,node.getWorldPosition(new THREE.Vector3()).distanceTo(live[i++]));
       // Keep the real entry/swing/drop orientation, while centering travel
       // along the long rail so it stays reviewable in a small card.
@@ -243,6 +251,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
           Math.abs(complete.rotation-complete.stance*5*Math.PI)<1e-6,'Tornado Twist must grab, complete the 900 and land');
       }
       clip.metadata.transitionCapture='native Player.step inputs';
+      clip.metadata.presentation='GameplayAnimationPresentation';
       clip.metadata.transitionEvidence=stateTrace.filter((s,i)=>nativeOllie||nativeTwist||nativeGrab||i===0||s.state!==stateTrace[i-1].state||s.lip!==stateTrace[i-1].lip||s.wall!==stateTrace[i-1].wall||s.manual!==stateTrace[i-1].manual||s.stance!==stateTrace[i-1].stance||s.reverting!==stateTrace[i-1].reverting||s.backflip!==stateTrace[i-1].backflip||s.flipping!==stateTrace[i-1].flipping);
       clip.metadata.reviewRailHeight=pipeStudy?3.05:.8;
       if(pipeStudy){clip.metadata.reviewPipe=true;clip.metadata.captureFps=60;}
@@ -284,7 +293,7 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
     clip=withCharacterElasticity(clip,rig);clips.push(clip);
     console.log(`${entry.number} ${entry.name}: ${clip.tracks.length} tracks`);
   }
-  runtime.dispose();
+  presentation.dispose();assets.ink.dispose();runtime.dispose();
   level.dispose();
   lipLevel.dispose();wallLevel.dispose();
   assert.ok(maxRoundtrip<.003,`Capture changed the visible rig by ${maxRoundtrip}m`);
@@ -295,4 +304,4 @@ await withSkateRuntime(async ({player:p,Level,server,THREE})=>{
   const json=JSON.stringify({revision:SKATE_REVIEW_REVISION,source,fps,maxRoundtrip,previousSignatures,clips},(_k,v)=>typeof v==='number'?Math.round(v*1e6)/1e6:v);
   await fs.writeFile('public/animations/skate-review/catalog.json',json+'\n');
   console.log(`Captured ${clips.length} clips, ${(json.length/1048576).toFixed(2)} MiB, max round-trip ${maxRoundtrip.toFixed(6)}m.`);
-});
+},{animationScheme:'native'});

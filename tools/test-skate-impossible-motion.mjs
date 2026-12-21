@@ -5,7 +5,7 @@ await withSkateRuntime(async({player:p,server,THREE,Level,Player})=>{
   const a=await server.ssrLoadModule('/src/animation/index.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
   const {sampleImpossible}=await server.ssrLoadModule('/src/skateTricks.ts');
-  const {evaluateSkateboardSurfaceHeight}=await server.ssrLoadModule('/src/skateboard/model.ts');
+  const {evaluateSkateboardHalfWidth,evaluateSkateboardSurfaceHeight}=await server.ssrLoadModule('/src/skateboard/model.ts');
   const level=new Level(new THREE.Scene(),{id:'impossible-test',name:'Impossible test',data:{v:1,name:'Impossible test',spawn:[0,.02,0],killY:-30,
     components:[{t:'platform',p:[0,-.5,0],s:[1000,1,1000]},{t:'gate',p:[0,0,-450]}]}});
   const control=new Player(level.scene);control.syncVisual=()=>{};
@@ -33,6 +33,9 @@ await withSkateRuntime(async({player:p,server,THREE,Level,Player})=>{
       if(m){
         started=true;assert.equal(p.animationClipHint,'player.skate');const t=1-p.flipT/p.flipDuration;
         const rear=p.riderG.getObjectByName(`ankle-${rearSide}`),contact=v(...m.contact);
+        const [x,,z]=m.materialPoint;
+        const width=k*evaluateSkateboardHalfWidth(s,2*z/(k*(s.deckTailLength+s.deckNoseLength)));
+        assert.ok(Math.abs(x)<width,'Impossible pivot left the rounded deck');
         contacts.push(rear.worldToLocal(contact.clone()));materials.push(m.materialPoint[2]*(reversed?-1:1));
         maxContact=Math.max(maxContact,contact.distanceTo(at(m.rearFoot)));
         if(process.env.IMPOSSIBLE_DEBUG&&t>.3&&t<.65)console.log({t,turn:m.turn,axis:m.axis,material:m.materialPoint,normal:v(0,1,0).transformDirection(p.boardG.matrixWorld).toArray(),nose:v(0,0,1).transformDirection(p.boardG.matrixWorld).toArray(),contact:contact.toArray(),foot:at(m.rearFoot).toArray(),hips:at('hips').toArray()});

@@ -44,7 +44,7 @@ export async function withSkateRuntime(run, options = {}) {
     let { Player } = await server.ssrLoadModule('/src/player.ts');
     // Exercise existing gameplay scenarios with the exact default animation
     // factory as well as their isolated native-controller baselines.
-    if(options.animationScheme==='D'||process.env.GAMEPLAY_ANIMATION_SCHEME==='D'){
+    if((options.animationScheme??process.env.GAMEPLAY_ANIMATION_SCHEME)==='D'){
       const [{GameplayAnimationPresentation,gameplayAnimationDocument},{createCharacterAnimationRuntime},
         {RigBinding,createPlayerStarterAnimationSuite},jak,skate]=await Promise.all([
           server.ssrLoadModule('/src/gameplayAnimationScheme.ts'),server.ssrLoadModule('/src/characterAnimationRuntime.ts'),

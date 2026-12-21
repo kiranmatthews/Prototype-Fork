@@ -21,8 +21,15 @@ await withSkateRuntime(async({player:p,THREE,server})=>{
     const flipStart=trace.find(s=>s.flipping)?.time??Infinity;
     const flipEnd=trace.find(s=>s.time>flipStart&&!s.flipping)?.time??-Infinity;
     const reverts=trace.filter((s,i)=>s.reverting&&!trace[i-1]?.reverting);
-    for(let f=0;f<=120;f++){
-      const time=clip.duration*f/120;p.applyAnimationDeformations({});
+    const times=new Set(Array.from({length:121},(_,f)=>clip.duration*f/120));
+    // The kick passes the bent knee in less than a single 60 Hz tick.
+    // Keep the regular review samples and check every key of the wrap too.
+    if(wrapped){
+      const fps=clip.metadata.captureFps;
+      for(let frame=Math.round(flipStart*fps);frame<=Math.round(flipEnd*fps);frame++)times.add(frame/fps);
+    }
+    for(const time of [...times].sort((a,b)=>a-b)){
+      p.applyAnimationDeformations({});
       const pose=a.sampleComposedClip(clip,time,motion);binding.applyPose(pose,{resetUnspecified:true});
       p.applyAnimationDeformations(pose.scalars);p.syncCharacterAppearance({upperArmRestAngleWeight:0});p.group.updateMatrixWorld(true);samples++;
       if(indy||melon||endGrab||method||mute||stalefish||japan){

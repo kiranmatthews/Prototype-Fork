@@ -57,6 +57,7 @@ await withSkateRuntime(async ({player:p,server,THREE})=>{
     assert.ok(clip.tracks.some(t=>t.target==='skateBoard'),'board was omitted from capture');
     assert.equal(clip.metadata.reviewCapture,true);
     const trace=clip.metadata.transitionEvidence;
+    if(trace)assert.equal(clip.metadata.presentation,'GameplayAnimationPresentation',`${entry.name} lacks the final gameplay layer`);
     if(entry.id==='basic:Ollie'||entry.id==='special:the-900'){
       assert.equal(clip.metadata.transitionCapture,'native Player.step inputs');
       assert.equal(clip.metadata.captureFps,60);
@@ -65,6 +66,7 @@ await withSkateRuntime(async ({player:p,server,THREE})=>{
       if(entry.id==='basic:Ollie'){
         assert.ok(flight.every(s=>s.ollie)&&flight[0].velocity>0&&flight.at(-1).velocity<0,
           'S05 lost its rising or falling ollie phase');
+        assert.ok(flight.some(s=>/^OLLIE_(LOW|HIGH)_A$/.test(s.source)),'S05 must show the playable hang');
       }else{
         const finish=flight.find(s=>s.completed);
         assert.ok(clip.metadata.reviewPipe&&flight.some(s=>s.twist&&s.grabWeight>.95)&&finish,
@@ -84,7 +86,8 @@ await withSkateRuntime(async ({player:p,server,THREE})=>{
     }
     if(['flip:kick','flip:heel','flip:shove','flip:imposs','flip:varial','flip:varial-heel','flip:hardflip','flip:inward-heel'].includes(entry.id)){
       assert.equal(clip.metadata.transitionCapture,'native Player.step inputs');
-      assert.equal(clip.metadata.captureFps,['flip:imposs','flip:varial','flip:varial-heel','flip:hardflip','flip:inward-heel'].includes(entry.id)?240:60);
+      assert.equal(clip.metadata.captureFps,240);
+      assert.equal(clip.metadata.inputFps,60);
       assert.ok(trace.some(s=>s.flipping)&&trace.at(-1).grounded,`${entry.number} must show a real pop, flick and landing`);
     }
     if(entry.id==='special:kickflip-mctwist'){
