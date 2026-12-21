@@ -1,7 +1,7 @@
 import { skateGrabTweak } from './skateGrabMotion';
 import * as THREE from 'three';
 import { solveTwoBoneIk } from './animation/ik';
-import { GRAB_CONTACTS, GRIND_CONTACTS, LIP_CONTACTS, skateContactBounce, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, type DeckTrickKind, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
+import { GRAB_CONTACTS, GRIND_CONTACTS, LIP_CONTACTS, skateContactBounce, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, tornadoTuck, type DeckTrickKind, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
 import { DEFAULT_SKATEBOARD_SETTINGS, type SkateboardSettingsValue } from './skateboard/settings';
 import { evaluateSkateboardSurfaceHeight } from './skateboard/model';
 import { groundSpinArm, type GroundSpinMotion } from './skateGroundSpin';
@@ -763,7 +763,7 @@ export class SkateAnimation {
     // Fold the legs above the free board instead of raising the entire
     // torso by the height of the flick. Leave the wrap's rear shoe alone.
     if(footFlip)springFlex=THREE.MathUtils.lerp(springFlex,1.48,footFlip.tuck);
-    const twistGrip = p.nineHundred ? smooth(gw) : 0;
+    const twistGrip = p.nineHundred ? tornadoTuck(gw) : 0;
     if (twistGrip) springFlex = THREE.MathUtils.lerp(springFlex, 1.28, twistGrip);
     const bodyFlex=waistGrab?THREE.MathUtils.lerp(springFlex,grabFlex+(ST.ball-grabFlex)*ball,stalefish?smooth(gw/.65):smooth(gw)):backflip?THREE.MathUtils.lerp(springFlex,.62,backflip.compression):impossible?THREE.MathUtils.lerp(springFlex,.65,impossible.wrap):p.revert?Math.min(1.24,springFlex+.10*p.revert.knee):springFlex;
     if (twistGrip && this.spine) {
@@ -807,7 +807,8 @@ export class SkateAnimation {
     const setLean = p.dropIn && !p.grind && !p.manual && !p.lip && p.wallWeight < .01 ? smooth(clamp(p.dropIn.lean, 0, 1)) : 0;
     // The deck pivots on the tip of its trailing end, which is down on the deck a hand's width back from the
     // edge; the truck in front of that tip then hangs over the coping, and the leading end stands up over the drop.
-    const lead = (Math.cos(p.deckYaw) >= 0 ? 1 : -1) * ((p.dropIn?.toward ?? 1) < 0 ? -1 : 1); // the end of the deck that is toward the pipe
+    const parity = Math.cos(p.deckYaw) >= 0 ? 1 : -1;
+    const lead = parity * ((p.dropIn?.toward ?? 1) < 0 ? -1 : 1); // the end of the deck that is toward the pipe
     const trailTruck = lead > 0 ? rearZ : frontZ;
     const trailTip = (lead > 0 ? -s.deckTailLength : s.deckNoseLength) * scale * .96;
     const trailTipY = surface(0, trailTip) - s.deckThickness * scale;
@@ -878,9 +879,11 @@ export class SkateAnimation {
     // trailing truck, returning it to the pavement before the release.
     const rock = spin?.rock ?? 0;
     const deckPitch = crate ? THREE.MathUtils.lerp(this.pitch, -lead * crate.nose, crate.weight) : this.pitch;
+    // After a shove-it the same physical toe edge still rises toward the glove.
+    const grabTilt = p.nineHundred ? deckGrab * parity : deckGrab;
     this.boardQ.copy(this.frame).multiply(this.q.setFromAxisAngle(Y, p.deckYaw + this.grindYaw + (tweak?tweak.boardYaw*p.stance*tweakWeight:0)))
-      .multiply(this.q.setFromAxisAngle(X, deckPitch - lead * rock + (backflip?0:tweak?tweak.boardPitch*(Math.cos(p.deckYaw)<0?-1:1)*tweakWeight:grab.pitch*deckGrab)))
-      .multiply(this.q.setFromAxisAngle(Z, roll + Math.PI * dark + (backflip?0:tweak?tweak.boardRoll*p.stance*(Math.cos(p.deckYaw)<0?-1:1)*tweakWeight:grab.roll*p.stance*deckGrab)));
+      .multiply(this.q.setFromAxisAngle(X, deckPitch - lead * rock + (backflip?0:tweak?tweak.boardPitch*parity*tweakWeight:grab.pitch*grabTilt)))
+      .multiply(this.q.setFromAxisAngle(Z, roll + Math.PI * dark + (backflip?0:tweak?tweak.boardRoll*p.stance*parity*tweakWeight:grab.roll*p.stance*grabTilt)));
     // The deck is loose under a floating rider.
     if(airW>0)this.boardQ.premultiply(this.q.setFromAxisAngle(airAcross,air!.boardPitch*airW))
       .premultiply(this.q.setFromAxisAngle(airAlong,air!.boardRoll*airW)).premultiply(this.q.setFromAxisAngle(airUp,air!.boardYaw*airW));
@@ -979,7 +982,6 @@ export class SkateAnimation {
     this.board.scale.setScalar(1);
     this.putBoard();
 
-    const parity = Math.cos(p.deckYaw) >= 0 ? 1 : -1;
     // A relaxed, narrower stance for ride/load/ollie only. Authored trick
     // contacts keep their established wider positions; blend at the handoff.
     const footSpan = Math.min((frontZ - rearZ) * .40, p.wallWeight > .01 ? .34 : .50) * (1-.25*this.locomotionWeight) * (p.lip ? .8 : 1);
@@ -1501,7 +1503,11 @@ export class SkateAnimation {
       const handWeight=waistGrab||twistGrip?smooth(gw/.95):smooth(gw);
       const reaching=transfer&&waistGrab&&handWeight<1;
       const before=reaching?[hand.root,hand.mid,hand.end].map(joint=>joint.quaternion.clone()):null;
-      handError = this.solve(hand, target, handQ, pole, reaching?1:handWeight,waistGrab?192:64,waistGrab?this.body:undefined,waistGrab);
+      // Swing outside the knee on the way in and out. The offset vanishes
+      // at full contact, where the target must be exactly on the edge.
+      const reachTarget=twistGrip&&handWeight<1 ? target.clone().addScaledVector(across,Math.sqrt(1-handWeight)) : target;
+      handError = this.solve(hand, reachTarget, handQ, pole, reaching?1:handWeight,waistGrab?192:64,waistGrab?this.body:undefined,waistGrab);
+      if(reachTarget!==target)handError=hand.socket.getWorldPosition(this.temp).distanceTo(target);
       if(before){
         hand.root.quaternion.slerp(before[0],1-handWeight);
         hand.mid.quaternion.slerp(before[1],1-handWeight);

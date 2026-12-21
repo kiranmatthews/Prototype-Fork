@@ -92,8 +92,9 @@ checks the displayed shoes against both faces of the moving deck in both
 stances across all eight flips and both specials.
 
 In Tornado Twist the shoulder and knee bend bring the grip within reach.
-The leading upper arm and forearm peak at 1.82× and 1.90× rest length.
-The elbow clears the outside of the thigh. Fit the head offset again after
+The leading upper arm and forearm peak at 1.88× and 1.98× rest length.
+Reach full length at 88% of the grab and close the palm at 95%. Swing the
+elbow outside the thigh on approach and release. Fit the head offset after
 the final gaze rotation so the neck gap stays constant in the saved pose.
 This last pass moves only the head mount and leaves the limb lengths alone.
 

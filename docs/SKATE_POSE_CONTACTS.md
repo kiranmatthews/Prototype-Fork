@@ -164,7 +164,7 @@ For local gameplay review, open `wallride-facing-review.html?playtest&level=code
 
 ## S39 Tornado Twist
 
-**Current pose, revision 33.** The rider leans back, draws the knees up and drops the leading shoulder toward the Weddle grip. The elbow passes outside the thigh and the glove closes on the toe edge between the shoes, 7 cm behind centre. The upper arm reaches 1.82× rest length and the forearm reaches 1.90×. Mirror the shoulder and elbow when the stance changes. Keep both feet on the board through all 900 degrees and aim the gaze at the landing.
+**Current pose, revision 33.** The rider leans back, draws the knees up and drops the leading shoulder toward the Weddle grip. The elbow swings outside the thigh on entry and release. The upper arm reaches 1.88× rest length and the forearm reaches 1.98× just before the glove closes on the toe edge between the shoes, 7 cm behind centre. Mirror the shoulder and elbow with stance and reverse the deck-local tilt after a shove-it so the same edge rises into the glove. Keep both feet on the board through all 900 degrees and aim the gaze at the landing.
 
 ### Revision 7 history
 

@@ -123,6 +123,11 @@ export function sampleBackflip(progress: number) {
 }
 
 const smooth=(t:number)=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);};
+
+/** Gather the knees and extend the grabbing arm just before the palm lands. */
+export function tornadoTuck(weight:number):number {
+  return smooth(weight/.88);
+}
 /** The shoe supplies a brief impulse, followed by a long angular coast.
  * Catch comes from the feet descending onto the deck's unchanged flight arc. */
 function sampleToeHeelFlip(kind:'kick'|'heel',progress:number) {

@@ -22,7 +22,7 @@ Use the final drawn rider and deck as the reference. A source clip alone omits t
 
 Use the **Skate** studies in Animation Lab to scrub a move. [Catalogue revision 33](../src/animation/skateCatalog.ts) refreshes the Ollie (S05), Wallride (S08), and S10–S40, including the entries and exits. The eight other studies keep their existing tracks. The importer recognises unedited defaults by their animation data and preserves edited keys, custom names and playback speeds.
 
-For Tornado Twist (S39), follow the leading shoulder and elbow as the hand reaches past the knee. The rider looks down the landing while leaning back. Finish the gaze before applying the [head offset](../src/character/proportionLayer.ts) in neck space. Otherwise a saved pose can shift the head when played back.
+Ollie (S05) and Tornado Twist (S39) record the controller at 60 Hz. In S05, watch the charge, tail pop, forward slide of the leading shoe and impact. S39 launches from a 3 m pipe. Follow the leading shoulder and elbow as the hand reaches past the knee. The toe edge rises into the glove even with the tail leading after a shove-it. The rider looks toward the landing while leaning back. Finish the gaze before applying the [head offset](../src/character/proportionLayer.ts) in neck space. Otherwise a saved pose can shift the head when played back.
 
 ## Crate decisions
 

@@ -57,6 +57,21 @@ await withSkateRuntime(async ({player:p,server,THREE})=>{
     assert.ok(clip.tracks.some(t=>t.target==='skateBoard'),'board was omitted from capture');
     assert.equal(clip.metadata.reviewCapture,true);
     const trace=clip.metadata.transitionEvidence;
+    if(entry.id==='basic:Ollie'||entry.id==='special:the-900'){
+      assert.equal(clip.metadata.transitionCapture,'native Player.step inputs');
+      assert.equal(clip.metadata.captureFps,60);
+      const flight=trace.filter(s=>s.state==='air');
+      assert.ok(flight.length>10&&trace[0].grounded&&trace.at(-1).grounded,`${entry.name} must show takeoff and landing`);
+      if(entry.id==='basic:Ollie'){
+        assert.ok(flight.every(s=>s.ollie)&&flight[0].velocity>0&&flight.at(-1).velocity<0,
+          'S05 lost its rising or falling ollie phase');
+      }else{
+        const finish=flight.find(s=>s.completed);
+        assert.ok(clip.metadata.reviewPipe&&flight.some(s=>s.twist&&s.grabWeight>.95)&&finish,
+          'S39 needs a vert approach, sustained grip and release before landing');
+        assert.ok(Math.abs(finish.rotation-finish.stance*5*Math.PI)<1e-5,'S39 must finish the full 900 degrees');
+      }
+    }
     if(['grab:indy','grab:melon','grab:nose','grab:tail','grab:method','grab:mute','grab:stalefish','grab:japan'].includes(entry.id)){
       assert.equal(clip.metadata.transitionCapture,'native Player.step inputs');assert.equal(clip.metadata.captureFps,60);
       assert.ok(trace.some(s=>s.grabPhase==='held')&&trace.at(-1).grounded&&trace.at(-1).grabWeight===0,`${entry.name} must enter, grab, release and land`);

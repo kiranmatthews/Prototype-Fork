@@ -4,7 +4,7 @@ import { createProceduralDriver } from './document';
 import type { AnimationClip, AnimationTrack, RigDefinition } from './types';
 import type { GroundSpinMotion } from '../skateGroundSpin';
 import { sampleSkateRevert } from '../skateBodyMotion';
-import { sampleBackflip, sampleFootFlip, sampleImpossible } from '../skateTricks';
+import { sampleBackflip, sampleFootFlip, sampleImpossible, tornadoTuck } from '../skateTricks';
 import { RAIL_VAULT_ELASTIC_BEATS } from './railVault';
 import { BOX_CLAMBER_ELASTIC_BEATS } from './boxClamber';
 import { pitFallElasticity } from './pitFall';
@@ -183,8 +183,8 @@ export const SKATE_ARM_REACH_LIMIT = 2.5;
 
 /** The shoulder takes part of the Weddle reach as the knees gather. */
 export function skate900Elasticity(weight:number,stance:number):Record<string,number> {
-  const t=Math.max(0,Math.min(1,weight)),reach=t*t*(3-2*t),side=stance>0?'right':'left';
-  return {[`deform.arm.upper.${side}.length`]:1+.82*reach,[`deform.arm.lower.${side}.length`]:1+.90*reach};
+  const reach=tornadoTuck(weight),side=stance>0?'right':'left';
+  return {[`deform.arm.upper.${side}.length`]:1+.88*reach,[`deform.arm.lower.${side}.length`]:1+.98*reach};
 }
 
 /** One independently stretched hanging arm and a finite torso rebound.
