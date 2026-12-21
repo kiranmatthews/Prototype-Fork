@@ -327,11 +327,11 @@ When a board breaks a crate, play the full smash animation with pieces of its pa
 
 | Side contact | Result |
 |---|---|
-| Ordinary wood, wooden arrow or checkpoint, stick neutral | Below `smashSpeed` (12.5 m/s), a head-on coast rocks the rider back and turns the board away. At or above smash speed the board breaks the wood or banks the checkpoint. |
+| Ordinary wood, wooden arrow or checkpoint, stick neutral | Below `smashSpeed` (8.5 m/s), a head-on coast rocks the rider back and turns the board away. At or above smash speed the board breaks the wood or banks the checkpoint. |
 | Wood stack | A board can clear several boxes in the same contact. One fixed-step side smash takes 8% of board speed, shared across the overlapping ordinary boxes. |
-| Raised box | A side impact with the skull knocks the rider down and leaves the box intact. A stomp, headbutt from beneath, spin, grind, slide or slam keeps its usual effect. |
-| Metal | From `crateTripSpeed` (6 m/s), rolling squarely into a low metal crate trips the rider. Jump into it to step over the edge. A stack higher than one crate above the wheels or a ceiling blocking the step causes a wall impact. |
-| TNT | A slow board bump above 1.5 m/s lights the fuse. A side hit at smash speed detonates it. |
+| Raised box | On foot, a side impact with the skull causes a bail and leaves the box intact. On a board, a wooden face follows the same smash and rebound rules at head height. A stomp, headbutt from beneath, spin, grind, slide or slam keeps its usual effect. |
+| Metal | From `crateTripSpeed` (6 m/s), rolling squarely into a low metal crate trips the rider. A short jump lets the rider step onto the lid with the board in hand. A higher stack or a low ceiling blocks the step and causes a wall impact. |
+| TNT | A slow board bump above 1.5 m/s lights the fuse. A side hit or grind at `tntSmashSpeed` (12.5 m/s) detonates it. |
 | Nitro, steel, switches | Nitro detonates on contact. Steel remains solid. Switches keep their own activation rules. |
 
 A landing from a board air uses the crate's lid behavior. An ordinary stomp bounces the rider. A wooden arrow launches them higher, with extra height when Jump is held.
@@ -377,7 +377,7 @@ through is not.** A blast covers about two crates on each side of the explosive.
 |---|---|
 | Height gate | A three-high stack is within double-jump reach. Check the floor, nearby bounce supports and any ceiling when a tool should be necessary (XV.2). |
 | Lid-to-lid chain | Space single crates about five crate widths apart on foot or six on the board at cruise. |
-| Smash or rebound | Any held direction breaks ordinary crates on a board. A neutral coast breaks them at 12.5 m/s. At speed a board can clear a whole two- or three-high stack. A floating target can demand an ollie or grind-jump. |
+| Smash or rebound | Any held direction breaks ordinary crates on a board. A neutral coast breaks them at 8.5 m/s. At speed a board can clear a whole two- or three-high stack. A floating target can demand an ollie or grind-jump. |
 | TNT approach | A stomp starts the fuse. A fast board hit can detonate TNT immediately. Check the entry and blast escape. |
 | Consumable bridge | A row of crate lids is a one-way grind as the crates break. Test the exit and the retry. |
 | Explosive on a rail | Ride the jump and re-grind, the rail switch, or the puzzle that clears the threat (XVI.10). |
@@ -739,7 +739,7 @@ Grinding through ordinary wood breaks it at any speed, even with a neutral stick
   thing it should clear; the exit line leads away from it.
 
 ### XVI.12 The tool speed destroys
-- **Engine**: a side hit while steering, or a neutral coast at ≥ 12.5 m/s, smashes a wooden arrow. Landing on its lid from an ollie launches the rider
+- A side hit while steering, or a neutral coast at ≥ 8.5 m/s, smashes a wooden arrow. Landing on its lid from an ollie launches the rider
   3.77 m (5.92 m held).
 - **Recipe**: wooden arrow on a fast line; reward crate whose lid is 4.7–4.9 m above the arrow's
   floor (5–7 m for the held launch) and beyond double-jump reach. Charging into it destroys the tool.

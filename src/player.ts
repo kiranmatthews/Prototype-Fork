@@ -24,7 +24,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyContactReplay } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -63,9 +63,12 @@ import type { BonusAlignmentPose } from './bonusDeparture';
 import { TUNING, CONST } from './tuning';
 import { GRIND_TRICKS, GRIND_CONTACTS, LIP_CONTACTS, grabArmsMirrored, grabTrickInfo, grabTrickFromInput, sampleDeckTrick, sampleBackflip, sampleFootFlip, sampleImpossible, type GrabTrickKind, type GrindStyle, type LipStyle } from './skateTricks';
 import { SkateAnimation } from './skateAnimation';
-import { sampleSpineTransfer, spineTransferFlips, spineTransferFlipTurn, spineTransferGrab, spineTransferGrabSeconds, spineTransferNormal, SPINE_FLIP, SPINE_TRANSFER, VertAirMotion, type SpineTransferGrab, type SpineTransferMotion } from './vertSkateMotion';
+import { sampleSpineTransfer, spineTransferFlips, spineTransferFlipTurn, spineTransferGrab, spineTransferGrabSeconds, spineTransferGrabSize, spineTransferNormal, SPINE_FLIP, SPINE_TRANSFER, VertAirMotion, vertSightLine, type SpineTransferGrab, type SpineTransferMotion } from './vertSkateMotion';
 import { SkateOllieMotion } from './skateOllieMotion';
-import { sampleSkateCrate, skateCrateElasticity, type SkateCrateMotion } from './skateCrateMotion';
+import { shapeWallride } from './skateWallrideMotion';
+import { sampleSkateCrate, skateCrateElasticity, skateWoodCompression, type SkateCrateMotion } from './skateCrateMotion';
+import { SkateLidPress, skateCrateApproach, skateLidLoad } from './skateCrateRebound';
+import { metalLidContact, scoopMetalDeck } from './skateMetalClamber';
 import { CRATE_SIZE } from './crateDimensions';
 import { IceSkateMotion } from './iceSkateMotion';
 import { trickRepeatFactor, extendHeldTrick, type HeldTrickScore } from './trickScoring';
@@ -116,6 +119,7 @@ import {
 import { RenderInterpolator } from './renderInterpolation';
 import {
   createSkateboardPresentation,
+  evaluateSkateboardHalfWidth,
   evaluateSkateboardSurfaceHeight,
   rebuildSkateboardPresentation,
   SKATEBOARD_GRIP_TOP,
@@ -182,12 +186,12 @@ import type { SolidQuery, SolidSurface } from './worldSolids';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
-import { PIT_FALL_CLIP_ID, PIT_FALL_SECONDS, pitFallLift } from './animation/pitFall';
+import { PIT_FALL_CLIP_ID, PIT_FALL_SECONDS, PIT_FALL_ENTRY_SECONDS, PIT_FALL_STRETCH, pitFallLift } from './animation/pitFall';
 import { RAIL_VAULT_BOARD, RAIL_VAULT_CLIP_ID, RAIL_VAULT_PHASES, RAIL_VAULT_SECONDS, RAIL_VAULT_OVER_AT, RAIL_VAULT_DOWN_AT, RAIL_VAULT_MOMENTS, RAIL_VAULT_ELASTIC_BEATS } from './animation/railVault';
 import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, BOARD_CLAMBER_MOMENTS, BOARD_LEDGE_GRAB_MOMENTS, boardClimbSeconds } from './animation/boardLedge';
 import { VERT_RUN_UP, VertWall, VertRunPlan, emptyVertRunFrame, throughKeys, type VertRunFrame, type VertRunBeat, type WallPoint } from './vertRunUp';
 import { RopeSwingBody } from './animation/ropeSwingBody';
-import { ladderElasticity, placeOnLadder } from './animation/ladderPose';
+import { ladderElasticity, ladderHandOpen, placeOnLadder } from './animation/ladderPose';
 import { LadderGrip, type Ladder } from './ladder';
 import { drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity } from './ropeGeometry';
 import { JAK_SLIDE, JAK_SLIDE_JUMP } from './animation/jakSlide';
@@ -221,6 +225,7 @@ import { BailRecoveryMotion } from './character/bailRecoveryMotion';
 import { BailPoseCarry, BAIL_POSE_CARRY_SECONDS } from './character/bailPoseCarry';
 import { BailGetUpPose, recoveryStrideMagnitude } from './character/bailGetUpPose';
 import { SkaterRagdollRig } from './character/skaterRagdollRig';
+import type { CrateContact } from './character/crateImpact';
 import { BailSurfaceFootprint } from './character/bailSurface';
 import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection, type SkaterRagdoll } from './character/skaterRagdoll';
 import { BailFallPose } from './character/bailFallPose';
@@ -387,7 +392,7 @@ const CRATE_STOMP_MARGIN = 0.35;
 // body under the box. Pressed against a stack's side, the body's centre is a
 // full half-width outside it, so a rising arm there is never "under" a box.
 const CRATE_BONK_MARGIN = 0.35;
-const CRATE_MOTION_SECONDS = { bump: .38, smash: .29, step: .40, bounce: .50, jump: .44 };
+const CRATE_MOTION_SECONDS = { bump: SOFT_SKATE_IMPACT_SECONDS, smash: .29, step: .40, jump: .44 };
 const METAL_STEP_RISE = .10;
 const METAL_STEP_NOSE = .74;
 
@@ -547,11 +552,11 @@ const SPIN_BRIDGE_SLING = {
   // a 10 m leaf he is round once and half again before he hits.
   spin: 9.2,
   spinPerMetre: 0.3,
-  spinJitter: 1.4, // (drawn only: no two throws tumble alike)
-  // The crash is the bank's to end. A tumbling body keeps most of its run at each impact, which from a throw
-  // this high is five bounces and ten metres: off the back of most banks. A body thrown by a bridge bounces as
-  // high as any other (`ragBounce`) and keeps a third of its run along the ground each time it hits: one bounce
-  // to see, a second to hear, and at rest within two metres of where it first came down.
+  spinJitter: 1.4, // small variation from the existing tumble seed
+  // The articulated body opens up in flight. Give the extra turn at release, before the joints take over.
+  articulatedSpin: 1.3,
+  // The first impact gets the tuned ragBounce. Each hit leaves a third of the travel along the bank
+  // after contact friction, keeping the tumble on the bank even after a throw from the tip.
   carry: 0.33,
   // Landing carry for an ordinary throw that does not start a tumble, on foot and on the board.
   landingRun: 3.5,
@@ -733,9 +738,10 @@ interface RailVault {
  * ordinary landing sets him down. He is on the board in every sense but the picture throughout: no
  * dismount, no mount, and the combo he was in is judged by that landing as any air's is.
  * Only a LEDGE is gone up: a level top that can be stood on, with room on it for him and the deck.
- * A bare wall, a fence, a crate, a top too thin or with something standing on it, a vert's deck and
- * anything that moves stop him as they did. So does any ledge with Grind held (the face is the
- * wallride's), with a wall plant asked for, in a held grab, on a glancing line, and in a skate park
+ * Crates have their own rules, including a short clamber onto a steel lid. A bare wall, a fence,
+ * a thin or obstructed top, a vert's deck and anything that moves stop him as they did.
+ * So does any ledge with Grind held (the face is the wallride's), with a wall plant asked for,
+ * in a held grab, on a glancing line, and in a skate park
  * that keeps him on the board (those have their own wall rules).
  */
 const BOARD_LEDGE = {
@@ -855,9 +861,14 @@ const CLIMB_BOOT = {
 const BOARD_LEDGE_AFTER = {
   seat: .195, down: .035, give: .135, rebound: .315, check: .465, settle: .61,
   crouch: [.48, .67, 1, -.24, .08, 0],
+  // A short lid gives just enough room to catch the wheels and roll off.
+  // Keep some travel in the knees for the ground on the far side.
+  metalCrouch: [.48, .67, .43, .095, .04, 0],
 };
-interface BoardLedge {
+interface BoardLedgePlan {
   kind: 'clamber' | 'grab';
+  /** Short, finite top. Plant the leading shoe here and push off the actual lid. */
+  metal?: ReturnType<typeof metalLidContact>;
   trailingCatch: boolean;
   /** Out of the face, and his way over it (both level, unit). */
   nx: number; nz: number; fx: number; fz: number;
@@ -879,6 +890,10 @@ interface BoardLedge {
   exit: number;
   /** Where his hand is on the top; and, from the ground, where the foot he steps off the deck onto is planted. */
   hold: THREE.Vector3; plant: THREE.Vector3 | null;
+  /** What is under him in front of the face (world height; far below where nothing is). */
+  ground: number;
+}
+interface BoardLedge extends BoardLedgePlan {
   /** Drawing: his pelvis's height when the clip was first on show (world; NaN until it is), how far off the controller point it was drawn then, and how fast it was going up over that point (m/s). */
   hips: number; hipsX: number; hipsZ: number; hipsRate: number;
   /** Drawing: where his pelvis was put this frame (world; null until it is). */
@@ -891,8 +906,6 @@ interface BoardLedge {
   scoopStart: THREE.Vector3;
   /** Drawing, the grab: where each foot is set on the face (null until it is). */
   footLeft: THREE.Vector3 | null; footRight: THREE.Vector3 | null;
-  /** What is under him in front of the face (world height; far below where nothing is). */
-  ground: number;
   /** Drawing, the deck: as it was under his feet when he took it up (from his feet; how it was turned; which end led), how far to his right it is carried, and how far it was owed up out of the face as it was last drawn (m; NaN until it is drawn). */
   deckAt: THREE.Vector3 | null; deckQ: THREE.Quaternion | null; deckSign: number; aside: number; deckOwed: number;
   /** Take-off relative to the controller, including a trick in flight. */
@@ -1254,7 +1267,7 @@ const NO_CRATE_CONTACTS: ReadonlySet<Crate> = new Set();
 const BAIL_RECOVER_TIME = 0.62;
 const BAIL_STABLE_TIME = 0.08;
 /**
- * TUMBLING DOWN A FACE (stepRide). A fallen rider on a transition too steep to lie on (footGrip - 0.03) tumbles
+ * TUMBLING DOWN A FACE (stepRide). A fallen rider on a transition too steep to lie on or losing his footing tumbles
  * down the fall line; on gentler ground his point takes its pace from his body. At that one threshold the two took
  * turns: a body lying pressed into a vert face carried the point up to where the face was too steep, the tumble took
  * it down a step, and the body carried it up again, so he hovered below the coping and was never still long enough
@@ -1271,6 +1284,7 @@ const BAIL_MAX_STEP = 0.85;
 const RAG_FLAIL_MAX_JUMPS = 2;
 const RAG_FLAIL_MAX_UP_SPEED = 10;
 const BAIL_V = new THREE.Vector3();
+const BAIL_LENGTH_AXIS = new THREE.Vector3();
 const BAIL_ROOT_BEFORE = new THREE.Vector3();
 /** A hand or a foot is drawn this far clear of the floor it lies on; is brought out of it from no deeper than `REACH`
  * (deeper, it is over some other floor); and by no more than `MOST`. */
@@ -1424,7 +1438,8 @@ const TAKE_START_FIELDS: readonly string[] = [
   'keyedHoldKind', 'keyedHoldTime', 'keyedEntering', 'keyedStanding', 'keyedSeatFrom', 'keyedSeatCarry', 'keyedSoleMarks',
   'keyedSoleHold', 'keyedLegTurns', 'keyedLegsHeld', 'keyedLegsFreeT', 'keyedSeatHold', 'keyedSkidTake', 'keyedSkidWay',
   'keyedSkidWayWorld', 'keyedSkidUnit', 'keyedSkidSeconds', 'keyedSkidSeatT', 'keyedSkidDusty', 'keyedSoleFit',
-  'keyedSoleFitWas', 'keyedSeatHeld', 'stickySoleFit',
+  'keyedSoleFitWas', 'keyedSeatHeld', 'stickySoleFit', 'stickyEntryLean', 'stickyPeel', 'stickyPeelTime',
+  'stickyJumpSeat', 'stickyJumpTime',
   // on-foot seating (the serials start over with the animation runtime's: CharacterAnimationRuntime.restartForTake)
   'lowPoseCarry', 'lowPoseCarrySerial', 'lowPoseGathering', 'footSeatDrop', 'footSeatSerial', 'footSeatFrom',
   'footSeatStanding', 'footSeatSlack', 'footSeatApplied', 'footSeatSeconds',
@@ -1663,9 +1678,10 @@ export class Player {
   onComboRunEnd: () => void = () => {}; // mode dropped without ceremony (restart / level switch)
   private bounceJump = false; // a crate bounce re-arms the double jump — even off a skate air
   private boardCrateBounce = false;
+  private skateLidPress: SkateLidPress | null = null;
   crateMotion: SkateCrateMotion | null = null;
   private metalStep: { crate: Crate; fromY: number; t: number; nx: number; nz: number } | null = null;
-  private crateBailContact: { box: THREE.Box3; nx: number; nz: number } | { lid: THREE.Box3 } | null = null;
+  private crateBailContact: CrateContact | null = null;
   onTTStart: () => void = () => {};
   onTTEnd: () => void = () => {}; // trial dropped without finishing (death / restart)
   onTTFinish: (time: number) => void = () => {};
@@ -1931,6 +1947,14 @@ export class Player {
   private footSeatSlack = 0;
   private keyedSoleFit = false;
   private stickySoleFit: number | null = null;
+  private stickyEntryLean = 0;
+  private stickyPeelTime = -1;
+  private readonly stickyPeel = [0, 1].map(() => ({
+    foot: new THREE.Vector3(), heel: new THREE.Vector3(), turn: new THREE.Quaternion(),
+    start: new THREE.Vector3(), back: new THREE.Vector3(), down: false,
+  }));
+  private stickyJumpSeat = 0;
+  private stickyJumpTime = -1;
   private keyedSoleFitWas = false;
   private footSeatApplied = 0; // what the fit actually moved him by last frame, under any hold that stood it aside
   private keyedSeatHeld = 0;
@@ -2036,7 +2060,7 @@ export class Player {
   private breakApart: CharacterBreakApart | null = null;
   private deathPoseFrozen = false;
   private deathFacingYaw = 0;
-  private pitFall: { y: number; facing: number; turn: number } | null = null;
+  private pitFall: { y: number; facing: number; duration: number; entry: THREE.Quaternion } | null = null;
   private lastAirDrawY = -Infinity;
   private deathSupport: GroundHit | null = null;
   private readonly deathHeadContact = new THREE.Vector3();
@@ -2316,7 +2340,10 @@ export class Player {
   /** Special launches do not advance D's on-foot source clock. Keep their
    * original airborne clips and outer pose, including an earned second jump. */
   get nativeAirPresentation(): boolean {
-    return this.state==='air' && (this.boardAbandonActive || this.bounceJump || this.trampolineAir ||
+    // A crate keeps the mounted launch through its own kick. From the
+    // catch on, the ordinary skate air can spot and prepare the landing.
+    const boardDescent = this.boardCrateBounce && this.freeSkate && this.airFromSkate && this.vVel <= 0;
+    return this.state==='air' && (this.boardAbandonActive || this.bounceJump && !boardDescent || this.trampolineAir ||
       this.grindExitAir || this.swimJumpAir || this.kiteTowing || this.kiteReleased ||
       this.wallriding || this.wallridePose>.001 || this.gravityTrackAir ||
       this.ropeReleaseDuration>0 && this.ropeReleaseElapsed<this.ropeReleaseDuration);
@@ -2744,6 +2771,9 @@ export class Player {
   private wallrideLatched = false; // one wallride per air-time: blocks a new one until you touch ground or a rail
   private wallChargeT = 0; // how long X has been PUMPED on the wall — release to spring off, bigger with more charge
   private wallridePose = 0; // 0..1 visual tilt onto the wall
+  private wallridePhase = 0;
+  private wallrideEntryYaw = 0;
+  private readonly wallrideLook = new THREE.Vector3();
   private wallChargePose = 0; // 0..1 eased crouch while pumping the wall (visual charge tell)
   // WALL PLANT — the timed wall kick. Jump INTO a wall and press X as you meet
   // it: the feet (or the wheels) plant on the face for a beat, then spring you
@@ -3018,6 +3048,7 @@ export class Player {
   private heldTrickScores = new Map<'grab'|'grind'|'manual'|'lip'|'wallride', HeldTrickScore>();
   private sketchyT = 0; // off-balance shimmy after a SKETCHY landing (kept it, barely)
   private softSkateImpactT = 0;
+  private softSkateImpactWood = false;
   /** The clamber over a bar he is in the middle of (see RAIL_VAULT). */
   /** A fall's get-up: the factors that keep each segment the length he stands with (SkaterRagdollRig.riseLengths), from the pose before. */
   private readonly bailStandingLengths: Record<string, number> = {};
@@ -3049,7 +3080,8 @@ export class Player {
   /** Seconds until another may begin; and seconds since he was let go on the top (< 0: none in hand). */
   private boardLedgeCoolT = 0;
   private boardLedgeAfterT = -1;
-  private boardLedgeHighLanding = false;
+  private boardLedgeLanding: 'clamber' | 'grab' | 'metal' = 'clamber';
+  private metalTouchdown: { age: number; load: number } | null = null;
   /** What its placement is adding to his drawn pelvis. One that is broken off lets it go over a moment. */
   private readonly boardLedgeOffset = new THREE.Vector3();
   /** The deck in his hand and his feet off it (0..1 each), his pelvis over it as it comes back under him (a world
@@ -4068,7 +4100,7 @@ export class Player {
       actionProgress = clipId === LAUNCH_CLIPS.gather || clipId === LAUNCH_CLIPS.boardGather
         ? launch.gather : launch.slamProgress ?? launch.rise;
     } else if (clipId === PIT_FALL_CLIP_ID) {
-      actionProgress = this.deathElapsed / PIT_FALL_SECONDS;
+      actionProgress = this.pitFallProgress();
     } else if (clipId === ROLL_LANDING_CLIP_ID) {
       actionProgress = this.rollLandingT / this.rollLandingDuration;
     } else if (isVertRunClip(clipId) || clipId === BOX_CLAMBER_CLIP_ID) {
@@ -4304,13 +4336,19 @@ export class Player {
     this.lensRun.holdToShot(this.group, camera, alpha);
   }
 
+  // Pose, lift and the final exit share one clock, including on older takes
+  // whose first input after respawn must still land on the original tick.
+  private pitFallProgress(alpha = 1): number {
+    return this.pitFall ? (this.deathElapsed - (1 - alpha) * CONST.fixedStep) / this.pitFall.duration : 0;
+  }
+
   /** A steep chase shot looks almost straight down the fall. After the
    * stretch, carry any remaining visible body out the bottom of that shot.
    * The camera stays put and restoreRenderPose undoes this draw-only move. */
   presentPitExit(camera: THREE.PerspectiveCamera, alpha: number): void {
-    if (!this.pitFall || this.deathElapsed <= 1.23) return;
-    const t = this.deathElapsed - (1 - alpha) * CONST.fixedStep;
-    const fall = THREE.MathUtils.clamp((t - 1.23) / .19, 0, 1) ** 2;
+    const t = this.pitFallProgress(alpha) * PIT_FALL_SECONDS;
+    if (t <= PIT_FALL_STRETCH) return;
+    const fall = THREE.MathUtils.clamp((t - PIT_FALL_STRETCH) / .19, 0, 1) ** 2;
     camera.updateMatrixWorld();
     const eye = _renderDelta.copy(this.group.position).applyMatrix4(camera.matrixWorldInverse);
     const half = -eye.z / camera.projectionMatrix.elements[5];
@@ -4483,7 +4521,7 @@ export class Player {
   }
 
   get deathPresentationDelay(): number {
-    return this.bailing ? CONST.deathWatchTime : 0;
+    return this.bailing ? this.pitFall?.duration ?? CONST.deathWatchTime : 0;
   }
 
   get bailRecoveryK(): number {
@@ -4913,6 +4951,10 @@ export class Player {
    * lower sole on the floor, whichever way that moves him, at any speed. */
   setKeyedSoleFit(active: boolean, stickyWeight: number | null = null): void {
     this.keyedSoleFit = active;
+    if (this.stickySoleFit !== null && stickyWeight === null && !this.grounded && this.animationClipHint === 'player.jump') {
+      this.stickyJumpSeat = this.footSeatApplied;
+      this.stickyJumpTime = 0;
+    }
     this.stickySoleFit = stickyWeight;
   }
 
@@ -5521,6 +5563,7 @@ export class Player {
     this.updateGoo();
     this.previousNetRenderOffset.copy(this.netRenderOffset);
     const support=this.groundHit?.mesh;
+    const lidReach = this.boardG?.userData.cratePose?.rebound?.reach;
     const net=support&&this.grounded&&this.state==='ride'&&!this.freeSkate&&!this.isBailing&&
       !this.groundHit?.trampolineRim?trampolineSurfacePresentations.get(support):undefined;
     if(net&&support){
@@ -5529,6 +5572,12 @@ export class Player {
       net.press(_renderDelta.x,_renderDelta.z);
       this.netRenderOffset.setFromMatrixColumn(support.matrixWorld,1)
         .multiplyScalar(net.weightOffset(_renderDelta.x,_renderDelta.z));
+    } else if (lidReach) {
+      this.netRenderOffset.set(lidReach.x, 0, lidReach.z);
+    } else if (this.skateLidPress && this.boardG && this.boardCrateBounce && !this.isBailing && this.state === 'air') {
+      // The level has now advanced the art's squash. Carry the deck and
+      // both planted shoes together in the interpolated picture only.
+      if (!this.skateLidPress.draw(this.netRenderOffset, this.boardG, this.airborneT, this.vVel)) this.skateLidPress = null;
     } else if (this.trampolineContact && this.trampolineAir && this.bounceJump) {
       const { top, depth, load, bottomAt } = this.trampolineContact;
       const elapsed = this.trampolineElapsed - bottomAt;
@@ -5558,7 +5607,15 @@ export class Player {
           this.netRenderOffset.set(0, -Math.min(lag, rise + depth), 0);
         }
       }
-    }else{
+    } else if (this.slingAir && this.ragImpacts === 1 && this.ragBounces === 1 && this.vVel > 0 &&
+        this.articulated?.active && this.groundHit && this.pos.y === this.groundHit.y && !legacyContactReplay()) {
+      // A turning glove can miss the floor when the bridge throw reverses in one step.
+      // Seat only the drawn rider on this impact. The takeoff release below eases it away.
+      const gap = this.bailSkinClearance();
+      const lower = Number.isFinite(gap)
+        ? THREE.MathUtils.clamp((gap - BAIL_LIMB_CLEARANCE) / this.groundHit.normal.y, 0, BAIL_LIMB_MOST) : 0;
+      this.netRenderOffset.set(0, -lower, 0);
+    } else {
       // Release the visual seating through takeoff, without popping the model
       // up or adding any velocity/height to the actual jump.
       this.netRenderOffset.multiplyScalar(Math.exp(-24*CONST.fixedStep));
@@ -5978,7 +6035,9 @@ export class Player {
     // speed it gave him, and the turn the leaf had, about the hinge's own line (the leaf's far end came up and
     // over toward the bank, and so does his head), with a little of the other two so that it corkscrews.
     this.redirectBailVelocity(BAIL_V.set(-along.x * back, up, -along.z * back));
-    const rate = (SPIN_BRIDGE_SLING.spin + SPIN_BRIDGE_SLING.spinPerMetre * out + (this.bailSpinVariation() - 0.5) * SPIN_BRIDGE_SLING.spinJitter) * TUNING.ragSpin;
+    const turn = this.articulated?.active && !legacyContactReplay() ? SPIN_BRIDGE_SLING.articulatedSpin : 1;
+    const rate = turn * (SPIN_BRIDGE_SLING.spin + SPIN_BRIDGE_SLING.spinPerMetre * out +
+      (this.bailSpinVariation() - 0.5) * SPIN_BRIDGE_SLING.spinJitter) * TUNING.ragSpin;
     const twist = (this.bailSpinVariation() - 0.5) * 2.4 * TUNING.ragSpin, roll = (this.bailSpinVariation() - 0.5) * 2.2 * TUNING.ragSpin;
     this.ragForwardTrip = false;
     this.ragTripAirDrag = 0;
@@ -6539,6 +6598,7 @@ export class Player {
     this.boardLedge = null;
     this.boardLedgeProgress = this.boardLedgeCoolT = this.boardLedgeCarry = this.boardLedgeOffDeck = this.boardLedgeSeatWeight = this.boardLedgeCrouch = 0;
     this.boardLedgeAfterT = -1;
+    this.metalTouchdown = null;
     this.boardLedgeOffset.set(0, 0, 0);
     this.clearTightropeState(true);
     this.speed = 0;
@@ -6775,6 +6835,7 @@ export class Player {
     this.crateFloorT = 0; // a respawn never inherits "stood on a box"
     this.crateMotion = this.metalStep = this.crateBailContact = null;
     this.boardCrateBounce = this.bounceJump = false;
+    this.skateLidPress = null;
     this.crateFloor = null;
     this.crateSupportLostThisStep = false;
     this.crouchGraceT = 0;
@@ -6812,6 +6873,7 @@ export class Player {
     this.hangClipName = null;
     this.hangExitW = 0;
     this.wallridePose = 0;
+    this.wallridePhase = this.wallrideEntryYaw = 0;
     this.deckPose = 0;
     this.skateMountT = -1;
     this.wallChargePose = 0;
@@ -7338,7 +7400,14 @@ export class Player {
     }
     if (this.competitionFinishT >= 0) { this.stepCompetitionFinish(dt, level); return; }
     this.previousCharacterBounds.copy(this.characterBounds);
-    if (!this.isBailing) this.crateBailContact = null;
+    // A held direction through the get-up is still the same encounter.
+    // Keep just the raised face until he leaves it or changes action.
+    if (!this.isBailing && this.crateBailContact) {
+      const { box } = this.crateBailContact;
+      if (legacyContactReplay() || this.freeSkate || this.state !== 'ride' || this.sliding || this.crawling || this.spinning ||
+          box.min.y <= this.playerBox.max.y || !this.bodyUnderBox(box, 1.5))
+        this.crateBailContact = null;
+    }
     if (this.crateMotion) {
       this.crateMotion.t += dt;
       if (this.crateMotion.t >= this.crateMotion.duration || !this.freeSkate ||
@@ -7950,6 +8019,7 @@ export class Player {
       this.airPeakY = this.pos.y;
       this.bounceJump = false;
       this.boardCrateBounce = false;
+      this.skateLidPress = null;
       this.trampolineAir = false;
     } else {
       // first airborne frame records the pop that launched this air, so the
@@ -8626,6 +8696,13 @@ export class Player {
     // so a correctly timed press is never delayed one fixed step.
     this.syncReusablePrimitives(level);
     this.updateGrab(dt, input);
+    // A command takes the pose permanently. The old pop cannot return
+    // halfway through its catch when a short grab or spin lets go.
+    if ((this.crateMotion?.kind === 'bounce' || this.crateMotion?.kind === 'jump') &&
+        (this.state !== 'air' || this.spinning || this.flipT > 0 || this.grabPhase !== 'none' || this.wallriding))
+      this.crateMotion = null;
+    if (this.crateMotion?.rollSpeed && (!this.grounded || this.manualing || this.spinning || this.revertPoseT > 0))
+      this.crateMotion.rollSpeed = undefined;
     if (this.sliding) this.emitDust(2); // baseball-slide dust off the ground
     // Running kicks up a puff at every footfall — the Crash dust trail.
     if (this.grounded && this.walkAmp > 0.5 && !this.tightropeRail) {
@@ -9914,6 +9991,20 @@ export class Player {
     const maxChange = response * dt;
     if (delta <= maxChange || delta <= 1e-6) this.bailVelocity.copy(BAIL_TARGET);
     else this.bailVelocity.addScaledVector(BAIL_DELTA, maxChange / delta);
+
+    // A held stick can run the recovering feet under the very box that
+    // caught the skull. Leave standing room until the rise is complete.
+    if (this.crateBailContact && this.articulated?.active && !legacyContactReplay()) {
+      const { box, nx, nz } = this.crateBailContact;
+      const gap = nx ? nx * (this.pos.x - (nx > 0 ? box.max.x : box.min.x))
+        : nz * (this.pos.z - (nz > 0 ? box.max.z : box.min.z));
+      const inward = -(this.bailVelocity.x * nx + this.bailVelocity.z * nz);
+      if (inward > 0 && this.bodyUnderBox(box, 1.6)) {
+        const stop = inward * (1 - THREE.MathUtils.smoothstep(gap, .93, 1.48));
+        this.bailVelocity.x += nx * stop;
+        this.bailVelocity.z += nz * stop;
+      }
+    }
 
     const velocity = this.bailVelocity.length();
     if (velocity <= 0.05) {
@@ -11222,9 +11313,13 @@ export class Player {
       // ragdoll forever, keeping the stable-contact gate closed.
       // Once he tumbles, he tumbles on down until the face is one he can lie on (BAIL_FALL_LINE). "Tumbling" means
       // the step before this one was a tumble: the 'ride' case of step() has already counted this step into runTime.
+      const falling = this.ragActive && this.articulated?.active ? this.articulated.body : null;
       const tumbling = Math.abs(this.runTime - dt - this.bailFallLineAt) < 1e-7;
+      // A slip can start between footGrip and footGrip - .03. Give that slip the same downhill
+      // follow-through, or the body can pull him up the very next tick and break support again.
+      const slipped = falling && footSlip && !legacyContactReplay() && this.groundHit!.normal.y < BAIL_FALL_LINE.until;
       const steepBail = this.bailDownT > 0 && this.grounded && this.onTransition &&
-        this.groundHit!.normal.y < (tumbling ? BAIL_FALL_LINE.until : TUNING.footGrip - 0.03);
+        (slipped || this.groundHit!.normal.y < (tumbling ? BAIL_FALL_LINE.until : TUNING.footGrip - 0.03));
       if (this.bailStagger.active) {
         this.speed *= Math.exp(-1.65 * dt);
       } else if (this.bailDownT > 0 && this.bailRecoverT >= 0) {
@@ -11232,6 +11327,8 @@ export class Player {
       } else if (steepBail) {
         this.bailFallLineAt = this.runTime;
         const n = this.groundHit!.normal;
+        // Remove only the body's blocked travel into the face. Keep its spin and motion along the wall.
+        if (falling && !legacyContactReplay()) falling.stopAgainst(n.x, n.z);
         const l = Math.hypot(n.x, n.z) || 1;
         this.axisF.set(n.x / l, 0, n.z / l); // the fall line (normal leans toward the flat)
         this.axisL.set(this.axisF.z, 0, -this.axisF.x);
@@ -11243,7 +11340,6 @@ export class Player {
         // A bail keeps its momentum and SCRUBS it: crashing at 23 should carry
         // you further than crashing at walking pace. Zeroing made every wipeout
         // the same event regardless of how fast you were going.
-        const falling = this.ragActive && this.articulated?.active ? this.articulated.body : null;
         if (falling && falling.age > 0) {
           const { vx, vz } = this.bailFeedback ??= readBailFeedback(falling, false);
           const planar = Math.hypot(vx, vz);
@@ -13947,15 +14043,13 @@ export class Player {
         // actually held a rotation — the snap-on-release lands sub-90 spins at 0.)
         // A sketchy landing reads its stance off the NEAREST line instead.
         const isSwitch = spun && (sketchy ? devPi < dev0 : devPi <= tol);
-        if (isSwitch) {
-          this.stance = -this.stance as 1 | -1;
-          // The deck turned with him and stays turned: the end he popped off
-          // now trails, as it does after a revert. (Coming back down a wall
-          // the travel reversed under the deck as well, and the two half
-          // turns leave it leading again.) Without this the board was drawn
-          // the other way round from the frame he touched down.
-          if (!fakieDropIn) this.deckYawOffset = wrapAngle(this.deckYawOffset + Math.PI);
-        }
+        if (isSwitch) this.stance = -this.stance as 1 | -1;
+        // Keep the physical nose under the same shoe at touchdown. Both
+        // landing a half turn and rolling back down a wall swap which end
+        // leads. Together they cancel. Earlier replays used the old end for
+        // the next nose/tail stall when coming down a wall without a turn.
+        if (isSwitch !== fakieDropIn && (isSwitch || !legacyContactReplay()))
+          this.deckYawOffset = wrapAngle(this.deckYawOffset + Math.PI);
         if (sketchy) {
           // Kept it — barely. The wobble scrubs speed and shakes the body for
           // a beat; the spin below pays half. Riding away is the reward.
@@ -14052,6 +14146,12 @@ export class Player {
         return;
       }
 
+      // The wheels can leave a single lid well before the remount
+      // settles. Start the next bend on the actual surface below.
+      if (this.boardLedgeAfterT >= 0 && this.boardLedgeLanding === 'metal' && this.freeSkate && !this.isBailing && this.footStudyImpact > 2.6) {
+        this.metalTouchdown = { age: 0, load: THREE.MathUtils.smoothstep(this.footStudyImpact, 0, 9) };
+        this.absorbMetalTouchdown(0);
+      }
       if (audibleSkateLanding && !this.isBailing && !wasPipeHang && this.footStudyImpact > 2.6 &&
           !(hit.mesh && ropeBridgeContacts.has(hit.mesh))) {
         this.sound.hit(this.supportSound(hit),.27+this.footStudyImpact/32,rollLanding || this.footStudyImpact>17);
@@ -14244,11 +14344,14 @@ export class Player {
     const back = this.spineG ? rig.joints.find(joint => joint.node === this.spineG)?.rest.position : undefined;
     if (back && this.spineG) homes.set(this.spineG, new THREE.Vector3(back[0], back[1], back[2]));
     const lengths = this.playerAnimationBridge.currentDeformations;
+    // On a bridge throw or interrupted rise, begin() already has BAIL_V as its incoming travel.
+    // Older takes let the last stretched segment overwrite it.
+    const axis = legacyContactReplay() ? BAIL_V : BAIL_LENGTH_AXIS;
     for (const policy of rig.deformations) {
       const length = lengths[policy.controlId] ?? 1;
       if (!(length > 0.2) || Math.abs(length - 1) < 1e-4) continue;
       const anchor = rig.jointsById.get(policy.jointId)?.node;
-      const axis = BAIL_V.set(policy.lengthAxis[0], policy.lengthAxis[1], policy.lengthAxis[2]);
+      axis.set(policy.lengthAxis[0], policy.lengthAxis[1], policy.lengthAxis[2]);
       if (!anchor || axis.lengthSq() < 1e-8) continue;
       axis.normalize();
       for (const id of policy.downstreamJointIds) {
@@ -14335,15 +14438,19 @@ export class Player {
     // (a body thrown by a spin bridge keeps less of its run along the ground than any other: see SPIN_BRIDGE_SLING)
     const thrown = this.slingAir;
     const prepared = this.bailResponse.landing(hit, into);
-    const active = this.articulated?.active;
+    const active = this.articulated?.active ? this.articulated.body : null;
+    const thrownBody = thrown && !legacyContactReplay() ? active : null;
     const landingGive = this.feetFirstLanding ? .045 : THREE.MathUtils.lerp(.16,.60,THREE.MathUtils.smoothstep(into,9,32));
-    const restitution = active ? TUNING.ragBounce * landingGive : TUNING.ragBounce;
+    // Let the articulated body absorb the second landing after its first clear bounce.
+    const restitution = active && !(thrownBody && this.ragImpacts === 1) ? TUNING.ragBounce * landingGive : TUNING.ragBounce;
     const lift = resolveBailGroundVelocity(BAIL_V, n, n.y > .6 ? restitution : 0, settleSpeed, prepared);
     const rebound = lift > (active ? 1.3 : 0);
     if (!rebound && lift > 0) BAIL_V.addScaledVector(n, -lift);
     if (thrown) {
       const off = BAIL_V.dot(n);
       BAIL_V.addScaledVector(n, -off).multiplyScalar(SPIN_BRIDGE_SLING.carry).addScaledVector(n, off);
+      // Once grounded, the player follows the rig's velocity. Slow both on the same impact.
+      thrownBody?.scalePlanarTravel(SPIN_BRIDGE_SLING.carry);
     }
     Player.RAG_IMPULSE.add(BAIL_V);
     this.kickRagdollContact(n, Player.RAG_IMPULSE, into, undefined, prepared);
@@ -14978,7 +15085,8 @@ export class Player {
   }
 
   private ladderLanding(level: Level, point: THREE.Vector3): boolean {
-    const hit = this.queryGround(level, point.x - this.pos.x, point.z - this.pos.z, point.y + .13);
+    // Look from the lip even when choosing a lead foot down on the floor.
+    const hit = this.queryGround(level, point.x - this.pos.x, point.z - this.pos.z, point.y + .13, point.y);
     return !!hit && !hit.lethal && !hit.crate && hit.normal.y > .85 &&
       Math.abs(hit.y - point.y) < .13 && !this.ledgeBodyBlocked(point, hit.y, level);
   }
@@ -14994,7 +15102,7 @@ export class Player {
       this.grounded = false;
       this.groundHit = null;
       this.walkRamp = 0;
-      this.ropeFaceYaw = this.visualYaw = ladder.yaw;
+      this.ropeFaceYaw = ladder.yaw;
       this.surfaceName = ladder.rope ? 'rope ladder' : 'ladder';
       sfx.play(ladder.rope ? 'ropeCatch' : 'chainCatch', .48, 1.05);
       break;
@@ -15005,8 +15113,15 @@ export class Player {
     const from = Math.floor(grip.stride);
     // Finish stepping over the lip if the stick centres. Down can reverse
     // that transfer, but a pause never leaves the feet standing in air.
-    const move = Math.abs(input.moveY) > .2 ? input.moveY : grip.pull > 0 ? grip.direction : 0;
-    const done = grip.step(dt, move * CONST.ropeClimbSpeed, this.pos, point => this.ladderLanding(level, point));
+    const move = Math.abs(input.moveY) > .2 ? input.moveY : grip.pull > 0 || grip.mount < 1 ? grip.direction : 0;
+    const done = grip.step(dt, move, this.pos, point => this.ladderLanding(level, point));
+    // A swinging end can float several centimetres above the ground. Set
+    // the weight down over the last step, leaving a real gap for a fall.
+    if (grip.mount < 1) {
+      const floor = this.queryGround(level, 0, 0, this.pos.y + .15);
+      if (floor && !floor.lethal && Math.abs(floor.y - this.pos.y) < .18)
+        this.pos.y = THREE.MathUtils.lerp(floor.y, this.pos.y, THREE.MathUtils.smoothstep(grip.mount, 0, 1));
+    }
     this.ropeClimbDirection = grip.direction;
     this.ropeClimbPhase = grip.stride / 2 % 1;
     if (Math.floor(grip.stride) !== from && grip.pull === 0)
@@ -17151,6 +17266,8 @@ export class Player {
 
   private armBailRecovery(duration: number): void {
     this.bailObstruction.reset();
+    // A fresh run can reach the same runTime as a previous tumble.
+    if (!legacyContactReplay()) this.bailFallLineAt = -Infinity;
     this.articulated?.clear();
     this.bailSpinSeed = this.simSeed;
     this.bailSeverity = 0; this.feetFirstLanding = false; this.detachedJumpBail = false;
@@ -17230,7 +17347,8 @@ export class Player {
     return true;
   }
 
-  private bail(impactSpeed = this.speed, cause: WipeoutCause = 'balance', impact = Math.abs(impactSpeed), releaseSpin?: THREE.Vector3): void {
+  private bail(impactSpeed = this.speed, cause: WipeoutCause = 'balance', impact = Math.abs(impactSpeed), releaseSpin?: THREE.Vector3,
+    sparkPoint?: THREE.Vector3): void {
     this.crateMotion = this.metalStep = this.crateBailContact = null;
     this.retireWallKickFlight(); // a tumble reads momentum as axisF * speed
     if (this.kiteTowing) { this.die(cause); return; }
@@ -17288,7 +17406,7 @@ export class Player {
     this.invulnTimer = Math.max(CONST.bailInvuln, this.bailDownT + 0.15);
     this.loseCombo();
     this.sound.reaction(cause==='rail' || impact>14 || Math.abs(entryVertical)>14);
-    this.emitSparks(8, 0xffb545, 2);
+    this.emitSparks(8, 0xffb545, 2, sparkPoint);
     if (cause === 'balance') {
       this.bailBalanceFall = true;
       const kind = manualFailure ? balanceSign > 0 ? 'back' : 'forward' : 'side';
@@ -17495,6 +17613,24 @@ export class Player {
   private updateFlyBoard(dt: number, level: Level): void {
     if (!this.looseBoard) return;
     level.discardedBoards.step(this.looseBoard, dt, level);
+    // A leading hand can hit steel first. The deck gets to finish the
+    // last few centimetres of its own flight before it ricochets.
+    const face = this.crateBailContact;
+    if (face?.kind === 'wall' && this.isBailing && this.bailPhysics === 'active' && !legacyContactReplay()) {
+      const { box, nx, nz } = face;
+      const into = -(this.flyBoardVel.x * nx + this.flyBoardVel.z * nz);
+      if (into > .1) {
+        const root = this.looseBoard.root;
+        const depth = this.crateDeckDepth(box, nx, nz, root, CRATE_NORMAL);
+        if (depth >= -.012) {
+          root.position.x += nx * (depth + .012);
+          root.position.z += nz * (depth + .012);
+          this.kickCrateBoard(nx, nz, into);
+          box.clampPoint(CRATE_NORMAL, CRATE_NORMAL);
+          this.emitSparks(5, 0xffb545, 1.6, CRATE_NORMAL);
+        }
+      }
+    }
     // Keep the old missing-board gameplay window, but release its visual to
     // the level instead of recalling/deleting it. Every remount gets a new deck.
     if (this.freeSkate || this.state === 'grind' || this.flyBoardT <= 0) {
@@ -19055,7 +19191,7 @@ export class Player {
 
   // ---------------------------------------------------------------- sparks --
 
-  private emitSparks(count: number, color: number, kick: number): void {
+  private emitSparks(count: number, color: number, kick: number, at = this.pos): void {
     const back = this.axisF.clone().multiplyScalar(-Math.sign(this.speed || 1));
     for (const s of this.sparks) {
       if (count <= 0) break;
@@ -19067,9 +19203,9 @@ export class Player {
       (s.mesh.material as THREE.MeshBasicMaterial).color.setHex(color);
       s.mesh.visible = true;
       s.mesh.position.set(
-        this.pos.x + (Math.random() - 0.5) * 0.3,
-        this.pos.y + 0.05,
-        this.pos.z + (Math.random() - 0.5) * 0.3,
+        at.x + (Math.random() - 0.5) * 0.3,
+        at.y + 0.05,
+        at.z + (Math.random() - 0.5) * 0.3,
       );
       s.vel
         .set((Math.random() - 0.5) * 2.4, 0.8 + Math.random() * 2.4, (Math.random() - 0.5) * 2.4)
@@ -19529,9 +19665,9 @@ export class Player {
     // A pull-up is an upward body attack. Reuse the normal typed contacts:
     // wood breaks, TNT/Nitro remain dangerous, and steel stays solid.
     const mantleContact = ledgeOnly && this.ledgePhase === 'climb';
-    const ridingWithDirection = this.freeSkate &&
-      Boolean(this.rawInput.moveX || this.rawInput.moveY);
-    const canSmashWood = ridingWithDirection || Math.abs(this.speed) >= TUNING.smashSpeed;
+    const legacyContact = legacyContactReplay();
+    const steering = this.freeSkate && Boolean(this.rawInput.moveX || this.rawInput.moveY);
+    const canSmashWood = steering || ((this.freeSkate || legacyContact) && Math.abs(this.speed) >= TUNING.smashSpeed);
     let crateBoardSmashTax = false;
     if (this.metalStep) this.advanceMetalStep(dt);
     this.refreshCharacterBounds();
@@ -19555,7 +19691,8 @@ export class Player {
       const solid = metalCrate(c);
       // Side-by-side steel lids share a lip. Do not restart the lift on
       // every box touching the wheels while crossing the seam.
-      if (this.metalStep && solid && Math.abs(this.metalStep.crate.box.max.y - c.box.max.y) < .02) continue;
+      const stepLid = this.metalStep?.crate ?? this.boardLedge?.metal?.crate;
+      if (stepLid && solid && Math.abs(stepLid.box.max.y - c.box.max.y) < .02) continue;
       const crateTouch = crateStompContacts.has(c) || (solid ? this.playerBox : this.crateBodyBox).intersectsBox(c.box);
       // Falling metal is fatal outside invincibility or recovery grace.
       if (
@@ -19605,17 +19742,34 @@ export class Player {
           level.detonate(c);
         continue;
       }
+      let woodContact = this.crateBodyBox;
       if (headSides.has(c)) {
-        this.meetCrateWithHead(c.box, dt);
+        if (!this.freeSkate || solid || legacyContact) {
+          this.meetCrateWithHead(c.box, dt);
+          continue;
+        }
+        // A raised wooden face still has to meet the rider. Once it does,
+        // use the same mounted smash or rebound as a low wooden face.
+        if (!this.headMeetsCrate(c.box)) continue;
+        woodContact = this.characterHeadBounds;
+      }
+      // On a coasting impact the nose meets steel ahead of the movement
+      // hull. Preserve the last possible jump release and all lid tests.
+      if (!crateTouch && (c.metal || c.metalBounce || c.bangUsed) && !c.fallVel && this.freeSkate &&
+          this.grounded && this.state === 'ride' && !this.isBailing && !this.charging && !this.rawInput.jumpHeld &&
+          !this.boardLedge && this.bailPhysics === 'active' && !legacyContact &&
+          c.box.max.y > this.pos.y && c.box.min.y < this.playerBox.max.y &&
+          (this.bodyUnderBox(c.box, METAL_STEP_NOSE) || this.crateBodyBox.intersectsBox(c.box))) {
+        this.meetMetalCrate(level, c, dt);
         continue;
       }
       // The board nose reaches a metal lip before the movement box does.
       // Start lifting there, without enlarging switches, hazards or stomps.
-      if (!crateTouch && solid && this.jumpingAtMetal && !this.metalStep &&
+      if (!crateTouch && solid && this.jumpingAtMetal && !this.metalStep && !this.boardLedge &&
           !(this.spinning && (c.bang || c.nitroBang)) &&
           c.box.max.y > this.pos.y && c.box.min.y < this.playerBox.max.y &&
           c.box.max.y - this.pos.y <= CRATE_SIZE + .05 &&
-          this.bodyUnderBox(c.box, METAL_STEP_NOSE)) {
+          this.bodyUnderBox(c.box, METAL_STEP_NOSE + (legacyContact ? 0 : 2 * Math.abs(this.speed) * dt))) {
         this.meetMetalCrate(level, c, dt);
         continue;
       }
@@ -19679,7 +19833,7 @@ export class Player {
           } else if (this.invincible || this.sliding || mantleContact) {
             level.detonate(c);
           } else if (this.state === 'grind') {
-            if (this.grindVel >= TUNING.smashSpeed) level.detonate(c);
+            if (this.grindVel >= TUNING.tntSmashSpeed) level.detonate(c);
             else this.bailFromRail(0);
           } else if (crateStompContacts.has(c)) {
             if (this.slamActive) {
@@ -19691,7 +19845,7 @@ export class Player {
               sfx.play('crateBounce', 0.7);
               this.state = 'air';
               this.grounded = false;
-              this.bounceRefresh(true);
+              this.bounceRefresh(c);
               this.charging = false;
               this.chargeTimer = 0;
             }
@@ -19699,14 +19853,14 @@ export class Player {
             level.lightFuse(c);
             this.vVel = -1;
           } else {
-            // Rolling into it ON THE BOARD: a smash-speed hit pops it outright
-            // (same bar as smashing a crate), anything slower lights the fuse.
+            // A board hit at TNT's own threshold detonates it outright.
+            // Slower impacts above a crawl light the fuse.
             // ON FOOT it is a wall and nothing else — running into a TNT must
             // not start the countdown, or every corridor with one in it turns
             // into a timer you started by accident. The fuse is lit by JUMPING
             // on it (the stomp above), which is a thing you have to mean.
             if (this.freeSkate) {
-              if (Math.abs(this.speed) >= TUNING.smashSpeed) {
+              if (Math.abs(this.speed) >= TUNING.tntSmashSpeed) {
                 level.detonate(c);
                 continue;
               }
@@ -19749,7 +19903,7 @@ export class Player {
               this.snapFeetToCrateLid(c);
               this.state = 'air';
               this.grounded = false;
-              this.bounceRefresh(true);
+              this.bounceRefresh(c);
               this.score(CONST.ptsBouncy, 'Boing');
               level.bounceCrateArt(c);
               sfx.play('bouncyBounce', 0.9, 0.8);
@@ -19763,7 +19917,7 @@ export class Player {
             this.snapFeetToCrateLid(c);
             this.state = 'air';
             this.grounded = false;
-            this.bounceRefresh(true);
+            this.bounceRefresh(c);
             this.charging = false;
             this.chargeTimer = 0;
             this.score(CONST.ptsBouncy * (perfect ? 2 : 1), perfect ? 'Perfect Boing' : 'Boing');
@@ -19774,8 +19928,7 @@ export class Player {
             this.vVel = -1; // head bonk on the underside
           } else if (
             c.bouncy &&
-            (this.invincible || this.sliding || this.slamActive || mantleContact ||
-              (this.freeSkate && canSmashWood))
+            (this.invincible || this.sliding || this.slamActive || mantleContact || canSmashWood)
           ) {
             // A side hit breaks a wooden arrow. Landing on its lid bounces above.
             this.smashCrate(level, c);
@@ -19783,7 +19936,7 @@ export class Player {
           } else if (this.isLatchedCrateTopCarry(c.box)) {
             // The short lid claim owns this tiny trailing-edge overlap.
           } else if (c.metalBounce) this.meetMetalCrate(level, c, dt);
-          else this.bumpOffWood(c.box, this.crateBodyBox);
+          else this.bumpOffWood(c.box, woodContact);
         }
         continue;
       }
@@ -19830,7 +19983,7 @@ export class Player {
             this.snapFeetToCrateLid(c);
             this.state = 'air';
             this.grounded = false;
-            this.bounceRefresh(true);
+            this.bounceRefresh(c);
             this.charging = false;
             this.chargeTimer = 0;
             sfx.play('crateBounce', 0.7);
@@ -19882,7 +20035,7 @@ export class Player {
             sfx.play('crateBounce', 0.7);
             this.state = 'air';
             this.grounded = false;
-            this.bounceRefresh(true);
+            this.bounceRefresh(c);
           }
         } else if (crateBonkContacts.has(c)) {
           // A true underside crossing breaks wood regardless of where the
@@ -19903,7 +20056,7 @@ export class Player {
           this.smashCrate(level, c);
           crateBoardSmashTax = true;
         } else if (this.freeSkate) {
-          this.bumpOffWood(c.box, this.crateBodyBox);
+          this.bumpOffWood(c.box, woodContact);
         } else if (this.canStandOnCrate(c.box)) {
           this.standOnCrate(c);
         } else if (this.isLatchedCrateTopCarry(c.box)) {
@@ -20496,23 +20649,17 @@ export class Player {
     for (const cp of level.checkpoints) {
       if (level.runMode) break; // run modes have no checkpoints — the start IS the checkpoint
       if (cp.active) continue;
-      // A floating checkpoint is a wooden crate, too. The movement box is
-      // much shorter than the posed character, so resolve the skull first.
-      const raised = cp.box.min.y > this.playerBox.max.y;
+      // A floating checkpoint is wood too. Its side can reach the skull
+      // above the movement box, where the same mounted smash rules apply.
+      const raisedHead = cp.box.min.y > this.playerBox.max.y && !this.isBailing &&
+        this.characterHeadBounds.intersectsBox(cp.box);
       if (this.spinning && this.spinBox.intersectsBox(cp.box)) {
         this.bankCheckpoint(level, cp);
-      } else if (raised && !this.isBailing && this.characterHeadBounds.intersectsBox(cp.box)) {
-        if (this.isBonking(cp.box, level)) {
-          this.bankCheckpoint(level, cp);
-          this.vVel = Math.min(this.vVel, 2);
-        } else if (this.spinning || this.sliding || this.slamActive || this.state === 'grind' || this.invincible) {
-          this.bankCheckpoint(level, cp);
-        } else if (this.state === 'air' || this.state === 'ride') this.meetCrateWithHead(cp.box, dt);
-      } else if (this.playerBox.intersectsBox(cp.box)) {
+      } else if (raisedHead || this.playerBox.intersectsBox(cp.box)) {
         if (this.isBailing) {
           // tumbling body: no banking, no bounce — scenery
           if (this.grounded) this.pushOutOf(cp.box);
-        } else if (this.sliding || this.kiteTowing) {
+        } else if (this.sliding || this.kiteTowing || (raisedHead && (this.spinning || this.invincible))) {
           this.bankCheckpoint(level, cp);
         } else if (this.isStomping(cp.box)) {
           this.bankCheckpoint(level, cp);
@@ -20521,17 +20668,21 @@ export class Player {
           sfx.play('crateBounce', 0.7);
           this.state = 'air';
           this.grounded = false;
-          this.bounceRefresh(true);
+          this.bounceRefresh(cp);
         } else if (this.isBonking(cp.box, level)) {
           this.bankCheckpoint(level, cp);
           this.vVel = Math.min(this.vVel, 2);
+        } else if (raisedHead && this.state !== 'grind' && !this.slamActive && (!this.freeSkate || legacyContact)) {
+          if (this.state === 'air' || this.state === 'ride') this.meetCrateWithHead(cp.box, dt);
+        } else if (raisedHead && this.freeSkate && this.state !== 'grind' && !this.slamActive && !this.headMeetsCrate(cp.box)) {
+          continue;
         } else if (this.state === 'grind' || this.slamActive || canSmashWood) {
           // A steered board or a fast coasting impact banks the checkpoint.
           this.bankCheckpoint(level, cp);
           this.speed *= 0.92;
           this.startCrateMotion('smash');
         } else {
-          this.bumpOffWood(cp.box, this.playerBox);
+          this.bumpOffWood(cp.box, raisedHead ? this.characterHeadBounds : this.playerBox);
         }
       }
     }
@@ -20792,13 +20943,16 @@ export class Player {
   // A crate bounce is a fresh launch: the double jump re-arms, its window
   // clock restarts (next frame records the bounce pop as the window's scale),
   // and even a skate-origin air earns ONE extra tap off the lid.
-  private bounceRefresh(fromCrate = false): void {
+  private bounceRefresh(lid?: Crate | Checkpoint): void {
     this.trampolineAir = false; // a crate/enemy bounce starts its own ordinary air
     const rescued = this.retireAirRescueFailure();
-    this.boardCrateBounce = fromCrate && this.freeSkate && !rescued;
-    if (this.boardCrateBounce) {
+    this.boardCrateBounce = !!lid && this.freeSkate && !rescued;
+    if (lid && this.boardCrateBounce) {
       this.airFromSkate = true;
       this.startCrateMotion('bounce');
+      this.skateLidPress = new SkateLidPress(lid, this.runLevel);
+      if (this.crateMotion) this.crateMotion.rebound = skateLidLoad(lid.box, this.pos.x, this.pos.z,
+        this.visualYaw + this.grabSpinAngle, this.stance, -this.pfPrevVVel, this.vVel);
     }
     this.clearCoyoteJumpWindow();
     this.airJumpUsed = false;
@@ -20832,8 +20986,17 @@ export class Player {
 
   private startCrateMotion(kind: SkateCrateMotion['kind']): void {
     if (!this.freeSkate || this.isBailing || (this.state !== 'ride' && this.state !== 'air')) return;
-    if (kind === 'smash' && this.crateMotion && this.crateMotion.t < .16) return;
-    this.crateMotion = { kind, t: 0, duration: CRATE_MOTION_SECONDS[kind],
+    // A stack is one dip. Keep the ongoing turn or launch through a second
+    // box, without restarting the rider's compression partway through it.
+    if (this.crateMotion && (kind === 'smash' || kind === 'bump' && this.crateMotion.kind === 'bump')) return;
+    // A boosted arrow has more hang time. Keep the board gathered
+    // through its own apex rather than releasing back into an ollie rise.
+    const duration = kind === 'bounce'
+      ? THREE.MathUtils.clamp(this.vVel / TUNING.riseGravity + .09, .45, .72) : CRATE_MOTION_SECONDS[kind];
+    const spring = kind === 'jump' ? this.crateMotion : null;
+    this.crateMotion = { kind, t: 0, duration,
+      rollSpeed: (kind === 'bump' || kind === 'smash') && this.grounded ? Math.abs(this.speed) : undefined,
+      rebound: spring?.rebound ? {...spring.rebound, tapAt:spring.t} : undefined,
       side: kind === 'bump' ? this.softSkateImpactSide : this.stance };
   }
 
@@ -21770,6 +21933,7 @@ export class Player {
     this.axisF.set(rebound.x / this.speed, 0, rebound.z / this.speed);
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.softSkateImpactNormal.set(rebound.nx, 0, rebound.nz);
+    this.softSkateImpactWood = false;
     this.softSkateImpactSide = Math.sign(vx * rebound.z - vz * rebound.x) || 1;
     // Distinct contacts can steer again, without machine-gunning the pose/sound.
     if (this.softSkateImpactT < SOFT_SKATE_IMPACT_SECONDS - 0.16) this.softSkateImpactT = SOFT_SKATE_IMPACT_SECONDS;
@@ -21989,11 +22153,29 @@ export class Player {
   }
 
   private meetCrateWithHead(box: THREE.Box3, dt: number): void {
-    if (this.isBailing || !this.headMeetsCrate(box)) return;
+    if (this.isBailing) return;
+    const held = this.crateBailContact;
+    if (held?.box === box && !this.freeSkate) {
+      // Rest at the face instead of starting another fall. Tangential
+      // motion and moving back from the crate keep their full response.
+      const { nx, nz } = held;
+      const depth = Math.max(this.crateHeadOverlap(box, nx, nz), this.crateGloveDepth(box, nx, nz));
+      if (depth <= 0) return;
+      const inward = Math.max(0, -(this.walkVelocity.x * nx + this.walkVelocity.z * nz));
+      this.walkVelocity.x += nx * inward;
+      this.walkVelocity.z += nz * inward;
+      this.speed = this.walkVelocity.dot(this.axisF);
+      const shift = depth + .012;
+      this.pos.x += nx * shift;
+      this.pos.z += nz * shift;
+      this.translateCollisionBoxes(nx * shift, 0, nz * shift);
+      return;
+    }
+    if (!this.headMeetsCrate(box)) return;
     const { nx, nz, depth } = crateSide(box, this.characterHeadBounds);
     const into = ((this.prevPos.x - this.pos.x) * nx + (this.prevPos.z - this.pos.z) * nz) / Math.max(dt, .0001);
     if (into <= .1) return; // jumping beside a stack or the pose alone moving
-    this.crateWallBail(box, nx, nz, depth, into);
+    this.crateWallBail(box, nx, nz, depth, into, this.freeSkate ? 'wall' : 'head');
   }
 
   private crateHeadOverlap(box: THREE.Box3, nx: number, nz: number): number {
@@ -22003,22 +22185,109 @@ export class Player {
               : (nz > 0 ? box.max.z - head.min.z : head.max.z - box.min.z);
   }
 
-  private crateWallBail(box: THREE.Box3, nx: number, nz: number, depth: number, into: number): void {
-    const retreat = depth + .02;
-    this.pos.x += nx * retreat;
-    this.pos.z += nz * retreat;
-    this.translateCollisionBoxes(nx * retreat, 0, nz * retreat);
-    this.bail(this.speed, 'wall', into);
+  private crateWallBail(box: THREE.Box3, nx: number, nz: number, depth: number, into: number, kind: 'wall' | 'head' = 'wall'): void {
+    this.beginCrateBail({ box, nx, nz, kind }, depth, into);
     if (!this.isBailing) return;
-    this.crateBailContact = { box, nx, nz };
-    if (this.articulated?.active) {
-      this.articulated.wall = box;
-      this.articulated.body.stopAgainst(nx, nz);
-    }
-    this.redirectBailVelocity(BAIL_V.set(nx * into * .32, Math.min(this.vVel, 2), nz * into * .32));
     this.airFromSkate = false;
     this.airMomentum = true;
     sfx.play('crunch', .85, .7);
+  }
+
+  // The struck end can be the tail. Sample it on the pitched deck so a
+  // lifted nose does not move a jumping rider back by a full half-board.
+  private crateDeckDepth(box: THREE.Box3, nx: number, nz: number, board: THREE.Object3D | null = this.boardG, at?: THREE.Vector3): number {
+    if (!board) return -Infinity;
+    board.updateWorldMatrix(true, false);
+    const deck = skateboardSettings.value;
+    const face = nx ? (nx > 0 ? box.max.x : box.min.x) : (nz > 0 ? box.max.z : box.min.z);
+    let deep = -Infinity;
+    for (const u of [-1, -.96, -.88, -.72, 0, .72, .88, .96, 1]) {
+      const z = u * (u > 0 ? deck.deckNoseLength : deck.deckTailLength);
+      const width = evaluateSkateboardHalfWidth(deck, u);
+      for (const x of [-width, width]) {
+        const y = deck.boardToGroundDistance + evaluateSkateboardSurfaceHeight(deck, x, z);
+        const tip = CRATE_EDGE.set(x, y, z).multiplyScalar(deck.overallScale).applyMatrix4(board.matrixWorld);
+        if (tip.y < box.min.y - .04 || tip.y > box.max.y + .04 ||
+            (nx ? tip.z < box.min.z || tip.z > box.max.z : tip.x < box.min.x || tip.x > box.max.x)) continue;
+        const depth = (nx || nz) * (face - (nx ? tip.x : tip.z));
+        if (depth > deep) {
+          deep = depth;
+          at?.copy(tip);
+        }
+      }
+    }
+    return deep;
+  }
+
+  // A stretched arm can arrive a frame before the kicked nose.
+  // Only test it on an already blocked approach to a solid column.
+  private crateGloveDepth(box: THREE.Box3, nx: number, nz: number, at?: THREE.Vector3): number {
+    this.interactionShift.copy(this.pos).sub(this.group.position);
+    let deep = -Infinity;
+    for (const wrist of [this.wristR, this.wristL]) {
+      if (!wrist || !this.interactionMeasure.measureRelative(wrist, null, CRATE_SKULL) ||
+          !CRATE_SKULL.translate(this.interactionShift).intersectsBox(box)) continue;
+      const depth = nx ? (nx > 0 ? box.max.x - CRATE_SKULL.min.x : CRATE_SKULL.max.x - box.min.x)
+                       : (nz > 0 ? box.max.z - CRATE_SKULL.min.z : CRATE_SKULL.max.z - box.min.z);
+      if (depth > deep) {
+        deep = depth;
+        if (at) CRATE_SKULL.getCenter(at);
+      }
+    }
+    return deep;
+  }
+
+  private kickCrateBoard(nx: number, nz: number, into: number): void {
+    const kick = Math.min(22, into), side = this.stance * (2.7 + .11 * kick), out = .76 + .07 * kick;
+    this.flyBoardVel.set(nx * out - nz * side, Math.min(2.3, this.vVel * .35 + .8), nz * out + nx * side);
+    this.flyBoardAng.set(-nz * 2, -this.stance * 5.8, nx * 2);
+  }
+
+  private beginCrateBail(contact: CrateContact, depth: number, into: number): void {
+    const { box, nx, nz, kind } = contact;
+    const trip = kind === 'trip', head = kind === 'head';
+    const posed = this.bailPhysics === 'active' && !legacyContactReplay();
+    const high = head || box.min.y > this.playerBox.max.y;
+    const at = high ? this.characterHeadBounds.getCenter(new THREE.Vector3()) : this.pos.clone();
+    const deck = high ? -Infinity : this.crateDeckDepth(box, nx, nz, this.boardG, at);
+    const following = !trip && !high && Number.isFinite(deck) && depth > deck + .065;
+    if (following) this.crateGloveDepth(box, nx, nz, at);
+    box.clampPoint(at, at);
+    if (nx) at.x = (nx > 0 ? box.max.x : box.min.x) + nx * .025;
+    if (nz) at.z = (nz > 0 ? box.max.z : box.min.z) + nz * .025;
+    const retreat = posed ? Math.max(0, depth + .018) : trip ? 0 : depth + .02;
+    this.pos.x += nx * retreat;
+    this.pos.z += nz * retreat;
+    this.translateCollisionBoxes(nx * retreat, 0, nz * retreat);
+    this.bail(this.speed, trip ? 'trip' : 'wall', trip ? Math.abs(this.speed) : into, undefined, posed ? at : undefined);
+    if (!this.isBailing) return;
+    const rig = this.articulated;
+    if (rig?.active || !trip) this.crateBailContact = contact;
+    if (rig?.active) {
+      rig.wall = box;
+      if (!trip || posed) rig.body.stopAgainst(nx, nz);
+      if (posed && this.riderG) {
+        rig.beginCrateImpact(contact, this.ragdollPoseJoints(), this.riderG,
+          this.playerAnimationBridge.currentDeformations, into, !this.grounded);
+        // The trucks stop at the same face as the rider. Scatter the free
+        // board back and out to the side, clear of the falling legs.
+        if (this.looseBoard && !head) {
+          this.looseBoard.root.position.x += nx * retreat;
+          this.looseBoard.root.position.z += nz * retreat;
+          if (following) {
+            const speed = Math.min(into * .69, (depth - deck - .025) / CONST.fixedStep);
+            this.flyBoardVel.set(-nx * speed, this.vVel * .42, -nz * speed);
+            this.flyBoardAng.multiplyScalar(.24);
+          } else this.kickCrateBoard(nx, nz, into);
+        }
+      }
+    }
+    if (posed && rig?.active) {
+      // Stay with the loaded arms. The released body supplies the full
+      // rebound velocity once pressure comes off the crate.
+      const out = this.grounded ? 0 : Math.min(2.4, .12 * into);
+      this.redirectBailVelocity(BAIL_V.set(nx * out, Math.min(this.vVel, 2), nz * out));
+    } else if (!trip) this.redirectBailVelocity(BAIL_V.set(nx * into * .32, Math.min(this.vVel, 2), nz * into * .32));
   }
 
   private bumpOffWood(box: THREE.Box3, body: THREE.Box3): void {
@@ -22029,6 +22298,9 @@ export class Player {
         this.pos.x += nx * retreat;
         this.pos.z += nz * retreat;
         this.translateCollisionBoxes(nx * retreat, 0, nz * retreat);
+        // The rebound timer can outlast a turn interrupted by another
+        // contact. Do not bring the generic wall brace back on release.
+        this.softSkateImpactWood = true;
         this.startCrateMotion('bump');
         return;
       }
@@ -22064,18 +22336,41 @@ export class Player {
       const jumping = this.jumpingAtMetal;
       const frontal = into > .1 && into >= Math.abs(this.speed) * TUNING.wallBailFrontal;
       if (frontal && (jumping || into >= TUNING.crateTripSpeed)) {
+        // A trick in progress keeps its deck and normal air controls.
+        // Switches, springs and recorded truck lifts keep their timing.
+        const clamber = jumping && !legacyContactReplay() && (c.metal || c.bangUsed) && !c.fallVel &&
+          !this.boardLedge && !this.railVault && !this.spinning && this.flipT <= 0 && !this.specialFlip &&
+          this.grabPhase === 'none' && !this.wallPlantOwnsRide && !this.kiteTowing;
+        const reach = METAL_STEP_NOSE + (clamber ? 2 : jumping || legacyContactReplay() ? 0 : 1) * into * dt;
+        if (jumping && CONST.playerHalf.z - depth > reach) return;
+        if (clamber) {
+          // Look two ticks ahead of the nose. Leave a rising ollie alone if the
+          // movement hull will already be clear when it reaches the lip.
+          const crossing = (CONST.playerHalf.z - depth) * this.speed / into;
+          const side = nx ? this.pos.z + this.axisF.z * crossing : this.pos.x + this.axisF.x * crossing;
+          const low = nx ? c.box.min.z : c.box.min.x, high = nx ? c.box.max.z : c.box.max.x;
+          if (side < low - CONST.playerHalf.x || side > high + CONST.playerHalf.x) return;
+          const ticks = Math.max(0, Math.ceil(-depth / (into * dt)));
+          if (this.vVel > 0 && this.pos.y + ticks * dt * (this.vVel - .5 * this.airGravityAt() * (ticks + 1) * dt) >= c.box.max.y) return;
+        }
         // One solid column, regardless of which row was authored first.
         const cap = level.crates.find(above =>
           above !== c && above.alive && !above.pending && metalCrate(above) &&
           crateOnCrate(above, c) &&
           above.box.max.y - this.pos.y > CRATE_SIZE + .05 &&
-          this.bodyUnderBox(above.box, METAL_STEP_NOSE));
+          (this.bodyUnderBox(above.box, reach) || this.crateBodyBox.intersectsBox(above.box)));
         if (cap || c.box.max.y - this.pos.y > CRATE_SIZE + .05 || jumping && this.metalStepBlocked(level, c.box)) {
-          if (depth >= 0) {
+          const wall = cap ? c.box.clone().union(cap.box) : c.box;
+          const overlap = this.bailPhysics === 'active' && !legacyContactReplay()
+            ? Math.max(depth, this.crateDeckDepth(wall, nx, nz), this.crateGloveDepth(wall, nx, nz)) : depth;
+          if (overlap >= 0) {
             // A tucked face can lead the movement box into a stacked wall.
-            const wall = cap ? c.box.clone().union(cap.box) : c.box;
-            this.crateWallBail(wall, nx, nz, Math.max(depth, this.crateHeadOverlap(wall, nx, nz)), into);
+            this.crateWallBail(wall, nx, nz, Math.max(overlap, this.crateHeadOverlap(wall, nx, nz)), into);
           }
+          return;
+        }
+        if (clamber) {
+          this.beginMetalClamber(level, c, nx, nz, into);
           return;
         }
         if (jumping) {
@@ -22084,10 +22379,60 @@ export class Player {
           this.advanceMetalStep(dt);
           return;
         }
-        if (this.crateTrip(c.box)) return;
+        const overlap = Math.max(depth, this.crateDeckDepth(c.box, nx, nz));
+        if (overlap >= 0 && this.crateTrip(c.box, nx, nz, overlap, into)) return;
       }
     }
     this.pushOutOfCrate(c.box);
+  }
+
+  /** A crate is barely a wheelbase deep. Compress the airborne ledge
+   * clamber around a fixed palm and boot, then accelerate over the last
+   * truck. The skater leaves on the original line at the approach speed. */
+  private beginMetalClamber(level: Level, crate: Crate, nx: number, nz: number, into: number): void {
+    const B = BOARD_LEDGE, M = BOARD_CLAMBER_MOMENTS, clamp = THREE.MathUtils.clamp;
+    // Resolve a backwards coast as a fakie ride, keeping the rider
+    // facing the same way and the same end of the deck leading.
+    if (this.speed < 0) {
+      this.axisF.negate(); this.axisL.negate();
+      this.speed = -this.speed;
+      this.visualYaw = wrapAngle(this.visualYaw + this.stance * Math.PI * this.sidePose);
+      this.deckYawOffset = wrapAngle(this.deckYawOffset + Math.PI);
+      this.stance = -this.stance as 1 | -1;
+    }
+    const speed = this.speed, fx = this.axisF.x, fz = this.axisF.z;
+    const box = crate.box, top = box.max.y, rise = top - this.pos.y;
+    const face = box.clampPoint(this.pos, LEDGE_PATH);
+    const out = Math.max(0, nx * (this.pos.x - face.x) + nz * (this.pos.z - face.z));
+    const crossing = out * speed / into;
+    const lipX = this.pos.x + fx * crossing, lipZ = this.pos.z + fz * crossing;
+    const metal = metalLidContact(crate, level.crates, nx, nz, lipX, lipZ, fx, fz, this.stance, B.handUp);
+    // Give even the quickest catch time to fold the second knee over
+    // the deck before it rolls flat. End on a fixed tick at full pace.
+    const ticks = Math.round(clamp(33 + 4 * (rise - .55) - .50 * (speed - 13), 34, 40));
+    const duration = ticks * CONST.fixedStep, seconds = duration / (1 - M.off), off = seconds * M.off;
+    const hand = M.plant * seconds, over = M.over * seconds;
+    const at = [off, hand, over, M.float * seconds, seconds];
+    // At speed, roll through to the rear truck. Stopping the centre of
+    // the board at the far rim would leave a lurch on the release tick.
+    const board = skateboardSettings.value;
+    const rear = Math.min(Math.abs(board.frontTruckLocalZ), Math.abs(board.rearTruckLocalZ)) * board.overallScale;
+    const depth = nx ? box.max.x - box.min.x : box.max.z - box.min.z;
+    const room = depth + Math.min(rear, CONST.playerHalf.z - CRATE_STAND_MIN_OVERLAP);
+    const put = Math.min(room * speed / into, .65 + .04 * speed);
+    const approach = Math.max(crossing * .35, crossing - .47 * speed / into);
+    const along = [0, approach, crossing + .08, crossing + .32, crossing + put];
+    const pace = [Math.min(speed, 2.25 * along[1] / (hand - off)), 1.55, 1.7, 3.4, speed];
+    const under = this.queryGround(level, 0, 0);
+    this.startCrateMotion('step');
+    if (this.crateMotion) this.crateMotion.duration = duration;
+    this.beginBoardLedge({ kind: 'clamber', metal, trailingCatch: false,
+      nx, nz, fx, fz, sign: 1, fromX: this.pos.x, fromY: this.pos.y, fromZ: this.pos.z, top, lipX, lipZ, grounded: false,
+      t: off, seconds, off, at, along, pace, exit: speed,
+      riseAt: [off, over, seconds], height: [this.pos.y, top + .09, top + B.clear],
+      rate: [clamp(this.vVel, -3, Math.min(6, 3 * (rise + .09) / (over - off))), 0, -B.fall],
+      hold: metal.hold, plant: null, ground: under ? Math.min(under.y, this.pos.y) : this.pos.y - 50 });
+    this.boardLedgeCarry = 1;
   }
 
   // Meet a low lip on the way up or down. Keep the original jump whenever
@@ -22122,7 +22467,7 @@ export class Player {
   }
 
   // Only a low metal obstacle catches a coasting rider's shins.
-  private crateTrip(box: THREE.Box3): boolean {
+  private crateTrip(box: THREE.Box3, nx: number, nz: number, depth: number, into: number): boolean {
     if (this.isBailing || this.state !== 'ride' || !this.grounded) return false;
     if (!this.freeSkate) return false;
     const s0 = this.speed;
@@ -22133,10 +22478,9 @@ export class Player {
     const cz = (box.min.z + box.max.z) / 2 - this.pos.z;
     const cl = Math.hypot(cx, cz) || 1;
     if ((cx * this.axisF.x * dir + cz * this.axisF.z * dir) / cl < 0.55) return false;
-    this.bail(s0, 'trip'); // combo gone, deck thrown, invuln on (keeps ~half the speed)
+    this.beginCrateBail({ box, nx, nz, kind: 'trip' }, depth, into);
     if (this.articulated?.active) {
-      this.articulated.wall = this.tripObstacle = box;
-      this.crateBailContact = { lid: box };
+      this.tripObstacle = box;
       return true;
     }
     this.startRagdoll('forward');
@@ -22508,6 +22852,11 @@ export class Player {
     this.wallMaterial = this.wallSound(w,level,meshFace);
     this.sound.hit(this.wallMaterial,.46);
     this.wallriding = true;
+    // Keep the approach angle visible as the deck rolls over. With no
+    // incoming air pose (a fresh spawn), start square to the face.
+    const facing = (this.legs ?? this.riderG ?? this.bodyGroup).getWorldDirection(this.gazeFrom);
+    this.wallrideEntryYaw = wrapAngle(Math.atan2(-facing.x, -facing.z) -
+      Math.atan2(this.wallNormal.x, this.wallNormal.z)) * THREE.MathUtils.smoothstep(this.airborneT, 0, .08);
     this.boardOllieAir = false;
     this.emergencyEjectCharging = false;
     this.emergencyEjectChargeT = 0;
@@ -23859,7 +24208,7 @@ export class Player {
   private readonly drawnHips = new THREE.Vector3();
   private readonly handoverPose = new Map<THREE.Object3D, THREE.Quaternion>();
   private readonly handoverHips = new THREE.Vector3();
-  private readonly loopRiseTurn = new THREE.Quaternion();
+  private readonly plantedRiseTurn = new THREE.Quaternion();
   private handoverT = -1;
   private handoverSeconds = 0.26;
   private handoverWas = '';
@@ -23892,6 +24241,7 @@ export class Player {
       : this.ledgeDropFall && this.state === 'air' ? 'drop' : this.dropInPerch && this.dropInPerchFromFoot ? 'perch'
       : this.railVault?.skate && this.railVaultOnHand ? 'vault' : this.boardLedge ? 'ledge'
       : this.kiteDock ? 'kite-dock'
+      : this.state === 'rope' && this.ladderGrip ? 'ladder'
       : this.airSpinGlideActive ? 'glide' : this.state === 'air' && this.starTimer > 0 && !this.slideJumpAir ? 'star'
       : this.state === 'air' && !this.airFromSkate && this.teeterPose > 0 ? 'reach'
       : this.state === 'air' && this.kiteReleased && this.kiteFinishJump ? 'kite-jump' : 'free';
@@ -23901,7 +24251,9 @@ export class Player {
       // (a run-up met on his feet begins in the run's own pose and where it had drawn him, and a catch
       // has the hang's own easing onto the lip: those two are already seamless and are left alone)
       const seconds = now === 'run-air' ? 0.16                         // flown into a wall, or dropped onto one
-        : was === 'loop-rise' && now === 'free' ? .18
+        : was === 'planted-rise' && now === 'free' ? .18
+        : now === 'ladder' ? (this.ladderGrip!.mount < 1 ? .30 : .21)
+        : was === 'ladder' && now === 'free' ? (this.grounded ? .21 : .13)
         : was === 'run-step' && now === 'free' ? 0.12                // extended step-up flows right back into the same run cycle
         : was.startsWith('run') && now === 'free' ? 0.22             // off the move onto his own feet
         : was === 'hang' && (now === 'drop' || now === 'free') ? 0.16 // let go of a ledge
@@ -23926,9 +24278,9 @@ export class Player {
           if (!kept) this.handoverPose.set(node, kept = new THREE.Quaternion());
           kept.copy(drawn);
         }
-        if (was === 'loop-rise' && this.riderG) {
+        if (was === 'planted-rise' && this.riderG) {
           const root = this.handoverPose.get(this.riderG);
-          if (root) this.bodyGroup.getWorldQuaternion(root).invert().multiply(this.loopRiseTurn);
+          if (root) this.bodyGroup.getWorldQuaternion(root).invert().multiply(this.plantedRiseTurn);
         }
         this.handoverHips.copy(this.drawnHips);
         this.handoverT = 0;
@@ -23952,7 +24304,8 @@ export class Player {
     if (this.handoverFalling && now !== 'drop') this.handoverFalling = false;
     const through = this.handoverFalling ? THREE.MathUtils.clamp((this.ledgeDropFromY - this.pos.y) / Math.max(0.3, this.ledgeDropFromY - this.ledgeDropToY), 0, 1) : 1;
     if (this.handoverT >= 0 && (this.handoverT < this.handoverSeconds || (this.handoverFalling && through < 1))) {
-      const k = Math.min(1, this.handoverT / this.handoverSeconds), w = k * k * k * (k * (k * 6 - 15) + 10); // eased at both ends
+      const k = Math.min(1, this.handoverT / this.handoverSeconds);
+      const w = now === 'ladder' ? k * k * (3 - 2 * k) : k * k * k * (k * (k * 6 - 15) + 10);
       // (his feet as the new pose has them, before he is eased: where his soles are, and how his feet are turned in the world)
       const joints = this.animationRig.jointsById;
       const rolling = this.boardLedgeRolling ? this.boardLedge : null;
@@ -24004,7 +24357,10 @@ export class Player {
           pole.x += .65 * b.fz * this.stance + b.fx * space * this.stance;
           pole.z -= .65 * b.fx * this.stance - b.fz * space * this.stance;
         }
-        for (let pass = 0; pass < 2; pass++) {
+        // The rapid return over a lid turns the ankles under a bent,
+        // scaled torso. Refit the sole plane as the knees converge.
+        const passes = this.handoverKeepsFeet && this.boardLedgeLanding === 'metal' ? 4 : 2;
+        for (let pass = 0; pass < passes; pass++) {
           end.quaternion.copy(worldTurn(end.parent, VERT_HANDOVER_Q).invert().multiply(this.handoverAnkles[i])).normalize();
           solveTwoBoneIk({ root, mid, end, effector, target: this.handoverSoles[i], pole: rolling ? pole : mid.getWorldPosition(VERT_RUN_POLE), weight: 1, accountForParentScale: true, tolerance: 0.002 });
         }
@@ -24186,15 +24542,18 @@ export class Player {
       // ground query. The wheels are already rolling on it.
       if (this.boardLedgeAfterT === 0) {
         const zero = parent.worldToLocal(VERT_RUN_BASE.set(0, 0, 0));
-        this.bodyGroup.position.sub(parent.worldToLocal(VERT_RUN_TO.set(0, BOARD_LEDGE.clear, 0)).sub(zero));
+        const clear = this.boardLedgeLanding === 'metal' && this.groundHit?.crate ? CRATE_STAND_LIFT : BOARD_LEDGE.clear;
+        this.bodyGroup.position.sub(parent.worldToLocal(VERT_RUN_TO.set(0, clear, 0)).sub(zero));
       }
       return;
     }
     if (!late && this.boardLedgeAfterT >= 0) {
       // Measure from the current support after the landing query.
-      const dip = this.boardLedgeHighLanding ? .18 : .155;
+      const dip = this.boardLedgeLanding === 'grab' ? .18 : .155;
       const give = Math.min(1, this.boardLedgeAfterT / BOARD_LEDGE_AFTER.give);
-      this.boardLedgeSeatY = this.pos.y + BOARD_LEDGE.tuck - dip * (1 - (1 - give) ** 2);
+      // Across a short lid unload the remount as both trucks roll clear.
+      const weight = this.boardLedgeLanding === 'metal' ? 1 - THREE.MathUtils.smoothstep(this.boardLedgeAfterT, .045, .15) : 1;
+      this.boardLedgeSeatY = this.pos.y + BOARD_LEDGE.tuck - weight * dip * (1 - (1 - give) ** 2);
     }
     if (!shown && !rolling && offset.lengthSq() < 1e-8) return;
     this.bodyGroup.updateWorldMatrix(true, true);
@@ -24235,6 +24594,11 @@ export class Player {
           const plant = Math.min(b.height[0] + B.planted, top + .24);
           pelvis = arc([0, M.plant * s, .355 * s, M.over * s],
             [from, plant, plant + .09 * (over - plant), over], b.hipsRate, M.float);
+        } else if (b.metal) {
+          // The palm takes the load first. Let the shoulder give as the
+          // boot lands, then open the supporting leg to throw him through.
+          pelvis = arc([b.off, .305 * s, .455 * s, M.over * s],
+            [from, top + .35 + .34 * Math.max(0, from - top - .55), top + .28, top + B.hipsOver], b.rate[0], M.float);
         } else {
           const over = top + B.hipsOver, bear = Math.max(top + B.bear, from - B.bearDip);
           pelvis = bear < over - .02
@@ -24327,6 +24691,13 @@ export class Player {
     const clearKnee = clamber ? step(phase, .3, .455) * (1 - step(phase, .5, .66))
       : step(phase, .64, .78) * (1 - step(phase, .8, .87));
     const grip = LEDGE_DECK_GRIP.copy(hipsAt).addScaledVector(side, b.aside + (clamber ? .055 : .073) * clearKnee);
+    if (b.metal) {
+      // Let the rail meet the glove as the arm comes around the rider,
+      // then carry it wider once the fingers have closed.
+      const catchAt = b.off + B.pickUp;
+      const catchRail = step(t, catchAt - .112, catchAt - .032) * (1 - step(t, catchAt, catchAt + .069));
+      grip.addScaledVector(side, -.125 * catchRail);
+    }
     const sweep = clamber ? BOARD_LEDGE_SWEEP.clamber : BOARD_LEDGE_SWEEP.grab;
     const ahead = B.deckAhead + throughKeys(sweep.at, sweep.forward, phase);
     grip.x += b.fx * ahead; grip.z += b.fz * ahead; grip.y += B.deckUp + throughKeys(sweep.at, sweep.lift, phase);
@@ -24344,6 +24715,11 @@ export class Player {
     // and the return, with room for the feet to clear before the lift.
     const up = THREE.MathUtils.clamp((t - b.off) / B.pickUp, 0, 1);
     const letGo = s - B.release, wheels = s - B.wheels;
+    if (b.metal && up < 1) {
+      scoopMetalDeck(b, up, b.deckAt, b.deckQ, grip, rail, q, this.boardLedgeBoardAt);
+      this.boardLedgeBoardQ.copy(q);
+      return;
+    }
     if (up < 1) {
       const from = VERT_RUN_AT.copy(rail).applyQuaternion(b.deckQ).add(b.deckAt).add(this.pos);
       const across = step(up, 0, .53), lift = step(up, .155, .95);
@@ -24489,7 +24865,8 @@ export class Player {
       const lead = truckZ > 0;
       // The push, the tuck and the step through, expressed from his belt
       // in the direction of travel. Land the leading foot first.
-      const path = clamber ? (left ? CLIMB_BOOT.trail : CLIMB_BOOT.drive) : (left ? CLIMB_BOOT.kick : CLIMB_BOOT.step);
+      const drive = b.metal ? lead : !left;
+      const path = clamber ? (drive ? CLIMB_BOOT.drive : CLIMB_BOOT.trail) : (left ? CLIMB_BOOT.kick : CLIMB_BOOT.step);
       const fore = throughKeys(path.at, path.forward, phase);
       const down = throughKeys(path.at, path.drop, phase);
       const side = sign * throughKeys(path.at, path.out, phase);
@@ -24512,17 +24889,58 @@ export class Player {
       const leave = stepDown ? step(t, plantedAt - 3 * CONST.fixedStep, plantedAt)
         : step(t, b.off, b.off + (clamber ? .145 : .155));
       target.lerp(LEDGE_FOOT_AT.copy(start.at).add(this.pos), 1 - leave);
+      const planting = !!b.metal && lead;
+      if (b.metal && lead) {
+        // Up first, then across. The lead sole stays put while the hips
+        // move over the lid and the trailing heel folds up behind him.
+        const push = 1 - step(phase, .605, .745);
+        const began = start.at.y + b.fromY;
+        const lift = throughKeysFrom([b.off, .30 * s, .475 * s],
+          [began, Math.max(top + .115, began + .17), b.metal.plant.y], b.rate[0], t);
+        const open = step(phase, BOARD_CLAMBER_MOMENTS.off, .28);
+        const side = left ? -.07 : .11;
+        const raised = LEDGE_FOOT_TO.copy(this.pos);
+        raised.x += rx * side + b.fx * .285;
+        raised.z += rz * side + b.fz * .285;
+        raised.lerp(LEDGE_FOOT_AT.copy(start.at).add(this.pos), 1 - open);
+        raised.lerp(b.metal.plant, step(phase, .245, .465));
+        target.lerp(raised, push);
+        const peel = step(phase, .12, .214) * (1 - step(phase, .222, .305));
+        target.y = THREE.MathUtils.lerp(target.y, lift, push) + .048 * peel;
+        target.x -= rx * .045 * peel; target.z -= rz * .045 * peel;
+        const lag = .105 * step(top - began, .52, .98) * step(phase, .14, .215) * (1 - step(phase, .23, .33));
+        target.x += b.nx * lag; target.z += b.nz * lag;
+        pitch = THREE.MathUtils.lerp(pitch, .22 * (1 - step(phase, .315, .475)), push);
+      } else if (b.metal) {
+        // Unweight the rear shoe while the board rolls past it.
+        const peel = step(phase, .12, .222) * (1 - step(phase, .23, .36));
+        target.y += .21 * peel;
+        target.x -= rx * .08 * peel;
+        target.z -= rz * .08 * peel;
+        if (!left) {
+          const back = .28 * Math.max(0, -rx * b.nx - rz * b.nz) *
+            step(phase, .25, .405) * (1 - step(phase, .5, .62));
+          target.x += b.nx * back; target.z += b.nz * back;
+        }
+      }
       // Draw both knees up and across first. The leading foot chases
       // the nose while the rear heel hangs back through wheel contact.
-      const gather = step(t, letGo - .10, wheels - .03);
+      const release = planting ? .6 * s : 0;
+      const gather = step(t, Math.max(release, letGo - .10), wheels - .03);
       const seat = step(t, wheels - (lead ? .036 : .009), s - (lead ? B.frontFoot : .003));
-      const reach = step(t, letGo - (lead ? .065 : .032), wheels + (lead ? .012 : .032));
+      const reach = step(t, Math.max(release, letGo - (lead ? .065 : .032)), wheels + (lead ? .012 : .032));
       const tuck = step(t, letGo - .089, letGo) * (1 - step(t, letGo, wheels));
       const boot = b.pelvisAt.y - (lead ? .55 : .48) + (clamber ? .075 : .17) * tuck;
       const ride = LEDGE_FOOT_AT.set(this.pos.x + b.fx * truckZ, target.y, this.pos.z + b.fz * truckZ);
       target.lerp(ride, reach);
       target.y = THREE.MathUtils.lerp(THREE.MathUtils.lerp(target.y, boot, gather), top + railY + .008, seat);
-      const turn = step(t, s - (lead ? .248 : .208), s - (lead ? .064 : .034));
+      if (b.metal && !left && !lead) {
+        // The heel nearest the board folds in as the rail rolls under it.
+        const fold = step(t, letGo - .034, letGo + .035) * (1 - step(t, letGo + .035, wheels + .04));
+        target.x -= rx * .05 * fold; target.z -= rz * .05 * fold;
+        target.y += .043 * fold;
+      }
+      const turn = step(t, Math.max(release, s - (lead ? .248 : .208)), s - (lead ? .064 : .034));
       const across = -this.stance * Math.PI / 2;
       const yaw = THREE.MathUtils.lerp(sign * .11, across, turn);
       pitch *= 1 - turn;
@@ -24534,7 +24952,8 @@ export class Player {
         const low = 1 - step(height, top - .055, top + .285);
         return Math.max(0, boardLedgeDepth(b, target) + ahead + .04) * low;
       };
-      const back = Math.max(clearance(.25 * Math.cos(pitch), target.y + toeY), clearance(0, target.y)) * (1 - step(t, over, over + .10));
+      const back = Math.max(clearance(.25 * Math.cos(pitch), target.y + toeY), clearance(0, target.y)) *
+        (planting ? .8 * (1 - step(phase, .25, .305)) : 1 - step(t, over, over + .10));
       target.x += b.nx * back; target.z += b.nz * back;
       const planted = b.plant && left ? 1 - step(phase, .29, .36) : 0;
       target.y = Math.max(target.y, floor + Math.abs(toeY) + .04 - .04 * planted);
@@ -24546,11 +24965,24 @@ export class Player {
       // corner in one arc and turn with the toes into the riding stance.
       const open = throughKeys(path.at, path.open, phase);
       const swivel = step(t, b.off, b.off + .155);
-      const heading = THREE.MathUtils.lerp(across, sign * open, swivel * (1 - turn));
+      let heading = planting
+        ? THREE.MathUtils.lerp(across, 0, step(phase, .12, .28) * (1 - turn))
+        : THREE.MathUtils.lerp(across, sign * open, swivel * (1 - turn));
+      if (b.metal && !lead) {
+        // On a diagonal the outside knee reaches the rim first. Flare
+        // it behind the face as the heel rises, then drive it through.
+        const toward = Math.max(0, -sign * (rx * b.nx + rz * b.nz));
+        const flare = step(phase, .18, .365) * (1 - step(phase, .49, .645));
+        heading += sign * toward * (left ? 1.75 : 1.30) * flare;
+      }
       const pole = root.getWorldPosition(VERT_RUN_POLE);
       const c = Math.cos(heading), d = Math.sin(heading);
       pole.x += b.fx * c + rx * d; pole.z += b.fz * c + rz * d;
       pole.y += .21 * swivel * (1 - turn);
+      if (planting) {
+        const high = step(phase, .19, .32) * (1 - step(phase, .53, .705));
+        pole.y += .83 * high;
+      }
       // Recompute the socket offset as the elastic segments change length.
       const orient = () => {
         const above = LEDGE_FOOT_ABOVE.identity();
@@ -24587,7 +25019,7 @@ export class Player {
       const root = joints.get(`shoulder${which}`)?.node, mid = joints.get(`elbow${which}`)?.node;
       const end = joints.get(`wrist${which}`)?.node;
       if (!glove || !root || !mid || !end?.parent || !deck) continue;
-      const take = step(t, b.off, brace ? hand : b.off + .095);
+      const take = step(t, b.off, b.metal ? (brace ? hand + .03 : b.off + .14) : (brace ? hand : b.off + .095));
       const leave = brace ? step(t, over - .04, over + .107) : step(t, letGo - .013, s - .02);
       if (leave === 1) continue;
 
@@ -24616,13 +25048,14 @@ export class Player {
         // Pin the opening between the thumb and fingers around the curved rail.
         frame.multiply(LEDGE_DECK_TURN.setFromAxisAngle(VERT_RUN_AT.set(1, 0, 0), -.05));
         const catchAt = b.off + B.pickUp;
-        const wrap = step(t, catchAt - .055, catchAt) * (1 - step(t, letGo - B.openBeforeRelease, letGo - .019));
+        const wrap = step(t, catchAt - (b.metal ? .046 : .055), catchAt) * (1 - step(t, letGo - (b.metal ? .072 : B.openBeforeRelease), letGo - .019));
         const along = .16 * sigma, wide = spec.deckHalfWidth * size;
         const rim = railY + size * (evaluateSkateboardSurfaceHeight(spec, spec.deckHalfWidth, along / size) - spec.deckThickness * .5);
         point.set(-wide * sigma, rim, along).applyMatrix4(deck.matrixWorld);
         // From the thumb web back to the wrist in the fitted glove.
         // Withdraw along the fingers before rolling the board flat.
-        offset.set(0, .124 + .225 * (1 - wrap), .0275);
+        const reach = b.metal ? .225 - .085 * step(t, catchAt, letGo - .072) : .225;
+        offset.set(0, .124 + reach * (1 - wrap), .0275);
       }
       const target = VERT_RUN_TO.copy(point).applyMatrix4(toBody)
         .add(offset.multiply(end.scale).applyQuaternion(frame)).applyMatrix4(body.matrixWorld);
@@ -24630,7 +25063,15 @@ export class Player {
       if (brace) {
         target.lerp(VERT_RUN_AT.copy(b.braceStart).add(this.pos), 1 - take);
         const arc = 4 * take * (1 - take);
-        target.y += (clamber ? .24 : .26) * arc;
+        target.y += (b.metal ? .165 : clamber ? .24 : .26) * arc;
+        if (b.metal) {
+          // Settle the heel of the glove as the elbow takes the load.
+          target.y += .008 * take * (1 - step(phase, .38, .44));
+          const press = step(phase, .515, .65);
+          target.y += .34 * press;
+          target.x -= rx * .085 * press;
+          target.z -= rz * .085 * press;
+        }
         // Ease the palm off as the hanging arm straightens. Interpolating
         // a bent elbow into full extension dips the wrist between ticks.
         if (!clamber) target.y += .008 * step(phase, .67, .73);
@@ -24642,20 +25083,30 @@ export class Player {
         mid.quaternion.slerp(b.braceElbow, reach);
         const back = .32 + (clamber ? 0 : .72) * (1 - take);
         pole.x -= rx * .48 + b.fx * back; pole.z -= rz * .48 + b.fz * back;
-        pole.y += .15 - .65 * (1 - take);
+        pole.y += .15 - (b.metal ? .12 : .65) * (1 - take);
       } else {
         target.lerp(VERT_RUN_AT.copy(b.scoopStart).add(this.pos), 1 - take);
-        const around = .25 * 4 * take * (1 - take);
+        const around = (b.metal ? .165 : .25) * 4 * take * (1 - take);
         target.x += rx * around; target.z += rz * around;
-        const follow = step(t, letGo + .005, letGo + .061);
-        target.lerp(VERT_RUN_AT.set(this.pos.x + rx * .55 + b.fx * .26, top + .99,
-          this.pos.z + rz * .55 + b.fz * .26), follow);
-        pole.addScaledVector(VERT_RUN_AT.set(-sigma, 0, 0).transformDirection(deck.matrixWorld), .74);
+        const follow = b.metal ? step(t, letGo - .066, letGo + .03) : step(t, letGo + .005, letGo + .061);
+        const cast = b.metal ? 1 - step(t, letGo - .005, letGo + .055) : 0;
+        const out = .55 + .11 * cast;
+        target.lerp(VERT_RUN_AT.set(this.pos.x + rx * out + b.fx * .26, top + (b.metal ? 1.18 + .22 * cast : .99),
+          this.pos.z + rz * out + b.fz * .26), follow);
+        const direction = VERT_RUN_AT.set(-sigma, 0, 0).transformDirection(deck.matrixWorld);
+        if (b.metal) direction.lerp(LEDGE_FOOT_AT.set(rx * .68 - b.fx * .50, .5, rz * .68 - b.fz * .50), follow);
+        pole.addScaledVector(direction, .74);
         pole.x += rx * .29 - b.fx * .17; pole.z += rz * .29 - b.fz * .17;
         pole.y += .15;
       }
-      const weight = step(t, b.off, b.off + .078) * (1 - leave);
-      solveTwoBoneIk({ root, mid, end, target, pole, weight: brace ? 1 - leave : weight, solveSpace: body, chainOnly: true, tolerance: .001 });
+      // With the bracing hand trailing, the other wrist is already
+      // coming round on takeoff. Spread its turn across the reach.
+      const pickup = b.trailingCatch && !brace
+        ? step(t, b.off - .012, b.off + .094)
+        : step(t, b.off, b.off + (b.metal ? .115 : .078));
+      const weight = pickup * (1 - leave);
+      const armWeight = b.metal && !brace ? step(t, b.off, b.off + .067) * (1 - leave) : weight;
+      solveTwoBoneIk({ root, mid, end, target, pole, weight: brace ? 1 - leave : armWeight, solveSpace: body, chainOnly: true, tolerance: .001 });
 
       // Keep the glove in that frame independently of the elbow swivel.
       const mount = LEDGE_HAND_MOUNT, above = LEDGE_HAND_PARENT;
@@ -24666,7 +25117,8 @@ export class Player {
         const incoming = body.getWorldQuaternion(VERT_HANDOVER_Q).normalize().invert().multiply(b.gloveStart);
         frame.slerp(incoming, 1 - weight);
       }
-      end.quaternion.slerp(above.invert().multiply(frame).multiply(mount.invert()).normalize(), brace ? 1 - leave : weight);
+      const lift = b.metal && brace ? step(t, over, over + .107) : leave;
+      end.quaternion.slerp(above.invert().multiply(frame).multiply(mount.invert()).normalize(), brace ? 1 - lift : weight);
       end.updateWorldMatrix(true, true);
       if (t < hand && (!b.grounded || take < .6)) {
         // Late pop: bring the extended glove up the face before reaching over it.
@@ -26619,11 +27071,8 @@ export class Player {
     }
     const under = grounded ? null : this.queryGround(level, 0, 0);
     this.beginBoardLedge({ kind, trailingCatch, nx, nz, fx, fz, sign, fromX: sx, fromY: this.pos.y, fromZ: sz, top: top.y, lipX, lipZ, grounded,
-      t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant, hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null,
-      braceStart: new THREE.Vector3(), gloveStart: new THREE.Quaternion(),
-      braceShoulder: new THREE.Quaternion(), braceElbow: new THREE.Quaternion(), scoopStart: new THREE.Vector3(), footLeft: null, footRight: null,
-      ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50, deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, deckOwed: Number.NaN, lipTurn: 0,
-      boots: { Left: null, Right: null } });
+      t: t0, seconds, off, at, along, pace: paces, exit, riseAt, height, rate, hold, plant,
+      ground: grounded ? this.pos.y : under ? Math.min(under.y, this.pos.y) : this.pos.y - 50 });
     return true;
   }
 
@@ -26649,7 +27098,14 @@ export class Player {
   }
 
   /** It begins: a board air that is flown for him. Whatever the air or the ride before it left pending is over, as a wall plant has it. */
-  private beginBoardLedge(b: BoardLedge): void {
+  private beginBoardLedge(plan: BoardLedgePlan): void {
+    const b: BoardLedge = { ...plan,
+      hips: Number.NaN, hipsX: Number.NaN, hipsZ: 0, hipsRate: 0, pelvisAt: null,
+      braceStart: new THREE.Vector3(), gloveStart: new THREE.Quaternion(),
+      braceShoulder: new THREE.Quaternion(), braceElbow: new THREE.Quaternion(), scoopStart: new THREE.Vector3(),
+      footLeft: null, footRight: null, boots: { Left: null, Right: null },
+      deckAt: null, deckQ: null, deckSign: 1, aside: Number.NaN, deckOwed: Number.NaN, lipTurn: 0,
+    };
     const dx = b.fromX - this.pos.x, dz = b.fromZ - this.pos.z;
     this.pos.x += dx; this.pos.z += dz;
     this.translateCollisionBoxes(dx, 0, dz);
@@ -26708,12 +27164,22 @@ export class Player {
   private stepBoardLedge(dt: number, level: Level): void {
     const b = this.boardLedge!;
     const before = b.t, S = THREE.MathUtils.smoothstep;
-    const t = b.t = Math.min(b.seconds, b.t + dt);
+    // A lid catch ends on a whole tick. Ignore any rounding residue
+    // so the wheels never sit still for an extra step before release.
+    const t = b.t = b.metal && b.t + dt >= b.seconds - 1e-8 ? b.seconds : Math.min(b.seconds, b.t + dt);
     const beat = (at: number): boolean => before < at && t >= at;
     const fromX = this.pos.x, fromY = this.pos.y, fromZ = this.pos.z;
     const along = throughKeysAt(b.at, b.along, b.pace, t);
     this.pos.x = b.fromX + b.fx * along;
     this.pos.z = b.fromZ + b.fz * along;
+    if (b.metal?.shift) {
+      // Bank in from a corner for the plant. Unwind the correction
+      // during the throw so the roll-out keeps the original line.
+      const phase = t / b.seconds;
+      const across = b.metal.shift * S(phase, BOARD_CLAMBER_MOMENTS.off, .365) * (1 - S(phase, .585, 1));
+      this.pos.x -= b.nz * across;
+      this.pos.z += b.nx * across;
+    }
     if (b.grounded && t < b.off) {
       // (still rolling in on the deck: the ground he is on is what is under his wheels)
       const ground = this.queryGround(level, 0, 0);
@@ -26741,6 +27207,7 @@ export class Player {
     const M = BOARD_LEDGE_GRAB_MOMENTS;
     if (b.grounded && beat(b.off + 0.02)) { sfx.play(this.supportSound()+'.walk1', 0.5, 1.15); this.emitDust(2); }
     if (beat((b.kind === 'grab' ? M.catch : BOARD_CLAMBER_MOMENTS.plant) * b.seconds)) sfx.play('ledgeGrab', b.kind === 'grab' ? 0.65 : 0.45, 1.1);
+    if (b.metal && beat(.475 * b.seconds)) sfx.play('crateBounce', .34, 1.13);
     if (b.kind === 'grab' && beat(M.kick * b.seconds)) {
       sfx.play(this.supportSound()+'.walk0', 0.6, 0.9);
       puffs.burst('dustStep', b.lipX, this.pos.y + 0.4, b.lipZ, { count: 4, dir: LEDGE_FACE_NORMAL.set(b.nx, 0, b.nz), strength: 1.2 });
@@ -26751,14 +27218,32 @@ export class Player {
     // Let go, over the top: the deck is under his feet and the landing is the ordinary one.
     this.boardLedge = null;
     this.boardLedgeAfterT = 0;
-    this.boardLedgeHighLanding = b.kind === 'grab';
+    this.boardLedgeLanding = b.metal ? 'metal' : b.kind;
+    this.metalTouchdown = null;
     this.boardLedgeCoolT = BOARD_LEDGE.cool;
     this.ledgeCoolT = Math.max(this.ledgeCoolT, BOARD_LEDGE.cool);
     this.speed = b.sign * b.exit;
     this.vVel = -BOARD_LEDGE.fall;
     this.airRose = false; // (he comes down onto the top as off a kerb: its edge is not a rail he has fallen onto)
     this.launchVy = 0;
-    this.lastJumpType = b.kind === 'grab' ? 'Board Ledge Grab' : 'Board Clamber';
+    if (b.metal) {
+      if (this.crateMotion?.kind === 'step') this.crateMotion = null;
+      const lid = b.metal.crate;
+      if (lid.alive && !lid.pending && this.crateLidOverlapsSole(lid.box, this.pos.x, this.pos.z))
+        this.standOnCrate(lid);
+    }
+    this.lastJumpType = b.metal ? 'Crate Clamber' : b.kind === 'grab' ? 'Board Ledge Grab' : 'Board Clamber';
+  }
+
+  // Take the impact through the planted knees and spine. The
+  // shoulder follow-through from the scoop keeps its own clock.
+  private absorbMetalTouchdown(dt: number): void {
+    if (!this.metalTouchdown) return;
+    const age = this.metalTouchdown.age += dt, S = THREE.MathUtils.smoothstep;
+    const give = throughKeys([0, .073, .19, .25, .3], [.78, .92, -.12, .035, 0], age);
+    const amount = this.metalTouchdown.load * S(age, -.027, .073) * (1 - S(age, .19, .3));
+    this.boardLedgeCrouch = THREE.MathUtils.lerp(this.boardLedgeCrouch, give, amount);
+    if (age >= .3) this.metalTouchdown = null;
   }
 
   /** What going up a ledge with the board leaves behind it: the landing's give on the top, and anything its picture was adding, let go over a moment. */
@@ -26772,18 +27257,29 @@ export class Player {
     }
     const A = BOARD_LEDGE_AFTER, S = THREE.MathUtils.smoothstep;
     if (this.boardLedgeOffset.lengthSq() > 1e-8) this.boardLedgeOffset.multiplyScalar(Math.exp(-dt / 0.04)); else this.boardLedgeOffset.set(0, 0, 0);
+    // The far edge of a single box can be only one tick away. Keep
+    // the rolling catch, but yield immediately to a fresh pop or trick.
+    const metal = this.boardLedgeLanding === 'metal';
+    if (metal && this.boardLedgeAfterT >= 0 && (this.crateMotion || this.charging || this.boardOllieAir ||
+        this.spinning || this.flipT > 0 || this.specialFlip || this.grabPhase !== 'none' || this.manualing || this.railVault)) {
+      this.boardLedgeAfterT = -1;
+      this.boardLedgeCrouch = this.boardLedgeSeatWeight = 0;
+    }
     if (this.boardLedgeAfterT >= 0 && this.freeSkate && !this.isBailing && (this.state === 'ride' || this.state === 'air')) {
       // The deck takes his feet, his pelvis is the ride's again, and the landing gives, comes back a little past, and settles.
-      const before = this.boardLedgeAfterT, t = this.boardLedgeAfterT += dt;
+      const before = this.boardLedgeAfterT, t = this.boardLedgeAfterT += dt * (metal ? 1 + .68 * S(before, A.give, A.rebound) : 1);
       this.boardLedgeCarry = 0;
       this.boardLedgeOffDeck = 0;
       this.boardLedgeSeatWeight = 1 - S(t, 0, A.seat);
-      this.boardLedgeCrouch = throughKeys([0, A.down, A.give, A.rebound, A.check, A.settle], A.crouch, t);
+      this.boardLedgeCrouch = throughKeys([0, A.down, A.give, A.rebound, A.check, A.settle], metal ? A.metalCrouch : A.crouch, t);
+      this.absorbMetalTouchdown(dt);
       if (before < A.down && t >= A.down && this.grounded) this.emitDust(3);
-      if (t >= A.settle) { this.boardLedgeAfterT = -1; this.boardLedgeCrouch = 0; }
+      const rollingOff = metal && !this.grounded && t < A.settle + .30;
+      if (t >= A.settle && !this.metalTouchdown && !rollingOff) { this.boardLedgeAfterT = -1; this.boardLedgeCrouch = 0; }
       return;
     }
     this.boardLedgeAfterT = -1;
+    this.metalTouchdown = null;
     this.boardLedgeCarry = Math.max(0, this.boardLedgeCarry - dt / 0.1);
     this.boardLedgeOffDeck = Math.max(0, this.boardLedgeOffDeck - dt / 0.1);
     this.boardLedgeSeatWeight = Math.max(0, this.boardLedgeSeatWeight - dt / 0.1);
@@ -28046,7 +28542,7 @@ export class Player {
   private stepDeathFall(dt: number, level: Level): void {
     if (this.pitFall) {
       this.deathElapsed += dt;
-      this.pos.y = this.pitFall.y + pitFallLift(this.deathElapsed);
+      this.pos.y = this.pitFall.y + pitFallLift(this.pitFallProgress() * PIT_FALL_SECONDS);
       return;
     }
     if (this.lensRun) {
@@ -28144,9 +28640,15 @@ export class Player {
     // Only the existing fatal decision can start this one-shot. Touching a
     // pit while supported or already tumbling keeps the ordinary response.
     if (cause === 'pit' && this.canPlayPitFall) {
-      const facing = this.bodyGroup.rotation.y;
-      this.pitFall = { y: this.pos.y, facing, turn: wrapAngle(Math.atan2(this.camDir.x, this.camDir.z) - facing) };
-      if ((this.freeSkate || this.airFromSkate) && !this.looseBoard) {
+      // The skate library puts the sideways stance in the pelvis while
+      // the outer group follows the deck. Keep the rider's actual heading.
+      const mounted = this.freeSkate || this.airFromSkate;
+      const hips = mounted && this.legs?.getWorldDirection(_renderDelta);
+      const facing = hips && Math.hypot(hips.x, hips.z) > .01
+        ? wrapAngle(Math.atan2(hips.x, hips.z) - Math.PI) : this.bodyGroup.rotation.y;
+      this.pitFall = { y: this.pos.y, facing, entry: this.group.quaternion.clone(),
+        duration: legacyContactReplay() ? CONST.deathWatchTime : PIT_FALL_SECONDS };
+      if (mounted && !this.looseBoard) {
         // Kick the real deck out from under the first stride. Let it
         // tumble ahead of him instead of vanishing at terminal velocity.
         this.throwBoard(true);
@@ -28206,7 +28708,7 @@ export class Player {
         this.gameOverPending = true;
       } else this.lives--;
     }
-    this.respawnTimer = CONST.respawnDelay + CONST.deathWatchTime;
+    this.respawnTimer = CONST.respawnDelay + (this.pitFall?.duration ?? CONST.deathWatchTime);
     this.armBailRecovery(this.respawnTimer + 1);
     this.bailing = true;
     this.deathElapsed = 0;
@@ -28395,6 +28897,7 @@ export class Player {
     ox = 0,
     oz = 0,
     maximumSurfaceY = Number.POSITIVE_INFINITY,
+    probeY = this.pos.y,
   ): GroundHit | null {
     const cx = this.pos.x + ox;
     const cz = this.pos.z + oz;
@@ -28422,7 +28925,7 @@ export class Player {
     }
     if (crateContact !== null && crateContact.feetY > maximumSurfaceY)
       crateContact = null;
-    this.raycaster.set(new THREE.Vector3(cx, this.pos.y + 2.5, cz), DOWN);
+    this.raycaster.set(new THREE.Vector3(cx, probeY + 2.5, cz), DOWN);
     this.raycaster.far = 12;
     const hits = this.raycaster.intersectObjects(level.groundMeshes, false);
     // A box standing on nothing (a level with no floor under it) is still a
@@ -28473,7 +28976,7 @@ export class Player {
           if (h.point.y > this.prevPos.y + .8 + Math.max(0, climb)) continue;
         }
         const reach = normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8;
-        if (normal.y <= .01 || h.point.y > Math.max(this.pos.y, this.prevPos.y) + reach) continue;
+        if (normal.y <= .01 || h.point.y > Math.max(probeY, this.prevPos.y) + reach) continue;
       }
       if (h.object.userData.loopRadius && h.face &&
           h.face.normal.clone().transformDirection(h.object.matrixWorld).y <= 0.05) continue;
@@ -30030,6 +30533,15 @@ export class Player {
       if (fit !== null) apply = fit - float + Math.log1p(Math.exp((apply - fit + float) * 160)) / 160;
       this.footSeatSlack = fit === null ? 0 : apply - fit;
     }
+    // Jumping partway through a catch or release already moved the
+    // controller. Unwind only the old rider offset during that first rise.
+    if (this.stickyJumpTime >= 0) {
+      if (this.grounded || hint !== 'player.jump' || this.stickyJumpTime >= .1) this.stickyJumpTime = -1;
+      else {
+        apply += this.stickyJumpSeat * (1 - THREE.MathUtils.smoothstep(this.stickyJumpTime, 0, .1));
+        this.stickyJumpTime += dt;
+      }
+    }
     this.footSeatDrop = apply;
     const kept = 1 - Math.max(this.keyedSeatHold, ...this.slideSoleHold), applied = apply * kept + this.keyedSeatCarry;
     this.footSeatApplied = applied;
@@ -30104,6 +30616,41 @@ export class Player {
     const drop = this.keyedSoleFit || directContact && clearance < .006 ? clearance - .006
       : (hint === JUMP_CHARGE_CLIP_ID || slopeGlide ? clearance - .006 : Math.max(0, clearance - .006)) * weight;
     return clampRunSlope ? THREE.MathUtils.clamp(drop, -0.10, 0.16) : drop;
+  }
+
+  /** Dry traction returns in one tick. Hold only shoes that were actually
+   * down at the edge. Their heels roll off their last world marks before
+   * the free stride takes them, without holding back the controller. */
+  private peelStickySoles(dt: number): void {
+    const hit = this.groundHit;
+    if (this.stickySoleFit === null || this.animationClipHint !== 'player.run' || !this.grounded ||
+        !hit || this.freeSkate || this.isBailing || !this.riderG || !this.bodyGroup.parent) {
+      this.stickyPeelTime = -1;
+      return;
+    }
+    const time = this.stickyPeelTime = this.stickyPeelTime < 0 ? 0 : this.stickyPeelTime + dt;
+    if (time >= .11) return;
+    const hold = (1 - THREE.MathUtils.smoothstep(time, .013, .11)) ** 1.35;
+    const marks = this.stickyPeel, weights: [number, number] = [0, 0];
+    for (const [i, ankle] of [this.ankleL, this.ankleR].entries()) {
+      const mark = marks[i];
+      if (time === 0) {
+        const { foot, heel } = soleSockets(ankle);
+        mark.down = false;
+        if (!ankle || !foot || !heel) continue;
+        foot.getWorldPosition(mark.start);
+        heel.getWorldPosition(mark.back);
+        mark.down = Math.max(mark.start.y - this.supportHeight(hit, mark.start),
+          mark.back.y - this.supportHeight(hit, mark.back)) < .035;
+        this.bodyTurn(ankle, mark.turn);
+      } else if (mark.down) {
+        this.group.worldToLocal(mark.foot.copy(mark.start)).applyAxisAngle(_soleUp, -this.bodyGroup.rotation.y);
+        this.group.worldToLocal(mark.heel.copy(mark.back)).applyAxisAngle(_soleUp, -this.bodyGroup.rotation.y);
+        mark.foot.y = mark.heel.y = .008;
+        weights[i] = hold;
+      }
+    }
+    if (weights[0] || weights[1]) this.plantLowSoles(hit, marks, weights);
   }
 
   /** A joint's turn inside the body, which is scaled more in height than in
@@ -30745,6 +31292,7 @@ export class Player {
         this.mountedTorsoSpin.set(0,0,0);
       }
     }
+    const headRise = this.crateBailContact?.kind === 'head' && this.grounded && !legacyContactReplay();
     if (activeRig && this.riderG) {
       const rising = this.ragActive ? -1 : this.bailRecoverT / Math.max(.05,this.bailRecoverDuration);
       // What he is handed back as when he is up: the game's own pose, stood on the floor the way the game will stand
@@ -30756,8 +31304,8 @@ export class Player {
           REACH_C.set(this.pos.x, this.groundHit.y, this.pos.z));
         if (Number.isFinite(clear)) seat = (.025 - clear) / this.groundHit.normal.y;
       }
-      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt,this.groundHit);
-      const lid = this.crateBailContact && 'lid' in this.crateBailContact && this.crateBailContact.lid;
+      activeRig.poseRig(this.ragdollPoseJoints(),this.riderG,rising,this.pos,seat,dt,this.groundHit,headRise);
+      const lid = this.crateBailContact?.kind === 'trip' && this.crateBailContact.box;
       if (!this.ragActive && this.bailRecoverT >= 0 && this.grounded)
         activeRig.plantRise(this.ragdollPoseJoints(), rising, lid ? () => this.clearTripLid(lid) : undefined);
       else if (lid) this.clearTripLid(lid);
@@ -30848,17 +31396,19 @@ export class Player {
     }
     // The physical ragdoll starts in the last drawn pose. Clear the visible
     // skull against the struck face as it unfolds beyond its physics shapes.
-    if (this.crateBailContact && 'box' in this.crateBailContact && this.isBailing && this.riderG && !this.playerAnimationBridge.previewActive) {
+    if (this.crateBailContact && this.crateBailContact.kind !== 'trip' && this.isBailing && this.riderG && !this.playerAnimationBridge.previewActive) {
       const { box, nx, nz } = this.crateBailContact;
       const depth = this.crateHeadOverlap(box, nx, nz);
       if (depth > 0) this.offsetBailSkin(activeRig ? this.riderG : this.bodyGroup, true, nx * depth, 0, nz * depth);
     }
+    if (physicalPose && this.crateBailContact && activeRig)
+      activeRig.recordCrateImpact(this.ragdollPoseJoints(), physicalPose, this.pos, dt);
     if (this.isBailing && this.bailRecoverT >= 0 && this.riderG && !this.playerAnimationBridge.previewActive) {
-      if (activeRig && this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos.x) && loop.outOfRing(this.pos) < .05)) {
-        // A curved floor has carried the recovering rider up the bank. Hand
-        // his final world orientation and planted pose to the first stride.
-        this.handoverWas = 'loop-rise';
-        this.riderG.getWorldQuaternion(this.loopRiseTurn);
+      if (activeRig && (headRise || this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos.x) && loop.outOfRing(this.pos) < .05))) {
+        // After a head strike or a rise on a curved bank, turn into the first
+        // stride from the final planted pose, including its world orientation.
+        this.handoverWas = 'planted-rise';
+        this.riderG.getWorldQuaternion(this.plantedRiseTurn);
         for (const [node, drawn] of this.drawnPose) drawn.copy(node.quaternion);
         this.legs?.getWorldPosition(this.drawnHips).sub(this.pos);
       }
@@ -31392,6 +31942,16 @@ export class Player {
       ? sampleSpineTransfer(this.spinePoseElapsed,this.spinePoseDuration,this.spinePoseFlight) : null;
   }
 
+  /** The same rider owns the gaze and the rest of a neutral vert air,
+   * including its handover to the cosmetic grip in a transfer. */
+  private canPoseVertAir(clip: PlayerAnimationClipHint, transferGrip: boolean): boolean {
+    return (clip === 'player.skate' || transferGrip && clip === 'player.grab') &&
+      this.freeSkate && !this.grounded && this.state === 'air' &&
+      !this.isBailing && !this.boardAbandonActive && this.grabPhase === 'none' &&
+      (this.grabPose < .01 || transferGrip) && this.flipT <= 0 && !this.specialFlip && !this.specialGrab &&
+      this.lipStallT <= 0 && this.wallPlantDeckW <= 0 && this.competitionFinishT < 0 && !this.resultsPose;
+  }
+
   /** 0..1: how far into its grab the transfer in the air asks the drawn rig to be. It is the pose and
    * nothing else (grabPhase stays 'none': nothing is called, scored or judged at the landing), and it
    * gives way to any grab, flip or special the player takes himself. */
@@ -31638,7 +32198,10 @@ export class Player {
       !this.isBailing &&
       !this.grabbing &&
       !this.slamActive;
-    const teeterAllowed = !this.isBailing && !this.slamActive && !this.grabbing &&
+    // The last truck can roll off a short top during the catch. A
+    // coyote reach here would put both shoes up on tiptoe at touchdown
+    // after the deck has already planted them and bent the knees.
+    const teeterAllowed = !this.boardLedgeOwnsRide && !this.isBailing && !this.slamActive && !this.grabbing &&
       !this.spinning && !this.manualing && !this.wallriding && this.lipStallT <= 0 &&
       !this.crawling && this.slideTimer <= 0 && !this.resultsPose &&
       !this.tightropeRail &&
@@ -31973,6 +32536,8 @@ export class Player {
         targetYaw = wrapAngle(Math.atan2(vx, vz) - Math.PI);
       }
     }
+    // A bank over a corner is a weight shift on the same skating line.
+    if (this.boardLedge?.metal) targetYaw = wrapAngle(Math.atan2(this.boardLedge.fx, this.boardLedge.fz) - Math.PI);
     if (this.kiteTowing && this.state !== 'grind') targetYaw *= this.kitePoseMotion;
     const loopYawSnap = this.loopYawSnap && !!this.loopRide;
     this.loopYawSnap = false;
@@ -31991,7 +32556,8 @@ export class Player {
       // turn, finish it while the leap still owns the facing direction.
       const before = this.visualYaw;
       const duration = this.state === 'rope' ? .25 : ROPE_LEAP_FACING_HOLD;
-      this.visualYaw = stepFacingYaw(before, targetYaw, Math.PI * dt / duration, Math.sign(input.moveX));
+      const catchTurn = this.ladderGrip ? THREE.MathUtils.smoothstep(this.ladderGrip.age, 0, .2) : 1;
+      this.visualYaw = stepFacingYaw(before, targetYaw, catchTurn * Math.PI * dt / duration, Math.sign(input.moveX));
       if (this.state !== 'rope') ropeReleaseTurn = wrapAngle(this.visualYaw - before);
     } else if (intentFacing) {
       // Pure lateral reversals are exactly PI apart, where "shortest" has no
@@ -32052,16 +32618,28 @@ export class Player {
       this.grabSpinAngle +
       appliedGrindYaw +
       sideYaw * (this.kiteTowing ? .35 : 1) + revertYaw;
-    if (this.pitFall) {
-      this.bodyGroup.rotation.y = this.pitFall.facing +
-        this.pitFall.turn * THREE.MathUtils.smoothstep(this.deathElapsed, 0, .265);
+    // Roll onto the wheels and peel away on a finite ease. Use the same
+    // sample for torso, shoulders, arms and deck, including the launch tick.
+    if (this.wallriding || this.wallridePose > 0) {
+      if (this.wallridePose === 0 || this.wallridePose === 1) this.wallridePhase = this.wallridePose;
+      this.wallridePhase = THREE.MathUtils.clamp(this.wallridePhase + dt / (this.wallriding ? .20 : -.24), 0, 1);
+      this.wallridePose = THREE.MathUtils.smoothstep(this.wallridePhase, 0, 1);
     }
+    const wallChargeTarget = this.wallriding ? Math.min(1, this.wallChargeT / Math.max(.001, TUNING.wallChargeMax)) : 0;
+    this.wallChargePose += (wallChargeTarget - this.wallChargePose) * (1 - Math.exp(-14 * dt));
     // Wall travel and torso facing are independent, including reverse and
     // vertical travel. Keep the chest into the wall, then ease out on release.
     if(this.state !== 'hang' && (this.wallriding || this.wallridePose>.001)){
       const wallYaw=Math.atan2(this.wallNormal.x,this.wallNormal.z);
-      const weight=this.wallriding?1:this.wallridePose;
-      this.bodyGroup.rotation.y+=wrapAngle(wallYaw-this.bodyGroup.rotation.y)*weight;
+      if (this.wallriding) this.bodyGroup.rotation.y = wallYaw + this.wallrideEntryYaw * (1 - this.wallridePose);
+      else this.bodyGroup.rotation.y += wrapAngle(wallYaw - this.bodyGroup.rotation.y) * this.wallridePose;
+    }
+    if (this.pitFall) {
+      this.bodyGroup.rotation.y = this.pitFall.facing;
+      // A descending board pitches the whole rig toward its flight path.
+      // Unwind that tilt with the ollie so the head doesn't jump at release.
+      if (this.deathElapsed < PIT_FALL_ENTRY_SECONDS)
+        this.group.quaternion.slerp(this.pitFall.entry, 1 - THREE.MathUtils.smoothstep(this.deathElapsed, 0, PIT_FALL_ENTRY_SECONDS));
     }
 
     // Grab pose, skate-photo style: knees tucked high, one hand pulls the
@@ -32496,6 +33074,18 @@ export class Player {
     // tangent. Share the turn with the shoulder as actual travel builds.
     const wallAlong = THREE.MathUtils.smoothstep(this.wallSpeed, 0, 5);
     const wallSide = this.wallTravelSide() * wallAlong;
+    // Side-on pipes ride back in fakie. Look down over the receiving
+    // shoulder before the new lead is assigned at wheel contact. In a
+    // park the board can already be pointing at the landing.
+    const heading = this.visualYaw + this.grabSpinAngle;
+    const crossing = this.spinePoseDuration > 0;
+    const sightWall = crossing ? this.spinePoseFrom : this.vertNormal;
+    // On a pop-out the wall has gone, but the rider still has to look
+    // round as the deck levels over the lip.
+    const sight = (this.vertAir || this.carryLevelT >= 0) && this.canPoseVertAir(this.animationClipHint, this.spineGrabShown && crossing)
+      ? vertSightLine(this.vVel, this.launchVy, Math.sin(heading) * sightWall.x +
+        Math.cos(heading) * sightWall.z, this.airTurnLead, crossing ? this.spinePoseElapsed : Math.max(0, this.carryLevelT))
+      : null;
     const lookSide = rideLook + (wallSide - rideLook) * this.wallridePose;
     if (this.upperG) {
       const fwS = 1 - this.sidePose;
@@ -32505,7 +33095,7 @@ export class Player {
             ? 0.45 * this.stance
             : 0)) *
           fwS +
-        (0.35 + .075 * this.wallridePose) * lookSide;
+        (0.35 + .075 * this.wallridePose) * lookSide * (sight?.shoulders ?? 1);
       // The deck-aligned hips can face away from travel during a cross
       // grind. Share that look over the shoulder with the torso, rather than
       // pinning the neck at its limit while the eyes point across the rail.
@@ -32556,7 +33146,7 @@ export class Player {
       // line of travel (the body faces across the board; the eyes don't).
       // Idling, she glances around the scene slowly instead.
       const ordinaryHeadYaw =
-        0.85 * lookSide +
+        0.85 * lookSide * (sight?.eyes ?? 1) +
         0.17 * Math.sin((this.runTime+this.idlePresentationOffset) * 0.55) * idleW;
       let grindTravelYaw = this.visualYaw;
       if (this.state === 'grind' && this.grindRail) {
@@ -32604,7 +33194,12 @@ export class Player {
     const [ropeGripRight, ropeGripLeft] = this.ropeBody.grip;
     if (this.gloveLeft) setCartoonGlovePose(this.gloveLeft, ropeGripLeft > 0 ? blendCartoonGlovePose(glovePose, ROPE_GLOVE_POSE, ropeGripLeft) : glovePose);
     if (this.gloveRight) setCartoonGlovePose(this.gloveRight, ropeGripRight > 0 ? blendCartoonGlovePose(glovePose, ROPE_GLOVE_POSE, ropeGripRight) : glovePose);
-    if ((this.paddleboarding || this.carryingPaddleboard) && this.gloveLeft && this.gloveRight) {
+    if (this.state === 'rope' && this.ladderGrip && this.gloveLeft && this.gloveRight) {
+      for (const glove of [this.gloveLeft, this.gloveRight]) {
+        const open = ladderHandOpen(this.ladderGrip, glove.side === 'left' ? -1 : 1);
+        setCartoonGlovePose(glove, blendCartoonGlovePose(CARTOON_GLOVE_POSES.grab, CARTOON_GLOVE_POSES.open, open));
+      }
+    } else if ((this.paddleboarding || this.carryingPaddleboard) && this.gloveLeft && this.gloveRight) {
       const press = this.paddle.openPalm * (1 - this.paddle.carry);
       setCartoonGlovePose(this.gloveLeft, blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, press));
       const grip = Math.max(this.paddle.openPalm, this.paddle.railReach);
@@ -32838,17 +33433,17 @@ export class Player {
         this.state !== 'rope' && // stowed on the swing rope: both hands grip it
         (this.state === 'grind' || this.freeSkate || this.grabPose > 0.05);
     }
-    // WALLRIDE: the deck tips onto its SIDE against the wall (all four wheels to
-    // the face) while the RIDER stays upright — head on top — hanging off it,
-    // leaning out from the wall. sign from heading × outward-normal.
-    this.wallridePose += ((this.wallriding ? 1 : 0) - this.wallridePose) * Math.min(1, 12 * dt);
-    // Pumping the wall (holding X to load a launch) sinks the rider into a
-    // crouch that deepens with the charge — a visual tell for how loaded it is.
-    const wallChargeTarget = this.wallriding
-      ? Math.min(1, this.wallChargeT / Math.max(0.001, TUNING.wallChargeMax))
-      : 0;
-    this.wallChargePose += (wallChargeTarget - this.wallChargePose) * Math.min(1, 14 * dt);
+    // The wheels lie against the wall while the rider hangs upright.
     const wallRoll = this.wallridePose * -wallSide * .17;
+    // A wallpath supports the projected body box. A mesh wall supports
+    // the rounded park collider. Use the same face for all four wheels,
+    // including where a curved wall turns away from the world axes.
+    let wallDistance = 0;
+    if (this.wallridePose > .001) {
+      const x = Math.abs(this.wallNormal.x) * CONST.playerHalf.x;
+      const z = Math.abs(this.wallNormal.z) * CONST.playerHalf.z;
+      wallDistance = this.ridingMeshWall ? (legacyGeometryReplay() ? x + z : Math.hypot(x, z)) + .025 : x + z + .05;
+    }
     // OFF BALANCE. The needle is a number on the HUD; this is the same number
     // on the rider. The whole body tips toward the side the meter is showing —
     // Signs here are MEASURED, not derived: a needle held at +0.85 and one
@@ -32906,9 +33501,9 @@ export class Player {
         // off the physics point) and up to foot height — world-space, pulled
         // into the parent frame the same way
         Player.WALL_OFF.set(
-          -this.wallNormal.x * 0.55 * t,
+          -this.wallNormal.x * wallDistance * t,
           0.34 * t,
-          -this.wallNormal.z * 0.55 * t,
+          -this.wallNormal.z * wallDistance * t,
         )
           .applyQuaternion(Player.WALL_QP)
           .divide(this.bodyGroup.scale); // parent units, not world units
@@ -32988,7 +33583,7 @@ export class Player {
     const grabRelease = Math.max(TUNING.grabRelease, 0.05);
     const taking = targetPose > this.grabPose;
     const grabRate = this.spineGrabShown && !this.grabbing && this.spinePoseDuration > 0
-      ? dt / spineTransferGrabSeconds(this.spinePoseFlight, taking)
+      ? spineTransferGrabSize(this.spinePoseFlight) * dt / spineTransferGrabSeconds(this.spinePoseFlight, taking)
       : dt / (taking ? CONST.grabTransition : this.spineGrabShown ? Math.min(grabRelease, .15) : grabRelease);
     // Move-toward, STOPPING at the target: stepping past it and bouncing back
     // made the whole pose strobe between two frames once the grab was fully
@@ -33079,7 +33674,12 @@ export class Player {
       if (this.state==='hang' && directOwnsBody) this.bodyGroup.rotation.z=0;
     } else {
       // forward lean builds with real running speed (sprint posture)
-      const runLean = 0.14 * this.walkAmp * Math.min(1, planar / Math.max(TUNING.walkSpeed, 1)) * offIce;
+      // The speed cap takes effect instantly. On a sticky entry ease the
+      // existing running lean out with the gait instead of cutting it twice.
+      if (this.animationClipHint !== STICKY_WALK_CLIP_ID)
+        this.stickyEntryLean = 0.14 * this.walkAmp * Math.min(1, planar / Math.max(TUNING.walkSpeed, 1));
+      const peel = this.animationClipHint === 'player.run' && this.stickySoleFit !== null;
+      const runLean = this.stickyEntryLean * offIce * (peel ? THREE.MathUtils.smoothstep(offIce, .16, .85) : 1);
       this.bodyGroup.rotation.x =
         flip * (1 - this.grabPose) +
         .24 * this.grabPose -
@@ -33383,7 +33983,7 @@ export class Player {
       // Roll the chest over the leading truck. The eyes lift first,
       // then the shoulders unwind and the wrists fall in behind them.
       const t = this.boardLedgeAfterT, A = BOARD_LEDGE_AFTER;
-      const load = this.boardLedgeHighLanding ? 1 : .78;
+      const load = this.boardLedgeLanding === 'grab' ? 1 : .78;
       const drive = throughKeys([0, A.give, A.rebound, A.check, A.settle], [.36, 1, .08, .35, 0], t) * load;
       const sweep = throughKeys([0, .08, .225, .38, A.settle], [.54, 1, .28, -.53, 0], t) * load;
       const follow = throughKeys([0, .16, .275, .425, A.settle], [0, 1, .42, -.45, 0], t) * load;
@@ -33647,9 +34247,11 @@ export class Player {
     // Restore the old independent stretch/catch/rebound, not its on-foot leg
     // pose. Appearance and final deck contacts consume the deformed lengths.
     const ollieMotion = this.skateOllieMotion.step(dt, {
-      // Popping over a deck leaves the wall lock, but it is still the
-      // same flight. Keep its leg lengths until the wheels touch down.
-      vertAir:this.vertAir || this.vertBoardRelease.transferred,
+      // The legs are already pushing out from the wall. Use the smaller
+      // vertical-flight stretch through the exit, or the full ground pop
+      // stacks on that push just before the airborne handover.
+      vertAir:this.vertAir || this.vertBoardRelease.transferred ||
+        this.wallrideLatched && this.state === 'air' && !this.grabbing && this.flipT <= 0 && !this.spinning,
       active:this.animationClipHint==='player.skate' && this.freeSkate &&
         this.competitionFinishT<0 && !this.resultsPose,
       // (rolling in to a ledge he is going up with the board, he is on the deck yet: BOARD_LEDGE)
@@ -33660,13 +34262,25 @@ export class Player {
     });
     // Crate contacts have their own take-off. An actual trick, bail or
     // transition still owns the deck and both hands from its first frame.
-    const cratePose = this.crateMotion && ollieMotion && this.freeSkate && this.animationClipHint === 'player.skate' &&
+    const canPoseCrate = ollieMotion && this.freeSkate && this.animationClipHint === 'player.skate' &&
       (this.state === 'ride' || this.state === 'air') && !this.isBailing && !this.wallriding && this.wallridePose < .001 &&
       !this.vertAir && !this.manualing && !this.lipStallT && !this.wallPlantOwnsRide && !this.railVaultOwnsRide &&
       !this.boardLedgeOwnsRide && !this.boardAbandonActive && !this.spinning && this.flipT <= 0 && !this.specialFlip &&
-      this.grabPhase === 'none' && this.grabPose < .001 && this.revertPoseT <= 0
-      ? sampleSkateCrate(this.crateMotion) : null;
+      this.grabPhase === 'none' && this.grabPose < .001 && this.revertPoseT <= 0;
+    const sideHit = this.crateMotion?.kind === 'bump' || this.crateMotion?.kind === 'smash';
+    const approach = canPoseCrate && (!this.crateMotion || sideHit) && this.state === 'air' && this.vVel < 0 &&
+      !this.slamActive && !this.kiteTowing && !this.trampolineAir && this.runLevel
+      ? skateCrateApproach(this.runLevel, this.pos, this.lastVelX, this.vVel, this.lastVelZ,
+          this.airGravityAt(), CONST.fixedStep, this.visualYaw + this.grabSpinAngle, this.stance,
+          CRATE_STOMP_MARGIN, this.boardG?.userData.settings)
+      : null;
+    const crate = approach ?? this.crateMotion;
+    const cratePose = canPoseCrate && crate ? sampleSkateCrate(crate) : null;
+    const wood = canPoseCrate && this.grounded && sideHit && crate ? skateWoodCompression(crate) : null;
+    const wallLoad = ollieMotion && this.wallridePose > .001 && this.flipT <= 0 && !this.grabbing && !this.isBailing
+      ? shapeWallride(ollieMotion, TUNING.wallrideMaxTime - this.wallrideT, this.wallChargePose, this.wallridePose) : 0;
     if(ollieMotion){
+      if (wood) ollieMotion.deformations['deform.torso.length'] *= wood.torso;
       const lengths=cratePose ? skateCrateElasticity(cratePose, ollieMotion.deformations, this.stance) : this.specialFlip
         ?skateBackflipElasticity(sampleBackflip(1-this.flipT/this.flipDuration),this.stance,ollieMotion.deformations)
         :this.flipT>0&&(this.flipKind==='kick'||this.flipKind==='heel'||this.flipKind==='shove'||this.flipKind==='varial'||this.flipKind==='varial-heel'||this.flipKind==='hardflip'||this.flipKind==='inward-heel')?skateFootFlipElasticity(sampleFootFlip(this.flipKind,1-this.flipT/this.flipDuration),ollieMotion.deformations,this.stance):this.flipT>0&&this.flipKind==='imposs'?skateImpossibleElasticity(sampleImpossible(1-this.flipT/this.flipDuration),ollieMotion.deformations,this.stance):ollieMotion.deformations;
@@ -33724,8 +34338,13 @@ export class Player {
     // Load the outside leg through a transition, and give into the bar as
     // the tow pulls. Apply this before measuring either hand or shoe contact.
     const tow = this.kiteTowing ? (1 - this.kiteGrab.hang) * THREE.MathUtils.smoothstep(this.kiteMotion.age, 0, .25) : 0;
-    const coast = this.freeSkate && this.grounded && this.onTransition && !this.isBailing && !this.loopRide &&
-      !this.wallriding && !this.lipStallT ? THREE.MathUtils.clamp(Math.abs(this.speed) / 7, 0, 1) : 0;
+    // The wheels stop pushing at the lip. Let that pressure leave the
+    // knees and waist over the push, and build again as the wall catches
+    // him. A hard switch here straightens both knees on the first frame.
+    const coast = !this.freeSkate || this.isBailing || this.loopRide || this.wallriding || this.lipStallT ? 0
+      : this.grounded && this.onTransition ? THREE.MathUtils.clamp(Math.abs(this.speed) / 7, 0, 1) *
+        THREE.MathUtils.smoothstep(.6 - this.vertLandGraceT, 0, .10)
+      : this.vertAir ? 1 - THREE.MathUtils.smoothstep(this.airborneT, 0, .13) : 0;
     // A Darkslide changes the contact face of the board. The rider still
     // balances over the rail, with the soles fitted after this weight shift.
     const railLoad = this.state === 'grind' ? THREE.MathUtils.smoothstep(this.grindTime, 0, .25) : 0;
@@ -33742,12 +34361,7 @@ export class Player {
     // Let the idle springs decay underneath that grip, then resume the
     // same air on release instead of counting it as another takeoff.
     const clip = this.animationClipHint, transferGrip = this.spineGrabShown && spineMotion !== null;
-    const vertAirOwned = (clip==='player.skate' || transferGrip && clip==='player.grab') &&
-      this.freeSkate && this.vertAir && !this.grounded &&
-      this.state==='air' && !this.isBailing && !this.boardAbandonActive && this.grabPhase==='none' &&
-      (this.grabPose<.01 || transferGrip) &&
-      this.flipT<=0 && !this.specialFlip && !this.specialGrab && this.lipStallT<=0 &&
-      this.wallPlantDeckW<=0 && this.competitionFinishT<0 && !this.resultsPose;
+    const vertAirOwned = this.vertAir && this.canPoseVertAir(clip, transferGrip);
     if(vertAirOwned && !this.vertAirOwned)this.vertAirVariant++;
     this.vertAirOwned = vertAirOwned;
     const vertAirPose = this.vertAirMotion.step(dt, {
@@ -33783,7 +34397,8 @@ export class Player {
       this.paddle.exit === 'shore' && (this.state === 'air' || this.state === 'ride') && this.freeSkate &&
       !this.isBailing && !this.wallriding && !this.grabbing && this.flipT <= 0);
     if (paddlePose) this.playerAnimationBridge.modulateDeformations(this.paddle.deformations());
-    if (this.softSkateImpactT > 0 && this.freeSkate && this.grounded && this.state === 'ride' && !this.isBailing) {
+    if (this.softSkateImpactT > 0 && !this.softSkateImpactWood &&
+        this.freeSkate && this.grounded && this.state === 'ride' && !this.isBailing) {
       const hit = sampleSoftSkateImpact(this.softSkateImpactT);
       this.bodyGroup.rotation.x += 0.16 * hit.brace;
       this.bodyGroup.rotation.z += 0.1 * hit.wobble * this.softSkateImpactSide;
@@ -33870,8 +34485,10 @@ export class Player {
         launchTurn: boardTurn ? {progress: boardTurn.progress, axis: this.trampolineSomersaultAxis} : undefined,
         groundSpin: this.groundSpinMotion, handMeasure: this.handMeasure, groundNormal: this.groundHit?.normal,
         iceBrace: iceSkate?.knee, pressure,
-        cratePose,
+        cratePose, woodCompression: wood,
+        metalLanding: this.boardLedgeAfterT >= 0 && this.boardLedgeLanding === 'metal',
         vertPump, spineTransfer:spineMotion, spineAxis:spineMotion?this.spinePoseAxis:null, vertAir:vertAirPose,
+        vertExit:this.vertBoardRelease.transferred && !this.vertAir,
         mount: mountPose.tuck + .75 * mountPose.settle,
         manual: this.manualing, grab: this.specialGrab ? 'mute' : this.grabDrawnKind(), grabWeight: this.grabPose,
         kiteIndy:this.kiteTowing,
@@ -33891,7 +34508,9 @@ export class Player {
         railT: this.grindT, railDir: this.grindDir, crossDir: this.grindCrossDir,
         approachSide: this.grindApproachSide, crookedSide: this.grindYawDir || 1,
         darkslide: this.state === 'grind' && this.specialGrind?.id === 'darkslide',
-        ollie: this.boardOllieAir, flip: this.flipT > 0 ? this.flipKind : null,
+        // The flight can have started as an ollie. Its held nose-up
+        // attitude would pop the front wheels again after the lid catch.
+        ollie: this.boardOllieAir && !this.boardCrateBounce, flip: this.flipT > 0 ? this.flipKind : null,
         flipProgress: 1 - this.flipT / this.flipDuration, specialFlip: !!this.specialFlip,
         lip: this.lipStallT > 0 && !this.dropInPerch ? this.lipStyle : null,
         dropIn: this.dropInStancePose > 0 || this.dropInLeanPose > 0 ? { set: this.dropInStancePose, lean: this.dropInLeanPose,
@@ -33902,7 +34521,7 @@ export class Player {
           ? { wallWeight: this.wallPlantDeckW, wallNormal: this.wallPlantDrawNormal, wallForward: this.wallPlantDeckLine,
               wallSpot: this.wallPlantBase, wallCrouch: this.wallPlantDeckW, wallSeat: this.wallPlantPerchSeat,
               wallKnees: this.wallPlantPerchKnees, wallTurn: this.wallPlantPerchTurn }
-          : { wallWeight: this.wallridePose, wallNormal: this.wallNormal, wallForward: Player.WALL_Z }),
+          : { wallWeight: this.wallridePose, wallNormal: this.wallNormal, wallForward: Player.WALL_Z, wallDistance, wallLoad }),
       });
     }
     // Seat against the stable catch plane, then let the feet leave it. A
@@ -33925,6 +34544,7 @@ export class Player {
     this.advanceKeyedSoles(dt);
     this.footSeatSeconds = dt > 0 ? dt : 0;
     this.seatOnFoot();
+    this.peelStickySoles(dt);
     this.holdLowSoles(dt);
     this.guardLowHands(dt);
     this.seatPancakeSlam();
@@ -33974,11 +34594,15 @@ export class Player {
         this.cam?.aspect ?? 1.6, this.kiteGrab.hang, this.stance>0?0:1, this.headM??undefined, dt, this.runLevel?.worldSolids);
       if (this.kiteGrab.hang < .01) this.aimGaze(this.axisF);
     } else if (this.kiteVisual) this.kiteVisual.root.visible = this.kiteVisual.flyingAway;
-    if (this.wallridePose > .18 && !this.isBailing && this.state === 'air') {
-      const rise = THREE.MathUtils.clamp(.35 * this.vVel / Math.max(1.5, this.wallSpeed), -.28, .2);
-      const gaze = WP_B.copy(this.axisF).multiplyScalar(wallAlong).addScaledVector(this.wallNormal, wallAlong - 1);
-      gaze.y = THREE.MathUtils.lerp(THREE.MathUtils.clamp(this.vVel * .18, -.72, .60), rise, wallAlong);
-      this.aimGaze(gaze, THREE.MathUtils.smoothstep(this.wallridePose ** 2, .04, .94));
+    if (this.wallridePose > .001 && !this.isBailing && (this.state === 'air' || this.state === 'ride')) {
+      // A wallie replaces both velocity components in one tick. Hold the
+      // last sightline as the outgoing air turns his head toward the launch.
+      if (this.wallriding) {
+        const rise = THREE.MathUtils.clamp(.35 * this.vVel / Math.max(1.5, this.wallSpeed), -.28, .2);
+        this.wallrideLook.copy(this.axisF).multiplyScalar(wallAlong).addScaledVector(this.wallNormal, wallAlong - 1);
+        this.wallrideLook.y = THREE.MathUtils.lerp(THREE.MathUtils.clamp(this.vVel * .18, -.72, .60), rise, wallAlong);
+      }
+      this.aimGaze(this.wallrideLook, this.wallridePose);
     }
     // Apply lift AFTER deck planting; otherwise the contact solver cancels
     // the hop. The skateboard and physics point remain on their exact path.

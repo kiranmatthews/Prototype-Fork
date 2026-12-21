@@ -136,7 +136,7 @@ Walked to each lip, waited on there and dropped in with Jump (4 m/s onto the wal
 | 3.5 / 3.5 m walls, 2.5 m flat half, decks | Dropped in from the wait at 4 m/s, he crosses the flat at 20 m/s. First east launch 16.5 m/s up, a hang 3.5 m over the lip; popped out early in it he lands 3.9 m past the lip, on the board at 4.5 m/s. Exit decks plus the floor behind them want ≥ 7 m of flat. |
 | 2.5 m west, 7 m east (a spine) | First swing climbs **3.77 m** of the 7 m wall. The swing back hangs 5 m over the low west lip, and the second swing clears the east lip by 1.8 m, 0.85 s in the air: time enough for the Jump. Holding X on the walls clears it on the **first** swing; so does arriving on the board with X held down a 14 m approach (the same work, done early). |
 | Second pipe behind that spine, 5 m west wall, 3.5 m decked east wall | The transfer lands on its west wall at 12.5 m/s and launches off the east lip at 21.7 m/s. Popped out there it lands 5.3 m past the lip. |
-| Landing ramp, 5 m west wall, open east | Rolls out at 23–30 m/s, still on the board: well over the 12.5 m/s crate-smash and wall wipe-out speed. Only for a stretch that is skated. |
+| Landing ramp, 5 m west wall, open east | Rolls out at 23–30 m/s, well over the 8.5 m/s wood smash and 12.5 m/s wall wipeout thresholds. Only for a stretch that is skated. |
 | `!` floated on the hang line | Headed from below by the hang. 6 m over a 3.5 m lip is beyond a double jump off the deck (5.5 m head reach) and inside the first west hang of a held-right swing. |
 | Rail starting over a bare lip | Tap Jump outward over the gap and hold Grind on the descent. Without the pop-out, Grind can still catch the rail directly from the hang within the usual 2.1 m snap. The grind starts at only 3.5 m/s (a vertical hang has no speed along the rail), which is where the balance needle runs away fastest, so run it **downhill, steepest first**. A straight 19 m rail dropping 4.4 m took 1.65 s and shed a rider who gave no balance input after 1.18 s; dropping 2.6 m in its first 3 m and 1.8 m over the next 9 m, the grind lasts 0.93 s, leaves at 20 m/s and needs none. |
 | Grind button held from the drop-in, right held | A 0.8 s lip stall on each coping in turn, never a bail and never an exit. A rail over a lip wants the button pressed in the hang, not held up the wall. |
@@ -144,7 +144,7 @@ Walked to each lip, waited on there and dropped in with Jump (4 m/s onto the wal
 | A board thrown away in a hang | Two metres long, on a play plane 1.06 m wide. It falls, meets the transition and comes to rest on the flat in about 2 s (see below). |
 | **Deep pipe**: 8.5 m west wall, 3.5 m decked east wall, 3 m flat half | The drop-in is seated like any other. 29 m/s on the flat, 26 m/s at the east lip, and the air it launches has **10.1 m** in it over that lip (5.1 m more than the brink it left) and hangs 1.7 s. Popped out three frames into the hang it still rises 9.8 m, drifts out at 4.5 m/s and lands 6.5 m past the lip, on the board. |
 | A box on that hang line | One hung 10.2 m over the lip is headed by the first unpopped hang (feet 9.6 m up). On the hang line itself (0.08 m inside the lip) the popped air takes it too: a mounted rider's crate box is 3.7 m tall and 0.85 m to each side. Hung **1.2 m inside the lip** it is clear of the popped air and still under the hang. |
-| **Valley**: 7 m west wall, 28 m flat, 4.5 m decked east wall | 27 m/s along the flat: a two-high stack on the line is smashed (12.5 m/s does it), a crab 14 m further on is spun from the board, and the pop-out lands 5.6 m past the east lip. |
+| **Valley** with a 7 m west wall, 28 m flat and 4.5 m decked east wall | At 27 m/s the rider smashes a two-high stack (8.5 m/s suffices), spins the crab 14 m farther on and lands 5.6 m past the east lip. |
 | **Cascade**: 3.5 → 5.5 m, then two pipes each 7 m deep behind a shared ridge (5 m and 3.5 m far walls) | A held direction clears the first ridge on the first swing, by 1 m: 0.8 s in the air, so have the Jump ready (missed, the next east hang is 5.8 m over the ridge and 1.35 s long). The hang over the second ridge tops out 6.8 m above it, and its Jump comes 1.6 s after the first; the flats run 20, 27 and 32 m/s. The last pop-out lands 7.3 m past its lip. |
 | **Rail into a pipe**: the short rail ending 1.3 m over the flat of a pipe whose west wall is 1 m high | The rider leaves the rail at 20 m/s, is in the air 0.27 s and touches down 5.3 m on, still rolling at 20 m/s; an 8 m flat leaves room. Its 3.5 m decked east wall is the exit: the pop-out lands 4 m past it, on the board. |
 | **Long rail**: 52 m falling 16.2 m (2.6 m in its first 3 m, then 11°, 22°, 16° and 8°) | Balanced with left and right it takes 2.42 s and leaves at 30.5 m/s. On the held travel stick alone the needle is past the edge and the grind is lost 1.23 s in, over the drop. |
@@ -202,6 +202,11 @@ at its far edge to take the rope ladder down. Neutral holds the current rung, ev
 swing. Jump releases on button-up as on a swing rope. Either ladder can be taken in either
 direction, caught during a jump or passed on the floor without grabbing it.
 
+The two 5.6 m frames each have eight rungs spaced 0.70 m apart. The rider takes a half
+second per rung at full stick. Look for one glove and the opposite shoe holding still
+against the rung while the other pair reach, then a weight shift onto the landing. A
+custom length fits whole intervals to the frame, with a maximum pitch of 0.75 m.
+
 In the editor, **fixed ladder** (`ladder`) and **rope ladder** (`ropeladder`) place the centre of
 the top rung at `p`, level with the landing. The ladder extends `len` metres downward (2.4–30,
 default 5.6). Its face points toward +Z before `yaw` in degrees. Keep the climb clear in front
@@ -222,7 +227,7 @@ end to swing. Run `node tools/test-ladders.mjs` to replay both examples and chec
   is taken on the board from that speed up to its cruise. Give the landing deck and the floor behind it
   the 7 m, and nothing lethal in the first 3 m past the touchdown. The exits that arrive FAST are a rail's
   landing and an open-sided ramp's run-out. There a rider arrives at 20 m/s or more and can break
-  floor wood or bank a **checkpoint** even with a neutral stick. A neutral coast under 12.5 m/s
+  floor wood or bank a **checkpoint** even with a neutral stick. A neutral coast under 8.5 m/s
   rebounds. A low metal crate can trip the rider and a tall metal stack acts as a wall.
   Allow 3.4 m below overhead rows to clear the head. A full on-foot jump heads 3.8 m.
   End such a stretch with the gate or another pipe.

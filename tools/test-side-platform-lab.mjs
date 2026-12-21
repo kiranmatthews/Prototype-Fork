@@ -413,7 +413,18 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
           apex = Math.max(apex, high);
           turns += rag.spin * CONST.fixedStep / (2 * Math.PI);
           if (!p.grounded && out > 0 && out < timed.span) behind = Math.min(behind, Math.atan2(Math.max(0, high), out) - timed.leaf.rotation.z);
-          if (rag.impacts > 0) hit = { out, seconds: (k - left.k) * CONST.fixedStep, ragdoll: rag.active, safe: p.invulnTimer > 0 };
+          if (rag.impacts > 0) {
+            hit = { out, seconds: (k - left.k) * CONST.fixedStep, ragdoll: rag.active, safe: p.invulnTimer > 0 };
+            // The player point can reach the bank while the turning rider is still above it.
+            p.applyRenderInterpolation(1);
+            try {
+              const gap = p.bailSkinClearance();
+              assert.ok(Math.abs(gap) < .03, `${how} drew the first impact ${gap.toFixed(3)} m from the bank`);
+            } finally {
+              p.restoreRenderPose();
+              p.beginFixedStep();
+            }
+          }
         } else {
           bounce = Math.max(bounce, high); furthest = Math.min(furthest, out);
           if (rest === null && p.grounded && Math.abs(p.speed) < 0.3) rest = { out, seconds: (k - left.k) * CONST.fixedStep, rebounds: rag.rebounds };

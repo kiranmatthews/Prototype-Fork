@@ -9,7 +9,7 @@ import type { CharacterInteractionBounds } from './character/interactionBounds';
 import type { Rail } from './rails';
 import type { SpineTransferMotion, VertAirPose } from './vertSkateMotion';
 import { SkateBodySpring, skateOlliePitch, sampleSkateRevert } from './skateBodyMotion';
-import type { SkateCratePose } from './skateCrateMotion';
+import type { SkateCratePose, skateWoodCompression } from './skateCrateMotion';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const clamp = THREE.MathUtils.clamp;
@@ -41,6 +41,7 @@ export interface SkatePoseInput {
   launchTurn?: { progress: number; axis: THREE.Vector3 };
   groundSpin?: GroundSpinMotion | null;
   cratePose?: SkateCratePose | null;
+  woodCompression?: ReturnType<typeof skateWoodCompression>;
   handMeasure?: CharacterInteractionBounds;
   groundNormal?: THREE.Vector3;
   iceBrace?: number; // cosmetic knee bend; sole targets remain unchanged
@@ -52,6 +53,8 @@ export interface SkatePoseInput {
   spineAxis?: THREE.Vector3 | null;
   /** The loose body of a vert air with nothing asked of it. */
   vertAir?: VertAirPose | null;
+  /** Over an unpaired lip, with both soles still on the deck. */
+  vertExit?: boolean;
   manual: number; grab: GrabTrickKind; grabWeight: number;
   kiteIndy?: boolean;
   grind: GrindStyle | null; rail: Rail | null; railT: number; railDir: number; railSeat?: number;
@@ -71,6 +74,7 @@ export interface SkatePoseInput {
   dropIn?: { set: number; lean: number; toward?: number };
   coping?: { center: THREE.Vector3; normal: THREE.Vector3 };
   wallWeight: number; wallNormal: THREE.Vector3; wallForward: THREE.Vector3;
+  wallDistance?: number; wallLoad?: number;
   /** The wallplant's perch on a deck slapped flat on a wall, all in the world.
    * The deck is pinned at `wallSpot` (the body's own point against that wall)
    * instead of following the body. `wallCrouch` (0..1) seats the hips
@@ -86,6 +90,8 @@ export interface SkatePoseInput {
    * ride's own height, so his legs are as bent as the fall has them. `freeFeet`: while they are off it his
    * feet are turned as the rest of him has them, and not to the top of a deck that is not under them. */
   carry?: { weight: number; offDeck: number; lift: number; seatY: number; seatWeight: number; position: THREE.Vector3; rotation: THREE.Quaternion; freeFeet?: boolean } | null;
+  /** Fit the planted shoes to the curved grip as they catch the tossed deck. */
+  metalLanding?: boolean;
   /** More knee than the ride has by itself (0..1 or so; a little under 0 stands him taller): the sink
    * before he goes for a bar and the give and rebound as he comes down on the deck after it. */
   crouch?: number;
@@ -606,12 +612,30 @@ export class SkateAnimation {
     this.turnJoint(this.waist, this.forward, -stance * m.fold * weight);
     this.turnJoint(this.spine, this.up, m.side * m.twist * weight);
     this.turnJoint(this.head, this.up, -.76 * m.side * m.twist * weight);
-    this.turnJoint(this.head, this.right, -.68 * m.lean * weight);
+    this.turnJoint(this.head, this.right, ((m.rebound?.look ?? 0) - .68 * m.lean) * weight);
     this.turnJoint(this.head, this.forward, .64 * stance * m.fold * weight);
     this.tuckElbowsBefore = this.hands.map(hand => hand.mid.quaternion.clone());
     for (const i of [0, 1] as const) {
       const hand = this.hands[i], lead = (i ? -1 : 1) * stance;
       this.armBefore[i] ??= hand.root.quaternion.clone();
+      if (m.rebound) {
+        // The arms balance freely over the wheels. Turn both segments,
+        // including the closing elbow, before easing the full chain out.
+        const arm = lead > 0 ? m.rebound.leading : m.rebound.trailing;
+        const joints = [hand.root, hand.mid, hand.end];
+        const riding = joints.map(j => j.quaternion.clone());
+        for (const [j, ray] of [arm.upper, arm.lower].entries()) {
+          const dir = this.forward.clone().multiplyScalar(lead * ray.out)
+            .addScaledVector(toe, ray.toe).addScaledVector(this.up, ray.up);
+          const joint = joints[j];
+          joint.parent!.updateWorldMatrix(true, false);
+          dir.transformDirection(this.turnMatrix.copy(joint.parent!.matrixWorld).invert());
+          joint.quaternion.setFromUnitVectors(joints[j + 1].position.clone().normalize(), dir);
+        }
+        hand.end.rotation.set(arm.wrist, -.20 * lead, .18 * lead);
+        joints.forEach((j, index) => j.quaternion.slerp(riding[index], 1 - weight));
+        continue;
+      }
       const shoulder = hand.root.getWorldPosition(new THREE.Vector3());
       const elbow = hand.mid.getWorldPosition(new THREE.Vector3());
       const length = shoulder.distanceTo(elbow) + hand.end.getWorldPosition(this.temp).distanceTo(elbow);
@@ -628,6 +652,7 @@ export class SkateAnimation {
 
   apply(p: SkatePoseInput): boolean {
     this.board.userData.cratePose = p.active ? p.cratePose : null;
+    this.board.userData.woodCompression = p.active ? p.woodCompression : null;
     if (!p.active || !this.feet || !this.hands || !this.hips) { this.impossibleActive=false;this.deckCaught=false;this.shoveDeckYaw=null; this.lastActive = false; this.darkWeight = this.darkPop = this.manualWeight = this.manualBalance = 0; return false; }
     this.darkWeight = clamp(this.darkWeight + (p.darkslide ? 1 : -1) * p.dt / .22, 0, 1);
     const dark = smooth(this.darkWeight);
@@ -693,10 +718,14 @@ export class SkateAnimation {
     const footFrame=deckAlignment>.999?this.body:undefined;
     const flipPose = p.flip && !backflip ? sampleDeckTrick(p.flip, p.flipProgress) : null;
     const uprightGrind=!!p.grind && !p.darkslide;
+    const ridingWall = p.wallWeight > .001 && !p.wallSpot;
     // A wallplant's perch seats the hips itself and gives them back standing, not through a tuck.
     const locomotionTarget = waistGrab || uprightGrind || p.nineHundred || p.lip || backflip || footFlip || impossible || (key === 'ride' || key === 'air' || p.manual !== 0 || p.darkslide || !!p.wallSeat) && !p.flip && gw < .01 ? 1 : 0;
     if (!this.lastActive) { this.locomotionWeight = locomotionTarget; this.bodySpring.reset(p.charge); }
     else this.locomotionWeight += (locomotionTarget-this.locomotionWeight)*(1-Math.exp(-16*p.dt));
+    // Recover leg reach while the wheels peel off. Waiting for the last
+    // degree of roll left the rider tucked, then popped his hips upward.
+    if (ridingWall) this.locomotionWeight = 1 - p.wallWeight;
     this.manualWeight += ((p.manual ? 1 : 0)-this.manualWeight)*(1-Math.exp(-12*p.dt));
     if (!p.manual && this.manualWeight < .001) this.manualWeight = 0;
     this.manualBalance += (clamp(p.balance,-1,1)-this.manualBalance)*(1-Math.exp(-10*p.dt));
@@ -725,6 +754,7 @@ export class SkateAnimation {
     }
     if (p.iceBrace) springFlex = Math.min(1.24, springFlex + clamp(p.iceBrace, 0, .5));
     if (p.crouch) springFlex = clamp(springFlex + .85 * clamp(p.crouch, -.4, 1.2), .3, 1.72);
+    if (p.woodCompression) springFlex += p.woodCompression.knee * (1 - .8 * p.charge);
     const carried = clamp(p.carry?.weight ?? 0, 0, 1), offDeck = clamp(p.carry?.offDeck ?? 0, 0, 1);
     const vertLoad=clamp(p.vertPump??0,0,1);
     const ST=SPINE_TRANSFER_STANCE;
@@ -756,7 +786,7 @@ export class SkateAnimation {
         springFlex=Math.min(1.72,springFlex+ST.absorb*Math.sin(Math.PI*this.transferFade)**2);
       if(this.spine){
         this.spineBefore??=this.spine.quaternion.clone();
-        this.spine.rotation.x+=.24*vertLoad+(transfer?ST.lean*transfer.crouch+ST.fold*transfer.tuck:0);
+        this.spine.rotation.x+=.24*vertLoad+(transfer?ST.lean*transfer.hold+ST.fold*transfer.tuck:0);
       }
     }
     // A vert air nobody is steering. A grab or a flip that begins in it takes
@@ -764,7 +794,7 @@ export class SkateAnimation {
     // from wherever the body is); a new frame of reference ends it at once.
     const air=p.vertAir&&p.vertAir.weight>.001&&!p.grind&&!p.lip&&!p.manual&&
       !p.nineHundred&&!p.revert&&p.wallWeight<.01?p.vertAir:null;
-    if(air)springFlex=clamp(springFlex+air.knee*air.weight*(1-(transfer?.hold??0)),.55,1.90);
+    if(air)springFlex=clamp(springFlex+air.knee*air.weight*(1-(transfer?.hold??0)),.55,2.25);
     // Finish the push while the shoulders dive. Gather the knees quickly,
     // then send the deck back out once the rider has spotted the landing.
     const turn = p.launchTurn?.progress ?? 0;
@@ -806,6 +836,10 @@ export class SkateAnimation {
     // The hang's own axes: the rider's length (the wall's normal), the way up
     // the wall and across it. On the flat "up the wall" means nothing.
     const airUp=this.up.clone(),airAlong=Y.clone().addScaledVector(airUp,-airUp.y);
+    // Keep the outgoing wall's tangent moving with the turn. Projecting
+    // world up onto a board that's already coming level loses both the
+    // bank and the trailing arm several frames before a late grip closes.
+    if(transfer && spineAxis && spineAxis.lengthSq()>.5)airAlong.crossVectors(spineAxis,airUp);
     // ("Up the wall" means less and less as he comes upright, and a transfer
     // takes the upper body off the idle a little at a time: neither is a cut.)
     const airW=air?air.weight*smooth((airAlong.lengthSq()-.05)/.40)*(1-(transfer?.hold??0)):0;
@@ -906,6 +940,10 @@ export class SkateAnimation {
     this.boardQ.copy(this.frame).multiply(this.q.setFromAxisAngle(Y, p.deckYaw + this.grindYaw + (tweak?tweak.boardYaw*p.stance*tweakWeight:0)))
       .multiply(this.q.setFromAxisAngle(X, deckPitch - lead * rock + (backflip?0:tweak?tweak.boardPitch*parity*tweakWeight:grab.pitch*grabTilt)))
       .multiply(this.q.setFromAxisAngle(Z, roll + Math.PI * dark + (backflip?0:tweak?tweak.boardRoll*p.stance*parity*tweakWeight:grab.roll*p.stance*grabTilt)));
+    if (crate?.rebound) {
+      this.boardQ.multiply(this.q.setFromAxisAngle(Z, crate.rebound.bank * p.stance * parity * crate.weight))
+        .premultiply(this.q.setFromAxisAngle(this.up, crate.rebound.yaw * p.stance * crate.weight));
+    }
     // The deck is loose under a floating rider.
     if(airW>0)this.boardQ.premultiply(this.q.setFromAxisAngle(airAcross,air!.boardPitch*airW))
       .premultiply(this.q.setFromAxisAngle(airAlong,air!.boardRoll*airW)).premultiply(this.q.setFromAxisAngle(airUp,air!.boardYaw*airW));
@@ -914,10 +952,13 @@ export class SkateAnimation {
     this.temp.set(0, this.supportY, this.supportZ).applyQuaternion(this.boardQ);
     this.boardP.copy(this.support).sub(this.temp);
     if (!p.grind && !p.manual && !p.lip && setW <= 0) this.boardP.copy(this.support).addScaledVector(this.darkExitOffset,dark);
+    // Draw both feet and the deck up together. The bent knees take up
+    // most of this distance, keeping the shoulders floating over the lip.
+    if(airW>0)this.boardP.addScaledVector(airUp,air!.lift*airW);
     if (rock) this.boardP.addScaledVector(this.up, Math.abs(trailTruck) * Math.sin(rock));
     if (crate) {
-      // The rear wheels pivot on a slow bump. When the tail comes up
-      // over a metal lip the front truck can become the lower one.
+      // When the tail comes up over a metal lip the front truck can
+      // become the lower one.
       const lowTruck = Math.abs((deckPitch > 0 ? frontZ : rearZ) * Math.sin(deckPitch));
       this.boardP.addScaledVector(this.up, Math.max(crate.lift * crate.weight,
         p.grounded || crate.kind === 'step' ? lowTruck : 0));
@@ -979,8 +1020,11 @@ export class SkateAnimation {
       const wallRight = new THREE.Vector3().crossVectors(p.wallNormal, wallForward).normalize();
       const wallQ = new THREE.Quaternion().setFromRotationMatrix(this.matrix.makeBasis(wallRight, p.wallNormal, wallForward));
       this.boardQ.slerp(wallQ, p.wallWeight);
-      this.boardP.lerp((p.wallSpot ?? this.support).clone().addScaledVector(p.wallNormal, -.55).addScaledVector(Y, .34), p.wallWeight);
-      this.up.copy(Y).applyQuaternion(this.boardQ);
+      this.boardP.lerp((p.wallSpot ?? this.support).clone().addScaledVector(p.wallNormal, -(p.wallDistance ?? .55)).addScaledVector(Y, .34), p.wallWeight);
+      // An approaching ollie can have its nose still high. The pelvis is
+      // over the board in world up until the deck turns onto the wall.
+      if (ridingWall) this.up.lerp(p.wallNormal, p.wallWeight).normalize();
+      else this.up.copy(Y).applyQuaternion(this.boardQ);
       this.forward.copy(Z).applyQuaternion(this.boardQ);
       this.right.copy(X).applyQuaternion(this.boardQ);
       // Turn the rider before the deck is placed under him and the legs are solved to it.
@@ -1006,7 +1050,10 @@ export class SkateAnimation {
 
     // A relaxed, narrower stance for ride/load/ollie only. Authored trick
     // contacts keep their established wider positions; blend at the handoff.
-    const footSpan = Math.min((frontZ - rearZ) * .40, p.wallWeight > .01 ? .34 : .50) * (1-.25*this.locomotionWeight) * (p.lip ? .8 : 1);
+    const stanceSpan = Math.min((frontZ - rearZ) * .40, .50);
+    const span = ridingWall ? THREE.MathUtils.lerp(stanceSpan, Math.min(stanceSpan, .34), p.wallWeight)
+      : p.wallWeight > .01 ? Math.min(stanceSpan, .34) : stanceSpan;
+    const footSpan = span * (1-.25*this.locomotionWeight) * (p.lip ? .8 : 1);
     const footYaw = p.stance * parity * Math.PI / 2;
     const catchQ = this.boardQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Z, -Math.PI * dark));
     const footQ = catchQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, footYaw));
@@ -1049,6 +1096,12 @@ export class SkateAnimation {
     const footTargets = [new THREE.Vector3(), new THREE.Vector3()];
     for (const i of [front, back]) {
       let z = (i === front ? 1 : -1) * footSpan * parity;
+      if (crate?.rebound) {
+        // Slide the leading shoe toward its bolts while the back foot
+        // holds the tail. A shove-it swaps which truck that actually is.
+        const slide = i === front ? crate.rebound.frontFoot : crate.rebound.backFoot;
+        z += Math.sign(z) * Math.min(slide, Math.max(0, (z > 0 ? frontZ : -rearZ) - footSpan)) * crate.weight;
+      }
       const supportKind = p.grind ? GRIND_CONTACTS[p.grind].support : null;
       if (supportKind === 'front-truck' || p.manual < 0) z = z > 0 ? frontZ : -.10 * scale;
       if (supportKind === 'rear-truck' || p.manual > 0) z = z < 0 ? rearZ : .10 * scale;
@@ -1090,6 +1143,7 @@ export class SkateAnimation {
     if (tuck) pelvis.addScaledVector(this.right, -toeOffset);
     if (spin) pelvis.addScaledVector(this.forward, spin.hipAlong).addScaledVector(this.right, spin.hipAcross * p.stance);
     if (crate) pelvis.addScaledVector(this.forward, crate.hip * crate.weight);
+    if (crate?.rebound) pelvis.addScaledVector(this.right, crate.rebound.hipAcross * p.stance * crate.weight);
     const load = p.grind ? pivotZ * .24 : p.manual ? pivotZ * .22 : 0;
     pelvis.addScaledVector(Z.clone().applyQuaternion(this.boardQ), load);
     // Set to drop in, he sits back over the foot that is holding the tail down; told to go, his weight comes forward over the other.
@@ -1104,8 +1158,9 @@ export class SkateAnimation {
     if(endGrab)pelvis.addScaledVector(Z.clone().applyQuaternion(footQ),-.18*smooth(gw)).addScaledVector(Z.clone().applyQuaternion(this.boardQ),-.18*endDirection*smooth(gw));
     // Manuals balance at standing height too; the raised truck determines
     // the leg asymmetry instead of forcing both knees into the grab tuck.
-    const ridingWall = p.wallWeight > .001 && !p.wallSpot;
-    const fitSoles = waistGrab || !!p.nineHundred || !!backflip || !!footFlip || !!impossible || this.deckCaught || !!crate || ridingWall;
+    const fitSoles = waistGrab || !!p.nineHundred || !!backflip || !!footFlip || !!impossible || this.deckCaught ||
+      !!crate || !!p.woodCompression || !!p.metalLanding || ridingWall ||
+      (airW>0 || !!transfer || !!p.vertExit) && !p.flip && !p.grind && !p.lip;
     let locomotionHeight = .46;
     if (this.locomotionWeight > .001) {
       const scaleY = this.rider.getWorldScale(new THREE.Vector3()).y;
@@ -1139,9 +1194,11 @@ export class SkateAnimation {
     // Keep a little reach in reserve under the grind's nonuniform body lean.
     const reserve=waistGrab ? .025*smooth(gw) : uprightGrind ? .025 : backflip ? .025*Math.max(backflip.compression,backflip.rebound) : footFlip ? (scoopFlip?.085:.025)*footFlip.tuck : impossible ? .025*impossible.wrap : 0;
     const height = THREE.MathUtils.lerp(trickHeight, locomotionHeight+restingBreath-reserve, this.locomotionWeight);
-    pelvis.addScaledVector(this.up, height);
+    // Pump toward the planted shoes as well as down. Translating the
+    // parent alone is cancelled by the two sole constraints below.
+    pelvis.addScaledVector(this.up, height - .075 * (p.wallLoad ?? 0));
     if (twistGrip) pelvis.addScaledVector(grabForward, -.06 * twistGrip);
-    pelvis.addScaledVector(Y, .14 * p.wallWeight);
+    pelvis.addScaledVector(Y, .14 * p.wallWeight - .055 * (p.wallLoad ?? 0));
     if(airW>0)pelvis.addScaledVector(airAlong,air!.hipAlong*airW).addScaledVector(airChest,air!.hipAcross*airW);
     if (p.wallCrouch && p.wallSeat)
       pelvis.lerp(footTargets[0].clone().add(footTargets[1]).multiplyScalar(.5).add(p.wallSeat), p.wallCrouch);
@@ -1179,7 +1236,7 @@ export class SkateAnimation {
           (ridingWall ? parity * (.12 + .24 * p.wallWeight) : .12 + (transfer ? ST.splay*transfer.crouch+ST.open*transfer.reach : 0) + (spin?.dragHand ? .35 * spin.shape : 0)));
       if (crate) pole.addScaledVector(this.forward, (i === front ? 1 : -1) * crate.splay * crate.weight);
       // Open each knee over its own shoe as the deck comes up.
-      if(airW>0)pole.addScaledVector(this.forward,(i===front?1:-1)*.24*Math.max(0,air!.knee)*airW);
+      if(airW>0)pole.addScaledVector(this.forward,(i===front?1:-1)*.32*Math.max(0,air!.knee)*airW);
       // Perched on a wall each knee goes out over its own end of the deck.
       if (p.wallCrouch && p.wallKnees) pole.addScaledVector(this.forward, (i === front ? 1 : -1) * parity * 1.4 * p.wallCrouch);
       if(tweak)pole.addScaledVector(grabForward,(tweak.kneeForward-.65)*tweakWeight).addScaledVector(this.up,-tweak.kneeDown*tweakWeight).addScaledVector(X.clone().applyQuaternion(grabFrame),tweak.kneeSide*p.stance*tweakWeight);
@@ -1292,8 +1349,11 @@ export class SkateAnimation {
     // Out of the grab he is folded over the board at the waist: the grab's own hinge takes over from this as its hand goes down.
     if(transfer&&this.waist&&!p.flip&&!p.grind){
       this.waistBefore??=this.waist.quaternion.clone();
-      this.waist.quaternion.slerp(this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(ST.waistLean,0,0,'ZXY'))),transfer.crouch);
+      this.waist.quaternion.slerp(this.waistRest.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(ST.waistLean,0,0,'ZXY'))),transfer.hold);
     }
+    // The reach below turns the elbow in all three axes. Save the
+    // unsolved pose so a redraw cannot fold the same arm a second time.
+    if(airW>0)this.tuckElbowsBefore??=this.hands.map(hand=>hand.mid.quaternion.clone());
     if((vertLoad>0||transfer)&&handsFree>.001&&!p.flip&&!p.grind){
       for(let i=0;i<2;i++){
         const hand=this.hands[i],side=i===0?1:-1;
@@ -1301,7 +1361,7 @@ export class SkateAnimation {
         hand.root.rotation.x+=(.18*vertLoad+(i===front?.23:-.16)*(transfer?.reach??0))*handsFree;
         hand.mid.rotation.x+=(.48*vertLoad+.34*(transfer?.tuck??0))*handsFree;
         // (in a transfer his free arms are out and forward of him, elbows bent: ready for the wall, not hung at his sides)
-        if(transfer){hand.root.rotation.z+=side*ST.armOut*transfer.crouch*handsFree;hand.root.rotation.x+=ST.armFore*transfer.crouch*handsFree;hand.mid.rotation.x+=ST.elbow*transfer.crouch*handsFree;}
+        if(transfer){hand.root.rotation.z+=side*ST.armOut*transfer.hold*handsFree;hand.root.rotation.x+=ST.armFore*transfer.hold*handsFree;hand.mid.rotation.x+=ST.elbow*transfer.hold*handsFree;}
       }
     }
     if(airW>0||thrown){
@@ -1316,6 +1376,8 @@ export class SkateAnimation {
       if(this.spine)this.spineBefore??=this.spine.quaternion.clone();
       if(this.chest)this.chestBefore??=this.chest.quaternion.clone();
       if(this.head)this.headBefore??=this.head.quaternion.clone();
+      // As the deck catches up with his eyes, let the turn lead run out.
+      const spot=airW>0?air!.look*airW*smooth((.95+this.forward.dot(airAlong))/.56):0;
       if(airW>0){
         // Fold at the hips while the eyes remain on the landing. Tipping
         // the entire rider through this angle would roll his legs as well.
@@ -1324,14 +1386,14 @@ export class SkateAnimation {
           turnJoint(this.waist,airFold,.70*air!.crouch*airW);
         }
         turnJoint(this.spine,airAcross,.55*air!.bow*airW);
-        turnJoint(this.spine,airUp,-airFacing*.5*air!.twist*airW);
+        turnJoint(this.spine,airUp,-airFacing*.5*air!.twist*airW+.4*spot);
         turnJoint(this.chest,airAcross,.45*air!.bow*airW);
       }
       if(thrown)turnJoint(this.head,spineAxis!,thrown.head*freed);
       if(airW>0){
-        turnJoint(this.head,airFold,-.60*air!.crouch*airW);
+        turnJoint(this.head,airFold,-.44*air!.crouch*airW);
         turnJoint(this.head,airAcross,air!.head*airW);
-        turnJoint(this.head,airUp,-airFacing*air!.look*airW);
+        turnJoint(this.head,airUp,spot);
       }
       const shoulders=[this.hands[0].root.getWorldPosition(new THREE.Vector3()),this.hands[1].root.getWorldPosition(new THREE.Vector3())];
       const between=shoulders[0].clone().sub(shoulders[1]),half=Math.max(.05,between.length()*.5);
@@ -1351,6 +1413,21 @@ export class SkateAnimation {
           turnJoint(hand.root,airFold,-mix(upper.swing,lower.swing)*airW);
           hand.mid.rotation.x-=mix(upper.elbow,lower.elbow)*airW;
           hand.end.rotation.x+=mix(upper.wrist,lower.wrist)*airW;
+          // Dip the leading glove past the outside of the knee. The
+          // fingers follow the moving truck without ever taking a grip.
+          const reach=.68*airW*smooth((air!.knee-.35)/.55)*smooth((.22-air!.lean)/.17)*handsFree;
+          if(i===front&&reach>.001){
+            const z=parity>0?frontZ:rearZ;
+            const target=new THREE.Vector3((s.deckHalfWidth*scale+.12)*p.stance*parity,
+              surface(0,z)+.12,z+.20*parity).applyQuaternion(this.boardQ).add(this.boardP);
+            const shoulder=hand.root.getWorldPosition(new THREE.Vector3());
+            const elbow=hand.mid.getWorldPosition(new THREE.Vector3());
+            const length=shoulder.distanceTo(elbow)+hand.end.getWorldPosition(this.temp).distanceTo(elbow);
+            target.sub(shoulder).clampLength(0,.94*length).add(shoulder);
+            const pole=shoulder.addScaledVector(this.forward,.63).addScaledVector(airChest,.24);
+            solveTwoBoneIk({root:hand.root,mid:hand.mid,end:hand.end,target,pole,weight:reach,
+              solveSpace:hand.root.parent!});
+          }
         }
         if(thrown&&over){
           // Let go of the board, each arm stands off the body on its own side
@@ -1359,6 +1436,15 @@ export class SkateAnimation {
           const stand=(thrown.arms[1]+(thrown.arms[0]-thrown.arms[1])*lead)*freed;
           turnJoint(hand.root,spineAxis!,-ahead*stand);
           hand.mid.rotation.x-=.32*Math.max(0,stand);
+          // Open the elbows past the shoulders as the legs reach for
+          // the wall. Follow the arm's actual plane through the bank.
+          const brace=thrown.reach*freed;
+          if(brace>0){
+            const open=hand.mid.getWorldPosition(this.temp).sub(shoulders[i]).normalize().cross(offset);
+            const swing=(ST.armOut+.16*lead)*brace*open.length()/half;
+            turnJoint(hand.root,open.normalize(),swing);
+            hand.mid.rotation.x-=ST.elbow*brace;
+          }
         }
       }
     }
@@ -1605,7 +1691,9 @@ export class SkateAnimation {
         const neck = this.head.parent;
         this.neckBefore ??= neck.quaternion.clone();
         const axis = this.head.getWorldPosition(new THREE.Vector3()).sub(neck.getWorldPosition(new THREE.Vector3())).normalize().cross(this.up);
-        const extension = .38 * ball * axis.length();
+        // A partial reach can end before the knees have opened. Let
+        // the neck return with the hinge, including that last frame.
+        const extension = .38 * ball * grabFold * axis.length();
         this.turnJoint(neck, axis.normalize(), extension);
       } else if (twistGrip && this.head?.parent) {
         // The head leads the turn while the chest leans back. Keep the

@@ -52,17 +52,45 @@ it before the next frame and does not accumulate transformations.
 
 ## Crates on the board
 
-`src/skateCrateMotion.ts` samples the collision clock. A lid compresses both
-legs before the arms spring up. A second jump drives the leading hand and
-nose higher. On metal, the front knee and opposite arm lift first, then the
-tail clears the lip. A slow bump rocks onto the rear wheels. A smash sends
-the shoulder forward with both trucks down.
+Use the `skate-crate` profile against the actual contact geometry. A slow
+steered break keeps the current push or roll. A neutral bump and a faster
+smash add knee and torso travel while the arms continue their normal swing.
+Adjacent boxes hit in the same compression share its clock.
 
-The `skate-crate` profile blends out the ordinary ollie stretch during the
-impact. Each arm stretches with its own swing. The foot solve runs after
-those length changes and again during the transition from ordinary flight.
-`node tools/test-skate-crate-motion.mjs` checks the final pose and sole
-clearance in both stances.
+`src/skateCrateRebound.ts` finds the loaded truck, follows the lid as it
+compresses and checks the other wheels against neighbouring boxes. The
+hips follow the board with a delay. A second tap starts from the current
+load and drives the leading hand and nose higher. Fit the soles after
+changing the leg lengths and again on the return to ordinary air.
+
+`src/skateMetalClamber.ts` locates the supporting rim. One glove braces
+on the lid as the other scoops the deck around its edge. The leading
+shoe takes weight at the top. The hand guides the board under the rising
+feet before the wheels settle. An unassisted ollie keeps its own movement.
+For an impact, `src/character/crateImpact.ts` shortens the loaded chains,
+then passes the speeds of the rebounding limbs to the connected body.
+
+Run `npm run check:crate-types` for the mounted contacts and handovers.
+See [Skater motion](SKATER_MOTION.md) for timing and the port checklist.
+
+## Rungs, wall contact and pit falls
+
+For a [ladder](../src/animation/ladderPose.ts), move the hips through the
+weight shift before solving the wrists and ankles. Lift the moving shoe
+out around each rung. Keep the opposite shoe and a hand on the moving
+frame until their next reach. The same grip sequence follows the sway
+of the rope version. At the top, push through the last planted foot as
+the hands release in sequence.
+
+On a [wallride](../src/skateWallrideMotion.ts), the wheels take the load.
+The waist follows, with the forearms 35 ms behind it. Ease through a
+single rebound, retaining the air pose for an early jump off.
+
+The [pit fall](../src/animation/pitFall.ts) keeps the heading at the fatal
+tick. The feet run in place for three kicks, pause in a split and fold
+under the pelvis. The shins stretch first during the drop and the hands
+trail overhead. See [Skater motion](SKATER_MOTION.md#timing-for-the-port)
+for the timing of the plunge and return to play.
 
 ## Vert air and spine transfer
 
@@ -74,10 +102,11 @@ The street and vert poses use the same timing cues. In the motion study,
 knee then catches up as the board levels and the chest folds over the knees.
 The street overlay in `src/skateReferenceLab/airMotion.ts` keeps the low
 ollie's leading foot slide and adds that gather before the landing extension.
-A vert air uses 26% of the native ollie's segment length changes in flight.
-The knees bend over their respective shoes and the hips settle heelward to
-balance the forward fold. The arms spread relative to the shoulders, so a
-half turn can pass through a side-on pose without dropping both hands.
+On a neutral vert air, draw the high knee up first and bring the deck
+in toward the hips. The free arm stays open while the other hand follows
+the high knee. Keep the sole constraints on the banked board. The eyes
+lead its return to the coping. In a half turn the shoulders carry both
+arms through the change of stance.
 
 During a deck trick the shoulders ease out of that pose while the flick
 and wrap follow the moving deck from the first tick. The arms open from
@@ -105,7 +134,7 @@ with, so a small air and a big one go through the same motion at their own pace:
 | Phase | What moves |
 | --- | --- |
 | Rise | Trunk and head hang back down the wall behind the deck (the trail is worst at the lip and gone well before the top), the arms are pulled back off the launch, the hips lag the deck |
-| Top | Everything comes level; he folds over his toes and tucks his knees, the arms stand off the body, the head has already found the lip |
+| Top | The high knee leads the tuck. The rider folds over the deck, keeps a free arm open and looks into the return. The bank continues a little past the apex. |
 | Fall | Trunk and arms trail up the wall, the legs reach for it, the up-wall arm is carried forward |
 | Brace | From about half the lip's speed the arms come back down and forward, the elbows fold and the trunk squares up to the wall |
 
@@ -155,9 +184,9 @@ The grab is drawn only. The rig is given its own drawn kind
 (`Player.grabDrawnKind`); the trick system's grab is never set, no grab phase
 is entered, nothing is named, scored or judged at the landing, and the tuner's
 release slider (the bail window of a grab that was taken) does not slow it. A
-grab or a board flip the player takes part-way through is theirs: a flip takes
-the stance away and it is eased back after; a grab in another style is reached
-for once the drawn one has been let go.
+player flip temporarily takes over the stance. If the player chooses another
+grab, blend the outgoing wrist and elbow into that reach. For a matching
+grip keep the hand on the board.
 
 Paired halfpipes, mesh ridges and projected park crossings share the same
 handover. The head leads the fold while the shoulders retain the swing of

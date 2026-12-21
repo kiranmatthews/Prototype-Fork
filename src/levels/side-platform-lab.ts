@@ -598,12 +598,12 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
   end(a + 70, t);
 }
 
-{ // ---- SPEED: a pad that gives a board what a charge would, a wall of boxes that needs it, and the way down
+{ // ---- SPEED: a pad, a wall of boxes to coast through, and the way down
   const { a, t, mark } = begin('speed', 'Speed pad', SLATE);
   floor(a, a + 50, t, 'Speed pad: the strip');
   // (a pad's chevrons run along its own -Z: turned a quarter turn they run east, the way this line does)
   add({ t: 'speedpad', p: [r(a + 14), r(t + 0.06), 0], s: [5, 0.12, 4], yaw: -90, speed: 22, cycle: 1.2, grp: GR.board, nm: 'Speed pad: riders only' });
-  for (const dx of [0, G]) for (const dy of [0, G]) crate(a + 34 + dx, t + dy, 'wood', 'A wall of boxes: a board goes through it at 12.5 m/s');
+  for (const dx of [0, G]) for (const dy of [0, G]) crate(a + 34 + dx, t + dy, 'wood', 'A wall of boxes: coast through at 8.5 m/s');
   floor(a + 50, a + 62, t - 3, 'Under the way down');
   ramp(a + 62, a + 50, t - 3, 3, 'The way down');
   floor(a + 62, a + 104, t - 3, 'Speed pad: run-out');

@@ -18,7 +18,7 @@ import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
 import { RAIL_VAULT_CLIP_ID } from './animation/railVault';
 import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
 import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, isBoardLedgeClip } from './animation/boardLedge';
-import { PIT_FALL_CLIP_ID } from './animation/pitFall';
+import { PIT_FALL_CLIP_ID, PIT_FALL_ENTRY_SECONDS } from './animation/pitFall';
 import { RUN_STOP_CLIP_ID, RUN_MOVE_INTENT_INPUT, RUN_STOP_COAST_FRACTION } from './animation/runStop';
 import { jakSkidSize } from './animation/jakSkid';
 import {
@@ -190,7 +190,7 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   from = nativeAir(from); to = nativeAir(to)!;
   if (!from) return 0;
   if (to === 'player.spin' && AIRBORNE_CLIP_IDS.has(from)) return .115;
-  if (to === PIT_FALL_CLIP_ID) return .08;
+  if (to === PIT_FALL_CLIP_ID) return PIT_FALL_ENTRY_SECONDS;
   if (to === LAUNCH_CLIPS.slam) return .035;
   if (from === LAUNCH_CLIPS.slam && to === LAUNCH_CLIPS.rise) return 0; // already moving with the rise
   if (isLaunchClip(to)) return to === LAUNCH_CLIPS.rise || to === LAUNCH_CLIPS.boardRise ? .075 : .14;
@@ -213,7 +213,8 @@ function authoredSwitchBlendDuration(from: ClipId | null, to: ClipId, jumpRefere
   if (isBoardLedgeClip(from)) return .1;
   if (to === ROLL_LANDING_CLIP_ID) return .045;
   if (from === ROLL_LANDING_CLIP_ID) return to === 'player.run' ? 0 : .12;
-  if (to === STICKY_ENTER_CLIP_ID || to === STICKY_EXIT_CLIP_ID) return .12;
+  if (to === STICKY_ENTER_CLIP_ID) return .135;
+  if (to === STICKY_EXIT_CLIP_ID) return .12;
   if (from === STICKY_ENTER_CLIP_ID) return to === STICKY_WALK_CLIP_ID ? 0 : .12;
   if (from === STICKY_EXIT_CLIP_ID) return to === 'player.run' ? .10 : .12;
   if (to === STICKY_WALK_CLIP_ID) return .14;
@@ -349,6 +350,7 @@ export class CharacterAnimationRuntime {
   private playbackOffset = 0;
   private pendingRunHandoffOffset: number | null = null;
   private stickyMirrored = false;
+  private pendingStickyOffset = 0;
   private pendingIdleHandoffOffset: number | null = null;
   private recoveryIdle: { source: ClipId; offset: number; clock: number } | null = null;
   private directRecovery: {
@@ -838,7 +840,8 @@ export class CharacterAnimationRuntime {
       // The catch can be made with either foot. Carry that choice into
       // the walk's matching support phase, half a cycle apart.
       const stickyLoop = this.manualClipId === null && previousClipId === STICKY_ENTER_CLIP_ID && clip.id === STICKY_WALK_CLIP_ID;
-      const stickyOffset = stickyLoop && this.stickyMirrored ? (clip.range.end - clip.range.start) * .5 : 0;
+      const stickyOffset = stickyLoop ? this.pendingStickyOffset : 0;
+      this.pendingStickyOffset = 0;
       this.stickyMirrored = false;
       if (stickyStep && this.lastSampledPose) {
         const from = canonicalizePose(this.lastSampledPose, this.binding);
@@ -856,8 +859,16 @@ export class CharacterAnimationRuntime {
       // a raw source there would pop the entire skeleton back to that source.
       this.locomotionOutgoing = (locomotionSwitch || stickyStep) && !this.switchOutgoingPose && previousClip?.loop.mode === 'loop' && this.motionContext
         ? { clip: previousClip, playbackSeconds: this.playbackSeconds, offset: this.playbackOffset,
-            rate: this.locomotionPlaybackScale(previousClip, this.motionContext) * (clip.id === STICKY_ENTER_CLIP_ID ? .3 : 1), motion: this.motionContext }
+            rate: this.locomotionPlaybackScale(previousClip, this.motionContext), motion: this.motionContext }
         : null;
+      // The boundary tick still travels at the old pace. Finish the step
+      // instead of repeating last frame, then brake as the shoe catches.
+      if (stickyStep && this.locomotionOutgoing) {
+        const out = this.locomotionOutgoing;
+        const entering = clip.id === STICKY_ENTER_CLIP_ID;
+        out.playbackSeconds += dt * this.runtimeSpeed * out.rate * (entering ? .7 : 1);
+        out.rate *= entering ? .3 : .56;
+      }
       // Finish the interrupted airborne motion as it fades; a frozen flip
       // followed by a three-frame upright snap hides the second impulse.
       if (directDoubleSwitch && !this.switchOutgoingPose && previousClip && this.motionContext && this.timelineTime !== null) {
@@ -933,6 +944,7 @@ export class CharacterAnimationRuntime {
       const switchBlendDuration = this.inertiaCut ? 0 : this.manualClipId === null
         ? matchedHandoff ? 0 : previousClipId === RUN_STOP_CLIP_ID ? .12 : locomotionSwitch
           ? clip.id === 'player.idle' ? LOCOMOTION_STOP_BLEND_SECONDS : LOCOMOTION_START_BLEND_SECONDS
+          : hint === 'player.jump' && (previousClipId === STICKY_ENTER_CLIP_ID || previousClipId === STICKY_EXIT_CLIP_ID) ? .11
           : (intent.motion.inputs?.starAge ?? -1) >= 0 && clip.id === 'player.jump' ? .19
           : clip.metadata?.jakDirect ? (previousClipId ? directDoubleSwitch ? directDoubleBlend : clip.id === LAND_CLIP_ID ? .02
             : ROPE_ATTACHED_CLIP_IDS.has(previousClipId) || previousClipId === UNITY_ROPE_CLIP_IDS.release ? authoredSwitchBlendDuration(previousClipId, clip.id)
@@ -1102,6 +1114,21 @@ export class CharacterAnimationRuntime {
     this.authoredPlaybackSpeed = clip.playbackSpeed;
     let pose = this.samplePoseAt(clip, this.timelineTime, motion, this.manualClipId === null);
     if (this.stickyMirrored) pose = mirrorPose(pose, this.binding.definition);
+    if (this.manualClipId === null && clip.id === STICKY_ENTER_CLIP_ID && clip.playbackSpeed > 0) {
+      // Run the actual walk through the last part of the rebound. The
+      // .42 s catch ends between simulation ticks. Carry the fraction into
+      // the walk too, or the planted foot drifts on the last frame.
+      const remaining = (clip.range.end - clip.range.start) / clip.playbackSpeed - this.playbackSeconds;
+      const walk = remaining < .105 ? this.findPlayableClip(STICKY_WALK_CLIP_ID) : null;
+      if (walk) {
+        const offset = this.stickyMirrored ? (walk.range.end - walk.range.start) * .5 : 0;
+        const time = clipTimeAt(walk, -remaining * this.locomotionPlaybackScale(walk, motion), { offset });
+        const target = this.samplePoseAt(walk, time, motion, true);
+        pose = blendPoses(withControlDefaults(canonicalizePose(pose, this.binding), this.controlDefaults),
+          withControlDefaults(canonicalizePose(target, this.binding), this.controlDefaults), smoothstep01(1 - remaining / .105));
+        this.pendingStickyOffset = time - walk.range.start;
+      }
+    }
     // A keyed skid is baked at a few sizes. The one for the pace he let go
     // at is sampled in its place, on its clock, for the whole of this stop.
     if (this.manualClipId === null && clip.metadata?.jakSkidSizes) {
@@ -1206,8 +1233,11 @@ export class CharacterAnimationRuntime {
       const stride = smoothstep01((phase - .08) / .38);
       pose = this.recoverDirectLocomotion(clip, pose, motion, phase, dt, stride);
       // Seat the first dry footfall. Let the next flight rise with the
-      // normal run while the shoulders are still unwinding.
-      stickyFit = 1 - smoothstep01((phase - .54) / .39);
+      // normal run while the shoulders are still unwinding. If the stick
+      // was released, the incoming walk already needs its own floor fit.
+      const release = smoothstep01(phase / .19) * (1 - smoothstep01((phase - .21) / .23));
+      stickyFit = MathUtils.lerp(1 - .62 * release, motion.inputs?.[LOCOMOTION_WALK_BLEND_INPUT] ?? 0,
+        smoothstep01((phase - .53) / .4));
     } else if (this.manualClipId === null && clip.metadata?.jakDirect &&
         (this.transient?.kind === 'landing' || clip.id === 'player.climb' || clip.metadata?.pancakeSlam&&motion.grounded ||
           !!keyedClip&&this.inertiaSegment===1)) {
@@ -1384,7 +1414,7 @@ export class CharacterAnimationRuntime {
     }
     this.player.setLowPoseCarry(this.lowCarry && this.inertia.active ? this.inertia.rootLeft : null, this.lowCarrySerial,
       this.transient?.kind === 'crawl-rise', this.lowCarry && this.inertia.active ? this.inertia.feet : null);
-    if (this.manualClipId === null && clip.id === STICKY_ENTER_CLIP_ID) stickyFit = contactTransitionWeight;
+    if (this.manualClipId === null && clip.id === STICKY_ENTER_CLIP_ID) stickyFit = contactTransitionWeight ?? 1;
     this.player.setKeyedSoleFit(this.manualClipId === null && !!clip.metadata?.jakSoleFit, stickyFit);
     // (With how much is left of the pelvis's carry into the clip, which the floor fit hands over along.)
     this.player.setKeyedSoleHold(this.manualClipId !== null ? null : clip.metadata?.jakSkid ? 'skid' : clip.metadata?.jakSoleHold ? 'stand' : null,
@@ -1462,11 +1492,18 @@ export class CharacterAnimationRuntime {
       motion = {...motion,normalizedSpeed,inputs:{...motion.inputs,footSpeed:preparedSpeed,
         [LOCOMOTION_WALK_BLEND_INPUT]:locomotionWalkBlendWeight(normalizedSpeed)}};
     }
-    if (this.directRecovery?.source !== clip.id) this.directRecovery = {
-      source: clip.id, runOffset: this.closestLocomotionOffset(run, pose, motion),
-      idleOffset: this.closestLocomotionOffset(idle, pose, motion), runClock: 0, idleClock: 0,
-    };
-    else {
+    if (this.directRecovery?.source !== clip.id) {
+      // The native jog marks heel strikes. Time the first dry step for
+      // the end of the peel. D has no markers and matches the pose directly.
+      const strike = clip.id === STICKY_EXIT_CLIP_ID
+        ? run.markers.find(m => m.id.endsWith(this.stickyMirrored ? ':left-strike' : ':right-strike')) : null;
+      this.directRecovery = {
+        source: clip.id, runOffset: strike
+          ? strike.time - run.range.start - .47 * clip.duration * run.playbackSpeed
+          : this.closestLocomotionOffset(run, pose, motion),
+        idleOffset: this.closestLocomotionOffset(idle, pose, motion), runClock: 0, idleClock: 0,
+      };
+    } else {
       this.directRecovery.runClock += dt * this.runtimeSpeed * this.locomotionPlaybackScale(run, motion);
       this.directRecovery.idleClock += dt * this.runtimeSpeed;
     }
@@ -1830,6 +1867,7 @@ export class CharacterAnimationRuntime {
     this.switchOutgoingCrawlPalmWeight = 0;
     this.currentClipId = null;
     this.stickyMirrored = false;
+    this.pendingStickyOffset = 0;
     this.directRecovery = null;
     if (clearRequest) this.requestedClipId = null;
     this.elapsedSeconds = 0;

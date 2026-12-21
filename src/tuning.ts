@@ -255,7 +255,8 @@ export const TUNING = {
   balanceNoiseFreq: 6, // how fast the sketch sways (rad/s) — low = a lazy roll, high = a nervous jitter
   balanceSafePeriod: 0.25, // eases outward catch input; inward correction always stays full strength
   crawlSpeed: 1.1, // Crash crouch-crawl speed while holding Circle stopped; a cycle covers CRAWL_STRIDE_METRES (0.9 m), so 1.1 m/s plays 1.2 cycles a second
-  smashSpeed: 12.5, // speed for a coasting board to smash wood, or a board side hit to detonate TNT
+  smashSpeed: 8.5, // speed for a coasting board to smash wood or bank a checkpoint
+  tntSmashSpeed: 12.5, // direct detonation threshold for a board or grind hitting TNT
   arrowBounce: 16, // arrow-crate super bounce launch velocity
   arrowBoostMult: 1.25, // holding X on the Arrow-crate impact tick multiplies the launch
   slamRadius: 3.41526, // pancake slam radius: 1.6x the old 2.7-radius affected area
@@ -282,7 +283,8 @@ export type TuningKey = keyof typeof TUNING;
 // the keys the user actually MOVED off those defaults are re-applied — every
 // untouched key follows the new build. (The spineDrift saga: a snapshot from
 // an old build silently kept a retired mechanic alive for days.)
-export const TUNING_VERSION = 32; // v32: on-foot mid-air spin glide (slowed descent + extended air time off the board)
+export const TUNING_VERSION = 33; // v33: lower wooden smash speed and separate TNT detonation speed
+// v32: on-foot mid-air spin glide (slowed descent + extended air time off the board)
 // v31: one board tuning profile for every level
 // v27: halfpipe high-speed steering endpoint
 // v26: preserve double-jump traversal speed
@@ -522,6 +524,7 @@ export const TUNING_RANGES: Record<TuningKey, { min: number; max: number; step: 
   balanceSafePeriod: { min: 0, max: 1.5, step: 0.05 },
   crawlSpeed: { min: 0.5, max: 10, step: 0.1 },
   smashSpeed: { min: 8, max: 40, step: 0.5 },
+  tntSmashSpeed: { min: 8, max: 40, step: 0.5 },
   arrowBounce: { min: 10, max: 60, step: 1 },
   arrowBoostMult: { min: 1, max: 2, step: 0.05 },
   slamRadius: { min: 1.5, max: 7, step: 0.1 },
@@ -1012,7 +1015,9 @@ export const TUNING_INFO: Record<TuningKey, string> = {
     'Minimum approach speed for a head-on trip over a low metal crate. Jump to step over it. A taller metal stack causes a wall impact.',
   crawlSpeed: 'Movement speed of the all-fours Circle-crawl. The crawl animation keeps pace: one cycle for every 0.9 m covered.',
   smashSpeed:
-    'A coasting rider smashes wood and banks checkpoints at this speed. A slower coast rebounds. Steering or grinding breaks wood at any speed. TNT side impacts use this speed for immediate detonation.',
+    'A coasting rider smashes wood and banks checkpoints at this speed. A slower coast rebounds. Steering or grinding breaks wood at any speed.',
+  tntSmashSpeed:
+    'A board or grind hitting the side of TNT at this speed detonates it immediately. A slower board bump above 1.5 m/s lights the fuse.',
   arrowBounce:
     'Launch velocity of the yellow arrow-crate super bounce. Compare it against the crateBounce slider, which is what a plain crate stomp gives you.',
   arrowBoostMult:
@@ -1144,7 +1149,7 @@ export const TUNING_SECTIONS: { title: string; keys: TuningKey[] }[] = [
     ],
   },
   { title: 'FRUIT', keys: ['milkMagnetRange'] },
-  { title: 'CRATES', keys: ['crateBounce', 'crateHopSpeed', 'crateHopGravity', 'arrowBounce', 'arrowBoostMult', 'nitroRadius', 'tntRadius'] },
+  { title: 'CRATES', keys: ['crateBounce', 'crateHopSpeed', 'crateHopGravity', 'arrowBounce', 'arrowBoostMult', 'nitroRadius', 'tntRadius', 'tntSmashSpeed'] },
   { title: 'CAMERA', keys: ['chaseCam', 'camHeight', 'camDist', 'camPitch', 'camFov', 'camSpeedFovBoost', 'camAirLift', 'camBalanceRoll'] },
   { title: 'WORLD', keys: ['boulderSpeed'] },
 ];

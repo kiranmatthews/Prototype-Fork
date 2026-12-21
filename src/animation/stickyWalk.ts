@@ -302,10 +302,8 @@ export function buildStickyWalkClip(rigId: string, includeTorsoRoot = true): Ani
 
 /**
  * NON-STICKY RUN -> STICKY WALK:
- * BoneMan hits the goo mid-stride — his lead foot sticks abruptly, pitching his
- * chest and head forward in a comic balance catch with arms flung wide and a deep
- * squash, then his trailing foot squelches in and settles seamlessly into
- * `player.sticky-walk` at time 0.
+ * One shoe plants. The hips drop, the chest overtakes them, then the hands
+ * catch up. The free knee swings under him into the walk's first live stride.
  */
 export function buildStickyEnterClip(rigId: string, includeTorsoRoot = true): AnimationClip {
   const clip = createAnimationClip({
@@ -317,41 +315,42 @@ export function buildStickyEnterClip(rigId: string, includeTorsoRoot = true): An
   clip.loop = { mode: 'once', seamless: false };
   clip.proceduralOrder = 'keyed-then-procedural';
   const t = onceTracks(clip, 36);
-  const end = stickyModel().sampleBoundary(0);
+  // Match the speed as well as the pose at the handover. The walk starts
+  // halfway through a carry, with both arms and the raised heel in motion.
+  const walk = stickyModel();
+  const h = 0.004, end = walk.sampleBoundary(0), before = walk.sampleBoundary(-h), after = walk.sampleBoundary(h);
+  const intoWalk = (at: (pose: StickyBoundaryPose) => number, knots: Knot[]) =>
+    openCurve([...knots, [1, at(end), (at(after) - at(before)) * clip.duration / (2 * h * STICKY_WALK_DURATION)]]);
 
-  // Pelvis: brisk running height -> sudden arrest lurch + deep splat drop -> exact sticky-walk time 0
-  const hipSway = openCurve([[0, -0.025, 0], [0.28, -0.055], [0.68, 0.045], [1, end.pelvis.x, 0]]);
-  const hipDrop = openCurve([[0, 0.055, 0], [0.22, 0.185], [0.50, 0.145], [0.76, 0.165], [1, end.pelvis.drop, 0]]);
-  const hipFore = openCurve([[0, 0.08, 0], [0.20, 0.155], [0.46, -0.045], [0.76, 0.02], [1, end.pelvis.fore ?? 0, 0]]);
-  const hipPitch = openCurve([[0, 0.10, 0], [0.24, 0.28], [0.56, 0.14], [1, end.pelvis.pitch, 0]]);
-  const hipYaw = openCurve([[0, -0.14, 0], [0.28, -0.24], [0.68, 0.16], [1, end.pelvis.yaw, 0]]);
-  const hipRoll = openCurve([[0, -0.03, 0], [0.30, -0.08], [0.70, 0.05], [1, end.pelvis.roll, 0]]);
+  // Stagger the catch from the hips up through the spine. A smaller
+  // compression after the overshoot sets up the first peel.
+  const hipSway = intoWalk(p => p.pelvis.x, [[0, -0.025, 0], [0.28, -0.048, 0], [0.67, 0.032, 0], [0.87, 0.009]]);
+  const hipDrop = intoWalk(p => p.pelvis.drop, [[0, 0.055, 0], [0.295, 0.194, 0], [0.54, 0.104, 0], [0.72, 0.134, 0]]);
+  const hipFore = intoWalk(p => p.pelvis.fore ?? 0, [[0, 0.08, 0], [0.255, 0.149, 0], [0.57, -0.054, 0]]);
+  const hipPitch = intoWalk(p => p.pelvis.pitch, [[0, 0.10, 0], [0.30, 0.282, 0], [0.62, 0.14]]);
+  const hipYaw = intoWalk(p => p.pelvis.yaw, [[0, -0.14, 0], [0.31, -0.23, 0], [0.72, -0.026]]);
+  const hipRoll = intoWalk(p => p.pelvis.roll, [[0, -0.03, 0], [0.31, -0.08, 0], [0.69, 0.025, 0], [0.9, -0.002]]);
   const pelvis = (u: number): Pelvis => ({ x: hipSway(u), drop: hipDrop(u), fore: hipFore(u),
     pitch: hipPitch(u), yaw: hipYaw(u), roll: hipRoll(u) });
+  const lean = intoWalk(p => p.lean, [[0, 0.22, 0], [0.34, 0.436, 0], [0.62, 0.245]]);
+  const nod = intoWalk(p => p.nod, [[0, -0.08, 0], [0.30, 0.17], [0.48, 0.34, 0], [0.79, 0.08]]);
+  const look = intoWalk(p => p.look, [[0, 0, 0], [0.38, -0.29, 0], [0.72, -0.13, 0], [0.91, -0.18, 0]]);
+  const twist = intoWalk(p => p.twist, [[0, 0.16, 0], [0.36, 0.28, 0], [0.68, 0.074, 0], [0.91, 0.20, 0]]);
+  const squash = intoWalk(p => p.squash, [[0, 1.02, 0], [0.32, 0.835, 0], [0.57, 1.091, 0], [0.78, 0.954, 0]]);
 
-  // Torso & head: forward momentum stumble over stuck shoe -> glance down at goo -> settle
-  const lean = openCurve([[0, 0.22, 0], [0.24, 0.44], [0.55, 0.26], [1, end.lean, 0]]);
-  const nod = openCurve([[0, -0.08, 0], [0.22, 0.24], [0.52, 0.34], [0.80, 0.16], [1, end.nod, 0]]);
-  const look = openCurve([[0, 0, 0], [0.30, -0.26], [0.68, 0.16], [1, end.look, 0]]);
-  const twist = openCurve([[0, 0.16, 0], [0.30, 0.24], [0.70, -0.10], [1, end.twist, 0]]);
-  const squash = openCurve([[0, 1.02, 0], [0.22, 0.85], [0.46, 1.04], [0.74, 0.90], [1, end.squash, 0]]);
-
-  // Feet: left foot steps into goo and anchors mid-carry; right foot swings through from dry stride and slaps in
-  const leftFore = openCurve([[0, 0.34, -0.4], [0.16, 0.24, -0.6], [0.55, 0.06], [1, end.foot[1].fore, 0]]);
-  const leftLift = openCurve([[0, 0.04, -0.2], [0.14, 0, 0], [1, end.foot[1].lift, 0]]);
-  const leftHeel = openCurve([[0, -0.22, 0], [0.14, 0, 0], [1, end.foot[1].heel, 0]]);
-  const leftSide = openCurve([[0, 0.02, 0], [0.35, 0.04], [1, end.foot[1].side, 0]]);
-  const leftToe = openCurve([[0, 0.05, 0], [0.35, 0.12], [1, end.foot[1].toeOut, 0]]);
-
-  const rightFore = openCurve([[0, -0.34, 0.6], [0.32, -0.18], [0.64, 0.18], [0.84, end.foot[-1].fore + 0.04], [1, end.foot[-1].fore, 0]]);
-  const rightLift = openCurve([[0, 0.14, 0], [0.32, 0.22], [0.62, 0.16], [0.82, Math.max(0.02, end.foot[-1].lift + 0.04)], [1, end.foot[-1].lift, 0]]);
-  const rightHeel = openCurve([[0, 0.55, 0], [0.32, 0.65], [0.66, -0.18], [1, end.foot[-1].heel, 0]]);
-  const rightSide = openCurve([[0, 0.03, 0], [0.45, 0.075], [1, end.foot[-1].side, 0]]);
-  const rightToe = openCurve([[0, 0.04, 0], [0.55, 0.06], [1, end.foot[-1].toeOut, 0]]);
-
+  // The planted sole travels at floor speed all the way through the join.
+  // Keep the free heel trailing until the hips rebound, then arc forward
+  // once. Crossing back under the body here used to reverse the step.
+  const carry = TRAVEL / STICKY_WALK_PLANTED * clip.duration / STICKY_WALK_DURATION;
+  const leftLift = openCurve([[0, 0.04, -0.2], [0.14, 0, 0], [1, 0, 0]]);
+  const leftHeel = openCurve([[0, -0.22, 0], [0.14, 0, 0], [1, 0, 0]]);
+  const rightFore = intoWalk(p => p.foot[-1].fore, [[0, -0.34, -0.36], [0.28, -0.415, 0], [0.61, -0.32]]);
+  const rightLift = intoWalk(p => p.foot[-1].lift, [[0, 0.14, 0], [0.34, 0.175, 0], [0.61, 0.11, 0]]);
+  const rightHeel = intoWalk(p => p.foot[-1].heel, [[0, 0.55, 0], [0.42, 0.78], [0.72, 0.89, 0]]);
+  const rightSide = intoWalk(p => p.foot[-1].side, [[0, 0.03, 0], [0.53, 0.083, 0]]);
   const footOf = (sign: 1 | -1, u: number): Foot => sign > 0
-    ? { side: leftSide(u), fore: leftFore(u), lift: Math.max(0, leftLift(u)), toeOut: leftToe(u), heel: leftHeel(u) }
-    : { side: rightSide(u), fore: rightFore(u), lift: Math.max(0, rightLift(u)), toeOut: rightToe(u), heel: rightHeel(u) };
+    ? { ...end.foot[1], fore: end.foot[1].fore + carry * (1 - u), lift: leftLift(u), heel: leftHeel(u) }
+    : { ...end.foot[-1], side: rightSide(u), fore: rightFore(u), lift: rightLift(u), heel: rightHeel(u) };
 
   t.offset('root', () => [0, 0, 0]);
   t.offset('hips', u => [hipSway(u), -hipDrop(u), hipFore(u)]);
@@ -366,17 +365,19 @@ export function buildStickyEnterClip(rigId: string, includeTorsoRoot = true): An
   t.scalar('deform.torso.length', squash);
 
   for (const [name, sign] of [['Left', 1], ['Right', -1]] as const) {
-    const endArm = end.arm[sign];
-    // Leg length reacts to sudden impact compression, then joins sticky-walk smoothly
+    // Soften the knee before full extension. The moving shoe recoils into
+    // the walk's shortened leg, with its own release speed.
+    const compression = intoWalk(p => (p.shin[sign] - 1) / 1.25, sign > 0
+      ? [[0, 0], [0.29, -0.096, 0], [0.56, 0.035, 0], [0.83, -0.018, 0]]
+      : [[0, 0], [0.29, -0.055, 0], [0.56, 0.048, 0], [0.84, -0.13, 0]]);
     const legLen = (u: number): number => {
-      const f = footOf(sign, u), p = pelvis(u);
-      const needed = legReach(sign, p, f) / (STRAIGHT * 0.985) - 1;
-      const base = lerp(1 - 0.08 * bump(u, 0.06, 0.38), 1 + (end.shin[sign] - 1) / 1.25, smooth((u - 0.55) / 0.45));
-      const least = 1 + needed + 0.004;
-      return f.lift < 0.02 ? Math.max(base, least) : base;
+      const wanted = 1 + compression(u);
+      const least = legReach(sign, pelvis(u), footOf(sign, u)) / (STRAIGHT * 0.985) + 0.004;
+      const soft = least + 0.009 * Math.log1p(Math.exp((wanted - least) / 0.009));
+      return lerp(soft, wanted, smooth((u - 0.83) / 0.17));
     };
-    const shin = (u: number): number => lerp(1 + 1.25 * (legLen(u) - 1), end.shin[sign], smooth((u - 0.80) / 0.20));
-    const thigh = (u: number): number => lerp(1 + 0.737 * (legLen(u) - 1), end.thigh[sign], smooth((u - 0.80) / 0.20));
+    const shin = (u: number): number => 1 + 1.25 * (legLen(u) - 1);
+    const thigh = (u: number): number => 1 + 0.737 * (legLen(u) - 1);
     const solved = t.us.map(u => solveLeg(sign, pelvis(u), footOf(sign, u), shin(u), thigh(u)));
     t.turns(`hip${name}`, solved.map(leg => leg.hip));
     t.turns(`knee${name}`, solved.map(leg => leg.knee));
@@ -385,27 +386,32 @@ export function buildStickyEnterClip(rigId: string, includeTorsoRoot = true): An
     t.scalar(`deform.leg.lower.${name.toLowerCase()}.length`, shin);
     t.scalar(`deform.leg.upper.${name.toLowerCase()}.length`, thigh);
 
-    // Arms fling wide out of tight runner elbows to windmill for balance on sudden goo catch
-    const startSwing = sign > 0 ? -0.58 : 0.62;
-    const swing = openCurve([[0, startSwing, 0], [0.26, sign > 0 ? 0.52 : -0.35], [0.62, endArm.swing + sign * 0.22], [1, endArm.swing, 0]]);
-    const wide = openCurve([[0, 0.14, 0], [0.28, 0.88], [0.62, 0.62], [1, endArm.wide, 0]]);
-    const bend = openCurve([[0, -1.32, 0], [0.28, -0.34], [0.62, -0.72], [1, endArm.bend, 0]]);
-    const flop = openCurve([[0, 0.04, 0], [0.28, -0.32], [0.62, 0.24], [1, endArm.flop, 0]]);
-    const shrug = openCurve([[0, 0.02, 0], [0.28, 0.24], [0.64, 0.14], [1, endArm.shrug, 0]]);
+    // The elbows open after the shoulders, then the loose wrists follow.
+    const swing = intoWalk(p => p.arm[sign].swing, sign > 0
+      ? [[0, -0.58, 0], [0.36, 0.56, 0], [0.68, 0.11]]
+      : [[0, 0.62, 0], [0.42, -0.52], [0.73, -0.93, 0]]);
+    const wide = intoWalk(p => p.arm[sign].wide, [[0, 0.14, 0], [0.37, 0.935, 0], [0.75, 0.637, 0]]);
+    const bend = intoWalk(p => p.arm[sign].bend, [[0, -1.32, 0], [0.43, -0.31, 0], [0.68, -0.68, 0]]);
+    const flop = intoWalk(p => p.arm[sign].flop, [[0, 0.04, 0], [0.48, -0.39, 0], [0.81, sign > 0 ? 0.58 : 0.18]]);
+    const shrug = intoWalk(p => p.arm[sign].shrug, [[0, 0.02, 0], [0.31, 0.22, 0], [0.65, 0.106]]);
     t.euler(`clavicle${name}`, u => [0, 0, sign * shrug(u)]);
     t.euler(`shoulder${name}`, u => [swing(u), sign * 0.12, sign * wide(u)]);
     t.euler(`elbow${name}`, u => [bend(u), 0, sign * 0.12]);
     t.euler(`wrist${name}`, u => [flop(u), sign * 0.12, sign * 0.05]);
   }
 
+  clip.contacts = [{
+    id: `${clip.id}:stick`, start: 0.14 * clip.duration, end: clip.duration, effector: 'footLeft',
+    mode: 'custom', weight: 1, metadata: { surface: 'goo', planarContact: 'stuck', verticalContact: 'ground' },
+  }];
   clip.markers = [
     { id: `${clip.id}:catch`, time: 0.14 * clip.duration, name: 'Lead shoe sticks abruptly' },
-    { id: `${clip.id}:balance`, time: 0.30 * clip.duration, name: 'Arms fling wide to catch balance' },
+    { id: `${clip.id}:balance`, time: 0.37 * clip.duration, name: 'Arms fling wide to catch balance' },
   ];
   clip.tags = ['player', 'starter-authored', 'sticky', 'transition', 'locomotion', 'in-place'];
   clip.metadata = {
     starterQuality: 'authored-foundation',
-    starterCatalogVersion: 49,
+    starterCatalogVersion: 51,
     performance: 'Abrupt goo catch: lead foot sticks mid-stride, chest pitches forward into a squash with arms flung wide for balance, then settles seamlessly into sticky-walk',
   };
   return clip;
@@ -440,16 +446,16 @@ export function buildStickyExitClip(rigId: string, includeTorsoRoot = true): Ani
     pitch: hipPitch(u), yaw: hipYaw(u), roll: hipRoll(u) });
 
   // Torso & head: heavy strain -> relief snap-up stretch -> athletic forward run drive
-  const lean = openCurve([[0, start.lean, 0], [0.20, 0.30], [0.48, 0.08], [0.78, 0.24], [1, 0.22, 0]]);
-  const nod = openCurve([[0, start.nod, 0], [0.22, 0.18], [0.50, -0.16], [1, -0.08, 0]]);
+  const lean = openCurve([[0, start.lean, 0], [0.245, 0.35, 0], [0.475, 0.072, 0], [0.66, 0.26, 0], [1, 0.22, 0]]);
+  const nod = openCurve([[0, start.nod, 0], [0.285, 0.215, 0], [0.55, -0.18, 0], [0.74, -0.03, 0], [1, -0.08, 0]]);
   const look = openCurve([[0, start.look, 0], [0.22, 0.24], [0.56, 0.0], [1, 0, 0]]);
   const twist = openCurve([[0, start.twist, 0], [0.24, -0.24], [0.58, 0.18], [1, -0.14, 0]]);
-  const squash = openCurve([[0, start.squash, 0], [0.20, 0.91], [0.46, 1.09], [0.76, 0.98], [1, 1.01, 0]]);
+  const squash = openCurve([[0, start.squash, 0], [0.19, 0.848, 0], [0.41, 1.142, 0], [0.585, 0.936, 0], [0.78, 1.056, 0], [1, 1, 0]]);
 
   // Feet: left shoe strains back, pops free at u=0.28 with high heel whip, drives into clean forward run stride
   const leftFore = openCurve([[0, start.foot[1].fore, 0], [0.24, -0.46], [0.46, -0.14], [0.74, 0.34], [1, 0.18, -0.6]]);
-  const leftLift = openCurve([[0, start.foot[1].lift, 0], [0.24, 0, 0], [0.44, 0.28], [0.64, 0.16], [0.80, 0, 0], [1, 0, 0]]);
-  const leftHeel = openCurve([[0, start.foot[1].heel, 0], [0.24, 0.18], [0.42, 1.05], [0.66, -0.24], [0.82, 0, 0], [1, 0.06, 0]]);
+  const leftLift = openCurve([[0, start.foot[1].lift, 0], [0.24, 0, 0], [0.485, 0.225, 0], [0.64, 0.135], [0.80, 0, 0], [1, 0, 0]]);
+  const leftHeel = openCurve([[0, start.foot[1].heel, 0], [0.24, 0.18], [0.413, 0.95, 0], [0.69, -0.205, 0], [0.82, 0, 0], [1, 0.06, 0]]);
   const leftSide = openCurve([[0, start.foot[1].side, 0], [0.45, 0.06], [1, 0.02, 0]]);
   const leftToe = openCurve([[0, start.foot[1].toeOut, 0], [0.45, 0.04], [1, 0.04, 0]]);
 
@@ -482,10 +488,10 @@ export function buildStickyExitClip(rigId: string, includeTorsoRoot = true): Ani
     const legLen = (u: number): number => {
       const f = footOf(sign, u), p = pelvis(u);
       const needed = legReach(sign, p, f) / (STRAIGHT * 0.985) - 1;
-      const drawn = sign > 0 ? 0.14 * bump(u, 0.05, 0.30) - 0.12 * bump(u, 0.30, 0.58) : 0.05 * bump(u, 0.35, 0.65);
+      const drawn = sign > 0 ? 0.16 * bump(u, 0.03, 0.33) - 0.13 * bump(u, 0.30, 0.61) : 0.05 * bump(u, 0.35, 0.65);
       const wanted = 1 + drawn;
       const least = 1 + needed + 0.004;
-      return f.lift < 0.02 ? Math.max(wanted, least) : wanted;
+      return least + 0.009 * Math.log1p(Math.exp((wanted - least) / 0.009));
     };
     const shin = (u: number): number => lerp(start.shin[sign], 1 + 1.25 * (legLen(u) - 1), smooth(u / 0.18));
     const thigh = (u: number): number => lerp(start.thigh[sign], 1 + 0.737 * (legLen(u) - 1), smooth(u / 0.18));
@@ -500,9 +506,9 @@ export function buildStickyExitClip(rigId: string, includeTorsoRoot = true): Ani
     // Arms whip from wide sticky balance into tight athletic runner elbows
     const endSwing = sign > 0 ? -0.56 : 0.58;
     const swing = openCurve([[0, startArm.swing, 0], [0.24, startArm.swing - sign * 0.18], [0.56, -endSwing * 0.7], [1, endSwing, 0]]);
-    const wide = openCurve([[0, startArm.wide, 0], [0.28, startArm.wide + 0.24], [0.58, 0.18], [1, 0.12, 0]]);
-    const bend = openCurve([[0, startArm.bend, 0], [0.28, -0.55], [0.62, -1.28], [1, -1.34, 0]]);
-    const flop = openCurve([[0, startArm.flop, 0], [0.30, -0.22], [0.68, 0.06], [1, 0.03, 0]]);
+    const wide = openCurve([[0, startArm.wide, 0], [0.30, startArm.wide + 0.31, 0], [0.61, 0.22], [1, 0.12, 0]]);
+    const bend = openCurve([[0, startArm.bend, 0], [0.235, -0.43], [0.655, -1.445, 0], [1, -1.34, 0]]);
+    const flop = openCurve([[0, startArm.flop, 0], [0.355, -0.33, 0], [0.71, 0.11, 0], [1, 0.03, 0]]);
     const shrug = openCurve([[0, startArm.shrug, 0], [0.28, 0.16], [0.64, 0.04], [1, 0.02, 0]]);
     t.euler(`clavicle${name}`, u => [0, 0, sign * shrug(u)]);
     t.euler(`shoulder${name}`, u => [swing(u), sign * 0.12, sign * wide(u)]);
@@ -512,12 +518,12 @@ export function buildStickyExitClip(rigId: string, includeTorsoRoot = true): Ani
 
   clip.markers = [
     { id: `${clip.id}:pop-free`, time: 0.28 * clip.duration, name: 'Stuck shoe snaps free from goo' },
-    { id: `${clip.id}:spring`, time: 0.48 * clip.duration, name: 'Elastic relief stride into run' },
+    { id: `${clip.id}:spring`, time: 0.41 * clip.duration, name: 'Elastic relief stride into run' },
   ];
   clip.tags = ['player', 'starter-authored', 'sticky', 'transition', 'locomotion', 'in-place'];
   clip.metadata = {
     starterQuality: 'authored-foundation',
-    starterCatalogVersion: 49,
+    starterCatalogVersion: 51,
     performance: 'Rip free and spring: starts in sticky-walk strain, trailing shoe snaps free with a brisk heel flick and elastic rebound, tucking arms sharply into a clean running stride',
   };
   return clip;

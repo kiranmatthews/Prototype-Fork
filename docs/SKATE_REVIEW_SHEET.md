@@ -2,7 +2,7 @@
 
 Open [the published sheet](https://kiranmatthews.github.io/Prototype-Fork/skate-pose-review.html). It is a production build entry, not a development-only TypeScript page. Opening the local `skate-pose-review.html` file redirects to that hosted page.
 
-The sheet presents 42 numbered poses in three columns. All loop at half speed by default. Global controls pause, change speed/view, filter a category, scrub normalized phases and restart. Each card can pause independently, change its camera and copy a repair prompt containing its stable number, name and playhead. Off-screen poses retain their clocks; only visible cards render. A single WebGL renderer and character are shared across all viewports.
+The sheet presents 41 numbered poses in three columns. All loop at half speed by default. Global controls pause, change speed/view, filter a category, scrub normalized phases and restart. Each card can pause independently, change its camera and copy a repair prompt containing its stable number, name and playhead. Off-screen poses retain their clocks; only visible cards render. A single WebGL renderer and character are shared across all viewports.
 
 | Numbers | Contents |
 | --- | --- |
@@ -14,7 +14,15 @@ The sheet presents 42 numbered poses in three columns. All loop at half speed by
 | S38–S40 | Backflip, Tornado Twist and Darkslide |
 | S41 | Skate mount |
 
-These are review material, including the current defects. They are not a new visual approval of the poses rejected by the user. Endpoint contact tests alone cannot establish a convincing silhouette or trick animation.
+Review the whole motion, including the approach and exit. The [live motion guide](SKATER_MOTION.md) lists the inputs and locations for checking each contact in the game.
+
+## Mount and basic ride studies
+
+S41 used to start with both feet on the board and play a short hop. The game already had a running mount. The five-second study now plays the actual run, board outline, pickup, charge, braking and step off. Scrub it near 1.15 s to follow the trailing shoe past the tail. The chalk reveal uses the same timed strokes as the live mount.
+
+S01–S04 also play the rider’s live poses. At rest, one shoe is on the floor. On the roll, check the shoes against the curved nose and tail of the deck. Compare the held charge in S03 with the press and cancel in S04. The front camera stays on the chest side throughout the take.
+
+Revision 34 also updates S08. Watch the wheels meet the wall, the knees load and the hands follow. Compare the gaze with the travel direction as the skater lifts away. The other 35 studies keep their revision 33 animation data.
 
 ## Working in the Animation Lab
 
@@ -27,6 +35,13 @@ Imports are additive and versioned. Unedited source captures upgrade to include 
 ## Capture and regeneration
 
 Run `node tools/bake-skate-review.mjs` to regenerate `public/animations/skate-review/catalog.json`. `src/animation/skateCatalog.ts` owns the names and stable IDs. The generator drives the current Player pose path with the normal CharacterAnimationRuntime and shared elasticity profiles. It records the final contact-corrected rotations and translations, removes presentation/proportion layers, and stores independent deformation controls separately. Reapplying those controls and appearance reconstructs the captured joints; the generator checks this before writing.
+
+To reproduce the six updated captures against revision 33 and retain the approved tracks, run
+
+```sh
+SKATE_REVIEW_ONLY='basic:Skate idle,basic:Rolling,basic:Charge idle,basic:Idle to charge,basic:Wallride,basic:Skate mount' node tools/bake-skate-review.mjs
+npm run check:skate-review
+```
 
 Held grinds (including Darkslide), manuals, wallrides, lip stalls, Kickflip, Heelflip, Pop Shove-It, Impossible, both Varials, Hardflip, Inward Heelflip, Indy and Backflip capture real `Player.step` input sequences through entry, trick, exit and landing. S10–S17 capture native flatground charge, pop, foot-driven trick, catch and landing. S38 starts from a native vert launch, with the Backflip command completing 0.05 seconds after takeoff while the ollie is still rising. Along-rail travel is centered for the card; vertical motion and cross-rail/ramp travel are retained. Other clips capture the gameplay presentation at controlled trick/flight phases. No input-cue overlays are needed to judge the motion.
 

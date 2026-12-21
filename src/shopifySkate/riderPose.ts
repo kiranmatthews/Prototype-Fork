@@ -524,7 +524,7 @@ export class ParkRiderPose {
 
   /** One set of hooks for the game and the embedded park rider. */
   install(skate:PlayableSkateMotion):void {
-    skate.groundPose=(dt,riding,phase)=>this.update(dt,riding,phase);
+    skate.groundPose=(dt,riding,phase,chargeWeight)=>this.update(dt,riding,phase,chargeWeight);
     skate.groundCarve=()=>this.carveLean;
     skate.wallPlantPose=dt=>this.updateWallPlant(dt);
     skate.holdRidePose=()=>this.ownsRidePose;
@@ -602,7 +602,7 @@ export class ParkRiderPose {
     this.dismountSnap=null;
   }
 
-  update(dt:number,riding:boolean,phase:string):void {
+  update(dt:number,riding:boolean,phase:string,chargeWeight?:number):void {
     if(!riding){
       this.soleFit=0;
       if(Number.isFinite(this.heading)){this.heading=NaN;this.yawRate=this.lean=this.pivotShare=0;this.footwork.reset();}
@@ -668,7 +668,7 @@ export class ParkRiderPose {
     const hardCarve=smooth(carveMag,.28,1);
     const angleScale=!loaded ? .6 : heelside ? .56 : .42;
     const angle=rolling?this.lean*(Math.PI/6)*angleScale*(1-stop):0;
-    const crouch=rolling?(.045*input.charge+(.02*carveMag+.025*hardCarve)*(1-input.charge*.75))*(1-stop):0;
+    const crouch=rolling?(.045*(chargeWeight??input.charge)+(.02*carveMag+.025*hardCarve)*(1-input.charge*.75))*(1-stop):0;
     // Capture BoneMan's pure upright Ride Idle joint orientations in the travel basis
     // once per stance so airborne Shopify clips (Wallkick) apply exact deltas cleanly
     // without stacking OLLIE_LOW_A's air tuck on top.

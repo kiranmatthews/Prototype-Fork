@@ -24,6 +24,8 @@ async function run(animationScheme){
     const joint=id=>p.animationRig.jointsById.get(id).node;
     const head=p.headLookSocket??joint('head'),hips=joint('hips'),chest=joint('chest');
     const socket=(side,where)=>p.animationRig.root.getObjectByName(`socket-${where}-${side}`).getWorldPosition(v());
+    const relative=node=>node.getWorldPosition(v()).sub(p.pos);
+    const feet=()=>['left','right'].map(side=>socket(side,'foot').sub(p.pos));
     const facing=node=>{node.updateWorldMatrix(true,false);const e=node.matrixWorld.elements;return v(e[8],0,e[10]).normalize();};
     for(const [n,name] of WALLS)for(const way of [1,-1])for(const stance of [1,-1])for(const fakie of [false,true]){
       const normal=v(...n),tangent=v(-normal.z,0,normal.x).multiplyScalar(way);
@@ -85,8 +87,9 @@ async function run(animationScheme){
       const shouldCatch=(way===stance)===turned;
       const label=`${animationScheme??'native rig'} approach ${way}, stance ${stance}, half turn ${turned}`;
       let ride=-1;
-      for(let i=0;i<90;i++){
-        const before=head.getWorldDirection(v());
+      for(let i=0;i<100;i++){
+        const before=head.getWorldDirection(v()),seat=relative(hips),eyes=relative(head),soles=feet();
+        const deck=p.boardG.getWorldQuaternion(new THREE.Quaternion()).normalize();
         p.step(CONST.fixedStep,makeInput({grindHeld:true,jumpHeld:ride>=0&&ride<25,jumpReleased:ride===25}),level);
         level.update(CONST.fixedStep);p.commitRenderStep(level);
         if(p.wallriding||ride>=0)ride++;
@@ -94,12 +97,22 @@ async function run(animationScheme){
         assert.ok(shouldCatch,`${label}: a back-facing skater caught the wall`);
         assert.equal(p.wallriding,ride<=25,`${label}: catch holds until the wallie`);
         const gaze=head.getWorldDirection(v());
-        assert.ok(deg(before.angleTo(gaze))<26,`${label}: abrupt gaze change through wall contact`);
+        // Subtract actual travel. The jump changes velocity immediately,
+        // but it must not yank the rider or shoes a second time.
+        assert.ok(deg(before.angleTo(gaze))<18,`${label}: abrupt gaze change through wall contact`);
+        assert.ok(deg(deck.angleTo(p.boardG.getWorldQuaternion(new THREE.Quaternion()).normalize()))<18,
+          `${label}: deck rolled too far on frame ${ride}`);
+        assert.ok(seat.distanceTo(relative(hips))<.18 && eyes.distanceTo(relative(head))<.25,
+          `${label}: body jumped on frame ${ride}`);
+        assert.ok(feet().every((foot,i)=>foot.distanceTo(soles[i])<.11),`${label}: a foot jumped on frame ${ride}`);
+        if(ride===11)assert.ok(p.playerAnimationBridge.deformationValue('deform.torso.length')<.93,`${label}: missing catch squash`);
+        if(ride===19)assert.ok(p.playerAnimationBridge.deformationValue('deform.torso.length')>1.01,`${label}: missing rebound`);
         if(ride>=12&&ride<=25){
           assert.ok(facing(hips).x<-.98 && gaze.z*way>.95,`${label}: torso and gaze diverged from wall and travel`);
           assert.ok(p.boardG.userData.skateContact.footError<.002,`${label}: a sole pulled free`);
         }
-        if(ride===36){assert.ok(p.vVel>0&&p.state==='air',`${label}: wallie failed`);break;}
+        if(ride===36)assert.ok(p.vVel>0&&p.state==='air',`${label}: wallie failed`);
+        if(ride===52){assert.equal(p.wallridePose,0,`${label}: lingering wall release`);break;}
       }
       assert.equal(ride>=0,shouldCatch,`${label}: catch gate disagrees with the visible stance`);
       if(ride>=0)catches++;

@@ -169,7 +169,7 @@ export const PLAYER_STARTER_CLIP_IDS = [
  * newly introduced starters and upgrade an exact untouched source starter,
  * without resurrecting deletions or overwriting browser-authored work.
  */
-export const PLAYER_STARTER_CATALOG_VERSION = 50;
+export const PLAYER_STARTER_CATALOG_VERSION = 51;
 export const UNITY_CRAWL_CONTACT_ADAPTATION =
   'runtime-and-studio palm-down ground socket IK';
 
@@ -1991,6 +1991,18 @@ export function reconcilePlayerStarterAnimationSuite(
       [LAUNCH_CLIPS.boardFloat]: '7152940a',
     };
     clips = clips.map(clip => shipped[clip.id] && shipped[clip.id] === canonicalLegacyStarterClipSignature(clip)
+      ? starters.find(starter => starter.id === clip.id) ?? clip : clip);
+  }
+
+  if (previousVersion < 51) {
+    // Shipped sticky transitions (with and without the optional torso
+    // root) and the original seven-kick fall. Retain edits and deletions.
+    const shipped = new Map<string, string[]>([
+      [STICKY_ENTER_CLIP_ID, ['3eae5856', '552c8151']],
+      [STICKY_EXIT_CLIP_ID, ['4867b3b7', 'dc04a149']],
+      [PIT_FALL_CLIP_ID, ['71fdab5e']],
+    ]);
+    clips = clips.map(clip => shipped.get(clip.id)?.includes(canonicalLegacyStarterClipSignature(clip))
       ? starters.find(starter => starter.id === clip.id) ?? clip : clip);
   }
 

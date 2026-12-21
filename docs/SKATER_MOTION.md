@@ -8,19 +8,41 @@ Use the final drawn rider and deck as the reference. A source clip alone omits t
 
 | Action | What to look for | First source to inspect |
 | --- | --- | --- |
-| Ollie and hang | The leading knee comes up first. The back foot gathers as the nose levels. Both knees open before landing. The pose follows the rise and fall even if the jump height changes. | [Air pose](../src/skateReferenceLab/airMotion.ts) and [segment lengths](../src/skateOllieMotion.ts) |
+| Street ollie | The leading knee comes up first. The back foot gathers as the nose levels. Both knees open before landing. | [Air pose](../src/skateReferenceLab/airMotion.ts) and [segment lengths](../src/skateOllieMotion.ts) |
+| Halfpipe hang | Pump out over the lip without a trick. The high knee folds first, the deck banks and the open glove comes near that knee. The head has spotted the return before the board starts back down. Repeat at the other lip, tail first. | [Hang, bank and gaze](../src/vertSkateMotion.ts) |
 | Flip or grab | Start from a moving ollie. Follow the physical ends of the deck through a flip. The catching foot waits for the deck to come back. The hand has to reach its named grip before the hold. | [Trick definitions](../src/skateTricks.ts) and [contact solve](../src/skateAnimation.ts) |
 | Grind, slide or stall | Follow the loaded truck with the shoulder. The other elbow folds. The deck stays on its support during the rider's balance corrections. | [Balance and spring](../src/skateBodyMotion.ts) and [contact table](SKATE_POSE_CONTACTS.md) |
 | Spine transfer | In the hang, tap Jump with the stick held across the ridge. Try it immediately, then wait near the top. The pose continues out of the held frame, folds, reaches and absorbs the opposite wall. A player trick takes priority over the automatic reach. | [Vert motion](../src/vertSkateMotion.ts), [transfer timing](CHARACTER_ELASTICITY.md#vert-air-and-spine-transfer) and [projected ridges](../src/shopifySkate/spineTransfer.ts) |
 | Pop out of a pipe | Try High Chief's Caldera Vert. Without an opposite wall, the same input carries the shortened hang proportions onto the deck. | [Pipe controls and geometry](SIDE_ON_PIPES.md) |
 | Wallride | Hold Grind while airborne and facing the wall. The chest stays toward the wall. The eyes follow travel. Changing the leading end of the deck changes which foot leads without reversing the gaze. | [Catch and release](../src/player.ts) and [pose handover](../src/skateReferenceLab/playableMotion.ts) |
 | Sticky floor | Run in and out with either foot leading. On entry the plant holds. On exit the legs resume running under the last part of the upper-body recoil. | [Sticky keys](../src/animation/stickyWalk.ts) and [stride matching](../src/characterAnimationRuntime.ts) |
-| Pit fall | A fatal airborne pit decision releases the board. The rider looks down, kicks faster, compresses, stretches and drops below the held view. The sequence lasts 1.5 s. Ordinary recoverable falls retain control. | [Death keys and lift](../src/animation/pitFall.ts) and [camera hold](../src/corridorCamera.ts) |
+| Pit fall | The rider loses the board, looks down, scrambles for three kicks and drops below the held view. Watch the belt line. It keeps the incoming heading, even when the rider comes in sideways on the board. A recoverable fall stays playable. | [Death keys and lift](../src/animation/pitFall.ts) and [camera hold](../src/corridorCamera.ts) |
 | Ladder | Hold Up or Down to climb. Neutral holds the rung. Release Jump to leap. The fixed frame blocks movement through it. Both rope rails and all four limb targets share the same moving curve. | [Ladder and grip](../src/ladder.ts), [limb placement](../src/animation/ladderPose.ts) and [authoring](SIDE_ON_PIPES.md#ladders-beside-the-start) |
+
+## Reading the float
+
+At the first lip in Side Pipe Lab, follow the climb, the apex and the return from a fixed side view. The board travels inward about 24 cm relative to the rider. At the apex, flexion measured from straight is about 102° in the forward knee and 133° in the other. The chest inclines about 30° toward the deck. The bank continues from about 19° at the apex to 23° just after it, then unwinds for the catch. These are measurements of one flight. Drive the pose from velocity, stance and the actual wall frame on other lines.
+
+The [Steve Caballero air](https://github.com/christopherforsythe/four-wheels/blob/2b1682d567c91e1646a380bd8cff64a798ef412e/images/cab-trick.jpg) shows how high the legs can gather while the free arm counterbalances. Compare the open elbows of [Godot Skateboarding Game](https://github.com/3deric/godot-skateboarding-game/tree/4fad39ecfb21e79ca4799b90e77ef6c1edfa7928) in `Air_Olli` with the staggered knees in Shopify Skate’s `Tuck Knee` and its exit. For an unassisted float, keep the glove open and clear of the deck. Reserve an actual grip for the grab or transfer.
+
+These reference measurements use the angle between successive limb segments, with zero at full extension. Pairs are left and right in each source rig. Mirror the line of action for the other stance. For the torso, read the pelvis-to-neck line against the rig’s up axis.
+
+| Reference sample | Knees | Elbows | Torso lean | What to look for |
+| --- | --- | --- | --- | --- |
+| Godot `Air_Olli` | 99° / 84° | 66° / 59° | 16° | Relaxed elbows separate the hands from the torso. |
+| Godot `Grab_IndyGrab` | 126° / 134° | 51° / 28° | 49° | The chest closes over the board to reach the rail. |
+| Shopify Skate `Tuck Knee` at 0.367 s | 108° / 131° | 30° / 53° | 30° | The higher knee brings the deck toward the hips. |
+| Shopify Skate `Tuck Knee Outro` at 0.185 s | 100° / 112° | 51° / 64° | 30° | The legs open while the trunk stays folded for a beat. |
+
+When a neutral air comes back fakie, track the physical nose through touchdown. It stays under the same shoe as the wheels reverse direction. A half turn in the air also swaps the leading end. If both happen, the two changes cancel. Use the same rule for the next nose or tail stall.
+
+In the lab, pause on the way up and again at the same height on the way down. Look for a different deck bank and a change in the gaze between those frames. On a late transfer, the hand should start from its current swing, take the rail and open out for the catch without losing that bank.
 
 ## Editable poses
 
-Use the **Skate** studies in Animation Lab to scrub a move. [Catalogue revision 33](../src/animation/skateCatalog.ts) records the final gameplay poses for S05–S40, including the entries and exits. The five other studies keep their existing tracks. The importer recognises unedited defaults by their animation data and preserves edited keys, custom names and playback speeds.
+Use the **Skate** studies in Animation Lab to scrub a move. [Catalogue revision 34](../src/animation/skateCatalog.ts) updates S01–S04 with the stopped, rolling and charging poses, S08 with the wallride and S41 with the live run-on. The other 35 studies keep their approved animation data from revision 33. The importer recognises unedited defaults by their animation data and preserves edited keys, custom names, playback speeds and deletions.
+
+The old S41 hop only played on the review sheet and in the Lab. Follow the [running mount](../src/skateReferenceLab/playableMotion.ts) from the first chalk line through the trailing foot crossing the tail. The fully drawn deck and the shoes must stay clear between simulation samples too. Compare that pickup with the exit from S04, where the rider cancels a charge on the ground.
 
 All eight deck flips use 60 Hz inputs and 240 Hz capture. Check the arc of the nose as it passes the knees and the instant the sole catches the grip. On Method and Japan, watch the deck sweep past the thigh before the hand closes. During a blend, measure the length of each visible limb segment from the blended joints so the sleeves and shorts stay connected.
 
@@ -32,15 +54,15 @@ The [player controller](../src/player.ts) decides the outcome from contact, mate
 
 | Contact | Result at the default settings |
 | --- | --- |
-| Side of a suspended crate meets the skull | Ragdoll away from the face. The box survives. A crate supported by an unbroken stack can still be driven through from its base. |
+| Run into the side of a suspended crate on foot | The head recoils and the rider falls. The box survives. Holding forward stops the rider at the face after getting up. Move away to start another approach. |
 | Stomp, upward headbutt, spin, grind or slam | Keep the attack or vertical hit. Wood breaks according to its kind. A lid bounce and the jump taken from it have separate poses. |
-| Ride at wood with a direction held, or coast at 12.5 m/s or faster | Break through and follow the impact with the shoulder. Checkpoints bank. |
-| Coast squarely into wood below 12.5 m/s | Rock back, bob away and turn. Wood cannot cause a trip. |
+| Ride at wood with a direction held, or coast at 8.5 m/s or faster | Break through, even at head height. Checkpoints bank once. A slow steered hit keeps the existing arm swing. |
+| Coast squarely into wood below 8.5 m/s | Bend the knees, bob away and turn on the board. Wood cannot cause a trip. |
 | Ride squarely into low metal at 6 m/s or faster | Trip. A slower contact stops at the face. |
-| Jump into low metal | Lift the leading truck, bring the rear foot through and clear the edge. An ollie that already clears the lid keeps its trajectory. |
+| Jump into low metal | A short jump can reach the rim. Brace with one glove, carry the deck in the other and plant a shoe on the lid. Bring the board back beneath the feet. An ollie that clears the lid keeps its trajectory. |
 | Hit metal too high to step, or try to step under a blocked ceiling | Take the wall impact. The step cannot pull the rider through a second crate or through the ceiling. |
 
-Explosives, switches and multi-hit boxes retain their own rules. Reference the [crate design table](GAMEPLAY_DESIGN_BIBLE.md) when authoring those combinations.
+Explosives, switches and multi-hit boxes retain their own rules. A side or grind hit on TNT still needs 12.5 m/s for direct detonation. The tuner now separates `smashSpeed` from `tntSmashSpeed`. An earlier custom value initializes both. See the [crate design table](GAMEPLAY_DESIGN_BIBLE.md).
 
 ## Timing for the port
 
@@ -50,13 +72,17 @@ Use the event that started each action as time zero. Sample in seconds, then int
 | --- | --- |
 | Ollie | Compare the low and high ollies in the motion bank. Gameplay samples `OLLIE_LOW_A`. The [air clock](../src/skateReferenceLab/airMotion.ts) gives 76% weight to the fraction of upward velocity spent and 24% to elapsed time over 0.38 s. Resume that clock after a trick. |
 | Flip and grab | Start the deck on the input tick. Blend the rider into the flip over 0.25 s or into the grab over 0.15 s. During an Impossible, the trailing shoe rolls onto the rounded end as it turns over. Test the [drawn deck](../src/skateAnimation.ts) between ticks. The straight path between two clear positions can cut through a turning shoe. |
-| Spine transfer | Keep the flight time from the controller. Gather the knees over the first quarter of the crossing, up to 0.16 s. Ease the turn in and out over the first and last fifth. Keep the board under the feet through the 0.22 s landing rebound. |
-| Wallride | Blend the air pose into the wall solve over 0.15 s. Use the wall normal and actual velocity, including vertical motion at the apex. Check the orientation of the hips after the animation has been applied. |
+| [Spine transfer](../src/vertSkateMotion.ts) | Let the head lead the tuck. Gather the knees over the first quarter of the crossing, up to 0.16 s. Ease the turn in and out over the first and last fifth. Shorten the cosmetic reach on late commands. Fold the hand and board together over at most 0.18 s, release over at most 0.20 s and keep the shoes with the board through the 0.22 s landing rebound. A player grab keeps its input timing. |
+| [Wallride](../src/skateWallrideMotion.ts) | Ease onto the wall over 0.20 s and peel off over 0.24 s. If pose control changes during the exit, blend for just 0.15 s. The wheels load first and the forearms follow 35 ms later. Keep the air pose running under the blend so the rider can jump away early. Use the wall normal for the chest and the actual velocity for the eyes, including vertical motion at the apex. |
 | Lip stall | Rotate onto the coping over 0.18 s. Bring the deck around the outside of the tube before settling on the named support. At drop-in, preserve the rider's world position as the controller moves inside the pipe. Check the tip between physics ticks as well as on them. |
-| Sticky ground | Match the planted foot. The entry clip lasts 0.42 s and the release lasts 0.44 s. The walk cycle takes 1.22 s at its reference pace and each foot stays down for 62% of a stride. |
-| Mounted crate contact | The bump lasts 0.38 s, smash 0.29 s, step 0.40 s, bounce 0.50 s and follow-up jump 0.44 s. The metal step supplies any missing rise over 0.10 s. A jump from a bounce starts its own clock. |
-| Fatal pit fall | Start `player.pit-fall` only once the falling rider has lost the life. Look down at 0.075 s, kick from 0.335 to 0.91 s, hold the split, compress at 1.09 s and stretch at 1.23 s. Hold the camera through the exit. The steep chase view adds a [render-only offset](../src/player.ts) after the stretch. |
-| Ladders | Both grip solvers sample the visible rungs. The default 5.6 m ladder has 0.4 m rung spacing and a full-stick climb speed of 2.4 m/s. A bare top holds until the player climbs down or jumps. |
+| [Sticky ground](../src/animation/stickyWalk.ts) | Match the planted foot through the 0.42 s catch and into the first stride. The walk cycle takes 1.22 s at its reference pace and each foot stays down for 62% of a stride. During the 0.44 s release, recover running cadence in the legs while the shoulders finish their recoil. At full speed the first dry footfall lands 10–14 ticks after exit. |
+| Wood side | Keep the ride, push or turn running. A bump lasts 0.42 s. A fast smash loads the legs and torso, then settles in 0.29 s. Use the speed at the hit so a slow break never adds a late reaction. |
+| [Lid bounce](../src/skateCrateRebound.ts) | Brace up to 0.145 s before a predicted contact. Fit the loaded truck to the moving lid and check the trailing truck against adjacent boxes. Follow the launch through its apex for 0.45–0.72 s. A second jump inherits the current bend and adds a 0.44 s push and catch. |
+| [Metal clamber](../src/skateMetalClamber.ts) | Allow 34–40 ticks at 60 Hz for the assisted step, according to entry speed and missing rise. Find the rim across adjacent lids. Place the supporting palm and sole there. Turn the carried deck clear of the corner before bringing the wheels down. On leaving the far edge, let the knees absorb the drop before balancing again. On the 1.15 m test box, the hips sink another 19 cm in the first five ticks after landing. The short truck lift remains for special lids and active tricks. |
+| [Crate impact](../src/character/crateImpact.ts) | Drive the first 17–24 ticks from the incoming pose and actual box face. A low trip rolls over the hands. A high wall stops the palms and throws the deck back. A head strike starts from the skull. Pass each segment’s last position, rotation and measured speeds to the ragdoll. |
+| Timed bridge throw | The bridge launches the rider over its hinge. Match the rotation to the distance along the leaf. The first rebound uses the full bounce setting. At impact, [seat the first glove, shoe or shoulder on the bank](WIPEOUT_BEHAVIOR.md) before the other limbs follow. |
+| Fatal pit fall | Start `player.pit-fall` on the fatal tick. Carry the last pose for 0.08 s. Look down at 0.075 s, kick at 0.335, 0.445 and 0.54 s, squash at 0.72 s and stretch at 0.86 s. Hold the view through the exit at 1.05 s. The fade starts at 1.13 s. A steep chase view adds a [render-only offset](../src/player.ts) after the stretch. |
+| Ladders | The default 5.6 m frame has eight rungs 0.70 m apart. Take 0.32 s to shift off the floor. At full stick, climb at 1.4 m/s or one rung every 30 ticks. Anchor opposite limbs on the visible rungs, including their swing. A bare top holds until the player climbs down or jumps. |
 
 ## Reproduce the checks
 
@@ -65,5 +91,5 @@ Use the event that started each action as time zero. Sample in seconds, then int
 - `npm run check:vert-air` covers transfers and authored lip contact. `npm run check:side-pipe` adds both routes through the lab.
 - `npm run check:wallride` covers the approach, hold and release in both animation systems.
 - `npm run check:goo` exercises the walk cycle and both surface crossings.
-- `npm run check:crate-types` covers material decisions and the five mounted reactions.
+- `npm run check:crate-types` covers material decisions, shoe and truck clearance, the carried board and the transition to ragdoll.
 - `node tools/test-pit-fall.mjs` and `node tools/test-ladders.mjs` exercise the fall and both ladder types.

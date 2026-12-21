@@ -37,6 +37,7 @@ import { warmSkinBoundsKernel, skinBoundsKernelDiagnostics } from './character/s
 import { configureCityAssetRenderer } from "./cityAssets";
 import {configureWarehouseAssetRenderer} from './warehouseTextureLoader';
 import { addSkateReviewClips, loadSkateReviewCatalog, skateBoardVisibleAt, withSkatePresentationRig } from './animation/skateCatalog';
+import { BoardScribblePreview } from './skateReferenceLab/boardScribble';
 import { Halfpipe } from './halfpipe';
 import { MenuRewardsPresentation } from "./menuPresentation";
 import { mapSkateboardSettings } from "./skateboard/mapSettings";
@@ -3454,6 +3455,7 @@ async function openCharacterLabTool(): Promise<void> {
 // Full character animation authoring. Gameplay is frozen while this owns the
 // stage; Player snapshots and restores its authoritative pose at the boundary.
 let animationStudio: import('./animationStudio').AnimationStudioHandle | null = null;
+let studyInk: BoardScribblePreview | undefined;
 let animationStudioOpening = false;
 async function openAnimationStudioTool(): Promise<void> {
   if (animationStudio || characterLab || animationStudioOpening || stormCutscene) return;
@@ -3462,7 +3464,10 @@ async function openAnimationStudioTool(): Promise<void> {
   const rig = player.enterAnimationPreview();
   const entryRotation = player.group.quaternion.clone();
   const entryScale = player.group.scale.clone();
-  const entryBoardVisibility = rig.root.getObjectByName('board')?.visible ?? false;
+  const studyBoard = rig.root.getObjectByName('board');
+  const entryBoardVisibility = studyBoard?.visible ?? false;
+  if (gameplayAnimation) gameplayAnimation.ink.sprite.visible = false;
+  if (studyBoard) studyInk = new BoardScribblePreview(scene,player.group,studyBoard);
   let studyBoardVisible = true;
   const studyStage = new THREE.Group();
   const studyRail = new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,5,8), new THREE.MeshStandardMaterial({color:0x93b6aa,roughness:.55}));
@@ -3473,6 +3478,8 @@ async function openAnimationStudioTool(): Promise<void> {
   const studyPipe = new Halfpipe(5,-5,0,2,3,studyPipeMaterial,5,'x');studyStage.add(studyPipe.object);
   studyStage.visible = false;scene.add(studyStage);
   const disposeStudyStage = () => {
+    studyInk?.dispose();
+    studyInk = undefined;
     studyStage.removeFromParent();
     const materials = new Set<THREE.Material>([studyPipeMaterial]);
     studyStage.traverse(node => {
@@ -3504,8 +3511,7 @@ async function openAnimationStudioTool(): Promise<void> {
             clip.metadata?.palmOrientation === QUATERNIUS_CRAWL_PALMS ? 1 : 0,
         });
         if (clip?.metadata?.reviewCapture === true) {
-          const board = rig.root.getObjectByName('board');
-          if (board) board.visible = studyBoardVisible;
+          if (studyBoard) studyBoard.visible = studyBoardVisible;
           player.group.rotation.set(0,Math.PI,0);player.group.scale.setScalar(1);
           studyStage.position.copy(player.group.position);studyStage.visible = true;
           const id = String(clip.metadata.skateReviewId);
@@ -3515,15 +3521,17 @@ async function openAnimationStudioTool(): Promise<void> {
           studyWall.visible = id === 'basic:Wallride';
           studyPipe.object.visible = clip.metadata.reviewPipe === true;
         } else {
+          studyInk?.seek(null,0);
           player.group.quaternion.copy(entryRotation);player.group.scale.copy(entryScale);studyStage.visible = false;
-          const board = rig.root.getObjectByName('board');if (board) board.visible = entryBoardVisibility;
+          if (studyBoard) studyBoard.visible = entryBoardVisibility;
         }
       },
       clearPostPose: () => player.clearCrawlHandPlantPreview(),
       applyPostPose: (clip, time) => {
         if (clip.metadata?.reviewCapture === true) {
           studyBoardVisible = skateBoardVisibleAt(clip, time);
-          const board = rig.root.getObjectByName('board');if (board) board.visible = studyBoardVisible;
+          studyInk?.seek(clip,time);
+          if (studyBoard) studyBoard.visible = studyBoardVisible;
         }
         if (
           clip.id === 'player.crawl' &&
@@ -4889,6 +4897,7 @@ function advanceFrame(nowMs: number): void {
   // this preview clock without advancing movement, collisions, replay, or AI.
   if (animationStudio) {
     animationStudio.frame(dt);
+    studyInk?.draw(camera);
     ui.setGameHudComposited(false);
     renderPrimaryScene(dt);
     return;

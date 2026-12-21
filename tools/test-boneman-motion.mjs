@@ -52,6 +52,7 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
     }
   }
 
+  const {evaluateSkateboardSurfaceHeight,evaluateSkateboardHalfWidth}=await load('skateboard/model');
   const runtime=createCharacterAnimationRuntime(p,doc);
   const ink=new THREE.Texture(),presentation=new GameplayAnimationPresentation(p,scene,{jak,skate,ink});
   const m=presentation.skate,board=m.retarget.board;
@@ -66,7 +67,7 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
   };
   const tracked=['hips','spine','chest','head',...['Left','Right'].flatMap(side=>
     ['shoulder','elbow','wrist','hip','knee','ankle'].map(id=>id+side))].map(node);
-  const metrics={degrees:0,elbowStep:0,drift:0,boardAcceleration:0,mountKnee:0,brakeArm:0};
+  const metrics={degrees:0,elbowStep:0,drift:0,boardAcceleration:0,mountKnee:0,brakeArm:0,stepSamples:0};
   try{
     for(const stance of [-1,1])for(const yaw of [0,Math.PI]){
       m.setActive(false);p.respawn(level,true);park.reset();runtime.restart();
@@ -74,7 +75,29 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
       p.mountBoardFromFoot();p.stance=stance;p.deckYawOffset=yaw;p.speed=0;p.skateMountT=0;
       p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);m.setActive(true);m.reset(true);
       const planted=stance===-1?'right':'left';
-      const shoe=node(stance===-1?'ankleRight':'ankleLeft').getObjectByName('socket-foot-'+planted);
+      const ankle=node(stance===-1?'ankleRight':'ankleLeft');
+      const shoe=ankle.getObjectByName('socket-foot-'+planted);
+      const surfaces=['sole','shoe','shoe-foxing'].map(part=>ankle.getObjectByName(part+'-'+planted));
+      // The foot stepping down clears a curved tail, including between ticks.
+      function checkStep(){
+        if(m.phase!=='ride'||!m.footworkBlend||p.parkBoardStanding)return;
+        const s=board.userData.settings,point=new THREE.Vector3();
+        for(const alpha of [1,.25,.5,.75]){
+          if(alpha<1){p.applyRenderInterpolation(alpha);m.constrainRenderPose();p.group.updateMatrixWorld(true);}
+          metrics.stepSamples++;
+          for(const mesh of surfaces){
+            const matrix=board.matrixWorld.clone().invert().multiply(mesh.matrixWorld),xyz=mesh.geometry.attributes.position;
+            for(let i=0;i<xyz.count;i++){
+              point.fromBufferAttribute(xyz,i).applyMatrix4(matrix).divideScalar(s.overallScale);
+              const u=2*point.z/(s.deckTailLength+s.deckNoseLength);
+              if(Math.abs(u)>1||Math.abs(point.x)>evaluateSkateboardHalfWidth(s,u))continue;
+              const gap=s.overallScale*(point.y-s.boardToGroundDistance-evaluateSkateboardSurfaceHeight(s,point.x,point.z));
+              assert.ok(gap>=-.001,`${mesh.name} penetrated the deck while stepping off (${gap} m)`);
+            }
+          }
+          if(alpha<1)p.restoreRenderPose();
+        }
+      }
       let origin,previous,velocity,minPitch=1,maxPitch=-1,headMotion=0,mount;
       // Include the wrap at 9.458 seconds, after the opening brake and step off.
       for(let f=0;f<760;f++){
@@ -84,7 +107,7 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
           if(mount)for(const [i,q] of knees.entries())metrics.mountKnee=Math.max(metrics.mountKnee,degrees(q,mount[i]));
           mount=knees;
         }
-        if(f<125)continue;
+        if(f<125){checkStep();continue;}
         assert.ok(p.parkBoardStanding && m.phase==='ride');
         if(f===125){
           assert.ok(mount,'missed the step onto the board');
@@ -114,6 +137,7 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
       let elbows;
       for(let f=0;f<240;f++){
         tick({brakeHeld:f<90});
+        checkStep();
         const current=['Left','Right'].map(side=>node('elbow'+side).quaternion.clone());
         if(elbows)for(const [i,q] of current.entries())metrics.brakeArm=Math.max(metrics.brakeArm,degrees(q,elbows[i]));
         elbows=current;
@@ -124,6 +148,7 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
     assert.ok(metrics.degrees<1.7 && metrics.elbowStep<.011,'standing joints snapped');
     assert.ok(metrics.drift<.002 && metrics.boardAcceleration<.003,'planted shoe or board jumped at wrap');
     assert.ok(metrics.mountKnee<30 && metrics.brakeArm<25,'mount or stop changed the bend plane abruptly');
+    assert.ok(metrics.stepSamples>0,'missed the rear foot stepping onto pavement');
 
     // The loading screen samples the final pose before movement has run.
     // Check the drawn shoe and board too, since the controller was already

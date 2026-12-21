@@ -66,9 +66,10 @@ export function poseSkateAir(rt: SkateRetargeter, stance: number, air: ReturnTyp
 /** The source's ankle height misses both the tilted nose and the rounded
  * shoes. Fit the displayed soles after blending and Character Lab sizing,
  * keeping the fore/aft slide and using the source knees as bend guides. */
-export function fitAirFeet(rt: SkateRetargeter, weight: number, tuck: number): void {
+export function fitAirFeet(rt: SkateRetargeter, weight: number, tuck: number, vertExit = false): void {
   const {rig, board} = rt;
   const settings = skateboardSettings.value, scale = settings.overallScale;
+  const rebound = board.userData.cratePose?.rebound;
   const inverse = board.matrixWorld.clone().invert();
   const along = new THREE.Vector3(0,0,1).transformDirection(board.matrixWorld);
   const normal = new THREE.Vector3(0,1,0).applyQuaternion(relativeRotation(board, rig.root));
@@ -90,9 +91,14 @@ export function fitAirFeet(rt: SkateRetargeter, weight: number, tuck: number): v
     let gap = Infinity;
     for (let i = 0; i < vertices.count; i++) {
       point.fromBufferAttribute(vertices, i).applyMatrix4(toDeck);
+      // A bank off a lid or over the coping can leave a toe over empty
+      // space. Only the sole over the grip supports it.
+      if ((rebound || vertExit) && (Math.abs(point.x) > settings.deckHalfWidth * scale ||
+          point.z < -settings.deckTailLength * scale || point.z > settings.deckNoseLength * scale)) continue;
       const surface = settings.boardToGroundDistance + evaluateSkateboardSurfaceHeight(settings, point.x/scale, point.z/scale);
       gap = Math.min(gap, point.y - scale * surface);
     }
+    if (!Number.isFinite(gap)) continue;
     const target = ankle.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverse);
     target.y += (.004 - gap) * weight;
     // Open the knees over their respective shoes as the board draws up.

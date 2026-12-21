@@ -10,6 +10,7 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
   const {boardGroundClearance}=await server.ssrLoadModule('/src/skateReferenceLab/boardGrounding.ts');
   const {skateboardSettings}=await server.ssrLoadModule('/src/skateboard/settings.ts');
   const {evaluateSkateboardSurfaceHeight}=await server.ssrLoadModule('/src/skateboard/model.ts');
+  const {skateShoeLift}=await server.ssrLoadModule('/src/skateAnimation.ts');
   const {RigBinding,createPlayerStarterAnimationSuite}=await server.ssrLoadModule('/src/animation/index.ts');
   const {createJakDirectSuite,JAK_DIRECT_PHYSICS}=await server.ssrLoadModule('/tools/jak-direct-motion.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
@@ -26,6 +27,7 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
     players.forEach((player,i)=>{player.enterLevel('mount-reveal');player.respawn(level,true,true);runtimes[i].restart();});
     motion.reset();let previousHeld=false,previousBoard=null,previousHead=null;
     let preparation=0,mountFrames=0,minBelow=Infinity,minAhead=Infinity,maxBoardStep=0,maxHeadStep=0,maxFootError=0,minSoleClearance=Infinity,source='',worstSole;
+    let revealAt=Infinity,revealCue=Infinity,shoeDepth=0;
     for(let f=0;f<warmup+120;f++){
       const t=f-warmup,cancel=outcome==='cancel'&&t>=20;
       // X is already down when the recovery hands control back.
@@ -36,8 +38,9 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
       const held=t>=0&&(outcome!=='release'||t<20);
       const input=makeInput({moveY:cancel?0:1,jumpHeld:held,jumpPressed:held&&!previousHeld,jumpReleased:!held&&previousHeld,jumpCancelled:cancel});
       previousHeld=held;
-      for(const player of players){player.rawInput=input;player.step(1/60,input,level);}
+      for(const player of players){player.beginFixedStep();player.rawInput=input;player.step(1/60,input,level);}
       level.update(1/60);frames++;
+      for(const player of players)player.commitRenderStep(level);
       assert.ok(p.pos.distanceTo(control.pos)<1e-8,'mount presentation moved the controller');
       for(const key of ['speed','vVel','grounded','state','freeSkate','airFromSkate','stance'])assert.equal(p[key],control[key],`${key} changed`);
       const prepare=motion.boardScribble.stage==='prepare',mount=motion.phase==='mount';
@@ -47,6 +50,22 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
         assert.ok(motion.lifeDiagnostics.down>.75,'held X should already be crouched when the mount finishes');
       }
       const hips=point(p,'hips'),head=point(p,'head').sub(p.pos),board=motion.retarget.board.getWorldPosition(new THREE.Vector3());
+      if(mount&&motion.boardScribble.boardVisible)revealCue=Math.min(revealCue,motion.time);
+      if(motion.retarget.board.visible&&(mount||motion.phase==='charge')){
+        if(mount)revealAt=Math.min(revealAt,motion.time);
+        for(const alpha of mount?[1,.25,.5,.75]:[1]){
+          if(alpha<1){
+            p.applyRenderInterpolation(alpha);
+            motion.constrainRenderPose();
+            motion.retarget.board.updateWorldMatrix(true,false);
+          }
+          for(const side of ['Left','Right'])for(const part of ['sole','shoe','shoe-foxing']){
+            const mesh=p.animationRig.jointsById.get('ankle'+side).node.getObjectByName(part+'-'+side.toLowerCase());
+            shoeDepth=Math.max(shoeDepth,skateShoeLift(mesh,motion.retarget.board.matrixWorld,skateboardSettings.value,0));
+          }
+          if(alpha<1)p.restoreRenderPose();
+        }
+      }
       if(prepare||mount){
         if(prepare){
           preparation++;assert.equal(motion.retarget.board.visible,false,'carried board appeared during hold');
@@ -81,6 +100,10 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
     assert.ok(maxFootError<.002,`anticipation replaced native running feet: ${maxFootError}`);
     if(outcome==='mount'){
       assert.ok(mountFrames>15);assert.equal(motion.boardScribble.appearances,1);
+      // A crouch can interrupt the hold and restart the eight ink drawings.
+      // Count only time spent lifting the feet after the full drawing.
+      assert.ok(revealAt-revealCue<=4/60+1e-6,`late board reveal: ${revealAt} vs cue ${revealCue}`);
+      assert.ok(shoeDepth<.001,`a visible shoe crossed the deck during step-on or charge (${source}): ${shoeDepth}m`);
       assert.ok(minSoleClearance>-.02,`step-on sole went through the deck (${source}): ${minSoleClearance}; ${JSON.stringify(worstSole)}`);
       const release=makeInput({moveY:1,jumpReleased:true});
       for (const player of players) { player.rawInput=release; player.step(1/60,release,level); }

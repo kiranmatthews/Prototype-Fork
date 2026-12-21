@@ -1545,7 +1545,7 @@ The following comparisons and pipe measurements accompanied the original authori
 |---|---|
 | A 3-high stack needs a tool | needs ≥ 5 crates (or a ceiling) to defeat the double jump |
 | Bounce chain lid to lid | single crates ≈ 5 crates apart on foot, ≈ 6 on the board at cruise |
-| Ride crates break on contact | a held movement direction breaks ordinary wood at any board speed. The 12.5 m/s smash threshold applies to a neutral coast |
+| Ride crates break on contact | a held movement direction breaks ordinary wood at any board speed. The 8.5 m/s smash threshold applies to a neutral coast |
 | TNT stomp = 3-count, spin = instant | same on foot; on the board a slow bump lights it, a fast hit kills |
 | Crates as stepping stones that break as used | crate rows as grind bridges that break as ridden (one-way) |
 | Ride stack only breaks low tier if you dip | a fast board clears whole 2–3 stacks: stacks are *not* a height check on the board; use floating crates above the line instead (ollie apex 1.7 m, grind-jump 2.4 m) |
@@ -1632,9 +1632,9 @@ pipe. Measured from a wait at each lip (4 m/s onto the wall) with the stick held
 | Hang over the entry lip on the swing back | feet 6 m over it between equal 3.5 m walls, 5 m over a 2.5 m wall facing a 7 m one | a crate floated ≥ 5.6 m over a lip is hang-only (a double jump heads 5.5 m), and the first swing back reaches it |
 | Rail caught from a hang | the grind starts at 3.5 m/s | run exit rails downhill, steepest first |
 | Grind button held up the wall | a lip stall on the coping, not a hang; it settles back into the pipe | a rail over a lip starts ≥ 3 m above it, so it reads as "press in the air", and nothing behind a bare wall is the stall's fault |
-| A mounted rider's crate-contact box | about 3.7 m tall, 0.85 m to each side | At the end of a rail or ramp a slow neutral coast rebounds from ordinary wood or a checkpoint. A raised row can strike the head. Allow 3.4 m below it to pass safely. |
+| A mounted rider's crate-contact box | about 3.7 m tall, 0.85 m to each side | A slow neutral coast rebounds from wood or a checkpoint even at head height. A raised metal row can knock the skater down. Allow 3.4 m below it to pass safely. |
 | Deep pipe: 8.5 m entry wall, 3.5 m decked far wall | 29 m/s on the flat; the air off the far lip has 10.1 m in it (5.1 m more than the brink) and hangs 1.7 s; popped out at once it still lands 6.5 m past the lip | the severe way down: a plunge by board; hang a reward for the *ridden* air 1.2 m inside the lip, clear of the popped one |
-| Valley: 7 m drop into a 28 m flat | 27 m/s along the flat | a stack on the line is a smash (≥ 12.5 m/s), an enemy beyond it a spin at twice walking speed |
+| Valley with a 7 m drop into a 28 m flat | 27 m/s along the flat | a stack on the line is a smash (≥ 8.5 m/s), an enemy beyond it a spin at twice walking speed |
 | Spine cascade: each floor 7 m under the ridge before it | the first ridge (3.5 m wall into a 5.5 m one) is cleared by 1 m on the first swing, 0.8 s in the air; the hang over the second tops out 6.8 m above it, 1.6 s after the first | chained spines are a staircase down; no pump is needed after the first. A first ridge 2 m over the entry wall is a short window from a standing drop-in, and a miss costs one swing (the next hang is 5.8 m over it) |
 | Short rail (2.6 m down in 3 m, then 1.8 m in 9 m) | 0.93 s, leaves at 20 m/s, needs no balance | the rail's debut; it can end 1.3 m over the flat of the next pipe (8 m flat, 1 m near wall) |
 | Long rail (52 m falling 16 m) | 2.4 s balanced, leaves at 30.5 m/s; on the held travel stick the grind is lost 1.2 s in | a sustained balance challenge. Choose its restart as part of the surrounding section (VI.1) |
@@ -1690,7 +1690,7 @@ measured, and a layout has to allow for:
   slab), and a jump under 2.6 m rises 1.16 m.
 - **A portal on the ground is sunk 0.3 m** into it: it tests the point at a walker's feet.
 - **A checkpoint on a board line** banks with a direction held, a spin, a stomp or a coast of at least
-  12.5 m/s. At a neutral 12 m/s cruise the rider bobs off and turns back.
+  8.5 m/s. A neutral 12 m/s cruise clears it. A 4 m/s coast bobs off and turns back.
 - **A rope bridge** (`bridgeSpan`) 22 m long gives 0.5 m under a runner, 0.8 m under a body stood at its
   middle and 1.4 m when jumped on.
 - **A `spinbridge` with `hold` throws back, as a wipeout.** Whoever is on the leaf, or in the air over it,

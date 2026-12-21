@@ -105,7 +105,7 @@ Mode S skating, P platforming, R rest. Crates name their recipe where one applie
 | Stations | Beat | Mode | Crash half → skating half | Crates | Enemy | Fire / timer |
 |---|---|---|---|---|---|---|
 | −18–30 | Arrival ledge and bank | S | open safe: a lit ledge, a 4 m bank | — | — | — |
-| 34–44 | Smash stagger | S | Three 3-stacks on the line. Hold a direction or coast at ≥ 12.5 m/s to smash through. A slower coast rebounds (XV.4). | 3, 3, 3 | — | — |
+| 34–44 | Smash stagger | S | Three 3-stacks on the line. Hold a direction or coast at ≥ 8.5 m/s to smash through. A slower coast rebounds (XV.4). | 3, 3, 3 | — | — |
 | 40 | Shrine | S | two wooden crates in its niche to the left | 2 | — | — |
 | 47–53 | Checkpoint lane group | S | R10 with stacks 1.5 m off the line | 2, 2 | — | — |
 | 60–112 | Gutter grind | S | ollie onto the coping on the right; a 3-row on the floor beside it is a parallel line; one box over the coping for a grind jump (XVI.9) | 3, 1 | — | sleeping sentinel at 70 (debut, 14 s cycle) with a 3-stack in its sigh |

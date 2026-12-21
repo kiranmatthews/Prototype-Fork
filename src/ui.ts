@@ -1623,8 +1623,13 @@ export class UI {
       const merged: Partial<Record<TuningKey, number>> = { ...this.defaults };
       for (const key of Object.keys(TUNING_RANGES) as TuningKey[]) {
         const v = raw.tuning[key];
-        if (typeof v === "number" && isFinite(v) && v !== raw.defaults[key])
+        if (typeof v === "number" && isFinite(v) && v !== raw.defaults[key]) {
           merged[key] = v;
+          // Before v33 one slider controlled both materials. Carry a
+          // deliberate edit to both, letting untouched saves follow each default.
+          if (key === "smashSpeed" && raw.__v < 33 && raw.tuning.tntSmashSpeed === undefined)
+            merged.tntSmashSpeed = v;
+        }
       }
       Object.assign(merged, migrateParkDrive(raw.tuning, raw.defaults));
       // v14 and earlier saved a cruise-rate + ratio. Preserve only a

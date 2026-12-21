@@ -5,6 +5,24 @@ import assert from 'node:assert/strict';
 import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 import {GAMEPLAY_BANK,readBank} from './skate-gameplay-motion.mjs';
 
+// The main game also fits the riding feet and crouch through ParkRiderPose.
+// Load its published skeleton and clip bank for the grounded ride studies.
+const rideStudies=new Set(['basic:Skate idle','basic:Rolling','basic:Charge idle','basic:Idle to charge','basic:Skate mount']);
+async function loadRiderStock(){
+  const [{GLTFLoader},{MeshoptDecoder}]=await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+  ]);
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const [rider,bank]=await Promise.all(['rider-8hLA3rnq.glb','clips-Cp8eKOfk.glb'].map(async name=>{
+    const bytes=await fs.readFile('public/skate/assets/'+name);
+    return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
+  }));
+  return {root:rider.scene,clips:bank.animations};
+}
+
+const only=new Set((process.env.SKATE_REVIEW_ONLY??'').split(',').filter(Boolean));
+const riderStock=!only.size||[...only].some(id=>rideStudies.has(id))?await loadRiderStock():null;
+
 await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
   const level=new Level(new THREE.Scene(),{id:'skate-review-capture',name:'Skate review capture',data:{v:1,name:'Skate review capture',spawn:[0,.02,0],killY:-30,
     components:[{t:'platform',p:[0,-.5,0],s:[1000,1,1000]},{t:'gate',p:[0,0,-450]}]}});
@@ -15,7 +33,6 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
   const a=await server.ssrLoadModule('/src/animation/index.ts');
   const {SKATE_REVIEW_ENTRIES,SKATE_REVIEW_REVISION,withSkatePresentationRig,skateReviewSignature}=await server.ssrLoadModule('/src/animation/skateCatalog.ts');
   const previousSignatures={},previousClips=new Map();
-  const only=new Set((process.env.SKATE_REVIEW_ONLY??'').split(',').filter(Boolean));
   for(const id of only)assert.ok(SKATE_REVIEW_ENTRIES.some(e=>e.id===id),`Unknown capture: ${id}`);
   for(const path of ['public/animations/skate-review/catalog.json',process.env.SKATE_REVIEW_PREVIOUS].filter(Boolean)){
     let previous;
@@ -24,6 +41,7 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
     for(const clip of previous.clips??[])previousSignatures[clip.id]=[...new Set([...(previousSignatures[clip.id]??[]),...(previous.previousSignatures?.[clip.id]??[]),skateReviewSignature(clip)])];
   }
   const {withCharacterElasticity}=await server.ssrLoadModule('/src/animation/elasticity.ts');
+  const {closeLoop}=await server.ssrLoadModule('/src/animation/loopSeam.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
   const {DECK_TRICKS,GRIND_CONTACTS}=await server.ssrLoadModule('/src/skateTricks.ts');
   const {SPECIAL_TRICKS}=await server.ssrLoadModule('/src/specialTricks.ts');
@@ -40,17 +58,40 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
   const runRail=new Rail([new THREE.Vector3(0,.8,70),new THREE.Vector3(0,.8,-70)],false);
   level.grindRails.push(runRail);level.rails.push(runRail);
   const clips=[],fps=30;
-  let maxRoundtrip=0;
-  for(const entry of SKATE_REVIEW_ENTRIES){
+  // The ride studies install additional park pose hooks. Capture them last
+  // so those hooks cannot change the existing trick routes.
+  const order=[...SKATE_REVIEW_ENTRIES].sort((a,b)=>Number(rideStudies.has(a.id))-Number(rideStudies.has(b.id)));
+  let maxRoundtrip=0,parkPose;
+  for(const entry of order){
     if(only.size&&!only.has(entry.id)){
       const previous=previousClips.get(entry.clipId);assert.ok(previous,`Missing preserved capture: ${entry.name}`);
       clips.push({...previous,metadata:{...previous.metadata,skateReviewRevision:SKATE_REVIEW_REVISION}});continue;
     }
-    presentation.skate.setActive(false);
-    p.respawn(level,true,true,{position:new THREE.Vector3(),heading:new THREE.Vector3(0,0,-1)});runtime.restart();
-    p.freeSkate=p.airFromSkate=true;p.skateMountT=-1;p.sidePose=p.deckPose=1;
-    p.alignPose=p.slopePose=p.slopeRoll=0;p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);p.visualYaw=0;
     const [category,id]=entry.id.split(':');
+    const nativeMount=entry.id==='basic:Skate mount',rideStudy=rideStudies.has(entry.id);
+    presentation.skate.setActive(false);
+    if(rideStudy){
+      if(!parkPose){
+        const {ParkRiderPose}=await server.ssrLoadModule('/src/shopifySkate/riderPose.ts');
+        parkPose=new ParkRiderPose(p,p.boardG,riderStock);
+        parkPose.install(presentation.skate);
+      }
+      level.grindRails.length=level.rails.length=0;
+      level.skatepark=false;level.reset(true);level.setRunModesEnabled(false);
+      p.competitionMode=false;p.enterLevel('skate-review-capture');p.rawInput=makeInput();
+      p.respawn(level,true,false,{position:new THREE.Vector3(0,.02,0),heading:new THREE.Vector3(0,0,-1)});
+      runtime.restart();parkPose.reset();
+      if(!nativeMount){
+        // Spawn on a stationary board or coast into frame. Only the initial
+        // condition is placed. Player.step owns speed and stance from here.
+        p.freeSkate=p.airFromSkate=true;p.speed=id==='Skate idle'?0:13;
+        p.skateMountT=-1;p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);
+      }
+    }else{
+      p.respawn(level,true,true,{position:new THREE.Vector3(),heading:new THREE.Vector3(0,0,-1)});runtime.restart();
+      p.freeSkate=p.airFromSkate=true;p.skateMountT=-1;p.sidePose=p.deckPose=1;
+      p.alignPose=p.slopePose=p.slopeRoll=0;p.axisF.set(0,0,-1);p.axisL.set(-1,0,0);p.visualYaw=0;
+    }
     const denseCapture=category==='flip';
     const tickFps=denseCapture?240:60,dt=1/tickFps,substeps=tickFps/60;
     let previousCommand=null;
@@ -65,14 +106,40 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
     const nativeOllie=id==='Ollie',nativeTwist=id==='the-900';
     const flatJump=nativeOllie||nativeFootFlip||nativeGrab;
     const vertSpecial=nativeBackflip||nativeTwist,pipeStudy=nativeLip||vertSpecial;
-    const native=nativeGrind||pipeStudy||nativeWall||nativeManual||nativeRevert||flatJump;
+    const native=rideStudy||nativeGrind||pipeStudy||nativeWall||nativeManual||nativeRevert||flatJump;
     const arena=pipeStudy?lipLevel:nativeWall?wallLevel:level;
     const grindDirections={normal:[0,0],nose:[0,1],five0:[0,-1],board:[1,0],lip:[1,0],smith:[-1,-1],feeble:[1,-1],crook:[-1,1]};
     const stateTrace=[];
-    let lipEnteredAt=null,lipExitSent=false,landedAt=null,airFrames=0;
+    let lipEnteredAt=null,lipExitSent=false,landedAt=null,airFrames=0,mountReleasedAt=null;
     const hold=category==='grind'||category==='lip'||id==='darkslide'||id==='Manual'||id==='Nose Manual'||id==='Wallride';
     const frames=[];
     function pose(time){
+      if(rideStudy){
+        const f=Math.round(time*tickFps),held=mountReleasedAt===null;
+        const command=makeInput();
+        if(nativeMount){
+          // Idle, run, hold jump with forward, brake to rest and step off.
+          // Release after pickup so the held charge never requests an ollie.
+          command.moveY=f>=10&&f<116?1:0;
+          command.jumpPressed=f===36;command.jumpHeld=f>=36&&held;
+          command.grabPressed=f===116;command.grabHeld=f>=116&&held;
+          command.jumpReleased=f===mountReleasedAt;
+        }else if(id==='Charge idle'||id==='Idle to charge'){
+          const press=id==='Charge idle'?-45:36,cancel=id==='Charge idle'?Infinity:134;
+          command.jumpPressed=f===press;command.jumpHeld=f>=press&&f<cancel;
+          command.jumpCancelled=f===cancel;
+        }
+        p.rawInput=command;p.restoreRenderPose();p.beginFixedStep();p.step(dt,command,level);
+        level.update(dt);p.commitRenderStep(level);p.applyRenderInterpolation(1);
+        if(nativeMount&&f>=116&&held&&!p.freeSkate)mountReleasedAt=f+1;
+        if(time>=0){
+          const {phase,sourceName,boardScribble}=presentation.skate;
+          stateTrace.push({time,state:p.state,grounded:p.grounded,phase,source:sourceName||runtime.activeClipId,
+            mounted:p.freeSkate,stance:p.stance,speed:p.speed,standing:p.parkBoardStanding,
+            ink:boardScribble.active?boardScribble.frame:-1});
+        }
+        return;
+      }
       if(native&&time>=0){
         const f=Math.floor(time*60+1e-6),edgeFrame=Math.round(time*tickFps)%substeps===0,command=makeInput();
         if(nativeGrind&&f===(id==='darkslide'?2:0)){
@@ -145,15 +212,13 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
         assert.equal(p.isBailing,false,`${entry.name} route bailed at ${time}`);
         return;
       }
-      const u=Math.max(0,time/entry.duration);
-      p.rawInput=makeInput();p.runTime=Math.max(0,time);p.balance=0;p.stance=1;p.speed=id.includes('idle')||id==='Idle to charge'?0:8;
-      p.charging=id==='Charge idle'||id==='Idle to charge'&&u>.22&&u<.67;p.chargeTimer=p.charging?1:0;
+      p.rawInput=makeInput();p.runTime=Math.max(0,time);p.balance=0;p.stance=1;p.speed=8;
+      p.charging=false;p.chargeTimer=0;
       const flightStart=.35,flightEnd=entry.duration-.55,flight=Math.max(0,Math.min(1,(time-flightStart)/(flightEnd-flightStart)));
       const airborne=!hold&&(category==='flip'||category==='grab'||id==='Ollie'||category==='special')&&time>=flightStart&&time<flightEnd;
       p.state=category==='grind'||id==='darkslide'?'grind':airborne||id==='Wallride'?'air':'ride';p.grounded=p.state==='ride';
       p.airborneT=airborne?time-flightStart:0;p.launchVy=8;p.vVel=airborne?8*(1-2*flight):0;
       p.grindStyle=category==='grind'?id:'board';p.grindRail=p.state==='grind'?rail:null;p.grindT=4;p.grindDir=p.grindCrossDir=p.grindApproachSide=p.grindYawDir=1;
-      p.skateMountT=id==='Skate mount'&&time>=.5&&time<.94?time-.5:-1;
       p.grabKind=category==='grab'?id:'mute';p.grabPhase=category==='grab'&&time>.55&&time<flightEnd-.3?'held':'none';
       p.grabT=p.grabPhase==='held'?1:0;
       p.specialGrind=id==='darkslide'?SPECIAL_TRICKS[2]:null;
@@ -178,7 +243,8 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
       p.syncVisual(makeInput(),dt);
     }
     presentation.skate.setActive(native);
-    for(let i=0;i<90;i++)pose(-1);
+    if(rideStudy)presentation.skate.reset(true);
+    for(let i=nativeMount?20:90;i>0;i--)pose(rideStudy?-i/tickFps:-1);
     if(nativeGrind){
       p.state='air';p.grounded=false;p.grindRail=null;p.regrindCd=0;
       p.grindVel=p.speed=12;p.vVel=-1;p.balanceBoostT=60;p.balance=p.balanceVel=0;p.stance=1;
@@ -205,9 +271,17 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
       }
     }
     for(let f=0;f<=Math.round(entry.duration*tickFps);f++){
-      pose(f/tickFps);if(f%2!==0&&!pipeStudy&&!flatJump&&!nativeRevert)continue;
+      pose(f/tickFps);if(f%2!==0&&!rideStudy&&!pipeStudy&&!flatJump&&!nativeRevert)continue;
       const live=[...binding.joints.values()].map(node=>node.getWorldPosition(new THREE.Vector3()));
-      p.clearCharacterAppearance();
+      if(rideStudy&&p.freeSkate&&presentation.skate.phase!=='mount'){
+        // Park footwork translates the already proportioned pelvis. A clear
+        // preserves externally moved joints, so measure and remove the extra
+        // height that would otherwise be added again in the authoring rig.
+        const hips=binding.joints.get('hips'),shown=hips.position.clone();
+        p.syncCharacterAppearance({upperArmRestAngleWeight:0});
+        const extra=hips.position.clone().sub(shown);
+        p.clearCharacterAppearance();hips.position.sub(extra);
+      }else p.clearCharacterAppearance();
       const scalars=Object.fromEntries(p.animationRig.deformations.map(d=>[d.controlId,p.playerAnimationBridge.deformationValue(d.controlId)]));
       p.playerAnimationBridge.restoreDeformationStates(true);
       const captured=binding.capturePose();captured.scalars=scalars;
@@ -229,7 +303,17 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
     clip.metadata={skateReviewId:entry.id,skateReviewRevision:SKATE_REVIEW_REVISION,reviewCapture:true,
       description:'Editable gameplay capture for review. Gameplay retains its procedural source until a repair is accepted.'};
     if(native){
-      assert.ok((nativeRevert||stateTrace.some(s=>s.state==='air'))&&stateTrace.at(-1).grounded,`${entry.name} must exit and land`);
+      assert.ok((rideStudy||nativeRevert||stateTrace.some(s=>s.state==='air'))&&stateTrace.at(-1).grounded,`${entry.name} must exit and land`);
+      if(rideStudy){
+        assert.ok(stateTrace.every(s=>s.grounded&&s.state==='ride'),`${entry.name} left the road`);
+        clip.loop.seamless=true;
+      }
+      if(nativeMount){
+        assert.deepEqual(stateTrace.filter((s,i)=>!i||s.phase!==stateTrace[i-1].phase).map(s=>s.phase),
+          ['foot','mount','charge','dismount','foot'],'S41 must start and end on foot');
+        assert.ok(stateTrace.some(s=>s.source==='BR_RUN_FWD_50_INTO_MOUNT')&&stateTrace.at(-1).source==='player.idle');
+        clip.metadata.boardInk=stateTrace.filter((s,i)=>!i||s.ink!==stateTrace[i-1].ink).map(s=>[s.time,s.ink]);
+      }
       if(nativeGrind){
         assert.ok(stateTrace.some(s=>s.state==='grind'));
         const catchTime=stateTrace.find(s=>s.state==='grind').time;
@@ -252,14 +336,19 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
       }
       clip.metadata.transitionCapture='native Player.step inputs';
       clip.metadata.presentation='GameplayAnimationPresentation';
-      clip.metadata.transitionEvidence=stateTrace.filter((s,i)=>nativeOllie||nativeTwist||nativeGrab||i===0||s.state!==stateTrace[i-1].state||s.lip!==stateTrace[i-1].lip||s.wall!==stateTrace[i-1].wall||s.manual!==stateTrace[i-1].manual||s.stance!==stateTrace[i-1].stance||s.reverting!==stateTrace[i-1].reverting||s.backflip!==stateTrace[i-1].backflip||s.flipping!==stateTrace[i-1].flipping);
+      clip.metadata.transitionEvidence=stateTrace.filter((s,i)=>rideStudy||nativeOllie||nativeTwist||nativeGrab||i===0||s.state!==stateTrace[i-1].state||s.lip!==stateTrace[i-1].lip||s.wall!==stateTrace[i-1].wall||s.manual!==stateTrace[i-1].manual||s.stance!==stateTrace[i-1].stance||s.reverting!==stateTrace[i-1].reverting||s.backflip!==stateTrace[i-1].backflip||s.flipping!==stateTrace[i-1].flipping);
       clip.metadata.reviewRailHeight=pipeStudy?3.05:.8;
       if(pipeStudy){clip.metadata.reviewPipe=true;clip.metadata.captureFps=60;}
-      if(flatJump||nativeRevert)clip.metadata.captureFps=tickFps;
+      if(flatJump||nativeRevert||rideStudy)clip.metadata.captureFps=tickFps;
       if(denseCapture)clip.metadata.inputFps=60;
     }
     clip.metadata.boardVisibility=frames.filter((f,i)=>i===0||f.boardVisible!==frames[i-1].boardVisible).map(f=>[f.time,f.boardVisible]);
     const track=(kind,target,values)=>{
+      // Match the breathing idle across the wrap without touching the first
+      // running step, the pickup, or any of the airborne trick captures.
+      if(rideStudy)closeLoop(values.length-1,nativeMount?8:14,i=>values[i],(i,v)=>{values[i]=v;},(a,b,t)=>
+        kind==='quaternion'?new THREE.Quaternion().fromArray(a).slerp(new THREE.Quaternion().fromArray(b),t).normalize().toArray():
+        kind==='scalar'?THREE.MathUtils.lerp(a,b,t):a.map((n,i)=>THREE.MathUtils.lerp(n,b[i],t)));
       const identity=kind==='scale'?[1,1,1]:kind==='quaternion'?[0,0,0,1]:kind==='position'?[0,0,0]:1;
       const distance=(a,b)=>typeof a==='number'?Math.abs(a-b):Math.hypot(...a.map((n,i)=>n-b[i]));
       if(values.every(v=>distance(v,identity)<1e-6))return;
@@ -293,6 +382,8 @@ await withSkateRuntime(async ({player:p,scene,Level,server,THREE})=>{
     clip=withCharacterElasticity(clip,rig);clips.push(clip);
     console.log(`${entry.number} ${entry.name}: ${clip.tracks.length} tracks`);
   }
+  const rank=new Map(SKATE_REVIEW_ENTRIES.map((entry,i)=>[entry.clipId,i]));
+  clips.sort((a,b)=>rank.get(a.id)-rank.get(b.id));
   presentation.dispose();assets.ink.dispose();runtime.dispose();
   level.dispose();
   lipLevel.dispose();wallLevel.dispose();

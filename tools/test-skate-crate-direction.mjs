@@ -28,8 +28,7 @@ const components = [
 const levelEntry = { id: 'skate-crate-contact', name: 'Skate crate contact',
   data: { v: 1, name: 'Skate crate contact', spawn: [0, .02, 4], killY: -12, components } };
 
-await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
-  const forward = new THREE.Vector3(0, 0, -1);
+await withSkateRuntime(async ({ THREE, player, level, step, CONST, TUNING, server }) => {
   const impacts = [];
   const bails = [];
   const bail = player.bail.bind(player);
@@ -52,15 +51,20 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     level.reset(true);
     level.update(CONST.fixedStep);
     const start = new THREE.Vector3(x, y, z);
+    const forward = new THREE.Vector3(0, 0, z < 0 ? 1 : -1);
     player.respawn(level, true, true, { position: start, heading: forward });
     player.pos.copy(start);
     player.prevPos.copy(start);
     player.axisF.copy(forward);
-    player.axisL.set(-1, 0, 0);
+    player.axisL.set(forward.z, 0, 0);
     player.freeSkate = board;
     player.grounded = true;
     player.state = 'ride';
     player.speed = speed;
+    if (!board) {
+      player.walkVelocity.copy(forward).multiplyScalar(speed);
+      player.walkRamp = player.walkRampForSpeed(speed);
+    }
     player.vVel = 0;
     player.invulnTimer = 0;
   }
@@ -92,7 +96,9 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     assert.equal(crateAt(x).alive, false, `slow side contact failed on ${kind}`);
     assertFullSmash(crateAt(x));
   }
-  for (const [speed, breaks] of [[3, false], [9, false], [12, false], [16, true]]) {
+  assert.equal(TUNING.smashSpeed, 8.5);
+  assert.equal(TUNING.tntSmashSpeed, 12.5);
+  for (const [speed, breaks] of [[4, false], [8, false], [9, true], [10.5, true], [12, true], [16, true]]) {
     approach(0, speed);
     assert.equal(ride({}, 12), false, `wood tripped a coasting rider at ${speed}`);
     assert.equal(!crateAt(0).alive, breaks, `coasting smash at ${speed}`);
@@ -101,16 +107,16 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     assert.equal(player.crateMotion?.kind, breaks ? 'smash' : 'bump');
   }
   for (const [x, z, dx, dz] of [[-.95, 2.6, .37, -.92], [.95, 2.6, -.37, -.92], [0, -2.6, 0, 1]]) {
-    approach(x, 9, { z });
+    approach(x, 7, { z });
     player.axisF.set(dx, 0, dz).normalize();
     player.axisL.set(player.axisF.z, 0, -player.axisF.x);
     assert.equal(ride({}, 17), false);
     assert.ok(crateAt(0).alive && player.crateMotion?.kind === 'bump');
-    assert.ok(player.axisF.z * player.speed * z > 0 && player.speed < 9, 'the board must turn away from either face');
+    assert.ok(player.axisF.z * player.speed * z > 0 && player.speed < 7, 'the board must turn away from either face');
     if (dx) assert.ok(player.axisF.x * dx > 0, 'a glancing rebound reversed its along-face motion');
   }
   for (const x of [8, 16, 24, 72]) {
-    approach(x, 9, { z: 2.4 });
+    approach(x, 7, { z: 2.4 });
     assert.equal(ride({}, 16), false, 'coasting rider tripped over wood or checkpoint');
     assert.ok(player.axisF.z * player.speed > 0 && player.crateMotion?.kind === 'bump');
     assert.equal(player.cratesBroken, 0);
@@ -123,6 +129,12 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   ride({ moveY: 1 }, 50);
   assert.ok(player.pos.z < 2 && player.pos.z > 0, 'walker did not reach the crate face');
   assert.ok(crateAt(0).alive, 'a walking contact smashed wood');
+  for (const x of [0, 72]) {
+    approach(x, 9, { board: false, z: 3 });
+    ride({ moveY: 1 }, 24);
+    assert.ok(player.pos.z < 1.2 && player.pos.z > 0 && !player.freeSkate, 'runner missed the low box');
+    assert.equal(player.cratesBroken, 0, 'on-foot run speed counted as a board smash');
+  }
 
   const arrow = crateAt(kinds.indexOf('bouncy') * 8);
   approach(arrow.mesh.position.x, 3, { z: 0, y: arrow.box.max.y + .25 });
@@ -181,28 +193,51 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     assert.equal(jumpInto(x, 8).stepped, false);
     assert.deepEqual(bails, ['wall'], 'jumping into a tall stack missed the wall bail');
   }
-  for (const x of [96, 104]) {
-    for (const board of [true, false]) {
-      approach(x, 16, { board, z: 4 });
-      for (let i = 0; i < 65 && !player.isBailing; i++) step(makeInput({ moveY: 1 }));
-      assert.deepEqual(bails, ['wall'], 'side-on head strike missed the raised crate');
-      assert.ok(player.isBailing && player.ragActive && crateAt(x).alive, `missing ragdoll at x=${x}, board=${board}`);
+  for (const dir of [1, -1]) {
+    for (const x of [96, 144]) {
+      const target = x === 96 ? crateAt(x) : level.checkpoints[1];
+      for (const [speed, moveY] of [[4, 0], [4, dir], [10.5, 0], [14, 0]]) {
+        const breaks = speed > 4 || moveY !== 0;
+        approach(x, speed, { z: dir * (speed === 4 ? 1.7 : 3) });
+        assert.equal(ride({ moveY }, 20), false, 'raised wood tripped a rider');
+        assert.ok(player.freeSkate && !bails.length);
+        assert.equal(player.crateMotion?.kind, breaks ? 'smash' : 'bump');
+        assert.equal(player.cratesBroken, breaks ? 1 : 0);
+        if (breaks) assertFullSmash(target);
+        else assert.ok(dir * player.axisF.z * player.speed > 0, 'slow coast did not rebound from raised wood');
+      }
+    }
+    for (const [x, board] of [[96, false], [104, false], [104, true], [144, false]]) {
+      const target = x === 144 ? level.checkpoints[1] : crateAt(x);
+      const box = target.box;
+      approach(x, board ? 14 : 9, { board, z: dir * 4 });
+      for (let i = 0; i < 36 && !player.isBailing; i++) step(makeInput({ moveY: board ? 0 : dir }));
+      assert.deepEqual(bails, ['wall'], 'side-on head strike missed the raised box');
+      assert.ok(player.isBailing && player.ragActive, `missing ragdoll at x=${x}, board=${board}`);
+      assert.equal(player.crateBailContact.kind, board ? 'wall' : 'head');
       // The empty corner of a rotated bounding box used to trigger the
       // fall with a visible gap of a fifth of a metre to the forehead.
-      const gap = player.interactionMeasure.minimumPlaneDistance(player.headM, new THREE.Vector3(0, 0, 1), crateAt(x).box.max);
+      const face = dir > 0 ? box.max : box.min;
+      const gap = player.interactionMeasure.minimumPlaneDistance(player.headM, new THREE.Vector3(0, 0, dir), face);
       assert.ok(gap >= -1e-5 && gap < .045, `skull missed the struck face by ${gap} m`);
       for (let i = 0; i < 24; i++) {
-        const skull = player.characterHeadBounds, box = crateAt(x).box;
+        const skull = player.characterHeadBounds;
         if (skull.max.y > box.min.y && skull.min.y < box.max.y)
-          assert.ok(skull.min.z >= box.max.z - 1e-5, 'skull entered the box during the ragdoll');
+          assert.ok(dir > 0 ? skull.min.z >= face.z - 1e-5 : skull.max.z <= face.z + 1e-5,
+            'skull entered the box during the ragdoll');
         step(makeInput());
       }
-      assert.ok(crateAt(x).alive && bails.length === 1, 'head strike later broke the box or triggered twice');
+      assert.ok(x === 144 ? !target.active : target.alive, 'head strike later broke the box');
+      assert.equal(player.cratesBroken, 0);
+      assert.equal(bails.length, 1, 'head strike triggered twice');
     }
-    jumpInto(x, 8);
-    assert.deepEqual(bails, ['wall'], 'rising beside the crate counted as a headbutt');
-    assert.ok(crateAt(x).alive);
   }
+  jumpInto(104, 8);
+  assert.deepEqual(bails, ['wall'], 'rising beside steel counted as a headbutt');
+  assert.ok(crateAt(104).alive);
+  jumpInto(96, 8);
+  assert.deepEqual(bails, [], 'rising beside raised wood caused a mounted bail');
+  assertFullSmash(crateAt(96));
   approach(128, 16, { z: 4 });
   ride({}, 18);
   assert.equal(player.cratesBroken, 3, 'wood stack did not break as one side contact');
@@ -210,16 +245,12 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   approach(136, 16, { z: 4 });
   ride({}, 26);
   assert.ok(crateAt(136).alive && !bails.length && player.pos.z < -1, 'clear overhead box blocked travel');
-  approach(144, 16, { z: 4 });
-  ride({}, 20);
-  assert.deepEqual(bails, ['wall'], 'head strike on a raised checkpoint missed the ragdoll');
-  assert.equal(player.cratesBroken, 0, 'head strike banked a raised checkpoint');
   approach(96 - 4, 16, { z: 0 });
   player.axisF.set(1, 0, 0);
   player.axisL.set(0, 0, -1);
   ride({}, 20);
-  assert.deepEqual(bails, ['wall'], 'head strike along X missed the ragdoll');
-  assert.ok(crateAt(96).alive);
+  assert.deepEqual(bails, [], 'riding along X into raised wood caused a bail');
+  assertFullSmash(crateAt(96));
   approach(96 - 4, 16, { z: 0 });
   player.axisF.set(1, 0, 0);
   player.axisL.set(0, 0, -1);
@@ -246,6 +277,12 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
   approach(tntX, 6);
   ride({ moveX: .01 });
   assert.ok(crateAt(tntX).alive && crateAt(tntX).fuse !== undefined, 'slow TNT bump must light its fuse');
+  approach(tntX, 10.5);
+  ride({}, 12);
+  assert.ok(crateAt(tntX).alive && crateAt(tntX).fuse !== undefined, 'wood smash speed detonated TNT');
+  approach(tntX, 14);
+  ride({}, 12);
+  assert.ok(!crateAt(tntX).alive, 'fast board hit failed to detonate TNT');
   const nitroX = kinds.indexOf('nitro') * 8;
   approach(nitroX, 3);
   ride({ moveX: .01 });
@@ -274,5 +311,18 @@ await withSkateRuntime(async ({ THREE, player, level, step, CONST }) => {
     assertFullSmash(crateAt(x));
     assert.equal(player.state, 'grind', 'grinder lost the rail');
   }
+
+  document.body.dataset ??= {};
+  const { UI } = await server.ssrLoadModule('/src/ui.ts');
+  for (const [__v, defaults, tuning, expected] of [
+    [32, { smashSpeed: 12.5 }, { smashSpeed: 12.5 }, [8.5, 12.5]],
+    [32, { smashSpeed: 12.5 }, { smashSpeed: 11 }, [11, 11]],
+    [33, TUNING, { smashSpeed: 12.5, tntSmashSpeed: 13.5 }, [12.5, 13.5]],
+  ]) {
+    localStorage.setItem('solProtoTuning', JSON.stringify({ __v, defaults, tuning }));
+    const saved = UI.prototype.readSaved.call({ defaults: TUNING });
+    assert.deepEqual([saved.smashSpeed, saved.tntSmashSpeed], expected, 'saved smash speeds');
+  }
+  localStorage.removeItem('solProtoTuning');
 }, { levelEntry });
 console.log('Passed wood rebounds, head strikes, metal steps and bails, typed launches, checkpoints and grinds.');

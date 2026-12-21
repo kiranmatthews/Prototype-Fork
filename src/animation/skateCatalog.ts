@@ -3,7 +3,7 @@ import { SPECIAL_TRICKS } from '../specialTricks';
 import type { AnimationClip, AnimationSuiteDocument, RigDefinition } from './types';
 import { gunzipSync } from 'three/examples/jsm/libs/fflate.module.js';
 
-export const SKATE_REVIEW_REVISION = 33;
+export const SKATE_REVIEW_REVISION = 34;
 export interface SkateReviewEntry {
   id: string;
   clipId: string;
@@ -20,7 +20,7 @@ export const SKATE_REVIEW_ENTRIES: readonly SkateReviewEntry[] = [
   ...Object.entries(GRIND_TRICKS).map(([id,t]) => ({ id: `grind:${id}`, name: t.label, category: 'Grinds' as const, duration: 4.2 })),
   ...Object.entries(LIP_CONTACTS).map(([id,t]) => ({ id: `lip:${id}`, name: t.label, category: 'Lip stalls' as const, duration: 3.2 })),
   ...SPECIAL_TRICKS.map(t => ({ id: `special:${t.id}`, name: t.label, category: 'Specials' as const, duration: 3.2 })),
-  { id: 'basic:Skate mount', name: 'Skate mount', category: 'Basics' as const, duration: 3.2 },
+  { id: 'basic:Skate mount', name: 'Skate mount', category: 'Basics' as const, duration: 5 },
 ].map((entry, i) => ({ ...entry, number: `S${String(i + 1).padStart(2, '0')}`,
   clipId: `player.skate-study.${entry.id.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` }));
 
@@ -35,6 +35,10 @@ export interface SkateReviewCatalog {
 /** Visibility is part of the capture, including the board appearing on mount. */
 export function skateBoardVisibleAt(clip: AnimationClip, time: number): boolean {
   const events = clip.metadata?.boardVisibility;
+  // Ink drawings and board keys share a six-decimal capture clock. A 60 Hz
+  // seek to the reveal tick must not miss an event rounded up by a fraction
+  // of a microsecond and show the deck one drawing late.
+  if (Array.isArray(clip.metadata?.boardInk)) time += 1e-6;
   let visible = true;
   if (Array.isArray(events)) for (const event of events) {
     if (Array.isArray(event) && typeof event[0] === 'number' && event[0] <= time && typeof event[1] === 'boolean') visible = event[1];

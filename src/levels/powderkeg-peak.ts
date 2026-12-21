@@ -363,7 +363,7 @@ const railPosts: { path: Path; s0: number; s1: number; lat: number; lift: number
 const runNitro = (path: Path, s: number, side: -1 | 1, nm: string) => { for (const lat of [4.5, 5.46]) { const q = on(path, s, side * lat); crate(q[0], q[1], q[2], 'nitro', nm); } };
 
 // First Tracks. One decision every second or two at 23 m/s. A slow neutral coast rebounds from wood
-// and checkpoints. Steering or coasting at 12.5 m/s breaks through. Each checkpoint closes its group
+// and checkpoints. Steering or coasting at 8.5 m/s breaks through. Each checkpoint closes its group
 // so a rider who restarts there has clear snow in which to get going again.
 runFruit(RUN1, 8, 40, 0, 0, 6);
 runStack(RUN1, 46, 0, ['wood', 'wood'], 'First stack, dead ahead at the foot of the first pitch (teach: a board at speed smashes a whole stack)');

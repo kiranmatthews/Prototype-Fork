@@ -135,17 +135,17 @@ A leaf stands upright at a brink and is spun down across the gap. It is a floor 
 - **It throws what it meets**, standing on it or in the air over it, on foot or on the board, as a
   wipeout: limp, up and back over the hinge, turning head over heels toward the bank, to crash on the bank
   it was spun from 3 m behind the hinge, bounce, lie for a moment and get up. The further out he stood the
-  higher and the longer the throw:
+  higher and longer the throw. In the lab test with the D rider, distances on the bank are measured back from the hinge and times start at launch.
 
   | Stood | Up | Turns in the air | First impact | First bounce | Back in control |
   |---|---|---|---|---|---|
-  | beside the hinge | 2.5 m | 0.9 | 2.97 m behind it, 0.58 s on | 0.7 m | 4.7 m behind it, 1.8 s on |
-  | the middle of this 10 m leaf | 4.7 m | 1.5 | 2.97 m, 0.82 s | 1.5 m | 5.4 m, about 2.9 s |
-  | its far end | 7 m | 2 | 2.92 m, 1.0 s | 2.1 m | 6.4 m, about 3.2 s |
+  | beside the hinge | 2.8 m | 0.93 | 3.03 m, 0.63 s | 0.43 m | 3.53 m, 2.15 s |
+  | middle of the 10 m leaf | 4.8 m | 1.43 | 2.98 m, 0.83 s | 1.46 m | 4.47 m, 2.73 s |
+  | far end | 7.0 m | 1.66 | 2.92 m, 1.00 s | 2.12 m | 5.90 m, 3.27 s |
 
   It costs no life, and he cannot be hurt while he is down. A rider loses his deck, as in any
-  board wipeout, and gets up on foot. A thrown body keeps a third of its run at each impact, so the bounces
-  stay on the bank: give a bank 7 m of floor behind its hinge. The leaf comes up behind the body it threw
+  board wipeout, and gets up on foot. The first landing gets the full bounce. Each impact leaves the
+  body with a third of its speed along the bank. Give the bank 7 m of floor behind the hinge. The leaf comes up behind the body it threw
   and does not stand upright, a wall again, until he is clear of it.
 - **Late for it**, a body that reaches the hinge while the leaf is on its way up is stopped there: the
   hinge is shut again the moment it is let go.
@@ -337,9 +337,8 @@ Rules that were not written down before this course was built, each measured her
 - **An arrow stands against its wall.** A jump at the wall comes down on it and the bounce goes up the
   face.
 - **A log is an obstacle only:** it has no top to stand on.
-- **A checkpoint on a board line.** At a 12 m/s cruise, hold a direction to bank the checkpoint.
-  Coasting with a neutral stick rebounds at that speed and banks it from 12.5 m/s. Spinning or
-  stomping also works.
+- **Board checkpoints** bank under steering or a neutral coast from 8.5 m/s, including the
+  normal 12 m/s cruise. A slower coast rebounds. A spin or stomp also works.
 - **In a board's air the stick left or right spins him.** A flip is thrown with the stick at rest or
   pressed for the flip alone; a direction held on into the landing is a landing half turned.
 - **A stone needs flat ground under all of its run**: the slab the crossing stone rolls on is 24 m deep.

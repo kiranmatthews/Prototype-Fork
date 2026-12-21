@@ -50,3 +50,9 @@ export function legacySideSpinReplay(): boolean { return legacySideSpin; }
 let legacyBoardClimb = false;
 export function setLegacyBoardClimbReplay(value: boolean): void { legacyBoardClimb = value; }
 export function legacyBoardClimbReplay(): boolean { return legacyBoardClimb; }
+
+// The tick of the next input after a crate, climb or pit is part of a
+// recording. Keep the earlier interaction clocks for existing takes.
+let legacyContact = false;
+export function setLegacyContactReplay(value: boolean): void { legacyContact = value; }
+export function legacyContactReplay(): boolean { return legacyContact || legacySkateMotion; }

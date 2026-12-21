@@ -16,7 +16,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   const L = await server.ssrLoadModule('/src/level.ts');
   const lab = await server.ssrLoadModule('/src/levels/side-platform-lab.ts');
   const a = await server.ssrLoadModule('/src/animation/index.ts');
-  const { buildStickyWalkClip, STICKY_WALK_CLIP_ID: STICKY, STICKY_WALK_PLANTED,
+  const { buildStickyWalkClip, buildStickyEnterClip, buildStickyExitClip, STICKY_WALK_CLIP_ID: STICKY, STICKY_WALK_PLANTED,
     STICKY_ENTER_CLIP_ID: ENTER, STICKY_EXIT_CLIP_ID: EXIT } = await server.ssrLoadModule('/src/animation/stickyWalk.ts');
   const { buildLegacyStickyWalkClip } = await server.ssrLoadModule('/src/animation/stickyWalkLegacy.ts');
   const { withCharacterElasticity } = await server.ssrLoadModule('/src/animation/elasticity.ts');
@@ -55,13 +55,31 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   assert.ok(atJoin < busiest * 0.5, `the join is no rougher than the rest of the cycle (${atJoin.toFixed(2)} rad/s from one sample to the next, against ${median.toFixed(2)} typically and ${busiest.toFixed(2)} at the busiest)`);
   console.log(`  the loop: every track ends where it began; the join ${atJoin.toFixed(2)} (typically ${median.toFixed(2)}, at the busiest ${busiest.toFixed(2)})`);
 
+  // The entry ends mid-swing. Matching the pose alone can hide a one-frame
+  // stop, especially on the free arm. Compare velocities on either side too.
+  const entry = buildStickyEnterClip(rig.id, torso), exit = buildStickyExitClip(rig.id, torso);
+  const before = sampleClip(entry, entry.duration - 1 / 120), end = sampleClip(entry, entry.duration);
+  const start = pose(0), after = pose(1 / 120);
+  for (const [joint, { quaternion: q }] of Object.entries(start.joints)) {
+    if (!q) continue;
+    assert.ok(turnApart(end.joints[joint].quaternion, q) < 1e-6, `${joint} joins the walk in pose`);
+    const change = turnApart(before.joints[joint].quaternion, q) - turnApart(q, after.joints[joint].quaternion);
+    assert.ok(Math.abs(change) * 120 < 2.3, `${joint} changes speed abruptly into the walk`);
+  }
+  for (const take of [entry, exit]) {
+    const torsoKeys = take.tracks.find(t => t.target === 'deform.torso.length').keys.map(k => k.value);
+    assert.ok(Math.min(...torsoKeys) < .86 && Math.max(...torsoKeys) > 1.08, `${take.id} carries the squash and rebound`);
+  }
+
   // ---- in the game --------------------------------------------------------------------------------------
   stock.dispose();
   const level = new L.Level(scene, L.findLevel('side-platform-lab'));
   scene.updateMatrixWorld(true);
   p.competitionMode = false; p.endlessDeaths = true;
   const S = lab.STATIONS.find(s => s.id === 'sticky'), G = S.marks;
-  const tick = input => { p.step(DT, input, level); level.update(DT); p.flushLevelCrateRewards(level); p.commitRenderStep(level); };
+  const tick = (input, rider = p) => {
+    rider.step(DT, input, level); level.update(DT); rider.flushLevelCrateRewards(level); rider.commitRenderStep(level);
+  };
   level.reset(true); level.time = 0;
   p.respawn(level, true, false, { position: new THREE.Vector3(G.from + 0.6, S.top + 0.15, 0), heading: new THREE.Vector3(1, 0, 0) });
   for (let i = 0; i < 20; i++) tick(makeInput());
@@ -114,31 +132,54 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
 
   // Cross the actual lab seam with each shoe leading. Inspect what is drawn,
   // including the step immediately before and after each one-shot.
-  const runtime = p.animationRuntime;
-  const cross = (entering, direction, runup, interrupt = false) => {
+  const { Player } = await server.ssrLoadModule('/src/player.ts');
+  const { createCharacterAnimationRuntime } = await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
+  const native = new Player(scene);
+  native.rawInput = makeInput();
+  native.endlessDeaths = true;
+  const nativeRuntime = createCharacterAnimationRuntime(native, a.createPlayerStarterAnimationSuite(rig));
+  const cross = (rider, entering, direction, runup, interrupt = '') => {
+    const runtime = rider === p ? p.animationRuntime : nativeRuntime;
+    const socket = id => rider.animationRig.root.getObjectByName(id);
+    const head = socket('head');
+    const shoes = ['left', 'right'].map(side => [socket('socket-foot-' + side), socket('socket-heel-' + side)]);
     const edge = entering === (direction > 0) ? G.from : G.to;
-    const label = `${entering ? 'enter' : 'exit'} ${direction}, run-up ${runup}`;
+    const label = `${rider === p ? 'D' : 'native'} ${entering ? 'enter' : 'exit'} ${direction}, run-up ${runup}`;
     level.reset(true); level.time = 0;
-    p.respawn(level, true, false, { position: new THREE.Vector3(edge - direction * runup, S.top + .15, 0),
+    rider.respawn(level, true, false, { position: new THREE.Vector3(edge - direction * runup, S.top + .15, 0),
       heading: new THREE.Vector3(direction, 0, 0) });
     runtime.restart();
-    for (let i = 0; i < 20; i++) tick(makeInput());
+    for (let i = 0; i < 20; i++) tick(makeInput(), rider);
     const out = [];
     let seam = -1;
-    const point = node => node.getWorldPosition(new THREE.Vector3()).sub(p.pos);
-    for (let i = 0; i < 160 && (seam < 0 || i <= seam + 35); i++) {
-      const jump = interrupt && seam >= 0 ? i - seam : -1;
-      tick(makeInput({ moveX: direction, jumpPressed: jump === 3, jumpHeld: jump >= 3 && jump < 8, jumpReleased: jump === 8 }));
-      if (seam < 0 && !!p.groundHit?.sticky === entering) seam = i;
+    const world = node => node.getWorldPosition(new THREE.Vector3());
+    const point = node => world(node).sub(rider.pos);
+    for (let i = 0; i < 160 && (seam < 0 || i <= seam + 40); i++) {
+      const age = seam >= 0 ? i - seam : -1;
+      const jump = interrupt === 'jump' ? age : -1;
+      const moveX = age >= 5 && interrupt === 'reverse' ? -direction : age >= 5 && interrupt === 'stop' ? 0 : direction;
+      tick(makeInput({ moveX, jumpPressed: jump === 3, jumpHeld: jump >= 3 && jump < 8, jumpReleased: jump === 8 }), rider);
+      if (seam < 0 && !!rider.groundHit?.sticky === entering) seam = i;
       if (jump === 8) {
-        assert.ok(!p.grounded && p.vVel > 0 && p.stickySoleFit === null, `${label}: jump release was delayed`);
+        assert.ok(!rider.grounded && rider.vVel > 0 && rider.stickySoleFit === null, `${label}: jump release was delayed`);
         assert.ok(![ENTER, EXIT].includes(runtime.activeClipId), `${label}: one-shot held the jump`);
+        assert.ok(point(head).distanceTo(out.at(-1).head) < .10, `${label}: floor fit popped off on the jump`);
         return;
       }
-      const feet = ['left', 'right'].map(side => point(sockets['socket-foot-' + side]));
+      if (interrupt === 'reverse' && age >= 5 && !!rider.groundHit?.sticky !== entering) {
+        assert.equal(runtime.activeClipId, entering ? EXIT : ENTER, `${label}: wrong clip on reversal`);
+        return;
+      }
+      const feet = shoes.map(([ball]) => point(ball));
       out.push({ clip: runtime.activeClipId, time: runtime.diagnostics.timelineTime,
-        head: point(joints.head), feet, lead: Math.sign((feet[0].x - feet[1].x) * direction),
-        sole: Math.min(...Object.values(sockets).map(socket => point(socket).y)) });
+        head: point(head), feet, lead: Math.sign((feet[0].x - feet[1].x) * direction),
+        marks: shoes.map(pair => pair.map(world)), sole: Math.min(...shoes.flat().map(socket => point(socket).y)) });
+    }
+    if (interrupt === 'stop') {
+      assert.equal(out.at(-1).clip, 'player.idle', `${label}: stop never settled`);
+      for (let i = seam + 23; i < out.length; i++)
+        assert.ok(out[i].head.distanceTo(out[i - 1].head) < .10, `${label}: floor fit snapped on the stop`);
+      return;
     }
     assert.ok(!interrupt && seam > 0, `${label}: missed seam`);
     const action = entering ? ENTER : EXIT;
@@ -146,6 +187,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     const finish = out.findIndex((f, i) => i > seam && f.clip !== action);
     assert.ok(finish > seam + 20, `${label}: cut the transition short`);
     assert.equal(out[finish].clip, entering ? STICKY : 'player.run', `${label}: missing next stride`);
+    assert.ok(out[seam].feet.some((f, i) => f.distanceTo(out[seam - 1].feet[i]) > .005), `${label}: repeated the boundary pose`);
     assert.equal(out[seam - 1].lead, out[seam + 6].lead, `${label}: swapped feet at the seam`);
     for (let i = seam; i <= finish + 2; i++) {
       const frame = out[i], prev = out[i - 1];
@@ -156,6 +198,13 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     if (entering) {
       assert.ok(out.slice(seam + 8, finish + 2).every(f => f.sole < .025), `${label}: lost the stuck shoe`);
       assert.equal(out[finish].time > D / 2, out[seam - 1].lead < 0, `${label}: wrong walk phase`);
+      const planted = out[seam - 1].lead > 0 ? 0 : 1, first = seam + 9;
+      for (let i = first + 1; i <= finish + 1; i++) {
+        for (const j of [0, 1]) assert.ok(out[first].marks[planted][j].distanceTo(out[i].marks[planted][j]) < .01,
+          `${label}: planted sole drifted through the catch`);
+        assert.ok((out[i].marks[1 - planted][0].x - out[i - 1].marks[1 - planted][0].x) * direction > 0,
+          `${label}: free foot swung backwards mid-step`);
+      }
     } else {
       const strike = out.slice(seam + 10, seam + 17);
       assert.ok(strike.some(f => f.sole < .035), `${label}: missed the first dry footfall`);
@@ -164,13 +213,17 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     }
     return out[seam - 1].lead;
   };
-  for (const entering of [true, false]) {
-    const leads = [cross(entering, 1, entering ? 5 : 1.5), cross(entering, 1, entering ? 3 : 2)];
+  for (const rider of [p, native]) for (const entering of [true, false]) {
+    const other = entering ? rider === p ? 3 : 1 : 2;
+    const leads = [cross(rider, entering, 1, entering ? 5 : 1.5), cross(rider, entering, 1, other)];
     assert.equal(new Set(leads).size, 2, 'both lead shoes were exercised');
-    cross(entering, -1, entering ? 4.4 : 2.3);
-    cross(entering, 1, entering ? 3 : 1.5, true);
+    cross(rider, entering, -1, entering ? 4.4 : 2.3);
+    cross(rider, entering, 1, entering ? 3 : 1.5, 'jump');
+    cross(rider, entering, 1, entering ? 5 : 2.2, 'reverse');
+    cross(rider, entering, 1, entering ? 5 : 2.2, 'stop');
   }
-  console.log('  six crossings in both directions matched the supporting leg, with immediate jump release on both surfaces');
+  nativeRuntime.dispose();
+  console.log('  D and native: both lead shoes in both directions, planted catch, uninterrupted swing, jump, reversal and stop');
 
   // ---- the saved suite --------------------------------------------------------------------------------------
   const suite = a.createPlayerStarterAnimationSuite(rig);
@@ -183,6 +236,18 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   const edited = saved(c => ({ ...c, playbackSpeed: 1.17 })), kept = a.reconcilePlayerStarterAnimationSuite(edited, rig);
   assert.deepEqual(kept.clips.find(c => c.id === STICKY), edited.clips.find(c => c.id === STICKY), 'an edited saved sticky walk is kept');
   assert.deepEqual(a.reconcilePlayerStarterAnimationSuite(upgraded, rig), upgraded, 'reconciling again changes nothing');
+  for (const id of [ENTER, EXIT]) {
+    const take = structuredClone(suite.clips.find(c => c.id === id));
+    take.metadata.starterCatalogVersion = 49;
+    take.name += ' — personal take';
+    take.playbackSpeed = .87;
+    take.tracks.find(t => t.target === 'hips' && t.kind === 'position').keys[3].value[2] += .02;
+    const saved = { ...suite, metadata: { ...suite.metadata, playerStarterCatalogVersion: 50 },
+      clips: suite.clips.filter(c => c.id !== ENTER && c.id !== EXIT).concat(take) };
+    const actual = a.reconcilePlayerStarterAnimationSuite(saved, rig);
+    assert.deepEqual(actual.clips.filter(c => c.id === ENTER || c.id === EXIT), [take],
+      `${id}: preserve custom keys, timing, name and deletion of the other transition`);
+  }
   console.log('  the saved suite: an untouched copy of the first walk is replaced, an edited one kept');
   level.dispose();
 }, { animationScheme: 'D' });

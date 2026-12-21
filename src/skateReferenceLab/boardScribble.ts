@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type {AnimationClip} from '../animation/types';
 import {skateboardSettings} from '../skateboard/settings';
 
 export const SCRIBBLE_FRAMES = 32;
@@ -134,7 +135,8 @@ export class BoardScribbleEffect {
   private readonly uvs = new THREE.BufferAttribute(new Float32Array(24),2);
 
   constructor(texture: THREE.Texture, private readonly root: THREE.Object3D,
-    private readonly board: THREE.Object3D, private readonly clock: BoardScribbleSequence) {
+    private readonly board: THREE.Object3D,
+    private readonly clock: Pick<BoardScribbleSequence,'active'|'serial'|'frozen'|'frame'>) {
     this.texture = texture.clone(); this.texture.needsUpdate = true;
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.repeat.set(1 / 4, 1 / 8);
@@ -263,4 +265,46 @@ export class BoardScribbleEffect {
     this.geometry.setDrawRange(0,count);this.positions.needsUpdate=this.uvs.needsUpdate=true;
   }
   dispose(): void {this.sprite.removeFromParent(); this.geometry.dispose(); this.sprite.material.dispose(); this.texture.dispose();}
+}
+
+/** Scrubbing can start halfway through a reveal or run backwards. Read the
+ * captured drawing directly and attach it to the edited deck in this view. */
+export class BoardScribblePreview {
+  private readonly clock={active:false,serial:0,frozen:false,frame:0};
+  private readonly floor=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  private atlas?:THREE.Texture;
+  private effect?:BoardScribbleEffect;
+  constructor(private readonly scene:THREE.Scene,private readonly root:THREE.Object3D,
+    private readonly board:THREE.Object3D) {}
+
+  seek(clip:AnimationClip|null,time:number):void {
+    const keys=clip?.metadata?.boardInk;
+    let frame=-1;
+    if(Array.isArray(keys)){
+      this.atlas??=new THREE.TextureLoader().load(new URL('./assets/board-scribble.png',import.meta.url).href);
+      for(const key of keys){
+        if(!Array.isArray(key))continue;
+        const [at,ink]=key;
+        if(typeof at!=='number'||!Number.isFinite(at)||typeof ink!=='number'||!Number.isInteger(ink))continue;
+        if(at>time+1e-6)break;
+        frame=ink;
+      }
+    }
+    this.clock.active=Number.isInteger(frame)&&frame>=0&&frame<SCRIBBLE_FRAMES;
+    this.clock.frame=frame;
+  }
+
+  draw(camera:THREE.Camera):void {
+    if(!this.clock.active){if(this.effect)this.effect.sprite.visible=false;return;}
+    if(!this.effect){
+      if(!this.atlas?.image)return;
+      this.effect=new BoardScribbleEffect(this.atlas,this.root,this.board,this.clock);
+      this.scene.add(this.effect.sprite);
+    }
+    this.floor.constant=-this.root.getWorldPosition(new THREE.Vector3()).y;
+    camera.updateWorldMatrix(true,false);
+    this.effect.update(camera,this.floor);
+    this.effect.sprite.updateMatrixWorld(true);
+  }
+  dispose():void {this.effect?.dispose();this.atlas?.dispose();}
 }

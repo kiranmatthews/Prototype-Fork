@@ -344,7 +344,8 @@ try {
   );
 
   const starterClips = createPlayerStarterClips();
-  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 50);
+  assert.equal(PLAYER_STARTER_CATALOG_VERSION, 51);
+  // (51 shortened the pit scramble)
   // (50 added the pit fall one-shot)
   // (46 retimed and reauthored both board climbs)
   // (45 added going up a ledge with the board: the board clamber and the board ledge grab)
@@ -378,6 +379,14 @@ try {
   assert.equal(findClip(withPitFall, 'player.pit-fall').metadata.elasticityProfile, 'pit-fall');
   assert.equal(findClip(withPitFall, 'player.death'), findClip(priorSuite, 'player.death'),
     'adding the pit clip replaced the saved ordinary death');
+  const shortened = findClip(withPitFall, 'player.pit-fall');
+  assert.equal(shortened.duration, 1.13);
+  const at50 = { ...priorSuite, metadata: { ...priorSuite.metadata, playerStarterCatalogVersion: 50 } };
+  assert.ok(!findClip(reconcilePlayerStarterAnimationSuite(at50, binding.definition), shortened.id),
+    'shortening the scramble resurrected a deleted pit fall');
+  const edited = { ...shortened, duration: 1.5, name: 'My pit fall' };
+  assert.equal(findClip(reconcilePlayerStarterAnimationSuite({ ...at50, clips: [...at50.clips, edited] },
+    binding.definition), shortened.id), edited, 'replaced an edited pit fall');
 
   const jump = findClip(parsedSuite, 'player.jump');
   const fall = findClip(parsedSuite, 'player.fall');

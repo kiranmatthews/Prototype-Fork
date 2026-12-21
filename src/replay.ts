@@ -56,7 +56,7 @@ import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } f
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy, type SpinGlidePolicy } from './spinGlidePolicy';
-import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay } from './boardRulesPolicy';
+import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyRopeLeapReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -150,6 +150,8 @@ export interface ReplayFile {
   sideSpinPolicy?: 1;
   /** Extended clamber and ledge catch timing on the board. */
   boardClimbPolicy?: 1;
+  /** Crate outcomes, ladder and pit timing, slope recovery and fakie board ends. */
+  contactMotionPolicy?: 1;
   /** Board double jumps, vert release timing and exits over gaps. */
   boardEjectPolicy?: BoardEjectPolicy;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
@@ -215,6 +217,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.parkStartPolicy !== undefined && value.parkStartPolicy !== 1) return false;
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
+  if (value.contactMotionPolicy !== undefined && value.contactMotionPolicy !== 1) return false;
   if (value.trampolinePolicy !== undefined &&
       (typeof value.trampolinePolicy !== 'number' || !Number.isInteger(value.trampolinePolicy) ||
        value.trampolinePolicy < 1 || value.trampolinePolicy > TRAMPOLINE_POLICY)) return false;
@@ -447,6 +450,7 @@ export class Recorder {
       parkStartPolicy: 1,
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
+      contactMotionPolicy: 1,
       boardEjectPolicy: BOARD_EJECT_POLICY,
       footMovementPolicy: 1,
       footStridePolicy: 1,
@@ -488,6 +492,11 @@ export class Replayer {
     this.nextBail = 0;
     this.savedTuning = { ...(TUNING as unknown as Record<string, number>) };
     const replayTuning = { ...data.tuning };
+    if (!data.contactMotionPolicy) {
+      // TNT used the same slider as wood, including custom slider values.
+      replayTuning.smashSpeed ??= 12.5;
+      replayTuning.tntSmashSpeed = replayTuning.smashSpeed;
+    }
     Object.assign(replayTuning, migrateParkDrive(data.tuning, LEGACY_DRIVE_DEFAULTS));
     this.legacyCameraValues = legacyCameraRigTuning(replayTuning) ? { ...replayTuning } : null;
     const hasDirectCarveGrip =
@@ -513,6 +522,7 @@ export class Replayer {
     setLegacyParkStartReplay(data.parkStartPolicy !== 1);
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
+    setLegacyContactReplay(data.contactMotionPolicy !== 1);
     setBoardEjectReplayPolicy(data.boardEjectPolicy ?? 0);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);
@@ -554,6 +564,7 @@ export class Replayer {
     while (this.nextChange < d.tuningChanges.length && d.tuningChanges[this.nextChange][0] === this.frame) {
       const [, key, v] = d.tuningChanges[this.nextChange++];
       const k = sharedDriveKey(key) ?? key;
+      if (!d.contactMotionPolicy && k === 'smashSpeed') t.tntSmashSpeed = v;
       if (this.legacyCarveGripValues) {
         this.legacyCarveGripValues[k] = v;
         if (
@@ -621,6 +632,7 @@ export class Replayer {
     setLegacyParkStartReplay(false);
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);
+    setLegacyContactReplay(false);
     setBoardEjectReplayPolicy(BOARD_EJECT_POLICY);
     setLegacyFootMovementReplay(false);
     setLinearStrideReplay(false);

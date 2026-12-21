@@ -2,6 +2,8 @@ import './skatePoseGallery.css';
 import * as THREE from 'three';
 import {Player} from './player';
 import {Halfpipe} from './halfpipe';
+import {BoardScribblePreview} from './skateReferenceLab/boardScribble';
+import {DEFAULT_SKATE_STANCE} from './skateMount';
 import {RigBinding, sampleComposedClip, clipTimeAt, createProceduralMotionContext, createLocalDraftStore, createPreferredDraftStore, type AnimationClip} from './animation';
 import {SKATE_REVIEW_ENTRIES, loadSkateReviewCatalog, skateBoardVisibleAt, withSkatePresentationRig, type SkateReviewEntry} from './animation/skateCatalog';
 declare const __BUILD_CHANNEL__: string;
@@ -21,6 +23,20 @@ interface Card { entry:SkateReviewEntry; element:HTMLElement; stage:HTMLElement;
 let playing=true,clock=0,last=0,lastLabels=0,ready=false,dirty=true;
 let usingStudies=false,notice='',noticeUntil=0;
 const cards:Card[]=[];
+interface RideFrame { phase:string; standing:boolean; stance:number; }
+function rideAt(clip:AnimationClip|undefined,time=0):RideFrame|undefined{
+  const trace=clip?.metadata?.transitionEvidence;
+  if(!Array.isArray(trace))return;
+  let pose:RideFrame|undefined;
+  for(const entry of trace){
+    if(!entry||typeof entry!=='object'||Array.isArray(entry))continue;
+    const {time:at,phase,standing,stance}=entry;
+    if(typeof at!=='number'||!Number.isFinite(at))continue;
+    if(at>time+1e-6)break;
+    if(typeof phase==='string'&&typeof standing==='boolean'&&typeof stance==='number')pose={phase,standing,stance};
+  }
+  return pose;
+}
 const duration=(card:Card)=>card.clip?Math.max(.001,(card.clip.range.end-card.clip.range.start)/Math.max(.01,card.clip.playbackSpeed))*(card.clip.loop.mode==='ping-pong'?2:1):card.entry.duration;
 const timeline=(card:Card)=>card.clip?clipTimeAt(card.clip,card.frozen??card.cursor):card.cursor;
 for(const entry of SKATE_REVIEW_ENTRIES){
@@ -33,7 +49,14 @@ for(const entry of SKATE_REVIEW_ENTRIES){
   const copy=el.querySelector<HTMLButtonElement>('.copy-prompt')!;
   copy.onclick=async()=>{
     const time=timeline(card);
-    const text=`Repair ${entry.number} — ${entry.name} (${entry.id}). At ${time.toFixed(2)} s, ${card.view.selectedOptions[0].textContent==='Global view'?view.selectedOptions[0].textContent:card.view.selectedOptions[0].textContent}, right foot forward: [describe what needs repair]. Preserve the intended contact and the shared stretch, compression and rebound.`;
+    const pose=rideAt(card.clip,time);
+    let stance='right foot forward';
+    if(pose){
+      const lead=pose.stance===DEFAULT_SKATE_STANCE?'left':'right';
+      stance=pose.phase==='foot'?'on foot':pose.phase==='dismount'?'stepping off':lead+(pose.standing?' foot on deck':' foot forward');
+    }
+    const angle=(card.view.value?card.view:view).selectedOptions[0].textContent;
+    const text=`Repair ${entry.number} — ${entry.name} (${entry.id}). At ${time.toFixed(2)} s in the ${angle} view (${stance}), [describe what needs repair]. Preserve the intended contact and the shared stretch, compression and rebound.`;
     try { await navigator.clipboard.writeText(text);copy.textContent='Copied — paste and add your notes'; }
     catch { const field=document.createElement('textarea');field.value=text;copy.after(field);field.select();copy.textContent='Select and copy the prompt below'; }
   };
@@ -78,6 +101,7 @@ async function start(){
   const rig=player.enterAnimationPreview();
   const binding=RigBinding.fromDefinition(rig.root,withSkatePresentationRig(RigBinding.fromSculptRuntime(rig.root).definition));
   const board=rig.root.getObjectByName('board')!;board.visible=true;
+  const ink=new BoardScribblePreview(scene,player.group,board);
   const hipsNode=rig.root.getObjectByName('hips')!;
   const pipeFrameNodes=[hipsNode,board,...['chest','socket-head-visual-center','socket-grip-left','socket-grip-right','socket-foot-left','socket-foot-right'].map(name=>rig.root.getObjectByName(name)!)];
   const pipeFrameBounds=new THREE.Box3(),framePoint=new THREE.Vector3();
@@ -129,9 +153,14 @@ async function start(){
         }
         if(card.entry.id==='special:darkslide')target.y+=.15;
         const mode=card.view.value||view.value;
-        const angle=mode==='front'?-2.35:mode==='rear'?.8:mode==='side'?-Math.PI/2:mode==='nose'?Math.PI:clock*.28;
+        // The playable ride leads with the other foot. Front still looks
+        // into his chest, with one bearing through the entire step-on.
+        const sign=rideAt(card.clip)?.stance===DEFAULT_SKATE_STANCE ? -1 : 1;
+        const angle=mode==='front' ? -2.35*sign : mode==='rear' ? .8*sign
+          : mode==='side' ? -Math.PI/2*sign : mode==='nose' ? Math.PI : clock*.28;
         const distance=card.entry.id==='special:darkslide'?8.6:airborne?7.8:6.7;
         camera.position.copy(target).add(new THREE.Vector3(Math.sin(angle)*distance,1.7,Math.cos(angle)*distance));camera.lookAt(target);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();
+        ink.seek(card.clip!,t);ink.draw(camera);
         renderer.setViewport(r.left,height-r.bottom,r.width,r.height);renderer.setScissor(r.left,height-r.bottom,r.width,r.height);renderer.render(scene,camera);
       }
       dirty=false;

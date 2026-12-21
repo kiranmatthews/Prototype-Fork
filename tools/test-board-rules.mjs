@@ -134,7 +134,21 @@ await withSkateRuntime(async ({ scene, level: stock, CONST, TUNING, Level, Playe
   const recorder = new Recorder(), playback = new Replayer();
   recorder.start('board-rules'); recorder.record(makeInput({ moveY: 1 }));
   const take = recorder.export();
-  const { legacyBoardClimbReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+  const { legacyBoardClimbReplay, legacyContactReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+  assert.equal(take.contactMotionPolicy, 1);
+  assert.equal(isReplayFile({ ...take, contactMotionPolicy: 2 }), false);
+  // A player could retune the shared threshold during an old take.
+  const liveSpeeds = [TUNING.smashSpeed, TUNING.tntSmashSpeed];
+  playback.begin({ ...take, contactMotionPolicy: undefined,
+    tuning: { ...take.tuning, smashSpeed: 12.5 }, tuningChanges: [[0, 'smashSpeed', 10]] });
+  try {
+    assert.equal(legacyContactReplay(), true);
+    assert.deepEqual([TUNING.smashSpeed, TUNING.tntSmashSpeed], [12.5, 12.5]);
+    playback.feed(makeInput());
+    assert.deepEqual([TUNING.smashSpeed, TUNING.tntSmashSpeed], [10, 10]);
+  } finally { playback.end(); }
+  assert.equal(legacyContactReplay(), false);
+  assert.deepEqual([TUNING.smashSpeed, TUNING.tntSmashSpeed], liveSpeeds);
   assert.equal(take.boardClimbPolicy, 1);
   assert.equal(isReplayFile({ ...take, boardClimbPolicy: 2 }), false);
   assert.equal(take.sideSpinPolicy, 1);

@@ -517,7 +517,7 @@ pyramid(RISE.x0 + 3.2, RISE.top, 'wood', 'Climb: stack on the step');
 actStone = STONE;
 // The top of the course, and the long way down on the board: a 7 m drop into
 // a flat 28 m long. A stack stands on the riding line (the drop brings more
-// than the 12.5 m/s that smashes it) and the crab from the basin patrols
+// than the 8.5 m/s that smashes it) and the crab from the basin patrols
 // beyond it: the same spin, at twice the speed. A crate waits on the brink.
 export const VALLEY_BRINK = { x0: RISE.x1, x1: RISE.x1 + 10, top: r(RISE.top + STEP) };
 floor(VALLEY_BRINK.x0, VALLEY_BRINK.x1, VALLEY_BRINK.top, 'Valley: the brink');

@@ -123,10 +123,9 @@ marker, count trap, checkpoint group).
 
 Three rules were adopted for the board runs after measurement:
 
-1. A checkpoint is a box, and a board below 12.5 m/s trips on boxes. Level
-   board speed is 12 m/s and a restart on a shallow grade stays near it, so a
-   checkpoint closes its crate group: the stack comes first, then the
-   checkpoint on the same line, then clear snow.
+1. A neutral 12 m/s cruise banks a wooden checkpoint. A slower coast below
+   8.5 m/s rebounds. Each checkpoint closes its crate group so the rider
+   restarts on clear snow beyond the stack.
 2. Every box on a run can be had in one pass. Where two lines split (the ollie
    and the log over the half crevasse) they meet again at one shared stack.
 3. No explosive sits on a forced line. Nitro shapes lanes from the edges.
@@ -157,7 +156,7 @@ column of ice (rock under the powder vault, a trestle under the switch landing).
 
 | Fact | Value |
 | --- | --- |
-| Board speed on the level; smashing speed | 12 m/s; 12.5 m/s (6–12.5 m/s trips over the box) |
+| Level board speed and wood smash threshold | 12 m/s cruise, 8.5 m/s to break wood on a neutral stick |
 | Coasting cap on grades of 4 % or more | 23 m/s |
 | From a standing start, coasting on 2 % | 12.0 m/s after 11 m, 12.8 m/s after 56 m |
 | From a standing start, coasting on 8 % | 12.6 m/s after 10 m, 16.7 after 30 m, 19.1 after 45 m |

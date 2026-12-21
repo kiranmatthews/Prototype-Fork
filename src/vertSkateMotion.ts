@@ -128,6 +128,12 @@ export function spineTransferGrabSeconds(flight:number,taking:boolean):number {
     : Math.min(SPINE_TRANSFER.letGo,.6*SPINE_TRANSFER.releaseShare*flight);
 }
 
+/** A late command still has a whole reach and release, just a shorter
+ * distance to cover with the hips, board and glove. */
+export function spineTransferGrabSize(flight:number):number {
+  return smooth((flight-SPINE_TRANSFER.least)/(SPINE_TRANSFER.full-SPINE_TRANSFER.least));
+}
+
 /** One transfer, `elapsed` seconds into a clock of `duration`, with `flight`
  * seconds from its start to the landing (the clock runs out just before it).
  * The same whether he goes over forwards as well or not: the flip is the
@@ -136,7 +142,7 @@ export function spineTransferGrabSeconds(flight:number,taking:boolean):number {
 export function sampleSpineTransfer(elapsed:number,duration:number,flight=duration):SpineTransferMotion {
   const T=Math.max(.001,duration,flight),t=clamp(elapsed,0,T),left=T-t,p=clamp(t/Math.max(.001,duration));
   // How much of a grab there is the flight for, and when it is let go.
-  const size=smooth((T-SPINE_TRANSFER.least)/(SPINE_TRANSFER.full-SPINE_TRANSFER.least));
+  const size=spineTransferGrabSize(T);
   const before=Math.min(SPINE_TRANSFER.release,SPINE_TRANSFER.releaseShare*T),letGo=spineTransferGrabSeconds(T,false);
   const taken=t>=Math.min(SPINE_TRANSFER.grabAfter,.1*T)&&left>before;
   // Small while it is held, out of it as it is let go, and the legs gone out to the wall from there to the landing.
@@ -154,8 +160,11 @@ export function sampleSpineTransfer(elapsed:number,duration:number,flight=durati
     turn:spineTransferTurn(p),
     head:.19*lead+.20*out,
     arms:[.19*lead+.55*out,.08*lead+.38*out],
-    busy:smooth(gather),
-    hold:smooth(gather/1.1),
+    // A late command can find the board already tucked to a knee.
+    // Bring the springs to rest first, then finish carrying their bank
+    // and arm swing into the new grip as it reaches full extension.
+    busy:smooth(t/Math.min(SPINE_TRANSFER.crouchIn,.42*T)),
+    hold:smooth(t/Math.min(.19,.55*T)),
   };
 }
 
@@ -181,14 +190,22 @@ const up=new THREE.Vector3(0,1,0),identity=new THREE.Quaternion();
 const fromTurn=new THREE.Quaternion(),toTurn=new THREE.Quaternion();
 
 // ------------------------------------------------------------ the vert air --
-// A vert air with nothing asked of it is not a held pose. The deck is thrown
-// up the wall and the rider goes with it by his feet: on the way up his chest,
-// head and arms hang back down the wall; at the top everything comes level,
-// floats, and he folds over the board and finds the lip; on the way down they
-// trail up the wall while his legs reach for it, and with the wall coming he
-// stops trailing and gets ready for it. Every part follows on its own spring,
-// the loose ones (the arms) swinging past and coming back, so nothing arrives
-// together and a knock (a box headed, a lip clipped) goes through him.
+// The wheels carry the feet out over the coping. The high knee folds first,
+// the back leg draws the deck in under him, then both legs reach back for
+// the wall. Each segment keeps some of the previous beat's momentum.
+
+/** On a straight fakie return he looks back across his chest, even though
+ * the lead foot is still high. A turn already carrying the board round
+ * needs just a little lead in its own direction. These are targets for the
+ * existing shoulder and eye filters, shared through touchdown. */
+export function vertSightLine(vertical:number,launch:number,uphill:number,turnLead:number,release=0) {
+  const u=vertical/Math.max(6,launch,vertical);
+  const reverse=smooth((uphill-.25)/.65)*(1-smooth(Math.abs(turnLead)/.55))*(1-smooth(release/.20));
+  return {
+    eyes:1-2*reverse*smooth((.82-u)/.76),
+    shoulders:1-2*reverse*smooth((.63-u)/.88),
+  };
+}
 
 export interface VertAirInput {
   /** In a vert air on the board, with no trick, grab or bail owning the body. */
@@ -244,6 +261,8 @@ export interface VertAirPose {
   boardPitch:number;
   boardRoll:number;
   boardYaw:number;
+  /** Metres the skater draws the deck up toward his hips during the fold. */
+  lift:number;
   /** 0..1 how hard the arms are being thrown about: it lengthens them. */
   fling:number;
 }
@@ -268,7 +287,8 @@ const follow=(spring:readonly [number,number])=>new Follow(spring[0],spring[1]);
 const AIR_SPRINGS = {
   lean:[7.2,.50],bow:[8.4,.46],twist:[6.2,.58],crouch:[6.8,.62],head:[11,.70],look:[8,.68],
   trail:[[8.6,.36],[7.2,.32]],spread:[[9.0,.45],[7.8,.40]],swing:[[8.0,.42],[6.8,.38]],elbow:[[11,.50],[9.5,.46]],
-  knee:[10,.56],hipAlong:[8,.60],hipAcross:[6,.65],boardPitch:[8.5,.48],boardRoll:[7.4,.46],boardYaw:[6.6,.52],
+  knee:[10,.64],hipAlong:[8,.60],hipAcross:[8,.72],boardPitch:[11,.72],boardRoll:[9,.72],boardYaw:[9,.72],
+  lift:[10,.76],
   work:[9,.9],
 } as const;
 /** How much of each: radians, except the hips in metres. */
@@ -278,22 +298,22 @@ export const VERT_AIR = {
   /** The shoulders open the way he is going. */
   twist:.15,
   /** At the top he folds over the board and tucks his knees; coming down he reaches. */
-  crouch:.50,tuck:.91,reach:.18,
+  crouch:.50,tuck:.84,reach:.10,lift:.24,
   /** The head looks up the wall while it climbs, and has found the lip before the top. */
-  look:[.14,.45],level:.80,
+  look:[.14,.30],level:.76,
   /** The arms hang back from the motion (on the way up, on the way down; the
    * arm up the wall, then the other), stand off the body as it floats, and bend. */
-  trail:[[1.05,.72],[.70,1.15]],spread:[.16,.60,.10],swing:[.22,-.18],carry:.25,elbow:[-.10,.45,.60],whip:.05,wrist:.08,
+  trail:[[1.25,.88],[.70,1.15]],spread:[.16,.67,.10],swing:[.34,-.43],carry:.25,elbow:[.04,.56,.60],whip:.05,wrist:.08,
   /** They never stop working for balance: [always, more as he floats, more as he falls], and how much of it is fore and aft. */
-  balance:[.08,.16,.10],fore:.9,
+  balance:[.06,.07,.08],fore:.9,
   /** The wall is coming: from [this much of the lip's speed, over this much more]
    * the arms come back down off the trail and forward of him, the elbows fold
    * [radians, radians], and the trunk squares up to the wall by this share. */
   brace:[.5,.5,.30,.25,.5],
   /** The hips lag the deck along the wall, and sit toward the chest at the top. */
-  hips:[.07,.06,-.055],
-  /** The deck is not on rails. */
-  board:[.10,.07,.12],
+  hips:[.07,.06,-.071],
+  /** Pull the upper end in first, then lay the board across the lip. */
+  board:[.33,.46,.11],
   /** The slow drift under all of it: [share, beats per second, beats per second].
    * The arms and the deck work about twice as fast as the trunk. */
   drift:[1,.83,1.37],quick:1.9,
@@ -315,29 +335,35 @@ export class VertAirMotion {
   private readonly boardPitch=new Follow(...AIR_SPRINGS.boardPitch);
   private readonly boardRoll=new Follow(...AIR_SPRINGS.boardRoll);
   private readonly boardYaw=new Follow(...AIR_SPRINGS.boardYaw);
+  private readonly lift=new Follow(...AIR_SPRINGS.lift);
   private readonly arm=[0,1].map(i=>({trail:follow(AIR_SPRINGS.trail[i]),spread:follow(AIR_SPRINGS.spread[i]),
     swing:follow(AIR_SPRINGS.swing[i]),elbow:follow(AIR_SPRINGS.elbow[i])}));
   /** How hard the arms are working for balance: eased, so it is never switched. */
   private readonly work=follow(AIR_SPRINGS.work);
   private all():Follow[] {
     return [this.lean,this.bow,this.twist,this.crouch,this.head,this.look,this.knee,this.hipAlong,this.hipAcross,
-      this.boardPitch,this.boardRoll,this.boardYaw,this.work,...this.arm.flatMap(a=>[a.trail,a.spread,a.swing,a.elbow])];
+      this.boardPitch,this.boardRoll,this.boardYaw,this.lift,this.work,...this.arm.flatMap(a=>[a.trail,a.spread,a.swing,a.elbow])];
   }
   reset():void {this.weight=0;this.wasActive=false;for(const follow of this.all())follow.reset();}
 
   step(dt:number,p:VertAirInput):VertAirPose|null {
     if(p.reset){this.reset();return null;}
-    const t=clamp(Number.isFinite(dt)?dt:0,0,.1);
+    const dtSeconds=clamp(Number.isFinite(dt)?dt:0,0,.1);
     if(p.active&&!this.wasActive)this.variant=p.variant;
     this.wasActive=p.active;
-    this.weight+=((p.active?1:0)-this.weight)*(1-Math.exp(-(p.active?9:7)*t));
+    this.weight+=((p.active?1:0)-this.weight)*(1-Math.exp(-(p.active?9:7)*dtSeconds));
     // (on the first frame of an air its launch speed has not been written down yet)
     const launch=Math.max(6,Math.abs(p.launchVelocity),p.verticalVelocity);
+    // The time available for the leg draw and arm swing varies with the
+    // height of the air. Keep the loose follow-through on big launches,
+    // and let a small air pass through its fold before it lands.
+    const t=dtSeconds*(p.active?clamp(17/launch,.74,1.8):1);
     // +1 leaving the lip, 0 at the top, -1 coming back onto it.
     const u=p.active?clamp(p.verticalVelocity/launch,-1.25,1.25):0;
     const rise=Math.max(0,u),fall=Math.max(0,-u);
-    const float=p.active?Math.exp(-(u/.45)*(u/.45)):0;
-    const own=p.active?1-clamp(p.busy):0;
+    const float=p.active?Math.exp(-(u/.48)*(u/.48)):0;
+    // A low skim has little room to bring the trucks clear and back.
+    const own=p.active?(1-clamp(p.busy))*smooth((launch-4)/6):0;
     const v=(salt:number)=>scatter(this.variant,salt);
     // Two slow beats that never line up, starting somewhere else in every air.
     const [share,beat,offbeat]=VERT_AIR.drift;
@@ -347,24 +373,28 @@ export class VertAirMotion {
     const drag=Math.pow(rise,1.5);
     // Start folding as the trailing truck clears the lip. The springs
     // take time to follow, so lead the apex and ease out towards the wall.
-    const gather=Math.exp(-((u-.15)**2)/(.52**2));
+    const gather=Math.exp(-((u-.22)**2)/(.55**2));
+    const draw=smooth((1-u)/.54)*(1-smooth((.12-u)/.72));
+    const pull=smooth((1-u)/.26)*(1-smooth((.72-u)/.48));
+    const crest=smooth((.72-u)/.54)*(1-smooth((.05-u)/.65));
     // Coming back to the wall he stops trailing and gets ready for it.
     const brace=smooth((fall-A.brace[0])/A.brace[1]),trailing=fall*(1-A.brace[4]*brace);
-    const lean=this.lean.step(own*(-A.lean[0]*drag+A.lean[1]*trailing+.05*float*drift(21)),t);
-    const bow=this.bow.step(own*(-A.bow[0]*drag+A.bow[1]*trailing+.05*float*v(11)),t);
+    const lean=this.lean.step(own*(-A.lean[0]*drag+A.lean[1]*trailing+crest*(.21+.035*drift(21))),t);
+    const bow=this.bow.step(own*(-A.bow[0]*drag+A.bow[1]*trailing+crest*(.33+.04*v(11))),t);
     const turnLead = clamp(p.turnLead ?? 0, -1, 1);
-    const twist=this.twist.step(own*(A.twist*u+.04*float*drift(22)+.22*turnLead),t);
+    const twist=this.twist.step(own*(A.twist*u+.04*float*drift(22)),t);
     const crouch=this.crouch.step(own*(.14*rise+gather*(A.crouch+.03*drift(23))),t);
     // He looks where he is going, and that is the lip well before he gets to the top.
     const along=A.look[0]*rise-A.look[1]*smooth((.25-u)/.6);
     const head=this.head.step(own*(along-A.level*(lean+bow)),t);
-    const look=this.look.step(own*(.10*float*drift(24)+.28*turnLead),t);
-    const knee=this.knee.step(own*(.42*rise+A.tuck*gather-A.reach*fall),t);
+    const look=this.look.step(own*(.07*float*drift(24)+.34*turnLead),t);
+    const knee=this.knee.step(own*(.29*rise+A.tuck*gather-A.reach*fall),t);
     const hipAlong=this.hipAlong.step(own*(-A.hips[0]*drag+A.hips[1]*fall),t);
-    const hipAcross=this.hipAcross.step(own*gather*(A.hips[2]+.012*drift(25)),t);
-    const boardPitch=this.boardPitch.step(own*(float*(A.board[0]*v(12)+.05*drift(26))+.05*u),t);
-    const boardRoll=this.boardRoll.step(own*(.4+.6*float)*(A.board[1]*drift(27,A.quick)+.04*v(13)),t);
-    const boardYaw=this.boardYaw.step(own*((.4+.6*float)*A.board[2]*drift(28,A.quick)+.05*v(14)),t);
+    const hipAcross=this.hipAcross.step(own*gather*(A.hips[2]+.007*drift(25)),t);
+    const boardPitch=this.boardPitch.step(own*(-A.board[0]*pull+crest*(A.board[1]+.05*v(12)+.03*drift(26))),t);
+    const boardRoll=this.boardRoll.step(own*draw*(A.board[2]*drift(27)+.05*v(13)),t);
+    const boardYaw=this.boardYaw.step(own*draw*(.09*drift(28)+.07*v(14)),t);
+    const lift=this.lift.step(own*draw*A.lift,t);
     // (The balance work rides on top of the springs: it is quicker than a loose
     // arm can follow, and a spring would swallow it.)
     const working=this.work.step(own*(A.balance[0]+A.balance[1]*float+A.balance[2]*fall),t);
@@ -375,12 +405,12 @@ export class VertAirMotion {
     const arms=this.arm.map((arm,i)=>{
       const lopsided=1+(i?-1:1)*.15*v(15);
       const pose={
-        trail:arm.trail.step(own*(A.trail[i][0]*drag-A.trail[i][1]*fall*reach+(i?.06*v(16):0)),t)+working*drift(31+i,A.quick),
-        spread:arm.spread.step(spread*lopsided*(i?.9:1),t),
+        trail:arm.trail.step(own*(A.trail[i][0]*drag-A.trail[i][1]*fall*reach+draw*(i?.28:.12)+(i?.06*v(16):0)),t)+working*drift(31+i,A.quick),
+        spread:arm.spread.step(spread*lopsided*(i?1.27:.93),t),
         // (coming down, the arm up the wall is carried forward of him: it is going to the lip first)
         swing:arm.swing.step(own*(A.swing[i]*float+(i?0:A.carry)*fall*reach+A.brace[2]*brace),t)+A.fore*working*drift(29+i,A.quick),
         // (an arm that is being thrown folds at the elbow, and its forearm follows late)
-        elbow:arm.elbow.step(bend*(i?1.15:1)+Math.min(.5,A.whip*Math.abs(arm.trail.v)),t),
+        elbow:arm.elbow.step(bend*(i?.62:1.36)+Math.min(.5,A.whip*Math.abs(arm.trail.v)),t),
         wrist:clamp(-A.wrist*arm.trail.v,-.5,.5),
       };
       thrown+=Math.abs(arm.trail.v)+.5*Math.abs(arm.spread.v);
@@ -388,7 +418,7 @@ export class VertAirMotion {
     }) as [VertAirArm,VertAirArm];
     // Nothing of it is drawn under a five-hundredth of its weight: it is over, and the next air starts from rest.
     if(!p.active&&this.weight<.002){this.reset();return null;}
-    return {weight:this.weight,lean,bow,twist,crouch,head,look,arms,knee,hipAlong,hipAcross,boardPitch,boardRoll,boardYaw,
+    return {weight:this.weight,lean,bow,twist,crouch,head,look,arms,knee,hipAlong,hipAcross,boardPitch,boardRoll,boardYaw,lift,
       fling:clamp(thrown/9)};
   }
 }

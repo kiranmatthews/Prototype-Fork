@@ -6,6 +6,7 @@ import { bailSurfaceHeight, type BailSurface } from './bailSurface';
 import { solveTwoBoneIk } from '../animation/ik';
 import type { SolidSurface, WorldSolids } from '../worldSolids';
 import { BailScenery } from './bailScenery';
+import { CrateImpact, type CrateContact } from './crateImpact';
 import { BODY_PARTS, HEAD_JOINT_POINT, SkaterRagdoll, type FallDirection } from './skaterRagdoll';
 
 // Spine, chest, neck and head must precede their children in the skin hierarchy.
@@ -367,6 +368,7 @@ export class SkaterRagdollRig {
   private releaseLengths: Readonly<Record<string, number>> = {};
   rail: Rail | null = null;
   wall: Box3 | null = null;
+  private crateImpact: CrateImpact | null = null;
   private readonly scenery = new BailScenery(this.body.world);
   private readonly pose = new Float64Array(BODY_PARTS.length * 3);
   private readonly landmarks = new Float64Array(31);
@@ -441,6 +443,7 @@ export class SkaterRagdollRig {
     home?: ReadonlyMap<Object3D, { readonly x: number; readonly y: number; readonly z: number }>,
   ): boolean {
     if (joints.slice(0, 14).some((node) => !node)) return false;
+    this.crateImpact = null;
     this.skinLift = this.skinDropSpeed = 0;
     if (rider.parent) this.bodyScale.copy(rider.parent.scale);
     // The pose he is let go from can have moved a pivot on its parent: a stance on the deck sets his hip sockets a
@@ -895,8 +898,34 @@ export class SkaterRagdollRig {
     this.posedPhysics = false;
     this.rail = null;
     this.wall = null;
+    this.crateImpact = null;
     this.scenery.clear();
     this.skinLift = this.skinDropSpeed = 0;
+  }
+
+  beginCrateImpact(
+    contact: CrateContact, joints: readonly (Object3D | null)[], rider: Object3D,
+    lengths: Readonly<Record<string, number>>, speed: number, airborne: boolean,
+  ): void {
+    this.wall = contact.box;
+    this.crateImpact = new CrateImpact(contact, joints, rider, this.releaseRoot, lengths, speed, airborne);
+  }
+
+  /** Sample the final drawn pose, including contact correction. The next
+   * tick belongs entirely to the free bodies, starting in this same pose. */
+  recordCrateImpact(joints: readonly (Object3D | null)[], rider: Object3D, root: Vector3, dt: number): void {
+    const impact = this.crateImpact;
+    if (!impact || dt <= 0) return;
+    rider.updateWorldMatrix(true, true);
+    if (!impact.released) {
+      impact.remember(joints);
+      return;
+    }
+    const kind = impact.contact.kind === 'trip' ? 'forward' : 'back';
+    this.begin(joints, rider, root, this.angularVelocity, kind);
+    this.body.inheritImpact((...args) => impact.release(joints, dt, ...args));
+    this.posedPhysics = true;
+    this.releaseLengths = {};
   }
 
   /**
@@ -966,6 +995,10 @@ export class SkaterRagdollRig {
   ): void {
     if (dt <= 0) return;
     this.supported = grounded;
+    if (this.crateImpact) {
+      this.crateImpact.step(dt);
+      return;
+    }
     if (wall) this.wall = wall;
     this.scenery.update(root, solids, floor, this.wall, this.rail, dt, !grounded, skipSurface);
     this.before.copy(this.orientation).invert();
@@ -1031,6 +1064,10 @@ export class SkaterRagdollRig {
   }
 
   strain(): Record<string, number> {
+    if (this.crateImpact) {
+      this.crateImpact.lengths(this.deformations);
+      return this.deformations;
+    }
     const p = this.body.points;
     this.unturn.copy(this.orientation).invert();
     // (what the pose he was in had left in each segment is let go in the first moments of the fall: it is not his for the length of it)
@@ -1702,13 +1739,14 @@ export class SkaterRagdollRig {
    * One frame of the fall (`phase` under 0) or of the get-up (its time, 0..1). `seat` is how far the game will have
    * raised (or lowered) its own pose to stand it on the floor once the get-up is over: what he arrives at.
    */
-  poseRig(joints: readonly (Object3D | null)[], rider: Object3D, phase: number, root: Vector3, seat = 0, dt = 1 / 60, support?: BailSurface | null): void {
+  poseRig(joints: readonly (Object3D | null)[], rider: Object3D, phase: number, root: Vector3,
+    seat = 0, dt = 1 / 60, support?: BailSurface | null, keepFeetPlanted = false): void {
     if (phase >= 0) {
       // While control returns the root can already be striding up a bank.
       // Keep the takeoff orientation for the roll but project planted limbs
       // from the current tangent plane, not the one at the foot of the bank.
       if (support && support.normal.y >= .45) this.riseFloor = support;
-      this.poseRise(joints, rider, clamp(phase, 0, 1), root, seat, dt);
+      this.poseRise(joints, rider, clamp(phase, 0, 1), root, seat, dt, keepFeetPlanted);
       return;
     }
     // The simulated body: each joint as the solver has it, hung from the pivots it was released on.
@@ -1717,7 +1755,8 @@ export class SkaterRagdollRig {
     // A wall sweep can put the controller back from the pose just sampled.
     // Share the blocked travel across contact and the first simulated
     // step. Leave the solver's positions and incoming velocity intact.
-    if (this.wall && this.body.age === 0 && !legacySkateMotionReplay()) {
+    const impact = this.crateImpact;
+    if (!impact && this.wall && this.body.age === 0 && !legacySkateMotionReplay()) {
       const blocked = this.mark.subVectors(root, this.releaseRoot).setY(0).clampLength(0, .4);
       this.riseTarget.addScaledVector(blocked, .25);
     }
@@ -1728,7 +1767,7 @@ export class SkaterRagdollRig {
     // His pivots hang where the solver's body has them: turned as the pose he was let go from had turned them
     // (the skating clips turn his hips, the root of his back and his collarbones), and placed where they are his
     // own. What the pose had made of his proportions (begin) is let go over the fall's first moments.
-    const home = smooth(this.body.age / RELEASE_SECONDS);
+    const home = impact?.home ?? smooth(this.body.age / RELEASE_SECONDS);
     this.carriers.forEach((node, i) => {
       if (!node) return;
       this.baseCarrierPos[i].copy(node.position);
@@ -1746,6 +1785,15 @@ export class SkaterRagdollRig {
       this.seated[i] = false;
       node.quaternion.copy(this.entryAngles[i]);
     }
+    if (impact) {
+      impact.pose(joints, this.carriers, root, this.riseTarget, this.orientation);
+      if (dt > 0) {
+        this.turn.copy(this.orientation).multiply(this.before.invert()).normalize();
+        this.angularVelocity.set(this.turn.x, this.turn.y, this.turn.z)
+          .setLength(2 * Math.acos(clamp(Math.abs(this.turn.w), 0, 1)) * Math.sign(this.turn.w) / dt);
+      }
+      this.before.copy(this.orientation);
+    }
     rider.parent!.getWorldQuaternion(this.turn).invert();
     rider.quaternion.copy(this.turn.multiply(this.before));
     this.rigid(rider);
@@ -1757,6 +1805,10 @@ export class SkaterRagdollRig {
     rider.parent!.worldToLocal(this.mark);
     rider.position.add(this.to.sub(this.mark));
     this.rigid(rider);
+    if (impact) {
+      impact.brace(joints, root);
+      return;
+    }
 
     rider.updateWorldMatrix(true, false);
     for (const i of boneOrder) {
@@ -1871,7 +1923,8 @@ export class SkaterRagdollRig {
 
   /** One frame of the get-up at time `t` of it (0..1). On arrival the rig holds the game's own
    * pose for the frame, which is what he is doing when this is over: that is read first. */
-  private poseRise(joints: readonly (Object3D | null)[], rider: Object3D, t: number, root: Vector3, seat: number, dt: number): void {
+  private poseRise(joints: readonly (Object3D | null)[], rider: Object3D, t: number, root: Vector3,
+    seat: number, dt: number, keepFeetPlanted: boolean): void {
     const n = this.riseNormal, mode = this.riseMode;
     // ---- is the game carrying him along the floor? (once a step: a step can be posed more than once)
     const stepped = t !== this.lastRiseT;
@@ -2016,7 +2069,9 @@ export class SkaterRagdollRig {
     const hold = RISE.hold, gather = RISE.gather;
     const held = smooth((t - hold[0]) / (hold[1] - hold[0])) * (1 - this.riseMoving);
     const lead = this.footStand[0].z >= this.footStand[1].z ? 0 : 1;
-    const exact = smooth((t - gather.exact[0]) / (gather.exact[1] - gather.exact[0]));
+    // A run can begin with both heels up. While the get-up still holds the
+    // shoes flat, keep them under the hips and let the first stride lift them.
+    const exact = keepFeetPlanted ? 0 : smooth((t - gather.exact[0]) / (gather.exact[1] - gather.exact[0]));
     this.reachMost = RISE.most + (1 - RISE.most) * smooth((t - RISE.lock[0]) / (RISE.lock[1] - RISE.lock[0]));
     for (let k = 0; k < 2; k++) {
       const late = k === lead ? 0 : RISE.stagger;

@@ -755,6 +755,16 @@ export class SkaterRagdoll {
     this.measure();
   }
 
+  /** Apply the same change in speed to every part, preserving spin and relative limb motion. */
+  scalePlanarTravel(factor: number): void {
+    const dx = (factor - 1) * this.velocity.x, dz = (factor - 1) * this.velocity.z;
+    for (const b of this.parts) {
+      b.velocity.x += dx;
+      b.velocity.z += dz;
+    }
+    this.measure();
+  }
+
   addSpin(spin: Point3): void {
     this.axis.set(spin.x, spin.y, spin.z);
     for (const b of this.parts) {
@@ -772,6 +782,14 @@ export class SkaterRagdoll {
       const j = id * 3;
       m.child.velocity.set(this.velocity.x + relative[j], relative[j + 1], this.velocity.z + relative[j + 2]);
     }
+  }
+
+  /** Continue each part's motion from a posed impact. The pelvis carries
+   * the hips independently of the two joints that turn the chest. */
+  inheritImpact(sample: (joint: number, center: Point3, velocity: Point3, spin: Point3) => void): void {
+    this.rigBodies.forEach((part, i) => sample(i, part.position, part.velocity, part.angularVelocity));
+    sample(15, this.pelvis.position, this.pelvis.velocity, this.pelvis.angularVelocity);
+    this.measure();
   }
 
   strike(normal: Point3, impulse: Point3, feetLanding = false): void {
