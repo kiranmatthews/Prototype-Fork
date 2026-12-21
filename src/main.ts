@@ -5129,11 +5129,14 @@ function advanceFrame(nowMs: number): void {
       worldMapController.step(CONST.fixedStep, input);
     else {
       parkChaseCamera.beforeStep(player);
+      const deadBefore = player.state === "dead";
       player.step(CONST.fixedStep, input, level);
       if (recording && player.bailFeedback) recorder.recordBail(player.bailFeedback);
       parkChaseCamera.afterStep(player);
       if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)
         ui.showDebugMessage("checkpoint-skip", player.warpedThisStep > 0 ? "WARP →" : "← WARP", "", 700);
+      // A warp out of a death brings him back without a respawn: its crack on the lens and its fade go too.
+      if (player.warpedThisStep && deadBefore) { crackedDisplay.reset(); ui.deathFade(false); }
     }
     level.update(CONST.fixedStep);
     level.shopifyPark?.hedgeEffects?.step(CONST.fixedStep, player);
@@ -5206,6 +5209,8 @@ function advanceFrame(nowMs: number): void {
     else bossCamera.hold(camera, level.boss, dt);
     launchReview?.afterCamera?.();
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);
+    // A flicked body on the lens goes with the shot as it is drawn, knock and all (its steps placed it a frame earlier).
+    player.holdLensRunToShot(camera, renderAlpha);
   // Puffs integrate on the RENDER clock, not the fixed step: they are pure
   // decoration with no gameplay authority, and they must billboard against the
   // camera basis that was settled a line ago or they lag the shot by a frame.

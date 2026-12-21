@@ -4,14 +4,20 @@ import { TITAN_END_X, TITAN_DECK_Y, TITAN_STAGE } from '../levels/caldera-vert';
 // THE ARENA, in grey box. Two groups:
 //
 // `world` is drawn in the world (the encounter carries it round the stage): the pillar the stage
-// rocks on in the first round, the caldera's walls, a glow from the abyss and the mist the titan
-// stands in. Plain blocks in the house greys; nothing here is collision.
+// rocks on in the first round, the rock shelf it is dropped onto at the end, the caldera's walls, a
+// glow from the abyss and the mist the titan stands in. Plain blocks in the house greys; nothing here
+// is collision (the dropped stage lands on the shelf's top, TITAN_SHELF, in the encounter's own sum).
 //
 // `stage` is drawn in the level's own space, on the stage: the telegraphs. The fight is read from
 // the side, so a mark on a deck is drawn on the deck's FRONT face and as an upright beam, never as
 // a decal the lens would see edge on.
 
 const GREYS = { pillar: 0x8f8f8f, rock: 0x7a7a7a, far: 0x9a9fa4, mist: 0x2c2a2e } as const;
+/** The shelf of rock under the stage that the beaten titan drops it onto (world): its flat top, and how far its top
+ * runs either side of the middle. Deep enough to be out of a landscape shot until the stage falls to it, but a tall
+ * (portrait) frame sees that far down, so it is shown only from his defeat on, in the flash of the rock that ends
+ * him (showShelf). It is never shown with the first round's pillar, which stands and falls where it lies. */
+export const TITAN_SHELF = { top: -24, half: 22 } as const;
 const FRONT_Z = 3.04; // the stage's front face (the pipe and its slab are 6 m deep)
 const MARK_HOT = new THREE.Color(0xffd36a), MARK_COLD = new THREE.Color(0xff4a1a);
 
@@ -97,6 +103,8 @@ export class TitanArena {
   private readonly textures: THREE.Texture[] = [];
   private pillarFall = -1;
   private readonly pillarHome = new THREE.Vector3();
+  /** The rock shelf the stage is dropped onto at the end (world). */
+  private readonly shelf = new THREE.Group();
 
   constructor() {
     this.world.name = 'Titan arena (world)';
@@ -141,6 +149,18 @@ export class TitanArena {
       const mesh = box(w, h, d, i % 3 === 0 ? far : rock, Math.cos(a) * r, -60 + h / 2 - rand() * 30, Math.sin(a) * r - 40);
       mesh.rotation.y = -a + Math.PI / 2;
     }
+    // The shelf: a block of rock, flat on top where the stage comes down, its front broken by a lower lip and its
+    // shoulders falling away either side. (Its top sits a hair under the stage's landing so their faces never fight.)
+    const shelfTop = solid(GREYS.far);
+    box(2 * TITAN_SHELF.half, 46, 24, rock, 0, TITAN_SHELF.top - .02 - 23, 0, this.shelf);
+    box(2 * TITAN_SHELF.half - 1, .5, 23, shelfTop, 0, TITAN_SHELF.top - .27, 0, this.shelf);
+    box(30, 4, 5, rock, -2, TITAN_SHELF.top - 3.4, 12.6, this.shelf, .03);
+    for (const side of [-1, 1]) {
+      box(12, 30, 22, rock, side * (TITAN_SHELF.half + 4), TITAN_SHELF.top - 18, -1, this.shelf, side * .2);
+      box(9, 12, 16, far, side * (TITAN_SHELF.half + 9), TITAN_SHELF.top - 13, 3, this.shelf, -side * .14);
+    }
+    this.shelf.visible = false;
+    this.world.add(this.shelf);
     // Ledges and broken slabs nearer, at the sides of the shot, for scale.
     for (const side of [-1, 1]) {
       box(24, 60, 30, rock, side * 66, -44, -30);
@@ -204,15 +224,20 @@ export class TitanArena {
     this.pillarHome.copy(this.pillar.position);
   }
 
-  /** Which round the stage is in: fling stripes in the first, slick sheen after it, the pillar gone. */
+  /** Which round the stage is in: fling stripes in the first, slick sheen after it, the pillar gone. (The shelf is
+   * hidden again: showShelf.) */
   setRound(round: number): void {
     for (const band of this.flingBands) band.visible = round === 1;
     for (const band of this.slickBands) band.visible = round > 1;
     this.pillarFall = -1;
     this.pillar.visible = round === 1;
+    this.shelf.visible = false;
     this.pillar.position.copy(this.pillarHome);
     this.pillar.rotation.set(0, 0, 0);
   }
+
+  /** The shelf below, for the stage he drops onto it. */
+  showShelf(): void { this.shelf.visible = true; }
 
   /** The pillar breaks under the stage as he tears it away, and drops into the abyss. */
   dropPillar(): void { if (this.pillar.visible && this.pillarFall < 0) this.pillarFall = 0; }

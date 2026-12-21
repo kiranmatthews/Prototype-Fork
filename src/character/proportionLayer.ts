@@ -148,9 +148,18 @@ export class CharacterProportionLayer {
     this.namedNodes.clear(); this.requestedNames.clear();
   }
 
+  /**
+   * `headSquash`: a passing squash and stretch of the head segment alone, as scales along the head's own
+   * axes (x across, y up, z out of the face), on top of its profile (a face flattened against something).
+   * Like everything else here it is reapplied from the pose each pass, so it never builds up.
+   */
   apply(
     value: Readonly<CharacterProportionSettingsValue>,
-    options: { upperArmRestAngleWeight?: number; crawlPalmWeight?: number } = {},
+    options: {
+      upperArmRestAngleWeight?: number;
+      crawlPalmWeight?: number;
+      headSquash?: { readonly x: number; readonly y: number; readonly z: number };
+    } = {},
   ): void {
     this.clear();
     // Proportions need only their presentation parts and current deformation
@@ -255,11 +264,14 @@ export class CharacterProportionLayer {
 
     const head = this.namedNodes.get('head');
     const headPresentation = this.namedNodes.get('head-presentation') ?? head;
+    const squash = options.headSquash;
+    const squashed = (axis: number | undefined): number =>
+      Number.isFinite(axis) && (axis as number) > 0 ? axis as number : 1;
     this.multiplyScale(
       headPresentation,
-      value.headSize * value.headWidth,
-      value.headSize,
-      value.headSize * value.headDepth,
+      value.headSize * value.headWidth * squashed(squash?.x),
+      value.headSize * squashed(squash?.y),
+      value.headSize * value.headDepth * squashed(squash?.z),
     );
 
     // Gap/overlap and fore-aft placement are authored in neck/parent axes even

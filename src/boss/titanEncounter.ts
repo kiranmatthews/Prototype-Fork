@@ -5,7 +5,7 @@ import { TITAN_DECK_Y, TITAN_END_X, TITAN_LIP_X, TITAN_STAGE } from '../levels/c
 import { colossusVoice as voice } from './calderaVoice';
 import { sfx } from '../audio';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
-import { TitanArena, type TitanMark } from './titanArena';
+import { TITAN_SHELF, TitanArena, type TitanMark } from './titanArena';
 import { TitanBrood, type ImpPace } from './titanBrood';
 import { MagmaBomb, TitanEmbers } from './titanMagma';
 import { DIGITS, HAND_SHAPES, SIDES, TitanRig, copyHandShape, createHandShape, type HandShape, type Side } from './titanRig';
@@ -34,9 +34,15 @@ import { StageFrame, placeOnStage, type StagePose, type Vec2 } from './titanStag
 // other holds the stage. Between tosses he bites into the pipe and claps the deck ends.
 // Between the rounds, THE BROOD: his imps (titanBrood) are thrown onto the stage from his free hand, or crawl
 // out of his grip, two waves of them; a spin flings one off, a jump squashes one. Then his blows resume.
-// The finale, THE ERUPTION: two stomps into round three he roars and spits molten rock at the rider. A spin
-// sends a rock back into his face; the third rock he catches in his teeth and spits straight back, and the
-// rock that comes back from that one ends him. Nothing of the finale is a hand on a deck.
+// The finale, THE ERUPTION: two stomps into round three he heaves the stage far over his head and catches
+// it (in its flight a rider on it floats; the catch knocks him down), then roars and spits molten rock at the
+// rider. A spin sends a rock back into his face; the third rock he catches in his teeth and spits straight
+// back, and the rock that comes back from that one ends him. Nothing of the finale is a hand on a deck.
+// Beaten, he lets go of the stage: it falls onto the rock shelf below, rocks and settles, and he topples
+// back into the abyss. A beat, and the fight is over.
+//
+// Something always holds the stage up: the pillar, or a hand on one of its ends; otherwise it is thrown,
+// falling, or lying on the rock (Support).
 //
 // Every blow is announced on the stage first (titanArena marks); every hand that strikes is pinned to
 // where the rules say it lands; the colliders a rider stands on are the hands themselves.
@@ -76,6 +82,8 @@ const PRONE_TIME = [5.2, 5.4, 4.2] as const;
  * back face, so the palm cradles the outer bottom corner. A hand on its way to a hold comes this far further out
  * first, round the end of the deck rather than through it. */
 const GRIP_X = END + 1, GRIP_Y = -TITAN_STAGE.keel - .9, GRIP_Z = -4.4, GRIP_OUT = 6;
+/** A hand pinned to its grip holds the stage while its wrist is this near the grip (m). */
+const GRIP_NEAR = 1.5;
 /** How long a slapping hand takes from its hold, round the end of the stage, to over the deck (s). */
 const SLAP_LEAVE = .65;
 /** A clap's wrists: the palms stand up from just over the decks. (Three metres down, as they were, the hands came in
@@ -85,9 +93,20 @@ const CLAP_Y = DECK + .3;
 // play plane (its curled finger hangs behind the stage's back face, z -3), so the straightened finger crosses the
 // plane at a body's height.
 const FLICK_Y = 1.45, FLICK_Z = -5.2;
-/** The flick's reach: half its width along the stage, and how far over the finger's line it still strikes (a jump
- * that keeps the feet above that clears it); and how long before the snap its mark stops following the rider. */
+/** The flick's reach: half its width along the stage, and how far over the finger's line its trail still strikes as
+ * it is drawn back (a body above that is over it); and how long before the snap its mark stops following the rider. */
 const FLICK_HALF = .8, FLICK_OVER = .6, FLICK_LOCK = .5;
+/** Where the flick can be laid: the bowl and its walls as far as FLICK_WALL either side (steeper, a body leans off the
+ * finger's line), and the decks from FLICK_IN to their ends (the west one short of the hand that holds it). Its mark
+ * chases the rider at FLICK_CHASE m/s by blows taken: a rider who keeps moving outruns it, one who stops in the bowl
+ * does not. Between a wall's top and its deck the mark hops (FLICK_HOP of its run) rather than resting on the face. */
+const FLICK_WALL = 5, FLICK_IN = LIP + 1.1, FLICK_EAST = END - .4, FLICK_WEST = -END + 1.6, FLICK_HOP = .6;
+const FLICK_CHASE = [6.5, 8, 9.5] as const;
+/** What the flick strikes: a body whose middle line (shins to shoulders) comes within FLICK_REACH of the finger's: a
+ * body's half width beside it, and over it unless the feet clear its line by FLICK_REACH less the shins' .4 (0.85 m
+ * through the snap's third of a second, which takes a double jump, or a jump drawn out by a spin); and, as the finger
+ * is drawn back out of the play plane, within FLICK_TRAIL of its tip. */
+const FLICK_REACH = FLICK_HALF + .45, FLICK_TRAIL = 1;
 const flatShape = (edit: (shape: HandShape) => void): HandShape => { const shape = createHandShape(HAND_SHAPES.slam); edit(shape); return shape; };
 /** A hand slapped down flat, its thumb kept in to the palm: splayed, the thumb lay over the coping into the pipe. */
 const FLAT_SLAM = flatShape(shape => { shape.thumb = .75; shape.curl.thumb = [.4, .65, .6]; });
@@ -100,6 +119,19 @@ const FLAT_HOLD = flatShape(shape => {
 /** Closing on nothing as a grab lands, the thumb kept in as it is pressed flat: the claw's own thumb reached over the
  * coping into the pipe's wall. */
 const GRAB_CLAW = (() => { const shape = createHandShape(HAND_SHAPES.claw); shape.thumb = FLAT_HOLD.thumb; shape.curl.thumb = [...FLAT_HOLD.curl.thumb]; return shape; })();
+/** The flicking hand closed, the middle finger cocked behind the thumb; and the flick, that finger alone flung straight.
+ * (Its other fingers loose and then flung straight with it, as they were, they hung out under the stage over the pipe
+ * and stood out over the decks either side of the mark.) */
+const FLICK_LOAD = (() => {
+  const shape = createHandShape(HAND_SHAPES.fist);
+  shape.curl.middle = [.85, 1, .9]; shape.curl.thumb = [.5, .7, .55]; shape.thumb = .85;
+  return shape;
+})();
+const FLICK_SNAP = (() => {
+  const shape = createHandShape(HAND_SHAPES.fist);
+  shape.curl.middle = [-.2, -.1, 0]; shape.curl.thumb = [.45, .6, .4]; shape.thumb = .7;
+  return shape;
+})();
 /** A blow into the pipe fills it to just inside its copings and this high: a vert air over a coping is clear. */
 const PIPE_CLEAR = LIP - .7, PIPE_TOP = DECK + 3;
 /** The see-saw's pillar gives under a blow into the pipe and springs the stage back up (Hz, damping). */
@@ -111,6 +143,46 @@ const GRIP_LIFT = 4.5;
 const HOLD_POINT: Vec2 = { x: 0, y: .75 };
 const HOLD_LIFT = 2.7;
 const TOSS_SPEED = 16, TOSS_GRAVITY = 22;
+// Before the finale, THE HEAVE: he dips the stage deep in both hands, drives it up and lets it fly far over his
+// head, and catches it. It falls slower than a body would (HEAVE_GRAVITY against G_WORLD), so whoever rides it
+// floats, held by a fifth of the ground's pull; the catch stops it dead in his hands and knocks the rider down.
+const G_WORLD = 45;
+const HEAVE_DIP = 1.45, HEAVE_DIP_Y = -4.5, HEAVE_THRUST = .35, HEAVE_SPEED = 46, HEAVE_GRAVITY = 36;
+/** Where his hands meet the falling stage (its height over the hold), and how far it drives them down. */
+const HEAVE_CATCH_Y = 3, HEAVE_GIVE_Y = -3.5;
+/** The roll the stage takes in flight, its rider's end up (rad). */
+const HEAVE_ROLL = .3;
+const HEAVE_PUSH = HEAVE_SPEED / HEAVE_THRUST;
+const HEAVE_RELEASE = HEAVE_DIP_Y + .5 * HEAVE_PUSH * HEAVE_THRUST * HEAVE_THRUST;
+const HEAVE_FLIGHT = (HEAVE_SPEED + Math.sqrt(HEAVE_SPEED * HEAVE_SPEED - 2 * HEAVE_GRAVITY * (HEAVE_CATCH_Y - HEAVE_RELEASE))) / HEAVE_GRAVITY;
+const HEAVE_CATCH_SPEED = HEAVE_SPEED - HEAVE_GRAVITY * HEAVE_FLIGHT;
+const HEAVE_STOP = HEAVE_CATCH_SPEED * HEAVE_CATCH_SPEED / (2 * (HEAVE_CATCH_Y - HEAVE_GIVE_Y));
+const HEAVE_CATCH = -HEAVE_CATCH_SPEED / HEAVE_STOP;
+/** How long the caught stage settles in his hands before the fury (s). */
+const HEAVE_SETTLE = 1.25;
+/** The stage's own shove and stop (his thrust, his catch, a landing) as a rider feels them, over the ground's own pull
+ * (m/s²): as much again as that pull for the heave's, so it presses him with at most twice his weight (in full, a
+ * rider on a pipe wall came out of the thrust at 40 m/s), and a hard knock for the drop's landing. */
+const HEAVE_FELT = 45, DROP_FELT = 300;
+/** A rider floating over a stage in free flight is drawn back down to it above this height, harder the higher
+ * (FLOAT_PULL m/s² a metre, and that again squared by FLOAT_STIFF): even at the fastest a rider can rise (52 m/s)
+ * he stays under the stage's invisible end walls (19.5 m), and in the shot. */
+const FLOAT_CEILING = DECK + 7, FLOAT_PULL = 20, FLOAT_STIFF = 12;
+/** The catch's knockdown: how long it waits for a rider in the air to come down, and how fast he turns (rad/s). */
+const CATCH_TUMBLE_WAIT = 2.5, CATCH_TUMBLE_SPIN = 7.5;
+// After the finale, THE DROP: his grip slips, one hand and then the other go to his face, and the stage falls onto
+// the rock shelf below (titanArena), lands on a corner, rocks and settles. A beat, then the results.
+const DROP_SLIP = .55, DROP_LETGO = .1, DROP_GRAVITY = 31;
+/** The dropped stage as a body: its middle (level), its turn's inertia over its mass (m²), how much of a landing's
+ * speed it bounces back with, the rock's grip on it, and the slab's bottom corners (level). */
+const DROP_COM: Vec2 = { x: 0, y: -.5 }, DROP_INERTIA = 80, DROP_BOUNCE = .22, DROP_FRICTION = .6;
+const DROP_CORNER_X = END, DROP_CORNER_Y = -TITAN_STAGE.keel;
+/** The west grip, which the stage hangs from once the east hand has let go (level). */
+const _DROP_PIVOT: Vec2 = { x: -GRIP_X, y: GRIP_Y };
+/** From the stage at rest to the results (s): the beat. */
+const DROP_BEAT = 1.5;
+/** The lens on a stage in flight: quicker, and led by the stage's own speed so it never trails it. */
+const FLY_RESPONSE = 5, FLY_TALL = 40;
 // Between rounds: the brood. Each wave's size and pace (the second of each pair quicker), and how long a wave
 // may last before the imps left pop of themselves.
 const PACE_EASY: ImpPace = { hop: 1.2, air: .36, ground: .2, reach: 2.8, crouch: .5, lunge: 3.2 };
@@ -129,20 +201,6 @@ const FACE_Y = DECK + 13;
 const VOLLEY_INHALE = [1.05, .9, .8] as const, VOLLEY_FLIGHT = [1.5, 1.28, 1.1] as const, VOLLEY_SPITBACK = .9;
 const RETURN_REACH = 3, RETURN_FLIGHT = .5, BLAST_REACH = 1.5;
 
-const HINTS = {
-  hand: 'Get clear of his hand!',
-  pipe: 'Out of the pipe!',
-  slick: 'Slick deck! Mind the tilt!',
-  flick: 'Dodge his flick!',
-  grab: 'Dodge his grab!',
-  stomp: 'Stomp his hand!',
-  swat: 'Clear the deck end!',
-  toss: 'Ride the toss!',
-  clap: 'Stay inside the lips!',
-  imps: 'Spin or stomp the imps!',
-  volley: 'Spin the rock back at him!',
-} as const;
-
 /** The pipe's surface height under level x. */
 export function titanSurfaceY(x: number): number {
   const a = Math.abs(x);
@@ -157,10 +215,16 @@ const smoother = (t: number): number => { const u = clamp(t, 0, 1); return u * u
 const sideSign = (side: Side): number => (side === 'l' ? 1 : -1);
 
 interface Box2 { x0: number; x1: number; y0: number; y1: number; }
-interface Hazard { box: Box2; cause: WipeoutCause; }
+/** A blow's reach: a box a body's upright box must touch, or (disc) a point a body's middle line must come within r
+ * of, the line leaning with the ground it stands on (a body on a pipe wall stands square to the wall). */
+interface Hazard { box: Box2; cause: WipeoutCause; disc?: { x: number; y: number; r: number }; }
 
 type MoveKind = 'intro' | 'ready' | 'idle' | 'hammer' | 'punch' | 'tear' | 'flick' | 'swat' | 'grab' | 'shift'
-  | 'toss' | 'bite' | 'brood' | 'fury' | 'volley' | 'defeat';
+  | 'toss' | 'bite' | 'brood' | 'heave' | 'fury' | 'volley' | 'defeat';
+
+/** What holds the stage up: the pillar (round 1), a hand on a grip, nothing while it is thrown or falls, the ground
+ * it was dropped on. Never 'none' (a test reads it). */
+type Support = 'pillar' | 'held' | 'thrown' | 'falling' | 'ground' | 'none';
 
 interface Move {
   kind: MoveKind;
@@ -244,14 +308,13 @@ class Solid {
 }
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
-const _p2: Vec2 = { x: 0, y: 0 }, _q2: Vec2 = { x: 0, y: 0 };
+const _p2: Vec2 = { x: 0, y: 0 }, _q2: Vec2 = { x: 0, y: 0 }, _f2: Vec2 = { x: 0, y: 0 };
 const _carry = new THREE.Vector3(), _wait = new THREE.Vector3();
 
 export class TitanEncounter implements BossEncounter {
   readonly maxHealth = MAX_HEALTH;
   health = MAX_HEALTH;
   vulnerable = false;
-  hint: string | null = null;
   defeated = false;
   canFinish = false;
   shake = 0;
@@ -374,8 +437,36 @@ export class TitanEncounter implements BossEncounter {
   private broodTimeouts = 0;
   /** His mouth, in level space. */
   private readonly mouth = new THREE.Vector3();
+  /** The flick's mark, as a point on its run (the bowl and the decks laid end to end, the hops between them short). */
+  private flickRun = 0;
   /** The flicking hand's learned aim correction (level x, y): what its cocked knuckle missed the mark by. */
   private readonly aimFix: Record<Side, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
+  // The heave and the drop.
+  /** The stage flies free this step (the heave's flight, the drop's fall): a rider on it is held by what its fall
+   * leaves of G_WORLD, and drawn back down over FLOAT_CEILING. */
+  private floating = false;
+  /** The stage is thrown, falls or lands this step: the lens is quicker and leads it. */
+  private flying = false;
+  /** The most of the stage's own acceleration a rider feels this step (m/s²). */
+  private feltLimit = PSEUDO_LIMIT;
+  /** The stage's world velocity (at its middle, eased), for the lens to lead it. */
+  private readonly stageVel = { x: 0, y: 0 };
+  /** The heave's catch knocks the rider down: seconds left to do it in (he may be in the air), and his turn. */
+  private tumbleDue = 0;
+  private tumbleSpin = 0;
+  /** Where the heave's dip set off from, and the end its flight rolls up (+1 east). */
+  private heaveFrom = 0;
+  private heaveSide = 1;
+  /** The dropped stage as a body: its middle (world), its turn, their rates; the west grip it hangs from while that
+   * hand still holds (world); how long it has lain still, and when it came to rest (move time, -1 not yet). */
+  private readonly drop = { x: 0, y: 0, rho: 0, vx: 0, vy: 0, w: 0, px: 0, py: 0, still: 0, rest: -1, landed: false };
+  /** The dropped slab's two bottom corners against the shelf, this step: from its middle (world), whether in contact,
+   * the speed it leaves at, and the push and grip given so far. */
+  private readonly dropContacts = [0, 1].map(() => ({ rx: 0, ry: 0, on: false, bounce: 0, jn: 0, jt: 0 }));
+  /** When a corner last struck the shelf (encounter time), so its rocking does not drum. */
+  private lastThud = -1;
+  /** What holds the stage up, as of the last step. */
+  private support: Support = 'pillar';
 
   constructor(level: Level, root: THREE.Object3D, data: CustomLevelData | null) {
     this.level = level;
@@ -462,16 +553,20 @@ export class TitanEncounter implements BossEncounter {
     // The whole stage and both his hands in frame on any screen, the rider never lost off the top. On a wide
     // screen his crown may leave the frame: framed whole, a rider a twentieth of the screen tall was too
     // small to read against him.
-    const tall = this.round === 3 ? 36 : 31;
+    // A stage in flight (thrown, dropped) is followed closer and led by its own speed: at the ordinary response the
+    // lens trailed it by its speed over 2.4, 19 m behind a stage at 46 m/s, and lost the rider off the frame.
+    const flying = this.flying;
+    const tall = flying ? FLY_TALL : this.round === 3 ? 36 : 31;
     const height = Math.max(tall, 46 / Math.max(.3, aspect));
     const fov = 24;
     const distance = height / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    const cx = _p2.x + (rider.x - _p2.x) * .2;
+    const lead = flying ? 1 / FLY_RESPONSE : 0;
+    const cx = _p2.x + (rider.x - _p2.x) * .2 + this.stageVel.x * lead;
     const above = clamp(rider.y - (_p2.y + 4), 0, 30);
-    const cy = _p2.y + (this.round === 3 ? 8.5 : 7) + above * .3;
+    const cy = _p2.y + (this.round === 3 ? 8.5 : 7) + above * (flying ? .45 : .3) + this.stageVel.y * lead;
     target.set(cx, cy, 0);
     eye.set(cx, cy + distance * .05, distance);
-    return { fov, response: 2.4 };
+    return { fov, response: flying ? FLY_RESPONSE : 2.4 };
   }
 
   worldDirectionToLevel(direction: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
@@ -500,14 +595,14 @@ export class TitanEncounter implements BossEncounter {
     this.startRound(this.round, hard ? 'intro' : this.defeated ? 'defeat' : this.finale ? 'fury' : 'ready', true);
   }
 
-  /** A debug stop: rounds one to three from their starts, or (4) the finale. */
+  /** A debug stop: rounds one to three from their starts, or (4) the finale, from the heave that opens it. */
   debugRound(round: number): void {
     const r = clamp(Math.round(round), 1, 4);
     this.defeated = false; this.canFinish = false; this.finaleDue = false;
     this.finale = r === 4;
     for (let n = r; n <= 3; n++) this.broodDone[n] = false; // (a round warped to opens with its brood)
     this.health = r === 4 ? 1 : ROUND_HEALTH[r - 1];
-    this.startRound(Math.min(3, r), r === 4 ? 'fury' : 'ready', true);
+    this.startRound(Math.min(3, r), r === 4 ? 'heave' : 'ready', true);
   }
 
   private startRound(round: number, opening: MoveKind, settle: boolean): void {
@@ -515,6 +610,7 @@ export class TitanEncounter implements BossEncounter {
     this.roundOver = false;
     this.pattern = 0;
     this.arena.setRound(round);
+    if (this.defeated && round > 1) this.arena.showShelf();
     this.setSlick(round > 1);
     this.rho = 0; this.rhoRate = 0; this.pressing = 0; this.bounce = 0; this.bounceRate = 0;
     this.swayT = 0; this.swayGain = 0; this.swayPhase = 0; this.swayAmp = .1; this.jolt = 0; this.joltRate = 0;
@@ -524,7 +620,10 @@ export class TitanEncounter implements BossEncounter {
     this.volleyHits = 0;
     this.rig.glow.maw = 0; this.rig.glow.rage = this.finale ? .3 : 0;
     this.faceControl = 0; this.faceLean = 0; this.jawWant = 0; this.lookOn = 0; this.pitchWant = 0;
-    this.loiter = 0; this.lift = 0; this.hint = null;
+    this.loiter = 0; this.lift = 0;
+    this.floating = false; this.flying = false; this.feltLimit = PSEUDO_LIMIT; this.tumbleDue = 0;
+    this.stageVel.x = this.stageVel.y = 0;
+    this.drop.rest = -1; this.drop.still = 0; this.drop.landed = false;
     this.rig.glow.palm.l = this.rig.glow.palm.r = 0;
     this.rig.glow.back.l = this.rig.glow.back.r = 0;
     this.rig.glow.eyes = .55;
@@ -548,7 +647,6 @@ export class TitanEncounter implements BossEncounter {
       this.cut = true;
       this.riderFresh = true;
     }
-    if (opening === 'intro' || opening === 'ready') this.hint = round === 1 && this.firstHammer ? HINTS.hand : round === 2 ? HINTS.slick : null;
   }
 
   dispose(): void {
@@ -570,7 +668,7 @@ export class TitanEncounter implements BossEncounter {
     return {
       kind: 'titan', round: this.round, health: this.health, move: this.move.kind, moveT: +this.move.t.toFixed(2),
       windup: this.move.windup, target: +this.move.x.toFixed(2), vulnerable: this.vulnerable, window: this.windowKind,
-      hint: this.hint, defeated: this.defeated, canFinish: this.canFinish,
+      defeated: this.defeated, canFinish: this.canFinish,
       pose: { x: +pose.x.toFixed(3), y: +pose.y.toFixed(3), rho: +pose.rho.toFixed(4) },
       hazards: this.hazards.map(h => ({ ...h.box, cause: h.cause })),
       solids: this.solidList.filter(s => s.active).map(s => ({ name: s.mesh.name, ...s.box })),
@@ -579,6 +677,10 @@ export class TitanEncounter implements BossEncounter {
       beat: this.move.beat,
       imps: this.brood.diagnostics, broodDone: this.broodDone.slice(2), broodTimeouts: this.broodTimeouts,
       finale: this.finale, volleyHits: this.volleyHits,
+      support: this.support, holds: this.holdingHands(), floating: this.floating, flying: this.flying,
+      feltLimit: this.feltLimit, tumbleDue: +this.tumbleDue.toFixed(2),
+      drop: { x: +this.drop.x.toFixed(2), y: +this.drop.y.toFixed(2), rho: +this.drop.rho.toFixed(3), landed: this.drop.landed,
+        rest: +this.drop.rest.toFixed(2) },
       bomb: { state: this.bomb.state, x: +this.bomb.pos.x.toFixed(2), y: +this.bomb.pos.y.toFixed(2),
         tx: +this.bomb.to.x.toFixed(2), ty: +this.bomb.to.y.toFixed(2) },
       mouth: this.mouth.toArray().map(v => +v.toFixed(2)),
@@ -605,6 +707,12 @@ export class TitanEncounter implements BossEncounter {
     if (!rider.alive) { this.riderDown(); return; }
     this.riderDead = false;
     this.applyFrame(dt, rider);
+    // The heave's catch knocks him down where he stands, or where he comes down: once. One already down (or
+    // getting up, still shaken) is spared a second fall.
+    if (this.tumbleDue > 0 && rider.alive) {
+      if (rider.guarded) this.tumbleDue = 0;
+      else if ((rider.supported || rider.holding) && rider.tumble(this.tumbleSpin)) this.tumbleDue = 0;
+    }
     if (rider.alive) this.applyHazards(rider);
     if (rider.alive && !this.defeated) this.brood.contact(rider, prevY);
     if (rider.alive) this.applyRock(rider);
@@ -624,7 +732,6 @@ export class TitanEncounter implements BossEncounter {
       sfx.play('boulderCameraHit2', .45, 1.5, .05);
       this.shake = Math.max(this.shake, .35);
       this.hitStop = Math.max(this.hitStop, .07);
-      if (this.hint === HINTS.volley) this.hint = null;
       return;
     }
     if (!rider.guarded && d < rock.radius + .45) {
@@ -646,15 +753,22 @@ export class TitanEncounter implements BossEncounter {
     if (rider.holding) { this.lift = 0; return; }
     const free = !rider.supported && !rider.vertAir;
     const pseudo = this.frame.pseudoAt(p.x, free ? Math.min(p.y + .9, AIR_REF_Y) : p.y + .9, dt, _p2);
-    const ax = clamp(pseudo.x, -PSEUDO_LIMIT, PSEUDO_LIMIT), ay = clamp(pseudo.y, -PSEUDO_LIMIT, PSEUDO_LIMIT);
+    const limit = this.feltLimit;
+    const ax = clamp(pseudo.x, -limit, limit), ay = clamp(pseudo.y, -limit, limit);
     const rho = this.frame.committed.rho, sin = Math.sin(rho), cos = Math.cos(rho);
+    // The world's pull, turned into the stage's frame, less the rider's own (which his step already gave him). A
+    // stage in free flight is weighed exactly: the world pulls at G_WORLD, and his own pull is whatever holds him this
+    // step (a board's rise or fall, a vert air's, the ground's), so he falls toward the stage at what its own fall
+    // leaves of G_WORLD whichever of them it is. Otherwise both are the ground's pull, or a flying rider's.
+    const gWorld = this.floating ? G_WORLD : rider.supported ? G_GROUND : G_AIR;
+    const gOwn = this.floating ? rider.airGravity : gWorld;
     if (rider.supported) {
-      const gx = -G_GROUND * sin, gy = G_GROUND * (1 - cos);
+      const gx = -gWorld * sin, gy = gOwn - gWorld * cos;
       const n = rider.groundNormal;
       if (n.y > .8) {
         const an = (ax + gx) * n.x + (ay + gy) * n.y;
-        if (an > G_GROUND) this.lift += (an - G_GROUND) * dt;
-        else this.lift = Math.max(0, this.lift - (G_GROUND - an) * dt);
+        if (an > gOwn) this.lift += (an - gOwn) * dt;
+        else this.lift = Math.max(0, this.lift - (gOwn - an) * dt);
         if (this.lift > LIFT_SPEED) {
           const speed = this.lift;
           this.lift = 0;
@@ -669,17 +783,30 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     this.lift = 0;
-    rider.frame((ax - G_AIR * sin) * (free ? AIR_SIDE : 1), ay + G_AIR * (1 - cos), dt);
+    let fy = ay + gOwn - gWorld * cos;
+    if (this.floating && p.y > FLOAT_CEILING) { const h = p.y - FLOAT_CEILING; fy -= h * (FLOAT_PULL + FLOAT_STIFF * h); }
+    rider.frame((ax - gWorld * sin) * (free ? AIR_SIDE : 1), fy, dt);
   }
 
   private applyHazards(rider: EncounterRider): void {
     if (!this.hazards.length || rider.guarded || this.defeated) return;
     const p = rider.position;
     const x0 = p.x - .5, x1 = p.x + .5, y0 = p.y + .05, y1 = p.y + (rider.onBoard ? 2.3 : 2.55);
+    // (the middle line of the body, for a disc: from the shins to the shoulders, square to what it stands on)
+    const n = rider.supported ? rider.groundNormal : null, ux = n ? n.x : 0, uy = n ? n.y : 1, ul = Math.hypot(ux, uy) || 1;
+    const lo = .4, hi = rider.onBoard ? 2 : 2.25;
     for (const hazard of this.hazards) {
-      const b = hazard.box;
-      if (x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1) continue;
-      _v.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0);
+      const b = hazard.box, d = hazard.disc;
+      if (d) {
+        // (nearest point of the line lo..hi along the body's up to the disc's middle)
+        const ax = ux / ul, ay = uy / ul;
+        const along = clamp((d.x - p.x) * ax + (d.y - p.y) * ay, lo, hi);
+        if (Math.hypot(p.x + ax * along - d.x, p.y + ay * along - d.y) > d.r) continue;
+        _v.set(d.x, d.y, 0);
+      } else {
+        if (x1 < b.x0 || x0 > b.x1 || y1 < b.y0 || y0 > b.y1) continue;
+        _v.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, 0);
+      }
       rider.kill(hazard.cause, _v);
       this.hazards.length = 0;
       return;
@@ -714,7 +841,6 @@ export class TitanEncounter implements BossEncounter {
     this.rig.glow.back[side] = 0;
     this.rig.impact(side, 1);
     voice.stung();
-    this.hint = null;
     this.flatFor(side).park();
     this.move.stung = true; // the hand is snatched away
     this.loiter = 0; // (the hand is what he was out on the deck for)
@@ -727,6 +853,8 @@ export class TitanEncounter implements BossEncounter {
   private defeat(): void {
     this.defeated = true;
     this.roundOver = false;
+    // (the rock below that he drops the stage onto, out of sight till now: it comes in the flash of the last rock)
+    if (this.round > 1) this.arena.showShelf();
     this.hazards.length = 0;
     for (const mark of this.marks) mark.hide();
     // (his howl is the defeat move's, which a respawn into it replays)
@@ -741,6 +869,9 @@ export class TitanEncounter implements BossEncounter {
     this.stepDt = dt;
     this.shake = Math.max(0, this.shake - dt * 1.5);
     this.hazards.length = 0;
+    // (each step a move in flight says so again)
+    this.floating = false; this.flying = false; this.feltLimit = PSEUDO_LIMIT;
+    if (this.tumbleDue > 0) this.tumbleDue = Math.max(0, this.tumbleDue - dt);
     for (const mark of this.marks) mark.touched = false;
     this.bombEvent = this.bomb.step(dt);
     this.brood.update(dt, this.riderPos.x, this.riderPos.y, !this.riderDead, this.riderGuarded);
@@ -751,11 +882,15 @@ export class TitanEncounter implements BossEncounter {
     for (const mark of this.marks) if (!mark.touched && mark.group.visible) mark.hide();
     this.stepStage(dt);
     this.frame.commit();
+    this.frame.velocityAt(0, 3.5, dt, _q2);
+    const ease = 1 - Math.exp(-dt * 10);
+    this.stageVel.x += (_q2.x - this.stageVel.x) * ease; this.stageVel.y += (_q2.y - this.stageVel.y) * ease;
     this.stepBody(dt);
     this.writeHands();
     this.rig.update(dt);
     this.measureHands();
     this.measureFace();
+    this.support = this.supportNow();
     this.toLevel(this.rig.colliders.mouth, this.mouth);
     this.arena.update(dt);
     this.hideCheckpoints();
@@ -765,8 +900,6 @@ export class TitanEncounter implements BossEncounter {
       this.window -= dt;
       if (this.window <= 0) {
         this.windowKind = null; this.rig.glow.back[this.windowSide] = 0;
-        // (the opening's line goes with it, so it cannot stand over the next blow's windup)
-        if (this.hint === HINTS.stomp) this.hint = null;
       }
     }
     if (this.round === 2 && this.riderPos.x > LIP + 2.2 && !this.riderDead) this.loiter += dt;
@@ -856,17 +989,18 @@ export class TitanEncounter implements BossEncounter {
       this.poseAbout(GRIP_POINT, wx, wy, rho, pose);
       return;
     }
-    // Round 3: held by both ends (the toss moves tossY / tossRho), a slow breath of a bob otherwise; a blow
-    // knocks it down in his hands and they spring it back.
-    if (kind !== 'toss') {
+    // Round 3: held by both ends (the toss and the heave move tossY / tossRho), a slow breath of a bob otherwise; a
+    // blow knocks it down in his hands and they spring it back.
+    const tossed = kind === 'toss' || kind === 'heave';
+    if (!tossed) {
       this.tossRate += (-49 * this.tossY - 2 * .7 * 7 * this.tossRate) * dt;
       this.tossY += this.tossRate * dt;
       // (a roll knocked into his grip springs back level)
       this.tossRhoRate += (-30 * this.tossRho - 2 * .55 * 5.5 * this.tossRhoRate) * dt;
       this.tossRho += this.tossRhoRate * dt;
     } else this.tossRhoRate = 0;
-    const bw = kind === 'toss' ? 9 : 3.5;
-    this.breathRate += (bw * bw * ((kind === 'toss' ? 0 : 1) - this.breath) - 2 * bw * this.breathRate) * dt;
+    const bw = tossed ? 9 : 3.5;
+    this.breathRate += (bw * bw * ((tossed ? 0 : 1) - this.breath) - 2 * bw * this.breathRate) * dt;
     this.breath += this.breathRate * dt;
     const bob = .25 * Math.sin(this.time * 1.3) * this.breath;
     const rho = this.tossRho + .035 * Math.sin(this.time * .9) * this.breath;
@@ -1059,7 +1193,7 @@ export class TitanEncounter implements BossEncounter {
     this.offsetWant.x = clamp(this.offsetWant.x, -10, 10);
     this.offsetWant.y = clamp(this.offsetWant.y, -32, 6);
     this.offsetWant.z = clamp(this.offsetWant.z, this.defeated ? -30 : -6, 5.5);
-    const hz = this.move.kind === 'intro' ? .7 : this.move.kind === 'bite' ? 3.4 : 1.6;
+    const hz = this.move.kind === 'intro' ? .7 : this.move.kind === 'bite' ? 3.4 : this.move.kind === 'heave' ? 2.4 : 1.6;
     const w = hz * Math.PI * 2;
     for (const axis of ['x', 'y', 'z'] as const) {
       this.offsetRate[axis] += (-w * w * (this.offset[axis] - this.offsetWant[axis]) - 2 * .85 * w * this.offsetRate[axis]) * dt;
@@ -1111,6 +1245,7 @@ export class TitanEncounter implements BossEncounter {
       case 'toss': return this.stepToss(m, dt);
       case 'bite': return this.stepBite(m);
       case 'brood': return this.stepBrood(m);
+      case 'heave': return this.stepHeave(m, dt);
       case 'fury': return this.stepFury(m);
       case 'volley': return this.stepVolley(m);
       case 'defeat': return this.stepDefeat(m);
@@ -1127,9 +1262,11 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     if (this.finaleDue || this.finale) {
+      // The finale opens with the heave (a death in it comes back to the fury: the heave is not played twice).
+      const opening = !this.finale;
       if (!this.finale) { this.finale = true; this.bankDue = true; }
       this.finaleDue = false;
-      this.begin('fury', m => { m.windup = 2.7; });
+      if (opening) this.begin('heave'); else this.begin('fury', m => { m.windup = 2.7; });
       return;
     }
     // A new round opens with his brood.
@@ -1159,7 +1296,8 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     if (this.round === 2) {
-      // His free hand works the decks: a rider in the pipe is safe from it until he comes out.
+      // His free hand works the stage: the grab and the swat take a deck, the flick is laid under the rider wherever he
+      // is, the bowl too.
       const s = x >= 0 ? 1 : -1;
       if (this.loiter > 1.6 && x > LIP) { this.begin('swat', m => { m.side = 'l'; m.windup = 1.05 - .1 * hits + this.escapeTime(1); }); return; }
       if (step % 2 === 1) {
@@ -1167,10 +1305,11 @@ export class TitanEncounter implements BossEncounter {
         this.begin('grab', m => { m.side = 'l'; m.s = 1; m.windup = [1.6, 1.3, 1.1][Math.min(2, hits)] + this.escapeTime(1); m.x = PRONE_X; });
         return;
       }
-      // (A column, not the deck: a rider moving clears it, as does a jump; one stood on a deck has half a second
-      // more to see it coming, on a slick deck.)
+      // (A column, not the deck: a rider moving clears it, as does a double jump; one stood on a deck has half a second
+      // more to see it coming, on a slick deck. It is laid under him and follows him, into the bowl too.)
       const onIt = this.escapeTime(s) > 0 ? .5 : 0;
-      this.begin('flick', m => { m.side = 'l'; m.s = s; m.windup = [1.25, 1.05, .9][Math.min(2, hits)] + onIt; m.x = this.flickAim(x, s); });
+      this.flickRun = TitanEncounter.flickRunAt(this.flickTarget(x));
+      this.begin('flick', m => { m.side = 'l'; m.s = s; m.windup = [1.25, 1.05, .9][Math.min(2, hits)] + onIt; m.x = TitanEncounter.flickRunX(this.flickRun); });
       return;
     }
     const cycle = ['toss', 'bite', 'toss', 'bite'] as const;
@@ -1218,7 +1357,6 @@ export class TitanEncounter implements BossEncounter {
       }
       mark.heat = clamp(m.t / W, .05, 1);
       this.markDeck(mark, m.s);
-      if (this.hint === null || this.hint === HINTS.stomp) this.hint = HINTS.hand;
       this.pitchWant = .05;
       return;
     }
@@ -1242,7 +1380,6 @@ export class TitanEncounter implements BossEncounter {
       this.rig.impact(side, 1);
       mark.hide();
       this.hazards.push({ box: this.deckColumn(m.s), cause: 'crush' });
-      if (this.hint === HINTS.hand) this.hint = null;
     }
     // Stuck flat on the deck it hit, holding that end down; a moment, then the gem on its back lights.
     if (this.stepProne(m, side, m.s, after - STRIKE, PRONE_TIME[0])) return;
@@ -1309,7 +1446,6 @@ export class TitanEncounter implements BossEncounter {
     const hand = this.intents[side];
     this.flatFor(side).park();
     this.rig.glow.back[side] = 0;
-    if (this.hint === HINTS.stomp) this.hint = null;
     this.flatIntent(hand, m.x, PALM_Y + rise, HAND_SHAPES.relaxed);
     hand.at.z = PRONE_Z - 2;
     hand.pin = false; hand.follow = m.stung ? 4.2 : 2.4; hand.damping = .7; hand.fingerFollow = 4;
@@ -1321,17 +1457,44 @@ export class TitanEncounter implements BossEncounter {
     this.window = seconds;
     this.vulnerable = true;
     this.rig.glow.back[side] = 1;
-    this.hint = HINTS.stomp;
     voice.opening();
   }
 
   private solidFor(side: Side): Solid { return side === 'l' ? this.solids.fistL : this.solids.fistR; }
 
-  /** The flick is for a rider on a deck; one in the pipe has it aimed where he would come out (round 2). */
-  private flickAim(x: number, s: number): number {
-    const inPipe = Math.abs(x) < LIP + .9 && (!this.riderSupported || Math.abs(x) < LIP);
-    if (inPipe) return s * (LIP + 2.3);
-    return s > 0 ? clamp(x, LIP + 1.1, END - .4) : clamp(x, -END + 1.6, -LIP - 1.1);
+  /** Where the flick wants to be for a rider at level x: under him, in the bowl or on a deck; one on a wall's steep top
+   * or over its coping has it at the nearer end of the face, on its top (FLICK_WALL) or on the deck past it (FLICK_IN):
+   * where he will come down. */
+  private flickTarget(x: number): number {
+    const t = clamp(x, FLICK_WEST, FLICK_EAST), a = Math.abs(t), s = Math.sign(t) || 1;
+    if (a <= FLICK_WALL || a >= FLICK_IN) return t;
+    return a - FLICK_WALL < FLICK_IN - a ? s * FLICK_WALL : s * FLICK_IN;
+  }
+
+  /** Level x → the flick's run: the bowl as it is, each deck moved in to just past its wall's top (FLICK_HOP). */
+  private static flickRunAt(x: number): number {
+    const a = Math.abs(x), s = Math.sign(x) || 1;
+    if (a <= FLICK_WALL) return x;
+    if (a >= FLICK_IN) return s * (FLICK_WALL + FLICK_HOP + a - FLICK_IN);
+    return s * (FLICK_WALL + FLICK_HOP * (a - FLICK_WALL) / (FLICK_IN - FLICK_WALL));
+  }
+
+  /** The flick's run → level x. */
+  private static flickRunX(run: number): number {
+    const a = Math.abs(run), s = Math.sign(run) || 1;
+    if (a <= FLICK_WALL) return run;
+    if (a >= FLICK_WALL + FLICK_HOP) return s * (a - FLICK_WALL - FLICK_HOP + FLICK_IN);
+    return s * (FLICK_WALL + (FLICK_IN - FLICK_WALL) * (a - FLICK_WALL) / FLICK_HOP);
+  }
+
+  /** The flicking finger's line through the play plane over level x: a body's middle over a deck or the bowl's floor,
+   * and, on a wall, as far out from the face as that (a body on a wall stands square to it). */
+  private flickPoint(x: number, out: Vec2): Vec2 {
+    const a = Math.abs(x);
+    if (a >= LIP || a <= FLAT) { out.x = x; out.y = (a >= LIP ? DECK : 0) + FLICK_Y; return out; }
+    const s = Math.sign(x), y = titanSurfaceY(x);
+    out.x = x - s * (a - FLAT) / WALL * FLICK_Y; out.y = y + (WALL - y) / WALL * FLICK_Y;
+    return out;
   }
 
   /** The time a rider stood on deck s needs, over a blow that clears all of it, to get back into the pipe:
@@ -1383,7 +1546,6 @@ export class TitanEncounter implements BossEncounter {
       }
       mark.heat = clamp(m.t / W, .05, 1);
       mark.strike(-PIPE_CLEAR, PIPE_CLEAR, 0, PIPE_TOP, false);
-      if (this.hint !== HINTS.pipe) this.hint = HINTS.pipe;
       this.pitchWant = .06;
       return;
     }
@@ -1419,7 +1581,6 @@ export class TitanEncounter implements BossEncounter {
     copyHandShape(hand.shape, HAND_SHAPES.relaxed);
     const lifting = after - STRIKE - PLANT;
     if (lifting < .3) this.plantInPipe(side); else this.solidFor(side).park();
-    if (this.hint === HINTS.pipe && lifting > .2) this.hint = null;
     if (lifting > .7) { this.solidFor(side).park(); this.next(); }
   }
 
@@ -1441,7 +1602,7 @@ export class TitanEncounter implements BossEncounter {
     const hand = this.intents.r;
     const pose = this.frame.pose;
     this.lookOn = 1; this.toWorld(0, DECK, 0, this.lookWant);
-    if (this.crossed(.2)) { voice.roar(1.8); this.hint = null; }
+    if (this.crossed(.2)) voice.roar(1.8);
     if (m.t < 1.4) this.gripApproach('r', hand, m.t / 1.2); else this.gripIntent('r', hand);
     if (m.t < 1.4) {
       // The see-saw settles under him (its pillar still ringing) as he reaches for the west end and takes it.
@@ -1466,55 +1627,66 @@ export class TitanEncounter implements BossEncounter {
     pose.rho -= Math.sin(k * Math.PI) * .07;
     if (m.t > 3.9) {
       this.startRound(2, 'idle', false);
-      this.move.windup = .8; this.hint = HINTS.slick;
+      this.move.windup = .8;
     }
   }
 
   // Round 2 -----------------------------------------------------------------------------------
 
   /** He sets a hand behind the rider, the middle finger cocked against the thumb, and flicks whatever stands on
-   * the mark out of the stage at the lens. The mark follows the rider until FLICK_LOCK before the snap (his grunt);
-   * the finger crosses the play plane at a body's height: a rider gets off the mark, or jumps over the finger. */
+   * the mark out of the stage at the lens. The mark is laid under the rider and chases him, into the bowl and up its
+   * walls, until FLICK_LOCK before the snap (his grunt); the finger crosses the play plane at a body's middle: a
+   * rider gets off the mark, or double-jumps over the finger. */
   private stepFlick(m: Move): void {
     const side = m.side, hand = this.intents[side];
     const W = m.windup, SNAP = .1, HOLD = .3;
-    if (m.t < W - FLICK_LOCK) { m.s = this.riderPos.x >= 0 ? 1 : -1; m.x = this.flickAim(this.riderPos.x, m.s); }
-    const floor = titanSurfaceY(m.x);
+    const hits = ROUND_HEALTH[1] - this.health;
+    if (m.t < W - FLICK_LOCK) {
+      const want = TitanEncounter.flickRunAt(this.flickTarget(this.riderPos.x)), step = FLICK_CHASE[clamp(hits, 0, 2)] * this.stepDt;
+      this.flickRun += clamp(want - this.flickRun, -step, step);
+      m.x = TitanEncounter.flickRunX(this.flickRun);
+      m.s = m.x >= 0 ? 1 : -1;
+    } else if (this.crossed(W - FLICK_LOCK)) {
+      // Locked: a mark caught on a hop over a wall's top settles on the nearer end of it.
+      const a = Math.abs(m.x);
+      if (a > FLICK_WALL && a < FLICK_IN) { m.x = m.s * (a - FLICK_WALL < FLICK_IN - a ? FLICK_WALL : FLICK_IN); this.flickRun = TitanEncounter.flickRunAt(m.x); }
+    }
+    const at = this.flickPoint(m.x, _f2), floor = titanSurfaceY(at.x), onDeck = Math.abs(m.x) >= LIP;
     // The cocked finger's knuckle is steered onto the mark: what the last step missed by is taken off this one.
-    // (Only once the hand has come down: its way down is not a miss.)
+    // (Only once the mark has stopped and the hand has come down: a mark on the move, or the way down, is no miss.)
     const fix = this.aimFix[side], knuckle = this.flickKnuckle[side];
-    if (m.t > W * .5 && m.t < W) fix.x = clamp(fix.x + clamp(m.x - knuckle.x, -2, 2) * .25, -4, 4);
-    if (m.t > W * .62 && m.t < W) fix.y = clamp(fix.y + clamp(floor + FLICK_Y - knuckle.y, -2, 2) * .25, -4, 4);
-    const wx = m.x + fix.x - (knuckle.x - this.wristL[side].x);
-    const wy = floor + FLICK_Y + fix.y - (knuckle.y - this.wristL[side].y);
+    if (m.t > Math.max(W * .5, W - FLICK_LOCK) && m.t < W) fix.x = clamp(fix.x + clamp(at.x - knuckle.x, -2, 2) * .25, -4, 4);
+    if (m.t > Math.max(W * .62, W - FLICK_LOCK) && m.t < W) fix.y = clamp(fix.y + clamp(at.y - knuckle.y, -2, 2) * .25, -4, 4);
+    const wx = at.x + fix.x - (knuckle.x - this.wristL[side].x);
+    const wy = at.y + fix.y - (knuckle.y - this.wristL[side].y);
     const wz = FLICK_Z - (knuckle.z - this.wristL[side].z);
     const mark = this.marks[3], ring = this.marks[5];
     hand.stage = true;
     hand.aim.set(0, 0, 1); hand.dorsal.set(0, 1, 0);
-    this.lookOn = 1; this.toWorld(m.x, floor + 1, 0, this.lookWant);
+    this.lookOn = 1; this.toWorld(at.x, at.y - .5, 0, this.lookWant);
     if (m.t < W) {
-      // Behind him, and lower as it settles: a hand coming down behind the stage, then the finger loaded.
+      // Behind him, and lower as it settles: a fist coming down behind the stage, its middle finger loaded.
       const k = smooth(m.t / (W * .6));
-      copyHandShape(hand.shape, m.t < W * .35 ? HAND_SHAPES.relaxed : HAND_SHAPES.flickLoad);
+      copyHandShape(hand.shape, FLICK_LOAD);
       hand.fingerFollow = 7;
       hand.at.set(wx, wy + 7 * (1 - k), wz - 4 * (1 - k)); hand.follow = 3.4; hand.damping = .65; hand.pin = m.t > W - .12;
       mark.heat = clamp(m.t / W, .1, 1);
-      mark.strike(m.x - FLICK_HALF - .1, m.x + FLICK_HALF + .1, floor, 3.2, Math.abs(m.x) > LIP);
-      ring.heat = mark.heat; ring.circle(m.x, floor + FLICK_Y, 1.05 + .25 * (1 - mark.heat));
-      if (this.hint === null || this.hint === HINTS.slick) this.hint = HINTS.flick;
+      mark.strike(at.x - FLICK_HALF - .1, at.x + FLICK_HALF + .1, floor, 3.2, onDeck);
+      ring.heat = mark.heat; ring.circle(at.x, at.y, 1.05 + .25 * (1 - mark.heat));
       if (this.crossed(W - FLICK_LOCK)) voice.grunt();
       return;
     }
     const after = m.t - W;
-    copyHandShape(hand.shape, HAND_SHAPES.flick);
+    copyHandShape(hand.shape, FLICK_SNAP);
     hand.fingerFollow = 40;
     if (after < SNAP + HOLD) {
       // The flick: the finger springs straight through the play plane, and the hand follows it a little.
       const u = clamp(after / SNAP, 0, 1);
       hand.pin = true; hand.at.set(wx, wy, wz + 1.4 * smooth(u));
       mark.heat = 1; ring.heat = 1;
-      if (after < SNAP) { mark.strike(m.x - FLICK_HALF - .1, m.x + FLICK_HALF + .1, floor, 3.2, Math.abs(m.x) > LIP); ring.circle(m.x, floor + FLICK_Y, 1.05); }
-      if (u > .45) this.hazards.push({ box: { x0: m.x - FLICK_HALF, x1: m.x + FLICK_HALF, y0: floor - .3, y1: floor + FLICK_Y + FLICK_OVER }, cause: 'flick' });
+      if (after < SNAP) { mark.strike(at.x - FLICK_HALF - .1, at.x + FLICK_HALF + .1, floor, 3.2, onDeck); ring.circle(at.x, at.y, 1.05); }
+      if (u > .45) this.hazards.push({ box: { x0: at.x - FLICK_REACH, x1: at.x + FLICK_REACH, y0: at.y - FLICK_REACH, y1: at.y + FLICK_REACH },
+        cause: 'flick', disc: { x: at.x, y: at.y, r: FLICK_REACH } });
       if (m.beat === 0 && u > .45) { m.beat = 1; voice.kick(); this.shake = Math.max(this.shake, .35); }
       return;
     }
@@ -1523,9 +1695,9 @@ export class TitanEncounter implements BossEncounter {
     // lifts as it goes: a rider who jumped it is over it).
     hand.pin = false; hand.follow = 3; hand.at.set(wx, wy + 5, wz - 9);
     const tip = this.flickTip[side];
-    if (tip.z > -3.4 && tip.y < floor + FLICK_Y + FLICK_OVER)
-      this.hazards.push({ box: { x0: tip.x - FLICK_HALF, x1: tip.x + FLICK_HALF, y0: Math.max(floor - .3, tip.y - 1.1), y1: tip.y + FLICK_OVER }, cause: 'flick' });
-    if (this.hint === HINTS.flick) this.hint = null;
+    if (tip.z > -3.4 && tip.y < at.y + FLICK_OVER)
+      this.hazards.push({ box: { x0: tip.x - FLICK_TRAIL, x1: tip.x + FLICK_TRAIL, y0: tip.y - FLICK_TRAIL, y1: tip.y + FLICK_TRAIL },
+        cause: 'flick', disc: { x: tip.x, y: tip.y, r: FLICK_TRAIL } });
     if (after > SNAP + HOLD + .5) this.next();
   }
 
@@ -1544,7 +1716,6 @@ export class TitanEncounter implements BossEncounter {
       hand.at.set(END + 11.5, DECK + 1.6, 0);
       mark.heat = clamp(m.t / W, .1, 1);
       mark.strike(LIP + 1.3, END + .5, DECK, 4, true);
-      this.hint = HINTS.swat;
       return;
     }
     const after = m.t - W;
@@ -1559,7 +1730,6 @@ export class TitanEncounter implements BossEncounter {
     mark.hide();
     this.loiter = 0;
     hand.pin = false; hand.follow = 2.4; hand.at.set(END + 13, DECK + 6, -3);
-    if (this.hint === HINTS.swat) this.hint = null;
     if (after > .8) this.next();
   }
 
@@ -1573,7 +1743,6 @@ export class TitanEncounter implements BossEncounter {
       hand.fingerFollow = 4; hand.pin = false; hand.follow = 2.8; hand.damping = .65;
       mark.heat = clamp(m.t / W, .1, 1);
       mark.strike(LIP + FLAT_LIP, m.x + PALM_HALF, DECK, 10, true);
-      this.hint = HINTS.grab;
       return;
     }
     const after = m.t - W;
@@ -1592,7 +1761,6 @@ export class TitanEncounter implements BossEncounter {
       this.joltRate += -.4 * (m.x - GRIP_POINT.x) / (END * 2);
       // Under the palm as it lands: caught.
       this.hazards.push({ box: onDeck({ x0: m.x - PALM_HALF, x1: m.x + PALM_HALF, y0: DECK - .3, y1: DECK + 3.6 }, m.s), cause: 'crush' });
-      if (this.hint === HINTS.grab) this.hint = null;
     }
     if (m.beat === 1 && after < DROP + GRAB_HOLD) {
       // The fingers close on nothing, then spread flat: stuck there a moment, the gem on its back alight.
@@ -1604,14 +1772,13 @@ export class TitanEncounter implements BossEncounter {
     // Lifted away (missed, or stung).
     this.liftFlat(m, 'l', 11);
     hand.at.x += 4;
-    if (this.hint === HINTS.grab) this.hint = null;
     if (m.t > m.since + .7) this.next();
   }
 
   private stepShift(m: Move): void {
     // Both hands to the ends: he takes the stage level in front of him to throw it.
     const pose = this.frame.pose;
-    if (this.crossed(.1)) { voice.roar(1.6); this.hint = null; }
+    if (this.crossed(.1)) voice.roar(1.6);
     this.lookOn = 1; this.toWorld(0, DECK, 0, this.lookWant);
     const to = { x: 0, y: 0, rho: 0 };
     this.restPose(3, to);
@@ -1647,7 +1814,6 @@ export class TitanEncounter implements BossEncounter {
       // He dips the stage to throw it: heavy underfoot, then light.
       const k = t / DIP;
       this.tossY = -2 * smooth(k); this.tossRate = -2 * 6 * k * (1 - k) / DIP; this.tossRho = 0;
-      this.hint = m.extra ? HINTS.clap : HINTS.toss;
       if (m.extra) this.clapMarks(clamp(k, .1, 1));
       this.toWorld(0, DECK, 0, this.lookWant);
       return;
@@ -1693,7 +1859,6 @@ export class TitanEncounter implements BossEncounter {
     }
     this.holdCaught(dt);
     this.toWorld(0, DECK, 0, this.lookWant);
-    if (this.hint === HINTS.toss || this.hint === HINTS.clap) this.hint = null;
     if (c - CATCH < SETTLE) return;
     if (this.defeated) { this.leaveFrom(); this.begin('defeat'); return; }
     // Settled. He lets go of one end and comes over the deck the rider is on (the pipe is safe from it).
@@ -1739,7 +1904,6 @@ export class TitanEncounter implements BossEncounter {
         }
         mark.heat = clamp(u / W, .05, 1);
         this.markDeck(mark, m.s);
-        if (this.hint === null || this.hint === HINTS.stomp) this.hint = HINTS.hand;
         return;
       }
       if (u < W + STRIKE) {
@@ -1759,7 +1923,6 @@ export class TitanEncounter implements BossEncounter {
       this.rig.impact(side, 1);
       mark.hide();
       this.hazards.push({ box: this.deckColumn(m.s), cause: 'crush' });
-      if (this.hint === HINTS.hand) this.hint = null;
     }
     if (m.beat === 4 || m.beat === 5) {
       if (this.stepProne(m, side, m.s, u - W - STRIKE, PRONE_TIME[2], 4)) return;
@@ -1825,7 +1988,6 @@ export class TitanEncounter implements BossEncounter {
       this.pitchWant = .1 * k;
       mark.heat = clamp(m.t / W, .1, 1);
       mark.strike(-PIPE_CLEAR, PIPE_CLEAR, 0, PIPE_TOP, false);
-      this.hint = HINTS.pipe;
       this.toWorld(0, 1.5, 0, this.lookWant);
       if (this.crossed(.2)) voice.inhale(W);
       return;
@@ -1844,7 +2006,6 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     mark.hide();
-    if (this.hint === HINTS.pipe) this.hint = null;
     if (after > SNAP + STAY + .45) this.next();
   }
 
@@ -1893,11 +2054,9 @@ export class TitanEncounter implements BossEncounter {
       return;
     }
     if (m.beat === 1) {
-      if (this.hint === null || this.hint === HINTS.slick) this.hint = HINTS.imps;
       if (this.brood.alive > 0 && m.t - m.since < BROOD_LIMIT) return;
       if (this.brood.alive > 0) { this.brood.burst(); this.broodTimeouts++; }
       m.beat = 2; m.since = m.t;
-      if (this.hint === HINTS.imps) this.hint = null;
       // The last of them beaten: he takes it badly.
       if (last) { voice.roar(1.3); this.shake = Math.max(this.shake, .35); }
       return;
@@ -1920,11 +2079,125 @@ export class TitanEncounter implements BossEncounter {
 
   // The finale --------------------------------------------------------------------------------
 
-  /** Two stomps into round three he has had enough: the stage hauled level before his face, a roar, magma
-   * rising in his throat. (Shorter after a death in the finale.) */
+  /** The heave, before the finale: the stage dipped deep in both hands (beat 0), driven up (1) and let fly far over
+   * his head (2), caught (3), and settling back into his hands (4); then the fury. In flight nothing holds it: it is
+   * thrown. It falls slower than a body (a rider on it floats, applyFrame) and rolls its rider's end up and back;
+   * the catch stops it dead and knocks the rider down. */
+  private stepHeave(m: Move, dt: number): void {
+    this.flying = true;
+    this.feltLimit = HEAVE_FELT;
+    this.lookOn = 1;
+    if (m.last === 0) {
+      this.heaveFrom = this.tossY;
+      this.heaveSide = this.riderPos.x >= 0 ? 1 : -1;
+      voice.grunt();
+    }
+    if (m.beat === 0) {
+      // Down into a crouch with the stage, both hands under its ends.
+      const u = clamp(m.t / HEAVE_DIP, 0, 1);
+      this.tossY = this.heaveFrom + (HEAVE_DIP_Y - this.heaveFrom) * smooth(u);
+      this.tossRate = (HEAVE_DIP_Y - this.heaveFrom) * 6 * u * (1 - u) / HEAVE_DIP;
+      this.tossRho *= Math.exp(-dt * 4);
+      this.heaveBody();
+      this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+      if (m.t < HEAVE_DIP) return;
+      m.beat = 1; m.since = HEAVE_DIP;
+      voice.roar(2.4);
+      this.shake = Math.max(this.shake, .5);
+      this.rig.glow.flash = .4;
+    }
+    if (m.beat === 1) {
+      // The thrust: up out of the crouch, the stage driven up in his hands.
+      const u = Math.min(m.t - m.since, HEAVE_THRUST);
+      this.tossY = HEAVE_DIP_Y + .5 * HEAVE_PUSH * u * u;
+      this.tossRate = HEAVE_PUSH * u;
+      this.jawWant = smooth(u / HEAVE_THRUST);
+      this.heaveBody();
+      this.toWorld(0, DECK + 6, 0, this.lookWant);
+      if (m.t - m.since < HEAVE_THRUST) return;
+      m.beat = 2; m.since += HEAVE_THRUST;
+      this.shake = Math.max(this.shake, .7);
+      sfx.play('woosh', .9, .55, .05);
+    }
+    if (m.beat === 2) {
+      // Thrown: it flies free, its rider's end rolling up and back; his hands follow it up and then wait under where
+      // its ends will come down.
+      const f = m.t - m.since;
+      if (f < HEAVE_FLIGHT) {
+        this.tossY = HEAVE_RELEASE + HEAVE_SPEED * f - .5 * HEAVE_GRAVITY * f * f;
+        this.tossRate = HEAVE_SPEED - HEAVE_GRAVITY * f;
+        // (squared: the roll sets in and lets go at no speed, so the ends do not jolt at the throw or the catch)
+        this.tossRho = this.heaveSide * HEAVE_ROLL * Math.sin(Math.PI * f / HEAVE_FLIGHT) ** 2;
+        this.floating = true;
+        this.heaveHands(f);
+        this.jawWant = .7 * Math.exp(-f * 2);
+        this.pitchWant = -.28 * smooth(f / .5) * (1 - smooth((f - (HEAVE_FLIGHT - .6)) / .6));
+        this.bodyForce.set(0, 5.6, .3); this.bodyForced = true;
+        this.toWorld(0, DECK, 0, this.lookWant);
+        return;
+      }
+      m.beat = 3; m.since += HEAVE_FLIGHT;
+      // The catch: it comes down into his hands and is stopped dead. Whoever rides it goes down.
+      this.shake = Math.max(this.shake, .9);
+      this.hitStop = Math.max(this.hitStop, .05);
+      voice.slam(1.1);
+      sfx.play('boulderCameraHit2', .5, .7, .05);
+      this.tumbleDue = CATCH_TUMBLE_WAIT;
+      this.tumbleSpin = -(Math.sign(this.riderVel.x) || -this.heaveSide) * CATCH_TUMBLE_SPIN;
+    }
+    if (m.beat === 3) {
+      const c = Math.min(m.t - m.since, HEAVE_CATCH);
+      this.tossY = HEAVE_CATCH_Y + HEAVE_CATCH_SPEED * c + .5 * HEAVE_STOP * c * c;
+      this.tossRate = HEAVE_CATCH_SPEED + HEAVE_STOP * c;
+      this.tossRho *= Math.exp(-dt * 8);
+      this.heaveBody();
+      this.toWorld(0, DECK, 0, this.lookWant);
+      if (m.t - m.since < HEAVE_CATCH) return;
+      m.beat = 4; m.since += HEAVE_CATCH;
+      this.tossY = HEAVE_GIVE_Y; this.tossRate = 0;
+    }
+    // Caught: it rises back to the hold, heavy in his hands. Then the fury.
+    const w = 4.2;
+    this.tossRate += (-w * w * this.tossY - 2 * w * this.tossRate) * dt;
+    this.tossY += this.tossRate * dt;
+    this.tossRho *= Math.exp(-dt * 6);
+    this.heaveBody();
+    this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
+    if (m.t - m.since > HEAVE_SETTLE) this.begin('fury', next => { next.windup = 2.7; });
+  }
+
+  /** His body under the stage he heaves: crouched as it dips, rising as it is driven up, and taking the catch down
+   * with it, so his arms keep their reach to its ends. */
+  private heaveBody(): void {
+    this.bodyForce.set(0, clamp(2 + .85 * this.tossY, -4, 5.6), .6);
+    this.bodyForced = true;
+    this.pitchWant = .1 * clamp(-this.tossY / 4.5, 0, 1);
+  }
+
+  /** The heave's hands in flight, in the world (nothing of the stage holds them): thrown up after it, palms up, then
+   * down to wait under where its ends will come down, cupped for the catch, and there as it arrives. */
+  private heaveHands(f: number): void {
+    const end = HEAVE_FLIGHT, up = HEAVE_RELEASE + 5.5 * Math.sin(Math.PI / 2 * clamp(f / .45, 0, 1));
+    const wait = HEAVE_CATCH_Y + 1.6;
+    const y = f < .45 ? up
+      : f < end - .5 ? up + (wait - up) * smooth((f - .45) / (end - .95))
+      : wait + (HEAVE_CATCH_Y - wait) * smooth((f - (end - .5)) / .5);
+    for (const side of SIDES) {
+      const hand = this.intents[side], k = sideSign(side);
+      hand.stage = false;
+      // (where its grip on the stage will be, the stage at the hold raised by y)
+      hand.at.set(k * GRIP_X, GRIP_Y + HOLD_LIFT + y, GRIP_Z);
+      hand.aim.set(0, 0, 1);
+      hand.dorsal.set(k * Math.SQRT1_2, -Math.SQRT1_2, 0);
+      copyHandShape(hand.shape, f < end - .7 ? HAND_SHAPES.open : HAND_SHAPES.cradle);
+      hand.follow = 3.4; hand.damping = .75; hand.fingerFollow = 4; hand.pin = false;
+    }
+  }
+
+  /** The heave caught, he roars: magma rising in his throat. (Shorter after a death in the finale, which comes back
+   * here rather than to the heave.) */
   private stepFury(m: Move): void {
     const T = m.windup, roarAt = T * .3;
-    this.hint = null;
     this.wantFace(0, FACE_Y, smooth(m.t / Math.min(1.2, T * .5)));
     this.lookOn = 1; this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
     if (this.crossed(.1)) { this.tossRate -= 2.4; this.shake = Math.max(this.shake, .4); }
@@ -1959,7 +2232,6 @@ export class TitanEncounter implements BossEncounter {
       m.x = this.rockAim();
       this.rockMarks(m.x, .15 + .85 * k);
       this.toWorld(this.riderPos.x, this.riderPos.y + 1, 0, this.lookWant);
-      if (this.hint === null) this.hint = HINTS.volley;
       if (m.t < W) return;
       this.spit(m.x, VOLLEY_FLIGHT[hits]);
       m.beat = 1; m.since = m.t;
@@ -2064,22 +2336,17 @@ export class TitanEncounter implements BossEncounter {
     this.rig.glow.rage = Math.min(1, this.rig.glow.rage + (final ? 1 : .3));
     voice.stung(); voice.crack();
     sfx.play('tntBoom', 1, final ? .62 : .85, 0);
-    this.hint = null;
     if (final) { this.defeat(); return; }
     // His grip slips: the stage lurches in his hands and rolls.
     this.tossRate -= 3.2;
     this.tossRhoRate += (this.volleyHits % 2 ? 1 : -1) * .35;
   }
 
-  /** The last rock bursts in his mouth: he reels with his hands to his face, the stage left level in the mist's
-   * updraft, then topples back into the abyss. */
+  /** The last rock bursts in his mouth. His grip slips and the stage lurches down in his hands; one hand and then the
+   * other go to his face, and the stage drops onto the rock shelf below (stepDrop) and settles there. He reels and
+   * topples back into the abyss. A beat after the stage comes to rest, with the rider on his feet, the results. */
   private stepDefeat(m: Move): void {
-    const pose = this.frame.pose;
-    this.hint = null;
     this.windowKind = null;
-    const to = { x: 0, y: 0, rho: 0 };
-    this.restPose(this.round === 1 ? 1 : 3, to);
-    this.carry(to, m.t / 2.4, 2.4, pose);
     this.rig.glow.maw = 1; this.rig.glow.rage = 1;
     // Magma gushes from his mouth while he reels.
     if (m.t < 2.8 && Math.floor(m.t * 12) !== Math.floor(m.last * 12))
@@ -2088,10 +2355,21 @@ export class TitanEncounter implements BossEncounter {
     if (this.crossed(2.5)) voice.collapse(3.5);
     if (this.crossed(3.1)) voice.fall(1.6);
     this.jawWant = m.t < 2.4 ? .9 : .6;
+    // (the fight ends in round three; on the see-saw's pillar, as none does, the stage would settle level on it)
+    const dropping = this.round > 1;
+    if (dropping) this.stepDrop(m);
+    else {
+      const to = { x: 0, y: 0, rho: 0 };
+      this.restPose(1, to);
+      this.carry(to, m.t / 2.4, 2.4, this.frame.pose);
+      if (this.drop.rest < 0 && m.t > 2.4) this.drop.rest = m.t;
+    }
     if (m.t < 2.4) {
-      // Reeling: his hands to his face, staggering back.
+      // Reeling: his hands to his face, each once it has let go of the stage, staggering back.
       const head = this.rig.colliders.head.center;
       for (const side of SIDES) {
+        // (a hand still on its end keeps its grip: idleIntents')
+        if (dropping && m.t < DROP_SLIP + (side === 'l' ? 0 : DROP_LETGO)) continue;
         const hand = this.intents[side], k = sideSign(side);
         hand.stage = false; hand.pin = false; hand.follow = 2.2; hand.damping = .65; hand.fingerFollow = 4;
         hand.at.set(head.x + k * 5.5, head.y - 1.5 + Math.sin(m.t * 5 + k) * .8, head.z + 6);
@@ -2100,19 +2378,127 @@ export class TitanEncounter implements BossEncounter {
       }
       this.bodyForce.set(Math.sin(m.t * 2.3) * 2.2, -1 - m.t * .6, -1 - m.t * 1.6); this.bodyForced = true;
       this.pitchWant = -.18 - .1 * Math.sin(m.t * 3);
+    } else {
+      // Toppling back into the abyss, arms thrown up.
+      const f = m.t - 2.4;
+      for (const side of SIDES) {
+        const hand = this.intents[side], k = sideSign(side);
+        hand.stage = false; hand.pin = false; hand.follow = 1.6; hand.damping = .7; hand.fingerFollow = 3;
+        hand.at.set(k * (14 + f * 3), 8 - f * f * 9, -14 - f * 5);
+        copyHandShape(hand.shape, HAND_SHAPES.open);
+      }
+      this.bodyForce.set(0, -2.4 - f * f * 10, -4.8 - f * 7); this.bodyForced = true;
+      this.pitchWant = -.4;
+    }
+    if (this.crossed(4.3)) { this.shake = Math.max(this.shake, .6); voice.splash(1.2); }
+    // The beat: from the stage at rest (and his splash), with the rider on his feet (or a while longer if not).
+    const rest = this.drop.rest;
+    if (rest >= 0 && m.t > Math.max(4.6, rest + DROP_BEAT) && (this.riderSupported || m.t > rest + DROP_BEAT + 3))
+      this.canFinish = true;
+  }
+
+  /** The stage let go of. Its grip slips in both hands (it lurches down, its east end dips), it hangs from the west
+   * hand a moment (the east end swings down), then it falls free as a body onto the rock shelf: it lands on its low
+   * corner, slams flat, rocks and comes to rest. A rider on it floats as it falls (applyFrame). */
+  private stepDrop(m: Move): void {
+    const d = this.drop, pose = this.frame.pose, t = m.t, dt = this.stepDt;
+    this.flying = d.rest < 0 || t < d.rest + 1;
+    this.feltLimit = DROP_FELT;
+    if (t < DROP_SLIP) {
+      // (it goes on at the speed it had, eased out: stopped where it was, a bobbing stage halted under its rider)
+      const tau = .25, carried = tau * (1 - Math.exp(-t / tau)), from = this.fromPose, rate = this.fromRate;
+      const lurch = -1.3 * smooth(t / .4) + .12 * Math.sin(t * 34) * smooth(t / .1) * Math.exp(-t * 4);
+      pose.x = from.x + rate.x * carried;
+      pose.y = from.y + rate.y * carried + lurch;
+      pose.rho = from.rho + rate.rho * carried - .05 * smooth(t / DROP_SLIP);
       return;
     }
-    // Toppling back into the abyss, arms thrown up.
-    const f = m.t - 2.4;
-    for (const side of SIDES) {
-      const hand = this.intents[side], k = sideSign(side);
-      hand.stage = false; hand.pin = false; hand.follow = 1.6; hand.damping = .7; hand.fingerFollow = 3;
-      hand.at.set(k * (14 + f * 3), 8 - f * f * 9, -14 - f * 5);
-      copyHandShape(hand.shape, HAND_SHAPES.open);
+    if (t < DROP_SLIP + DROP_LETGO) {
+      // Hanging from the west hand: its weight turns it about that grip, the east end going down.
+      if (this.crossed(DROP_SLIP)) {
+        placeOnStage(this.frame.committed, -GRIP_X, GRIP_Y, _q2);
+        d.px = _q2.x; d.py = _q2.y; d.rho = this.frame.committed.rho; d.w = 0;
+      }
+      const lever = Math.hypot(GRIP_X + DROP_COM.x, GRIP_Y - DROP_COM.y);
+      d.w -= DROP_GRAVITY * (GRIP_X + DROP_COM.x) / (DROP_INERTIA + lever * lever) * dt;
+      d.rho += d.w * dt;
+      this.poseAbout(_DROP_PIVOT, d.px, d.py, d.rho, pose);
+      return;
     }
-    this.bodyForce.set(0, -2.4 - f * f * 10, -4.8 - f * 7); this.bodyForced = true;
-    this.pitchWant = -.4;
-    if (this.crossed(4.3)) { this.shake = Math.max(this.shake, .6); voice.splash(1.2); }
-    if (m.t > 4.6) this.canFinish = true;
+    if (this.crossed(DROP_SLIP + DROP_LETGO)) {
+      // Let go: a body in free fall from here, moving as it turned about the grip it hung from.
+      placeOnStage(this.frame.committed, DROP_COM.x, DROP_COM.y, _q2);
+      d.x = _q2.x; d.y = _q2.y; d.rho = this.frame.committed.rho;
+      d.vx = -d.w * (d.y - d.py); d.vy = d.w * (d.x - d.px);
+      d.still = 0; d.landed = false; d.rest = -1;
+    }
+    if (d.rest >= 0) { this.poseAbout(DROP_COM, d.x, d.y, d.rho, pose); return; }
+    this.floating = !d.landed;
+    d.vy -= DROP_GRAVITY * dt;
+    d.x += d.vx * dt; d.y += d.vy * dt; d.rho += d.w * dt;
+    // The slab's bottom corners against the shelf: each one in it is pushed out and stopped (leaving at its bounce),
+    // and held by the rock's grip as hard as it presses.
+    const c = Math.cos(d.rho), s = Math.sin(d.rho), ground = TITAN_SHELF.top;
+    let deepest = 0, touching = 0, impact = 0, struck = 0;
+    for (let i = 0; i < 2; i++) {
+      const k = this.dropContacts[i], lx = (i ? 1 : -1) * DROP_CORNER_X - DROP_COM.x, ly = DROP_CORNER_Y - DROP_COM.y;
+      k.rx = c * lx - s * ly; k.ry = s * lx + c * ly;
+      const depth = ground - (d.y + k.ry);
+      k.on = depth > -.01 && Math.abs(d.x + k.rx) < TITAN_SHELF.half;
+      if (!k.on) continue;
+      k.jn = 0; k.jt = 0;
+      const vcy = d.vy + d.w * k.rx;
+      k.bounce = vcy < -1.5 ? -DROP_BOUNCE * vcy : 0;
+      if (-vcy > impact) { impact = -vcy; struck = i ? 1 : -1; }
+      deepest = Math.max(deepest, depth);
+      touching++;
+    }
+    for (let iter = 0; iter < 8 && touching > 0; iter++) {
+      for (const k of this.dropContacts) {
+        if (!k.on) continue;
+        const vcy = d.vy + d.w * k.rx;
+        let jn = (k.bounce - vcy) / (1 + k.rx * k.rx / DROP_INERTIA);
+        const total = Math.max(0, k.jn + jn); jn = total - k.jn; k.jn = total;
+        d.vy += jn; d.w += k.rx * jn / DROP_INERTIA;
+        const vcx = d.vx - d.w * k.ry;
+        let jt = -vcx / (1 + k.ry * k.ry / DROP_INERTIA);
+        const held = clamp(k.jt + jt, -DROP_FRICTION * k.jn, DROP_FRICTION * k.jn); jt = held - k.jt; k.jt = held;
+        d.vx += jt; d.w -= k.ry * jt / DROP_INERTIA;
+      }
+    }
+    if (deepest > 0) d.y += deepest;
+    if (touching > 0) d.w *= Math.exp(-dt * .8);
+    if (impact > 5 && this.time - this.lastThud > .2) {
+      // A corner strikes the rock: the first blow hard, the rocking's lighter.
+      this.lastThud = this.time;
+      const hard = clamp(impact / 30, .25, 1);
+      this.shake = Math.max(this.shake, .35 + .65 * hard);
+      voice.slam(.5 + .8 * hard);
+      sfx.play('tntBoom', .45 + .5 * hard, .5, .05);
+      this.embers.burst(struck * DROP_CORNER_X, DROP_CORNER_Y + .4, 2.5, Math.round(10 + 30 * hard), 6 + 8 * hard, .28, 2, .8);
+      d.landed = true;
+    }
+    if (touching === 2 && Math.abs(d.vx) + Math.abs(d.vy) < .15 && Math.abs(d.w) < .03) d.still += dt; else d.still = 0;
+    if (d.still > .35) { d.rest = t; d.vx = d.vy = d.w = 0; }
+    this.poseAbout(DROP_COM, d.x, d.y, d.rho, pose);
+  }
+
+  /** What holds the stage up this step (see Support). */
+  private supportNow(): Support {
+    const m = this.move;
+    if (m.kind === 'defeat' && this.round > 1 && m.t >= DROP_SLIP + DROP_LETGO) return this.drop.landed ? 'ground' : 'falling';
+    if (this.round === 1 && (m.kind !== 'tear' || m.t < 1.4)) return 'pillar';
+    if ((m.kind === 'heave' && m.beat === 2) || (m.kind === 'toss' && m.beat === 1)) return 'thrown';
+    return this.holdingHands() > 0 ? 'held' : 'none';
+  }
+
+  /** How many hands hold an end of the stage: pinned to its grip, and there (each wrist as measured). */
+  private holdingHands(): number {
+    let n = 0;
+    for (const side of SIDES) {
+      const hand = this.intents[side], w = this.wristL[side], k = sideSign(side);
+      if (hand.pin && hand.stage && Math.hypot(w.x - k * GRIP_X, w.y - GRIP_Y, w.z - GRIP_Z) < GRIP_NEAR) n++;
+    }
+    return n;
   }
 }

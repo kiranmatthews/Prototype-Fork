@@ -238,7 +238,7 @@ import { CharacterRigidMeshBatches } from './character/rigidMeshBatch';
 import { captureSpinCharacter } from './spin-effects/smear';
 import { withSpinArmPose, SPIN_ELBOW_BEND_DEGREES } from './spin-effects/armPose';
 import { SPIN_SMEAR_POSE_REVISION } from './spin-effects/storageKeys';
-import { BodyLensRun } from './lensRun';
+import { BodyLensRun, type LensSkull } from './lensRun';
 import { CharacterBreakApart } from './character/breakApart';
 import { BailMotion } from './character/bailMotion';
 import { resolveBailGroundVelocity, stepBailGroundSpin } from './character/bailGroundContact';
@@ -1049,6 +1049,7 @@ const _plantV = new THREE.Vector3();
 const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
 const _boardLine = new THREE.Vector3(); // Player.boardLine
+const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -1147,6 +1148,7 @@ interface GroundHit {
   crate?: Crate; // identity-bearing temporary lid support
   moverId?: number; // standing on a moving platform: ride along with it
   conveyorId?: number; // standing on a conveyor belt: carried along while free to move
+  conveyorBelt?: boolean; // moving-belt collider (e.g. Shopify park conveyor)
   crumbleId?: number; // standing on a crumble pad: it starts breaking
   slippy?: boolean; // an icy/slick plank: friction cut so you skate on and can't stop short
   iceGrip?: number; // authored multiplier; absence uses the shared surface default
@@ -1337,9 +1339,27 @@ const LEAN_Q = new THREE.Quaternion();
 const _renderDelta = new THREE.Vector3(); // post-step root correction
 /** Up the screen, as the stick reads it with no camera to follow (read only, by every caller). */
 const SCREEN_UP = { x: 0, z: -1 };
-const _lensBody = new THREE.Quaternion(); // the body as drawn, under a lens run
-const _lensMiddle = new THREE.Vector3(), _lensUp = new THREE.Vector3(), _lensLeft = new THREE.Vector3();
-const _lensRight = new THREE.Vector3(), _lensFront = new THREE.Vector3(), _lensBasis = new THREE.Matrix4();
+/** The body as drawn, under a lens run (what BodyLensRun.pose reads), and the scratch its splat is solved in. */
+const _lensBody = { hips: new THREE.Vector3(), head: new THREE.Vector3(), headOrientation: new THREE.Quaternion() };
+const _lensX = new THREE.Vector3(), _lensY = new THREE.Vector3(), _lensZ = new THREE.Vector3(), _lensBasis = new THREE.Matrix4();
+const _lensSquash = new THREE.Vector3(), _lensInverse = new THREE.Matrix4(), _lensBox = new THREE.Box3(), _lensPartBox = new THREE.Box3();
+const _splatTurn = new THREE.Quaternion(), _splatParent = new THREE.Quaternion();
+const _splatCentre = new THREE.Vector3(), _splatShoulder = new THREE.Vector3(), _splatReach = new THREE.Vector3();
+const _splatPole = new THREE.Vector3(), _splatUpper = new THREE.Vector3(), _splatFore = new THREE.Vector3();
+const _splatAxis = new THREE.Vector3(), _splatFingers = new THREE.Vector3(), _splatPalm = new THREE.Vector3();
+const _splatShoulderQ = new THREE.Quaternion(), _splatElbowQ = new THREE.Quaternion(), _splatWristQ = new THREE.Quaternion();
+/** The splat a flicked body lands on the lens in (Player.poseLensSplat), as the local turns (x, y, z radians,
+ * Euler XYZ) of the joints it sets outright, its left side's (its right mirrors them): upright from its hips
+ * to its head, shoulders shrugged up, and legs splayed below like a frog's on a window. */
+const LENS_SPLAT_TURNS: ReadonlyArray<readonly [string, number, number, number]> = [
+  ['hips', 0, 0, 0], ['torso-root', 0, 0, 0], ['spine', 0, 0, 0], ['chest', 0, 0, 0], ['neck', 0, 0, 0], ['head', 0, 0, 0],
+  ['clavicle-left', 0, 0, .2], ['hip-left', .1, 0, .85], ['knee-left', .3, 0, -.75], ['ankle-left', .6, 0, 0],
+];
+/** ...and its hands, flat on the glass either side of its face: where each wrist goes (rider units: out to that
+ * hand's side of the skull's visual centre, up from it, and back from the glass its face is pressed to, so that
+ * its glove's palm, which stands out in front of the wrist, just meets the glass), which way its fingers point
+ * and which way its elbow bends (x outward). */
+const LENS_SPLAT_HAND = { wrist: { out: .5, up: -.12, back: .14 }, fingers: [.35, 1, 0], elbow: [1, -.5, -.6] } as const;
 
 const BAIL_MOTOR_LABELS = {balance:'Catching balance',flight:'In flight',brace:'Bracing',roll:'Rolling out',rest:'Supported'} as const;
 
@@ -1961,8 +1981,20 @@ export class Player {
   /** Flicked out of a boss's stage at the lens: the death's body flies there (BodyLensRun), once the game asks. */
   private lensFlick = false;
   private lensRun: BodyLensRun | null = null;
-  /** The bones a lens run measures the drawn body by (looked up as each run begins; false: the model has none). */
-  private lensBones: { hips: THREE.Object3D; head: THREE.Object3D; left: THREE.Object3D; right: THREE.Object3D } | false | null = null;
+  /** Where the last step drew a flicked body's root on its lens run (a pause draws it there), and how a frame
+   * drew it before holding it to the shot (holdLensRunToShot; put back after the draw). */
+  private readonly lensDrawnAt = new THREE.Vector3();
+  private readonly lensHeldAt = new THREE.Vector3();
+  private readonly lensHeldTurn = new THREE.Quaternion();
+  private lensHeld = false;
+  /** What a lens run measures and poses the drawn body by: its hips, its head's presentation mount and its
+   * skull's visual centre, and for the splat the joints it turns outright (each with its turn) and the arms it
+   * solves (side: 1 its left, -1 its right). Looked up as each run begins; false: the model has none of the
+   * first three. */
+  private lensBones: { hips: THREE.Object3D; head: THREE.Object3D; centre: THREE.Object3D;
+    turns: ReadonlyArray<{ readonly joint: THREE.Object3D; readonly turn: THREE.Quaternion }>;
+    arms: ReadonlyArray<{ readonly side: number; readonly shoulder: THREE.Object3D; readonly elbow: THREE.Object3D;
+      readonly wrist: THREE.Object3D; readonly mount: THREE.Object3D }> } | false | null = null;
   private deathElapsed = 0;
   private deathRagdoll = false;
   private breakApart: CharacterBreakApart | null = null;
@@ -2873,6 +2905,9 @@ export class Player {
   private readonly naturalGrindVelocity = new THREE.Vector3();
   private readonly naturalGrindEnd = new THREE.Vector3();
   private prevPos = new THREE.Vector3(); // for travel-direction facing
+  private readonly conveyorCarry = new THREE.Vector3(); // world carry applied by conveyor/conveyor-crate this tick
+  private readonly activeBeltVel = new THREE.Vector3(); // horizontal velocity of conveyor belt under wheels this tick
+  private readonly prevConveyorVel = new THREE.Vector3(); // last tick's conveyor belt velocity while mounted & grounded
   /** Cumulative coordinate rebases, consumed by the camera (never a respawn). */
   verticalLoopOffset = 0;
   private readonly loopRebaseMatrix=new THREE.Matrix4();
@@ -4114,7 +4149,8 @@ export class Player {
           skateCharge,
           crawl: THREE.MathUtils.clamp(crawlMotion, 0, 1),
           crawlSpeed: this.crawling ? Math.hypot(
-            this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z,
+            this.pos.x - this.prevPos.x - this.conveyorCarry.x,
+            this.pos.z - this.prevPos.z - this.conveyorCarry.z,
           ) / CONST.fixedStep : 0,
           crouch: THREE.MathUtils.clamp(crouchPose, 0, 1),
           skate: THREE.MathUtils.clamp(this.skatePose, 0, 1),
@@ -4187,40 +4223,180 @@ export class Player {
   beginLensRun(eye: THREE.Vector3, view: THREE.Vector3): BodyLensRun | null {
     if (!this.lensFlick || this.state !== 'dead' || this.lensRun) return null;
     this.lensFlick = false;
-    this.lensRun = new BodyLensRun(this.pos, eye, view);
     this.lensBones = null;
+    // Measured as he is drawn when struck: where his hips are (from his root as it is now) and his skull's size.
+    const body = this.measureLensBody();
+    const hips = body.hips.sub(this.group.position).add(this.pos);
+    this.lensRun = new BodyLensRun(this.pos, hips, eye, view, this.measureLensSkull(), this.cam?.fov ?? TUNING.camFov,
+      this.cam?.aspect);
     sfx.play('woosh2', .9, .8, 0);
     return this.lensRun;
   }
 
-  /** The body as it is drawn (a death pose lays the skeleton down inside its group), measured off its skeleton:
-   * its left from hip to hip, its up from the hips to the head, its front from those; its middle at the hips.
-   * Without the bones, the group's own. */
-  private measureDrawnBody(orientation: THREE.Quaternion, middle: THREE.Vector3): THREE.Quaternion {
-    orientation.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion);
-    middle.copy(this.group.position).add(_lensUp.set(0, .9, 0));
-    if (this.lensBones === null) {
-      const bones = new Map<string, THREE.Object3D>();
-      this.bodyGroup.traverse(o => { if ((o as THREE.Bone).isBone && !bones.has(o.name)) bones.set(o.name, o); });
-      const hips = bones.get('hips'), head = bones.get('head'), left = bones.get('hip-left'), right = bones.get('hip-right');
-      this.lensBones = hips && head && left && right ? { hips, head, left, right } : false;
+  /** Hold a flicked body, as this frame draws it, to the shot as it is drawn (BodyLensRun.holdToShot): after the
+   * camera is placed, knock and all, before the draw; `alpha` as applyRenderInterpolation drew it. For the frame
+   * only: restoreRenderPose puts it back. */
+  holdLensRunToShot(camera: THREE.Camera, alpha: number): void {
+    if (!this.lensRun || this.state !== 'dead') return;
+    if (!this.lensHeld) {
+      this.lensHeldAt.copy(this.group.position);
+      this.lensHeldTurn.copy(this.group.quaternion);
+      this.lensHeld = true;
     }
-    const b = this.lensBones;
-    if (!b) return orientation;
-    b.hips.getWorldPosition(middle);
-    b.head.getWorldPosition(_lensUp).sub(middle);
-    b.left.getWorldPosition(_lensLeft).sub(b.right.getWorldPosition(_lensRight));
-    if (_lensUp.lengthSq() < 1e-6) return orientation;
-    _lensUp.normalize();
-    // (the left as the group has it, if the hips are named the other way round, or lie along the spine)
-    _lensRight.set(1, 0, 0).applyQuaternion(orientation);
-    if (_lensLeft.dot(_lensRight) < 0) _lensLeft.negate();
-    _lensLeft.addScaledVector(_lensUp, -_lensLeft.dot(_lensUp));
-    if (_lensLeft.lengthSq() < 1e-6) _lensLeft.copy(_lensRight).addScaledVector(_lensUp, -_lensRight.dot(_lensUp));
-    if (_lensLeft.lengthSq() < 1e-6) return orientation;
-    _lensLeft.normalize();
-    _lensFront.crossVectors(_lensLeft, _lensUp);
-    return orientation.setFromRotationMatrix(_lensBasis.makeBasis(_lensLeft, _lensUp, _lensFront));
+    this.lensRun.holdToShot(this.group, camera, alpha);
+  }
+
+  /** The end of a flick's lens run, if he is on one (a respawn, or a placement that brings him back without
+   * one: a debug stop's warp). The joints its splat set outright are stood as they were built: the animation
+   * runtime starts each step from its own pose, but a bare native controller leaves some of them alone (his
+   * shoulders' shrug) and would carry them into the next life. */
+  private endLensRun(): void {
+    const b = this.lensRun ? this.lensBones : null;
+    if (b) {
+      const stand = (joint: THREE.Object3D) => {
+        const pose = this.takeStartPose.get(joint);
+        if (pose) joint.quaternion.copy(pose.quaternion);
+      };
+      for (const { joint } of b.turns) stand(joint);
+      for (const { shoulder, elbow, wrist } of b.arms) { stand(shoulder); stand(elbow); stand(wrist); }
+    }
+    this.lensFlick = false; this.lensRun = null;
+  }
+
+  /** What a lens run measures and poses the body by (see lensBones). */
+  private lensRig() {
+    if (this.lensBones === null) {
+      const joints = new Map<string, THREE.Object3D>();
+      this.bodyGroup.traverse(o => { if (o.name && !joints.has(o.name)) joints.set(o.name, o); });
+      const hips = joints.get('hips'), head = joints.get('head-presentation'), centre = joints.get('socket-head-visual-center');
+      const turns: { joint: THREE.Object3D; turn: THREE.Quaternion }[] = [];
+      const turn = (name: string, x: number, y: number, z: number) => {
+        const joint = joints.get(name);
+        if (joint) turns.push({ joint, turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)) });
+      };
+      for (const [name, x, y, z] of LENS_SPLAT_TURNS) {
+        turn(name, x, y, z);
+        if (name.endsWith('-left')) turn(`${name.slice(0, -5)}-right`, x, -y, -z);
+      }
+      const arms: { side: number; shoulder: THREE.Object3D; elbow: THREE.Object3D; wrist: THREE.Object3D; mount: THREE.Object3D }[] = [];
+      for (const [side, name] of [[1, 'left'], [-1, 'right']] as const) {
+        const shoulder = joints.get(`shoulder-${name}`), elbow = joints.get(`elbow-${name}`);
+        const wrist = joints.get(`wrist-${name}`), mount = joints.get(`hand-rest-orientation-${name}`);
+        if (shoulder && elbow && wrist && mount && elbow.parent === shoulder && wrist.parent === elbow && mount.parent === wrist)
+          arms.push({ side, shoulder, elbow, wrist, mount });
+      }
+      this.lensBones = hips && head && centre ? { hips, head, centre, turns, arms } : false;
+    }
+    return this.lensBones;
+  }
+
+  /** The body as it is drawn (a death pose lays the skeleton down inside its group), measured off its skeleton
+   * (world): its hips, its skull's visual centre, and its head's own axes (x its left, y its crown, z out of its
+   * face). Without the bones, the group's own, its middle a body's middle up. */
+  private measureLensBody(): typeof _lensBody {
+    const body = _lensBody, b = this.lensRig();
+    if (!b) {
+      body.headOrientation.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion);
+      body.hips.copy(this.group.position).y += .9;
+      body.head.copy(body.hips);
+      return body;
+    }
+    b.hips.getWorldPosition(body.hips);
+    b.centre.getWorldPosition(body.head);
+    // (square, whatever the body's own stretch does to them: the face first, the crown square to it)
+    b.head.matrixWorld.extractBasis(_lensX, _lensY, _lensZ);
+    _lensZ.normalize();
+    _lensY.addScaledVector(_lensZ, -_lensY.dot(_lensZ)).normalize();
+    _lensX.crossVectors(_lensY, _lensZ);
+    body.headOrientation.setFromRotationMatrix(_lensBasis.makeBasis(_lensX, _lensY, _lensZ));
+    return body;
+  }
+
+  /** The skull's size as it is drawn, off the boxes of everything shown on the head's presentation mount,
+   * along the head's own axes (metres). */
+  private measureLensSkull(): LensSkull {
+    const b = this.lensRig();
+    _lensBox.makeEmpty();
+    if (b) {
+      b.centre.updateWorldMatrix(true, false);
+      b.head.updateWorldMatrix(false, true);
+      _lensInverse.copy(b.head.matrixWorld).invert();
+      b.head.traverseVisible(o => {
+        const geometry = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry : null;
+        if (!geometry?.attributes.position) return;
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        _lensBasis.multiplyMatrices(_lensInverse, o.matrixWorld);
+        _lensBox.union(_lensPartBox.copy(geometry.boundingBox!).applyMatrix4(_lensBasis));
+      });
+    }
+    // (no skull to measure: a head of a rider's proportions, about its middle)
+    if (!b || _lensBox.isEmpty()) return { height: .9, width: .8, front: .38, middle: 0 };
+    b.head.matrixWorld.extractBasis(_lensX, _lensY, _lensZ);
+    const wide = _lensX.length(), tall = _lensY.length(), deep = _lensZ.length(), centre = b.centre.position;
+    return {
+      height: (_lensBox.max.y - _lensBox.min.y) * tall,
+      width: (_lensBox.max.x - _lensBox.min.x) * wide,
+      front: (_lensBox.max.z - centre.z) * deep,
+      middle: ((_lensBox.max.y + _lensBox.min.y) / 2 - centre.y) * tall,
+    };
+  }
+
+  /** Where a node of the rider's skeleton is, and how it is turned, in the rider's own space (inside
+   * procedural-rider, with no body scale: the splat is solved there). */
+  private riderSpace(node: THREE.Object3D, position: THREE.Vector3, orientation: THREE.Quaternion): void {
+    position.set(0, 0, 0); orientation.identity();
+    for (let o: THREE.Object3D | null = node; o && o !== this.riderG; o = o.parent) {
+      position.multiply(o.scale).applyQuaternion(o.quaternion).add(o.position);
+      orientation.premultiply(o.quaternion);
+    }
+  }
+
+  /** A flicked body's splat on the lens (`run`), spread over the death clip as it flies in (run.spread): upright
+   * from its hips to its head, shoulders shrugged and legs splayed below (LENS_SPLAT_TURNS), and each arm solved
+   * to put its hand flat on the glass beside its face (LENS_SPLAT_HAND), where the glass is as the face flattens
+   * on it. On the pose as it will be drawn, after the proportions; the animation runtime starts each step's
+   * pose from its own again, so nothing builds up, and the run's end stands the joints it set outright as they
+   * were built (endLensRun). */
+  private poseLensSplat(run: BodyLensRun): void {
+    const b = this.lensRig(), w = Math.min(1, run.spread);
+    if (!b || !this.riderG || !(w > 0)) return;
+    for (const { joint, turn } of b.turns) joint.quaternion.slerp(turn, w);
+    this.riderSpace(b.centre, _splatCentre, _splatParent);
+    const hand = LENS_SPLAT_HAND, fingers = hand.fingers, bend = hand.elbow;
+    // The glass, out from the skull's centre: where its face stands out to, flattened against it (rider units).
+    const glass = run.skull.front * run.faceSquash(_lensSquash).z /
+      (this.riderG.scale.z * this.bodyGroup.scale.z * this.group.scale.z);
+    for (const { side, shoulder, elbow, wrist, mount } of b.arms) {
+      // The arm's two bones in the rider's space, from the shoulder (turned in its parent's frame) to the
+      // wrist beside the face, the elbow out, down and back off the line between them.
+      this.riderSpace(shoulder, _splatShoulder, _splatParent);
+      _splatParent.multiply(_splatTurn.copy(shoulder.quaternion).invert());
+      const upper = elbow.position.length(), fore = wrist.position.length();
+      _splatReach.set(side * hand.wrist.out, hand.wrist.up, glass - hand.wrist.back).add(_splatCentre).sub(_splatShoulder);
+      if (upper < 1e-4 || fore < 1e-4 || _splatReach.lengthSq() < 1e-8) continue;
+      const reach = THREE.MathUtils.clamp(_splatReach.length(), Math.abs(upper - fore) + 1e-4, (upper + fore) * .999);
+      _splatReach.normalize();
+      _splatPole.set(side * bend[0], bend[1], bend[2]).addScaledVector(_splatReach, -_splatPole.dot(_splatReach)).normalize();
+      const cos = (upper * upper + reach * reach - fore * fore) / (2 * upper * reach);
+      _splatUpper.copy(_splatReach).multiplyScalar(cos).addScaledVector(_splatPole, Math.sqrt(Math.max(0, 1 - cos * cos)));
+      _splatFore.copy(_splatReach).multiplyScalar(reach).addScaledVector(_splatUpper, -upper).normalize();
+      // Each bone turned from its rest line (toward its child joint) onto its own, in its parent's frame.
+      _splatShoulderQ.setFromUnitVectors(_splatAxis.copy(elbow.position).normalize(),
+        _splatUpper.applyQuaternion(_splatTurn.copy(_splatParent).invert()));
+      _splatParent.multiply(_splatShoulderQ);
+      _splatElbowQ.setFromUnitVectors(_splatAxis.copy(wrist.position).normalize(),
+        _splatFore.applyQuaternion(_splatTurn.copy(_splatParent).invert()));
+      _splatParent.multiply(_splatElbowQ);
+      // The hand flat on the glass: its palm (the mount's -z) at it, its fingers (the mount's -y) up and out.
+      _splatPalm.set(0, 0, 1);
+      _splatFingers.set(side * fingers[0], fingers[1], fingers[2]).addScaledVector(_splatPalm, -fingers[2]).normalize();
+      _splatAxis.crossVectors(_splatFingers, _splatPalm);
+      _splatWristQ.setFromRotationMatrix(_lensBasis.makeBasis(_splatAxis, _splatFingers.negate(), _splatPalm.negate()))
+        .premultiply(_splatTurn.copy(_splatParent).invert()).multiply(_splatTurn.copy(mount.quaternion).invert());
+      shoulder.quaternion.slerp(_splatShoulderQ, w);
+      elbow.quaternion.slerp(_splatElbowQ, w);
+      wrist.quaternion.slerp(_splatWristQ, w);
+    }
   }
 
 
@@ -4687,6 +4863,8 @@ export class Player {
     this.characterProportionLayer.apply(proportions, {
       upperArmRestAngleWeight,
       crawlPalmWeight: options.crawlPalmWeight ?? this.authoredCrawlPalmWeight,
+      // (a face flattened on the glass of the lens it was flicked into: the head alone, reapplied each pass)
+      headSquash: this.lensRun?.faceSquash(_lensSquash),
     });
     this.rivalShirt?.setLength(this.playerAnimationBridge?.deformationValue('deform.torso.length')??1);
     this.meshyShorts?.setLegStretch(
@@ -5042,6 +5220,14 @@ export class Player {
     this.wallPlantHoldBackBefore.copy(this.wallPlantHoldBackDrawn);
     this.renderInterpolator.collapse();
     this.group.position.copy(this.pos);
+    // A flicked body on its lens run is drawn where its last step put it (off its root, which is where it slides
+    // from), held to the shot as it stands: a pause draws it in a frame of its own, without the frame's hold.
+    // (The next step turns it afresh.)
+    if (this.lensRun) {
+      if (this.lensHeld) { this.group.quaternion.copy(this.lensHeldTurn); this.lensHeld = false; }
+      this.group.position.copy(this.lensDrawnAt);
+      if (this.cam && this.state === 'dead') this.lensRun.holdToShot(this.group, this.cam, 1);
+    }
     this.renderPosition.copy(this.pos);
   }
 
@@ -5241,7 +5427,7 @@ export class Player {
     const dy = this.pos.y + held.y - this.group.position.y;
     const dz = this.pos.z + held.z - this.group.position.z;
     this.group.position.copy(this.pos).add(held);
-    if (this.lensRun) this.lensRun.pose(this.group, this.pos, this.measureDrawnBody(_lensBody, _lensMiddle), _lensMiddle);
+    if (this.lensRun) { this.lensRun.pose(this.group, this.measureLensBody()); this.lensDrawnAt.copy(this.group.position); }
     if (dx * dx + dy * dy + dz * dz > 1e-12) {
       if (this.boostGlow.visible) this.boostGlow.position.add(_renderDelta.set(dx, dy, dz));
     }
@@ -5378,6 +5564,11 @@ export class Player {
 
   /** Put authoritative fixed-step transforms back immediately after drawing. */
   restoreRenderPose(): void {
+    if (this.lensHeld) {
+      this.group.position.copy(this.lensHeldAt);
+      this.group.quaternion.copy(this.lensHeldTurn);
+      this.lensHeld = false;
+    }
     this.landingX.restore(this.pos);
     this.renderInterpolator.restore();
     this.group.position.copy(this.pos).add(this.wallPlantHoldBackDrawn);
@@ -5931,7 +6122,7 @@ export class Player {
   ): void {
     this.animationResetVersion++;
     this.fatalChaseBoulder=-1;
-    this.lensFlick = false; this.lensRun = null;
+    this.endLensRun();
     this.kiteMotion.reset();
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.kiteScrape.reset();
@@ -6219,6 +6410,7 @@ export class Player {
   // now four hundred units behind you.
   private settle(level: Level, facing?: THREE.Vector3): void {
     this.runLevel = level;
+    this.endLensRun(); // (a debug stop's warp brings a flicked rider back without a respawn)
     this.rideRules?.release(level);
     this.kiteDock = null; this.kiteMotion.reset(); this.kiteVisual?.reset();
     this.kiteReleaseT = -1; this.kiteFinishJump = false;
@@ -6452,6 +6644,9 @@ export class Player {
     for (const f of this.fruits) this.retireFruit(f);
     this.characterBounds.makeEmpty();this.previousCharacterBounds.makeEmpty();
     this.groundHit = null;
+    this.conveyorCarry.set(0, 0, 0);
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.loopRide = null;
     this.loopFall = false;
     this.sideView = null;
@@ -6728,6 +6923,7 @@ export class Player {
 
   step(dt: number, input: Input, level: Level): void {
     this.cameraContactShift.set(0, 0, 0);
+    this.stepAirGravity = 0;
     this.bailFeedback = input.replayBail;
     // Keep the take-off controls through a jump across a camera boundary. Sample
     // before a side lane removes depth input and before the assisted air turn.
@@ -7098,15 +7294,29 @@ export class Player {
         }
       }
     }
+    this.conveyorCarry.set(0, 0, 0);
+    this.activeBeltVel.set(0, 0, 0);
+    let onConveyorBelt = false;
     if (this.grounded && this.groundHit) {
       level.ropeBridges.carry(this,this.groundHit.mesh,this.pos);
       if (this.groundHit.moverId !== undefined) {
         const delta = level.moverDelta(this.groundHit.moverId, this.pos);
         this.pos.add(delta);
+        if (this.groundHit.conveyorBelt) {
+          this.conveyorCarry.copy(delta);
+          onConveyorBelt = true;
+        }
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
       } else if (this.groundHit.conveyorId !== undefined) {
         const delta = level.conveyorDelta(this.groundHit.conveyorId);
         this.pos.add(delta);
+        this.conveyorCarry.copy(delta);
+        onConveyorBelt = true;
+        if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
+      } else if (this.groundHit.crate?.lastDelta && this.groundHit.crate.lastDelta.lengthSq() > 0) {
+        const delta = this.groundHit.crate.lastDelta;
+        this.pos.add(delta);
+        this.conveyorCarry.copy(delta);
         if (this.state === 'dead' && this.deathSupport) this.deathSupport.y += delta.y;
       } else {
         // A boss's hand he stands on carries him as it moves.
@@ -7117,6 +7327,49 @@ export class Player {
         }
       }
       if (this.groundHit.crumbleId !== undefined) level.touchCrumble(this.groundHit.crumbleId);
+    }
+    if (onConveyorBelt && dt > 0) {
+      this.activeBeltVel.set(this.conveyorCarry.x / dt, 0, this.conveyorCarry.z / dt);
+    }
+    const mountedBeltEligible =
+      !this.isBailing && !this.wallriding && !this.vertAir && !this.pipeHang &&
+      !this.loopRide && !this.tightropeRail && this.lipStallT <= 0 &&
+      ((this.state === 'ride' && this.freeSkate) || (this.state === 'air' && (this.freeSkate || this.airFromSkate)));
+    if (!mountedBeltEligible) {
+      this.prevConveyorVel.set(0, 0, 0);
+    } else if (this.grounded && this.state === 'ride' && this.activeBeltVel.lengthSq() > 1e-6) {
+      if (this.prevConveyorVel.lengthSq() <= 1e-6) {
+        // Entry handoff: preserve world horizontal speed along heading (against belt adds |bPar|; with belt clamps >= 0).
+        const bPar = this.activeBeltVel.x * this.axisF.x + this.activeBeltVel.z * this.axisF.z;
+        if (this.speed > 0.15) this.speed = Math.max(0, this.speed - bPar);
+      }
+      this.prevConveyorVel.copy(this.activeBeltVel);
+    } else if (this.prevConveyorVel.lengthSq() > 1e-6) {
+      // Exit handoff (rolled off belt onto floor, off ledge, or first air tick after ollie): convert to world velocity.
+      const vx = this.axisF.x * this.speed + this.prevConveyorVel.x;
+      const vz = this.axisF.z * this.speed + this.prevConveyorVel.z;
+      const worldSpd = Math.hypot(vx, vz);
+      if (worldSpd <= 0.05) {
+        this.speed = 0;
+      } else {
+        const dot = vx * this.axisF.x + vz * this.axisF.z;
+        if (dot < 0) {
+          const oldStance = this.stance;
+          this.stance = (-oldStance) as 1 | -1;
+          this.visualYaw = wrapAngle(this.visualYaw + oldStance * Math.PI * this.sidePose);
+        }
+        const onSideLine = level.zoneAt(this.pos.x, this.pos.z)?.line === true;
+        if (onSideLine) {
+          const sx = Math.abs(vx) > 1e-4 ? Math.sign(vx) : Math.sign(this.axisF.x || 1);
+          this.axisF.set(sx, 0, 0);
+        } else {
+          this.axisF.set(vx / worldSpd, 0, vz / worldSpd);
+        }
+        this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+        this.speed = worldSpd;
+        this.endParkBoardStop();
+      }
+      this.prevConveyorVel.set(0, 0, 0);
     }
     level.playerPos.copy(this.pos); // the boulder chase reads this
     // A foot jump keeps the slippery descent's on-foot ownership. Clearing
@@ -7641,6 +7894,8 @@ export class Player {
       if (this.comboFailT <= 0 && this.state !== 'dead' && this.state !== 'gameover') {
         this.comboDied = true;
         this.state = 'dead';
+        this.activeBeltVel.set(0, 0, 0);
+        this.prevConveyorVel.set(0, 0, 0);
         this.bailing = false;
         this.respawnTimer = CONST.respawnDelay;
         this.onDeath(); // fade to black; the respawn restores normal dress
@@ -8398,6 +8653,9 @@ export class Player {
     this.walkVelocity.set(0, 0, 0);
     this.rideNormal.set(0, 1, 0);
     this.groundHit = null;
+    this.conveyorCarry.set(0, 0, 0);
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     const entrySpeed = originalPaddleboardReplay() ? 0 : -Math.min(4.6, .65 + Math.abs(this.vVel) * .36);
     const initial = mounted ? entrySpeed : Math.max(-3, Math.min(2, this.vVel));
     this.vVel = wading ? 0 : initial - 5 * plunge;
@@ -8827,6 +9085,10 @@ export class Player {
   // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
   // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
   private encounterRiderPort: EncounterRider | null = null;
+  /** The pull his own flight took off his vertical speed this step (m/s² over the step), 0 on a step that took
+   * none (a jump's own step, a plant, a slam's dive). The port reports it: read after the step, the pull at his
+   * new speed is the fall's where the step applied the rise's, and a stage in free flight held him at his apex. */
+  private stepAirGravity = 0;
   private get encounterRider(): EncounterRider {
     if (this.encounterRiderPort) return this.encounterRiderPort;
     const player = this;
@@ -8848,10 +9110,12 @@ export class Player {
       get immune() { return player.invincible; },
       // A wipeout's grace covers his blows as it covers every other hazard of the game.
       get guarded() { return player.invulnTimer > 0 || player.invincible; },
+      get airGravity() { return player.state === 'air' ? player.stepAirGravity : TUNING.groundGravity; },
       frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
       launch: speed => player.launchFromFrame(speed),
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
+      tumble: spin => player.tumbleFromFrame(spin),
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {
@@ -9023,6 +9287,32 @@ export class Player {
     this.chargeTimer = 0;
   }
 
+  /** Knocked down by the stage under him (a catch that slams it up into his feet): a grind or a lip stall is let
+   * go of and he tumbles as a botched landing does, the board thrown, turning about the play plane's normal at
+   * `spin` rad/s; true if he went down. A hang, a rope and a wall ride keep him for now (their own exits are theirs). */
+  private tumbleFromFrame(spin: number): boolean {
+    if (this.state === 'dead' || this.state === 'gameover' || this.state === 'finished' || this.isBailing || this.invincible) return false;
+    if (this.state === 'hang' || this.state === 'rope' || this.wallriding) return false;
+    if (this.state === 'grind') this.exitGrind(0, this.runLevel ?? undefined);
+    if (this.state !== 'ride' && this.state !== 'air') return false;
+    if (this.manualing !== 0) this.endManual();
+    this.cancelSlideTraversal(true);
+    this.lipStallT = 0;
+    this.charging = this.chargePlanted = false; this.chargeTimer = 0; this.jumpBufferT = 0; this.crawling = false;
+    if (this.slamActive) { this.slamActive = false; this.slamHangT = 0; this.slamDropT = 0; }
+    this.landingScoring = false;
+    const grounded = this.state === 'ride' && this.grounded, hit = this.groundHit;
+    this.bail(Math.abs(this.speed), 'landing', Math.max(42, Math.abs(this.speed), Math.abs(this.vVel)), _tumbleSpin.set(0, 0, spin));
+    if (grounded) {
+      // (slapped down where he stood, the body kicks back up off the deck: grounded, the sprawl would end at once)
+      if (hit) this.noteRagdollGroundImpact(hit);
+      this.vVel = 4.2 + Math.min(2.2, Math.abs(this.speed) * .12);
+      this.state = 'air'; this.grounded = false;
+      this.airFromSkate = false; this.airGrav = 'foot'; this.airMomentum = true;
+    }
+    return true;
+  }
+
   /** Start or refresh timed invincibility. No gameplay trigger is currently assigned. */
   startInvincibility(): void {
     this.runLevel?.lockTrialClock();
@@ -9181,7 +9471,10 @@ export class Player {
     // in any direction — a fast sideways walk stores nothing in `speed` (that
     // scalar is the forward axis), but it still deserves a Forward Flip.
     const planar =
-      Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z) / Math.max(dt, 1e-4);
+      Math.hypot(
+        this.pos.x - this.prevPos.x - this.conveyorCarry.x,
+        this.pos.z - this.prevPos.z - this.conveyorCarry.z,
+      ) / Math.max(dt, 1e-4);
     const spd = Math.max(Math.abs(this.speed), planar); // direction-agnostic
     this.crawling = false;
     this.vVel =
@@ -10300,6 +10593,8 @@ export class Player {
         this.softSkateImpactT = 0;
         this.stance = DEFAULT_SKATE_STANCE;
         this.freeSkate = this.skateOn = this.charging = false;
+        this.activeBeltVel.set(0, 0, 0);
+        this.prevConveyorVel.set(0, 0, 0);
         this.skatePose = this.sidePose = this.deckPose = 0;
         this.chargeTimer = this.skateCharge = this.walkRamp = 0;
         this.walkVelocity.set(0,0,0);
@@ -10505,7 +10800,28 @@ export class Player {
     // Flattened after a slam OR knocked down by a bail. A slam stays parked;
     // a bail's latter phase routes held movement through its roll-up below.
     const slamFlat = this.slamFlatT > 0 || this.bailDownT > 0;
-    if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) return;
+    if (this.boardRules(level) && this.stepParkBoardStop(dt, input, level)) {
+      if (this.conveyorCarry.lengthSq() > 0 || this.groundHit?.moverId !== undefined) {
+        const hit = this.queryGround(level);
+        if (hit && hit.y >= this.pos.y - 1.4 && hit.y <= this.pos.y + 0.8) {
+          this.pos.y = hit.y;
+          this.groundHit = hit;
+          this.surfaceName = hit.name;
+          this.crateFloor = hit.crate ?? null;
+          if (hit.outOfBounds) { this.returnFromOutOfBounds(level); return; }
+          if (hit.lethal) { this.die(); return; }
+        } else {
+          this.state = 'air';
+          this.grounded = false;
+          this.groundHit = hit;
+          this.airFromSkate = this.freeSkate;
+          this.airGrav = 'board';
+          this.endParkBoardStop();
+          this.coyoteTimer = CONST.coyoteTime;
+        }
+      }
+      return;
+    }
 
     // Letting go of Circle forgets the slide->crawl chain and lifts the Circle
     // brake's crouch lock (both re-arm only on a fresh press).
@@ -10710,7 +11026,10 @@ export class Player {
       this.walkVelocity.set(0, 0, 0);
       this.walkTurnaround = false;
       this.walkIntent.set(0, 0, 0);
+      if (this.activeBeltVel.lengthSq() > 1e-6) this.prevConveyorVel.copy(this.activeBeltVel);
     } else if (!free && this.freeSkate) {
+      this.activeBeltVel.set(0, 0, 0);
+      this.prevConveyorVel.set(0, 0, 0);
       if (this.grounded && steppedOff && !this.isBailing) {
         sfx.play('dismount', .35);
         this.sound.hit(this.supportSound(), .29);
@@ -10964,6 +11283,9 @@ export class Player {
       let pipeBrake = 0; // a side-on pipe's brake (m/s²): it slows the swing without cancelling the walls' pull
       const hill = this.ridingHill;
       let climbAsked = false;
+      const onBelt = this.activeBeltVel.lengthSq() > 1e-6;
+      const beltPar = onBelt ? this.activeBeltVel.x * this.axisF.x + this.activeBeltVel.z * this.axisF.z : 0;
+      const beltDrag = onBelt && beltPar < 0 ? 2.5 * (-beltPar) : 0;
       if (this.slideTimer > 0) {
         this.slideContactLatch = true;
         // The attack covers its authored distance. Dry ground brakes to a
@@ -11032,7 +11354,7 @@ export class Player {
         const s = Math.abs(this.speed);
         const ramp = Math.min(1, this.brakeT / TUNING.brakeRampTime);
         const ease = 0.25 + 0.75 * Math.min(1, s / Math.max(TUNING.cruiseSpeed, 1));
-        const rate = TUNING.turnaround * ramp * ramp * ease * iceGrip;
+        const rate = TUNING.turnaround * ramp * ramp * ease * iceGrip + beltDrag;
         this.speed = Math.sign(this.speed) * Math.max(0, s - rate * dt);
         braking = true;
         // screech only once the brake is really biting, not on a light tap
@@ -11162,7 +11484,7 @@ export class Player {
             }
             const s = Math.abs(this.speed);
             const ease = 0.25 + 0.75 * Math.min(1, s / Math.max(TUNING.cruiseSpeed, 1));
-            this.speed = Math.max(0, this.speed - TUNING.turnaround * ease * slick * dt);
+            this.speed = Math.max(0, this.speed - (TUNING.turnaround * ease * slick + beltDrag) * dt);
             braking = true;
             // Prevent a held brake from becoming an immediate reverse sprint.
             if (this.speed <= TUNING.walkSpeed + 0.5) this.brakeLockT = TUNING.brakeLockTime;
@@ -11201,7 +11523,26 @@ export class Player {
             // hard-earned downhill overspeed back down (that read as greasy).
             if (this.charging && this.speed < TUNING.maxSpeed+this.trickSpeedBoost)
               this.speed = Math.min(this.speed + TUNING.chargeBoost * iceGrip * dt, groundDriveCeiling(this.speed,TUNING.maxSpeed+this.trickSpeedBoost,this.groundHit));
-            else if (!this.charging && !onPipe) this.cruiseEase(dt, steepGround);
+            else if (!this.charging && !onPipe) {
+              if (onBelt) {
+                const rawMag = Math.hypot(rx, ry);
+                const stickScale = rawMag > 1 ? 1 / rawMag : 1;
+                const wishX = (cfc.x * ry - cfc.z * rx) * stickScale;
+                const stickDrive = sideLine
+                  ? Math.max(0, wishX * this.axisF.x)
+                  : Math.min(1, rawMag);
+                const cruiseTarget = Math.min(TUNING.cruiseSpeed, TUNING.maxSpeed, groundSpeedLimit(this.groundHit)) * stickDrive * stickDrive;
+                if (!steepGround && this.speed <= cruiseTarget) {
+                  this.speed = Math.min(cruiseTarget, this.speed + TUNING.chargeDecay * this.authoredIceGrip() * dt);
+                } else {
+                  this.frictionBleed(dt, steepGround);
+                  if (beltDrag > 0 && this.softSkateImpactT <= 0) this.speed = Math.max(cruiseTarget, this.speed - beltDrag * dt);
+                  else if (this.speed < cruiseTarget) this.speed = cruiseTarget;
+                }
+              } else {
+                this.cruiseEase(dt, steepGround);
+              }
+            }
           }
         } else if (this.charging && this.speed > 1 && pipeBrake === 0) {
           this.chaseBrakeAngle = null;
@@ -11219,6 +11560,8 @@ export class Player {
               !this.groundHit?.slippy && !this.groundHit?.beachSand)
             this.speed = parkCoastSpeed(this.speed, dt);
           else if (!onPipe) this.frictionBleed(dt, steepGround);
+          if (!onPipe && beltDrag > 0 && this.softSkateImpactT <= 0)
+            this.speed = Math.max(0, this.speed - beltDrag * dt);
         }
       } else if (this.charging) {
         // build toward maxSpeed in the stick's direction; with no direction
@@ -12857,6 +13200,7 @@ export class Player {
       }
       const g = this.airGravityAt();
       this.vVel = this.airFallSpeed(this.vVel - g * verticalDt, dt);
+      this.stepAirGravity = g * verticalDt / dt;
     }
 
     // A wipeout/board-abandon air gets its own dependable rescue steering.
@@ -14426,6 +14770,8 @@ export class Player {
       // DetachBoardForTraversal boundary.
       this.detachBoardForTraversal(level);
       this.state = 'rope';
+      this.activeBeltVel.set(0, 0, 0);
+      this.prevConveyorVel.set(0, 0, 0);
       // ...and the slide-jump arc's launch too. These only cleared on a
       // WHEELS-DOWN landing, so catching a rope mid slide-jump carried the
       // cross-heading drift and the air-steer lockout into the NEXT air.
@@ -16594,6 +16940,8 @@ export class Player {
     }
     this.bailEntryTravel.copy(BAIL_V);
     this.cancelWipeoutActions();
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.bailDownT = Math.max(0.05, duration);
     this.bailRecoverDuration = Math.min(BAIL_RECOVER_TIME, this.bailDownT);
     this.bailRecoverT = -1;
@@ -17490,6 +17838,8 @@ export class Player {
     const alongVel = worldVx * sample.tangent.x + worldVz * sample.tangent.z;
     this.grindDir = alongVel >= 0 ? 1 : -1;
     this.state = 'grind';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.grounded = false;
     this.vVel = 0;
     this.crawling = false;
@@ -22397,6 +22747,8 @@ export class Player {
     // zone/lane system — the hang must never rotate them (that scrambles the
     // controls after you let go). The hang's facing is owned by syncVisual.
     this.state = 'hang';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.clearTightropeState(true);
     this.boardOllieAir = false;
     this.emergencyEjectCharging = false;
@@ -22797,6 +23149,8 @@ export class Player {
     this.ledgeHands.reset(); this.ledgeVisualCentre = null;
     this.setHangClip(null);
     this.state = 'hang';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.speed = 0; this.vVel = 0;
     this.walkVelocity.set(0, 0, 0); this.walkIntent.set(0, 0, 0); this.walkTurnaround = false;
     this.grounded = false; this.charging = false; this.chargeTimer = 0;
@@ -27381,6 +27735,8 @@ export class Player {
     this.kiteGrab.reset();this.kiteGrabBoost=this.kiteGrabBoostHold=0;
     this.trickSpeedBoost=this.trickSpeedBoostHold=0;
     this.state = 'dead';
+    this.activeBeltVel.set(0, 0, 0);
+    this.prevConveyorVel.set(0, 0, 0);
     this.lensFlick = cause === 'flick'; this.lensRun = null;
     this.runLevel?.lockTrialClock();
     this.gameOverPending = false;
@@ -27761,6 +28117,7 @@ export class Player {
       skateCamera: hit.object.userData.skateCamera === true,
       moverId: hit.object.userData.moverId as number | undefined,
       conveyorId: hit.object.userData.conveyorId as number | undefined,
+      conveyorBelt: hit.object.userData.conveyorBelt === true,
       crumbleId: hit.object.userData.crumbleId as number | undefined,
       slippy: hit.object.userData.slippy as boolean | undefined,
       iceGrip: hit.object.userData.iceGrip as number | undefined,
@@ -27805,8 +28162,8 @@ export class Player {
    * the magnitude was ever the lie.
    */
   private measurePlanar(dt: number): void {
-    this.lastVelX = (this.pos.x - this.prevPos.x) / Math.max(dt, 1e-4);
-    this.lastVelZ = (this.pos.z - this.prevPos.z) / Math.max(dt, 1e-4);
+    this.lastVelX = (this.pos.x - this.prevPos.x - this.conveyorCarry.x) / Math.max(dt, 1e-4);
+    this.lastVelZ = (this.pos.z - this.prevPos.z - this.conveyorCarry.z) / Math.max(dt, 1e-4);
     this.lastPlanar = Math.min(
       Math.hypot(this.lastVelX, this.lastVelZ),
       Math.max(Math.abs(this.speed), TUNING.walkSpeed),
@@ -32848,6 +33205,12 @@ export class Player {
       // The finite rise still ends with a complete pose/support measurement.
       // Its exact gameplay skin bounds need that pass, not a second one here.
       deferWorldMatrices: this.isBailing || this.bailRiseAge >= 0 && Number.isFinite(this.bailSupportHeight()) });
+    // Flicked at the lens: the body spreads into its splat over the death clip as it flies in. Once it has, its
+    // skull is measured again, stood up as it will land on the glass.
+    if (this.lensRun) {
+      this.poseLensSplat(this.lensRun);
+      if (this.lensRun.spread >= 1 && !this.lensRun.hit && !this.lensRun.resized) this.lensRun.resize(this.measureLensSkull());
+    }
     if (this.authoredCrawlContactPhase !== null) {
       this.alignCrawlHandsToGround(
         crawlMove * this.authoredCrawlContactWeight,

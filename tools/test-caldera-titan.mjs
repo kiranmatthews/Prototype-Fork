@@ -11,13 +11,17 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 //
 // Part one leaves the controls alone: nothing may be won that way, and the fight must kill a rider who
 // stands still with one of his blows (not a fall), then stand him back at the spawn.
-// Part two steps the debug stops (K and L): each round, and the finale, at its own checkpoint.
+// Part two steps the debug stops (K and L): each round, and the finale, at its own checkpoint; and in the
+// heave's flight, a jump falls back from its top toward the stage.
 // Part three plays the fight by device input alone, on foot and on the board, from the first round to
 // his fall: getting on and off the board, dropping in, pumping, popping out, stomping each hand he
-// leaves lying flat on a deck, spinning his imps off the stage between rounds, and in the finale
-// spinning his rocks back into his face.
+// leaves lying flat on a deck, spinning his imps off the stage between rounds, riding out the heave
+// (the stage thrown far over his head and caught, which knocks the rider down), in the finale spinning
+// his rocks back into his face, and riding the stage down when he drops it onto the rock below.
+// Throughout, something holds the stage up: the pillar, a hand on one of its ends, or it is thrown,
+// falls, or lies on the rock.
 const ID = 'caldera-vert', SLOT = 'crab-chief';
-const MOVES = { 1: ['hammer', 'punch'], 2: ['brood', 'flick', 'grab'], 3: ['brood', 'toss', 'bite', 'fury', 'volley', 'defeat'] };
+const MOVES = { 1: ['hammer', 'punch'], 2: ['brood', 'flick', 'grab'], 3: ['brood', 'toss', 'bite', 'heave', 'fury', 'volley', 'defeat'] };
 /** Moves that belong to more than one round. */
 const SHARED = new Set(['brood']);
 
@@ -61,6 +65,7 @@ await withBlockworksRuntime(async r => {
   const round = v => +v.toFixed(2), time = () => round(r.frame * dt);
   let last = { move: '', health: 9, round: 1, state: p.state, vulnerable: false, board: p.freeSkate }, worstRho = 0;
   const feet = { walked: 0, rode: 0, mounts: 0, dismounts: 0 };
+  const heave = { caught: null, downAt: null, top: -Infinity }, drop = { landed: null, rest: null }, flicks = [];
   /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics;
@@ -68,7 +73,17 @@ await withBlockworksRuntime(async r => {
     const d = boss.diagnostics, pos = p.pos.toArray().map(round);
     assert.ok(pos.every(Number.isFinite), 'the rider is somewhere');
     assert.ok([d.pose.x, d.pose.y, d.pose.rho].every(Number.isFinite), 'the stage is somewhere');
+    assert.notEqual(d.support, 'none', `nothing holds the stage up (${d.move} at ${d.moveT} s, beat ${d.beat})`);
     worstRho = Math.max(worstRho, Math.abs(d.pose.rho));
+    // The heave: when it is caught, and whether the rider went down for it; how high its flight floated him.
+    if (d.move === 'heave' && d.beat >= 3 && before.beat < 3 && before.move === 'heave') heave.caught = time();
+    if (heave.caught !== null && heave.downAt === null && p.isBailing && time() - heave.caught < 3) heave.downAt = time();
+    if (d.move === 'heave' && d.floating) heave.top = Math.max(heave.top, p.pos.y);
+    // The flick's mark where it locked: under the rider, wherever he was, the bowl too.
+    if (d.move === 'flick' && before.move === 'flick' && before.moveT < d.windup - .5 && d.moveT >= d.windup - .5) flicks.push(round(d.target));
+    // The drop: when the stage landed on the rock and came to rest.
+    if (d.move === 'defeat' && d.drop.landed && drop.landed === null) drop.landed = time();
+    if (d.move === 'defeat' && d.drop.rest >= 0 && drop.rest === null) drop.rest = time();
     if (d.move !== last.move) {
       events.push({ t: time(), move: d.move, round: d.round, rider: pos });
       seen[d.round].add(d.move);
@@ -122,6 +137,32 @@ await withBlockworksRuntime(async r => {
   assert.ok(stops[0].x < -LIP && stops[1].x > LIP && Math.abs(stops[2].x) < LIP && stops[6].x < -LIP, 'each round, and the finale, at its own stop');
   for (let i = 0; i < 30; i++) d = step({});
   assert.equal(p.state === 'dead', false);
+  // The heave's flight floats a jump, which falls back toward the stage at what the stage's own fall leaves of the
+  // world's pull and never hangs at its top. (Read after his step, his own pull was the fall's on the step that had
+  // applied the rise's, and the stage's correction held a jumping rider at his apex till the catch.)
+  for (let i = 0; i < 3; i++) p.warpCheckpoint(l, 1);
+  d = boss.diagnostics; Object.assign(last, { health: d.health, round: d.round, vulnerable: d.vulnerable });
+  for (let i = 0; i < 60 * 6 && !(d.move === 'heave' && d.beat === 2); i++) d = step({});
+  assert.ok(d.move === 'heave' && d.beat === 2 && p.grounded, `the finale opens with the heave (${d.move}, beat ${d.beat})`);
+  for (let i = 0; i < 18; i++) d = step({});
+  d = step({ jumpHeld: true });
+  const float = { peak: p.pos.y, kick: -Infinity, airborne: 0, atCatch: null };
+  for (let i = 0; i < 60 * 4 && d.move === 'heave' && d.beat === 2; i++) {
+    const vy = p.vVel, flying = p.state === 'air';
+    d = step({});
+    if (flying && p.state === 'air' && d.floating) { float.airborne++; float.kick = Math.max(float.kick, p.vVel - vy); }
+    float.peak = Math.max(float.peak, p.pos.y);
+  }
+  float.atCatch = p.pos.y;
+  const floated = JSON.stringify(float, (k, v) => typeof v === 'number' ? round(v) : v);
+  assert.ok(float.airborne > 60, `the jump floats (${floated})`);
+  assert.ok(float.kick < .2, `no step lifts a floating rider (${floated})`);
+  assert.ok(float.atCatch < float.peak - 1.5, `the jump falls back from its top before the catch (${floated})`);
+  for (let i = 0; i < 60 * 4 && d.move === 'heave'; i++) d = step({});
+  for (let i = 0; i < 3; i++) p.warpCheckpoint(l, -1);
+  d = boss.diagnostics; Object.assign(last, { health: d.health, round: d.round, vulnerable: d.vulnerable });
+  for (let i = 0; i < 30; i++) d = step({});
+  assert.equal(d.round, 1, 'back to the first round');
 
   // Part three. A rider who reads the blow in hand and plays the stage: the pipe is home; a blow into it
   // sends him out over a coping; a deck is played on foot (braked off the board, run, jumped) and the
@@ -140,6 +181,8 @@ await withBlockworksRuntime(async r => {
     if ((d.move === 'punch' || d.move === 'bite') && pending) want = 'deck';
     if ((d.move === 'hammer' || d.move === 'grab') && pending) avoid = d.side;
     if (d.move === 'flick' && pending && Math.abs(d.target - x) < 3) avoid = Math.sign(d.target);
+    // (its mark follows him into the bowl: there he keeps moving off it, and hops as it snaps)
+    const flickNear = d.move === 'flick' && d.moveT > d.windup - .2 && d.moveT < d.windup + .25 && Math.abs(d.target - x) < 2.6 && ax < LIP;
     if (d.move === 'swat' && pending) avoid = 1;
     if (d.move === 'toss' && d.extra && d.beat <= 1) avoid = 2; // a clap: both deck ends
     if (d.move === 'toss' && d.beat === 3) avoid = d.side; // the slap after the catch
@@ -202,6 +245,7 @@ await withBlockworksRuntime(async r => {
     const imp = d.imps.some(i => i.state !== 'flung' && i.state !== 'squash' && i.state !== 'drop' && reach(i.x, i.y));
     const rock = d.bomb.state === 'fly' && Math.hypot(d.bomb.x - x, d.bomb.y - (p.pos.y + .9)) < 2.4;
     out.spinHeld = (imp || rock) && !bot.spin;
+    if (flickNear && ground) out.jumpHeld = !bot.jump;
     bot.spin = out.spinHeld;
     bot.jump = out.jumpHeld;
     return out;
@@ -209,8 +253,9 @@ await withBlockworksRuntime(async r => {
   const partThree = r.frame, deathsBefore = p.totalDeaths, errors = [];
   // What parts one and two saw (an idle rider on the deck, a blow that tilts the stage, the warps' moves)
   // must not count toward the fight's own record.
-  worstRho = 0;
+  worstRho = 0; flicks.length = 0;
   Object.assign(feet, { walked: 0, rode: 0, mounts: 0, dismounts: 0 });
+  Object.assign(heave, { caught: null, downAt: null, top: -Infinity }); Object.assign(drop, { landed: null, rest: null });
   for (const set of Object.values(seen)) set.clear();
   try {
     for (let i = 0; i < 60 * 300 && p.state !== 'finished'; i++) d = step(pilot());
@@ -218,7 +263,7 @@ await withBlockworksRuntime(async r => {
   d = boss.diagnostics;
   const report = { frames: r.frame, seconds: time(), fightSeconds: round((r.frame - partThree) * dt), state: p.state,
     deaths: p.totalDeaths - deathsBefore, health: d.health, round: d.round, defeated: d.defeated, killer, stops, feet,
-    worstRho: round(worstRho), moves: Object.fromEntries(Object.entries(seen).map(([n, set]) => [n, [...set]])), errors, events };
+    worstRho: round(worstRho), heave: { ...heave, top: round(heave.top) }, float: JSON.parse(floated), drop: { ...drop, finished: time() }, flicks, moves: Object.fromEntries(Object.entries(seen).map(([n, set]) => [n, [...set]])), errors, events };
   await writeFile(process.env.CALDERA_REPORT ?? join(tmpdir(), 'caldera-titan.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify({ ...report, events: events.length }, null, 2));
 
@@ -250,6 +295,14 @@ await withBlockworksRuntime(async r => {
   assert.ok(feet.mounts >= 1 && feet.dismounts >= 1, `took and left the board (${JSON.stringify(feet)})`);
   // The stage is thrown about but stays a pipe that can be ridden: it never goes over.
   assert.ok(worstRho > .15 && worstRho < .45, `tilt ${worstRho}`);
+  // The heave was caught, and the catch knocked the rider down; its flight floated him, but kept him on the stage.
+  assert.ok(heave.caught !== null && heave.downAt !== null && heave.downAt - heave.caught < 2.6, `the catch knocks him down (${JSON.stringify(heave)})`);
+  assert.ok(heave.top < 19, `the float keeps him under the stage's end walls (${round(heave.top)} m)`);
+  // The flick's mark followed him into the bowl (a rider who sits in the pipe is not safe from it).
+  assert.ok(flicks.length >= 2 && flicks.some(x => Math.abs(x) < LIP), `flicks laid in the bowl (${flicks})`);
+  // The stage was dropped onto the rock below, came to rest there, and the results waited a beat after that.
+  assert.ok(drop.landed !== null && drop.rest !== null && drop.rest >= drop.landed, `the stage landed and settled (${JSON.stringify(drop)})`);
+  assert.ok(report.drop.finished - drop.rest >= 1.5, `a beat before the results (${JSON.stringify(report.drop)})`);
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
   console.log('PASS Caldera Vert: the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
 }, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 40000 });
