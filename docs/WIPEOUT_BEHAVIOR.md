@@ -36,6 +36,10 @@ A transition's face is ground to the movement point and never a wall. The point 
 
 On a steep transition a fallen rider tumbles down the slope. This starts when the ground normal’s Y component falls below 0.27 or the feet slip on the face. Once sliding, the rider continues down until that component reaches 0.4 (`BAIL_FALL_LINE` in `src/player.ts`). Remove the velocity pushing the body into the face so it cannot drag the feet back up and reset the timer for standing up. Each new fall starts with a fresh timer.
 
+As the rider stands on a bank, the hips push away from the surface along its normal. The torso turns toward the stance that the walk or idle clip will use on the first free tick. Bring the feet under that stance during the push. Follow a continuous turn through ±180° when the player steers across the slope. Check the toe against the curved surface, since the ramp can rise above its tangent plane.
+
+In Jungle Cup, approach the south wall at 15.3 m/s and release Jump on tick 76. Trigger a fall on tick 89. On the D rig, the head used to jump 88 cm when control returned on tick 244. Now it travels 1.8 cm and reaches the top of the rise a few ticks later. Release on tick 79 and fall on 83 to test the steeper exit. [The bank test](../tools/test-bail-bank-handoff.mjs) checks the head, hips and soles across both exits on both rigs, including halfway between game ticks.
+
 `node tools/test-jungle-cup-wall-wipeouts.mjs` takes 62 consecutive falls in the air at Jungle Cup’s south wall. Each must end on foot in the park, clear of the face and the deck. The sequence matters because some stuck poses only occurred after several falls. Use `node tools/test-jungle-cup-lip-recovery.mjs` for the adjoining lip, corners and seams.
 
 Low and mid-height obstacles can throw the connected skater forward. Launch lift has a height-based clearance minimum. The specific solid that caught the feet releases its upright side collision during the rising arc. Unrelated walls remain solid. That release ends on descent below the top, grounding, a new bail or respawn. Rail trips travel continuously across the rail.

@@ -226,7 +226,7 @@ import { BailPoseCarry, BAIL_POSE_CARRY_SECONDS } from './character/bailPoseCarr
 import { BailGetUpPose, recoveryStrideMagnitude } from './character/bailGetUpPose';
 import { SkaterRagdollRig } from './character/skaterRagdollRig';
 import type { CrateContact } from './character/crateImpact';
-import { BailSurfaceFootprint } from './character/bailSurface';
+import { BailSurfaceFootprint, bailSurfaceHeight } from './character/bailSurface';
 import { BODY_PARTS, SKATER_FLIGHT_GRAVITY, type BailPhysics, type FallDirection, type SkaterRagdoll } from './character/skaterRagdoll';
 import { BailFallPose } from './character/bailFallPose';
 import { BailObstruction } from './character/bailObstruction';
@@ -31482,7 +31482,8 @@ export class Player {
    */
   private clearBailLimbs(): boolean {
     const support = this.groundHit;
-    if (!support || !this.grounded || support.normal.y < .5 || this.playerAnimationBridge.previewActive) return false;
+    const bank = !this.ragActive && this.bailRecoverT >= 0 && this.articulated?.active && this.articulated.risingOnBank;
+    if (!support || !this.grounded || (support.normal.y < .5 && !bank) || this.playerAnimationBridge.previewActive) return false;
     const plane = REACH_C.set(this.pos.x, support.y, this.pos.z);
     // (only what of him is over the floor the game has him on: a hand hung over a stair's edge is over the next tread)
     const finite = !!(support.mesh || support.crate);
@@ -31493,10 +31494,18 @@ export class Player {
       [this.legL, this.kneeL, this.ankleL], [this.legR, this.kneeR, this.ankleR],
     ] as const) {
       limb++;
-      if (!root || !mid || !end) continue;
+      if (!root || !mid || !end || (limb < 2 && support.normal.y < .5)) continue;
       const accepts = finite ? this.bailFootprint.contains : undefined;
-      let under = BAIL_LIMB_CLEARANCE - this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
-        BAIL_SWING_B, undefined, false, BAIL_LIMB_CLEARANCE, accepts);
+      const sole = bank && limb >= 2;
+      let gap = this.footMeasure.sampledPlaneDistance(end, support.normal, plane,
+        BAIL_SWING_B, undefined, false, sole ? Infinity : BAIL_LIMB_CLEARANCE, accepts);
+      if (sole && support.mesh && Number.isFinite(gap)) {
+        // A toe can reach round the curve beyond the tangent at the hips.
+        const { x, y, z } = BAIL_SWING_B;
+        const floor = bailSurfaceHeight(support, x, y - gap / support.normal.y, z);
+        if (Number.isFinite(floor)) gap = (y - floor) * support.normal.y;
+      }
+      let under = BAIL_LIMB_CLEARANCE - gap;
       // (far under it, he is over a lower floor than the one the game has him on: a stair's tread behind him)
       if (!(under > 0) || under > BAIL_LIMB_REACH) continue;
       // First it is turned about its own joint: a shoe stood on its toe is laid over, and a glove on its
@@ -31524,7 +31533,7 @@ export class Player {
       }
       // (by a hand's breadth at the most: deeper than that it is a blow going through it for a step, and the arm is
       // not thrown a foot up and back for one)
-      const rise = Math.min(under, BAIL_LIMB_MOST) / support.normal.y;
+      const rise = Math.min(under, BAIL_LIMB_MOST) / (sole ? 1 : support.normal.y);
       // (it is raised as it lies. Left to turn with the limb that raises it, a shoe on its toe tipped as it came up:
       // it came up by more than it was under, and by less the step after.)
       end.getWorldQuaternion(BAIL_SWING_Q);
@@ -31551,7 +31560,7 @@ export class Player {
     // Getting up there is no solver under him, and what holds his hands and feet says nothing of his head: it is
     // brought out of the floor by itself, as they are. (His elbows and knees are kept out by where they are pointed:
     // see SkaterRagdollRig's RISE.elbow. Swung up out of it after the fact as well, they twitched.)
-    if (!this.ragActive && this.bailRecoverT >= 0) {
+    if (!this.ragActive && this.bailRecoverT >= 0 && support.normal.y >= .5) {
       const accepts = finite ? this.bailFootprint.contains : undefined;
       if (moved) this.riderG?.updateMatrixWorld(true);
       if (this.clearBailHead(support, plane, accepts)) moved = true;
@@ -32409,7 +32418,11 @@ export class Player {
     const slopeMotion = this.slipperySlopeFootMotion;
     // Recovery can hand control back while facing across the new stride.
     // Limit only the drawn turn, leaving the first movement input intact.
-    const risingOnFoot = !legacySkateMotionReplay() && this.bailRiseAge >= 0 && !this.isBailing &&
+    // On a bank he can already be taking the first step as he stands.
+    // Carry that same turn rate through the last part of the get-up.
+    const bankRise = this.isBailing && !this.freeSkate && this.bailRecoverT >= 0 &&
+      this.articulated?.active && this.articulated.risingOnBank;
+    const risingOnFoot = !legacySkateMotionReplay() && this.bailRiseAge >= 0 && (!this.isBailing || bankRise) &&
       this.state === 'ride' && this.grounded && !this.freeSkate;
     const onFootRunReversal =
       this.walkTurnaround &&
@@ -32485,12 +32498,11 @@ export class Player {
       !this.freeSkate &&
       this.slideTimer <= 0 &&
       !this.crawling &&
-      !this.isBailing
+      (!this.isBailing || risingOnFoot)
     ) {
       // Moving supports change world position but never the character's own
       // facing. Only authored foot velocity may steer a grounded run.
-      const vx = this.walkVelocity.x;
-      const vz = this.walkVelocity.z;
+      const { x: vx, z: vz } = bankRise ? this.bailVelocity : this.walkVelocity;
       if (vx * vx + vz * vz > RUN_ANIMATION_THRESHOLD ** 2)
         targetYaw = wrapAngle(Math.atan2(vx, vz) - Math.PI);
     } else if (this.shopifyBoardWallPlant && this.freeSkate && this.state === 'air' && !this.grounded &&
@@ -33655,7 +33667,11 @@ export class Player {
     const outerSlide=this.jakSlideClip()?0:this.slidePose;
     // So does a keyed jump charge: its sink and its fold are its keys'.
     const keyedCharge=this.animationClipHint===JUMP_CHARGE_CLIP_ID&&!!this.authoredClip(JUMP_CHARGE_CLIP_ID)?.metadata?.jakCharge;
-    const directOwnsBody = pancakeSlam || keyedSlide || keyedCharge || this.directScheme && isVertRunClip(this.animationClipHint) || this.directFootStudy && ['player.idle','player.run','player.jump','player.fall','player.double-jump','player.hang','player.climb',ICE_WALK_CLIP_ID,ICE_GLIDE_CLIP_ID,STICKY_WALK_CLIP_ID].includes(this.animationClipHint);
+    // The get-up reads its destination from this pose. On a bank D will stand
+    // with its own pitch on the first free tick, so give it that same target
+    // while the physical rig is still placing the hips and planting the feet.
+    const directOwnsBody = pancakeSlam || keyedSlide || keyedCharge ||
+      this.directScheme && (bankRise || isVertRunClip(this.animationClipHint)) || this.directFootStudy && ['player.idle','player.run','player.jump','player.fall','player.double-jump','player.hang','player.climb',ICE_WALK_CLIP_ID,ICE_GLIDE_CLIP_ID,STICKY_WALK_CLIP_ID].includes(this.animationClipHint);
     // D carries the body between standing, which owns its whole offset, and a
     // crouch or crawl whose clip does. The old idle breath and step bounce
     // would switch on between the two in a single frame, so they stay out.

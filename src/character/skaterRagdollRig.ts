@@ -1,5 +1,5 @@
 import { Box3, Matrix4, Mesh, Object3D, Quaternion, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
-import { legacySkateMotionReplay } from '../boardRulesPolicy';
+import { legacyContactReplay, legacySkateMotionReplay } from '../boardRulesPolicy';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from '../animation/elasticity';
 import type { Rail } from '../rails';
 import { bailSurfaceHeight, type BailSurface } from './bailSurface';
@@ -14,6 +14,10 @@ const boneOrder = [0, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as cons
 const loadedPart = [0, 6, 3, 7, 4, 12, 9, 13, 10] as const;
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, n));
 const X_AXIS = new Vector3(1, 0, 0);
+// The controller has already found stable footing. Keep its contact plane
+// through the same steep faces on which Player seats the shoes.
+const riseSupport = (surface?: BailSurface | null): surface is BailSurface =>
+  !!surface && surface.normal.y >= (legacyContactReplay() ? .45 : .3);
 const smooth = (t: number) => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
@@ -278,6 +282,9 @@ export class SkaterRagdollRig {
   readonly angularVelocity = new Vector3();
   private readonly riseOrientation = new Quaternion();
   private readonly riseNormal = new Vector3(0, 1, 0);
+  private readonly standingUp = new Vector3();
+  private bankHeading = 0;
+  get risingOnBank(): boolean { return this.riseNormal.y < .99999 && !legacyContactReplay(); }
   private readonly riseTrunk = new Vector3();
   private prone = 0;
   private readonly headingTurn = new Quaternion();
@@ -1143,12 +1150,16 @@ export class SkaterRagdollRig {
     rider.getWorldQuaternion(this.riseOrientation);
     this.remainingLimbBlend = 1;
     joints.forEach((node, i) => { if (node) this.appliedAngles[i].copy(node.quaternion); });
-    this.riseFloor = floor && floor.normal.y >= 0.45 ? floor : null;
+    this.riseFloor = riseSupport(floor) ? floor : null;
     const n = this.riseNormal.copy(this.riseFloor?.normal ?? Object3D.DEFAULT_UP).normalize();
     joints[8]!.getWorldPosition(this.riseHip);
     this.riseHip.lerp(joints[11]!.getWorldPosition(this.mark), 0.5);
-    this.riseHipHeight = Math.max(0.04, this.riseHip.y - this.floorAt(this.riseHip.x, this.riseHip.z, root));
+    // Measure the push along the bank normal. A vertical ray directly
+    // under a leaning hip can meet the curve a metre downhill of the feet.
+    this.riseHipHeight = Math.max(.04, this.risingOnBank ? this.mark.copy(this.riseHip).sub(root).dot(n)
+      : this.riseHip.y - this.floorAt(this.riseHip.x, this.riseHip.z, root));
     this.riseHip.sub(root);
+    this.bankHeading = 0;
     this.riseTrunk.copy(joints[2]!.getWorldPosition(this.from)).lerp(joints[5]!.getWorldPosition(this.to), .5);
     this.riseTrunk.sub(root).sub(this.riseHip).normalize();
     const upright = this.riseTrunk.dot(n);
@@ -1745,7 +1756,7 @@ export class SkaterRagdollRig {
       // While control returns the root can already be striding up a bank.
       // Keep the takeoff orientation for the roll but project planted limbs
       // from the current tangent plane, not the one at the foot of the bank.
-      if (support && support.normal.y >= .45) this.riseFloor = support;
+      if (riseSupport(support)) this.riseFloor = support;
       this.poseRise(joints, rider, clamp(phase, 0, 1), root, seat, dt, keepFeetPlanted);
       return;
     }
@@ -1925,7 +1936,7 @@ export class SkaterRagdollRig {
    * pose for the frame, which is what he is doing when this is over: that is read first. */
   private poseRise(joints: readonly (Object3D | null)[], rider: Object3D, t: number, root: Vector3,
     seat: number, dt: number, keepFeetPlanted: boolean): void {
-    const n = this.riseNormal, mode = this.riseMode;
+    const n = this.riseNormal, mode = this.riseMode, bank = this.risingOnBank;
     // ---- is the game carrying him along the floor? (once a step: a step can be posed more than once)
     const stepped = t !== this.lastRiseT;
     if (dt > 0) this.riseDt = dt;
@@ -1951,8 +1962,12 @@ export class SkaterRagdollRig {
     }
     // (his own full height through the get-up; and at its end the pose the game has him in, seated on the floor as
     // the game will seat it: that is what he is handed back as)
-    const posed = Math.max(0.2, this.riseTarget.y + seat - this.floorAt(this.riseTarget.x, this.riseTarget.z, root));
-    const handOver = smooth((t - RISE.stand[0]) / (RISE.stand[1] - RISE.stand[0]));
+    const posed = Math.max(0.2, bank ? this.mark.copy(this.riseTarget).sub(root).dot(n) + seat * n.y
+      : this.riseTarget.y + seat - this.floorAt(this.riseTarget.x, this.riseTarget.z, root));
+    // Move the weight onto the first step on a steep face, the second on
+    // a shallow bank. The further he leans, the longer the way back up.
+    const standFrom = bank ? RISE.gather.from + RISE.gather.stagger * smooth((n.y - .45) / .45) : RISE.stand[0];
+    const handOver = smooth((t - standFrom) / (RISE.stand[1] - standFrom));
     const stoodHeight = this.riseStand + (posed - this.riseStand) * handOver;
     this.riseReach = stoodHeight;
     if (!this.stanceSet) {
@@ -1974,10 +1989,25 @@ export class SkaterRagdollRig {
     if (this.normal.lengthSq() < 1e-4) this.normal.copy(this.riseForward);
     else this.normal.normalize();
     // ---- the way he faces: along the body as it lay, turning to that as he stands
-    const angle = Math.atan2(this.to.crossVectors(this.riseForward, this.normal).dot(n), this.riseForward.dot(this.normal));
-    this.headingTurn.setFromAxisAngle(n, angle * smooth((t - RISE.turn) / (1 - RISE.turn)));
+    let angle = Math.atan2(this.to.crossVectors(this.riseForward, this.normal).dot(n), this.riseForward.dot(this.normal));
+    if (bank) {
+      // Steering through a half-turn can cross the branch cut of atan2.
+      // Keep the same arc for the trunk and both shoes as they gather.
+      const delta = angle - this.bankHeading;
+      this.bankHeading += Math.atan2(Math.sin(delta), Math.cos(delta));
+      angle = this.bankHeading;
+    }
+    const standing = smooth((t - RISE.turn) / (1 - RISE.turn));
+    this.headingTurn.setFromAxisAngle(n, angle * standing);
     this.from.copy(this.riseForward).applyQuaternion(this.headingTurn);
     this.facing(this.from, this.riseFrame);
+    if (bank) {
+      // Once facing down the new line, take up the difference between
+      // standing square to the bank and the actual walk or idle pose.
+      this.standingUp.set(0, 1, 0).applyQuaternion(this.turn);
+      this.turn.multiply(this.facing(this.normal, this.before).invert()).normalize();
+      this.riseFrame.premultiply(this.swing.identity().slerp(this.turn, standing));
+    }
     // ---- his lean, and his hips over the floor (as a share of where they stand)
     const lean = this.risePitch, low = this.riseHipHeight / this.riseStand;
     let pitch: number, hips: number;
@@ -2050,8 +2080,14 @@ export class SkaterRagdollRig {
       rider.parent!.getWorldQuaternion(this.turn).invert();
       rider.quaternion.copy(this.turn.multiply(this.riseBody));
       this.rigid(rider);
-      this.to.copy(this.riseHip).lerp(this.riseTarget, travel).add(root);
-      this.to.y = this.floorAt(this.to.x, this.to.z, root) + hips * stoodHeight;
+      this.to.copy(this.riseHip).lerp(this.riseTarget, travel);
+      if (bank) {
+        this.to.y += seat * handOver;
+        this.to.addScaledVector(n, hips * stoodHeight - this.to.dot(n)).add(root);
+      } else {
+        this.to.add(root);
+        this.to.y = this.floorAt(this.to.x, this.to.z, root) + hips * stoodHeight;
+      }
       joints[8]!.getWorldPosition(this.from);
       this.mark.copy(this.from).lerp(joints[11]!.getWorldPosition(this.normal), 0.5);
       rider.parent!.worldToLocal(this.to);
@@ -2071,13 +2107,15 @@ export class SkaterRagdollRig {
     const lead = this.footStand[0].z >= this.footStand[1].z ? 0 : 1;
     // A run can begin with both heels up. While the get-up still holds the
     // shoes flat, keep them under the hips and let the first stride lift them.
-    const exact = keepFeetPlanted ? 0 : smooth((t - gather.exact[0]) / (gather.exact[1] - gather.exact[0]));
+    const exact = keepFeetPlanted ? 0 : bank ? handOver : smooth((t - gather.exact[0]) / (gather.exact[1] - gather.exact[0]));
     this.reachMost = RISE.most + (1 - RISE.most) * smooth((t - RISE.lock[0]) / (RISE.lock[1] - RISE.lock[0]));
     for (let k = 0; k < 2; k++) {
       const late = k === lead ? 0 : RISE.stagger;
       const u = smooth((t - c.feet[0] - late) / (c.feet[1] - c.feet[0]));
       const goal = this.footGoal[k].copy(this.footStand[k]).applyQuaternion(this.plantFrame).add(root);
-      goal.y = this.floorAt(goal.x, goal.z, root) + this.riseAnkle;
+      goal.y = this.floorAt(goal.x, goal.z, root);
+      if (bank) goal.addScaledVector(n, this.riseAnkle);
+      else goal.y += this.riseAnkle;
       const lay = this.mark.copy(this.footFrom[k]).add(root);
       const high = lay.y - this.floorAt(lay.x, lay.z, root) - RISE.tiptoe;
       if (high > 0) lay.y -= high * smooth((t - hold[0]) / (c.feet[0] + late + RISE.lower * (c.feet[1] - c.feet[0]) - hold[0]));
@@ -2086,7 +2124,13 @@ export class SkaterRagdollRig {
       const w = smooth((t - gather.from - (k === lead ? gather.stagger : 0)) / gather.span);
       if (w > 0) {
         const stand = this.mark.copy(this.hipPosed[k]);
-        stand.y = this.floorAt(stand.x, stand.z, root) + this.riseAnkle;
+        if (bank) {
+          // Follow the standing leg down to ankle height in the contact plane.
+          stand.y += seat * handOver;
+          stand.sub(root);
+          stand.addScaledVector(this.standingUp, (this.riseAnkle - stand.dot(n)) / Math.max(.3, this.standingUp.dot(n)));
+          stand.add(root);
+        } else stand.y = this.floorAt(stand.x, stand.z, root) + this.riseAnkle;
         stand.lerp(this.footPosed[k], exact);
         const far = Math.hypot(stand.x - goal.x, stand.z - goal.z);
         const lift = Math.min(gather.lift[2], gather.lift[0] * smooth(far / 0.05) + gather.lift[1] * far);
@@ -2094,7 +2138,7 @@ export class SkaterRagdollRig {
       }
       this.footYaw[k] = angle * w;
       this.footTurn[k] = u;
-      this.footWeight[k] = held;
+      this.footWeight[k] = bank ? held * (1 - exact) : held;
     }
     // ---- and each palm, while it is down
     if (mode === 'crouch') {
