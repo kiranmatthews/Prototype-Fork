@@ -18,6 +18,9 @@ export class UtuBike {
   /** Level space: the ground under its middle; its heading (0 faces east), wheelie (+ nose up) and lean (+ away from the lens). */
   readonly at = new THREE.Vector3();
   heading = 0; pitch = 0; roll = 0;
+  /** 0..1: how far its near wheels are faded out, so what is between them can be seen. */
+  ghost = 0;
+  private readonly fading: THREE.MeshStandardMaterial[] = [];
   private readonly prev = { p: new THREE.Vector3(), h: 0, t: 0, r: 0 };
   private readonly now = { p: new THREE.Vector3(), h: 0, t: 0, r: 0 };
   private readonly wheels: THREE.Object3D[] = [];
@@ -33,8 +36,11 @@ export class UtuBike {
     const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, parent: THREE.Object3D = this.root): THREE.Mesh => {
       this.made.push(g); const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
     };
+    const farSet = [rubber, steel] as const, nearSet = p.track ? [mat('#17171a', 0, .9), mat('#9aa0a8', .4, .35)] as const : farSet;
+    if (p.track) for (const m of nearSet) { m.transparent = true; this.fading.push(m); }
     for (const x of [p.front, p.rear]) for (const z of p.track ? [-p.track, p.track] : [0]) {
       const wheel = new THREE.Group(); wheel.position.set(x, p.wheel, z); this.root.add(wheel); this.wheels.push(wheel);
+      const [rubber, steel] = z > 0 ? nearSet : farSet;
       add(new THREE.CylinderGeometry(p.wheel, p.wheel, p.tyre * 2 * .8, 28), rubber, 0, 0, 0, Math.PI / 2, 0, 0, wheel);
       add(new THREE.CylinderGeometry(p.wheel * .5, p.wheel * .5, p.tyre * 1.7, 6), steel, 0, 0, 0, Math.PI / 2, 0, 0, wheel);
     }
@@ -79,6 +85,7 @@ export class UtuBike {
     this.compose(_p, lerp(A.h, B.h, a), lerp(A.t, B.t, a), lerp(A.r, B.r, a), _m);
     _m.decompose(this.root.position, this.root.quaternion, this.root.scale);
     for (const w of this.wheels) w.rotation.z = lerp(this.spinPrev, this.spin, a);
+    for (const m of this.fading) { m.opacity = 1 - .82 * this.ghost; m.depthWrite = this.ghost < .5; }
   }
 
   dispose(): void { this.root.removeFromParent(); for (const m of this.made) m.dispose(); }

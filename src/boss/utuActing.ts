@@ -168,37 +168,74 @@ function rest(p: KoalaPose): void {
   for (const h of ['l', 'r'] as const) { const hand = p.hand[h], s = h === 'l' ? 1 : -1; hand.hz = 3.6; hand.damping = .6; hand.grip = 1; hand.pin = false; hand.wrist = 0; hand.elbow.set(s * .7, -.6, -.5); }
 }
 
-export type BruteAct = 'cruise' | 'lift' | 'lob' | 'hook' | 'pluck' | 'stuck' | 'ouch' | 'roar' | 'laugh';
-const BRUTE_SPAN: Partial<Record<BruteAct, readonly [number, BruteAct]>> = { lob: [.7, 'cruise'], pluck: [.5, 'cruise'], ouch: [1.6, 'cruise'], roar: [1.9, 'cruise'], laugh: [1.5, 'cruise'] };
+/** Where the big one is: on the Hog's saddle; sat on its tail, facing the slab; on his boot heels behind the slab,
+ * towed by the chain; or in the air. */
+export type BruteMode = 'saddle' | 'tail' | 'ski' | 'air' | 'gone';
+export type BruteAct = 'cruise' | 'lift' | 'lob' | 'hook' | 'pluck' | 'stuck' | 'ouch' | 'roar' | 'laugh' | 'charge'
+  | 'cock' | 'snap' | 'heave' | 'hurl' | 'bat' | 'swing' | 'cast' | 'tow' | 'tug' | 'bonk' | 'slump' | 'stomped' | 'hurt' | 'haul' | 'grab';
+const BRUTE_SPAN: Partial<Record<BruteAct, readonly [number, BruteAct]>> = {
+  lob: [.7, 'cruise'], pluck: [.5, 'cruise'], ouch: [1.6, 'cruise'], roar: [1.9, 'cruise'], laugh: [1.5, 'cruise'],
+  snap: [.45, 'cruise'], hurl: [.65, 'cruise'], bonk: [.4, 'slump'], hurt: [.75, 'cruise'],
+};
 
 /** The big one, and the Hog. */
 export class BruteActor {
+  mode: BruteMode = 'saddle';
   act: BruteAct = 'cruise';
   t = 0; span = 1;
-  /** Where the Hog is wanted, and how quickly it goes there. */
+  /** Where the Hog is wanted, and how quickly it goes there; or, on a track, exactly where it is. */
   readonly lane = new THREE.Vector3(-1.5, 0, -13);
   pull = 1.1;
+  readonly track = { on: false, x: 0, y: 0, z: 0, pitch: 0 };
   /** What his claw is on, level space. */
   readonly claw = new THREE.Vector3();
+  /** Off the Hog: his hips, and how he is turned (`air`: heading, pitch and roll of the whole body). */
+  readonly self = { at: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0 };
+  /** In the air: the point both his fists reach for (the chain's), or none. */
+  readonly tether = new THREE.Vector3(); tethered = false;
+  /** How far he has slid off the tail over the slab's end (m). */
+  private slide = 0;
   private readonly v = new THREE.Vector3();
   constructor(readonly koala: UtuKoala, readonly hog: UtuBike) {}
 
+  /** The fist that holds the chain: the one nearer the lens. */
+  get near(): Hand { return this.mode === 'ski' ? 'r' : 'l'; }
+
   play(act: BruteAct, span = 1): void { this.act = act; this.t = 0; this.span = span; }
-  settle(): void { this.play('cruise'); this.lane.set(-1.5, 0, -13); this.v.set(0, 0, 0); this.hog.at.set(this.lane.x, S.road, this.lane.z); this.hog.heading = this.hog.pitch = this.hog.roll = 0; this.koala.root.visible = this.hog.root.visible = true; }
+  settle(): void {
+    this.mode = 'saddle'; this.play('cruise'); this.lane.set(-1.5, 0, -13); this.pull = 1.1; this.track.on = false; this.v.set(0, 0, 0); this.slide = 0; this.tethered = false;
+    this.hog.at.set(this.lane.x, S.road, this.lane.z); this.hog.heading = this.hog.pitch = this.hog.roll = 0; this.hog.ghost = 0;
+    this.koala.root.visible = this.hog.root.visible = true;
+  }
+  /** Put the Hog on its lane at once. */
+  jump(x: number, z: number): void { this.lane.set(x, 0, z); this.hog.at.set(x, S.road, z); this.v.set(0, 0, 0); }
   step(dt: number): void { this.t += dt; const span = BRUTE_SPAN[this.act]; if (span && this.t > span[0]) this.play(span[1]); }
 
   pose(scene: Scene, dt: number): void {
-    const { koala: k, hog } = this, p = k.pose, T = scene.time, fast = clamp(scene.speed / 22, 0, 1.3);
-    // The Hog holds its lane like something heavy on soft springs.
-    const w = this.pull * 2.4, tx = this.lane.x + Math.sin(T * .31) * 1.1 * fast;
-    this.v.x += ((tx - hog.at.x) * w * w - this.v.x * 2 * w) * dt; this.v.z += ((this.lane.z - hog.at.z) * w * w - this.v.z * 2 * w) * dt;
-    hog.at.x += this.v.x * dt; hog.at.z += this.v.z * dt; hog.at.y = S.road + Math.abs(Math.sin(T * 7)) * .05 * fast;
-    hog.pitch = Math.sin(T * 3.1) * .008 * fast + clamp(this.v.x * .012, -.05, .05); hog.roll = Math.sin(T * 2.3) * .01 * fast + clamp(this.v.z * .02, -.06, .06); hog.heading = clamp(-this.v.z * .03, -.2, .2);
+    const { koala: k, hog } = this, p = k.pose, T = scene.time, fast = clamp(scene.speed / 22, 0, 1.3), tr = this.track;
+    if (tr.on) {
+      this.v.set(dt > 0 ? (tr.x - hog.at.x) / dt : 0, 0, 0);
+      hog.at.set(tr.x, S.road + tr.y + Math.abs(Math.sin(T * 9)) * .05 * fast, tr.z); hog.pitch = tr.pitch + Math.sin(T * 5.1) * .008; hog.roll = Math.sin(T * 3.3) * .01; hog.heading = 0;
+    } else {
+      // The Hog holds its lane like something heavy on soft springs.
+      const w = this.pull * 2.4, tx = this.lane.x + Math.sin(T * .31) * 1.1 * fast * (this.mode === 'saddle' ? 1 : .2);
+      this.v.x += ((tx - hog.at.x) * w * w - this.v.x * 2 * w) * dt; this.v.z += ((this.lane.z - hog.at.z) * w * w - this.v.z * 2 * w) * dt;
+      hog.at.x += this.v.x * dt; hog.at.z += this.v.z * dt; hog.at.y = S.road + Math.abs(Math.sin(T * 7)) * .05 * fast;
+      hog.pitch = Math.sin(T * 3.1) * .008 * fast + clamp(this.v.x * .012, -.05, .05); hog.roll = Math.sin(T * 2.3) * .01 * fast + clamp(this.v.z * .02, -.06, .06); hog.heading = clamp(-this.v.z * .03, -.2, .2);
+    }
     hog.update(dt, scene.speed + this.v.x);
-    hog.point(hog.plan.seat, p.hips); p.hips.y += k.build.belly * .5;
+    if (this.mode === 'gone') return;
     rest(p);
-    p.yaw = .35; p.bend = .3; p.look = _look.copy(scene.rider).setY(scene.rider.y + 1); p.tilt = Math.sin(T * .8) * .05;
-    const l = p.hand.l, r = p.hand.r;
+    if (this.mode === 'saddle') this.saddle(scene);
+    else if (this.mode === 'air') this.air(scene);
+    else this.standing(scene, dt);
+    k.update(dt);
+  }
+
+  private saddle(scene: Scene): void {
+    const { koala: k, hog } = this, p = k.pose, T = scene.time, l = p.hand.l, r = p.hand.r;
+    hog.point(hog.plan.seat, p.hips); p.hips.y += k.build.belly * .5;
+    p.yaw = .35; p.bend = .3; p.look = _look.copy(scene.rider).setY(scene.rider.y + 1); p.tilt = Math.sin(T * .8) * .05; p.pitch = -hog.pitch * .6;
     hog.point(hog.plan.bars, l.at); hog.point(hog.plan.bars, r.at, -1);
     hog.point(hog.plan.peg, p.foot.l); hog.point(hog.plan.peg, p.foot.r, -1);
     const q = this.t / this.span;
@@ -215,9 +252,66 @@ export class BruteActor {
       case 'ouch': { const w2 = Math.exp(-this.t * 1.4), a = Math.sin(this.t * 26) * w2, arm = this.claw.x > hog.at.x ? l : r; arm.at.set(hog.at.x + (arm === l ? 2.6 : -2.6), p.hips.y + 6.2 + a * .7, hog.at.z + 3.4); arm.hz = 8; arm.grip = 0; p.bend = -.1; p.nod = -.5 * w2; p.tilt = a * .3; p.look = null; p.jaw = 1; p.haste = 2; break; }
       case 'roar': { const e = ease(this.t / .35) * (1 - ease((this.t - 1.4) / .5)), a = Math.sin(this.t * 34) * .05 * e; r.at.lerp(_v.set(p.hips.x - 5.4, p.hips.y + 6.4 + a, p.hips.z + 1), e); l.at.lerp(_v.set(p.hips.x + 5.4, p.hips.y + 6.4 - a, p.hips.z + 1), e); r.hz = l.hz = 5; p.bend = lerp(.3, -.3, e); p.nod = -.35 * e + a; p.jaw = 1.1 * e; p.stretch = 1 + .1 * e; p.haste = 1.6; break; }
       case 'laugh': { const h = Math.sin(this.t * 19); p.bend = .08 + h * .05; p.nod = -.3 + h * .07; p.jaw = .6 + h * .4; p.stretch = 1 + h * .035; p.haste = 2; break; }
-      case 'cruise': break;
+      case 'charge': { p.yaw = .75; p.bend = .62; p.jaw = .6 + .2 * Math.sin(T * 23); p.nod = -.2; p.look = _look.set(hog.at.x + 14, 1, 0); p.haste = 1.4; break; }
+      case 'hurt': { const w2 = Math.exp(-this.t * 1.5), a = Math.sin(this.t * 21) * w2; p.bend = .3 - 1.1 * w2; p.nod = -.6 * w2; p.sway = a * .3; p.jaw = 1; p.look = null; l.at.y += 4 * w2; r.at.y += 4.6 * w2; l.hz = r.hz = 7; p.haste = 2.2; break; }
+      default: break;
     }
-    k.update(dt);
+  }
+
+  /** Facing the slab with the chain in his fists: sat on the Hog's tail ahead of it, or skiing on his heels behind it. */
+  private standing(scene: Scene, dt: number): void {
+    const { koala: k, hog } = this, p = k.pose, T = scene.time, ski = this.mode === 'ski', s = ski ? -1 : 1;
+    const near = p.hand[this.near], far = p.hand[this.near === 'l' ? 'r' : 'l'], fast = clamp(scene.speed / 22, 0, 1.3);
+    this.slide += ((this.act === 'bonk' || this.act === 'slump' || this.act === 'stomped' ? 1 : 0) - this.slide) * (1 - Math.exp(-dt * 9));
+    if (ski) {
+      p.hips.set(this.self.at.x, this.self.at.y + Math.sin(T * 15) * .05 * fast, this.self.at.z);
+      p.foot.l.set(p.hips.x + 2.3, S.road + .55, p.hips.z - 1.25); p.foot.r.set(p.hips.x + 1.9, S.road + .55, p.hips.z + 1.25); p.toe = -.5;
+      p.pitch = -.38; p.bend = .34;
+    } else {
+      hog.point([-4.6 - 3.4 * this.slide, hog.plan.belly + 2.3 - .5 * this.slide, 0], p.hips);
+      p.foot.r.set(p.hips.x - 2.4 + this.slide * 1.6, p.hips.y - 3.5, p.hips.z - 1.4); p.foot.l.set(p.hips.x - 2.2 + this.slide * 1.8, p.hips.y - 3.6, p.hips.z + 1.4);
+      p.bend = .22;
+    }
+    const X = (d: number): number => p.hips.x - s * d, H = p.hips.y, lean = p.bend, q = this.t / this.span;
+    p.yaw = -s * 1.28; p.look = _look.copy(scene.rider).setY(scene.rider.y + 1.2); p.tilt = Math.sin(T * .9) * .05;
+    near.at.set(X(3.1), 2.5 + Math.sin(T * 2.3) * .12, .6); far.at.set(ski ? X(2.3) : X(-.6), ski ? 2.2 : H + 1.4, ski ? -.2 : -2.4);
+    switch (this.act) {
+      case 'cock': { const e = ease(q); near.at.set(X(lerp(3.1, .8, e)), lerp(2.5, H + 6, e), lerp(.6, 1.8, e)); near.hz = 5; p.bend = lean - .42 * e; p.twist = -s * .35 * e; p.jaw = .4 * e; break; }
+      case 'snap': { near.at.set(X(3.7), 1, .5); near.hz = 8; near.damping = .8; p.bend = lean + .7; p.haste = 2; p.jaw = .8; break; }
+      case 'heave': { const e = ease(q / .7); near.at.set(X(lerp(3.1, 2.4, e)), lerp(2.5, .3, e), .8); far.at.set(X(1.9), lerp(2.5, .3, e), .1); near.hz = far.hz = 5; p.bend = lean + .8 * e; p.stretch = 1 - .1 * e; p.nod = -.45 * e; break; }
+      case 'hurl': { near.at.set(X(3.4), H + 5.4, .6); far.at.set(X(2.8), H + 5.2, 0); near.hz = far.hz = 7; near.damping = far.damping = .75; p.bend = lean - .4; p.stretch = 1.1; p.haste = 1.9; p.jaw = 1; break; }
+      case 'bat': { near.at.set(X(1.6), H + 4.6, .7); far.at.set(X(1.2), H + 4, 0); near.hz = far.hz = 8; p.bend = lean - .45; p.haste = 2; p.nod = -.3; break; }
+      case 'swing': {
+        // The arm goes round with the weight on the chain, a little ahead of it.
+        const a = Math.atan2(this.claw.y - (H + 6), this.claw.x - X(1.2)) + .5;
+        near.at.set(X(1.2) + 1.1 * Math.cos(a), H + 6 + 1 * Math.sin(a), 1.2); near.hz = 9; near.damping = .9; far.at.set(X(-1.6), H + 3, -3); p.bend = lean - .22 - .08 * Math.sin(a); p.sway = -s * .1 * Math.cos(a); p.jaw = .4; p.haste = 1.6; p.look = this.claw; break;
+      }
+      case 'cast': { near.at.set(X(4.6), clamp(this.claw.y + 1.6, 1.4, H + 7), .5); near.hz = 8; near.damping = .85; p.bend = lean + .55; p.twist = s * .3; p.haste = 2; p.jaw = .8; break; }
+      case 'tow': { near.at.set(X(3.6 + .5 * Math.sin(T * 8)), 3.2 + .12 * Math.sin(T * 11), .5); far.at.set(X(2.6), 3.4, -.2); near.hz = far.hz = 7; p.bend = lean + .1; p.jaw = .25; p.look = this.claw; break; }
+      case 'tug': { const a = Math.sin(this.t * 13), y = Math.max(0, a); near.at.set(X(2.6 - 1.3 * y), 3.1 + .9 * y, .5); far.at.set(X(1.8 - 1.3 * y), 3.3 + .9 * y, -.1); near.hz = far.hz = 9; p.bend = lean + .3 - .55 * y; p.stretch = 1 + .07 * y; p.nod = -.2 * y; p.jaw = .4 + .4 * y; p.haste = 2.4; p.look = this.claw; break; }
+      case 'bonk': { near.at.set(X(4.2), H + 1.5, 2); far.at.set(X(4), H + 1.8, -2); near.hz = far.hz = 7; near.grip = far.grip = 0; p.bend = 1.7; p.nod = .5; p.look = null; p.jaw = 1; p.haste = 3.4; p.stretch = .86; break; }
+      case 'slump': { near.at.set(X(2.4), -1.4, 2.5); far.at.set(X(2.6), -1.4, -2.4); near.hz = far.hz = 2.4; near.grip = far.grip = .2; p.bend = 1.42 + Math.sin(T * 2.4) * .05; p.nod = -.25 + Math.sin(T * 2.4 + 1) * .06; p.tilt = Math.sin(T * 1.7) * .12; p.look = null; p.jaw = .5; break; }
+      case 'stomped': { const e = Math.exp(-this.t * 5); near.at.set(X(2 + 2 * e), -1 + 5 * e, 2.6 + e); far.at.set(X(2 + 2 * e), -1 + 5 * e, -2.6 - e); near.hz = far.hz = 7; near.grip = far.grip = 0; p.bend = 1.5 + .3 * e; p.nod = .5 * e; p.look = null; p.jaw = 1; p.haste = 3; p.stretch = 1 - .3 * e; break; }
+      case 'hurt': { const w2 = Math.exp(-this.t * 1.9), a = Math.sin(this.t * 22) * w2; near.at.set(X(2.4 - w2), 2.5 + 5 * w2, .7 + w2); far.at.set(X(1.5 - w2), 2.2 + 5 * w2, -1.4); near.hz = far.hz = 7; p.bend = lean - .8 * w2; p.nod = -.6 * w2; p.tilt = a * .4; p.sway = a * .3; p.jaw = 1; p.haste = 2.4; break; }
+      case 'haul': { const a = this.t * 4.2, h = .5 + .5 * Math.sin(a), g = .5 + .5 * Math.sin(a + Math.PI); near.at.set(X(lerp(2.2, 4.6, h)), lerp(2.1, 2.6, h), .6); far.at.set(X(lerp(2.2, 4.6, g)), lerp(2.1, 2.6, g), -.2); near.hz = far.hz = 7; p.bend = lean + .12 * Math.sin(a * 2); p.sway = .12 * Math.sin(a); p.jaw = .35; p.nod = -.1; break; }
+      case 'grab': { const e = ease(this.t / .25); near.at.set(X(lerp(2.5, 6.4, e)), lerp(6.5, .6, e), .9); far.at.set(X(lerp(2.5, 6, e)), lerp(6.5, .6, e), -1); near.hz = far.hz = 9; near.grip = far.grip = 0; p.bend = lean + .9 * e; p.jaw = 1; p.haste = 2.4; break; }
+      case 'laugh': { const h = Math.sin(this.t * 19); p.bend = lean - .2 + h * .05; p.nod = -.3 + h * .07; p.jaw = .6 + h * .4; p.stretch = 1 + h * .035; p.haste = 2; break; }
+      case 'roar': { const e = ease(this.t / .3) * (1 - ease((this.t - 1.4) / .5)), a = Math.sin(this.t * 34) * .05 * e; near.at.set(X(1 + 1.6 * e), H + 5 + a, 2 + 2 * e); far.at.set(X(1 + 1.6 * e), H + 5 - a, -2 - 2 * e); near.hz = far.hz = 5; p.bend = lean - .5 * e; p.nod = -.3 * e + a; p.jaw = 1.1 * e; p.stretch = 1 + .1 * e; p.haste = 1.6; break; }
+      default: break;
+    }
+  }
+
+  private air(scene: Scene): void {
+    const k = this.koala, p = k.pose, o = this.self, T = scene.time, b = k.build;
+    p.hips.copy(o.at); p.yaw = o.yaw; p.pitch = o.pitch; p.roll = o.roll; p.haste = 4; p.look = null; p.jaw = 1; p.bend = this.tethered ? -.1 : Math.sin(T * 7) * .25; p.nod = this.tethered ? -.5 : 0;
+    _q.setFromEuler(_e.set(o.pitch, o.yaw, -o.roll, 'YXZ'));
+    const reach = b.arm[0] + b.arm[1], stride = b.leg[0] + b.leg[1];
+    for (const h of ['l', 'r'] as const) {
+      const side = h === 'l' ? 1 : -1, a = T * 11 + side * 1.4, hand = p.hand[h];
+      if (this.tethered) hand.at.copy(this.tether); else hand.at.set(side * reach * .75, b.waist + b.chest + reach * (.35 + .35 * Math.sin(a)), reach * .45 * Math.cos(a)).applyQuaternion(_q).add(o.at);
+      hand.hz = 11; hand.damping = .9; hand.grip = this.tethered ? 1 : 0;
+      p.foot[h].set(side * stride * (.3 + .1 * Math.sin(a)), -stride * (.75 + .12 * Math.cos(a)), stride * .3 * Math.sin(a)).applyQuaternion(_q).add(o.at);
+    }
   }
 }
 

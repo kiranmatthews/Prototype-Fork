@@ -9,6 +9,8 @@ export class UtuRoad {
   readonly slab = new THREE.Group();
   private readonly made: { dispose(): void }[] = [];
   private readonly stripes: THREE.InstancedMesh;
+  private readonly shadow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** How far the slab has been dragged (m), now and a step ago. */
   travelled = 0; private before = 0;
 
@@ -23,7 +25,17 @@ export class UtuRoad {
     this.stripes = new THREE.InstancedMesh(dash, mat('#e8d8a0'), 40);
     this.stripes.frustumCulled = false;
     this.group.add(this.stripes, this.slab);
+    // Where something is about to come down: its shadow, with a hot rim.
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1a0c08', transparent: true, opacity: 0, depthWrite: false }));
+    this.rim = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.62, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff7a1c', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+    this.made.push(this.shadow.geometry, this.shadow.material, this.rim.geometry, this.rim.material);
+    for (const m of [this.shadow, this.rim]) { m.visible = false; m.renderOrder = 3; this.group.add(m); }
     this.present(1);
+  }
+  /** Mark a place on the slab, 0..1 (0: nothing there). */
+  mark(x: number, k: number): void {
+    for (const m of [this.shadow, this.rim]) { m.visible = k > .01; m.position.set(x, m === this.rim ? .035 : .03, 0); }
+    this.shadow.material.opacity = .55 * k; this.shadow.scale.setScalar(.45 + .55 * k); this.rim.material.opacity = k; this.rim.scale.setScalar(2.2 - 1.2 * k);
   }
   update(dt: number, speed: number): void { this.before = this.travelled; this.travelled += speed * dt; }
   present(alpha: number): void {

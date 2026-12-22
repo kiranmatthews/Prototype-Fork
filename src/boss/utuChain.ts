@@ -82,6 +82,8 @@ export class UtuChain {
   /** What draws the string to a point (a weight on it, a claw under it): where to, and how much of the curve is its
    * (0..1). */
   readonly bow = { x: 0, y: LINK_HALF, z: 0, k: 0 };
+  /** Off the slab altogether: one line between its two ends, bellied out by (x, y, z) in the middle. */
+  readonly loose = { on: false, x: 0, y: 0, z: 0 };
   /** A small sideways shiver that dies away: a blow, a catch, a twang. */
   shiver = 0;
 
@@ -121,7 +123,7 @@ export class UtuChain {
     this.waves.length = 0;
     this.ring.amp = 0; this.ring.t = 0; this.ring.heat = 0;
     this.bow.k = 0; this.shiver = 0;
-    this.heat = this.cold = 0; this.side = 0; this.belly = 0; this.tilt = 0; this.creep = 1;
+    this.heat = this.cold = 0; this.side = 0; this.belly = 0; this.tilt = 0; this.creep = 1; this.loose.on = false;
   }
 
   step(dt: number): void {
@@ -145,6 +147,15 @@ export class UtuChain {
 
   private solve(): void {
     const { l, r } = this.fist, n = SAMPLES - 1, span = Math.max(1, r.x - l.x);
+    if (this.loose.on) {
+      const o = this.loose;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, k = 4 * u * (1 - u);
+        this.x[i] = lerp(l.x, r.x, u) + o.x * k; this.y[i] = lerp(l.y, r.y, u) + o.y * k; this.z[i] = lerp(l.z, r.z, u) + o.z * k;
+        this.hot[i] = this.heat; this.cool[i] = this.cold;
+      }
+      return;
+    }
     const swing = this.ring.amp > 0 ? Math.sin(this.ring.t * Math.PI * 2 * this.ring.hz) * this.ring.amp : 0;
     const bow = this.bow, bowed = smooth(bow.k);
     for (let i = 0; i <= n; i++) {
@@ -157,7 +168,7 @@ export class UtuChain {
       const flat = 1 - lerp(t, t * t * (1.6 - .6 * t), this.slack);
       const round = Math.pow(Math.max(0, Math.sin(Math.PI * u)), .62);
       const run = lerp(flat, round, this.belly), fistY = this.belly > 0 ? lerp(x < 0 ? l.y : r.y, lineY, this.belly) : x < 0 ? l.y : r.y;
-      let y = lerp(fistY, this.level + this.tilt * clamp(x / RUN_HALF, -1, 1), run);
+      let y = lerp(fistY, this.level + this.tilt * clamp(x / RUN_HALF, -1.2, 1.2), run);
       let z = (this.belly > 0 ? lineZ : x < 0 ? l.z : r.z) * (1 - run) + this.side * run;
       let hot = this.heat * (this.creep >= 1 ? 1 : smooth((this.creep * (span + 3) - (r.x - x)) / 3)), cool = this.cold, most = 0, rest = 0, shift = 0;
       for (const wave of this.waves) {
@@ -331,10 +342,12 @@ export class UtuChainView {
       if (i > 0) length += Math.hypot(this.sx[i] - this.sx[i - 1], this.sy[i] - this.sy[i - 1], this.sz[i] - this.sz[i - 1]);
       this.run[i] = length;
     }
-    // Links at even steps along the curve, every other one turned on its side, each lying along its own chord.
-    const pitch = length / LINKS;
+    // Links at even steps along the curve, every other one turned on its side, each lying along its own chord. (A
+    // short chain has fewer of them, not closer ones.)
+    const shown = c.loose.on ? clamp(Math.round(length / .31), 3, LINKS) : LINKS, pitch = length / shown;
+    this.links.count = shown;
     let k = 0;
-    for (let i = 0; i < LINKS; i++) {
+    for (let i = 0; i < shown; i++) {
       const s = (i + .5) * pitch;
       while (k < n - 1 && this.run[k + 1] < s) k++;
       const step = Math.max(1e-5, this.run[k + 1] - this.run[k]), f = clamp((s - this.run[k]) / step, 0, 1);
