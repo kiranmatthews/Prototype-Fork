@@ -57,7 +57,7 @@ import {
 import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
 import { CameraInputFrame } from "./cameraViews";
-import type { EncounterRider, RiderStance } from './boss/encounter';
+import type { EncounterRider } from './boss/encounter';
 import { softSkateRebound, sampleSoftSkateImpact, SOFT_SKATE_IMPACT_SECONDS } from './skateImpact';
 import { BONUS_FRUIT_FLIGHT_SECONDS } from './bonusPayout';
 import type { BonusAlignmentPose } from './bonusDeparture';
@@ -9349,7 +9349,7 @@ export class Player {
 
   /** The rider's drawn height over his feet (m) and how he carries it, for a boss's bars (EncounterRider). */
   private encounterHeight: number = ENCOUNTER_HEIGHT.stand;
-  private get encounterStance(): RiderStance {
+  private get encounterStance(): 'stand' | 'crouch' | 'crawl' | 'slide' {
     if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.isBailing) return 'stand';
     if (this.sliding) return 'slide';
     if (!this.crawling) return 'stand';
@@ -9390,8 +9390,6 @@ export class Player {
       get groundNormal() { return player.rideNormal; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
-      get lowSpin() { return player.spinning && player.spinCrouched; },
-      get stance() { return player.encounterStance; },
       get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get alive() { return player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished'; },
@@ -9404,6 +9402,10 @@ export class Player {
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),
+      face: (x, z) => {
+        if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
+        player.visualYaw = wrapAngle(Math.atan2(x, z) - Math.PI);
+      },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {

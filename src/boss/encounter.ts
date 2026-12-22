@@ -10,8 +10,6 @@ import type { Checkpoint } from '../level';
 // have given him (`EncounterRider.frame`). The rider therefore always runs the ordinary walk, ride,
 // pipe and air code on static ground.
 
-export type RiderStance = 'stand' | 'crouch' | 'crawl' | 'slide';
-
 /** The rider as the encounter may see and move it. Implemented by Player. */
 export interface EncounterRider {
   /** Live position in the level's (the stage's) own space. Read only. */
@@ -30,11 +28,6 @@ export interface EncounterRider {
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
   readonly spinning: boolean;
-  /** The spin that is out was begun from a crouch: it sweeps the ground, under a ceiling too low to stand beneath. */
-  readonly lowSpin: boolean;
-  /** How the rider carries himself: upright (in the air and on the board too), down in a still crouch, crawling, or
-   * sliding. */
-  readonly stance: RiderStance;
   /** The top of the body over the feet (m), as it is drawn: what a bar hung across the stage has to clear. A crouch
    * counts from its press; the crawl's lower back comes down as it gets moving and rises again once it stops. */
   readonly height: number;
@@ -63,6 +56,8 @@ export interface EncounterRider {
    * get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
    * hang, a rope or a wall ride (try again once he is off it). */
   tumble(spin: number): boolean;
+  /** Turn a rider who is standing still on his feet to look this way (level space). */
+  face(x: number, z: number): void;
   /** An enemy of the encounter stomped from above: the ordinary stomp's bounce, as off any enemy (none
    * while a slam punches through, or on a pipe's vert air). */
   stomped(): void;

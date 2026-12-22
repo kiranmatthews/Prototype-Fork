@@ -34,13 +34,14 @@ export class UtuDaze {
   }
   clear(): void { this.shown.fill(0); for (const m of [this.stars, this.birds, this.wings]) { for (let i = 0; i < m.count; i++) m.setMatrixAt(i, _none); m.instanceMatrix.needsUpdate = true; } }
 
-  /** Round head `i`: its crown, how big it is, and whether it is spinning. Drawn. */
-  place(i: number, crown: THREE.Vector3, size: number, on: boolean, time: number, dt: number): void {
+  /** Round head `i`: its crown, how big it is, and whether it is spinning. `behind`: they keep to the far side of it, out
+   * of the way of what there is to be seen on top. Drawn. */
+  place(i: number, crown: THREE.Vector3, size: number, on: boolean, time: number, dt: number, behind = false): void {
     const k = this.shown[i] = clamp(this.shown[i] + dt * (on ? 4 : -5), 0, 1), r = size * (1.25 + .25 * (1 - k)), big = size * .3 * k * (2 - k);
     if (k <= 0 && !on) { for (let j = 0; j < STARS; j++) this.stars.setMatrixAt(i * STARS + j, _none); for (let j = 0; j < BIRDS; j++) { this.birds.setMatrixAt(i * BIRDS + j, _none); for (const s of [0, 1]) this.wings.setMatrixAt((i * BIRDS + j) * 2 + s, _none); } }
     else for (let j = 0; j < STARS + BIRDS; j++) {
       const a = time * 3.1 + j / (STARS + BIRDS) * Math.PI * 2 + i, bird = j >= STARS ? j - STARS : -1;
-      _p.set(crown.x + Math.cos(a) * r, crown.y + size * .34 + Math.sin(a) * r * .2 + Math.sin(time * 5 + j * 2) * size * .07, crown.z + Math.sin(a) * r);
+      _p.set(crown.x + Math.cos(a) * r * (behind ? 1.25 : 1), crown.y + size * .34 + Math.sin(a) * r * .2 * (behind ? -1 : 1) + Math.sin(time * 5 + j * 2) * size * .07, crown.z + (behind ? -size * 1.1 - Math.abs(Math.sin(a)) * r : Math.sin(a) * r));
       if (bird < 0) { this.stars.setMatrixAt(i * STARS + j, _m.compose(_p, _q.setFromEuler(_e.set(0, Math.sin(time * 2 + j) * .5, time * 2.4 + j)), _s.setScalar(big))); continue; }
       const id = i * BIRDS + bird; _m.compose(_p, _q.setFromEuler(_e.set(0, -a - Math.PI / 2, 0)), _s.setScalar(big * 1.35)); this.birds.setMatrixAt(id, _m);
       const flap = Math.sin(time * 26 + bird * 2) * .8 + .25;

@@ -68,6 +68,31 @@ function vTwin(k: UtuKit, x: number, y: number, size: number, cover: string): vo
 }
 const lamp = (k: UtuKit, x: number, y: number, r: number, light: string): void => { k.add(new THREE.SphereGeometry(r, 16, 12), CHROME, 'chrome', [x, y, 0], [0, 0, 0], [1.05, 1, 1]).add(new THREE.SphereGeometry(r * .84, 14, 8, 0, Math.PI * 2, 0, 1.1).rotateZ(-Math.PI / 2), light, 'glow', [x + r * .42, y, 0]); };
 
+/** The Hog's two legs on one side of it (+1 the lens's). */
+const legs = (k: UtuKit, s: number): UtuKit => { for (const x of [3.9, -3.9]) k.add(new THREE.CapsuleGeometry(.5, 2.0, 5, 12), IRON, 'steel', [x, 3.35, s * 2.62], [0, 0, 0], [1, 1, .3]).rod([x, 4.3, s * 1.6], [x, 4.3, s * 2.7], .3, STEEL, 'steel').rod([x - .9, 5.2, s * 1.9], [x, 2.7, s * 2.68], .11, GOLD, 'steel').rod([x + .9, 5.2, s * 1.9], [x, 2.7, s * 2.68], .11, GOLD, 'steel'); return k; };
+
+/** The pipe along the Hog's sill, the lowest thing on it: it glows like the chain does, and what is under it is as safe as
+ * what is under the chain. */
+class HotSill {
+  readonly group = new THREE.Group();
+  /** 0..1. */
+  heat = 0;
+  private readonly pipe: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly glow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  constructor(y: number, half: number, z: number) {
+    const path = new THREE.CatmullRomCurve3([[-half, .9], [-half + .1, .3], [-half + .5, .1], [0, .1], [half - .5, .1], [half - .1, .3], [half, .9]].map(([a, b]) => new THREE.Vector3(a, y + b, z)), false, 'catmullrom', .1);
+    this.pipe = new THREE.Mesh(new THREE.TubeGeometry(path, 60, .1, 7), new THREE.MeshBasicMaterial({ color: '#000', fog: false, toneMapped: false }));
+    // (its light is all above it: what is clear below it, is clear)
+    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(half * 2 + .8, 1.5).translate(0, y + .1 + .45, z + .12), new THREE.ShaderMaterial({
+      vertexShader: 'varying vec2 vG; void main() { vG = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'varying vec2 vG; uniform float heat; void main() { float y = (vG.y - .2) * 1.5, k = (y > 0. ? pow(max(0., 1. - y / 1.1), 2.6) : pow(max(0., 1. + y / .24), 2.)) * smoothstep(0., .06, vG.x) * smoothstep(1., .94, vG.x) * heat; gl_FragColor = vec4(vec3(1., .3, .03) * k, 1.);\n#include <colorspace_fragment>\ngl_FragColor.a = min(1., k * .6); }',
+      uniforms: { heat: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false }));
+    this.glow.renderOrder = 6; this.pipe.name = this.glow.name = 'Utu sill'; this.group.add(this.pipe, this.glow);
+  }
+  present(): void { const h = this.heat; this.pipe.material.color.setRGB(.05 + 1.1 * h, .035 + .42 * h * h, .03 + .09 * h * h); this.glow.visible = h > .01; this.glow.material.uniforms.heat.value = h; }
+  dispose(): void { this.pipe.geometry.dispose(); this.pipe.material.dispose(); this.glow.geometry.dispose(); this.glow.material.dispose(); }
+}
+
 const FRAME: Record<BikeKind, () => UtuKit> = {
   lash: () => {
     const k = new UtuKit(), purple = flamed('#5b1c86', '#ff4f8a', '#ffd0dc', 1.55, 1.5, 2.4);
@@ -118,7 +143,7 @@ const FRAME: Record<BikeKind, () => UtuKit> = {
     k.pair(s => { for (let i = 0; i < 17; i++) k.add(new THREE.BoxGeometry(.6, .34, .08), i % 2 ? '#e8c23a' : '#1c191d', 'gloss', [-4.8 + i * .6, B + .19, s * 2.17], [0, 0, 0]); });
     for (let i = 0; i < 9; i++) k.add(new THREE.ConeGeometry(.12, .34, 6).rotateX(Math.PI), STEEL, 'steel', [-4.4 + i * 1.1, B - .05, i % 2 ? .9 : -.9]);
     // The wheels hang on legs that keep clear of what it drives over.
-    k.pair(s => { for (const x of [3.9, -3.9]) k.add(new THREE.CapsuleGeometry(.5, 2.0, 5, 12), IRON, 'steel', [x, 3.35, s * 2.62], [0, 0, 0], [1, 1, .3]).rod([x, 4.3, s * 1.6], [x, 4.3, s * 2.7], .3, STEEL, 'steel').rod([x - .9, 5.2, s * 1.9], [x, 2.7, s * 2.68], .11, GOLD, 'steel').rod([x + .9, 5.2, s * 1.9], [x, 2.7, s * 2.68], .11, GOLD, 'steel'); });
+    legs(k, -1); // (the near ones: see UtuBike)
     // The hull: red plates on a dark frame, riveted, higher at the shoulders.
     k.add(new THREE.BoxGeometry(9.6, 1.0, 3.5), dark, 'leather', [-.1, B + 1.0, 0]);
     k.pair(s => {
@@ -190,6 +215,10 @@ export class UtuBike {
   /** Every coat of paint on it. */
   get coats(): readonly UtuMaterial[] { return this.faded ? [this.material, this.faded] : [this.material]; }
   private readonly flag: THREE.Mesh | null = null;
+  private readonly sill: HotSill | null = null;
+  /** The Hog: how hot the pipe along the bottom of it is. */
+  set sizzle(k: number) { if (this.sill) this.sill.heat = k; }
+  get sizzle(): number { return this.sill?.heat ?? 0; }
   private readonly prev = { p: new THREE.Vector3(), h: 0, t: 0, r: 0 };
   private readonly now = { p: new THREE.Vector3(), h: 0, t: 0, r: 0 };
   private readonly wheels: THREE.Object3D[] = [];
@@ -200,9 +229,14 @@ export class UtuBike {
     const p = this.plan = BIKE_PLANS[kind];
     this.root.name = `${kind} bike`;
     this.root.add(utuMesh(FRAME[kind](), this.material, `${kind} frame`));
-    // (the Hog's near wheels fade while it is over the slab: a material of their own, always ready to be seen through)
+    // (the Hog's near wheels fade while it is over the slab, and the legs they hang on: a material of their own, always
+    // ready to be seen through)
     if (p.track) this.faded = utuMaterial({ transparent: true });
-    if (kind === 'hog') { this.flag = warFlag(); if (this.flag) this.root.add(this.flag); }
+    if (kind === 'hog') {
+      this.flag = warFlag(); if (this.flag) this.root.add(this.flag);
+      this.root.add(utuMesh(legs(new UtuKit(), 1), this.faded!, 'hog legs'));
+      this.sill = new HotSill(p.belly + .02, 5.05, 2.24); this.root.add(this.sill.group);
+    }
     const rear = WHEEL[kind]().build();
     for (const x of [p.front, p.rear]) for (const z of p.track ? [-p.track, p.track] : [0]) {
       const wheel = new THREE.Mesh(rear, z > 0 && this.faded ? this.faded : this.material);
@@ -246,9 +280,10 @@ export class UtuBike {
     }
     if (this.flag) wave(this.flag.geometry, this.blown);
     if (this.faded) { this.faded.opacity = 1 - .82 * this.ghost; this.faded.depthWrite = this.ghost < .5; }
+    this.sill?.present();
   }
 
-  dispose(): void { this.root.removeFromParent(); this.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); if (this.flag) { const m = this.flag.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } this.material.dispose(); this.faded?.dispose(); }
+  dispose(): void { this.root.removeFromParent(); this.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.sill?.dispose(); if (this.flag) { const m = this.flag.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } this.material.dispose(); this.faded?.dispose(); }
 }
 const _v = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4();

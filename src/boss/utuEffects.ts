@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 
-// SPARKS, DUST AND RINGS. Three pools, three draws. Everything is stepped with the fight (so a hit-stop holds the
-// sparks in the air with everything else) and drawn between steps.
+// SPARKS, DUST, RINGS AND FIRE. Everything is stepped with the fight (so a hit-stop holds the sparks in the air with
+// everything else) and drawn between steps. Orange is what burns, and nothing else here is orange: steel throws white
+// sparks.
 
 export type SparkKind = 'hot' | 'cold' | 'steel' | 'dirt';
 export type PuffKind = 'dust' | 'smoke' | 'steam' | 'flame' | 'frost';
 
-const SPARKS = 420, PUFFS = 220, RINGS = 14;
+const SPARKS = 420, PUFFS = 220, RINGS = 14, CRESTS = 5;
 const RAMP: Record<SparkKind, readonly [THREE.Color, THREE.Color, THREE.Color]> = {
   hot: [new THREE.Color(1, .93, .6), new THREE.Color(1, .45, .08), new THREE.Color(.42, .07, .02)],
   cold: [new THREE.Color(.92, 1, 1), new THREE.Color(.1, .86, 1), new THREE.Color(.02, .2, .42)],
-  steel: [new THREE.Color(1, 1, .92), new THREE.Color(1, .82, .45), new THREE.Color(.5, .3, .12)],
+  steel: [new THREE.Color(1, 1, 1), new THREE.Color(.86, .88, .94), new THREE.Color(.3, .32, .4)],
   dirt: [new THREE.Color(.52, .27, .15), new THREE.Color(.45, .22, .12), new THREE.Color(.34, .16, .09)],
 };
 const PUFF: Record<PuffKind, { from: THREE.Color; to: THREE.Color; alpha: number; rise: number; drag: number; grow: number }> = {
@@ -50,6 +51,27 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// A front of fire: tongues that lean the way it is going, the tallest of them in front, and a white heart low down.
+const crestVertex = 'varying vec2 vC; void main() { vC = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const crestFragment = /* glsl */`
+varying vec2 vC;
+uniform float t; uniform float burns; uniform float seed;
+float h1(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h1(i), h1(i + vec2(1., 0.)), f.x), mix(h1(i + vec2(0., 1.)), h1(i + vec2(1., 1.)), f.x), f.y); }
+void main() {
+  float x = vC.x * 2. - 1., y = vC.y * 1.12;
+  float lean = x - y * y * .34;
+  float waver = n2(vec2(lean * 3.2 + seed, y * 2.2 - t * 3.6)) - .5, fine = n2(vec2(lean * 8. - seed, y * 5. - t * 7.)) - .5;
+  float tall = exp(-pow((lean - .3) / .27, 2.)) + .62 * exp(-pow((lean + .16) / .2, 2.)) + .36 * exp(-pow((lean + .56) / .17, 2.));
+  float f = tall * burns - y + (waver * .5 + fine * .2) * (.25 + y) * burns - .03;
+  float body = smoothstep(0., .05, f) * smoothstep(0., .03, vC.y);
+  if (body < .01) discard;
+  vec3 c = mix(vec3(.93, .16, .02), vec3(1., .42, .04), smoothstep(.02, .2, f)); c = mix(c, vec3(1., .78, .2), smoothstep(.2, .46, f)); c = mix(c, vec3(1., .97, .78), smoothstep(.46, .74, f));
+  gl_FragColor = vec4(c * 1.08, body * .96);
+  #include <colorspace_fragment>
+}`;
+interface Crest { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; x: number; was: number; on: boolean; fed: boolean; }
+
 export class UtuEffects {
   readonly group = new THREE.Group();
   private readonly sparks: THREE.InstancedMesh;
@@ -65,6 +87,8 @@ export class UtuEffects {
   private readonly centre: THREE.InstancedBufferAttribute; private readonly look: THREE.InstancedBufferAttribute; private readonly tint: THREE.InstancedBufferAttribute;
   private readonly rings: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; t: number; span: number; from: number; to: number }[] = [];
   private rNext = 0;
+  private readonly crests: Crest[] = [];
+  private clock = 0;
   private seed = 0x2545f491;
   /** How fast the ground runs west under loose dust and sparks (m/s). */
   wind = 0;
@@ -103,6 +127,20 @@ export class UtuEffects {
       this.group.add(mesh);
       this.rings.push({ mesh, t: 1, span: 1, from: 0, to: 1 });
     }
+    const sheet = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0);
+    for (let i = 0; i < CRESTS; i++) {
+      const mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({ vertexShader: crestVertex, fragmentShader: crestFragment, uniforms: { t: { value: 0 }, burns: { value: 1 }, seed: { value: i * 7.3 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      mesh.visible = false; mesh.renderOrder = 6; mesh.name = 'Utu fire'; this.group.add(mesh);
+      this.crests.push({ mesh, x: 0, was: 0, on: false, fed: false });
+    }
+  }
+
+  /** A place for a front of fire, that nothing else has. */
+  kindled(x: number): number { const i = Math.max(0, this.crests.findIndex(c => !c.on)), c = this.crests[i]; c.was = c.x = x; c.on = c.fed = true; c.mesh.material.uniforms.burns.value = 0; return i; }
+  /** Where that front is now: fed every step it burns (`burns`: how high, 0..1; it stands about 1.4 m at its highest). */
+  crest(i: number, x: number, dir: number, burns: number): void {
+    const c = this.crests[i]; c.was = c.on ? c.x : x; c.x = x; c.on = c.fed = true;
+    c.mesh.scale.set(dir * 2.5, 1.55, 1); c.mesh.material.uniforms.burns.value = burns;
   }
 
   random(): number {
@@ -165,9 +203,11 @@ export class UtuEffects {
       this.pTurn[i] += dt * (i % 2 ? .7 : -.7);
     }
     for (const r of this.rings) if (r.mesh.visible) { r.t += dt / r.span; if (r.t >= 1) r.mesh.visible = false; }
+    this.clock += dt;
+    for (const c of this.crests) { if (!c.fed) c.on = false; c.fed = false; }
   }
 
-  clear(): void { this.sLife.fill(0); this.pLife.fill(0); for (const r of this.rings) { r.t = 1; r.mesh.visible = false; } this.present(1); }
+  clear(): void { for (const c of this.crests) c.on = c.fed = false; this.sLife.fill(0); this.pLife.fill(0); for (const r of this.rings) { r.t = 1; r.mesh.visible = false; } this.present(1); }
 
   present(alpha: number): void {
     const a = THREE.MathUtils.clamp(alpha, 0, 1);
@@ -205,6 +245,7 @@ export class UtuEffects {
       const k = 1 - Math.pow(1 - r.t, 3);
       r.mesh.scale.setScalar(r.from + (r.to - r.from) * k); r.mesh.material.uniforms.age.value = r.t;
     }
+    for (const c of this.crests) { c.mesh.visible = c.on; if (!c.on) continue; c.mesh.position.set(c.was + (c.x - c.was) * a, -.02, .55); c.mesh.material.uniforms.t.value = this.clock; }
   }
 
   dispose(): void {
@@ -212,6 +253,7 @@ export class UtuEffects {
     this.sparks.geometry.dispose(); (this.sparks.material as THREE.Material).dispose(); this.sparks.dispose();
     this.puffs.geometry.dispose(); this.puffs.material.dispose();
     for (const r of this.rings) { r.mesh.geometry.dispose(); r.mesh.material.dispose(); }
+    this.crests[0].mesh.geometry.dispose(); for (const c of this.crests) c.mesh.material.dispose();
   }
 }
 

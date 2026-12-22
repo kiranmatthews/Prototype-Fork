@@ -19,6 +19,30 @@ export class UtuHalo {
   dispose(): void { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
+const orbitVertex = 'attribute float along; varying float vA; varying float vY; void main() { vA = along; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const orbitFragment = 'varying float vA; varying float vY; uniform float power; void main() { float k = pow(vA, 1.6) * smoothstep(1., .93, vA) * pow(max(0., 1. - abs(vY) * 7.), 1.4) * power; if (k < .004) discard; gl_FragColor = vec4(mix(vec3(.05, .75, 1.), vec3(.9, 1., 1.), vA * vA) * k * 1.5, 1.);\n#include <colorspace_fragment>\ngl_FragColor.a = min(1., k * .6); }';
+/** What says of a thing that it can be spun: arcs of light that go round it, as they go round him when he spins. Whatever
+ * has them can be sent back with one. */
+export class UtuOrbit {
+  readonly group = new THREE.Group();
+  private readonly material = new THREE.ShaderMaterial({ vertexShader: orbitVertex, fragmentShader: orbitFragment, uniforms: { power: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, toneMapped: false });
+  private readonly shape: THREE.BufferGeometry;
+  private readonly arcs: THREE.Mesh[] = [];
+  constructor(across: number) {
+    const n = 44, long = Math.PI * 1.15, at: number[] = [], along: number[] = [], index: number[] = [];
+    for (let i = 0; i <= n; i++) { const a = i / n * long; for (const y of [-.14, 0, .14]) { at.push(Math.cos(a), y, -Math.sin(a)); along.push(i / n); } if (i < n) for (const k of [0, 1]) { const v = i * 3 + k; index.push(v, v + 3, v + 1, v + 1, v + 3, v + 4); } }
+    this.shape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('along', new THREE.Float32BufferAttribute(along, 1)); this.shape.setIndex(index);
+    for (const tilt of [.34, -.2]) { const lean = new THREE.Group(), arc = new THREE.Mesh(this.shape, this.material); lean.rotation.set(.36, 0, tilt); lean.position.y = tilt * .7; arc.renderOrder = 7; arc.name = 'Utu orbit'; lean.add(arc); this.group.add(lean); this.arcs.push(arc); }
+    this.group.scale.setScalar(across / 2); this.show(0, 0);
+  }
+  /** `k`: how plainly (0: not at all). */
+  show(k: number, time: number, rate = 7.5): void {
+    this.group.visible = k > .01; this.material.uniforms.power.value = k;
+    for (const [i, arc] of this.arcs.entries()) arc.rotation.y = time * rate * (1 + i * .18) + i * 2.6;
+  }
+  dispose(): void { this.shape.dispose(); this.material.dispose(); this.group.removeFromParent(); }
+}
+
 /** A loose thing: placed (or thrown) each step, drawn between steps. */
 export class UtuProp {
   readonly root = new THREE.Group();
@@ -36,6 +60,9 @@ export class UtuProp {
   protected kit(k: UtuKit, m: THREE.Material, parent: THREE.Object3D = this.root): THREE.Mesh { const o = utuMesh(k, m, this.root.name); this.made.push(o.geometry); parent.add(o); return o; }
   protected coat(options: THREE.MeshStandardMaterialParameters = {}): UtuMaterial { const m = utuMaterial(options); this.made.push(m); return m; }
   protected halo(across: number, back?: number): UtuHalo { const h = new UtuHalo(across, back); this.made.push(h); this.root.add(h.mesh); return h; }
+  /** (it stays level, however the thing in the middle of it is turned) */
+  protected orbit(across: number): UtuOrbit { const o = this.ringed = new UtuOrbit(across); this.made.push(o); this.root.add(o.group); return o; }
+  private ringed: UtuOrbit | null = null;
   get shown(): boolean { return this.root.visible; }
   /** Put it somewhere at once. */
   put(x: number, y: number, z: number): void { this.at.set(x, y, z); this.prev.copy(this.at); this.turnPrev = this.turn; this.v.set(0, 0, 0); this.w = 0; this.root.visible = true; this.present(1); }
@@ -48,6 +75,7 @@ export class UtuProp {
   present(alpha: number): void {
     if (!this.root.visible) return;
     this.root.position.lerpVectors(this.prev, this.at, alpha); this.root.rotation.z = lerp(this.turnPrev, this.turn, alpha);
+    if (this.ringed) this.ringed.group.rotation.z = -this.root.rotation.z;
   }
   dispose(): void { this.root.removeFromParent(); for (const m of this.made) m.dispose(); }
 }
@@ -65,6 +93,7 @@ function tyre(k: UtuKit, r: number, h: number, blocks: number, at: V3 = [0, 0, 0
 export const TYRE_R = .74;
 /** A spare tyre with a cyan whitewall, and three marks on it, so its roll can be seen. */
 export class UtuTyre extends UtuProp {
+  private readonly rings: UtuOrbit;
   constructor() {
     super('Utu tyre');
     const k = new UtuKit(), r = TYRE_R; k.shade = .15; tyre(k, r, .27, 16);
@@ -74,14 +103,17 @@ export class UtuTyre extends UtuProp {
       k.turned([[r * .36, s * .1], [r * .56, s * .2], [r * .62, s * .22]], CHROME, 'chrome', [0, 0, 0], 26);
     }
     k.turned([[0, .16], [.12, .15], [.16, .04], [.34 * r, .05], [.4 * r, .12], [.4 * r, -.12], [.34 * r, -.05], [.16, -.04], [.12, -.15], [0, -.16]], STEEL, 'steel', [0, 0, 0], 20);
-    this.kit(k, this.coat({ side: THREE.DoubleSide })); this.halo(4.4).cold(.75);
+    this.kit(k, this.coat({ side: THREE.DoubleSide })); this.halo(3.8).cold(.75); this.rings = this.orbit(2.5);
   }
+  /** On its way to be sent back, or not. */
+  invite(k: number, time: number): void { this.rings.show(k, time); }
 }
 
 /** The nitro bottle slung under the Hog. */
 export class UtuBottle extends UtuProp {
   private readonly glass: UtuMaterial;
-  private readonly light = this.halo(5.2);
+  private readonly light = this.halo(4.6);
+  private readonly rings = this.orbit(3.1);
   constructor() {
     super('Utu bottle');
     this.glass = this.coat();
@@ -95,7 +127,7 @@ export class UtuBottle extends UtuProp {
     this.kit(k, this.coat());
   }
   /** Beats like something about to go off. */
-  pulse(time: number): void { const k = Math.pow(Math.max(0, Math.sin(time * 9)), 2); this.glass.flash.set(.72, 1.25, 1.35, .55 * k); this.light.cold(.6 + .45 * k); }
+  pulse(time: number): void { const k = Math.pow(Math.max(0, Math.sin(time * 9)), 2); this.glass.flash.set(.72, 1.25, 1.35, .55 * k); this.light.cold(.8 + .5 * k); this.rings.show(1, time); }
 }
 
 export const BALL_R = .86;
@@ -105,7 +137,12 @@ export class UtuBall extends UtuProp {
   heat = 1; cold = 0;
   private readonly core: THREE.MeshStandardMaterial;
   private readonly scrap: UtuMaterial;
-  private readonly light = this.halo(BALL_R * 6.4);
+  private readonly light = this.halo(BALL_R * 5.2);
+  private readonly rings = this.orbit(BALL_R * 3.3);
+  /** Where he has to get past it: over it (1), under it (-1), or neither. Its light keeps to the other side. */
+  pass = 0; private passed = 0;
+  /** It can be spun (0..1), and by what clock. */
+  invite(k: number, time: number): void { this.rings.show(k, time); }
   constructor() {
     super('Utu flail');
     this.core = new THREE.MeshStandardMaterial({ color: '#3b3036', roughness: .8 }); this.made.push(this.core);
@@ -134,13 +171,15 @@ export class UtuBall extends UtuProp {
     // The scrap round it takes its colour, less than all of it: it stays iron.
     this.scrap.flash.set(1.2 * h + .02 * c, .2 * h + .72 * c, .01 * h + .95 * c, .3 * h + .4 * c);
     if (h >= c) this.light.hot(h); else this.light.cold(c * 1.1);
+    this.passed += (this.pass - this.passed) * .2; const off = this.passed * -.42, turn = this.root.rotation.z;
+    this.light.mesh.position.set(off * Math.sin(turn), off * Math.cos(turn), -.45);
   }
 }
 
 /** The lump on the big one's head: it throbs, cyan, under two strips of plaster that do no good at all. */
 export class UtuLump extends UtuProp {
   private readonly skin: UtuMaterial;
-  private readonly light = this.halo(5.6, .2);
+  private readonly light = this.halo(6.4, .2);
   constructor() {
     super('Utu lump');
     this.skin = this.coat();

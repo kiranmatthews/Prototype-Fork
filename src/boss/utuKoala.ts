@@ -95,8 +95,8 @@ export interface HandPose {
   readonly at: THREE.Vector3;
   /** Which way the elbow points, in his own frame (right-handed: left, up, forward). */
   readonly elbow: THREE.Vector3;
-  /** How fast the fist follows (Hz) and how it settles; a pinned fist is exactly where it is put. */
-  hz: number; damping: number; pin: boolean;
+  /** How fast the fist follows (Hz) and how it settles. */
+  hz: number; damping: number;
   /** 0 an open paw, 1 a fist. */
   grip: number;
   /** Bend of the wrist (radians). */
@@ -127,7 +127,7 @@ export interface KoalaPose {
   stretch: number;
 }
 
-const handPose = (s: number): HandPose => ({ at: new THREE.Vector3(), elbow: new THREE.Vector3(s * .7, -.6, -.5), hz: 3.4, damping: .62, pin: false, grip: 1, wrist: 0 });
+const handPose = (s: number): HandPose => ({ at: new THREE.Vector3(), elbow: new THREE.Vector3(s * .7, -.6, -.5), hz: 3.4, damping: .62, grip: 1, wrist: 0 });
 
 export class UtuKoala {
   readonly root = new THREE.Group();
@@ -138,7 +138,6 @@ export class UtuKoala {
   readonly fist: Record<Hand, THREE.Vector3> = { l: new THREE.Vector3(), r: new THREE.Vector3() };
   readonly headAt = new THREE.Vector3();
   readonly crown = new THREE.Vector3();
-  readonly facing = new THREE.Vector3(0, 0, 1);
   /** Face: 0..1 each. The skin reads these. */
   readonly face = { rage: 0, dizzy: 0, wince: 0, glow: 0, bruise: 0 };
 
@@ -197,12 +196,6 @@ export class UtuKoala {
   /** A blow to the whole body: squashed (+) or drawn out (-), springing back. */
   jolt(amount: number): void { this.squashV -= amount * 9; }
 
-  /** A point of his own frame (his left, up, forward; metres from the middle of the chest) in level space. */
-  local(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
-    const c = Math.cos(this.pose.yaw), s = Math.sin(this.pose.yaw), h = this.pose.hips;
-    return out.set(h.x + c * x + s * z, h.y + this.build.waist + this.build.chest + y, h.z - s * x + c * z);
-  }
-
   /** Go to the pose at once, with no motion behind it. */
   snap(): void {
     const p = this.pose, t = this.turn;
@@ -224,7 +217,7 @@ export class UtuKoala {
     for (let i = 0; i < this.order.length; i++) { this.qp[i].copy(this.qc[i]); this.sp[i].copy(this.sc[i]); }
     if (dt > 0) {
       this.hipsS.step(p.hips, 5 * pace, .7, dt);
-      t.yaw.step(p.yaw, 2.2 * pace, .78, dt); t.pitch.step(p.pitch, 3 * pace, .6, dt); t.roll.step(p.roll, 3 * pace, .6, dt);
+      t.yaw.step(p.yaw, 2.2 * pace, .78, dt); t.pitch.step(p.pitch, 3 * pace, .6, dt); if (Math.abs(t.roll.x - p.roll) > Math.PI) t.roll.x += Math.PI * 2 * Math.round((p.roll - t.roll.x) / (Math.PI * 2)); /* (a somersault is not unwound) */ t.roll.step(p.roll, 3 * pace, .6, dt);
       t.bend.step(p.bend, 2.9 * pace, .52, dt); t.sway.step(p.sway, 2.7 * pace, .52, dt); t.twist.step(p.twist, 2.7 * pace, .55, dt);
       t.nod.step(p.nod, 3.4 * pace, .5, dt); t.tilt.step(p.tilt, 3 * pace, .5, dt); t.jaw.step(p.jaw, 6, .55, dt);
       t.stretch.v += this.squashV; this.squashV = 0;
@@ -273,11 +266,10 @@ export class UtuKoala {
     this.hang('hair2', 'hair', r.hair2.p, _e.set(t.hair2X.x * .7, 0, t.hair2Z.x * .7, 'YXZ'));
     this.crown.set(0, b.skull * .98, -.04 * b.skull).applyQuaternion(head.q).add(head.p);
     this.headAt.copy(head.p);
-    this.facing.set(0, 0, 1).applyQuaternion(head.q);
     // The limbs.
     for (const h of ['l', 'r'] as const) {
       const S = h === 'l' ? 'L' : 'R', want = p.hand[h], hand = this.hands[h];
-      if (dt > 0 && !want.pin) hand.step(want.at, want.hz, want.damping, dt); else { if (dt > 0) hand.v.copy(want.at).sub(hand.x).divideScalar(dt); hand.x.copy(want.at); }
+      if (dt > 0) hand.step(want.at, want.hz, want.damping, dt); else hand.x.copy(want.at);
       this.hang(`arm${S}`, 'chest', _v.copy(r[`arm${S}`].p).multiplyScalar(1), null);
       _pole.copy(want.elbow).applyQuaternion(w.chest.q);
       this.limb(`arm${S}`, `fore${S}`, `hand${S}`, hand.x, _pole, b.arm[0], b.arm[1], -1, 1.22);

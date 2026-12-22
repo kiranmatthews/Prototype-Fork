@@ -1,6 +1,8 @@
 // A PILOT FOR THE UTU BOYS. It reads what the fight says of itself (`boss.diagnostics`) and answers with device input
-// only. Left alone it is exact. `react`, `sigma` and `lapse` make a person of it: what it could not have foreseen it
-// sees that much later, every press lands a little early or late, and now and then one lands badly late.
+// only. Left alone it is exact. `react`, `read`, `sigma` and `lapse` make a person of it: what it could not have foreseen
+// it sees that much later, and where there is something to be made out first (which end is high, where the string is
+// still, which line the flail has taken) later again; every press lands a little early or late, and now and then one
+// lands badly late.
 //
 // `without` takes a verb away: a fight that can still be won without it does not need it.
 
@@ -9,7 +11,7 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .34, tall: .53, rope: .315, twice: .33, flail: .325, fire: .34, cold: .19, tyre: .36 };
+const BEST = { hump: .34, tall: .53, rope: .315, twice: .33, flail: .325, fire: .34, knot: .26, tyre: .36 };
 /** From one press to the second, in the air (s): over a wave, and over a rope that comes round twice. */
 const AGAIN = { wave: .2, rope: .27 };
 
@@ -19,13 +21,13 @@ function dice(seed) {
   return () => { a = a + 0x6d2b79f5 >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 }
 
-/** @param {{react?: number, sigma?: number, lapse?: number, seed?: number, without?: string, home?: number}} options
- *   react: seconds to answer something new; sigma: the spread of his timing (s); lapse: how often he is badly late;
+/** @param {{react?: number, read?: number, sigma?: number, lapse?: number, seed?: number, without?: string, home?: number}} options
+ *   react: seconds to answer something new; read: and to make out what it is, where that is a question; sigma: the spread of his timing (s); lapse: how often he is badly late;
  *   without: 'jump' | 'crouch' | 'crawl' | 'spin'; home: where he likes to stand */
-export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without = '', home = 0 } = {}) {
-  const roll = dice(seed), late = Math.round(react * 60), seen = [], slips = new Map();
+export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, seed = 1, without = '', home = 0 } = {}) {
+  const roll = dice(seed), late = Math.round(react * 60), long = Math.round((react + read) * 60), seen = [], slips = new Map();
   const can = { jump: without !== 'jump', crouch: without !== 'crouch', crawl: without !== 'crawl' && without !== 'crouch', spin: without !== 'spin' };
-  const m = { jump: 0, spin: 0, spinWait: 0, slide: 0, slideWait: 0, slideDir: 0, dir: 1, again: 0, aim: 0, flee: 0, stomp: 0, tilt: 0, level: 0, frame: 0 };
+  const m = { jump: 0, spin: 0, spinWait: 0, slide: 0, slideWait: 0, slideDir: 0, dir: 1, again: 0, aim: 0, stomp: 0, level: 0 };
   /** How far off his timing is for one thing, once and for all (s): late is positive. */
   const slip = key => {
     let v = slips.get(key);
@@ -40,10 +42,9 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
   const spin = wait => { m.spin = 3; m.spinWait = wait; };
 
   return function decide(p, b) {
-    m.frame++;
-    seen.push(b); if (seen.length > late + 1) seen.shift();
-    /** What he has had time to take in. */
-    const old = seen[0];
+    seen.push(b); if (seen.length > long + 1) seen.shift();
+    /** What he has had time to take in, and what he has had time to make out. */
+    const old = seen[Math.max(0, seen.length - 1 - late)], made = seen[0];
     const s = { moveX: 0, moveY: 0 }, x = p.pos.x, grounded = p.grounded && p.state === 'ride';
     if (grounded) m.doubled = false;
     let crouch = false, go = 0, slideTo = null;
@@ -62,7 +63,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
         if (t < .28 && ahead > -w.width * .62 - .6) crouch = true;
       } else if (w.speed > 0) {
         const t = ahead / w.speed + off;
-        if (t < BEST.cold && ahead > -.6 && m.spinWait <= 0) spin(30);
+        if (t < BEST.knot && ahead > -.6 && m.spinWait <= 0) spin(30);
       }
     }
 
@@ -76,26 +77,32 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     }
 
     // The string: read a moment late, but by the way it is going, not only by where it is.
-    const c = b.chain, o = old.chain, taut = o.slack < .5 && o.belly < .5;
+    const c = b.chain, o = old.chain, lean = made.chain.tilt, leaning = lean - (m.lean ?? lean), taut = o.slack < .5 && o.belly < .5;
     if (taut && old.bow !== 'armed' && o.heat > .3) {
       const at = xx => o.level + o.tilt * Math.max(-1, Math.min(1, xx / RUN)) - LINK, y = at(x);
-      const turning = o.tilt - m.tilt, falling = o.level < m.level - .002, rising = o.level > m.level + .002;
+      const falling = o.level < m.level - .002, rising = o.level > m.level + .002;
       if (Math.abs(o.tilt) > .15) {
         // (leaning further into the slope is only the wind-up of the way back)
-        const tipping = Math.abs(turning) > .004 && !(turning * o.tilt > 0 && Math.abs(o.tilt) > LEAN - .02);
-        const high = tipping ? Math.sign(turning) : Math.sign(o.tilt), to = high * 3.6;
+        const tipping = Math.abs(leaning) > .004 && !(leaning * lean > 0 && Math.abs(lean) > LEAN - .02);
+        const turn = Math.sign(tipping ? leaning : lean || o.tilt);
+        // (each time it turns he is a little quicker or slower to follow)
+        if (turn !== m.turn) { m.turn = turn; m.turns = (m.turns ?? 0) + 1; m.follow = Math.max(0, Math.round(slip(`turn${m.turns}`) * 60)); }
+        if (m.follow > 0) m.follow--; else m.high = turn;
+        const high = m.high ?? turn, to = high * 3.6;
         crouch = y < 2.8;
-        if (Math.abs(to - x) > 3 && high * (to - x) > 0) slideTo = to;
-        if (y < 2.75) go = high; // (and on his hands and knees until he can)
+        // (a slide goes five metres: from the middle it would take him too far out to come back from in time, and he does
+        // not leave there before that end is on its way up)
+        if (Math.abs(to - x) > 3.8 && high * (to - x) > 0 && (Math.abs(x) > 2.2 || o.tilt * high > -.9)) slideTo = to;
+        if (y < 2.2) go = high; // (and on his hands and knees until there is room to crouch: no further out than he must)
       } else if (y < 1.75 || falling && o.level < 2.31) { crouch = true; if (Math.abs(x) > 8) m.dir = -Math.sign(x); go = can.crawl ? m.dir : 0; }
       else if (y < 2.95 && !(rising && o.level > 2.7) || falling) crouch = true;
     }
-    m.tilt = o.tilt; m.level = o.level;
+    m.lean = lean; m.level = o.level;
     // A chord: to the nearest still point, and down. A slide goes five metres, which is about how far the next one is.
     const hums = r => r.foresee > .15 || r.amp > .1;
     if (!hums(b.ring)) m.rang = 0; else if (++m.rang === 1) m.chords = (m.chords ?? 0) + 1;
-    if (hums(old.ring) && m.rang > slip(`chord${m.chords}`) * 60 + late && (b.ring.amp > .1 || b.ring.foresee > .02)) {
-      const at = nodes(old.ring.n).reduce((a, v) => Math.abs(v - x) < Math.abs(a - x) ? v : a), d = at - x, far = Math.abs(d), low = p.crawling || p.sliding || m.slide > 0;
+    if (hums(made.ring) && m.rang > slip(`chord${m.chords}`) * 60 + long && (b.ring.amp > .1 || b.ring.foresee > .02)) {
+      const at = nodes(made.ring.n).reduce((a, v) => Math.abs(v - x) < Math.abs(a - x) ? v : a), d = at - x, far = Math.abs(d), low = p.crawling || p.sliding || m.slide > 0;
       if (far > 3) slideTo = at;
       else if (far > 1.3 && !low) go = Math.sign(d); // (a run; and stopped before he goes down, or he would slide)
       else if (low || Math.abs(p.speed) < 2) { crouch = true; if (low && far > .3) go = Math.sign(d); } // (down first, and then along: both at once is a slide)
@@ -128,10 +135,14 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     // The flail: which line it takes is read late, when it gets here is not.
     const k = b.ball;
     if (k.state !== 'off') {
-      const ahead = (x - k.x) * Math.sign(k.vx || 1), v = Math.max(4, Math.abs(k.vx)), high = old.ball.y > 2, leg = Math.sign(k.vx || 1);
+      const ahead = (x - k.x) * Math.sign(k.vx || 1), v = Math.max(4, Math.abs(k.vx)), high = made.ball.y > 2, leg = Math.sign(k.vx || 1);
       if (leg !== m.leg) { m.leg = leg; m.legs = (m.legs ?? 0) + 1; }
       const off = slip(`mow${m.legs}`);
-      if (k.state === 'mow') {
+      if (k.poised > 0) {
+        // (it hangs there: how fast it will come can be told from how fast it has been going)
+        const t = k.poised + (Math.abs(x - k.x) - .4) / k.pace + slip(`mow${m.legs}+`);
+        if (high) { if (t < .3) crouch = true; } else if (t < BEST.flail && grounded && m.jump <= 0) m.jump = 4;
+      } else if (k.state === 'mow') {
         if (high) { if (ahead > -2.2 && (ahead - 1.1) / v + off < .3) crouch = true; }
         else if (ahead > 0 && ahead / v + off < BEST.flail && grounded && m.jump <= 0) m.jump = 4;
       }
