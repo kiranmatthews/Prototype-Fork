@@ -21,12 +21,16 @@ export class ColossusCamera {
   private fov = 62;
   private readonly wantEye = new THREE.Vector3();
   private readonly wantTarget = new THREE.Vector3();
+  /** Where the shot's anchor was a frame ago: what it has moved since, the lens has too. */
+  private readonly anchor = new THREE.Vector3();
+  private anchored = false;
   private readonly riderWorld = new THREE.Vector3();
   private readonly shakenEye = new THREE.Vector3();
   private readonly shakenTarget = new THREE.Vector3();
   private readonly levelEye = new THREE.Vector3();
   private readonly levelTarget = new THREE.Vector3();
   private readonly inverse = new THREE.Quaternion();
+  private readonly travel = new THREE.Vector3();
   private clock = 0;
 
   restore(camera: THREE.PerspectiveCamera): void {
@@ -48,10 +52,13 @@ export class ColossusCamera {
     const shot = boss.shot(this.riderWorld, this.wantEye, this.wantTarget, camera.aspect);
     if (cut) { this.eye.copy(this.wantEye); this.target.copy(this.wantTarget); this.fov = shot.fov; }
     else {
+      if (shot.anchor && this.anchored) { this.travel.subVectors(shot.anchor, this.anchor); this.eye.add(this.travel); this.target.add(this.travel); }
       const k = 1 - Math.exp(-shot.response * seconds);
       this.eye.lerp(this.wantEye, k); this.target.lerp(this.wantTarget, k);
       this.fov += (shot.fov - this.fov) * k;
     }
+    this.anchored = !!shot.anchor;
+    if (shot.anchor) this.anchor.copy(shot.anchor);
     this.write(camera, boss);
   }
 

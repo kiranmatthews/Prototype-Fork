@@ -57,6 +57,18 @@ export class Rail {
   /** Set as a trip hazard (a crash yard's crossbar): never clambered over. It keeps the older
    * rule, so a fast skate into it catches a truck and goes over the bars. */
   trip = false;
+  /** How much of the ground's slope pull a grind feels on this rail. 1 is every ordinary rail: a climb
+   * costs what the same hill would. A living rail that lifts its rider along with it asks for less. */
+  slopeGravity = 1;
+  /** The pace (m/s) this rail draws a slower grind up to; 0, as on every ordinary rail, leaves a grind its own. A
+   * living rail hauls its rider in, and a line that runs beside a train is never ridden at a crawl. `drivePull` is
+   * how hard it draws (m/s²). */
+  drive = 0;
+  drivePull = 8;
+  /** How restless the balance needle is on this rail. 1 is every ordinary bar; something broader underfoot is steadier. */
+  wobble = 1;
+  /** Sunk in the deck it runs along, as a tramline is: rolled across, and landed on, like the deck itself. */
+  flush = false;
   private hasVisual = true;
   /** A BAR: a rail that draws its own tube and stands free on its posts. A body does not pass
    * through one. Met across his travel it is clambered over; met along it, it is run into.
@@ -117,6 +129,8 @@ export class Rail {
       this.segDirs[i] = len > 1e-9 ? dir.divideScalar(len) : dir.set(1, 0, 0);
       total += len;
     }
+    // (a living rail may have fewer nodes than it had)
+    this.segDirs.length = this.segLengths.length = this.cumLengths.length = this.points.length - 1;
     this.totalLength = total;
   }
 

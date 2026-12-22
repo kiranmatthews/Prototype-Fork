@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { Checkpoint } from '../level';
+import type { Rail } from '../rails';
 
 // What the game asks of a boss encounter, and what an encounter may see and do to the rider.
 //
@@ -30,6 +31,14 @@ export interface EncounterRider {
   readonly spinning: boolean;
   /** The jump button is down this step. */
   readonly jumpHeld: boolean;
+  /** The rail he is grinding, and how far along it (m from its first point); null and 0 off the rails. */
+  readonly rail: Rail | null;
+  readonly railDistance: number;
+  /** Speed along his heading (m/s; along the rail in a grind), and up. */
+  readonly speed: number;
+  readonly verticalSpeed: number;
+  /** How many tricks he has landed from a rail onto a rail, ever: an encounter watches it go up. */
+  readonly trickLandings: number;
   readonly alive: boolean;
   /** Nothing can touch this rider. */
   readonly immune: boolean;
@@ -46,6 +55,14 @@ export interface EncounterRider {
   /** Throw a grounded rider (on foot or on the board) into the air at this upward speed. One already
    * flying is lifted to at least that speed. */
   launch(speed: number): void;
+  /** Off the rail he is grinding, into the air at `up` m/s and on along it at `forward` m/s: the ordinary
+   * grind exit. Launches a rider who is not on one. */
+  throwOff(up: number, forward: number): void;
+  /** Carry the grind he is in straight on to a rail that lies along the one he is riding, rising to it as he would to
+   * any catch: the same grind, its speed and needle kept. False if he is not grinding, or it is out of reach. */
+  carryOnto(rail: Rail): boolean;
+  /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
+  shove(dx: number): void;
   /** Turn an air round against something hard: it leaves with this velocity (level space). */
   rebound(vx: number, vy: number): void;
   /** Knocked down where he is, not killed: a grind or a lip stall he is on is let go of, the board is thrown and he
@@ -64,8 +81,9 @@ export interface EncounterRider {
   bank(checkpoint: Checkpoint | null): void;
 }
 
-/** One frame of the camera, solved in the world. */
-export interface EncounterShot { fov: number; response: number; }
+/** One frame of the camera, solved in the world. `anchor` is a point the shot travels with: the lens eases about it
+ * instead of trailing it, for a chase whose rider never stops. */
+export interface EncounterShot { fov: number; response: number; anchor?: THREE.Vector3; }
 
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {

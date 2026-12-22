@@ -1,0 +1,467 @@
+import * as THREE from 'three';
+import type { Level } from '../level';
+import { Rail } from '../rails';
+import { puffs } from '../puffs';
+import { litByGaze, type GazeLight } from './gorgonGaze';
+import { Dice, disposeTree, glowTexture, Kit, wrap } from './gorgonKit';
+import { LANE_GAP, LANES, laneX } from './gorgonLanes';
+
+// THE LINE: a ruined sea viaduct with three rails on it, made for as long as the chase lasts. Tiles of it
+// are laid far ahead of the wagon, always whole. Her wagon runs over them some thirty metres ahead of the
+// rider, and what it leaves behind it is what the rider gets: the deck and its rails, the rails on bare
+// girders over the sea, or nothing but the piers. A rail he can grind is one long line per lane, which
+// grows at the horizon and is cut where she breaks it, so no joint ever pops him off.
+//
+// Distance along the line is `s`, forward: a point is (origin + x, y, -s) in the level's space.
+
+/** The rails lie nearly flush with the deck: a rolling board crosses them. */
+export const RAIL_Y = .14;
+export const DECK_HALF = 5.4;
+/** Length of a tile of track. A lane with a tile's rail out is a lane to leave: a full hop at cruise falls short. */
+export const TILE = 8;
+const BEHIND = 5, AHEAD = 24, SLOTS = BEHIND + AHEAD;
+const PIER_EVERY = 3;
+/** The pace a slow grind on the line is drawn up to: what the board rolls at on its own. */
+const PACE = 12;
+const GONE_Y = -900;
+
+/** What her wagon leaves of a tile. */
+export interface TileState { deck: boolean; rails: readonly [boolean, boolean, boolean]; frame: boolean; }
+export const WHOLE: TileState = { deck: true, rails: [true, true, true], frame: true };
+export const BARE: TileState = { deck: false, rails: [true, true, true], frame: true };
+export const RAZED: TileState = { deck: false, rails: [false, false, false], frame: false };
+
+const STONE = 0x7f879f, STONE_DARK = 0x565d78, SLATE = 0x434a62, TIMBER = 0x54384a, STEEL = 0x3a4763;
+const PALE = new THREE.Color(0xc9cfd6), WHITE = new THREE.Color(1, 1, 1);
+const DOWN_SEA = -27;
+
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
+const _c = new THREE.Color();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+
+interface Span { rail: Rail; s0: number; s1: number; }
+
+/** One lane's grindable line: the stretches of it that stand, nearest first. */
+class RailLine {
+  readonly spans: Span[] = [];
+  private readonly free: Rail[] = [];
+  readonly rails: Rail[] = [];
+  origin = 0;
+
+  constructor(readonly x: number, readonly y: number, count: number, name: string) {
+    for (let i = 0; i < count; i++) {
+      // (drawn by the tiles: the rail itself is only the line to ride)
+      const rail = new Rail([new THREE.Vector3(x, GONE_Y, 0), new THREE.Vector3(x, GONE_Y, -1)], false);
+      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.wobble = .75; rail.flush = true;
+      this.rails.push(rail); this.free.push(rail);
+    }
+  }
+
+  private place(span: Span): void {
+    const { rail } = span;
+    rail.points[0].set(this.origin + this.x, this.y, -span.s0);
+    rail.points[1].set(this.origin + this.x, this.y, -Math.max(span.s1, span.s0 + .5));
+    rail.rebake();
+  }
+
+  clear(): void {
+    for (const span of this.spans) this.retire(span);
+    this.spans.length = 0;
+  }
+
+  private retire(span: Span): void {
+    span.rail.grindable = false;
+    span.rail.points[0].y = span.rail.points[1].y = GONE_Y; span.rail.rebake();
+    this.free.push(span.rail);
+  }
+
+  /** The line stands from `s0` to `s1`: joined to the last stretch if it ends there, or a stretch of its own. */
+  extend(s0: number, s1: number): void {
+    const last = this.spans[this.spans.length - 1];
+    if (last && last.s1 >= s0 - .01) { if (s1 > last.s1) { last.s1 = s1; this.place(last); } return; }
+    const rail = this.free.shift();
+    if (!rail) return;
+    const span = { rail, s0, s1 };
+    rail.grindable = true; this.spans.push(span); this.place(span);
+  }
+
+  /** Nothing of the line stands between s0 and s1. A stretch is cut at its far end, so a rider on what is left keeps
+   * his place on it; what stands beyond the cut is a stretch of its own. */
+  cut(s0: number, s1: number): void {
+    for (let i = this.spans.length - 1; i >= 0; i--) {
+      const span = this.spans[i];
+      if (span.s1 <= s0 || span.s0 >= s1) continue;
+      const beyond = span.s1 > s1 + .5 ? span.s1 : null;
+      if (span.s0 >= s0 - .5) { this.retire(span); this.spans.splice(i, 1); }
+      else { span.s1 = s0; this.place(span); }
+      if (beyond !== null) {
+        const rail = this.free.shift();
+        if (rail) { const next = { rail, s0: s1, s1: beyond }; rail.grindable = true; this.spans.push(next); this.place(next); this.spans.sort((a, b) => a.s0 - b.s0); }
+      }
+    }
+  }
+
+  /** Let go of the stretches wholly behind `s`. */
+  drop(s: number): void {
+    while (this.spans.length && this.spans[0].s1 < s) this.retire(this.spans.shift()!);
+  }
+
+  at(s: number): Span | null { return this.spans.find(span => s >= span.s0 && s <= span.s1) ?? null; }
+  owns(rail: Rail | null): boolean { return !!rail && this.spans.some(span => span.rail === rail); }
+}
+
+interface Debris { x: number; y: number; z: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number;
+  ax: number; ay: number; az: number; spin: number; turn: number; sx: number; sy: number; sz: number; life: number; }
+const DEBRIS = 220;
+
+export class GorgonTrack {
+  readonly root = new THREE.Group();
+  /** x of the middle lane in the level. */
+  origin = 0;
+  private readonly lanes: RailLine[];
+  private readonly edges: RailLine[];
+  private readonly floors: THREE.Mesh[] = [];
+  private readonly state: TileState[] = [];
+  private readonly tileOf = new Int32Array(SLOTS).fill(-999999);
+  private readonly pale = new Float32Array(SLOTS * LANES);
+  private nextTile = 0;
+  /** The last tile her wagon has been over. */
+  private passed = -1;
+  private readonly decks: THREE.InstancedMesh[];
+  private readonly beams: THREE.InstancedMesh;
+  private readonly bars: THREE.InstancedMesh;
+  private readonly frames: THREE.InstancedMesh;
+  private readonly piers: THREE.InstancedMesh;
+  private readonly posts: THREE.InstancedMesh;
+  private readonly lamps: THREE.InstancedMesh;
+  private readonly halos: THREE.InstancedMesh;
+  private readonly debrisMesh: THREE.InstancedMesh;
+  private readonly debris: Debris[] = [];
+  private nextDebris = 0;
+  private readonly dice = new Dice(0x1b873593);
+  private dirty = true;
+  private barsDirty = true;
+  /** What the wagon leaves of each tile; the encounter sets it round by round. */
+  plan: (tile: number) => TileState = () => WHOLE;
+  /** Told of a tile broken as her wagon passes. */
+  onBreak: ((s: number, kind: 'deck' | 'raze') => void) | null = null;
+
+  constructor(level: Level, parent: THREE.Object3D, light: GazeLight) {
+    this.root.name = 'Gorgon line'; parent.add(this.root);
+    this.lanes = [0, 1, 2].map(lane => new RailLine(laneX(lane), RAIL_Y, 9, `Gorgon rail ${lane}`));
+    this.edges = [-1, 1].map(side => new RailLine(side * (DECK_HALF - .2), .02, 6, 'Viaduct kerb'));
+    const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE);
+    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    for (let i = 0; i < SLOTS; i++) {
+      const floor = new THREE.Mesh(slab, unseen); floor.name = 'Viaduct deck'; floor.visible = false;
+      // (ground, and nothing but: a tile that is carried to the horizon must not sweep up whoever is in between)
+      Object.assign(floor.userData, { smoothCollision: true, vert: false,
+        edgeGrinding: false, ledgeGrab: false, authoredGround: true, noCameraBlock: true });
+      floor.position.y = GONE_Y; floor.updateMatrixWorld(true);
+      this.floors.push(floor); this.state.push(RAZED);
+    }
+    level.addCollisionSurfaces(this.floors, [...this.lanes, ...this.edges].flatMap(line => line.rails));
+
+    const lit = litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), light, 'masonry');
+    const gold = litByGaze(new THREE.MeshPhongMaterial({ color: 0xe9ad4c, emissive: 0xa8620f, emissiveIntensity: .85, specular: 0xfff0c0, shininess: 60 }), light, 'rail');
+    const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string, cast = true): THREE.InstancedMesh => {
+      const mesh = new THREE.InstancedMesh(geometry, material, count);
+      mesh.name = name; mesh.frustumCulled = false; mesh.castShadow = cast; mesh.receiveShadow = true;
+      for (let i = 0; i < count; i++) mesh.setMatrixAt(i, ZERO);
+      this.root.add(mesh);
+      return mesh;
+    };
+    this.decks = [0, 1].map(v => instanced(deckGeometry(v), lit, SLOTS, `Viaduct deck ${v}`, false));
+    this.beams = instanced(beamGeometry(), lit, SLOTS * LANES, 'Rail girders');
+    this.bars = instanced(barGeometry(), gold, SLOTS * LANES, 'Rails');
+    this.frames = instanced(frameGeometry(), lit, SLOTS, 'Girder bracing', false);
+    this.piers = instanced(pierGeometry(), lit, Math.ceil(SLOTS / PIER_EVERY) + 1, 'Viaduct piers', false);
+    this.posts = instanced(postGeometry(), lit, SLOTS, 'Lamp posts', false);
+    this.lamps = instanced(new THREE.OctahedronGeometry(.17), new THREE.MeshBasicMaterial({ color: 0xffd98a }), SLOTS, 'Lamps', false);
+    const glow = glowTexture();
+    this.halos = instanced(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshBasicMaterial({ color: 0xffa940, map: glow, transparent: true,
+      opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), SLOTS, 'Lamp glow', false);
+    this.halos.receiveShadow = false; this.halos.renderOrder = 3; this.halos.visible = !!glow;
+    for (const mesh of [this.beams, this.bars]) for (let i = 0; i < SLOTS * LANES; i++) mesh.setColorAt(i, WHITE);
+    this.debrisMesh = instanced(new Kit().block(1, 1, 1, .16, 0xffffff).build(), lit, DEBRIS, 'Falling masonry', false);
+    this.debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < DEBRIS; i++) {
+      this.debris.push({ x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0, spin: 0, turn: 0, sx: 1, sy: 1, sz: 1, life: 0 });
+      this.debrisMesh.setColorAt(i, WHITE);
+    }
+  }
+
+  // ------------------------------------------------------------ the line --
+
+  /** Lay the line afresh along x = `origin` for a chase that starts at `s`, her wagon at `wagon`. */
+  reset(origin: number, s: number, wagon: number): void {
+    this.origin = origin;
+    for (const line of [...this.lanes, ...this.edges]) { line.clear(); line.origin = origin; }
+    for (const piece of this.debris) piece.life = 0;
+    this.tileOf.fill(-999999); this.pale.fill(0);
+    const first = Math.floor(s / TILE) - BEHIND;
+    for (let i = 0; i < SLOTS; i++) { this.state[i] = RAZED; this.sinkFloor(i); }
+    this.nextTile = first;
+    this.passed = first - 1;
+    this.lay(first + SLOTS);
+    const end = Math.floor(wagon / TILE) - 1;
+    while (this.passed < end) this.leave(++this.passed, WHOLE, true);
+    this.dirty = this.barsDirty = true;
+  }
+
+  private slot(tile: number): number { return wrap(tile, SLOTS); }
+  private holds(tile: number): boolean { return this.tileOf[this.slot(tile)] === tile; }
+
+  private lay(until: number): void {
+    while (this.nextTile < until) {
+      const tile = this.nextTile++, slot = this.slot(tile);
+      this.tileOf[slot] = tile; this.state[slot] = WHOLE;
+      for (let lane = 0; lane < LANES; lane++) { this.pale[slot * LANES + lane] = 0; this.lanes[lane].extend(tile * TILE, (tile + 1) * TILE); }
+      for (const edge of this.edges) edge.extend(tile * TILE, (tile + 1) * TILE);
+      const floor = this.floors[slot];
+      floor.position.set(this.origin, -.6, -(tile + .5) * TILE); floor.updateMatrixWorld(true);
+      this.dirty = this.barsDirty = true;
+    }
+  }
+
+  private sinkFloor(slot: number): void {
+    const floor = this.floors[slot];
+    floor.position.y = GONE_Y; floor.updateMatrixWorld(true);
+  }
+
+  /** Her wagon has been over this tile, and leaves it so. */
+  private leave(tile: number, next: TileState, quiet = false): void {
+    if (!this.holds(tile)) return;
+    const slot = this.slot(tile), was = this.state[slot], s0 = tile * TILE, s1 = s0 + TILE;
+    this.state[slot] = next;
+    this.dirty = this.barsDirty = true;
+    if (was.deck && !next.deck) {
+      this.sinkFloor(slot);
+      if (!quiet) this.crumble(s0, next.frame ? 'deck' : 'raze');
+    }
+    if (!quiet) for (let lane = 0; lane < LANES; lane++) if (was.rails[lane] && !next.rails[lane]) this.throwRail(lane, s0);
+    for (let lane = 0; lane < LANES; lane++) if (!next.rails[lane]) this.lanes[lane].cut(s0, s1);
+    if (!next.deck) for (const edge of this.edges) edge.cut(s0, s1);
+  }
+
+  /** One step: lay what the horizon needs, and let the wagon, its rear at `wagon`, leave its mark. */
+  update(dt: number, rider: number, wagon: number): void {
+    this.lay(Math.floor(rider / TILE) - BEHIND + SLOTS);
+    const end = Math.floor(wagon / TILE) - 1;
+    while (this.passed < end) { const tile = ++this.passed; this.leave(tile, this.plan(tile)); }
+    const behind = rider - (BEHIND - 1) * TILE;
+    for (const line of this.lanes) line.drop(behind);
+    for (const line of this.edges) line.drop(behind);
+    this.stepDebris(dt);
+  }
+
+  /** Take a lane's rail out from s0 to s1 (whole tiles), where the wagon has passed. */
+  breakLane(lane: number, s0: number, s1: number, stone = false): void {
+    for (let tile = Math.floor(s0 / TILE); tile < Math.ceil(s1 / TILE); tile++) {
+      if (!this.holds(tile)) continue;
+      const slot = this.slot(tile), was = this.state[slot];
+      if (!was.rails[lane]) continue;
+      const rails: [boolean, boolean, boolean] = [...was.rails]; rails[lane] = false;
+      this.state[slot] = { ...was, rails };
+      this.throwRail(lane, tile * TILE, stone);
+      this.barsDirty = true;
+    }
+    this.lanes[lane].cut(Math.floor(s0 / TILE) * TILE, Math.ceil(s1 / TILE) * TILE);
+  }
+
+  /** Turn a lane to stone (0..1) from s0 to s1: how pale its rail and girder are drawn. */
+  petrify(lane: number, s0: number, s1: number, amount: number): void {
+    for (let tile = Math.floor(s0 / TILE); tile < Math.ceil(s1 / TILE); tile++)
+      if (this.holds(tile)) this.pale[this.slot(tile) * LANES + lane] = Math.max(this.pale[this.slot(tile) * LANES + lane], amount);
+    this.barsDirty = true;
+  }
+
+  deckAt(s: number): boolean { const tile = Math.floor(s / TILE); return this.holds(tile) && this.state[this.slot(tile)].deck; }
+  railAt(lane: number, s: number): boolean { return this.lanes[lane].at(s) !== null; }
+  /** How far a lane's rail stands on from s; s itself if it does not. */
+  railEnd(lane: number, s: number): number { return this.lanes[lane].at(s)?.s1 ?? s; }
+  /** The lane this rail is the line of, or -1. */
+  laneOfRail(rail: Rail | null): number { return this.lanes.findIndex(line => line.owns(rail)); }
+  isEdge(rail: Rail | null): boolean { return this.edges.some(line => line.owns(rail)); }
+  get railEndAhead(): number { return (this.passed + 1) * TILE; }
+
+  // ---------------------------------------------------------- the breaking --
+
+  private piece(x: number, y: number, z: number, vx: number, vy: number, vz: number, sx: number, sy: number, sz: number, color: THREE.Color, life = 3): void {
+    const i = this.nextDebris; this.nextDebris = (i + 1) % DEBRIS;
+    const d = this.debris[i], dice = this.dice;
+    d.x = d.px = x; d.y = d.py = y; d.z = d.pz = z; d.vx = vx; d.vy = vy; d.vz = vz;
+    d.sx = sx; d.sy = sy; d.sz = sz; d.life = life; d.turn = 0; d.spin = dice.range(1.5, 6) * dice.sign();
+    const a = dice.range(0, Math.PI * 2), b = dice.range(-1, 1), r = Math.sqrt(1 - b * b);
+    d.ax = Math.cos(a) * r; d.ay = b; d.az = Math.sin(a) * r;
+    this.debrisMesh.setColorAt(i, color); this.debrisMesh.instanceColor!.needsUpdate = true;
+  }
+
+  /** The deck of the tile at s0 falls into the sea. */
+  private crumble(s0: number, kind: 'deck' | 'raze'): void {
+    const dice = this.dice, x0 = this.origin;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const x = -4 + i * 2.7 + dice.range(-.4, .4), z = s0 + 1.3 + j * 2.7;
+      _c.set(dice.next() < .3 ? TIMBER : STONE_DARK).multiplyScalar(dice.range(.8, 1.25));
+      this.piece(x0 + x, -.4, -z, x * dice.range(.1, .5), dice.range(0, 5), -dice.range(0, 7), dice.range(1.6, 2.6), dice.range(.35, .7), dice.range(1.6, 2.6), _c);
+    }
+    for (const x of [-4, 0, 4]) puffs.burst('dustLandHeavy', x0 + x, -.2, -(s0 + 4), { strength: 1.1, count: 3, surface: 'stone', ambient: true });
+    this.onBreak?.(s0 + TILE / 2, kind);
+  }
+
+  private throwRail(lane: number, s0: number, stone = false): void {
+    const dice = this.dice, x = this.origin + laneX(lane);
+    for (let i = 0; i < 3; i++) {
+      _c.copy(stone ? PALE : _c.set(i ? 0x8a6a3a : STEEL)).multiplyScalar(dice.range(.8, 1.1));
+      this.piece(x + dice.range(-.3, .3), 0, -(s0 + 1.4 + i * 2.6), dice.range(-3, 3), dice.range(2, 7), -dice.range(0, 5), stone ? .8 : .18, stone ? .5 : .18, dice.range(1.6, 2.8), _c, 2.4);
+    }
+    puffs.burst('dustLand', x, .1, -(s0 + TILE / 2), { strength: .9, surface: 'stone', ambient: true });
+  }
+
+  private stepDebris(dt: number): void {
+    for (const d of this.debris) {
+      if (d.life <= 0) continue;
+      d.life -= dt; d.px = d.x; d.py = d.y; d.pz = d.z;
+      d.vy -= 24 * dt;
+      d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.turn += d.spin * dt;
+      if (d.y < DOWN_SEA) d.life = 0;
+    }
+  }
+
+  // ------------------------------------------------------------ the picture --
+
+  present(alpha: number): void {
+    if (this.dirty) this.placeTiles();
+    if (this.barsDirty) this.placeBars();
+    let any = false;
+    for (let i = 0; i < DEBRIS; i++) {
+      const d = this.debris[i];
+      if (d.life <= 0) { this.debrisMesh.setMatrixAt(i, ZERO); continue; }
+      any = true;
+      _p.set(d.px + (d.x - d.px) * alpha, d.py + (d.y - d.py) * alpha, d.pz + (d.z - d.pz) * alpha);
+      _q.setFromAxisAngle(_s.set(d.ax, d.ay, d.az), d.turn);
+      const shrink = Math.min(1, d.life * 3);
+      this.debrisMesh.setMatrixAt(i, _m.compose(_p, _q, _s.set(d.sx * shrink, d.sy * shrink, d.sz * shrink)));
+    }
+    this.debrisMesh.visible = any; this.debrisMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private placeTiles(): void {
+    this.dirty = false;
+    let pier = 0;
+    for (let slot = 0; slot < SLOTS; slot++) {
+      const tile = this.tileOf[slot], state = this.state[slot], z = -(tile + .5) * TILE;
+      const variant = wrap(tile * 7 + (tile >> 2), 2), turned = wrap(tile, 3) === 0;
+      _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turned ? Math.PI : 0);
+      for (let v = 0; v < 2; v++)
+        this.decks[v].setMatrixAt(slot, state.deck && v === variant ? _m.compose(_p.set(this.origin, 0, z), _q, _s.set(1, 1, 1)) : ZERO);
+      this.frames.setMatrixAt(slot, state.frame ? _m.makeTranslation(this.origin, 0, z) : ZERO);
+      const post = wrap(tile, 3) === 1, side = wrap(tile, 6) === 1 ? -1 : 1;
+      const stands = post && tile > -999999;
+      this.posts.setMatrixAt(slot, stands ? _m.compose(_p.set(this.origin + side * (DECK_HALF + .75), 0, z), _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, side < 0 ? 0 : Math.PI), _s.set(1, 1, 1)) : ZERO);
+      this.lamps.setMatrixAt(slot, stands ? _m.makeTranslation(this.origin + side * (DECK_HALF + .4), 3.05, z) : ZERO);
+      this.halos.setMatrixAt(slot, stands ? _m.makeTranslation(this.origin + side * (DECK_HALF + .4), 3.05, z + .3) : ZERO);
+      if (tile > -999999 && wrap(tile, PIER_EVERY) === 0 && pier < this.piers.count)
+        this.piers.setMatrixAt(pier++, _m.makeTranslation(this.origin, 0, -tile * TILE));
+    }
+    while (pier < this.piers.count) this.piers.setMatrixAt(pier++, ZERO);
+    for (const mesh of [...this.decks, this.frames, this.posts, this.lamps, this.halos, this.piers]) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private placeBars(): void {
+    this.barsDirty = false;
+    for (let slot = 0; slot < SLOTS; slot++) {
+      const tile = this.tileOf[slot], state = this.state[slot];
+      for (let lane = 0; lane < LANES; lane++) {
+        const i = slot * LANES + lane, on = state.rails[lane];
+        if (on) _m.makeTranslation(this.origin + laneX(lane), 0, -(tile + .5) * TILE);
+        this.bars.setMatrixAt(i, on ? _m : ZERO);
+        this.beams.setMatrixAt(i, on ? _m : ZERO);
+        const k = this.pale[i];
+        this.bars.setColorAt(i, _c.copy(WHITE).lerp(PALE, k * .5)); this.beams.setColorAt(i, _c.copy(WHITE).lerp(_s2, k));
+      }
+    }
+    for (const mesh of [this.bars, this.beams]) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
+  }
+
+  dispose(): void { this.root.removeFromParent(); disposeTree(this.root); for (const floor of this.floors) floor.removeFromParent(); }
+
+  get diagnostics() {
+    return { tiles: [this.nextTile - SLOTS, this.nextTile], passed: this.passed,
+      lanes: this.lanes.map(line => line.spans.map(span => [span.s0, span.s1])) };
+  }
+}
+/** (pale beams are lifted past their own dark paint) */
+const _s2 = new THREE.Color(2.6, 2.6, 2.4);
+
+// ------------------------------------------------------------ the masonry --
+
+function deckGeometry(variant: number): THREE.BufferGeometry {
+  const dice = new Dice(0x9e3779b9 + variant * 7717), kit = new Kit(dice), w = DECK_HALF * 2;
+  kit.box(w - .3, .7, TILE, SLATE, { y: -.43 });
+  // Ballast: a scatter of stones half sunk in the bed, clear of the rails.
+  for (let i = 0; i < 46; i++) {
+    const x = dice.range(-DECK_HALF + .8, DECK_HALF - .8), z = dice.range(-TILE / 2 + .2, TILE / 2 - .2), k = dice.range(.18, .42);
+    kit.block(k, .2, k * dice.range(.7, 1.2), .05, 0x4d556e, { x, y: -.1, z, ry: dice.range(0, 3) }, .22);
+  }
+  for (let i = 0; i < 5; i++) kit.block(9.3 + dice.range(-.25, .15), .16, .56, .04, TIMBER, { x: dice.range(-.1, .1), y: -.075, z: -3.2 + i * 1.6, ry: dice.range(-.012, .012) }, .16);
+  // The kerbs: worn blocks, some sunk, one or two gone.
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+    if (dice.next() < .1) continue;
+    kit.block(.72, .62, 1.94, .09, STONE, { x: side * (DECK_HALF - .3), y: -.24 + dice.range(-.06, .05), z: -3 + i * 2, rz: dice.range(-.03, .03) }, .14);
+  }
+  // Under them, the cornice and its brackets.
+  for (const side of [-1, 1]) {
+    kit.block(.5, .4, TILE, .1, STONE_DARK, { x: side * (DECK_HALF - .15), y: -.75 }, .08);
+    for (const z of [-2, 2]) kit.block(.45, .8, .7, .12, STONE_DARK, { x: side * (DECK_HALF - .2), y: -1.2, z }, .1);
+  }
+  return kit.build();
+}
+
+/** Under each rail: a girder, its ties, and the iron that holds them. It stays when the deck has gone. */
+function beamGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(77));
+  kit.box(.62, .1, TILE, STEEL, { y: -.22 }).box(.15, .62, TILE, 0x2c374f, { y: -.55 }).box(.56, .1, TILE, STEEL, { y: -.88 });
+  for (let i = 0; i < 5; i++) kit.block(1.75, .17, .5, .04, 0x6d4a52, { y: -.085, z: -3.2 + i * 1.6 }, .14);
+  for (const z of [-2.4, 0, 2.4]) for (const x of [-.2, .2]) kit.box(.07, .6, .12, STEEL, { x, y: -.55, z });
+  return kit.build();
+}
+
+/** The rail itself: a foot of dark steel and a head worn to gold. */
+function barGeometry(): THREE.BufferGeometry {
+  const g = new Kit().block(.2, .2, TILE + .02, .045, 0xffffff, { y: RAIL_Y - .01 }).box(.09, .16, TILE, 0x7a5a30, { y: .02 }).build();
+  return g;
+}
+
+function frameGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(5)), dark = 0x2f3a53;
+  for (const z of [-TILE / 2 + .3, TILE / 2 - .3]) kit.box(LANE_GAP * 2, .2, .22, dark, { y: -.72, z });
+  const run = TILE - .6, slope = Math.atan2(run, LANE_GAP), length = Math.hypot(run, LANE_GAP);
+  for (const x of [-LANE_GAP / 2, LANE_GAP / 2]) for (const s of [-1, 1]) kit.box(length, .09, .13, dark, { x, y: -.78, ry: s * slope });
+  return kit.build();
+}
+
+function pierGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(991));
+  kit.block(11.4, .7, 3.1, .16, STONE, { y: -1.32 }, .05).block(10.4, .8, 2.5, .16, STONE_DARK, { y: -2.05 });
+  for (const x of [-3.3, 3.3]) {
+    kit.block(3.1, 1, 2.7, .2, STONE, { x, y: -2.9 }, .06);
+    for (let i = 0; i < 9; i++) kit.block(2.6 + i * .06, 2.7, 2.2 + i * .06, .16, i % 2 ? STONE_DARK : 0x656d88, { x: x + (i % 2 ? .05 : -.05), y: -4.7 - i * 2.68 }, .1);
+  }
+  // The arch between the legs.
+  for (let i = 0; i < 7; i++) {
+    const a = Math.PI * (i + .5) / 7;
+    kit.block(1, .9, 2, .12, STONE, { x: Math.cos(a) * 2.2, y: -4.9 + Math.sin(a) * 2.1, rz: a - Math.PI / 2 }, .08);
+  }
+  return kit.build();
+}
+
+/** A lamp on an iron crook, on a bracket off the viaduct's side: it stands clear of whatever happens to the deck. */
+function postGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(12)), iron = 0x2a3147;
+  kit.block(1.7, .3, .5, .06, iron, { x: .1, y: -.95 }).tube(.09, .14, 4.4, 7, iron, { y: 1.2 }).ball(.17, iron, { y: 3.45 }, [8, 6]);
+  kit.tube(.05, .05, .5, 6, iron, { x: .22, y: 3.4, rz: Math.PI / 2 });
+  for (const [x, z] of [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]]) kit.box(.035, .5, .035, iron, { x: .35 + x, y: 3.05, z });
+  kit.tube(.03, .27, .2, 4, iron, { x: .35, y: 3.4, ry: Math.PI / 4 }).box(.36, .06, .36, iron, { x: .35, y: 2.79 });
+  return kit.build();
+}

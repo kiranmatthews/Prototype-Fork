@@ -2050,6 +2050,8 @@ export class Player {
   fatalChaseBoulder=-1;
   /** Flicked out of a boss's stage at the lens: the death's body flies there (BodyLensRun), once the game asks. */
   private lensFlick = false;
+  /** Turned to stone: whatever did it shows the statue in his place. */
+  private turnedToStone = false;
   private lensRun: BodyLensRun | null = null;
   /** Where the last step drew a flicked body's root on its lens run (a pause draws it there), and how a frame
    * drew it before holding it to the shot (holdLensRunToShot; put back after the draw). */
@@ -6841,7 +6843,7 @@ export class Player {
     this.slamSquash = 0;
     this.bailing = false;
     this.deathElapsed = 0;
-    this.deathRagdoll = this.deathPoseFrozen = false;
+    this.deathRagdoll = this.deathPoseFrozen = this.turnedToStone = false;
     this.pitFall = null;
     this.lastAirDrawY = -Infinity;
     this.deathSupport = null;
@@ -9344,6 +9346,8 @@ export class Player {
   // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
   // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
   private encounterRiderPort: EncounterRider | null = null;
+  /** Tricks landed from one rail onto another (or the same one again), counted for an encounter to watch. */
+  private railTrickLandings = 0;
   /** The pull his own flight took off his vertical speed this step (m/s² over the step), 0 on a step that took
    * none (a jump's own step, a plant, a slam's dive). The port reports it: read after the step, the pull at his
    * new speed is the fall's where the step applied the rise's, and a stage in free flight held him at his apex. */
@@ -9365,6 +9369,11 @@ export class Player {
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
+      get rail() { return player.state === 'grind' ? player.grindRail : null; },
+      get railDistance() { return player.state === 'grind' ? player.grindT : 0; },
+      get speed() { return player.speed; },
+      get verticalSpeed() { return player.vVel; },
+      get trickLandings() { return player.railTrickLandings; },
       get alive() { return player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished'; },
       get immune() { return player.invincible; },
       // A wipeout's grace covers his blows as it covers every other hazard of the game.
@@ -9372,6 +9381,9 @@ export class Player {
       get airGravity() { return player.state === 'air' ? player.stepAirGravity : TUNING.groundGravity; },
       frame: (ax, ay, dt) => player.applyFrameForce(ax, ay, dt),
       launch: speed => player.launchFromFrame(speed),
+      throwOff: (up, forward) => player.throwOffRail(up, forward),
+      carryOnto: rail => player.carryGrindOnto(rail),
+      shove: dx => { if (player.grounded) { player.pos.x += dx; player.prevPos.x += dx; } },
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),
@@ -9520,6 +9532,34 @@ export class Player {
     this.airGrav = this.freeSkate ? 'board' : 'foot';
     this.bounceJump = false;
     this.launchVy = this.vVel;
+  }
+
+  /** Off the rail he is grinding and into the air at this upward speed, going on along it at `forward` m/s: the
+   * ordinary grind exit, so every trick and catch of a rail air is his. A rider not on a rail is launched. */
+  /** From the rail he is grinding straight on to one that lies along it (an encounter's living rails lie on the line):
+   * the same grind goes on, and the rise to the new rail is eased as a catch's is. */
+  private carryGrindOnto(rail: Rail): boolean {
+    const from = this.grindRail;
+    if (this.state !== 'grind' || !from || from === rail || !rail.grindable || this.isBailing) return false;
+    const sample = rail.closest(this.pos), along = from.tangentAt(this.grindT);
+    if (sample.distance > TUNING.railSnapDistance) return false;
+    this.lastRail = from; this.grindRail = rail; this.grindRun = null;
+    this.grindDir = (along.x * sample.tangent.x + along.z * sample.tangent.z) * this.grindDir >= 0 ? 1 : -1;
+    this.grindT = this.grindEntryT = sample.t;
+    this.snapOffset.set(this.pos.x - sample.point.x, this.pos.y - (sample.point.y + CONST.railRideHeight), this.pos.z - sample.point.z);
+    this.snapEase = 0; this.placeOnRail(rail);
+    sfx.play('railLand', .6, 1.1);
+    return true;
+  }
+
+  private throwOffRail(up: number, forward: number): void {
+    if (this.isBailing || this.state === 'dead' || this.state === 'gameover' || this.state === 'finished') return;
+    if (this.state === 'grind') this.exitGrind(up, this.runLevel ?? undefined);
+    else this.launchFromFrame(up);
+    if (this.state !== 'air') return;
+    this.vVel = Math.min(up, CONST.maxFallSpeed);
+    this.speed = THREE.MathUtils.clamp(forward, 0, TUNING.downhillMax);
+    this.bounceRefresh();
   }
 
   /** Turned round against something hard in the air: he leaves it at (vx, vy), level space. A vert air
@@ -17896,9 +17936,10 @@ export class Player {
     const railSlope = rail.tangentAt(this.grindT).y * this.grindDir; // + = climbing
     let referenceDistance: number | undefined;
     if (Math.abs(railSlope) > 1e-3) {
-      this.grindVel -= railSlope * TUNING.groundGravity * dt;
+      this.grindVel -= railSlope * TUNING.groundGravity * rail.slopeGravity * dt;
       this.grindVel = THREE.MathUtils.clamp(this.grindVel, CONST.grindMinSpeed, TUNING.downhillMax);
     }
+    if (rail.drive > this.grindVel) this.grindVel = Math.min(rail.drive, this.grindVel + rail.drivePull * dt);
 
     // THPS balance: the needle is an unstable equilibrium that runs away from
     // center, ramping up the longer you grind — but only after a settle-in
@@ -17934,7 +17975,7 @@ export class Player {
       Math.max(0, TUNING.balanceRampMax - 1),
       Math.max(0, this.balanceAge - TUNING.balanceGrace) * TUNING.balanceRamp,
     );
-    const instability = TUNING.balanceDrift * (1 + ramp) * speedFactor * styleWobble;
+    const instability = TUNING.balanceDrift * (1 + ramp) * speedFactor * styleWobble * rail.wobble;
     const runSign = Math.sign(this.balance || 1);
     // Read live tuning against the current catch, not the combo's age.
     const calm = this.balanceEntryEase(TUNING.grindCalm);
@@ -18496,6 +18537,7 @@ export class Player {
       TUNING.downhillMax,
     );
     this.speed = this.grindVel;
+    if (railTrickLanding) this.railTrickLandings++;
     if (railTrickLanding && TUNING.grindTrickBoost > 0) {
       this.registerSkateBoost();
       this.emitSparks(10, 0xfff3d0, 2.2);
@@ -22255,7 +22297,7 @@ export class Player {
     // wide), called a miss by the code.
     const smackReach = CONST.playerHalf.x + CONST.railBlockRadius;
     for (const rail of level.rails) {
-      if (!rail.grindable) continue;
+      if (!rail.grindable || rail.flush) continue;
       if (rail === this.railVault?.rail) continue; // he is being carried over this one
       if (rail === this.tightropeStepOffRail && this.tightropeStepOffGraceT > 0) continue;
       // A steep source ramp can carry downward speed across its own coping.
@@ -28918,6 +28960,7 @@ export class Player {
     this.activeBeltVel.set(0, 0, 0);
     this.prevConveyorVel.set(0, 0, 0);
     this.lensFlick = cause === 'flick'; this.lensRun = null;
+    this.turnedToStone = cause === 'stone';
     this.runLevel?.lockTrialClock();
     this.gameOverPending = false;
     if (this.competitionMode) this.totalDeaths++;
@@ -34285,7 +34328,7 @@ export class Player {
     }
 
     // The fatal fall stays visible through its watch/fade; silent resets may hide.
-    this.group.visible = (this.state !== 'dead' && this.state !== 'gameover') || this.bailing;
+    this.group.visible = ((this.state !== 'dead' && this.state !== 'gameover') || this.bailing) && !this.turnedToStone;
 
     // A small arm lift sells the mounting hop while the stance turns onto the
     // board. These additive accents vanish exactly at the end of the settle.
