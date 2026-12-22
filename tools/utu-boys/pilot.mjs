@@ -51,8 +51,9 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     for (const w of b.waves) {
       const ahead = (x - w.x) * w.dir, off = slip(`${w.kind}${w.id}.${w.returns}.${w.dir}`); // (ahead: how far it still has to come)
       if (w.kind === 'hump') {
-        const t = ahead / w.speed + off, tall = w.height > 2;
-        if (t > -.1 && t < (tall ? BEST.tall : BEST.hump) && ahead > 0 && grounded && m.jump <= 0) { m.jump = 4; if (tall) m.again = 4 + Math.round(AGAIN * 60); }
+        // (a tall one, or two one behind the other: a second jump in the air)
+        const t = ahead / w.speed + off, tall = w.height > 2, pair = b.waves.some(v => v.kind === 'hump' && v.dir === w.dir && (w.x - v.x) * w.dir > .5 && (w.x - v.x) * w.dir < 4.6);
+        if (t > -.1 && t < (tall ? BEST.tall : BEST.hump) && ahead > 0 && grounded && m.jump <= 0) { m.jump = 4; if (tall || pair) m.again = 4 + Math.round(AGAIN * 60); }
       } else if (w.kind === 'dip') {
         const t = (ahead - .4 - w.width * .42) / w.speed + off;
         if (t < .28 && ahead > -w.width * .62 - .6) crouch = true;
@@ -84,7 +85,8 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     m.tilt = o.tilt; m.level = o.level;
     // A chord: to the nearest still point, and down. A slide goes five metres, which is about how far the next one is.
     const hums = r => r.foresee > .15 || r.amp > .1;
-    if (hums(old.ring) && (b.ring.amp > .1 || b.ring.foresee > .02)) {
+    if (!hums(b.ring)) m.rang = 0; else if (++m.rang === 1) m.chords = (m.chords ?? 0) + 1;
+    if (hums(old.ring) && m.rang > slip(`chord${m.chords}`) * 60 + late && (b.ring.amp > .1 || b.ring.foresee > .02)) {
       const at = nodes(old.ring.n).reduce((a, v) => Math.abs(v - x) < Math.abs(a - x) ? v : a), d = at - x, far = Math.abs(d), low = p.crawling || p.sliding || m.slide > 0;
       if (far > 3) slideTo = at;
       else if (far > 1.3 && !low) go = Math.sign(d); // (a run; and stopped before he goes down, or he would slide)
