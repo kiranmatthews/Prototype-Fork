@@ -161,9 +161,41 @@ export class Ladder {
   feet(height: number, out: THREE.Vector3, across = 0): THREE.Vector3 {
     return this.at(height, out, across).addScaledVector(this.out, LADDER.clearance);
   }
+
+  /** A lip directly behind the top bar cannot be hung from through the
+   * rungs. Leave the edges beyond either post and side decks available. */
+  coversLip(hang: THREE.Vector3, normal: THREE.Vector3, height: number): boolean {
+    if (Math.abs(height - this.anchor.y) > .25 || normal.dot(this.out) < .75) return false;
+    const delta = contactOffset.subVectors(hang, this.anchor);
+    const depth = delta.dot(this.out);
+    return depth > -.24 && depth < .65 && Math.abs(delta.dot(this.right)) < this.halfWidth + .12;
+  }
+
+  /** Up while jumping along this face means a higher hold. Keep the
+   * lateral component, but don't walk through the rope while airborne.
+   * The line controller will also remove depth input on a side course.
+   * Do it before the hands release so their world positions agree. */
+  guideJump(feet: THREE.Vector3, velocity: THREE.Vector3, dt: number, planar: boolean): void {
+    this.at(feet.y - this.anchor.y + this.len, contactOffset).sub(feet);
+    const depth = -contactOffset.dot(this.out);
+    if (Math.abs(contactOffset.dot(this.right)) > this.halfWidth + .85 || depth < 0 || depth > 1.25) return;
+    const normal = velocity.dot(this.out);
+    const limit = Math.min(0, (LADDER.clearance - depth) / Math.max(dt, .001));
+    if (planar || normal < limit) velocity.addScaledVector(this.out, planar ? -normal : limit - normal);
+  }
 }
 
 type Support = (p: THREE.Vector3) => boolean;
+const contactOffset = new THREE.Vector3();
+
+function highestFoothold(ladder: Ladder): number {
+  const pull = legacyContactReplay() ? 4 * ladder.len / Math.round(ladder.len / .4) : 2 * ladder.pitch;
+  return ladder.len - pull;
+}
+
+function reachAcross(ladder: Ladder): number {
+  return ladder.rigging ? ladder.halfWidth - .46 : 0;
+}
 
 /** Approach measured before the controller gives up its previous velocity.
  * A jump can carry the hands to a rung without a separate Up press. */
@@ -186,9 +218,13 @@ export class LadderGrip {
   catchSide: -1 | 1 = 1;
   catchSpeed = 0;
   catchGap = 0;
+  catchFloor = -Infinity;
   approach = 0;
   caughtStride = 0;
   caughtAcross = 0;
+  // Lateral miss, measured at the instant of contact. The holding
+  // glove and the falling hips have different paths on a wide catch.
+  catchEdge = 0;
   across = 0;
   crossIntent = 0;
   aim = 0;
@@ -197,14 +233,15 @@ export class LadderGrip {
   spinSide: -1 | 1 = 1;
   exitSide: -1 | 0 | 1 = 0;
   board = false;
+  // A transfer between ladders can arrive with the board already slung.
+  stowing = false;
   planar = false;
   private normalSpeed = 0;
   private spinAge = -1;
-  private readonly start: THREE.Vector3;
+  readonly start: THREE.Vector3;
   // Playback starts after the level has loaded. Read the clock when the
   // rider catches the frame, keeping the current visible rails and rungs.
   private readonly oldClock = legacyContactReplay();
-  readonly lastStep: number;
   landing: THREE.Vector3 | null = null;
   age = 0;
   direction: -1 | 0 | 1 = 0;
@@ -214,14 +251,8 @@ export class LadderGrip {
   mount = 1;
   intent = 0;
 
-  private constructor(readonly ladder: Ladder, public height: number, from: THREE.Vector3) {
+  private constructor(readonly ladder: Ladder, public height: number, from: THREE.Vector3, readonly lastStep: number) {
     this.start = from.clone();
-    const pull = this.oldClock ? 4 * ladder.len / Math.round(ladder.len / .4) : 2 * ladder.pitch;
-    this.lastStep = ladder.len - pull;
-  }
-
-  private get crossLimit(): number {
-    return this.ladder.rigging ? this.ladder.halfWidth - .46 : 0;
   }
 
   private findLanding(supported: Support, fromDeck = false): THREE.Vector3 | null {
@@ -233,7 +264,7 @@ export class LadderGrip {
     for (const side of [0, -1, 1] as const) {
       if (side === 0 && this.planar) continue;
       // Side steps have to start within reach of the edge of a wide net.
-      if (side !== 0 && this.crossLimit - side * this.across > .22) continue;
+      if (side !== 0 && reachAcross(ladder) - side * this.across > .22) continue;
       const axis = side === 0 ? ladder.out : ladder.right;
       const distance = side === 0 ? (this.board ? -1.52 : -1.3) : side * (this.board ? 1.6 : 1.35);
       const test = top.clone().addScaledVector(axis, distance);
@@ -252,7 +283,7 @@ export class LadderGrip {
     return landing;
   }
 
-  static catch(ladder: Ladder, feet: THREE.Vector3, down: boolean, grounded: boolean, supported: Support,
+  static catch(ladder: Ladder, feet: THREE.Vector3, down: boolean, grounded: boolean, supported: Support | null,
       flight?: LadderApproach): LadderGrip | null {
     const depth = ladder.anchor.y - feet.y;
     const legacy = legacyLadderReplay();
@@ -264,35 +295,31 @@ export class LadderGrip {
     const reach = 2.5 + Math.abs(ladder.line.theta * ladder.len) + Math.abs(ladder.line.bend ?? 0)
       + (ladder.rigging ? ladder.halfWidth : 0);
     if (Math.hypot(feet.x - ladder.anchor.x, feet.z - ladder.anchor.z) > reach) return null;
-    const grip = new LadderGrip(ladder, ladder.len, feet);
-    if (!legacy && flight) {
-      grip.board = flight.board;
-      grip.planar = flight.planar;
-      grip.approach = flight.vx * ladder.right.x + flight.vz * ladder.right.z;
-      grip.normalSpeed = flight.vx * ladder.out.x + flight.vz * ladder.out.z;
-      grip.catchSpeed = flight.vy;
-    }
-    const delta = new THREE.Vector3();
-    if (depth <= .2 && down) {
+    const top = depth <= .2 && down;
+    if (top) {
       if (!legacy && !grounded) return null;
-      grip.entry = 'deck';
-      grip.caughtStride = ladder.count;
-      grip.caughtAcross = grip.across = THREE.MathUtils.clamp(delta.subVectors(feet, ladder.anchor).dot(ladder.right),
-        -grip.crossLimit, grip.crossLimit);
-      grip.landing = grip.findLanding(supported, !legacy);
-      return grip.landing && grip.landing.distanceTo(feet) < (legacy ? .87 : 1.06) ? grip : null;
-    }
-    if (depth < (legacy || grounded ? .9 : .50) || (grounded && down)) return null;
-    grip.height = THREE.MathUtils.clamp(ladder.len - depth / Math.cos(ladder.line.theta), 0, grip.lastStep);
-    if (!grip.oldClock && grounded && grip.height < .08) { grip.height = 0; grip.mount = 0; }
-    ladder.feet(grip.height, delta).sub(feet);
+    } else if (depth < (legacy || grounded ? .9 : .50) || (grounded && down)) return null;
+    const last = highestFoothold(ladder);
+    let height = top ? ladder.len : THREE.MathUtils.clamp(ladder.len - depth / Math.cos(ladder.line.theta), 0, last);
+    const floor = !legacyContactReplay() && grounded && height < .08;
+    if (floor) height = 0;
+
+    // The airborne look-ahead can sample the frame several times per
+    // tick. Only allocate the grip and its gait once a sample can catch.
+    const delta = contactOffset;
+    if (top) delta.subVectors(ladder.anchor, feet);
+    else ladder.feet(height, delta).sub(feet);
     const lateral = -delta.dot(ladder.right);
     const normal = -delta.dot(ladder.out);
-    if (legacy) {
+    const limit = reachAcross(ladder);
+    const across = legacy && !top ? 0 : THREE.MathUtils.clamp(lateral, -limit, limit);
+    const edge = lateral - across;
+    const low = Math.max(0, delta.y);
+    const approach = flight && !legacy ? flight.vx * ladder.right.x + flight.vz * ladder.right.z : 0;
+    const speed = flight && !legacy ? flight.vx * ladder.out.x + flight.vz * ladder.out.z : 0;
+    if (!top && legacy) {
       if (Math.abs(normal) >= .52 || Math.abs(lateral) >= .8) return null;
-    } else {
-      grip.across = THREE.MathUtils.clamp(lateral, -grip.crossLimit, grip.crossLimit);
-      const edge = lateral - grip.across;
+    } else if (!top) {
       // Only the climbing face has holds. A passing rider stays free
       // until an actual jump intersects the reachable part of the frame.
       const forward = normal + LADDER.clearance;
@@ -303,31 +330,47 @@ export class LadderGrip {
         // moving stile is still in reach even at the edge of the lane.
         if (Math.abs(edge) > .84) {
           const anchorGap = (feet.x - ladder.anchor.x) * ladder.right.x + (feet.z - ladder.anchor.z) * ladder.right.z;
-          if (!ladder.rope || Math.abs(edge) > 1.09 || Math.abs(anchorGap) > grip.crossLimit + .84) return null;
+          if (!ladder.rope || Math.abs(edge) > 1.09 || Math.abs(anchorGap) > limit + .84) return null;
         }
       } else {
-        const low = Math.max(0, delta.y);
-        grip.catchGap = low;
         if (Math.abs(edge) > 1.06 || Math.hypot(edge, Math.max(0, normal), low * .62) > 1.12) return null;
         // Leave room to get airborne from the foot of the ladder. Wait
         // for the nearer rung when the next few ticks will bring it into
         // both hands. At the outside edge a last glove can still save it.
         if (flight) {
-          if (flight.vy > 0 && grip.height < .42 && low < .05) return null;
-          if (!flight.requested && (down || grip.normalSpeed > 1.2 ||
-              (flight.vy < 0 && grip.height < .24 && low < .06))) return null;
+          if (flight.vy > 0 && height < .42 && low < .05) return null;
+          if (!flight.requested && (down || speed > 1.2 || (flight.vy < 0 && height < .24 && low < .06))) return null;
           if (low < .15 && flight.vy > -8 && (
-            (Math.abs(edge) > .60 && edge * grip.approach < -.6) ||
-            (normal > .36 && grip.normalSpeed < -1))) return null;
+            (Math.abs(edge) > .60 && edge * approach < -.6) ||
+            (normal > .36 && speed < -1))) return null;
         }
-        grip.entry = low > .24 || Math.abs(edge) > .71 || normal > .51 || grip.catchSpeed < -10 ? 'save' : 'air';
-        grip.catchSide = (Math.abs(edge) > .12 ? edge : -grip.approach) > 0 ? -1 : 1;
       }
     }
-    grip.caughtStride = grip.stride;
-    grip.caughtAcross = grip.across;
-    // Start on the foot that will put the inside knee high at the lip.
-    grip.findLanding(supported);
+    const grip = new LadderGrip(ladder, height, feet, last);
+    grip.caughtStride = top ? ladder.count : grip.stride;
+    grip.caughtAcross = grip.across = across;
+    if (flight && !legacy) {
+      grip.board = flight.board;
+      grip.planar = flight.planar;
+      grip.approach = approach;
+      grip.normalSpeed = speed;
+      grip.catchSpeed = flight.vy;
+    }
+    if (top) {
+      grip.entry = 'deck';
+      grip.landing = supported && grip.findLanding(supported, !legacy);
+      return grip.landing && grip.landing.distanceTo(feet) < (legacy ? .87 : 1.06) ? grip : null;
+    }
+    if (floor) grip.mount = 0;
+    if (!grounded && !legacy) {
+      grip.catchGap = low;
+      grip.catchEdge = edge;
+      grip.entry = low > .24 || Math.abs(edge) > .71 || normal > .51 || grip.catchSpeed < -10 ? 'save' : 'air';
+      grip.catchSide = grip.approachSide;
+    }
+    // Decide the leading foot only at contact. A predicted hold has
+    // no supporting ground query and cannot commit to an exit.
+    if (supported) grip.findLanding(supported);
     return grip;
   }
 
@@ -337,6 +380,13 @@ export class LadderGrip {
   }
   get attacking(): boolean { return this.spin >= .16 && this.spin <= .78; }
   get airborneCatch(): boolean { return this.entry === 'air' || this.entry === 'save'; }
+
+  /** Neutral-stick attacks turn with the incoming travel. The animated
+   * lead glove can vary with character proportions and riding stance. */
+  get approachSide(): -1 | 1 {
+    if (!this.airborneCatch) return 1;
+    return (Math.abs(this.catchEdge) > .12 ? this.catchEdge : -this.approach) > 0 ? -1 : 1;
+  }
 
   beginSpin(side: number): boolean {
     if (this.legacy || this.spinAge >= 0 || this.pull > .22) return false;
@@ -365,7 +415,7 @@ export class LadderGrip {
       move *= factor;
       if (cross) {
         const old = this.across;
-        this.across = THREE.MathUtils.clamp(old + cross * LADDER.crossSpeed * dt, -this.crossLimit, this.crossLimit);
+        this.across = THREE.MathUtils.clamp(old + cross * LADDER.crossSpeed * dt, -reachAcross(ladder), reachAcross(ladder));
         if (old !== this.across) this.landing = null;
         else cross = 0;
       }

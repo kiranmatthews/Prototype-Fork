@@ -19415,3 +19415,21 @@ For a frame comparison, use the deck origin as the height reference. In both fla
 The course bots finished both 832 m routes, taking 147.7 s in side view and 144.2 s going forward. Each completed seven flat exits and three spine transfers. Both animation rigs passed 5,094 ticks of [ladder actions](../tools/test-ladder-actions.mjs) each, with the return jump checked against the steel posts, caps and bolts between fixed steps.
 
 In the production build at MAX/native (1920 × 1080), both labs loaded from the menu with supported spawns. Both passed the climbing routes, F spin and regrip, Space charge and directional release, all 12 checkpoint warps, a one-life pit respawn at the active checkpoint and the finish gate. Neither browser run logged a console error. The return jump refinement brought the local release to 956,469,145 bytes.
+
+## 2026-12-22 — Weight, reach and recovery on ladders
+
+**The first local production build took 234 minutes** (06:20:04–10:13:43 UTC) and passed the release check at 956,536,704 bytes for 3,382 files.
+
+On foot, hold Up through a charged jump to reach higher on the same ladder. One knee drives up as the opposite hand opens. The first glove takes the load and the hips swing below it. On a low catch the shoe can push against the floor. A leap across the aisle leads with the near shoulder. Steer away to cancel the reach. A jump into open space keeps the flip.
+
+An ollie toward a ladder now gives Up to the reaching hand while the rung is in range. The free hand guides the rail around the hip. Start a spin or hold Jump during that sweep to see the wrist roll off the deck early. The [port notes](SKATER_MOTION.md#climbing-contacts-for-the-port) describe the sequence from the approach through the landing.
+
+On steel and rope the moving leg comes around the bar while the other supports the hips. The net adds sideways steps beside the knots. At a landing the shoe and hands use the edge of the actual platform. Climbing back down to the floor transfers weight onto the forefoot for the turn away.
+
+The [ladder controls](../tools/test-ladder-actions.mjs) passed 7,133 fixed ticks on each animation rig. The [mounted tests](../tools/test-ladder-board.mjs) passed 2,096 ticks per rig. The spin reached a 2.13 m span and the full charge lowered the hips 30 cm in the [pose test](../tools/test-ladder-pose.mjs).
+
+On a running mount the gloves turn toward the steel from the last stride. The trailing heel tucks clear of the bottom bar as the rider steps away. Near the top a double jump can reach around the post and catch the deck with both gloves. The [catch test](../tools/test-air-catches.mjs) checks clearance on the way up and the position of both hands on the lip.
+
+New takes use ladder policy 2. The original 20,029-tick Side Pipe Lab recording kept its positions, facing, speed, stances, supports and bails. As the rider caught the moving ladder at tick 5,869, head travel over one tick dropped from 73 cm before the replay work to 1.5 cm.
+
+The final build passed the release check at 11:23 UTC with 3,382 files and 956,539,780 bytes. In the production game at MAX/native (1920 × 1080), both labs opened from the menu with a supported spawn. Both passed the F spin and regrip, Space charge and directional release, all 12 checkpoint warps, pit respawn and finish gate with no console errors. The forward test also caught the steel frame twice in one jump sequence and crossed from steel to rope on the board. On the side route the rider crossed the net, stepped onto the deck and turned back to descend.

@@ -25,7 +25,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyContactReplay, legacyLadderReplay } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -193,10 +193,12 @@ import { RAIL_VAULT_BOARD, RAIL_VAULT_CLIP_ID, RAIL_VAULT_PHASES, RAIL_VAULT_SEC
 import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, BOARD_CLAMBER_MOMENTS, BOARD_LEDGE_GRAB_MOMENTS, boardClimbSeconds } from './animation/boardLedge';
 import { VERT_RUN_UP, VertWall, VertRunPlan, emptyVertRunFrame, throughKeys, type VertRunFrame, type VertRunBeat, type WallPoint } from './vertRunUp';
 import { RopeSwingBody } from './animation/ropeSwingBody';
+import { floorLead, mountReach, type MountHands, stepAwayPivot } from './animation/ladderLandings';
 import { ladderElasticity, ladderHandOpen, placeOnLadder } from './animation/ladderPose';
-import { ladderLeap, leapHandOpen, plantLeapGrip, reachAcross, shortLeap, type LadderLeap } from './animation/ladderLeap';
+import { ReachRecovery, RungTakeup, approachLane, mountSoles, reachForRung, spotLadder, withdrawReach, type LadderSpot } from './animation/ladderApproach';
+import { inBoardLeap, ladderLeap, leapHandOpen, plantLeapGrip, type LadderLeap } from './animation/ladderLeap';
 import { LadderBoard, ladderBoardRelease } from './animation/ladderBoard';
-import { boardLeapElasticity, inBoardLeap, placeBoardLeap } from './animation/ladderBoardLeap';
+import { captureLadderPush, carryLadderTurn, ladderLaunchLengths, placeLadderLeap, releaseLadder, springOut, type LadderPush } from './animation/ladderLaunch';
 import { LADDER, LadderGrip, type Ladder } from './ladder';
 import { drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity } from './ropeGeometry';
 import { JAK_SLIDE, JAK_SLIDE_JUMP } from './animation/jakSlide';
@@ -2536,9 +2538,19 @@ export class Player {
   // mid-air crates and enemies. stepRope owns the state.
   private ropeObj: GrabLine | null = null;
   private ladderGrip: LadderGrip | null = null;
+  private ladderSpot: LadderSpot | null = null;
+  private readonly reachRecovery = new ReachRecovery();
+  private readonly rungTakeup = new RungTakeup();
   private releasedLadder: Ladder | null = null;
   private ladderReach: LadderLeap | null = null;
-  private ladderStepAway: { yaw: number; age: number } | null = null;
+  private ladderLaunch: LadderPush | null = null;
+  private get ladderPush(): LadderPush | null {
+    return this.airborneT <= .16 ? this.ladderLaunch : null;
+  }
+  private get ladderCrossing(): LadderLeap | null {
+    return this.ladderReach ?? this.ladderBoard.crossing;
+  }
+  private ladderStepAway: { yaw: number; age: number; plant: number; lead: number; angled: boolean; ladder: Ladder } | null = null;
   private catchingLeap = false;
   get heldLadder(): Ladder | null { return this.state === 'rope' ? this.ladderGrip?.ladder ?? null : null; }
   private ropeD = 0; // grip distance down the rope from the anchor
@@ -3203,6 +3215,34 @@ export class Player {
   private wristL: THREE.Bone | null = null;
   private gloveLeft: CartoonGloveRig | null = null;
   private gloveRight: CartoonGloveRig | null = null;
+  private ordinaryLeftGrip?: number;
+  private ordinaryRightGrip?: number;
+
+  private get rungGripWeight(): number {
+    const { smoothstep } = THREE.MathUtils;
+    if (this.state === 'rope' && this.ladderGrip) {
+      const { mount, pull, entry, age } = this.ladderGrip;
+      // On entry from a deck, pull is first sampled by the next step.
+      if (entry === 'deck' && !age) return 0;
+      return smoothstep(mount, 0, .55) * (1 - smoothstep(pull, .65, 1));
+    }
+    if (this.state !== 'air') return 0;
+    if (this.ladderCrossing) return 1;
+    if (this.ladderPush) return 1 - smoothstep(this.airborneT, .075, .16);
+    return smoothstep(this.ladderSpot?.open ?? 0, 0, .72);
+  }
+
+  // The generic socket sits off the back of the glove. A rung passes
+  // through the gap inside the curled fingers, on the opposite side.
+  private fitRungGrips(weight: number): void {
+    if ((!weight && this.ordinaryLeftGrip === undefined) || !this.gloveLeft || !this.gloveRight) return;
+    const left = this.gloveLeft.gripSocket.position, right = this.gloveRight.gripSocket.position;
+    this.ordinaryLeftGrip ??= left.z;
+    this.ordinaryRightGrip ??= right.z;
+    left.z = this.ordinaryLeftGrip * (1 - 2 * weight);
+    right.z = this.ordinaryRightGrip * (1 - 2 * weight);
+    if (!weight) this.ordinaryLeftGrip = this.ordinaryRightGrip = undefined;
+  }
   private riggedCartoonHands: RiggedCartoonHandPair | null = null;
   private riggedCartoonHandState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
   private riggedCartoonHandLoading: Promise<void> | null = null;
@@ -5058,6 +5098,12 @@ export class Player {
     this.characterProportionLayer.clear();
   }
 
+  private fitLadderReach(fit: Record<string, number>): void {
+    this.clearCharacterAppearance();
+    this.playerAnimationBridge.modulateDeformations(fit);
+    this.syncCharacterAppearance();
+  }
+
   private restoreCharacterTailVisibilityPreference(): void {
     try {
       const saved = localStorage.getItem(CHARACTER_TAIL_VISIBILITY_STORAGE_KEY);
@@ -5213,6 +5259,7 @@ export class Player {
    */
   enterAnimationPreview(): PlayerAnimationRig {
     this.restoreRenderPose();
+    this.fitRungGrips(0);
     this.breakApart?.reset();
     this.clearCharacterAppearance();
     this.resetRenderInterpolation();
@@ -5233,6 +5280,7 @@ export class Player {
   exitAnimationPreview(): void {
     this.clearCharacterAppearance();
     this.playerAnimationBridge.exitPreview();
+    this.fitRungGrips(this.rungGripWeight);
     this.crawlContactUpperOffset.set(0, 0, 0);
     this.tail?.reset();
     this.resetRenderInterpolation();
@@ -5725,6 +5773,9 @@ export class Player {
       for (const lift of this.runLevel.pickupLifts) lift.pose(this.renderPosition, alpha);
     }
     this.clothWind?.present(alpha);
+    if ((this.ladderBoard.crossing || this.ladderGrip?.board && this.handoverT >= 0) &&
+        alpha > 0 && alpha < 1 && this.boardG && this.renderInterpolator.isInterpolating(this.boardG))
+      this.ladderBoard.seatCarry(this.boardG, this.animationRig);
     if (this.freeSkate && !this.grounded && alpha > 0 && alpha < 1 && this.boardG) {
       const flick = this.flipT > 0 && !this.specialFlip &&
         (this.flipKind === 'imposs' || this.flipDuration - this.flipT <= 2 * CONST.fixedStep + 1e-6);
@@ -6803,7 +6854,11 @@ export class Player {
     this.manualCoyoteT = 0;
     this.ropeObj = null;
     this.ladderGrip = this.releasedLadder = null;
+    this.fitRungGrips(0);
     this.ladderReach = null;
+    this.ladderLaunch = null;
+    this.ladderSpot = null;
+    this.reachRecovery.reset();
     this.catchingLeap = false;
     this.ladderStepAway = null;
     this.ropeCoolT = 0;
@@ -7810,7 +7865,8 @@ export class Player {
       const classic = legacyLadderReplay();
       // A leap clears the old frame. It can reach a different ladder
       // immediately, or the same frame on the way down with a fresh Up.
-      if (this.grounded || (this.ropeCoolT <= 0 &&
+      const above = this.releasedLadder && ladderReachEnabled() && this.releasedLadder.anchor.y - this.pos.y < .50;
+      if (this.grounded || (this.ropeCoolT <= 0 && !above &&
           (classic ? Math.abs(input.moveY) < .25 : input.moveY > .35 && this.vVel < 0))) this.releasedLadder = null;
       const active = classic ? !this.freeSkate && Math.abs(input.moveY) > .35 :
         (Math.abs(input.moveY) > .35 || this.state === 'air' && !this.grabbing && this.flipT <= 0) &&
@@ -13579,6 +13635,13 @@ export class Player {
           this.walkVelocity.copy(this.axisF).multiplyScalar(this.speed)
             .addScaledVector(this.axisL, input.moveX * lateralSpeed * diag * doubleScale);
         }
+        if (this.releasedLadder && !this.doubleJumpAir && !this.airSpinGlideActive && ladderReachEnabled()) {
+          const planar = !!this.ropeLineAxis(level);
+          if (planar || input.moveY > .35) {
+            this.releasedLadder.guideJump(this.pos, this.walkVelocity, travelDt, planar);
+            this.speed = this.walkVelocity.dot(this.axisF);
+          }
+        }
       } else if (Math.abs(input.moveY) > 0.05) {
         // Braking (input against travel) bites harder than stretching, in
         // either direction.
@@ -13596,7 +13659,7 @@ export class Player {
       // Every spring allows a sidestep on the board. Only tall arcs need
       // the extra lateral speed and braking authority.
       // Neutral input adds no drift and leaves carried forward speed intact.
-      if (study) {
+      if (study || footAir && this.releasedLadder && ladderReachEnabled()) {
         this.pos.addScaledVector(this.axisL, this.walkVelocity.dot(this.axisL) * travelDt);
       } else if ((footAir || (springAir && (!legacyTrampolineReplay() || springControl > 0))) && Math.abs(input.moveX) > 0.05) {
         this.pos.addScaledVector(
@@ -13649,10 +13712,27 @@ export class Player {
         Number.isFinite(this.trampolineSomersaultStart))
         this.trampolineSomersaultAxis.set(incomingPlanarZ,0,-incomingPlanarX).normalize();
     }else if(this.trampolineAir)this.trampolineSomersaultStart=Infinity;
-    if (this.doubleJumpAir && this.directScheme && !this.airFromSkate && !this.airLedge && this.vVel > 0) {
-      this.airLedge = airLedgeAhead(level, this.prevPos, incomingPlanarX * .12, incomingPlanarZ * .12,
+    const sideLaunch = !this.doubleJumpAir && this.ladderPush && !this.ladderPush.vertical && !this.ladderCrossing &&
+      ladderReachEnabled() && this.ropeLineAxis(level);
+    if ((this.doubleJumpAir || sideLaunch) && this.directScheme && !this.airFromSkate && !this.airLedge && this.vVel > 0) {
+      // Include the sway at the foot of a rope ladder before committing to the turn.
+      const lead = sideLaunch ? .2 : .12;
+      const edge = airLedgeAhead(level, this.prevPos, incomingPlanarX * lead, incomingPlanarZ * lead,
         this.pos.y + this.vVel ** 2 / (2 * TUNING.riseGravity),
         ledgeCatchEnvelope(TUNING.ledgeReach, level.ledgeAssist, this.ledgeEnvelope).reach);
+      if (edge) {
+        const lip = this.pos.clone().addScaledVector(edge.normal, edge.plane - edge.normal.dot(this.pos));
+        const step = this.ladderLipStep(level, lip, edge.normal, edge.top);
+        if (this.doubleJumpAir) {
+          // A high jump can clear the post on its ordinary arc.
+          this.airLedge = step ? { ...edge, corner: step } : edge;
+        } else if (step) {
+          // Reach for the side deck without turning over beneath it.
+          // The charged launch already owns the velocity and rise.
+          this.airLedge = { ...edge, ladderStep: step };
+          this.ropeReleaseElapsed = this.ropeReleaseDuration = this.ropeReleaseCharge = 0;
+        }
+      }
     }
 
     if (this.tryNaturalGrindLanding(dt, input, level)) return;
@@ -15183,8 +15263,20 @@ export class Player {
         point => this.ladderLanding(level, point), approach);
       if (!grip) continue;
       // Remember the approaching glove before the rope hold clears the reach.
-      this.catchingLeap = this.ladderReach?.ladder === ladder && shortLeap(this.ladderReach) &&
-        grip.entry === 'air' && grip.catchSide === this.ladderReach.side;
+      const leap = this.ladderCrossing;
+      grip.stowing = grip.board && !this.ladderBoard.crossing;
+      this.catchingLeap = leap?.ladder === ladder && grip.entry === 'air' && grip.catchSide === leap.side;
+      if (grip.airborneCatch && !leap && this.ladderSpot?.grip.ladder === ladder && this.ladderSpot.open > .3)
+        grip.catchSide = this.ladderSpot.grip.catchSide;
+      if (grip.airborneCatch && !this.catchingLeap) {
+        // At shoe height the ground shares the impact with the first
+        // hand. A suspended ladder still allows a full swing underneath.
+        const floor = this.queryGround(level, 0, 0, this.pos.y + .1);
+        if (floor && !floor.lethal && floor.normal.y > .84 && floor.y > this.pos.y - 1)
+          grip.catchFloor = floor.y;
+        this.rungTakeup.begin(grip, this.animationRig, this.drawnPelvisRate);
+      }
+      this.ladderSpot = null;
       this.beginRopeHold(level, null, 0, grip.board);
       this.ladderGrip = grip;
       if (!grip.legacy) {
@@ -15198,8 +15290,21 @@ export class Player {
       this.ropeFaceYaw = ladder.yaw;
       this.surfaceName = ladder.rigging ? 'ship rigging' : ladder.rope ? 'rope ladder' : 'ladder';
       sfx.play(ladder.rope ? 'ropeCatch' : 'chainCatch', grip.entry === 'save' ? .65 : .48, grip.entry === 'save' ? .88 : 1.05);
-      break;
+      return;
     }
+    // A standing leap starts with a vertical impulse. The incoming
+    // walking velocity is still zero until the first air-steer update.
+    // Look along the requested run to give a nearby bar a full reach.
+    if (approach && !approach.board && !approach.planar && approach.requested && approach.vy > 0 && !this.releasedLadder &&
+        Math.abs(input.moveX) < .25 && Math.hypot(approach.vx, approach.vz) < .1) {
+      approach.vx = this.axisF.x * TUNING.walkSpeed;
+      approach.vz = this.axisF.z * TUNING.walkSpeed;
+    }
+    this.ladderSpot = approach && ladderReachEnabled() && this.state === 'air' && !this.ladderPush && !this.ladderReach &&
+      !this.ladderBoard.crossing && !this.spinning && this.flipT <= 0 && !this.grabbing && input.moveY > -.35
+      ? spotLadder(level.ladders, this.releasedLadder, this.pos, approach, this.animationRig, this.ladderSpot,
+        this.ropeReleaseDuration > 0 || this.doubleJumpAir ? Infinity : this.ropeCoolT)
+      : withdrawReach(this.ladderSpot);
   }
 
   /** Screen right projected on the yardarm, for both a sidestep and a leap. */
@@ -15216,7 +15321,7 @@ export class Player {
       const aim = this.ladderAim(ladder, level, input.moveX);
       if (Math.abs(aim) > .2) cross = aim;
       grip.aim += (aim - grip.aim) * (1 - Math.exp(-16 * dt));
-      if (input.spinPressed && this.spinCd <= 0 && grip.beginSpin(cross || grip.catchSide)) {
+      if (input.spinPressed && this.spinCd <= 0 && grip.beginSpin(cross || grip.approachSide)) {
         this.spinCd = LADDER.spinTime + CONST.spinCooldown;
         this.debrisSpinToken = {};
         sfx.play(grip.spinSide === -1 ? 'spin2' : 'spin1', .53);
@@ -15273,8 +15378,10 @@ export class Player {
       this.rideNormal.copy(floor.normal);
       this.surfaceName = floor.name;
       sfx.play(this.supportSound() + '.walk1', .5, 1);
-      if (!grip.board && !grip.legacy && !grip.planar && grip.mount === 0 && input.moveY < -.2)
-        this.ladderStepAway = { yaw: this.visualYaw, age: 0 };
+      // Reversing a short tap in a side lane can also leave a running
+      // quarter-turn in progress. Finish it over the first grounded step.
+      if (!grip.board && !grip.legacy && (!grip.planar || grip.age < .2) && grip.mount === 0 && input.moveY < -.2)
+        this.ladderStepAway = { yaw: this.visualYaw, age: 0, plant: grip.planar ? 0 : 1, lead: floorLead(grip), angled: false, ladder: grip.ladder };
     } else {
       this.state = 'air';
       this.releasedLadder = grip.ladder;
@@ -15425,7 +15532,10 @@ export class Player {
     this.ladderReach = grip && !grip.board && !grip.legacy && this.rawInput.moveY > -.35
       ? ladderLeap(grip.ladder, level.ladders, this.pos, this.ladderAim(grip.ladder, level, this.rawInput.moveX), jumpV)
       : null;
-    const flips = !this.ladderReach && !grip?.board && unityRopeLeapFlips(t);
+    // A jump straight up the frame is a reach for a higher hold. Open
+    // jumps can still loop all the way around before the landing.
+    const upFrame = grip && ladderReachEnabled() && this.rawInput.moveY > .35 && Math.abs(this.rawInput.moveX) < .3;
+    const flips = !upFrame && !this.ladderReach && !grip?.board && unityRopeLeapFlips(t);
     if (rs) {
       level.ropeVelAt(rs, this.ropeD, ROPE_V);
       this.ropeBody.release(t);
@@ -15489,6 +15599,10 @@ export class Player {
     this.walkVelocity.set(0, 0, 0);
     if (!legacyRopeLeapReplay()) this.restoreFootControlFrame(level);
     if (grip?.board) this.resumeLadderBoard(grip, true, level);
+    this.ladderLaunch = grip && !grip.legacy
+      ? captureLadderPush(grip, this.ladderCrossing?.side ?? grip.aim, !!upFrame, this.bodyGroup,
+        this.animationRig, this.playerAnimationBridge.currentDeformations)
+      : null;
     if (rs) this.score(CONST.ptsRopeSwing, 'Rope Swing');
     sfx.play('woosh', 0.5, 1.1);
   }
@@ -15547,6 +15661,33 @@ export class Player {
           this.score(CONST.ptsEnemy, 'Takedown');
       }
     }
+  }
+
+  /** A side deck can share its corner with a ladder post. The invisible
+   * lane walls constrain travel, but the deck extends beyond them. Give
+   * the swinging foot room only if both gloves still have a real edge. */
+  private ladderLipStep(level: Level, centre: THREE.Vector3, normal: THREE.Vector3, lip: number,
+      left?: THREE.Vector3, right?: THREE.Vector3): number {
+    if (!level.ladders.length || this.freeSkate || !level.zoneAt(centre.x, centre.z)?.line) return 0;
+    // A second jump can reach the same corner without releasing a rung.
+    const ladder = level.ladders.find(l => {
+      if (Math.abs(l.anchor.y - lip) >= .25 || Math.abs(l.out.dot(normal)) >= .15) return false;
+      const offset = VERT_RUN_AT.subVectors(centre, l.anchor);
+      const depth = offset.dot(l.out);
+      return depth > .05 && depth < 1.07 && Math.abs(Math.abs(offset.dot(l.right)) - l.halfWidth) < .25;
+    });
+    if (!ladder) return 0;
+    const depth = VERT_RUN_AT.subVectors(centre, ladder.anchor).dot(ladder.out);
+    const step = (1.07 - depth) / (normal.x * ladder.out.z - normal.z * ladder.out.x);
+    const onLip = (hand: THREE.Vector3 | undefined, spread: number) => {
+      const shift = hand ? step : step + spread;
+      const x = (hand ?? centre).x - normal.z * shift, z = (hand ?? centre).z + normal.x * shift;
+      const supported = (d: number) => this.probeWalkableLedgeTop(level,
+        x + normal.x * d, z + normal.z * d, lip + .1, lip - .1, lip - .025, lip + .025);
+      return supported(-.02) && !supported(.02);
+    };
+    const spread = this.ledgeHands.spread;
+    return onLip(left, spread) && onLip(right, -spread) ? step : 0;
   }
 
   /** Source ledge poses are contact-relative. Translate only the visual body
@@ -15621,7 +15762,13 @@ export class Player {
       }
       target.copy(centre);
     });
-    const leftTarget=this.ledgeHands.left,rightTarget=this.ledgeHands.right;
+    let leftTarget=this.ledgeHands.left,rightTarget=this.ledgeHands.right;
+    const step = this.runLevel && this.ladderLipStep(this.runLevel, centre, this.ledgeNormal, this.ledgeLip, leftTarget, rightTarget);
+    if (step) {
+      centre.addScaledVector(side, step);
+      leftTarget = leftTarget.clone().addScaledVector(side, step);
+      rightTarget = rightTarget.clone().addScaledVector(side, step);
+    }
     const gripCentre=leftTarget.clone().add(rightTarget).multiplyScalar(.5);
     const left = this.gloveLeft.gripSocket, right = this.gloveRight.gripSocket;
     const midpoint = left.getWorldPosition(new THREE.Vector3()).add(right.getWorldPosition(new THREE.Vector3())).multiplyScalar(.5);
@@ -15634,6 +15781,9 @@ export class Player {
     const hips=this.animationRig.jointsById.get('hips')!.node.getWorldPosition(new THREE.Vector3());
     const facing=new THREE.Vector3(Math.sin(this.visualYaw),0,Math.cos(this.visualYaw));
     const bodyCentre=centre.clone().addScaledVector(facing,hips.clone().sub(midpoint).dot(facing));
+    // Give the brow room in the hang, then bring the shoulders over
+    // the planted hands as the knees rise.
+    if (step) bodyCentre.addScaledVector(this.ledgeNormal, .075 - .05 * THREE.MathUtils.smoothstep(this.ledgeClimbK, 0, .23));
     // A platform's lip overhangs its side; a vert's coping is flush with the face under it. Hung
     // straight below his hands there he would be half inside the wall, so he hangs off it.
     if(this.ledgeOnVert)bodyCentre.addScaledVector(this.ledgeNormal,VERT_RUN_UP.hangOut-.02);
@@ -15729,7 +15879,55 @@ export class Player {
     // they have in hand: added to the lift they were given, it is the lift they need.)
     this.ledgeReachNeed=this.ledgePhase==='grip'&&weight>.99
       ?THREE.MathUtils.clamp(this.ledgeReachLift+Math.max(liftFor(this.armR,this.elbowR,left,leftTarget),liftFor(this.armL,this.elbowL,right,rightTarget)),0,.4):0;
+    if (step && this.ledgePhase === 'climb') {
+      // The knees rise before the soles can scoot onto the side deck.
+      // Fold the heels under them while the hands bear the weight.
+      const tuck = THREE.MathUtils.smoothstep(this.ledgeClimbK, .1, .23) *
+        (1 - THREE.MathUtils.smoothstep(this.ledgeClimbK, .5, .66));
+      const joints = this.animationRig.jointsById;
+      for (const side of HANDOVER_SIDES) {
+        const root = joints.get('hip' + side)?.node, mid = joints.get('knee' + side)?.node;
+        const end = joints.get('ankle' + side)?.node, sole = soleSockets(end ?? null).foot;
+        if (!root || !mid || !end || !sole) continue;
+        const target = sole.getWorldPosition(VERT_RUN_TO);
+        const gap = VERT_RUN_AT.subVectors(target, centre).dot(this.ledgeNormal);
+        const out = tuck * Math.max(0, .16 - gap);
+        if (!out) continue;
+        target.addScaledVector(this.ledgeNormal, out);
+        target.y -= out * .5;
+        const pole = mid.getWorldPosition(VERT_RUN_POLE).addScaledVector(this.ledgeNormal, out);
+        solveTwoBoneIk({ root, mid, end, effector: sole, target, pole, accountForParentScale: true, tolerance: .002 });
+      }
+    }
     this.alignHangToVertCurve(dt, weight, gripCentre);
+  }
+
+  /** Keep the face outside the edge as the elbows open. Carry the
+   * hang's depth past the post until the landing takes over. */
+  private placeLadderDrop(level: Level, ladder: Ladder, through: number): void {
+    const parent = this.bodyGroup.parent, normal = this.ledgeNormal;
+    const basis = ledgeBasis(normal, CONST.playerHalf.x, CONST.playerHalf.z);
+    const lip = ledgeEdgePoint(VERT_RUN_BASE, this.ledgeAnchor, basis);
+    const step = this.ladderLipStep(level, lip, normal, this.ledgeLip);
+    if (!parent || !step) return;
+    const head = this.animationRig.jointsById.get('head')?.node.getObjectByName('socket-head-visual-center');
+    const room = (node: THREE.Object3D | undefined, radius: number) =>
+      node ? radius - node.getWorldPosition(VERT_RUN_AT).sub(lip).dot(normal) : 0;
+    const open = THREE.MathUtils.smoothstep(this.ledgeDropPushT, 0, LEDGE_OFF.pushSeconds * .82) *
+      (1 - THREE.MathUtils.smoothstep(through, .2, .84));
+    const push = open * Math.max(0, room(head, .62), room(this.gloveLeft?.gripSocket, .29), room(this.gloveRight?.gripSocket, .29));
+    const at = this.bodyGroup.getWorldPosition(VERT_RUN_AT).addScaledVector(normal, push)
+      .addScaledVector(ladder.out, Math.abs(step) * through);
+    this.bodyGroup.position.copy(parent.worldToLocal(at));
+    // Bring the arms down ahead of the landing, while the rear glove
+    // still has room to swing past the post.
+    const swing = THREE.MathUtils.smoothstep(through, .16, .94);
+    for (const arm of [this.armL, this.armR]) if (swing && arm?.parent) {
+      const axis = VERT_RUN_AT.set(-normal.z, arm === this.armL ? .28 : -.28, normal.x).normalize()
+        .applyQuaternion(arm.parent.getWorldQuaternion(VERT_HANDOVER_Q).invert());
+      arm.quaternion.premultiply(VERT_HANDOVER_Q.setFromAxisAngle(axis, 1.8 * swing));
+    }
+    this.bodyGroup.updateWorldMatrix(false, true);
   }
 
   // ---- hanging from a vert whose face curves away under him ----------------
@@ -19324,7 +19522,10 @@ export class Player {
         // is the core air verb): any board air takes the same stick-spin, and
         // the landing is then judged clean / sketchy / bail. Release early and
         // the snap eases you onto the nearest 180 line.
-        const hsp = this.spinStick();
+        // In side view Up reaches for a ladder and Down can abort that
+        // same reach. Finish pulling the arms clear before turning.
+        const reaching = this.ladderSpot && this.sideScrollSpin !== null;
+        const hsp = reaching ? 0 : this.spinStick();
         // A steer held across a shallow seam is still steering. Give passive
         // roll-offs a short grace period. Ollies and tricks spin immediately.
         const steering = !legacyGeometryReplay() && !this.airRose && this.airborneT < .16 &&
@@ -23665,6 +23866,10 @@ export class Player {
   // The catch itself, shared by the AABB and mesh variants: the detection has
   // set the anchor/normal/lip/box — this settles the body into the hang.
   private commitLedgeCatch(level: Level): boolean {
+    // When leaping back up a ladder, a wall catch would put the rider
+    // behind the bars. Leave the climbing face free to catch on descent.
+    if (this.releasedLadder && ladderReachEnabled() &&
+        level.ladders.some(ladder => ladder.coversLip(this.ledgeAnchor, this.ledgeNormal, this.ledgeLip))) return false;
     const incoming = this.airFromSkate ? this.axisF.clone().multiplyScalar(this.speed) : this.walkVelocity.clone();
     const tangent = new THREE.Vector3(this.ledgeNormal.z, 0, -this.ledgeNormal.x);
     const along = incoming.lengthSq() > .01 ? incoming.normalize().dot(tangent) : 0;
@@ -24049,6 +24254,12 @@ export class Player {
     fromAir = false,
   ): boolean {
     const W = scan.wall;
+    // A short-hop clamber can see a deck a tick before the hand is
+    // close enough to take the ladder hanging over its edge.
+    if (scan.boxClamber && this.state === 'air' && this.releasedLadder && ladderReachEnabled()) {
+      const normal = VERT_RUN_AT.set(-scan.dx, 0, -scan.dz);
+      if (level.ladders.some(ladder => ladder.coversLip(this.pos, normal, W.lipY))) return false;
+    }
     let hipS = s - 0.1, hipY = this.pos.y + 0.86;
     const hips = this.animationRig.jointsById.get('hips')?.node;
     if (this.state === 'air' && scan.boxClamber && !scan.boxClamber.low) {
@@ -24401,6 +24612,7 @@ export class Player {
   private handoverKeepsFeet = false;
   /** His pelvis is where what draws him has it from the first frame: only his joints are eased across (going up a ledge with the board). */
   private handoverKeepsHips = false;
+  private readonly handoverReach: MountHands = {};
   private readonly handoverSoles = [new THREE.Vector3(), new THREE.Vector3()];
   private readonly handoverAnkles = [new THREE.Quaternion(), new THREE.Quaternion()];
   /** The deck as it was last drawn: where, from the controller point, and how it was turned (the world's). */
@@ -24432,8 +24644,14 @@ export class Player {
       : this.state === 'air' && this.kiteReleased && this.kiteFinishJump ? 'kite-jump' : 'free';
     const was = this.handoverWas;
     const fromLadder = was === 'ladder' || was === 'ladder-leap';
-    if (this.ladderBoard.crossing)
-      placeBoardLeap(this.ladderBoard.crossing, this.airborneT, this.pos, this.bodyGroup, this.animationRig);
+    // Legacy grips predate lane-aware controls. Read the starting lane
+    // for the pictured turn only, leaving their landing search unchanged.
+    const mounting = now === 'ladder' && this.ladderGrip && this.ladderGrip.mount < 1 ? this.ladderGrip : null;
+    const sideMount = mounting && (mounting.planar || mounting.legacy &&
+      this.runLevel?.zoneAt(mounting.start.x, mounting.start.z)?.line === true);
+    const crossing = this.ladderCrossing;
+    if (crossing) placeLadderLeap(crossing, this.airborneT, this.pos, this.bodyGroup, this.animationRig);
+    if (this.ladderPush) carryLadderTurn(this.ladderPush, this.airborneT, this.bodyGroup);
     const jumpClimb = now === 'run' && this.catchLengths && run?.plan.outcome === 'climb' && !run.plan.boxLow;
     this.handoverWas = now;
     if (now !== was && this.drawnPose.size > 0 && was !== '' && was !== 'out' && now !== 'out') {
@@ -24446,9 +24664,14 @@ export class Player {
         : jumpClimb && was === 'free' ? .16
         : was === 'planted-rise' && now === 'free' ? .18
         : now === 'ladder-leap' ? .15
-        : now === 'ladder' ? (this.ladderGrip!.mount < 1 ? .30 : was === 'ladder-leap' ? .15 : this.ladderGrip!.board ? .21 : this.ladderGrip!.airborneCatch ? .14 : .21)
+        : now === 'ladder' ? (
+          mounting ? (mounting.board ? .24 : sideMount ? .216 : .169)
+          : this.ladderGrip!.entry === 'deck' ? (this.ladderGrip!.board ? .21 : .164)
+          : was === 'ladder-leap' ? .15
+          : this.ladderGrip!.board ? .21
+          : this.ladderGrip!.airborneCatch ? .14 : .21)
         : fromLadder && now === 'free' ? this.ladderBoard.active
-          ? ladderBoardRelease(this.grounded) : (this.grounded ? .21 : .13)
+          ? ladderBoardRelease(this.grounded) : (this.grounded ? .21 : !crossing && this.ladderPush ? .16 : .13)
         : was === 'run-step' && now === 'free' ? 0.12                // extended step-up flows right back into the same run cycle
         : was.startsWith('run') && now === 'free' ? 0.22             // off the move onto his own feet
         : was === 'hang' && (now === 'drop' || now === 'free') ? 0.16 // let go of a ledge
@@ -24502,12 +24725,16 @@ export class Player {
       // A late collision redraws with dt=0. The lip's clock still advances
       // on the next tick, so the reach never holds for a second frame.
       const k = Math.min(1, (now === 'hang' ? this.ledgeSourceSeconds : this.handoverT) / this.handoverSeconds);
-      const w = now === 'ladder' || now === 'hang' || this.ladderReach && shortLeap(this.ladderReach)
+      const w = now === 'ladder' || now === 'hang' || this.ladderReach
         ? k * k * (3 - 2 * k) : k * k * k * (k * (k * 6 - 15) + 10);
       // (his feet as the new pose has them, before he is eased: where his soles are, and how his feet are turned in the world)
       const joints = this.animationRig.jointsById;
       const rolling = this.boardLedgeRolling ? this.boardLedge : null;
-      const feet = (this.handoverKeepsFeet || rolling) && w < 1;
+      // The deck approach is a backward step. Ease the torso out of
+      // the walk without dragging the ankles back across the landing.
+      const backing = now === 'ladder' && this.ladderGrip?.entry === 'deck' && !this.ladderGrip.board
+        ? THREE.MathUtils.smoothstep(k, 0, .56) : 0;
+      const feet = (this.handoverKeepsFeet || rolling || backing > 0) && w < 1;
       const worldTurn = (node: THREE.Object3D, target: THREE.Quaternion): THREE.Quaternion => {
         target.copy(node.quaternion);
         for (let above = node.parent; above; above = above.parent) target.premultiply(above.quaternion);
@@ -24524,6 +24751,9 @@ export class Player {
       if (board) { this.bodyGroup.updateWorldMatrix(true, true); board.getWorldPosition(HANDOVER_DECK); worldTurn(board, HANDOVER_DECK_Q); }
       // (...and his pelvis, where what draws him has put it on its own path: easing his joints across tips it off that, and it is put back)
       const placed = this.handoverKeepsHips || now === 'hang' ? hips.getWorldPosition(HANDOVER_HIPS) : null;
+      const catching = now === 'ladder' && !this.catchingLeap && this.ladderGrip?.airborneCatch &&
+        !this.ladderGrip.board ? this.ladderGrip : null;
+      const takeup = catching ? this.rungTakeup.drop(catching, hips.getWorldPosition(HANDOVER_HIPS).y) : null;
       if (now === 'hang' && placed) {
         // The controller moves from the soles to the chest. Carry the
         // pelvis from the take-up point on the moving lip, once.
@@ -24544,6 +24774,7 @@ export class Player {
       hips.getWorldPosition(VERT_RUN_AT);
       if (placed) VERT_RUN_TO.copy(placed).sub(VERT_RUN_AT);
       else VERT_RUN_TO.copy(this.pos).add(this.handoverHips).sub(VERT_RUN_AT).multiplyScalar(1 - (this.handoverFalling ? through : w));
+      if (takeup !== null) VERT_RUN_TO.y = takeup - VERT_RUN_AT.y;
       // A planted ride normally eases from a held pose. On a remount
       // the belt is still dropping, so keep the landing's knee bend.
       if (this.handoverKeepsFeet && this.boardLedgeAfterT >= 0) {
@@ -24562,6 +24793,10 @@ export class Player {
         const effector = soleSockets(end ?? null).foot;
         if (!root || !mid || !end?.parent || !effector) return;
         const pole = mid.getWorldPosition(VERT_RUN_POLE);
+        if (backing && backing < 1) {
+          this.handoverSoles[i].lerp(effector.getWorldPosition(VERT_RUN_BASE), 1 - backing);
+          this.handoverAnkles[i].slerp(worldTurn(end, VERT_HANDOVER_Q), 1 - backing);
+        }
         if (rolling) {
           // Ease into the crouch with the soles still planted on the trucks.
           const b = rolling;
@@ -24578,6 +24813,10 @@ export class Player {
           solveTwoBoneIk({ root, mid, end, effector, target: this.handoverSoles[i], pole: rolling ? pole : mid.getWorldPosition(VERT_RUN_POLE), weight: 1, accountForParentScale: true, tolerance: 0.002 });
         }
       });
+      if (mounting?.entry === 'floor' && !mounting.board) {
+        mountSoles(mounting, this.animationRig, this.handoverSoles, k, !!sideMount);
+        if (sideMount) mountReach(mounting, this.animationRig, this.handoverReach, k);
+      }
       this.handoverT += dt;
     } else { this.handoverT = -1; this.handoverKeepsDeck = this.handoverKeepsFeet = this.handoverKeepsHips = false; }
     if (jumpClimb && run && run.frame.progress < .6) {
@@ -24590,16 +24829,28 @@ export class Player {
           node.quaternion.slerp(previous, .5 * THREE.MathUtils.smoothstep(node.quaternion.angleTo(previous), .14, .48));
       }
     }
+    if (this.ladderLaunch && !crossing && !this.airFromSkate && ladderReachEnabled())
+      springOut(this.ladderLaunch, this.airborneT, this.pos, this.bodyGroup, this.ropeReleaseDuration, this.animationRig);
+    if (crossing || this.ladderPush)
+      releaseLadder(crossing, this.ladderPush, this.airborneT, this.pos, this.bodyGroup, this.animationRig);
+    this.bodyGroup.updateWorldMatrix(true, true);
+    if (now === 'drop' && this.handoverFalling && !this.doubleJumpAir && this.releasedLadder && this.runLevel)
+      this.placeLadderDrop(this.runLevel, this.releasedLadder, through);
+    if (now === 'ladder' && this.catchingLeap && this.ladderGrip && this.handoverT >= 0)
+      plantLeapGrip(this.ladderGrip, this.animationRig);
+    else if (now === 'ladder' && this.ladderGrip?.airborneCatch && this.handoverT >= 0)
+      this.rungTakeup.fit(this.ladderGrip, this.animationRig, this.playerAnimationBridge,
+        fit => this.fitLadderReach(fit));
+    // Guide the loose glove and both shoes around the deck after the
+    // other hand has taken the rider's weight on the rung.
     const carrying = now === 'ladder' && this.ladderGrip?.board ? this.ladderGrip : null;
     if (carrying || this.ladderBoard.active) {
       if (this.boardG?.visible && (carrying || now === 'ladder-leap' || now === 'free' && this.freeSkate && (this.state === 'ride' || this.state === 'air')))
-        this.ladderBoard.place(carrying, this.grounded, dt, this.pos, this.animationRig, this.boardG, this.axisF, this.deckYawOffset);
+        this.ladderBoard.place(carrying, this.grounded, dt, this.pos, this.animationRig, this.boardG, this.axisF, this.deckYawOffset,
+          this.gloveLeft, this.gloveRight);
       else this.ladderBoard.reset();
     }
     // ...and this frame, as drawn, is what the next such moment starts from.
-    this.bodyGroup.updateWorldMatrix(true, true);
-    if (now === 'ladder' && this.catchingLeap && this.ladderGrip && this.handoverT >= 0)
-      plantLeapGrip(this.ladderGrip, this.animationRig);
     if (this.boardG) {
       this.boardG.getWorldPosition(this.drawnDeckAt).sub(this.pos);
       this.boardG.getWorldQuaternion(this.drawnDeckQ);
@@ -31639,7 +31890,8 @@ export class Player {
       const gripping = this.state === 'hang' && this.ledgePhase === 'grip' && this.catchLengths &&
         (this.ledgeSourceSeconds === 0 || this.ledgeVisualCentre) &&
         this.airLedge.normal.dot(this.ledgeNormal) > .99 && Math.abs(this.ledgeLip - this.airLedge.top) < .05;
-      const approach = this.state === 'air' && !this.airFromSkate && (this.doubleJumpAir || this.trampolineAir);
+      const approach = this.state === 'air' && !this.airFromSkate &&
+        (this.doubleJumpAir || this.trampolineAir || this.airLedge.ladderStep && this.ladderLaunch);
       const progress = gripping ? this.ledgeSourceSeconds / this.handoverSeconds : 0;
       if ((!gripping && !approach) || progress >= 1 || this.isBailing || this.slamActive || this.playerAnimationBridge.previewActive)
         this.airLedge = null;
@@ -32393,14 +32645,20 @@ export class Player {
   }
 
   private syncVisual(input: Input, dt: number): void {
+    if (this.ladderSpot && (this.state !== 'air' || this.isBailing || this.slamActive || this.wallriding ||
+        this.spinning || this.vertAir || this.grabbing || this.flipT > 0))
+      this.ladderSpot = null;
     const boardLeap = this.ladderBoard.crossing;
     if (boardLeap && (this.state !== 'air' || !this.freeSkate || this.isBailing || this.doubleJumpAir || this.slamActive ||
         this.wallriding || this.spinning || this.grabbing || this.flipT > 0 || this.grabSpinAngle || this.rawInput.moveY < -.35 ||
         !inBoardLeap(boardLeap, this.airborneT, this.pos) || this.playerAnimationBridge.previewActive))
       this.ladderBoard.crossing = null;
     if (this.ladderReach && (this.state !== 'air' || this.isBailing || this.airFromSkate || this.doubleJumpAir ||
-        this.slamActive || this.wallriding || this.spinning || this.airborneT > this.ladderReach.seconds + .22))
+        this.slamActive || this.wallriding || this.spinning || this.playerAnimationBridge.previewActive || this.airborneT > this.ladderReach.seconds + .22))
       this.ladderReach = null;
+    if (this.ladderLaunch && (this.state !== 'air' || this.airborneT > .78 || this.isBailing || this.doubleJumpAir ||
+        this.slamActive || this.wallriding || this.spinning || this.grabbing || this.flipT > 0 || this.playerAnimationBridge.previewActive))
+      this.ladderLaunch = null;
     // Read the final riding or ejection pose before restoring the earlier
     // animation layers. A mounted ladder takes over the entire transition.
     const wasCrossing = this.handoverWas === 'ladder-leap';
@@ -32410,6 +32668,13 @@ export class Player {
       const belt = this.animationRig.jointsById.get('hips')?.node;
       if (belt) this.ladderBoard.takeTurn(belt);
       if (catchingLadder) this.catchLengths = this.playerAnimationBridge.currentDeformations;
+    }
+    // The last running stride may still have a heel lifted or a tucked
+    // spine. Carry that actual silhouette into the first reach, even on
+    // a quick reversal before either glove has closed.
+    if (catchingLadder && !catchingLadder.board && !catchingLadder.airborneCatch) {
+      this.catchTurn.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion);
+      this.catchLengths = this.playerAnimationBridge.currentDeformations;
     }
     if (catchingLadder && this.catchLengths) {
       for (const [node, drawn] of this.drawnPose) drawn.copy(node.quaternion);
@@ -32425,6 +32690,9 @@ export class Player {
     // A runtime authored overlay wrote after the previous legacy pose. Undo it
     // before any legacy formula reads or accumulates from local transforms.
     this.playerAnimationBridge.prepareLegacyPose();
+    // Studio can return a live rung grip without an overlay baseline.
+    // Restore the ordinary sockets before the next baseline is captured.
+    this.fitRungGrips(0);
     this.skateAnimation?.prepare();
     // prepareLegacyPose restored the unadapted upper-body transform, so the
     // offset tracker must start clean before this frame's contact pass.
@@ -32913,10 +33181,13 @@ export class Player {
       else {
         const before = THREE.MathUtils.smoothstep(stepAway.age, 0, .26);
         stepAway.age += dt;
-        const after = THREE.MathUtils.smoothstep(stepAway.age, 0, .26);
-        stepAway.yaw += wrapAngle(drawnYaw - stepAway.yaw) * (after - before) / (1 - before);
-        drawnYaw = stepAway.yaw;
-        if (after === 1) this.ladderStepAway = null;
+        if (before < 1) {
+          const after = THREE.MathUtils.smoothstep(stepAway.age, 0, .26);
+          stepAway.yaw += wrapAngle(drawnYaw - stepAway.yaw) * (after - before) / (1 - before);
+          drawnYaw = stepAway.yaw;
+        }
+        // The heel clears the first bar a few frames after the turn.
+        if (stepAway.age >= (stepAway.plant ? .35 : .26)) this.ladderStepAway = null;
       }
     }
     this.bodyGroup.rotation.y = this.state === 'hang' ? this.visualYaw :
@@ -33511,16 +33782,21 @@ export class Player {
         const closed = blendCartoonGlovePose(CARTOON_GLOVE_POSES.grab, CARTOON_GLOVE_POSES.fist, fist);
         setCartoonGlovePose(glove, blendCartoonGlovePose(closed, CARTOON_GLOVE_POSES.open, open));
       }
-    } else if (this.ladderReach && shortLeap(this.ladderReach) && this.gloveLeft && this.gloveRight) {
+    } else if (this.ladderSpot && this.gloveLeft && this.gloveRight) {
+      const seeking = blendCartoonGlovePose(glovePose, CARTOON_GLOVE_POSES.open, this.ladderSpot.open);
+      setCartoonGlovePose(this.gloveLeft, seeking);
+      setCartoonGlovePose(this.gloveRight, seeking);
+    } else if (this.ladderCrossing && this.gloveLeft && this.gloveRight) {
       for (const glove of [this.gloveLeft, this.gloveRight]) {
-        const open = leapHandOpen(this.ladderReach, this.airborneT, this.pos, glove.side === 'right' ? 1 : -1);
+        const open = leapHandOpen(this.ladderCrossing, this.airborneT, this.pos, glove.side === 'right' ? 1 : -1);
         setCartoonGlovePose(glove, blendCartoonGlovePose(CARTOON_GLOVE_POSES.grab, CARTOON_GLOVE_POSES.open, open));
       }
-    } else if (this.ladderBoard.crossing && this.gloveLeft && this.gloveRight) {
+    } else if (this.ladderPush && this.gloveLeft && this.gloveRight) {
       for (const glove of [this.gloveLeft, this.gloveRight]) {
-        const lead = (glove.side === 'right') === (this.ladderBoard.crossing.side > 0);
-        const open = THREE.MathUtils.smoothstep(this.airborneT, lead ? 0 : .05, lead ? .105 : .17);
-        setCartoonGlovePose(glove, blendCartoonGlovePose(CARTOON_GLOVE_POSES.grab, CARTOON_GLOVE_POSES.open, open));
+        const lead = this.ladderPush.side === (glove.side === 'right' ? 1 : -1);
+        const free = THREE.MathUtils.smoothstep(this.airborneT, lead ? 0 : .026, lead ? .071 : .105);
+        const open = blendCartoonGlovePose(CARTOON_GLOVE_POSES.grab, CARTOON_GLOVE_POSES.open, free);
+        setCartoonGlovePose(glove, blendCartoonGlovePose(open, glovePose, THREE.MathUtils.smoothstep(this.airborneT, .094, .16)));
       }
     } else if ((this.paddleboarding || this.carryingPaddleboard) && this.gloveLeft && this.gloveRight) {
       const press = this.paddle.openPalm * (1 - this.paddle.carry);
@@ -34344,6 +34620,7 @@ export class Player {
     const batchBailDeformations = (this.isBailing || this.bailRiseAge >= 0) && !this.playerAnimationBridge.previewActive;
     this.advanceJakSlide(dt);
     this.playerAnimationBridge.applyOverlay(dt, batchBailDeformations);
+    this.fitRungGrips(this.playerAnimationBridge.previewActive ? 0 : this.rungGripWeight);
     if (batchBailDeformations) this.playerAnimationBridge.beginDeformationBatch();
     if (!this.articulated?.active && this.isBailing && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive)
       this.bailFallPose.apply(this.ragdollPoseJoints(), this.bailFallAge,
@@ -34732,8 +35009,9 @@ export class Player {
     // A caught rope stretches the arms and torso as the weight comes on, and they spring back (last frame's state).
     if (this.state === 'rope' && this.ladderGrip)
       this.playerAnimationBridge.modulateDeformations(ladderElasticity(this.ladderGrip));
-    if (this.ladderBoard.crossing)
-      this.playerAnimationBridge.modulateDeformations(boardLeapElasticity(this.ladderBoard.crossing, this.airborneT));
+    if (this.ladderCrossing || this.ladderPush)
+      this.playerAnimationBridge.applyDeformations(ladderLaunchLengths(this.ladderCrossing, this.ladderPush, this.airborneT,
+        this.pos, this.playerAnimationBridge.currentDeformations));
     if (this.catchLengths) {
       const age = this.state === 'hang' && this.ledgePhase === 'grip' ? this.ledgeSourceSeconds
         : this.state === 'rope' && this.ladderGrip ? this.ladderGrip.age : Infinity;
@@ -34780,14 +35058,11 @@ export class Player {
       );
     }
     this.alignHandsToRopeGrip(dt, ropeReleaseTurn);
-    if (this.ladderReach && !this.playerAnimationBridge.previewActive)
-      reachAcross(this.ladderReach, this.airborneT, this.visualYaw, this.animationRig, this.pos, this.bodyGroup);
     if (this.state === 'rope' && this.ladderGrip)
       placeOnLadder(this.ladderGrip, this.pos, this.bodyGroup, this.animationRig, this.playerAnimationBridge,
         fit => {
-          this.clearCharacterAppearance();
-          this.playerAnimationBridge.modulateDeformations(fit);
-          this.syncCharacterAppearance();
+          if (this.ladderGrip?.airborneCatch && !this.catchingLeap) this.rungTakeup.load(this.ladderGrip.age, fit);
+          this.fitLadderReach(fit);
         });
     this.alignAuthoredLedgeHands(dt);
     this.alignVertRun(dt);
@@ -34982,7 +35257,41 @@ export class Player {
       this.riderG.position.add(_plantC);
     }
     this.playerAnimationBridge.applyFinalOverlay(dt);
-    if (skateContactOwned) this.characterProportionLayer.refreshHeadPlacement();
+    // The riding overlay rewrites both shoulders. Reach after it so
+    // the selected hand, gaze and soles arrive on the same frame.
+    if (this.runLevel?.ladders.length && this.handoverWas === 'free' && (this.state === 'air' || this.state === 'ride') &&
+        !this.playerAnimationBridge.previewActive && !this.spinning && !this.grabbing && this.flipT <= 0 &&
+        !this.wallriding && !this.slamActive && !this.vertAir && !this.ladderReach && !this.ladderPush) {
+      const planar = this.runLevel.zoneAt(this.pos.x, this.pos.z)?.line === true;
+      const clearing = !!this.ladderLaunch && !this.airFromSkate;
+      // Even old recordings walk up to the frame. Give the stride the
+      // same room as the floor mount, before the first hand changes grip.
+      if (!this.ladderBoard.active && (clearing || planar || this.grounded && !this.freeSkate)) {
+        const step = this.handoverT < 0 ? 1 : THREE.MathUtils.smoothstep(this.handoverT - dt, 0, this.handoverSeconds);
+        approachLane(this.runLevel.ladders, this.pos, this.animationRig, step * (1 - (this.ladderSpot?.open ?? 0)),
+          this.freeSkate || this.boardAbandonActive, planar, clearing ? this.airborneT : -1, this.visualYaw, legacyLadderReplay());
+      }
+      // Plant after clearing the posts. Give the feet back to the run
+      // if the player interrupts the turn.
+      const away = this.ladderStepAway;
+      if (away?.plant && this.grounded && !this.freeSkate && !this.ladderBoard.active) {
+        const age = away.age - dt;
+        // Even a small stick bias can choose the opposite half-turn.
+        // Keep the quicker pivot through changes of direction.
+        const steer = Math.abs(input.moveX) > .2 || wrapAngle(this.visualYaw - away.yaw) > .01;
+        if (age <= dt) away.angled = steer;
+        if (this.charging || input.moveY >= -.2 || (steer && !away.angled))
+          away.plant = age <= dt ? 0 : Math.max(0, away.plant - dt / .07);
+        if (away.plant) stepAwayPivot(this.animationRig, this.handoverSoles, this.pos.y, age / .245, away.plant, away.lead, away.angled, away.ladder);
+      }
+      if (this.ladderSpot) reachForRung(this.ladderSpot, this.animationRig);
+      if (this.ladderSpot || this.reachRecovery.active)
+        this.reachRecovery.follow(this.ladderSpot, this.animationRig, dt);
+    } else this.reachRecovery.reset();
+    // The last gaze change must carry the skull with the neck even
+    // on ticks where every hold is in reach without a second IK pass.
+    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush)
+      this.characterProportionLayer.refreshHeadPlacement();
     if (!this.playerAnimationBridge.previewActive) {
       if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup);
       else if (this.paddle.exit === 'drop' && tightropeActive) this.paddlePose?.applyRailDrop(this.paddle);

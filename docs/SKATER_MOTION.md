@@ -18,7 +18,7 @@ Use the final drawn rider and deck as the reference. A source clip alone omits t
 | Sticky floor | Run in and out with either foot leading. On entry the plant holds. On exit the legs resume running under the last part of the upper-body recoil. | [Sticky keys](../src/animation/stickyWalk.ts) and [stride matching](../src/characterAnimationRuntime.ts) |
 | Pit fall | The rider loses the board, looks down, scrambles for three kicks and drops below the held view. Watch the belt line. It keeps the incoming heading, even when the rider comes in sideways on the board. A recoverable fall stays playable. | [Death keys and lift](../src/animation/pitFall.ts) and [camera hold](../src/corridorCamera.ts) |
 | Catch after a spring or double jump | Try a normal bounce under the perch. The skater spots the lip, opens both hands and keeps the knees outside it. Hold Jump for the high arc and the full turn. | [Ledge reach](../src/animation/airLedge.ts) and [contact checks](../tools/test-air-catches.mjs) |
-| Ladder and rigging | Compare a two-handed catch with a one-glove save. Traverse, pause, spin, charge, then jump between the steel and rope ladders. Watch the same deck swing clear of the shoes and settle diagonally on the back. | [Climbing](../src/ladder.ts), [limb placement](../src/animation/ladderPose.ts), [deck path](../src/animation/ladderBoard.ts), [jump between ladders](../src/animation/ladderBoardLeap.ts) and [routes and authoring](SIDE_ON_PIPES.md#ladders-beside-the-start) |
+| Ladder and rigging | Compare a two-handed catch with a one-glove save. Traverse, pause, spin, charge, then jump between the steel and rope ladders. Watch the same deck swing clear of the shoes and settle diagonally on the back. | [Climbing](../src/ladder.ts), [limb placement](../src/animation/ladderPose.ts), [deck path](../src/animation/ladderBoard.ts), [jump between ladders](../src/animation/ladderLeap.ts) and [routes and authoring](SIDE_ON_PIPES.md#ladders-beside-the-start) |
 
 ## Reading the float
 
@@ -89,9 +89,15 @@ Use the event that started each action as time zero. Sample in seconds, then int
 | Rigging and catches | Traverse at 2.35 m/s. Carry incoming momentum into a normal jump catch for 0.23 s or a last-glove save for 0.34 s. A spin lasts 0.48 s. Fit the deck over 0.36 s on entry, 0.29 s on a leap and 0.34 s when stepping off onto a landing. |
 | Flat transfer | Scale the impact with downward speed. Load the legs over the first 0.10 s, delay the shoulders by 18 ms and the trailing arm by 40 ms. Let the first rebound peak around 0.23 s and finish the settle by 0.40 s. |
 
-A short leap to another ladder keeps the deck slung. Preserve its diagonal
-and the leading shoulder through the catch. Play the foot-to-board swing
-if the player steers away or the target goes out of reach.
+### Climbing contacts for the port
+
+- [Approach](../src/animation/ladderApproach.ts) looks ahead about twelve ticks in the forward view and fifteen in the side view on foot. Sample the same gravity, regrab timer and rung positions as the controller. When the rider turns away, carry the displayed shoulder and wrist angles into the jump or landing.
+- On a [save](../src/animation/ladderCatch.ts), let the far shoulder and hips swing past the first glove. Check for a floor under the shoes before extending the legs. Feed climbing input back in from 0.23 to 0.44 s on a save and from 0.075 to 0.22 s on an ordinary catch.
+- Drive the [climb](../src/animation/ladderClimb.ts) from the loaded leg. On [rigging](../src/animation/ladderRigging.ts), choose a side of the next vertical rope before planting the shoe. A diagonal change of direction must leave the supporting pair on the moving grid.
+- A [spin](../src/animation/ladderSpin.ts) takes 0.48 s. Start wound up, extend through the hit halfway around, brake against the returning hands, then rebound. A [charge](../src/animation/ladderCharge.ts) loads the legs and turns the gaze while the hands and feet keep their holds.
+- At [release](../src/animation/ladderLaunch.ts), start from the four displayed contacts. An upward jump on foot drives a knee and the opposite hand toward a higher rung. For a crossing, lead the catch with the near shoulder. A carried board stays slung through a short crossing and returns to the shoes if the target goes out of reach.
+- When a jump reaches a [ledge beside the top post](../src/animation/airLedge.ts), verify that the edge can support both gloves. Aim the hips and hands along that edge as the body rises. Preserve the height of a double jump. For a sideways leap under an overhang, tuck the knees until the shoulders clear the corner. [Check the post and lip together](../tools/test-air-catches.mjs) from a camera looking along the rungs.
+- For a [landing](../src/animation/ladderLandings.ts), use the support point to distinguish a turn onto a side platform from a step straight over a lip. Check the reverse movement from the top as well as the last step down to the floor. On a board, track both [truck and shoe contacts](../src/animation/ladderBoardContacts.ts) until the new stance takes over.
 
 ## Reproduce the checks
 
@@ -103,4 +109,4 @@ if the player steers away or the target goes out of reach.
 - `npm run check:goo` exercises the walk cycle and both surface crossings.
 - `npm run check:crate-types` covers material decisions, shoe and truck clearance, the carried board and the transition to ragdoll.
 - `node tools/test-pit-fall.mjs` checks the pit fall.
-- `npm run check:rope` checks the ladders and rigging, including the approach, moving contacts, board clearance and camera sightlines.
+- `npm run check:rope` checks the ladders and rigging, including the approach, moving contacts, spin, charged jumps, board clearance and camera sightlines.

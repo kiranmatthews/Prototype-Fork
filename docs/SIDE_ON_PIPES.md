@@ -213,13 +213,17 @@ back toward the camera to reach the net. The landing is over the far left of the
 | Jump toward a climbing face | Catch a reachable rung in flight. The outside glove can save a short jump. Hold Down to pass through the catch window. |
 | Left / Right on rigging | Traverse the rope grid. Combine with Up or Down to move diagonally. |
 | Spin | Wind up, strike nearby targets, then take the holds again. |
+| Jump with Up on foot | Push off, reach high and catch the same frame on the way down. Keep holding Up to climb. Steer away during the jump to leave the ladder. |
 | Hold Jump, aim and release | Load against the rungs, then leap. A held Jump from the approach must come up before charging again. Add Down to push a sideways board jump away from the face. |
 
 Try each approach on foot and with the skateboard. On a mounted catch the same board
 swings onto the back. Aim a charged jump at the neighbouring ladder. The rider leads
 with a glove and keeps the board slung for a short crossing. Steer away and the board
 comes back under the shoes. On foot, a full charge into open space keeps the backflip.
-With the default keyboard controls, **Space** jumps and **F** spins.
+With the default keyboard controls, **Space** jumps and **F** spins. To see the
+different catches, approach the middle of the steel frame, then try the outside
+post on the way down. On the net, reverse diagonally or pause halfway through a
+step. The weight should stay over the planted shoe as the free hand changes sides.
 
 The two 5.6 m frames each have eight rungs spaced 0.70 m apart. The rider takes a half
 second per rung at full stick. Look for one glove and the opposite shoe holding still

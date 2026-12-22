@@ -9,7 +9,8 @@ const basis = new THREE.Matrix4(), inverse = new THREE.Matrix4();
 /** Goals are the centre of the curled fingers and the contact plane of
  * the shoe. Wrist/ankle offsets depend on the player’s actual proportions. */
 class LadderReach {
-  private readonly goal = new THREE.Vector3();
+  /** Wrist or ankle centre after measuring the contact socket. */
+  readonly goal = new THREE.Vector3();
   readonly target = new THREE.Vector3();
   readonly pole = new THREE.Vector3();
   readonly up = new THREE.Vector3();
@@ -17,8 +18,8 @@ class LadderReach {
   readonly side: number;
   readonly upper: string;
   readonly lower: string;
-  private readonly ids: string[];
-  private readonly socketName: string;
+  readonly ids: readonly string[];
+  readonly socketName: string;
 
   constructor(name: 'Left' | 'Right', readonly hand: boolean) {
     this.side = name === 'Left' ? -1 : 1;
@@ -84,6 +85,28 @@ export const reaches = [
   new LadderReach('Left', true), new LadderReach('Right', true),
   new LadderReach('Left', false), new LadderReach('Right', false),
 ];
+
+const before = new THREE.Quaternion(), bent = new THREE.Quaternion(), distal = new THREE.Quaternion();
+
+/** Ease a single solved contact into an existing jump or riding pose.
+ * Measuring rotates the wrist or ankle too, so keep all three joints. */
+export function poseLimb(limb: LadderReach, rig: PlayerAnimationRig, weight: number): void {
+  if (weight <= 0) return;
+  if (weight >= 1) {
+    if (limb.measure(rig)) limb.solve(rig);
+    return;
+  }
+  const root = rig.jointsById.get(limb.ids[0])?.node;
+  const mid = rig.jointsById.get(limb.ids[1])?.node;
+  const end = rig.jointsById.get(limb.ids[2])?.node;
+  if (!root || !mid || !end) return;
+  before.copy(root.quaternion); bent.copy(mid.quaternion); distal.copy(end.quaternion);
+  if (limb.measure(rig)) limb.solve(rig);
+  root.quaternion.slerp(before, 1 - weight);
+  mid.quaternion.slerp(bent, 1 - weight);
+  end.quaternion.slerp(distal, 1 - weight);
+  root.updateWorldMatrix(false, true);
+}
 
 /** At most one extra deformation pass for all four contacts. Keep both
  * segments editable and never scale a hand, shoe or the whole skeleton. */
