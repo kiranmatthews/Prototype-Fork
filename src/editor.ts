@@ -26,6 +26,7 @@ import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
+import { LEAPER } from "./enemies/leaper";
 import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
@@ -39,6 +40,8 @@ import {
   starterCustomLevel,
   migrateCustomLevel,
   normalizeCustomLevelData,
+  CARRIED_KINDS,
+  type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
   PreparedUserLevelChange,
@@ -9458,22 +9461,44 @@ export class Editor {
         this.renderProps();
       });
       this.propsEl.appendChild(sel);
+      const fish = c.foe === "leaper";
       const stationary = c.foe === "sentry" || c.foe === "spinner";
       const alongZ =
         (((c.yaw ?? 0) % 180) + 180) % 180 >= 45 &&
         (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
       if (!stationary) {
         num(
-          alongZ ? "patrol ±z" : "patrol ±x",
+          fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? 5,
           (v) => (c.range = Math.max(0, v)),
         );
-        num(
+        if (!fish) num(
           "speed",
           () => c.speed ?? 3,
           (v) => (c.speed = Math.max(0.5, v)),
         );
       }
+      if (fish) num("leap height", () => c.amp ?? LEAPER.depth, (v) => (c.amp = Math.max(1, v)));
+      if (c.foe === "carrier") {
+        const box = document.createElement("select");
+        box.className = "ed-select";
+        for (const kind of CARRIED_KINDS) {
+          const o = document.createElement("option");
+          o.value = kind;
+          o.textContent = `carries: ${kind}`;
+          o.selected = (c.carry ?? "wood") === kind;
+          box.appendChild(o);
+        }
+        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; this.commit(); });
+        this.propsEl.appendChild(box);
+      }
+      // (0 stands for "not given": the round is the kind's own, and begins with the level)
+      const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
+        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+      given("wakes within m", "wake", 1, 200);
+      given("round begun s", "phase", 0.1, 60);
+      if (["sentry", "spinner", "floater", "leaper"].includes(c.foe ?? "")) given("round s", "cycle", 0.1, 60);
+      if (!fish) boolRow("keeps its height", () => c.aloft === true, (v) => { if (v) c.aloft = true; else delete c.aloft; });
       if (!stationary) {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
