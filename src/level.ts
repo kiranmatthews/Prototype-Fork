@@ -6041,7 +6041,10 @@ export class Level {
     this.sealVertBacks(); // every pipe is placed by now, so shared ridges are known
     // Legacy native slabs add inset curbs before the whole course is known.
     // Apply the same travel test here once all zones and camera nodes exist.
-    this.rails = this.rails.filter(rail => !rail.object.userData.automaticCurb ||
+    // Terrain berm lips carry the automaticCurb tag too, but only so nobody
+    // tightrope-walks them. They are authored with their strip and run along
+    // it, so they stay grindable whichever way the strip is turned.
+    this.rails = this.rails.filter(rail => !rail.object.userData.automaticCurb || this.terrainRails.has(rail) ||
       this.edgeFollowsTravel(rail.points[0], rail.points[rail.points.length - 1]));
     this.buildSystemicSurfaceEdgeRails();
     for(const edge of this.ropeBridges.edges){this.surfaceEdgeRails.push(edge.rail);this.surfaceEdgeOwners.set(edge.rail,edge.owner);}
