@@ -1,4 +1,5 @@
-// Render the shipped models, including the original procedural moa. Run against a Vite source server.
+// Render the shipped models, including the ones built in code (moa, cargo bot, marlin). Run against a Vite source server.
+// A machine with no graphics card draws in software, in Playwright's own Chromium, when SOFTWARE_GL=1.
 import assert from 'node:assert/strict';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -6,7 +7,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.argv[2]||'http://127.0.0.1:5197/';
 const output=new URL('../public/enemies/icons/',import.meta.url);await mkdir(output,{recursive:true});
 const manifest=JSON.parse(await readFile(new URL('../public/enemies/manifest.json',import.meta.url),'utf8'));
-const browser=await chromium.launch({headless:true,channel:'chrome'}),errors=[];
+const browser=await chromium.launch({headless:true,...(process.env.SOFTWARE_GL?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{channel:'chrome'})}),errors=[];
 try{
   const page=await browser.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/__enemy-icons',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Enemy model thumbnails</title>'}));
