@@ -11,10 +11,12 @@ import { Lock } from './gorgonHair';
 import { clamp, Dice, disposeTree, follow, lerp, smooth, steady } from './gorgonKit';
 import { GorgonRig, LOCKS } from './gorgonRig';
 import { SnakeKit } from './gorgonSnake';
-import { laneOf, laneX } from './gorgonLanes';
+import { LANE_GAP, laneOf, laneX } from './gorgonLanes';
+import { steepness, stoneAt } from './gorgonSides';
 import { BARE, GorgonTrack, PLANKS, RAZED, TILE, WHOLE, type TileState } from './gorgonTrack';
 import { Props, PROPS, Tresses, type Tress } from './gorgonTress';
 import { Rail } from '../rails';
+import { TUNING } from '../tuning';
 import { gorgonVoice as voice } from './gorgonVoice';
 import { GorgonWorld } from './gorgonWorld';
 
@@ -59,6 +61,15 @@ type Mood = 'primp' | 'notice' | 'sit' | 'conduct' | 'yanked' | 'reel' | 'laugh'
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _eyes: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
 const GOLD = 0xffd36a, GREEN = 0x4fe08f;
+/** How long what a side of the trough gave him lasts him on the flat (s): it leaves him in the outer lane. */
+const EASE = .35;
+/** How hard the stone brings a board's nose round, to what its slope alone would. (Tuned with a thumb held hard over: at 1 he hung up there at
+ * half his pace; at 2 the stone turns quicker than the thumb from halfway up, and he carves it and keeps three quarters.) */
+const CARVE = 2;
+/** A man on his feet runs up it as if it were flat. It takes him down this much quicker than a board, up to a pace that goes with the slope
+ * (m/s, as if it were upright): running flat out straight at it he gets a metre up. (With a board's rolling he got to the lip and hung there.) */
+const AFOOT = 2.5, SLIP = 24;
+const OPEN: THREE.Box3[] = [];
 
 export class GorgonEncounter implements BossEncounter, Show {
   readonly plate = GORGON_PLATE;
@@ -106,6 +117,12 @@ export class GorgonEncounter implements BossEncounter, Show {
   private wheelTick = 0;
   // The rider, as of the last step.
   riderX = 0; riderY = 0; riderS = 0; pace = 0;
+  /** Where that has him among the lanes, and how high over what is under him: up a side of the trough is the outer lane still. */
+  across = 0; above = 0;
+  /** How fast the stone has him going, across the line, back down the side of the trough he is up (m/s). */
+  private roll = 0;
+  /** The walls he never sees: one each side and one behind. */
+  private readonly fence: THREE.Box3[];
   riderUp = false; riderHeld = false; private riderFresh = true; riderDown = false;
   laneNow = 1;
   /** The lock he is on the back of, and how much of it is left (m). */
@@ -147,7 +164,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.locks = LOCKS.map((_, i) => new Lock(this.kit, i));
     for (const lock of this.locks) this.root.add(lock.snake.group);
     this.sparks = new Motes(this.root); this.scraps = new Motes(this.root, true);
-    this.ring = new HitRing(this.root); this.marks = new LaneMarks(this.root);
+    this.ring = new HitRing(this.root); this.marks = new LaneMarks(this.root, (s0, s1) => this.track.sidesAlong(s0, s1));
     this.brood = new Brood(this.kit, this.root, 4, this.sparks, this.ring);
     this.tresses = new Tresses(this.kit, this.root); this.props = new Props(this.root, this.scraps);
     for (let i = 0; i < 2; i++) {
@@ -156,6 +173,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     }
     for (const lock of this.locks) lock.onCrumble = at => this.chip(at, 5);
     this.finale = new Finale(this, this.kit);
+    this.fence = level.containmentWalls.splice(0);
     level.addCollisionSurfaces([this.finale.terminus.ground], [...this.locks.map(lock => lock.rail), ...this.uppers, ...this.brood.rails, ...this.tresses.rails, ...this.finale.rails]);
     // Its checkpoints are the rounds' starts, not crates: never seen, never touched, banked by the fight.
     this.checkpoints = level.checkpoints.slice(0, 3);
@@ -222,8 +240,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.stop = stop; this.defeated = stop === 3 && this.shown.has('stone'); this.canFinish = false; this.health = this.defeated ? 0 : STOP_HEALTH[stop]; this.origin = GORGON_STOP_X[stop];
     this.dice.reset(0x7e57 + stop * 977);
     this.wagonS = this.lead = LEAD; this.wagonV = 0; this.haul = 'lead'; this.wheelTick = 0;
-    this.riderX = this.riderY = this.riderS = this.pace = 0; this.riderFresh = true; this.riderDown = false;
-    this.mount = null; this.climbLeft = 0; this.struck = false; this.orders.length = 0; this.close = 0; this.away = 9; this.rig.stick.visible = false;
+    this.riderX = this.riderY = this.riderS = this.pace = this.across = this.above = 0; this.riderFresh = true; this.riderDown = false;
+    this.roll = 0; this.mount = null; this.climbLeft = 0; this.struck = false; this.orders.length = 0; this.close = 0; this.away = 9; this.rig.stick.visible = false;
     this.hitStop = 0; this.shake = 0; this.bankDue = true; this.cut = true; this.warnings.length = 0; this.blowFor = 0; this.thrown = 0;
     this.leaves = WHOLE; this.holdTo = -1; this.held = WHOLE; this.track.plan = tile => tile * TILE < this.holdTo ? this.held : this.leaves;
     this.litFor = 0; this.blow = null; this.ride = null; this.gaze.clear(); this.tresses.clear(); this.props.clear();
@@ -275,6 +293,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (this.riderFresh) { this.riderS = s; this.riderFresh = false; }
     this.pace += (clamp((s - this.riderS) / Math.max(1e-4, dt), 0, 26) - this.pace) * follow(7, dt);
     this.riderX = p.x - this.origin; this.riderY = p.y; this.riderS = s;
+    const sides = this.track.sidesAt(s); this.across = sides ? clamp(this.riderX, -LANE_GAP - 1, LANE_GAP + 1) : this.riderX; this.above = p.y - (sides ? stoneAt(this.riderX) : 0);
     this.riderUp = rider.supported; this.riderHeld = rider.holding;
     this.laneNow = laneOf(this.riderX);
     if (this.bankDue) { rider.bank(this.stop === 0 ? null : this.checkpoints[this.stop - 1] ?? null); this.bankDue = false; }
@@ -282,6 +301,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.riderDown = false;
     // Over the side: the sea has him.
     if (p.y < -13) { rider.kill('pit'); this.fallen(); return; }
+    this.holdIn(dt, rider, s - before);
     while (this.orders.length) this.orders.shift()!(rider);
     this.meetBlow(rider); if (!rider.alive) { this.fallen(); return; }
     this.meetGaze(dt, rider); if (!rider.alive) { this.fallen(); return; }
@@ -295,6 +315,28 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (!rider.alive) this.fallen();
   }
 
+  /** Whole track is a trough, and nobody goes over the side of it. Up a side, a board has the slope only along the line it points, and a man on
+   * his feet has none of it: what the stone's steepness takes from either across the line, it takes here. */
+  private holdIn(dt: number, rider: EncounterRider, moved: number): void {
+    const sides = this.track.sidesAt(this.riderS), steep = sides && rider.supported ? steepness(this.riderX) : 0, weight = TUNING.groundGravity, pull = weight * steep * dt;
+    this.level.containmentWalls = sides ? this.fence : OPEN; if (sides) this.carryFence();
+    this.roll = !rider.supported ? 0 : rider.onBoard ? (this.roll + pull) * Math.exp(-dt / EASE) : Math.min(this.roll + AFOOT * pull, SLIP * steep);
+    if (pull && rider.onBoard && rider.speed > 1) {
+      // It brings his nose round down the line as well, and what it takes off his way for climbing it gives back as far as he is only getting on.
+      rider.turn(0, -1, CARVE * pull / Math.max(3, rider.speed));
+      rider.frame(0, weight * clamp(moved / dt / rider.speed, 0, 1) ** 2, dt);
+    }
+    if (this.roll > .02) rider.slide((this.riderX > 0 ? -1 : 1) * this.roll * dt);
+  }
+
+  /** The fence stands about the line he is on, and across it where what is left of it behind him ends. */
+  private carryFence(): void {
+    const { spine } = this.level.wallPathForBox(this.fence[0])!, dx = this.origin - (spine[1].x + spine[2].x) / 2, dz = .25 - this.track.tail - spine[1].z;
+    if (!dx && !dz) return;
+    for (const box of this.fence) box.translate(_v.set(dx, 0, dz));
+    for (const post of spine) { post.x += dx; post.z += dz; }
+  }
+
   private fallen(): void {
     if (!this.riderDown && !this.defeated) { voice.laugh(); this.setMood('laugh'); }
     this.riderDown = true; this.mount = null; this.ride = null;
@@ -306,7 +348,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   private meetBlow(rider: EncounterRider): void {
     const blow = this.blow;
     if (!blow?.live || rider.guarded || this.defeated) return;
-    if (Math.abs(this.riderX - blow.x) > 1.3 || this.riderS < blow.s0 || this.riderS > blow.s1 || this.riderY > 2.1) return;
+    if (Math.abs(this.across - blow.x) > 1.3 || this.riderS < blow.s0 || this.riderS > blow.s1 || this.above > 2.1) return;
     rider.kill('contact', _v.set(this.origin + blow.x, 1, -blow.s1));
   }
 
@@ -616,8 +658,13 @@ export class GorgonEncounter implements BossEncounter, Show {
   }
 
   private bitten(lane: number, s: number): void {
-    const x = this.origin + laneX(lane);
+    const x = this.origin + laneX(lane), side = lane - 1;
     voice.bite(); this.shake = Math.max(this.shake, .62);
+    // (what comes down on an outer lane goes up the side of it to the lip)
+    if (side && this.track.sidesAt(s)) for (const out of [5.4, 6.1, 6.7]) {
+      puffs.burst('dustLandHeavy', this.origin + side * out, stoneAt(out), -s, { strength: 1, count: 4, surface: 'stone', groundY: stoneAt(out), ambient: true });
+      this.scraps.burst(this.origin + side * out, stoneAt(out) + .2, -s, { count: 6, speed: 6, size: .2, up: 5, color: 0x9aa3ba, to: 0x565d78, life: .9 });
+    }
     puffs.burst('dustLandHeavy', x, .1, -s, { strength: 1.3, count: 9, surface: 'wood', groundY: 0, ambient: true });
     this.scraps.burst(x, .3, -s, { count: 16, speed: 7, size: .22, up: 5, color: 0x7a5668, to: 0x4a3546, life: 1 });
     this.sparks.burst(x, .3, -s, { count: 12, speed: 9, size: .14, up: 5, color: 0xffe9a0, to: 0xff7a2a, life: .5 });
@@ -802,7 +849,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   private thrown = 0;
   /** Off the table and at him: it comes down on whatever he was riding when she drew back her arm. */
   private *hurl(): Script {
-    const x = this.riderX, tress = this.ride ?? this.tresses.nearest(this.riderX, this.riderS), kind = this.thrown++ % PROPS, slot = this.thrown % 4;
+    const x = this.across, tress = this.ride ?? this.tresses.nearest(this.riderX, this.riderS), kind = this.thrown++ % PROPS, slot = this.thrown % 4;
     this.beat = 'hurl'; this.armUp = x > 1 ? 'l' : x < -1 ? 'r' : this.thrown % 2 ? 'r' : 'l'; this.setMood('hurl'); this.moodT = 0;
     const span = 1.15, draw = .4, all = span + draw, at = (): number => tress ? tress.xAt(this.riderS) : x;
     let t = 0; const warn = (): void => { t += 1 / 60; tress?.threaten(t / all); this.marks.setAt(slot, at(), Math.max(.1, tress ? tress.over(this.riderS + 6, _w).y - .12 : .3), this.riderS - 2.5, this.riderS + 24, t / all); };

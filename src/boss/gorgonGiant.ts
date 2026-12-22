@@ -105,6 +105,8 @@ export class Tail {
   t = 0;
   /** Where it lands: the lane's x, and from where to where along the line. */
   x = 0; s0 = 0; s1 = 0;
+  /** How high the sides stand where it is to cross: it hangs from the lip of one to the lip of the other. */
+  slung = 0;
   readonly whips: { s: number; v: number; live: boolean; t: number }[] = [];
   private span = 1; private lag = 0;
   private readonly from: THREE.Vector3[] = Array.from({ length: NODES }, () => new THREE.Vector3());
@@ -149,8 +151,9 @@ export class Tail {
       if (u < .56) bezier([[k * 9, -16, -2], [k * 10, 15, 3], [this.x + k * 2, 15, a - 9], [this.x, .85, a]], u / .56, out);
       else out.set(this.x, .8 - (u - .56) * .5, lerp(a, b, (u - .56) / .44));
     } else if (this.pose === 'cross') {
-      if (u < .55) bezier([[k * 9, -16, -2], [k * 13, -5, a * .45], [k * 11.5, 1.2, a - 3], [k * 7.4, .72, a]], u / .55, out);
-      else out.set(lerp(k * 7.4, -k * 6.6, (u - .55) / .45), .72 - (u - .55) * .3, a + Math.sin((u - .55) * 7) * .35);
+      const up = this.slung;
+      if (u < .55) bezier([[k * 9, -16, -2], [k * 13, -5, a * .45], [k * 11.5, 1.2 + up * 1.4, a - 3], [k * 7.4, .72 + up, a]], u / .55, out);
+      else { const x = lerp(7.4, -6.6, (u - .55) / .45); out.set(k * x, .72 - (u - .55) * .3 + up * smooth((Math.abs(x) - 3.9) / 3), a + Math.sin((u - .55) * 7) * .35); }
     } else {
       // Down off the side and round in under the line, and then away over the sea.
       const lead = .16;
