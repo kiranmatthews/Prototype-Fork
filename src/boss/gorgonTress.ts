@@ -207,7 +207,7 @@ export class Tresses {
 // When she is out of hair to throw she throws what is on the table.
 
 export const PROPS = 5;
-export interface Rolling { mesh: THREE.Group; kind: number; s: number; v: number; t: number; live: boolean; at: THREE.Vector3; was: THREE.Vector3; over: (s: number, out: THREE.Vector3) => THREE.Vector3; }
+export interface Rolling { mesh: THREE.Group; kind: number; s: number; v: number; t: number; live: boolean; past: number; side: number; at: THREE.Vector3; was: THREE.Vector3; over: (s: number, out: THREE.Vector3) => THREE.Vector3; }
 interface Thrown { mesh: THREE.Group; kind: number; from: THREE.Vector3; at: THREE.Vector3; was: THREE.Vector3; to: () => THREE.Vector3; t: number; span: number; high: number; spin: THREE.Vector3; live: boolean; onLand: (at: THREE.Vector3) => void; }
 
 export class Props {
@@ -222,7 +222,7 @@ export class Props {
       const mesh = new THREE.Group(); for (const shape of shapes) { const part = new THREE.Mesh(shape, paint); part.castShadow = true; part.visible = false; mesh.add(part); }
       mesh.visible = false; this.root.add(mesh); return mesh;
     };
-    for (let i = 0; i < 3; i++) this.rolls.push({ mesh: thing(), kind: 0, s: 0, v: 0, t: 0, live: false, at: new THREE.Vector3(), was: new THREE.Vector3(), over: (_s, out) => out });
+    for (let i = 0; i < 3; i++) this.rolls.push({ mesh: thing(), kind: 0, s: 0, v: 0, t: 0, live: false, past: 0, side: 1, at: new THREE.Vector3(), was: new THREE.Vector3(), over: (_s, out) => out });
     for (let i = 0; i < 4; i++) {
       const mesh = thing();
       this.all.push({ mesh, kind: 0, from: new THREE.Vector3(), at: new THREE.Vector3(), was: new THREE.Vector3(), to: () => _a, t: 0, span: 1, high: 4, spin: new THREE.Vector3(), live: false, onLand: () => {} });
@@ -238,16 +238,21 @@ export class Props {
   /** Let one roll down a line of hers: `v` along it, toward him; `over` says where the top of it is at `s`. */
   roll(kind: number, s: number, v: number, over: (s: number, out: THREE.Vector3) => THREE.Vector3): void {
     const one = this.rolls.find(thing => !thing.live); if (!one) return;
-    Object.assign(one, { kind, s, v, over, live: true, t: 0 }); one.mesh.children.forEach((part, i) => { part.visible = i === kind; }); one.mesh.visible = true;
+    Object.assign(one, { kind, s, v, over, live: true, t: 0, past: 0, side: -one.side }); one.mesh.children.forEach((part, i) => { part.visible = i === kind; }); one.mesh.visible = true;
     this.place(one); one.was.copy(one.at);
   }
-  private place(one: Rolling): void { one.over(one.s, one.at); one.at.y += .82 + Math.abs(Math.sin(one.t * 7)) * .22; }
+  private place(one: Rolling): void {
+    one.over(one.s, one.at); one.at.y += .82 + Math.abs(Math.sin(one.t * 7)) * .22;
+    // (what he has cleared bounces off her hair and into the sea, out of the lens's way)
+    if (one.past > 0) { one.at.x += one.side * one.past * 11; one.at.y += one.past * (5 - one.past * 13); }
+  }
   /** `carried` is how far the train has come this step: what has just left her hand goes with it. */
   step(dt: number, carried: number, riderS = -1e9): void {
     for (const one of this.rolls) {
       if (!one.live) continue;
-      one.t += dt; one.s -= one.v * dt; one.was.copy(one.at); this.place(one);
-      if (one.s < riderS - 9) { one.live = false; one.mesh.visible = false; }
+      one.t += dt; one.s -= one.v * dt; if (one.past > 0 || one.s < riderS - .9) one.past += dt;
+      one.was.copy(one.at); this.place(one);
+      if (one.past > 1.1) { one.live = false; one.mesh.visible = false; }
     }
     for (const one of this.all) {
       if (!one.live) continue;
