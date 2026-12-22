@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Rail } from '../rails';
 import { clamp, follow, lerp, smooth, steady } from './gorgonKit';
 import { LOCKS, type GorgonRig } from './gorgonRig';
-import { redden, Snake, type SnakeKit } from './gorgonSnake';
+import { humpOf, Snake, type SnakeKit } from './gorgonSnake';
 import { laneX } from './gorgonLanes';
 
 // A LOCK OF HER HAIR: a great snake with its root in her scalp. At rest it curls and watches. Roused, it
@@ -248,7 +248,7 @@ export class Lock {
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt;
       if (whip.s < this.headS + 1.4) { this.whips.splice(i, 1); this.snake.flash = .25; continue; }
-      humps.push({ s: whip.s, height: whip.height * clamp((-this.root.z - whip.s) / 2.5, 0, 1), width: 1.25, heat: redden(whip, riderS, dt) });
+      humps.push(humpOf(whip, whip.height * clamp((-this.root.z - whip.s) / 2.5, 0, 1), 1.25, riderS, dt));
     }
   }
 

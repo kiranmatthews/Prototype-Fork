@@ -4,7 +4,7 @@ import { clamp, follow, glowTexture, Kit, lerp, smooth, steady, Dice } from './g
 import { LookingGlass } from './gorgonGlass';
 import { LANE_GAP } from './gorgonLanes';
 import type { GorgonRig } from './gorgonRig';
-import { livingMaterial, redden, Snake, type SnakeKit } from './gorgonSnake';
+import { humpOf, livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
 
 // WHAT SHE WAS BEFORE THE STAGE: the same woman eleven times the size, out of the sea behind him, a serpent from
 // the waist down. He never sees her straight, only in her own mirror, until the one moment she sees herself. Her
@@ -190,7 +190,7 @@ export class Tail {
     const { humps } = this.snake; humps.length = 0;
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt; whip.t += dt; if (whip.s < this.s0 + 2) { this.whips.splice(i, 1); continue; }
-      humps.push({ s: whip.s, height: .95 * smooth(whip.t / .22), width: 1.6, heat: redden(whip, riderS, dt) });
+      humps.push(humpOf(whip, .95 * smooth(whip.t / .22), 1.6, riderS, dt));
     }
   }
 

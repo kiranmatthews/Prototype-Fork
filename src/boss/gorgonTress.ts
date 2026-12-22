@@ -4,7 +4,7 @@ import { clamp, Dice, disposeTree, follow, Kit, lerp, smooth, steady } from './g
 import type { Motes } from './gorgonFx';
 import type { Whip } from './gorgonHair';
 import type { GorgonRig } from './gorgonRig';
-import { crestHeight, redden, Snake, type SnakeKit } from './gorgonSnake';
+import { crestHeight, humpOf, Snake, type SnakeKit } from './gorgonSnake';
 import { gorgonVoice as voice } from './gorgonVoice';
 
 // HER HAIR, LET DOWN. The last three locks have their teeth in the end of the line, and when she runs they pay
@@ -170,7 +170,7 @@ export class Tress {
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt;
       if (whip.s < this.near + 1) { this.whips.splice(i, 1); continue; }
-      humps.push({ s: whip.s, height: whip.height * clamp((-this.root.z - whip.s) / 3, 0, 1), width: 1.25, heat: redden(whip, riderS, dt) });
+      humps.push(humpOf(whip, whip.height * clamp((-this.root.z - whip.s) / 3, 0, 1), 1.25, riderS, dt));
     }
   }
 

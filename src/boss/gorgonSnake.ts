@@ -38,7 +38,7 @@ export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = n
         float stoneL = dot(diffuseColor.rgb, vec3(.3, .55, .15));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .63, .70) * (.62 + stoneL * .9), stoneK);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);
-        // (a ripple is red with a light of its own, whatever falls on it: its gold gives way to it, and its core is hottest)
+        // (a ripple is red with a light of its own, whatever falls on it: its gold gives way to it, its scales show in it, its core is hottest)
         float ripple = vHeat * (1.0 - stoneK), rippleLit = ripple;
         #ifdef USE_MAP
           rippleLit *= 0.35 + 0.75 * sampledDiffuseColor.g;
@@ -98,11 +98,13 @@ export interface SnakeOptions {
   name: string;
 }
 
-/** A ripple in a body that lies along the line: where on the line, how high and how wide (m), and how red, 0..1. */
-export interface Hump { s: number; height: number; width: number; heat: number; }
-/** How red one is: all of it within a tenth of a second of leaving her, and out as fast once it has thrown him or gone by. */
-export const redden = (whip: { s: number; live: boolean; heat: number }, riderS: number, dt: number): number =>
+/** A ripple in a body that lies along the line: where on the line it is and was a step ago, how high and how wide (m), and how red, 0..1. */
+export interface Hump { s: number; was: number; height: number; width: number; heat: number; }
+/** What runs down it, as the body shows it: all red within a tenth of a second of leaving her, and out as fast once it has thrown him or gone by. */
+export function humpOf(whip: { s: number; v: number; live: boolean; heat: number }, height: number, width: number, riderS: number, dt: number): Hump {
   whip.heat += ((whip.live && whip.s > riderS - .7 ? 1 : 0) - whip.heat) * follow(26, dt);
+  return { s: whip.s, was: whip.s + whip.v * dt, height, width, heat: whip.heat };
+}
 /** The red reaches this much further along the body than the ripple itself: what he sees of it is its near slope. */
 const RED_REACH = 1.8;
 
@@ -329,7 +331,7 @@ export class Snake {
   present(alpha: number, glowPulse = 1): void {
     this.group.visible = this.shown;
     if (!this.shown) return;
-    const n = this.count, points = this.drawn;
+    const n = this.count, points = this.drawn; this.alpha = alpha;
     for (let i = 0; i < n; i++) points[i].lerpVectors(this.prev[i], this.nodes[i], alpha);
     const cols = SNAKE_SIDES + 1, base = this.travelBase;
     let travel = 0;
@@ -391,24 +393,27 @@ export class Snake {
     this.eyes.material = headStone || this.drain > .95 ? this.kit.stoneEye : this.kit.eyeMaterial;
   }
 
+  /** How far between the last two steps it was last drawn. */
+  private alpha = 1;
   /** What runs down it, added to a point of it and to the way it goes there; how red it is there, 0..1. It is measured along the
-   * line, as what it does to a rider is: the nodes of a body are nowhere evenly spread, and by them it was drawn up to 1.7 m from there. */
+   * line, as what it does to a rider is: the nodes of a body are nowhere evenly spread, and told off by them it would be drawn up
+   * to 1.7 m from where it strikes. */
   private ripple(at: THREE.Vector3, along: THREE.Vector3): number {
     const s = -at.z; let red = 0;
-    for (const { s: top, height, width, heat } of this.humps) {
-      const d = (s - top) / width, lift = height * Math.exp(-d * d);
-      at.y += lift; along.y += 2 * d * lift / width * along.z; red = Math.max(red, heat * Math.exp(-((d / RED_REACH) ** 2)));
+    for (const hump of this.humps) {
+      const d = (s - lerp(hump.was, hump.s, this.alpha)) / hump.width, lift = hump.height * Math.exp(-d * d);
+      at.y += lift; along.y += 2 * d * lift / hump.width * along.z; red = Math.max(red, hump.heat * Math.exp(-((d / RED_REACH) ** 2)));
     }
     if (this.humps.length) along.normalize();
     return red;
   }
 
-  /** The top of its back at a place on the line, ripples and all, as it was last drawn. */
-  crown(s: number, out: THREE.Vector3): THREE.Vector3 {
-    const { drawn } = this, last = this.count - 1; let i = 0;
-    while (i < last - 1 && (drawn[i].z + s) * (drawn[i + 1].z + s) > 0) i++;
-    const u = (i + clamp((drawn[i].z + s) / (drawn[i].z - drawn[i + 1].z || 1), 0, 1)) / last;
-    this.spline(drawn, u, out, _t); this.ripple(out, _t); out.y += this.radiusAt(u) * .5; return out;
+  /** Just under the top of a ripple in it, as it was last drawn. */
+  crown(hump: Hump, out: THREE.Vector3): THREE.Vector3 {
+    const { drawn } = this, last = this.count - 1, z = -lerp(hump.was, hump.s, this.alpha); let i = 0;
+    while (i < last - 1 && (drawn[i].z - z) * (drawn[i + 1].z - z) > 0) i++;
+    const u = (i + clamp((drawn[i].z - z) / (drawn[i].z - drawn[i + 1].z || 1), 0, 1)) / last;
+    this.spline(drawn, u, out, _t); out.z = z; this.ripple(out, _t); out.y += this.radiusAt(u) * .5; return out;
   }
 
   /** Catmull-Rom through the nodes: the point and the way it runs at u. */

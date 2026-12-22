@@ -161,8 +161,8 @@ export class HitRing {
   clear(): void { this.age = 1; }
 }
 
-/** How much of that light is left, so far ahead of him (m). It goes out as what it is about gets to him: his own back hides it by
- * then, and from there on it would be a curtain between him and the lens. */
+/** How much of the red round a thing is left, so far ahead of him (m). It goes out as the thing gets to him: his own back hides it
+ * by then, and from there on it would be a curtain between him and the lens. */
 export const glowAhead = (metres: number): number => smooth((metres - .5) / 3);
 const GLOWS = 8;
 /** Red round what is to be hopped, and round nothing else: a soft light in the air about it, face on to the lens. It holds
@@ -196,7 +196,7 @@ export class RippleGlow {
 
   /** One for each ripple in a snake that has been presented: all of it on this side of the ripple, and never on this side of him. */
   take(snake: Snake, size: number, riderS: number): void {
-    if (snake.shown) for (const hump of snake.humps) { const ahead = hump.s - riderS; this.at(snake.crown(hump.s, _p), size, hump.heat * glowAhead(ahead), clamp(ahead - 1, 0, size * 1.6)); }
+    if (snake.shown) for (const hump of snake.humps) { const ahead = hump.s - riderS; this.at(snake.crown(hump, _p), size, hump.heat * glowAhead(ahead), clamp(ahead - 1, 0, size * 1.6)); }
   }
 
   /** What was asked for since the last time, and nothing else. (All of them are drawn, the idle ones at no size: none is ever drawn for the first time in mid-fight.) */
