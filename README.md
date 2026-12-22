@@ -7,6 +7,7 @@ This is the Codex/sol fork of
 - [All labs, tuning panels & tools](https://kiranmatthews.github.io/Prototype-Fork/labs/)
 - [Original level-authoring experiment (archived)](docs/CODEX_LEVEL_EXPERIMENT.md)
 - [Iteration log](docs/LEVEL_ITERATIONS.md)
+- [Unreal handover for ladders, rigging and vert](docs/UNREAL_LADDER_HANDOVER.md) includes 14 reproducible climbs, contact measurements and two flat landings.
 - [Skater motion and interaction reference](docs/SKATER_MOTION.md) lists playable examples, contact rules and the source for each transition.
 - [Gameplay design bible](docs/GAMEPLAY_DESIGN_BIBLE.md) covers level-authoring decisions, component measurements and playable recipes. Agents consult its gap-design guidance only for an explicit request to create a new section or level from scratch. [Evidence and footnotes](docs/GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md)
 - [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.

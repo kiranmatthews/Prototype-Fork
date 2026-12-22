@@ -91,6 +91,8 @@ Use the event that started each action as time zero. Sample in seconds, then int
 
 ### Climbing contacts for the port
 
+Use the [Unreal handover](UNREAL_LADDER_HANDOVER.md) for scene units, input playback and ownership of the board and contacts. The [reference data](UNREAL_LADDER_REFERENCE.json) gives inputs and expected positions on three consecutive ticks around each of 14 events.
+
 - [Approach](../src/animation/ladderApproach.ts) looks ahead about twelve ticks in the forward view and fifteen in the side view on foot. Sample the same gravity, regrab timer and rung positions as the controller. When the rider turns away, carry the displayed shoulder and wrist angles into the jump or landing.
 - On a [save](../src/animation/ladderCatch.ts), let the far shoulder and hips swing past the first glove. Check for a floor under the shoes before extending the legs. Feed climbing input back in from 0.23 to 0.44 s on a save and from 0.075 to 0.22 s on an ordinary catch.
 - Drive the [climb](../src/animation/ladderClimb.ts) from the loaded leg. On [rigging](../src/animation/ladderRigging.ts), choose a side of the next vertical rope before planting the shoe. A diagonal change of direction must leave the supporting pair on the moving grid.
