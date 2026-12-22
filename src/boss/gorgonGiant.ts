@@ -254,17 +254,18 @@ export class Beam {
   readonly mesh: THREE.Mesh; private readonly material: THREE.ShaderMaterial;
   heat = 0;
   constructor(parent: THREE.Object3D) {
-    this.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { uHeat: { value: 0 }, uTime: { value: 0 } },
+    this.material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, uniforms: { uHeat: { value: 0 }, uTime: { value: 0 }, uFade: { value: .3 } },
       vertexShader: 'varying vec3 vAt; void main(){ vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec3 vAt; uniform float uHeat, uTime;
+      fragmentShader: `varying vec3 vAt; uniform float uHeat, uTime, uFade;
         void main(){ float up = clamp(vAt.y, 0.0, 1.0), run = 0.75 + 0.25 * sin(vAt.z * 60.0 + uTime * 70.0) * sin(vAt.z * 23.0 + uTime * 41.0);
-          float body = pow(1.0 - up, 1.7) * run + exp(-up * 14.0) * 1.2;
+          // (it has no beginning on this side of the lens: it thins away over its last few metres)
+          float body = (pow(1.0 - up, 1.7) * run + exp(-up * 14.0) * 1.2) * smoothstep(0.0, uFade, 0.5 - vAt.z);
           gl_FragColor = vec4(mix(vec3(1.0, 0.25, 0.55), vec3(1.0, 0.95, 0.97), pow(1.0 - up, 3.0)) * body * uHeat * 0.62, 1.0); }` });
     this.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1, 1, 1, 1).translate(0, .5, 0), this.material); this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 7; this.mesh.name = 'Her look'; parent.add(this.mesh);
   }
   present(x: number, s0: number, s1: number, clock: number): void {
     this.mesh.visible = this.heat > .01; if (!this.mesh.visible) return;
-    this.mesh.position.set(x, .05, -(s0 + s1) / 2); this.mesh.scale.set(LANE_GAP * .86, 6.5, Math.max(1, s1 - s0)); this.material.uniforms.uHeat.value = this.heat; this.material.uniforms.uTime.value = clock;
+    this.mesh.position.set(x, .05, -(s0 + s1) / 2); this.mesh.scale.set(LANE_GAP * .86, 6.5, Math.max(1, s1 - s0)); this.material.uniforms.uFade.value = Math.min(1, 9 / Math.max(1, s1 - s0)); this.material.uniforms.uHeat.value = this.heat; this.material.uniforms.uTime.value = clock;
   }
 }
 

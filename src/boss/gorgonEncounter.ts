@@ -8,7 +8,7 @@ import { Finale, type Show } from './gorgonFinale';
 import { HitRing, LaneMarks, Motes } from './gorgonFx';
 import { Gaze } from './gorgonGaze';
 import { Lock } from './gorgonHair';
-import { clamp, Dice, follow, lerp, smooth } from './gorgonKit';
+import { clamp, Dice, disposeTree, follow, lerp, smooth } from './gorgonKit';
 import { GorgonRig, LOCKS } from './gorgonRig';
 import { SnakeKit } from './gorgonSnake';
 import { laneOf, laneX } from './gorgonLanes';
@@ -240,9 +240,11 @@ export class GorgonEncounter implements BossEncounter, Show {
   }
 
   dispose(): void {
+    // (put back together first, wherever the fight had got to with her: each part frees what hangs on it)
+    this.finale.clear();
     this.track.dispose(); this.world.dispose(); this.rig.dispose(); this.brood.dispose(); this.gaze.dispose(); this.tresses.dispose(); this.props.dispose();
     for (const lock of this.locks) lock.dispose();
-    this.finale.dispose(); this.kit.dispose(); this.root.removeFromParent();
+    this.finale.dispose(); this.kit.dispose(); this.root.removeFromParent(); disposeTree(this.root);
   }
 
   get diagnostics(): Record<string, unknown> {

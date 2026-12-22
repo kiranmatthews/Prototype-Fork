@@ -9541,8 +9541,6 @@ export class Player {
     this.launchVy = this.vVel;
   }
 
-  /** Off the rail he is grinding and into the air at this upward speed, going on along it at `forward` m/s: the
-   * ordinary grind exit, so every trick and catch of a rail air is his. A rider not on a rail is launched. */
   /** From the rail he is grinding straight on to one that lies along it (an encounter's living rails lie on the line):
    * the same grind goes on, and the rise to the new rail is eased as a catch's is. */
   private carryGrindOnto(rail: Rail): boolean {
@@ -9559,6 +9557,8 @@ export class Player {
     return true;
   }
 
+  /** Off the rail he is grinding and into the air at this upward speed, going on along it at `forward` m/s: the
+   * ordinary grind exit, so every trick and catch of a rail air is his. A rider not on a rail is launched. */
   private throwOffRail(up: number, forward: number): void {
     if (this.isBailing || this.state === 'dead' || this.state === 'gameover' || this.state === 'finished') return;
     if (this.state === 'grind') this.exitGrind(up, this.runLevel ?? undefined);
