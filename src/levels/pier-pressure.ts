@@ -40,7 +40,7 @@ const G = 0.96; // authored crate grid (crates are enlarged x1.2 at build time)
 export const SEA = -9; // the water
 const POOL = 6.5; // a fall is over this far under the decks it falls between
 
-const GR = { deck: 1, pipes: 2, crates: 3, movers: 4, camera: 5, finish: 6, climb: 7 } as const;
+const GR = { deck: 1, pipes: 2, crates: 3, movers: 4, camera: 5, finish: 6, climb: 7, foes: 8 } as const;
 // The colours the parts have before the park is there to paint them (and in a tool that never loads one).
 const CREAM = '#F4E9C2', CORAL = '#FB6B58', BLUE = '#4F6BE0', LILAC = '#C288F7', MINT = '#CAE5D7', PALE = '#DCCBF5';
 
@@ -54,7 +54,12 @@ let palette = THE_FRONT;
 const worn = (color: string): string => color === MINT ? palette.other : color === PALE ? palette.low : palette.deck;
 
 const components: CustomComponent[] = [];
-const add = (c: CustomComponent): void => { components.push(c); };
+/** Which phrase each component belongs to, by its place in the data: what the route bot and the tests count boxes and enemies by. */
+export const OWNERS: string[] = [];
+let owner = '';
+/** Everything from here on belongs to that phrase. */
+const part = (id: string): void => { owner = id; };
+const add = (c: CustomComponent): void => { components.push(c); OWNERS.push(owner); };
 
 // --------------------------------------------------------------- SCENERY --
 // Only looked at. What holds a thing up says what it is: a trestle carries what is ridden (every deck brings its own), a
@@ -109,6 +114,27 @@ const crate = (x: number, y: number, kind: NonNullable<CustomComponent['kind']>,
   add({ t: 'crate', p: [r(x), r(y), LINE], kind, grp: GR.crates, nm, ...extra });
 /** Boxes a rider goes straight through: two on the deck, one on top. They are the drum of the front: one hit a beat or two after a landing. */
 const drum = (x: number, y: number, nm: string): void => { crate(x - G / 2, y, 'wood', nm); crate(x + G / 2, y, 'wood', nm); crate(x, y + G, 'wood', nm); };
+type Box = NonNullable<CustomComponent['kind']>;
+/** A box as it stands in the game. Boxes are put on the grid G and grow to this size about the middle of the lot that touches. */
+const BOX = 1.152;
+/** A line of boxes lid to lid along the line, its first side flush with x0: what grinds goes along the edges of its lids. Tells where it ends. */
+const row = (x0: number, y: number, kinds: readonly Box[], nm: string, extra: Partial<CustomComponent> = {}): number => {
+  const middle = x0 + kinds.length * BOX / 2; kinds.forEach((kind, i) => crate(middle + (i - (kinds.length - 1) / 2) * G, y, kind, nm, extra)); return r(x0 + kinds.length * BOX); };
+/** Boxes one on top of the other, the first on y. */
+const stack = (x: number, y: number, kinds: readonly Box[], nm: string, extra: Partial<CustomComponent> = {}): void => kinds.forEach((kind, i) => crate(x, y + i * G, kind, nm, extra));
+/** A '!' and the outlines it fills in share a group of their own (`{ grp }`, the outlines `outline: true` besides). They are the
+ * only groups of this level that mean anything in play. */
+const switches: CustomGroup[] = [];
+const switchFor = (nm: string): number => { const id = 20 + switches.length; switches.push({ id, nm: `Switch: ${nm}` }); return id; };
+
+/** An enemy on the line, its feet at y, or what it hovers over. It goes to and fro along the line; `yaw: 90` turns it across. */
+const foe = (kind: NonNullable<CustomComponent['foe']>, x: number, y: number, nm: string, extra: Partial<CustomComponent> = {}): void =>
+  add({ t: 'enemy', foe: kind, p: [r(x), r(y), LINE], grp: GR.foes, nm, ...extra });
+/** A patrol in time: `beats` from one turn to the next at that speed. */
+const legs = (beats: number, speed: number): { speed: number; range: number } => ({ speed, range: r(speed * (2 * beats * 28 - 1) / 240) });
+/** A marlin that leaps through the gap at x every four beats, its middle `over` metres above `top` when it is highest, from one end of `wide` metres to the other. */
+const marlin = (x: number, top: number, over: number, wide: number, nm: string, extra: Partial<CustomComponent> = {}): void =>
+  foe('leaper', x, top + over, nm, { amp: r(top + over - SEA), range: r(wide / 2), ...extra });
 /** How hard a net throws (m/s up). */
 const NET = 23;
 let checkpoints = 0;
@@ -151,6 +177,7 @@ const phrase = (id: string, name: string, x: number, y: number, marks: Record<st
 // 1 · COUNT-IN. Four pads, a hop every two beats. The first two gaps are shallow.
 const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
 {
+  part('count');
   deck(-22, 6, 0, 'Start: the head of the pier');
   add({ t: 'clock', p: [-17, 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
   const at = phrase('count', 'Count-in', -12, 0, { hop: HOP, first: 6 });
@@ -171,6 +198,7 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
 // 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
 const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
 {
+  part('refrain');
   deck(A2.x, A2.x + 7.05, A2.top, 'Refrain: the first pipe deck');
   const one = pipe('Refrain: the first pipe', A2.x + 11, A2.top, 2, [3.5, 3.5], [4, 4]);
   phrase('refrain', 'The refrain', A2.x + 1.5, A2.top, { lip: one.west, out: one.east });
@@ -180,6 +208,7 @@ const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
 const RUN = 6;
 // 3 · THREE IN A ROW. Two shared ridges: a wall every four beats.
 {
+  part('triple');
   const top = A2.top, x = A2.x;
   deck(x - .05, x + RUN + .05, top, 'Three in a row: the approach');
   checkpoint(x + 3.2, top, 'before three pipes in a row');
@@ -192,6 +221,7 @@ const RUN = 6;
 }
 // 4 · PIPE, NET, PIPE.
 {
+  part('net');
   const top = A2.top, x = A2.x;
   deck(x - .05, x + RUN + .05, top, 'Net: the approach');
   drum(x + 3.2, top, 'Net: boxes on the riding line');
@@ -211,6 +241,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
 };
 // 5 · PIPE, LADDER, PIPE. The net's place is taken by a rope ladder. The board stays under him on it.
 {
+  part('ladder');
   const top = A2.top, x = A2.x;
   deck(x - .05, x + RUN + .05, top, 'Ladder: the approach');
   checkpoint(x + 3.2, top, 'before the rope ladder');
@@ -223,6 +254,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
 }
 // 6 · PIPE, RAIL, PIPE. The way over is a rail above a low deck. Miss it and he tumbles on the deck, no worse.
 {
+  part('grind');
   const top = A2.top, x = A2.x, low = r(top - 2.7);
   deck(x - .05, x + RUN + .05, top, 'Rail: the approach');
   checkpoint(x + 3.2, top, 'before the rail');
@@ -236,6 +268,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
 }
 // 7 · THE LONG CHAIN. Net, ladder, net: four links between two pipes, each higher than the last.
 {
+  part('chain');
   const top = A2.top, x = A2.x;
   deck(x - .05, x + RUN + .05, top, 'Long chain: the approach');
   drum(x + 3.2, top, 'Long chain: boxes on the riding line');
@@ -254,6 +287,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
 // lens only comes in behind him while the rail has hold of him.
 const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
 {
+  part('bend');
   const top = A2.top, x = A2.x;
   deck(x - .05, x + RUN + .05, top, 'Bend: the approach');
   checkpoint(x + 3.2, top, 'before the bend');
@@ -271,6 +305,7 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
 const FRONT_END = r(BEND.x - BEND.radius);
 // What lies off the front, out on the water: rafts, buoys, an island or two, the lifeguards' hut.
 {
+  part('');
   const raft = (x: number, z: number, wide: number, yaw: number): void => {
     beam('cream|planks', x, SEA + .35, z, wide, .7, 5); prop('umbrella', x - wide * .2, SEA + .7, z, yaw); prop('beach_chair', x + wide * .2, SEA + .7, z + .4, yaw + 150); };
   const buoy = (x: number, z: number, paint: string): void => { column(paint, x, SEA - .5, z, 1.05, 1.3, .8); column('cream', x, SEA + .8, z, .8, .9, .3); column(paint, x, SEA + 1.7, z, .3, .7, .24); };
@@ -290,6 +325,13 @@ const FRONT_END = r(BEND.x - BEND.radius);
 palette = THE_PIER;
 /** A place on the pier: `s` metres past the bend, `dx` to the right of its middle. */
 const on = (s: number, dx: number, y: number): [number, number, number] => [r(BEND.x + dx), r(y), r(BEND.z - s)];
+/** The same helpers for the pier: a box, a line of boxes along it from s0 on, and an enemy, which goes to and fro ACROSS it unless it is turned. */
+const crateOn = (s: number, dx: number, y: number, kind: Box, nm: string, extra: Partial<CustomComponent> = {}): void =>
+  add({ t: 'crate', p: on(s, dx, y), kind, grp: GR.crates, nm, ...extra });
+const rowOn = (s0: number, dx: number, y: number, kinds: readonly Box[], nm: string, extra: Partial<CustomComponent> = {}): number => {
+  const middle = s0 + kinds.length * BOX / 2; kinds.forEach((kind, i) => crateOn(middle + (i - (kinds.length - 1) / 2) * G, dx, y, kind, nm, extra)); return r(s0 + kinds.length * BOX); };
+const foeOn = (kind: NonNullable<CustomComponent['foe']>, s: number, dx: number, y: number, nm: string, extra: Partial<CustomComponent> = {}): void =>
+  add({ t: 'enemy', foe: kind, p: on(s, dx, y), grp: GR.foes, nm, ...extra });
 /** A deck of the pier from s0 to s1. */
 const pier = (s0: number, s1: number, top: number, nm: string, width = 9, color = CREAM, dx = 0): void =>
   add({ t: 'platform', p: on((s0 + s1) / 2, dx, top - .5), s: [width, 1, r(s1 - s0)], tex: 'pavement', color, paint: worn(color), grp: GR.deck, nm });
@@ -331,6 +373,7 @@ let S = 0; // how far along it the building has come
 // 9 · SLALOM. Four rails change sides over a low deck: one beat on a rail, one beat in the air. Miss one and the
 // low deck is the way on.
 {
+  part('slalom');
   pier(-1, 23, PY, 'Slalom: where the bend lets go');
   checkpointAt(on(8.4, 0, PY), 'off the bend');
   const first = 23.5, beat = 15, sides = [-1.6, 1.6, -1.6, 0], n = sides.length; // the last one lines him up for the pipe and the ropes
@@ -348,6 +391,7 @@ let S = 0; // how far along it the building has come
 }
 // 10 · THROWN AT A ROPE. The low deck runs into a pipe; the pipe throws him at two ropes. They take his board.
 {
+  part('swings');
   const lip = S + 3.95, low = PY - 1.4;
   const a = lanePipe('Ropes: the pipe before', lip, low, 3, [4.5, 5], [4, 0], CREAM);
   // The first rope is dead ahead: he comes out of the pipe on his board, and steering would only spin it. The second is off
@@ -372,6 +416,7 @@ let S = 0; // how far along it the building has come
 }
 // 11 · ZIG-ZAG. Four nets, left and right, each a step and a half up. A bounce every two and a half beats.
 {
+  part('zigzag');
   pier(S, S + 9, PY, 'Zig-zag: the deck before');
   checkpointAt(on(S + 3.2, 0, PY), 'before the nets');
   const edge = S + 9, step = 8.4, up = 1.5, side = 2.2;
@@ -389,6 +434,7 @@ let S = 0; // how far along it the building has come
 // every ball has just gone when he gets there. Whoever comes straight from the nets comes as the first one leaves.
 // (Their chains hang beside the lane: none of them ever crosses the lens.)
 {
+  part('wave');
   const n = 4, edge = S + 13, side = 3.2, pivot = 7.4, len = 6.2;
   pier(S, edge, PY, 'Wave: the deck before');
   checkpointAt(on(S + 5, 0, PY), 'before the wave');
@@ -408,6 +454,7 @@ let S = 0; // how far along it the building has come
 const WALL = { s: 0, foot: 0, top: 0 };
 // 13 · THE WALL. Up a harbour wall by leaping from ladder to ladder, left, right, left, right, left. A leap every two beats.
 {
+  part('wall');
   const n = 5, side = 2, rise = 2.3, len = 3.6, top = PY + .4 + n * rise, thick = 8;
   const quay = (dx: number, wide: number, high: number, back: number, nm: string): void =>
     add({ t: 'platform', p: on(S + (thick + back) / 2, dx, (high + BED) / 2), s: [wide, r(high - BED), r(thick - back)], tex: 'pavement', color: MINT, paint: 'planks|brick', grp: GR.deck, nm });
@@ -432,6 +479,7 @@ const WALL = { s: 0, foot: 0, top: 0 };
 // 14 · THE REFRAIN AGAIN, from behind: pipe, net, pipe, and a rail that turns back out to the right.
 const TURN = { radius: 14, run: 8, end: 15, x: 0, y: 0, z: 0 };
 {
+  part('turn');
   checkpointAt(on(S - 1.8, 0, PY), 'over the wall');
   pier(S - .05, S + 2.05, PY, 'Turn: the approach');
   const a = lanePipe('Turn: the pipe before', S + 6, PY, 2, [3.5, 3.5], [4, 0]);
@@ -485,6 +533,7 @@ const SKIP = 4; // ladders this far apart are leapt between in a beat and a half
 // still ladders carry on from its far edge.
 const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
 {
+  part('cargo');
   const pad = X + 21, ring = pad + 8, lip = ring + 26, wide = 4.2;
   terrace(X, lip + 24, Y, 'Into the net: the long deck');
   checkpoint(X + 12, Y, 'at the foot of the climb');
@@ -503,6 +552,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
 }
 // 16 · ROPE, NET, ROPE. Slow: climb while it swings, let go at the end of the swing. Each comes to meet the last.
 {
+  part('ropes');
   terrace(X, X + 11, Y, 'Ropes: the terrace below');
   checkpoint(X + 3, Y, 'before the ropes');
   const edge = X + 11, one = edge + 4.4, wide = 4.2, mid = one + 9, two = mid + 8.8;
@@ -518,6 +568,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
 }
 // 17 · UPHILL. The refrain climbs: out over a wall higher than the one he came in by, onto a ladder, into the next pipe, onto another.
 {
+  part('uphill');
   terrace(X, X + 8.05, Y, 'Uphill: the terrace below');
   checkpoint(X + 3, Y, 'before the pipes that climb');
   const a = pipe('Uphill: the first pipe', X + 12, Y, 2, [3.5, 5], [4, 0], CREAM);
@@ -537,6 +588,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
 // ball. They swing in and out of the picture, and he reaches them just under the pivot, where a chain hardly moves: whenever
 // he comes, it is there.
 {
+  part('balls');
   terrace(X, X + 12, Y, 'Balls: the terrace below');
   checkpoint(X + 4, Y, 'before the chains');
   const edge = X + 12, dx = 4.4, up = 2, first = edge + 3.2;
@@ -549,6 +601,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
 // 19 · THE TOWER. Nets on alternate sides of a chimney: right, left, right, left, and out at the top. One more net's worth
 // of height each time, terrace and all, is two beats a throw.
 {
+  part('tower');
   terrace(X, X + 20, Y, 'Tower: the terrace below');
   checkpoint(X + 3, Y, 'under the tower');
   const mid = X + 12.4, side = 2.5, up = 5.4, n = 4, high = Y + .3 + (n - 1) * up;
@@ -578,6 +631,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   for (let y = foot, k = 0; y < top - .1; y += 2.1, k++) { const tall = Math.min(2.1, top - y); beam(k % 2 ? 'lilac' : 'violet', x + width / 2, y + tall / 2, LINE - 3.2, width + 1, tall, .5); }
 };
 {
+  part('shaft');
   // (as high as this and no higher: a kick that comes late lifts him less, and one a few steps late, six times over, still has to clear the parapet)
   const width = 4.8, x = X + 11, top = r(Y + 11.4);
   terrace(X, x + width, Y, 'Shaft: the terrace below');
@@ -589,6 +643,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
 }
 // 21 · ENCORE. Everything once, without stopping: pipe, ladder, net, ball; net, rope, rail, pipe.
 {
+  part('encore');
   terrace(X, X + 8.05, Y, 'Encore: the terrace below');
   checkpoint(X + 3, Y, 'before the encore');
   const a = pipe('Encore: the first pipe', X + 12, Y, 2, [3.5, 5], [4, 0], CREAM), top = a.eastY;
@@ -613,13 +668,14 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
 }
 // 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
 {
+  part('last');
   const n0 = X + .7, n1 = X + 7.2, up = 13.8;
   net(n0, n1, Y - .4, 'The last bounce', 36, 'red');
   water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
   phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up) });
   X = r(X + 8.4); Y = r(Y + up);
 }
-deck(X, X + 16, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free');
+deck(X, X + 16, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
 {
   // The lighthouse, out of the sea to over his head: bands of ten metres, the lamp and its cap.
   const x = X + 8, z = LINE - 7.6, bands = 12, foot = BED, tall = (Y - 1.4 - foot) / bands, wide = (k: number): number => 5.2 - 1.3 * k / bands;
@@ -630,10 +686,11 @@ deck(X, X + 16, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free');
   prop('umbrella', X + 13.6, Y, LINE - 1.8, 30); prop('beach_chair', X + 14.8, Y, LINE - 1.6, 170);
 }
 
+part('');
 const groups: CustomGroup[] = [
   { id: GR.deck, nm: 'Decks and water' }, { id: GR.pipes, nm: 'Pipes' }, { id: GR.crates, nm: 'Boxes and fruit' },
-  { id: GR.movers, nm: 'Nets, ropes and rails' }, { id: GR.camera, nm: 'Camera and line' }, { id: GR.finish, nm: 'Finish' }, { id: GR.climb, nm: 'Ladders and rigging' },
-].map(g => ({ ...g, editorOnly: true }));
+  { id: GR.foes, nm: 'Enemies' }, { id: GR.movers, nm: 'Nets, ropes and rails' }, { id: GR.camera, nm: 'Camera and line' }, { id: GR.finish, nm: 'Finish' }, { id: GR.climb, nm: 'Ladders and rigging' },
+].map(g => ({ ...g, editorOnly: true })), wired = [...groups, ...switches];
 
 // The line, the view and the way out.
 const LENS = { fov: 18, distance: 52, pitch: 6 };
@@ -699,7 +756,7 @@ const RIDE: Record<string, [number, number, number?][]> = {
 for (const { id, from } of PHRASES) for (const [dx, dy, dz = 0] of RIDE[id] ?? []) add({ t: 'wumpa', p: [r(from[0] + dx), r(from[1] + dy), r(from[2] + dz)], grp: GR.crates });
 
 export const PIER_PRESSURE_LEVEL: CustomLevelData = {
-  v: 1, name: 'Pier Pressure', spawn: [-12, .1, 0], killY: -40, components, groups,
+  v: 1, name: 'Pier Pressure', spawn: [-12, .1, 0], killY: -40, components, groups: wired,
   cameraRig: { camDist: 7.5, camHeight: 6.6, camPitch: 28, camFov: 58 }, cameraAirLift: 1, cameraLookAhead: 6,
   trampolineCamera: { weight: .85, sideTilt: 26 },
   ...shopifyParkDaylight(),

@@ -5,6 +5,8 @@
 //   node tools/pier-pressure-bot.mjs ropes+uphill         those phrases, from the first one's checkpoint
 //   node tools/pier-pressure-bot.mjs balls --rounds       a phrase started at eight points of the swings' round
 //   node tools/pier-pressure-bot.mjs --late=6             with every button that many steps late (all of it, or some phrases)
+//   node tools/pier-pressure-bot.mjs count* --left        a phrase with every box of it, on and off the way, and what it has left standing
+//   node tools/pier-pressure-bot.mjs --all --left         the whole course that way
 //   node tools/pier-pressure-bot.mjs --fruit              the table RIDE of the level: where he is on every half beat
 //   ... --trace                                           every event of the ride, with its place and speed
 //   ... --even                                            how many steps each fruit was taken from its half beat
@@ -12,6 +14,8 @@
 // The course is written in beats of 28 steps (BEAT), and what tells a listener where the beat is are the ACCENTS: a net's
 // throw, hands closing on a rope, a leap off it, a rail caught and left, a landing, a kick. A ride's score is the time
 // between them in beats: whole numbers and halves are the course keeping time.
+//
+// What stands in his way and can be spun he spins (`reflex`), one Spin a beat at the most, as a person's other thumb does it.
 //
 // The moves, as the game has them: a jump leaves the ground when Jump is LET GO; walked up to a pipe's lip he is put on the
 // board and waits there, and Jump drops him in; out of a hang over a pipe's lip Jump pops him out over it, always at the
@@ -25,6 +29,39 @@ const HALF = 14;
 const at = p => `x${p.pos.x.toFixed(2)} y${p.pos.y.toFixed(2)} z${p.pos.z.toFixed(2)} v${p.speed.toFixed(1)} vV${p.vVel.toFixed(1)} ${p.state}${p.freeSkate ? ' on the board' : ''}${p.grounded ? '' : ' in the air'}${p.isBailing ? ' BAILING' : ''}`;
 /** What he has in his hands. */
 const holding = p => p.state !== 'rope' ? null : p.ladderGrip ?? p.ropeObj;
+
+/** Anything he can spin: when its Spin has to begin is told by when he will be in reach of it. */
+const SPIN = { reach: .8, soon: 11, every: 28, press: 3 };
+/**
+ * A Spin at whatever stands in his way, for hands that do not say anything about Spin themselves (`want.spin`): an enemy he is
+ * about to come in reach of, on foot or on the board, or a box or checkpoint before his feet, which on foot is a wall. Never
+ * with a TNT or a Nitro near enough to go off with it. `mind` is what it remembers from one step to the next.
+ */
+export function reflex(p, level, want, mind) {
+  mind.n = (mind.n ?? 0) + 1;
+  const v = mind.at ? [p.pos.x - mind.at[0], p.pos.y - mind.at[1], p.pos.z - mind.at[2]] : [0, 0, 0], went = mind.foes ?? new Map();
+  mind.at = [p.pos.x, p.pos.y, p.pos.z]; mind.foes = new Map();
+  for (const e of level.enemies) if (e.alive) mind.foes.set(e, e.box.getCenter(p.pos.clone()));
+  if ('spin' in want) { if (want.spin) mind.next = mind.n + SPIN.every; return want; }
+  if (mind.n < (mind.held ?? 0)) return { ...want, spin: true };
+  if (mind.n < (mind.next ?? 0)) return want;
+  const tall = 1.7, half = .35;
+  /** Will it be within his Spin's reach in `soon` steps, going the way it goes? */
+  const met = (box, w, soon) => { for (let k = 0; k <= soon; k++) {
+    const x = p.pos.x + (v[0] - w[0]) * k, y = p.pos.y + (v[1] - w[1]) * k, z = p.pos.z + (v[2] - w[2]) * k, near = half + SPIN.reach - .1;
+    if (x > box.min.x - near && x < box.max.x + near && z > box.min.z - near && z < box.max.z + near && y < box.max.y && y + tall > box.min.y) return true; } return false; };
+  const place = c => c.mesh?.position ?? c.pos ?? c.group?.position;
+  if (level.crates.some(c => c.alive && !c.pending && (c.tnt || c.nitro) && met(c.box, [0, 0, 0], 22))) return want;
+  let now = level.enemies.some(e => { if (!e.alive || !e.spinKill) return false; const to = mind.foes.get(e), from = went.get(e) ?? to; return met(e.box, [to.x - from.x, to.y - from.y, to.z - from.z], SPIN.soon); });
+  if (!now && p.grounded && !p.freeSkate && p.state === 'ride' && !want.jump && (want.x || want.y)) {
+    const wx = want.x ?? 0, wz = -(want.y ?? 0), l = Math.hypot(wx, wz), far = 1.8 + Math.hypot(v[0], v[2]) * 7;
+    const ahead = c => { const q = place(c); if (!q || Math.abs(q.y - p.pos.y) > 1.4) return false; const dx = q.x - p.pos.x, dz = q.z - p.pos.z, on = (dx * wx + dz * wz) / l; return on > .3 && on < far && Math.abs(dx * wz - dz * wx) / l < 1; };
+    now = level.crates.some(c => c.alive && !c.pending && !c.metal && !c.metalBounce && !c.bangUsed && ahead(c)) || level.checkpoints.some(c => !c.active && ahead(c));
+  }
+  if (!now) return want;
+  mind.held = mind.n + SPIN.press; mind.next = mind.n + SPIN.every;
+  return { ...want, spin: true };
+}
 
 /** The moves. Each is a generator that gives one step's input at a time, and throws, with where he was, when what it waits for never comes. */
 export function hands(p, level) {
@@ -62,6 +99,12 @@ export function hands(p, level) {
     },
     /** Up what he has caught for a moment, and at least as high as the lip he came over. */
     *climb(y) { yield* M.hold({ x: 1, y: 1 }, 10); yield* M.until(() => p.pos.y > y - .6, { x: 1, y: 1 }, 200, `as high as ${y}`); },
+    /** One Spin, whatever else he does meanwhile. */
+    *spin(input = { x: 1 }) { yield* M.hold({ ...input, spin: true }, SPIN.press); yield { ...input, spin: false }; },
+    /** A move without a Spin in it, whatever it leads him past: `yield* b.calmly(b.to(12))`. */
+    *calmly(move) { for (const want of move) yield { spin: false, ...want }; },
+    /** A move with a Spin begun as soon as `met` says so. */
+    *spinning(move, met) { let left = 0, done = false; for (const want of move) { if (!done && met()) { done = true; left = SPIN.press; } yield left-- > 0 ? { ...want, spin: true } : want; } },
     /** Off a ladder, rope or chain: braced for `steps` while he aims, then let go. */
     *leap(steps = 3, aim = { x: 1 }) { M.left = holding(p); yield {}; yield* M.hold({ ...aim, jump: true }, steps); yield aim; },
     /** Down on a net, until it has thrown him. */
@@ -276,7 +319,11 @@ export function phrases(b, course) {
 }
 
 /** What a listener hears the beat in. */
-const ACCENTS = new Set(['catch', 'bounce', 'land', 'letgo', 'offrail', 'grind', 'vert', 'mount', 'kick']);
+const ACCENTS = new Set(['catch', 'bounce', 'land', 'letgo', 'offrail', 'grind', 'vert', 'mount', 'kick', 'foe', 'stomp', 'box']);
+/** How fast something he lands on throws him up: a box or an enemy, an arrow, an arrow with Jump held (tuning.ts). */
+const STOMPS = [14, 16, 20];
+/** The phrase a hand plays: `wall*` is the wall with every box of it, and the crystal is on the wall too. */
+const phraseOf = id => id === 'crystal' ? 'wall' : id.replace(/\*$/, '');
 
 export function makePierBot({ p, level, course, CONST, makeInput }) {
   const DT = CONST.fixedStep;
@@ -289,15 +336,16 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
    * Plays `ids` (every phrase, from the spawn, when there are none), or `hold`: one input and nothing else. `warm` seconds of
    * the level's clock go by first, so that everything that swings is met at another point of its round.
    */
-  function play({ ids = null, warm = 0, seconds = 300, hold = null, tune = null, late = 0 } = {}) {
+  function play({ ids = null, all = false, warm = 0, seconds = 300, hold = null, tune = null, late = 0 } = {}) {
     level.reset(true);
     level.time = 0; // (the clock runs on through a reset, and everything that moves is a function of it)
     p.respawn(level, true);
-    const list = ids ?? course.PHRASES.map(q => q.id), first = course.PHRASES.find(q => q.id === list[0] || list[0] === 'crystal' && q.id === 'wall');
+    const b = hands(p, level), hand = phrases(b, course), mind = {};
+    const list = ids ?? course.PHRASES.map(({ id }) => all && hand[`${id}*`] ? `${id}*` : id), first = course.PHRASES.find(q => q.id === phraseOf(list[0]));
     if (ids) { p.pos.set(first.from[0], first.from[1] + .05, first.from[2]); p.prevPos.copy(p.pos); }
     const was = {}, log = [], path = [], ticks = [];
     let step = 0, fail = null, lead = true;
-    const boxes = () => level.crates.filter(c => !c.alive).length, before = boxes();
+    const boxes = () => level.crates.filter(c => !c.alive && counts(c)).length + level.checkpoints.filter(c => c.active).length, before = boxes();
     const event = (what, name) => log.push({ what, ...(name ? { name } : {}), step, x: p.pos.x, y: p.pos.y, z: p.pos.z, v: p.speed, up: p.vVel, board: p.freeSkate });
     const tick = want => {
       const input = makeInput({ moveX: want.x ?? 0, moveY: want.y ?? 0 });
@@ -310,15 +358,23 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
       const had = level.pickups.filter(q => q.alive && !q.magnetOwner).length;
       if (hips) hips.position.copy(belt);
       p.step(DT, input, level); level.update(DT); p.flushLevelCrateRewards(level); p.commitRenderStep(level); input.consumeEdges();
-      if (!lead) { step++; const { min, max } = p.reach(0); path.push({ feet: [p.pos.x, p.pos.y, p.pos.z], ring: p.loopStatus.active, body: [[min.x, min.y, min.z], [max.x, max.y, max.z]] }); for (let n = had - level.pickups.filter(q => q.alive && !q.magnetOwner).length; n > 0; n--) ticks.push(step); }
+      if (!lead) { step++; heard(); const { min, max } = p.reach(0); path.push({ feet: [p.pos.x, p.pos.y, p.pos.z], ring: p.loopStatus.active, body: [[min.x, min.y, min.z], [max.x, max.y, max.z]] }); for (let n = had - level.pickups.filter(q => q.alive && !q.magnetOwner).length; n > 0; n--) ticks.push(step); }
+    };
+    /** What he has hit: an enemy beaten, a box broken (those of one stroke are one), a landing on something that threw him up again. */
+    const alive = () => ({ foes: level.enemies.filter(e => e.alive).length, boxes: boxes(), up: p.vVel, air: !p.grounded, net: p.trampolineLaunchId });
+    let hit = null;
+    const heard = () => {
+      const now = alive(), last = hit ?? now; hit = now;
+      if (now.foes < last.foes) event('foe');
+      if (now.boxes > last.boxes) event('box');
+      if (!p.vertAir && now.up > last.up + 1 && STOMPS.some(v => Math.abs(now.up - v) < .02)) event('stomp');
     };
     for (let i = 0; i < 20 + Math.round(warm / DT); i++) tick({});
     lead = false;
-    const b = hands(p, level);
     b.mark = name => event(name === 'kick' ? 'kick' : 'mark', name);
     Object.assign(b, tune, { late });
     const slow = []; // (the buttons of the last few steps, for a hand that is `late`)
-    const hand = phrases(b, course), route = hold ? (function* () { for (;;) yield hold; })()
+    const route = hold ? (function* () { for (;;) yield hold; })()
       : (function* () { for (const id of list) { event('phrase', id); yield* hand[id](); } yield* b.hold({ x: 1 }, 10); })();
     const seen = () => ({ state: p.state, board: p.freeSkate, ground: p.grounded, vert: p.vertAir, net: p.trampolineLaunchId });
     for (let now = seen(); step * DT < seconds; ) {
@@ -326,13 +382,8 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
       try { next = route.next(); } catch (error) { fail = error.message; break; }
       if (next.done) break;
       let want = next.value;
-      // On foot he spins through a box that stands in his way (a checkpoint is one).
-      if (!hold && p.grounded && !p.freeSkate && p.state === 'ride' && !want.jump && (want.x || want.y)) {
-        const wx = want.x ?? 0, wz = -(want.y ?? 0), l = Math.hypot(wx, wz);
-        const ahead = c => { const q = crateAt(c); if (!q || Math.abs(q.y - p.pos.y) > 1.4) return false; const dx = q.x - p.pos.x, dz = q.z - p.pos.z, on = (dx * wx + dz * wz) / l; return on > .3 && on < 1.9 && Math.abs(dx * wz - dz * wx) / l < 1; };
-        if (level.crates.some(c => c.alive && !c.pending && ahead(c)) || level.checkpoints.some(c => !c.hit && !c.active && !c.broken && ahead(c))) want = { ...want, spin: step % 12 < 3 };
-      }
-      if (late) { slow.push(want); const { jump, grind } = slow.length > late ? slow.shift() : {}; want = { ...want, jump, grind }; }
+      if (!hold) want = reflex(p, level, want, mind);
+      if (late) { slow.push(want); const { jump, grind, spin } = slow.length > late ? slow.shift() : {}; want = { ...want, jump, grind, spin }; }
       if (want.jump && !was.jump) event('press'); else if (!want.jump && was.jump) event('release');
       tick(want);
       const last = now; now = seen();
@@ -344,7 +395,17 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
       if (now.vert !== last.vert) event(now.vert ? 'vert' : 'out');
       if (now.state === 'finished') break;
     }
-    return { fail, seconds: step * DT, finished: p.state === 'finished', log, path, ticks, boxes: boxes() - before, crystal: p.hasCrystal, x: p.pos.x, y: p.pos.y, z: p.pos.z };
+    return { fail, seconds: step * DT, finished: p.state === 'finished', log, path, ticks, boxes: boxes() - before, left: left(new Set(list.map(phraseOf))), crystal: p.hasCrystal, x: p.pos.x, y: p.pos.y, z: p.pos.z };
+  }
+
+  /** The boxes of these phrases that count and still stand (checkpoints with them), each by its name and place. */
+  const counts = c => !c.metal && !c.metalBounce && !c.bang && !c.nitroBang;
+  function left(ids) {
+    const of = o => { for (let at = o; at; at = at.parent) if (Number.isInteger(at.userData?.editorIdx)) return at.userData.editorIdx; return -1; };
+    const out = [];
+    for (const c of level.crates) if (c.alive && counts(c)) { const i = of(c.mesh); if (ids.has(course.OWNERS[i])) out.push(`${course.PIER_PRESSURE_LEVEL.components[i]?.nm ?? 'a box'} (${c.pending ? 'still an outline, ' : ''}${c.mesh.position.toArray().map(v => v.toFixed(1)).join(' ')})`); }
+    for (const c of level.checkpoints) if (!c.active) { const i = of(c.mesh); if (ids.has(course.OWNERS[i])) out.push(`${course.PIER_PRESSURE_LEVEL.components[i]?.nm ?? 'a checkpoint'}`); }
+    return out;
   }
 
   /** A ride's accents as beats, phrase by phrase: `[[id, [[what, beats since the last], …]], …]`. */
@@ -353,6 +414,7 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
     let last = null;
     for (const e of ride.log) {
       if (e.what === 'phrase') out.push([e.name, []]);
+      else if (e.what === 'box' && last !== null && e.step - last < 6) continue; // (a stroke that breaks more than one, or what another accent has told already)
       else if (ACCENTS.has(e.what)) { out.at(-1)?.[1].push([e.what, last === null ? 0 : (e.step - last) * DT / BEAT]); last = e.step; }
     }
     return out;
@@ -456,12 +518,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const told = ride => `${ride.fail ? `FELL ${ride.fail}` : ride.finished ? 'finished' : 'done'} after ${ride.seconds.toFixed(1)} s, ${ride.ticks.length} fruit, ${ride.boxes} boxes`;
     if (flag('rounds')) for (let i = 0; i < 8; i++) console.log(`round ${i}/8`, told(bot.play({ ids, late, warm: i * 10 * BEAT / 8, seconds: 60 })));
     else {
-      const ride = bot.play({ ids, late });
+      const ride = bot.play({ ids, late, all: flag('all') });
       if (flag('fruit')) { if (ride.fail) throw new Error(ride.fail); for (const [id, list] of Object.entries(fruitOf(ride, course))) console.log(`  ${id}: [${list.map(q => `[${q[2] ? q : q.slice(0, 2)}]`).join(', ')}],`); }
       else {
         if (flag('trace')) for (const e of ride.log) console.log(`${(e.step / 60).toFixed(2).padStart(7)} ${(e.name ?? e.what).padEnd(9)} ${e.x.toFixed(2)}, ${e.y.toFixed(2)}, ${e.z.toFixed(2)}  ${e.v.toFixed(1)} m/s${e.board ? ' board' : ''}`);
         else for (const [id, list] of bot.beats(ride)) console.log(`${id.padEnd(8)} ${list.map(([what, n]) => `${n.toFixed(2)} ${what}`).join('  ')}`);
         if (flag('even')) for (const { phrase, off } of evenness(ride)) console.log(`${phrase.padEnd(8)} ${off.map(n => (n > 0 ? '+' : '') + n).join(' ')}`);
+        if (flag('left')) for (const name of ride.left) console.log('  left:', name);
         console.log(told(ride));
       }
     }
