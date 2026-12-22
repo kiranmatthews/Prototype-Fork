@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { UTU_SLAB } from '../levels/utu-boys';
 import { UtuLight, type Chapter } from './utuLight';
+import { UtuRain } from './utuRain';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial, type V3 } from './utuPaint';
 import { koalaOutline } from './utuProps';
 
@@ -205,18 +206,22 @@ function slabKit(): UtuKit {
  * to draw on: a test) */
 function slabTag(): THREE.Mesh | null {
   if (typeof document === 'undefined') return null;
-  const W = 2048, H = 96, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
-  const blob = (x: number, y: number, r: number, color: string, a = 1): void => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r, r * .7, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
+  const W = 3456, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
+  const blob = (x: number, y: number, r: number, color: string, a = 1): void => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r, r * .92, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
   // Old colours underneath, half gone.
-  for (let i = 0; i < 26; i++) { const x = hash(i, 71) * W, w = 60 + hash(i, 72) * 150; g.globalAlpha = .5; g.fillStyle = ['#5d3f94', '#3c6e58', '#8e3b57', '#b89a4a', '#46569a'][i % 5]; g.beginPath(); g.moveTo(x, H * .9); g.lineTo(x + 26, H * .1); g.lineTo(x + w, H * .1); g.lineTo(x + w - 26, H * .9); g.fill(); g.globalAlpha = 1; }
-  const L: Record<string, readonly (readonly [number, number])[][]> = { U: [[[.08, .1], [.1, .75], [.3, .95], [.6, .92], [.78, .7], [.8, .08]]], T: [[[0, .14], [.86, .08]], [[.44, .12], [.4, .95]]], B: [[[.1, .06], [.1, .95]], [[.1, .08], [.6, .1], [.66, .34], [.12, .48], [.76, .56], [.74, .88], [.1, .95]]], O: [[[.42, .06], [.08, .32], [.12, .78], [.46, .95], [.8, .7], [.78, .26], [.42, .06]]], Y: [[[.04, .06], [.4, .5]], [[.8, .04], [.4, .5], [.3, .96]]], S: [[[.76, .16], [.42, .05], [.12, .26], [.42, .48], [.76, .68], [.5, .94], [.06, .84]]] };
-  const write = (text: string, x0: number, s: number): number => { let x = x0; for (const ch of text) { const l = L[ch]; if (l) for (const [pass, width, color] of [[0, 21, '#17131c'], [1, 11, '#f1ead9'], [2, 3.5, '#e84d86']] as const) for (const line of l) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); for (const [i, [u, v]] of line.entries()) { const X = x + u * s + (1 - v) * 9 - (pass === 2 ? 2 : 0), Y = H * .14 + v * H * .72 - (pass === 2 ? 2 : 0); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); } g.stroke(); } x += l ? s * 1.12 : s * .6; } return x; };
-  write('UTU BOYS', 560, 104); write('UTU', 1640, 84); write('BOYS', 90, 60);
-  for (let i = 0; i < 9; i++) { const x = 580 + hash(i, 81) * 800; g.fillStyle = '#17131c'; g.fillRect(x, H * .72, 3, 8 + hash(i, 82) * 18); }
+  for (let i = 0; i < 26; i++) { const x = hash(i, 71) * W, w = 90 + hash(i, 72) * 240; g.globalAlpha = .5; g.fillStyle = ['#5d3f94', '#3c6e58', '#8e3b57', '#b89a4a', '#46569a'][i % 5]; g.beginPath(); g.moveTo(x, H * .9); g.lineTo(x + 34, H * .1); g.lineTo(x + w, H * .1); g.lineTo(x + w - 34, H * .9); g.fill(); g.globalAlpha = 1; }
+  // Fat letters, one stroke of the can each, on a 100-unit square.
+  const L: Record<string, string> = { U: 'M8 6L10 62Q12 96 44 96Q78 96 80 60L82 6', T: 'M0 13L90 8M46 10L42 96', B: 'M14 6L12 94M12 8Q74 2 72 28Q70 48 16 50Q86 48 84 74Q80 98 12 94', O: 'M46 6C-6 6 -2 96 44 96C94 96 96 6 46 6', Y: 'M4 6L42 52L84 4M42 52L36 96', S: 'M78 18C60 -4 10 2 12 28C14 52 78 46 78 72C78 102 20 100 4 80' };
+  const write = (text: string, x0: number, y0: number, s: number, hue: readonly [string, string]): void => {
+    const fill = g.createLinearGradient(0, 0, 0, 100); fill.addColorStop(0, hue[0]); fill.addColorStop(1, hue[1]);
+    for (const [width, color, dx, dy] of [[40, '#17131c', 7, 7], [38, '#17131c', 0, 0], [23, fill, 0, 0], [4, '#ffffff', -4, -5]] as const) { let x = x0; for (const [i, ch] of [...text].entries()) { const l = L[ch]; if (l) { g.save(); g.translate(x + dx * s / 100, y0 + dy * s / 100 + (i % 2 ? 3 : -2)); g.scale(s / 100 * 1.12, s / 100); g.rotate(i % 2 ? .035 : -.03); g.strokeStyle = color; g.lineWidth = width; g.stroke(new Path2D(l)); g.restore(); } x += l ? s * 1.27 : s * .62; } }
+  };
+  write('UTU BOYS', 1090, 24, 82, ['#fff3dc', '#ff6f9f']); write('UTU', 2790, 34, 66, ['#e8fbff', '#3fb8d8']); write('BOYS', 210, 38, 62, ['#fff0b8', '#f0862a']);
+  for (let i = 0; i < 12; i++) { const x = 1100 + hash(i, 81) * 900; g.fillStyle = '#17131c'; g.fillRect(x, H * .8, 4, 6 + hash(i, 82) * 20); }
   // A koala's face for a full stop.
-  const kx = 1500, ky = H * .52; for (const s of [-1, 1]) { blob(kx + s * 38, ky - 22, 20, '#17131c'); blob(kx + s * 38, ky - 22, 13, '#f1ead9'); } blob(kx, ky, 42, '#17131c'); blob(kx, ky, 35, '#f1ead9'); for (const s of [-1, 1]) blob(kx + s * 15, ky - 6, 5, '#17131c'); g.fillStyle = '#17131c'; g.beginPath(); g.ellipse(kx, ky + 3, 7, 12, 0, 0, 7); g.fill();
+  const kx = 2150, ky = H * .53; for (const s of [-1, 1]) { blob(kx + s * 48, ky - 24, 27, '#17131c'); blob(kx + s * 48, ky - 24, 18, '#f1ead9'); blob(kx + s * 48, ky - 24, 9, '#e58aa8'); } blob(kx, ky, 53, '#17131c'); blob(kx, ky, 44, '#f1ead9'); for (const s of [-1, 1]) { g.strokeStyle = '#17131c'; g.lineWidth = 6; g.beginPath(); g.moveTo(kx + s * 28, ky - 20); g.lineTo(kx + s * 11, ky - 11); g.stroke(); blob(kx + s * 19, ky - 5, 6, '#17131c'); } g.fillStyle = '#17131c'; g.beginPath(); g.ellipse(kx, ky + 6, 10, 16, 0, 0, 7); g.fill();
   // Knocked about by the road.
-  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 13; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 15; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); }
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const geometry = new THREE.PlaneGeometry(S.half * 1.92, .86, 40, 1), mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })); mesh.position.set(0, -.52, S.deep + .03); mesh.rotation.x = .12; mesh.name = 'Utu tag'; mesh.receiveShadow = true; return mesh;
 }
@@ -229,6 +234,7 @@ export class UtuRoad {
   private readonly paint: UtuMaterial = utuMaterial(); private readonly rock: UtuMaterial = utuMaterial();
   private readonly beam = beamMaterial();
   private readonly sky = skyDome();
+  private readonly rain = new UtuRain();
   /** What the wheels throw up: this country's own dust. */
   readonly dust = new THREE.Color();
   private readonly ground: THREE.Mesh;
@@ -237,7 +243,7 @@ export class UtuRoad {
   private readonly shadow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** How far the slab has been dragged (m), now and a step ago. */
-  travelled = 0; private before = 0;
+  travelled = 0; private before = 0; private pace = 0;
   private chapter: Chapter = 1; private cut = true; private t = 0;
 
   constructor() {
@@ -262,7 +268,7 @@ export class UtuRoad {
       new Strip(pump(), p, 3, 131, { z: -62, deep: 20, jitter: .6, turn: .8, scale: [.9, 1.2], in: [1, 3], seed: 13 }),
       new Strip(tuft(7, true), p, 26, 2.7, { z: 11.6, deep: 1.9, jitter: 1, scale: [.7, 1.25], turn: 3, in: [1, 2, 3, 4], seed: 14 }),
     ];
-    this.group.add(this.sky, this.ground, this.slab, ...this.strips.map(s => s.mesh));
+    this.group.add(this.sky, this.ground, this.slab, this.rain.mesh, ...this.strips.map(s => s.mesh));
     // Where something is about to come down: its shadow, with a hot rim.
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(1.5, 30).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1a0c08', transparent: true, opacity: 0, depthWrite: false }));
     this.rim = new THREE.Mesh(new THREE.RingGeometry(1.42, 1.62, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ff7a1c', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
@@ -278,12 +284,12 @@ export class UtuRoad {
     for (const m of [this.shadow, this.rim]) { m.visible = k > .01; m.position.set(x, m === this.rim ? .035 : .03, 0); }
     this.shadow.material.opacity = .55 * k; this.shadow.scale.setScalar(.45 + .55 * k); this.rim.material.opacity = k; this.rim.scale.setScalar(2.2 - 1.2 * k);
   }
-  update(dt: number, speed: number): void { this.dust.copy(this.light.now.sand).lerp(_c.set('#ffffff'), .28); this.before = this.travelled; this.travelled += speed * dt; this.t += dt; this.light.update(dt, hash(Math.floor(this.t * 7))); }
+  update(dt: number, speed: number): void { this.dust.copy(this.light.now.sand).lerp(_c.set('#ffffff'), .28); this.before = this.travelled; this.travelled += speed * dt; this.pace = speed; this.t += dt; this.light.update(dt, hash(Math.floor(this.t * 7))); }
   present(alpha: number): void {
     const d = this.before + (this.travelled - this.before) * alpha, l = this.light, n = l.now, s = this.sky.material.uniforms;
     this.u.shift.value = d % PERIOD;
     for (const strip of this.strips) strip.place(d, this.chapter, this.cut);
-    this.cut = false;
+    this.cut = false; this.rain.present(this.t, d, this.pace, n.storm);
     s.top.value.copy(n.top); s.mid.value.copy(n.mid); s.low.value.copy(n.low); s.haze.value.copy(n.fog); s.disc.value.copy(n.disc); s.sun.value.set(n.discX / 52.7, lerp(-.05, .018, Math.min(1, n.risen)) + Math.max(0, n.risen - .62) * .05, smooth(.05, .4, n.risen));
     s.clouds.value = n.clouds; s.stars.value = n.stars; s.t.value = this.t; s.flash.value = l.flash; s.at.value = l.flashX;
   }

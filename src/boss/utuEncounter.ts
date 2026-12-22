@@ -6,9 +6,10 @@ import type { BossEncounter, EncounterRider, EncounterMood, EncounterShot } from
 import { Actor, BruteActor, type Scene } from './utuActing';
 import { UtuBike } from './utuBikes';
 import { type ChainEnd, HOT_BURNS, LINK_HALF, RUN_HALF, UtuChain, UtuChainView, chordShape } from './utuChain';
+import { UtuDaze } from './utuDaze';
 import { UtuEffects } from './utuEffects';
 import { BRUTE, LASH, TORCH, UtuKoala } from './utuKoala';
-import { BALL_R, TYRE_R, UtuBall, UtuBottle, UtuProp, UtuSign, UtuTyre } from './utuProps';
+import { BALL_R, TYRE_R, UtuBall, UtuBottle, UtuLump, type UtuProp, UtuSign, UtuTyre } from './utuProps';
 import type { Chapter } from './utuLight';
 import { GangPlate, type GangHurt, type Hurt } from './utuPortrait';
 import { UtuRoad } from './utuRoad';
@@ -71,6 +72,7 @@ export class UtuEncounter implements BossEncounter {
   private readonly lump = new UtuLump();
   private readonly sign = new UtuSign();
   private readonly tow = new UtuTow();
+  private readonly daze = new UtuDaze();
   private readonly props: readonly UtuProp[] = [this.tyre, this.bottle, this.ball, this.lump, this.sign, this.sign.plate];
   private readonly skins: KoalaSkin[];
   private readonly checkpoints: Checkpoint[];
@@ -138,7 +140,7 @@ export class UtuEncounter implements BossEncounter {
     this.world.name = 'Utu Boys';
     const steel = new THREE.MeshStandardMaterial({ color: '#b9bec6', metalness: .55, roughness: .38 });
     this.chainView = new UtuChainView(this.chain, steel);
-    this.world.add(this.road.group, this.chainView.group, this.tow.links, this.fx.group, ...this.props.map(prop => prop.root));
+    this.world.add(this.road.group, this.chainView.group, this.tow.links, this.daze.group, this.fx.group, ...this.props.map(prop => prop.root));
     for (const k of this.koalas) this.world.add(k.root);
     for (const b of this.bikes) this.world.add(b.root);
     this.skins = this.koalas.map(k => new KoalaSkin(k));
@@ -178,6 +180,7 @@ export class UtuEncounter implements BossEncounter {
     for (const prop of this.props) prop.present(alpha);
     for (const k of this.koalas) k.present(alpha);
     for (const s of this.skins) s.present(this.dt);
+    for (const [i, k] of this.koalas.entries()) this.daze.place(i, k.crown, k.crown.distanceTo(k.headAt), k.root.visible && k.face.dizzy > .55, this.time, this.dt);
     for (const b of this.bikes) b.present(alpha);
   }
 
@@ -216,7 +219,7 @@ export class UtuEncounter implements BossEncounter {
 
   /** Cut to the start of the round the fight is in. */
   private start(opening: boolean): void {
-    this.chain.still(); this.fx.clear();
+    this.chain.still(); this.fx.clear(); this.daze.clear();
     this.tasks.length = 0;
     this.chain.level = LINK_HALF; this.chain.slack = 1;
     this.chainView.foresee = 0;
@@ -253,7 +256,7 @@ export class UtuEncounter implements BossEncounter {
     for (const k of this.koalas) k.dispose();
     for (const b of this.bikes) b.dispose();
     for (const s of this.skins) s.dispose();
-    this.tow.dispose(); this.quiet();
+    this.tow.dispose(); this.daze.dispose(); this.quiet();
     this.world.removeFromParent();
   }
 
@@ -1239,7 +1242,7 @@ export class UtuEncounter implements BossEncounter {
       const u = Math.min(1, t / .8);
       if (t > birds) { birds += 1.35; voice.dizzy(); }
       ball.at.set(lerp(x0, 19.5, u), lerp(y0, S.road + 1, u * u) + 3 * 4 * u * (1 - u) * .5, -3 * u); ball.cold = Math.max(0, 1 - t * 2); ball.turn -= this.dt * 6 * (1 - u);
-      this.bared = t > .42 && !this.stomped; this.lump.grow(ease((t - .2) / .3) * (1 + .1 * Math.sin(this.time * 9)));
+      this.bared = t > .42 && !this.stomped; this.lump.grow(ease((t - .2) / .3) * (1 + .1 * Math.sin(this.time * 9)), Math.sin(this.time * 9));
       if (this.stomped) { won = true; break; }
       yield;
     }
@@ -1463,18 +1466,6 @@ export class UtuEncounter implements BossEncounter {
     if (n % 5 === 2 && this.brute.hog.root.visible) this.fx.puff('dust', this.brute.hog.at.x - 6, S.road + .5, this.brute.hog.at.z + 3, 1, { size: 1.7, speed: 2, life: 1.3, vx: -10 * v, vy: 1.4 });
     void dt;
   }
-}
-
-/** The lump: it throbs. */
-class UtuLump extends UtuProp {
-  private readonly skin: THREE.MeshStandardMaterial;
-  constructor() {
-    super('Utu lump');
-    this.skin = this.paint('#1795ad', { emissive: '#22e4ff', emissiveIntensity: 1.3, roughness: .45 });
-    this.mesh(new THREE.SphereGeometry(.62, 20, 14), this.skin).scale.set(1, .95, 1);
-    this.mesh(new THREE.SphereGeometry(.34, 16, 12), this.skin).position.set(.2, .5, .1);
-  }
-  grow(k: number): void { this.root.scale.setScalar(Math.max(.001, k)); }
 }
 
 /** An angle, by the turn of it nearest to another. */
