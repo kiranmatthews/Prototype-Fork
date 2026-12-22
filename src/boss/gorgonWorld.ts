@@ -21,16 +21,18 @@ export const NIGHT_GLSL = `
     return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
   float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
   const vec3 MOON = ${V(MOON)};
+  // The moon's own light in the air, m being how nearly one looks at it.
+  vec3 moonlight(float m){ m = max(m, 0.0); return vec3(0.62, 0.78, 0.62) * pow(m, 90.0) * 0.55 + vec3(0.3, 0.42, 0.5) * pow(m, 9.0) * 0.35; }
   // What is seen of the sky along d.
   vec3 nightSky(vec3 d){
     float h = d.y;
     vec3 c = mix(uLow, uHigh, smoothstep(0.0, 0.42, h));
-    c = mix(uFog, c, smoothstep(-0.02, 0.13, h));
+    c = mix(uFog, c, smoothstep(0.0, 0.14, h));
     float m = dot(d, MOON);
     // A big moon with a face of old scars.
     float disc = smoothstep(0.9952, 0.9957, m);
     float scar = fbm((d.xy - MOON.xy) * 22.0 + 3.0) * 0.5 + 0.5;
-    c += vec3(0.62, 0.78, 0.62) * pow(max(m, 0.0), 90.0) * 0.55 + vec3(0.3, 0.42, 0.5) * pow(max(m, 0.0), 9.0) * 0.35;
+    c += moonlight(m);
     c = mix(c, vec3(1.0, 0.97, 0.80) * (0.72 + 0.36 * scar), disc);
     // Long torn cloud, lit from behind near the moon.
     vec2 u = d.xz / max(0.08, h + 0.10);
@@ -54,8 +56,9 @@ export const NIGHT_GLSL = `
     vec3 c = mix(vec3(0.015, 0.06, 0.085), mix(uLow, uHigh, smoothstep(0.0, 0.5, r.y)) * 0.8, fresnel);
     c += vec3(0.95, 1.0, 0.78) * pow(max(0.0, dot(r, MOON)), 46.0) * 0.9;
     c += vec3(0.12, 0.3, 0.3) * smoothstep(0.80, 0.93, a * 0.6 + b * 0.5);
-    c = mix(c, uFog, smoothstep(70.0, 420.0, dist));
-    return mix(c, vec3(0.93, 0.98, 0.92), uFlash * 0.45);
+    // (at the last of it the sea is the colour of the sky it meets, flash or no flash)
+    float far = smoothstep(70.0, 400.0, dist);
+    return mix(mix(c, uFog + moonlight(dot(v, MOON)), far), vec3(0.93, 0.98, 0.92), uFlash * mix(0.45, 0.7, far));
   }`;
 export interface NightUniforms { uFog: { value: THREE.Color }; uHigh: { value: THREE.Color }; uLow: { value: THREE.Color }; uTime: { value: number }; uFlash: { value: number }; }
 

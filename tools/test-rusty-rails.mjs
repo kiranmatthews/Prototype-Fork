@@ -158,19 +158,21 @@ await withBlockworksRuntime(async r => {
   assert.ok(p.grounded && !p.freeSkate, 'the rider starts on foot');
   const spawn = p.pos.clone(), tuning = JSON.stringify(r.TUNING), time = () => round(r.frame * dt), events = [];
 
-  let d = boss.diagnostics, last = { health: 10, stop: 0, state: p.state, brood: 0 };
+  let tail = false, d = boss.diagnostics, last = { health: 10, stop: 0, state: p.state, brood: [0, 0, 0, 0] };
   /** One fixed step, its events written down and the fight's standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics; r.tick(sample); d = boss.diagnostics;
+    if (d.finale?.on) tail = true; else if (p.state !== 'air') tail = false;
     assert.ok(p.pos.toArray().every(Number.isFinite) && Number.isFinite(d.wagon.s), 'the rider and her train are somewhere');
-    assert.ok(d.wagon.s > d.rider.s + 3 || d.finale || p.state === 'dead', `he never runs her down (${d.wagon.gap} m in ${d.beat})`);
+    // (he is up with her only when her own hair has taken him there, and thrown him)
+    assert.ok(d.wagon.gap > (d.mount || d.ride || p.state === 'air' ? -1.5 : 3) || d.finale || p.state === 'dead', `he never runs her down (${d.wagon.gap} m in ${d.beat})`);
     if (d.health < last.health) {
       assert.equal(d.health, last.health - 1, 'one point at a time');
       // (her last is the look: he has just flown past her off the end of her own tail)
-      events.push({ t: time(), hit: d.health, stop: d.stop, by: before.mount ? 'lock' : before.ride ? 'tress' : before.finale?.launched ? 'mirror' : null });
+      events.push({ t: time(), hit: d.health, stop: d.stop, by: before.mount ? 'lock' : before.ride ? 'tress' : before.finale && before.beat === 'air' && tail ? 'mirror' : null });
       assert.ok(events.at(-1).by, `only a grind hurts her (${last.health} to ${d.health} in ${before.beat})`);
     }
-    for (const one of before.brood) if (one.state === 'ridden' && d.brood.find(now => now.lane === one.lane)?.state === 'dying') last.brood++;
+    if (d.brood.length) last.brood[d.stop] = Math.max(last.brood[d.stop], boss.brood.killed);
     if (p.state === 'dead' && last.state !== 'dead') events.push({ t: time(), death: d.beat, stop: d.stop, how: p.lastWipeout ?? null, rider: p.pos.toArray().map(round) });
     Object.assign(last, { health: d.health, stop: d.stop, state: p.state });
     return d;
@@ -194,7 +196,7 @@ await withBlockworksRuntime(async r => {
 
   // Part three. The fight, by device input alone.
   const run = (pilot, limit, done) => { for (let i = 0; i < 60 * limit && !done(); i++) step(pilot.sample(d)); };
-  boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood = 0;
+  boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
   const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
   run(pilot, 300, () => { if (won === null && d.defeated) won = time(); return p.state === 'finished'; });
   const report = { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events };
@@ -206,9 +208,9 @@ await withBlockworksRuntime(async r => {
   // (a death gives a round's points back, and they are taken again)
   const lows = events.filter(e => 'hit' in e).filter((e, i, all) => all.slice(0, i).every(was => was.hit > e.hit));
   assert.deepEqual(lows.map(e => [e.hit, e.by]), [...[9, 8, 7, 6, 5, 4].map(n => [n, 'lock']), ...[3, 2, 1].map(n => [n, 'tress']), [0, 'mirror']]);
-  assert.ok(last.brood >= 6, `both broods ground to pieces (${last.brood})`);
+  assert.deepEqual(last.brood, [0, 3, 3, 0], 'both broods, every one of them ground to pieces');
   assert.ok(report.getaway > 8, 'she is stone, and there is still her head to outrun');
-  assert.ok(Math.abs(l.gateSpec.p[2] - p.pos.z) < 6, 'the results stand him where the ride ended');
+  assert.ok(Math.abs(l.gateSpec.z - p.pos.z) < 6, 'the results stand him where the ride ended');
 
   // Part four. A death on the way out: the getaway again, and only that.
   p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); settle();

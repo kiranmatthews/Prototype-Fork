@@ -100,8 +100,9 @@ export class Tress {
     while (this.s0 + this.xs.length * STEP < out) {
       const s = this.s0 + this.xs.length * STEP, i = this.xs.length - 1;
       const between = ((s + PIER / 2) % PIER + PIER) % PIER - PIER / 2, off = (PIER / 2 - Math.abs(between)) / (PIER / 2 - 1.6);
-      const want = deck(s) ? .5 : ON_PIER - SAG * (Math.abs(between) < 1.6 ? 0 : 1 - Math.min(1, off) ** 2);
-      this.xs.push(this.xs[i] + clamp(this.aim - this.xs[i], -.34, .34)); this.ys.push(this.ys[i] + clamp(want - this.ys[i], -.36, .36));
+      // (where there is deck to come it is up on it before the edge)
+      const want = deck(s) || deck(s + 8) ? .5 : ON_PIER - SAG * (Math.abs(between) < 1.6 ? 0 : 1 - Math.min(1, off) ** 2);
+      this.xs.push(this.xs[i] + clamp(this.aim - this.xs[i], -.34, .34)); this.ys.push(this.ys[i] + clamp(want - this.ys[i], -.36, .5));
     }
     const n = this.xs.length - 1, end = this.s0 + n * STEP;
     this.lies.set(origin + this.xs[n], this.ys[n], -end);

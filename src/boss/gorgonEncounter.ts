@@ -196,8 +196,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     const last = this.finale.shot(rider, eye, target, aspect); if (last) return { ...last, anchor: this.shotAnchor };
     if (this.beat === 'intro') {
       // Her, at her table, in front of the one glass in the world she keeps blacked out.
-      const k = smooth(this.moodT / 1.4), z = -this.wagonS; eye.set(this.origin + lerp(4.6, 3.4, this.mood === 'notice' ? 1 : k), lerp(7.2, 6.6, k), z + lerp(12.6, 10.6, k) * clamp(1.5 / Math.max(.5, aspect), 1, 2)); target.set(this.origin - .5, 8.3, z - 3);
-      return { fov: 44, response: 2.4, anchor: this.shotAnchor };
+      const k = smooth(this.moodT / 1.4), z = -this.wagonS; eye.set(this.origin + lerp(4.6, 3.4, this.mood === 'notice' ? 1 : k), lerp(7.2, 6.6, k), z + lerp(12.6, 10.6, k) * clamp(1.5 / Math.max(.5, aspect), 1, 2)); target.set(this.origin - .5, 9.3, z - 3);
+      return { fov: 52, response: 2.4, anchor: this.shotAnchor };
     }
     // (tipped so that she is over the balance meter and he is under it, whichever way they are to each other)
     const x = rider.x - this.origin, wide = clamp(1.6 / Math.max(.5, aspect), 1, 1.7), near = smooth(this.close), up = Math.max(0, rider.y);
