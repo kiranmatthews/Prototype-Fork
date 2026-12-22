@@ -21,7 +21,10 @@
 //   - the yard: forward from the spawn is down it, and run back up it from its
 //     foot (toward the camera) its four walls answer a runner as they do in
 //     the side view;
-//   - the width: a walker can leave the centre line and is stopped at the edge.
+//   - the width: a walker can leave the centre line and is stopped at the edge;
+//   - along the pipe: left and right carve him along a pipe he crosses, in the
+//     crossing's own time, to its end and never off it; the same stick held into
+//     a hang spins nothing; and from the side none of that exists.
 //
 // Run with: node tools/test-side-pipe-lab-forward.mjs (part of npm run check:side-pipe)
 import assert from 'node:assert/strict';
@@ -236,6 +239,70 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   }
 
   level.dispose();
+
+  // ---- 5 · along the pipe ------------------------------------------------------
+  // Met head-on a pipe has a width: left and right carve him along it, beside the swing and never in its way (PIPE_CARVE in
+  // player.ts). One wide pipe, crossed eastward and into the screen, and the first of them again from the side.
+  {
+    const R = 3.5, F = 4, W = 10.4, DECK = 8, lip = -(F + R), { setLegacyLipRollReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+    const wide = (east, side) => { const at = (u, y, w) => east ? [u, y, w] : [w, y, -u], box = (u, y, long) => ({ t: 'platform', p: at(u, y, 0), s: east ? [long, 1, 12] : [12, 1, long] });
+      return { v: 1, name: 'wide', spawn: at(lip - DECK + 1, R + .12, 0), killY: -30, components: [box(0, -1.5, 120), box(lip - DECK - 20 + .02, R - .5, 40), box(-lip + DECK + 20 - .02, R - .5, 40),
+        { t: 'vertramp', vkind: 'half', p: [0, 0, 0], len: W, rise: R, w: F, yaw: east ? 0 : 90, sideOn: true, wallRise: [R, R], wallDeck: [DECK, DECK] },
+        ...(side ? [{ t: 'zone', p: [0, 0, 0], s: [140, 1, 30], dir: 'E', sideOn: true }] : []), { t: 'camnode', p: at(-60, 0, 0) }, { t: 'camnode', p: at(60, 0, 0) }, { t: 'gate', p: at(58, R, 0), yaw: east ? 90 : 0 }] }; };
+    const told = [];
+    for (const [name, east, side] of [['crossed eastward', true, false], ['crossed into the screen', false, false], ['seen from the side', true, true]]) {
+      const course = new Level(scene, { id: `__wide-${name}`, name, data: wide(east, side) });
+      const along = () => east ? p.pos.x : -p.pos.z, over = () => east ? p.pos.z : p.pos.x; // (on along the line; to the right of it, seen from behind)
+      /** Rolls him over the near lip at a cruise, forward held; `pad(t, h)` is the rest of the stick, `t` seconds after the lip, `h` into a hang. */
+      const ride = pad => {
+        course.reset(true); p.respawn(course, true); const at = lip - 4, V = p.pos.constructor; p.pos.copy(east ? new V(at, R + .02, 0) : new V(0, R + .02, -at)); p.prevPos.copy(p.pos);
+        const go = q => { p.camDir.set(side || !east ? 0 : 1, 0, side || !east ? -1 : 0); const { on = 1, right = 0, ...rest } = q; p.step(dt, makeInput({ ...rest, moveX: side ? on : right, moveY: side ? -right : on }), course); course.update(dt); };
+        for (let i = 0; i < 3; i++) go({ on: 0 });
+        p.freeSkate = true; p.axisF.copy(east ? new V(1, 0, 0) : new V(0, 0, -1)); p.axisL.crossVectors(new V(0, 1, 0), p.axisF).normalize(); p.speed = 12; p.visualYaw = Math.atan2(p.axisF.x, p.axisF.z);
+        const log = { mid: null, hang: null, back: null, most: 0, spin: 0, drift: 0, straight: null, fell: false, out: null, jump: 0 }; let from = null, air = 0, hangAt = null, letGo = null, v0 = null, last = 0;
+        for (let i = 0; i < 230; i++) {
+          const t = from === null ? -1 : (i - from) / 60, h = p.vertAir ? ++air / 60 : (air = 0), q = pad(t, h, log); go(q);
+          if (from === null) { if (along() > lip) { from = i; last = over(); } continue; }
+          const v = (over() - last) * 60; last = over(); log.jump = Math.max(log.jump, Math.abs(v - (v0 ?? v))); v0 = v;
+          if (Math.abs(over()) > Math.abs(log.most)) log.most = over();
+          log.spin = Math.max(log.spin, Math.abs(p.grabSpinAngle)); if (log.mid === null && along() > 0) log.mid = t;
+          if (q.right) letGo = null; else { letGo ??= t; if (log.straight === null && log.most && Math.abs(v) < .05) log.straight = t - letGo; }
+          if (log.hang === null && p.vertAir && along() > 0) { log.hang = t; hangAt = over(); } if (hangAt !== null && log.back === null) log.drift = over() - hangAt;
+          if (p.isBailing || p.state === 'dead') { log.fell = true; break; }
+          if (log.hang !== null && p.grounded && !p.vertAir) { if (p.pos.y > R - .2 && along() > -lip) { log.out = { on: along() + lip, over: over(), speed: p.speed }; break; } if (p.pos.y < R - .3) { log.back ??= t; if (t > log.back + .4) break; } }
+        }
+        return log;
+      };
+      const f2 = v => v === null ? '-' : v.toFixed(2), say = l => `middle ${f2(l.mid)} s, hang ${f2(l.hang)} s, back ${f2(l.back)} s, ${f2(l.most)} m to the right at most`;
+      const plain = ride(() => ({}));
+      assert.ok(!plain.fell && plain.hang !== null && plain.back !== null && Math.abs(plain.most) < .01, `${name}: only forward held, he crosses on one line (${say(plain)})`);
+      for (const way of [1, -1]) {
+        const hand = way > 0 ? 'right' : 'left', held = ride(t => ({ right: t > .34 ? way * .8 : 0 })); // (from where his wheels are down in the pipe)
+        // (the air off the lip is a third of a second: a stick pushed over in it has no time to be a turn, and is none)
+        const nudged = ride(t => ({ right: t > .1 && t < .3 ? way : 0 }));
+        assert.ok(!nudged.fell && nudged.spin === 0 && nudged.hang !== null, `${name}: ${hand} pressed in the air off the lip turns nobody (${say(nudged)}, ${(nudged.spin * 57.3).toFixed(0)} degrees)`);
+        if (side) { assert.ok(!held.fell && Math.abs(held.most) < .01, `${name}: up and down on the stick move nobody along the pipe`); continue; }
+        assert.ok(!held.fell && held.spin === 0, `${name}: ${hand} held all the way over neither spins him nor throws him`);
+        assert.ok(Math.abs(held.mid - plain.mid) < .06 && Math.abs(held.hang - plain.hang) < .07 && Math.abs(held.back - plain.back) < .12, `${name}: ${hand} held changes nothing about the crossing's time (${say(held)}; straight ${say(plain)})`);
+        assert.ok(held.most * way > 4 && held.most * way < W / 2 - .19, `${name}: ${hand} held carries him to that end of the pipe and never off it (${say(held)})`);
+        assert.ok(held.jump < 1.25, `${name}: and he comes to rest there, he is not stopped dead (${held.jump.toFixed(2)} m/s in one step)`);
+        const steered = ride(() => ({ right: way * .5 })); // held on the deck already: he comes over the lip at an angle
+        assert.ok(!steered.fell && steered.hang !== null && steered.back !== null && steered.back - steered.hang > 1 && Math.abs(steered.most) < W / 2 && steered.jump < 1.6,
+          `${name}: steered ${hand} from the deck he lands in the pipe, is brought in from its end, and his hang keeps its wall (${say(steered)})`);
+        const tap = ride(t => ({ right: t > .35 && t < .75 ? way * .8 : 0 }));
+        assert.ok(tap.most * way > 1.2 && tap.most * way < 3 && tap.straight !== null && tap.straight < 1 && tap.spin === 0, `${name}: let go he straightens (${say(tap)}, ${f2(tap.straight)} s)`);
+        const fresh = ride((t, h) => h > .15 && h < .5 ? { on: 0, right: way } : {});
+        assert.ok(fresh.spin > 2 && Math.abs(fresh.drift) < .05 && Math.abs(fresh.most) < .05, `${name}: ${hand} pressed afresh in a hang is a spin, on the spot (${(fresh.spin * 57.3).toFixed(0)} degrees, ${f2(fresh.drift)} m)`);
+        const out = ride((t, h) => ({ right: way * .8, ...(h > .1 && h < .2 ? { jumpHeld: true, jumpPressed: h < .12 } : h >= .2 && h < .217 ? { jumpReleased: true } : {}) }));
+        assert.ok(out.out && !out.fell && out.out.over * way > 3.5 && out.out.speed > 3, `${name}: Jump in that hang still takes him out over the far lip, ${hand} of the line (${out.out ? f2(out.out.over) : 'no landing'})`);
+        if (way > 0) told.push(`${f2(held.most)} m`);
+        setLegacyLipRollReplay(true); try { assert.ok(Math.abs(ride(t => ({ right: t > .34 ? way * .8 : 0 })).most) < .01, `${name}: an old take keeps to its line`); } finally { setLegacyLipRollReplay(false); }
+      }
+      course.dispose();
+    }
+    console.log(`PASS along the pipe: right or left held through one 10.4 m wide crossing carries him ${told.join(' and ')} along it in the crossing's own time.`);
+  }
+
   console.log(`PASS Side Pipe Lab (Forward): the same ${parts.filter(c => c.grp !== CAMERA).length} parts met head-on; finished in ${f1(run.t)} s on a stick held forward ` +
     `(max |z| ${sideways.toFixed(2)} with no plane walls), ${run.exits.size} pop-outs, ${run.transfers.size} spine transfers, ${run.grinds.length} rails; ` +
     'the run starts down the wall yard, and its four walls answer a runner from behind.');

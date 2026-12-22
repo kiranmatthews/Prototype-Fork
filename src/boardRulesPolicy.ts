@@ -34,6 +34,14 @@ let legacyHillRide = false;
 export function setLegacyHillRideReplay(value: boolean): void { legacyHillRide = value; }
 export function legacyHillRideReplay(): boolean { return legacyHillRide; }
 
+// Before V6 a roll under 17 m/s was put straight onto the wall under a vert
+// lip, and a pipe's ground snap could take a faster one.
+let legacyLipRoll = false;
+export function setLegacyLipRollReplay(value: boolean): void { legacyLipRoll = value; }
+export function legacyLipRollReplay(): boolean { return legacyLipRoll; }
+// ...and a crossed pipe held him to one line from behind as well as from the side.
+export function legacyPipeCarveReplay(): boolean { return legacyLipRoll; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;

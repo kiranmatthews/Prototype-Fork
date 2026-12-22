@@ -25,7 +25,7 @@ import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlant
 import { legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -518,13 +518,10 @@ const MESH_DECK_TRAVEL = new THREE.Vector3();
 //  - slowly: he sets the tail down on the coping and stops there, deck out over
 //    the transition, and WAITS. Jump, or the stick pressed on into the pipe,
 //    drops in; the stick pressed back rolls him off the lip, back onto the deck.
-//  - at a roll (the board's own cruise is one): he drops in, at once and for
-//    good. Nothing pauses it and nothing calls it off.
-//  - flat out: he is going too fast to drop in at all. He rolls off the edge
-//    into the air, and most likely clears the curve altogether.
-// A slow or a middling roll is slowed over the last of the deck, by where he
-// is on it (so it is the same at any frame rate), so that the lip is arrived at
-// and not hit: the slow one all but to rest, the middling one to about half.
+//  - at a roll (the board's own cruise is one) or faster: he rolls off the edge
+//    with a little air (LIP_ROLL_OFF).
+// The slow roll is slowed over the last of the deck, by where he is on it (so
+// it is the same at any frame rate), so that the lip is arrived at and not hit.
 /**
  * THE THROW OFF A SPRUNG SPIN BRIDGE. A timed spin bridge that is let go with a
  * body on it throws it the way the leaf goes: up, and back over the hinge onto
@@ -575,15 +572,34 @@ const GOO_POINT = new THREE.Vector3();
 const GOO_THROW = new THREE.Vector3();
 const GOO_WHEELS: THREE.Vector3[] = [];
 
+// ROLLED OFF A VERT LIP. A board that reaches the top edge of a vert wall at a
+// medium roll or better runs out of deck and leaves it: level, at its own pace,
+// the wall falling away under the wheels. The air is short (a third of a second
+// over a 3.5 m wall), and nothing on that wall reaches up for the board in it:
+// neither the drop-in's seat under the coping nor the metres of ground-snap a
+// steep transition has for a board already riding it. The first took every roll
+// under 17 m/s and the second took a roll or let it go by where in the step it
+// had crossed the edge, so the same roll sometimes flew and was mostly sucked
+// onto the curve.
+//
+// He comes down low on the transition or just past the foot of it. What he fell
+// goes into his roll there, as it does for a rider the wall carried down: with
+// it lost on the flat, the faster way in was the one that could not climb out.
+const LIP_ROLL_OFF = {
+  speed: 8,                    // m/s: from this up he leaves the edge. Slower, a side-on lip is a place to stop (below), any other is rolled over
+  carryKeep: 0.55,             // of the roll he had, this much is counted beside the fall...
+  carry: [4.5, 9.5] as const,  // ...within these (m/s): what a drop-in at that pace takes into the wall
+  down: 0.5,                   // m under the lip before a touchdown is one down in the pipe
+};
 const SIDE_ON_DROP_IN = {
   slow: 8,                    // m/s at the start of the set-up: under this he perches and waits
-  fast: 17,                   // ...and from this up he flies off the edge
+  fast: 17,                   // ...and from this up he flew off the edge, in takes recorded before every roll from `slow` up did (LIP_ROLL_OFF)
   arrive: 1.1,                // m/s a perch rolls onto the coping at
   footBrake: 20,              // m/s² a RUNNER is slowed by over the last of the deck, to arrive at that pace (a run stops in 2 m by itself)
   perchBrake: 15,             // m/s², on average, a slow roll is brought to the coping with...
   perchSetUp: [0.45, 2.2] as const, // ...so the set-up is as long as that takes, within these (m)
-  tapSeconds: 0.2,            // a middling roll is slowed over about this long...
-  tapSetUp: [1.2, 2.8] as const,    // ...which is this much deck, at the least and the most (m)
+  tapSeconds: 0.2,            // (those takes again) a middling roll was slowed over about this long...
+  tapSetUp: [1.2, 2.8] as const,    // ...which was this much deck, at the least and the most (m)
   tapKeep: 0.55,              // ...down to this much of its speed at the lip
   carry: [4.5, 9.5] as const, // m/s a committed drop-in takes into the wall, least and most
   perchCarry: 4,              // ...and what one from rest does
@@ -634,6 +650,23 @@ const LIE_TURN = new THREE.Quaternion();
 const SIDE_ON_HANG_RETURN = {
   onLine: 0.02, // m: a hang this near a straight face's plane left that face, and is on it again coming down
   fall: 0.55,   // m/s: ...once it is falling in earnest (a touchdown turns a heading down the wall only for more than 0.5)
+};
+// ALONG A CROSSED PIPE SEEN FROM BEHIND. A side-on pipe is ridden across, wall to
+// wall, and from the side that line is all the camera can see. Met head-on there
+// is a whole width of pipe to each hand, and he used to be held to the line he
+// dropped in on. So where the line runs into the picture, left and right carve
+// him along the pipe: beside the swing, never out of it, so a crossing takes the
+// time it takes wherever in the pipe it is ridden.
+const PIPE_CARVE = {
+  speed: 6.5,      // m/s along the pipe with the stick hard over
+  turnIn: 10,      // 1/s he comes onto that (two thirds of it in a tenth of a second)...
+  straighten: 8,   // 1/s ...and back onto the straight line once it is let go
+  hang: 4,         // 1/s for both in a hang, and in the air out of one: there is only a lean to do it with
+  hangSpeed: 5,    // m/s the most of it a held stick keeps up in the air
+  end: 0.6,        // m short of the pipe's end where there is no more of it to go along. A hang nearer to it than 0.4 m has lost its wall
+  endEase: 7,      // 1/s he is eased up to that at...
+  endBrake: 70,    // m/s² ...at this much at the most: dropped in at an angle right beside the end, he is not stopped dead
+  endHard: 0.2,    // m short of it he never passes
 };
 const LEDGE_HANG_DEPTH = 1.25;
 /** A body hanging from a slot step is knocked off when it is this close to the face of the wall the step slides into. */
@@ -2454,8 +2487,9 @@ export class Player {
   /** Riding a park's transition face: he travels in the wall's own frame (the
    * step's skateSurfaceDirection), and his facing reads that travel there. */
   get facesInWallFrame(): boolean {
-    return !!this.runLevel?.parkSurfaces && this.grounded && this.freeSkate && this.state === 'ride' &&
-      this.groundHit?.mesh?.userData.pipeTransition === true && this.rideNormal.y < .995;
+    return this.grounded && this.freeSkate && this.state === 'ride' && this.rideNormal.y < .995 &&
+      (!!this.runLevel?.parkSurfaces && this.groundHit?.mesh?.userData.pipeTransition === true ||
+        this.pipeCarve !== 0 && this.groundHit?.halfpipe?.sideOn === true);
   }
   private readonly surfaceVelocity = new THREE.Vector3();
   private readonly parkCameraForward = new THREE.Vector3();
@@ -2606,6 +2640,9 @@ export class Player {
   private dropInFlyPipe: DropInLip['key'] | null = null;
   /** This step took him over such a lip: he leaves it in the air (the ground follow must not reach down the wall for him). */
   private dropInFlewOff = false;
+  /** The lip this air rolled off at speed: how high it stands, how fast he left it, whose it is (null: a swept or an
+   * imported wall's), and the turn the stick was already held to there, which spins nothing until it is let go. */
+  private lipRollOff: { y: number; v: number; pipe: Halfpipe | null; turn: number } | null = null;
   /** Stood on the coping and told to go: seconds into the lean that takes him off it (-1: not yet told). */
   private dropInTipT = -1;
   // How the drop-in stance is drawn (see SkatePoseInput.dropIn): presentation only.
@@ -2630,6 +2667,9 @@ export class Player {
   // SIDE-ON PIPES. A direction that was already held when the air began is the
   // travel stick, not a spin request: it stays inert until it is let go.
   private sideOnSpinLatch = 0;
+  /** m/s he is moving along a crossed pipe seen from behind (PIPE_CARVE), along world x or z, and which. */
+  private pipeCarve = 0;
+  private pipeCarveAxis: 'x' | 'z' = 'x';
   // Null keeps the original horizontal controls, including their take-off latches.
   sideScrollSpin: number | null = null;
   // ...and the same for a lean: of a rail caught on a side-on line, and of a
@@ -6887,10 +6927,11 @@ export class Player {
     this.lipStallT = 0;
     this.lipPipe = null; this.authoredLip = null;
     this.lipCoolT = 0;
-    this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInDeck = this.dropInSetup = null; this.dropInFlyPipe = null; this.dropInExitCoping=null; this.dropInSetK = 0; this.dropInTipT = -1;
+    this.dropInPerch = this.dropInPerchFromFoot = false; this.dropInDeck = this.dropInSetup = null; this.dropInFlyPipe = null; this.lipRollOff = null; this.dropInExitCoping=null; this.dropInSetK = 0; this.dropInTipT = -1;
     this.dropInStancePose = this.dropInLeanPose = this.dropInCrouchPose = 0;
     this.hangPipe = null;
     this.sideOnSpinLatch = this.sideOnBalanceLatch = 0;
+    this.pipeCarve = 0;
     this.sideScrollSpin = null;
     this.sideOnCarryArmed = false;
     this.exitBackWall = null;
@@ -11430,7 +11471,10 @@ export class Player {
       this.walkIntent.set(0, 0, 0);
     }
     this.freeSkate = free;
-    if (this.freeSkate && sidePipe && !this.isBailing) this.lockSideOnHeading(sidePipe);
+    if (this.freeSkate && sidePipe && !this.isBailing) {
+      this.stepPipeCarve(sidePipe, dt);
+      this.lockSideOnHeading(sidePipe);
+    }
     else if (this.freeSkate && sideLine && this.grounded && !this.isBailing) {
       // one line: the board points up it or down it, never across
       const dir = Math.abs(this.axisF.x) >= 0.2 ? this.axisF.x : Math.abs(this.lastVelX) > 0.5 ? this.lastVelX : 1;
@@ -12301,6 +12345,9 @@ export class Player {
       if (input.moveX !== 0) {
         this.pos.addScaledVector(this.axisL, input.moveX * Math.min(TUNING.crawlSpeed, groundSpeedLimit(this.groundHit)) * dt);
       }
+    } else if (this.pipeCarve !== 0 && this.freeSkate) {
+      if (!sidePipe) this.easePipeCarve(0, PIPE_CARVE.straighten, dt); // (out of the pipe, he straightens up)
+      this.pos[this.pipeCarveAxis] += this.pipeCarve * dt;
     } else if (slideStepDistance >= 0) {
       // exact slide displacement already includes both course components
     } else if (!this.freeSkate && !skating && !(this.charging && this.chargePlanted)) {
@@ -12338,6 +12385,7 @@ export class Player {
     // its coping. Seat it on the wall, board down, before the ground follow
     // below can read the empty air past the lip as a ledge to fall off.
     this.dropInFlewOff = false;
+    this.lipRollOff = null;
     if (this.tryPipeDropIn(stepFromX, stepFromZ) && (this.dropInPerch || !this.dropInDeck?.pipe)) return;
     // At a curved mesh lip the last deck triangle and the first wall triangle
     // can share the takeoff point. Ground follow must yield this tick once
@@ -12430,6 +12478,9 @@ export class Player {
         this.rideNormal.copy(floor.normal);
       }
     }
+    // Rolling on the flat, fast enough to leave a vert lip in the air if this step has carried him over one (LIP_ROLL_OFF).
+    const lipSpeed = this.freeSkate && !this.isBailing && !this.dropInFlewOff && !legacyLipRollReplay() &&
+      previousGroundHit !== null && !previousGroundHit.halfpipe && previousNormalY > .9 && Math.abs(this.speed) >= LIP_ROLL_OFF.speed;
     if (!hit && !flewFromMesh && this.freeSkate && this.groundHit?.vert === true && (this.groundHit.mesh?.userData.vertRampMesh || this.groundHit.mesh?.userData.authoredVertMesh)) {
       const mesh = this.groundHit.mesh;
       // Follow the face along its normal. A world-down feeler becomes
@@ -12454,6 +12505,8 @@ export class Player {
           if (normal.y >= -.025) normal.setY(0).normalize();
         }
         if (normal.dot(this.rideNormal) <= 0.25) continue;
+        // (a step that ends a hand's width past the edge has the wall within the feeler's reach: over a lip at speed it is not felt for)
+        if (lipSpeed && normal.y < .5 && contact.point.y < this.pos.y) { this.rollOffLip(null, this.pos.y); break; }
         if (normal.y >= 0 && contact.point.distanceTo(this.pos) < 0.7) {
           this.pos.copy(contact.point);
           const support = contact.object;
@@ -12515,7 +12568,13 @@ export class Player {
     // Let the wheels roll into an air off a metal lid. The regular 1.4 m
     // ground snap would put the board back at floor height in one frame.
     const leavingMetal = this.freeSkate && previousGroundHit?.crate && metalCrate(previousGroundHit.crate);
-    const baseDownWindow = leavingMetal || leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
+    // The lip of a wall no drop-in is set up for: a swept ramp's own deck, or a floor laid against a pipe.
+    if (lipSpeed && !this.lipRollOff && hit && hit.y < this.pos.y &&
+        (hit.halfpipe ? steepHit && hit.vert !== false : hit.vert === true && hit.normal.y < .5))
+      this.rollOffLip(hit.halfpipe ?? null, this.pos.y);
+    // (a step that ends a centimetre past the edge has the wall that near under it: over a lip at speed no height is near enough)
+    const baseDownWindow = this.lipRollOff ? -1 :
+      leavingMetal || leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
     let downWindow = !this.freeSkate && !steepHit && previousGroundHit?.mesh?.userData.solidSides
       ? Math.min(baseDownWindow, FOOT_STEP) : baseDownWindow;
     if (!legacyGeometryReplay() && hit && !this.freeSkate && !this.isBailing && (!this.crawling || !legacyStepReplay()) &&
@@ -13354,6 +13413,7 @@ export class Player {
     // Non-pipe hangs first RE-AIM that plane at whatever the wall feeler
     // finds, so curved walls and bowl corners carry the hang around with them.
     if (this.vertAir && !this.hangPipe && !this.pipeHang && !this.parkWallGlue) this.trackVertWall(level, dt);
+    if (this.pipeCarve !== 0) this.stepPipeCarveAir(dt);
     if (this.pinSideOnHang() || this.sideOnCarryArmed) this.stepSideOnCarry(level);
     if (this.vertAir) {
       // BALLISTIC VERT (THPS): the air is free flight. The launch already did
@@ -14043,6 +14103,18 @@ export class Player {
           const keep = THREE.MathUtils.lerp(Math.abs(this.speed), tangSpeed, TUNING.landingFlow);
           this.speed = hit.gravityTrack ? keep : Math.min(keep, Math.max(TUNING.downhillMax+this.trickSpeedBoost, this.grindBoostT > 0 ? this.speedPadCap : 0, this.skateOverdriveCeiling));
         }
+      }
+      // ROLLED OFF A LIP, down in the same pipe: what he fell is in his roll (LIP_ROLL_OFF).
+      const rolled = this.lipRollOff;
+      this.lipRollOff = null;
+      if (rolled && !this.isBailing && this.airFromSkate && this.freeSkate && !hit.crate && hit.moverId === undefined &&
+          hit.trampolineBounce === undefined && !hit.gravityTrack &&
+          (rolled.pipe === null || hit.halfpipe === rolled.pipe) && rolled.y - hit.y > LIP_ROLL_OFF.down) {
+        // (come over the lip at an angle, what of his roll runs along the pipe goes on along it: a fall adds nothing to that)
+        if (hit.halfpipe?.sideOn) this.pipeCarve = this.rollAlongPipe(hit.halfpipe);
+        const carried = THREE.MathUtils.clamp(rolled.v * LIP_ROLL_OFF.carryKeep, LIP_ROLL_OFF.carry[0], LIP_ROLL_OFF.carry[1]);
+        const flow = Math.sqrt(carried * carried + 2 * TUNING.groundGravity * (rolled.y - hit.y));
+        if (Math.abs(this.speed) < flow) this.speed = Math.min(flow, TUNING.downhillMax) * (this.speed < 0 ? -1 : 1);
       }
       // FAKIE DROP-IN (THPS rules): a pipe-hang drop that lands travelling
       // roughly OPPOSITE the way it took off has effectively switched stance —
@@ -14898,7 +14970,8 @@ export class Player {
       this.pipeHang = true;
       this.grabSpinAngle = 0; // start the hang un-spun; a held direction rotates from here
     }
-    this.sideOnSpinLatch = this.groundHit?.halfpipe?.sideOn ? this.sideOnTravelStick(this.groundHit.halfpipe) : 0;
+    this.sideOnSpinLatch = this.groundHit?.halfpipe?.sideOn
+      ? this.sideOnTravelStick(this.groundHit.halfpipe) || Math.sign(this.pipeCarveStick(this.groundHit.halfpipe)) : 0;
     if (launch) {
       this.vVel += TUNING.hangLaunch;
       this.charging = false;
@@ -16751,6 +16824,78 @@ export class Player {
     return Math.abs(lineOnScreenX) > 0.5 && Math.abs(rx) > 0.3 ? Math.sign(rx) : 0;
   }
 
+  /** Left or right on the stick, where the pipe is crossed into the picture and they run along it (0 in a side view). */
+  private pipeCarveStick(hp: Halfpipe): number {
+    if (legacyPipeCarveReplay() || !this.runLevel || !this.freeSkate) return 0;
+    const lineOnScreenX = hp.axis === 'z' ? -this.camDir.z : this.camDir.x;
+    const rx = this.rawInput?.moveX ?? 0;
+    return Math.abs(lineOnScreenX) <= 0.5 && Math.abs(rx) > 0.15 ? rx : 0;
+  }
+
+  private easePipeCarve(target: number, rate: number, dt: number): void {
+    this.pipeCarve += (target - this.pipeCarve) * (1 - Math.exp(-rate * dt));
+    if (target === 0 && Math.abs(this.pipeCarve) < 0.05) this.pipeCarve = 0;
+  }
+
+  /** How far he is into the last of a pipe, where a hang has no wall beside it to come back to (m, 0 short of it). */
+  private pastPipeCarveEnd(hp: Halfpipe): number {
+    const at = hp.alongCoord(this.pos.x, this.pos.z), lo = Math.min(hp.l0, hp.l1), hi = Math.max(hp.l0, hp.l1);
+    const end = Math.min(PIPE_CARVE.end, (hi - lo) / 2);
+    return Math.max(0, at - (hi - end), lo + end - at);
+  }
+
+  /** Eased to a stop short of the pipe's ends, and back in from beyond that: there is nothing past them to ride. */
+  private holdPipeCarve(hp: Halfpipe, dt: number): void {
+    const {endEase, endBrake, endHard} = PIPE_CARVE;
+    const at = hp.alongCoord(this.pos.x, this.pos.z), lo = Math.min(hp.l0, hp.l1), hi = Math.max(hp.l0, hp.l1);
+    const end = Math.min(PIPE_CARVE.end, (hi - lo) / 2);
+    const least = (lo + end - at) * endEase, most = (hi - end - at) * endEase;
+    if (this.pipeCarve > most) this.pipeCarve = Math.max(most, this.pipeCarve - endBrake * dt);
+    else if (this.pipeCarve < least) this.pipeCarve = Math.min(least, this.pipeCarve + endBrake * dt);
+    this.pipeCarve = THREE.MathUtils.clamp(this.pipeCarve,
+      Math.min(0, (lo + endHard - at) / dt), Math.max(0, (hi - endHard - at) / dt));
+  }
+
+  /** The line across this pipe runs into the picture: it is ridden along as well as across. */
+  private crossedIntoView(hp: Halfpipe): boolean {
+    return !legacyPipeCarveReplay() && Math.abs(hp.axis === 'z' ? this.camDir.z : this.camDir.x) <= 0.5;
+  }
+
+  /** What of his roll runs along such a pipe as he comes into it (m/s along its own axis; a few degrees are nothing). */
+  private rollAlongPipe(hp: Halfpipe): number {
+    const along = this.crossedIntoView(hp) ? (hp.axis === 'z' ? this.axisF.z : this.axisF.x) * this.speed : 0;
+    return Math.abs(along) > 0.5 ? THREE.MathUtils.clamp(along, -PIPE_CARVE.speed, PIPE_CARVE.speed) : 0;
+  }
+
+  /** One step of the carve along a crossed pipe (PIPE_CARVE), before the heading is put back on the line across it. */
+  private stepPipeCarve(hp: Halfpipe, dt: number): void {
+    const rx = this.pipeCarveStick(hp), zAxis = hp.axis === 'z';
+    // Dropped in at an angle: what of his roll ran along the pipe goes on as the carve.
+    if (this.sideTravel === 0 && this.pipeCarve === 0) this.pipeCarve = this.rollAlongPipe(hp);
+    // (come down right beside the end of a pipe, he is brought in from it: a hang there would lose its wall)
+    const beside = this.crossedIntoView(hp) && this.pastPipeCarveEnd(hp) > 0.02;
+    if (rx === 0 && this.pipeCarve === 0 && !beside) return;
+    this.pipeCarveAxis = hp.axis;
+    // (right on the screen, as the pipe's own coordinate)
+    const right = this.boardInputBasis(this.runLevel!);
+    const way = zAxis ? right.x : -right.z;
+    this.easePipeCarve(rx * Math.sign(way) * PIPE_CARVE.speed, rx !== 0 ? PIPE_CARVE.turnIn : PIPE_CARVE.straighten, dt);
+    this.holdPipeCarve(hp, dt);
+  }
+
+  /**
+   * ...and in the air over it. The stick that was carving him up the wall goes on carrying him along it
+   * and spins nothing (sideOnSpinLatch). Let go, he straightens. Pressed afresh, it is a spin.
+   */
+  private stepPipeCarveAir(dt: number): void {
+    const hp = this.sideOnHangPipe, held = this.sideOnSpinLatch !== 0 ? this.rawInput?.moveX ?? 0 : 0;
+    const keep = Math.abs(held) > 0.3 && Math.sign(held) === this.sideOnSpinLatch
+      ? Math.sign(this.pipeCarve) * Math.min(Math.abs(this.pipeCarve), PIPE_CARVE.hangSpeed) : 0;
+    this.easePipeCarve(keep, PIPE_CARVE.hang, dt);
+    if (hp) this.holdPipeCarve(hp, dt);
+    this.pos[this.pipeCarveAxis] += this.pipeCarve * dt;
+  }
+
   /** Keep the board on the pipe's cross axis; the swing only ever reverses. */
   private lockSideOnHeading(hp: Halfpipe): void {
     const zAxis = hp.axis === 'z';
@@ -16772,11 +16917,11 @@ export class Player {
    * board there, tail set on the coping, and waits to be told (stepRide: Jump or
    * the stick pressed on drops in, the stick pressed back steps him off again).
    * Already on the board, what the lip does depends on how fast it is reached
-   * (SIDE_ON_DROP_IN): he stops on it and waits, or drops straight in — the board
-   * is put on the wall just under the lip, pointing down the transition, with
-   * his speed still in it, the same hand-over a coping grind's drop-in makes,
-   * minus the grind — or leaves it in the air (and this returns false: the step
-   * goes on as a roll off an edge).
+   * (SIDE_ON_DROP_IN, LIP_ROLL_OFF): he stops on it and waits, or leaves it in
+   * the air (and this returns false: the step goes on as a roll off an edge).
+   * Told to go from the coping he drops in: the board is put on the wall just
+   * under the lip, pointing down the transition, the same hand-over a coping
+   * grind's drop-in makes, minus the grind.
    */
   private tryPipeDropIn(fromX: number, fromZ: number): boolean {
     if (!this.grounded || this.state !== 'ride' || this.isBailing || (this.lipPipe !== null || this.authoredLip !== null) ||
@@ -16789,7 +16934,7 @@ export class Player {
     const approach = Math.max(Math.abs(this.speed), this.lastPlanar);
     const setup = this.dropInSetup?.key === lip.key ? this.dropInSetup : null;
     const fast = this.freeSkate && (this.dropInFlyPipe === lip.key ||
-      (setup?.v0 ?? approach) >= SIDE_ON_DROP_IN.fast);
+      (setup?.v0 ?? approach) >= this.lipFlySpeed);
     // A real coping has thickness. Its solid face reaches the leading foot
     // or truck before the rider pivot crosses the line. A fast roll still
     // flies from the edge itself. Analytic lab decks have no solid rim.
@@ -16819,12 +16964,11 @@ export class Player {
     // On the board: by how fast he came at it (the set-up over the last of the deck decided, if there was one).
     this.dropInSetup = null;
     const came = setup ? setup.v0 : approach;
-    if (this.dropInFlyPipe === lip.key || came >= SIDE_ON_DROP_IN.fast) {
-      // Off the edge and into the air. The stick that was rolling him here goes on being the way he
-      // is going: it spins nothing until it has been let go (see spinStick).
+    if (this.dropInFlyPipe === lip.key || came >= this.lipFlySpeed) {
       this.dropInFlyPipe = lip.key;
       this.dropInFlewOff = true;
-      this.sideOnSpinLatch = this.travelStickAcrossLip(inward.x, inward.z);
+      if (legacyLipRollReplay()) this.sideOnSpinLatch = this.travelStickAcrossLip(inward.x, inward.z);
+      else this.rollOffLip(lip.pipe, center.y);
       return false;
     }
     if (setup ? setup.perch : came < SIDE_ON_DROP_IN.slow) { this.beginDropInPerch(lip, came); return true; }
@@ -16834,12 +16978,22 @@ export class Player {
     return true;
   }
 
+  /** The roll a vert lip is left in the air at (LIP_ROLL_OFF). */
+  private get lipFlySpeed(): number { return legacyLipRollReplay() ? SIDE_ON_DROP_IN.fast : LIP_ROLL_OFF.speed; }
+
+  /** Off the edge and into the air. The stick that was steering him here goes on being that (see spinStick). */
+  private rollOffLip(pipe: Halfpipe | null, y: number): void {
+    const stick = this.sideScrollSpin ?? this.rawInput?.moveX ?? 0;
+    this.lipRollOff = { y, v: Math.abs(this.speed), pipe, turn: Math.abs(stick) > .3 ? Math.sign(stick) : 0 };
+  }
+
   /**
    * THE SET-UP. On a side-on pipe's deck, on the board, rolling at its lip: over
-   * the last of the deck a slow or a middling roll is slowed, by where he is on
-   * that stretch (so it is the same at any frame rate), to arrive at the lip:
-   * all but stopped, to perch; or at about half its pace, to tip straight in.
-   * A roll flat out is not touched: it leaves the edge.
+   * the last of the deck a slow roll is slowed, by where he is on that stretch
+   * (so it is the same at any frame rate), to arrive at the lip all but stopped
+   * and perch there. A medium roll or a fast one is not touched: it leaves the edge.
+   * (In takes recorded before LIP_ROLL_OFF a middling one was slowed as well, to
+   * about half its pace, and tipped straight in.)
    * Pulling the stick back off the roll, braking or charging an ollie keep it
    * from starting, and call off a slow one that has started (he was only
    * creeping up to the edge). A roll that is going in is going in: once that
@@ -16883,8 +17037,8 @@ export class Player {
     let setup = this.dropInSetup?.key === lip.key ? this.dropInSetup : null;
     if (setup && (closing < 0.3 || (called && setup.perch) || left < -0.02)) setup = null;
     if (!setup && closing > 1 && !called && left > 0.05 && this.dropInFlyPipe !== lip.key) {
-      if (closing >= D.fast) {
-        // Too fast to drop in. Decided once, a little before the edge, and kept to: he flies.
+      if (closing >= this.lipFlySpeed) {
+        // Too fast to stop here. Decided once, a little before the edge, and kept to: he flies.
         if (left < 1.2) this.dropInFlyPipe = lip.key;
       } else {
         const perch = closing < D.slow;
@@ -17594,6 +17748,7 @@ export class Player {
     this.pipeHang = false;
     this.hangPipe = null;
     this.sideOnSpinLatch = this.sideOnBalanceLatch = 0;
+    this.pipeCarve = 0;
     this.sideOnCarryArmed = false;
     this.carryLevelT = -1;
     this.vertLatVel = 0;
@@ -18606,6 +18761,7 @@ export class Player {
     this.vertAir = this.pipeHang = this.vertTracked = false;
     this.vertLatVel = this.vertLossT = 0;
     this.hangPipe = null;
+    this.lipRollOff = null;
     this.clearCoyoteJumpWindow();
     this.boardOllieAir = false;
     this.emergencyEjectCharging = false;
@@ -19393,6 +19549,14 @@ export class Player {
     // A deliberate lateral rail hop consumes its launch direction until
     // release on either axis. Travel and pipe latches only apply to X.
     if (this.sideScrollSpin === null && this.grindExitAir && direction && direction === this.grindExitLine) return 0;
+    // Rolled off a lip, he is still coming the way he was steering: a carve held over the edge would otherwise
+    // have him a quarter round by the time his wheels are due down. Over the pipe itself he is down before half
+    // a turn could be done, so there the stick turns nothing until he is.
+    if (this.lipRollOff) {
+      const {pipe, turn} = this.lipRollOff;
+      if (direction === turn || (pipe !== null && Math.abs(pipe.crossCoord(this.pos.x, this.pos.z) - pipe.cross) < pipe.lipX)) return 0;
+      this.lipRollOff.turn = 0;
+    }
     if (this.grindExitAir && this.grindSpinInput !== 0) {
       if (direction === this.grindSpinInput) return 0;
       this.grindSpinInput = 0;

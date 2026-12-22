@@ -42,8 +42,8 @@ pressed on drops in), and Jump in the hang with the stick held
 out over a lip pops the air out across it (onto a deck, landing on the board, or into the next pipe
 over a shared ridge). A plain half takes the flag on either axis; a quarter (one wall), or any vert
 with a straight face above its curve (`lipRise`), takes it at `yaw` 0 or 180 only. Inside an
-east/west side-on `zone` such a vert rides this way without the flag. A rider who rolls up to a decked coping along the deck waits on it, drops straight in or
-flies off it by his speed (`docs/SIDE_ON_PIPES.md`). Such a pipe may give
+east/west side-on `zone` such a vert rides this way without the flag. A rider who rolls up to a decked coping along the deck waits on it or
+rolls off it with a little air, by his speed (`docs/SIDE_ON_PIPES.md`). Such a pipe may give
 each wall its own radius with `wallRise: [a, b]` (0–60; a non-zero radius is at least 0.5, and 0
 leaves that side open) and each coping its own deck depth with `wallDeck: [a, b]` (0–60). Both
 pairs are rejected on any other part. An east/west `zone` may also set `sideOn: true` to mark a
@@ -239,3 +239,5 @@ A view volume may also author the shot: `cameraPosition` and `cameraTarget` give
 An `ocean` may opt into swimming with `swimBounds: [minX, minZ, maxX, maxZ]` in world Three XZ coordinates. The four finite values must be ordered and within the existing coordinate limits. The bounds describe playable water, independently of the longer visual horizon. Actual surface height uses the ocean wave sample. Omit this property to retain a presentation-only ocean. See [SWIMMING.md](SWIMMING.md).
 
 `cameraLookAhead` is an optional level-wide presentation distance in metres (0–30). A positive value keeps that point ahead on the ordered camera lane in view, using the same branch cursor through crossings. It changes the shot’s yaw and trailing position without changing local course input, replay heading, pitch, lens, or physics. Omitting it keeps the existing camera. Native capture, copies, imports and saved-level migrations retain it.
+
+`trampolineCamera: { weight, sideTilt }` is an optional level-wide setting of the trampoline camera (`src/launchCamera.ts`). Without it the shot comes in with the height of a launch: about a tenth of it under 12 m, all of it from 55 m, so a course of small nets hardly shows it. `weight` (0 to 1) is the least of it any trampoline of the level gets. `sideTilt` (0 to 60 degrees, optional) is for side views, which otherwise keep their angle: the shot is lifted over the rider by that much at full weight and looks down at him and his landing, still square to the line he is on, at the same distance and through the same lens. Input, physics and replays are untouched. Pier Pressure uses both.

@@ -185,8 +185,8 @@ flies him at walls from the air (put on the deck, caught, or slid and rolled, ri
 of a platform's edge and of a vert's lip (the beat on the wall, the hop, the drop facing it, the roll off a
 transition), and measures the picture from each of these back to his feet, frame to frame. Then, on the
 board, it rolls him up to two lips at twelve speeds and scripts (waiting on the coping and dropped in by
-Jump or by the stick, backed out, dropped straight in whatever he presses, an ollie popped in the set-up,
-flown off the edge), walks and runs him up to a lip on foot (slowed over the last of the deck, on his
+Jump or by the stick, backed out, an ollie popped in the set-up, and from a medium roll up rolled off the
+edge with a little air), walks and runs him up to a lip on foot (slowed over the last of the deck, on his
 board at the coping with his pelvis never moved more than 0.16 m in a frame, waiting until Jump or a fresh
 press of the stick, stepped off again by
 the stick pressed back, and a jump thrown from the deck left a jump), and rides him at a quarter (into its

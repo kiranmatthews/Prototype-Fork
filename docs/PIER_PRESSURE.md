@@ -140,7 +140,9 @@ What the game does that is easy to trip over when a part is moved:
 - The two bare walls of the shaft must be too high to reach the top of, or he climbs them instead of
   kicking. The terrace at the top starts half a metre behind the far one for the same reason.
 - A side view's volume has to be deeper across the line than it is feathered along it.
-- Nobody steers in a pipe he crosses, and in the air on a board the stick only spins it. So what a pipe
-  throws him at from behind hangs dead ahead, and a pipe across the pier is wider than the deck before it:
-  at its very end he could not get out of it again.
+- In a pipe that runs across his way he can be carved left and right as he crosses it (up to 6.5 m/s, from
+  one end to the other in a crossing or two), but in the air on a board the stick only spins it. So what a
+  pipe throws him at from behind hangs dead ahead, and is wide enough to be reached from wherever in the
+  pipe he left it. A pipe across the pier is wider than the deck before it, so that whoever steers off the
+  deck's edge line still comes down inside.
 - A ladder out of a hang has to be near enough to the lip to be caught at the far end of its swing as well.

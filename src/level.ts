@@ -9,6 +9,7 @@ import { createCloudPlatform } from './cloudPlatform';
 import { isSideLoopShape, sampleLoop } from './loopRide';
 import { dressSideLoop } from './sideLoopVisual';
 import { roundCorners } from './pathNodes';
+import type { AuthoredLaunchCamera } from './launchCamera';
 export { roundCorners } from './pathNodes';
 import {createRallyDirt,createRallyCloth,createRallySponsorMaterial} from './rallyMaterials';
 import { authoredMovingGeometry } from './authoredMovingSurface';
@@ -965,7 +966,7 @@ export interface CustomComponent {
   curve?: "corner" | "spline"; // path primitive: filleted/linear corners or Catmull-Rom; terrain uses linear or spline
   vert?: boolean; // vertramp: carry the vert surface flag (default true; false = an ordinary banked road)
   hangLock?: boolean; // swept vertramp: retain airborne coping-plane contact around bends (default: on in skateparks, off elsewhere; false opts a park vert out)
-  // SIDE-ON PIPE: a straight, axis-aligned 90° vert that the course CROSSES, in over one lip and out over the other (a side-scrolling stretch looks across it; a forward one meets it head-on). It keeps the analytic pipe ride and adds what crossing it needs: the ride is locked to the cross axis (the stick pumps, it never steers along the pipe), a walker who reaches a decked coping along its deck is put on his board there and waits to be told (Jump or the stick pressed on drops in, the stick pressed back steps him off again; a rider who rolls up to it waits on it too, drops straight in or flies off it, by his speed), Jump in the hang with the stick held out over a lip pops the air out across it (onto that wall's deck, where he lands on the board like any other air, or into the pipe mouth beyond a shared ridge), and the open ends show a filled section to the camera. `deck` then reads as the depth of the deck behind each coping.
+  // SIDE-ON PIPE: a straight, axis-aligned 90° vert that the course CROSSES, in over one lip and out over the other (a side-scrolling stretch looks across it; a forward one meets it head-on). It keeps the analytic pipe ride and adds what crossing it needs: the ride is locked to the cross axis (the stick pumps; seen from behind, left and right carve along the pipe beside the swing), a walker who reaches a decked coping along its deck is put on his board there and waits to be told (Jump or the stick pressed on drops in, the stick pressed back steps him off again; a rider who rolls up to it slowly waits on it too, and from a medium roll up leaves the edge with a little air), Jump in the hang with the stick held out over a lip pops the air out across it (onto that wall's deck, where he lands on the board like any other air, or into the pipe mouth beyond a shared ridge), and the open ends show a filled section to the camera. `deck` then reads as the depth of the deck behind each coping.
   // In a side-on zone a vert does not need the flag to be one: ANY straight vertramp standing in it with its section along the line (yaw 0 or 180, arc 90, no outerBank) is seen across its section and rides the same analytic profile, a quarter (one wall, the flat open on the other side) as much as a half, with its `lipRise` and its `deck`. Outside such a zone the flag is what says so, on the same shapes; and it is what lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
   // SIDE-ON ZONE (east/west `zone`): the stretch is played on ONE line. A board there cannot carve a U-turn in depth, so its heading stays on the travel axis and the stick held against travel is the pull-back brake.
   sideOn?: boolean;
@@ -1378,6 +1379,8 @@ export interface CustomLevelData {
   cameraLookAhead?: number;
   /** One persistent native follow rig; avoids composing a course from fixed shots. */
   cameraRig?: { camDist:number; camHeight:number; camPitch:number; camFov:number };
+  /** The trampoline camera on this course's own terms: how much of it at the least (0..1), and how far a side view is lifted (degrees). */
+  trampolineCamera?: AuthoredLaunchCamera;
   /** 0..1 level-authored widening of ledge reach/timing; absent keeps global feel. */
   ledgeAssist?: number;
   /** False disables automatic wall/mesh ledge catches in this course. */
@@ -2907,7 +2910,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce", "legacyBounce",
@@ -3224,6 +3227,11 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       ![rig.camDist,rig.camHeight,rig.camPitch,rig.camFov].every(n=>typeof n==='number'&&Number.isFinite(n))||
       rig.camDist<2||rig.camDist>18||rig.camHeight<.5||rig.camHeight>12||
       rig.camPitch<-10||rig.camPitch>45||rig.camFov<35||rig.camFov>75)return null;
+  }
+  if (source.trampolineCamera !== undefined) {
+    const shot = source.trampolineCamera;
+    if (!shot || !hasOnlyKeys(shot, new Set(['weight', 'sideTilt'])) || !Number.isFinite(shot.weight) || shot.weight < 0 || shot.weight > 1 ||
+      shot.sideTilt !== undefined && (!Number.isFinite(shot.sideTilt) || shot.sideTilt < 0 || shot.sideTilt > 60)) return null;
   }
   if (source.cameraAirLift !== undefined && (typeof source.cameraAirLift !== "number" ||
       !Number.isFinite(source.cameraAirLift) || source.cameraAirLift < 0 || source.cameraAirLift > 1)) return null;
@@ -4783,6 +4791,7 @@ export class Level {
   wallPlantSurface(box: THREE.Box3): boolean { return !this.unplantableWalls.has(box); }
   cameraLookAhead: number | undefined; // presentation only; lane/input direction stays local
   cameraRig: CustomLevelData["cameraRig"];
+  trampolineCamera: CustomLevelData["trampolineCamera"];
   cameraAirLift: number | undefined; // presentation only; does not change lane/input frames
   skatepark = false;
   /** Shopify skate's board rules (boardRulesPolicy): a stopped board stays
@@ -8029,6 +8038,7 @@ export class Level {
       cameraAirLift: this.cameraAirLift,
       cameraLookAhead: this.cameraLookAhead,
       ...(this.cameraRig ? {cameraRig:{...this.cameraRig}} : {}),
+      ...(this.trampolineCamera ? {trampolineCamera:{...this.trampolineCamera}} : {}),
       ...(this.capturedOceanSpec ? { ocean: JSON.parse(JSON.stringify(this.capturedOceanSpec)) as CustomOceanData } : {}),
       ...(this.capturedShoreFoam ? {shoreFoam:structuredClone(this.capturedShoreFoam)} : {}),
       ledgeAssist: this.ledgeAssist > 0 ? r2(this.ledgeAssist) : undefined,
@@ -8202,6 +8212,7 @@ export class Level {
     this.cameraAirLift = data.cameraAirLift;
     this.cameraLookAhead = data.cameraLookAhead;
     this.cameraRig = data.cameraRig ? {...data.cameraRig} : undefined;
+    this.trampolineCamera = data.trampolineCamera ? {...data.trampolineCamera} : undefined;
     this.minefields = data.minefields?.length ? new Minefields(data.minefields) : null;
     this.killY = data.killY;
     this.fallRecoveryDrop = data.fallRecoveryDrop;

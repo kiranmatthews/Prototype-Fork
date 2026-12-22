@@ -562,17 +562,18 @@ double jump (5.5 m) does not. A stack's cap drops into the lane when its base is
 side-scrolling course seen that way, part for part). Mark each vert `sideOn`: without a side-on zone
 round it that is what says the course crosses it. Every move is then the same, read against the camera:
 forward to the near coping puts him on his board there, Jump or forward again drops him in, Jump in the
-far hang with the stick forward pops him out, back at a lip he is waiting on takes him off it, and left
-and right only ever lean a rail. Three things change for
-the designer:
+far hang with the stick forward pops him out, and back at a lip he is waiting on takes him off it. Left
+and right, which lean a rail, carve him along the pipe as he crosses it: up to 6.5 m/s to the side, in the
+crossing's own time. Three things change for the designer:
 
 - **The camera.** A rig trailing low behind the rider loses him behind the near deck on the way down and
   out of the top of the frame in a hang. Give the level a higher, steeper `cameraRig` (the forward lab:
   6.5 m back, 7.5 m up, 34° down) and `cameraAirLift: 1`, so the picture rises with a hang.
-- **The line.** The ride across a pipe is locked to its cross axis, so the stick does not steer along it:
-  he leaves a pipe as far off the centre line as he entered it. Whatever a hang has to reach (a rail over
-  the lip, a box over the coping) hangs where the approach lines him up, and the deck before the lip is
-  where he does it: ≥ 4 m of it.
+- **The line.** The swing across a pipe is locked to its cross axis, and left and right carve him along it
+  beside that: up to 6.5 m/s on the surface and 5 m/s kept up in a hang, about 4.5 m to either hand by the
+  next hang, with no change to the crossing's time. Whatever a hang has to reach (a rail over the lip, a box
+  over the coping) hangs within that of where the approach lines him up; dead ahead if it is to be caught by
+  a player who only holds forward. Things set to one side of a pipe's flat are a choice of line.
 - **A stretch played back toward the camera** needs a view of its own (a heading-only `cameraView` over
   it, yaw toward its travel). The rig takes about a second to come round, so leave ≥ 10 m of plain floor
   between where the turn begins and the first thing it faces. A direction held through the turn keeps its
@@ -658,8 +659,7 @@ coping, waiting, and there the stick pressed back steps him off it onto his feet
 | Speed at the lip | The rider | Design consequence |
 |---|---|---|
 | under 8 m/s (just mounted, or within about 4 m of his push-off) | is brought to the coping, sets his tail on it and **waits**. Jump or the stick pressed on drops him in (4 m/s into the wall); the stick pressed back rolls him off the lip | the top of a drop is a place to stop and look. Put what he should read from there in view of the lip, and give the deck ≥ 3 m so the choice is his |
-| 8–17 m/s (a cruise, a charge along one 7 m deck) | **drops straight in**, slowed to 55 % over the last 1.2–2.8 m, with no pause and no way to call it off | arrives on the wall at 4.5–9.5 m/s whatever he pressed: the wall's own height then sets his speed at its foot (a 5 m wall: 23 m/s) |
-| 17 m/s and up (the foot of any wall ≥ 3 m, a long charge, a downhill deck) | **rolls off the edge into the air** with all of his speed and clears the curve (4.5 m out for every 2.5 m of wall at 17 m/s; 8 m at 20 m/s off a 5 m wall) | a staircase of verts is one drop-in and then airs. Leave ≥ 8 m of clear landing past the foot of each wall after the first, and keep hazards off that landing: he cannot shorten the air |
+| 8 m/s and up (a cruise, a charge along one deck, the foot of any wall) | **rolls off the edge with a little air**, level and with all of his speed: 0.28 s off a 2.5 m wall, 0.33 s off 3.5 m, 0.4 s off 5 m. What he falls goes into his roll as he lands | he lands low on the curve or past its foot: 4 m out from a 3.5 m lip at 12 m/s, 8 m from a 5 m one at 20 m/s. A staircase of verts is a row of airs. Leave ≥ 8 m of clear landing past the foot of each wall after the first, and keep hazards off that landing: he cannot shorten the air |
 
 Out of a pipe's air onto a deck (the pop-out) he lands on the board, whatever the stick is doing: nothing
 dismounts him but the brake or running out of speed. Board Abandon is open in that air and in a spine

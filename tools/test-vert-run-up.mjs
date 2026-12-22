@@ -115,6 +115,7 @@ const levelEntry = { id: '__vert_run_up', name: 'vert run-up', data: { v: 1, nam
 await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) => {
   const R = await server.ssrLoadModule('/src/vertRunUp.ts');
   const { VERT_RUN_UP: A, VERT_MISS_ROLL, VertWall, VertRunPlan, vertRunOutcome, throughKeys } = R;
+  const { setLegacyLipRollReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   const f2 = v => v.toFixed(2);
   p.competitionMode = false;
 
@@ -645,7 +646,7 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
   const lieSaid = lie => `${f2(lie.off)}° off it at most (at ${lie.at}), ${f2(lie.more)}° more in a frame than the ground turned (which was ${f2(lie.bend)}° at most), his pelvis ${f2(lie.seat)} m over it in a frame (at ${lie.seatAt})`;
   // ---- rolling off a deck into a vert on the board: by how fast the lip is reached ----
   // (`then` scripts the stick and Jump once he is stood on the coping: steps since he got there -> { x, jump })
-  const rollUp = (name, speed, then = () => ({ x: -1 }), { limit = 520, pullBack = false, holdTo = 3.0 } = {}) => {
+  const rollUp = (name, speed, then = () => ({ x: -1 }), { limit = 520, pullBack = false, holdTo = 3.0, nudge = 0, atLip = -1 } = {}) => {
     const [, radius, lipRise] = FIXTURES[lane(name)], lipX = WALL_X + radius, lipY = radius + lipRise, z = lane(name) * LANE;
     level.reset?.(true); p.respawn(level, true, false, { position: new THREE.Vector3(lipX + 5.4, lipY + 0.15, z), heading: new THREE.Vector3(-1, 0, 0) });
     for (let i = 0; i < 20; i++) step(idle());
@@ -657,9 +658,10 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
       let x = -1, jump = k < 40;
       if (p.dropInPerch || since >= 0) { since++; const want = then(since, p); x = want.x ?? 0; jump = !!want.jump; }
       else if (pullBack && p.dropInSetup) x = 1;
+      else if (placed && (log.flew || p.pos.x < lipX + 0.5)) x = atLip;
       input.moveX = x; input.jumpHeld = jump; input.jumpPressed = jump && !heldWas; input.jumpReleased = !jump && heldWas; heldWas = jump;
       // once the mount's own ollie is down: 4.6 m from the lip at the asked speed, held at it until 3 m (the board picks up speed of its own accord after that)
-      if (!placed && k > 40 && p.freeSkate && p.grounded && p.state === 'ride') { p.pos.x = lipX + 4.6; p.prevPos.copy(p.pos); p.speed = speed; placed = true; }
+      if (!placed && k > 40 && p.freeSkate && p.grounded && p.state === 'ride') { p.pos.x = lipX + 4.6 + nudge; p.prevPos.copy(p.pos); p.speed = speed; placed = true; }
       if (placed && since < 0 && p.grounded && p.freeSkate && p.pos.x > lipX + holdTo && !p.groundHit?.halfpipe) p.speed = speed;
       const was = { perch: p.dropInPerch, setUp: p.dropInSetup, x: p.pos.x, grounded: p.grounded, pipe: !!p.groundHit?.halfpipe, tip: p.dropInTipT };
       if (!was.perch && log.perch === 0) log.scoreBefore = p.score ?? 0;
@@ -670,7 +672,7 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
       if (p.dropInPerch) { log.perch++; log.perchAt ??= p.pos.clone(); log.yawAtPerch ??= p.visualYaw; log.meter ||= p.balanceMeter !== null; log.still = Math.max(log.still, Math.abs(p.speed)); if (p.dropInTipT >= 0) log.tipSteps++; }
       if (!was.pipe && p.groundHit?.halfpipe && p.grounded && !log.seat && !log.flew) { log.seat = { pos: p.pos.clone(), speed: p.speed, board: p.freeSkate, fromPerch: was.perch, lipSpeed: (was.x - p.pos.x) * 60 }; log.scoreAfter = p.score ?? 0; }
       if (was.grounded && !p.grounded && !log.seat && !log.flew && Math.abs(p.pos.x - lipX) < 0.5) log.flew = { x: p.pos.x - lipX, y: p.pos.y - lipY, speed: p.speed, state: p.state };
-      if (log.flew && !log.landed && p.grounded) log.landed = { x: p.pos.x, y: p.pos.y, board: p.freeSkate, pipe: !!p.groundHit?.halfpipe };
+      if (log.flew && !log.landed && p.grounded) log.landed = { x: p.pos.x, y: p.pos.y, board: p.freeSkate, pipe: !!p.groundHit?.halfpipe, speed: Math.abs(p.speed) };
       if (log.flew && !p.grounded) log.spun = Math.max(log.spun, Math.abs(p.grabSpinAngle));
       if (was.perch && !p.dropInPerch && !p.groundHit?.halfpipe) log.backedOut = { step: k, x: p.pos.x - lipX, speed: p.speed, board: p.freeSkate, yaw: p.visualYaw };
       if (log.seat) log.lowest = Math.min(log.lowest, p.pos.y);
@@ -760,24 +762,33 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
       const picture = jolt(roll, ['perch', 'back']);
       assert.ok(picture.hips < 0.13 && picture.pitch < 4 && picture.sunk < 0.02, `${label}: and that is smooth too (${f2(picture.hips)} m, ${f2(picture.pitch)} degrees, ${f2(picture.sunk)} m)`);
     }
-    // AT A ROLL: he drops in at once and for good
-    for (const [speed, pullBack] of [[12, false], [12, true], [8.6, false], [16.4, false]]) {
-      const roll = rollUp(name, speed, undefined, { pullBack }), label = `${name}: rolled into at ${speed} m/s${pullBack ? ', the stick pulled back at the last' : ''}`;
-      assert.ok(roll.perch === 0 && !roll.flew && roll.seat && !roll.seat.fromPerch && roll.seat.board, `${label}: no wait: he is on the wall the step he crosses the lip`);
-      assert.ok(roll.setUp && !roll.setUp.perch && roll.setUp.from > 1.1 && roll.setUp.from < 2.9 && Math.abs(roll.setUp.vEnd - roll.setUp.v0 * 0.55) < 1e-6,
-        `${label}: slowed for it over the last of the deck (${f2(roll.setUp?.from ?? 0)} m, to ${f2(roll.setUp?.vEnd ?? 0)} m/s)`);
-      const set = roll.rows.filter(row => row.phase === 'set');
-      assert.ok(set.every((row, i) => i === 0 || row.speed <= set[i - 1].speed + 1e-9) && set.every((row, i) => i === 0 || set[i - 1].speed - row.speed < 1.4) && set[set.length - 1].speed > 4,
-        `${label}: evenly, and never to a stop (${f2(set[set.length - 1].speed)} m/s at the lip)`);
-      assert.ok(roll.seat.speed >= 4.5 - 1e-9 && roll.seat.speed <= 9.5 + 1e-9 && Math.abs(roll.seat.speed - Math.min(9.5, Math.max(4.5, roll.setUp.vEnd))) < 0.5,
-        `${label}: and that is the speed he takes into the wall (${f2(roll.seat.speed)} m/s)`);
-      assert.ok(roll.out && roll.lowest < 0.05 && !roll.bailed, `${label}: down it and out along the flat`);
-      const ridden = tippedIn(roll);
-      assert.ok(ridden.late <= 1 && ridden.lie.frames > 4 && onTheGround(ridden.lie), `${label}: ${tippedInSaid(ridden)}`);
-      const picture = jolt(roll, ['deck', 'set', 'in']);
-      assert.ok(picture.hips < 0.13 && picture.pitch < 4, `${label}: one movement, without a jolt in it (${f2(picture.hips)} m, ${f2(picture.pitch)} degrees)`);
+    // AT A ROLL, a medium one or flat out: he leaves the edge with a little air under him. Nothing on the wall reaches up
+    // for the board (it used to be put on the curve the step it crossed the lip), and what he falls goes into his roll.
+    {
+      const [, radius, lipRise] = FIXTURES[lane(name)], tall = radius + lipRise;
+      const airs = [];
+      for (const [speed, hand] of [[8.6, 'held'], [12, 'held'], [12, 'let go'], [12, 'pulled back'], [16.4, 'held'], [17.4, 'held'], [21, 'held']]) {
+        // (which hundredth of a metre of the deck the last step begins on is chance: from a hand's width before the edge to past it)
+        for (const nudge of speed === 12 && hand === 'held' ? [0, 0.05, 0.1, 0.15] : [0]) {
+          const roll = rollUp(name, speed, undefined, { nudge, atLip: hand === 'held' ? -1 : hand === 'let go' ? 0 : 1 }), label = `${name}: rolled off at ${speed} m/s, the stick ${hand}`;
+          const off = roll.rows.findIndex(row => row.x < 0 && row.phase === 'air'), air = roll.rows.slice(off).findIndex(row => row.phase !== 'air') / 60;
+          // (held, the stick has pushed a slow roll on a little by the time he is there)
+          const rolled = roll.rows[off - 1]?.speed ?? NaN;
+          assert.ok(roll.perch === 0 && !roll.seat && !roll.setUp && roll.flew && roll.flew.state === 'air' && Math.abs(roll.flew.y) < 0.05 && roll.flew.x < 0 && Math.abs(roll.flew.speed - rolled) < 0.7 && rolled > speed - 1.5,
+            `${label}: he leaves the lip in the air, level, with all of his speed (${roll.flew ? `${f2(roll.flew.speed)} m/s, ${f2(rolled)} on the deck` : roll.seat ? 'put on the wall ' + f2(roll.lipY - roll.seat.pos.y) + ' m down' : 'never'})`);
+          assert.ok(roll.landed && roll.landed.board && !roll.bailed && air > 0.2 && air < 0.5, `${label}: a little air (${f2(air)} s of it), and down on his board (${roll.landed ? 'landed' : 'never'})`);
+          // (free fall: how far out he comes down is his own pace and the wall's height, not the wall's doing)
+          const out = roll.lipX - roll.landed.x;
+          assert.ok(out > rolled * air * 0.85 && roll.lipY - roll.landed.y > 0.55 * tall, `${label}: well out from the lip (${f2(out)} m) and most of the way down (${f2(roll.lipY - roll.landed.y)} of ${f2(tall)} m)`);
+          assert.ok(roll.spun < 1e-6, `${label}: the stick that was rolling him there spins nothing (${f2(roll.spun)})`);
+          const carried = Math.min(9.5, Math.max(4.5, roll.flew.speed * 0.55)), flow = Math.sqrt(carried ** 2 + 90 * (roll.lipY - roll.landed.y));
+          if (roll.landed.pipe) assert.ok(roll.landed.speed > flow - 1, `${label}: and what he fell is in his roll (${f2(roll.landed.speed)} m/s, ${f2(flow)} by the wall's height)`);
+          if (hand === 'held' && nudge === 0) airs.push([speed, out]);
+        }
+      }
+      assert.ok(airs.every(([, out], i) => i === 0 || out > airs[i - 1][1] + 0.05), `${name}: the faster he rolls the further out he comes down (${airs.map(([v, out]) => `${v}: ${f2(out)}`).join(', ')})`);
     }
-    // (an ollie popped in the last of that set-up is an ollie: the set-up and its stance are over the moment he is off the deck)
+    // (an ollie popped in the last of a slow roll's set-up is an ollie: the set-up and its stance are over the moment he is off the deck)
     {
       const [, radius, lipRise] = FIXTURES[lane(name)], lipX = WALL_X + radius, lipY = radius + lipRise;
       level.reset?.(true); p.respawn(level, true, false, { position: new THREE.Vector3(lipX + 5.4, lipY + 0.15, lane(name) * LANE), heading: new THREE.Vector3(-1, 0, 0) });
@@ -789,8 +800,8 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
         if (p.dropInSetup && tapped < 0) tapped = k;
         if (tapped >= 0 && k >= tapped + 2 && k < tapped + 5) jump = true; // a tap of Jump, two steps into the set-up
         input.jumpHeld = jump; input.jumpPressed = jump && !heldWas; input.jumpReleased = !jump && heldWas; heldWas = jump;
-        if (!placed && k > 40 && p.freeSkate && p.grounded && p.state === 'ride') { p.pos.x = lipX + 4.6; p.prevPos.copy(p.pos); p.speed = 12; placed = true; }
-        if (placed && tapped < 0 && p.grounded && p.pos.x > lipX + 3.0) p.speed = 12;
+        if (!placed && k > 40 && p.freeSkate && p.grounded && p.state === 'ride') { p.pos.x = lipX + 4.6; p.prevPos.copy(p.pos); p.speed = 7; placed = true; }
+        if (placed && tapped < 0 && p.grounded && p.pos.x > lipX + 2.2) p.speed = 7;
         step(input); p.stepDropInPresentation();
         // (the set-up itself is dropped at the top of his next step; nothing of it is drawn or owned even in this one)
         if (tapped >= 0 && !p.grounded && p.state === 'air') { aired++; if ((aired > 1 && p.dropInSetup) || p.dropInOwnsRide || p.dropInStancePose > 0 || p.dropInLeanPose > 0) stale++; }
@@ -798,15 +809,24 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
       }
       assert.ok(tapped >= 0 && aired > 6 && stale === 0 && !perched && !seated, `${name}: Jump tapped in the set-up pops an ollie, and nothing of the drop-in follows him into the air (${aired} steps of air, ${stale} with it)`);
     }
-    // FLAT OUT: he is not dropping in at all. Off the edge, into the air, and over the curve
+    // IN A TAKE RECORDED BEFORE THAT, a middling roll still drops straight in, and only one flat out (17 m/s) leaves the edge
+    setLegacyLipRollReplay(true);
+    for (const [speed, pullBack] of [[12, false], [12, true], [8.6, false], [16.4, false]]) {
+      const roll = rollUp(name, speed, undefined, { pullBack }), label = `${name}: an old take, rolled into at ${speed} m/s${pullBack ? ', the stick pulled back at the last' : ''}`;
+      assert.ok(roll.perch === 0 && !roll.flew && roll.seat && !roll.seat.fromPerch && roll.seat.board, `${label}: no wait: he is on the wall the step he crosses the lip`);
+      assert.ok(roll.setUp && !roll.setUp.perch && roll.setUp.from > 1.1 && roll.setUp.from < 2.9 && Math.abs(roll.setUp.vEnd - roll.setUp.v0 * 0.55) < 1e-6,
+        `${label}: slowed for it over the last of the deck (${f2(roll.setUp?.from ?? 0)} m, to ${f2(roll.setUp?.vEnd ?? 0)} m/s)`);
+      assert.ok(roll.seat.speed >= 4.5 - 1e-9 && roll.seat.speed <= 9.5 + 1e-9 && Math.abs(roll.seat.speed - Math.min(9.5, Math.max(4.5, roll.setUp.vEnd))) < 0.5,
+        `${label}: and that is the speed he takes into the wall (${f2(roll.seat.speed)} m/s)`);
+      assert.ok(roll.out && roll.lowest < 0.05 && !roll.bailed, `${label}: down it and out along the flat`);
+    }
     for (const speed of [17.4, 21]) {
-      const roll = rollUp(name, speed), label = `${name}: rolled off at ${speed} m/s`;
-      assert.ok(roll.perch === 0 && !roll.seat && !roll.setUp && roll.flew && roll.flew.state === 'air' && Math.abs(roll.flew.y) < 0.05 && roll.flew.x < 0 && Math.abs(roll.flew.speed - speed) < 0.5,
-        `${label}: he leaves the lip in the air, level, with all of his speed (${roll.flew ? f2(roll.flew.speed) + ' m/s' : 'never'})`);
-      assert.ok(roll.landed && roll.landed.board && !roll.landed.pipe && roll.landed.x < WALL_X - 0.5 && Math.abs(roll.landed.y) < 0.05 && !roll.bailed,
+      const roll = rollUp(name, speed), label = `${name}: an old take, rolled off at ${speed} m/s`;
+      assert.ok(roll.perch === 0 && !roll.seat && !roll.setUp && roll.flew?.state === 'air' && roll.landed?.board && !roll.landed.pipe && roll.landed.x < WALL_X - 0.5 && !roll.bailed,
         `${label}: clears the curve and comes down on the flat beyond it, on his board (${roll.landed ? f2(WALL_X - roll.landed.x) + ' m past its foot' : 'never'})`);
       assert.ok(roll.spun < 1e-6, `${label}: the stick that was rolling him there spins nothing (${f2(roll.spun)})`);
     }
+    setLegacyLipRollReplay(false);
     // (a slow roll is one under 8 m/s as the set-up begins: this one perches, the 8.6 above did not)
     {
       const roll = rollUp(name, 7.4, () => ({ x: -1 }), { limit: 260, holdTo: 2.2 });

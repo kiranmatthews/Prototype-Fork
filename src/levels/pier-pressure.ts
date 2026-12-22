@@ -109,6 +109,8 @@ const crate = (x: number, y: number, kind: NonNullable<CustomComponent['kind']>,
   add({ t: 'crate', p: [r(x), r(y), LINE], kind, grp: GR.crates, nm, ...extra });
 /** Boxes a rider goes straight through: two on the deck, one on top. They are the drum of the front: one hit a beat or two after a landing. */
 const drum = (x: number, y: number, nm: string): void => { crate(x - G / 2, y, 'wood', nm); crate(x + G / 2, y, 'wood', nm); crate(x, y + G, 'wood', nm); };
+/** How hard a net throws (m/s up). */
+const NET = 23;
 let checkpoints = 0;
 const checkpointAt = (p: [number, number, number], where: string): void => add({ t: 'checkpoint', p, grp: GR.deck, nm: `Checkpoint ${++checkpoints}: ${where}` });
 const checkpoint = (x: number, top: number, where: string): void => checkpointAt([r(x), r(top), LINE], where);
@@ -123,7 +125,7 @@ const pipe = (name: string, west: number, lip: number, half: number, rise: [numb
     wallRise: rise, wallDeck: decks, tex: 'pavement', color, paint: color === MINT ? palette.pipe2 : palette.pipe, grp: GR.pipes, nm: name });
   return { name, west, east: r(east), cross: r(cross), floor, westY: lip, eastY: r(floor + rise[1]), end: r(east + decks[1]) };
 };
-const net = (x0: number, x1: number, top: number, nm: string, bounce = 21, head = 'coral'): void => {
+const net = (x0: number, x1: number, top: number, nm: string, bounce = NET, head = 'coral'): void => {
   add({ t: 'trampoline', p: [r((x0 + x1) / 2), r(top), LINE], s: [r(x1 - x0), .3, 4.4], bounce, amp: 1.25, color: CORAL, grp: GR.movers, nm });
   pillar((x0 + x1) / 2, top - .3, LINE, head);
 };
@@ -293,15 +295,16 @@ const pier = (s0: number, s1: number, top: number, nm: string, width = 9, color 
   add({ t: 'platform', p: on((s0 + s1) / 2, dx, top - .5), s: [width, 1, r(s1 - s0)], tex: 'pavement', color, paint: worn(color), grp: GR.deck, nm });
 const gulf = (s0: number, s1: number, top: number, nm: string): void =>
   add({ t: 'pit', p: on((s0 + s1) / 2, 0, top - POOL), s: [16, 1, r(s1 - s0)], invisible: true, grp: GR.deck, nm });
-const laneNet = (s: number, dx: number, top: number, wide: number, long: number, color: string, nm: string): void => {
-  add({ t: 'trampoline', p: on(s, dx, top), s: [wide, .3, long], bounce: 21, amp: 1.25, color, grp: GR.movers, nm });
+const laneNet = (s: number, dx: number, top: number, wide: number, long: number, color: string, nm: string, bounce = NET): void => {
+  add({ t: 'trampoline', p: on(s, dx, top), s: [wide, .3, long], bounce, amp: 1.25, color, grp: GR.movers, nm });
   pillar(BEND.x + dx, top - .3, BEND.z - s, color === BLUE ? 'blue' : 'coral');
 };
 const lane = (id: string, name: string, s: number, y: number, marks: Record<string, number>): void => {
   PHRASES.push({ id, name, from: on(s, 0, y), marks });
 };
-/** How wide a pipe across the pier is: wider than the deck before it. Nobody steers in a pipe he crosses, and at the very end
- * of one he could not get out of it again; so whoever grinds a deck's edge into it still has to come down well inside. */
+/** How wide a pipe across the pier is: wider than the deck before it. He can be steered from one end of it to the other as he
+ * crosses, and is eased in from the very end, where a hang would lose its wall; whoever grinds a deck's edge into it comes
+ * down inside. */
 const LANE_PIPE = 10.4;
 /** A pipe the pier crosses, placed by its near lip. */
 const lanePipe = (name: string, near: number, lip: number, half: number, rise: [number, number], decks: [number, number], color = CREAM): Pipe => {
@@ -371,10 +374,10 @@ let S = 0; // how far along it the building has come
 {
   pier(S, S + 9, PY, 'Zig-zag: the deck before');
   checkpointAt(on(S + 3.2, 0, PY), 'before the nets');
-  const edge = S + 9, step = 6.8, up = 1.5, side = 2.2;
+  const edge = S + 9, step = 8.4, up = 1.5, side = 2.2;
   for (let i = 0; i < 4; i++) {
     const s = edge + 4.4 + i * step, dx = i % 2 ? side : -side, y = PY + .3 + i * up;
-    laneNet(s, dx, y, 4.6, 4.6, i % 2 ? BLUE : CORAL, `Zig-zag: net ${i + 1}`);
+    laneNet(s, dx, y, 4.6, 4.6, i % 2 ? BLUE : CORAL, `Zig-zag: net ${i + 1}`, 25);
   }
   gulf(edge, edge + 4.4 + 3 * step + 3, PY, 'Zig-zag: open water');
   flanks(S + 1.6, S + 7.4, PY);
@@ -551,7 +554,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   const mid = X + 12.4, side = 2.5, up = 5.4, n = 4, high = Y + .3 + (n - 1) * up;
   for (let i = 0; i < n; i++) {
     const x = mid + (i % 2 ? -side : side), y = Y + .3 + i * up;
-    add({ t: 'trampoline', p: [r(x), r(y), LINE], s: [4, .3, 4.4], bounce: 21, amp: 1.25, color: i % 2 ? BLUE : CORAL, grp: GR.movers, nm: `Tower: net ${i + 1}` });
+    add({ t: 'trampoline', p: [r(x), r(y), LINE], s: [4, .3, 4.4], bounce: 24, amp: 1.25, color: i % 2 ? BLUE : CORAL, grp: GR.movers, nm: `Tower: net ${i + 1}` });
     // (each is held out from the chimney by two arms)
     if (i) { beam('post', x, y - .5, LINE - 3.2, 4.4, .34, .34); for (const a of [-1.7, 1.7]) beam('timber', x + a, y - .5, LINE - 2.6, .26, .26, 1.9); }
   }
@@ -591,7 +594,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const a = pipe('Encore: the first pipe', X + 12, Y, 2, [3.5, 5], [4, 0], CREAM), top = a.eastY;
   ropeLadder(a.east + 2.3, top + 5.4, 7, .14, 5, 0, 'Encore: the ladder');
   const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
-  net(n0, n1, up, 'Encore: the net', 26);
+  net(n0, n1, up, 'Encore: the net', 28);
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
   const p0 = r(ball + 3.4), perch = r(pivot - 3.6), p1 = r(p0 + 8.4);
@@ -611,7 +614,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
 // 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
 {
   const n0 = X + .7, n1 = X + 7.2, up = 13.8;
-  net(n0, n1, Y - .4, 'The last bounce', 34, 'red');
+  net(n0, n1, Y - .4, 'The last bounce', 36, 'red');
   water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
   phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up) });
   X = r(X + 8.4); Y = r(Y + up);
@@ -698,6 +701,7 @@ for (const { id, from } of PHRASES) for (const [dx, dy, dz = 0] of RIDE[id] ?? [
 export const PIER_PRESSURE_LEVEL: CustomLevelData = {
   v: 1, name: 'Pier Pressure', spawn: [-12, .1, 0], killY: -40, components, groups,
   cameraRig: { camDist: 7.5, camHeight: 6.6, camPitch: 28, camFov: 58 }, cameraAirLift: 1, cameraLookAhead: 6,
+  trampolineCamera: { weight: .85, sideTilt: 26 },
   ...shopifyParkDaylight(),
   // The beach the whole ride is made towards: its globe stands straight ahead up the pier, its docks and its town under the
   // climb. (What its town has west of there is left out: the front looks out over open water, and the beach comes to meet it.)
