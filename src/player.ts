@@ -57,7 +57,7 @@ import {
 import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
 import { CameraInputFrame } from "./cameraViews";
-import type { EncounterRider } from './boss/encounter';
+import type { EncounterRider, RiderStance } from './boss/encounter';
 import { softSkateRebound, sampleSoftSkateImpact, SOFT_SKATE_IMPACT_SECONDS } from './skateImpact';
 import { BONUS_FRUIT_FLIGHT_SECONDS } from './bonusPayout';
 import type { BonusAlignmentPose } from './bonusDeparture';
@@ -1366,6 +1366,8 @@ const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
 // A board at rest on a boss's tilting stage: the pull (m/s²) along the floor that tips it off its rider's
 // planted foot, and the speed it starts rolling at (clear of the stopped-board rule).
 const PIPE_RIDER_WAKE_PULL = 3;
+/** Body heights over the feet, as drawn (m), that a boss's bars are measured against (EncounterRider.height). */
+const ENCOUNTER_HEIGHT = { stand: 2.55, board: 2.3, crouch: 1.97, crawl: 1.35, slide: 1.78, spin: 1.3, down: 1.2 } as const;
 const PIPE_RIDER_WAKE_SPEED = 0.6;
 // ...and braking, the pull he holds a slow board against (about the 20 degree slope a board is stood on,
 // PARK_STAND_NORMAL), under this speed: a slick deck's weak brake was beaten by a few degrees of lean, and
@@ -9337,7 +9339,29 @@ export class Player {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
     if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
-    if (level.boss) level.boss.interact(dt, this.encounterRider);
+    if (level.boss) {
+      this.stepEncounterHeight(dt);
+      level.boss.interact(dt, this.encounterRider);
+    }
+  }
+
+  /** The rider's drawn height over his feet (m) and how he carries it, for a boss's bars (EncounterRider). */
+  private encounterHeight: number = ENCOUNTER_HEIGHT.stand;
+  private get encounterStance(): RiderStance {
+    if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.isBailing) return 'stand';
+    if (this.sliding) return 'slide';
+    if (!this.crawling) return 'stand';
+    return Math.abs(this.speed) > .2 ? 'crawl' : 'crouch';
+  }
+  private stepEncounterHeight(dt: number): void {
+    const stance = this.encounterStance;
+    const want = this.isBailing ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
+      : this.spinning && this.spinCrouched && stance !== 'stand' ? ENCOUNTER_HEIGHT.spin : ENCOUNTER_HEIGHT[stance];
+    // Going down is his from the press; from a crouch, the crawl's flat back takes a stride to come down, and
+    // any rise takes as long as the body does.
+    if (stance !== 'stand') this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
+    const rate = (want < this.encounterHeight ? 3.6 : 3) * dt;
+    this.encounterHeight += THREE.MathUtils.clamp(want - this.encounterHeight, -rate, rate);
   }
 
   // A boss's stage never moves in the level's own space: the encounter moves the world round it and
@@ -9364,6 +9388,9 @@ export class Player {
       get groundNormal() { return player.rideNormal; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get lowSpin() { return player.spinning && player.spinCrouched; },
+      get stance() { return player.encounterStance; },
+      get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get alive() { return player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished'; },
       get immune() { return player.invincible; },

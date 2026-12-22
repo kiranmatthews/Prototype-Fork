@@ -10,6 +10,8 @@ import type { Checkpoint } from '../level';
 // have given him (`EncounterRider.frame`). The rider therefore always runs the ordinary walk, ride,
 // pipe and air code on static ground.
 
+export type RiderStance = 'stand' | 'crouch' | 'crawl' | 'slide';
+
 /** The rider as the encounter may see and move it. Implemented by Player. */
 export interface EncounterRider {
   /** Live position in the level's (the stage's) own space. Read only. */
@@ -28,6 +30,14 @@ export interface EncounterRider {
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
   readonly spinning: boolean;
+  /** The spin that is out was begun from a crouch: it sweeps the ground, under a ceiling too low to stand beneath. */
+  readonly lowSpin: boolean;
+  /** How the rider carries himself: upright (in the air and on the board too), down in a still crouch, crawling, or
+   * sliding. */
+  readonly stance: RiderStance;
+  /** The top of the body over the feet (m), as it is drawn: what a bar hung across the stage has to clear. A crouch
+   * counts from its press; the crawl's lower back comes down as it gets moving and rises again once it stops. */
+  readonly height: number;
   /** The jump button is down this step. */
   readonly jumpHeld: boolean;
   readonly alive: boolean;

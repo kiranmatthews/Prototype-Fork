@@ -1,0 +1,224 @@
+import * as THREE from 'three';
+import { UTU_SLAB } from '../levels/utu-boys';
+import type { UtuBike } from './utuBikes';
+import type { ChainEnd, UtuChain } from './utuChain';
+import type { Hand, KoalaPose, UtuKoala } from './utuKoala';
+
+// HOW THE UTU BOYS ACT. The encounter says what each of them is doing and for how long; this file says what that looks
+// like: where the hands go, how the back bends, what the bike does under him. Springs in the bodies do the in-betweens,
+// so an act is a few targets, and one act overlaps the next.
+
+const S = UTU_SLAB;
+const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const ease = (t: number): number => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
+
+/** What the acting reads of the fight. */
+export interface Scene {
+  time: number;
+  /** The road's speed (m/s). */
+  speed: number;
+  readonly rider: THREE.Vector3;
+  readonly chain: UtuChain;
+  /** The skipping rope's turn (0 on the floor, π overhead). */
+  rope: number;
+}
+
+export type ActKind = 'ride' | 'cock' | 'snap' | 'heave' | 'hurl' | 'over' | 'dipcock' | 'dipsnap' | 'caught' | 'hurt' | 'laugh'
+  | 'taut' | 'wobble' | 'dizzy' | 'yank' | 'turn' | 'fly' | 'gone';
+/** Acts that end by themselves, and what they go back to. */
+const SPAN: Partial<Record<ActKind, readonly [number, ActKind]>> = {
+  snap: [.42, 'ride'], hurl: [.62, 'ride'], dipsnap: [.4, 'over'], hurt: [1.7, 'ride'], laugh: [1.3, 'ride'],
+};
+
+/** One of the two at the chain's ends, on his bike. */
+export class Actor {
+  act: ActKind = 'ride';
+  /** Seconds into the act, and how long it is meant to take. */
+  t = 0; span = 1;
+  /** Where the bike has been knocked to, from its place. */
+  readonly shove = { x: 0, vx: 0, tilt: 0, vt: 0, roll: 0, vr: 0 };
+  /** The hand that holds the chain (the one nearer the lens) and the other. */
+  readonly near: Hand; readonly far: Hand;
+  /** Thrown off (`fly`): the bike and the man, each on his own way. */
+  readonly loose = { bike: new THREE.Vector3(), vBike: new THREE.Vector3(), wBike: 0, tBike: 0, man: new THREE.Vector3(), vMan: new THREE.Vector3(), wMan: 0, tMan: 0, apart: false };
+
+  constructor(readonly end: ChainEnd, readonly koala: UtuKoala, readonly bike: UtuBike) {
+    this.near = end === 'l' ? 'r' : 'l'; this.far = end === 'l' ? 'l' : 'r';
+  }
+  /** Which end of the slab is his: -1 west, +1 east. */
+  get s(): number { return this.end === 'l' ? -1 : 1; }
+
+  play(act: ActKind, span = 1): void { this.act = act; this.t = 0; this.span = span; }
+
+  settle(): void { Object.assign(this.shove, { x: 0, vx: 0, tilt: 0, vt: 0, roll: 0, vr: 0 }); this.loose.apart = false; this.play('ride'); this.show(true); }
+  show(on: boolean): void { this.koala.root.visible = on; this.bike.root.visible = on; }
+
+  step(dt: number): void {
+    this.t += dt;
+    const span = SPAN[this.act];
+    if (span && this.t > span[0]) this.play(span[1]);
+    const k = this.shove;
+    k.vx += (-k.x * 26 - k.vx * 5) * dt; k.x += k.vx * dt;
+    // (the slab's end stops the bike)
+    const room = this.s < 0 ? 1.15 : 1.7;
+    if (-this.s * k.x > room) { k.x = -this.s * room; k.vx *= -.25; }
+    k.vt += (-k.tilt * 60 - k.vt * 7) * dt; k.tilt += k.vt * dt;
+    k.vr += (-k.roll * 46 - k.vr * 5) * dt; k.roll += k.vr * dt;
+  }
+
+  pose(scene: Scene, dt: number): void {
+    if (this.act === 'gone') return;
+    if (this.act === 'fly') { this.flying(scene, dt); return; }
+    const { koala, bike, s } = this, p = koala.pose, near = p.hand[this.near], far = p.hand[this.far], T = scene.time, west = s < 0;
+    const fast = clamp(scene.speed / 22, 0, 1.3);
+    // The road under him.
+    const rough = (Math.sin(T * 17 + s) * .02 + Math.sin(T * 11.3 + s * 2) * .025) * fast;
+    bike.at.set(s * (west ? 17.9 : 17.5) + this.shove.x + Math.sin(T * .7 + s) * .22 * fast, S.road + Math.abs(rough), -.3);
+    bike.heading = 0;
+    bike.pitch = rough * .3 + this.shove.tilt * .3; bike.roll = Math.sin(T * 1.3 + s) * .02 + this.shove.roll * .3;
+    bike.update(dt, scene.speed);
+    bike.point(bike.plan.seat, p.hips);
+    p.hips.y += koala.build.belly * .5 + rough * .6;
+    const lean = west ? .4 : .12, facing = west ? 1.12 : -1.1;
+    rest(p);
+    p.yaw = facing; p.pitch = bike.pitch * -s; p.bend = lean; p.tilt = Math.sin(T * 1.1 + s) * .05;
+    p.look = _look.copy(scene.rider).setY(scene.rider.y + 1.4);
+    near.at.set(s * 15.2, 2.2 + Math.sin(T * 2.1 + s) * .1, .6);
+    if (west) { bike.point(bike.plan.bars, far.at, -1); bike.point(bike.plan.peg, p.foot.l, -1); bike.point(bike.plan.peg, p.foot.r); }
+    else {
+      far.at.set(p.hips.x + .7, p.hips.y + 1.5, -1.1);
+      bike.point([-2.05, .95, .95], p.foot.l); bike.point([-2.05, .95, .95], p.foot.r, -1);
+    }
+    const k = this.t / this.span;
+    switch (this.act) {
+      case 'cock': { const q = ease(k); near.at.set(s * lerp(15.2, 16.6, q), lerp(2.2, 5.9, q), lerp(.6, 1.2, q)); near.hz = 6; p.bend = lean - .5 * q; p.twist = -s * .35 * q; p.jaw = .35 * q; p.nod = .1; break; }
+      case 'snap': { near.at.set(s * 14.2, .75, .5); near.hz = 9; near.damping = .8; p.bend = lean + .55; p.haste = 2; p.jaw = .7; break; }
+      case 'heave': { const q = ease(k / .7); near.at.set(s * lerp(15.2, 15.7, q), lerp(2.2, .2, q), .7); far.at.set(s * lerp(15.6, 16.2, q), lerp(2.2, .3, q), .1); near.hz = far.hz = 6; p.bend = lean + .75 * q; p.stretch = 1 - .12 * q; p.nod = -.45 * q; p.jaw = .2; break; }
+      case 'hurl': { near.at.set(s * 14.3, 5.7, .5); far.at.set(s * 14.9, 5.5, .1); near.hz = far.hz = 8; near.damping = far.damping = .75; p.bend = lean - .45; p.stretch = 1.12; p.haste = 1.9; p.jaw = 1; break; }
+      case 'over': { near.at.set(s * 15, 5.5 + Math.sin(T * 2.6 + s) * .12, .5); far.at.set(s * 15.5, 5.7, -.1); near.hz = far.hz = 5; p.bend = lean - .28; break; }
+      case 'dipcock': { const q = ease(k); near.at.set(s * 15.2, lerp(5.5, 6.9, q), .5); far.at.set(s * 15.6, lerp(5.7, 7, q), -.1); near.hz = far.hz = 6; p.bend = lean - .28 - .25 * q; p.stretch = 1 + .08 * q; p.jaw = .35 * q; break; }
+      case 'dipsnap': { near.at.set(s * 14.4, 3.6, .5); far.at.set(s * 14.9, 3.8, -.1); near.hz = far.hz = 9; near.damping = .8; p.bend = lean + .4; p.haste = 2; p.jaw = .7; break; }
+      case 'caught': { near.at.set(s * 16, 4.9, .6); far.at.set(s * 16.2, 4.4, .1); near.hz = far.hz = 9; p.bend = lean - .5; p.haste = 2; p.nod = -.3; break; }
+      case 'hurt': {
+        const q = this.t, wild = Math.exp(-q * 1.6);
+        near.at.set(s * (15.2 + 1.6 * wild), 2.2 + 3.6 * wild, .6 + wild); near.hz = q < .3 ? 9 : 3;
+        far.at.set(s * (17 + 1.4 * wild), 3 + 3 * wild, -1.4); far.hz = 6;
+        p.look = q < 1.1 ? null : p.look; p.bend = lean - 1.0 * wild; p.nod = -.7 * wild + Math.sin(q * 9) * .12 * wild; p.tilt = Math.sin(q * 7) * .5 * wild; p.haste = 2.2; p.jaw = q < .5 ? 1 : .3; break;
+      }
+      case 'laugh': { const h = Math.sin(this.t * 24); p.bend = lean - .22 + h * .05; p.nod = -.28 + h * .06; p.jaw = .55 + h * .4; p.stretch = 1 + h * .03; p.haste = 2; break; }
+      case 'taut': {
+        // Both hands on it and his whole weight behind them. Down low he folds over his own lap to hold it there.
+        const y = scene.chain.level + scene.chain.tilt * s, low = clamp((3.3 - y) / 1.7, 0, 1), high = clamp((y - 3.3) / 1.2, 0, 1), shake = Math.sin(T * 41 + s) * .035;
+        near.at.set(s * 15, y + shake, .35); far.at.set(s * 16.1, y + .08 - shake, -.1); near.hz = far.hz = 9; near.damping = far.damping = .9;
+        near.elbow.set(near === p.hand.l ? 1 : -1, -.3, -.4); far.elbow.set(far === p.hand.l ? 1 : -1, -.2, -.5);
+        p.bend = lean + lerp(-.55, .5, low) - high * .1; p.stretch = 1 + high * .12 - low * .1; p.jaw = .25; p.nod = lerp(.1, -.35, low); p.haste = 1.6; p.tilt = shake; break;
+      }
+      case 'wobble': {
+        const q = this.t, wild = Math.exp(-q * 1.3), a = Math.sin(q * 15) * wild;
+        near.at.set(s * 15.1, 1.9 + .5 * a, .4); far.at.set(s * 17.4, 4.4 + a * .8, -1.6); far.hz = 7; far.grip = 0;
+        p.bend = lean - .35 * wild; p.tilt = a * .6; p.sway = a * .35; p.look = null; p.nod = -.2; p.jaw = .8; p.haste = 2.4; break;
+      }
+      case 'dizzy': {
+        const a = T * 3.1 + s, y = scene.chain.level;
+        near.at.set(s * 14.9, y + .1 * Math.sin(a), .35); far.at.set(s * 16.2, y - .3 + .2 * Math.cos(a), -.3); near.hz = far.hz = 3;
+        p.look = null; p.bend = lean + .22 + .14 * Math.sin(a); p.sway = .22 * Math.cos(a); p.nod = .25 + .3 * Math.sin(a + .7); p.tilt = .45 * Math.cos(a + .7); p.jaw = .5; break;
+      }
+      case 'yank': {
+        // The string takes him with it: arms, then back, then bike.
+        const q = clamp(this.t / .16, 0, 1);
+        near.at.set(s * lerp(14.9, 12.7, q), lerp(scene.chain.level, .9, q), .3); far.at.set(s * lerp(16, 13.4, q), lerp(scene.chain.level, 1.1, q), -.1); near.hz = far.hz = 11; near.damping = far.damping = .9;
+        p.bend = lean + 1.15 * q; p.nod = -.6 * q; p.look = null; p.stretch = 1 + .2 * q; p.haste = 3; p.jaw = 1; break;
+      }
+      case 'turn': {
+        const c = Math.cos(scene.rope), n = Math.sin(scene.rope);
+        near.at.set(s * 15, 2.9 - 1.25 * c, .3 - 1.1 * n); far.at.set(s * 15.7, 2.9 - 1.1 * c, -.1 - .9 * n); near.hz = far.hz = 10; near.damping = far.damping = .9;
+        p.bend = lean - .08 + .22 * c; p.sway = -s * .1 * n; p.stretch = 1 - .06 * c; p.nod = -.1 * c; p.jaw = .3; p.haste = 2.4; break;
+      }
+      case 'ride': break;
+    }
+    koala.update(dt);
+  }
+
+  /** Cut loose: the bike and the man tumble on their own ways; until they part he is still in the saddle. */
+  private flying(scene: Scene, dt: number): void {
+    const o = this.loose, { koala, bike } = this, p = koala.pose, T = scene.time;
+    o.bike.addScaledVector(o.vBike, dt); o.tBike += o.wBike * dt;
+    bike.at.copy(o.bike); bike.heading = 0; bike.pitch = o.tBike; bike.roll = o.apart ? o.tBike * .3 : 0;
+    bike.update(dt, 10);
+    rest(p);
+    p.haste = 3; p.look = null; p.jaw = 1;
+    if (!o.apart) { bike.point(bike.plan.seat, o.man); o.man.y += koala.build.belly * .5; }
+    else { o.man.addScaledVector(o.vMan, dt); o.tMan += o.wMan * dt; }
+    p.hips.copy(o.man); p.yaw = this.s < 0 ? 1.2 : -1.2; p.roll = o.apart ? o.tMan * -this.s : 0; p.pitch = 0; p.bend = o.apart ? -.3 + Math.sin(T * 9) * .3 : .8;
+    _q.setFromEuler(_e.set(p.pitch, p.yaw, -p.roll, 'YXZ'));
+    const reach = koala.build.arm[0] + koala.build.arm[1], stride = koala.build.leg[0] + koala.build.leg[1];
+    for (const h of ['l', 'r'] as const) {
+      const side = h === 'l' ? 1 : -1, a = T * 13 + side * 1.4;
+      p.hand[h].at.set(side * reach * .75, koala.build.waist + koala.build.chest + reach * (.35 + .35 * Math.sin(a)), reach * .45 * Math.cos(a)).applyQuaternion(_q).add(o.man);
+      p.hand[h].hz = 9; p.hand[h].grip = o.apart ? 0 : 1;
+      p.foot[h].set(side * stride * .35, -stride * (.6 + .2 * Math.cos(a)), stride * .5 * Math.sin(a)).applyQuaternion(_q).add(o.man);
+    }
+    koala.update(dt);
+  }
+}
+
+/** Everything an act may leave turned, put straight. */
+function rest(p: KoalaPose): void {
+  p.pitch = 0; p.roll = 0; p.haste = 1; p.stretch = 1; p.toe = 0; p.breath = 1; p.sway = 0; p.twist = 0; p.nod = 0; p.tilt = 0; p.jaw = 0; p.bend = 0;
+  for (const h of ['l', 'r'] as const) { const hand = p.hand[h], s = h === 'l' ? 1 : -1; hand.hz = 3.6; hand.damping = .6; hand.grip = 1; hand.pin = false; hand.wrist = 0; hand.elbow.set(s * .7, -.6, -.5); }
+}
+
+export type BruteAct = 'cruise' | 'lift' | 'lob' | 'hook' | 'pluck' | 'stuck' | 'ouch' | 'roar' | 'laugh';
+const BRUTE_SPAN: Partial<Record<BruteAct, readonly [number, BruteAct]>> = { lob: [.7, 'cruise'], pluck: [.5, 'cruise'], ouch: [1.6, 'cruise'], roar: [1.9, 'cruise'], laugh: [1.5, 'cruise'] };
+
+/** The big one, and the Hog. */
+export class BruteActor {
+  act: BruteAct = 'cruise';
+  t = 0; span = 1;
+  /** Where the Hog is wanted, and how quickly it goes there. */
+  readonly lane = new THREE.Vector3(-1.5, 0, -13);
+  pull = 1.1;
+  /** What his claw is on, level space. */
+  readonly claw = new THREE.Vector3();
+  private readonly v = new THREE.Vector3();
+  constructor(readonly koala: UtuKoala, readonly hog: UtuBike) {}
+
+  play(act: BruteAct, span = 1): void { this.act = act; this.t = 0; this.span = span; }
+  settle(): void { this.play('cruise'); this.lane.set(-1.5, 0, -13); this.v.set(0, 0, 0); this.hog.at.set(this.lane.x, S.road, this.lane.z); this.hog.heading = this.hog.pitch = this.hog.roll = 0; this.koala.root.visible = this.hog.root.visible = true; }
+  step(dt: number): void { this.t += dt; const span = BRUTE_SPAN[this.act]; if (span && this.t > span[0]) this.play(span[1]); }
+
+  pose(scene: Scene, dt: number): void {
+    const { koala: k, hog } = this, p = k.pose, T = scene.time, fast = clamp(scene.speed / 22, 0, 1.3);
+    // The Hog holds its lane like something heavy on soft springs.
+    const w = this.pull * 2.4, tx = this.lane.x + Math.sin(T * .31) * 1.1 * fast;
+    this.v.x += ((tx - hog.at.x) * w * w - this.v.x * 2 * w) * dt; this.v.z += ((this.lane.z - hog.at.z) * w * w - this.v.z * 2 * w) * dt;
+    hog.at.x += this.v.x * dt; hog.at.z += this.v.z * dt; hog.at.y = S.road + Math.abs(Math.sin(T * 7)) * .05 * fast;
+    hog.pitch = Math.sin(T * 3.1) * .008 * fast + clamp(this.v.x * .012, -.05, .05); hog.roll = Math.sin(T * 2.3) * .01 * fast + clamp(this.v.z * .02, -.06, .06); hog.heading = clamp(-this.v.z * .03, -.2, .2);
+    hog.update(dt, scene.speed + this.v.x);
+    hog.point(hog.plan.seat, p.hips); p.hips.y += k.build.belly * .5;
+    rest(p);
+    p.yaw = .35; p.bend = .3; p.look = _look.copy(scene.rider).setY(scene.rider.y + 1); p.tilt = Math.sin(T * .8) * .05;
+    const l = p.hand.l, r = p.hand.r;
+    hog.point(hog.plan.bars, l.at); hog.point(hog.plan.bars, r.at, -1);
+    hog.point(hog.plan.peg, p.foot.l); hog.point(hog.plan.peg, p.foot.r, -1);
+    const q = this.t / this.span;
+    switch (this.act) {
+      case 'lift': { const e = ease(q); p.yaw = .15; r.at.set(p.hips.x - 1.3, p.hips.y + lerp(2.5, 8.6, e), p.hips.z + 1.6); l.at.set(p.hips.x + 1.3, p.hips.y + lerp(2.5, 8.6, e), p.hips.z + 1.6); r.hz = l.hz = 5; p.bend = lerp(.5, -.25, e); p.stretch = 1 + .06 * e; break; }
+      case 'lob': { const s = Math.sign(this.claw.x) || 1; p.yaw = s * .5; r.at.set(p.hips.x + s * 3 - 1.3, p.hips.y + 5, p.hips.z + 5); l.at.set(p.hips.x + s * 3 + 1.3, p.hips.y + 5, p.hips.z + 5); r.hz = l.hz = 8; r.grip = l.grip = 0; p.bend = .75; p.haste = 2; p.jaw = .8; break; }
+      case 'hook': case 'stuck': {
+        // One claw over the side, on the string; the other holds the bars.
+        const shake = this.act === 'stuck' ? Math.sin(this.t * 30) * .16 * Math.exp(-this.t * .5) : 0, arm = this.claw.x > hog.at.x ? l : r;
+        arm.at.copy(this.claw); arm.at.x += shake; arm.hz = 9; arm.damping = .9; arm.grip = .75; arm.elbow.set(arm === l ? .8 : -.8, .7, -.2);
+        p.yaw = clamp((this.claw.x - hog.at.x) * .06, -.4, .4); p.bend = .85; p.look = _look.copy(this.claw); p.nod = this.act === 'stuck' ? -.35 : 0; p.jaw = this.act === 'stuck' ? .8 : .15; p.sway = shake; p.haste = 1.5; break;
+      }
+      case 'pluck': { const arm = this.claw.x > hog.at.x ? l : r; arm.at.set(this.claw.x, this.claw.y + 3.4, this.claw.z - 2.2); arm.hz = 7; arm.grip = 0; p.bend = .45; p.nod = -.2; p.jaw = .7; p.haste = 2; break; }
+      case 'ouch': { const w2 = Math.exp(-this.t * 1.4), a = Math.sin(this.t * 26) * w2, arm = this.claw.x > hog.at.x ? l : r; arm.at.set(hog.at.x + (arm === l ? 2.6 : -2.6), p.hips.y + 6.2 + a * .7, hog.at.z + 3.4); arm.hz = 8; arm.grip = 0; p.bend = -.1; p.nod = -.5 * w2; p.tilt = a * .3; p.look = null; p.jaw = 1; p.haste = 2; break; }
+      case 'roar': { const e = ease(this.t / .35) * (1 - ease((this.t - 1.4) / .5)), a = Math.sin(this.t * 34) * .05 * e; r.at.lerp(_v.set(p.hips.x - 5.4, p.hips.y + 6.4 + a, p.hips.z + 1), e); l.at.lerp(_v.set(p.hips.x + 5.4, p.hips.y + 6.4 - a, p.hips.z + 1), e); r.hz = l.hz = 5; p.bend = lerp(.3, -.3, e); p.nod = -.35 * e + a; p.jaw = 1.1 * e; p.stretch = 1 + .1 * e; p.haste = 1.6; break; }
+      case 'laugh': { const h = Math.sin(this.t * 19); p.bend = .08 + h * .05; p.nod = -.3 + h * .07; p.jaw = .6 + h * .4; p.stretch = 1 + h * .035; p.haste = 2; break; }
+      case 'cruise': break;
+    }
+    k.update(dt);
+  }
+}
+
+const _look = new THREE.Vector3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
