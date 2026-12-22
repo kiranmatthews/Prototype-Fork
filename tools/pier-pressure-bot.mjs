@@ -336,7 +336,7 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
    * Plays `ids` (every phrase, from the spawn, when there are none), or `hold`: one input and nothing else. `warm` seconds of
    * the level's clock go by first, so that everything that swings is met at another point of its round.
    */
-  function play({ ids = null, all = false, warm = 0, seconds = 300, hold = null, tune = null, late = 0 } = {}) {
+  function play({ ids = null, all = false, warm = 0, seconds = 300, hold = null, tune = null, late = 0, watch = null } = {}) {
     level.reset(true);
     level.time = 0; // (the clock runs on through a reset, and everything that moves is a function of it)
     p.respawn(level, true);
@@ -358,7 +358,7 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
       const had = level.pickups.filter(q => q.alive && !q.magnetOwner).length;
       if (hips) hips.position.copy(belt);
       p.step(DT, input, level); level.update(DT); p.flushLevelCrateRewards(level); p.commitRenderStep(level); input.consumeEdges();
-      if (!lead) { step++; heard(); const { min, max } = p.reach(0); path.push({ feet: [p.pos.x, p.pos.y, p.pos.z], ring: p.loopStatus.active, body: [[min.x, min.y, min.z], [max.x, max.y, max.z]] }); for (let n = had - level.pickups.filter(q => q.alive && !q.magnetOwner).length; n > 0; n--) ticks.push(step); }
+      if (!lead) { step++; heard(); watch?.(step); const { min, max } = p.reach(0); path.push({ feet: [p.pos.x, p.pos.y, p.pos.z], how: p.state !== 'ride' ? p.state : p.vertAir ? 'hang' : p.freeSkate ? 'board' : 'foot', spin: p.spinning, ring: p.loopStatus.active, body: [[min.x, min.y, min.z], [max.x, max.y, max.z]] }); for (let n = had - level.pickups.filter(q => q.alive && !q.magnetOwner).length; n > 0; n--) ticks.push(step); }
     };
     /** What he has hit: an enemy beaten, a box broken (those of one stroke are one), a landing on something that threw him up again. */
     const alive = () => ({ foes: level.enemies.filter(e => e.alive).length, boxes: boxes(), up: p.vVel, air: !p.grounded, net: p.trampolineLaunchId });
