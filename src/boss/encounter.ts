@@ -77,6 +77,14 @@ export interface EncounterRider {
 /** One frame of the camera, solved in the world. */
 export interface EncounterShot { fov: number; response: number; }
 
+/** The light an encounter wants this frame, in place of the level's own: hemisphere, key and fill (with where each comes
+ * from, level space) and the fog, which is also what lies behind everything. */
+export interface EncounterMood {
+  readonly sky: THREE.Color; readonly ground: THREE.Color; readonly key: THREE.Color; readonly fill: THREE.Color; readonly fog: THREE.Color;
+  ambient: number; keyed: number; filled: number; near: number; far: number;
+  readonly keyFrom: THREE.Vector3; readonly fillFrom: THREE.Vector3;
+}
+
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
   readonly maxHealth: number;
@@ -88,6 +96,8 @@ export interface BossEncounter {
   readonly canFinish: boolean;
   /** Lens trauma, 0..1. */
   readonly shake: number;
+  /** Its own light, when it changes with the fight. */
+  readonly mood?: EncounterMood;
   /** World from level, level from world, and the world-from-level rotation, for the frame being drawn. */
   readonly frameMatrix: THREE.Matrix4;
   readonly frameInverse: THREE.Matrix4;

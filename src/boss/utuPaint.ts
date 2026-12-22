@@ -4,8 +4,8 @@ import * as THREE from 'three';
 // points: rgb the colour, with the light in the creases already in it; alpha says how the surface takes light. So each
 // thing is one mesh and one draw, whatever it is made of.
 
-/** Alpha: under .3 is metal (and how rough a metal), the rest is roughness. */
-export const SURFACE = { chrome: .06, steel: .2, gloss: .42, leather: .62, skin: .8, cloth: .95, fur: 1 } as const;
+/** Alpha: nothing is a light of its own, under .3 is metal (and how rough a metal), the rest is roughness. */
+export const SURFACE = { glow: 0, chrome: .06, steel: .2, gloss: .42, leather: .62, skin: .8, cloth: .95, fur: 1 } as const;
 export type Surface = keyof typeof SURFACE;
 
 /** The light that catches every edge: its colour (dark for none), and how much of it comes from above. Set by the
@@ -51,15 +51,17 @@ float utuNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. *
   return mix(mix(mix(utuHash(i), utuHash(i + vec3(1., 0., 0.)), f.x), mix(utuHash(i + vec3(0., 1., 0.)), utuHash(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(utuHash(i + vec3(0., 0., 1.)), utuHash(i + vec3(1., 0., 1.)), f.x), mix(utuHash(i + vec3(0., 1., 1.)), utuHash(i + vec3(1.)), f.x), f.y), f.z); }`)
       // The grain close up: fur lies down the body and out along the arms; cloth and leather are worn.
       .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.a = opacity;
 { vec3 q = vRest / utuLie.w; float g = 1.;
   if (vColor.a > .985) { bool out_ = abs(vRest.x) > utuLie.x && abs(vRest.y - utuLie.y) < utuLie.z; vec3 l = out_ ? vec3(q.x * 2.2, q.yz * 9.) : vec3(q.x * 9., q.y * 2.2, q.z * 9.); float a = utuNoise(l), b = utuNoise(l * 2.3 + 7.); g = .72 + .4 * a + .26 * b * b; }
   else if (vColor.a > .3 && vColor.a < .99) g = .88 + .24 * utuNoise(q * 7.) * (.6 + .4 * utuNoise(q * 23.));
   diffuseColor.rgb *= g; }`)
-      .replace('#include <roughnessmap_fragment>', 'float utuMetal = step(vColor.a, .3); float roughnessFactor = utuMetal > .5 ? .1 + vColor.a * 1.4 : max(.12, (vColor.a - .3) / .7);')
+      .replace('#include <roughnessmap_fragment>', 'float utuGlow = 1. - step(.03, vColor.a), utuMetal = step(vColor.a, .3) * (1. - utuGlow); float roughnessFactor = utuMetal > .5 ? .1 + vColor.a * 1.4 : max(.12, (vColor.a - .3) / .7);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = utuMetal * .9;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined(USE_ENVMAP) && defined(STANDARD)\niblIrradiance = vec3(0.); radiance *= .1 + .9 * utuMetal;\n#endif')
       .replace('#include <opaque_fragment>', `float utuEdge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);
 outgoingLight += utuRim * utuEdge * (.35 + .65 * saturate(normal.y * .8 + .3));
+outgoingLight = mix(outgoingLight, vColor.rgb * 1.5, utuGlow);
 outgoingLight = mix(outgoingLight, utuFlash.rgb, utuFlash.w);
 #include <opaque_fragment>`);
   };
@@ -67,13 +69,17 @@ outgoingLight = mix(outgoingLight, utuFlash.rgb, utuFlash.w);
   return m;
 }
 
+export type V3 = readonly [number, number, number];
+/** A colour, or one for every point. */
+export type Paint = THREE.ColorRepresentation | ((x: number, y: number, z: number, out: THREE.Color) => void);
+
 /** Hard things put together from simple solids, each with its own colour and surface, into one mesh. */
 export class UtuKit {
   private readonly parts: THREE.BufferGeometry[] = [];
   /** Lit from above, a little: undersides are darker than tops. */
   shade = .3;
 
-  add(g: THREE.BufferGeometry, color: THREE.ColorRepresentation | ((x: number, y: number, z: number, out: THREE.Color) => void), surface: Surface, at: readonly [number, number, number] = [0, 0, 0], turn: readonly [number, number, number] = [0, 0, 0], scale: readonly [number, number, number] | number = 1): this {
+  add(g: THREE.BufferGeometry, color: Paint, surface: Surface, at: V3 = [0, 0, 0], turn: V3 = [0, 0, 0], scale: V3 | number = 1): this {
     const s = typeof scale === 'number' ? [scale, scale, scale] : scale;
     const geometry = g.index ? g.toNonIndexed() : g.clone(); g.dispose();
     for (const name of Object.keys(geometry.attributes)) if (name !== 'position' && name !== 'normal') geometry.deleteAttribute(name);
@@ -89,8 +95,22 @@ export class UtuKit {
     this.parts.push(geometry);
     return this;
   }
-  /** The same again on the other side (z mirrored). */
+  /** The same on both sides (z mirrored: `make` gets +1 for the lens's side, then -1). */
   pair(make: (s: number) => void): this { make(1); make(-1); return this; }
+  /** A straight bar from a to b, tapering from r to r1. */
+  rod(a: V3, b: V3, r: number, color: Paint, surface: Surface, r1 = r, sides = 8): this {
+    _a.set(...a); _b.set(...b).sub(_a); const l = _b.length();
+    const g = new THREE.CylinderGeometry(r1, r, l, sides); g.translate(0, l / 2, 0); g.applyQuaternion(_q.setFromUnitVectors(_up, _b.divideScalar(l))); g.translate(a[0], a[1], a[2]);
+    return this.add(g, color, surface);
+  }
+  /** A bent pipe through some points. */
+  tube(points: readonly V3[], r: number, color: Paint, surface: Surface, sides = 8, steps = points.length * 5): this {
+    return this.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), false, 'centripetal'), steps, r, sides), color, surface);
+  }
+  /** Something turned on Z: a wheel, a lamp, a drum. `profile`: radius, z. */
+  turned(profile: readonly (readonly [number, number])[], color: Paint, surface: Surface, at: V3 = [0, 0, 0], sides = 28): this {
+    return this.add(new THREE.LatheGeometry(profile.map(([r, z]) => new THREE.Vector2(r, z)), sides).rotateX(Math.PI / 2), color, surface, at);
+  }
 
   build(): THREE.BufferGeometry {
     let count = 0; for (const g of this.parts) count += g.getAttribute('position').count;
@@ -106,4 +126,10 @@ export class UtuKit {
 function flip(g: THREE.BufferGeometry): void {
   for (const name of ['position', 'normal', 'color']) { const a = g.getAttribute(name) as THREE.BufferAttribute | undefined; if (!a) continue; for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) { const x = a.array[(i + 1) * a.itemSize + k]; a.array[(i + 1) * a.itemSize + k] = a.array[(i + 2) * a.itemSize + k]; a.array[(i + 2) * a.itemSize + k] = x; } }
 }
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _c = new THREE.Color();
+
+/** One mesh of it, casting and catching shadows. */
+export function utuMesh(kit: UtuKit, material: THREE.Material, name = ''): THREE.Mesh {
+  const mesh = new THREE.Mesh(kit.build(), material); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; return mesh;
+}

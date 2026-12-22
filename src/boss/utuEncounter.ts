@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { sfx } from '../audio';
 import type { Checkpoint, Level } from '../level';
 import { UTU_SLAB } from '../levels/utu-boys';
-import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
+import type { BossEncounter, EncounterRider, EncounterMood, EncounterShot } from './encounter';
 import { Actor, BruteActor, type Scene } from './utuActing';
 import { UtuBike } from './utuBikes';
 import { type ChainEnd, HOT_BURNS, LINK_HALF, RUN_HALF, UtuChain, UtuChainView, chordShape } from './utuChain';
 import { UtuEffects } from './utuEffects';
 import { BRUTE, LASH, TORCH, UtuKoala } from './utuKoala';
 import { BALL_R, TYRE_R, UtuBall, UtuBottle, UtuProp, UtuSign, UtuTyre } from './utuProps';
+import type { Chapter } from './utuLight';
 import { UtuRoad } from './utuRoad';
 import { KoalaSkin } from './utuSkins';
 
@@ -145,6 +146,7 @@ export class UtuEncounter implements BossEncounter {
   // ---- what the game reads ---------------------------------------------------------------------------------------
 
   get phase(): number { return this.round; }
+  get mood(): EncounterMood { return this.road.light.mood; }
   get checkpointStop(): number { return this.finale ? 3 : this.round - 1; }
 
   scaleTime(dt: number): number {
@@ -209,7 +211,7 @@ export class UtuEncounter implements BossEncounter {
     this.frame();
     Object.assign(this.rope, { phi: 0, rate: 0, passes: 0 });
     this.hitStop = 0; this.slow = 1; this.shake = 0; this.singe = 0; this.doom = false;
-    this.speed = this.speedWant = 22;
+    this.speed = this.speedWant = 22; this.road.enter(this.finale ? 4 : this.round as Chapter, true);
     this.riderFresh = true; this.bankDue = true; this.cut = true;
     for (const a of this.sides) { a.settle(); if (this.round > 2) { a.play('gone'); a.show(false); } }
     this.brute.settle();
@@ -442,7 +444,7 @@ export class UtuEncounter implements BossEncounter {
     this.shake = Math.max(0, this.shake - dt * 1.6);
     this.speed += (this.speedWant - this.speed) * (1 - Math.exp(-dt * 1.4));
     this.road.update(dt, this.speed);
-    this.fx.wind = this.speed;
+    this.fx.wind = this.speed; this.fx.earth.copy(this.road.dust);
     for (const a of this.sides) a.step(dt);
     this.brute.step(dt);
     this.stepTyre(dt);
@@ -519,7 +521,7 @@ export class UtuEncounter implements BossEncounter {
 
   /** Between rounds: the next one is reached, and banked. */
   private *crossing(to: number): Script {
-    this.beat = `crossing ${to}`;
+    this.beat = `crossing ${to}`; this.road.enter(to as Chapter, false);
     this.round = to; this.bankDue = true;
     this.brute.play('roar');
     yield* this.wait(2.1);

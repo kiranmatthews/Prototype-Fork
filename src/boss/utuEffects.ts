@@ -68,6 +68,8 @@ export class UtuEffects {
   private seed = 0x2545f491;
   /** How fast the ground runs west under loose dust and sparks (m/s). */
   wind = 0;
+  /** The dust and dirt of the country they are in. */
+  readonly earth = new THREE.Color(.8, .5, .34);
 
   constructor() {
     this.group.name = 'Utu effects';
@@ -182,7 +184,7 @@ export class UtuEffects {
       const s = this.sSize[i] * (1 - age * age * .8), dirt = this.sKind[i] === 'dirt';
       _s.set(dirt ? s * 1.2 : s * (1 + Math.min(4.5, v * .22)), s * (dirt ? 1 : .62), s * (dirt ? 1 : .62));
       this.sparks.setMatrixAt(i, _m.compose(_p, _q, _s));
-      if (age < .3) _c.copy(ramp[0]).lerp(ramp[1], age / .3); else _c.copy(ramp[1]).lerp(ramp[2], (age - .3) / .7);
+      if (dirt) _c.copy(this.earth).multiplyScalar(.62 - .2 * age); else if (age < .3) _c.copy(ramp[0]).lerp(ramp[1], age / .3); else _c.copy(ramp[1]).lerp(ramp[2], (age - .3) / .7);
       this.sparks.setColorAt(i, _c);
     }
     if (any || this.sShown) { this.sparks.instanceMatrix.needsUpdate = true; this.sparks.instanceColor!.needsUpdate = true; }
@@ -194,7 +196,7 @@ export class UtuEffects {
       const kind = PUFF[this.pKind[i]], age = 1 - left / this.pSpan[i];
       this.centre.setXYZ(n, this.pPrev[k] + (this.pPos[k] - this.pPrev[k]) * a, this.pPrev[k + 1] + (this.pPos[k + 1] - this.pPrev[k + 1]) * a, this.pPrev[k + 2] + (this.pPos[k + 2] - this.pPrev[k + 2]) * a);
       this.look.setXYZW(n, this.pSize[i] * (1 + (kind.grow - 1) * Math.sqrt(age)), this.pTurn[i], kind.alpha * Math.min(1, age * 12) * (1 - age) * (1 - age * .3), age);
-      _c.copy(kind.from).lerp(kind.to, age); this.tint.setXYZ(n, _c.r, _c.g, _c.b);
+      if (this.pKind[i] === 'dust') _c.copy(this.earth).multiplyScalar(1 - .2 * age); else _c.copy(kind.from).lerp(kind.to, age); this.tint.setXYZ(n, _c.r, _c.g, _c.b);
       n++;
     }
     this.puffs.geometry.instanceCount = n; this.puffs.visible = n > 0;

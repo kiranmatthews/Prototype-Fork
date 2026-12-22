@@ -231,10 +231,14 @@ function build(b) {
   const { pieces, R } = koala(b), index = new Map(KOALA_BONES.map((n, i) => [n, i])), live = pieces.filter(p => p.shapes.length);
   const within = (p, x, y, z) => x > p.box[0][0] - .5 && x < p.box[1][0] + .5 && y > p.box[0][1] - .5 && y < p.box[1][1] + .5 && z > p.box[0][2] - .5 && z < p.box[1][2] + .5;
   const all = (x, y, z, skip) => { let d = 1e9; for (const p of live) if (p !== skip && within(p, x, y, z)) d = Math.min(d, p.d(x, y, z)); return d; };
+  // (what is buried is dropped only where what buries it moves with it: a neck stays whole inside a head that turns)
+  const PART = { head: 'head', nose: 'head', rag: 'head', lid: 'head', goggles: 'head', rims: 'head', glass: 'head', patch: 'head', crest: 'head',
+    body: 'trunk', vest: 'trunk', jeans: 'trunk', belt: 'trunk', trim: 'trunk', collar: 'trunk', spikes: 'trunk', pads: 'trunk', horns: 'trunk', bracers: 'trunk', scarf: 'trunk', chain: 'trunk', boots: 'trunk', soles: 'trunk', gloves: 'hand', hands: 'hand', claws: 'hand' };
+  const under = (x, y, z, skip) => { let d = 1e9; const part = PART[skip.name]; if (part) for (const p of live) if (p !== skip && PART[p.name] === part && within(p, x, y, z)) d = Math.min(d, p.d(x, y, z)); return d; };
   const parts = live.map(p => {
-    const m = mesh(p), n = m.P.length / 3, map = new Int32Array(n).fill(-1), deep = new Uint8Array(n), loose = p.name === 'jaw' || p.name === 'teeth';
+    const m = mesh(p), n = m.P.length / 3, map = new Int32Array(n).fill(-1), deep = new Uint8Array(n);
     const pos = [], nor = [], col = [], joints = [], weights = [], idx = [], felt = [];
-    for (let i = 0; i < n; i++) deep[i] = !loose && all(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2], p) < -(p.name === 'body' ? .08 : .045) * R ? 1 : 0;
+    for (let i = 0; i < n; i++) deep[i] = under(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2], p) < -(p.name === 'body' ? .08 : .045) * R ? 1 : 0;
     for (let t = 0; t < m.T.length; t += 3) {
       const tri = [m.T[t], m.T[t + 1], m.T[t + 2]];
       if (tri.every(i => deep[i])) continue;
