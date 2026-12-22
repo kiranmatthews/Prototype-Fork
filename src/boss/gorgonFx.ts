@@ -161,6 +161,9 @@ export class HitRing {
   clear(): void { this.age = 1; }
 }
 
+/** How much of that light is left, so far ahead of him (m). It goes out as what it is about gets to him: his own back hides it by
+ * then, and from there on it would be a curtain between him and the lens. */
+export const glowAhead = (metres: number): number => smooth((metres - .5) / 3);
 const GLOWS = 8;
 /** Red round what is to be hopped, and round nothing else: a soft light in the air about it, face on to the lens. It holds
  * back what lies behind it as well as adding to it: only added to this sea and this moon it would be pink, and pink means leave. */
@@ -172,10 +175,10 @@ export class RippleGlow {
   constructor(parent: THREE.Object3D) {
     const card = new THREE.PlaneGeometry(2, 2); card.setAttribute('heat', this.heat);
     this.mesh = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, uniforms: { uHop: { value: HOP } },
-      // (drawn a metre nearer than it is, and no bigger for it: what it is about lies half in front of it, not cut through by it)
+      // (drawn nearer than it is, and no bigger for it: a card in the middle of a thing is cut through by it, and shows it)
       vertexShader: `attribute float heat; varying vec2 vAt; varying float vHeat;
         void main(){ vAt = position.xy; vHeat = heat; vec4 c = modelViewMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
-          c.xy += position.xy * instanceMatrix[0].x; c.xyz *= 1.0 + 1.0 / c.z; gl_Position = projectionMatrix * c; }`,
+          c.xy += position.xy * instanceMatrix[0].x; c.xyz *= 1.0 + instanceMatrix[1].y / c.z; gl_Position = projectionMatrix * c; }`,
       fragmentShader: `varying vec2 vAt; varying float vHeat; uniform vec3 uHop;
         void main(){ float q = dot(vAt, vAt); if (q >= 1.0) discard; float a = (1.0 - q) * (1.0 - q) * vHeat * 0.75;
           gl_FragColor = vec4(uHop, 1.0);
@@ -185,16 +188,15 @@ export class RippleGlow {
     parent.add(this.mesh); this.present();
   }
 
-  /** One at a point, `size` metres to its edge, `heat` 0..1. Lit only while it is asked for every frame. */
-  at(point: THREE.Vector3, size: number, heat: number): void {
+  /** One at a point, `size` metres to its edge, `heat` 0..1, and `nearer` metres on this side of it, or behind it. Lit only while it is asked for every frame. */
+  at(point: THREE.Vector3, size: number, heat: number, nearer = 1): void {
     if (heat < .02 || this.count >= GLOWS) return;
-    this.heat.setX(this.count, heat); this.mesh.setMatrixAt(this.count++, _m.makeScale(size, size, size).setPosition(point));
+    this.heat.setX(this.count, heat); this.mesh.setMatrixAt(this.count++, _m.makeScale(size, nearer, 1).setPosition(point));
   }
 
-  /** One for each ripple in a snake that has been presented. It goes out as the ripple gets to him: his own back hides it by
-   * then, and from there on it would be a curtain between him and the lens. */
+  /** One for each ripple in a snake that has been presented: all of it on this side of the ripple, and never on this side of him. */
   take(snake: Snake, size: number, riderS: number): void {
-    if (snake.shown) for (const hump of snake.humps) this.at(snake.crown(hump.s, _p), size, hump.heat * smooth((hump.s - riderS - .5) / 3));
+    if (snake.shown) for (const hump of snake.humps) { const ahead = hump.s - riderS; this.at(snake.crown(hump.s, _p), size, hump.heat * glowAhead(ahead), clamp(ahead - 1, 0, size * 1.6)); }
   }
 
   /** What was asked for since the last time, and nothing else. (All of them are drawn, the idle ones at no size: none is ever drawn for the first time in mid-fight.) */

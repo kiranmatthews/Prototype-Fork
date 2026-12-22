@@ -4,7 +4,7 @@ import { backOut, clamp, follow, lerp, smooth, steady } from './gorgonKit';
 import { crestHeight, Snake, type SnakeKit } from './gorgonSnake';
 import { laneOf, laneX } from './gorgonLanes';
 import { RAIL_Y } from './gorgonTrack';
-import type { HitRing, Motes, RippleGlow } from './gorgonFx';
+import { glowAhead, type HitRing, type Motes, type RippleGlow } from './gorgonFx';
 import { gorgonVoice as voice } from './gorgonVoice';
 
 // SLITHERLINGS: locks cut from her head, come back down the line for him. They come at him, they rear, they lunge,
@@ -298,8 +298,8 @@ export class Brood {
   present(alpha: number, pulse: number, glow: RippleGlow): void {
     for (const one of this.all) {
       one.snake.present(alpha, pulse);
-      // (behind it, and out as it gets to him: it is not to be a curtain over its face, nor between him and the lens)
-      const { snake } = one; if (one.alive && snake.fire > .02) { snake.joint(_at).z -= 1.3; glow.at(_at, 2.6, snake.fire * smooth((one.nose - this.him.s - .5) / 3)); }
+      // (the light of its mouth stands behind it: it has a face, and that is to be seen)
+      if (one.alive) glow.at(one.snake.joint(_at), 2.6, one.snake.fire * glowAhead(one.nose - this.him.s), -1.3);
     }
   }
   dispose(): void { for (const one of this.all) one.snake.dispose(); }

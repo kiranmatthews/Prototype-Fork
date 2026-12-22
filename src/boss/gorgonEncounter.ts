@@ -5,7 +5,7 @@ import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
 import { GORGON_PLATE } from './plate';
 import { Brood, SLITHER, type Wave } from './gorgonBrood';
 import { Finale, type Show } from './gorgonFinale';
-import { HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
+import { glowAhead, HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
 import { Gaze } from './gorgonGaze';
 import { Lock } from './gorgonHair';
 import { clamp, Dice, disposeTree, follow, lerp, smooth, steady } from './gorgonKit';
@@ -190,8 +190,9 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.track.present(alpha); this.rig.present(alpha, this.finale.stopped ? 1 : alpha); this.finale.present(alpha);
     for (const lock of this.locks) lock.snake.present(alpha, pulse);
     this.brood.present(alpha, pulse, this.ripples); this.tresses.present(alpha, pulse); this.props.present(alpha);
-    // What is to be hopped, in the air round it: the ripples in her hair (her tail's are lit already, and her brood's mouths), and what rolls down it.
+    // Red round what is to be hopped: the ripples in her hair (her tail's are lit already, and her brood's mouths), and what rolls down it. That has colours of its own, so its light stands behind it.
     for (const { snake } of [...this.locks, ...this.tresses.all]) this.ripples.take(snake, 2.2, this.riderS);
+    for (const { live, mesh, s, t } of this.props.rolls) if (live) this.ripples.at(mesh.position, 2.2, clamp(t / .1, 0, 1) * glowAhead(s - this.riderS), -2);
     this.ripples.present();
     if (!this.finale.active) { this.rig.eye(-1, _eyes[0]); this.rig.eye(1, _eyes[1]); } this.gaze.present(alpha, _eyes, this.clock);
     this.sparks.viewer = this.pace; this.sparks.present(alpha); this.scraps.present(alpha); this.marks.present(); this.ring.present();
