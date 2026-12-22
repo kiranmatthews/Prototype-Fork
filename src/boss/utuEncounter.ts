@@ -10,7 +10,7 @@ import { UtuEffects } from './utuEffects';
 import { BRUTE, LASH, TORCH, UtuKoala } from './utuKoala';
 import { BALL_R, TYRE_R, UtuBall, UtuBottle, UtuProp, UtuSign, UtuTyre } from './utuProps';
 import { UtuRoad } from './utuRoad';
-import { dressKoala } from './utuSkins';
+import { KoalaSkin } from './utuSkins';
 
 const S = UTU_SLAB;
 const MAX_HEALTH = 9;
@@ -67,7 +67,7 @@ export class UtuEncounter implements BossEncounter {
   private readonly lump = new UtuLump();
   private readonly sign = new UtuSign();
   private readonly props: readonly UtuProp[] = [this.tyre, this.bottle, this.ball, this.lump, this.sign, this.sign.plate];
-  private readonly skins: { dispose(): void }[];
+  private readonly skins: KoalaSkin[];
   private readonly checkpoints: Checkpoint[];
 
   private round = 1;
@@ -126,7 +126,7 @@ export class UtuEncounter implements BossEncounter {
     this.world.add(this.road.group, this.chainView.group, this.fx.group, ...this.props.map(prop => prop.root));
     for (const k of this.koalas) this.world.add(k.root);
     for (const b of this.bikes) this.world.add(b.root);
-    this.skins = this.koalas.map(dressKoala);
+    this.skins = this.koalas.map(k => new KoalaSkin(k));
     root.add(this.world);
     // The plain slab is the ground he stands on; the one that is seen is the road's.
     for (const mesh of level.groundMeshes) mesh.visible = false;
@@ -159,6 +159,7 @@ export class UtuEncounter implements BossEncounter {
     this.fx.present(alpha);
     for (const prop of this.props) prop.present(alpha);
     for (const k of this.koalas) k.present(alpha);
+    for (const s of this.skins) s.present(this.dt);
     for (const b of this.bikes) b.present(alpha);
   }
 

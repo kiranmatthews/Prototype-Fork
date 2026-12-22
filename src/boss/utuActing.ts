@@ -30,6 +30,18 @@ const SPAN: Partial<Record<ActKind, readonly [number, ActKind]>> = {
   snap: [.42, 'ride'], hurl: [.62, 'ride'], dipsnap: [.4, 'over'], hurt: [1.7, 'ride'], laugh: [1.3, 'ride'],
 };
 
+/** What each act does to a face: how angry, how dazed, how hard the eyes are screwed up. No anger at all is fright. */
+const MOOD: Partial<Record<ActKind | BruteAct, readonly [number, number, number]>> = {
+  ride: [.5, 0, 0], cock: [1, 0, 0], snap: [1.1, 0, .3], heave: [.8, 0, .6], hurl: [1.1, 0, .1], over: [.6, 0, 0], dipcock: [1, 0, 0], dipsnap: [1.1, 0, .3],
+  caught: [0, 0, 0], hurt: [0, .5, 1], laugh: [.55, 0, .75], taut: [1, 0, .3], wobble: [0, .7, 0], dizzy: [0, 1, 0], yank: [0, 0, 0], turn: [.85, 0, .1], fly: [0, .8, 0],
+  cruise: [.6, 0, 0], lift: [.8, 0, .2], lob: [1.1, 0, 0], hook: [1, 0, 0], pluck: [1, 0, .1], stuck: [0, 0, 0], ouch: [0, .2, 1], roar: [1.2, 0, 0], charge: [1.2, 0, 0],
+  bat: [.9, 0, .2], swing: [1.1, 0, 0], cast: [1.1, 0, 0], tow: [.7, 0, 0], tug: [.5, 0, .7], bonk: [0, .6, 1], slump: [.1, 1, 0], stomped: [0, .3, 1], haul: [1, 0, .25], grab: [1.2, 0, 0],
+};
+function feel(k: UtuKoala, act: ActKind | BruteAct, dt: number): void {
+  const m = MOOD[act] ?? MOOD.ride!, f = k.face, q = 1 - Math.exp(-dt * 16);
+  f.rage += (m[0] - f.rage) * q; f.dizzy += (m[1] - f.dizzy) * q; f.wince += (m[2] - f.wince) * q; f.glow = Math.max(0, f.glow - dt * 5);
+}
+
 /** One of the two at the chain's ends, on his bike. */
 export class Actor {
   act: ActKind = 'ride';
@@ -136,7 +148,7 @@ export class Actor {
       }
       case 'ride': break;
     }
-    koala.update(dt);
+    feel(koala, this.act, dt); koala.update(dt);
   }
 
   /** Cut loose: the bike and the man tumble on their own ways; until they part he is still in the saddle. */
@@ -158,7 +170,7 @@ export class Actor {
       p.hand[h].hz = 9; p.hand[h].grip = o.apart ? 0 : 1;
       p.foot[h].set(side * stride * .35, -stride * (.6 + .2 * Math.cos(a)), stride * .5 * Math.sin(a)).applyQuaternion(_q).add(o.man);
     }
-    koala.update(dt);
+    feel(koala, this.act, dt); koala.update(dt);
   }
 }
 
@@ -229,7 +241,7 @@ export class BruteActor {
     if (this.mode === 'saddle') this.saddle(scene);
     else if (this.mode === 'air') this.air(scene);
     else this.standing(scene, dt);
-    k.update(dt);
+    feel(k, this.mode === 'air' ? 'fly' : this.act, dt); k.update(dt);
   }
 
   private saddle(scene: Scene): void {
