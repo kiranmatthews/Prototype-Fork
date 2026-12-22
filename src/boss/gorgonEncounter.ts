@@ -434,7 +434,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.gaze.step(dt, this.origin, this.riderS, _v, this.scraps, s => this.track.deckAt(s));
     if (!this.finale.active) { this.rig.glare.want = clamp(this.gaze.power + this.gaze.flash * 1.5, 0, 2); this.world.glare = this.gaze.flash * .85; }
     this.track.update(dt, this.riderS, this.wagonS); this.finale.step(dt);
-    this.brood.update(dt, this.origin, this.riderS, this.track, this.wagonS, this.laneNow);
+    this.brood.update(dt, this.origin, this.riderS, this.wagonS, this.laneNow);
     this.world.update(dt, this.riderS);
     this.sparks.update(dt); this.scraps.update(dt); this.marks.update(dt); this.ring.update(dt);
     const climbing = !!this.mount || !!this.ride?.hauled;

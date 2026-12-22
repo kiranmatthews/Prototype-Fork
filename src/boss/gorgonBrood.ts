@@ -3,7 +3,7 @@ import type { EncounterRider } from './encounter';
 import { clamp, follow, lerp, smooth } from './gorgonKit';
 import { crestHeight, Snake, type SnakeKit } from './gorgonSnake';
 import { LANES, laneX } from './gorgonLanes';
-import { RAIL_Y, type GorgonTrack } from './gorgonTrack';
+import { RAIL_Y } from './gorgonTrack';
 import type { HitRing, Motes } from './gorgonFx';
 import { gorgonVoice as voice } from './gorgonVoice';
 
@@ -79,7 +79,8 @@ export class Slitherling {
     }
   }
 
-  step(dt: number, origin: number, riderS: number, track: GorgonTrack): void {
+  /** One step; `limit` is where her wagon is. */
+  step(dt: number, origin: number, limit: number): void {
     if (this.state === 'off') return;
     this.t += dt; this.snake.step(dt); this.snake.remember();
     if (this.state === 'dying') {
@@ -93,7 +94,9 @@ export class Slitherling {
     } else if (this.state === 'slither' || this.state === 'shaken') {
       this.stun = Math.max(0, this.stun - dt);
       this.wriggle += ((this.stun > 0 ? .15 : 1) - this.wriggle) * follow(9, dt);
-      this.tail += this.way * this.speed * (this.stun > 0 ? .2 : 1) * dt;
+      // (one going his way waits for him short of her wagon, however long he stands about)
+      const room = this.way > 0 ? clamp((limit - SLITHER.length - 1 - this.tail) / 2, 0, 1) : 1;
+      this.tail += this.way * this.speed * room * (this.stun > 0 ? .2 : 1) * dt;
       this.pose(origin, 1);
       this.snake.gape = this.way < 0 ? .72 + .2 * Math.sin(this.t * 9) : .15 + .1 * Math.sin(this.t * 6);
     } else if (this.state === 'ridden') {
@@ -103,7 +106,6 @@ export class Slitherling {
     this.snake.rail.grindable = this.ridable;
     this.snake.glow = lerp(this.snake.glow, this.ridable ? 1 : .2, follow(10, dt));
     this.bake();
-    void riderS; void track;
   }
 
   /** The line along its back, from its nearer end to its farther one, as much of it as is left. */
@@ -192,10 +194,10 @@ export class Brood {
     this.queue = wave.map(entry => ({ speed: 4, ...entry })); this.total = wave.length; this.killed = 0; this.wait = 0;
   }
 
-  update(dt: number, origin: number, riderS: number, track: GorgonTrack, limit: number, riderLane: number): void {
+  update(dt: number, origin: number, riderS: number, limit: number, riderLane: number): void {
     this.wait -= dt;
     for (const one of this.all) {
-      one.step(dt, origin, riderS, track);
+      one.step(dt, origin, limit);
       // One he has gone past dives over the side, and comes up ahead of him again.
       if (one.alive && one.state !== 'ridden' && one.state !== 'arrive' && Math.max(one.tail, one.tail + SLITHER.length) < riderS - 7) {
         this.queue.push({ lane: one.lane, way: one.way, lead: 34, speed: one.speed }); one.hide();

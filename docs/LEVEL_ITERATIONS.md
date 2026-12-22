@@ -19433,3 +19433,45 @@ On a running mount the gloves turn toward the steel from the last stride. The tr
 New takes use ladder policy 2. The original 20,029-tick Side Pipe Lab recording kept its positions, facing, speed, stances, supports and bails. As the rider caught the moving ladder at tick 5,869, head travel over one tick dropped from 73 cm before the replay work to 1.5 cm.
 
 The final build passed the release check at 11:23 UTC with 3,382 files and 956,539,780 bytes. In the production game at MAX/native (1920 × 1080), both labs opened from the menu with a supported spawn. Both passed the F spin and regrip, Space charge and directional release, all 12 checkpoint warps, pit respawn and finish gate with no console errors. The forward test also caught the steel frame twice in one jump sequence and crossed from steel to rope on the board. On the side route the rider crossed the net, stepped onto the deck and turned back to descend.
+
+## 2026-12-22 — Rusty Rails: Madame Petra Fye, a gorgon who can only be reached by grinding
+
+**First playable took 137 minutes** (09:32–11:49 UTC: rounds one to three). The first local production build, with the finale, the campaign slot and the menus in place, came at 354 minutes. The review and further playtests took the rest of the day.
+
+The owner asked for a second boss, better and slightly harder than High Chief Uga Ha ku, that makes the grind essential, uses only the existing moves and keeps the forward camera. The Grindosaurus spine and the perfect-grind launch were left out at the owner's request, and grindable snake minions were added. High Chief Uga Ha ku is unchanged. `rusty-rails` ("Rusty Rails") takes the empty Ghost Train slot in Spooky Shores, between Haunted Hassle and Tunnelbore Tracks.
+
+**The stage.** A ruined three-track railway viaduct over the sea at night. The track is laid ahead of the rider in 8 m tiles and falls away behind. Madame Petra Fye, a gorgon of the stage, rides the last wagon of her train with her back to her dressing-room mirror. Her wagon leaves whole deck, planks, bare rails or nothing behind it, and that sets how much of each round is played on the grind. Nothing done on foot or in the air hurts her.
+
+**The fight** is three rounds of three hits, then a finale:
+
+1. *The strike.* A lock of her hair rears over the rider's lane and bites the track. Stuck by its teeth, it is a rail up to her scalp. She whips humps down it; hop them, and tear the lock out at the top.
+2. *The stare.* Her glasses come off. Hide behind the statues on the handcars. Her own hair is caught in the stare and turns to stone, and it has to be ridden before it crumbles.
+3. *Her hair down.* The deck goes and three tresses run beside the rails. Grind each one until it parts, over humps and thrown vanity cases, then climb.
+4. *The mirror.* Bald, she dives into the sea and rises behind the rider as a giant, seen only in the mirror ahead. Grinding makes the current that lights its 18 bulbs. Her stare comes down a lane from behind and her tail smashes the lane ahead. Her tail is the last rail left: ride it and launch, and she meets her own reflection and turns to stone. Her head then rolls after the rider to the end of the line.
+
+Two broods of snakes come between the rounds. Each snake is a rail: grind it from end to end and its beads burst one at a time.
+
+**Built from code.** She, her voice (synthesized), the train and the viaduct are made at load, like the chief. No Tripo or Meshy account was available to this session, so no model or recording was downloaded. The rail settings she needs (`src/rails.ts`) default to no effect, and `src/tuning.ts` was not touched.
+
+**Playtests** used scripted riders on the game's own input: one precise, one with human-like delay and error, one mashing buttons, and one standing still. They led to these changes, among others:
+
+- Round three's attacks were spaced out, and a stretch of planks gives the rider a breather between tresses.
+- Grinding along the main line catches more surely and settles faster, so a lane change does not decide the fight by luck.
+- A bottle that has been hopped falls aside instead of across the camera.
+- The camera keeps going through every hop instead of stopping for the slow motion.
+- Brood snakes wait short of her wagon. Before this, a rider who stood still for a minute had to roll for half a minute to find them again.
+
+**Code review.** Five faults were found and fixed:
+
+- A rail smashed ahead of her wagon was drawn whole again once the wagon passed, and riders fell through it. The test now compares every rail drawn ahead with the rail there is to ride.
+- Standing still for 14 seconds at her last reach could win the fight.
+- Two throws in the air at once shared one warning strip.
+- The two-lane stare could leave no safe lane.
+- Humps could knock down a rider still protected from the last fall.
+
+Checks:
+
+- The [fight test](../tools/test-rusty-rails.mjs) (`npm run check:rusty-rails`) passes. An idle rider is killed in 9.7 s. A rider on input alone wins in 192.6 s with no deaths, taking all six brood snakes.
+- `npm run check:levels`, the chief's own test, the rail tests and the campaign checks pass.
+- The release build is 956,846,179 bytes in 3,383 files. In headless Chromium at MAX/native (1920 × 1080), it ran the first brood, the finale, the getaway and the results screen ("BOSS DEFEATED") with no console errors. An earlier build of the same day was played from the first strike to the finish the same way.
+- The sounds were measured for level only; nobody has listened to them yet.
