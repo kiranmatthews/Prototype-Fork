@@ -183,6 +183,18 @@ Direct link: `?playtest&level=side-platform-lab`. See
 check:side-platform` plays every station and the whole course with the real
 player.
 
+`Pier Pressure` strings what the two labs teach into one ride, all of it to one
+beat, dressed as the Shopify Beach. A side-scrolling front of halfpipes, where
+each jump out of a pipe is caught by something else (a net, a rope ladder, a
+rail, then three of them in a row), runs round a bend on a rail into a pier
+ridden with the camera behind. A second rail turns it side-on again for a climb
+of 95 m by whatever hangs: cargo nets, rope swings, swinging ladders, the chains
+of the pendulums, a tower of nets and a shaft to kick up. The fruit hangs where
+a clean ride takes it on the half beat. Direct link:
+`?playtest&level=pier-pressure`. See
+[docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
+rides it with the real player and measures its rhythm.
+
 `Jungle Cliff` is an authorized clean-room layout reconstruction from
 Kraftpaper's NST Maker mod: a winding jungle climb, west-facing cliff traverse,
 upper temple corridor, and condensed portal-linked death route. It ships only

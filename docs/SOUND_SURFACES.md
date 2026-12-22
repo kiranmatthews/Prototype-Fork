@@ -2,7 +2,7 @@
 
 Generated from the game catalogue with `node tools/player-foley/inventory.mjs --write`. See the [listening guide](PLAYER_FOLEY.md) and [trigger map](PLAYER_SOUND_MAP.md).
 
-70 registered levels, 66 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
+71 registered levels, 67 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
 
 ## Surface tags
 
@@ -10,10 +10,10 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 9017 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| (untagged) | 9067 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
 | solid | 1645 | support | treehouse-trail / Exact visible river stone support 1 |
+| pavement | 623 | concrete | flats / ramp |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
-| pavement | 537 | concrete | flats / ramp |
 | stone | 318 | stone | flats / wall |
 | coast-terrain | 210 | support | test / Test Course 0 |
 | bay-paving | 152 | concrete | coastal-street-run / Market Flat |
@@ -129,6 +129,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | side-pipe-lab | 423 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
 | side-pipe-lab-forward | 416 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
 | side-platform-lab | 399 | 10 | angryball, bonusplatform, box, checkpoint, clock, colouredgem, crumble, crystal, enemy, firetiki, fuse/switch, gate, glass, grindosaurus, hanging bridge, metal, mover, pendulum, pit, rail, returnportal, rope, ropeswing, sign, speedpad, spinbridge, stone, swim, terrain, thorn, torch, trampoline, trickgate, trickrail, tumblezone, vertramp, water, woodpath |
+| pier-pressure | 440 | 2 | box, checkpoint, clock, crystal, gate, ladder, pendulum, pit, rail, rigging, ropeladder, ropeswing, speedpad, trampoline, vertramp |
 | ember-court | 52 | 1 | checkpoint, gate |
 | waterfall-climb | 957 | 6 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, gate, mover, pit, rail, spinbridge, trampoline, water |
 | powderkeg-peak | 1292 | 6 | bonusplatform, box, checkpoint, colouredgem, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pit, rail, returnportal, stone, torch |

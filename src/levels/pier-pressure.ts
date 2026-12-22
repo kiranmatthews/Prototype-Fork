@@ -1,0 +1,705 @@
+import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
+import { createLoopMeshData } from '../loopRide';
+import type { ShopifySetData } from '../shopifySet';
+import { shopifyParkDaylight } from './shopify-park';
+
+/**
+ * PIER PRESSURE — one unbroken ride in three movements, all of it to one beat.
+ *
+ * THE FRONT is seen from the side and has a single tune, the refrain: drop in, cross the pipe, jump out of the far lip in the
+ * hang. What waits beyond that lip changes every verse: another pipe, a net, a rope ladder, a rail, and then net, ladder
+ * and net in a row. Its last pipe throws him at a rail that runs round a bend, into the screen.
+ *
+ * THE PIER is seen from behind him, the beach ahead. Its motif is LEFT, RIGHT: rails, ropes, nets, balls out of either side,
+ * and a harbour wall climbed from ladder to ladder. The refrain comes back once, and its rail turns out to the right.
+ *
+ * THE CLIMB is seen from the side again, and goes up almost a hundred metres by whatever hangs: cargo nets, still ladders, ropes,
+ * ladders that swing between pipes, the chains of the balls he ran from on the pier, nets up a chimney, a shaft to kick
+ * between. It is an accelerando, five beats to a rope and one to a kick. Then an encore plays all of it without a stop, and
+ * the biggest net of the course throws him up the side of the lighthouse.
+ *
+ * TIME. What swings, swings in whole beats; what is jumped, thrown or kicked is as far away as whole or half beats carry him;
+ * joints, bollards and posts pass one a beat at a board's cruise. So a part of this course is moved by moving the time it
+ * takes, and `node tools/pier-pressure-bot.mjs`, which rides it with the real player, prints what that has come to.
+ *
+ * MISTAKES. A fall into the water costs two phrases at most. The bends and the slalom have a slow way round under their
+ * rails, the harbour wall drops him back on its quay, and nothing that swings has to be waited for: the bot rides each
+ * phrase from eight points of the swings' round. See docs/PIER_PRESSURE.md.
+ */
+
+const r = (v: number): number => Math.round(v * 1000) / 1000;
+
+// ------------------------------------------------------------------ TIME --
+/** One beat: 28 steps of the 60 Hz simulation. Everything that keeps time on this course is a multiple of it. */
+export const BEAT = 28 / 60;
+/** The angular speed of something that swings from one side to the other in `beats` beats. */
+const swing = (beats: number): number => r(Math.PI / (beats * BEAT));
+
+const DEPTH = 6; // floors and pipes are this deep; a side view is played on one line down the middle of them
+const G = 0.96; // authored crate grid (crates are enlarged x1.2 at build time)
+export const SEA = -9; // the water
+const POOL = 6.5; // a fall is over this far under the decks it falls between
+
+const GR = { deck: 1, pipes: 2, crates: 3, movers: 4, camera: 5, finish: 6, climb: 7 } as const;
+// The colours the parts have before the park is there to paint them (and in a tool that never loads one).
+const CREAM = '#F4E9C2', CORAL = '#FB6B58', BLUE = '#4F6BE0', LILAC = '#C288F7', MINT = '#CAE5D7', PALE = '#DCCBF5';
+
+/** What each of those colours is clad in (shopifySet.ts), a palette for each movement: a deck's top and sides, or a pipe's
+ * ride, body, decks and edge. */
+interface Palette { deck: string; other: string; low: string; pipe: string; pipe2: string }
+const THE_FRONT: Palette = { deck: 'planks|waves-blue', other: 'planks|waves-coral', low: 'tan|cream', pipe: 'check-coral|big-waves-blue|planks|coral', pipe2: 'check-teal|big-waves-coral|planks|blue' };
+const THE_PIER: Palette = { deck: 'salmon|slant-orange', other: 'teal|weave-green', low: 'tan|waves-coral', pipe: 'check-coral|big-slant-orange|salmon|coral', pipe2: 'check-teal|big-weave-green|teal|blue' };
+const THE_CLIMB: Palette = { deck: 'planks|big-waves-plum', other: 'planks|big-weave-green', low: 'tan|cream', pipe: 'check-gold|big-waves-plum|planks|violet', pipe2: 'check-teal|big-weave-green|planks|coral' };
+let palette = THE_FRONT;
+const worn = (color: string): string => color === MINT ? palette.other : color === PALE ? palette.low : palette.deck;
+
+const components: CustomComponent[] = [];
+const add = (c: CustomComponent): void => { components.push(c); };
+
+// --------------------------------------------------------------- SCENERY --
+// Only looked at. What holds a thing up says what it is: a trestle carries what is ridden (every deck brings its own), a
+// round pillar what bounces, a mast what swings.
+const scenery = { pieces: [] as NonNullable<ShopifySetData['pieces']>, palms: [] as NonNullable<ShopifySetData['palms']>, banners: [] as NonNullable<ShopifySetData['banners']>,
+  beams: [] as NonNullable<ShopifySetData['beams']>, columns: [] as NonNullable<ShopifySetData['columns']> };
+const BED = SEA - 1; // posts go this far down
+const prop = (name: string, x: number, foot: number, z: number, yaw = 0, scale = 1): void => { scenery.pieces.push([name, r(x), r(foot), r(z), yaw, scale]); };
+const palm = (x: number, foot: number, z: number, scale = 1, yaw = (x * 47 + z * 31) % 360): void => { scenery.palms.push([r(x), r(foot), r(z), r(yaw), scale]); };
+const beam = (paint: string, x: number, y: number, z: number, across: number, up: number, deep: number, yaw = 0, lean = 0): void => {
+  scenery.beams.push([paint, r(x), r(y), r(z), r(across), r(up), r(deep), yaw, r(lean)]); };
+const column = (paint: string, x: number, foot: number, z: number, radius: number, height: number, top = radius, sides = 12): void => {
+  scenery.columns.push([paint, r(x), r(foot), r(z), r(radius), r(height), r(top), sides]); };
+type Pattern = 'bricks' | 'wavycheck' | 'scurve' | 'diagonal';
+const PATTERNS: readonly Pattern[] = ['scurve', 'wavycheck', 'bricks', 'diagonal'];
+/** A cloth in the park's wind, seen from in front with its top left corner at (x, top). `yaw` 90 has it face along +x. */
+const banner = (pattern: Pattern, x: number, top: number, z: number, width: number, height: number, yaw = 0): void => {
+  scenery.banners.push([pattern, r(x), r(top), r(z), yaw, r(width), r(height)]); };
+/** A pillar out of the sea with a flared head, `top` high: under a net. */
+const pillar = (x: number, top: number, z: number, head = 'coral', wide = 1.7): void => {
+  column('cream', x, BED, z, .62, top - 1.3 - BED, .5); column(`${head}|cream`, x, top - 1.3, z, .5, 1.2, wide, 16); };
+/** A palm in a pot on a pillar of its own. */
+const potted = (x: number, foot: number, z: number, scale = 1): void => { column('cream', x, BED, z, .5, foot - 1.4 - BED, .5); column('coral|timber', x, foot - 1.4, z, .7, 1.4, 1.15, 14); palm(x, foot - .1, z, scale); };
+/** A mast out of the sea (or up from `foot`), its yard over what hangs from it at `top`, and a pennant. */
+let flags = 0;
+const mast = (x: number, top: number, z: number, foot = BED, yard = 0): void => {
+  const back = z - 1.5, tall = top + 2.2 - foot;
+  column('timber', x, foot, back, .34, tall, .2, 10); column('coral', x, top + 2.2, back, .3, .42, .3, 10);
+  beam('post', x, top + .34, z - .7, .3, .34, 1.9);
+  if (yard > 0) beam('post', x, top + .34, back + .32, yard, .3, .3);
+  banner(PATTERNS[flags++ % PATTERNS.length], x + .2, top + 2.1, back, 1.9, .95);
+};
+/** Steel posts under a rail, one a beat along it. */
+const railPosts = (at: readonly [number, number, number][], foot: number, back = 0): void => {
+  let run = 0, next = .4;
+  for (let i = 0; i + 1 < at.length; i++) {
+    const [a, b] = [at[i], at[i + 1]], length = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    for (; next <= run + length; next += 5.6) { const k = (next - run) / length, y = a[1] + (b[1] - a[1]) * k; if (y - foot > .3) column('grey', a[0] + (b[0] - a[0]) * k, foot, a[2] + (b[2] - a[2]) * k - back, .08, y - foot, .08, 8); }
+    run += length;
+  }
+};
+
+/** Where the line of the side view being built lies: every helper below places on it. */
+let LINE = 0;
+/** A pier deck from x0 to x1. */
+const deck = (x0: number, x1: number, top: number, nm: string, color = CREAM, thick = 1, paint?: string): void =>
+  add({ t: 'platform', p: [r((x0 + x1) / 2), r(top - thick / 2), LINE], s: [r(x1 - x0), thick, DEPTH], tex: 'pavement', color, paint: paint ?? worn(color), grp: GR.deck, nm });
+/** Open water between two decks. */
+const water = (x0: number, x1: number, top: number, nm: string): void =>
+  add({ t: 'pit', p: [r((x0 + x1) / 2), r(top - POOL), LINE], s: [r(x1 - x0), 1, DEPTH + .4], invisible: true, grp: GR.deck, nm });
+const crate = (x: number, y: number, kind: NonNullable<CustomComponent['kind']>, nm: string, extra: Partial<CustomComponent> = {}): void =>
+  add({ t: 'crate', p: [r(x), r(y), LINE], kind, grp: GR.crates, nm, ...extra });
+/** Boxes a rider goes straight through: two on the deck, one on top. They are the drum of the front: one hit a beat or two after a landing. */
+const drum = (x: number, y: number, nm: string): void => { crate(x - G / 2, y, 'wood', nm); crate(x + G / 2, y, 'wood', nm); crate(x, y + G, 'wood', nm); };
+let checkpoints = 0;
+const checkpointAt = (p: [number, number, number], where: string): void => add({ t: 'checkpoint', p, grp: GR.deck, nm: `Checkpoint ${++checkpoints}: ${where}` });
+const checkpoint = (x: number, top: number, where: string): void => checkpointAt([r(x), r(top), LINE], where);
+
+export interface Pipe { name: string; west: number; east: number; cross: number; floor: number; westY: number; eastY: number; end: number }
+/** A pipe the course crosses, placed by its west lip: `lip` is that lip's height, `rise` its two walls, `decks` the flats behind them. */
+const pipe = (name: string, west: number, lip: number, half: number, rise: [number, number], decks: [number, number], color = CREAM): Pipe => {
+  const floor = r(lip - rise[0]), cross = west + rise[0] + half, east = cross + half + rise[1];
+  add({ t: 'platform', p: [r((west - decks[0] + east + decks[1]) / 2), r(floor - .06 - .7), LINE], s: [r(east + decks[1] - west + decks[0]), 1.4, DEPTH],
+    tex: 'pavement', color: PALE, paint: palette.low, edgeGrinding: false, grp: GR.deck, nm: `${name}: footing` });
+  add({ t: 'vertramp', vkind: 'half', sideOn: true, p: [r(cross), floor, LINE], len: DEPTH, yaw: 0, w: half, rise: Math.max(...rise),
+    wallRise: rise, wallDeck: decks, tex: 'pavement', color, paint: color === MINT ? palette.pipe2 : palette.pipe, grp: GR.pipes, nm: name });
+  return { name, west, east: r(east), cross: r(cross), floor, westY: lip, eastY: r(floor + rise[1]), end: r(east + decks[1]) };
+};
+const net = (x0: number, x1: number, top: number, nm: string, bounce = 21, head = 'coral'): void => {
+  add({ t: 'trampoline', p: [r((x0 + x1) / 2), r(top), LINE], s: [r(x1 - x0), .3, 4.4], bounce, amp: 1.25, color: CORAL, grp: GR.movers, nm });
+  pillar((x0 + x1) / 2, top - .3, LINE, head);
+};
+/** A rail along a path of [dx, dz, dy], with its posts down to `foot`. */
+const rail = (from: [number, number, number], path: [number, number, number][], foot: number, nm: string, back = 0): void => {
+  add({ t: 'rail', p: from, pts: path.map(([dx, dz, dy]) => [r(dx), r(dz), 0, r(dy)]), color: CORAL, grp: GR.movers, nm });
+  railPosts(path.map(([dx, dz, dy]): [number, number, number] => [from[0] + dx, from[1] + dy, from[2] + dz]), foot, back);
+};
+/** A quarter circle for a rail's path, from (x, z) heading along (ux, uz) and turning towards (vx, vz), falling at `slope`. */
+const quarter = (x: number, z: number, y: number, ux: number, uz: number, vx: number, vz: number, radius: number, slope: number, n = 18): [number, number, number][] =>
+  Array.from({ length: n }, (_, i): [number, number, number] => { const a = (i + 1) / n * Math.PI / 2, along = radius * Math.sin(a), over = radius * (1 - Math.cos(a)); return [x + ux * along + vx * over, z + uz * along + vz * over, y - slope * radius * a]; });
+
+/** What the route bot, the tests and the document read: where each phrase starts and what it is made of. */
+export interface Phrase { id: string; name: string; from: [number, number, number]; marks: Record<string, number> }
+export const PHRASES: Phrase[] = [];
+const phrase = (id: string, name: string, x: number, y: number, marks: Record<string, number> = {}): Phrase => {
+  const p: Phrase = { id, name, from: [r(x), r(y), LINE], marks }; PHRASES.push(p); return p;
+};
+
+// ============================================== MOVEMENT ONE · THE FRONT ==
+// Seen from the side. It has one tune, the refrain: drop in, cross, and jump out of the far lip in the hang. What is on the
+// far side of that jump is changed every verse: nothing, a ridge, a net, a ladder, a rail, and then three of them in a row.
+// 1 · COUNT-IN. Four pads, a hop every two beats. The first two gaps are shallow.
+const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
+{
+  deck(-22, 6, 0, 'Start: the head of the pier');
+  add({ t: 'clock', p: [-17, 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
+  const at = phrase('count', 'Count-in', -12, 0, { hop: HOP, first: 6 });
+  let x = 6;
+  for (let i = 0; i < 4; i++) {
+    const x0 = x + 3.4, x1 = x + HOP, top = r(.5 * (i + 1));
+    if (i < 3) deck(x0, x1, top, `Count-in: pad ${i + 1}`, i % 2 ? MINT : CREAM);
+    if (i < 2) { deck(x, x0, -1.6, 'Count-in: the low step under the gap', PALE, .8); } else water(x, x0, top, 'Count-in: open water');
+    at.marks[`edge${i}`] = r(x);
+    x = x1;
+  }
+  // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands.
+  for (const post of [-18.4, -6.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
+  banner('scurve', -17.9, 7.1, -2.5, 11.2, 2.6);
+  prop('umbrella', -20, 0, -1.7); prop('beach_chair', -20.8, 0, -1.2, 200); prop('bench', -12.4, 0, -2.3, 0); prop('A_sign', -4.4, 0, -2.2, 20);
+  potted(1.6, -.1, -4.7, 1); potted(-23.6, -.2, -2.4, 1.15);
+}
+// 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
+const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
+{
+  deck(A2.x, A2.x + 7.05, A2.top, 'Refrain: the first pipe deck');
+  const one = pipe('Refrain: the first pipe', A2.x + 11, A2.top, 2, [3.5, 3.5], [4, 4]);
+  phrase('refrain', 'The refrain', A2.x + 1.5, A2.top, { lip: one.west, out: one.east });
+  A2.x = one.end;
+}
+/** The run-up between two phrases: with the decks either side of it, one bar from the landing to the next wall. */
+const RUN = 6;
+// 3 · THREE IN A ROW. Two shared ridges: a wall every four beats.
+{
+  const top = A2.top, x = A2.x;
+  deck(x - .05, x + RUN + .05, top, 'Three in a row: the approach');
+  checkpoint(x + 3.2, top, 'before three pipes in a row');
+  const a = pipe('Three in a row: one', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
+  const b = pipe('Three in a row: two', a.east, top, 3.25, [3.5, 3.5], [0, 0], MINT);
+  const c = pipe('Three in a row: three', b.east, top, 3.25, [3.5, 4], [0, 4], CREAM);
+  phrase('triple', 'Three in a row', x + 3.2, top, { lip: a.west, ridge1: a.east, ridge2: b.east, out: c.east });
+  for (const k of [-.5, .5]) crate(b.cross + k * G, b.floor, 'wood', 'Three in a row: boxes on the riding line');
+  A2.x = c.end; A2.top = c.eastY;
+}
+// 4 · PIPE, NET, PIPE.
+{
+  const top = A2.top, x = A2.x;
+  deck(x - .05, x + RUN + .05, top, 'Net: the approach');
+  drum(x + 3.2, top, 'Net: boxes on the riding line');
+  const a = pipe('Net: the pipe before', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
+  const n0 = a.east + .7, n1 = a.east + 5.7;
+  net(n0, n1, top - .4, 'Net: caught out of the pipe');
+  const b = pipe('Net: the pipe after', a.east + 7.4, top, 2.5, [2.5, 4], [1, 4], MINT);
+  water(a.east, b.west - 1, top - 1, 'Net: open water');
+  phrase('net', 'Pipe, net, pipe', x + 2, top, { lip: a.west, out: a.east, net: r((n0 + n1) / 2), in: b.west, out2: b.east });
+  A2.x = b.end; A2.top = b.eastY;
+}
+/** A swinging rope ladder on the line, its top rung at `top`. `w` makes it a net to climb across. */
+const ropeLadder = (x: number, top: number, len: number, amp: number, beats: number, phase: number, nm: string, w = 0): void => {
+  add({ t: w ? 'rigging' : 'ropeladder', p: [r(x), r(top), r(LINE - .46)], len, amp, speed: swing(beats), phase: r(phase), ...(w ? { w } : {}), grp: GR.climb, nm });
+  add({ t: 'wall', p: [r(x), r(top + .02), r(LINE - .7)], s: [r((w || 1.24) + .4), .26, .26], color: BLUE, grp: GR.climb, nm: `${nm}: spar` });
+  mast(x, top, LINE - .6);
+};
+// 5 · PIPE, LADDER, PIPE. The net's place is taken by a rope ladder. The board stays under him on it.
+{
+  const top = A2.top, x = A2.x;
+  deck(x - .05, x + RUN + .05, top, 'Ladder: the approach');
+  checkpoint(x + 3.2, top, 'before the rope ladder');
+  const a = pipe('Ladder: the pipe before', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
+  ropeLadder(a.east + 2.9, top + 6, 5.6, .16, 5, 0, 'Ladder: caught out of the pipe');
+  const b = pipe('Ladder: the pipe after', a.east + 7.6, top, 2, [4.5, 5], [1, 4], MINT);
+  water(a.east, b.west - 1, top - 1, 'Ladder: open water');
+  phrase('ladder', 'Pipe, ladder, pipe', x + 3.2, top, { lip: a.west, out: a.east, ladder: r(a.east + 2.9), in: b.west, out2: b.east });
+  A2.x = b.end; A2.top = b.eastY;
+}
+// 6 · PIPE, RAIL, PIPE. The way over is a rail above a low deck. Miss it and he tumbles on the deck, no worse.
+{
+  const top = A2.top, x = A2.x, low = r(top - 2.7);
+  deck(x - .05, x + RUN + .05, top, 'Rail: the approach');
+  checkpoint(x + 3.2, top, 'before the rail');
+  const a = pipe('Rail: the pipe before', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
+  rail([r(a.east - .25), r(top + 3.1), LINE], [[0, 0, 0], [3, 0, -2.4], [11.8, 0, -4]], low, 'Rail: over the low deck', .3);
+  // (open on the near side: the rail's speed rolls straight along the deck and up the one wall)
+  const b = pipe('Rail: the wall after', a.east + 19, low, 2.5, [0, 3.5], [0, 4], MINT);
+  deck(a.east, b.west + .05, low, 'Rail: the low deck', PALE);
+  phrase('grind', 'Pipe, rail, pipe', x + 3.2, top, { lip: a.west, out: a.east, in: b.west, out2: b.east });
+  A2.x = b.end; A2.top = b.eastY;
+}
+// 7 · THE LONG CHAIN. Net, ladder, net: four links between two pipes, each higher than the last.
+{
+  const top = A2.top, x = A2.x;
+  deck(x - .05, x + RUN + .05, top, 'Long chain: the approach');
+  drum(x + 3.2, top, 'Long chain: boxes on the riding line');
+  const a = pipe('Long chain: the pipe before', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
+  const n = [a.east + .7, a.east + 5.7], l = a.east + 7.2, m = [l + 1.6, l + 8]; // (the second as long as the longest leap off a ladder he has caught high)
+  net(n[0], n[1], top - .4, 'Long chain: the first net');
+  ropeLadder(l, top + 9.4, 5.6, .16, 5, Math.PI, 'Long chain: caught off the net');
+  net(m[0], m[1], top + 1.4, 'Long chain: the second net');
+  const b = pipe('Long chain: the pipe after', l + 12.4, top + 1.5, 2, [4.5, 5], [1, 4], MINT);
+  water(a.east, b.west - 1, top - 1, 'Long chain: open water');
+  phrase('chain', 'The long chain', x + 2, top, { lip: a.west, out: a.east, ladder: r(l), net2: r((m[0] + m[1]) / 2), in: b.west, out2: b.east });
+  A2.x = b.end; A2.top = b.eastY;
+}
+// 8 · THE BEND. The way out of the last pipe is a rail over its bare lip. It runs on across the view, then
+// turns left into the screen. The camera needs no turn of its own: both views look the same way, so the long
+// lens only comes in behind him while the rail has hold of him.
+const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
+{
+  const top = A2.top, x = A2.x;
+  deck(x - .05, x + RUN + .05, top, 'Bend: the approach');
+  checkpoint(x + 3.2, top, 'before the bend');
+  const a = pipe('Bend: the last pipe of the front', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
+  const x0 = r(a.east - .25), y0 = r(a.eastY + 3.1), turn = 3 + BEND.run + BEND.radius, slope = .04;
+  BEND.x = r(x0 + turn); BEND.y = r(y0 - 4.4 - 1.4); BEND.z = -(BEND.radius + BEND.end);
+  const arcAt = quarter(3 + BEND.run, 0, -2.4 - slope * BEND.run, 1, 0, 0, -1, BEND.radius, slope), last = arcAt[arcAt.length - 1];
+  rail([x0, y0, 0], [[0, 0, 0], [3, 0, -2.4], [3 + BEND.run, 0, -2.4 - slope * BEND.run], ...arcAt, [turn, BEND.z, last[2] - slope * BEND.end]], BEND.y, 'Bend: the rail into the screen', .2);
+  // The slow way round: a boardwalk under the rail, for whoever comes over the lip without it.
+  add({ t: 'platform', p: [r((a.east + BEND.x + 1.5) / 2), r(BEND.y - .4), 0], s: [r(BEND.x + 1.5 - a.east), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, to the corner' });
+  add({ t: 'platform', p: [BEND.x, r(BEND.y - .4), r((BEND.z - 1 - 1.45) / 2)], s: [3, .8, r(-BEND.z - 1 - 1.45 + 2.05)], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, round the corner' });
+  phrase('bend', 'The bend', x + 3.2, top, { lip: a.west, out: a.east, turn: BEND.x, end: BEND.z });
+}
+/** The side view of the front ends where the rail starts to turn; from there on the lane runs into the screen. */
+const FRONT_END = r(BEND.x - BEND.radius);
+// What lies off the front, out on the water: rafts, buoys, an island or two, the lifeguards' hut.
+{
+  const raft = (x: number, z: number, wide: number, yaw: number): void => {
+    beam('cream|planks', x, SEA + .35, z, wide, .7, 5); prop('umbrella', x - wide * .2, SEA + .7, z, yaw); prop('beach_chair', x + wide * .2, SEA + .7, z + .4, yaw + 150); };
+  const buoy = (x: number, z: number, paint: string): void => { column(paint, x, SEA - .5, z, 1.05, 1.3, .8); column('cream', x, SEA + .8, z, .8, .9, .3); column(paint, x, SEA + 1.7, z, .3, .7, .24); };
+  const island = (x: number, z: number, wide: number, palms: number): void => {
+    column('tan', x, SEA - .4, z, wide, 1.1, wide * .62, 18);
+    for (let i = 0; i < palms; i++) palm(x + (i - (palms - 1) / 2) * wide * .42, SEA + .6, z + (i % 2 ? .8 : -1), 1 + (i % 3) * .16);
+  };
+  raft(18, -34, 8, 20); raft(92, -46, 9, 160); raft(196, -38, 8, 70); raft(286, -44, 9, 200);
+  buoy(40, -24, 'red'); buoy(76, -58, 'gold'); buoy(128, -28, 'red'); buoy(172, -62, 'coral'); buoy(232, -30, 'gold'); buoy(268, -66, 'red'); buoy(318, -34, 'coral');
+  island(-12, -66, 11, 3); island(124, -80, 13, 4); island(248, -92, 14, 3);
+  prop('lifeguard_hut', 58, SEA - 1.2, -78, 90); prop('marlin', 150, SEA - 1, -52, 200, 1.4);
+}
+
+// =============================================== MOVEMENT TWO · THE PIER ==
+// Into the screen, camera behind, the beach dead ahead. Its motif is LEFT, RIGHT: the rails, the nets, the balls and the
+// ladders all change sides.
+palette = THE_PIER;
+/** A place on the pier: `s` metres past the bend, `dx` to the right of its middle. */
+const on = (s: number, dx: number, y: number): [number, number, number] => [r(BEND.x + dx), r(y), r(BEND.z - s)];
+/** A deck of the pier from s0 to s1. */
+const pier = (s0: number, s1: number, top: number, nm: string, width = 9, color = CREAM, dx = 0): void =>
+  add({ t: 'platform', p: on((s0 + s1) / 2, dx, top - .5), s: [width, 1, r(s1 - s0)], tex: 'pavement', color, paint: worn(color), grp: GR.deck, nm });
+const gulf = (s0: number, s1: number, top: number, nm: string): void =>
+  add({ t: 'pit', p: on((s0 + s1) / 2, 0, top - POOL), s: [16, 1, r(s1 - s0)], invisible: true, grp: GR.deck, nm });
+const laneNet = (s: number, dx: number, top: number, wide: number, long: number, color: string, nm: string): void => {
+  add({ t: 'trampoline', p: on(s, dx, top), s: [wide, .3, long], bounce: 21, amp: 1.25, color, grp: GR.movers, nm });
+  pillar(BEND.x + dx, top - .3, BEND.z - s, color === BLUE ? 'blue' : 'coral');
+};
+const lane = (id: string, name: string, s: number, y: number, marks: Record<string, number>): void => {
+  PHRASES.push({ id, name, from: on(s, 0, y), marks });
+};
+/** How wide a pipe across the pier is: wider than the deck before it. Nobody steers in a pipe he crosses, and at the very end
+ * of one he could not get out of it again; so whoever grinds a deck's edge into it still has to come down well inside. */
+const LANE_PIPE = 10.4;
+/** A pipe the pier crosses, placed by its near lip. */
+const lanePipe = (name: string, near: number, lip: number, half: number, rise: [number, number], decks: [number, number], color = CREAM): Pipe => {
+  const floor = r(lip - rise[0]), cross = near + rise[0] + half, far = cross + half + rise[1], s0 = near - decks[0], s1 = far + decks[1];
+  add({ t: 'platform', p: on((s0 + s1) / 2, 0, floor - .76), s: [LANE_PIPE, 1.4, r(s1 - s0)], tex: 'pavement', color: PALE, paint: palette.low, edgeGrinding: false, grp: GR.deck, nm: `${name}: footing` });
+  // (turned a quarter, the first wall of the pair is the far one)
+  add({ t: 'vertramp', vkind: 'half', sideOn: true, p: on(cross, 0, floor), len: LANE_PIPE, yaw: 90, w: half, rise: Math.max(...rise), wallRise: [rise[1], rise[0]], wallDeck: [decks[1], decks[0]],
+    tex: 'pavement', color, paint: color === MINT ? palette.pipe2 : palette.pipe, grp: GR.pipes, nm: name });
+  return { name, west: r(near), east: r(far), cross: r(cross), floor, westY: r(lip), eastY: r(floor + rise[1]), end: r(s1) };
+};
+/** Bollards down both flanks of a deck, one pair a beat apart at a board's cruise, and a cloth on a mast at every other pair. */
+const flanks = (s0: number, s1: number, top: number, every = 5.6, cloths = true, half = 4.5): void => {
+  for (let s = s0, i = 0; s <= s1 + .01; s += every, i++) for (const side of [-1, 1]) {
+    const x = BEND.x + side * (half + .42), z = BEND.z - s;
+    column('cream', x, top - .7, z, .2, 1.25, .2, 10); column('coral', x, top + .55, z, .27, .28, .2, 10);
+    if (!cloths || i % 2) continue;
+    const mx = BEND.x + side * (half + 1.6);
+    column('timber', mx, BED, z, .2, top + 6.6 - BED, .13, 8); column('coral', mx, top + 6.6, z, .2, .3, .2, 8);
+    banner(PATTERNS[(i / 2 + (side > 0 ? 1 : 0)) % 4], side < 0 ? mx - 2.1 : mx + .15, top + 6.3, z, 1.95, 3.5);
+  }
+};
+let PY = BEND.y; // the pier's height so far
+let S = 0; // how far along it the building has come
+// 9 · SLALOM. Four rails change sides over a low deck: one beat on a rail, one beat in the air. Miss one and the
+// low deck is the way on.
+{
+  pier(-1, 23, PY, 'Slalom: where the bend lets go');
+  checkpointAt(on(8.4, 0, PY), 'off the bend');
+  const first = 23.5, beat = 15, sides = [-1.6, 1.6, -1.6, 0], n = sides.length; // the last one lines him up for the pipe and the ropes
+  const ends = sides.map((_, i) => r(31.7 + i * beat + (i < n - 1 ? 0 : .9))), over = r(ends[n - 1] + 8);
+  pier(23, over, PY - 1.4, 'Slalom: the low deck', 9, PALE);
+  for (let i = 0; i < n; i++) {
+    // (The first one's near end is bent down to the deck: jumped for late, he comes up over it and not against it. And each
+    // but the last runs on past where the beat has him leave it, so that a late hop is a hop too.)
+    const s0 = i ? ends[i - 1] + 4.8 : first, bent = i ? 0 : .7, long = ends[i] - s0 + (i < n - 1 ? 1.8 : 0);
+    rail(on(s0, sides[i], PY + .55 - bent), [[0, 0, 0], ...(bent ? [[0, -2, bent] as [number, number, number]] : []), [0, -long, bent]], PY - 1.4, `Slalom: rail ${i + 1}`);
+  }
+  lane('slalom', 'Slalom', 8.4, PY, { first, n, side0: sides[0], side1: sides[1], side2: sides[2], side3: sides[3], end0: ends[0], end1: ends[1], end2: ends[2], end3: ends[3] });
+  flanks(4.2, 15.5, PY); flanks(24.4, over - 4, PY - 1.4);
+  S = over;
+}
+// 10 · THROWN AT A ROPE. The low deck runs into a pipe; the pipe throws him at two ropes. They take his board.
+{
+  const lip = S + 3.95, low = PY - 1.4;
+  const a = lanePipe('Ropes: the pipe before', lip, low, 3, [4.5, 5], [4, 0], CREAM);
+  // The first rope is dead ahead: he comes out of the pipe on his board, and steering would only spin it. The second is off
+  // to the side, and off the first he can go where he likes.
+  // The nets are what makes it safe. A rope that is away when he comes over the lip has come back by the time the first one
+  // throws him; and they lie end to end and as wide as the pipe, so whoever flies past a rope, or rides wide of both, is
+  // thrown at the next one, or at the deck.
+  const one = a.east + 6, two = one + 6.6, land = two + 4.8, side = 1.6, anchor = a.eastY + 13;
+  laneNet(a.east + 4.3, 0, a.eastY - .4, 9.6, 7.2, CORAL, 'Ropes: the net under the first rope');
+  laneNet(a.east + 12, 0, a.eastY - .4, 9.6, 7.2, BLUE, 'Ropes: the net under the second rope');
+  // (Each is on its way to him when he leaves the pipe, or the other: two beats in the air, two on a rope.)
+  [one, two].forEach((s, i) => {
+    add({ t: 'ropeswing', p: on(s, i ? side : 0, anchor), len: 12.4, amp: 0.16, speed: swing(3), phase: r((i + .5) * Math.PI), yaw: 90, grp: GR.movers, nm: `Ropes: rope ${i + 1}` });
+    // (a gallows astride the lane for each)
+    for (const x of [-6.4, 6.4]) { column('timber', BEND.x + x, BED, BEND.z - s, .42, anchor + 1.6 - BED, .3, 10); beam('post', BEND.x + x * .8, anchor - 1, BEND.z - s, .28, 3.4, .28, 0, x > 0 ? 45 : -45); }
+    beam('post', BEND.x, anchor + .5, BEND.z - s, 14.2, .5, .5);
+    for (const x of [-7, 6.9]) banner(PATTERNS[(i * 2 + (x > 0 ? 1 : 0)) % 4], BEND.x + x - (x < 0 ? 2.2 : -.6), anchor + .3, BEND.z - s, 1.7, 5.4);
+  });
+  gulf(a.east, land, a.eastY - 1, 'Ropes: open water');
+  lane('swings', 'Thrown at a rope', S - 6, low, { lip, out: a.east, land, side });
+  S = r(land); PY = r(a.eastY + 1);
+}
+// 11 · ZIG-ZAG. Four nets, left and right, each a step and a half up. A bounce every two and a half beats.
+{
+  pier(S, S + 9, PY, 'Zig-zag: the deck before');
+  checkpointAt(on(S + 3.2, 0, PY), 'before the nets');
+  const edge = S + 9, step = 6.8, up = 1.5, side = 2.2;
+  for (let i = 0; i < 4; i++) {
+    const s = edge + 4.4 + i * step, dx = i % 2 ? side : -side, y = PY + .3 + i * up;
+    laneNet(s, dx, y, 4.6, 4.6, i % 2 ? BLUE : CORAL, `Zig-zag: net ${i + 1}`);
+  }
+  gulf(edge, edge + 4.4 + 3 * step + 3, PY, 'Zig-zag: open water');
+  flanks(S + 1.6, S + 7.4, PY);
+  lane('zigzag', 'Zig-zag', S + 3.2, PY, { edge, first: edge + 4.4, step, side });
+  S = r(edge + 4.4 + 3 * step + 3.4); PY = r(PY + 4 * up);
+}
+// 12 · THE WAVE. The count-in's hops again, and a ball swinging into every gap, from the left, from the right, from the
+// left. Each is a quarter of a swing behind the last: jump as the first one leaves, keep jumping every two beats, and
+// every ball has just gone when he gets there. Whoever comes straight from the nets comes as the first one leaves.
+// (Their chains hang beside the lane: none of them ever crosses the lens.)
+{
+  const n = 4, edge = S + 13, side = 3.2, pivot = 7.4, len = 6.2;
+  pier(S, edge, PY, 'Wave: the deck before');
+  checkpointAt(on(S + 5, 0, PY), 'before the wave');
+  for (let i = 0; i < n; i++) {
+    const s = edge + i * HOP, right = i % 2 === 1, dx = right ? side : -side;
+    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(4), phase: r((right ? 1 : -1) * Math.PI / 2 - (i - 1) * Math.PI / 2), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
+    for (const post of [dx - len - 1.2, dx + len + 1.2]) column('timber', BEND.x + post, BED, BEND.z - s - 1.7, .5, PY - .4 - BED, .42, 10); // (its gallows go on down to the sea)
+    if (i < n - 1) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
+  }
+  const end = edge + (n - 1) * HOP + 3.4;
+  gulf(edge, end, PY, 'Wave: open water');
+  pier(end, end + 12, PY, 'Wave: the deck after');
+  flanks(S + 1, edge - .8, PY); flanks(end + 1, end + 8, PY, 5.6, false);
+  lane('wave', 'The wave', S + 5, PY, { edge, step: HOP, n });
+  S = r(end + 12);
+}
+const WALL = { s: 0, foot: 0, top: 0 };
+// 13 · THE WALL. Up a harbour wall by leaping from ladder to ladder, left, right, left, right, left. A leap every two beats.
+{
+  const n = 5, side = 2, rise = 2.3, len = 3.6, top = PY + .4 + n * rise, thick = 8;
+  const quay = (dx: number, wide: number, high: number, back: number, nm: string): void =>
+    add({ t: 'platform', p: on(S + (thick + back) / 2, dx, (high + BED) / 2), s: [wide, r(high - BED), r(thick - back)], tex: 'pavement', color: MINT, paint: 'planks|brick', grp: GR.deck, nm });
+  quay(0, 9, top, 0, 'Wall: the harbour wall');
+  for (let i = 0; i < n; i++)
+    add({ t: 'ropeladder', p: on(S - .42, i % 2 ? side : -side, i === n - 1 ? top : PY + 4.4 + i * rise), len: i === n - 1 ? 2.8 : len, amp: .06, speed: swing(4), phase: r(i * Math.PI), grp: GR.climb, nm: `Wall: ladder ${i + 1}` });
+  // Its shoulders, down in steps to the sea on either hand. On the left one, in sight all along the wave, stands the crystal:
+  // where the ladders turn back to the right for the second time, one more leap to the LEFT, a long one, to a ladder that
+  // has to be on its way back. Short of it is the quay, and the wall again.
+  const crown = r(top - .6);
+  quay(-8, 7, crown, .3, 'Wall: the left shoulder'); quay(8, 7, crown, .3, 'Wall: the right shoulder');
+  quay(-14.5, 6, PY + 4.5, 1.2, 'Wall: the left foot'); quay(14.5, 6, PY + 4.5, 1.2, 'Wall: the right foot');
+  add({ t: 'ropeladder', p: on(S - .12, -7.3, crown), len: 4.6, amp: .24, speed: swing(4), phase: 0, grp: GR.climb, nm: 'Wall: the ladder out to the crystal' });
+  pier(S - 6, S + .3, PY, 'Wall: the quay under the last leap', 6.5, PALE, -7.75);
+  add({ t: 'crystal', p: on(S + 3.2, -8.6, crown + .1), grp: GR.climb, nm: 'The crystal, on the shoulder of the harbour wall' });
+  for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
+  for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
+  WALL.s = S; WALL.foot = PY; WALL.top = r(top);
+  lane('wall', 'The wall', S - 8, PY, { face: S, side, n });
+  S = r(S + thick); PY = r(top);
+}
+// 14 · THE REFRAIN AGAIN, from behind: pipe, net, pipe, and a rail that turns back out to the right.
+const TURN = { radius: 14, run: 8, end: 15, x: 0, y: 0, z: 0 };
+{
+  checkpointAt(on(S - 1.8, 0, PY), 'over the wall');
+  pier(S - .05, S + 2.05, PY, 'Turn: the approach');
+  const a = lanePipe('Turn: the pipe before', S + 6, PY, 2, [3.5, 3.5], [4, 0]);
+  laneNet(a.east + 3.2, 0, PY - .4, 6, 5, CORAL, 'Turn: the net between');
+  const b = lanePipe('Turn: the pipe after', a.east + 7.4, PY, 2, [3.5, 3.5], [1, 0], MINT);
+  gulf(a.east, b.west - 1, PY - 1, 'Turn: open water');
+  const s0 = b.east - .25, turn = 3 + TURN.run + TURN.radius, y0 = b.eastY + 3.1, slope = 1.2 / (TURN.run + TURN.radius * Math.PI / 2 + TURN.end);
+  TURN.x = r(BEND.x + TURN.radius); TURN.y = r(y0 - 3.6 - 1.3); TURN.z = r(BEND.z - s0 - turn);
+  const arcAt = quarter(0, -3 - TURN.run, -2.4 - slope * TURN.run, 0, -1, 1, 0, TURN.radius, slope);
+  rail(on(s0, 0, y0), [[0, 0, 0], [0, -3, -2.4], [0, -3 - TURN.run, -2.4 - slope * TURN.run], ...arcAt, [TURN.radius + TURN.end, -turn, -3.6]], TURN.y, 'Turn: the rail back out', .2);
+  // (and the slow way round under it: its edges are no rails, or he would find them before he found the rail)
+  add({ t: 'platform', p: [BEND.x, r(TURN.y - .4), r((BEND.z - b.east + TURN.z - 1.5) / 2)], s: [3, .8, r(BEND.z - b.east - TURN.z + 1.5)], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Turn: the boardwalk, to the corner' });
+  add({ t: 'platform', p: [r((BEND.x + 1.45 + TURN.x + 2.05) / 2), r(TURN.y - .4), TURN.z], s: [r(TURN.x + 2.05 - BEND.x - 1.45), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Turn: the boardwalk, round the corner' });
+  lane('turn', 'The turn', S - 1.8, PY, { lip: a.west, out: a.east, in: b.west, out2: b.east });
+  S = b.east;
+}
+/** Where the rail lets go, and the line the climb is played on. */
+export const CLIMB = { x: r(BEND.x + TURN.radius + TURN.end), y: TURN.y, z: TURN.z };
+LINE = CLIMB.z;
+palette = THE_CLIMB;
+
+// ============================================= MOVEMENT THREE · THE CLIMB ==
+// Side view again, and everything goes UP. It is played as an accelerando: five beats to a rope, two to a ball, two to
+// a net, one to a kick; then all of it at once, and one long breath to the top.
+/** Terraces are thick: the climb is built up the side of something. */
+const terrace = (x0: number, x1: number, top: number, nm: string, color = CREAM, thick = 2.4): void => deck(x0, x1, top, nm, color, thick);
+const ramp = (low: number, high: number, base: number, rise: number, nm: string): void =>
+  add({ t: 'ramp', p: [r((low + high) / 2), r(base), LINE], len: r(Math.abs(high - low)), rise, w: DEPTH, yaw: high > low ? -90 : 90, tex: 'pavement', color: CORAL, paint: 'chevrons|ply', grp: GR.deck, nm });
+const ladder = (x: number, top: number, len: number, nm: string, foot = BED): void => {
+  add({ t: 'ladder', p: [r(x), r(top), r(LINE - .46)], len, grp: GR.climb, nm });
+  add({ t: 'wall', p: [r(x), r(top + .02), r(LINE - .7)], s: [1.64, .26, .26], color: BLUE, grp: GR.climb, nm: `${nm}: spar` });
+  mast(x, top, LINE - .6, foot);
+};
+/** The phase of a five-beat swing whose far (east) end comes `late` beats after the clock's. */
+const late = (beats: number, swingBeats = 5): number => -Math.PI * beats / swingBeats;
+const swingRope = (x: number, anchor: number, len: number, amp: number, phase: number, nm: string, beats = 5): void => {
+  add({ t: 'ropeswing', p: [r(x), r(anchor), LINE], len, amp, speed: swing(beats), phase: r(phase), grp: GR.movers, nm });
+  mast(x, anchor, LINE - .4);
+};
+/** What stands at the back of a terrace, where he gets his breath. */
+const rest = (x: number, top: number, things: 'shade' | 'green' | 'stand' | 'boxes'): void => {
+  const z = LINE - 2.1;
+  if (things === 'shade') { prop('umbrella', x, top, z, 30); prop('beach_chair', x + 1.5, top, z + .2, 160); }
+  else if (things === 'green') potted(x, top + .1, LINE - 4.6);
+  else if (things === 'stand') { prop('vendingmachine', x, top, z - .1, -90); prop('A_sign', x + 1.9, top, z + .3, 25); }
+  else prop('bench', x, top, z, 0);
+};
+let X = r(TURN.x + 2), Y = CLIMB.y;
+const SKIP = 4; // ladders this far apart are leapt between in a beat and a half
+// 15 · INTO THE NET. The rail's speed goes through a pad, round a loop, up a kicker and into a cargo net; three
+// still ladders carry on from its far edge.
+const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
+{
+  const pad = X + 21, ring = pad + 8, lip = ring + 26, wide = 4.2;
+  terrace(X, lip + 24, Y, 'Into the net: the long deck');
+  checkpoint(X + 12, Y, 'at the foot of the climb');
+  add({ t: 'speedpad', p: [r(pad), r(Y + .06), LINE], s: [5, .12, 4], yaw: -90, speed: LOOP.pad, cycle: .6, grp: GR.movers, nm: 'Into the net: the pad' });
+  add({ t: 'mesh', p: [r(ring), r(Y + .02), r(LINE - LOOP.offset / 2)], yaw: -90, ...createLoopMeshData(LOOP.radius, LOOP.width, LOOP.offset, 128),
+    loopRadius: LOOP.radius, loopOffset: LOOP.offset, loopSide: true, w: LOOP.width, tex: 'pavement', color: BLUE, paint: 'check-violet', doubleSided: true, edgeGrinding: false, grp: GR.pipes, nm: 'Into the net: the loop' });
+  LOOP.x = r(ring);
+  ramp(lip - 5, lip, Y, 1.4, 'Into the net: the kicker');
+  const net0 = lip + 5 + wide / 2;
+  ropeLadder(net0, Y + 9.6, 6.3, .1, 5, 0, 'Into the net: the cargo net', wide);
+  const edge = net0 + wide / 2, tops = [Y + 10.6, Y + 12.5, Y + 14.4];
+  tops.forEach((top, i) => ladder(edge + 3.4 + i * SKIP, top, 5.6, `Into the net: still ladder ${i + 1}`, Y));
+  phrase('cargo', 'Into the net', X + 12, Y, { pad: r(pad), ring: r(ring), radius: LOOP.radius, lip: r(lip), net: r(net0), edge: r(edge), last: r(edge + 3.4 + 2 * SKIP) });
+  rest(X + 6, Y, 'shade'); rest(X + 16, Y, 'green'); rest(ring + 9, Y, 'stand'); rest(ring + 15, Y, 'green');
+  X = r(edge + 3.4 + 2 * SKIP + 2.6); Y = r(Y + 11);
+}
+// 16 · ROPE, NET, ROPE. Slow: climb while it swings, let go at the end of the swing. Each comes to meet the last.
+{
+  terrace(X, X + 11, Y, 'Ropes: the terrace below');
+  checkpoint(X + 3, Y, 'before the ropes');
+  const edge = X + 11, one = edge + 4.4, wide = 4.2, mid = one + 9, two = mid + 8.8;
+  // (`soon` starts all three where whoever comes straight from the harbour gets one swing out of each: five beats and a half, three times.)
+  const soon = 6;
+  swingRope(one, Y + 9, 8.8, .36, late(-soon), 'Ropes: the first rope');
+  ropeLadder(mid, Y + 11.4, 7.7, .12, 5, late(1.2 - soon) + Math.PI, 'Ropes: the net between', wide);
+  swingRope(two, Y + 15.4, 9, .44, late(.6 - soon), 'Ropes: the second rope');
+  water(edge, two + 4.8, Y, 'Ropes: the drop');
+  phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y });
+  rest(X + 6.4, Y, 'boxes');
+  X = r(two + 4.8); Y = r(Y + 9.6);
+}
+// 17 · UPHILL. The refrain climbs: out over a wall higher than the one he came in by, onto a ladder, into the next pipe, onto another.
+{
+  terrace(X, X + 8.05, Y, 'Uphill: the terrace below');
+  checkpoint(X + 3, Y, 'before the pipes that climb');
+  const a = pipe('Uphill: the first pipe', X + 12, Y, 2, [3.5, 5], [4, 0], CREAM);
+  // (near enough to the lip that he has it at the far end of its swing too, out of the hang a little late)
+  ropeLadder(a.east + 2.3, a.eastY + 5.4, 7, .14, 5, 0, 'Uphill: the ladder between');
+  const b = pipe('Uphill: the second pipe', a.east + 7, a.eastY, 2, [4.5, 5], [1, 0], MINT);
+  water(a.east, b.west - 1, a.eastY - 1, 'Uphill: the drop between');
+  // (The better he left the last one, the higher up this one he comes. It is as tall as the best of it.)
+  ladder(b.east + 2.5, b.eastY + 9.8, 9.8, 'Uphill: the ladder out');
+  const land = b.east + 5.4, top = r(b.eastY + 6);
+  water(b.east, land, b.eastY - 1, 'Uphill: the last drop');
+  phrase('uphill', 'Uphill', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, in: b.west, out2: b.east, outY2: b.eastY, land: r(land), top });
+  rest(X + 5.4, Y, 'shade');
+  X = r(land); Y = top;
+}
+// 18 · THE BALLS AGAIN. What swung at him on the pier he now hangs from: up the chain of one, across to the next. Two beats a
+// ball. They swing in and out of the picture, and he reaches them just under the pivot, where a chain hardly moves: whenever
+// he comes, it is there.
+{
+  terrace(X, X + 12, Y, 'Balls: the terrace below');
+  checkpoint(X + 4, Y, 'before the chains');
+  const edge = X + 12, dx = 4.4, up = 2, first = edge + 3.2;
+  for (let i = 0; i < 3; i++) add({ t: 'pendulum', p: [r(first + i * dx), r(Y + 4.4 + i * up), LINE], len: 8, amp: .56, speed: swing(4), phase: r(i * Math.PI / 2), yaw: 100, grp: GR.movers, nm: `Balls: ball ${i + 1}, held by its chain` });
+  water(edge, first + 2 * dx + 3.4, Y, 'Balls: the drop');
+  phrase('balls', 'Ride the balls', X + 4, Y, { edge: r(edge), n: 3 });
+  rest(X + 7.4, Y, 'green');
+  X = r(first + 2 * dx + 3.4); Y = r(Y + 7);
+}
+// 19 · THE TOWER. Nets on alternate sides of a chimney: right, left, right, left, and out at the top. One more net's worth
+// of height each time, terrace and all, is two beats a throw.
+{
+  terrace(X, X + 20, Y, 'Tower: the terrace below');
+  checkpoint(X + 3, Y, 'under the tower');
+  const mid = X + 12.4, side = 2.5, up = 5.4, n = 4, high = Y + .3 + (n - 1) * up;
+  for (let i = 0; i < n; i++) {
+    const x = mid + (i % 2 ? -side : side), y = Y + .3 + i * up;
+    add({ t: 'trampoline', p: [r(x), r(y), LINE], s: [4, .3, 4.4], bounce: 21, amp: 1.25, color: i % 2 ? BLUE : CORAL, grp: GR.movers, nm: `Tower: net ${i + 1}` });
+    // (each is held out from the chimney by two arms)
+    if (i) { beam('post', x, y - .5, LINE - 3.2, 4.4, .34, .34); for (const a of [-1.7, 1.7]) beam('timber', x + a, y - .5, LINE - 2.6, .26, .26, 1.9); }
+  }
+  // The chimney: four posts and a cloth let down the back of it.
+  for (const x of [mid - 5, mid + 5]) { column('timber', x, Y, LINE - 3.3, .4, high + 8 - Y, .3, 10); column('coral', x, high + 8, LINE - 3.3, .45, .5, .4, 10); }
+  for (const y of [Y + 5.4, high + 1.2, high + 7.3]) beam('post', mid, y, LINE - 3.3, 10.6, .4, .4);
+  banner('scurve', mid - 2.2, high + 7, LINE - 3.6, 4.4, high + 5.4 - Y);
+  phrase('tower', 'The tower', X + 3, Y, { mid: r(mid), side, up, n });
+  X = r(mid + (n % 2 ? side : -side) + 6.6); Y = r(high + up);
+}
+// 20 · THE SHAFT. A kick on every beat, six of them.
+/**
+ * Two bare faces to kick between, `width` apart. A face whose top he could reach would be climbed, not kicked, so the
+ * terrace at the top starts half a metre behind the far one: the last kick carries him over that parapet.
+ */
+const PARAPET = .5;
+const shaft = (x: number, foot: number, top: number, width: number, nm: string): void => {
+  add({ t: 'wall', p: [r(x - .5), r(foot + 2.5), LINE], s: [1, r(top - foot + 1.5), DEPTH], tex: 'pavement', color: LILAC, paint: 'big-waves-plum|cream', grp: GR.climb, nm: `${nm}: near face` });
+  add({ t: 'wall', p: [r(x + width + PARAPET / 2), r(foot), LINE], s: [PARAPET, r(top - foot), DEPTH], tex: 'pavement', color: LILAC, paint: 'big-waves-plum|cream', grp: GR.climb, nm: `${nm}: far face` });
+  // (the back of it, a band for every kick)
+  for (let y = foot, k = 0; y < top - .1; y += 2.1, k++) { const tall = Math.min(2.1, top - y); beam(k % 2 ? 'lilac' : 'violet', x + width / 2, y + tall / 2, LINE - 3.2, width + 1, tall, .5); }
+};
+{
+  // (as high as this and no higher: a kick that comes late lifts him less, and one a few steps late, six times over, still has to clear the parapet)
+  const width = 4.8, x = X + 11, top = r(Y + 11.4);
+  terrace(X, x + width, Y, 'Shaft: the terrace below');
+  checkpoint(X + 3, Y, 'under the shaft');
+  shaft(x, Y, top, width, 'Shaft');
+  phrase('shaft', 'The shaft', X + 3, Y, { left: r(x), right: r(x + width), top });
+  rest(X + 6, Y, 'stand');
+  X = r(x + width + PARAPET); Y = top;
+}
+// 21 · ENCORE. Everything once, without stopping: pipe, ladder, net, ball; net, rope, rail, pipe.
+{
+  terrace(X, X + 8.05, Y, 'Encore: the terrace below');
+  checkpoint(X + 3, Y, 'before the encore');
+  const a = pipe('Encore: the first pipe', X + 12, Y, 2, [3.5, 5], [4, 0], CREAM), top = a.eastY;
+  ropeLadder(a.east + 2.3, top + 5.4, 7, .14, 5, 0, 'Encore: the ladder');
+  const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
+  net(n0, n1, up, 'Encore: the net', 26);
+  const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
+  add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
+  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), p1 = r(p0 + 8.4);
+  deck(p0, p1, perch, 'Encore: the perch', MINT, 2.4);
+  checkpoint(p0 + 5, perch, 'halfway through the encore'); // (past where the chain sets him down: a box he lands on throws him back up)
+  water(a.east, p0, top - 1, 'Encore: the first drop');
+  const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.8;
+  ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
+  swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
+  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10;
+  const b = pipe('Encore: the last pipe', s0 + run + 3.4, r(perch + 1), 2, [4.5, 5], [1, 0], MINT);
+  rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -1.6]], BED, 'Encore: the rail', .3);
+  water(p1, b.west - 1, perch - 1, 'Encore: the second drop');
+  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, net: r(mid + wide / 2), rail: s0, out2: b.east, outY2: b.eastY });
+  X = b.east; Y = b.eastY;
+}
+// 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
+{
+  const n0 = X + .7, n1 = X + 7.2, up = 13.8;
+  net(n0, n1, Y - .4, 'The last bounce', 34, 'red');
+  water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
+  phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up) });
+  X = r(X + 8.4); Y = r(Y + up);
+}
+deck(X, X + 16, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free');
+{
+  // The lighthouse, out of the sea to over his head: bands of ten metres, the lamp and its cap.
+  const x = X + 8, z = LINE - 7.6, bands = 12, foot = BED, tall = (Y - 1.4 - foot) / bands, wide = (k: number): number => 5.2 - 1.3 * k / bands;
+  for (let k = 0; k < bands; k++) column(k % 2 ? 'cream' : 'red', x, foot + k * tall, z, wide(k), tall, wide(k + 1), 24);
+  column('cream|planks', x, Y - 1.4, z, 4.1, 1.4, 5.4, 24); column('red', x, Y, z, 3, 4.6, 2.8, 24); column('grey', x, Y + 4.6, z, 3.5, .4, 3.5, 24);
+  column('yellow', x, Y + 5, z, 1.9, 2.8, 1.9, 16); column('red', x, Y + 7.8, z, 3.3, 2.4, .3, 24); column('gold', x, Y + 10.2, z, .4, .8, .3, 12);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; column('grey', x + Math.cos(a) * 2.5, Y + 5, z + Math.sin(a) * 2.5, .1, 2.9, .1, 6); }
+  prop('umbrella', X + 13.6, Y, LINE - 1.8, 30); prop('beach_chair', X + 14.8, Y, LINE - 1.6, 170);
+}
+
+const groups: CustomGroup[] = [
+  { id: GR.deck, nm: 'Decks and water' }, { id: GR.pipes, nm: 'Pipes' }, { id: GR.crates, nm: 'Boxes and fruit' },
+  { id: GR.movers, nm: 'Nets, ropes and rails' }, { id: GR.camera, nm: 'Camera and line' }, { id: GR.finish, nm: 'Finish' }, { id: GR.climb, nm: 'Ladders and rigging' },
+].map(g => ({ ...g, editorOnly: true }));
+
+// The line, the view and the way out.
+const LENS = { fov: 18, distance: 52, pitch: 6 };
+const EYE_UP = r(LENS.distance * Math.sin(LENS.pitch * Math.PI / 180)), EYE_OUT = r(LENS.distance * Math.cos(LENS.pitch * Math.PI / 180));
+/** A side view: the line is held between two unseen walls and looked at across it through a long lens, which comes in over
+ * the first `feather` metres of it and goes out over the last. (A view is feathered in from its nearest side, so its volume
+ * has to be deeper than that across the line too.) */
+const sideView = (x0: number, x1: number, y: number, tall: number, feather: number, nm: string, loop: number | null = null): void => {
+  const mid = r((x0 + x1) / 2), span = r(x1 - x0);
+  add({ t: 'zone', p: [mid, 0, LINE], s: [span, 1, 12], dir: 'E', sideOn: true, grp: GR.camera, nm: `${nm}: the line` });
+  // (round a loop the game keeps him in its own two lanes: the walls stop a metre short of where those join the line)
+  const gap = LOOP.radius + 1 + 8 + 1, runs: [number, number][] = loop === null ? [[x0, x1]] : [[x0, loop - gap], [loop + gap, x1]];
+  for (const [w0, w1] of runs) for (const z of [-.83, .83]) add({ t: 'wall', p: [r((w0 + w1) / 2), r(y - 40), r(LINE + z)], s: [r(w1 - w0), r(tall + 60), .6], invisible: true, grp: GR.camera, nm: `${nm}: line wall` });
+  add({ t: 'camnode', p: [mid, r(y + 6), LINE], s: [span, r(tall + 120), 2 * feather + 16], cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true, cameraTelephoto: true,
+    cameraPosition: [mid, r(y + 3.4 + EYE_UP), r(LINE + EYE_OUT)], cameraTarget: [mid, r(y + 3.4), LINE], cameraFollowDistance: LENS.distance,
+    cameraFov: LENS.fov, cameraAspect: r(16 / 9), radius: feather, grp: GR.camera, nm: `${nm}: the long lens` });
+};
+LINE = 0;
+sideView(-30, FRONT_END, 0, 40, 26, 'The front');
+LINE = CLIMB.z;
+// The lane of the pier. It starts at the bend already pointing into the screen.
+for (const z of [12, -30, BEND.z - S - 60]) add({ t: 'camnode', p: [BEND.x, BEND.y, r(z)], radius: 0, grp: GR.camera });
+// Up the harbour wall the shot comes down behind him and looks up it: the next ladder is always over his head in the picture.
+{
+  const mid = (WALL.foot + WALL.top) / 2, z = r(BEND.z - WALL.s + 1);
+  add({ t: 'camnode', p: [BEND.x, r(mid + 1), z], s: [14, r(WALL.top - WALL.foot + 7), 9], cameraView: true, cameraPresentationOnly: true,
+    cameraPosition: [BEND.x, r(mid + 1.4), r(z + 12.5)], cameraTarget: [BEND.x, r(mid + 3), z], cameraFollowDistance: 12.5, cameraFollowTargetHeight: 2.6, cameraFov: 48, radius: 4, grp: GR.camera, nm: 'The wall: looking up it' });
+}
+sideView(TURN.x, X + 40, CLIMB.y, 160, 26, 'The climb', LOOP.x);
+add({ t: 'gate', p: [r(X + 9), Y, LINE], yaw: 90, grp: GR.finish });
+
+// ================================================================= FRUIT ==
+/**
+ * The course has no music but its own, and the fruit is its metronome. Each of these hangs on the way of a clean ride where
+ * it is taken so that it is HEARD on a half beat, counted from a take-off: ridden well, a jump ticks evenly from the lip to
+ * the landing, and a rail all the way round the bend. They are read off the ride the route bot makes, as metres from each
+ * phrase's start. Move a part of the course and they have to be read again: `node tools/pier-pressure-bot.mjs --fruit`.
+ */
+const RIDE: Record<string, [number, number, number?][]> = {
+  count: [[9.41,1.1], [11.51,1.1], [13.61,1.1], [15.71,1.1], [17.96,1.65], [19.91,3.1], [21.86,2.49], [23.66,1.3], [26.36,2.15], [28.31,3.6], [30.26,2.99], [32.06,1.8], [34.61,2.48], [36.71,4.4], [38.66,2.89], [40.46,2.3], [43.16,3.15], [45.41,5.28], [47.06,3.99], [48.86,2.8]],
+  refrain: [[21.09,3.52], [23.87,2.67], [24.56,0.5]],
+  triple: [[17.69,2.08], [17.91,4.87], [31.4,2.15], [31.4,5.16], [45.74,4.05], [48.44,6.81], [49.19,5.28], [50.17,1.9]],
+  net: [[19.47,3.57], [22.24,3.33], [22.99,1.32], [25.74,7.21], [27.67,-0.76], [38.33,5.32], [41.26,6.31], [41.93,4.16], [44.15,2.6]],
+  ladder: [[18.12,3.22], [21.26,5.27], [22.65,6.6], [25.04,6.2], [26.18,3.94], [26.93,1.26], [31.09,-3.4], [39.29,3.74], [42.44,3.74], [42.81,1.94]],
+  grind: [[19.81,2.54], [22.76,1.55], [24.64,1.21], [28.41,0.52], [32.21,0.05], [36.01,-1.9], [45.9,4.37], [48.67,3.26], [49.73,1.3]],
+  chain: [[19.32,3.53], [22.17,3.8], [22.69,2.38], [23.07,1.04], [25.44,7.01], [26.65,7.99], [28.16,8.99], [30.3,8.76], [31.31,6.53], [33.51,4.43], [36.75,8.32], [37.36,9.56], [38.98,6.57], [39.49,4.94], [40.3,1.04], [52.4,6.87], [54.95,13.07], [56.75,11.4], [57.2,9.44], [57.95,6.87], [60.58,2.8]],
+  bend: [[19.96,2.43], [22.71,1.86], [24.47,1.79], [27.54,1.67], [30.96,1.53], [34.72,1.38,-0.18], [38.41,1.23,-1.29], [41.72,1.07,-3.44], [44.36,0.91,-6.51], [46.05,0.74,-10.29], [46.55,0.58,-14.2], [46.55,0.41,-18.55], [46.55,0.23,-23], [46.55,0.05,-27.55], [46.55,0,-31.99], [46.55,-1.6,-36.64]],
+  slalom: [[-1.6,1.8,-21.56], [-1.13,2.89,-24.92], [-0.52,3.04,-28.28], [1.6,1.8,-31.67], [1.6,1.8,-35.33], [1.32,2.57,-38.99], [0.7,3.15,-42.39], [-1.42,1.87,-46.07], [-1.6,1.8,-49.78], [-1.41,2.35,-53.48], [-0.8,3.14,-56.92], [-0.1,1.8,-60.89], [0,1.8,-64.91], [0,1.95,-68.66], [0,3.05,-71.87], [0,2.53,-75.88], [0,-0.3,-79.36]],
+  swings: [[0,3.76,-25.69], [0,4.84,-28.54], [0,2.65,-30.42], [1.59,4.35,-37.04], [0.04,6.07,-43.02], [0.04,3.74,-44.07]],
+  zigzag: [[0.74,7.38,-13.24], [2.15,5.74,-16.05], [2.16,4.25,-16.53], [-0.91,8.76,-20.2], [-2.16,7.57,-22.95], [-2.16,5.78,-23.19], [0.74,10.38,-26.82], [2.15,8.74,-29.62], [2.16,7.25,-30.1], [0.06,11.88,-34.06], [0.04,11.88,-36.23], [0.04,10.49,-37.2], [0.04,8.78,-37.68]],
+  wave: [[0,2.49,-11.84], [0,0.8,-13.64], [0,1.65,-16.34], [0,3.18,-18.59], [0,2.49,-20.24], [0,0.8,-22.04], [0,1.65,-24.74], [0,3.78,-26.99], [0,2.49,-28.64], [0,0.8,-30.44], [0,1.65,-33.14], [0,3.18,-35.39], [0,2.49,-37.04], [-0.56,1.1,-39.05]],
+  wall: [[-0.78,7.03,-7.47], [-0.1,9.62,-7.47], [-0.28,12.21,-7.47], [-1.09,13.6,-9.33]],
+  turn: [[0,3.39,-19.32], [0,2.52,-22.32], [0,4.57,-23.78], [0,0.4,-22.69], [0,7.07,-25.05], [0,-0.91,-27.37], [0,2.81,-38.87], [0,1.88,-42.6], [0,1.83,-44.35], [0,1.75,-47.39], [0.34,1.66,-50.97], [1.6,1.56,-54.42], [3.74,1.46,-57.46], [6.68,1.36,-59.87], [9.94,1.26,-61.34], [13.81,1.16,-61.94], [17.81,1.05,-61.95], [21.58,0.95,-61.95], [25.7,0.84,-61.95], [29.9,0.83,-61.95], [33.51,0.14,-62.05]],
+  cargo: [[16.06,6.76,0.17], [14.36,5.21,0.58], [15.57,1.85,1.3], [19.79,1.1,1.61], [26.29,1.1,0.86], [33.43,1.1,0.01], [39.74,1.59,0.01], [45.69,3.04,0.01], [50.57,4.84], [55.58,7.12], [59.73,9.51], [63.58,11.5], [68.01,12.87]],
+  ropes: [[18.2,6.63], [25.81,9.64], [35.73,14.34], [36.78,11.96]],
+  uphill: [[22.26,4.2], [27.88,5.25], [28.89,3.31], [29.77,0.63], [45.63,11.15], [48.78,11.89]],
+  balls: [[15.87,5.07], [20.18,6.87], [24.53,8.32]],
+  tower: [[8.02,7.71], [8.78,9.54], [11.02,12.92], [10.02,14.94], [7.78,18.32], [8.78,20.34], [10.96,23.78], [14.33,23]],
+  shaft: [[11.06,6.6], [9.9,8.76], [11.64,11.03], [9.9,13.22], [14.67,12.5], [11.06,15.5], [12.96,14.87]],
+  encore: [[22.41,4.23], [28.57,4.73], [30.69,6.78], [32.23,10.15], [34.16,12.41], [38.21,13.9], [56.78,16.77], [61.61,19.12], [62.66,16.78], [65.88,14.34], [68.3,13.96], [70.99,13.53], [74.09,13.15], [76.19,10.5]],
+  last: [[16.87,10.69], [18.39,15.67], [20.62,17.7], [21.28,15.5], [22.44,14.9]],
+};
+for (const { id, from } of PHRASES) for (const [dx, dy, dz = 0] of RIDE[id] ?? []) add({ t: 'wumpa', p: [r(from[0] + dx), r(from[1] + dy), r(from[2] + dz)], grp: GR.crates });
+
+export const PIER_PRESSURE_LEVEL: CustomLevelData = {
+  v: 1, name: 'Pier Pressure', spawn: [-12, .1, 0], killY: -40, components, groups,
+  cameraRig: { camDist: 7.5, camHeight: 6.6, camPitch: 28, camFov: 58 }, cameraAirLift: 1, cameraLookAhead: 6,
+  ...shopifyParkDaylight(),
+  // The beach the whole ride is made towards: its globe stands straight ahead up the pier, its docks and its town under the
+  // climb. (What its town has west of there is left out: the front looks out over open water, and the beach comes to meet it.)
+  shopifySet: { park: 'beach', at: [r(BEND.x - 28), r(SEA + 2.88), r(CLIMB.z - 186)], west: r(BEND.x - 28 - 176), ...scenery },
+};

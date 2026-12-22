@@ -1,0 +1,470 @@
+// A scripted player for Pier Pressure (src/levels/pier-pressure.ts): one hand for every phrase of the course, doing what a
+// person would there with the real Player, and timing it off what moves (a rope's angle, a ball's place), never off a clock.
+//
+//   node tools/pier-pressure-bot.mjs                      the whole ride, spawn to gate, as beats between its accents
+//   node tools/pier-pressure-bot.mjs ropes+uphill         those phrases, from the first one's checkpoint
+//   node tools/pier-pressure-bot.mjs balls --rounds       a phrase started at eight points of the swings' round
+//   node tools/pier-pressure-bot.mjs --late=6             with every button that many steps late (all of it, or some phrases)
+//   node tools/pier-pressure-bot.mjs --fruit              the table RIDE of the level: where he is on every half beat
+//   ... --trace                                           every event of the ride, with its place and speed
+//   ... --even                                            how many steps each fruit was taken from its half beat
+//
+// The course is written in beats of 28 steps (BEAT), and what tells a listener where the beat is are the ACCENTS: a net's
+// throw, hands closing on a rope, a leap off it, a rail caught and left, a landing, a kick. A ride's score is the time
+// between them in beats: whole numbers and halves are the course keeping time.
+//
+// The moves, as the game has them: a jump leaves the ground when Jump is LET GO; walked up to a pipe's lip he is put on the
+// board and waits there, and Jump drops him in; out of a hang over a pipe's lip Jump pops him out over it, always at the
+// same 4.5 m/s; a rope takes the board out from under him and a ladder lets him keep it; Grind catches a rail in reach.
+import { pathToFileURL } from 'node:url';
+
+export const BEAT = 28 / 60;
+/** Half a beat, in steps of the simulation. */
+const HALF = 14;
+
+const at = p => `x${p.pos.x.toFixed(2)} y${p.pos.y.toFixed(2)} z${p.pos.z.toFixed(2)} v${p.speed.toFixed(1)} vV${p.vVel.toFixed(1)} ${p.state}${p.freeSkate ? ' on the board' : ''}${p.grounded ? '' : ' in the air'}${p.isBailing ? ' BAILING' : ''}`;
+/** What he has in his hands. */
+const holding = p => p.state !== 'rope' ? null : p.ladderGrip ?? p.ropeObj;
+
+/** The moves. Each is a generator that gives one step's input at a time, and throws, with where he was, when what it waits for never comes. */
+export function hands(p, level) {
+  const M = {
+    p, level,
+    /** (Hands that are `late` with a button wait for it to have come before they go on to the next thing.) */
+    *hold(input, steps) {
+      for (let i = 0; i < steps; i++) yield input;
+      if (input.jump) for (let i = 0; i < (M.late ?? 0); i++) yield { ...input, jump: false };
+    },
+    *until(met, input = {}, most = 300, what = 'it') {
+      for (let i = 0; i < most; i++) { if (met(i)) return i; yield typeof input === 'function' ? input(i) : input; }
+      throw new Error(`${what} never came: ${at(p)}`);
+    },
+    /** Run or roll until x is passed. */
+    *to(x, input = { x: 1 }) { yield* M.until(() => p.pos.x >= x, input, 600, `x ${x}`); },
+    *jump(steps = 2, aim = { x: 1 }) {
+      M.left = holding(p);
+      const way = i => typeof aim === 'function' ? aim(i) : aim;
+      for (let i = 0; i < steps; i++) yield { ...way(i), jump: true };
+      for (let i = 0; i <= (M.late ?? 0); i++) yield way(steps + i);
+    },
+    /** Off an edge: the button comes up `short` metres before it, whatever his speed. */
+    *brink(edge, steps = 3, aim = { x: 1 }, short = .6) {
+      yield* M.until(() => p.pos.x >= edge - short - (steps + 1) * p.speed / 60, aim, 500, `the edge at ${edge}`);
+      yield* M.jump(steps, aim);
+    },
+    *land(aim = { x: 1 }, most = 300) { yield* M.until(() => p.grounded, aim, most, 'a landing'); },
+    /** Until his hands close on something, and not on what he has just let go. */
+    left: undefined,
+    *caught(aim = { x: 1, y: 1 }, most = 180) {
+      const from = M.left === undefined ? holding(p) : M.left;
+      M.left = undefined;
+      yield* M.until(() => holding(p) && holding(p) !== from, aim, most, 'a hold');
+    },
+    /** Up what he has caught for a moment, and at least as high as the lip he came over. */
+    *climb(y) { yield* M.hold({ x: 1, y: 1 }, 10); yield* M.until(() => p.pos.y > y - .6, { x: 1, y: 1 }, 200, `as high as ${y}`); },
+    /** Off a ladder, rope or chain: braced for `steps` while he aims, then let go. */
+    *leap(steps = 3, aim = { x: 1 }) { M.left = holding(p); yield {}; yield* M.hold({ ...aim, jump: true }, steps); yield aim; },
+    /** Down on a net, until it has thrown him. */
+    *bounce(aim = { x: 1 }) { const last = p.trampolineLaunchId; yield* M.until(() => p.trampolineLaunchId !== last, aim, 240, 'the net'); },
+    /** Into a pipe over its near lip: walked up to (put on the board, a breath, dropped in) or ridden straight over. */
+    *enter(lip) {
+      yield* M.until(() => p.dropInPerch || p.vertAir || p.pos.x > lip + 1.2, { x: 1 }, 400, `the lip at ${lip}`);
+      if (p.dropInPerch) { yield* M.hold({ x: 1 }, 6); yield* M.hold({ x: 1, jump: true }, 3); }
+    },
+    /** Ridden up the far wall, and out of the hang over it. */
+    *popOut(from) {
+      M.left = null;
+      yield* M.until(() => p.vertAir && p.pos.x > from, { x: 1 }, 400, `a hang past ${from}`);
+      yield* M.hold({ x: 1 }, 3); yield* M.hold({ x: 1, jump: true }, 4); yield { x: 1 };
+    },
+    /** The same where the far wall stands higher than the near one: he waits until he is over it. */
+    *over(lip, y, wait = 2) {
+      M.left = null;
+      yield* M.until(() => p.vertAir && p.pos.x > lip - 6 && p.pos.y > y - .2 && p.vVel > 0, { x: 1 }, 700, `over the lip at ${y}`);
+      yield* M.hold({ x: 1 }, wait); yield* M.hold({ x: 1, jump: true }, 4); yield { x: 1 };
+    },
+    /** Out of a hang onto the rail over the lip, and along it. */
+    *rail(from) {
+      yield* M.until(() => p.vertAir && p.pos.x > from, { x: 1 }, 400, 'the hang under the rail');
+      yield* M.until(() => p.state === 'grind', { x: 1, grind: true }, 90, 'the rail');
+      yield* M.balance();
+    },
+    /** Along a rail to its end, the needle kept in the middle. */
+    *balance(on = () => true) {
+      for (let i = 1; p.state === 'grind' && on(); i++) {
+        const lean = p.balance + p.balanceVel * .12;
+        yield { x: i < 4 || Math.abs(lean) < .05 ? 0 : -Math.sign(lean), grind: true };
+      }
+    },
+    /** Grind tapped, as a person taps it, until a rail has him. */
+    *tapRail(aim, most, what) { yield* M.until(() => p.state === 'grind', i => ({ ...aim(i), grind: i > 2 && i % 6 < 3 }), most, what); },
+    // ---- a rope swing, by its index: which sign of its angle is the way the course goes (told once from the rope itself)
+    way(q) {
+      if (q.wayOn === undefined) {
+        const o = p.pos.clone(); level.ropePointAt(q, q.len, o);
+        const along = Math.abs(Math.cos(q.yaw)) > .5 ? o.x - q.anchor.x : q.anchor.z - o.z;
+        if (Math.abs(along) > .05) q.wayOn = Math.sign(along) * Math.sign(q.theta);
+      }
+      return q.wayOn ?? 1;
+    },
+    angle: (q, ahead) => q.amp * Math.sin(q.speed * (level.time + ahead) + q.phase),
+    /** It is coming to this side of the gap. */
+    near(i, ahead = .75, part = .35) { const q = level.ropeSwings[i]; return M.angle(q, ahead) * M.way(q) < -part * q.amp; },
+    /** It has him at the far side, or all but. */
+    far(i, part = .82) {
+      const q = level.ropeSwings[i], out = Math.cos(q.speed * (level.time + .05) + q.phase) * M.way(q);
+      return M.angle(q, .05) * M.way(q) > part * q.amp && out > -.25;
+    },
+  };
+  return M;
+}
+
+/** The phrases of the course, in its order: what he does in each. `marks` are the places the level gives for it (PHRASES). */
+export function phrases(b, course) {
+  const { p, level } = b, m = Object.fromEntries(course.PHRASES.map(q => [q.id, q.marks]));
+  // On the pier: how far along it he is, and a stick that runs on while it draws him in to `dx` across it.
+  const along = () => m.bend.end - p.pos.z;
+  // (`aside`: a hand that is that many metres off all the way)
+  const steer = (dx, y = 1) => () => ({ x: Math.max(-1, Math.min(1, (m.bend.turn + dx + (b.aside ?? 0) - p.pos.x) * 1.2)), y });
+  const run = (s, dx = 0) => b.until(() => along() >= s, steer(dx), 500, `${s} m of pier`);
+  const on = { y: 1 }, right = { x: 1 };
+  /** Out of a net's side of a cloth: along it until it goes no further. */
+  let was = 0, still = 0;
+  const stuck = () => { still = p.pos.x - was < .012 ? still + 1 : 0; was = p.pos.x; return still > 5; };
+  const alongNet = () => b.until(stuck, { x: 1, y: .45 }, 240, 'the far side of the net');
+  /** On a rope he climbs, and lets go at the far end of it. */
+  const swungOver = (i, part, least = 4, high = -Infinity) => b.until(k => k >= least && b.far(i, part) && p.pos.y >= high, on, 600, 'the far end of the rope');
+  const F = {
+    *count() { for (let i = 0; i < 4; i++) { yield* b.to(m.count[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); } },
+    *refrain() { yield* b.enter(m.refrain.lip); yield* b.popOut(m.refrain.out - 3); yield* b.land(); },
+    *triple() { const t = m.triple; yield* b.enter(t.lip); for (const lip of [t.ridge1, t.ridge2, t.out]) { yield* b.popOut(lip - 3); yield* b.land(); } },
+    *net() { const t = m.net; yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
+    *ladder() {
+      const t = m.ladder;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap(); yield* b.land();
+      yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
+    *grind() { const t = m.grind; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
+    *chain() {
+      const t = m.chain;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap();
+      yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
+    *bend() { const t = m.bend; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(on); yield* b.hold(on, 30); },
+    // ---------------------------------------------------------------- the pier
+    *slalom() {
+      const t = m.slalom, side = i => t[`side${i}`];
+      if (!p.freeSkate) { yield* b.hold({}, 6); yield* b.hold({ y: 1, jump: true }, 40); yield* b.hold(on, 4); yield* b.land(on); }
+      yield* b.until(() => along() >= t.first - .24 * p.speed, steer(side(0)), 400, 'the first rail'); yield* b.jump(3, on);
+      for (let i = 0; i < t.n; i++) {
+        const from = i ? Math.sign(side(i) - side(i - 1)) : 0, to = i < t.n - 1 ? Math.sign(side(i + 1) - side(i)) : 0;
+        yield* b.tapRail(k => ({ x: k < 14 ? from : 0, y: 1 }), 70, `rail ${i + 1}`);
+        yield* b.balance(() => along() < t[`end${i}`] - .8 - 6 * p.speed / 60);
+        yield* b.hold({ x: to, y: 1, jump: true }, 4); yield { x: to, y: 1 };
+      }
+      yield* b.land(on);
+    },
+    /** Over a pipe that lies across the pier: in over its near lip, and out of the hang over its far one. */
+    *lanePipe(t) {
+      const middle = () => p.grounded ? steer(0)() : on; // (in the air on a board the stick would only spin it)
+      yield* b.until(() => p.dropInPerch || p.vertAir || along() > t.lip + 1.2, middle, 500, 'the near lip');
+      if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
+      b.left = null;
+      yield* b.until(() => p.vertAir && along() > t.out - 3, middle, 400, 'the far wall');
+      yield* b.hold(on, 3); yield* b.hold({ y: 1, jump: true }, 4); yield on;
+    },
+    *swings() {
+      const t = m.swings;
+      yield* F.lanePipe(t);
+      // He takes hold of what comes and lets go of it at the end of a swing. Past a rope, he makes for the next one.
+      for (let i = 0; !(p.grounded && along() > t.land - .5); i++) {
+        if (i > 600) throw new Error(`the deck after the ropes never came: ${at(p)}`);
+        const n = level.ropeSwings.indexOf(holding(p));
+        if (n >= 0) { yield* b.until(k => k >= (n ? 4 : 16) && b.far(n, .8), {}, 400, 'the far end of the rope'); yield* b.leap(3, { x: n ? -.2 : .4, y: 1 }); }
+        yield steer(along() > t.out + 7 && along() < t.out + 13.6 ? t.side : 0)();
+      }
+    },
+    *zigzag() {
+      const t = m.zigzag;
+      yield* run(t.edge - 1, -t.side * .8); yield* b.jump(3, steer(-t.side)); yield* b.bounce(steer(-t.side));
+      for (let i = 1; i < 4; i++) yield* b.bounce(steer(i % 2 ? t.side : -t.side));
+      yield* b.land(steer(0));
+    },
+    *wave() {
+      const t = m.wave, q = level.pendulums[0];
+      yield* run(t.edge - 6);
+      yield* b.until(() => Math.sin(q.speed * (level.time + 6 / 9 + .25) + q.phase) < -.95, {}, 600, 'the wave'); yield* b.hold({}, b.waveLate ?? 0);
+      for (let i = 0; i < t.n; i++) { yield* run(t.edge + i * t.step - 1); yield* b.jump(2, steer(0)); yield* b.land(steer(0)); }
+    },
+    *upTheWall(leaps) {
+      const t = m.wall, side = i => i % 2 ? 1 : -1;
+      yield* run(t.face - 1.6, -t.side); yield* b.jump(6, steer(-t.side)); yield* b.caught(steer(-t.side));
+      for (let i = 1; i < leaps; i++) { yield* b.hold(on, 20); yield* b.leap(8, { x: side(i) }); yield* b.caught({ x: side(i), y: .3 }, 90); }
+    },
+    *wall() { yield* F.upTheWall(m.wall.n); yield* b.until(() => p.grounded, on, 600, 'the top of the wall'); },
+    /** The way out to the crystal: from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
+    *crystal() {
+      yield* F.upTheWall(3); yield* b.hold(on, b.crystalWait ?? 34); yield* b.leap(8, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90);
+      yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
+      yield* b.until(() => p.hasCrystal, steer(-8.6), 240, 'the crystal'); b.mark('crystal');
+      yield* b.until(() => p.pos.x > m.bend.turn - 2.1, { x: 1, y: -.2 }, 240, 'the way back'); yield* b.hold(right, 20);
+    },
+    *turn() {
+      const t = m.turn;
+      yield* F.lanePipe(t); yield* b.bounce(on); yield* b.land(on);
+      yield* b.until(() => p.dropInPerch || along() > t.in + 1.8, on, 200, 'the pipe after the net');
+      if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
+      yield* b.until(() => p.vertAir && along() > t.out2 - 3, on, 400, 'the last wall'); yield* b.until(() => p.state === 'grind', { y: 1, grind: true }, 220, 'the rail round the turn');
+      yield* b.balance(); yield* b.land(right); yield* b.hold(right, 20);
+    },
+    // --------------------------------------------------------------- the climb
+    *cargo() {
+      const t = m.cargo;
+      if (!p.freeSkate) { yield* b.hold({}, 6); yield* b.hold({ x: 1, jump: true }, 40); yield* b.hold(right, 2); }
+      yield* b.until(() => p.speed > 30, right, 400, 'the pad'); b.mark('pad');
+      yield* b.until(() => p.pos.x > t.ring + 9, right, 400, 'the way out of the loop'); b.mark('round');
+      yield* b.to(t.lip - .9); yield* b.caught(); b.mark('net');
+      yield* b.until(() => p.pos.x > t.edge - .8, { x: 1, y: .45 }, 400, 'the far side of the net');
+      for (let i = 0; i < 3; i++) { yield* b.leap(); yield* b.caught({ x: 1, y: .6 }, 90); yield* b.hold(on, 10); }
+      yield* b.leap(6); yield* b.land();
+    },
+    *ropes() {
+      const t = m.ropes;
+      if (!p.freeSkate) { yield* b.to(t.edge - 2.4); yield* b.until(() => b.near(2, .75), {}, 400, 'the rope'); }
+      yield* b.brink(t.edge, 10); yield* b.caught(right, 90);
+      yield* swungOver(2, .8, 6, t.y + 1.6); yield* b.leap(12); yield* b.caught(right, 120); b.mark('net');
+      yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
+      yield* swungOver(3, .85, 6); yield* b.leap(12); yield* b.land();
+    },
+    *uphill() {
+      const t = m.uphill;
+      yield* b.enter(t.lip); yield* b.over(t.out, t.outY); yield* b.caught(); yield* b.climb(t.outY); yield* b.leap(); yield* b.land(); yield* b.enter(t.in);
+      yield* b.over(t.out2, t.outY2); yield* b.caught(); yield* b.hold(on, 10);
+      yield* b.until(() => p.pos.y > t.top - 2.2, on, 400, 'the top of the ladder'); yield* b.leap(8); yield* b.land();
+    },
+    *balls() { const t = m.balls; yield* b.brink(t.edge); for (let i = 0; i < t.n; i++) { yield* b.caught(right, 90); yield* b.hold(on, 24); yield* b.leap(8); } yield* b.land(); },
+    *tower() {
+      const t = m.tower, net = i => t.mid + (i % 2 ? -t.side : t.side), over = i => () => ({ x: Math.max(-1, Math.min(1, (net(i) + (b.aside ?? 0) - p.pos.x) * 1.2)) });
+      yield* b.to(t.mid - 1.2); yield* b.jump(4);
+      for (let i = 0; i < t.n; i++) yield* b.bounce(over(i));
+      yield* b.land();
+    },
+    *shaft() {
+      const t = m.shaft;
+      yield* b.to(t.right - 2.6); yield* b.jump(10);
+      for (let i = 0, way = 1; i < 14; i++, way = -way) {
+        yield* b.until(() => p.grounded || (way > 0 ? p.pos.x > t.right - .62 : p.pos.x < t.left + .62), { x: way }, 120, `face ${i + 1}`);
+        // (over the parapet, or just short of it: then he falls back against the face, and kicks again)
+        if (way > 0 && p.pos.y > t.top) yield* b.until(() => p.grounded || p.pos.y < t.top, { x: way }, 90, 'the parapet');
+        if (p.grounded) break;
+        b.mark('kick'); yield* b.hold({ x: way, jump: true }, 2); yield { x: -way };
+      }
+      yield* b.land();
+      if (p.pos.y < t.top - .5) throw new Error(`still in the shaft: ${at(p)}`);
+    },
+    *encore() {
+      const t = m.encore;
+      yield* b.enter(t.lip); yield* b.over(t.out, t.outY); yield* b.caught(); yield* b.climb(t.outY); yield* b.leap();
+      yield* b.bounce(); yield* b.caught(right, 120); yield* b.hold(on, 24); yield* b.leap(8); yield* b.land();
+      yield* b.brink(t.p1, 6); yield* b.caught(right, 90); b.mark('net'); yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
+      yield* swungOver(4, .85, 6); yield* b.leap();
+      yield* b.tapRail(() => right, 120, 'the last rail'); yield* b.balance(); yield* b.land(); yield* b.over(t.out2, t.outY2, 3);
+    },
+    *last() { yield* b.bounce(); yield* b.land(); yield* b.hold(right, 90); },
+  };
+  return F;
+}
+
+/** What a listener hears the beat in. */
+const ACCENTS = new Set(['catch', 'bounce', 'land', 'letgo', 'offrail', 'grind', 'vert', 'mount', 'kick']);
+
+export function makePierBot({ p, level, course, CONST, makeInput }) {
+  const DT = CONST.fixedStep;
+  const crateAt = c => c.mesh?.position ?? c.pos ?? c.group?.position;
+  // The clips that pose him are not loaded without a page, and nothing else puts his hips back where they belong: a reach
+  // from the board to a ladder would lift them, and the body that takes the fruit, a little further with every step.
+  const hips = p.animationRig?.jointsById.get('hips')?.node, belt = hips?.position.clone();
+
+  /**
+   * Plays `ids` (every phrase, from the spawn, when there are none), or `hold`: one input and nothing else. `warm` seconds of
+   * the level's clock go by first, so that everything that swings is met at another point of its round.
+   */
+  function play({ ids = null, warm = 0, seconds = 300, hold = null, tune = null, late = 0 } = {}) {
+    level.reset(true);
+    level.time = 0; // (the clock runs on through a reset, and everything that moves is a function of it)
+    p.respawn(level, true);
+    const list = ids ?? course.PHRASES.map(q => q.id), first = course.PHRASES.find(q => q.id === list[0] || list[0] === 'crystal' && q.id === 'wall');
+    if (ids) { p.pos.set(first.from[0], first.from[1] + .05, first.from[2]); p.prevPos.copy(p.pos); }
+    const was = {}, log = [], path = [], ticks = [];
+    let step = 0, fail = null, lead = true;
+    const boxes = () => level.crates.filter(c => !c.alive).length, before = boxes();
+    const event = (what, name) => log.push({ what, ...(name ? { name } : {}), step, x: p.pos.x, y: p.pos.y, z: p.pos.z, v: p.speed, up: p.vVel, board: p.freeSkate });
+    const tick = want => {
+      const input = makeInput({ moveX: want.x ?? 0, moveY: want.y ?? 0 });
+      for (const k of ['jump', 'spin', 'grab', 'grind']) {
+        const held = !!want[k];
+        input[`${k}Held`] = held; input[`${k}Pressed`] = held && !was[k];
+        if (k === 'jump') input.jumpReleased = !held && !!was.jump;
+        was[k] = held;
+      }
+      const had = level.pickups.filter(q => q.alive && !q.magnetOwner).length;
+      if (hips) hips.position.copy(belt);
+      p.step(DT, input, level); level.update(DT); p.flushLevelCrateRewards(level); p.commitRenderStep(level); input.consumeEdges();
+      if (!lead) { step++; const { min, max } = p.reach(0); path.push({ feet: [p.pos.x, p.pos.y, p.pos.z], ring: p.loopStatus.active, body: [[min.x, min.y, min.z], [max.x, max.y, max.z]] }); for (let n = had - level.pickups.filter(q => q.alive && !q.magnetOwner).length; n > 0; n--) ticks.push(step); }
+    };
+    for (let i = 0; i < 20 + Math.round(warm / DT); i++) tick({});
+    lead = false;
+    const b = hands(p, level);
+    b.mark = name => event(name === 'kick' ? 'kick' : 'mark', name);
+    Object.assign(b, tune, { late });
+    const slow = []; // (the buttons of the last few steps, for a hand that is `late`)
+    const hand = phrases(b, course), route = hold ? (function* () { for (;;) yield hold; })()
+      : (function* () { for (const id of list) { event('phrase', id); yield* hand[id](); } yield* b.hold({ x: 1 }, 10); })();
+    const seen = () => ({ state: p.state, board: p.freeSkate, ground: p.grounded, vert: p.vertAir, net: p.trampolineLaunchId });
+    for (let now = seen(); step * DT < seconds; ) {
+      let next;
+      try { next = route.next(); } catch (error) { fail = error.message; break; }
+      if (next.done) break;
+      let want = next.value;
+      // On foot he spins through a box that stands in his way (a checkpoint is one).
+      if (!hold && p.grounded && !p.freeSkate && p.state === 'ride' && !want.jump && (want.x || want.y)) {
+        const wx = want.x ?? 0, wz = -(want.y ?? 0), l = Math.hypot(wx, wz);
+        const ahead = c => { const q = crateAt(c); if (!q || Math.abs(q.y - p.pos.y) > 1.4) return false; const dx = q.x - p.pos.x, dz = q.z - p.pos.z, on = (dx * wx + dz * wz) / l; return on > .3 && on < 1.9 && Math.abs(dx * wz - dz * wx) / l < 1; };
+        if (level.crates.some(c => c.alive && !c.pending && ahead(c)) || level.checkpoints.some(c => !c.hit && !c.active && !c.broken && ahead(c))) want = { ...want, spin: step % 12 < 3 };
+      }
+      if (late) { slow.push(want); const { jump, grind } = slow.length > late ? slow.shift() : {}; want = { ...want, jump, grind }; }
+      if (want.jump && !was.jump) event('press'); else if (!want.jump && was.jump) event('release');
+      tick(want);
+      const last = now; now = seen();
+      if (p.isBailing || now.state === 'dead') { event('fall'); fail = `${p.isBailing ? 'bailed' : 'died'}: ${at(p)}`; break; }
+      if (now.net !== last.net) event('bounce');
+      if (now.state !== last.state) event(now.state === 'rope' ? 'catch' : now.state === 'grind' ? 'grind' : now.state === 'hang' ? 'ledge' : last.state === 'grind' ? 'offrail' : last.state === 'rope' ? 'letgo' : now.ground ? 'land' : 'air');
+      else if (now.ground !== last.ground) event(now.ground ? 'land' : 'air');
+      else if (now.board && !last.board) event('mount');
+      if (now.vert !== last.vert) event(now.vert ? 'vert' : 'out');
+      if (now.state === 'finished') break;
+    }
+    return { fail, seconds: step * DT, finished: p.state === 'finished', log, path, ticks, boxes: boxes() - before, crystal: p.hasCrystal, x: p.pos.x, y: p.pos.y, z: p.pos.z };
+  }
+
+  /** A ride's accents as beats, phrase by phrase: `[[id, [[what, beats since the last], …]], …]`. */
+  function beats(ride) {
+    const out = [];
+    let last = null;
+    for (const e of ride.log) {
+      if (e.what === 'phrase') out.push([e.name, []]);
+      else if (ACCENTS.has(e.what)) { out.at(-1)?.[1].push([e.what, last === null ? 0 : (e.step - last) * DT / BEAT]); last = e.step; }
+    }
+    return out;
+  }
+  return { play, beats };
+}
+
+/**
+ * THE FRUIT. A fruit is drawn to him from REACH away, flies to the counter and is heard there, about a beat after it was taken
+ * (27 or 28 steps on the average of eight phrases in the game itself, at 16:9). So for the ride to be heard in even half beats
+ * from a take-off on, each has to be taken on one, and hangs on his way as far ahead as he reaches it then.
+ *
+ * RUNS are what it counts, as `[phrase, from, i, to, j, lead, leap]`: half beat by half beat from that phrase's i-th event
+ * `from` to its j-th event `to`. It can begin some half beats earlier (`lead`), and a leap from hold to hold has one (`leap`).
+ */
+const REACH = 1.75, HOVER = .12, CHEST = 1.1;
+const RUNS = [
+  // (the run-up ticks the count before the first jump)
+  ['count', 'air', 0, 'land', 3, 6], ['refrain', 'out', 0, 'land', 0, 1],
+  ['triple', 'vert', 0, 'land', 0, 1], ['triple', 'vert', 1, 'land', 1, 1], ['triple', 'out', 2, 'land', 2, 1],
+  ['net', 'out', 0, 'bounce', 0, 1], ['net', 'bounce', 0, 'land', 0], ['net', 'out', 1, 'land', 1, 1],
+  ['ladder', 'out', 0, 'catch', 0, 1], ['ladder', 'letgo', 0, 'land', 0], ['ladder', 'out', 1, 'land', 1, 1],
+  ['grind', 'grind', 0, 'land', 0, 1], ['grind', 'out', 1, 'land', 1, 1],
+  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 1], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'land', 1, 1],
+  ['bend', 'grind', 0, 'land', 0, 1],
+  ['slalom', 'grind', 0, 'land', 0], ['swings', 'out', 0, 'catch', 0, 1], ['swings', 'letgo', 0, 'catch', 1, 1, true], ['swings', 'letgo', 1, 'land', 0],
+  ['zigzag', 'bounce', 0, 'bounce', 1], ['zigzag', 'bounce', 1, 'bounce', 2], ['zigzag', 'bounce', 2, 'bounce', 3], ['zigzag', 'bounce', 3, 'land', 0],
+  ['wave', 'air', 0, 'land', 3], ['wall', 'letgo', 0, 'catch', 1, 1, true], ['wall', 'letgo', 1, 'catch', 2, 1, true], ['wall', 'letgo', 2, 'catch', 3, 1, true], ['wall', 'letgo', 3, 'catch', 4, 1, true],
+  ['turn', 'out', 0, 'bounce', 0, 1], ['turn', 'bounce', 0, 'land', 0], ['turn', 'grind', 0, 'land', 1, 1],
+  ['cargo', 'pad', 0, 'catch', 0, 4], ['cargo', 'letgo', 0, 'catch', 1, 1, true], ['cargo', 'letgo', 1, 'catch', 2, 1, true], ['cargo', 'letgo', 2, 'catch', 3, 1, true], ['cargo', 'letgo', 3, 'land', 0, 1, true],
+  ['ropes', 'letgo', 0, 'catch', 1, 1, true], ['ropes', 'letgo', 1, 'catch', 2, 1, true], ['ropes', 'letgo', 2, 'land', 0],
+  ['uphill', 'out', 0, 'catch', 0, 1, true], ['uphill', 'letgo', 0, 'land', 0], ['uphill', 'out', 1, 'catch', 1, 1, true], ['uphill', 'letgo', 1, 'land', 1, 1, true],
+  ['balls', 'letgo', 0, 'catch', 1, 1, true], ['balls', 'letgo', 1, 'catch', 2, 1, true], ['balls', 'letgo', 2, 'land', 0, 1, true],
+  ['tower', 'bounce', 0, 'bounce', 1], ['tower', 'bounce', 1, 'bounce', 2], ['tower', 'bounce', 2, 'bounce', 3], ['tower', 'bounce', 3, 'land', 0],
+  ['shaft', 'kick', 0, 'land', 0],
+  ['encore', 'out', 0, 'catch', 0, 1, true], ['encore', 'letgo', 0, 'bounce', 0], ['encore', 'bounce', 0, 'catch', 1], ['encore', 'letgo', 1, 'land', 0, 1, true], ['encore', 'letgo', 2, 'catch', 3, 1, true],
+  ['encore', 'letgo', 3, 'land', 1], ['last', 'bounce', 0, 'land', 0],
+];
+/** The steps at which each run of a ride's events begins and ends: `[phrase, start, end, lead, leap]`. */
+function runsOf(ride) {
+  const steps = {};
+  let id = null;
+  for (const e of ride.log) { if (e.what === 'phrase') { id = e.name; steps[id] = e.step; } else (steps[`${id} ${e.what === 'mark' ? e.name : e.what}`] ??= []).push(e.step); }
+  return RUNS.map(([phrase, from, i, to, j, lead = 0, leap = false]) => {
+    const start = steps[`${phrase} ${from}`]?.[i], stop = steps[`${phrase} ${to}`]?.[j];
+    if (start === undefined || stop === undefined) throw new Error(`the ride has no ${from} ${i} to ${to} ${j} in ${phrase}`);
+    return { phrase, begun: steps[phrase], start, end: stop + (to === 'catch' ? 2 : 0), lead, leap };
+  });
+}
+/** How far from its half beat each fruit of a ride was taken, in steps, run by run. */
+export function evenness(ride) {
+  return runsOf(ride).map(({ phrase, begun, start, end, lead }) => ({ phrase, off: ride.ticks.filter(n => n > Math.max(begun, start - lead * HALF - 4) && n <= end).map(n => { const k = n - start; return k - Math.round(k / HALF) * HALF; }) }));
+}
+/** Where the fruit of a ride hangs: phrase by phrase, from its first mark on. */
+export function fruitOf(ride, course) {
+  const out = {}, all = [], step = n => ride.path[Math.max(0, Math.min(ride.path.length, n) - 1)];
+  /** Chest high over his feet: towards the middle of the ring, in the loop. */
+  const loop = course.PHRASES.find(q => q.id === 'cargo');
+  const chest = ({ feet: [x, y, z], ring }, high = CHEST) => { const u = ring ? [loop.marks.ring - x, loop.from[1] + loop.marks.radius - y] : [0, 1], l = Math.hypot(...u) || 1; return [x + u[0] / l * high, y + u[1] / l * high, z]; };
+  const away = (q, { body: [min, max] }) => Math.hypot(...q.map((v, i) => Math.max(0, min[i] - v, v - max[i])));
+  for (const { phrase, begun, start, end, lead, leap } of runsOf(ride)) {
+    const [x, y, z] = course.PHRASES.find(q => q.id === phrase).from;
+    const hang = best => { all.push(best.q); (out[phrase] ??= []).push([best.q[0] - x, best.q[1] - y, best.q[2] - z].map(v => Math.round(v * 100) / 100)); };
+    /** Of all the places on his way that are still ahead of him at step `want`, the one he comes in reach of at that very step:
+     * chest high if it can be, and somewhere else between his knees and his head if not. */
+    const place = want => {
+      let best = null;
+      for (let n = want + 1, on = true; on && n < Math.min(want + 130, ride.path.length); n++) for (const high of [CHEST, .8, 1.4, .5, 1.7]) {
+        const q = chest(step(n), high);
+        if (all.some(w => Math.hypot(...q.map((v, i) => v - w[i])) < 1.3)) continue; // (nor may two hang in one another)
+        let taken = Math.max(1, want - 400), soon = null; // (never out of reach before that: he has not been here)
+        for (; taken < n && away(q, step(taken)) > REACH; taken++) if (soon === null && away(q, step(taken)) <= REACH + HOVER) soon = taken;
+        let late = taken;
+        while (late < n && away(q, step(late)) > REACH - HOVER) late++;
+        // (it bobs up and down: where he comes at it slowly that alone could move its tick)
+        const off = Math.abs(taken - want), loose = late - (soon ?? taken), cost = off * 10 + loose * 5 + Math.abs(high - CHEST) + (n - want) * .01;
+        if (!best || cost < best.cost) best = { q, off, cost };
+        if (high === CHEST && taken > want + HALF) on = false;
+      }
+      return best;
+    };
+    const first = start + (1 - lead) * HALF;
+    if (leap) {
+      // A leap from hold to hold is hardly longer than his reach. Its one fruit rings as he catches, or half a beat after it.
+      const [best] = [first, first + HALF].map(place).filter(Boolean).sort((a, b) => a.cost - b.cost);
+      if (best && best.off <= 4) hang(best);
+    } else for (let want = first; want < end; want += HALF) { const best = want > begun && place(want); if (best && best.off <= 2) hang(best); }
+  }
+  return out;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { withSkateRuntime, makeInput } = await import('./jungle-cup-harness.mjs');
+  const args = process.argv.slice(2), ids = args.find(a => !a.startsWith('--'))?.split('+') ?? null, flag = name => args.includes(`--${name}`), late = Number(args.find(a => a.startsWith('--late='))?.slice(7) ?? 0);
+  await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, CONST }) => {
+    const course = await server.ssrLoadModule('/src/levels/pier-pressure.ts'), { findLevel } = await server.ssrLoadModule('/src/level.ts');
+    stock.dispose(); p.competitionMode = false;
+    const level = new Level(scene, findLevel('pier-pressure'));
+    scene.updateMatrixWorld(true);
+    const bot = makePierBot({ p, level, course, CONST, makeInput });
+    const told = ride => `${ride.fail ? `FELL ${ride.fail}` : ride.finished ? 'finished' : 'done'} after ${ride.seconds.toFixed(1)} s, ${ride.ticks.length} fruit, ${ride.boxes} boxes`;
+    if (flag('rounds')) for (let i = 0; i < 8; i++) console.log(`round ${i}/8`, told(bot.play({ ids, late, warm: i * 10 * BEAT / 8, seconds: 60 })));
+    else {
+      const ride = bot.play({ ids, late });
+      if (flag('fruit')) { if (ride.fail) throw new Error(ride.fail); for (const [id, list] of Object.entries(fruitOf(ride, course))) console.log(`  ${id}: [${list.map(q => `[${q[2] ? q : q.slice(0, 2)}]`).join(', ')}],`); }
+      else {
+        if (flag('trace')) for (const e of ride.log) console.log(`${(e.step / 60).toFixed(2).padStart(7)} ${(e.name ?? e.what).padEnd(9)} ${e.x.toFixed(2)}, ${e.y.toFixed(2)}, ${e.z.toFixed(2)}  ${e.v.toFixed(1)} m/s${e.board ? ' board' : ''}`);
+        else for (const [id, list] of bot.beats(ride)) console.log(`${id.padEnd(8)} ${list.map(([what, n]) => `${n.toFixed(2)} ${what}`).join('  ')}`);
+        if (flag('even')) for (const { phrase, off } of evenness(ride)) console.log(`${phrase.padEnd(8)} ${off.map(n => (n > 0 ? '+' : '') + n).join(' ')}`);
+        console.log(told(ride));
+      }
+    }
+    level.dispose();
+  });
+}
