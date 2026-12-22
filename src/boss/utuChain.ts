@@ -189,9 +189,10 @@ export class UtuChain {
         const s = d > 0 ? d / .42 : d / .62;
         if (s > -1 && s < 1) {
           const c = .5 + .5 * Math.cos(Math.PI * s), body = c * c * (3 - 2 * c);
-          // (two that meet pile up a little: they do not stand on each other's shoulders)
-          const lift = (wave.kind === 'dip' ? -1 : 1) * wave.height * body;
-          if (Math.abs(lift) > Math.abs(most)) { rest += most; most = lift; } else rest += lift;
+          // (two that meet pile up a little: they do not stand on each other's shoulders. Two dips not at all: a man who
+          // is low enough for one of them is low enough for both)
+          const dip = wave.kind === 'dip', lift = (dip ? -1 : 1) * wave.height * body, pile = dip ? 0 : 1;
+          if (Math.abs(lift) > Math.abs(most)) { rest += most * pile; most = lift; } else rest += lift * pile;
           hot = Math.max(hot, smooth(body * 2.6));
         } else if (s <= -1 && s > -3.2) {
           y += (wave.kind === 'dip' ? -.05 : .05) * wave.height * Math.sin((s + 1) * 5) * (1 + (s + 1) / 2.2);

@@ -88,7 +88,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
       const at = nodes(old.ring.n).reduce((a, v) => Math.abs(v - x) < Math.abs(a - x) ? v : a), d = at - x, far = Math.abs(d), low = p.crawling || p.sliding || m.slide > 0;
       if (far > 3) slideTo = at;
       else if (far > 1.3 && !low) go = Math.sign(d); // (a run; and stopped before he goes down, or he would slide)
-      else if (low || Math.abs(p.speed) < 2) { crouch = true; if (far > .3) go = Math.sign(d); }
+      else if (low || Math.abs(p.speed) < 2) { crouch = true; if (low && far > .3) go = Math.sign(d); } // (down first, and then along: both at once is a slide)
     }
     if (b.tyre.state === 'roll' && (x - b.tyre.x) * Math.sign(b.tyre.vx) > -.3) {
       if (!m.rolling) { m.rolling = true; m.tyres = (m.tyres ?? 0) + 1; }
@@ -123,7 +123,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
         // Keep it moving; and out from under it when it stops following.
         if (++m.aim === 1) { m.flee = x > 0 ? -1 : 1; m.slams = (m.slams ?? 0) + 1; }
         if (react > 0 && m.aim > late && m.aim < 30) go = m.flee;
-        if (m.aim > Math.round((.61 + slip(`aim${m.legs}.${m.slams}`)) * 60)) slideTo = x + m.flee * 6;
+        if (k.locks < .012 - slip(`aim${m.legs}.${m.slams}`)) slideTo = x + m.flee * 6;
       } else m.aim = 0;
       if (k.state === 'stuck' && old.ball.cold > .4) { const d = k.x - x; if (Math.abs(d) > 1.8) go = Math.sign(d); if (Math.abs(d) < 2.2 && m.spinWait <= 0) spin(26); }
     }
@@ -156,7 +156,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     if (m.slide > 0) { m.slide--; s.moveX = m.slideDir; s.grabHeld = m.slide < 35; return s; } // (a fresh press, held out of the slide into a crawl)
     if (crouch) { s.grabHeld = true; s.moveX = go; }
     else if (go) s.moveX = go;
-    else if (Math.abs(home - x) > .8 && !b.waves.length && !b.fires.length && !b.rope.rate && b.bow !== 'armed' && !b.hog.over && !/mow|aim|slam|stuck/.test(k.state)) s.moveX = Math.sign(home - x) * .6;
+    else if (Math.abs(home - x) > .8 && !b.waves.length && !b.fires.length && !b.rope.rate && !hums(b.ring) && b.bow !== 'armed' && !b.hog.over && !/mow|aim|slam|stuck/.test(k.state)) s.moveX = Math.sign(home - x) * .6;
     return s;
   };
 }
