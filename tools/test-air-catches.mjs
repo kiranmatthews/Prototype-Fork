@@ -69,7 +69,7 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, Level, T
     assert.ok(peak < limit, name + ' limb skipped ' + peak.toFixed(3) + ' m');
     console.log(name, 'max step', peak.toFixed(3), 'm, head turn', angle.toFixed(1), 'degrees');
   }
-  function grip(edge, top, normal) {
+  function grip(edge, top, normal, ladder) {
     const legs = ['knee-left', 'knee-right', 'ankle-left', 'ankle-right'].map(name => p.group.getObjectByName(name));
     return (age, current) => {
       // Both landings are half-metre slabs. Check the approach, including
@@ -80,6 +80,15 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, Level, T
         assert.ok(gap(point) > .1 || point.y < top - .62, 'leg crossed the slab at ' + age);
       }
       if (age <= 5) assert.ok(gap(current.at[0]) > .3 && gap(current.at[1]) > .3, 'body entered the ledge at ' + age);
+      if (ladder) {
+        // Approaching from below can line up the skull with the top bar.
+        // Keep the side reach on the open part of the deck, even in the
+        // older recording where the jump skips automatic rung catches.
+        const depth = pt => pt.clone().sub(ladder.anchor).dot(ladder.out);
+        assert.ok(depth(current.at[0]) > .5, 'brow crossed the steel post at ' + age);
+        if (age >= 9) for (const hand of current.at.slice(4))
+          assert.ok(depth(hand) > .4, 'caught the post instead of the lip');
+      }
       if (age < 0) return assert.equal(p.state, 'air');
       assert.equal(p.state, 'hang');
       assert.equal(p.ledgePhase, 'grip');
@@ -94,8 +103,10 @@ await withSkateRuntime(async ({ server, scene, level: stock, player: p, Level, T
     // Turn across the shaft on the second rise. The charge's inertia
     // outlives the jump and must not expose the raw hanging pose.
     start(LADDERS.fixed, LADDERS.floor + .41, -20.37, 0, 0);
+    const post = level.ladders.find(l => l.anchor.x === LADDERS.fixed);
+    assert.ok(post);
     run('Double jump', 37, [[0, 7], [20, 26], [31, 35]], i => [i >= 33 && i < 50 ? -1 : 0],
-      'player.double-jump', grip(LADDERS.fixed - .73, LADDERS.top, 1), .52, 15, 8);
+      'player.double-jump', grip(LADDERS.fixed - .73, LADDERS.top, 1, post), .52, 15, 8);
 
     start(TRAMPOLINE.x1 - 1.39, TRAMPOLINE.top + .05, -22, 9, -Math.PI / 2);
     run('Spring catch', 30, [], () => [1], 'player.launch-rise', grip(PERCH.x0, PERCH.top, -1), .43, 15, 8);

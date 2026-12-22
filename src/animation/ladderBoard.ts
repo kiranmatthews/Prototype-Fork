@@ -1,18 +1,20 @@
 import * as THREE from 'three';
+import type { CartoonGloveRig } from '../character/cartoonGlove';
 import type { LadderGrip } from '../ladder';
-import { skateShoeLift } from '../skateAnimation';
+import { LadderBoardContacts } from './ladderBoardContacts';
 import type { SkateboardSettingsValue } from '../skateboard/settings';
 import type { PlayerAnimationRig } from './bridge';
-import { solveTwoBoneIk } from './ik';
+import { characterElasticityAmplitudes } from './elasticity';
+import { pulse } from './ladderTraverse';
 import type { LadderLeap } from './ladderLeap';
 
 const { smoothstep } = THREE.MathUtils;
 const up = new THREE.Vector3(0, 1, 0);
 const hips = new THREE.Vector3(), axis = new THREE.Vector3(), across = new THREE.Vector3();
 const x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
-const centre = new THREE.Vector3(), goal = new THREE.Vector3(), pole = new THREE.Vector3();
+const centre = new THREE.Vector3(), goal = new THREE.Vector3();
 const basis = new THREE.Matrix4(), rotation = new THREE.Quaternion(), inverse = new THREE.Quaternion();
-const sole = new THREE.Quaternion();
+const path = new THREE.Vector3();
 const trick = new THREE.Quaternion(), neutral = new THREE.Quaternion();
 const diagonal = .91;
 
@@ -28,31 +30,42 @@ function facing(node: THREE.Object3D, out: THREE.Quaternion): THREE.Quaternion {
  * gets an extra beat for the hop from planted feet into the riding stance. */
 export const ladderBoardRelease = (grounded: boolean) => grounded ? .34 : .29;
 
-/** A small tuck over the travelling rail of the board. Leave the rung
- * contacts and the ride's fitted soles untouched at either end. */
-function tuck(rig: PlayerAnimationRig, board: THREE.Object3D, lift: number): void {
-  board.updateWorldMatrix(true, false);
-  for (const side of ['Left', 'Right']) {
-    const root = rig.jointsById.get('hip' + side)?.node;
-    const mid = rig.jointsById.get('knee' + side)?.node;
-    const end = rig.jointsById.get('ankle' + side)?.node;
-    if (!root || !mid || !end || !root.parent) continue;
-    mid.getWorldPosition(pole);
-    end.getWorldPosition(goal).y += lift;
-    // A jump can reverse the swing with the deck still under one shoe.
-    // Clear the curved grip along its actual normal even on that short arc.
-    if (y.y > .55) {
-      const shoe = end.getObjectByName('sole-' + side.toLowerCase()) as THREE.Mesh | undefined;
-      if (shoe) {
-        const rise = skateShoeLift(shoe, board.matrixWorld, board.userData.settings, .004);
-        goal.addScaledVector(y, THREE.MathUtils.clamp(rise - y.y * lift, 0, .28));
-      }
-    }
-    // Counter-turn the ankle through the bend so the toe doesn't kick down.
-    sole.copy(root.quaternion).multiply(mid.quaternion).multiply(end.quaternion);
-    solveTwoBoneIk({ root, mid, end, target: goal, pole, solveSpace: root.parent, chainOnly: true });
-    end.quaternion.copy(inverse.copy(root.quaternion).multiply(mid.quaternion).invert().multiply(sole));
-  }
+function carryFrame(pelvis: THREE.Object3D, chest: THREE.Object3D, neck: THREE.Object3D, grip: LadderGrip): number {
+  // Work in an orthonormal basis from the final posed spine. The
+  // shoulders lead through a twist, even on the moving rigging.
+  pelvis.getWorldPosition(hips);
+  axis.copy(neck.getWorldPosition(centre)).sub(hips).normalize();
+  y.setFromMatrixColumn(chest.matrixWorld, 2);
+  across.crossVectors(axis, y).normalize();
+  y.crossVectors(across, axis);
+  const rebound = smoothstep(grip.age, .26, .36) - smoothstep(grip.age, .36, .49);
+  // When folding over the lip, swing the low truck clear of the seat.
+  const fold = smoothstep(grip.pull, .112, .40) * smoothstep(-y.y, .34, .523);
+  const lift = fold * (.093 + .079 * smoothstep(-y.y, .62, .822));
+  centre.lerp(hips, .65).addScaledVector(y, -.278 - lift).addScaledVector(axis, .03 * rebound);
+  axis.addScaledVector(y, .279 * fold).normalize();
+  y.crossVectors(across, axis);
+  return rebound;
+}
+
+const profile = characterElasticityAmplitudes('ladder');
+
+// A rolling remount is a small hop. Work in the rider's own frame so
+// the trucks and the controller continue to track the actual floor.
+function hop(rig: PlayerAnimationRig, t: number, span: number): void {
+  const rider = rig.jointsById.get('root')?.node;
+  if (!rider?.parent) return;
+  const compress = pulse(t, 0, .114, .255);
+  const spring = pulse(t, .113, .454, .686);
+  const hit = pulse(t, .578, .719, .864);
+  const bounce = pulse(t, .741, .827, .907);
+  const rise = -.05 * compress + .165 * spring - .104 * hit + .022 * bounce;
+  const fold = profile[0] * (1.27 * compress - .62 * spring + 1.83 * hit - .42 * bounce) * span;
+  rider.getWorldPosition(path).y += rise * span;
+  rider.position.copy(rider.parent.worldToLocal(path));
+  rig.jointsById.get('spine')?.node.rotateX(fold);
+  rig.jointsById.get('head')?.node.rotateX(-fold * .72);
+  rider.updateWorldMatrix(true, true);
 }
 
 /** A single physical deck, measured at its grip centre. The visible pose
@@ -66,7 +79,10 @@ export class LadderBoard {
   private seconds = 0;
   private readonly from = new THREE.Vector3();
   private readonly fromNormal = new THREE.Vector3();
-  private readonly sweep = new THREE.Vector3();
+  private readonly away = new THREE.Vector3();
+  private readonly trail = new THREE.Vector3();
+  private readonly contacts = new LadderBoardContacts();
+  private hand = 1;
   private readonly turn = new THREE.Quaternion();
   private readonly release = new THREE.Quaternion();
   private angleWeight = 0;
@@ -110,8 +126,23 @@ export class LadderBoard {
     this.beltWeight = 1;
   }
 
+  /** The mounting frame turns on takeoff and catch. Interpolating the
+   * deck's local translation under that turn can swing it straight
+   * through his ribs. Seat it against the actual interpolated spine. */
+  seatCarry(board: THREE.Object3D, rig: PlayerAnimationRig): void {
+    if (!this.grip || this.elapsed < this.seconds || !board.parent) return;
+    const joints = rig.jointsById;
+    const pelvis = joints.get('hips')?.node, chest = joints.get('chest')?.node, neck = joints.get('neck')?.node;
+    if (!pelvis || !chest || !neck) return;
+    carryFrame(pelvis, chest, neck, this.grip);
+    const settings: SkateboardSettingsValue = board.userData.settings;
+    board.position.copy(centre).addScaledVector(y, -settings.boardToGroundDistance * settings.overallScale);
+    board.parent.worldToLocal(board.position);
+  }
+
   place(grip: LadderGrip | null, grounded: boolean, dt: number, feet: THREE.Vector3, rig: PlayerAnimationRig,
-    board: THREE.Object3D, forward: THREE.Vector3, deckYaw: number): void {
+    board: THREE.Object3D, forward: THREE.Vector3, deckYaw: number,
+    left: CartoonGloveRig | null, rightHand: CartoonGloveRig | null): void {
     const mount = board.parent, joints = rig.jointsById;
     const pelvis = joints.get('hips')?.node, chest = joints.get('chest')?.node, neck = joints.get('neck')?.node;
     if (!mount || !pelvis || !chest || !neck) return;
@@ -130,6 +161,7 @@ export class LadderBoard {
       this.turn.copy(this.drawnQ).normalize();
       this.fromNormal.copy(up).applyQuaternion(this.turn);
       this.from.copy(this.drawnAt).addScaledVector(this.fromNormal, top);
+      this.contacts.begin(rig, hold.ladder, feet, this.from, this.turn);
       this.turn.premultiply(inverse.setFromUnitVectors(this.fromNormal, up));
       this.angleWeight = this.elapsed = 0;
       this.seconds = grip ? .36 : ladderBoardRelease(grounded);
@@ -146,30 +178,21 @@ export class LadderBoard {
         // his new heading from the first tick, even in a reversal.
         this.release.setFromAxisAngle(up, Math.atan2(forward.x, forward.z) + deckYaw);
       }
-      this.sweep.set(1, 0, 0).applyQuaternion(grip ? this.turn : this.release);
-      this.sweep.y = 0;
-      this.sweep.normalize();
-      if (Math.abs(this.sweep.dot(out)) < .22) this.sweep.copy(right).multiplyScalar(this.side);
-      else if (this.sweep.dot(out) < 0) this.sweep.negate();
-      this.sweep.multiplyScalar(.65).addScaledVector(out, .39).setLength(.79);
+      this.hand = -this.side;
+      this.trail.copy(right).multiplyScalar(this.hand);
+      this.away.copy(out);
       this.grip = grip;
     }
-    const u = Math.min(1, this.elapsed / this.seconds);
+    const time = this.elapsed / this.seconds;
+    const u = Math.max(Math.min(1, time), grip ? Math.min(1, grip.spin * 2.155) : 0);
     this.elapsed += dt;
-    let lift = 0;
     if (grip) {
-      // Work in an orthonormal basis from the final posed spine. The
-      // shoulders lead through a twist, even on the moving rigging.
-      pelvis.getWorldPosition(hips);
-      axis.copy(neck.getWorldPosition(centre)).sub(hips).normalize();
-      y.setFromMatrixColumn(chest.matrixWorld, 2);
-      across.crossVectors(axis, y).normalize();
-      y.crossVectors(across, axis);
-      const rebound = smoothstep(grip.age, .26, .36) - smoothstep(grip.age, .36, .49);
-      centre.lerp(hips, .65).addScaledVector(y, -.278).addScaledVector(axis, .03 * rebound);
-      // As he coils and looks along the next jump, let the high truck
-      // tip out past the shoulder, clear of the turning head.
-      const lean = this.side * (diagonal + .055 * rebound + .10 * (this.crossing ? 1 : smoothstep(grip.charge, .18, .87)));
+      const rebound = carryFrame(pelvis, chest, neck, grip);
+      // Tip the high truck out past the head as he coils. Slide it
+      // further around the shoulder as the ribs bank across the gap.
+      const stow = this.crossing ? .10 + .32 * smoothstep(Math.abs(axis.dot(grip.ladder.right)), .11, .48)
+        : .10 * smoothstep(grip.charge, .18, .87);
+      const lean = this.side * (diagonal + .055 * rebound + stow);
       z.copy(axis).multiplyScalar(Math.cos(lean)).addScaledVector(across, Math.sin(lean));
       x.crossVectors(y, z);
       rotation.setFromRotationMatrix(basis.makeBasis(x, y, z));
@@ -181,13 +204,23 @@ export class LadderBoard {
       board.getWorldPosition(centre).addScaledVector(y.copy(up).applyQuaternion(rotation), top);
     }
     if (u < 1) {
+      if (!grip && grounded) hop(rig, u, this.span);
       const swing = grip ? u : 1 - u;
-      const weight = smoothstep(swing, .24, .94);
-      const arc = (smoothstep(swing, 0, .37) - smoothstep(swing, .56, 1)) * this.span;
-      centre.lerp(goal.copy(this.from).add(feet), grip ? 1 - weight : weight).addScaledVector(this.sweep, arc);
-      // Unbank before changing heading so a short sweep around the belt
-      // can't become a spin. Consume the remaining yaw to the live target.
-      const angle = grip ? smoothstep(swing, .2, .95) : 1 - smoothstep(swing, .2, .95);
+      const weight = grip ? smoothstep(swing, .087, .796) : 1 - smoothstep(u, .166, .744);
+      const arc = this.span * (grip
+        ? smoothstep(u, 0, .37) - smoothstep(u, .45, .907)
+        : smoothstep(u, .092, .481) - smoothstep(u, .491, .755));
+      centre.lerp(goal.copy(this.from).add(feet), grip ? 1 - weight : weight)
+        .addScaledVector(this.away, .414 * arc).addScaledVector(this.trail, .222 * arc);
+      if (grip) {
+        centre.addScaledVector(this.away, this.span * .178 * pulse(swing, .091, .26, .459) * (1 - .54 * smoothstep(grip.spin, 0, .094)));
+        centre.y += this.span * (.177 * pulse(swing, .145, .425, .65) + .066 * pulse(swing, .61, .785, .947));
+      } else {
+        const clear = this.span * pulse(u, .273, .511, .742);
+        const headOn = Math.abs(z.set(0, 0, 1).applyQuaternion(this.release).dot(this.away));
+        centre.addScaledVector(this.trail, .28 * clear * headOn).addScaledVector(this.away, .127 * clear * (1 - headOn));
+      }
+      const angle = grip ? smoothstep(swing, .092, .54) : smoothstep(u, .098, .892);
       // A trick can interrupt the reach. Sweep toward the riding plane
       // and layer its roll in deck space. Flattening an upside-down board
       // to find its heading would reverse the bank halfway through a flip.
@@ -201,18 +234,29 @@ export class LadderBoard {
       if (!grip) rotation.slerp(this.release, 1 - smoothstep(u, .28, .75));
       this.turn.slerp(rotation, this.angleWeight >= 1 ? 1 : (angle - this.angleWeight) / (1 - this.angleWeight));
       this.angleWeight = angle;
-      // Bank around the hips with the grip facing in. A direct turn to
-      // the diagonal carry would swing the high truck through his thigh.
-      y.lerp(this.fromNormal, 1 - angle).normalize();
-      const bank = (smoothstep(swing, .22, .5) - smoothstep(swing, .67, .99)) * this.span;
-      if (bank > 0) y.lerp(pelvis.getWorldPosition(hips).sub(centre).normalize(), .84 * bank).normalize();
+      // Bank once the near rail has cleared the heels. The lead
+      // truck travels upward and into the open glove at the belt.
+      const bank = grip ? smoothstep(swing, .123, .512) : smoothstep(u, .272, .823);
+      y.lerp(this.fromNormal, 1 - bank).normalize();
+      const lean = grip ? (1 - smoothstep(grip.spin, .018, .223)) * this.span * (smoothstep(swing, .203, .518) - smoothstep(swing, .49, .81)) : 0;
+      y.lerp(path.copy(this.away).negate(), lean).normalize();
+      const pop = this.span * (grip ? .341 : .013) * pulse(swing, 0, .154, .348);
+      z.set(0, 0, this.nose).applyQuaternion(this.turn);
+      y.addScaledVector(z, -pop).normalize();
       rotation.copy(this.turn).premultiply(inverse.setFromUnitVectors(up, y));
-      if (interrupted) {
-        rotation.multiply(trick);
-        // The flip and the swing can add in the same direction. Carry
-        // the excess through the last few ticks as the feet gather.
-        rotation.copy(inverse.copy(this.drawnQ).normalize().rotateTowards(rotation, 12 * Math.PI * dt));
-        y.copy(up).applyQuaternion(rotation);
+      // The flip and the swing can add in the same direction. Carry
+      // the excess through the last few ticks as the feet gather.
+      if (interrupted) rotation.multiply(trick);
+      const maxTurn = interrupted ? 12 * Math.PI : 31;
+      rotation.copy(inverse.copy(this.drawnQ).normalize().rotateTowards(rotation, maxTurn * dt));
+      y.copy(up).applyQuaternion(rotation);
+      // A turn begun mid-transfer can bring the ribs back across the
+      // deck. Keep its grip surface clear of the belt as it tips up.
+      if (grip?.spin && this.span > .5) {
+        const clearance = .251 + .329 * Math.max(0, y.y);
+        const gap = path.subVectors(hips, centre).dot(y);
+        centre.addScaledVector(y, -THREE.MathUtils.clamp(clearance - gap, 0, .106)
+          * smoothstep(grip.spin, 0, .066));
       }
       // Tip it up only once clear of the shoes. Keep the low end and both
       // sets of wheels above the floor throughout the turn.
@@ -224,10 +268,22 @@ export class LadderBoard {
         const width = Math.abs(x.y) * settings.deckHalfWidth * scale;
         const bottom = width + Math.max(Math.abs(z.y) * end * scale + settings.deckThickness * scale,
           Math.abs(z.y) * (truck + settings.wheelRadius) * scale + top * y.y);
-        centre.y = Math.max(centre.y, feet.y + bottom * smoothstep(swing, 0, .18));
+        centre.y = Math.max(centre.y, feet.y + bottom);
       }
-      lift = (smoothstep(swing, 0, .18) - smoothstep(swing, .25, .56)) * this.span * (grip ? .135 : .16);
-      if (!grip) lift += .30 * (1 - this.span) * (smoothstep(u, 0, .2) - smoothstep(u, .34, .83));
+      if (grip?.airborneCatch || grip?.entry === 'floor') {
+        // A head-on ollie may leave the leading truck just inside the
+        // next rung. Check the entire board against the moving face.
+        const { ladder } = grip;
+        x.set(1, 0, 0).applyQuaternion(rotation);
+        z.set(0, 0, 1).applyQuaternion(rotation);
+        const width = Math.abs(x.dot(ladder.out)) * settings.deckHalfWidth * scale;
+        const end = z.dot(ladder.out) < 0 ? settings.deckNoseLength : settings.deckTailLength;
+        const depth = Math.abs(z.dot(ladder.out)) * end * scale;
+        const extent = width + depth + Math.max(0, y.dot(ladder.out)) * top;
+        const face = ladder.at(centre.y - ladder.anchor.y + ladder.len, goal);
+        const room = path.subVectors(centre, face).dot(ladder.out);
+        centre.addScaledVector(ladder.out, Math.max(0, extent + .08 - room));
+      }
     }
     // Undo the stretched rider frame *before* rotating the deck. The
     // artwork, trucks and wheels keep their authored proportions.
@@ -236,6 +292,11 @@ export class LadderBoard {
     board.position.copy(centre).addScaledVector(y.copy(up).applyQuaternion(rotation), -top);
     mount.worldToLocal(board.position);
     board.quaternion.copy(mount.getWorldQuaternion(inverse).invert().multiply(rotation)).normalize();
-    if (lift > 0) tuck(rig, board, lift);
+    if (!this.crossing) {
+      board.updateWorldMatrix(true, false);
+      if (this.span > .5)
+        this.contacts.guide(rig, board, grip, this.hand < 0 ? left : rightHand, time, this.hand, this.nose, !grounded);
+      if (u < 1) this.contacts.kick(rig, board, grip, feet, u, this.nose, this.span, grounded);
+    }
   }
 }
