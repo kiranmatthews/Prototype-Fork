@@ -31,8 +31,8 @@ const PANE_GLSL = `
   // How clean it is at q, metres from its middle: slice by slice, clockwise from the top, each from its bulb inward.
   float paneClear(vec2 q){
     float n = paneNoise(q * 1.1) * 0.6 + paneNoise(q * 3.7) * 0.4;
-    float k = fract(atan(q.x, q.y) / 6.2831853) * ${BULBS}.0 + (n - 0.5) * 1.5, f = clamp(uLit - k, 0.0, 1.0), front = 1.3 - f * 1.6;
-    float c = smoothstep(front - 0.07, front + 0.07, length(q) / uGlass.w + (n - 0.5) * 0.4) * step(0.001, f) * step(0.001, uLit);
+    float k = fract(atan(q.x, q.y) / 6.2831853 + (n - 0.5) * ${(1.5 / BULBS).toFixed(4)}) * ${BULBS}.0, f = clamp(uLit - k, 0.0, 1.0), front = 1.3 - f * 1.6;
+    float c = smoothstep(front - 0.07, front + 0.07, length(q) / uGlass.w + (n - 0.5) * 0.4) * step(0.001, f) * smoothstep(0.0, 0.4, k) * step(0.001, uLit);
     return max(max(c, smoothstep(${BULBS}.0 - 0.7, ${BULBS}.0, uLit)), 0.05 + 0.13 * smoothstep(0.62, 0.3, n));
   }
   vec3 paneGrime(vec2 q){

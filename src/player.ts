@@ -17945,6 +17945,7 @@ export class Player {
       this.grindVel = THREE.MathUtils.clamp(this.grindVel, CONST.grindMinSpeed, TUNING.downhillMax);
     }
     if (rail.drive > this.grindVel) this.grindVel = Math.min(rail.drive, this.grindVel + rail.drivePull * dt);
+    else if (rail.settle) this.grindVel = Math.max(rail.drive, this.grindVel - rail.settle * dt);
 
     // THPS balance: the needle is an unstable equilibrium that runs away from
     // center, ramping up the longer you grind — but only after a settle-in
@@ -18283,10 +18284,10 @@ export class Player {
       const contactWidth = CONST.playerHalf.x + CONST.railBlockRadius;
       if (this.vVel > 0 || height < -0.15 || height > 0.45 || lateral > contactWidth) return false;
     }
-    if (s.distance > TUNING.railSnapDistance) return false;
+    if (s.distance > TUNING.railSnapDistance + candidate.rail.magnet) return false;
     // Deck-level grabs are the normal case (rails sit ~1u above the deck);
     // only block grabbing from far beneath the rail.
-    if (this.pos.y < s.point.y - 2.0) return false;
+    if (this.pos.y < s.point.y - 2.0 - candidate.rail.magnet) return false;
     // Reviewed production margin: a MOVING approach must have enough velocity
     // along the rail to be meaningfully away from a square/perpendicular hit.
     // `sin(degrees)` is the along-rail alignment at that offset from 90°.

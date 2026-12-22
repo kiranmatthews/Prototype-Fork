@@ -60,6 +60,8 @@ export class Lock {
     this.snake = new Snake(kit, { name: `Lock ${index}`, radius: LOCK_RADIUS, nodes: 30, rings: 54, root: .82, neck: .74, head: 1.02 });
     // (it hauls him up to her: a climb costs nothing, and a slow start is not a slow ride)
     this.snake.rail.slopeGravity = 0; this.snake.rail.drive = 14.5; this.snake.rail.drivePull = 11; this.snake.rail.wobble = .6;
+    // (and it is what he wants, when there is a plain rail under it)
+    this.snake.rail.magnet = 1;
   }
 
   get rail() { return this.snake.rail; }
@@ -172,8 +174,9 @@ export class Lock {
       const length = Math.max(8, -this.root.z - this.headS);
       const alive = stone ? 0 : 1;
       this.head.set(rig.at.x + laneX(this.lane) + Math.sin(clock * 38) * .035 * alive, STUCK_Y + Math.sin(clock * 31) * .025 * alive, -this.headS);
-      this.headDir.set(0, -.16, 1).normalize();
-      girth = lerp(1, .94, clamp((length - 30) / 16, 0, 1)); rootPull = length * .26; headPull = length * .46;
+      this.headDir.set(0, -.05, 1).normalize();
+      // (it hangs: low for most of its length, so that a rider beside it has time to make up his mind, then up to her)
+      girth = lerp(1, .94, clamp((length - 30) / 16, 0, 1)); rootPull = length * .3; headPull = length * .5;
       glow = 1; gape = .25; rate = 14;
       // (stone hangs in no curve: one hard ramp from its teeth to her)
       if (stone) { this.headDir.subVectors(this.head, this.root).normalize(); rootPull = headPull = length / 3; }
@@ -196,7 +199,7 @@ export class Lock {
     // The way it leaves her: out of her scalp at rest, straight at its teeth when it is taut.
     if (stuck || this.mode === 'strike') {
       const k = this.mode === 'strike' ? smooth(this.t / this.strikeFor) * .7 : lerp(.7, 1, smooth(this.t / .2));
-      _d.subVectors(this.head, this.root).normalize(); if (!stone) _d.y *= .75; this.rootDir.lerp(_d, k).normalize();
+      _d.subVectors(this.head, this.root).normalize(); if (!stone) _d.y *= 1.6; this.rootDir.lerp(_d, k).normalize();
     }
     this.snake.arc(this.root, this.rootDir, this.rootPull, this.head, this.headDir, this.headPull);
     if (this.mode === 'hair') this.snake.sway(.22, .16, 1.1, clock * 1.7 + this.index);

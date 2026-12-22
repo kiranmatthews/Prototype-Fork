@@ -382,8 +382,9 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'crab-chief': {name:'High Chief Uga Ha ku',previewKey:'caldera-vert',boss:true},
   waterpark: {name:'Deadwater Park'},
   'codex-switchback': {name:'Haunted Hassle'},
-  // Course and assets deleted (17 December 2026); the slot stays on the map and in Level Select.
-  'ghost-train': {name:'Ghost Train',placeholder:true},
+  // The Spooky Shores boss. The slot keeps the key of the course it first held (deleted 17 December 2026); the fight
+  // has a level id of its own, so a saved copy of that course can never open here, nor a clear of it count as a win.
+  'ghost-train': {name:'Rusty Rails',levelId:'rusty-rails',previewKey:'rusty-rails',boss:true,relicTime:240},
   'hollowwake-descent': {name:'Tunnelbore Tracks',levelId:'hollowwake-descent',previewKey:'hollowwake-descent',relicTime:180},
   // An ordinary course again (16 December 2026): the three-act descent from before the race that held this slot.
   slipstream: {name:'Slipstream'},
@@ -712,6 +713,8 @@ export interface CampaignLevelProgress {
   timeRelic: boolean;
   /** Venue trophy; only an overall competition win awards it. */
   cup?: boolean;
+  /** The level id of the boss this clear was won from: a slot can outlive the course that first filled it. */
+  beaten?: string;
   /** Highest earned tier. Missing on old saves: timeRelic=true means gold. */
   timeMedal?: TimeMedal;
   bestTime?: number;
@@ -875,7 +878,7 @@ export function campaignSavePreviewLevel(save: Readonly<CampaignSaveV1>) {
   const finished = save.lastFinishedLevel && campaignLevelByKey(save.lastFinishedLevel);
   if (finished && !finished.placeholder) return finished;
   const completed = (key: string) => !campaignLevelByKey(key)?.placeholder &&
-    (save.levels[key]?.cleared || (save.levels[key]?.bestTime ?? 0) > 0);
+    (save.levels[key]?.cleared || !campaignLevelByKey(key)?.boss && (save.levels[key]?.bestTime ?? 0) > 0);
   const progression = CAMPAIGN_ISLANDS.flatMap(island => island.levelKeys);
   const key = progression.reverse().find(completed);
   return (key && campaignLevelByKey(key)) || campaignLevelByKey(CAMPAIGN_START_LEVEL_KEY)!;
@@ -894,7 +897,8 @@ function normalizeLevelProgress(value: unknown, levelId: string): CampaignLevelP
   const trialTimes = normalizeTrialTimes(raw.trialTimes, raw.bestTime);
   const timeMedal = earnedTimeMedal(raw);
   return {
-    cleared: raw.cleared === true,
+    // A clear of the Ghost Train course, from before the boss took its slot, is not a win over the boss.
+    cleared: raw.cleared === true && (levelId !== 'rusty-rails' || raw.beaten === levelId),
     // Preserve banked awards on retired slots without counting them as goals.
     // Placeholder slots whose course was deleted keep the crystal the save already banked.
     crystal: raw.crystal === true && (campaignLevelById(levelId)?.inactive || campaignLevelById(levelId)?.placeholder || levelAllowsCrystal(levelId)),
@@ -903,6 +907,7 @@ function normalizeLevelProgress(value: unknown, levelId: string): CampaignLevelP
     ...(raw.colouredGem === true ? {colouredGem:true} : {}),
     timeRelic: timeMedal !== null,
     ...(raw.cup === true ? { cup: true } : {}),
+    ...(typeof raw.beaten === 'string' ? { beaten: raw.beaten } : {}),
     ...(timeMedal ? { timeMedal } : {}),
     bestTime: trialTimes[0],
     ...(trialTimes.length ? { trialTimes } : {}),
@@ -960,7 +965,9 @@ function normalizeSave(value: unknown, slot: number): CampaignSaveV1 | null {
     return typeof key === 'string' ? campaignLevelByKey(key) : null;
   };
   const focus = savedLevel(raw.mapFocus === 'slipstream-2' || raw.mapFocus === 'chimeworks' ? 'slipstream' : raw.mapFocus);
-  const finished = savedLevel(raw.lastFinishedLevel);
+  const last = savedLevel(raw.lastFinishedLevel);
+  // (the deleted course again: what was last finished in that slot was not the boss)
+  const finished = last?.levelId === 'rusty-rails' && !levels[last.progressKey].cleared ? null : last;
   const rawLives =
     typeof raw.lives === "number" && Number.isFinite(raw.lives)
       ? Math.floor(raw.lives)
@@ -1364,6 +1371,7 @@ export class CampaignStore {
     const finishedChanged = this.updateLastFinishedLevel(levelId);
     const before = { ...progress };
     progress.cleared = true;
+    if (campaignLevelById(levelId)?.boss) progress.beaten = levelId;
     progress.crystal = levelAllowsCrystal(levelId) && (progress.crystal || rewards.crystal);
     progress.boxGem = progress.boxGem || rewards.boxGem;
     progress.comboGem = progress.comboGem || rewards.comboGem;

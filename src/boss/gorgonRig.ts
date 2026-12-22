@@ -62,6 +62,8 @@ export class GorgonRig {
   private readonly lids: THREE.Group[] = [];
   private readonly brows: THREE.Mesh[] = [];
   private readonly skull: THREE.Mesh;
+  /** In her right hand, while there is time for it. */
+  readonly stick: THREE.Mesh;
   private readonly mouth: Mouth;
   private readonly irises: THREE.Mesh[] = [];
   readonly glasses: THREE.Group;
@@ -99,6 +101,8 @@ export class GorgonRig {
   jolt = 0;
   /** What she sees last: 1 is stone all through, eyes and all. */
   stone = 0;
+  /** The same for her eyes, and after them her mouth, when it comes over her from there. */
+  glazed = 0;
   private time = 0;
   /** Where the wagon's rear edge is, in the level. */
   readonly at = new THREE.Vector3(); private readonly atPrev = new THREE.Vector3();
@@ -143,6 +147,7 @@ export class GorgonRig {
       return { upper, fore, hand, open, fist };
     };
     this.arms = { l: arm('l'), r: arm('r') };
+    this.stick = part(stickGeometry(), 'Lipstick'); this.stick.visible = false; this.arms.r.hand.add(this.stick);
 
     this.body.add(this.head);
     this.skull = part(faceGeometry(), 'Face'); this.head.add(this.skull);
@@ -183,6 +188,9 @@ export class GorgonRig {
     this.headAt.want.set(x, y, z);
     this.chestAt.want.set(x * .35, lerp(5.6, 4.7, strain), lerp(-3.2, -2.2, strain));
   }
+
+  /** Into the pose asked for, at once. */
+  snap(): void { for (const spring of [this.headAt, this.chestAt, this.look, this.hands.l, this.hands.r]) spring.snap(); for (const ease of [this.lid, this.brow, this.gape, this.smile, this.glare, this.tilt]) ease.snap(); }
 
   place(x: number, s: number): void { this.atPrev.copy(this.at); this.at.set(x, 0, -s); }
   placeNow(x: number, s: number): void { this.at.set(x, 0, -s); this.atPrev.copy(this.at); }
@@ -286,11 +294,12 @@ export class GorgonRig {
       this.lids[i].rotation.set(lidSwing(lerp(clamp(lid, -.7, 1), 1, blink)), 0, k * clamp(-brow, -.8, 1) * .3, 'ZXY');
       this.brows[i].position.y = .78 + brow * .2; this.brows[i].rotation.z = k * (-.06 + brow * -.2);
     }
-    this.skull.morphTargetInfluences![0] = clamp(gape, 0, 1.1); this.mouth.draw(gape, smile, this.stone);
+    this.skull.morphTargetInfluences![0] = clamp(gape, 0, 1.1); this.mouth.draw(gape, smile, Math.max(this.stone, clamp(this.glazed * 2 - 1, 0, 1)));
     this.eyeLight.color.setRGB(1 + glare * 2, .92 + glare * 2, .55 + glare * 2.2);
     this.eyeWhite.emissive.setRGB(.28 + glare * 1.2, .26 + glare * 1.3, .16 + glare * 1.1); this.eyeWhite.color.setHex(0xfdf6dd);
     this.flesh.living.uStone.value = this.stone;
-    if (this.stone > 0) { this.eyeLight.color.lerp(_color.setRGB(.3, .33, .4), this.stone); this.eyeWhite.emissive.lerp(_color.setRGB(.02, .02, .03), this.stone); this.eyeWhite.color.lerp(_color.setRGB(.42, .45, .53), this.stone); }
+    const blind = Math.max(this.stone, Math.min(1, this.glazed * 2));
+    if (blind > 0) { this.eyeLight.color.lerp(_color.setRGB(.3, .33, .4), blind); this.eyeWhite.emissive.lerp(_color.setRGB(.02, .02, .03), blind); this.eyeWhite.color.lerp(_color.setRGB(.42, .45, .53), blind); }
     for (let i = 0; i < MIRROR.bulbs; i++) {
       const lit = clamp(this.bulbsLit - i, 0, 1), flicker = .75 + .25 * Math.sin(t * (7 + i % 5) + i * 2.1);
       const base = this.bulbBase * (i % 3 === 0 ? .15 : 1) * flicker, k = Math.max(base, lit);
@@ -300,7 +309,7 @@ export class GorgonRig {
     this.bulbs.instanceColor!.needsUpdate = this.bulbGlow.instanceColor!.needsUpdate = true;
   }
 
-  private blink(t: number): number { if (this.stone > .5) return 0; const u = t % 3.7; return u < .16 ? Math.sin(u / .16 * Math.PI) : 0; }
+  private blink(t: number): number { if (this.stone > .5 || this.glazed > 0 || this.lid.want < -.4) return 0; const u = t % 3.7; return u < .16 ? Math.sin(u / .16 * Math.PI) : 0; }
 
   /** Two bones from the shoulder to the hand, the elbow out and down. */
   private bend(arm: GorgonRig['arms']['l'], shoulder: THREE.Vector3, hand: THREE.Vector3, k: number): void {
@@ -346,6 +355,10 @@ function glassesGeometry(): THREE.BufferGeometry {
 /** Where a lock has been torn out: a pink bump under a sticking plaster. */
 function stumpGeometry(): THREE.BufferGeometry {
   return new Kit().ball(.3, 0xf59ab0, { sy: .5 }, [12, 8]).box(.62, .05, .17, 0xf7dcb4, { y: .15, ry: .7 }).box(.62, .05, .17, 0xf0cf9f, { y: .17, ry: -.8 }).build();
+}
+
+function stickGeometry(): THREE.BufferGeometry {
+  return new Kit().tube(.13, .13, .5, 12, GOLD, { y: .62, z: .12 }).tube(.105, .105, .22, 12, 0xfff2cf, { y: .96, z: .12 }).tube(.03, .09, .34, 12, LIP, { y: 1.2, z: .12, rz: .12 }).build();
 }
 
 function neckGeometry(): THREE.BufferGeometry {

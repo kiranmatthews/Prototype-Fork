@@ -23,13 +23,15 @@ export const TILE = 8;
 const BEHIND = 5, AHEAD = 24, SLOTS = BEHIND + AHEAD;
 const PIER_EVERY = 3;
 /** The pace a slow grind on the line is drawn up to: what the board rolls at on its own. */
-const PACE = 12;
+const PACE = 13;
 const GONE_Y = -900;
 
 /** What her wagon leaves of a tile. */
 export interface TileState { deck: boolean; rails: readonly [boolean, boolean, boolean]; frame: boolean; }
 export const WHOLE: TileState = { deck: true, rails: [true, true, true], frame: true };
 export const BARE: TileState = { deck: false, rails: [true, true, true], frame: true };
+/** Ground to come down on and nothing to grind: for when what is to be ground is hers. */
+export const PLANKS: TileState = { deck: true, rails: [false, false, false], frame: true };
 export const RAZED: TileState = { deck: false, rails: [false, false, false], frame: false };
 
 const STONE = 0x7f879f, STONE_DARK = 0x565d78, SLATE = 0x434a62, TIMBER = 0x54384a, STEEL = 0x3a4763;
@@ -53,7 +55,7 @@ class RailLine {
     for (let i = 0; i < count; i++) {
       // (drawn by the tiles: the rail itself is only the line to ride)
       const rail = new Rail([new THREE.Vector3(x, GONE_Y, 0), new THREE.Vector3(x, GONE_Y, -1)], false);
-      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.wobble = .75; rail.flush = true;
+      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.settle = 1.6; rail.wobble = .75; rail.flush = true;
       this.rails.push(rail); this.free.push(rail);
     }
   }
@@ -164,7 +166,7 @@ export class GorgonTrack {
     level.addCollisionSurfaces(this.floors, [...this.lanes, ...this.edges].flatMap(line => line.rails));
 
     const lit = litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), light, 'masonry');
-    const gold = litByGaze(new THREE.MeshPhongMaterial({ color: 0xe9ad4c, emissive: 0xa8620f, emissiveIntensity: .85, specular: 0xfff0c0, shininess: 60 }), light, 'rail');
+    const gold = litByGaze(railMaterial(), light, 'rail');
     const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string, cast = true): THREE.InstancedMesh => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);
       mesh.name = name; mesh.frustumCulled = false; mesh.castShadow = cast; mesh.receiveShadow = true;
@@ -194,7 +196,7 @@ export class GorgonTrack {
 
   /** What stands behind the rider stands in her mirror too. */
   reflect(glass: LookingGlass): void {
-    const lit = glass.seen(new THREE.MeshLambertMaterial({ vertexColors: true })), gold = glass.seen(new THREE.MeshPhongMaterial({ color: 0xe9ad4c, emissive: 0xa8620f, emissiveIntensity: .85, specular: 0xfff0c0, shininess: 60 }));
+    const lit = glass.seen(new THREE.MeshLambertMaterial({ vertexColors: true })), gold = glass.seen(railMaterial());
     for (const mesh of [...this.decks, this.beams, this.frames, this.piers, this.posts]) glass.twin(mesh, lit);
     glass.twin(this.bars, gold); glass.twin(this.lamps, glass.seen(new THREE.MeshBasicMaterial({ color: 0xffd98a })));
   }
@@ -444,10 +446,26 @@ function beamGeometry(): THREE.BufferGeometry {
   return kit.build();
 }
 
-/** The rail itself: a foot of dark steel and a head worn to gold. */
+/** Rust, but for the crest: that has been ground bright. (Its colours are how much of the material's gold is left.) */
 function barGeometry(): THREE.BufferGeometry {
-  const g = new Kit().block(.2, .2, TILE + .02, .045, 0xffffff, { y: RAIL_Y - .01 }).box(.09, .16, TILE, 0x7a5a30, { y: .02 }).build();
-  return g;
+  const kit = new Kit(new Dice(77)), rust = 0xab7189, dark = 0x855a70;
+  kit.block(.17, .075, TILE + .02, .028, 0xffffff, { y: RAIL_Y + .055 }).block(.27, .12, TILE + .02, .04, rust, { y: RAIL_Y - .015 }).box(.1, .14, TILE, dark, { y: .05 }).box(.42, .05, TILE, dark, { y: .02 });
+  // Where one length is bolted to the next.
+  for (const k of [-1, 1]) for (const z of [-TILE / 2 + .42, TILE / 2 - .42]) {
+    kit.block(.07, .13, .8, .02, dark, { x: k * .16, y: .1, z });
+    for (const at of [-.24, .24]) kit.ball(.045, rust, { x: k * .2, y: .11, z: z + at }, [6, 5]);
+  }
+  return kit.build();
+}
+
+function railMaterial(): THREE.MeshPhongMaterial {
+  const material = new THREE.MeshPhongMaterial({ vertexColors: true, color: 0xe9ad4c, emissive: 0xa8620f, emissiveIntensity: .85, specular: 0xfff0c0, shininess: 60 });
+  // (rust neither glows nor shines)
+  material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;')
+      .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= smoothstep(0.3, 0.9, vColor.g);');
+  };
+  return material;
 }
 
 function frameGeometry(): THREE.BufferGeometry {

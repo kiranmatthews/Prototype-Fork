@@ -75,6 +75,8 @@ export class Finale {
   private beamLanes: number[] = []; private beamFor = 0; private litFor = 0;
   private blow: { x: number; s0: number; s1: number; high: number; kills: boolean } | null = null; private blowFor = 0;
   private launched = false; private rideAt = 0;
+  /** How far through going over his head she is. */
+  private leapK = -1;
   private lookT = -1; private front = 0; private gleam = 0;
   private stopS = 1e9; private seat = 0;
   /** The mirror's lean, on its pivots. */
@@ -98,11 +100,11 @@ export class Finale {
   clear(): void {
     const { rig } = this.show;
     this.active = false; this.stone = false; this.settle(); this.glass.working = false; this.glass.uniforms.uLit.value = 0; this.giant.leave(); this.tail.hide(); this.boulder.clear(); this.terminus.hide();
-    rig.seat(); LookingGlass.release(rig.body); rig.stone = 0; rig.flesh.living.uFront.value.w = -1e4;
+    rig.seat(); LookingGlass.release(rig.body); rig.stone = rig.glazed = 0; rig.flesh.living.uFront.value.w = -1e4;
   }
   private settle(): void {
     this.lit = this.given = this.shown = this.charge = this.tick = 0; this.limit = CAP; this.tricks = -1; this.lastLane = -1; this.onTail = false; this.mood = 'loom'; this.moodT = 0; this.beamLanes.length = 0; this.beamFor = this.litFor = 0; this.blow = null; this.blowFor = 0;
-    this.launched = false; this.lookT = -1; this.front = 0; this.gleam = 0; this.tip = this.tipV = this.wantTip = 0; this.show.rig.mirror.rotation.x = 0; this.stopS = 1e9; this.seat = 0; this.marked.length = 0; this.current.clear(); this.chunks.clear(); for (const beam of this.beams) beam.heat = 0; this.tail.whips.length = 0; this.leaper.visible = false;
+    this.launched = false; this.leapK = this.lookT = -1; this.front = 0; this.gleam = 0; this.tip = this.tipV = this.wantTip = 0; this.show.rig.mirror.rotation.x = 0; this.stopS = 1e9; this.seat = 0; this.marked.length = 0; this.current.clear(); this.chunks.clear(); for (const beam of this.beams) beam.heat = 0; this.tail.whips.length = 0; this.leaper.visible = false;
   }
 
   get diagnostics(): Record<string, unknown> | null {
@@ -148,13 +150,14 @@ export class Finale {
     this.leaper.visible = true; rig.unseat(this.leaper);
     const all = 1.5, gap = show.wagonS - show.riderS; let passed = false;
     for (let t = 0; t < all; t += 1 / 60) {
-      const k = t / all, z = lerp(gap, -26, k ** .92), y = lerp(0, -40, k * k) + 58 * k * (1 - k);
+      // (over the lens as well, by a good way: it tips up to see her go by)
+      const k = this.leapK = t / all, z = lerp(gap, -46, k ** .9), y = 78 * k * (1 - k) - 36 * k ** 2.2;
       this.leapWas.copy(this.leapAt); this.leapPitchWas = this.leapPitch; this.leapAt.set(show.origin + show.riderX * k, y, -(show.riderS + z)); this.leapPitch = 1.75 * smooth(k / .62);
       if (t === 0) { this.leapWas.copy(this.leapAt); this.leapPitchWas = this.leapPitch; }
       if (!passed && z < 6) { passed = true; voice.swoop(1); show.shake = Math.max(show.shake, .45); }
       yield;
     }
-    this.leaper.visible = false; voice.splash(1); show.shake = Math.max(show.shake, .7);
+    this.leapK = -1; this.leaper.visible = false; voice.splash(1); show.shake = Math.max(show.shake, .7);
     // (what she threw up comes down round him)
     for (let i = 0; i < 4; i++) { show.sparks.burst(show.origin + show.dice.range(-5, 5), 12 + i, -(show.riderS + 3 + i * 3), { count: 16, speed: 3, size: .13, up: -6, color: 0xbfe8ee, to: 0x3f8f8d, life: 1.4, spread: 9, gravity: 22, along: show.pace }); yield* this.wait(.07); }
     yield* this.wait(.5);
@@ -170,7 +173,7 @@ export class Finale {
 
   private enter(up: number): void {
     const { rig } = this.show; rig.body.visible = true; rig.unseat(this.giant.frame); this.giant.begin(this.show.riderX * .35, this.show.riderS, up); this.tail.begin(this.show.origin, this.giant, this.show.clock);
-    for (const spring of [rig.headAt, rig.chestAt, rig.look, rig.hands.l, rig.hands.r]) spring.snap();
+    rig.snap();
   }
   private alight(): void { this.lit = this.given = this.limit = BULBS; this.shown = BULBS; }
 
@@ -318,6 +321,8 @@ export class Finale {
     this.giant.power = now < LOOK.stone ? .3 * (1 - now / LOOK.stone) : 0; rig.glare.want = 0;
     const early = clamp((now - LOOK.stone) / (LOOK.turn - LOOK.stone), 0, 1), late = clamp((now - LOOK.turn) / 1.75, 0, 1);
     this.front = now < LOOK.stone ? 0 : 1.2 + early * 2.6 + late ** 1.7 * 40;
+    // (her eyes first, then what she was going to say about it; and her tail last, from the root)
+    rig.glazed = clamp((this.front - 1) / 4.4, 0, 1); this.tail.snake.stone = clamp((this.front - 13) / 24, 0, 1);
     if (dt > 0 && now < LOOK.turn + 1.0) { this.pose(dt); rig.step(dt, 0); }
   }
 
@@ -328,7 +333,7 @@ export class Finale {
   /** She comes down like a chimney, and takes the line with her. Her head has further to go. */
   private *escape(standing: boolean): Script {
     const { show, giant, boulder } = this; show.beat = 'escape';
-    if (standing) { this.stone = true; this.harden(); this.enter(1); this.tail.snake.stone = 1; show.leaves = WHOLE; this.placeTerminus(); }
+    if (standing) { this.stone = true; this.enter(1); this.feel('aghast'); this.moodT = 2; this.pose(0); show.rig.snap(); this.harden(); show.leaves = WHOLE; this.placeTerminus(); }
     const fall = standing ? 2.3 : 1.3, reach = Math.sin(TOPPLE) * 9.1 * GIANT;
     // (she stands where she stood, and he does not: where her head comes down is a little behind where he will be)
     giant.root(standing ? show.riderS - 27 : show.riderS + show.pace * fall - 12.5 - reach); show.lead = 18; this.wantTip = .078;
@@ -500,7 +505,9 @@ export class Finale {
     }
     if (this.seat === 2) { eye.set(o + 4.5, 3.3, rider.z + 9.6); target.set(o - 1.7, 4.7, -(this.stopS - 9)); return { fov: open(48), response: 2.1 }; }
     // The chase's own, with room over it for all of the mirror.
-    const x = rider.x - o, up = Math.max(0, rider.y); eye.set(o + x * .55, 5.3 + up * .35, rider.z + 9.2 * wide); target.set(o + x * .4, 1.0 + up * .35, rider.z - 14); return { fov: 56, response: 7 };
+    const x = rider.x - o, up = Math.max(0, rider.y); eye.set(o + x * .55, 5.3 + up * .35, rider.z + 9.2 * wide); target.set(o + x * .4, 1.0 + up * .35, rider.z - 14);
+    if (this.leapK >= 0) target.y += 14 * Math.sin(Math.PI * clamp(this.leapK / .72, 0, 1));
+    return { fov: 56, response: this.leapK >= 0 ? 11 : 7 };
   }
 
   dispose(): void { this.tail.dispose(); this.boulder.dispose(); this.terminus.dispose(); this.glass.world.removeFromParent(); disposeTree(this.glass.world); for (const beam of this.beams) { beam.mesh.removeFromParent(); disposeTree(beam.mesh); } this.leaper.removeFromParent(); }

@@ -12,7 +12,7 @@ import { clamp, Dice, follow, lerp, smooth } from './gorgonKit';
 import { GorgonRig, LOCKS } from './gorgonRig';
 import { SnakeKit } from './gorgonSnake';
 import { laneOf, laneX } from './gorgonLanes';
-import { BARE, GorgonTrack, RAZED, TILE, WHOLE, type TileState } from './gorgonTrack';
+import { BARE, GorgonTrack, PLANKS, RAZED, TILE, WHOLE, type TileState } from './gorgonTrack';
 import { Props, PROPS, Tresses, type Tress } from './gorgonTress';
 import { Rail } from '../rails';
 import { gorgonVoice as voice } from './gorgonVoice';
@@ -54,7 +54,7 @@ const LOOSE_GAP = 11;
 /** How her train moves: keeping its lead, held back by a caught lock, or leaping away. */
 type Haul = 'lead' | 'drag' | 'bolt' | 'stand';
 /** What she is doing with herself. */
-type Mood = 'sit' | 'conduct' | 'yanked' | 'reel' | 'laugh' | 'sulk' | 'rage' | 'unmask' | 'charge' | 'flare' | 'flip' | 'hurl' | 'haul';
+type Mood = 'primp' | 'notice' | 'sit' | 'conduct' | 'yanked' | 'reel' | 'laugh' | 'sulk' | 'rage' | 'unmask' | 'charge' | 'flare' | 'flip' | 'hurl' | 'haul';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _eyes: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
@@ -115,9 +115,9 @@ export class GorgonEncounter implements BossEncounter, Show {
   private mood: Mood = 'sit';
   private moodT = 0;
   private yankLane = 1;
-  /** What her wagon leaves of the line from here on; the deck stands, whatever that is, up to `holdTo`. */
+  /** What her wagon leaves of the line from here on; up to `holdTo` it is `held` instead. */
   leaves: TileState = WHOLE;
-  holdTo = -1;
+  private held: TileState = WHOLE; holdTo = -1;
   /** The tress he is on. */
   private ride: Tress | null = null;
   private rideT = 0;
@@ -134,6 +134,8 @@ export class GorgonEncounter implements BossEncounter, Show {
   private tornAt = new THREE.Vector3();
   private readonly shotAnchor = new THREE.Vector3();
   private close = 0;
+  /** Since the lens was last on her and nothing else (s). */
+  private away = 9;
 
   constructor(private readonly level: Level, parent: THREE.Object3D, _data: CustomLevelData | null) {
     this.root.name = 'Rusty Rails'; parent.add(this.root);
@@ -192,11 +194,16 @@ export class GorgonEncounter implements BossEncounter, Show {
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot {
     this.shotAnchor.set(0, 0, rider.z);
     const last = this.finale.shot(rider, eye, target, aspect); if (last) return { ...last, anchor: this.shotAnchor };
+    if (this.beat === 'intro') {
+      // Her, at her table, in front of the one glass in the world she keeps blacked out.
+      const k = smooth(this.moodT / 1.4), z = -this.wagonS; eye.set(this.origin + lerp(4.6, 3.4, this.mood === 'notice' ? 1 : k), lerp(7.2, 6.6, k), z + lerp(12.6, 10.6, k) * clamp(1.5 / Math.max(.5, aspect), 1, 2)); target.set(this.origin - .5, 8.3, z - 3);
+      return { fov: 44, response: 2.4, anchor: this.shotAnchor };
+    }
     // (tipped so that she is over the balance meter and he is under it, whichever way they are to each other)
     const x = rider.x - this.origin, wide = clamp(1.6 / Math.max(.5, aspect), 1, 1.7), near = smooth(this.close), up = Math.max(0, rider.y);
     eye.set(this.origin + x * lerp(.55, .8, near), lerp(5.3, 3.9, near) + up * lerp(.35, .8, near), rider.z + lerp(9.2, 7.2, near) * wide);
     target.set(this.origin + x * lerp(.4, .35, near), lerp(.3 + up * .3, eye.y - .95, near), rider.z - 14);
-    return { fov: lerp(56, 60, near), response: 7, anchor: this.shotAnchor };
+    return { fov: lerp(56, 60, near), response: Math.min(7, 2.6 + this.away * 3.4), anchor: this.shotAnchor };
   }
 
   // ---------------------------------------------------------- lifecycle --
@@ -215,9 +222,9 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.dice.reset(0x7e57 + stop * 977);
     this.wagonS = this.lead = LEAD; this.wagonV = 0; this.haul = 'lead'; this.wheelTick = 0;
     this.riderX = this.riderY = this.riderS = this.pace = 0; this.riderFresh = true; this.riderDown = false;
-    this.mount = null; this.climbLeft = 0; this.struck = false; this.orders.length = 0; this.close = 0;
+    this.mount = null; this.climbLeft = 0; this.struck = false; this.orders.length = 0; this.close = 0; this.away = 9; this.rig.stick.visible = false;
     this.hitStop = 0; this.shake = 0; this.bankDue = true; this.cut = true; this.warnings.length = 0; this.blowFor = 0; this.thrown = 0;
-    this.leaves = WHOLE; this.holdTo = -1; this.track.plan = tile => tile * TILE < this.holdTo ? WHOLE : this.leaves;
+    this.leaves = WHOLE; this.holdTo = -1; this.held = WHOLE; this.track.plan = tile => tile * TILE < this.holdTo ? this.held : this.leaves;
     this.litFor = 0; this.blow = null; this.ride = null; this.gaze.clear(); this.tresses.clear(); this.props.clear();
     if (this.gateHome) { const { x, y, z } = this.gateHome; this.level.moveFinish(x, y, z); this.gateHome = null; }
     this.finale.clear(); this.bare = stop > 1; this.rig.wear(!this.bare);
@@ -405,7 +412,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   // ------------------------------------------------------------ the step --
 
   update(dt: number): void {
-    this.clock += dt;
+    this.clock += dt; this.away = this.beat === 'intro' ? 0 : this.away + dt;
     this.shake = Math.max(0, this.shake - dt * 1.9);
     if (this.blowFor > 0 && --this.blowFor === 0) this.blow = null;
     for (let i = this.warnings.length - 1; i >= 0; i--) if (!this.warnings[i]()) this.warnings.splice(i, 1);
@@ -460,7 +467,15 @@ export class GorgonEncounter implements BossEncounter, Show {
     const { headAt, hands } = rig;
     headAt.want.x += Math.sin(t * .8) * .25; headAt.want.y += Math.sin(t * 1.7) * .08;
     hands.l.want.y += Math.sin(t * 1.3) * .15; hands.r.want.x += Math.sin(t * 1.9) * .3; hands.r.want.y += Math.cos(t * 1.9) * .2;
-    if (this.mood === 'conduct') {
+    if (this.mood === 'primp') {
+      // Her lips, by feel, as ever.
+      const go = Math.sin(this.moodT * 4.6); headAt.want.set(-.15, 9.1, -2.5); rig.look.want.set(-2.2, 9.6, 16); hands.r.want.set(.92 + go * .26, 7.62 + Math.abs(go) * .05, -.42); rig.grip.r = true; hands.l.want.set(-2.0, 10.3 + Math.sin(this.moodT * 7) * .12, -2.1);
+      brow = .7; gape = .16; smile = .55 + go * .25; tilt = -.13;
+    } else if (this.mood === 'notice') {
+      // Company.
+      const k = smooth(this.moodT / .22); headAt.want.set(.1, 9.1 + k * .35, lerp(-2.5, -1.5, k)); hands.r.want.set(2.9 + Math.sin(this.moodT * 15) * .3, 9.7, -.5); hands.l.want.set(-2.6, 5.6, -.8);
+      brow = 1.1; gape = this.moodT < .5 ? .55 : .28 + .2 * Math.sin(this.moodT * 20); smile = this.moodT < .5 ? 0 : 1; tilt = this.moodT < .5 ? 0 : .13;
+    } else if (this.mood === 'conduct') {
       // She sends a lock with a throw of the arm.
       const k = smooth(this.moodT / .7), side = this.yankLane === 0 ? 'l' : this.yankLane === 2 ? 'r' : this.moodT % 2 < 1 ? 'r' : 'l';
       hands[side].want.set(laneX(this.yankLane) * .7 + (side === 'l' ? -1.4 : 1.4), 7.4 + k * 1.8, lerp(-1, .6, k));
@@ -550,13 +565,26 @@ export class GorgonEncounter implements BossEncounter, Show {
   private nextLock(skip = 0): Lock { const there = this.locks.filter(lock => lock.mode === 'hair'); return there[Math.min(skip, there.length - 1)]; }
 
   private *roundOne(): Script {
-    this.beat = 'intro'; yield* this.wait(1.1);
+    yield* this.overture();
     while (this.health > 9) yield* this.strikes({ tells: [1.25], whips: 0 });
     yield* this.breathe(1.5);
     while (this.health > 8) yield* this.strikes({ tells: [1.05, .95], whips: 1 });
     yield* this.breathe(1.5);
-    while (this.health > 7) yield* this.strikes({ tells: [.95, .8, .8], whips: 2 });
+    while (this.health > 7) yield* this.strikes({ tells: [.95, .86, .84], whips: 2 });
     yield* this.breathe(1.6);
+  }
+
+  /** Curtain up, the once: her at her table, and then him behind her train. It is over as soon as he has had enough of it. */
+  private *overture(): Script {
+    const here = this.riderS, off = (): boolean => Math.abs(this.riderS - here) > 1.2 || Math.abs(this.riderX) > 1.2;
+    if (!this.shown.has('overture')) {
+      this.shown.add('overture'); this.beat = 'intro'; this.setMood('primp'); this.rig.stick.visible = true;
+      yield* this.until(off, 1.7); this.setMood('notice'); this.rig.stick.visible = false; voice.gasp(); this.rig.socket(0, _v); this.scraps.burst(this.origin + 2.6, 8.6, -this.wagonS - .5, { count: 1, speed: 5, size: .5, up: 7, color: 0xf0b64a, to: 0xd01f6d, life: 1.2 });
+      yield* this.until(off, .55); voice.laugh(); yield* this.until(off, .85);
+    }
+    // And off she goes: he had better come too.
+    this.beat = 'off'; this.setMood('sit'); voice.whistle(); this.rig.jolt = .6;
+    yield* this.until(() => this.pace > 4, 4); yield* this.wait(1.1);
   }
 
   private *breathe(seconds: number): Script { this.beat = 'breathe'; yield* this.wait(seconds); }
@@ -591,25 +619,41 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.sparks.burst(x, .3, -s, { count: 12, speed: 9, size: .14, up: 5, color: 0xffe9a0, to: 0xff7a2a, life: .5 });
   }
 
-  /** A lock with its teeth in the line: her head hauled down, her train dragged, and a rail up to her. */
+  /**
+   * A lock with its teeth in the line: her head hauled down, her train dragged, and a rail up to her. The teeth do not
+   * hold a train: they plough on through the sleepers at his side, until he is on it and his weight digs them in.
+   */
   private *caught(lock: Lock, whips: number): Script {
     this.beat = 'caught'; this.yankLane = lock.lane; this.setMood('yanked'); voice.brakes(.7); voice.strain(3);
-    this.haul = 'drag'; let left = whips, next = .32, held = 0;
+    this.haul = 'drag'; let left = whips, next = .32, held = 0, off = 1, plough = 0;
     for (let t = 0; !this.struck; t += 1 / 60) {
       const on = this.mount === lock, gap = this.wagonS - this.riderS;
-      this.dragSpeed = on ? 2.4 : clamp(this.pace * .42, 2.2, 6);
+      // (a hop is still a climb)
+      off = on ? 0 : off + 1 / 60; const want = off < .8 ? 0 : clamp(this.pace * .6, 2.5, 8.5);
+      plough += clamp(want - plough, -.5, .25); lock.headS += plough / 60; this.dragSpeed = Math.max(2.4, plough);
+      if (plough > 1) this.furrow(lock, plough);
       if (on) {
         held += 1 / 60;
         if (left > 0 && held > next && this.climbLeft > 9) { left--; next = held + 1.15; lock.whip(this.wagonS - 2.5, 7.5); voice.squeal(.5); this.rig.headAt.rate.y += 9; }
       }
       // Never a wait: a rider who will not come loses his chance, and the lock comes free.
-      if (!on && (t > 7 || gap < LOOSE_GAP || lock.headS < this.riderS - 40) && (this.riderUp || t > 9)) {
+      if (!on && (t > 7 || gap < LOOSE_GAP) && (this.riderUp || this.riderHeld || gap < LOOSE_GAP - 4)) {
         lock.recoil(); this.haul = 'bolt'; this.setMood('laugh'); voice.laugh(); this.bitten(lock.lane, lock.headS); yield* this.wait(1.1); return;
       }
       yield;
     }
     this.beat = 'torn'; yield* this.wait(.5);
   }
+
+  /** What teeth that will not hold do to a line. */
+  private furrow(lock: Lock, speed: number): void {
+    this.scrape += speed / 60; if (this.scrape < .5) return;
+    this.scrape = 0; const x = this.origin + laneX(lock.lane);
+    this.sparks.burst(x, .3, -lock.headS, { count: 2, speed: 5, size: .1, up: 4, color: 0xffe9a0, to: 0xff7a2a, life: .4 });
+    this.scraps.burst(x, .25, -lock.headS, { count: 2, speed: 4, size: .2, up: 4.5, color: 0x7a5668, to: 0x4a3546, life: .9 });
+    if (this.dice.next() < .3) voice.crumble(.22);
+  }
+  private scrape = 0;
 
   // --------------------------------------------------- round two: the stare --
 
@@ -693,12 +737,11 @@ export class GorgonEncounter implements BossEncounter, Show {
     yield* this.letGo(); this.blow = null;
     this.bitten(lane, lock.headS); voice.brakes(1); voice.gasp(); this.setMood('yanked');
     this.beat = 'stone';
-    let scrape = 0;
-    while (!this.struck) {
+    for (let off = 1; !this.struck;) {
       const on = this.mount === lock;
-      this.dragSpeed = on ? 2.2 : clamp(this.pace * .34, 1.6, 5);
+      off = on ? 0 : off + 1 / 60; this.dragSpeed = off < .8 ? 2.2 : clamp(this.pace * .55, 1.6, 7.5);
       if (on && this.climbLeft < 14) this.leaves = WHOLE;
-      if ((scrape += 1 / 60) > .07) { scrape = 0; this.sparks.burst(this.origin + laneX(lane), .3, -lock.headS, { count: 2, speed: 5, size: .1, up: 4, color: 0xffe9a0, to: 0xff7a2a, life: .4 }); }
+      this.furrow(lock, Math.max(4, this.wagonV));
       if (!on && (lock.gone > lock.reachOut - 6 || this.wagonS - this.riderS < LOOSE_GAP - 2) && !(this.riderUp === false && this.riderHeld === false && lock.gone < 4)) {
         lock.thaw(); this.haul = 'bolt'; this.setMood('laugh'); voice.laugh(); yield* this.wait(1.0); return;
       }
@@ -713,9 +756,9 @@ export class GorgonEncounter implements BossEncounter, Show {
     yield* this.letDown();
     const two = (): boolean => this.tresses.left.length < 3, one = (): boolean => this.tresses.left.length < 2;
     yield* this.until(() => !!this.ride, 4);
-    yield* this.unless(two, this.torment([.9, 'whip', 1.1, 'hurl', 1.0, 'whip', .9, 'hurl', .5, 'hurl', 1.1]));
+    yield* this.unless(two, this.torment([.9, 'whip', 1.1, 'hurl', 1.0, 'whip', 1.05, 'hurl', .6, 'hurl', 1.1]));
     yield* this.parted();
-    yield* this.unless(one, this.torment([.4, 'hurl', .45, 'hurl', .9, 'whip', .7, 'hurl', .3, 'whip', 1.0]));
+    yield* this.unless(one, this.torment([.4, 'hurl', .55, 'hurl', .9, 'whip', 1.05, 'hurl', .4, 'whip', 1.1]));
     yield* this.parted();
     yield* this.lastOfIt();
   }
@@ -730,11 +773,12 @@ export class GorgonEncounter implements BossEncounter, Show {
     voice.strike(); three.forEach((lock, i) => lock.strike(lanes[i], bites[i], fall));
     yield* this.wait(fall);
     three.forEach((lock, i) => { this.bitten(lanes[i], bites[i]); lock.lend(); this.tresses.all[i].lay(lock.index, lanes[i], laneX(lanes[i]), bites[i]); });
-    this.shake = 1; this.haul = 'bolt'; this.lead = 33; this.holdTo = this.wagonS + TILE * 2.2; this.leaves = RAZED; voice.whistle(); voice.collapse(2.4);
+    this.shake = 1; this.haul = 'bolt'; this.lead = 33; this.held = WHOLE; this.holdTo = this.wagonS + TILE * 2.2; this.leaves = RAZED; voice.whistle(); voice.collapse(2.4);
     yield* this.wait(1.1); this.setMood('laugh');
   }
 
-  /** A run of what she does to shake him: pauses (s), and blows. Round again until something gives. */
+  /** A run of what she does to shake him: pauses (s), and blows. Round again until something gives. A hump takes 1.4 s to
+   * come down to him, and nothing is marked until it is under him: he is never asked to be in the air and off it at once. */
   private *torment(moves: readonly (number | 'whip' | 'hurl')[]): Script {
     for (let i = 0; ; i = (i + 1) % moves.length) {
       const move = moves[i];
@@ -756,7 +800,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   private *hurl(): Script {
     const x = this.riderX, tress = this.ride ?? this.tresses.nearest(this.riderX, this.riderS), kind = this.thrown++ % PROPS;
     this.beat = 'hurl'; this.armUp = x > 1 ? 'l' : x < -1 ? 'r' : this.thrown % 2 ? 'r' : 'l'; this.setMood('hurl'); this.moodT = 0;
-    const span = 1.02, draw = .4, all = span + draw, at = (): number => tress ? tress.xAt(this.riderS) : x;
+    const span = 1.15, draw = .4, all = span + draw, at = (): number => tress ? tress.xAt(this.riderS) : x;
     let t = 0; const warn = (): void => { t += 1 / 60; tress?.threaten(t / all); this.marks.setAt(this.thrown % 4, at(), Math.max(.1, tress ? tress.over(this.riderS + 6, _w).y - .12 : .3), this.riderS - 2.5, this.riderS + 24, t / all); };
     while (t < draw) { warn(); yield; }
     voice.hurl();
@@ -771,9 +815,10 @@ export class GorgonEncounter implements BossEncounter, Show {
   private readonly warnings: (() => boolean)[] = [];
   private blowFor = 0;
 
-  /** One of them has gone: a breath, a stretch of deck she was in too much pain to break, and the rest close up. */
+  /** One of them has gone: a breath, a stretch of deck she was in too much pain to break, and the rest close up. (No rail
+   * on it: there is one between the two that are left, and it goes nowhere.) */
   private *parted(): Script {
-    this.beat = 'parted'; this.holdTo = this.wagonS + TILE * 3.4; this.tresses.gather();
+    this.beat = 'parted'; this.held = PLANKS; this.holdTo = this.wagonS + TILE * 3.4; this.tresses.gather();
     yield* this.wait(1.7);
     yield* this.until(() => { const left = this.tresses.left; return left.length < 2 || Math.abs(left[0].xAt(this.riderS) - left[1].xAt(this.riderS)) < 3.6; }, 4);
     yield* this.until(() => !!this.ride, 3);

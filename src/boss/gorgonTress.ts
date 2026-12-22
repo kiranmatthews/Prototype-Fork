@@ -18,7 +18,7 @@ const TAIL = 14;
 const NODES = 46, HANG = 13;
 const RADIUS = .5;
 /** Metres of grinding one lasts. */
-export const TRESS_LIFE = 112;
+export const TRESS_LIFE = 96;
 const PIER = 24, ON_PIER = -.42, SAG = 1.0;
 
 export type TressState = 'off' | 'lies' | 'dying';
@@ -57,7 +57,7 @@ export class Tress {
     this.snake = new Snake(kit, { name: `Tress ${n}`, radius: RADIUS, nodes: NODES, rings: 100, root: .84, neck: .9, head: 1.02 });
     this.snake.shown = false; parent.add(this.snake.group);
     this.rail = new Rail(Array.from({ length: TAIL + 1 }, (_, i) => new THREE.Vector3(0, -900, -i)), false);
-    this.rail.grindable = false; this.rail.object.name = `Tress ${n} back`; this.rail.slopeGravity = .35; this.rail.drive = 12; this.rail.drivePull = 9; this.rail.wobble = .6;
+    this.rail.grindable = false; this.rail.object.name = `Tress ${n} back`; this.rail.slopeGravity = .35; this.rail.drive = 13; this.rail.drivePull = 9; this.rail.settle = 1.6; this.rail.magnet = .5; this.rail.wobble = .6;
   }
 
   get alive(): boolean { return this.state === 'lies'; }

@@ -10,15 +10,15 @@ assert.deepEqual(islands.map(i=>[i.name,i.levelKeys.length]),[['Motu Motu',6],['
 const expected=[
  ['treehouse-trail','Treehouse Trail'],['beachfront','Banana Bay'],['rumblewater-run','Ripcord River'],['jungle','Jungle Ruins'],['coastal-street-run','Beach Street'],['jungle-cup','Motu Beach Invitational'],
  ['custard-creek','Sunset Safari'],['tribal-run','Tribal Run'],['waterfall-climb','Waterfall Climb'],['test','Uga Ambush'],['drowned-crown','The Merchant Wreck'],['caldera-vert','High Chief Uga Ha ku'],
- ['waterpark','Deadwater Park'],['codex-lab','Haunted Hassle'],['hollowwake-descent','Tunnelbore Tracks'],['slipstream-descent','Slipstream'],['waterpark-cup','Deadwater Cup'],
+ ['waterpark','Deadwater Park'],['codex-lab','Haunted Hassle'],['rusty-rails','Rusty Rails'],['hollowwake-descent','Tunnelbore Tracks'],['slipstream-descent','Slipstream'],['waterpark-cup','Deadwater Cup'],
  ['carlisle-coast','Carlisle Coast'],['rooftop-relay','Hogsworth Harbour'],['cinder-sanctum','Cinder Sanctum'],['powderkeg-peak','Powderkeg Peak'],['bryce-canyon','Dusty Road'],['jungle-minefield','Nightmare Grove'],['nightworks-after-hours','Guptus Eruptus'],['dark','Torchlight Trouble'],
  ['sky','Sky Bridge'],['jungle-gate-run','The Ancient Gates'],['rolling-bones','Rolling Bones'],['skystream','The Skystream'],
 ];
 assert.deepEqual(levels.filter(d=>!d.placeholder).map(d=>[d.levelId,d.name]),expected);
-assert.equal(levels.length,37);assert.equal(levels.filter(d=>d.placeholder).length,8);
+assert.equal(levels.length,37);assert.equal(levels.filter(d=>d.placeholder).length,7);
 assert.equal(new Set(levels.map(d=>d.levelId)).size,37);assert.equal(new Set(levels.map(d=>d.progressKey)).size,37);
 assert.deepEqual(c.validateCampaignMapGraph(),[]);assert.equal(c.CAMPAIGN_MAP_EDGES.length,36);
-assert.deepEqual(bosses.map(d=>d.progressKey),['jungle-cup','crab-chief','waterpark-cup','quagmire-boss']);
+assert.deepEqual(bosses.map(d=>d.progressKey),['jungle-cup','crab-chief','ghost-train','waterpark-cup','quagmire-boss']);
 // IDs in old point arrays are reserved even when the course is no longer assigned.
 for(const [key,index] of [['jungle',0],['test-course',1],['sky-bridge',2],['island-hopper',7],['codex-switchback',9],['treehouse-trail',12],['crab-chief',23],['ghost-train',24],['rumblewater-run',27]])assert.equal(c.campaignMapPointIndex(key),index);
 // Untouched older editor captures adopt new positions; authored custom points survive.
@@ -126,11 +126,12 @@ for(const def of levels.filter(d=>d.placeholder)){
 assert.equal(fresh.levelPlayable('bryce-canyon'),false,'unfinished Maynard finale allowed next island');
 fresh.commitClear('test',{crystal:true,boxGem:true,comboGem:false});fresh.commitTimeTrial('test',{time:53,medal:'silver'});
 fresh.active.levels['sky-bridge']={cleared:true,crystal:true,boxGem:true,comboGem:true,timeRelic:true,trialTimes:[42]};
-// Rewards banked before Ghost Train and Mayfield Mall were deleted stay in the save.
+// Rewards banked before Ghost Train and Mayfield Mall were deleted stay in the save. A boss now fills the first of
+// those slots: a clear of the course that was there is not a win over her, and a boss has no crystal.
 for(const key of ['ghost-train','maynard-course-4'])fresh.active.levels[key]={cleared:true,crystal:true,boxGem:true,comboGem:false,timeRelic:true,timeMedal:'gold',bestTime:90,trialTimes:[90]};
 fresh.saveActive();const reload=new CampaignStore();reload.load(1);
 assert.equal(reload.levelProgress('test').crystal,true);assert.equal(reload.levelProgress('test').timeMedal,'silver');
-for(const key of ['ghost-train','maynard-course-4'])assert.deepEqual(reload.active.levels[key],{cleared:true,crystal:true,boxGem:true,comboGem:false,timeRelic:true,timeMedal:'gold',bestTime:90,trialTimes:[90]},`deleted ${key} lost its banked rewards`);
+for(const [key,kept] of [['ghost-train',false],['maynard-course-4',true]])assert.deepEqual(reload.active.levels[key],{cleared:kept,crystal:kept,boxGem:true,comboGem:false,timeRelic:true,timeMedal:'gold',bestTime:90,trialTimes:[90]},`deleted ${key} lost its banked rewards`);
 assert.equal(reload.levelPlayable('test'),true);assert.equal(reload.levelPlayable('carlisle-coast'),false,'new Carlisle inherited Uga Ambush save');
 // Activating former Tribal Run and Waterfall Climb placeholders must preserve old Uga clears.
 const savedSlots=memory.get('solProtoCampaignSavesV1'),beforeNewCourses=JSON.parse(savedSlots);
@@ -142,7 +143,7 @@ assert.equal(oldUgaSave.levelProgress('tribal-run').cleared,false,'migration inv
 assert.equal(oldUgaSave.levelProgress('waterfall-climb').cleared,false,'migration invented a Waterfall Climb clear');
 assert.equal(oldUgaSave.levelProgress('test').timeMedal,'silver');memory.set('solProtoCampaignSavesV1',savedSlots);
 assert.deepEqual(reload.active.levels['sky-bridge'],{cleared:true,crystal:false,boxGem:true,comboGem:true,timeRelic:true,timeMedal:'gold',bestTime:42,trialTimes:[42]},'Secret Island migration should retain gems and medals');
-assert.equal(reload.totals().maxLevels,29);assert.equal(reload.runModesUnlocked('bryce-canyon'),false);
+assert.equal(reload.totals().maxLevels,30);assert.equal(reload.runModesUnlocked('bryce-canyon'),false);
 assert.deepEqual(reload.levelProgress('sky'),reload.active.levels['sky-bridge'],'reassigned Sky Bridge lost its older rewards');
 assert.equal(reload.levelPlayable('sky'),false,'old completion bypassed the secret-island boss gate');
 for(const [key,id,requirement] of [['secret-1','sky','medals-5'],['secret-3','jungle-gate-run','medals-10'],['secret-4','rolling-bones','gems-15'],['secret-5','skystream','medals-20']]){
@@ -219,13 +220,30 @@ const older=new CampaignStore();older.startEphemeral();older.active.levels['holl
 assert.equal(older.levelPlayable('hollowwake-descent'),true);assert.equal(older.active.levels['crab-chief'].cleared,false);
 // Deleted courses keep their slots as COMING SOON placeholders: a cleared save may
 // still reach the pad, but nothing can start it, and the route continues past it.
-older.active.levels['ghost-train'].cleared=true;
-assert.equal(older.levelUnlocked('ghost-train'),true);assert.equal(older.levelPlayable('ghost-train'),false);
-assert.equal(older.levelStatus('ghost-train'),'Coming soon');
-for(const [key,id,next,previous] of [['ghost-train','ghost-train','hollowwake-descent','codex-switchback'],['maynard-course-4','mayfield-mall','maynard-course-5','rooftop-relay']]){
+older.active.levels['maynard-course-4'].cleared=true;
+assert.equal(older.levelUnlocked('maynard-course-4'),true);assert.equal(older.levelPlayable('maynard-course-4'),false);
+assert.equal(older.levelStatus('maynard-course-4'),'Coming soon');
+for(const [key,id,next,previous] of [['maynard-course-4','mayfield-mall','maynard-course-5','rooftop-relay']]){
  const slot=byKey(key);assert.equal(slot.levelId,id);assert.equal(slot.placeholder,true);assert.equal(!!slot.inactive,false);
  assert.equal(slot.bonus,undefined);assert.equal(c.levelAllowsBonus(id),false);assert.equal(c.levelAllowsCrystal(id),false);
  assert.deepEqual(byKey(next).unlockAfter,[previous],`${next} still waits for the deleted ${slot.name}`);
+}
+// Rusty Rails fills the slot Ghost Train left: a boss under an id of its own, met between Haunted Hassle and Tunnelbore Tracks.
+{
+ const slot=byKey('ghost-train');assert.equal(slot.levelId,'rusty-rails');assert.equal(slot.boss,true);assert.equal(!!slot.placeholder,false);
+ assert.equal(c.campaignLevelById('ghost-train'),null,'a saved Ghost Train could open in its place');assert.equal(c.campaignLevelById('rusty-rails'),slot);
+ assert.equal(c.campaignHasCourseRewards(slot),false);assert.equal(c.campaignHasTimeTrial(slot),false);assert.equal(c.levelAllowsBonus('rusty-rails'),false);assert.equal(c.levelAllowsCrystal('rusty-rails'),false);
+ assert.deepEqual(slot.unlockAfter,['codex-switchback']);assert.deepEqual(byKey('hollowwake-descent').unlockAfter,['ghost-train']);
+ const chase=new CampaignStore();chase.startEphemeral();for(const key of ['crab-chief','waterpark'])chase.active.levels[key].cleared=true;
+ assert.equal(chase.levelPlayable('rusty-rails'),false);chase.commitClear('codex-lab',{crystal:false,boxGem:false,comboGem:false});
+ assert.equal(chase.levelPlayable('rusty-rails'),true);assert.equal(chase.levelPlayable('hollowwake-descent'),false);
+ chase.commitClear('rusty-rails',{crystal:false,boxGem:false,comboGem:false});assert.equal(chase.levelPlayable('hollowwake-descent'),true);
+ // Beaten, it stays beaten; a clear of the course that had the slot before is not a win, nor the save's last finish.
+ const won=new CampaignStore();won.newGame(2);won.commitClear('rusty-rails',{crystal:false,boxGem:false,comboGem:false});won.saveActive();
+ const again=new CampaignStore();again.load(2);assert.equal(again.levelProgress('rusty-rails').cleared,true);assert.equal(again.active.lastFinishedLevel,'ghost-train');
+ const slots=JSON.parse(memory.get('solProtoCampaignSavesV1')),stock=JSON.stringify(slots);delete slots[1].levels['ghost-train'].beaten;slots[1].levels['ghost-train'].bestTime=90;memory.set('solProtoCampaignSavesV1',JSON.stringify(slots));
+ const course=new CampaignStore();course.load(2);assert.equal(course.levelProgress('rusty-rails').cleared,false);assert.equal(course.active.lastFinishedLevel,undefined);assert.notEqual(c.campaignSavePreviewLevel(course.active).levelId,'rusty-rails');
+ memory.set('solProtoCampaignSavesV1',stock);
 }
 // Inspection unlocks are in-memory access, not synthetic completed rewards.
 const inspection=new CampaignStore();inspection.startEphemeral({unlockAll:true});

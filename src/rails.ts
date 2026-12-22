@@ -65,6 +65,11 @@ export class Rail {
    * how hard it draws (m/s²). */
   drive = 0;
   drivePull = 8;
+  /** How hard it lets a faster grind fall back to that pace (m/s²); 0 leaves it alone. Along a line that never ends,
+   * what each hop adds would otherwise add up. */
+  settle = 0;
+  /** Caught from this much further off than an ordinary rail (m), and before one that is nearer by less than that. */
+  magnet = 0;
   /** How restless the balance needle is on this rail. 1 is every ordinary bar; something broader underfoot is steadier. */
   wobble = 1;
   /** Sunk in the deck it runs along, as a tramline is: rolled across, and landed on, like the deck itself. */
@@ -337,8 +342,8 @@ export function nearestRail(
     if (!rail.grindable) continue; // a snapped rope is not a rail right now
     // Strict rejection retains the first rail at equal distance. An invalid
     // bound falls through to the existing exact query rather than hiding it.
-    if (best && rail.distanceLowerBound(pos) > distance) continue;
-    const candidate = rail.closestDistance(pos);
+    if (best && rail.distanceLowerBound(pos) - rail.magnet > distance) continue;
+    const candidate = rail.closestDistance(pos) - rail.magnet;
     if (best && candidate >= distance) continue;
     if (accept) {
       const sample = rail.closest(pos);

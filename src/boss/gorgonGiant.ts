@@ -129,7 +129,7 @@ export class Tail {
     for (let i = 0; i < NODES; i++) { this.target(i, giant, clock, _a); this.snake.nodes[i].set(origin + _a.x, _a.y, -giant.at.z - _a.z); }
     this.snake.snap();
   }
-  hide(): void { this.pose = 'gone'; this.snake.shown = false; this.rail.grindable = false; this.whips.length = 0; }
+  hide(): void { this.pose = 'gone'; this.snake.shown = this.snake.group.visible = false; this.rail.grindable = false; this.whips.length = 0; }
 
   /** The bridge's line at q (0..1) of its length: x about the line, y. Straight, where a hump comes to him; out to one
    * side and the other, up and down; straight again; and a lip. */
