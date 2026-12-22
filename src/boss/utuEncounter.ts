@@ -10,8 +10,11 @@ import { UtuEffects } from './utuEffects';
 import { BRUTE, LASH, TORCH, UtuKoala } from './utuKoala';
 import { BALL_R, TYRE_R, UtuBall, UtuBottle, UtuProp, UtuSign, UtuTyre } from './utuProps';
 import type { Chapter } from './utuLight';
+import { GangPlate, type GangHurt, type Hurt } from './utuPortrait';
 import { UtuRoad } from './utuRoad';
 import { KoalaSkin } from './utuSkins';
+import { UtuTow } from './utuTow';
+import { gangVoice as voice, type Throat } from './utuVoice';
 
 const S = UTU_SLAB;
 const MAX_HEALTH = 9;
@@ -67,6 +70,7 @@ export class UtuEncounter implements BossEncounter {
   private readonly ball = new UtuBall();
   private readonly lump = new UtuLump();
   private readonly sign = new UtuSign();
+  private readonly tow = new UtuTow();
   private readonly props: readonly UtuProp[] = [this.tyre, this.bottle, this.ball, this.lump, this.sign, this.sign.plate];
   private readonly skins: KoalaSkin[];
   private readonly checkpoints: Checkpoint[];
@@ -98,6 +102,16 @@ export class UtuEncounter implements BossEncounter {
   private flailing: 'off' | 'held' | 'tell' | 'mow' | 'aim' | 'slam' | 'stuck' | 'back' | 'wedged' = 'off';
   /** The big one's head lies over the slab's end. */
   private bared = false; private stomped = false;
+  /** What each of them has taken (the plate's faces, and their own). */
+  private readonly hurt: GangHurt = { l: 0, r: 0, b: 0 };
+  readonly plate = new GangPlate(this.hurt);
+  /** They have not got here yet: no meter for a fight that has not begun. */
+  arriving = false;
+  private arrived = false;
+  /** How much of the chain's ends the two of them have in their fists (0: it lies where they left it). */
+  private grip = 1;
+  /** The Hog's throttle, 0..1, dying away; and the beep of it backing up. */
+  private rev = 0; private beep = 0;
   /** Who holds the chain. */
   private hold: 'sides' | 'floor' | 'flail' | 'haul' | 'whirl' = 'sides';
   /** The hammer throw: his turn about the rider, its rate, its radius, and how many spins have gone into it. */
@@ -124,7 +138,7 @@ export class UtuEncounter implements BossEncounter {
     this.world.name = 'Utu Boys';
     const steel = new THREE.MeshStandardMaterial({ color: '#b9bec6', metalness: .55, roughness: .38 });
     this.chainView = new UtuChainView(this.chain, steel);
-    this.world.add(this.road.group, this.chainView.group, this.fx.group, ...this.props.map(prop => prop.root));
+    this.world.add(this.road.group, this.chainView.group, this.tow.links, this.fx.group, ...this.props.map(prop => prop.root));
     for (const k of this.koalas) this.world.add(k.root);
     for (const b of this.bikes) this.world.add(b.root);
     this.skins = this.koalas.map(k => new KoalaSkin(k));
@@ -140,6 +154,7 @@ export class UtuEncounter implements BossEncounter {
       hide();
       void art.ready.then(hide, hide);
     }
+    if (typeof document !== 'undefined') void sfx.prepare(voice.loops);
     this.reset(true);
   }
 
@@ -158,6 +173,7 @@ export class UtuEncounter implements BossEncounter {
   present(alpha: number): void {
     this.road.present(alpha);
     this.chainView.present(alpha);
+    this.tow.present(alpha);
     this.fx.present(alpha);
     for (const prop of this.props) prop.present(alpha);
     for (const k of this.koalas) k.present(alpha);
@@ -211,6 +227,8 @@ export class UtuEncounter implements BossEncounter {
     this.frame();
     Object.assign(this.rope, { phi: 0, rate: 0, passes: 0 });
     this.hitStop = 0; this.slow = 1; this.shake = 0; this.singe = 0; this.doom = false;
+    const beaten: Hurt = this.round > 2 ? 3 : this.round > 1 ? 1 : 0; Object.assign(this.hurt, { l: beaten, r: beaten, b: this.finale ? 2 : 0 }); this.bruise();
+    this.arriving = false; this.grip = 1; this.rev = this.beep = 0; this.tow.on = this.round < 3;
     this.speed = this.speedWant = 22; this.road.enter(this.finale ? 4 : this.round as Chapter, true);
     this.riderFresh = true; this.bankDue = true; this.cut = true;
     for (const a of this.sides) { a.settle(); if (this.round > 2) { a.play('gone'); a.show(false); } }
@@ -218,12 +236,15 @@ export class UtuEncounter implements BossEncounter {
     this.hold = this.round > 2 ? 'floor' : 'sides';
     if (this.finale) this.behind(-18.5);
     else if (this.round > 2) this.brute.jump(-OFF - 6, -13);
-    this.script = this.fight(opening);
+    // (they ride in once: after that, they are here)
+    const enter = opening && !this.arrived;
+    if (enter) this.waiting();
+    this.script = this.fight(enter);
     this.poseAll(0);
     for (const b of this.bikes) b.snap();
     this.poseAll(0);
     for (const k of this.koalas) k.snap();
-    this.holdChain();
+    this.holdChain(); this.holdTow(); this.tow.keep();
     this.chain.settle();
   }
 
@@ -232,6 +253,7 @@ export class UtuEncounter implements BossEncounter {
     for (const k of this.koalas) k.dispose();
     for (const b of this.bikes) b.dispose();
     for (const s of this.skins) s.dispose();
+    this.tow.dispose(); this.quiet();
     this.world.removeFromParent();
   }
 
@@ -284,8 +306,9 @@ export class UtuEncounter implements BossEncounter {
     if (this.riderDead) return;
     this.riderDead = true;
     if (this.defeated) return;
-    for (const a of this.sides) if (a.act !== 'fly' && a.act !== 'gone') a.play('laugh');
-    this.brute.play('laugh');
+    let last: Throat = 'brute';
+    for (const a of this.sides) if (a.act !== 'fly' && a.act !== 'gone') { a.play('laugh'); last = this.name(a); }
+    this.brute.play('laugh'); voice.laugh(this.fx.random() < .5 ? 'brute' : last);
   }
 
   /** Cold waves against the rider: a spin sends one back the way it came; one that reaches him knocks him down. */
@@ -296,18 +319,17 @@ export class UtuEncounter implements BossEncounter {
       const d = wave.x - p.x, coming = d * wave.dir < .7;
       if (!coming) continue;
       if (rider.spinning && Math.abs(d) < RETURN_REACH && p.y < wave.height + .3) {
-        this.chain.turn(wave, 17 + 2 * wave.returns);
+        voice.parry(wave.returns); this.chain.turn(wave, 17 + 2 * wave.returns);
         this.hitStop = Math.max(this.hitStop, .07); this.shake = Math.max(this.shake, .32);
         this.fx.burst('cold', wave.x, p.y + 1.3, .3, 26, 13, { size: .13, up: 2, vx: wave.dir * 7 });
         this.fx.ring('#8ff4ff', wave.x, p.y + 1.3, .4, 3.4, .3);
-        sfx.play('fruitSpun', 1, .8, 0);
         continue;
       }
       if (!wave.met && Math.abs(d) < .5 && p.y < wave.height * .72) {
         wave.met = true;
         if (!rider.guarded && rider.tumble(-wave.dir * 9)) {
           this.shake = Math.max(this.shake, .3);
-          this.fx.burst('cold', p.x, p.y + 1, .3, 12, 8);
+          this.fx.burst('cold', p.x, p.y + 1, .3, 12, 8); voice.clank(.8);
         }
       }
     }
@@ -324,10 +346,10 @@ export class UtuEncounter implements BossEncounter {
       this.hitStop = Math.max(this.hitStop, .07); this.shake = Math.max(this.shake, .3);
       this.fx.burst('cold', t.at.x, .8, .3, 26, 12, { size: .13, up: 3, vx: back * 6 });
       this.fx.ring('#8ff4ff', t.at.x, .8, .4, 2.8, .28);
-      sfx.play('fruitSpun', 1, .8, 0);
+      voice.parry(0); voice.bounce(.5);
     } else if (Math.abs(d) < .95 && p.y < 1.25 && !rider.guarded && rider.tumble(-Math.sign(t.v.x) * 9)) {
       this.shake = Math.max(this.shake, .35);
-      this.fx.burst('dirt', p.x, .5, .3, 12, 7);
+      this.fx.burst('dirt', p.x, .5, .3, 12, 7); voice.bounce(1);
     }
   }
 
@@ -341,13 +363,13 @@ export class UtuEncounter implements BossEncounter {
       b.state = 'drawn'; b.t = 0;
       c.bow.x = p.x; c.bow.y = p.y; c.bow.z = 0; c.bow.k = .35;
       for (const a of this.sides) { a.play('yank'); a.shove.vx -= a.s * 7; }
-      sfx.play('boulderCameraHit2', .35, 1.8, 0);
+      voice.drawn();
     } else if (b.state === 'drawn') {
       b.t += dt;
       c.bow.x = p.x; c.bow.y = Math.max(LINK_HALF, p.y - LINK_HALF * .5); c.bow.k = Math.min(1, c.bow.k + dt / .05);
       if (rider.supported && b.t > .04) {
         b.state = 'loosed';
-        rider.launch(b.power);
+        rider.launch(b.power); voice.loose(b.power > 30);
         this.fx.ring('#8ff4ff', p.x, .3, .3, 4.2, .4, true);
         this.fx.ring('#c8fbff', p.x, 1, .5, 3.2, .3);
         this.fx.burst('cold', p.x, .3, .2, 30, 13, { size: .14, up: 8 });
@@ -362,7 +384,7 @@ export class UtuEncounter implements BossEncounter {
     if (this.bottle.shown && !this.burst && rider.spinning && p.y < 1 && Math.abs(this.bottle.at.x - p.x) < 1.75) {
       this.burst = true; this.bottle.away();
       this.fx.burst('cold', this.bottle.at.x, 1.1, 0, 44, 16, { size: .15, up: 5 }); this.fx.puff('frost', this.bottle.at.x, 1, 0, 12, { size: 1.1, speed: 7, life: .8 });
-      this.fx.ring('#c8fbff', this.bottle.at.x, 1.1, .6, 5, .4);
+      this.fx.ring('#c8fbff', this.bottle.at.x, 1.1, .6, 5, .4); voice.nitro();
     }
     if (rider.guarded || Math.abs(d) > HULL + .3) { this.scrape = 0; return; }
     const over = p.y + rider.height - BELLY;
@@ -380,7 +402,7 @@ export class UtuEncounter implements BossEncounter {
       if (b.cold > .55 && rider.spinning && Math.abs(b.at.x - p.x) < 2.3 && p.y < 2) {
         this.flailing = 'back'; this.hitStop = Math.max(this.hitStop, .1); this.shake = Math.max(this.shake, .5);
         this.fx.burst('cold', b.at.x, 1, .5, 40, 14, { size: .14, up: 5, vx: 5 }); this.fx.burst('dirt', b.at.x, .2, .5, 16, 8, { up: 7 }); this.fx.ring('#8ff4ff', b.at.x, 1, .8, 4, .32);
-        sfx.play('fruitSpun', 1, .7, 0);
+        voice.parry(1); voice.clank(.6);
       }
       return;
     }
@@ -388,7 +410,7 @@ export class UtuEncounter implements BossEncounter {
     const x = clamp(b.at.x, p.x - .34, p.x + .34), y = clamp(b.at.y, p.y + .12, p.y + rider.height - .1);
     if (Math.hypot(x - b.at.x, y - b.at.y) > BALL_HITS) return;
     this.shake = Math.max(this.shake, .7);
-    this.fx.burst('hot', p.x, p.y + 1, .3, 30, 12);
+    this.fx.burst('hot', p.x, p.y + 1, .3, 30, 12); voice.hit(1.1);
     rider.kill(state === 'slam' ? 'crush' : 'flick', _v.copy(b.at));
   }
 
@@ -401,7 +423,7 @@ export class UtuEncounter implements BossEncounter {
     rider.stomped();
     this.hitStop = .14; this.shake = 1;
     this.fx.burst('cold', head.x - .4, LUMP, .5, 46, 15, { size: .16, up: 6 }); this.fx.ring('#c8fbff', head.x - .4, LUMP, 1.4, 5.5, .4); this.fx.ring('#ffffff', head.x - .4, LUMP, 1.4, 3, .25);
-    sfx.play('boulderCameraHit2', 1, 1.1, 0);
+    voice.bonk();
   }
 
   /** The hammer throw: every spin puts more into it. */
@@ -414,7 +436,7 @@ export class UtuEncounter implements BossEncounter {
       this.shake = Math.max(this.shake, .2 + w.spins * .06);
       this.fx.ring('#8ff4ff', p.x, p.y + 1.2, .3, 2.5 + w.spins * .5, .35, true);
       this.fx.burst('cold', p.x, p.y + 1.2, 0, 12 + w.spins * 4, 10 + w.spins * 2, { up: 1 });
-      sfx.play('fruitSpun', 1, .7 + w.spins * .09, 0);
+      voice.parry(w.spins - 1);
     }
     w.spun = rider.spinning;
   }
@@ -432,7 +454,7 @@ export class UtuEncounter implements BossEncounter {
       if (this.fx.random() < .4) this.fx.puff('smoke', p.x, hit.y, .4, 1, { size: .3, speed: .6, life: .5 });
       return;
     }
-    this.fx.burst('hot', p.x, hit.y, .3, 22, 9);
+    this.fx.burst('hot', p.x, hit.y, .3, 22, 9); voice.crack(hit.y > p.y + 1);
     this.shake = Math.max(this.shake, .45);
     rider.kill('contact', _v.set(hit.x, hit.y, 0));
   }
@@ -447,7 +469,7 @@ export class UtuEncounter implements BossEncounter {
     this.fx.wind = this.speed; this.fx.earth.copy(this.road.dust);
     for (const a of this.sides) a.step(dt);
     this.brute.step(dt);
-    this.stepTyre(dt);
+    this.stepTyre(dt); this.tow.keep();
     for (const prop of this.props) if (prop !== this.tyre) prop.update(0);
     _v.copy(this.ball.at); const hogX = this.brute.hog.at.x;
     if (this.script?.next().done) this.script = null;
@@ -455,13 +477,13 @@ export class UtuEncounter implements BossEncounter {
     this.poseAll(dt);
     this.hogV = (this.brute.hog.at.x - hogX) / dt; this.ballV.copy(this.ball.at).sub(_v).divideScalar(dt);
     this.lump.at.copy(this.brute.koala.crown);
-    this.holdChain();
+    this.holdChain(); this.holdTow();
     this.chain.step(dt);
     for (let i = this.chain.waves.length - 1; i >= 0; i--) {
       const w = this.chain.waves[i];
       if (w.kind !== 'cold' && w.dir * w.x > RUN_HALF + w.width) this.chain.waves.splice(i, 1);
     }
-    this.dressing(dt);
+    this.dressing(dt); this.engines(dt);
     this.fx.update(dt);
     for (const cp of this.checkpoints) { if (cp.art) cp.art.root.visible = false; if (!cp.box.isEmpty()) cp.box.makeEmpty(); }
   }
@@ -474,6 +496,7 @@ export class UtuEncounter implements BossEncounter {
       case 'sides': for (const a of this.sides) {
         if (a.act === 'fly' || a.act === 'gone') c.fist[a.end].lerp(_v.set(a.s * 13.6, a.s < 0 ? .3 : S.road + .3, .5), .12); // (its end lies where it fell)
         else c.fist[a.end].copy(a.koala.fist[a.near]);
+        if (this.grip < 1) c.fist[a.end].lerpVectors(_v.set(a.s < 0 ? -12.9 : 13.1, a.s < 0 ? .25 : -.3, .5), c.fist[a.end], ease(this.grip));
       } break;
       case 'floor': l.set(-12.9, .25, .5); r.set(13.6, S.road + .3, .5); break;
       case 'flail': {
@@ -488,13 +511,40 @@ export class UtuEncounter implements BossEncounter {
     }
   }
 
+  /** The tow: from whoever is out in front to the slab. */
+  private holdTow(): void {
+    const t = this.tow; t.to.set(S.half + .3, -.62, 0);
+    if (this.brute.mode === 'tail') this.brute.hog.point([-5.9, 2.5, 0], t.from); else this.torch.bike.point([-2.9, .62, 0], t.from);
+  }
+
+  /** The engines, and four tonnes of concrete on the road under them. */
+  private engines(dt: number): void {
+    const v = clamp(this.speed / 22, 0, 1.4), slow = this.slow, h = this.brute.hog, T = this.time;
+    this.rev = Math.max(0, this.rev - dt * 1.9);
+    for (const a of this.sides) {
+      const on = a.act !== 'gone' && a.act !== 'fly', far = Math.abs(a.entry.x), busy = a.act === 'cock' || a.act === 'heave' || a.act === 'hurl' || far > 3 ? .16 : 0;
+      sfx.setLoop(`utu-twin-${a.end}`, 'utuTwin', on, .13 / (1 + far / 14), (a.s < 0 ? .84 : .74) * (.8 + .22 * v + busy + .02 * Math.sin(T * 2 + a.s)) * slow);
+    }
+    const near = Math.hypot(h.at.x, h.at.z), rolling = h.root.visible && this.brute.mode !== 'ski' && this.brute.mode !== 'gone';
+    sfx.setLoop('utu-hog', 'utuEight', rolling, Math.min(.4, .06 + .32 / (1 + near * near / 150)) * (1 + .7 * this.rev), (.7 + .2 * v + .65 * this.rev + Math.abs(this.hogV) * .012) * slow);
+    sfx.setLoop('utu-slab', 'utuDrag', this.speed > .4, .04 + .11 * v, (.62 + .3 * v) * slow);
+    sfx.setLoop('utu-ski', 'utuDrag', this.brute.mode === 'ski', .16, 1.35 * slow);
+  }
+  private quiet(): void { for (const id of ['utu-twin-l', 'utu-twin-r', 'utu-hog', 'utu-slab', 'utu-ski']) sfx.setLoop(id, 'utuTwin', false, 0); }
+
+  private name(a: Actor): Throat { return a.end === 'l' ? 'lash' : 'torch'; }
+  /** Their faces as the plate has them. */
+  private bruise(): void { this.lash.koala.face.bruise = this.hurt.l / 3; this.torch.koala.face.bruise = this.hurt.r / 3; this.brute.koala.face.bruise = this.hurt.b / 3; }
+  /** The big one is hit: how badly he is hurt now. */
+  private wound(to: Hurt): void { this.hurt.b = to; this.bruise(); this.brute.koala.face.glow = .85; voice.hit(1.15); voice.yelp('brute'); }
+
   // ---- choreography ----------------------------------------------------------------------------------------------
 
   private actor(end: ChainEnd): Actor { return end === 'l' ? this.lash : this.torch; }
 
   private *wait(seconds: number): Script { for (let t = 0; t < seconds; t += this.dt) yield; }
-  /** Something eased from 0 to 1 over a while. */
-  private *over(seconds: number, f: (k: number) => void): Script { for (let t = 0; t < seconds; t += this.dt) { f(ease(t / seconds)); yield; } f(1); }
+  /** Something eased from 0 to 1 over a while (`even`: at an even pace). */
+  private *over(seconds: number, f: (k: number) => void, even?: (k: number) => void): Script { for (let t = 0; t < seconds; t += this.dt) { f(ease(t / seconds)); even?.(t / seconds); yield; } f(1); even?.(1); }
 
   /** Both at once, until both are done. */
   private *both<A, B>(a: Script<A>, b: Script<B>): Script<[A, B]> {
@@ -507,9 +557,9 @@ export class UtuEncounter implements BossEncounter {
     }
   }
 
-  private *fight(opening: boolean): Script {
+  private *fight(enter: boolean): Script {
     this.beat = 'ready';
-    yield* this.wait(opening ? 1.4 : 1);
+    if (enter) yield* this.arrival(); else yield* this.wait(1);
     if (this.round === 1) { yield* this.roundOne(); yield* this.crossing(2); }
     if (this.round === 2) { yield* this.roundTwo(); yield* this.crossing(3); }
     if (!this.finale) yield* this.roundThree();
@@ -519,11 +569,49 @@ export class UtuEncounter implements BossEncounter {
     for (;;) yield;
   }
 
+  /** A piece of a broken skatepark by an empty road, and him on it. Nobody else yet. */
+  private waiting(): void {
+    this.arriving = true; this.speed = this.speedWant = 0; this.grip = 0; this.tow.on = false;
+    Object.assign(this.torch.entry, { x: -62, z: -6.4, wheelie: 1, turned: 0 }); Object.assign(this.lash.entry, { x: -44, z: 0, wheelie: 0 });
+    this.brute.jump(-58, -13);
+    this.frame(-1.2, 3.4, 12.6, 22.5, .1);
+  }
+
+  /** They come for it: the slab is hooked on, and they are away with him. */
+  private *arrival(): Script {
+    const t = this.torch, l = this.lash, b = this.brute;
+    this.beat = 'arrival'; this.arrived = true;
+    // Heard before they are seen.
+    for (let at = 0; at < 1.15; at += this.dt) { this.shake = Math.max(this.shake, .22 * ease(at / 1.1)); if (this.fx.random() < .12) this.fx.puff('dust', -11 + this.fx.random() * 22, .05, 1.5, 1, { size: .3, speed: .5, life: .5 }); yield; }
+    this.frame(0, 5.5, 22.4, 40, .11, 1.9);
+    const ride = (a: Actor, seconds: number, from: number, shape: (k: number) => number): Script => this.over(seconds, () => {}, k => { a.entry.x = from * (1 - shape(k)); if (this.fx.random() < .8) this.fx.puff('dust', a.bike.at.x - 3, S.road + .3, a.bike.at.z, 1, { size: 1.1, speed: 2.4, life: 1.1, vx: 3, vy: 1.2 }); });
+    // Torch on one wheel behind him and round to the front; Lash up to the back of it; and the Hog.
+    this.tasks.push((function* (this: UtuEncounter): Script { yield* this.both(ride(t, 1.75, -62, k => 1 - Math.pow(1 - k, 1.7)), this.over(1.75, () => {}, k => { t.entry.z = -6.4 * (1 - ease((k - .62) / .36)); t.entry.wheelie = 1 - ease((k - .5) / .3); })); t.entry.x = t.entry.z = 0; t.shove.vx = 5; yield* this.over(.55, k => { t.entry.turned = k; }); }).call(this));
+    yield* this.wait(.5); voice.roar('torch');
+    this.tasks.push((function* (this: UtuEncounter): Script { yield* ride(l, 1.35, -44, k => 1 - Math.pow(1 - k, 2.2)); l.entry.x = 0; l.shove.vx = 4; l.shove.vt = -2; this.fx.puff('dust', -16, S.road + .3, .5, 8, { size: 1.5, speed: 5 }); }).call(this));
+    b.pull = 1.05; b.lane.set(-1.5, 0, -13); this.rev = .8;
+    yield* this.wait(1.9);
+    // Down to the chain, both together...
+    l.play('heave', .5); t.play('heave', .5); voice.grunt('lash');
+    yield* this.wait(.34); voice.clank(.9); yield* this.over(.2, k => { this.grip = k; });
+    // ...and away.
+    l.play('hurl'); t.play('hurl'); this.tow.on = true; this.tow.tight = 0;
+    voice.tighten(); this.rev = 1;
+    yield* this.over(.2, k => { this.tow.tight = k; });
+    voice.slam(.7); voice.clank(.7, .8);
+    this.speed = 4; this.speedWant = 22; this.shake = .75; this.chain.shiver = 1;
+    this.fx.burst('steel', S.half + .4, -.7, .4, 26, 11, { up: 4 }); this.fx.puff('dust', 0, S.road + .5, S.deep, 14, { size: 1.3, speed: 5, spread: 22 }); this.fx.burst('dirt', 0, S.road + .4, S.deep, 26, 8, { up: 5, spread: 22 });
+    this.arriving = false;
+    b.play('roar'); voice.roar('brute');
+    yield* this.wait(1.55);
+    this.frame();
+  }
+
   /** Between rounds: the next one is reached, and banked. */
   private *crossing(to: number): Script {
     this.beat = `crossing ${to}`; this.road.enter(to as Chapter, false);
     this.round = to; this.bankDue = true;
-    this.brute.play('roar');
+    this.brute.play('roar'); voice.roar('brute'); this.rev = 1;
     yield* this.wait(2.1);
   }
 
@@ -531,23 +619,24 @@ export class UtuEncounter implements BossEncounter {
   private *swing(over: boolean, seconds = .6): Script {
     const mid = (LINK_HALF + OVERHEAD) / 2, radius = (OVERHEAD - LINK_HALF) / 2;
     for (const a of this.sides) a.play(over ? 'over' : 'ride');
+    voice.whup(seconds * 1.4);
     for (let t = 0; t < seconds; t += this.dt) {
       const k = ease(t / seconds), phi = Math.PI * (over ? k : 1 - k);
       this.chain.level = mid - radius * Math.cos(phi); this.chain.side = -2.1 * Math.sin(phi);
       yield;
     }
-    this.chain.level = over ? OVERHEAD : LINK_HALF; this.chain.side = 0;
+    this.chain.level = over ? OVERHEAD : LINK_HALF; this.chain.side = 0; voice.clank(over ? 1.3 : .8, .45);
   }
 
   /** One hot wave, from the windup to the whip. */
   private *send(note: Note): Script {
     const a = this.actor(note.end), dip = note.kind === 'dip', windup = note.windup ?? .56;
-    a.play(dip ? 'dipcock' : 'cock', windup);
+    a.play(dip ? 'dipcock' : 'cock', windup); voice.windup(dip, windup);
     yield* this.wait(windup);
     a.play(dip ? 'dipsnap' : 'snap');
     const height = note.height ?? (dip ? OVERHEAD - 2.32 : 1.2);
     this.chain.whip(note.kind, note.end, note.speed ?? 9.5, height, note.width ?? (dip ? 4.2 : 2.9));
-    sfx.play('fruitSpun', .5, .5, .05);
+    voice.crack(dip);
     this.fx.burst('hot', a.s * 13.4, dip ? 4.4 : .8, .3, 14, 7);
   }
 
@@ -567,11 +656,11 @@ export class UtuEncounter implements BossEncounter {
   /** A cold wave from one end, sent back and forth until the last return lands (true), or it dies unanswered. */
   private *rally(end: ChainEnd, need: number, speed: number, land = true): Script<boolean> {
     const from = this.actor(end);
-    from.play('heave', .85);
+    from.play('heave', .85); voice.grunt(this.name(from));
     yield* this.wait(.85);
     from.play('hurl');
     const wave = this.chain.whip('cold', end, speed, 3.05, 3.6);
-    sfx.play('boulderCameraHit2', .4, 1.4, .05);
+    voice.cold(0);
     let sent = 0, passes = 0;
     for (;;) {
       while (!wave.arrived) yield;
@@ -580,13 +669,13 @@ export class UtuEncounter implements BossEncounter {
       if (returned) {
         sent = wave.returns;
         if (sent >= need) { this.chain.remove(wave); if (land) this.landHit(who); return true; }
-      } else if (++passes >= 2) { this.chain.remove(wave); who.play('laugh'); return false; }
+      } else if (++passes >= 2) { this.chain.remove(wave); who.play('laugh'); voice.laugh(this.name(who)); return false; }
       // He takes it on his fist and whips it back.
       const pace = returned ? speed * (1 + .24 * sent) : speed;
       wave.speed = 0;
-      who.play('caught', .2);
+      who.play('caught', .2); voice.clank(1, .5);
       yield* this.wait(.2);
-      who.play('hurl');
+      who.play('hurl'); voice.cold(sent);
       wave.dir = -wave.dir; wave.speed = pace; wave.met = false; wave.arrived = false; wave.age = 0;
       if (returned) wave.height = Math.min(3.8, wave.height + .22);
       this.fx.burst('cold', who.s * 13, 2.4, .3, 12, 8);
@@ -596,15 +685,16 @@ export class UtuEncounter implements BossEncounter {
   private landHit(...who: Actor[]): void {
     this.health = Math.max(0, this.health - 1);
     this.hitStop = .12; this.shake = Math.max(this.shake, .85);
+    voice.hit();
     for (const a of who) {
-      a.play('hurt');
+      a.play('hurt'); voice.yelp(this.name(a));
+      this.hurt[a.end] = this.round === 1 ? 1 : 2; this.bruise(); a.koala.face.glow = .85;
       a.koala.jolt(1);
       a.shove.vx += a.s * 9; a.shove.vr += 3; a.shove.vt += 1.4;
       const f = a.koala.headAt;
       this.fx.burst('cold', f.x, f.y, 1, 34, 14, { size: .16, up: 4 });
       this.fx.ring('#c8fbff', f.x, f.y, 1.4, 4.6, .35);
     }
-    sfx.play('boulderCameraHit2', .9, .9, .05);
   }
 
   private *roundOne(): Script {
@@ -644,6 +734,7 @@ export class UtuEncounter implements BossEncounter {
   /** The string's run to a height (and a slope) over a while. */
   private *string(level: number, seconds: number, tilt = 0): Script {
     const c = this.chain, l0 = c.level, t0 = c.tilt;
+    if (seconds > .3) voice.creak(seconds, level < l0);
     yield* this.over(seconds, k => { c.level = lerp(l0, level, k); c.tilt = lerp(t0, tilt, k); });
   }
 
@@ -651,17 +742,16 @@ export class UtuEncounter implements BossEncounter {
   private *draw(level: number): Script {
     const c = this.chain, l0 = c.level;
     for (const a of this.sides) a.play('taut');
-    c.belly = 0;
+    c.belly = 0; voice.tighten();
     yield* this.over(.42, k => { c.slack = 1 - Math.min(1, k * 1.5); c.side = -.8 * Math.sin(Math.PI * Math.min(1, k)); c.level = lerp(l0, level, k); });
     c.shiver = 1; this.shake = Math.max(this.shake, .25);
     this.fx.burst('steel', -11, level, 0, 10, 6); this.fx.burst('steel', 11, level, 0, 10, 6);
-    sfx.play('boulderCameraHit2', .5, 1.7, .05);
   }
 
   /** Torch's pipes on his end of it: the glow runs down the string to the other. */
   private *heatUp(seconds: number): Script {
     const c = this.chain;
-    c.heat = 1; c.creep = 0;
+    c.heat = 1; c.creep = 0; voice.windup(true, seconds);
     for (let t = 0; t < seconds; t += this.dt) { c.creep = t / seconds; if (t < seconds * .6 && this.fx.random() < .5) this.fx.puff('flame', 15.5, c.level, .4, 1, { size: .5, speed: 2, life: .35, vx: -4 }); yield; }
     c.creep = 1;
   }
@@ -692,7 +782,7 @@ export class UtuEncounter implements BossEncounter {
     const c = this.chain;
     this.bow.state = 'off';
     this.landHit(...this.sides);
-    this.shake = 1; this.hitStop = .15;
+    this.shake = 1; this.hitStop = .15; voice.slam(.7);
     for (const a of this.sides) {
       a.shove.vx = -a.s * 16; a.shove.vt += 5;
       this.fx.burst('steel', a.s * 12.4, 0, .5, 26, 13, { up: 5 }); this.fx.puff('dust', a.s * 12.6, -.6, .5, 5, { size: 1.3, speed: 5 });
@@ -740,7 +830,7 @@ export class UtuEncounter implements BossEncounter {
     while (this.roll === 'thrown' || this.brute.act === 'lift') yield;
     yield* this.string(CRAWL, .45);
     while (this.roll === 'roll') yield;
-    if (this.roll !== 'back') { this.brute.play('laugh'); yield* this.string(HIGH, .25); yield* this.wait(.6); return false; }
+    if (this.roll !== 'back') { this.brute.play('laugh'); voice.laugh('brute'); yield* this.string(HIGH, .25); yield* this.wait(.6); return false; }
     // (sent back: the string goes cold when it lands)
     while (this.roll === 'back') yield;
     c.shiver = 1;
@@ -758,10 +848,10 @@ export class UtuEncounter implements BossEncounter {
   /** The big one picks up a spare and throws it onto the slab's end. */
   private *serve(s: number): Script {
     this.brute.claw.set(s * 11.2, 0, 0); this.brute.lane.x = s * 4;
-    this.brute.play('lift', .6);
+    this.brute.play('lift', .6); voice.grunt('brute');
     this.roll = 'off'; this.rollT = 0;
     for (let t = 0; t < .6; t += this.dt) { this.carryTyre(t > this.dt); yield; }
-    this.brute.play('lob');
+    this.brute.play('lob'); voice.thrown();
     const T = .72, t = this.tyre;
     t.v.set((s * 11.2 - t.at.x) / T, (TYRE_R - t.at.y) / T + .5 * 30 * T, (0 - t.at.z) / T); t.w = -s * 6;
     this.roll = 'thrown'; this.rollT = 0;
@@ -782,7 +872,7 @@ export class UtuEncounter implements BossEncounter {
           const s = Math.sign(t.at.x);
           this.roll = 'roll'; t.at.y = TYRE_R; t.at.z = 0; t.v.set(-s * 5.4, 0, 0); t.w = s * 5.4 / TYRE_R;
           this.shake = Math.max(this.shake, .3); this.fx.puff('dust', t.at.x, .2, 0, 6, { size: .8, speed: 4 });
-          sfx.play('boulderCameraHit2', .5, 1.3, .05);
+          voice.bounce();
         }
         break;
       case 'roll':
@@ -796,7 +886,7 @@ export class UtuEncounter implements BossEncounter {
           who.play('wobble', 1.6); who.shove.vr += 7; who.shove.vx += s * 6; who.koala.jolt(.8);
           this.hitStop = Math.max(this.hitStop, .06); this.shake = Math.max(this.shake, .5);
           this.fx.burst('cold', t.at.x, t.at.y, .4, 24, 11); this.fx.burst('steel', t.at.x, t.at.y, .4, 12, 9);
-          sfx.play('boulderCameraHit2', .8, 1, .05);
+          voice.hit(.6); voice.bounce(.6); voice.yelp(this.name(who)); who.koala.face.glow = .5;
           // Off his wheel, up, and down onto the string.
           const T = .95, to = s * 4.2;
           this.roll = 'drop'; this.rollT = 0; t.v.set((to - t.at.x) / T, (BOW + TYRE_R - t.at.y) / T + .5 * 34 * T, 0); t.w = s * 9;
@@ -808,13 +898,13 @@ export class UtuEncounter implements BossEncounter {
         if (t.v.y < 0 && t.at.y <= c.level + TYRE_R) {
           this.roll = 'drawn'; this.rollT = 0; t.v.set(0, 0, 0);
           if (this.bow.state === 'armed') for (const a of this.sides) { a.shove.vx -= a.s * 6; a.koala.jolt(.4); }
-          c.bow.x = t.at.x; c.bow.z = 0;
+          c.bow.x = t.at.x; c.bow.z = 0; voice.drawn();
         }
         break;
       case 'drawn': {
         const q = this.rollT / .17, y = lerp(BOW, .62, Math.sin(Math.min(1, q) * Math.PI * .5));
         t.update(dt); t.at.y = y + TYRE_R; c.bow.x = t.at.x; c.bow.y = y; c.bow.k = Math.min(1, q * 2.5);
-        if (q >= 1) { this.roll = 'away'; t.v.set(Math.sign(t.at.x) * -2, 34, 0); t.w = 20; c.shiver = .8; this.fx.ring('#8ff4ff', t.at.x, .7, .3, 2.6, .3, true); sfx.play('fruitSpun', .8, .7, 0); }
+        if (q >= 1) { this.roll = 'away'; t.v.set(Math.sign(t.at.x) * -2, 34, 0); t.w = 20; c.shiver = .8; this.fx.ring('#8ff4ff', t.at.x, .7, .3, 2.6, .3, true); voice.loose(); }
         break;
       }
       case 'away': t.update(dt, 26); if (this.bow.state !== 'drawn') c.bow.k = Math.max(0, c.bow.k - dt * 9); if (t.at.y < S.road - 2 || t.at.y > 34) { this.roll = 'off'; t.away(); } break;
@@ -832,11 +922,11 @@ export class UtuEncounter implements BossEncounter {
     for (const lead of leads) yield* this.chord(lead);
     // The last one: his claw stays in it.
     const xa = c.bow.x;
-    b.claw.set(xa, c.level, 0); b.play('hook', .5);
+    b.claw.set(xa, c.level, 0); b.play('hook', .5); voice.bend(2, .45);
     yield* this.over(.45, k => { c.bow.k = k; c.bow.y = c.level + 1.1 * k; b.claw.y = c.bow.y; });
-    b.play('stuck'); c.shiver = .8;
+    b.play('stuck'); c.shiver = .8; voice.clank(1.2);
     yield* this.wait(.55);
-    b.play('ouch'); b.lane.set(-1.5, 0, -13); c.bow.k = 0; c.shiver = 1.2;
+    b.play('ouch'); voice.yelp('brute'); b.koala.face.glow = .5; b.lane.set(-1.5, 0, -13); c.bow.k = 0; c.shiver = 1.2;
     this.fx.burst('cold', xa, c.level + 1, 0, 20, 9);
     return true;
   }
@@ -850,13 +940,13 @@ export class UtuEncounter implements BossEncounter {
     for (let k = 0; k < n; k++) { const at = -RUN_HALF + 2 * RUN_HALF * (k + .5) / n; if (Math.abs(at - x) < near) { near = Math.abs(at - x); xa = at; } }
     c.ring.n = n; c.ring.amp = 0; c.ring.heat = 0;
     b.lane.x = xa * .72; b.claw.set(xa, c.level, 0); b.play('hook');
-    c.bow.x = xa; c.bow.z = -.1;
+    c.bow.x = xa; c.bow.z = -.1; voice.bend(n, lead);
     const l0 = c.level;
     yield* this.over(lead, k => { c.level = lerp(l0, 2.62, k); c.bow.k = Math.min(1, k * 1.6); c.bow.y = c.level + 1.15 * k; b.claw.y = c.bow.y; this.chainView.foresee = Math.min(1, k * 2.2); c.ring.heat = .42 * k; });
     b.play('pluck');
     c.bow.k = 0; c.ring.t = .25 / c.ring.hz; c.ring.heat = 1; this.shake = Math.max(this.shake, .3);
     this.fx.burst('hot', xa, c.level + 1, .2, 24, 10);
-    sfx.play('boulderCameraHit2', .6, .8 + n * .22, .02);
+    voice.chord(n);
     const amp = 2.55;
     for (let t = 0; t < 1.05; t += this.dt) { c.ring.amp = amp * Math.min(1, t / .06); this.chainView.foresee = Math.max(0, this.chainView.foresee - this.dt * 5); yield; }
     yield* this.over(.24, k => { c.ring.amp = amp * (1 - k); c.ring.heat = 1 - k; });
@@ -878,7 +968,7 @@ export class UtuEncounter implements BossEncounter {
       for (let turned = 0; turned < Math.PI * 2;) {
         r.rate = lerp(from, rate, Math.min(1, turned / 1.2 + .25));
         const step = Math.min(r.rate * this.dt, Math.PI * 2 - turned + 1e-6);
-        turned += step; r.phi = (r.phi + step) % (Math.PI * 2);
+        const down = r.phi < 4.1; turned += step; r.phi = (r.phi + step) % (Math.PI * 2); if (down && r.phi >= 4.1) voice.whup(beats[i]);
         c.level = axis - radius * Math.cos(r.phi); c.side = -2.5 * Math.sin(r.phi);
         if (i === 0) c.heat = ease((turned - 2.6) / 1.6);
         yield;
@@ -887,7 +977,7 @@ export class UtuEncounter implements BossEncounter {
       this.shake = Math.max(this.shake, .16);
       this.fx.burst('hot', this.riderPos.x, .1, 0, 14, 7, { spread: 12, up: 3, life: .4 });
       this.fx.puff('dust', this.riderPos.x, .1, -.4, 4, { size: .5, spread: 14, life: .5 });
-      sfx.play('boulderCameraHit2', .4, 1.5, .03);
+      voice.slap();
     }
     // Round once more by itself, and they have had enough.
     for (let turned = 0; turned < Math.PI;) { const step = r.rate * .8 * this.dt; turned += step; r.phi = Math.min(Math.PI, turned); c.level = axis - radius * Math.cos(r.phi); c.side = -2.5 * Math.sin(r.phi); c.heat = 1 - turned / Math.PI; yield; }
@@ -900,7 +990,7 @@ export class UtuEncounter implements BossEncounter {
     const c = this.chain;
     this.bow.state = 'off';
     this.health = ROUND_HEALTH[2];
-    this.hitStop = .16; this.shake = 1;
+    this.hitStop = .16; this.shake = 1; this.tow.on = false; voice.slam(1); voice.yelp('lash'); voice.yelp('torch');
     for (const a of this.sides) {
       const o = a.loose;
       a.play('fly'); o.apart = false; o.tBike = 0; o.tMan = 0;
@@ -920,10 +1010,10 @@ export class UtuEncounter implements BossEncounter {
     this.fx.ring('#fff3c8', x, y, 1, 9, .5); this.fx.ring('#8ff4ff', x, y, 1.2, 6, .4);
     this.fx.burst('hot', x, y, .5, 60, 20, { size: .2, up: 6, life: 1.1 }); this.fx.burst('steel', x, y, .5, 40, 17, { up: 6, life: 1 });
     this.fx.puff('flame', x, y, .4, 16, { size: 1.6, speed: 8, life: .7, spread: 2 }); this.fx.puff('smoke', x, y + .5, 0, 12, { size: 1.8, speed: 5, life: 1.6, spread: 2 });
-    sfx.play('boulderCameraHit2', 1, .7, 0);
+    voice.hit(1.2); voice.nitro(); this.hurt.l = this.hurt.r = 3; this.bruise();
     for (const a of this.sides) {
       const o = a.loose;
-      o.apart = true; a.koala.jolt(1.5);
+      a.koala.face.glow = .85; o.apart = true; a.koala.jolt(1.5);
       o.vBike.set(a.s * 5 - 6, 13, -9); o.wBike = a.s * 7; o.vMan.set(a.s * 6 - 5, 17, -7 - a.s); o.wMan = 6.5;
     }
     for (let t = 0; t < 2.1; t += this.dt) {
@@ -965,13 +1055,13 @@ export class UtuEncounter implements BossEncounter {
       this.bottle.put(tr.x, 1, -.55);
       b.hog.ghost = 1; b.play('charge');
       this.frame(0, 4.9, 20.5, 38, .07);
-      const slung = (): void => { this.bottle.at.set(tr.x + .5, 1.04 + Math.sin(this.time * 13) * .03, -.55); this.bottle.turn = Math.sin(this.time * 9) * .08; this.bottle.pulse(this.time); };
+      const slung = (): void => { if (dir < 0 && !this.burst) { this.beep -= this.dt; if (this.beep <= 0) { this.beep = .44; voice.reverse(); } }  this.bottle.at.set(tr.x + .5, 1.04 + Math.sin(this.time * 13) * .03, -.55); this.bottle.turn = Math.sin(this.time * 9) * .08; this.bottle.pulse(this.time); };
       const x0 = tr.x;
       yield* this.over(.7, k => { tr.x = lerp(x0, wait, k); slung(); });
       for (let rev = 0; rev < 2; rev++) {
         this.fx.puff('smoke', tr.x - dir * 5, S.road + 1.2, 2.5, 5, { size: 1.4, speed: 4, vx: -dir * 6 });
         this.shake = Math.max(this.shake, .3);
-        sfx.play('boulderCameraHit2', .5, .6 + rev * .12, 0);
+        this.rev = .8 + rev * .2;
         yield* this.over(pass ? .26 : .36, k => { tr.pitch = dir * .05 * Math.sin(Math.PI * k); tr.x = wait - dir * .5 * Math.sin(Math.PI * k); slung(); });
       }
       this.over_ = true;
@@ -985,14 +1075,14 @@ export class UtuEncounter implements BossEncounter {
       if (this.burst) {
         // Up from underneath: the whole thing jumps, and comes down lame.
         this.health = Math.max(0, this.health - 1); this.hitStop = .15; this.shake = 1;
-        b.play('hurt'); b.koala.jolt(1.4);
+        b.play('hurt'); b.koala.jolt(1.4); this.wound(1); this.rev = 1;
         const x = tr.x;
         for (let t = 0; dir * tr.x < OFF + 8; t += this.dt) {
           const up = Math.max(0, 1 - Math.pow((t - .32) / .32, 2));
           tr.y = 2.6 * up; tr.pitch = dir * (.22 * Math.sin(Math.min(1, t / .64) * Math.PI) + .02); tr.x += dir * (v + 3) * this.dt;
           if (t < .1) this.fx.puff('flame', x + this.fx.random() * 6 - 3, 1.7, 0, 3, { size: 1.2, speed: 6 });
           this.fx.puff('smoke', tr.x - dir * 3, S.road + 3.5 + tr.y, 0, 1, { size: 1.5, speed: 2, life: 1.2, vx: -8 });
-          if (up <= 0 && t > .6 && t < .65) { this.shake = Math.max(this.shake, .7); this.fx.puff('dust', tr.x, S.road + .3, 3, 6, { size: 1.6, speed: 6 }); }
+          if (up <= 0 && t > .6 && t < .65) { this.shake = Math.max(this.shake, .7); this.fx.puff('dust', tr.x, S.road + .3, 3, 6, { size: 1.6, speed: 6 }); if (t < .6 + this.dt * 1.5) voice.slam(.9); }
           if (Math.abs(tr.x - this.riderPos.x) > HULL + 2) this.over_ = false;
           yield;
         }
@@ -1019,8 +1109,8 @@ export class UtuEncounter implements BossEncounter {
     for (let t = 0; t < .5; t += this.dt) { this.hold = 'floor'; this.chain.shiver = .5; yield; }
     const f = b.koala.fist.l;
     ball.put(f.x - .6, f.y - 2.4, .1); ball.heat = 0; ball.cold = 0; this.flailing = 'held'; this.hold = 'flail'; this.chain.heat = this.chain.cold = 0;
-    this.fx.puff('dust', 13, 0, 0, 6, { size: 1, speed: 4 });
-    b.play('roar');
+    this.fx.puff('dust', 13, 0, 0, 6, { size: 1, speed: 4 }); this.tow.on = true; this.tow.tight = 1; voice.clank(.7, .9);
+    b.play('roar'); voice.roar('brute');
     yield* this.dangle(1.5, 1);
     for (let misses = 0; ; misses++) {
       this.beat = `flail ${misses + 1}`;
@@ -1064,25 +1154,25 @@ export class UtuEncounter implements BossEncounter {
     b.claw.copy(at); b.play('swing'); this.flailing = 'held';
     const a0 = Math.atan2(at.y - hy, at.x - hx), r0 = Math.hypot(at.x - hx, at.y - hy), turns = Math.PI * 2 * 1.25;
     const span = .78 / quick;
+    let whoosh = 0;
     for (let t = 0; t < span; t += this.dt) {
+      if (t >= whoosh * span * .42) { voice.swing(whoosh, quick); whoosh++; }
       const k = t / span, a = a0 - turns * k * (.6 + .4 * k), rr = lerp(r0, r, ease(k * 2));
       at.set(hx + Math.cos(a) * rr, hy + Math.sin(a) * rr, .2); b.claw.copy(at); ball.turn += this.dt * 9; ball.heat = Math.max(ball.heat, ease(k * 3));
       yield;
     }
     // Down to the line it will take, and a breath there: that is the warning.
-    b.play('cast'); this.flailing = 'tell';
+    b.play('cast'); this.flailing = 'tell'; voice.ready(out > 2);
     yield* this.carry(.26 / quick, 12.6, out, 'both');
     this.fx.burst('hot', 12.6, out, 0, 14, 7);
     for (let t = 0; t < .24 / quick; t += this.dt) { at.x = 12.6 + .5 * ease(t / .2); b.claw.copy(at); yield; }
-    this.flailing = 'mow'; b.play('tow');
-    sfx.play('fruitSpun', .7, .4, .04);
+    this.flailing = 'mow'; b.play('tow'); voice.mow(out > 2, 1.12 / quick);
     yield* this.trail(1.12 / quick, -12.2, out);
     // At the far end it rises or drops to the line it will come back on.
     yield* this.carry(.2, -13, lerp(out, back, .5) + (out === back ? .9 : 0), 'out');
-    yield* this.carry(.2, -12.6, back, 'both');
+    yield* this.carry(.2, -12.6, back, 'both'); voice.ready(back > 2);
     for (let t = 0; t < .16 / quick; t += this.dt) yield;
-    b.play('tug');
-    sfx.play('fruitSpun', .7, .45, .04);
+    b.play('tug'); voice.mow(back > 2, 1.02 / quick);
     yield* this.trail(1.02 / quick, 12.4, back);
     this.flailing = 'held';
   }
@@ -1099,7 +1189,7 @@ export class UtuEncounter implements BossEncounter {
   /** Up over his head, after him, and down. The last one stays where it lands. */
   private *slam(stays: boolean): Script {
     const b = this.brute, ball = this.ball, at = ball.at;
-    b.claw.copy(at); b.play('swing'); this.flailing = 'aim';
+    b.claw.copy(at); b.play('swing'); this.flailing = 'aim'; voice.swing(2, .8); voice.grunt('brute');
     const x0 = at.x, y0 = at.y;
     let x = clamp(this.riderPos.x, -10.6, 10.6);
     for (let t = 0; t < .85; t += this.dt) {
@@ -1109,17 +1199,16 @@ export class UtuEncounter implements BossEncounter {
       this.road.mark(x, ease(t / .7));
       yield;
     }
-    this.flailing = 'slam'; b.play('cast');
-    sfx.play('fruitSpun', .8, .35, .03);
+    this.flailing = 'slam'; b.play('cast'); voice.swing(4, 1.6);
     yield* this.carry(.15, x, LOW - .12, 'in');
     this.road.mark(x, 0);
     this.shake = Math.max(this.shake, .75);
     this.fx.burst('dirt', x, .2, 0, 22, 10, { up: 8 }); this.fx.burst('hot', x, .4, 0, 26, 12); this.fx.puff('dust', x, .2, 0, 9, { size: 1.1, speed: 7 }); this.fx.ring('#ffb266', x, .1, 0, 3.6, .35, true);
-    sfx.play('boulderCameraHit2', 1, .8, .04);
+    voice.slam(1);
     this.flailing = 'stuck';
     if (!stays) { yield* this.wait(.26); b.play('tug'); this.flailing = 'held'; yield* this.carry(.3, lerp(x, 14, .5), 6, 'both', 1); return; }
     // Stuck fast; and out of heat.
-    ball.at.y = LOW - .32; b.play('tug');
+    ball.at.y = LOW - .32; b.play('tug'); voice.quench();
     for (let t = 0; t < 3.1 && this.flailIs('stuck'); t += this.dt) {
       const k = ease((t - .2) / .4);
       ball.heat = 1 - k; ball.cold = k * (.85 + .15 * Math.sin(this.time * 9)); ball.at.x = x + (t > 2.3 ? Math.sin(this.time * 50) * .05 : 0);
@@ -1128,7 +1217,7 @@ export class UtuEncounter implements BossEncounter {
     }
     if (this.flailIs('back')) return;
     this.flailing = 'held'; ball.cold = 0; ball.heat = 1;
-    this.fx.burst('dirt', x, .2, 0, 14, 8, { up: 6 }); b.play('laugh');
+    this.fx.burst('dirt', x, .2, 0, 14, 8, { up: 6 }); b.play('laugh'); voice.laugh('brute');
     yield* this.carry(.4, 13, 6, 'both', 2);
   }
 
@@ -1139,15 +1228,16 @@ export class UtuEncounter implements BossEncounter {
     yield* this.carry(.3, k.headAt.x - 1.4, k.headAt.y - .3, 'even', .6);
     this.hitStop = .14; this.shake = 1;
     this.fx.burst('cold', ball.at.x, ball.at.y, .5, 40, 15, { size: .15, up: 4 }); this.fx.burst('steel', ball.at.x, ball.at.y, .5, 24, 14); this.fx.ring('#c8fbff', ball.at.x, ball.at.y, 1, 5, .35);
-    sfx.play('boulderCameraHit2', 1, .9, 0);
+    voice.hit(1.2); voice.yelp('brute'); k.face.glow = .85;
     k.jolt(1.6); b.play('bonk'); this.beat = 'bared';
     this.lump.put(k.crown.x, k.crown.y, 0);
     const x0 = ball.at.x, y0 = ball.at.y;
     this.stomped = false;
     const last = 6 + Math.min(3, misses);
-    let won = false;
+    let won = false, birds = .5;
     for (let t = 0; t < last; t += this.dt) {
       const u = Math.min(1, t / .8);
+      if (t > birds) { birds += 1.35; voice.dizzy(); }
       ball.at.set(lerp(x0, 19.5, u), lerp(y0, S.road + 1, u * u) + 3 * 4 * u * (1 - u) * .5, -3 * u); ball.cold = Math.max(0, 1 - t * 2); ball.turn -= this.dt * 6 * (1 - u);
       this.bared = t > .42 && !this.stomped; this.lump.grow(ease((t - .2) / .3) * (1 + .1 * Math.sin(this.time * 9)));
       if (this.stomped) { won = true; break; }
@@ -1156,7 +1246,7 @@ export class UtuEncounter implements BossEncounter {
     this.bared = false;
     this.lump.away();
     if (won) return true;
-    b.play('laugh');
+    b.play('laugh'); voice.laugh('brute');
     return false;
   }
 
@@ -1164,17 +1254,16 @@ export class UtuEncounter implements BossEncounter {
   private *blowUp(): Script {
     const b = this.brute, k = b.koala, o = b.self, ball = this.ball, tr = b.track, h = b.hog.at;
     this.health = 1; this.beat = 'blow up';
-    b.play('stomped'); k.jolt(2);
+    b.play('stomped'); k.jolt(2); this.wound(2); this.rev = 1;
     tr.on = true; tr.x = h.x; tr.y = 0; tr.z = 0; tr.pitch = 0;
     for (let t = 0; t < .7; t += this.dt) {
       tr.x += Math.sin(this.time * 60) * .06; if (this.fx.random() < .5) this.fx.puff('flame', h.x - 3 + this.fx.random() * 5, .8, 1.5, 1, { size: 1 + t, speed: 3 });
       yield;
     }
     this.frame(-1, 7.4, 27.5, 47, .11, 3);
-    this.hitStop = .16; this.slow = .55; this.shake = 1;
+    this.hitStop = .16; this.slow = .55; this.shake = 1; this.tow.on = false; voice.blast(); voice.yelp('brute');
     this.fx.ring('#fff3c8', h.x - 2, 2, 1, 14, .6); this.fx.burst('hot', h.x - 2, 2, 0, 80, 24, { size: .22, up: 8, life: 1.3 }); this.fx.burst('steel', h.x - 2, 2, 0, 50, 20, { up: 9, life: 1.2 });
     this.fx.puff('flame', h.x - 2, 2, 0, 26, { size: 2.6, speed: 12, life: .9, spread: 4 }); this.fx.puff('smoke', h.x - 1, 3, -1, 18, { size: 2.8, speed: 7, life: 2, spread: 4 });
-    sfx.play('boulderCameraHit2', 1, .55, 0);
     // The weight goes one way and wedges in the slab's end; he goes the other, with the chain still in his fists.
     const bx = ball.at.x, by = ball.at.y, bz = ball.at.z, from = k.pose.hips.clone(), T = 1.35;
     b.mode = 'air'; o.at.copy(from); o.yaw = -1.3; o.pitch = 0; o.roll = 0; b.tethered = false;
@@ -1182,7 +1271,7 @@ export class UtuEncounter implements BossEncounter {
     for (let t = 0; t < T; t += this.dt) {
       const u = t / T, v = Math.min(1, t / .55);
       ball.at.set(lerp(bx, 12.9, v), lerp(by, .8, v) + 5 * 4 * v * (1 - v), lerp(bz, .2, v)); ball.heat = Math.max(0, 1 - v * 2); ball.cold = 0; ball.turn += this.dt * 8 * (1 - v);
-      if (v >= 1 && t - this.dt < .55) { this.shake = Math.max(this.shake, .6); this.fx.burst('steel', 12.6, .8, .4, 26, 12); this.fx.puff('dust', 12.6, .4, .4, 6, { size: 1, speed: 5 }); sfx.play('boulderCameraHit2', .8, 1.3, 0); }
+      if (v >= 1 && t - this.dt < .55) { this.shake = Math.max(this.shake, .6); this.fx.burst('steel', 12.6, .8, .4, 26, 12); this.fx.puff('dust', 12.6, .4, .4, 6, { size: 1, speed: 5 }); voice.slam(.6); voice.clank(.6, .9); }
       o.at.set(lerp(from.x, -18.5, u), lerp(from.y, S.road + 3.4, u) + 10.5 * 4 * u * (1 - u), 0); o.roll = -u * Math.PI * 2; o.yaw = lerp(-1.3, 1.28, ease(u));
       tr.x += 6 * this.dt; tr.y = 9 * 4 * u * (1 - u) * .5 - 3 * u; tr.z = -30 * u; tr.pitch = u * 5;
       if (u < .8) this.fx.puff('smoke', h.x, h.y + 2, h.z, 1, { size: 2.4, speed: 2, life: 1.3 });
@@ -1193,7 +1282,7 @@ export class UtuEncounter implements BossEncounter {
     this.behind(-18.5);
     this.shake = 1; this.fx.puff('dust', -18, S.road + .4, 0, 14, { size: 2, speed: 9 }); this.fx.burst('steel', -17, S.road + .4, 0, 40, 14, { up: 5 });
     this.fx.puff('dust', 12, .1, 0, 6, { size: .7, spread: 20 });
-    sfx.play('boulderCameraHit2', 1, .7, 0);
+    voice.slam(1.1); voice.roar('brute');
     this.finale = true; this.bankDue = true;
   }
 
@@ -1223,26 +1312,25 @@ export class UtuEncounter implements BossEncounter {
         : [{ at: 0, end: 'l', kind: 'hump', speed: 12.5 }, { at: .8, end: 'l', kind: 'hump', speed: 12.5 }, { at: 1.6, end: 'l', kind: 'hump', speed: 12.5 }];
       yield* this.pullIn(.85);
       let t = 0;
-      for (const note of tries % 2 ? notes.slice(0, 1) : notes) { while (t < note.at) { t += this.dt; yield; } const windup = .5; b.play('cock', windup); yield* this.wait(windup); t += windup; b.play('snap'); this.whip('hump', note.speed ?? 10); }
+      for (const note of tries % 2 ? notes.slice(0, 1) : notes) { while (t < note.at) { t += this.dt; yield; } const windup = .5; b.play('cock', windup); voice.windup(false, windup); yield* this.wait(windup); t += windup; b.play('snap'); this.whip('hump', note.speed ?? 10); }
       yield* this.wait(.45);
-      b.play('heave', .7); yield* this.wait(.7); b.play('hurl');
+      b.play('heave', .7); voice.grunt('brute'); yield* this.wait(.7); b.play('hurl');
       const wave = this.chain.whip('cold', 'l', 10.5 + back * 1.6, 3.15, 3.6);
-      sfx.play('boulderCameraHit2', .5, 1.2, .05);
+      voice.cold(back);
       while (!wave.arrived) yield;
       this.chain.remove(wave);
       if (wave.returns === 0) {
         // It ran out at the far end, past him. He laughs, and is nearer.
         tries++;
-        b.play('laugh'); yield* this.wait(.5);
+        b.play('laugh'); voice.laugh('brute'); yield* this.wait(.5);
         yield* this.pullIn(1.1);
         if (at.x > -15.2) { yield* this.aboard(); return; }
         continue;
       }
       tries = 0;
-      b.koala.jolt(1.2); this.hitStop = .12; this.shake = Math.max(this.shake, .85);
+      b.koala.jolt(1.2); this.wound(2); this.hitStop = .12; this.shake = Math.max(this.shake, .85);
       const f = b.koala.headAt;
       this.fx.burst('cold', f.x + 1, f.y - 1, .8, 40, 15, { size: .16, up: 4 }); this.fx.ring('#c8fbff', f.x + 1, f.y - 1, 1.2, 5, .35);
-      sfx.play('boulderCameraHit2', 1, .85, .04);
       if (++back === 3) return;
       b.play('hurt');
       const x = at.x, to = Math.max(-20.5, x - 3.2);
@@ -1252,18 +1340,18 @@ export class UtuEncounter implements BossEncounter {
   }
   private *pullIn(metres: number): Script {
     const b = this.brute, x = b.self.at.x;
-    b.play('haul');
+    b.play('haul'); voice.grunt('brute'); voice.clank(.8, .35);
     yield* this.over(metres / 1.05, k => { b.self.at.x = x + metres * k; });
   }
   private whip(kind: 'hump', speed: number): void {
     this.chain.whip(kind, 'l', speed, 1.2, 2.9);
-    sfx.play('fruitSpun', .6, .42, .05); this.fx.burst('hot', -13.4, .9, .3, 16, 8);
+    voice.crack(false); this.fx.burst('hot', -13.4, .9, .3, 16, 8);
   }
   /** Hand over hand all the way: he has the slab. */
   private *aboard(): Script {
     const b = this.brute;
     b.play('grab'); yield* this.wait(.28);
-    this.shake = 1; this.fx.puff('dust', -11, .2, 0, 12, { size: 1.6, speed: 9 }); this.fx.burst('dirt', -11, .2, 0, 30, 14, { up: 9 });
+    voice.slam(1.2); this.shake = 1; this.fx.puff('dust', -11, .2, 0, 12, { size: 1.6, speed: 9 }); this.fx.burst('dirt', -11, .2, 0, 30, 14, { up: 9 });
     this.doom = true;
     for (;;) yield;
   }
@@ -1290,8 +1378,10 @@ export class UtuEncounter implements BossEncounter {
       c.cold = .75 + .25 * Math.sin(this.time * 14);
     };
     for (let t = 0; ; t += this.dt) {
-      w.r = lerp(w.r, 11.2, .05);
+      w.r = lerp(w.r, 13.4, .05);
+      const lap = Math.floor((w.turn - 1) / (Math.PI * 2));
       w.rate = Math.max(2, w.rate - this.dt * .55); w.turn += w.rate * this.dt;
+      if (Math.floor((w.turn - 1) / (Math.PI * 2)) !== lap) voice.whirl(w.rate, w.spins);
       place(ease(t / .45));
       this.slow = Math.min(1, this.slow + this.dt);
       if (this.fx.random() < .3 + w.rate * .05) this.fx.burst('cold', o.at.x, o.at.y, o.at.z, 2, 3, { life: .5 });
@@ -1307,8 +1397,7 @@ export class UtuEncounter implements BossEncounter {
     this.hitStop = .1; this.shake = .8; this.slow = .5; this.speedWant = 24; this.speed = 24;
     this.sign.put(sx + this.speed * T, sy, sz); this.sign.punch(false);
     this.frame(1.5, 8.4, 27, 46, .11, 2);
-    this.fx.ring('#ffffff', x, y, z, 6, .4);
-    sfx.play('fruitSpun', 1, .5, 0);
+    this.fx.ring('#ffffff', x, y, z, 6, .4); voice.loose(true); voice.yelp('brute');
     for (let t = 0; t < T; t += this.dt) {
       const u = t / T;
       o.at.set(lerp(x, sx, u), lerp(y, sy, u) + 3.4 * 4 * u * (1 - u), lerp(z, sz, u)); o.yaw = lerp(o.yaw, 0, .1); o.pitch = lerp(o.pitch, 0, .08); o.roll += this.dt * 9 * (1 - u);
@@ -1324,7 +1413,7 @@ export class UtuEncounter implements BossEncounter {
     const plate = this.sign.plate;
     plate.put(sx, sy, sz - 1); plate.v.set(6, 16, -16); plate.w = 7;
     this.fx.burst('steel', sx, sy, sz + 1, 60, 30, { size: .4, up: 6, life: 1.4 }); this.fx.puff('dust', sx, sy, sz + 1, 12, { size: 3, speed: 12, life: 1.2 }); this.fx.ring('#fff6d0', sx, sy, sz + 2, 16, .6);
-    sfx.play('boulderCameraHit2', 1, 1, 0);
+    voice.gong(); this.hurt.b = 3;
   }
 
   /** The slab grinds to a stop. Something falls out of the sky. */
@@ -1346,7 +1435,7 @@ export class UtuEncounter implements BossEncounter {
         if (plate.at.y < 2.1) {
           landed = true; plate.at.y = 2.1; this.shake = .6; due = t;
           this.fx.burst('dirt', x, .1, -.6, 18, 8, { up: 6 }); this.fx.puff('dust', x, .1, -.6, 7, { size: .8, speed: 4 }); this.fx.burst('steel', x, .2, -.6, 14, 8);
-          sfx.play('boulderCameraHit2', .9, 1.5, 0);
+          voice.plate();
         }
       } else if (landed) { const q = t - due; plate.turn = -.1 + Math.sin(q * 34) * .06 * Math.exp(-q * 5); if (q > 1.5) this.canFinish = true; }
       yield;

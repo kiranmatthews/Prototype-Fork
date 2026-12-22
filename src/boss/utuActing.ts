@@ -54,6 +54,10 @@ export class Actor {
   /** Thrown off (`fly`): the bike and the man, each on his own way. */
   readonly loose = { bike: new THREE.Vector3(), vBike: new THREE.Vector3(), wBike: 0, tBike: 0, man: new THREE.Vector3(), vMan: new THREE.Vector3(), wMan: 0, tMan: 0, apart: false };
 
+  /** On his way in: how far he still is from his place (x along the road, z across it, y a wheel in the air), and how far
+   * round he has turned to face the slab (1: all the way). */
+  readonly entry = { x: 0, z: 0, wheelie: 0, turned: 1 };
+
   constructor(readonly end: ChainEnd, readonly koala: UtuKoala, readonly bike: UtuBike) {
     this.near = end === 'l' ? 'r' : 'l'; this.far = end === 'l' ? 'l' : 'r';
   }
@@ -62,7 +66,7 @@ export class Actor {
 
   play(act: ActKind, span = 1): void { this.act = act; this.t = 0; this.span = span; }
 
-  settle(): void { Object.assign(this.shove, { x: 0, vx: 0, tilt: 0, vt: 0, roll: 0, vr: 0 }); this.loose.apart = false; this.play('ride'); this.show(true); }
+  settle(): void { Object.assign(this.shove, { x: 0, vx: 0, tilt: 0, vt: 0, roll: 0, vr: 0 }); Object.assign(this.entry, { x: 0, z: 0, wheelie: 0, turned: 1 }); this.loose.apart = false; this.play('ride'); this.show(true); }
   show(on: boolean): void { this.koala.root.visible = on; this.bike.root.visible = on; }
 
   step(dt: number): void {
@@ -85,13 +89,16 @@ export class Actor {
     const fast = clamp(scene.speed / 22, 0, 1.3);
     // The road under him.
     const rough = (Math.sin(T * 17 + s) * .02 + Math.sin(T * 11.3 + s * 2) * .025) * fast;
-    bike.at.set(s * (west ? 17.9 : 17.5) + this.shove.x + Math.sin(T * .7 + s) * .22 * fast, S.road + Math.abs(rough), -.3);
-    bike.heading = 0;
-    bike.pitch = rough * .3 + this.shove.tilt * .3; bike.roll = Math.sin(T * 1.3 + s) * .02 + this.shove.roll * .3;
-    bike.update(dt, scene.speed);
+    const e = this.entry, was = _v.copy(bike.at);
+    bike.at.set(s * (west ? 17.9 : 17.5) + this.shove.x + e.x + Math.sin(T * .7 + s) * .22 * fast, S.road + Math.abs(rough) + e.wheelie * 1.1, -.3 + e.z);
+    // (nose where it is going)
+    const vx = dt > 0 ? (bike.at.x - was.x) / dt : 0, vz = dt > 0 ? (bike.at.z - was.z) / dt : 0;
+    bike.heading = Math.abs(e.z) > .02 && vx > 3 ? clamp(Math.atan2(-vz, vx), -.6, .6) : bike.heading * .85;
+    bike.pitch = rough * .3 + this.shove.tilt * .3 + e.wheelie * .42; bike.roll = Math.sin(T * 1.3 + s) * .02 + this.shove.roll * .3;
+    bike.update(dt, scene.speed + (Math.abs(e.x) > .05 ? vx : 0));
     bike.point(bike.plan.seat, p.hips);
     p.hips.y += koala.build.belly * .5 + rough * .6;
-    const lean = west ? .4 : .12, facing = west ? 1.12 : -1.1;
+    const lean = west ? .4 : .12, facing = west ? 1.12 : lerp(1.2, -1.1, ease(e.turned));
     rest(p);
     p.yaw = facing; p.pitch = bike.pitch * -s; p.bend = lean; p.tilt = Math.sin(T * 1.1 + s) * .05;
     p.look = _look.copy(scene.rider).setY(scene.rider.y + 1.4);

@@ -85,6 +85,17 @@ export interface EncounterMood {
   readonly keyFrom: THREE.Vector3; readonly fillFrom: THREE.Vector3;
 }
 
+/** The picture and the name beside an encounter's health meter. */
+export interface BossPlate {
+  /** The level the name is taken from, as the campaign calls it. */
+  readonly levelId: string;
+  /** How wide the picture is, in its own heights. */
+  readonly wide: number;
+  /** Changes whenever the picture does. */
+  readonly state: string;
+  paint(context: CanvasRenderingContext2D, height: number): void;
+}
+
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
   readonly maxHealth: number;
@@ -96,6 +107,10 @@ export interface BossEncounter {
   readonly canFinish: boolean;
   /** Lens trauma, 0..1. */
   readonly shake: number;
+  /** Its own plate on the HUD, in place of the titan's. */
+  readonly plate?: BossPlate;
+  /** It has not come yet: its meter waits for it, and fills when it does. */
+  readonly arriving?: boolean;
   /** Its own light, when it changes with the fight. */
   readonly mood?: EncounterMood;
   /** World from level, level from world, and the world-from-level rotation, for the frame being drawn. */

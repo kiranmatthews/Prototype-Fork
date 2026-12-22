@@ -2,18 +2,13 @@ import * as THREE from 'three';
 import { campaignLevelById } from '../campaign';
 import { GameHudSurface } from '../gameHudSurface';
 import { label } from '../i18n';
-import type { BossEncounter } from './encounter';
+import type { BossEncounter, BossPlate } from './encounter';
 import './presentation.css';
 
-const chiefName = (): string => campaignLevelById('caldera-vert')?.name ?? 'High Chief Uga Ha ku';
 
 /** The titan's face, drawn once in the greybox's own greys: a block skull, a brow shelf over two
  * amber eyes, a jaw with tusks. No image file. */
-function paintMask(size: number): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const c = canvas.getContext('2d');
-  if (!c) return canvas;
+function paintMask(c: CanvasRenderingContext2D, size: number): void {
   const u = size / 100;
   c.save(); c.scale(u, u);
   // Medallion.
@@ -49,15 +44,19 @@ function paintMask(size: number): HTMLCanvasElement {
     c.beginPath(); c.moveTo(50 + side * 21, 74); c.lineTo(50 + side * 27, 60); c.lineTo(50 + side * 17, 70); c.closePath(); c.fill(); c.stroke();
   }
   c.restore(); c.restore();
-  return canvas;
 }
+/** The titan's own plate, and the stand-in for an encounter that brings none. */
+const TITAN_PLATE: BossPlate = { levelId: 'caldera-vert', wide: 1, state: 'titan', paint: paintMask };
+const PORTRAIT = 192;
 
 /** Name and health, painted through the shared pre-CRT surface. */
 export class BossPresentation {
   readonly root = document.createElement('section');
   private readonly bar = document.createElement('div');
   private readonly name = document.createElement('div');
-  private readonly mask = paintMask(192);
+  private readonly mask = document.createElement('canvas');
+  private painted = '';
+  private title = '';
   private surface: GameHudSurface | null = null;
   private boss: BossEncounter | null = null;
   private key = '';
@@ -80,11 +79,15 @@ export class BossPresentation {
   }
 
   render(boss: BossEncounter | null, suppressed: boolean): void {
-    this.boss = suppressed ? null : boss; this.root.hidden = !this.boss;
+    this.boss = suppressed || boss?.arriving ? null : boss; this.root.hidden = !this.boss;
+    // (a boss that makes an entrance has its meter filled as it is announced)
+    if (boss?.arriving) this.shownHealth = 0;
     // While the plate is up, the HUD's top-left counters open below it (presentation.css).
     if (document.body.classList.contains('boss-hud-on') !== !!this.boss) document.body.classList.toggle('boss-hud-on', !!this.boss);
     if (!this.boss) { this.key = ''; return; }
-    const name = label(chiefName()), title = label(chiefName().toUpperCase());
+    const plate = this.plate, called = campaignLevelById(plate.levelId)?.name ?? '';
+    const name = label(called), title = this.title = label(called.toUpperCase());
+    this.portrait(plate);
     if (this.name.textContent !== title) this.name.textContent = title;
     // (the meter's own value says how much is left: the name is all it needs to be called)
     if (this.root.getAttribute('aria-label') !== name) { this.root.setAttribute('aria-label', name); this.bar.setAttribute('aria-label', name); }
@@ -93,6 +96,19 @@ export class BossPresentation {
     // The uncomposited page shows the same meter in plain elements.
     while (this.bar.childElementCount < this.boss.maxHealth) this.bar.append(document.createElement('span'));
     for (let i = 0; i < this.bar.childElementCount; i++) this.bar.children[i].classList.toggle('spent', i >= this.boss.health);
+  }
+
+  private get plate(): BossPlate { return this.boss?.plate ?? TITAN_PLATE; }
+
+  /** The picture, drawn again whenever it has changed. */
+  private portrait(plate: BossPlate): void {
+    const state = `${plate.levelId}:${plate.state}`;
+    if (state === this.painted) return;
+    this.painted = state;
+    this.mask.width = Math.round(PORTRAIT * plate.wide); this.mask.height = PORTRAIT;
+    const c = this.mask.getContext('2d');
+    if (c) plate.paint(c, PORTRAIT);
+    this.root.style.setProperty('--wide', String(plate.wide));
   }
 
   setComposited(value: boolean): void { this.composited = value; this.root.classList.toggle('boss-composited', value); }
@@ -132,7 +148,7 @@ export class BossPresentation {
     this.flash = Math.max(0, this.flash - dt * 2.4);
     const ratio = target === null ? renderer.getPixelRatio() : 1;
     const raster = { width: Math.round(size.width * ratio), height: Math.round(size.height * ratio) };
-    const title = label(chiefName().toUpperCase());
+    const title = this.title, wide = this.plate.wide;
     const veil = Math.round(this.curtain() * 20) / 20;
     // Layout, in CSS pixels. The plate steps right of the touch pause button and inside the safe area.
     const width = window.innerWidth, small = width < 700 || window.innerHeight < 480;
@@ -140,9 +156,9 @@ export class BossPresentation {
     const x = touch ? Math.max(72, inset.left + 64) : (small ? 10 : 22) + inset.left;
     const y = Math.max(small ? 10 : 18, inset.top), face = small ? 60 : 84;
     const barWidth = small ? Math.min(210, width - x - 110) : 300, barHeight = small ? 16 : 20;
-    const left = x + face * 0.82, top = y + face * 0.5;
+    const left = x + face * (wide - 0.18), top = y + face * 0.5;
     const key = [raster.width, raster.height, width, window.innerHeight, x, y, boss.maxHealth, boss.phase, veil,
-      this.shownHealth.toFixed(2), this.flash.toFixed(2), title].join(':');
+      this.shownHealth.toFixed(2), this.flash.toFixed(2), title, this.painted].join(':');
     if (key !== this.key) {
       const sx = raster.width / width, sy = raster.height / window.innerHeight;
       const right = left + barWidth + 6 + 16, bottom = top + barHeight + 14;
@@ -171,7 +187,9 @@ export class BossPresentation {
             ctx.fillStyle = `rgba(255,255,255,${(this.flash * 0.85).toFixed(3)})`; ctx.fillRect(px, top, pipWidth, barHeight);
           }
         }
-        ctx.drawImage(this.mask, x, y, face, face);
+        // (a face that has just been hit rings with it)
+        const ring = wide > 1 ? Math.sin(this.flash * 42) * this.flash * face * .05 : 0;
+        ctx.drawImage(this.mask, x + ring, y, face * wide, face);
       } });
       this.key = key;
     }

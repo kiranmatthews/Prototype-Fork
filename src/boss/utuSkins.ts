@@ -73,7 +73,7 @@ export class UtuFace {
       e.ball.rotation.set(lerp(-gy, .5 * Math.cos(spin), daze), lerp(gx, .5 * Math.sin(spin), daze), 0);
       // Where each lid's edge stands over the middle of the eye (radians): the upper one comes down over a glare and
       // slants in to the nose; in fright it is gone.
-      const angry = Math.min(1, rage), close = Math.max(shut, blink), upper = lerp(lerp(.95, .3, angry) - daze * .35, -.14, close), lower = lerp(lerp(-.95, -.42, angry) - face.bruise * -.2, -.1, Math.max(shut, blink * .4));
+      const angry = Math.min(1, rage), swollen = e.blind || (e.s < 0 && build.name !== 'Lash') ? 0 : clamp(face.bruise * 1.5 - .5, 0, 1) * (build.name === 'Lash' ? .45 : .8), close = Math.max(shut, blink, swollen), upper = lerp(lerp(.95, .3, angry) - daze * .35, -.14, close), lower = lerp(lerp(-.95, -.42, angry) + swollen * .2, -.1, Math.max(shut, blink * .4));
       const slant = e.s * lerp(-.2, .46, angry) * (1 - daze * .8);
       e.upper.rotation.set(-upper, 0, slant, 'ZXY');
       e.lower.rotation.set(Math.PI - lower, 0, slant * -.35, 'ZXY');

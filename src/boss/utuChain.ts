@@ -244,7 +244,7 @@ const HOT_CORE = new THREE.Color('#fff0b0'), HOT_EDGE = new THREE.Color('#ff6a12
 const COLD_CORE = new THREE.Color('#e8ffff'), COLD_EDGE = new THREE.Color('#19d8ff');
 
 /** One link: a rounded oval bar, its long axis along X. */
-function linkGeometry(length: number, width: number, bar: number): THREE.BufferGeometry {
+export function linkGeometry(length: number, width: number, bar: number): THREE.BufferGeometry {
   const half = (length - width) / 2, radius = width / 2 - bar;
   const points: THREE.Vector3[] = [];
   for (const [side, x] of [[1, half], [-1, -half]] as const) for (let i = 0; i <= 6; i++) {
