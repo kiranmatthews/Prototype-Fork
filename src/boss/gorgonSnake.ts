@@ -39,12 +39,15 @@ export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = n
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .63, .70) * (.62 + stoneL * .9), stoneK);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);
         // (a ripple is red with a light of its own, whatever falls on it: its gold gives way to it, and its core is hottest)
-        float ripple = vHeat * (1.0 - stoneK), rippleCore = ripple * ripple * ripple * ripple * ripple;
+        float ripple = vHeat * (1.0 - stoneK), rippleLit = ripple;
+        #ifdef USE_MAP
+          rippleLit *= 0.35 + 0.75 * sampledDiffuseColor.g;
+        #endif
         diffuseColor.rgb = mix(diffuseColor.rgb, uHop * 0.18, ripple * 0.85);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += vLiving.rgb + uGlow * (1.0 - stoneK) + vec3(uFlash * .8) + vec3(.75, .9, .8) * stoneRim;
         float rippleRim = 1.0 - abs(dot(normal, normalize(vViewPosition)));
-        totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - 0.9 * ripple) + uHop * ripple * (0.55 + 0.9 * rippleRim * rippleRim) + vec3(0.0, 0.16, 0.07) * rippleCore;`);
+        totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - 0.9 * ripple) + uHop * rippleLit * (0.6 + 0.9 * rippleRim * rippleRim) + vec3(0.0, 0.16, 0.07) * rippleLit * ripple * ripple * ripple * ripple;`);
   };
   material.customProgramCacheKey = () => `gorgon-living-${perVertex ? 1 : 0}`;
   return material;

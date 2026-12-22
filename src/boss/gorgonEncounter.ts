@@ -190,7 +190,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.brood.present(alpha, pulse); this.tresses.present(alpha, pulse); this.props.present(alpha);
     // Red round what is to be hopped: the ripples in her hair (her tail's are lit already), and what rolls down it. That has colours of its own, so its light stands behind it.
     for (const { snake } of [...this.locks, ...this.tresses.all]) this.ripples.take(snake, 2.2, this.riderS);
-    for (const { live, mesh, s, t } of this.props.rolls) if (live) this.ripples.at(_v.copy(mesh.position).setZ(mesh.position.z - 2), 2.4, clamp(t / .1, 0, 1) * glowAhead(s - this.riderS));
+    for (const { live, mesh, s, t } of this.props.rolls) if (live) this.ripples.at(mesh.position, 2.2, clamp(t / .1, 0, 1) * glowAhead(s - this.riderS), -2);
     this.ripples.present();
     if (!this.finale.active) { this.rig.eye(-1, _eyes[0]); this.rig.eye(1, _eyes[1]); } this.gaze.present(alpha, _eyes, this.clock);
     this.sparks.viewer = this.pace; this.sparks.present(alpha); this.scraps.present(alpha); this.marks.present(); this.ring.present();
