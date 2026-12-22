@@ -349,6 +349,63 @@ export const gorgonVoice = {
       return seconds + 1.8;
     }, .7);
   },
+  /** Something the size of a church goes into the sea. */
+  splash(strength = 1): void {
+    sfx.synth('gorgonSplash', (ctx, out, now) => {
+      note(ctx, out, now, { from: 74, to: 26, gain: 1, decay: .9, glide: .5 });
+      air(ctx, out, now, { type: 'lowpass', from: 5200, to: 320, gain: 1, attack: .02, hold: .12, decay: 1.5 });
+      air(ctx, out, now, { type: 'highpass', from: 2600, to: 5200, gain: .4, attack: .25, hold: .3, decay: 1.6, at: .2 });
+      return 2.3;
+    }, .85 * strength);
+  },
+  /** The same voice from a chest eleven times the size. */
+  roar(seconds = 1.6): void {
+    sfx.synth('gorgonRoar', (ctx, out, now) => {
+      note(ctx, out, now, { type: 'sawtooth', from: 46, to: 38, gain: .5, attack: seconds * .3, decay: seconds * .8 });
+      air(ctx, out, now, { type: 'lowpass', from: 260, to: 900, gain: .7, attack: seconds * .4, hold: seconds * .2, decay: seconds * .5 });
+      return sing(ctx, out, now, .6, [{ at: 0, for: seconds * .35, from: 110, to: 165, vowel: 'oh', into: 'ah', wobble: 2 }, { at: seconds * .33, for: seconds * .8, from: 165, to: 220, vowel: 'ah', into: 'eh', wobble: 3 }]);
+    }, .95);
+  },
+  /** A tail as long as a train goes over. */
+  swoop(strength = 1): void {
+    sfx.synth('gorgonSwoop', (ctx, out, now) => {
+      air(ctx, out, now, { type: 'bandpass', from: 180, to: 1500, q: .9, gain: 1, attack: .2, decay: .16 }); note(ctx, out, now, { from: 60, to: 150, gain: .4, attack: .18, decay: .12 });
+      return .5;
+    }, .9 * strength);
+  },
+  /** Everything stops. What is left of the sound goes down a well, and one string is left holding. */
+  hush(seconds: number): void {
+    sfx.synth('gorgonHush', (ctx, out, now) => {
+      note(ctx, out, now, { type: 'sawtooth', from: 330, to: 34, gain: .4, decay: .9, glide: .7 }); air(ctx, out, now, { type: 'lowpass', from: 3200, to: 90, gain: .8, attack: .005, decay: .9 });
+      for (const [i, s] of [12, 19, 23, 30].entries()) note(ctx, out, now, { type: i % 2 ? 'triangle' : 'sine', from: semis(s), to: semis(s) * 1.004, gain: .09, attack: seconds * .5, decay: seconds * .6, at: .25 });
+      for (let i = 0; i * .62 < seconds; i++) { note(ctx, out, now, { from: 58, to: 40, gain: .8, decay: .16, at: .3 + i * .62 }); note(ctx, out, now, { from: 52, to: 38, gain: .55, decay: .16, at: .48 + i * .62 }); }
+      return seconds * 1.2 + .3;
+    }, .85);
+  },
+  /** Flesh goes to stone, all the way out from the eyes. */
+  spread(seconds: number): void {
+    sfx.synth('gorgonSpread', (ctx, out, now) => {
+      const n = Math.round(seconds * 26);
+      for (let i = 0; i < n; i++) { const k = i / n; air(ctx, out, now, { type: 'bandpass', from: 2600 - k * 1700 + (i * 377) % 600, to: 700, q: 1.6, gain: .2 + .35 * k, attack: .001, decay: .05, at: seconds * k ** .8 }); }
+      note(ctx, out, now, { type: 'sawtooth', from: 210, to: 41, gain: .3, attack: .1, decay: seconds, glide: seconds }); note(ctx, out, now, { from: 120, to: 30, gain: 1, decay: .7, at: seconds });
+      return seconds + .8;
+    }, .85);
+  },
+  /** Something large and round, and what it rolls over. */
+  roll(strength: number): void {
+    sfx.synth('gorgonRoll', (ctx, out, now) => {
+      note(ctx, out, now, { from: 62, to: 31, gain: 1, decay: .22 }); air(ctx, out, now, { type: 'lowpass', from: 700, to: 110, gain: .8, attack: .02, decay: .26 }); air(ctx, out, now, { type: 'bandpass', from: 1300, to: 500, q: 1.2, gain: .3, attack: .004, decay: .1, at: .06 });
+      return .4;
+    }, .8 * strength);
+  },
+  /** A pair of dark glasses finds its nose. */
+  tink(): void {
+    sfx.synth('gorgonTink', (ctx, out, now) => {
+      note(ctx, out, now, { type: 'triangle', from: 1568, gain: .3, decay: .18 }); note(ctx, out, now, { from: 3136, gain: .22, decay: .9, at: .01 }); note(ctx, out, now, { from: 4699, gain: .1, decay: 1.3, at: .02 });
+      note(ctx, out, now, { from: 260, to: 150, gain: .4, decay: .06 });
+      return 1.4;
+    }, .75);
+  },
   thud(strength = 1): void {
     sfx.synth('gorgonThud', (ctx, out, now) => {
       note(ctx, out, now, { from: 92, to: 27, gain: 1.1, decay: .8, glide: .4 }); air(ctx, out, now, { type: 'lowpass', from: 1500, to: 90, gain: .8, attack: .003, decay: .5 });

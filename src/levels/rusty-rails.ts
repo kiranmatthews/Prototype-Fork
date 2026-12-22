@@ -36,7 +36,7 @@ export const RUSTY_RAILS_LEVEL: CustomLevelData = {
   spawn: [0, 0.12, 0], startWarpPad: false, killY: -24, hugeDropBail: false, keepPlayFog: true,
   atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#2b5a68', fogNear: 60, fogFar: 330, drawDistance: 900,
     ambientSky: '#8fb6d8', ambientGround: '#3a4560', ambientIntensity: 1.25,
-    sunColor: '#dcf4e4', sunIntensity: 1.5, sunDirection: [-.42, .72, -.25],
+    sunColor: '#dcf4e4', sunIntensity: 1.5, sunDirection: [.42, .72, -.25],
     fillColor: '#ff9ad0', fillIntensity: .5, shadowStrength: .55 },
   components, groups,
 };

@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { Checkpoint } from '../level';
 import type { Rail } from '../rails';
+import type { BossPlate } from './plate';
 
 // What the game asks of a boss encounter, and what an encounter may see and do to the rider.
 //
@@ -63,6 +64,8 @@ export interface EncounterRider {
   carryOnto(rail: Rail): boolean;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;
+  /** Take the way off a rider who is on the ground: the share of his speed he keeps this step, 0 to stand him still. */
+  slow(keep: number): void;
   /** Turn an air round against something hard: it leaves with this velocity (level space). */
   rebound(vx: number, vy: number): void;
   /** Knocked down where he is, not killed: a grind or a lip stall he is on is let go of, the board is thrown and he
@@ -87,6 +90,8 @@ export interface EncounterShot { fov: number; response: number; anchor?: THREE.V
 
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
+  /** Who the health bar is made out to: the High Chief, if it does not say. */
+  readonly plate?: BossPlate;
   readonly maxHealth: number;
   readonly health: number;
   /** 1-based round, for the HUD. */

@@ -8,7 +8,7 @@ import { LANE_GAP, laneX } from './gorgonLanes';
 const COUNT = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-export const DANGER = new THREE.Color(0xff2f7e);
+export const DANGER = new THREE.Color(0xff2f7e), RIDE = new THREE.Color(0xffb02e);
 
 export interface Burst { count: number; speed: number; size?: number; up?: number; life?: number; color: THREE.ColorRepresentation; to?: THREE.ColorRepresentation;
   gravity?: number; along?: number; spread?: number; }
@@ -21,10 +21,12 @@ export class Motes {
   private readonly into = new Float32Array(COUNT * 3);
   private next = 0;
   private readonly dice = new Dice(0x51f15e);
+  /** How fast the lens goes down the line (m/s): a spark is drawn as long as it goes by it. */
+  viewer = 0;
 
-  constructor(parent: THREE.Object3D, solid = false) {
+  constructor(parent: THREE.Object3D, private readonly solid = false) {
     this.mesh = new THREE.InstancedMesh(solid ? new THREE.TetrahedronGeometry(1) : new THREE.OctahedronGeometry(1),
-      solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), COUNT);
+      solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), COUNT);
     this.mesh.name = solid ? 'Gorgon scraps' : 'Gorgon sparks'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 7;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < COUNT; i++) { this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, _c.set(0xffffff)); }
@@ -64,8 +66,12 @@ export class Motes {
       any = true;
       const u = left / d[k + 10], size = d[k + 11] * Math.min(1, u * 2.5);
       _p.set(d[k + 3] + (d[k] - d[k + 3]) * alpha, d[k + 4] + (d[k + 1] - d[k + 4]) * alpha, d[k + 5] + (d[k + 2] - d[k + 5]) * alpha);
-      _q.setFromAxisAngle(_axis.set(.6, .64, .48), d[k + 13] * left);
-      this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(size)));
+      if (this.solid) { _q.setFromAxisAngle(_axis.set(.6, .64, .48), d[k + 13] * left); _s.setScalar(size); }
+      else {
+        _axis.set(d[k + 6], d[k + 7], d[k + 8] + this.viewer); const v = _axis.length();
+        if (v > .01) _q.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, _axis.divideScalar(v)); const thin = size * .24; _s.set(thin, thin + Math.min(.42, v * .02) * Math.min(1, u * 2.5), thin);
+      }
+      this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
       const f = i * 3;
       this.mesh.setColorAt(i, _c.setRGB(this.into[f] + (this.from[f] - this.into[f]) * u, this.into[f + 1] + (this.from[f + 1] - this.into[f + 1]) * u, this.into[f + 2] + (this.from[f + 2] - this.into[f + 2]) * u));
     }
@@ -73,11 +79,11 @@ export class Motes {
   }
 }
 
-const MARKS = 4;
+const MARKS = 5;
 /** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. */
 export class LaneMarks {
   private readonly meshes: THREE.Mesh[] = [];
-  private readonly states: { x: number; y: number; s0: number; s1: number; fuse: number; heat: number; want: number }[] = [];
+  private readonly states: { x: number; y: number; s0: number; s1: number; fuse: number; heat: number; want: number; wide: number; ride: boolean }[] = [];
   private readonly time = { value: 0 };
   private readonly root = new THREE.Group();
   origin = 0;
@@ -102,14 +108,14 @@ export class LaneMarks {
             #include <colorspace_fragment>
           }` });
       const mesh = new THREE.Mesh(geometry, material); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 5;
-      this.meshes.push(mesh); this.states.push({ x: 0, y: .3, s0: 0, s1: 1, fuse: 0, heat: 0, want: 0 }); this.root.add(mesh);
+      this.meshes.push(mesh); this.states.push({ x: 0, y: .3, s0: 0, s1: 1, fuse: 0, heat: 0, want: 0, wide: LANE_GAP * .84, ride: false }); this.root.add(mesh);
     }
   }
 
   /** Mark `lane` from s0 to s1, `fuse` of the way (0..1) to the blow. Lit only while it is asked for every step. */
   set(i: number, lane: number, s0: number, s1: number, fuse: number): void { this.setAt(i, laneX(lane), .3, s0, s1, fuse); }
-  /** The same for a line that is not one of the lanes: `x` across, `y` up. */
-  setAt(i: number, x: number, y: number, s0: number, s1: number, fuse: number): void { Object.assign(this.states[i], { x, y, s0, s1, fuse: clamp(fuse, 0, 1), want: 1 }); }
+  /** The same for a line that is not one of the lanes: `x` across, `y` up, `wide`; or, in gold, a place to be instead of to leave. */
+  setAt(i: number, x: number, y: number, s0: number, s1: number, fuse: number, wide = LANE_GAP * .84, ride = false): void { Object.assign(this.states[i], { x, y, s0, s1, fuse: clamp(fuse, 0, 1), want: 1, wide, ride }); }
   clear(): void { for (const state of this.states) state.heat = state.want = 0; }
 
   update(dt: number): void {
@@ -122,7 +128,7 @@ export class LaneMarks {
       const mesh = this.meshes[i], uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
       mesh.visible = state.heat > .02; if (!mesh.visible) return;
       const length = Math.max(.5, state.s1 - state.s0);
-      mesh.position.set(this.origin + state.x, state.y, -(state.s0 + length / 2)); mesh.scale.set(LANE_GAP * .84, 1, length);
+      mesh.position.set(this.origin + state.x, state.y, -(state.s0 + length / 2)); mesh.scale.set(state.wide, 1, length); (uniforms.uColor.value as THREE.Color).copy(state.ride ? RIDE : DANGER);
       uniforms.uFuse.value = state.fuse; uniforms.uHeat.value = state.heat; uniforms.uLength.value = length;
     });
   }

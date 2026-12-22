@@ -9384,6 +9384,11 @@ export class Player {
       throwOff: (up, forward) => player.throwOffRail(up, forward),
       carryOnto: rail => player.carryGrindOnto(rail),
       shove: dx => { if (player.grounded) { player.pos.x += dx; player.prevPos.x += dx; } },
+      slow: keep => {
+        if (!player.grounded) return;
+        player.speed *= keep;
+        if (keep <= 0) { player.pos.x = player.prevPos.x; player.pos.z = player.prevPos.z; }
+      },
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),

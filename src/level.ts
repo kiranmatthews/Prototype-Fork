@@ -21273,6 +21273,15 @@ export class Level {
     this.currentSpawn.copy(spawn);
   }
 
+  /** A chase ends wherever it got to: the finish, and the results' stage with it, are brought to that spot. Returns
+   * where it stood. */
+  moveFinish(x: number, y: number, z: number): { x: number; y: number; z: number } | null {
+    const gate = this.gateSpec; if (!gate) return null;
+    this.finishBox.translate(new THREE.Vector3(x - gate.x, y - gate.y, z - gate.z));
+    this.gateSpec = { x, y, z };
+    return gate;
+  }
+
   private finishGate(deckY: number, z: number, cx = 0, yawDeg = 0): void {
     this.gateSpec = { x: cx, y: deckY, z };
     this.gateYaw = yawDeg;

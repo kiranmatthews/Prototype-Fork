@@ -20,7 +20,7 @@ const _c = new THREE.Color(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0
 /** Lambert, with what a creature of hers needs on top: light of its own per vertex, and a turn to stone. */
 export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = null): THREE.MeshPhongMaterial & { living: LivingUniforms } {
   const material = new THREE.MeshPhongMaterial({ vertexColors: true, map, specular: 0x2c4a44, shininess: 26 }) as THREE.MeshPhongMaterial & { living: LivingUniforms };
-  const uniforms: LivingUniforms = { uGlow: { value: new THREE.Color(0, 0, 0) }, uStone: { value: 0 }, uFlash: { value: 0 }, uFront: { value: new THREE.Vector4(0, 0, 0, -1) } };
+  const uniforms: LivingUniforms = { uGlow: { value: new THREE.Color(0, 0, 0) }, uStone: { value: 0 }, uFlash: { value: 0 }, uFront: { value: new THREE.Vector4(0, 0, 0, -1e4) } };
   material.living = uniforms;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -30,10 +30,10 @@ export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = n
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vLiving;\nvarying vec3 vLivingAt;\nuniform vec3 uGlow;\nuniform float uStone;\nuniform float uFlash;\nuniform vec4 uFront;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        // (stone all over, along the body, or up to a front that climbs it: uFront is a plane)
-        float stoneEdge = dot(vLivingAt, uFront.xyz) - uFront.w;
-        float stoneK = clamp(vLiving.a + uStone + (1.0 - smoothstep(-0.35, 0.35, stoneEdge)), 0.0, 1.0);
-        float stoneRim = exp(-stoneEdge * stoneEdge * 14.0) * step(0.5, dot(uFront.xyz, uFront.xyz));
+        // (stone all over, along the body, or out to a front that spreads from a point: uFront is where from, and how far)
+        float stoneEdge = distance(vLivingAt, uFront.xyz) - uFront.w + 0.5 * sin(vLivingAt.x * 2.7 + vLivingAt.y * 1.9) * sin(vLivingAt.y * 3.1 - vLivingAt.x);
+        float stoneK = clamp(vLiving.a + uStone + (1.0 - smoothstep(-0.3, 0.3, stoneEdge)), 0.0, 1.0);
+        float stoneRim = exp(-stoneEdge * stoneEdge * 9.0) * (1.0 - step(0.5, uStone));
         float stoneL = dot(diffuseColor.rgb, vec3(.3, .55, .15));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .63, .70) * (.62 + stoneL * .9), stoneK);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);`)
@@ -81,6 +81,8 @@ export interface SnakeOptions {
   nodes?: number; rings?: number;
   /** Body radius at its thickest, and at the root and behind the head as parts of it. */
   radius: number; root?: number; neck?: number;
+  /** Or thinner all the way from a part of its length to its end: a tail. */
+  taper?: { from: number; to: number };
   /** A string of this many swellings, each of which can burst. */
   beads?: number;
   head?: number;
@@ -129,6 +131,7 @@ export class Snake {
   private readonly rings: number;
   private readonly rootK: number;
   private readonly neckK: number;
+  private readonly taper: { from: number; to: number } | null;
   private readonly body: THREE.Mesh;
   private readonly head = new THREE.Group();
   private readonly jawPivot = new THREE.Group();
@@ -146,7 +149,7 @@ export class Snake {
   constructor(private readonly kit: SnakeKit, options: SnakeOptions) {
     this.group.name = options.name;
     this.count = options.nodes ?? 20; this.rings = options.rings ?? 40;
-    this.radius = options.radius; this.rootK = options.root ?? .9; this.neckK = options.neck ?? .78;
+    this.radius = options.radius; this.rootK = options.root ?? .9; this.neckK = options.neck ?? .78; this.taper = options.taper ?? null;
     this.beads = options.beads ?? 0; this.headScale = (options.head ?? 1) * options.radius / .5;
     for (let i = 0; i < this.beads; i++) { this.burst.push(false); this.swell.push(1); }
     for (let i = 0; i < this.count; i++) for (const list of [this.nodes, this.prev, this.drawn, this.old]) list.push(new THREE.Vector3(0, -900, -i));
@@ -184,6 +187,8 @@ export class Snake {
   snap(): void { this.remember(); for (let i = 0; i < this.count; i++) this.old[i].copy(this.nodes[i]); }
 
   get headAt(): THREE.Vector3 { return this.nodes[this.count - 1]; }
+  /** The drawn body: its points are the level's own, so a second mesh can show it somewhere else. */
+  get hide(): THREE.Mesh { return this.body; }
 
   /** Lay the spine along a cubic from the root to the head: out along `rootDir`, in along `headDir`. */
   arc(root: THREE.Vector3, rootDir: THREE.Vector3, rootPull: number, head: THREE.Vector3, headDir: THREE.Vector3, headPull: number): void {
@@ -248,6 +253,7 @@ export class Snake {
 
   /** Radius at a part of its length, as drawn. */
   radiusAt(u: number): number {
+    if (this.taper) { const k = clamp((u - this.taper.from) / (1 - this.taper.from), 0, 1); return this.radius * this.girth * lerp(1, this.taper.to, k * k * .6 + k * .4) * (u > .985 ? Math.sqrt(Math.max(0, (1 - u) / .015)) : 1); }
     const ends = u < .12 ? lerp(this.rootK, 1, smooth(u / .12)) : u > .8 ? lerp(1, this.neckK, smooth((u - .8) / .2)) : 1;
     let r = this.radius * ends * this.girth;
     if (this.beads) {
@@ -282,8 +288,8 @@ export class Snake {
   bakeSpan(rail: Rail, u0: number, u1: number): void {
     const n = rail.points.length;
     for (let i = 0; i < n; i++) {
-      this.nodeAt(lerp(u0, u1, i / (n - 1)), rail.points[i]);
-      rail.points[i].y += crestHeight(this.radius * this.girth);
+      const u = lerp(u0, u1, i / (n - 1)); this.nodeAt(u, rail.points[i]);
+      rail.points[i].y += crestHeight(this.taper ? this.radiusAt(Math.min(u, .98)) : this.radius * this.girth);
     }
     rail.rebake();
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { browGeometry, EYE, faceGeometry, GOLD, INK, irisGeometry, lidGeometry, lidSwing, LIP, MINT, Mouth } from './gorgonFace';
 import { clamp, Dice, disposeTree, follow, glowTexture, Kit, lerp, smooth } from './gorgonKit';
 import { livingMaterial, smoothNormals } from './gorgonSnake';
 
@@ -16,7 +17,7 @@ export const LOCKS: readonly (readonly [number, number, number])[] = [
 export const MIRROR = { y: 8.1, z: -6.4, radius: 5.7, bulbs: 18 } as const;
 export const SEAT = { x: 0, y: 2.7, z: -3.3 } as const;
 
-const MINT = 0x8fdcb4, MINT_DARK = 0x4fa58b, LIP = 0xd01f6d, SHADOW = 0x7a3fb0, PLUM = 0x6d1b63, PLUM_DARK = 0x420f45, GOLD = 0xf0b64a, GOLD_DARK = 0xa86f24, FUR = 0xf3e6ee, INK = 0x17122b;
+const PLUM = 0x6d1b63, PLUM_DARK = 0x420f45, GOLD_DARK = 0xa86f24, FUR = 0xf3e6ee;
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0), FORWARD = new THREE.Vector3(0, 0, 1);
@@ -60,16 +61,20 @@ export class GorgonRig {
   private readonly arms: Record<Side, { upper: THREE.Mesh; fore: THREE.Mesh; hand: THREE.Group; open: THREE.Mesh; fist: THREE.Mesh }>;
   private readonly lids: THREE.Group[] = [];
   private readonly brows: THREE.Mesh[] = [];
-  private readonly mouth = new THREE.Group();
-  private readonly lips: THREE.Mesh;
+  private readonly skull: THREE.Mesh;
+  private readonly mouth: Mouth;
   private readonly irises: THREE.Mesh[] = [];
   readonly glasses: THREE.Group;
   private readonly stumps: THREE.Mesh[] = [];
   private readonly bulbs: THREE.InstancedMesh;
   private readonly bulbGlow: THREE.InstancedMesh;
   readonly glass: THREE.Mesh;
+  /** What she sits in, and what was under it. */
+  private readonly gown: THREE.Mesh; private readonly serpent: THREE.Mesh;
   readonly flesh = livingMaterial(false);
-  private readonly eyeLight = new THREE.MeshBasicMaterial({ color: 0xfff2b0 });
+  /** Everything she is painted with. */
+  readonly skins: THREE.Material[];
+  private readonly eyeLight = new THREE.MeshBasicMaterial({ color: 0xfff2b0, vertexColors: true });
   private readonly eyeWhite = new THREE.MeshPhongMaterial({ color: 0xfdf6dd, emissive: 0x4a4430, shininess: 80 });
   private readonly wheels: THREE.Mesh[] = [];
   private spin = 0;
@@ -80,7 +85,7 @@ export class GorgonRig {
   readonly look = new Sprung(0, 1, 20, 60, .9);
   readonly hands: Record<Side, Sprung> = { l: new Sprung(-2.6, 4.2, -1.4, 80, .7), r: new Sprung(2.6, 4.2, -1.4, 80, .7) };
   readonly grip: Record<Side, boolean> = { l: false, r: false };
-  /** Eyes shut 1, half shut .45, wide 0. */
+  /** Eyes shut 1, half shut .45, open 0, starting out of her head -.7. */
   readonly lid = new Eased(.42, 14);
   readonly brow = new Eased(.1, 12);
   readonly gape = new Eased(.05, 18);
@@ -92,6 +97,8 @@ export class GorgonRig {
   bulbsLit = 0;
   bulbBase = .35;
   jolt = 0;
+  /** What she sees last: 1 is stone all through, eyes and all. */
+  stone = 0;
   private time = 0;
   /** Where the wagon's rear edge is, in the level. */
   readonly at = new THREE.Vector3(); private readonly atPrev = new THREE.Vector3();
@@ -126,7 +133,7 @@ export class GorgonRig {
     const part = (geometry: THREE.BufferGeometry, name: string, material: THREE.Material = this.flesh): THREE.Mesh => {
       const mesh = new THREE.Mesh(geometry, material); mesh.name = name; mesh.castShadow = mesh.receiveShadow = true; return mesh;
     };
-    this.body.add(part(gownGeometry(), 'Gown'));
+    this.gown = part(gownGeometry(), 'Gown'); this.serpent = part(serpentGeometry(), 'What the gown was for'); this.serpent.visible = false; this.body.add(this.gown, this.serpent);
     this.chest.add(part(torsoGeometry(), 'Bodice')); this.body.add(this.chest);
     this.neck = part(neckGeometry(), 'Neck'); this.body.add(this.neck);
     const arm = (side: Side) => {
@@ -138,20 +145,20 @@ export class GorgonRig {
     this.arms = { l: arm('l'), r: arm('r') };
 
     this.body.add(this.head);
-    this.head.add(part(faceGeometry(), 'Face'));
+    this.skull = part(faceGeometry(), 'Face'); this.head.add(this.skull);
     for (const k of [-1, 1]) {
-      const eye = new THREE.Group(); eye.position.set(k * .56, .16, 1.02); eye.rotation.y = k * .2;
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(.37, 20, 14), this.eyeWhite);
+      const eye = new THREE.Group(); eye.position.set(k * EYE.x, EYE.y, EYE.z); eye.rotation.y = k * .2;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(EYE.r, 24, 16), this.eyeWhite);
       const iris = new THREE.Mesh(irisGeometry(), this.eyeLight); this.irises.push(iris);
       eye.add(ball, iris);
       const lid = new THREE.Group(); lid.add(part(lidGeometry(k), 'Eyelid')); this.lids.push(lid); eye.add(lid);
       this.head.add(eye);
-      const brow = part(browGeometry(k), 'Brow'); brow.position.set(k * .6, .78, 1.16); this.brows.push(brow); this.head.add(brow);
+      const brow = part(browGeometry(k, _a.set(k * .6, .78, 1.16)), 'Brow'); brow.position.set(k * .6, .78, 1.16); this.brows.push(brow); this.head.add(brow);
     }
-    this.mouth.position.set(0, -.78, 1.16);
-    this.lips = part(lipGeometry(), 'Lips'); this.mouth.add(this.lips, new THREE.Mesh(mouthGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true })));
-    this.head.add(this.mouth);
-    this.glasses = new THREE.Group(); this.glasses.add(new THREE.Mesh(glassesGeometry(), new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 120 })));
+    const throat = new THREE.MeshBasicMaterial({ vertexColors: true }), shades = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 120 });
+    this.skins = [this.flesh, this.eyeLight, this.eyeWhite, throat, shades];
+    this.mouth = new Mouth(this.flesh, throat); this.head.add(this.mouth.group);
+    this.glasses = new THREE.Group(); this.glasses.add(new THREE.Mesh(glassesGeometry(), shades));
     this.glasses.position.set(0, .16, 1.42); this.head.add(this.glasses);
     for (const [x, y, z] of LOCKS) {
       const stump = part(stumpGeometry(), 'Bald patch'); stump.position.set(x * .98, y * .98, z); stump.quaternion.setFromUnitVectors(UP, _a.set(x, y, z).normalize());
@@ -181,6 +188,16 @@ export class GorgonRig {
   placeNow(x: number, s: number): void { this.at.set(x, 0, -s); this.atPrev.copy(this.at); }
 
   bald(lock: number, bald: boolean): void { this.stumps[lock].visible = bald; }
+
+  /** Off the wagon and out of her gown, into a frame of her own; or back in her seat. */
+  unseat(to: THREE.Object3D): void { to.add(this.body); this.gown.visible = false; this.serpent.visible = true; }
+  seat(): void { this.root.add(this.body); this.body.add(this.head); this.body.position.set(0, 0, 0); this.body.rotation.set(0, 0, 0); this.body.visible = true; this.gown.visible = true; this.serpent.visible = false; }
+
+  /** The nth bulb round the mirror, in the level. */
+  bulbAt(i: number, out: THREE.Vector3): THREE.Vector3 {
+    const a = Math.PI / 2 - (i + .5) / MIRROR.bulbs * Math.PI * 2, r = MIRROR.radius + .55;
+    return out.set(this.at.x + Math.cos(a) * r, MIRROR.y + Math.sin(a) * r, this.at.z + MIRROR.z + .5);
+  }
 
   /** The glasses: on her nose, or in the air (level space, thrown over the rider's head), or away. */
   private flung: { at: THREE.Vector3; was: THREE.Vector3; v: THREE.Vector3; t: number } | null = null;
@@ -216,9 +233,11 @@ export class GorgonRig {
   /** The middle of her head, in the level. */
   face(out: THREE.Vector3): THREE.Vector3 { return out.copy(this.headAt.value).add(this.at); }
   /** Her eyes: the left, the right, or (0) the place between them. */
-  eye(side: number, out: THREE.Vector3): THREE.Vector3 {
-    this.headPose(1, _d, _q);
-    return out.set(side * .56, .16, 1.35).multiplyScalar(this.headScale).applyQuaternion(_q).add(_d).add(this.at);
+  eye(side: number, out: THREE.Vector3): THREE.Vector3 { return this.eyeIn(side, out).add(this.at); }
+  /** The same in her body's own space. */
+  eyeIn(side: number, out: THREE.Vector3, alpha = 1): THREE.Vector3 {
+    this.headPose(alpha, _d, _q);
+    return out.set(side * .56, .16, 1.35).multiplyScalar(this.headScale).applyQuaternion(_q).add(_d);
   }
 
   private headPose(alpha: number, at: THREE.Vector3, turn: THREE.Quaternion): void {
@@ -232,14 +251,17 @@ export class GorgonRig {
 
   // --------------------------------------------------------- the picture --
 
-  present(alpha: number): void {
-    this.root.position.lerpVectors(this.atPrev, this.at, alpha);
+  /** `pose` is how far she herself is between her last two steps, when that is not how far the wagon is. */
+  present(alpha: number, pose = alpha): void {
+    this.root.position.lerpVectors(this.atPrev, this.at, alpha); alpha = pose;
     const t = this.time, rock = this.jolt;
     this.wagon.position.y = Math.sin(t * 13) * .018 + Math.abs(Math.sin(t * 5.1)) * .014 + rock * Math.sin(t * 40) * .12;
     this.wagon.rotation.z = Math.sin(t * 3.7) * .0035 + rock * Math.sin(t * 31) * .02;
     for (const wheel of this.wheels) wheel.rotation.x = -this.spin;
 
-    this.headPose(alpha, _d, _q); this.head.position.copy(_d); this.head.quaternion.copy(_q); this.head.scale.setScalar(this.headScale);
+    this.headPose(alpha, _d, _q);
+    // (off her shoulders, it goes where it is taken)
+    if (this.head.parent === this.body) { this.head.position.copy(_d); this.head.quaternion.copy(_q); this.head.scale.setScalar(this.headScale); }
     const chest = this.chestAt.at(alpha, this.chest.position);
     chest.y += Math.sin(t * 2.1) * .05;
     _a.set(chest.x - SEAT.x, chest.y - SEAT.y, chest.z - SEAT.z).normalize();
@@ -256,15 +278,19 @@ export class GorgonRig {
     }
     const lid = this.lid.at(alpha), brow = this.brow.at(alpha), glare = this.glare.at(alpha), gape = this.gape.at(alpha), smile = this.smile.at(alpha);
     if (this.flung) { this.glasses.position.lerpVectors(this.flung.was, this.flung.at, alpha); this.glasses.rotation.set(this.flung.t * 5, this.flung.t * 3.1, this.flung.t * 2.2); }
-    const blink = this.blink(t);
+    const blink = this.blink(t), fright = clamp(-(lid + .2) / .5, 0, 1);
     for (let i = 0; i < 2; i++) {
       const k = i ? 1 : -1;
-      this.lids[i].rotation.x = lerp(-1.02, .52, clamp(Math.max(lid, blink), -.2, 1));
+      this.irises[i].scale.set(1 - .38 * fright, 1 - .38 * fright, 1);
+      // (cross, they come down at the nose; afraid, they go up there)
+      this.lids[i].rotation.set(lidSwing(lerp(clamp(lid, -.7, 1), 1, blink)), 0, k * clamp(-brow, -.8, 1) * .3, 'ZXY');
       this.brows[i].position.y = .78 + brow * .2; this.brows[i].rotation.z = k * (-.06 + brow * -.2);
     }
-    this.mouth.scale.set(lerp(1.12, .78, gape) * lerp(.82, 1.16, smile), lerp(.3, 1.75, gape), 1);
+    this.skull.morphTargetInfluences![0] = clamp(gape, 0, 1.1); this.mouth.draw(gape, smile, this.stone);
     this.eyeLight.color.setRGB(1 + glare * 2, .92 + glare * 2, .55 + glare * 2.2);
-    this.eyeWhite.emissive.setRGB(.28 + glare * 1.2, .26 + glare * 1.3, .16 + glare * 1.1);
+    this.eyeWhite.emissive.setRGB(.28 + glare * 1.2, .26 + glare * 1.3, .16 + glare * 1.1); this.eyeWhite.color.setHex(0xfdf6dd);
+    this.flesh.living.uStone.value = this.stone;
+    if (this.stone > 0) { this.eyeLight.color.lerp(_color.setRGB(.3, .33, .4), this.stone); this.eyeWhite.emissive.lerp(_color.setRGB(.02, .02, .03), this.stone); this.eyeWhite.color.lerp(_color.setRGB(.42, .45, .53), this.stone); }
     for (let i = 0; i < MIRROR.bulbs; i++) {
       const lit = clamp(this.bulbsLit - i, 0, 1), flicker = .75 + .25 * Math.sin(t * (7 + i % 5) + i * 2.1);
       const base = this.bulbBase * (i % 3 === 0 ? .15 : 1) * flicker, k = Math.max(base, lit);
@@ -274,7 +300,7 @@ export class GorgonRig {
     this.bulbs.instanceColor!.needsUpdate = this.bulbGlow.instanceColor!.needsUpdate = true;
   }
 
-  private blink(t: number): number { const u = t % 3.7; return u < .16 ? Math.sin(u / .16 * Math.PI) : 0; }
+  private blink(t: number): number { if (this.stone > .5) return 0; const u = t % 3.7; return u < .16 ? Math.sin(u / .16 * Math.PI) : 0; }
 
   /** Two bones from the shoulder to the hand, the elbow out and down. */
   private bend(arm: GorgonRig['arms']['l'], shoulder: THREE.Vector3, hand: THREE.Vector3, k: number): void {
@@ -301,99 +327,6 @@ function span(mesh: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): void {
 const _span = new THREE.Vector3();
 
 // ---------------------------------------------------------------- parts --
-
-/** A ball pushed into a face. */
-function faceGeometry(): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, 56, 44), p = g.getAttribute('position'), v = new THREE.Vector3(), c = new THREE.Color();
-  const bump = (x: number, y: number, cx: number, cy: number, sx: number, sy: number): number => Math.exp(-(((x - cx) / sx) ** 2) - ((y - cy) / sy) ** 2);
-  const colors = new Float32Array(p.count * 3);
-  const base = new THREE.Color(MINT), low = new THREE.Color(MINT_DARK), blush = new THREE.Color(0xf08aa8), shadow = new THREE.Color(SHADOW), scale = new THREE.Color(0x2f9a78);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p as THREE.BufferAttribute, i);
-    const { x, y, z } = v, front = smooth((z + .1) / .5), ax = Math.abs(x);
-    let X = x * 1.32, Y = y * 1.75, Z = z * 1.34;
-    // A narrow jaw under wide cheeks, a proud chin, a high crown.
-    const jaw = smooth(-y / .95); X *= 1 - .5 * jaw; Z *= 1 - .16 * jaw; Z += front * .2 * bump(x, y, 0, -.94, .4, .2);
-    if (y > .1) { X *= 1 + .05 * smooth(y); Z *= 1 + .06 * smooth(y); }
-    Z += front * .11 * bump(ax, y, .56, -.2, .2, .17); X += Math.sign(x) * front * .1 * bump(ax, y, .62, -.2, .22, .17);
-    Z -= front * .27 * bump(ax, y, .43, .1, .2, .15);
-    Z += front * .1 * bump(ax, y, .42, .34, .3, .09);
-    // The nose: long, thin, with an opinion of itself.
-    const ridge = Math.exp(-((x / .085) ** 2)) * smooth((.24 - y) / .3) * smooth((y + .36) / .06);
-    Z += front * ridge * lerp(.16, .46, smooth((.2 - y) / .5));
-    Z += front * .12 * bump(ax, y, .09, -.3, .05, .05);
-    Z += front * .1 * bump(x, y, 0, -.5, .3, .12);
-    p.setXYZ(i, X, Y, Z);
-    c.copy(base).lerp(low, smooth((-z + .2) / .9) * .75).lerp(low, .35 * smooth((-y - .75) / .3));
-    c.lerp(blush, front * .5 * bump(ax, y, .6, -.24, .17, .12)).lerp(shadow, front * .75 * bump(ax, y, .43, .25, .23, .1));
-    // Scales where another woman's hair would start.
-    if (y > .5) c.lerp(scale, smooth((y - .5) / .18) * (.65 + .35 * Math.sin(x * 26) * Math.sin(z * 26 + y * 20)));
-    colors.set([c.r, c.g, c.b], i * 3);
-  }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3)); g.computeVertexNormals();
-  const kit = new Kit(), face = g.toNonIndexed(), out = kit;
-  // Earrings the size of cartwheels, and a beauty spot.
-  for (const k of [-1, 1]) {
-    out.ball(.2, MINT_DARK, { x: k * 1.24, y: -.2, z: .05, sx: .5 }, [10, 8]).ring(.62, .085, GOLD, { x: k * 1.36, y: -1.05, z: .1, ry: Math.PI / 2 - k * .3 }).ball(.15, 0xff4f9e, { x: k * 1.36, y: -1.72, z: .1 }, [8, 6]);
-  }
-  out.ball(.06, INK, { x: .52, y: -.72, z: 1.13 }, [6, 5]);
-  return join([face, out.build()]);
-}
-
-/** Join vertex-coloured geometries (position, normal, colour), dropping whatever else they carry. */
-function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) {
-    const arrays = parts.map(part => part.getAttribute(name).array), out = new Float32Array(arrays.reduce((n, a) => n + a.length, 0));
-    let at = 0; for (const a of arrays) { out.set(a as Float32Array, at); at += a.length; }
-    g.setAttribute(name, new THREE.BufferAttribute(out, 3));
-  }
-  for (const part of parts) part.dispose();
-  g.computeBoundingSphere();
-  return g;
-}
-
-function irisGeometry(): THREE.BufferGeometry {
-  return new Kit().add(new THREE.CircleGeometry(.2, 20), 0xffffff, { z: .345 }).add(new THREE.CircleGeometry(.055, 12), 0x120818, { z: .36, sy: 2.6 }).build();
-}
-
-/** An upper lid: a shell over the eye that swings down over it, painted, lashed. */
-function lidGeometry(k: number): THREE.BufferGeometry {
-  const kit = new Kit();
-  kit.add(new THREE.SphereGeometry(.415, 20, 10, 0, Math.PI * 2, 0, Math.PI * .5), SHADOW, { rx: Math.PI / 2 - .15 });
-  for (let i = 0; i < 7; i++) {
-    const a = (i - 3) / 3 * 1.0;
-    kit.tube(.004, .035, .4 + .1 * Math.max(0, k * a), 4, INK, { x: Math.sin(a) * .42, y: -.07, z: Math.cos(a) * .47, rx: 1.15, rz: -a * .75 - k * .12 });
-  }
-  return kit.build();
-}
-
-function browGeometry(k: number): THREE.BufferGeometry {
-  const kit = new Kit();
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5, x = (t - .4) * 1.0;
-    kit.block(.24, .13 - t * .06, .1, .03, INK, { x: k * x, y: .22 * Math.sin(Math.min(1, t * 1.25) * Math.PI * .72) - .06, z: -.12 * t * t, rz: k * (.62 - t * 1.25) });
-  }
-  return kit.build();
-}
-
-function lipGeometry(): THREE.BufferGeometry {
-  // A cupid's bow: a ring pinched at the top and drawn out at its corners.
-  const g = new THREE.TorusGeometry(.4, .13, 10, 30), p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i), y = p.getY(i); const z = p.getZ(i);
-    if (y > 0) y -= .16 * Math.exp(-((x / .13) ** 2)); else y *= 1.12;
-    x *= 1.28; y *= .8 * (1 - .28 * smooth(Math.abs(x) / .7));
-    p.setXYZ(i, x, y, z - Math.abs(x) * .24);
-  }
-  g.computeVertexNormals();
-  return new Kit().add(g, LIP).build();
-}
-
-function mouthGeometry(): THREE.BufferGeometry {
-  return new Kit().add(new THREE.CircleGeometry(.47, 22), 0x2a0618, { z: -.09, sy: .78 }).box(.56, .13, .05, 0xf6ead0, { y: .2, z: -.05 })
-    .ball(.25, 0xb03358, { y: -.24, z: -.1, sy: .5, sz: .4 }, [12, 8]).build();
-}
 
 function glassesGeometry(): THREE.BufferGeometry {
   const kit = new Kit(), rim = 0xf5efe4;
@@ -447,6 +380,17 @@ function gownGeometry(): THREE.BufferGeometry {
   kit.turn([[1.8, 2.5], [1.62, 2.75], [1.05, 3.2], [.86, 3.35]], 28, 0x82256f, { sz: 1.05 });
   for (const [r, y, n] of [[2.7, 1.36, 26], [2.32, 1.93, 22], [1.78, 2.53, 18]] as const)
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; kit.ball(.17, 0xc65aa0, { x: Math.cos(a) * r, y, z: Math.sin(a) * r * 1.1, sy: .7 }, [7, 5]); }
+  return kit.build();
+}
+
+/** From the waist down she is what her hair is. */
+function serpentGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(66)), top = 3.35;
+  for (let i = 0; i < 22; i++) {
+    const y = top - i * .62, r = lerp(.9, 2.15, smooth(i / 11)), next = lerp(.9, 2.15, smooth((i + 1) / 11)), z = SEAT.z - .9 * Math.sin(i * .2);
+    kit.turn([[next * .97, y - .66], [lerp(r, next, .5) * 1.07, y - .34], [r * .97, y]], 24, i % 2 ? 0x2ba56a : 0x147055, { z }, .06);
+    kit.block(lerp(r, next, .5) * 1.15, .5, .5, .14, 0xe9c588, { z: z + lerp(r, next, .5) * .93, y: y - .33 }, .05);
+  }
   return kit.build();
 }
 

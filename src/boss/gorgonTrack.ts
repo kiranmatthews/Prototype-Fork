@@ -3,6 +3,7 @@ import type { Level } from '../level';
 import { Rail } from '../rails';
 import { puffs } from '../puffs';
 import { litByGaze, type GazeLight } from './gorgonGaze';
+import type { LookingGlass } from './gorgonGlass';
 import { Dice, disposeTree, glowTexture, Kit, wrap } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
 
@@ -191,6 +192,13 @@ export class GorgonTrack {
     }
   }
 
+  /** What stands behind the rider stands in her mirror too. */
+  reflect(glass: LookingGlass): void {
+    const lit = glass.seen(new THREE.MeshLambertMaterial({ vertexColors: true })), gold = glass.seen(new THREE.MeshPhongMaterial({ color: 0xe9ad4c, emissive: 0xa8620f, emissiveIntensity: .85, specular: 0xfff0c0, shininess: 60 }));
+    for (const mesh of [...this.decks, this.beams, this.frames, this.piers, this.posts]) glass.twin(mesh, lit);
+    glass.twin(this.bars, gold); glass.twin(this.lamps, glass.seen(new THREE.MeshBasicMaterial({ color: 0xffd98a })));
+  }
+
   // ------------------------------------------------------------ the line --
 
   /** Lay the line afresh along x = `origin` for a chase that starts at `s`, her wagon at `wagon`. */
@@ -267,6 +275,15 @@ export class GorgonTrack {
       this.barsDirty = true;
     }
     this.lanes[lane].cut(Math.floor(s0 / TILE) * TILE, Math.ceil(s1 / TILE) * TILE);
+  }
+
+  /** Something has been over the line, up to s, that nothing stands up to. (He is ahead of it: the lines he may be on are let be.) */
+  wreck(s: number): void {
+    for (let slot = 0; slot < SLOTS; slot++) {
+      const tile = this.tileOf[slot], state = this.state[slot]; if (tile <= -999999 || (tile + 1) * TILE > s || (!state.deck && !state.frame)) continue;
+      const deck = state.deck; this.state[slot] = RAZED; this.sinkFloor(slot); this.dirty = this.barsDirty = true;
+      if (deck) this.crumble(tile * TILE, 'raze'); else for (let lane = 0; lane < LANES; lane++) if (state.rails[lane]) this.throwRail(lane, tile * TILE);
+    }
   }
 
   /** Turn a lane to stone (0..1) from s0 to s1: how pale its rail and girder are drawn. */
