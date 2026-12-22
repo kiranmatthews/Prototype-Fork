@@ -126,14 +126,14 @@ export class Lock {
   settle(rig: GorgonRig, there: boolean): void {
     this.free(); this.snake.mend(); this.whips.length = 0; this.set(there ? 'hair' : 'gone'); this.snake.shown = there;
     this.snake.rail.grindable = false; this.fresh = true; this.girth = HAIR_GIRTH;
-    if (there) { this.step(0, rig, 0, 0, () => -900); this.snake.snap(); }
+    if (there) { this.step(0, rig, 0, 0, () => -900, 0); this.snake.snap(); }
     rig.bald(this.index, !there);
   }
 
   // ------------------------------------------------------------ the step --
 
   /** `moved` is how far the wagon has come this step; her frame is the rig's. */
-  step(dt: number, rig: GorgonRig, moved: number, clock: number, floor: (x: number, z: number) => number, riderS = 0): void {
+  step(dt: number, rig: GorgonRig, moved: number, clock: number, floor: (x: number, z: number) => number, riderS: number): void {
     if (this.mode === 'gone') return;
     this.t += dt; this.snake.step(dt); this.snake.remember();
     if (this.mode === 'torn') {
