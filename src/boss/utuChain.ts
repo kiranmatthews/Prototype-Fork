@@ -364,7 +364,7 @@ export class UtuChainView {
       return mesh;
     };
     this.glow = strip('Utu chain glow', [-1, 0, 1], 1.6, .75, 6);
-    this.body = strip('Utu wave body', [.62, .2], 1, .62, 5);
+    this.body = strip('Utu wave body', [.36, .08], 1, .86, 5);
     this.blur = strip('Utu chain blur', [-1, 1], .3, .5, 5, 1);
     this.group.add(this.links, this.blur, this.body, this.glow);
     // A knot: three turns of chain round a heart of light.

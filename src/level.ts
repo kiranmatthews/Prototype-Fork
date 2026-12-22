@@ -4737,6 +4737,9 @@ export class Level {
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
+  /** A solid that an encounter puts in the rider's way and moves itself (a head that has come down on the stage). It stops
+   * him; there is nothing to kick off, and its top is no ledge. */
+  addEncounterWall(box: THREE.Box3): void { this.walls.push(box); this.invisibleWalls.add(box); this.unplantableWalls.add(box); }
   containmentWalls: THREE.Box3[] = []; // closed-course safety barriers; resolved together at corners
   vertBacks: THREE.Box3[] = []; // accepted analytic-pipe backing slabs
   vertBacksSkipped = 0; // exact swept-transition intersections rejected at build time

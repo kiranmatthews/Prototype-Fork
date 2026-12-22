@@ -42,9 +42,9 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, seed = 1,
   const spin = wait => { m.spin = 3; m.spinWait = wait; };
 
   return function decide(p, b) {
-    seen.push(b); if (seen.length > long + 1) seen.shift();
+    seen.push(b); if (seen.length > long + 2) seen.shift();
     /** What he has had time to take in, and what he has had time to make out. */
-    const old = seen[Math.max(0, seen.length - 1 - late)], made = seen[0];
+    const ago = n => seen[Math.max(0, seen.length - 1 - n)], old = ago(late), made = ago(long);
     const s = { moveX: 0, moveY: 0 }, x = p.pos.x, grounded = p.grounded && p.state === 'ride';
     if (grounded) m.doubled = false;
     let crouch = false, go = 0, slideTo = null;
@@ -77,7 +77,8 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, seed = 1,
     }
 
     // The string: read a moment late, but by the way it is going, not only by where it is.
-    const c = b.chain, o = old.chain, lean = made.chain.tilt, leaning = lean - (m.lean ?? lean), taut = o.slack < .5 && o.belly < .5;
+    // (it rattles before it tips: once he has seen what comes of that, he is only waiting for it to go)
+    const knows = (m.turns ?? 0) > 2 ? late : long, c = b.chain, o = old.chain, lean = ago(knows).chain.tilt, leaning = lean - ago(knows + 1).chain.tilt, taut = o.slack < .5 && o.belly < .5;
     if (taut && old.bow !== 'armed' && o.heat > .3) {
       const at = xx => o.level + o.tilt * Math.max(-1, Math.min(1, xx / RUN)) - LINK, y = at(x);
       const falling = o.level < m.level - .002, rising = o.level > m.level + .002;
@@ -97,7 +98,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, seed = 1,
       } else if (y < 1.75 || falling && o.level < 2.31) { crouch = true; if (Math.abs(x) > 8) m.dir = -Math.sign(x); go = can.crawl ? m.dir : 0; }
       else if (y < 2.95 && !(rising && o.level > 2.7) || falling) crouch = true;
     }
-    m.lean = lean; m.level = o.level;
+    m.level = o.level;
     // A chord: to the nearest still point, and down. A slide goes five metres, which is about how far the next one is.
     const hums = r => r.foresee > .15 || r.amp > .1;
     if (!hums(b.ring)) m.rang = 0; else if (++m.rang === 1) m.chords = (m.chords ?? 0) + 1;

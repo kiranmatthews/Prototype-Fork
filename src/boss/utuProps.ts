@@ -5,7 +5,7 @@ const lerp = THREE.MathUtils.lerp;
 const CHROME = '#dfe4ea', STEEL = '#8d939d', IRON = '#3a383f', RUBBER = '#1d1b20', CYAN = '#22d6f2';
 
 const haloVertex = 'varying vec2 vH; void main() { vH = position.xy * 2.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-const haloFragment = 'varying vec2 vH; uniform vec4 glow; void main() { float k = pow(max(0., 1. - length(vH)), 2.3) * glow.w; if (k < .004) discard; gl_FragColor = vec4(glow.rgb * k, 1.);\n#include <colorspace_fragment>\ngl_FragColor.a = min(1., k * .55); }';
+const haloFragment = 'varying vec2 vH; uniform vec4 glow; void main() { float r = length(vH), k = pow(max(0., 1. - r), 2.3) * smoothstep(1., .5, r) * glow.w; if (k < .0006) discard; gl_FragColor = vec4(glow.rgb * k, 1.);\n#include <colorspace_fragment>\ngl_FragColor.a = min(1., k * .55); }';
 /** The light round something that burns, or that can be sent back. */
 export class UtuHalo {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
@@ -179,11 +179,11 @@ export class UtuBall extends UtuProp {
 /** The lump on the big one's head: it throbs, cyan, under two strips of plaster that do no good at all. */
 export class UtuLump extends UtuProp {
   private readonly skin: UtuMaterial;
-  private readonly light = this.halo(6.4, .2);
+  private readonly light = this.halo(4.4, .5);
   constructor() {
     super('Utu lump');
     this.skin = this.coat();
-    const low = new THREE.Color('#b4526a'), mid = new THREE.Color('#1fb6d2'), hot = new THREE.Color('#5cf0ff');
+    const low = new THREE.Color('#5d2350'), mid = new THREE.Color('#0a6f9c'), hot = new THREE.Color('#19c6ea');
     const swell: Paint = (_x, y, _z, out) => { const k = THREE.MathUtils.clamp((y + .25) / .75, 0, 1); out.copy(k < .4 ? low : mid).lerp(k < .4 ? mid : hot, k < .4 ? k / .4 : (k - .4) / .6); };
     const k = new UtuKit(); k.shade = .1;
     k.add(new THREE.SphereGeometry(.66, 26, 18), swell, 'gloss', [0, .1, 0], [0, 0, 0], [1.02, 1.05, 1]).add(new THREE.SphereGeometry(.36, 20, 14), swell, 'gloss', [.24, .66, .1]).add(new THREE.SphereGeometry(.2, 16, 10), swell, 'gloss', [.3, 1.0, .12]);
@@ -192,7 +192,11 @@ export class UtuLump extends UtuProp {
     p.add(new THREE.BoxGeometry(.2, .2, .1), '#fff4df', 'cloth', [-.14, .2, .68], [-.2, 0, .8]);
     this.kit(p, this.coat());
   }
-  grow(k: number, beat = 0): void { this.root.scale.setScalar(Math.max(.001, k)); this.skin.flash.set(.55, 1.2, 1.3, .1 + .5 * Math.max(0, beat)); this.light.cold(.7 + .4 * Math.max(0, beat)); }
+  grow(k: number, beat = 0): void { this.root.scale.setScalar(Math.max(.001, k)); this.skin.flash.set(.12, .95, 1.25, .5 * Math.max(0, beat)); this.light.cold(.5 + .4 * Math.max(0, beat)); }
+  /** On the top of a skull, standing the way that points. */
+  sit(crown: THREE.Vector3, middle: THREE.Vector3): void { const x = crown.x - middle.x, y = Math.max(.2, crown.y - middle.y); this.turn = -Math.atan2(x, y) * .8; this.at.copy(crown); this.at.x -= x * .13; this.at.y -= y * .13; }
+  /** The top of it, full grown (level space). */
+  get top(): number { return this.at.y + 1.12 * Math.cos(this.turn); }
 }
 
 /** A koala spread flat against the sky: the picture on every sign out here, and the hole he leaves in the last one. */
