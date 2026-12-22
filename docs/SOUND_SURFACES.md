@@ -2,7 +2,7 @@
 
 Generated from the game catalogue with `node tools/player-foley/inventory.mjs --write`. See the [listening guide](PLAYER_FOLEY.md) and [trigger map](PLAYER_SOUND_MAP.md).
 
-69 registered levels, 65 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
+70 registered levels, 66 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
 
 ## Surface tags
 
@@ -10,11 +10,11 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 9005 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
-| solid | 1641 | support | treehouse-trail / Exact visible river stone support 1 |
+| (untagged) | 9017 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| solid | 1645 | support | treehouse-trail / Exact visible river stone support 1 |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | pavement | 537 | concrete | flats / ramp |
-| stone | 309 | stone | flats / wall |
+| stone | 318 | stone | flats / wall |
 | coast-terrain | 210 | support | test / Test Course 0 |
 | bay-paving | 152 | concrete | coastal-street-run / Market Flat |
 | snow | 129 | snow | bonus-powderkeg-peak / Loading bay: arrival and the opening pile |
@@ -123,10 +123,11 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-rolling-bones | 111 | 2 | box, crumble, gate, mover, pit, torch, water |
 | bonus-cinder-sanctum | 192 | 3 | box, firetiki, fuse/switch, gate, pit, torch |
 | bonus-powderkeg-peak | 97 | 7 | box, crumble, crusher, fuse/switch, gate, pit, torch |
-| caldera-vert | 12 | 2 | checkpoint, gate, vertramp |
+| caldera-vert | 13 | 2 | checkpoint, gate, vertramp |
+| rusty-rails | 9 | 1 | checkpoint, gate |
 | codex-lab | 4769 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, fuse/switch, gate, mover, pit, rail, vertramp |
-| side-pipe-lab | 400 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |
-| side-pipe-lab-forward | 394 | 3 | box, checkpoint, clock, crumble, crusher, enemy, fuse/switch, gate, mover, phasepad, pit, rail, slotstep, trampoline, vertramp |
+| side-pipe-lab | 423 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
+| side-pipe-lab-forward | 416 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
 | side-platform-lab | 399 | 10 | angryball, bonusplatform, box, checkpoint, clock, colouredgem, crumble, crystal, enemy, firetiki, fuse/switch, gate, glass, grindosaurus, hanging bridge, metal, mover, pendulum, pit, rail, returnportal, rope, ropeswing, sign, speedpad, spinbridge, stone, swim, terrain, thorn, torch, trampoline, trickgate, trickrail, tumblezone, vertramp, water, woodpath |
 | ember-court | 52 | 1 | checkpoint, gate |
 | waterfall-climb | 957 | 6 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, gate, mover, pit, rail, spinbridge, trampoline, water |

@@ -101,11 +101,11 @@ export const gorgonVoice = {
       return sing(ctx, out, now, .34, [
         { at: 0, for: each, from: 440 * k, vowel: 'oh', loud: .6 }, { at: each, for: each, from: 554 * k, vowel: 'oh', into: 'ah', loud: .75 },
         { at: each * 2, for: each, from: 659 * k, vowel: 'ah', loud: .9 }, { at: each * 3, for: each * 1.3, from: 880 * k, to: 932 * k, vowel: 'ah', into: 'ee' }]);
-    }, .7);
+    }, 1.45);
   },
   laugh(): void {
     sfx.synth('gorgonLaugh', (ctx, out, now) => sing(ctx, out, now, .4, [0, 1, 2, 3, 4, 5].map(i => ({
-      at: i * .13 + (i > 2 ? .05 : 0), for: .115 + (i === 5 ? .35 : 0), from: 988 / 2 ** (i * 2.2 / 12), to: 930 / 2 ** (i * 2.4 / 12), vowel: 'ah' as const, into: 'eh' as const, loud: 1 - i * .07 }))), .7);
+      at: i * .13 + (i > 2 ? .05 : 0), for: .115 + (i === 5 ? .35 : 0), from: 988 / 2 ** (i * 2.2 / 12), to: 930 / 2 ** (i * 2.4 / 12), vowel: 'ah' as const, into: 'eh' as const, loud: 1 - i * .07 }))), 1.25);
   },
   /** Hit where it hurts. */
   shriek(step = 0): void {
@@ -119,7 +119,7 @@ export const gorgonVoice = {
     sfx.synth('gorgonGasp', (ctx, out, now) => {
       air(ctx, out, now, { type: 'bandpass', from: 700, to: 2600, q: 1.6, gain: .5, attack: .26, decay: .1 });
       return sing(ctx, out, now, .26, [{ at: .05, for: .3, from: 520, to: 880, vowel: 'oh', into: 'ah', wobble: 0 }]) + .2;
-    }, .8);
+    }, 1.6);
   },
   /** The glasses come off. */
   rage(seconds = 1.8): void {
@@ -136,7 +136,7 @@ export const gorgonVoice = {
       return level;
     }, .85);
   },
-  sulk(): void { sfx.synth('gorgonSulk', (ctx, out, now) => sing(ctx, out, now, .32, [{ at: 0, for: .28, from: 587, to: 494, vowel: 'oh' }, { at: .3, for: .5, from: 494, to: 370, vowel: 'oh', into: 'oo', wobble: 1.6 }]), .6); },
+  sulk(): void { sfx.synth('gorgonSulk', (ctx, out, now) => sing(ctx, out, now, .32, [{ at: 0, for: .28, from: 587, to: 494, vowel: 'oh' }, { at: .3, for: .5, from: 494, to: 370, vowel: 'oh', into: 'oo', wobble: 1.6 }]), .8); },
 
   // --------------------------------------------------------- her snakes --
   hiss(seconds = .8, strength = 1): void {
@@ -145,18 +145,18 @@ export const gorgonVoice = {
       const flutter = ctx.createOscillator(), depth = ctx.createGain(); flutter.type = 'triangle'; flutter.frequency.value = 27; depth.gain.value = .1;
       flutter.connect(depth); depth.connect(level); flutter.start(now); flutter.stop(now + seconds); flutter.onended = () => { flutter.disconnect(); depth.disconnect(); };
       return seconds + .1;
-    }, .5 * strength);
+    }, .62 * strength);
   },
   /** A tail shaken: something is coming over the side. */
   rattle(strength = 1): void {
     sfx.synth('gorgonRattle', (ctx, out, now) => {
       for (let i = 0; i < 13; i++) air(ctx, out, now, { type: 'bandpass', from: 4200 + (i % 3) * 700, to: 3800, q: 3, gain: .5 * Math.sin((i + 1) / 14 * Math.PI), attack: .002, decay: .03, at: i * .043 });
       return .7;
-    }, .6 * strength);
+    }, 2.4 * strength);
   },
   /** The head comes down. */
   strike(): void {
-    sfx.synth('gorgonStrike', (ctx, out, now) => { air(ctx, out, now, { type: 'bandpass', from: 500, to: 3800, q: 1.1, gain: .7, attack: .15, decay: .08 }); return .3; }, .8);
+    sfx.synth('gorgonStrike', (ctx, out, now) => { air(ctx, out, now, { type: 'bandpass', from: 500, to: 3800, q: 1.1, gain: .7, attack: .15, decay: .08 }); return .3; }, 1.5);
   },
   /** ...and its teeth go into the sleepers. */
   bite(strength = 1): void {
@@ -175,17 +175,17 @@ export const gorgonVoice = {
       const creak = ctx.createOscillator(), depth = ctx.createGain(); creak.type = 'sawtooth'; creak.frequency.setValueAtTime(13, now); creak.frequency.linearRampToValueAtTime(29, now + seconds); depth.gain.value = .3;
       creak.connect(depth); depth.connect(level); creak.start(now); creak.stop(now + seconds); creak.onended = () => { creak.disconnect(); depth.disconnect(); };
       return seconds + .2;
-    }, .4);
+    }, 1.75);
   },
   squeal(strength = 1): void {
     sfx.synth('gorgonSqueal', (ctx, out, now) => {
       note(ctx, out, now, { type: 'sawtooth', from: 900, to: 1900, gain: .16, attack: .02, decay: .22, glide: .1 });
       note(ctx, out, now, { type: 'square', from: 1240, to: 2350, gain: .06, attack: .02, decay: .2, glide: .1 });
       return .35;
-    }, strength);
+    }, 2.3 * strength);
   },
   boing(): void {
-    sfx.synth('gorgonBoing', (ctx, out, now) => { for (let i = 0; i < 3; i++) note(ctx, out, now, { type: 'triangle', from: 200 + i * 40, to: 420 - i * 60, gain: .35 - i * .1, decay: .13, at: i * .09 }); return .5; }, .8);
+    sfx.synth('gorgonBoing', (ctx, out, now) => { for (let i = 0; i < 3; i++) note(ctx, out, now, { type: 'triangle', from: 200 + i * 40, to: 420 - i * 60, gain: .35 - i * .1, decay: .13, at: i * .09 }); return .5; }, 1.4);
   },
   /** The nth bead of a run bursts. */
   pop(n: number): void {
@@ -236,7 +236,7 @@ export const gorgonVoice = {
       air(ctx, out, now, { type: 'highpass', from: 900, to: 5000, gain: .7, attack: .01, hold: .2, decay: .6 });
       for (const s of [12, 19, 24, 31]) note(ctx, out, now, { type: 'triangle', from: semis(s), to: semis(s - .4), gain: .15, decay: 1.1 });
       return 1.4;
-    }, .85);
+    }, .64);
   },
   /** Something living goes hard. */
   petrify(strength = 1): void {
@@ -244,7 +244,7 @@ export const gorgonVoice = {
       for (let i = 0; i < 9; i++) air(ctx, out, now, { type: 'highpass', from: 2400 - i * 120, to: 1500, gain: .42 - i * .03, attack: .001, decay: .045, at: i * .038 });
       note(ctx, out, now, { type: 'triangle', from: 420, to: 105, gain: .4, decay: .4 });
       return .6;
-    }, .8 * strength);
+    }, 1.25 * strength);
   },
   crack(strength = 1): void {
     sfx.synth('gorgonCrack', (ctx, out, now) => {
@@ -278,14 +278,14 @@ export const gorgonVoice = {
   hurl(): void {
     sfx.synth('gorgonHurl', (ctx, out, now) => {
       sing(ctx, out, now, .4, [{ at: 0, for: .2, from: 740, to: 988, vowel: 'ah' }]); air(ctx, out, now, { type: 'bandpass', from: 500, to: 2600, q: 1.4, gain: .5, attack: .05, decay: .28 }); return .6;
-    }, .6);
+    }, .88);
   },
   /** A tress wearing through: how far gone it is, 0..1. */
   fray(k: number): void {
     sfx.synth('gorgonFray', (ctx, out, now) => {
       for (let i = 0; i < 3; i++) note(ctx, out, now, { type: 'triangle', from: 300 + 520 * k + i * 40, to: 200 + 300 * k, gain: .2, decay: .08, at: i * .035 });
       air(ctx, out, now, { type: 'bandpass', from: 1500 + 1800 * k, to: 900, q: 3, gain: .3, attack: .002, decay: .08 }); return .25;
-    }, .35 + .3 * k);
+    }, .85 + .6 * k);
   },
   /** ...and it parts. */
   part(): void {
@@ -294,7 +294,7 @@ export const gorgonVoice = {
       air(ctx, out, now, { type: 'highpass', from: 1200, to: 4200, gain: .8, attack: .002, decay: .22 });
       for (const [i, s] of [0, 7, 12, 19].entries()) note(ctx, out, now, { type: 'triangle', from: semis(s), gain: .16, decay: .6, at: .05 + i * .03 });
       return 1;
-    }, .9);
+    }, .72);
   },
   /** A handcar goes by, somebody stone aboard. */
   handcar(): void {
@@ -303,7 +303,7 @@ export const gorgonVoice = {
       for (let i = 0; i < 9; i++) { const at = i * .085 + i * i * .004; note(ctx, out, now, { from: 170, to: 88, gain: .34, decay: .05, at }); air(ctx, out, now, { type: 'bandpass', from: 2100, to: 1100, q: 2.4, gain: .3, attack: .001, decay: .035, at }); }
       note(ctx, out, now, { type: 'sawtooth', from: 1480, to: 1130, gain: .035, attack: .5, decay: .5, at: .3 });
       return 1.3;
-    }, .6);
+    }, 1);
   },
   /** Four wheels over a joint in the line. */
   wheels(strength: number, rate: number): void {
@@ -322,14 +322,14 @@ export const gorgonVoice = {
         air(ctx, out, now, { type: 'bandpass', from: 2300, to: 2500, q: 1, gain: .22, attack: .03, hold: long * .5, decay: long * .5, at });
       }
       return 1.5;
-    }, .5);
+    }, .9);
   },
   brakes(seconds: number): void {
     sfx.synth('gorgonBrakes', (ctx, out, now) => {
       note(ctx, out, now, { type: 'sawtooth', from: 1950, to: 1240, gain: .06, attack: .05, decay: seconds }); note(ctx, out, now, { type: 'sawtooth', from: 2610, to: 1730, gain: .04, attack: .05, decay: seconds });
       air(ctx, out, now, { type: 'bandpass', from: 3600, to: 2100, q: 3, gain: .3, attack: .05, decay: seconds });
       return seconds + .1;
-    }, .55);
+    }, 2.2);
   },
   /** The nth bulb round her mirror comes on. */
   bulb(n: number): void {
@@ -338,7 +338,7 @@ export const gorgonVoice = {
       air(ctx, out, now, { type: 'highpass', from: 5200, to: 7600, gain: .16, attack: .001, decay: .05 });
       note(ctx, out, now, { from: f * 2, gain: .24, decay: .6 }); note(ctx, out, now, { type: 'triangle', from: f, gain: .2, decay: .35 }); note(ctx, out, now, { from: f * 5.4, gain: .05, decay: .2 });
       return .8;
-    }, .7);
+    }, 1);
   },
   /** A great metal disc spinning down on stone: slower turns, faster rings. */
   coin(seconds: number): void {
@@ -356,7 +356,7 @@ export const gorgonVoice = {
       air(ctx, out, now, { type: 'lowpass', from: 5200, to: 320, gain: 1, attack: .02, hold: .12, decay: 1.5 });
       air(ctx, out, now, { type: 'highpass', from: 2600, to: 5200, gain: .4, attack: .25, hold: .3, decay: 1.6, at: .2 });
       return 2.3;
-    }, .85 * strength);
+    }, .68 * strength);
   },
   /** The same voice from a chest eleven times the size. */
   roar(seconds = 1.6): void {
