@@ -12783,11 +12783,12 @@ export class Player {
       // Left the ground without jumping: rolling off a kicker on the board is a
       // board air; stepping off a ledge on foot is a platforming fall.
       this.airGrav = this.freeSkate ? 'board' : 'foot';
+      // (a vert lip is left level, whatever he climbed just before he came to it: LIP_ROLL_OFF)
+      const liftTy = this.lipRollOff ? 0 : this.takeoffTy;
       // Off a kicker lip or a sloped run-out: ballistic.
-      this.floatAir = this.freeSkate && (this.takeoffTy > 0.05 || this.rideNormal.y < 0.985);
+      this.floatAir = this.freeSkate && (liftTy > 0.05 || this.rideNormal.y < 0.985);
       // Authored kicker launch: leaving an uphill lip converts the climb to
       // lift (forward travel only — backing off an edge just drops).
-      const liftTy = this.takeoffTy;
       this.vVel =
         this.speed > 0 && liftTy > 0.05
           ? Math.min(liftTy * this.speed, CONST.maxFallSpeed)
