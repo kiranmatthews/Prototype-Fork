@@ -1,14 +1,16 @@
 import * as THREE from 'three';
-import { clamp, Dice } from './gorgonKit';
+import { clamp, Dice, smooth } from './gorgonKit';
 import { LANE_GAP, laneX } from './gorgonLanes';
+import type { Snake } from './gorgonSnake';
 
 // What the fight throws in the air and paints on the line: pooled sparks and scraps, the mark a blow
-// leaves on a lane before it lands, and the ring a hit sends out. Gold means ride it; this pink means leave.
+// leaves on a lane before it lands, the ring a hit sends out, and the light round what comes at him along what he
+// rides. Gold means ride it; pink means leave; red means hop it.
 
 const COUNT = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-export const DANGER = new THREE.Color(0xff2f7e), RIDE = new THREE.Color(0xffb02e);
+export const DANGER = new THREE.Color(0xff2f7e), RIDE = new THREE.Color(0xffb02e), HOP = new THREE.Color(0xff2a12);
 
 export interface Burst { count: number; speed: number; size?: number; up?: number; life?: number; color: THREE.ColorRepresentation; to?: THREE.ColorRepresentation;
   gravity?: number; along?: number; spread?: number; }
@@ -157,4 +159,47 @@ export class HitRing {
     this.mesh.scale.setScalar(this.size); (this.mesh.material as THREE.ShaderMaterial).uniforms.uAge.value = 1 - (1 - this.age) ** 2;
   }
   clear(): void { this.age = 1; }
+}
+
+const GLOWS = 8;
+/** Red round what is to be hopped, and round nothing else: a soft light in the air about it, face on to the lens. It holds
+ * back what lies behind it as well as adding to it: only added to this sea and this moon it would be pink, and pink means leave. */
+export class RippleGlow {
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(GLOWS), 1).setUsage(THREE.DynamicDrawUsage);
+  private count = 0;
+
+  constructor(parent: THREE.Object3D) {
+    const card = new THREE.PlaneGeometry(2, 2); card.setAttribute('heat', this.heat);
+    this.mesh = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, uniforms: { uHop: { value: HOP } },
+      // (drawn a metre nearer than it is, and no bigger for it: what it is about lies half in front of it, not cut through by it)
+      vertexShader: `attribute float heat; varying vec2 vAt; varying float vHeat;
+        void main(){ vAt = position.xy; vHeat = heat; vec4 c = modelViewMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
+          c.xy += position.xy * instanceMatrix[0].x; c.xyz *= 1.0 + 1.0 / c.z; gl_Position = projectionMatrix * c; }`,
+      fragmentShader: `varying vec2 vAt; varying float vHeat; uniform vec3 uHop;
+        void main(){ float q = dot(vAt, vAt); if (q >= 1.0) discard; float a = (1.0 - q) * (1.0 - q) * vHeat * 0.75;
+          gl_FragColor = vec4(uHop, 1.0);
+          #include <colorspace_fragment>
+          gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.8); }` }), GLOWS);
+    this.mesh.name = 'Red round a ripple'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    parent.add(this.mesh); this.present();
+  }
+
+  /** One at a point, `size` metres to its edge, `heat` 0..1. Lit only while it is asked for every frame. */
+  at(point: THREE.Vector3, size: number, heat: number): void {
+    if (heat < .02 || this.count >= GLOWS) return;
+    this.heat.setX(this.count, heat); this.mesh.setMatrixAt(this.count++, _m.makeScale(size, size, size).setPosition(point));
+  }
+
+  /** One for each ripple in a snake that has been presented. It goes out as the ripple gets to him: his own back hides it by
+   * then, and from there on it would be a curtain between him and the lens. */
+  take(snake: Snake, size: number, riderS: number): void {
+    if (snake.shown) for (const hump of snake.humps) this.at(snake.crown(hump.s, _p), size, hump.heat * smooth((hump.s - riderS - .5) / 3));
+  }
+
+  /** What was asked for since the last time, and nothing else. (All of them are drawn, the idle ones at no size: none is ever drawn for the first time in mid-fight.) */
+  present(): void {
+    for (; this.count < GLOWS; this.count++) this.mesh.setMatrixAt(this.count, ZERO);
+    this.count = 0; this.mesh.instanceMatrix.needsUpdate = this.heat.needsUpdate = true;
+  }
 }

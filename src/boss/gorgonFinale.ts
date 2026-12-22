@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { puffs } from '../puffs';
 import { Rail } from '../rails';
 import type { EncounterRider, EncounterShot } from './encounter';
-import type { HitRing, LaneMarks, Motes } from './gorgonFx';
+import type { HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
 import type { Gaze } from './gorgonGaze';
 import { Beam, BRIDGE, Current, Giant, GIANT, riderFigure, Tail } from './gorgonGiant';
 import { LookingGlass } from './gorgonGlass';
@@ -34,13 +34,13 @@ const LEAD = 21;
 const LOOK = { all: 4.35, aghast: .3, stone: 1.05, turn: 1.85, back: 4.0 } as const;
 const HEAD_HALF = 1.72 * GIANT;
 /** On the bridge: from where on (m) she sends a hump down it, and where it is to meet him. */
-const HUMPS = [[.4, 13], [43, 59.5]] as const;
+const HUMPS = [[.4, 16], [43, 59.5]] as const;
 /** How far over she is when her head meets the line. */
 const TOPPLE = .84;
 
 export interface Show {
   readonly root: THREE.Group; readonly track: GorgonTrack; readonly world: GorgonWorld; readonly rig: GorgonRig; readonly gaze: Gaze;
-  readonly marks: LaneMarks; readonly ring: HitRing; readonly sparks: Motes; readonly scraps: Motes; readonly dice: Dice;
+  readonly marks: LaneMarks; readonly ring: HitRing; readonly ripples: RippleGlow; readonly sparks: Motes; readonly scraps: Motes; readonly dice: Dice;
   origin: number; clock: number; wagonS: number; wagonV: number; lead: number; haul: 'lead' | 'drag' | 'bolt' | 'stand'; leaves: TileState; holdTo: number;
   riderX: number; riderY: number; riderS: number; pace: number; riderUp: boolean; riderHeld: boolean; riderDown: boolean; laneNow: number;
   shake: number; hitStop: number; beat: string; cut: boolean;
@@ -437,7 +437,7 @@ export class Finale {
     show.world.glare *= 1 - follow(4.5, dt);
     if (this.beamFor > 0) this.beamFor -= dt; if (this.blowFor > 0 && (this.blowFor -= dt) <= 0) this.blow = null;
     for (const beam of this.beams) beam.heat = this.beamFor > 0 && beam.heat > .5 ? 1 : beam.heat * (1 - follow(11, dt));
-    if (!this.stopped) { this.giant.step(dt, show.riderX, show.riderS, clock); this.tail.step(dt, show.origin, this.giant, clock); }
+    if (!this.stopped) { this.giant.step(dt, show.riderX, show.riderS, clock); this.tail.step(dt, show.origin, this.giant, clock, show.riderS); }
     this.current.step(dt, show.origin, show.wagonS, (s, bead) => {
       // (off her back, it takes the way her back goes)
       const { tail } = this; if (tail.rail.grindable && s > tail.s0 + 1 && s < tail.s0 + BRIDGE) { tail.along(s, _bead); bead.x = _bead.x; bead.y = _bead.y; } else bead.y += (.34 - bead.y) * .3;
@@ -483,7 +483,7 @@ export class Finale {
     const { show } = this, { rig } = show, o = show.origin;
     rig.bulbsLit = this.lit; this.glass.uniforms.uLit.value = this.shown; this.glass.uniforms.uGleam.value = this.gleam >= 1 ? 0 : this.gleam;
     this.leaper.position.lerpVectors(this.leapWas, this.leapAt, alpha); this.leaper.rotation.x = lerp(this.leapPitchWas, this.leapPitch, alpha);
-    this.giant.present(o, this.stopped ? 1 : alpha, show.clock); this.tail.snake.present(alpha, .8 + .2 * Math.sin(show.clock * 9));
+    this.giant.present(o, this.stopped ? 1 : alpha, show.clock); this.tail.snake.present(alpha, .8 + .2 * Math.sin(show.clock * 9)); show.ripples.take(this.tail.snake, 3.4, show.riderS);
     this.current.present(alpha); this.beams.forEach((beam, i) => beam.present(o + laneX(this.beamLanes[i] ?? 1), show.riderS - 11, show.wagonS + 2, show.clock));
     this.boulder.present(alpha); this.chunks.present(alpha);
     this.figure.position.set(o + show.riderX, show.riderY, -show.riderS); this.figure.visible = !show.riderDown;
