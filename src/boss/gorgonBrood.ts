@@ -59,7 +59,8 @@ export class Slitherling {
   private up = 0;
   /** Across: where its tail lies, and where it means to strike; and how far up. */
   private tailX = 0; private aimX = 0; private aimY = 0;
-  private wriggle = 1; private phase = 0; private stun = 0; private jerk = 0;
+  /** How it lies and holds its head: its bends and where they have got to, how far its head is tipped, how long it lies stunned, and the kick of a blow. */
+  private wriggle = 1; private phase = 0; private nod = 0; private stun = 0; private jerk = 0;
   /** How long this lunge is to take (s), and whether its jaws have shut. */
   private due = 0; private shut = true;
   /** The one that went before it. */
@@ -83,7 +84,7 @@ export class Slitherling {
 
   /** Out from under her wagon, teeth first. */
   emerge(origin: number, lane: number, s: number, speed: number, lead: Slitherling | null): void {
-    this.lane = lane; this.x = this.tailX = laneX(lane); this.y = 0; this.s = s; this.v = speed; this.lead = lead; this.up = this.stun = this.jerk = this.popped = this.trimmed = 0; this.wriggle = 1; this.shut = true;
+    this.lane = lane; this.x = this.tailX = laneX(lane); this.y = 0; this.s = s; this.v = speed; this.lead = lead; this.up = this.nod = this.stun = this.jerk = this.popped = this.trimmed = 0; this.wriggle = 1; this.shut = true;
     this.snake.mend(); this.snake.shown = true; this.set('come'); this.pose(origin); this.snake.snap();
   }
   hide(): void { this.state = 'off'; this.snake.shown = false; this.snake.rail.grindable = false; }
@@ -162,17 +163,19 @@ export class Slitherling {
 
   /** Its face, its hood, and how much it wriggles. */
   private look(dt: number, gap: number, him: Him): void {
-    const { snake } = this, up = this.state === 'rear', open = up || this.state === 'lunge' && !this.shut, low = 1 - clamp(this.up, 0, 1);
-    if (!up && this.state !== 'lunge') this.up *= 1 - follow(18, dt);
-    this.phase += dt * (up ? 7 : .6);
-    this.wriggle += ((this.state === 'ridden' ? 0 : this.stun > 0 ? .15 : this.state === 'lunge' ? 0 : this.state === 'spent' ? .3 : 1) - this.wriggle) * follow(this.state === 'ridden' ? 34 : this.state === 'lunge' ? 14 : 5, dt);
-    // (low down its head goes back for its jaws to be open: its chin stays off the ties)
-    snake.gape += ((open ? lerp(1, .68, low) : this.state === 'ridden' ? .3 : .06) - snake.gape) * follow(open ? 20 : 70, dt);
-    snake.headPitch += ((open ? lerp(-.42, .5, low) : 0) - snake.headPitch) * follow(open ? 20 : 50, dt); snake.headPitch += this.jerk * Math.sin(this.jerk * 26) * .3;
-    snake.headYaw = Math.atan2(him.x - this.x, Math.max(2, gap)) * clamp(this.up, 0, 1); snake.headRoll = this.jerk * Math.sin(this.jerk * 19) * .8;
-    snake.headScale = lerp(snake.headScale, HEAD * (up ? 1.45 : open ? 1.25 : 1), follow(open ? 12 : 30, dt));
-    snake.hood = clamp(this.up, 0, 1.1); snake.fire += ((open ? 1 : 0) - snake.fire) * follow(26, dt);
-    snake.glow += ((open ? .25 : 1) - snake.glow) * follow(12, dt);
+    const { snake, state } = this, up = state === 'rear', open = up || state === 'lunge' && !this.shut, low = 1 - clamp(this.up, 0, 1);
+    const ease = (now: number, want: number, rate: number): number => now + (want - now) * follow(rate, dt);
+    if (!up && state !== 'lunge') this.up = ease(this.up, 0, 18);
+    // It goes straight as it comes at him, and rigid under him.
+    const [writhe, soon] = state === 'ridden' ? [0, 34] : state === 'lunge' ? [0, 14] : [this.stun > 0 ? .15 : state === 'spent' ? .3 : 1, 5];
+    this.wriggle = ease(this.wriggle, writhe, soon); this.phase += dt * (up ? 7 : .6);
+    // (up, it looks down its nose at him; low down its head goes back for its jaws to be open: its chin stays off the ties)
+    snake.gape = ease(snake.gape, open ? lerp(1, .68, low) : state === 'ridden' ? .16 : .06, open ? 20 : 70);
+    this.nod = ease(this.nod, open ? lerp(-.42, .5, low) : 0, open ? 20 : 50);
+    snake.headPitch = this.nod + this.jerk * Math.sin(this.jerk * 26) * .7; snake.headRoll = this.jerk * Math.sin(this.jerk * 19) * .8;
+    snake.headYaw = Math.atan2(him.x - this.x, Math.max(2, gap)) * (1 - low);
+    snake.headScale = ease(snake.headScale, HEAD * (up ? 1.45 : open ? 1.25 : 1), open ? 12 : 30);
+    snake.hood = clamp(this.up, 0, 1.1); snake.fire = ease(snake.fire, open ? 1 : 0, 26); snake.glow = ease(snake.glow, open ? .25 : 1, 12);
   }
 
   /** The line along it: over the skull in six short steps, down the back in the rest, and from the first of it that is left. */
@@ -246,7 +249,7 @@ export class Brood {
   private toCome = 0; private wait = 0;
   /** Which side of the middle lane the next of a chain lies on: by turns. */
   private side = 1;
-  total = 0; killed = 0;
+  killed = 0;
   private readonly him: Him = { x: 0, y: 0, s: 0, v: 0, vx: 0, air: 0, down: false, on: null, off: 9 };
 
   constructor(kit: SnakeKit, parent: THREE.Object3D, count: number, private readonly motes: Motes, private readonly ring: HitRing) {
@@ -258,7 +261,7 @@ export class Brood {
   get busy(): boolean { return this.toCome > 0 || this.all.some(one => one.state !== 'off'); }
   get left(): number { return this.toCome + this.all.filter(one => one.alive).length; }
 
-  start(wave: Wave): void { this.wave = wave; this.toCome = this.total = wave.count; this.killed = this.wait = 0; this.him.off = 9; this.side = 1; }
+  start(wave: Wave): void { this.wave = wave; this.toCome = wave.count; this.killed = this.wait = 0; this.him.off = 9; this.side = 1; }
 
   /** `pace` is how fast he goes down the line, `limit` where her wagon is. Nothing is sent at a man who is `down`. */
   update(dt: number, origin: number, pace: number, limit: number, down: boolean): void {
@@ -294,7 +297,7 @@ export class Brood {
     }
   }
 
-  clear(): void { this.toCome = this.total = this.killed = 0; for (const one of this.all) one.hide(); }
+  clear(): void { this.toCome = this.killed = 0; for (const one of this.all) one.hide(); }
   present(alpha: number, pulse: number, glow: RippleGlow): void {
     for (const one of this.all) {
       one.snake.present(alpha, pulse);

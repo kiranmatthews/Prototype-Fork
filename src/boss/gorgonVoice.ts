@@ -155,18 +155,18 @@ export const gorgonVoice = {
       flutter.connect(depth); depth.connect(level); flutter.start(now); flutter.stop(now + seconds); flutter.onended = () => { flutter.disconnect(); depth.disconnect(); };
       note(ctx, out, now, { type: 'sawtooth', from: 58, to: 124, gain: .22, attack: seconds * .8, decay: .2 });
       return seconds + .3;
-    }, .9);
+    }, .65);
   },
   /** Its jaws clap shut: on nothing, or on a pair of trucks. */
   clack(strength = 1, steel = false): void {
     sfx.synth(steel ? 'gorgonClackSteel' : 'gorgonClack', (ctx, out, now) => {
       air(ctx, out, now, { type: 'bandpass', from: 2600, to: 1500, q: 2.4, gain: 1, attack: .001, decay: .04 });
       note(ctx, out, now, { type: 'square', from: 430, to: 130, gain: .4, decay: .05 }); note(ctx, out, now, { from: 180, to: 58, gain: .8, decay: .13 });
-      if (steel) for (const [i, f] of [741, 1187, 1793, 2637].entries()) note(ctx, out, now, { type: 'triangle', from: f, to: f * .985, gain: .36 - i * .06, decay: .55 - i * .09, at: .004 });
-      return steel ? .7 : .25;
-    }, strength);
+      if (steel) for (const [i, f] of [741, 1187, 1793, 2637].entries()) note(ctx, out, now, { type: 'triangle', from: f, to: f * .985, gain: .36 - i * .06, decay: 1 - i * .15, at: .004 });
+      return steel ? 1.1 : .25;
+    }, .8 * strength);
   },
-  /** A tail shaken: there is one on its way. */
+  /** A tail shaken: something is on its way. */
   rattle(strength = 1): void {
     sfx.synth('gorgonRattle', (ctx, out, now) => {
       for (let i = 0; i < 13; i++) air(ctx, out, now, { type: 'bandpass', from: 4200 + (i % 3) * 700, to: 3800, q: 3, gain: .5 * Math.sin((i + 1) / 14 * Math.PI), attack: .002, decay: .03, at: i * .043 });
@@ -206,9 +206,9 @@ export const gorgonVoice = {
   boing(): void {
     sfx.synth('gorgonBoing', (ctx, out, now) => { for (let i = 0; i < 3; i++) note(ctx, out, now, { type: 'triangle', from: 200 + i * 40, to: 420 - i * 60, gain: .35 - i * .1, decay: .13, at: i * .09 }); return .5; }, 1.4);
   },
-  /** The nth bead of a run bursts. */
-  pop(n: number): void {
-    const f = semis(RUN[Math.min(RUN.length - 1, Math.max(0, n - 1))]);
+  /** The nth bead of a run bursts; and every run of a wave sets out a step of the scale above the last. */
+  pop(n: number, run = 0): void {
+    const f = semis(RUN[Math.min(RUN.length - 1, Math.max(0, n - 1))] + [0, 2, 4, 5, 7][run % 5]);
     sfx.synth(`gorgonPop${n % 4}`, (ctx, out, now) => {
       air(ctx, out, now, { type: 'bandpass', from: 1900, to: 700, q: 1.2, gain: .5, attack: .001, decay: .06 });
       note(ctx, out, now, { type: 'triangle', from: f, gain: .42, decay: .3 }); note(ctx, out, now, { from: f * 2, gain: .16, decay: .4 });

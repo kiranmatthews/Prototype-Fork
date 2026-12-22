@@ -295,7 +295,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (this.finale.active) { this.finale.meet(dt, rider, s - before); if (!rider.alive) this.fallen(); return; }
     this.meetLocks(rider); this.meetTresses(rider, s - before); if (!rider.alive) { this.fallen(); return; }
     if (rider.alive && !this.defeated) this.brood.meet(rider, this.origin, {
-      onPop: (at, n) => { voice.pop(n); this.shake = Math.max(this.shake, .16); if (n === 1) this.ring.fire(at.x, at.y, at.z, 1.6, .22); },
+      onPop: (at, n) => { voice.pop(n, this.brood.killed); this.shake = Math.max(this.shake, .16); if (n === 1) this.ring.fire(at.x, at.y, at.z, 1.6, .22); },
       // (off its tail he is back on the line it lay on: the same grind goes on)
       onKill: () => {
         rider.takedown(false); this.hitStop = Math.max(this.hitStop, .06); this.shake = Math.max(this.shake, .4); if (this.mood === 'laugh' || this.mood === 'sit') this.setMood('sulk');
