@@ -69,6 +69,8 @@ export const gangVoice = {
   laugh(who: Throat): void {
     say('Laugh', who === 'brute' ? .75 : .45, (ctx, out, now) => { const n = who === 'brute' ? 5 : 7, gap = who === 'brute' ? .22 : .135; for (let i = 0; i < n; i++) throat(ctx, out, now + i * gap, gap * .8, PITCH[who] * (1.5 - .07 * i), .5, .7); return n * gap + .3; });
   },
+  /** Leaning over the side of it: he cannot see him. A growl that ends as a question. */
+  puzzled(): void { say('Puzzled', .7, (ctx, out, now) => { snore(ctx, out, now, .34, PITCH.brute * 1.2, .5); throat(ctx, out, now + .36, .55, PITCH.brute * 1.15, .5, 1.75); return 1.2; }); },
   /** Hit: the bellow goes up instead of down. */
   yelp(who: Throat): void {
     say('Yelp', who === 'brute' ? .9 : .7, (ctx, out, now) => { const p = PITCH[who]; throat(ctx, out, now, .3, p * 2.6, .55, .8); tone(ctx, out, now, { type: 'sawtooth', from: p * 9, to: p * 3.4, gain: .11, attack: .01, decay: .42 }); throat(ctx, out, now + .3, .5, p * 1.7, .4, .45); return 1.1; });
@@ -144,6 +146,8 @@ export const gangVoice = {
   thrown(): void { say('Thrown', 1.3, (ctx, out, now) => { hiss(ctx, out, now, { type: 'bandpass', from: 380, to: 1100, q: 1, gain: .6, attack: .18, decay: .5 }); return .8; }); },
   /** Backing up, as anything that size must. */
   reverse(): void { say('Reverse', .5, (ctx, out, now) => { for (const p of [1180, 2360]) { const o = tone(ctx, out, now, { type: 'square', from: p, to: p, gain: p > 2000 ? .08 : .3, attack: .004, decay: .19 }); void o; } return .3; }); },
+  /** Four tractor tyres, locked. */
+  squeal(): void { say('Squeal', .5, (ctx, out, now) => { for (const [p, g] of [[640, .2], [811, .16], [1290, .1]] as const) tone(ctx, out, now, { type: 'sawtooth', from: p * 1.15, to: p * .8, gain: g, attack: .04, decay: .5, glide: .5 }); hiss(ctx, out, now, { type: 'bandpass', from: 1900, to: 1100, q: 2.4, gain: .7, attack: .03, hold: .2, decay: .3 }); return .7; }); },
   /** The bottle goes: a whistle, and the floor of the thing comes up. */
   nitro(): void { say('Nitro', .84, (ctx, out, now) => { for (const [p, at] of [[2093, 0], [2794, .02], [3520, .05], [4186, .08]] as const) tone(ctx, out, now, { type: 'triangle', from: p, to: p * .9, gain: .16, decay: .3, at }); tone(ctx, out, now, { from: 150, to: 26, gain: 1.1, decay: .9, at: .03 }); hiss(ctx, out, now, { type: 'lowpass', from: 5200, to: 160, gain: 1, attack: .004, decay: .9, at: .03 }); hiss(ctx, out, now, { type: 'highpass', from: 5000, to: 2600, gain: .4, attack: .05, hold: .2, decay: .6 }); return 1.4; }); },
   /** The flail going round his head, a turn at a time. */

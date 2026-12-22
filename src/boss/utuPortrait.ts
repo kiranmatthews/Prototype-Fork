@@ -98,6 +98,7 @@ export interface GangHurt { l: Hurt; r: Hurt; b: Hurt; }
 export class GangPlate implements BossPlate {
   readonly levelId = 'utu-boys';
   readonly wide = 1.42;
+  readonly rounds = [4, 3, 3];
   constructor(private readonly hurt: Readonly<GangHurt>) {}
   /** (the big one is beside himself once he is on his own) */
   private get raging(): boolean { return this.hurt.l === 3 && this.hurt.r === 3; }

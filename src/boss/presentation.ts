@@ -170,12 +170,14 @@ export class BossPresentation {
         ctx.font = `bold ${small ? 15 : 20}px Roo,sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         ctx.lineJoin = 'round'; ctx.lineWidth = small ? 4 : 5; ctx.strokeStyle = '#140907';
         ctx.strokeText(title, left + 10, top - 7, barWidth); ctx.fillStyle = '#ffe9c2'; ctx.fillText(title, left + 10, top - 7, barWidth);
-        // Health: one notch per blow, grouped in threes for the three rounds.
-        const pips = boss.maxHealth, gap = 3, group = 7;
-        const pipWidth = (barWidth - gap * (pips - 1) - group * 2) / pips;
+        // Health: one notch per blow, grouped by the rounds they fall in.
+        const pips = boss.maxHealth, gap = 3, group = 7, rounds = this.plate.rounds ?? [3, 3, 3];
+        const pipWidth = (barWidth - gap * (pips - 1) - group * (rounds.length - 1)) / pips;
         ctx.fillStyle = '#140907'; ctx.fillRect(left - 3, top - 3, barWidth + 6, barHeight + 6);
         for (let i = 0; i < pips; i++) {
-          const px = left + i * (pipWidth + gap) + Math.floor(i / 3) * group;
+          let round = 0;
+          for (let n = rounds[0]; round < rounds.length - 1 && i >= n; n += rounds[round]) round++;
+          const px = left + i * (pipWidth + gap) + round * group;
           const filled = THREE.MathUtils.clamp(this.shownHealth - i, 0, 1);
           ctx.fillStyle = '#3a1c14'; ctx.fillRect(px, top, pipWidth, barHeight);
           if (filled > 0) {

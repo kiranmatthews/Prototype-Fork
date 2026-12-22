@@ -91,6 +91,8 @@ export interface BossPlate {
   readonly levelId: string;
   /** How wide the picture is, in its own heights. */
   readonly wide: number;
+  /** How many blows each round takes, from the last (the meter's near end) to the first. Threes, if it does not say. */
+  readonly rounds?: readonly number[];
   /** Changes whenever the picture does. */
   readonly state: string;
   paint(context: CanvasRenderingContext2D, height: number): void;

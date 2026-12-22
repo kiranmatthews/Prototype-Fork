@@ -35,6 +35,8 @@ export interface ChainWave {
   met: boolean;
   /** It has run off the end it was heading for: the encounter reads this and takes it away. */
   arrived: boolean;
+  /** Which wave of the fight it is. */
+  readonly id: number;
 }
 
 /** The standing wave of a plucked chain: `n` loops along the run, still at the nodes between them. */
@@ -73,10 +75,10 @@ export class UtuChain {
   tilt = 0;
   /** 0: the run is flat almost to its ends (a rope paid out along the floor). 1: one long belly (a skipping rope). */
   belly = 0;
-  /** Heat and cold of the whole chain, 0..1; and how far along it the heat has crept from its east end (1: all of it). */
+  /** Heat and cold of the whole chain, 0..1; and how far along it the heat has crept, from which end (1: all of it). */
   heat = 0;
   cold = 0;
-  creep = 1;
+  creep = 1; creepFrom: ChainEnd = 'r';
   readonly waves: ChainWave[] = [];
   readonly ring: ChainRing = { n: 2, amp: 0, t: 0, hz: 2.4, heat: 0 };
   /** What draws the string to a point (a weight on it, a claw under it): where to, and how much of the curve is its
@@ -97,13 +99,13 @@ export class UtuChain {
   readonly prevZ = new Float32Array(SAMPLES);
   readonly prevHot = new Float32Array(SAMPLES);
   readonly prevCool = new Float32Array(SAMPLES);
-  private time = 0;
+  private time = 0; private whipped = 0;
 
   get samples(): number { return SAMPLES; }
 
   whip(kind: WaveKind, from: ChainEnd, speed: number, height: number, width: number): ChainWave {
     const s = from === 'l' ? -1 : 1;
-    const wave: ChainWave = { kind, x: s * (RUN_HALF + width * .5), dir: -s, speed, height, width, age: 0, from, returns: 0, met: false, arrived: false };
+    const wave: ChainWave = { kind, x: s * (RUN_HALF + width * .5), dir: -s, speed, height, width, age: 0, from, returns: 0, met: false, arrived: false, id: ++this.whipped };
     this.waves.push(wave);
     return wave;
   }
@@ -123,7 +125,7 @@ export class UtuChain {
     this.waves.length = 0;
     this.ring.amp = 0; this.ring.t = 0; this.ring.heat = 0;
     this.bow.k = 0; this.shiver = 0;
-    this.heat = this.cold = 0; this.side = 0; this.belly = 0; this.tilt = 0; this.creep = 1; this.loose.on = false;
+    this.heat = this.cold = 0; this.side = 0; this.belly = 0; this.tilt = 0; this.creep = 1; this.creepFrom = 'r'; this.loose.on = false;
   }
 
   step(dt: number): void {
@@ -170,7 +172,7 @@ export class UtuChain {
       const run = lerp(flat, round, this.belly), fistY = this.belly > 0 ? lerp(x < 0 ? l.y : r.y, lineY, this.belly) : x < 0 ? l.y : r.y;
       let y = lerp(fistY, this.level + this.tilt * clamp(x / RUN_HALF, -1.2, 1.2), run);
       let z = (this.belly > 0 ? lineZ : x < 0 ? l.z : r.z) * (1 - run) + this.side * run;
-      let hot = this.heat * (this.creep >= 1 ? 1 : smooth((this.creep * (span + 3) - (r.x - x)) / 3)), cool = this.cold, most = 0, rest = 0, shift = 0;
+      let hot = this.heat * (this.creep >= 1 ? 1 : smooth((this.creep * (span + 3) - (this.creepFrom === 'r' ? r.x - x : x - l.x)) / 3)), cool = this.cold, most = 0, rest = 0, shift = 0;
       for (const wave of this.waves) {
         const d = (x - wave.x) * wave.dir / wave.width; // (ahead of the crest is positive)
         if (wave.kind === 'cold') {

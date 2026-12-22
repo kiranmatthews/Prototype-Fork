@@ -34,7 +34,7 @@ const SPAN: Partial<Record<ActKind, readonly [number, ActKind]>> = {
 const MOOD: Partial<Record<ActKind | BruteAct, readonly [number, number, number]>> = {
   ride: [.5, 0, 0], cock: [1, 0, 0], snap: [1.1, 0, .3], heave: [.8, 0, .6], hurl: [1.1, 0, .1], over: [.6, 0, 0], dipcock: [1, 0, 0], dipsnap: [1.1, 0, .3],
   caught: [0, 0, 0], hurt: [0, .5, 1], laugh: [.55, 0, .75], taut: [1, 0, .3], wobble: [0, .7, 0], dizzy: [0, 1, 0], yank: [0, 0, 0], turn: [.85, 0, .1], fly: [0, .8, 0],
-  cruise: [.6, 0, 0], lift: [.8, 0, .2], lob: [1.1, 0, 0], hook: [1, 0, 0], pluck: [1, 0, .1], stuck: [0, 0, 0], ouch: [0, .2, 1], roar: [1.2, 0, 0], charge: [1.2, 0, 0],
+  cruise: [.6, 0, 0], thump: [1.3, 0, .35], lift: [.8, 0, .2], lob: [1.1, 0, 0], hook: [1, 0, 0], pluck: [1, 0, .1], stuck: [0, 0, 0], ouch: [0, .2, 1], roar: [1.2, 0, 0], charge: [1.2, 0, 0],
   bat: [.9, 0, .2], swing: [1.1, 0, 0], cast: [1.1, 0, 0], tow: [.7, 0, 0], tug: [.5, 0, .7], bonk: [0, .6, 1], slump: [.1, 1, 0], stomped: [0, .3, 1], haul: [1, 0, .25], grab: [1.2, 0, 0],
 };
 function feel(k: UtuKoala, act: ActKind | BruteAct, dt: number): void {
@@ -190,10 +190,10 @@ function rest(p: KoalaPose): void {
 /** Where the big one is: on the Hog's saddle; sat on its tail, facing the slab; on his boot heels behind the slab,
  * towed by the chain; or in the air. */
 export type BruteMode = 'saddle' | 'tail' | 'ski' | 'air' | 'gone';
-export type BruteAct = 'cruise' | 'lift' | 'lob' | 'hook' | 'pluck' | 'stuck' | 'ouch' | 'roar' | 'laugh' | 'charge'
+export type BruteAct = 'cruise' | 'thump' | 'peek' | 'lift' | 'lob' | 'hook' | 'pluck' | 'stuck' | 'ouch' | 'roar' | 'laugh' | 'charge'
   | 'cock' | 'snap' | 'heave' | 'hurl' | 'bat' | 'swing' | 'cast' | 'tow' | 'tug' | 'bonk' | 'slump' | 'stomped' | 'hurt' | 'haul' | 'grab';
 const BRUTE_SPAN: Partial<Record<BruteAct, readonly [number, BruteAct]>> = {
-  lob: [.7, 'cruise'], pluck: [.5, 'cruise'], ouch: [1.6, 'cruise'], roar: [1.9, 'cruise'], laugh: [1.5, 'cruise'],
+  thump: [1.35, 'cruise'], lob: [.7, 'cruise'], pluck: [.5, 'cruise'], ouch: [1.6, 'cruise'], roar: [1.9, 'cruise'], laugh: [1.5, 'cruise'],
   snap: [.45, 'cruise'], hurl: [.65, 'cruise'], bonk: [.4, 'slump'], hurt: [.75, 'cruise'],
 };
 
@@ -212,6 +212,11 @@ export class BruteActor {
   readonly self = { at: new THREE.Vector3(), yaw: 0, pitch: 0, roll: 0 };
   /** In the air: the point both his fists reach for (the chain's), or none. */
   readonly tether = new THREE.Vector3(); tethered = false;
+  /** What his hands do when they have nothing else to do: rest on the bars; follow the string (up, down, or tipped the
+   * way it tips); or clap the rope's beat. It is his gang, and he runs it. */
+  lead: 'bars' | 'string' | 'clap' = 'bars';
+  /** An arm out to one of his two: up while that one winds up, and down at him on the whip. */
+  private readonly calls = { l: { t: 9, windup: .5, high: 0 }, r: { t: 9, windup: .5, high: 0 } };
   /** How far he has slid off the tail over the slab's end (m). */
   private slide = 0;
   private readonly v = new THREE.Vector3();
@@ -221,14 +226,16 @@ export class BruteActor {
   get near(): Hand { return this.mode === 'ski' ? 'r' : 'l'; }
 
   play(act: BruteAct, span = 1): void { this.act = act; this.t = 0; this.span = span; }
+  /** Send one of them: -1 the one in the west, +1 the one in the east. `high`: with the chain that is overhead. */
+  call(s: number, high: boolean, windup: number): void { const c = s < 0 ? this.calls.r : this.calls.l; c.t = 0; c.windup = windup; c.high = high ? 1 : 0; }
   settle(): void {
-    this.mode = 'saddle'; this.play('cruise'); this.lane.set(-1.5, 0, -13); this.pull = 1.1; this.track.on = false; this.v.set(0, 0, 0); this.slide = 0; this.tethered = false;
-    this.hog.at.set(this.lane.x, S.road, this.lane.z); this.hog.heading = this.hog.pitch = this.hog.roll = 0; this.hog.ghost = 0;
+    this.mode = 'saddle'; this.play('cruise'); this.lead = 'bars'; this.calls.l.t = this.calls.r.t = 9; this.lane.set(-1.5, 0, -13); this.pull = 1.1; this.track.on = false; this.v.set(0, 0, 0); this.slide = 0; this.tethered = false;
+    this.hog.at.set(this.lane.x, S.road, this.lane.z); this.hog.heading = this.hog.pitch = this.hog.roll = 0; this.hog.ghost = this.hog.lame = 0;
     this.koala.root.visible = this.hog.root.visible = true;
   }
   /** Put the Hog on its lane at once. */
   jump(x: number, z: number): void { this.lane.set(x, 0, z); this.hog.at.set(x, S.road, z); this.v.set(0, 0, 0); }
-  step(dt: number): void { this.t += dt; const span = BRUTE_SPAN[this.act]; if (span && this.t > span[0]) this.play(span[1]); }
+  step(dt: number): void { this.t += dt; this.calls.l.t += dt; this.calls.r.t += dt; const span = BRUTE_SPAN[this.act]; if (span && this.t > span[0]) this.play(span[1]); }
 
   pose(scene: Scene, dt: number): void {
     const { koala: k, hog } = this, p = k.pose, T = scene.time, fast = clamp(scene.speed / 22, 0, 1.3), tr = this.track;
@@ -273,7 +280,50 @@ export class BruteActor {
       case 'laugh': { const h = Math.sin(this.t * 19); p.bend = .08 + h * .05; p.nod = -.3 + h * .07; p.jaw = .6 + h * .4; p.stretch = 1 + h * .035; p.haste = 2; break; }
       case 'charge': { p.yaw = .75; p.bend = .62; p.jaw = .6 + .2 * Math.sin(T * 23); p.nod = -.2; p.look = _look.set(hog.at.x + 14, 1, 0); p.haste = 1.4; break; }
       case 'hurt': { const w2 = Math.exp(-this.t * 1.5), a = Math.sin(this.t * 21) * w2; p.bend = .3 - 1.1 * w2; p.nod = -.6 * w2; p.sway = a * .3; p.jaw = 1; p.look = null; l.at.y += 4 * w2; r.at.y += 4.6 * w2; l.hz = r.hz = 7; p.haste = 2.2; break; }
+      case 'thump': {
+        // Both fists on the engine, for what they have just let happen.
+        const e = ease(this.t / .16) * (1 - ease((this.t - 1.05) / .3)), beat = Math.abs(Math.cos(this.t * 7.2)), y = lerp(1.9, 6.6, beat * beat);
+        r.at.lerp(_v.set(p.hips.x + .9, p.hips.y + y, p.hips.z + 1.9), e); l.at.lerp(_v.set(p.hips.x + 3.2, p.hips.y + y, p.hips.z + 1.2), e); r.hz = l.hz = 8; r.damping = l.damping = .85;
+        p.bend = lerp(.3, lerp(.72, .05, beat), e); p.nod = -.15 * beat * e; p.jaw = .9 * e; p.stretch = 1 + .06 * (beat - .5) * e; p.haste = 2; p.look = null; break;
+      }
+      case 'peek': {
+        // Over the side of it, one way and then the other: where has he got to?
+        const e = ease(this.t / .45), look = Math.sin(this.t * 2.6 - .5), side = clamp(look * 1.6, -1, 1);
+        p.yaw = .1 + side * .22 * e; p.bend = lerp(.3, 1.12, e); p.sway = -side * .3 * e; p.tilt = side * .42 * e; p.nod = .28 * e; p.jaw = .18 + .1 * Math.sin(this.t * 5); p.haste = 1.3; p.hips.z += .9 * e;
+        r.at.lerp(_v.set(p.hips.x - 3.1, p.hips.y - .1, p.hips.z + 2.7), e); l.at.lerp(_v.set(p.hips.x + 3.1, p.hips.y - .1, p.hips.z + 2.7), e); r.hz = l.hz = 4.5; r.grip = l.grip = .45; break;
+      }
+      case 'cruise': this.conduct(scene); break;
       default: break;
+    }
+  }
+
+  /** The boss of it: his hands tell his two what to do (and him what is coming). */
+  private conduct(scene: Scene): void {
+    const p = this.koala.pose, l = p.hand.l, r = p.hand.r, H = p.hips, T = scene.time;
+    // The engine shakes him; now and then he looks where they are going.
+    p.nod = .05 * Math.sin(T * 5.2) * clamp(scene.speed / 22, 0, 1); p.sway = .03 * Math.sin(T * 1.7);
+    if (this.lead === 'string') {
+      const c = scene.chain, up = (y: number): number => H.y + lerp(1.2, 7.4, clamp((y - 1.3) / 3.2, 0, 1));
+      const a = c.level + c.tilt, b = c.level - c.tilt, low = clamp((2.6 - c.level) / 1, 0, 1);
+      l.at.set(H.x + 4.5, up(a) + .1 * Math.sin(T * 9), H.z + 2.6); r.at.set(H.x - 4.5, up(b) + .1 * Math.sin(T * 9 + 1), H.z + 2.6);
+      l.hz = r.hz = 5; l.damping = r.damping = .8; l.grip = r.grip = 0; l.wrist = r.wrist = -.6;
+      p.bend = .12 + .42 * low; p.sway += clamp(c.tilt * -.1, -.2, .2); p.tilt = clamp(c.tilt * -.14, -.25, .25); p.jaw = .25 + .2 * low; p.haste = 1.5;
+    } else if (this.lead === 'clap') {
+      // Over his head, where nobody can miss it: together as the rope comes to the floor.
+      const apart = Math.abs(Math.sin(scene.rope / 2)), y = H.y + lerp(8.9, 7.2, apart);
+      l.at.set(H.x + .3 + 3.9 * apart, y, H.z + 1.5); r.at.set(H.x - .3 - 3.9 * apart, y, H.z + 1.5); l.hz = r.hz = 11; l.damping = r.damping = .95; l.grip = r.grip = 0;
+      l.elbow.set(1, .05, .35); r.elbow.set(-1, .05, .35);
+      p.bend = .02 + .1 * (1 - apart); p.nod = .2 * (1 - apart); p.jaw = .2 + .5 * (1 - apart); p.stretch = 1 + .07 * (apart - .5); p.haste = 2.2;
+    }
+    for (const [hand, call, s] of [[l, this.calls.l, 1], [r, this.calls.r, -1]] as const) {
+      const t = call.t - call.windup, out = 1 - ease((t - .42) / .3);
+      if (out <= 0) continue;
+      const e = ease(call.t / Math.max(.12, call.windup * .8)) * out;
+      if (t < 0) hand.at.lerp(_v.set(H.x + s * 3.3, H.y + 8.6, H.z + 1.4), e); // up...
+      else hand.at.lerp(_v.set(H.x + s * 6.1, H.y + lerp(3.1, 6.7, call.high), H.z + 2.4), e); // ...and at him: go!
+      hand.hz = t < 0 ? 5 : 9; hand.damping = .8; hand.grip = t < 0 ? 1 : .35; hand.elbow.set(s * .9, -.4, -.1);
+      p.yaw += s * .3 * e; p.sway -= s * (t < 0 ? -.06 : .14) * e; p.bend += (t < 0 ? -.12 : .1) * e; p.jaw = Math.max(p.jaw, t < 0 ? .15 : .75 * e); p.haste = 1.9;
+      if (t < .2) p.look = _look.set(s * 16, 3, 0);
     }
   }
 
@@ -312,7 +362,7 @@ export class BruteActor {
       case 'slump': { near.at.set(X(2.4), -1.4, 2.5); far.at.set(X(2.6), -1.4, -2.4); near.hz = far.hz = 2.4; near.grip = far.grip = .2; p.bend = 1.42 + Math.sin(T * 2.4) * .05; p.nod = -.25 + Math.sin(T * 2.4 + 1) * .06; p.tilt = Math.sin(T * 1.7) * .12; p.look = null; p.jaw = .5; break; }
       case 'stomped': { const e = Math.exp(-this.t * 5); near.at.set(X(2 + 2 * e), -1 + 5 * e, 2.6 + e); far.at.set(X(2 + 2 * e), -1 + 5 * e, -2.6 - e); near.hz = far.hz = 7; near.grip = far.grip = 0; p.bend = 1.5 + .3 * e; p.nod = .5 * e; p.look = null; p.jaw = 1; p.haste = 3; p.stretch = 1 - .3 * e; break; }
       case 'hurt': { const w2 = Math.exp(-this.t * 1.9), a = Math.sin(this.t * 22) * w2; near.at.set(X(2.4 - w2), 2.5 + 5 * w2, .7 + w2); far.at.set(X(1.5 - w2), 2.2 + 5 * w2, -1.4); near.hz = far.hz = 7; p.bend = lean - .8 * w2; p.nod = -.6 * w2; p.tilt = a * .4; p.sway = a * .3; p.jaw = 1; p.haste = 2.4; break; }
-      case 'haul': { const a = this.t * 4.2, h = .5 + .5 * Math.sin(a), g = .5 + .5 * Math.sin(a + Math.PI); near.at.set(X(lerp(2.2, 4.6, h)), lerp(2.1, 2.6, h), .6); far.at.set(X(lerp(2.2, 4.6, g)), lerp(2.1, 2.6, g), -.2); near.hz = far.hz = 7; p.bend = lean + .12 * Math.sin(a * 2); p.sway = .12 * Math.sin(a); p.jaw = .35; p.nod = -.1; break; }
+      case 'haul': { const a = this.t * 4.2, h = .5 + .5 * Math.sin(a), g = .5 + .5 * Math.sin(a + Math.PI); near.at.set(X(lerp(2.2, 4.6, h)), lerp(4.1, 4.5, h), .6); far.at.set(X(lerp(2.2, 4.6, g)), lerp(4.1, 4.5, g), -.2); near.hz = far.hz = 7; p.bend = lean + .12 * Math.sin(a * 2); p.sway = .12 * Math.sin(a); p.jaw = .35; p.nod = -.1; break; }
       case 'grab': { const e = ease(this.t / .25); near.at.set(X(lerp(2.5, 6.4, e)), lerp(6.5, .6, e), .9); far.at.set(X(lerp(2.5, 6, e)), lerp(6.5, .6, e), -1); near.hz = far.hz = 9; near.grip = far.grip = 0; p.bend = lean + .9 * e; p.jaw = 1; p.haste = 2.4; break; }
       case 'laugh': { const h = Math.sin(this.t * 19); p.bend = lean - .2 + h * .05; p.nod = -.3 + h * .07; p.jaw = .6 + h * .4; p.stretch = 1 + h * .035; p.haste = 2; break; }
       case 'roar': { const e = ease(this.t / .3) * (1 - ease((this.t - 1.4) / .5)), a = Math.sin(this.t * 34) * .05 * e; near.at.set(X(1 + 1.6 * e), H + 5 + a, 2 + 2 * e); far.at.set(X(1 + 1.6 * e), H + 5 - a, -2 - 2 * e); near.hz = far.hz = 5; p.bend = lean - .5 * e; p.nod = -.3 * e + a; p.jaw = 1.1 * e; p.stretch = 1 + .1 * e; p.haste = 1.6; break; }

@@ -205,7 +205,7 @@ function slabKit(): UtuKit {
 /** The gang's name along the slab's front, sprayed over what was there: letters as strokes of a can. (null with no page
  * to draw on: a test) */
 function slabTag(): THREE.Mesh | null {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || typeof Path2D === 'undefined') return null; // (a test has no paint)
   const W = 3456, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
   const blob = (x: number, y: number, r: number, color: string, a = 1): void => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r, r * .92, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
   // Old colours underneath, half gone.

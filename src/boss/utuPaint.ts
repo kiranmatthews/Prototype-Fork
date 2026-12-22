@@ -32,6 +32,8 @@ const _black = new THREE.Color('#0d0a10');
 export type UtuMaterial = THREE.MeshStandardMaterial & {
   /** A whole body lit up for a moment: rgb, and how much of it (w). */
   flash: THREE.Vector4;
+  /** The air between it and the lens: rgb, and how much of it (w). What stands back from the slab is seen through it. */
+  haze: THREE.Vector4;
   /** How fur lies on this body at rest: past x, within z of the height y, it runs along the arm; w is the size of a tuft. */
   lie: THREE.Vector4;
 };
@@ -39,13 +41,14 @@ export type UtuMaterial = THREE.MeshStandardMaterial & {
 export function utuMaterial(options: THREE.MeshStandardMaterialParameters = {}): UtuMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap: chromeSky(), envMapIntensity: 1, ...options }) as UtuMaterial;
   m.flash = new THREE.Vector4(1, 1, 1, 0);
+  m.haze = new THREE.Vector4(1, 1, 1, 0);
   m.lie = new THREE.Vector4(0, 0, 1e3, 1);
   m.onBeforeCompile = shader => {
-    shader.uniforms.utuRim = utuRim; shader.uniforms.utuFlash = { value: m.flash }; shader.uniforms.utuLie = { value: m.lie };
+    shader.uniforms.utuRim = utuRim; shader.uniforms.utuFlash = { value: m.flash }; shader.uniforms.utuLie = { value: m.lie }; shader.uniforms.utuHaze = { value: m.haze };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 utuRim; uniform vec4 utuFlash; uniform vec4 utuLie; varying vec3 vRest;
+uniform vec3 utuRim; uniform vec4 utuFlash; uniform vec4 utuLie; uniform vec4 utuHaze; varying vec3 vRest;
 float utuHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float utuNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(utuHash(i), utuHash(i + vec3(1., 0., 0.)), f.x), mix(utuHash(i + vec3(0., 1., 0.)), utuHash(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(utuHash(i + vec3(0., 0., 1.)), utuHash(i + vec3(1., 0., 1.)), f.x), mix(utuHash(i + vec3(0., 1., 1.)), utuHash(i + vec3(1.)), f.x), f.y), f.z); }`)
@@ -62,6 +65,7 @@ diffuseColor.a = opacity;
       .replace('#include <opaque_fragment>', `float utuEdge = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 3.);
 outgoingLight += utuRim * utuEdge * (.35 + .65 * saturate(normal.y * .8 + .3));
 outgoingLight = mix(outgoingLight, vColor.rgb * 1.5, utuGlow);
+outgoingLight = mix(outgoingLight, utuHaze.rgb, utuHaze.w);
 outgoingLight = mix(outgoingLight, utuFlash.rgb, utuFlash.w);
 #include <opaque_fragment>`);
   };

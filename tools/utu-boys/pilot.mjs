@@ -1,0 +1,154 @@
+// A PILOT FOR THE UTU BOYS. It reads what the fight says of itself (`boss.diagnostics`) and answers with device input
+// only. Left alone it is exact. `react`, `sigma` and `lapse` make a person of it: what it could not have foreseen it
+// sees that much later, every press lands a little early or late, and now and then one lands badly late.
+//
+// `without` takes a verb away: a fight that can still be won without it does not need it.
+
+const RUN = 13, LINK = .17;
+/** How far the sloping string leans when it is still (m at its ends). */
+const LEAN = 2;
+/** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
+ * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
+const BEST = { hump: .34, rope: .315, flail: .325, cold: .19, tyre: .36 };
+
+/** A small seeded generator, so that a run can be had again. */
+function dice(seed) {
+  let a = seed >>> 0 || 1;
+  return () => { a = a + 0x6d2b79f5 >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+/** @param {{react?: number, sigma?: number, lapse?: number, seed?: number, without?: string, home?: number}} options
+ *   react: seconds to answer something new; sigma: the spread of his timing (s); lapse: how often he is badly late;
+ *   without: 'jump' | 'crouch' | 'crawl' | 'spin'; home: where he likes to stand */
+export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without = '', home = 0 } = {}) {
+  const roll = dice(seed), late = Math.round(react * 60), seen = [], slips = new Map();
+  const can = { jump: without !== 'jump', crouch: without !== 'crouch', crawl: without !== 'crawl' && without !== 'crouch', spin: without !== 'spin' };
+  const m = { jump: 0, spin: 0, spinWait: 0, slide: 0, slideWait: 0, slideDir: 0, dir: 1, aim: 0, flee: 0, stomp: 0, tilt: 0, level: 0, frame: 0 };
+  /** How far off his timing is for one thing, once and for all (s): late is positive. */
+  const slip = key => {
+    let v = slips.get(key);
+    if (v === undefined) {
+      v = sigma * Math.sqrt(-2 * Math.log(1 - roll())) * Math.cos(Math.PI * 2 * roll());
+      if (roll() < lapse) v += .1 + .12 * roll();
+      slips.set(key, v);
+    }
+    return v;
+  };
+  const nodes = n => Array.from({ length: n - 1 }, (_, k) => -RUN + 2 * RUN * (k + 1) / n);
+  const spin = wait => { m.spin = 3; m.spinWait = wait; };
+
+  return function decide(p, b) {
+    m.frame++;
+    seen.push(b); if (seen.length > late + 1) seen.shift();
+    /** What he has had time to take in. */
+    const old = seen[0];
+    const s = { moveX: 0, moveY: 0 }, x = p.pos.x, grounded = p.grounded && p.state === 'ride';
+    let crouch = false, go = 0, slideTo = null;
+
+    // Waves: seen coming, so met in time or a little out of it.
+    for (const w of b.waves) {
+      const ahead = (x - w.x) * w.dir, off = slip(`${w.kind}${w.id}.${w.returns}.${w.dir}`); // (ahead: how far it still has to come)
+      if (w.kind === 'hump') {
+        const t = ahead / w.speed + off;
+        if (t > -.1 && t < BEST.hump && ahead > 0 && grounded && m.jump <= 0) m.jump = 4;
+      } else if (w.kind === 'dip') {
+        const t = (ahead - .4 - w.width * .42) / w.speed + off;
+        if (t < .28 && ahead > -w.width * .62 - .6) crouch = true;
+      } else if (w.speed > 0) {
+        const t = ahead / w.speed + off;
+        if (t < BEST.cold && ahead > -.6 && m.spinWait <= 0) spin(30);
+      }
+    }
+
+    // The string: read a moment late, but by the way it is going, not only by where it is.
+    const c = b.chain, o = old.chain, taut = o.slack < .5 && o.belly < .5;
+    if (taut && old.bow !== 'armed' && o.heat > .3) {
+      const at = xx => o.level + o.tilt * Math.max(-1, Math.min(1, xx / RUN)) - LINK, y = at(x);
+      const turning = o.tilt - m.tilt, falling = o.level < m.level - .002, rising = o.level > m.level + .002;
+      if (Math.abs(o.tilt) > .15) {
+        // (leaning further into the slope is only the wind-up of the way back)
+        const tipping = Math.abs(turning) > .004 && !(turning * o.tilt > 0 && Math.abs(o.tilt) > LEAN - .02);
+        const high = tipping ? Math.sign(turning) : Math.sign(o.tilt), to = high * 3.6;
+        crouch = y < 2.8;
+        if (Math.abs(to - x) > 3 && high * (to - x) > 0) slideTo = to; else if (y < 2.75) go = high;
+      } else if (y < 1.75 || falling && o.level < 2.31) { crouch = true; if (Math.abs(x) > 8) m.dir = -Math.sign(x); go = can.crawl ? m.dir : 0; }
+      else if (y < 2.95 && !(rising && o.level > 2.7) || falling) crouch = true;
+    }
+    m.tilt = o.tilt; m.level = o.level;
+    // A chord: to the nearest still point, and down. A slide goes five metres, which is about how far the next one is.
+    const hums = r => r.foresee > .15 || r.amp > .1;
+    if (hums(old.ring) && (b.ring.amp > .1 || b.ring.foresee > .02)) {
+      const at = nodes(old.ring.n).reduce((a, v) => Math.abs(v - x) < Math.abs(a - x) ? v : a), d = at - x, far = Math.abs(d), low = p.crawling || p.sliding || m.slide > 0;
+      if (far > 3) slideTo = at;
+      else if (far > 1.3 && !low) go = Math.sign(d); // (a run; and stopped before he goes down, or he would slide)
+      else if (low || Math.abs(p.speed) < 2) { crouch = true; if (far > .3) go = Math.sign(d); }
+    }
+    if (b.tyre.state === 'roll' && (x - b.tyre.x) * Math.sign(b.tyre.vx) > -.3) {
+      if (!m.rolling) { m.rolling = true; m.tyres = (m.tyres ?? 0) + 1; }
+      const t = Math.abs(x - b.tyre.x) / 5.4 + slip(`tyre${m.tyres}`);
+      if (t < BEST.tyre && m.spinWait <= 0) spin(30);
+    } else m.rolling = false;
+    // The rope: he is in its rhythm, more or less.
+    if (b.rope.rate > 0) { const left = (Math.PI * 2 - b.rope.phi) / b.rope.rate + slip(`rope${b.rope.passes}.${b.health}.${b.beat}.${m.ropes ?? 0}`); if (left < BEST.rope && b.rope.phi > 3 && grounded && m.jump <= 0) m.jump = 3; } else if (m.roped) m.ropes = (m.ropes ?? 0) + 1;
+    m.roped = b.rope.rate > 0;
+
+    // The Hog over him, and what hangs from it.
+    if (b.hog.over && !m.under) m.hogs = (m.hogs ?? 0) + 1;
+    m.under = b.hog.over;
+    if (b.hog.over) {
+      const v = b.hog.vx || .01, dir = Math.sign(v), nose = (x - b.hog.x) * dir - 5.6, off = slip(`hog${m.hogs}`), bottle = b.hog.x + b.hog.slung; // (nose: how far it still has to come)
+      if (nose < Math.max(1.2, Math.abs(v) * (.45 - off)) && nose > -11.6) {
+        crouch = true; m.dir = Math.abs(x) > 9 ? -Math.sign(x) : old.hog.parked && b.hog.bottle ? Math.sign(bottle - x) : m.dir; go = can.crawl ? m.dir : 0;
+      }
+      if (b.hog.bottle && Math.abs(bottle - x) < 1.3 + Math.abs(v) * (.03 - off) && m.spinWait <= 0) spin(26);
+    }
+    // The flail: which line it takes is read late, when it gets here is not.
+    const k = b.ball;
+    if (k.state !== 'off') {
+      const ahead = (x - k.x) * Math.sign(k.vx || 1), v = Math.max(4, Math.abs(k.vx)), high = old.ball.y > 2, leg = Math.sign(k.vx || 1);
+      if (leg !== m.leg) { m.leg = leg; m.legs = (m.legs ?? 0) + 1; }
+      const off = slip(`mow${m.legs}`);
+      if (k.state === 'mow') {
+        if (high) { if (ahead > -2.2 && (ahead - 1.1) / v + off < .3) crouch = true; }
+        else if (ahead > 0 && ahead / v + off < BEST.flail && grounded && m.jump <= 0) m.jump = 4;
+      }
+      if (k.state === 'aim') {
+        // Keep it moving; and out from under it when it stops following.
+        if (++m.aim === 1) m.flee = x > 0 ? -1 : 1;
+        if (react > 0 && m.aim > late && m.aim < 30) go = m.flee;
+        if (m.aim > Math.round((.61 + slip(`aim${m.legs}`)) * 60)) slideTo = x + m.flee * 6;
+      } else m.aim = 0;
+      if (k.state === 'stuck' && old.ball.cold > .4) { const d = k.x - x; if (Math.abs(d) > 1.8) go = Math.sign(d); if (Math.abs(d) < 2.2 && m.spinWait <= 0) spin(26); }
+    }
+    // His head: a run to it, a crouch, and a jump out of the crouch.
+    if (b.bared || m.stomp > 0) {
+      const hx = b.brute.head[0];
+      if (m.stomp > 0) {
+        m.stomp--;
+        if (grounded && m.stomp > 40) { s.grabHeld = can.crouch; s.jumpHeld = can.jump && m.stomp > 46; return s; }
+        s.moveX = !grounded && x < hx - .6 ? 1 : 0;
+        if (grounded && m.stomp < 30) m.stomp = 0;
+        return s;
+      }
+      const spot = hx - 3.4 + slip(`spot${m.tyres}.${m.legs}`) * 6;
+      if (Math.abs(x - spot) > .7) { s.moveX = Math.sign(spot - x); return s; }
+      if (grounded && Math.abs(p.speed) < 1.5) m.stomp = 100;
+      return s;
+    }
+    if (b.whirl.on && m.spinWait <= 0) spin(30);
+    // The string gone cold: on to it.
+    if (old.bow === 'armed' && b.bow === 'armed' && grounded && m.jump <= 0 && c.level < 1.95 && c.cold > .7) m.jump = 26;
+
+    if (m.jump > 0) { m.jump--; if (can.jump) s.jumpHeld = m.jump > 1; }
+    if (m.spin > 0) { m.spin--; if (can.spin) s.spinHeld = true; }
+    if (m.spinWait > 0) m.spinWait--;
+    if (m.slideWait > 0) m.slideWait--;
+    if (!can.crouch) { crouch = false; slideTo = null; }
+    if (slideTo !== null && m.slide <= 0 && m.slideWait <= 0) { m.slide = 36; m.slideWait = 40; m.slideDir = Math.sign(slideTo - x); }
+    if (m.slide > 0) { m.slide--; s.moveX = m.slideDir; s.grabHeld = m.slide < 35; return s; } // (a fresh press, held out of the slide into a crawl)
+    if (crouch) { s.grabHeld = true; s.moveX = go; }
+    else if (go) s.moveX = go;
+    else if (Math.abs(home - x) > .8 && !b.waves.length && !b.rope.rate && b.bow !== 'armed' && !b.hog.over && !/mow|aim|slam|stuck/.test(k.state)) s.moveX = Math.sign(home - x) * .6;
+    return s;
+  };
+}

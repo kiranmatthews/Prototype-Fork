@@ -25,11 +25,11 @@ const flamed = (base: string, hot: string, tip: string, front: number, length: n
 const heated = (x0: number, x1: number): Paint => { const a = new THREE.Color('#5a6cae'), b = new THREE.Color('#c79a5e'), c = new THREE.Color(CHROME); return (x, _y, _z, out) => { const k = clamp((x0 - x) / (x0 - x1), 0, 1); out.copy(k < .3 ? a : b).lerp(k < .3 ? b : c, k < .3 ? k / .3 : clamp((k - .3) / .35, 0, 1)); }; };
 
 /** A tyre with blocks round it. */
-function tread(k: UtuKit, r: number, half: number, blocks: number, deep: number, wide: number): void {
-  k.turned([[r * .62, -half * .7], [r * .78, -half], [r * .93, -half * .96], [r - deep, -half * .55], [r - deep, half * .55], [r * .93, half * .96], [r * .78, half], [r * .62, half * .7]], RUBBER, 'cloth', [0, 0, 0], 36);
+function tread(k: UtuKit, r: number, half: number, blocks: number, deep: number, wide: number, side: Paint = RUBBER, block: Paint = '#2a282e'): void {
+  k.turned([[r * .62, -half * .7], [r * .78, -half], [r * .93, -half * .96], [r - deep, -half * .55], [r - deep, half * .55], [r * .93, half * .96], [r * .78, half], [r * .62, half * .7]], side, 'cloth', [0, 0, 0], 36);
   for (let i = 0; i < blocks; i++) for (const s of [1, -1]) {
     const a = (i + (s > 0 ? 0 : .5)) / blocks * Math.PI * 2, q = r - deep * .55;
-    k.add(new THREE.BoxGeometry(deep * 1.7, r * 3.4 / blocks, half * wide), '#2a282e', 'cloth', [Math.cos(a) * q, Math.sin(a) * q, s * half * (1 - wide * .5) * .92], [0, s * -.22, a]);
+    k.add(new THREE.BoxGeometry(deep * 1.7, r * 3.4 / blocks, half * wide), block, 'cloth', [Math.cos(a) * q, Math.sin(a) * q, s * half * (1 - wide * .5) * .92], [0, s * -.22, a]);
   }
 }
 const WHEEL: Record<BikeKind, () => UtuKit> = {
@@ -47,7 +47,7 @@ const WHEEL: Record<BikeKind, () => UtuKit> = {
     return k;
   },
   hog: () => {
-    const k = new UtuKit(), r = 2.35, h = 1; tread(k, r, h, 18, .24, 1.02);
+    const k = new UtuKit(), r = 2.35, h = 1; tread(k, r, h, 18, .24, 1.02, '#4b413e', '#5a4d47'); // (caked with the road: he has to be seen in front of them)
     k.turned([[0, .5], [.5, .55], [.62, .34], [r * .56, .42], [r * .6, .86], [r * .66, .8]], '#8f1c18', 'gloss').turned([[r * .66, -.8], [r * .6, -.86], [r * .5, -.3], [0, -.3]], IRON, 'steel').turned([[r * .57, .8], [r * .63, .98], [r * .67, .78]], CHROME, 'chrome', [0, 0, 0], 32);
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; k.add(new THREE.ConeGeometry(.2, .75, 8), CHROME, 'chrome', [Math.cos(a) * .95, Math.sin(a) * .95, .72], [Math.PI / 2, 0, 0]).add(new THREE.CylinderGeometry(.2, .24, .12, 10), IRON, 'steel', [Math.cos(a) * .95, Math.sin(a) * .95, .42], [Math.PI / 2, 0, 0]); }
     k.add(new THREE.ConeGeometry(.36, .95, 10), GOLD, 'chrome', [0, 0, .95], [Math.PI / 2, 0, 0]);
@@ -183,8 +183,12 @@ export class UtuBike {
   heading = 0; pitch = 0; roll = 0;
   /** 0..1: how far its near wheels are faded out, so what is between them can be seen. */
   ghost = 0;
+  /** How many of its axles have been bent: the front wheels wobble, then the back ones too. */
+  lame = 0;
   readonly material: UtuMaterial = utuMaterial();
   private readonly faded: UtuMaterial | null = null;
+  /** Every coat of paint on it. */
+  get coats(): readonly UtuMaterial[] { return this.faded ? [this.material, this.faded] : [this.material]; }
   private readonly flag: THREE.Mesh | null = null;
   private readonly prev = { p: new THREE.Vector3(), h: 0, t: 0, r: 0 };
   private readonly now = { p: new THREE.Vector3(), h: 0, t: 0, r: 0 };
@@ -236,7 +240,10 @@ export class UtuBike {
     _p.lerpVectors(A.p, B.p, a);
     this.compose(_p, lerp(A.h, B.h, a), lerp(A.t, B.t, a), lerp(A.r, B.r, a), _m);
     _m.decompose(this.root.position, this.root.quaternion, this.root.scale);
-    for (const w of this.wheels) w.rotation.z = lerp(this.spinPrev, this.spin, a) * (w.rotation.y ? -1 : 1);
+    for (const [i, w] of this.wheels.entries()) {
+      const far = this.plan.track > 0 && i % 2 === 0, turn = lerp(this.spinPrev, this.spin, a) * (far ? -1 : 1), bent = this.lame > (i >> 1) && this.plan.track > 0 ? .13 : 0;
+      w.rotation.set(bent * Math.cos(turn + i), (far ? Math.PI : 0) + bent * Math.sin(turn + i), turn);
+    }
     if (this.flag) wave(this.flag.geometry, this.blown);
     if (this.faded) { this.faded.opacity = 1 - .82 * this.ghost; this.faded.depthWrite = this.ghost < .5; }
   }
