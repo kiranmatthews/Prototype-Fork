@@ -22,8 +22,8 @@
 //     and it has settled to nothing soon after it ends;
 //   · ON THE RIG: in a real hang the head really is below the hips' line going
 //     up and above it coming down. Both stances look back down at the
-//     wall before the summit, gather the knees in sequence and send the
-//     wheels back out. The bottoms of both shoes clear the curved deck,
+//     wall before the summit, gather the knees with both hands clear and
+//     send the wheels back out. The bottoms of both shoes clear the curved deck,
 //     and drawing the same instant twice gives the same pose;
 //   · IN A REAL TRANSFER (the cascade's two, in real pipes) the drawn body is
 //     on the turn the simulation eases at every frame; the clock is timed to
@@ -56,11 +56,13 @@ async function observeAir(server, THREE, rider) {
   const deck = rider.boardG, frames = [];
   return {
     frame() {
+      const hips = point('hips');
       const legs = (rider.stance < 0 ? ['left','right'] : ['right','left']).map(side => {
         const hip = point(`hip-${side}`), knee = point(`knee-${side}`), ankle = point(`ankle-${side}`);
+        const wrist = point(`wrist-${side}`), palm = deck.worldToLocal(point(`socket-grip-${side}`));
         const lift = skateShoeLift(node(`sole-${side}`), deck.matrixWorld, deck.userData.settings, .01);
         return { bend: knee.clone().sub(hip).angleTo(ankle.sub(knee)), gap: .01 - lift,
-          reach: point(`wrist-${side}`).distanceTo(knee) };
+          reach: wrist.distanceTo(knee), hand: wrist.sub(hips), height: palm.y };
       });
       const previous = frames.at(-1), eyes = node('socket-look').getWorldDirection(new THREE.Vector3());
       if (previous) assert.ok(eyes.angleTo(previous.eyes) < .2 &&
@@ -78,6 +80,14 @@ async function observeAir(server, THREE, rider) {
       assert.ok(frames.length > 40, 'a full hang before both wheels return');
       const top = frames.reduce((a,b) => Math.abs(a.v) < Math.abs(b.v) ? a : b);
       const last = frames.at(-1), [front, back] = top.legs;
+      // Measure from the board and the moving hips, including the park
+      // half-turn where the hands trade places relative to the wall.
+      const crest = frames.filter(f => Math.abs(f.v) < .35 * frames[0].v);
+      assert.ok(crest.length > 10 && crest.every(({legs}) => legs[0].hand.distanceTo(legs[1].hand) > 1.15 &&
+        legs.every(l => l.reach > .4 && l.height > .68)),
+        'both arms float apart and clear of the knees and deck through the gather');
+      assert.ok(crest.slice(1).every(({legs}, i) => legs.every((l, j) =>
+        l.hand.distanceTo(crest[i].legs[j].hand) < .15)), 'neither wrist jumps as the deck banks');
       if (turning) {
         assert.ok(top.eyes.y < -.15 && last.eyes.y < -.65,
           'the look leads the park turn and stays down as the board catches up');
@@ -91,8 +101,6 @@ async function observeAir(server, THREE, rider) {
       assert.ok(frames.some(f => f.bank < -.10 && f.legs[0].bend > f.legs[1].bend + .10) &&
         top.bank > .24 && back.bend > front.bend + .20 && front.bend > 1.4,
         'the front knee gathers first, then the rear overtakes as the deck banks');
-      assert.ok(front.reach > .14 && front.reach + .35 < back.reach,
-        'the lead glove dips outside the knee while the other arm counterbalances');
       assert.ok(Math.abs(last.bank) < .08 && last.legs.every(l => l.bend < 1.1),
         'both legs reach back for the wall with the board square');
     }
@@ -193,6 +201,11 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   assert.ok(topOf.pose.knee > 0.70 && topOf.pose.crouch > 0.30 && topOf.pose.arms[0].spread > 0.4,
     `at the top he gathers both knees (${f2(topOf.pose.knee)} rad), folds at the waist and spreads his arms`);
   assert.ok(Math.min(...down.map(s => s.pose.knee)) < -0.03, 'coming down his legs reach for the wall');
+  const { skateVertAirElasticity } = await server.ssrLoadModule('/src/animation/elasticity.ts');
+  const fold = skateVertAirElasticity(topOf.pose), extend = skateVertAirElasticity(flying.at(-1).pose);
+  assert.ok(fold['deform.torso.length'] < .97 && extend['deform.torso.length'] > 1 &&
+    fold['deform.arm.lower.left.length'] > 1.03 && fold['deform.arm.lower.right.length'] > 1.03,
+    'the trunk compresses and rebounds while the free forearms stretch through the sweep');
   assert.ok(topOf.pose.lift > .16 && topOf.pose.boardPitch > .24 &&
     Math.abs(flying.at(-1).pose.lift) < .03 && Math.abs(flying.at(-1).pose.boardPitch) < .06,
     'the deck comes up to him, then unbanks and meets the wall before contact');
@@ -216,8 +229,14 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
     const a = coarse.find(s => Math.abs(s.t - 0.5) < 1e-6).pose, b = fine.find(s => Math.abs(s.t - 0.5) < 1e-6).pose;
     // (the springs are stepped exactly; what is left is each rate's own sampling of a target that moves)
     assert.ok(apart(a, b) < 0.15, `it is the same motion at 30 and at 120 steps a second (${f2(apart(a, b))} rad apart, over every joint)`);
-    const other = hang(60, 2).filter(s => s.active && s.pose).reduce((best, s) => Math.abs(s.vV) < Math.abs(best.vV) ? s : best);
-    assert.ok(apart(other.pose, topOf.pose) > 0.05, `one air is not the next (${f2(apart(other.pose, topOf.pose))} rad apart at the top)`);
+    const atTop = variant => hang(60, variant)[air.indexOf(topOf)].pose;
+    const high = atTop(2), low = atTop(3);
+    assert.deepEqual(atTop(1), topOf.pose, 'repeating the same air gives the same pose');
+    assert.ok(high.arms[0].spread > topOf.pose.arms[0].spread + .15 &&
+      low.arms[1].spread > topOf.pose.arms[1].spread + .15 &&
+      high.arms[1].elbow > high.arms[0].elbow + .2 && low.arms[0].elbow > low.arms[1].elbow + .2 &&
+      high.knee === topOf.pose.knee && low.knee === topOf.pose.knee,
+      'the wider sweep trades arms and the opposite elbow folds, keeping the same knee gather');
     const stood = hang(60, 1, () => 1).filter(s => s.active && s.pose && s.t > 0.4);
     assert.ok(stood.every(s => flat(s.pose).every(v => Math.abs(v) < 0.03)), 'a spine transfer stands the idle down');
     // Rebound, measured on its own: going up at the lip's speed, then all at once coming down at it.
@@ -587,12 +606,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   // here, but it needs the same time as the knee fold in both directions.
   // Also pop out onto P0's deck, where D takes over an already planted pose.
   const { skateShoeLift } = await server.ssrLoadModule('/src/skateAnimation.ts');
-  // Ask for a real nosegrab both before the transfer and while carrying
-  // the cosmetic Indy. Only the latter has a glove to change over.
+  // Ask for a nosegrab from the open float on P0, before the transfer
+  // on C1 and while carrying the cosmetic Indy.
   for (const [pipe, variant, stance, grabAt] of [
-    [lab.C1, 0, -1], [lab.C1, 2, 1], [lab.P0, 0, 1], [lab.C1, 0, -1, 4], [lab.C1, 0, -1, 14],
+    [lab.C1, 0, -1], [lab.C1, 2, 1], [lab.P0, 0, 1], [lab.P0, 0, 1, 29], [lab.C1, 0, -1, 4], [lab.C1, 0, -1, 14],
   ]) {
-    const course = bot.start({ pop: !!grabAt, from: [pipe.westLip - 3, pipe.westLipY + .15] });
+    const course = bot.start({ pop: !!grabAt && pipe === lab.C1, from: [pipe.westLip - 3, pipe.westLipY + .15] });
     p.spinePoseVariant = variant;
     // Pick the plain crossing so the wrist measurements do not include
     // a whole-body somersault. The flip has its own regression.
@@ -620,6 +639,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
       p.step(CONST.fixedStep, makeInput(pad), level);
       level.update(CONST.fixedStep); p.commitRenderStep(level);
       const over = course.observe();
+      // A straight return changes to fakie on the first grounded frame.
+      if (pipe === lab.P0 && grabAt && air && p.grounded) break;
       if (air >= (grabAt ? grabAt - 1 : 26)) {
         p.applyRenderInterpolation(1);
         p.group.updateMatrixWorld(true);

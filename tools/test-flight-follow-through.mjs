@@ -15,7 +15,7 @@ const data = { v: 1, name: 'Flight transitions', spawn: [0, .02, 5], killY: -40,
   { t: 'platform', p: [-135, -3, 0], s: [18, 2, 40], edgeGrinding: false },
   pool(-110, 8), pool(-135, 2), { t: 'gate', p: [0, 0, -48] },
 ] };
-await withSkateRuntime(async ({ player: p, level, THREE, CONST }) => {
+await withSkateRuntime(async ({ player: p, level, THREE, CONST, TUNING, server }) => {
   const joints = ['hips', 'head', 'wristLeft', 'wristRight', 'ankleLeft', 'ankleRight', 'kneeLeft', 'kneeRight']
     .map(id => p.animationRig.jointsById.get(id).node);
   const v = (...xyz) => new THREE.Vector3(...xyz);
@@ -123,15 +123,61 @@ await withSkateRuntime(async ({ player: p, level, THREE, CONST }) => {
   const turn = play(6, forward);
   for (let i=1; i<turn.length; i++) cut(turn[i-1], turn[i], .38, 'quarter turn');
 
-  place(); play(21, forward); play(8, { ...forward, jump: true });
-  let outgoing = play(9, forward).at(-1);
-  const spin = play(12, { ...forward, spin: true });
-  assert.equal(spin[0].hint, 'player.spin');
-  cut(outgoing, spin[0], .42, 'glide entry');
-  outgoing = play(2, { ...forward, jump: true }).at(-1);
-  const pop = step(forward);
-  assert.equal(pop.hint, 'player.double-jump');
-  cut(outgoing, pop, .42, 'glide release');
+  // Older recordings let go of Spin before Jump. Today Spin must stay
+  // held through the tap for the second jump to cancel an active glide.
+  const { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy } = await server.ssrLoadModule('/src/spinGlidePolicy.ts');
+  try {
+    for (const policy of [1, SPIN_GLIDE_POLICY]) {
+      setSpinGlideReplayPolicy(policy);
+      place(); play(21, forward); play(8, { ...forward, jump: true });
+      let outgoing = play(9, forward).at(-1);
+      const spin = play(12, { ...forward, spin: true });
+      assert.equal(spin[0].hint, 'player.spin');
+      cut(outgoing, spin[0], .42, 'glide entry');
+      const tapping = { ...forward, spin: policy !== 1 };
+      outgoing = play(2, { ...tapping, jump: true }).at(-1);
+      assert.ok(p.airSpinGliding);
+      const pop = step(tapping);
+      assert.equal(pop.hint, 'player.double-jump');
+      assert.ok(!p.airSpinGliding);
+      cut(outgoing, pop, .42, 'glide release');
+    }
+  } finally {
+    setSpinGlideReplayPolicy(SPIN_GLIDE_POLICY);
+  }
+
+  // With the spin sculpture loaded, a tap can end mid-stride or at the
+  // apex of a bounce. Only the new pose should be visible on that tick.
+  await p.preparePresentationAssets();
+  const drawn = () => joints.map(joint => joint.getWorldPosition(v()).sub(p.group.position));
+  for (const bounce of [false, true]) {
+    place(); play(21, forward);
+    if (bounce) {
+      p.state = 'air'; p.grounded = false; p.vVel = TUNING.crateBounce; p.bounceRefresh();
+      play(6, forward);
+    }
+    for (let i = 0; i < Math.round(TUNING.spinDuration / CONST.fixedStep); i++) {
+      step({ ...forward, spin: i < 5 });
+      assert.ok(p.spinning && p.spinEffects.sculptureVisible && !p.bodyGroup.visible);
+    }
+    const before = p.pos.clone();
+    const revealed = step(forward);
+    assert.ok(!p.spinning && !p.spinEffects.sculptureVisible && p.bodyGroup.visible);
+    assert.equal(p.animationRuntime.activeClipId, bounce ? 'player.native-air-jump' : 'player.run');
+    for (const alpha of [0, .25, .5, .75]) {
+      p.applyRenderInterpolation(alpha);
+      assert.ok(p.group.position.distanceTo(v().lerpVectors(before, p.pos, alpha)) < 1e-5, 'spin release stopped travel');
+      cut(revealed, { root: drawn() }, .005, 'hidden spin pose on reveal');
+      p.restoreRenderPose();
+    }
+    play(3, forward);
+    const endpoints = play(2, forward);
+    p.applyRenderInterpolation(.5);
+    const middle = drawn();
+    for (const end of endpoints)
+      assert.ok(middle.some((point, i) => point.distanceTo(end.root[i]) > .01), 'pose interpolation did not resume');
+    p.restoreRenderPose();
+  }
 
   const ride = (stance, ...position) => {
     place(...position);

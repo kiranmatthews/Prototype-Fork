@@ -126,6 +126,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     { t: 'vertramp', p: [0, 0, 0], vkind: 'half', wallRise: [3, 5] }, // per-wall shape without sideOn
     { t: 'vertramp', p: [0, 0, 0], sideOn: true, vkind: 'half', wallRise: [0, 0] }, // no wall at all
     { t: 'platform', p: [0, 0, 0], sideOn: true }, // not a pipe
+    { t: 'platform', p: [0, 0, 0], pickupLift: true },
+    { t: 'mover', p: [0, 0, 0], axis: 'z', pickupLift: true },
+    { t: 'mover', p: [0, 0, 0], axis: 'y', pickupLift: true, vertices: [0,0,0,0,1,0,1,0,0] },
     { t: 'zone', p: [0, 0, 500], s: [10, 1, 10], dir: 'N', sideOn: true }, // a line zone runs east/west
   ]) assert.equal(withPart(bad), null, `the normaliser rejects ${JSON.stringify(bad)}`);
   // the long lens is a kept distance or it is nothing
@@ -206,6 +209,92 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   const f1 = v => v.toFixed(1);
   /** The checkpoints the last run left unbanked, by number and place (a count alone does not say which). */
   const unbanked = () => level.checkpoints.flatMap((c, k) => c.active ? [] : [`#${k + 1} at x ${f1(c.mesh.position.x)}`]).join(', ') || 'none';
+
+  // Walk into the first lift pocket. A step down clears the previous
+  // riser in collision space. The drawn rider follows it over several frames.
+  {
+    const x = (LIFT1.x0 + LIFT1.x1) / 2;
+    const lift = level.movers.find(m => Math.abs(m.base.x - x) < .01);
+    level.reset(true);
+    p.respawn(level, true, false, { position: new THREE.Vector3(LIFT1.x0 - 1.5, LIFT1.low, 0), heading: new THREE.Vector3(1, 0, 0) });
+    level.time = (Math.PI / 2 - lift.phase) / lift.speed;
+    level.update(0);
+    let last = p.pos.x, drawn = last, crossed = false, peak = 0;
+    for (let i = 0; i < 78; i++) {
+      p.beginFixedStep();
+      step(makeInput({ moveX: crossed ? 0 : 1 }));
+      p.commitRenderStep(level);
+      p.applyRenderInterpolation(1);
+      peak = Math.max(peak, Math.abs(p.renderPosition.x - drawn));
+      drawn = p.renderPosition.x;
+      p.restoreRenderPose();
+      if (p.pos.x - last > .4) crossed = true;
+      last = p.pos.x;
+    }
+    assert.ok(crossed && Math.abs(p.pos.y - (LIFT1.low - .5)) < .001, 'the walker clears the previous riser and rests in the pocket');
+    assert.ok(peak < .25 && Math.abs(drawn - p.pos.x) < .001, `the step down draws continuously and settles, peak ${peak} m`);
+    level.reset(true); p.respawn(level, true);
+  }
+
+  // Jump through the descending lift's opening from the recess. A solid
+  // underside used to cancel this jump on its first rising step.
+  {
+    const { GEOMETRY_POLICY, setGeometryReplayPolicy } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
+    const start = (route, approach = false) => {
+      const x = (route.x0 + route.x1) / 2;
+      const lift = level.movers.find(m => Math.abs(m.base.x - x) < .01);
+      const position = approach ? new THREE.Vector3(route.x0 - 3.2, route.low + .02, 0) : new THREE.Vector3(x, route.low - .48, 0);
+      p.respawn(level, true, false, { position, heading: new THREE.Vector3(1, 0, 0) });
+      level.time = ((approach ? Math.PI / 2 : Math.PI) - lift.phase) / lift.speed;
+      level.update(0);
+      return lift.mesh;
+    };
+    for (const crouch of [false, true]) {
+      const deck = start(LIFT1);
+      // Wait 0.7 s after mid-height, then charge for 0.15 s under the leaves.
+      for (let i = 0; i < 51; i++)
+        step(makeInput({ grabHeld: crouch, jumpPressed: i === 42, jumpHeld: i >= 42 }));
+      assert.ok(p.grounded && p.groundHit?.mesh !== deck && p.crawling === crouch, 'charge under the descending lift');
+      step(makeInput({ jumpReleased: true }));
+      let cleared = false;
+      for (let i = 0; i < 75 && !p.grounded; i++) {
+        step(makeInput());
+        if (p.vVel > 0 && p.pos.y > deck.position.y + .25) cleared = true;
+      }
+      assert.ok(cleared && p.grounded && p.groundHit?.mesh === deck, 'jump through the opening and land on the same lift');
+    }
+    // Push off from the bank, ollie into the pocket, then brake to a
+    // complete stop. The lift should collect the parked board too.
+    const receiver = start(LIFT1, true);
+    for (let i = 0; i < 5; i++) step(makeInput());
+    for (let i = 0; i < 70 && !p.freeSkate; i++) step(makeInput({ moveX: 1, jumpPressed: i === 0, jumpHeld: true }));
+    step(makeInput({ moveX: 1, jumpReleased: true }));
+    for (let i = 0; i < 70 && p.pos.x < LIFT1.x0 + .8; i++) step(makeInput({ moveX: 1 }));
+    for (let i = 0; i < 50 && p.speed > .001; i++) step(makeInput({ moveX: -1 }));
+    for (let i = 0; i < 36; i++) step(makeInput());
+    assert.ok(p.parkBoardStanding && Math.abs(p.pos.y - (LIFT1.low - .5)) < .001, 'the board is parked on the recess floor');
+    let previous = p.pos.y, peak = 0;
+    for (let i = 0; i < 145; i++) {
+      p.beginFixedStep(); step(makeInput()); p.commitRenderStep(level); p.applyRenderInterpolation(1);
+      peak = Math.max(peak, Math.abs(p.renderPosition.y - previous));
+      previous = p.renderPosition.y;
+      p.restoreRenderPose();
+      assert.ok(p.parkBoardStanding, 'the board stays planted through pickup');
+    }
+    assert.ok(p.groundHit?.mesh === receiver && p.pos.y > LIFT1.low + 1 && peak < .14, `smooth lift under a stopped board, peak ${peak} m`);
+    // Place an ascending rider under each closed deck at mid-height.
+    try {
+      for (const [route, policy] of [[LIFT1, 9], [LIFT2, GEOMETRY_POLICY]]) {
+        const deck = start(route);
+        p.pos.y = deck.position.y - 1.2; p.prevPos.copy(p.pos);
+        p.state = 'air'; p.grounded = false; p.vVel = 12.75;
+        setGeometryReplayPolicy(policy);
+        step(makeInput());
+        assert.ok(p.state === 'air' && p.vVel === 0, route === LIFT1 ? 'old recordings still bonk' : 'the lift over a pit remains solid');
+      }
+    } finally { setGeometryReplayPolicy(GEOMETRY_POLICY); }
+    p.respawn(level, true);
+  }
 
   // ---- 0 · the slot steps: the course in depth, at its start -------------------
   {
@@ -578,6 +667,68 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     assert.ok(jumpedHigh.grip > 20 && jumpedHigh.clambered === 0,
       `a 3.2 m wall, over his reach, is caught by the same jump as it always was (hung from its lip ${jumpedHigh.grip} steps)`);
     p.respawn(level, true);
+  }
+
+  // A fast return onto P1's short west curve reaches the wall between
+  // steps. The air line goes inside the shell just below this landing.
+  {
+    level.reset(true); p.respawn(level, true);
+    p.pos.set(P1.westLip + .078, P1.westLipY - .51, 0); p.prevPos.copy(p.pos);
+    p.axisF.set(-1, 0, 0); p.axisL.set(0, 0, 1); p.rideNormal.set(1, 0, 0);
+    p.groundHit = null; p.state = 'air'; p.grounded = false;
+    p.freeSkate = p.airFromSkate = p.skateOn = true;
+    p.vertAir = p.pipeHang = true; p.hangPipe = pump;
+    p.vertAnchor.copy(p.pos); p.vertNormal.set(1, 0, 0);
+    p.vVel = -28.87; p.speed = 0; p.airGrav = 'board'; p.airMomentum = true;
+    for (let i = 0; i < 9; i++) {
+      const from = p.pos.clone();
+      step(makeInput());
+      assert.ok(p.grounded && p.groundHit?.halfpipe === pump && pump.isRideSide(p.pos.x, p.pos.y),
+        `fast return stays on P1 instead of catching its footing at step ${i}`);
+      assert.ok(from.distanceTo(p.pos) < .6, 'the catch and run-out follow the curve at riding speed');
+    }
+    assert.ok(p.pos.x > P1.cross - P1.flatHalf && Math.abs(p.pos.y - P1.floorY) < .001, 'rolls onto the flat');
+  }
+
+  // Start under the first lift while it descends through mid-height.
+  // The recess supports him until the lift is close enough to collect him.
+  {
+    const x = (LIFT1.x0 + LIFT1.x1) / 2;
+    const lift = level.movers.find(m => Math.abs(m.base.x - x) < .01);
+    level.reset(true);
+    p.respawn(level, true, false, { position: new THREE.Vector3(x, LIFT1.low - .48, 0), heading: new THREE.Vector3(1, 0, 0) });
+    level.time = (Math.PI - lift.phase) / lift.speed;
+    level.update(0);
+    assert.equal(level.pickupLifts.length, 1, 'only the recessed lift opens');
+    assert.equal(level.pickupLifts[0].deck, lift.mesh);
+    const leaves = lift.mesh.children.filter(c => c.name === 'Pickup lift panel');
+    assert.equal(leaves.length, 2);
+    let pickup = false, open = 0, closed = 0, peak = 0, previous = p.pos.y;
+    for (let i = 0; i < 180; i++) {
+      p.beginFixedStep();
+      step(makeInput());
+      p.commitRenderStep(level);
+      for (const alpha of [.5, 1]) {
+        p.applyRenderInterpolation(alpha);
+        const gap = lift.mesh.position.y + .25 - p.renderPosition.y;
+        const opening = 4 - leaves[0].scale.x - leaves[1].scale.x;
+        if (gap > .45 && gap < 2.6) {
+          assert.ok(opening > 2.6, 'the descending plate clears the head, hands and shoulders');
+          open++;
+        } else if (gap < .035) {
+          assert.ok(opening < .001, 'the two leaves meet under the shoes');
+          closed++;
+        }
+        peak = Math.max(peak, Math.abs(p.renderPosition.y - previous));
+        previous = p.renderPosition.y;
+        p.restoreRenderPose();
+      }
+      assert.ok(p.state === 'ride' && p.grounded, `continuous support beneath a descending lift, step ${i}`);
+      if (p.groundHit?.moverId !== undefined) pickup = true;
+      else assert.ok(!pickup && Math.abs(p.pos.y - (LIFT1.low - .5)) < .001, 'stationary on the recess floor before pickup');
+    }
+    assert.ok(pickup && p.pos.y > LIFT1.low + 1, 'the lift collects him and carries him up');
+    assert.ok(open > 40 && closed > 40 && peak < .12, `smooth pickup over the moving panels, peak half-step ${peak} m`);
   }
 
   // ---- 6 · a board thrown away in a hang lands and lies still --------------------

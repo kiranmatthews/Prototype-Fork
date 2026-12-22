@@ -825,7 +825,12 @@ export class CharacterAnimationRuntime {
     }
 
     const previousClipId = this.currentClipId;
-    const switched = previousClipId !== clip.id || this.restartPending;
+    // A rising shell or crate bounce can break wood overhead. The hit
+    // advances the velocity-driven jump straight to its tuck in a zero-time
+    // collision pass. Carry the outgoing pose as we would at a clip change.
+    const clippedRise = dt === 0 && this.manualClipId === null && clip.id === 'player.native-air-jump' &&
+      usesActionProgressTimeline(clip) && intent.motion.actionProgress > (this.motionContext?.actionProgress ?? 1);
+    const switched = previousClipId !== clip.id || this.restartPending || clippedRise;
     if (this.restartPending) this.jakAirSpring.reset();
     if (switched) {
       const idle = this.findPlayableClip('player.idle');

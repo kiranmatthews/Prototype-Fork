@@ -129,8 +129,10 @@ export class PoseInertia {
   }
 
   apply(target:PoseBuffer,dt:number,travel:number[]|null=null):PoseBuffer {
-    if(!this.parts.size||!this.responses||dt<=0)return target;
-    if(this.first&&this.first!==target&&this.firstDt>1e-5){
+    if(!this.parts.size||!this.responses||dt<0)return target;
+    // A stomp can resample the new jump at zero elapsed time. Show the
+    // carried pose at that instant and wait for a full step to infer speed.
+    if(dt>0&&this.first&&this.first!==target&&this.firstDt>1e-5){
       // The new motion is already moving. Each offset gives that speed back,
       // so the body keeps the speed it had and the settle absorbs the rest.
       const rate=1/this.firstDt;

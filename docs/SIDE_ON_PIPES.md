@@ -162,7 +162,8 @@ expanded course was laid out with.
 | `trampoline`, `bounce` 19.56 | A landing from the air launches 5.63 m, or 11.13 m with Jump held at contact or a body slam (`amp` 1.4). | Both clear the 3 m wall. The high bounce reaches the upper perch. |
 | A ledge near that bounce | The perch sits 6.8 m above the net. | A normal bounce can now end in a ledge grab. |
 | Holding Jump | The spring launches at 27.384 m/s with Jump held. | Land on the west half of the net. Ease off Right over the near edge of the perch to land before the crate stack. |
-| `mover` on `y` (a lift) | a walker under a descending deck is collected onto it, unhurt; pressed into the ledge a rising deck carries him to, he clambers it once its top is within 1.9 m of his feet (the box clamber every level has) | the first lift can rest flush in a 0.5 m recess over solid ground; over a drop let the deck dip 0.4 m under the bank, so boarding is a step down for over a second |
+| Vertical `mover` over solid ground | Set `pickupLift: true` on a plain box lift. The [two marked edges](../src/pickupLift.ts) separate over a waiting rider. Jump through the opening or wait to be picked up, on foot or on the board. | The first lift rests flush in a 0.5 m recess. The floor supports the rider while the panels pass. They close under the shoes. |
+| Vertical `mover` over a drop | Keep its underside solid. Press toward the ledge to clamber when the top is within 1.9 m of the feet. | The second lift dips 0.4 m under the bank. Boarding is a step down for over a second. |
 | `mover` on `x` (a ferry), 5.9 m each way at 0.8 rad/s | within 0.45 m of a bank for 0.86 s in every 7.85 s | rest gap 0.1 m; a 0.25–0.5 m gap is walked over at a run |
 | `phasepad`, 4 s cycle, lit share 0.6 | lit 2.4 s, strobing through the last 0.9; two pads half a cycle apart overlap for 0.4 s | "when the pad under you starts to strobe, the one ahead has just lit" |
 | `crusher` | hangs 4.4 m up; passable while hanging and for the last half of its rise, about 1.6 s in each 3.2 | ≥ 6 m of fixed floor before the first; 5–6 m between two half a cycle apart |
@@ -196,25 +197,48 @@ coping, dropped straight into, or flown off.
 
 ## Ladders beside the start
 
-Walk **left** from spawn on foot. The steel ladder is 4 m away. Hold **Up** within reach of its
-rungs and keep climbing to step onto the raised deck. Walk across the deck and press **Down**
-at its far edge to take the rope ladder down. Neutral holds the current rung, even through a
-swing. Jump releases on button-up as on a swing rope. Either ladder can be taken in either
-direction, caught during a jump or passed on the floor without grabbing it.
+In **Side Pipe Lab**, go **left** from spawn. Hold **Up** at the steel ladder 4 m away,
+step sideways onto the raised deck, then press **Down** at the far edge to take the rope
+ladder down. Continue left to the rigging. Follow the fruit across the net, climb onto
+the upper deck at its left edge and try the reverse route.
+
+In **Side Pipe Lab (Forward)**, head **back toward the camera**. Take the open aisle
+between the two ladders, turn around and approach either face with **Up**. The left
+ladder is steel and the right one sways. Jump across from one to the other or continue
+back toward the camera to reach the net. The landing is over the far left of the net.
+
+| Input | Result |
+| --- | --- |
+| Up / Down | Climb from below or step down from a supported lip. Centre the stick to rest. |
+| Jump toward a climbing face | Catch a reachable rung in flight. The outside glove can save a short jump. Hold Down to pass through the catch window. |
+| Left / Right on rigging | Traverse the rope grid. Combine with Up or Down to move diagonally. |
+| Spin | Wind up, strike nearby targets, then take the holds again. |
+| Hold Jump, aim and release | Load against the rungs, then leap. A held Jump from the approach must come up before charging again. Add Down to push a sideways board jump away from the face. |
+
+Try each approach on foot and with the skateboard. On a mounted catch the same board
+swings onto the back. Aim a charged jump at the neighbouring ladder. The rider leads
+with a glove and keeps the board slung for a short crossing. Steer away and the board
+comes back under the shoes. On foot, a full charge into open space keeps the backflip.
+With the default keyboard controls, **Space** jumps and **F** spins.
 
 The two 5.6 m frames each have eight rungs spaced 0.70 m apart. The rider takes a half
 second per rung at full stick. Look for one glove and the opposite shoe holding still
 against the rung while the other pair reach, then a weight shift onto the landing. A
 custom length fits whole intervals to the frame, with a maximum pitch of 0.75 m.
 
-In the editor, **fixed ladder** (`ladder`) and **rope ladder** (`ropeladder`) place the centre of
-the top rung at `p`, level with the landing. The ladder extends `len` metres downward (2.4–30,
-default 5.6). Its face points toward +Z before `yaw` in degrees. Keep the climb clear in front
-of it. To step off at the top, provide a platform behind the ladder or at either side, about
-1.3 m from the climbing line. A ladder with no landing holds at the top for a jump. On the
-rope version `amp` sets swing in radians, `speed` is radians per second (0 picks the natural
-pendulum rate), and `phase` is the starting angle on the clock. Leave room for the lower
-end to swing. Run `node tools/test-ladders.mjs` to replay both examples and check contacts.
+In the editor, **fixed ladder** (`ladder`), **rope ladder** (`ropeladder`) and
+**ship rigging** (`rigging`) place the centre of the top rung at `p`, level with the
+landing. The frame extends `len` metres down (2.4–30, default 5.6). Its face points
+toward +Z before `yaw` in degrees. Rigging spans `w` metres (2.4–12.8, default 6.4)
+with vertical ropes about 0.8 m apart. On both flexible frames `amp` sets swing in
+radians, `speed` is radians per second (0 picks the natural pendulum rate), and
+`phase` sets the starting angle. Set `amp` to zero for a still net.
+
+Leave room for the swinging foot. Keep the approach clear on the climbing side and
+provide headroom above the last step. In forward play, put a platform behind the lip
+extending at least 1.52 m from the climbing line. For a sideways exit, support the
+first 1.6 m from the outside climbing position along the lane. A bare top holds the
+rider for a jump. Run `npm run check:rope` to check both routes and the moving contacts.
 
 ## Authoring rules the test course paid for
 

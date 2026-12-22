@@ -211,14 +211,17 @@ class StockFootwork {
     if(this.current==='Slow Stop' && this.brakeReleasing)return false;
     return this.interruptWeight<=0;
   }
-  step(dt:number,input:Player['parkRidePose'],speedPark:number,phase:string):number {
+  get canStepOn():boolean {
+    return this.current==='Stand Idle' || this.current==='Stand Pivot' ||
+      (this.current==='Step Off' && this.pitch>=STEP_OFF_TILT_THRESHOLD) ||
+      (this.current==='Slow Stop' && this.pitch>=.22);
+  }
+  step(dt:number,input:Player['parkRidePose'],speedPark:number,phase:string,firstGroundFrame:boolean):number {
     const canStart=phase!=='land' && phase!=='mount';
-    // A restart can go straight to a push without a loading-screen pose.
-    if(!this.current && canStart && input.push>=0)this.enter('Stand Idle',0);
-    const tiltedStepOff=this.current==='Step Off' && this.pitch>=STEP_OFF_TILT_THRESHOLD;
-    const tiltedSlowStop=this.current==='Slow Stop' && this.pitch>=.22;
-    const canStepOn=this.current==='Stand Idle' || this.current==='Stand Pivot' || tiltedStepOff || tiltedSlowStop;
-    if(input.push>=0 && this.interruptWeight<=0 && canStepOn){
+    // Only a fresh placement can skip straight to standing. The rest timer
+    // can fill during a landing, while both shoes are still on a flat deck.
+    if(firstGroundFrame && !this.current && canStart && input.push>=0)this.enter('Stand Idle',0);
+    if(input.push>=0 && this.interruptWeight<=0 && this.canStepOn){
       this.enter('Jump on Board', this.current==='Step Off' ? .18 : .15);
     }
     if(this.current==='Jump on Board'){
@@ -238,7 +241,7 @@ class StockFootwork {
         if(!canStart)return 0;
         // A freshly placed rider is already standing. A rolling stop starts
         // with a partial rest timer and still plays the brake and step off.
-        const standing=input.rest>=.5;
+        const standing=firstGroundFrame && input.rest>=.5;
         this.enter(standing?'Stand Idle':'Brake Frontside',0);
         this.weight=standing?1:0;
       }else if(this.current==='Slow Stop'){
@@ -543,8 +546,8 @@ export class ParkRiderPose {
     if(input.rest>0)return true;
     const cur=this.footwork.current;
     if(cur==='Jump on Board')return true;
-    if(input.push>=0 && (!cur || cur==='Stand Idle' || cur==='Stand Pivot' || (cur==='Step Off' && this.footwork.pitch>=STEP_OFF_TILT_THRESHOLD) || (cur==='Slow Stop' && this.footwork.pitch>=.22)))
-      return true;
+    const placed=!cur && !Number.isFinite(this.heading);
+    if(input.push>=0 && (placed || this.footwork.canStepOn))return true;
     return this.footwork.weight>=.25;
   }
 
@@ -613,6 +616,7 @@ export class ParkRiderPose {
     this.cancelStandDismount();
     const p=this.player, input=p.parkRidePose, up=input.normal.clone().normalize();
     const heading=Math.atan2(input.forward.x,input.forward.z);
+    const firstGroundFrame=!Number.isFinite(this.heading);
     const delta=heading-this.heading;
     const rate=dt>0 && Number.isFinite(delta)?Math.atan2(Math.sin(delta),Math.cos(delta))/dt:0;
     this.heading=heading;
@@ -630,7 +634,7 @@ export class ParkRiderPose {
     if(!this.footwork.current || this.footwork.current==='Slow Stop' || this.footwork.current==='Brake Frontside'){
       this.front=authoritativeFront;
     }
-    const stop=this.footwork.step(dt,input,speed,phase);
+    const stop=this.footwork.step(dt,input,speed,phase,firstGroundFrame);
     this.lastStopWeight=stop;
     this.lastStopClip=this.footwork.current;
     // Exact Shopify brakeDrag tail-scrape chatter & balance sway while tail kisses the road.
@@ -659,7 +663,10 @@ export class ParkRiderPose {
 
     const forward=input.forward.clone().projectOnPlane(up).normalize();
     const loaded=phase==='ride' || phase==='charge';
-    this.soleFit=THREE.MathUtils.clamp(this.soleFit+(loaded?1:-1)*dt/.13,0,1);
+    // A stop can already be waiting as the landing rebounds. Keep both
+    // soles seated until the push or step off actually lifts a shoe.
+    const planted=loaded || phase==='land' && (input.rest>0 || input.push>=0);
+    this.soleFit=THREE.MathUtils.clamp(this.soleFit+(planted?1:-1)*dt/.13,0,1);
     const fit=smooth(this.soleFit,0,1);
     const rolling=loaded || phase.startsWith('push');
     const mirrored=this.front==='Right';
@@ -930,9 +937,9 @@ export class ParkRiderPose {
         const desiredFoot=groundFootPos.lerp(deckFootPos,onDeck);
         foot.target.lerp(desiredFoot,stop);
       }
-    }else if(loaded){
+    }else if(planted){
       const footLocals=feet.map(foot=>board.worldToLocal(foot.target.clone()));
-      const deckRoll=this.lean*THREE.MathUtils.degToRad(5.5)*(1-stop);
+      const deckRoll=loaded?this.lean*THREE.MathUtils.degToRad(5.5)*(1-stop):0;
       let deckNormal=up;
       let rollRigDelta:THREE.Quaternion|null=null;
       if(Math.abs(deckRoll)>.0005){

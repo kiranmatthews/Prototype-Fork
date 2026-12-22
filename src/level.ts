@@ -150,7 +150,9 @@ import {
   BEACHFRONT_COURSE_LENGTH,
   beachfrontPointAtDistance,
 } from "./beachfrontCourse";
-import { Ladder, LADDER } from "./ladder";
+import { Ladder, LADDER, RIGGING } from "./ladder";
+import { LadderSightline } from "./ladderSightline";
+import { PickupLift } from "./pickupLift";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
@@ -877,6 +879,7 @@ export interface CustomComponent {
     | "pendulum" // swinging bob: p = [x, pivotY, z], len arm, amp radians, speed
     | "ladder" // fixed ladder: p = top rung at landing height, len down, yaw degrees (face toward local +Z). Provide a deck behind or beside it.
     | "ropeladder" // same anchors and controls, with two swinging cords: amp radians, speed rad/s (0 = natural), phase radians
+    | "rigging" // ship's climbing net: rope ladder controls plus sideways travel. w spans the outer ropes, amp 0 pins it in place.
     | "ropeswing" // swinging grab-rope: p = [x, anchorY, z], len rope, amp radians, speed (0 = natural pendulum), phase, yaw = swing plane. `range` + `cycle` send the whole anchor TRAVELLING along `axis` — a swing that also ferries
     | "gate" // finish gate: crossing its plane ends the run; p = [x, deckY, z], yaw turns it with the course. One per level.
     | "clock" // time-trial activator: the stopwatch near the start; p = [x, deckY, z]. One per level.
@@ -988,6 +991,7 @@ export interface CustomComponent {
   tn?: number; // decor: which tint within the family
 
   lit?: boolean; // mover: carries a burning brazier (warm-iron deck, a moving light in the dark)
+  pickupLift?: boolean; // vertical box lift over a recessed floor. The two leaves open to collect a waiting rider.
   berms?: boolean; // terrain: kerbs + grindable lips down both edges
   n?: number; // decor: strand/piece count (hanging vines)
   outline?: boolean; // crate/solid mesh starts as a pass-through ghost; a grouped '!' makes it real
@@ -2865,7 +2869,7 @@ export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "platform", "ramp", "wall", "wallpath", "rail", "pipe", "vertramp", "crumble",
   "pit", "crate", "metal", "rock", "camnode", "outline", "checkpoint",
   "enemy", "crusher", "mover", "conveyor", "spinbridge", "firetiki", "torch", "phasepad", "slotstep", "stone", "pendulum",
-  "ladder", "ropeladder", "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
+  "ladder", "ropeladder", "rigging", "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
   "woodpath", "trampoline", "speedpad", "trickgate", "trickrail",
   "returnportal", "grindosaurus", "angryball", "thorn", "decor", "wumpa", "crystal",
   "bonusplatform", "worldmap", "tumblezone", "coastwall", "mesh",
@@ -2903,7 +2907,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "berms", "n", "outline", "range", "speed", "foe", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "pickupLift", "berms", "n", "outline", "range", "speed", "foe", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3345,7 +3349,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
-    "slip", "closed", "vert", "lit", "berms", "outline", "invisible", "containment",
+    "slip", "closed", "vert", "lit", "pickupLift", "berms", "outline", "invisible", "containment",
     "scaffold", "supports", "rails", "terrainSupports", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
@@ -3373,7 +3377,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const breakGroups = new Map<number, BreakableKind>();
   let breakableCount = 0;
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
-    "stone", "pendulum", "ladder", "ropeladder", "ropeswing", "grindosaurus", "angryball", "crumble",
+    "stone", "pendulum", "ladder", "ropeladder", "rigging", "ropeswing", "grindosaurus", "angryball", "crumble",
     "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
   for (const component of source.components) {
     // Keep ordinary meshes in older editor copies of the loose box stacks.
@@ -3578,6 +3582,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     }
     const meshFields = ["vertices", "indices", "normals", "uvs", "colors", "grindTopTriangles"] as const;
     const authoredMoving = (component.t === "mover" || component.t === "crumble") && meshFields.some(key => component[key] !== undefined);
+    if (component.pickupLift !== undefined && (component.t !== "mover" || authoredMoving)) return null;
     if (component.t !== "mesh" && !authoredMoving && meshFields.some(key => component[key] !== undefined)) return null;
     if (component.t === "mesh" || authoredMoving) {
       if (!finiteTuple(component.vertices, 9, 12_288) || component.vertices.length % 3 !== 0 ||
@@ -3851,6 +3856,10 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       case "mover":
         if ((component.amp ?? 4) < 0 || (component.speed ?? 0.6) < 0)
           return null;
+        if (component.pickupLift && (component.axis !== "y" || component.orbit || component.spin ||
+            component.bounce !== undefined || component.pts || component.dkind || component.lit ||
+            (component.s && (component.s[0] < 2.4 || component.s[1] > 1 || component.s[2] < 2.4))))
+          return null;
         break;
       case "conveyor": {
         const size = component.s ?? [8, 0.5, 4];
@@ -3900,12 +3909,24 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           return null;
         break;
       case "ladder":
-      case "ropeladder": {
+      case "ropeladder":
+      case "rigging": {
         const length = component.len ?? LADDER.length;
         if (length < LADDER.min || length > LADDER.max) return null;
-        if (component.t === "ropeladder" && ((component.amp ?? LADDER.swing) <= 0 ||
-            (component.amp ?? LADDER.swing) > LADDER.maxSwing || (component.speed ?? 0) < 0 ||
-            (component.speed ?? 0) > LADDER.maxSpeed)) return null;
+        if (component.t === "ladder") break;
+        const net = component.t === "rigging";
+        const amp = component.amp ?? (net ? RIGGING.swing : LADDER.swing);
+        if (amp < 0 || (!net && amp === 0) || amp > LADDER.maxSwing ||
+            (component.speed ?? 0) < 0 || (component.speed ?? 0) > LADDER.maxSpeed) return null;
+        if (net) {
+          const width = component.w ?? RIGGING.width;
+          if (width < RIGGING.minWidth || width > RIGGING.maxWidth) return null;
+          // One braided tube, a single lashed row and a short banded yard.
+          // The other rows and columns reuse those vertices.
+          aggregateSamples += (Math.max(24, Math.ceil(length * 2)) + 1) * 9 +
+            Math.round(width / RIGGING.cell) * 14 + 640;
+          if (aggregateSamples > MAX_GENERATED_SAMPLES) return null;
+        }
         break;
       }
       case "ropeswing":
@@ -4792,6 +4813,7 @@ export class Level {
 
   // --- motion toolkit ---
   movers: Mover[] = [];
+  pickupLifts: PickupLift[] = [];
   conveyors: Conveyor[] = [];
   crumbles: Crumble[] = [];
   ropes: SkyRope[] = [];
@@ -4802,6 +4824,7 @@ export class Level {
   private blockworksAssets: BlockworksAssetKit | null = null;
   private blockworksMattes: BlockworksMattes | null = null;
   readonly ladders: Ladder[] = [];
+  ladderSightline?: LadderSightline;
   ropeSwings: RopeSwing[] = [];
   /** The chains of the swinging balls, as lines to catch and hold (see ChainGrab). */
   chainGrabs: ChainGrab[] = [];
@@ -6053,6 +6076,13 @@ export class Level {
     // per pickup; pickups spawned later stay native.
     if (!EDITOR_BUILD)
       this.pickupVisualBatch = new PickupVisualBatch(this.root, this.pickups);
+    if (this.ladders.length && this.builtFromData)
+      this.ladderSightline = new LadderSightline(this.ladders, this.root.children,
+        this.builtFromData.components, this.pickupVisualBatch?.root);
+    // Only the original plate should be registered for ground or side hits.
+    if (!EDITOR_BUILD) for (const { mesh } of this.movers) {
+      if (mesh.userData.pickupLift) this.pickupLifts.push(new PickupLift(mesh));
+    }
     // Repeated crate shells are instanced once their sculpts have settled, so
     // the batch normally exists before the covered warm-up frame. Editor
     // builds keep one pickable crate per component.
@@ -7749,6 +7779,7 @@ export class Level {
         ...(mv.orbit ? { orbit: mv.orbit } : {}),
         ...(mv.spin !== undefined ? { spin: mv.spin } : {}),
         ...(mv.mesh.userData.trampolineBounce !== undefined ? { bounce: mv.mesh.userData.trampolineBounce } : {}),
+        ...(mv.mesh.userData.pickupLift ? { pickupLift: true } : {}),
         amp: r2(mv.amp),
         speed: mv.speed,
         phase: mv.phase,
@@ -9209,6 +9240,7 @@ export class Level {
               c.travelSign ?? 1,
             );
             const moving = this.movers[this.movers.length-1];
+            if (c.pickupLift) moving.mesh.userData.pickupLift = true;
             moving.orbit = c.orbit; moving.spin = c.spin;
             moving.restYaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
             moving.mesh.rotation.y = moving.restYaw;
@@ -9286,7 +9318,7 @@ export class Level {
               undefined,
               c,
             );
-          } else if (c.t === "ladder" || c.t === "ropeladder") {
+          } else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
             const ladder = new Ladder(c);
             this.ladders.push(ladder);
             this.root.add(ladder.root);
@@ -9296,7 +9328,7 @@ export class Level {
               // the climbing line and of side-on traffic passing in front.
               const base = ladder.anchor.clone().addScaledVector(ladder.out, -.1);
               base.y -= ladder.len;
-              const spine = [-1, 1].map(sign => base.clone().addScaledVector(ladder.right, sign * LADDER.halfWidth));
+              const spine = [-1, 1].map(sign => base.clone().addScaledVector(ladder.right, sign * ladder.halfWidth));
               const bounds = new THREE.Box3().setFromPoints(spine).expandByScalar(.03);
               bounds.max.y = ladder.anchor.y;
               const path = this.makeWallPathRuntime(spine, .03, ladder.len, false);
@@ -9638,6 +9670,8 @@ export class Level {
     };
     this.replacedSurfaceMaterials.forEach(disposeMat);
     this.replacedSurfaceMaterials.length = 0;
+    this.ladderSightline?.dispose();
+    for (const ladder of this.ladders) ladder.dispose();
     // Both states own programs once prepared or used, even when only one is
     // attached to the scene. The shared disposal set prevents double release.
     for(const pad of this.phasePads){disposeMat(pad.litMat);disposeMat(pad.ghostMat);disposeMat(pad.outlineMat);pad.outline.geometry.dispose();}

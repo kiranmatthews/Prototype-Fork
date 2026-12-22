@@ -55,7 +55,7 @@ await withSkateRuntime(async ({server, scene, level, Player, CONST, TUNING, THRE
   };
   const step = (keys = {}) => {
     for (const p of players) {
-      const input = makeInput(p === coasting ? {} : keys);
+      const input = makeInput(p === coasting ? {...keys, spinPressed: false, spinHeld: false} : keys);
       p.rawInput = input;
       p.step(dt, input, level);
       p.commitRenderStep(level);
@@ -140,6 +140,32 @@ await withSkateRuntime(async ({server, scene, level, Player, CONST, TUNING, THRE
   step(press);
   assert.ok(player.spinning && !player.freeSkate, 'on-foot spin never started');
   for (const p of rigs) assert.equal(p.groundSpinMotion, null, 'on-foot spin used skate pose');
+
+  // Interrupt the running mount seven ticks after commitment, while
+  // the trailing foot is still in the air. The attack turns immediately.
+  for (const stance of [-1, 1]) {
+    reset(stance, false);
+    for (let f = 0; f < 50; f++) step({moveY: 1});
+    const hold = {moveY: 1, jumpHeld: true};
+    for (let f = 0; f < 60 && !player.freeSkate; f++) step({...hold, jumpPressed: f === 0});
+    for (let f = 1; f < 7; f++) step(hold);
+    assert.equal(source.phase, 'mount');
+    assert.equal(player.stance, stance);
+    let prev = sample(player);
+    for (let f = 0; f < spinFrames; f++) {
+      step(f === 0 ? {...hold, ...press} : hold);
+      const pose = sample(player), delta = deg(wrap(pose.yaw - prev.yaw));
+      assert.ok(pose.spinning && !pose.motion, 'mount attack consumed a ground spin');
+      assert.ok(Math.abs(delta - 360/spinFrames) < 2 && Math.abs(deg(wrap(pose.midYaw - prev.yaw)) - delta/2) < 1,
+        `mount spin frame ${f} interrupted the turn (${delta} degrees)`);
+      assert.ok(pose.head.distanceTo(prev.head) < .16 && travel(pose.wrists, prev.wrists) < .32 &&
+        travel(pose.feet, prev.feet) < .2, `mount spin frame ${f} snapped`);
+      prev = pose;
+    }
+    step(hold);
+    assert.ok(!player.spinning && source.sourceName, 'mount spin did not release back into skating');
+  }
+
   reset(1, true);
   for (const p of players) {
     p.chargeTimer = .4;

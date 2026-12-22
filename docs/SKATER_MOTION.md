@@ -1,6 +1,6 @@
 # Skater motion and interaction reference
 
-Start in **Side Pipe Lab**. Go left on foot for the two ladders. Go right for the wall yard and the pipe course. **Side Platform Lab**, station 6, has two strips of sticky ground. **Bone Yard** has an open pit where the camera can see the fall.
+Start in **Side Pipe Lab**. Go left for the ladders and rigging or right for the wall yard and pipe course. In **Side Pipe Lab (Forward)** the climbing area is behind the start. **Side Platform Lab**, station 6, has two strips of sticky ground. **Bone Yard** has an open pit where the camera can see the fall.
 
 ## What to match
 
@@ -9,15 +9,16 @@ Use the final drawn rider and deck as the reference. A source clip alone omits t
 | Action | What to look for | First source to inspect |
 | --- | --- | --- |
 | Street ollie | The leading knee comes up first. The back foot gathers as the nose levels. Both knees open before landing. | [Air pose](../src/skateReferenceLab/airMotion.ts) and [segment lengths](../src/skateOllieMotion.ts) |
-| Halfpipe hang | Pump out over the lip without a trick. The high knee folds first, the deck banks and the open glove comes near that knee. The head has spotted the return before the board starts back down. Repeat at the other lip, tail first. | [Hang, bank and gaze](../src/vertSkateMotion.ts) |
+| Halfpipe hang | Pump out over the lip without a trick. The high knee folds first. The arms open for balance as the deck banks. Across successive airs watch which elbow folds and which arm extends. The eyes find the return before the board drops. | [Hang, bank and gaze](../src/vertSkateMotion.ts) |
 | Flip or grab | Start from a moving ollie. Follow the physical ends of the deck through a flip. The catching foot waits for the deck to come back. The hand has to reach its named grip before the hold. | [Trick definitions](../src/skateTricks.ts) and [contact solve](../src/skateAnimation.ts) |
 | Grind, slide or stall | Follow the loaded truck with the shoulder. The other elbow folds. The deck stays on its support during the rider's balance corrections. | [Balance and spring](../src/skateBodyMotion.ts) and [contact table](SKATE_POSE_CONTACTS.md) |
 | Spine transfer | In the hang, tap Jump with the stick held across the ridge. Try it immediately, then wait near the top. The pose continues out of the held frame, folds, reaches and absorbs the opposite wall. A player trick takes priority over the automatic reach. | [Vert motion](../src/vertSkateMotion.ts), [transfer timing](CHARACTER_ELASTICITY.md#vert-air-and-spine-transfer) and [projected ridges](../src/shopifySkate/spineTransfer.ts) |
-| Pop out of a pipe | Try High Chief's Caldera Vert. Without an opposite wall, the same input carries the shortened hang proportions onto the deck. | [Pipe controls and geometry](SIDE_ON_PIPES.md) |
+| Pop out of a pipe | Try a low exit and then a high one. Lift the back truck over the lip, extend the legs, then let the knees absorb the landing. The shoulders trail the knees through the small rebound. Keep the wheels rolling on the flat. | [Flat landing](../src/flatTransferMotion.ts) and [pipe controls](SIDE_ON_PIPES.md) |
 | Wallride | Hold Grind while airborne and facing the wall. The chest stays toward the wall. The eyes follow travel. Changing the leading end of the deck changes which foot leads without reversing the gaze. | [Catch and release](../src/player.ts) and [pose handover](../src/skateReferenceLab/playableMotion.ts) |
 | Sticky floor | Run in and out with either foot leading. On entry the plant holds. On exit the legs resume running under the last part of the upper-body recoil. | [Sticky keys](../src/animation/stickyWalk.ts) and [stride matching](../src/characterAnimationRuntime.ts) |
 | Pit fall | The rider loses the board, looks down, scrambles for three kicks and drops below the held view. Watch the belt line. It keeps the incoming heading, even when the rider comes in sideways on the board. A recoverable fall stays playable. | [Death keys and lift](../src/animation/pitFall.ts) and [camera hold](../src/corridorCamera.ts) |
-| Ladder | Hold Up or Down to climb. Neutral holds the rung. Release Jump to leap. The fixed frame blocks movement through it. Both rope rails and all four limb targets share the same moving curve. | [Ladder and grip](../src/ladder.ts), [limb placement](../src/animation/ladderPose.ts) and [authoring](SIDE_ON_PIPES.md#ladders-beside-the-start) |
+| Catch after a spring or double jump | Try a normal bounce under the perch. The skater spots the lip, opens both hands and keeps the knees outside it. Hold Jump for the high arc and the full turn. | [Ledge reach](../src/animation/airLedge.ts) and [contact checks](../tools/test-air-catches.mjs) |
+| Ladder and rigging | Compare a two-handed catch with a one-glove save. Traverse, pause, spin, charge, then jump between the steel and rope ladders. Watch the same deck swing clear of the shoes and settle diagonally on the back. | [Climbing](../src/ladder.ts), [limb placement](../src/animation/ladderPose.ts), [deck path](../src/animation/ladderBoard.ts), [jump between ladders](../src/animation/ladderBoardLeap.ts) and [routes and authoring](SIDE_ON_PIPES.md#ladders-beside-the-start) |
 
 ## Reading the float
 
@@ -85,6 +86,12 @@ Use the event that started each action as time zero. Sample in seconds, then int
 | Timed bridge throw | The bridge launches the rider over its hinge. Match the rotation to the distance along the leaf. The first rebound uses the full bounce setting. At impact, [seat the first glove, shoe or shoulder on the bank](WIPEOUT_BEHAVIOR.md) before the other limbs follow. |
 | Fatal pit fall | Start `player.pit-fall` on the fatal tick. Carry the last pose for 0.08 s. Look down at 0.075 s, kick at 0.335, 0.445 and 0.54 s, squash at 0.72 s and stretch at 0.86 s. Hold the view through the exit at 1.05 s. The fade starts at 1.13 s. A steep chase view adds a [render-only offset](../src/player.ts) after the stretch. |
 | Ladders | The default 5.6 m frame has eight rungs 0.70 m apart. Take 0.32 s to shift off the floor. At full stick, climb at 1.4 m/s or one rung every 30 ticks. Anchor opposite limbs on the visible rungs, including their swing. A bare top holds until the player climbs down or jumps. |
+| Rigging and catches | Traverse at 2.35 m/s. Carry incoming momentum into a normal jump catch for 0.23 s or a last-glove save for 0.34 s. A spin lasts 0.48 s. Fit the deck over 0.36 s on entry, 0.29 s on a leap and 0.34 s when stepping off onto a landing. |
+| Flat transfer | Scale the impact with downward speed. Load the legs over the first 0.10 s, delay the shoulders by 18 ms and the trailing arm by 40 ms. Let the first rebound peak around 0.23 s and finish the settle by 0.40 s. |
+
+A short leap to another ladder keeps the deck slung. Preserve its diagonal
+and the leading shoulder through the catch. Play the foot-to-board swing
+if the player steers away or the target goes out of reach.
 
 ## Reproduce the checks
 
@@ -95,4 +102,5 @@ Use the event that started each action as time zero. Sample in seconds, then int
 - `npm run check:bail-recovery` includes both Jungle Cup exits, uphill and cross-slope recoveries, the first strides under held input and repeated hand plants after different knockdowns.
 - `npm run check:goo` exercises the walk cycle and both surface crossings.
 - `npm run check:crate-types` covers material decisions, shoe and truck clearance, the carried board and the transition to ragdoll.
-- `node tools/test-pit-fall.mjs` and `node tools/test-ladders.mjs` exercise the fall and both ladder types.
+- `node tools/test-pit-fall.mjs` checks the pit fall.
+- `npm run check:rope` checks the ladders and rigging, including the approach, moving contacts, board clearance and camera sightlines.

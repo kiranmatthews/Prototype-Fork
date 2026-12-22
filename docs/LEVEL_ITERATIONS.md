@@ -19390,3 +19390,28 @@ The hand correction reached a local production build at 15:36 UTC, 28 minutes af
 The [recovery test](../tools/test-bail-human-getup.mjs) checks the real gloves after left and right knockdowns and a balance fall. All three gave identical arm positions through the push, with 1.78 cm minimum clearance. The skater still began to rise on tick 59 and regained control on 98 in this fixture. The test also runs the 28 original classic cases with their own knockdown timing. The build passed the release budget at 956,416,876 bytes for 3,382 files.
 
 Both rigs repeated the same hand positions in the 1920 × 1080 browser test. The final production Jungle Cup trace matched the bank correction above. Across 120 interruptions, four falls still put the underside of the shirt more than 12 mm into the floor, down from eight contact warnings. The deepest was 44 mm on a second fall during recovery. All joints held and the test measured no such crossing during the next get-up.
+
+## 2026-12-22 — Ladder crossings, ship rigging and landings out of vert
+
+**Prompt to the first local production build took 150 minutes** (03:08:59–05:38:43 UTC). The build passed the release check at 956,469,144 bytes for 3,382 files.
+
+The [practice routes](SIDE_ON_PIPES.md#ladders-beside-the-start) start behind spawn. In the forward lab the steel and moving ladders face the approach across a central aisle. In side view they share a high landing. Follow the fruit across the rigging to climb out at one end. The editor offers the same net with adjustable width, length and swing.
+
+The [climbing checks](../tools/test-ladder-actions.mjs) follow a floor mount, a jump catch and a save with one glove. A spin attacks while the hands release. Holding Jump lowers the hips about 19 cm against the holds. On a short crossing the rider reaches for the next frame and the board stays on the back. The two [mounted runs](../tools/test-ladder-board.mjs) covered 2,096 ticks each, including a miss and an early flip.
+
+Three consecutive airs in the Side Pipe Lab recording had no grab input at the apex. The distances from the higher glove to the shoe on that side went from 63, 68 and 57 cm to 112, 88 and 93 cm. On exits to flat ground the legs extend, absorb the hit and rebound as the shoulders catch up. In the [flat landing tests](../tools/test-flat-transfer.mjs) across the two rigs, the hips compressed 20–37 cm and the sole gaps stayed within 4 mm.
+
+The recording still follows the same positions, speeds, stances and bail decisions for all 20,029 ticks under its original movement rules. At tick 2,489 the board now moves 1.2 cm in a tick when the rider pushes off, down from 72 cm. At tick 16,948 the head moves 5.7 cm into the spring catch, down from 1.79 m. The wallplant turn at tick 18,780 now starts with 12° of the turn instead of taking 177° on one tick.
+
+With the new controls the same inputs spin on the hold at tick 1,519 and catch the ladder on the board at tick 2,231. At the first lift a rider can wait on the recessed floor or jump through the opening. In the second case the panels close beneath the shoes. The lift over the pit keeps its solid underside.
+
+For a frame comparison, use the deck origin as the height reference. In both flat exits the hips reach their lowest point seven ticks after wheel contact and peak on the first rebound six ticks later.
+
+| Exit | Contact tick | Deepest bend | First rebound | Rise |
+| --- | ---: | ---: | ---: | ---: |
+| Low | 7,612 | 7,619 | 7,625 | 6.3 cm |
+| High | 8,897 | 8,904 | 8,910 | 8.1 cm |
+
+The course bots finished both 832 m routes, taking 147.7 s in side view and 144.2 s going forward. Each completed seven flat exits and three spine transfers. Both animation rigs passed 5,094 ticks of [ladder actions](../tools/test-ladder-actions.mjs) each, with the return jump checked against the steel posts, caps and bolts between fixed steps.
+
+In the production build at MAX/native (1920 × 1080), both labs loaded from the menu with supported spawns. Both passed the climbing routes, F spin and regrip, Space charge and directional release, all 12 checkpoint warps, a one-life pit respawn at the active checkpoint and the finish gate. Neither browser run logged a console error. The return jump refinement brought the local release to 956,469,145 bytes.

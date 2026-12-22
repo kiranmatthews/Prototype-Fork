@@ -56,3 +56,9 @@ export function legacyBoardClimbReplay(): boolean { return legacyBoardClimb; }
 let legacyContact = false;
 export function setLegacyContactReplay(value: boolean): void { legacyContact = value; }
 export function legacyContactReplay(): boolean { return legacyContact || legacySkateMotion; }
+
+// A missed ladder in an old take must stay a miss. Air catches, carrying
+// a board and moving sideways all change where the next input is read.
+let legacyLadders = false;
+export function setLegacyLadderReplay(value: boolean): void { legacyLadders = value; }
+export function legacyLadderReplay(): boolean { return legacyLadders || legacyContactReplay(); }

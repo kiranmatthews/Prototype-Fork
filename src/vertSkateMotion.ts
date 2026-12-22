@@ -301,11 +301,12 @@ export const VERT_AIR = {
   crouch:.50,tuck:.84,reach:.10,lift:.24,
   /** The head looks up the wall while it climbs, and has found the lip before the top. */
   look:[.14,.30],level:.76,
-  /** The arms hang back from the motion (on the way up, on the way down; the
-   * arm up the wall, then the other), stand off the body as it floats, and bend. */
-  trail:[[1.25,.88],[.70,1.15]],spread:[.16,.67,.10],swing:[.34,-.43],carry:.25,elbow:[.04,.56,.60],whip:.05,wrist:.08,
+  /** High arm, then low arm. Trail on the rise and return. Open the
+   * shoulders in three beats as he climbs, floats and braces for the wall. */
+  trail:[[1.08,.86],[.62,.98]],spread:[[.14,1.19,.40],[.27,.41,.64]],
+  swing:[.23,-.28],carry:.16,elbow:[.14,.62,.46],whip:.05,wrist:.09,
   /** They never stop working for balance: [always, more as he floats, more as he falls], and how much of it is fore and aft. */
-  balance:[.06,.07,.08],fore:.9,
+  balance:[.045,.04,.055],fore:.9,
   /** The wall is coming: from [this much of the lip's speed, over this much more]
    * the arms come back down off the trail and forward of him, the elbows fold
    * [radians, radians], and the trunk squares up to the wall by this share. */
@@ -398,19 +399,26 @@ export class VertAirMotion {
     // (The balance work rides on top of the springs: it is quicker than a loose
     // arm can follow, and a spring would swallow it.)
     const working=this.work.step(own*(A.balance[0]+A.balance[1]*float+A.balance[2]*fall),t);
-    const spread=own*(A.spread[0]+A.spread[1]*float+A.spread[2]*fall);
+    // Open just after the first knee starts up. Keep the hands out as
+    // the board banks back under him, then soften the elbows for the wall.
+    const open=smooth((.85-u)/.63)*(1-smooth((-.08-u)/.74));
+    // Share the swing or let one arm open wider while the opposite
+    // elbow folds. Keep the bias for this air as the shoulders turn.
+    const bias=.84*(this.variant%3-1)+.16*v(15);
     const bend=own*(A.elbow[0]*rise+A.elbow[1]*float+A.elbow[2]*fall+A.brace[3]*brace);
     const reach=1-.9*brace;
     let thrown=0;
     const arms=this.arm.map((arm,i)=>{
-      const lopsided=1+(i?-1:1)*.15*v(15);
+      const lead=i?-bias:bias;
+      const [climb,wide,land]=A.spread[i];
+      const spread=climb*rise+(wide+.28*lead)*open+land*fall;
       const pose={
-        trail:arm.trail.step(own*(A.trail[i][0]*drag-A.trail[i][1]*fall*reach+draw*(i?.28:.12)+(i?.06*v(16):0)),t)+working*drift(31+i,A.quick),
-        spread:arm.spread.step(spread*lopsided*(i?1.27:.93),t),
+        trail:arm.trail.step(own*(A.trail[i][0]*drag-A.trail[i][1]*fall*reach+draw*(i?.18:-.09)),t)+working*drift(31+i,A.quick),
+        spread:arm.spread.step(own*spread,t),
         // (coming down, the arm up the wall is carried forward of him: it is going to the lip first)
-        swing:arm.swing.step(own*(A.swing[i]*float+(i?0:A.carry)*fall*reach+A.brace[2]*brace),t)+A.fore*working*drift(29+i,A.quick),
+        swing:arm.swing.step(own*((A.swing[i]+.27*lead)*draw+(i?0:A.carry)*fall*reach+A.brace[2]*brace),t)+A.fore*working*drift(29+i,A.quick),
         // (an arm that is being thrown folds at the elbow, and its forearm follows late)
-        elbow:arm.elbow.step(bend*(i?.62:1.36)+Math.min(.5,A.whip*Math.abs(arm.trail.v)),t),
+        elbow:arm.elbow.step(bend*(1-.49*lead)+Math.min(.5,A.whip*Math.abs(arm.trail.v)),t),
         wrist:clamp(-A.wrist*arm.trail.v,-.5,.5),
       };
       thrown+=Math.abs(arm.trail.v)+.5*Math.abs(arm.spread.v);

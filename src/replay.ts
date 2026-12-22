@@ -56,7 +56,7 @@ import { setTrampolineReplayPolicy, TRAMPOLINE_POLICY, type TrampolinePolicy } f
 import { setLegacySkateOverdriveReplay } from './skateOverdrive';
 import { setLegacyWallPlantReplay } from './wallPlantPolicy';
 import { SPIN_GLIDE_POLICY, setSpinGlideReplayPolicy, type SpinGlidePolicy } from './spinGlidePolicy';
-import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay } from './boardRulesPolicy';
+import { setLegacyBoardRulesReplay, setLegacySlopeMountReplay, setLegacySkateMotionReplay, setLegacySkateBrakeReplay, setLegacyHillRideReplay, setLegacyParkStartReplay, setLegacySideSpinReplay, setLegacyBoardClimbReplay, setLegacyContactReplay, setLegacyLadderReplay } from './boardRulesPolicy';
 import { BOARD_EJECT_POLICY, type BoardEjectPolicy, setBoardEjectReplayPolicy } from './boardEjectPolicy';
 import { GEOMETRY_POLICY, type GeometryPolicy, setGeometryReplayPolicy, setLegacyFootMovementReplay, setLegacyRopeLeapReplay, setLegacyTightropeReplay, setLinearStrideReplay } from './footMovementPolicy';
 import { legacyCameraRigTuning } from './cameraRig';
@@ -152,6 +152,8 @@ export interface ReplayFile {
   boardClimbPolicy?: 1;
   /** Crate outcomes, ladder and pit timing, slope recovery and fakie board ends. */
   contactMotionPolicy?: 1;
+  /** Mid-air ladder catches, rigging travel and retaining the equipped board. */
+  ladderPolicy?: 1;
   /** Board double jumps, vert release timing and exits over gaps. */
   boardEjectPolicy?: BoardEjectPolicy;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
@@ -218,6 +220,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
   if (value.contactMotionPolicy !== undefined && value.contactMotionPolicy !== 1) return false;
+  if (value.ladderPolicy !== undefined && value.ladderPolicy !== 1) return false;
   if (value.trampolinePolicy !== undefined &&
       (typeof value.trampolinePolicy !== 'number' || !Number.isInteger(value.trampolinePolicy) ||
        value.trampolinePolicy < 1 || value.trampolinePolicy > TRAMPOLINE_POLICY)) return false;
@@ -451,6 +454,7 @@ export class Recorder {
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
       contactMotionPolicy: 1,
+      ladderPolicy: 1,
       boardEjectPolicy: BOARD_EJECT_POLICY,
       footMovementPolicy: 1,
       footStridePolicy: 1,
@@ -523,6 +527,7 @@ export class Replayer {
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
     setLegacyContactReplay(data.contactMotionPolicy !== 1);
+    setLegacyLadderReplay(data.ladderPolicy !== 1);
     setBoardEjectReplayPolicy(data.boardEjectPolicy ?? 0);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);
@@ -633,6 +638,7 @@ export class Replayer {
     setLegacySideSpinReplay(false);
     setLegacyBoardClimbReplay(false);
     setLegacyContactReplay(false);
+    setLegacyLadderReplay(false);
     setBoardEjectReplayPolicy(BOARD_EJECT_POLICY);
     setLegacyFootMovementReplay(false);
     setLinearStrideReplay(false);

@@ -1072,8 +1072,10 @@ function renderPrimaryScene(
     !characterLab && !animationStudio && !stormCutscene && !(resultsPresentation && gameFlow.currentScreen === "results");
   cameraPortraitFraming.apply(camera, TOUCH_PRESENTATION && gameplay);
   try {
+    if (gameplay) level.ladderSightline?.apply(camera.position, player.renderPosition);
     drawPrimaryScene(dt, prepareOcean, preCrtOverlay);
   } finally {
+    level.ladderSightline?.restore();
     cameraPortraitFraming.restore(camera);
   }
 }
@@ -4322,8 +4324,10 @@ function updateCamera(dt: number): void {
   // shots parallel to the play plane, including authored side-view volumes.
   const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
     ? null : player.launchCameraPresentation;
-  const sideLaunch = zoneDirection==='E' || zoneDirection==='W' ||
-    (!!launch && !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5);
+  const sideZone = zoneDirection==='E' || zoneDirection==='W';
+  const sideShot = !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5;
+  const sideLaunch = sideZone || (!!launch && sideShot);
+  if (level.ladderSightline) level.ladderSightline.enabled = !sideZone && !sideShot && level.hudMode !== 'bonus';
   launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch);
   // The chase already includes scenery in its pitch and distance solve.
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,

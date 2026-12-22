@@ -82,6 +82,15 @@ frame until their next reach. The same grip sequence follows the sway
 of the rope version. At the top, push through the last planted foot as
 the hands release in sequence.
 
+On [ship rigging](../src/animation/ladderTraverse.ts), lead across with the
+near hand, transfer the weight and then gather the trailing pair. Allow a
+settled breath at rest without sliding the holds. A last-glove catch extends
+one arm and drops the hips before the second glove reaches. A charged leap
+compresses against planted hands and feet. Keep the carried board rigid
+through those changes in length. A [ladder leap](../src/animation/ladderLeap.ts)
+toward a reachable neighbour opens the leading glove before contact. Keep the
+chest facing the climbing surface until the new hold can take the weight.
+
 On a [wallride](../src/skateWallrideMotion.ts), the wheels take the load.
 The waist follows, with the forearms 35 ms behind it. Ease through a
 single rebound, retaining the air pose for an early jump off.
@@ -103,10 +112,17 @@ knee then catches up as the board levels and the chest folds over the knees.
 The street overlay in `src/skateReferenceLab/airMotion.ts` keeps the low
 ollie's leading foot slide and adds that gather before the landing extension.
 On a neutral vert air, draw the high knee up first and bring the deck
-in toward the hips. The free arm stays open while the other hand follows
-the high knee. Keep the sole constraints on the banked board. The eyes
+in toward the hips. Vary how far each shoulder opens and let the other
+elbow fold for balance. Keep the soles on the banked board. The eyes
 lead its return to the coping. In a half turn the shoulders carry both
 arms through the change of stance.
+
+On a [transfer to flat ground](../src/flatTransferMotion.ts), begin extending
+the legs as the board crests. A low hop needs this earlier than a high exit.
+On contact, follow the loaded knees with the chest and finally the wrists.
+The recovery uses the same spine-transfer elasticity controls. Hold the
+soles against the deck through the small rebound and leave the wheel path
+and landing judgement unchanged.
 
 During a deck trick the shoulders ease out of that pose while the flick
 and wrap follow the moving deck from the first tick. The arms open from

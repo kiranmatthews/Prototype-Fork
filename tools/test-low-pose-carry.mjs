@@ -67,7 +67,12 @@ await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
     assert.equal(plain.feet,null,'a cut that carries no feet reported some');
     assert.ok(carried.feet&&carried.feet[0]===1&&carried.feet[1]===0,`the feet were not all the way back on the cut (${carried.feet})`);
     const angle=q=>2*Math.atan2(Math.abs(q[0]),Math.abs(q[3]));
+    // A collision can change the target and request another sample at
+    // the same instant. It must neither expose the target nor consume a step.
+    assert.ok(angle(plain.apply(pose(1),0).joints.hips.quaternion)<1e-9);
+    assert.equal(plain.rootLeft,1);
     const a=plain.apply(pose(1),1/60),b=carried.apply(pose(1),1/60);
+    assert.deepEqual(plain.apply(pose(1),0),a);
     assert.ok(angle(a.joints.kneeLeft.quaternion)<.1,'a plain cut let a leg go on its first frame');
     assert.ok(Math.abs(angle(b.joints.kneeLeft.quaternion)-1)<1e-9&&Math.abs(angle(b.joints.hipLeft.quaternion)-1)<1e-9,
       'a cut that carries the feet still carried the legs joint by joint');

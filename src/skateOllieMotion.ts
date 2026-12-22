@@ -1,4 +1,5 @@
 import { skateRestElasticity } from './animation/elasticity';
+import { flatTransferAir, flatTransferLanding, type FlatTransferPose } from './flatTransferMotion';
 
 type Keys = readonly (readonly [number, number])[];
 type LengthPart = 'torso' | 'armUpper' | 'armLower' | 'legUpper' | 'legLower';
@@ -36,21 +37,27 @@ const ARMS:Record<Phase,Keys>={rise:[[0,-.3],[.1,-.85],[.5,-.7],[1,.1]],fall:[[0
 export interface SkateOllieMotionInput {
   active:boolean; grounded:boolean; verticalVelocity:number; launchVelocity:number;
   vertAir?:boolean;
+  vertExit?:boolean; flatImpact?:number;
   airborneSeconds:number; fallReferenceVelocity:number; time?:number; reset?:boolean;
 }
 export interface SkateOlliePose {
   deformations:Record<string,number>;
   spine:number; arms:number; flare:number; jangle:number;
+  flatTransfer?:FlatTransferPose|null;
 }
 /** Additive, phase-driven motion layered before appearance and deck IK. Its
  * finite decay also hands off to grabs/dismounts without snapping length to 1. */
 export class SkateOllieMotion {
   private wasAir=false;
   private landingAge=1;
+  private exitAge=-1;
+  private exitBrace=0;
+  private exitImpact=0;
   private lengths:Record<LengthPart,number>={torso:1,armUpper:1,armLower:1,legUpper:1,legLower:1};
   private accents={spine:0,arms:0,flare:0,jangle:0};
   reset():void {
     this.wasAir=false;this.landingAge=1;
+    this.exitAge=-1;this.exitBrace=this.exitImpact=0;
     for(const part of Object.keys(this.lengths) as LengthPart[])this.lengths[part]=1;
     this.accents={spine:0,arms:0,flare:0,jangle:0};
   }
@@ -60,6 +67,14 @@ export class SkateOllieMotion {
     if(p.active&&p.grounded&&this.wasAir)this.landingAge=0;
     else this.landingAge+=t;
     if(!p.active||air)this.landingAge=1;
+    // Gameplay clears the transfer flag at contact. Keep only this
+    // unpaired exit's reach and incoming speed on the landing clock.
+    if(!p.active||air||!p.flatImpact)this.exitImpact=0;
+    else if(this.wasAir&&this.exitAge>=0)this.exitImpact=p.flatImpact;
+    this.exitAge=air&&p.vertExit?Math.max(0,this.exitAge+t):-1;
+    const flatTransfer=this.exitAge>=0?flatTransferAir(this.exitAge,p.verticalVelocity)
+      :flatTransferLanding(this.landingAge,this.exitImpact,this.exitBrace);
+    if(air)this.exitBrace=flatTransfer?.brace??0;
     this.wasAir=air;
     const phase:Phase|null=air?(p.verticalVelocity>0?'rise':'fall'):p.active&&this.landingAge<.7?'land':null;
     const time=phase==='rise'?clamp(1-p.verticalVelocity/Math.max(1,p.launchVelocity),0,1)
@@ -94,6 +109,6 @@ export class SkateOllieMotion {
       const weight=smooth((this.landingAge-.7)/.2);
       for(const control of Object.keys(deformations))deformations[control]*=1+(breath[control]-1)*weight;
     }
-    return {deformations,...this.accents};
+    return {deformations,...this.accents,flatTransfer};
   }
 }

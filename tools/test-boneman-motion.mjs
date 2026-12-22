@@ -150,6 +150,39 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
     assert.ok(metrics.mountKnee<30 && metrics.brakeArm<25,'mount or stop changed the bend plane abruptly');
     assert.ok(metrics.stepSamples>0,'missed the rear foot stepping onto pavement');
 
+    // Roll off under charge, pop on the next tick and ask for a wallplant
+    // during the ollie blend. The farther lane leaves room for a second pop.
+    p.shopifyBoardWallPlant=true;
+    for(const stance of [-1,1])for(const second of [false,true]){
+      p.respawn(level,true,true,{position:new THREE.Vector3(second?60:50,9,8),heading:new THREE.Vector3(0,0,-1)});
+      Object.assign(p,{stance,speed:16,state:'ride',grounded:true,freeSkate:true,
+        sidePose:1,deckPose:1,skatePose:1,skateMountT:-1});
+      p.groundHit=p.queryGround(level);
+      runtime.restart();park.reset();
+      let prior,edge=-1,aimed=0,planted=false,peak=0;
+      for(let i=0;i<100;i++){
+        const age=edge<0?-1:i-edge;
+        const tap=age===6||second&&age===10;
+        tick({jumpPressed:i===0||tap,jumpHeld:age<0||tap,jumpReleased:age===1||age===7||second&&age===11});
+        if(edge<0&&!p.grounded){
+          assert.equal(m.nativeOwner,'surface balance');
+          edge=i;
+        }
+        const now=[board,node('head'),node('hips')].map(n=>relativeRotation(n));
+        if(prior&&p.parkWallPlant.reaching&&park.wallPlantWeight===0){
+          if(!aimed)assert.equal(p.airJumpUsed,second,'wrong jump claimed the wall');
+          peak=Math.max(peak,...now.map((q,j)=>degrees(q,prior[j])));
+          aimed++;
+        }
+        prior=now;
+        planted ||= p.parkWallPlant.planted;
+        if(planted&&p.axisF.z>.9)break;
+      }
+      assert.ok(aimed>15&&planted&&p.axisF.z>.9&&p.vVel>0&&p.freeSkate,'missed wallplant or launch');
+      assert.ok(peak<20,`stance ${stance}, double jump ${second} turned ${peak}° in one tick approaching the wall`);
+    }
+    p.shopifyBoardWallPlant=false;
+
     // The loading screen samples the final pose before movement has run.
     // Check the drawn shoe and board too, since the controller was already
     // reporting a stand while the rider was still playing Brake Frontside.
@@ -182,8 +215,32 @@ await withSkateRuntime(async({player:p,level,scene,server,THREE,CONST})=>{
     p.respawn(level,true);
     tick({moveY:1});
     assert.ok(p.speed>0 && park.lastStopClip==='Jump on Board','push immediately on a restart without a reveal');
+
+    // The controller can accept a push during the last frames of a
+    // stationary landing, before the rider has stepped off the flat deck.
+    for(const push of [true,false]){
+      p.respawn(level,true);
+      tick();
+      Object.assign(p,{state:'air',grounded:false,airFromSkate:true,vVel:-4,speed:0});
+      p.pos.y=1;
+      for(let i=0;i<80 && !(m.phase==='land' && p.parkBoardStanding);i++)tick();
+      assert.ok(m.phase==='land' && p.parkBoardStanding,'missed the stopped landing');
+      let previous=at(board).sub(p.pos),previousShoe=at(shoe).sub(p.pos);
+      for(let i=0;i<105;i++){
+        const landing=m.phase==='land';
+        tick(push?{moveY:1}:{});
+        const current=at(board).sub(p.pos),currentShoe=at(shoe).sub(p.pos);
+        assert.ok(current.distanceTo(previous)<.08,'deck jumped from the landing into a stand');
+        if(landing)assert.ok(currentShoe.distanceTo(previousShoe)<.04,'shoe lifted at the end of the landing');
+        previous=current;previousShoe=currentShoe;
+      }
+      if(push)assert.ok(p.freeSkate && p.speed>2,'missed the push through the landing');
+      else checkStand();
+    }
   }finally{
     presentation.dispose();runtime.dispose();ink.dispose();
   }
 },{levelEntry:{id:'rider-motion',name:'Rider motion',data:{v:1,name:'Rider motion',spawn:[0,.03,6],killY:-30,
-  components:[{t:'platform',p:[0,-.5,0],s:[2000,1,2000]},{t:'gate',p:[0,0,-880]}]}}});
+  components:[{t:'platform',p:[0,-.5,0],s:[2000,1,2000]},{t:'gate',p:[0,0,-880]},
+    {t:'platform',p:[55,8.5,10],s:[20,1,20],edgeGrinding:false},
+    {t:'wall',p:[50,0,-12],s:[8,22,1]},{t:'wall',p:[60,0,-15.5],s:[8,22,1]}]}}});

@@ -41,9 +41,15 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.ok(entry?.data && sideEntry?.data, 'both labs are registered, data-built levels');
   assert.ok(normalizeCustomLevelData(JSON.parse(JSON.stringify(entry.data))), 'the forward level passes the import normaliser');
   const parts = entry.data.components, sideParts = sideEntry.data.components;
-  const CAMERA = 5; // the lab's camera group
-  const strip = list => list.filter(c => c.grp !== CAMERA).map(c => c.t === 'clock' ? { ...c, p: [c.p[0], c.p[1], 0] } : c);
-  assert.deepEqual(strip(parts), strip(sideParts), 'outside the camera group the two levels are the same parts, in the same order');
+  const CAMERA = 5, LADDERS = 9;
+  const strip = list => list.filter(c => c.grp !== CAMERA && c.grp !== LADDERS).map(c => c.t === 'clock' ? { ...c, p: [c.p[0], c.p[1], 0] } : c);
+  assert.deepEqual(strip(parts), strip(sideParts), 'the main course, including the supporting floor, is identical');
+  for (const [list, yaw] of [[parts, -90], [sideParts, 0]]) {
+    const frames = list.filter(c => ['ladder', 'ropeladder', 'rigging'].includes(c.t));
+    assert.deepEqual(frames.map(c => c.t), ['ladder', 'ropeladder', 'rigging']);
+    assert.ok(frames.every(c => c.grp === LADDERS && c.yaw === yaw && c.len === 5.6), 'all three face the player');
+    assert.ok(list.every(c => c.grp !== LADDERS || c.p[0] < lab.SPAWN_X), 'the bay never alters a main route obstacle');
+  }
   assert.equal(parts.filter(c => c.t === 'clock').length, 1);
   assert.ok(Math.abs(parts.find(c => c.t === 'clock').p[2]) > 1.5, 'the stopwatch stands beside the lane, not in it');
   assert.deepEqual(entry.data.spawn, sideEntry.data.spawn, 'the same spawn');

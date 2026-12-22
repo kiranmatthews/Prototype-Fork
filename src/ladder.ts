@@ -1,14 +1,21 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CustomComponent } from './level';
-import { legacyContactReplay } from './boardRulesPolicy';
+import { legacyContactReplay, legacyLadderReplay } from './boardRulesPolicy';
+import { LadderTraverse } from './animation/ladderTraverse';
 import { CONST } from './tuning';
 import { BraidedRope, flexibleRopePoint, ropeLocalPoint, type FlexibleRopeState } from './ropeGeometry';
+import { riggingFrame } from './riggingFrame';
 
 export const LADDER = {
   length: 5.6, min: 2.4, max: 30, pitch: .7, clearance: .46, halfWidth: .64,
   climbSpeed: 1.4, mountTime: .32,
+  crossSpeed: 2.35, spinTime: .48,
   swing: .18, maxSwing: .35, maxSpeed: 4,
+} as const;
+
+export const RIGGING = {
+  width: 6.4, minWidth: 2.4, maxWidth: 12.8, cell: .8, swing: .085,
 } as const;
 
 // A single instance per rung, including both sleeves. Keep the moving parts
@@ -24,7 +31,7 @@ function frame(parts: number[][]): THREE.BufferGeometry {
 }
 
 /** The anchor is the centre of the lip, with the climbing face toward local
- * +Z. Both cables follow one pendulum, so the rungs stay level. Every hold,
+ * +Z. All cables follow one pendulum, so the rungs stay level. Every hold,
  * including the moving foot of the ladder, uses the same curve as the mesh. */
 export class Ladder {
   readonly root = new THREE.Group();
@@ -34,6 +41,10 @@ export class Ladder {
   readonly yaw: number;
   readonly len: number;
   readonly rope: boolean;
+  readonly rigging: boolean;
+  readonly halfWidth: number;
+  readonly columns: number;
+  readonly cellWidth: number;
   readonly pitch: number;
   readonly count: number;
   readonly line: FlexibleRopeState;
@@ -42,6 +53,7 @@ export class Ladder {
   private readonly phase: number;
   private sampledAt = -Infinity;
   private readonly rungs: THREE.InstancedMesh;
+  private readonly shrouds?: THREE.InstancedMesh;
   private readonly ropes: BraidedRope[] = [];
   private readonly offset = new THREE.Matrix4();
   private readonly point = new THREE.Vector3();
@@ -56,15 +68,28 @@ export class Ladder {
     // round down to three gaps, putting the high hand out of reach.
     this.count = Math.max(Math.round(this.len / LADDER.pitch), Math.ceil(this.len / .75));
     this.pitch = this.len / this.count;
-    this.rope = c.t === 'ropeladder';
-    this.amplitude = this.rope ? c.amp ?? LADDER.swing : 0;
+    this.rigging = c.t === 'rigging';
+    this.rope = c.t === 'ropeladder' || this.rigging;
+    this.halfWidth = this.rigging ? (c.w ?? RIGGING.width) / 2 : LADDER.halfWidth;
+    this.columns = this.rigging ? Math.round(2 * this.halfWidth / RIGGING.cell) : 1;
+    this.cellWidth = 2 * this.halfWidth / this.columns;
+    this.amplitude = this.rope ? c.amp ?? (this.rigging ? RIGGING.swing : LADDER.swing) : 0;
     this.frequency = c.speed || Math.sqrt(9.81 / this.len);
     this.phase = c.phase ?? 0;
     this.line = { anchor: this.anchor, anchorVel: new THREE.Vector3(), len: this.len, yaw: this.yaw, theta: 0, thetaV: 0 };
 
-    this.root.name = this.rope ? 'Hemp rope ladder' : 'Fixed ladder';
+    this.root.name = this.rigging ? 'Ship rigging' : this.rope ? 'Hemp rope ladder' : 'Fixed ladder';
     this.root.position.copy(this.anchor);
     this.root.rotation.y = this.yaw;
+    if (this.rigging) {
+      const net = riggingFrame(this);
+      this.rungs = net.rungs;
+      this.shrouds = net.shrouds;
+      this.ropes.push(net.cord);
+      this.root.add(net.rungs, net.shrouds, net.spar);
+      this.update(0);
+      return;
+    }
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     const steel = 0x26374b, enamel = 0xf69323, rim = 0xffd46a;
     const upright: number[][] = [];
@@ -73,7 +98,7 @@ export class Ladder {
       [0, .045, 0, 1.48, .032, .164, this.rope ? 0xffbe68 : 0xe8faf6],
     ];
     for (const sign of [-1, 1]) {
-      const x = sign * LADDER.halfWidth;
+      const x = sign * this.halfWidth;
       upright.push([x, -.04, 0, .27, .34, .28, steel], [x, .084, 0, .295, .069, .305, rim],
         [x, -.045, .145, .11, .11, .028, 0xdce8ef]);
       if (this.rope) {
@@ -99,7 +124,7 @@ export class Ladder {
   }
 
   update(time: number): void {
-    if (this.sampledAt === time) return;
+    if (this.sampledAt === time || (!this.amplitude && this.sampledAt !== -Infinity)) return;
     this.sampledAt = time;
     const a = this.frequency * time + this.phase;
     this.line.theta = this.amplitude * Math.sin(a);
@@ -108,7 +133,11 @@ export class Ladder {
     this.line.bend = flex * Math.sin(2 * a - .7);
     this.line.bendV = flex * 2 * this.frequency * Math.cos(2 * a - .7);
     for (const cord of this.ropes) cord.update((d, out) => ropeLocalPoint(this.line, d, out));
-    for (let i = 0; i < this.count; i++) {
+    if (this.shrouds) {
+      this.shrouds.computeBoundingBox();
+      this.shrouds.computeBoundingSphere();
+    }
+    for (let i = 0; i < this.rungs.count; i++) {
       ropeLocalPoint(this.line, i * this.pitch, this.point);
       this.rungs.setMatrixAt(i, this.offset.identity().setPosition(this.point));
     }
@@ -117,22 +146,60 @@ export class Ladder {
     this.rungs.computeBoundingBox();
   }
 
-  /** Height is measured up from the feet, along the ladder at rest. */
-  at(height: number, out: THREE.Vector3): THREE.Vector3 {
-    return flexibleRopePoint(this.line, THREE.MathUtils.clamp(this.len - height, 0, this.len), out);
+  /** Level owns the shared geometry and material cleanup. Release the instance buffers here. */
+  dispose(): void {
+    this.rungs.dispose();
+    this.shrouds?.dispose();
   }
 
-  feet(height: number, out: THREE.Vector3): THREE.Vector3 {
-    return this.at(height, out).addScaledVector(this.out, LADDER.clearance);
+  /** Height is measured up from the feet at rest. Across is in metres from the centre, along local +X. */
+  at(height: number, out: THREE.Vector3, across = 0): THREE.Vector3 {
+    return flexibleRopePoint(this.line, THREE.MathUtils.clamp(this.len - height, 0, this.len), out)
+      .addScaledVector(this.right, across);
+  }
+
+  feet(height: number, out: THREE.Vector3, across = 0): THREE.Vector3 {
+    return this.at(height, out, across).addScaledVector(this.out, LADDER.clearance);
   }
 }
 
 type Support = (p: THREE.Vector3) => boolean;
 
+/** Approach measured before the controller gives up its previous velocity.
+ * A jump can carry the hands to a rung without a separate Up press. */
+export interface LadderApproach {
+  vx: number;
+  vz: number;
+  vy: number;
+  board: boolean;
+  planar: boolean;
+  requested: boolean;
+}
+
 /** A grip can be approached from the floor, in a jump, or from the deck.
  * The last two rungs are for the hands. Over that distance lift the feet
  * up and over the edge; reversing Down retraces that very same path. */
 export class LadderGrip {
+  readonly legacy = legacyLadderReplay();
+  readonly traverse = new LadderTraverse();
+  entry: 'floor' | 'deck' | 'air' | 'save' = 'floor';
+  catchSide: -1 | 1 = 1;
+  catchSpeed = 0;
+  catchGap = 0;
+  approach = 0;
+  caughtStride = 0;
+  caughtAcross = 0;
+  across = 0;
+  crossIntent = 0;
+  aim = 0;
+  charge = 0;
+  spin = 0;
+  spinSide: -1 | 1 = 1;
+  exitSide: -1 | 0 | 1 = 0;
+  board = false;
+  planar = false;
+  private normalSpeed = 0;
+  private spinAge = -1;
   private readonly start: THREE.Vector3;
   // Playback starts after the level has loaded. Read the clock when the
   // rider catches the frame, keeping the current visible rails and rungs.
@@ -141,6 +208,7 @@ export class LadderGrip {
   landing: THREE.Vector3 | null = null;
   age = 0;
   direction: -1 | 0 | 1 = 0;
+  private crossing: -1 | 0 | 1 = 0;
   leadingSide: -1 | 1 = 1;
   pull = 0;
   mount = 1;
@@ -152,48 +220,157 @@ export class LadderGrip {
     this.lastStep = ladder.len - pull;
   }
 
-  private findLanding(supported: Support): THREE.Vector3 | null {
-    const { ladder } = this;
-    // A deck behind the lip, or one to either side on a single-plane course.
-    const top = ladder.feet(ladder.len, new THREE.Vector3());
-    for (const [axis, distance] of [[ladder.out, -1.3], [ladder.right, -1.35], [ladder.right, 1.35]] as const) {
-      const test = top.clone().addScaledVector(axis, distance);
-      if (supported(test)) {
-        // Once a pair of limbs is planted, a moving platform arriving at
-        // the lip cannot swap the feet underneath the climber.
-        if (this.age === 0) this.leadingSide = axis === ladder.right && distance < 0 ? -1 : 1;
-        return test;
-      }
-    }
-    return null;
+  private get crossLimit(): number {
+    return this.ladder.rigging ? this.ladder.halfWidth - .46 : 0;
   }
 
-  static catch(ladder: Ladder, feet: THREE.Vector3, down: boolean, grounded: boolean, supported: Support): LadderGrip | null {
+  private findLanding(supported: Support, fromDeck = false): THREE.Vector3 | null {
+    const { ladder } = this;
+    // A deck behind the lip, or one to either side on a single-plane course.
+    const top = ladder.feet(ladder.len, new THREE.Vector3(), this.across);
+    let landing: THREE.Vector3 | null = null;
+    let best = Infinity;
+    for (const side of [0, -1, 1] as const) {
+      if (side === 0 && this.planar) continue;
+      // Side steps have to start within reach of the edge of a wide net.
+      if (side !== 0 && this.crossLimit - side * this.across > .22) continue;
+      const axis = side === 0 ? ladder.out : ladder.right;
+      const distance = side === 0 ? (this.board ? -1.52 : -1.3) : side * (this.board ? 1.6 : 1.35);
+      const test = top.clone().addScaledVector(axis, distance);
+      const cost = fromDeck ? test.distanceToSquared(this.start) : Math.abs(distance);
+      if (cost >= best) continue;
+      if (supported(test)) {
+        this.exitSide = side;
+        best = cost;
+        landing = test;
+        if (!fromDeck) break;
+      }
+    }
+    // Keep the same planted pair on a reversal, even if another deck
+    // has arrived while the player was climbing.
+    if (landing && this.age === 0) this.leadingSide = this.exitSide < 0 ? -1 : 1;
+    return landing;
+  }
+
+  static catch(ladder: Ladder, feet: THREE.Vector3, down: boolean, grounded: boolean, supported: Support,
+      flight?: LadderApproach): LadderGrip | null {
     const depth = ladder.anchor.y - feet.y;
-    if (depth < -.2 || depth > ladder.len + .5) return null;
+    const legacy = legacyLadderReplay();
+    if (legacy && ladder.rigging) return null;
+    // A falling player can still hook the lowest bar above their head.
+    const gap = !legacy && !grounded ? 1.64 : .5;
+    if (depth < -.2 || depth > ladder.len + gap) return null;
     // Cull distant ladders before any landing queries or contact allocations.
-    const reach = 2.5 + Math.abs(ladder.line.theta * ladder.len) + Math.abs(ladder.line.bend ?? 0);
+    const reach = 2.5 + Math.abs(ladder.line.theta * ladder.len) + Math.abs(ladder.line.bend ?? 0)
+      + (ladder.rigging ? ladder.halfWidth : 0);
     if (Math.hypot(feet.x - ladder.anchor.x, feet.z - ladder.anchor.z) > reach) return null;
     const grip = new LadderGrip(ladder, ladder.len, feet);
-    if (depth <= .2 && down) {
-      grip.landing = grip.findLanding(supported);
-      return grip.landing && grip.landing.distanceTo(feet) < .87 ? grip : null;
+    if (!legacy && flight) {
+      grip.board = flight.board;
+      grip.planar = flight.planar;
+      grip.approach = flight.vx * ladder.right.x + flight.vz * ladder.right.z;
+      grip.normalSpeed = flight.vx * ladder.out.x + flight.vz * ladder.out.z;
+      grip.catchSpeed = flight.vy;
     }
-    if (depth < .9 || (grounded && down)) return null;
+    const delta = new THREE.Vector3();
+    if (depth <= .2 && down) {
+      if (!legacy && !grounded) return null;
+      grip.entry = 'deck';
+      grip.caughtStride = ladder.count;
+      grip.caughtAcross = grip.across = THREE.MathUtils.clamp(delta.subVectors(feet, ladder.anchor).dot(ladder.right),
+        -grip.crossLimit, grip.crossLimit);
+      grip.landing = grip.findLanding(supported, !legacy);
+      return grip.landing && grip.landing.distanceTo(feet) < (legacy ? .87 : 1.06) ? grip : null;
+    }
+    if (depth < (legacy || grounded ? .9 : .50) || (grounded && down)) return null;
     grip.height = THREE.MathUtils.clamp(ladder.len - depth / Math.cos(ladder.line.theta), 0, grip.lastStep);
     if (!grip.oldClock && grounded && grip.height < .08) { grip.height = 0; grip.mount = 0; }
-    const delta = ladder.feet(grip.height, new THREE.Vector3()).sub(feet);
-    if (Math.abs(delta.dot(ladder.out)) >= .52 || Math.abs(delta.dot(ladder.right)) >= .8) return null;
+    ladder.feet(grip.height, delta).sub(feet);
+    const lateral = -delta.dot(ladder.right);
+    const normal = -delta.dot(ladder.out);
+    if (legacy) {
+      if (Math.abs(normal) >= .52 || Math.abs(lateral) >= .8) return null;
+    } else {
+      grip.across = THREE.MathUtils.clamp(lateral, -grip.crossLimit, grip.crossLimit);
+      const edge = lateral - grip.across;
+      // Only the climbing face has holds. A passing rider stays free
+      // until an actual jump intersects the reachable part of the frame.
+      const forward = normal + LADDER.clearance;
+      if (forward < .025 || forward > (grounded ? .99 : 1.24)) return null;
+      if (grounded) {
+        if (flight && !flight.requested) return null;
+        // Aim at the hanging line as the foot swings away. A nearby
+        // moving stile is still in reach even at the edge of the lane.
+        if (Math.abs(edge) > .84) {
+          const anchorGap = (feet.x - ladder.anchor.x) * ladder.right.x + (feet.z - ladder.anchor.z) * ladder.right.z;
+          if (!ladder.rope || Math.abs(edge) > 1.09 || Math.abs(anchorGap) > grip.crossLimit + .84) return null;
+        }
+      } else {
+        const low = Math.max(0, delta.y);
+        grip.catchGap = low;
+        if (Math.abs(edge) > 1.06 || Math.hypot(edge, Math.max(0, normal), low * .62) > 1.12) return null;
+        // Leave room to get airborne from the foot of the ladder. Wait
+        // for the nearer rung when the next few ticks will bring it into
+        // both hands. At the outside edge a last glove can still save it.
+        if (flight) {
+          if (flight.vy > 0 && grip.height < .42 && low < .05) return null;
+          if (!flight.requested && (down || grip.normalSpeed > 1.2 ||
+              (flight.vy < 0 && grip.height < .24 && low < .06))) return null;
+          if (low < .15 && flight.vy > -8 && (
+            (Math.abs(edge) > .60 && edge * grip.approach < -.6) ||
+            (normal > .36 && grip.normalSpeed < -1))) return null;
+        }
+        grip.entry = low > .24 || Math.abs(edge) > .71 || normal > .51 || grip.catchSpeed < -10 ? 'save' : 'air';
+        grip.catchSide = (Math.abs(edge) > .12 ? edge : -grip.approach) > 0 ? -1 : 1;
+      }
+    }
+    grip.caughtStride = grip.stride;
+    grip.caughtAcross = grip.across;
     // Start on the foot that will put the inside knee high at the lip.
     grip.findLanding(supported);
     return grip;
   }
 
   get stride(): number { return this.height / this.ladder.pitch; }
+  get continueStep(): number {
+    return this.pull > 0 || this.mount < 1 ? (this.legacy ? this.direction : this.crossing) : 0;
+  }
+  get attacking(): boolean { return this.spin >= .16 && this.spin <= .78; }
+  get airborneCatch(): boolean { return this.entry === 'air' || this.entry === 'save'; }
 
-  step(dt: number, move: number, pos: THREE.Vector3, supported: Support): boolean {
+  beginSpin(side: number): boolean {
+    if (this.legacy || this.spinAge >= 0 || this.pull > .22) return false;
+    this.spinAge = 0;
+    this.spinSide = side < 0 ? -1 : 1;
+    return true;
+  }
+
+  step(dt: number, move: number, pos: THREE.Vector3, supported: Support, cross = 0): boolean {
     const { ladder } = this;
     this.age += dt;
+    if (this.spinAge >= 0) {
+      this.spinAge += dt;
+      if (this.spinAge >= LADDER.spinTime) this.spinAge = -1;
+      this.spin = Math.max(0, this.spinAge / LADDER.spinTime);
+    }
+    if (!this.legacy) {
+      let gain = 1;
+      if (this.airborneCatch) gain = this.entry === 'save'
+        ? THREE.MathUtils.smoothstep(this.age, .23, .44) : THREE.MathUtils.smoothstep(this.age, .075, .22);
+      if (this.spin > 0) gain *= 1 - THREE.MathUtils.smoothstep(this.spin, 0, .12) + THREE.MathUtils.smoothstep(this.spin, .85, 1);
+      if (this.charge > 0) gain = 0;
+      if (!ladder.rigging || this.pull > 0 || this.mount < 1) cross = 0;
+      const factor = gain / Math.max(1, Math.hypot(cross, move));
+      cross *= factor;
+      move *= factor;
+      if (cross) {
+        const old = this.across;
+        this.across = THREE.MathUtils.clamp(old + cross * LADDER.crossSpeed * dt, -this.crossLimit, this.crossLimit);
+        if (old !== this.across) this.landing = null;
+        else cross = 0;
+      }
+      this.crossIntent += (cross - this.crossIntent) * (1 - Math.exp(-15 * dt));
+    }
     this.intent += (move - this.intent) * (1 - Math.exp(-12 * dt));
     // Take the first hold and step up with the leading shoe while the
     // other still bears weight on the floor. Play this backwards to exit.
@@ -206,9 +383,12 @@ export class LadderGrip {
     if (next > this.lastStep && !this.landing) this.landing = this.findLanding(supported);
     const height = this.landing ? next : Math.min(this.lastStep, next);
     this.direction = height > this.height || this.mount > previous ? 1 : height < this.height || this.mount < previous ? -1 : 0;
+    // The spin and a cancelled charge can pause a step. Keep the last
+    // direction so a centred stick still sets both feet on solid ground.
+    if (this.direction) this.crossing = this.direction;
     this.height = height;
     this.pull = Math.max(0, (height - this.lastStep) / (ladder.len - this.lastStep));
-    ladder.feet(height, pos);
+    ladder.feet(height, pos, this.across);
     if (this.landing && this.pull > 0) {
       const y = pos.y;
       if (this.oldClock) {
@@ -220,7 +400,19 @@ export class LadderGrip {
         pos.y = THREE.MathUtils.lerp(y, this.landing.y, THREE.MathUtils.smoothstep(this.pull, .18, .8));
       }
     }
-    pos.lerp(this.start, 1 - THREE.MathUtils.smoothstep(this.age, 0, this.oldClock ? .12 : .2));
+    if (this.board && !this.planar && this.mount < 1)
+      pos.addScaledVector(ladder.out, .6 * (1 - THREE.MathUtils.smoothstep(this.mount, 0, 1)));
+    // Return part of the incoming motion to the catch. The velocity
+    // eases away as the planted glove takes the weight.
+    const duration = this.oldClock ? .12 : this.entry === 'save' ? .34 : this.entry === 'air' ? .23 : .2;
+    pos.lerp(this.start, 1 - THREE.MathUtils.smoothstep(this.age, 0, duration));
+    if (!this.legacy && this.age < duration && this.entry !== 'deck') {
+      const coast = this.age * (1 - this.age / duration) ** 3;
+      pos.addScaledVector(ladder.right, THREE.MathUtils.clamp(this.approach, -7, 7) * coast);
+      pos.addScaledVector(ladder.out, THREE.MathUtils.clamp(this.normalSpeed, -3, 2) * coast);
+      if (this.airborneCatch) pos.y += THREE.MathUtils.clamp(this.catchSpeed, -6, 6) * coast;
+    }
+    this.traverse.step(this, dt);
     return height >= ladder.len || (speed < 0 && (this.oldClock ? height <= 0 : this.mount === 0));
   }
 }

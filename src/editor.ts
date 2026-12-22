@@ -21,7 +21,7 @@ import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,enemyThumbnail} from './enemies/catalog';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
-import { LADDER } from "./ladder";
+import { LADDER, RIGGING } from "./ladder";
 import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -1445,6 +1445,18 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         make: (at) => ({ t, p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length }),
       })),
       {
+        label: "ship rigging",
+        icon: (x) => {
+          x.fillStyle = "#a8845a";
+          for (let i = 2; i <= 14; i += 4) x.fillRect(i, 2, 1.5, 15);
+          x.fillStyle = "#ffbe68";
+          for (let y = 3; y <= 15; y += 4) x.fillRect(2, y, 14, 1.5);
+          x.fillStyle = "#d62831";
+          for (const i of [0, 14]) x.fillRect(i, 1, 4, 4);
+        },
+        make: (at) => ({ t: "rigging", p: [at.x, at.y + LADDER.length, at.z], len: LADDER.length, w: RIGGING.width }),
+      },
+      {
         label: "rope swing",
         icon: (x) => {
           x.strokeStyle = "#a8845a";
@@ -1919,6 +1931,7 @@ const RESIZABLE = new Set([
   "ropeswing",
   "ladder",
   "ropeladder",
+  "rigging",
   "trampoline",
   "speedpad",
   "trickgate",
@@ -3964,7 +3977,10 @@ export class Editor {
         break;
       case "ladder":
       case "ropeladder":
+      case "rigging":
         c.len = THREE.MathUtils.clamp((c.len ?? LADDER.length) * sy, LADDER.min, LADDER.max);
+        if (c.t === "rigging")
+          c.w = THREE.MathUtils.clamp((c.w ?? RIGGING.width) * sLocX, RIGGING.minWidth, RIGGING.maxWidth);
         break;
       case "ropeswing":
         if (c.len != null) c.len = Math.max(2, c.len * sy); // rope length is vertical
@@ -4686,8 +4702,10 @@ export class Editor {
       c.len = c.len ?? 12;
     else if (c.t === "enemy") c.range = c.range ?? 5;
     else if (c.t === "pendulum") c.len = c.len ?? 5;
-    else if (c.t === "ladder" || c.t === "ropeladder") c.len ??= LADDER.length;
-    else if (c.t === "ropeswing") c.len = c.len ?? 6;
+    else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
+      c.len ??= LADDER.length;
+      if (c.t === "rigging") c.w ??= RIGGING.width;
+    } else if (c.t === "ropeswing") c.len = c.len ?? 6;
     else if (c.t === "terrain") {
       c.w = c.w ?? 12;
       c.amp = c.amp ?? 0.45;
@@ -4895,12 +4913,13 @@ export class Editor {
       key: "len" | "w" | "range",
       min: number,
       recenter: boolean,
+      max = Infinity,
     ): void => {
       defs.push({
         pos: at,
         dir: u,
         apply: (orig, cc, d) => {
-          const v = Math.max(min, (orig[key] as number) + d);
+          const v = THREE.MathUtils.clamp((orig[key] as number) + d, min, max);
           cc[key] = v;
           const g = recenter ? (v - (orig[key] as number)) / 2 : 0;
           cc.p = [
@@ -5157,7 +5176,14 @@ export class Editor {
         0,
         false,
       );
-    } else if (c.t === "ladder" || c.t === "ropeladder") {
+    } else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
+      if (c.t === "rigging") {
+        for (const sign of [-1, 1]) {
+          const dir = loc(sign, 0, 0);
+          span(dir, P.clone().addScaledVector(dir, (c.w ?? RIGGING.width) / 2),
+            "w", RIGGING.minWidth, true, RIGGING.maxWidth);
+        }
+      }
       defs.push({
         pos: P.clone().setY(P.y - (c.len ?? LADDER.length)),
         dir: new THREE.Vector3(0, -1, 0),
@@ -7321,6 +7347,7 @@ export class Editor {
       "ropeswing",
       "ladder",
       "ropeladder",
+      "rigging",
       "pit",
       "gate",
       "vertramp",
@@ -7750,6 +7777,7 @@ export class Editor {
         "ropeswing",
         "ladder",
         "ropeladder",
+        "rigging",
         "enemy",
         "rail",
         "trickrail",
@@ -7776,8 +7804,13 @@ export class Editor {
         brow(
           "length",
           () => prim.len!,
-          (cc, v) => (cc.len = Math.max(1, v)),
+          (cc, v) => (cc.len = cc.t === "ladder" || cc.t === "ropeladder" || cc.t === "rigging"
+            ? THREE.MathUtils.clamp(v, LADDER.min, LADDER.max) : Math.max(1, v)),
         );
+      }
+      if (all.every((cc) => cc.t === "rigging")) {
+        brow("width", () => prim.w ?? RIGGING.width,
+          (cc, v) => (cc.w = THREE.MathUtils.clamp(v, RIGGING.minWidth, RIGGING.maxWidth)), .1);
       }
       if (all.every((cc) => cc.t === "enemy")) {
         brow(
@@ -9646,11 +9679,17 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       ); // spins the whole gallows + swing plane
-    } else if (c.t === "ladder" || c.t === "ropeladder") {
+    } else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
       num("length", () => c.len ?? LADDER.length, (v) => (c.len = THREE.MathUtils.clamp(v, LADDER.min, LADDER.max)));
+      if (c.t === "rigging") {
+        num("width", () => c.w ?? RIGGING.width,
+          (v) => (c.w = THREE.MathUtils.clamp(v, RIGGING.minWidth, RIGGING.maxWidth)), .1);
+      }
       num("yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
-      if (c.t === "ropeladder") {
-        num("swing amp", () => c.amp ?? LADDER.swing, (v) => (c.amp = THREE.MathUtils.clamp(v, .01, LADDER.maxSwing)), .01);
+      if (c.t !== "ladder") {
+        const net = c.t === "rigging";
+        num("swing amp", () => c.amp ?? (net ? RIGGING.swing : LADDER.swing),
+          (v) => (c.amp = THREE.MathUtils.clamp(v, net ? 0 : .01, LADDER.maxSwing)), .01);
         num("speed", () => c.speed ?? 0, (v) => (c.speed = THREE.MathUtils.clamp(v, 0, LADDER.maxSpeed)), .1);
         num("phase", () => c.phase ?? 0, (v) => (c.phase = v), .2);
       }
@@ -9720,7 +9759,7 @@ export class Editor {
     // must all obey the same transform contract.
     const rotatable = new Set<CustomComponent["t"]>([
       "platform", "thorn", "ramp", "rail", "trickrail", "wall", "pit", "crumble", "spinbridge",
-      "rock", "pendulum", "ropeswing", "ladder", "ropeladder", "enemy", "gate", "vertramp", "rope",
+      "rock", "pendulum", "ropeswing", "ladder", "ropeladder", "rigging", "enemy", "gate", "vertramp", "rope",
       "trampoline", "speedpad", "trickgate", "returnportal", "grindosaurus",
       "angryball", "decor", "crusher", "mover", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",

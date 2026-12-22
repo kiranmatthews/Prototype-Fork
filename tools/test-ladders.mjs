@@ -69,6 +69,18 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
     assert.ok(p.grounded && Math.abs(p.pos.y - (direction === 1 ? 3.6 : 0)) < .02);
   }
 
+  // Holding Down on a forward ladder keeps walking toward the camera.
+  // Start on the foot that touched down, then turn through the first step.
+  const facing = p.bodyGroup.quaternion.clone();
+  const startTurn = facing.clone(), exitZ = p.pos.z;
+  for (let n = 0; n < 24; ++n) {
+    advance(0, -1);
+    const delta = facing.angleTo(p.bodyGroup.quaternion);
+    assert.ok(delta < .38, `rung to walk turned ${delta} rad on tick ${n}`);
+    facing.copy(p.bodyGroup.quaternion);
+  }
+  assert.ok(facing.angleTo(startTurn) > 3 && p.pos.z > exitZ + .4, 'walk away without pausing');
+
   const entry = findLevel('side-pipe-lab');
   assert.ok(normalizeCustomLevelData(structuredClone(entry.data)));
   for (const [t, invalid] of [['ladder', { len: .5 }], ['ladder', { len: 300 }],
@@ -84,9 +96,10 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
     p.competitionMode = false;
     p.respawn(level, true);
     const [fixed, rope] = level.ladders;
-    const ladders = data => data.components.filter(c => c.t === 'ladder' || c.t === 'ropeladder');
-    assert.deepEqual(ladders(level.captureData()), ladders(entry.data), 'preserve both ladder settings in an editor copy');
-    assert.equal(level.ladders.length, 2);
+    const ladders = data => data.components.filter(c => ['ladder','ropeladder','rigging'].includes(c.t));
+    assert.deepEqual(ladders(level.captureData()), ladders(entry.data), 'preserve ladder and net settings in an editor copy');
+    assert.equal(level.ladders.length, 3);
+    assert.equal(level.ladders[2].rigging, true);
     assert.equal(fixed.rope, false);
     assert.equal(rope.rope, true);
     for (const ladder of [fixed, rope]) {
@@ -164,6 +177,21 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
     const atRest = p.pos.clone();
     for (let i = 0; i < 24; i++) tick();
     assert.ok(atRest.distanceTo(p.pos) < 1e-6);
+    // Stop part-way through a reach. The free glove closes and the toe
+    // finds a bar. The small shift of weight never moves either grip.
+    const idleBelt = p.group.getObjectByName('hips').getWorldPosition(socket).y;
+    let breath = 0;
+    for (let i = 0; i < 72; i++) {
+      tick();
+      breath = Math.max(breath, Math.abs(p.group.getObjectByName('hips').getWorldPosition(socket).y - idleBelt));
+      for (const side of ['left', 'right']) for (const hand of [true, false]) {
+        p.group.getObjectByName(`socket-${hand ? 'grip' : 'foot'}-${side}`).getWorldPosition(socket);
+        const row = (socket.y - LADDERS.floor - (hand ? 0 : .061)) / fixed.pitch;
+        assert.ok(Math.abs(row - Math.round(row)) < .005, `${side} contact between rungs at ${row}`);
+        assert.ok(Math.abs(socket.z - fixed.anchor.z - (hand ? 0 : .055)) < .004);
+      }
+    }
+    assert.ok(breath > .008 && breath < .04 && atRest.distanceTo(p.pos) < 1e-6);
     for (let i = 0; i < 22; i++) tick(0, -1);
     assert.ok(p.pos.y < atRest.y - .4);
     until(() => on(LADDERS.top), 0, 1, 'step onto the landing');

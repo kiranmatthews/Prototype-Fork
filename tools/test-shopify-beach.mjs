@@ -131,7 +131,7 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     recording.record(makeInput({ moveX: 1 }), p.camDir);
     const start = recording.export();
     const {legacyGeometryReplay} = await server.ssrLoadModule('/src/footMovementPolicy.ts');
-    assert.equal(start.geometryPolicy, 9);
+    assert.equal(start.geometryPolicy, 10);
     assert.ok(isReplayFile({...start, geometryPolicy: 2}));
     assert.ok(isReplayFile({...start, geometryPolicy: 3}));
     assert.ok(isReplayFile({...start, geometryPolicy: 4}));
@@ -139,7 +139,8 @@ await withSkateRuntime(async ({ THREE, server, scene, level: stock, CONST, TUNIN
     assert.ok(isReplayFile({...start, geometryPolicy: 6}));
     assert.ok(isReplayFile({...start, geometryPolicy: 7}));
     assert.ok(isReplayFile({...start, geometryPolicy: 8}));
-    assert.ok(!isReplayFile({...start, geometryPolicy: 10}));
+    assert.ok(isReplayFile({...start, geometryPolicy: 9}));
+    assert.ok(!isReplayFile({...start, geometryPolicy: 11}));
     const guideTake = {...start, geometryPolicy: 1};
     assert.ok(isReplayFile(guideTake));
     playback.begin(guideTake);

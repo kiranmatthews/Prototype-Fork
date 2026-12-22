@@ -86,7 +86,7 @@ const CUBE = {
   indices: [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5],
 };
 
-const GR = { floor: 1, pipes: 2, crates: 3, enemies: 4, camera: 5, switchExit: 6, finish: 7, hazards: 8 } as const;
+const GR = { floor: 1, pipes: 2, crates: 3, enemies: 4, camera: 5, switchExit: 6, finish: 7, hazards: 8, ladders: 9 } as const;
 
 /** Heights are sums of a few decimals; keep the authored data free of float dust. */
 const r = (v: number): number => Math.round(v * 100) / 100;
@@ -303,22 +303,58 @@ export const YARD_MISS = yardWall('Wall yard 4: too high', YARD_GRAB.lipX - YARD
 /** Spawn on the deck at the top of the leftmost vert (YARD_MISS), overlooking the Wall Yard and course. */
 export const SPAWN_X = r(YARD_MISS.lipX - YARD_MISS.deck / 2);
 export const SPAWN_Y = r(YARD_MISS.lipY + 0.12);
-// Optional practice bay immediately left of spawn. Up catches either ladder,
-// Down at either edge of the shared deck climbs back onto it. The level
-// floor runs uninterrupted beneath the swinging end for a safe retry.
+// The practice bay behind spawn faces the lens. On the plane the rider
+// crosses the top sideways. In the forward view climb straight over the
+// edge, with an open centre aisle between the ladders for the return.
 export const LADDERS = {
   fixed: SPAWN_X - 4, rope: SPAWN_X - 11.5, floor: YARD_MISS.lipY, top: r(YARD_MISS.lipY + 5.6),
+  net: SPAWN_X - 19.7, netWidth: 6.4, end: SPAWN_X - 34,
+  // Allow room for a running jump plus the camera's 6.5 m follow
+  // distance before the next overhead landing enters the picture.
+  forwardPair: SPAWN_X - 12, forwardSide: 1.84, forwardNet: SPAWN_X - 26.5,
 };
-floor(LADDERS.rope - 3.5, YARD_MISS.lipX - YARD_MISS.deck, LADDERS.floor, 'Ladders: practice floor');
-slab(LADDERS.rope + .73, LADDERS.fixed - .73, LADDERS.top, 'Ladders: shared landing');
-for (const [t, x] of [['ladder', LADDERS.fixed], ['ropeladder', LADDERS.rope]] as const) {
-  add({ t, p: [x, LADDERS.top, -.46], len: 5.6, grp: GR.hazards,
-    ...(t === 'ropeladder' ? { amp: .21, speed: 1.6 } : {}),
-    nm: t === 'ladder' ? 'Ladders: fixed steel' : 'Ladders: swinging rope' });
-  add({ t: 'wall', p: [x, r(LADDERS.top - .24), -.7], s: [1.46, .24, .23],
-    color: STONE_DARK, grp: GR.floor, nm: 'Ladders: anchor bracket' });
+floor(LADDERS.end, YARD_MISS.lipX - YARD_MISS.deck, LADDERS.floor, 'Ladders: practice floor');
+function ladderBay(forward: boolean): CustomComponent[] {
+  const { fixed, rope, top, floor: bottom, net, netWidth, forwardPair, forwardSide, forwardNet } = LADDERS;
+  const pieces: CustomComponent[] = [];
+  const deck = (from: number, to: number, z: number, depth: number, nm: string) =>
+    pieces.push({ t: 'platform', p: [r((from + to) / 2), r(top - .25), z], s: [r(to - from), .5, depth],
+      tex: 'stone', color: ACCENT, nm });
+  const guide = (x: number, y: number, z: number) => pieces.push({ t: 'wumpa', p: [r(x), r(y), r(z)] });
+  const yaw = forward ? -90 : 0;
+  for (const [t, sign] of [['ladder', -1], ['ropeladder', 1]] as const) {
+    const x = forward ? forwardPair : sign < 0 ? fixed : rope;
+    const z = forward ? sign * forwardSide : -.46;
+    pieces.push({ t, p: [x, top, z], len: 5.6, yaw,
+      ...(t === 'ropeladder' ? { amp: forward ? .072 : .21, speed: 1.6 } : {}),
+      nm: t === 'ladder' ? 'Ladders: fixed steel' : 'Ladders: swinging rope' });
+    pieces.push({ t: 'wall', p: [forward ? x + .24 : x, r(top - .24), forward ? z : -.7],
+      s: [1.46, .24, .23], yaw, color: STONE_DARK, nm: 'Ladders: anchor bracket' });
+    if (forward) {
+      deck(x + .22, x + 4, z, 2.16, 'Ladders: forward landing');
+      // On the walk underneath, the camera passes just above this
+      // deck. Keep the reward above its path and within the magnet.
+      guide(x + 1.7, top + 2.76, z);
+    }
+  }
+  if (!forward) {
+    deck(rope + .73, fixed - .73, 0, DEPTH, 'Ladders: shared landing');
+    for (const x of [-1, 0, 1]) guide((rope + fixed) / 2 + x, top + 1.15, 0);
+  }
+  // The fruit turns across the ratlines. Only the last column on the
+  // left leads to a deck. Losing the net always drops to the retry floor.
+  const width = forward ? 5.2 : netWidth;
+  pieces.push({ t: 'rigging', p: forward ? [forwardNet, top, 0] : [net, top, -.46],
+    len: 5.6, w: width, yaw, amp: .08, speed: 1.24, nm: 'Ladders: traverse the rigging' });
+  if (forward) deck(forwardNet + .22, forwardNet + 4, -1.85, 1.94, 'Rigging: upper deck');
+  else deck(LADDERS.end, net - width / 2 - .32, 0, DEPTH, 'Rigging: upper deck');
+  for (const [x, y] of [[.32, 1.8], [.32, 3.2], [.08, 3.2], [-.16, 3.2], [-.35, 3.2], [-.35, 4.6]]) {
+    if (forward) guide(forwardNet - .66, bottom + y, x * width);
+    else guide(net + x * width, bottom + y, .02);
+  }
+  return pieces.map(c => ({ ...c, grp: GR.ladders }));
 }
-for (const x of [-1, 0, 1]) fruit((LADDERS.rope + LADDERS.fixed) / 2 + x, LADDERS.top + 1.15);
+components.push(...ladderBay(false));
 fruitOnWall(P0, -1, 3);
 fruitOnWall(P0, 1, 3);
 for (const x of [-1.5, 0, 1.5]) fruit(P0.cross + x, P0.floorY + 1.0);
@@ -445,7 +481,7 @@ export const LIFT1 = { x0: LEDGE_A.x1, x1: LEDGE_A.x1 + 4, low: LEDGE_A.top, hig
 floor(LIFT1.x0, LIFT1.x1, r(LIFT1.low - 0.5), 'Climb: the recess the first lift rests in', STONE_DARK);
 add({ t: 'mover', p: [(LIFT1.x0 + LIFT1.x1) / 2, r((LIFT1.low + LIFT1.high) / 2), 0], s: [LIFT1.x1 - LIFT1.x0, 0.5, DEPTH],
   axis: 'y', amp: r((LIFT1.high - LIFT1.low) / 2), speed: LIFT1.speed, phase: -1.57, grp: GR.hazards,
-  nm: 'Lift: first met over solid ground' });
+  pickupLift: true, nm: 'Lift: first met over solid ground' });
 export const LEDGE_B = { x0: LIFT1.x1, x1: LIFT1.x1 + 16, top: LIFT1.high };
 floor(LEDGE_B.x0, LEDGE_B.x1, LEDGE_B.top, 'Climb: second ledge');
 checkpoint(LEDGE_B.x0 + 3, LEDGE_B.top, 'Checkpoint 5: the top of the first lift');
@@ -664,7 +700,7 @@ overhead(FINISH.x0 + 26, FINISH_TOP, ['wood', 'wood', 'wood'], 'Finish: overhead
 add({ t: 'gate', p: [FINISH.x0 + 38, FINISH_TOP, 0], yaw: 90, grp: GR.finish, nm: 'Finish gate' });
 
 // ====================================================== camera and plane ==
-const X_MIN = LADDERS.rope - 3.5;
+const X_MIN = LADDERS.end;
 const X_MAX = FINISH.x1;
 const MID = (X_MIN + X_MAX) / 2;
 const SPAN = X_MAX - X_MIN;
@@ -713,7 +749,8 @@ const groups: CustomGroup[] = [
   { id: GR.pipes, nm: 'Side-on pipes', editorOnly: true },
   { id: GR.crates, nm: 'Crates and fruit', editorOnly: true },
   { id: GR.enemies, nm: 'Enemies', editorOnly: true },
-  { id: GR.hazards, nm: 'Ladders, slot steps, lifts, ferry, timed pads, falling slabs and crushers', editorOnly: true },
+  { id: GR.hazards, nm: 'Slot steps, lifts, ferry, timed pads, falling slabs and crushers', editorOnly: true },
+  { id: GR.ladders, nm: 'Ladders, rigging and practice landings', editorOnly: true },
   { id: GR.camera, nm: 'Side view, travel zone and play plane', editorOnly: true },
   { id: GR.switchExit, nm: 'Switch pipe: the ! and its exit slab' },
   { id: GR.finish, nm: 'Exit rail and finish', editorOnly: true },
@@ -731,10 +768,8 @@ export const SIDE_PIPE_LAB_LEVEL: CustomLevelData = {
 
 // ================================================= the same course, head-on ==
 // SIDE PIPE LAB (FORWARD) is the course above, part for part, with the lens
-// behind the rider instead of beside him. Nothing in it is authored twice:
-// it is this file's own component list without the camera group (the side
-// view, its travel zone and the two walls that hold the play to one plane),
-// so a change to the course is a change to both.
+// behind the rider instead of beside him. The camera and ladder bay face
+// along the lane. Both versions play through one shared course.
 //
 // What replaces that group:
 //   - a lane from the west end to the east end. With no travel zone over it
@@ -754,7 +789,7 @@ export const SIDE_PIPE_LAB_LEVEL: CustomLevelData = {
 // (One part moves. On the side-scrolling plane the stopwatch stands on the
 // lane; here it stands beside that lane so running straight ahead does not
 // start a time trial by accident.)
-const course = components.filter(c => c.grp !== GR.camera)
+const course = components.filter(c => c.grp !== GR.camera && c.grp !== GR.ladders)
   .map(c => c.t === 'clock' ? { ...c, p: [c.p[0], c.p[1], 2.2] as [number, number, number] } : c);
 const forwardView: CustomComponent[] = [];
 for (const z of [-(DEPTH / 2 + 0.3), DEPTH / 2 + 0.3])
@@ -773,6 +808,6 @@ export const SIDE_PIPE_LAB_FORWARD_LEVEL: CustomLevelData = {
   sky: 'day',
   cameraRig: { camDist: 6.5, camHeight: 7.5, camPitch: 34, camFov: 56 },
   cameraAirLift: 1,
-  components: JSON.parse(JSON.stringify([...course, ...forwardView])) as CustomComponent[],
+  components: JSON.parse(JSON.stringify([...course, ...ladderBay(true), ...forwardView])) as CustomComponent[],
   groups: groups.map(g => g.id === GR.camera ? { ...g, nm: 'Forward view: lane and edge walls' } : { ...g }),
 };
