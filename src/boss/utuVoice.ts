@@ -162,7 +162,17 @@ export const gangVoice = {
     });
   },
   /** Something very heavy, come down. */
+  /** Thunder: a crack if it is close, and the roll of it afterwards. */
+  thunder(near: number): void { say('Thunder', .34 + .3 * near, (ctx, out, now) => {
+    if (near > .5) { hiss(ctx, out, now, { type: 'highpass', from: 1900, to: 700, gain: .5, attack: .002, decay: .16 }); hiss(ctx, out, now, { type: 'bandpass', from: 900, to: 300, q: .8, gain: .5, attack: .004, decay: .3, at: .05 }); }
+    for (const [at, g, d] of [[0, .9, .9], [.34, .6, .8], [.8, .75, 1.1], [1.5, .4, 1.2]] as const) { hiss(ctx, out, now, { type: 'lowpass', from: 260, to: 58, gain: g * 1.5, attack: .05, decay: d, at }); tone(ctx, out, now, { from: 52, to: 30, gain: g * .5, attack: .06, decay: d * .8, at }); }
+    return 3.2;
+  }); },
   slam(weight = 1): void { say('Slam', clamp(weight, .3, 1.2), (ctx, out, now) => { tone(ctx, out, now, { from: 118, to: 25, gain: 1.15, decay: .7, glide: .3 }); tone(ctx, out, now, { type: 'triangle', from: 240, to: 50, gain: .4, decay: .2 }); hiss(ctx, out, now, { type: 'lowpass', from: 2300, to: 90, gain: .95, attack: .003, decay: .5 }); metal(ctx, out, now, 190, PLATE, .35); for (let i = 0; i < 5; i++) hiss(ctx, out, now, { type: 'bandpass', from: 1400 - 160 * i, to: 700, q: 2, gain: .16, attack: .002, decay: .06, at: .12 + i * .07 }); return 1.1; }); },
+  /** Two bangs out of the Hog's pipes. */
+  backfire(): void { say('Backfire', .9, (ctx, out, now) => { for (const [at, k] of [[0, 1], [.11, .8]] as const) { tone(ctx, out, now, { from: 190 * k, to: 38, gain: 1.05 * k, decay: .26, glide: .1, at }); hiss(ctx, out, now, { type: 'lowpass', from: 4200, to: 260, gain: .95 * k, attack: .001, decay: .16, at }); hiss(ctx, out, now, { type: 'bandpass', from: 900, to: 340, q: 1.4, gain: .5 * k, attack: .002, decay: .2, at }); } return .7; }); },
+  /** Fire on its way along the slab. */
+  flames(seconds: number): void { const s = clamp(seconds, .3, 1.4); say('Flames', .5, (ctx, out, now) => { hiss(ctx, out, now, { type: 'bandpass', from: 380, to: 1250, q: .8, gain: .8, attack: .05, hold: s * .4, decay: s * .6 }); hiss(ctx, out, now, { type: 'lowpass', from: 300, to: 120, gain: .7, attack: .03, hold: s * .3, decay: s * .6 }); return s + .3; }); },
   /** Red iron gone cold. */
   quench(): void { say('Quench', .5, (ctx, out, now) => { hiss(ctx, out, now, { type: 'highpass', from: 6400, to: 2200, gain: .55, attack: .05, hold: .25, decay: .8 }); tone(ctx, out, now, { type: 'triangle', from: 392, to: 784, gain: .16, attack: .1, decay: .7, glide: .4, at: .2 }); tone(ctx, out, now, { type: 'triangle', from: 588, to: 1176, gain: .1, attack: .1, decay: .7, glide: .4, at: .26 }); return 1.3; }); },
   /** Both boots on the lump. */

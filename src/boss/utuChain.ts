@@ -40,7 +40,7 @@ export interface ChainWave {
 }
 
 /** The standing wave of a plucked chain: `n` loops along the run, still at the nodes between them. */
-export interface ChainRing { n: number; amp: number; t: number; hz: number; heat: number; }
+export interface ChainRing { n: number; amp: number; /** The most it will swing: what is shown before it does. */ reach: number; t: number; hz: number; heat: number; }
 
 export interface ChainTouch { x: number; y: number; hot: number; cold: number; }
 
@@ -80,7 +80,7 @@ export class UtuChain {
   cold = 0;
   creep = 1; creepFrom: ChainEnd = 'r';
   readonly waves: ChainWave[] = [];
-  readonly ring: ChainRing = { n: 2, amp: 0, t: 0, hz: 2.4, heat: 0 };
+  readonly ring: ChainRing = { n: 2, amp: 0, reach: 2.3, t: 0, hz: 2.4, heat: 0 };
   /** What draws the string to a point (a weight on it, a claw under it): where to, and how much of the curve is its
    * (0..1). */
   readonly bow = { x: 0, y: LINK_HALF, z: 0, k: 0 };
@@ -379,7 +379,9 @@ export class UtuChainView {
     for (let i = 0; i <= n; i++) {
       const lo = Math.max(0, i - 1), hi = Math.min(n, i + 1);
       const dx = this.sx[hi] - this.sx[lo], dy = this.sy[hi] - this.sy[lo], l = Math.hypot(dx, dy) || 1;
-      const hot = lerp(c.prevHot[i], c.hot[i], a), cool = lerp(c.prevCool[i], c.cool[i], a), heat = Math.max(hot, cool);
+      // (it dies away before the fists it is held in)
+      const end = smooth(Math.min(this.run[i], this.run[n] - this.run[i]) / 1.5);
+      const hot = lerp(c.prevHot[i], c.hot[i], a) * end, cool = lerp(c.prevCool[i], c.cool[i], a) * end, heat = Math.max(hot, cool);
       if (heat > .01) any = true;
       const w = .3 + heat * .42, nx = -dy / l * w, ny = dx / l * w;
       position.setXYZ(i * 2, this.sx[i] - nx, this.sy[i] - ny, this.sz[i] + .3);
@@ -395,7 +397,7 @@ export class UtuChainView {
 
   /** The whole sweep of a ringing chain, faint: where it will be a moment from now. The nodes stay dark and still. */
   private drawBlur(): void {
-    const c = this.chain, n = SAMPLES - 1, amp = Math.max(c.ring.amp, this.foresee > 0 ? this.foresee * 2.3 : 0);
+    const c = this.chain, n = SAMPLES - 1, amp = Math.max(c.ring.amp, this.foresee * c.ring.reach);
     const show = Math.max(c.ring.amp > .05 ? .3 : 0, this.foresee * .22);
     this.blur.visible = show > .005;
     if (!this.blur.visible) return;

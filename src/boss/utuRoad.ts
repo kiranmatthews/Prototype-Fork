@@ -125,11 +125,16 @@ class Strip {
 function skyDome(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const u = (v: unknown): THREE.IUniform => ({ value: v });
   return new THREE.Mesh(new THREE.SphereGeometry(820, 40, 24, 0, Math.PI * 2, 0, Math.PI * .56), new THREE.ShaderMaterial({
-    uniforms: { top: u(new THREE.Color()), mid: u(new THREE.Color()), low: u(new THREE.Color()), haze: u(new THREE.Color()), disc: u(new THREE.Color()), sun: u(new THREE.Vector3(0, 0, 1)), clouds: u(0), stars: u(0), t: u(0), flash: u(0), at: u(0) },
+    uniforms: { top: u(new THREE.Color()), mid: u(new THREE.Color()), low: u(new THREE.Color()), haze: u(new THREE.Color()), disc: u(new THREE.Color()), sun: u(new THREE.Vector3(0, 0, 1)), clouds: u(0), stars: u(0), t: u(0), flash: u(0), stroke: u(0), at: u(new THREE.Vector2()), mist: u(.022) },
     vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position.z = gl_Position.w * .99999; }',
-    fragmentShader: `varying vec3 vD; uniform vec3 top, mid, low, haze, disc, sun; uniform float clouds, stars, t, flash, at;
+    fragmentShader: `varying vec3 vD; uniform vec3 top, mid, low, haze, disc, sun; uniform float clouds, stars, t, flash, stroke, mist; uniform vec2 at;
       float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n2(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + vec2(1.)), f.x), f.y); }
+      // One arm of a stroke: from (x, up) down to the ground or to nothing, crooked all the way. x: the line, y: the air round it.
+      vec2 arm(vec2 p, float x, float up, float down, float slope, float seed, float wide) {
+        float y = p.y, k = (up - y), q = x + slope * k + .030 * (n2(vec2(y * 34., seed)) - .5) + .013 * (n2(vec2(y * 105., seed + 5.)) - .5) + .005 * (n2(vec2(y * 330., seed + 9.)) - .5), r = abs(p.x - q);
+        float in_ = smoothstep(up, up - .006, y) * smoothstep(down, down + .02 * step(.001, down), y); return vec2(1. - smoothstep(wide * .5, wide * 1.5, r), exp(-r / (wide * 9.))) * in_;
+      }
       void main() {
         vec3 d = normalize(vD); float e = asin(clamp(d.y, -1., 1.)), a = atan(d.x, -d.z);
         // (the lens sees only the first few degrees above the horizon: all of the sky is painted into those)
@@ -142,8 +147,14 @@ function skyDome(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
         float core = sun.z * (1. - smoothstep(.0405, .0425, r));
         c = mix(c, disc, core); c = mix(c, lit, cloud * mix(.82, .4, core));
         if (stars > .01) { vec2 g = floor(vec2(a, e) * 210.), f = fract(vec2(a, e) * 210.) - .5; float s = h2(g); c += stars * step(.985, s) * smoothstep(.22, .0, length(f)) * (.5 + .5 * sin(t * 2. + s * 900.)) * .8; }
-        c = mix(haze + disc * sun.z * .1 * exp(-r * r / .03), c, smoothstep(-.004, .022, e));
-        float bolt = exp(-abs(a - at) * 5.) * smoothstep(.16, .0, e); c += flash * vec3(.42, .47, .56) * (.25 + bolt * (.5 + .7 * band));
+        c = mix(haze + disc * sun.z * .1 * exp(-r * r / .03), c, smoothstep(-.004, mist, e));
+        float near_ = exp(-abs(a - at.x) * 5.) * smoothstep(.16, .0, e); c += flash * vec3(.42, .47, .56) * (.25 + near_ * (.5 + .7 * band));
+        if (stroke > .004) {
+          vec2 q = vec2(a, e), l = arm(q, at.x, .2, 0., .10, at.y, .00085); float s1 = fract(at.y * .37), s2 = fract(at.y * .71);
+          vec2 b = arm(q, at.x + .1 * (.2 - .085) + .030 * (n2(vec2(.085 * 34., at.y)) - .5) + .013 * (n2(vec2(.085 * 105., at.y + 5.)) - .5), .085, .018, s1 < .5 ? .75 : -.6, at.y + 21., .0005);
+          vec2 f = arm(q, at.x + .1 * (.2 - .055) + .030 * (n2(vec2(.055 * 34., at.y)) - .5) + .013 * (n2(vec2(.055 * 105., at.y + 5.)) - .5), .055, .012, s2 < .5 ? -.9 : 1.05, at.y + 43., .00042);
+          float line = max(l.x, max(b.x, f.x) * .8), air = l.y + .55 * (b.y + f.y); c += stroke * (vec3(.93, .95, 1.) * line * 1.25 + vec3(.40, .46, .74) * air * .5) * smoothstep(-.002, .006, e);
+        }
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }`, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false }));
@@ -151,13 +162,13 @@ function skyDome(): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
 
 const PERIOD = 512;
 /** Tarmac and sand in one sheet: everything on it is drawn out the way it goes by. */
-function groundMaterial(u: Record<'shift' | 'sand' | 'sand2' | 'tar', THREE.IUniform>): THREE.MeshStandardMaterial {
+function groundMaterial(u: Record<'shift' | 'sand' | 'sand2' | 'tar' | 'wet' | 'sky', THREE.IUniform>): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: .96 });
   m.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { uShift: u.shift, uSand: u.sand, uSand2: u.sand2, uTar: u.tar });
+    Object.assign(shader.uniforms, { uShift: u.shift, uSand: u.sand, uSand2: u.sand2, uTar: u.tar, uWet: u.wet, uSky: u.sky });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = (modelMatrix * vec4(position, 1.)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vG; uniform float uShift; uniform vec3 uSand, uSand2, uTar;
+varying vec3 vG; uniform float uShift, uWet; uniform vec3 uSand, uSand2, uTar, uSky; float gPool;
 float gH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float gN(vec2 x, float m) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); float a = mod(i.x, m), b = mod(i.x + 1., m); return mix(mix(gH(vec2(a, i.y)), gH(vec2(b, i.y)), f.x), mix(gH(vec2(a, i.y + 1.)), gH(vec2(b, i.y + 1.)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -173,7 +184,13 @@ float gN(vec2 x, float m) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2
   float line = (1. - smoothstep(.1, .16, abs(z - 7.9))) * (.6 + .4 * step(.35, streak)) + .55 * (1. - smoothstep(.1, .16, abs(z + 19.4)));
   tar = mix(tar, vec3(.72, .68, .6), clamp(dash + line, 0., 1.) * .72);
   float grit = smoothstep(2.4, .0, min(abs(z + 20.4), abs(z - 8.8))) * smoothstep(.35, .75, gN(vec2(x * .5, z * 2.6 + 50.), 256.));
-  diffuseColor.rgb = mix(mix(sand, tar, road), sand, grit * .6 * road); }`);
+  diffuseColor.rgb = mix(mix(sand, tar, road), sand, grit * .6 * road);
+  // Rain: everything darker, and standing water in the worn lanes that has the sky in it.
+  float pool = smoothstep(.52, .60, gN(vec2(x * .125, z * 1.05 + 60.), 64.) * .7 + gN(vec2(x * .5, z * 2.9 + 11.), 256.) * .3 + .1 * (worn - .5));
+  gPool = uWet * road * (1. - grit * .7) * mix(.1, 1., pool); diffuseColor.rgb *= 1. - uWet * mix(.12, .3 + .25 * pool, road); }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .3, gPool);')
+      .replace('#include <opaque_fragment>', `{ vec3 v = normalize(vViewPosition); float f = pow(1. - saturate(dot(normal, v)), 4.); outgoingLight += uSky * gPool * (.35 + .65 * f) * .5; }
+#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'utu-ground';
   return m;
@@ -238,7 +255,7 @@ export class UtuRoad {
   /** What the wheels throw up: this country's own dust. */
   readonly dust = new THREE.Color();
   private readonly ground: THREE.Mesh;
-  private readonly u = { shift: { value: 0 }, sand: { value: this.light.now.sand }, sand2: { value: this.light.now.sand2 }, tar: { value: this.light.now.road } };
+  private readonly u = { shift: { value: 0 }, sand: { value: this.light.now.sand }, sand2: { value: this.light.now.sand2 }, tar: { value: this.light.now.road }, wet: { value: 0 }, sky: { value: new THREE.Color() } };
   private readonly strips: Strip[];
   private readonly shadow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -291,7 +308,7 @@ export class UtuRoad {
     for (const strip of this.strips) strip.place(d, this.chapter, this.cut);
     this.cut = false; this.rain.present(this.t, d, this.pace, n.storm);
     s.top.value.copy(n.top); s.mid.value.copy(n.mid); s.low.value.copy(n.low); s.haze.value.copy(n.fog); s.disc.value.copy(n.disc); s.sun.value.set(n.discX / 52.7, lerp(-.05, .018, Math.min(1, n.risen)) + Math.max(0, n.risen - .62) * .05, smooth(.05, .4, n.risen));
-    s.clouds.value = n.clouds; s.stars.value = n.stars; s.t.value = this.t; s.flash.value = l.flash; s.at.value = l.flashX;
+    s.clouds.value = n.clouds; s.stars.value = n.stars; s.t.value = this.t; s.flash.value = l.flash; s.stroke.value = l.stroke; s.at.value.set(l.flashX, l.seed); this.u.wet.value = n.storm; this.u.sky.value.copy(n.mid).lerp(n.low, .3).lerp(_c.set('#dfe8ff'), .6 * l.flash); s.mist.value = .022 + .034 * n.storm;
   }
   dispose(): void { this.group.removeFromParent(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material) { (m.material as THREE.MeshStandardMaterial).map?.dispose(); (m.material as THREE.Material).dispose(); } if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); }
 }

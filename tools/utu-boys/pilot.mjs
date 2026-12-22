@@ -9,7 +9,9 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .34, rope: .315, flail: .325, cold: .19, tyre: .36 };
+const BEST = { hump: .34, tall: .53, rope: .315, flail: .325, fire: .34, cold: .19, tyre: .36 };
+/** From one press to the second, in the air (s). */
+const AGAIN = .2;
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
@@ -23,7 +25,7 @@ function dice(seed) {
 export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without = '', home = 0 } = {}) {
   const roll = dice(seed), late = Math.round(react * 60), seen = [], slips = new Map();
   const can = { jump: without !== 'jump', crouch: without !== 'crouch', crawl: without !== 'crawl' && without !== 'crouch', spin: without !== 'spin' };
-  const m = { jump: 0, spin: 0, spinWait: 0, slide: 0, slideWait: 0, slideDir: 0, dir: 1, aim: 0, flee: 0, stomp: 0, tilt: 0, level: 0, frame: 0 };
+  const m = { jump: 0, spin: 0, spinWait: 0, slide: 0, slideWait: 0, slideDir: 0, dir: 1, again: 0, aim: 0, flee: 0, stomp: 0, tilt: 0, level: 0, frame: 0 };
   /** How far off his timing is for one thing, once and for all (s): late is positive. */
   const slip = key => {
     let v = slips.get(key);
@@ -49,8 +51,8 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     for (const w of b.waves) {
       const ahead = (x - w.x) * w.dir, off = slip(`${w.kind}${w.id}.${w.returns}.${w.dir}`); // (ahead: how far it still has to come)
       if (w.kind === 'hump') {
-        const t = ahead / w.speed + off;
-        if (t > -.1 && t < BEST.hump && ahead > 0 && grounded && m.jump <= 0) m.jump = 4;
+        const t = ahead / w.speed + off, tall = w.height > 2;
+        if (t > -.1 && t < (tall ? BEST.tall : BEST.hump) && ahead > 0 && grounded && m.jump <= 0) { m.jump = 4; if (tall) m.again = 4 + Math.round(AGAIN * 60); }
       } else if (w.kind === 'dip') {
         const t = (ahead - .4 - w.width * .42) / w.speed + off;
         if (t < .28 && ahead > -w.width * .62 - .6) crouch = true;
@@ -58,6 +60,11 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
         const t = ahead / w.speed + off;
         if (t < BEST.cold && ahead > -.6 && m.spinWait <= 0) spin(30);
       }
+    }
+
+    for (const f of b.fires) {
+      const ahead = (x - f.x) * f.dir, t = ahead / f.speed + slip(`fire${m.legs}.${m.slams ?? 0}.${f.dir}`);
+      if (t > -.1 && t < BEST.fire && ahead > 0 && ahead < f.left && grounded && m.jump <= 0) m.jump = 4;
     }
 
     // The string: read a moment late, but by the way it is going, not only by where it is.
@@ -114,9 +121,9 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
       }
       if (k.state === 'aim') {
         // Keep it moving; and out from under it when it stops following.
-        if (++m.aim === 1) m.flee = x > 0 ? -1 : 1;
+        if (++m.aim === 1) { m.flee = x > 0 ? -1 : 1; m.slams = (m.slams ?? 0) + 1; }
         if (react > 0 && m.aim > late && m.aim < 30) go = m.flee;
-        if (m.aim > Math.round((.61 + slip(`aim${m.legs}`)) * 60)) slideTo = x + m.flee * 6;
+        if (m.aim > Math.round((.61 + slip(`aim${m.legs}.${m.slams}`)) * 60)) slideTo = x + m.flee * 6;
       } else m.aim = 0;
       if (k.state === 'stuck' && old.ball.cold > .4) { const d = k.x - x; if (Math.abs(d) > 1.8) go = Math.sign(d); if (Math.abs(d) < 2.2 && m.spinWait <= 0) spin(26); }
     }
@@ -139,7 +146,8 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     // The string gone cold: on to it.
     if (old.bow === 'armed' && b.bow === 'armed' && grounded && m.jump <= 0 && c.level < 1.95 && c.cold > .7) m.jump = 26;
 
-    if (m.jump > 0) { m.jump--; if (can.jump) s.jumpHeld = m.jump > 1; }
+    if (m.again > 0 && --m.again < 4 && m.again > 0 && can.jump) s.jumpHeld = m.again > 1;
+    if (m.jump > 0) { m.jump--; m.slide = 0; if (can.jump) s.jumpHeld = m.jump > 1; }
     if (m.spin > 0) { m.spin--; if (can.spin) s.spinHeld = true; }
     if (m.spinWait > 0) m.spinWait--;
     if (m.slideWait > 0) m.slideWait--;
@@ -148,7 +156,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     if (m.slide > 0) { m.slide--; s.moveX = m.slideDir; s.grabHeld = m.slide < 35; return s; } // (a fresh press, held out of the slide into a crawl)
     if (crouch) { s.grabHeld = true; s.moveX = go; }
     else if (go) s.moveX = go;
-    else if (Math.abs(home - x) > .8 && !b.waves.length && !b.rope.rate && b.bow !== 'armed' && !b.hog.over && !/mow|aim|slam|stuck/.test(k.state)) s.moveX = Math.sign(home - x) * .6;
+    else if (Math.abs(home - x) > .8 && !b.waves.length && !b.fires.length && !b.rope.rate && b.bow !== 'armed' && !b.hog.over && !/mow|aim|slam|stuck/.test(k.state)) s.moveX = Math.sign(home - x) * .6;
     return s;
   };
 }

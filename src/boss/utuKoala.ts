@@ -284,7 +284,7 @@ export class UtuKoala {
       const hw = w[`hand${S}`];
       hw.q.copy(w[`fore${S}`].q).multiply(_q.setFromAxisAngle(_X, -want.wrist));
       const grip = t[`grip${S}`].step(want.grip, 7, .7, Math.max(dt, 1e-4));
-      this.hang(`grip${S}`, `hand${S}`, r[`grip${S}`].p, _e.set(-lerp(-.2, 1.5, grip), 0, 0, 'YXZ'));
+      this.hang(`grip${S}`, `hand${S}`, r[`grip${S}`].p, _e.set(-lerp(-.2, 2.3, grip), 0, 0, 'YXZ'));
       this.fist[h].set(0, -b.arm[2] * .5, 0).applyQuaternion(hw.q).add(hw.p);
       const foot = this.feet[h];
       if (dt > 0) foot.step(p.foot[h], 7, .8, dt);

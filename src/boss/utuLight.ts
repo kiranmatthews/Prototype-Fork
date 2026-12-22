@@ -28,7 +28,7 @@ const LOOKS: Record<Chapter, Look> = {
   2: { top: '#120f2b', mid: '#241a44', low: '#46305f', disc: '#ffffff', discX: 0, risen: 0, fog: '#2b1b3c', near: 58, far: 300,
     ambient: '#9b93d6', bounce: '#34203c', lift: 1.12, key: '#dfe0ff', keyFrom: [-.35, .8, .5], keyed: 1.55, fill: '#c56a9a', fillFrom: [.7, .3, -.6], filled: .8, rim: '#9d8cff', rimmed: .5,
     sand: '#4a2a42', sand2: '#331f38', road: '#29243a', clouds: 0, stars: 1, storm: 0 },
-  3: { top: '#161831', mid: '#3a4470', low: '#c9c792', disc: '#ffffff', discX: 0, risen: 0, fog: '#626c80', near: 54, far: 350,
+  3: { top: '#161831', mid: '#3a4470', low: '#c9c792', disc: '#ffffff', discX: 0, risen: 0, fog: '#667187', near: 62, far: 560,
     ambient: '#b2bfdc', bounce: '#3a3442', lift: 1.1, key: '#f4f2dc', keyFrom: [-.45, .72, .52], keyed: 1.8, fill: '#8aa6d8', fillFrom: [.7, .35, -.6], filled: .95, rim: '#d2dcf0', rimmed: .62,
     sand: '#6d6659', sand2: '#474455', road: '#262838', clouds: 1, stars: 0, storm: 1 },
   4: { top: '#3c6cb4', mid: '#8cbcdc', low: '#ffe3ac', disc: '#fffde8', discX: 0, risen: 1, fog: '#edc9a0', near: 74, far: 540,
@@ -45,13 +45,19 @@ export class UtuLight {
   readonly now: Mix = mix(LOOKS[1]);
   readonly mood: EncounterMood = { sky: new THREE.Color(), ground: new THREE.Color(), key: new THREE.Color(), fill: new THREE.Color(), fog: new THREE.Color(), ambient: 1, keyed: 1, filled: 1, near: 60, far: 400,
     keyFrom: new THREE.Vector3(), fillFrom: new THREE.Vector3() };
-  /** Lightning, 0..1, and where on the horizon it is. */
-  flash = 0; flashX = 0;
+  /** Lightning: how much it lights up (0..1), the stroke itself (gone well before its light is), where on the horizon it
+   * comes down, and which way it goes there. */
+  flash = 0; stroke = 0; flashX = 0; seed = 0;
+  /** How many there have been. */
+  strokes = 0;
   private from: Mix = mix(LOOKS[1]); private to: Mix = mix(LOOKS[1]);
   private t = 1; private span = 1; private wait = 4; private struck = 9;
 
   /** Turn to a chapter's light over `span` seconds (0: at once). */
   turn(chapter: Chapter, span = 0): void { this.from = structuredCloneMix(this.now); this.to = mix(LOOKS[chapter]); this.t = 0; this.span = Math.max(.001, span); if (span === 0) { this.t = this.span; this.update(0, .5); } }
+
+  /** A stroke of lightning, `x` radians along the horizon from the middle of the picture. */
+  strike(x: number, seed: number): void { if (this.now.storm < .5) return; this.struck = 0; this.flashX = x; this.seed = seed; this.strokes++; this.wait = Math.max(this.wait, 5); }
 
   update(dt: number, chance: number): void {
     const n = this.now, m = this.mood;
@@ -63,8 +69,9 @@ export class UtuLight {
     }
     // Lightning, far off: one soft stroke and its echo, never a strobe.
     this.wait -= dt; this.struck += dt;
-    if (this.wait < 0) { this.wait = 6 + chance * 7; if (n.storm > .5) { this.struck = 0; this.flashX = (chance - .5) * 1.1; } }
+    if (this.wait < 0) { this.wait = 6 + chance * 7; if (n.storm > .5) this.strike((chance - .5) * .62, chance * 97.3); }
     this.flash = n.storm * (Math.exp(-this.struck * 5) + .55 * Math.exp(-Math.abs(this.struck - .34) * 9)) * (this.struck < 1.6 ? 1 : 0);
+    this.stroke = n.storm * Math.min(1, this.struck < .12 ? 1 : Math.exp(-(this.struck - .12) * 9) + .5 * Math.exp(-Math.abs(this.struck - .34) * 14)) * (this.struck < 1 ? 1 : 0);
     m.sky.copy(n.ambient); m.ground.copy(n.bounce); m.key.copy(n.key); m.fill.copy(n.fill); m.fog.copy(n.fog);
     m.ambient = n.lift * (1 + .18 * this.flash); m.keyed = n.keyed; m.filled = n.filled * (1 + .8 * this.flash); m.near = n.near; m.far = n.far;
     m.keyFrom.copy(n.keyFrom); m.fillFrom.copy(n.fillFrom);

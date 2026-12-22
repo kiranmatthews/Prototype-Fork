@@ -261,9 +261,10 @@ export class BruteActor {
   private saddle(scene: Scene): void {
     const { koala: k, hog } = this, p = k.pose, T = scene.time, l = p.hand.l, r = p.hand.r;
     hog.point(hog.plan.seat, p.hips); p.hips.y += k.build.belly * .5;
-    p.yaw = .35; p.bend = .3; p.look = _look.copy(scene.rider).setY(scene.rider.y + 1); p.tilt = Math.sin(T * .8) * .05; p.pitch = -hog.pitch * .6;
-    hog.point(hog.plan.bars, l.at); hog.point(hog.plan.bars, r.at, -1);
-    hog.point(hog.plan.peg, p.foot.l); hog.point(hog.plan.peg, p.foot.r, -1);
+    p.yaw = .6; p.bend = .3; p.look = _look.copy(scene.rider).setY(scene.rider.y + 1); p.tilt = Math.sin(T * .8) * .05; p.pitch = -hog.pitch * .6;
+    // (he rides turned to the lens: his right side is the near one, and that arm goes round the front of his belly)
+    r.elbow.set(-.7, -.35, .6); hog.point(hog.plan.bars, r.at); hog.point(hog.plan.bars, l.at, -1);
+    hog.point(hog.plan.peg, p.foot.r); hog.point(hog.plan.peg, p.foot.l, -1);
     const q = this.t / this.span;
     switch (this.act) {
       case 'lift': { const e = ease(q); p.yaw = .15; r.at.set(p.hips.x - 1.3, p.hips.y + lerp(2.5, 8.6, e), p.hips.z + 1.6); l.at.set(p.hips.x + 1.3, p.hips.y + lerp(2.5, 8.6, e), p.hips.z + 1.6); r.hz = l.hz = 5; p.bend = lerp(.5, -.25, e); p.stretch = 1 + .06 * e; break; }
@@ -352,8 +353,9 @@ export class BruteActor {
       case 'bat': { near.at.set(X(1.6), H + 4.6, .7); far.at.set(X(1.2), H + 4, 0); near.hz = far.hz = 8; p.bend = lean - .45; p.haste = 2; p.nod = -.3; break; }
       case 'swing': {
         // The arm goes round with the weight on the chain, a little ahead of it.
-        const a = Math.atan2(this.claw.y - (H + 6), this.claw.x - X(1.2)) + .5;
-        near.at.set(X(1.2) + 1.1 * Math.cos(a), H + 6 + 1 * Math.sin(a), 1.2); near.hz = 9; near.damping = .9; far.at.set(X(-1.6), H + 3, -3); p.bend = lean - .22 - .08 * Math.sin(a); p.sway = -s * .1 * Math.cos(a); p.jaw = .4; p.haste = 1.6; p.look = this.claw; break;
+        // (over his head, clear of his face)
+        const a = Math.atan2(this.claw.y - (H + 8.1), this.claw.x - X(.7)) + .5;
+        near.at.set(X(.7) + 1.1 * Math.cos(a), H + 8.1 + .8 * Math.sin(a), 1.5); near.elbow.set(near === p.hand.l ? 1 : -1, .1, -.2); near.hz = 9; near.damping = .9; far.at.set(X(-1.6), H + 3, -3); p.bend = lean - .22 - .08 * Math.sin(a); p.sway = -s * .1 * Math.cos(a); p.jaw = .4; p.haste = 1.6; p.look = this.claw; break;
       }
       case 'cast': { near.at.set(X(4.6), clamp(this.claw.y + 1.6, 1.4, H + 7), .5); near.hz = 8; near.damping = .85; p.bend = lean + .55; p.twist = s * .3; p.haste = 2; p.jaw = .8; break; }
       case 'tow': { near.at.set(X(3.6 + .5 * Math.sin(T * 8)), 3.2 + .12 * Math.sin(T * 11), .5); far.at.set(X(2.6), 3.4, -.2); near.hz = far.hz = 7; p.bend = lean + .1; p.jaw = .25; p.look = this.claw; break; }
