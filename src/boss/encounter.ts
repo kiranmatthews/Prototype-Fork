@@ -65,8 +65,8 @@ export interface EncounterRider {
   /** Carry the grind he is in straight on to a rail that lies along the one he is riding, rising to it as he would to
    * any catch: the same grind, its speed and needle kept. False if he is not grinding, or it is out of reach. */
   carryOnto(rail: Rail): boolean;
-  /** Knock the needle of the grind he is in this far to one side (its sign picks which; the whole arc is 1 either way),
-   * never so far as to throw him. Nothing off the rails. */
+  /** Knock the needle of the grind he is in this much further over (the whole arc is 1), the way it already leans: it is
+   * flung there in about a fifth of a second, the thumb's to stop, and never by itself so far as to throw him. Nothing off the rails. */
   unsettle(push: number): void;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;

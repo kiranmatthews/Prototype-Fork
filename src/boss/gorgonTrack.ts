@@ -298,7 +298,8 @@ export class GorgonTrack {
   }
 
   deckAt(s: number): boolean { const tile = Math.floor(s / TILE); return this.holds(tile) && this.state[this.slot(tile)].deck; }
-  railAt(lane: number, s: number): boolean { return this.lanes[lane].at(s) !== null; }
+  railAt(lane: number, s: number): boolean { return this.laneRail(lane, s) !== null; }
+  laneRail(lane: number, s: number): Rail | null { return this.lanes[lane].at(s)?.rail ?? null; }
   /** How far a lane's rail stands on from s; s itself if it does not. */
   railEnd(lane: number, s: number): number { return this.lanes[lane].at(s)?.s1 ?? s; }
   /** The lane this rail is the line of, or -1. */

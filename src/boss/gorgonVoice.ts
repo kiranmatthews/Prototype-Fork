@@ -147,7 +147,26 @@ export const gorgonVoice = {
       return seconds + .1;
     }, .62 * strength);
   },
-  /** A tail shaken: something is coming over the side. */
+  /** One of them rears: a breath through its teeth that climbs until it strikes, over a growl. */
+  rear(seconds: number): void {
+    sfx.synth('gorgonRear', (ctx, out, now) => {
+      const level = air(ctx, out, now, { type: 'bandpass', from: 1400, to: 7200, q: .9, gain: .8, attack: seconds * .9, decay: .14 });
+      const flutter = ctx.createOscillator(), depth = ctx.createGain(); flutter.type = 'triangle'; flutter.frequency.setValueAtTime(19, now); flutter.frequency.linearRampToValueAtTime(41, now + seconds); depth.gain.value = .16;
+      flutter.connect(depth); depth.connect(level); flutter.start(now); flutter.stop(now + seconds); flutter.onended = () => { flutter.disconnect(); depth.disconnect(); };
+      note(ctx, out, now, { type: 'sawtooth', from: 58, to: 124, gain: .22, attack: seconds * .8, decay: .2 });
+      return seconds + .3;
+    }, .9);
+  },
+  /** Its jaws clap shut: on nothing, or on a pair of trucks. */
+  clack(strength = 1, steel = false): void {
+    sfx.synth(steel ? 'gorgonClackSteel' : 'gorgonClack', (ctx, out, now) => {
+      air(ctx, out, now, { type: 'bandpass', from: 2600, to: 1500, q: 2.4, gain: 1, attack: .001, decay: .04 });
+      note(ctx, out, now, { type: 'square', from: 430, to: 130, gain: .4, decay: .05 }); note(ctx, out, now, { from: 180, to: 58, gain: .8, decay: .13 });
+      if (steel) for (const [i, f] of [741, 1187, 1793, 2637].entries()) note(ctx, out, now, { type: 'triangle', from: f, to: f * .985, gain: .36 - i * .06, decay: .55 - i * .09, at: .004 });
+      return steel ? .7 : .25;
+    }, strength);
+  },
+  /** A tail shaken: there is one on its way. */
   rattle(strength = 1): void {
     sfx.synth('gorgonRattle', (ctx, out, now) => {
       for (let i = 0; i < 13; i++) air(ctx, out, now, { type: 'bandpass', from: 4200 + (i % 3) * 700, to: 3800, q: 3, gain: .5 * Math.sin((i + 1) / 14 * Math.PI), attack: .002, decay: .03, at: i * .043 });

@@ -7,7 +7,8 @@ import { clamp, follow, Kit, lerp, smooth } from './gorgonKit';
 // head, a neck pulled taut that is ridden like a rail, a stone one, a dead one that hangs and falls, and the
 // small ones that slither down the lanes. The body is a tube along a line of nodes, rebuilt every frame from
 // the last two fixed steps; the head is a modelled part on its end. The gold crest down its back is the
-// line's own sign: whatever wears it lit can be ground. Where a ripple runs down it, it is red: that is to be hopped.
+// line's own sign: whatever wears it lit can be ground. Where a ripple runs down it, it is red: that is to be hopped;
+// and so is a mouth that is coming at him, red to the back of its throat.
 
 export const SNAKE_SIDES = 12;
 /** How far the ridden line lies above the spine, for a body of radius r (the crest's top, less a rail's own radius). */
@@ -21,13 +22,13 @@ const _c = new THREE.Color(), _m = new THREE.Matrix4(), UP = new THREE.Vector3(0
 /** Lambert, with what a creature of hers needs on top: light of its own per vertex, red where a ripple is, and a turn to stone. */
 export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = null): THREE.MeshPhongMaterial & { living: LivingUniforms } {
   const material = new THREE.MeshPhongMaterial({ vertexColors: true, map, specular: 0x2c4a44, shininess: 26 }) as THREE.MeshPhongMaterial & { living: LivingUniforms };
-  const uniforms: LivingUniforms = { uGlow: { value: new THREE.Color(0, 0, 0) }, uStone: { value: 0 }, uFlash: { value: 0 }, uFront: { value: new THREE.Vector4(0, 0, 0, -1e4) }, uHop: { value: HOP } };
+  const uniforms: LivingUniforms = { uGlow: { value: new THREE.Color(0, 0, 0) }, uStone: { value: 0 }, uFlash: { value: 0 }, uFront: { value: new THREE.Vector4(0, 0, 0, -1e4) }, uHop: { value: HOP }, uFire: { value: 0 } };
   material.living = uniforms;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${perVertex ? 'attribute vec4 living;\nattribute float heat;\n' : ''}varying vec4 vLiving;\nvarying vec3 vLivingAt;\nvarying float vHeat;`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLiving = ${perVertex ? 'living' : 'vec4(0.0)'};\nvHeat = ${perVertex ? 'heat' : '0.0'};\nvLivingAt = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+      .replace('#include <common>', `#include <common>\nattribute float heat;\n${perVertex ? 'attribute vec4 living;' : 'uniform float uFire;'}\nvarying vec4 vLiving;\nvarying vec3 vLivingAt;\nvarying float vHeat;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLiving = ${perVertex ? 'living' : 'vec4(color * uFire * 0.5, 0.0)'};\nvHeat = heat${perVertex ? '' : ' * uFire'};\nvLivingAt = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec4 vLiving;\nvarying vec3 vLivingAt;\nvarying float vHeat;\nuniform vec3 uGlow;\nuniform float uStone;\nuniform float uFlash;\nuniform vec4 uFront;\nuniform vec3 uHop;')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -49,7 +50,7 @@ export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = n
   material.customProgramCacheKey = () => `gorgon-living-${perVertex ? 1 : 0}`;
   return material;
 }
-export interface LivingUniforms { uGlow: { value: THREE.Color }; uStone: { value: number }; uFlash: { value: number }; uFront: { value: THREE.Vector4 }; uHop: { value: THREE.Color }; }
+export interface LivingUniforms { uGlow: { value: THREE.Color }; uStone: { value: number }; uFlash: { value: number }; uFront: { value: THREE.Vector4 }; uHop: { value: THREE.Color }; uFire: { value: number }; }
 
 /** Overlapping scales, light on their free edge: one tile of the pattern. */
 function scaleTexture(): THREE.Texture | null {
@@ -102,6 +103,8 @@ export const redden = (whip: { s: number; live: boolean; heat: number }, riderS:
   whip.heat += ((whip.live && whip.s > riderS - .7 ? 1 : 0) - whip.heat) * follow(26, dt);
 /** The red reaches this much further along the body than the ripple itself: what he sees of it is its near slope. */
 const RED_REACH = 1.8;
+/** A hood: where along the body it is widest, how far it reaches either way (parts of the length), and its half width in body radii. */
+const HOOD = { at: .92, half: .12, wide: 3.5 } as const;
 
 export class Snake {
   readonly group = new THREE.Group();
@@ -125,8 +128,10 @@ export class Snake {
   /** Ground away: the crest's gold and the skin's colour gone, 0..1. */
   drain = 0;
   flash = 0;
-  /** The jaw, 0 shut to 1 wide. */
-  gape = .12;
+  /** The jaw, 0 shut to 1 wide, and how red the mouth is lit, 0..1. */
+  gape = .12; fire = 0;
+  /** The skin behind the head spread flat, a cobra's way, 0..1. */
+  hood = 0;
   /** The head's roll about its own length, and a turn of the head off the spine's end (yaw, pitch). */
   headYaw = 0; headPitch = 0; headRoll = 0;
   headScale: number;
@@ -284,15 +289,12 @@ export class Snake {
     return r;
   }
 
-  /** Set the ridden line along the crest: from the head to the root, or the other way; `skip` metres in from its near end. */
-  bakeRail(headFirst: boolean, skipNear = 0, skipFar = 0): void {
-    const n = this.count, near = headFirst ? n - 1 : 0, far = headFirst ? 0 : n - 1;
-    const length = this.nodes[near].distanceTo(this.nodes[far]) || 1;
-    const a = skipNear / length, b = 1 - skipFar / length;
+  /** Set the ridden line along the crest, from the head to the root: from `near` metres short of the one to `far` short of the other. */
+  bakeRail(near: number, far: number): void {
+    const n = this.count, length = this.headAt.distanceTo(this.nodes[0]) || 1;
     for (let i = 0; i < n; i++) {
-      const t = lerp(a, b, i / (n - 1)), u = headFirst ? 1 - t : t;
-      this.nodeAt(u, this.rail.points[i]);
-      this.rail.points[i].y += crestHeight(this.radius * (this.beads ? 1 : 1) * this.girth);
+      this.nodeAt(lerp(1 - near / length, far / length, i / (n - 1)), this.rail.points[i]);
+      this.rail.points[i].y += crestHeight(this.radius * this.girth);
     }
     this.rail.rebake();
   }
@@ -314,7 +316,7 @@ export class Snake {
 
   popBead(i: number): boolean { if (this.burst[i] || i < 0 || i >= this.beads) return false; this.burst[i] = true; return true; }
   get beadsLeft(): number { return this.burst.reduce((n, gone) => n + (gone ? 0 : 1), 0); }
-  mend(): void { for (let i = 0; i < this.beads; i++) { this.burst[i] = false; this.swell[i] = 1; } this.stone = this.drain = this.flash = 0; this.glow = 0; this.girth = 1; this.humps.length = 0; this.holes.length = 0; this.headless = false; this.alarm = 0; this.headYaw = this.headPitch = this.headRoll = 0; }
+  mend(): void { for (let i = 0; i < this.beads; i++) { this.burst[i] = false; this.swell[i] = 1; } this.stone = this.drain = this.flash = 0; this.glow = 0; this.girth = 1; this.humps.length = 0; this.holes.length = 0; this.headless = false; this.alarm = this.hood = this.fire = 0; this.headYaw = this.headPitch = this.headRoll = 0; }
 
   step(dt: number): void {
     for (let i = 0; i < this.beads; i++) if (this.burst[i] && this.swell[i] > 0) this.swell[i] = Math.max(0, this.swell[i] - dt * 9);
@@ -345,6 +347,8 @@ export class Snake {
       _n.multiplyScalar(flat).addScaledVector(_w, 1 - flat * .85).normalize(); _w.copy(_n);
       const bx = _t.y * _n.z - _t.z * _n.y, by = _t.z * _n.x - _t.x * _n.z, bz = _t.x * _n.y - _t.y * _n.x;
       const r = this.radiusAt(u), stone = this.stone > 0 ? smooth((this.stone * 1.12 - u) / .1) : 0;
+      // (as wide as it is spread, and as flat)
+      const flare = this.hood > 0 ? this.hood * Math.max(0, 1 - ((u - HOOD.at) / HOOD.half) ** 2) : 0, wide = lerp(r, this.radius * this.girth * HOOD.wide, flare), thin = lerp(r, r * .5, flare);
       const band = .5 + .5 * Math.sin((travel - base) * 2.6 / Math.max(.4, this.radius * 2));
       const lit = this.glow * Math.max(glowPulse * (1 - this.drain) * (1 - stone * .3), this.alarm * 1.5);
       for (let j = 0; j <= SNAKE_SIDES; j++) {
@@ -352,19 +356,20 @@ export class Snake {
         const a = (j / SNAKE_SIDES) * Math.PI * 2 - Math.PI, c = Math.cos(a), s = Math.sin(a);
         const crest = j === SNAKE_SIDES / 2 ? 1 : 0, k = i * cols + j;
         // (stone is hewn: no two of its faces lie the same)
-        const rr = r * (crest ? 1.17 : 1) * (c < -.55 ? .9 : 1) * (stone > 0 && !crest ? 1 + stone * .11 * Math.sin(i * 12.9 + j * 7.7) : 1);
-        const nx = _n.x * c + bx * s, ny = _n.y * c + by * s, nz = _n.z * c + bz * s;
-        this.position[k * 3] = _a.x + nx * rr; this.position[k * 3 + 1] = _a.y + ny * rr; this.position[k * 3 + 2] = _a.z + nz * rr;
-        this.normal[k * 3] = nx; this.normal[k * 3 + 1] = ny; this.normal[k * 3 + 2] = nz;
+        const rr = (crest ? 1.17 : 1) * (c < -.55 ? .9 : 1) * (stone > 0 && !crest ? 1 + stone * .11 * Math.sin(i * 12.9 + j * 7.7) : 1), up = c * thin * rr, out = s * wide * rr;
+        this.position[k * 3] = _a.x + _n.x * up + bx * out; this.position[k * 3 + 1] = _a.y + _n.y * up + by * out; this.position[k * 3 + 2] = _a.z + _n.z * up + bz * out;
+        const nc = flare ? c * wide / thin : c, inv = flare ? 1 / Math.hypot(nc, s) : 1;
+        this.normal[k * 3] = (_n.x * nc + bx * s) * inv; this.normal[k * 3 + 1] = (_n.y * nc + by * s) * inv; this.normal[k * 3 + 2] = (_n.z * nc + bz * s) * inv;
         this.uv[k * 2] = j / SNAKE_SIDES * 5; this.uv[k * 2 + 1] = (travel - base) / Math.max(.2, this.radius) * .55;
-        const belly = smooth((-c - .15) / .5);
+        // (a spread hood is pale down the middle only, dark in its wings, and red along its hem from the light in the mouth)
+        const belly = smooth((-c - .15) / .5) * (1 - flare * smooth((Math.abs(s) - .25) / .35));
         _c.copy(DARK).lerp(GREEN, clamp(band * .8 + (1 - Math.abs(s)) * .1 + .15, 0, 1)).lerp(BELLY, belly);
         if (crest) _c.lerp(crestLight, .9);
         if (this.drain > 0) _c.lerp(DEAD, this.drain * (crest ? 1 : .85));
         this.color[k * 3] = _c.r; this.color[k * 3 + 1] = _c.g; this.color[k * 3 + 2] = _c.b;
         const g = crest * lit * .95 + (Math.abs(j - SNAKE_SIDES / 2) === 1 ? lit * .16 : 0) + this.flash * .8;
         this.living[k * 4] = crestLight.r * g; this.living[k * 4 + 1] = crestLight.g * g; this.living[k * 4 + 2] = crestLight.b * g; this.living[k * 4 + 3] = crest ? stone * .12 : stone;
-        this.heat[k] = heat;
+        this.heat[k] = Math.max(heat, flare * this.fire * (Math.abs(s) > .9 ? 1 : .22));
       }
     }
     const g = this.body.geometry;
@@ -383,7 +388,7 @@ export class Snake {
     this.jawPivot.rotation.x = this.gape * .95;
     const headStone = this.stone >= .98 ? 1 : 0;
     this.skin.living.uStone.value = headStone; this.skin.living.uFlash.value = this.flash * .7;
-    this.skin.living.uGlow.value.copy(GOLD).multiplyScalar(this.glow * glowPulse * .05 * (1 - this.drain));
+    this.skin.living.uFire.value = this.fire; this.skin.living.uGlow.value.copy(GOLD).multiplyScalar(this.glow * glowPulse * .05 * (1 - this.drain));
     this.skin.color.setScalar(1).lerp(DEAD, this.drain * .7);
     this.eyes.material = headStone || this.drain > .95 ? this.kit.stoneEye : this.kit.eyeMaterial;
   }
@@ -407,6 +412,9 @@ export class Snake {
     const u = (i + clamp((drawn[i].z + s) / (drawn[i].z - drawn[i + 1].z || 1), 0, 1)) / last;
     this.spline(drawn, u, out, _t); this.ripple(out, _t); out.y += this.radiusAt(u) * .5; return out;
   }
+
+  /** Where its head sits, as it was last drawn. */
+  joint(out: THREE.Vector3): THREE.Vector3 { return out.copy(this.head.position); }
 
   /** Catmull-Rom through the nodes: the point and the way it runs at u. */
   private spline(points: readonly THREE.Vector3[], u: number, out: THREE.Vector3, tangent: THREE.Vector3): void {
@@ -468,6 +476,13 @@ export function smoothNormals(g: THREE.BufferGeometry, crease = .35): void {
 
 const LIP = new THREE.Color(0xd23a78), SKIN_TOP = new THREE.Color(0x35b878), SKIN_LOW = new THREE.Color(0xf2cf93), MOUTH = new THREE.Color(0x7a1238);
 
+/** The lining of a mouth is what is lit when it means business: hottest at the back of the throat. */
+function lined(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const at = g.getAttribute('position'), color = g.getAttribute('color'), heat = new Float32Array(at.count);
+  for (let i = 0; i < heat.length; i++) if (Math.abs(color.getX(i) - MOUTH.r) + Math.abs(color.getY(i) - MOUTH.g) + Math.abs(color.getZ(i) - MOUTH.b) < .01) heat[i] = lerp(1.1, .3, clamp(at.getZ(i) / 1.6, 0, 1));
+  g.setAttribute('heat', new THREE.BufferAttribute(heat, 1)); return g;
+}
+
 function skullGeometry(): THREE.BufferGeometry {
   const kit = new Kit(), c = new THREE.Color();
   loft(kit, [[-.12, .4, .4, -.3], [.18, .5, .5, -.12], [.5, .74, .6, -.04], [.85, .8, .58, -.03], [1.2, .62, .44, -.03], [1.6, .5, .32, -.02], [1.92, .36, .2, 0], [2.06, .2, .12, .02]],
@@ -482,7 +497,7 @@ function skullGeometry(): THREE.BufferGeometry {
     for (let i = 0; i < 3; i++) kit.box(.03, .2, .03, 0x120f22, { x: s * (.66 + i * .025), y: .6 - i * .02, z: .92 + i * .12, rz: s * (-.9 - i * .1) });
   }
   for (let i = 0; i < 4; i++) kit.tube(.01, .1, .3 - i * .04, 4, GOLD, { y: .66 - i * .07, z: .1 + i * .36, rx: -.5, sx: .5 });
-  return kit.build();
+  return lined(kit.build());
 }
 
 function jawGeometry(): THREE.BufferGeometry {
@@ -491,7 +506,7 @@ function jawGeometry(): THREE.BufferGeometry {
     (_z, y) => y > -.03 ? MOUTH : y > -.09 ? LIP : c.copy(SKIN_LOW).lerp(SKIN_TOP, clamp((y + .3) * 2.2, 0, .8)));
   kit.block(.3, .05, .95, .02, 0xf06a8a, { y: .035, z: .75 });
   for (const s of [-1, 1]) kit.tube(.012, .05, .24, 6, 0xfff6df, { x: s * .26, y: .1, z: 1.32 });
-  return kit.build();
+  return lined(kit.build());
 }
 
 function eyeGeometry(): THREE.BufferGeometry {

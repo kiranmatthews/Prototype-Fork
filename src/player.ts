@@ -9442,7 +9442,7 @@ export class Player {
       launch: speed => player.launchFromFrame(speed),
       throwOff: (up, forward) => player.throwOffRail(up, forward),
       carryOnto: rail => player.carryGrindOnto(rail),
-      unsettle: push => { if (player.state === 'grind') player.balance = THREE.MathUtils.clamp(player.balance + push, -.8, .8); },
+      unsettle: push => player.knockNeedle(push),
       shove: dx => { if (player.grounded) { player.pos.x += dx; player.prevPos.x += dx; } },
       slow: keep => {
         if (!player.grounded) return;
@@ -9613,6 +9613,14 @@ export class Player {
     this.snapEase = 0; this.placeOnRail(rail);
     sfx.play('railLand', .6, 1.1);
     return true;
+  }
+
+  /** A knock to the needle of the grind he is in: flung `push` further over the way it leans. It is given as speed, which runs
+   * out there as any speed of the needle's does (stepBalanceCore), so it is seen to go, and can be met on its way. */
+  private knockNeedle(push: number): void {
+    if (this.state !== 'grind') return;
+    const over = Math.sign(this.balance || this.balanceVel || 1) * Math.min(push, Math.max(0, .9 - Math.abs(this.balance)));
+    if (TUNING.balanceInertia > 0) this.balanceVel = over * this.needleResponse; else this.balance += over;
   }
 
   /** Off the rail he is grinding and into the air at this upward speed, going on along it at `forward` m/s: the
@@ -16531,14 +16539,17 @@ export class Player {
       this.balanceVel = force;
       this.balance += force * dt;
     } else {
-      const respRate =
-        CONST.balanceRespSnap +
-        (CONST.balanceRespFloat - CONST.balanceRespSnap) * TUNING.balanceInertia;
+      const respRate = this.needleResponse;
       const before = this.balanceVel;
       const follow = -Math.expm1(-respRate * dt);
       this.balanceVel += (force - before) * follow;
       this.balance += force * dt + (before - force) * follow / respRate;
     }
+  }
+
+  /** How fast the needle's speed takes after what pushes it (per second): what is carried on `v` runs on for v over this. */
+  private get needleResponse(): number {
+    return CONST.balanceRespSnap + (CONST.balanceRespFloat - CONST.balanceRespSnap) * TUNING.balanceInertia;
   }
 
   private balanceEntryEase(seconds: number): number {
