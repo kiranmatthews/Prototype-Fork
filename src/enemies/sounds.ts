@@ -15,6 +15,8 @@ const BANK:Record<Exclude<EnemyKind,'moa'>,Partial<Record<Cue,Sound>>>={
   floater:{idle:sound('enemyDroneHover',.19),attack:sound('enemyDroneSwoop',.40),defeat:sound('enemyMachineDown',.48,1.2)},
   sentry:{windup:sound('enemySentryCharge',.34),attack:sound('enemySentryFire',.55),recover:sound('enemySentryCool',.26),defeat:sound('enemyMachineDown',.55)},
   spinner:{attack:sound('enemySpinnerOpen',.40),recover:sound('enemySpinnerClose',.34),defeat:sound('enemyMachineDown',.55,.8)},
+  carrier:{defeat:sound('enemyMachineDown',.5,1.1)},
+  leaper:{defeat:sound('enemyOrganicDown',.5,1.15)},
 };
 
 export function enemySoundGain(distance:number,range=28):number {

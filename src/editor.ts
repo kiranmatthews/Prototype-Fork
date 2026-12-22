@@ -1563,8 +1563,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: `${ENEMY_NAMES[kind]} (${kind})`,
         thumbnail: enemyThumbnail(kind),
         make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:kind,
-          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3}[kind],
-          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45}[kind],
+          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3,carrier:4,leaper:3}[kind],
+          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45,carrier:2,leaper:0}[kind],
         }),
       })),
       {
@@ -1905,6 +1905,8 @@ const FOE_KINDS: { k: EnemyKind; label: string }[] = [
   { k: "sentry", label: "sentry — turret, fires orbs" },
   { k: "spinner", label: "spinner — hit it when blades retract" },
   { k: "moa", label: "moa — dodge the peck, spin or stomp" },
+  { k: "carrier", label: "cargo bot — break its box first, or come from behind or above" },
+  { k: "leaper", label: "marlin — leaps out of the water in time; land on its back, or spin it" },
 ];
 
 // components that grow draggable resize handles on double-click

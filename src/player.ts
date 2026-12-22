@@ -324,6 +324,8 @@ import {
 
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 import { FieldSnapshot } from './fieldSnapshot';
+import { CARRIER } from './enemies/carrier';
+import { LEAPER } from './enemies/leaper';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
@@ -20727,7 +20729,9 @@ export class Player {
       }
       const bodyContact = this.playerBox.intersectsBox(e.box);
       if (crabStomp || bodyContact || e.attackBox?.intersectsBox(this.playerBox)) {
-        const validStomp = crabStomp || (bodyContact && this.isStomping(e.box) && e.stompKill);
+        // (a marlin comes up to meet him)
+        const validStomp = crabStomp || (bodyContact && e.stompKill &&
+          (e.fish ? this.isStomping(e.box, LEAPER.beside, Math.max(0, e.vy) * CONST.fixedStep) : this.isStomping(e.box, e.bot ? CARRIER.head : 0)));
         const rescueStomp =
           validStomp &&
           (this.isBailing || this.emergencyEjectLandingPending);
@@ -22337,12 +22341,12 @@ export class Player {
   // height-only test called high side scrapes stomps; the feet must overlap
   // the lid and must have approached from its top side. Wooden crates allow
   // a small sole overlap; enemies and typed solid/hazard boxes keep zero margin.
-  private isStomping(box: THREE.Box3, lidMargin = 0): boolean {
+  private isStomping(box: THREE.Box3, lidMargin = 0, rise = 0): boolean {
     return (
       this.state === 'air' &&
       this.vVel < 0 &&
       this.pos.y > box.max.y - 0.75 &&
-      this.prevPos.y >= box.max.y - 0.05 &&
+      this.prevPos.y >= box.max.y - 0.05 - rise && // (rise: how far the lid itself has come up in this step)
       this.pos.x >= box.min.x - lidMargin &&
       this.pos.x <= box.max.x + lidMargin &&
       this.pos.z >= box.min.z - lidMargin &&
