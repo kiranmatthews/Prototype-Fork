@@ -20,23 +20,25 @@ interface Look {
   rim: string; rimmed: number;
   sand: string; sand2: string; road: string;
   clouds: number; stars: number; storm: number;
+  /** The light kept on the rider: as much of it as it takes to find him. */
+  lamp: number;
 }
 const LOOKS: Record<Chapter, Look> = {
   1: { top: '#3b2f72', mid: '#a9558c', low: '#ffb58f', disc: '#fff2c2', discX: 9.5, risen: .62, fog: '#d79390', near: 78, far: 520,
     ambient: '#d3b1d2', bounce: '#5b3548', lift: 1.2, key: '#ffe2b8', keyFrom: [-.5, .62, .6], keyed: 2.1, fill: '#ff9b78', fillFrom: [.75, .35, -.6], filled: .95, rim: '#ffab86', rimmed: .62,
-    sand: '#8d5a5e', sand2: '#5e3b55', road: '#3a3546', clouds: .75, stars: 0, storm: 0 },
+    sand: '#8d5a5e', sand2: '#5e3b55', road: '#3a3546', clouds: .75, stars: 0, storm: 0, lamp: 6 },
   2: { top: '#120f2b', mid: '#241a44', low: '#46305f', disc: '#ffffff', discX: 0, risen: 0, fog: '#2b1b3c', near: 58, far: 300,
     ambient: '#9b93d6', bounce: '#34203c', lift: 1.12, key: '#dfe0ff', keyFrom: [-.35, .8, .5], keyed: 1.55, fill: '#c56a9a', fillFrom: [.7, .3, -.6], filled: .8, rim: '#9d8cff', rimmed: .5,
-    sand: '#4a2a42', sand2: '#331f38', road: '#29243a', clouds: 0, stars: 1, storm: 0 },
+    sand: '#4a2a42', sand2: '#331f38', road: '#29243a', clouds: 0, stars: 1, storm: 0, lamp: 16 },
   3: { top: '#161831', mid: '#3a4470', low: '#c9c792', disc: '#ffffff', discX: 0, risen: 0, fog: '#667187', near: 62, far: 560,
     ambient: '#b2bfdc', bounce: '#3a3442', lift: 1.1, key: '#f4f2dc', keyFrom: [-.45, .72, .52], keyed: 1.8, fill: '#8aa6d8', fillFrom: [.7, .35, -.6], filled: .95, rim: '#d2dcf0', rimmed: .62,
-    sand: '#6d6659', sand2: '#474455', road: '#262838', clouds: 1, stars: 0, storm: 1 },
+    sand: '#6d6659', sand2: '#474455', road: '#262838', clouds: 1, stars: 0, storm: 1, lamp: 14 },
   4: { top: '#3c6cb4', mid: '#8cbcdc', low: '#ffe3ac', disc: '#fffde8', discX: 0, risen: 1, fog: '#edc9a0', near: 74, far: 540,
     ambient: '#dcebfb', bounce: '#8c6c58', lift: 1.22, key: '#fff0d0', keyFrom: [-.45, .62, .62], keyed: 2.05, fill: '#ffd49a', fillFrom: [.5, .4, -.75], filled: 1.15, rim: '#ffe4ac', rimmed: .7,
-    sand: '#b48a62', sand2: '#8d6a50', road: '#4c4752', clouds: .55, stars: 0, storm: 0 },
+    sand: '#b48a62', sand2: '#8d6a50', road: '#4c4752', clouds: .55, stars: 0, storm: 0, lamp: 4 },
 };
 const COLORS = ['top', 'mid', 'low', 'disc', 'fog', 'ambient', 'bounce', 'key', 'fill', 'rim', 'sand', 'sand2', 'road'] as const;
-const NUMBERS = ['discX', 'risen', 'near', 'far', 'lift', 'keyed', 'filled', 'rimmed', 'clouds', 'stars', 'storm'] as const;
+const NUMBERS = ['discX', 'risen', 'near', 'far', 'lift', 'keyed', 'filled', 'rimmed', 'clouds', 'stars', 'storm', 'lamp'] as const;
 type Mix = Record<typeof COLORS[number], THREE.Color> & Record<typeof NUMBERS[number], number> & { keyFrom: THREE.Vector3; fillFrom: THREE.Vector3 };
 const mix = (l: Look): Mix => { const m = { keyFrom: new THREE.Vector3(...l.keyFrom), fillFrom: new THREE.Vector3(...l.fillFrom) } as Mix; for (const c of COLORS) m[c] = new THREE.Color(l[c]); for (const n of NUMBERS) m[n] = l[n]; return m; };
 

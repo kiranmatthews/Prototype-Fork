@@ -1363,11 +1363,11 @@ const _wallHeading = new THREE.Vector3();
 
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
+/** Body heights over the feet, as drawn (m), that a boss's bars are measured against (EncounterRider.height). */
+const ENCOUNTER_HEIGHT = { stand: 2.55, board: 2.3, crouch: 1.97, crawl: 1.35, slide: 1.78, spin: 1.3, down: 1.2 } as const;
 // A board at rest on a boss's tilting stage: the pull (m/s²) along the floor that tips it off its rider's
 // planted foot, and the speed it starts rolling at (clear of the stopped-board rule).
 const PIPE_RIDER_WAKE_PULL = 3;
-/** Body heights over the feet, as drawn (m), that a boss's bars are measured against (EncounterRider.height). */
-const ENCOUNTER_HEIGHT = { stand: 2.55, board: 2.3, crouch: 1.97, crawl: 1.35, slide: 1.78, spin: 1.3, down: 1.2 } as const;
 const PIPE_RIDER_WAKE_SPEED = 0.6;
 // ...and braking, the pull he holds a slow board against (about the 20 degree slope a board is stood on,
 // PARK_STAND_NORMAL), under this speed: a slick deck's weak brake was beaten by a few degrees of lean, and
@@ -6443,6 +6443,8 @@ export class Player {
       this.kiteTowing ? this.kiteVisual?.prepare() : undefined]);
     await this.spinEffects?.prepare();
   }
+  /** Behind the loading screen of a level whose first spin must not stutter. */
+  warmSpin(on: boolean): void { this.spinEffects?.warm(on); }
 
   /** A frozen surface in the player's local metre frame for the Spin Lab. */
   captureSpinSmearSource(spinPose = true): THREE.Group {

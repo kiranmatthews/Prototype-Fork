@@ -7,10 +7,12 @@ import { makePilot } from './utu-boys/pilot.mjs';
 //
 // Part one: the slot and the stage. Part two: nobody at the controls, who must be killed by the chain and stood back up.
 // Part three: the debug stops (K and L), one a round and one for the finale. Part four: the whole fight by device input
-// alone, played exactly, without a death: so everything they throw can be met. Part five: four more riders, each of whom
-// leaves one thing out (he never jumps, never crouches, never crawls, never spins): none of them can get through the
-// round that is about it, so the fight needs all four. Part six: how long the window for each jump is, one threat at a
-// time, against a rider who stands still: nothing in the fight may ask for more than a person has.
+// alone, played exactly, without a death: so everything they throw can be met. Then twice more, from near either end of
+// the slab, each time after the fight has been cut short and restarted at odd moments: nothing may be left over from that,
+// and no place to stand may be a trap. Part five: four more riders, each of whom leaves one thing out (he never jumps,
+// never crouches, never crawls, never spins): none of them can get through the round that is about it, so the fight needs
+// all four. Part six: how long the window for each jump is, one threat at a time, against a rider who stands still:
+// nothing in the fight may ask for more than a person has.
 const ID = 'utu-boys', SLOT = 'quagmire-boss';
 const only = process.argv[2]?.split(','), part = name => !only || only.includes(name);
 const runtime = (run, seconds = 400) => withBlockworksRuntime(run, { modulePath: '/src/levels/utu-boys.ts', source: m => m.UTU_BOYS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: Math.round(seconds * 60) });
@@ -61,28 +63,49 @@ if (part('stage')) await runtime(async r => {
   console.log('stage: the slot, an idle death, four stops');
 }, 120);
 
-if (part('win')) await runtime(async r => {
-  // ---- part four ----------------------------------------------------------------------------------------------------
-  const { p, l } = r, boss = l.boss, dt = r.dt, pilot = makePilot();
+// ---- part four -----------------------------------------------------------------------------------------------------------
+const ORDER = ['rope 1', 'rope 2', 'rope 3', 'crossing 2', 'string 1', 'string 2', 'string 3', 'crossing 3', 'hog 1', 'hog 2', 'flail 1', 'bared', 'haul 1', 'haul 2', 'haul 3', 'hammer', 'aftermath'];
+/** The fight from where it is to its end, played exactly by a rider who likes to stand at `home`. */
+function win(r, home) {
+  const { p, l } = r, boss = l.boss, dt = r.dt, pilot = makePilot({ home });
   const beats = [], used = { jump: 0, crouch: 0, crawl: 0, slide: 0, spin: 0 };
-  let was = {}, health = boss.health, beat = '', end = null;
+  let was = {}, health = boss.health, beat = '';
   for (let i = 0; i < 260 / dt; i++) {
     const b = boss.diagnostics;
-    r.tick(pilot(p, b));
+    r.tick(pilot(p, b)); if (i % 300 === 0) r.trace.length = 0;
     const now = { jump: !p.grounded, crouch: p.crawling && Math.abs(p.speed) < .2, crawl: p.crawling && Math.abs(p.speed) > .5, slide: p.sliding, spin: p.spinning };
     for (const k in now) if (now[k] && !was[k]) used[k]++;
     was = now;
-    assert.ok(!gone(p), `exact play is never killed (${b.beat} at ${(i * dt).toFixed(1)} s)`);
+    assert.ok(!gone(p), `exact play is never killed (${b.beat} at ${(i * dt).toFixed(1)} s, at home at ${home})`);
     if (b.beat !== beat) beats.push(beat = b.beat);
     if (b.health !== health) { assert.ok(b.health < health && health - b.health <= 1.001, `one blow, one point (${health} -> ${b.health})`); health = b.health; }
-    if (b.canFinish) { end = i * dt; break; }
+    if (!b.canFinish) continue;
+    assert.equal(boss.defeated, true); assert.equal(health, 0);
+    assert.deepEqual(beats.filter(name => ORDER.includes(name)), ORDER, 'every part of it, in order, first time');
+    return { end: i * dt, used };
   }
-  assert.ok(end, 'the fight can be won by input alone');
-  assert.equal(boss.defeated, true); assert.equal(health, 0);
-  assert.deepEqual(beats.filter(b => /1|2|3|bared|hammer|aftermath/.test(b)), ['rope 1', 'rope 2', 'rope 3', 'crossing 2', 'string 1', 'string 2', 'string 3', 'crossing 3', 'hog 1', 'hog 2', 'flail 1', 'bared', 'haul 1', 'haul 2', 'haul 3', 'hammer', 'aftermath'], 'every part of it, in order, first time');
+  assert.fail(`the fight can be won by input alone (stuck at ${beat}, ${health} left, at home at ${home})`);
+}
+if (part('win')) await runtime(async r => {
+  const { end, used } = win(r, 0);
   assert.ok(used.jump > 45 && used.slide > 18 && used.crouch > 8 && used.crawl > 10 && used.spin > 14, `all of his moves, and many times: ${JSON.stringify(used)}`);
   console.log(`win: ${end.toFixed(0)} s without a death; ${Object.entries(used).map(([k, v]) => `${v} ${k}`).join(', ')}`);
 }, 280);
+if (part('homes')) for (const home of [-6, 6]) await runtime(async r => {
+  // (cut short in the middle of a dozen beats, back and forth between the rounds)
+  const { p, l } = r, pilot = makePilot({ home, seed: 7 });
+  let cuts = 0;
+  for (const [dir, seconds] of [[1, 3.1], [1, 9.7], [-1, 14.3], [1, 11.9], [1, 2.2], [1, 6.4], [-1, 19.6], [-1, 23.8], [-1, 5.3], [1, 27.1], [1, 1.3], [-1, 7.7]]) {
+    p.warpCheckpoint(l, dir); cuts++;
+    for (let i = 0; i < seconds * 60; i++) r.tick(pilot(p, l.boss.diagnostics));
+    r.trace.length = 0;
+  }
+  for (let i = 0; i < 4; i++) p.warpCheckpoint(l, 1);
+  for (let i = 0; i < 3; i++) p.warpCheckpoint(l, -1);
+  assert.equal(l.boss.diagnostics.health, 10);
+  const { end } = win(r, home);
+  console.log(`homes: standing at ${home}, after ${cuts} cuts: ${end.toFixed(0)} s without a death`);
+}, 480);
 
 // ---- part five -----------------------------------------------------------------------------------------------------------
 // (who, where he starts, and the health of theirs he cannot get past)
@@ -104,6 +127,16 @@ if (part('verbs')) for (const [without, stop, wall] of [['spin', 1, 10], ['jump'
 if (part('fair')) await runtime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
   const forever = function* () { for (;;) yield; };
+  /** How many of from..to are fine, if those that are lie side by side: every fourth, and then the two edges. */
+  const span = (from, to, fine) => {
+    const seen = new Map(), ok = at => { if (at < from || at > to) return false; if (!seen.has(at)) seen.set(at, fine(at)); return seen.get(at); };
+    let first = null, last = null;
+    for (let at = from; at <= to; at += 4) if (ok(at)) { first ??= at; last = at; }
+    if (first === null) return 0;
+    while (ok(first - 1)) first--;
+    while (ok(last + 1)) last++;
+    return last - first + 1;
+  };
   const tap = [[-3, 0]], twice = [[-3, 0], [12, 15]];
   /** One threat and nothing else, against a rider who stands still in the middle; `press` says when he holds Jump, from
    * the frame he leaves the floor. How many frames there are to leave it in. */
@@ -123,16 +156,14 @@ if (part('fair')) await runtime(async r => {
     };
     const due = go(999); // (nobody jumps: when it gets him)
     assert.ok(due < 255, 'left alone, it kills him');
-    let frames = 0;
-    for (let at = due - 48; at <= due + 6; at++) if (go(at) === null) frames++;
-    return frames * dt * 1000;
+    return span(due - 48, due + 6, at => go(at) === null) * dt * 1000;
   };
   const wave = o => function* () { yield* boss.send({ at: 0, end: 'r', kind: 'hump', ...o }); };
   /** The same for one time round of the skipping rope, all those before it jumped exactly: how long before it is under him
    * he may leave the floor. */
   const ropeWindow = (k, press, passes = 1) => {
-    let frames = 0;
-    for (let early = 2; early <= 42; early++) {
+    return dt * 1000 * span(2, 42, early => {
+      r.trace.length = 0;
       boss.debugRound(2); p.respawn(l, true, false, { position: p.pos.clone().set(0, .6, 0) }); boss.debugRound(2);
       boss.tasks = []; boss.script = (function* () { boss.chain.level = 3; boss.chain.slack = 0; yield* boss.wait(.4); yield* boss.skipping(0); yield* forever(); })();
       const pilot = makePilot();
@@ -144,9 +175,8 @@ if (part('fair')) await runtime(async r => {
         const mine = b.rope.passes >= k;
         r.tick(mine ? { jumpHeld: left !== null && press.some(([a, z]) => i - left >= a + 3 && i - left < z + 3) } : pilot(p, b));
       }
-      if (fine) frames++;
-    }
-    return frames * dt * 1000;
+      return fine;
+    });
   };
   for (const [what, round, threat, press, least] of [
     ['a wave, slow', 1, wave({ speed: 9.5 }), tap, 250], ['a wave, fast', 1, wave({ speed: 12.5 }), tap, 260],
@@ -158,8 +188,8 @@ if (part('fair')) await runtime(async r => {
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
   for (const [what, k, press, passes, least] of [
-    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 14, tap, 1, 200],
-    ['the rope twice round, jumped twice', 9, twice, 2, 200], ['the rope twice round, in one long jump', 9, [[-3, 22]], 2, 60],
+    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 15, tap, 1, 200],
+    ['the rope twice round, jumped twice', 9, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 16, [[-3, 0], [16, 19]], 2, 250],
   ]) {
     const ms = ropeWindow(k, press, passes);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);
@@ -167,5 +197,5 @@ if (part('fair')) await runtime(async r => {
   }
 }, 20000);
 
-console.log('PASS The Utu Boys: the slot and the slab, an idle death, four stops, an exact win by input alone, four riders who each leave a move out and get nowhere, and a fair window for every jump');
+console.log('PASS The Utu Boys: the slot and the slab, an idle death, four stops, an exact win by input alone, two more from either end of the slab after a dozen false starts, four riders who each leave a move out and get nowhere, and a fair window for every jump');
 process.exit(0);

@@ -9,9 +9,9 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .34, tall: .53, rope: .315, twice: .27, flail: .325, fire: .34, cold: .19, tyre: .36 };
-/** From one press to the second, in the air (s). */
-const AGAIN = .2;
+const BEST = { hump: .34, tall: .53, rope: .315, twice: .33, flail: .325, fire: .34, cold: .19, tyre: .36 };
+/** From one press to the second, in the air (s): over a wave, and over a rope that comes round twice. */
+const AGAIN = { wave: .2, rope: .27 };
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
@@ -45,6 +45,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     /** What he has had time to take in. */
     const old = seen[0];
     const s = { moveX: 0, moveY: 0 }, x = p.pos.x, grounded = p.grounded && p.state === 'ride';
+    if (grounded) m.doubled = false;
     let crouch = false, go = 0, slideTo = null;
 
     // Waves: seen coming, so met in time or a little out of it.
@@ -53,7 +54,9 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
       if (w.kind === 'hump') {
         // (a tall one, or two one behind the other: a second jump in the air)
         const t = ahead / w.speed + off, tall = w.height > 2, pair = b.waves.some(v => v.kind === 'hump' && v.dir === w.dir && (w.x - v.x) * w.dir > .5 && (w.x - v.x) * w.dir < 4.6);
-        if (t > -.1 && t < (tall ? BEST.tall : BEST.hump) && ahead > 0 && grounded && m.jump <= 0) { m.jump = 4; if (tall || pair) m.again = 4 + Math.round(AGAIN * 60); }
+        if (t > -.1 && t < (tall ? BEST.tall : BEST.hump) && ahead > 0 && grounded && m.jump <= 0) { m.jump = 4; m.over = w.id; if (tall || pair) m.again = 4 + Math.round(AGAIN.wave * 60); }
+        // (one he only sees when he is already in the air: he jumps again)
+        if (!grounded && m.jump <= 0 && m.again <= 0 && !m.doubled && m.over !== w.id && w.age > react && t > .02 && t < .3 && ahead > 0) { m.again = 4; m.doubled = true; }
       } else if (w.kind === 'dip') {
         const t = (ahead - .4 - w.width * .42) / w.speed + off;
         if (t < .28 && ahead > -w.width * .62 - .6) crouch = true;
@@ -65,9 +68,11 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
 
     if (b.fires.length && !m.burning) m.blazes = (m.blazes ?? 0) + 1;
     m.burning = b.fires.length > 0;
+    const vx = (x - (m.x ?? x)) * 60; m.x = x;
     for (const f of b.fires) {
-      const ahead = (x - f.x) * f.dir, t = ahead / f.speed + slip(`fire${m.blazes}.${m.slams ?? 0}.${f.dir}`);
-      if (t > -.1 && t < BEST.fire && ahead > 0 && ahead < f.left && grounded && m.jump <= 0) m.jump = 4;
+      const ahead = (x - f.x) * f.dir, t = ahead / f.speed + f.wait + slip(`fire${m.blazes}.${m.slams ?? 0}.${f.dir}`);
+      // (with the flail at its heels it is a jump for the fire, and another in the air for that)
+      if (t > -.1 && t < BEST.fire && ahead > 0 && ahead < f.left && grounded && m.jump <= 0) { m.jump = 4; if (f.dir > 0 && b.ball.heat > .5 && /stuck|mow/.test(b.ball.state)) m.again = 4 + Math.round(AGAIN.wave * 60); }
     }
 
     // The string: read a moment late, but by the way it is going, not only by where it is.
@@ -80,7 +85,8 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
         const tipping = Math.abs(turning) > .004 && !(turning * o.tilt > 0 && Math.abs(o.tilt) > LEAN - .02);
         const high = tipping ? Math.sign(turning) : Math.sign(o.tilt), to = high * 3.6;
         crouch = y < 2.8;
-        if (Math.abs(to - x) > 3 && high * (to - x) > 0) slideTo = to; else if (y < 2.75) go = high;
+        if (Math.abs(to - x) > 3 && high * (to - x) > 0) slideTo = to;
+        if (y < 2.75) go = high; // (and on his hands and knees until he can)
       } else if (y < 1.75 || falling && o.level < 2.31) { crouch = true; if (Math.abs(x) > 8) m.dir = -Math.sign(x); go = can.crawl ? m.dir : 0; }
       else if (y < 2.95 && !(rising && o.level > 2.7) || falling) crouch = true;
     }
@@ -105,7 +111,7 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
       // top falls as things do, and that he can judge.)
       const o = late && old.rope.rate > 0 && !b.rope.held ? old.rope : b.rope, turn = Math.PI * 2, phi = o === b.rope ? o.phi : (o.phi + o.rate * react) % turn;
       const left = (o === b.rope ? o.due : (turn - phi) / o.rate) + slip(`rope${b.rope.passes}.${b.health}.${b.beat}.${m.ropes ?? 0}`);
-      if (left < (b.rope.twice ? BEST.twice : BEST.rope) && phi > 3 && grounded && m.jump <= 0) { m.jump = 3; if (b.rope.twice) m.again = 3 + Math.round(AGAIN * 60); }
+      if (left < (b.rope.twice ? BEST.twice : BEST.rope) && phi > 3 && grounded && m.jump <= 0) { m.jump = 3; if (b.rope.twice) m.again = 3 + Math.round(AGAIN.rope * 60); }
     } else if (m.roped) m.ropes = (m.ropes ?? 0) + 1;
     m.roped = b.rope.rate > 0;
 
@@ -130,11 +136,15 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
         else if (ahead > 0 && ahead / v + off < BEST.flail && grounded && m.jump <= 0) m.jump = 4;
       }
       if (k.state === 'aim') {
-        // Keep it moving; and out from under it when it stops following.
-        if (++m.aim === 1) { m.flee = x > 0 ? -1 : 1; m.slams = (m.slams ?? 0) + 1; }
-        if (react > 0 && m.aim > late && m.aim < 30) go = m.flee;
-        if (k.locks < .012 - slip(`aim${m.legs}.${m.slams}`)) slideTo = x + m.flee * 6;
+        // Draw it his way for as long as it follows, and then slide the other way, out from under it: he hauls it home
+        // along the slab, and that is no place to be.
+        if (++m.aim === 1) m.slams = (m.slams ?? 0) + 1;
+        if (m.aim > late && k.locks > .06 && x < 2) go = 1;
+        if (k.locks < .012 - slip(`aim${m.legs}.${m.slams}`)) slideTo = x + (x > -6.4 ? -6 : 6);
       } else m.aim = 0;
+      // (behind it, back to where there is room)
+      m.hauled = k.state === 'mow' && (m.hauled || m.kind === 'stuck'); m.kind = k.state;
+      if (m.hauled && k.x > x + 1.5 && x < 2 && !b.fires.some(f => f.dir > 0 && f.x > x - .5)) go = 1;
       if (k.state === 'stuck' && old.ball.cold > .4) { const d = k.x - x; if (Math.abs(d) > 1.8) go = Math.sign(d); if (Math.abs(d) < 2.2 && m.spinWait <= 0) spin(26); }
     }
     // His head: a run to it, a crouch, and a jump out of the crouch.
@@ -156,6 +166,8 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
     // The string gone cold: on to it.
     if (old.bow === 'armed' && b.bow === 'armed' && grounded && m.jump <= 0 && c.level < 1.95 && c.cold > .7) m.jump = 26;
 
+    // (a jump out of a slide goes on the way it was going, and so does the fire: back over it)
+    if (!grounded && !p.sliding) for (const f of b.fires) if (vx * f.dir > 3 && Math.abs(x - f.x) < 5) s.moveX = -f.dir;
     if (m.again > 0 && --m.again < 4 && m.again > 0 && can.jump) s.jumpHeld = m.again > 1;
     if (m.jump > 0) { m.jump--; m.slide = 0; if (can.jump) s.jumpHeld = m.jump > 1; }
     if (m.spin > 0) { m.spin--; if (can.spin) s.spinHeld = true; }
