@@ -92,6 +92,8 @@ export interface EncounterShot { fov: number; response: number; anchor?: THREE.V
 export interface BossEncounter {
   /** Who the health bar is made out to: the High Chief, if it does not say. */
   readonly plate?: BossPlate;
+  /** The fight is a chase: the lens goes on with him through every hop, and only stops for a bail or a death. */
+  readonly chase?: boolean;
   readonly maxHealth: number;
   readonly health: number;
   /** 1-based round, for the HUD. */

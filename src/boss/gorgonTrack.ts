@@ -22,7 +22,7 @@ export const DECK_HALF = 5.4;
 export const TILE = 8;
 const BEHIND = 5, AHEAD = 24, SLOTS = BEHIND + AHEAD;
 const PIER_EVERY = 3;
-/** The pace a slow grind on the line is drawn up to: what the board rolls at on its own. */
+/** The pace of a grind on the line: a slow one is drawn up to it, and a fast one settles back. */
 const PACE = 13;
 const GONE_Y = -900;
 

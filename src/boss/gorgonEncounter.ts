@@ -62,6 +62,7 @@ const GOLD = 0xffd36a, GREEN = 0x4fe08f;
 
 export class GorgonEncounter implements BossEncounter, Show {
   readonly plate = GORGON_PLATE;
+  readonly chase = true;
   readonly maxHealth = MAX_HEALTH;
   health = MAX_HEALTH;
   defeated = false;

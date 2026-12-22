@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Rail } from '../rails';
-import { clamp, disposeTree, follow, glowTexture, Kit, lerp, smooth, Dice } from './gorgonKit';
+import { clamp, follow, glowTexture, Kit, lerp, smooth, Dice } from './gorgonKit';
 import { LookingGlass } from './gorgonGlass';
-import { LANE_GAP, laneX } from './gorgonLanes';
+import { LANE_GAP } from './gorgonLanes';
 import type { GorgonRig } from './gorgonRig';
 import { livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
 
@@ -12,7 +12,7 @@ import { livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
 
 /** How many times life size she comes up. */
 export const GIANT = 2.75;
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 /** A cubic through four points (x, y, and metres forward), `out` at t. */
 function bezier(p: readonly (readonly [number, number, number])[], t: number, out: THREE.Vector3): THREE.Vector3 {
@@ -280,5 +280,3 @@ export function riderFigure(): THREE.BufferGeometry {
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; kit.tube(.01, .2, .62, 5, hair, { x: -.14 + Math.cos(a) * .32, y: 3.86, z: -.2 + Math.sin(a) * .3, rx: Math.sin(a) * .7, rz: -Math.cos(a) * .7 }); }
   return kit.build();
 }
-
-export { disposeTree, laneX, _c as spareC, _d as spareD, _q as spareQ };

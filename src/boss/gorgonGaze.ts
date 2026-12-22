@@ -64,7 +64,7 @@ export function litByGaze<T extends THREE.Material>(material: T, light: GazeLigh
   return material;
 }
 
-export type CoverState = 'off' | 'roll' | 'crack' | 'topple';
+export type CoverState = 'off' | 'roll' | 'crack';
 /** Who it was: a hero with a shield, an admirer with his flowers, a tourist, and a rider like this one. */
 export type Figure = 0 | 1 | 2 | 3;
 const TALL: readonly number[] = [4.5, 4.7, 4.1, 3.9];
@@ -86,7 +86,7 @@ export class Cover {
   private readonly figures: THREE.Mesh[] = [];
   private readonly car: THREE.Mesh;
   private readonly wheels: THREE.Mesh[] = [];
-  private turn = 0; private fallV = 0; private tilt = 0; private tiltWas = 0; private side = 1;
+  private turn = 0;
 
   constructor(parent: THREE.Object3D, index: number, stone: THREE.Material, paint: THREE.Material, parts: CoverParts) {
     this.group.name = `Stone rider ${index}`; this.group.visible = false; parent.add(this.group);
@@ -95,32 +95,26 @@ export class Cover {
     for (const geometry of parts.figures) { const mesh = new THREE.Mesh(geometry, stone); mesh.castShadow = true; mesh.visible = false; mesh.position.y = .74; this.figures.push(mesh); this.group.add(mesh); }
   }
 
-  get shades(): boolean { return this.state === 'roll' || this.state === 'crack'; }
+  get shades(): boolean { return this.state !== 'off'; }
 
   send(lane: number, figure: Figure, riderS: number): void {
-    this.lane = lane; this.tall = TALL[figure]; this.state = 'roll'; this.t = 0; this.gap = -15; this.s = riderS - 15; this.tilt = this.tiltWas = 0; this.fallV = 0;
-    this.figures.forEach((mesh, i) => { mesh.visible = i === figure; }); this.group.visible = true; this.group.rotation.set(0, 0, 0);
-    this.side = lane === 0 ? -1 : 1;
+    this.lane = lane; this.tall = TALL[figure]; this.state = 'roll'; this.t = 0; this.gap = -15; this.s = riderS - 15;
+    this.figures.forEach((mesh, i) => { mesh.visible = i === figure; }); this.group.visible = true;
   }
   crack(): void { if (this.state === 'roll') { this.state = 'crack'; this.t = 0; } }
   hide(): void { this.state = 'off'; this.group.visible = false; }
 
   step(dt: number, origin: number, riderS: number, dust: Motes): void {
     if (this.state === 'off') return;
-    this.t += dt; this.was.copy(this.at); this.tiltWas = this.tilt;
-    const from = this.s;
-    if (this.state === 'roll' || this.state === 'crack') {
-      // It comes by him fast, and brakes to keep just ahead; then he gains on it a little.
-      const k = this.state === 'roll' ? easeOut(this.t / PASS) : 1;
-      this.gap = this.state === 'roll' ? lerp(-15, HOLD, k) - Math.max(0, this.t - PASS) * .55 : this.gap - dt * .4;
-      this.gap = Math.max(this.gap, 5.2); if (this.state === 'roll' && this.t < PASS) this.gap = lerp(-15, HOLD, k);
-      this.s = riderS + this.gap;
-      this.at.set(origin + laneX(this.lane) + (this.state === 'crack' ? Math.sin(this.t * 90) * .05 : 0), 0, -this.s);
-      if (this.state === 'crack' && this.t > .2) this.shatter(dust);
-    }
-    if (this.t < .03 && this.state === 'roll') this.was.copy(this.at);
+    this.t += dt; this.was.copy(this.at);
+    const from = this.s, cracks = this.state === 'crack';
+    // It comes by him fast, and brakes to keep just ahead; then he gains on it a little.
+    this.gap = cracks ? Math.max(5.2, this.gap - dt * .4) : this.t < PASS ? lerp(-15, HOLD, easeOut(this.t / PASS)) : Math.max(5.2, HOLD - (this.t - PASS) * .55);
+    this.s = riderS + this.gap;
+    this.at.set(origin + laneX(this.lane) + (cracks ? Math.sin(this.t * 90) * .05 : 0), 0, -this.s);
+    if (this.t < .03 && !cracks) this.was.copy(this.at);
     this.turn -= (this.s - from) / .3;
-    void this.fallV; void this.side;
+    if (cracks && this.t > .2) this.shatter(dust);
   }
 
   private shatter(dust: Motes): void {
@@ -134,7 +128,6 @@ export class Cover {
   present(alpha: number): void {
     if (this.state === 'off') return;
     this.group.position.lerpVectors(this.was, this.at, alpha);
-    this.group.rotation.z = lerp(this.tiltWas, this.tilt, alpha);
     for (const wheel of this.wheels) wheel.rotation.x = this.turn;
   }
 }
@@ -145,12 +138,12 @@ interface CoverParts { car: THREE.BufferGeometry; wheel: THREE.BufferGeometry; f
 export class StoneRider {
   readonly mesh: THREE.Mesh;
   private readonly at = new THREE.Vector3(); private readonly was = new THREE.Vector3();
-  private t = -1; private v = 0; private vy = 0; private roll = 0; private rollWas = 0; private side = 1; private pitch = 0;
+  private t = -1; private v = 0; private vy = 0; private roll = 0; private rollWas = 0; private side = 1;
   constructor(parent: THREE.Object3D, geometry: THREE.BufferGeometry, stone: THREE.Material) {
     this.mesh = new THREE.Mesh(geometry, stone); this.mesh.name = 'The rider, in stone'; this.mesh.visible = false; this.mesh.castShadow = true; this.mesh.scale.setScalar(.56); parent.add(this.mesh);
   }
   get busy(): boolean { return this.t >= 0; }
-  begin(at: THREE.Vector3, speed: number, side: number): void { this.at.copy(at); this.was.copy(at); this.t = 0; this.v = speed; this.vy = 0; this.roll = this.rollWas = this.pitch = 0; this.side = side || 1; this.mesh.visible = true; }
+  begin(at: THREE.Vector3, speed: number, side: number): void { this.at.copy(at); this.was.copy(at); this.t = 0; this.v = speed; this.vy = 0; this.roll = this.rollWas = 0; this.side = side || 1; this.mesh.visible = true; }
   clear(): void { this.t = -1; this.mesh.visible = false; }
   step(dt: number, floor: (s: number) => boolean): void {
     if (this.t < 0) return;
@@ -168,7 +161,7 @@ export class StoneRider {
   }
   present(alpha: number): void {
     if (this.t < 0) return;
-    this.mesh.position.lerpVectors(this.was, this.at, alpha); this.mesh.rotation.set(this.pitch, 0, -lerp(this.rollWas, this.roll, alpha));
+    this.mesh.position.lerpVectors(this.was, this.at, alpha); this.mesh.rotation.set(0, 0, -lerp(this.rollWas, this.roll, alpha));
   }
 }
 

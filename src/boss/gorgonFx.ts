@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, Dice, disposeTree } from './gorgonKit';
+import { clamp, Dice } from './gorgonKit';
 import { LANE_GAP, laneX } from './gorgonLanes';
 
 // What the fight throws in the air and paints on the line: pooled sparks and scraps, the mark a blow
@@ -158,5 +158,3 @@ export class HitRing {
   }
   clear(): void { this.age = 1; }
 }
-
-export { disposeTree };

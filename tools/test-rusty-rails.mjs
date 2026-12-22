@@ -141,6 +141,7 @@ class Pilot {
 await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
   const registry = await r.server.ssrLoadModule('/src/level.ts'), campaign = await r.server.ssrLoadModule('/src/campaign.ts');
+  const { CameraFallHold } = await r.server.ssrLoadModule('/src/cameraRig.ts'), lens = new CameraFallHold();
 
   // The slot keeps its durable progress key; the level in it has an id of its own.
   assert.ok(registry.normalizeCustomLevelData(r.source), 'the source must survive the import rules');
@@ -166,6 +167,9 @@ await withBlockworksRuntime(async r => {
     assert.ok(p.pos.toArray().every(Number.isFinite) && Number.isFinite(d.wagon.s), 'the rider and her train are somewhere');
     // (he is up with her only when her own hair has taken him there, and thrown him)
     assert.ok(d.wagon.gap > (d.mount || d.ride || p.state === 'air' ? -1.5 : 3) || d.finale || p.state === 'dead', `he never runs her down (${d.wagon.gap} m in ${d.beat})`);
+    // (the lens goes on with him through every hop from rail to rail: a bail or a death stops it, and nothing else)
+    const stalled = lens.shouldHold(p, l.killY, () => p.cameraLandingAhead(l), () => p.cameraCanRecoverFall(l));
+    assert.ok(!stalled || p.isBailing || p.state === 'dead', `the lens stopped on a hop (${d.beat}, height ${round(p.pos.y)})`);
     if (d.health < last.health) {
       assert.equal(d.health, last.health - 1, 'one point at a time');
       // (her last is the look: he has just flown past her off the end of her own tail)

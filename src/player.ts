@@ -3743,6 +3743,8 @@ export class Player {
   cameraCanRecoverFall(level: Level): boolean {
     if (this.state !== 'air' || this.grounded) return false;
     if (this.canPlayPitFall) return true;
+    // In a chase the rails rise and sink under him: one left from below the last is a hop, never a fall.
+    if (level.boss?.chase && !this.isBailing) return true;
     // A board catch below the takeoff point can interrupt a held pit shot.
     if (this.boardLedge) return true;
     // The drawn feet can be below the spring even though the collision body
