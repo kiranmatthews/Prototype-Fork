@@ -319,7 +319,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (!on) { for (const lock of this.locks) if (lock.mode === 'stuck' || lock.mode === 'stone') this.alongside(lock.near1(rider.position), rider, 1.7, .62); return; }
     this.climbLeft = on.leftFrom(rider.rail!, rider.railDistance);
     for (const whip of on.whips) if (whip.live && Math.abs(whip.s - this.riderS) < .62) {
-      whip.live = false; voice.boing(); this.shake = Math.max(this.shake, .35);
+      whip.live = false; if (rider.guarded) { voice.squeal(.6); continue; }
+      voice.boing(); this.shake = Math.max(this.shake, .35);
       rider.tumble(-4); this.mount = null; return;
     }
     if (this.climbLeft < 1.7) this.tearOut(on, rider);
@@ -371,7 +372,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (on.state === 'dying') { if (!on.rail.grindable) rider.throwOff(1.5, rider.speed); return; }
     for (const whip of on.whips) if (whip.live && Math.abs(whip.s - this.riderS) < .62) {
       // (a hump that meets him as his trucks come down goes by under them)
-      whip.live = false; if (this.rideT < .22) { voice.squeal(.6); continue; }
+      whip.live = false; if (this.rideT < .22 || rider.guarded) { voice.squeal(.6); continue; }
       voice.boing(); this.shake = Math.max(this.shake, .4); rider.tumble(-4); this.ride = null; return;
     }
     for (const roll of this.props.rolls) if (roll.live && Math.abs(roll.s - this.riderS) < .8 && !rider.guarded) {
@@ -801,10 +802,10 @@ export class GorgonEncounter implements BossEncounter, Show {
   private thrown = 0;
   /** Off the table and at him: it comes down on whatever he was riding when she drew back her arm. */
   private *hurl(): Script {
-    const x = this.riderX, tress = this.ride ?? this.tresses.nearest(this.riderX, this.riderS), kind = this.thrown++ % PROPS;
+    const x = this.riderX, tress = this.ride ?? this.tresses.nearest(this.riderX, this.riderS), kind = this.thrown++ % PROPS, slot = this.thrown % 4;
     this.beat = 'hurl'; this.armUp = x > 1 ? 'l' : x < -1 ? 'r' : this.thrown % 2 ? 'r' : 'l'; this.setMood('hurl'); this.moodT = 0;
     const span = 1.15, draw = .4, all = span + draw, at = (): number => tress ? tress.xAt(this.riderS) : x;
-    let t = 0; const warn = (): void => { t += 1 / 60; tress?.threaten(t / all); this.marks.setAt(this.thrown % 4, at(), Math.max(.1, tress ? tress.over(this.riderS + 6, _w).y - .12 : .3), this.riderS - 2.5, this.riderS + 24, t / all); };
+    let t = 0; const warn = (): void => { t += 1 / 60; tress?.threaten(t / all); this.marks.setAt(slot, at(), Math.max(.1, tress ? tress.over(this.riderS + 6, _w).y - .12 : .3), this.riderS - 2.5, this.riderS + 24, t / all); };
     while (t < draw) { warn(); yield; }
     voice.hurl();
     _v.copy(this.rig.hands[this.armUp].value).add(this.rig.at);

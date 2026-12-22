@@ -240,9 +240,11 @@ export class GorgonTrack {
   }
 
   /** Her wagon has been over this tile, and leaves it so. */
-  private leave(tile: number, next: TileState, quiet = false): void {
+  private leave(tile: number, plan: TileState, quiet = false): void {
     if (!this.holds(tile)) return;
     const slot = this.slot(tile), was = this.state[slot], s0 = tile * TILE, s1 = s0 + TILE;
+    // (a rail already broken there stays broken)
+    const next: TileState = was.rails.every(Boolean) ? plan : { ...plan, rails: [plan.rails[0] && was.rails[0], plan.rails[1] && was.rails[1], plan.rails[2] && was.rails[2]] };
     this.state[slot] = next;
     this.dirty = this.barsDirty = true;
     if (was.deck && !next.deck) {

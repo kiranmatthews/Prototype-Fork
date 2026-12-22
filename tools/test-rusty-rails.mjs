@@ -170,6 +170,9 @@ await withBlockworksRuntime(async r => {
     // (the lens goes on with him through every hop from rail to rail: a bail or a death stops it, and nothing else)
     const stalled = lens.shouldHold(p, l.killY, () => p.cameraLandingAhead(l), () => p.cameraCanRecoverFall(l));
     assert.ok(!stalled || p.isBailing || p.state === 'dead', `the lens stopped on a hop (${d.beat}, height ${round(p.pos.y)})`);
+    // (what is drawn of the line ahead is what there is to ride: a rail she has broken never comes back as a picture)
+    const { track } = boss;
+    track.tileOf.forEach((tile, slot) => { const s = (tile + .5) * 8; if (s > -p.pos.z && p.state !== 'dead') track.state[slot].rails.forEach((drawn, lane) => assert.ok(!drawn || track.railAt(lane, s), `a rail that is not there is drawn in lane ${lane}, ${round(s + p.pos.z)} m ahead (${d.beat})`)); });
     if (d.health < last.health) {
       assert.equal(d.health, last.health - 1, 'one point at a time');
       // (her last is the look: he has just flown past her off the end of her own tail)

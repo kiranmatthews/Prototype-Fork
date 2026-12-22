@@ -215,7 +215,9 @@ export class Finale {
   private *pincer(tell: number): Script {
     // (which leaves the one next to him, and that has to be a whole one)
     const pick = (): number => { const here = this.show.laneNow; if (here !== 1) return this.sound(1, tell) ? 2 - here : -1; const left = this.sound(0, tell), right = this.sound(2, tell); return left && right ? (this.show.dice.next() < .5 ? 0 : 2) : left ? 2 : right ? 0 : -1; };
-    yield* this.until(() => this.show.riderHeld && pick() >= 0, 4); yield* this.glower(tell, Math.max(0, pick()));
+    yield* this.until(() => this.show.riderHeld && pick() >= 0, 4);
+    // (no such lane, no such trick: the one he is in, then)
+    yield* this.glower(tell, pick());
   }
 
   /** Her tail goes up over her shoulder in the glass, and comes down over his: the lane ahead of him is gone. */
@@ -268,7 +270,8 @@ export class Finale {
     for (let t = 0; t < .52; t += 1 / 60) { this.warnEnds(a, .6); yield; }
     voice.thud(1); show.shake = Math.max(show.shake, .7); puffs.burst('dustRing', show.origin, .4, -near, { strength: 1.2, ambient: true });
     let sent = 0, hump = 0;
-    for (let t = 0; !this.launched && t < 14; t += 1 / 60) {
+    // (it lies there till he has been up it: off its end, or across by it. Nobody wins this by waiting)
+    while (!this.launched && show.riderS < b) {
       if (!this.onTail && show.riderS < a) this.warnEnds(a, 1);
       const q = (show.riderS - tail.s0) / BRIDGE;
       if (this.onTail) {
@@ -408,7 +411,7 @@ export class Finale {
       this.blow = null; if (blow.kills) { rider.kill('contact', _a.set(show.origin + blow.x, .8, -blow.s1)); return; } voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return;
     }
     if (this.onTail) {
-      for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6) { voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return; } }
+      for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return; } }
       if (tail.rail.totalLength - rider.railDistance < 1.1) { this.launched = true; this.rideAt = 0; rider.throwOff(13.5, 15.5); voice.boing(); voice.swoop(1); show.shake = Math.max(show.shake, .4); show.sparks.burst(rider.position.x, rider.position.y, rider.position.z, { count: 26, speed: 9, size: .18, up: 6, color: 0xfff6c8, to: 0xffa53a, life: .8, along: 9 }); }
     } else if (tail.rail.grindable && !rider.guarded && rail && lane >= 0) {
       // It lies along the middle lane: a grind that runs into it runs up on to it.
