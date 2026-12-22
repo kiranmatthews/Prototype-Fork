@@ -107,9 +107,12 @@ class RailLine {
     }
   }
 
-  /** Let go of the stretches wholly behind `s`. */
-  drop(s: number): void {
+  /** Nothing of the line is left behind `s`. (The stretch he is riding is cut to there when he is off it: his place on it is
+   * measured from its near end.) */
+  drop(s: number, ridden: Rail | null): void {
     while (this.spans.length && this.spans[0].s1 < s) this.retire(this.spans.shift()!);
+    const first = this.spans[0];
+    if (first && first.s0 < s && first.rail !== ridden) { first.s0 = s; this.place(first); }
   }
 
   at(s: number): Span | null { return this.spans.find(span => s >= span.s0 && s <= span.s1) ?? null; }
@@ -153,6 +156,8 @@ export class GorgonTrack {
   private readonly dice = new Dice(0x1b873593);
   private dirty = true;
   private barsDirty = true;
+  /** The rail he is on, if he is on one. */
+  ridden: Rail | null = null;
   /** What the wagon leaves of each tile; the encounter sets it round by round. */
   plan: (tile: number) => TileState = () => WHOLE;
   /** Told of a tile broken as her wagon passes. */
@@ -287,9 +292,7 @@ export class GorgonTrack {
     this.lay(Math.floor(rider / TILE) - BEHIND + SLOTS);
     const end = Math.floor(wagon / TILE) - 1;
     while (this.passed < end) { const tile = ++this.passed; this.leave(tile, this.plan(tile)); }
-    const behind = rider - (BEHIND - 1) * TILE;
-    for (const line of this.lanes) line.drop(behind);
-    for (const line of this.edges) line.drop(behind);
+    for (const line of [...this.lanes, ...this.edges]) line.drop(this.tail, this.ridden);
     this.stepDebris(dt);
   }
 
@@ -448,7 +451,7 @@ export class GorgonTrack {
     for (const mesh of [this.bars, this.beams]) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
   }
 
-  dispose(): void { this.root.removeFromParent(); disposeTree(this.root); for (const floor of this.floors) floor.removeFromParent(); }
+  dispose(): void { this.root.removeFromParent(); disposeTree(this.root); for (const mesh of [...this.floors, ...this.walls]) mesh.removeFromParent(); }
 
   get diagnostics() {
     return { tiles: [this.nextTile - SLOTS, this.nextTile], passed: this.passed,

@@ -234,7 +234,53 @@ await withBlockworksRuntime(async r => {
   const at = stop => { p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); for (let i = 0; i < stop; i++) p.warpCheckpoint(l, 1); settle(); assert.equal(d.stop, stop); };
   const scenes = { // (each may leave a number or two in the report)
     /** [pipe] The deck's sides hold him, whatever he does at them. */
-    sides() {},
+    sides() {
+      const { track } = boss, out = () => Math.abs(p.pos.x - boss.origin), alone = () => { boss.script = boss.idle(); };
+      const ready = (stop, foot) => { // (on whole track, on the move, and nobody after him: only the stone acts on him)
+        at(stop); alone(); for (let i = 0; i < 90 && !foot && !p.freeSkate; i++) step({ moveY: 1, jumpHeld: true });
+        for (let i = 0; i < 40 || !p.grounded; i++) step({ moveY: 1 });
+      };
+      const lines = {
+        'hard over': () => ({}), 'leaning on it': () => ({ moveX: .4 }), 'straight at it': () => ({ moveY: 0 }), 'hopping at it': i => ({ jumpHeld: i % 40 < 22 }),
+        'knocked down on it': i => { if (i === 50) { p.invulnTimer = 0; boss.orders.push(rider => rider.tumble(-4)); } return {}; },
+      };
+      let slowest = 0, pace = 99, side = -1;
+      for (const foot of [false, true]) for (const [name, line] of Object.entries(lines)) {
+        side = -side; const what = `${name}, ${foot ? 'on foot' : 'on the board'}, ${side < 0 ? 'left' : 'right'}`; let high = 0, n = 0; ready(0, foot);
+        for (let i = 0; i < 150; i++) {
+          const { moveX = 1, moveY = 1, ...rest } = line(i); step({ moveX: side * moveX, moveY, ...rest }); high = Math.max(high, out());
+          assert.ok(p.state !== 'dead' && p.pos.y > -.1, `he is over the side (${what}, ${round(i * dt)} s)`);
+        }
+        assert.ok(high > (foot ? 4.8 : 5.2), `he never got up it (${what}: ${round(high)} m out)`);
+        while (p.isBailing || !p.grounded) { step({}); assert.ok(p.state !== 'dead' && ++n < 300, `he does not get up (${what})`); }
+        for (n = 0; out() > 4.7 && n < 120; n++) step({}); // (hands off)
+        slowest = Math.max(slowest, n * dt); if (!foot && name !== 'knocked down on it') pace = Math.min(pace, p.speed);
+        assert.ok(n * dt < 1, `hands off, he is ${round(out())} m out after ${round(n * dt)} s (${what})`);
+      }
+      assert.ok(pace > 6, `and still rolling (${round(pace)} m/s)`); report.sides = { back: round(slowest), pace: round(pace) };
+
+      // The lip of it is a line to grind: nothing pushes him off that, and off it he is back in the trough.
+      const lip = side => { for (let i = 0; i < 120 && p.state !== 'grind'; i++) step({ moveX: side, moveY: 1, jumpHeld: i > 24 && i < 46, grindHeld: i > 52 }); assert.ok(track.isEdge(p.grindRail), 'he takes the lip'); };
+      const hold = () => { p.balance = p.balanceVel = 0; step({ grindHeld: true }); };
+      for (const side of [-1, 1]) {
+        ready(0); lip(side); for (let i = 0; i < 90; i++) { hold(); if (i > 20) assert.ok(p.state === 'grind' && Math.abs(out() - 6.66) < .03, `something moves him on the lip (${round(out())} m out, ${p.state})`); }
+        for (let i = 0; i < 150 && (i < 10 || !p.grounded || out() > 4.7); i++) step({ moveX: -side, moveY: 1, jumpHeld: i < 8 }); assert.ok(p.state === 'ride' && out() < 4.7, `off the lip, and down (${round(out())} m out, ${p.state})`);
+      }
+      // Neither it nor the side is out of her reach: what she brings down on the outer lane goes up both.
+      for (const high of [false, true]) {
+        const stay = () => high ? hold() : step({ moveX: 1, moveY: 1 }); ready(0); if (high) lip(1); else for (let i = 0; i < 82; i++) stay(); // (it lands as he tops a carve)
+        boss.script = boss.strikes({ tells: [1.25], whips: 0 }); for (let i = 0; i < 240 && p.state !== 'dead'; i++) stay();
+        assert.ok(p.state === 'dead' && cause === 'contact' && out() > (high ? 6.5 : 5.3), `her strike finds him ${high ? 'on the lip' : 'up the side'} (${p.state}, ${round(out())} m out)`);
+      }
+      // Nor does he go off the back of it: not at the start of a round, nor where what is left of the line gives out behind him.
+      for (const stop of [0, 1, 2, 3]) { ready(stop, true); for (let i = 0; i < 210; i++) step({ moveY: -1 }); assert.ok(p.state === 'ride' && p.grounded && -p.pos.z > track.tail, `stop ${stop}: he is held at the head of it (${p.pos.toArray().map(round)})`); }
+      ready(0, true); for (let i = 0; i < 300; i++) step({ moveY: 1 }); for (let i = 0; i < 330; i++) step({ moveY: -1, jumpHeld: i % 120 < 14, grindHeld: i % 120 > 20 });
+      assert.ok(p.state !== 'dead' && p.pos.y > -.1 && -p.pos.z > track.tail, `he ground back past the end of the line (${p.pos.toArray().map(round)}, it ends at ${-track.tail})`);
+      // Where the deck is gone nothing holds him.
+      ready(1); boss.leaves = { deck: false, rails: [true, true, true], frame: true }; for (let i = 0; i < 400 && track.deckAt(-p.pos.z); i++) p.state === 'grind' ? hold() : step({ moveY: 1, jumpHeld: i > 4 && i < 20, grindHeld: i > 26 });
+      step({ grindHeld: true }); assert.ok(p.state === 'grind' && !l.containmentWalls.length, `no wall beside a bare rail (${p.state})`);
+      for (let i = 0; i < 180 && p.state !== 'dead'; i++) step({ moveX: 1, moveY: 1, jumpHeld: i < 14 }); assert.equal(cause, 'pit', `and nothing under him (${p.pos.toArray().map(round)})`);
+    },
 
     /** [ripple] What is to be hopped is red, and nothing else is. */
     ripples() {},

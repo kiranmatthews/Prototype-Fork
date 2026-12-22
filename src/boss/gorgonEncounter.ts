@@ -294,7 +294,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.pace += (clamp((s - this.riderS) / Math.max(1e-4, dt), 0, 26) - this.pace) * follow(7, dt);
     this.riderX = p.x - this.origin; this.riderY = p.y; this.riderS = s;
     const sides = this.track.sidesAt(s); this.across = sides ? clamp(this.riderX, -LANE_GAP - 1, LANE_GAP + 1) : this.riderX; this.above = p.y - (sides ? stoneAt(this.riderX) : 0);
-    this.riderUp = rider.supported; this.riderHeld = rider.holding;
+    this.riderUp = rider.supported; this.riderHeld = rider.holding; this.track.ridden = rider.rail ?? rider.walking;
     this.laneNow = laneOf(this.riderX);
     if (this.bankDue) { rider.bank(this.stop === 0 ? null : this.checkpoints[this.stop - 1] ?? null); this.bankDue = false; }
     if (!rider.alive) { this.fallen(); return; }

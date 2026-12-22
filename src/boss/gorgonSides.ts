@@ -18,9 +18,6 @@ export const LIP = { x: NOSE, y: TOP - .09 } as const;
 export const LIP_ACROSS = FLAT + R * RISE;
 /** The outer edge of it all. What stands beside the line stands clear of this. */
 export const OUTSIDE = 7.32;
-/** The inner face of the wall nobody sees, over the shelf. It keeps the middle of him half a metre and a bit off, which is past the
- * lip, so that a grind on it is let be, and short of the shelf's edge, so that there is always stone under him. */
-export const UNSEEN = OUTSIDE + .06;
 
 /** The sine of the slope under a rider at x (about the middle rail): how much of his weight pulls him back in. */
 export const steepness = (x: number): number => Math.min(1, Math.max(0, Math.abs(x) - FLAT) / R);
@@ -115,7 +112,7 @@ export function sidesGeometry(variant: number, long: number): THREE.BufferGeomet
     const heart = new Faces();
     for (let i = 0; i < 5; i++) {
       const [a, b] = [COURSES[i], COURSES[i + 1]], inner = R + .07, outer = R + thick;
-      heart.add([round(a, inner, half), round(b, inner, half), round(b, inner, -half), round(a, inner, -half)], [inward(a), inward(b), inward(b), inward(a)]);
+      for (const [r, k] of [[inner, 1], [outer - .1, -1]]) heart.add([round(a, r, half), round(b, r, half), round(b, r, -half), round(a, r, -half)], [a, b, b, a].map(at => inward(at).map(v => v * k) as unknown as Point));
       for (const n of [-1, 1]) heart.add([round(a, inner, n * half), round(b, inner, n * half), round(b, outer, n * half), round(a, outer, n * half)], [[0, 0, n]]);
     }
     kit.add(heart.build(), MORTAR, place);
@@ -147,7 +144,7 @@ export function sidesGeometry(variant: number, long: number): THREE.BufferGeomet
  * for the lens behind it to see his feet. Its face is at z = 0. */
 export function sillGeometry(): THREE.BufferGeometry {
   const dice = new Dice(0x2f6e2b1), kit = new Kit(dice);
-  for (let i = 0; i < 6; i++) kit.block(1.94, .7, .95, .07, STONE, { x: (i - 2.5) * 1.96, y: .1 + dice.range(-.015, .015), z: .475 + dice.range(-.03, .03) }, .12);
+  for (let i = 0; i < 5; i++) kit.block(2.33, .7, .95, .07, STONE, { x: (i - 2) * 2.35, y: .1 + dice.range(-.015, .015), z: .475 + dice.range(-.03, .03) }, .12);
   // (and the iron its gate came down on)
   for (const z of [.2, .52]) kit.box(11.4, .05, .11, 0x6d4a52, { y: .46, z }, .1);
   return kit.build();
