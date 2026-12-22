@@ -126,6 +126,9 @@ export interface BossEncounter {
   /** Hit-stop: how much of this frame's time the simulation gets. */
   scaleTime(dt: number): number;
   present(alpha: number): void;
+  /** The loading screen is up: show whatever is kept hidden until the fight wants it (and then put it away again), so that
+   * none of it has to be made ready in the middle of play. */
+  warm?(on: boolean): void;
   setViewport(height: number): void;
   consumeCameraCut(): boolean;
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot;

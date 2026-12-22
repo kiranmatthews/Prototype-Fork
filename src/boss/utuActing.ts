@@ -203,7 +203,9 @@ export class BruteActor {
   act: BruteAct = 'cruise';
   t = 0; span = 1;
   /** Where the Hog is wanted, and how quickly it goes there; or, on a track, exactly where it is. */
-  readonly lane = new THREE.Vector3(-1.5, 0, -13);
+  readonly lane = new THREE.Vector3(0, 0, -13);
+  /** He keeps level with the rider, who is then seen through the gap between the Hog's wheels and not lost against one. */
+  abreast = true;
   pull = 1.1;
   readonly track = { on: false, x: 0, y: 0, z: 0, pitch: 0 };
   /** What his claw is on, level space. */
@@ -215,6 +217,8 @@ export class BruteActor {
   /** What his hands do when they have nothing else to do: rest on the bars; follow the string (up, down, or tipped the
    * way it tips); or clap the rope's beat. It is his gang, and he runs it. */
   lead: 'bars' | 'string' | 'clap' = 'bars';
+  /** What he claps when it is not the rope's own beat: something counted in (radians, with a clap at every whole turn). */
+  count: number | null = null;
   /** An arm out to one of his two: up while that one winds up, and down at him on the whip. */
   private readonly calls = { l: { t: 9, windup: .5, high: 0 }, r: { t: 9, windup: .5, high: 0 } };
   /** How far he has slid off the tail over the slab's end (m). */
@@ -235,12 +239,12 @@ export class BruteActor {
   /** Send one of them: -1 the one in the west, +1 the one in the east. `high`: with the chain that is overhead. */
   call(s: number, high: boolean, windup: number): void { const c = s < 0 ? this.calls.r : this.calls.l; c.t = 0; c.windup = windup; c.high = high ? 1 : 0; }
   settle(): void {
-    this.mode = 'saddle'; this.play('cruise'); this.lead = 'bars'; this.calls.l.t = this.calls.r.t = 9; this.lane.set(-1.5, 0, -13); this.pull = 1.1; this.track.on = false; this.v.set(0, 0, 0); this.slide = 0; this.tethered = false;
+    this.mode = 'saddle'; this.play('cruise'); this.lead = 'bars'; this.count = null; this.calls.l.t = this.calls.r.t = 9; this.lane.set(0, 0, -13); this.abreast = true; this.pull = 1.1; this.track.on = false; this.v.set(0, 0, 0); this.slide = 0; this.tethered = false;
     this.hog.at.set(this.lane.x, S.road, this.lane.z); this.hog.heading = this.hog.pitch = this.hog.roll = 0; this.hog.ghost = this.hog.lame = 0;
     this.koala.root.visible = this.hog.root.visible = true;
   }
   /** Put the Hog on its lane at once. */
-  jump(x: number, z: number): void { this.lane.set(x, 0, z); this.hog.at.set(x, S.road, z); this.v.set(0, 0, 0); }
+  jump(x: number, z: number): void { this.lane.set(x, 0, z); this.abreast = false; this.hog.at.set(x, S.road, z); this.v.set(0, 0, 0); }
   step(dt: number): void { this.t += dt; this.calls.l.t += dt; this.calls.r.t += dt; const span = BRUTE_SPAN[this.act]; if (span && this.t > span[0]) this.play(span[1]); }
 
   pose(scene: Scene, dt: number): void {
@@ -250,7 +254,9 @@ export class BruteActor {
       hog.at.set(tr.x, S.road + tr.y + Math.abs(Math.sin(T * 9)) * .05 * fast, tr.z); hog.pitch = tr.pitch + Math.sin(T * 5.1) * .008; hog.roll = Math.sin(T * 3.3) * .01; hog.heading = 0;
     } else {
       // The Hog holds its lane like something heavy on soft springs.
-      const w = this.pull * 2.4, tx = this.lane.x + Math.sin(T * .31) * 1.1 * fast * (this.mode === 'saddle' ? 1 : .2);
+      // (level with the rider as the lens has them, which stands some 53 m off)
+      const w = this.pull * 2.4, level = this.abreast && this.mode === 'saddle', drift = Math.sin(T * .31) * 1.1 * fast;
+      const tx = level ? clamp(scene.rider.x, -9, 9) * (1 - this.lane.z / 53) + drift * .2 : this.lane.x + drift * (this.mode === 'saddle' ? 1 : .2);
       this.v.x += ((tx - hog.at.x) * w * w - this.v.x * 2 * w) * dt; this.v.z += ((this.lane.z - hog.at.z) * w * w - this.v.z * 2 * w) * dt;
       hog.at.x += this.v.x * dt; hog.at.z += this.v.z * dt; hog.at.y = S.road + Math.abs(Math.sin(T * 7)) * .05 * fast;
       hog.pitch = Math.sin(T * 3.1) * .008 * fast + clamp(this.v.x * .012, -.05, .05); hog.roll = Math.sin(T * 2.3) * .01 * fast + clamp(this.v.z * .02, -.06, .06); hog.heading = clamp(-this.v.z * .03, -.2, .2);
@@ -317,7 +323,7 @@ export class BruteActor {
       p.bend = .12 + .42 * low; p.sway += clamp(c.tilt * -.1, -.2, .2); p.tilt = clamp(c.tilt * -.14, -.25, .25); p.jaw = .25 + .2 * low; p.haste = 1.5;
     } else if (this.lead === 'clap') {
       // Over his head, where nobody can miss it: together as the rope comes to the floor.
-      const apart = Math.abs(Math.sin(scene.rope / 2)), y = H.y + lerp(8.9, 7.2, apart);
+      const apart = Math.abs(Math.sin((this.count ?? scene.rope) / 2)), y = H.y + lerp(8.9, 7.2, apart);
       l.at.set(H.x + .3 + 3.9 * apart, y, H.z + 1.5); r.at.set(H.x - .3 - 3.9 * apart, y, H.z + 1.5); l.hz = r.hz = 11; l.damping = r.damping = .95; l.grip = r.grip = 0;
       l.elbow.set(1, .05, .35); r.elbow.set(-1, .05, .35);
       p.bend = .02 + .1 * (1 - apart); p.nod = .2 * (1 - apart); p.jaw = .2 + .5 * (1 - apart); p.stretch = 1 + .07 * (apart - .5); p.haste = 2.2;

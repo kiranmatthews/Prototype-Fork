@@ -1410,6 +1410,7 @@ async function warmDestinationPresentation(): Promise<void> {
     else updateSunShadow(player.pos.x, player.pos.y - 1, player.pos.z);
     ui.setHUD(currentHudState(), 0);
     recordPresentationStage('destination:texture-upload');
+    level.boss?.warm?.(true);
     await warmPresentationTextures(renderer,scene);
     recordPresentationStage('destination:scene-warmup');
     const puffPreparation = (['alpha','add'] as const).map(style=>puffs.createPresentationProxy(style));
@@ -1420,7 +1421,7 @@ async function warmDestinationPresentation(): Promise<void> {
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat}))],
         LITE_RENDER||!coastPost?.active?puffPreparation:[]);
-    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); }
+    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); level.boss?.warm?.(false); }
   }
 }
 

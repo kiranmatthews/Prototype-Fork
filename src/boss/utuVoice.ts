@@ -138,6 +138,8 @@ export const gangVoice = {
   loose(big = false): void { say('Loose', .72, (ctx, out, now) => { strum(ctx, out, now, 55, big ? [1, 1.5, 2, 3] : [1, 2], { seconds: big ? 2.2 : 1.5, gain: .75, drive: 6, bright: 3600, from: .55, to: 1.12, glide: .16 }); hiss(ctx, out, now, { type: 'bandpass', from: 300, to: 3000, q: 1, gain: .5, attack: .1, decay: .7 }); tone(ctx, out, now, { from: 90, to: 380, gain: .4, attack: .01, decay: .5, glide: .4 }); return 2.4; }); },
   /** The skipping rope: round behind him and under. `beat`: seconds a turn. */
   whup(beat: number): void { say('Whup', 1.45, (ctx, out, now) => { const a = clamp(beat * .3, .12, .4); hiss(ctx, out, now, { type: 'bandpass', from: 240, to: 1500 + 500 / beat, q: 1.1, gain: .7, attack: a, decay: a * .5 }); return a * 2; }); },
+  /** Two hands the size of car doors, counting it in. */
+  clap(): void { say('Clap', 1.1, (ctx, out, now) => { for (const [at, g] of [[0, .5], [.011, .4], [.024, 1]] as const) hiss(ctx, out, now + at, { type: 'bandpass', from: 1500, to: 780, q: .9, gain: .9 * g, attack: .001, decay: .05 + .06 * g }); tone(ctx, out, now, { from: 190, to: 62, gain: .8, decay: .14 }); metal(ctx, out, now + .02, 760, LINK, .1); return .35; }); },
   slap(): void { say('Slap', .7, (ctx, out, now) => { tone(ctx, out, now, { from: 170, to: 50, gain: .8, decay: .13 }); hiss(ctx, out, now, { type: 'highpass', from: 1600, to: 4200, gain: .5, attack: .001, decay: .06 }); metal(ctx, out, now, 520, LINK, .14); return .3; }); },
 
   // ---- tyres, bottles, iron ----------------------------------------------------------------------------------------
