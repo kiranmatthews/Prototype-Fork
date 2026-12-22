@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {GLTFLoader, type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {warehouseTextureLoader} from './warehouseTextureLoader';
 import {PARK_SCALE} from './shopifySkate/riderScale';
 import {prepareAtlantis} from './shopifyAtlantis';
 import {PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shopifyParkShaders';
 import {createShopifyParkSky, SKY_HORIZON, type ShopifyParkSky} from './shopifyParkSky';
-import {findShopifyCloths, shopifyClothGeometry, shopifyClothTable} from './shopifyParkCloth';
+import {findShopifyCloths, shopifyClothGeometry, shopifyClothTable, type ShopifyCloth} from './shopifyParkCloth';
 import {readShopifyHedges, type ShopifyHedges} from './shopifyParkHedges';
 import {HedgeEffects} from './shopifyHedgeEffects';
 import {hedgeMaterials} from './shopifyHedgeShaders';
@@ -44,8 +45,29 @@ export interface ShopifyParkVisual {
    * hands back the material it wears. `_uber_color` in the shape is its colour (white if it has none); `parts`, how
    * many of its points each of its surfaces has, where it is more than one (each takes an ink line of its own). */
   wear(geometry: THREE.BufferGeometry, double: boolean, parts?: readonly number[]): THREE.Material;
+  /** The one material every shape of a course's own wears, once `dressing` has painted it. */
+  readonly courseMaterial: THREE.Material;
+  /** Paints a shape of a course's own from the park's table of looks, part by part (each so many of its points, in the
+   * looks' own names, a colour '#rrggbb', or 'metal #rrggbb'). Its `uv` is in the park's metres. Each part takes an ink
+   * line of its own. */
+  dressing(geometry: THREE.BufferGeometry, parts: readonly {count: number; look: string}[]): void;
+  /** One of the pieces the file models by itself (asked for when the park was loaded), stood on its own foot with its
+   * middle over the origin, in the level's metres, painted. */
+  piece(name: string): THREE.BufferGeometry | null;
+  /** More of the park's own palms, each where its foot stands (the park's metres), turned and scaled. */
+  palms(at: readonly {foot: THREE.Vector3; yaw: number; scale: number}[]): void;
   update(dt: number): void;
   dispose(): void;
+}
+
+/** What a course dressed as a park (shopifySet.ts) has it loaded with: looks of its own beside the file's, the names of
+ * the pieces it will stand about, and the cloths it hangs (in the park's metres). */
+export interface ShopifyParkExtras {
+  looks?: Readonly<Record<string, ShopifyLook>>;
+  pieces?: readonly string[];
+  cloths?: readonly ShopifyCloth[];
+  /** How far west (its own x) its town is wanted: what the merged picture has beyond that is left out. */
+  west?: number;
 }
 
 /** A conveyor as the archive's file describes one (`userData.conveyor`), in the park's own metres. */
@@ -275,12 +297,16 @@ const HINT_CELL = .01, HINT_NEAR = .002;
 const SEA_SPAN = 6000, SEA_FADE = 1400;
 
 type Json = Record<string, unknown>;
-interface Look {
+export interface ShopifyLook {
   kind?: string; name?: string; side?: string; mapping?: string; outline?: string;
   settings?: Json; paint?: Json; chevron?: Json; rack?: Json;
   image?: {rect?: number[]; size?: number[]; grain?: boolean; procedural?: string; lines?: string; shared?: string};
   pattern?: string; color?: string; screws?: boolean; emissive?: string; emissiveIntensity?: number;
+  /** (kind 'print', a course's own: one of the cloths' four patterns painted on concrete, its cells so many metres wide) */
+  print?: {pattern: 'bricks' | 'wavycheck' | 'scurve' | 'diagonal'; shapes: string; ground: string; cell: number; phase?: number};
 }
+type Look = ShopifyLook;
+const PRINTS: readonly string[] = ['bricks', 'wavycheck', 'scurve', 'diagonal'];
 
 const colour = (value: unknown, fallback: string) => new THREE.Color(typeof value === 'string' ? value : fallback);
 const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -326,6 +352,12 @@ function slotRow(look: Look): Float32Array {
     row.set([a.r, a.g, a.b, number(c.stripeWidth, .46)], 20);
     row.set([b.r, b.g, b.b, number(c.slope, .62)], 24);
     row.set([third.r, third.g, third.b, 0], 28);
+  } else if (look.kind === 'print' && look.print) {
+    const p = look.print, a = colour(p.shapes, '#4F6BE0'), b = colour(p.ground, '#F4E9C2');
+    overlay = 4;
+    row.set([a.r, a.g, a.b, Math.max(0, PRINTS.indexOf(p.pattern))], 20);
+    row.set([b.r, b.g, b.b, p.cell], 24);
+    row.set([p.phase ?? 0, 0, 0, 0], 28);
   } else if (look.kind === 'servers') {
     const r = look.rack ?? {}, frame = colour(r.frame, '#34266e'), led = colour(r.led, '#b44dff'), accent = colour(r.accent, '#1fc8ff');
     overlay = 3;
@@ -444,10 +476,15 @@ class Park implements ShopifyParkVisual {
   private readonly surfaces: Record<string, number[] | undefined>;
   private madeUp = 0;
   private readonly painted = new Map<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
+  /** The file's plain colours by name, the pieces set aside for a course, and its palms as they stand in the file. */
+  private readonly plain = new Map<string, THREE.Color>();
+  private readonly setAside = new Map<string, THREE.BufferGeometry>();
+  private palm: THREE.InstancedMesh | null = null;
 
   constructor(private readonly gltf: GLTF, textures: Record<keyof typeof FILES | 'atlas', THREE.Texture> & {words?: THREE.Texture},
     private readonly extra: {clouds: THREE.Texture | null; land: THREE.Texture | null; stills: THREE.Texture | null;
-      leaves: THREE.Texture | null; ivy: ShopifyIvy | null; hedges: ShopifyHedges | null}) {
+      leaves: THREE.Texture | null; ivy: ShopifyIvy | null; hedges: ShopifyHedges | null},
+    private readonly wanted: ShopifyParkExtras = {}) {
     this.root.name = 'Shopify park'; this.root.scale.setScalar(PARK_SCALE);
     this.root.add(gltf.scene);
     this.surfaces = {...(gltf.scene.userData.bfcm_ids as Record<string, number[]> | undefined)};
@@ -467,6 +504,8 @@ class Park implements ShopifyParkVisual {
       const look = defined(index) ?? {};
       this.tileOf.set(materialDefs[index]?.name ?? `#${index}`, this.tiles.length); this.tiles.push(tileRow(look));
     }
+    materialDefs.forEach((def, index) => { const look = defined(index); if (look?.kind === 'plain' && def.name) this.plain.set(def.name, colour(look.color, '#ffffff')); });
+    for (const [name, look] of Object.entries(wanted.looks ?? {})) this.code(name, look);
     this.shared = {
       uTime: this.time, uParkInverse: this.inverse, uParkScale: {value: PARK_SCALE},
       uSlots: {value: null}, uTiles: {value: null},
@@ -567,6 +606,108 @@ class Park implements ShopifyParkVisual {
     return this.material(`uber|${+double}`, () => ({double}));
   }
 
+  /** The number a vertex names a look by, and the colour it carries beside it. A look the table has not is added to it
+   * (before the table is made), from its settings. */
+  private code(name: string, look?: Look): {code: number; tint: THREE.Color} {
+    const white = new THREE.Color(1, 1, 1), metal = /^metal (#[0-9a-f]{6})$/i.exec(name);
+    if (metal) return {code: KIND.metal * 1000, tint: new THREE.Color(metal[1])};
+    if (name.startsWith('#')) return {code: KIND.flat * 1000, tint: new THREE.Color(name)};
+    if (look?.kind === 'tiles' && !this.tileOf.has(name)) { this.tileOf.set(name, this.tiles.length); this.tiles.push(tileRow(look)); }
+    const tile = this.tileOf.get(name), plain = this.plain.get(name);
+    if (tile !== undefined) return {code: KIND.tiles * 1000 + tile, tint: white};
+    if (look && look.kind !== 'plain') return {code: KIND.concrete * 1000 + this.slot(name, look), tint: white};
+    const slot = this.slotOf.get(name);
+    if (slot !== undefined) return {code: KIND.concrete * 1000 + slot, tint: white};
+    return {code: KIND.flat * 1000, tint: plain ?? (look ? colour(look.color, '#ffffff') : white)};
+  }
+
+  dressing(geometry: THREE.BufferGeometry, parts: readonly {count: number; look: string}[]): void {
+    const count = geometry.getAttribute('position').count;
+    const tints = new Float32Array(count * 3), codes = new Float32Array(count * 4), ink = new Uint8Array(count * 4);
+    let at = 0;
+    for (const part of parts) {
+      const {code, tint} = this.code(part.look), line = surfaceColour(170000 + this.madeUp++);
+      for (let i = 0; i < part.count && at < count; i++, at++) {
+        tint.toArray(tints, at * 3); codes[at * 4 + 3] = code; ink.set([line[0], line[1], line[2], 255], at * 4);
+      }
+    }
+    geometry.setAttribute('_uber_color', new THREE.BufferAttribute(tints, 3));
+    geometry.setAttribute('_uber_emissive', new THREE.BufferAttribute(codes, 4));
+    geometry.setAttribute('color_1', new THREE.BufferAttribute(ink, 4, true));
+    if (!geometry.getAttribute('uv')) geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  }
+
+  get courseMaterial(): THREE.ShaderMaterial { return this.material('course', () => ({double: true, defines: {PARK_PATTERN: ''}})); }
+
+  piece(name: string): THREE.BufferGeometry | null { return this.setAside.get(name) ?? null; }
+
+  /** Copies a piece out of the file before it is merged or dropped: one shape of all it is made of, in the level's metres,
+   * its foot on the ground and its middle over the origin. (Its decals, glass and screens stay behind.) */
+  private set(name: string): void {
+    const node = this.gltf.scene.getObjectByName(name);
+    if (!node) { console.warn(`Shopify park: the file has no piece "${name}"`); return; }
+    const spot = new THREE.Vector3().setFromMatrixPosition(node.matrixWorld), box = new THREE.Box3(), point = new THREE.Vector3();
+    const position: number[] = [], normal: number[] = [], uvs: number[] = [], parts: {count: number; look: string}[] = [];
+    const toPark = new THREE.Matrix4().copy(this.gltf.scene.matrixWorld).invert(), place = new THREE.Matrix4(), turn = new THREE.Matrix3();
+    spot.applyMatrix4(toPark);
+    let bare = false;
+    for (const mesh of meshesOf(node)) {
+      const from = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial, look = lookOf(from) ?? {};
+      const shape = mesh.geometry, at = shape.getAttribute('position'), facing = shape.getAttribute('normal'), uv = shape.getAttribute('uv');
+      if (!at || look.kind === 'decal' || named(mesh, COLLISION_PIECE) || COLLISION_PIECE.test(from?.name ?? '')) continue;
+      place.multiplyMatrices(toPark, mesh.matrixWorld); turn.getNormalMatrix(place);
+      const flip = place.determinant() < 0, count = shape.index?.count ?? at.count, corner = (i: number) => shape.index ? shape.index.getX(i) : i;
+      for (let i = 0; i < count; i++) {
+        const v = corner(flip ? i - i % 3 + (2 - i % 3) : i);
+        point.fromBufferAttribute(at, v).applyMatrix4(place).sub(spot); box.expandByPoint(point); position.push(point.x, point.y, point.z);
+        if (facing) point.fromBufferAttribute(facing, v).applyMatrix3(turn).normalize(); else { point.set(0, 1, 0); bare = true; }
+        normal.push(point.x, point.y, point.z);
+        uvs.push(uv ? uv.getX(v) : 0, uv ? uv.getY(v) : 0);
+      }
+      const known = look.kind && look.kind !== 'plain' && look.kind !== 'water';
+      parts.push({count, look: known ? from.name : `#${(look.kind === 'plain' ? colour(look.color, '#ffffff') : from.color ?? new THREE.Color('#ffffff')).getHexString()}`});
+      if (known) this.code(from.name, look);
+    }
+    if (!position.length) return;
+    const middle = box.getCenter(new THREE.Vector3());
+    for (let i = 0; i < position.length; i += 3) {
+      position[i] = (position[i] - middle.x) * PARK_SCALE; position[i + 1] = (position[i + 1] - box.min.y) * PARK_SCALE; position[i + 2] = (position[i + 2] - middle.z) * PARK_SCALE;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    // (the file keeps only the points of a piece it has merged: which way it faces is found again from its faces, rounded
+    // where they meet at a gentle angle)
+    if (bare) toCreasedNormals(geometry, THREE.MathUtils.degToRad(38));
+    this.dressing(geometry, parts);
+    this.setAside.set(name, geometry); this.owned.add(geometry);
+  }
+
+  palms(at: readonly {foot: THREE.Vector3; yaw: number; scale: number}[]): void {
+    const from = this.palm;
+    if (!from || !at.length) return;
+    const origin = from.geometry.getAttribute('_palm_origin'), geometry = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(from.geometry.attributes)) if (name !== '_palm_origin') geometry.setAttribute(name, attribute);
+    geometry.setIndex(from.geometry.index);
+    const feet = new Float32Array(at.length * 3), mesh = new THREE.InstancedMesh(geometry, from.material, at.length);
+    const rest = new THREE.Matrix4(), foot = new THREE.Vector3(), move = new THREE.Matrix4(), turn = new THREE.Matrix4();
+    at.forEach((palm, i) => {
+      // (each is one of the file's own, taken up by its foot, turned, and set down where it is wanted)
+      const like = i % origin.count;
+      from.getMatrixAt(like, rest); foot.fromBufferAttribute(origin, like);
+      move.makeTranslation(palm.foot.x, palm.foot.y, palm.foot.z).multiply(turn.makeRotationY(palm.yaw)).multiply(new THREE.Matrix4().makeScale(palm.scale, palm.scale, palm.scale))
+        .multiply(new THREE.Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z)).multiply(rest);
+      mesh.setMatrixAt(i, move); palm.foot.toArray(feet, i * 3);
+    });
+    geometry.setAttribute('_palm_origin', new THREE.InstancedBufferAttribute(feet, 3));
+    mesh.name = 'Shopify park palms of the course';
+    mesh.frustumCulled = false; mesh.castShadow = false; mesh.receiveShadow = true;
+    this.gltf.scene.add(mesh); mesh.updateMatrixWorld(true);
+    this.owned.add(geometry); this.owned.add(mesh);
+    this.drawn++; this.triangles += (geometry.index?.count ?? geometry.getAttribute('position').count) / 3 * at.length;
+  }
+
   /** A piece drawn with one look everywhere: a slot of the table, a flat colour, or a metal. */
   private uniform(code: number, tint: THREE.Color, emissive: THREE.Color, double: boolean, map: THREE.Texture | null): THREE.ShaderMaterial {
     const key = `one|${code}|${tint.getHexString()}|${emissive.getHexString()}|${+double}|${map?.uuid ?? ''}`;
@@ -611,6 +752,7 @@ class Park implements ShopifyParkVisual {
         geometry.deleteAttribute('_PALM_ORIGIN');
         geometry.setAttribute('_palm_origin', new THREE.InstancedBufferAttribute(feet, 3));
       }
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh) this.palm = mesh as THREE.InstancedMesh;
       // (a frond bends out of the box it stands in; and the archive's palms and plants cast no shadow)
       this.keep(mesh, this.material('sway', () => ({double: true, defines: {PARK_SWAY: ''}})), false);
       mesh.frustumCulled = false;
@@ -700,6 +842,7 @@ class Park implements ShopifyParkVisual {
     // A piece that goes may carry pieces that stay (a pole merged into the park's one mesh, its banners not):
     // they are handed to whatever carried it, where they stand.
     scene.updateMatrixWorld(true);
+    for (const name of this.wanted.pieces ?? []) this.set(name);
     for (const mesh of globes) if (this.globe(mesh)) drop.push(mesh);
     this.turbines();
     this.cloths(banners);
@@ -713,9 +856,31 @@ class Park implements ShopifyParkVisual {
       node.removeFromParent();
       (node as THREE.Mesh).geometry?.dispose();
     }
+    if (this.wanted.west !== undefined) this.trim(this.wanted.west, drop);
     for (const sea of seas) this.open(sea);
     // What is left of the file's own materials is no longer worn by anything.
     scene.traverse(node => { const mesh = node as THREE.Mesh; if (mesh.isMesh) this.owned.add(mesh.geometry); });
+  }
+
+  /** Leaves out of every still piece of the picture the faces that lie wholly west of a line. */
+  private trim(west: number, gone: readonly THREE.Object3D[]): void {
+    const scene = this.gltf.scene, toScene = new THREE.Matrix4().copy(scene.matrixWorld).invert(), place = new THREE.Matrix4(), dropped = new Set(gone);
+    scene.traverse(node => {
+      const mesh = node as THREE.Mesh, material = mesh.material as THREE.ShaderMaterial | undefined;
+      if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || (mesh as unknown as THREE.BatchedMesh).isBatchedMesh || dropped.has(mesh)
+        || !material?.isShaderMaterial || material.name === 'Shopify park water' || material.defines?.PARK_CLOTH !== undefined) return;
+      const { geometry } = mesh, at = geometry.getAttribute('position'), index = geometry.index;
+      if (!at || !index) return;
+      place.multiplyMatrices(toScene, mesh.matrixWorld);
+      const [m0, m4, m8, m12] = [place.elements[0], place.elements[4], place.elements[8], place.elements[12]];
+      const beyond = new Uint8Array(at.count);
+      for (let i = 0; i < at.count; i++) beyond[i] = +(m0 * at.getX(i) + m4 * at.getY(i) + m8 * at.getZ(i) + m12 < west);
+      if (!beyond.includes(1)) return;
+      const kept: number[] = [];
+      for (let i = 0; i + 2 < index.count; i += 3) { const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2); if (!(beyond[a] && beyond[b] && beyond[c])) kept.push(a, b, c); }
+      this.triangles -= (index.count - kept.length) / 3;
+      geometry.setIndex(at.count > 65535 ? new THREE.Uint32BufferAttribute(kept, 1) : new THREE.Uint16BufferAttribute(kept, 1));
+    });
   }
 
   /** The archive never draws its whole park into a shadow map: only the pieces its author modelled that reach into
@@ -1009,7 +1174,7 @@ class Park implements ShopifyParkVisual {
   /** The banners and sails, hung again as the archive hangs them: one mesh of every cloth, moved in its wind
    * (shopifyParkCloth.ts). It casts no shadow: the shadow pass would draw the cloths at rest, flat in their frames. */
   private cloths(banners: THREE.Mesh[]): void {
-    const cloths = findShopifyCloths(this.gltf.scene, banners);
+    const cloths = [...findShopifyCloths(this.gltf.scene, banners), ...this.wanted.cloths ?? []];
     if (!cloths.length) return;
     const geometry = shopifyClothGeometry(cloths, () => surfaceColour(170000 + this.madeUp++)), table = shopifyClothTable(cloths);
     this.owned.add(table);
@@ -1181,7 +1346,7 @@ class Park implements ShopifyParkVisual {
   }
 }
 
-export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVisual> {
+export async function loadShopifyParkVisual(name: string, extras: ShopifyParkExtras = {}): Promise<ShopifyParkVisual> {
   const file = MODELS[name], compressed = warehouseTextureLoader();
   if (!file) throw new Error(`no Shopify park is called "${name}"`);
   if (!compressed) throw new Error('the compressed texture loader is not ready');
@@ -1213,7 +1378,7 @@ export async function loadShopifyParkVisual(name: string): Promise<ShopifyParkVi
     concrete: tiling(concrete), noise: tiling(noise), stains: tiling(stains), plywood: tiling(plywood),
     logos: tiling(logos, true), atlas: tiling(atlas ?? new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1), true),
     ...(beach ? {words: wordsSheet()} : {}),
-  }, {clouds, land, stills, leaves, ivy, hedges});
+  }, {clouds, land, stills, leaves, ivy, hedges}, extras);
 }
 
 /** The archive's pattern fields (its VirtualShadows chunk, yx): four planes of bytes, gzipped, made one sheet that

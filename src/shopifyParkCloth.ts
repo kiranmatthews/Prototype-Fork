@@ -10,7 +10,8 @@ import * as THREE from 'three';
 // archive's wind by the park's shaders (PARK_CLOTH in shopifyParkShaders.ts),
 // which read each cloth's row of the table made here.
 
-type Pattern = 'bricks' | 'wavycheck' | 'scurve' | 'diagonal';
+export type ShopifyPattern = 'bricks' | 'wavycheck' | 'scurve' | 'diagonal';
+type Pattern = ShopifyPattern;
 const PATTERNS: readonly Pattern[] = ['bricks', 'wavycheck', 'scurve', 'diagonal'];
 const CHANNEL: Readonly<Record<Pattern, number>> = {bricks: 0, wavycheck: 1, scurve: 2, diagonal: 3};
 /** The diagonal's two bands' heights (its Qo). */
@@ -163,6 +164,13 @@ export function findShopifyCloths(park: THREE.Object3D, banners: readonly THREE.
       sag: .07 * longest, ripple: .01, tempo: own.tempo * 1.5, waveLength: own.waveLength / .76, bulge: 0}});
   });
   return cloths;
+}
+
+/** A banner of a course's own (shopifySet.ts): its top left corner as it is seen from in front, the way its face looks
+ * (0 = +z), its size, and its pattern in that pattern's own colours or in those swapped. In the park's metres. */
+export function hungBanner(name: string, corner: THREE.Vector3, yaw: number, width: number, height: number, pattern: Pattern, swapped = false): ShopifyCloth {
+  const own = spec(width, height, corner.x, corner.z, SPECS.findIndex(s => s.pattern === pattern && s.swapped === swapped));
+  return {name, origin: corner.clone(), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), width, height, spec: own};
 }
 
 /** A banner's grid (lu): about one point every sixteen centimetres along it and every thirty down it. */

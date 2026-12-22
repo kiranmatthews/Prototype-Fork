@@ -328,7 +328,7 @@ let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
-  const park=!desert&&!!level.shopifyPark;
+  const park=!desert&&(!!level.shopifyPark||!!level.shopifySet);
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
     ? MAP_SHADOW_HALF
     : park ? PARK_SHADOW_HALF : SHADOW_HALF;
@@ -943,7 +943,7 @@ async function prepareActivePresentationAssets(): Promise<void> {
 
 /** Whether the frame is drawn the archived Shopify build's way: in its parks, outside the editor's clear view. */
 function shopifyToonActive(): boolean {
-  return !!level.shopifyPark && !editorViewActive && !LITE_RENDER && !NO_SHOPIFY_TOON && shopifyToon.supported;
+  return level.shopifyLook && !editorViewActive && !LITE_RENDER && !NO_SHOPIFY_TOON && shopifyToon.supported;
 }
 
 /** A Shopify park's ground arrives after its level is built (shopifyParkLevel.ts). Its rider was stood over the

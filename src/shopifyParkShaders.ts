@@ -427,6 +427,18 @@ vec3 pkRack(vec2 uv, vec3 frame, vec3 led, vec3 accent) {
   return mix(body, colour * .35, bulb);
 }
 
+#ifdef PARK_PATTERN
+// One of the archive's four cloth patterns (below) painted on its concrete, for a course dressed as a park
+// (shopifySet.ts): its shapes' colour and which pattern, its ground's colour and how wide a cell is, and its phase.
+float pkPatternIn(vec2 r, vec4 weights, float phase, float w);
+vec3 pkPrint(vec3 base, float lum, vec2 at, vec4 a, vec4 b, vec4 c) {
+  vec2 r = vec2(at.x, at.y) / b.w;
+  float w = max(max(length(dFdx(r)), length(dFdy(r))), 1e-6);
+  vec4 weights = max(1. - abs(vec4(a.w) - vec4(0., 1., 2., 3.)), 0.);
+  return mix(base, mix(b.rgb, a.rgb, pkPatternIn(r, weights, c.x, w)) * mix(1., lum / .57, .45), .97);
+}
+#endif
+
 // One look of the level's table over the fragment: the archive's concrete, with whatever it carries.
 vec3 pkSurface(int slot, vec3 P, vec3 N, vec2 uv, vec2 metres) {
   vec4 s0 = texelFetch(uSlots, ivec2(0, slot), 0), s1 = texelFetch(uSlots, ivec2(1, slot), 0);
@@ -436,7 +448,7 @@ vec3 pkSurface(int slot, vec3 P, vec3 N, vec2 uv, vec2 metres) {
   float flags = floor(s1.w + .5);
   float joints = mod(flags, 2.), grain = mod(floor(flags / 2.), 2.), stains = mod(floor(flags / 4.), 2.);
   float overlay = floor(s4.w + .5);
-  if (overlay > 2.5) return pkRack(uv, s5.rgb, s6.rgb, s7.rgb);
+  if (overlay > 2.5 && overlay < 3.5) return pkRack(uv, s5.rgb, s6.rgb, s7.rgb);
   // Flat ground is laid out over the map, a wall up its face; a look made for its own coordinates takes those.
   vec3 an = abs(N);
   vec2 d = an.y > max(an.x, an.z) ? P.xz : (an.x > an.z ? P.zy : P.xy);
@@ -475,6 +487,10 @@ vec3 pkSurface(int slot, vec3 P, vec3 N, vec2 uv, vec2 metres) {
   vec2 slab = d / s1.xy;
   float tone = (pkHash(floor(slab), 41.) - .5) * 2. * slabTint;
   v *= vec3(tone + 1., tone * .8 + 1., tone * .6 + 1.);
+  #ifdef PARK_PATTERN
+  if (overlay > 3.5) v = pkPrint(v, lum, uv, s5, s6, s7);
+  else
+  #endif
   if (overlay > 1.5) v = pkChevron(v, lum, uv, s5, s6, s7);
   else if (overlay > .5) v = pkPaint(v, lum, uv, s5, s6, s7);
   if (s3.w < .999) v *= pkDots(d, s3.z, s3.w);
@@ -553,7 +569,7 @@ uniform vec3 uGlobeCoast;
 uniform vec3 uGlobePaper;
 float pkLand(vec2 st, vec2 dx, vec2 dy) { return 1. - textureGrad(uLand, st, dx, dy).r; }
 #endif
-#if defined(PARK_CLOTH) || defined(PARK_SCREEN)
+#if defined(PARK_CLOTH) || defined(PARK_SCREEN) || defined(PARK_PATTERN)
 // The archive's four patterns (its VirtualShadows chunk: Tx, Ex, Nx and kx), each as how much of a point is the shapes'
 // colour rather than the ground's, in its own cells, its edges as soft as the point is wide; its S-curves are a field
 // the archive keeps in a file (its "stills").
