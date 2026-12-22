@@ -9,7 +9,7 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .34, tall: .53, rope: .315, flail: .325, fire: .34, cold: .19, tyre: .36 };
+const BEST = { hump: .34, tall: .53, rope: .315, twice: .27, flail: .325, fire: .34, cold: .19, tyre: .36 };
 /** From one press to the second, in the air (s). */
 const AGAIN = .2;
 
@@ -63,8 +63,10 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
       }
     }
 
+    if (b.fires.length && !m.burning) m.blazes = (m.blazes ?? 0) + 1;
+    m.burning = b.fires.length > 0;
     for (const f of b.fires) {
-      const ahead = (x - f.x) * f.dir, t = ahead / f.speed + slip(`fire${m.legs}.${m.slams ?? 0}.${f.dir}`);
+      const ahead = (x - f.x) * f.dir, t = ahead / f.speed + slip(`fire${m.blazes}.${m.slams ?? 0}.${f.dir}`);
       if (t > -.1 && t < BEST.fire && ahead > 0 && ahead < f.left && grounded && m.jump <= 0) m.jump = 4;
     }
 
@@ -98,7 +100,13 @@ export function makePilot({ react = 0, sigma = 0, lapse = 0, seed = 1, without =
       if (t < BEST.tyre && m.spinWait <= 0) spin(30);
     } else m.rolling = false;
     // The rope: he is in its rhythm, more or less.
-    if (b.rope.rate > 0) { const left = (Math.PI * 2 - b.rope.phi) / b.rope.rate + slip(`rope${b.rope.passes}.${b.health}.${b.beat}.${m.ropes ?? 0}`); if (left < BEST.rope && b.rope.phi > 3 && grounded && m.jump <= 0) m.jump = 3; } else if (m.roped) m.ropes = (m.ropes ?? 0) + 1;
+    if (b.rope.rate > 0) {
+      // (where it must be by now, going by how fast it was: so one that slows down can fool him. One that is let go from the
+      // top falls as things do, and that he can judge.)
+      const o = late && old.rope.rate > 0 && !b.rope.held ? old.rope : b.rope, turn = Math.PI * 2, phi = o === b.rope ? o.phi : (o.phi + o.rate * react) % turn;
+      const left = (o === b.rope ? o.due : (turn - phi) / o.rate) + slip(`rope${b.rope.passes}.${b.health}.${b.beat}.${m.ropes ?? 0}`);
+      if (left < (b.rope.twice ? BEST.twice : BEST.rope) && phi > 3 && grounded && m.jump <= 0) { m.jump = 3; if (b.rope.twice) m.again = 3 + Math.round(AGAIN * 60); }
+    } else if (m.roped) m.ropes = (m.ropes ?? 0) + 1;
     m.roped = b.rope.rate > 0;
 
     // The Hog over him, and what hangs from it.

@@ -11,6 +11,8 @@ export type Surface = keyof typeof SURFACE;
 /** The light that catches every edge: its colour (dark for none), and how much of it comes from above. Set by the
  * fight's light; shared by all of them. */
 export const utuRim = { value: new THREE.Color('#ffb98a').multiplyScalar(.55) };
+/** The colour of the dust that hangs over the road. */
+export const utuDust = { value: new THREE.Color('#b98f8f') };
 
 let sheen: THREE.DataTexture | null = null;
 /** What chrome sees: a pale sky, a hard bright horizon and dark ground. */
@@ -34,6 +36,8 @@ export type UtuMaterial = THREE.MeshStandardMaterial & {
   flash: THREE.Vector4;
   /** The air between it and the lens: rgb, and how much of it (w). What stands back from the slab is seen through it. */
   haze: THREE.Vector4;
+  /** The road's dust in front of it: how thick it is on the ground, and the heights it thins out between. */
+  dust: THREE.Vector3;
   /** How fur lies on this body at rest: past x, within z of the height y, it runs along the arm; w is the size of a tuft. */
   lie: THREE.Vector4;
 };
@@ -42,13 +46,15 @@ export function utuMaterial(options: THREE.MeshStandardMaterialParameters = {}):
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap: chromeSky(), envMapIntensity: 1, ...options }) as UtuMaterial;
   m.flash = new THREE.Vector4(1, 1, 1, 0);
   m.haze = new THREE.Vector4(1, 1, 1, 0);
+  m.dust = new THREE.Vector3(0, -1.7, 5);
   m.lie = new THREE.Vector4(0, 0, 1e3, 1);
   m.onBeforeCompile = shader => {
-    shader.uniforms.utuRim = utuRim; shader.uniforms.utuFlash = { value: m.flash }; shader.uniforms.utuLie = { value: m.lie }; shader.uniforms.utuHaze = { value: m.haze };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    shader.uniforms.utuRim = utuRim; shader.uniforms.utuFlash = { value: m.flash }; shader.uniforms.utuLie = { value: m.lie }; shader.uniforms.utuHaze = { value: m.haze }; shader.uniforms.utuDust = utuDust; shader.uniforms.utuLow = { value: m.dust };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.)).y;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 utuRim; uniform vec4 utuFlash; uniform vec4 utuLie; uniform vec4 utuHaze; varying vec3 vRest;
+uniform vec3 utuRim; uniform vec4 utuFlash; uniform vec4 utuLie; uniform vec4 utuHaze; uniform vec3 utuDust; uniform vec3 utuLow; varying vec3 vRest; varying float vHigh;
 float utuHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float utuNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(utuHash(i), utuHash(i + vec3(1., 0., 0.)), f.x), mix(utuHash(i + vec3(0., 1., 0.)), utuHash(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(utuHash(i + vec3(0., 0., 1.)), utuHash(i + vec3(1., 0., 1.)), f.x), mix(utuHash(i + vec3(0., 1., 1.)), utuHash(i + vec3(1.)), f.x), f.y), f.z); }`)
@@ -66,6 +72,7 @@ diffuseColor.a = opacity;
 outgoingLight += utuRim * utuEdge * (.35 + .65 * saturate(normal.y * .8 + .3));
 outgoingLight = mix(outgoingLight, vColor.rgb * 1.5, utuGlow);
 outgoingLight = mix(outgoingLight, utuHaze.rgb, utuHaze.w);
+outgoingLight = mix(outgoingLight, utuDust, utuLow.x * (1. - smoothstep(utuLow.y, utuLow.z, vHigh)));
 outgoingLight = mix(outgoingLight, utuFlash.rgb, utuFlash.w);
 #include <opaque_fragment>`);
   };

@@ -225,7 +225,13 @@ export class BruteActor {
   /** The fist that holds the chain: the one nearer the lens. */
   get near(): Hand { return this.mode === 'ski' ? 'r' : 'l'; }
 
-  play(act: BruteAct, span = 1): void { this.act = act; this.t = 0; this.span = span; }
+  play(act: BruteAct, span = 1): void {
+    this.act = act; this.t = 0; this.span = span;
+    // (one hand for the whole of a pluck, whichever way the Hog is sliding under him)
+    if (act === 'hook') this.picks = Math.abs(this.claw.x) > 1 ? this.claw.x > 0 ? 'l' : 'r' : this.hog.at.x < this.claw.x ? 'l' : 'r';
+  }
+  /** The hand he plays the string with. */
+  private picks: 'l' | 'r' = 'l';
   /** Send one of them: -1 the one in the west, +1 the one in the east. `high`: with the chain that is overhead. */
   call(s: number, high: boolean, windup: number): void { const c = s < 0 ? this.calls.r : this.calls.l; c.t = 0; c.windup = windup; c.high = high ? 1 : 0; }
   settle(): void {
@@ -271,12 +277,12 @@ export class BruteActor {
       case 'lob': { const s = Math.sign(this.claw.x) || 1; p.yaw = s * .5; r.at.set(p.hips.x + s * 3 - 1.3, p.hips.y + 5, p.hips.z + 5); l.at.set(p.hips.x + s * 3 + 1.3, p.hips.y + 5, p.hips.z + 5); r.hz = l.hz = 8; r.grip = l.grip = 0; p.bend = .75; p.haste = 2; p.jaw = .8; break; }
       case 'hook': case 'stuck': {
         // One claw over the side, on the string; the other holds the bars.
-        const shake = this.act === 'stuck' ? Math.sin(this.t * 30) * .16 * Math.exp(-this.t * .5) : 0, arm = this.claw.x > hog.at.x ? l : r;
+        const shake = this.act === 'stuck' ? Math.sin(this.t * 30) * .16 * Math.exp(-this.t * .5) : 0, arm = p.hand[this.picks];
         arm.at.copy(this.claw); arm.at.x += shake; arm.hz = 9; arm.damping = .9; arm.grip = .75; arm.elbow.set(arm === l ? .8 : -.8, .7, -.2);
         p.yaw = clamp((this.claw.x - hog.at.x) * .06, -.4, .4); p.bend = .85; p.look = _look.copy(this.claw); p.nod = this.act === 'stuck' ? -.35 : 0; p.jaw = this.act === 'stuck' ? .8 : .15; p.sway = shake; p.haste = 1.5; break;
       }
-      case 'pluck': { const arm = this.claw.x > hog.at.x ? l : r; arm.at.set(this.claw.x, this.claw.y + 3.4, this.claw.z - 2.2); arm.hz = 7; arm.grip = 0; p.bend = .45; p.nod = -.2; p.jaw = .7; p.haste = 2; break; }
-      case 'ouch': { const w2 = Math.exp(-this.t * 1.4), a = Math.sin(this.t * 26) * w2, arm = this.claw.x > hog.at.x ? l : r; arm.at.set(hog.at.x + (arm === l ? 2.6 : -2.6), p.hips.y + 6.2 + a * .7, hog.at.z + 3.4); arm.hz = 8; arm.grip = 0; p.bend = -.1; p.nod = -.5 * w2; p.tilt = a * .3; p.look = null; p.jaw = 1; p.haste = 2; break; }
+      case 'pluck': { const arm = p.hand[this.picks]; arm.at.set(this.claw.x, this.claw.y + 3.4, this.claw.z - 2.2); arm.hz = 7; arm.grip = 0; p.bend = .45; p.nod = -.2; p.jaw = .7; p.haste = 2; break; }
+      case 'ouch': { const w2 = Math.exp(-this.t * 1.4), a = Math.sin(this.t * 26) * w2, arm = p.hand[this.picks]; arm.at.set(hog.at.x + (arm === l ? 2.6 : -2.6), p.hips.y + 6.2 + a * .7, hog.at.z + 3.4); arm.hz = 8; arm.grip = 0; p.bend = -.1; p.nod = -.5 * w2; p.tilt = a * .3; p.look = null; p.jaw = 1; p.haste = 2; break; }
       case 'roar': { const e = ease(this.t / .35) * (1 - ease((this.t - 1.4) / .5)), a = Math.sin(this.t * 34) * .05 * e; r.at.lerp(_v.set(p.hips.x - 5.4, p.hips.y + 6.4 + a, p.hips.z + 1), e); l.at.lerp(_v.set(p.hips.x + 5.4, p.hips.y + 6.4 - a, p.hips.z + 1), e); r.hz = l.hz = 5; p.bend = lerp(.3, -.3, e); p.nod = -.35 * e + a; p.jaw = 1.1 * e; p.stretch = 1 + .1 * e; p.haste = 1.6; break; }
       case 'laugh': { const h = Math.sin(this.t * 19); p.bend = .08 + h * .05; p.nod = -.3 + h * .07; p.jaw = .6 + h * .4; p.stretch = 1 + h * .035; p.haste = 2; break; }
       case 'charge': { p.yaw = .75; p.bend = .62; p.jaw = .6 + .2 * Math.sin(T * 23); p.nod = -.2; p.look = _look.set(hog.at.x + 14, 1, 0); p.haste = 1.4; break; }
