@@ -9429,6 +9429,7 @@ export class Player {
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },
       get railDistance() { return player.state === 'grind' ? player.grindT : 0; },
+      get walking() { return player.tightropeRail?.runOn ? player.tightropeRail : null; },
       get speed() { return player.speed; },
       get verticalSpeed() { return player.vVel; },
       get trickLandings() { return player.railTrickLandings; },
@@ -9441,6 +9442,7 @@ export class Player {
       launch: speed => player.launchFromFrame(speed),
       throwOff: (up, forward) => player.throwOffRail(up, forward),
       carryOnto: rail => player.carryGrindOnto(rail),
+      unsettle: push => { if (player.state === 'grind') player.balance = THREE.MathUtils.clamp(player.balance + push, -.8, .8); },
       shove: dx => { if (player.grounded) { player.pos.x += dx; player.prevPos.x += dx; } },
       slow: keep => {
         if (!player.grounded) return;
@@ -16546,10 +16548,11 @@ export class Player {
   // Catch directions also select tricks. Ease their OUTWARD influence while
   // they are released; inward correction always has full authority. This is
   // not an end-of-meter grace or a reset of the carried needle.
-  private safeGain(t: number, control: number, runSign: number): number {
-    if (TUNING.balanceSafePeriod <= 0) return 1;
+  private safeGain(t: number, control: number, runSign: number, atLeast = 0): number {
+    const period = Math.max(TUNING.balanceSafePeriod, atLeast);
+    if (period <= 0) return 1;
     if (Math.sign(control) !== runSign) return 1;
-    return THREE.MathUtils.smoothstep(t, 0, TUNING.balanceSafePeriod);
+    return THREE.MathUtils.smoothstep(t, 0, period);
   }
 
   // --------------------------------------------------------------- lip stall --
@@ -18191,8 +18194,8 @@ export class Player {
       else this.sideOnBalanceLatch = 0;
     }
     let control = lean * TUNING.balanceControl;
-    control *= this.safeGain(this.balanceEntryAge, control, runSign);
-    this.stepBalanceCore(dt, runSign, instability * calm, control, ramp, calm);
+    control *= this.safeGain(this.balanceEntryAge, control, runSign, rail.catchEase);
+    this.stepBalanceCore(dt * rail.needlePace, runSign, instability * calm, control, ramp, calm);
     if (this.invincible || this.balanceBoostT > 0) {
       this.balance = 0;
       this.balanceVel = 0;

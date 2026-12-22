@@ -35,6 +35,9 @@ export interface EncounterRider {
   /** The rail he is grinding, and how far along it (m from its first point); null and 0 off the rails. */
   readonly rail: Rail | null;
   readonly railDistance: number;
+  /** The rail he is walking like a tightrope, having run on to it off the end of the ground (`Rail.runOn`); null
+   * otherwise. He is then neither `supported` nor `holding`: what lies under a man on a wire is asked of the wire. */
+  readonly walking: Rail | null;
   /** Speed along his heading (m/s; along the rail in a grind), and up. */
   readonly speed: number;
   readonly verticalSpeed: number;
@@ -62,6 +65,9 @@ export interface EncounterRider {
   /** Carry the grind he is in straight on to a rail that lies along the one he is riding, rising to it as he would to
    * any catch: the same grind, its speed and needle kept. False if he is not grinding, or it is out of reach. */
   carryOnto(rail: Rail): boolean;
+  /** Knock the needle of the grind he is in this far to one side (its sign picks which; the whole arc is 1 either way),
+   * never so far as to throw him. Nothing off the rails. */
+  unsettle(push: number): void;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;
   /** Take the way off a rider who is on the ground: the share of his speed he keeps this step, 0 to stand him still. */

@@ -4,7 +4,7 @@ import { Rail } from '../rails';
 import { puffs } from '../puffs';
 import { litByGaze, type GazeLight } from './gorgonGaze';
 import type { LookingGlass } from './gorgonGlass';
-import { Dice, disposeTree, glowTexture, Kit, wrap } from './gorgonKit';
+import { Dice, disposeTree, glowTexture, Kit, steady, wrap } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
 
 // THE LINE: a ruined sea viaduct with three rails on it, made for as long as the chase lasts. Tiles of it
@@ -55,7 +55,7 @@ class RailLine {
     for (let i = 0; i < count; i++) {
       // (drawn by the tiles: the rail itself is only the line to ride)
       const rail = new Rail([new THREE.Vector3(x, GONE_Y, 0), new THREE.Vector3(x, GONE_Y, -1)], false);
-      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.settle = 1.6; rail.wobble = .75; rail.flush = true;
+      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.settle = 1.6; steady(rail, .3); rail.flush = true;
       this.rails.push(rail); this.free.push(rail);
     }
   }

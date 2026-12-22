@@ -93,13 +93,13 @@ class Pilot {
       if (cover.lane === lane) return on ? keep() : this.steer(laneX(lane), this.tap(20));
       return on ? this.do(this.hop(laneX(lane + Math.sign(cover.lane - lane)), 3)) : this.steer(laneX(cover.lane));
     }
-    // Her strike: be in another lane.
+    // Her strike: be in another lane, and once making for one, get there.
+    if (!on && this.goalUntil > this.t) return this.steer(this.goal);
     if (this.aware(`tell ${d.beat}`, /^tell/.test(d.beat) && this.boss.yankLane === lane)) {
       const to = laneX(lane === 1 ? (this.r.frame % 2 ? 0 : 2) : 1);
       if (on) return this.do(this.hop(to, 3));
-      this.goal = to; this.goalUntil = this.t + .8;
+      this.goal = to; this.goalUntil = this.t + .8; return this.steer(to);
     }
-    if (this.goalUntil > this.t) return this.steer(this.goal);
     const neck = d.stuck[0];
     if (this.aware('stuck', !!neck)) {
       const x = laneX(neck.lane), off = Math.abs(this.x - x);
@@ -159,6 +159,8 @@ await withBlockworksRuntime(async r => {
   assert.ok(p.grounded && !p.freeSkate, 'the rider starts on foot');
   const spawn = p.pos.clone(), tuning = JSON.stringify(r.TUNING), time = () => round(r.frame * dt), events = [];
 
+  // (what killed him, written down as it does)
+  let cause = null; const die = p.die; p.die = function (how, origin) { if (this.state !== 'dead') cause = how; return die.call(this, how, origin); };
   let tail = false, d = boss.diagnostics, last = { health: 10, stop: 0, state: p.state, brood: [0, 0, 0, 0] };
   /** One fixed step, its events written down and the fight's standing rules checked. */
   const step = sample => {
@@ -180,7 +182,7 @@ await withBlockworksRuntime(async r => {
       assert.ok(events.at(-1).by, `only a grind hurts her (${last.health} to ${d.health} in ${before.beat})`);
     }
     if (d.brood.length) last.brood[d.stop] = Math.max(last.brood[d.stop], boss.brood.killed);
-    if (p.state === 'dead' && last.state !== 'dead') events.push({ t: time(), death: d.beat, stop: d.stop, how: p.lastWipeout ?? null, rider: p.pos.toArray().map(round) });
+    if (p.state === 'dead' && last.state !== 'dead') events.push({ t: time(), death: d.beat, stop: d.stop, how: cause, rider: p.pos.toArray().map(round) });
     Object.assign(last, { health: d.health, stop: d.stop, state: p.state });
     return d;
   };
@@ -227,6 +229,42 @@ await withBlockworksRuntime(async r => {
   p.die('pit'); step({}); assert.equal(p.state, 'dead'); for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
   assert.equal(d.defeated, true, 'she stays beaten'); assert.equal(d.health, 0); assert.equal(boss.canFinish, false);
   run(new Pilot(r), 40, () => p.state === 'finished'); assert.equal(p.state, 'finished', `and away (${d.beat})`);
+
+  // Part five. What a rider may count on, a scene for each.
+  const at = stop => { p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); for (let i = 0; i < stop; i++) p.warpCheckpoint(l, 1); settle(); assert.equal(d.stop, stop); };
+  const scenes = { // (each may leave a number or two in the report)
+    /** [pipe] The deck's sides hold him, whatever he does at them. */
+    sides() {},
+
+    /** [ripple] What is to be hopped is red, and nothing else is. */
+    ripples() {},
+
+    /** [brood] Every snake comes at him, attacks him, and is ground from the head. */
+    brood() {},
+
+    /** [stare] There is a barricade to hide behind, in time, and it is never in his way. */
+    stare() {},
+
+    /** Half a minute into a run of grinds, when the needle is at its worst, there is still time to see it go. */
+    needle() {
+      // (from a nudge to nearly over with no hands, `age` seconds into it: the quickest of five)
+      const over = age => { let least = 9; for (let k = 0; k < 5; k++) {
+        Object.assign(p, { balance: .1, balanceVel: 0, balanceAge: age, noisePhase: k * 1.3 }); let n = 0;
+        for (; p.state === 'grind' && Math.abs(p.balance) < .85 && n < 60 * 9; n++) { p.invulnTimer = 1; for (const one of boss.tresses.all) one.worn = 0; r.tick({ grindHeld: true }); }
+        least = Math.min(least, n * dt); p.balance = p.balanceVel = 0;
+      } return round(least); };
+      for (const [stop, on, name] of [[2, () => d.ride && d.beat === 'torment', 'her hair'], [3, () => d.finale && p.state === 'grind' && d.beat !== 'rise', 'the last line']]) {
+        at(stop); boss.shown.add('brood 2'); run(new Pilot(r), 60, on); assert.ok(on(), `never got on to ${name}`);
+        boss.script = boss.idle(); boss.finale.marked.length = 0; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0;
+        const late = over(30); assert.ok(late > 1.8 && late < 6, `half a minute in, the needle is over in ${late} s on ${name}`); report[name] = late;
+      }
+    },
+
+    /** [walk] Off the end of the deck in the middle of a lane he walks the rail; well off it he falls. */
+    walk() {},
+  };
+  for (const scene of Object.values(scenes)) scene();
+  console.log(JSON.stringify(report));
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
   console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, and a death in the getaway that leaves her beaten.');
 }, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 60000 });

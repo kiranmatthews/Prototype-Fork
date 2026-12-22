@@ -8,7 +8,7 @@ import { Finale, type Show } from './gorgonFinale';
 import { HitRing, LaneMarks, Motes } from './gorgonFx';
 import { Gaze } from './gorgonGaze';
 import { Lock } from './gorgonHair';
-import { clamp, Dice, disposeTree, follow, lerp, smooth } from './gorgonKit';
+import { clamp, Dice, disposeTree, follow, lerp, smooth, steady } from './gorgonKit';
 import { GorgonRig, LOCKS } from './gorgonRig';
 import { SnakeKit } from './gorgonSnake';
 import { laneOf, laneX } from './gorgonLanes';
@@ -152,7 +152,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.tresses = new Tresses(this.kit, this.root); this.props = new Props(this.root, this.scraps);
     for (let i = 0; i < 2; i++) {
       const rail = new Rail(Array.from({ length: 16 }, (_, k) => new THREE.Vector3(0, -900, -k)), false);
-      rail.grindable = false; rail.slopeGravity = 0; rail.drive = 14.5; rail.drivePull = 11; rail.wobble = .6; rail.object.name = `Stone neck ${i + 1}`; this.uppers.push(rail);
+      rail.grindable = false; rail.slopeGravity = 0; rail.drive = 14.5; rail.drivePull = 11; steady(rail, .3); rail.object.name = `Stone neck ${i + 1}`; this.uppers.push(rail);
     }
     for (const lock of this.locks) lock.onCrumble = at => this.chip(at, 5);
     this.finale = new Finale(this, this.kit);

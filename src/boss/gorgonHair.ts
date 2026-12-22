@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Rail } from '../rails';
-import { clamp, follow, lerp, smooth } from './gorgonKit';
+import { clamp, follow, lerp, smooth, steady } from './gorgonKit';
 import { LOCKS, type GorgonRig } from './gorgonRig';
 import { Snake, type SnakeKit } from './gorgonSnake';
 import { laneX } from './gorgonLanes';
@@ -59,7 +59,7 @@ export class Lock {
   constructor(kit: SnakeKit, readonly index: number) {
     this.snake = new Snake(kit, { name: `Lock ${index}`, radius: LOCK_RADIUS, nodes: 30, rings: 54, root: .82, neck: .74, head: 1.02 });
     // (it hauls him up to her: a climb costs nothing, and a slow start is not a slow ride)
-    this.snake.rail.slopeGravity = 0; this.snake.rail.drive = 14.5; this.snake.rail.drivePull = 11; this.snake.rail.wobble = .6;
+    this.snake.rail.slopeGravity = 0; this.snake.rail.drive = 14.5; this.snake.rail.drivePull = 11; steady(this.snake.rail, .3);
     // (and it is what he wants, when there is a plain rail under it)
     this.snake.rail.magnet = 1;
   }

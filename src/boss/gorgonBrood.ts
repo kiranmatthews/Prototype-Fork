@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { EncounterRider } from './encounter';
-import { clamp, follow, lerp, smooth } from './gorgonKit';
+import { clamp, follow, lerp, smooth, steady } from './gorgonKit';
 import { crestHeight, Snake, type SnakeKit } from './gorgonSnake';
 import { LANES, laneX } from './gorgonLanes';
 import { RAIL_Y } from './gorgonTrack';
@@ -38,7 +38,7 @@ export class Slitherling {
 
   constructor(kit: SnakeKit, index: number) {
     this.snake = new Snake(kit, { name: `Slitherling ${index}`, radius: SLITHER.radius, nodes: 22, rings: SLITHER.beads * 7, beads: SLITHER.beads, root: .5, neck: .9, head: .95 });
-    this.snake.shown = false; this.phase = index * 1.7;
+    this.snake.shown = false; this.phase = index * 1.7; steady(this.snake.rail, .4);
   }
 
   get alive(): boolean { return this.state !== 'off' && this.state !== 'dying'; }
