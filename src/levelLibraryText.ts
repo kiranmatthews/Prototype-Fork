@@ -19,9 +19,11 @@ export function packLibrary(json: string): string {
   return text;
 }
 
+export const isPackedLibrary = (stored: string): boolean => stored.startsWith(PACKED);
+
 /** The JSON text of a stored library, however it was stored. */
 export function libraryText(stored: string): string {
-  if (!stored.startsWith(PACKED)) return stored;
+  if (!isPackedLibrary(stored)) return stored;
   const bytes = new Uint8Array(Math.ceil((stored.length - PACKED.length) * 15 / 8));
   let bits = 0, held = 0, n = 0;
   for (let i = PACKED.length; i < stored.length; i++) {

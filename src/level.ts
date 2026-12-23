@@ -255,7 +255,7 @@ import {
 import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
-import { libraryText, packLibrary } from "./levelLibraryText";
+import { isPackedLibrary, libraryText, packLibrary } from "./levelLibraryText";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
 /** What the on-foot box clamber asks of a level's fixed surfaces. */
 export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
@@ -2924,6 +2924,32 @@ export function isBuiltin(id: string): boolean {
 // One localStorage key holds the whole list, in menu order, data and all.
 const USER_KEY = "solProtoUserLevels";
 let USER_CACHE: LevelEntry[] | null = null;
+/** Packed libraries that came back below. Each key goes once the library that holds its levels is stored. */
+let returnedLibraries: string[] = [];
+/** A page from before libraries were packed (a rolled back release, a page out of the cache) cannot read one. With its
+ * first save it moves the text aside. The levels in it come back here; one that has been edited since comes back beside it. */
+function takeBackPackedLibraries(list: LevelEntry[]): void {
+  const keys = Array.from({ length: localStorage.length ?? 0 }, (_, i) => localStorage.key(i) ?? '').filter(key => key.startsWith(`${USER_KEY}Recovery.v1:`));
+  for (const key of keys) try {
+    const stored = localStorage.getItem(key) ?? ''; if (!isPackedLibrary(stored)) continue;
+    const text = libraryText(stored), raw: unknown = levelJsonTextWithinLimits(text, MAX_LEVEL_PACK_BYTES, 14) ? JSON.parse(text) : null;
+    const entries = Array.isArray(raw) ? raw.map(item => normalizeUserLevelEntries([item])?.[0]) : [];
+    const back: (LevelEntry | undefined)[] = [], taken = new Set([...list, ...entries].map(entry => entry?.id));
+    for (const entry of entries) {
+      const there = entry && list.find(other => other.id === entry.id);
+      if (!entry || !there) back.push(entry);
+      else if (JSON.stringify(there) !== JSON.stringify(entry)) {
+        let n = 1; while (taken.has(`u${n}`)) n++; taken.add(`u${n}`);
+        const name = cleanLevelName(`Recovered: ${entry.name}`);
+        back.push(normalizeUserLevelEntries([{ id: `u${n}`, name, data: { ...entry.data, name } }])?.[0]);
+      }
+    }
+    // (All of it or nothing: a text with a level that this page cannot read either stays where it is, whole.)
+    if (!entries.length || !back.every(entry => entry !== undefined) || list.length + back.length > MAX_USER_LEVELS) continue;
+    list.push(...back as LevelEntry[]); returnedLibraries.push(key);
+  } catch { /* not readable: it stays where it is */ }
+}
+
 let LAST_USER_WRITE_OK = true;
 let unreadUserLibrary: string | null = null;
 // Only entry trees cloned/validated and retained by this registry are trusted.
@@ -4306,6 +4332,7 @@ export function getUserLevels(): LevelEntry[] {
     incomplete = true;
   }
   if (incomplete && original !== null) unreadUserLibrary = original;
+  try { takeBackPackedLibraries(list); } catch { /* no storage: nothing was moved aside */ }
   USER_CACHE = list.map(retainUserLevelEntry);
   return [...USER_CACHE];
 }
@@ -4318,6 +4345,26 @@ export function setUserLevels(list: LevelEntry[]): boolean {
  * saves still retain an exportable session copy through setUserLevels. */
 export function restoreUserLevels(list: LevelEntry[]): boolean {
   return writeUserLevels(list, true);
+}
+
+function storeUserLibrary(json: string): void {
+  const store = () => {
+    try { localStorage.setItem(USER_KEY, json); }
+    catch {
+      // (More detail than getUserLevels accepts would be stored and never come back: no better than no room.)
+      if (!levelJsonTextWithinLimits(json, MAX_LEVEL_PACK_BYTES, 14)) throw new Error('Too much detail to be read back');
+      localStorage.setItem(USER_KEY, packLibrary(json));
+    }
+  };
+  const returned = returnedLibraries.map(key => [key, localStorage.getItem(key)] as const);
+  try { store(); }
+  catch (error) {
+    // Where the store has no room for both, the new text takes the place of the one whose levels it now holds.
+    if (!returned.length) throw error;
+    for (const [key] of returned) localStorage.removeItem(key);
+    try { store(); } catch { for (const [key, text] of returned) if (text !== null) localStorage.setItem(key, text); throw error; }
+  }
+  for (const key of returnedLibraries.splice(0)) localStorage.removeItem(key);
 }
 
 function writeUserLevels(list: LevelEntry[], requirePersistence: boolean): boolean {
@@ -4346,8 +4393,7 @@ function writeUserLevels(list: LevelEntry[], requirePersistence: boolean): boole
     // Frozen entries have stable serialization as well as stable validation.
     // Assemble the bounded pack without traversing every untouched scene.
     const json = `[${replacement.map(entry => CANONICAL_USER_ENTRIES.get(entry)!.json).join(",")}]`;
-    try { localStorage.setItem(USER_KEY, json); }
-    catch { localStorage.setItem(USER_KEY, packLibrary(json)); }
+    storeUserLibrary(json);
     unreadUserLibrary = null;
     USER_CACHE = replacement;
     LAST_USER_WRITE_OK = true;
