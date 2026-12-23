@@ -725,14 +725,16 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   foe('carrier', X + 7.44, Y, 'Ropes: the robot with the crate', { carry: 'wood', ...legs(3, 1.3), phase: 1.167, wake: 9.9 });
   row(mid - 5.56, Y + .92, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Ropes: the row behind the rope');
   // Each of the three has a box out behind the far end of it. That is where he has to let go, and a Spin from there reaches it: one Spin, and
-  // off. (Behind his line, so that a leap without a Spin goes past in front of it.)
-  for (const [i, [x, y]] of [[one + 2.2, 3.2], [mid + 2.4, 5.6], [two + 2.2, 10.7]].entries()) crate(x, Y + y, 'wood', `Ropes: the box at the end of the ${['first rope', 'net', 'second rope'][i]}`, { p: [r(x), r(Y + y), LINE - 1.3] });
-  // (Who falls short of the terrace, or lets go of the second rope too soon, is thrown up to try again.)
-  net(two - .6, two + 4.4, Y + 3, 'Ropes: the net under the second rope');
+  // off. (So far behind his line that a leap without a Spin goes past in front of it, with the stick held up as well.)
+  for (const [i, [x, y]] of [[one + 2.2, 3.2], [mid + 2.4, 5.6], [two + 2.2, 10.7]].entries()) crate(x, Y + y, 'wood', `Ropes: the box at the end of the ${['first rope', 'net', 'second rope'][i]}`, { p: [r(x), r(Y + y), LINE - 1.55] });
+  // (Who falls short of the terrace, or lets go of the second rope too soon, is thrown up over its edge. The wall down from it keeps him from
+  // flying on underneath.)
+  net(two - .6, two + 4.2, Y + 3, 'Ropes: the net under the second rope');
+  deck(two + 4.3, two + 4.8, Y + 9.6, 'Ropes: the wall up to the next terrace', CREAM, 7.6);
   // Beyond the last of them a steel arrow, where the leap comes down. With Jump held it throws him six metres high, and there one more of these
   // boxes hangs; without, four, and it is out of reach. Nothing happens to whoever misses the arrow, or comes back for the box.
   const arrow = r(two + 7), lid = Y + 9.6 + BOX;
-  crate(arrow, Y + 9.6, 'metalbounce', 'Ropes: the arrow beyond the second rope'); crate(arrow + 4.9, lid + 6.1, 'wood', 'Ropes: the box over the arrow', { p: [r(arrow + 4.9), r(lid + 6.1), LINE - 1.3] });
+  crate(arrow, Y + 9.6, 'metalbounce', 'Ropes: the arrow beyond the second rope'); crate(arrow + 4.9, lid + 6.1, 'wood', 'Ropes: the box over the arrow', { p: [r(arrow + 4.9), r(lid + 6.1), LINE - 1.55] });
   phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y, arrow, one: r(Y + 2.9), between: r(Y + 5.5), two: r(Y + 10.4) });
   rest(X + 1.9, Y, 'boxes'); // (behind the landing, so that the robot has nothing dark behind it)
   X = r(two + 4.8); Y = r(Y + 9.6);
@@ -779,12 +781,12 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // leap has the chain all the same. Straight through it goes as well.)
   const last = row(X + 9.9, Y, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Balls: the row before the chains');
   for (let i = 0; i < 3; i++) add({ t: 'pendulum', p: [r(first + i * dx), r(Y + 4.4 + i * up), LINE], len: 8, amp: .56, speed: swing(4), phase: r(i * Math.PI / 2), yaw: 100, grp: GR.movers, nm: `Balls: ball ${i + 1}, held by its chain` });
-  water(edge, first + 2 * dx + 3.4, Y, 'Balls: the drop');
+  water(edge, first + 2 * dx + 1.8, Y, 'Balls: the drop');
   // THE LAST STEP IS SIX METRES HIGH, and a steel arrow stands before it: down on it off the third chain, Jump held, and he is thrown up on to
   // the top. (Who misses it stands on the same floor as it does, and hops on.)
   const foot = Y + 3.45, spring = r(first + 2 * dx + 5.2), wall = r(spring + 5.25), top = r(foot + BOX + 4.9);
-  terrace(first + 2 * dx + 3.4, wall + .4, foot, 'Balls: the landing');
-  deck(wall + .02, wall + 1.6, top - 2.3, 'Balls: the last step', CREAM, top - 2.3 - foot + 1);
+  terrace(first + 2 * dx + 1.8, wall - .4, foot, 'Balls: the landing');
+  deck(wall - .5, wall, top, 'Balls: the last step', CREAM, top - foot + 2.4);
   crate(spring, foot, 'metalbounce', 'Balls: the arrow before the last step');
   // Off the way: from the ladder he sees two floors of one height. The way goes on to the right. To the left, over the pipe he came out of, a
   // robot carries an arrow to and fro under three boxes, and the arrow drives on while it throws him: on at the end of its walk with Jump held,

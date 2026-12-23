@@ -417,7 +417,7 @@ export function phrases(b, course) {
     },
     *'cargo*'() { yield* F.cargo(true); },
     *ropes() {
-      const t = m.ropes, struck = move => b.spinning(move, () => level.crates.some(c => c.alive && c.mesh.position.z < p.pos.z - 1 && c.mesh.position.distanceTo({ x: p.pos.x, y: p.pos.y + .9, z: p.pos.z }) < 1.75));
+      const t = m.ropes, struck = move => b.spinning(move, () => level.crates.some(c => c.alive && c.mesh.position.z < p.pos.z - 1 && c.mesh.position.distanceTo({ x: p.pos.x, y: p.pos.y + .9, z: p.pos.z }) < 1.86));
       if (!p.freeSkate) { yield* b.to(t.edge - 2.4); yield* b.until(() => b.near(2, .75), {}, 400, 'the rope'); }
       // (up to the height of the box that hangs behind the far end of each, and no further: a Spin there, and off)
       const at = y => p.pos.y < y - .1 ? 1 : p.pos.y > y + .5 ? -1 : 0, out = (i, y) => struck(b.until(k => k >= 6 && b.far(i, .82) && Math.abs(p.pos.y - y) < .9, () => ({ y: at(y) }), 600, 'the far end of the rope'));
