@@ -42,12 +42,13 @@ const say = (title, list, text) => { write(`\n${title}: ${list.length ? list.len
 // ---- every triangle of the park in level metres
 const pos = [], tris = [], parts = data.components.filter(c => c.t === 'mesh' && c.vertices), others = {};
 for (const c of data.components) others[c.t] = (others[c.t] ?? 0) + 1;
-const add = (c, corners, faces, body, seen, solid) => { const first = pos.length / 3; for (const p of corners) pos.push(...p); for (let i = 0; i < faces.length; i += 3) tris.push({ a: first + faces[i], b: first + faces[i + 1], c: first + faces[i + 2], part: c, body, seen, solid }); };
+const add = (c, corners, faces, body, seen, solid, again) => { const first = pos.length / 3; for (const p of corners) pos.push(...p); for (let i = 0; i < faces.length; i += 3) tris.push({ a: first + faces[i], b: first + faces[i + 1], c: first + faces[i + 2], part: c, body, seen, solid, again }); };
 const names = new Map((data.groups ?? []).map((g, i) => [g.id ?? i, g.nm ?? '']));
-for (const c of parts) {
-  const v = c.vertices, a = (c.yaw ?? 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), s = c.s ?? [1, 1, 1], corners = [];
-  for (let i = 0; i < v.length; i += 3) { const x = v[i] * s[0], z = v[i + 2] * s[2]; corners.push([c.p[0] + x * cs + z * sn, c.p[1] + v[i + 1] * s[1], c.p[2] - x * sn + z * cs]); }
-  add(c, corners, c.indices, `${names.get(c.grp) ?? c.grp ?? ''}/${c.nm ?? '?'}`, c.invisible !== true && c.paint !== undefined && c.visible !== false, c.solid !== false);
+// (one that stands in many places is looked at in the first of them; in the others it is only there)
+for (const c of parts) for (const [again, [px, py, pz, turn, size = 1]] of [[0, 0, 0, 0], ...(c.copies ?? [])].entries()) {
+  const v = c.vertices, a = ((c.yaw ?? 0) + turn) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), s = (c.s ?? [1, 1, 1]).map(k => k * size), corners = [];
+  for (let i = 0; i < v.length; i += 3) { const x = v[i] * s[0], z = v[i + 2] * s[2]; corners.push([c.p[0] + px + x * cs + z * sn, c.p[1] + py + v[i + 1] * s[1], c.p[2] + pz - x * sn + z * cs]); }
+  add(c, corners, c.indices, `${names.get(c.grp) ?? c.grp ?? ''}/${c.nm ?? '?'}`, c.invisible !== true && c.paint !== undefined && c.visible !== false, c.solid !== false, again > 0);
 }
 const T = tris.length, P = new Float64Array(pos), N = new Float64Array(T * 3), AREA = new Float64Array(T), p = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
 tris.forEach((t, i) => { const [ax, ay, az] = p(t.a), [bx, by, bz] = p(t.b), [cx, cy, cz] = p(t.c), x = (by - ay) * (cz - az) - (bz - az) * (cy - ay), y = (bz - az) * (cx - ax) - (bx - ax) * (cz - az), z = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), l = Math.hypot(x, y, z); AREA[i] = l / 2; N.set(l ? [x / l, y / l, z / l] : [0, 0, 0], i * 3); });
@@ -169,7 +170,7 @@ if (want('edges')) {
 // ---- cracks: past an open edge of the ground nothing is drawn for a few centimetres, and then the ground goes on at the same height
 if (want('cracks')) {
   const edges = new Map(), OUT = [.003, .006, .01, .015, .02, .03, .05, .08, .12, .18, .25], open = [];
-  tris.forEach((t, i) => { if (!t.seen || !t.solid || AREA[i] < 1e-7 || N[i * 3 + 1] < .35) return; for (const [a, b, c] of [[t.a, t.b, t.c], [t.b, t.c, t.a], [t.c, t.a, t.b]]) { const u = W[a], v = W[b], k = u < v ? `${u},${v}` : `${v},${u}`, e = edges.get(k); if (u === v) continue; if (e) e.n++; else edges.set(k, { n: 1, a, b, c, i }); } });
+  tris.forEach((t, i) => { if (!t.seen || !t.solid || t.again || t.part.outOfBounds || AREA[i] < 1e-7 || N[i * 3 + 1] < .35) return; for (const [a, b, c] of [[t.a, t.b, t.c], [t.b, t.c, t.a], [t.c, t.a, t.b]]) { const u = W[a], v = W[b], k = u < v ? `${u},${v}` : `${v},${u}`, e = edges.get(k); if (u === v) continue; if (e) e.n++; else edges.set(k, { n: 1, a, b, c, i }); } });
   for (const e of edges.values()) {
     if (e.n > 1) continue; const a = p(e.a), b = p(e.b), c = p(e.c), l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l < .05) continue;
     let ox = -(b[2] - a[2]) / l, oz = (b[0] - a[0]) / l; if ((c[0] - a[0]) * ox + (c[2] - a[2]) * oz > 0) { ox = -ox; oz = -oz; }
@@ -189,10 +190,11 @@ if (want('cracks')) {
 }
 // ---- backs and coplanar pairs, from points strewn over every surface
 const SKY = [.2, .6, 1.1].flatMap(up => Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * Math.cos(up), Math.sin(up), Math.sin(i * Math.PI / 6) * Math.cos(up)]));
+const EYES = (() => { const cells = new Map(); for (const [x, y, z] of lines.flatMap(nodesOf)) { const at = [x, y + 3, z], key = `${Math.floor(at[0] / 40)},${Math.floor(at[2] / 40)}`; if (!(cells.get(key)?.[1] >= at[1])) cells.set(key, at); } return [...cells.values()]; })();
 if (want('backs') || want('coplanar')) {
   let s = 7; const rand = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }, backs = [], flat = [];
   tris.forEach((t, i) => {
-    if (!t.seen || AREA[i] < .002) return; const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], count = Math.min(40, Math.max(1, Math.round(AREA[i] / .8))), a = p(t.a), b = p(t.b), c = p(t.c);
+    if (!t.seen || t.again || AREA[i] < .002) return; const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], count = Math.min(40, Math.max(1, Math.round(AREA[i] / .8))), a = p(t.a), b = p(t.b), c = p(t.c);
     if (t.part.solid === false && /flag|net|pennant|far-/.test(t.part.paint)) return; // (cloths are drawn from both sides, and nobody gets behind an island on the horizon)
     for (let k = 0; k < count; k++) {
       let u = count === 1 ? 1 / 3 : rand(), v = count === 1 ? 1 / 3 : rand(); if (u + v > 1) { u = 1 - u; v = 1 - v; } u = .04 + u * .88; v = .04 + v * .88; if (u + v > .96) continue;
@@ -201,7 +203,9 @@ if (want('backs') || want('coplanar')) {
         if (near(seen, q, .014, j => j === i).some(h => N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2] < -.9)) continue; // (another face covers it)
         const thin = first(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin && (!thin.front || thin.d < .15)) continue; // (a thin body: its other side is there; or a plate laid on a wall)
         // what lies behind it is a place to look from if it sees the sky: a hollow under a deck or inside a roof does not
-        const o = q.map((w, j) => w - n[j] * .3), sky = SKY.filter(way => !first(seen, o, way)).length; if (o[1] > sea && sky > 2) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q }); }
+        // (what stands far outside is seen from the park alone: from over its rails and copings)
+        const o = q.map((w, j) => w - n[j] * .3), out = EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
+        const watched = out && EYES.some(e => { const way = e.map((v, j) => v - q[j]), l = Math.hypot(...way); return way.reduce((sum, v, j) => sum + v * n[j], 0) < -.03 * l && !first(seen, o, way.map(v => v / l), l); }); if (o[1] > sea && (sky > 2 || watched)) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q }); }
       if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .9995 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker, for no back is drawn; and two that cross, be it by two degrees, share a line and no more)
         // (inside the other one, not on its border)
         const A = p(o.a), B = p(o.b), C = p(o.c), tri = new THREE.Triangle(new THREE.Vector3(...A), new THREE.Vector3(...B), new THREE.Vector3(...C)), bary = tri.getBarycoord(new THREE.Vector3(...q), new THREE.Vector3()); const e = .02; if (!bary || bary.x < e || bary.y < e || bary.z < e) continue;
@@ -219,7 +223,7 @@ if (want('floating')) {
   const pieces = new Map(); tris.forEach((t, i) => { if (!t.seen) return; const r = find(W[t.a]); let q = pieces.get(r); if (!q) pieces.set(r, q = { r, corners: new Set(), t, area: 0 }); q.area += AREA[i]; q.corners.add(t.a); q.corners.add(t.b); q.corners.add(t.c); });
   const pieceOf = i => find(W[tris[i].a]), list = [];
   for (const q of pieces.values()) {
-    if (q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
+    if (q.t.again || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
     const c = [...q.corners].map(p).sort((a, b) => a[1] - b[1]), some = c.filter((_, i) => i < 40 || i % Math.ceil(c.length / 60) === 0); if (!some.some(v => inBox(v[0], v[2])) || c[0][1] < sea - .3) continue;
     let touches = false, gap = Infinity; for (const v of some) { if (near(seen, v, .1, i => pieceOf(i) === q.r).length) { touches = true; break; } const h = hits(seen, [v[0], v[1] + .02, v[2]], [0, -1, 0], 60).find(h => pieceOf(h.i) !== q.r); if (h) gap = Math.min(gap, h.d); }
     if (!touches) { // (another piece may stick into this one between its corners)
@@ -232,10 +236,10 @@ if (want('floating')) {
 }
 // ---- traps and holes: walk the whole park on foot, over a grid of floors
 if (want('traps')) {
-  // (what hands him back to where he last stood is a way home: an `outOfBounds` sheet, and the sea under the land)
+  // (what hands him back to where he last stood is a way home: an `outOfBounds` sheet, the ground outside the park, and the sea under the land)
   const land = (x, z) => (data.toonPark?.land ?? []).some(b => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
-  const G = .75, OX = .3719, OZ = .4133; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; tris.forEach((t, i) => { if (!t.solid || N[i * 3 + 1] < .3) return; for (const c of [t.a, t.b, t.c]) { if (P[c * 3 + 1] < sea - 1) continue; x0 = Math.min(x0, P[c * 3]); x1 = Math.max(x1, P[c * 3]); z0 = Math.min(z0, P[c * 3 + 2]); z1 = Math.max(z1, P[c * 3 + 2]); } });
-  x0 -= 3; z0 -= 3; x1 += 3; z1 += 3; if (box) [x0, z0, x1, z1] = box; const nx = Math.ceil((x1 - x0) / G) + 1, nz = Math.ceil((z1 - z0) / G) + 1, cells = Array.from({ length: nx * nz }, () => null), any = new Uint8Array(nx * nz); let nodes = [];
+  const G = .75, OX = .3719, OZ = .4133; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; tris.forEach((t, i) => { if (!t.solid || t.part.outOfBounds || N[i * 3 + 1] < .3) return; for (const c of [t.a, t.b, t.c]) { if (P[c * 3 + 1] < sea - 1) continue; x0 = Math.min(x0, P[c * 3]); x1 = Math.max(x1, P[c * 3]); z0 = Math.min(z0, P[c * 3 + 2]); z1 = Math.max(z1, P[c * 3 + 2]); } });
+  x0 = Math.floor((x0 - 3) / G) * G; z0 = Math.floor((z0 - 3) / G) * G; x1 += 3; z1 += 3; if (box) [x0, z0, x1, z1] = box; const nx = Math.ceil((x1 - x0) / G) + 1, nz = Math.ceil((z1 - z0) / G) + 1, cells = Array.from({ length: nx * nz }, () => null), any = new Uint8Array(nx * nz); let nodes = [];
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
     const x = x0 + (i + OX) * G, z = z0 + (k + OZ) * G, floors = []; let h = hits(solid, [x, 400, z], [0, -1, 0]);
     // (a ray can slip through the seam of two bodies: what a second or a third one beside it finds higher up is the ground)
@@ -251,8 +255,10 @@ if (want('traps')) {
   const flood = (starts, back) => { const seenN = new Uint8Array(nodes.length), stack = [...starts]; for (const n of starts) seenN[n] = 1; while (stack.length) { const a = nodes[stack.pop()]; if (a.home && !back) continue; const i = Math.round((a.x - x0) / G - OX), k = Math.round((a.z - z0) / G - OZ); for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const u = i + di, v = k + dk; if (u < 0 || v < 0 || u >= nx || v >= nz) continue; for (const b of cells[v * nx + u]) if (!seenN[b.n] && (back ? go(b, a, di * di + dk * dk > 1) : go(a, b, di * di + dk * dk > 1))) { seenN[b.n] = 1; stack.push(b.n); } } } return seenN; };
   const [sx, sy, sz] = data.spawn; let start = null, bestD = Infinity; for (const n of nodes) { const d = Math.hypot(n.x - sx, (n.y - sy) * 2, n.z - sz); if (d < bestD) { bestD = d; start = n; } }
   const reach = flood([start.n], false), back = flood([start.n, ...nodes.filter(n => n.home).map(n => n.n)], true), left = new Uint8Array(nodes.length), traps = [], shut = [];
-  const patches = (pick, list) => { left.fill(0); for (const n of nodes) { if (left[n.n] || !pick(n)) continue; const q = [n], got = []; left[n.n] = 1; while (q.length) { const a = q.pop(); got.push(a); const i = Math.round((a.x - x0) / G - OX), k = Math.round((a.z - z0) / G - OZ); for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + di, v = k + dk; if (u < 0 || v < 0 || u >= nx || v >= nz) continue; for (const b of cells[v * nx + u]) if (!left[b.n] && pick(b) && Math.abs(b.y - a.y) < 1.2) { left[b.n] = 1; q.push(b); } } } list.push({ area: got.length * G * G, at: got.reduce((s, a) => [s[0] + a.x / got.length, s[1] + a.y / got.length, s[2] + a.z / got.length], [0, 0, 0]), low: Math.min(...got.map(a => a.y)), body: tris[got[got.length / 2 | 0].tri].body }); } list.sort((a, b) => b.area - a.area); };
-  patches(n => reach[n.n] && !back[n.n] && !n.wet, traps); patches(n => !reach[n.n] && !n.wet && n.up > .8, shut);
+  const patches = (pick, list) => { left.fill(0); for (const n of nodes) { if (left[n.n] || !pick(n)) continue; const q = [n], got = []; left[n.n] = 1; while (q.length) { const a = q.pop(); got.push(a); const i = Math.round((a.x - x0) / G - OX), k = Math.round((a.z - z0) / G - OZ); for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + di, v = k + dk; if (u < 0 || v < 0 || u >= nx || v >= nz) continue; for (const b of cells[v * nx + u]) if (!left[b.n] && pick(b) && Math.abs(b.y - a.y) < 1.2) { left[b.n] = 1; q.push(b); } } } list.push({ area: got.length * G * G, at: got.reduce((s, a) => [s[0] + a.x / got.length, s[1] + a.y / got.length, s[2] + a.z / got.length], [0, 0, 0]), low: got.reduce((y, a) => Math.min(y, a.y), Infinity), body: tris[got[got.length / 2 | 0].tri].body }); } list.sort((a, b) => b.area - a.area); };
+  // (inside a hollow body, a pier or a bank, nobody stands: most of what one would see from there is the back of its walls)
+  const within = (x, y, z) => { let n = 0; for (let k = 0; k < 8; k++) { const h = first(solid, [x, y, z], [Math.cos(k * Math.PI / 4 + .1), 0, Math.sin(k * Math.PI / 4 + .1)]); if (h && !h.front) n++; } return n > 4; };
+  patches(n => reach[n.n] && !back[n.n] && !n.wet && !within(n.x, n.y + .5, n.z), traps); patches(n => !reach[n.n] && !n.wet && !n.home && n.up > .8, shut);
   const text = q => `${q.area.toFixed(0)} m2 round (${q.at.map(f1).join(', ')}), ${q.body}`;
   say('TRAPS (reached, but no way back to the spawn on foot)', traps.filter(q => q.area > 3), text); say('GROUND HE NEVER REACHES ON FOOT (roofs and rims are fine)', shut.filter(q => q.area > 12), text);
   // holes: a place with ground on every side of it and none itself. (A ray can slip between two faces that share an edge: a hole is
@@ -264,15 +270,14 @@ if (want('traps')) {
   {
     const edges = new Map(), gaps = [], there = (x, y, z) => { const i = Math.round((x - x0) / G - OX), k = Math.round((z - z0) / G - OZ); for (let u = i - 1; u <= i + 1; u++) for (let v = k - 1; v <= k + 1; v++) if (u >= 0 && v >= 0 && u < nx && v < nz && cells[v * nx + u].some(n => reach[n.n] && Math.abs(n.y - y) < .7)) return true; return false; }; // (into the sea he may fall)
     tris.forEach((t, i) => { if (!t.solid || AREA[i] < 1e-7 || N[i * 3 + 1] < .62) return; for (const [a, b, c] of [[t.a, t.b, t.c], [t.b, t.c, t.a], [t.c, t.a, t.b]]) { const u = W[a], v = W[b], k = u < v ? `${u},${v}` : `${v},${u}`, e = edges.get(k); if (u === v) continue; if (e) e.n++; else edges.set(k, { n: 1, a, b, c, i }); } });
-    const falls = (x, y, z) => { const h = first(solid, [x, y + .7, z], [0, -1, 0]); return !h || tris[h.i].part.outOfBounds === true; }; // (a step up is ground too)
+    const falls = (x, y, z) => { const h = first(solid, [x, y + .7, z], [0, -1, 0]); return !h || tris[h.i].part.outOfBounds === true && !tris[h.i].seen; }; // (a step up is ground too, and so is what lies outside the park)
     for (const e of edges.values()) {
       if (e.n > 1) continue; const a = p(e.a), b = p(e.b), c = p(e.c), l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l < .3) continue;
       let ox = -(b[2] - a[2]) / l, oz = (b[0] - a[0]) / l; if ((c[0] - a[0]) * ox + (c[2] - a[2]) * oz > 0) { ox = -ox; oz = -oz; }
       const count = Math.max(1, Math.round(l / .3));
       for (let k = 0; k < count; k++) {
         const [x, y, z] = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * (k + .5) / count); if (!inBox(x, z) || !dry(x + ox * .3, z + oz * .3) || y < sea + .4 || first(solid, [x - ox * .15, y + .05, z - oz * .15], [0, 1, 0], 1.4)) continue; // (he cannot stand there)
-        let inside = 0; for (let n = 0; n < 8; n++) { const h = first(solid, [x + ox * .3, y + .3, z + oz * .3], [Math.cos(n * Math.PI / 4), 0, Math.sin(n * Math.PI / 4)]); if (h && !h.front) inside++; }
-        const over = first(solid, [x + ox * .3, y + .3, z + oz * .3], [0, 1, 0]); if (inside > 4 || over && !over.front && over.d < 3) continue; // (inside a hollow body: nobody stands there)
+        const over = first(solid, [x + ox * .3, y + .3, z + oz * .3], [0, 1, 0]); if (within(x + ox * .3, y + .3, z + oz * .3) || over && !over.front && over.d < 3) continue;
         if (![.08, .2, .32, .44].every(o => falls(x + ox * o, y, z + oz * o)) || first(solid, [x - ox * .05, y + .5, z - oz * .05], [ox, 0, oz], .5)) continue;
         let wide = 0; for (let o = .5; o < 1.25 && !wide; o += .08) { const h = first(solid, [x + ox * o, y + .5, z + oz * o], [0, -1, 0], 1.1); if (h && h.front) wide = o; } const wall = first(solid, [x - ox * .05, y + .5, z - oz * .05], [ox, 0, oz], 1.25); if (wall && (!wide || wall.d < wide)) wide = wall.d;
         if (wide) gaps.push({ got: there(x, y, z), key: `${tris[e.i].body} [${tris[e.i].part.paint}] ${Math.round(x / 6)} ${Math.round(z / 6)}`, size: l / count, wide, at: [x, y, z], name: tris[e.i].body });

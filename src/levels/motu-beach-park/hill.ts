@@ -3,6 +3,7 @@ import type { Curve, Point } from '../../parkKit/curves';
 import { fill } from '../../parkKit/fill';
 import type { Zone } from '../../parkKit/plan';
 import { surface, type Surface } from '../../parkKit/surfaces';
+import { TOWN } from './coast';
 import { BATHS, Y, table, type XZ } from './lines';
 import { framed, house } from './props/town';
 import type { Site } from './site';
@@ -21,6 +22,13 @@ const BROW: readonly (readonly [x: number, z: number, y: number])[] = [[-36, 91.
 /** Its top, a little behind the brow: its middle, how much it adds, and how far that reaches along and across. */
 const TOP = { at: [-6, 130] as XZ, high: 8, along: 25, across: 15 };
 
+/** THE PARK'S EDGE ON THE HILL: a stone wall with a hedge on it, close behind the high road, the reservoir's deck and the flume. The heights are those of its stone: it holds the hill
+ * up behind the lookout. */
+export const GARDEN_WALL = C.spline([[-76, 88.4, 14.6], [-68, 90.6, 16.4], [-60, 91.9, 17.6], [-52, 92.1, 18.6], [-45, 92.2, 19.9], [-40.8, 95.4, 22.6], [-37.6, 99.6, 26.4], [-35.4, 104.4, 29], [-31.4, 109.8, 29.8], [-25.8, 113.6, 30], [-19, 115.5, 30], [-12, 116, 30], [-5, 115.4, 29.8], [1.5, 113.6, 29.2], [7, 110.6, 28.3], [12.4, 107.8, 27.6], [17.8, 105, 27], [22, 101.2, 26], [26.6, 98.8, 24.6], [31.4, 98.6, 23.6], [35.6, 99.6, 22.8]], { step: 3 });
+/** What lies beyond it is somebody's garden, and whoever gets there is taken back into the park; so is one who falls off the high road's outer side, or over the flume's. */
+const GARDENS: Curve = { closed: true, points: [[-160, 0, 38], [-99.6, 0, 38], [-99.6, 0, 56], [-98.4, 0, 62], [-96.4, 0, 68], [-93, 0, 74.4], [-87.6, 0, 80], [-81, 0, 84.8], ...GARDEN_WALL.points, [42, 0, 101.2], [48, 0, 101.4], [54.8, 0, 99.8], [60.8, 0, 95], [64.6, 0, 88.6], [120, 0, 88.6], [120, 0, 260], [-160, 0, 260]] };
+/** (and the bank between that road and the wall, from under the road's middle on) */
+const BANK: Curve = { closed: true, points: [[-84, 0, 77], [-78, 0, 78.6], [-70, 0, 82.4], [-61, 0, 84.8], [-52, 0, 85.4], [-44.4, 0, 84.8], [-44.4, 0, 92.4], ...C.reverse(C.part(GARDEN_WALL, 0, 32)).points] };
 export interface Rock { /** The height of its face at a place, or null where there is none. */ at(x: number, z: number): number | null }
 
 export function hill(site: Site): void {
@@ -29,13 +37,16 @@ export function hill(site: Site): void {
   // (and under the bed in the corner between the terraces' wall and the spillway)
   site.keep(C.plot([1.9, .4, 47.2], [3.6, .4, 47.6], [2.9, .4, 50.6], [-1.2, .4, 51.4], [2.1, .4, 50]), { under: .3 });
   const rock = pile(z, site);
+  gardenWall(z, rock);
   houses(plan.zone('Houses'), rock);
 }
 
 const chance = (seed: number): (() => number) => () => { seed = seed + 0x6D2B79F5 >>> 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+/** A number from 0 to 1 that belongs to a place: how rough the hill is there does not change when it is cut or walled elsewhere. */
+const rough = (x: number, q: number): number => { const v = Math.sin(x * 12.9898 + q * 78.233) * 43758.5453; return v - Math.floor(v); };
 const bearing = (x: number, q: number): number => (Math.atan2(x - MIDDLE[0], MIDDLE[1] - q) / RAD + 360) % 360;
 /** Hollows that had no way out for one on foot: [x, z, how far round, filled up to]. */
-const HOLLOWS: readonly (readonly [number, number, number, number])[] = [[-45.4, 66.4, 3, 12.6], [42.5, 100.3, 1, 16.2], [40.1, 95.2, 1, 16.6], [45.2, 98.4, 2.6, 13.4], [48.8, 100.6, 1, 10], [-17.2, 113, 2, 26.9], [-21.6, 69, 3.4, 18.6]];
+const HOLLOWS: readonly (readonly [number, number, number, number])[] = [[-45.4, 66.4, 3, 12.6], [42.5, 100.3, 1, 16.2], [40.1, 95.2, 1, 16.6], [45.2, 98.4, 2.6, 13.4], [48.8, 100.6, 1, 10], [-17.2, 113, 2, 26.9], [-21.6, 69, 3.4, 18.6], [-4.4, 59.6, 5, 14.6]];
 function pile(z: Zone, site: Site): Rock {
   const rand = chance(11), turn = Array.from({ length: 6 }, () => rand() * Math.PI * 2);
   // (its foot ends short of the baths, wherever a ray from the middle meets their lip)
@@ -51,6 +62,9 @@ function pile(z: Zone, site: Site): Rock {
     // (hollow at its foot, round at its brow)
     let h = r < edge ? Math.max(top - (edge - r) * 1.5, Y.rim + 2.2) : BASE + (top - BASE) * (.55 * t ** 1.25 + .45 * (1 - (1 - t) ** 2)) + fold(a, t) * 1.7 * Math.sin(Math.PI * t ** .8);
     h += TOP.high * Math.exp(-(((x - TOP.at[0]) / TOP.along) ** 2) - ((q - TOP.at[1]) / TOP.across) ** 2) * C.ramp(r, edge - 4, edge + 10);
+    // (behind the garden wall the ground lies as high as its stone, and goes on from there as it was)
+    const wall = C.reach(GARDEN_WALL, x, q);
+    if (wall.distance > .4 && wall.distance < 30 && C.inside(GARDENS, x, q)) return Math.max(BASE - .4, Math.min(h, wall.y + .1 + .75 * wall.distance));
     for (const { c, box } of cuts) {
       const { under = .5, slope = 1.7, ledge = 1 } = c, most = 60 / slope; if (x < box[0] - most || x > box[2] + most || q < box[1] - most || q > box[3] + most) continue;
       // (well inside a floor it lies so far under it that no board feels it, and so close that nobody fits between)
@@ -59,10 +73,10 @@ function pile(z: Zone, site: Site): Rock {
     return Math.max(BASE - .4, h);
   };
   // corners as evenly as ground lies, closer where it was cut for riding; none quite where it should be
-  const outline: Curve = { closed: true, points: Array.from({ length: 84 }, (_, k) => { const b = k / 84 * 360, r = foot(b); return [MIDDLE[0] + Math.sin(b * RAD) * r, 0, MIDDLE[1] - Math.cos(b * RAD) * r] as Point; }) }, ridge: Curve = { closed: false, points: BROW.map(([x, q]) => [x, 0, q] as Point) };
-  const made = fill(outline, [], { spacing: (x, q) => { const r = Math.hypot(x - MIDDLE[0], q - MIDDLE[1]); return q < 88 ? 3.3 : r < 34 ? 2.9 : C.lerp(3.2, 6.6, C.ramp(r, 34, 70)); }, finest: 2.9, lines: [ridge] }), spot = (p: Point): string => `${p[0].toFixed(3)},${p[2].toFixed(3)}`, feetAt = new Set(outline.points.map(spot)), foots = made.points.map(p => feetAt.has(spot(p))), points: Point[] = made.points.map((p, i) => {
+  const outline: Curve = { closed: true, points: Array.from({ length: 84 }, (_, k) => { const b = k / 84 * 360, r = foot(b); return [MIDDLE[0] + Math.sin(b * RAD) * r, 0, MIDDLE[1] - Math.cos(b * RAD) * r] as Point; }) }, ridge: Curve = { closed: false, points: BROW.filter(([x, q]) => C.inside(GARDENS, x, q) && C.reach(GARDEN_WALL, x, q).distance > 1.6).map(([x, q]) => [x, 0, q] as Point) };
+  const made = fill(outline, [], { spacing: (x, q) => { const r = Math.hypot(x - MIDDLE[0], q - MIDDLE[1]); return q < 88 ? 3.3 : r < 34 ? 2.9 : C.lerp(3.2, 6.6, C.ramp(r, 34, 70)); }, finest: 2.9, lines: [ridge, C.lift(GARDEN_WALL, 0)] }), spot = (p: Point): string => `${p[0].toFixed(3)},${p[2].toFixed(3)}`, feetAt = new Set(outline.points.map(spot)), foots = made.points.map(p => feetAt.has(spot(p))), points: Point[] = made.points.map((p, i) => {
     if (foots[i]) return [p[0], BASE - .6, p[2]];
-    const own = BROW.some(([x, q]) => Math.hypot(x - p[0], q - p[2]) < .05), j = own ? 0 : 1.1, x = p[0] + (rand() - .5) * j, q = p[2] + (rand() - .5) * j; return [x, height(x, q), q];
+    const own = BROW.some(([x, q]) => Math.hypot(x - p[0], q - p[2]) < .05) || C.reach(GARDEN_WALL, p[0], p[2]).distance < .05, j = own ? 0 : 1.1, x = p[0] + (rough(p[0], p[2]) - .5) * j, q = p[2] + (rough(p[2], p[0]) - .5) * j; return [x, height(x, q), q];
   }), faces = Array.from({ length: made.triangles.length / 3 }, (_, i) => [made.triangles[i * 3], made.triangles[i * 3 + 1], made.triangles[i * 3 + 2]] as [number, number, number]);
   // where a face cuts through what is ridden, though its corners stand clear of it, it is lowered
   const roof = (x: number, q: number): number => { let y = Infinity; for (const { c, box } of cuts) if (x > box[0] && x < box[2] && q > box[1] && q < box[3] && C.inside(c.line, x, q)) { const e = C.reach(c.line, x, q); y = Math.min(y, e.y - (e.distance > 1.2 ? 1 : .15)); } return y; };
@@ -81,17 +95,23 @@ function pile(z: Zone, site: Site): Rock {
   const floors = cuts.filter(({ c }) => c.slope !== 1.6), hidden = (x: number, q: number): boolean => floors.some(({ c, box }) => x > box[0] && x < box[2] && q > box[1] && q < box[3] && C.inside(c.line, x, q) && C.reach(c.line, x, q).distance > .7);
   const parts = [[1, 0], [0, 1], [0, 0], [.5, .5], [.5, 0], [0, .5], [.75, .25], [.25, .75], [.75, 0], [.25, 0], [0, .75], [0, .25], ...spots] as const;
   const seen = faces.filter(f => { const [a, b, c] = f.map(i => points[i]); return !parts.every(([u, v]) => hidden(a[0] * u + b[0] * v + c[0] * (1 - u - v), a[2] * u + b[2] * v + c[2] * (1 - u - v))); });
+  // (and an island of a few faces that is left somewhere under a floor)
+  const root = points.map((_, i) => i), top = (i: number): number => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }; for (const [a, b, c] of seen) { root[top(b)] = top(a); root[top(c)] = top(a); }
+  const many = new Map<number, number>(); for (const f of seen) many.set(top(f[0]), (many.get(top(f[0])) ?? 0) + 1);
   // its paints: grass, stone where it was cut too steep for that, sand where it runs out into the sea
+  // (out of bounds is whatever lies beyond the garden wall with all of its corners)
+  const away = points.map(p => C.inside(GARDENS, p[0], p[2]) || C.inside(BANK, p[0], p[2]) || C.reach(GARDEN_WALL, p[0], p[2]).distance < .1);
   const coats = new Map<string, { s: Surface; ids: Map<number, number> }>(), grid = new Map<string, [number, number, number][]>();
   for (const f of seen) {
+    if (many.get(top(f[0]))! < 8) continue;
     const [a, b, c] = f.map(i => points[i]), m = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3), r = Math.hypot(m[0] - MIDDLE[0], m[2] - MIDDLE[1]);
     const u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], level = Math.abs(n[1]) / (Math.hypot(...n) || 1);
     const paint = r > 60 && m[1] < -1.9 ? 'sand' : level < .52 ? 'cliff' : 'hill';
-    let coat = coats.get(paint); if (!coat) coats.set(paint, coat = { s: surface(), ids: new Map() });
+    const key = `${paint}${f.every(i => away[i]) ? ' ward' : ''}`; let coat = coats.get(key); if (!coat) coats.set(key, coat = { s: surface(), ids: new Map() });
     for (const i of f) { let k = coat.ids.get(i); if (k === undefined) { coat.ids.set(i, k = coat.ids.size); coat.s.positions.push(...points[i]); coat.s.normals.push(0, 1, 0); coat.s.uvs.push(points[i][0], points[i][2]); } coat.s.indices.push(k); }
     for (let gx = Math.floor(Math.min(a[0], b[0], c[0]) / 6); gx <= Math.floor(Math.max(a[0], b[0], c[0]) / 6); gx++) for (let gz = Math.floor(Math.min(a[2], b[2], c[2]) / 6); gz <= Math.floor(Math.max(a[2], b[2], c[2]) / 6); gz++) { const key = `${gx},${gz}`, list = grid.get(key); if (list) list.push(f); else grid.set(key, [f]); }
   }
-  for (const [paint, { s }] of coats) z.put('Hill', paint, s, { rock: true });
+  for (const [key, { s }] of coats) { const [paint, ward] = key.split(' '); z.put('Hill', paint, s, ward ? { ward: true } : { rock: true }); }
   return { at(x, q) {
     let best: number | null = null;
     for (const f of grid.get(`${Math.floor(x / 6)},${Math.floor(q / 6)}`) ?? []) {
@@ -100,6 +120,12 @@ function pile(z: Zone, site: Site): Rock {
     }
     return best;
   } };
+}
+/** The wall along the park's edge, and the hedge that grows on it. */
+function gardenWall(z: Zone, rock: Rock): void {
+  const line = GARDEN_WALL, foot = [C.offset(line, 1, 'left'), line, C.offset(line, 1, 'right')].map(c => c.points.map(p => rock.at(p[0], p[2]) ?? TOWN.street)), low = line.points.map((p, i) => Math.min(p[1] - 1, ...foot.map(f => f[i]))) , rel = (y: number, i: number): number => y - line.points[i][1];
+  z.loft('Garden wall', ['stone-pale', 'trim', 'trim', 'trim', 'trim', 'trim', 'stone-pale', 'stone-pale'], line, (_t, _p, i) => [[-.3, rel(low[i], i) - .8], [-.3, -.2], [-.38, -.2], [-.38, 0], [.4, 0], [.4, -.2], [.3, -.2], [.3, rel(low[i], i) - .8]], { crease: 20 });
+  z.loft('Garden hedge', 'hedge', line, [[-.1, -.1], [-.24, .9], [-.1, 1.5], [.8, 1.6], [1.2, 1], [1.1, -.4]], { crease: 60 });
 }
 /** Houses on the hill: along its brow, where they look over the park, and down its flanks towards the sea. */
 function houses(z: Zone, rock: Rock): void {

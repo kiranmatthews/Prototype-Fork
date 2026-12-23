@@ -73,6 +73,7 @@ import {
   worldMapComponentPoints,
 } from "./level";
 import { toonPaintsFor } from "./toonPark";
+import { standing } from "./parkKit/copies";
 import {
   PROP_FAMILIES,
   PROP_TINTS,
@@ -3439,9 +3440,10 @@ export class Editor {
       dx = snapHalf(dx);
       dz = snapHalf(dz);
     }
-    const copies = this.clipboard.map((c) => {
+    // (only a toon park has paints, and parts that stand in many places: the format refuses both anywhere else)
+    const copies = this.clipboard.flatMap((c) => this.data.toonPark ? [c] : standing(c)).map((c) => {
       const copy = deepClone(c);
-      if (!this.data.toonPark) delete copy.paint; // (only a toon park has paints: the format refuses them anywhere else)
+      if (!this.data.toonPark) delete copy.paint;
       setComponentPosition(copy, [copy.p[0] + dx, copy.p[1], copy.p[2] + dz]);
       return copy;
     });
@@ -4153,6 +4155,7 @@ export class Editor {
         anchor.y + (c.p[1] - anchor.y) * sy,
         anchor.z + (c.p[2] - anchor.z) * sz,
       ];
+      if (c.copies) c.copies = c.copies.map(([x, y, z, ...rest]) => [x * sx, y * sy, z * sz, ...rest]);
       this.scaleComponentSize(c, sx, sy, sz);
     }
   }
@@ -7264,7 +7267,10 @@ export class Editor {
   /** What parts of a park with paints of its own are painted in. */
   private paintRow(parts: readonly CustomComponent[]): HTMLElement {
     return this.pickRow("paint", toonPaintsFor(this.data.toonPark!, parts).map((name): [string, string] => [name, name]), () => parts[0].paint ?? "",
-      (value) => { for (const c of parts) if (value) c.paint = value; else delete c.paint; }, "none (built as in any level)");
+      (value) => {
+        if (!value && parts.some((c) => c.copies)) { this.showMessage("STANDS IN MANY PLACES", "make every place a part of its own first"); return; }
+        for (const c of parts) if (value) c.paint = value; else delete c.paint;
+      }, "none (built as in any level)");
   }
 
   private appendTrickPicker(c: CustomComponent): void {
@@ -7392,6 +7398,7 @@ export class Editor {
         c.p[1],
         Math.round((cz + rz) * 100) / 100,
       ];
+      if (c.copies) c.copies = c.copies.map(([x, y, z, ...rest]) => { const [nx, nz] = rot(x, z); return [nx, y, nz, ...rest]; });
       if (c.t === "worldmap" || c.t === "terrain" || (c.t === "camnode" && c.cameraView)) {
         c.yaw = ((((c.yaw ?? 0) + deg) % 360) + 360) % 360;
       } else if (c.pts) {
@@ -8039,7 +8046,7 @@ export class Editor {
       if (!painted) boolRow("skate surface camera", () => c.skateCamera === true, value => {
         if (value) c.skateCamera = true; else delete c.skateCamera;
       });
-      if (c.t === "mesh") {
+      if (c.t === "mesh" && !c.copies) {
         boolRow("lethal surface", () => c.lethal === true, value => {
           if (value) { c.lethal = true; delete c.outOfBounds; }
           else delete c.lethal;
@@ -8322,6 +8329,17 @@ export class Editor {
         ? "The circular loop profile owns its mesh and ride contact. Edit its dimensions together here."
         : `${count} vertices · ${Math.floor((c.indices?.length ?? count) / 3)} triangles · scale factors keep the exact authored surface`;
       this.propsEl.appendChild(note);
+      if (c.copies) { // (parkKit/copies.ts: one part that stands in many places)
+        const places = c.copies.length, where = document.createElement("div"), apart = document.createElement("button");
+        where.className = "ed-dim"; where.textContent = `stands in ${places} more place${places === 1 ? "" : "s"} · they move, turn and change with this one`;
+        apart.className = "ed-btn"; apart.textContent = "make every place a part of its own";
+        apart.addEventListener("click", () => {
+          const at = this.data.components.indexOf(c), all = standing(c).map(deepClone);
+          this.data.components.splice(at, 1, ...all);
+          this.setSelection(all.map((_, i) => at + i)); this.commit(); this.renderProps();
+        });
+        this.propsEl.append(where, apart);
+      }
       if (c.loopRadius !== undefined) {
         const rebuildLoop = (): void => {
           Object.assign(c, createLoopMeshData(c.loopRadius!, c.w!, c.loopOffset!, count / 2 - 1));

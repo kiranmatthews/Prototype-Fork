@@ -149,8 +149,10 @@ function highRoad(site: Site): void {
   // (below it, where the road and the storm channel run side by side, a planted bed fills the slot between them, a step under both)
   const inside = C.offset(WEST_ROAD, 3.5, 'left'), slot = C.part(inside, s(inside, -90.9, 43), s(inside, -90.7, 54.5)), rim = C.offset(outer(), 1, 'left');
   z.ground('Slot', 'grass', C.plot(C.lift(slot, (_, p) => p[1] - .35), C.reverse({ closed: false, points: slot.points.map(p => { const q = C.pointAt(rim, C.reach(rim, p[0], p[2]).s); return [q[0], Math.min(q[1], p[1]) - .35, q[2]] as Point; }) })), [], { spacing: 4, rock: true });
-  const upper = C.part(inside, s(inside, -82.4, 75.4), s(inside, -62.4, 81.4));
-  z.ground('Slot', 'grass', C.plot(C.raise(upper, -.35), [-61, 13.6, 79.3], [-59, 13.8, 76.7], [-56, 14.1, 75.1], [-52, 14.6, 73.6], [-49, 15.2, 72.2], [-46, 16.7, 71.2], [-43.6, 18.1, 71.1], [-41.5, 19, 71.9], [-39.4, 19.3, 73.4], C.raise(C.part(rim, s(rim, -38.5, 71.5), s(rim, -82, 68)), -.35)), [], { spacing: 4, rock: true });
+  // (above, where the two part, it widens into a bed that is gently crowned, up to the lookout's landing)
+  const bed = C.plot(C.raise(C.part(inside, s(inside, -82.4, 75.4), 1e4), -.35), [-36.5, 19.08, 80.1], [-35.6, 19.08, 74.1], C.raise(C.part(rim, 0, s(rim, -82, 68)), -.35));
+  const swelling = (x: number, q: number): number => { let sum = 0, all = 0, near = Infinity; for (const p of bed.points) { const d = Math.hypot(p[0] - x, p[2] - q), w = 1 / Math.max(.01, d ** 3); sum += w * p[1]; all += w; near = Math.min(near, d); } return sum / all + .9 * C.ramp(near, .5, 7); };
+  z.ground('Planted bed', 'grass', bed, [], { spacing: 4, rock: true, relief: swelling }); site.keep(bed, { under: .9, ledge: .5, slope: 1.6 }); // (the hill goes on under it: from under the road's arches one would see in)
   // lamps along the parapet on the storm channel's side
   for (const m of [30, 70, 87, 104]) { const p = C.pointAt(C.offset(WEST_ROAD, 4.1, 'left'), m), q = C.pointAt(C.offset(WEST_ROAD, 4.1, 'left'), m + .4), turn = Math.atan2(q[0] - p[0], p[2] - q[2]) * 57.3 + 90; z.box('Lamp foot', { top: 'stone-pale', side: 'stone' }, [p[0], p[2]], [.7, .7], p[1] + .3, p[1] - 1.2); lamp(z, 'Road lamp', [p[0], p[1] + .3, p[2], turn], { height: 5 }); }
 }

@@ -5,6 +5,7 @@ import type { Zone } from '../../parkKit/plan';
 import { painted } from '../../parkKit/shore';
 import { pane, surface, type Rib } from '../../parkKit/surfaces';
 import type { Channels } from './channels';
+import { SAND_LINE } from './coast';
 import { BATHS, BATH_ENDS, SEA, WEST_COAST, bank, levee } from './lines';
 import * as B from './props/beach';
 import { surfClub } from './props/buildings';
@@ -41,11 +42,11 @@ const heap = (z: number, d = 0): number => {
  * along the beach. */
 const slipFoot = (z: number): number => sand(PORCH.slip, 11.4) + .015 + .067 * (11.4 - z) ** 2;
 const blown = (x: number, z: number): number => { const under = sand(x, z) - .05, k = (1 - C.smooth(C.clamp((PORCH.slip - x) / 2.6, 0, 1))) * C.ramp(z, 7.8, 8.6); return under + (slipFoot(Math.min(z, 11.4)) - .03 - under) * k; };
-const SHORE: Curve = { closed: false, points: C.plot(WEST_COAST, [-94.4, 0, 27], [-96, 0, 36], [-97.6, 0, 46], [-98.4, 0, 53]).points };
+const SHORE: Curve = { closed: false, points: C.plot(WEST_COAST, [-94.4, 0, 27], [-96, 0, 36], [-96.2, 0, SAND_LINE]).points };
 /** A level berm, as wide as people need to lie on it and to ride past the porch; then the foreshore down into the sea; under the pier it falls evenly. */
 const BERM = 16.5, sand = (x: number, z: number): number => {
   const d = C.reach(SHORE, x, z).distance, W = heap(z, d), berm = -2.7 - .02 * Math.min(d, BERM) - .33 * Math.max(0, d - BERM), even = W - d * .47;
-  return C.lerp(C.lerp(C.lerp(W, berm, C.smooth((d - .6) / 9.5)), even, C.ramp(z, -52, -62)), SEA - 2.4, C.ramp(z, 38, 53));
+  return C.lerp(C.lerp(W, berm, C.smooth((d - .6) / 9.5)), even, C.ramp(z, -52, -62));
 };
 
 export function west({ plan }: Site, { channel }: Channels): void {
@@ -181,10 +182,10 @@ function under(z: Zone, name: string, paint: string, [x0, x1]: readonly [number,
 
 /** THE WEST BEACH. (Its sand counts as rock to the board: a dune climbs in a hollow curve too, and is no wall to hang on.) */
 function beach(b: Zone): void {
-  const deep = SEA - 2.4, far = C.flow([[-74.5, -94], [-86, -90], [-99.5, -73], [-107, -62], [-115.6, -49], [-120.4, -32], [-121, -8], [-121, 12], [-120, 29], [-114.6, 43], [-104.6, 54]], { most: 6, y: deep }), inner = C.lift(C.resample(SHORE, 2.2), (_, p) => sand(p[0], p[2]));
+  const deep = SEA - 2.4, far = C.flow([[-74.5, -94], [-86, -90], [-99.5, -73], [-107, -62], [-115.6, -49], [-120.4, -32], [-121, -8], [-121, 12], [-121.6, 26], [-122.6, SAND_LINE]], { most: 6, y: deep }), inner = C.lift(C.resample(SHORE, 2.2), (_, p) => sand(p[0], p[2]));
   // (as far as the sea runs up it is wet; people lie as far as the brow of the berm)
   const wash = C.resample(SHORE, 8.4).points.flatMap((p, i, all) => { const q = C.pointAt(far, C.lengthOf(far) * i / (all.length - 1)); let d = 0; for (let k = .5; k > .004; k /= 2) if (sand(C.lerp(p[0], q[0], d + k), C.lerp(p[2], q[2], d + k)) > SEA + .8) d += k; return d ? [[C.lerp(p[0], q[0], d), C.lerp(p[2], q[2], d)] as const] : []; });
-  const laid = (c: Curve): Curve => C.lift(c, (_, p) => sand(p[0], p[2])), tide = laid(C.spline([...wash, [-106, 42.3], [-97.8, 42.5]], { step: 3.2 })), brow = laid(C.offset(C.resample(C.slice(SHORE, [-91.8, -48], [-96, 36]), 4.4), BERM, 'right')), dry = C.plot(C.slice(inner, [-78.5, -83], [-97, 42]), C.reverse(tide));
+  const laid = (c: Curve): Curve => C.lift(c, (_, p) => sand(p[0], p[2])), tide = laid(C.spline([...wash, [-114.4, SAND_LINE], [-96.2, SAND_LINE]], { step: 3.2 })), brow = laid(C.offset(C.resample(C.slice(SHORE, [-91.8, -48], [-96, 36]), 4.4), BERM, 'right')), dry = C.plot(C.slice(inner, [-78.5, -83], [-96.2, SAND_LINE]), C.reverse(tide));
   painted(b, 'West beach', C.plot(inner, C.reverse(far)), [], { spacing: (x, q) => q < -19 && q > -54 && x > -103 ? 1.9 : C.inside(dry, x, q) ? 4.4 : 9, finest: 1.9, lines: [tide, brow], relief: (x, q) => sand(x, q), rock: true }, (x, q) => C.inside(dry, x, q) ? 'sand' : 'wet-sand');
   b.ground('West beach', 'sand', C.lift(C.resample(C.plot([-98.4, 0, 7.7], [-98.4, 0, 11.8], [-99.6, 0, 12.3], [-101.4, 0, 11.4], [-101.5, 0, 8.6], [-100.4, 0, 7.7]), .8), (_, p) => blown(p[0], p[2])), [], { spacing: .9, finest: .8, relief: blown, rock: true });
   // the lifeguards' tower, square to the Parade: it looks into the evening sun, its ramp runs out towards the Slip

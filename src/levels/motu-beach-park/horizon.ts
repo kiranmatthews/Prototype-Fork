@@ -35,7 +35,7 @@ function yacht(z: Zone, name: string, x: number, q: number, way: number, sea: nu
 }
 
 export function horizon(z: Zone, sea: number): void {
-  yacht(z, 'Yacht 1', -72, -240, 88, sea); yacht(z, 'Yacht 2', -192, -165, 75, sea); yacht(z, 'Yacht 3', -250, -24, 78, sea); yacht(z, 'Yacht 4', 180, -190, 280, sea); yacht(z, 'Yacht 5', 40, -330, 95, sea);
+  yacht(z, 'Yacht 1', -72, -240, 88, sea); yacht(z, 'Yacht 2', -158, -196, 75, sea); yacht(z, 'Yacht 3', -206, -66, 78, sea); yacht(z, 'Yacht 4', 118, -236, 280, sea); yacht(z, 'Yacht 5', 40, -330, 95, sea);
   const far: readonly (readonly [number, number, number, number, string, number])[] = [
     [-330, -520, 420, 60, 'far-blue', 3], [-110, -660, 330, 34, 'far-haze', 8], [250, -600, 460, 52, 'far-haze', 12], [450, -380, 260, 38, 'far-blue', 21],
   ];

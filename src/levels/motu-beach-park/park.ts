@@ -3,6 +3,7 @@ import { MOTU_BEACH_LOOK as LOOK } from '../../motuBeachLook';
 import { ParkPlan } from '../../parkKit/plan';
 import { arena } from './arena';
 import { channels } from './channels';
+import { coast } from './coast';
 import { DAYLIGHT } from './daylight';
 import { forum } from './forum';
 import { hill } from './hill';
@@ -29,7 +30,7 @@ export function motuBeachPark(): CustomLevelData {
   const plan = new ParkPlan(), site = new Site(plan), water = channels(site);
   baths(site, water); forum(site); arena(site); viaduct(site); street(site, terraces(site, water));
   west(site, water); pier(site); lookout(site); ways(site);
-  hill(site); horizon(plan.zone('Horizon'), SEA);
+  hill(site); coast(plan.zone('Coast')); horizon(plan.zone('Horizon'), SEA);
   return { v: 1, name: 'Motu Beach Invitational (Grey Box)', spawn: [-13, Y.rim + .1, 78.2], killY: -30, skatepark: true, ...DAYLIGHT,
     toonPark: { look: 'motu-beach', water: [{ minX: -400, maxX: 400, minZ: -400, maxZ: 400, y: SEA }], land: LAND }, components: plan.components(laid), groups: plan.groups };
 }
