@@ -858,18 +858,17 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
-  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), p1 = r(p0 + 11.7);
+  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), spring = r(p0 + 9.5), p1 = r(spring + 3.2);
   deck(p0, p1, perch, 'Encore: the perch', MINT, 2.4);
   checkpoint(p0 + 5, perch, 'halfway through the encore'); // (past where the chain sets him down: a box he lands on throws him back up)
   // THE SPRINGBOARD. A hop, two arrows, and he is over the hem of the cargo net and comes down in the middle of it, where a jump of his own only
-  // gets him to its edge. (Behind them is deck enough for whoever comes down too far on: from the end of that the net can be reached without them.)
-  const spring = r(p0 + 9.5);
+  // gets him to its edge. (Whoever comes down behind them runs off the end of the perch, and the same net, which hangs down past it, has him.)
   row(spring - BOX, perch, ['metalbounce', 'metalbounce'], 'Encore: the springboard on the perch');
   water(a.east, p0, top - 1, 'Encore: the first drop');
-  const wide = 3.2, hem = perch + 4.4, mid = p1 + 1.2 + wide / 2, rope = mid + 4.6;
-  ropeLadder(mid, hem, 4.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
+  const wide = 3.2, hem = perch + 4.4, mid = spring + 3.4 + wide / 2, rope = mid + 4.6;
+  ropeLadder(mid, hem, 6.2, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   // (whoever holds Jump on the arrows would be thrown over the net, and past the rope as often as not: the yard over it sends him down on it)
-  add({ t: 'platform', p: [r(p1 + 1.7), r(perch + 7.35), LINE], s: [6.4, .5, 1.1], color: BLUE, edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.35, LINE - 1.3, .26, .26, 1.6);
+  add({ t: 'platform', p: [r(spring + 3.9), r(perch + 7.35), LINE], s: [6.4, .5, 1.1], color: BLUE, edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.35, LINE - 1.3, .26, .26, 1.6);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-3.5, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
