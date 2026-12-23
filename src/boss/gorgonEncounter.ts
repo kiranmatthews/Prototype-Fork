@@ -736,7 +736,7 @@ export class GorgonEncounter implements BossEncounter, Show {
    * hold a train: they plough on through the sleepers at his side, until he is on it and his weight digs them in.
    */
   private *caught(lock: Lock, whips: number): Script {
-    this.beat = 'caught'; this.yankLane = lock.lane; this.setMood('yanked'); voice.brakes(.7); voice.strain(3);
+    this.beat = 'caught'; lock.caught = true; this.yankLane = lock.lane; this.setMood('yanked'); voice.brakes(.7); voice.strain(3);
     this.haul = 'drag'; let left = whips, next = .32, held = 0, off = 1, plough = 0;
     for (let t = 0; !this.struck; t += 1 / 60) {
       const on = this.mount === lock, gap = this.wagonS - this.riderS;
@@ -754,6 +754,8 @@ export class GorgonEncounter implements BossEncounter, Show {
       }
       yield;
     }
+    // (nothing is left in the line behind him, whichever it was that he tore out)
+    if (lock.mode === 'stuck') lock.recoil();
     this.beat = 'torn'; yield* this.wait(.5);
   }
 

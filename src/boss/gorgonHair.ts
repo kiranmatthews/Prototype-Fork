@@ -73,8 +73,10 @@ export class Lock {
   rear(lane: number, reach = 9, high = 8.4): void { this.lane = lane; this.reach = reach; this.high = high; this.set('rear'); }
   /** Down on `lane` at `s`, there in `seconds`. */
   strike(lane: number, s: number, seconds = .24): void { this.lane = lane; this.headS = s; this.strikeFor = seconds; this.set('strike'); }
-  /** Teeth in the sleepers. */
-  stick(): void { this.set('stuck'); this.whips.length = 0; }
+  /** Teeth in the sleepers. It is not there to be ridden until it is `caught`: a feint is out again at once, and whoever got on one would tear it out
+   * from under the strike that was to stay, which then would stay for good. */
+  stick(): void { this.set('stuck'); this.whips.length = 0; this.caught = false; }
+  caught = false;
   /** Its place is taken by a tress (gorgonTress): nothing of it to draw, but no bald patch either. */
   lend(): void { this.free(); this.mode = 'gone'; this.snake.shown = false; this.snake.rail.grindable = false; }
   /** Let go, and home. */
@@ -207,7 +209,7 @@ export class Lock {
     this.stepWhips(dt, stuck, riderS);
     if (stone) { this.stepStone(dt); return; }
     if (stuck) this.snake.bakeRail(.9, .5);
-    this.snake.rail.grindable = stuck && this.t > .1;
+    this.snake.rail.grindable = stuck && this.caught && this.t > .1;
   }
 
   /** Stone: the light runs down it, and after a while it starts to go from the near end. `ridden` holds the line under him still. */

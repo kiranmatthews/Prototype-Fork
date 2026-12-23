@@ -297,6 +297,24 @@ await withBlockworksRuntime(async r => {
       for (let i = 0; i < 180 && p.state !== 'dead'; i++) step({ moveX: 1, moveY: 1, jumpHeld: i < 14 }); assert.equal(cause, 'pit', `and nothing under him (${p.pos.toArray().map(round)})`);
     },
 
+    /** [lock] Only the strike that stays is there to be ridden. (A feint could be: he tore that out, and the one that was to stay lay in the line for ever, and the fight with it.) */
+    feint() {
+      let lived = 0;
+      for (const early of [.4, .35, .3, .25, .2, .15]) { // (he goes for the first of two in the instant it bites, off his feet so long before it does, Grind going like a hammer; and then plays on)
+        at(0); boss.shown.add('overture'); boss.health = 9; settle(); const pilot = new Pilot(r); let seen = null, left = null, lane = 1, second = false;
+        run({ sample: () => {
+          if (seen === null && d.beat === 'tell 1/2') { seen = r.frame; lane = boss.yankLane; } if (left === null && seen !== null && (r.frame - seen) * dt >= 1.25 - early) left = r.frame;
+          if (left === null || r.frame - left > 25) return pilot.sample(d); const n = r.frame - left, to = laneX(lane) - d.rider.x;
+          return { moveX: Math.abs(to) < .5 ? 0 : Math.sign(to), jumpHeld: n < 3, grindHeld: n > 2 && n % 8 < 4 };
+        } }, 14, () => {
+          assert.ok(!boss.mount || boss.mount.caught, `he rides a feint (off his feet ${early} s before it bit)`); second ||= d.beat === 'tell 2/2';
+          assert.ok(!boss.locks.some(one => one.mode === 'stuck' && one.t > 9.5), `one stays in the line (${early} s)`); return p.state === 'dead';
+        });
+        if (second) lived++;
+      }
+      assert.ok(lived > 3, `and is still there after it (${lived} of 6)`); report.feints = lived;
+    },
+
     /** [ripple] What is to be hopped is red, and nothing else is. */
     ripples() {
       const hue = boss.ripples.mesh.material.uniforms.uHop.value; assert.ok(hue.r > .9 && hue.g < .1 && hue.b < .1, 'what is to be hopped is red');
