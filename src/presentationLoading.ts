@@ -48,9 +48,10 @@ export interface PresentationMaterialVariant {
   material:THREE.Material|THREE.Material[];
 }
 /** Exercise real surface AND shadow programs/buffers in small covered batches.
- * compile() alone misses depth variants and first-use vertex uploads. */
+ * compile() alone misses depth variants and first-use vertex uploads.
+ * `screenObjects` are drawn to the screen as well as into a target; with 'all' everything is, and only there. */
 export async function warmPresentationScene(renderer:THREE.WebGLRenderer,scene:THREE.Scene,camera:THREE.Camera,
-  variants:readonly PresentationMaterialVariant[]=[],screenObjects:readonly THREE.Object3D[]=[]):Promise<void> {
+  variants:readonly PresentationMaterialVariant[]=[],screenObjects:readonly THREE.Object3D[]|'all'=[]):Promise<void> {
   const meshes:THREE.Object3D[]=[],lights:THREE.Light[]=[];
   const eligible=new Set<THREE.Object3D>();
   scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
@@ -75,7 +76,7 @@ export async function warmPresentationScene(renderer:THREE.WebGLRenderer,scene:T
   const batches:{objects:THREE.Object3D[];variants:PresentationMaterialVariant[]}[]=[];
   for(let start=0;start<meshes.length;start+=24)batches.push({objects:meshes.slice(start,start+24),variants:[]});
   const normallyWarmed=new Set(variants.length?meshes:undefined);
-  const screenPrograms=new Set(screenObjects);
+  const straight=screenObjects==='all',screenPrograms=new Set(straight?meshes:screenObjects);
   let alternate:typeof batches[number]|undefined;
   for(const variant of variants){
     if(!eligible.has(variant.mesh)||(variant.mesh.material===variant.material&&normallyWarmed.has(variant.mesh)))continue;
@@ -114,7 +115,7 @@ export async function warmPresentationScene(renderer:THREE.WebGLRenderer,scene:T
         batch.variants.forEach(v=>v.mesh.material=v.material);
         renderer.autoClear=true;renderer.setRenderTarget(target);renderer.setScissorTest(false);
         renderer.shadowMap.needsUpdate=true;
-        renderer.render(scene,camera);
+        if(!straight)renderer.render(scene,camera);
         if(batch.objects.some(object=>screenPrograms.has(object))){
           // Direct-to-screen shaders have different colour/tone-mapping
           // defines. An empty scissor prepares them without touching the

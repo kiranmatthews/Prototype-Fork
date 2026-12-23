@@ -6556,6 +6556,8 @@ export class Player {
   }
   /** Behind the loading screen of a level whose first spin must not stutter. */
   warmSpin(on: boolean): void { this.spinEffects?.warm(on); }
+  /** The same for the first time he gets on his board, and for the mark of where he is to come down. */
+  warmBoard(on: boolean): void { if (this.boardG) this.boardG.visible = on || this.freeSkate; this.floorX.visible = on; }
 
   /** A frozen surface in the player's local metre frame for the Spin Lab. */
   captureSpinSmearSource(spinPose = true): THREE.Group {

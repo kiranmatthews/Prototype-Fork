@@ -116,14 +116,13 @@ export class Barricade {
 
   raise(origin: number, lane: number, s: number): void {
     this.lane = lane; this.s = s; this.state = 'up'; this.t = 0; this.lie = this.lieWas = 1; this.stone.value = 0;
-    this.group.position.set(origin + laneX(lane), 0, -s);
+    this.group.position.set(origin + laneX(lane), 0, -s); this.group.visible = true;
   }
   lower(): void { if (this.state === 'up') { this.state = 'down'; this.t = 0; } }
-  /** Under the sea, and at the next step not drawn at all. (The loading screen comes before the first step, and makes ready what it finds there: the first of them springs up without a hitch.) */
-  hide(): void { this.state = 'off'; this.s = -1e9; this.group.position.y = -60; }
+  hide(): void { this.state = 'off'; this.s = -1e9; this.group.visible = false; }
 
   step(dt: number, riderS: number, pace: number, lit: boolean, dust: Motes): void {
-    this.group.visible = this.state !== 'off'; if (!this.group.visible) return;
+    if (this.state === 'off') return;
     // (whatever else is going on, it is out of his way before he comes to it)
     if (this.state === 'up' && this.s - riderS < CLEAR + pace * FALL) this.lower();
     this.t += dt; this.lieWas = this.lie; if (lit) this.stone.value = Math.min(1, this.stone.value + dt / .2);

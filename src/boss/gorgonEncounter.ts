@@ -206,6 +206,10 @@ export class GorgonEncounter implements BossEncounter, Show {
     }
     for (const lock of this.locks) lock.onCrumble = at => this.chip(at, 5);
     this.finale = new Finale(this, this.kit);
+    // (no snake of hers has eyes of stone before her light is on it: here is a pair that nobody sees, for the loading screen)
+    const stony = new THREE.Mesh(this.kit.eyes, this.kit.stoneEye); stony.visible = false; stony.name = 'Eyes of stone'; this.root.add(stony);
+    // (what is only light throws no shadow. The game knows light by its material, and hers is made of ones of its own)
+    this.root.traverse(o => { if (((o as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.isShaderMaterial) o.userData.noShadow = true; });
     this.fence = level.containmentWalls.splice(0);
     level.addCollisionSurfaces([this.finale.terminus.ground], [...this.locks.map(lock => lock.rail), ...this.uppers, ...this.brood.rails, ...this.tresses.rails, ...this.finale.rails]);
     // Its checkpoints are the rounds' starts, not crates: never seen, never touched, banked by the fight.
@@ -246,6 +250,14 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.sparks.viewer = this.pace; this.sparks.present(alpha); this.scraps.present(alpha); this.marks.present(); this.ring.present();
     this.world.present(this.origin + this.riderX * .3, this.riderS);
   }
+
+  /** With the curtain down: all that the fight hides until it wants it, shown, and then as it was. (A dozen programs of hers were made in the middle of it, six of them in the one frame in which her mirror wakes.) */
+  warm(on: boolean): void {
+    for (const [o, visible, culled] of this.shownFor.splice(0)) { o.visible = visible; o.frustumCulled = culled; }
+    if (on) this.root.traverse(o => { this.shownFor.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  }
+  readonly straight = true;
+  private readonly shownFor: [o: THREE.Object3D, visible: boolean, culled: boolean][] = [];
 
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot {
     this.shotAnchor.set(0, 0, rider.z);
@@ -292,6 +304,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.rig.step(0, 0);
     for (const lock of this.locks) lock.settle(this.rig, lock.index >= MAX_HEALTH - this.health);
     this.script = this.fight(stop); this.beat = '';
+    // (the curtain goes up on this before the first step: without it on a train at the origin, and him under it)
+    this.present(1);
   }
 
   dispose(): void {
