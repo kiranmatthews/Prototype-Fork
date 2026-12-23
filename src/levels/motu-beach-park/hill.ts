@@ -132,8 +132,8 @@ function gardenWall(z: Zone, rock: Rock): void {
 }
 /** THE VILLAS ON THE HILL, along its brow and close behind the garden wall, each between two gardens, and one lower down on its western flank. [which, x, the height of its terrace, z, which way it looks, its size]. */
 const VILLAS: readonly (readonly ['long villa' | 'crossed villa' | 'stepped villa' | 'tall villa', ...place: Stand])[] = [
-  ['long villa', -8, 34.4, 128.4, 0], ['stepped villa', -53, 25, 111, 300], ['crossed villa', 29.5, 27.8, 119.5, 60],
-  ['crossed villa', -74, 11.6, 109, 283, .9], ['tall villa', -35, 28, 131.5, 255, .85],
+  ['long villa', -8, 35, 128.4, 0], ['stepped villa', -53, 25, 111, 300], ['crossed villa', 29.5, 27.8, 119.5, 60],
+  ['crossed villa', -74, 12.3, 109, 283, .9], ['tall villa', -35, 28, 131.5, 255, .85],
 ];
 /** What carries each of them, seen from its front: from its left to its right how far the house reaches, from its back to its front, and where the posts of its terrace stand. */
 const FEET = { 'long villa': [[-15.7, 15.7, -8.7, 3.1], [-6.2, .4, 7]], 'crossed villa': [[-14.7, 14.7, -8.7, 4.1], [-13.6, -2.6, 7.8]], 'stepped villa': [[-14.7, 14.7, -8.7, 4.5], [-11.8, -2.8, 6.2]], 'tall villa': [[-14.1, 14.1, -8.3, 5.1], [-1, 6.4, 13.8]] } as const;

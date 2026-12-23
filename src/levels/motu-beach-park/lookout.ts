@@ -53,7 +53,8 @@ function reservoir(site: Site): void {
   z.ground('Gate bank', 'grass', C.plot([-25.8, Y.landing - .03, 69.4], [-24.3, Y.landing + .52, 70.6], [-22.4, y - 1.32, 72.1], [-20.9, y - .26, 73.3], [-19.5, y - .04, 74.3], [-19.42, y - 1.7, 71.1], [-20.83, y - 2.4, 71.1], [-20.83, Y.landing - .03, 69.9]), [], { spacing: 2.4, rock: true });
   // (north of the landing it falls, a little under the spillway's rim, to a wall behind the band shell: no gorge between the two channels)
   const cliff: Point[] = [[-25.9, 14.6, 62.4], [-24.4, 14, 61.15], [-18.95, 11.8, 58.45]];
-  z.ground('Gate bank', 'grass', C.plot(...[...cliff].reverse(), [-24.7, 15.6, 63.4], [-24, 16.6, 64.5], [-23.4, 17.6, 65.5], [-23.3, Y.landing - .06, 66.3], [-24.1, Y.landing - .06, 67.2], [-22.3, Y.landing - .06, 69.3], [-20.7, Y.landing - .06, 70.1], [-20.83, 18.6, 68.1], [-19, 18.6, 68.1], [-19, 18, 66], [-19, 15, 62.5]), [], { spacing: 3, rock: true });
+  const crest: Point[] = [[-24, 16.6, 64.5], [-23.4, 17.6, 65.5], [-23.3, Y.landing - .06, 66.3], [-24.1, Y.landing - .06, 67.2], [-22.3, Y.landing - .06, 69.3], [-20.7, Y.landing - .06, 70.1], [-20.83, 18.6, 68.1], [-19, 18.6, 68.1], [-19, 18, 66]];
+  z.ground('Gate bank', 'grass', C.plot(...[...cliff].reverse(), [-24.7, 15.6, 63.4], ...crest, [-19, 15, 62.5]), [], { spacing: 3, rock: true }); site.keep(C.plot(...crest), { under: .9, ledge: .1, slope: 3 });
   for (const [x, q, size, kind] of [[-22.3, 68.6, 1.1, 'broadleaf'], [-21.6, 67.2, .9, 'fern'], [-22.9, 66.9, 1, 'flowers'], [-22.2, 71.2, .9, 'fern']] as const) z.plant(kind, [x, q > 70 ? Y.landing + 1.1 : Y.landing - .1, q], size, x * 90);
   z.face('Gate bank', 'concrete-dark', { closed: false, points: cliff }, 0, 'left', { rock: true });
   // (and over in the east a floor for the corner between the flume and the terrace under it)
@@ -83,7 +84,7 @@ function walk(site: Site): void {
   // (from the belvedere to the last table the floors reach the garden wall: no hill is left under them, and nothing that would grow on it)
   const behind = C.offset(GARDEN_WALL, .95, 'right'), from = C.reach(behind, -40.6, 95.2).s, to = C.reach(behind, 22, 101.4).s;
   site.keep(C.lift(C.plot([-40, 0, 94.4], [-38.2, 0, 86.6], [-31, 0, 88.8], C.part(LIP, 1, LONG * .9), C.reverse(C.part(behind, from, to))), 60));
-  z.repeat(palms.map(m => before(m, 1.65, m * 40)), (q, p) => treePit(q, 'Palm', at(p), { tree: 'palm', rise: 13, kerb: .1 }));
+  z.repeat(palms.map(m => before(m, 1.65, m * 40)), (q, p) => treePit(q, 'Palm', at(p), { tree: 'palm', rise: 13, kerb: .08 }));
   z.palm([22.3, Y.rim + 1.6, 100.7], 13.4, 60);
   site.town.stand('seat', ...palms.slice(0, 3).map(m => before(m + 4.8, 1.2))); site.town.stand('bin', before(82.2, .9), before(98.2, .9));
   const [x, y, q, way] = before(103.5, 3.4); kiosk(z, 'Kiosk', [x, y + .1, q, way], { down: .6 });

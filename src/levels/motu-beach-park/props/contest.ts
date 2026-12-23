@@ -475,7 +475,7 @@ export function truck(z: Zone, name: string, place: Place, o: { ramp?: boolean; 
     quad(room, hole.map(([r, u]): Own => [r, u, L1 - .16]), [0, 3, L1 + 1]); quad(white, hide.map(([r, u]): Own => [r, u, L1 - .02]), [0, 3, L1 + 1]); box(load, at, [-1.7, .5], [f, f + 2.4], [1.6, 2.7], [0, 1, 3, 4]); box(cases, at, [.65, 1.75], [f, f + 1.5], [1.2, 2.7], [0, 1, 3, 4]);
     const l0 = L0 + .01, l1 = L0 - 5, slab = (s: Surface, r0: number, r1: number, [a0, a1, b0, b1]: readonly number[]): void => { body(s, ([[r0, a0, l1], [r1, a0, l1], [r1, b0, l0], [r0, b0, l0], [r0, a1, l1], [r1, a1, l1], [r1, b1, l0], [r0, b1, l0]] as const).map(at)); };
     slab(plate, -1.5, 1.5, [.02, .05, f - .1, f]); for (const k of [-1.5, 1.5]) slab(plate, k - .06, k + .06, [.02, .2, f - .12, f + .14]);
-    const e = 1.56, far: Own = [0, .4, l0 - 1]; quad(wedge, [[-e, 0, l1], [e, 0, l1], [e, f, l0], [-e, f, l0]], far); quad(wedge, [[-e, 0, l1], [e, 0, l1], [e, 0, l0], [-e, 0, l0]], far); quad(wedge, [[-e, 0, l0], [e, 0, l0], [e, f, l0], [-e, f, l0]], far); 
+    const e = 1.56, far: Own = [0, .4, l0 - 1]; quad(wedge, [[-e, 0, l1], [e, 0, l1], [e, f, l0], [-e, f, l0]], far); quad(wedge, [[-e, 0, l1], [e, 0, l1], [e, 0, l0], [-e, 0, l0]], far); quad(wedge, [[-e, 0, l0], [e, 0, l0], [e, f, l0], [-e, f, l0]], far);
     // (its sides in short pieces, a little lower than the ramp: a board takes a face to be as high as its highest corner, and one long face would throw it off near the ramp's edge)
     for (const r of [-e, e]) quad(wedge, [[r, 0, l0], ...Array.from({ length: 19 }, (_, i): Own => [r, Math.max(0, f * (i + 1) / 19 - .12), l1 + (l0 - l1) * (i + 1) / 19])], far);
   }
