@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { kiteDramaElasticity } from './animation/elasticity';
 import type { KiteDrama, KiteFatal } from './kiteDrama';
-import { KitePicture, KitePuppet, KiteSpring, kiteStance, type KiteStance } from './kitePuppet';
+import { KitePicture, KitePuppet, KiteSpring, TRACK, WHEELS, kiteStance, type KiteStance } from './kitePuppet';
 import type { KiteSwing } from './kiteRoute';
 import type { KiteTowVisual } from './kiteTowVisual';
 import { KiteWreck } from './kiteWreck';
@@ -47,7 +47,9 @@ export interface KiteStageHost {
   homes(): ReadonlyMap<THREE.Object3D, THREE.Vector3>;
   solids(): WorldSolids | null;
   throwBoard(velocity: THREE.Vector3, spin: THREE.Vector3): void;
-  looseDeck(): THREE.Vector3 | null;
+  looseDeck(): THREE.Object3D | null;
+  /** Knock it that way, at least this fast. */
+  shoveDeck(away: THREE.Vector3, pace: number): void;
   shatter(style: BreakApartStyle, velocity: THREE.Vector3, origin?: THREE.Vector3): void;
   /** The drawn gloves take their fingers from the rig's. */
   gloves(): void;
@@ -77,6 +79,8 @@ const SPRINGS = {
   trail: [7.5, .55], legTrail: [6.2, .42], plant: [26, .9],
   // Below the edge of the roof he missed.
   loose: [13, 1],
+  // His skull, pressed flat (1: to half) or sprung out past its own shape.
+  skull: [27, .30],
 } as const;
 type Channel = keyof typeof SPRINGS;
 const CHANNELS = Object.keys(SPRINGS) as Channel[];
@@ -103,11 +107,18 @@ export class KiteStage {
   private scrapeAge = 0;
   // How long he has been on the brink, which way it is, and how long since a wheel was last over it.
   private edgeHeld = 0; private edgeWay = 1; private edgeOff = 0; private sandAge = 0;
+  private sandWas = 0; private bogged = false;
+  // How far the wheels are let down into what he is on: all of them, and those on the side of a brink.
+  private readonly give: [number, number] = [0, 0];
   private wall: KiteContact = { point: new THREE.Vector3(), normal: new THREE.Vector3() };
   private flipAge = -1; private flipTurn = 0;
   private readonly boardDrop = new THREE.Vector3(); private boardDropAge = 0;
   private chatter = 0;
   private flightAge = 0;
+  // The press he is going under or has just been under: its underside a step ago and how fast that is coming down, and
+  // how long since it struck.
+  private press: THREE.Box3 | null = null; private pressOver = false; private pressLow = 0; private pressFall = 0; private pressIn = 0;
+  private shockAge = 9;
   // The way things were drawn before any of this, in the world.
   private readonly hips = new THREE.Vector3(); private readonly shoulders = new THREE.Vector3();
   private readonly deck = new THREE.Vector3(); private readonly deckTurn = new THREE.Quaternion();
@@ -124,8 +135,9 @@ export class KiteStage {
     this.restore();
     for (const c of CHANNELS) this.s[c].stop();
     this.wreck.reset(); this.picture.ready = false;
-    this.wasGrounded = true; this.fell = this.landForce = this.scrapeAge = this.edgeHeld = this.edgeOff = this.sandAge = 0;
-    this.landAge = 9; this.flipAge = -1; this.boardDropAge = 0; this.flightAge = 0;
+    this.wasGrounded = true; this.fell = this.landForce = this.scrapeAge = this.edgeHeld = this.edgeOff = this.sandAge = this.sandWas = this.give[0] = this.give[1] = 0;
+    this.landAge = this.shockAge = 9; this.flipAge = -1; this.boardDropAge = 0; this.flightAge = 0;
+    this.press = null; this.pressOver = false; this.pressFall = 0;
   }
   restore(): void { this.wreck.restore(); this.puppet?.restore(); }
   /** The run is over. False if there is nothing of his to play it with. */
@@ -173,6 +185,24 @@ export class KiteStage {
     this.edgeHeld = edge || this.edgeHeld > 0 && f.grounded && !scraping && this.edgeOff < .2 ? this.edgeHeld + f.dt : 0;
     this.flightAge = this.host.swing.active ? this.flightAge + f.dt : 0;
     this.sandAge = f.mode === 'tow' && d.sandDepth > 0 ? this.sandAge + f.dt : 0;
+    this.bogged = this.sandAge > 0 && d.sandDepth > this.sandWas; this.sandWas = d.sandDepth;
+    this.underPress(f);
+  }
+  /** A press he will be under in a moment, or is; and what the last one did behind him. */
+  private underPress(f: KiteStageFrame): void {
+    this.shockAge += f.dt; this.pressOver = false;
+    if (f.mode !== 'tow' || this.host.swing.active) { this.press = null; return; }
+    for (let i = 0; i < 4 && !this.pressOver; i++) {
+      const box = this.host.press(this.probe.copy(f.pos).addScaledVector(f.forward, f.speed * .07 * i));
+      if (!box || box.isEmpty()) continue;
+      if (box !== this.press) { this.press = box; this.pressLow = box.min.y; this.pressFall = 0; }
+      this.pressOver = true; this.pressIn = .07 * i;
+    }
+    if (!this.press) return;
+    const fall = this.press.isEmpty() ? 0 : (this.pressLow - this.press.min.y) / f.dt, off = this.press.distanceToPoint(this.probe.copy(f.pos).setY(this.press.min.y));
+    if (this.pressFall > 3 && fall <= 0 && off < 7) { this.shockAge = 0; this.host.puff('dustStep', this.probe.copy(f.pos).addScaledVector(f.forward, -.4), 3, .8); }
+    this.pressFall = fall; this.pressLow = this.press.min.y;
+    if (off > 9) this.press = null;
   }
 
   private walled(f: KiteStageFrame, side: number): boolean {
@@ -191,6 +221,8 @@ export class KiteStage {
         if (d.sandDepth > 0) this.bogging(f);
         if (!f.grounded) this.falling(f);
       }
+      if (this.pressOver) this.ducking(f);
+      if (this.shockAge < 1) this.shocked(this.shockAge);
       if (d.closeKind === 'clip') this.clipped(d.closeAge, d.closeSide);
       if (d.closeKind === 'lip') this.hauled(d.closeAge);
       if (d.closeKind === 'sand') this.freed(d.closeAge);
@@ -267,7 +299,8 @@ export class KiteStage {
   private bogging(f: KiteStageFrame): void {
     const w = this.want, z = this.host.drama.sandDepth, k = smooth(z / .36), snake = Math.sin(this.sandAge * TAU * 2.7), chop = Math.sin(this.sandAge * TAU * 5.1);
     const over = smooth((z - .55) / .45), bite = beat(this.sandAge, .05, .06, .20);
-    w.sink -= .13 * z; w.nose += .05 * k + .20 * over + .05 * chop * k + .15 * bite; w.slew += .27 * snake * k; w.roll += .14 * snake * k;
+    if (this.bogged) w.sink -= .13 * z;
+    w.nose += .05 * k + .20 * over + .05 * chop * k + .15 * bite; w.slew += .27 * snake * k; w.roll += .14 * snake * k;
     w.rise += -.17 * k - .05 * bite; w.push += -.18 * k + .35 * over + .13 * bite; w.pitch += -.18 * k + .64 * over + .34 * bite;
     w.lean += -.19 * snake * k; w.sway += .07 * snake * k; w.twist += -.20 * snake * k;
     w.barZ += .12 * k + .10 * over; w.barY += .10 * k + .05 * bite; w.barRoll += .26 * snake * k;
@@ -280,6 +313,24 @@ export class KiteStage {
     const w = this.want;
     w.rise += .10 * beat(t, .06, .12, .3) - .11 * beat(t - .2, .08, .12, .4); w.pitch += -.26 * beat(t, .08, .16, .5); w.nose += -.13 * beat(t, .05, .10, .32);
     w.barY += .13 * beat(t, .07, .14, .45); w.torso += .6 * beat(t, .05, .12, .35); w.nod += -.2 * beat(t, .1, .2, .5);
+  }
+
+  /** Something is coming down on the road he is on: folded over his knees as low as that leaves him, bar and all. He is
+   * a good deal taller than a press asks him to be, and what folding will not do is taken out of his skull. */
+  private ducking(f: KiteStageFrame): void {
+    // (as it will be when he gets there. One that is down, and staying down, is a wall: he does not bow to that)
+    const w = this.want, fall = this.pressFall, room = this.press!.min.y - f.pos.y - fall * (fall > 0 ? .11 : .8 * this.pressIn);
+    if (fall <= 0 && room < .7) return;
+    const less = 2.80 - room, k = smooth(less / 1.25);
+    w.rise += -.47 * smooth(less / 1.0); w.push += -.10 * k; w.pitch += 1.22 * k; w.nod += .85 * k; w.torso += -.55 * k;
+    w.barY += -THREE.MathUtils.clamp(1.72 - room, 0, .72); w.barZ += .06 * k; w.arm0 += .3 * k; w.arm1 += .3 * k;
+    w.lean += .05 * k * Math.sin(this.chatter * TAU * 6);
+  }
+  /** It struck just behind him: the road kicks the deck up under him, and he has to see how near that was. */
+  private shocked(t: number): void {
+    const w = this.want, kick = beat(t, .03, .06, .20), back = beat(t - .14, .10, .22, .45);
+    w.rise += .09 * kick - .07 * beat(t - .12, .06, .08, .3); w.nose += -.12 * kick; w.barY += .10 * kick; w.torso += .6 * kick; w.arm0 += .3 * kick; w.arm1 += .3 * kick;
+    w.look += 1.15 * back * (this.host.drama.closeSide || 1); w.twist += .22 * back * (this.host.drama.closeSide || 1); w.nod += -.25 * kick;
   }
 
   /** The corner has his shoulder: knocked round it, a hand and a foot off, and both put back. */
@@ -430,9 +481,10 @@ export class KiteStage {
     // The deck: under his feet, wherever those are.
     const deckAt = this.b.copy(this.deck), deckTurn = this.t2.copy(this.deckTurn);
     const wobble = this.turned(f, s.roll.x, s.nose.x, s.slew.x, this.t1);
-    const rim = s.roll.x === 0 ? 0 : -Math.sign(s.roll.x) * .10; // it tips on the wheels that are still on something
+    const rim = s.roll.x === 0 ? 0 : -Math.sign(s.roll.x) * TRACK; // it tips on the wheels that are still on something
     deckAt.addScaledVector(R, rim).sub(this.c.copy(R).multiplyScalar(rim).applyQuaternion(this.t3.setFromAxisAngle(F, s.roll.x)));
-    deckTurn.premultiply(wobble); deckAt.y += s.sink.x + Math.abs(Math.sin(s.nose.x)) * .20;
+    deckTurn.premultiply(wobble); deckAt.y += s.sink.x;
+    if (fly < 1) this.wheelsOut(f, deckAt, deckTurn, 1 - fly);
     if (fly > 0) {
       const legOver = s.legSwing.x, legAhead = s.legTrail.x, long = .88 * (1 + .09 * s.legs.x) * (1 - .56 * tuck);
       const down = this.c.set(0, -1, 0).applyQuaternion(this.turned(f, legOver, legAhead, 0, this.t1));
@@ -510,9 +562,32 @@ export class KiteStage {
     const carried = p.turnOf(p.head), level = this.headTurn.clone().slerp(carried, .22 + .25 * fly);
     p.setTurn(p.head, level.premultiply(this.turned(f, 0, s.nod.x, s.look.x, this.t1)));
     p.body.updateMatrixWorld(true);
+    this.pressSkull(f, p);
     this.host.gloves();
   }
 
+  /** Up, until none of its wheels is in the road (that goes through where they all stood). Soft sand gives under them,
+   * and over a brink there is nothing: out of either they are back up in a moment, but not in none. */
+  private readonly wheel = new THREE.Vector3(); private readonly lift = new THREE.Vector3();
+  private wheelsOut(f: KiteStageFrame, at: THREE.Vector3, turn: THREE.Quaternion, much: number): void {
+    const up = this.lift.set(0, 1, 0).applyQuaternion(this.deckTurn), low = [0, 0], give = this.give;
+    for (const along of [WHEELS, -WHEELS]) for (const across of [TRACK, -TRACK]) {
+      const wheel = this.wheel.set(across, 0, along).applyQuaternion(turn).add(at).sub(this.deck), out = wheel.dot(f.right) * this.edgeWay > 0 ? 1 : 0;
+      low[out] = Math.max(low[out], -wheel.dot(up));
+    }
+    give[0] = this.bogged ? .5 : Math.max(0, Math.min(give[0], Math.max(...low)) - 5 * f.dt);
+    give[1] = this.edgeHeld > 0 ? .5 : Math.max(0, Math.min(give[1], low[1]) - 1.6 * f.dt);
+    at.addScaledVector(up, Math.max(0, low[0] - give[0], low[1] - Math.max(give[0], give[1])) * much);
+  }
+  /** His head never goes up through a press: tucked in, then squeezed into what is left, and it takes its shape again
+   * with a wobble when that has gone over him. */
+  private pressSkull(f: KiteStageFrame, p: KitePuppet): void {
+    const box = this.press, at = p.skull.getWorldPosition(this.a), spring = this.s.skull, height = 1 - .5 * spring.x;
+    if (height !== 1) p.pressHead(height);
+    if (!this.pressOver || box!.min.y < f.pos.y + .5 || at.x < box!.min.x - .4 || at.x > box!.max.x + .4 || at.z < box!.min.z - .4 || at.z > box!.max.z + .4) return;
+    const less = 2 - 2 * p.headUnder(box!.min.y - .03, height);
+    if (less > spring.x) { spring.x = less; spring.v = 0; }
+  }
   /** Bring the bar within reach of every hand still on it. */
   private reachBar(p: KitePuppet, kite: KiteTowVisual, at: THREE.Vector3, turn: THREE.Quaternion, open: readonly number[]): void {
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 2; i++) {

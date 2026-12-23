@@ -7647,7 +7647,11 @@ export class Player {
         if (this.looseBoard) { this.flyBoardVel.copy(velocity); this.flyBoardAng.copy(spin); }
         if (this.boardG) this.boardG.visible = false;
       },
-      looseDeck: () => this.looseBoard?.root.position ?? null,
+      looseDeck: () => this.looseBoard?.root ?? null,
+      shoveDeck: (away, pace) => {
+        const deck = this.looseBoard, more = deck && !deck.rest ? pace - deck.velocity.dot(away) : 0;
+        if (more > 0) { deck!.velocity.addScaledVector(away, more); deck!.quietTime = 0; }
+      },
       shatter: (style, velocity, origin) => {
         this.breakApart ??= new CharacterBreakApart(this.bodyGroup);
         const at = this.bodyGroup.getWorldPosition(new THREE.Vector3()), under = ground(at.x, at.z, at.y + 1.6);
