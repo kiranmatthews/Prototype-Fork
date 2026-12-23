@@ -3056,8 +3056,8 @@ export class Editor {
   }
 
   private trimHistory(): void {
-    // Strings occupy up to two bytes/code unit. Keep at least the nearest undo.
-    const maxChars = 16 * 1024 * 1024;
+    // JSON is ASCII, one byte a character. The largest courses are 6 million characters: ten steps of one of those.
+    const maxChars = 64 * 1024 * 1024;
     let chars = [...this.undoStack, ...this.redoStack].reduce((n, v) => n + v.length, 0);
     while (chars > maxChars && this.undoStack.length + this.redoStack.length > 1) {
       const stack = this.undoStack.length > 1 ? this.undoStack : this.redoStack;
@@ -9555,7 +9555,7 @@ export class Editor {
       num(
         "speed",
         () => c.speed ?? 0.6,
-        (v) => (c.speed = Math.max(0, v)),
+        (v) => (c.speed = c.orbit ? v : Math.max(0, v)), // below 0 it goes round the other way
         0.1,
       );
       num(

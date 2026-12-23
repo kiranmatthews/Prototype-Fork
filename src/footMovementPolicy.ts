@@ -22,8 +22,8 @@ export function legacyRopeLeapReplay(): boolean { return legacyRopeLeap; }
 // Preserve the contact decisions of recordings made before rounded wall
 // slides, stair following, passive roll-off steering and the crack step.
 // Version 1 also treated the hedge guide meshes as solid park geometry.
-export const GEOMETRY_POLICY = 11;
-export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | typeof GEOMETRY_POLICY;
+export const GEOMETRY_POLICY = 12;
+export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | typeof GEOMETRY_POLICY;
 let geometry: GeometryPolicy | undefined = GEOMETRY_POLICY;
 export function setGeometryReplayPolicy(value: GeometryPolicy | undefined): void { geometry = value; }
 export function legacyGeometryReplay(): boolean { return geometry === undefined; }
@@ -42,3 +42,5 @@ export function legacyCrackReplay(): boolean { return (geometry ?? 0) < 9; }
 export function legacySupportReplay(): boolean { return (geometry ?? 0) < 10; }
 // Earlier runs slid along a slanted or rounded lip met a hand's breadth short, and fell past it.
 export function legacySlantedLipReplay(): boolean { return (geometry ?? 0) < 11; }
+// Earlier runs could fall through a bank that rises under him faster than one step of the fall lets him land on it.
+export function legacyRisingBankReplay(): boolean { return (geometry ?? 0) < 12; }

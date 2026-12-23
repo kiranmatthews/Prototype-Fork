@@ -88,7 +88,7 @@
     "check:crate-types": "node tools/test-life-multihit-crates.mjs && node tools/test-skate-crate-direction.mjs && node tools/test-skate-crate-motion.mjs && node tools/test-skate-crate-rebound.mjs && node tools/test-skate-metal-touchdown.mjs && node tools/test-crate-impact.mjs && node --max-old-space-size=8192 tools/test-nitro-clear-switch.mjs && node tools/test-explosive-bundles.mjs && node tools/test-crate-shell-batch.mjs",
     "check:crate-jump": "node tools/test-crate-jump-parity.mjs && node tools/test-crate-fast-landing.mjs && node tools/test-crate-headbutt-under.mjs",
     "check:nst-port": "python3 -B tools/test_iga_igz_layout.py",
-    "check:editor-roundtrip": "node tools/validate-editor-roundtrip.mjs",
+    "check:editor-roundtrip": "node tools/validate-editor-roundtrip.mjs && node tools/test-level-library-storage.mjs",
     "check:interpolation": "node tools/validate-render-interpolation.mjs",
     "check:replay-wipeout": "node tools/test-wipeout-replay-browser.mjs",
     "check:animation": "node tools/test-animation-suite.mjs && node tools/test-animation-ik.mjs && node tools/test-character-animation-runtime.mjs && node tools/test-procedural-leg-rig.mjs && node tools/test-jump-arms.mjs && node tools/test-skate-charge-ollie.mjs && node tools/test-character-elasticity.mjs && node tools/test-skate-solve-parity.mjs",

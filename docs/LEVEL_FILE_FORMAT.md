@@ -187,7 +187,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | --- | ---: |
 | Single file, UTF-8 bytes before parsing | 32 MiB |
 | Published pack / local store | 96 MiB |
-| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters. A library that does not fit is stored with two characters in one, which gives it about 10 million |
+| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters. A library that does not fit is stored packed, which takes a tenth to a fifth of that |
 | Levels in a pack | 128 |
 | Components in one level | 10,000 |
 | Dynamic hazard/enemy/animated mechanism components combined, pieces with `cue` or `turning` included | 1,024 |

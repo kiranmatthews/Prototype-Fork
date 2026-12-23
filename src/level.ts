@@ -251,6 +251,7 @@ import {
 import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
+import { libraryText, packLibrary } from "./levelLibraryText";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
 /** What the on-foot box clamber asks of a level's fixed surfaces. */
 export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
@@ -4218,7 +4219,7 @@ export function getUserLevels(): LevelEntry[] {
   let original: string | null = null;
   let incomplete = false;
   try {
-    const text = original = localStorage.getItem(USER_KEY) ?? "[]";
+    const text = libraryText(original = localStorage.getItem(USER_KEY) ?? "[]");
     if (levelJsonTextWithinLimits(text, MAX_LEVEL_PACK_BYTES, 14)) {
       const raw: unknown = JSON.parse(text);
       if (Array.isArray(raw) && raw.length <= MAX_USER_LEVELS) {
@@ -4279,7 +4280,8 @@ function writeUserLevels(list: LevelEntry[], requirePersistence: boolean): boole
     // Frozen entries have stable serialization as well as stable validation.
     // Assemble the bounded pack without traversing every untouched scene.
     const json = `[${replacement.map(entry => CANONICAL_USER_ENTRIES.get(entry)!.json).join(",")}]`;
-    localStorage.setItem(USER_KEY, json);
+    try { localStorage.setItem(USER_KEY, json); }
+    catch { localStorage.setItem(USER_KEY, packLibrary(json)); }
     unreadUserLibrary = null;
     USER_CACHE = replacement;
     LAST_USER_WRITE_OK = true;
