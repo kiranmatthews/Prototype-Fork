@@ -196,7 +196,7 @@ of 95 m by whatever hangs: cargo nets, rope swings, swinging ladders, the chains
 of the pendulums, a tower of nets and a shaft to kick up. The fruit hangs where
 a clean ride takes it on the half beat. Boxes and enemies stand where a beat
 falls: a crab to bowl with, a robot that carries TNT to meet him, lines of boxes
-that go on where a rail ends. 65 of its 150 boxes are off that ride. Direct link:
+that go on where a rail ends. 63 of its 174 boxes are off that ride. Direct link:
 `?playtest&level=pier-pressure`. See
 [docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
 rides it with the real player and measures its rhythm.

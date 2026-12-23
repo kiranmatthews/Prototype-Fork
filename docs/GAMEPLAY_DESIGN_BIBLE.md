@@ -428,7 +428,7 @@ whole range, floor or no floor. Timings below are the defaults in the code; size
 **When its round begins.** Every enemy starts its patrol or its cycle when the level does, and again after each death. Four optional fields put it in
 time with the player: `wake` (metres: it waits at its post, asleep, until the player is that near), `phase` (seconds of its round that are then
 already gone), `cycle` (the length of the round of a whirler, a sentry, a watcher or a marlin), and `aloft: true` (it stays at its authored height
-instead of being seated on the nearest floor). A one-way course meets an enemy with `wake` in the same moment on every run; without it, only
+instead of being seated on the nearest floor). A sentry with a `cycle` fires at the end of each round, the first one too: `cycle` less `phase` after it wakes. A one-way course meets an enemy with `wake` in the same moment on every run; without it, only
 from the checkpoint before it. A patrol keeps time if `range` = `speed` × (2N − 1) / 240 for N steps of 1/60 s from turn to turn.
 
 Check that a required enemy counter is available in this roster. A spinner on a short patrol can provide a timed gate. A platform or hazard can supply a movement challenge the roster does not support.
