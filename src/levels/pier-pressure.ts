@@ -526,13 +526,13 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
   part('zigzag');
   // THE ALLEY. From the rope he looks down on a deck like a bowling alley: a crab keeps it, and before the first net lie six boxes.
   // Two beats after his landing they meet. Spun from straight behind, the crab is the ball and takes all six, and he runs on through
-  // where they were. Stepped on, it throws him onto them, and they throw him onto the net. Jumped over, it leaves them to him. And
-  // there is room to go round it all. (The checkpoint stands far enough off that nobody comes back into its way.)
-  const edge = S + 14.9, step = 8.4, up = 1.5, side = 2.2, crab = S + 8.3, pins = S + 13.45;
+  // where they were. Stepped on, it throws him past them, onto the net or before it. Jumped over, it leaves them to him. And there is
+  // room to go round it all. (The checkpoint stands where he lands, a Spin and a breath before the one at the crab.)
+  const edge = S + 14.9, step = 8.4, up = 1.5, side = 2.2, crab = S + 8.3, pins = S + 13.1;
   pier(S, edge, PY, 'Zig-zag: the alley');
-  checkpointAt(on(S + 4.2, 0, PY), 'before the nets');
-  foeOn('grunt', crab, 0, PY, 'Zig-zag: the crab in the alley', { range: .35, speed: .8, wake: 8 });
-  for (const row of [-.5, .5]) for (const dx of [-1, 0, 1]) crateOn(pins + row * G, dx * G, PY, 'wood', 'Zig-zag: six boxes at the end of the alley');
+  checkpointAt(on(S + 3.2, 0, PY), 'before the nets');
+  foeOn('grunt', crab, 0, PY, 'Zig-zag: the crab in the alley', { range: .2, speed: .5, wake: 8 });
+  for (const row of [-1, 0, 1]) for (const dx of [-.5, .5]) crateOn(pins + row * G, dx * G, PY, 'wood', 'Zig-zag: six boxes at the end of the alley');
   for (let i = 0; i < 4; i++) {
     const s = edge + 4.4 + i * step, dx = i % 2 ? side : -side, y = PY + .3 + i * up;
     laneNet(s, dx, y, 4.6, 4.6, i % 2 ? BLUE : CORAL, `Zig-zag: net ${i + 1}`, 25);
@@ -546,7 +546,7 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
   crateOn(tnt, side + 1.3, PY + 8.85 + 2 * up, 'tnt', 'Zig-zag: not a box, at the top of throw 3');
   gulf(edge, edge + 4.4 + 3 * step + 3, PY, 'Zig-zag: open water');
   flanks(S + 1.6, edge - 1, PY);
-  lane('zigzag', 'Zig-zag', S + 4.2, PY, { edge, first: edge + 4.4, step, side, tnt, crab, pins });
+  lane('zigzag', 'Zig-zag', S + 3.2, PY, { edge, first: edge + 4.4, step, side, tnt, crab, pins });
   S = r(edge + 4.4 + 3 * step + 3.4); PY = r(PY + 4 * up);
 }
 // 12 · THE WAVE. The count-in's hops again, and a ball swinging into every gap, from the left, from the right, from the

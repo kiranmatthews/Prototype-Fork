@@ -339,7 +339,7 @@ export function phrases(b, course) {
     *'zigzag*'() {
       const t = m.zigzag, tnt = nearest_('tnt', t.tnt);
       // (from the checkpoint, or late, the crab does not fly quite straight: what it leaves of the wall he takes himself)
-      const wall = level.crates.filter(c => c.alive && Math.abs(m.bend.end - c.mesh.position.z - t.pins) < 1.4);
+      const wall = level.crates.filter(c => c.alive && Math.abs(m.bend.end - c.mesh.position.z - t.pins) < 2);
       yield* run(t.crab + 1, 0);
       while (wall.some(c => c.alive)) { const c = wall.find(q => q.alive), dx = c.mesh.position.x - m.bend.turn; yield* b.until(() => !c.alive || c.mesh.position.distanceTo(p.pos) < 1.9, () => ({ x: steer(dx)().x, y: Math.sign(m.bend.end - c.mesh.position.z - along()) * .7 }), 200, 'the rest of the wall'); if (c.alive) yield* b.spin({}); yield* b.hold({}, 12); }
       yield* F.zigzag(() => b.until(() => tnt.fuse !== undefined, () => ({ x: steer(t.side + 1.3)().x, y: Math.max(-1, Math.min(1, (t.tnt - along()) * .45)) }), 140, 'the lid of the TNT'));
