@@ -70,8 +70,8 @@ export interface EncounterRider {
   unsettle(push: number): void;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;
-  /** Let a rider who is on the ground go `by` metres across it, toward +x or away: up or down whatever slope is there, and
-   * under way, not pushed: his board points where that and his own speed take him between them. */
+  /** Let a rider who is on the ground go `by` metres across it, toward +x or away, up or down whatever slope is there: rolling,
+   * not pushed. A board points where that and its own speed take it between them, and has the height it gives up as speed. */
   slide(by: number): void;
   /** Bring the board he is rolling on round toward (x, z), by no more than `most` radians: as the stick turns it, its speed kept. */
   turn(x: number, z: number, most: number): void;
