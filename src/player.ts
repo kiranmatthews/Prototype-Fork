@@ -1107,6 +1107,8 @@ const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
 const _hopEnd = new THREE.Vector3(); // Player.aimHop
 /** How long after he has left a line that says where a hop comes down the stick still says which (s): what it takes to go from one side right over to the other. */
 const HOP_HEARD = .1;
+/** Off such a line a stick pushed forward and aside at once, or two keys, is as far over as one pushed aside alone: as they are read, the two share a whole push between them. */
+const cornered = (x: number, y: number): number => Math.hypot(x, y) / Math.max(Math.abs(x), Math.abs(y), 1e-6);
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -18641,7 +18643,7 @@ export class Player {
       );
       if (rail.hopsTo) {
         this.hopFromY = this.pos.y; this.hopSpan = 0;
-        const to = this.aimHop(rail, level, this.grindAirLat);
+        const to = this.aimHop(rail, level, this.grindAirLat * cornered(this.rawInput.moveX, this.rawInput.moveY));
         this.hopHeardT = to && to !== rail ? 0 : HOP_HEARD;
       }
       if (perfect) this.applyPerfectGrind();
@@ -18680,7 +18682,7 @@ export class Player {
     this.hopHeardT -= dt;
     const from = this.grindExitAir ? this.lastRail : null, side = from?.hopsTo ? this.grindJumpSide(level, this.rawInput.moveX, this.rawInput.moveY, this.axisF) : 0;
     if (!side) return;
-    const was = this.grindAirLat, lat = side * TUNING.grindTransferSpeed * .8, to = this.aimHop(from!, level, lat);
+    const was = this.grindAirLat, lat = side * cornered(this.rawInput.moveX, this.rawInput.moveY) * TUNING.grindTransferSpeed * .8, to = this.aimHop(from!, level, lat);
     if (to === from || (!to && Math.abs(lat) <= Math.abs(was))) { this.grindAirLat = was; return; }
     if (to) this.hopHeardT = 0;
     this.grindSpinInput = Math.sign(this.rawInput.moveX);

@@ -556,19 +556,20 @@ await withBlockworksRuntime(async r => {
     hands() {
       const fresh = (stop, ...shown) => { at(stop); boss.clock = 0; p.simSeed = 1; boss.props.dice.reset(0x3a7); for (const one of shown) boss.shown.add(one); settle(); };
       const quiet = () => { boss.script = boss.idle(); boss.marks.clear(); boss.warnings.length = 0; boss.blow = null; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0; };
-      // His thumb has the stick right over with the needle, and he wants to go the other way: Jump is up again before the stick is there. He goes across all the same, over the deck, over the sea, and on her hair.
-      const across = (name, dir) => {
+      // His thumb has the stick right over with the needle, and he wants to go the other way: Jump is up again before the stick is there. He goes across all the same, over the deck, over the sea, and on her hair;
+      // and so he does with the stick held on forward, as anybody holds it who is after somebody: a push into the corner is a push aside.
+      const across = (name, dir, moveY = 0) => {
         let stick = -dir; for (let i = 0; i < 6; i++) { p.balance = p.balanceVel = 0; step({ moveX: stick, grindHeld: true }); } const x = d.rider.x;
-        for (let i = 0; i < 90 && (i < 8 || p.state === 'air'); i++) { stick = clamp(stick + dir * .28, -1, 1); if (p.state === 'grind') p.balance = p.balanceVel = 0; step({ moveX: i < 14 ? stick : 0, jumpHeld: i < 5, grindHeld: p.vVel < 3 && i > 12 }); }
+        for (let i = 0; i < 90 && (i < 8 || p.state === 'air'); i++) { stick = clamp(stick + dir * .28, -1, 1); if (p.state === 'grind') p.balance = p.balanceVel = 0; step({ moveX: i < 14 ? stick : 0, moveY, jumpHeld: i < 5, grindHeld: p.vVel < 3 && i > 12 }); }
         for (let i = 0; i < 15 && p.state === 'grind'; i++) { p.balance = p.balanceVel = 0; step({ grindHeld: true }); } // (caught, he is a moment sliding on to it)
-        assert.ok(p.state === 'grind' && (d.rider.x - x) * dir > 2, `${name}: he pushed ${dir < 0 ? 'left' : 'right'}, and went from ${round(x)} to ${d.rider.x} (${p.state})`);
+        assert.ok(p.state === 'grind' && (d.rider.x - x) * dir > 2, `${name}: he pushed ${moveY ? 'forward and ' : ''}${dir < 0 ? 'left' : 'right'}, and went from ${round(x)} to ${d.rider.x} (${p.state})`);
       };
       for (const [name, deck] of [['over the deck', () => true], ['over the sea', tile => tile < 5]]) {
         fresh(1); quiet(); boss.track.plan = tile => ({ deck: deck(tile), rails: [true, true, true], frame: true });
-        run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 46); for (const dir of [1, -1, -1, 1]) across(name, dir);
+        run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 46); for (const dir of [1, -1, -1, 1]) across(name, dir); for (const dir of [1, -1, -1, 1]) across(name, dir, 1);
       }
       fresh(2, 'brood 2'); const lies = () => d.ride && d.beat === 'torment' && !boss.track.deckAt(d.rider.s + 12) && Math.abs(d.rider.x) < 1; run(new Pilot(r), 60, () => { if (d.ride && d.beat === 'torment') quiet(); return lies() || !!d.ride && !boss.track.deckAt(d.rider.s); });
-      quiet(); while (Math.abs(d.rider.x) > 1) across('on her hair', -Math.sign(d.rider.x)); for (const dir of [1, -1]) across('on her hair', dir);
+      quiet(); while (Math.abs(d.rider.x) > 1) across('on her hair', -Math.sign(d.rider.x)); for (const dir of [1, -1]) across('on her hair', dir, 1);
       // Round one: nothing in it is beyond him.
       fresh(0, 'overture'); let rider = new Hands(r), fell = p.totalDeaths; run(rider, 60, () => d.stop > 0); assert.ok(d.stop === 1 && rider.hops > 5, `through round one (${d.beat}, ${d.health} left, ${rider.hops} hops)`); assert.equal(p.totalDeaths - fell, 0, `he is dead in round one (${cause})`);
       // Thrown flat by a ripple he is let get up before she strikes again.
