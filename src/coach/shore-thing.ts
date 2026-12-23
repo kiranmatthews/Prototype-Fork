@@ -15,7 +15,8 @@ export { place } from './shore-thing-moves';
 // Getting past something another way is not a mistake: it gets a remark, if anything.
 
 // ---------------------------------------------------------------- on his feet --
-const run: Lesson = { id: 'run', from: -40, to: BEACH.rocks[0] - 4, ask: ['run.ask'], askAfter: 4.2, patience: 3, nudges: ['run.nudge', 'run.nudge2'], cue: () => ({ keys: [UP] }),
+// (first he says hello, and that takes four seconds)
+const run: Lesson = { id: 'run', from: -40, to: BEACH.rocks[0] - 4, ask: ['run.ask'], askAfter: 4.8, patience: 3, nudges: ['run.nudge', 'run.nudge2'], cue: () => ({ keys: [UP] }),
   passed: n => n.at > 5 || n.at < -13,
   wrong: n => n.held('buttons', n.t > 1 && n.hands.idle < .9 && Math.hypot(n.hands.along, n.hands.across) < .2, 1.4) ? 'buttons' : null, fixes: { buttons: ['run.ask', 'run.nudge'] } };
 /** Two rocks to walk around: the first thing that needs more than forward. */

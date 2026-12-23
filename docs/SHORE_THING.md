@@ -7,7 +7,7 @@ game needs you to know lies on the way there. The friend sits next to you and te
 to each place, cheers when it works, and tells you what to change when it does not. On the far side of the hill
 there have been waves all along.
 
-The course is about 1,900 m long and takes three to four minutes. He climbs on his feet and comes down on his wheels.
+The course is about 2,000 m long and takes three to four minutes. He climbs on his feet and comes down on his wheels.
 Nothing in it can kill. Whatever is missed is missed onto lower ground that goes on, and never back.
 
 | Source | What it holds |
@@ -49,7 +49,7 @@ into the screen.
 | The cave | Get on the board | Boxes stand in its mouth: they stop a runner and not a rider |
 | Along the water | Let go of Jump and cruise | A hundred metres with nothing to hit. Drifted sand takes the speed out of whoever still holds it |
 | Loose sand | Get off the board | It slows the board to a crawl. The step behind it is for feet only |
-| A trampoline | Body slam again, the other way up, and steer in the air | Bouncing alone does not reach the cliff. Whoever goes straight up comes straight down on it, and can try again |
+| A trampoline | Body slam again, the other way up, and steer in the air | Nobody walks up there: it takes a slam, or a jump off the canvas for those who find that first. Whoever goes straight up comes straight down on it, and can try again |
 | A beam, then a long tree trunk | Grind, and balance | Moss before each of them brings everybody to 12 m/s, however long Jump was held. Who holds Grind and rolls off the edge drops onto it |
 | Two pools that share a ridge | Drop in, spine transfer, and out | The first wall is a metre higher, so that he hangs over the ridge with time to think |
 | A long hill with a kick at the end | Hold Jump for speed, and let go | Rolling off it is fine as well: then he goes through the boxes below |
@@ -77,10 +77,12 @@ How he behaves (`brain.ts`):
 
 - **On time.** He starts early enough, for the pace the player is going, that the words are over about a second
   before the thumbs are wanted. Where a wall stops the player he may still be talking when it is reached.
+- **Hello comes first.** He greets before he says what to do, also when nobody moves. A browser may keep a page silent
+  until it is touched: then his first words wait for that touch.
 - **He finishes his sentences.** Once a line has begun, nothing cuts it off. What comes next waits its turn, and is
   dropped if it is no longer true by then. Only a word that is needed right now, such as "Let go!", goes to the front.
-- **Never in the way.** What the player has done already is not explained. Whoever gets through the slam and onto the
-  board without being told is told that he can see that, and hears no more explanations.
+- **Never in the way.** What the player has just done by himself is not explained to him. On a second visit nothing
+  is: he keeps to the story, and to what goes wrong.
 - **He says when to let go.** Every request to hold a button is followed by the moment to let go of it, and where the
   speed matters the ground takes it away from whoever has not. Somebody who does all of it to the letter gets there.
 - **The buttons are the ones under the hands.** They are named aloud and drawn in the caption and beside the

@@ -18,8 +18,8 @@ export const GAP = .3;
 const FADE = .03, BREAK = .12, REWIND = .35, QUEUE = 2, DECODED_SECONDS = 60;
 /** Seconds a line waits for its recording, but never more than this share of the time it has: then it is shown without a sound. */
 const LATE = .8, PATIENCE = .6;
-/** Seconds he keeps his very first words back for a browser that lets a page sound only once it has been touched. */
-const UNTOUCHED = 2.5;
+/** Seconds he keeps his very first words back for a browser that lets a page sound only once it has been touched: from the first touch on, or so many times longer for somebody who only looks. */
+const UNTOUCHED = 2.5, LOOKING = 8;
 /** Seconds before a recording that could not be fetched is tried again. */
 const RETRY = 8;
 const DUCK = { effects: .5, music: .35, attack: .07, release: .4 };
@@ -35,6 +35,7 @@ export class CoachVoice implements Mouth {
   private disposed = false;
   /** He may begin: there is sound, or none is to be had. */
   private begun = false;
+  private held = 0;
   private readonly said = new Map<string, number>();
   private readonly bytes = new Map<string, Promise<ArrayBuffer | null>>();
   private readonly decoded = new Map<string, AudioBuffer>();
@@ -81,14 +82,14 @@ export class CoachVoice implements Mouth {
     return true;
   }
 
-  /** Every rendered frame, paused or not. */
-  update(dt: number, paused: boolean): void {
+  /** Every rendered frame, paused or not. `looking`: nobody has touched anything yet. */
+  update(dt: number, paused: boolean, looking = false): void {
     if (this.disposed) return;
     if (paused !== this.paused) { this.paused = paused; if (paused) this.hold(); else this.carryOn(); }
     if (paused) return;
     const step = Math.min(dt, .1);
     this.clock += step;
-    if (!this.begun) { const out = sfx.voice; this.begun = !out || out.volume <= 0 || out.ctx.state === 'running' || this.clock > UNTOUCHED; if (!this.begun) return; }
+    if (!this.begun) { const out = sfx.voice; this.held += looking ? step / LOOKING : step; this.begun = !out || out.volume <= 0 || out.ctx.state === 'running' || this.held > UNTOUCHED; if (!this.begun) return; }
     for (const item of [...this.queue]) {
       item.age += step;
       if (item.age > item.ttl + .05 || item.opts.still?.() === false) this.drop(item);
@@ -101,7 +102,8 @@ export class CoachVoice implements Mouth {
       if (!now.source) now.offset += step;
       if (this.at(now) >= now.clip.seconds) { this.release(now); this.freeAt = this.clock + GAP; now.opts.done?.('finished'); }
     } else if (this.queue.length) {
-      const next = this.queue.reduce((a, b) => b.priority > a.priority ? b : a);
+      // (His very first words are the ones he thought of first: hello comes before what to do.)
+      const next = this.said.size ? this.queue.reduce((a, b) => b.priority > a.priority ? b : a) : this.queue[0];
       // A breath between two thoughts; none before a word that is wanted this instant.
       if ((this.clock >= this.freeAt || next.priority >= VOICE.live) && this.ready(next)) { this.queue.splice(this.queue.indexOf(next), 1); this.start(next); }
     }

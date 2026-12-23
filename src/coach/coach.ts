@@ -50,6 +50,8 @@ export class Coach {
   /** Lessons behind him when the last frame was drawn. */
   private done = 0;
   private first = true;
+  /** Nobody has touched anything yet. */
+  private looking = true;
   private readonly around: { update(dt: number, at: number): void } | null;
   private readonly stops: (() => void)[] = [];
   /** What he is saying. */
@@ -94,6 +96,7 @@ export class Coach {
     const place = this.course.place(player.pos);
     this.roll.watch(this.rider, place.sideways);
     this.brain.step(dt, player.coachRider, this.mine, { ...place, board: this.level.lostBoard?.waiting !== true, saves: this.level.checkpoints.reduce((n, c) => n + Number(c.active), 0) });
+    if (!this.brain.hands.idle) this.looking = false;
     if (this.after && ((this.patience -= dt) <= 0 || this.voice.quietFor > .5)) { const { after } = this; this.after = null; after(); }
   }
 
@@ -107,7 +110,7 @@ export class Coach {
   frame(dt: number, paused: boolean, hidden: boolean): void {
     // (Where the gate has not waited long enough, he finishes his sentence over the way out.)
     const leaving = this.rider?.state === 'finished' && this.voice.speaking;
-    this.voice.update(dt, paused || hidden && !leaving);
+    this.voice.update(dt, paused || hidden && !leaving, this.looking);
     if (this.rider && !paused && !hidden) this.around?.update(dt, this.course.place(this.rider.position).at);
     if (this.brain.results.size !== this.done) { if (this.brain.results.size > this.done) this.screen.cheer(); this.done = this.brain.results.size; }
     this.screen.show(hidden ? null : this.brain.cue);

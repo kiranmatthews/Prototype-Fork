@@ -81,6 +81,15 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
       }
     }
     for (const id of used) assert.ok(!id.includes('.') || id in LINES, `"${id}" is asked for and written`);
+    // ---- a page that may not sound before it is touched ------------------------------------------------------------
+    const { sfx } = await server.ssrLoadModule('/src/audio.ts'), ctx = { state: 'suspended', currentTime: 0 };
+    Object.defineProperty(sfx, 'voice', { configurable: true, get: () => ({ ctx, bus: null, volume: 1 }) });
+    const opened = () => { const heard = [], voice = new C.CoachVoice(id => ({ file: null, seconds: 2 }), '', id => { if (id) heard.push(id); }), go = (seconds, looking) => { for (let t = 0; t < seconds; t += .05) voice.update(.05, false, looking); return heard.join(' '); };
+      voice.say('hello', { priority: 0, ttl: .5 }); voice.say('run.ask', { priority: 3, ttl: 5 }); return go; };
+    ctx.state = 'suspended'; let go = opened(); assert.equal(go(12, true), '', 'his first words wait for the first touch'); ctx.state = 'running'; assert.equal(go(5, false), 'hello run.ask', '...and then he says hello before he says what to do');
+    ctx.state = 'suspended'; go = opened(); assert.equal(go(5, false), 'hello run.ask', 'a page that stays silent gets the captions as soon as it is played'); go = opened(); assert.equal(go(26, true), 'hello run.ask', '...and in the end also when nobody touches it');
+    delete sfx.voice;
+    for (const loading of [0, 12]) { v.fromStart(); for (let t = 0; t < loading; t += .1) v.brain.mouth.update(.1, false); v.play(() => ({}), 9); assert.deepEqual(v.lines.slice(0, 2).map(l => l.id), ['hello', 'run.ask'], `whoever waits at the start is greeted, and then told how to walk (${loading} s of loading)`); clean('waiting at the start'); }
     console.log(`  the data and ${Object.keys(LINES).length} lines are in order (${took()})`);
 
     // ---- the run ---------------------------------------------------------------------------------------------------
