@@ -8,7 +8,7 @@ import { GARDEN_WALL } from './hill';
 import { GATE, JOIN, CHANNEL, CHANNEL_WALLS, WEST_ROAD, Y, pro, type XZ } from './lines';
 import { bannerFlag, bench, boardStand, peakTent, speakerMast, tableWithBottles } from './props/contest';
 import { cafeTable, kiosk, pathLight, railing, treePit } from './props/street';
-import { body, gantry, type Place } from './props/town';
+import { body, box, framed, gantry, type Place } from './props/town';
 import { STEPS, level, type Site } from './site';
 
 // THE LOOKOUT and what belongs to the hill. One idea is said three times: a round, and a wall to ride about it. Big, the banked wall round
@@ -87,7 +87,9 @@ function walk(site: Site): void {
   z.repeat(palms.map(m => before(m, 1.65, m * 40)), (q, p) => treePit(q, 'Palm', at(p), { tree: 'palm', rise: 13, kerb: .08 }));
   z.palm([22.3, Y.rim + 1.6, 100.7], 13.4, 60);
   site.town.stand('seat', ...palms.slice(0, 3).map(m => before(m + 4.8, 1.2))); site.town.stand('bin', before(82.2, .9), before(98.2, .9));
-  const [x, y, q, way] = before(103.5, 3.4); kiosk(z, 'Kiosk', [x, y + .1, q, way], { down: .6 });
+  const [x, y, q, way] = before(103.5, 3.4), place: Place = [x, y + .1, q, way]; kiosk(z, 'Kiosk', place, { down: .6 });
+  // (behind it a timber store fills the way between its back and the garden wall, which is too narrow to ride)
+  z.put('Kiosk store', 'timber', box(surface(), framed(place), [-3.36, 3.36], [-.2, 2.3], [-3.5, -2.25], [1, 3, 4]));
   z.repeat([87, 91.6, 96.2, 110.8].map(m => { const p = C.pointAt(GARDEN_WALL, m); return before(m, C.reach(LIP, p[0], p[2]).distance - 4.1); }), (q, p) => cafeTable(q, 'Table', at(p), { parasol: true }));
 }
 
