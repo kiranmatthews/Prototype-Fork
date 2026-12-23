@@ -120,7 +120,7 @@ const TAKE_UP = .085;
 const GIVE_UP = .11;
 const GIVE_WAY = .15;
 const SLIP_OFF = .3;
-/** Seconds for a hand or a foot that a trick had in the wall to come out of it, when a plant catches him in the trick. */
+/** Seconds for a hand or a foot that a trick on the board had in the wall to come out of it, when a plant ends the trick. */
 const LET_OUT = .067;
 /** ...and each part's own share of the first: the feet are on the wall first, the hands and the look come after. */
 const SHARE: Readonly<Record<Part, readonly [number, number]>> = {
@@ -345,7 +345,7 @@ export class WallPlantBody {
   /** How far he has come into the picture, and how much of it is left while something else takes the pose. */
   private show = 0;
   private stay = 1;
-  /** 1 while a trick has the pose, and down to nothing over the first steps of the plant that ends it. */
+  /** 1 while a trick on the board has the pose, and down to nothing over the first steps of the plant that ends it. */
   private caught = 0;
   /** A trick has had the rest of this leap: it does not come back into the picture. */
   private given = false;
@@ -555,7 +555,7 @@ export class WallPlantBody {
     this.stickRate = dt > 0 && !planted && Math.abs(turned) < .5 ? turned / dt : 0;
 
     const hang = this.hang, busy = step.busy || Math.abs(step.turn) > .08 && !this.to;
-    this.caught = step.open && busy && this.show <= 0 ? 1 : Math.max(0, this.caught - dt / LET_OUT);
+    this.caught = step.board && step.open && busy && this.show <= 0 ? 1 : Math.max(0, this.caught - dt / LET_OUT);
     this.given = !planted && !this.to && (this.given || busy && this.from !== null);
     const wanted = step.open && !busy && !missed && (planted || this.to !== null || (this.from !== null && !this.given && step.flight >= 0 && hang < 1));
     if (wanted) this.show = clamp01(this.show + dt / TAKE_UP);

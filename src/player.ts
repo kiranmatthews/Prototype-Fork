@@ -1349,6 +1349,8 @@ const MAX_CONTINUOUS_GRIND_CORNER_ANGLE = (50 * Math.PI) / 180;
 const WALL_PLANT_REIMPACT = 0.1;
 /** Seconds of flight over which the drawing looks ahead for the next wall of a chain (a kick across the widest shaft that still climbs takes 0.45). */
 const WALL_PLANT_SIGHT = 0.62;
+/** The flight that far on, step by step: how high his feet are and how fast he rises. */
+const WALL_PLANT_ARC = { feet: new Float64Array(39), rise: new Float64Array(39) };
 // Wall plant camera ride (presentation): how fast the rig's full follow comes
 // in at a plant, and how long it is kept after the chain ends on support.
 const WALL_PLANT_LIFT_RATE = 30;
@@ -26579,10 +26581,17 @@ export class Player {
   private wallPlantSeenAhead(level: Level, vx: number, vz: number): WallAhead | null {
     if (Math.hypot(vx, vz) < Math.max(0.5, TUNING.wallPlantMinSpeed)) return null;
     const seen = this.wallPlantAheadSeen, reach = WALL_PLANT_SIGHT;
-    const up = Math.max(1, this.airGravityAt(1)), down = Math.max(1, this.airGravityAt(-1)), top = Math.max(0, this.vVel / up);
-    const feetAt = (t: number) => t <= top ? this.pos.y + this.vVel * t - 0.5 * up * t * t
-      : this.pos.y + 0.5 * this.vVel * top + (this.vVel > 0 ? 0 : this.vVel * t) - 0.5 * down * (t - top) ** 2;
-    const riseAt = (t: number) => t <= top ? this.vVel - up * t : Math.min(0, this.vVel) - down * (t - top);
+    // (his arc as the steps will fly it: a board floats through the top of its own)
+    const feet = WALL_PLANT_ARC.feet, rise = WALL_PLANT_ARC.rise, slice = CONST.fixedStep;
+    for (let i = 0, y = this.pos.y, v = this.vVel; i < feet.length; i++) {
+      feet[i] = y; rise[i] = v;
+      v -= Math.max(1, this.airGravityAt(v)) * slice; y += v * slice;
+    }
+    const at = (arc: Float64Array, t: number) => {
+      const step = THREE.MathUtils.clamp(t / slice, 0, arc.length - 1.001), i = Math.floor(step);
+      return arc[i] + (arc[i + 1] - arc[i]) * (step - i);
+    };
+    const feetAt = (t: number) => at(feet, t), riseAt = (t: number) => at(rise, t);
     let met = Infinity, stopped = Infinity;
     const take = (t: number, nx: number, nz: number, x: number, z: number, off: number) => {
       if (t >= met) return;
@@ -26610,16 +26619,16 @@ export class Player {
         take(t, face.nx, face.nz, face.x, face.z, Math.abs(face.nx) * CONST.playerHalf.x + Math.abs(face.nz) * CONST.playerHalf.z + 0.03);
     }
     if (level.parkSurfaces) {
-      const from = WP_A.copy(this.pos), to = WP_B, slice = 1 / 30;
-      for (let t = 0; t < reach && t < met; t += slice) {
-        to.set(this.pos.x + vx * (t + slice), feetAt(t + slice), this.pos.z + vz * (t + slice));
+      const from = WP_A.copy(this.pos), to = WP_B, stride = 1 / 30;
+      for (let t = 0; t < reach && t < met; t += stride) {
+        to.set(this.pos.x + vx * (t + stride), feetAt(t + stride), this.pos.z + vz * (t + stride));
         const mesh = level.parkSurfaces.sweepWall(from, to, this.hitboxHalf);
         if (mesh) {
-          const n = mesh.normal, at = t + mesh.t * slice;
-          if (at >= met) break;
+          const n = mesh.normal, when = t + mesh.t * stride;
+          if (when >= met) break;
           if (-(vx * n.x + vz * n.z) < TUNING.wallPlantMinSpeed || this.wallPlantSameFace(n.x, n.z) ||
-              this.wallPlantClimbable(null, n.x, n.z, level, mesh)) stopped = Math.min(stopped, at);
-          else take(at, n.x, n.z, mesh.x, mesh.z, (mesh.x - mesh.point.x) * n.x + (mesh.z - mesh.point.z) * n.z);
+              this.wallPlantClimbable(null, n.x, n.z, level, mesh)) stopped = Math.min(stopped, when);
+          else take(when, n.x, n.z, mesh.x, mesh.z, (mesh.x - mesh.point.x) * n.x + (mesh.z - mesh.point.z) * n.z);
           break;
         }
         from.copy(to);
