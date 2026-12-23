@@ -185,6 +185,8 @@ export function phrases(b, course) {
   const alongNet = () => b.until(stuck, { x: 1, y: .45 }, 240, 'the far side of the net');
   /** On a rope he climbs, and lets go at the far end of it. */
   const swungOver = (i, part, least = 4, high = -Infinity) => b.until(k => k >= least && b.far(i, part) && p.pos.y >= high, on, 600, 'the far end of the rope');
+  /** Down on an arrow with Jump held, and long enough for the whole of its throw. (Not until he lands: let go of on the ground it is a hop.) */
+  const thrown = function* () { yield* b.until(() => p.vVel > 14.5, { x: 1, jump: true }, 200, 'the arrow'); yield* b.hold({ x: 1, jump: true }, 14); };
   /** The marlin that leaps at x, and waiting until it has been spouting for so many steps. */
   const marlinAt = x => level.enemies.find(q => q.fish && Math.abs(q.group.position.x - x) < 2);
   const spouting = (x, steps) => { const e = marlinAt(x); return b.until(() => e.state === 'spout' && Math.round(e.stateT * 60) >= steps - 1, {}, 400, `the spout at ${x}`); };
@@ -415,12 +417,15 @@ export function phrases(b, course) {
     },
     *'cargo*'() { yield* F.cargo(true); },
     *ropes() {
-      const t = m.ropes;
+      const t = m.ropes, struck = move => b.spinning(move, () => level.crates.some(c => c.alive && c.mesh.position.z < p.pos.z - 1 && c.mesh.position.distanceTo({ x: p.pos.x, y: p.pos.y + .9, z: p.pos.z }) < 1.75));
       if (!p.freeSkate) { yield* b.to(t.edge - 2.4); yield* b.until(() => b.near(2, .75), {}, 400, 'the rope'); }
-      yield* b.brink(t.edge, 10); yield* b.caught(right, 90);
-      yield* swungOver(2, .8, 6, t.y + 1.6); yield* b.leap(12); yield* b.caught(right, 120); b.mark('net');
-      yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
-      yield* swungOver(3, .85, 6); yield* b.leap(12); yield* b.land();
+      // (up to the height of the box that hangs behind the far end of each, and no further: a Spin there, and off)
+      const at = y => p.pos.y < y - .1 ? 1 : p.pos.y > y + .5 ? -1 : 0, out = (i, y) => struck(b.until(k => k >= 6 && b.far(i, .82) && Math.abs(p.pos.y - y) < .9, () => ({ y: at(y) }), 600, 'the far end of the rope'));
+      yield* b.brink(t.edge, 10); yield* b.caught(right, 90); yield* out(2, t.one); yield* b.leap(12); yield* b.caught(right, 120); b.mark('net');
+      yield* struck(b.until(() => stuck() || p.pos.x > t.net - .3, () => ({ x: 1, y: at(t.between) * .45 }), 240, 'the far side of the net')); yield* b.leap(); yield* b.caught(right, 120);
+      yield* out(3, t.two); yield* b.leap(12);
+      // (down on the arrow, up to the box over it, and on)
+      yield* thrown(); yield* struck(b.land());
     },
     *uphill(high = false) {
       const t = m.uphill;
@@ -431,7 +436,11 @@ export function phrases(b, course) {
       yield* b.until(() => p.pos.y > t.top - 2.2, on, 400, 'the top of the ladder'); yield* b.leap(8); yield* b.land();
     },
     *'uphill*'() { yield* F.uphill(true); },
-    *balls() { const t = m.balls; yield* b.brink(t.edge); for (let i = 0; i < t.n; i++) { yield* b.caught(right, 90); yield* b.hold(on, 24); yield* b.leap(8); } yield* b.land(); },
+    *balls() {
+      const t = m.balls; yield* held(() => p.pos.x > t.last - 1.1); yield* b.jump(3); for (let i = 0; i < t.n; i++) { yield* b.caught(right, 90); yield* b.hold(on, 24); yield* b.leap(8); }
+      // (down on the arrow, and up on to the last step)
+      yield* thrown(); yield* b.land();
+    },
     // (back to the ladder he came up. From it he watches the robot, and leaps as it comes to the end of its walk: down on its arrow, up under the
     // boxes while it drives on, and home over the ladder)
     *'balls*'() {
@@ -439,7 +448,7 @@ export function phrases(b, course) {
       const box = () => level.crates.filter(c => c.alive && !c.cargo && Math.abs(c.mesh.position.x - t.quay + 5) < 4 && c.mesh.position.y > t.y + 5).sort((q, w) => w.mesh.position.x - q.mesh.position.x)[0];
       if (p.freeSkate) yield* b.until(() => !p.freeSkate, { grab: true }, 200, 'his feet'); // (on the board he could not steer in the air)
       yield* b.until(() => p.pos.x < t.back + .7, { x: -1 }, 200, 'the edge'); yield* b.leap(6, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90); yield* b.until(() => p.pos.y > t.y + 1.5, on, 200, 'over the floor');
-      yield* b.until(() => bot.dir > 0 && bot.state === 'patrol' && bot.group.position.x > bot.x1 - 1.6, {}, 900, 'the robot'); yield* b.leap(3, { x: -1 });
+      yield* b.until(() => bot.dir > 0 && bot.state === 'patrol' && Math.abs(bot.group.position.x - bot.x1 + 1.45) < .16, {}, 900, 'the robot'); yield* b.leap(3, { x: -1 });
       while (box()) {
         for (;;) {
           yield* b.calmly(b.until(() => p.grounded || p.vVel > 14.5, () => ({ x: to(arrow()), jump: !p.grounded && p.vVel < 0 }), 200, 'the arrow under him'));
@@ -448,11 +457,15 @@ export function phrases(b, course) {
           yield* b.calmly(b.until(() => Math.abs(arrow() - p.pos.x) > 1.4, () => ({ x: Math.sign(p.pos.x - arrow()) || 1 }), 60, 'room for a jump')); yield {}; yield* b.calmly(b.hold({ jump: true }, 12));
         }
         b.mark('arrow'); const x = box().mesh.position.x;
-        yield* b.spinning(b.until(() => p.vVel < 0, () => ({ x: to(x), jump: true }), 100, 'the top'), () => p.vVel < 4.5);
+        // (one still too far to come up under: he lets the arrow take him there)
+        yield* Math.abs(x - p.pos.x) < 2.9 ? b.spinning(b.until(() => p.vVel < 0, () => ({ x: to(x), jump: true }), 100, 'the top'), () => p.vVel < 4.5) : b.calmly(b.until(() => p.vVel < 0, () => ({ x: to(arrow() - .3), jump: true }), 100, 'the top'));
       }
-      // (down in front of it, and over the two of them to the edge)
-      yield* b.calmly(b.until(() => p.grounded, () => ({ x: to(arrow() - 2) }), 200, 'the floor')); yield* b.calmly(b.until(() => arrow() - p.pos.x < 1.9, {}, 200, 'the robot'));
-      yield* b.calmly(b.hold({ x: 1, jump: true }, 14)); yield* b.calmly(b.until(() => p.grounded, () => ({ x: to(t.quay - .8) }), 200, 'the far side of it'));
+      // (down behind it, if it walks away from the ladder; or else in front of it, and over the two of them to the edge)
+      if (bot.dir < 0) yield* b.calmly(b.until(() => p.grounded, () => ({ x: to(bot.group.position.x + 2) }), 200, 'the floor'));
+      else {
+        yield* b.calmly(b.until(() => p.grounded, () => ({ x: to(arrow() - 2) }), 200, 'the floor')); yield* b.calmly(b.until(() => arrow() - p.pos.x < 1.9, {}, 200, 'the robot'));
+        yield* b.calmly(b.hold({ x: 1, jump: true }, 14)); yield* b.calmly(b.until(() => p.grounded, () => ({ x: to(t.quay - .8) }), 200, 'the far side of it'));
+      }
       yield* b.until(() => p.pos.x > t.quay - .6, right, 400, 'the edge'); b.left = null; yield* b.leap(6); yield* b.caught({ x: 1, y: .3 }, 120);
       yield* b.until(() => p.pos.y > t.y, on, 300, 'over the floor'); yield* b.leap(6); yield* b.land(); yield* F.balls();
     },
