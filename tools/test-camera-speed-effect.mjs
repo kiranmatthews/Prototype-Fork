@@ -169,7 +169,7 @@ try {
   // texel at a time. All three go back when the level does.
   {
     const scene = new THREE.Scene();
-    const level = { shopifyPark: 'beach', atmosphere: { sunDirection: [-0.4005, 0.4067, 0.8211] } };
+    const level = { shopifyPark: 'beach', get shopifyLook() { return !!this.shopifyPark; }, atmosphere: { sunDirection: [-0.4005, 0.4067, 0.8211] } };
     const { sun, updateSunShadow } = new Function('THREE', 'scene', 'document', 'level', 'activeSky',
       'current', 'isDesertCanyonLevel', 'DESERT_SHADOW_HALF', 'snapDesertShadowFocus',
       'const competition = null, TOUCH_PRESENTATION = false;\n' + shadowSetup + '; return { sun, updateSunShadow };')(

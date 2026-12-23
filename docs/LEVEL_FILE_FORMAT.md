@@ -69,6 +69,34 @@ its spawn and a `zone` for the way he faces at the start. Like any `skatepark` i
 level also takes the board rules that only a Shopify park's meshes need (`docs/SKATE_PARK_TUNING.md`), and
 is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
+`toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
+with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
+"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, pictures, sky and sea (`src/motuBeachLook.ts`);
+`water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
+boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
+from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
+`toonPark` without `skatepark: true`, or beside `shopifyPark` or `shopifySet`, is rejected. Its parts stay ordinary components,
+picked, moved, saved and exported like any others:
+
+- **Ground** is every `mesh` with a `paint` (lower-case letters, digits and hyphens: a name of the look's; an unknown one
+  is drawn magenta). What shares a group and a name is one body to the board, whatever its paints; what shares all three
+  is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
+  measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
+  only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it
+  does in any level.
+- **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
+  that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
+  else shows).
+- A paint may be a **cloth** or a **picture** of the look's. A mesh of four corners with a cloth's paint moves in the
+  wind, in the shape its corners give it (lying flat, with one corner given twice, it is a three-cornered sail); one with a picture's paint shows that picture, 2–3 cm off what is under it.
+- A `decor` palm, fern, broadleaf or flowers is drawn as one of the look's own.
+
+`platform`, `ramp` and `vertramp` are built as everywhere else and do not get the park rules: do not mix them into the
+lines of such a park. Its light, its fog and its missing backdrop come from the level's own `atmosphere`. Ground a skater
+rides must lie above the first sheet of water: the sea is drawn at its height under the whole park, and a floor 1.4 m or
+more below it is swum. `src/parkKit/` sculpts such parks from code (`docs/PARK_KIT.md`), and
+`tools/check-toon-park.mjs` measures one: limits, copings without a wall, trip wires, holes, traps.
+
 
 `materialStyle: "unity-sand"` on a mesh selects the built-in MatrixRex shoreline
 material with its color, normal and AO maps. It accepts absent `tex` or
@@ -161,8 +189,9 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 
 | Input | Limit |
 | --- | ---: |
-| Single file, UTF-8 bytes before parsing | 5 MiB |
-| Published pack / local store | 16 MiB |
+| Single file, UTF-8 bytes before parsing | 32 MiB |
+| Published pack / local store | 96 MiB |
+| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters |
 | Levels in a pack | 128 |
 | Components in one level | 10,000 |
 | Dynamic hazard/enemy/animated mechanism components combined | 1,024 |
@@ -177,7 +206,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Masonry assembly layout work across the level | 12,000 units |
 | Polygon/rotated-slab collision scan estimate | 2,000,000 edge visits; also charged at 4 units per visit to the combined work budget |
 | Vertices / triangles on one native mesh component | 4,096 / 4,096 |
-| Native mesh vertices / triangles across the level | 100,000 / 100,000 |
+| Native mesh vertices / triangles across the level | 400,000 / 400,000 |
 | Terrain-support ray probes × component count | 2,000,000 |
 | Terrain-support coarse raw triangle candidates | 32,000,000 |
 | Terrain-support overlap estimate / cumulative actual BVH work | 2,000,000 |
@@ -194,7 +223,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Unity sand texture maps across all styled meshes and sand blocks | 3 per Level |
 | Vine strands per component | 64 |
 
-Additional primitive-specific minima prevent invalid geometry and zero/negative timing periods. Spline estimates allow for overshoot; fallback paths, both terrain berms, scaffold planks/supports/rails, wall collision subdivisions and ocean vertex products contribute to the combined budget. A lexical preflight rejects nesting deeper than 12 (14 for packs), more than 100,000 containers or 800,000 separators, and raw string bodies beyond 1,536 characters before parser allocation. Braces and escaped quotes inside strings do not affect nesting counts. The plain-data copier separately bounds depth (12), visited values (400,000), object fields (128), and estimated memory (16 MiB), followed by an exact serialized 5 MiB limit. Names in the menu are trimmed and limited to 28 characters after validation.
+Additional primitive-specific minima prevent invalid geometry and zero/negative timing periods. Spline estimates allow for overshoot; fallback paths, both terrain berms, scaffold planks/supports/rails, wall collision subdivisions and ocean vertex products contribute to the combined budget. A lexical preflight rejects nesting deeper than 12 (14 for packs), more than 100,000 containers or 6,000,000 separators (600,000 and 18,000,000 for packs), and raw string bodies beyond 1,536 characters before parser allocation. Braces and escaped quotes inside strings do not affect nesting counts. The plain-data copier separately bounds depth (12), visited values (6,000,000), object fields (128), and estimated memory (256 MiB), followed by an exact serialized 32 MiB limit. Names in the menu are trimmed and limited to 28 characters after validation.
 
 The dynamic cap also includes crumbling platforms, sagging ropes, moving rails, trick gates, return portals and thorn clusters because these have per-frame runtime updates. Stationary rails retain their ordinary path budget.
 
@@ -227,6 +256,20 @@ The audit adds gameplay-preserving representations for campaign maps, bonus entr
 ## Validation
 
 Run `npm run check:editor-security`, `npm run check:editor-roundtrip`, and the full `npm run build` before publishing. `tools/test-level-security.mjs` exercises malicious keys, schema/type errors, numerical extremes, geometric work amplification, self-intersecting polygons, executable object hooks, malformed wrappers, pack replacement atomicity, streamed remote size/UTF-8/version failures, quota recovery, and compatibility with all source-authored and published level data. The editor roundtrip suite builds accepted data and compares gameplay/capture contracts in both lite and full modes. Finish with a real-browser editor/import smoke test and a console-error check.
+
+## A first-steps course
+
+These fields came with [Shore Thing](SHORE_THING.md), the level a new game opens on. All are optional, and leaving one out changes nothing.
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `gentle: true` | the level | No trial clock, and no life lost in either play mode. The board cannot be thrown away in the air and there are no wallrides. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm |
+| `lostBoard: [x, y, z]` | the level | Where his board lies waiting. He has none to ride until he touches it. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
+| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground: a held Jump is only a jump. A rider keeps his |
+| `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
+| `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
+| `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
+| `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
 
 ## Floating rock terrain and flexible ropes
 

@@ -2,7 +2,7 @@
 
 Generated from the game catalogue with `node tools/player-foley/inventory.mjs --write`. See the [listening guide](PLAYER_FOLEY.md) and [trigger map](PLAYER_SOUND_MAP.md).
 
-75 registered levels, 71 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
+76 registered levels, 72 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
 
 ## Surface tags
 
@@ -10,18 +10,18 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 9114 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| (untagged) | 9172 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
 | solid | 1701 | support | treehouse-trail / Exact visible river stone support 1 |
 | pavement | 623 | concrete | flats / ramp |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | stone | 318 | stone | flats / wall |
 | coast-terrain | 210 | support | test / Test Course 0 |
-| bay-paving | 152 | concrete | coastal-street-run / Market Flat |
+| bay-paving | 161 | concrete | coastal-street-run / Market Flat |
 | snow | 129 | snow | bonus-powderkeg-peak / Loading bay: arrival and the opening pile |
 | bridge-timber | 103 | wood | sky / Lashed transverse boards |
 | desert-sandstone | 98 | stone | bryce-canyon / Packed sandstone trail 2432 |
 | plank | 83 | wood | slipstream-descent / Overture / launch balcony |
-| treehouse-stone | 71 | stone | treehouse-trail / Visible shallow clear riverbed |
+| treehouse-stone | 80 | stone | treehouse-trail / Visible shallow clear riverbed |
 | jungle | 70 | grass | cinder-sanctum / Ravine lip: the arrival ledge |
 | treehouse-loam | 60 | dirt | treehouse-trail / Clearing into enclosed jungle |
 | treehouse-beach | 60 | sand | treehouse-trail / Continuous painted opening ground 0 |
@@ -29,19 +29,20 @@ This column runs the material resolver with the texture name alone. A tag marked
 | kook-cedar | 57 | wood | rooftop-relay / Coral Cove / 1 · building mass |
 | ice | 56 | ice | bonus-powderkeg-peak / Ice locker: slick floor under the stamper |
 | checker | 53 | concrete | drowned-crown / Wreck challenge · boarding room |
-| coast-moss | 52 | grass | low-road-forest / Ground left of the road |
+| coast-moss | 53 | grass | low-road-forest / Ground left of the road |
 | custard-sandstone | 51 | stone | custard-creek / Descending return-bend spillway |
+| wood | 49 | wood | treehouse-trail / Surviving bridge abutment support |
 | crown-limestone | 48 | stone | jungle-gate-run / Split Gate fuse court |
-| wood | 46 | wood | treehouse-trail / Surviving bridge abutment support |
+| treehouse-timber | 44 | wood | treehouse-trail / Long sunlit cavern timber halfpipe |
 | tribal-sunstone | 44 | stone | tribal-run / Rainwash Chutes · rooted climbing path |
 | nightworks-path | 42 | dirt | nightworks-after-hours / Freight loading dock |
 | kook-metal | 41 | metal | rooftop-relay / RR:1 shed roof |
-| treehouse-timber | 40 | wood | treehouse-trail / Long sunlit cavern timber halfpipe |
 | bay-terracotta | 40 | stone | coastal-street-run / Market Canal Gap launch |
 | sand | 38 | sand | coastal-street-run / Bahia continuous Treehouse sand 1 |
 | tribal-weave | 37 | wood | custard-creek / Waterfall spring 1 |
 | bahia-plaster | 37 | concrete | coastal-street-run / Bahia sandstone seawall 1 |
 | coast-timber | 35 | wood | test / Test Course 62 |
+| sunny-sand | 31 | sand | shore-thing / Beach |
 | coast-bedrock | 23 | stone | test / Test Course 69 |
 | metal | 19 | metal | slipstream-descent / Overture / brass downhill |
 | coast-stone | 18 | stone | sky / Cloudhead temple |
@@ -62,18 +63,17 @@ This column runs the material resolver with the texture name alone. A tag marked
 | goo | 4 | mud | side-platform-lab / Sticky floor: 9 m at 1.4 m/s |
 | nightworks-basalt | 3 | stone | nightworks-after-hours / Counterweight ridge 1 |
 | waterfall-bark | 3 | wood | waterfall-climb / Ride the fallen cedar |
-| sunny-sand | 1 | sand | jungle-cup / Motu / sand island shelf |
 
 ## Authored flags and water styles
 
 | Flag | Pieces |
 | --- | ---: |
-| jungle-stream | 271 |
+| jungle-stream | 273 |
 | slip | 103 |
 | cloudRoad | 59 |
-| beachSand | 19 |
+| beachSand | 38 |
 | water | 17 |
-| groundSpeedLimit | 4 |
+| groundSpeedLimit | 8 |
 | swimDepth | 2 |
 
 ## Places to investigate
@@ -133,8 +133,9 @@ This table identifies candidate fixtures by their source components. Some cues d
 | side-platform-lab | 399 | 10 | angryball, bonusplatform, box, checkpoint, clock, colouredgem, crumble, crystal, enemy, firetiki, fuse/switch, gate, glass, grindosaurus, hanging bridge, metal, mover, pendulum, pit, rail, returnportal, rope, ropeswing, sign, speedpad, spinbridge, stone, swim, terrain, thorn, torch, trampoline, trickgate, trickrail, tumblezone, vertramp, water, woodpath |
 | pier-pressure | 440 | 2 | box, checkpoint, clock, crystal, gate, ladder, pendulum, pit, rail, rigging, ropeladder, ropeswing, speedpad, trampoline, vertramp |
 | low-road-coast | 517 | 3 | box, checkpoint, clock, crystal, gate, rail, water |
-| low-road-canyon | 637 | 4 | box, checkpoint, clock, crystal, gate, rail, water |
-| low-road-forest | 852 | 4 | box, checkpoint, clock, crystal, gate, rail |
+| low-road-canyon | 638 | 4 | box, checkpoint, clock, crystal, gate, rail, water |
+| low-road-forest | 853 | 4 | box, checkpoint, clock, crystal, gate, rail |
+| shore-thing | 1566 | 7 | box, checkpoint, clock, gate, rail, trampoline, vertramp, water |
 | ember-court | 52 | 1 | checkpoint, gate |
 | waterfall-climb | 957 | 6 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, gate, mover, pit, rail, spinbridge, trampoline, water |
 | powderkeg-peak | 1292 | 6 | bonusplatform, box, checkpoint, colouredgem, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pit, rail, returnportal, stone, torch |

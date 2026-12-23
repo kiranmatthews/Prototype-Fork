@@ -7,10 +7,14 @@ import { paintInputPrompts, sampleInputPrompts } from "./inputPromptUI";
 import { presentationCssViewport } from './presentationCssViewport';
 import type { CompetitionPresentation } from "./competition/presentation";
 import type { BossPresentation } from './boss/presentation';
+import type { CoachScreen } from './coach/screen';
 
 // The black transition curtain is compositor-owned. Copying it into this
 // texture froze its opacity whenever the world stopped rendering.
 const INK = ".storm-dialogue-ui, .storm-replay-ui, .world-map-ui, .tc-zone, .tc-look, .tc-pause, .game-cartoon-cursor, .input-glyph, .input-prompt-row, .competition-host";
+
+/** Layers with a cropped surface of their own: the shared full-screen pass leaves their ink alone. */
+const OWN_SURFACE = '.competition-host, .coach';
 
 // Include only semantic nodes whose ink the painters below actually read.
 // Layout/style values are sampled every rendered frame: CSS transitions and
@@ -35,6 +39,8 @@ export class GameInterfaceSurface {
   private readonly measurements = new Map<HTMLElement, ElementPaintMeasurement>();
   private observedRenderer: THREE.WebGLRenderer | null = null;
   private readonly invalidate = (): void => { this.paintRevision++; };
+  /** The first level's coach, while there is one (main.ts). */
+  coach: CoachScreen | null = null;
   constructor(private competition?: CompetitionPresentation, private boss?: BossPresentation) {
     const style = document.createElement("style");
     // Filter opacity preserves source CSS opacity (including fades), layout,
@@ -58,10 +64,12 @@ export class GameInterfaceSurface {
     document.body.classList.toggle("game-interface-composited", value);
     this.competition?.setComposited(value);
     this.boss?.setComposited(value);
+    this.coach?.setComposited(value);
   }
   get diagnostics() { return { composited: this.composited, cursorDrawn: this.cursorDrawn, competition: this.competition?.diagnostics ?? null, surface: this.surface?.diagnostics ?? null }; }
   draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null): void {
     this.boss?.draw(renderer, size, target);
+    this.coach?.draw(renderer, size, target);
     this.drawShared(renderer,size,target);
     this.competition?.draw(renderer,size,target);
   }
@@ -83,7 +91,7 @@ export class GameInterfaceSurface {
     }
     // Ordinary desktop gameplay has no map/touch/cursor ink. Do not upload
     // another full-screen transparent texture just to draw nothing.
-    const visible=[...document.querySelectorAll(INK)].filter(element=>!element.closest('.competition-host')&&this.visible(element));
+    const visible=[...document.querySelectorAll(INK)].filter(element=>!element.closest(OWN_SURFACE)&&this.visible(element));
     if(!visible.length){this.paintInputs=null;return;}
     this.surface ??= new GameHudSurface();
     // A null render target is expressed in CSS pixels by Three.js, while its
@@ -95,7 +103,7 @@ export class GameInterfaceSurface {
       width: Math.max(1, Math.round(size.width * pixelRatio)),
       height: Math.max(1, Math.round(size.height * pixelRatio)),
     };
-    const prompts = sampleInputPrompts(document, '.competition-host');
+    const prompts = sampleInputPrompts(document, OWN_SURFACE);
     const display = presentationCssViewport();
     const inputs: PaintInput[] = [raster.width, raster.height, display.left, display.top, display.width, display.height, this.paintRevision];
     for (const element of document.querySelectorAll<HTMLElement>(PAINT_NODES)) {
@@ -116,7 +124,7 @@ export class GameInterfaceSurface {
       ctx.scale(raster.width / display.width, raster.height / display.height);
       ctx.translate(-display.left,-display.top);
       this.paintMap(ctx); this.paintTouch(ctx);
-      paintInputPrompts(ctx,document,'.competition-host',prompts); this.paintCursor(ctx);
+      paintInputPrompts(ctx,document,OWN_SURFACE,prompts); this.paintCursor(ctx);
     } });
     this.paintInputs = inputs;
     this.cachedCursorDrawn = this.cursorDrawn;
