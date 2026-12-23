@@ -86,7 +86,7 @@ export function build(course, a) {
   // the ramp on, has a clear run at it, and lands on 7 m of empty floor ----------------------------------------------------------
   const c = b.from(72, 0, 3.6, 'left'), way = { bottom: -14, nm: 'axis' }; // north from (60, 0, -734)
   /** A slab on a dark foot, so that the holes between them read as black shapes. The foot stands well back: nobody who falls short finds a second lip under the slab. */
-  const slab = (f0, f1, w, back = .8) => { c.block(f0, f1, -w, w, 0, { bottom: -1.3, nm: 'axis' }); c.block(f0 + .8, f1 - back, .8 - w, w - .8, -1.3, { bottom: -14, c: C.pit, nm: 'axis foot' }); };
+  const slab = (f0, f1, w, back = .8) => { c.block(f0, f1, -w, w, 0, { bottom: -1.3, nm: 'axis' }); c.block(f0 + .8, f1 - back, .8 - w, w - .8, -1.3, { bottom: -14, c: C.pit, nm: 'axis foot', t: 'wall' }); };
   c.ramp(8, 18, -3.6, 0, 16, { nm: 'ramp to the axis' }); c.block(8, 18, -8, 8, -3.7, { bottom: -14, c: C.floor2, nm: 'under the ramp' });
   slab(18, 23.4, 14); slab(23.4, 32.4, 3.6); slab(35.6, 41.2, 14); slab(46.6, 53.4, 3.6); slab(53.4, 56, 14, 0);
   for (const s of [-1, 1]) { c.block(24.2, 32.4, s * 9.2, s * 13.9, 2.2, { ...way, c: C.option, nm: 'plinth' }); c.block(45.6, 53.2, s * 9.2, s * 13.9, 4.6, { ...way, c: C.temple, nm: 'tall plinth' }); }

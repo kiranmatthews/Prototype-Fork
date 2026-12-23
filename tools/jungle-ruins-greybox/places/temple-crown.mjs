@@ -13,9 +13,9 @@ export function build(course, a) {
   box(50, 87.2, -905.1, -891.9, 37, 61, C.temple, 'tier 3', { edgeGrinding: false }); slab(49.2, 88, -905.9, -892, 62, 'north terrace');
   box(52.4, 69.1, -891.4, -885.9, 61, 73, C.temple2, 'tier 4'); slab(52.3, 69.2, -892.2, -886, 74, 'shoulder');
   // West of the crown the roof lies one haul lower: whoever slips off the corner net lands here, in sight, and walks back to the last block.
-  box(44, 52.5, -891.9, -868.1, 61, 69.3, C.temple2, 'lower roof'); slab(45.1, 52.4, -892.1, -870.9, 70.4, 'lower roof'); box(43.9, 45.2, -889.1, -869.4, 61, 74.8, C.temple2, 'parapet');
+  box(44, 52.5, -891.9, -868.3, 61, 69.3, C.temple2, 'lower roof'); slab(45.1, 52.4, -892.1, -870.9, 70.4, 'lower roof'); box(43.9, 45.2, -889.1, -871, 61, 74.8, C.temple2, 'parapet');
   for (const [x0, x1] of [[43.9, 51.1], [69, 76.1]]) box(x0, x1, -871, -868.1, 61, 81.5, C.temple2, 'brow'); // it hides the south from below
-  box(51.1, 68.9, -886, -868.2, 61, 83, C.temple, 'crown'); slab(51, 69, -887.3, -868.1, 84, 'crown top');
+  box(51.1, 68.9, -886, -868.2, 61, 83, C.temple, 'crown', { t: 'wall' }); slab(51, 69, -887.3, -868.1, 84, 'crown top');
 
   // ---- the heart: up the right, over a broken lintel, left, then up on the stone that beats, and out to the left ----------------
   const h = a;

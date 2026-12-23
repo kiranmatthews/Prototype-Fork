@@ -15,7 +15,7 @@ export function build(course, a) {
   g.block(112, 132, -28.1, 28.1, 10, { ...T2, nm: 'plinth' }); g.block(51, 130, -28, 28, 18, { ...T1, nm: 'tier 1' });
   for (const r of [-34, -5, 24]) g.block(128, 133, r, r + 10, 14.5, { ...T1, nm: 'buttress' });
   const T3 = { bottom: 17, c: C.temple };
-  g.block(51, 68, -28, -8, 48, { ...T3, nm: 'tier 2' }); g.block(51, 68, 8, 40, 48, { ...T3, nm: 'tier 2' }); g.block(68, 106, -16, 40, 38, { ...T3, nm: 'tier 2' });
+  g.block(51, 68, -28, -8.1, 48, { ...T3, nm: 'tier 2' }); g.block(51, 68, 8.1, 40, 48, { ...T3, nm: 'tier 2' }); g.block(68, 106, -16, 40, 38, { ...T3, nm: 'tier 2' });
   g.block(51.2, 68, -8.1, 8.1, 37.8, { ...T3, nm: 'threshold' });
   // two cheeks beside the stair, level with its great landing; on the right a gate tower stands, on the left its twin broke off.
   // The standing one ends 10 above the balcony of the mouth: nobody gets onto the roofs from there and round the climb inside.

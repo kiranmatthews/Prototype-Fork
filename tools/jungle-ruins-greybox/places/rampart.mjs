@@ -11,7 +11,7 @@ export function build(course, a, next) {
    */
   const piece = (leg, f0, f1, r0, r1, y = 0, { c = C.floor, nm = 'wall walk', mass = C.temple2, in0 = .8, in1 = .8 } = {}) => {
     leg.block(f0, f1, r0, r1, y, { h: 1.4, c, nm });
-    leg.block(f0 + in0, f1 - in1, r0 + .8, r1 - .8, y - 1.4, { bottom: down(leg), c: mass, nm: 'great wall' });
+    leg.block(f0 + in0, f1 - in1, r0 + .8, r1 - .8, y - 1.4, { bottom: down(leg), c: mass, nm: 'great wall', t: 'wall' }); // a wall: its edge cannot be caught
   };
 
   // ==== the east leg ========================================================================================================
@@ -40,7 +40,7 @@ export function build(course, a, next) {
   a.slot(70, -.4, 0, { ...out, beat: 0, nm: 'sliding step 1' }); a.slot(76, -.4, 0, { ...out, beat: 0, phase: .83, nm: 'sliding step 2' }); a.slot(89.4, -.4, 0, { ...out, beat: 1, nm: 'sliding step 3' });
 
   // ---- the corner tower: a tall ledge to haul up. A moa walks before the way out
-  a.block(99, 101.2, -7, 7, 3.6, { h: 1.4, c: C.ledge, nm: 'lip of the corner tower' }); a.block(101.2, 113, -7, 7, 3.6, { h: 1.4, nm: 'corner tower' }); a.block(99.1, 112.2, -6.2, 6.2, 2.2, { bottom: down(a), c: C.temple2, nm: 'corner tower' });
+  a.block(99, 101.2, -7, 7, 3.6, { h: 1.4, c: C.ledge, nm: 'lip of the corner tower' }); a.block(101.2, 113, -7, 7, 3.6, { h: 1.4, nm: 'corner tower' }); a.block(99.1, 112.2, -6.2, 6.2, 2.2, { bottom: down(a), c: C.temple2, nm: 'corner tower', t: 'wall' });
   a.checkpoint(103, 2.4, 3.6, 'corner tower'); a.crates(111, 4.6, 'w/www', 3.6);
   a.enemy('moa', 108.6, -3.2, 3.6, { walk: 'across', range: 2.2, speed: 1.5, nm: 'moa at the way out' });
 
