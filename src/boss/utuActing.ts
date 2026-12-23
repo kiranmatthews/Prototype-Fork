@@ -19,12 +19,13 @@ export interface Scene {
   speed: number;
   readonly rider: THREE.Vector3;
   readonly chain: UtuChain;
-  /** The skipping rope's turn (0 on the floor, π overhead). */
-  rope: number;
+  /** The skipping rope's turn (0 on the floor, π overhead); and, when there are two of them, that of the one that goes
+   * first. */
+  rope: number; first: number;
 }
 
 export type ActKind = 'ride' | 'cock' | 'snap' | 'heave' | 'hurl' | 'over' | 'dipcock' | 'dipsnap' | 'caught' | 'hurt' | 'laugh'
-  | 'taut' | 'wobble' | 'dizzy' | 'yank' | 'turn' | 'fly' | 'gone';
+  | 'taut' | 'wobble' | 'dizzy' | 'yank' | 'turn' | 'dutch' | 'fly' | 'gone';
 /** Acts that end by themselves, and what they go back to. */
 const SPAN: Partial<Record<ActKind, readonly [number, ActKind]>> = {
   snap: [.42, 'ride'], hurl: [.62, 'ride'], dipsnap: [.4, 'over'], hurt: [1.7, 'ride'], laugh: [1.3, 'ride'],
@@ -33,7 +34,7 @@ const SPAN: Partial<Record<ActKind, readonly [number, ActKind]>> = {
 /** What each act does to a face: how angry, how dazed, how hard the eyes are screwed up. No anger at all is fright. */
 const MOOD: Partial<Record<ActKind | BruteAct, readonly [number, number, number]>> = {
   ride: [.5, 0, 0], cock: [1, 0, 0], snap: [1.1, 0, .3], heave: [.8, 0, .6], hurl: [1.1, 0, .1], over: [.6, 0, 0], dipcock: [1, 0, 0], dipsnap: [1.1, 0, .3],
-  caught: [0, 0, 0], hurt: [0, .5, 1], laugh: [.55, 0, .75], taut: [1, 0, .3], wobble: [0, .7, 0], dizzy: [0, 1, 0], yank: [0, 0, 0], turn: [.85, 0, .1], fly: [0, .8, 0],
+  caught: [0, 0, 0], hurt: [0, .5, 1], laugh: [.55, 0, .75], taut: [1, 0, .3], wobble: [0, .7, 0], dizzy: [0, 1, 0], yank: [0, 0, 0], turn: [.85, 0, .1], dutch: [1.1, 0, 0], fly: [0, .8, 0],
   cruise: [.6, 0, 0], thump: [1.3, 0, .35], lift: [.8, 0, .2], lob: [1.1, 0, 0], hook: [1, 0, 0], pluck: [1, 0, .1], stuck: [0, 0, 0], ouch: [0, .2, 1], roar: [1.2, 0, 0], charge: [1.2, 0, 0],
   swing: [1.1, 0, 0], cast: [1.1, 0, 0], tow: [.7, 0, 0], tug: [.5, 0, .7], bonk: [0, .6, 1], slump: [.1, 1, 0], stomped: [0, .3, 1], haul: [1, 0, .25], grab: [1.2, 0, 0],
 };
@@ -158,6 +159,13 @@ export class Actor {
         const c = Math.cos(scene.rope), n = Math.sin(scene.rope);
         near.at.set(s * 15, 2.9 - 1.25 * c, .3 - 1.1 * n); far.at.set(s * 15.7, 2.9 - 1.1 * c, -.1 - .9 * n); near.hz = far.hz = 10; near.damping = far.damping = .9;
         p.bend = lean - .08 + .22 * c; p.sway = -s * .1 * n; p.stretch = 1 - .06 * c; p.nod = -.1 * c; p.jaw = .3; p.haste = 2.4; break;
+      }
+      case 'dutch': {
+        // A rope in each hand: the one that goes first in the near one, the other held up high until its turn comes.
+        const hold = (hand: typeof near, phi: number, x: number, z: number, top: number): void => { hand.at.set(s * x, lerp(1.65, top, (1 - Math.cos(phi)) / 2), z - Math.sin(phi)); hand.hz = 10; hand.damping = .9; };
+        hold(near, scene.first, 15, .5, 5.1); hold(far, scene.rope, 15.7, -.3, 7);
+        const c = (Math.cos(scene.first) + Math.cos(scene.rope)) / 2;
+        p.bend = lean - .12 + .24 * c; p.sway = -s * .06 * (Math.sin(scene.first) + Math.sin(scene.rope)); p.stretch = 1.02 - .06 * c; p.jaw = .6; p.haste = 2.4; break;
       }
       case 'ride': break;
     }

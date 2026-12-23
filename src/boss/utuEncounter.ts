@@ -68,11 +68,13 @@ const HOME = 16;
  * over the slab when he is down with his chin on it: only a jump out of a crouch gets there. Every time he is left to get
  * up again his head hangs lower, and then two jumps do it. */
 const NOSE = 2.3, CHIN = 2.2, BROW = .9;
-/** The skipping rope whirled round twice in one breath: the second time comes this long after the first (s). As with two
- * waves, it is a second jump in the air that does for both. */
 /** How often the tyre comes down on the string before it goes. */
 const HOPS = 3;
-const DOUBLE = .44;
+/** Double dutch: two ropes, and the second passes under him this long after the first (s). A press for each, in the time
+ * they come in, carries him over both, off the floor or out of the air. */
+const AFTER = .51;
+/** From the big one's first clap to his second, and how long a turn of theirs takes (s). */
+const CLAPS = .5, DUTCH = 1;
 /** How much of its speed the rope has as it is let go from the top. */
 const LET_GO = .15;
 /** How high the rope goes over: their arms go up with it, so that it clears the head of someone who has jumped twice. */
@@ -188,8 +190,14 @@ export class UtuEncounter implements BossEncounter {
   /** The same arcs of light that go round everything that can be spun, round him. */
   private readonly turnabout = new UtuOrbit(3.2);
   /** The skipping rope: its turn (0 on the floor, π overhead), its rate, how many times it has passed, and whether they have
-   * stopped it at the top this time round; whether it is about to go round twice; and the rate it is on its way to. */
+   * stopped it at the top this time round; whether there are about to be two of them; and the rate it is on its way to. */
   private readonly rope = { phi: 0, rate: 0, passes: 0, held: false, twice: false, full: 0 };
+  /** The other rope of the two, which goes first: whether there is one, its turn and its rate, whether it is still up there,
+   * how far the two hang apart at the top (0..1), whether it has been under him, and how much of its fire it has left: once it
+   * has been, it goes out, so that what still glows is still to come. */
+  private readonly first = { on: false, phi: Math.PI, rate: 0, held: true, apart: 0, passed: false, fire: 1 };
+  private readonly twin = new UtuChain();
+  private readonly twinView: UtuChainView;
   /** How long a hot string has been only just touching him. */
   private singe = 0;
   private slow = 1;
@@ -208,16 +216,17 @@ export class UtuEncounter implements BossEncounter {
   private riderY = 0;
   private riderFresh = true;
   private riderDead = false;
-  private readonly scene: Scene = { time: 0, speed: 22, rider: this.riderPos, chain: this.chain, rope: 0 };
+  private readonly scene: Scene = { time: 0, speed: 22, rider: this.riderPos, chain: this.chain, rope: 0, first: 0 };
   private readonly lens = { x: 0, y: 5.5, tall: 22.4, wide: 40, tilt: .11, response: 2.6 };
 
   constructor(level: Level, root: THREE.Object3D) {
     this.world.name = 'Utu Boys';
     const steel = new THREE.MeshStandardMaterial({ color: '#b9bec6', metalness: .55, roughness: .38 });
     this.chainView = new UtuChainView(this.chain, steel);
-    for (const a of this.sides) this.wrap(steel, a.koala, a.near);
+    this.twinView = new UtuChainView(this.twin, steel); this.twinView.group.visible = false;
+    for (const a of this.sides) { this.wrap(steel, a.koala, a.near); this.wrap(steel, a.koala, a.far); }
     for (const h of ['l', 'r'] as const) this.wrap(steel, this.brute.koala, h);
-    this.world.add(this.road.group, this.chainView.group, this.tow.links, this.daze.group, this.fx.group, this.lamps.group, this.turnabout.group, ...this.props.map(prop => prop.root));
+    this.world.add(this.road.group, this.chainView.group, this.twinView.group, this.tow.links, this.daze.group, this.fx.group, this.lamps.group, this.turnabout.group, ...this.props.map(prop => prop.root));
     for (const k of this.koalas) this.world.add(k.root);
     for (const b of this.bikes) this.world.add(b.root);
     this.skins = this.koalas.map(k => new KoalaSkin(k));
@@ -246,7 +255,7 @@ export class UtuEncounter implements BossEncounter {
   private wrapped(koala: UtuKoala, hand: Hand): boolean {
     if (koala === this.brute.koala) return this.hold === 'whirl' || this.hold === 'thrown' || (this.hold === 'flail' && hand === 'l') || (this.hold === 'haul' && hand === 'r');
     const a = this.sides.find(side => side.koala === koala)!;
-    return this.hold === 'sides' && !this.snagged && this.grip > .9 && a.act !== 'fly' && a.act !== 'gone';
+    return this.hold === 'sides' && !this.snagged && this.grip > .9 && a.act !== 'fly' && a.act !== 'gone' && (hand === a.near || this.first.on);
   }
 
   // ---- what the game reads ---------------------------------------------------------------------------------------
@@ -263,7 +272,7 @@ export class UtuEncounter implements BossEncounter {
 
   present(alpha: number): void {
     this.road.present(alpha);
-    this.chainView.present(alpha);
+    this.chainView.present(alpha); this.twinView.group.visible = this.first.on; if (this.first.on) this.twinView.present(alpha);
     this.tow.present(alpha);
     this.fx.present(alpha);
     for (const prop of this.props) prop.present(alpha);
@@ -330,7 +339,7 @@ export class UtuEncounter implements BossEncounter {
     this.over_ = this.parked = this.burst = this.bared = this.stomped = this.tipping = false; this.faced = false; this.wallOff(); this.flailing = 'off'; this.scrape = 0; this.poised = 0; this.whirl.on = false; this.whirl.spins = 0; this.fires.length = 0; this.lone = false; this.turnabout.show(0, 0); this.brute.hog.sizzle = this.brute.droop = 0; this.ball.pass = 0;
     this.sign.punch(false);
     this.frame();
-    Object.assign(this.rope, { phi: 0, rate: 0, passes: 0, held: false, twice: false, full: 0 });
+    Object.assign(this.rope, { phi: 0, rate: 0, passes: 0, held: false, twice: false, full: 0 }); this.first.on = false; this.twin.still();
     this.hitStop = 0; this.slow = 1; this.shake = 0; this.singe = 0; this.doom = false;
     const emptied = this.round > 2 && !this.finale && this.past.has('hogs'); // (he has had both his bottles already)
     if (emptied) this.health = EMPTIED;
@@ -356,7 +365,7 @@ export class UtuEncounter implements BossEncounter {
   }
 
   dispose(): void {
-    this.chainView.dispose(); this.fx.dispose(); this.road.dispose(); for (const prop of this.props) prop.dispose();
+    this.chainView.dispose(); this.twinView.dispose(); this.fx.dispose(); this.road.dispose(); for (const prop of this.props) prop.dispose();
     for (const k of this.koalas) k.dispose();
     for (const b of this.bikes) b.dispose();
     for (const s of this.skins) s.dispose();
@@ -371,7 +380,7 @@ export class UtuEncounter implements BossEncounter {
       chain: { level: +c.level.toFixed(2), tilt: +c.tilt.toFixed(2), tipping: this.tipping, side: +c.side.toFixed(2), slack: +c.slack.toFixed(2), belly: c.belly, heat: +c.heat.toFixed(2), cold: +c.cold.toFixed(2) },
       ring: { n: c.ring.n, amp: +c.ring.amp.toFixed(2), foresee: +this.chainView.foresee.toFixed(2) },
       bow: this.bow.state, tyre: { state: this.roll, x: +this.tyre.at.x.toFixed(2), y: +this.tyre.at.y.toFixed(2), vx: +this.tyre.v.x.toFixed(1) },
-      rope: { phi: +this.rope.phi.toFixed(2), rate: +this.rope.rate.toFixed(2), passes: this.rope.passes, held: this.rope.held, twice: this.rope.twice, due: +this.ropeDue().toFixed(3) }, singe: +this.singe.toFixed(2),
+      rope: this.nextRope(), singe: +this.singe.toFixed(2),
       fires: this.fires.map(f => ({ x: +f.x.toFixed(2), dir: f.dir, speed: f.speed, left: +f.left.toFixed(2), wait: +Math.max(0, f.wait).toFixed(3) })),
       waves: c.waves.map(w => ({ id: w.id, age: +w.age.toFixed(2), kind: w.kind, x: +w.x.toFixed(2), dir: w.dir, speed: +w.speed.toFixed(1), height: w.height, width: w.width, returns: w.returns, met: w.met, due: w.due })),
       acts: { l: this.lash.act, r: this.torch.act, b: this.brute.act },
@@ -423,16 +432,18 @@ export class UtuEncounter implements BossEncounter {
     if (this.hold === 'sides' || this.hold === 'haul') { this.tasks.length = 0; this.script = this.drops(); }
   }
   private *drops(): Script {
-    this.rope.rate = 0; this.rope.held = false; this.chainView.foresee = 0;
+    this.rope.rate = this.first.rate = 0; this.rope.held = false; this.chainView.foresee = 0;
     while (this.hitStop > 0) yield;
+    const w = this.twin, wl = w.level, wz = w.side;
     const c = this.chain, l0 = c.level, t0 = c.tilt, z0 = c.side, s0 = c.slack, b0 = c.belly, h0 = c.heat, k0 = c.cold, a0 = c.ring.amp;
     yield* this.over(clamp(Math.sqrt(Math.max(0, l0)) * .17, .1, .5), k => {
       c.level = lerp(l0, LINK_HALF, k * k); c.tilt = t0 * (1 - k * k); c.side = z0 * (1 - k); c.slack = lerp(s0, 1, k); c.belly = b0 * (1 - k); c.cold = k0 * (1 - k); c.ring.amp = a0 * (1 - k); c.bow.k *= 1 - k;
+      w.level = lerp(wl, LINK_HALF, k * k); w.side = lerp(wz, .45, k); w.slack = c.slack; w.belly = c.belly;
     });
     voice.clank(.7, .5); c.shiver = .5; this.fx.puff('dust', 0, .1, 0, 5, { size: .6, spread: 16 });
     // (what burned him goes on glowing for a while where it lies)
     const r0 = c.ring.heat;
-    yield* this.over(.9, k => { c.heat = h0 * (1 - k); c.ring.heat = r0 * (1 - k); });
+    yield* this.over(.9, k => { c.heat = w.heat = h0 * (1 - k); c.ring.heat = r0 * (1 - k); });
   }
 
   /** The knots against the rider: a spin sends one back the way it came; one that gets to him knocks him down. It flares
@@ -617,7 +628,8 @@ export class UtuEncounter implements BossEncounter {
     if (rider.guarded) { this.singe = 0; return; }
     // (in the air his legs are tucked up under him: it is the body that has to clear it)
     const p = rider.position, up = !rider.supported, low = up ? .36 : .06, half = up ? .28 : .4, top = p.y + rider.height - .04;
-    const hit = this.chain.touch(p.x - half, p.x + half, p.y + low, top);
+    let hit = this.chain.touch(p.x - half, p.x + half, p.y + low, top);
+    if (this.first.on && !(hit && hit.hot >= HOT_BURNS)) hit = this.twin.touch(p.x - half, p.x + half, p.y + low, top) ?? hit;
     if (!hit || hit.hot < HOT_BURNS) { this.singe = Math.max(0, this.singe - dt * 1.5); return; }
     // A string resting on the top of his head smokes before it burns: down, now.
     if (this.chain.slack < .5 && this.chain.belly <= 0 && top - (hit.y - LINK_HALF) < .85 && this.singe < SINGE) {
@@ -660,7 +672,7 @@ export class UtuEncounter implements BossEncounter {
     // (his lamps are lit from the tunnel to the end of the storm)
     this.lamps.update(dt, this.brute.mode === 'saddle' && this.over_ || this.brute.act === 'charge' || this.brute.act === 'peek' ? this.road.light.now.storm : 0, this.backing, this.riderPos, this.road.light.now.lamp);
     this.holdChain(); this.holdTow();
-    this.chain.step(dt);
+    this.chain.step(dt); if (this.first.on) this.twin.step(dt);
     for (let i = this.chain.waves.length - 1; i >= 0; i--) {
       const w = this.chain.waves[i];
       if (w.kind !== 'cold' && w.dir * w.x > RUN_HALF + w.width) this.chain.waves.splice(i, 1);
@@ -687,7 +699,8 @@ export class UtuEncounter implements BossEncounter {
       case 'sides': for (const a of this.sides) {
         if (this.snagged) c.fist[a.end].lerp(_v.copy(a.loose.bike).setY(Math.max(S.road + .5, a.loose.bike.y + .6)), .35);
         else if (a.act === 'fly' || a.act === 'gone') c.fist[a.end].lerp(_v.set(a.s * 13.6, a.s < 0 ? .3 : S.road + .3, .5), .12); // (its end lies where it fell)
-        else c.fist[a.end].copy(a.koala.fist[a.near]);
+        else c.fist[a.end].lerpVectors(a.koala.fist[a.near], a.koala.fist[a.far], this.first.on ? this.first.apart : 0);
+        this.twin.fist[a.end].copy(a.act === 'fly' || a.act === 'gone' ? c.fist[a.end] : a.koala.fist[a.near]);
         if (this.grip < 1) c.fist[a.end].lerpVectors(_v.set(a.s < 0 ? -12.9 : 13.1, a.s < 0 ? .25 : -.3, .5), c.fist[a.end], ease(this.grip));
       } break;
       case 'away': l.set(-90, S.road, 0); r.set(-80, S.road, 0); break;
@@ -1322,32 +1335,20 @@ export class UtuEncounter implements BossEncounter {
   /** Sparks shaken out of the chain, all along it. */
   private shed(count: number, speed: number, up: number, life = .7, kind: 'hot' | 'steel' = 'hot'): void { const c = this.chain; for (let i = 14; i < c.samples - 12; i += 12) this.fx.burst(kind, c.x[i], c.y[i], c.z[i], count, speed, { up, life }); }
 
-  /** How long until the rope next passes under him, let go from the top or turning (s). */
-  private ropeDue(): number { const r = this.rope; return r.rate <= 0 ? 0 : r.held ? Math.PI / ((1 - LET_GO) * r.full) * Math.log(r.full / r.rate) : (Math.PI * 2 - r.phi) / r.rate; }
+  /** How long until a rope next passes under him, let go from the top or turning (s). */
+  private ropeDue(r: { phi: number; rate: number }, falls: boolean): number { return r.rate <= 0 ? 0 : falls ? Math.PI / ((1 - LET_GO) * this.rope.full) * Math.log(this.rope.full / r.rate) : (Math.PI * 2 - r.phi) / r.rate; }
+  /** The rope he has to jump next, as the diagnostics have it: of two, the one that goes first, until it has been. */
+  private nextRope(): Record<string, unknown> {
+    const o = this.rope, two = this.first.on && !this.first.passed, r = two ? this.first : o;
+    return { phi: +r.phi.toFixed(2), rate: +r.rate.toFixed(2), passes: o.passes, held: o.held, twice: two, due: +this.ropeDue(r, two || o.held).toFixed(3), ropes: this.first.on ? 2 : 1 };
+  }
 
   /** The rope stopped at the top of its turn. They only hold it there, straining, to see whether he jumps; or they pull it
-   * dead straight, bring it down on his head, and throw it up again; or (`twice`) the big one claps out how it is going to
-   * come, one, two, and they whirl it. The first time they let the fire go out of it for that (`cold`). */
+   * dead straight, bring it down on his head, and throw it up again; or (`twice`) they make two of it. */
   private *holdUp(seconds: number, low: number, twice: boolean, cold = false): Script {
-    const c = this.chain, b = this.brute, top = c.level;
+    const c = this.chain, top = c.level;
     c.shiver = .4;
-    if (twice) {
-      for (const a of this.sides) a.play('dipcock', seconds);
-      b.lead = 'clap';
-      for (let t = 0, claps = 0; t < seconds; t += this.dt) {
-        const beat = (t - (seconds - DOUBLE - .06)) / DOUBLE;
-        if (cold) { if (t < this.dt) voice.quench(); c.heat = Math.max(0, 1 - t / .3); if (t < .5 && this.fx.random() < .5) { const i = 14 + Math.floor(this.fx.random() * (c.samples - 28)); this.fx.puff('steam', c.x[i], c.y[i], c.z[i], 1, { size: .7, speed: 1, life: .8, vy: 2 }); } }
-        b.count = beat * Math.PI * 2;
-        c.level = top - 1.3 * Math.sin(Math.PI * clamp(beat / .8, 0, 1)); // (the first of them bounces the rope: the second lets it go)
-        if (claps < 2 && beat >= claps) {
-          claps++; voice.clap(); c.shiver = 1; this.shake = Math.max(this.shake, .14);
-          this.shed(2, 4, 1, .7, cold ? 'steel' : 'hot');
-          for (const a of this.sides) { const f = a.koala.fist[a.near]; this.fx.burst(cold ? 'steel' : 'hot', f.x, f.y, .5, 12, 9, { up: 3, life: .45 }); }
-        }
-        yield;
-      }
-      b.count = null; this.turnOn(); voice.whup(.5); return;
-    }
+    if (twice) { yield* this.split(seconds, cold); return; }
     if (!low) { yield* this.wait(seconds); this.turnOn(); return; }
     const round = c.belly;
     yield* this.over(seconds, k => { c.belly = c.slack = round * (1 - k); c.level = lerp(top, OVERHEAD, k); });
@@ -1359,27 +1360,87 @@ export class UtuEncounter implements BossEncounter {
   }
   private turnOn(): void { for (const a of this.sides) a.play('turn'); this.brute.lead = 'clap'; }
 
+  /** Double dutch. The big one claps, one, and there are two ropes up there, one under the other; two, and they let the
+   * lower one go, and the other after it: as many ropes, as many jumps. The first time they let the fire go out of them for
+   * that (`cold`). Ends as the second one is let go. */
+  private *split(seconds: number, cold: boolean): Script {
+    const c = this.chain, w = this.twin, f = this.first, r = this.rope, b = this.brute, one = Math.max(.05, seconds - CLAPS);
+    for (const a of this.sides) a.play('dipcock', one);
+    b.lead = 'clap'; if (cold) voice.quench();
+    for (let t = 0, claps = 0; t < one + CLAPS + .05; t += this.dt) {
+      const beat = (t - one) / CLAPS;
+      b.count = beat * Math.PI * 2;
+      if (cold) { c.heat = Math.max(0, 1 - t / .3); if (t < .5 && this.fx.random() < .5) { const i = 14 + Math.floor(this.fx.random() * (c.samples - 28)); this.fx.puff('steam', c.x[i], c.y[i], c.z[i], 1, { size: .7, speed: 1, life: .8, vy: 2 }); } }
+      if (claps < 2 && beat >= claps) {
+        claps++; voice.clap(); c.shiver = w.shiver = 1; this.shake = Math.max(this.shake, .14); this.shed(2, 4, 1, .7, cold ? 'steel' : 'hot');
+        if (claps === 1) {
+          Object.assign(f, { on: true, phi: Math.PI, rate: 0, held: true, apart: 0, passed: false, fire: 1 }); voice.clank(1.2, .5);
+          for (const a of this.sides) a.play('dutch');
+          w.still(); this.hang(); this.holdChain(); w.settle();
+        }
+        for (const a of this.sides) for (const h of [a.near, a.far]) { const at = a.koala.fist[h]; this.fx.burst(cold ? 'steel' : 'hot', at.x, at.y, .5, 8, 9, { up: 3, life: .45 }); }
+      }
+      // (they spring apart, and hang there a moment to be counted)
+      if (f.on) { const q = clamp(beat / .5, 0, 1); f.apart = ease(q) + .22 * Math.sin(q * Math.PI) * (1 - q); this.hang(); }
+      yield;
+    }
+    b.count = null; voice.whup(.7);
+    this.tasks.push(this.leads(r.full));
+    yield* this.wait(AFTER); voice.whup(.7);
+  }
+  /** The ropes as they stand at the top or on their way round: the one that goes first hangs lower until it has been. */
+  private hang(): void {
+    const c = this.chain, w = this.twin, f = this.first, r = this.rope, high = (phi: number, top: number): number => lerp(LINK_HALF, top, (1 - Math.cos(phi)) / 2);
+    c.level = high(r.phi, ROPE_TOP + .3 * f.apart); c.side = -2.5 * Math.sin(r.phi);
+    w.level = high(f.phi, ROPE_TOP - (f.passed ? 0 : 1.7 * f.apart)); w.side = -2.5 * Math.sin(f.phi);
+    w.belly = c.belly; w.slack = c.slack; w.heat = c.heat * f.fire;
+  }
+  /** The first of the two goes: down, under him, and up behind him, where it waits for the other. */
+  private *leads(full: number): Script {
+    const f = this.first;
+    for (let turned = 0; turned < Math.PI * 2;) {
+      f.held = false; f.rate = lerp(full * LET_GO, full, Math.min(1, turned / Math.PI));
+      if (turned > Math.PI) f.rate = full * lerp(1, .25, ease((turned - Math.PI * 1.35) / (Math.PI * .65)));
+      const step = f.rate * this.dt, over = turned < Math.PI && turned + step >= Math.PI; turned += step;
+      f.phi = (Math.PI + Math.min(turned, Math.PI * 2)) % (Math.PI * 2);
+      if (over) { f.passed = true; this.slapped(this.twin.heat < HOT_BURNS); }
+      if (f.passed && !over) f.fire = Math.max(0, f.fire - this.dt / .3);
+      this.hang(); yield;
+      if (!f.on) return;
+    }
+    f.phi = Math.PI; f.rate = 0;
+  }
+  /** The other one is up there again: one rope. */
+  private join(): void { this.first.on = false; voice.clank(1.1, .35); this.turnOn(); for (const a of this.sides) { const at = a.koala.fist[a.near]; this.fx.burst('steel', at.x, at.y, .5, 6, 6, { up: 2, life: .4 }); } }
+  /** A rope has just been under him. */
+  private slapped(cold: boolean): void {
+    this.rope.passes++;
+    this.shake = Math.max(this.shake, .16);
+    this.shed(1, 5, 3, .4, cold ? 'steel' : 'hot');
+    this.fx.puff('dust', this.riderPos.x, .1, -.4, 4, { size: .5, spread: 14, life: .5 });
+    voice.slap();
+  }
+
   /** The two of them turn it: over his head, and under his feet, quicker each time; and now and then not. */
   private *skipping(misses: number): Script<boolean> {
-    const c = this.chain, r = this.rope, swing = (): void => { c.level = lerp(LINK_HALF, ROPE_TOP, (1 - Math.cos(r.phi)) / 2); c.side = -2.5 * Math.sin(r.phi); };
+    const c = this.chain, r = this.rope;
     this.turnOn(); this.brute.aside = 2.7;
     r.phi = 0; r.passes = 0; r.rate = 0; r.held = r.twice = false;
     const l0 = c.level, s0 = c.slack;
     yield* this.over(.4, k => { c.level = lerp(l0, LINK_HALF, k); c.slack = lerp(s0, 1, k); c.belly = k; });
     // (the first turn is plain steel, to be looked at; each has its length, how long it is held at the top, how low they
-    // bring it down from there, whether they whirl it round twice when they let go, and whether they show him that cold
-    // first. After that they need a breath, and so does he.)
+    // bring it down from there, whether they make two of it up there, and whether they show him that cold first. After that
+    // they need a breath, and so does he.)
     const asked = misses ? [[1.3], [1.05], [.9], [.82, .26, CROUCH], [.8], [.76, .62, 0, 1]]
       : [[1.45], [1.15], [1], [.9], [.82, .6], [.82], [.76], [.8, .26, CROUCH], [.82], [.9, .78, 0, 1, 1], [.94, .62, 0, 1], [1.24], [.8], [.76, .26, CRAWL], [.72], [.66], [.64], [.7, .24, CROUCH], [.66], [.62], [.62], [.72, .56, 0, 1]];
-    const turns = asked.flatMap(t => t[3] ? [t, [DOUBLE, 0, 0, 0, t[4] ?? 0]] : [t]);
-    for (const [i, [beat, held = 0, low = 0, twice = 0, cold = 0]] of turns.entries()) {
-      const lights = i === 0 ? 2.6 : turns[i - 1][4] && !cold ? .9 : 0; // (how far round it is when it takes fire)
+    for (const [i, [beat, held = 0, low = 0, twice = 0, cold = 0]] of asked.entries()) {
+      const lights = i === 0 ? 2.6 : asked[i - 1][4] && !cold ? .9 : 0; // (how far round it is when it takes fire)
       let rate = Math.PI * 2 / beat;
       let from = i ? r.rate : 0, since = 0, stopped = false, warned = false;
       for (let turned = 0; turned < Math.PI * 2;) {
         if (held && !stopped && turned >= Math.PI) {
           r.rate = 0; r.held = stopped = true; r.twice = !!twice; since = turned;
-          if (twice) rate = Math.PI * 2 / DOUBLE;
+          if (twice) rate = Math.PI * 2 / DUTCH;
           from = rate * LET_GO; r.full = rate;
           yield* this.holdUp(held, low, !!twice, !!cold);
           continue;
@@ -1396,18 +1457,16 @@ export class UtuEncounter implements BossEncounter {
         }
         const step = Math.min(r.rate * this.dt, Math.PI * 2 - turned + 1e-6);
         const down = r.phi < 4.1; turned += step; r.phi = (r.phi + step) % (Math.PI * 2); if (down && r.phi >= 4.1) voice.whup(beat);
-        swing();
+        if (this.first.on && this.first.passed && r.phi > 2.8 && r.phi < 4) this.join();
         if (lights) c.heat = ease((turned - lights) / 1.6);
-        yield;
+        this.hang(); yield;
       }
-      r.phi = 0; r.passes++; r.held = r.twice = false;
-      this.shake = Math.max(this.shake, .16);
-      this.shed(1, 5, 3, .4, cold ? 'steel' : 'hot');
-      this.fx.puff('dust', this.riderPos.x, .1, -.4, 4, { size: .5, spread: 14, life: .5 });
-      voice.slap();
+      r.phi = 0; r.held = r.twice = false;
+      this.slapped(!!cold);
     }
     // Round once more by itself, and they have had enough.
-    for (let turned = 0; turned < Math.PI;) { const step = r.rate * .8 * this.dt; turned += step; r.phi = Math.min(Math.PI, turned); swing(); c.heat = 1 - turned / Math.PI; yield; }
+    for (let turned = 0; turned < Math.PI;) { const step = r.rate * .8 * this.dt; turned += step; r.phi = Math.min(Math.PI, turned); if (this.first.on && r.phi > 2.8) this.join(); c.heat = 1 - turned / Math.PI; this.hang(); yield; }
+    this.first.on = false;
     r.rate = 0; this.brute.lead = 'bars'; this.brute.aside = 0;
     return true;
   }
@@ -1988,7 +2047,7 @@ export class UtuEncounter implements BossEncounter {
 
   private poseAll(dt: number): void {
     const scene = this.scene;
-    scene.time = this.time; scene.speed = this.speed; scene.rope = this.rope.phi;
+    scene.time = this.time; scene.speed = this.speed; scene.rope = this.rope.phi; scene.first = this.first.phi;
     for (const a of this.sides) a.pose(scene, dt);
     this.brute.pose(scene, dt);
   }

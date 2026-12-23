@@ -11,9 +11,9 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .335, pair: .38, tall: .57, rope: .29, twice: .24, flail: .35, fire: .37, knot: .26, tyre: .36 };
-/** From one press to the second, in the air (s): over a wave, and over a rope that comes round twice. */
-const AGAIN = { wave: .3, rope: .33 };
+const BEST = { hump: .335, pair: .38, tall: .57, rope: .29, twice: .3, flail: .35, fire: .37, knot: .26, tyre: .36 };
+/** From one press to the second, in the air (s): over a wave; and over two ropes, a press for each as it comes. */
+const AGAIN = { wave: .3, rope: .48 };
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
