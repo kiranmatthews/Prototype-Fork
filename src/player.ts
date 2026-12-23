@@ -8311,8 +8311,9 @@ export class Player {
       const pinned = feedback?.pinned ?? false;
       // Sliding down a bank still needs to settle. A rider whose gameplay hull
       // and torso are pinned to the same place has already stopped travelling.
-      // (one whom a boss's stage has sliding down a slope of its own is at the foot of that before he gets up)
-      const stableGround = footing && (pinned || this.bailRecoverT >= 0 || this.rideNormal.y >= .97 ||
+      // (one whom a boss's stage has sliding down a slope of its own is at the foot of that, and all but still, before he gets up)
+      const stableGround = footing && (pinned || this.bailRecoverT >= 0 ||
+        this.rideNormal.y >= .97 && Math.abs(this.frameSlideX) <= 2 * dt ||
         this.frameSlideX === 0 && (!this.onTransition || Math.abs(this.speed) <= 3));
       this.bailGroundT = stableGround ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt) : 0;
       if (feedback && this.bailRecoverT < 0) {

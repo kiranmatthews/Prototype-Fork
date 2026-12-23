@@ -61,8 +61,9 @@ type Mood = 'primp' | 'notice' | 'sit' | 'conduct' | 'yanked' | 'reel' | 'laugh'
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const _eyes: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
 const GOLD = 0xffd36a, GREEN = 0x4fe08f;
-/** How long what a side of the trough gave him lasts him on the flat (s): it leaves him in the outer lane. */
-const EASE = .35;
+/** How long what a side of the trough gave him lasts him on the flat (s): it leaves him in the outer lane. A body slides where a board rolls,
+ * and lies still sooner. (Tuned over knock-downs at every height of it: he is up as soon as he is from the middle of the deck.) */
+const EASE = .35, SKID = .15;
 /** How hard the stone brings a board's nose round, to what its slope alone would. (Tuned with a thumb held hard over: at 1 he hung there with
  * his nose to the lip and slid along it; at 2 the stone turns quicker than the thumb from halfway up, and he carves up it and down.) */
 const CARVE = 2;
@@ -318,9 +319,10 @@ export class GorgonEncounter implements BossEncounter, Show {
   /** Whole track is a trough, and nobody goes over the side of it. Up a side, a board has the slope only along the line it points, and a man on
    * his feet has none of it: what the stone's steepness takes from either across the line, it takes here. */
   private holdIn(dt: number, rider: EncounterRider): void {
-    const sides = this.track.sidesAt(this.riderS), down = rider.groundMesh !== null, steep = sides && down ? steepness(this.riderX) : 0, pull = TUNING.groundGravity * steep * dt;
+    const sides = this.track.sidesAt(this.riderS), on = rider.groundMesh !== null, steep = sides && on ? steepness(this.riderX) : 0, pull = TUNING.groundGravity * steep * dt;
     this.level.containmentWalls = sides ? this.fence : OPEN; if (sides) this.carryFence();
-    this.roll = !down ? 0 : rider.supported && !rider.onBoard ? Math.min(this.roll + AFOOT * pull, SLIP * steep) : (this.roll + pull) * Math.exp(-dt / EASE);
+    // (supported, he is on his feet or his wheels; if not, and on the ground, he is flat on his back)
+    this.roll = !on ? 0 : rider.supported && !rider.onBoard ? Math.min(this.roll + AFOOT * pull, SLIP * steep) : (this.roll + pull) * Math.exp(-dt / (rider.onBoard ? EASE : SKID));
     // (it brings his nose round down the line as well: he carves up it and down)
     if (pull && rider.onBoard && rider.speed > 1) rider.turn(0, -1, CARVE * pull / Math.max(3, rider.speed));
     if (this.roll > .02) rider.slide((this.riderX > 0 ? -1 : 1) * this.roll * dt);
