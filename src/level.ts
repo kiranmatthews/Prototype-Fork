@@ -411,6 +411,7 @@ interface Projectile {
 
 const MILK_IDLE_VELOCITY = new THREE.Vector3();
 const PROJECTILE_PATH_DIR = new THREE.Vector3();
+const COAST_PLACE = new THREE.Vector3();
 const PROJECTILE_PATH_HIT = new THREE.Vector3();
 const PROJECTILE_PREVIOUS = new THREE.Vector3();
 const PROJECTILE_PATH_RAY = new THREE.Ray();
@@ -1118,8 +1119,8 @@ export interface CustomComponent {
   shoreSeaLevel?: number; // shoreProfile waterline; defaults to centerY - 1.41
   shorePhase?: number; // deterministic organic outline/height phase
   trick?: DeckTrickKind; // trickgate / trickrail requirement
-  to?: [number, number, number]; // returnportal destination feet point
-  exitYaw?: number; // returnportal outgoing heading in degrees (0 = -Z)
+  to?: [number, number, number]; // returnportal destination feet point; on an outOfBounds mesh, the spot the player comes back to instead of the last safe ground
+  exitYaw?: number; // returnportal outgoing heading in degrees (0 = -Z); on an outOfBounds mesh with `to`, the way the player then faces
   airOnly?: boolean; // returnportal only accepts an airborne player
   coverage?: number; // grindosaurus: fraction of spine that must be ridden to defeat it
   cameraPresentationOnly?: boolean; // camnode: framing without changing movement/input axes
@@ -7371,7 +7372,10 @@ export class Level {
     if (c.gravityTrack) mesh.userData.gravityTrack = true;
     if (c.lethal) mesh.userData.lethal = true;
     if (c.skateCamera) mesh.userData.skateCamera = true;
-    if (c.outOfBounds) {mesh.userData.outOfBounds = true;this.hasOutOfBoundsSurfaces = true;}
+    if (c.outOfBounds) {
+      mesh.userData.outOfBounds = true; this.hasOutOfBoundsSurfaces = true;
+      if (c.to) mesh.userData.returnSpot = { at: new THREE.Vector3(...c.to), yaw: c.exitYaw };
+    }
     if (c.loopRadius !== undefined) {
       this.loopMeshes.push(mesh);
       mesh.userData.loopKind = c.loopKind;
@@ -10412,6 +10416,9 @@ export class Level {
     });
   }
 
+  /** Does anything here hold him with a hidden shore wall? */
+  get hasShoreWalls(): boolean { return !!this.coastBoundary || this.customCoastBoundaries.length > 0; }
+
   resolveCoastBoundary(
     previous: THREE.Vector3,
     current: THREE.Vector3,
@@ -10420,12 +10427,31 @@ export class Level {
     halfZ: number,
   ): CoastBoundaryHit | null {
     let best: CoastBoundaryHit | null = null;
-    for (const boundary of [this.coastBoundary, ...this.customCoastBoundaries]) {
-      if (!boundary) continue;
-      const hit = this.resolveOneCoastBoundary(boundary, previous, current, halfX, halfY, halfZ);
-      if (hit && (!best || Math.hypot(hit.x - previous.x, hit.z - previous.z) < Math.hypot(best.x - previous.x, best.z - previous.z))) best = hit;
+    let holding: ContinuousCoastBoundary | null = null;
+    // The nearest correction any wall asks for on the way to `place`.
+    const ask = (place: THREE.Vector3): CoastBoundaryHit | null => {
+      let nearest: CoastBoundaryHit | null = null;
+      let wall = holding;
+      for (const boundary of [this.coastBoundary, ...this.customCoastBoundaries]) {
+        if (!boundary || boundary === holding) continue;
+        const hit = this.resolveOneCoastBoundary(boundary, previous, place, halfX, halfY, halfZ);
+        if (hit && (!nearest || Math.hypot(hit.x - previous.x, hit.z - previous.z) < Math.hypot(nearest.x - previous.x, nearest.z - previous.z))) {
+          nearest = hit;
+          wall = boundary;
+        }
+      }
+      holding = wall;
+      return nearest;
+    };
+    // Every wall is solved on its own, so giving way to one may lead into the
+    // next where two of them meet: ask the others about the corrected place.
+    for (let pass = 0; pass < 5; pass++) {
+      const hit = ask(best ? COAST_PLACE.set(best.x, current.y, best.z) : current);
+      if (!hit) return best;
+      best = best ? { ...hit, nx: best.nx, nz: best.nz, frontal: best.frontal || hit.frontal } : hit;
     }
-    return best;
+    // Pressed into a corner, where no step suits them all: he stays.
+    return best && { ...best, x: previous.x, z: previous.z };
   }
 
   private resolveOneCoastBoundary(
@@ -10487,6 +10513,14 @@ export class Level {
         nz: bestNz,
       };
     };
+
+    /** Does the way from one place to the other cross the middle of the wall? */
+    const leadsThrough = (x0: number, z0: number, x1: number, z1: number): boolean =>
+      boundary.segments.some(({ ax, az, bx, bz }) => {
+        const side = (x: number, z: number) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+        const end = (x: number, z: number) => (x1 - x0) * (z - z0) - (z1 - z0) * (x - x0);
+        return side(x0, z0) * side(x1, z1) < 0 && end(ax, az) * end(bx, bz) <= 0;
+      });
 
     type SweepHit = {
       t: number;
@@ -10603,6 +10637,18 @@ export class Level {
         const desiredX = resolvedX + remainingX;
         const desiredZ = resolvedZ + remainingZ;
         const desiredNearest = nearest(desiredX, desiredZ);
+        if (leadsThrough(resolvedX, resolvedZ, desiredX, desiredZ)) {
+          // An edge grind can end inside the wall. Whatever throws him off it,
+          // he comes out on the side he was on.
+          const inward = remainingX * startNearest.nx + remainingZ * startNearest.nz;
+          const repair = Math.min(radius - startNearest.distance + 0.01, 0.5);
+          resolvedX = desiredX + startNearest.nx * (repair - inward);
+          resolvedZ = desiredZ + startNearest.nz * (repair - inward);
+          hitNx = startNearest.nx;
+          hitNz = startNearest.nz;
+          hit = true;
+          break;
+        }
         if (desiredNearest.distance >= radius) {
           // An already-overlapping body may always leave the collider.
           resolvedX = desiredX;
