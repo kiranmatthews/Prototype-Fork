@@ -1105,6 +1105,8 @@ const _plantC = new THREE.Vector3();
 const _boardLine = new THREE.Vector3(); // Player.boardLine
 const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
 const _hopEnd = new THREE.Vector3(); // Player.aimHop
+/** How long after he has left a line that says where a hop comes down the stick still says which (s): what it takes to go from one side right over to the other. */
+const HOP_HEARD = .1;
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -3203,6 +3205,8 @@ export class Player {
   private grindAirTrickCompleted = false; // completed deck trick in this flight; landing owns its payout
   private grindAirLat = 0;
   private grindSpinInput = 0; // pre-held transfer direction must be released before it spins
+  /** Off a line that says where a hop comes down (`Rail.hopsTo`): how long yet the stick is heard (s), the height he left it at, and how long the hop is to last (s). */
+  private hopHeardT = 0; private hopFromY = 0; private hopSpan = 0;
   private grindExitLine = 0; // side-on line: the travel sign of the rail just left (the stick that way never spins its exit air)
   private readonly grindJumpInput = new THREE.Vector2();
   private floatAir = false; // this air left the ground off a ramp/kicker/slope: fall at rampFallGravity (ballistic), not the flat-ollie snap
@@ -14034,6 +14038,7 @@ export class Player {
       }
     }
 
+    if (this.hopHeardT > 0) this.hearHop(dt, level);
     const railTransferAir = !railRagdoll && this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
     if (!railRagdoll) {
       this.pos.addScaledVector(this.axisF, this.speed * travelDt);
@@ -18634,7 +18639,11 @@ export class Player {
         transfer,
         true,
       );
-      if (rail.hopsTo) this.aimHop(rail, level);
+      if (rail.hopsTo) {
+        this.hopFromY = this.pos.y; this.hopSpan = 0;
+        const to = this.aimHop(rail, level, this.grindAirLat);
+        this.hopHeardT = to && to !== rail ? 0 : HOP_HEARD;
+      }
       if (perfect) this.applyPerfectGrind();
       // grind exits are board airs: no somersault
       return true;
@@ -18642,22 +18651,39 @@ export class Player {
     return false;
   }
 
-  /** A hop off a line with a drop beside it (`Rail.hopsTo`), as he leaves it: the sideways pace that has him over one of its lines as he
-   * comes down. With the stick in the middle that is the one he left, for as long as it runs on under him. */
-  private aimHop(from: Rail, level: Level): void {
-    const rise = this.airGravityAt(1), air = this.vVel / rise + this.vVel / Math.sqrt(rise * this.airGravityAt(-1));
-    if (!(air > 0)) return;
-    const ahead = this.speed * air, stick = this.grindAirLat * air; // (m along the line, and across it)
+  /** A hop off a line with a drop beside it (`Rail.hopsTo`): the sideways pace that has him over one of its lines as he comes down, the nearest to where `lat` (m/s)
+   * would take him. With the stick in the middle that is the one he left, for as long as it runs on under him. Which it is; or null where none is named, and he goes as `lat` has it. */
+  private aimHop(from: Rail, level: Level, lat: number): Rail | null {
+    const rise = this.airGravityAt(1), fall = this.airGravityAt(-1), v = this.vVel;
+    const left = v / rise + Math.sqrt((v * v / rise + 2 * (this.pos.y - this.hopFromY)) / fall);
+    if (!(v > 0 && left > 0)) return from;
+    this.hopSpan ||= left;
+    const ahead = this.speed * left, stick = lat * this.hopSpan; // (m along the line, and across it)
     _hopEnd.copy(this.pos).addScaledVector(this.axisF, ahead);
     const under = this.queryGround(level, this.axisF.x * ahead + this.axisL.x * stick, this.axisF.z * ahead + this.axisL.z * stick);
-    let best = Infinity;
-    for (const rail of from.hopsTo!(under !== null && this.pos.y - under.y < 4)) {
+    const lines = from.hopsTo!(under !== null && this.pos.y - under.y < 4);
+    if (!lines.length) { this.grindAirLat = lat; return null; }
+    let best = Infinity, to = from;
+    for (const rail of lines) {
       if (!rail.grindable || (stick === 0 && rail !== from)) continue;
       const { point } = rail.closestXZ(_hopEnd), dx = point.x - _hopEnd.x, dz = point.z - _hopEnd.z;
       if (Math.abs(dx * this.axisF.x + dz * this.axisF.z) > .5) continue; // (it does not run as far as that, or not yet)
       const across = dx * this.axisL.x + dz * this.axisL.z, off = Math.abs(across - stick);
-      if (off < best) { best = off; this.grindAirLat = across / air; }
+      if (off < best) { best = off; to = rail; this.grindAirLat = across / left; }
     }
+    return to;
+  }
+
+  /** Just off such a line, and going straight up or not far aside: the stick may be on its way over yet. The thumb that is to send him across was righting the needle
+   * on the other side, and the one on Jump was quicker. (On every other rail a direction that comes with the release is the trick's, not the hop's.) */
+  private hearHop(dt: number, level: Level): void {
+    this.hopHeardT -= dt;
+    const from = this.grindExitAir ? this.lastRail : null, side = from?.hopsTo ? this.grindJumpSide(level, this.rawInput.moveX, this.rawInput.moveY, this.axisF) : 0;
+    if (!side) return;
+    const was = this.grindAirLat, lat = side * TUNING.grindTransferSpeed * .8, to = this.aimHop(from!, level, lat);
+    if (to === from || (!to && Math.abs(lat) <= Math.abs(was))) { this.grindAirLat = was; return; }
+    if (to) this.hopHeardT = 0;
+    this.grindSpinInput = Math.sign(this.rawInput.moveX);
   }
 
   private stepFinished(dt: number, level: Level): void {
@@ -19216,8 +19242,7 @@ export class Player {
     this.grindCrate = best;
   }
 
-  private grindJumpSide(level: Level, x: number, y: number): number {
-    const t = this.grindRail!.tangentAt(this.grindT).multiplyScalar(this.grindDir);
+  private grindJumpSide(level: Level, x: number, y: number, t = this.grindRail!.tangentAt(this.grindT).multiplyScalar(this.grindDir)): number {
     const length = Math.hypot(t.x, t.z);
     if (length < 0.05) return 0;
     const camera = this.boardInputBasis(level);
