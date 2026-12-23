@@ -16,7 +16,8 @@ import { makePilot } from './utu-boys/pilot.mjs';
 // time to see everything. Part five: four more riders, each of whom leaves one thing out (he never jumps, never crouches,
 // never crawls, never spins): none of them can get through the round that is about it, so the fight needs all four.
 // Part six: how long the window for each jump and each spin is, one threat at a time, against a rider who stands still:
-// nothing in the fight may ask for more than a person has.
+// nothing in the fight may ask for more than a person has. For the big one alone, also how long each thing he does is to be
+// seen before it gets there, and how long it is from one to the next.
 const ID = 'utu-boys', SLOT = 'quagmire-boss';
 const PARTS = ['stage', 'win', 'homes', 'cuts', 'slow', 'verbs', 'fair'];
 const only = process.argv[2]?.split(','), part = name => only.includes(name);
@@ -184,6 +185,7 @@ if (part('verbs')) for (const [without, stop, wall] of [['spin', 1, 10], ['jump'
 // ---- part six ------------------------------------------------------------------------------------------------------------
 if (part('fair')) await runtime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
+  p.finishVisualStep = () => {}; // (nobody looks at him here: he need not be drawn, and it is four times as quick)
   const forever = function* () { for (;;) yield; };
   /** How many of from..to are fine, if those that are lie side by side: every fourth, and then the two edges. */
   const span = (from, to, fine) => {
@@ -255,7 +257,7 @@ if (part('fair')) await runtime(async r => {
     ['a wave, slow', 1, wave({ speed: 9.5 }), tap, 250], ['a wave, fast', 1, wave({ speed: 12.5 }), tap, 260],
     ['a tall wave, jumped twice', 1, wave({ tall: true, speed: 10 }), twice, 200], ['two waves, jumped twice', 1, wave({ twice: true, speed: 10.5 }), twice, 250],
     ["one of the big one's waves", 1, function* () { boss.chain.whip('hump', 'l', 13, 1.35, 2.6); }, tap, 230],
-    ['fire on the slab', 1, function* () { boss.ignite(7, [-1], 11, 12); }, tap, 300],
+    ['fire on the slab', 1, function* () { boss.ignite(7, [-1], 11, 12); }, tap, 435],
   ]) {
     const ms = windowOf(round, threat, press);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);
@@ -274,6 +276,69 @@ if (part('fair')) await runtime(async r => {
     console.log(`fair: ${what}, spun: ${ms.toFixed(0)} ms`);
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
+
+  // The big one alone. What he does with the flail is asked of him, so that this is always the fight's own: `casts` and `slams`, each as it is told.
+  const enough = (what, ms, least) => { console.log(`fair: ${what}: ${ms.toFixed(0)} ms`); assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`); };
+  const begin = (home, script) => { r.trace.length = 0; boss.debugRound(3); p.respawn(l, true, false, { position: p.pos.clone().set(home, .6, 0) }); boss.debugRound(3); boss.tasks = []; boss.script = (function* () { yield* boss.wait(.3); yield* script(); yield* forever(); })(); };
+  const casts = [], slams = [];
+  boss.cast = function* (...told) { casts.push(told); }; boss.slam = function* (...told) { slams.push(told); if (told[0]) boss.flailing = 'back'; }; boss.faceful = function* () { return true; };
+  begin(0, () => boss.flail()); for (let i = 0; i < 400 && !slams.at(-1)?.[0]; i++) r.tick({});
+  delete boss.cast; delete boss.slam; delete boss.faceful;
+  assert.ok(casts.length === 3 && slams.length === 6, `three casts and six slams: ${casts.length}, ${slams.length}`);
+  /** On the Hog's tail, with the weight in his fist. */
+  const armed = function* () { const b = boss.brute, f = b.koala.fist.l; b.jump(22, 0); b.mode = 'tail'; b.play('cruise'); yield* boss.wait(.3); boss.ball.put(f.x - .6, f.y - 2.4, .1); boss.hold = 'flail'; yield* boss.dangle(.5, 1); };
+  /** A slam where a rider `off` metres to the side of it stands and waits. */
+  const slam = (told, off) => function* () { yield* armed(); const s = boss.slam(...told); for (;;) { const at = boss.riderPos.x; boss.riderPos.x = at - off; const { done } = s.next(); boss.riderPos.x = at; if (done) return; yield; } };
+  /** What he can do about it, tried at one step after another: how many of those get him through (`act`: what he presses, that many steps after). */
+  const saves = (home, script, act, from = 48, on = 6) => {
+    const go = at => { begin(home, script); for (let i = 0; i < 420; i++) { r.tick(act(i - at)); if (gone(p)) return i; if (at < 900 && i > at + 80) return null; } return null; }, due = go(999);
+    assert.ok(due, 'left alone, it kills him');
+    return span(due - from, due + on, at => go(at) === null) * dt * 1000;
+  };
+  const jump = k => ({ jumpHeld: k >= 0 && k < 3 }), slide = k => k >= 0 && k < 34 ? { moveX: -1, grabHeld: true } : {};
+  const first = casts[0], hot = casts[2], quickest = hot[0] * (1 + hot[2] * 5); // (the sixth time along: the quickest that comes back low)
+  enough('the flail along the slab, the first time', saves(0, function* () { yield* armed(); yield* boss.cast(first[0], [first[1][0]]); }, jump), 345);
+  enough('the flail at its quickest, on its way back', saves(0, function* () { yield* armed(); boss.ball.put(-12.6, hot[1][5], 0); boss.flailing = 'mow'; yield* boss.poise(-1, .3, 24.9 * quickest / 1.02); yield* boss.trail(1.02 / quickest, 12.3, hot[1][5]); boss.flailing = 'held'; }, jump), 360);
+  const last = slams.at(-2);
+  boss.ignite = () => {}; enough('out from under it', saves(0, function* () { yield* armed(); yield* boss.slam(...last); }, slide), 540); delete boss.ignite;
+  enough('its fire, on one side', saves(0, slam(last, -4.8), jump), 435);
+  enough('its fire and the weight in it, on the other, one jump for both', saves(0, slam(last, 4.8), jump), 285);
+
+  // How long each of them is to be seen before it gets to him, and how long he has between one and the next, wherever he stands. (Nothing kills him here: it is only written down when it would.)
+  const port = p.encounterRider, kill = port.kill, blows = []; let clock = 0; port.kill = () => { blows.push(clock); };
+  const signs = { out: [], back: [] }, gaps = [];
+  for (const home of [-9, 0, 9]) {
+    begin(home, function* () { yield* armed(); yield* boss.cast(...hot); }); blows.length = 0; let hangs = null, was = 0, gone_ = null;
+    for (clock = 0; clock < 24; clock += dt) {
+      r.tick({}); const { poised, x } = boss.diagnostics.ball;
+      if (poised > 0 && !was) hangs = { at: clock, way: x > 0 ? 'out' : 'back' }; was = poised;
+      if (blows.length) { if (hangs) { signs[hangs.way].push(clock - hangs.at); if (gone_ !== null) gaps.push(clock - gone_); hangs = null; } gone_ = clock; blows.length = 0; }
+    }
+  }
+  assert.equal(signs.out.length + signs.back.length, 3 * hot[1].length, 'every one of them, from each of three places');
+  const least = list => Math.min(...list) * 1000;
+  enough('it hangs there before it comes, on its way out', least(signs.out), 585); enough('and on its way back', least(signs.back), 600);
+  assert.ok(least(signs.back) > least(signs.out) - 20, 'the way back is told as long before as the way out');
+  enough('between one time along the slab and the next', least(gaps), 1155);
+
+  // The Hog: how long its nose is in the picture before its belly is over him, and how long he has to spin at the bottle as it goes by; and from the fire it spits to the belly behind it.
+  const passes = home => {
+    begin(home, () => boss.overTheTop()); const pilot = makePilot({ home }), seen = {}; let blaze = null;
+    for (clock = 0; clock < 30 && seen.belly2 === undefined; clock += dt) {
+      const b = boss.diagnostics; r.tick(pilot(p, b)); const { x } = boss.brute.hog.at, n = b.beat === 'hog 1' ? 1 : b.beat === 'hog 2' ? 2 : 0, off = Math.abs(p.pos.x - x);
+      if (!n || !boss.brute.track.on) continue;
+      if (Math.abs(x) - 5.3 < 18.9) seen[`nose${n}`] ??= clock;
+      if (boss.over_ && off < 5.6) seen[`belly${n}`] ??= clock;
+      if (n === 2) for (const f of boss.fires) if (f.wait <= 0 && Math.abs(f.x - p.pos.x) < .5) blaze ??= clock;
+    }
+    return { nose: Math.min(seen.belly1 - seen.nose1, seen.belly2 - seen.nose2), blaze: seen.belly2 - blaze };
+  };
+  const hogs = [-9, 0, 9].map(passes);
+  enough('the Hog, from the first of its nose to its belly over him', least(hogs.map(h => h.nose)), 2565); enough('from the fire it spits to the belly behind it', least(hogs.map(h => h.blaze)), 900);
+  port.kill = kill;
+  // (counted from when it starts on him, for how long it takes to get that far is never twice the same)
+  const bottle = at => { begin(0, () => boss.overTheTop()); let zero = null; for (let i = 0; i < 900 && !gone(p); i++) { if (boss.over_) zero ??= i; const k = zero === null ? -1 : i - zero; if (boss.burst) return true; if (k > at + 30) return false; r.tick(k < 0 ? {} : { grabHeld: true, moveX: k < 8 ? 0 : Math.floor(k / 30) % 2 ? -1 : 1, spinHeld: k >= at && k < at + 3 }); } return false; };
+  enough('the bottle under the Hog, spun', span(90, 170, bottle) * dt * 1000, 735);
 }, 20000);
 
 console.log(`PASS The Utu Boys, in part: ${only.join(', ')}.`);

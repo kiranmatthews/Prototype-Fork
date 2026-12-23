@@ -143,9 +143,12 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     // The Hog over him, and what hangs from it.
     if (b.hog.over && !m.under) m.hogs = (m.hogs ?? 0) + 1;
     m.under = b.hog.over;
-    if (b.hog.over) {
+    if (!b.hog.over) m.low = false;
+    else {
       const v = b.hog.vx || .01, dir = Math.sign(v), nose = (x - b.hog.x) * dir - 5.6, off = slip(`hog${m.hogs}`), bottle = b.hog.x + b.hog.slung; // (nose: how far it still has to come)
-      if (nose < Math.max(1.2, Math.abs(v) * (.45 - off)) && nose > -11.6) {
+      // (once he is down he stays down till it has gone by, even if his slide has taken him out ahead of it again: he who lets go of a slide is half a second getting up)
+      m.low = nose > -11.6 && (m.low || nose < Math.max(1.2, Math.abs(v) * (.45 - off)));
+      if (m.low) {
         crouch = true; m.dir = Math.abs(x) > 9 ? -Math.sign(x) : old.hog.parked && b.hog.bottle ? Math.sign(bottle - x) : m.dir; go = can.crawl ? m.dir : 0;
       }
       if (b.hog.bottle && Math.abs(bottle - x) < 1.3 + Math.abs(v) * (.03 - off) && m.spinWait <= 0) spin(26);
