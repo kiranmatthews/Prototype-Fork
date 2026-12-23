@@ -23,7 +23,7 @@ export interface Mouth {
 /** A wall's options with mouths let into it, and the stretches of its lip that keep a coping. */
 function mouthed(lip: Curve, o: Omit<WallOptions, 'down'>, mouths: readonly Mouth[]): { wall: Omit<WallOptions, 'down'>; copings: Curve[] } {
   if (!mouths.length) return { wall: o, copings: [lip] };
-  const at = distances(lip), total = at[at.length - 1], n = lip.points.length, open = mouths.map(m => ({ ease: 7, steepest: 34, foot: 6, crown: 4, ...m, s: at[nearest(lip, ...m.at)] }));
+  const at = distances(lip), total = at[at.length - 1], n = lip.points.length, open = mouths.map(m => ({ ease: 7, steepest: 34, foot: 6, crown: 0, ...m, s: at[nearest(lip, ...m.at)] }));
   const away = (i: number, m: typeof open[number]): number => { const d = Math.abs(at[i] - m.s); return lip.closed ? Math.min(d, total - d) : d; };
   const mixed = (own: Along, key: 'steepest' | 'foot' | 'crown'): Along => (t, p, i) => open.reduce((v, m) => { const k = blend(away(i, m), m.width / 2 + m.ease, m.width / 2); return v + (m[key] - v) * k; }, along(own, t, p, i));
   // (a coping ends where the wall has begun to lie back)
@@ -115,9 +115,11 @@ export interface RampOptions extends Omit<WallOptions, 'name' | 'bands'> {
   /** Leave its first or its last end open (it runs into something). */
   open?: readonly ('first' | 'last')[];
 }
-/** A ramp that stands on its floor: a quarter, a bank or a roll-in under an open lip, with its deck, its back and its ends. */
+/** A ramp that stands on its floor: a quarter, a bank or a roll-in under an open lip, with its deck, its back and its ends.
+ * (A quarter has a coping unless it says. A bank has one only where it is asked for: on the sharp crest of a bank it trips a board.) */
 export function ramp(z: Zone, name: string, paint: string | WallPaint, lip: Curve, o: RampOptions): { foot: Curve; back: Curve } {
-  const { deck = 0, deckPaint = 'deck', side = 'trim', base = o.to, coping = {}, inset = 0, open = [], ...rest } = o, made = z.walls(name, paint, lip, { ...rest, to: toed(o.to) });
+  const bank = typeof o.steepest === 'number' && o.steepest < 60 && !(typeof o.crown === 'number' && o.crown >= 1.2);
+  const { deck = 0, deckPaint = 'deck', side = 'trim', base = o.to, coping = bank ? false : {}, inset = 0, open = [], ...rest } = o, made = z.walls(name, paint, lip, { ...rest, to: toed(o.to) });
   const back = deck > 0 ? offset(lip, deck, other(o.down)) : lip, n = lip.points.length;
   if (deck > 0) {
     z.put(`${name} deck`, deckPaint, ground({ closed: true, points: [...lip.points, ...[...back.points].reverse()] }, [], { spacing: 4 }));

@@ -48,6 +48,10 @@ export function ground(outer: Curve, holes: readonly Curve[] = [], options: Fill
 
 interface Section {
   length: number; run: number;
+  /** Where its foot's curve ends and where its crown begins, along it. */
+  stops: readonly [number, number];
+  /** The rows each of its three parts earns for a stretch of itself. */
+  earns(part: number, l: number): number;
   at(l: number): { x: number; y: number; slope: number };
   /** How many rows the wall has earned by `l`: one for each few degrees it bends, one for each few metres it does not. */
   weight(l: number): number;
@@ -63,7 +67,8 @@ export function section(height: number, foot: number, crown: number, steepest: n
   const la = foot * a, lb = la + straight, length = lb + crown * a, xa = foot * sin, xb = xa + straight * cos, run = xb + crown * sin;
   const STEP = Math.PI / 180 * 8, LONG = 2.4, wa = a / STEP, wb = wa + straight / LONG;
   return {
-    length, run,
+    length, run, stops: [la, lb],
+    earns: (part, l) => l < 1e-6 ? 0 : part === 1 ? l / LONG : l / Math.max(1e-6, part ? crown : foot) / STEP,
     at(l) {
       if (l <= la) { const t = foot > 0 ? l / foot : 0; return { x: foot * Math.sin(t), y: foot * (1 - Math.cos(t)), slope: t }; }
       if (l <= lb) return { x: xa + (l - la) * cos, y: foot * (1 - cos) + (l - la) * sin, slope: a };
@@ -132,17 +137,22 @@ export function wall(lip: Curve, options: WallOptions): Wall {
   for (let b = 0; b <= bands.length; b++) {
     const top = above, bottom = b < bands.length ? above + bands[b] : Infinity;
     above = bottom;
-    // The part of each section this band covers, as rows it has earned.
+    // The part of each section this band covers: so much of its foot, of its straight and of its crown. Each of the three has
+    // its own rows, the same number at every station (none of any length where a station has no such part), so that a row
+    // stays on one part of the wall all along it: where a crown grows out of a sharp lip, the rows below it do not move.
     const spans = stations.map(({ s }) => {
-      const hi = Math.max(0, s.length - top), lo = Math.max(0, s.length - bottom);
-      return { lo: s.weight(lo), hi: s.weight(hi), from: lo, to: hi };
+      const hi = Math.max(0, s.length - top), lo = Math.max(0, s.length - bottom), stop = (l: number): number => Math.min(hi, Math.max(lo, l));
+      return [lo, stop(s.stops[0]), stop(s.stops[1]), hi];
     });
-    const rows = Math.max(1, Math.ceil(Math.max(...spans.map(s => s.hi - s.lo)) - 1e-6)), out = surface();
+    const counts = [0, 1, 2].map(k => Math.ceil(Math.max(...spans.map((q, i) => stations[i].s.earns(k, q[k + 1] - q[k]))) - 1e-6));
+    if (!(counts[0] + counts[1] + counts[2])) counts[1] = 1;
+    const marks = counts.flatMap((c, k) => Array.from({ length: c }, (_, r) => [k, r / c] as const)), rows = marks.length, out = surface();
+    marks.push([2, 1]);
     for (let i = 0; i < n + (lip.closed ? 1 : 0); i++) {
       const k = i % n, { p, to, s } = stations[k], span = spans[k];
       for (let r = 0; r <= rows; r++) {
         // (its ends exactly, so that two bands share their corners)
-        const l = r === 0 ? span.from : r === rows ? span.to : s.weighed(span.lo + (span.hi - span.lo) * r / rows), q = s.at(l), out2 = s.run - q.x;
+        const [part, t] = marks[r], l = r === 0 ? span[0] : r === rows ? span[3] : span[part] + (span[part + 1] - span[part]) * t, q = s.at(l), out2 = s.run - q.x;
         const last = r === rows && b === 0, x = last ? p[0] : p[0] + dirs[k][0] * out2, z = last ? p[2] : p[2] + dirs[k][1] * out2;
         out.positions.push(x, last ? p[1] : to + q.y, z);
         out.normals.push(plain[k][0] * Math.sin(q.slope), Math.cos(q.slope), plain[k][1] * Math.sin(q.slope));

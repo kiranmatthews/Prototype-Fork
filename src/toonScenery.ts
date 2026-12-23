@@ -162,7 +162,8 @@ export function toonCloths(paints: ToonPaints, list: readonly ToonCloth[]): THRE
     return { name: `cloth ${i}`, origin, quaternion, width, height, ...(sail ? { apex } : {}), spec: { sag } as ShopifyCloth['spec'] }; // (the geometry asks a spec for nothing but its sag)
   });
   const rows = paints.own(new THREE.DataTexture(data, 6, list.length, THREE.RGBAFormat, THREE.FloatType)); rows.minFilter = rows.magFilter = THREE.NearestFilter; rows.needsUpdate = true;
-  const mesh = picture(paints.own(shopifyClothGeometry(made, () => [...paints.nextId()])), paints.material('cloth', { defines: { PARK_CLOTH: '' }, uniforms: { uCloths: { value: rows } }, fragmentShader: CLOTH_FRAGMENT, double: true }), 'Toon cloths', false);
+  const mesh = picture(paints.own(shopifyClothGeometry(made, () => [...paints.nextId()])), paints.material('cloth', { defines: { PARK_CLOTH: '' }, uniforms: { uCloths: { value: rows } }, fragmentShader: CLOTH_FRAGMENT, double: true }), 'Toon cloths', true);
+  mesh.receiveShadow = mesh.userData.receiveShadow = false; // (it throws its shadow from where it hangs in still air: on itself that would be a stain)
   mesh.scale.setScalar(PARK_SCALE); // (the cloth's own numbers are the look's metres)
   return mesh;
 }

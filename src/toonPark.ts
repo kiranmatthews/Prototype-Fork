@@ -3,6 +3,7 @@ import type { CustomComponent, CustomLevelData, Level } from './level';
 import { MOTU_BEACH_LOOK, type ToonParkLook } from './motuBeachLook';
 import { isParkGround, packPark } from './parkKit/ride';
 import { adoptPackedPark, type AdoptedPark, type PackedWater } from './shopifyParkCollision';
+import { bodyNormals } from './toonNormals';
 import { picture, ToonBatch, ToonPaints, type SurfaceId, type ToonPart } from './toonPaint';
 import { toonClumps, toonCloths, toonPalms, toonPictures, toonSea, toonSky, type PlantPlace, type ToonCloth, type ToonPicturePart } from './toonScenery';
 import { shoreOf } from './toonShore';
@@ -98,6 +99,7 @@ export class ToonPark {
 
   private draw(data: CustomLevelData, level: Level, loose: boolean): void {
     const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], pictures: ToonPicturePart[] = [], plants = new Map<string, PlantPlace[]>();
+    const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], bodies = new Map<string, number[]>();
     data.components.forEach((c, index) => {
       if (isPlant(c)) { // (in the editor the level builds its own of these)
         if (loose) return;
@@ -120,10 +122,17 @@ export class ToonPark {
         if (mesh) { mesh.position.set(...c.p); mesh.userData.visualOnly = false; mesh.userData.editorIdx = index; if (isParkGround(c)) level.groundMeshes.push(mesh); this.show(mesh); }
         return;
       }
-      const cell = `${casts ? 'casts' : 'lies'} ${Math.floor(c.p[0] / CELL)} ${Math.floor(c.p[2] / CELL)}`; let batch = batches.get(cell);
+      const body = `${c.grp ?? 0}|${c.nm ?? index}`, own = bodies.get(body);
+      if (own) own.push(drawn.length); else bodies.set(body, [drawn.length]);
+      drawn.push({ cell: `${casts ? 'casts' : 'lies'} ${Math.floor(c.p[0] / CELL)} ${Math.floor(c.p[2] / CELL)}`, part, paint, id });
+    });
+    // (a body's light is worked out over the whole of it, so its shade runs on across its bands and wherever it was cut)
+    for (const body of bodies.values()) bodyNormals(body.map(i => drawn[i].part)).forEach((normals, k) => { drawn[body[k]].part.normals = normals; });
+    for (const { cell, part, paint, id } of drawn) {
+      let batch = batches.get(cell);
       if (!batch) batches.set(cell, batch = new ToonBatch(paints));
       batch.add(part, paint, id);
-    });
+    }
     for (const [cell, batch] of batches) { this.triangles += batch.triangles; this.show(batch.mesh(`Toon park ${cell}`, cell.startsWith('casts'))); }
     this.show(toonCloths(paints, cloths)); this.show(toonPictures(paints, look.pictures, pictures));
     for (const [kind, places] of plants) this.show(kind === 'palm' ? toonPalms(paints, places, look.palm) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);

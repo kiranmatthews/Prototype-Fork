@@ -42,7 +42,7 @@ export function packPark(components: readonly CustomComponent[], water: readonly
     let body = bodies.get(key);
     if (!body) bodies.set(key, body = { vert: false, ids: new Map(), corners: [], faces: [] });
     if (c.vert) body.vert = true;
-    const { vertices: v = [], indices: f = [] } = c, a = (c.yaw ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), s = c.s ?? [1, 1, 1], ids: number[] = [];
+    const { vertices: v = [], indices: f = Array.from({ length: v.length / 3 }, (_, i) => i) } = c, a = (c.yaw ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), s = c.s ?? [1, 1, 1], ids: number[] = [];
     for (let i = 0; i < v.length; i += 3) {
       const x = v[i] * s[0], z = v[i + 2] * s[2], at = [c.p[0] + x * cos + z * sin, c.p[1] + v[i + 1] * s[1], c.p[2] - x * sin + z * cos];
       const place = at.map(n => Math.round(n * 1e3)).join(',');

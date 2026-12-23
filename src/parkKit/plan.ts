@@ -25,6 +25,8 @@ interface Piece { zone: number; name: string; paint: string; solid: boolean; vis
 
 /** A mesh component holds at most this many corners and this many triangles (the level format's own limit is 4,096). */
 const MOST = 4000;
+/** (A corner that is not a number is a slip in the plan: without this it would show only as a piece that is missing.) */
+function whole(name: string, s: Surface): void { for (const v of s.positions) if (!Number.isFinite(v)) throw new Error(`Park kit: '${name}' has a corner that is not a number`); }
 const mm = (v: number): number => Math.round(v * 1e3) / 1e3, cm = (v: number): number => Math.round(v * 100) / 100;
 
 export interface WallPaint { paint: string; /** From the lip down: [metres of wall, paint]. */ bands?: readonly (readonly [number, string])[] }
@@ -51,6 +53,7 @@ export class ParkPlan {
   put(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
     const { solid = true, visible = true, shadow = true, vert = false } = options;
     if (!s.indices.length) return;
+    whole(name, s);
     const same = this.pieces.find(p => !p.alone && p.zone === zone && p.name === name && p.paint === paint && p.solid === solid && p.visible === visible && p.shadow === shadow && p.vert === vert);
     if (same) merge(same.surface, s);
     else this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, surface: merge(surface(), s) });
@@ -58,6 +61,7 @@ export class ParkPlan {
   /** A piece that stays a part of its own whatever else shares its name and paint (a cloth, a picture). */
   alone(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
     const { solid = true, visible = true, shadow = true, vert = false } = options;
+    whole(name, s);
     this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, surface: s, alone: true });
   }
   line(zone: number, component: CustomComponent): void { this.lines.push({ ...component, grp: zone }); }
