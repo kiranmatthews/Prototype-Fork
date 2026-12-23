@@ -12,6 +12,9 @@ const HORIZON = 3;
 const LINE_UP = {late: .6, share: .6, most: THREE.MathUtils.degToRad(30), rate: 5};
 /** ...and the landing surface takes over from the first 60% of the flight on. */
 const TAKE_OVER = .6;
+/** Rolled off a vert lip (`lipRollOff`), a short air down onto the curve: the nose dips this far (rad), this
+ * quickly (1/s), for this share of it. */
+const OVER_A_LIP = {nose: THREE.MathUtils.degToRad(26), rate: 16, until: .6};
 /** In the last of the air it turns flush with the landing at one steady rate, done this long before touchdown (`oq`)... */
 const FLUSH_BEFORE = .06;
 /** ...never faster than Shopify's 360 degrees a second (540 deg/s for steep exits off a vertical wall). */
@@ -352,7 +355,13 @@ export class AirAttitude {
     if (landing && this.landsIn <= LINE_UP.late) {
       this.target.copy(this.landing);
       const timeLeft = Math.max(this.landsIn - FLUSH_BEFORE, dt, 1e-3);
-      step = Math.min(this.up.angleTo(this.target) * dt / timeLeft, maxRate * dt);
+      const over = p.lipRollOff ? this.airTime / (this.airTime + this.landsIn) : 1;
+      if (over < OVER_A_LIP.until) {
+        // Tipped over a vert lip: the nose goes down over the edge with him before it comes up to the landing.
+        const nose = OVER_A_LIP.nose * (1 - over * over);
+        this.target.multiplyScalar(Math.cos(nose)).addScaledVector(this.heading, Math.sin(nose)).normalize();
+        step = Math.min(this.up.angleTo(this.target) * (1 - Math.exp(-OVER_A_LIP.rate * dt)), maxRate * dt);
+      } else step = Math.min(this.up.angleTo(this.target) * dt / timeLeft, maxRate * dt);
       this.settleHeading(dt, timeLeft);
     } else {
       const speed = travel / CONST.fixedStep;

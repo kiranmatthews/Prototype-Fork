@@ -181,9 +181,9 @@ export const TUNING = {
   wallPlantUp: 12.5, // ON FOOT: vertical pop of the kick (a tap jump is 12, a full jump 14)
   wallPlantOut: 9.5, // ON FOOT: speed away from the wall
   wallPlantSteer: 22, // ON FOOT: how fast the stick can bend the kick's momentum in the air (m/s^2)
-  wallPlantBoardUp: 10, // BOARD: vertical pop of the wallplant (an ollie is 6.5..11)
+  wallPlantBoardUp: 12.5, // BOARD: vertical pop of the wallplant: the foot kick's own, so a shaft climbs as well on the board (an ollie is 6.5..11)
   wallPlantBoardKeep: 0.9, // BOARD: fraction of the approach speed carried back out of the wall
-  wallPlantBoardOutMin: 8, // BOARD: slowest exit speed, so a soft approach still clears the wall
+  wallPlantBoardOutMin: 9.5, // BOARD: slowest exit speed, the foot kick's own: a chain between two walls settles into its beat
   wallPlantLedgeYield: 1, // ON FOOT: 1 = a wall whose top you can still reach is climbed (double jump / ledge grab keep X), not kicked; 0 = every wall kicks
   ledgeGrabTime: 6, // seconds you can hang off a ledge before your grip fails
   ledgeClimbTime: 0.38, // seconds the animated clamber-up takes (pull up, then over the lip)
@@ -903,7 +903,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   wallChargeMax: 'How long you have to hold (pump) X on the wall to reach a full-power launch. Shorter = the pump maxes out faster.',
   wallKickOut: 'How hard the kick-off shoves you AWAY from the wall (out into the level) when you jump off a wallride.',
   wallPlantWindow:
-    'WALL PLANT timing, the late side: jump into a wall and press X within this many seconds of first touching it to kick off. Longer is more forgiving; 0 leaves only the early press. A skater who hits a wall fast enough to wipe out has no late window at all — that plant has to be pressed just before the wall.',
+    'WALL PLANT timing, the late side: jump into a wall and press X within this many seconds of first touching it to kick off. A late press costs time and not height: the push makes up for the slide down the wall. Longer is more forgiving; 0 leaves only the early press. A skater who hits a wall fast enough to wipe out has no late window at all — that plant has to be pressed just before the wall.',
   wallPlantBuffer:
     'WALL PLANT timing, the early side: an X pressed this long before you reach the wall is remembered and fires the instant you touch it. That press is taken away from the double jump (on foot or on the board) and the board eject only when a wall really is that close in your line of travel.',
   wallPlantMinSpeed:
@@ -917,11 +917,11 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   wallPlantSteer:
     'ON FOOT: how hard the stick can bend the kick in the air. The kick carries its own momentum, so the stick you were still holding into the wall does not cancel it; holding back brakes and returns, holding nothing flies straight to the far wall. 0 commits the arc completely.',
   wallPlantBoardUp:
-    'BOARD: the upward pop of a wallplant. An ollie runs 6.5 (tap) to 11 (charged); higher gives more air after the plant to land another trick in.',
+    'BOARD: the upward pop of a wallplant. An ollie runs 6.5 (tap) to 11 (charged); higher gives more air after the plant to land another trick in. At 12.5, the foot kick\'s own, a shaft 4.8 m wide is climbed about 2.3 m a plant, as on foot.',
   wallPlantBoardKeep:
     'BOARD: how much of the speed you carried into the wall comes back out of it. 1 = a perfect bounce, lower scrubs speed on every plant.',
   wallPlantBoardOutMin:
-    'BOARD: the slowest a wallplant ever leaves the wall, so a gentle approach still gets clear of the face.',
+    'BOARD: the slowest a wallplant ever leaves the wall, so a gentle approach still gets clear of the face. Between two walls the carried speed is spent plant by plant until this is what is left, so it also sets the beat of a long climb.',
   wallPlantLedgeYield:
     'ON FOOT only. 1 = a wall whose top you can still get onto from where you are (the jump you are in, a double jump you have not spent, the ledge grab) is a wall to CLIMB: X there keeps its old meaning and never kicks you away from the ledge. Taller walls, bare walls with no walkable top, and any wall once the double jump is spent and the lip is out of reach all kick. 0 = every wall kicks, wherever its top is. The board always plants.',
   ledgeGrabTime: 'How long you can hang off a grabbed ledge before your grip gives out and you drop. Longer = more time to decide climb up vs hop down.',

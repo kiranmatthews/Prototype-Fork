@@ -26,6 +26,7 @@ import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
+import { LEAPER } from "./enemies/leaper";
 import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
@@ -39,6 +40,8 @@ import {
   starterCustomLevel,
   migrateCustomLevel,
   normalizeCustomLevelData,
+  CARRIED_KINDS,
+  type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
   PreparedUserLevelChange,
@@ -1564,8 +1567,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: `${ENEMY_NAMES[kind]} (${kind})`,
         thumbnail: enemyThumbnail(kind),
         make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:kind,
-          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3}[kind],
-          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45}[kind],
+          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3,carrier:4,leaper:3}[kind],
+          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45,carrier:2,leaper:0}[kind],
         }),
       })),
       {
@@ -1906,6 +1909,8 @@ const FOE_KINDS: { k: EnemyKind; label: string }[] = [
   { k: "sentry", label: "sentry — turret, fires orbs" },
   { k: "spinner", label: "spinner — hit it when blades retract" },
   { k: "moa", label: "moa — dodge the peck, spin or stomp" },
+  { k: "carrier", label: "cargo bot — break its box first, or come from behind or above" },
+  { k: "leaper", label: "marlin — leaps out of the water in time; land on its back, or spin it" },
 ];
 
 // components that grow draggable resize handles on double-click
@@ -7971,6 +7976,10 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
+      if (value) c.containment = true;
+      else delete c.containment;
+    });
     const colorRow = (): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -8673,6 +8682,7 @@ export class Editor {
             if (value) c.invisible = true;
             else delete c.invisible;
           });
+          boundaryRow();
         }
         if (!(c.t === "wall" && c.invisible)) colorRow();
       }
@@ -8693,11 +8703,13 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       ); // platforms AND walls spin freely now
-      if (c.t === "wall")
+      if (c.t === "wall") {
         boolRow("invisible in play", () => c.invisible === true, (value) => {
           if (value) c.invisible = true;
           else delete c.invisible;
         });
+        boundaryRow();
+      }
       if (c.t === "wall" && c.invisible) {
         const note = document.createElement("div");
         note.className = "ed-dim";
@@ -8834,7 +8846,10 @@ export class Editor {
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
         num("hold seconds", () => c.cycle ?? 3.9, (v) => (c.cycle = Math.max(0.05, v)), 0.1);
+        boolRow("puts a runner on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
       }
+    } else if (c.t === "checkpoint") {
+      boolRow("he comes back on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
     } else if (c.t === "trickgate") {
       sizeRow(0, "barrier width");
       sizeRow(1, "barrier height");
@@ -9472,26 +9487,49 @@ export class Editor {
       }
       sel.addEventListener("change", () => {
         c.foe = sel.value as EnemyKind;
+        if (c.foe !== "carrier") delete c.carry; // (nobody else has arms for it, and a level that says so is refused)
         this.commit();
         this.renderProps();
       });
       this.propsEl.appendChild(sel);
+      const fish = c.foe === "leaper";
       const stationary = c.foe === "sentry" || c.foe === "spinner";
       const alongZ =
         (((c.yaw ?? 0) % 180) + 180) % 180 >= 45 &&
         (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
       if (!stationary) {
         num(
-          alongZ ? "patrol ±z" : "patrol ±x",
+          fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? 5,
           (v) => (c.range = Math.max(0, v)),
         );
-        num(
+        if (!fish) num(
           "speed",
           () => c.speed ?? 3,
           (v) => (c.speed = Math.max(0.5, v)),
         );
       }
+      if (fish) num("leap height", () => c.amp ?? LEAPER.depth, (v) => (c.amp = Math.max(1, v)));
+      if (c.foe === "carrier") {
+        const box = document.createElement("select");
+        box.className = "ed-select";
+        for (const kind of CARRIED_KINDS) {
+          const o = document.createElement("option");
+          o.value = kind;
+          o.textContent = `carries: ${kind}`;
+          o.selected = (c.carry ?? "wood") === kind;
+          box.appendChild(o);
+        }
+        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; this.commit(); });
+        this.propsEl.appendChild(box);
+      }
+      // (0 stands for "not given": the round is the kind's own, and begins with the level)
+      const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
+        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+      given("wakes within m", "wake", 1, 200);
+      given("round begun s", "phase", 0.1, 60);
+      if (["sentry", "spinner", "floater", "leaper"].includes(c.foe ?? "")) given("round s", "cycle", 0.1, 60);
+      if (!fish) boolRow("keeps its height", () => c.aloft === true, (v) => { if (v) c.aloft = true; else delete c.aloft; });
       if (!stationary) {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
