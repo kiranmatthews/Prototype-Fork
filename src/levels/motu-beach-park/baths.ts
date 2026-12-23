@@ -7,6 +7,7 @@ import { crest, net } from '../../parkKit/wave';
 import type { Channels } from './channels';
 import { turtle } from './turtle';
 import { TURTLE, HULL, FORUM_SHORE, MOUTHS, BATHS, SEA, bank, bed, pro, xz, type XZ } from './lines';
+import { slipway } from './pier';
 import { rock } from './props/beach';
 import { lounger, parasol } from './props/street';
 import { box, framed, type Place } from './props/town';
@@ -21,7 +22,7 @@ export function baths(site: Site, { channel }: Channels): void {
   const { plan } = site;
   const z = plan.zone('Baths'), depth = (p: Point): number => p[1] - bed(p[0], p[2]), to = (_: number, p: Point): number => bed(p[0], p[2]);
   // (the coping of its first and of its last stretch goes on up the storm channel: one coping from the west landing to the breakwater)
-  const outer = shore(z, 'Baths', BATHS, { down: 'right', to, foot: (_, p) => Math.max(.6, depth(p) * .9), steepest: 78, divide: null, mouths: Object.values(MOUTHS), mouthPaint: 'pool-floor', gaps: [{ at: xz(pro(89.4)), width: 11 }, { at: [-75.7, -73], width: 13 }],
+  const outer = shore(z, 'Baths', BATHS, { down: 'right', to, lid: ([x, , q]) => x < -70 && q > -84 && q < -48 ? slipway(x, q) : null, foot: (_, p) => Math.max(.6, depth(p) * .9), steepest: 78, divide: null, mouths: Object.values(MOUTHS), mouthPaint: 'pool-floor', gaps: [{ at: xz(pro(89.4)), width: 11 }, { at: [-75.7, -73], width: 13 }],
     lead: C.part(channel.left, C.lengthOf(channel.left) * .07, 1e3), tail: C.reverse(C.part(channel.right, C.lengthOf(channel.right) * .06, 1e3)),
     paint: () => ['tile', 'poured'] });
   // THE TURTLE lies in it: its whole outline is one coping, laid back at the nose, the tail and the hind flippers

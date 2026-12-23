@@ -99,8 +99,10 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 - `lead` and `tail` join its first and last coping to those of a gully that runs into it.
 - `crest` (`wave.ts`) stands a wave's back behind a stretch of the lip and throws it over where it breaks.
 - `stripe` paints a line on the ground. `roomy` moves such a line to where it keeps clear of the walls.
-- `floor` says where a floor lies over the wall, and how high. The wall ends in it. On a ridden wall the board feels that wall
-  alone: one that runs on underneath takes him through the floor.
+- `lid` says where something lies over the wall, a floor or another wall, and how high (`ramp` and `z.wall` take it too). What is
+  under it is cut away, and the wall ends in it. On a ridden wall the board feels that wall alone: one that runs on underneath takes
+  him through the floor, or in behind the other wall, where he falls under the land. Say two centimetres less than its height and
+  let it reach in under the wall: then the edge is hidden.
 - `C.reach(LIP, x, z)` gives the distance to a lip and its height there: ground that rises towards a high lip is
   `relief: (x, q) => C.lerp(e.y, level, C.ramp(e.distance, flat, flat + long))`.
 
@@ -118,10 +120,10 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
   their number (`walls`).
 - **Seven rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
   theirs. The line of an edge ends where its ledge does. A bar met too flat to throw him glances him off at any speed. When he
-  hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed. Where
-  two floors meet, the seam carries him, though it stands open by a few millimetres (`SEAM` in `src/player.ts`). A ride along a wall
-  ends in front of the wall that stands across its end. Between two walls that stand closer together than he is wide he falls to
-  the ground, instead of hanging there.
+  hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed. A seam
+  between two floors, or between a floor and the lip of a wall, carries him, though it stands open by a few millimetres (`SEAM` in
+  `src/player.ts`). A ride along a wall ends in front of the wall that stands across its end. Between two walls that stand closer
+  together than he is wide he falls to the ground, instead of hanging there.
 - **A body says what it is made of.** The look lists its paints by material (`made` in `src/motuBeachLook.ts`), and a body is what
   most of its floor is. So sand throws sand, a deck throws splinters, and a sound for each material has a place to go.
 

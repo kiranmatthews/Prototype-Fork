@@ -1,24 +1,11 @@
 import { along, distances, inside, nearest, ramp, raise, thinned, turning, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
 import type { CopingOptions, PutOptions, Zone } from './plan';
-import { ground, surface, wall, type Surface, type Wall, type WallOptions } from './surfaces';
+import { above, ground, some, wall, type Wall, type WallOptions } from './surfaces';
 
 // PARK KIT: LONG SHORES. One wall under one lip that goes on for hundreds of metres, whose height, steepness and paint change on
 // its way, with mouths laid back into it where one rides in and out; and ground that changes its paint along drawn lines.
 
-/** Some of a surface's triangles as a surface of their own. */
-function some(s: Surface, triangles: readonly number[]): Surface {
-  const out = surface(), ids = new Map<number, number>();
-  for (const i of triangles) {
-    let id = ids.get(i);
-    if (id === undefined) {
-      ids.set(i, id = ids.size);
-      out.positions.push(...s.positions.slice(i * 3, i * 3 + 3)); out.normals.push(...s.normals.slice(i * 3, i * 3 + 3)); out.uvs.push(...s.uvs.slice(i * 2, i * 2 + 2));
-    }
-    out.indices.push(id);
-  }
-  return out;
-}
 const sorted = <K>(lists: Map<K, number[]>, key: K, ...ids: number[]): void => { const list = lists.get(key); if (list) list.push(...ids); else lists.set(key, ids); };
 
 /** Where a shore lies back into a bank: the middle of it, how wide it is, and over how many metres it stands up again. */
@@ -39,8 +26,6 @@ export interface ShoreOptions extends Omit<WallOptions, 'bands' | 'name'> {
   mouths?: readonly ShoreMouth[];
   /** Stretches of the lip without a coping, though the wall stands there (a bridge or a flight lands on it): the middle and the width. */
   gaps?: readonly { at: readonly [number, number]; width: number }[];
-  /** Where a floor lies over the wall: how high it is there, or null. The wall ends in it: on a ridden wall the board feels that wall alone, and would roll on down through the floor. */
-  floor?: (at: Point) => number | null;
   /** A wall lower than this has no coping. */
   least?: number;
   coping?: CopingOptions | false;
@@ -49,7 +34,7 @@ export interface ShoreOptions extends Omit<WallOptions, 'bands' | 'name'> {
 }
 /** ONE wall under one lip (one body to the board), with its mouths, its paints, and its copings wherever it stands up. */
 export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foot: Curve; made: Wall; copings: Curve[] } {
-  const { paint, band = .6, divide = 'trim', mouthPaint, mouths = [], gaps = [], least = 1.3, coping = {}, lead, tail, floor, ...rest } = o, at = distances(lip), total = at[at.length - 1], n = lip.points.length;
+  const { paint, band = .6, divide = 'trim', mouthPaint, mouths = [], gaps = [], least = 1.3, coping = {}, lead, tail, lid, ...rest } = o, at = distances(lip), total = at[at.length - 1], n = lip.points.length;
   const near = (q: readonly [number, number]): number => at[nearest(lip, q[0], q[1])], away = (i: number, s: number): number => { const d = Math.abs(at[i] - s); return lip.closed ? Math.min(d, total - d) : d; };
   const open = mouths.map(m => ({ ease: 7, steepest: 33, foot: 6, crown: 3.4, ...m, s: near(m.at) }));
   const mixed = (own: Along, key: 'steepest' | 'foot' | 'crown'): Along => (t, p, i) => open.reduce((v, m) => v + (m[key] - v) * ramp(away(i, m.s), m.width / 2 + m.ease, m.width / 2), along(own, t, p, i));
@@ -59,18 +44,11 @@ export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foo
   const made = wall(lip, { ...rest, steepest, foot, crown, name, bands: [band] }), columns = n + (lip.closed ? 1 : 0);
   const paints = lip.points.map((p, i) => { const own = open.find(m => away(i, m.s) < m.width / 2 + m.ease * .45), plain = own && (own.paint ?? mouthPaint); return plain ? [plain, plain] as const : paint(p, i); });
   made.surfaces.forEach((s, part) => { // (the band first, then the wall under it)
-    const rows = s.positions.length / 3 / columns, parts = new Map<string, number[]>(), P = s.positions;
-    // (from the rib's crest down to its foot: what would lie under the floor is laid into the line where the rib meets it)
-    if (floor) for (let i = 0; i < columns; i++) for (let r = rows - 2, end: Point | null = null; r >= 0; r--) {
-      const k = (i * rows + r) * 3, h: number | null = end ? null : floor([P[k], P[k + 1], P[k + 2]]);
-      if (h !== null && P[k + 1] < h && P[k + 4] > h) { const t: number = (P[k + 4] - h) / (P[k + 4] - P[k + 1]); end = [P[k + 3] + (P[k] - P[k + 3]) * t, h, P[k + 5] + (P[k + 2] - P[k + 5]) * t]; }
-      if (end) [P[k], P[k + 1], P[k + 2]] = end;
-    }
-    const one = (a: number, b: number): boolean => [0, 1, 2].every(c => Math.abs(P[a * 3 + c] - P[b * 3 + c]) < 1e-6);
+    const rows = s.positions.length / 3 / columns, parts = new Map<string, number[]>(), over = lid && above(s, lid);
     for (let k = 0; k < s.indices.length; k += 3) {
-      if (floor && (one(s.indices[k], s.indices[k + 1]) || one(s.indices[k + 1], s.indices[k + 2]) || one(s.indices[k], s.indices[k + 2]))) continue;
       const i = Math.floor(Math.min(s.indices[k], s.indices[k + 1], s.indices[k + 2]) / rows) % n, own = paints[i][part], next = paints[(i + 1) % n][part];
-      sorted(parts, divide && own !== next && (lip.closed || i < n - 2) ? divide : own, s.indices[k], s.indices[k + 1], s.indices[k + 2]);
+      const key = divide && own !== next && (lip.closed || i < n - 2) ? divide : own, [a, b, c] = s.indices.slice(k, k + 3);
+      if (over) over(a, b, c).forEach(t => sorted(parts, key, ...t)); else sorted(parts, key, a, b, c);
     }
     for (const [key, list] of parts) z.put(name, key, some(s, list), { vert: true });
   });

@@ -30580,12 +30580,13 @@ export class Player {
     // A kit park is laid from many surfaces, and where two of them meet the
     // seam can be open by as much as their corners are rounded, a few
     // millimetres. The one ray under his middle goes down it, and whoever
-    // rolled along such a seam fell through the floor. With ground at the
-    // same height on both sides of it he is on that ground.
-    if (!level.kitPark || !this.grounded || ox !== 0 || oz !== 0 || (under && under.y > this.pos.y - .15)) return under;
+    // rolled along such a seam, or came down on it, fell through the floor.
+    // Where the ray goes deeper than the ground on both sides of him, he is
+    // on that ground: on the higher side of it, at the lip of a wall.
+    if (!level.kitPark || this.sideOnHangPipe || ox !== 0 || oz !== 0 || (under && under.y > this.pos.y - .15)) return under;
     for (const [x, z] of [[SEAM, 0], [0, SEAM]]) {
       const a = this.groundOnRay(level, x, z, maximumSurfaceY, probeY), b = a && this.groundOnRay(level, -x, -z, maximumSurfaceY, probeY);
-      if (a && b && Math.abs(a.y - b.y) < .1 && (!under || Math.min(a.y, b.y) > under.y + .1)) return a.y > b.y ? a : b;
+      if (a && b && Math.abs(a.y - b.y) < .5 && (!under || Math.min(a.y, b.y) > under.y + .1)) return a.y > b.y ? a : b;
     }
     return under;
   }

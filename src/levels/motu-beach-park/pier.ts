@@ -119,6 +119,14 @@ function vessel(z: Zone): void {
   for (const [s, r, h] of [[42.6, 18.1, 1.95], [49.5, 17, 1.85]] as const) z.tube('Stay', 'white', C.curve([at(46, 19, 18.4), at(s, r, h)]), .035, { sides: 3, solid: false, shadow: false });
 }
 
+/** How high the slipway lies at a place (or null beside it), two centimetres less: the baths' wall ends in it. */
+export function slipway(x: number, q: number): number | null {
+  const { distance, s } = C.reach(ROOT, x, q), cut = section(D, SLOPE.foot, SLOPE.crown, SLOPE.steepest), run = cut.run - distance;
+  if (run < 0 || s < 1e-3 || s > C.lengthOf(ROOT) - 1e-3) return null;
+  let a = 0, b = cut.length; for (let k = 0; k < 20; k++) { const half = (a + b) / 2; if (cut.at(half).x > run) b = half; else a = half; }
+  return cut.at(a).y - .02;
+}
+
 /** From the west plaza up to the deck, from the deck down to the basin, and out over the wave. */
 function root(z: Zone): void {
   const steps = P.stairs(z, 'Pier steps', { at: xz(at(0, -3.8)), top: D, way: 170, width: 4.8, steps: 16, paint: { tread: 'deck-pale', riser: 'timber', side: 'timber' } });

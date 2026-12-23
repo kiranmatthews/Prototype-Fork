@@ -11,6 +11,7 @@ import { creeper } from './props/beach';
 import { bikeRack, cafeTable, drinkingFountain, lawnBed, parasol, railing, seatWall, treePit } from './props/street';
 import { box, framed, type Place } from './props/town';
 import { PALE, STEPS_DARK, level, loop, type Site } from './site';
+import { yard } from './street';
 
 // THE TERRACES: the hillside from the lookout down to the street, in three walls one over the other. On the first ledge lies THE GARDEN
 // TERRACE, slabs of stone among planting, with THE DIVING STONE, which stands out over the wall; on the second THE SPRING, an old
@@ -51,8 +52,8 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   const tops = [C.part(RIM, by(RIM, 0), C.lengthOf(RIM)), C.part(FIRST, by(FIRST, 26), C.lengthOf(FIRST)), C.part(SECOND, by(SECOND, 52), end3)] as const, lows = [s1, s2, Y.bank] as const, flights = [0, 26, 52] as const, fall = dive(24.3);
   const walls = tops.map((lip, k) => shore(z, `Terrace wall ${k + 1}`, lip, {
     down: 'left', foot: 5.8, to: lows[k],
-    // (the undercroft's deck lies over the foot of the lowest wall)
-    floor: ([x, , q]) => k === 2 && x > 66 && q > 46 && q < 61.8 ? Y.bank + 1.6 : null,
+    // (the undercroft's bank and its deck lie over the foot of the lowest wall)
+    lid: ([x, , q]) => k === 2 ? yard(x, q) : null,
     mouths: [{ at: xz(pro(flights[k], 8)), width: 7.4, ease: 4.5, steepest: 33, foot: 5.4, crown: 3.4, paint: 'concrete-mid' }, ...(k === 2 ? [{ at: [58.6, 40.5] as XZ, width: 9, ease: 5, steepest: 33, foot: 6, crown: 3.6, paint: 'concrete-mid' }] : k === 1 ? [{ at: [58.8, 78] as XZ, width: 8.4, ease: 2.8, steepest: 34, foot: 5.4, crown: 3.4, paint: 'concrete-mid' }] : [])],
     gaps: [...(k === 2 ? [{ at: xz(VIADUCT.points[0]), width: 8.4 }] : k === 1 ? [{ at: xz(fall), width: 7 }] : [])],
     divide: null, paint: () => ['tile', 'poured'],

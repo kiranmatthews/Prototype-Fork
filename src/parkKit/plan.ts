@@ -2,7 +2,7 @@ import type { CustomComponent, CustomGroup } from '../level';
 import type { PartCopy } from './copies';
 import { curve, distances, path, sideways, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
-import { face, ground, loft, merge, surface, tube, turned, wall, type LoftOptions, type Rib, type Surface, type Wall, type WallOptions } from './surfaces';
+import { face, ground, loft, merge, standing, surface, tube, turned, wall, type LoftOptions, type Rib, type Surface, type Wall, type WallOptions } from './surfaces';
 
 // PARK KIT: the plan.
 //
@@ -206,7 +206,7 @@ export class Zone {
     const made = wall(lip, { name, ...options, bands: bands.map(b => b[0]) });
     // (a wall that stands up is a transition from its first centimetres; a bank is ground)
     const vert = options.vert ?? (typeof steepest === 'number' ? steepest : Math.max(...lip.points.map((p, i) => steepest(i / Math.max(1, lip.points.length - 1), p, i)))) >= 60;
-    made.surfaces.forEach((s, i) => this.put(name, i < bands.length ? bands[i][1] : main, s, { ...options, vert }));
+    made.surfaces.forEach((s, i) => this.put(name, i < bands.length ? bands[i][1] : main, options.lid ? standing(s, options.lid) : s, { ...options, vert }));
     return made;
   }
 
