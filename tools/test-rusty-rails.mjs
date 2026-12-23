@@ -387,34 +387,65 @@ await withBlockworksRuntime(async r => {
 
     /** [brood] Every snake comes at him, attacks him, and is ground from the head. */
     brood() {
-      const { brood, sparks } = boss, find = state => brood.all.find(one => one.state === state), on = () => find('ridden'), corks = [];
-      const burst = sparks.burst; sparks.burst = function (x, y, z, o) { if (o.count === 30) corks.push(p.pos.z - z); return burst.call(this, x, y, z, o); };
-      // One step of his, and the rule for all of theirs: teeth first and his way, until he is on one or it has gone by; and no snake kills him.
+      const { brood, sparks, ring, ripples } = boss, find = state => brood.all.find(one => one.state === state), on = () => find('ridden'), corks = [], rings = [];
+      const { burst } = sparks, { fire } = ring;
+      sparks.burst = function (x, y, z, o) { if (o.count === 30 || o.count === 60) corks.push(p.pos.z - z); return burst.call(this, x, y, z, o); };
+      ring.fire = function (x, y, z, size, ...rest) { rings.push({ size, off: Math.hypot(x - p.pos.x, z - p.pos.z) }); return fire.call(this, x, y, z, size, ...rest); };
+      // Where on the screen, top to bottom, the eyes of one that is up are; the balance meter's arc, if he is in its lane, ends .372 of the way down.
+      const eye = p.pos.clone(), target = p.pos.clone(), at3 = p.pos.clone(), right = p.pos.clone(), up = p.pos.clone(); let highest = 1, pairs = 0;
+      const eyes = one => { const { fov } = boss.shot(p.pos, eye, target, 16 / 9); target.sub(eye).normalize(); right.set(-target.z, 0, target.x).normalize(); up.crossVectors(right, target); at3.copy(one.snake.headAt); at3.y += .5; at3.z += 1.2; at3.sub(eye); return .5 - at3.dot(up) / at3.dot(target) / Math.tan(fov * Math.PI / 360) / 2; };
+      // One step of his, and the rule for all of theirs: teeth first and his way, until he is on one or it has gone by; the next one of a run in the lane beside the last; and no snake kills him.
       const go = sample => {
         const were = brood.all.map(one => [one.state, one.nose]), his = -p.pos.z; step(sample);
-        brood.all.forEach((one, i) => { const [was, nose] = were[i]; if (was !== 'off' && !/off|ridden|dying/.test(one.state) && nose > his) assert.ok(one.nose < nose && one.nose < one.end, `it comes at him, teeth first (${was} to ${one.state}, ${round(nose)} to ${round(one.nose)})`); });
+        brood.all.forEach((one, i) => {
+          const [was, nose] = were[i], { lead } = one; if (was !== 'off' && !/off|ridden|dying/.test(one.state) && nose > his) assert.ok(one.nose < nose && one.nose < one.end, `it comes at him, teeth first (${was} to ${one.state}, ${round(nose)} to ${round(one.nose)})`);
+          if (one.state !== 'rear') return; if (one.t > .25 && p.state === 'grind' && Math.abs(one.x - d.rider.x) < 1) highest = Math.min(highest, eyes(one));
+          if (lead?.alive && lead.s < one.s && lead.end > his) { if (was !== 'rear') pairs++; assert.ok(Math.abs(one.lane - lead.lane) === 1 && Math.abs(one.x - laneX(one.lane)) < .8, `it comes up in the lane beside the one before it, and stays in it (${lead.lane}, then ${one.lane}, ${round(one.x)} across)`); }
+        });
         assert.notEqual(p.state, 'dead', 'no snake kills him');
       };
       const until = (what, done, sample, seconds = 15) => { let n = 0; for (; !done() && n < 60 * seconds; n++) go(sample()); assert.ok(done(), `${what} (${d.beat}, ${p.state}, ${d.brood.map(one => one.state)})`); return n * dt; };
-      for (const [stop, floored, lates] of [[1, 1, [.25]], [2, 2, [0, .1, .18, .25]]]) {
-        // He stands in its road: he is had over, and up he gets, and is had over again.
-        at(stop); for (let k = 0; k < floored; k++) { until('up again', () => !p.isBailing, () => ({})); until('had over', () => p.isBailing, () => ({})); }
+      const gold = () => Math.max(0, ...brood.all.filter(one => one.alive && one.state !== 'ridden').map(one => one.snake.glow)), red = () => { // (how red it is round him; and whatever light there is, it goes out towards the deck it stands on)
+        boss.present(1); const m = ripples.mesh.instanceMatrix.array, lit = [...ripples.heat.array].map((heat, i) => ({ heat, at: i * 16 })).filter(one => m[one.at]); for (const { at } of lit) assert.equal(m[at + 10], 0, 'a light on a deck ends at the deck');
+        return Math.max(0, ...lit.filter(({ at }) => Math.hypot(m[at + 12] - p.pos.x, m[at + 14] - p.pos.z) < .5).map(one => one.heat)); };
+      const live = () => brood.all.filter(one => one.alive && one !== on()).length;
+      for (const [stop, lates] of [[1, [.25]], [2, [0, .1, .18, .25]]]) {
+        // He stands in its road: he is had over, and up he gets, and is had over again. (The one that comes alone the first time comes again, and alone, till he has been on it.)
+        const stands = () => { assert.ok(stop > 1 || live() < 2, 'one, until he has been on it'); return {}; };
+        at(stop); for (let k = 0; k < 2; k++) { until('up again', () => !p.isBailing, stands); assert.ok(gold() < 1.1, 'nobody is told what he may yet find out'); until('had over', () => p.isBailing, stands); }
+        // And once a couple have gone by that he never was on, the backs of the rest blaze with gold: that is what they are there for. It takes only one ride to put it out.
+        until('gold', () => gold() > 2.5, stands, 8); const late = new Pilot(r); until('on one at last', on, () => late.sample(d)); for (let i = 0; i < 24; i++) go(late.keep()); assert.ok(gold() < 1.3, `and it goes out (${round(gold())})`);
         // Straight at its teeth on a rail: he is on it from the snout, with a knock to the needle, and lives; and at the end of it the last of it goes off in front of him.
-        at(stop); const rider = new Pilot(r), straight = () => p.state === 'grind' ? rider.keep() : rider.steer(0, rider.tap(20));
+        at(stop); rings.length = 0; const rider = new Pilot(r), straight = () => p.state === 'grind' ? rider.keep() : rider.steer(0, rider.tap(20));
         const end = () => { corks.length = 0; until('ground to the tail', () => corks.length, straight); assert.ok(corks[0] > 0 && corks[0] < 3, `it goes off under his nose (${round(corks[0])} m ahead)`); };
-        until('into its teeth', on, straight); assert.ok(p.grindRail === on().snake.rail && p.grindT < 1.2, `up over its snout (${round(p.grindT)} m along it)`);
-        const was = p.balance; for (let i = 0; i < 12; i++) go({ grindHeld: true }); assert.ok(Math.abs(p.balance - was) > .3 && Math.abs(p.balance) < 1, `and he feels it (${round(was)} to ${round(p.balance)})`); end();
-        // Over the teeth of the rest, from in good time to a quarter of a second late: down on its back, and no knock.
+        until('into its teeth', on, straight); assert.ok(p.grindRail === on().snake.rail && p.grindT < 1.2, `up over its snout (${round(p.grindT)} m along it)`); assert.ok(red() > .8, 'and the red has him');
+        const was = p.balance; for (let i = 0; i < 12; i++) go({ grindHeld: true }); assert.ok(Math.abs(p.balance - was) > .3 && Math.abs(p.balance) < 1, `and he feels it (${round(was)} to ${round(p.balance)})`); assert.equal(rings.length, 0, 'nobody cheers at that'); end();
+        // Over the teeth of the rest, from in good time to a quarter of a second late: down on its back, and no knock; and that is what gets the gold.
         for (const late of lates) {
-          until('a lunge', () => { const one = find('lunge'); return one && (one.nose + p.pos.z) / (p.speed + one.v) < .4 - late; }, straight); rider.plan = rider.hop(rider.x);
-          until(`over it ${late} s late`, on, () => rider.sample(d), 1.2); let most = 0; for (let i = 0; i < 12; i++) { go(rider.keep()); most = Math.max(most, Math.abs(p.balance)); }
+          until('a lunge', () => { const one = find('lunge'); return one && (one.nose + p.pos.z) / (p.speed + one.v) < .4 - late; }, straight); rider.plan = rider.hop(rider.x); rings.length = 0;
+          until(`over it ${late} s late`, on, () => rider.sample(d), 1.2); let most = 0; for (let i = 0; i < 12; i++) { go(rider.keep()); most = Math.max(most, Math.abs(p.balance)); if (!i) assert.ok(rings.length === 1 && rings[0].size > 3 && rings[0].off < 1 && on().snake.glow > 2 && red() < .1, `a clean landing is gold (${JSON.stringify(rings)})`); }
           assert.ok(p.grindRail === on()?.snake.rail && most < .3, `down on it clean, ${late} s late (${round(most)})`); end();
         }
+        // Bitten, and off it with the stick hard over in the same breath: he comes down on its back.
+        at(stop); until('bitten', on, straight); const bit = on(); for (let i = 0; i < 40 && (i < 6 || p.state === 'air'); i++) go({ moveX: i < 12 ? 1 : 0, jumpHeld: i < 3, grindHeld: i > 9 }); assert.equal(p.grindRail, bit.snake.rail, `a hop on its back comes down on it (${p.state}, x ${d.rider.x})`);
       }
-      // And the second time they are a stair: from the first of them to the last there is nothing else he need touch.
-      at(2); const rider = new Pilot(r); until('on the first', on, () => rider.sample(d)); let other = 0;
-      report.stair = round(until('all the way up', () => brood.killed === 5, () => { if (p.grounded || p.state === 'grind' && !brood.rails.includes(p.grindRail)) other++; return rider.sample(d); })); assert.equal(other, 0, 'the end of each leads to the teeth of the next');
-      sparks.burst = burst;
+      // Off the back of one with the next before him he comes down on that, from in good time to two fifths of a second early, whatever his thumb is doing.
+      for (const [early, stick] of [[.4, .4], [.4, -1], [.3, 0], [.15, -.6], [.15, .6]]) {
+        at(2); const pilot = new Pilot(r); until('on the first', on, () => pilot.sample(d)); const first = on(), next = () => brood.all.find(one => one.lead === first); until('nearly off it', () => (first.end + p.pos.z) / p.speed < early + .02, () => pilot.keep());
+        const x = stick * Math.sign(next().lane - first.lane); for (let i = 0; i < 60 && (i < 6 || p.state === 'air'); i++) go({ moveX: i < 12 ? x : 0, jumpHeld: i < 3, grindHeld: p.vVel < 3 && i > 9 });
+        assert.ok(p.state === 'grind' && p.grindRail === next().snake.rail && next().jerk < .1, `${early} s before the end of one with the stick at ${stick} he comes down on the next (${p.state}, x ${d.rider.x}, ${next().state} at ${round(next().x)})`);
+      }
+      // The first time one comes alone, and then two, the one at the tail of the other: he is across from that to this before he has to be five times over.
+      const most = [0, 0]; at(1); let rider = new Pilot(r); until('the first of all', () => live(), () => rider.sample(d));
+      const took = until('the first brood', () => !brood.busy, () => { const k = brood.killed ? 1 : 0; most[k] = Math.max(most[k], live()); return rider.sample(d); }, 12); assert.deepEqual(most, [1, 2], 'one, and then two'); assert.ok(took < 9.5, `and no longer about it than three one by one (${round(took)} s)`); report.pair = round(took);
+      // The second time they are a stair: from the first of them to the last there is nothing else he need touch. The last goes off under him like all the corks there are, and she is beside herself; and it holds nothing up.
+      at(2); rider = new Pilot(r); until('on the first', on, () => rider.sample(d)); let other = 0;
+      report.stair = round(until('all the way up', () => brood.killed === 5, () => { assert.notEqual(boss.mood, 'rage'); if (p.grounded || p.state === 'grind' && !brood.rails.includes(p.grindRail)) other++; return rider.sample(d); })); assert.equal(other, 0, 'the end of each leads to the teeth of the next');
+      assert.ok(boss.mood === 'rage' && p.state === 'air' && p.vVel > 6 && rings.at(-1).size > 5, `that was the last of them (${boss.mood}, ${p.state}, ${JSON.stringify(rings.at(-1))})`); const held = until('and on with it', () => !/brood/.test(d.beat), () => rider.sample(d), 4); assert.ok(held < 1.8, `nothing waits for it (${round(held)} s)`);
+      // And one who will not stay in a lane has them come up one lane apart all the same.
+      at(2); const were = pairs; let to = 0; for (let i = 0; i < 60 * 22; i++) { if (i % 50 === 0) to = [0, 1, 2, 1, 0, 2, 0, 1][i / 50 % 8]; const e = laneX(to) - d.rider.x; go({ moveX: Math.abs(e) < .3 ? 0 : clamp(e, -1, 1), moveY: 1, jumpHeld: i % 50 > 34 && i % 50 < 40 }); }
+      assert.ok(pairs > were + 3, `(${pairs - were})`); assert.ok(highest > .378, `the face of one that comes up in his lane is under the balance meter, not behind it (${highest.toFixed(3)})`); report.eyes = +highest.toFixed(3);
+      Object.assign(sparks, { burst }); Object.assign(ring, { fire });
     },
 
     /** [stare] There is a barricade to hide behind, in time, and it is never in his way. */
