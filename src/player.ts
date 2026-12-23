@@ -599,6 +599,7 @@ const LIP_ROLL_OFF = {
   carry: [4.5, 9.5] as const,  // ...within these (m/s): what a drop-in at that pace takes into the wall
   down: 0.5,                   // m under the lip before a touchdown is one down in the pipe
 };
+interface LipRollOff { y: number; v: number; pipe: Halfpipe | null; turn: number }
 const SIDE_ON_DROP_IN = {
   slow: 8,                    // m/s at the start of the set-up: under this he perches and waits
   fast: 17,                   // ...and from this up he flew off the edge, in takes recorded before every roll from `slow` up did (LIP_ROLL_OFF)
@@ -2659,7 +2660,7 @@ export class Player {
   private dropInFlewOff = false;
   /** The lip this air rolled off at speed: how high it stands, how fast he left it, whose it is (null: a swept or an
    * imported wall's), and the turn the stick was already held to there, which spins nothing until it is let go. */
-  private lipRollOff: { y: number; v: number; pipe: Halfpipe | null; turn: number } | null = null;
+  private lipRollOff: LipRollOff | null = null;
   /** Stood on the coping and told to go: seconds into the lean that takes him off it (-1: not yet told). */
   private dropInTipT = -1;
   // How the drop-in stance is drawn (see SkatePoseInput.dropIn): presentation only.
@@ -12881,12 +12882,13 @@ export class Player {
       // board air; stepping off a ledge on foot is a platforming fall.
       this.airGrav = this.freeSkate ? 'board' : 'foot';
       // (a vert lip is left level, whatever he climbed just before he came to it: LIP_ROLL_OFF)
-      const liftTy = this.lipRollOff ? 0 : this.takeoffTy;
+      const rolled = this.lipRollOff as LipRollOff | null; // (set since this step began)
+      const liftTy = rolled ? 0 : this.takeoffTy;
       // Off a kicker lip or a sloped run-out: ballistic.
       this.floatAir = this.freeSkate && (liftTy > 0.05 || this.rideNormal.y < 0.985);
       // Authored kicker launch: leaving an uphill lip converts the climb to
       // lift (forward travel only — backing off an edge just drops).
-      this.vVel = this.lipRollOff ? -LIP_ROLL_OFF.tip * this.lipRollOff.v :
+      this.vVel = rolled ? -LIP_ROLL_OFF.tip * rolled.v :
         this.speed > 0 && liftTy > 0.05
           ? Math.min(liftTy * this.speed, CONST.maxFallSpeed)
           : 0;

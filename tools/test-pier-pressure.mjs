@@ -64,6 +64,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.equal(all('gate').length, 1, 'one finish gate');
   assert.equal(all('clock').length, 1, 'one stopwatch');
   assert.ok(all('clock')[0].p[0] < data.spawn[0], '...and it waits behind the spawn');
+  const beforeIt = at => at[0] > all('clock')[0].p[0] - 1 && at[0] < data.spawn[0] + 1;
+  assert.deepEqual([...all('crate').map(c => c.p), ...level.pickups.map(q => q.mesh.position.toArray())].filter(beforeIt), [], '...with nothing on the way to it: a box or a fruit taken first puts it out for the run');
   assert.equal(all('crystal').length, 1, 'one crystal');
   assert.ok(data.killY < SEA - 20 && data.killY < Math.min(...all('platform').map(c => c.p[1] - c.s[1] / 2)), 'killY is under everything');
   const views = all('zone');

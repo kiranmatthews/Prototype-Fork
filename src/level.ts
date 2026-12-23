@@ -856,6 +856,7 @@ const CARRIER_BODY = { box: new THREE.Box3(), size: new THREE.Vector3(CARRIER.wi
 const CHECKPOINT_FUSE_CLEAR = 7;
 
 export interface CheckpointSnapshot {
+  boards?: boolean; // he comes back to it on his board
   spawnPos: THREE.Vector3;
   savedAlive: boolean[]; // crate alive-states captured when this was broken
   savedPending: boolean[]; // outline-ghost states captured alongside
@@ -869,7 +870,6 @@ export interface CheckpointSnapshot {
 }
 
 export interface Checkpoint extends CheckpointSnapshot {
-  boards?: boolean; // he comes back to it on his board
   mesh: THREE.Mesh;
   art?: CrateArt;
   box: THREE.Box3;
