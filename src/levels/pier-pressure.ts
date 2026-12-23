@@ -472,28 +472,30 @@ let S = 0; // how far along it the building has come
     for (const post of [dx - len - 1.2, dx + len + 1.2]) column('timber', BEND.x + post, BED, BEND.z - s - 1.7, .5, PY - .4 - BED, .42, 10); // (its gallows go on down to the sea)
     if (i < n - 1) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
   }
-  const end = edge + (n - 1) * HOP + 3.4, plank = r(end + 5.95), quay = r(plank + 14.5);
+  // A GREEN WAVE. Where the deck runs out in a plank stand three whirlers, a beat apart, and out their blades take all of it.
+  // Each begins its round as he comes within two beats of it: for him who keeps running it folds a beat before he is there, on
+  // the beat, and the next one on the next. Hands still he runs past them all; a Spin a beat has all three. Whoever stops finds
+  // them turning, a beat apart for good: when the first one shuts, the way is open to the end.
+  const end = edge + (n - 1) * HOP + 3.4, first = end + 11.2, plank = r(first - 1.5), quay = r(first + HOP + 1.5), face = r(end + 30.3);
   gulf(edge, end, PY, 'Wave: open water');
   pier(end, plank, PY, 'Wave: the deck after');
-  // A GREEN WAVE. Over a plank, a beat apart, stand three whirlers. Each begins its round as he comes within two beats of it, so
-  // for him who keeps running each folds its arms a beat before he is there. Whoever stops finds them a beat apart for good:
-  // when the first one shuts, the way is open to the end. (Out they take the whole plank. In, they are his for a Spin a beat.)
   pier(plank, quay, PY, 'Wave: the plank', 2.6, MINT);
   gulf(plank, quay, PY, 'Wave: the water under the plank');
-  for (let i = 0; i < 3; i++) foeOn('spinner', end + 9.55 + i * HOP / 2, 0, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 2.8, phase: 1.367, wake: HOP });
-  // THE FUSE. Or he clears the plank first. From a landing stage at the corner of the deck, a hop below it, a row of Nitros runs
-  // along beside the plank, too far off to touch. A jump on the TNT at the head of it throws him back up to where he came from;
-  // six beats and a half later it goes, and then they go, one every half beat, and take the whirlers with them.
+  for (let i = 0; i < 3; i++) foeOn('spinner', first + i * HOP / 2, 0, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 2.8, phase: 1.45, wake: HOP });
+  // THE FUSE. Or he blows them away. On a landing stage at the corner of the deck, a hop below it, stands a TNT, and from there
+  // a row of Nitros runs along beside the plank, too low to touch from it. A jump on the TNT throws him back up to where he came
+  // from; six beats and a half later it goes, and then they go, one every half beat, and the whirlers with them. He can stand
+  // back and watch, or run on over the plank and have it all go off behind him.
   const fuse = r(plank + 1.2), aside = -3, deep = r(PY - 1.3 - BOX / 2);
   pier(plank + .05, plank + 2.45, deep, 'Wave: the landing stage', 2.4, CORAL, aside);
   for (let i = 0; i < 5; i++) {
     crateOn(fuse + i * 2.5, aside, deep, i ? 'nitro' : 'tnt', i ? `Wave: link ${i} of the fuse` : 'Wave: the head of the fuse');
     if (i) column('timber', BEND.x + aside, BED, BEND.z - fuse - i * 2.5, .42, deep - BED, .42, 10);
   }
-  pier(quay, quay + 9.55, PY, 'Wave: the quay');
-  flanks(S + 1, edge - .8, PY); flanks(end + 1, plank - .6, PY, 4.2, false); flanks(quay + .8, quay + .8, PY, 5.6, false);
-  lane('wave', 'The wave', S + 5, PY, { edge, step: HOP, n, plank, quay, fuse, aside });
-  S = r(quay + 9.55);
+  pier(quay, face, PY, 'Wave: the quay');
+  flanks(S + 1, edge - .8, PY); flanks(end + 1, plank - .6, PY, 4.2, false); flanks(quay + .8, face - 6.4, PY, 5.6, false);
+  lane('wave', 'The wave', S + 5, PY, { edge, step: HOP, n, plank, quay, fuse, aside, first });
+  S = face;
 }
 const WALL = { s: 0, foot: 0, top: 0 };
 // 13 · THE WALL. Up a harbour wall by leaping from ladder to ladder, left, right, left, right, left. A leap every two beats.
@@ -514,10 +516,17 @@ const WALL = { s: 0, foot: 0, top: 0 };
   add({ t: 'ropeladder', p: on(S - .12, -7.3, crown), len: 4.6, amp: .24, speed: swing(4), phase: 0, grp: GR.climb, nm: 'Wall: the ladder out to the crystal' });
   pier(S - 6, S + .3, PY, 'Wall: the quay under the last leap', 6.5, PALE, -7.75);
   add({ t: 'crystal', p: on(S + 3.2, -8.6, crown + .1), grp: GR.climb, nm: 'The crystal, on the shoulder of the harbour wall' });
+  // THE GUN. On that quay stands a sentry, four metres out from the wall, and it aims at where he is: its ball bursts on the
+  // stone a beat later, where he WAS. It has a shot for every second ladder, and begins its round as he comes to the wall, so
+  // that in time each comes when he has hung there for half a beat, and finds the ladder empty. No good to whoever has to wait
+  // up there, as for the crystal: he silences it first, behind its three boxes or over them.
+  const gun = { s: S - 4.4, dx: -7.6 };
+  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.7, cycle: 1.967, phase: .55 });
+  for (let i = 0; i < 3; i++) crateOn(gun.s - 1, gun.dx + .2 + i * BOX, PY, 'wood', `Wall: before the sentry ${i + 1}`);
   for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
   for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
   WALL.s = S; WALL.foot = PY; WALL.top = r(top);
-  lane('wall', 'The wall', S - 8, PY, { face: S, side, n });
+  lane('wall', 'The wall', S - 8, PY, { face: S, side, n, gun: r(gun.s) });
   S = r(S + thick); PY = r(top);
 }
 // 14 · THE REFRAIN AGAIN, from behind: pipe, net, pipe, and a rail that turns back out to the right.
@@ -526,8 +535,13 @@ const TURN = { radius: 14, run: 8, end: 15, x: 0, y: 0, z: 0 };
   part('turn');
   checkpointAt(on(S - 1.8, 0, PY), 'over the wall');
   pier(S - .05, S + 2.05, PY, 'Turn: the approach');
+  // ONE CARVED LINE. A pipe is as wide as the pier, and he may lean in it as he crosses it: four boxes lie across its bed from the
+  // middle out to the right, as far apart as he comes when he leans from the drop on. He who rides straight through touches none
+  // of them; the net is as wide as the pipe, whoever comes out at the edge of the one is over the other, and back in the middle
+  // with the next bounce.
   const a = lanePipe('Turn: the pipe before', S + 6, PY, 2, [3.5, 3.5], [4, 0]);
-  laneNet(a.east + 3.2, 0, PY - .4, 6, 5, CORAL, 'Turn: the net between');
+  for (let i = 0; i < 4; i++) crateOn(a.west + 3.55 + i * 1.6, 1.9 + i * .53, r(PY - 3.5 + [0, 0, 0, .12][i]!), 'wood', `Turn: the carved line ${i + 1}`);
+  laneNet(a.east + 3.2, 0, PY - .4, LANE_PIPE, 5, CORAL, 'Turn: the net between');
   const b = lanePipe('Turn: the pipe after', a.east + 7.4, PY, 2, [3.5, 3.5], [1, 0], MINT);
   gulf(a.east, b.west - 1, PY - 1, 'Turn: open water');
   const s0 = b.east - .25, turn = 3 + TURN.run + TURN.radius, y0 = b.eastY + 3.1, slope = 1.2 / (TURN.run + TURN.radius * Math.PI / 2 + TURN.end);

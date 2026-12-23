@@ -285,9 +285,18 @@ export function phrases(b, course) {
       for (let i = 1; i < leaps; i++) { yield* b.hold(on, 20); yield* b.leap(8, { x: side(i) }); yield* b.caught({ x: side(i), y: .3 }, 90); }
     },
     *wall() { yield* F.upTheWall(m.wall.n); yield* b.until(() => p.grounded, on, 600, 'the top of the wall'); },
-    /** The way out to the crystal: from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
+    /** Round to the sentry on the quay and a Spin at it, another for the boxes before it, and back to the foot of the first ladder. */
+    *silence() {
+      const t = m.wall, gun = nearest('sentry', t.gun), pull = q => Math.max(-1, Math.min(1, q * 1.2)), to = (s, dx) => () => ({ x: pull(m.bend.turn + dx - p.pos.x), y: pull(s - along()) });
+      yield* run(t.gun - .6, -3.8); yield* b.until(() => !gun.alive || gun.group.position.distanceTo(p.pos) < 2.1, to(t.gun + .1, -9), 120, 'the sentry'); if (gun.alive) yield* b.spin({});
+      yield* b.hold(to(t.gun + .1, -6.3), 24); yield* b.spin({}); yield* b.hold({}, 8);
+      yield* b.until(() => p.pos.x > m.bend.turn - 2.6, to(t.face - 3.4, -1.5), 120, 'the foot of the ladder');
+    },
+    *'wall*'() { yield* F.silence(); yield* F.wall(); },
+    /** The way out to the crystal, for which he has to hang about: so the sentry first. Then from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
     *crystal() {
-      yield* F.upTheWall(3); yield* b.hold(on, b.crystalWait ?? 34); yield* b.leap(8, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90);
+      const { line } = level.ladders.find(q => q.anchor.x < m.bend.turn - 6 && Math.abs(q.anchor.z - m.bend.end + m.wall.face) < 2);
+      yield* F.silence(); yield* F.upTheWall(3); yield* b.hold(on, 20); yield* b.until(() => line.theta > .2 && line.thetaV < 0, on, 260, 'the ladder out there'); yield* b.leap(8, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90);
       yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
       yield* b.until(() => p.hasCrystal, steer(-8.6), 240, 'the crystal'); b.mark('crystal');
       yield* b.until(() => p.pos.x > m.bend.turn - 2.1, { x: 1, y: -.2 }, 240, 'the way back'); yield* b.hold(right, 20);
