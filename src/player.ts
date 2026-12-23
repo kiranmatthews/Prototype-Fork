@@ -26387,8 +26387,10 @@ export class Player {
   //    never comes, a tap on foot goes back to the double jump it would have
   //    been (on the board, whose claim waits far longer, it is spent).
   //  - LATE: the impact opens wallPlantContactT, and an X inside it kicks off
-  //    while the body is still on the face. A skater who hits a wall fast
-  //    enough to wipe out is already tumbling, so that plant has to be early.
+  //    while the body is still on the face. That costs time and not height:
+  //    the push makes up for what he has slid down it (beginWallPlant). A
+  //    skater who hits a wall fast enough to wipe out is already tumbling, so
+  //    that plant has to be early.
   //
   // TWO RULES keep it a wall KICK and not a wall CLIMB.
   //  - The face you last kicked off will not take another kick until a real
@@ -26703,14 +26705,17 @@ export class Player {
         ahead = seen;
       }
     }
-    const mesh = this.wallPlantMesh, n = this.wallPlantNormal;
+    const mesh = this.wallPlantMesh, n = this.wallPlantNormal, wall = this.wallPlantWall;
+    const offered = open && !busy && !planted && this.wallPlantContactT > 0 &&
+      (this.pos.x - this.wallPlantSpot.x) * n.x + (this.pos.z - this.wallPlantSpot.z) * n.z <= this.wallPlantLateReach() &&
+      (!wall || this.wallPlantBand(this.pos.y, wall.min.y, wall.max.y));
     body.update({
       pos: this.pos, open, busy, turn: planted ? 0 : this.grabSpinAngle, board: planted || flight >= 0 && !pressed ? this.wallPlantBoard : this.freeSkate,
       held: planted ? this.wallPlantStickTotal - this.wallPlantStickT : -1, hold: this.wallPlantStickTotal, flight,
       chain: this.wallPlantChain, normal: n, spot: this.wallPlantSpot,
       off: mesh ? (this.wallPlantSpot.x - mesh.point.x) * n.x + (this.wallPlantSpot.z - mesh.point.z) * n.z
         : Math.abs(n.x) * CONST.playerHalf.x + Math.abs(n.z) * CONST.playerHalf.z + 0.03,
-      pressed, ahead, side: this.wallPlantSide, lens: this.camDir, velocity: v, incoming: this.wallPlantIncoming,
+      pressed, offered, ahead, side: this.wallPlantSide, lens: this.camDir, velocity: v, incoming: this.wallPlantIncoming,
     }, dt);
   }
 
@@ -26729,14 +26734,20 @@ export class Player {
       : this.wallPlantChain % 2 ? -1 : 1;
   }
 
+  /** How far off the face a late press still finds it. A board that meets a
+   * wall square on is turned away from it (parkImpacts.ts), and in a side view
+   * that is straight back: the wall stays his for as far as that bounce has
+   * carried him, and the hold brings him in again. */
+  private wallPlantLateReach(): number {
+    const n = this.wallPlantNormal;
+    const back = this.freeSkate && !legacyWallPlantPose() ? Math.max(0, (this.axisF.x * n.x + this.axisF.z * n.z) * this.speed) : 0;
+    return Math.max(0, CONST.wallPlantReach) + back * Math.max(0, TUNING.wallPlantWindow - this.wallPlantContactT);
+  }
+
   /** Still beside the face the late window was opened on? Slides the remembered
    * spot along with the body, so a late plant stands where the rider now is. */
   private wallPlantOnFace(level: Level): boolean {
-    const w = this.wallPlantWall, n = this.wallPlantNormal;
-    // A board that meets a wall square on is turned away from it (parkImpacts.ts), and in a side view that is straight
-    // back. The wall is still his for as far as that bounce has carried him: the hold brings him in again.
-    const back = this.freeSkate && !legacyWallPlantPose() ? Math.max(0, (this.axisF.x * n.x + this.axisF.z * n.z) * this.speed) : 0;
-    const reach = Math.max(0, CONST.wallPlantReach) + back * Math.max(0, TUNING.wallPlantWindow - this.wallPlantContactT);
+    const w = this.wallPlantWall, n = this.wallPlantNormal, reach = this.wallPlantLateReach();
     if(this.wallPlantMesh){
       const face=level.parkSurfaces?.holdWall(this.pos,this.wallPlantNormal,this.hitboxHalf,reach);
       if(!face)return false;

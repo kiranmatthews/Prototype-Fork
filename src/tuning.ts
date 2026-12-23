@@ -903,7 +903,7 @@ export const TUNING_INFO: Record<TuningKey, string> = {
   wallChargeMax: 'How long you have to hold (pump) X on the wall to reach a full-power launch. Shorter = the pump maxes out faster.',
   wallKickOut: 'How hard the kick-off shoves you AWAY from the wall (out into the level) when you jump off a wallride.',
   wallPlantWindow:
-    'WALL PLANT timing, the late side: jump into a wall and press X within this many seconds of first touching it to kick off. Longer is more forgiving; 0 leaves only the early press. A skater who hits a wall fast enough to wipe out has no late window at all — that plant has to be pressed just before the wall.',
+    'WALL PLANT timing, the late side: jump into a wall and press X within this many seconds of first touching it to kick off. A late press costs time and not height: the push makes up for the slide down the wall. Longer is more forgiving; 0 leaves only the early press. A skater who hits a wall fast enough to wipe out has no late window at all — that plant has to be pressed just before the wall.',
   wallPlantBuffer:
     'WALL PLANT timing, the early side: an X pressed this long before you reach the wall is remembered and fires the instant you touch it. That press is taken away from the double jump (on foot or on the board) and the board eject only when a wall really is that close in your line of travel.',
   wallPlantMinSpeed:

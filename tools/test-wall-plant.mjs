@@ -33,6 +33,11 @@ const source = { v: 1, name: 'Wall plant fixture', spawn: [0, .05, 20], killY: -
   // The shaft of Pier Pressure, 4.8 m across, and taller: he comes in under its near face, on foot or off an ollie.
   { t: 'wall', p: [80, 0, -40.5], s: [8, 42.5, 1], nm: 'Rhythm shaft far' },
   { t: 'wall', p: [80, 2.5, -34.7], s: [8, 40, 1], nm: 'Rhythm shaft near' },
+  // The same again in the narrow lane of a side view (Pier Pressure): a board that hits its wall square on is sent straight back.
+  { t: 'wall', p: [-118, 0, -40.5], s: [8, 42.5, 1], nm: 'Lane shaft far' },
+  { t: 'wall', p: [-118, 2.5, -34.7], s: [8, 40, 1], nm: 'Lane shaft near' },
+  { t: 'wall', p: [-118.83, 0, -28], s: [.6, 44, 24], invisible: true, nm: 'Lane shaft side west' },
+  { t: 'wall', p: [-117.17, 0, -28], s: [.6, 44, 24], invisible: true, nm: 'Lane shaft side east' },
   { t: 'gate', p: [110, 0, 110] },
 ] };
 
@@ -120,32 +125,37 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
 
   // The shaft of Pier Pressure, up which he goes by device input alone: on foot as the route bot climbs it, a press at
   // every face; on the board off an ollie, X a tenth of a second before each.
-  const SHAFT = { x: 80, far: -40, near: -35.2 };
+  const SHAFT = { x: 80, lane: -118, far: -40, near: -35.2 };
   let boardRun = 0;
   // (`stick`: on the board, how far off the line to the next wall it is held, else it is left alone; `between`: what he
-  // presses on the way from wall to wall; `tail`: steps after the last plant, with `after` pressed in them)
-  const climb = (mode, kicks, { lens = [-1, 0, 0], stance = 1, tail = 0, watch, stick, between, after } = {}) => {
-    const board = mode === 'board', r = { mode, plants: [], shapes: [], leaps: [], rows: [] }; let n = 0, chain = 0, held = false;
+  // presses on the way from wall to wall; `tail`: steps after the last plant, with `after` pressed in them; `late`: how many
+  // steps after he has met each face X comes, from plant `lateFrom` on; `lane`: in the shaft with the side view's lane;
+  // `look`: false for his path alone)
+  const climb = (mode, kicks, { lens = [-1, 0, 0], stance = 1, tail = 0, watch, stick, between, after, late = 0, lateFrom = 1, lane = false, look = true } = {}) => {
+    const board = mode === 'board', r = { mode, plants: [], met: [], shapes: [], leaps: [], rows: [] }; let n = 0, chain = 0, held = false, waits = false;
     const step = (sample = {}) => {
       tick(sample); n++;
-      const d = { ...p.wallPlantPoseDiagnostics }, hold = p.wallPlantStickT > 0;
-      if (p.wallPlantChain > chain) { r.plants.push({ y: p.pos.y, n }); r.shapes.push(d.shape); }
+      const d = look ? { ...p.wallPlantPoseDiagnostics } : {}, hold = p.wallPlantStickT > 0, offered = onFace();
+      if (offered && !waits || p.wallPlantChain > chain && !waits) r.met.push({ y: p.pos.y, n });
+      waits = offered;
+      if (p.wallPlantChain > chain) { r.plants.push({ y: p.pos.y, n, up: p.wallPlantLaunch.y }); r.shapes.push(d.shape); }
       if (held && !hold) r.leaps.push(d.flight);
       chain = p.wallPlantChain; held = hold;
-      if (chain) r.rows.push({ chain, hold, age: p.wallPlantAge, d, at: figure(), seen: p.bodyGroup.visible });
+      if (chain && look) r.rows.push({ chain, hold, age: p.wallPlantAge, d, at: figure(), seen: p.bodyGroup.visible });
       watch?.();
     };
     if (board && !boardRun) { place(SHAFT.x, 120); while (!p.freeSkate || p.speed < 13) tick({ moveY: 1, jumpHeld: true }); boardRun = 120 - p.pos.z; }
-    place(SHAFT.x, board ? SHAFT.far + .53 + boardRun + .22 * 13 : SHAFT.near + 5);
+    place(lane ? SHAFT.lane : SHAFT.x, board ? SHAFT.far + .53 + boardRun + .22 * 13 : SHAFT.near + 5);
     p.camDir.set(...lens);
     if (stance < 0) p.stance = -p.stance;
     if (board) { while (p.pos.z - SHAFT.far - .53 > .22 * p.speed) step({ moveY: 1, jumpHeld: true }); step(); }
     else { while (p.pos.z > SHAFT.far + 2.6) step(toward(0, -1)); for (let i = 0; i < 10; i++) step({ ...toward(0, -1), jumpHeld: true }); }
     for (let k = 1, way = -1; k <= kicks; k++, way = -way) {
       const gap = () => (way < 0 ? p.pos.z - SHAFT.far : SHAFT.near - p.pos.z) - .53, along = () => !board ? toward(0, way) : stick === undefined ? {} : toward(stick, way);
-      for (let i = 0, pressed = 0; p.wallPlantChain < k; i++) {
-        assert.ok(i < 160 && !p.isBailing && !(p.grounded && i > 4), `the climb ${mode} ended before plant ${k}`);
-        const press = pressed < 2 && (board ? gap() / Math.max(1, Math.abs(p.lastVelZ)) <= .1 : gap() < .09);
+      for (let i = 0, pressed = 0, met = 0; p.wallPlantChain < k; i++) {
+        assert.ok(i < 160 && !p.isBailing && !(p.grounded && i > 4), `the climb ${mode}${late ? `, ${late} steps late,` : ''} ended before plant ${k}`);
+        if (met || onFace()) met++;
+        const press = pressed < 2 && (late && k >= lateFrom ? met >= late : board ? gap() / Math.max(1, Math.abs(p.lastVelZ)) <= .1 : gap() < .09);
         if (press) pressed++;
         step({ ...along(), jumpHeld: press, ...between?.(k) });
       }
@@ -889,7 +899,68 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
     };
     leaving(.62); // (a flip before the game's own animation is in has him wider)
 
-    // 25. A single plant off a fast run: well over what it was (1.47 m), and no moon jump.
+    // 25. X comes late, as a thumb's does: up to the end of the late window that costs time and not height. (On foot he falls
+    // a metre in eight steps, and a kick from down there gained a third of its height once. On the board the lane of a
+    // side view sent him out of reach of the wall in seven.) From the third wall on: the second he meets so near its lower
+    // edge that he would be under it.
+    {
+      const LATE = [2, 4, 6, 8, 10, 12], mean = list => list.reduce((a, b) => a + b, 0) / list.length, table = [];
+      const rises = r => r.met.slice(3).map((q, i) => q.y - r.met[i + 2].y), beat = r => mean(r.met.slice(3).map((q, i) => q.n - r.met[i + 2].n));
+      p.drawWallPlant = () => {};
+      try {
+        for (const [mode, lane] of [['foot', false], ['board', false], ['board', true]]) {
+          const label = `${mode}${lane ? ' in the lane' : ''}`, run = late => climb(mode, 8, { late, lateFrom: 3, look: false, lane }), prompt = run(0);
+          for (const late of LATE) {
+            const r = run(late), gain = mean(rises(r)) / mean(rises(prompt));
+            assert.ok(gain > (late > 10 ? .84 : .9), `${label}, ${late} steps late, a kick is worth ${(gain * 100).toFixed(0)} % of one in time (${rises(r).map(v => v.toFixed(2)).join(' ')} m)`);
+            if (process.env.WALL_PLANT_TABLE) console.log(`${label}, ${late} steps late: ${rises(r).map(v => v.toFixed(2)).join(' ')} m, ${(gain * 100).toFixed(0)} % of one in time, ${(beat(r) - beat(prompt)).toFixed(1)} steps later, off at ${r.plants.map(q => q.up.toFixed(1)).join(' ')} m/s`);
+            assert.ok(Math.max(...rises(r)) < Math.max(...rises(prompt)) + .2, `${label}, ${late} steps late, a kick goes higher than one in time`);
+            const lost = beat(r) - beat(prompt);
+            assert.ok(Math.abs(lost - late) <= 1.5, `${label}, ${late} steps late, a kick costs ${lost.toFixed(1)} steps`);
+            if (late === 8) table.push(`${label} ${(gain * 100).toFixed(0)} %`);
+          }
+        }
+        // In the lane he is off the wall by then, more than an ordinary reach: the hold has him back on it before he goes.
+        let off = 0, back = 0;
+        climb('board', 4, { late: 10, lateFrom: 3, look: false, lane: true, watch: () => {
+          const n = p.wallPlantNormal, gap = (p.pos.x - p.wallPlantSpot.x) * n.x + (p.pos.z - p.wallPlantSpot.z) * n.z;
+          if (onFace()) off = Math.max(off, gap);
+          if (p.wallPlantStickT > 0 && p.wallPlantStickT < dt) back = Math.max(back, Math.abs(gap));
+        } });
+        assert.ok(off > CONST.wallPlantReach + .1, `the fixture lane sent him only ${off.toFixed(2)} m off the wall`);
+        assert.ok(back < 1e-3, `he left ${back.toFixed(3)} m beside the spot he was planted on`);
+        // A long fall past a wall is not thrown back whole: at most twice as far up as a kick in time.
+        p.respawn(l, true, false, { position: new THREE.Vector3(SHAFT.x, 34, SHAFT.far + 3), heading: new THREE.Vector3(0, 0, -1) });
+        fly(toward(0, -1), onFace, 90, 'fall to the face');
+        for (let i = 0; i < 9; i++) tick(toward(0, -1));
+        tick({ ...toward(0, -1), jumpHeld: true });
+        assert.equal(p.wallPlantChain, 1, 'a late press out of a long fall did not plant');
+        assert.ok(Math.abs(p.wallPlantLaunch.y - TUNING.wallPlantUp * Math.SQRT2) < 1e-6, `a long fall kicks off at ${p.wallPlantLaunch.y.toFixed(1)} m/s`);
+        // In time, or not at all: nothing of this. Step for step the path of a take from before it, whose late kicks started
+        // from where he had slid to.
+        const { Recorder, Replayer } = await server.ssrLoadModule('/src/replay.ts'), recorder = new Recorder(), replayer = new Replayer();
+        recorder.start('wall-plant-fixture'); const old = { ...recorder.export(), wallPlantPolicy: 1 };
+        for (const mode of ['foot', 'board']) for (const lane of [false, true]) {
+          const path = options => { const out = []; const r = climb(mode, 3, { look: false, lane, ...options, watch: () => out.push([...p.pos.toArray(), p.vVel, p.speed].join(',')) }); return { out, up: r.plants.map(q => q.up) }; };
+          const now = path({ tail: 70 }); // (in time three times; the fourth wall is missed)
+          replayer.begin(old);
+          try {
+            assert.deepEqual(path({ tail: 70 }).out, now.out, `a plant in time or a missed wall ${mode} is not what it was`);
+            assert.ok(path({ late: 6 }).up.every(up => up === (mode === 'board' ? TUNING.wallPlantBoardUp : TUNING.wallPlantUp)), `a late kick in an old take ${mode} pushed harder than it did`);
+          } finally { replayer.end(); }
+        }
+      } finally { delete p.drawWallPlant; }
+      // He is drawn waiting on the wall, sliding down it: the same shapes on the same marks as in time.
+      for (const [mode, options] of [['foot', {}], ['board', {}], ['board', { lane: true }]]) {
+        const r = climb(mode, 7, { late: 9, lateFrom: 3, ...options });
+        assertDrawn(r, `${mode}, nine steps late ${JSON.stringify(options)}`);
+        const prompt = climb(mode, 7, { ...options });
+        assert.deepEqual([r.shapes, r.leaps], [prompt.shapes, prompt.leaps], `late kicks ${mode} changed the shapes`);
+      }
+      report.push(`8 steps late a kick is worth: ${table.join(', ')} of one in time`);
+    }
+
+    // 26. A single plant off a fast run: well over what it was (1.47 m), and no moon jump.
     {
       skateIn(-62, .1);
       assert.equal(p.wallPlantChain, 1);
@@ -900,7 +971,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       report.push(`lone wallplant +${(top - from).toFixed(2)} m, ${(air * dt).toFixed(2)} s in the air`);
     }
 
-    // 26. Deterministic: the same inputs make the same run.
+    // 27. Deterministic: the same inputs make the same run.
     const record = () => {
       place(1.3, -10);
       runJump(-1, 0);
@@ -914,15 +985,16 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
     };
     assert.equal(record(), record(), 'two identical runs diverged');
 
-    // 27. The same in the set-up every game page puts on him once its files are in: the gameplay animation, and the
+    // 28. The same in the set-up every game page puts on him once its files are in: the gameplay animation, and the
     // rider of the Shopify parks, who had a board plant of his own.
     {
       await dress(p, scene, server);
       for (const mode of ['foot', 'board']) assertDrawn(climb(mode, 7), `${mode} in the game's own set-up`);
       assertDrawn(climb('board', 7, { stick: .5 }), `board in the game's own set-up, the stick off the line`);
+      for (const mode of ['foot', 'board']) assertDrawn(climb(mode, 7, { late: 9, lateFrom: 3, lane: mode === 'board' }), `${mode} in the game's own set-up, nine steps late`);
       report.push('the same in the live animation set-up', `leaving a plant, most a frame: ${leaving()}`);
 
-      // 28. A Spin after every kick, as boxes hung in a shaft ask for. The whirling model stands in for him meanwhile, and
+      // 29. A Spin after every kick, as boxes hung in a shaft ask for. The whirling model stands in for him meanwhile, and
       // he comes out of it where the climb has got to: the same shapes on the same marks. (Only his trunk is longer, as a
       // spin leaves it, and settles on the way to the wall.)
       const spins = () => { let left = 0, wall = 1; return k => { if (k !== wall) { wall = k; left = 2; } return p.wallPlantAge > .03 && left-- > 0 ? { spinHeld: true } : {}; }; };
