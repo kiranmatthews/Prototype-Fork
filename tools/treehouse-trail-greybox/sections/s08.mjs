@@ -21,7 +21,7 @@ const HALFMOON = [[HALF, -7], [HALF, 7], ...arc(31.4, 0, 10, 44.4, -44.4, 10)];
 
 export default S => {
   // The ride ends on the shelf: a rock step from bank to bank, and above it the meadow, tilted up away from him
-  S.floor('Shelf', rect(0, 5.4, -6, 6), { h: H0, pal: 'path' });
+  S.floor('Shelf', rect(0, 5.4, -6, 6), { h: H0, pal: 'path', edgeGrinding: false });
   S.floor('Rock step', [[5, -6], [5.3, -3.6], [5, -1.4], [5.3, 1], [4.95, 3.8], [5.2, 6], [6.4, half(6.4)], [6.4, -half(6.4)]], { h: s => lawn(s), bottom: H0 - 1, pal: 'rock' });
   // First moon, a thin crescent: over its belly, across its shoulder, or past it on the left. Second, a half moon from bank to bank: short at the sides, long in the middle
   S.ground('Meadow', strip([6.4, 8, 9.5, 11.4, ...BENDS, LEVEL]), [{ at: CRESCENT, nm: 'Crescent' }, { at: HALFMOON, nm: 'Half moon' }], { h: s => lawn(s), pal: 'grass' });

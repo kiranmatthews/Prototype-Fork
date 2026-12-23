@@ -42,8 +42,8 @@ function house(H) {
 export default S => {
   const H = home(S), rim = S.line(RIM, 4.5), left = S.line(LEFT, 6), F = S.F, local = q => [(q.x - F.x) * F.sin - (q.z - F.z) * F.cos, (q.x - F.x) * F.cos + (q.z - F.z) * F.sin];
   // The clearing: solid ground under everything. Nobody loses a life here.
-  const path = [[0, -6], [0, 6], [4.5, 5.2], [8.6, 4.4], [8.6, -4.4], [4.5, -5.2]]; S.floor('Foot of the tree', path, { h: FOOT, pal: 'path' });
-  for (const q of cut([[...rim.map(local), ...LEFT.map(q => q.slice(0, 2)), [-9.69, -5.69], [-4.34, -6], [0, -6]]], [path])) S.floor('Clearing', q.outline, { h: FOOT, depth: 7, holes: q.holes, pal: 'bank' });
+  const path = [[0, -6], [0, 6], [4.5, 5.2], [8.6, 4.4], [8.6, -4.4], [4.5, -5.2]]; S.floor('Foot of the tree', path, { h: FOOT, pal: 'path', edgeGrinding: false });
+  for (const q of cut([[...rim.map(local), ...LEFT.map(q => q.slice(0, 2)), [-9.69, -5.69], [-4.34, -6], [0, -6]]], [path])) S.floor('Clearing', q.outline, { h: FOOT, depth: 7, holes: q.holes, pal: 'bank', edgeGrinding: false });
   for (const [f, r, w, n] of [[14, 6.4, 2.6, 7], [23, -13, 5, 9], [18, -27, 4.6, 8], [27, 3.6, 3, 7], [42, 9, 3.4, 8]]) S.sheet('fallen leaves', ngon(f, r, w, n, f * 7, 1, .8), FOOT + .03, '#d9bd77');
   S.checkpoint(2.6, 0, FOOT); S.crates([-2.2, 2.2].flatMap(r => [0, 1].map(i => [2.6, r, FOOT + 1.152 * i])));
   // Nine treads. The first four stand on the ground, the others are braced against the trunk. One fruit over every gap shows the way round.
@@ -51,12 +51,12 @@ export default S => {
   S.crates([...[0, 1].map(j => [...at(tread(3).a, R + 3.2), tread(3).h + 1.152 * j]), ...[10.9, 10.9 + pitch(tread(7).a)].flatMap(q => [0, 1].map(j => [...at(tread(7).a, q), tread(7).h + 1.152 * j]))]); // beside the way; the second group is the rest before the last three jumps
   // A root in every gap (in the first one that is the ground): whoever jumps short always stays in sight and is out again with one more jump.
   const deckHere = EDGE.map(([f, r]) => { const [x, z] = H.F.at(f, r); return local({ x, z }); });
-  for (let i = 2; i <= N; i++) if (tread(i).gap) for (const q of cut([slice(tread(i).a1, i < N ? tread(i + 1).a0 : 185, BARK, R + HALF - .3)], [deckHere])) S.floor('Root ' + i, q.outline, { h: root(i), bottom: i < 4 ? FOOT - .3 : root(i) - .9, pal: ['#a17a55', '#6f4a2c', '#3a2618'], under: i > 3 });
-  H.floor('Deck beam', [EDGE[1], EDGE[0], EDGE[9], [-3.7, -8.38], [-5.2, -2.2], [-1.8, 5.2]], { h: TOP - 1.1, bottom: root(N) - .9, pal: 'deck', under: true }); // closes the gap under the deck's edge
+  for (let i = 2; i <= N; i++) if (tread(i).gap) for (const q of cut([slice(tread(i).a1, i < N ? tread(i + 1).a0 : 185, BARK, R + HALF - .3)], [deckHere])) S.floor('Root ' + i, q.outline, { h: root(i), bottom: i < 4 ? FOOT - .3 : root(i) - .9, pal: ['#a17a55', '#6f4a2c', '#3a2618'], under: i > 3, edgeGrinding: false });
+  H.floor('Deck beam', [EDGE[1], EDGE[0], EDGE[9], [-3.7, -8.38], [-5.2, -2.2], [-1.8, 5.2]], { h: TOP - 1.1, bottom: root(N) - .9, pal: 'deck', under: true, edgeGrinding: false }); // closes the gap under the deck's edge
   // The crystal: out over the stumps, off to the side of the stair. Seen level from the side, so that stick and picture agree.
   let q0 = R + HALF - .6, h0 = tread(4).h; STUMPS.forEach(([q, h, w], i) => { S.stone(i < 3 ? 'Stump ' + (i + 1) : 'Lookout', ...at(OUT, q), h, w, { n: 9, depth: h - FOOT + .3, pal: 'wood' }); S.fruitArc([...at(OUT, q0 + .8), h0], [...at(OUT, q - w - .2), h], i < 3 ? 1.9 : 3.4, i < 3 ? 3 : 4); q0 = q + w - .6; h0 = h; }); S.crystal(...at(OUT, 47.9), STUMPS[3][1]);
   // Home: the deck on its posts, the house, the gate at the front edge.
-  H.floor('Home deck', EDGE, { h: TOP, depth: 1.1, pal: 'deck', under: true, edgeGrinding: false }); /* its edges lie behind the railing or inside the trunk */ H.gate(...GATE, TOP); house(H); homeTree(S, H); for (const [f, r] of [[7.4, 4.6], [8.2, -6], [7.4, -15.6]]) H.floor('Post', ngon(f, r, .5, 6), { h: TOP - 1, bottom: FOOT - .3, pal: [TINT.timberDark, TINT.timberDark, TINT.timberDark] });
+  H.floor('Home deck', EDGE, { h: TOP, depth: 1.1, pal: 'deck', under: true, edgeGrinding: false }); /* its edges lie behind the railing or inside the trunk */ H.gate(...GATE, TOP); house(H); homeTree(S, H); for (const [f, r] of [[7.4, 4.6], [8.2, -6], [7.4, -15.6]]) H.floor('Post', ngon(f, r, .5, 6), { h: TOP - 1, bottom: FOOT - .3, pal: [TINT.timberDark, TINT.timberDark, TINT.timberDark], edgeGrinding: false });
   const rail = EDGE.slice(1, 8).map(([f, r]) => [f, r, TOP]), inner = [EDGE[0], EDGE[9]].map(([f, r]) => [f, r, TOP]); fence(H, 'deck rail', rail, { gap: 3.4 }); fence(H, 'deck rail', inner, { gap: 3 }); [...rail.slice(1).map((q, i) => [rail[i], q]), inner].forEach(([a, b]) => H.hold('deck edge', a, b, TOP - 1.5, 20));
   // Three framings, all along the lane: the stair with the crystal behind it as he arrives, the line of stumps, and the last picture of the level.
   vista(S, 'The stair and the crystal', S.F.next(-4, 0, 0, 12), [26, 30, 26], { dist: 15, pitch: 13, feather: 7 });

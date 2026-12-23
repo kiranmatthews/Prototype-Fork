@@ -43,7 +43,7 @@ export default S => {
   road(S, 'Second run', 58, 84); S.ground('Rim of the new moon', S.strip(line(S, 84, 109), s => [W(s), W(s)], 84, 109), [{ at: MOON, nm: 'New moon', depth: 7 }], { h: H(99), pal: 'path', depth: 7.4, edgeGrinding: false }); S.kicker('Ramp of the leap', LEAP[0] - 5, 0, { len: 5, rise: 1.25, w: 6.4, base: H(90) });
   S.file((s, r) => [s, r, H(s)], 99, -8.3, 3); S.fruit([95, 99, 103].map(s => [s, 8.3, H(s)]), 'round the new moon');
   // Landing, checkpoint, and hold again.
-  road(S, 'Third run', 109, 140); level(S, 'Third run level', 140, FLY[0], { void: true, depth: 10.6 }); goalposts(S, LEAP[1], W(106), H(106)); S.checkpoint(122.5, 0, H(122)); holdStrip(S, 125, W(125), H(125));
+  road(S, 'Third run', 109, 140); level(S, 'Third run level', 140, FLY[0], { void: true, depth: 10.6, edgeGrinding: false }); /* its edges run in under the ramp */ goalposts(S, LEAP[1], W(106), H(106)); S.checkpoint(122.5, 0, H(122)); holdStrip(S, 125, W(125), H(125));
   // Fly: 20.5 m, black: only the board can.
   S.kicker('Ramp of the flight', FLY[0] - 6, 0, { len: 6, rise: 1.5, w: 2 * W(155), base: H(155) }); trench(S, 'Flight', ...FLY, { wide: 36, shut: true }); goalposts(S, FLY[1], W(177), H(177));
   // Straight and level; then the carve: down into the hollow and up to the foot of the tree.

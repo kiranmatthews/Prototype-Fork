@@ -97,8 +97,8 @@ function scenery(S) {
   plate(S, 'root plate', 6.4, 2.4, [[6.9, 14], ...[[23, 17.4], [30, 15.6], [37, 15.2], [44, 13.2], [51, 14.2], [58, 12.4], [66, 13.4], [76, 12]].map(q => polar(...q))], [8.6, 19]);
   plate(S, 'root rest', 6.4, 2, [...[[-76, 11.6], [-66, 13], [-58, 11.8], [-51, 13.6], [-44, 11.9], [-37, 12.4]].map(q => polar(...q)), [-6.9, 14]], [-8, 17.4]);
   limbs(S, 'roots', [[33, 13, 20, .85, -4], [39, 12.2, 18, .75, 7], [45, 11.6, 16.6, .85, -5], [51, 11, 17.4, .7, 8], [56, 10.4, 16.2, .9, -5], [63, 10, 18.4, .8, 6], [-42, 10.6, 15.8, .75, 5], [-52, 10.2, 17, .85, -7], [-61, 10, 15.4, .7, 6]].map(([a, d0, d1, R, bend]) => [[7, ...polar(a, d0), R, '#8f7a65'], [4.7, ...polar(a + bend * .15, d0 + (d1 - d0) * .55), R * .68, '#9a8570'], [4.4, ...polar(a + bend, d1), R * .16, '#b3a08a']]), 5, null);
-  // stubs of broken boughs on the flanks, and the fork the trunk ends in: two great boughs, one on either side of the way up
-  limbs(S, 'bough stubs', [[[26, -6.4, 18, 1.15, B[0]], [28.4, -9.4, 19.8, .95, B[1]], [30, -11.6, 22.2, .85, B[1]]], [[43, 6.6, 18.9, 1.2, B[0]], [45.4, 10, 20.9, 1.05, B[1]], [46.4, 12.4, 23.6, .9, B[1]]], [[65, -6.6, 19.8, 1.05, B[0]], [67.5, -9.8, 21, .9, B[1]], [70, -12.4, 22, .8, B[1]]], [[88, 6.7, 20.4, 1.1, B[0]], [90, 10, 22.8, .95, B[1]], [91.4, 11.6, 25.6, .85, B[1]]]], 6, undefined, { solid: true, edgeGrinding: false });
+  // stubs of broken boughs low on the flanks, clear of the rim he can grind, and the fork the trunk ends in: two great boughs, one on either side of the way up
+  limbs(S, 'bough stubs', [[[26, -6.4, 16, 1.15, B[0]], [28.2, -9.3, 17.7, .95, B[1]], [30, -12, 21.6, .85, B[1]]], [[43, 6.4, 16.8, 1.2, B[0]], [45.2, 9.5, 18.6, 1.05, B[1]], [46.6, 12.6, 23, .9, B[1]]], [[65, -6.4, 17.6, 1.05, B[0]], [67.3, -9.4, 19.2, .9, B[1]], [70, -12.6, 21.8, .8, B[1]]], [[88, 6.4, 18.4, 1.1, B[0]], [89.8, 9.5, 20.2, .95, B[1]], [91.4, 12.2, 25, .85, B[1]]]], 6, undefined, { solid: true, edgeGrinding: false });
   limbs(S, 'fork', [[[105.4, -5.4, 17, 2.1, B[0]], [107.8, -9.8, 21.6, 2.2, B[0]], [109.8, -12.1, 26, 2.2, B[0]], [112, -12.9, 30.4, 1.9, B[1]], [115.4, -12, 36, 1.4, B[2]], [118, -9.4, 42, .8, B[2]]], [[112.4, -12.8, 31, 1.2, B[1]], [118, -17, 34.7, .8, B[2]], [125, -19.4, 37.6, .4, B[2]]], [[113.4, 11.4, 21, 2.6, B[0]], [112, 12.8, 25.6, 2.3, B[0]], [113.8, 14.8, 31, 1.8, B[1]], [117, 14.6, 37.4, 1.3, B[2]], [121, 12, 43, .7, B[2]]], [[114.4, 14.8, 32, 1.1, B[1]], [118, 20, 36, .8, B[2]], [122, 25.6, 38, .4, B[2]]]], 8, undefined, { solid: true, edgeGrinding: false });
   edgeOf(S, 'fork edge', [[103.9, -9.6], [104.3, -8], S.at(HEAD, -6.1 - MOUTH)], 14); // nobody climbs the left one
   // the gorge: rims with their forest, crowns far below in the dark, invisible edges where the rims come near the trunk
@@ -118,15 +118,15 @@ function scenery(S) {
 
 export default S => {
   // the shelf, the root collar (his step up ends the ride) and the first half in one piece
-  S.floor('Shelf', rect(0, 6, -6, 6), { h: SHELF, bottom: FLOOR - .5, pal: 'path' });
+  S.floor('Shelf', rect(0, 6, -6, 6), { h: SHELF, bottom: FLOOR - .5, pal: 'path', edgeGrinding: false });
   const { L1, L3 } = HALVES, first = cut([[[6, -6.1], [9.4, -WIDE], [10.4, -WIDE], [10.4, WIDE], [9.4, WIDE], [6, 6.1]], outline(L1)])[0].outline, inHeart = (f, r) => f < 32 && r > -4;
   trunk(S, 'collar and half L1', first, L1.h, bark(L1, first.map(([f, r]) => f < 6.1 ? [3, Math.sign(r) * WIDE] : [f, r])), inHeart);
-  for (const nm of ['R1', 'L2', 'R2', 'L3']) trunk(S, 'half ' + nm, outline(HALVES[nm]), HALVES[nm].h, bark(HALVES[nm]), nm === 'R1' ? inHeart : undefined);
+  for (const nm of ['R1', 'L2', 'R2', 'L3']) { const q = trunk(S, 'half ' + nm, outline(HALVES[nm]), HALVES[nm].h, bark(HALVES[nm]), nm === 'R1' ? inHeart : undefined); if (nm === 'L3') q.edgeGrinding = false; } // the last one ends at the ramp
   // the first crack is only a groove: brown heartwood 1.3 m down, he hops out anywhere, and at its end it comes up by itself. Its outer side is a rest of bark
-  const wood = { bottom: FLOOR - .5, pal: ['#8a5a36', '#6a452a', '#1a120d'] };
+  const wood = { bottom: FLOOR - .5, pal: ['#8a5a36', '#6a452a', '#1a120d'], edgeGrinding: false }; // all its edges end in the trunk
   S.floor('Heartwood', [[9, -4], [24, -4], [24, 5], [18, 6.6], [9, 6.6]], { h: HEART, ...wood });
   S.floor('Heartwood rise', [[24, -4], [31.2, -4], [30.4, -2.2], [32, -1], [30.6, .4], [31.4, 3], [24, 5]], { h: f => HEART + (f - 24) * .15, ...wood, smoothCollision: undefined, flatShading: true });
-  trunk(S, 'bark rest', [[9.9, 6.1], [12.2, 6.4], [13.6, 6], [15.4, 6.5], [18, 6.2], [18, WIDE], [9.9, WIDE]], 19.7, rect(0, 1, 0, 1), () => true);
+  trunk(S, 'bark rest', [[9.9, 6.1], [12.2, 6.4], [13.6, 6], [15.4, 6.5], [18, 6.2], [18, WIDE], [9.9, WIDE]], 19.7, rect(0, 1, 0, 1), () => true).edgeGrinding = false;
   { // the chip in the last, wide crack
     const a = Math.atan2(2.4, 19.3), at = along(ZIG, CHIP.f), q = S.floor('Chip', CHIP.plan.map(([x, y]) => [CHIP.f + x * Math.cos(a) - y * Math.sin(a), at + x * Math.sin(a) + y * Math.cos(a)]), { h: CHIP.h, depth: .5, pal: [COL.crumble, '#8a5a33', '#5d3b22'], under: true });
     const { p, vertices, indices, colors, nm, grp } = q; for (const key of Object.keys(q)) delete q[key];
@@ -134,7 +134,7 @@ export default S => {
   }
   // up to the crest, and the porch the next ride leaves from
   const foot = [-8.08, -7.77, -6.97, -5.76, 6.1].map(r => S.at(HEAD, r)); // its foot is sunk into the round of the bark: no step
-  S.floor('Ramp', [...foot, S.at(112.4, 6.1), S.at(112.4, -7.2)], { h: (f, r) => { const q = foot.find(q => Math.hypot(q[0] - f, q[1] - r) < .02); return q ? L3.h - .03 - (r < 0 ? drop(r) : 0) : CREST; }, bottom: FLOOR - .5, pal: 'path', void: 6, smoothCollision: undefined, flatShading: true });
+  S.floor('Ramp', [...foot, S.at(112.4, 6.1), S.at(112.4, -7.2)], { h: (f, r) => { const q = foot.find(q => Math.hypot(q[0] - f, q[1] - r) < .02); return q ? L3.h - .03 - (r < 0 ? drop(r) : 0) : CREST; }, bottom: FLOOR - .5, pal: 'path', void: 6, smoothCollision: undefined, flatShading: true, edgeGrinding: false });
   S.floor('Crest', S.on([[112.4, -7.2], [117.2, -6], [126, -6], [126, 6], [112.4, 6]], 3.5), { h: CREST, bottom: FLOOR - .5, pal: 'path' });
   S.floor('Porch', S.on([[126, -6], [136, -6], [136, 6], [126, 6]], 3.5), { h: CREST, depth: 1, pal: 'deck' });
   S.pit('Gorge', [[8, 0], [FOOT - .3, -14], ...RIM[0].map(([f, r]) => [f, r * 1.07]), S.at(HEAD + .3, -14), S.at(HEAD + .3, 14), ...RIM[1].map(([f, r]) => [f, r * 1.07]).reverse(), [FOOT - .3, 14]], { rim: 20, depth: 20 - FLOOR });

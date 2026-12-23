@@ -18,6 +18,8 @@ const land = (S, nm, outline, h, pal, bottom = DEEP, faces) => {
   const tris = faces ?? THREE.ShapeUtils.triangulateShape(w.map(([x, z]) => new THREE.Vector2(x, z)), []); for (const t of tris) idx.push(...up(t)); for (const k of [0, 2]) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + (i + 1) % n; idx.push(a, a + n, b + n, a, b + n, b); }
   return S.add({ t: 'mesh', p: [cx, H, cz], vertices: v, indices: idx, colors: col, solidSides: true, grindTopTriangles: tris.length, flatShading: true, tex: 'solid', nm: S.nm(nm) });
 };
+/** Its edge runs into the next, higher block. A grind along it would go on through that block's wall and drop him inside, so Grind leaves it alone. */
+const still = c => { c.edgeGrinding = false; return c; };
 /** A root: a strip of ground through cross-sections [f, r, h, half width]. */
 const root = (S, nm, q) => { const n = q.length, side = k => q.map(([f, r, , half], i) => { const a = q[Math.max(0, i - 1)], b = q[Math.min(n - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [f - k * half * (b[1] - a[1]) / L, r + k * half * (b[0] - a[0]) / L]; });
   return land(S, nm, [...side(-1), ...side(1).reverse()], [...q, ...[...q].reverse()].map(p => p[2]), BARK, DEEP, q.slice(1).flatMap((_, i) => { const j = 2 * n - 1 - i; return [[i, i + 1, j - 1], [i, j - 1, j]]; })); };
@@ -41,11 +43,11 @@ export default S => {
   // The hollow: soft brown floor from bank to bank, four stumps, a root along the right wall that leads back up. Behind every stump a broad root runs down its back: it fills just the place where the stump would hide him from the camera, and leads up again.
   S.pit('Hollow', rect(11, 36, -9, 8), { rim: H1, depth: H1 - FLOOR, kind: 'mud' }); STUMPS.forEach((q, i) => land(S, i < 3 ? `Stump ${i + 1}` : 'Bonus stump', lobes(q), q[2], WOOD)); rings(S, STUMPS);
   root(S, 'Root ramp', [[31, 5.6, FLOOR - .1, 1], [27, 6.3, 9.3, 1], [21, 6.5, 9.9, 1], [16.5, 6, 10.5, 1], [13.6, 5.2, H1, 1.1]]);
-  root(S, 'Root 1', [[17.7, -1.5, 11.1, 2], [19.85, -1.5, 11.1, 1.95], [22, -1.6, 10.15, 1.65], [24.8, -1.7, FLOOR - .05, 1]]); root(S, 'Root 2', [[23.5, 1.7, 12.3, 2], [25.65, 1.7, 12.3, 1.95], [29, 1.8, 10.8, 1.85], [33.2, 2, FLOOR - .05, 1.6]]);
-  root(S, 'Root 3', [[29.4, -1.3, 13.5, 2.05], [31.6, -1.3, 13.5, 2], [34.5, -1.4, 12.2, 2]]); root(S, 'Root 4', [[23.4, -4.9, 13.9, 1.9], [25.4, -4.9, 13.9, 1.85], [29.5, -5, 12.05, 1.75], [33.8, -5.1, 10.1, 1.6]]);
+  still(root(S, 'Root 1', [[17.7, -1.5, 11.1, 2], [19.85, -1.5, 11.1, 1.95], [22, -1.6, 10.15, 1.65], [24.8, -1.7, FLOOR - .05, 1]])); still(root(S, 'Root 2', [[23.5, 1.7, 12.3, 2], [25.65, 1.7, 12.3, 1.95], [29, 1.8, 10.8, 1.85], [33.2, 2, FLOOR - .05, 1.6]]));
+  still(root(S, 'Root 3', [[29.4, -1.3, 13.5, 2.05], [31.6, -1.3, 13.5, 2], [34.5, -1.4, 12.2, 2]])); still(root(S, 'Root 4', [[23.4, -4.9, 13.9, 1.9], [25.4, -4.9, 13.9, 1.85], [29.5, -5, 12.05, 1.75], [33.8, -5.1, 10.1, 1.6]]));
   // Second terrace, then two broken steps: the first begins on the right, the second on the left.
-  for (const q of cut([S.strip(all, wide, 28, 44), S.on([[43.9, -6], [48, -6], [48, -.8], [44, .8], [43.9, .8]])], [hollow])) land(S, 'Second terrace', q.outline, H2, 'grass');
-  const step1 = [[44, 6], [44, .8], [48, -.8], [48, -6]], step2 = [[51, -6], [51, -.8], [55, .8], [55, 6]]; land(S, 'Broken step', S.on([...step1, ...step2], 2.5), MID, LEDGE, H2 - 1);
+  for (const q of cut([S.strip(all, wide, 28, 44), S.on([[43.9, -6], [48, -6], [48, -.8], [44, .8], [43.9, .8]])], [hollow])) still(land(S, 'Second terrace', q.outline, H2, 'grass'));
+  const step1 = [[44, 6], [44, .8], [48, -.8], [48, -6]], step2 = [[51, -6], [51, -.8], [55, .8], [55, 6]]; still(land(S, 'Broken step', S.on([...step1, ...step2], 2.5), MID, LEDGE, H2 - 1));
   land(S, 'Ridge', S.on([...step2, [67, 6], [67, -6]], 2.5), RIDGE, TURF, MID - 1); land(S, 'Porch', S.on(rect(67, 80, -6, 6)), RIDGE, 'deck'); planks(S, 67, 80, RIDGE); for (const k of [-1, 1]) rail(S, k, 67.3, 79.7, RIDGE);
   // Banks. On the ridge the left one lies flat: there stands the house, on the skyline from the first step on.
   const flat = s => ease((s - 47) / 6) * ease((76 - s) / 8), low = [.15, .25, .3, .4, .9], full = [.6, .9, 1.7, 2.2, 4.1];

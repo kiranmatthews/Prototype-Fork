@@ -31,11 +31,11 @@ export default S => {
   // Porch, then the ground falls away to the fork.
   S.floor('Porch', rect(0, 8, -6, 6), { h: H0, pal: 'deck' }); planks(S, .8, 8, H0); for (const k of [-1, 1]) rail(S, k, .3, 7.8, H0);
   S.road('Run-up', line(S, 8, 32, 2.4), { half: s => wide(s + 8) }); S.sheet('hold strip', rect(20, 20.7, -5.7, 5.7), f => high(f) + .03, '#fff1cc', { castShadow: false });
-  S.ground('Fork', S.strip(line(S, 32, 58), s => wide(s + 32)), [{ at: [[TIP, notch(TIP, -1)], [LIP, IN], [LIP, -14], [LIP + 3, -14], [LIP + 3, 14], [LIP, 14], [LIP, OUT], [TIP, notch(TIP, 1)]], kind: 'dark', depth: H1 - BED, nm: 'Notch' }], { h: H1, pal: 'path', depth: H1 - BED + .4 });
+  S.ground('Fork', S.strip(line(S, 32, 58), s => wide(s + 32)), [{ at: [[TIP, notch(TIP, -1)], [LIP, IN], [LIP, -14], [LIP + 3, -14], [LIP + 3, 14], [LIP, 14], [LIP, OUT], [TIP, notch(TIP, 1)]], kind: 'dark', depth: H1 - BED, nm: 'Notch' }], { h: H1, pal: 'path', depth: H1 - BED + .4, edgeGrinding: false }); // its edges run in under the ramps
   ramp(S, 'Main lip', 6, 1.5, () => -L, s => notch(s, -1) - .04); ramp(S, 'High lip', 7, 1.75, s => notch(s, 1) + .04, () => R);
   chasm(S);
   // Landing between the posts, the rock shelf on its right, the brake hill.
-  S.floor('Landing', S.strip(line(S, FAR, 104, 4), s => wide(s + FAR).map((w, i) => w + (i && s < 15 ? -.2 : .03))), { h: H2, depth: H2 - BED + .5, pal: 'path', void: true }); S.road('Brake hill', line(S, 104, 146, 3), { half: s => wide(s + 104) });
+  S.floor('Landing', S.strip(line(S, FAR, 104, 4), s => wide(s + FAR).map((w, i) => w + (i && s < 15 ? -.2 : .03))), { h: H2, depth: H2 - BED + .5, pal: 'path', void: true, edgeGrinding: false }); /* its right edge runs in under the rock shelf */ S.road('Brake hill', line(S, 104, 146, 3), { half: s => wide(s + 104) });
   S.floor('Rock shelf', [[FAR, 4.4], [FAR + .1, 4.4], [93.5, 4.4], [93.5, RR + .05], [FAR + .1, RR + .05], [FAR + .06, RR + .05], [FAR, 10.1]], { h: SHELF, bottom: BED - .4, pal: 'rock', void: (x, z) => along(S, x, z) < FAR + .08 }); goalposts(S, FAR, [LL, RR], H2);
   // Banks: they sink to nothing before the chasm.
   dress(S, line(S, -.25, 32, 4), { id: ' 1', half: s => wide(s - .25), guard: false, trees: { every: 15 } }); dress(S, line(S, 81.7, 146.25, 4), { id: ' 2', half: s => wide(s + 81.7), guard: false, trees: { every: 17 }, seed: 1 }); // a hand's breadth longer than needed at every joint: no crack shows

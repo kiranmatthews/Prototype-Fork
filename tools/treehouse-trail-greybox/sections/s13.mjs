@@ -84,7 +84,7 @@ export default S => {
   S.sheet('hold strip', rect(18, 18.7, -4.7, 4.7), f => chute(f) + .04, '#fff1cc', { castShadow: false });
   trestle(S);
   // Flat run and the big ramp: the whole tongue is ramp
-  S.floor('Flat', [38, 40, 42.5, 45, 52].map(s => [s, -side(s)]).concat([52, 45, 42.5, 40, 38].map(s => [s, side(s)])), { h: FLAT, depth: 13, pal: 'path', void: true });
+  S.floor('Flat', [38, 40, 42.5, 45, 52].map(s => [s, -side(s)]).concat([52, 45, 42.5, 40, 38].map(s => [s, side(s)])), { h: FLAT, depth: 13, pal: 'path', void: true, edgeGrinding: false }); // its edges run in under the ramp
   S.kicker('Lip', 45, 0, { len: 7, rise: 2, w: 8, base: FLAT });
   tear(S, 'Chasm', 52, brink(6.5), { half0: 4, half1: BANK.half, h0: FLAT, h1: LAND, rows0: [-6, 7, 13, 19, 25, 31, 36, 40, 45], rows1: [80.6, 81.5], near: { half: side, h: hill } });
   skin(S, 'ground under the chute', [-6, 7, 13, 19, 25, 31, 38.2].map(f => [[f, -side(f) - .6, hill(f) - .4], [f, side(f) + .6, hill(f) - .4]]), [BANKS[4]]);
