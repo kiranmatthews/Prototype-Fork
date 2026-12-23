@@ -100,6 +100,24 @@ export function spline(knots: readonly Knot[], options: { closed?: boolean; step
   return resample(curve(fine, closed), step);
 }
 
+/** The same smooth line with its points where it bends: no more than `turn` degrees or `most` metres between two of them.
+ * A long lip needs about half as many as at even steps, and none of its curves is coarser. */
+export function flow(knots: readonly Knot[], options: { closed?: boolean; most?: number; turn?: number; y?: number } = {}): Curve {
+  const { closed = false, most = 2.2, turn = 7.5, y = 0 } = options, p = spline(knots, { closed, step: .22, y }).points, n = p.length, out: Point[] = [p[0]];
+  let bend = 0, run = 0;
+  for (let i = 1; i < n; i++) {
+    const a = p[i - 1], b = p[i], c = p[(i + 1) % n];
+    run += flat(a, b);
+    if (i < n - 1 || closed) {
+      const by = Math.atan2(c[2] - b[2], c[0] - b[0]) - Math.atan2(b[2] - a[2], b[0] - a[0]);
+      bend += Math.abs(Math.atan2(Math.sin(by), Math.cos(by)));
+    }
+    if (bend * 180 / Math.PI >= turn || run >= most || i === n - 1 && !closed) { out.push(b); bend = 0; run = 0; }
+  }
+  if (closed && out.length > 3 && flat(out[0], out[out.length - 1]) < .4) out.pop();
+  return { points: out, closed };
+}
+
 /** A corner of a path: [x, z, corner radius, height]. */
 export type Corner = readonly [number, number] | readonly [number, number, number] | readonly [number, number, number, number];
 
@@ -215,6 +233,29 @@ export function join(...parts: Curve[]): Curve {
 /** Open curves that together go all the way round, as one closed curve. */
 export function ring(...parts: Curve[]): Curve {
   return curve(join(...parts).points, true);
+}
+
+/** The corner of a line that lies nearest to a place, as that very corner: what is laid out from it meets the line without a gap. */
+export const corner = (c: Curve, q: readonly [number, number]): Point => c.points[nearest(c, q[0], q[1])];
+
+/** A closed outline from lines and single corners laid end to end, each line turned to go on from where the last one ended. */
+export function plot(...parts: readonly (Curve | Point)[]): Curve {
+  const out: Point[] = [], isPoint = (part: Curve | Point): part is Point => Array.isArray(part);
+  parts.forEach((part, k) => {
+    if (isPoint(part)) { out.push(part); return; }
+    const p = part.points, first = p[0], last = p[p.length - 1]; let forward: boolean;
+    if (out.length) forward = flat(out[out.length - 1], first) <= flat(out[out.length - 1], last);
+    else {
+      // (the first line has nothing before it: it ends at whichever of its ends lies nearer to what comes next)
+      const next = parts[(k + 1) % parts.length], q = isPoint(next) ? [next] : [next.points[0], next.points[next.points.length - 1]];
+      forward = Math.min(...q.map(v => flat(v, last))) <= Math.min(...q.map(v => flat(v, first)));
+    }
+    out.push(...(forward ? p : [...p].reverse()));
+  });
+  // (two corners less than two centimetres apart are the same corner)
+  const clean = out.filter((p, i) => !i || flat(out[i - 1], p) > .02);
+  while (clean.length > 1 && flat(clean[0], clean[clean.length - 1]) <= .02) clean.pop();
+  return { points: clean, closed: true };
 }
 
 /** Twice the signed area on the plan: above zero runs clockwise seen from above (Z points down the page). */

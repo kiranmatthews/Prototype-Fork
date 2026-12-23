@@ -1,0 +1,98 @@
+import { along, distances, lift, nearest, offset, ramp, raise, turning, type Along, type Curve, type Point, type Side } from './curves';
+import type { FillOptions } from './fill';
+import type { CopingOptions, PutOptions, Zone } from './plan';
+import { ground, surface, wall, type Surface, type Wall, type WallOptions } from './surfaces';
+
+// PARK KIT: LONG SHORES. One wall under one lip that goes on for hundreds of metres, whose height, steepness and paint change on
+// its way, with mouths laid back into it where one rides in and out; and ground that changes its paint along drawn lines.
+
+/** Some of a surface's triangles as a surface of their own. */
+function some(s: Surface, triangles: readonly number[]): Surface {
+  const out = surface(), ids = new Map<number, number>();
+  for (const i of triangles) {
+    let id = ids.get(i);
+    if (id === undefined) {
+      ids.set(i, id = ids.size);
+      out.positions.push(...s.positions.slice(i * 3, i * 3 + 3)); out.normals.push(...s.normals.slice(i * 3, i * 3 + 3)); out.uvs.push(...s.uvs.slice(i * 2, i * 2 + 2));
+    }
+    out.indices.push(id);
+  }
+  return out;
+}
+const sorted = <K>(lists: Map<K, number[]>, key: K, ...ids: number[]): void => { const list = lists.get(key); if (list) list.push(...ids); else lists.set(key, ids); };
+
+/** Where a shore lies back into a bank: the middle of it, how wide it is, and over how many metres it stands up again. */
+export interface ShoreMouth { at: readonly [number, number]; width: number; ease?: number; steepest?: number; foot?: number; crown?: number }
+export interface ShoreOptions extends Omit<WallOptions, 'bands' | 'name'> {
+  /** What it is painted at each corner of its lip: the band under the coping, and the wall. */
+  paint: (at: Point, i: number) => readonly [band: string, wall: string];
+  /** How deep the band is. */
+  band?: number;
+  /** The plain upright strip between two paints that meet. */
+  divide?: string | null;
+  mouths?: readonly ShoreMouth[];
+  /** Stretches of the lip without a coping, though the wall stands there (a bridge or a flight lands on it): the middle and the width. */
+  gaps?: readonly { at: readonly [number, number]; width: number }[];
+  /** A wall lower than this has no coping. */
+  least?: number;
+  coping?: CopingOptions | false;
+}
+/** ONE wall under one lip (one body to the board), with its mouths, its paints, and its copings wherever it stands up. */
+export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foot: Curve; made: Wall; copings: Curve[] } {
+  const { paint, band = .6, divide = 'trim', mouths = [], gaps = [], least = 1.3, coping = {}, ...rest } = o, at = distances(lip), total = at[at.length - 1], n = lip.points.length;
+  const near = (q: readonly [number, number]): number => at[nearest(lip, q[0], q[1])], away = (i: number, s: number): number => { const d = Math.abs(at[i] - s); return lip.closed ? Math.min(d, total - d) : d; };
+  const open = mouths.map(m => ({ ease: 7, steepest: 33, foot: 6, crown: 3.4, ...m, s: near(m.at) }));
+  const mixed = (own: Along, key: 'steepest' | 'foot' | 'crown'): Along => (t, p, i) => open.reduce((v, m) => v + (m[key] - v) * ramp(away(i, m.s), m.width / 2 + m.ease, m.width / 2), along(own, t, p, i));
+  const steepest = mixed(rest.steepest ?? 90, 'steepest'), foot = mixed(rest.foot, 'foot'), round = mixed(rest.crown ?? 0, 'crown');
+  // (a round-over is there or it is not: one of a few centimetres is of no use to the board, and would cost the whole wall its rows)
+  const crown: Along = (t, p, i) => { const r = along(round, t, p, i); return r < 1 ? 0 : r; };
+  const made = wall(lip, { ...rest, steepest, foot, crown, name, bands: [band] }), columns = n + (lip.closed ? 1 : 0);
+  const paints = lip.points.map((p, i) => paint(p, i));
+  made.surfaces.forEach((s, part) => { // (the band first, then the wall under it)
+    const rows = s.positions.length / 3 / columns, parts = new Map<string, number[]>();
+    for (let k = 0; k < s.indices.length; k += 3) {
+      const i = Math.floor(Math.min(s.indices[k], s.indices[k + 1], s.indices[k + 2]) / rows) % n, own = paints[i][part], next = paints[(i + 1) % n][part];
+      sorted(parts, divide && own !== next && (lip.closed || i < n - 2) ? divide : own, s.indices[k], s.indices[k + 1], s.indices[k + 2]);
+    }
+    for (const [key, list] of parts) z.put(name, key, some(s, list), { vert: true });
+  });
+  const copings: Curve[] = [];
+  if (coping) {
+    const gone = gaps.map(g => ({ s: near(g.at), width: g.width })), bare = lip.points.map((p, i) => {
+      const t = at[i] / total, lean = along(steepest, t, p, i), h = p[1] - along(rest.to, t, p, i), r = along(foot, t, p, i), real = Math.min(lean, h < r ? Math.acos(1 - h / r) * 180 / Math.PI : 90);
+      return h < least || real < 62 || along(crown, t, p, i) > .12 || gone.some(g => away(i, g.s) < g.width / 2);
+    });
+    const side: Side = o.down === 'in' ? turning(lip) > 0 ? 'right' : 'left' : o.down === 'out' ? turning(lip) > 0 ? 'left' : 'right' : o.down;
+    if (!bare.includes(true)) { copings.push(lip); z.coping(lip, o.down, coping); }
+    else {
+      const first = lip.closed ? bare.indexOf(true) : 0; let run: Point[] = [];
+      const end = (): void => { if (run.length > 3) copings.push({ points: run, closed: false }); run = []; };
+      for (let k = 0; k < columns; k++) { const i = (first + k) % n; if (bare[i]) end(); else run.push(lip.points[i]); }
+      end();
+      for (const c of copings) z.coping(c, side, coping);
+    }
+  }
+  return { foot: made.foot, made, copings };
+}
+
+/** Ground whose paint changes from place to place: along the `lines` drawn over it (they begin and end on corners of its edges),
+ * or, without one, along the nearest edges of its triangles. */
+export function painted(z: Zone, name: string, outer: Curve, holes: readonly Curve[], o: FillOptions & PutOptions, paint: (x: number, z: number) => string): void {
+  const s = ground(outer, holes, o), parts = new Map<string, number[]>();
+  for (let k = 0; k < s.indices.length; k += 3) {
+    const t = [s.indices[k], s.indices[k + 1], s.indices[k + 2]], mid = (axis: number): number => t.reduce((v, i) => v + s.positions[i * 3 + axis], 0) / 3;
+    sorted(parts, paint(mid(0), mid(2)), ...t);
+  }
+  for (const [key, list] of parts) z.put(name, key, some(s, list), o);
+}
+
+/** A ribbon of ground between a line and the same line moved sideways, corner for corner. Gives its other edge. */
+export function shelf(z: Zone, name: string, paint: string, line: Curve, width: Along, side: Side, o: PutOptions & { y?: Along; spacing?: number } = {}): Curve {
+  const { y, spacing = 6, ...rest } = o, out = offset(line, width, side), edge = y === undefined ? out : lift(out, y);
+  z.ground(name, paint, { closed: true, points: [...line.points, ...[...edge.points].reverse()] }, [], { spacing, ...rest });
+  return edge;
+}
+/** A thin line painted on the ground: seen, never felt. */
+export function stripe(z: Zone, name: string, paint: string, line: Curve, width: number, over = .035): void {
+  z.loft(name, paint, raise(line, over), [[width / 2, 0], [-width / 2, 0]], { closed: false, solid: false, shadow: false });
+}
