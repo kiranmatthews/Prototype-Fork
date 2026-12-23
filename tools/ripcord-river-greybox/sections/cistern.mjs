@@ -3,12 +3,12 @@ import { Body, PAL, loc, lbox, column, pipe, boxLine, cascade, wings, crates } f
 import { shade, hash, range, smooth } from '../kit.mjs';
 import { HALL_END, gatehouse } from './keystone.mjs';
 
-const A = HALL_END, P = A + 12, PE = P + 72, DIP = PE + 15, B = PE + 40, W = 17, TOP = 21;
+const A = HALL_END, P = A + 12, PE = P + 86, DIP = PE + 15, B = PE + 40, W = 17, TOP = 21;
 const trough = s => -1.15 * smooth((s - DIP + 6.5) / 4.5) * smooth((DIP + 6.5 - s) / 4.5);
 export const CISTERN_END = B;
 export const cistern = {
   key: 'cistern', name: 'The cistern',
-  layout({ plan, relief }) { plan.go(B - plan.length); relief.to(P, -.3); relief.to(PE, -2.6); relief.to(B, -.5, trough); },
+  layout({ plan, relief }) { plan.go(B - plan.length); relief.to(P, -.3); relief.to(PE, -3.1); relief.to(B, -.5, trough); },
   build(ctx) {
     const { c, shots, shelters, guide } = ctx, col = PAL.tealPale, stone = shade(PAL.tealDark, -.04);
     c.ground('Cistern floor', A, P, { w: W * 2, color: col, depth: 9, cols: 4 }); c.ground('Cistern floor', PE, B, { w: W * 2, color: col, depth: 9, cols: 4, ds: 1.2 });

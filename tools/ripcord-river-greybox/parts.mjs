@@ -103,7 +103,8 @@ export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick
 /** A pipe laid along the course: two transitions with a flat between, its floor flush with the road. */
 export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = PAL.tealPale, ds = 3, extra = {} } = {}) {
   const S = range(a, b, ds), o = c.p(a, 0); const pts = S.map(s => { const p = c.p(s, 0); return [n2(p[0] - o[0]), n2(p[2] - o[2]), 0, n2(p[1] - o[1])]; });
-  return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, tex: 'solid', color, ...extra, nm: name });
+  // The hang keeps to its own wall: without the lock, a stick still held to the wall after the landing carries him off over the side.
+  return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, hangLock: true, tex: 'solid', color, ...extra, nm: name });
 }
 
 /** Chase lenses. The camera flies ahead of the rider and looks back: a long lens keeps the stone big behind him and still shows a second of road.
@@ -202,7 +203,7 @@ export const CARVE = [[0, .05, 0], [2.7, .34, 0], [4.8, .88, 0], [6.8, 1.67, 0],
 export const HANG = [[32.2, 4.75], [35.2, 6.45], [38.2, 7.6], [41.2, 8.21], [44.2, 8.26], [47.2, 7.76], [50.2, 6.7], [53.2, 5.1]];
 /** The box line of a pipe: a stripe that bends up the wall under boxes which only a hang reaches, fruit along it, and what waits on the coping after it.
  * `pop` hangs them higher, where only a hang popped at the lip goes; yellow bars under the lip say when to let go of Jump. */
-export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, deckRow = [], pop = false, half = 5, rise = 4.5 } = {}) {
+export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, pop = false, half = 5, rise = 4.5 } = {}) {
   const c = ctx.c, floor = s => c.y(s, 0), at = ([ds, u, h], k = 0) => { const [x, z] = c.plan.world(s0 + ds, side * u); return [x, floor(s0 + ds) + h + k, z]; };
   // Ribbon laid on floor and wall: each cross-section is square to the ride and lies in the surface.
   const b = new Body(name, { color }), pts = CARVE, normal = u => { const e = clamp((u - half) / rise, 0, .999), a = Math.asin(e); return u <= half ? [0, 1] : [-Math.sin(a), Math.cos(a)]; };
@@ -214,13 +215,12 @@ export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds
   // arrow head at the coping, right under the boxes
   { const y = 4.05, tip = 4.5; b.quad(at([26.6, 9.42, 3.3]), at([26.6, 9.42, 4.5]), at([30.6, 9.42, tip]), at([29.4, 9.42, y - .5]), color); }
   c.put(b.emit({ doubleSided: true, castShadow: false }));
-  if (pop) { const h = new Body(`${name}: pop here`, { color: PAL.safe }), wall = ds => pts.reduce((m, p) => Math.abs(p[0] - ds) < Math.abs(m[0] - ds) ? p : m); for (const ds of [21.4, 23.6, 25.8]) { const [, u, y] = wall(ds), n = normal(u), L = 1.15; h.quad(at([ds - .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), at([ds - .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), PAL.safe); } c.put(h.emit({ doubleSided: true, castShadow: false }));
-    c.fruit([[29.6, 8], [31.4, 9.8], [33.4, 11], [47.4, 12], [50, 10.6]].map(([ds, y]) => at([ds, half + rise + .1, y]).map(n2))); }
+  if (pop) { const h = new Body(`${name}: pop here`, { color: PAL.safe }), wall = ds => pts.reduce((m, p) => Math.abs(p[0] - ds) < Math.abs(m[0] - ds) ? p : m); for (const ds of [24, 26, 28]) { const [, u, y] = wall(ds), n = normal(u), L = 1.15; h.quad(at([ds - .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), at([ds - .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), PAL.safe); } c.put(h.emit({ doubleSided: true, castShadow: false }));
+    c.fruit([[29.6, 8], [31.4, 9.8], [33.4, 11], ...boxes.some(k => k[0] > 46) ? [[53, 7.8], [54.6, 6]] : [[47.4, 12], [50, 10.6]]].map(([ds, y]) => at([ds, half + rise + .1, y]).map(n2))); }
   c.decal(`${name}: turn here`, [[[s0 - 9, -1.5], [s0 - 1.6, -1.5], [s0 - 1.6, 1.5], [s0 - 9, 1.5]].map(([s, u]) => [s, u * .55])], color);
   c.fruit(pts.filter((_, i) => i > 1 && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
   boxes.forEach((k, i) => { const [ds, up] = Array.isArray(k) ? k : [k, lift], p = at([ds, half + rise + .05, up]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
-  for (const [ds, kd] of deckRow) { const p = at([ds, half + rise + 1.35, rise]); c.put({ t: 'crate', p: p.map(n2), kind: kd ?? 'wood', nm: `${name}: coping box` }); }
-  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26, stay: deckRow.length ? 88 : 60 }];
+  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26, stay: 60 }];
 }
 
 /** The red cord: strung across the way between two iron rings, and whipped aside by whoever runs through it. */

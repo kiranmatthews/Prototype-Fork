@@ -223,8 +223,8 @@ export class CameraInputFrame {
 }
 
 /** A course whose shot swings from ahead of the runner to behind them turns the stick's frame about in one step.
- * A stick held across such a turn (more than a right angle) keeps its meaning until it is let go or pushed
- * another way. Ordinary bends stay with the course. */
+ * So does the step into or out of a stretch seen from the side. A stick held across such a turn (a quarter turn
+ * or more) keeps its meaning until it is let go or pushed another way. Ordinary bends stay with the course. */
 export class TurnedInputFrame {
   private last:{x:number;z:number}|null=null;
   private held:{x:number;z:number}|null=null;
@@ -236,7 +236,7 @@ export class TurnedInputFrame {
     const length=Math.hypot(mx,my),active=length>.1;
     const same=active&&(mx*this.stickX+my*this.stickY)/length>=.7;
     if(this.held){if(!same)this.held=null;}
-    else if(same&&this.last&&this.last.x*frame.x+this.last.z*frame.z<-.1)this.held=this.last;
+    else if(same&&this.last&&this.last.x*frame.x+this.last.z*frame.z<.35)this.held=this.last;
     if(!this.held){this.stickX=active?mx/length:0;this.stickY=active?my/length:0;}
     this.last={x:frame.x,z:frame.z};
     return this.held??frame;

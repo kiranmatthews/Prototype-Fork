@@ -3,24 +3,26 @@ import { Body, PAL, loc, lbox, cliff, column, rubble, falling, crates, water, ga
 import { shade, hash, range, lerp, smooth, n2, clamp, rad } from '../kit.mjs';
 import { CISTERN_END } from './cistern.mjs';
 
-const A = CISTERN_END, P1 = A + 28, P1e = P1 + 86, W = P1e, DROP = W + 88, P2 = DROP + 14, P2e = P2 + 80, TURN = P2e + 6, OUT = TURN + 126, END = OUT + 22;
+const A = CISTERN_END, P1 = A + 28, P1e = P1 + 104, W = P1e, DROP = W + 88, P2 = DROP + 14, P2e = P2 + 102, TURN = P2e + 6, OUT = TURN + 126, END = OUT + 22;
 export const GATE_B = END;
 const swell = (s, a, b, k = 7) => smooth((s - a) / k) * smooth((b - s) / k);
 export const spillway = {
   key: 'spillway', name: 'The spillway',
   layout({ plan, relief }) {
     plan.go(P1e - plan.length); plan.go(DROP + 8 - plan.length, -12); plan.go(P2e + 4 - plan.length); plan.go(OUT - plan.length, 102); plan.go(END - plan.length);
-    relief.to(P1, -1.2); relief.to(P1e, -4.3); 
+    relief.to(P1, -1.2); relief.to(P1e, -5.2);
     relief.to(DROP - 9, -2.8, (s, u) => .42 * Math.sin((s - W) / 12.5 * 2 * Math.PI) * swell(s, W + 4, DROP - 11)); relief.to(DROP, 1.05); relief.drop(4.6);
-    relief.to(P2, -.4); relief.to(P2e, -4); relief.to(TURN + 10, -.8);
+    relief.to(P2, -.4); relief.to(P2e, -5.1); relief.to(TURN + 10, -.8);
     relief.to(OUT, -8, (s, u) => -.17 * u * swell(s, TURN + 6, OUT, 22) + .3 * Math.sin(s / 14 * 2 * Math.PI) * swell(s, TURN + 14, OUT - 8)); relief.to(END, -.6);
   },
   build(ctx) {
     const { c, shots, paces, releases, guide, act } = ctx, col = PAL.tealPale;
     c.ground('Apron', A, P1, { edge: s => { const g = lerp(7, 9.6, smooth((s - A) / 10)); return [-g, g]; }, color: col, depth: 12, cols: 3 });
-    pipe(c, 'Pipe 1', P1, P1e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 1 box line', P1 + 6, 1, { deckRow: [[60, 'wood'], [62.4, 'wood'], [64.8, 'wood']] });
+    pipe(c, 'Pipe 1', P1, P1e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 1 box line', P1 + 6, 1, { boxes: [[35.4, 7.5], 38.4, 41.4, 44.4, [47.3, 7.2], [50, 5.9]] }); // the boxes draw the arc of a hang
     guide([[A + 8, 0], [P1 + 6, 0]], { from: A + 12 }); guide([[P1 + 7, 0], [P1e, 0]], { fruit: false });
-    // Baffle field: rows of teeth, one open door in each.
+    // Baffle field: rows of teeth, one open door in each. Training walls hold in a rider who comes off the end of the pipe's wall sideways.
+    const training = (a, b, u) => { for (const e of [-1, 1]) c.wall('Training wall', a, b, { u: s => e * u(s), side: e, thick: 1.5, h: s => lerp(.7, 2.3, smooth(Math.min(s - a, b - s) / 9)), color: shade(col, -.16), ds: 4 }); };
+    training(W - 1.5, DROP - 10, () => 12); training(P2e - 1.5, TURN + 30, s => lerp(9.5, 11, smooth((s - P2e) / 16)));
     c.ground('Baffle field', W, DROP - 9, { w: 24, color: shade(col, -.06), depth: 13, cols: 5, ds: 1.6 }); c.ground('Baffle kicker', DROP - 9, DROP, { w: 24, color: PAL.line, sideColor: shade(col, -.3), depth: 13 }); lip(c, 'Baffle brink', DROP, -12, 12, PAL.white);
     const row = (s, open, w = 6.4) => { for (let u = -10.4; u <= 10.5; u += 4.16) if (Math.abs(u - open) > w / 2) rubble(c, 'Baffle block', s, u, [2.5, 2.1, 2.1], { color: PAL.teal, split: [2, 2, 1] }); chevrons(c, 'Baffle door', [s - 9, s - 5.5], open, { size: 1.3 }); };
     row(W + 38, -4.2); row(W + 62, 4.2);
@@ -28,7 +30,7 @@ export const spillway = {
     crates(c, W + 49, -9.6, [[0, 0], [1, 0], [0, 0, 1]]); crates(c, W + 24, 9.4, [[0, 0], [1, 0], [2, 0]]);
     c.fruit([1, 5, 9, 13].map((d, i) => c.p(DROP + d, 0, 0, c.y(DROP - .5) + [1.6, 2, 1.2, -1][i])));
     // Pipe 2, the other wall; the crystal hangs past the boxes.
-    c.ground('Landing', DROP, P2, { w: 20, color: col, depth: 12 }); pipe(c, 'Pipe 2', P2, P2e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 2 box line', P2 + 5, -1, { boxes: [[38.4, 11.6], [41.4, 11.6], [44.4, 11.6]], kinds: ['wood', 'life', 'wood'], pop: true, deckRow: [[64, 'wood'], [66.4, 'multihit']] }); guide([[P2 + 6, 0], [P2e, 0]], { fruit: false });
+    c.ground('Landing', DROP, P2, { w: 20, color: col, depth: 12 }); pipe(c, 'Pipe 2', P2, P2e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 2 box line', P2 + 5, -1, { boxes: [[38.4, 11.5], [41.4, 11.7], [44.4, 11.4], [47.5, 10.2], [50.3, 8.6]], kinds: ['wood', 'life', 'wood', 'wood', 'wood'], pop: true }); guide([[P2 + 6, 0], [P2e, 0]], { fruit: false });
     // Banked bend round to the east.
     c.ground('Banked bend', P2e, OUT, { edge: s => { const g = lerp(9.5, 11, smooth((s - P2e) / 16)); return [-g, g]; }, color: shade(col, -.04), depth: 14, cols: 5, ds: 2 }); c.ground('Mill apron', OUT, END, { w: 21, color: shade(col, .06), depth: 12 });
     // Pipe rings drop onto the bend, and the road runs through them.
