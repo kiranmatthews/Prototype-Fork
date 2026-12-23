@@ -623,7 +623,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // spoil it. Back over the ladder; and at either end of the balcony he falls into the pipe, whose ladder brings him up again.
   const quay = X - 6.6, walk = legs(6, 2), post = quay - 1.84 - walk.range;
   deck(post - walk.range - 1.84, quay, Y, 'Balls: the balcony', MINT, .6, 'planks|coral|free');
-  foe('carrier', post, Y, 'Balls: the robot with the arrow', { carry: 'metalbounce', ...walk, phase: 5.13, wake: 11.5 });
+  foe('carrier', post, Y, 'Balls: the robot with the arrow', { carry: 'metalbounce', ...walk, phase: 4.67, wake: 11.5 });
   for (const k of [0, 1, 2]) crate(quay - 3.4 - k * 2, Y + 9.35, 'wood', 'Balls: the boxes over the balcony');
   // (it hangs by four ropes from a frame that stands behind the pipe)
   for (const x of [quay - .5, quay - 8.8]) {

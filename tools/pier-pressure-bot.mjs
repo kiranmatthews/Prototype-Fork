@@ -304,10 +304,10 @@ export function phrases(b, course) {
       yield* b.until(() => bot.dir > 0 && bot.state === 'patrol' && bot.group.position.x > bot.x1 - 1.6, {}, 900, 'the robot'); yield* b.leap(3, { x: -1 });
       while (box()) {
         for (;;) {
-          yield* b.calmly(b.until(() => p.grounded || p.vVel > 14.5, () => ({ x: to(arrow()), jump: p.vVel < 0 }), 200, 'the arrow under him'));
+          yield* b.calmly(b.until(() => p.grounded || p.vVel > 14.5, () => ({ x: to(arrow()), jump: !p.grounded && p.vVel < 0 }), 200, 'the arrow under him'));
           if (!p.grounded) break;
           // (it came down beside it: a step back, and up onto it)
-          yield* b.calmly(b.until(() => Math.abs(arrow() - p.pos.x) > 1.4, () => ({ x: Math.sign(p.pos.x - arrow()) || 1 }), 60, 'room for a jump')); yield* b.calmly(b.hold({ jump: true }, 12));
+          yield* b.calmly(b.until(() => Math.abs(arrow() - p.pos.x) > 1.4, () => ({ x: Math.sign(p.pos.x - arrow()) || 1 }), 60, 'room for a jump')); yield {}; yield* b.calmly(b.hold({ jump: true }, 12));
         }
         b.mark('arrow'); const x = box().mesh.position.x;
         yield* b.spinning(b.until(() => p.vVel < 0, () => ({ x: to(x), jump: true }), 100, 'the top'), () => p.vVel < 4.5);
