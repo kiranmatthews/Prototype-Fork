@@ -546,7 +546,10 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // end of a bare wedge draws down whoever ends a step on it. (The towers take a sixth of his speed, so the kicker is as much higher.)
   const kick = 1.8, tower: Box[] = ['wood', 'wood', 'wood'];
   stack(lip - 10.8, Y, tower, 'Into the net: the tower on the deck');
-  ramp(lip - 6.43, lip, Y, kick, 'Into the net: the kicker'); deck(lip - .05, lip + 1.65, Y + kick, 'Into the net: the nose of the kicker', CORAL, .3, 'coral|cream');
+  // (a hand narrower than the deck it lies on, so that the one's side does not flicker through the other's)
+  add({ t: 'ramp', p: [r(lip - 6.43 / 2), Y, LINE], len: 6.43, rise: kick, w: DEPTH - .3, yaw: -90, tex: 'pavement', color: CORAL, paint: 'chevrons|ply', grp: GR.deck, nm: 'Into the net: the kicker' });
+  deck(lip - .05, lip + 1.65, Y + kick, 'Into the net: the nose of the kicker', CORAL, .3, 'coral|cream|free');
+  for (const z of [-2.4, 2.4]) for (const [x, tall] of [[lip - 2.6, .8], [lip + .2, kick - .3], [lip + 1.3, kick - .3]]) beam('timber', x, Y + tall / 2, LINE + z, .3, tall, .3);
   stack(lip + .85, Y + kick, tower, 'Into the net: the tower on the nose');
   const net0 = lip + 5 + wide / 2;
   ropeLadder(net0, Y + 9.6, 6.3, .1, 5, 0, 'Into the net: the cargo net', wide);
@@ -556,7 +559,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // three ladders' time (six beats and a half) to be somewhere else.
   row(edge + 3.4 - 2.5 * BOX, Y, ['wood', 'wood', 'tnt', 'wood', 'wood'], 'Into the net: the nest under the first ladder');
   phrase('cargo', 'Into the net', X + 12, Y, { pad: r(pad), ring: r(ring), radius: LOOP.radius, lip: r(lip), net: r(net0), edge: r(edge), last: r(edge + 3.4 + 2 * SKIP) });
-  rest(X + 6, Y, 'shade'); rest(X + 16, Y, 'green'); rest(ring + 9, Y, 'stand'); rest(ring + 15, Y, 'green');
+  rest(X + 6, Y, 'shade'); rest(X + 16, Y, 'green'); rest(ring + 9, Y, 'stand'); // (and nothing green between the loop and the net: it would hide the towers)
   X = r(edge + 3.4 + 2 * SKIP + 2.6); Y = r(Y + 11);
 }
 // 16 · ROPE, NET, ROPE. Slow: climb while it swings, let go at the end of the swing. Each comes to meet the last.
@@ -621,7 +624,13 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   const quay = X - 6.6, walk = legs(6, 2), post = quay - 1.84 - walk.range;
   deck(post - walk.range - 1.84, quay, Y, 'Balls: the balcony', MINT, .6, 'planks|coral|free');
   foe('carrier', post, Y, 'Balls: the robot with the arrow', { carry: 'metalbounce', ...walk, phase: 5.13, wake: 11.5 });
-  for (const k of [0, 1, 2]) crate(quay - 3.4 - k * 2, Y + 8.7, 'wood', 'Balls: the boxes over the balcony');
+  for (const k of [0, 1, 2]) crate(quay - 3.4 - k * 2, Y + 9.35, 'wood', 'Balls: the boxes over the balcony');
+  // (it hangs by four ropes from a frame that stands behind the pipe)
+  for (const x of [quay - .5, quay - 8.8]) {
+    column('timber', x, Y - 13, LINE - 3.6, .36, 25.2, .3, 10); beam('post', x, Y + 12, LINE - .6, .34, .34, 6.4);
+    for (const z of [-2.7, 2.7]) beam('cream', x, Y + 5.95, LINE + z, .1, 11.9, .1);
+  }
+  beam('post', quay - 4.65, Y + 12, LINE - 3.6, 10, .4, .4);
   phrase('balls', 'Ride the balls', X + 4, Y, { edge: r(edge), n: 3, back: X, quay: r(quay), y: Y });
   rest(X + 7.4, Y, 'green');
   X = r(first + 2 * dx + 3.4); Y = r(Y + 7);

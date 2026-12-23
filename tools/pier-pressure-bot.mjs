@@ -299,6 +299,7 @@ export function phrases(b, course) {
     *'balls*'() {
       const t = m.balls, bot = level.enemies.find(e => e.kind === 'carrier' && Math.abs(e.group.position.x - t.quay + 5) < 6), arrow = () => bot.cargo.mesh.position.x, to = x => Math.max(-1, Math.min(1, (x - p.pos.x) * 4));
       const box = () => level.crates.filter(c => c.alive && !c.cargo && Math.abs(c.mesh.position.x - t.quay + 5) < 4 && c.mesh.position.y > t.y + 5).sort((q, w) => w.mesh.position.x - q.mesh.position.x)[0];
+      if (p.freeSkate) yield* b.until(() => !p.freeSkate, { grab: true }, 200, 'his feet'); // (on the board he could not steer in the air)
       yield* b.until(() => p.pos.x < t.back + .7, { x: -1 }, 200, 'the edge'); yield* b.leap(6, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90); yield* b.until(() => p.pos.y > t.y + 1.5, on, 200, 'over the floor');
       yield* b.until(() => bot.dir > 0 && bot.state === 'patrol' && bot.group.position.x > bot.x1 - 1.6, {}, 900, 'the robot'); yield* b.leap(3, { x: -1 });
       while (box()) {
@@ -309,7 +310,7 @@ export function phrases(b, course) {
           yield* b.calmly(b.until(() => Math.abs(arrow() - p.pos.x) > 1.4, () => ({ x: Math.sign(p.pos.x - arrow()) || 1 }), 60, 'room for a jump')); yield* b.calmly(b.hold({ jump: true }, 12));
         }
         b.mark('arrow'); const x = box().mesh.position.x;
-        yield* b.spinning(b.until(() => p.vVel < 0, () => ({ x: to(x), jump: true }), 100, 'the top'), () => p.vVel < 7);
+        yield* b.spinning(b.until(() => p.vVel < 0, () => ({ x: to(x), jump: true }), 100, 'the top'), () => p.vVel < 4.5);
       }
       // (down in front of it, and over the two of them to the edge)
       yield* b.calmly(b.until(() => p.grounded, () => ({ x: to(arrow() - 2) }), 200, 'the floor')); yield* b.calmly(b.until(() => arrow() - p.pos.x < 1.9, {}, 200, 'the robot'));
