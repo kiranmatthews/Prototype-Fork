@@ -40,7 +40,7 @@ const say = (title, list, text) => { write(`\n${title}: ${list.length ? list.len
 const pos = [], tris = [], parts = data.components.filter(c => c.t === 'mesh' && c.vertices), others = {};
 for (const c of data.components) others[c.t] = (others[c.t] ?? 0) + 1;
 const add = (c, corners, faces, body, seen, solid) => { const first = pos.length / 3; for (const p of corners) pos.push(...p); for (let i = 0; i < faces.length; i += 3) tris.push({ a: first + faces[i], b: first + faces[i + 1], c: first + faces[i + 2], part: c, body, seen, solid }); };
-const names = new Map((data.groups ?? []).map((g, i) => [g.id ?? i, g.n ?? g.name ?? '']));
+const names = new Map((data.groups ?? []).map((g, i) => [g.id ?? i, g.nm ?? '']));
 for (const c of parts) {
   const v = c.vertices, a = (c.yaw ?? 0) * Math.PI / 180, cs = Math.cos(a), sn = Math.sin(a), s = c.s ?? [1, 1, 1], corners = [];
   for (let i = 0; i < v.length; i += 3) { const x = v[i] * s[0], z = v[i + 2] * s[2]; corners.push([c.p[0] + x * cs + z * sn, c.p[1] + v[i + 1] * s[1], c.p[2] - x * sn + z * cs]); }
@@ -75,7 +75,7 @@ const along = (q, step) => { const r = [], L = long(q); let s = 0, next = Math.m
   write(`triangles ${T}, vertices ${pos.length / 3}, parts ${data.components.length} (${Object.entries(others).map(([k, v]) => `${k} ${v}`).join(', ')}), zones ${data.groups?.length ?? 0}, JSON ${(json / 1e6).toFixed(2)} MB`);
   write(`copings ${cop.length} / ${sum(cop).toFixed(0)} m (longest ${cop.sort((a, b) => b - a).slice(0, 5).map(v => v.toFixed(0)).join(', ')}), rails and edges ${rail.length} / ${sum(rail).toFixed(0)} m; ground ${plan.toFixed(0)} m2: flat ${(100 * flat / plan).toFixed(0)}%, gentle ${(100 * gentle / plan).toFixed(0)}%, steep ${(100 * steep / plan).toFixed(0)}%; sand ${beach.toFixed(0)} m2`);
   if (want('limits')) {
-    const bad = []; if (T > 250000) bad.push(`${T} triangles (250,000 wanted, 400,000 allowed)`); if (pos.length / 3 > 400000) bad.push('more than 400,000 vertices'); if (big > 4096) bad.push(`a part of ${big} vertices or triangles (4,096 allowed)`); if (json > 6.5e6) bad.push(`${(json / 1e6).toFixed(2)} MB of JSON (6.5 wanted)`); if (data.components.length > 1500) bad.push(`${data.components.length} parts (about 900 wanted, 10,000 allowed)`); if ((data.groups?.length ?? 0) > 512) bad.push('more than 512 zones');
+    const bad = []; if (T > 250000) bad.push(`${T} triangles (250,000 wanted, 400,000 allowed)`); if (pos.length / 3 > 400000) bad.push('more than 400,000 vertices'); if (big > 4096) bad.push(`a part of ${big} vertices or triangles (4,096 allowed)`); if (json > 4.5e6) bad.push(`${(json / 1e6).toFixed(2)} million characters (4.5 wanted: an edited copy is kept whole in the browser's 5.2)`); if (data.components.length > 2000) bad.push(`${data.components.length} parts (2,000 wanted, 10,000 allowed)`); if ((data.groups?.length ?? 0) > 512) bad.push('more than 512 zones');
     if (![...P].every(Number.isFinite)) bad.push('corners that are not numbers'); const thin = tris.filter((t, i) => AREA[i] < 1e-7).length; if (thin > T * .01) bad.push(`${thin} triangles without area`);
     say('LIMITS broken', bad, q => q); out.limits = bad;
   }

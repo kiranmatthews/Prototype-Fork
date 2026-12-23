@@ -1,4 +1,5 @@
 import type { ToonLook } from './toonPaint';
+import type { CloudCard } from './shopifyParkSky';
 import type { ClumpShape, PalmShape, SkyColours, ToonPicture } from './toonScenery';
 import type { ToonPattern } from './toonPatterns';
 import { MOTU_BEACH_PICTURES } from './motuBeachPictures';
@@ -69,9 +70,16 @@ const cloths: Record<string, ToonClothPaint> = {
   'net-cream': { pattern: 'plain', figure: CREAM, ground: CREAM }, 'pennant-coral': { pattern: 'plain', figure: CORAL, ground: CORAL }, 'pennant-teal': { pattern: 'plain', figure: TEAL, ground: TEAL }, 'pennant-yellow': { pattern: 'plain', figure: YELLOW, ground: YELLOW },
 };
 
+/** Trade-wind clouds, flat on the horizon and heaped above it, the sun (azimuth -26, 24 degrees up) left free. */
+const CLOUDS: readonly CloudCard[] = [
+  [171, 13, 300, 1, false], [-176, 4, 230, 5, true], [154, 5, 240, 3, true], [143, 21, 190, 2, false], [-158, 18, 240, 4, true], [-146, 6, 280, 0, false], // north, over the great wave
+  [127, 9, 310, 4, false], [112, 4, 220, 5, false], [97, 17, 250, 1, true], [79, 6, 270, 3, false], [61, 12, 220, 0, true], // east
+  [44, 4, 260, 2, true], [27, 17, 280, 4, false], [9, 7, 230, 5, true], [-9, 12, 200, 3, false], [-45, 8, 290, 1, false], // south, behind the mountain
+  [-66, 22, 210, 2, true], [-81, 5, 250, 5, false], [-103, 12, 320, 0, true], [-123, 5, 240, 3, false], [-131, 23, 180, 4, false], // west
+];
 export const MOTU_BEACH_LOOK: ToonParkLook = {
   paints, cloths, pictures: MOTU_BEACH_PICTURES,
-  sky: { horizon: '#c3e8e2', zenith: '#3aa5cd', sun: '#fff3d2' },
+  sky: { horizon: '#c3e8e2', zenith: '#3aa5cd', sun: '#fff3d2', ring: CLOUDS },
   sea: { shallow: '#52d3cd', deep: '#1b86bd', foam: '#f2fdfb', depths: [2, 70] },
   palm: { trunk: 'trunk', leaves: ['frond', 'frond-dark', 'frond-pale'] },
   plants: {

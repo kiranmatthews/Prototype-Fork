@@ -31,7 +31,7 @@ export function arcade(z: Zone, name: string, line: Curve, o: ArcadeOptions): vo
   const edge = (up: boolean): Rib[] => up ? [[w - .3, -under], [w, -.3], [w, parapet], [w - kerb, parapet], [w - kerb, 0]] : [[w - .3, -under], [w, -.3], [w, -.02], [w - .02, 0], [w - kerb, 0]];
   const right = edge(wall.right), left = edge(wall.left).map(([x, y]) => [-x, y] as Rib).reverse();
   z.loft(name, [stone, stone, trim, stone, deck, stone, trim, stone, stone, stone], line, [...right, ...left], { crease: 20, capPaint: stone });
-  for (const side of ['left', 'right'] as const) if (wall[side]) z.rail(raise(part(offset(line, w - kerb, side), inset[0], long - inset[1]), parapet), { bare: true, name: 'Parapet' });
+  for (const side of ['left', 'right'] as const) if (wall[side]) { const own = offset(line, w - kerb, side); z.rail(raise(part(own, inset[0], lengthOf(own) - inset[1]), parapet), { bare: true, name: 'Parapet' }); }
 
   // Its bays, each straight from pier to pier under the bend of the road.
   const bays = Math.max(1, Math.round(long / span)), joint = Array.from({ length: bays + 1 }, (_, i) => pointAt(line, long * i / bays, at)), half = w - .75;

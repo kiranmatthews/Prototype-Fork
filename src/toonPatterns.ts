@@ -59,7 +59,9 @@ vec3 tkPatternIn(float kind, vec2 p, float w) {
 `;
 
 const HOOK = 'if (overlay > 1.5) v = pkChevron(v, lum, uv, s5, s6, s7);', BEFORE = "// One look of the level's table over the fragment";
-/** The parks' surface shader with these patterns as further things a look may have painted on it (a look's `pattern`). */
+const PRINT = 'vec4 print = mix(texture2D(uDecal, vUv), vec4(1., 1., 1., texture2D(uDecalMask, vUv).r), vMask);';
+/** The parks' surface shader with these patterns as further things a look may have painted on it (a look's `pattern`), and
+ * pictures read from a sheet that holds its colours times their alpha (toonScenery.ts). */
 export const TOON_FRAGMENT = PARK_FRAGMENT
   .replace(BEFORE, `${TOON_PATTERN_GLSL}
 // (run.x: metres a second the pattern moves up the surface; run.y: how much light of its own it has)
@@ -70,6 +72,8 @@ vec3 tkPaint(vec3 base, float lum, vec2 at, vec4 a, vec4 b, vec4 c, vec2 run, fl
   return mix(base, v * mix(1., lum / .57, .45), .97);
 }
 ${BEFORE}`)
+  .replace(PRINT, `vec4 print = texture2D(uDecal, vUv); print.rgb /= max(print.a, 1e-4);
+  print.rgb = mix(pow((print.rgb + .055) / 1.055, vec3(2.4)), print.rgb / 12.92, vec3(lessThanEqual(print.rgb, vec3(.04045))));`)
   .replace(HOOK, `if (overlay > 9.5) v = tkPaint(v, lum, d, s5, s6, s7, s2.xy, overlay - 10.);\n  else ${HOOK}`);
-/** (for checks) Whether the surface shader still has the two places these patterns are let in at. */
-export const toonPatternsFit = (): boolean => PARK_FRAGMENT.split(HOOK).length === 2 && PARK_FRAGMENT.split(BEFORE).length === 2;
+/** (for checks) Whether the surface shader still has the places this puts its own in. */
+export const toonPatternsFit = (): boolean => [HOOK, BEFORE, PRINT].every(place => PARK_FRAGMENT.split(place).length === 2);

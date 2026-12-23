@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WATER_VERTEX } from './shopifyParkShaders';
-import { createShopifyParkSky, type ShopifyParkSky } from './shopifyParkSky';
+import { createShopifyParkSky, type CloudCard, type ShopifyParkSky } from './shopifyParkSky';
 import { shopifyClothGeometry, type ShopifyCloth } from './shopifyParkCloth';
 import { PARK_SCALE } from './shopifySkate/riderScale';
 import { cloudSheet, seeded } from './toonSheets';
@@ -14,16 +14,17 @@ import { TOON_PATTERNS, TOON_PATTERN_GLSL, type ToonPattern } from './toonPatter
 // Everything takes and gives the LEVEL's metres; what has to be in the look's own is turned here.
 
 // ---- sky ----------------------------------------------------------------------------------------------------------
-export interface SkyColours { horizon?: string; zenith?: string; sun?: string; clouds?: readonly [string, string, string] }
-/** The parks' dome and ring of clouds, in our colours. `frame` is told each time it is drawn, once a frame. */
+export interface SkyColours { horizon?: string; zenith?: string; sun?: string; clouds?: readonly [string, string, string]; /** Where its clouds stand. */ ring: readonly CloudCard[] }
+/** The parks' dome and cloud cards, in our colours, with our clouds where the look puts them. `frame` is told each time it is drawn, once a frame. */
 export function toonSky(sun: THREE.Vector3, colours: SkyColours, frame: () => void): { root: THREE.Group; horizon: THREE.Color; sky: ShopifyParkSky } {
-  const sky = createShopifyParkSky(cloudSheet(colours.clouds), sun, frame), root = new THREE.Group();
+  const sky = createShopifyParkSky(cloudSheet(colours.clouds), sun, frame, colours.ring), root = new THREE.Group();
   const dome = ((sky.group.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
   if (colours.horizon) (dome.uHorizon.value as THREE.Color).set(colours.horizon);
   if (colours.zenith) (dome.uZenith.value as THREE.Color).set(colours.zenith);
   if (colours.sun) (dome.uSun.value as THREE.Color).set(colours.sun);
   root.name = 'Toon sky'; root.scale.setScalar(PARK_SCALE); root.add(sky.group); // (its distances are the look's metres)
-  root.traverse(node => { node.userData.castShadow = node.userData.receiveShadow = false; });
+  // (nothing lands on the sky: the editor lays a part where its pointer meets the level)
+  root.traverse(node => { node.userData.castShadow = node.userData.receiveShadow = false; node.raycast = () => {}; });
   return { root, horizon: dome.uHorizon.value as THREE.Color, sky };
 }
 
@@ -138,6 +139,8 @@ void main() {
 export interface ToonCloth {
   /** Its top left corner as it is seen from in front; which way its face looks, degrees (0 = +z). */
   at: readonly [number, number, number]; yaw?: number; width: number; height: number;
+  /** Or how it is turned; and where its four corners are in it (from its upper left round to its lower left, along and up), where it is no rectangle. */
+  frame?: THREE.Quaternion; shape?: readonly (readonly [number, number])[];
   /** Or a sail: three corners, pulled tight, its pattern on its underside too. */
   corners?: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
   pattern: ToonPattern | 'plain'; figure: string; ground: string; /** How wide a cell of the pattern is. */ cell?: number;
@@ -148,7 +151,7 @@ export function toonCloths(paints: ToonPaints, list: readonly ToonCloth[]): THRE
   if (!list.length) return null;
   const S = PARK_SCALE, data = new Float32Array(list.length * 24), up = new THREE.Vector3(0, 1, 0);
   const made = list.map((c, i): ShopifyCloth => {
-    let origin = new THREE.Vector3(...c.at).divideScalar(S), quaternion = new THREE.Quaternion().setFromAxisAngle(up, (c.yaw ?? 0) * Math.PI / 180), width = c.width / S, height = c.height / S, apex: number | undefined;
+    let origin = new THREE.Vector3(...c.at).divideScalar(S), quaternion = c.frame ?? new THREE.Quaternion().setFromAxisAngle(up, (c.yaw ?? 0) * Math.PI / 180), width = c.width / S, height = c.height / S, apex: number | undefined;
     if (c.corners) { // (its shortest side is its top edge, and its third corner hangs below that)
       const q = c.corners.map(p => new THREE.Vector3(...p).divideScalar(S)), side = (k: number) => q[(k + 1) % 3].distanceTo(q[(k + 2) % 3]), k = [0, 1, 2].reduce((a, b) => side(b) < side(a) ? b : a, 0);
       let a = q[(k + 1) % 3], b = q[(k + 2) % 3]; const tip = q[k], normal = b.clone().sub(a).cross(tip.clone().sub(a)); if (normal.y > 0) { [a, b] = [b, a]; normal.negate(); }
@@ -162,7 +165,14 @@ export function toonCloths(paints: ToonPaints, list: readonly ToonCloth[]): THRE
     return { name: `cloth ${i}`, origin, quaternion, width, height, ...(sail ? { apex } : {}), spec: { sag } as ShopifyCloth['spec'] }; // (the geometry asks a spec for nothing but its sag)
   });
   const rows = paints.own(new THREE.DataTexture(data, 6, list.length, THREE.RGBAFormat, THREE.FloatType)); rows.minFilter = rows.magFilter = THREE.NearestFilter; rows.needsUpdate = true;
-  const mesh = picture(paints.own(shopifyClothGeometry(made, () => [...paints.nextId()])), paints.material('cloth', { defines: { PARK_CLOTH: '' }, uniforms: { uCloths: { value: rows } }, fragmentShader: CLOTH_FRAGMENT, double: true }), 'Toon cloths', true);
+  const geometry = paints.own(shopifyClothGeometry(made, () => [...paints.nextId()])), on = geometry.getAttribute('_cloth') as THREE.BufferAttribute, place = geometry.getAttribute('position') as THREE.BufferAttribute, p = new THREE.Vector3();
+  for (let i = 0; i < on.count; i++) { // (one that is no rectangle: its grid is drawn out to its own corners)
+    const k = on.getW(i), shape = list[k].shape; if (!shape) continue;
+    const { width, height, origin, quaternion } = made[k], u = on.getX(i) / width, w = -on.getY(i) / height, [x, y] = [0, 1].map(j => ((shape[0][j] * (1 - u) + shape[1][j] * u) * (1 - w) + (shape[3][j] * (1 - u) + shape[2][j] * u) * w) / S);
+    on.setXY(i, x, y); p.set(x, y, 0).applyQuaternion(quaternion).add(origin); place.setXYZ(i, p.x, p.y, p.z);
+  }
+  geometry.computeBoundingSphere(); geometry.boundingSphere!.radius += 2;
+  const mesh = picture(geometry, paints.material('cloth', { defines: { PARK_CLOTH: '' }, uniforms: { uCloths: { value: rows } }, fragmentShader: CLOTH_FRAGMENT, double: true }), 'Toon cloths', true);
   mesh.receiveShadow = mesh.userData.receiveShadow = false; // (it throws its shadow from where it hangs in still air: on itself that would be a stain)
   mesh.scale.setScalar(PARK_SCALE); // (the cloth's own numbers are the look's metres)
   return mesh;
@@ -243,39 +253,61 @@ export interface ToonPicture { wide: number; tall: number; draw(c: CanvasRenderi
 /** A part laid on what is under it (2 or 3 cm off it), in one of the look's pictures: its uv runs 0 to 1 across the
  * picture and up it. */
 export interface ToonPicturePart { part: ToonPart; picture: string }
-/** Every picture a park uses, painted once into one sheet, and all the parts that wear one as one mesh. They take the
- * light and the shadows, may be cut out by their alpha, and draw no line of their own. */
-export function toonPictures(paints: ToonPaints, pictures: Readonly<Record<string, ToonPicture>>, parts: readonly ToonPicturePart[]): THREE.Mesh | null {
-  const names = [...new Set(parts.map(p => p.picture))].sort((a, b) => pictures[b].tall - pictures[a].tall), SIZE = 2048, GAP = 8;
-  if (!names.length) return null;
-  const canvas = document.createElement('canvas'), c = canvas.getContext('2d'); canvas.width = canvas.height = SIZE;
-  if (!c) return null;
-  // (as many pixels to a metre as let them all in: rows of pictures, the tallest first)
-  const rows = (k: number): Map<string, [number, number, number, number]> | null => {
-    const at = new Map<string, [number, number, number, number]>(); let x = GAP, y = GAP, high = 0;
-    for (const name of names) {
-      const w = Math.round(pictures[name].wide * k), h = Math.round(pictures[name].tall * k); if (w + GAP * 2 > SIZE) return null;
-      if (x + w + GAP > SIZE) { x = GAP; y += high + GAP; high = 0; }
-      if (y + h + GAP > SIZE) return null;
-      at.set(name, [x, y, w, h]); x += w + GAP; high = Math.max(high, h);
+type Boxes = ReadonlyMap<string, readonly [number, number, number, number]>;
+/** The sheet last painted: a level that is built again (each edit does that) takes it as it is. */
+let kept: { key: string; pictures: unknown; canvas: HTMLCanvasElement; at: Boxes } | null = null;
+/** So many pixels to a metre at the most, and as few as this before the sheet is made larger. */
+const FINEST = 160, COARSEST = 128, GAP = 8;
+/** The pictures a park uses, painted once into one sheet, and parts that wear them as meshes. They take the light and the
+ * shadows, may be cut out by their alpha, and draw no line of their own. */
+export class ToonPictures {
+  private readonly material: THREE.ShaderMaterial | null = null;
+  private readonly at: Boxes = new Map();
+  private readonly size = new THREE.Vector2();
+  constructor(private readonly paints: ToonPaints, pictures: Readonly<Record<string, ToonPicture>>, used: Iterable<string>) {
+    const names = [...new Set(used)].sort((a, b) => pictures[b].tall - pictures[a].tall || (a < b ? -1 : 1)), key = names.join();
+    if (!names.length) return;
+    if (kept?.key !== key || kept.pictures !== pictures) {
+      const canvas = document.createElement('canvas'), at = ToonPictures.lay(canvas, names, pictures), c = canvas.getContext('2d');
+      if (!at || !c) return;
+      for (const [name, [x, y, w, h]] of at) {
+        c.save(); c.beginPath(); c.rect(x - GAP / 2, y - GAP / 2, w + GAP, h + GAP); c.clip(); c.translate(x, y); c.scale(w / pictures[name].wide, h / pictures[name].tall); pictures[name].draw(c); c.restore();
+      }
+      kept = { key, pictures, canvas, at };
     }
-    return at;
-  };
-  let scale = 160, at = rows(scale); while (!at && scale > 4) at = rows(scale *= .94);
-  if (!at) return null;
-  for (const [name, [x, y, w, h]] of at) {
-    c.save(); c.beginPath(); c.rect(x - GAP / 2, y - GAP / 2, w + GAP, h + GAP); c.clip(); c.translate(x, y); c.scale(w / pictures[name].wide, h / pictures[name].tall); pictures[name].draw(c); c.restore();
+    const texture = paints.own(new THREE.CanvasTexture(kept.canvas)); texture.anisotropy = 8; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter;
+    // (its colours times its alpha, as it stands: so what is clear lends no colour to the edges beside it. The shader turns both back.)
+    texture.premultiplyAlpha = true; texture.colorSpace = THREE.NoColorSpace;
+    this.at = kept.at; this.size.set(kept.canvas.width, kept.canvas.height);
+    this.material = paints.material('pictures', { decal: true, defines: { PARK_DECAL: '' }, uniforms: { uDecal: { value: texture }, uDecalMask: { value: paints.shared.uAtlas.value } } });
   }
-  const texture = paints.own(new THREE.CanvasTexture(canvas)); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter;
-  const P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [];
-  for (const { part, picture: name } of parts) {
-    const [x, y, w, h] = at.get(name)!, first = P.length / 3, v = Array.from(part.vertices), f = Array.from(part.indices), g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(f); g.computeVertexNormals();
-    P.push(...v); N.push(...Array.from(g.getAttribute('normal').array)); for (const i of f) I.push(first + i);
-    for (let i = 0; i < v.length / 3; i++) U.push((x + (part.uvs?.[i * 2] ?? 0) * w) / SIZE, 1 - (y + (1 - (part.uvs?.[i * 2 + 1] ?? 0)) * h) / SIZE);
+  /** Rows of pictures, the tallest first, in the smallest sheet that leaves them sharp. */
+  private static lay(canvas: HTMLCanvasElement, names: readonly string[], pictures: Readonly<Record<string, ToonPicture>>): Boxes | null {
+    for (const [wide, tall] of [[2048, 2048], [4096, 2048], [4096, 4096]]) for (let k = FINEST; k > 4; k *= .94) {
+      if (k < COARSEST && wide * tall < 4096 * 4096) break;
+      const at = new Map<string, readonly [number, number, number, number]>(); let x = GAP, y = GAP, high = 0;
+      for (const name of names) {
+        const w = Math.round(pictures[name].wide * k), h = Math.round(pictures[name].tall * k); if (w + GAP * 2 > wide) break;
+        if (x + w + GAP > wide) { x = GAP; y += high + GAP; high = 0; }
+        if (y + h + GAP > tall) break;
+        at.set(name, [x, y, w, h]); x += w + GAP; high = Math.max(high, h);
+      }
+      if (at.size === names.length) { canvas.width = wide; canvas.height = tall; return at; }
+    }
+    return null;
   }
-  const g = new THREE.BufferGeometry(), count = P.length / 3, set = (name: string, list: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  set('position', P, 3); set('normal', N, 3); set('uv', U, 2); set('_decal_mask', new Array(count).fill(0), 1); set('color', new Array(count * 3).fill(1), 3);
-  g.setAttribute('color_1', new THREE.BufferAttribute(new Uint8Array(count * 4).fill(255), 4, true)); g.setIndex(I);
-  return picture(paints.own(g), paints.material('pictures', { decal: true, defines: { PARK_DECAL: '' }, uniforms: { uDecal: { value: texture }, uDecalMask: { value: paints.shared.uAtlas.value } } }), 'Toon pictures', false);
+  mesh(parts: readonly ToonPicturePart[], name = 'Toon pictures'): THREE.Mesh | null {
+    if (!parts.length || !this.material) return null;
+    const P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [];
+    for (const { part, picture: worn } of parts) {
+      const [x, y, w, h] = this.at.get(worn)!, first = P.length / 3, v = Array.from(part.vertices), f = Array.from(part.indices), g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(f); g.computeVertexNormals();
+      P.push(...v); N.push(...Array.from(g.getAttribute('normal').array)); for (const i of f) I.push(first + i);
+      for (let i = 0; i < v.length / 3; i++) U.push((x + (part.uvs?.[i * 2] ?? 0) * w) / this.size.x, 1 - (y + (1 - (part.uvs?.[i * 2 + 1] ?? 0)) * h) / this.size.y);
+    }
+    const g = new THREE.BufferGeometry(), count = P.length / 3, set = (key: string, list: number[], size: number) => g.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
+    set('position', P, 3); set('normal', N, 3); set('uv', U, 2); set('_decal_mask', new Array(count).fill(0), 1); set('color', new Array(count * 3).fill(1), 3);
+    g.setAttribute('color_1', new THREE.BufferAttribute(new Uint8Array(count * 4).fill(255), 4, true)); g.setIndex(I);
+    return picture(this.paints.own(g), this.material, name, false);
+  }
 }

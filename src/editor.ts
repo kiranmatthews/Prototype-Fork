@@ -69,6 +69,7 @@ import {
   setEditorBuild,
   worldMapComponentPoints,
 } from "./level";
+import { toonPaintNames } from "./toonPark";
 import {
   PROP_FAMILIES,
   PROP_TINTS,
@@ -8222,7 +8223,8 @@ export class Editor {
         if (value) c.travelSign = -1;
         else delete c.travelSign;
       });
-    if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible)) {
+    const painted = c.t === "mesh" && c.paint !== undefined && !!this.data.toonPark; // (its paint is its whole look: toonPark.ts)
+    if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";
       const emission = document.createElement("input"); emission.type = "color"; emission.value = c.emissive ?? "#000000";
@@ -8270,7 +8272,9 @@ export class Editor {
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };
-      this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
+      if (painted) this.propsEl.appendChild(this.pickRow("paint", toonPaintNames(this.data.toonPark!).map(name => [name, name]),
+        () => c.paint ?? "", value => { if (value) c.paint = value; }, "choose a paint"));
+      else this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
@@ -8283,14 +8287,14 @@ export class Editor {
         else makeScenery();
         this.renderProps();
       });
-      boolRow("starts as !-switch outline", () => c.outline === true, value => {
+      if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
         if (value) { c.solid = true; delete c.swimDepth; clearLoop(); if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
         this.renderProps();
       });
-      boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
+      if (!painted) boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
       if(c.materialStyle!=='jungle-stream')boolRow("cast sun shadow",()=>c.castShadow??true,value=>{c.castShadow=value;});
-      num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
+      if (!painted) num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
       const count = Math.floor((c.vertices?.length ?? 0) / 3);
       const note = document.createElement("div");
       note.className = "ed-dim";
@@ -8317,10 +8321,10 @@ export class Editor {
             scale[axis] = Math.max(0.001, value); c.s = scale;
           }, 0.1);
       num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
-      boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
-      boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
+      if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
+      if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
       boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
-      colorRow();
+      if (!painted) colorRow();
       if (count > 0 && c.loopRadius === undefined) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
         const row = document.createElement("div"); row.className = "ed-row";
@@ -8799,6 +8803,11 @@ export class Editor {
         boolRow("invisible grind line", () => c.invisible === true, (value) => {
           if (value) c.invisible = true;
           else delete c.invisible;
+        });
+      if (c.t === "rail" && this.data.toonPark)
+        boolRow("coping (its wall on its right)", () => c.coping === true, (value) => {
+          if (value) c.coping = true;
+          else delete c.coping;
         });
       if (c.t === "trickrail") {
         this.appendTrickPicker(c);

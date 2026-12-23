@@ -80,6 +80,7 @@ import {
   findLevel,
   saveUserLevel,
   deleteUserLevel,
+  isBuiltin,
   restoreBuiltin,
   adoptLegacyLevels,
   starterCustomLevel,
@@ -2680,7 +2681,14 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
 async function downloadGreyboxLevel(id: string): Promise<void> {
   const { entry, bonus, bonusEntry } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
+  // An edit kept in this browser wins over a level's own data. Where the slot holds a park of its own now (`toonPark`), an
+  // edit of the copy it held before would hide it: it is kept as a level of its own instead.
+  const edit = isBuiltin(entry.id) ? null : findLevel(entry.id);
   registerLevelSource(entry);
+  if (edit?.data && !edit.data.toonPark && entry.data?.toonPark) {
+    const kept = saveUserLevel({ id: '', name: `Old ${entry.name.replace(' (Grey Box)', '')}`, data: edit.data });
+    if (findLevel(kept)?.data) restoreBuiltin(entry.id);
+  }
   if (bonusEntry) registerLevelSource(bonusEntry);
 }
 
@@ -3968,9 +3976,9 @@ function applyQueuedDebugLevel(): void {
 }
 
 /** The level picker lists greybox copies before their data is downloaded: picking or editing one
- * downloads it first, then repeats the request. */
+ * downloads it first, then repeats the request. (An edited one too: its original has to be there to go back to.) */
 function downloadGreyboxThen(id: string, then: () => void): boolean {
-  if (findLevel(id) || !isGreyboxLevel(id)) return false;
+  if (!isGreyboxLevel(id) || isBuiltin(id)) return false;
   void downloadGreyboxLevel(id).then(() => { ui.refreshLevels(); then(); },
     error => console.error(`Could not download the greybox level ${id}.`, error));
   return true;

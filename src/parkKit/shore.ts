@@ -71,15 +71,17 @@ export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foo
       return h < least || real < 62 || along(crown, t, p, i) > .12 || gone.some(g => away(i, g.s) < g.width / 2);
     });
     const side: Side = o.down === 'in' ? turning(lip) > 0 ? 'right' : 'left' : o.down === 'out' ? turning(lip) > 0 ? 'left' : 'right' : o.down;
-    if (!bare.includes(true)) { copings.push(lip); z.coping(lip, o.down, coping); }
+    if (lip.closed && !bare.includes(true)) { copings.push(lip); z.coping(lip, o.down, coping); }
     else {
-      const first = lip.closed ? bare.indexOf(true) : 0; let run: Point[] = [];
-      const end = (): void => { if (run.length > 3) copings.push({ points: run, closed: false }); run = []; };
-      for (let k = 0; k < columns; k++) { const i = (first + k) % n; if (bare[i]) end(); else run.push(lip.points[i]); }
+      const first = lip.closed ? bare.indexOf(true) : 0, runs: number[][] = []; let run: number[] = [];
+      const end = (): void => { if (run.length > 3) runs.push(run); run = []; };
+      for (let k = 0; k < columns; k++) { const i = (first + k) % n; if (bare[i]) end(); else run.push(i); }
       end();
-      const joined = (a: Curve, b: Curve): Curve => ({ closed: false, points: [...a.points.slice(0, -1), ...b.points] });
-      if (lead && !lip.closed && !bare[0] && copings.length) copings[0] = joined(lead, copings[0]);
-      if (tail && !lip.closed && !bare[n - 1] && copings.length) copings.push(joined(copings.pop()!, tail));
+      const lines: Point[][] = runs.map(r => r.map(i => lip.points[i])), last = runs[runs.length - 1];
+      // (a gully's coping is one with the shore's where that reaches the lip's end, and a line of its own where it does not)
+      if (lead && !lip.closed) { if (runs[0]?.[0] === 0) lines[0] = [...lead.points.slice(0, -1), ...lines[0]]; else lines.unshift([...lead.points]); }
+      if (tail && !lip.closed) { if (last?.[last.length - 1] === n - 1) lines.push([...lines.pop()!.slice(0, -1), ...tail.points]); else lines.push([...tail.points]); }
+      copings.push(...lines.map(points => ({ points, closed: false })));
       for (const c of copings) z.coping(c, side, coping);
     }
   }

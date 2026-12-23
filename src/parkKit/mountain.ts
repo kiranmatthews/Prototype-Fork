@@ -35,7 +35,14 @@ export interface Volcano { /** The height of its rock at a place (its foot's hei
 
 export function volcano(z: Zone, name: string, o: VolcanoOptions): Volcano {
   const { at: [cx, cz], base, rim, crater = 11, depth = 6, hollow = 1.35, ribs = 11, rough = 1, seed = 4, clear = [], streams = [], sides = 84, rows = 15 } = o, { rock = 'cinder', high = 'cinder-red', crater: throat = 'cinder-dark', lava = 'lava-glow', hot = 'lava-hot' } = o.paint ?? {};
-  const rand = seeded(seed), reach = (b: number): number => typeof o.foot === 'number' ? o.foot : o.foot(b), tall = rim - base;
+  const rand = seeded(seed), tall = rim - base, known = new Map<number, number>();
+  // (its foot may be long to find: once for each bearing)
+  const reach = (b: number): number => {
+    if (typeof o.foot === 'number') return o.foot;
+    const k = Math.round((b % 360 + 360) % 360 * 1e4); let r = known.get(k);
+    if (r === undefined) known.set(k, r = o.foot(k / 1e4));
+    return r;
+  };
   const turn = Array.from({ length: 6 }, () => rand() * Math.PI * 2), cut = clear.map(c => ({ under: .35, slope: 1.5, ledge: 1.2, ...c, reachable: Math.max(...c.line.points.map(p => Math.hypot(p[0] - c.line.points[0][0], p[2] - c.line.points[0][2]))) }));
   const wild = (a: number, t: number): number => { // ribs that wander and split on their way down, -1 to 1
     const u = a + .22 * Math.sin(t * 5 + turn[0]) + .12 * Math.sin(3 * a + turn[1]), r = 1 - Math.abs(Math.sin(u * ribs / 2 + turn[2])) * 2, s = 1 - Math.abs(Math.sin(u * ribs + turn[3] + t * 2)) * 2;

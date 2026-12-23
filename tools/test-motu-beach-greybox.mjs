@@ -21,7 +21,8 @@ if (!only) {
   // ---- what it is
   check(data.skatepark === true && data.toonPark?.look === 'motu-beach', 'it is a skatepark in its own toon look');
   check(!data.shopifyPark && !data.shopifySet, 'it uses neither an archived park nor its set');
-  check(text.length < 6.5 * 1024 * 1024, `its data is ${(text.length / 1048576).toFixed(2)} MB: more than a level file may hold`);
+  // (a browser gives the whole site about 5.2 million characters, and an edited copy of a level is kept in there whole, among his other edits)
+  check(text.length < 4.5e6, `its data is ${(text.length / 1e6).toFixed(2)} million characters: an edited copy of it could not be kept in the browser`);
   for (const t of ['crate', 'enemy', 'gem', 'crystal', 'gate', 'checkpoint', 'bonusplatform', 'fruit', 'wumpa']) check(!parts.some(c => c.t === t), `a free park has no ${t}`);
   // (the published park's crowd and festival attach to names that begin with its prefix)
   check(!parts.some(c => /^Motu \//.test(c.nm ?? '')), 'no part carries the published park\'s name prefix: its crowd would come');
@@ -40,13 +41,23 @@ if (!only) {
   check(!holes.length, `holes in the ground: ${JSON.stringify(holes).slice(0, 400)}`);
   const loose = floating.filter(q => !/\/Smoke/.test(q.name)); // (smoke is the one thing that may hang in the air)
   check(!loose.length, `pieces that stand on nothing: ${JSON.stringify(loose).slice(0, 400)}`);
-  void backs; void coplanar;
-  console.log(`PARK ${parts.length} parts, ${(text.length / 1048576).toFixed(2)} MB`, JSON.stringify(numbers));
+  const wide = (list, least) => list.filter(q => q.area > least).map(q => `${q.name} ${q.area.toFixed(1)} m2 at (${q.at.map(v => v.toFixed(1)).join(', ')})`);
+  check(!wide(coplanar, 1).length, `two surfaces in one plane (they flicker): ${wide(coplanar, 1).slice(0, 8).join('; ')}`);
+  check(!wide(backs, 2).length, `surfaces seen from behind (nothing is drawn there): ${wide(backs, 2).slice(0, 8).join('; ')}`);
+  console.log(`PARK ${parts.length} parts, ${(text.length / 1e6).toFixed(2)} MB`, JSON.stringify(numbers));
 }
 
 const film = args.includes('--film') ? args.slice(args.indexOf('--film') + 1) : null, seen = [];
-if (!args.includes('--data')) await withPark(data, park => {
-  const { level, player } = park; park.film = !!film;
+if (!args.includes('--data')) await withPark(data, async park => {
+  const { level, player, server } = park; park.film = !!film;
+  // ---- what the game says to it
+  if (!only) {
+    const [{ normalizeCustomLevelData }, { toonPaintNames }, { toonPatternsFit }] = await Promise.all(['/src/level.ts', '/src/toonPark.ts', '/src/toonPatterns.ts'].map(file => server.ssrLoadModule(file)));
+    check(!!normalizeCustomLevelData(JSON.parse(text)), 'the level format refuses it: no edit of it could be kept');
+    const paints = new Set(toonPaintNames(data.toonPark)), unknown = new Set(parts.filter(c => c.paint !== undefined && !paints.has(c.paint)).map(c => c.paint));
+    check(!unknown.size, `paints its look does not have: ${[...unknown].join(', ')}`);
+    check(toonPatternsFit(), 'the parks\' surface shader has changed: toonPatterns.ts no longer finds its places in it');
+  }
   // ---- where he starts: on the ground, on his board, at rest
   check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
   check(!!level.parkSurfaces && !!level.parkRideSources && !!level.meshCopings, 'the board has the park\'s rules: its ground, its copings and its water');

@@ -30,6 +30,7 @@ interface Piece { zone: number; name: string; paint: string; solid: boolean; vis
 const MOST = 4000;
 /** (A corner that is not a number is a slip in the plan: without this it would show only as a piece that is missing.) */
 function whole(name: string, s: Surface): void { for (const v of s.positions) if (!Number.isFinite(v)) throw new Error(`Park kit: '${name}' has a corner that is not a number`); }
+function sound(c: CustomComponent): void { if (![...c.p, ...(c.pts ?? []).flat()].every(Number.isFinite)) throw new Error(`Park kit: '${c.nm ?? c.t}' has a corner that is not a number`); }
 const mm = (v: number): number => Math.round(v * 1e3) / 1e3, cm = (v: number): number => Math.round(v * 100) / 100;
 
 export interface WallPaint { paint: string; /** From the lip down: [metres of wall, paint]. */ bands?: readonly (readonly [number, string])[] }
@@ -67,12 +68,13 @@ export class ParkPlan {
     whole(name, s);
     this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, surface: s, alone: true });
   }
-  line(zone: number, component: CustomComponent): void { this.lines.push({ ...component, grp: zone }); }
-  add(zone: number, component: CustomComponent): void { this.others.push({ ...component, grp: zone }); }
+  line(zone: number, component: CustomComponent): void { sound(component); this.lines.push({ ...component, grp: zone }); }
+  add(zone: number, component: CustomComponent): void { sound(component); this.others.push({ ...component, grp: zone }); }
 
-  /** The plan as level components: its surfaces, its grind lines, then everything else. */
-  components(): CustomComponent[] {
-    return [...this.pieces.flatMap(cut), ...this.lines, ...this.others];
+  /** The plan as level components: its surfaces, its grind lines, then everything else. `laid` says which paints are laid out
+   * by a surface's own coordinates (all, unless it is given): the others go by the map, and theirs are left out. */
+  components(laid: (paint: string) => boolean = () => true): CustomComponent[] {
+    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint))), ...this.lines, ...this.others];
   }
   /** (for checks) How much there is of it. */
   get size(): { pieces: number; triangles: number; lines: number } {
@@ -80,9 +82,24 @@ export class ParkPlan {
   }
 }
 
+/** Which corner of a surface stands for each: the first at its place (to the millimetre the level keeps) with the same
+ * coordinates whose faces look the same way. Panels laid side by side then share their corners, and a crease stays one. */
+function shared({ positions, uvs, indices }: Surface, laid: boolean): Int32Array {
+  const facing = new Float64Array(positions.length), same = new Int32Array(positions.length / 3), at = new Map<string, number[]>();
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3], u = [0, 1, 2].map(k => positions[b + k] - positions[a + k]), v = [0, 1, 2].map(k => positions[c + k] - positions[a + k]);
+    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) facing[i + k] += u[(k + 1) % 3] * v[(k + 2) % 3] - u[(k + 2) % 3] * v[(k + 1) % 3];
+  }
+  for (let i = 0; i < same.length; i++) {
+    const [x, y, z] = facing.subarray(i * 3, i * 3 + 3), l = Math.hypot(x, y, z), key = [mm(positions[i * 3]), mm(positions[i * 3 + 1]), mm(positions[i * 3 + 2]), ...laid ? [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])] : []].join(), list = at.get(key) ?? [];
+    const twin = list.find(j => facing[j * 3] * x + facing[j * 3 + 1] * y + facing[j * 3 + 2] * z > .99 * l * Math.hypot(facing[j * 3], facing[j * 3 + 1], facing[j * 3 + 2]));
+    same[i] = twin ?? i; if (twin === undefined) { list.push(i); at.set(key, list); }
+  }
+  return same;
+}
 /** One piece as mesh components, cut only where the format's limit asks for it. */
-function cut(piece: Piece): CustomComponent[] {
-  const { positions, uvs, indices } = piece.surface, out: CustomComponent[] = [];
+function cut(piece: Piece, laid: boolean): CustomComponent[] {
+  const { positions, uvs, indices } = piece.surface, out: CustomComponent[] = [], same = shared(piece.surface, laid);
   let ids = new Map<number, number>(), tris: number[] = [], order: number[] = [];
   const close = (): void => {
     if (!tris.length) return;
@@ -93,7 +110,7 @@ function cut(piece: Piece): CustomComponent[] {
       t: 'mesh', p, nm: piece.name, grp: piece.zone, paint: piece.paint, tex: 'solid',
       vertices: order.flatMap(i => [mm(positions[i * 3] - p[0]), mm(positions[i * 3 + 1] - p[1]), mm(positions[i * 3 + 2] - p[2])]),
       // (its light is worked out from its faces, and ground is painted by where it lies: neither is kept in the level)
-      ...(order.every(i => Math.abs(uvs[i * 2] - positions[i * 3]) < .02 && Math.abs(uvs[i * 2 + 1] - positions[i * 3 + 2]) < .02) ? {}
+      ...(!laid || order.every(i => Math.abs(uvs[i * 2] - positions[i * 3]) < .02 && Math.abs(uvs[i * 2 + 1] - positions[i * 3 + 2]) < .02) ? {}
         : { uvs: order.flatMap(i => [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])]) }),
       indices: tris, edgeGrinding: false,
       ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : piece.rock ? { vert: false } : {}),
@@ -101,9 +118,11 @@ function cut(piece: Piece): CustomComponent[] {
     ids = new Map(); tris = []; order = [];
   };
   for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = [same[indices[t]], same[indices[t + 1]], same[indices[t + 2]]];
+    if (a === b || b === c || c === a) continue; // (thinner than the level's millimetre)
     if (order.length > MOST - 3 || tris.length / 3 >= MOST) close();
-    for (let k = 0; k < 3; k++) {
-      const i = indices[t + k]; let id = ids.get(i);
+    for (const i of [a, b, c]) {
+      let id = ids.get(i);
       if (id === undefined) { ids.set(i, id = order.length); order.push(i); }
       tris.push(id);
     }
@@ -115,6 +134,8 @@ function cut(piece: Piece): CustomComponent[] {
 const nodes = (c: Curve, p: Point): [number, number, number, number][] => c.points.map(q => [mm(q[0] - p[0]), mm(q[2] - p[2]), 0, mm(q[1] - p[1])]);
 
 export class Zone {
+  /** (each pipe is a shape of its own to the eye: there is an ink line where one passes in front of another) */
+  private pipes = 0;
   constructor(readonly plan: ParkPlan, private readonly id: number) {}
 
   put(name: string, paint: string, s: Surface | Surface[] | null, options?: PutOptions): void {
@@ -144,7 +165,7 @@ export class Zone {
 
   /** A coping: the lip a board leaves its wall by, hangs from, stalls on and grinds. `down` is the side its wall is on. */
   coping(lip: Curve, down: Side, options: CopingOptions = {}): void {
-    const { paint = 'coping', radius = .085, bare = false, name = 'Coping' } = options, p = lip.points[0];
+    const { paint = 'coping', radius = .085, bare = false, name = `Coping ${++this.pipes}` } = options, p = lip.points[0];
     const way = sideways(lip, down)[0], a = lip.points[0], b = lip.points[1];
     // A coping is listed so that its wall lies to the RIGHT of it, which is how the park rules are told which side is which.
     const right = -(b[2] - a[2]) * way[0] + (b[0] - a[0]) * way[1] > 0, line = right ? lip : { closed: lip.closed, points: [...lip.points].reverse() };
@@ -154,7 +175,7 @@ export class Zone {
 
   /** A rail on posts, or (`bare`) the grind line of an edge something else draws. */
   rail(line: Curve, options: RailOptions = {}): void {
-    const { paint = 'rail', radius = .055, posts = 3, height = .5, bare = false, name = bare ? 'Edge' : 'Rail' } = options, p = line.points[0].map(mm) as unknown as Point;
+    const { paint = 'rail', radius = .055, posts = 3, height = .5, bare = false, name = `${bare ? 'Edge' : 'Rail'} ${++this.pipes}` } = options, p = line.points[0].map(mm) as unknown as Point;
     this.plan.line(this.id, { t: 'rail', p: [p[0], p[1], p[2]], pts: nodes(line, p), ...(line.closed ? { closed: true } : {}), invisible: true, nm: name });
     if (bare) return;
     this.put(name, paint, tube(line, radius, 6), { solid: false });

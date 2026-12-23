@@ -3538,7 +3538,6 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
     if (component.smoothCollision !== undefined && (component.t !== 'mesh' || !component.normals)) return null;
     if (component.skateCamera !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false)) return null;
-    if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.breakable !== undefined) {
       if (component.t !== 'mesh' || component.solid !== false || component.invisible || component.outline ||
           component.materialStyle || !['glass', 'sign'].includes(component.breakable) || ++breakableCount > 128) return null;
@@ -7230,7 +7229,7 @@ export class Level {
     if (c.beachSand) mesh.userData.beachSandFriction = true;
     if (c.edgeGrinding === false) mesh.userData.edgeGrinding = false;
     if (c.solidSides) mesh.userData.solidSides = true;
-    if (c.invisible || (c.paint !== undefined && this.toonPark)) { // (toonPark.ts draws what is painted)
+    if (c.invisible || (c.paint !== undefined && this.builtFromData?.toonPark)) { // (toonPark.ts draws what is painted)
       mesh.visible = false;
       mesh.userData.editorGhost = true;
     }
@@ -8433,7 +8432,7 @@ export class Level {
         if (!belongs) return;
         buildTagged(i, () => {
           if (!EDITOR_BUILD && isCarlisleShipyard(data) && isCarlisleMassing(c)) return;
-          if (data.toonPark && toonParkTakes(c) && (!EDITOR_BUILD || c.t === "mesh")) return; // (toonPark.ts builds these)
+          if (data.toonPark && (EDITOR_BUILD ? c.t === "mesh" && c.paint !== undefined : toonParkTakes(c))) return; // (toonPark.ts builds these)
           const tinted = (
             fallback: THREE.MeshLambertMaterial,
           ): THREE.MeshLambertMaterial =>

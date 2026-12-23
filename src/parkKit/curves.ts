@@ -31,7 +31,10 @@ const full = (a: Point, b: Point): number => Math.hypot(b[0] - a[0], b[1] - a[1]
 /** The points as a curve, without repeats. */
 export function curve(points: readonly Point[], closed = false): Curve {
   const out: Point[] = [];
-  for (const p of points) if (!out.length || full(out[out.length - 1], p) > 1e-6) out.push(p);
+  for (const p of points) {
+    if (!p.every(Number.isFinite)) throw new Error(`park kit: a corner of a line is not a number (${p.join(', ')})`);
+    if (!out.length || full(out[out.length - 1], p) > 1e-6) out.push(p);
+  }
   if (closed && out.length > 1 && full(out[0], out[out.length - 1]) <= 1e-6) out.pop();
   return { points: out, closed };
 }
@@ -123,15 +126,17 @@ export type Corner = readonly [number, number] | readonly [number, number, numbe
 
 /** Straight runs joined by true arcs. `step` is the spacing round the arcs, `straight` along the runs. */
 export function path(corners: readonly Corner[], options: { closed?: boolean; step?: number; straight?: number; y?: number } = {}): Curve {
-  const { closed = false, step = 1, straight = 3, y = 0 } = options, n = corners.length;
-  const at = corners.map(c => [c[0], c[3] ?? y, c[1]] as Point), out: Point[] = [];
+  const { closed = false, step = 1, straight = 3, y = 0 } = options;
+  // (two corners on one spot are one)
+  const clean = corners.filter((c, i) => { const q = corners[i ? i - 1 : corners.length - 1]; return !i && !closed || Math.hypot(c[0] - q[0], c[1] - q[1]) > 1e-6; }), n = clean.length;
+  const at = clean.map(c => [c[0], c[3] ?? y, c[1]] as Point), out: Point[] = [];
   const line = (a: Point, b: Point): void => {
     const pieces = Math.max(1, Math.ceil(flat(a, b) / straight - 1e-6));
     for (let k = 0; k < pieces; k++) out.push([lerp(a[0], b[0], k / pieces), lerp(a[1], b[1], k / pieces), lerp(a[2], b[2], k / pieces)]);
   };
   let from: Point | null = null, first: Point | null = null;
   for (let i = 0; i < n; i++) {
-    const here = at[i], radius = corners[i][2] ?? 0;
+    const here = at[i], radius = clean[i][2] ?? 0;
     if (!closed && (i === 0 || i === n - 1)) {
       if (from) line(from, here);
       from = here; if (!first) first = here;

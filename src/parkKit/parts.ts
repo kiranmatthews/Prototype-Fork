@@ -127,7 +127,7 @@ export function ramp(z: Zone, name: string, paint: string | WallPaint, lip: Curv
   }
   for (const [end, i] of [['first', 0], ['last', n - 1]] as const) {
     if (open.includes(end)) continue;
-    const p = lip.points[i], q = lip.points[i ? n - 2 : 1], line = made.ends[i ? 1 : 0], b = along(base, i ? 1 : 0, p, i), outline: Point[] = [...line];
+    const p = lip.points[i], q = lip.points[i ? n - 2 : 1], line = made.ends[i ? 1 : 0], b = Math.min(along(base, i ? 1 : 0, p, i), line[0][1]), outline: Point[] = [...line];
     if (deck > 0) outline.push(back.points[i], [back.points[i][0], b, back.points[i][2]]); else outline.push([p[0], b, p[2]]);
     if (b < line[0][1] - 1e-4) outline.push([line[0][0], b, line[0][2]]);
     z.put(`${name} back`, side, pane(outline, [p[0] - q[0], p[2] - q[2]]));
@@ -200,13 +200,13 @@ export function stairs(z: Zone, name: string, o: StairOptions): Stairs {
 /** A ledge or a kerb along a line of tops: both its long edges are ground on. */
 export function ledge(z: Zone, name: string, paint: { top: string; side: string }, line: Curve, o: { width?: number; base: Along; edges?: 'both' | 'left' | 'right' | 'none'; overhang?: number } & PutOptions): void {
   const { width = 1.2, base, edges = 'both', overhang = 0 } = o, half = width / 2;
-  z.loft(name, [paint.side, paint.top, paint.side, paint.side], line, (t, p, i) => {
+  z.loft(name, overhang > 0 ? [paint.side, paint.side, paint.side, paint.top, paint.side] : [paint.side, paint.top, paint.side, paint.side], line, (t, p, i) => {
     const b = along(base, t, p, i) - p[1];
     return overhang > 0 ? [[half - overhang, b], [half - overhang, -.14], [half, -.14], [half, 0], [-half, 0], [-half, -.14], [-half + overhang, -.14], [-half + overhang, b]] as Rib[]
       : [[half, b], [half, 0], [-half, 0], [-half, b]] as Rib[];
   }, { ...o, capPaint: paint.side });
-  if (edges === 'both' || edges === 'left') z.rail(offset(line, half, line.closed ? 'out' : 'left'), { bare: true, name: 'Edge' });
-  if (edges === 'both' || edges === 'right') z.rail(offset(line, half, line.closed ? 'in' : 'right'), { bare: true, name: 'Edge' });
+  if (edges === 'both' || edges === 'left') z.rail(offset(line, half, line.closed ? 'out' : 'left'), { bare: true });
+  if (edges === 'both' || edges === 'right') z.rail(offset(line, half, line.closed ? 'in' : 'right'), { bare: true });
 }
 
 /** A low box to stand, manual and grind on: its long edges (or every edge) are ground on. */
@@ -233,15 +233,17 @@ export function kicker(z: Zone, name: string, paint: { ride: string; side: strin
   return [foot[0] + wx * length, floor + height, foot[1] + wz * length];
 }
 
+/** The way a flight goes, on the plan. (One step has no run of its own.) */
+const ahead = (s: Stairs, right: number): XZ => { const a = s.at(0, right), b = s.at(1, right); return [b[0] - a[0], b[2] - a[2]]; };
 /** Edges for a handrail down a flight: level over its landings, sloped with its steps. */
 export function handrail(z: Zone, s: Stairs, right: number, o: { over?: number; before?: number; after?: number } & RailOptions = {}): void {
   const { over = .85, before = 1.2, after = 1.2, ...rest } = o, a = s.at(0, right, over), b = s.at(s.run, right, over);
-  const [dx, dz] = [(b[0] - a[0]) / s.run, (b[2] - a[2]) / s.run];
+  const [dx, dz] = ahead(s, right);
   z.rail(curve([[a[0] - dx * before, a[1], a[2] - dz * before], a, [b[0], s.y + over, b[2]], [b[0] + dx * after, s.y + over, b[2] + dz * after]]), { height: over, posts: 2.6, ...rest });
 }
 /** A hubba: a sloped ledge down the side of a flight. */
 export function hubba(z: Zone, name: string, paint: { top: string; side: string }, s: Stairs, right: number, o: { over?: number; width?: number; before?: number; after?: number; base?: number } = {}): void {
-  const { over = .5, width = .9, before = 1.6, after = 1.4, base = s.y } = o, a = s.at(0, right, over), b = s.at(s.run, right, over), [dx, dz] = [(b[0] - a[0]) / s.run, (b[2] - a[2]) / s.run];
+  const { over = .5, width = .9, before = 1.6, after = 1.4, base = s.y } = o, a = s.at(0, right, over), b = s.at(s.run, right, over), [dx, dz] = ahead(s, right);
   ledge(z, name, paint, curve([[a[0] - dx * before, a[1], a[2] - dz * before], a, [b[0], s.y + over, b[2]], [b[0] + dx * after, s.y + over, b[2] + dz * after]]), { width, base });
 }
 

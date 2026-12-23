@@ -159,6 +159,8 @@ export function cloudSheet(tones: readonly [string, string, string] = ['#faf8f5'
     }
     sky.drawImage(layer, (k % 3) * cell, (k / 3 | 0) * cell);
   });
+  // (what is clear is white, a two hundred and fifty-fifth of it: black there would draw a dark hair round every cloud)
+  sky.globalCompositeOperation = 'destination-over'; sky.fillStyle = 'rgba(255, 255, 255, .0039)'; sky.fillRect(0, 0, canvas.width, canvas.height);
   const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = 8; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter;
   return texture;
 }

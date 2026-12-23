@@ -1,4 +1,4 @@
-import { along, distances, folded, sideways, type Along, type Curve, type Point, type Side } from './curves';
+import { curve, along, distances, folded, sideways, type Along, type Curve, type Point, type Side } from './curves';
 import { fill, type FillOptions } from './fill';
 
 // PARK KIT: the surfaces.
@@ -163,13 +163,8 @@ export function wall(lip: Curve, options: WallOptions): Wall {
     lattice(out, n + (lip.closed ? 1 : 0), rows + 1);
     surfaces.push(out);
   }
-  const end = (i: number): Point[] => {
-    const { p, to, s } = stations[i], rows = Math.max(1, Math.ceil(s.weight(s.length)));
-    return Array.from({ length: rows + 1 }, (_, r) => {
-      const q = s.at(r === rows ? s.length : s.weighed(s.weight(s.length) * r / rows)), out = s.run - q.x;
-      return r === rows ? p : [p[0] + dirs[i][0] * out, to + q.y, p[2] + dirs[i][1] * out] as Point;
-    });
-  };
+  // (its own corners, from its foot up: what closes an end shares them)
+  const end = (i: number): Point[] => curve(surfaces.slice().reverse().flatMap(({ positions: q }) => { const rows = q.length / 3 / (n + (lip.closed ? 1 : 0)); return Array.from({ length: rows }, (_, r) => q.slice((i * rows + r) * 3, (i * rows + r) * 3 + 3) as unknown as Point); })).points as Point[];
   return { surfaces, foot, ends: [end(0), end(n - 1)] };
 }
 
@@ -319,14 +314,18 @@ export function face(top: Curve, bottom: Along, side: Side, crease = 32): Surfac
 
 /** A round bar along a line in space. */
 export function tube(line: Curve, radius: Along, sides = 8, caps = true): Surface {
-  const p = line.points, n = p.length, at = distances(line), total = at[at.length - 1] || 1, columns = n + (line.closed ? 1 : 0), out = surface();
+  const p = line.points, n = p.length, columns = n + (line.closed ? 1 : 0), at = [0], out = surface();
+  for (let c = 1; c < columns; c++) at.push(at[c - 1] + Math.hypot(...p[c % n].map((v, k) => v - p[c - 1][k])));
+  const total = at[at.length - 1] || 1;
   const way = (i: number): V3 => {
     const a = p[line.closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = p[line.closed ? (i + 1) % n : Math.min(n - 1, i + 1)];
     return unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
   };
+  let up: V3 | undefined, first: V3 | undefined;
   for (let c = 0; c < columns; c++) {
     const i = c % n, t = way(i), r = along(radius, at[i] / total, p[i], i);
-    const u = Math.abs(t[1]) > .97 ? unit(cross(t, [1, 0, 0])) : unit(cross(t, [0, 1, 0])), v = cross(u, t);
+    const seed: V3 = c === n ? first! : up ?? (Math.abs(t[1]) > .97 ? cross(cross(t, [1, 0, 0]), t) : [0, 1, 0]), d = seed[0] * t[0] + seed[1] * t[1] + seed[2] * t[2];
+    const v = unit([seed[0] - t[0] * d, seed[1] - t[1] * d, seed[2] - t[2] * d]), u = cross(t, v); up = v; first ??= v;
     for (let k = 0; k <= sides; k++) {
       const a = k / sides * Math.PI * 2, nx = u[0] * Math.cos(a) + v[0] * Math.sin(a), ny = u[1] * Math.cos(a) + v[1] * Math.sin(a), nz = u[2] * Math.cos(a) + v[2] * Math.sin(a);
       out.positions.push(p[i][0] + nx * r, p[i][1] + ny * r, p[i][2] + nz * r); out.normals.push(nx, ny, nz); out.uvs.push(at[c], a * r);
