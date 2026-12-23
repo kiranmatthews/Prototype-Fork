@@ -2,7 +2,7 @@
 
 Generated from the game catalogue with `node tools/player-foley/inventory.mjs --write`. See the [listening guide](PLAYER_FOLEY.md) and [trigger map](PLAYER_SOUND_MAP.md).
 
-72 registered levels, 68 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
+73 registered levels, 69 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
 
 ## Surface tags
 
@@ -10,13 +10,13 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 9072 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| (untagged) | 9128 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
 | solid | 1646 | support | treehouse-trail / Exact visible river stone support 1 |
 | pavement | 623 | concrete | flats / ramp |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | stone | 318 | stone | flats / wall |
 | coast-terrain | 210 | support | test / Test Course 0 |
-| bay-paving | 152 | concrete | coastal-street-run / Market Flat |
+| bay-paving | 161 | concrete | coastal-street-run / Market Flat |
 | snow | 129 | snow | bonus-powderkeg-peak / Loading bay: arrival and the opening pile |
 | bridge-timber | 103 | wood | sky / Lashed transverse boards |
 | plank | 83 | wood | slipstream-descent / Overture / launch balcony |
@@ -27,24 +27,25 @@ This column runs the material resolver with the texture name alone. A tag marked
 | ice | 56 | ice | bonus-powderkeg-peak / Ice locker: slick floor under the stamper |
 | checker | 53 | concrete | drowned-crown / Wreck challenge · boarding room |
 | custard-sandstone | 51 | stone | custard-creek / Descending return-bend spillway |
+| wood | 49 | wood | treehouse-trail / Surviving bridge abutment support |
 | crown-limestone | 48 | stone | jungle-gate-run / Split Gate fuse court |
-| wood | 46 | wood | treehouse-trail / Surviving bridge abutment support |
+| treehouse-timber | 44 | wood | treehouse-trail / Long sunlit cavern timber halfpipe |
 | tribal-sunstone | 44 | stone | tribal-run / Rainwash Chutes · rooted climbing path |
 | nightworks-path | 42 | dirt | nightworks-after-hours / Freight loading dock |
 | desert-sandstone | 42 | stone | bryce-canyon / Packed sandstone trail 2432 |
 | kook-metal | 41 | metal | rooftop-relay / RR:1 shed roof |
-| treehouse-timber | 40 | wood | treehouse-trail / Long sunlit cavern timber halfpipe |
 | bay-terracotta | 40 | stone | coastal-street-run / Market Canal Gap launch |
 | sand | 38 | sand | coastal-street-run / Bahia continuous Treehouse sand 1 |
 | tribal-weave | 37 | wood | custard-creek / Waterfall spring 1 |
 | bahia-plaster | 37 | concrete | coastal-street-run / Bahia sandstone seawall 1 |
 | coast-timber | 35 | wood | test / Test Course 62 |
+| sunny-sand | 31 | sand | shore-thing / Beach |
+| treehouse-stone | 23 | stone | treehouse-trail / Visible shallow clear riverbed |
 | coast-bedrock | 23 | stone | test / Test Course 69 |
 | metal | 19 | metal | slipstream-descent / Overture / brass downhill |
 | coast-stone | 18 | stone | sky / Cloudhead temple |
 | creek-raft | 18 | wood | custard-creek / Reedbed ferry |
 | waterfall-timber | 15 | wood | bonus-waterfall-climb / First waterwheel |
-| treehouse-stone | 14 | stone | treehouse-trail / Visible shallow clear riverbed |
 | kook-paving | 14 | concrete | rooftop-relay / RR:0 roof |
 | bridge-ice | 11 | ice | sky / Frozen water over lashed boards |
 | crown-timber | 10 | wood | drowned-crown / Optional salvage balance beam |
@@ -61,18 +62,18 @@ This column runs the material resolver with the texture name alone. A tag marked
 | goo | 4 | mud | side-platform-lab / Sticky floor: 9 m at 1.4 m/s |
 | nightworks-basalt | 3 | stone | nightworks-after-hours / Counterweight ridge 1 |
 | waterfall-bark | 3 | wood | waterfall-climb / Ride the fallen cedar |
-| sunny-sand | 1 | sand | jungle-cup / Motu / sand island shelf |
+| coast-moss | 1 | grass | shore-thing / Thick moss |
 
 ## Authored flags and water styles
 
 | Flag | Pieces |
 | --- | ---: |
-| jungle-stream | 271 |
+| jungle-stream | 273 |
 | slip | 103 |
 | cloudRoad | 59 |
-| beachSand | 19 |
+| beachSand | 38 |
 | water | 11 |
-| groundSpeedLimit | 4 |
+| groundSpeedLimit | 8 |
 | swimDepth | 2 |
 
 ## Places to investigate
@@ -131,6 +132,7 @@ This table identifies candidate fixtures by their source components. Some cues d
 | side-pipe-lab-forward | 416 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
 | side-platform-lab | 399 | 10 | angryball, bonusplatform, box, checkpoint, clock, colouredgem, crumble, crystal, enemy, firetiki, fuse/switch, gate, glass, grindosaurus, hanging bridge, metal, mover, pendulum, pit, rail, returnportal, rope, ropeswing, sign, speedpad, spinbridge, stone, swim, terrain, thorn, torch, trampoline, trickgate, trickrail, tumblezone, vertramp, water, woodpath |
 | pier-pressure | 440 | 2 | box, checkpoint, clock, crystal, gate, ladder, pendulum, pit, rail, rigging, ropeladder, ropeswing, speedpad, trampoline, vertramp |
+| shore-thing | 1566 | 7 | box, checkpoint, clock, gate, rail, trampoline, vertramp, water |
 | ember-court | 52 | 1 | checkpoint, gate |
 | waterfall-climb | 957 | 6 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, gate, mover, pit, rail, spinbridge, trampoline, water |
 | powderkeg-peak | 1292 | 6 | bonusplatform, box, checkpoint, colouredgem, crumble, crusher, crystal, enemy, fuse/switch, gate, mover, pit, rail, returnportal, stone, torch |

@@ -1,0 +1,173 @@
+# Park kit: sculpted skateparks from code
+
+`src/parkKit/` draws the ground a skatepark is made of: bowls, gullies, spines, terraces, stairs, ledges, waves. Its output is
+ordinary level components, so the level editor, the validators and the exporter read such a park like any other course.
+Its first user is the grey box of the Motu Beach Invitational (`src/levels/motu-beach-park/`).
+
+A level built with it carries `toonPark` ([level file format](LEVEL_FILE_FORMAT.md)). Then it is ridden by the rules of the
+archived Shopify parks and drawn in their toon light and ink, with paints, sky, sea and plants of our own.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `curves.ts` | Lines: splines, straights joined by arcs, circles, offsets, slices |
+| `fill.ts` | Ground between lines, cut into triangles |
+| `shore.ts` | One wall under a lip that goes on for hundreds of metres, with mouths; ground in several paints; stripes |
+| `pictures.ts` | A painted picture on the ground, on an upright face, on a curved wall (cut out of that wall's own surface: hand it what the wall was drawn with) |
+| `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
+| `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
+| `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
+| `wave.ts`, `arcade.ts` | The crest of a breaking wave, a road on arches |
+| `ride.ts` | Hands a level's painted meshes and rails to the park rules |
+
+The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea,
+`src/motuBeachPictures.ts` draws its signs and murals.
+
+## Frame
+
+Level metres. X is east, Y up, Z south, so north is −Z. A bearing is 0 north, 90 east. A side is `left` or `right` as one
+travels a curve seen from above, `in` or `out` for a closed one. The rider is 2.72 m tall.
+
+```ts
+const plan = new ParkPlan(), z = plan.zone('Lagoon');
+const lip = C.spline([[-40, -10], [-34, -26], [0, -30], [10, -14], [6, 6], [-14, 14]], { closed: true, step: 1.6, y: 0 });
+P.bowl(z, 'Lagoon', { paint: 'lagoon', bands: [[.6, 'band']] }, lip, { to: -3.2, foot: 2.9, mouths: [{ at: [-14, 14], width: 10 }] });
+z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
+```
+
+- **A name is a body.** What shares a zone and a name is one body to the board; what shares the paint too is one shape to
+  the ink, with one outline. Give a bowl's wall, bands and floor one name (the parts do).
+- **Two surfaces that meet share the same curve.** The lip above is also the hole in the plaza, so there is no crack.
+- **Every line that can be ground is a rail or a coping.** A mesh has no edges of its own.
+- **Rock is `{ rock: true }`.** The board measures whatever climbs in a hollow curve as a wall to ride, and stops a slow rider
+  at its upper edge to drop in, even where that edge lies half a metre under the ground he is on. A cliff, a mountain or a
+  boulder says that it is none. Walls to ride (`wall` from 60° up, `bowl`, `trough`, `spine`, `shore`) say so themselves.
+- **`C.plot(...)` closes an outline** from lines and single corners. Each line is turned by itself to go on from where the last
+  one ended.
+- **A section that stands says where it faces.** `z.loft` turns an open section up; one that stands upright takes
+  `faces: 'left' | 'right'`. A closed section faces out.
+- **Paint on the ground lies low.** A stripe, a stream or a mark is a sheet with `solid: false`. Two coats lie two centimetres
+  apart, for places are kept to the centimetre and closer ones flicker. The top one stays under ten: a wheel is ten high and
+  would look sunk in it.
+- **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
+- **A road on arches keeps its parapets free.** Where a wall or a deck lies over a parapet, `arcade` takes
+  `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
+  Where its end stands free, `nose: [3, 0]` lets them climb out of the ground over three metres: a blunt end stops a board.
+
+The kit stops with a message where a shape cannot be right: a lip or a foot that folds over itself because its bend is tighter
+than its wall is deep, the two walls of a gully that meet, two lines of an outline that cross, an upright section that does not
+say where it faces, a corner that is no number.
+
+## Long shores
+
+A river, a bay or a chain of bowls is one lip and one `shore`: one body to the board, whose height, steepness and paint change on
+the way. `shore` puts copings where the wall stands up and leaves them away where it lies back.
+
+```ts
+const made = shore(z, 'River', LIP, {
+  down: 'right', to: (_, p) => bed(p[0], p[2]), foot: (_, p) => depth(p) * .9,       // the lip's own heights make the wall high or low
+  mouths: [{ at: [58, 23], width: 9, steepest: 38, foot: 5, crown: 3.2 }],            // here one rides in and out
+  gaps: [{ at: [23, -9], width: 9 }],                                                 // here a bridge lands: no coping
+  paint: (p) => p[0] > 42 ? ['band-coral', 'sun'] : ['band', 'lagoon'],
+});
+painted(z, 'River', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => x > 44 ? 'wave-deep' : 'lagoon-floor');
+```
+
+- `lead` and `tail` join its first and last coping to those of a gully that runs into it.
+- `crest` (`wave.ts`) stands a wave's back behind a stretch of the lip and throws it over where it breaks.
+- `stripe` paints a line on the ground. `roomy` moves such a line to where it keeps clear of the walls.
+- `C.reach(LIP, x, z)` gives the distance to a lip and its height there: ground that rises towards a high lip is
+  `relief: (x, q) => C.lerp(e.y, level, C.ramp(e.distance, flat, flat + long))`.
+
+## How the board meets it
+
+`ride.ts` hands the painted meshes to the engine as the archived parks do, with these differences. Their own maps are untouched.
+
+- **Landings are swept.** A park of the kit says so in its header (`swept`). A rider who comes down on a slope is met on the way
+  he flew during the step, so that nobody drops through a thin bank at speed. Walls to ride keep the engine's own rule.
+- **Upright sides come in strips.** The engine takes a wall to be as high along each of its triangles as that triangle's highest
+  corner. The side of a bank or of a flight of steps runs down to nothing, so a flat upright face whose top climbs is cut into
+  strips of 0.2 m of height. Then it stops a board only where it is as high as it looks.
+- **Walls to ride are told, not guessed.** The engine measures which faces climb like a quarter, and misses single triangles where
+  a lip rises or falls: there a wall was ground, and stopped a board. A body's ridden faces now come first in its collider, with
+  their number (`walls`).
+- **Four rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
+  theirs. The line of an edge ends where its ledge does. A bar met too flat to throw him glances him off at any speed. When he
+  hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed.
+
+An upright front of more than 0.25 m stops a board dead. Where people ride, give a block a sloping nose.
+
+## What rides
+
+Measured on the real `Player` and `Level`.
+
+| Thing | Rule |
+|---|---|
+| Wall to air from | 90° at the lip, `crown` 0, `foot` 0.85 to 1 × its height, a coping on the lip |
+| Wall to ride out of | 40° or less at the lip, or `crown` 2 to 3.5; no coping |
+| Never | A lip of 46–54° (he rolls out or hangs, at random); anything past vertical |
+| Coping or rail on a bank's sharp crest | Trips the board from 20° up. Use `crown` 2, or lay the line 0.5 m back in the deck |
+| Spine | Copings 0.5–1.5 m apart, at one height. He crosses with a tap of X in the hang, stick over the lip |
+| Deck behind a wall to air from | 8 m deep, if people are meant to land on it |
+| Closed lip | Radius at least the wall's height + 2 m |
+| Coping where a wall runs out | Ends where the wall is lower than 1 m |
+| Kerb, step | 0.25 m is rolled over. More is a wall |
+| Stairs | Down at any speed. Up on the board only with treads of 0.8 m or more |
+| Kicker | Lip of 35° or less |
+| Landing zones | No grind line within 2 m of where people land without grinding |
+| Rail or ledge | Caught from up to 1.7 m to the side. 12 to 15 m of clear ground behind its end |
+| Pad to land on | 3 m wide or more |
+| Upright wall ahead | Met at more than 50° he falls from about 22 m/s |
+| Deck across a lip | Less than 0.6 m over the coping it takes a slow rider through: stand an unseen plank before the lip |
+| Roof over a line | The height of his jump and 2.5 m more |
+
+| Wall | Speed at its foot that coasts to its lip | Pumped from 12: metres over the lip | From 19 |
+|---|---:|---:|---:|
+| 2.4 m | 14 | 2.3 | 5.9 |
+| 3.6 m | 17 | 1.9 | 5.6 |
+| 5 m | 20 | 1.2 | 5.2 |
+| 7 m | 25 | 0.9 | 5.0 |
+| 9 m | 29 | 0.5 | 4.7 |
+
+| Speed | Metres per second |
+|---|---|
+| Pushing on the flat | 12 |
+| Holding X | 19 after 12 m, 23 after 22 m |
+| Foot of a roll-in | 3 m drop: 20; 6 m: 25; 9 m: 29; 12 m: 30 |
+| Lost on the flat | With the stick held forward 0.5 every 10 m up to 23, 2 every 10 m above that. With the stick let go 2 to 2.5 in the first 10 m from 19 to 23, 4 from 30 |
+
+A full ollie is 1.78 m high and reaches 7.5 m at 12, 9.9 at 16, 11.8 at 19. Rolling off an edge gives no height. A drop of up
+to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at 19 and 32 at 23.
+
+## Limits
+
+One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 30 characters of
+level data. The Motu Beach park is the largest so far. A level edited in the browser has to fit the browser's storage with the
+owner's other edits; one that does not can still be exported. Floors need few triangles: `spacing` 5 to 8 on the flat, 2 to 3 in
+bowls.
+
+Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
+A park's ground is a skin, hollow underneath. List where it is hollow over the water as `toonPark.land`, a few metres inside
+the shore: whoever gets under it is then taken back up. That is a net, not a floor: close every gap all the same
+(`tools/check-toon-park.mjs` names them). Lava and the like: a painted sheet that is only seen, and an unseen one with
+`outOfBounds: true` just under it.
+
+## Checking
+
+```bash
+node tools/check-toon-park.mjs
+```
+
+It measures a park in a minute, without a browser: copings without a wall, trip wires, lips at a bad angle, grind lines that run
+into a body, cracks, holes, gaps a rider falls through, faces seen from behind, two surfaces in one plane, floating pieces, and
+places one cannot walk out of. Name a level id or a file to check another park.
+
+`tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
+what he does on the way (`pump`, `pop`, `grind`, `cross`). A ride is clean when he reaches the end on his board without a fall or a
+stop, and everything he was told to do came off: a grind that never caught or a crossing that never came counts against it. A line
+may say what he must have under him (`on: 'River'`). With `park.film = true` before the ride, `frames(ride)` are the chase
+camera's views along it, so that a line can be judged by what the player sees.
+
+A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` for the
+whole park, `tools/motu-beach-district-lines.mjs` for each district, and `npm run check:motu-greybox`.

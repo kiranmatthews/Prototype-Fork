@@ -95,6 +95,8 @@ export class Input {
   private prevMapGreybox = false;
   private prevMapQuit = false;
   private menuReleaseGuard = false;
+  /** The keyboard was used last, whatever else is plugged in (InputPromptSystem.followHands). */
+  private typing = false;
 
   // padOnly: one claimed gamepad only, no keyboard, no touch overlay and no
   // listeners (headless harnesses use it).
@@ -118,6 +120,7 @@ export class Input {
         e.preventDefault();
       }
       this.keys.add(e.code);
+      this.typing = true;
       // Edge flags are set straight from the event so even a press shorter
       // than one frame is never dropped.
       if (!e.repeat) {
@@ -200,7 +203,8 @@ export class Input {
     let touchJumpCancelled = false;
 
     const pad = this.pollGamepad();
-    if (!this.padOnly) inputPrompts.update(pad, this.touch?.enabled ?? false);
+    if (pad?.buttons.some(b => b.pressed) || Math.hypot(pad?.axes[0] ?? 0, pad?.axes[1] ?? 0) > .5 || this.touch?.inUse) this.typing = false;
+    if (!this.padOnly) inputPrompts.update(pad, this.touch?.enabled ?? false, this.typing);
     if (pad) {
       // ANALOG stick: radial deadzone, then rescaled so a full push is 1.
       // Passing the true direction through (not snapping to 8 ways) is what

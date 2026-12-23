@@ -11,8 +11,10 @@ const DOME_RADIUS = 1000, CLOUD_DISTANCE = 820;
 const SUN_CHORD = 2 * Math.sin(THREE.MathUtils.degToRad(3.5 / 2) / 2);
 export const SKY_HORIZON = '#b3e1e4';
 const SKY_ZENITH = '#45b2cc', SKY_SUN = '#fff6dc', SKY_SPREAD = .42;
-/** [azimuth, elevation (degrees), size, sheet of the six, flipped] — the archive's own list of its cards. */
-const CARDS: readonly (readonly [number, number, number, number, boolean])[] = [
+/** A cloud: [azimuth, elevation (degrees), size, sheet of the six, flipped]. */
+export type CloudCard = readonly [number, number, number, number, boolean];
+/** The archive's own list of its cards. */
+const CARDS: readonly CloudCard[] = [
   [-178, 14, 300, 0, false], [-158, 5, 210, 3, false], [-136, 19, 200, 1, false], [-112, 9, 320, 4, true],
   [-90, 23, 200, 5, false], [-70, 6, 260, 2, true], [-48, 15, 330, 0, true], [-14, 23, 170, 1, true],
   [-8, 4, 240, 3, false], [11, 10, 280, 3, true], [30, 18, 300, 4, false], [42.5, 6.2, 200, 2, false],
@@ -59,10 +61,10 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function cloudCards(): THREE.BufferGeometry {
+function cloudCards(cards: readonly CloudCard[]): THREE.BufferGeometry {
   const positions: number[] = [], uvs: number[] = [], index: number[] = [];
   const matrix = new THREE.Matrix4(), point = new THREE.Vector3();
-  for (const [azimuth, elevation, size, sheet, flip] of CARDS) {
+  for (const [azimuth, elevation, size, sheet, flip] of cards) {
     const l = THREE.MathUtils.degToRad(azimuth), u = THREE.MathUtils.degToRad(elevation);
     matrix.makeRotationY(l + Math.PI).setPosition(Math.sin(l) * Math.cos(u) * CLOUD_DISTANCE, Math.sin(u) * CLOUD_DISTANCE,
       Math.cos(l) * Math.cos(u) * CLOUD_DISTANCE);
@@ -89,9 +91,9 @@ export interface ShopifyParkSky {
 }
 
 /** The sky, its sun along `sun`. `frame` is told each time the sky is drawn (once a frame the park is seen in), with
- * the camera it is drawn for. */
+ * the camera it is drawn for. `ring` says where its clouds stand. */
 export function createShopifyParkSky(clouds: THREE.Texture | null, sun: THREE.Vector3,
-  frame: (camera: THREE.Camera) => void): ShopifyParkSky {
+  frame: (camera: THREE.Camera) => void, ring: readonly CloudCard[] = CARDS): ShopifyParkSky {
   const group = new THREE.Group();
   group.name = 'Shopify park sky';
   const drawn = {dome: 0, clouds: 0};
@@ -118,7 +120,7 @@ export function createShopifyParkSky(clouds: THREE.Texture | null, sun: THREE.Ve
   let cards: THREE.Mesh | null = null;
   if (clouds) {
     clouds.colorSpace = THREE.SRGBColorSpace; clouds.anisotropy = 8; clouds.needsUpdate = true;
-    cards = new THREE.Mesh(cloudCards(), new THREE.ShaderMaterial({
+    cards = new THREE.Mesh(cloudCards(ring), new THREE.ShaderMaterial({
       name: 'Shopify park clouds', vertexShader: CLOUD_VERTEX, fragmentShader: CLOUD_FRAGMENT, side: THREE.DoubleSide,
       depthTest: false, depthWrite: false, fog: false, blending: THREE.CustomBlending,
       blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,

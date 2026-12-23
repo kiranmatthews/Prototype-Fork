@@ -358,5 +358,10 @@
   "Menu": "Menü",
   "View": "Ansicht",
   "Plus": "Plus",
-  "Minus": "Minus"
+  "Minus": "Minus",
+  "Tap": "Tippen",
+  "Hold": "Halten",
+  "Drag": "Ziehen",
+  "Let go!": "Loslassen!",
+  "Space": "Leertaste"
 }
