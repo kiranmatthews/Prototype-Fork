@@ -30,6 +30,7 @@ The first part runs up the beach with the camera behind. It turns a corner and i
 | Two logs | Jump | Half a metre: too high to walk over, and any jump clears it. The second is eleven metres on, for the rhythm of it |
 | A ledge | Jump up, or climb | Two metres: he catches the edge by himself |
 | The first checkpoint box | What a checkpoint is | It stands in the only gap |
+| Three steps | Whatever the ledge taught | He says a word only to somebody who stands before one |
 | The corner | Go right | The bend brings him onto the line whatever is held |
 | A garden wall | Double jump | Three metres: one jump cannot do it, and it can be tried again on the spot |
 | A box on a rock in a pool | The same two jumps, as a bet | Falling in is no loss: he wades on, climbs the rock and gets out on the right |
@@ -98,8 +99,9 @@ Three things about the course follow from the engine and are easy to break:
 
 - There is one rise that a board has to take, the kick at the end of the hill, and it has the whole hill behind it.
   A board that stops on an upward slope of a side line does not get going again by itself.
-- Decks are six metres deep and the line is walled by containment paths. A plain wall lets a wallride through, and a
-  narrow deck lets Grind find its edge.
+- Decks are six metres deep, and the beach and the line are walled by containment paths. A plain wall lets a wallride
+  through, and it lets go of somebody who is pressed along it past the end of a rock. A narrow deck lets Grind find
+  its edge.
 - Nothing drawn in front of the line begins sooner than the wall it belongs to, or it hides him where he stands
   before it.
 

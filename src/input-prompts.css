@@ -10,7 +10,7 @@
 .input-prompt-row .input-glyph { --prompt-icon-size:2.2em; }
 .input-glyph.input-glyph-touch-text { width:auto; height:auto; font:inherit; }
 /* The Canvas twin stretches each picture to its host's box, so the box keeps the picture's shape. */
-.input-prompt-row .input-glyph[data-input-action="move"] { --prompt-icon-size:2.9em; }
-.input-prompt-row .input-glyph[data-input-action="moveSide"][data-prompt-family="keyboard"] { --prompt-icon-size:1.6em; }
-.input-glyph[data-input-action="move"][data-prompt-family="keyboard"] { width:calc(var(--prompt-icon-size)*1.5); }
-.input-glyph[data-input-action="moveSide"][data-prompt-family="keyboard"] { width:calc(var(--prompt-icon-size)*2); }
+.input-prompt-row .input-glyph[data-input-action="moveUp"] { --prompt-icon-size:2.9em; }
+.input-prompt-row .input-glyph:is([data-input-action="moveRight"],[data-input-action="moveLeft"])[data-prompt-family="keyboard"] { --prompt-icon-size:1.6em; }
+.input-glyph[data-input-action="moveUp"][data-prompt-family="keyboard"] { width:calc(var(--prompt-icon-size)*1.5); }
+.input-glyph:is([data-input-action="moveRight"],[data-input-action="moveLeft"])[data-prompt-family="keyboard"] { width:calc(var(--prompt-icon-size)*2); }

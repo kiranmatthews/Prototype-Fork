@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData, CustomOceanData } from '../level';
 import { BAY_ATMOSPHERE } from './banana-bay-theme';
-import { BEACH, HIGH, LINE, SHORE as S, SLANTS, STEP } from './shore-thing-course';
+import { BEACH, GARDEN as A, HIGH, LINE, SHORE as S, SLANTS, STEP } from './shore-thing-course';
 import { bunting, campfire, cascade, foam, lantern, mix, palm, prop, shape, sheet, smooth, speck, surfboard, type P } from './shore-thing-kit';
-import { beach, FACES, land, LAND, SEA, top, WATER } from './shore-thing-land';
+import { beach, FACES, garden, land, LAND, RAMPS, SEA, SEAM, top, WATER } from './shore-thing-land';
 
 // SHORE THING, WHAT STANDS ON THE LAND. A beach with a small hotel on it that closed long ago, and the jungle has had it since.
 // What is left of it is what the player meets: boxes, a garden wall, a boardwalk with one beam standing, two pools. Nobody says so.
@@ -25,8 +25,8 @@ const rock = (p: P, s: P, yaw: number, more: Partial<CustomComponent> = {}): Cus
 const cliff = (p: P, s: P, yaw: number, nm = 'Cliff'): CustomComponent => prop('sunnycliff', p, s, yaw, { nm });
 
 // ================================================================ up the beach ==
-for (let z = 40, i = 0; z > -208; z -= 9.6, i++) {
-  const back = z < -178 ? 4 : 0, far = z < -120; // (the way bends to the right there, but the eye goes straight on)
+for (let z = 40, i = 0; z > LINE - 8; z -= 9.6, i++) {
+  const back = z < LINE + 22 ? 4 : 0, far = z < LINE + 80; // (the way bends to the right there, but the eye goes straight on)
   add(thicket([-19.5 - (i % 2) * 2.4 - back, beach(-20, z) - .5, z], 1.15 + speck(i, 1) * .15, 90 + i * 47));
   if (i % 2 === 0) add(palm(-12.9 - speck(i, 2) * 2 - back, beach(-13, z) - .3, z + 2, 1.02 + speck(i, 3) * .4, speck(i, 4) * 80 - 40).map(c => i === 4 ? { ...c, castShadow: false } : c)); else if (!far) add(palm(-16.4 - speck(i, 18) * 2 - back, beach(-16.6, z) - .3, z + 1, 1.2 + speck(i, 19) * .3, speck(i, 20) * 120 - 60));
   if (i % 3 === 1) add(tree([-33 - (i % 2) * 5, beach(-33, z) - .6, z], 27 + speck(i, 5) * 6, i * 71));
@@ -48,18 +48,21 @@ for (const [k, [x0, z0, x1, z1, y, h]] of SLANTS.entries()) { const l = Math.hyp
 // the rocks with the gap that is full of boxes
 for (const s of [-1, 1]) add(rock([s * 5.4, -.5, -BEACH.boxes], [7.6, 4.2, 3.1], s < 0 ? 4 : 184, PALE), rock([s * 9.3, -.7, -BEACH.boxes - .4], [4.2, 3.2, 3.6], s * 70, PALE), fern([s * 7.6, 0, -BEACH.boxes + 1.7], .7, 2 + s));
 add(palm(-10.6, .2, -BEACH.boxes - 2.6, 1.2, 12), hibiscus([-7.4, 0, -BEACH.boxes - 2.2], .9, 20));
+// two more with a crab in the gap between them
+for (const s of [-1, 1]) add(rock([s * 5.9, -.5, -BEACH.crab], [7.6, 3.4, 3.1], s < 0 ? 184 : 4, PALE), rock([s * 9.6, -.7, -BEACH.crab - .3], [4.2, 2.8, 3.6], s * 110, PALE), fern([s * 8, 0, -BEACH.crab + 1.8], .7, 4 + s));
+add(palm(10.9, .1, -BEACH.crab - 2.4, 1.1, 190), hibiscus([-7.8, 0, -BEACH.crab - 2], .9, 200));
 for (const s of [-1, 1]) add(rock([s * 5.6, BEACH.ledgeY - .5, -BEACH.stop - .2], [7.4, 3.9, 3], s < 0 ? 4 : 184, PALE));
 // driftwood from edge to edge, twice
 for (const d of [BEACH.log, BEACH.log2]) for (let i = 0; i < 4; i++) add(prop('carvedlog', [-7.1 + i * 4.75, -.1, -d + (speck(i, d) - .5) * .12], [5.3, .66 - (i % 2) * .05, 1.06], i * 180 + (speck(i, d + 1) - .5) * 5, { ...PALE, nm: 'Driftwood log' }));
 add(hibiscus([-9.4, 0, -BEACH.log - 1.8], .9, 80), prop('coastv2grass', [8.7, 0, -BEACH.log2 - 1.4], [1.8, .5, 1.8], 20, FLAT));
 // the ledge, and three steps up under the trees
 for (const [k, d] of FACES.entries()) { const y = k ? BEACH.ledgeY + STEP * (k - 1) : 0, h = k ? STEP : BEACH.ledgeY; for (let i = 0; i < 6; i++) add(rock([-8.4 + i * 3.5, y - .35, -d - 1.02], [4.3, h + .26 + speck(i, 7 + k) * .06, 2.5], i * 180 + speck(i, 8 + k) * 14, { color: '#d9cba6' })); }
-for (let z = -BEACH.ledge - 4, i = 0; z > -198; z -= 6.4, i++) {
+for (let z = -BEACH.ledge - 4, i = 0; z > LINE + 2; z -= 6.4, i++) {
   const x = 12.2 + speck(i, 9) * 1.6, y = beach(x, z);
   add(rock([x + 1.6, y - 1.4, z], [4.6, 2.6, 4.4], i * 67, { color: '#d9cba6' }), i % 2 ? fern([10.3, beach(10.3, z - 2) - .1, z - 2], .9, i) : hibiscus([10.4, beach(10.4, z - 2) - .1, z - 2], 1, i * 57));
-  if (i % 3 === 1 && z > -160) add(palm(13.4, beach(13.4, z) - .5, z + 2, 1.1 + speck(i, 10) * .25, 170 + i * 20)); // (past there they would stand before the eye when it comes round)
+  if (i % 3 === 1 && z > LINE + 40) add(palm(13.4, beach(13.4, z) - .5, z + 2, 1.1 + speck(i, 10) * .25, 170 + i * 20)); // (past there they would stand before the eye when it comes round)
 }
-add(bunting([-9.8, 14.4, -170], [11.6, 13.8, -170], 1.6), palm(-10.2, 7, -170.4, 1.1, 30), palm(10.6, beach(10.6, -170) - .4, -170.4, 1, 178));
+const BEND = LINE + 30; add(bunting([-9.8, 14.4, BEND], [11.6, 13.8, BEND], 1.6), palm(-10.2, 7, BEND - .4, 1.1, 30), palm(10.6, beach(10.6, BEND) - .4, BEND - .4, 1, 178));
 add(rock(at(14.2, 11.8, .9), [4.6, 2.4, 3.4], 30), fern(at(16.4, 10.6), 1, 3)); // (over the seam where the two grounds meet)
 for (const [x, z, k] of [[46, -66, 1], [96, -118, 1.7], [150, -40, 2.3]] as const) { // little islands in the bay
   add(cliff([x, -4, z], [15 * k, 10 * k, 12 * k], x, 'Island'), cliff([x + 4 * k, -4, z - 3 * k], [11 * k, 13 * k, 9 * k], x + 80, 'Island'));
@@ -67,38 +70,37 @@ for (const [x, z, k] of [[46, -66, 1], [96, -118, 1.7], [150, -40, 2.3]] as cons
 }
 
 // ================================================================ along the shore: the rows ==
-type Zone = 'garden' | 'pond' | 'head' | 'beach' | 'top' | 'jungle' | 'pools' | 'down' | 'cove';
-const zone = (x: number): Zone => x < 102 ? 'garden' : x < 121 ? 'pond' : x < 164 ? 'head' : x < 232 ? 'beach' : x < 328 ? 'top' : x < 426 ? 'jungle' : x < 473 ? 'pools' : x < S.shelf ? 'down' : 'cove';
-for (let x = -52, i = 0; x < 578; x += 5.4, i++) {
+type Zone = 'garden' | 'pond' | 'head' | 'beach' | 'top' | 'jungle' | 'pools' | 'down' | 'water' | 'climb';
+const zone = (x: number): Zone => x < 102 ? 'garden' : x < 121 ? 'pond' : x < 164 ? 'head' : x < S.step - 4 ? 'beach' : x < S.log[0] - 2 ? 'top' : x < S.moss[0] - 6 ? 'jungle' : x < S.down[0] + 1 ? 'pools' : x < S.kick + 6 ? 'down' : x < S.high - 6 ? 'water' : 'climb';
+for (let x = -52, i = 0; x < SEAM - 2; x += 5.4, i++) {
   const z = zone(x), a = speck(i, 11), b = speck(i, 12);
-  if (z === 'head' || z === 'pond' || z === 'cove' || x > 99 && x < 125) continue;
+  if (z === 'head' || z === 'pond' || x > 99 && x < 125) continue;
   if (z !== 'pools' && z !== 'beach') add(cover(at(x, -4.9 - a, .15), i));
-  if (x > 562) continue;
-  if (z === 'garden' || z === 'down' || z === 'top') { if (i % 3 === 0) add(hibiscus(at(x + 2, -5.2 - b), 1 + a * .4, i * 57)); if (i % 3 === 1) add(fern(at(x + 2.4, -6.4 - b), 1.1, i)); }
+  if (z === 'garden' || z === 'down' || z === 'top' || z === 'water' || z === 'climb') { if (i % 3 === 0) add(hibiscus(at(x + 2, -5.2 - b), 1 + a * .4, i * 57)); if (i % 3 === 1) add(fern(at(x + 2.4, -6.4 - b), 1.1, i)); }
   if (z === 'jungle') add(fern(at(x + 2.4, -5.9 - b), 1.15 + a * .3, i));
   if (z === 'beach' && i % 2) add(prop('coastv2grass', at(x, -5 - 3 * a, 0), [2, .55, 2], i * 40, FLAT), i % 4 === 1 ? prop('jungleleaf', at(x + 2, -9.6 - b), [3.6, 2.2, 3.2], i * 83) : fern(at(x + 2, -10.6), 1, i));
   if (z === 'top') { if (i % 2) add(thicket(at(x, -13 - 3 * a, .5), .62 + b * .2, i * 137.5)); } // open to the sky up here
   else add(thicket(at(x, (z === 'pools' ? -13.4 : z === 'beach' ? -15 : -10.4) - 2.6 * a, .5), .95 + b * .2, i * 137.5));
 }
-for (let x = -44, i = 0; x < 576; x += 17.5, i++) {
+for (let x = -44, i = 0; x < SEAM - 12; x += 17.5, i++) {
   const z = zone(x); if (z === 'top' || z === 'pond' || z === 'head' && x < 159) continue;
   add(tree(at(x, -20 - (i % 2) * 6, .8), 26 + speck(i, 13) * 6, i * 71));
   if (z === 'jungle') add(prop('trialsv3bough', [x + 6, top(x) + 11.2 + (i % 2) * 1.5, LINE - 6], [20, 7.7, 9.3], i * 17));
 }
-for (const x of [-22, 22, 38, 57, 80, 93, 170, 183, 200, 218, 229, 241, 255, 271, 282, 298, 316, 432, 454, 468, 481, 498, 515, 535, 553, 571]) { const i = Math.round(x), far = zone(x) === 'pools' ? 10.4 : 6.6 + speck(i, 14) * 2.6; add(palm(x, land(x, -far) - .35, LINE - far, 1.08 + speck(i, 15) * .38, i * 97 % 360)); }
-for (let x = -30, i = 0; x < 560; x += 52, i++) add(prop('treehouserepairgrove', [x, top(x) - 3.4, LINE - 47 - (i % 2) * 7], [76, 31.75, .02], 0, { color: '#c4d6c4', ...FLAT }));
-for (let x = 20; x < 530; x += 170) add(prop('treehouserepairridge', [x, top(x) - 12, LINE - 92], [220, 91.9, .02], 0, { color: '#cbdccf', ...FLAT }));
+for (const x of [-22, 22, 38, 57, 80, 93, 170, 183, 200, 219, 233, 248, 262, 279, 294, 307, 319, 333, 349, 360, 376, 394, 406, 558, 580, 594, 619, 636, 653, 673, 690, 706, 724, 739, 757, 773, 788, 806, 823, 838]) { const i = Math.round(x), far = zone(x) === 'pools' ? 10.4 : 6.6 + speck(i, 14) * 2.6; add(palm(x, land(x, -far) - .35, LINE - far, 1.08 + speck(i, 15) * .38, i * 97 % 360)); }
+for (let x = -30, i = 0; x < 810; x += 52, i++) add(prop('treehouserepairgrove', [x, top(x) - 3.4, LINE - 47 - (i % 2) * 7], [76, 31.75, .02], 0, { color: '#c4d6c4', ...FLAT }));
+for (let x = 20; x < 710; x += 170) add(prop('treehouserepairridge', [x, top(x) - 12, LINE - 92], [220, 91.9, .02], 0, { color: '#cbdccf', ...FLAT }));
 
 // ---------------------------------------------------------------- the bank in front --
-const LIPS: readonly (readonly [number, number])[] = [[28, 104.6], [330.6, 391.6], [392.6, 428.6], [521, 563]];
+const LIPS: readonly (readonly [number, number])[] = [[28, 104.6], [S.log[0] + .6, S.log2[0] - .4], [S.log2[0] + .6, S.moss[0] - 3.4], [S.high + 1, S.climb[0]], [S.climb[1], 862]];
 for (const [a, b] of LIPS) for (let x = a + 3.7, i = 0; x < b - 2; x += 6.6, i++) {
   const slope = (land(x + 3, 3) - land(x - 3, 3)) / 6; // the lip lies along the ground it holds
   if (Math.abs(slope) < .03) add(prop(i % 2 ? 'trialsv2earthbanka' : 'trialsv2earthbankb', [x, land(x, 2.8) - 1.5, LINE + 3.5], [7.4, 1.5, 1.7], 0, { ...FLAT, nm: 'Edge of the bank' }));
 }
-for (let x = 20, i = 0; x < 580; x += 4.7, i++) {
+for (let x = 20, i = 0; x < 880; x += 4.7, i++) {
   const z = zone(x), a = speck(i, 16), b = speck(i, 17);
-  if (z === 'pond' || z === 'head' || z === 'beach' || z === 'top' || x > 562) continue;
-  if (z === 'pools') { if (x > 432 && x < 468) add(i % 2 ? hibiscus(at(x, 4.2 + a * .6), 1.15, i * 57) : fern(at(x, 4.4 + b), 1.05, i), cover(at(x + 2, 6.6 + a), i)); else add(thicket(at(x, 4.8, .4), .42, i * 50)); continue; }
+  if (z === 'pond' || z === 'head' || z === 'beach' || z === 'top' || z === 'water') continue;
+  if (z === 'pools') { if (x > S.moss[0] && x < S.out + 6) add(i % 2 ? hibiscus(at(x, 4.2 + a * .6), 1.15, i * 57) : fern(at(x, 4.4 + b), 1.05, i), cover(at(x + 2, 6.6 + a), i)); else add(thicket(at(x, 4.8, .4), .42, i * 50)); continue; }
   add(fern(at(x, 5.8 + a * 1.4), 1 + b * .3, i), i % 2 ? cover(at(x + 2, 8 + b), i) : hibiscus(at(x + 2.2, 7.4 + a), 1.1 + b * .3, i * 57));
   if (i % 4 === 1) add(rock(at(x + 1, 9.4, .8), [3.6, 2.2, 3], i * 77)); if (z === 'jungle' && i % 2) add(prop('junglevine', [x + 1, land(x + 1, 3) - 2.5, LINE + 4.3], [3.4, 2.4, 1], 0, FLAT));
 }
@@ -150,15 +152,17 @@ for (const [x, d] of [[S.cave[0] + 4, 5.2], [S.board + 3, 5.6], [S.board + 5, 7.
 // ================================================================ the little beach ==
 add(prop('trialsv2crabshack', [212, land(212, -9) - .1, LINE - 9.6], [10, 8, 9], 6, { castShadow: true, nm: 'Old surf shack' }), surfboard([205.6, land(205, -5.4), LINE - 5.6], 14, '#ee8c75', '#fff3d8', 10), surfboard([204.5, land(204, -5.8), LINE - 6.1], 26, '#aaca79', '#fff3d8', 12), surfboard([218.6, land(218, -5.6), LINE - 5.9], -14, '#32aab6', '#f2c468', 10),
   prop('kookterrace', at(177, -6.6, 0), [5.4, 4.72, 5.29], 24, { castShadow: true }), bunting([203.5, 7.4, LINE - 5.4], [220, 6.8, LINE - 5.4], 1), prop('carvedlog', at(168, -4.6), [4.4, .7, .8], 14, { ...PALE, nm: 'Driftwood' }), prop('carvedlog', at(193, 6.8), [4.6, .6, .8], -10, { ...PALE, nm: 'Driftwood' }));
-for (const [x, d, w] of [[174, 8.4, 3.4], [185, 11, 4.4], [201, 9.8, 3.6], [215, 10.6, 4.4], [227, 8.6, 3.8]] as const) add(rock(at(x, d, .8), [w, w * .5, w * .85], x * 31, PALE));
+add(prop('kookterrace', at(247, -6.8, 0), [5.4, 4.72, 5.29], -18, { castShadow: true }), prop('kookterrace', at(285, -7, 0), [5.4, 4.72, 5.29], 30, { castShadow: true }), surfboard([252.4, land(252, -5.6), LINE - 5.8], 18, '#f2c468', '#174d60', 12), surfboard([253.6, land(253, -5.9), LINE - 6.2], -10, '#ee8c75', '#fff3d8', 10),
+  bunting([255.4, 7, LINE - 5.6], [275, 6.6, LINE - 5.6], 1.1), prop('carvedlog', at(270, -4.8), [4.4, .7, .8], -12, { ...PALE, nm: 'Driftwood' }), prop('carvedlog', at(236, 7), [4.6, .6, .8], 12, { ...PALE, nm: 'Driftwood' }), prop('carvedlog', at(290, 6.6), [4.2, .6, .75], -16, { ...PALE, nm: 'Driftwood' }), surfboard([262, land(262, 7.4) + .08, LINE + 7.4], 70, '#32aab6', '#f2c468', 84));
+for (const [x, d, w] of [[174, 8.4, 3.4], [185, 11, 4.4], [201, 9.8, 3.6], [215, 10.6, 4.4], [227, 8.6, 3.8], [243, 10.8, 4.2], [256, 8.8, 3.4], [273, 10.4, 4.4], [284, 11.6, 3.8], [299, 8.8, 4], [307, 9.6, 4.6]] as const) add(rock(at(x, d, .8), [w, w * .5, w * .85], x * 31, PALE));
 
 // ================================================================ up on the cliff ==
 // (no rock before the line begins sooner than what he runs into: he is seen all the way up to it, and all the way up it)
 wall(S.step + 1.7, S.sail[1] + .2, -3, S.stepY - .15, 5.8, 31); wall(S.sail[1] + 1.5, S.log[0] + .1, -3, S.topY - .2, 5.8, 41);
 for (let x = S.sail[1] + 3, i = 0; x < S.log[0] - 1; x += 5.4, i++) add(cover([x, S.topY - .5, LINE + 3.4], i, .7), i % 3 === 1 ? prop('bayvine', [x + 2, S.topY - 4.4, LINE + 7.6], [2.6, 4.2, 1.2], 0) : []);
-for (const [x, y, w, h, d, yaw] of [[227, -.6, 10, 6.4, -10.4, 0], [233.4, .4, 10.4, 9.6, -8, 180], [240.4, S.stepY - 1.6, 10, 9.6, -7, 0], [248.4, S.stepY - 1.6, 11.4, 11, -6.7, 180]] as const) add(cliff([x, y, LINE + d], [w, h, 6.4], yaw, 'Rock behind the trampoline'));
-add(prop('bayvine', [236.6, 6.2, LINE - 4.7], [2.6, 4.2, 1.2], 0), prop('bayvine', [252, 8.6, LINE - 3.3], [2.4, 4.2, 1.2], 0), fern([S.step + 2, S.stepY - .1, LINE - 3], .8, 1), hibiscus([S.step + 5.4, S.stepY - .1, LINE - 3.1], .85, 70), cover([S.sail[1] - 5.6, S.stepY - .1, LINE - 2.9], 1, .7));
-for (const [x, d, k, yaw] of [[223, -8, .9, 30], [228.6, -13.6, 1.1, 150], [236, -12.6, 1.1, 60], [243, -12.4, 1, 219]] as const) add(thicket([x, land(x, d) - .4, LINE + d], k, yaw));
+for (const [x, y, w, h, d, yaw] of [[S.step - 9, -.6, 10, 6.4, -10.4, 0], [S.step - 2.6, .4, 10.4, 9.6, -8, 180], [S.step + 4.4, S.stepY - 1.6, 10, 9.6, -7, 0], [S.step + 12.4, S.stepY - 1.6, 11.4, 11, -6.7, 180]] as const) add(cliff([x, y, LINE + d], [w, h, 6.4], yaw, 'Rock behind the trampoline'));
+add(prop('bayvine', [S.step + .6, 6.2, LINE - 4.7], [2.6, 4.2, 1.2], 0), prop('bayvine', [S.step + 16, 8.6, LINE - 3.3], [2.4, 4.2, 1.2], 0), fern([S.step + 2, S.stepY - .1, LINE - 3], .8, 1), hibiscus([S.step + 5.4, S.stepY - .1, LINE - 3.1], .85, 70), cover([S.sail[1] - 5.6, S.stepY - .1, LINE - 2.9], 1, .7));
+for (const [x, d, k, yaw] of [[S.step - 13, -8, .9, 30], [S.step - 7.4, -13.6, 1.1, 150], [S.step, -12.6, 1.1, 60], [S.step + 7, -12.4, 1, 219]] as const) add(thicket([x, land(x, d) - .4, LINE + d], k, yaw));
 add(cliff([S.step + 4.65, -1, LINE + .2], [9.5, S.stepY + .9, 6.6], 180, 'Step up'), cliff([S.sail[1] + 4.7, S.stepY - 1, LINE - .1], [9.6, S.topY - S.stepY + .9, 6.9], 0, 'Cliff he is thrown up'));
 // what is left of the boardwalk: planks to the edge, one beam across, the rest of it below
 for (let i = 0; i < 30; i++) { const x = S.log[0] - .2 - i * .43, old = i < 9; if (old && speck(i, 51) < .26) continue; add(prop('trialsv2plank', [x, S.topY - .06, LINE + (speck(i, 52) - .5) * (old ? .8 : .24)], [4.3, .16, .38], 90 + (speck(i, 53) - .5) * (old ? 16 : 4))); }
@@ -167,7 +171,7 @@ const [, B0, B1] = S.log, beamY = S.topY - .4;
 const C0 = B0 + 1.5, beamLow = beamY - .42;
 add(prop('trialsv2beam', [(C0 + B1) / 2, beamLow, LINE], [B1 - C0 + .5, .42, .5], 0, { color: '#ffd9a4', nm: 'The one beam left' }));
 for (const x of [C0 + .7, (C0 + B1) / 2, B1 - .7]) add(box([x, (beamY + .3 + S.midY - .5) / 2, LINE - .62], [.34, beamY + .3 - S.midY + .5, .34], 'treehouse-timber', '#e0b67c', 'Post beside the beam', 3), box([x, beamLow - .1, LINE - .2], [.26, .2, 1.2], 'treehouse-timber', '#cfa066', 'Cleat under the beam'));
-for (const [x, d, yaw] of [[335, -2.6, 24], [338, 2.5, -16], [341.4, -2.7, 70], [344.4, 2.4, 8], [348.6, -2.5, -30]] as const) add(prop('trialsv2plank', [x, S.midY - .02, LINE + d], [4.2, .16, .38], yaw));
+for (const [x, d, yaw] of [[421, -2.6, 24], [424, 2.5, -16], [427.4, -2.7, 70], [430.4, 2.4, 8], [434.6, -2.5, -30]] as const) add(prop('trialsv2plank', [x, S.midY - .02, LINE + d], [4.2, .16, .38], yaw));
 
 // ================================================================ the deep of the jungle ==
 const [, T0, T1] = S.log2, trunkY = S.midY - .4;
@@ -178,39 +182,64 @@ for (const [x, w, yaw] of [[D0 + 1.4, 5.4, 20], [T1 - 1.2, 5.8, 200]] as const) 
 add(prop('junglevine', [(D0 + T1) / 2 - 4, trunkLow - 1.1, LINE + .5], [3.4, 1.3, .8], 0, FLAT), prop('junglevine', [(D0 + T1) / 2 + 5, trunkLow - 1, LINE + .5], [2.8, 1.2, .8], 0, FLAT));
 
 // ================================================================ the pools ==
-add(prop('kookterrace', [434.6, S.poolY - .02, LINE - 6.6], [5.4, 4.72, 5.29], 32, { castShadow: true }), prop('kookterrace', [467, S.ridgeY - .02, LINE - 6.8], [5.4, 4.72, 5.29], -20, { castShadow: true }),
-  box([444, S.poolY + .72, LINE - 4.6], [5, .12, .8], 'solid', '#f4f1e6', 'Diving board'), box([442.2, S.poolY + .33, LINE - 4.6], [.5, .66, .9], 'solid', '#57b7b4', 'Diving board stand'),
-  shape(new THREE.CylinderGeometry(.13, .13, 6.1, 12).rotateX(Math.PI / 2), [S.ridge, S.ridgeY - .1, LINE], 'bay-paving', '#f7efdc', { nm: 'Coping' }), bunting([430.6, S.poolY + 5.8, LINE - 9.6], [453, S.poolY + 5, LINE - 9.6], 1.6), bunting([453, S.poolY + 5, LINE - 9.6], [472, S.poolY + 4.4, LINE - 9.6], 1.4));
-for (const side of [-.3, .3]) add(shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -1.9, 0], [0, .5, 0], [0, .95, -.35], [0, .5, -.8], [0, 0, -.85]].map(([, y, z]) => new THREE.Vector3(side, y, z))), 20, .045, 7), [448.6, S.poolY, LINE - 2.9], 'solid', '#eef3f1', { nm: 'Pool ladder' }));
-for (const y of [-.5, -1.05, -1.6]) add(box([448.6, S.poolY + y, LINE - 2.88], [.6, .06, .14], 'solid', '#eef3f1', 'Pool ladder step'));
-for (const [x, y] of [[430.6, S.poolY], [440.4, S.poolY], [451.6, S.poolY], [463.4, S.ridgeY], [471.4, S.ridgeY]] as const) add(prop('baypot', [x, y, LINE - 8.6], [1.9, 1.7, 1.7], x * 70), lantern([x + 1.4, y + .25, LINE - 8.4], .4));
+add(prop('kookterrace', [560.6, S.poolY - .02, LINE - 6.6], [5.4, 4.72, 5.29], 32, { castShadow: true }), prop('kookterrace', [593, S.ridgeY - .02, LINE - 6.8], [5.4, 4.72, 5.29], -20, { castShadow: true }),
+  box([570, S.poolY + .72, LINE - 4.6], [5, .12, .8], 'solid', '#f4f1e6', 'Diving board'), box([568.2, S.poolY + .33, LINE - 4.6], [.5, .66, .9], 'solid', '#57b7b4', 'Diving board stand'),
+  shape(new THREE.CylinderGeometry(.13, .13, 6.1, 12).rotateX(Math.PI / 2), [S.ridge, S.ridgeY - .1, LINE], 'bay-paving', '#f7efdc', { nm: 'Coping' }), bunting([556.6, S.poolY + 5.8, LINE - 9.6], [579, S.poolY + 5, LINE - 9.6], 1.6), bunting([579, S.poolY + 5, LINE - 9.6], [598, S.poolY + 4.4, LINE - 9.6], 1.4));
+for (const side of [-.3, .3]) add(shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -1.9, 0], [0, .5, 0], [0, .95, -.35], [0, .5, -.8], [0, 0, -.85]].map(([, y, z]) => new THREE.Vector3(side, y, z))), 20, .045, 7), [574.6, S.poolY, LINE - 2.9], 'solid', '#eef3f1', { nm: 'Pool ladder' }));
+for (const y of [-.5, -1.05, -1.6]) add(box([574.6, S.poolY + y, LINE - 2.88], [.6, .06, .14], 'solid', '#eef3f1', 'Pool ladder step'));
+for (const [x, y] of [[556.6, S.poolY], [566.4, S.poolY], [577.6, S.poolY], [589.4, S.ridgeY], [597.4, S.ridgeY]] as const) add(prop('baypot', [x, y, LINE - 8.6], [1.9, 1.7, 1.7], x * 70), lantern([x + 1.4, y + .25, LINE - 8.4], .4));
 
 // flowers over the edge of the old wall
-for (const [x, y, k] of [[432.4, S.poolY, 1], [439.4, S.poolY, .8], [465.6, S.ridgeY, .8], [469, S.ridgeY, .7]] as const) add(prop('bayvine', [x, y - 4.1 * k, LINE + 3.7], [2.5 * k, 4.3 * k, 1.1], 0));
+for (const [x, y, k] of [[558.4, S.poolY, 1], [565.4, S.poolY, .8], [591.6, S.ridgeY, .8], [595, S.ridgeY, .7]] as const) add(prop('bayvine', [x, y - 4.1 * k, LINE + 3.7], [2.5 * k, 4.3 * k, 1.1], 0));
 
-// ================================================================ the last rock, and the other sea ==
-wall(564, S.shelf + .5, -1.6, S.lowY - .12, 5.4, 61); add(cliff([S.shelf - 4.1, -1.2, LINE - .1], [9.4, S.lowY + 1.08, 6.8], 0, 'End of the sand'), rock([S.shelf + 1.2, -.5, LINE - 4.4], [3.2, 2.5, 2.4], 70, PALE), rock([S.shelf + 3.4, -.4, LINE - 4.8], [2.2, 1.5, 1.8], 200, PALE));
-for (const [x, d] of [[564.8, -5.4], [570.4, -6.2], [575.6, -5.6]] as const) add(fern(at(x, d), 1.1, Math.round(x)), hibiscus(at(x + 2.6, d - .8), 1.1, x * 7));
-add(thicket(at(566, -11, .5), 1, 40), thicket(at(573, -12, .5), 1, 170), rock(at(569, -3.4, .5), [2.6, 1.6, 2], 40, PALE), prop('coastv2grass', at(574, -3, 0), [2, .6, 2], 10, FLAT), prop('coastv2grass', at(578.6, 2.7, 0), [1.8, .4, 1.4], 50, FLAT));
-const L2 = S.lid2 - S.lidHalf, R2 = S.lid2 + S.lidHalf, LOW = S.shelfY - 2.3;
-add(cliff([(S.shelf + L2) / 2, LOW, LINE + .2], [L2 - S.shelf + .5, 2.2, 6.6], 180, 'Last step up'), cliff([R2 + 3, LOW, LINE], [6.6, 9.8, 7.2], 0, 'Last rock'));
-for (const [x, y, w, h, d, yaw] of [[578.4, 1, 10, 9.4, -7.8, 0], [584.6, -1.4, 10, 13.6, -7, 180], [R2 + .6, -1.6, 12, 16.6, -7.2, 0]] as const) add(cliff([x, y, LINE + d], [w, h, 6.6], yaw, 'Last rock'));
-for (const [x, d, w, h] of [[580, -17, 16, 17], [590, -16, 17, 20], [586, -28, 20, 20], [592, -41, 18, 17], [588, -54, 20, 15]] as const) add(cliff([x, -2.4, LINE + d], [w, h, 14], x * 50, 'Headland')); // (this is what the other sea hides behind)
-add(palm(584, 15.4, LINE - 13, 1.2, 160), palm(593, 14.6, LINE - 15, 1.3, 20), palm(590, 14, LINE - 27, 1.4, 60), hibiscus([L2 - 2.6, S.shelfY - .1, LINE - 2.4], .9, 60), fern([L2 - 4.4, S.shelfY - .2, LINE - 2.6], .8, 4));
-for (const [x, k, yaw, d] of [[601, 1.25, 20, -7], [617, 1.15, 200, -9.6], [631, 1.35, 160, -8.6], [661, 1.4, 200, -7], [671, 1.3, 30, -10], [680, 1.5, 180, -7.6]] as const) add(palm(x, land(x, d) - .4, LINE + d, k, yaw), hibiscus(at(x + 2.1, d + 1.4), 1.2, x * 7), prop('jungleleaf', at(x - 1.9, d + 1), [3.4, 2.1, 3], x * 13));
-add(prop('trialsv2porchhut', at(664, -11.4, .1), [11.6, 7.98, 10.1], -10, { castShadow: true, nm: 'Hut with somebody in' }), campfire([645.4, .02, LINE - 5], 1.1), prop('carvedlog', [641.6, -.08, LINE - 4.6], [2.6, .55, .6], 70, { ...PALE, nm: 'Fire seat' }), prop('carvedlog', [649, -.08, LINE - 5.4], [2.6, .55, .6], 108, { ...PALE, nm: 'Fire seat' }),
-  surfboard([636.4, 0, LINE - 6.2], 14, '#32aab6', '#f2c468', 10), surfboard([635.2, 0, LINE - 6.7], 26, '#ee8c75', '#fff3d8', 10), prop('kookterrace', at(624, -6.8, 0), [5.4, 4.72, 5.29], 25, { castShadow: true }), bunting([631, 8.6, LINE - 8.4], [647, 7.4, LINE - 8.4]), bunting([647, 7.4, LINE - 8.4], [661, 8.8, LINE - 7]));
-for (const [x, d, w] of [[599, 6.4, 4], [609, 10, 3.2], [623, 8, 3.8], [637, 11.5, 4.4], [650, 7.8, 3.2], [663, 10.4, 4.2]] as const) add(rock(at(x, d, .7), [w, w * .48, w * .85], x * 31, PALE), prop('coastv2grass', at(x + 3.4, d - 1.4, 0), [2.2, .6, 2.2], x * 19, FLAT));
-for (const [x, d, k] of [[601, 15, 1], [606.4, 17, 1.2], [620, 16, 1.1], [634, 17.4, 1.2], [639, 15.4, 1], [653, 16.4, 1.15], [670, 15.6, 1.2]] as const) add(hibiscus(at(x, d), .95 * k, x * 7), prop('jungleleaf', at(x + 2.3, d + 1.2), [3.4 * k, 1.7 * k, 3 * k], x * 13), prop('coastv2grass', at(x - 2, d - .8, 0), [2.4, .7, 2.2], x * 19, FLAT));
-add(prop('carvedlog', at(614, 11.6), [5, .7, .85], 14, { ...PALE, nm: 'Driftwood' }), prop('carvedlog', at(658, 6.6), [3.6, .55, .65], -24, { ...PALE, nm: 'Driftwood' }), surfboard([628.6, land(628, 7.2) + .08, LINE + 7.2], 66, '#f2c468', '#174d60', 84));
-for (let x = 606, i = 0; x < 680; x += 24, i++) add(cliff([x + 30, -5, LINE - 120 - i * 34], [26, 19 + i * 5, 20], x * 40, 'Stack out at sea'));
+// ================================================================ by the water, and the old wall ==
+add(prop('kookterrace', at(692, -6.8, 0), [5.4, 4.72, 5.29], 20, { castShadow: true }), prop('kookterrace', at(748, -7, 0), [5.4, 4.72, 5.29], -24, { castShadow: true }), surfboard([697.6, land(697, -5.6), LINE - 5.8], 16, '#32aab6', '#f2c468', 12), bunting([700, 7.8, LINE - 5.6], [722, 7.4, LINE - 5.6], 1.2),
+  prop('carvedlog', at(716, 7), [4.6, .6, .8], 14, { ...PALE, nm: 'Driftwood' }), prop('carvedlog', at(766, 6.8), [4.2, .6, .75], -12, { ...PALE, nm: 'Driftwood' }), surfboard([734, land(734, 7.6) + .08, LINE + 7.6], 72, '#ee8c75', '#fff3d8', 84));
+for (const [x, d, w] of [[676, 9, 4], [688, 11, 3.4], [703, 9.6, 4.4], [725, 10.8, 3.6], [743, 9, 4.2], [757, 11.4, 3.4], [774, 9.6, 4.6], [788, 9, 4.4]] as const) add(rock(at(x, d, .8), [w, w * .5, w * .85], x * 31, PALE), prop('coastv2grass', at(x + 4.4, d - 3.2, 0), [2.2, .6, 2.2], x * 19, FLAT));
+for (const x of [686, 706, 730, 752, 778]) add(prop('baypot', [x, S.lowY, LINE - 4.3], [1.9, 1.7, 1.7], x * 70), lantern([x + 1.3, S.lowY + .25, LINE - 4.2], .4));
+// it is the same wall as the one in the garden: stone, and red tiles on top
+add(box([S.high + .3, S.lowY + 1.44, LINE - .4], [.62, S.highY - S.lowY - .1, 6.8], 'bay-paving', '#ffe9c9', 'Old wall'), box([S.high + .3, S.highY - .1, LINE - .4], [.84, .18, 7.1], 'solid', '#c9774f', 'Old wall coping'), box([S.high + .3, S.lowY + 2.3, LINE - 4.1], [1.05, 4.6, 1.05], 'bay-paving', '#ffe9c9', 'Old gate post'),
+  box([S.high + .3, S.lowY + 4.7, LINE - 4.1], [1.3, .2, 1.3], 'solid', '#c9774f', 'Old gate post'), lantern([S.high + .3, S.lowY + 5.1, LINE - 4.1], .42), prop('bayvine', [S.high - .1, S.lowY + .1, LINE - 2.6], [2.4, 3.2, 1.2], 90), hibiscus(at(S.high - 2.8, -4.6), 1.2, 40), hibiscus(at(S.high + 3.4, -4.8), 1.2, 140));
+wall(S.high + 1.2, S.climb[0] + 4, -1.4, S.highY - .14, 5.6, 61);
+
+// ================================================================ down the east coast ==
+/** Something beside the way down: `u` metres to the right of the middle of it, `g` metres down from the line. */
+const by = (u: number, g: number, sink = .1): P => [A.x + u, garden(u, g) - sink, LINE - g];
+const POOLS = [A.pools[0] - 2, A.pools[2] + 2] as const, open = (g: number, room = 0): boolean => (g < POOLS[0] - room || g > POOLS[1] + room) && RAMPS.every(([end]) => g < end - 10 - room || g > end + 2 + room);
+for (let g = 9, i = 0; g < A.last - 2; g += 7.4, i++) { const a = speck(i, 101), b = speck(i, 102), near = open(g);
+  // on the left the garden has gone back to the jungle: low green, flowers and ferns, thickets, and trees behind
+  if (near) add(cover(by(-7 - a * .6, g, .15), i), i % 3 === 0 ? hibiscus(by(-7.8 - b, g + 3), 1.05 + a * .4, i * 57) : i % 3 === 1 ? fern(by(-8.2 - b, g + 3), 1.1, i) : prop('jungleleaf', by(-8.4 - b, g + 2.6), [3.6, 2.2, 3.2], i * 83));
+  if (g > 16) add(thicket(by(-13.6 - 2.2 * a, g, .5), 1 + b * .2, 90 + i * 137.5)); if (i % 2 && g > 20) add(palm(A.x - 10.4 - b * 2, garden(-11, g + 3) - .35, LINE - g - 3, 1.1 + a * .4, i * 97 % 360));
+  if (i % 3 === 1 && g > 40) add(tree(by(-25 - (i % 2) * 6, g, .8), 27 + a * 6, i * 71)); if (i % 16 === 9) add(prop('treehouserepairgrove', [A.x - 66, garden(-40, g) - 5, LINE - g - 20], [76, 31.75, .02], 0, { color: '#c4d6c4', ...FLAT }));
+  // on the right it is open: grass and a few flowers, here and there a palm that leans out, stones at the foot of the bank
+  if (near && i % 2) add(cover(by(7.2 + a * .5, g, .15), i + 1, .8), i % 4 === 1 ? hibiscus(by(8.4 + b, g + 3.6), .95 + a * .3, i * 57) : prop('coastv2grass', by(8 + b, g + 3.4, 0), [2.2, .7, 2.2], i * 40, FLAT));
+  if (i % 5 === 3) add(palm(A.x + 10.6 + a * 2, garden(11.5, g) - .4, LINE - g, 1.15 + b * .3, 20 - a * 50)); if (i % 2 === 0) add(rock(by(18.4 + a * 3, g, .9), [4 + b * 1.6, 2.4 + a, 3.6], i * 67, PALE));
+}
+// what is left of the hotel: pots and lanterns along the paving, parasols at the pools, boards stood up on posts either side of every ramp
+for (let g = A.start + 12, i = 0; g < A.last - 14; g += 23, i++) if (open(g, 2) && (g < A.steps - 6 || g > A.rails[1] + 4)) { const s = i % 2 ? 1 : -1; add(prop('baypot', by(s * 6.1, g, .02), [1.9, 1.7, 1.7], g * 70), lantern([A.x + s * 6.1, garden(6.1 * s, g + 1.5) + .27, LINE - g - 1.6], .42)); }
+const COLOURS = [['#ee8c75', '#fff3d8'], ['#32aab6', '#f2c468'], ['#f2c468', '#174d60'], ['#aaca79', '#fff3d8']] as const;
+for (const [i, [end, y]] of RAMPS.entries()) for (const s of [-1, 1]) add(box([A.x + s * 6.5, y + .75, LINE - end + .9], [1.3, 1.7, 1.3], 'bay-paving', '#ffe9c9', 'Post beside the ramp'), box([A.x + s * 6.5, y + 1.66, LINE - end + .9], [1.56, .2, 1.56], 'solid', '#c9774f', 'Post beside the ramp'), surfboard([A.x + s * 6.5, y + 1.74, LINE - end + .84], s * -8, COLOURS[i][0], COLOURS[i][1]));
+for (const [u, g, yaw] of [[-9.4, A.pools[0] - 5, 30], [-9.2, A.pools[2] + 5.4, 150], [9.4, A.pools[0] + 3, 200], [-9.6, 40, 20], [9.2, 412 - 60, -30], [-9.6, A.steps - 16, 60]] as const) add(prop('kookterrace', by(u, g, 0), [5.4, 4.72, 5.29], yaw, { castShadow: true }));
+for (const [u, g] of [[-6.8, A.pools[0] - 1.4], [6.8, A.pools[0] - 1.4], [-6.8, A.pools[2] + 1.6], [6.8, A.pools[2] + 1.6], [-6.7, A.steps - 1], [6.7, A.steps - 1], [-6.7, A.steps + A.stepsRun + 1], [6.7, A.steps + A.stepsRun + 1]] as const) add(prop('baypot', by(u, g, .02), [2, 1.8, 1.8], g * 70), lantern([A.x + u, garden(u, g) + 1.75, LINE - g], .4));
+for (const [g, h] of [[A.start + 6, 9.4], [A.steps - 3, 9.4]] as const) { const y = garden(0, g); add(bunting([A.x - 9.4, y + h, LINE - g], [A.x + 9.4, y + h - .4, LINE - g], 1.5), palm(A.x - 9.6, garden(-9.6, g) - .3, LINE - g, 1.2, 200), palm(A.x + 9.6, garden(9.6, g) - .4, LINE - g, 1.2, 340)); }
+
+// ================================================================ the last beach, and the waves ==
+for (const [u, g, k, yaw] of [[-9.4, 758, 1.25, 20], [-12.4, 771, 1.35, 200], [-10, 787, 1.2, 160], [9.6, 764, 1.15, 330], [11.4, 783, 1.3, 20], [-14, 818, 1.4, 150], [-10.4, 846, 1.3, 30], [10.6, 806, 1.25, 350], [12.4, 829, 1.35, 30], [-19, 842, 1.5, 190]] as const) add(palm(A.x + u, garden(u, g) - .4, LINE - g, k, yaw), hibiscus(by(u * 1.1, g + 2.4), 1.1, g * 7), prop('jungleleaf', by(u * 1.16, g - 1.8), [3.4, 2.1, 3], g * 13));
+for (let g = 750, i = 0; g < 850; g += 9, i++) add(thicket(by(-24 - speck(i, 111) * 3, g, .5), 1.1, i * 137), i % 2 ? tree(by(-36, g, .8), 28, i * 71) : cliff([A.x - 47, -2.4, LINE - g], [18, 15 + 4 * speck(i, 112), 14], i * 50, 'Headland'));
+add(prop('trialsv2porchhut', by(-15.4, 802, .1), [11.6, 7.98, 10.1], 24, { castShadow: true, nm: 'Hut with somebody in' }), campfire(by(-6.4, 826, -.02), 1.1), prop('carvedlog', by(-8.8, 827.4, .08), [2.6, .55, .6], 70, { ...PALE, nm: 'Fire seat' }), prop('carvedlog', by(-6, 829.2, .08), [2.6, .55, .6], 10, { ...PALE, nm: 'Fire seat' }),
+  surfboard(by(7.6, 811, 0), 8, '#32aab6', '#f2c468', 10), surfboard(by(8.7, 811.8, 0), -10, '#ee8c75', '#fff3d8', 10), prop('kookterrace', by(9.4, 820, 0), [5.4, 4.72, 5.29], 25, { castShadow: true }), bunting([A.x - 9.6, 9.4, LINE - 790], [A.x + 11, 9, LINE - 783], 1.5));
+// a string of pennants down either side brings everybody to the finish
+for (const s of [-1, 1]) { const [a, b]: [P, P] = [by(s * 5.6, A.gate - 21, -1.5), by(s * 2.2, A.gate - 4.6, -1.5)]; add(bunting(a, b, .3)); for (const t of [0, .5, 1]) add(shape(new THREE.CylinderGeometry(.07, .09, 2, 7), [mix(a[0], b[0], t), .62, mix(a[2], b[2], t)], 'treehouse-timber', '#cfa066', { nm: 'Post on the beach' })); }
+for (const [u, g, w] of [[7.4, 846, 3.6], [15, 838, 4.4], [-8, 852, 4], [2.6, 856, 2.6], [18, 812, 4.2], [19, 776, 4.6]] as const) add(rock(by(u, g, .7), [w, w * .48, w * .85], g * 31, PALE), prop('coastv2grass', by(u - 3, g - 5, 0), [2.2, .6, 2.2], g * 19, FLAT));
+add(prop('carvedlog', by(5.4, 843), [5, .7, .85], 14, { ...PALE, nm: 'Driftwood' }), prop('carvedlog', by(-5, 847), [3.6, .55, .65], -24, { ...PALE, nm: 'Driftwood' }));
+for (const [u, g, k] of [[-74, 960, 1.2], [58, 985, 1], [112, 905, 1.4], [150, 620, 1.5], [190, 330, 1.7], [120, 120, 1.1]] as const) add(cliff([A.x + u, -5, LINE - g], [24 * k, 20 * k, 19 * k], g * 40, 'Stack out at sea'), cliff([A.x + u + 9 * k, -5, LINE - g + 6 * k], [15 * k, 12 * k, 13 * k], g * 70, 'Stack out at sea'));
 
 export const SCENERY: readonly CustomComponent[] = parts;
 
 // ================================================================ the sea, the light ==
-/** One sea for all of it: it flows in from the north, and the land lies on top. Flat as a pond until the last beach. */
-const ocean: CustomOceanData = { look: 'sunny-beach', geometryVersion: 2, p: [0, SEA, 0], length: 1000, yaw: 0, seaward: 1, width: 760, overlap: 0, longitudinalSegments: 500, lateralSegments: 64, sourceCoordinates: 'three', shoreGeometry: 'ground', horizonMode: 'surround',
-  shore: [[-200, -640, 0, 1], [800, -640, 0, 1]], ribbonDirection: [0, 1], ribbonFocus: [LINE - 30, LINE + 50], swell: [S.kick, S.lid2, .1, 3] };
+/** One sea for all of it: it flows in from the north, and the land lies on top. Flat as a pond until he is round the last hill, and the finest where the waves come in at the end. */
+const ocean: CustomOceanData = { look: 'sunny-beach', geometryVersion: 2, p: [0, SEA, 0], length: 1400, yaw: 0, seaward: 1, width: 1520, overlap: 0, longitudinalSegments: 400, lateralSegments: 64, sourceCoordinates: 'three', shoreGeometry: 'ground', horizonMode: 'surround',
+  shore: [[-200, -1400, 0, 1], [1200, -1400, 0, 1]], ribbonDirection: [0, 1], ribbonFocus: [LINE - A.gate - 76, LINE - A.gate + 6], ribbonStep: 10, swell: [700, S.high, .1, 3] };
 export const setting: Pick<CustomLevelData, 'sky' | 'atmosphere' | 'ocean' | 'jungleStyle' | 'jungleDepthFade' | 'keepPlayFog'> = {
   sky: 'tropical-clouds', ocean, jungleStyle: 'painterly', jungleDepthFade: false, keepPlayFog: true,
   atmosphere: { ...structuredClone(BAY_ATMOSPHERE), backdrop: 'painted sky', fogNear: 110, fogFar: 520, fogColor: '#d6e2e2', ambientSky: '#e6eef0', ambientGround: '#e6c795', ambientIntensity: 1.55,

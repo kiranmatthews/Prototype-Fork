@@ -4193,7 +4193,9 @@ player.onDeath = () => {
 // Gameplay event hooks remain available for authored presentation. Do not
 // attach generic checkpoint, collectible or trick-instruction title popups.
 player.onFinish = () => {
-  pendingCompletion = { kind: bonusSession ? "bonus" : "normal" };
+  const finish = () => { pendingCompletion = { kind: bonusSession ? "bonus" : "normal" }; };
+  // (the friend beside you says goodbye first)
+  if (coach && !replayer.active) coach.leave(finish); else finish();
 };
 player.onBonusDeath = () => returnFromBonus(false);
 player.onRespawn = () => {

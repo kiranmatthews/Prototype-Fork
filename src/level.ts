@@ -961,7 +961,7 @@ export interface CustomComponent {
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
-  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump); a rider keeps his
+  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -1453,6 +1453,8 @@ export interface CustomOceanData {
   ribbonDirection?: [number, number];
   /** Detail interval projected onto ribbonDirection in local XZ coordinates. */
   ribbonFocus?: [number, number];
+  /** Outside that interval the rows drift apart: never further than this, in metres. (A sea with waves all along the course.) */
+  ribbonStep?: number;
   /** Optional playable water extent in world XZ: minX, minZ, maxX, maxZ. */
   swimBounds?: [number, number, number, number];
   /** Version 2 uses the editor's world Three positions and positive-Y yaw. */
@@ -3284,13 +3286,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (
       !ocean ||
       !hasOnlyKeys(ocean, new Set(["p", "length", "yaw", "seaward", "width", "overlap",
-        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "swell"])) ||
+        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "ribbonStep", "swell"])) ||
       (ocean.look !== undefined && ocean.look !== "pirate-harbour" && ocean.look !== 'sunny-beach' && ocean.look !== 'waterpark-island') ||
       (ocean.shoreGeometry !== undefined && ocean.shoreGeometry !== "ground") ||
       (ocean.horizonOffset !== undefined && (!Number.isFinite(ocean.horizonOffset) || ocean.horizonOffset < 0 || ocean.horizonOffset > MAX_ABS || ocean.horizonMode !== "shoreline")) ||
       (ocean.horizonMode !== undefined && ocean.horizonMode !== "surround" && ocean.horizonMode !== "shoreline") ||
       (ocean.ribbonDirection !== undefined && (!finiteTuple(ocean.ribbonDirection,2) || Math.hypot(...ocean.ribbonDirection)<1e-6 || ocean.ribbonDirection.some(n=>Math.abs(n)>MAX_ABS))) ||
       (ocean.ribbonFocus !== undefined && (!ocean.ribbonDirection || !finiteTuple(ocean.ribbonFocus,2) || ocean.ribbonFocus[0]>=ocean.ribbonFocus[1] || ocean.ribbonFocus.some(n=>Math.abs(n)>MAX_ABS))) ||
+      (ocean.ribbonStep !== undefined && (!ocean.ribbonFocus || !(ocean.ribbonStep >= 4 && ocean.ribbonStep <= 1000))) ||
       (ocean.swell !== undefined && (!finiteTuple(ocean.swell, 4) || ocean.swell.some(n => Math.abs(n) > MAX_ABS) ||
         ocean.swell[0] >= ocean.swell[1] || ocean.swell.slice(2).some(n => n < 0 || n > 4))) ||
       (ocean.swimBounds !== undefined && (!finiteTuple(ocean.swimBounds, 4) ||
@@ -8196,6 +8199,7 @@ export class Level {
         swell: spec.swell,
         ribbonDirection: spec.ribbonDirection && [spec.ribbonDirection[0]*cosine+spec.ribbonDirection[1]*sine,
           -spec.ribbonDirection[0]*sine+spec.ribbonDirection[1]*cosine],
+        ribbonStep: spec.ribbonStep,
         ribbonFocus: spec.ribbonFocus && spec.ribbonDirection && spec.ribbonFocus.map(n=>n+
           (spec.p[0]*(spec.ribbonDirection![0]*cosine+spec.ribbonDirection![1]*sine)+
            spec.p[2]*(-spec.ribbonDirection![0]*sine+spec.ribbonDirection![1]*cosine))/Math.hypot(...spec.ribbonDirection!)) as [number,number] | undefined,

@@ -3,7 +3,7 @@ import { createSkateboardPresentation } from './skateboard/model';
 import { skateboardSettings } from './skateboard/settings';
 
 // HIS BOARD, LOST AND FOUND. A course can start him with nothing to ride: the board lies somewhere down the path
-// (CustomLevelData.lostBoard) in a shaft of light, and until he walks up to it holding Jump mounts nothing, and
+// (CustomLevelData.lostBoard) in a shaft of light, and until he comes through that holding Jump mounts nothing, and
 // neither a rail nor a pipe's lip hands him one. Part of the simulation, so a replay finds it where the run did.
 
 const HEIGHT = 5.4, REACH = 1.15, TAKE_SECONDS = .55;
@@ -43,9 +43,11 @@ export class LostBoard {
     this.pose();
   }
 
-  /** Whether his body has come to it. */
+  /** Whether his body has come into its light, on the ground or in the middle of a jump: hopping along must not carry him over it. */
   reached(body: THREE.Box3): boolean {
-    return this.waiting && body.distanceToPoint(this.to.copy(this.position).setY(this.position.y + .8)) < REACH;
+    const { x, y, z } = this.position;
+    return this.waiting && body.max.y > y && body.min.y < y + HEIGHT &&
+      Math.hypot(Math.max(body.min.x - x, 0, x - body.max.x), Math.max(body.min.z - z, 0, z - body.max.z)) < REACH;
   }
 
   take(): void { if (this.waiting) { this.waiting = false; this.taken = 0; } }

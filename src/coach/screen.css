@@ -20,16 +20,26 @@ body:is(.storm-dialogue-active,.world-map-active,.game-shell-modal,.game-shell-t
 .coach-key .input-glyph { --prompt-icon-size:1.72em; }
 .coach-key:has([data-prompt-family="keyboard"]) { border-radius:.5em; padding:0 .14em; }
 .coach-key .input-glyph[data-input-action="jump"][data-prompt-family="keyboard"] { --prompt-icon-size:2.75em; margin-block:-.6em; }
-.coach-key .input-glyph[data-input-action="move"] { --prompt-icon-size:2.1em; }
-.coach-key:has([data-input-action="move"][data-prompt-family="keyboard"]) { height:2.35em; padding:0 .2em; }
-.coach-key .input-glyph[data-input-action="moveSide"][data-prompt-family="keyboard"] { --prompt-icon-size:1.45em; }
+.coach-key .input-glyph[data-input-action="moveUp"] { --prompt-icon-size:1.9em; }
+.coach-key:has([data-input-action="moveUp"][data-prompt-family="keyboard"]) { height:2.35em; padding:0 .2em; }
+.coach-key .input-glyph:is([data-input-action="moveRight"],[data-input-action="moveLeft"])[data-prompt-family="keyboard"] { --prompt-icon-size:1.45em; }
+/* The way to push it, beside the stick and big enough to be seen from the corner of an eye. */
+.coach-key[data-way="right"] { margin-right:1.45em; }
+.coach-key[data-way="left"] { margin-left:1.45em; }
+.coach-key[data-way="up"] { margin-block:1.45em; }
+.coach-arrow { position:absolute; width:1.2em; height:1.2em; background:#ffd278; clip-path:polygon(5% 33%, 51% 33%, 51% 4%, 99% 50%, 51% 96%, 51% 67%, 5% 67%); }
+.coach-arrow[data-way="right"] { left:calc(100% + .22em); top:calc(50% - .6em); }
+.coach-arrow[data-way="left"] { right:calc(100% + .22em); top:calc(50% - .6em); clip-path:polygon(95% 33%, 49% 33%, 49% 4%, 1% 50%, 49% 96%, 49% 67%, 95% 67%); }
+.coach-arrow[data-way="up"] { bottom:calc(100% + .22em); left:calc(50% - .6em); clip-path:polygon(33% 95%, 33% 49%, 4% 49%, 50% 1%, 96% 49%, 67% 49%, 67% 95%); }
 .coach-key[data-how="hold"]::before { content:""; position:absolute; inset:-.32em; border-radius:999px; z-index:-1; background:conic-gradient(#ffd278 calc(var(--fill,0)*360deg), #0008 0); }
 /* Touch has words for buttons, and the real button in view: it glows (coach-thumb). */
 .coach-key .input-glyph-touch-text { padding:.2em .6em; color:#fff8e6; }
 .coach-key:has(.input-glyph-touch-text) { height:1.6em; border-radius:.5em; background:#10191c; }
 .coach-key[data-how="hold"]:has(.input-glyph-touch-text)::before { content:none; }
+/* Struck out: let go of it. */
+.coach-key[data-how="off"]::after { content:""; position:absolute; left:50%; top:50%; width:150%; height:.24em; border-radius:.12em; background:#f0563f; transform:translate(-50%,-50%) rotate(-45deg); }
 .coach-thumb { position:absolute; border-radius:999px; box-shadow:0 0 0 4px #ffd278; }
-.coach-thumb:is([data-lean="up"],[data-lean="right"]) { box-shadow:0 0 0 3px #ffffffb0; }
+.coach-thumb:is([data-lean="up"],[data-lean="right"],[data-lean="left"]) { box-shadow:0 0 0 3px #ffffffb0; }
 /* Composited: this layer's ink is painted under the CRT. A filter, never opacity: the prompt painter multiplies
    the opacity of every ancestor of a glyph. */
 body.game-interface-composited .coach { filter:opacity(0) !important; }

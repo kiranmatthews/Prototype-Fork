@@ -34,6 +34,23 @@ export interface CoachRider {
   /** How much of the hold that puts him on the board is done, 0..1. */
   readonly mounting: number;
   readonly boxes: number;
+  /** The deck is turning over under him, and how (skateTricks.ts). */
+  readonly flipping: boolean;
+  readonly flip: string;
+  /** A hand is on the deck, or still coming back from it, and where. */
+  readonly grabbing: boolean;
+  readonly grab: string;
+  /** Tricks in the air so far: finished in time, finished too late, turns landed, and the degrees of the last one. */
+  readonly tricks: Readonly<{ flips: number; lateFlips: number; grabs: number; lateGrabs: number; turns: number; turned: number }>;
+  /** Times he has jumped off the board in the air. */
+  readonly ejects: number;
+  /** Times an enemy has knocked him back. */
+  readonly bumps: number;
+  /** Times a trampoline has thrown him up. */
+  readonly launches: number;
+  /** Enemies beaten, and whether one of them was jumped on. */
+  readonly beaten: number;
+  readonly squashed: boolean;
 }
 
 /** The controls this step, as the game itself reads them (input.ts is one of these). */
@@ -65,8 +82,8 @@ export interface Press { button: Button; /** Seconds after take-off. */ at: numb
 /** One trip through the air, from the feet (or wheels) leaving to their coming down. */
 export interface Air {
   board: boolean;
-  /** He was launched off a pipe's wall and hangs above its lip. */
-  lip: boolean;
+  /** He was launched off a pipe's wall and hangs above its lip. `crossed`: he came down on the other side of it. */
+  lip: boolean; crossed: boolean;
   x0: number; y0: number; z0: number;
   t: number;
   /** The highest his feet got above where they left. */
@@ -77,12 +94,21 @@ export interface Air {
   pushed: number;
   presses: Press[];
   doubled: boolean; slammed: boolean; spun: boolean;
-  /** A jump (or pop) made it, rather than walking off an edge. */
+  /** A trampoline threw him up, and he had slammed into it. (From one bounce to the next is a trip of its own.) */
+  flung: boolean;
+  /** The deck's last flip and the last grab of this air ('' for none), and whether each was over before he landed. */
+  flip: string; flipped: boolean; grab: string; grabbed: boolean;
+  /** Degrees he had turned when he landed on the board, and whether he came down without it. */
+  turned: number; ejected: boolean;
+  /** A jump (or pop) made it, rather than walking off an edge or a trampoline. */
   jumped: boolean;
   /** How it ended. */
   end: 'ground' | 'ledge' | 'rail' | 'tumble' | null;
   x1: number; y1: number; z1: number;
 }
+
+/** Seconds in the air from which on a jump with the board is a flight: rolling over the end of a ramp makes .6 of them. */
+export const LEAP = .85;
 
 interface Held { down: boolean; for: number; presses: number; /** Seconds since it was last let go. */ since: number; /** How long the last finished press lasted. */ last: number }
 
@@ -110,22 +136,30 @@ export class CoachWatch {
   sinceAir = 99;
   /** Seconds on his feet, on his wheels, and in the state he is in. */
   onFeet = 0; rolling = 0; inState = 0;
-  mounts = 0; dismounts = 0; tumbles = 0; spins = 0; slams = 0; jumps = 0; doubles = 0; grinds = 0; transfers = 0; slides = 0;
+  /** What he has done in this run, and how often. The last four are done on the board: long flights, flips and grabs that were over in time, and jumping off it in the air. */
+  mounts = 0; spins = 0; jumps = 0; doubles = 0; grinds = 0; transfers = 0; slides = 0; leaps = 0; flips = 0; grabs = 0; ejects = 0;
+  /** Where along the way he was last on a rail. */
+  railed = -Infinity;
   /** Boxes broken since the watch began, and seconds since the last one. */
   boxes = 0; sinceBox = 99;
+  /** Seconds since an enemy knocked him back. */
+  sinceBump = 99;
   sideways = false;
-  private was = { board: false, spinning: false, slamming: false, doubled: false, sliding: false, tumbling: false, state: '', transfers: 0, boxes: 0, vert: false };
+  private was = { board: false, spinning: false, doubled: false, sliding: false, state: '', transfers: 0, boxes: 0, bumps: 0, launches: 0, vert: false };
+  /** How many tricks he had done when he took off. */
+  private before = { flips: 0, grabs: 0, turns: 0, ejects: 0, transfers: 0 };
   private ref = 0;
   private rolls = false;
   private lastY = 0;
   private started = false;
+  private knocked = false;
   /** Where along the way he last stood or rolled on the level: which of two pools he is in, whatever wall he is on now. */
   level = 0;
 
   /** `sideways`: the course runs along +X here. */
   step(dt: number, rider: CoachRider, pad: CoachPad, sideways: boolean): void {
     const { was } = this, p = rider.position;
-    if (!this.started) { this.started = true; was.board = rider.onBoard; was.transfers = rider.transfers; was.boxes = rider.boxes; this.ref = sideways ? p.x : -p.z; this.lastY = p.y; }
+    if (!this.started) { this.started = true; was.board = rider.onBoard; was.transfers = rider.transfers; was.boxes = rider.boxes; was.bumps = rider.bumps; was.launches = rider.launches; this.ref = sideways ? p.x : -p.z; this.lastY = p.y; }
     this.climb = (p.y - this.lastY) / dt; this.lastY = p.y;
     if (sideways !== this.sideways) { this.sideways = sideways; this.ref = sideways ? p.x : -p.z; }
     this.along = sideways ? pad.moveX : pad.moveY; this.across = sideways ? pad.moveY : pad.moveX;
@@ -147,13 +181,13 @@ export class CoachWatch {
     const landed = rider.grounded || rider.state === 'hang' || rider.state === 'grind';
     if (rider.onBoard) { this.rolling += dt; this.onFeet = 0; } else { this.onFeet += dt; this.rolling = 0; }
     if (rider.onBoard && !was.board) this.mounts++;
-    if (!rider.onBoard && was.board) this.dismounts++;
-    if (rider.tumbling && !was.tumbling) this.tumbles++;
     if (rider.spinning && !was.spinning) this.spins++;
-    if (rider.slamming && !was.slamming) this.slams++;
     if (rider.sliding && !was.sliding) this.slides++;
-    if (rider.doubled && !was.doubled) this.doubles++;
-    if (rider.state === 'grind' && was.state !== 'grind') this.grinds++;
+    // (Knocked back by an enemy he is in the air without having jumped, and his second jump is spent: neither is something he can do now.)
+    this.sinceBump = rider.bumps > was.bumps ? 0 : this.sinceBump + dt;
+    if (rider.bumps > was.bumps) this.knocked = true; else if (landed) this.knocked = false;
+    if (rider.doubled && !was.doubled && !this.knocked) this.doubles++;
+    if (rider.state === 'grind') { this.railed = way; if (was.state !== 'grind') this.grinds++; }
     this.transfers += Math.max(0, rider.transfers - was.transfers);
     this.boxes += Math.max(0, rider.boxes - was.boxes); this.sinceBox = rider.boxes > was.boxes ? 0 : this.sinceBox + dt;
 
@@ -161,25 +195,33 @@ export class CoachWatch {
     if (this.air) this.fly(dt, rider, pad);
     // A pipe's wall gives him back to the air at its lip: that hang is a trip of its own.
     if (this.air && !this.air.lip && rider.vertAir && !was.vert) this.land(rider, 'ground');
-    if (!this.air && !landed && rider.state === 'air') this.take(rider, pad);
+    const slammed = this.air?.slammed === true, thrown = rider.launches > was.launches;
+    if (this.air && thrown) this.land(rider, 'ground');
+    if (!this.air && !landed && rider.state === 'air') { this.take(rider, pad, thrown); this.air!.flung = thrown && slammed; }
     else if (this.air && (landed || rider.tumbling)) this.land(rider, rider.tumbling ? 'tumble' : rider.state === 'hang' ? 'ledge' : rider.state === 'grind' ? 'rail' : 'ground');
 
-    Object.assign(was, { board: rider.onBoard, spinning: rider.spinning, slamming: rider.slamming, doubled: rider.doubled, sliding: rider.sliding,
-      tumbling: rider.tumbling, state: rider.state, transfers: rider.transfers, boxes: rider.boxes, vert: rider.vertAir });
+    Object.assign(was, { board: rider.onBoard, spinning: rider.spinning, doubled: rider.doubled, sliding: rider.sliding, state: rider.state,
+      transfers: rider.transfers, boxes: rider.boxes, bumps: rider.bumps, launches: rider.launches, vert: rider.vertAir });
   }
 
   /** The first press of a button in this air (or the last one), if there was one. */
   static press(air: Air | null, button: Button, after = 0): Press | null { return air?.presses.find(p => p.button === button && p.at >= after) ?? null; }
+  /** How often a button was pressed in this air. */
+  static presses(air: Air, button: Button): number { return air.presses.reduce((n, p) => n + +(p.button === button && p.at > 0), 0); }
 
   /** A fresh start: nothing carried over a respawn. */
   reset(): void {
-    this.air = null; this.lastAir = null; this.idle = this.stuck = this.pushing = 0; this.started = false;
+    this.air = null; this.lastAir = null; this.idle = this.stuck = this.pushing = 0; this.sinceBump = 99; this.started = false;
   }
 
-  private take(rider: CoachRider, pad: CoachPad): void {
-    const p = rider.position, jump = this.buttons.jump;
-    this.air = { board: rider.onBoard, lip: rider.vertAir, x0: p.x, y0: p.y, z0: p.z, t: 0, top: 0, topAt: 0, pushed: 0, presses: [], doubled: false, slammed: false, spun: false,
-      jumped: pad.jumpReleased || jump.since < .12 || rider.verticalSpeed > 3, end: null, x1: 0, y1: 0, z1: 0 };
+  /** The whole run again: nothing has been done in it yet. */
+  again(): void { this.reset(); this.mounts = this.spins = this.jumps = this.doubles = this.grinds = this.transfers = this.slides = this.leaps = this.flips = this.grabs = this.ejects = this.boxes = 0; this.railed = -Infinity; }
+
+  private take(rider: CoachRider, pad: CoachPad, thrown = false): void {
+    const p = rider.position, jump = this.buttons.jump, { flips, grabs, turns } = rider.tricks;
+    this.before = { flips, grabs, turns, ejects: rider.ejects, transfers: rider.transfers };
+    this.air = { board: rider.onBoard, lip: rider.vertAir, crossed: false, x0: p.x, y0: p.y, z0: p.z, t: 0, top: 0, topAt: 0, pushed: 0, presses: [], doubled: false, slammed: false, spun: false, flung: false, flip: '', flipped: false, grab: '', grabbed: false, turned: 0, ejected: false,
+      jumped: !this.knocked && !thrown && (pad.jumpReleased || jump.since < .12 || rider.verticalSpeed > 3), end: null, x1: 0, y1: 0, z1: 0 };
     // Buttons already down when he leaves are part of the attempt: a held Grind catches the log.
     for (const button of BUTTONS) if (this.buttons[button].down) this.air.presses.push({ button, at: 0, held: this.buttons[button].for, down: true });
     if (this.air.jumped && !rider.onBoard) this.jumps++;
@@ -200,12 +242,24 @@ export class CoachWatch {
         break;
       }
     }
-    air.doubled ||= rider.doubled; air.slammed ||= rider.slamming; air.spun ||= rider.spinning;
+    air.doubled ||= rider.doubled && !this.knocked; air.slammed ||= rider.slamming; air.spun ||= rider.spinning;
+    if (rider.flipping) air.flip = rider.flip;
+    if (rider.grabbing) air.grab = rider.grab;
+    this.trick(rider, air);
+  }
+
+  private trick(rider: CoachRider, air: Air): void {
+    const { before } = this, { flips, grabs, turns, turned } = rider.tricks;
+    air.flipped ||= flips > before.flips; air.grabbed ||= grabs > before.grabs; air.crossed ||= rider.transfers > before.transfers;
+    if (!air.ejected && rider.ejects > before.ejects) { air.ejected = true; this.ejects++; }
+    if (turns > before.turns) air.turned = turned;
   }
 
   private land(rider: CoachRider, end: NonNullable<Air['end']>): void {
     const air = this.air!, p = rider.position;
+    this.trick(rider, air); // (what was still turning is settled as he lands)
     Object.assign(air, { end, x1: p.x, y1: p.y, z1: p.z, pushed: air.t > 0 ? air.pushed / air.t : 0 });
+    if (air.board && !air.lip && end !== 'tumble') { this.leaps += +(air.t >= LEAP); this.flips += +air.flipped; this.grabs += +air.grabbed; }
     this.lastAir = air; this.air = null; this.airs++; this.sinceAir = 0;
   }
 }

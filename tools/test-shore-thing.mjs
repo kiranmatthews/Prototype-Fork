@@ -147,7 +147,7 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
 
   async function edges() {
     // Where a slanting rock leans on the edge there is a corner that whoever is pressed into it could be squeezed out of: up and to the right at the second rock once was a way into the sea.
-    const [a, b] = B.rocks, CORNERS = [[-7.6, a - 9], [7.6, a + 2], [7.6, b - 9], [-7.6, b + 2], [-7.6, B.boxes - 10], [7.6, B.boxes - 10], [-3.6, B.stop - 5], [3.6, B.stop - 5], [-3.6, B.ledge - 3], [3.6, B.ledge - 3], [-3.6, B.steps[0] - 3], [3.6, B.steps[2] - 3], [0, B.court + 8], [-4, B.court + 14]];
+    const [a, b] = B.rocks, CORNERS = [[-7.6, a - 9], [7.6, a + 2], [7.6, b - 9], [-7.6, b + 2], [-7.6, B.boxes - 10], [7.6, B.boxes - 10], [-3.6, B.stop - 5], [3.6, B.stop - 5], [-3.6, B.ledge - 3], [3.6, B.ledge - 3], [-3.6, B.steps[0] - 3], [3.6, B.steps[2] - 3], [0, B.court + 8], [-1, B.court + 13]];
     const floor = z => (z > B.steps[2] ? 3 : z > B.steps[1] ? 2 : z > B.steps[0] ? 1 : 0) * course.STEP + (z > B.ledge ? B.ledgeY : 0), WAYS = 12, gone = []; let tries = 0;
     for (const [x, z] of CORNERS) for (let i = 0; i < WAYS; i++) {
       const way = i / WAYS * Math.PI * 2, stick = { moveX: Math.cos(way), moveY: Math.sin(way) };
