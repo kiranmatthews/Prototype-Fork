@@ -96,9 +96,9 @@ const KINDS = ['wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce', 'me
 const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt'
   : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal' : c.multiHit ? 'multihit'
   : c.life ? 'life' : c.empty ? 'empty' : 'wood';
-const ENEMY_KINDS = ['grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa'];
+const ENEMY_KINDS = ['grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa', 'carrier', 'leaper'];
 const ENEMY_NAMES = { grunt: 'Coral Crab', spiker: 'Bristleback', turtle: 'Mossback', charger: 'Russet Bull', hopper: 'Spring Frog',
-  floater: 'Violet Watcher', sentry: 'Ember Sentry', spinner: 'Brass Whirler', moa: 'Moa' };
+  floater: 'Violet Watcher', sentry: 'Ember Sentry', spinner: 'Brass Whirler', moa: 'Moa', carrier: 'Cargo Bot', leaper: 'Harbour Marlin' };
 const HAZARD_KINDS = ['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'angryball', 'minefield', 'mover',
   'phasepad', 'crumble', 'ropeswing', 'spinbridge', 'snaprope', 'movingrail', 'thorn', 'tumblezone'];
 const TIMED = new Set(['crusher', 'pendulum', 'boulder', 'firetiki', 'grindosaurus', 'mover', 'phasepad', 'ropeswing', 'movingrail']);

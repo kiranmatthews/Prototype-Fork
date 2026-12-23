@@ -106,6 +106,16 @@ try {
     const select = row.querySelector("select"); select.value = "water"; select.dispatch("change");
     assert.equal(styled.data.components[0].solid, false); assert.ok(normalizeCustomLevelData(styled.data));
   });
+  check("a surface that returns the player can name the spot, which moves with the surface", () => {
+    const editor = editorFor({ t: "mesh", p: [10, 0, 0], vertices: [0, 0, 0, 3, 0, 0, 0, 0, -3], outOfBounds: true });
+    const c = editor.data.components[0]; editor.renderProps();
+    changeBoolean(editor, "choose the return spot", true); assert.deepEqual(c.to, [10, 0, 0]);
+    changeNumber(editor, "return z", 12); changeNumber(editor, "return yaw °", 90);
+    assert.deepEqual(c.to, [10, 0, 12]); assert.equal(c.exitYaw, 90);
+    setComponentPosition(c, [15, 2, -4]); assert.deepEqual(c.to, [15, 2, 8]);
+    assert.deepEqual(normalizeCustomLevelData(editor.data).components[0].to, [15, 2, 8]);
+    changeBoolean(editor, "return to safe ground", false); assert.equal(c.to, undefined); assert.equal(c.exitYaw, undefined);
+  });
   check("analytic loops resize mesh and ride profile together and reject circular-profile distortion", () => {
     const loop = { t: "mesh", p: [2, 1, -3], loopRadius: 10, loopOffset: 4, w: 8, ...createLoopMeshData(10, 8, 4) };
     const editor = editorFor(loop); editor.renderProps();
@@ -147,6 +157,26 @@ try {
     assert.deepEqual(editor.data.components[0].to, [2, 6, 12]);
     const turned = editorFor(original);
     turned.rotateSelection(90); assert.deepEqual(turned.data.components[0].to, [-1, 2, 11]);
+  });
+  check("a cargo bot's box is chosen there, and goes with it when it is made another enemy", () => {
+    const pick = (editor, has) => elements(editor.propsEl).find(e => e.tagName?.toLowerCase() === "select" && e.children.some(o => o.value === has));
+    const editor = editorFor({ t: "enemy", foe: "carrier", p: [0, 0, 0], range: 3, speed: 3 }); editor.renderProps();
+    const box = pick(editor, "tnt"); box.value = "tnt"; box.dispatch("change"); assert.equal(editor.data.components[0].carry, "tnt"); assert.ok(normalizeCustomLevelData(editor.data));
+    const others = pick(editor, "carrier").children.map(o => o.value).filter(kind => kind !== "carrier"); assert.ok(others.includes("leaper") && others.length > 8);
+    for (const kind of others) {
+      const one = editorFor({ t: "enemy", foe: "carrier", carry: "tnt", p: [0, 0, 0], range: 3, speed: 3 }); one.renderProps();
+      const foe = pick(one, "carrier"); foe.value = kind; foe.dispatch("change");
+      assert.equal(one.data.components[0].foe, kind); assert.equal(one.data.components[0].carry, undefined); assert.ok(normalizeCustomLevelData(one.data), `${kind} is refused`);
+    }
+  });
+  check("a checkpoint says there whether he comes back on his board, and a speed pad whether it puts him on it", () => {
+    for (const c of [{ t: "checkpoint", p: [0, 0, 0] }, { t: "speedpad", p: [0, 0, 0], s: [3, .2, 4], speed: 20, cycle: .6 }]) {
+      const editor = editorFor(c); editor.renderProps();
+      const row = elements(editor.propsEl).find(e => /board/.test(e.children[0]?.textContent ?? "")), tick = elements(row).find(e => e.type === "checkbox");
+      tick.checked = true; tick.dispatch("change"); assert.equal(editor.data.components[0].boards, true, c.t); assert.ok(normalizeCustomLevelData(editor.data));
+      editor.renderProps(); const again = elements(elements(editor.propsEl).find(e => /board/.test(e.children[0]?.textContent ?? ""))).find(e => e.type === "checkbox");
+      assert.equal(again.checked, true); again.checked = false; again.dispatch("change"); assert.equal(editor.data.components[0].boards, undefined, c.t);
+    }
   });
   if (normalizeCustomLevelData(fixture([{ t: "mesh", p: [0, 0, 0], vertices: [0, 0, 0, 3, 0, 0, 0, 0, -3], solid: false, materialStyle: "jungle-stream" }])))
   check("jungle stream inspector shows its actual omitted material defaults without mutating data", () => {

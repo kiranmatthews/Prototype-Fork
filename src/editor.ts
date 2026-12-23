@@ -26,6 +26,7 @@ import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
+import { LEAPER } from "./enemies/leaper";
 import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
@@ -39,6 +40,8 @@ import {
   starterCustomLevel,
   migrateCustomLevel,
   normalizeCustomLevelData,
+  CARRIED_KINDS,
+  type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
   PreparedUserLevelChange,
@@ -1564,8 +1567,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: `${ENEMY_NAMES[kind]} (${kind})`,
         thumbnail: enemyThumbnail(kind),
         make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:kind,
-          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3}[kind],
-          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45}[kind],
+          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3,carrier:4,leaper:3}[kind],
+          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45,carrier:2,leaper:0}[kind],
         }),
       })),
       {
@@ -1906,6 +1909,8 @@ const FOE_KINDS: { k: EnemyKind; label: string }[] = [
   { k: "sentry", label: "sentry — turret, fires orbs" },
   { k: "spinner", label: "spinner — hit it when blades retract" },
   { k: "moa", label: "moa — dodge the peck, spin or stomp" },
+  { k: "carrier", label: "cargo bot — break its box first, or come from behind or above" },
+  { k: "leaper", label: "marlin — leaps out of the water in time; land on its back, or spin it" },
 ];
 
 // components that grow draggable resize handles on double-click
@@ -2007,12 +2012,14 @@ const MOVE_GIZMO_PX = 96; // on-screen length of an arrow, held constant with di
 // grid rounding + structural copies, used all over the editor
 const snapHalf = (v: number): number => Math.round(v * 2) / 2;
 const deepClone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+// `to` is a spot in the world the player comes out at, and belongs to its piece.
+const hasReturnSpot = (c: CustomComponent): boolean => c.t === "returnportal" || c.t === "bonusplatform" || c.outOfBounds === true;
 
 // These fields are world anchors owned by the piece, not independent objects.
 // Keep them attached through every move path, including copies and cancellation.
 export function setComponentPosition(c: CustomComponent, p: CustomComponent["p"]): void {
   const delta = p.map((v, i) => v - c.p[i]);
-  if ((c.t === "returnportal" || c.t === "bonusplatform") && c.to)
+  if (hasReturnSpot(c) && c.to)
     c.to = c.to.map((v, i) => v + delta[i]) as CustomComponent["p"];
   if (c.t === "camnode" && c.cameraView)
     for (const key of ["cameraPosition", "cameraTarget"] as const)
@@ -4126,7 +4133,7 @@ export class Editor {
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>[
         anchor.x+(a[0]-anchor.x)*sx,anchor.y+(a[1]-anchor.y)*sy,anchor.z+(a[2]-anchor.z)*sz,
       ]) as NonNullable<CustomComponent["bridgeSpan"]>;
-      if ((c.t === "returnportal" || c.t === "bonusplatform") && c.to)
+      if (hasReturnSpot(c) && c.to)
         c.to = [
           anchor.x + (c.to[0] - anchor.x) * sx,
           anchor.y + (c.to[1] - anchor.y) * sy,
@@ -7441,7 +7448,7 @@ export class Editor {
             const [x, z] = rot(c[key]![0] - cx, c[key]![2] - cz);
             c[key] = [Math.round((cx + x) * 100) / 100, c[key]![1], Math.round((cz + z) * 100) / 100];
           }
-      if (c.t === "returnportal" || c.t === "bonusplatform") {
+      if (hasReturnSpot(c)) {
         if (c.to) {
           const [tx, tz] = rot(c.to[0] - cx, c.to[2] - cz);
           c.to = [
@@ -7453,7 +7460,7 @@ export class Editor {
         // exitYaw uses -Z as zero. Rotate the actual heading vector, then
         // convert it back, rather than assuming its sign convention matches
         // component yaw.
-        if (c.t !== "returnportal") continue;
+        if (c.t !== "returnportal" && c.exitYaw === undefined) continue;
         const exit = THREE.MathUtils.degToRad(c.exitYaw ?? 0);
         const [hx, hz] = rot(Math.sin(exit), -Math.cos(exit));
         c.exitYaw =
@@ -7971,6 +7978,10 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
+      if (value) c.containment = true;
+      else delete c.containment;
+    });
     const colorRow = (): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -8032,15 +8043,26 @@ export class Editor {
       });
       if (c.t === "mesh") {
         boolRow("lethal surface", () => c.lethal === true, value => {
-          if (value) { c.lethal = true; delete c.outOfBounds; }
+          if (value) { c.lethal = true; delete c.outOfBounds; delete c.to; delete c.exitYaw; }
           else delete c.lethal;
           this.renderProps();
         });
         boolRow("return to safe ground", () => c.outOfBounds === true, value => {
           if (value) { c.outOfBounds = true; delete c.lethal; }
-          else delete c.outOfBounds;
+          else { delete c.outOfBounds; delete c.to; delete c.exitYaw; }
           this.renderProps();
         });
+        if (c.outOfBounds) {
+          boolRow("choose the return spot", () => c.to !== undefined, value => {
+            if (value) c.to = [...c.p]; else { delete c.to; delete c.exitYaw; }
+            this.renderProps();
+          });
+          if (c.to) {
+            for (const [axis, name] of ["x", "y", "z"].entries())
+              num(`return ${name}`, () => c.to![axis], value => { c.to = c.to!.map((v, i) => i === axis ? value : v) as [number, number, number]; }, 0.5);
+            num("return yaw °", () => c.exitYaw ?? 0, value => (c.exitYaw = value), 15);
+          }
+        }
       }
     }
     if(c.t==='mesh'&&c.solid===false&&['water','jungle-stream'].includes(c.materialStyle??'')){
@@ -8280,7 +8302,7 @@ export class Editor {
       const clearLoop = (): void => { delete c.loopRadius; delete c.loopOffset; };
       const makeScenery = (): void => {
         c.solid = false; delete c.outline;
-        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal;
+        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.to; delete c.exitYaw;
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };
@@ -8673,6 +8695,7 @@ export class Editor {
             if (value) c.invisible = true;
             else delete c.invisible;
           });
+          boundaryRow();
         }
         if (!(c.t === "wall" && c.invisible)) colorRow();
       }
@@ -8693,11 +8716,13 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       ); // platforms AND walls spin freely now
-      if (c.t === "wall")
+      if (c.t === "wall") {
         boolRow("invisible in play", () => c.invisible === true, (value) => {
           if (value) c.invisible = true;
           else delete c.invisible;
         });
+        boundaryRow();
+      }
       if (c.t === "wall" && c.invisible) {
         const note = document.createElement("div");
         note.className = "ed-dim";
@@ -8834,7 +8859,10 @@ export class Editor {
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
         num("hold seconds", () => c.cycle ?? 3.9, (v) => (c.cycle = Math.max(0.05, v)), 0.1);
+        boolRow("puts a runner on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
       }
+    } else if (c.t === "checkpoint") {
+      boolRow("he comes back on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
     } else if (c.t === "trickgate") {
       sizeRow(0, "barrier width");
       sizeRow(1, "barrier height");
@@ -9472,26 +9500,49 @@ export class Editor {
       }
       sel.addEventListener("change", () => {
         c.foe = sel.value as EnemyKind;
+        if (c.foe !== "carrier") delete c.carry; // (nobody else has arms for it, and a level that says so is refused)
         this.commit();
         this.renderProps();
       });
       this.propsEl.appendChild(sel);
+      const fish = c.foe === "leaper";
       const stationary = c.foe === "sentry" || c.foe === "spinner";
       const alongZ =
         (((c.yaw ?? 0) % 180) + 180) % 180 >= 45 &&
         (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
       if (!stationary) {
         num(
-          alongZ ? "patrol ±z" : "patrol ±x",
+          fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? 5,
           (v) => (c.range = Math.max(0, v)),
         );
-        num(
+        if (!fish) num(
           "speed",
           () => c.speed ?? 3,
           (v) => (c.speed = Math.max(0.5, v)),
         );
       }
+      if (fish) num("leap height", () => c.amp ?? LEAPER.depth, (v) => (c.amp = Math.max(1, v)));
+      if (c.foe === "carrier") {
+        const box = document.createElement("select");
+        box.className = "ed-select";
+        for (const kind of CARRIED_KINDS) {
+          const o = document.createElement("option");
+          o.value = kind;
+          o.textContent = `carries: ${kind}`;
+          o.selected = (c.carry ?? "wood") === kind;
+          box.appendChild(o);
+        }
+        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; this.commit(); });
+        this.propsEl.appendChild(box);
+      }
+      // (0 stands for "not given": the round is the kind's own, and begins with the level)
+      const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
+        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+      given("wakes within m", "wake", 1, 200);
+      given("round begun s", "phase", 0.1, 60);
+      if (["sentry", "spinner", "floater", "leaper"].includes(c.foe ?? "")) given("round s", "cycle", 0.1, 60);
+      if (!fish) boolRow("keeps its height", () => c.aloft === true, (v) => { if (v) c.aloft = true; else delete c.aloft; });
       if (!stationary) {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";

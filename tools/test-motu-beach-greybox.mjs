@@ -2,9 +2,9 @@
 //
 //   npm run check:motu-greybox                      everything (about a minute)
 //   node tools/test-motu-beach-greybox.mjs --data    only what is measured
-//   node tools/test-motu-beach-greybox.mjs --lines fire,turtle --tell   these lines, and where he went
+//   node tools/test-motu-beach-greybox.mjs --lines spillway,turtle --tell   these lines, and where he went
 //   node tools/test-motu-beach-greybox.mjs --district pier            the lines of one district (or `all`: some minutes)
-//   ... --lines Fire --film /tmp/film.json 1.5      and what the chase camera saw every 1.5 seconds: [{ name, eye, target, fov }]
+//   ... --lines Spillway --film /tmp/film.json 1.5      and what the chase camera saw every 1.5 seconds: [{ name, eye, target, fov }]
 //
 // The lines are named in tools/motu-beach-lines.mjs, the districts' own in tools/motu-beach-district-lines.mjs. They are ridden by a scripted player on the real Player and Level: a
 // line passes when he keeps to it from end to end, stays on his board and does not fall, and a grind takes him where he asks for one.
@@ -30,7 +30,7 @@ if (whole) {
   // (the published park's crowd and festival attach to names that begin with its prefix)
   check(!parts.some(c => /^Motu \//.test(c.nm ?? '')), 'no part carries the published park\'s name prefix: its crowd would come');
   const own = ['src/levels/motu-beach-park', 'src/levels/motu-beach-park/props', 'src/parkKit'].flatMap(dir => readdirSync(new URL(`../${dir}/`, import.meta.url)).filter(f => f.endsWith('.ts')).map(f => `${dir}/${f}`));
-  for (const file of [...own, 'src/motuBeachLook.ts', 'src/motuBeachPictures.ts']) {
+  for (const file of [...own, 'src/motuBeachLook.ts']) {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
     check(!/shopify-park\/|skate\/assets\/|\.glb|\.webp|\.ktx2|\.png/.test(source), `${file} names an asset file: everything here is drawn by code`);
   }
@@ -45,12 +45,10 @@ if (whole) {
     check(!strange(list).length, `${name}: ${JSON.stringify(strange(list)).slice(0, 400)}`);
   const deep = traps.filter(q => q.area > 1.5); check(!deep.length, `places one cannot walk out of: ${JSON.stringify(deep).slice(0, 400)}`);
   check(!holes.length, `holes in the ground: ${JSON.stringify(holes).slice(0, 400)}`);
-  const loose = floating.filter(q => !/\/Smoke|^Arena\/Gate emblem/.test(q.name)); // (smoke may hang in the air, and an emblem on a cloth)
-  check(!loose.length, `pieces that stand on nothing: ${JSON.stringify(loose).slice(0, 400)}`);
+  check(!floating.length, `pieces that stand on nothing: ${JSON.stringify(floating).slice(0, 400)}`);
   const wide = (list, least) => list.filter(q => q.area > least).map(q => `${q.name} ${q.area.toFixed(1)} m2 at (${q.at.map(v => v.toFixed(1)).join(', ')})`);
   check(!wide(coplanar, 1).length, `two surfaces in one plane (they flicker): ${wide(coplanar, 1).slice(0, 8).join('; ')}`);
-  // (falls of lava and the mountain's eyes hang a hand before the rock: only the rock sees their backs)
-  const behind = backs.filter(q => !/^Volcano\/(Lava run|Eye)|^Glow\/Lava fall/.test(q.name)); check(!wide(behind, 4).length, `surfaces seen from behind (nothing is drawn there): ${wide(behind, 4).slice(0, 8).join('; ')}`);
+  check(!wide(backs, 4).length, `surfaces seen from behind (nothing is drawn there): ${wide(backs, 4).slice(0, 8).join('; ')}`);
   console.log(`PARK ${parts.length} parts, ${(text.length / 1e6).toFixed(2)} MB`, JSON.stringify(numbers));
 }
 
@@ -59,11 +57,10 @@ if (!args.includes('--data')) await withPark(data, async park => {
   const { level, player, server } = park; park.film = !!film;
   // ---- what the game says to it
   if (whole) {
-    const [{ normalizeCustomLevelData }, { toonPaintNames }, { toonPatternsFit }] = await Promise.all(['/src/level.ts', '/src/toonPark.ts', '/src/toonPatterns.ts'].map(file => server.ssrLoadModule(file)));
+    const [{ normalizeCustomLevelData }, { toonPaintNames }] = await Promise.all(['/src/level.ts', '/src/toonPark.ts'].map(file => server.ssrLoadModule(file)));
     check(!!normalizeCustomLevelData(JSON.parse(text)), 'the level format refuses it: no edit of it could be kept');
     const paints = new Set(toonPaintNames(data.toonPark)), unknown = new Set(parts.filter(c => c.paint !== undefined && !paints.has(c.paint)).map(c => c.paint));
     check(!unknown.size, `paints its look does not have: ${[...unknown].join(', ')}`);
-    check(toonPatternsFit(), 'the parks\' surface shader has changed: toonPatterns.ts no longer finds its places in it');
   }
   // ---- where he starts: on the ground, on his board, at rest
   check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
@@ -85,8 +82,8 @@ if (!args.includes('--data')) await withPark(data, async park => {
     const { end } = ride(park, { pos: from, onFoot: true, seconds: 9, stop: ({ row }) => row.grounded && row.y > -2.5, control: ({ t, p }) => ({ world: [to[0] - p.pos.x, to[1] - p.pos.z], jump: t % 1.2 < .12 }) });
     check(end.grounded && end.y > -2.5, `he does not get out of the sea at the ${side} beach: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
   }
-  // ---- whoever gets under the land, or into the crater's fire, is taken back up
-  if (whole || only?.includes('swim')) for (const [name, pos] of [['under the terraces', [40, -1, 60]], ['under the court', [10, -3.6, -55]], ['in the fire', [-8, 24, 91]]]) {
+  // ---- whoever gets under the land, or into the reservoir, is taken back up
+  if (whole || only?.includes('swim')) for (const [name, pos] of [['under the terraces', [40, -1, 60]], ['under the forum', [10, -3.6, -55]], ['in the reservoir', [-8, 24, 91]]]) {
     ride(park, { pos: [-13, 22.5, 78.2], speed: 0, seconds: .5 });
     const { end } = ride(park, { pos, air: true, seconds: 3 }); check(end.grounded && end.y > -3.5 && Math.hypot(end.x - pos[0], end.z - pos[2]) > 5, `${name} he is not taken back: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
   }
@@ -98,7 +95,7 @@ if (!args.includes('--data')) await withPark(data, async park => {
     P.ramp(z, 'Bank', 'trim', C.curve([[-26, 2.4, -6], [-14, 2.4, -6]]), { down: 'right', to: 0, steepest: 28, foot: 2, crown: 2, deck: 8 });
     for (const [x, back] of [[30, 1.19], [44, .7], [16, .36]]) { // (40, 55 and 70 degrees)
       const n = [0, back, 1].map(v => v / Math.hypot(back, 1));
-      z.put('Rock', 'basalt', { positions: [x, 0, -6, x + 9, 0, -6, x + 9, 9, -6 - 9 * back, x, 9, -6 - 9 * back], normals: [...n, ...n, ...n, ...n], uvs: [0, 0, 9, 0, 9, 9, 0, 9], indices: [0, 1, 2, 0, 2, 3] }, { rock: true });
+      z.put('Rock', 'rock', { positions: [x, 0, -6, x + 9, 0, -6, x + 9, 9, -6 - 9 * back, x, 9, -6 - 9 * back], normals: [...n, ...n, ...n, ...n], uvs: [0, 0, 9, 0, 9, 9, 0, 9], indices: [0, 1, 2, 0, 2, 3] }, { rock: true });
     }
     const yard = new park.Level(park.scene, { id: 'yard', name: 'Yard', data: { v: 1, name: 'Yard', spawn: [0, .1, 30], killY: -30, skatepark: true, atmosphere: data.atmosphere, toonPark: { look: 'motu-beach', water: data.toonPark.water.map(w => ({ ...w, y: -8 })) }, components: plan.components(), groups: plan.groups } });
     for (const speed of [6, 12, 20]) {

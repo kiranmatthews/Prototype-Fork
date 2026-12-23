@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { puffs } from '../puffs';
 import { Rail } from '../rails';
 import type { EncounterRider, EncounterShot } from './encounter';
-import type { HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
-import { Beam, BRIDGE, Current, Giant, GIANT, riderFigure, Tail } from './gorgonGiant';
+import { glowAhead, type HitRing, type LaneMarks, type Motes, type RippleGlow } from './gorgonFx';
+import { Beam, BRIDGE, Current, Giant, GIANT, LAUNCH, riderFigure, Tail } from './gorgonGiant';
 import { LookingGlass } from './gorgonGlass';
 import { clamp, type Dice, disposeTree, follow, Kit, lerp, smooth, Dice as Seeded } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
@@ -46,6 +46,8 @@ export interface Show {
   shake: number; hitStop: number; beat: string; cut: boolean;
   /** To stone with him; and down with him, hit by something that comes from `from`. */
   petrify(rider: EncounterRider): void; fell(rider: EncounterRider, from: THREE.Vector3): void;
+  /** A ripple has gone through under his trucks: his needle is thrown over. */
+  jar(rider: EncounterRider): void;
   /** She is beaten; and the run may end, with him standing where he is. */
   win(): void; finish(): void;
 }
@@ -103,7 +105,7 @@ export class Finale {
     rig.seat(); LookingGlass.release(rig.body); rig.stone = rig.glazed = 0; rig.flesh.living.uFront.value.w = -1e4;
   }
   private settle(): void {
-    this.lit = this.given = this.shown = this.charge = this.tick = 0; this.limit = CAP; this.tricks = -1; this.lastLane = -1; this.onTail = false; this.mood = 'loom'; this.moodT = 0; this.beamLanes.length = 0; this.beamFor = this.litFor = 0; this.blow = null; this.blowFor = 0;
+    this.lit = this.given = this.shown = this.charge = this.tick = 0; this.limit = CAP; this.tricks = -1; this.lastLane = -1; this.onTail = false; this.mood = 'loom'; this.moodT = 0; this.beamLanes.length = 0; this.beamFor = this.litFor = 0; this.blow = this.sweep = null; this.blowFor = 0;
     this.launched = false; this.leapK = this.lookT = -1; this.front = 0; this.gleam = 0; this.tip = this.tipV = this.wantTip = 0; this.show.rig.mirror.rotation.x = 0; this.stopS = 1e9; this.seat = 0; this.marked.length = 0; this.current.clear(); this.chunks.clear(); for (const beam of this.beams) beam.heat = 0; this.tail.whips.length = 0; this.leaper.visible = false;
   }
 
@@ -248,13 +250,15 @@ export class Finale {
       const ahead = 1.6, s = show.riderS + Math.max(11, show.pace) * ahead; tail.s0 = s; tail.s1 = s; tail.slung = show.track.sidesAt(s) && show.track.plan(Math.floor(s / TILE)).deck ? LIP.y : 0; tail.go('cross', .75, .25); voice.swoop(.8);
       for (let t = 0; t < 2.4 && show.riderS < s + 2.4; t += 1 / 60) {
         const k = clamp(t / (ahead - .1), 0, 1); this.marked = [{ lane: -1, s0: s, fuse: k }];
-        if (show.riderS < s) show.marks.setAt(0, 0, .3, s - 1.2, s + 1.2, k, LANE_GAP * 3);
-        if (t > .8 && Math.abs(show.riderS - s) < 1.6) { this.blow = { x: 0, s0: s - .62, s1: s + .62, high: 1.0, kills: false }; this.blowFor = .05; }
+        // (red, as whatever is to be hopped is, and all the way across: there is no lane to leave it for)
+        this.sweep = { s, heat: clamp(t * 4, 0, 1) };
+        if (t > .8 && Math.abs(show.riderS - s) < 1.6) { this.blow = { x: 0, s0: s - .62, s1: s + .62, high: .5, kills: false }; this.blowFor = .05; }
         yield;
       }
-      this.marked.length = 0; tail.go('rest', .5, .15); this.feel('loom'); yield* this.wait(.3);
+      this.sweep = null; this.marked.length = 0; tail.go('rest', .5, .15); this.feel('loom'); yield* this.wait(.3);
     }
   }
+  private sweep: { s: number; heat: number } | null = null;
 
   /** There is no more line. She reaches for him with everything she has, and he goes up it. */
   private *reach(): Script {
@@ -393,7 +397,9 @@ export class Finale {
 
   /** Once a step, with him: what he makes, and what gets him. */
   meet(dt: number, rider: EncounterRider, moved: number): void {
-    const { show, tail } = this, { rail } = rider, lane = rail ? show.track.laneOfRail(rail) : -1; this.onTail = !!rail && rail === tail.rail;
+    const { show, tail } = this, { rail } = rider, lane = rail ? show.track.laneOfRail(rail) : -1, was = this.onTail; this.onTail = !!rail && rail === tail.rail;
+    // (whoever hops in the last few metres of it, where there is none of it left to come down on, has begun his leap early)
+    if (was && !rail && !this.launched && !rider.supported && show.riderS > tail.s0 + BRIDGE - LAUNCH) this.leapOff(rider);
     if (this.tricks < 0) this.tricks = rider.trickLandings;
     if (rail && (lane >= 0 || this.onTail)) {
       this.charge += Math.max(0, moved) + (lane >= 0 && this.lastLane >= 0 && lane !== this.lastLane ? COST * HOP_SHARE : 0);
@@ -413,8 +419,8 @@ export class Finale {
       this.blow = null; if (blow.kills) { show.fell(rider, _a.set(show.origin + blow.x, .8, -blow.s1)); return; } voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return;
     }
     if (this.onTail) {
-      for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return; } }
-      if (tail.rail.totalLength - rider.railDistance < 1.1) { this.launched = true; this.rideAt = 0; rider.throwOff(13.5, 15.5); voice.boing(); voice.swoop(1); show.shake = Math.max(show.shake, .4); show.sparks.burst(rider.position.x, rider.position.y, rider.position.z, { count: 26, speed: 9, size: .18, up: 6, color: 0xfff6c8, to: 0xffa53a, life: .8, along: 9 }); }
+      for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.jar(rider); } }
+      if (tail.rail.totalLength - rider.railDistance < 1.1) this.leapOff(rider);
     } else if (tail.rail.grindable && !rider.guarded && show.track.laneOfRail(rail ?? rider.walking) >= 0) {
       // It lies along the middle lane: a grind that runs into it runs up on to it, and so does a man who walks the rail.
       const near = tail.rail.closest(rider.position); if (near.distance < 1.9 && Math.abs(near.point.x - rider.position.x) < .9 && near.point.y - rider.position.y > .1 && Math.abs(near.point.z - rider.position.z) < .7) rider.carryOnto(tail.rail);
@@ -422,6 +428,14 @@ export class Finale {
     if (this.launched) this.rideAt += dt;
     if (this.boulder.live && !this.seat && !rider.guarded && show.riderS - this.boulder.s < 4.2) { show.fell(rider, _a.set(show.origin, 2, -this.boulder.s)); return; }
     if (this.seat) { if (rider.rail) rider.throwOff(1.5, rider.speed); else rider.slow(show.riderS > this.stopS - 26.5 || rider.speed < 1.2 ? 0 : .955); }
+  }
+
+  /** Off the end of her, over everything. */
+  private leapOff(rider: EncounterRider): void {
+    const { show } = this; rider.throwOff(13.5, 15.5);
+    if (rider.verticalSpeed < 13) return; // (the needle has thrown him, and there is no more to be had from him but a fall)
+    this.launched = true; this.rideAt = 0; voice.boing(); voice.swoop(1); show.shake = Math.max(show.shake, .4);
+    show.sparks.burst(rider.position.x, rider.position.y, rider.position.z, { count: 26, speed: 9, size: .18, up: 6, color: 0xfff6c8, to: 0xffa53a, life: .8, along: 9 });
   }
 
   private give(n: number): void { const { show } = this; for (let i = 0; i < n && this.given < BULBS; i++) this.current.send(show.riderX, show.riderY + .15, show.riderS + 1, show.pace + 52, this.given++); }
@@ -486,6 +500,7 @@ export class Finale {
     rig.bulbsLit = this.lit; this.glass.uniforms.uLit.value = this.shown; this.glass.uniforms.uGleam.value = this.gleam >= 1 ? 0 : this.gleam;
     this.leaper.position.lerpVectors(this.leapWas, this.leapAt, alpha); this.leaper.rotation.x = lerp(this.leapPitchWas, this.leapPitch, alpha);
     this.giant.present(o, this.stopped ? 1 : alpha, show.clock); this.tail.snake.present(alpha, .8 + .2 * Math.sin(show.clock * 9)); show.ripples.take(this.tail.snake, 3.4, show.riderS);
+    if (this.sweep) for (let lane = 0; lane < LANES; lane++) show.ripples.at(_c.set(o + laneX(lane), 1, -this.sweep.s), 2.6, this.sweep.heat * glowAhead(this.sweep.s - show.riderS), -1.6);
     this.current.present(alpha); this.beams.forEach((beam, i) => beam.present(o + laneX(this.beamLanes[i] ?? 1), show.riderS - 11, show.wagonS + 2, show.clock));
     this.boulder.present(alpha); this.chunks.present(alpha);
     this.figure.position.set(o + show.riderX, show.riderY, -show.riderS); this.figure.visible = !show.riderDown;

@@ -34,6 +34,20 @@ let legacyHillRide = false;
 export function setLegacyHillRideReplay(value: boolean): void { legacyHillRide = value; }
 export function legacyHillRideReplay(): boolean { return legacyHillRide; }
 
+// Before V6 a roll under 17 m/s was put straight onto the wall under a vert
+// lip, and a pipe's ground snap could take a faster one.
+let legacyLipRoll = false;
+export function setLegacyLipRollReplay(value: boolean): void { legacyLipRoll = value; }
+export function legacyLipRollReplay(): boolean { return legacyLipRoll; }
+// ...and a crossed pipe held him to one line from behind as well as from the side.
+export function legacyPipeCarveReplay(): boolean { return legacyLipRoll; }
+// ...and a TNT that was burning as he banked a checkpoint stood there whole again after his next fall.
+export function legacyCheckpointFuseReplay(): boolean { return legacyLipRoll; }
+// ...and a ramp that rose faster than he did let a rider through its face, into the wedge.
+export function legacyRampCatchReplay(): boolean { return legacyLipRoll; }
+// ...and a cargo net he had leapt off let him fly past all the rest of it.
+export function legacyNetCatchReplay(): boolean { return legacyLipRoll; }
+
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.
 let legacyParkStart = false;
