@@ -262,7 +262,7 @@ export class UtuCut extends UtuProp {
   constructor() {
     super('Utu cut');
     this.cloth = new THREE.PlaneGeometry(UtuCut.WIDE, UtuCut.HIGH, 12, 14); this.flat = Float32Array.from(this.cloth.getAttribute('position').array);
-    const out = new THREE.MeshStandardMaterial({ color: '#241d20', alphaTest: .5, roughness: .68 }), lining = new THREE.MeshStandardMaterial({ color: '#4d6b1e', alphaTest: .5, roughness: .9, side: THREE.BackSide });
+    const out = new THREE.MeshStandardMaterial({ color: '#241d20', alphaTest: .5, roughness: .68 }), lining = new THREE.MeshStandardMaterial({ color: '#1f6b31', alphaTest: .5, roughness: .9, side: THREE.BackSide });
     this.made.push(out, lining, { dispose: () => { out.map?.dispose(); } });
     for (const m of [out, lining]) this.mesh(this.cloth, m).frustumCulled = false;
     if (typeof document !== 'undefined') void gangArt().then(art => { const map = cutSheet(art); out.map = map; out.color.set('#ffffff'); lining.alphaMap = null; lining.map = map; lining.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\ndiffuseColor.a *= texture2D(map, vMapUv).a;\n#endif'); }; out.needsUpdate = lining.needsUpdate = true; }, () => {});

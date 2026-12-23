@@ -25,7 +25,7 @@ const PAINT = {
   Brute: { fur: '#7d797c', dark: '#423d42', light: '#ebe0d0', inner: '#d99f92', vest: '#241d20', jeans: '#262027', boot: '#2f231e', hot: '#b3202a', hot2: '#8a4a22' },
 };
 /** The gang's own colour: the edge of the patch, the lacing of the cuts. */
-const GANG = rgb('#93c33b');
+const GANG = rgb('#4cb944'), RAG = rgb('#3ba342');
 const IVORY = rgb('#fff1d0'), GOLD = rgb('#ffc23a'), STEEL = rgb('#c3c9d2'), DARK = rgb('#17131a'), RUBBER = rgb('#201d22'), MOUTH = rgb('#6d1a22');
 
 function koala(b) {
@@ -241,11 +241,11 @@ function koala(b) {
     const hoops = piece('hoops', S.chrome, .034 * R, .5); for (let i = 0; i < 3; i++) { const c = H(-1.62 + i * .06, .6 - i * .21, -.02); hoops.add(ring(c, .11 * R, .026 * R, [Math.PI / 2, 0, .4]), near(c, .16 * R), { color: GOLD, skin: on('earR') }); }
   }
   if (brute) {
-    // A red rag tied over his head, a ring through his nose, a beard in two plaits, half a tyre on each shoulder.
-    const rag = piece('rag', S.cloth, .07 * R), spots = (x, y, z) => { const u = x / R * 3.1, v = (y - Y.head) / R * 3.1, w = (z - Z.head) / R * 3.1, r = Math.hypot(u - Math.round(u), v - Math.round(v), w - Math.round(w)); return r < .24 ? IVORY : mix(C.hot, tint(C.hot, .55), noise(x * 2, y * 5, z * 2)); };
+    // A rag in the gang's green tied over his head, a ring through his nose, a beard in two plaits, half a tyre on each shoulder.
+    const rag = piece('rag', S.cloth, .07 * R), spots = (x, y, z) => { const u = x / R * 3.1, v = (y - Y.head) / R * 3.1, w = (z - Z.head) / R * 3.1, r = Math.hypot(u - Math.round(u), v - Math.round(v), w - Math.round(w)); return r < .24 ? IVORY : mix(RAG, tint(RAG, .5), noise(x * 2, y * 5, z * 2)); };
     rag.add(both(egg(H(0, .06, -.05), HS(1.09, 1.0, 1.05)), (x, y, z) => (.46 * R + Y.head) - y + (z - Z.head - .85 * R) * .34), near(H(0, .1, -.05), 1.15 * R), { color: spots, skin: hs });
     rag.add(both(ring(H(0, .13, -.05), 1.08 * R, .08 * R, [-.32, 0, 0], 1.05 * R, .11 * R), () => -1), near(H(0, .15, -.05), 1.2 * R), { k: .05 * R, color: spots, skin: hs });
-    rag.add(ball(H(0, -.18, -1.02), .16 * R), near(H(0, -.18, -1.02), .2 * R), { k: .05 * R, color: C.hot, skin: hs }); for (const s of [-1, 1]) { const p = H(s * .06, -.2, -1.06), q = H(s * .34, -.72, -1.34); rag.add(cone(p, q, .1 * R, .16 * R), span(p, q, .2 * R), { k: .05 * R, color: spots, skin: hs }); }
+    rag.add(ball(H(0, -.18, -1.02), .16 * R), near(H(0, -.18, -1.02), .2 * R), { k: .05 * R, color: RAG, skin: hs }); for (const s of [-1, 1]) { const p = H(s * .06, -.2, -1.06), q = H(s * .34, -.72, -1.34); rag.add(cone(p, q, .1 * R, .16 * R), span(p, q, .2 * R), { k: .05 * R, color: spots, skin: hs }); }
     rag.bump = (x, y, z) => .018 * R * Math.sin((x * .8 + y * 3 + z * 2) / R * 7);
     const beard = piece('beard', S.hair, .066 * R), bc = (x, y, z) => mix(tint(C.hot2, .5), tint(C.hot2, 1.35), noise(x / R * 9, y / R * 2.4, z / R * 9)), bs = (x, y, z, add) => { const v = (y - Y.head) / R, k = smooth(-1.05, -1.35, v), j = smooth(-.62, -.82, v); add('jaw', 1 - j); add('hair', j * (1 - k)); add('hair2', j * k); };
     beard.add(egg(H(0, -.88, .64), HS(.62, .44, .38)), near(H(0, -.88, .64), .7 * R), { color: bc, skin: bs });

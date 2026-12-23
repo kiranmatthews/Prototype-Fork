@@ -3,7 +3,7 @@ import type { BossPlate } from './plate';
 // THE GANG'S PLATE: three faces beside the meter. They take the beating the meter counts: a black eye, a swollen one, and
 // then out cold. Drawn, no picture file.
 
-const INK = '#140907', GANG = '#93c33b';
+const INK = '#140907', GANG = '#4cb944';
 type Who = 'lash' | 'torch' | 'brute';
 /** 0 spoiling for it, 1 bruised, 2 battered, 3 out. */
 export type Hurt = 0 | 1 | 2 | 3;
@@ -77,8 +77,8 @@ function head(c: C, who: Who, x: number, y: number, r: number, hurt: Hurt, ragin
   if (who === 'brute') { c.lineWidth = .17; c.beginPath(); c.arc(0, .45, .14, -.35, Math.PI + .35); c.stroke(); c.lineWidth = .085; c.strokeStyle = '#ffc83a'; c.stroke(); c.strokeStyle = INK; c.lineWidth = .1; }
   // What they wear on their heads.
   if (who === 'brute') {
-    shape(c, [[.86, -.42], [1.42, -.3], [1.5, .06], [1.18, -.06], [1.16, .22], [.86, -.18]], '#a81c26');
-    c.beginPath(); c.moveTo(-1.01, -.27); c.bezierCurveTo(-1, -1.22, 1, -1.22, 1.01, -.27); c.quadraticCurveTo(.5, -.5, 0, -.5); c.quadraticCurveTo(-.5, -.5, -1.01, -.27); c.closePath(); const rag = c.createLinearGradient(0, -1, 0, -.3); rag.addColorStop(0, '#e6323c'); rag.addColorStop(1, '#a81c26'); c.fillStyle = rag; c.fill(); c.stroke();
+    shape(c, [[.86, -.42], [1.42, -.3], [1.5, .06], [1.18, -.06], [1.16, .22], [.86, -.18]], '#237a31');
+    c.beginPath(); c.moveTo(-1.01, -.27); c.bezierCurveTo(-1, -1.22, 1, -1.22, 1.01, -.27); c.quadraticCurveTo(.5, -.5, 0, -.5); c.quadraticCurveTo(-.5, -.5, -1.01, -.27); c.closePath(); const rag = c.createLinearGradient(0, -1, 0, -.3); rag.addColorStop(0, '#56c24b'); rag.addColorStop(1, '#237a31'); c.fillStyle = rag; c.fill(); c.stroke();
     for (const [px, py] of [[-.62, -.6], [-.3, -.78], [.02, -.64], [.34, -.8], [.64, -.58], [0, -.9]] as const) oval(c, px, py, .06, .05, '#fff0dc', false);
   } else if (who === 'torch') {
     c.beginPath(); c.moveTo(-1, -.22); c.bezierCurveTo(-1.06, -1.24, 1.06, -1.24, 1, -.22); c.quadraticCurveTo(0, -.56, -1, -.22); c.closePath(); const shell = c.createLinearGradient(0, -1.05, 0, -.3); shell.addColorStop(0, '#5b2a24'); shell.addColorStop(1, '#3a1a1c'); c.fillStyle = shell; c.fill(); c.stroke();
@@ -115,7 +115,7 @@ export class GangPlate implements BossPlate {
     // A round of black leather with the gang's colour sewn round it, like everything else they wear.
     const disc = c.createRadialGradient(71, 38, 4, 71, 52, 48); disc.addColorStop(0, '#6a5560'); disc.addColorStop(.6, '#3a2c35'); disc.addColorStop(1, '#1d161b');
     c.beginPath(); c.arc(71, 51, 45, 0, Math.PI * 2); c.fillStyle = disc; c.fill(); c.lineWidth = 9; c.strokeStyle = INK; c.stroke(); c.lineWidth = 5.6; c.strokeStyle = GANG; c.stroke();
-    c.lineWidth = 1.1; c.strokeStyle = '#2f4a0e'; c.setLineDash([3.2, 2.4]); c.stroke(); c.setLineDash([]);
+    c.lineWidth = 1.1; c.strokeStyle = '#123f1a'; c.setLineDash([3.2, 2.4]); c.stroke(); c.setLineDash([]);
     head(c, 'brute', 71, 47, 30, b, this.raging && b < 3);
     head(c, 'lash', 27, 71, 19.5, l, false); head(c, 'torch', 115, 71, 19.5, r, false);
     c.restore();
