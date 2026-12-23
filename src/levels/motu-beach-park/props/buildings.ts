@@ -59,15 +59,15 @@ export function pavilion(z: Zone, name: string, place: Place): void {
   box(stone, at, [-W, W], [-.15, F], [-H, H], [0, 1, 2, 3, 4]); z.put(`${name} plinth`, 'stone-pale', stone);
   z.rail(curve([at([-2.6, F, -H]), at([-W, F, -H]), at([-W, F, H]), at([W, F, H]), at([W, F, -H]), at([-.2, F, -H])]), { bare: true });
   // (the room: glass on three sides between white bars, timber at its back with the door in it, a post at each corner)
-  b.glass([-3.4, 3.4], [F, D - .5], 2.4, 4); for (const v of [right, left]) v.glass(v === right ? [-2.3, 2.4] : [-2.4, 2.3], [F, D - .5], 3.4, 2);
+  b.glass([-3.4, 3.4], [F, D - .5], 2.4, 4); for (const v of [right, left]) v.glass([-2.3, 2.4], [F, D - .5], 3.4, 2);
   back.box('timber', 'timber-pale', [-3.5, 3.5], [F, D - .5], [2.2, 2.6], [1, 2, 3]); back.pane('door', 'glass-dark', [-2.9, -1.3], [F, F + 3.4], 2.72); b.posts([-3.4, 3.4], [F, D - .5], 2.4, .22);
   for (const o of [-3.3, 3.3]) b.posts([-4.3, 4.3], [F, D - .5], o);
   // (up there: a floor, a rail of glass, the table with its white front and what stands on it, four chairs, and the roof on slim posts)
-  b.strip('edge', 'white', [-5.2, 5.2], [[-4.2, D - .5], [4.2, D - .5], [4.2, D - .16], [3.7, D], [-3.7, D], [-4.2, D - .16]], { ends: true }); b.box('floor', 'terrace', [-5.1, 5.1], [D - .02, D + .02], [-3.7, 3.7], [4]);
+  b.strip('edge', 'white', [-5.2, 5.2], [[-4.2, D - .5], [4.2, D - .5], [4.2, D - .16], [3.7, D], [-3.7, D], [-4.2, D - .16], [-4.2, D - .5]], { ends: true }); b.box('floor', 'terrace', [-5.1, 5.1], [D - .02, D + .02], [-3.7, 3.7], [4]);
   railing(z, `${name} railing`, curve(([[-.4, -3.95], [4.95, -3.95], [4.95, 3.95], [-4.95, 3.95], [-4.95, -3.95], [-2.6, -3.95]] as const).map(([r, o]) => at([r, D, o]))));
   b.box('table', 'white', [-3.3, 3.3], [D + .1, D + 1.12], [3, 3.1], [0, 1, 2, 3]); b.box('table', 'timber-pale', [-3.5, 3.5], [D + 1.12, D + 1.22], [2, 3.2], [0, 1, 2, 3, 4, 5]);
-  for (const r of [-2.5, -.85, .85, 2.5]) { b.box('chairs', 'canvas', [r - .36, r + .36], [D + .66, D + .76], [.8, 1.5], [0, 1, 2, 3, 4]); b.box('chairs', 'canvas', [r - .36, r + .36], [D + .76, D + 1.5], [.72, .82], [0, 1, 2, 3, 4]); b.box('chair legs', 'dark', [r - .06, r + .06], [D, D + .66], [1.05, 1.17]); b.box('screens', 'dark', [r - .42, r + .42], [D + 1.34, D + 1.86], [2.78, 2.86], [0, 1, 2, 3, 4]); }
-  for (const o of [-3, 3]) b.posts([-4.4, 4.4], [D, U - .3], o, .18); b.roof([-5.7, 5.7], [-4.4, 5.2], U + .14, { thick: .44, rise: .3 });
+  for (const r of [-2.5, -.85, .85, 2.5]) { b.box('chairs', 'canvas', [r - .36, r + .36], [D + .66, D + .76], [.8, 1.5], [0, 1, 2, 3, 4, 5]); b.box('chairs', 'canvas', [r - .36, r + .36], [D + .76, D + 1.5], [.72, .82], [0, 1, 2, 3, 4]); b.box('chair legs', 'dark', [r - .06, r + .06], [D, D + .66], [1.05, 1.17]); b.box('screens', 'dark', [r - .42, r + .42], [D + 1.2, D + 1.8], [2.78, 2.86], [0, 1, 2, 3, 4]); }
+  for (const o of [-3, 3]) b.posts([-4.4, 4.4], [D, U - .27], o, .18); b.roof([-5.7, 5.7], [-4.4, 5.2], U + .14, { thick: .44, rise: .3 });
   // (the stair: treads between two strings)
   const n = 14, foot = H + 4.6; for (let i = 1; i < n; i++) { const u = D * i / n, o = -foot + (foot - H - .2) * i / n; b.box('stair', 'timber-pale', [-2.4, -.6], [u - .1, u], [o - .3, o + .06], [0, 1, 2, 3, 4, 5]); }
   for (const r of [-2.5, -.6]) { const s = surface(); wedge(s, at, [r, r + .1], [-foot - .2, -H - .2], [-.05, D - .5], [.24, D - .04]); z.put(`${name} strings`, 'white', s); }
@@ -107,17 +107,18 @@ export function podium(z: Zone, name: string, place: Place, wide = 2.55): void {
 export function surfClub(z: Zone, name: string, place: Place): void {
   const at = framed(place), b = stood(name, place), F = .2, R = 5.2, U = R + .5, back = b.view('back'), right = b.view('right'), left = b.view('left');
   b.box('floor', 'deck', [-6.5, 6.5], [F - .1, F], [-3.9, 4.3], [4]); b.box('base', 'concrete-dark', [-6.5, 6.5], [-.1, F - .02], [-3.9, 4.3]);
+  // (every wall laps 3 cm over its ends: here people stand close, so each ends that much before its corner)
   // (the store: white, three doors of timber to the street and long windows high in its sides; the bar's two cheeks, and a door in the left one)
-  back.face('', 'white', [-5.7, 5.7], [F, R - .4], 3.42, [[-5, -2.5, F, F + 3.6, 'timber'], [-1.25, 1.25, F, F + 3.6, 'timber'], [2.5, 5, F, F + 3.6, 'timber']], .3);
-  for (const v of [right, left]) v.face('', 'white', v === right ? [-3.42, 1.6] : [-1.6, 3.42], [F, R - .4], 5.7, [v === right ? [-2.6, .8, F + 2.4, F + 3.7] : [-.8, 2.6, F + 2.4, F + 3.7]], .3);
-  b.face('', 'white', [-5.7, -2.3], [F, R - .4], 1.6, [[-4.9, -3.2, F, F + 3.4, 'timber']], .3); b.face('', 'white', [4.5, 5.7], [F, R - .4], 1.6, []); b.box('', 'white', [-2.5, -2.3], [F, R - .4], [-.6, 1.6], [1]); b.box('', 'white', [4.5, 4.7], [F, R - .4], [-.6, 1.6], [3]);
+  back.face('', 'white', [-5.67, 5.67], [F, R - .4], 3.42, [[-5, -2.5, F, F + 3.6, 'timber'], [-1.25, 1.25, F, F + 3.6, 'timber'], [2.5, 5, F, F + 3.6, 'timber']], .3);
+  for (const v of [right, left]) v.face('', 'white', [-3.39, 1.57], [F, R - .4], 5.7, [[-2.6, .8, F + 2.4, F + 3.7]], .3);
+  b.face('', 'white', [-5.67, -2.33], [F, R - .4], 1.6, [[-4.9, -3.2, F, F + 3.4, 'timber']], .3); b.face('', 'white', [4.53, 5.67], [F, R - .4], 1.6, []); b.box('', 'white', [-2.5, -2.3], [F, R - .4], [-.6, 1.6], [1]); b.box('', 'white', [4.5, 4.7], [F, R - .4], [-.6, 1.6], [3]);
   // (the bar: its back of timber with two shelves, and the counter)
   b.box('timber', 'timber', [-2.3, 4.5], [F, R - .4], [-.7, -.6], [2]); for (const u of [2.1, 3.1]) b.box('shelf', 'white', [-1.9, 4.1], [u, u + .09], [-.6, -.1], [1, 2, 3, 4, 5]);
   b.box('timber', 'timber', [-2.3, 4.5], [F, F + 1.62], [1.3, 1.55], [0, 2]); b.box('counter', 'white', [-2.5, 4.7], [F + 1.62, F + 1.76], [1, 2.05], [0, 1, 2, 3, 4, 5]);
   // (its roof on slim posts, and the room on it: glass between white bars on three sides)
   b.roof([-7.5, 7.5], [-4.4, 5.9], R + .1); b.posts([-6.1, -2.6, 2.1, 6.1], [F, R - .4], 3.75, .2);
-  b.glass([-1.2, 5.3], [U - .5, U + 3.2], .6, 4); right.glass([-3.2, .6], [U - .5, U + 3.2], 5.3, 2); left.glass([-.6, 3.2], [U - .5, U + 3.2], 1.2, 2); back.face('', 'white', [-5.4, 1.3], [U - .5, U + 3.2], 3.2, [[-4.4, -.2, U + 1.3, U + 2.4]], .25);
+  b.glass([-1.2, 5.3], [U - .5, U + 3.2], .6, 4); right.glass([-3.17, .57], [U - .5, U + 3.2], 5.3, 2); left.glass([-3.17, .57], [U - .5, U + 3.2], 1.2, 2); back.face('', 'white', [-1.17, 5.27], [U - .5, U + 3.2], 3.2, [[-.2, 4.4, U + 1.3, U + 2.4]], .25);
   for (const r of [-1.2, 5.3]) b.posts([r], [U - .5, U + 3.2], .6, .2); b.roof([-2.4, 6.4], [-4.3, 2.1], U + 3.7);
   b.put(z, {});
-  letters(z, `${name} letters`, name, at([-6.7, R + .1, 4.95]), place[3] ?? 180, { high: 1, deep: .16, paint: 'navy', from: 'left' });
+  letters(z, `${name} letters`, name, at([-6.7, R + .1, 4.95]), place[3] ?? 180, { high: 1, deep: .16, paint: 'white', from: 'left' });
 }
