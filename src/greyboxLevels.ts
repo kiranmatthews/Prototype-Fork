@@ -7,7 +7,8 @@
 // which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>),
 // playable straight from the picker.
 // Motu Beach Invitational's slot holds no copy: it is a park of its own, drawn by code in the toon
-// look (docs/MOTU_BEACH_PARK.md).
+// look (docs/MOTU_BEACH_PARK.md). Jungle Ruins' course has since been laid out anew, in flat colours
+// (docs/JUNGLE_RUINS_GREYBOX.md); its bonus room is still the copy.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.

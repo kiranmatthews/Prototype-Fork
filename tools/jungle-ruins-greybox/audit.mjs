@@ -42,6 +42,13 @@ export function audit(components, { only = null } = {}) {
       if (seen) { say('SIDES FLICKER', `${at(a.c)} and ${at(b.c)} share a side at ${k[0]} ${a[k].toFixed(2)}: set one back by .1`); break; }
     }
   }
+  // A sliding step that is in shows its face in the plane of its mouth. A wall's face in that very plane flickers with it.
+  for (const c of components) if (c.t === 'slotstep' && mine(c)) {
+    const b = boxOf(c), yaw = (c.yaw ?? 0) * Math.PI / 180, [k, u] = Math.abs(Math.sin(yaw)) > .5 ? ['x', 'z'] : ['z', 'x'];
+    const mouth = (b[`${k}0`] + b[`${k}1`]) / 2 - c.s[2] / 2 * (k === 'x' ? Math.sin(yaw) : Math.cos(yaw));
+    const wall = blocks.find(q => q.c !== c && [q[`${k}0`], q[`${k}1`]].some(v => Math.abs(v - mouth) < .03) && q[`${u}0`] < b[`${u}1`] - .1 && b[`${u}0`] < q[`${u}1`] - .1 && q.y0 < b.y1 - .1 && b.y0 < q.y1 - .1);
+    if (wall) say('CLOSED STEP FLICKERS', `${at(c)} closes in the face of ${at(wall.c)}: set it .1 out`);
+  }
   // The top of a `wall` is a hole: he sinks in and is pushed out of the level. So a wall ends out of his reach (his highest jump is
   // 7 m) or it is a platform.
   const tops = [...blocks.filter(b => TOPS.has(b.c.t)), ...components.filter(c => c.t === 'crate').map(c => ({ x0: c.p[0] - BOX / 2, x1: c.p[0] + BOX / 2, z0: c.p[2] - BOX / 2, z1: c.p[2] + BOX / 2, y1: c.p[1] + BOX, c }))], REACH = 7.1;

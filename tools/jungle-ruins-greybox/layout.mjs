@@ -26,6 +26,15 @@ export const META = {
   atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#bcd2e2', fallbackBottom: '#e3eaee', fallbackFog: '#d3dde4', fogEnabled: true, fogNear: 260, fogFar: 1700, fogColor: '#d3dde4',
     ambientSky: '#e2ebf0', ambientGround: '#8d8578', ambientIntensity: 1.25, sunDirection: [.42, .82, .3], sunColor: '#fff6e6', sunIntensity: 2, fillColor: '#d9dde3', fillIntensity: .42, shadowStrength: .85, drawDistance: 1700 },
 };
+/** The game gives fruit its six shapes in turn, in the order of the list, and draws those of one shape in one 16 x 12 x 16 m cell together.
+ * Here the fruit swap places in the list until neighbours share a shape: the same course for far fewer draws. */
+function dealFruit(components, shapes = 6) {
+  const slots = components.flatMap((c, i) => c.t === 'wumpa' ? [i] : []), cells = new Map(), hands = Array.from({ length: shapes }, () => []);
+  for (const i of slots) { const c = components[i], key = [16, 12, 16].map((w, axis) => Math.floor(c.p[axis] / w)).join(); cells.set(key, [...cells.get(key) ?? [], c]); }
+  const room = hand => Math.ceil((slots.length - hands.indexOf(hand)) / shapes) - hand.length;
+  for (const cell of cells.values()) while (cell.length) { const hand = hands.reduce((a, b) => room(b) > room(a) ? b : a); hand.push(...cell.splice(0, room(hand))); }
+  slots.forEach((i, k) => { components[i] = hands[k % shapes][Math.floor(k / shapes)]; });
+}
 /** Builds the course, or only the places named in `only` (then each missing neighbour is a plain pad to stand on). loose: a place that fails to build is left out. */
 export async function buildLayout({ only = null, loose = false } = {}) {
   const course = new Course(), have = new Set(readdirSync(new URL('./places/', import.meta.url)).filter(f => f.endsWith('.mjs')).map(f => f.slice(0, -4)));
@@ -43,6 +52,7 @@ export async function buildLayout({ only = null, loose = false } = {}) {
   if (!only || have.has('sea')) if (have.has('sea')) { course.grp = 98; course.groups.push({ id: 98, nm: 'Sea, island and green gem', editorOnly: true }); course.sections.push({ id: 'sea', name: 'Sea' }); (await import('./places/sea.mjs')).build(course); }
   if (!only) { course.grp = 97; course.groups.push({ id: 97, nm: 'Jungle between the places', editorOnly: true }); course.sections.push({ id: 'jungle', name: 'Jungle' }); scenery(course); }
   closeCoveredEdges(course.components, course.lane);
+  dealFruit(course.components);
   course.groups.push({ id: 99, nm: 'Camera lane', editorOnly: true });
   const start = only ? course.sections.find(s => s.id === only[0])?.start : null;
   const data = { ...META, ...(start && only[0] !== 'tide-gate' ? { spawn: [start[0], start[1] + .02, start[2]] } : {}), groups: course.groups, components: [...course.components, ...course.lane.map(({ radius, ...c }) => radius ? { ...c, radius } : c)] };

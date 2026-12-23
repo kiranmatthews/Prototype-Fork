@@ -56,7 +56,7 @@ export function build(course, a) {
   g.crusher(48.4, 0, 28, { w: 4.2, d: 4.8, h: 3, cycle: T, phase: 3.3, nm: 'gallery crusher' });
   // the net at its far end, and one more drawer to the sill; who misses it falls back on the gallery and only climbs the net again
   g.block(47.5, 51, -20, -16, 33.8, { bottom: 27, c: C.floor2, nm: 'shoulder' }); g.net(47.5, -18, 33.8, { len: 5.6, w: 3.8, nm: 'net to the shoulder' });
-  g.slot(49.2, -12.9, 35.8, { ...wave(0), w: 3.4, d: 3.6, nm: 'drawer to the mouth' });
+  g.slot(49.1, -12.9, 35.8, { ...wave(0), w: 3.4, d: 3.6, nm: 'drawer to the mouth' });
   g.checkpoint(46.2, -11.6, 28, 'behind the cleft'); g.checkpoint(53.6, -3.2, 38, 'the dark mouth');
 
   // ---- crates and fruit: every way up the second flight shows a lure, fruit over the slabs, crates on the stump, fruit on the giants ---
