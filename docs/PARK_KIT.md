@@ -1,0 +1,98 @@
+# Park kit: sculpted skateparks from code
+
+`src/parkKit/` draws the ground a skatepark is made of: bowls, gullies, spines, terraces, stairs, ledges, waves. Its output is
+ordinary level components, so the level editor, the validators and the exporter read such a park like any other course.
+Its first user is the grey box of the Motu Beach Invitational (`src/levels/motu-beach-park/`).
+
+A level built with it carries `toonPark` ([level file format](LEVEL_FILE_FORMAT.md)). Then it is ridden by the rules of the
+archived Shopify parks and drawn in their toon light and ink, with paints, sky, sea and plants of our own.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `curves.ts` | Lines: splines, straights joined by arcs, circles, offsets, slices |
+| `fill.ts` | Ground between lines, cut into triangles |
+| `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
+| `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
+| `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
+| `wave.ts`, `mountain.ts` | The breaking wave, the volcano and its smoke |
+| `ride.ts` | Hands a level's painted meshes and rails to the park rules |
+
+The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea,
+`src/motuBeachPictures.ts` draws its signs and murals.
+
+## Frame
+
+Level metres. X is east, Y up, Z south, so north is −Z. A bearing is 0 north, 90 east. A side is `left` or `right` as one
+travels a curve seen from above, `in` or `out` for a closed one. The rider is 2.72 m tall.
+
+```ts
+const plan = new ParkPlan(), z = plan.zone('Lagoon');
+const lip = C.spline([[-40, -10], [-34, -26], [0, -30], [10, -14], [6, 6], [-14, 14]], { closed: true, step: 1.6, y: 0 });
+P.bowl(z, 'Lagoon', { paint: 'lagoon', bands: [[.6, 'band']] }, lip, { to: -3.2, foot: 2.9, mouths: [{ at: [-14, 14], width: 10 }] });
+z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
+```
+
+- **A name is a body.** What shares a zone and a name is one body to the board; what shares the paint too is one shape to
+  the ink, with one outline. Give a bowl's wall, bands and floor one name (the parts do).
+- **Two surfaces that meet share the same curve.** The lip above is also the hole in the plaza, so there is no crack.
+- **Every line that can be ground is a rail or a coping.** A mesh has no edges of its own.
+
+## What rides
+
+Measured on the real `Player` and `Level`.
+
+| Thing | Rule |
+|---|---|
+| Wall to air from | 90° at the lip, `crown` 0, `foot` 0.85 to 1 × its height, a coping on the lip |
+| Wall to ride out of | 40° or less at the lip, or `crown` 2 to 3.5; no coping |
+| Never | A lip of 46–54° (he rolls out or hangs, at random); anything past vertical |
+| Coping or rail on a bank's sharp crest | Trips the board from 20° up. Use `crown` 2, or lay the line 0.5 m back in the deck |
+| Spine | Copings 0.5–1.5 m apart, at one height. He crosses with a tap of X in the hang, stick over the lip |
+| Deck behind a wall to air from | 8 m deep, if people are meant to land on it |
+| Closed lip | Radius at least the wall's height + 2 m |
+| Coping where a wall runs out | Ends where the wall is lower than 1 m |
+| Kerb, step | 0.25 m is rolled over. More is a wall |
+| Stairs | Down at any speed. Up on the board only with treads of 1.2 m |
+| Kicker | Lip of 35° or less |
+| Landing zones | No grind line within 2 m of where people land without grinding |
+
+| Wall | Coasting speed that reaches its lip | Pumped from 12: metres over the lip | From 19 |
+|---|---:|---:|---:|
+| 2.4 m | 14 | 2.3 | 5.9 |
+| 3.6 m | 17 | 1.9 | 5.6 |
+| 5 m | 20 | 1.2 | 5.2 |
+| 7 m | 25 | 0.9 | 5.0 |
+| 9 m | 29 | 0.5 | 4.7 |
+
+| Speed | Metres per second |
+|---|---|
+| Pushing on the flat | 12 |
+| Holding X | 19 after 12 m, 23 after 22 m |
+| Foot of a roll-in | 3 m drop: 20; 6 m: 25; 9 m: 29; 12 m: 30 |
+| Lost on the flat | 0.5 every 10 m |
+
+A full ollie is 1.78 m high and reaches 7.5 m at 12, 9.9 at 16, 11.8 at 19. Rolling off an edge gives no height. A drop of up
+to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at 19 and 32 at 23.
+
+## Limits
+
+One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 33 characters of
+level data, and a level edited in the browser has to fit the browser's storage with the owner's other edits. Aim for 100,000
+triangles. Floors need few: `spacing` 5 to 8 on the flat, 2 to 3 in bowls.
+
+Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
+
+## Checking
+
+```bash
+node tools/check-toon-park.mjs
+```
+
+It measures a park in seconds, without a browser: copings without a wall, trip wires, lips at a bad angle, cracks, holes, faces
+seen from behind, two surfaces in one plane, floating pieces, and places one cannot walk out of. Name a level id or a file to
+check another park.
+
+`tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
+what he does on the way (`pump`, `pop`, `grind`, `cross`).
