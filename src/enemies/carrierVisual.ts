@@ -381,6 +381,8 @@ const CLIPS = ['Carry', 'Turn', 'Reel', 'Dizzy', 'Empty hands', 'Hurry', 'Panic'
 
 interface Puff { life: number; age: number; size: number; at: THREE.Vector3; by: THREE.Vector3 }
 const { clamp, lerp } = THREE.MathUtils, TAU = Math.PI * 2;
+/** Its left and its right; and the two of anything that comes in twos. */
+const SIDES = [1, -1] as const, TWO = [0, 1] as const;
 /** Up over the first `rise` seconds of a time from `from` to `to`, down over its last `fall`. */
 const window01 = (t: number, from: number, to: number, rise: number, fall = rise): number => ease((t - from) / rise) * (1 - ease((t - to + fall) / fall));
 let born = 0;
@@ -428,6 +430,8 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     p.lx = p.rx = out; p.ly = p.ry = up; p.lz = p.rz = ahead; p.lp = p.rp = pitch; p.lw = p.rw = turn; p.lr = p.rr = roll; p.lg = p.rg = grip;
   }
 
+  /** Its palms are on a box. */
+  const carries = (frame: EnemyAnimationFrame): boolean => frame.alive && (frame.holding ?? !lost) && frame.state !== 'reel' && frame.state !== 'overboard';
   /** It has a fire in its arms, and at this moment its lamp is on. (The roster page tells it of neither: there its state has to do.) */
   const alight = (frame: EnemyAnimationFrame): boolean => frame.alive && (frame.holding ?? !lost) && (frame.burning ?? frame.state === 'chase');
   const flash = (frame: EnemyAnimationFrame): boolean => alight(frame) && (frame.stateTime * CARGO_ALARM_HZ) % 1 < .5;
@@ -446,9 +450,9 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     else if (frame.state === 'reel') {
       // THE BOX IS GONE. Flattened by the blow, then drawn out long: arms up, off its front rollers, sliding backwards.
       const hit = window01(t, 0, .1, .02, .05), slide = window01(t, .05, CARRIER.shove + .05, .07, .1), stop = t - CARRIER.shove + .02;
-      const mill = t * 27, rebound = enemyElasticPulse(stop, .3) * soft.rebound;
+      const mill = t * 27, topple = ease((t - .1) / (CARRIER.shove - .16)), rebound = enemyElasticPulse(stop, .3) * soft.rebound;
       p.body = 1 - .26 * hit + .16 * slide + .12 * rebound; p.neck = .1 - .07 * hit + .2 * slide + .05 * rebound; p.skull = 1 - .14 * hit + .1 * slide + .06 * rebound; p.squat = 1 - .12 * hit + .05 * rebound;
-      p.lean = -.1 * hit - .34 * slide - .2 * rebound; p.tip = -.3 * slide - .16 * rebound; p.nod = .2 * hit - .24 * slide - .12 * rebound; p.up = .03 * slide; p.back = -.05 * slide;
+      p.lean = -.1 * hit - (.42 - .14 * topple) * slide - .2 * rebound; p.tip = -(.14 + .34 * topple) * slide - .16 * rebound; p.nod = .2 * hit - .24 * slide - .12 * rebound; p.up = .03 * slide; p.back = -.05 * slide;
       // (they fly up, and come down when it stands, in a wide arc before its face: whoever watches from the side sees that all the time)
       const fly = ease((t - .01) / .1), fall = ease((t - CARRIER.shove + .03) / .15), arc = Math.sin(Math.PI * fly) + Math.sin(Math.PI * fall);
       hands(p, .76 + .16 * slide, lerp(lerp(.8, 1.86, fly), .52, fall), lerp(lerp(.72, .5, fly), .3, fall) + .42 * arc, lerp(lerp(.1, -1.15, fly), 1.1, fall), .3 * slide, 0, .55 * slide);
@@ -482,13 +486,13 @@ export function createCarrierVisual(url?: string): EnemyVisual {
       if (go < 1) { const urge = (1 - go) * Math.sin(clock * 21); p.lean += .1 * urge; p.back += .05 * urge; p.up += .04 * Math.abs(urge); p.nod -= .08 * urge; }
       next = 'alarm'; clip = 'Panic';
     } else if (holding) {
-      // AT WORK: leaning back against the weight, looking past it, and rather pleased with itself.
-      const off = enemyElasticPulse(t, .42) * soft.rebound * go;
+      // AT WORK: leaning back against the weight, looking past it, and rather pleased with itself. While it waits it heaves at it.
+      const off = enemyElasticPulse(t, .42) * soft.rebound * go, heave = enemyElasticPulse(clock % 3.1 - 1.6, .62) * soft.anticipation * (1 - go);
       // (now and then it has to look at its box, and nods: it is a fine one)
       const proud = window01((clock + seed * 4) % 4.4, 2.2, 3.15, .18, .24) * go * (1 - brake) * (1 - ahead), yes = proud * Math.sin(((clock + seed * 4) % 4.4 - 2.3) * 15);
-      p.lean = -.17 + .03 * bob + .16 * off + .34 * brake; p.tip = .035 * rock * go + .06 * off + .07 * brake; p.up = .055 * hop; p.body = 1 + .045 * bob + .07 * off - .06 * brake; p.squat = 1 + .035 * bob;
-      p.neck = .1 + .025 * lag - .02 * brake + .05 * proud; p.nod = .03 + .05 * lag + .1 * brake + .06 * proud + .13 * yes; p.look = -.8 * cheat * proud; p.tilt = .04 * rock * go; p.skull = 1 + .035 * lag; p.sway = .025 * rock * go;
-      next = brake > .35 ? 'strain' : 'content';
+      p.lean = -.17 + .045 * bob + .16 * off + .34 * brake - .1 * heave; p.tip = .055 * rock * go + .06 * off + .07 * brake; p.up = .085 * hop; p.body = 1 + .075 * bob + .07 * off - .06 * brake + .13 * heave; p.squat = 1 + .05 * bob + .08 * heave;
+      p.neck = .1 + .04 * lag - .02 * brake + .05 * proud + .04 * heave; p.nod = .03 + .08 * lag + .1 * brake + .06 * proud + .13 * yes - .14 * heave; p.look = -.8 * cheat * proud; p.tilt = .06 * rock * go; p.skull = 1 + .055 * lag + .05 * heave; p.sway = .045 * rock * go;
+      next = brake > .35 || heave < -.35 ? 'strain' : 'content';
     } else {
       // WITHOUT A BOX. First it looks at its empty hands; then it knows who that was.
       const look = 1 - ease((bare - .62) / .16), run = 1 - look, s1 = Math.sin(Math.PI * phase) * go, down1 = Math.cos(clock * 9) * .5 + .5;
@@ -500,7 +504,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
       p.lz += (s1 > 0 ? .62 : .78) * s1 * run; p.rz -= (s1 < 0 ? .62 : .78) * s1 * run; p.ly += (s1 > 0 ? .3 : .1) * s1 * run; p.ry -= (s1 < 0 ? .3 : .1) * s1 * run; p.lp -= (s1 > 0 ? .5 : 2) * s1 * run; p.rp += (s1 < 0 ? .5 : 2) * s1 * run;
       next = look > .5 ? 'sad' : 'angry'; clip = look > .5 ? 'Empty hands' : 'Hurry';
     }
-    if (holding && frame.state !== 'reel' && frame.state !== 'overboard') hands(p, HOLD.x, HOLD.y, HOLD.z, -.04, 0, 0, .1);
+    if (carries(frame)) hands(p, HOLD.x, HOLD.y, HOLD.z, -.04, 0, 0, .1);
     // It turns its face to whoever watches, and over its box to whoever comes towards it.
     p.look += cheat; if (holding && frame.state !== 'reel') p.neck += .3 * ahead;
     p.peek += cheat * (holding ? .12 : .03); p.tilt -= cheat * (holding ? .16 : .06);
@@ -559,10 +563,10 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     body.position.set(0, 0, 0);
     if (!frame.alive && frame.flung) { v.set(0, MIDDLE, 0).applyQuaternion(q.copy(group.quaternion).invert()); v.y -= MIDDLE; body.position.copy(v).multiplyScalar(ease(down / .12)); }
     body.updateMatrixWorld(true);
-    // (with its nose or its tail in the air it stands on the rollers at the other end)
-    joint(M.base, null, 0, p.up + .02 + TRACK.half * Math.abs(Math.sin(p.tip)), p.back, p.tip, p.slew, p.cant);
+    // (with its nose or its tail in the air it stands on the rollers at the other end, and leaning over on the edge of one track)
+    joint(M.base, null, 0, p.up + .02 + TRACK.half * Math.abs(Math.sin(p.tip)) + (TRACK.x + .15) * Math.abs(Math.sin(p.cant)), p.back, p.tip, p.slew, p.cant);
     const fat = wide(p.squat), broad = wide(p.body);
-    for (const side of [1, -1]) {
+    for (const side of SIDES) {
       const left = side > 0; joint(M.a, M.base, side * (TRACK.x + .16 * p.splay), TRACK.y * p.squat - .03 * p.splay, 0, 0, 0, side * p.splay);
       skin(left ? B.trackL : B.trackR, M.a, 1, p.squat, fat);
       const roll = left ? treadL : treadR;
@@ -585,6 +589,8 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     const top = (NECK - HIP) * p.body; v.set(0, top - .015, 0).applyMatrix4(M.chest); a.copy(v);
     b.set(0, 1, 0).transformDirection(M.chest).lerp(y.set(0, 1, 0), .35).normalize();
     c.copy(a).addScaledVector(b, p.neck + .015); c.x += p.peek + nape.off.x; c.y += nape.off.y * .5; c.z += p.crane + nape.off.z;
+    // (thrown forward it bumps against its box, unless it is up above that)
+    if (carries(frame)) { const room = CARRIER.lead - CRATE_SIZE / 2 - .47 * Math.abs(Math.sin(p.look)) - .41 * Math.cos(p.look); if (c.z > room) c.z = lerp(room, c.z, ease((c.y - CARRIER.lift - CRATE_SIZE + .04) / .1)); }
     joint(M.head, null, c.x, c.y, c.z, p.nod + nape.off.z * 1.4, p.look, p.tilt - nape.off.x * 1.4);
     const H = wide(p.skull); skin(B.head, M.head, H, p.skull, H);
     d.subVectors(c, a); const reach = Math.max(.02, d.length());
@@ -609,7 +615,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   function arm(side: number, hose: number, cuff: number, hx: number, hy: number, hz: number, pitch: number, turn: number, roll: number, grip: number, p: Pose, broad: number): void {
     joint(M.a, null, side * hx, hy, hz, pitch, side * turn, side * roll);
     skin(cuff + 1, M.a);
-    for (const k of [0, 1]) { joint(M.b, M.a, side * KNUCKLE.x, KNUCKLE.y, KNUCKLE.z, (k ? -1 : 1) * grip); skin(cuff + 2 + k, M.b); }
+    for (const k of TWO) { joint(M.b, M.a, side * KNUCKLE.x, KNUCKLE.y, KNUCKLE.z, (k ? -1 : 1) * grip); skin(cuff + 2 + k, M.b); }
     // From the shoulder a hose goes out, hangs, and comes into the forearm from behind; that points nearly where the hand does.
     a.set(side * SHOULDER[0] * broad, (SHOULDER[1] - HIP) * p.body, SHOULDER[2] * broad).applyMatrix4(M.chest); c.set(side * hx, hy, hz);
     d.set(0, 0, 1).transformDirection(M.a); w.subVectors(c, a).normalize(); d.multiplyScalar(.62).addScaledVector(w, .38).normalize();
@@ -642,7 +648,9 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     const every = (clock + seed * 3.5) % 3.4, shut = mood === 'content' && every < .15 ? .14 + .86 * Math.abs(every / .075 - 1) : 1;
     const jump = mood === 'alarm' ? Math.sin(clock * 57) * .006 : 0, away = mood === 'sad' ? -.03 : 0, over = cheat * .035;
     M.a.copy(M.head).scale(s.set(H, p.skull, H));
-    for (const [bone, u, up] of FACES[mood]) {
+    const lights = FACES[mood];
+    for (let i = 0; i < lights.length; i++) {
+      const bone = lights[i][0], u = lights[i][1], up = lights[i][2];
       const spin = bone === B.spiralL ? -clock * 9 : bone === B.spiralR ? clock * 9 : 0, pupil = bone === B.pupilL || bone === B.pupilR, eyes = up > 0;
       const across = (u + (eyes ? over : over * .6) + jump) / SCREEN.r, high = up + away * (pupil || eyes ? 1 : .5), lift = bone === B.alarm ? .003 : .008;
       joint(M.b, M.a, 0, SCREEN.y, SCREEN.z, SCREEN.tip); M.b.multiply(W.makeTranslation(SCREEN.r * Math.sin(across), high, SCREEN.r * (Math.cos(across) - 1))); M.b.multiply(W.makeRotationY(across)); M.b.multiply(W.makeTranslation(0, 0, lift));
@@ -669,10 +677,10 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     if (frame.holding === undefined && frame.alive && !lost) { joint(M.a, null, 0, CARRIER.lift + CRATE_SIZE / 2, CARRIER.lead); skin(B.crate, M.a); } else hide(B.crate);
     // Dust stays where it was raised.
     M.b.copy(body.matrixWorld).invert();
-    puffs.forEach((it, k) => {
-      if (it.life <= 0) { hide(B.puff0 + k); return; }
+    for (let k = 0; k < puffs.length; k++) {
+      const it = puffs[k]; if (it.life <= 0) { hide(B.puff0 + k); continue; }
       const u = it.age / it.life, size = it.size * (u < .3 ? .45 + .55 * ease(u / .3) : 1 - ease((u - .3) / .7)); v.copy(it.at).applyMatrix4(M.b); M.a.makeTranslation(v.x, v.y, v.z); skin(B.puff0 + k, M.a, size, size * .9, size);
-    });
+    }
   }
 
   function update(dt: number, frame: EnemyAnimationFrame): void {
@@ -686,7 +694,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     if (frame.state !== state || frame.alive !== wasAlive) {
       if (state && !fresh) { Object.assign(from, now); mix = 0; }
       if (frame.state === 'turn' && state === 'patrol' && !fresh) { const at = ends[Math.abs(Math.sin(yaw)) > .5 ? Math.sin(yaw) > 0 ? 0 : 1 : Math.cos(yaw) > 0 ? 0 : 1]; at.known = true; at.x = group.position.x; at.z = group.position.z; at.yaw = yaw; }
-      if (frame.state === 'turn' && !fresh) for (const k of [-1, 1]) puff(k * .3, .2, .13, k * .5, .7, .9);
+      if (frame.state === 'turn' && !fresh) for (const k of SIDES) puff(k * .3, .2, .13, k * .5, .7, .9);
       if (frame.state === 'reel' && !fresh) phase = Math.floor(phase);
       state = frame.state; wasAlive = frame.alive;
     }
@@ -710,16 +718,16 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     act(frame, step);
     const k = ease(mix); for (const key of KEYS) now[key] = lerp(from[key], to[key], k);
     if (mix >= 1) for (const key of KEYS) now[key] = to[key];
-    if (holding && frame.alive && frame.state !== 'reel' && frame.state !== 'overboard') { now.lx = now.rx = HOLD.x; now.ly = now.ry = HOLD.y; now.lz = now.rz = HOLD.z; now.lw = now.rw = now.lr = now.rr = 0; }
+    if (carries(frame)) { now.lx = now.rx = HOLD.x; now.ly = now.ry = HOLD.y; now.lz = now.rz = HOLD.z; now.lw = now.rw = now.lr = now.rr = 0; }
     // What hangs loose is a little late for everything.
     for (const it of puffs) if (it.life > 0) { it.age += step; it.at.addScaledVector(it.by, step); it.by.multiplyScalar(Math.exp(-step * 5)); if (it.age >= it.life) it.life = 0; }
-    if (roll && !fresh) { const every = burning ? 1 : 2; if (Math.floor(phase / every) !== Math.floor((phase - step * (1.05 + .52 * speed)) / every) && speed > 2.4) for (const k of [-1, 1]) puff(k * TRACK.x, -.42 - .12 * (k > 0 ? 1 : 0), (burning ? .15 : .11) + (k > 0 ? .03 : 0), k * .3, .6, -.7 - .5 * k); }
+    if (roll && !fresh) { const every = burning ? 1 : 2; if (Math.floor(phase / every) !== Math.floor((phase - step * (1.05 + .52 * speed)) / every) && speed > 2.4) for (const k of SIDES) puff(k * TRACK.x, -.42 - .12 * (k > 0 ? 1 : 0), (burning ? .15 : .11) + (k > 0 ? .03 : 0), k * .3, .6, -.7 - .5 * k); }
     if (frame.alive && frame.state === 'reel' && !fresh && frame.stateTime < CARRIER.shove && Math.floor(clock * 20) !== Math.floor((clock - step) * 20)) puff((puffed % 2 ? 1 : -1) * .26, .15, .2, 0, .9, 1.2);
     set(now, frame);
     // (they pull at it from the next step on)
-    v.set(0, 1.7, 0).applyMatrix4(group.matrixWorld); follow(aerial, v, step, 4.2, .2, .34);
-    w.set(0, 1.1, 0).applyMatrix4(group.matrixWorld); follow(nape, w, step, 5, .42, .1);
-    for (const it of [aerial, nape]) { it.off.applyQuaternion(q.copy(group.quaternion).invert()); }
+    q.copy(group.quaternion).invert();
+    v.set(0, 1.7, 0).applyMatrix4(group.matrixWorld); follow(aerial, v, step, 4.2, .2, .34); aerial.off.applyQuaternion(q);
+    v.set(0, 1.1, 0).applyMatrix4(group.matrixWorld); follow(nape, v, step, 5, .42, .1); nape.off.applyQuaternion(q);
     diagnostics.gaitPhase = phase / 2; diagnostics.gaitHz = moving ? (1.05 + .52 * speed) / 2 : 0;
     fresh = false;
   }
