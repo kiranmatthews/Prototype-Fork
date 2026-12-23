@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export const ENEMY_KINDS = ['grunt','spiker','turtle','charger','hopper','floater','sentry','spinner','moa'] as const;
+export const ENEMY_KINDS = ['grunt','spiker','turtle','charger','hopper','floater','sentry','spinner','moa','carrier','leaper'] as const;
 export type EnemyKind = typeof ENEMY_KINDS[number];
 export const ENEMY_LEGS = ['frontLeft','frontRight','hindLeft','hindRight'] as const;
 export type EnemyLeg = typeof ENEMY_LEGS[number];
@@ -51,6 +51,12 @@ export interface EnemyAnimationFrame {
   shellBounceTime?: number;
   /** Fixed local heading of the stomped face, captured at impact; never billboards. */
   crabCarcassYaw?: number;
+  /** Cargo bot: it has its box in its arms, and that box is burning. */
+  holding?: boolean;
+  burning?: boolean;
+  /** Marlin: its middle over the water now, and at the top of its leap (metres). */
+  overWater?: number;
+  leapHeight?: number;
   /** Nearby-player presentation only; never changes hitboxes or attack rules. */
   alert?: number;
   /** Locked world-space aim for articulated rooftop attacks. */

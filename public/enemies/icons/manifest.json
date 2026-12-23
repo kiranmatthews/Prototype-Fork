@@ -64,6 +64,20 @@
       "pngSha256": "9ba85c4106f7d17af9241aff0585c05262ea0c07ca10e7e24f9a2cd21406277b",
       "width": 256,
       "height": 256
+    },
+    {
+      "kind": "carrier",
+      "modelSha256": "fa1c0dab2942ac9cdca8351dfba2e184680c4bd4da6358bcff601a0b105b2f8c",
+      "pngSha256": "479794ae829eabcabdfdfedebbabbda2df27a174c6a6a4a42c9ec23e33d7f684",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "leaper",
+      "modelSha256": "b05d2d8b08656a5f1671016a08765a08f233d6453ae20e5e101af5e7b4036c46",
+      "pngSha256": "01b81848466bc74b3dd26271a49f43215781b204794a0642bdf07c2523a295fe",
+      "width": 256,
+      "height": 256
     }
   ]
 }

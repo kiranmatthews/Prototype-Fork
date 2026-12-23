@@ -411,6 +411,7 @@ function levelContract(level) {
     chaseCam: level.chaseCam,
     cameraAirLift: contractValue(level.cameraAirLift),
     cameraLookAhead: contractValue(level.cameraLookAhead),
+    trampolineCamera: contractValue(level.trampolineCamera),
     clockPickup: contractValue(level.clockPickup),
     clockSpot: contractValue(level.clockSpot),
     coastBoundary: contractValue(level.coastBoundary),

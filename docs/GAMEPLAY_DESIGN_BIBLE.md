@@ -408,20 +408,28 @@ Two consequences follow from the measured forgiveness:
 Enemies are `{t:'enemy', foe, p, range, speed}` and patrol back and forth along one axis around `p`
 (X by default, which is along a side-scrolling line; `yaw` 90 or 270 turns the patrol onto Z) over
 `range` each way (default 5 m) at `speed` (default 3 m/s).
-Enemies on terrain turn back at an unsupported patrol end instead of walking off it. Timings below
-are the defaults in the code; sizes are the hit box (width × height).
+Enemies on terrain (`terrainSupports: true`) turn back at an unsupported patrol end; every other one walks its
+whole range, floor or no floor. Timings below are the defaults in the code; sizes are the hit box (width × height).
 
 | Engine kind (skin) | Behaviour and timing | Defeated by | What fails | Leaves | Box |
 | --- | --- | --- | --- | --- | --- |
 | `grunt` (Coral Crab) | 1-D patrol at `speed` | spin, stomp, slide or slam | — | a stomped carcass you can spin into crates as a projectile; the stomp bounces 2.7 m above its back (3.8 m above the floor) | 1.3 × 1.1 m |
-| `spiker` (Bristleback) | 1-D patrol | spin, slide or slam | **stomp** (the spikes hurt) | — | 1.3 × 1.1 m |
-| `turtle` (Mossback) | patrol at 0.7 × `speed` | stomp, spin (ghost skins recoil spins) | spinning a ghost skin | a **shell trampoline** with a 1.40 m belly: stomping the live turtle or landing on the shell bounces to 5.2 m above the floor (7.3 m with Jump held; 6.9 / 9.1 m with a double jump); a spin flings it | 1.3 × 0.9 m |
-| `charger` (Russet Bull) | patrols at 0.25 × `speed`; when you are within 3.6 m of its lane and 2.5–26 m along it, it plants for a **0.70 s windup** (0.55 s for ghost skins), dashes at 3.4 × `speed` for up to 1.3 s or to its patrol end, then is **dizzy for 1.1 s** | anything during the windup, patrol or dizzy spell | anything during the dash (untouchable, lethal) | — | 2.6 × 2.0 m (bull ×1.8) |
+| `spiker` (Bristleback) | 1-D patrol | spin, slide, or a slam that lands beside it | **stomp** (the spikes hurt), a slam on top of it | — | 1.3 × 1.1 m |
+| `turtle` (Mossback) | patrol at 0.7 × `speed` | any attack | — | a **shell trampoline** with a 1.40 m belly: stomping the live turtle or landing on the shell bounces to 5.2 m above the floor (7.3 m with Jump held; 6.9 / 9.1 m with a double jump); a spin flings it | 1.3 × 0.9 m |
+| `charger` (Russet Bull) | patrols at 0.25 × `speed`; when you are within 3.6 m of its lane and 2.5–26 m along it, it plants for a **0.70 s windup**, dashes at 3.4 × `speed` for up to 1.3 s or to its patrol end, then is **dizzy for 1.1 s** | anything during the windup, patrol or dizzy spell | anything during the dash (untouchable, lethal) | — | 2.6 × 2.0 m (bull ×1.8) |
 | `hopper` (Spring Frog) | crouches 0.45 s, then leaps (8.6 m/s up: ≈ 1.5 m high, ≈ 0.7 s in the air) moving forward at `speed` | stomp **only while grounded**, spin | stomp in the air (your feet pass under it) | — | 1.3 × 1.1 m |
-| `floater` (Violet Watcher) | hovers 1.65 m up; if you are within 12 m along and 6 m across, swoops every 2.6 s, dipping to 0.35 m over 0.8 s | spin (a jump-spin while it hovers, or any spin during the swoop) | **stomp** | — | 1.3 × 1.1 m |
+| `floater` (Violet Watcher) | hovers 1.65 m up; if you are within 12 m along and 6 m across, swoops, dipping to 0.35 m over 0.8 s, and hovers for 2.6 s before it can again: one that has hovered that long swoops the moment you are in range | spin (a jump-spin while it hovers, or any spin during the swoop) | **stomp** | — | 1.3 × 1.1 m |
 | `sentry` (Ember Sentry) | rooted; tracks ≥ 1.3 s, charges 0.55 s, fires a 10.5 m/s orb (range 32 m, life 3.4 s), cools 0.85 s: one shot per ≈ 2.7 s. **Fires only with a clear line**: walls, live crates and ground block it | any hit to the body | standing in the shot line | — | 1.05 × 1.15 m |
 | `spinner` (Brass Whirler) | blades **out 2.2 s** (lethal, untouchable, 2.1 m wide), **in 1.35 s** (harmless, open, 0.8 m wide) | any hit while retracted | any contact while extended | — | 2.1 or 0.8 × 1.1 m |
 | `moa` | patrols and idles; within 3.8 m (and 1.8 m of its height) for ≥ 0.8 s it winds up 0.62 s (aim locks after 0.32 s), pecks 0.36 s (beak live 0.08–0.25 s), then **recovers 0.9 s** with a harmless body | spin, stomp or any ordinary attack | the peck | a harmless roast | 1.65 × 2.95 m |
+| `carrier` (Cargo Bot) | patrols at `speed`, turning on the spot in 0.47 s, with a **real level box** held out in front of it (`carry`: any box but `!` and Nitro; default wood), 1.16 m ahead and 0.34 m up. Without it, 1.35 × `speed`. Its TNT lit, it comes after you at 2.4 × until that goes off | from behind, from above, or while it turns: any attack. From the front the Spin that breaks its box shoves it back (harmless for 0.7 s) and a second one a beat later beats it. Shoved over the end of its floor, it falls | the front of the bot or of its box, while it holds one | its box, where it was held (a TNT it drops is burning) | 1.0 × 1.5 m, its box beside it |
+| `leaper` (Harbour Marlin) | leaps out of water every `cycle` (default 1.87 s = four beats of 28 steps): **0.47 s of spout** where it will come, then **1 s in the air** from one end of `range` to the other, the next time back again. `p` is its middle at the top, `amp` how high that is over the water | a Spin at any moment (three rounds later another one comes up in its time). Landing on its back once it is all but at the top throws you like a stomp and only sends it home for a round | its side, its bill on the way up | — | 2.3 m long, 0.85 m thick, along its path |
+
+**When its round begins.** Every enemy starts its patrol or its cycle when the level does, and again after each death. Four optional fields put it in
+time with the player: `wake` (metres: it waits at its post, asleep, until the player is that near), `phase` (seconds of its round that are then
+already gone), `cycle` (the length of the round of a whirler, a sentry, a watcher or a marlin), and `aloft: true` (it stays at its authored height
+instead of being seated on the nearest floor). A sentry with a `cycle` fires at the end of each round, the first one too: `cycle` less `phase` after it wakes. A one-way course meets an enemy with `wake` in the same moment on every run; without it, only
+from the checkpoint before it. A patrol keeps time if `range` = `speed` × (2N − 1) / 240 for N steps of 1/60 s from turn to turn.
 
 Check that a required enemy counter is available in this roster. A spinner on a short patrol can provide a timed gate. A platform or hazard can supply a movement challenge the roster does not support.
 
@@ -440,7 +448,7 @@ Check that a required enemy counter is available in this roster. A spinner on a 
 | `ropeswing` | grab rope swinging in a plane: `len` (6 m), `amp` radians (0.85), `speed` (0 = natural pendulum), `phase`; `range` + `cycle` make the anchor travel | — |
 | `spinbridge` | timber the player spins open: `cycle` opening seconds; `hold` folds it after that long, otherwise it latches. A body on the ground behind its hinge is held at the brink until the leaf has landed (a jump with the spin in it goes on over) | a timed leaf is sprung: drawn down for the last 0.16 s of its hold, then let go, and it **throws** whatever is on it or in the air over it up and back over the hinge, a tumbling wipeout that crashes and bounces on the bank |
 | `trampoline` | Set `bounce` to the upward launch speed in m/s (default 22). Holding Jump on contact multiplies it by `amp` (default 1.25). Older static pads can still use `speed`. | Every launch uses the Carlisle rise, float and landing gather. A `mover` with `bounce` uses the same launch and a 1.25 held multiplier. Its `speed` and `amp` still set platform motion. |
-| `speedpad` | board boost deck: `speed` target speed, `cycle` hold seconds. Its green chevrons run along its own −Z: turn it with `yaw` so they point down the line (it boosts a rider whichever way he crosses it) | — |
+| `speedpad` | board boost deck: `speed` target speed, `cycle` hold seconds. Its green chevrons run along its own −Z: turn it with `yaw` so they point down the line (it boosts a rider whichever way he crosses it). A runner feels nothing of it, unless it has `boards: true`: then it puts him on his board and sends him off too, and it sends everybody the way its chevrons point (back down out of a loop he had not the speed for, he is turned round). Give it that where the way on can only be ridden, and `boards: true` as well to the `checkpoint` before it: he comes back to that one on his board | — |
 | travelling `rail` | `amp`/`speed`/`axis` move the whole line on a cycle | sinusoidal like a mover |
 | `rope` | sagging grindable rope: `amp` sag (1.2 m); **snaps** after `shake` seconds of grinding (3 s) | — |
 | `pit` (+ `thorn` visual) | death volume; pair a `thorn` cluster with a slightly smaller pit for a readable spike pit | — |
@@ -562,17 +570,18 @@ double jump (5.5 m) does not. A stack's cap drops into the lane when its base is
 side-scrolling course seen that way, part for part). Mark each vert `sideOn`: without a side-on zone
 round it that is what says the course crosses it. Every move is then the same, read against the camera:
 forward to the near coping puts him on his board there, Jump or forward again drops him in, Jump in the
-far hang with the stick forward pops him out, back at a lip he is waiting on takes him off it, and left
-and right only ever lean a rail. Three things change for
-the designer:
+far hang with the stick forward pops him out, and back at a lip he is waiting on takes him off it. Left
+and right, which lean a rail, carve him along the pipe as he crosses it: up to 6.5 m/s to the side, in the
+crossing's own time. Three things change for the designer:
 
 - **The camera.** A rig trailing low behind the rider loses him behind the near deck on the way down and
   out of the top of the frame in a hang. Give the level a higher, steeper `cameraRig` (the forward lab:
   6.5 m back, 7.5 m up, 34° down) and `cameraAirLift: 1`, so the picture rises with a hang.
-- **The line.** The ride across a pipe is locked to its cross axis, so the stick does not steer along it:
-  he leaves a pipe as far off the centre line as he entered it. Whatever a hang has to reach (a rail over
-  the lip, a box over the coping) hangs where the approach lines him up, and the deck before the lip is
-  where he does it: ≥ 4 m of it.
+- **The line.** The swing across a pipe is locked to its cross axis, and left and right carve him along it
+  beside that: up to 6.5 m/s on the surface and 5 m/s kept up in a hang, about 4.5 m to either hand by the
+  next hang, with no change to the crossing's time. Whatever a hang has to reach (a rail over the lip, a box
+  over the coping) hangs within that of where the approach lines him up; dead ahead if it is to be caught by
+  a player who only holds forward. Things set to one side of a pipe's flat are a choice of line.
 - **A stretch played back toward the camera** needs a view of its own (a heading-only `cameraView` over
   it, yaw toward its travel). The rig takes about a second to come round, so leave ≥ 10 m of plain floor
   between where the turn begins and the first thing it faces. A direction held through the turn keeps its
@@ -584,14 +593,32 @@ Jump into a wall and press Jump as you meet it. The press counts from 0.2 s befo
 (`wallPlantBuffer`) to 0.2 s after first touching it (`wallPlantWindow`). On foot it is a **Wall Kick**
 (60 points); on the board it is a **Wallplant** (150 points) that turns the rider around. The WALL PLANT tuning controls these values.
 
-**On foot.** The rider holds on the face for 0.08 s (`wallPlantStick`), in a three-point crouch, before
-the kick fires. The kick leaves the wall at 9.5 m/s out and 12.5 m/s up, and keeps whatever the approach was
-carrying along the wall. Between two facing walls, with nothing held but the timing of Jump:
+**On foot.** The rider holds on the face for 0.08 s (`wallPlantStick`) before the kick fires. The kick
+leaves the wall at 9.5 m/s out and 12.5 m/s up, and keeps whatever the approach was carrying along the
+wall.
 
-At 4 m between walls, each kick gains about 2.2 m in 0.38 s.
+**The climb between two facing walls**, with nothing held but the timing of Jump, once it has found its
+beat:
 
-Build kick shafts **3–5 m wide**; 4 m is the sweet spot and 6 m is the limit. A corridor wider than 6.5 m
-cannot be climbed this way.
+| Between the walls | Kick on foot | Wallplant on the board | From one to the next |
+| --- | --- | --- | --- |
+| 3.5 m | +2.1 m | +2.1 m | 0.33 s, 20 steps |
+| 4 m | +2.2 m | +2.2 m | 0.38 s, 23 steps |
+| 4.8 m | +2.2 m | +2.3 m | 0.47 s, 28 steps |
+| 5.5 m | +1.5 m | +2.1 m | 0.55 s, 33 steps |
+
+Build kick shafts **3–5 m wide**; 4 m is the sweet spot and 6 m is the limit on foot. A corridor wider than
+6.5 m cannot be climbed that way. The board still gains 1.8 m a plant at 6 m and 0.7 m at 7 m. A rider who
+enters faster than the kick's own 9.5 m/s crosses sooner, so his first plants gain less (1.7 m in 0.25 s
+from 24 m/s in a 4.8 m shaft), and each plant brings him nearer to the beat above.
+
+**A late press costs time, not height.** On foot the far wall of a 4.8 m shaft is met at the top of the arc,
+and in the eight steps a thumb is late by the rider falls 1.2 m down it. The push makes up for that slide.
+From one wall to the next, a kick 8 steps late is worth 100 % of one in time, 10 steps late 97 %, and 12 steps
+late, where the window ends, 90 %. On the board it is 99 % or more throughout. Each step late still moves the
+beat by a step. The push never carries more than twice as far up as a kick in time (17.7 m/s), so a long fall
+past a wall is not thrown back whole. Give the first wall a rider meets in the air at least 1.5 m of face below
+that point, or 2.5 m to cover the whole window: once he has slid past its lower edge there is nothing to kick.
 
 **What a kick is not.**
 
@@ -613,15 +640,35 @@ cannot be climbed this way.
   A course can opt out entirely with `wallPlants: false` in its level data.
 - **It does not refresh the double jump**, and it does not spend it.
 
-**On the board.** The plant must be pressed *before* a wall the rider would otherwise wipe out on (any
-airborne hit at more than about 8 m/s into the face; a face whose top is a ledge he goes up with the board,
+**On the board.** The plant must be pressed *before* a wall the rider would otherwise wipe out on (a hit
+nearly square on at more than about 21 m/s; a face whose top is a ledge he goes up with the board,
 XV.3, is gone up instead unless the plant was pressed first); below that speed the 0.2 s after the touch
-counts too. For the same 0.08 s hold the deck is slapped flat on the face under both feet and the rider clings on
-it, chest to the wall. It returns 90 % of the speed carried into the wall (never less than 8 m/s) and pops at 10 m/s.
-From a full-charge ollie at 23.9 m/s: out at 21.4 m/s, apex 3.2 m, touchdown 14 m back from the wall,
-riding. A deck mid-flip is caught by the plant and the air after it is a fresh one for tricks, so
+counts too. A square hit turns him away from the wall, and in the lane of a side view that is straight back
+off it. For a late press the wall is still his for as far as that has carried him, and the hold brings him in
+again. The hold is the same 0.08 s. It returns 90 % of the speed carried into the wall (never less than
+9.5 m/s) and pops at 12.5 m/s, the kick's own push. A single plant goes 2.3 m up and 0.82 s through the air,
+and comes down riding:
+
+| Into the wall at | Out at | Apex above the floor | Down through 1 m | Touchdown |
+| --- | --- | --- | --- | --- |
+| 8 m/s | 9.5 m/s | 3.7 m | 7.2 m back | 7.7 m back |
+| 12 m/s | 11.0 m/s | 3.85 m | 8.4 m back | 9.0 m back |
+| 18 m/s | 16.4 m/s | 3.85 m | 12.3 m back | 13.1 m back |
+| 24 m/s | 21.6 m/s | 3.85 m | 16.0 m back | 17.1 m back |
+
+A deck mid-flip is caught by the plant and the air after it is a fresh one for tricks, so
 `Kickflip + Wallplant + Kickflip` or `Wallplant + 50-50` is one combo. A rail on the return line belongs
 7–30 m back from the face, within the 2.1 m snap radius of the approach line.
+
+**How it looks.** On foot and on the board there are five shapes on the wall and five leaps
+(`src/wallPlantShapes.ts`). What is happening picks them: how he arrives, the side he leads with, and which
+ones the climb has used. The same shape never comes twice running, and every leap ends as the reach for
+the next wall. In a climb he stays on a wall he has met for as long as a late press counts, and slides down it
+on his hands and feet: while he does, the kick is still there to be had. On the board, a turn of the stick
+shows only while no wall is ahead, because the next plant ends it. A side view shows them best: stand the
+camera beside the shaft, not behind it. The drawing decides nothing. Position, reach and the box that takes
+fruit and breaks crates are those of the ordinary jump all the way up, so place fruit in a shaft by his flight
+and not by his pose.
 
 ### XV.16 A vert met on foot (measured)
 
@@ -658,8 +705,7 @@ coping, waiting, and there the stick pressed back steps him off it onto his feet
 | Speed at the lip | The rider | Design consequence |
 |---|---|---|
 | under 8 m/s (just mounted, or within about 4 m of his push-off) | is brought to the coping, sets his tail on it and **waits**. Jump or the stick pressed on drops him in (4 m/s into the wall); the stick pressed back rolls him off the lip | the top of a drop is a place to stop and look. Put what he should read from there in view of the lip, and give the deck ≥ 3 m so the choice is his |
-| 8–17 m/s (a cruise, a charge along one 7 m deck) | **drops straight in**, slowed to 55 % over the last 1.2–2.8 m, with no pause and no way to call it off | arrives on the wall at 4.5–9.5 m/s whatever he pressed: the wall's own height then sets his speed at its foot (a 5 m wall: 23 m/s) |
-| 17 m/s and up (the foot of any wall ≥ 3 m, a long charge, a downhill deck) | **rolls off the edge into the air** with all of his speed and clears the curve (4.5 m out for every 2.5 m of wall at 17 m/s; 8 m at 20 m/s off a 5 m wall) | a staircase of verts is one drop-in and then airs. Leave ≥ 8 m of clear landing past the foot of each wall after the first, and keep hazards off that landing: he cannot shorten the air |
+| 8 m/s and up (a cruise, a charge along one deck, the foot of any wall) | **rolls off the edge with a little air**: the board tips over it, a metre clear of the curve, 0.2 s off a 2.5 m wall, 0.23 s off 3.5 m, 0.3 s off 5 m. What he falls goes into his roll as he lands | he lands low on the curve or just past its foot: 2.8 m out from a 3.5 m lip at 12 m/s, 5.4 m from a 5 m one at 20 m/s. A staircase of verts is a row of airs. Leave ≥ 8 m of clear landing past the foot of each wall after the first, and keep hazards off that landing: he cannot shorten the air |
 
 Out of a pipe's air onto a deck (the pop-out) he lands on the board, whatever the stick is doing: nothing
 dismounts him but the brake or running out of speed. Board Abandon is open in that air and in a spine
