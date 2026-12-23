@@ -403,7 +403,7 @@ export class BoulderChase {
   }
   /** A rock that is to burst out of somewhere is out of sight until it moves: the runner may pass its hiding place.
    * After a retry beyond its cue it waits on the open road instead, and starts from there like any other. */
-  private burstsOut(a:ChaseBoulder):boolean {return a.rolling&&a.trigger===a.cue;}
+  burstsOut(a:ChaseBoulder):boolean {return a.rolling&&a.trigger===a.cue;}
   private concealed(a:ChaseBoulder):boolean {return this.burstsOut(a)&&a.phase==='waiting';}
   private place(a:ChaseBoulder):void {
     this.sampleBoulder(a.progress,a.stone.mesh.position).y+=this.data.radius+a.drop;
