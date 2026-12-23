@@ -851,7 +851,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       `held on, it turns him round where he stands, still on the board, and pushes nothing (stopped in ${secs(stoppedAt)}, facing west in ${secs(roundAt)}` +
       `${onFoot ? '; stepped off' : ''}, moved ${(p.pos.x - stood).toFixed(3)} m in the second after)`);
     for (let k = 0; k < 6; k++) { input.moveX = 0; step(input); }
-    let fromDeck = false, setUp = false, westDropIn = false, home = false, hangW = 0, heldWas = false;
+    let fromDeck = false, over = false, westDropIn = false, home = false, hangW = 0, heldWas = false;
     for (let k = 0; k < 1100 && !home; k++) {
       input.moveX = -1;
       hangW = p.vertAir && p.pos.x < P0.cross ? hangW + 1 : 0;
@@ -859,14 +859,15 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;
       step(input);
       onFoot ||= !p.freeSkate;
-      // (from the deck east of P0, over its coping onto the wall: the drop-in's set-up, heading west)
+      // (from the deck east of P0, over its coping and down in it, heading west: he has rolled the length of that deck,
+      // so he leaves the edge in the air)
       if (p.grounded && !p.groundHit?.halfpipe && p.pos.x > P0.eastLip) fromDeck = true;
-      setUp ||= fromDeck && p.dropInSetup !== null && p.axisF.x < 0;
-      if (fromDeck && setUp && p.freeSkate && p.grounded && p.groundHit?.halfpipe && p.axisF.x < 0) westDropIn = true;
+      over ||= fromDeck && !p.grounded && p.state === 'air' && p.pos.x < P0.eastLip && p.axisF.x < 0;
+      if (fromDeck && over && p.freeSkate && p.grounded && p.groundHit?.halfpipe && p.axisF.x < 0) westDropIn = true;
       home = p.grounded && p.pos.x < P0.westLip - 1 && Math.abs(p.pos.y - P0.westLipY) < 0.1;
     }
     assert.ok(westDropIn && !onFoot, `let go and pressed afresh, it pushes him off west, back over the east coping, and he drops in, heading west` +
-      ` (${westDropIn ? 'dropped in' : setUp ? 'set up, never on the wall' : 'never set up'}${onFoot ? '; stepped off on the way' : ''})`);
+      ` (${westDropIn ? 'dropped in' : over ? 'over the coping, never on the wall' : 'never over it'}${onFoot ? '; stepped off on the way' : ''})`);
     assert.ok(home && p.freeSkate, 'and Jump + left in the west hang pops out onto the west deck, still on the board: the pipe works in both directions');
   }
 

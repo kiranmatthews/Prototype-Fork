@@ -5,7 +5,7 @@ import { fill, type FillOptions } from './fill';
 //
 // Each of these gives plain triangles that face the rider, with a normal at every corner and a pair of numbers that
 // say where on the surface it is, in metres (across the plan for a floor; along the coping and up the wall for a
-// transition), so that a painted pattern keeps its size and follows the shape it is on.
+// transition), so that boards keep their size and follow the shape they are on.
 
 export interface Surface { positions: number[]; normals: number[]; uvs: number[]; indices: number[] }
 
@@ -123,8 +123,7 @@ export function wall(lip: Curve, options: WallOptions, checked = true): Wall {
   const foot: Curve = { closed: lip.closed, points: stations.map(({ p, to, s }, i) => [p[0] + dirs[i][0] * s.run, to, p[2] + dirs[i][1] * s.run] as Point) };
   const bad = checked && folded(lip, foot);
   if (bad) throw new Error(`park kit: the foot of ${options.name ?? 'a wall'} folds over itself near (${bad[0].toFixed(1)}, ${bad[2].toFixed(1)}): its bend is tighter than its run`);
-  // (the pattern of a closed lip closes: 4.8 m hold a whole number of the bands' teeth, of the carving's lozenges and of the swell's scallops)
-  const bands = [...(options.bands ?? [])], surfaces: Surface[] = [], whole = lip.closed ? 4.8 * Math.max(1, Math.round(total / 4.8)) / total : 1;
+  const bands = [...(options.bands ?? [])], surfaces: Surface[] = [];
   let above = 0;
   for (let b = 0; b <= bands.length; b++) {
     const top = above, bottom = b < bands.length ? above + bands[b] : Infinity;
@@ -148,8 +147,8 @@ export function wall(lip: Curve, options: WallOptions, checked = true): Wall {
         const last = r === rows && b === 0, x = last ? p[0] : p[0] + dirs[k][0] * out2, z = last ? p[2] : p[2] + dirs[k][1] * out2;
         out.positions.push(x, last ? p[1] : to + q.y, z);
         out.normals.push(plain[k][0] * Math.sin(q.slope), Math.cos(q.slope), plain[k][1] * Math.sin(q.slope));
-        // (a band's pattern stands on the band's own lower edge, however high the wall is there)
-        out.uvs.push(at[i] * whole, b < bands.length ? l - (s.length - bottom) : l);
+        // (metres along the lip, and metres up from the band's own lower edge)
+        out.uvs.push(at[i], b < bands.length ? l - (s.length - bottom) : l);
       }
     }
     lattice(out, n + (lip.closed ? 1 : 0), rows + 1);

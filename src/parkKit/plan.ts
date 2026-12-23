@@ -63,7 +63,7 @@ export class ParkPlan {
     if (same) merge(same.surface, s);
     else this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, surface: merge(surface(), s) });
   }
-  /** A piece that stays a part of its own whatever else shares its name and paint (a cloth, a picture). */
+  /** A piece that stays a part of its own whatever else shares its name and paint (a cloth). */
   alone(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
     const { solid = true, visible = true, shadow = true, vert = false, rock = false } = options;
     whole(name, s);
@@ -199,8 +199,8 @@ export class Zone {
     this.put(name, options.capPaint ?? list[list.length - 1], made.caps, options);
   }
 
-  /** A flat piece of four corners, listed from its lower left round to its upper left as one looks at its face: a picture of
-   * the look's (its uv runs 0 to 1 across and up it; lay it 2 or 3 cm off what is under it), a cloth, a board. */
+  /** A flat piece of four corners, listed from its lower left round to its upper left as one looks at its face: a cloth, a
+   * board (its uv runs 0 to 1 across and up it; lay it 2 or 3 cm off what is under it). */
   quad(name: string, paint: string, corners: readonly [Point, Point, Point, Point], options: PutOptions = {}): void {
     const s = surface(), [a, b, c, d] = corners, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
     for (const [p, uv] of [[a, [0, 0]], [b, [1, 0]], [c, [1, 1]], [d, [0, 1]]] as const) { s.positions.push(...p); s.normals.push(n[0] / l, n[1] / l, n[2] / l); s.uvs.push(...uv); }

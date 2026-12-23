@@ -76,5 +76,21 @@ await withSkateRuntime(async({player:p,Level,THREE,CONST})=>{
   }
   assert.equal(wallSparks,0,'wall ride emitted sparks on entry, traversal or jump');
   level.dispose();
+  // A box wall that only holds the course together (`containment`) stops him like any other, and cannot be ridden.
+  for(const containment of [false,true]){
+    const lane=new Level(new THREE.Scene(),{id:'wall-boundary-test',name:'Boundary',data:{v:1,name:'Boundary',spawn:[0,4,0],killY:-30,
+      components:[{t:'platform',p:[0,-.5,0],s:[1000,1,1000]},{t:'wall',p:[0,0,-1],s:[120,30,.6],invisible:true,...(containment?{containment}:{})},{t:'gate',p:[0,0,-450]}]}});
+    let rode=0,deepest=Infinity;
+    p.respawn(lane,true,true,{position:v(-20,9,.2),heading:v(1,0,0)});
+    p.freeSkate=p.airFromSkate=true;p.state='air';p.grounded=false;p.skateMountT=-1;p.sidePose=p.deckPose=p.skatePose=1;p.stance=1;p.wallCoolT=0;p.wallrideLatched=p.vertAir=false;
+    p.axisF.set(1,0,0);p.axisL.set(0,0,-1);p.speed=12;p.vVel=0;p.group.position.copy(p.pos);
+    for(let frame=0;frame<40;frame++){
+      p.pos.z-=.08; // (pushed at it all the way)
+      p.step(1/60,makeInput({grindHeld:true}),lane);rode+=p.wallriding;deepest=Math.min(deepest,p.pos.z);
+    }
+    assert.equal(rode>0,!containment,`an unseen ${containment?'boundary was ridden':'wall was not ridden'}`);
+    assert.ok(deepest>-.7+CONST.playerHalf.z-.09,`${containment?'a boundary':'the wall'} let him in to z ${deepest.toFixed(2)}`);
+    lane.dispose();
+  }
   console.log(`PASS ${attempts} facing/direction cases, ${accepted} permitted entries and ${frames} native wallride frames; straight/curved walls, both sides/stances, head-on/reverse/vertical travel, back-facing rejection and continuation gate.`);
 });

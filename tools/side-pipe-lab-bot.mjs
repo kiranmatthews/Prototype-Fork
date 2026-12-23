@@ -230,7 +230,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
         if (whirler) brink('whirler', whirler.group.position.x - 2.2, () => {
           const reach = eta(whirler.group.position.x - 1.2 - x, v);
           const left = whirler.state === 'in' ? 1.35 - whirler.stateT : -(2.2 - whirler.stateT); // seconds of "in" left, or minus the wait for it
-          return left > reach + 0.15 || (left < 0 && -left < reach - 0.05 && -left + 1.35 > reach + 0.15);
+          return left > reach + 0.15 || (left < 0 && -left < reach - 0.15 && -left + 1.35 > reach + 0.15);
         });
       }
       if (standing || (straightUp && !p.grounded)) moveX = 0;
@@ -264,7 +264,7 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (heldBounce && p.state === 'air' && (log.bounces.length ? log.bounces.length === 1 && p.vVel > 0
         : p.vVel < 0 && inside(x, TRAMPOLINE.x0 - 1, TRAMPOLINE.x1))) held = true;
       // Wait for the switch to make the slab solid before jumping over its pit.
-      const takeExit = at !== RAIL_PIPE && at !== LONG_PIPE && (at !== SWITCH_PIPE || log.switchAt !== null);
+      const takeExit = at !== RAIL_PIPE && at !== LONG_PIPE && (at !== SWITCH_PIPE || level.crates.some(c => c.bang && c.bangUsed)); // (a death puts the ! back)
       hang = pop && p.vertAir && at && x > at.cross && takeExit ? hang + 1 : 0;
       if (hang >= 3 && hang < 7) held = true;
       if (go === 'jump' && perched >= 6 && perched < 9) held = true;
@@ -360,8 +360,8 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       // the air off the rail's end: how far the board is turned in it (radians)
       const off = log.grinds.at(-1);
       if (off?.flying) { if (p.state === 'air') off.exitSpin = Math.max(off.exitSpin, Math.abs(p.grabSpinAngle)); else off.flying = false; }
-      // off the board for the first time, at the foot of the wall yard the run starts on top of
-      if (log.yardOff === null && prev.free && !p.freeSkate && p.pos.x < YARD_END) log.yardOff = { x: p.pos.x, y: p.pos.y, t: log.t, bailed: p.isBailing };
+      // off the board, for the last time in the wall yard the run starts on top of (the brake may stop him on one of its decks before that)
+      if (prev.free && !p.freeSkate && p.pos.x < YARD_END) log.yardOff = { x: p.pos.x, y: p.pos.y, t: log.t, bailed: p.isBailing };
       if (p.state === 'hang' && prev.state !== 'hang') { log.grabs++; log.trouble.push(`ledge grab at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
       if (p.isBailing && !prev.bail) { log.bails++; log.trouble.push(`bailed at x ${p.pos.x.toFixed(1)} y ${p.pos.y.toFixed(1)} t ${log.t.toFixed(1)}`); }
       log.checkpoints = level.checkpoints.filter(c => c.active).length;

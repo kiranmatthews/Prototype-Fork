@@ -168,6 +168,51 @@ await withSkateRuntime(async({server,player:p,level,THREE,CONST,TUNING})=>{
     }
     assert.ok(high>.56,'vertical follow hid the rise');
   }
+  // A course may ask for more of the shot than a small net's height gives it, and have a side view lifted over the rider.
+  {
+    const reached=[];
+    for(const hz of [30,60,120]){
+      const shot=new LaunchCamera(),camera=new THREE.PerspectiveCamera(58,16/9,.1,2000),subject=new THREE.Vector3();
+      let most=0;
+      for(let i=0;i<=hz*3;i++){
+        const t=i/hz,flight=t<1.4;subject.set(0,flight?26*t-18.6*t*t:0,-9*Math.min(t,1.4));
+        shot.restore(camera);camera.position.copy(subject).add(new THREE.Vector3(0,6.6,7.5));camera.lookAt(subject.x,subject.y+1.4,subject.z-2);
+        const base=camera.position.clone();
+        shot.apply(camera,subject,flight?{id:1,strength:.12,elapsed:t,rise:Math.min(1,t/.7),gather:0,verticalSpeed:26-37*t,board:false}:null,1/hz,i===0,0,false,{weight:.85});
+        most=Math.max(most,shot.diagnostics.weight);
+        if(Math.abs(t-1.2)<.001)reached.push(camera.position.y-subject.y);
+        shot.restore(camera);assert.ok(camera.position.distanceTo(base)<1e-8);
+      }
+      assert.ok(most>.8&&most<=.8500001,`an authored weight is the least a net gets (${most.toFixed(2)})`);
+      assert.equal(shot.diagnostics.weight,0,'and it is let go of again');
+    }
+    assert.ok(Math.min(...reached)>9&&Math.max(...reached)-Math.min(...reached)<.4,`the shot stands over him before he is down again (${reached.map(v=>v.toFixed(1))} m up)`);
+    const tilts=[];
+    for(const hz of [30,60,120]){
+      const camera=new THREE.PerspectiveCamera(18,16/9,.1,2000),shot=new LaunchCamera(),pose=new THREE.Vector3(),a=THREE.MathUtils.degToRad(6),plain=new THREE.PerspectiveCamera(18,16/9,.1,2000),without=new LaunchCamera();
+      let lifted=0,last=0,jerk=0,speed=0;
+      for(let i=0;i<=5*hz;i++){
+        const t=i/hz,phase=t%1.4,active=t<2.8;
+        pose.set(t*7,active?26*phase-18.6*phase*phase:0,0);
+        const launch=active?{id:1+Math.floor(t/1.4),strength:.12,elapsed:phase,rise:Math.min(1,phase/.7),gather:0,verticalSpeed:26-37*phase,board:false}:null;
+        for(const [eye,view,authored] of [[camera,shot,{weight:.85,sideTilt:26}],[plain,without,undefined]]){
+          view.restore(eye);eye.position.copy(pose).add(new THREE.Vector3(0,1.3+52*Math.sin(a),52*Math.cos(a)));eye.rotation.set(-a,0,0);
+          view.apply(eye,pose,launch,1/hz,i===0,1,true,authored);eye.updateMatrixWorld();}
+        // it is lifted about him: the same distance off, square to the line, and he stands where he stood in the picture
+        assert.ok(Math.abs(camera.position.distanceTo(pose)-plain.position.distanceTo(pose))<1e-6&&Math.abs(camera.position.x-plain.position.x)<1e-9,'the lifted side view keeps its distance and stays square to the line');
+        const across=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+        assert.ok(across.x>1-1e-9,'...so left and right are where they were');
+        assert.ok(camera.position.clone().sub(pose).normalize().dot(plain.position.clone().sub(pose).normalize())<=1+1e-9&&pose.clone().project(camera).distanceTo(pose.clone().project(plain))<1e-6,'...and he does not move in it');
+        const tilt=shot.diagnostics.tilt*180/Math.PI,now=(tilt-last)*hz;
+        jerk=Math.max(jerk,Math.abs(now-speed)*hz);speed=now;last=tilt;lifted=Math.max(lifted,tilt);
+        if(t===1)tilts.push(tilt);
+        if(t>=4.6)assert.ok(camera.position.distanceTo(plain.position)<.02,'the side view did not come back down');
+      }
+      assert.ok(lifted>20&&lifted<=26*.85+1e-6&&jerk<1100,`it comes up over a bounce or two and never snaps (${lifted.toFixed(1)} degrees, ${jerk.toFixed(0)} degrees/s² at most)`);
+      assert.equal(without.diagnostics.tilt,0,'a course that asks for nothing keeps its angle');
+    }
+    assert.ok(Math.max(...tilts)-Math.min(...tilts)<.6,`the lift depends on the frame rate (${tilts.map(v=>v.toFixed(2))})`);
+  }
   const orbit=new LaunchCamera(),orbitCamera=new THREE.PerspectiveCamera(49),orbitSubject=new THREE.Vector3();
   orbitCamera.position.set(0,8,12);
   const orbitLaunch={id:1,strength:1,elapsed:1,rise:.7,gather:0,verticalSpeed:20,board:false};
