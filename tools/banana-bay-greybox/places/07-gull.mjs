@@ -1,7 +1,7 @@
 // The Gull Road: boards pinned to a white cliff, seventeen metres over black rocks, and a rope that swings through a hole in the stone.
 // S S LONG · crates · ledge, ledge, down · rope · crates · rope · checkpoint · loose, loose, loose · balcony · THROUGH THE NEEDLE'S EYE · round stone · the railed walk
 import { COLOR, mix, rand } from '../coast.mjs';
-import { C, W, surf, skin, reef, palms, wall, stone, sin, cos, max, min, abs, PI } from '../sea.mjs';
+import { W, surf, skin, reef, palms, ring, wall, stone, sin, cos, max, min, abs, PI } from '../sea.mjs';
 import { frame, loft, lump, put, tube } from '../shapes.mjs';
 /** The two whites of this cliff: the only white rock in the bay. */
 export const CHALK = '#fbf6ea', CHALK2 = '#e9dfca';
@@ -36,7 +36,7 @@ export default { id: 'gull', name: 'The Gull Road', spine: [[22, -40], [24, 0], 
   // what is under him: dark water, black rocks, white foam at the foot of the cliff
   k.surf(a + 7, b + 4, -9, 44); reef(k, a + 4, b - 10, 3, 24, { n: 32, h: 3, w: 7 }); surf(k, a + 8, b - 10, -3.6, { wide: 3 });
   // what he looks at: a great white rock that the road turns away from, the stack beside the eye, and the needle beyond it
-  put(k, 'desertvista82', frame(k, a + 46, 0, -6)([9, 0, 64]), [38, 46, 34], k.yaw(a + 46, 30), CHALK, 'gull rock'); k.seastack(a + 160, 30, 13, 14, { color: CHALK2, green: 1 }); needle(k, a + 168, 5, 60);
+  put(k, 'desertvista82', frame(k, a + 46, 0, -6)([9, 0, 64]), [38, 46, 34], k.yaw(a + 46, 30), CHALK, 'gull rock'); ring(k, a + 46, 0, 33, 36, { wide: 2.4 }).p = frame(k, a + 46, 0, .07)([9, 0, 64]); k.seastack(a + 160, 30, 13, 14, { color: CHALK2, green: 1 }); needle(k, a + 168, 5, 60); ring(k, a + 160, 30, 13.6, 13.6, { wide: 1.6 });
 }, route(k, a, b) {
   const X = s => a + s;
   k.run(X(15)); k.hop(X(15.4), X(19.9), Y); k.run(X(24)); k.hop(X(24.4), X(29.1), Y, { fruit: false }); k.run(X(35)); k.hop(X(35.4), X(42.4), Y, { double: false }); k.run(X(50.6)); k.hop(X(51), X(55.4), Y + .4, { u1: -.8 }); k.hop(X(59), X(63.4), Y + 1.2, { u: -.8, u1: -1 });
@@ -82,5 +82,6 @@ function eye(k, s, y, { rx = 6, ry = 7, mid = .5, n = 56, color = CHALK } = {}) 
 /** The needle: a white spire in the sea, `on` metres straight ahead of `s`, so that the eye frames it. */
 function needle(k, s, u, on) {
   const F = frame(k, s, u, -6), n = 11, prof = [[8.4, 0], [7.2, 7], [6.6, 12], [5.2, 13.5], [4.9, 20], [4.1, 25], [2.6, 27], [2.2, 31], [1, 34], [.1, 35.4]];
+  ring(k, s, u, 15.2, 15.2, { wide: 1.8 }).p = F([0, 6.07, on]);
   loft(k, prof.map(([r, h], j) => Array.from({ length: n }, (_, i) => { const e = i / n * 2 * PI, q = r * (1 + (rand('needle', i, j) - .5) * .24); return F([cos(e) * q, h, on + sin(e) * q]); })), { color: CHALK, flat: true, nm: 'the needle' });
 }

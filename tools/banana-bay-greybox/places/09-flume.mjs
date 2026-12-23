@@ -27,7 +27,7 @@ export default { id: 'flume', name: 'The Flume', spine: [[12, 0], [26, -38], [42
   wall(k, m(44), m(84), { side: -1, u: 8.4, h: 19, base: 5, back: true, green: .9 }); wall(k, m(36), m(80), { side: 1, u: 9.2, h: s => floor(s) + 3.6, base: -2, step: 9, green: 0 });
   // the broken stretch: the stream runs on over bare rock, white
   skin(k, E - .6, F + .3, () => -4.9, () => 4.9, (s, u) => floor(s) + bed(abs(u)) + .12 + .05 * sin(s * 2.1 + u * 1.3), { color: '#9fe0e2', opacity: .85, cuts: 9, step: 1.2, solid: false, castShadow: false, tint: (s, u) => [[C.foam, .5 + .5 * sin(s * 1.7 + u * 2.3)]], nm: 'white water' });
-  torn(k, E, 1, high); torn(k, F, -1, high);
+  stream(k, E - .1, E + 2.1, (s, u) => max(floor(s) - .35, high(min(s, E)) - .33 * max(0, s - E) ** 2) + bed(abs(u)) + .16, { step: .3, cuts: 5, nm: 'the water shoots over the edge' }); torn(k, E, 1, high); torn(k, F, -1, high);
   // the hill, dark inside, with a hole in its roof
   mouth(k, F + 1, floor(F), { left: 30, right: 26, h: 22, gap: 15, clear: 12.5, deep: 8, lintel: 9, low: .4 }); const dark = { r: 9.4, color: '#5d4a3c' }; k.cave(F + 1, m(121), floor, dark); k.cave(m(126.5), m(142), floor, dark); for (const q of [1, .75, .5]) lathe(k, m(123.8), -9.2, floor(m(123.8)) - 2, [[2.4 * q, 0], [1.7 * q, 25]], { n: 14, color: '#fff9e2', opacity: .09, lean: [1.5, 1], emissive: '#c8bd92', nm: 'sunlight' });
   for (const side of [-1, 1]) k.model('sunnycliff', m(123.5), side * 13, floor(m(123)) - 5, [15, 24, 7], { turn: side * -90, color: '#7d6450', nm: 'wall of the light well' });
@@ -60,14 +60,16 @@ function hoops(k, list, y, { w = .42, n = 16, color = '#b9703f' } = {}) {
   for (const s of list) { const m = v.length / 3; for (let i = 0; i <= n; i++) { const e = mix(-1, 1, i / n), t = max(0, abs(e) - .4) / .6 * PI / 2, u = Math.sign(e) * (min(1, abs(e) / .4) * HALF + sin(t) * (RISE - .04)), h = RISE * (1 - cos(t)) + .05; for (const d of [-w / 2, w / 2]) v.push(...k.p(s + d, u, y(s + d) + h).map((c, j) => Math.round((c - o[j]) * 1000) / 1000)); } for (let i = 0; i < n; i++) { const c = m + i * 2; ix.push(c, c + 2, c + 1, c + 1, c + 2, c + 3); } }
   k.add({ t: 'mesh', p: o, vertices: v, indices: ix, color, tex: 'solid', solid: false, castShadow: false, doubleSided: true, edgeGrinding: false, nm: 'hoops of the flume' });
 }
-/** Where the pipe is broken off: its staves stick out, some long, some short, some gone. */
+/** Where the pipe is broken off: its staves stick out in splinters, some long, some short, pale where they are torn, and worn away where the stream shoots over them. */
 function torn(k, s, way, y) {
-  const o = k.p(s, 0, y(s)), v = [], ix = [], n = 15, at = (e, d, up) => { const t = max(0, abs(e) - .4) / .6 * PI / 2; v.push(...k.p(s + way * d, Math.sign(e) * (min(1, abs(e) / .4) * HALF + sin(t) * RISE), y(s) + RISE * (1 - cos(t)) + up).map((c, j) => Math.round((c - o[j]) * 1000) / 1000)); };
+  const o = k.p(s, 0, y(s)), v = [], ix = [], cs = [], n = 27, tone = [COLOR.pipe, '#f0c795'].map(h => [1, 3, 5].map(i => Math.round((parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2 * 1000) / 1000));
+  const at = (e, d, up, fresh = 0) => { const t = max(0, abs(e) - .4) / .6 * PI / 2; v.push(...k.p(s + way * d, Math.sign(e) * (min(1, abs(e) / .4) * HALF + sin(t) * RISE), y(s) + RISE * (1 - cos(t)) + up).map((c, j) => Math.round((c - o[j]) * 1000) / 1000)); cs.push(...tone[fresh]); };
   for (let i = 0; i < n; i++) {
-    const q = z => rand('torn', way, i, z), e0 = mix(-1, 1, (i + .04) / n), e1 = mix(-1, 1, (i + .96) / n), long = q(1) < .16 ? .1 : .7 + 2 * q(2) ** 1.5 + .7 * abs(e0), m = v.length / 3, sag = -.25 * q(4) * long;
-    at(e0, -.1, .02); at(e1, -.1, .02); at(e0, long, sag); at(e1, long * (.55 + .6 * q(3)), sag); ix.push(m, m + 1, m + 2, m + 1, m + 3, m + 2);
+    const q = z => rand('torn', way, i, z), e0 = mix(-1, 1, (i + .06) / n), e1 = mix(-1, 1, (i + .94) / n), long = way > 0 && abs(e0 + e1) < .5 ? .15 + .4 * q(2) : q(1) < .2 ? .3 : .7 + 1.9 * q(2) ** 1.4 + .7 * abs(e0), m = v.length / 3, sag = -.25 * q(4) * long;
+    at(e0, -.1, .02); at(e1, -.1, .02); at(e0, long * (.35 + .4 * q(3)), sag * .4); at(e1, long * (.35 + .4 * q(5)), sag * .4); at(mix(e0, e1, .15 + .7 * q(6)), long, sag, 1);
+    ix.push(m, m + 1, m + 2, m + 1, m + 3, m + 2, m + 2, m + 3, m + 4);
   }
-  k.add({ t: 'mesh', p: o, vertices: v, indices: ix, color: COLOR.pipe, tex: 'solid', solid: false, doubleSided: true, edgeGrinding: false, nm: 'torn staves' });
+  k.add({ t: 'mesh', p: o, vertices: v, indices: ix, colors: cs, color: '#ffffff', tex: 'solid', solid: false, doubleSided: true, edgeGrinding: false, nm: 'torn staves' });
 }
 const knots = (p, q, n, every) => Array.from({ length: n - 1 }, (_, i) => mix(p, q, (i + 1) / n)).filter((_, i) => i % every === 0);
 /** A timber frame that stands over the flume, its legs behind the unseen walls. */

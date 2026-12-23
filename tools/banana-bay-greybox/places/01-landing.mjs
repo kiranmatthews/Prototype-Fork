@@ -39,11 +39,12 @@ export function cascade(k, s, u, y0, y1, w, { turn = 90, out = 1.6, spread = 1.2
 /** A short gap. One fruit hangs over it, three hang over a long one: so the fruit writes down the measure. */
 export const short = (k, s, to, y, o = {}) => { k.hop(s, to, y, { ...o, fruit: false }); k.arc(s, to, o.from ?? y, y, { ...o, up: 1.6, n: 1 }); };
 /**
- * Boards. Their unseen solid ends are a little narrower than the boards themselves: else they push whoever steps off the side there under the sand. `low`: boards
- * over sand or rock that he cannot stand up under: he is held at their side and jumps up from there, instead of running about beneath them (a number: as far as there).
+ * Boards. Over sand and rock their unseen solid ends are a little narrower than the boards: else they push whoever steps off the side there under the sand. (Over
+ * water they are as wide: there a swimmer's hands need them.) `low`: boards that he cannot stand up under: he is held at their side and jumps up from there,
+ * instead of running about beneath them (a number: over dry ground as far as there).
  */
 export const boards = (k, s0, s1, y, { low = false, ...o } = {}) => {
-  const n = k.components.length, deck = W(k, s0, s1, y, o), Y = line(y); for (const c of k.components.slice(n)) if (c.nm === 'deck end (solid)') c.s[0] = r3(c.s[0] - 1.2);
+  const n = k.components.length, deck = W(k, s0, s1, y, o), Y = line(y), ends = k.components.slice(n).filter(c => c.nm === 'deck end (solid)'); ends.forEach((c, i) => { if ((o.base ?? 0) > -2 || (low > 1 && !i)) c.s[0] = r3(c.s[0] - 1.2); });
   const end = low === true ? s1 : low || s0, high = Array.isArray(y) ? Math.max(s0, ...y.filter(q => q[0] < end && q[1] === Math.max(...y.map(e => e[1]))).map(q => q[0])) : end;
   for (const [c, d] of [[s0, high], [high, end]]) if (d - c > 2) { // (a level piece, and the slope it ends in)
     const e = c + (c === s0 ? .8 : 0), f = d - (d === s1 ? .8 : 0), m = Math.max(1, Math.ceil((f - e) / 3)), o = k.p(e, -2.8, 0), way = [...Array.from({ length: m + 1 }, (_, i) => [mix(e, f, i / m), -2.8]), ...Array.from({ length: m + 1 }, (_, i) => [mix(f, e, i / m), 2.8]), [e, -2.8]];
@@ -88,7 +89,9 @@ export default { id: 'landing', name: 'Landing Cove', spine: [[14, 0], [36, 35],
   k.model('crowncargolighter', a + 35, 20.5, -1.8, [9.4, 15.4, 23.5], { turn: 80, color: '#5a463b', nm: 'black-sailed ship' });
   boat(k, frame(k, a + 9.6, 7.2, 1.2, { turn: 146, roll: -8 }), { L: 5.8, B: 2.2, D: .95, color: '#f1e4c8', trim: C.red, seats: 2, nm: 'rowing boat' });
   k.model('kookterrace', a + 61, 9.4, Y(a + 61, 9.4) - .1, 1, { turn: -40, color: C.red });
-  for (const [s, u, z, turn] of [[8, -11, 1.7, 15], [10.5, 12, 1.45, 200], [24, -11.6, 1.4, 60], [44, 9.6, 1.25, 185], [57, -11, 1.6, 20], [70, 10.8, 1.5, 165], [84, -12.4, 1.3, 10], [111, -13.4, 1.7, 0], [106, 11, 1.4, 190], [119, -10, 1.35, 40]]) k.palm(a + s, u, Y(a + s, u) - .1, { k: z, turn, trunk: true });
+  for (const [s, u, z, turn] of [[8, -11, 1.7, 15], [10.5, 12, 1.45, 200], [24, -11.6, 1.4, 60], [44, 9.6, 1.25, 185], [57, -11, 1.6, 20], [72.6, 10.6, 1.5, 165], [84, -12.4, 1.3, 10], [111, -13.4, 1.7, 0], [106, 11, 1.4, 190], [119, -10, 1.35, 40]]) k.palm(a + s, u, Y(a + s, u) - .1, { k: z, turn, trunk: true });
+  // the boulder on the beach: what lies behind the bend he sees only when he is round it (the palm grows right behind it: any farther off, and he sticks between the two)
+  k.model('sunnycliff', a + 69, 9.7, -.6, [7, 6.4, 5.4], { turn: -14, color: COLOR.rock2, nm: 'boulder' }); solid(k, a + 69, 9.7, -.6, [6.2, 6, 4.4], { turn: -14, nm: 'boulder' });
   k.greens(a - 6, a + 86, s => -foot(s) + 1.5, s => -foot(s) + 5, Y, { n: 13 });
 
   // he may walk into the sea as far as his chin; the rock and the ship hold him

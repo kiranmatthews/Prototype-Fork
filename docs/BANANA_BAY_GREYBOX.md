@@ -1,74 +1,75 @@
 # Banana Bay (Grey Box): the layout
 
-A 2.9 km loop round a bay, in 23 short scenes. It is a low-stakes boardwalk course: small gaps in a steady rhythm, over
-sand and shallows more often than over deep water. Play it at `/?playtest&level=banana-bay-greybox`.
+A 3 km run along one coast, one way, sea on the right and cliffs on the left. It is a low-stakes boardwalk-gap level:
+half of the way is on planks, and what changes from place to place is what the planks are tied to and the one new thing
+that happens on them. Play it at `/?playtest&level=banana-bay-greybox`.
 
-The data is [`src/levels/banana-bay-greybox.json`](../src/levels/banana-bay-greybox.json). Edit that file, by hand or with
-the in-game editor. Each scene is an editor group.
+The data is [`src/levels/banana-bay-greybox.json`](../src/levels/banana-bay-greybox.json). Each place is an editor group.
 
-## Colours
+## What a player can rely on
 
-| Colour | Meaning |
-|---|---|
-| Tan sand, orange planks | Safe ground |
-| Pale turquoise | Shallows: slow wading, never fatal |
-| Dark blue | Deep water: costs a life |
-| Red boards | Fall away after he stands on them |
-| Yellow rafts and lifts | They move (the game draws them as blue metal plates) |
-| Orange or teal half-pipe | Skate line |
+- **Short, short, LONG.** Decks and gaps come in bars: two easy gaps of about 3 m, then one that needs a full jump. The
+  long one always starts between two orange pennants, and there is a rest after it. Pennants stand nowhere else.
+- **The colour of the water is the price of a fall.** Bright turquoise: he swims, and one tap lifts him out within about
+  ten metres. Dark blue with black rocks: a life.
+- **A rope ladder or net on the far side of a gap** means that whoever misses can swim on and climb there.
+- **There is something behind every white fall.**
+- **Orange pipe means the board.** Five passages, each a different ride: one crossing pipe, a long flume, a beach run, a
+  tunnel with holes in it, and the ride home. Everywhere else the level is on foot.
+- **A bend, a cave, a hull or a rock closes the road** after the next few landings. Long views are kept for things he is
+  going to: the red crab, the wreck, the lagoon under the cliff.
 
-## Scenes
+## The places
 
-| At | Scene | What he does there |
+| From | Place | What it is about |
 |---:|---|---|
-| 0 m | 01 Driftwood Cove | Walled in. Hops two logs, spins a crab, leaves through an arch |
-| 68 m | 02 First Planks | Boardwalk gaps of 2.6 to 3.4 m over dry sand; a low road beside them |
-| 188 m | 03 The Keyhole | Dog-leg cave: a ledge, then round two pillars |
-| 240 m | 04 Tide Pools | Twelve stones, swapping sides, over shallows |
-| 346 m | 05 Lifeguard Run | Boardwalk with towers to go round; a parasol to bounce off |
-| 458 m | 06 Dune Gully | Up a dune, down a winding half-pipe |
-| 614 m | 07 The Ladders | Three storeys and three ladders up a rock wall |
-| 680 m | 08 Headland Catwalk | Round the outside of a cliff: gaps, loose boards, a swinging stone, a rail |
-| 888 m | 09 Waterfall Hollow | Two lifts behind waterfalls |
-| 962 m | 10 Rope Gorge | One rope, a rock to rest on, then two ropes in a row |
-| 1,042 m | 11 Smugglers' Cave | Pillars, stores, two ferries; the bonus room |
-| 1,174 m | 12 The Flume | Half-pipe out of the dark into daylight |
-| 1,358 m | 13 Stilt Village | Square corners between houses, a raft, moored boats, a roof walk |
-| 1,580 m | 14 Rafts and Reef | Two rafts, three stones, two sinking floats, pontoons |
-| 1,722 m | 15 The Wreck | The one crossing pipe, the hold, a ladder through the hatch, a rope; the crystal |
-| 1,842 m | 16 Banana Rock | Once round the landmark, climbing |
-| 1,974 m | 17 Broken Bridge | Quick steps over a sagging bridge, a ladder, a long rope |
-| 2,064 m | 18 Blowhole Cave | Spouts throw him up to the next shelf |
-| 2,174 m | 19 The Long Drop | Six ramps down, a gap after each: best on the board |
-| 2,374 m | 20 Low Tide | Rolling sand, nothing fatal on it |
-| 2,534 m | 21 The Sandcastle | Between the towers and along the broken ramparts; falling off only means the low way round |
-| 2,630 m | 22 The Promenade | The first boardwalk again with 4.4 m gaps, and a rail over all of them |
-| 2,814 m | 23 Beach Party | One last pipe and the gate |
-
-## Rules the layout keeps
-
-- **Close the road, show the place.** A bend, cave, wall or hull hides the course after a few landings. Long views are
-  kept for landmarks: Banana Rock and the wreck's mast are in sight long before he reaches them.
-- **One place, one idea.** Three to six obstacles, then a checkpoint and somewhere new.
-- **Teach over sand, test over water.** The first catwalk gap has a shelf and a ladder under it.
-- **Four pipes in 2.9 km**, each a different job, with climbing or platforming between them. Only one is a transfer.
-- **Every required gap can be jumped on foot.** The board is faster, never needed.
-- **The crystal** hangs across from the crow's nest: up the mast ladder, then a jump over the deck.
+| 0 m | Landing Cove | Jetties over turquoise shallows, a fallen palm to run up, and the first white fall with something behind it. |
+| 130 m | The Breathing Rocks | Blowholes throw him from pool to pool and up onto a terrace. |
+| 290 m | The Blue Grotto | A dark cave: an island under a skylight, two rafts, out through a bright window. |
+| 395 m | Crab Town | A street on stilts, run above and below: market, three roofs, the crab's street, a net, floats. |
+| 583 m | The Boatyard | A half-built hull is the first pipe. He crosses her belly on the board. |
+| 667 m | The Veil | A green gorge of falling water: three climbs, and two leaps through the falls between them. |
+| 762 m | The Gull Road | Boards pinned to a white cliff, 17 m over black rocks. Two ropes, one of them through a hole in the stone. |
+| 1000 m | Banana Meadow | A breather. Planks or path, and the two change sides at a log. The bonus pad is here. |
+| 1122 m | The Flume | An old log flume on the board: through a cleft, along the cliff's edge, over a broken stretch, through the hill. |
+| 1300 m | The Strand | Still on the board, down the beach: a wave that throws him, ollies, a rail. |
+| 1434 m | The Boneyard | Up a whale's backbone, through her ribs and out by her skull. |
+| 1590 m | The Broken Galleon | Up her stern by a net, down through her decks, by rope over the open hold, out along the fallen mast. |
+| 1720 m | The Three Sisters | Three stacks in the open sea: boards round the first, bare rock up the second, loose boards through the third. |
+| 1879 m | The Chimney | A shaft the sea breathes in. It throws him up twice, and nobody dies in it. |
+| 1974 m | The Nose | A giant's face over the open sea. He swings past on the ropes that hang from it. |
+| 2114 m | The High Dive | A springboard, and 25 m down through three rings of fruit into a lagoon. |
+| 2188 m | The Tide Tunnel | On the board through a tunnel, past two boiling pots. |
+| 2336 m | The Mangroves | Stumps, an old tree's island, up into the crowns, a rope bridge, down through a sail. |
+| 2460 m | Skull Rock | In through a giant's mouth and out on its crown. The other way in is by the pirates' stages and the lit eye, where the crystal is. |
+| 2666 m | The Long Ride Home | One breath on the board down a brook's valley, leaping the brook three times. |
+| 2906 m | The Sandcastle | Boards round a lagoon, over the front wall, from tower to tower, and over a drawbridge to the gate. |
 
 ## Tools
+
+The JSON is drawn by `tools/banana-bay-greybox/build.mjs` from one file per place in `tools/banana-bay-greybox/places/`.
+A place is written along the course: metres on, metres to the right (sea) or left (land), height. Once the JSON has been
+edited by hand or in the editor it is the source, and the build refuses to write over it.
+
+```bash
+node tools/banana-bay-greybox/build.mjs
+```
+
+A scripted player runs the whole course with the real `Player` and `Level` and names every move that fails. `--late=4`
+presses every button four frames late, `--sides` plays the optional ways, and `--roam=14` leaves the way on purpose every
+14 m to look for places he cannot get back from.
 
 ```bash
 node tools/banana-bay-greybox/bot.mjs
 ```
 
-A scripted player runs the whole course with the real `Player` and `Level`. Name scenes to run only those
-(`bot.mjs gorge,cave`), add `--late=4` for late button presses, or `--extras` for the crystal and the recovery ladder.
-It follows the route in `layout.mjs`, so it stops matching once the JSON is edited by hand.
+`look.mjs` takes pictures from the play camera, plans from above, and measures how much of the road ahead can be seen. It
+needs a dev server on port 5199; its first lines say how it is used.
 
 ```bash
-node tools/banana-bay-greybox/sightlines.mjs
+npx vite --port 5199 --host 127.0.0.1
 ```
 
-Measures how much of the road ahead the play camera sees. It reads the JSON itself and takes any level file.
-
-`build.mjs` wrote the first version of the JSON from `layout.mjs`. It refuses to overwrite a file edited since then.
+```bash
+node tools/banana-bay-greybox/look.mjs src/levels/banana-bay-greybox.json sight.jpg --sight
+```

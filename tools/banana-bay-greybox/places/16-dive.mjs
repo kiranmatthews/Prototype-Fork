@@ -1,11 +1,11 @@
 // springboard · 25 m down through three rings of fruit · swim · S S S S (float, float, stone, stone) · rest on the beach
 import { COLOR, SEA, curve, line, mix, rand, smooth, r3 } from '../coast.mjs';
-import { C, W, ring, skin, stone, corals, bunting, rocks, wall, mouth, sin, cos, PI, abs, hypot, max } from '../sea.mjs';
+import { C, W, ring, skin, stone, lathe, corals, bunting, rocks, wall, mouth, sin, cos, PI, abs, hypot, max } from '../sea.mjs';
 import { slab, sheet, leanpalm } from '../shapes.mjs';
 const RED = { color: '#cf8a63', color2: '#aa6a4c' };
 
 /** While he flies the camera looks down on him, `down` degrees, from `far` metres: from `s0` on, let go again before `s1`. The stick stays as it is. */
-function lookDown(k, s0, s1, y, { down = 50, far = 13, ease = 7, w = 80, h = 90 } = {}) {
+function lookDown(k, s0, s1, y, { down = 57, far = 13, ease = 7, w = 80, h = 90 } = {}) {
   const s = (s0 + s1) / 2, t = down * PI / 180, eye = k.p(s - cos(t) * far, 0, y + 1.3 + sin(t) * far), at = k.p(s, 0, y + 1.3);
   k.add({ t: 'camnode', cameraView: true, cameraPresentationOnly: true, p: k.p(s, 0, y), s: [w, h, s1 - s0], yaw: k.yaw(s), radius: ease, cameraPosition: eye, cameraTarget: at, cameraFollowDistance: far, cameraKeepDistance: true, nm: 'The dive seen from above' });
 }
@@ -25,6 +25,11 @@ function bananas(k, s, u, y, { w = 3.2, d = 4.2, amp = 1.6, speed = .6, phase = 
   k.add({ t: 'mover', p: k.p(s, u, y), s: [w, .5, d], yaw: k.yaw(s), axis: east ? 'z' : 'x', amp, speed, phase, tex: 'solid', color: '#ffffff', vertices: v.map(r3), indices: ix, colors: col.map(r3), grindTopTriangles: 0, nm: 'banana float' });
 }
 
+/** A stepping stone with a body. (The kit's is only solid on top: a swimmer went straight through the rest of it. Here he gets hold of it on every side.) */
+export function block(k, s, u, y, { w = 4.4, ...more } = {}) {
+  stone(k, s, u, y, { w, ...more }); lathe(k, s, u, 0, [[w / 2 - .04, -3.2], [w / 2 - .04, y - .05]], { solid: true, solidSides: true, doubleSided: true, invisible: true, castShadow: false, edgeGrinding: false, nm: 'stone (solid)' });
+}
+
 /** White water that comes over the rim of a cliff: it runs `back` metres across the top, bends over the edge at `u` and falls into the lagoon. */
 function overfall(k, s, u, y0, y1, w, { back = 7 } = {}) {
   const side = Math.sign(u), path = [[back, .5], [.6, .35], [-.5, -.3], [-1.3, -2.4], [-1.9, -7], [-2.3, (y0 - y1) * .55], [-2.8, y0 - y1]], m = 7, own = k.seed++;
@@ -36,7 +41,7 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
   const shore = curve([[a + 4, 24.4], [a + 20, 25.6], [a + 46, 24.6], [a + 62, 16], [b - 4, 9], [b + 3, 6.8]]), left = s => shore(s) + 6 * smooth(1.7 - abs(s - cove) / 4);
 
   // the cliff he comes over, and the board he goes off
-  rocks(k, 'custardgorgecliff', [[a - 2, 0, -5, 44, 29, 17, 0, RED.color2], [a - 6, -21, -5, 30, 44, 20, 20, RED.color], [a - 4, 24, -5, 26, 34, 18, -14, RED.color]]);
+  rocks(k, 'custardgorgecliff', [[a - 2, 0, -5, 44, 29, 17, 0, RED.color2], [a - 6, -21, -5, 30, 44, 20, 20, RED.color], [a - 4, 24, -5, 26, 34, 18, -14, RED.color]]); sheet(k, [-5, 21.6].map(h => [-21, 21].map(u => k.p(a - 1, u, h))), { color: '#6b3f2d', flat: true, doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'rock behind the cracks' });
   slab(k, a - 9, a + 6.6, -8, 11, 24.2, { color: RED.color, side: RED.color2, deep: 3, rag: 1, note: false, nm: 'cliff top' });
   k.fence(a - 9, a + 5, -1, { u: 7, y: 23, h: 14 }); k.fence(a - 9, a + 5, 1, { u: 10, y: 23, h: 14 });
   W(k, a - 1, a + 9, y, { posts: false, w: 5 });
@@ -57,7 +62,7 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
 
   // the way through the water
   bananas(k, a + 36.6, -1.6, .35); bananas(k, a + 43.7, 1.6, .35);
-  stone(k, a + 50.8, -.6, .9, { w: 4.4 }); stone(k, a + 57.6, .8, 1.5, { w: 4.4 });
+  block(k, a + 50.8, -.6, .9); block(k, a + 57.6, .8, 1.5);
   const rise = [[a + 62.6, 2], [a + 65, 2], [b, 3.4], [b + 9.7, 3.4]], up = line(rise); W(k, a + 62.6, b + 9.7, rise, { base: -3, w: 7 }); k.checkpoint(a + 66, -2.4, up(a + 66), 'The Blue Hole'); k.crates(a + 71, 2.4, up(a + 71), 2); k.crate(a + 72.3, 2.5, up(a + 72.3));
   for (const [s, v] of [[a + 14, y - .5], [a + 19, y], [a + 23, 12], [a + 26, .4], [a + 36, .4], [a + 44, .4], [a + 51, .9], [a + 57.6, 1.5], [a + 65, 2], [b, 3.4]]) k.y(s, v);
 

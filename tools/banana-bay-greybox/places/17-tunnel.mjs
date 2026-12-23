@@ -20,10 +20,11 @@ function vault(k, s0, s1, floor, pots, tone, { before = 8, after = 8 } = {}) {
   }
   return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, colors: col, tex: 'solid', color: '#ffffff', flatShading: true, solid: false, edgeGrinding: false, nm: 'cave' });
 }
-/** The rock under the gully where it is cut off: everything below its round. `face` -1 looks at whoever comes, 1 looks after him. */
-function sill(k, s, y, face, color) {
-  const top = [...Array.from({ length: 7 }, (_, i) => { const e = i / 6 * PI / 2; return [3 + 3 * sin(e), 3 - 3 * cos(e)]; }), [9, 3], [13.2, 3]], P = [...top.map(([u, h]) => [-u, h]).reverse(), ...top], up = P.map(([u, h]) => k.p(s, u, y + h)), low = P.map(([u]) => k.p(s, u, -4));
-  sheet(k, face < 0 ? [low, up] : [up, low], { color, flat: true, solid: false, nm: 'sill of rock' });
+/** The rock under the gully where it is cut off: everything below its round. `face` -1 looks at whoever comes, 1 looks after him. `solid`: nobody gets out of the boiling water in under the gully (what stops him lies lower than the edge and behind it: no wheel ever touches it, and whoever steps off the edge is pushed out, not in). */
+function sill(k, s, y, face, color, solid = false) {
+  const top = [...Array.from({ length: 7 }, (_, i) => { const e = i / 6 * PI / 2; return [3 + 3 * sin(e), 3 - 3 * cos(e)]; }), [9, 3], [13.2, 3]], P = [...top.map(([u, h]) => [-u, h]).reverse(), ...top], up = (d, at = s) => P.map(([u, h]) => k.p(at, u, y + h - d)), low = at => P.map(([u]) => k.p(at, u, -4));
+  sheet(k, face < 0 ? [low(s), up(0)] : [up(0), low(s)], { color, flat: true, solid: false, nm: 'sill of rock' });
+  if (solid) sheet(k, [low(s - face * .34), up(.4, s - face * .34)], { solid: true, solidSides: true, doubleSided: true, invisible: true, castShadow: false, edgeGrinding: false, nm: 'sill of rock (solid)' });
 }
 /** Points of rock from one place to another, each [from, to, thickness]: stalactites, crystals. */
 function shards(k, list, more) {
@@ -35,17 +36,16 @@ function shards(k, list, more) {
   }
   return k.add({ t: 'mesh', p: o.map(r3), vertices: v, indices: ix, tex: 'solid', flatShading: true, doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, ...more });
 }
-/** A spout that breathes: it shoots up beside his way and sinks back. */
+/** A spout that breathes: it shoots up beside his way and sinks back. (What moves may not glow in this game; its normals all point upwards instead, so that it stays white on every side.) */
 function geyser(k, s, u, y, { r = 1.1, amp = 3.2, speed = 1.5, phase = 0 } = {}) {
-  const own = k.seed++, n = 9, v = [], ix = [], prof = [[1.2, -15], [.85, -6], [.75, -2.6], [1, -1], [1.7, -.2], [1.95, .7], [1.2, 1.6], [.2, 2]];
-  prof.forEach(([q, h], j) => { for (let i = 0; i < n; i++) { const e = i / n * 2 * PI, w = q * r * (1 + (rand(own, i, j) - .5) * .5); v.push(r3(cos(e) * w), r3(h + (j > 2 && j < 7 ? (rand(own, i, j, 1) - .5) * .9 : 0)), r3(sin(e) * w)); } });
+  const own = k.seed++, n = 9, v = [], ix = [], up = [], col = [], white = rgb('#ffffff'), blue = rgb('#a9dfe4'), prof = [[1.2, -15], [.85, -6], [.75, -2.6], [1, -1], [1.7, -.2], [1.95, .7], [1.2, 1.6], [.2, 2]];
+  prof.forEach(([q, h], j) => { for (let i = 0; i < n; i++) { const e = i / n * 2 * PI, w = q * r * (1 + (rand(own, i, j) - .5) * .5); v.push(r3(cos(e) * w), r3(h + (j > 2 && j < 7 ? (rand(own, i, j, 1) - .5) * .9 : 0)), r3(sin(e) * w)); up.push(0, 1, 0); col.push(...white.map((c, z) => r3(mix(blue[z], c, smooth((h + 5) / 5) * .7 + rand(own, i, j, 2) * .3)))); } });
   for (let j = 0; j + 1 < prof.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; ix.push(a, a + n, b, b, a + n, b + n); }
-  k.add({ t: 'mover', p: k.p(s, u, y), s: [2, 2, 2], axis: 'y', amp, speed, phase, tex: 'solid', color: '#f3fffd', emissive: '#7f9da6', vertices: v, indices: ix, grindTopTriangles: 0, nm: 'spout' });
+  k.add({ t: 'mover', p: k.p(s, u, y), s: [2, 2, 2], axis: 'y', amp, speed, phase, tex: 'solid', color: '#ffffff', vertices: v, indices: ix, normals: up, colors: col, grindTopTriangles: 0, nm: 'spout' });
 }
-/** A pot between two pieces of the gully where the sea boils up: it throws whoever falls into it up and on. `y`: the floor of the gully behind it, a metre lower than the brink before it. */
+/** A pot between two pieces of the gully where the sea boils up: it throws whoever falls into it up and on. `y`: the floor of the gully behind it, a metre and a half lower than the brink before it (a board sticks to whatever lies less than 1.4 m under the edge it leaves). */
 function pot(k, s0, s1, y, { up = 5 } = {}) {
-  const own = k.seed++, s = (s0 + s1) / 2, pad = (p, q, h, u = 0, w = 12.4) => k.bounce((p + q) / 2, u, h, { w, d: q - p, up, color: C.foam, nm: 'boiling water' });
-  pad(s0, s0 + .9, y - .75); pad(s0 + .9, s1, y + .05); for (const side of [-1, 1]) pad(s0 + .9, s1, y + .85, side * 5.3, 1.8); // (a board sticks to whatever lies less than 1.4 m under the brink it leaves: there the water is lower. At the sides it is as high as the round of the next piece)
+  const own = k.seed++, s = (s0 + s1) / 2; k.bounce(s, 0, y - .05, { w: 12.4, d: s1 - s0 + .75, up, color: C.foam, nm: 'boiling water' });
   sheet(k, [-.02, .22, .45, .7, .97, 1].map((t, i) => Array.from({ length: 21 }, (_, j) => { const u = mix(-12.3, 12.3, j / 20) * (i === 5 ? .36 : 1); return k.p(mix(s0, s1, t) + (i === 5 ? 1.2 + rand(own, j) * 1.3 : 0), u, y + (i ? .14 : -.6) + (i === 5 ? 0 : (i ? 1.05 : .5) * smooth((abs(u) - 3.1) / 1.1) + rand(own, i, j) * .4)); })), { color: '#e4f8f6', emissive: '#5f8f90', flat: true, solid: false, castShadow: false, nm: 'foam of the pot' });
   for (const side of [-1, 1]) {
     fall(k, s, side * 12, y - .6, y + 25, 4.2); geyser(k, s, side * 8.6, y + 8, { phase: side + s });
@@ -53,7 +53,7 @@ function pot(k, s0, s1, y, { up = 5 } = {}) {
 }
 
 /** The way through: the gully's floor at some metres from the start, the two pots, and the line that swings from side to side (straight at the pots): the water runs along it and the fruit lies on it. */
-const FLOOR = [[9.6, 3.4], [30, 2.6], [44, 2.5], [47, 3.1], [51.6, 2.1], [72, 1.6], [90, 1.5], [93, 2.1], [98.2, 1.1], [116, .9], [146.4, 2.2]], POTS = [[47, 51.6], [93, 98.2]];
+const FLOOR = [[9.6, 3.4], [30, 2.6], [44, 2.45], [47, 3.05], [51.6, 1.55], [72, 1.2], [90, 1.25], [93, 2], [98.2, .5], [116, .4], [146.4, 2.2]], POTS = [[47, 51.6], [93, 98.2]];
 const way = a => ({ F: line(FLOOR.map(([s, y]) => [a + s, y])), U: s => 1.9 * sin((s - a - 49) / 7) * min(1, ...POTS.map(([p, q]) => smooth((max(a + p - s, s - a - q) - 5) / 9))) });
 
 export default { id: 'tunnel', name: 'The Tide Tunnel', spine: [[12, 0], [28, -42], [18, 0], [28, -48], [18, 0], [24, 42], [10, 0], [10, 0, 'The green door']], parts(k, a, b) {
@@ -61,13 +61,14 @@ export default { id: 'tunnel', name: 'The Tide Tunnel', spine: [[12, 0], [28, -4
   const tone = s => s < P1[1] - .1 ? ['#6b9c8b', '#4a776b'] : s < P2[1] - .1 ? ['#5f8db2', '#4a6d96'] : ['#86a97a', '#5b8260'];
   for (const [p, q] of pieces) {
     k.halfpipe(p, q, FLOOR.map(([s, y]) => [a + s, y]).filter(([s]) => s > p - .1 && s < q + .1), { step: 3, nm: 'gully' });
-    k.ground(p, q, -7.6, 7.6, s => F(s) - .15, { sand: false, cuts: 2, step: 4, color: '#3f6a63', nm: 'bed of the gully' });
-    sill(k, p - .04, F(p), -1, p < a + 10 ? tone(p)[1] : OPEN[1]); sill(k, q + .04, F(q), 1, q > b - 2 ? tone(q)[1] : OPEN[1]);
+    k.ground(p + 1.2, q - 1.2, -7.6, 7.6, s => F(s) - .3, { sand: false, cuts: 2, step: 2, color: '#3f6a63', nm: 'bed of the gully' });
+    sill(k, p - .04, F(p), -1, p < a + 10 ? tone(p)[1] : OPEN[1], p > a + 10); sill(k, q + .04, F(q), 1, q > b - 2 ? tone(q)[1] : OPEN[1], q < b - 2);
   }
   for (const [s, y] of FLOOR) k.y(a + s, y);
-  for (const side of [-1, 1]) { k.fence(a + 9, b - 2.6, side, { u: 6.4, y: -1, h: 38 }); k.fence(b - 2.6, b + 34, side, { u: [[b - 2.6, 6.4], [b + 22, 12]], y: 0, h: 18 }); }
+  for (const side of [-1, 1]) { k.fence(a + 9, b - 2.6, side, { u: [[a + 9, 6.4], ...[P1, P2].flatMap(([p, q]) => [[p - 7, 6.4], [p - .8, 4.8], [q + .6, 4.8], [q + 6, 6.4]]), [b - 2.6, 6.4]], y: -1, h: 38 }); k.fence(b - 2.6, b + 34, side, { u: [[b - 2.6, 6.4], [b + 22, 12]], y: 0, h: 18 }); }
   vault(k, a + 9.5, b - 1.7, F, [P1, P2], tone); pot(k, ...P1, F(P1[1])); pot(k, ...P2, F(P2[1]));
-  for (const [p, q] of pieces.slice(1)) stream(k, p + .8, q + .05, F, { l: s => U(s) - 1.1 - 1.6 * smooth((p + 4 - s) / 3), r: s => U(s) + 1.1 + 1.6 * smooth((p + 4 - s) / 3), color: '#74d9dd', nm: 'water running over' });
+  // what boils over runs down the next piece to a puddle where the floor is lowest
+  for (const [p, q] of pieces.slice(1)) { const low = a + (q > b - 3 ? 117 : 80), wide = s => s > low ? 2.7 * max(0, 1 - ((s - low) / 6) ** 2) ** .5 : 1.1 + 1.6 * max(smooth((p + 4 - s) / 3), smooth((s - low + 7) / 7)); stream(k, p + .8, low + 6, F, { l: s => U(s) - wide(s), r: s => U(s) + wide(s), color: '#74d9dd', nm: 'water running over' }); }
 
   // the red gate: rock floor up to the gully, boulders that lead him in
   k.ground(a + 2.5, a + 9.62, -13, 13, 3.2, { sand: false, cuts: 4, step: 2.4, color: '#8a5e48', nm: 'floor of the gate' }); for (const side of [-1, 1]) k.fence(a + 3, a + 9.7, side, { u: [[a + 3, 7], [a + 9.7, 4.2]], y: 2, h: 14 });

@@ -3,6 +3,7 @@
 //   node tools/banana-bay-greybox/bot.mjs [--only=act,act] [--from=s] [--to=s] [--late=4] [--sides] [--trace] [--file=level.json]
 // --late plays every press that many frames late; --sides plays the optional ways instead; --roam=12 leaves the way on purpose every 12 m and tells
 // what happens to him (walks into scenery, sticks, dies, no way out of the water); --posed works out his pose in every frame.
+// --clumsy=6 plays the course six times as a careless player does (presses early or late, short or long, runs off the middle) and lists what he misses.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
@@ -12,7 +13,7 @@ import { PLAY as BOARD } from './recipes/board.mjs';
 const DEG = Math.PI / 180;
 
 /** Plays `course` (what Coast records) on `data` (the level file). Gives how many moves failed. */
-export async function play({ server, scene, player: p, CONST }, data, course, { only, from = -1, to = 1e9, late = 0, sides = false, roam = 0, trace = false, posed = false, rnd, only1, level: ready, say = console.log } = {}) {
+export async function play({ server, scene, player: p, CONST }, data, course, { only, from = -1, to = 1e9, late = 0, sides = false, roam = 0, trace = false, posed = false, clumsy = 0, rnd, only1, level: ready, say = console.log } = {}) {
   const { Level } = await server.ssrLoadModule('/src/level.ts'), k = Object.assign(new Coast(), course), laneY = line([...k.lane].sort((a, b) => a[0] - b[0]));
   p.competitionMode = false; p.endlessDeaths = true; delete p.die; delete p.bail;
   const L = ready ?? new Level(scene, { id: 'banana-bay-greybox', name: data.name, data }); scene.updateMatrixWorld(true); p.respawn(L, true);
@@ -21,6 +22,7 @@ export async function play({ server, scene, player: p, CONST }, data, course, { 
   // His pose is only worked out where something could touch it: near crates and creatures, on a rope, in a bail. The path is the same and the run three times as quick.
   const pose3 = Object.getPrototypeOf(p).finishVisualStep, touch = () => L.crates.some(c => c.alive && c.box.distanceToPoint(p.pos) < 4) || L.enemies.some(e => e.alive && e.box.distanceToPoint(p.pos) < 5) || L.checkpoints.some(c => !c.active && c.box.distanceToPoint(p.pos) < 5);
   delete p.finishVisualStep; if (!posed) p.finishVisualStep = function (i, d) { if (this.isBailing || ['dead', 'gameover', 'rope'].includes(this.state) || touch()) return pose3.call(this, i, d); this.updateSurfaceAlignment(d); this.followCameraLie(d); this.group.position.copy(this.pos); };
+  let seed = 0; const R = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, off = most => seed ? (R() + R() - 1) * most : 0; // (0 unless he is clumsy)
   const near = (s, y) => { const q = k.at(s); return (q.x - p.pos.x) ** 2 + (q.z - p.pos.z) ** 2 + (laneY(s) - y) ** 2 * .02; };
   const place = () => { let best = 1e9, at = here; const y = p.pos.y, look = s => { const d = near(s, y); if (d < best) { best = d; at = s; } }; for (let s = Math.max(-4, here - 14); s < Math.min(k.S + 8, here + 22); s += .5) look(s); for (const f of [.25, .12, .06]) { const c = at; look(c - f); look(c + f); } return here = at; };
   const side = () => { const q = k.at(here), h = q.h * DEG; return (p.pos.x - q.x) * Math.cos(h) - (p.pos.z - q.z) * Math.sin(h); };
@@ -34,7 +36,7 @@ export async function play({ server, scene, player: p, CONST }, data, course, { 
       if (!L.crates.some(c => live(c) && (c.tnt || c.nitro) && close(c, 3.6)) && (L.enemies.some(e => e.alive && e.spinKill && close(e, 2.6)) || L.checkpoints.some(c => !c.active && close(c, 2.4)) || L.crates.some(c => live(c) && !c.metal && close(c, 1.6)))) { wasSpin = p.spinning || !wasSpin; q = { ...q, spin: wasSpin }; }
     }
     if (p.freeSkate && !p.grounded && q.x && p.state !== 'grind') q = { ...q, x: 0, y: Math.min(1, Math.abs(q.y ?? 0) + .2) }; // (the stick to the side turns a board over in the air)
-    queue.push(q); if (queue.length > late + 1) queue.shift(); if (late) q = { ...q, jump: queue[0].jump, spin: queue[0].spin };
+    queue.push(q); while (queue.length > late + 1) queue.shift(); if (late) q = { ...q, jump: queue[0].jump, spin: queue[0].spin };
     const key = (n, v) => ({ [`${n}Held`]: !!v, [`${n}Pressed`]: !!v && !prev[n], [`${n}Released`]: !v && !!prev[n] });
     const input = makeInput({ moveX: q.x ?? 0, moveY: q.y ?? 0, ...key('jump', q.jump), ...key('spin', q.spin), ...key('grind', q.grind), ...key('grab', q.grab) }), f = lane(); p.camDir.set(f.x, 0, f.z); prev = q; p.rawInput = input;
     p.step(dt, input, L); L.update(dt); p.flushLevelCrateRewards?.(L); p.commitRenderStep?.(L); input.consumeEdges(); frame++; place();
@@ -56,10 +58,13 @@ export async function play({ server, scene, player: p, CONST }, data, course, { 
   const ropeAt = q => L.ropeSwings.reduce((a, b) => Math.hypot(b.anchor.x - q[0], b.anchor.z - q[2]) < Math.hypot(a.anchor.x - q[0], a.anchor.z - q[2]) ? b : a);
 
   const DO = {
-    run(m) { until(() => here >= m.s - .3, () => follow(m.s, m.u), 900, `s ${m.s.toFixed(1)}`); },
+    run(m) { const u = (m.u ?? 0) + (m.tight ? 0 : off(1.1)); until(() => here >= m.s - .3, () => follow(m.s, u), 900, `s ${m.s.toFixed(1)}`); },
     hop(m) {
       const edge = m.s - .45, full = m.to - m.s > 4.4 || m.over || m.double || m.y > laneY(Math.max(0, m.s - 1)) + .6, hold = full ? 1.7 : 1.1;
       if (p.freeSkate) { until(() => here >= edge - 1.2 || !p.grounded, () => follow(m.s, m.u, { jump: here > edge - 5 }), 600, 'the edge'); tick(follow(m.to, m.u1)); until(i => i > 3 && p.grounded, { y: 1 }, 300, 'a landing'); return; }
+      if (seed) { // presses up to .3 s too early or .1 s after the brink, holds too short or too long, and does not keep to the middle
+        const u = (m.u ?? 0) + off(.9), u1 = (m.u1 ?? 0) + off(.9), when = edge - .9 + off(1.8), n = Math.round(full ? 12 + R() * 10 : 5 + R() * 9); until(() => here >= when, () => follow(m.s + 2, u), 600, 'the run-up'); for (let i = 0; i < n; i++) tick({ ...at(m.to, u1), jump: true }); tick(at(m.to, u1)); land(m.to, u1, m.y, m.double); return;
+      }
       until(() => here >= edge - hold, () => follow(m.s, m.u), 600, 'the run-up'); until(() => here >= edge || !p.grounded, () => follow(m.s, m.u, { jump: true }), 120, 'the edge'); tick(at(m.to, m.u1)); land(m.to, m.u1, m.y, m.double);
     },
     /** Up a ladder, rope ladder or net whose foot he reaches at `s`; `y` is the floor at its top. */
@@ -126,17 +131,18 @@ export async function play({ server, scene, player: p, CONST }, data, course, { 
   });
   const put = (s, u, y) => { lost = null; prev = {}; queue.length = 0; p.respawn(L, true); const q = k.p(s, u, y + .15); p.pos.set(...q); p.laneCursor.s = -1; p.prevPos?.copy?.(p.pos); here = s; const h = k.at(s).h * DEG; p.heading?.set?.(-Math.sin(h), 0, -Math.cos(h)); for (let i = 0; i < 25; i++) tick({}); };
   const key = m => m.s ?? m.lip, end = m => m.to ?? (m.out !== undefined ? m.out + 4 : m.s + 1);
-  const go = (moves, start) => {
+  const missed = new Map(), go = (moves, start) => {
     let now = '', t0 = frame; if (start) put(...start);
     for (let [i, m] of moves.entries()) {
       if (m.do === 'run' && moves[i + 1] && key(moves[i + 1]) > m.s - 2 && key(moves[i + 1]) < m.s + 2.6) m = { ...m, s: Math.max(m.s - 4, key(moves[i + 1]) - 2.6) }; // (a run right up to a brink ends before its run-up)
-      if (m.section !== now) { if (now) say(`${now}: ${((frame - t0) * dt).toFixed(1)} s`); now = m.section; t0 = frame; }
-      try { if (p.freeSkate && !m.board && !['ride', 'pipe', 'gate', 'run', 'slide', 'pop', 'crossing', 'grind', 'leap', 'cruise'].includes(m.do)) until(() => !p.freeSkate, { grab: true }, 160, 'getting off the board'); DO[m.do](m); if (m.told && trace !== undefined) say(`  · ${m.section ?? ''} ${m.do} s${key(m).toFixed(1)}: ${m.told}`); } catch (e) {
-        failed++; say(`✗ ${m.section} ${m.do} s${key(m).toFixed(1)}${m.to !== undefined ? `→${m.to.toFixed(1)}` : ''}: ${e.message} — ${pose()}`);
+      if (seed) late = m.do === 'hop' ? 0 : Math.floor(R() * 6);
+      if (m.section !== now) { if (now && !seed) say(`${now}: ${((frame - t0) * dt).toFixed(1)} s`); now = m.section; t0 = frame; }
+      try { if (seed && m.do === 'hop') tries++; if (p.freeSkate && !m.board && !['ride', 'pipe', 'gate', 'run', 'slide', 'pop', 'crossing', 'grind', 'leap', 'cruise'].includes(m.do)) until(() => !p.freeSkate, { grab: true }, 160, 'getting off the board'); DO[m.do](m); if (m.told && !seed) say(`  · ${m.section ?? ''} ${m.do} s${key(m).toFixed(1)}: ${m.told}`); } catch (e) {
+        failed++; if (seed) { const w = `${m.section} ${m.do} s${key(m).toFixed(1)}${m.to !== undefined ? `→${m.to.toFixed(1)}` : ''}`, o = missed.get(w) ?? []; o.push(/died/.test(e.message) ? 'a life' : p.state === 'swim' ? 'a splash' : e.message); missed.set(w, o); } else say(`✗ ${m.section} ${m.do} s${key(m).toFixed(1)}${m.to !== undefined ? `→${m.to.toFixed(1)}` : ''}: ${e.message} — ${pose()}`);
         try { if (m.do === 'raft') { const q = mover(m.nm, m.to, m.u); lost = null; prev = {}; p.respawn(L, true); p.pos.copy(q.mesh.position); p.pos.y += topOf(q) + .15; here = m.to; tick({}); } else put(end(m), m.u1 ?? m.u ?? 0, m.y ?? laneY(end(m))); } catch (e2) { say(`   (and could not be put down there: ${e2.message} ${pose()})`); lost = null; }
       }
     }
-    say(`${now}: ${((frame - t0) * dt).toFixed(1)} s`);
+    if (!seed) say(`${now}: ${((frame - t0) * dt).toFixed(1)} s`);
   };
   /** Leaves the way on purpose: every `gap` metres he runs off to each side, then on, plainly and jumping, and then tries to come back. */
   const stray = gap => {
@@ -156,11 +162,12 @@ export async function play({ server, scene, player: p, CONST }, data, course, { 
     }
     for (const [w, at] of [...found].sort((a, b) => a[0] < b[0] ? -1 : 1)) say(`${w}: ${[...at].join(' ')}`); say(`(${count} tries, ${(frame * dt).toFixed(0)} s of play)`);
   };
-  const mine = m => (!only || only.includes(m.section)) && key(m) >= from && key(m) <= to; let count = 0;
+  const mine = m => (!only || only.includes(m.section)) && key(m) >= from && key(m) <= to; let count = 0, tries = 0;
   try {
     if (roam) return stray(roam), 0;
     if (sides) for (const w of (k.sides ?? []).filter(mine)) { const was = failed; try { go(w.moves.map(m => ({ section: w.nm, ...m })), w.start); } catch (e) { failed++; say(`✗ ${w.nm}: ${e.message} — ${pose()}`); } count += w.moves.length; if (failed === was) say(`✓ ${w.nm} — ${pose()}`); }
-    else { const moves = k.route.filter(mine).sort((a, b) => key(a) - key(b)); count = moves.length; if (moves.length) { const s = Math.max(1, (only || from > 0 ? key(moves[0]) - 8 : 2), only ? k.sections.find(q => q.id === moves[0].section).from + .6 : 0); go(moves, only || from > 0 ? [s, 0, laneY(s)] : null); } }
+    else { const moves = k.route.filter(mine).sort((a, b) => key(a) - key(b)); count = moves.length; if (moves.length) { const s = Math.max(1, (only || from > 0 ? key(moves[0]) - 8 : 2), only ? k.sections.find(q => q.id === moves[0].section).from + .6 : 0); const start = only || from > 0 || clumsy ? [s, 0, laneY(s)] : null; if (!clumsy) go(moves, start); else { for (let i = 1; i <= clumsy; i++) { seed = i * 7919; late = 0; go(moves.map(m => ({ ...m })), start); }
+      const n = [...missed.values()].flat(); say(`${tries} careless jumps in ${clumsy} runs; ${n.length} moves missed, ${n.filter(w => w === 'a life').length} of them cost a life`); for (const [w, o] of [...missed].sort((a, b) => b[1].length - a[1].length)) say(`  ${o.length} of ${clumsy}  ${w}: ${[...new Set(o)].join('; ')}`); } } }
   } finally { say(`${count} moves, ${failed} failed, ${(frame * dt).toFixed(0)} s; crates ${L.crates.filter(c => !c.alive).length}/${L.crates.length}; end ${pose()}`); if (!ready) L.dispose(); delete p.die; delete p.bail; delete p.finishVisualStep; }
   return failed;
 }
@@ -169,6 +176,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const flag = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), num = (n, d) => flag(n) === undefined ? d : Number(flag(n));
   for (const n of ['warn', 'error']) { const say = console[n]; console[n] = (...a) => { if (!/load|GLB|fetch/i.test(String(a[0]))) say(...a); }; }
   const { level, course } = flag('file') ? JSON.parse(readFileSync(flag('file'), 'utf8')) : await (await import('./layout.mjs')).buildLayout(); let failed = 1;
-  await withSkateRuntime(async rt => { rt.level.dispose(); failed = await play(rt, level, course, { only: flag('only')?.split(','), from: num('from', -1), to: num('to', 1e9), late: num('late', 0), sides: process.argv.includes('--sides'), roam: num('roam', 0), trace: process.argv.includes('--trace'), posed: process.argv.includes('--posed') }); }, {});
+  await withSkateRuntime(async rt => { rt.level.dispose(); failed = await play(rt, level, course, { only: flag('only')?.split(','), from: num('from', -1), to: num('to', 1e9), late: num('late', 0), sides: process.argv.includes('--sides'), roam: num('roam', 0), trace: process.argv.includes('--trace'), posed: process.argv.includes('--posed'), clumsy: num('clumsy', 0) }); }, {});
   process.exit(failed ? 1 : 0);
 }

@@ -40,7 +40,7 @@ export default { id: 'chimney', name: 'The Chimney', spine: [[12, 0, 'The doorst
   spout(49, 7, w0 + .5, 9.4);
 
   // behind the white water: a ledge, wood, and a life
-  L(43.6, -8.9, 17, 5, 5.6, false); veil(k, a + 40.2, -9, w0, 34, 5.4, { opacity: .55 }); rocks(k, 'sunnycliff', [[a + 48.6, -10, w0 - 2, 8, 24, 5, 14, V.color2]]); k.face(a + 46.7, 1, w0 + 22, { u: -10, w: 7, deep: 3.8, foot: w0 - 2, seen: false }); k.crate(a + 45, -9.6, 17, 'life'); k.crates(a + 43.4, -8.8, 17, 2);
+  L(43.6, -8.9, 17, 5, 5.6, false); veil(k, a + 40.2, -9, w0, 34, 5.4, { opacity: .55 }); rocks(k, 'sunnycliff', [[a + 48.6, -10, w0 - 2, 8, 24, 5, 14, V.color2], [a + 39.9, -11, 32.6, 11, 9, 3.6, 6, V.color]]); k.face(a + 46.7, 1, w0 + 22, { u: -10, w: 7, deep: 3.8, foot: w0 - 2, seen: false }); k.crate(a + 45, -9.6, 17, 'life'); k.crates(a + 43.4, -8.8, 17, 2);
   beam(k, a + 44, -9.4, w0, 44, 2.6, 1.8, [.03, 0]);
 
   // out through the rock: a floor of stone, somebody at home, and light at the end of it

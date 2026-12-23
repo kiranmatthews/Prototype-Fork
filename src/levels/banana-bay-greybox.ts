@@ -6,17 +6,18 @@
 // along X, played on the z = 0 plane.
 //
 // Both began in December 2026 as one-time copies of the published course and room. The room is still
-// that copy. The course is not: later that month its layout was thrown away and drawn again as a
-// 2.9 km loop round a bay in 23 short scenes, in flat colours that say what a surface does.
-// docs/BANANA_BAY_GREYBOX.md has the scenes, the colours and the rules the layout keeps.
+// that copy. The course is not: later that month it was drawn again as a 3 km run along one coast,
+// sea on the right and cliffs on the left, in 21 places. docs/BANANA_BAY_GREYBOX.md has the places,
+// the rules a player can rely on, and the tools.
 //
-// The JSON was first written by tools/banana-bay-greybox/build.mjs. It is the source from here on:
-// edit it by hand or replace it with an export from the in-game editor. The build script sees such an
-// edit and refuses to write over it. Never regenerate either file from the published sources.
+// The JSON was written by tools/banana-bay-greybox/build.mjs, which draws each place from a file of
+// its own. Work in whichever suits the change, but not in both: once the JSON has been edited by hand
+// or replaced by an export from the in-game editor, it is the source, and the build script refuses to
+// write over it. Never regenerate either file from the published sources.
 //
 // Shared game objects (crates, fruit, checkpoints, the crystal, the gate, the rider) keep their own
-// look. Scenery models draw in one grey because the level sets jungleStyle 'greybox'; a surface is a
-// flat colour because its own data says tex "solid" with that colour, so new pieces need the same two fields.
+// look. The level is a coloured grey box: jungleStyle 'greybox' draws scenery models flat and without
+// textures, and greyboxColours lets each of them, and each boardwalk, take the `color` its data names.
 //
 // Both are registered in src/greyboxLevels.ts, which also explains how the course is opened and why
 // it records no campaign progress.

@@ -59,7 +59,13 @@ export class Coast {
 
   // --------------------------------------------------------------- writing --
   section(id, name) { this.group = 100 + this.sections.length; this.groups.push({ id: this.group, nm: name, editorOnly: true }); this.sections.push({ id, name, from: this.base + this.S }); }
-  add(c) { const q = { ...c, grp: c.grp ?? this.group }; for (const k of Object.keys(q)) if (q[k] === undefined) delete q[k]; this.components.push(q); return q; }
+  add(c) { const q = { ...c, grp: c.grp ?? this.group }; for (const k of Object.keys(q)) if (q[k] === undefined) delete q[k]; const w = this.sliding(q); this.components.push(w); return w; }
+  /** An unseen wall that stands askew is cut into steps by the game, and whoever runs into it stops dead. Built as a wall along a line it has true faces: he slides round it. */
+  sliding(c) {
+    const off = Math.abs((((c.yaw ?? 0) % 90) + 90) % 90); if (c.t !== 'wall' || !c.invisible || c.pts || Math.min(off, 90 - off) < 1) return c;
+    const { s: [x, y, z], yaw, ...rest } = c, long = z >= x, end = v => this.turned([long ? [0, v] : [v, 0]], yaw)[0], a = end(-Math.max(x, z) / 2), b = end(Math.max(x, z) / 2);
+    return { ...rest, t: 'wallpath', p: [r3(c.p[0] + a[0]), c.p[1], r3(c.p[2] + a[1])], w: r3(Math.min(x, z)), rise: r3(y), pts: [[0, 0], [r3(b[0] - a[0]), r3(b[1] - a[1])]], edgeGrinding: false };
+  }
   /** The height of the line he runs, for the camera: [s, y]. */
   y(s, y) { this.lane.push([r3(s + this.base), y]); }
 
