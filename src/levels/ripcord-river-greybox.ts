@@ -7,7 +7,7 @@
 //
 // Both began in December 2026 as one-time copies of the published course and room. The room is still
 // that copy, stripped to flat grey. The course is not: later that month its layout was thrown away and
-// drawn again as a 2.5 km chase in eleven scenes, in flat colours that say what a thing is for.
+// drawn again as a 2.6 km ride in eleven scenes, in flat colours that say what a thing is for.
 // docs/RIPCORD_RIVER_GREYBOX.md has the scenes, the colours and the rules the layout keeps.
 //
 // The JSON was first written by tools/ripcord-river-greybox/build.mjs. It is the source from here on:

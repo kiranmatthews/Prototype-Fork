@@ -1,5 +1,5 @@
 // 10. The brink: two giants look out over nothing, and there is no way on. The river tears the great tree off the rim; it comes down across the falls, he rides it, and the stone cannot follow.
-import { Body, PAL, loc, lbox, gateZone, cascade, tree, lip, axisRight, chevrons, nosed } from '../parts.mjs';
+import { Body, PAL, loc, lbox, gateZone, cascade, tree, lip, axisRight, axisForward, chevrons, nosed } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, mix, clamp } from '../kit.mjs';
 import { BRINK, bars } from './gorge.mjs';
 
@@ -39,7 +39,10 @@ export const brink = {
       q(0, 29.2, 5.2, 2.2, .3, 5.6, shade(PAL.stone, .06)); q(0, 31.4, 5.6, 4, 0, 5.2); q(0, 31.6, 1.4, 2.3, 3.1, 1.2, shade(PAL.stone, .1)); q(0, 34, 6, 1.2, .5, 5.8, shade(PAL.stone, .1)); for (const k of [-1, 1]) q(k * 1.5, 32.7, 1.4, .9, 2.5, .5, PAL.dark); for (let j = 0; j < 5; j++) q((j - 2) * 1.16, 35.2, 1.1, 4.4 - Math.abs(j - 2) * .9, .2, 1.6, j % 2 ? PAL.brick : undefined);
       q(0, 3.6, .9, 31, 5.4, .9, PAL.wood); q(0, 3.7, 3.6, 8.6, 5.4, .7, PAL.woodDark); q(0, 18.2, 2.6, 2.6, 5.2, 2.2, shade(PAL.stone, .06)); return b; };
     c.put(giant(1).emit({ solid: true })); const z = gateZone(c, B - 5, 27, 16, 2, T + 5);
-    c.put(giant(-1).emit({ solid: true, cue: { by: 'boulder', zone: z, delay: .3, shake: .3, seconds: 2, ease: 'fall', gone: true, quake: .6, dust: 5, to: { turn: -118, axis: axisRight(c, B), pivot: loc(c, B, -15.6, T - .5, -.5).map(n2), move: [0, -34, 0] } } }));
+    // The river has washed the foot from under the left one: it goes over while the lens still looks back at the rim, and before the stone gets there.
+    // It tips over its outer corner, away from the tree and out over the edge, so that the picture shows it from head to foot all the way down past the falls.
+    { const R = axisRight(c, B), F = axisForward(c, B), out = .84, on = .54;
+      c.put(giant(-1).emit({ solid: true, cue: { by: 'runner', zone: gateZone(c, B + 40, 16, 24, 2), delay: .35, shake: .35, seconds: 2.3, ease: 'fall', gone: true, quake: .6, dust: 5, to: { turn: -112, axis: R.map((v, i) => n2(v * on + F[i] * out)), pivot: loc(c, B, -20.6, T - .5, -.5).map(n2), move: F.map((v, i) => n2(v * 9 - R[i] * 3 - (i === 1 ? 36 : 0))) } } })); }
     { const over = new Body('The flood goes over', { color: PAL.foam }); cascade(over, c, B, -10.4, 10.4, T + 2.2, sea, { f: -.6, out: 7, step: 2.3, seed: 'over' }); c.put(over.emit({ doubleSided: true, castShadow: false, cue: { by: 'boulder', zone: z, delay: .2, seconds: 1.3, hidden: true, quake: .5, dust: 3, from: { turn: -84, axis: axisRight(c, B), pivot: loc(c, B, 0, T + .4, 0).map(n2) } } })); }
     { const splash = new Body('Splash', { color: PAL.foam }), p = loc(c, B + 24, 0, sea + 1, 0); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.28, big = i % 2, r = (big ? 7 : 4) + 2 * hash('sp', i), h = (big ? 11 : 20) + 10 * hash('sq', i), w = 2 + hash('sw', i); splash.prism([0, 1, 2, 3, 4].map(k => { const q = loc(c, B + 24, Math.cos(a) * r, 0, Math.sin(a) * r); return [q[0] + Math.cos(k * 1.257) * w, q[2] + Math.sin(k * 1.257) * w]; }), sea - 1.5, sea + h, shade(PAL.foam, -.14 * hash('sr', i)), { top: .16, dx: Math.cos(a) * h * .28, dz: Math.sin(a) * h * .28 }); }
       c.put(splash.emit({ castShadow: false, cue: { by: 'boulder', zone: [n2(p[0]), n2(p[1] + 10), n2(p[2]), 40, 6, 60, c.yaw(B)], delay: 0, seconds: .45, ease: 'launch', hidden: true, quake: 1, dust: 6, from: { move: [0, -34, 0] } } })); }
@@ -60,12 +63,12 @@ export const brink = {
       const { axis: k, pivot: o, move: m } = upright, w = upright.turn * Math.PI / 180, stand = q => { const v = q.map((x, i) => x - o[i]), d = v[0] * k[0] + v[1] * k[1] + v[2] * k[2], x = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]]; return v.map((y, i) => y * Math.cos(w) + x[i] * Math.sin(w) + k[i] * d * (1 - Math.cos(w)) + o[i] + m[i]); };
       for (const part of b.parts) part.v = part.v.map(stand); c.put(b.emit({ doubleSided: true, cue: { ...falls(), from: undefined, gone: true, to: { turn: -upright.turn, axis: k, pivot: o.map((x, i) => n2(x + m[i])), move: m.map(x => -x) } } })); }
     c.ground('Log: footing', B, K.foot, { edge: () => [-3.5, 3.5], depth: 1.2, cols: 7, ds: 2, extra: { invisible: true, edgeGrinding: false } });
-    for (const e of [-1, 1]) c.wall('Log: no way out', B, K.end, { u: e * 3.4, side: e, thick: .4, h: 2.6, color: '#ffffff', ds: 4, chunk: 40, extra: { invisible: true } });
+    for (const e of [-1, 1]) c.wall('Log: no way out', B, K.end, { u: e * 3.4, side: e, thick: .4, h: 9.5, color: '#ffffff', ds: 4, chunk: 40, extra: { invisible: true } });
     // --- the trunk he rides on. Its first forty metres go down behind him, piece by piece. ---
     const ring = (s, y) => Array.from({ length: 8 }, (_, j) => ringAt(s, Math.PI * j / 7, y));
     const piece = (a, b, i, cue, { front = false, back = false } = {}) => { const extra = cue ? { cue } : {}, ya = c.y(a + .01), yb = c.y(b - .01), under = new Body(`Log ${i}: underside`, { color: BARK }), A = ring(a, ya), Z = ring(b, yb);
       for (let j = 0; j < 7; j++) under.quad(A[j + 1], A[j], Z[j], Z[j + 1], shade(BARK, (hash('lu', i, j) - .5) * .2 - .04)); for (const [r, flip] of [[A, 0], [Z, 1]]) { const v = [...r], id = []; for (let k = 1; k < 7; k++) flip ? id.push(0, k + 1, k) : id.push(0, k, k + 1); under.add(v, id, HEART); }
-      c.ground(`Log ${i}`, a, b, { rims: [0, 0], edge: () => [-3.5, 3.5], color: HEART, sideColor: BARK, depth: 1.6, cols: 7, ds: 2, band: 3, front: false, extra });
+      c.ground(`Log ${i}`, a, b, { rims: [0, 0], edge: () => [-3.5, 3.5], color: HEART, sideColor: BARK, depth: 1.6, cols: 7, ds: 2, band: 3, caps: false, extra }); // (no upright faces at the joints: in the round of the log they stand above the floor beside them and hold him by the heels)
       const rim = (e, p, q) => q - p > 1 && c.wall(`Log ${i}: rim`, p, q, { u: e * 3.35, side: e, thick: 1.1, h: s => tall(s, e), color: shade(BARK, .05 * e), ds: 2.6, extra }); rim(1, a, b); rim(-1, a, Math.min(b, K.open[0])); rim(-1, Math.max(a, K.open[1]), b);
       // broken ends: splinters under the edge, never above the floor
       for (const [s, dir, on] of [[a, -1, front], [b, 1, back]]) if (on) for (let k = 0; k < 7; k++) { const u = -3 + k, L = 1 + 1.9 * hash('sp', i, k, dir), y = c.y(clamp(s - dir * .02, B, K.end), u); under.box(loc(c, s, u, y - .5 - .1 * k % .3, dir * L / 2), [.72, .5, L], c.yaw(s), shade(k % 2 ? HEART : BARK, (hash('sq', i, k) - .5) * .2), { tilt: 0 }); }
@@ -93,9 +96,10 @@ export const brink = {
     lip(c, 'Gap in the log', K.gap, -3, 1.7, PAL.warn, .9, { depthBias: 1 }); bars(c, 'Hop the gap in the log', K.gap, -2.9, 1.6); act(K.gap - 3, 'ollie');
     chevrons(c, 'Past the first stump', [K.stub1 - 27, K.stub1 - 22, K.stub1 - 17], .7, { size: 1.3, side: 1 }); chevrons(c, 'Past the second stump', [K.stub2 - 27, K.stub2 - 22, K.stub2 - 17], -.7, { size: 1.3, side: -1 });
     guide([[B - 6, 0], [B + 8, 0], [K.stub1 - 8, 1.6], [K.stub1 + 2, 1.6], [K.gap - 10, .9], [K.gapE + 5, .5], [K.stub2 - 9, -1.6], [K.stub2 + 2, -1.6], [K.open[1] + 4, -.5], [K.far - 10, 0], [K.end, 0]], { from: B + 117, to: K.end - 6 }); c.fruit([[-1.5, 1.7], [1, 2.4], [3.6, 2.5], [6.2, 1.8]].map(([d, h]) => c.p(K.gap + d, .9, 0, c.y(K.gap - .1) + h)));
-    // Nearly head-on until he is over the gap, so that Down on the stick is down in the picture; then the lens swings wide for the stone, the giant and the river going over, and comes round behind him as the trees close in.
+    // Low and nearly head-on until he is over the gap, so that the giants stand in the picture whole and Down on the stick is down in it; then the lens swings wide for the stone, the giant and the river going over, and comes round behind him as the trees close in.
+    c.bound(B + .2, K.end - .2);
     const S = (x, o) => shots.push({ s: B + x, ...o });
-    S(4, { distance: 40, height: 8.6, fov: 48, orbit: -14, lead: 1, lift: 1.6 }); S(24, { distance: 37, height: 8.2, fov: 48, orbit: -14, lead: 1, lift: 1.4 }); S(81, { distance: 37, height: 8.6, fov: 48, orbit: -15, lead: 0, lift: 1.4 }); S(108, { distance: 38, height: 11.5, fov: 50, orbit: -44, lead: -9, lift: -3 });
+    S(4, { distance: 40, height: 5.6, fov: 56, orbit: -14, lead: 1, lift: 6.6 }); S(24, { distance: 37, height: 5.2, fov: 56, orbit: -14, lead: 1, lift: 6.4 }); S(81, { distance: 37, height: 5.6, fov: 56, orbit: -15, lead: 0, lift: 6.4 }); S(108, { distance: 38, height: 11.5, fov: 50, orbit: -44, lead: -9, lift: -3 });
     S(133, { distance: 38, height: 11.5, fov: 50, orbit: -56, lead: -12, lift: -4 }); S(144, { distance: 24, height: 7, fov: 54, orbit: -122, lead: -1, lift: 1.6 }); S(152, { distance: 9.4, height: 3.8, fov: 55, orbit: -180, lead: 5, lift: 1.8 });
   },
 };

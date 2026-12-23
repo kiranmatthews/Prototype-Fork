@@ -19,7 +19,7 @@ export function gatehouse(c, name, s, { half = 4.6, top = 6.4, width = 34, heigh
 }
 export function refugeDoor(c, s, name, { w = 9.2 } = {}) {
   const y = c.y(s); c.put({ t: 'tumblezone', checkpointTrip: true, p: c.p(s + .4, 0, 5.8), s: [w, 12, 1.4], yaw: c.yaw(s), nm: `${name}: board trip` });
-  c.put({ t: 'platform', p: c.p(s + .4, 0, .11), s: [w, .22, .9], yaw: c.yaw(s), tex: 'solid', color: PAL.white, edgeGrinding: false, nm: `${name}: sill` });
+  c.put({ t: 'platform', p: c.p(s + .4, 0, .11), s: [w, .22, .9], yaw: c.yaw(s), tex: 'solid', color: PAL.stone, edgeGrinding: false, nm: `${name}: sill` });
 }
 const A = GATE_A, B = GATE_A + 46;
 export const HALL_END = B;
@@ -41,6 +41,7 @@ export const keystone = {
     crates(c, A + 34, -4.6, [[0, 0], [1, 0], [0, 0, 1], [0, 1]]); crates(c, A + 28, 4.6, [[0, 0], [1, 0], [2, 0]]);
     guide([[A + 24, 0], [B, 0]], { from: A + 27, to: B - 2 });
     wings(c, 'Hall wing', B - .4, { from: 6.5, len: 5.4, n: 2, color: PAL.tealPale, solidOnly: true, high: 1.5 });
+    c.bound(A + 3, B - .3, { narrow: [[A, B, 0, 5.5]] }); // past the ribs
     shots.push({ s: A - 12, distance: 20, height: 4.8, fov: 54, lead: 0, lift: 2.6 }, { s: A + 3, distance: 14, height: 4, fov: 52, lead: 1, lift: 2.2 }, { s: A + 26, distance: 13.5, height: 4.2, fov: 50, lead: 2, lift: 1.8 }, { s: B - 6, distance: 15, height: 4.2, fov: 52, lead: 1, lift: 2.2 });
   },
 };

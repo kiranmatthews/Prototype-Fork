@@ -18,10 +18,10 @@ export const cistern = {
     c.ground('Cistern floor', A, P, { w: W * 2, color: col, depth: 9, cols: 4, rims: [0, 0] }); c.ground('Cistern floor', PE, B, { w: W * 2, color: col, depth: 9, cols: 4, ds: 1.2, rims: [0, 0] });
     // A channel crosses the floor where the leaks run off: a dip to roll through or hop, with nothing to lose.
     { const w = new Body('Cistern channel', { color: PAL.water }), y = c.y(DIP - 7) - .62; w.quad(...[[DIP - 3.6, -W], [DIP - 3.6, W], [DIP + 3.6, W], [DIP + 3.6, -W]].map(([s, u]) => { const q = c.p(s, u); return [q[0], y, q[2]]; }), PAL.water); c.put(w.emit({ doubleSided: true, castShadow: false })); }
-    // The wall to ride. The line climbs it to a low row for a rider who keeps Jump held; the bars say where to let go for the one above.
+    // The wall to ride. The line climbs it to a row for a rider who simply keeps Jump held, and it begins late enough that the boxes are in the picture when he turns in.
     pipe(c, 'Cistern wall', P, PE, { color: shade(col, .12) }); pipeEnds(c, 'Cistern wall', P, PE, { color: shade(col, .12) });
-    boxLine(ctx, 'Cistern box line', P + 6, -1, { boxes: [38.4, 41.4, 44.4, [41.4, 11.9]], kinds: ['wood', 'wood', 'wood', 'life'], pop: true }); ctx.pipes.at(-1).pop = undefined;
-    guide([[A + 2, 0], [P + 6, 0]], { from: A + 3, step: 5.2 }); guide([[P + 7, 0], [B, 0]], { fruit: false });
+    boxLine(ctx, 'Cistern box line', P + 18, -1, { boxes: [[35.6, 7.3], 38.4, 41.4, 44.4], lead: true, run: 17 });
+    guide([[A + 2, 0], [P + 13, 0]], { from: A + 3, step: 5.2 }); guide([[P + 7, 0], [B, 0]], { fruit: false });
     for (const e of [-1, 1]) {
       c.ground('Cistern ledge', P, PE, { edge: () => e < 0 ? [-W, -11.9] : [11.9, W], y: s => c.y(s) + 4.5, color: shade(col, -.1), depth: 12, extra: { edgeGrinding: false } });
       c.wall('Cistern side', A, B - .08, { u: e * W, side: e, thick: 2, h: TOP, color: stone, chunk: 54 });
@@ -48,11 +48,15 @@ export const cistern = {
     // The lake behind the wall finds its way in on both sides of the door he came through.
     const falls = new Body('Cistern leaks', { color: PAL.foam }); for (const e of [-1, 1]) { cascade(falls, c, A + 3.4, e * 12.6 - 1.7, e * 12.6 + 1.7, c.y(A) + 16.5, c.y(A) + .1, { out: 1.8, step: 1.1, seed: `cl${e}` }); lbox(falls, c, A + 3.2, [e * 12.6, c.y(A) + 16.9, 0], [4.2, 1, 1.4], shade(PAL.tealPale, .1)); } c.put(falls.emit({ doubleSided: true, castShadow: false }));
     gatehouse(c, 'Cistern door', A - .2, { height: TOP + 1, width: W * 2 + 2, depth: 3.2, half: 4.6, top: 7, socket: 8.6, color: stone, trim: PAL.tealPale });
+    // A slab comes down in the door behind him. The boulder that plugs the hall is out of sight from here on, and the one that comes over the roof is it.
+    { const b = new Body('Cistern slab', { color: PAL.tealDark }), y = c.y(A), f = 1.9; for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) lbox(b, c, A - .2, [(k - 1.5) * 2.36, y + 1.2 + j * 2.4, f], [2.32, 2.36, .7], shade(PAL.tealDark, (hash('sl', k, j) - .5) * .14)); for (const h of [1.5, 5.6]) lbox(b, c, A - .2, [0, y + h, f + .38], [9.3, .5, .12], PAL.brick);
+      c.put(b.emit({ solid: true, cue: { by: 'runner', zone: gateZone(c, A + 9, 30, 16, 2), delay: 0, seconds: .5, ease: 'fall', hidden: true, from: { move: [0, 7.4, 0] }, quake: .5, dust: 4 } })); }
     gatehouse(c, 'Cistern end', DOOR, { height: TOP + 1, width: W * 2 + 2, depth: 3.2, half: 4.6, top: 7.4, socket: 1, color: PAL.teal, trim: PAL.teal });
     // Ten pins stand in the middle of the way out, and he is the ball.
     crates(c, DIP + 11, 0, Array.from({ length: 10 }, (_, i) => { const r = i < 1 ? 0 : i < 3 ? 1 : i < 6 ? 2 : 3; return [r * 1.15, (i - r * (r + 1) / 2 - r / 2) * 1.3]; }));
     shelters.push({ entry: ctx.S.keystone, exit: B });
+    c.bound(A + .6, DOOR + .3, { narrow: [[A, B, 0, 13.5]], early: 1.2, late: 1 }); // inside the columns: between them and the wall there is just room to be caught
     // While the boulder crosses, the lens sits low and looks up through the open bays.
-    shots.push({ s: A + 6, distance: 17, height: 4.8, fov: 58, lead: 0, lift: 4 }, { s: P + 10, distance: 26, height: 7, fov: 62, lead: 0, lift: 7.5 }, { s: P + 24, distance: 27, height: 5.6, fov: 66, lead: 0, lift: 11.5 }, { s: P + 70, distance: 27, height: 5.6, fov: 66, lead: 0, lift: 11.5 }, { s: PE + 6, distance: 23, height: 6.8, fov: 57, lead: 1, lift: 4.4 }, { s: B - 12, distance: 18, height: 5, fov: 54, lead: 1, lift: 3 }, { s: B - 4, distance: 15, height: 4.4, fov: 54, lead: 1, lift: 2.6 });
+    shots.push({ s: A + 6, distance: 28, height: 6.5, fov: 58, lead: 0, lift: 4.5 }, { s: P + 9, distance: 34, height: 7.5, fov: 58, lead: 0, lift: 7 }, { s: P + 23, distance: 40, height: 8, fov: 56, lead: 0, lift: 9 }, { s: P + 69, distance: 40, height: 8, fov: 56, lead: 0, lift: 9 }, { s: PE + 6, distance: 23, height: 6.8, fov: 57, lead: 1, lift: 4.4 }, { s: B - 12, distance: 18, height: 5, fov: 54, lead: 1, lift: 3 }, { s: B - 4, distance: 15, height: 4.4, fov: 54, lead: 1, lift: 2.6 });
   },
 };

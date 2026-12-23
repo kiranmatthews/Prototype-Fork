@@ -1,11 +1,11 @@
 // 5. The spillway: the dam goes, and the boulder comes with it. Verb: carve. The pipes pay in boxes that only a hang reaches;
 // between them the floor asks for something about every two seconds: round the cork, left, right, off the kicker, past the fins, round the block, over the sill.
-import { Body, PAL, loc, lbox, cliff, rubble, falling, crates, gateZone, axisForward, axisRight, lip, chevrons, hopBars, pipe, pipeEnds, boxLine, cascade, LENS } from '../parts.mjs';
+import { Body, PAL, loc, lbox, cliff, rubble, falling, crates, gateZone, axisForward, axisRight, lip, chevrons, hopBars, parapet, pipe, pipeEnds, boxLine, cascade, LENS } from '../parts.mjs';
 import { shade, hash, lerp, smooth, n2, range } from '../kit.mjs';
 import { CISTERN_END } from './cistern.mjs';
 
 const A = CISTERN_END, P1 = A + 28, P1e = P1 + 104, W = P1e, DROP = W + 88, P2 = DROP + 14, P2e = P2 + 102, TURN = P2e + 6, OUT = TURN + 126, END = OUT + 22;
-const CORK = P1 + 78, PEN = W + 18, ROW1 = W + 30, ROW2 = W + 68, FIN1 = P2 + 36, FIN2 = P2 + 84, BLOCK = TURN + 78, SILL = TURN + 110;
+const CORK = P1 + 78, PEN = W + 18, ROW1 = W + 30, ROW2 = W + 68, FIN1 = P2 + 36, FIN2 = TURN + 4, BLOCK = TURN + 78, SILL = TURN + 110;
 export const GATE_B = END;
 const swell = (s, a, b, k = 7) => smooth((s - a) / k) * smooth((b - s) / k);
 /** A round pipe lying across the course from u0 to u1, closed at both ends. */
@@ -26,6 +26,11 @@ const post = (c, name, s, u0, u1, h, { len = 5.5, n = 3 } = {}) => {
   const b = new Body(name, { color: PAL.teal }), at = k => [s - len + (len + .6) * k / n, lerp(u0, u1, k / n)]; for (let k = 0; k < n; k++) { const [f0, a] = at(k), [f1, d] = at(k + 1), y = Math.min(c.y(f0, a), c.y(f1, d)) - .5, ring = [[f0, u0], [f1, u0], [f1, d], ...(k ? [[f0, a]] : [])]; b.prism(ring.map(([q, u]) => c.plan.world(q, u)), y, y + .5 + h * lerp(.7, .94, (k + 1) / n), shade(PAL.teal, .03 * k), { capBottom: true }); }
   return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst: 15, quake: .05, dust: 1 } }));
 };
+/** The wing in front of a row, from the wall `u2` to the post's tip: its face leans towards the door, so that a man on foot who comes to it slides along it to the way out and is never caught in the corner behind the post. */
+const wing = (c, name, s, u0, u2, h, { len = 5.5, more = 4, n = 4 } = {}) => {
+  const b = new Body(name, { color: PAL.teal }); for (let k = 0; k < n; k++) { const a = lerp(u0, u2, k / n), d = lerp(u0, u2, (k + 1) / n), f = t => s - len - more * t, ring = [[f(k / n), a], [f((k + 1) / n), d], [s - .9, d], [s - .9, a]], y = Math.min(...ring.map(([q, u]) => c.y(q, u))) - .5; b.prism((Math.sign(u2 - u0) > 0 ? ring : ring.reverse()).map(([q, u]) => c.plan.world(q, u)), y, c.y(s - len - more * (k + .5) / n, (a + d) / 2) + h * (.8 + .14 * ((k + 1) % 2)), shade(PAL.teal, (hash(name, k, s) - .5) * .12), { capBottom: true }); }
+  return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst: 15, quake: .1, dust: 1.5 } }));
+};
 export const spillway = {
   key: 'spillway', name: 'The spillway',
   layout({ plan, relief }) {
@@ -40,18 +45,18 @@ export const spillway = {
     const { c, shots, paces, releases, guide, act } = ctx, col = PAL.tealPale, y0 = c.y(A), low = c.y(END) - 26;
     // Fruit lies on the line itself. The test rider aims half a second ahead of his board, so he gets the same line that much later.
     const way = (P, { from = P[0][0], to = P[P.length - 1][0], step = 11, skip = () => false } = {}) => { const f = guide(P.map(([s, u]) => [s + 10, u]), { fruit: false }); if (step) c.fruit(range(from, to, step).filter(s => !skip(s)).map(s => c.p(s, f(s + 10), .9))); };
-    c.ground('Apron', A, P1, { edge: s => { const g = lerp(7, 9.6, smooth((s - A) / 10)); return [-g, g]; }, color: col, depth: 12, cols: 3 });
-    pipe(c, 'Pipe 1', P1, P1e, { color: shade(col, .12) }); pipeEnds(c, 'Pipe 1', P1, P1e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 1 box line', P1 + 6, 1, { boxes: [[35.4, 7.5], 38.4, 41.4, 44.4, [47.3, 7.2], [50, 5.9]] }); // the boxes draw the arc of a hang
+    c.ground('Apron', A, P1, { edge: s => { const g = lerp(7, 9.6, smooth((s - A) / 10)); return [-g, g]; }, rims: [0, 0], color: col, depth: 12, cols: 3 }); for (const e of [-1, 1]) parapet(c, 'Apron wall', A + .6, P1 - 8.1, e, { u: s => lerp(7, 9.6, smooth((s - A) / 10)) - .7, color: shade(col, -.16) });
+    pipe(c, 'Pipe 1', P1, P1e, { color: shade(col, .12) }); pipeEnds(c, 'Pipe 1', P1, P1e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 1 box line', P1 + 18, 1, { boxes: [[35.4, 7.5], 38.4, 41.4, 44.4, [47.3, 7.2], [50, 5.9]], lead: true, run: 17 }); // the boxes draw the arc of a hang
     // A pier on the floor: the pipe's walls are the way round it, for everybody.
     pier(c, 'Pipe pier', CORK - 1.2, 5, 2.1, { bow: 7 }); for (const e of [-1, 1]) chevrons(c, 'Round the pier', [CORK - 35, CORK - 30.5, CORK - 26], s => e * lerp(1.3, 3.1, (s - CORK + 35) / 9), { size: 1.4, side: e });
     way([[A + 8, 0], [CORK - 30, 0], [CORK - 8, -4.3], [CORK + 4, -4.3], [P1e - 4, -2.4]], { from: CORK - 38 });
 
-    // Baffle field: a row from the right, a row from the left. The training walls hold in a rider who comes off the end of the pipe's wall sideways.
-    const training = (a, b, u, more = () => 0) => { for (const e of [-1, 1]) c.wall('Training wall', a, b, { u: s => e * u(s), side: e, thick: 1.5, h: s => lerp(.7, 2.3, smooth(Math.min(s - a, b - s) / 9)) + more(s, e), color: shade(col, -.16), ds: 4 }); };
+    // Baffle field: a row from the right, a row from the left. The training walls start as high as the pipe and slope down: they hold in a rider who comes off the end of its wall sideways.
+    const training = (a, b, u, more = () => 0) => { for (const e of [-1, 1]) c.wall('Training wall', a, b, { u: s => e * u(s), side: e, thick: 1.5, h: s => Math.max(lerp(5.4, .7, smooth((s - a) / 26)), lerp(.7, 2.3, smooth(Math.min(s - a, b - s) / 9)) + more(s, e)), color: shade(col, -.16), ds: 4 }); };
     const chute = s => lerp(12, 9.6, smooth((s - DROP + 18) / 16)); training(W - 1.5, DROP - .1, chute, (s, e) => (e > 0 ? 2 * swell(s, W + 14, ROW1 + 16, 6) : 0) + .5 * smooth((s - DROP + 9) / 8)); // higher beside the ramp; before the drop they close in to the width of the next pipe
     c.ground('Baffle field', W, DROP - 9, { rims: [0, 0], w: 24, color: shade(col, -.06), depth: 13, cols: 5, ds: 1.6 }); c.ground('Baffle kicker', DROP - 9, DROP, { rims: [0, 0], edge: s => [-chute(s) - .4, chute(s) + .4], color: PAL.line, sideColor: shade(col, -.3), depth: 13 }); lip(c, 'Baffle brink', DROP, -9.6, 9.6, PAL.white);
     const row = (s, u0, u1) => rubble(c, 'Baffle row', s, (u0 + u1) / 2, [u1 - u0, 2.1, 2.1], { color: PAL.teal, split: [Math.round((u1 - u0) / 2.1), 2, 1] }); // it runs into the training wall, so there is no corner to be caught in
-    row(ROW1, -1.8, 12.3); row(ROW2, -12.3, 1.8); post(c, 'Baffle post', ROW1, .8, -1.8, 2.1); post(c, 'Baffle post', ROW2, -.5, 1.8, 2.1);
+    row(ROW1, -1.8, 12.3); row(ROW2, -12.3, 1.8); post(c, 'Baffle post', ROW1, .8, -1.8, 2.1); post(c, 'Baffle post', ROW2, -.5, 1.8, 2.1); wing(c, 'Baffle wing', ROW1, .8, 3.5, 2.1, { more: 1.6, n: 1 }); wing(c, 'Baffle wing', ROW2, -.5, -11.9, 2.1, { n: 5 });
     chevrons(c, 'Baffle way', [ROW1 - 26, ROW1 - 21.5, ROW1 - 17], s => lerp(-.4, -3.4, (s - ROW1 + 26) / 9), { size: 1.5, side: -1 }); chevrons(c, 'Baffle way', [ROW2 - 25, ROW2 - 20.5, ROW2 - 16], s => lerp(-1.8, 1.8, (s - ROW2 + 25) / 9), { size: 1.5, side: 1 });
     // The other way past the first row is over it: up the ramp, through the boxes and down in line with the second door. It fills the lane up to the wall, so nobody ends up beside it, and its open side is a bank, not an edge to be caught on.
     { const a = W + 15.6, b = ROW1 - 1.07, u = 6.6, h = 2.5, ya = c.y(a, u), yb = c.y(b, u) + h; c.ground('Baffle ramp', a, b, { edge: () => [u - 3.4, 12.2], cols: 9, y: (s, q) => lerp(c.y(s, q) - .02, lerp(ya, yb, (s - a) / (b - a)), smooth((q - u + 3.4) / 1.9)), color: PAL.line, sideColor: PAL.stoneDark, depth: h + 1.8, ds: 2, front: false, extra: { cue: { by: 'boulder', burst: 13, dust: 1 } } });
@@ -70,26 +75,28 @@ export const spillway = {
       sheet(-12.6, 12.6, c.y(PEN)); for (const e of [-1, 1]) sheet(Math.min(e * 12.6, e * 15.8), Math.max(e * 12.6, e * 15.8), low - .4); // blue against the white of the dam, from one broken end to the other
       c.put(spray.emit({ doubleSided: true, castShadow: false, cue: { by: 'boulder', zone, delay: .36, seconds: .55, hidden: true, from: { turn: -86, axis: axisRight(c, PEN), pivot: loc(c, PEN, 0, y).map(n2) }, dust: 2 } })); } // it swings down out of the broken pipe, so nothing of it shows above
 
-    // Pipe 2, the other wall. Two fins close the right half of its floor and run up into the wall, so there is only one way past; the line up the left wall stays free.
+    // Pipe 2, the other wall. A fin closes the right half of its floor and runs up into the wall, so there is one way past; the line up the left wall is free. The second fin closes the left half,
+    // far enough behind the pipe that whoever comes down from the boxes has time to see it. Between it and the wall a lane stays open for a rider who comes off the pipe's wall.
+    // Here the line has two storeys: a row for a rider who keeps Jump held, and above it one for a rider who lets go at the red bars under the lip.
     // The walls beside the landing are as high as the road he comes from, and go down with his flight.
-    c.ground('Landing', DROP, P2, { rims: [0, 0], w: 21, color: col, depth: 12 }); for (const e of [-1, 1]) c.wall('Chute wall', DROP, P2 + .6, { u: () => e * 10, side: e, thick: 1.5, h: s => 1.1 + 4.4 * (1 - smooth((s - DROP) / (P2 - DROP))), color: shade(col, -.16), ds: 2 }); pipe(c, 'Pipe 2', P2, P2e, { color: shade(col, .12) }); pipeEnds(c, 'Pipe 2', P2, P2e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 2 box line', P2 + 5, -1, { boxes: [[38.4, 11.5], [41.4, 11.7], [44.4, 11.4], [47.5, 10.2], [50.3, 8.6]], kinds: ['wood', 'life', 'wood', 'wood', 'wood'], pop: true });
-    for (const s of [FIN1, FIN2]) { rubble(c, 'Pipe fin', s, 3.6, [9.4, 1.5, 1.6], { color: PAL.teal }); chevrons(c, 'Past the fin', [s - 26, s - 21.5, s - 17], q => lerp(2.6, .6, (q - s + 26) / 9), { size: 1.4, side: -1 }); }
-    way([[P2 + 6, 0], [FIN1 - 6, -3.8], [FIN2 + 4, -3.8], [P2e, -1]], { from: P2 + 20 });
+    c.ground('Landing', DROP, P2, { rims: [0, 0], w: 21, color: col, depth: 12 }); for (const e of [-1, 1]) c.wall('Chute wall', DROP, P2 + .6, { u: () => e * 10, side: e, thick: 1.5, h: s => 1.1 + 4.4 * (1 - smooth((s - DROP) / (P2 - DROP))), color: shade(col, -.16), ds: 2 }); pipe(c, 'Pipe 2', P2, P2e, { color: shade(col, .12) }); pipeEnds(c, 'Pipe 2', P2, P2e, { color: shade(col, .12) }); boxLine(ctx, 'Pipe 2 box line', P2 + 5, -1, { boxes: [[38.4, 11.4], [41.4, 11], [44.4, 10.4], [47.5, 9.1], [50.3, 7.4], [38.4, 7.5], [41.4, 7.6], [44.4, 7.6]], kinds: ['wood', 'life'], pop: true, lead: true });
+    for (const [s, e, u, w] of [[FIN1, 1, 3.6, 9.4], [FIN2, -1, -3.1, 8.2]]) { rubble(c, 'Pipe fin', s, u, [w, 1.5, 1.6], { color: PAL.teal }); chevrons(c, 'Past the fin', [s - 26, s - 21.5, s - 17], q => e * lerp(2.6, .6, (q - s + 26) / 9), { size: 1.4, side: -e }); }
+    way([[P2 + 6, 0], [FIN1 - 6, -3.8], [FIN1 + 6, -3.8], [FIN1 + 34, -1], [FIN2 - 7, 3.8], [FIN2 + 4, 3.8], [TURN + 20, 2.4]], { from: P2 + 20 });
 
     // Banked bend round to the east, walled on both sides all the way to the mill.
-    const bendEdge = s => { const g = lerp(9.5, 11, smooth((s - P2e) / 16)); return [-g, g]; }; c.ground('Bend, run-in', P2e, TURN + 10, { rims: [0, 0], edge: bendEdge, color: shade(col, -.04), depth: 14, cols: 5, ds: 2 }); c.ground('Banked bend', TURN + 10, OUT, { rims: [0, 0], edge: bendEdge, color: shade(col, -.04), depth: 14, cols: 5, ds: 2, front: false }); c.ground('Mill apron', OUT, END, { w: 21, color: shade(col, .06), depth: 12 });
-    training(P2e - 1.5, END - 16.5, s => lerp(9.5, 11, smooth((s - P2e) / 16)) - .5 * smooth((s - OUT + 12) / 11), (s, e) => e > 0 ? 1.7 * swell(s, TURN + 4, OUT - 6, 10) : 0); // the inner one is higher: the road leans that way, and a hop must not carry him over it
+    const bendEdge = s => { const g = lerp(10.8, 11.2, smooth((s - P2e) / 16)); return [-g, g]; }; c.ground('Bend, run-in', P2e, TURN + 10, { rims: [0, 0], edge: bendEdge, color: shade(col, -.04), depth: 14, cols: 5, ds: 2 }); c.ground('Banked bend', TURN + 10, OUT, { rims: [0, 0], edge: bendEdge, color: shade(col, -.04), depth: 14, cols: 5, ds: 2, front: false }); c.ground('Mill apron', OUT, END, { rims: [0, 0], w: 21, color: shade(col, .06), depth: 12 });
+    training(P2e - 1.5, END - 16.5, s => lerp(10.5, 11, smooth((s - P2e) / 16)) - .5 * smooth((s - OUT + 12) / 11), (s, e) => e > 0 ? 1.7 * swell(s, TURN + 4, OUT - 6, 10) : 0); // the inner one is higher: the road leans that way, and a hop must not carry him over it
     // Pipe rings drop over the bend, one after the other, and the road runs through them. They stand on the walls: nothing of them is in his way.
     for (const [s, at] of [[TURN + 40, TURN + 10], [TURN + 58, TURN + 28]]) { const b = new Body('Culvert ring', { color: PAL.cream }), y = c.y(s), n = 14, r = 12.3; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; lbox(b, c, s, [Math.cos(a) * r, y + .4 + Math.sin(a) * r, 0], [1.8, 2.8, 4.6], i % 2 ? PAL.cream : shade(PAL.brick, .1), { roll: a * 180 / Math.PI }); }
-      for (const e of [-1, 1]) lbox(b, c, s, [e * 12.3, y + .7, 0], [2, 3.2, 4.9], shade(PAL.cream, -.08)); b.turn(9.6, axisForward(c, s), loc(c, s, 0, y)); falling(c, b, { at, delay: 0, seconds: .75, move: [0, 26, 0], quake: .6, dust: 5 }); }
-    // An arc of fruit over the first wave: the hop that costs nothing, a hundred metres before the one that counts.
-    act(TURN + 13, 'ollie'); c.fruit([[15.5, 1.5], [19, 2.2], [22.5, 2.2], [26, 1.4]].map(([d, y]) => c.p(TURN + d, -.2, y)));
+      for (const e of [-1, 1]) lbox(b, c, s, [e * 12.3, y + .7, 0], [2, 3.2, 4.9], shade(PAL.cream, -.08)); b.turn(9.6, axisForward(c, s), loc(c, s, 0, y)); falling(c, b, { at, delay: 0, seconds: .75, move: [0, 12, 0], quake: .6, dust: 5 }); }
+    // An arc of fruit over the second wave and through the first ring: a hop that costs nothing, eighty metres before one that counts.
+    act(TURN + 29.5, 'ollie'); c.fruit([[32, 1.5], [35.5, 2.2], [39, 2.2], [42.5, 1.4]].map(([d, y]) => c.p(TURN + d, .6, y)));
     rubble(c, 'Bend block', BLOCK, 5.6, [13.6, 2.4, 2.6], { color: PAL.teal, split: [6, 2, 1] }); chevrons(c, 'Past the block', [BLOCK - 27, BLOCK - 22.5, BLOCK - 18], s => lerp(0, -3.6, (s - BLOCK + 27) / 9), { size: 1.5, side: -1 });
     // The first thing in the course that he must hop: the same height all the way across, marked, with the boulder well behind him.
     // Who runs into it stops dead, and that stretch of bricks gives way: its zone is so low that only a board on the road touches it.
     for (let i = -2; i <= 2; i++) { const u = i * 4.52; rubble(c, 'Bend sill', SILL, u, [4.52, .7, 1.8], { color: PAL.brick, split: [3, 1, 1], nose: false, extra: { cue: { by: 'runner', zone: [...loc(c, SILL - 1.2, u, c.y(SILL - 1.2, u) - .1).map(n2), 5.5, 1, 1.5, c.yaw(SILL)], delay: .16, burst: 7, quake: .25, dust: 1.5 } } }); }
     hopBars(c, 'Bend sill bars', SILL, -9.6, 9.6); act(SILL - 6.5, 'ollie');
-    way([[P2e + 2, -.6], [TURN + 40, 0], [BLOCK - 24, 0], [BLOCK - 5, -4.9], [BLOCK + 4, -4.9], [SILL - 10, -1.5], [SILL + 10, 0], [END - 10, 0]], { from: P2e + 10, skip: s => s > TURN + 10 && s < TURN + 30 || s > SILL - 16 && s < SILL + 14 }); c.fruit([-4, 0, 4, 8].map((d, i) => c.p(SILL + d, -.8, [2.1, 2.7, 2.5, 1.6][i])));
+    way([[TURN + 18, 2.4], [TURN + 34, .6], [TURN + 50, 0], [BLOCK - 24, 0], [BLOCK - 5, -4.9], [BLOCK + 4, -4.9], [SILL - 10, -1.5], [SILL + 10, 0], [END - 10, 0]], { from: TURN + 20, skip: s => s > TURN + 26 && s < TURN + 46 || s > SILL - 16 && s < SILL + 14 }); c.fruit([-4, 0, 4, 8].map((d, i) => c.p(SILL + d, -.8, [2.1, 2.7, 2.5, 1.6][i])));
     crates(c, SILL + 12, 7.4, [[0, 0], [1, 0], [2, 0]]); crates(c, TURN + 30, 9, [[0, 0], [1, 0]]);
 
     // --- the dam behind it all ---
@@ -123,8 +130,9 @@ export const spillway = {
     const pool = new Body('Spillway pool', { color: PAL.water }), [px, pz] = c.plan.world((A + END) / 2 + 20, -30); pool.box([px + 20, low - .5, pz], [460, 1, 520]); c.put(pool.emit({ castShadow: false })); c.put({ t: 'pit', p: [n2(px + 20), n2(low + 1), n2(pz)], s: [460, 1, 520], invisible: true, nm: 'Spillway pool' });
     releases[2] = { from: A + 12, at: A + 17, drop: 46, quake: .8 }; paces[2] = 25;
     // It hangs back while the road asks for most, so that a mistake is not the end, and closes up again on the bend, where he is fast.
-    ctx.paceKeys.push({ s: A + 14, pace: 22.6 }, { s: W + 66, pace: 22.6 }, { s: P2 + 26, pace: 30 }, { s: TURN + 70, pace: 28.6 });
+    ctx.paceKeys.push({ s: A + 14, pace: 22.6 }, { s: W + 46, pace: 22.6 }, { s: W + 72, pace: 23.6 }, { s: P2 + 26, pace: 29.4 }, { s: P2e + 20, pace: 27.4 }, { s: TURN + 72, pace: 22 });
+    c.bound(A + .6, END + .3, { early: 1.2, late: 2.4 });
     // The lens looks up at the dam until the boulder is down, then goes long; it stays low under the penstock and rises again for the baffles. In the bend it swings out a little, or the boulder would be out of the picture.
-    shots.push({ s: A + 3, distance: 27, height: 5.4, fov: 62, lead: 0, lift: 9 }, { s: A + 16, distance: 42, height: 7, fov: 66, lead: 0, lift: 21.5 }, { s: A + 32, distance: 46, height: 8.5, fov: 62, lead: 0, lift: 17.5 }, { s: A + 54, distance: 48, height: 9, fov: 56, lead: 0, lift: 11.5 }, { s: P1 + 50, distance: 51, height: 7.6, fov: 40, lead: 5.5, lift: 3 }, { s: P1 + 90, ...LENS.road, height: 7.6, lift: 3 }, { s: W + 8, ...LENS.road, height: 10, lift: 2.6 }, { s: ROW2 - 2, ...LENS.road, height: 9.6, lift: 2.4 }, { s: DROP - 4, ...LENS.low, height: 7.4, lift: 2.4 }, { s: P2 + 24, ...LENS.road, height: 11, fov: 38, lift: 3.4 }, { s: TURN + 2, ...LENS.bend, height: 8.6 }, { s: TURN + 40, ...LENS.bend, height: 7.8, lift: 2.6, orbit: 9 }, { s: TURN + 74, ...LENS.bend, orbit: 10 }, { s: OUT - 10, ...LENS.gate, orbit: 6 });
+    shots.push({ s: A + 3, distance: 27, height: 5.4, fov: 62, lead: 0, lift: 7.4 }, { s: A + 16, distance: 42, height: 9, fov: 66, lead: 0, lift: 14.4 }, { s: A + 32, distance: 46, height: 9.5, fov: 62, lead: 0, lift: 11.5 }, { s: A + 54, distance: 48, height: 9, fov: 56, lead: 0, lift: 11.5 }, { s: P1 + 50, distance: 51, height: 7.6, fov: 40, lead: 5.5, lift: 3 }, { s: P1 + 90, ...LENS.road, height: 7.6, lift: 3 }, { s: W + 8, ...LENS.road, height: 10, lift: 2.6 }, { s: ROW2 - 2, ...LENS.road, height: 9.6, lift: 2.4 }, { s: DROP - 4, ...LENS.low, height: 7.4, lift: 2.4 }, { s: P2 + 24, ...LENS.road, height: 11, fov: 38, lift: 3.4 }, { s: TURN + 2, ...LENS.bend, height: 8.6 }, { s: TURN + 40, ...LENS.bend, height: 7.8, lift: 2.6, orbit: 9 }, { s: TURN + 74, ...LENS.bend, orbit: 10 }, { s: OUT - 10, ...LENS.gate, orbit: 6 });
   },
 };

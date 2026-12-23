@@ -12,7 +12,7 @@ export const throat = {
     relief.to(78, -.4); relief.to(104, -1.2, (s) => -.75 * Math.sin((s - 78) / 26 * Math.PI) ** 2); relief.to(118, -.8); relief.drop(1.1); relief.to(MOUTH, -1);
   },
   build({ c, shots, shelters, releases, paces, guide }) {
-    const floor = { w: 7.4, color: '#a3937a', depth: 2.4, cols: 2 };
+    const floor = { w: 7.4, color: '#a3937a', depth: 2.4, cols: 2, rims: [0, 0] };
     c.ground('Adit floor', 50, 78, floor); c.ground('Adit floor, the hollow', 78, 104, { ...floor, front: false }); c.ground('Adit floor, the rise', 104, 118, { ...floor, front: false }); c.ground('Adit floor, lower', 118, MOUTH, { ...floor, edge: s => { const g = 3.7; return [-g, g]; } });
     // The rock behind the lining goes up to 9.5 m: from any lower ledge a double jump gets him over the wall and out of the mountain.
     passage(c, 'Adit', 52, CAVE, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 40, guard: 9.5 });
@@ -27,6 +27,9 @@ export const throat = {
     for (const [s, e] of [[63.5, 1], [82, -1], [100.5, 1], [119, -1]]) { const l = new Body('Adit lamp', { color: PAL.lamp }); lbox(l, c, s, [e * 3.35, c.y(s) + 2.5, 0], [.34, .5, .34], PAL.lamp); c.put(l.emit({ emissive: '#ff9a3c' })); }
     c.put({ t: 'clock', p: c.p(56.5, 2.5) }); // behind him: it is for who comes back to race, and has no place in the first picture ahead
     guide([[62, 0], [76, 0], [90, 1.3], [104, -1.3], [118, 0], [150, 0]], { from: 76, to: 128 });
+    // Whoever stands still at the start is told all the same: the fruit lies towards the lens, and behind him the mountain begins to crumble.
+    c.fruit([c.p(64.7, .85, .85), c.p(69, .5, .9)]);
+    for (const [s, u, r, delay] of [[57.6, -1.6, .5, 1.3], [59.2, 1.9, .34, 4.4], [56.2, .7, .62, 8]]) { const p = c.p(s, u, r * .7).map(n2), b = new Body('Loose stone', { color: '#7f725f' }); b.blob(p, [r, r * .85, r], shade('#7f725f', (hash('ls', s) - .5) * .2), `ls${s}`, .2); c.put(b.emit({ cue: { by: 'runner', zone: gateZone(c, SPAWN, 9, 8, 5, c.y(SPAWN) + 2.5), delay, seconds: .42, ease: 'fall', hidden: true, from: { move: [0, 5, 0], turn: 170, axis: axisForward(c, s), pivot: p }, quake: .16, dust: 2 } })); }
     // The hollow the boulder comes down: only seen once the face has gone.
     const hollow = new Body('Hollow in the mountain', { color: '#4b443b' }), y0 = c.y(MOUTH), H = (r, y, f) => loc(c, MOUTH, r, y0 + y, f), A = -CAVE;
     const cave = (a, b, tint) => { const f0 = a - MOUTH, f1 = b - MOUTH; const ring = [[-10.4, -1.2], [-10.4, 9], [-7, 16.5], [7, 16.5], [10.4, 9], [10.4, -1.2]]; for (let k = 0; k < 5; k++) hollow.quad(H(...ring[k], f0), H(...ring[k + 1], f0), H(...ring[k + 1], f1), H(...ring[k], f1), shade('#4b443b', tint + (hash(a, k) - .5) * .12)); };

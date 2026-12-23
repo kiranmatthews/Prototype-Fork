@@ -108,7 +108,7 @@ export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick
 
 /** A pipe laid along the course: two transitions with a flat between, its floor flush with the road. */
 export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = PAL.tealPale, ds = 3, extra = {} } = {}) {
-  const S = range(a, b, ds), o = c.p(a, 0); const pts = S.map(s => { const p = c.p(s, 0); return [n2(p[0] - o[0]), n2(p[2] - o[2]), 0, n2(p[1] - o[1])]; });
+  c.floors.push({ a, b, at: () => [-half - rise - deck, half + rise + deck] }); const S = range(a, b, ds), o = c.p(a, 0); const pts = S.map(s => { const p = c.p(s, 0); return [n2(p[0] - o[0]), n2(p[2] - o[2]), 0, n2(p[1] - o[1])]; });
   // The hang keeps to its own wall: without the lock, a stick still held to the wall after the landing carries him off over the side.
   return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, hangLock: true, tex: 'solid', color, ...extra, nm: name });
 }
@@ -117,9 +117,10 @@ export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = 
  *  and a plate closes the hollow under the curve. A rider who is still high on the wall rolls down to the road, and nobody sees under it.
  *  The way in reaches the height of the deck `early` metres inside the coping: whoever comes in right on the coping would otherwise slip under the deck, where there is no floor. */
 export function pipeEnds(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, lead = 8, tail = 6, early = .3, color = PAL.tealPale } = {}) {
+  for (const e of [-1, 1]) c.sides.push({ a: a - lead, b: b + tail, side: e, at: () => e * (half + rise + .55), seen: true }); // the course boundary keeps him near the coping: the outer half of the deck leads nowhere
   const wall = u => { const x = Math.max(0, Math.abs(u) - half); return x >= rise ? rise : rise - Math.sqrt(rise * rise - x * x); }, up = u => wall(Math.abs(u) > half + .6 ? Math.abs(u) + early : Math.abs(u)), w = half + rise + deck, end = new Body(`${name}: end plate`, { color: shade(color, -.2) });
   for (const [p, q, k, f, cols] of [[a - lead, a, s => smooth((s - a + lead) / lead), up, 16], [b, b + tail, s => 1 - smooth((s - b) / tail), wall, 12]]) { if (q - p < .5) continue;
-    for (const e of [-1, 1]) c.ground(`${name}: ${p < a ? 'run-in' : 'run-out'}`, p, q, { edge: () => e < 0 ? [-w, -half + .1] : [half - .1, w], y: (s, u) => c.y(s, u) + .015 + f(u) * k(s), cols, ds: 1, depth: s => c.y(s, 0) - .8, color: shade(color, -.07), caps: false, extra: { edgeGrinding: false } }); }
+    for (const e of [-1, 1]) c.ground(`${name}: ${p < a ? 'run-in' : 'run-out'}`, p, q, { edge: () => e < 0 ? [-w, -half + .1] : [half - .1, w], y: (s, u) => c.y(s, u) + .015 + f(u) * k(s), cols, ds: 1, depth: s => c.y(s, 0) - .8, color: shade(color, -.07), caps: p < a, front: false, extra: { edgeGrinding: false } }); }
   for (const [s, d] of [[a, -1], [b, 1]]) for (const e of [-1, 1]) { const n = 7, y0 = c.y(s, 0, d > 0), at = i => half + i / n * rise, P = (u, y) => loc(c, s, e * u, y0 + y, d * -.03); for (let i = 0; i < n; i++) end.quad(P(at(i), -1), P(at(i), wall(at(i)) - .02), P(at(i + 1), wall(at(i + 1)) - .02), P(at(i + 1), -1)); end.quad(P(half + rise, -1), P(half + rise, rise - .02), P(w, rise - .02), P(w, -1)); }
   return c.put(end.emit({ doubleSided: true }));
 }
@@ -162,9 +163,15 @@ export function hopBars(c, name, s, u0, u1, { at = [20, 13.5, 7], extra } = {}) 
 export function parapet(c, name, a, b, side, { u, h = .95, thick = .7, gaps = [], color = PAL.cream, ds = 4, chunk = 26, grind } = {}) { // (`grind: false`: not to be ground at all, for a wall that carries a rail)
   const at = typeof u === 'function' ? u : () => u; let from = a, k = 0;
   for (const [p, q] of [...gaps.filter(([p, q]) => q > a && p < b), [b, b]]) {
-    if (p - from > 2) for (const [i, s] of range(from, p, chunk).slice(0, -1).entries()) { const cuts = range(from, p, chunk); c.wall(name, s, cuts[i + 1], { u: x => side * at(x), side, thick, h, color: shade(color, (hash(name, side, k++) - .5) * .12), ds, chunk: 999, inner: true, extra: { edgeGrinding: grind } }); }
+    if (p - from > 2) for (const [i, s] of range(from, p, chunk).slice(0, -1).entries()) { const cuts = range(from, p, chunk); c.wall(name, s, cuts[i + 1] - (i === cuts.length - 2 ? .04 : 0), { u: x => side * at(x), side, thick, h, color: shade(color, (hash(name, side, k++) - .5) * .12), ds, chunk: 999, inner: true, extra: { edgeGrinding: grind } }); }
     from = q;
   }
+}
+/** Yellow collars round a rail: the game draws every rail in the same grey steel, and yellow says that it can be ridden. `P` in the world. */
+export function collars(c, name, P, { every = 4, size = .27, color = PAL.grind } = {}) {
+  const b = new Body(name, { color }); let next = every / 2, run = 0;
+  for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i], d = q.map((v, k) => v - p[k]), L = Math.hypot(...d); for (; next < run + L; next += every) { const t = (next - run) / L; b.box(p.map((v, k) => v + d[k] * t), [size, size, .5], Math.atan2(-d[0], -d[2]) * 180 / Math.PI, color, { tilt: Math.atan2(d[1], Math.hypot(d[0], d[2])) * 180 / Math.PI }); } run += L; }
+  c.put(b.emit({ solid: false }));
 }
 /** A small ramp beside the lane, its top `w` wide, rising `h` metres from station a to b. Orange, because it throws him.
  *  Its flanks slope like a mound's: a ramp with upright sides stops whoever rides half beside it, whatever its nose looks like. */
@@ -187,7 +194,7 @@ export const nosed = (c, s, u, [w, d], { cut = Math.min(1.15, w * .3), along = M
  *  They are narrower than the doorway (4.6 m to each side), reach that width `front` metres before it and run on into it, so that a rider who comes in along one never meets the post. */
 export function wings(c, name, s, { from = 9.6, to = 4.25, len = 15, low = .9, high = 2.1, thick = 1.5, color = PAL.stone, n = 5, burst = 14, solidOnly = false, front = 1.5, tail = .4 } = {}) {
   const parts = Array.from({ length: n }, (_, i) => [s - len + i * (len - front) / n, s - len + (i + 1) * (len - front) / n, lerp(from, to, i / n), lerp(from, to, (i + 1) / n), lerp(low, high, (i + .5) / n)]); parts.push([s - front, s + tail, to, to, high]);
-  for (const e of [-1, 1]) { const b = new Body(name, { color }); for (const [i, [a, q1, ua, ub, h]] of parts.entries()) { const z = q1 - .04, y = Math.min(c.y(a, e * ua), c.y(z, e * ub)); b.prism([[a, ua], [z, ub], [z, ub + thick], [a, ua + thick]].map(([q, u]) => c.plan.world(q, e * u)), y - .8, y + h, shade(color, (hash(name, e, i) - .5) * .14), { capBottom: true }); }
+  for (const e of [-1, 1]) { c.sides.push({ a: s - len, b: s + tail, side: e, at: q => e * lerp(from, to, clamp((q - s + len) / (len - front), 0, 1)), seen: true }); const b = new Body(name, { color }); for (const [i, [a, q1, ua, ub, h]] of parts.entries()) { const z = q1 - .04, y = Math.min(c.y(a, e * ua), c.y(z, e * ub)); b.prism([[a, ua], [z, ub], [z, ub + thick], [a, ua + thick]].map(([q, u]) => c.plan.world(q, e * u)), y - .8, y + h, shade(color, (hash(name, e, i) - .5) * .14), { capBottom: true }); }
     c.put(b.emit({ solid: true, ...(solidOnly ? {} : { cue: { by: 'boulder', burst, quake: .1, dust: 1.4 } }) })); }
 }
 
@@ -205,8 +212,8 @@ export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split,
   return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst, quake, dust: 1.2 }, ...extra }));
 }
 /** A slab or pillar that comes down on the lane well ahead of the rider, then is an obstacle until the boulder comes. */
-export function falling(c, body, { at, delay = .1, seconds = 1, turn, axis, pivot, move, quake = .45, dust = 3, shake, ease = 'fall', burst = 15, extra = {}, zone } = {}) {
-  return c.put(body.emit({ solid: true, cue: { by: 'runner', zone: zone ?? gateZone(c, at), delay, ...(shake ? { shake } : {}), seconds, ease, quake, dust, from: { ...(turn ? { turn, axis, pivot } : {}), ...(move ? { move } : {}) }, ...(burst ? { burst } : {}) }, ...extra }));
+export function falling(c, body, { at, delay = .1, seconds = 1, turn, axis, pivot, move, quake = .45, dust = 3, shake, ease = 'fall', burst = 15, hidden, extra = {}, zone } = {}) {
+  return c.put(body.emit({ solid: true, cue: { by: 'runner', zone: zone ?? gateZone(c, at), delay, ...(shake ? { shake } : {}), seconds, ease, ...(hidden ? { hidden } : {}), quake, dust, from: { ...(turn ? { turn, axis, pivot } : {}), ...(move ? { move } : {}) }, ...(burst ? { burst } : {}) }, ...extra }));
 }
 /** A piece of the mountain the blast has thrown: unseen until then, it comes over the rider's head and is part of the road when he gets there.
  *  Lands `delay + seconds` after the stone breaks through at `zone`, flying in from `back` metres up-course and `up` metres above. */
@@ -236,14 +243,14 @@ export function water(c, name, a, b, { edge, y, ds = 6, color = PAL.water, extra
 /** Fruit along the lane: stations with a side offset and a lift. */
 export const fruitLine = (c, a, b, u = 0, { step = 3.4, lift = .9, y } = {}) => c.fruit(range(a, b, step).map(s => { const v = typeof u === 'function' ? u(s) : u; return c.p(s, v, typeof lift === 'function' ? lift(s) : lift, y ? y(s, v) : undefined); }));
 /** Crates in a row, wall or stack: [ds, du, level] on the crate grid. */
-export const crates = (c, s, u, list, { kind = 'wood', y } = {}) => { for (const [ds, du, k = 0, kd] of list) c.crate(s + ds * 1.18, u + du * 1.18, { kind: kd ?? kind, lift: k * 1.16, y: y ?? c.y(s, u) }); };
+export const crates = (c, s, u, list, { kind = 'wood', y } = {}) => { list.forEach(([ds, du, k = 0, kd], i) => c.crate(s + ds * 1.18, u + du * 1.18, { kind: kd ?? kind, lift: k * 1.16, y: y ?? c.y(s, u), nm: `Boxes at ${Math.round(s - c.start)} m: ${i + 1}` })); };
 
 /** The measured ride up a wall at chase speed on a 5 % fall: metres from the turn-in, metres out, height over the pipe floor. */
 export const CARVE = [[0, .05, 0], [2.7, .34, 0], [4.8, .88, 0], [6.8, 1.67, 0], [8.7, 2.69, 0], [10.4, 3.91, 0], [12.1, 5.17, 0], [13.9, 6.4, .24], [15.6, 7.49, .75], [17.5, 8.32, 1.48], [19.3, 8.84, 2.19], [21.3, 9.18, 2.86], [23.4, 9.34, 3.37], [25.5, 9.43, 3.76], [27.7, 9.45, 4.03]];
 export const HANG = [[32.2, 4.75], [35.2, 6.45], [38.2, 7.6], [41.2, 8.21], [44.2, 8.26], [47.2, 7.76], [50.2, 6.7], [53.2, 5.1]];
 /** The box line of a pipe: a stripe that bends up the wall under boxes which only a hang reaches, fruit along it, and what waits on the coping after it.
- * `pop` hangs them higher, where only a hang popped at the lip goes; yellow bars under the lip say when to let go of Jump. A second line from the same place takes `first: false`, or two pieces of fruit hang in one spot. */
-export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, pop = false, first = true, half = 5, rise = 4.5 } = {}) {
+ * `pop` hangs some higher, where only a hang popped at the lip goes; red bars under the lip say when to let go of Jump. `lead` puts a box where the line leaves the middle and one at the foot of the wall, `run` is how far before the turn the strip on the floor begins: boxes are followed by instinct, paint has to be believed. A second line from the same place takes `first: false`, or two pieces of fruit hang in one spot. */
+export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, pop = false, lead = false, run = 9, stay = 60, first = true, half = 5, rise = 4.5 } = {}) {
   const c = ctx.c, floor = s => c.y(s, 0), at = ([ds, u, h], k = 0) => { const [x, z] = c.plan.world(s0 + ds, side * u); return [x, floor(s0 + ds) + h + k, z]; };
   // Ribbon laid on floor and wall: each cross-section is square to the ride and lies in the surface.
   const b = new Body(name, { color }), pts = CARVE, normal = u => { const e = clamp((u - half) / rise, 0, .999), a = Math.asin(e); return u <= half ? [0, 1] : [-Math.sin(a), Math.cos(a)]; };
@@ -255,12 +262,13 @@ export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds
   // arrow head at the coping, right under the boxes
   { const y = 4.05, tip = 4.5; b.quad(at([26.6, 9.42, 3.3]), at([26.6, 9.42, 4.5]), at([30.6, 9.42, tip]), at([29.4, 9.42, y - .5]), color); }
   c.put(b.emit({ doubleSided: true, castShadow: false }));
-  if (pop) { const h = new Body(`${name}: pop here`, { color: PAL.safe }), wall = ds => pts.reduce((m, p) => Math.abs(p[0] - ds) < Math.abs(m[0] - ds) ? p : m); for (const ds of [24, 26, 28]) { const [, u, y] = wall(ds), n = normal(u), L = 1.15; h.quad(at([ds - .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), at([ds - .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), PAL.safe); } c.put(h.emit({ doubleSided: true, castShadow: false }));
-    c.fruit([[29.6, 8], [31.4, 9.8], [33.4, 11], ...boxes.some(k => k[0] > 46) ? [[53, 7.8], [54.6, 6]] : [[47.4, 12], [50, 10.6]]].map(([ds, y]) => at([ds, half + rise + .1, y]).map(n2))); }
-  c.decal(`${name}: turn here`, [[[s0 - 9, -1.5], [s0 - 1.6, -1.5], [s0 - 1.6, 1.5], [s0 - 9, 1.5]].map(([s, u]) => [s, u * .55])], color);
+  if (pop) { const h = new Body(`${name}: pop here`, { color: PAL.warn }), wall = ds => pts.reduce((m, p) => Math.abs(p[0] - ds) < Math.abs(m[0] - ds) ? p : m); for (const ds of [21, 23, 25]) { const [, u, y] = wall(ds), n = normal(u), L = 1.15; h.quad(at([ds - .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), at([ds - .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), PAL.warn); } c.put(h.emit({ doubleSided: true, castShadow: false }));
+    c.fruit([[29.6, 8], [31.4, 9.8], [33.4, 11], ...boxes.some(k => k[0] > 46) ? [[52.8, 6.2], [54.4, 4.6]] : [[47.4, 12], [50, 10.6]]].map(([ds, y]) => at([ds, half + rise + .1, y]).map(n2))); }
+  { const n = Math.max(1, Math.round((run - 1.6) / 5.2)), L = (run - 1.6 - (n - 1) * 1.3) / n; c.decal(`${name}: turn here`, Array.from({ length: n }, (_, i) => { const a = s0 - run + i * (L + 1.3); return [[a, -.83], [a + L, -.83], [a + L, .83], [a, .83]]; }), color); }
   c.fruit(pts.filter((_, i) => i > (first ? 1 : 3) && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
   boxes.forEach((k, i) => { const [ds, up] = Array.isArray(k) ? k : [k, lift], p = at([ds, half + rise + .05, up]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
-  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26, stay: 60 }];
+  if (lead) for (const [ds, u, h] of [[7.4, 2.1, 0], [12.2, 5, 0]]) c.put({ t: 'crate', p: at([ds, u, h + .02]).map(n2), kind: 'wood', nm: `${name}: leading box` });
+  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 24, stay }];
 }
 
 /** The red cord: strung across the way between two iron rings, and whipped aside by whoever runs through it. */

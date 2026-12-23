@@ -22,7 +22,19 @@ const toHex = c => '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16
 export const shade = (c, k) => toHex(hex(c).map(v => k >= 0 ? v + (1 - v) * k : v * (1 + k)));
 export const mix = (a, b, t) => { const p = hex(a), q = hex(b); return toHex(p.map((v, i) => lerp(v, q[i], t))); };
 // Vertex colours are read as linear light by the renderer; component colours are sRGB.
-const linear = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+const linear = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4), srgb = v => v <= .0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - .055;
+/** The same picture in shorter numbers: the brightest tone of a mesh becomes its `color`, and the corners carry only how much darker they are.
+ * A browser keeps about five million characters of edited levels, and an edited copy of this one has to fit. */
+export function slim(c) {
+  if (c.t !== 'mesh') return c; const o = { ...c };
+  if (o.normals) o.normals = o.normals.map(n2);
+  if (o.colors && o.color === '#ffffff') {
+    const top = [0, 1, 2].map(k => { let m = 0; for (let i = k; i < o.colors.length; i += 3) m = Math.max(m, o.colors[i]); return Math.min(255, Math.ceil(srgb(m) * 255)); }), light = top.map(v => linear(v / 255));
+    o.color = `#${top.map(v => v.toString(16).padStart(2, '0')).join('')}`;
+    o.colors = o.colors.map((v, i) => { const q = light[i % 3] ? Math.min(1, v / light[i % 3]) : 1; return q < .1 ? n3(q) : n2(q); });
+  }
+  return o;
+}
 
 /** The plan of the course: straights and eased bends, sampled every half metre. */
 export class Plan {
@@ -137,7 +149,7 @@ export class Body {
 
 /** Everything that hangs on one plan and one relief. */
 export class Course {
-  constructor(plan, relief) { this.plan = plan; this.relief = relief; this.out = []; this.group = undefined; }
+  constructor(plan, relief) { this.plan = plan; this.relief = relief; this.out = []; this.group = undefined; this.floors = []; this.sides = []; this.bounds = []; }
   put(...components) { for (const c of components.flat(3)) if (c) this.out.push(this.group && c.grp === undefined ? { ...c, grp: this.group } : c); return this; }
   y(s, u = 0, before = false) { return this.relief.at(s, u, before); }
   /** World point at (s, u), `lift` metres over the ground there, or at an absolute height. */
@@ -149,7 +161,7 @@ export class Course {
   ground(name, a, b, { edge, w = 16, color = '#c4bfb4', side, depth = 7, cols = 2, ds = 2, y, caps = true, front = true, chunk = 56, band = 4, sideColor, rims = [1, 1], extra = {} } = {}) {
     // `rims`: can its left and its right edge be ground? 0 for a side that ends at a wall: there the edge lies hidden in the corner, and a grind on it runs along inside the wall and out at its end.
     const edges = edge ?? (() => [-w / 2, w / 2]), part = this.relief.part((a + b) / 2); if (!y && (part.a > a + .01 || part.b < b - .01)) console.warn(`${name} (${a} to ${b}) runs over more than one terrace: only ${part.a} to ${part.b} has the right height`);
-    const h = y ?? ((s, u) => this.relief.of(part, s, u)), out = [];
+    const h = y ?? ((s, u) => this.relief.of(part, s, u)), out = []; if (extra.solid !== false) this.floors.push({ a, b, at: edges });
     for (let i = 0, cuts = range(a, b, chunk); i < cuts.length - 1; i++) {
       const S = range(cuts[i], cuts[i + 1], ds), nu = cols, base = this.plan.world((cuts[i] + cuts[i + 1]) / 2, 0), oy = Math.round(h((cuts[i] + cuts[i + 1]) / 2, 0)), o = [Math.round(base[0]), oy, Math.round(base[1])];
       const v = [], nm = [], idx = [], tints = [], P = (s, u, yy) => { const [x, z] = this.plan.world(s, u); return [x - o[0], (yy ?? h(s, u)) - o[1], z - o[2]]; };
@@ -161,6 +173,7 @@ export class Course {
       for (const s of S) for (let j = 0; j < nu; j++) { const u = uAt(s, j), e = .6, s0 = clamp(s - e, a + .001, b - .001), s1 = clamp(s + e, a + .001, b - .001);
         const along = sub(P(s1, u), P(s0, u)), across = sub(P(s, u + e), P(s, u - e)); let n = cross(across, along); if (n[1] < 0) n = n.map(k => -k); push(P(s, u), n, tint(s, u, Math.floor(s / band + .001) % 2 ? .035 : -.05)); }
       for (let r = 0; r < S.length - 1; r++) for (let j = 0; j < nu - 1; j++) { const k = r * nu + j; idx.push(k, k + 1, k + nu + 1, k, k + nu + 1, k + nu); }
+      const steep = Math.min(...S.flatMap((_, r) => range(0, nu - 1, 1).map(j => nm[(r * nu + j) * 3 + 1]))) < .91; // over 24°: a flight at it is quicker than the ordinary landing check, so its face is swept
       const top = idx.length / 3, one = !rims[0] !== !rims[1]; if (one) for (let r = 0; r < S.length - 1; r++) { const k = r * nu + (rims[0] ? nu - 2 : 0); idx.push(...(rims[0] ? [k, k + 1, k + nu + 1] : [k, k + nu + 1, k + nu])); } // (an edge that belongs to two triangles is none to the game)
       const face = (...q) => { const n = cross(sub(q[1], q[0]), sub(q[3], q[0])), k = v.length / 3, m = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4; for (const p of q) push(p, n, p[1] > m ? wallTop : wallFoot); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
       const low = s => (typeof depth === 'function' ? depth(s) : h(s, 0) - depth);
@@ -168,9 +181,36 @@ export class Course {
         face(P(s, R), P(s, R, low(s)), P(q, R1, low(q)), P(q, R1)); face(P(s, L, low(s)), P(s, L), P(q, L1), P(q, L1, low(q))); }
       const cap = (s, front) => { for (let j = 0; j < nu - 1; j++) { const u0 = uAt(s, j), u1 = uAt(s, j + 1), A = P(s, u0), B = P(s, u0, low(s)), C = P(s, u1, low(s)), D = P(s, u1); front ? face(D, C, B, A) : face(A, B, C, D); } };
       if (caps && front && i === 0) cap(S[0], false); if (caps && i === cuts.length - 2) cap(S[S.length - 1], true);
-      out.push({ t: 'mesh', p: o, vertices: v, indices: idx, normals: nm, colors: tints, tex: 'solid', color: '#ffffff', solidSides: true, smoothCollision: true, ...(one ? {} : rims[0] ? { grindTopTriangles: top } : { grindTopTriangles: top, edgeGrinding: false }), ...extra, nm: name });
+      out.push({ t: 'mesh', p: o, vertices: v, indices: idx, normals: nm, colors: tints, tex: 'solid', color: '#ffffff', solidSides: true, ...(steep && extra.solid !== false ? { sweptLanding: true } : {}), smoothCollision: true, ...(one ? {} : rims[0] ? { grindTopTriangles: top } : { grindTopTriangles: top, edgeGrinding: false }), ...extra, nm: name });
     }
     this.put(out); return out;
+  }
+
+  /** How far out his middle may come at a station: a third of a metre over the inner face of a wall he can see, so that he can still ride and grind along its top; otherwise just inside the edge of the floor. */
+  limit(s, e) {
+    let floor = 0, wall = Infinity, top = 0; for (const k of this.floors) if (s > k.a - .01 && s < k.b + .01) floor = Math.max(floor, k.at(s)[e > 0 ? 1 : 0] * e);
+    for (const k of this.sides) if (k.side === e && s > k.a - .01 && s < k.b + .01 && k.at(s) * e < wall) { wall = k.at(s) * e; top = k.seen ? .22 : -9; }
+    return wall < Infinity ? floor ? Math.max(Math.min(wall + .35, floor - .17), wall + top) : wall + .35 : floor ? floor - .17 : 0;
+  }
+  /** The course boundary: an unseen wall down both sides, for the rider who hops over a low wall or tumbles into a high one. He slides along it, it never throws him, and he can neither grab it nor ride it.
+   * It follows `limit`; `wide` lists stretches where it stands further out, `narrow` stretches where it stands further in: [from, to, side or 0 for both, metres].
+   * `open` leaves it out wherever the floor is missing on that side: there he can see that he may fall. `early` and `late` carry it on into the face of a gate, to the back of the recess above its door, so that nobody climbs round its end.
+   * Laid down by `finish`, once every wall of the neighbours is known. */
+  bound(a, b, o = {}) { this.bounds.push([this.group, a, b, o]); return this; }
+  finish() { for (const [group, ...k] of this.bounds.splice(0)) { this.group = group; this.barrier(...k); } this.group = undefined; }
+  barrier(a, b, { sides = [-1, 1], wide = [], narrow = [], ds = 2, below = 7, above = 20, thick = 2, open = false, early = 0, late = 0 } = {}) {
+    if (open) { for (const e of sides) { let from = null; for (const s of range(a, b, 1)) { const on = this.limit(s, e) > 0 && s < b; if (on && from === null) from = s; if (!on && from !== null) { if (s - from > 3) this.barrier(from, s < b ? s - 1 : b, { sides: [e], wide, narrow, ds, below, above, thick, early: from > a ? 0 : early, late: s < b ? 0 : late }); from = null; } } } return this; }
+    for (const e of sides) {
+      const S = range(a, b, ds), L = S.map(s => { let l = this.limit(s, e); for (const [p, q, side, u] of wide) if (side !== -e && s >= p && s <= q) l = Math.max(l, u); for (const [p, q, side, u] of narrow) if (side !== -e && l && s >= p && s <= q) l = Math.min(l, u); return l; });
+      for (let i = 0; i < L.length; i++) if (!L[i]) { let p = i - 1, q = i; while (q < L.length && !L[q]) q++; L[i] = p < 0 ? L[q] : q >= L.length ? L[p] : lerp(L[p], L[q], 1 / (q - p)); } // over a gap: from one side of it to the other
+      for (let i = L.length - 2; i >= 0; i--) L[i] = Math.min(L[i], L[i + 1] + .4 * (S[i + 1] - S[i])); // where the way narrows it leads him in over some metres
+      if (early) { S.unshift(a - early); L.unshift(L[0]); } if (late) { S.push(b + late); L.push(L[L.length - 1]); }
+      let P = S.map((s, i) => { const [x, z] = this.plan.world(s, e * (L[i] + thick / 2 + .32)); return [x, z, Math.min(this.y(s, 0), this.y(s, 0, true)) - below]; });
+      const thin = (i, j, keep) => { let far = .05, at = -1; const [ax, az, ay] = P[i], [bx, bz, by] = P[j], l = Math.hypot(bx - ax, bz - az) || 1; for (let k = i + 1; k < j; k++) { const [x, z, y] = P[k], t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l / l, d = Math.max(Math.abs((x - ax) * (bz - az) - (z - az) * (bx - ax)) / l, Math.abs(y - lerp(ay, by, t)) / 40); if (d > far) { far = d; at = k; } } if (at < 0) return; thin(i, at, keep); keep.push(at); thin(at, j, keep); };
+      const keep = [0]; thin(0, P.length - 1, keep); keep.push(P.length - 1); P = keep.map(k => P[k]); const o = P[0];
+      this.put({ t: 'wallpath', p: o.length ? [n2(o[0]), n2(o[2]), n2(o[1])] : o, pts: P.map(([x, z, y]) => [n2(x - o[0]), n2(z - o[1]), 0, n2(y - o[2])]), w: thick, rise: above + below, containment: true, invisible: true, nm: `Course boundary, ${e < 0 ? 'left' : 'right'}` });
+    }
+    return this;
   }
 
   /** A block standing on the course, squared to it. Its foot sinks `sink` metres so bumps never show under it. */
@@ -182,7 +222,7 @@ export class Course {
   /** A continuous upright wall along the course: smooth to slide on, real to touch. `u(s)` is its inner face. */
   wall(name, a, b, { u, side, thick = 1.6, h = 3.2, y, base, color = '#9a958a', ds = 4, chunk = 64, inner = false, extra = {} } = {}) {
     // Its height is measured from the road at its own foot: beside a banked road the wall climbs with the bank. The last cut still belongs to the terrace it runs along.
-    const at = typeof u === 'function' ? u : () => u, out = [], foot = s => typeof y === 'function' ? y(s) : this.y(s, at(s), s >= b - .01 && s > a), top = s => foot(s) + (typeof h === 'function' ? h(s) : h), low = s => base === undefined ? foot(s) - 3 : typeof base === 'function' ? base(s) : base;
+    const at = typeof u === 'function' ? u : () => u; if (extra.solid !== false) this.sides.push({ a, b, side, at, seen: !extra.invisible }); const out = [], foot = s => typeof y === 'function' ? y(s) : this.y(s, at(s), s >= b - .01 && s > a), top = s => foot(s) + (typeof h === 'function' ? h(s) : h), low = s => base === undefined ? foot(s) - 3 : typeof base === 'function' ? base(s) : base;
     for (let i = 0, cuts = range(a, b, chunk); i < cuts.length - 1; i++) {
       const S = range(cuts[i], cuts[i + 1], ds), o3 = this.p((cuts[i] + cuts[i + 1]) / 2, 0), o = o3.map(Math.round), v = [], idx = [];
       const P = (s, uu, yy) => { const [x, z] = this.plan.world(s, uu); return [x - o[0], yy - o[1], z - o[2]]; };
@@ -191,7 +231,7 @@ export class Course {
       for (let r = 0; r < S.length - 1; r++) { const k = r * 4; for (const [p, q] of [[0, 1], [1, 2], [2, 3]]) f(k + p, k + q, k + 4 + q, k + 4 + p);
         if (inner) idx.push(...(side > 0 ? [k + 1, k + 2, k + 6] : [k + 1, k + 6, k + 2])); } // The game takes as a grind edge what belongs to one triangle only. The outer edge is listed twice, so that he can only ride the inner one and comes off it inside.
       f(0, 3, 2, 1); const e = (S.length - 1) * 4; f(e, e + 1, e + 2, e + 3);
-      out.push({ t: 'mesh', p: o, vertices: v, indices: idx, tex: 'solid', color, flatShading: true, solidSides: true, edgeGrinding: false, ...extra, nm: name });
+      out.push({ t: 'mesh', p: o, vertices: v, indices: idx, tex: 'solid', color, flatShading: true, ...(extra.solid === false ? {} : { solidSides: true }), edgeGrinding: false, ...extra, nm: name });
     }
     this.put(out); return out;
   }
@@ -209,7 +249,7 @@ export class Course {
 
   rail(name, points, { color = '#f2c12e', ...extra } = {}) { const o = points[0]; return this.put({ t: 'rail', p: o.map(n2), pts: points.map(q => [n2(q[0] - o[0]), n2(q[2] - o[2]), 0, n2(q[1] - o[1])]), tex: 'solid', color, ...extra, nm: name }); }
   fruit(points, name = 'Fruit line') { return this.put(points.map(p => ({ t: 'wumpa', p: p.map(n2), nm: name }))); }
-  crate(s, u, { kind = 'wood', lift = 0, y, ...extra } = {}) { const q = this.p(s, u, lift, y); return this.put({ t: 'crate', p: q, kind, ...extra }); }
+  crate(s, u, { kind = 'wood', lift = 0, y, ...extra } = {}) { const q = this.p(s, u, lift, y); return this.put({ t: 'crate', p: q, kind, nm: `Box at ${Math.round(s - this.start)} m`, ...extra }); }
 }
 
 /** Flat ribbon through world points, laid level across its travel. */

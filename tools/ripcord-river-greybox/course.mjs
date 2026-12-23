@@ -1,5 +1,5 @@
 // The whole course: sections in order, then what belongs to all of them (the boulder's track, the lanes, the shots).
-import { Plan, Relief, Course, range, clamp, n2, rollBall, smooth, lerp } from './kit.mjs';
+import { Plan, Relief, Course, range, clamp, n2, rollBall, smooth, lerp, slim } from './kit.mjs';
 import { throat, SPAWN } from './sections/throat.mjs';
 import { stair } from './sections/stair.mjs';
 import { keystone } from './sections/keystone.mjs';
@@ -20,7 +20,7 @@ export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key =
   for (const sec of sections) { S[sec.key] = plan.length; sec.layout({ plan, relief, S }); }
   S.end = plan.length;
   if (tail) { plan.go(tail); relief.to(plan.length, -tail * .06); }
-  const c = new Course(plan, relief), ctx = { c, S, shots: [], shelters: [], releases: [null], paces: [21], paceKeys: [], courseCamera: [], bridges: [], trackEnd: plan.length, track: {}, line: [], acts: [], walks: [] };
+  const c = Object.assign(new Course(plan, relief), { start: SPAWN }), ctx = { c, S, shots: [], shelters: [], releases: [null], paces: [21], paceKeys: [], courseCamera: [], bridges: [], trackEnd: plan.length, track: {}, line: [], acts: [], walks: [] };
   // The safe line: fruit shows it, and the test rider follows it. Sparse in a chase, so that what flies to the counter never hides the rider.
   const between = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], smooth((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]))); return P[P.length - 1][1]; };
   ctx.guide = (P, { fruit = true, step = 9, lift = .9, from = P[0][0], to = P[P.length - 1][0], skip = () => false } = {}) => { ctx.line.push(...P); if (fruit) c.fruit(range(from, to, step).filter(s => !skip(s)).map(s => c.p(s, between(P, s), typeof lift === 'function' ? lift(s) : lift))); return x => between(P, x); };
@@ -28,7 +28,7 @@ export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key =
   // What a walker does in profile, in order: { x: metres into the section, kind, … }.
   ctx.walk = (...steps) => { for (const k of steps) ctx.walks.push({ ...k, s: ctx.origin + k.x }); };
   sections.forEach((sec, i) => { ctx.origin = S[sec.key]; c.group = i + 1; ctx.group = i + 1; sec.build(ctx); });
-  c.group = undefined;
+  c.finish();
   if (tail) c.ground('Test run-out', S.end, plan.length, { w: 18, color: '#cfcabd' });
   const end = ctx.brink ?? ctx.trackEnd, N = ctx.shelters.length + 1;
   // One rolling track per run, each at its own pace; inside a refuge nothing rolls.
@@ -44,14 +44,14 @@ export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key =
   const shots = ctx.shots.sort((a, b) => a.s - b.s).map(({ s, ...o }) => ({ at: at(s), ...o }));
   const releases = Array.from({ length: N }, (_, i) => ctx.releases[i] ? { ...ctx.releases[i], from: at(ctx.releases[i].from), at: at(ctx.releases[i].at) } : null);
   const boulderChase = { path, cameraPath, radius: RADIUS, speed: 22, look: { color: '#3d4149', band: '#efe3c6' }, paces: Array.from({ length: N }, (_, i) => ctx.paces[i] ?? 22), headStart: 27, shelters: ctx.shelters.map(r => ({ entry: at(r.entry), exit: at(r.exit) })), ...(ctx.brink ? { brink: at(ctx.brink) } : {}), releases, ...(ctx.paceKeys.length ? { paceKeys: ctx.paceKeys.sort((a, b) => a.s - b.s).map(({ s, pace }) => ({ at: at(s), pace })) } : {}), shots, ...(ctx.courseCamera.length ? { courseCamera: ctx.courseCamera.map(k => ({ from: at(k.from), to: at(k.to) })) } : {}) };
-  const lane = ctx.laneEnd ?? end; for (const s of range(0, lane, 6).reverse()) c.put({ t: 'camnode', p: at(s), radius: 0, nm: 'Travel line' });
+  const lane = ctx.laneEnd ?? end, scene = s => sections.reduce((n, sec, i) => s >= S[sec.key] ? i + 1 : n, 1); for (const s of range(0, lane, 6).reverse()) c.put({ t: 'camnode', p: at(s), radius: 0, grp: scene(s), nm: 'Travel line' });
   if (!c.out.some(k => k.t === 'gate')) c.put({ t: 'gate', p: at(plan.length - 8), yaw: c.yaw(plan.length - 8) });
   const lowest = Math.min(...range(0, plan.length, 5).map(s => c.y(s)));
-  const level = { v: 1, crateLayoutRevision: 1, name: 'Ripcord River (Grey Box)', spawn: c.p(SPAWN, 0, .15), startWarpPad: false, killY: Math.floor(lowest - 60), sky: 'day', keepPlayFog: true, cameraAirLift: 1, jungleStyle: 'greybox', jungleDepthFade: false,
+  const level = { v: 1, crateLayoutRevision: 1, name: 'Ripcord River (Grey Box)', spawn: c.p(SPAWN, 0, .15), startWarpPad: false, killY: Math.floor(lowest - 26), sky: 'day', keepPlayFog: true, cameraAirLift: 1, jungleStyle: 'greybox', jungleDepthFade: false,
     medalTimes: { gold: 150, silver: 175, bronze: 215 },
     groups: sections.map((s, i) => ({ id: i + 1, nm: `${i + 1}. ${s.name}`, editorOnly: true })),
     atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#9fc3dc', fallbackBottom: '#e9e4d6', fallbackFog: '#d9dfdf', fogEnabled: true, fogNear: 120, fogFar: 430, fogColor: '#cfdde2', ambientSky: '#e6eef6', ambientGround: '#a3947e', ambientIntensity: 1.25, sunColor: '#fff0d6', sunIntensity: 2.3, sunDirection: [.55, .7, -.45], fillColor: '#c5d6e8', fillIntensity: .45, drawDistance: 470, shadowStrength: .62 },
-    boulderChase, components: c.out };
+    boulderChase, components: c.out.map(slim) };
   ctx.line.sort((a, b) => a[0] - b[0]); ctx.acts.sort((a, b) => a.s - b.s); ctx.walks.sort((a, b) => a.s - b.s);
   return { level, c, ctx, S, plan, relief, trackY, lineAt: x => between(ctx.line, x) };
 }
