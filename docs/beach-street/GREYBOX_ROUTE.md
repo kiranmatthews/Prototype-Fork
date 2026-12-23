@@ -10,7 +10,7 @@ The course is 4.58 km along its path; the old street was 3.02 km. `K` and `L` st
 |---|---|---|
 | 0–300 | Headland | Through the gateway past the lighthouse. The ravine bridge drops away and he jumps the gap. |
 | 300–800 | Coast road | First weaves, a hop, the sea-wall rail, two presses. Beach on the right. |
-| 878–1319 | Market street | Walled in on both sides. The scaffold falls and becomes the ramp to the roofs. |
+| 878–1319 | Market street | Fronts on the left, open quay on the right. The scaffold falls and becomes the ramp to the roofs. |
 | 1397–2017 | Rooftops | Five roofs and four gaps. The avenue is crossed on the cable (left) or the fallen water tower (right). |
 | 2096–2796 | Harbour flight | Off the crane jib. He swings under the kite, touches down on a ship halfway, then flies again. |
 | 2874–3533 | Pier and coaster | Missing planks, then two humps of coaster track with bays dropping away beside him. |
@@ -20,6 +20,10 @@ The course is 4.58 km along its path; the old street was 3.02 km. `K` and `L` st
 In the air, left and right lean the swing, and holding Jump lifts him about 3.4 m. A side knock is kicked off; a head-on hit is fatal.
 
 Sand (`beachSand` ground) swallows the wheels: 0.85 s on it ends the run, and steering straight back saves it. Road edges beside a beach do not grind, so the rails are the only line there.
+
+## Composition
+
+Open water stays on his right and tall scenery encloses his left, all the way round. The route winds clockwise round the inner harbour for the street, roofs and flight, so the water is that harbour. After the ship it turns the other way round a port island, which keeps the wall on the left again. Put anything tall on the left. On the right keep to low boats, sand, far islands and passing set pieces.
 
 ## Colour key
 
@@ -37,9 +41,10 @@ Sand (`beachSand` ground) swallows the wheels: 0.85 s on it ends the run, and st
 
 Pieces to replace are named `SLOT <kind>`. Pieces with the same kind have the same size and can share one model:
 
-- `facade-<length>x<height>`: 24, 32 and 40 m fronts, 18 m deep. `facade-filler` closes what is left of a row.
+- `facade-<length>x<height>`: 24, 32 and 40 m fronts, 16 to 18 m deep. `facade-filler` closes what is left of a row.
 - `roof-<length> · <name>`: the riding surface is the top face. Keep it flat and keep its edges.
 - `barrier-long` (8.6 × 3.1 × 2.2 m), `hurdle-14` (14 × 0.9 × 1.6 m), `roof-unit`, `hanging container`, `mast`, `press`: obstacles. Their boxes are the collision, so a model should fill the box.
+- `port stack-<length>x<height>`, `city tower-<height>`: the tall wall on the left where there is no street front.
 - `city block-<height>`, `fair booth-<height>`, `moored ship`, `small boat`, `harbour crane`, `sea stack`: scenery, never touched.
 
 Colliders stay as they are when a model goes over them. Use `artProxy` to hide a box and keep its collision.
