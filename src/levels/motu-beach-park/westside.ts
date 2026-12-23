@@ -110,8 +110,11 @@ function beach(z: Zone): void {
   // (wet sand in the gully between the park's beach and this one, and a little under the corner of the wall: the sea showed through)
   const wet = surface(), dry = surface(), rows: readonly (readonly Point[])[] = [[[-112.4, -3.14, 31], [-113.6, -3.55, 30.8], [-117, -4.75, 30]], [[-112.4, -3.12, 34], [-113.8, -3.55, 33.5], [-117.6, -4.75, 32]], [[-112.4, -3.06, 38.4], [-114.6, -3.55, 36.4], [-119, -4.75, 33.6]], [[-115.4, -3.05, 38.4], [-117.1, -3.55, 37], [-121, -4.75, 34.6]], [[-119, -3.5, 38], [-119.3, -3.6, 37.6], [-123.5, -4.9, 35.4]]];
   for (let i = 0; i < 4; i++) for (const [k, s] of [dry, wet].entries()) flat(s, [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]]);
-  flat(dry, [[-104.4, -2.77, 52.6], [-109.6, -2.79, 54.4], [-109.6, -2.79, 56], [-104.4, -2.77, 54.4]]);
-  z.put('Beach joint', 'wet-sand', wet, SEEN); z.put('Beach joint', 'sand', dry, SEEN);
+  const corner = surface(); flat(corner, [[-104.4, -2.77, 52.6], [-109.6, -2.79, 54.4], [-109.6, -2.79, 56], [-104.4, -2.77, 54.4]]);
+  // (each in the group and under the name of the sand it belongs to: so the ink takes them for one shape and draws no line between)
+  for (const [group, name, paint, s] of [['West beach', 'West beach', 'wet-sand', wet], ['West beach', 'West beach', 'sand', dry], ['Coast', 'Town beach', 'sand', corner]] as const) {
+    const at = z.plan.groups.find(g => g.nm === group); if (at) z.plan.put(at.id, name, paint, s, SEEN);
+  }
   // (rocks where the beach runs out against the cape)
   z.repeat([[357, 6, 40, 1.1], [358.5, 11, 130, 1.5], [357, 16.5, 250, 1.25], [358.5, 22, 10, 1.7], [356, 27, 160, 1.2]].map(([s, d, turn, size]): Stand => [...sand(s, d, turn), size]), (q, p) => made(q, 'Shore rock', p, ['', 'rock', (s, on) => body(s, ([[-2.4, -2.5, -1.8], [2, -2.5, -2.1], [2.5, -2.5, 1.7], [-1.9, -2.5, 2.2], [-1.3, 1.1, -1], [1.1, 1.7, -.9], [1.2, .9, .8], [-1, .6, 1.1]] as const).map(c => on(c)), OPEN)]));
   // the bathing water: buoys of one colour in a line, and a raft before the hotel
