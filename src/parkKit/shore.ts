@@ -107,3 +107,14 @@ export function shelf(z: Zone, name: string, paint: string, line: Curve, width: 
 export function stripe(z: Zone, name: string, paint: string, line: Curve, width: number, over = .035): void {
   z.loft(name, paint, raise(line, over), [[width / 2, 0], [-width / 2, 0]], { closed: false, solid: false, shadow: false });
 }
+
+/** A closed line moved to where it has room: at least `room` metres off every foot of a wall, then smoothed. */
+export function roomy(line: Curve, feet: readonly Curve[], room: number): Curve {
+  let p = line.points.map(q => [q[0], q[1], q[2]] as [number, number, number]); const n = p.length;
+  for (let pass = 0; pass < 30; pass++) p = p.map((q, i) => {
+    const a = p[(i + n - 1) % n], b = p[(i + 1) % n], v: [number, number, number] = [(q[0] * 2 + a[0] + b[0]) / 4, q[1], (q[2] * 2 + a[2] + b[2]) / 4];
+    for (const f of feet) { const c = f.points[nearest(f, v[0], v[2])], d = Math.hypot(v[0] - c[0], v[2] - c[2]); if (d < room && d > .01) { v[0] += (v[0] - c[0]) / d * (room - d) * .6; v[2] += (v[2] - c[2]) / d * (room - d) * .6; } }
+    return v;
+  });
+  return { points: p, closed: line.closed };
+}

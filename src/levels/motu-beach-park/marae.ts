@@ -43,4 +43,5 @@ export function marae({ plan }: Site): void {
   P.ledge(z, 'River seat', DARK, C.lift(C.offset(C.part(westSide, 37, 60), 5.4, 'right'), .55), { width: 1.3, base: 0 });
   P.pad(z, 'Court pad', { top: 'trim', side: 'stone-pale' }, [3, -59.5], [13, 3.6], Y.bank + .4, Y.bank, { yaw: 14 });
   P.ledge(z, 'Court ledge', PALE, C.lift(C.straight([6, 0, -50.5], [18.5, 0, -47.6], 20), Y.bank + .6), { width: 1.4, base: Y.bank });
+  for (const [x, y, q, h] of [[21, 3.2, -33.6, 11], [-13, 3.2, -67.4, 11]] as const) z.palm([x, y, q], h);
 }

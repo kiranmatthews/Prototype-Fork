@@ -9,6 +9,7 @@
 // temple's island in a figure of eight, and leaves the park in the north as a wave.
 import * as C from '../../parkKit/curves';
 import type { Curve, Knot, Point } from '../../parkKit/curves';
+import type { ShoreMouth } from '../../parkKit/shore';
 import { section } from '../../parkKit/surfaces';
 
 export type XZ = readonly [number, number];
@@ -55,10 +56,10 @@ export const RIVER: Curve = (() => {
     [-27.4, -32.5, 1.2], [-28.4, -33.2, 1.2], [-39.3, -32.6, 1.2], [-49.5, -30.3, 1.2],
     // the west arm
     [-58, -31.6, 1], [-65, -37, .6], [-70, -46, .2], [-73.5, -57, 0], [-76, -69, 0],
-    // THE BREAK: from nothing, 5, 6, then 13.5 metres, and down into the arena
-    [-74.5, -80, .4], [-66, -90, 1.4], [-53, -96, 2.2], [-39, -97, 2.4], [-25, -93.4, 2.4], [-11, -92, 3.2], [2, -94.6, 5], [15, -99.6, 7.8], [26, -103.4, 9.8], [36, -104.2, 10.4], [46, -101.6, 8.6], [55, -95.8, 5.8], [62.4, -87.8, 4.2], [67.6, -78.5, 3.5], [70.8, -69, 3.2], [72.3, -59, 3.2], [72.5, -50, 3.2],
-    // the arena: a straight finals wall, then its round south end cut into the terrace
-    [72.5, -34, 3.2], [72.5, -18, 3.2], [72.5, -4, 3.2], [72.4, 8.5, 3.2], [70.4, 15.6, 3.2], [65.3, 20.8, 3.2], [58.2, 22.7, 3.2], [51.1, 20.8, 3.2], [46, 15.6, 3.2], [44.1, 8.5, 3.2], [43.6, 0, 3.2],
+    // THE BREAK: from nothing, 5, 6, then 13.8 metres; there it plunges, and breaks over a wall of five
+    [-74.5, -80, .4], [-66, -90, 1.4], [-53, -96, 2.2], [-39, -97, 2.4], [-25, -93.4, 2.4], [-11, -92, 3.2], [2, -94.4, 4.8], [15, -99, 7.2], [27, -103, 9.6], [37, -104.6, 10.6], [44.5, -103, 9.6], [50.5, -99.2, 5.6], [55.8, -94.2, 2.6], [61.4, -87.4, 2], [66, -79.6, 2], [69.4, -71.4, 2.2], [71.6, -62, 3], [72.4, -53, 3.2],
+    // the arena: a straight finals wall with THE CROWN in its middle, nine metres over the bed, then its round south end cut into the terrace
+    [72.5, -44, 3.2], [72.5, -37, 3.6], [72.5, -30.5, 5.4], [72.5, -24, 5.9], [72.5, -17.5, 5.4], [72.5, -11, 3.6], [72.5, -4, 3.2], [72.4, 8.5, 3.2], [70.4, 15.6, 3.2], [65.3, 20.8, 3.2], [58.2, 22.7, 3.2], [51.1, 20.8, 3.2], [46, 15.6, 3.2], [44.1, 8.5, 3.2], [43.6, 0, 3.2],
     // the south shore of the east arm, and the East Cape
     [40, -7.4, 3.2], [31, -9.8, 3.2], [20, -10.4, 3.2], [9, -12, 2.2], [3.2, -14.8, 1.3], [1, -13.8, 1.3], [1.2, -9.6, 1.7],
     // the lagoon's east bank
@@ -72,6 +73,12 @@ export const RIVER: Curve = (() => {
   ]);
   return { closed: false, points: [beside(0, -JOIN.half, 1.5), ...middle.points, beside(0, JOIN.half, 0)] };
 })();
+/** Where one rides into it over a bank instead of a coping: from the Tongue, from the terraces, and from the start of the finals. */
+export const MOUTHS = {
+  south: { at: [-8.6, 40], width: 15, ease: 6, steepest: 30, foot: 7, crown: 5, paint: 'ember' },
+  arena: { at: [58.4, 22.7], width: 9, ease: 6, steepest: 38, foot: 5, crown: 3.2 },
+  finals: { at: [72.4, -52.5], width: 11, ease: 5, steepest: 38, foot: 5, crown: 3.2 },
+} satisfies Record<string, ShoreMouth>;
 /** Its two ends, at the snake's mouth: where the west plaza and the Hearth begin. */
 export const RIVER_ENDS = { west: xz(RIVER.points[0]), south: xz(RIVER.points[RIVER.points.length - 1]) };
 /** A stretch of the river's lip, with the clock from one place to another. */
@@ -95,6 +102,9 @@ export const FACE = { at: [14, -35.5] as XZ, along: [-.696, -.718] as XZ, out: [
 /** A place on the façade: metres along it, metres out from it, and a height. */
 export const facade = (a: number, out: number, y: number): Point => [FACE.at[0] + FACE.along[0] * a + FACE.out[0] * out, y, FACE.at[1] + FACE.along[1] * a + FACE.out[1] * out];
 
+/** The judges' house stands on the temple's terrace and looks over the arena: the middle of its foot, and the way it faces. */
+export const JUDGES = { at: [31, -52] as XZ, faces: 103.3 };
+
 // ---- THE PROCESSION: the one straight line, from the fire over three terraces, a bridge and a court to the temple
 const WAY = 13.3 * Math.PI / 180;
 export const PROCESSION = 13.3;
@@ -105,7 +115,7 @@ export const BRIDGE = { from: 88.2, to: 112.4, half: 4 };
 
 // ---- THE TERRACES: the edges of the rim, of the first and of the second
 export const RIM = C.flow([at(pro(0, -10.4, Y.rim)), at(pro(0, 0, Y.rim)), at(pro(0, 9, Y.rim)), at(pro(0, 17, Y.rim)), [23.6, 83.8, Y.rim]], { most: 2 });
-export const FIRST = C.flow([at(pro(26, -9.5, Y.first)), at(pro(26, 0, Y.first)), at(pro(26, 9, Y.first)), at(pro(26, 17, Y.first)), [35, 61, Y.first], [42.5, 68.5, Y.first], [47.6, 77.6, Y.first]], { most: 2 });
+export const FIRST = C.flow([at(pro(26, -9.5, Y.first)), at(pro(26, 0, Y.first)), at(pro(26, 9, Y.first)), at(pro(26, 17, Y.first)), [34, 60.4, Y.first], [39.6, 67.6, Y.first], [44.2, 74, Y.first], [49.4, 77.4, Y.first], [54.4, 78, Y.first], [58.8, 78, Y.first], [65, 78, Y.first]], { most: 2 });
 /** (its east half looks out over the arena: a straight stretch square to the arena's length, for the big roll-in) */
 export const SECOND = C.flow([at(pro(52, -4.5, Y.second)), at(pro(52, 0, Y.second)), at(pro(52, 9, Y.second)), at(pro(52, 17, Y.second)), [41.5, 34.2, Y.second], [49, 38.4, Y.second], [55.5, 40.2, Y.second], [62, 40.8, Y.second], [66.6, 45.2, Y.second], [68.3, 53, Y.second], [68.3, 64, Y.second], [66.5, 75, Y.second]], { most: 2 });
 
@@ -115,6 +125,8 @@ export const TONGUE: Curve = (() => {
   const s = section(Y.rim, 16, 9, 42), plan = C.spline([[-13, 77], [-12.4, 66], [-10.9, 54], [-8.8, 42.6]], { step: .5 }), long = C.lengthOf(plan), k = long / s.run, n = 26;
   return { closed: false, points: Array.from({ length: n + 1 }, (_, i) => { const q = s.at(s.length * (1 - i / n)), p = C.pointAt(plan, (s.run - q.x) * k); return [p[0], q.y + .02, p[2]] as Point; }) };
 })();
+/** THE BERM, the third stream: from the rim's east end a banked left-hander, down one terrace, square on to the big roll-in. */
+export const BERM: Curve = (() => { const arc = (d: number, y: number): [number, number, number] => [47.1 + 11.5 * Math.cos(d * RAD), 82.6 + 11.5 * Math.sin(d * RAD), y]; return C.spline([[24.6, 87.4, 22.4], [30, 88.7, 21.9], [37.6, 91.9, 20.7], arc(96, 19.2), arc(74, 18.4), arc(50, 17.5), arc(26, 16.7), arc(4, 16.1), [58.6, 78, 16]], { step: 1.9 }); })();
 /** The bank from the rim down to the west landing, where the snake begins and the high road ends. */
 export const GATE = C.flow([[-19.8, 74.2, Y.rim], [-23.4, 78.8, Y.rim], [-27, 83.4, Y.rim]], { most: 1.6 });
 
@@ -122,10 +134,19 @@ export const GATE = C.flow([[-19.8, 74.2, Y.rim], [-23.4, 78.8, Y.rim], [-27, 83
 /** The high road: from the west plaza over the beach and round the mountain to the landing, on arches. */
 export const WEST_ROAD = C.spline([[-89, 18, 0], [-93, 32, 2.4], [-94.6, 47, 5.2], [-91.4, 63, 8.2], [-82, 76, 11.4], [-66, 84, 14.6], [-49.5, 85.6, 17.4], [-37.5, 83.5, 19.2]], { step: 3 });
 export const EAST_ROAD = [
-  C.spline([[24.2, 87.5, 22.4], [35, 91.5, 19.4], [47, 88.5, 16]], { step: 2.5 }),
-  C.spline([[47.5, 81.2, 16], [58, 84, 12.8], [66.2, 79.5, 9.6]], { step: 2.5 }),
-  C.spline([[67.4, 69.5, 9.6], [76, 66, 8], [83, 56, 5.4], [85, 42, 3.2]], { step: 2.5 }),
+  C.spline([[62.4, 83.4, 16], [69, 85.4, 14.5], [75, 81.6, 12.4], [75.4, 74.6, 10.4], [68.4, 71, 9.6]], { step: 2.5 }),
+  C.spline([[67.4, 65.5, 9.6], [76, 62, 8], [83, 53, 5.4], [85, 40, 3.2]], { step: 2.5 }),
 ] as const;
+
+// ---- THE FINALS: the stands along the arena, the gallery on arches behind them, and the platform the finals start from
+/** The stands' front line and how far along the arena they go; they look west, over the finals wall. */
+export const STANDS = { x: 82, from: -43, to: 5 } as const;
+/** The gallery's middle: from the second terrace over the street, along behind the stands with its feet on the beach, to the platform. */
+export const GALLERY = C.spline([[66.6, 52, 9.6], [74, 50.6, 9.6], [83, 46, 9.6], [90.6, 38, 9.6], [95.8, 27, 9.6], [98.2, 14, 9.6], [98.4, 0, 9.6], [98.4, -15, 9.6], [98.4, -30, 9.6], [98.2, -45, 9.6]], { step: 3 });
+/** Where the gallery's western parapet is open: a stair comes up to it from the finals deck, beside the stands. */
+export const GALLERY_DOOR = { from: 6.5, to: 12.5 } as const;
+/** The platform: its western edge is the lip of the first drop. */
+export const FINALS = { west: 88.5, east: 102.4, north: -60, south: -45, y: Y.second } as const;
 
 // ---- THE PIER: straight as a plank, out over the sea
 const OUT = -10 * Math.PI / 180;
@@ -133,7 +154,7 @@ const OUT = -10 * Math.PI / 180;
 export const pier = (s: number, right = 0, y: number = Y.bank): Point => [-86 + Math.sin(OUT) * s + Math.cos(OUT) * right, y, -60 - Math.cos(OUT) * s + Math.sin(OUT) * right];
 
 // ---- THE WAKA: a canoe that lies in the west basin, the river's third island
-export const WAKA = { at: [-55.5, -66] as XZ, way: 338, half: 13, beam: 1.6 };
+export const WAKA = { at: [-55.4, -54.6] as XZ, way: 332, half: 12.5, beam: 1.6 };
 export const HULL: Curve = (() => {
   const a = WAKA.way * Math.PI / 180, f: XZ = [Math.sin(a), -Math.cos(a)], q: XZ = [-f[1], f[0]], n = 44;
   return { closed: true, points: Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2, k = Math.cos(t), l = k * WAKA.half, b = WAKA.beam * Math.sign(Math.sin(t)) * (1 - k * k) ** .72; return [WAKA.at[0] + f[0] * l + q[0] * b, -.5 + 1.5 * Math.abs(k) ** 2.6, WAKA.at[1] + f[1] * l + q[1] * b] as Point; }) };
@@ -145,4 +166,4 @@ export const EAST_COAST = C.flow([[76.5, -63, 3.2], [86, -60, 3.2], [94.5, -52, 
 
 // ---- THE CURRENT: the two rings as they are ridden, drawn on the river's bed: round the turtle, and round the temple
 export const ORBIT = C.flow([[-29, 36], [-20, 35.5], [-11, 33], [-4.5, 26], [-1.4, 18], [-.6, 10], [-1.4, 3], [-4, -4], [-6, -11], [-10, -20], [-17, -25.5], [-26, -24.5], [-34, -23.6], [-42, -23.6], [-50, -20.6], [-56, -15], [-60, -8], [-63, 0], [-65.6, 8], [-66, 16], [-62.6, 24.4], [-55, 31], [-45, 35], [-36, 35.8]], { closed: true, y: BED, most: 3 });
-export const TEMPLE = C.flow([[-8, -22], [-14, -29], [-20.5, -38], [-29, -47], [-38, -56], [-44.5, -66], [-46, -76], [-39, -86], [-27, -86.5], [-14, -84], [-2, -84.5], [10, -88], [22, -92.5], [34, -94], [44, -92], [53, -86], [60, -78], [65, -67], [67.4, -55], [67, -43], [62.5, -32], [54, -24.5], [45, -21], [36, -20.4], [26, -21], [14, -22.5], [3, -22.6]], { closed: true, y: BED, most: 3 });
+export const TEMPLE = C.flow([[-8, -22], [-14, -29], [-20.5, -38], [-29, -47], [-38, -56], [-44.5, -66], [-46, -76], [-39, -86], [-27, -86.5], [-14, -84], [-2, -84.5], [10, -88], [22, -92], [33, -94.6], [43, -94.6], [50.2, -91], [56, -84.8], [60.8, -77], [63.7, -69], [66, -58], [66.6, -48], [64, -36], [57, -27], [47, -21.6], [36, -20.4], [26, -21], [14, -22.5], [3, -22.6]], { closed: true, y: BED, most: 3 });
