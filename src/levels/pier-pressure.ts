@@ -259,11 +259,19 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   deck(x - .05, x + RUN + .05, top, 'Rail: the approach');
   checkpoint(x + 3.2, top, 'before the rail');
   const a = pipe('Rail: the pipe before', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
-  rail([r(a.east - .25), r(top + 3.1), LINE], [[0, 0, 0], [3, 0, -2.4], [11.8, 0, -4]], low, 'Rail: over the low deck', .3);
-  // (open on the near side: the rail's speed rolls straight along the deck and up the one wall)
-  const b = pipe('Rail: the wall after', a.east + 19, low, 2.5, [0, 3.5], [0, 4], MINT);
-  deck(a.east, b.west + .05, low, 'Rail: the low deck', PALE);
-  phrase('grind', 'Pipe, rail, pipe', x + 3.2, top, { lip: a.west, out: a.east, in: b.west, out2: b.east });
+  const down = pipe('Rail: down to the low deck', a.east, top, .5, [2.7, 0], [0, 0], MINT);
+  const end = r(a.east - .25 + 11.8);
+  rail([r(a.east - .25), r(top + 3.1), LINE], [[0, -.62, 0], [.8, -.74, -.64], [3, -.75, -2.4], [11.8, -.75, -4]], low, 'Rail: over the low deck', .3);
+  const BEATS = 19 * BEAT, one = r(end + 1.5 * BEATS - 6 * BOX), two = r(end + 3 * BEATS - 6 * BOX);
+  row(one, r(low - BOX), ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Rail: the rail goes on');
+  row(two, r(low - BOX), ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Rail: and on');
+  const b = pipe('Rail: the wall after', r(two + 6 * BOX), low, 2, [0, 3.5], [0, 4], MINT);
+  deck(down.end - .05, one, low, 'Rail: the low deck', PALE);
+  deck(r(one + 6 * BOX), two, low, 'Rail: the low deck, further', PALE);
+  deck(one, r(one + 6 * BOX), r(low - BOX), 'Rail: the trench', PALE, .8);
+  deck(two, r(two + 6 * BOX), r(low - BOX), 'Rail: the trench, further', PALE, .8);
+  foe('carrier', a.east + 7.5, low, 'Rail: a cargo bot under the rail', { ...legs(6, 1.8), wake: 11.1, phase: 1.5 });
+  phrase('grind', 'Pipe, rail, pipe', x + 3.2, top, { lip: a.west, out: a.east, end, one, two, in: b.west, out2: b.east });
   A2.x = b.end; A2.top = b.eastY;
 }
 // 7 · THE LONG CHAIN. Net, ladder, net: four links between two pipes, each higher than the last.
@@ -279,6 +287,10 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   net(m[0], m[1], top + 1.4, 'Long chain: the second net');
   const b = pipe('Long chain: the pipe after', l + 12.4, top + 1.5, 2, [4.5, 5], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Long chain: open water');
+  const over = switchFor('Chain: a line over the second net');
+  crate(l - 1.4, top + 8.7, 'bang', 'Chain: the ! at his shoulder', { grp: over });
+  row(l + 2.85, top + 8.8, ['wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
+  foe('floater', l + 10.15, top + 4.8, 'Chain: a watcher over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
   phrase('chain', 'The long chain', x + 2, top, { lip: a.west, out: a.east, ladder: r(l), net2: r((m[0] + m[1]) / 2), in: b.west, out2: b.east });
   A2.x = b.end; A2.top = b.eastY;
 }
@@ -294,10 +306,12 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
   const a = pipe('Bend: the last pipe of the front', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
   const x0 = r(a.east - .25), y0 = r(a.eastY + 3.1), turn = 3 + BEND.run + BEND.radius, slope = .04;
   BEND.x = r(x0 + turn); BEND.y = r(y0 - 4.4 - 1.4); BEND.z = -(BEND.radius + BEND.end);
-  const arcAt = quarter(3 + BEND.run, 0, -2.4 - slope * BEND.run, 1, 0, 0, -1, BEND.radius, slope), last = arcAt[arcAt.length - 1];
-  rail([x0, y0, 0], [[0, 0, 0], [3, 0, -2.4], [3 + BEND.run, 0, -2.4 - slope * BEND.run], ...arcAt, [turn, BEND.z, last[2] - slope * BEND.end]], BEND.y, 'Bend: the rail into the screen', .2);
+  const back = -.75, down = pipe('Bend: down to the boardwalk', a.east, top, .5, [2.7, 0], [0, 0], MINT);
+  const arcAt = quarter(3 + BEND.run, back, -2.4 - slope * BEND.run, 1, 0, 0, -1, BEND.radius, slope), last = arcAt[arcAt.length - 1];
+  rail([x0, y0, 0], [[0, -.62, 0], [.8, -.74, -.64], [3, back, -2.4], [3 + BEND.run, back, -2.4 - slope * BEND.run], ...arcAt, [turn, BEND.z, last[2] - slope * (BEND.end + back)]], BEND.y, 'Bend: the rail into the screen', .2);
+  row(r(down.end + 1.5), BEND.y, ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Bend: a line of boxes under the rail');
   // The slow way round: a boardwalk under the rail, for whoever comes over the lip without it.
-  add({ t: 'platform', p: [r((a.east + BEND.x + 1.5) / 2), r(BEND.y - .4), 0], s: [r(BEND.x + 1.5 - a.east), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, to the corner' });
+  add({ t: 'platform', p: [r((down.end - .05 + BEND.x + 1.5) / 2), r(BEND.y - .4), 0], s: [r(BEND.x + 1.5 - down.end + .05), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, to the corner' });
   add({ t: 'platform', p: [BEND.x, r(BEND.y - .4), r((BEND.z - 1 - 1.45) / 2)], s: [3, .8, r(-BEND.z - 1 - 1.45 + 2.05)], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, round the corner' });
   phrase('bend', 'The bend', x + 3.2, top, { lip: a.west, out: a.east, turn: BEND.x, end: BEND.z });
 }
