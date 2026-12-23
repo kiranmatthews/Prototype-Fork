@@ -33,6 +33,8 @@ export interface ToonLook {
   wood?: 'planks' | 'plywood';
   /** One flat colour (with `glow`: light of its own, linear, above 1 to bloom). */
   flat?: string; glow?: string; power?: number;
+  /** Cut rock: every face of it takes the light by itself. */
+  facets?: true;
   /** Polished metal; `plain` 0 to 1 takes its bands of sky and ground away. */
   metal?: string; plain?: number;
   bricks?: true;
@@ -40,10 +42,12 @@ export interface ToonLook {
   steel?: string; screws?: boolean;
 }
 export type SurfaceId = readonly [number, number, number];
-interface Paint { code: number; tint: THREE.Color; glow: THREE.Color | null }
+interface Paint { code: number; tint: THREE.Color; glow: THREE.Color | null; facets: boolean }
 
 /** What the shader's concrete comes to on average: a look's colour is given over it. */
 const MEAN = [.701, .546, .402] as const, SLOT = 32, TILE = 8;
+/** ... and what its deck of boards does. */
+const PLANK = [.273, .127, .0525] as const;
 const linear = (c: string): THREE.Color => new THREE.Color(c);
 
 /** The nth surface id: every byte triple once, never the three that mean something else to the ink (the clear colour,
@@ -55,9 +59,9 @@ export function surfaceId(n: number): SurfaceId {
 }
 
 function slotRow(look: ToonLook): Float32Array {
-  const row = new Float32Array(SLOT), base = look.colour ? linear(look.colour).toArray() : [1, 1, 1], slab = look.slab ?? [3.2, 3.2];
-  // 0: the colour over concrete's own; laid over the map (0) or by the uv (2)
-  row.set([base[0] / MEAN[0], base[1] / MEAN[1], base[2] / MEAN[2], look.uv ? 2 : 0], 0);
+  const row = new Float32Array(SLOT), base = look.colour ? linear(look.colour).toArray() : [1, 1, 1], slab = look.slab ?? [3.2, 3.2], own = look.wood === 'planks' && look.colour ? PLANK : MEAN;
+  // 0: the colour over the material's own; laid over the map (0) or by the uv (2)
+  row.set([base[0] / own[0], base[1] / own[1], base[2] / own[2], look.uv ? 2 : 0], 0);
   // 1: slab; picture (6 boards, 8 plywood); joints 1 + grain 2 + stains 4
   row.set([slab[0], slab[1], look.wood === 'planks' ? 6 : look.wood === 'plywood' ? 8 : 0, (look.slab ? 1 : 0) + (look.grain === false ? 0 : 2) + (look.stains === false ? 0 : 4)], 4);
   // 2: a picture's place in the atlas (none); 3: a picture's size, the dots' spacing and shade
@@ -116,7 +120,7 @@ export class ToonPaints {
         const c = linear(look.steel ?? '#ffffff'); code = 3000 + tiles.length;
         tiles.push(Float32Array.from([c.r, c.g, c.b, look.bricks ? 2 : 3, look.uv ? 1 : 0, look.screws === false ? 0 : 1, 0, 0]));
       } else { code = slots.length; slots.push(slotRow(look)); }
-      this.paints.set(name, { code, tint, glow: look.glow ? linear(look.glow).multiplyScalar(look.power ?? 1) : null });
+      this.paints.set(name, { code, tint, glow: look.glow ? linear(look.glow).multiplyScalar(look.power ?? 1) : null, facets: look.facets === true });
     }
     const sheets = toonSheets(), one = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); one.needsUpdate = true;
     const slotTable = table(slots, SLOT), tileTable = table(tiles, TILE);
@@ -138,7 +142,7 @@ export class ToonPaints {
   /** What a corner in this paint carries. A name the look has not is shown in a colour nobody would choose. */
   paint(name: string): Paint {
     let paint = this.paints.get(name);
-    if (!paint) this.paints.set(name, paint = { code: 1000, tint: linear(this.has(name) ? name : '#ff00ff'), glow: null });
+    if (!paint) this.paints.set(name, paint = { code: 1000, tint: linear(this.has(name) ? name : '#ff00ff'), glow: null, facets: false });
     return paint;
   }
 
@@ -171,6 +175,13 @@ export function picture(geometry: THREE.BufferGeometry, material: THREE.Material
 /** A piece of a painted surface, in the level's metres: `at` its place, its uv metres along and up it. */
 export interface ToonPart { at?: readonly number[]; vertices: ArrayLike<number>; normals?: ArrayLike<number>; uvs?: ArrayLike<number>; indices: ArrayLike<number> }
 
+/** A part with a corner of its own for each corner of each face. */
+function faceted(part: ToonPart): ToonPart {
+  const { vertices: v, uvs, indices } = part, corners: number[] = [], flat: number[] = [];
+  for (let i = 0; i < indices.length; i++) { const k = indices[i]; corners.push(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]); flat.push(uvs?.[k * 2] ?? 0, uvs?.[k * 2 + 1] ?? 0); }
+  return { ...part, vertices: corners, uvs: flat, indices: Array.from({ length: corners.length / 3 }, (_, i) => i), normals: undefined };
+}
+
 /** Painted pieces drawn as one mesh: each keeps its paint and its line. */
 export class ToonBatch {
   private readonly position: number[] = []; private readonly normal: number[] = []; private readonly uv: number[] = [];
@@ -179,7 +190,7 @@ export class ToonBatch {
   get triangles(): number { return this.index.length / 3; }
 
   add(part: ToonPart, look: string, id: SurfaceId): void {
-    const { at = [0, 0, 0], vertices: v, uvs, indices } = part, first = this.position.length / 3, count = v.length / 3, { code, tint, glow } = this.paints.paint(look);
+    const { code, tint, glow, facets } = this.paints.paint(look), { at = [0, 0, 0], vertices: v, uvs, indices } = facets ? faceted(part) : part, first = this.position.length / 3, count = v.length / 3;
     let normals = part.normals;
     if (!normals || normals.length !== v.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(v), 3)); g.setIndex(Array.from(indices)); g.computeVertexNormals();
@@ -189,7 +200,8 @@ export class ToonBatch {
       this.position.push(v[i * 3] + at[0], v[i * 3 + 1] + at[1], v[i * 3 + 2] + at[2]);
       this.normal.push(normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]);
       this.uv.push((uvs?.[i * 2] ?? 0) / PARK_SCALE, (uvs?.[i * 2 + 1] ?? 0) / PARK_SCALE);
-      this.tint.push(tint.r, tint.g, tint.b);
+      const tone = facets ? 1 + (Math.imul(first / 3 + (i / 3 | 0), 0x9E3779B1) >>> 24) / 255 * .26 - .13 : 1; // (no two faces of a rock are quite alike)
+      this.tint.push(tint.r * tone, tint.g * tone, tint.b * tone);
       // (its first three are light of its own; in a concrete look, the size of a sheet of plywood: 0 = the usual)
       this.code.push(glow?.r ?? 0, glow?.g ?? 0, glow?.b ?? 0, code);
       this.ink.push(id[0], id[1], id[2], 255);

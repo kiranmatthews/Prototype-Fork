@@ -10,6 +10,8 @@ const RAD = Math.PI / 180;
 /** The way a compass bearing points on the plan: 0 north (-Z), 90 east (+X), 180 south, 270 west. */
 export const bearing = (degrees: number): [number, number] => [Math.sin(degrees * RAD), -Math.cos(degrees * RAD)];
 const other = (side: Side): Side => side === 'left' ? 'right' : side === 'right' ? 'left' : side === 'in' ? 'out' : 'in';
+/** What stands on a floor that runs on under it starts this much over it: two paints in one plane flicker. (A board does not feel it.) */
+const TOE = .015, toed = (to: Along): Along => (t, p, i) => along(to, t, p, i) + TOE;
 const PAINT = (paint: string | WallPaint): string => typeof paint === 'string' ? paint : paint.paint;
 
 /** Where a wall lies back into a bank one can roll down or out by: the lip has no coping there. */
@@ -115,7 +117,7 @@ export interface RampOptions extends Omit<WallOptions, 'name' | 'bands'> {
 }
 /** A ramp that stands on its floor: a quarter, a bank or a roll-in under an open lip, with its deck, its back and its ends. */
 export function ramp(z: Zone, name: string, paint: string | WallPaint, lip: Curve, o: RampOptions): { foot: Curve; back: Curve } {
-  const { deck = 0, deckPaint = 'deck', side = 'trim', base = o.to, coping = {}, inset = 0, open = [], ...rest } = o, made = z.walls(name, paint, lip, rest);
+  const { deck = 0, deckPaint = 'deck', side = 'trim', base = o.to, coping = {}, inset = 0, open = [], ...rest } = o, made = z.walls(name, paint, lip, { ...rest, to: toed(o.to) });
   const back = deck > 0 ? offset(lip, deck, other(o.down)) : lip, n = lip.points.length;
   if (deck > 0) {
     z.put(`${name} deck`, deckPaint, ground({ closed: true, points: [...lip.points, ...[...back.points].reverse()] }, [], { spacing: 4 }));
@@ -141,7 +143,7 @@ export interface SpineOptions extends Omit<WallOptions, 'down' | 'name' | 'bands
 /** A spine: two walls back to back along a line, a coping to each, with a narrow top between them. Returns their feet. */
 export function spine(z: Zone, name: string, paint: string | WallPaint, line: Curve, o: SpineOptions): { left: Curve; right: Curve } {
   const { right: other = {}, top = .6, topPaint = 'trim', side = 'trim', coping = {}, ...rest } = o, n = line.points.length, half = top / 2;
-  const lips = (['left', 'right'] as const).map(s => offset(line, half, s)), made = [z.walls(name, paint, lips[0], { ...rest, down: 'left' }), z.walls(name, paint, lips[1], { ...rest, ...other, down: 'right' })];
+  const lips = (['left', 'right'] as const).map(s => offset(line, half, s)), made = [z.walls(name, paint, lips[0], { ...rest, to: toed(rest.to), down: 'left' }), z.walls(name, paint, lips[1], { ...rest, ...other, to: toed(other.to ?? rest.to), down: 'right' })];
   if (line.closed) z.ground(`${name} top`, topPaint, areaOf(lips[0]) > areaOf(lips[1]) ? lips[0] : lips[1], [areaOf(lips[0]) > areaOf(lips[1]) ? lips[1] : lips[0]], { spacing: 3 });
   else {
     z.ground(`${name} top`, topPaint, { closed: true, points: [...lips[0].points, ...[...lips[1].points].reverse()] }, [], { spacing: 3 });
@@ -159,7 +161,7 @@ export function spine(z: Zone, name: string, paint: string | WallPaint, line: Cu
 /** A funbox, a pyramid or a volcano's foot: a level top with a bank all round it. Returns where it meets the floor.
  * (With `rails` its top edge is ground on: its crown must then stay 1.2 or more, or the line trips a board that rolls up to it.) */
 export function mound(z: Zone, name: string, paint: { top: string; bank: string }, top: Curve, o: { to: Along; steepest?: Along; foot?: Along; crown?: Along; hole?: Curve; fill?: FillOptions; rails?: boolean }): Curve {
-  const foot = z.wall(name, paint.bank, top, { down: 'out', to: o.to, foot: o.foot ?? 2.4, crown: o.crown ?? 1.2, steepest: o.steepest ?? 30 });
+  const foot = z.wall(name, paint.bank, top, { down: 'out', to: toed(o.to), foot: o.foot ?? 2.4, crown: o.crown ?? 1.2, steepest: o.steepest ?? 30 });
   z.ground(name, paint.top, top, o.hole ? [o.hole] : [], { spacing: 3, ...o.fill });
   if (o.rails) z.rail(top, { bare: true });
   return foot;
@@ -183,9 +185,10 @@ export function stairs(z: Zone, name: string, o: StairOptions): Stairs {
   const [wx, wz] = bearing(way), y = top - rise * steps, base = o.base ?? y, long = run * (steps - 1);
   // (its section is carried across it, from its right to its left, so that the way it goes down lies on the right of the line)
   const line = straight([at[0] - wz * width / 2, top, at[1] + wx * width / 2], [at[0] + wz * width / 2, top, at[1] - wx * width / 2], 1e3);
-  const ribs: Rib[] = [[0, 0]], paints: string[] = [];
-  for (let k = 0; k < steps; k++) { ribs.push([k * run, -(k + 1) * rise]); paints.push(paint.riser); if (k < steps - 1) { ribs.push([(k + 1) * run, -(k + 1) * rise]); paints.push(paint.tread); } }
-  if (base < y - 1e-4) { ribs.push([long, base - top]); paints.push(paint.side); }
+  // (its first riser stands a hair in front of the wall it leans on)
+  const ribs: Rib[] = [[0, 0], [TOE, 0]], paints: string[] = [paint.tread], out = (k: number): number => k * run + TOE;
+  for (let k = 0; k < steps; k++) { ribs.push([out(k), -(k + 1) * rise]); paints.push(paint.riser); if (k < steps - 1) { ribs.push([out(k + 1), -(k + 1) * rise]); paints.push(paint.tread); } }
+  if (base < y - 1e-4) { ribs.push([out(steps - 1), base - top]); paints.push(paint.side); }
   ribs.push([0, base - top]); paints.push(paint.side, paint.side);
   z.loft(name, paints, line, ribs, { crease: 10, capPaint: paint.side });
   return { y, run: long, foot: [at[0] + wx * long, at[1] + wz * long],
@@ -221,7 +224,7 @@ export function kicker(z: Zone, name: string, paint: { ride: string; side: strin
   const line = straight([foot[0] - wz * width / 2, floor, foot[1] + wx * width / 2], [foot[0] + wz * width / 2, floor, foot[1] - wx * width / 2], 1e3), ribs: Rib[] = [], n = flat ? 1 : 8;
   // (an arc that leaves its floor flat and is steepest at its lip)
   const radius = (length * length + height * height) / (2 * height);
-  for (let k = 0; k <= n; k++) { const x = length * k / n; ribs.push([x, flat ? height * k / n : radius - Math.sqrt(Math.max(0, radius * radius - x * x))]); }
+  for (let k = 0; k <= n; k++) { const x = length * k / n; ribs.push([x, Math.max(TOE, flat ? height * k / n : radius - Math.sqrt(Math.max(0, radius * radius - x * x)))]); }
   const paints = Array.from({ length: n }, () => paint.ride);
   if (back > 0) { ribs.push([length + back, 0]); paints.push(paint.ride); } else { ribs.push([length, 0]); paints.push(paint.side); }
   z.loft(name, [...paints, paint.side], line, ribs, { crease: 20, capPaint: paint.side });

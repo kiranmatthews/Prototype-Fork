@@ -1,6 +1,7 @@
 import type { ToonLook } from './toonPaint';
 import type { ClumpShape, PalmShape, SkyColours, ToonPicture } from './toonScenery';
 import type { ToonPattern } from './toonPatterns';
+import { MOTU_BEACH_PICTURES } from './motuBeachPictures';
 
 // MOTU BEACH'S OWN PAINTS, CLOTH, PICTURES, SKY AND SEA, for its park in the toon look (toonPark.ts).
 //
@@ -31,13 +32,13 @@ const paints: Record<string, ToonLook> = {
   plaza: { colour: '#e6d3b1', slab: [3.2, 3.2] }, terrace: { colour: '#dcc09a', slab: [2.4, 2.4] }, promenade: { colour: '#efdcbd', slab: [1.6, 3.2] },
   basalt: { colour: '#7b7486', slab: [1.6, 1.6], dark: .34, tint: .06 }, 'basalt-dark': { colour: '#544e5f', slab: [1.6, 1.6], dark: .3, tint: .06 },
   sand: { colour: '#e9cc95', stains: false }, 'wet-sand': { colour: '#cfa973', stains: false }, grass: { colour: '#86b35a', stains: false, dotShade: .9, dots: .16 },
-  deck: { wood: 'planks' }, 'deck-pale': { wood: 'planks', colour: '#ffd9a8' }, ply: { wood: 'plywood', uv: true },
+  deck: { wood: 'planks', colour: '#cda57e' }, 'deck-pale': { wood: 'planks', colour: '#e4d3b8' }, 'deck-grey': { wood: 'planks', colour: '#b8afa6' }, ply: { wood: 'plywood', uv: true },
   // ---- what a bowl, a bank or a wave is painted in
   lagoon: { colour: '#dac0a8', pattern: { kind: 'swell', a: '#2fb0ab', b: '#8ed9cd', c: CREAM, cell: 1.5 }, uv: true }, 'lagoon-floor': { colour: '#8fd6c8', uv: true }, 'lagoon-deep': { colour: '#2f9fa6' },
   reef: { colour: '#dac0a8', pattern: { kind: 'lozenge', a: '#e8795b', b: '#f3b295', c: CREAM, cell: .9 }, uv: true }, 'reef-floor': { colour: '#f0b295' },
   honu: { colour: '#dac0a8', pattern: { kind: 'shell', a: '#5aa565', b: '#2f6650', c: '#b6d884', cell: 1.7 } }, 'honu-skin': { colour: '#a3c76b' },
   lava: { colour: '#dac0a8', pattern: { kind: 'mosaic', a: LAVA, b: EMBER, c: '#f5bd4c', cell: .8 }, uv: true }, ember: { colour: '#e98a45' }, 'lava-stone': { colour: '#5d5667', dotShade: .88, dots: .14 },
-  wave: { colour: '#dac0a8', pattern: { kind: 'surf', a: '#2382b4', b: '#48b7d3', c: CREAM, cell: 1.6 }, uv: true }, 'wave-deep': { colour: '#246f98' },
+  wave: { colour: '#dac0a8', pattern: { kind: 'surf', a: '#2382b4', b: '#48b7d3', c: CREAM, cell: 1.6 }, uv: true }, 'wave-deep': { colour: '#246f98' }, foam: { colour: '#dac0a8', pattern: { kind: 'shell', a: '#f4f4ee', b: '#dbe9ea', c: '#f0f4f1', cell: 1.6 }, uv: true }, 'wave-back': { colour: '#dac0a8', pattern: { kind: 'surf', a: '#2f86b3', b: '#3d97bf', c: '#a9dbe0', cell: 3.2 }, uv: true },
   sun: { colour: '#dac0a8', pattern: { kind: 'rays', a: YELLOW, b: '#f3d79a', c: CORAL, cell: 1.6 }, uv: true }, 'sun-floor': { colour: '#f0c566' },
   flower: { colour: '#dac0a8', pattern: { kind: 'flowers', a: CORAL, b: '#f6dcc0', c: YELLOW, cell: 1.3 }, uv: true }, mat: { colour: '#dac0a8', pattern: { kind: 'weave', a: '#dcaa60', b: '#c58f4b', c: '#7a5136', cell: .8 }, uv: true },
   teeth: { colour: '#dac0a8', pattern: { kind: 'teeth', a: NAVY, b: CREAM, cell: 1 }, uv: true }, arrows: { colour: '#dac0a8', pattern: { kind: 'arrows', a: YELLOW, b: NAVY, cell: 1.2 }, uv: true },
@@ -55,7 +56,7 @@ const paints: Record<string, ToonLook> = {
   // ---- metal, light and leaf
   coping: { metal: '#b9bdbb' }, steel: { steel: '#8fb0ad', uv: true }, rail: { flat: YELLOW }, 'rail-coral': { flat: CORAL }, 'rail-teal': { flat: TEAL }, 'rail-navy': { flat: NAVY }, 'rail-white': { flat: '#f7eedd' },
   'lava-glow': { flat: '#ff7a26', glow: '#ff5a16', power: 1.6 }, lamp: { flat: '#ffe6ac', glow: '#ffd27a', power: 1.3 }, flame: { flat: '#ffb03a', glow: '#ff8a1e', power: 2.2 },
-  leaf: { colour: '#5a9d4b', stains: false, dotShade: .84, dots: .2 }, 'leaf-dark': { colour: '#3f7f48', stains: false, dotShade: .84, dots: .2 }, rock: { colour: '#8b8494', dotShade: .9, dots: .2 }, 'rock-dark': { colour: '#5b5566', dotShade: .88, dots: .2 },
+  leaf: { colour: '#5a9d4b', stains: false, dotShade: .84, dots: .2 }, 'leaf-dark': { colour: '#3f7f48', stains: false, dotShade: .84, dots: .2 }, 'far-blue': { colour: '#6fa9c6', stains: false, grain: false }, 'far-haze': { colour: '#92c3d4', stains: false, grain: false }, 'lava-hot': { flat: '#ffd873', glow: '#ffb52e', power: 1.1 }, cinder: { colour: '#6a5a66', facets: true, stains: false }, 'cinder-red': { colour: '#a4584d', facets: true, stains: false }, 'cinder-dark': { colour: '#463c49', facets: true, stains: false }, smoke: { colour: '#e6e2dd', stains: false, grain: false }, rock: { colour: '#8b8494', facets: true, dotShade: .9, dots: .2 }, 'rock-dark': { facets: true, colour: '#5b5566', dotShade: .88, dots: .2 },
 };
 
 const cloths: Record<string, ToonClothPaint> = {
@@ -65,7 +66,7 @@ const cloths: Record<string, ToonClothPaint> = {
 };
 
 export const MOTU_BEACH_LOOK: ToonParkLook = {
-  paints, cloths, pictures: {},
+  paints, cloths, pictures: MOTU_BEACH_PICTURES,
   sky: { horizon: '#c3e8e2', zenith: '#3aa5cd', sun: '#fff3d2' },
   sea: { shallow: '#52d3cd', deep: '#1b86bd', foam: '#f2fdfb', depths: [2, 70] },
   palm: { trunk: 'trunk', leaves: ['frond', 'frond-dark', 'frond-pale'] },

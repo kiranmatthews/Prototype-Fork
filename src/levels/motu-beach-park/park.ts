@@ -1,6 +1,7 @@
 import type { CustomLevelData } from '../../level';
 import * as C from '../../parkKit/curves';
 import { ParkPlan } from '../../parkKit/plan';
+import { DAYLIGHT } from './daylight';
 
 /** (a stand-in while the kit is tried out) */
 export function motuBeachPark(): CustomLevelData {
@@ -24,5 +25,5 @@ export function motuBeachPark(): CustomLevelData {
   z.ground('Plaza', 'sand', outer, [lip], { spacing: 4 });
   z.rail(C.straight([-10,.6,30],[10,.6,30],2));
   z.loft('Ledge',['sand','coral'],C.path([[-20,24],[-8,24,4],[-4,34]],{y:0}),[[-.8,0],[.8,0],[.8,.5],[-.8,.5]]);
-  return { v:1, name:'Motu Beach Invitational (Grey Box)', spawn:[0,.2,44], killY:-30, sky:'day', skatepark:true, keepPlayFog:true, toonPark:{look:'motu-beach'}, components: plan.components(), groups: plan.groups };
+  return { v:1, name:'Motu Beach Invitational (Grey Box)', spawn:[0,.2,44], killY:-30, ...DAYLIGHT, skatepark:true, toonPark:{look:'motu-beach'}, components: plan.components(), groups: plan.groups };
 }

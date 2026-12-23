@@ -136,7 +136,8 @@ export function cloudSheet(tones: readonly [string, string, string] = ['#faf8f5'
       const up = l / levels, reach = half * (.86 - .62 * up ** .8), n = Math.max(3, Math.round(9 - 6 * up));
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1) * 2 - 1 + (rand() - .5) * .3, r = cell * (.036 + .034 * rand()) * (1.25 - .35 * Math.abs(t)) * (1 + .35 * tall);
-        lobes.push([mid + t * reach + crown * up * half, foot - r * .5 - up * tall * cell * .92 * (1 - .22 * t * t), r, t, up]);
+        // (none may reach the edge of its card, where it would be cut off straight)
+        lobes.push([Math.min(cell - r - 4, Math.max(r + 4, mid + t * reach + crown * up * half)), foot - r * .5 - up * tall * cell * .92 * (1 - .22 * t * t), r, t, up]);
       }
     }
     const heap = (tone: string, dx: number, dy: number, shrink: number, keep: (t: number, up: number) => boolean) => {
@@ -144,7 +145,7 @@ export function cloudSheet(tones: readonly [string, string, string] = ['#faf8f5'
     };
     heap(tones[2], 0, 0, 1, () => true);
     // the foot: a lens drawn out to points
-    d.beginPath(); d.moveTo(mid - cell * .475, foot); d.quadraticCurveTo(mid, foot - cell * .057, mid + cell * .475, foot); d.quadraticCurveTo(mid, foot + cell * .044, mid - cell * .475, foot); d.fill();
+    d.beginPath(); d.moveTo(mid - cell * .47, foot); d.quadraticCurveTo(mid, foot - cell * .057, mid + cell * .47, foot); d.quadraticCurveTo(mid, foot + cell * .044, mid - cell * .47, foot); d.fill();
     d.globalCompositeOperation = 'source-atop';
     heap(tones[1], .12, -.22, .95, (t, up) => t > -.75 - .5 * up || rand() < .5);
     heap(tones[0], .22, -.30, .92, (t, up) => t * .8 + up * .7 > -.02 + (rand() - .5) * .3 && up > .1);
