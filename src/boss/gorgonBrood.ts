@@ -27,12 +27,15 @@ const skullTop = (d: number): number => { const i = clamp(SKULL.findIndex(([at])
 /** How much of it rears (m), and how far that bends back at the most (rad): past upright, drawn to strike. */
 const NECK = 2.9, BEND = 1.75;
 /** How fast the two of them close at the least: a man who stands still is not left waiting. How fast it still comes while it is up;
- * the least and the most it makes in a lunge; and what it does once that is over (m/s). */
-const CLOSING = 14, CREEP = 1, LUNGE = [4, 24] as const, SPENT = 1.5;
+ * the least and the most it makes in a lunge; and what it does once that is over, and over a man it has floored, who is not to get up
+ * in the middle of it (m/s). */
+const CLOSING = 14, CREEP = 1, LUNGE = [4, 24] as const, SPENT = 1.5, OVER = 7;
 /** A lunge at someone in the air gets to him this long after he left the ground (s): at the top of the shortest hop there is, so that he comes down on its neck. */
 const UNDER = .38;
 /** In a chain, how far the next one's snout keeps from the end of the one before (m): there to be hopped to as he runs out of snake. */
 const APART = 9;
+/** How long one who has been floored is let be once he is up (s). */
+const BREATH = .9;
 /** How far over the needle goes when its jaws shut on his trucks. */
 const KNOCK = .45;
 
@@ -41,8 +44,8 @@ const KNOCK = .45;
 export interface Wave { count: number; tell: number; strike: number; speed: number; chain: boolean; }
 
 /** What they know of him: where he is (m, across from the middle, up, along) and how fast he goes there; how long he has been in the
- * air (s, 0 when he is not); down, and to be left alone; the one he is on; and how long he has been off them (s). */
-interface Him { x: number; y: number; s: number; v: number; vx: number; air: number; down: boolean; on: Slitherling | null; off: number; }
+ * air (s, 0 when he is not); whether he is down, and how long he has been up again; the one he is on, and how long he has been off them (s). */
+interface Him { x: number; y: number; s: number; v: number; vx: number; air: number; down: boolean; up: number; on: Slitherling | null; off: number; }
 
 export type SlitherState = 'off' | 'come' | 'rear' | 'lunge' | 'spent' | 'ridden' | 'dying';
 
@@ -112,7 +115,7 @@ export class Slitherling {
     if (this.state === 'come') this.come(dt, gap, him, wave, lead);
     else if (this.state === 'rear') this.rear(dt, gap, him, wave);
     else if (this.state === 'lunge') this.lunge(dt, gap, him);
-    else if (this.state === 'spent') { this.v += ((this.stun > 0 ? .3 : this.t < 1 ? SPENT : wave.speed) - this.v) * follow(14, dt); this.y *= 1 - follow(5, dt); }
+    else if (this.state === 'spent') { this.v += ((him.down ? OVER : this.stun > 0 ? .3 : this.t < 1 ? SPENT : wave.speed) - this.v) * follow(14, dt); this.y *= 1 - follow(5, dt); }
     else this.v = 0;
     this.s -= this.v * dt; this.stun = Math.max(0, this.stun - dt); this.jerk = Math.max(0, this.jerk - dt * 3.2);
     this.look(dt, gap, him); this.pose(origin); this.bake();
@@ -121,14 +124,14 @@ export class Slitherling {
   /** Down the line at him: the lane he is in is its lane. One that has another before it keeps close behind that one, in a lane beside it. */
   private come(dt: number, gap: number, him: Him, wave: Wave, lead: Slitherling | null): void {
     if (!lead) this.lane = laneOf(him.x); else if (lead.lane === this.lane) this.lane = this.lane !== 1 ? 1 : him.x > 0 ? 0 : 2;
-    // (nothing goes at a man who is down: it waits for him to be up, not far off)
-    const pace = him.down && gap < 20 ? CREEP : lead ? clamp(lead.v + (this.nose - lead.end - APART) * 2.5, .6, wave.speed + 7) : Math.max(wave.speed, CLOSING - him.v);
+    // (nothing goes at a man who is down or only just up: it waits, not far off, and there it is a back to get on like any other)
+    const waits = him.up < BREATH, pace = waits && gap < 20 ? CREEP : lead ? clamp(lead.v + (this.nose - lead.end - APART) * 2.5, .6, wave.speed + 7) : Math.max(wave.speed, CLOSING - him.v);
     this.v += (pace - this.v) * follow(8, dt);
     this.x += clamp(laneX(this.lane) - this.x, -4 * dt, 4 * dt); this.tailX += (this.x - this.tailX) * follow(1.6, dt); this.y *= 1 - follow(5, dt);
     // It is up in time to be over him when he gets there, or it is not up at all: he is never bitten by one he was not shown.
     const shown = wave.tell * (him.v + CREEP), clear = !lead || lead.end - him.s < him.v * .5;
-    if (gap < 0 || !him.down && clear && gap < shown * .8) this.set('spent');
-    else if (!him.down && clear && gap < shown + wave.strike * (him.v + 8)) { this.set('rear'); this.aimX = this.x; this.aimY = 0; voice.rear(wave.tell + .1); }
+    if (gap < 0 || !waits && clear && gap < shown * .8) this.set('spent');
+    else if (!waits && clear && gap < shown + wave.strike * (him.v + 8)) { this.set('rear'); this.aimX = this.x; this.aimY = 0; voice.rear(wave.tell + .1); }
   }
 
   /** Up, and turning to wherever he is, until it has made up its mind. */
@@ -250,7 +253,7 @@ export class Brood {
   /** Which side of the middle lane the next of a chain lies on: by turns. */
   private side = 1;
   killed = 0;
-  private readonly him: Him = { x: 0, y: 0, s: 0, v: 0, vx: 0, air: 0, down: false, on: null, off: 9 };
+  private readonly him: Him = { x: 0, y: 0, s: 0, v: 0, vx: 0, air: 0, down: false, up: 9, on: null, off: 9 };
 
   constructor(kit: SnakeKit, parent: THREE.Object3D, count: number, private readonly motes: Motes, private readonly ring: HitRing) {
     this.all = Array.from({ length: count }, (_, i) => new Slitherling(kit, i));
@@ -261,7 +264,7 @@ export class Brood {
   get busy(): boolean { return this.toCome > 0 || this.all.some(one => one.state !== 'off'); }
   get left(): number { return this.toCome + this.all.filter(one => one.alive).length; }
 
-  start(wave: Wave): void { this.wave = wave; this.toCome = wave.count; this.killed = this.wait = 0; this.him.off = 9; this.side = 1; }
+  start(wave: Wave): void { this.wave = wave; this.toCome = wave.count; this.killed = this.wait = 0; this.him.off = this.him.up = 9; this.side = 1; }
 
   /** `pace` is how fast he goes down the line, `limit` where her wagon is. Nothing is sent at a man who is `down`. */
   update(dt: number, origin: number, pace: number, limit: number, down: boolean): void {
@@ -283,7 +286,7 @@ export class Brood {
   /** The rider's step against all of them. */
   meet(rider: EncounterRider, origin: number, hooks: { onKill(): void; onPop(at: THREE.Vector3, n: number): void; onJolt(): void; onFloor(): void; onAlong(one: Slitherling): void }): void {
     const { him } = this, x = rider.position.x - origin, prevY = him.y;
-    him.vx = (x - him.x) * 60; him.x = x; him.y = rider.position.y; him.s = -rider.position.z; him.down = rider.guarded && !rider.immune;
+    him.vx = (x - him.x) * 60; him.x = x; him.y = rider.position.y; him.s = -rider.position.z; him.down = rider.guarded && !rider.immune; him.up = him.down ? 0 : him.up + 1 / 60;
     him.air = rider.supported || rider.holding || rider.walking ? 0 : him.air + 1 / 60; him.on = rider.rail && this.all.find(one => one.snake.rail === rider.rail) || null; him.off = him.on ? 0 : him.off + 1 / 60;
     for (const one of this.all) {
       const what = one.meet(rider, him, prevY);
