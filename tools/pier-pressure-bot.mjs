@@ -397,7 +397,7 @@ export function phrases(b, course) {
       yield* b.until(() => p.state === 'grind', i => ({ grind: i > 2 && i % 6 < 3 }), 60, 'the rail behind the steel');
       let far = along(), px = p.pos.x, pz = p.pos.z; // (how far along the rail he is, round the turn as well)
       const gone = () => { far += Math.hypot(p.pos.x - px, p.pos.z - pz); px = p.pos.x; pz = p.pos.z; return far; };
-      for (const at of [t.spin0, t.spin1]) { yield* b.balance(() => gone() < at - 1.6); yield* b.spinning(b.balance(() => gone() < at + 1), () => true); }
+      for (const at of [t.spin0, t.spin1]) { yield* b.balance(() => gone() < at - 2.4); yield* b.spinning(b.balance(() => gone() < at + 1), () => true); }
       yield* b.balance(); yield* b.land(right); yield* b.hold(right, 20);
     },
     /** Leaning to the right from the drop on, he takes the whole line; with a Spin on it costs him no speed. The net has him at its edge, and he is back in the middle with the bounce. */

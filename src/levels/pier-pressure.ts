@@ -482,6 +482,12 @@ let S = 0; // how far along it the building has come
   flanks(4.2, 15.5, PY); flanks(24.4, foot - .2, low); flanks(top + .2, over - 4, way);
   S = over;
 }
+/** What swings on the pier goes round in six beats, the two ropes and the balls of the wave alike: whoever leaves the second rope at
+ * the end of its swing finds the wave open, whenever he began. All of it runs this many beats late, so that he who comes from the
+ * spawn in one go gets the first rope in his hands straight out of the pipe, and has it for two beats and a half. (What changes the
+ * way to the pier changes that: then set this again, and both follow.) */
+const PIER_LATE = 4.06;
+const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (so far has it swung by then)
 // 10 · THROWN AT A ROPE. The low deck runs into a pipe; the pipe throws him at two ropes. They take his board.
 {
   part('swings');
@@ -497,7 +503,7 @@ let S = 0; // how far along it the building has come
   laneNet(a.east + 12.7, 0, a.eastY - .4, 9.6, 8.6, BLUE, 'Ropes: the net under the second rope'); // (up to the deck: two throws from the lip can end a metre short of it)
   // (Each is on its way to him when he leaves the pipe, or the other: two beats in the air, two on a rope.)
   [one, two].forEach((s, i) => {
-    add({ t: 'ropeswing', p: on(s, i ? side : 0, anchor), len: 12.4, amp: 0.16, speed: swing(3), phase: r((i + .5 + 2 / 3) * Math.PI), yaw: 90, grp: GR.movers, nm: `Ropes: rope ${i + 1}` });
+    add({ t: 'ropeswing', p: on(s, i ? side : 0, anchor), len: 12.4, amp: 0.16, speed: swing(3), phase: r((i + .5 + 2 / 3) * Math.PI - swung(0)), yaw: 90, grp: GR.movers, nm: `Ropes: rope ${i + 1}` });
     // (a gallows astride the lane for each)
     for (const x of [-6.4, 6.4]) { column('timber', BEND.x + x, BED, BEND.z - s, .42, anchor + 1.6 - BED, .3, 10); beam('post', BEND.x + x * .8, anchor - 1, BEND.z - s, .28, 3.4, .28, 0, x > 0 ? 45 : -45); }
     beam('post', BEND.x, anchor + .5, BEND.z - s, 14.2, .5, .5);
@@ -554,7 +560,7 @@ let S = 0; // how far along it the building has come
   checkpointAt(on(S + 9, 0, PY), 'before the wave'); // (where he runs on: the last net throws him over the first six metres of the deck)
   for (let i = 0; i < n; i++) {
     const s = edge + i * HOP, right = i % 2 === 1, dx = right ? side : -side;
-    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(3), phase: r((right ? 1 : -1) * Math.PI / 2 - (i + 1.86) * Math.PI / 1.5), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
+    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(3), phase: r((right ? 1 : -1) * Math.PI / 2 - swung(3.72 + 2 * i)), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
     for (const post of [dx - len - 1.2, dx + len + 1.2]) column('timber', BEND.x + post, BED, BEND.z - s - 1.7, .5, PY - .4 - BED, .42, 10); // (its gallows go on down to the sea)
     if (i < n - 2) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
   }
