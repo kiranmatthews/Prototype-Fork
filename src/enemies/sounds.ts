@@ -1,8 +1,10 @@
 import {sfx} from '../audio';
+import {CARRIER} from './carrier';
+import {CARGO_ALARM_HZ} from './carrierVisual';
 import {ENEMY_LEGS,type EnemyKind,type EnemyVisual} from './types';
 
 type Point={x:number;y:number;z:number};
-type Cue='step'|'idle'|'windup'|'attack'|'recover'|'land'|'defeat';
+type Cue='step'|'idle'|'windup'|'attack'|'recover'|'land'|'defeat'|'turn'|'lost'|'dizzy'|'alarm'|'overboard';
 type Sound={name:string;volume:number;rate?:number};
 const sound=(name:string,volume:number,rate=1):Sound=>({name,volume,rate});
 const BANK:Record<Exclude<EnemyKind,'moa'>,Partial<Record<Cue,Sound>>>={
@@ -15,7 +17,8 @@ const BANK:Record<Exclude<EnemyKind,'moa'>,Partial<Record<Cue,Sound>>>={
   floater:{idle:sound('enemyDroneHover',.19),attack:sound('enemyDroneSwoop',.40),defeat:sound('enemyMachineDown',.48,1.2)},
   sentry:{windup:sound('enemySentryCharge',.34),attack:sound('enemySentryFire',.55),recover:sound('enemySentryCool',.26),defeat:sound('enemyMachineDown',.55)},
   spinner:{attack:sound('enemySpinnerOpen',.40),recover:sound('enemySpinnerClose',.34),defeat:sound('enemyMachineDown',.55,.8)},
-  carrier:{defeat:sound('enemyMachineDown',.5,1.1)},
+  carrier:{step:sound('enemyCrabStep',.13,.78),turn:sound('enemySpinnerOpen',.15,.75),lost:sound('enemyFrogHop',.36,1.25),dizzy:sound('enemyDroneHover',.22,1.35),
+    alarm:sound('enemySentryCharge',.15,2.2),overboard:sound('enemyFrogHop',.36,.7),defeat:sound('enemyMachineDown',.5,1.1)},
   leaper:{defeat:sound('enemyOrganicDown',.5,1.15)},
 };
 
@@ -47,6 +50,14 @@ export function playEnemySound(actor:SoundActor,cue:Cue,listener:Point):void {
   if(gain>.006)sfx.play(clip.name,clip.volume*gain,(clip.rate??1)*pitch,.035);
 }
 
+/** A cargo bot is heard in what happens to it: its servo as it turns, a cry as its box goes, another as it goes over the
+ * edge, and an alarm at every flash of its lamp while it has a fire in its arms. */
+function cargoBotCue(state:string,before:string,t:number,dt:number):Cue|undefined {
+  if(state==='chase')return state!==before||Math.floor(t*CARGO_ALARM_HZ)!==Math.floor((t-dt)*CARGO_ALARM_HZ)?'alarm':undefined;
+  if(state==='reel'&&t>=CARRIER.shove&&t-dt<CARRIER.shove)return 'dizzy';
+  return state===before?undefined:state==='turn'?'turn':state==='reel'?'lost':state==='overboard'?'overboard':undefined;
+}
+
 /** One-shots are keyed to actual FSM transitions and source foot contacts.
  * No managed loop can survive a death, checkpoint, menu or unloaded level. */
 export function updateEnemySounds(actor:SoundActor,dt:number,speed:number,listener:Point):void {
@@ -68,6 +79,7 @@ export function updateEnemySounds(actor:SoundActor,dt:number,speed:number,listen
         :actor.state==='crouch'&&memory.state==='leap'?'land':undefined;
       if(cue){playEnemySound(actor,cue,listener);memory.voiceWait=Math.max(memory.voiceWait,3);}
     }
+    if(actor.kind==='carrier'){const cue=cargoBotCue(actor.state,memory.state,actor.stateT,dt);if(cue)playEnemySound(actor,cue,listener);}
     const contact=diag.plantedFeet?Boolean(feet&~memory.feet):Math.floor(phase*2)!==Math.floor(memory.phase*2);
     if(speed>.15&&contact&&memory.footWait===0){playEnemySound(actor,'step',listener);memory.footWait=.12;}
     if(memory.voiceWait<=0){
