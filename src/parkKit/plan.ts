@@ -124,12 +124,12 @@ function stood(parts: readonly CustomComponent[], places: readonly Stand[]): Cus
 function shared({ positions, uvs, indices }: Surface, laid: boolean, fine: (v: number) => number): Int32Array {
   const facing = new Float64Array(positions.length), same = new Int32Array(positions.length / 3), at = new Map<string, number[]>();
   for (let t = 0; t < indices.length; t += 3) {
-    const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3], u = [0, 1, 2].map(k => positions[b + k] - positions[a + k]), v = [0, 1, 2].map(k => positions[c + k] - positions[a + k]);
-    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) facing[i + k] += u[(k + 1) % 3] * v[(k + 2) % 3] - u[(k + 2) % 3] * v[(k + 1) % 3];
+    const a = indices[t] * 3, b = indices[t + 1] * 3, c = indices[t + 2] * 3, ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2], vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const i of [a, b, c]) { facing[i] += x; facing[i + 1] += y; facing[i + 2] += z; }
   }
   for (let i = 0; i < same.length; i++) {
-    const [x, y, z] = facing.subarray(i * 3, i * 3 + 3), l = Math.hypot(x, y, z), key = [fine(positions[i * 3]), fine(positions[i * 3 + 1]), fine(positions[i * 3 + 2]), ...laid ? [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])] : []].join(), list = at.get(key) ?? [];
-    const twin = list.find(j => facing[j * 3] * x + facing[j * 3 + 1] * y + facing[j * 3 + 2] * z > .99 * l * Math.hypot(facing[j * 3], facing[j * 3 + 1], facing[j * 3 + 2]));
+    const k = i * 3, x = facing[k], y = facing[k + 1], z = facing[k + 2], l = Math.sqrt(x * x + y * y + z * z), place = `${fine(positions[k])},${fine(positions[k + 1])},${fine(positions[k + 2])}`, key = laid ? `${place},${cm(uvs[i * 2])},${cm(uvs[i * 2 + 1])}` : place, list = at.get(key) ?? [];
+    const twin = list.find(j => { const [a, b, c] = [facing[j * 3], facing[j * 3 + 1], facing[j * 3 + 2]]; return a * x + b * y + c * z > .99 * l * Math.sqrt(a * a + b * b + c * c); });
     same[i] = twin ?? i; if (twin === undefined) { list.push(i); at.set(key, list); }
   }
   return same;

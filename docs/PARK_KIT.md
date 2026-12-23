@@ -66,8 +66,11 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
 
 - **`repeat` is for whatever stands more than once.** `make` builds the thing at the first place; a place is x, y, z, the bearing it
   faces (south, if left out) and how many times its size it has. The level keeps the thing once and each other place in some 25
-  characters. Its rails and plants are written out for every place. A copy costs the graphics card what the first one does: count the
-  triangles of all of them.
+  characters for each paint the thing has. Its rails and plants are written out for every place. A repeat within a repeat keeps its
+  copies too (posts of a fence that stands in six places are one post and its places); one part stands in at most 1,001 places. A copy
+  costs the graphics card what the first one does: count the triangles of all of them.
+- **What several districts share is asked for, not built.** A class like `props/stock.ts` of the Motu Beach park collects the places of its
+  houses, lamps and parked cars while the districts are laid, and builds each kind once at the end.
 - **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
   stood safely. Its corners are kept to the decimetre only, which is right for hills, lawns and roads round a park.
 - **Plants are the look's own**, all of them 20 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about

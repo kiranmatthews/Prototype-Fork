@@ -176,10 +176,12 @@ function terrain(z: Zone): void {
   }
   for (const [paint, { s }] of coats) z.put('Land', paint, s, GROUND);
   // THE WOODS on the ridge, from above the town up over its crest, and along the capes' backs
+  const cell = 24, faces = new Map<string, number[]>(); // (which faces lie in a square of the map)
+  for (let i = 0; i < made.triangles.length; i += 3) { const f = [0, 1, 2].map(k => points[made.triangles[i + k]]), [x0, x1, q0, q1] = [Math.min(...f.map(p => p[0])), Math.max(...f.map(p => p[0])), Math.min(...f.map(p => p[2])), Math.max(...f.map(p => p[2]))].map(v => Math.floor(v / cell)); for (let x = x0; x <= x1; x++) for (let q = q0; q <= q1; q++) { const k = `${x},${q}`, list = faces.get(k); if (list) list.push(i); else faces.set(k, [i]); } }
   const on = (x: number, q: number): number => {
-    for (let i = 0; i < made.triangles.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => points[made.triangles[i + k]]), den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (q - c[2])) / den, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (q - c[2])) / den; if (u >= 0 && v >= 0 && u + v <= 1) return a[1] * u + b[1] * v + c[1] * (1 - u - v); }
+    for (const i of faces.get(`${Math.floor(x / cell)},${Math.floor(q / cell)}`) ?? []) { const [a, b, c] = [0, 1, 2].map(k => points[made.triangles[i + k]]), den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (q - c[2])) / den, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (q - c[2])) / den; if (u >= 0 && v >= 0 && u + v <= 1) return a[1] * u + b[1] * v + c[1] * (1 - u - v); }
     return land(x, q);
   };
   const back = crest[0], town = C.offset(C.part(STREET, 30, C.lengthOf(STREET) - 30), WOODS, 'right'), spine = C.lengthOf(back), strip = (from: number, to: number): Curve => { const line = C.part(back, from, to); return C.curve([...C.offset(line, 24, 'left').points, ...C.offset(line, 24, 'right').points.slice().reverse()], true); };
-  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], on, { every: 21, seed: 3, size: [.8, 1.6], clear: (x, q) => on(x, q) < 7 });
+  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], on, { every: 17, seed: 3, dense: .74, size: [1,1.9], clear: (x, q) => on(x, q) < 7 });
 }

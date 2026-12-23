@@ -1,6 +1,6 @@
 import * as C from '../../../parkKit/curves';
 import type { Curve, Point } from '../../../parkKit/curves';
-import type { PutOptions, Stand, Zone } from '../../../parkKit/plan';
+import type { PutOptions, Zone } from '../../../parkKit/plan';
 import { loft, surface, tube, type LoftOptions, type Rib, type Surface } from '../../../parkKit/surfaces';
 import { body, box, framed, type Place } from './town';
 
@@ -9,9 +9,8 @@ import { body, box, framed, type Place } from './town';
 // One family, and one kind of each thing: charcoal steel, oiled timber, pale concrete, cream canvas. A place is the middle of a thing's
 // foot on level ground and the way its front looks (0 north, 90 east, 180 south); right and left are those of whoever looks at its front.
 // A line lies on the ground too, under the middle of what is carried along it. No line of anything here is ground on.
-// What is wanted in many places is built once and repeated: `z.repeat(places, (q, p) => seat(q, 'Seat', p as Place))`. Only what is made of
-// many equal parts (bicycle racks, railings, pergolas) is called for each place by itself: it repeats its parts, and within a repeat all of
-// them would be built out. What nobody can reach takes `solid: false`.
+// What is wanted in many places is built once and repeated: `z.repeat(places, (q, p) => seat(q, 'Seat', p as Place))`. What comes again
+// within a thing (a railing's posts, a rack's bicycles) does so by itself, there too. What nobody can reach takes `solid: false`.
 // Boards that lie side by side have two names by turns (`middle`, `panel`): ink is drawn between them.
 
 type Frame = ReturnType<typeof framed>;
@@ -91,10 +90,8 @@ function along(line: Curve, every: number, inset = 0): Place[] {
   return Array.from({ length: n + (line.closed ? 0 : 1) }, (_, i) => { const m = inset + (long - 2 * inset) * i / n; return [...C.pointAt(line, m, at), heading(C.pointAt(line, m - .2, at), C.pointAt(line, m + .2, at))]; });
 }
 const heading = (a: Place | Point, b: Place | Point): number => Math.atan2(b[0] - a[0], a[2] - b[2]) / RAD + 90;
-/** What comes again within a thing: as copies, or built out where the thing itself is being repeated. */
-function again(z: Zone, places: readonly Place[], make: (z: Zone, place: Place) => void): void {
-  if (z.plan.groups.some(g => g.nm === 'Repeated')) for (const p of places) make(z, p); else z.repeat(places as readonly Stand[], (q, p) => make(q, p as Place));
-}
+/** What comes again within a thing: it is built once, at the first of its places. */
+const again = (z: Zone, places: readonly Place[], make: (z: Zone, place: Place) => void): void => z.repeat(places, (q, p) => make(q, p as Place));
 
 // ---- lights
 
@@ -170,7 +167,8 @@ function bicycle(z: Zone, name: string, place: Place, paint?: string): void {
 }
 
 /** Hoops of steel for bicycles, side by side along the kerb: `hoops` of them (4), 1.5 apart, each 1.25 high and 1.1 deep, and how many bicycles stand at them
- * (0). Each hoop is solid as a thin box, and so is each bicycle (2.8 long). Bicycles are dear: give it all its places at once (a list) rather than repeating it. */
+ * (0). Each hoop is solid as a thin box, and so is each bicycle (2.8 long). A bicycle is some 200 triangles to draw: two or three
+ * to a rack are enough. It takes a list of places as well. */
 export function bikeRack(z: Zone, name: string, place: Place | readonly Place[], o: { hoops?: number; bikes?: number; every?: number; paints?: readonly string[]; solid?: boolean } = {}): void {
   const { hoops = 4, bikes = 0, every = 1.5, paints = ['teal', 'white'], solid = true } = o, racks = (typeof place[0] === 'number' ? [place] : place) as readonly Place[];
   const spots = (n: number, right: number): Place[] => racks.flatMap(p => Array.from({ length: n }, (_, i): Place => [...framed(p)([(i - (hoops - 1) / 2) * every + right, 0, 0]), p[3]]));
