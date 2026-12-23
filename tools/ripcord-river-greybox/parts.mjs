@@ -32,8 +32,9 @@ export function cliff(c, name, a, b, side, { u, y0, h, lean = .16, rows = 4, ste
 }
 
 /** The walls and roof of a passage. The walls stand plumb and stop a rider; the roof is only seen.
- * `segment` splits it into bodies that can each go their own way (`cue(a, b)`). */
-export function passage(c, name, a, b, { half = 3.6, wall = 3, height = 5.4, color = '#8d8578', roof, thick = 1.2, ds = 4, segment = 60, cue, seed = name, open } = {}) {
+ * `segment` splits it into bodies that can each go their own way (`cue(a, b)`).
+ * `guard`: the rock behind the vault, as high as that over the floor. A double jump catches a ledge 6.3 m up: without it he climbs over the wall and out of the world. `guardCue(a, b)` is how it goes. */
+export function passage(c, name, a, b, { half = 3.6, wall = 3, height = 5.4, color = '#8d8578', roof, thick = 1.2, ds = 4, segment = 60, cue, seed = name, open, guard, guardCue, guardEnd = b } = {}) {
   const prof = [[-half, wall], [-half * .8, lerp(wall, height, .62)], [-half * .38, height * .97], [half * .38, height * .97], [half * .8, lerp(wall, height, .62)], [half, wall]];
   for (let k = 0, cuts = range(a, b, segment); k < cuts.length - 1; k++) {
     const p = cuts[k], q = cuts[k + 1], extra = cue ? { cue: cue(p, q, k) } : {}, S = range(p, q, ds);
@@ -47,7 +48,12 @@ export function passage(c, name, a, b, { half = 3.6, wall = 3, height = 5.4, col
       const P = (s, m) => { const w = m === 0 || m === prof.length - 1 ? 0 : (hash(seed, Math.round(s * 2), m) - .5) * .5, [x, z] = c.plan.world(s, prof[m][0] * (1 + w * .12)); return [x, c.y(s) + prof[m][1] + w * .7, z]; };
       top.quad(P(S[i], j), P(S[i], j + 1), P(S[i + 1], j + 1), P(S[i + 1], j), shade(roof ?? color, (hash(seed, 'r', k, i, j) - .5) * .2));
     }
-    c.put(walls.emit({ solid: true, ...extra }), top.emit({ doubleSided: true, ...extra }));
+    // With a guard the lining is only seen: a ledge between the two bodies would be a ledge he can pull himself up on.
+    c.put(walls.emit({ solid: !guard, ...extra }), top.emit({ doubleSided: true, ...extra }));
+    if (guard && p < guardEnd - 1) { const rock = new Body(`${name} rock`, { color: shade(color, -.3) }), R = S.map(s => Math.min(s, guardEnd)).filter((s, i, l) => !i || s > l[i - 1] + .1);
+      for (let i = 0; i < R.length - 1; i++) for (const side of [-1, 1]) { const P = (s, r, y) => { const [x, z] = c.plan.world(s, side * r); return [x, y, z]; }, s0 = R[i], s1 = R[i + 1], y0 = c.y(s0), y1 = c.y(s1), v = []; for (const r of [half + .02, half + thick]) v.push(P(s0, r, y0 - 1), P(s0, r, y0 + guard), P(s1, r, y1 + guard), P(s1, r, y1 - 1));
+        rock.add(v, side > 0 ? [0, 1, 2, 0, 2, 3, 1, 5, 6, 1, 6, 2, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 5, 4, 7, 5, 7, 6] : [0, 2, 1, 0, 3, 2, 1, 6, 5, 1, 2, 6, 0, 5, 4, 0, 1, 5, 3, 6, 2, 3, 7, 6, 5, 7, 4, 5, 6, 7]); }
+      c.put(rock.emit({ solid: true, castShadow: false, ...(guardCue ? { cue: guardCue(p, q, k) } : {}) })); }
   }
 }
 
@@ -107,12 +113,23 @@ export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = 
   return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, hangLock: true, tex: 'solid', color, ...extra, nm: name });
 }
 
-/** Chase lenses. The camera flies ahead of the rider and looks back: a long lens keeps the stone big behind him and shows a full second of road before him.
+/** Both ends of a pipe: the walls and the deck rise out of the floor over `lead` metres before it and run out again over `tail` metres after it,
+ *  and a plate closes the hollow under the curve. A rider who is still high on the wall rolls down to the road, and nobody sees under it.
+ *  The way in reaches the height of the deck `early` metres inside the coping: whoever comes in right on the coping would otherwise slip under the deck, where there is no floor. */
+export function pipeEnds(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, lead = 8, tail = 6, early = .3, color = PAL.tealPale } = {}) {
+  const wall = u => { const x = Math.max(0, Math.abs(u) - half); return x >= rise ? rise : rise - Math.sqrt(rise * rise - x * x); }, up = u => wall(Math.abs(u) > half + .6 ? Math.abs(u) + early : Math.abs(u)), w = half + rise + deck, end = new Body(`${name}: end plate`, { color: shade(color, -.2) });
+  for (const [p, q, k, f, cols] of [[a - lead, a, s => smooth((s - a + lead) / lead), up, 16], [b, b + tail, s => 1 - smooth((s - b) / tail), wall, 12]]) { if (q - p < .5) continue;
+    for (const e of [-1, 1]) c.ground(`${name}: ${p < a ? 'run-in' : 'run-out'}`, p, q, { edge: () => e < 0 ? [-w, -half + .1] : [half - .1, w], y: (s, u) => c.y(s, u) + .015 + f(u) * k(s), cols, ds: 1, depth: s => c.y(s, 0) - .8, color: shade(color, -.07), caps: false, extra: { edgeGrinding: false } }); }
+  for (const [s, d] of [[a, -1], [b, 1]]) for (const e of [-1, 1]) { const n = 7, y0 = c.y(s, 0, d > 0), at = i => half + i / n * rise, P = (u, y) => loc(c, s, e * u, y0 + y, d * -.03); for (let i = 0; i < n; i++) end.quad(P(at(i), -1), P(at(i), wall(at(i)) - .02), P(at(i + 1), wall(at(i + 1)) - .02), P(at(i + 1), -1)); end.quad(P(half + rise, -1), P(half + rise, rise - .02), P(w, rise - .02), P(w, -1)); }
+  return c.put(end.emit({ doubleSided: true }));
+}
+
+/** Chase lenses. The camera flies ahead of the rider and looks back: a long lens keeps the stone big behind him and shows about a second and a half of level road before him.
  *  road: straights and wide bends. bend: walls closer than about 60 m of radius. low: a drop or a kicker, seen from under it. */
 export const LENS = {
-  road: { distance: 50, height: 10.4, fov: 36, lead: 5, lift: 2.2 },
-  bend: { distance: 41, height: 9.4, fov: 40, lead: 3.4, lift: 2.4 },
-  low: { distance: 46, height: 6.8, fov: 34, lead: 2.4, lift: 2.5 },
+  road: { distance: 52, height: 9.8, fov: 38, lead: 6.5, lift: .9 },
+  bend: { distance: 43, height: 9, fov: 43, lead: 5, lift: 1.1 },
+  low: { distance: 47, height: 6.8, fov: 36, lead: 3.4, lift: 1.7 },
   gate: { distance: 30, height: 5.2, fov: 45, lead: 0, lift: 2.6 }, // about 35 m before a gate: the lens has to fit under its lintel first
 };
 /** Tree of the ending: a flared trunk with a stacked crown. */
@@ -130,11 +147,31 @@ export function chevrons(c, name, stations, u, { size = 1.6, color = PAL.safe, s
   const polys = []; for (const s of stations) { const v = typeof u === 'function' ? u(s) : u, k = size, L = side ? [[0, -k * .5 * side], [k * .5, 0], [0, k * .5 * side]] : null;
     if (side) polys.push([[s - k * .7, v - side * k * .5], [s - k * .25, v - side * k * .5], [s, v + side * k * .5], [s - k * .45, v + side * k * .5]], [[s, v + side * k * .5], [s - k * .45, v + side * k * .5], [s - k * .7 + k * .9, v - side * k * .5], [s + k * .65, v - side * k * .5]]);
     else polys.push([[s, v], [s - k * .8, v - k], [s - k * .35, v - k], [s + k * .45, v]], [[s, v], [s + k * .45, v], [s - k * .35, v + k], [s - k * .8, v + k]]); }
-  c.decal(name, polys, color, { extra: { depthBias: 1 } });
+  c.decal(name, polys, color, { extra: { depthBias: -1 } });
 }
 
 /** Banded hazard edge: a strip along the brink of a gap or a ledge. */
-export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7, extra) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color, { extra });
+export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7, extra) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color, { y: (q, u) => c.y(q, u, true), extra: { depthBias: -1, ...extra } });
+/** Three red bars before a gap or a sill that he has to hop: he lets go of Jump at the last one. Red on the road means this and nothing else.
+ *  An ollie carries him 15 m at 24 m/s, so over 8 m of nothing it may start from 8 m before the edge up to the edge: the last bar stands where letting go is right already. */
+export function hopBars(c, name, s, u0, u1, { at = [20, 13.5, 7], extra } = {}) {
+  const n = Math.max(1, Math.round((u1 - u0) / 2.6)), polys = at.flatMap((d, i) => Array.from({ length: n }, (_, k) => { const a = lerp(u0, u1, k / n), b = lerp(u0, u1, (k + 1) / n), w = .7 + i * .25; return [[s - d, a], [s - d + w, a], [s - d + w, b], [s - d, b]]; }));
+  c.decal(name, polys, PAL.warn, { extra: { depthBias: -1, ...extra } });
+}
+/** A low broken parapet along an open edge: it keeps a rider on the road, and its coping can be ground. `u(s)` is its inner face, `gaps` are stretches that something has carried away. */
+export function parapet(c, name, a, b, side, { u, h = .95, thick = .7, gaps = [], color = PAL.cream, ds = 4, chunk = 26, grind } = {}) { // (`grind: false`: not to be ground at all, for a wall that carries a rail)
+  const at = typeof u === 'function' ? u : () => u; let from = a, k = 0;
+  for (const [p, q] of [...gaps.filter(([p, q]) => q > a && p < b), [b, b]]) {
+    if (p - from > 2) for (const [i, s] of range(from, p, chunk).slice(0, -1).entries()) { const cuts = range(from, p, chunk); c.wall(name, s, cuts[i + 1], { u: x => side * at(x), side, thick, h, color: shade(color, (hash(name, side, k++) - .5) * .12), ds, chunk: 999, inner: true, extra: { edgeGrinding: grind } }); }
+    from = q;
+  }
+}
+/** A small ramp beside the lane, its top `w` wide, rising `h` metres from station a to b. Orange, because it throws him.
+ *  Its flanks slope like a mound's: a ramp with upright sides stops whoever rides half beside it, whatever its nose looks like. */
+export function sideRamp(c, name, a, b, u, h, { w = 2.6, flank = 1.65, color = PAL.line, extra } = {}) {
+  const rise = s => h * (s - a) / (b - a), g = s => w / 2 + rise(s) * flank;
+  c.ground(name, a, b, { edge: s => [u - g(s) - .05, u + g(s) + .05], y: (s, q) => c.y(s, q) - .05 + Math.min(rise(s), Math.max(0, g(s) - Math.abs(q - u)) / flank), cols: 9, color, sideColor: PAL.stoneDark, depth: 1.4, ds: .85, front: false, extra });
+}
 /** A rock face square across the course, with room for a gate in the middle: `gap` metres clear to each side up to `over`. */
 export function headwall(c, name, s, { y0, gap = 12, over = 24, spread = 84, low = 40, tall = 60, color = '#a59b88', step = 10.5, back = 0, depth = 22, flat = 1, thin, shift } = {}) {
   const b = new Body(name, { color }), slab = (r, y, w, h, f, tone) => { const D = thin?.(r) ?? depth; return lbox(b, c, s, [r, y0 + y + h / 2, f - D / 2 - back + (shift?.(r) ?? 0)], [w - .08, h, D], shade(color, tone + (hash(name, r, y) - .5) * .12)); };
@@ -157,12 +194,13 @@ export function wings(c, name, s, { from = 9.6, to = 4.25, len = 15, low = .9, h
 /** A block in the lane made of smaller blocks: solid to a rider, blown apart by the boulder.
  * Its two front corners are cut back like a bridge pier's, so that a brush past it slides off; only a square hit throws him. */
 export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split, yaw = 0, burst = 15, y, sink = .5, quake = .08, nose = true, extra = {} } = {}) {
-  const [nx, ny, nz] = split ?? [Math.max(1, Math.round(w / 1.9)), Math.max(1, Math.round(h / 1.5)), Math.max(1, Math.round(d / 2))], b = new Body(name, { color }), base = (y ?? c.y(s, u)) - sink, H = h + sink;
+  const [nx, ny, nz] = split ?? [Math.max(1, Math.round(w / 1.9)), Math.max(1, Math.round(h / 1.5)), Math.max(1, Math.round(d / 2))], b = new Body(name, { color }), H = h + sink, part = c.relief.part(s);
+  const foot = (r, f) => (y ?? c.relief.of(part, s + f, u + r)) - sink; // every stack stands on the road under it, so a row across a banked bend is as high at one end as at the other
   const a = rad(yaw), C = Math.cos(a), Q = Math.sin(a), [ox, , oz] = loc(c, s, u, 0), R = axisRight(c, s), F = axisForward(c, s), N = nose ? Math.min(1.15, w * .3) : 0, L = Math.min(N * 1.5, d * .8);
   const world = ([r, f]) => { const x = r * C + f * Q, z = f * C - r * Q; return [ox + R[0] * x + F[0] * z, oz + R[2] * x + F[2] * z]; };
   const cut = (ring, e) => { const depth = ([r, f]) => (w / 2 - e * r) / N + (d / 2 + f) / L - 1, out = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], m = depth(p), n = depth(q); if (m >= 0) out.push(p); if (m * n < 0) { const t = m / (m - n); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); return out; };
   const area = ring => Math.abs(ring.reduce((m, p, i) => { const q = ring[(i + 1) % ring.length]; return m + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const r0 = (i / nx - .5) * w, r1 = r0 + w / nx, f0 = (k / nz - .5) * d, f1 = f0 + d / nz; let ring = [[r0, f0], [r1, f0], [r1, f1], [r0, f1]]; if (N) for (const e of [-1, 1]) ring = cut(ring, e); if (ring.length < 3 || area(ring) < .06) continue; ring = ring.map(world);
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const r0 = (i / nx - .5) * w, r1 = r0 + w / nx, f0 = (k / nz - .5) * d, f1 = f0 + d / nz; let ring = [[r0, f0], [r1, f0], [r1, f1], [r0, f1]]; if (N) for (const e of [-1, 1]) ring = cut(ring, e); if (ring.length < 3 || area(ring) < .06) continue; const base = foot(ring.reduce((m, p) => m + p[0], 0) / ring.length * C, ring.reduce((m, p) => m + p[1], 0) / ring.length); ring = ring.map(world);
     for (let j = 0; j < ny; j++) b.prism(ring, base + j * H / ny, base + (j + 1) * H / ny, shade(color, (hash(name, i, j, k) - .5) * .14 + (j === ny - 1 ? .06 : 0)), { capBottom: true }); }
   return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst, quake, dust: 1.2 }, ...extra }));
 }
@@ -204,8 +242,8 @@ export const crates = (c, s, u, list, { kind = 'wood', y } = {}) => { for (const
 export const CARVE = [[0, .05, 0], [2.7, .34, 0], [4.8, .88, 0], [6.8, 1.67, 0], [8.7, 2.69, 0], [10.4, 3.91, 0], [12.1, 5.17, 0], [13.9, 6.4, .24], [15.6, 7.49, .75], [17.5, 8.32, 1.48], [19.3, 8.84, 2.19], [21.3, 9.18, 2.86], [23.4, 9.34, 3.37], [25.5, 9.43, 3.76], [27.7, 9.45, 4.03]];
 export const HANG = [[32.2, 4.75], [35.2, 6.45], [38.2, 7.6], [41.2, 8.21], [44.2, 8.26], [47.2, 7.76], [50.2, 6.7], [53.2, 5.1]];
 /** The box line of a pipe: a stripe that bends up the wall under boxes which only a hang reaches, fruit along it, and what waits on the coping after it.
- * `pop` hangs them higher, where only a hang popped at the lip goes; yellow bars under the lip say when to let go of Jump. */
-export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, pop = false, half = 5, rise = 4.5 } = {}) {
+ * `pop` hangs them higher, where only a hang popped at the lip goes; yellow bars under the lip say when to let go of Jump. A second line from the same place takes `first: false`, or two pieces of fruit hang in one spot. */
+export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, pop = false, first = true, half = 5, rise = 4.5 } = {}) {
   const c = ctx.c, floor = s => c.y(s, 0), at = ([ds, u, h], k = 0) => { const [x, z] = c.plan.world(s0 + ds, side * u); return [x, floor(s0 + ds) + h + k, z]; };
   // Ribbon laid on floor and wall: each cross-section is square to the ride and lies in the surface.
   const b = new Body(name, { color }), pts = CARVE, normal = u => { const e = clamp((u - half) / rise, 0, .999), a = Math.asin(e); return u <= half ? [0, 1] : [-Math.sin(a), Math.cos(a)]; };
@@ -220,7 +258,7 @@ export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds
   if (pop) { const h = new Body(`${name}: pop here`, { color: PAL.safe }), wall = ds => pts.reduce((m, p) => Math.abs(p[0] - ds) < Math.abs(m[0] - ds) ? p : m); for (const ds of [24, 26, 28]) { const [, u, y] = wall(ds), n = normal(u), L = 1.15; h.quad(at([ds - .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), at([ds - .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), PAL.safe); } c.put(h.emit({ doubleSided: true, castShadow: false }));
     c.fruit([[29.6, 8], [31.4, 9.8], [33.4, 11], ...boxes.some(k => k[0] > 46) ? [[53, 7.8], [54.6, 6]] : [[47.4, 12], [50, 10.6]]].map(([ds, y]) => at([ds, half + rise + .1, y]).map(n2))); }
   c.decal(`${name}: turn here`, [[[s0 - 9, -1.5], [s0 - 1.6, -1.5], [s0 - 1.6, 1.5], [s0 - 9, 1.5]].map(([s, u]) => [s, u * .55])], color);
-  c.fruit(pts.filter((_, i) => i > 1 && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
+  c.fruit(pts.filter((_, i) => i > (first ? 1 : 3) && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
   boxes.forEach((k, i) => { const [ds, up] = Array.isArray(k) ? k : [k, lift], p = at([ds, half + rise + .05, up]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
   if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26, stay: 60 }];
 }

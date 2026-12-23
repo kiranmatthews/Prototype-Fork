@@ -13902,6 +13902,7 @@ export class Player {
       hit = pipeCatch;
       this.pipeRideT = 0.2; // landing on a pipe: the next crest is a pipe hang
     }
+    const over = this.groundHit; // what he was above a step ago
     this.groundHit = hit;
 
     // Ceiling: rising into the UNDERSIDE of a deck or ramp belly bonks
@@ -13945,12 +13946,18 @@ export class Player {
           ? TUNING.landGive
           : 0.35;
     const landMaxVy = railRagdoll ? 0.25 : 0;
+    // A gentle bank can also rise past both allowances: coming down at 20 m/s and running at 20 m/s into
+    // 15 degrees of it, he is 7 cm under its new height a step ago and 40 cm under it now, and went on
+    // down through the road. He was over this same ground before the step: he has landed on it.
+    const risen = hit !== null && over !== null && hit.mesh !== undefined && hit.mesh === over.mesh &&
+      hit.y > over.y && this.prevPos.y >= over.y - 0.05 &&
+      hit.y - over.y <= 1.2 * Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z);
     let landNow =
       hit !== null &&
       (pipeCatch !== null || transitionCatch !== null || // swept contacts already resolved the contact exactly
         (this.vVel <= landMaxVy &&
           this.pos.y <= hit.y + 0.05 &&
-          (this.prevPos.y >= hit.y - 0.05 || this.pos.y >= hit.y - landGive)));
+          (this.prevPos.y >= hit.y - 0.05 || this.pos.y >= hit.y - landGive || risen)));
     if (!landNow && this.vVel <= landMaxVy) {
       // After a forward low-obstacle trip, the obstacle's standable top can
       // remain the first down-ray result even after the body is below it. Pick

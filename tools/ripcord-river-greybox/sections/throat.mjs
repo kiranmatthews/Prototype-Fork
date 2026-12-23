@@ -1,6 +1,6 @@
 // 1. The throat: a tight adit, then the mouth of the river god. The god wakes, and the boulder comes out through his face.
 import { Body, PAL, loc, lbox, passage, propFrame, riverGod, cliff, gateZone, axisForward, axisRight, cascade, cord } from '../parts.mjs';
-import { shade, hash, range, lerp, smooth, n2, rad } from '../kit.mjs';
+import { shade, hash, range, lerp, smooth, clamp, n2, rad } from '../kit.mjs';
 
 export const SPAWN = 62, MOUTH = 134, CAVE = 92;
 /** The stone meets the face here: everything the blast throws starts on this gate. */
@@ -13,9 +13,10 @@ export const throat = {
   },
   build({ c, shots, shelters, releases, paces, guide }) {
     const floor = { w: 7.4, color: '#a3937a', depth: 2.4, cols: 2 };
-    c.ground('Adit floor', 50, 118, floor); c.ground('Adit floor, lower', 118, MOUTH, { ...floor, edge: s => { const g = 3.7; return [-g, g]; } });
-    passage(c, 'Adit', 52, CAVE, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 40 });
-    passage(c, 'Adit, the thin part', CAVE, MOUTH - 1.5, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', seed: 'Adit', segment: 10.5, cue: () => ({ by: 'boulder', burst: 11, dust: 0 }) });
+    c.ground('Adit floor', 50, 78, floor); c.ground('Adit floor, the hollow', 78, 104, { ...floor, front: false }); c.ground('Adit floor, the rise', 104, 118, { ...floor, front: false }); c.ground('Adit floor, lower', 118, MOUTH, { ...floor, edge: s => { const g = 3.7; return [-g, g]; } });
+    // The rock behind the lining goes up to 9.5 m: from any lower ledge a double jump gets him over the wall and out of the mountain.
+    passage(c, 'Adit', 52, CAVE, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 40, guard: 9.5 });
+    passage(c, 'Adit, the thin part', CAVE, MOUTH - 1.5, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', seed: 'Adit', segment: 10.5, cue: () => ({ by: 'boulder', burst: 11, dust: 0 }), guard: 9.5, guardEnd: MOUTH - 3.2, guardCue: () => ({ by: 'boulder', seconds: .05, ease: 'linear', to: { move: [0, -24, 0] }, gone: true }) });
     const back = new Body('Fallen end of the adit', { color: PAL.stoneDark });
     for (let i = 0; i < 12; i++) lbox(back, c, 53.4 + hash('b', i) * .8, [-3.4 + (i % 4) * 2.3, c.y(54) + Math.floor(i / 4) * 1.75 + .7, 0], [2.7, 2.1, 2.6], shade('#7f725f', (hash('bc', i) - .5) * .24), { yaw: hash('by', i) * 36 - 18 });
     c.put(back.emit({ solid: true }));
@@ -24,7 +25,7 @@ export const throat = {
     range(69, 125, 9.3).forEach((s, i) => { const b = propFrame(c, s, { half: 3.25 }), by = c.y(s), z = gateZone(c, s + 4.5, 9, 8, 2, by + 3);
       c.put(b.emit({ cue: { by: 'runner', zone: z, delay: .08, seconds: .62, to: { turn: dir[i % 7] * 64, axis: axisForward(c, s), pivot: loc(c, s, -dir[i % 7] * 3.2, by, 0).map(n2), move: [0, -.5, 0] }, quake: .2, dust: 1.3 } })); });
     for (const [s, e] of [[63.5, 1], [82, -1], [100.5, 1], [119, -1]]) { const l = new Body('Adit lamp', { color: PAL.lamp }); lbox(l, c, s, [e * 3.35, c.y(s) + 2.5, 0], [.34, .5, .34], PAL.lamp); c.put(l.emit({ emissive: '#ff9a3c' })); }
-    c.put({ t: 'clock', p: c.p(71, 2.3) });
+    c.put({ t: 'clock', p: c.p(56.5, 2.5) }); // behind him: it is for who comes back to race, and has no place in the first picture ahead
     guide([[62, 0], [76, 0], [90, 1.3], [104, -1.3], [118, 0], [150, 0]], { from: 76, to: 128 });
     // The hollow the boulder comes down: only seen once the face has gone.
     const hollow = new Body('Hollow in the mountain', { color: '#4b443b' }), y0 = c.y(MOUTH), H = (r, y, f) => loc(c, MOUTH, r, y0 + y, f), A = -CAVE;
@@ -33,16 +34,20 @@ export const throat = {
     // Rock round the hollow, so the hole he leaves in the mountain is dark all the way out.
     { const f = -3.2, P = (a, b, y1, y2) => hollow.quad(H(a, y1, f), H(b, y1, f), H(b, y2, f), H(a, y2, f), shade('#4b443b', -.25 + (hash(a, y1) - .5) * .1)); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) P(e * 10.4, e * 26, -2 + i * 7.4, 5.4 + i * 7.4); P(-10.4, 10.4, 16.5, 25.7); P(-10.4, 10.4, 25.7, 35); }
     c.put(hollow.emit({ doubleSided: true }));
-    // Its dark end stands across the adit, so it waits until both the rider and the lens are through.
-    { const end = new Body('End of the hollow', { color: '#1c1916' }), f = CAVE + 1 - MOUTH; end.quad(H(-10.4, -1.2, f), H(10.4, -1.2, f), H(10.4, 16.5, f), H(-10.4, 16.5, f), '#1c1916'); c.put(end.emit({ doubleSided: true, castShadow: false, cue: { by: 'runner', zone: gateZone(c, CAVE + 9, 9, 9, 3, y0 + 4), seconds: .05, hidden: true, from: { move: [0, -20, 0] } } })); }
+    // The hollow's far end stands round the adit all the time. The adit itself is shut by the roof, which comes down behind him: there is no way back.
+    // The adit comes into it round a bend, so the hole in it is measured where the adit really is.
+    { const [ax, az] = c.plan.world(CAVE + 1, 0), o = loc(c, MOUTH, 0, 0), R = axisRight(c, MOUTH), F = axisForward(c, MOUTH), r0 = (ax - o[0]) * R[0] + (az - o[2]) * R[2], f = (ax - o[0]) * F[0] + (az - o[2]) * F[2];
+      const end = new Body('End of the hollow', { color: '#2a241e' }), Q = (a, b, y1, y2) => end.quad(H(a, y1, f), H(b, y1, f), H(b, y2, f), H(a, y2, f), shade('#2a241e', (hash(a, y1) - .5) * .2)); Q(-10.4, r0 - 4.6, -1.2, 16.5); Q(r0 + 4.6, 10.4, -1.2, 16.5); Q(r0 - 4.6, r0 + 4.6, c.y(CAVE + 1) - y0 + 5.5, 16.5); c.put(end.emit({ doubleSided: true, castShadow: false }));
+      for (const [s, at] of [[CAVE + 2, CAVE + 6.5], [CAVE + 20.5, CAVE + 24.5]]) { const fall = new Body('Roof fall', { color: '#7f725f' }), by = c.y(s); for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) { const w = 2.5 - .3 * hash('rf', s, row, i), x = (i - 1.5) * 1.95 + (row % 2 ? .35 : -.2); lbox(fall, c, s, [clamp(x, -2.9, 2.9), by - .5 + row * 1.95 + 1.05, .8 * (hash('rg', s, row, i) - .5) - row * .45], [w, 2.35, 2.6], shade('#8a7c67', (hash('rh', s, row, i) - .5) * .3), { yaw: hash('ri', s, row, i) * 34 - 17, roll: hash('rj', s, row, i) * 16 - 8 }); }
+        c.put(fall.emit({ solid: true, cue: { by: 'runner', zone: gateZone(c, at, 9, 9, 3, c.y(at) + 2.5), delay: .02, seconds: .4, ease: 'fall', hidden: true, from: { move: [0, 9, 0] }, burst: 9, quake: .5, dust: 7 } })); } }
     for (const e of [-1, 1]) c.ground('Hollow floor', CAVE + 1, MOUTH - 3, { edge: () => e < 0 ? [-10.4, -3.8] : [3.8, 10.4], y: s => c.y(s) - .4, color: '#5a5145', depth: 2, caps: false, extra: { edgeGrinding: false } });
     // --- the god ---
     const god = riverGod(c, MOUTH, y0, { k: 1.18, doorway: 3.9, doorTop: 5.5, core: 8.6 }), wake = gateZone(c, MOUTH + 7, 30, 30, 2), blow = blast(c);
     // What stands in the stone's way is punched clean out; the rest of the face only comes down, so the stone is never hidden by its own blast.
-    c.put(god.heart.emit({ solid: true, cue: { by: 'boulder', burst: 32, quake: 1, dust: 8 } }), god.face.emit({ solid: true, cue: { by: 'boulder', zone: blow, burst: 10, dust: 5 } }));
+    c.put(god.heart.emit({ solid: true, cue: { by: 'boulder', burst: 32, quake: 1, dust: 8 } }), god.face.emit({ solid: true, cue: { by: 'boulder', zone: blow, burst: 17, dust: 5 } }));
     c.put(god.lids.emit({ cue: { by: 'runner', zone: wake, delay: .1, seconds: .42, ease: 'slide', to: { move: [0, 3.6, 0] }, quake: .3 } }));
     c.put(god.eyes.emit({ emissive: '#34d6ea', cue: { by: 'boulder', zone: blow, delay: .1, seconds: 1.5, to: { move: [0, -26, 0] }, gone: true } }));
-    c.put(god.brow.emit({ cue: { by: 'boulder', zone: blow, delay: .28, shake: .28, burst: 9, quake: .7, dust: 8 } }));
+    c.put(god.brow.emit({ cue: { by: 'boulder', zone: blow, delay: .2, shake: .2, burst: 16, quake: .7, dust: 6 } }));
     // The ripcord: a red line down the roof of the adit, across the mouth and up to his eyelids. Run through it and he wakes.
     cord(c, 'Ripcord', MOUTH - .6, 3.6, {});
     { const roof = new Body('Ripcord, along the roof', { color: PAL.cord }); for (const s of range(60, MOUTH - 6, 6).slice(0, -1)) { const a = c.p(s, .9), b = c.p(s + 6, .9), l = Math.hypot(b[0] - a[0], b[2] - a[2]); roof.box([(a[0] + b[0]) / 2, (c.y(s, .9) + c.y(s + 6, .9)) / 2 + 4.86, (a[2] + b[2]) / 2], [.14, .14, l + .1], Math.atan2(b[0] - a[0], b[2] - a[2]) * 180 / Math.PI); } c.put(roof.emit({ castShadow: false }));
@@ -63,6 +68,6 @@ export const throat = {
     shots.push({ s: SPAWN - 2, distance: 6.2, height: 2.1, fov: 50, lead: .4, lift: 1.55 }, { s: 84, distance: 7, height: 2.5, fov: 50, lead: .4, lift: 1.5 }, { s: 118, distance: 7.6, height: 2.4, fov: 52, lead: 0, lift: 1.8 },
       { s: MOUTH - 4, distance: 10, height: 2.2, fov: 56, lead: -2, lift: 3.2 }, { s: MOUTH + 11, distance: 18, height: 4, fov: 64, lead: -4, lift: 8.5 }, { s: MOUTH + 23, distance: 21, height: 5, fov: 64, lead: -3, lift: 7.6 },
       // As the face bursts the lens backs away and closes in at once: he stays the same size and the stone swells behind him.
-      { s: MOUTH + 37, distance: 32, height: 6.6, fov: 34, lead: -2, lift: 6.4 }, { s: MOUTH + 58, distance: 40, height: 9.2, fov: 35, lead: 0, lift: 4 });
+      { s: MOUTH + 37, distance: 32, height: 6.6, fov: 34, lead: -2, lift: 6.6 }, { s: MOUTH + 58, distance: 42, height: 9.4, fov: 32, lead: 0, lift: 5.6 }, { s: MOUTH + 82, distance: 52, height: 11, fov: 31, lead: 3, lift: 4.4 }, { s: MOUTH + 110, distance: 52, height: 11.6, fov: 33, lead: 3.4, lift: 5 }, { s: MOUTH + 138, distance: 50, height: 11.2, fov: 36, lead: 4.2, lift: 3.7 });
   },
 };

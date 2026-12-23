@@ -128,8 +128,9 @@ export class Body {
         ...(solid ? { solidSides: true, ...(edges ? {} : { edgeGrinding: false }) } : { solid: false }), ...extra, ...(this.group ? { grp: this.group } : {}), nm: this.name });
       batch = [];
     };
-    let count = 0;
-    for (const part of this.parts) { if (count + part.v.length > limit && !extra.cue) { flush(); count = 0; } batch.push(part); count += part.v.length; }
+    let count = 0, corners = 0; // the level format takes at most 4,096 triangles in one mesh
+    for (const part of this.parts) { if ((count + part.v.length > limit || corners + part.i.length > 12200) && !extra.cue && !extra.turning) { flush(); count = corners = 0; } batch.push(part); count += part.v.length; corners += part.i.length; }
+    if (corners > 12288) console.warn(`${this.name}: ${corners / 3} triangles in one moving body, the format allows 4,096`);
     flush(); return out;
   }
 }
@@ -145,8 +146,10 @@ export class Course {
 
   /** Rideable ground between two stations of ONE terrace. `edge(s)` gives [left, right] in metres, `cols` the cross samples.
    * The top carries smooth ride normals; the sides are real walls down to `depth` below. */
-  ground(name, a, b, { edge, w = 16, color = '#c4bfb4', side, depth = 7, cols = 2, ds = 2, y, caps = true, front = true, chunk = 56, band = 4, sideColor, extra = {} } = {}) {
-    const edges = edge ?? (() => [-w / 2, w / 2]), part = this.relief.part((a + b) / 2), h = y ?? ((s, u) => this.relief.of(part, s, u)), out = [];
+  ground(name, a, b, { edge, w = 16, color = '#c4bfb4', side, depth = 7, cols = 2, ds = 2, y, caps = true, front = true, chunk = 56, band = 4, sideColor, rims = [1, 1], extra = {} } = {}) {
+    // `rims`: can its left and its right edge be ground? 0 for a side that ends at a wall: there the edge lies hidden in the corner, and a grind on it runs along inside the wall and out at its end.
+    const edges = edge ?? (() => [-w / 2, w / 2]), part = this.relief.part((a + b) / 2); if (!y && (part.a > a + .01 || part.b < b - .01)) console.warn(`${name} (${a} to ${b}) runs over more than one terrace: only ${part.a} to ${part.b} has the right height`);
+    const h = y ?? ((s, u) => this.relief.of(part, s, u)), out = [];
     for (let i = 0, cuts = range(a, b, chunk); i < cuts.length - 1; i++) {
       const S = range(cuts[i], cuts[i + 1], ds), nu = cols, base = this.plan.world((cuts[i] + cuts[i + 1]) / 2, 0), oy = Math.round(h((cuts[i] + cuts[i + 1]) / 2, 0)), o = [Math.round(base[0]), oy, Math.round(base[1])];
       const v = [], nm = [], idx = [], tints = [], P = (s, u, yy) => { const [x, z] = this.plan.world(s, u); return [x - o[0], (yy ?? h(s, u)) - o[1], z - o[2]]; };
@@ -158,14 +161,14 @@ export class Course {
       for (const s of S) for (let j = 0; j < nu; j++) { const u = uAt(s, j), e = .6, s0 = clamp(s - e, a + .001, b - .001), s1 = clamp(s + e, a + .001, b - .001);
         const along = sub(P(s1, u), P(s0, u)), across = sub(P(s, u + e), P(s, u - e)); let n = cross(across, along); if (n[1] < 0) n = n.map(k => -k); push(P(s, u), n, tint(s, u, Math.floor(s / band + .001) % 2 ? .035 : -.05)); }
       for (let r = 0; r < S.length - 1; r++) for (let j = 0; j < nu - 1; j++) { const k = r * nu + j; idx.push(k, k + 1, k + nu + 1, k, k + nu + 1, k + nu); }
-      const top = idx.length / 3;
+      const top = idx.length / 3, one = !rims[0] !== !rims[1]; if (one) for (let r = 0; r < S.length - 1; r++) { const k = r * nu + (rims[0] ? nu - 2 : 0); idx.push(...(rims[0] ? [k, k + 1, k + nu + 1] : [k, k + nu + 1, k + nu])); } // (an edge that belongs to two triangles is none to the game)
       const face = (...q) => { const n = cross(sub(q[1], q[0]), sub(q[3], q[0])), k = v.length / 3, m = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4; for (const p of q) push(p, n, p[1] > m ? wallTop : wallFoot); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
       const low = s => (typeof depth === 'function' ? depth(s) : h(s, 0) - depth);
       for (let r = 0; r < S.length - 1; r++) { const s = S[r], q = S[r + 1], R = uAt(s, nu - 1), R1 = uAt(q, nu - 1), L = uAt(s, 0), L1 = uAt(q, 0);
         face(P(s, R), P(s, R, low(s)), P(q, R1, low(q)), P(q, R1)); face(P(s, L, low(s)), P(s, L), P(q, L1), P(q, L1, low(q))); }
       const cap = (s, front) => { for (let j = 0; j < nu - 1; j++) { const u0 = uAt(s, j), u1 = uAt(s, j + 1), A = P(s, u0), B = P(s, u0, low(s)), C = P(s, u1, low(s)), D = P(s, u1); front ? face(D, C, B, A) : face(A, B, C, D); } };
       if (caps && front && i === 0) cap(S[0], false); if (caps && i === cuts.length - 2) cap(S[S.length - 1], true);
-      out.push({ t: 'mesh', p: o, vertices: v, indices: idx, normals: nm, colors: tints, tex: 'solid', color: '#ffffff', solidSides: true, smoothCollision: true, grindTopTriangles: top, ...extra, nm: name });
+      out.push({ t: 'mesh', p: o, vertices: v, indices: idx, normals: nm, colors: tints, tex: 'solid', color: '#ffffff', solidSides: true, smoothCollision: true, ...(one ? {} : rims[0] ? { grindTopTriangles: top } : { grindTopTriangles: top, edgeGrinding: false }), ...extra, nm: name });
     }
     this.put(out); return out;
   }
@@ -177,14 +180,16 @@ export class Course {
   foot(points) { return points.map(([s, u]) => this.plan.world(s, u)); }
 
   /** A continuous upright wall along the course: smooth to slide on, real to touch. `u(s)` is its inner face. */
-  wall(name, a, b, { u, side, thick = 1.6, h = 3.2, y, base, color = '#9a958a', ds = 4, chunk = 64, extra = {} } = {}) {
-    const at = typeof u === 'function' ? u : () => u, out = [], top = s => (typeof y === 'function' ? y(s) : this.y(s, 0)) + (typeof h === 'function' ? h(s) : h), low = s => base === undefined ? (typeof y === 'function' ? y(s) : this.y(s, 0)) - 3 : typeof base === 'function' ? base(s) : base;
+  wall(name, a, b, { u, side, thick = 1.6, h = 3.2, y, base, color = '#9a958a', ds = 4, chunk = 64, inner = false, extra = {} } = {}) {
+    // Its height is measured from the road at its own foot: beside a banked road the wall climbs with the bank. The last cut still belongs to the terrace it runs along.
+    const at = typeof u === 'function' ? u : () => u, out = [], foot = s => typeof y === 'function' ? y(s) : this.y(s, at(s), s >= b - .01 && s > a), top = s => foot(s) + (typeof h === 'function' ? h(s) : h), low = s => base === undefined ? foot(s) - 3 : typeof base === 'function' ? base(s) : base;
     for (let i = 0, cuts = range(a, b, chunk); i < cuts.length - 1; i++) {
       const S = range(cuts[i], cuts[i + 1], ds), o3 = this.p((cuts[i] + cuts[i + 1]) / 2, 0), o = o3.map(Math.round), v = [], idx = [];
       const P = (s, uu, yy) => { const [x, z] = this.plan.world(s, uu); return [x - o[0], yy - o[1], z - o[2]]; };
       for (const s of S) { const near = at(s), far = near + side * thick; for (const q of [P(s, near, low(s)), P(s, near, top(s)), P(s, far, top(s)), P(s, far, low(s))]) v.push(...q.map(n2)); }
       const f = side > 0 ? (p, q, r, t) => idx.push(p, q, r, p, r, t) : (p, q, r, t) => idx.push(p, r, q, p, t, r);
-      for (let r = 0; r < S.length - 1; r++) { const k = r * 4; for (const [p, q] of [[0, 1], [1, 2], [2, 3]]) f(k + p, k + q, k + 4 + q, k + 4 + p); }
+      for (let r = 0; r < S.length - 1; r++) { const k = r * 4; for (const [p, q] of [[0, 1], [1, 2], [2, 3]]) f(k + p, k + q, k + 4 + q, k + 4 + p);
+        if (inner) idx.push(...(side > 0 ? [k + 1, k + 2, k + 6] : [k + 1, k + 6, k + 2])); } // The game takes as a grind edge what belongs to one triangle only. The outer edge is listed twice, so that he can only ride the inner one and comes off it inside.
       f(0, 3, 2, 1); const e = (S.length - 1) * 4; f(e, e + 1, e + 2, e + 3);
       out.push({ t: 'mesh', p: o, vertices: v, indices: idx, tex: 'solid', color, flatShading: true, solidSides: true, edgeGrinding: false, ...extra, nm: name });
     }
@@ -217,10 +222,11 @@ export function strip(name, P, width, color, extra = {}) {
 }
 
 /** A ball of `radius` rolling over `height(s)` at `pace`: it bridges hollows, rolls over lips and flies off ledges.
- * Returns the height of its lowest point at every station. */
+ * `pace` may change along the way (`pace(s)`). Returns the height of its lowest point at every station. */
 export function rollBall(height, a, b, { radius = 8.2, pace = 22, gravity = 24, step = .5 } = {}) {
-  const S = [], out = []; let c = null, v = 0; const dt = step / pace, reach = Math.min(radius, 6);
+  const S = [], out = [], paceAt = typeof pace === 'function' ? pace : () => pace; let c = null, v = 0; const reach = Math.min(radius, 6);
   for (let s = a; s <= b + 1e-6; s += step) {
+    const pace = paceAt(s), dt = step / pace;
     let rest = -Infinity; for (let d = -reach; d <= reach; d += .5) { const q = s + d; if (q < a || q > b) continue; const y = height(q); rest = Math.max(rest, y + Math.sqrt(radius * radius - d * d)); }
     if (c === null) c = rest;
     else { const free = c + v * dt - gravity * dt * dt / 2; if (free > rest) { c = free; v -= gravity * dt; } else { const before = c; c = rest; v = Math.min((rest - before) / dt, pace * .4); } }

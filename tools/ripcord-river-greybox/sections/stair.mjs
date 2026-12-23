@@ -1,9 +1,9 @@
 // 2. The broken stair: a giant's staircase of terraces. Verb: drop, weave, bound.
-import { Body, PAL, loc, lbox, cliff, column, avenue, rubble, falling, crates, water, cascade, gateZone, axisForward, axisRight, lip, chevrons, nosed, thrown, LENS } from '../parts.mjs';
+import { Body, PAL, loc, lbox, cliff, column, avenue, rubble, falling, crates, water, cascade, gateZone, axisForward, axisRight, lip, chevrons, nosed, thrown, parapet, sideRamp, LENS } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, clamp } from '../kit.mjs';
 import { MOUTH, blast } from './throat.mjs';
 
-const E = { t2: 176, t3: 238, stairs: [300, 313, 326], split: 339, neck: 402, brink: 458, far: 465, gate: 492 };
+const E = { t2: 176, t3: 246, stairs: [300, 313, 326], split: 339, neck: 402, brink: 458, far: 465, gate: 492 };
 export const GATE_A = E.gate;
 const swell = (s, a, b) => smooth((s - a) / 7) * smooth((b - s) / 7);
 export const stair = {
@@ -11,52 +11,73 @@ export const stair = {
   layout({ plan, relief }) {
     plan.go(26); plan.go(58, -14); plan.go(84, 22); plan.go(96, -20); plan.go(E.gate - plan.length, 12);
     relief.to(E.t2, -1.4); relief.drop(4);
-    relief.to(E.t3, -3, (s, u) => (.55 * Math.sin((s - 186) / 15 * 2 * Math.PI) + .018 * Math.max(0, Math.abs(u) - 5) ** 2) * swell(s, 184, 232)); relief.drop(5);
-    relief.to(288, -2.6, (s, u) => .35 * Math.sin(s / 11 * 2 * Math.PI + u * .25) * swell(s, 246, 288)); relief.to(E.stairs[0], .9);
+    relief.to(E.t3, -3, (s, u) => (.55 * Math.sin((s - 186) / 15 * 2 * Math.PI) + .018 * Math.max(0, Math.abs(u) - 5) ** 2) * swell(s, 186, 238)); relief.drop(5);
+    relief.to(288, -2.6, (s, u) => .35 * Math.sin(s / 11 * 2 * Math.PI + u * .25) * swell(s, 254, 288)); relief.to(E.stairs[0], .9);
     relief.drop(3.6); relief.to(E.stairs[1], -.3); relief.drop(3); relief.to(E.stairs[2], -.3); relief.drop(3); relief.to(E.split, -.4);
     relief.to(E.neck, -3.6, (s, u) => .5 * Math.sin((s - 345) / 13 * 2 * Math.PI) * swell(s, 346, 398)); relief.to(E.brink - 9, -2.6); relief.to(E.brink, 1.1); relief.drop(1.5); relief.to(E.gate, -1.2);
   },
-  build({ c, shots, paces, guide }) {
-    const col = PAL.sand, half = 10;
+  build({ c, shots, paces, paceKeys, guide }) {
+    const col = PAL.sand, half = 10, own = [0, 0]; // (the terraces' own edges lie behind their walls: he grinds the walls, not what is beyond them)
     const crack = s => 2.7 * smooth((s - 350) / 7) * smooth((384 - s) / 7);
-    c.ground('Mouth ledge', MOUTH, E.t2, { edge: s => { const g = lerp(5.2, 11.5, smooth((s - MOUTH) / 18)); return [-g, g]; }, color: col, depth: 16, cols: 3 });
-    c.ground('Terrace 2', E.t2, E.t3, { w: 2 * half, color: shade(col, -.05), depth: 14, cols: 7, ds: 1.6 });
-    c.ground('Terrace 3', E.t3, 288, { w: 21, color: shade(col, .04), depth: 14, cols: 7, ds: 1.6 }); c.ground('Stair head', 288, E.stairs[0], { w: 21, color: shade(col, .1), depth: 14 });
-    [[E.stairs[0], E.stairs[1]], [E.stairs[1], E.stairs[2]], [E.stairs[2], E.split]].forEach(([a, b], i) => c.ground(`Stair ${i + 1}`, a, b, { w: 21 + i, color: shade(col, i % 2 ? .02 : -.06), depth: 12 }));
-    c.ground('Split, left', E.split, 400, { edge: s => [-10.5, Math.min(0, -crack(s))], color: shade(col, -.02), depth: 14, cols: 4, ds: 1.6 }); c.ground('Split, right', E.split, 400, { edge: s => [Math.max(0, crack(s)), 10.5], color: shade(col, -.02), depth: 14, cols: 4, ds: 1.6 });
-    c.ground('The neck', 400, E.brink - 9, { edge: s => { const g = lerp(10.5, 7, smooth((s - 400) / 12)); return [-g, g]; }, color: shade(col, .05), depth: 18, cols: 3 }); c.ground('Neck kicker', E.brink - 9, E.brink, { w: 14, color: PAL.line, sideColor: shade(PAL.sandDark, -.14), depth: 18 });
-    c.ground('Gate terrace', E.far, E.gate, { w: 20, color: shade(col, -.03), depth: 16, cols: 3 });
+    c.ground('Mouth ledge', MOUTH, E.t2, { edge: s => { const g = lerp(5.2, 11.5, smooth((s - MOUTH) / 18)); return [-g, g]; }, color: col, depth: 16, cols: 3, rims: own });
+    c.ground('Terrace 2', E.t2, E.t3, { edge: s => { const g = lerp(12.6, half, smooth((s - 189) / 14)); return [-g, g]; }, color: shade(col, -.05), depth: 14, cols: 7, ds: 1.6, rims: own }); // Every terrace begins a little wider than the one above it ends: whoever comes off a wall there lands inside the next.
+    c.ground('Terrace 3', E.t3, 288, { edge: s => { const g = lerp(11.3, 10.5, smooth((s - 254) / 8)); return [-g, g]; }, color: shade(col, .04), depth: 14, cols: 7, ds: 1.6, rims: own }); c.ground('Stair head', 288, E.stairs[0], { w: 21, color: shade(col, .1), depth: 14, rims: own });
+    [[E.stairs[0], E.stairs[1]], [E.stairs[1], E.stairs[2]], [E.stairs[2], E.split]].forEach(([a, b], i) => c.ground(`Stair ${i + 1}`, a, b, { edge: () => [-11.3 - i * .5, 10.9], color: shade(col, i % 2 ? .02 : -.06), depth: 12, rims: own }));
+    const outer = s => lerp(12.3, 10.5, smooth((s - 353) / 14)), righter = s => lerp(11.4, 10.6, smooth((s - 372) / 26)), FOOT = 349, HEAL = 385, below = { color: shade(col, -.02), depth: 14, ds: 1.6 };
+    c.ground('Stair foot', E.split, FOOT, { edge: s => [-outer(s), righter(s)], cols: 5, ...below, rims: own }); c.ground('Split, left', FOOT, HEAL, { edge: s => [-outer(s), Math.min(0, -crack(s))], cols: 4, ...below, rims: [0, 1] }); c.ground('Split, right', FOOT, HEAL, { edge: s => [Math.max(0, crack(s)), righter(s)], cols: 4, ...below, rims: [1, 0] });
+    c.ground('Below the crack', HEAL, E.neck, { edge: s => [-outer(s), righter(s)], cols: 5, ...below, rims: own });
+    c.ground('The neck', E.neck, E.brink - 9, { edge: s => { const g = lerp(11, 7, smooth((s - 412) / 16)); return [-g, g]; }, color: shade(col, .05), depth: 18, cols: 3, rims: own }); c.ground('Neck kicker', E.brink - 9, E.brink, { w: 14, color: PAL.line, sideColor: shade(PAL.sandDark, -.14), depth: 18, rims: own });
+    c.ground('Gate terrace', E.far, E.gate, { edge: s => { const g = lerp(10.6, 11.2, smooth((s - 476) / 8)); return [-g, g]; }, color: shade(col, -.03), depth: 16, cols: 3, rims: own });
     for (const [s, w] of [[E.t2, 11.4], [E.t3, half], [E.stairs[0], 10.4], [E.stairs[1], 10.4], [E.stairs[2], 10.9]]) lip(c, 'Ledge line', s, -w, w, PAL.white, .8);
-    lip(c, 'Brink line', E.brink, -7, 7, PAL.warn, .8);
+    lip(c, 'Brink line', E.brink, -7, 7, PAL.white, .8);
+    // A broken parapet on both sides of the giant's stair: nobody rolls off it by accident. What fell on it has knocked holes in it.
+    const rim = (a, b, u, gaps = [], sides = [-1, 1], more = {}) => { for (const e of sides) parapet(c, 'Parapet', a, b, e, { u, gaps: gaps.filter(g => (g[2] ?? e) === e), ...more }); };
+    // Below every ledge it starts as high as the terrace he comes from and slopes down with his flight, like the cheek of a stair: he cannot sail over the side.
+    const cheek = (a, b, u, drop, sides = [-1, 1], more = {}) => { for (const e of sides) parapet(c, 'Stair cheek', a, b, e, { u, h: s => .95 + drop * (1 - smooth((s - a) / (b - a))), thick: 1, ds: 2, color: shade(PAL.cream, -.05), ...more }); };
+    rim(MOUTH + 16, E.t2, s => lerp(5.2, 11.5, smooth((s - MOUTH) / 18)) - .7); const after = s => lerp(11.6, half - .7, smooth((s - 188) / 14)); cheek(E.t2, 196, after, 4); rim(196, E.t3, after, [[230.5, 238, 1]]); cheek(E.t3, 259.5, s => lerp(10.3, 9.8, smooth((s - 252) / 7.5)), 5); rim(259.5, E.stairs[0], () => 9.8, [[259.5, 268, -1]], [-1]); rim(259.5, E.stairs[0], () => 9.8, [], [1], { grind: false });
+    // On his left the walls widen with the stairs. On his right they keep one line, with the rail along the top; past its end the wall steps back and stands taller: the road bends away under him there, and it keeps him in. Only the rail itself can be ground here, not the wall under it.
+    const FLIGHTS = [[E.stairs[0], E.stairs[1], 10.3, 3.6], [E.stairs[1], E.stairs[2], 10.8, 3], [E.stairs[2], E.split, 11.3, 3]], RAIL_END = 344;
+    for (const [a, b, u, drop] of FLIGHTS) { cheek(a, b, () => u, drop, [-1]); cheek(a, b, () => 9.8, drop, [1], { grind: false }); }
+    rim(E.split, 400, s => outer(s) - .7, [], [-1]); rim(E.split, RAIL_END, () => 9.8, [], [1], { grind: false }); rim(RAIL_END, 400, s => righter(s) - .75, [], [1], { h: s => .95 + 1.9 * (1 - smooth((s - 368) / 20)), chunk: 99 }); rim(400, E.brink - 9, s => lerp(11, 7, smooth((s - 412) / 16)) - .65);
+    // Over the gap only the floor is gone: its two side walls still stand. Behind them the parapet steps out, so that whoever ground his way across comes down on the terrace.
+    rim(484, E.gate - .3, () => 10.4, [], [-1, 1], { h: 1.7 });
+    { const u = s => lerp(6.9, 9.6, smooth((s - E.brink) / 12)), h = s => 1 + 2.4 * smooth((s - E.brink + 9) / 6) * smooth((484 - s) / 14); for (const e of [-1, 1]) c.wall('Wall over the gap', E.brink - 9, 484, { u: s => e * u(s), side: e, thick: 1.1, h, inner: true, base: s => c.y(s, 0) - lerp(6, 2.6, Math.abs(s - 466) / 18), ds: 2, color: shade(PAL.cream, -.08), extra: { edgeGrinding: undefined } }); }
     // Terrace 2: his face comes down round the rider. Each piece lands well ahead, left, right, left, and then it is something to weave through.
     const chunk = (name, s, u, [w, h, d], o, tint = 0) => { const b = new Body(name, { color: PAL.stone }), y = c.y(s), n = Math.max(1, Math.round(w / 2.2)), e = Math.sign(u) || 1; // cut corner toward the open side
       for (let i = 0; i < n - 1; i++) lbox(b, c, s, [u + e * ((i + 1.5) * w / n - w / 2), y - .4 + h / 2, 0], [w / n - .04, h - (i % 2) * .3, d - (i % 2) * .2], shade(PAL.stone, tint + (hash(name, s, i) - .5) * .16)); b.prism(nosed(c, s, u - e * (w / 2 - w / n / 2), [w / n - .04, d], { only: -e, cut: Math.min(1.3, w / n * .6), along: d * .6 }), y - .4, y + h - .4, shade(PAL.stone, tint + .06), { capBottom: true }); return thrown(c, b, s, u, { zone: blast(c), ...o }); };
-    chunk('Thrown block', 211, -5, [6.4, 3, 3.2], { delay: .06, seconds: .84, back: 40, up: 30, side: 4 }); chunk('Thrown block', 227, 5, [6.6, 3.4, 3.2], { delay: .16, seconds: 1.2, back: 48, up: 38, side: -6 }, .05); chunk('Thrown block', 253, -6.4, [6.4, 3.6, 3.4], { delay: .5, seconds: 1.7, back: 60, up: 52, side: 8, spin: 400 }, -.04);
+    // One lands in the lane and is the first thing he has to steer round; the others only knock holes in the parapet.
+    chunk('Thrown block', 214, 3.4, [7.8, 3.2, 3.2], { delay: .06, seconds: .95, back: 40, up: 28, side: 17 }, .05); chunk('Thrown block', 234, 9.2, [3.6, 3.4, 4.4], { delay: .3, seconds: 1.25, back: 46, up: 38, side: 22 }); chunk('Thrown block', 263.6, -9.4, [4, 3.8, 4.6], { delay: .5, seconds: 1.7, back: 56, up: 46, side: -22, spin: 400 }, -.04);
+    chevrons(c, 'Way past the first block', [188.5, 192.5], -1.4, { size: 1.5, side: -1 }); chevrons(c, 'Way past the first block', [200, 204.5], -3.4, { size: 1.5 });
+    // A low kicker in the lane he has just learnt: the first small flight, for nothing but the fun of it.
+    sideRamp(c, 'First kicker', 220.5, 227.5, -4.2, .9); c.fruit([229.5, 232.5, 235.5].map((s, i) => c.p(s, -4.2, [1.95, 1.75, 1.1][i])));
     for (const [s, u, w, delay, seconds, back, up] of [[196, -16, 4, .02, .7, 30, 24], [218, -19, 5.4, .2, 1, 40, 34], [236, -15.5, 3.4, .35, 1.3, 46, 40], [262, -20, 6, .6, 1.7, 58, 52]]) { const b = new Body('Thrown block, into the river', { color: PAL.stone }), y = c.y(s) - 3.6; b.blob([...loc(c, s, u, y + w * .2, 0)], [w * .62, w * .5, w * .62], shade(PAL.stone, (hash('tr', s) - .5) * .16), `tr${s}`, .2); thrown(c, b, s, u, { zone: blast(c), delay, seconds, back, up, solid: false, burst: undefined, dust: 5, quake: .15 }); }
-    guide([[180, 0], [190, 0], [207, 3.8], [214, 3.8], [223, -3.4], [231, -3.4], [238, 0]], { to: 236 });
-    crates(c, 209, 7.8, [[0, 0], [1, 0], [2, 0]]);
+    guide([[180, 0], [190, -.6], [206, -4], [217, -4.2], [228, -4.2], [240, -1.6], [246, .4]], { to: 218 });
+    crates(c, 206, 8, [[0, 0], [1, 0], [2, 0]]);
     // Terrace 3: a column twice the height of the road comes down across it.
-    const fell = 270, by = c.y(fell) - .3, len = 16.8, col1 = new Body('Toppled column', { color: PAL.stone });
+    const fell = 282, by = c.y(fell) - .3, len = 14.8, col1 = new Body('Toppled column', { color: PAL.stone });
     for (let i = 0; i < 6; i++) lbox(col1, c, fell, [-13.5 + (i + .5) * len / 7, by + 1.5, 0], [len / 7 - .04, 3 - i * .1, 3 - i * .1], shade(PAL.stone, (hash('tc', i) - .5) * .14 + (i % 2 ? .05 : 0)));
     col1.prism(nosed(c, fell, -13.5 + 6.5 * len / 7, [len / 7 - .04, 2.4], { only: 1, cut: 1.3, along: 2 }), by, by + 2.4, shade(PAL.stone, .1), { capBottom: true });
-    falling(c, col1, { at: 232, seconds: 1.05, turn: 88, axis: axisForward(c, fell).map(v => -v), pivot: loc(c, fell, -13.5, by, 0).map(n2), quake: .7, dust: 5 });
+    falling(c, col1, { at: 231, seconds: 1.05, turn: 88, axis: axisForward(c, fell).map(v => -v), pivot: loc(c, fell, -13.5, by, 0).map(n2), quake: .7, dust: 5 });
     const plinth = new Body('Column plinth', { color: PAL.stoneDark }); lbox(plinth, c, fell, [-15.4, by - 7, 0], [4.2, 15, 4.6]); c.put(plinth.emit({ solid: true }));
-    chevrons(c, 'Way round the column', [254, 258.5, 263], 6.4, { size: 1.5 }); guide([[240, 0], [249, 0], [264, 6.9], [275, 6.9], [290, 0]], { from: 246 });
-    // The stairs: bound down them, or take the rail along the edge.
-    const railAt = (s, h) => c.p(s, 9.7, h, undefined); const R = [[293, .95], [300, 1.0], [312, 2.3], [325, 2.2], [337, .95], [343, .9]].map(([s, h]) => railAt(s, h)); c.rail('Stair rail', R);
-    for (const s of [293.5, 300, 312.4, 325.4, 337]) { const q = railAt(s, 0), top = s === 312.4 || s === 325.4 ? 2.2 : .95, b = new Body('Rail post', { color: '#6d6a63' }); b.box([q[0], q[1] + top / 2 - .1, q[2]], [.16, top, .16]); c.put(b.emit({ solid: false })); }
-    c.fruit([296, 301, 306, 311, 316, 321, 326, 331, 336].map(s => { const y = lerp(R[0][1], R[4][1], (s - 293) / 44); return [railAt(s, 0)[0], n2(y + 1.1), railAt(s, 0)[2]]; }));
-    guide([[300, 0], [340, 0]], { step: 4.4, lift: s => 1 + 1.5 * Math.max(0, 1 - ((s - 300) % 13) / 8) });
+    chevrons(c, 'Way round the column', [237.5, 241.5], .4, { size: 1.5, side: 1 }); chevrons(c, 'Way round the column', [257.5, 262], s => lerp(2.2, 3.8, (s - 257.5) / 4.5), { size: 1.5, side: 1 }); chevrons(c, 'Way round the column', [268, 272.5], 5.4, { size: 1.5 }); guide([[246, .4], [258, 1.6], [272, 5.4], [284, 5.8], [292, 6]], { from: 258, to: 290 });
+    // The stairs: bound down them, take the rail along the edge, or fly over the first two off the ramp. Each way has its box.
+    const RAIL = 9.93; sideRamp(c, 'Stair ramp', 287, 295.5, 5.8, 1.6, { w: 2.2, extra: { edgeGrinding: false } }); for (const [s, up] of [[302.5, 2.6], [306, 1.6], [309.4, -.9]]) c.crate(s, 5.8, { y: c.y(295, 5.8) + up });
+    c.crate(348, 9.75, {}); c.crate(349.2, 9.75, {});
+    // The rail lies on the wall and goes down the stairs as the wall does, in three waves. In the lane itself its tube would throw whoever brushes it.
+    const cap = s => { const f = FLIGHTS.find(([a, b]) => s > a && s < b); return c.y(s, 9.8) + .95 + (f ? f[3] * (1 - smooth((s - f[0]) / (f[1] - f[0]))) : 0); }, onWall = (s, up) => { const [x, z] = c.plan.world(s, RAIL); return [x, n2(cap(s) + up), z]; };
+    c.rail('Stair rail', [261, 267, 273, 279, 285, 291, 297, ...FLIGHTS.flatMap(([a, b]) => [.01, .13, .26, .38, .5, .62, .74, .87, .99].map(k => a + (b - a) * k)), 341.5, RAIL_END - .1].map(s => onWall(s, .08)));
+    c.fruit([292, 297, 302, 306.5, 311, 316, 320.5, 325, 330, 335].map(s => onWall(s, 1.1)));
+    guide([[300, 6.1], [315, 1.2], [326, 0], [340, 0]], { from: 318, step: 4.4, lift: s => 1 + 1.5 * Math.max(0, 1 - ((s - 300) % 13) / 8) });
     crates(c, 340, 7.6, [[0, 0], [0, -1], [1, 0], [1, -1]]);
     // The split: a crevasse opens; the left bank hops, the right bank rolls through crates.
     rubble(c, 'Crevasse wall', 367, -6.6, [7.6, 1, 1.6], { color: PAL.brick, split: [4, 1, 1] }); crates(c, 358, 6.6, [[0, -1], [0, 0], [0, 1]]); crates(c, 376, 6.6, [[0, -.5], [0, .5]]);
-    guide([[342, 0], [354, 6.6], [382, 6.6], [398, 0]], { from: 344 });
+    chevrons(c, 'Way past the crevasse', [331, 335], 2.6, { size: 1.5, side: 1 }); guide([[342, 0], [354, 6.4], [382, 6.4], [398, 1]], { from: 344 });
     c.fruit(range(355, 379, 4).map(s => c.p(s, -6.6, .9 + 1.7 * smooth(1 - Math.abs(s - 367) / 6))));
     const dark = new Body('Crevasse', { color: PAL.dark }); { const P = (s, u, d) => { const [x, z] = c.plan.world(s, u); return [x, c.y(s) - d, z]; }; for (let s = 350; s < 384; s += 4) dark.quad(P(s, -3, 13), P(s, 3, 13), P(s + 4, 3, 13), P(s + 4, -3, 13), PAL.deep); } c.put(dark.emit({ doubleSided: true }));
     // The neck: columns the boulder ploughs through; slabs come down left, then right.
     avenue(c, 'Neck column', [418, 432, 446], { u: 7.9, h: 10, r: .9, color: PAL.stone });
-    for (const [s, e, at] of [[416, -1, 378], [437, 1, 399]]) { const b = new Body('Fallen lintel', { color: PAL.brick }); for (let i = 1; i < 4; i++) lbox(b, c, s, [e * (1.6 + i * 1.5), c.y(s) + 1.1, 0], [1.46, 3, 2.6], shade(PAL.brick, (hash('fl', s, i) - .5) * .16)); b.prism(nosed(c, s, e * 1.6, [1.46, 2.6], { only: -e, cut: 1.1, along: 1.9 }), c.y(s) - .4, c.y(s) + 2.6, shade(PAL.brick, .08), { capBottom: true }); falling(c, b, { at, seconds: .9, move: [0, 17, 0], turn: 24 * e, axis: axisForward(c, s), quake: .5, dust: 3 }); }
-    guide([[402, 1], [413, 3.8], [419, 3.8], [434, -3.8], [440, -3.8], [452, 0], [492, 0]], { to: 448 });
+    for (const [s, e, at] of [[412, -1, 360], [438.5, 1, 356]]) { const b = new Body('Fallen lintel', { color: PAL.brick }); for (let i = 1; i < 5; i++) lbox(b, c, s, [e * (-.4 + i * 1.5), c.y(s) + 1.1, 0], [1.46, 3, 2.6], shade(PAL.brick, (hash('fl', s, i) - .5) * .16)); b.prism(nosed(c, s, e * -.4, [1.46, 2.6], { only: -e, cut: 1.1, along: 1.9 }), c.y(s) - .4, c.y(s) + 2.6, shade(PAL.brick, .08), { capBottom: true }); falling(c, b, { at, seconds: .9, move: [0, 17, 0], turn: 24 * e, axis: axisForward(c, s), quake: .5, dust: 3 }); }
+    chevrons(c, 'Way past the first lintel', [388, 392.5], 2.2, { size: 1.5, side: 1 }); chevrons(c, 'Way past the second lintel', [417.5, 421.5], -.4, { size: 1.4, side: -1 }); guide([[400, 1.4], [409, 3.7], [415, 3.7], [434, -3.7], [441, -3.7], [452, 0], [492, 0]], { to: 446 });
     c.fruit([452, 456, 460, 464, 468].map((s, i) => c.p(s, 0, 0, c.y(E.brink) + [1.1, 1.8, 2.1, 1.6, .2][i] - .4)));
     // --- what stands round it: the drop on one side, the river and its cliff on the other ---
     const lake = c.y(E.gate) - 30;
@@ -67,7 +88,8 @@ export const stair = {
     { const [x, z] = c.plan.world(320, 30); c.put({ t: 'pit', p: [n2(x), n2(lake + 1), n2(z)], s: [420, 1, 560], invisible: true, nm: 'The lake' }); }
     // The terraces' own cascades, beside the road.
     for (const [a, b] of [[MOUTH + 4, E.t2], [E.t2, E.t3], [E.t3, E.stairs[0]], [E.stairs[0], E.neck], [E.neck, E.gate]]) { const y0 = c.y((a + b) / 2) - 3.2; const g = b === E.gate ? 21 : 26; water(c, 'River', a, b, { edge: () => [-g, -11.6], y: s => y0 }); const f = new Body('Cascade', { color: PAL.foam }), y1 = b === E.gate ? lake : c.y(Math.min(E.gate - 2, b + 12)) - 3.2; cascade(f, c, b, -g, -11.6, y0 + .02, Math.min(y1, y0 - 1), { f: -.3, out: clamp((y0 - y1) * .5, 1.4, 5), step: 2.1, seed: `rv${Math.round(a)}` }); c.put(f.emit({ doubleSided: true, castShadow: false })); }
-    paces[1] = 22.4;
-    shots.push({ s: 220, ...LENS.road, height: 10.8 }, { s: 262, ...LENS.road, height: 10.8 }, { s: 300, ...LENS.low }, { s: 338, ...LENS.road, height: 10.6, lift: 3.2 }, { s: 372, ...LENS.road, height: 10.6, lift: 2.8 }, { s: 400, ...LENS.road }, { s: 450, ...LENS.gate });
+    // The stone is close behind him out of the mouth. From the first block on it hangs back, so that one fall can be ridden out, and down the stairs, where he is quickest himself, it picks up again.
+    paces[1] = 22.4; for (const [s, pace] of [[MOUTH, 21.8], [150, 18.6], [168, 17.6], [192, 22], [235, 20.8], [262, 25.2], [300, 22.6], [340, 23.2], [380, 24.2], [412, 24.2]]) paceKeys.push({ s, pace });
+    shots.push({ s: 300, ...LENS.low, height: 7.6, fov: 37, lift: 2.7 }, { s: 338, ...LENS.road, height: 10.6, lift: 3.2 }, { s: 372, ...LENS.road, height: 10.6, lift: 2.8 }, { s: 400, ...LENS.road }, { s: 450, ...LENS.gate });
   },
 };

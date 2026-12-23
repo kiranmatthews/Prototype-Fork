@@ -11,13 +11,15 @@ export function gatehouse(c, name, s, { half = 4.6, top = 6.4, width = 34, heigh
     const d = Math.hypot(x, yy - socket) / socket, inset = d < 1.02 ? 1.5 : d < 1.32 ? -.7 : 0; // the socket sits back, its ring stands proud
     lbox(b, c, s, [x, y0 + yy, depth / 2 + inset], [bw - .05, bh - .05, depth - inset], d >= 1.02 && d < 1.32 ? shade(trim, (hash(name, r, k) - .5) * .12) : shade(color, (hash(name, r, k) - .5) * .13 - (d < 1.02 ? .12 : 0)));
   }
+  // The joints between the blocks stay visible, but no daylight comes through them.
+  { const T = depth - .56, t = .3, dark = shade(color, -.45), H = rows * bh - .1, W = width / 2 - .1; for (const e of [-1, 1]) lbox(b, c, s, [e * (half + 1 + W) / 2, y0 + H / 2, T], [W - half - 1, H, t], dark); lbox(b, c, s, [0, y0 + (top + 1 + H) / 2, T], [half * 2 + 2, H - top - 1, t], dark); }
   // The doorway's own plumb cheeks and lintel are what a rider meets.
   for (const e of [-1, 1]) lbox(b, c, s, [e * (half + 1.1), y0 + top / 2, depth / 2 + .5], [2.2, top, depth - 1], shade(color, -.1)); lbox(b, c, s, [0, y0 + top + 1.1, depth / 2 + .5], [half * 2 + 4.4, 2.2, depth - 1], shade(trim, .06));
   c.put(b.emit({ solid }));
 }
 export function refugeDoor(c, s, name, { w = 9.2 } = {}) {
   const y = c.y(s); c.put({ t: 'tumblezone', checkpointTrip: true, p: c.p(s + .4, 0, 5.8), s: [w, 12, 1.4], yaw: c.yaw(s), nm: `${name}: board trip` });
-  c.put({ t: 'platform', p: c.p(s + .4, 0, .11), s: [w, .22, .9], yaw: c.yaw(s), tex: 'solid', color: PAL.warn, edgeGrinding: false, nm: `${name}: sill` });
+  c.put({ t: 'platform', p: c.p(s + .4, 0, .11), s: [w, .22, .9], yaw: c.yaw(s), tex: 'solid', color: PAL.white, edgeGrinding: false, nm: `${name}: sill` });
 }
 const A = GATE_A, B = GATE_A + 46;
 export const HALL_END = B;
@@ -26,7 +28,7 @@ export const keystone = {
   layout({ plan, relief }) { plan.go(B - plan.length); relief.to(B, -.6); },
   build({ c, shots, guide, act }) {
     gatehouse(c, 'Keystone gate', A, { height: 28, width: 40 }); refugeDoor(c, A, 'Keystone hall'); wings(c, 'Gate wing', A, { from: 10.3, len: 15, color: PAL.stone });
-    c.ground('Hall floor', A, B, { w: 13.4, color: PAL.tealPale, depth: 8 });
+    c.ground('Hall floor', A, B, { w: 13.4, color: PAL.tealPale, depth: 8, rims: [0, 0] });
     for (const e of [-1, 1]) c.wall('Hall wall', A + 3, B - 1, { u: e * 6.7, side: e, thick: 2, h: 8.4, color: e < 0 ? PAL.tealDark : shade(PAL.tealDark, -.06), chunk: 48 });
     // Ribs, and a roof with openings that let the light down.
     const ribs = new Body('Hall ribs', { color: PAL.tealPale }); for (let s = A + 6; s < B - 2; s += 8) { for (const e of [-1, 1]) lbox(ribs, c, s, [e * 6.35, c.y(s) + 4.2, 0], [.7, 8.6, 1.1], shade(PAL.tealPale, -.06)); lbox(ribs, c, s, [0, c.y(s) + 8.7, 0], [13.6, 1, 1.2]); } c.put(ribs.emit({}));
