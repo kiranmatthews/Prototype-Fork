@@ -550,8 +550,8 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
   S = r(edge + 4.4 + 3 * step + 3.4); PY = r(PY + 4 * up);
 }
 // 12 · THE WAVE. The count-in's hops again, and a ball swinging into every gap, from the left, from the right, from the
-// left. Each is a quarter of a swing behind the last: jump as the first one leaves, keep jumping every two beats, and
-// every ball has just gone when he gets there. Whoever comes straight from the nets comes as the first one leaves.
+// left. Each is two beats behind the last: jump as the first one leaves, keep jumping every two beats, and every ball is right
+// out when he gets there. Whoever comes from the ropes in time comes as the first one leaves, whichever swing he let go on.
 // (Their chains hang beside the lane: none of them ever crosses the lens.)
 {
   part('wave');
@@ -580,7 +580,8 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
   const end = edge + (n - 1) * HOP + 3.4, first = end + 11.2, plank = r(first - 1.5), quay = r(first + HOP + 3), face = r(end + 30.3);
   gulf(edge, end - 1.8, PY, 'Wave: open water');
   pier(end - 1.8, plank, PY, 'Wave: the deck after');
-  pier(plank, quay, PY, 'Wave: the plank', 2.6, MINT);
+  // (a length of plank of its own colour under each of them: so three are seen, and which of them is shut)
+  [plank, first + 2.1, first + 6.3, quay].forEach((s, i, all) => { if (i < 3) pier(s, all[i + 1]!, PY, `Wave: the plank under whirler ${i + 1}`, 2.6, i % 2 ? CORAL : MINT); });
   gulf(plank, quay, PY, 'Wave: the water under the plank');
   for (let i = 0; i < 3; i++) foeOn('spinner', first + i * HOP / 2, i % 2 ? .35 : -.35, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 3.733, phase: 2.033, wake: HOP });
   // THE FUSE. Or he blows them away. At the left corner of the deck stands a TNT, and from there a row of Nitros runs along
