@@ -546,8 +546,8 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // end of a bare wedge draws down whoever ends a step on it. (The towers take a sixth of his speed, so the kicker is as much higher.)
   const kick = 1.8, tower: Box[] = ['wood', 'wood', 'wood'];
   stack(lip - 10.8, Y, tower, 'Into the net: the tower on the deck');
-  // (a hand narrower than the deck it lies on, so that the one's side does not flicker through the other's)
-  add({ t: 'ramp', p: [r(lip - 6.43 / 2), Y, LINE], len: 6.43, rise: kick, w: DEPTH - .3, yaw: -90, tex: 'pavement', color: CORAL, paint: 'chevrons|ply', grp: GR.deck, nm: 'Into the net: the kicker' });
+  ramp(lip - 6.43, lip, Y, kick, 'Into the net: the kicker');
+  components[components.length - 1].w = DEPTH - .3; // (a hand narrower than the deck it lies on, so that the one's side does not flicker through the other's)
   deck(lip - .05, lip + 1.65, Y + kick, 'Into the net: the nose of the kicker', CORAL, .3, 'coral|cream|free');
   for (const z of [-2.4, 2.4]) for (const [x, tall] of [[lip - 2.6, .8], [lip + .2, kick - .3], [lip + 1.3, kick - .3]]) beam('timber', x, Y + tall / 2, LINE + z, .3, tall, .3);
   stack(lip + .85, Y + kick, tower, 'Into the net: the tower on the nose');
