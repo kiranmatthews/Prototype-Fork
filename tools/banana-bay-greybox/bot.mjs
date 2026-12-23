@@ -1,7 +1,7 @@
 // A scripted player that runs Banana Bay (Grey Box) with the real Player and Level, move by move, off the route its acts
 // record. A failed move is told and he is put down at its end to go on, so one run tests the whole course.
 //   node tools/banana-bay-greybox/bot.mjs [--only=act,act] [--from=s] [--to=s] [--late=4] [--sides] [--trace] [--file=level.json]
-// --late plays every press that many frames late; --sides plays the optional ways instead.
+// --late plays every press that many frames late; --sides plays the optional ways instead; --posed works out his pose in every frame.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
@@ -9,12 +9,15 @@ import { Coast, line } from './coast.mjs';
 const DEG = Math.PI / 180;
 
 /** Plays `course` (what Coast records) on `data` (the level file). Gives how many moves failed. */
-export async function play({ server, scene, player: p, CONST }, data, course, { only, from = -1, to = 1e9, late = 0, sides = false, trace = false, say = console.log } = {}) {
+export async function play({ server, scene, player: p, CONST }, data, course, { only, from = -1, to = 1e9, late = 0, sides = false, trace = false, posed = false, say = console.log } = {}) {
   const { Level } = await server.ssrLoadModule('/src/level.ts'), k = Object.assign(new Coast(), course), laneY = line([...k.lane].sort((a, b) => a[0] - b[0]));
   p.competitionMode = false; p.endlessDeaths = true; delete p.die; delete p.bail;
   const L = new Level(scene, { id: 'banana-bay-greybox', name: data.name, data }); scene.updateMatrixWorld(true); p.respawn(L, true);
   const dt = CONST.fixedStep, queue = []; let frame = 0, prev = {}, here = 6, lost = null, wasSpin = false, failed = 0;
   const die = p.die.bind(p), bail = p.bail.bind(p); p.die = (...a) => { lost ??= `died (${a.filter(q => typeof q !== 'object').join(',')})`; return die(...a); }; p.bail = (...a) => { lost ??= `bailed (${a[1] ?? 'balance'})`; return bail(...a); };
+  // His pose is only worked out where something could touch it: near crates and creatures, on a rope, in a bail. The path is the same and the run three times as quick.
+  const pose3 = Object.getPrototypeOf(p).finishVisualStep, touch = () => L.crates.some(c => c.alive && c.box.distanceToPoint(p.pos) < 4) || L.enemies.some(e => e.alive && e.box.distanceToPoint(p.pos) < 5) || L.checkpoints.some(c => !c.active && c.box.distanceToPoint(p.pos) < 5);
+  delete p.finishVisualStep; if (!posed) p.finishVisualStep = function (i, d) { if (this.isBailing || ['dead', 'gameover', 'rope'].includes(this.state) || touch()) return pose3.call(this, i, d); this.group.position.copy(this.pos); };
   const near = (s, y) => { const q = k.at(s); return (q.x - p.pos.x) ** 2 + (q.z - p.pos.z) ** 2 + (laneY(s) - y) ** 2 * .02; };
   const place = () => { let best = 1e9, at = here; const y = p.pos.y, look = s => { const d = near(s, y); if (d < best) { best = d; at = s; } }; for (let s = Math.max(-4, here - 14); s < Math.min(k.S + 8, here + 22); s += .5) look(s); for (const f of [.25, .12, .06]) { const c = at; look(c - f); look(c + f); } return here = at; };
   const side = () => { const q = k.at(here), h = q.h * DEG; return (p.pos.x - q.x) * Math.cos(h) - (p.pos.z - q.z) * Math.sin(h); };
@@ -114,7 +117,7 @@ export async function play({ server, scene, player: p, CONST }, data, course, { 
   try {
     if (sides) for (const w of (k.sides ?? []).filter(mine)) { const was = failed; try { go(w.moves.map(m => ({ section: w.nm, ...m })), w.start); } catch (e) { failed++; say(`✗ ${w.nm}: ${e.message} — ${pose()}`); } count += w.moves.length; if (failed === was) say(`✓ ${w.nm} — ${pose()}`); }
     else { const moves = k.route.filter(mine).sort((a, b) => key(a) - key(b)); count = moves.length; if (moves.length) { const s = Math.max(1, (only || from > 0 ? key(moves[0]) - 8 : 2), only ? k.sections.find(q => q.id === moves[0].section).from + .6 : 0); go(moves, only || from > 0 ? [s, 0, laneY(s)] : null); } }
-  } finally { say(`${count} moves, ${failed} failed, ${(frame * dt).toFixed(0)} s; crates ${L.crates.filter(c => !c.alive).length}/${L.crates.length}; end ${pose()}`); L.dispose(); delete p.die; delete p.bail; }
+  } finally { say(`${count} moves, ${failed} failed, ${(frame * dt).toFixed(0)} s; crates ${L.crates.filter(c => !c.alive).length}/${L.crates.length}; end ${pose()}`); L.dispose(); delete p.die; delete p.bail; delete p.finishVisualStep; }
   return failed;
 }
 
@@ -122,6 +125,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const flag = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3), num = (n, d) => flag(n) === undefined ? d : Number(flag(n));
   for (const n of ['warn', 'error']) { const say = console[n]; console[n] = (...a) => { if (!/load|GLB|fetch/i.test(String(a[0]))) say(...a); }; }
   const { level, course } = flag('file') ? JSON.parse(readFileSync(flag('file'), 'utf8')) : (await import('./layout.mjs')).buildLayout(); let failed = 1;
-  await withSkateRuntime(async rt => { rt.level.dispose(); failed = await play(rt, level, course, { only: flag('only')?.split(','), from: num('from', -1), to: num('to', 1e9), late: num('late', 0), sides: process.argv.includes('--sides'), trace: process.argv.includes('--trace') }); }, {});
+  await withSkateRuntime(async rt => { rt.level.dispose(); failed = await play(rt, level, course, { only: flag('only')?.split(','), from: num('from', -1), to: num('to', 1e9), late: num('late', 0), sides: process.argv.includes('--sides'), trace: process.argv.includes('--trace'), posed: process.argv.includes('--posed') }); }, {});
   process.exit(failed ? 1 : 0);
 }

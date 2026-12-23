@@ -29,24 +29,28 @@ export const SIZE = {
 };
 
 export class Coast {
-  components = []; groups = []; lane = []; route = []; sections = []; notes = [];
-  nodes = [{ s: 0, x: 0, z: 0, h: 0 }]; S = 0; group = 100; seed = 1;
+  components = []; groups = []; lane = []; route = []; sections = []; sides = []; notes = [];
+  nodes = [{ s: 0, x: 0, z: 0, h: 0 }]; group = 100; seed = 1; base = 0;
+  /** The end of the course so far, in the metres of the act being built. */
+  get S() { return this.nodes.at(-1).s - this.base; } set S(v) { /* (read off the nodes) */ }
+  /** Starts act `n`: from here on every `s` counts from this spot, so an act reads the same alone or behind the others. */
+  begin(n) { this.base = this.nodes.at(-1).s; this.seed = n * 1000 + 1; }
 
   // ------------------------------------------------------------ the spine --
   /** Lengthens the course by `len` metres, turning `turn` degrees (left is positive); the bend eases in and out. Gives [from, to]. */
   go(len, turn = 0) {
-    const n = Math.max(1, Math.round(len)), from = this.S, ds = len / n, h0 = this.nodes.at(-1).h, k = .28, peak = 1 / (1 - k);
+    const n = Math.max(1, Math.round(len)), from = this.nodes.at(-1).s, ds = len / n, h0 = this.nodes.at(-1).h, k = .28, peak = 1 / (1 - k);
     const part = t => t < k ? peak * t * t / (2 * k) : t > 1 - k ? 1 - peak * (1 - t) ** 2 / (2 * k) : peak * (t - k / 2);
     for (let i = 1; i <= n; i++) {
       const a = this.nodes.at(-1), h = h0 + turn * part((i - .5) / n);
       this.nodes.push({ s: from + ds * i, x: a.x - Math.sin(h * DEG) * ds, z: a.z - Math.cos(h * DEG) * ds, h: h0 + turn * part(i / n) });
     }
-    this.S = this.nodes.at(-1).s; return [from, this.S];
+    return [from - this.base, this.S];
   }
   at(s) {
-    const N = this.nodes, last = N.length - 1;
+    const N = this.nodes, last = N.length - 1, end = N[last].s; s += this.base;
     if (s <= 0) return { x: Math.sin(N[0].h * DEG) * -s, z: -s * Math.cos(N[0].h * DEG), h: N[0].h };
-    if (s >= this.S) { const a = N[last], d = s - this.S; return { x: a.x - Math.sin(a.h * DEG) * d, z: a.z - Math.cos(a.h * DEG) * d, h: a.h }; }
+    if (s >= end) { const a = N[last], d = s - end; return { x: a.x - Math.sin(a.h * DEG) * d, z: a.z - Math.cos(a.h * DEG) * d, h: a.h }; }
     let lo = 0, hi = last; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (N[m].s <= s) lo = m; else hi = m; }
     const a = N[lo], b = N[hi], t = (s - a.s) / (b.s - a.s); return { x: mix(a.x, b.x, t), z: mix(a.z, b.z, t), h: mix(a.h, b.h, t) };
   }
@@ -54,10 +58,10 @@ export class Coast {
   yaw(s, plus = 0) { return r3(this.at(s).h + plus); }
 
   // --------------------------------------------------------------- writing --
-  section(id, name) { this.group = 100 + this.sections.length; this.groups.push({ id: this.group, nm: name, editorOnly: true }); this.sections.push({ id, name, from: this.S }); }
+  section(id, name) { this.group = 100 + this.sections.length; this.groups.push({ id: this.group, nm: name, editorOnly: true }); this.sections.push({ id, name, from: this.base + this.S }); }
   add(c) { const q = { ...c, grp: c.grp ?? this.group }; for (const k of Object.keys(q)) if (q[k] === undefined) delete q[k]; this.components.push(q); return q; }
   /** The height of the line he runs, for the camera: [s, y]. */
-  y(s, y) { this.lane.push([s, y]); }
+  y(s, y) { this.lane.push([r3(s + this.base), y]); }
 
   // --------------------------------------------------------------- scenery --
   /** A model, `size` metres (or a number: times its true size), its base at y, turned `turn` from facing him. */
@@ -313,14 +317,18 @@ export class Coast {
 
   // ----------------------------------------------------------------- moves --
   /** What a player does here, in running order. bot.mjs plays these moves with the real player and level. */
-  do(move) { this.route.push({ section: this.sections.at(-1)?.id, ...move }); return move; }
+  do(move) { this.route.push({ section: this.sections.at(-1)?.id, ...this.moved(move) }); return move; }
+  /** A move with its places counted from the start of the course. */
+  moved(move) { const m = { ...move }; for (const k of ['s', 'to', 'at', 'lip', 'out']) if (typeof m[k] === 'number') m[k] = r3(m[k] + this.base); if (m.line) m.line = m.line.map(([s, u]) => [r3(s + this.base), u]); return m; }
+  /** A way off the main line, tried by `bot.mjs --sides`: he is put down at `start` [s, u, y] and plays `moves`. */
+  side(nm, start, moves) { this.sides.push({ nm, s: r3(start[0] + this.base), start: [r3(start[0] + this.base), start[1], start[2]], moves: moves.map(m => this.moved(m)) }); }
   /** Runs to `s`, `u` metres off the centreline. */
   run(s, u = 0, more = {}) { return this.do({ do: 'run', s, u, ...more }); }
   /** Jumps from the edge at `s` and lands at `to`, `y` high; `fruit` marks the arc. A jump too long for one press is doubled. */
   hop(s, to, y, { u = 0, u1 = u, double = to - s > 6.6, fruit = true, from = y, ...more } = {}) { if (fruit) this.arc(s, to, from, y, { u, u1, up: double ? 2.6 : 1.6 }); return this.do({ do: 'hop', s, to, y, u, u1, double, ...more }); }
 
   camnodes() {
-    const knots = [...this.lane].sort((a, b) => a[0] - b[0]), Y = this.laneY = line(knots), out = [];
+    this.base = 0; const knots = [...this.lane].sort((a, b) => a[0] - b[0]), Y = this.laneY = line(knots), out = [];
     for (let s = -8; s <= this.S + 12; s += 4) out.push({ t: 'camnode', p: this.p(s, 0, Y(s)), grp: 99 });
     return out;
   }
