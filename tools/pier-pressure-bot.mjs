@@ -288,6 +288,8 @@ export function phrases(b, course) {
     *balls() { const t = m.balls; yield* b.brink(t.edge); for (let i = 0; i < t.n; i++) { yield* b.caught(right, 90); yield* b.hold(on, 24); yield* b.leap(8); } yield* b.land(); },
     *tower(all = false) {
       const t = m.tower, net = i => t.mid + (i % 2 ? -t.side : t.side), to = x => () => ({ x: Math.max(-1, Math.min(1, (x + (b.aside ?? 0) - p.pos.x) * 1.2)) }), over = i => to(net(i));
+      // (Straight up until he is past the rim of the next net, and only then over it: who steers at once catches its edge, and climbs.)
+      const past = i => () => { const at = p.pos.x - (b.aside ?? 0) - net(i), rim = Math.sign(at) * 2.8; return to(p.pos.y > t.low - 3.9 + i * t.up ? net(i) : net(i) + (Math.abs(at) > 2.8 ? rim : at))(); };
       // What the bot holds comes to meet him, and throws him onto the first net: he jumps so that it is under him as he comes down.
       // (If it is walking away, or about to, he waits until it has turned.)
       const bot = level.enemies.find(e => e.bot && Math.abs(e.x1 - t.end) < .1), turns = () => bot.state === 'turn' ? (bot.bot.turn - bot.stateT) * 60 : 0;
@@ -312,7 +314,7 @@ export function phrases(b, course) {
         if (!bang.bangUsed) yield* b.bounce(over(0));
         if (!bang.bangUsed) yield* down(() => t.bang, () => bang.bangUsed, true);
       }
-      for (let i = 1; i < t.n; i++) yield* all ? b.spinning(b.bounce(over(i)), () => p.vVel < 3) : b.bounce(over(i));
+      for (let i = 1; i < t.n; i++) yield* all ? b.spinning(b.bounce(past(i)), () => p.vVel < 3) : b.bounce(past(i));
       yield* all ? b.spinning(b.land(), () => p.vVel < 0) : b.land();
     },
     *'tower*'() { yield* F.tower(true); },
