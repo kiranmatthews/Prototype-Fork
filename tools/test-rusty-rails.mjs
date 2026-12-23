@@ -20,8 +20,12 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // Part five takes what a rider may count on a scene at a time: the sides of the trough hold him; what is to be
 // hopped is red; every snake comes at him, attacks him and is ground from the head; wherever he is in the gold he
 // has a barricade between him and her light; the needle leaves him time however long he grinds; and off the end of
-// the deck in the middle of a lane he walks the rail.
+// the deck in the middle of a lane he walks the rail; and however busy his thumb is with the needle, a hop off a line
+// of hers comes down on a line of hers.
+//
+// node tools/test-rusty-rails.mjs [part,part...] runs only those: `fight` (parts one to four), or a scene by its name.
 const ID = 'rusty-rails', SLOT = 'ghost-train';
+const only = process.argv[2]?.split(',') ?? null, part = name => !only || only.includes(name);
 const LINES = [0, 400, 800, 1200], HEALTH = [10, 7, 4, 1];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), laneX = lane => (lane - 1) * 3.2, round = v => +v.toFixed(2);
 
@@ -208,47 +212,50 @@ await withBlockworksRuntime(async r => {
   };
   const settle = () => { d = boss.diagnostics; Object.assign(last, { health: d.health, stop: d.stop, state: p.state }); };
 
-  // Part one. Nobody at the controls.
-  for (let i = 0; i < 60 * 40 && p.state !== 'dead'; i++) step({});
-  assert.equal(p.state, 'dead', 'a rider who never moves is killed'); assert.equal(d.health, 10, 'and has not scratched her');
-  assert.ok(p.pos.y > -3, 'by a blow, not a fall'); const killer = events.at(-1);
-  for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
-  assert.notEqual(p.state, 'dead', 'the rider is stood back up'); assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn'); assert.equal(p.totalDeaths, 1);
-
-  // Part two. The debug stops, there and back.
-  const stops = [];
-  for (const dir of [1, 1, 1, 1, -1, -1, -1, -1]) {
-    const moved = p.warpCheckpoint(l, dir); settle(); step({});
-    stops.push([moved, d.stop, d.health]); assert.ok(Math.abs(p.pos.x - LINES[d.stop]) < 1 && p.grounded, `stop ${d.stop} has its own line, and ground (${p.pos.toArray().map(round)})`);
-  }
-  assert.deepEqual(stops, [1, 2, 3, 3, 2, 1, 0, 0].map((stop, i) => [i !== 3 && i !== 7, stop, HEALTH[stop]]));
-
-  // Part three. The fight, by device input alone.
   const run = (pilot, limit, done) => { for (let i = 0; i < 60 * limit && !done(); i++) step(pilot.sample(d)); };
-  boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
-  const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
-  run(pilot, 300, () => { if (won === null && d.defeated) won = time(); return p.state === 'finished'; });
-  const report = { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events };
-  await writeFile(process.env.RUSTY_REPORT ?? join(tmpdir(), 'rusty-rails.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
-  assert.equal(p.state, 'finished', `the end of the line finishes the level (${d.beat}, stop ${d.stop}, ${d.health} left)`);
-  assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.stop, 3);
-  assert.ok(report.deaths <= 2, `a rider who reads her survives (${report.deaths} deaths)`);
-  assert.ok(report.seconds > 120 && report.seconds < 240, `between two and four minutes (${report.seconds} s)`);
-  // (a death gives a round's points back, and they are taken again)
-  const lows = events.filter(e => 'hit' in e).filter((e, i, all) => all.slice(0, i).every(was => was.hit > e.hit));
-  assert.deepEqual(lows.map(e => [e.hit, e.by]), [...[9, 8, 7, 6, 5, 4].map(n => [n, 'lock']), ...[3, 2, 1].map(n => [n, 'tress']), [0, 'mirror']]);
-  assert.deepEqual(last.brood, [0, 3, 5, 0], 'both broods, every one of them ground to pieces');
-  assert.ok(report.getaway > 8, 'she is stone, and there is still her head to outrun');
-  assert.ok(Math.abs(l.gateSpec.z - p.pos.z) < 6, 'the results stand him where the ride ended');
+  const report = {};
+  if (part('fight')) {
+    // Part one. Nobody at the controls.
+    for (let i = 0; i < 60 * 40 && p.state !== 'dead'; i++) step({});
+    assert.equal(p.state, 'dead', 'a rider who never moves is killed'); assert.equal(d.health, 10, 'and has not scratched her');
+    assert.ok(p.pos.y > -3, 'by a blow, not a fall'); const killer = events.at(-1);
+    for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
+    assert.notEqual(p.state, 'dead', 'the rider is stood back up'); assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn'); assert.equal(p.totalDeaths, 1);
 
-  // Part four. A death on the way out: the getaway again, and only that.
-  p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); settle();
-  for (let i = 0; i < 3; i++) p.warpCheckpoint(l, 1); settle();
-  run(new Pilot(r), 60, () => d.beat === 'escape' && d.defeated); assert.equal(d.defeated, true, `beaten again (${d.beat})`);
-  for (let i = 0; i < 90; i++) step({ moveY: 1 });
-  p.die('pit'); step({}); assert.equal(p.state, 'dead'); for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
-  assert.equal(d.defeated, true, 'she stays beaten'); assert.equal(d.health, 0); assert.equal(boss.canFinish, false);
-  run(new Pilot(r), 40, () => p.state === 'finished'); assert.equal(p.state, 'finished', `and away (${d.beat})`);
+    // Part two. The debug stops, there and back.
+    const stops = [];
+    for (const dir of [1, 1, 1, 1, -1, -1, -1, -1]) {
+      const moved = p.warpCheckpoint(l, dir); settle(); step({});
+      stops.push([moved, d.stop, d.health]); assert.ok(Math.abs(p.pos.x - LINES[d.stop]) < 1 && p.grounded, `stop ${d.stop} has its own line, and ground (${p.pos.toArray().map(round)})`);
+    }
+    assert.deepEqual(stops, [1, 2, 3, 3, 2, 1, 0, 0].map((stop, i) => [i !== 3 && i !== 7, stop, HEALTH[stop]]));
+
+    // Part three. The fight, by device input alone.
+    boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
+    const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
+    run(pilot, 300, () => { if (won === null && d.defeated) won = time(); return p.state === 'finished'; });
+    Object.assign(report, { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events });
+    await writeFile(process.env.RUSTY_REPORT ?? join(tmpdir(), 'rusty-rails.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
+    assert.equal(p.state, 'finished', `the end of the line finishes the level (${d.beat}, stop ${d.stop}, ${d.health} left)`);
+    assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.stop, 3);
+    assert.ok(report.deaths <= 2, `a rider who reads her survives (${report.deaths} deaths)`);
+    assert.ok(report.seconds > 120 && report.seconds < 240, `between two and four minutes (${report.seconds} s)`);
+    // (a death gives a round's points back, and they are taken again)
+    const lows = events.filter(e => 'hit' in e).filter((e, i, all) => all.slice(0, i).every(was => was.hit > e.hit));
+    assert.deepEqual(lows.map(e => [e.hit, e.by]), [...[9, 8, 7, 6, 5, 4].map(n => [n, 'lock']), ...[3, 2, 1].map(n => [n, 'tress']), [0, 'mirror']]);
+    assert.deepEqual(last.brood, [0, 3, 5, 0], 'both broods, every one of them ground to pieces');
+    assert.ok(report.getaway > 8, 'she is stone, and there is still her head to outrun');
+    assert.ok(Math.abs(l.gateSpec.z - p.pos.z) < 6, 'the results stand him where the ride ended');
+
+    // Part four. A death on the way out: the getaway again, and only that.
+    p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); settle();
+    for (let i = 0; i < 3; i++) p.warpCheckpoint(l, 1); settle();
+    run(new Pilot(r), 60, () => d.beat === 'escape' && d.defeated); assert.equal(d.defeated, true, `beaten again (${d.beat})`);
+    for (let i = 0; i < 90; i++) step({ moveY: 1 });
+    p.die('pit'); step({}); assert.equal(p.state, 'dead'); for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
+    assert.equal(d.defeated, true, 'she stays beaten'); assert.equal(d.health, 0); assert.equal(boss.canFinish, false);
+    run(new Pilot(r), 40, () => p.state === 'finished'); assert.equal(p.state, 'finished', `and away (${d.beat})`);
+  }
 
   // Part five. What a rider may count on, a scene for each.
   const at = stop => { p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); for (let i = 0; i < stop; i++) p.warpCheckpoint(l, 1); settle(); assert.equal(d.stop, stop); };
@@ -555,8 +562,10 @@ await withBlockworksRuntime(async r => {
       assert.equal(p.totalDeaths, dead, `on foot he gets away from her head (${cause} after ${round(ran)} s on the rails)`); assert.ok(ran > 3, `and runs her rails on the way (${round(ran)} s)`); report.ran = round(ran);
     },
   };
-  for (const scene of Object.values(scenes)) scene();
+  for (const [name, scene] of Object.entries(scenes)) if (part(name)) scene();
+  for (const name of only ?? []) assert.ok(name === 'fight' || name in scenes, `there is no part "${name}": fight, ${Object.keys(scenes).join(', ')}`);
   console.log(JSON.stringify(report));
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
-  console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, and the walk along a bare rail.');
-}, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 60000 });
+  if (only) console.log(`PASS Rusty Rails, in part: ${only.join(', ')}.`);
+  else console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, the walk along a bare rail, strikes she pulls back, a snake that comes apart, and every hop off a line of hers.');
+}, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 90000 });
