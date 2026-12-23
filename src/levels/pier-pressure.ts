@@ -178,6 +178,8 @@ const phrase = (id: string, name: string, x: number, y: number, marks: Record<st
 // far side of that jump is changed every verse: nothing, a ridge, a net, a ladder, a rail, and then three of them in a row.
 // 1 · COUNT-IN. Four pads, a hop every two beats. The first two gaps are shallow.
 const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
+/** The middle of the spring after the count: two beats behind the place where the last hop comes down. */
+const SPRING = r(6 + 4 * HOP + 4.46);
 {
   part('count');
   // The boxes count him in, a stack a beat: one, two, three. A breath, and where the fifth would be stands a crab (nearer than that,
@@ -185,7 +187,7 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   const crab = 1.6, first = crab - 4 * HOP / 2, start = first - 3.1;
   deck(start - 11.7, 6, 0, 'Start: the head of the pier');
   add({ t: 'clock', p: [r(start - 10.6), 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
-  const at = phrase('count', 'Count-in', start, 0, { hop: HOP, first: 6, behind: r(start - 3.6) }), pads: number[] = [];
+  const at = phrase('count', 'Count-in', start, 0, { hop: HOP, first: 6, spring: SPRING }), pads: number[] = [];
   let x = 6;
   for (let i = 0; i < 4; i++) {
     const x0 = x + 3.4, x1 = x + HOP, top = r(.5 * (i + 1));
@@ -207,8 +209,11 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   marlin(32.9, 1.5, 1.2, .4, 'Count-in: the second marlin, down before him', { wake: 14.3 });
   // (No jump gets as high as this. The fish does.)
   crate(32.6, 9.6, 'life', 'Count-in: the bait over the second marlin');
-  // For whoever looks back: a box to bounce on five times.
-  crate(at.marks.behind, 0, 'multihit', 'Count-in: behind the start, five hits');
+  // A hop further, where the count would go on, stands a spring: three steel arrows on the deck. In time he comes down on them as on any pad and is thrown on, higher than he
+  // can jump and without a button; whoever does not jump stands before them and has all the time there is. And what the fish has over it the spring has too: five hits hang
+  // there, and it plays them by itself, one a beat, for whoever lets go of the stick.
+  row(r(SPRING - BOX), 2, ['metalbounce', 'metalbounce', 'metalbounce'], 'Count-in: the spring, where a fifth hop comes down');
+  crate(SPRING - BOX / 2, r(2 + BOX + 5.9), 'multihit', 'Count-in: five hits over the spring');
   // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands. (What stands behind the line here stands
   // between what stands on it: a post, the sign and the pot each in a gap of the count.)
   for (const post of [start - 7, start + 5.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
@@ -220,11 +225,12 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
 const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
 {
   part('refrain');
-  deck(A2.x, A2.x + 7.05, A2.top, 'Refrain: the first pipe deck');
+  const lip = r(SPRING + 11.15); // (where he comes down off the spring, and a beat more: three beats)
+  deck(A2.x, lip - 3.95, A2.top, 'Refrain: the first pipe deck');
   // (two metres of the pipe's own deck behind the far lip and the next deck from there: where the two meet nobody comes down,
   // however late he jumps. Four metres back he did, and climbed on to an edge that is not there.)
-  const one = pipe('Refrain: the first pipe', A2.x + 11, A2.top, 2, [3.5, 3.5], [4, 2]);
-  phrase('refrain', 'The refrain', A2.x + 1.5, A2.top, { lip: one.west, out: one.east });
+  const one = pipe('Refrain: the first pipe', lip, A2.top, 2, [3.5, 3.5], [4, 2]);
+  phrase('refrain', 'The refrain', lip - 3.4, A2.top, { lip: one.west, out: one.east });
   // Nothing in the tune but its top note: a box where the jump out of the hang is highest. He goes through it without a button.
   crate(one.east + 1.9, one.eastY + 4.5, 'wood', 'Refrain: the top note');
   A2.x = one.end + 2;
@@ -269,8 +275,10 @@ const RUN = 6;
   // (It dives once as he comes up the pipe, and is back at its height before he is in the air. It hangs a hand's breadth behind the line, so
   // that it flies out to sea: straight on it would clear the boxes at the ladder, forty metres away, where nobody sees it.)
   add({ t: 'enemy', foe: 'floater', p: [r(b.west + 1.25), r(top + 6.5), LINE - .12], range: 0, speed: 0, aloft: true, phase: 2.6, wake: 21, grp: GR.foes, nm: 'Net: the watcher beside the top of the throw' });
-  crate(b.west + 8, top + 8.26, 'empty', 'Net: the pin for the watcher');
+  crate(b.west + 5.3, top + 7.5, 'empty', 'Net: the pin for the watcher');
   crate(b.west + 2.3, r(top - .4 + 13.6), 'wood', 'Net: the top of the high throw');
+  // (That box is above the picture until he is up there. Two fruit over the top of the plain throw point to it.)
+  for (const [dx, over] of [[1.5, 9.9], [2, 11.4]]) add({ t: 'wumpa', p: [r(b.west + dx), r(top + over), LINE], grp: GR.crates, nm: 'Net: up there' });
   A2.x = b.end; A2.top = b.eastY;
 }
 /** A swinging rope ladder on the line, its top rung at `top`. `w` makes it a net to climb across. */
@@ -342,8 +350,8 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   water(a.east, b.west - 4.7, top - 1, 'Long chain: open water');
   const over = switchFor('Chain: a line over the second net');
   // On a shelf of the mast behind the ladder, where neither the flight up from the net nor the leap brushes it.
-  crate(l + 1.05, top + 8, 'bang', 'Chain: the ! on the mast', { p: [r(l + 1.05), r(top + 8), LINE - 1.3], grp: over });
-  beam('post', l + .75, top + 7.91, LINE - 1.42, 1.9, .18, 1.3);
+  crate(l + .9, top + 8, 'bang', 'Chain: the ! on the mast', { p: [r(l + .9), r(top + 8), LINE - 1.2], grp: over });
+  beam('post', l + .65, top + 7.91, LINE - 1.32, 1.8, .18, 1.3);
   // It begins where the leap begins to fall: off a ladder a held Grind takes hold of nothing for the first half second, and by then his feet must be level with the lids.
   row(l + 3.9, top + 8.6, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
   foe('floater', l + 9.25, top + 4.8, 'Chain: a watcher over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
@@ -353,7 +361,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
 // 8 · THE BEND. The way out of the last pipe is a rail over its bare lip. It runs on across the view, then
 // turns left into the screen. The camera needs no turn of its own: both views look the same way, so the long
 // lens only comes in behind him while the rail has hold of him.
-const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
+const BEND = { radius: 14, run: 17.4, end: 20.2, x: 0, y: 0, z: 0 };
 {
   part('bend');
   const top = A2.top, x = A2.x;
@@ -365,9 +373,13 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
   const back = -.75, down = pipe('Bend: down to the boardwalk', a.east, top, .5, [2.7, 0], [0, 0], MINT);
   const arcAt = quarter(3 + BEND.run, back, -2.4 - slope * BEND.run, 1, 0, 0, -1, BEND.radius, slope), last = arcAt[arcAt.length - 1];
   rail([x0, y0, 0], [[0, -.62, 0], [.8, -.74, -.64], [3, back, -2.4], [3 + BEND.run, back, -2.4 - slope * BEND.run], ...arcAt, [turn, BEND.z, last[2] - slope * (BEND.end + back)]], BEND.y, 'Bend: the rail into the screen', .2);
-  // Seven beats with nothing to do but ride. The first three are for looking; then the rail counts for him, a box a beat on four, five and six, through the turn.
-  const onRail = (angle: number, past = 0): [number, number, number] => [r(x0 + 3 + BEND.run + BEND.radius * Math.sin(angle)), r(y0 - 2.4 - slope * (BEND.run + BEND.radius * angle + past)), r(back - BEND.radius * (1 - Math.cos(angle)) - past)];
-  for (const p of [onRail(.96), onRail(1.54), onRail(Math.PI / 2, 7.9)]) crate(p[0], p[1], 'wood', 'Bend: a box a beat, on the rail', { p });
+  // Eight beats, two bars. The first is for looking: on its last beat a '!' stands on the rail, still in the side view, and beyond it, outlines yet, a bend full of boxes. It goes
+  // off by itself as he rides into it, they fill in before him, and the second bar is a box a beat, through the turn. (The first '!' on the way: the encore asks for one.)
+  const onRail = (along: number): [number, number, number] => { const angle = Math.min(Math.max(0, along - BEND.run) / BEND.radius, Math.PI / 2), past = Math.max(0, along - BEND.run - BEND.radius * Math.PI / 2);
+    return [r(x0 + 3 + Math.min(along, BEND.run) + BEND.radius * Math.sin(angle)), r(y0 - 2.4 - slope * along), r(back - BEND.radius * (1 - Math.cos(angle)) - past)]; };
+  const rest = switchFor('Bend: a box a beat');
+  crate(0, 0, 'bang', 'Bend: the ! on the rail', { p: onRail(16.7), grp: rest });
+  for (const along of [25.35, 33.7, 42.2, 51.2]) crate(0, 0, 'wood', 'Bend: a box a beat, on the rail', { p: onRail(along), grp: rest, outline: true });
   // The second way up to it, for whoever came over the lip without it: through the boxes, and with a jump and a Grind onto the rail before it turns away.
   const low = row(r(down.end + 2.7), BEND.y, ['wood', 'wood', 'wood'], 'Bend: boxes under the rail');
   // The slow way round: a boardwalk under the rail, for whoever comes over the lip without it. (Its edges are no rails: whoever holds Grind down there
