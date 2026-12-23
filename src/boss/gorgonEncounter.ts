@@ -39,6 +39,11 @@ import { GorgonWorld } from './gorgonWorld';
 // standing. Each is worn away by being ridden, and she shakes them and throws her dressing table at him to
 // have him off first. The last one runs out of slack: a long climb to her, with everything coming down it.
 //
+// The last act, THE MIRROR (gorgonFinale). Bald, she goes over him into the sea and comes up behind him, and he grinds to light the
+// bulbs round her mirror, until she can see herself in it.
+//
+// Whole track is a trough of stone, and its sides bring him back (gorgonSides). Off the end of it he runs on along a bare rail.
+//
 // Distance along the line is `s`, forward (-z). The script of the fight is a coroutine: one yield, one step.
 
 type Script = Generator<void, void, void>;
@@ -63,7 +68,7 @@ const FLARE = .3, FADE = .07, FAIR = 1.15;
 const refuge = (pace: number): number => Math.max(5, CLEAR + .6 + pace * (FLARE + FADE + FALL));
 /** ...but one who is on his way in is waited for so long (s): most of what is left of a hop that was begun in time. */
 const HOP = .2;
-/** A rider who is moving at all is soon at a run (m/s). */
+/** The pace of a rider on foot at a run (m/s). */
 const RUN = 9;
 /** From being shown the next lane to being in it, on foot: a moment to see it, half a second across, and some to spare (s). */
 const CROSS = 1.2;

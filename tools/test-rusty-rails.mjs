@@ -273,6 +273,13 @@ await withBlockworksRuntime(async r => {
         if (side > 0) { while (p.state === 'grind') { p.balance = 1.2; step({ grindHeld: true }); } assert.ok(p.isBailing, 'he lost his balance on the lip'); up('fallen off the lip'); }
         for (let i = 0; i < 150 && (i < 10 || !p.grounded || out() > 4.7); i++) step({ moveX: -side, moveY: 1, jumpHeld: i < 8 }); assert.ok(p.state === 'ride' && out() < 4.7, `off the lip, and down (${round(out())} m out, ${p.state})`);
       }
+      // An ollie off it is an air off a pipe: up, and back down on the stone, with the stick held hard over or let go.
+      for (const side of [-1, 1]) for (const [moveX, moveY] of [[.5, 1], [1, 1], [1, 0]]) for (const held of [true, false]) {
+        const lean = { moveX: side * moveX, moveY }, what = `${side < 0 ? 'left' : 'right'}, ${moveX} across and ${moveY} on, ${held ? 'held' : 'let go'}`; let far = 0, high = 0, air = 0;
+        ready(0); for (let i = 0; i < 120 && out() < 5.5; i++) step({ ...lean, jumpHeld: out() > 4.2 }); assert.ok(out() >= 5.5, `he gets up it (${what})`);
+        for (; air < 100 && (air < 4 || !p.grounded); air++) { step(held ? lean : {}); far = Math.max(far, out()); high = Math.max(high, p.pos.y); }
+        assert.ok(p.grounded && !p.isBailing && far < 6.5 && high > 1.8 && air > 30 && out() > 4.7, `an ollie off the side comes down on it (${what}: ${round(far)} m out, ${round(high)} m up, down ${round(out())} m out after ${round(air * dt)} s${p.isBailing ? ', thrown' : ''})`);
+      }
       // Neither it nor the side is out of her reach: what she brings down on the outer lane goes up both.
       for (const high of [false, true]) {
         const stay = () => high ? hold() : step({ moveX: 1, moveY: 1 }); ready(0); if (high) lip(1); else for (let i = 0; i < 82; i++) stay(); // (it lands as he tops a carve)
@@ -313,7 +320,7 @@ await withBlockworksRuntime(async r => {
           }
           // (and where a stone neck breaks off, which is to be hopped as well: the edge he leaves, and not the one he comes down on)
           const lock = boss.locks.find(one => one.snake === snake); if (lock?.mode === 'stone') lock.gapsAlong().forEach(([from, to], i) => {
-            if (lock.gaps[i].from <= lock.gone) return; hot.push(from); if (snake.stone < 1) return; seen.edge++; const red = (a, b) => Math.max(...drawn.filter(one => one.s > a && one.s < b).map(one => one.red));
+            const left = lock.gaps[i].from - lock.gone; if (left > -.2) hot.push(from - .3); if (left <= 0 || snake.stone < 1) return; seen.edge++; const red = (a, b) => Math.max(...drawn.filter(one => one.s > a && one.s < b).map(one => one.red));
             assert.ok(red(from - 1, from) > .8, `the edge ${(from - here).toFixed(1)} m ahead is not red (${red(from - 1, from).toFixed(2)})`); assert.ok(red(to, to + 3) < .2, `the far side of the break is red (${red(to, to + 3).toFixed(2)})`);
             if (from - here > 3.5) assert.ok(round(from - .3), `no light round the edge ${(from - here).toFixed(1)} m ahead`);
           });

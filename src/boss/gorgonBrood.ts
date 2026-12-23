@@ -30,7 +30,7 @@ const NECK = 2.9, BEND = 1.75;
  * the least and the most it makes in a lunge; and what it does once that is over, and over a man it has floored, who is not to get up
  * in the middle of it (m/s). */
 const CLOSING = 14, CREEP = 1, LUNGE = [4, 24] as const, SPENT = 1.5, OVER = 7;
-/** A lunge at someone in the air gets to him this long after he left the ground (s): at the top of the shortest hop there is, so that he comes down on its neck. */
+/** A lunge at someone in the air gets to him this long after he left the ground (s): on foot at the top of the shortest hop there is, on his board at the end of it. He comes down on its neck. */
 const UNDER = .38;
 /** In a chain, how far the next one's snout keeps from the end of the one before (m): there to be hopped to as he runs out of snake. */
 const APART = 9;
@@ -129,7 +129,7 @@ export class Slitherling {
     this.v += (pace - this.v) * follow(8, dt);
     this.x += clamp(laneX(this.lane) - this.x, -4 * dt, 4 * dt); this.tailX += (this.x - this.tailX) * follow(1.6, dt); this.y *= 1 - follow(5, dt);
     // It is up in time to be over him when he gets there, or it is not up at all: he is never bitten by one he was not shown.
-    const shown = wave.tell * (him.v + CREEP), clear = !lead || lead.end - him.s < him.v * .5;
+    const shown = wave.tell * (him.v + CREEP), clear = !lead || lead.end - him.s < him.v * .75;
     if (gap < 0 || !waits && clear && gap < shown * .8) this.set('spent');
     else if (!waits && clear && gap < shown + wave.strike * (him.v + 8)) { this.set('rear'); this.aimX = this.x; this.aimY = 0; voice.rear(wave.tell + .1); }
   }
@@ -142,7 +142,7 @@ export class Slitherling {
     this.x += clamp(this.aimX - this.x, -9 * dt, 9 * dt); this.y += (this.aimY - this.y) * follow(9, dt);
     if (him.down) { this.set('come'); return; }
     const under = this.t > .4 && this.hopped(gap, him);
-    if (!under && (him.air || him.on || gap > him.v * .15 && (this.t < wave.tell || him.off < .35))) return;
+    if (!under && (him.air || him.on || gap > him.v * .15 && (this.t < wave.tell || him.off < .1))) return;
     this.set('lunge'); this.shut = false; voice.strike(); this.strike(gap, him, under ? UNDER - him.air : wave.strike);
   }
   /** At him, to be there in so many seconds. */
