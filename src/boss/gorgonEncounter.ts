@@ -629,6 +629,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (stop <= 0) { yield* this.roundOne(); this.reached(1); }
     if (stop <= 1) { yield* this.sendBrood('brood 1', { count: 3, tell: .9, strike: .6, speed: 4, chain: false }); yield* this.roundTwo(); this.reached(2); }
     if (stop <= 2) { yield* this.sendBrood('brood 2', { count: 5, tell: .65, strike: .5, speed: 5, chain: true }); yield* this.roundThree(); this.reached(3); }
+    this.held = WHOLE; // (what she leaves standing from here on has its rails, whether he comes out of the round before or starts here)
     yield* this.finale.play(stop <= 2, this.shown.has('stone'));
   }
 
