@@ -62,6 +62,7 @@ import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddle
 import { CharacterInteractionBounds } from './character/interactionBounds';
 import { CameraInputFrame } from "./cameraViews";
 import type { EncounterRider } from './boss/encounter';
+import type { CoachRider } from './coach/watch';
 import { softSkateRebound, sampleSoftSkateImpact, SOFT_SKATE_IMPACT_SECONDS } from './skateImpact';
 import { BONUS_FRUIT_FLIGHT_SECONDS } from './bonusPayout';
 import type { BonusAlignmentPose } from './bonusDeparture';
@@ -3488,7 +3489,10 @@ export class Player {
   private rawInput!: Input; // pre-remap stick (see step): slam/grab-spin/balance
   private readonly treehouseStairInput = new TreehouseStairInput();
   private treehouseBoardBlocked = false;
-  private get boardMountBlocked(): boolean { return this.kiteReleased || this.treehouseBoardBlocked; }
+  private get boardMountBlocked(): boolean {
+    return this.kiteReleased || this.treehouseBoardBlocked || this.runLevel?.lostBoard?.waiting === true ||
+      (!this.freeSkate && this.groundHit?.mesh?.userData.feetOnly === true);
+  }
   // Travel axes, latched across zone boundaries: the course usually runs
   // along -Z ('S'), but turned stretches run along +X ('E') / -X ('W').
   private travelDir: 'S' | 'E' | 'W' | 'N' = 'S';
@@ -4432,6 +4436,35 @@ export class Player {
   }
   get skateChargeT(): number {
     return this.skateCharge;
+  }
+
+  // What the first level's coach may see of him (src/coach/watch.ts): read only, and read after the step.
+  private coachRiderPort: CoachRider | null = null;
+  get coachRider(): CoachRider {
+    if (this.coachRiderPort) return this.coachRiderPort;
+    const player = this;
+    return this.coachRiderPort = {
+      get position() { return player.pos; },
+      get state() { return player.state; },
+      get grounded() { return player.grounded; },
+      get onBoard() { return player.freeSkate; },
+      get vertAir() { return player.state === 'air' && (player.vertAir || player.pipeHang); },
+      get perched() { return player.lipStallT > 0 && player.dropInPerch; },
+      get slamming() { return player.slamActive; },
+      get spinning() { return player.spinning; },
+      get sliding() { return player.sliding; },
+      get crouching() { return player.crawling; },
+      get doubled() { return player.airJumpUsed; },
+      get tumbling() { return player.isBailing; },
+      get tiptoeing() { return player.tightropeWalking; },
+      get stalled() { return player.parkStopLatch; },
+      get speed() { return player.speed; },
+      get verticalSpeed() { return player.vVel; },
+      get transfers() { return player.spinePoseVariant; },
+      get balance() { return player.balance; },
+      get mounting() { return Math.min(1, player.skateCharge / Math.max(TUNING.skateHoldTime, .001)); },
+      get boxes() { return player.cratesBroken; },
+    };
   }
 
   get ropeAnimationDiagnostics() {
@@ -7225,6 +7258,10 @@ export class Player {
     if (inLab) this.pos.x = lab?.x ?? 0;
     level.playerPos.copy(this.pos);
     level.clearProjectiles(); // no orange orb may follow a debug warp from the old section
+    // Skipped on past the place his board lies (it is nearer both this stop and an earlier one than they are to
+    // each other): it is his, as if he had come by it.
+    const lost = level.lostBoard;
+    if (lost?.waiting && stops.slice(0, i).some(s => s.at.distanceTo(stop.at) > Math.max(s.at.distanceTo(lost.position), lost.position.distanceTo(stop.at)))) lost.give();
     this.settle(level);
     if (level.boss) level.boss.debugRound(i + 1); // the round banks its own checkpoint
     else if (stop.cp && !stop.cp.active)
@@ -11654,9 +11691,11 @@ export class Player {
     // the whole time (no slide), then pops STRAIGHT onto the board the instant
     // it's held long enough with a direction — no entry-speed gate, because the
     // feet never moved to build one. The seed below gives it its first roll.
+    // (On a first-steps course "hold Jump and run" is the whole of the rule: whoever has
+    // run into something meanwhile, or pushes the stick only halfway, gets on all the same.)
     const plantedPush =
       this.charging &&
-      this.chargePlanted &&
+      (this.chargePlanted || (level.gentle && planarSpeed < TUNING.skateEntrySpeed)) &&
       stickHeld &&
       this.skateCharge >= TUNING.skateHoldTime;
     const pushingOff = !this.boardMountBlocked && (
@@ -13259,9 +13298,11 @@ export class Player {
 
 
   /** Ordinary and vert airs share the same dismount rules. Older park
-   * and competition replays can still require the rider to stay mounted. */
+   * and competition replays can still require the rider to stay mounted.
+   * So does a first-steps course: whoever hammers Jump in its pool would
+   * throw the only thing that gets him out of it. */
   private get boardAbandonAllowed(): boolean {
-    return this.runLevel?.alwaysSkate !== true && (!this.competitionMode || this.boardRules(this.runLevel));
+    return this.runLevel?.alwaysSkate !== true && !this.runLevel?.gentle && (!this.competitionMode || this.boardRules(this.runLevel));
   }
 
   /** The board's double jump is open in this air: an ordinary ollie's, the
@@ -18723,7 +18764,11 @@ export class Player {
     // Read live tuning against the current catch, not the combo's age.
     const calm = this.balanceEntryEase(TUNING.grindCalm);
     let lean = this.rawInput.moveX;
-    if (this.sideOnBalanceLatch !== 0) {
+    if (this.runLevel?.gentle) {
+      // A first-steps course: "when he tips, push the other way" has to be true for a thumb that has been on
+      // Right all along. Only a push against the tip counts, and the direction he came with is one like any other.
+      if (Math.sign(lean) === Math.sign(this.balance)) lean = 0;
+    } else if (this.sideOnBalanceLatch !== 0) {
       if (Math.abs(lean) > 0.3 && Math.sign(lean) === this.sideOnBalanceLatch) lean = 0;
       else this.sideOnBalanceLatch = 0;
     }
@@ -20708,6 +20753,7 @@ export class Player {
     level.pressCartonTops(this.pos, CONST.playerHalf, this.vVel);
     const singleCrateLanding = this.state === 'air' && this.vVel < 0 &&
       !this.spinning && !this.slamActive;
+    for (const c of level.strappedCrates) c.metal = !this.slamActive; // steel, but for a body slam
     const {
       ordered: crateContacts,
       stomps: crateStompContacts,
@@ -20729,6 +20775,7 @@ export class Player {
       // Falling metal is fatal outside invincibility or recovery grace.
       if (
         solid &&
+        !c.strapped &&
         c.fallVel !== undefined &&
         c.fallVel > 0 &&
         c.box.min.y > this.pos.y + this.hitboxHalf.y &&
@@ -21396,7 +21443,9 @@ export class Player {
         if(scenery.normal.y<-.65&&this.vVel>0)this.vVel=0;
         if(Math.hypot(this.pos.x-bx,this.pos.z-bz)>.00001){
           if(!this.resolveBailWallImpact(scenery.normal.x,scenery.normal.z)){
-            if(!this.softSkateImpact(this.pos.x-bx,this.pos.z-bz,bs))this.speed=0;
+            // (a leaning side or an underside that sets him aside while he already leaves it does not stop him: in a park of our own)
+            const dx=this.pos.x-bx,dz=this.pos.z-bz,leaves=level.kitPark&&(this.axisF.x*dx+this.axisF.z*dz)*Math.sign(bs||1)>=-.25*Math.hypot(dx,dz);
+            if(!this.softSkateImpact(dx,dz,bs)&&!leaves)this.speed=0;
             this.wallSmack(bx,bz,bs,scenery.box);
           }
         }
@@ -21722,6 +21771,12 @@ export class Player {
           this.bumpOffWood(cp.box, raisedHead ? this.characterHeadBounds : this.playerBox);
         }
       }
+    }
+
+    // His own board, where a course has him go and find it (lostBoard.ts).
+    if (level.lostBoard && !this.isBailing && level.lostBoard.reached(this.playerBox)) {
+      level.takeLostBoard();
+      sfx.play('crystalGet', 0.9);
     }
 
     // The level crystal: ride/walk/fly through it and it's yours. A soft death
@@ -22147,6 +22202,8 @@ export class Player {
     level.breakCrate(c);
     // switches and metal never actually broke — no tally, no reward
     if (c.alive) return;
+    if (c.strapped) for (const o of level.strappedCrates)
+      if (o.alive && o.mesh.position.distanceTo(c.mesh.position) < CRATE_SIZE * 1.3) this.smashCrate(level, o);
     // green '!' sits outside the gem tally; explosives ARE in it, but they
     // tally when they detonate, so counting one here too would double it
     if (!c.nitroBang && !c.nitro && !c.tnt) this.cratesBroken++;
@@ -23792,6 +23849,7 @@ export class Player {
 
   private tryWallride(w: THREE.Box3 | null, level: Level, meshFace?: ParkWallFace): boolean {
     if (
+      level.gentle || // (a ride on the end of a long block starts on its side, metres away from where he met it)
       this.state !== 'air' ||
       this.isBailing ||
       this.wallCoolT > 0 ||
@@ -26500,6 +26558,13 @@ export class Player {
         this.camDir,
         basis,
       );
+      if (level.gentle) {
+        // On a first-steps course an edge is there to be climbed: any push up or toward it does that, and none
+        // takes him along it (seen from the side, up would lead off the line and off the course).
+        gripIntent.shim = 0;
+        gripIntent.pullingToward = gripIntent.away < -LEDGE_SHIM_INPUT_THRESHOLD || this.rawInput.moveY > LEDGE_SHIM_INPUT_THRESHOLD;
+        gripIntent.pullingAway &&= !gripIntent.pullingToward;
+      }
       const { shim } = gripIntent;
       this.ledgeRestSeconds = Math.abs(shim)>LEDGE_SHIM_INPUT_THRESHOLD || this.ledgeHands.reaching
         ? 0 : this.ledgeRestSeconds + dt;
@@ -27830,6 +27895,9 @@ export class Player {
         if (met === 'clear') continue;
         // ('kerb': he is at it and is not going over it. It stops him as a kerb does.)
       }
+      // The line of an edge ends where its ledge does. Off that end it has no side to put him back to: one of the two
+      // is inside the stone, and the stone's own walls stop him from outside only.
+      if (level.kitPark && edgeGrindLine && Math.abs((this.pos.x - s.point.x) * s.tangent.x + (this.pos.z - s.point.z) * s.tangent.z) > RAIL_BAR.beyond) continue;
       // Skimming ALONG the rail (riding beside it) is not a side-on hit — let it
       // pass so a parallel graze never wrestles you.
       if (moveMag > 1e-4 && Math.abs(mx * s.tangent.x + mz * s.tangent.z) / moveMag > 0.85) {
@@ -27871,8 +27939,9 @@ export class Player {
         intoRail >= THREE.MathUtils.clamp(TUNING.wallBailFrontal, 0, 1)
       ) {
         this.railWipeout(rail, s.point.y, signedEntrySpeed, Math.abs(signedEntrySpeed) * intoRail);
-      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, TUNING.railTripSpeed)) {
+      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, level.kitPark ? Infinity : TUNING.railTripSpeed)) {
         // Slow rail contact is a board-preserving rebound, not a curb stop.
+        // (in a park of our own a fast one too, where he meets it too flat to be thrown: a wall glances him off)
       } else if (Math.abs(this.speed) > 0.1) {
         // Curb stop: kill the into-rail component of travel.
         if (Math.abs(this.axisF.x * perpX + this.axisF.z * perpZ) > 0.35) this.speed = 0;
@@ -30123,6 +30192,8 @@ export class Player {
       this.comboDied = true; // same deal for combo runs
       this.comboFailT = 0; // dying IS the despair — skip the beat
       this.onComboRunFail(); // the halo dissipates through the death fade
+    } else if (this.runLevel?.gentle) {
+      // A first-steps course: the walk back to the checkpoint is the whole price.
     } else if (this.endlessDeaths) {
       this.totalDeaths++;
       this.points = Math.ceil(this.points / 2);
@@ -30299,7 +30370,9 @@ export class Player {
    * foundation below; backside/under-shell approaches are never landings.
    * A side loop's ribbon is one of them: an ollie into its lower quarter is
    * come down on there, not flown under it to the floor beyond (its upper
-   * half faces down, and is fallen from, never landed on). */
+   * half faces down, and is fallen from, never landed on). In a park that
+   * asks for it (`sweptLanding`) so is every other slope: a fast flight is
+   * a metre into a hillside after one step, too deep to be a landing. */
   private sweepTransitionContact(level: Level): GroundHit | null {
     VERT_RAY_O.copy(this.prevPos).addScaledVector(VERT_UP, 0.025);
     VERT_RAY_D.subVectors(this.pos, VERT_RAY_O);
@@ -30313,9 +30386,12 @@ export class Player {
       // (`trough`: the sides of an encounter's road, that curve up as steep as a vert's and are none)
       const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true ||
         hit.object.userData.trough === true;
-      if (!transition && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
+      const slope = !transition && hit.object.userData.sweptLanding === true;
+      if (!transition && !slope && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
       const normal = meshContactNormal(hit);
       if (normal.y < 0 || normal.dot(VERT_RAY_D) >= -1e-4) continue;
+      // (a floor is landed on below, and a wall stops his side)
+      if (slope && (normal.y > .985 || normal.y < .2)) return null;
       this.pos.copy(hit.point);
       return { y: hit.point.y, normal, name: hit.object.name,
         mesh: hit.object, vert: hit.object.userData.vert, gravityTrack:hit.object.userData.gravityTrack===true, skateCamera:hit.object.userData.skateCamera===true };
@@ -30399,7 +30475,9 @@ export class Player {
       if (h.point.y > maximumSurfaceY) continue;
       if (vaultBar) {
         const line = vaultBar.rail.closestXZ(h.point);
-        if (line.distXZ <= 0.45 && h.point.y >= vaultBar.ground + 0.25 && h.point.y <= line.point.y + 0.25) continue;
+        // (the bar's own tube, and what a post of it stands on. The treads under a handrail are ground.)
+        const from = level.kitPark ? Math.max(vaultBar.ground + 0.25, line.point.y - 0.35) : vaultBar.ground + 0.25;
+        if (line.distXZ <= 0.45 && h.point.y >= from && h.point.y <= line.point.y + 0.25) continue;
       }
       if (hungOver && (h.object.userData.pipeDeck as { pipe: Halfpipe } | undefined)?.pipe === hungOver) continue;
       const groundedQuery = this.state === 'ride' && this.grounded;

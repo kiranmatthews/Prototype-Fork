@@ -71,6 +71,8 @@ export interface CoastWaterOpts {
   ribbonDirection?: readonly [number, number];
   /** Fixed projected-XZ interval retaining 2m cells; outer cells grow offshore. */
   ribbonFocus?: readonly [number, number];
+  /** [x0, x1, before, after]: waves and surf are `before` times as high seen from world X x0 or less, `after` times from x1 on. */
+  swell?: readonly [number, number, number, number];
 }
 
 export type OceanQuality = "full" | "lite";
@@ -1245,6 +1247,9 @@ export class UnityOcean {
   private preCrtWidth: number | null = null;
   private preCrtHeight: number | null = null;
   private time = 0;
+  private readonly swell: CoastWaterOpts["swell"];
+  /** Times the authored wave height in force now. */
+  private waveScale = 1;
   private disposed = false;
   private currentSkyUrl = "";
   private pendingTextureLoads = 0;
@@ -1268,6 +1273,8 @@ export class UnityOcean {
     this.withReflectionScene = opts.withReflectionScene;
     this.withRefractionScene = opts.withRefractionScene;
     this.seaLevel = opts.seaLevel;
+    this.swell = opts.swell;
+    if (this.swell) this.waveScale = this.swell[2];
     this.landRunup = (opts.shoreOverlap ?? SHORE_OVERLAP) > 0;
     this.quality = opts.quality ?? detectQuality();
     const lite = this.quality === "lite";
@@ -1609,17 +1616,17 @@ export class UnityOcean {
     const p = this.params;
     const uniforms = this.oceanMaterial.uniforms;
     uniforms.uTime.value = this.time;
-    uniforms.uSurf.value.set(p.surfHeight, p.surfPeriod, p.surfWidth, p.foamStrength);
+    uniforms.uSurf.value.set(p.surfHeight * this.waveScale, p.surfPeriod, p.surfWidth * Math.max(1, this.waveScale * .8), p.foamStrength * Math.min(Math.sqrt(this.waveScale), 1.8));
     uniforms.uSeaLevel.value = this.seaLevel;
     (uniforms.uWave1.value as THREE.Vector4).set(
-      p.wave1Length, p.wave1Height, p.wave1Speed, p.wave1Sharpness,
+      p.wave1Length, p.wave1Height * this.waveScale, p.wave1Speed, p.wave1Sharpness,
     );
     (uniforms.uWave1Dir.value as THREE.Vector2).set(
       p.wave1DirX,
       p.wave1DirZ * this.sourceZSign,
     );
     (uniforms.uWave2.value as THREE.Vector4).set(
-      p.wave2Length, p.wave2Height, p.wave2Speed, p.wave2Sharpness,
+      p.wave2Length, p.wave2Height * this.waveScale, p.wave2Speed, p.wave2Sharpness,
     );
     (uniforms.uWave2Dir.value as THREE.Vector2).set(
       p.wave2DirX,
@@ -1703,24 +1710,35 @@ export class UnityOcean {
       (this.oceanMaterial.uniforms.uInverseView.value as THREE.Matrix4)
         .copy(camera.matrixWorld);
     }
+    if (this.swell) {
+      const [from, to, before, after] = this.swell;
+      this.waveScale = THREE.MathUtils.lerp(before, after, THREE.MathUtils.smoothstep(camera.matrixWorld.elements[12], from, to));
+    }
     this.syncUniforms();
   }
 
+  /** The look with the waves as high as they are now. */
+  private get waves(): UnityOceanParams {
+    const p = this.params, k = this.waveScale;
+    return k === 1 ? p : { ...p, wave1Height: p.wave1Height * k, wave2Height: p.wave2Height * k, surfHeight: p.surfHeight * k, surfWidth: p.surfWidth * Math.max(1, k * .8) };
+  }
+
   sampleWaterSurface(x: number, z: number, time = this.time): SurfaceSample {
+    const params = this.waves;
     // Resolve the displaced surface at a fixed world point, rather than
     // sampling the undisplaced parameter coordinate (swimming and ripples).
     let bx=x,bz=z;
     for(let i=0;i<3;i++) {
       const coast=this.shoreField?.sample(bx,bz) ?? {distance:32,depth:8};
       const a=THREE.MathUtils.smoothstep(coast.distance,0,12)*THREE.MathUtils.smoothstep(coast.depth,.035,1.2);
-      const w=evaluateWavePair(bx,bz,time,this.params,this.sourceZSign,a);
+      const w=evaluateWavePair(bx,bz,time,params,this.sourceZSign,a);
       bx=x-w.dx;bz=z-w.dz;
     }
     const coast=this.shoreField?.sample(bx,bz) ?? {distance:32,nx:1,nz:0,slope:0.25,depth:8};
-    const wave = evaluateWavePair(bx, bz, time, this.params, this.sourceZSign,
+    const wave = evaluateWavePair(bx, bz, time, params, this.sourceZSign,
       THREE.MathUtils.smoothstep(coast.distance,0,12)*THREE.MathUtils.smoothstep(coast.depth,.035,1.2));
-    const surf=sampleSurf(coast.distance,bx,bz,time,this.params,coast.depth);
-    const film=THREE.MathUtils.smoothstep(coast.distance+sampleRunup(bx,bz,time,this.params),-.15,.15)
+    const surf=sampleSurf(coast.distance,bx,bz,time,params,coast.depth);
+    const film=THREE.MathUtils.smoothstep(coast.distance+sampleRunup(bx,bz,time,params),-.15,.15)
       *(1-THREE.MathUtils.smoothstep(coast.slope,.5,.8));
     const swashHeight=this.landRunup&&coast.distance<0?Math.max(-coast.depth+.028,0)*film:0;
     const nx=wave.nx/Math.max(wave.ny,0.001)-coast.nx*surf.slope;

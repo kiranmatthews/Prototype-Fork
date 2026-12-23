@@ -68,6 +68,9 @@ import { afterPresentationPaint, presentationAssets, warmPresentationTextures, w
 import { LoadingVortexPresentation } from './loadingVortex';
 import { loadingTitleAtlasUrl } from './loadingTitle';
 import { forgetRetiredFeatureData, installLocalResetListener } from "./localGameStorage";
+import { FIRST_LEVEL_ID, OPENS_NEW_GAME, firstSteps } from "./firstSteps";
+import type { Coach } from "./coach/coach";
+import { coachFor } from "./coach/courses";
 import { Input } from "./input";
 import { requiresTerrainSupportBuildCheck } from "./terrainSupportBudget";
 import {
@@ -80,6 +83,7 @@ import {
   findLevel,
   saveUserLevel,
   deleteUserLevel,
+  isBuiltin,
   restoreBuiltin,
   adoptLegacyLevels,
   starterCustomLevel,
@@ -328,7 +332,7 @@ let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
-  const park=!desert&&(!!level.shopifyPark||!!level.shopifySet);
+  const park=!desert&&level.shopifyLook;
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
     ? MAP_SHADOW_HALF
     : park ? PARK_SHADOW_HALF : SHADOW_HALF;
@@ -1493,6 +1497,14 @@ const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
 });
 const bossUI = new BossPresentation();
 const gameInterface = new GameInterfaceSurface(competitionUI, bossUI);
+/** The friend beside you on the first level (src/coach/). He belongs to one built Level, and every other has none. */
+let coach: Coach | null = null;
+function syncCoach(): void {
+  if (coach?.level === level) return;
+  coach?.dispose();
+  coach = coachFor(level, firstSteps, import.meta.env.BASE_URL);
+  gameInterface.coach = coach?.screen ?? null;
+}
 const campaign = new CampaignStore();
 let worldMapController: WorldMapController | null = null;
 let worldMapUI: WorldMapUI | null = null;
@@ -1763,6 +1775,7 @@ const player = new Player(scene);
 let runStartInventory = { lives: player.lives, fruit: player.fruit };
 player.onWipeout = () => competition?.bail();
 player.onPresentationRestart(() => recorder.forgetStartPoses());
+player.onPresentationRestart(() => coach?.restart());
 const playerAnimationBinding = RigBinding.fromDefinition(player.animationRig.root,
   withSkatePresentationRig(RigBinding.fromSculptRuntime(player.animationRig.root, { strict: false }).definition), { strict: false });
 const playerAnimationStarter = createPlayerStarterAnimationSuite(
@@ -1890,7 +1903,7 @@ gameFlow = new GameFlowUI(
   campaign,
   {
     onDeveloperChromeChange: (visible) => ui.setDebugMessagesEnabled(visible),
-    onNewGame: startNewCampaign,
+    onNewGame: startFirstAdventure,
     onLoadGame: loadCampaign,
     onSaveGame: saveCampaignFromWarp,
     onAutosaveChange: setCampaignAutosave,
@@ -2300,6 +2313,44 @@ function guardGameplayFromMenu(): void {
   input.armMenuReleaseGuard();
 }
 
+/** A first New Game on this device can open on the beach (OPENS_NEW_GAME); later ones go straight to the map. */
+function startFirstAdventure(slot: number): void {
+  if (!OPENS_NEW_GAME || firstSteps.done) { startNewCampaign(slot); return; }
+  campaignMapOriginId = "warproom";
+  pendingMapUnlockReveal = [];
+  guardGameplayFromMenu();
+  void gameFlow.transition(async () => {
+    const save = campaign.newGame(slot);
+    player.lives = save.lives;
+    player.fruit = save.fruit;
+    // A first level that will not build must never block New Game: the map opens instead.
+    if (!switchLevel(FIRST_LEVEL_ID, false, true) && !switchLevel("warproom", false, true)) return;
+    paused = false;
+    try {
+      await prepareActivePresentationAssets();
+    } catch (error) {
+      console.error("Could not prepare the first level; opening the Island Map.", error);
+      if (!switchLevel("warproom", false, true)) throw error;
+      await prepareActivePresentationAssets();
+    }
+    gameFlow.hide();
+  });
+}
+
+/** The gate leads straight onto the map: no score sheet for a first walk on the beach. */
+function finishFirstAdventure(): void {
+  player.bankFlyingFruit();
+  campaign.updateInventory(player.lives, player.fruit);
+  if (!shellBypass) firstSteps.finish(); // an inspection run leaves the player's own record alone
+  guardGameplayFromMenu();
+  void gameFlow.transition(async () => {
+    if (!switchLevel("warproom", false, true)) return;
+    paused = false;
+    await prepareActivePresentationAssets();
+    gameFlow.hide();
+  });
+}
+
 function startNewCampaign(slot: number): void {
   campaignMapOriginId = "warproom";
   pendingMapUnlockReveal = [];
@@ -2680,7 +2731,14 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
 async function downloadGreyboxLevel(id: string): Promise<void> {
   const { entry, bonus, bonusEntry } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
+  // An edit kept in this browser wins over a level's own data. Where the slot holds a park of its own now (`toonPark`), an
+  // edit of the copy it held before would hide it: it is kept as a level of its own instead.
+  const edit = isBuiltin(entry.id) ? null : findLevel(entry.id);
   registerLevelSource(entry);
+  if (edit?.data && !edit.data.toonPark && entry.data?.toonPark) {
+    const kept = saveUserLevel({ id: '', name: `Old ${entry.name.replace(' (Grey Box)', '')}`, data: edit.data });
+    if (findLevel(kept)?.data) restoreBuiltin(entry.id);
+  }
   if (bonusEntry) registerLevelSource(bonusEntry);
 }
 
@@ -2984,6 +3042,10 @@ function flushPendingCompletion(): void {
     ui.setTimeTrial(false);
     level.setTimeTrial(false);
     showTimeTrialResults(completion.time);
+    return;
+  }
+  if (current.id === FIRST_LEVEL_ID) {
+    finishFirstAdventure();
     return;
   }
   showCampaignResults();
@@ -3968,9 +4030,9 @@ function applyQueuedDebugLevel(): void {
 }
 
 /** The level picker lists greybox copies before their data is downloaded: picking or editing one
- * downloads it first, then repeats the request. */
+ * downloads it first, then repeats the request. (An edited one too: its original has to be there to go back to.) */
 function downloadGreyboxThen(id: string, then: () => void): boolean {
-  if (findLevel(id) || !isGreyboxLevel(id)) return false;
+  if (!isGreyboxLevel(id) || isBuiltin(id)) return false;
   void downloadGreyboxLevel(id).then(() => { ui.refreshLevels(); then(); },
     error => console.error(`Could not download the greybox level ${id}.`, error));
   return true;
@@ -4892,6 +4954,7 @@ function advanceFrame(nowMs: number): void {
   if(reportStage!==reportedPresentationStage){reportedPresentationStage=reportStage;recordPresentationStage(reportStage);}
   if(graphicsRecovery.lost)return;
   if (!allowRenderFrame(nowMs)) return;
+  syncCoach();
   renderer.info.reset();
   const rawDt = clock.getDelta();
   const dt = launchReview ? (launchReview.rate === 0 ? launchReview.advance : Math.min(rawDt, .1)*launchReview.rate) : Math.min(rawDt, 0.1);
@@ -4947,6 +5010,8 @@ function advanceFrame(nowMs: number): void {
   }
   gameFlow.update(nowMs);
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
+  // (a take plays back without him: it already holds whatever he pressed)
+  coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
   const inSoundLab = current.id === SOUND_CHECK_ID;
   if ((inSoundLab || soundTraceEnabled) && !gameFlow.blocksGameplay && !editor.active && !paused) {
     if (soundCheckHud && soundCheckHud.inLab !== inSoundLab) {
@@ -5110,7 +5175,8 @@ function advanceFrame(nowMs: number): void {
   settleParkArrival();
   // (nothing is stepped over the hole where a Shopify park's ground will be)
   // (a boss may hold the simulation's clock for an instant: the blow that tells)
-  acc = level.parkPending ? 0 : acc + (level.boss ? level.boss.scaleTime(dt) : dt);
+  // (and the coach may slow it down round a button that is hard to hit)
+  acc = level.parkPending ? 0 : acc + (level.boss ? level.boss.scaleTime(dt) : coach && !replayer.active ? coach.scaleTime(dt) : dt);
   let simSteps = 0;
   // Tiny epsilon prevents an exact half+half tick from being stranded one RAF
   // by binary floating-point error (the visible symptom is another repeated
@@ -5161,7 +5227,7 @@ function advanceFrame(nowMs: number): void {
     // Snapshot the controls before movement can remap them. The HUD-dependent
     // competition finish neither consumes playback nor extends the recording.
     const recording = gameplayStep && !replayer.active;
-    if (recording) recorder.record(input, player.camDir);
+    if (recording) { coach?.lend(input); recorder.record(input, player.camDir); }
     // The board's wall kick as the Shopify park draws it, wherever its rules hold (takes from before wallPlantBody.ts).
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
@@ -5195,6 +5261,7 @@ function advanceFrame(nowMs: number): void {
     // Player.step authors the fixed pose. Only now is the simulation tick
     // complete and safe to publish to rendering.
     player.commitRenderStep(level);
+    if (recording) coach?.step(CONST.fixedStep, player, input);
     input.consumeEdges(); // one press = one step
     acc = Math.max(0, acc - CONST.fixedStep);
     simSteps++;
@@ -5325,6 +5392,7 @@ function advanceFrame(nowMs: number): void {
   // then opaque color+depth for refraction/intersection/caustics, then the
   // main water draw and coast-only post chain. In lite mode the ocean's
   // quality switch makes these hooks a cheap feature-disable path.
+  coach?.place(camera, player, dt);
   renderGameplayScene(dt, true, level.hudMode !== "hub");
   // Fruit, icons and the HUD were composed together above.
     frameStats.cameraTargetX = camTarget.x;
@@ -5378,6 +5446,7 @@ requestAnimationFrame(frame);
   getLaunchCameraDiagnostics: () => launchCamera.diagnostics,
   getParkCameraDiagnostics: () => parkChaseCamera.diagnostics,
   getCompetition: () => competition,
+  getCoach: () => coach,
   competitionUI,
   competitionTuning: COMPETITION_TUNING,
   competitionRoster: COMPETITORS,
@@ -5542,6 +5611,8 @@ async function prepareStartupPresentation(): Promise<void> {
   if (startupGreyboxId) {
     // Opened like a level picked from the MENU, once its data has arrived.
     void downloadGreyboxLevel(startupGreyboxId).then(() => {
+      // (the editor came back on this very level: it stays, and its buttons learn that there is an original)
+      if (localStorage.getItem("solProtoEditorOpen") === "1" && localStorage.getItem("solProtoEditorTarget") === startupGreyboxId) { loadedEditor?.syncFileButtons(); return; }
       queuedDebugLevel = startupGreyboxId;
       applyQueuedDebugLevel();
     }, error => console.error(`Could not download the greybox level ${startupGreyboxId}.`, error));

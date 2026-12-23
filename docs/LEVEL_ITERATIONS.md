@@ -19627,6 +19627,40 @@ The brief: a big redesign of the grey box, more cinematic, about 1.5 times as lo
 - **Checks:** `test-beach-greybox-route` (all groups), `test-kite-drama`, the existing kite and Beach Street tests, `check:levels`, `npm run build` and `check:release`. A scripted rider finishes the course without dying.
 - **Not covered:** nobody has played it by hand yet, so difficulty and the feel of the swing are judged from scripted runs. On a wall hit his hands and head go up to 14 cm into the wall for a few frames.
 
+## 2026-12-23 — Motu Beach Invitational (Grey Box): a volcano, a river round a turtle, and a wave
+
+**Prompt to playable took about 2 hours 25 minutes** (02:10 to 04:35 UTC): the whole island without its districts, ridden from end to end on ten lines. All eight districts were in after 5 hours 20 minutes. Checking, mending and the release took until 10:50 UTC.
+
+- **Brief:** "an extremely ambitious overhaul of the skatepark in the GAMEPLAY and GEOMETRY style of Shopify Beach/Atlantis", in their toon look, as one coherent Motu Beach competition at the beach: ramps, boxes, blocks, stairs, rails and verts, stands for the audience and the judges, no characters yet, and none of Shopify's visual or 3D assets.
+- **Layout:** one sentence is the plan: fire comes down the mountain, runs as a river round the turtle and round the temple, and leaves the island as a wave. The start is on the crater's rim, 22 m up, where three painted streams begin under the board. 5.8 hectares of ground in eight districts, 1,537 m of coping, 1,968 m of rails and edges. The [park's guide](MOTU_BEACH_PARK.md) lists the districts, heights, lines and the rules it keeps.
+- **It replaces** the level data of the grey box only. The published park (`jungle-cup`) is untouched. There is nobody in the park, no event, no campaign progress and no bonus room. An older edit of this grey box in a browser is kept there as a level of its own, *Old Motu Beach Invitational*.
+- **References:** Shopify Beach and Atlantis were measured, not copied: how high and how round their banks are, how far things stand apart, how much of the ground is flat, how long a lip runs. What came over is that scale and that way of riding. A list of their set pieces, plans, patterns and colour schemes was drawn up first, to keep away from, and the finished park was held against it point by point.
+- **What is theirs in it:** the renderer (toon light, ink lines, shadows). No texture, model, sign, pattern, sky or palm. Every paint, picture and plant here is drawn by code, and the check fails when a file of the park names an asset file. Tripo and Meshy were not used.
+- **How it was built:** the park is code, one file for a district, drawn with a [kit](PARK_KIT.md) of troughs, spines, banks, stairs, waves, arcades and mountains that knows what the board can ride. Five designs were drawn and judged first. Eight builders then worked at the same time, a district each, on one shared set of lines and heights.
+- **New for levels:** a skatepark can now have a toon look of its own (`toonPark` in [the level format](LEVEL_FILE_FORMAT.md)): its paints, cloths, pictures, sky, sea that is swum in, land that is hollow over it, and places that hand a rider back. Meshes can be painted in the level editor.
+
+**Ridden by a bot** on the real `Player` and `Level`, by input alone: ten lines through the whole park and 76 in the districts, all without a bail. It also swims ashore, falls into the fire and gets under the land, and comes back each time.
+
+**Seven AI agents then tried to break it,** each in its own way: along the lines with the player's own camera, off them as a careless rider, on foot, by measuring, with the eyes of an art director, and in the finished game with keys and mouse. They handed in 55 findings with proof. What was worst:
+
+- The end of a ledge pulled a rider into the stone, in 32 places. A handrail met from the side dropped him through the treads and shut him inside the staircase. Seven grind lines ran on into a body, one of them under the sand.
+- Where a lip rises or falls, its wall was only a wall to the board and stopped it dead, 39 m² in all.
+- A gap behind the grandstand's ledge, a slot beside the High road and a thin arcade pier let a rider on foot under the island.
+- In the barrel of the great wave the camera was thrown out over the lip. The barrel stands more open now.
+- The temple was the darkest mass in the middle of the park. It is pale stone now, with carved banks, and its long north wall is painted.
+- In the level editor every change to this park took 12 to 20 s, because the game looked for grind edges on all of it.
+
+The park's checker now knows these faults: grind lines that run into a body, gaps, cracks, surfaces that flicker, faces seen from behind and places one cannot walk out of.
+
+- **Rules of the board, for parks of the kit only** (`level.kitPark`), so that other levels and recorded runs keep theirs: a board that comes down fast on a slope is met between two steps of the physics; the line of an edge ends where its ledge does; a bar met too flat to throw him glances him off; the treads under a handrail are ground; a wall he is already leaving does not take his speed. `src/tuning.ts` and the archived parks are unchanged.
+- **Editor, for every grey box:** it stays open over a reload of the page and knows the original to go back to. Level names keep up to 48 characters.
+- **Cost:** 130 to 139 draw calls and 0.41 to 0.49 million triangles from 60 places, against 638 calls and 2.5 million at the start of the published park. No mesh in the data has more than 910 triangles. The level data is 4.34 million characters; 4.5 million is what a browser can keep of an edited copy, and the check stops there.
+- **Checks:** `npm run check:motu-greybox` with all 76 district lines, `check:levels`, `check:level-select`, `check:shopify-toon`, the Shopify parks' own tests (Beach, Atlantis, collision, movement, controls), park tuning and camera, Jungle Cup, rail bars, rail airs, board ledges, board rules, vert contact, level security and retirement, editor transactions, playtest and Warp Room flow, Rusty Rails, `npm run build` and `check:release` pass (956,780,107 bytes in 3,390 files).
+- **Still failing on `main`, untouched here:** `node tools/test-course-edge-policy.mjs jungle` stops at the same place with and without this work.
+- **Browser:** in headless Chromium at MAX/native on the production build: the start, the way down to the lagoon, the level editor (paint a part, reload the page, restore the original), over to the published park and back, with no console errors.
+- **Next:** eight builders are giving each part one more great rail and a last polish. That follows as an entry of its own.
+- **Not judged:** no person has skated it yet, so how it feels in the hands is open. Frame rates come from counting work, not from a real graphics card.
+
 ## 2026-12-23 — Wall plants: the board climbs like the foot, and a climb reads as one motion
 
 **Prompt to the board's new climb took 44 minutes** (20:44–21:28 UTC on the 22nd), to both new drawings in the real shaft 104 minutes (22:28 UTC). The late kicks came as a second round and took 46 minutes (06:38–07:24 UTC). Measuring, testing and filming took the rest.
