@@ -45,3 +45,5 @@ export function legacySlantedLipReplay(): boolean { return (geometry ?? 0) < 11;
 // Earlier runs could fall through a bank that rises under him faster than one step of the fall lets him land on it,
 // and walk or slide through the upper part of a pipe's wall, in under its deck.
 export function legacyRisingBankReplay(): boolean { return (geometry ?? 0) < 12; }
+// Earlier runs sank through the water of a pit in a crash, and died only at the floor of the world.
+export function legacyBailPitReplay(): boolean { return (geometry ?? 0) < 12; }
