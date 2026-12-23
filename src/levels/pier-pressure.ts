@@ -858,7 +858,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
-  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), spring = r(p0 + 9.5), p1 = r(spring + 3.2);
+  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), spring = r(p0 + 9), p1 = r(spring + 3.2);
   deck(p0, p1, perch, 'Encore: the perch', MINT, 2.4);
   checkpoint(p0 + 5, perch, 'halfway through the encore'); // (past where the chain sets him down: a box he lands on throws him back up)
   // THE SPRINGBOARD. A hop, two arrows, and he is over the hem of the cargo net and comes down in the middle of it, where a jump of his own only
@@ -868,7 +868,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const wide = 3.2, hem = perch + 4.4, mid = spring + 3.4 + wide / 2, rope = mid + 4.6;
   ropeLadder(mid, hem, 6.2, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   // (whoever holds Jump on the arrows would be thrown over the net, and past the rope as often as not: the yard over it sends him down on it)
-  add({ t: 'platform', p: [r(spring + 3.9), r(perch + 7.35), LINE], s: [6.4, .5, 1.1], tex: 'pavement', color: BLUE, paint: 'blue|blue|free', edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.35, LINE - 1.3, .26, .26, 1.6);
+  add({ t: 'platform', p: [r(spring + 3.4), r(perch + 8.05), LINE], s: [5, .5, 1.1], tex: 'pavement', color: BLUE, paint: 'blue|blue|free', edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.6, LINE - 2.1, .3, 1.3, .3); beam('post', mid, perch + 8.05, LINE - 1.3, .26, .26, 1.6);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-3.5, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
@@ -894,15 +894,15 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   phrase('last', 'The last bounce', X - 11, Y, { net: r(X + 3.95), gallery: r(Y + up), x: r(X + 8.4), y: Y });
   // THE HIGH STRIKER. He is the puck. On the way up his body takes a box on each of the first three half beats, and at the very top, where the
   // fourth would be, hangs the bell: a green '!', a hand's breadth further back, which wants a Spin of its own (begun anywhere from the second box
-  // on). He looks down when he is thrown, so three arrows on the pole point up at it. Whoever misses it goes back over the edge of the gallery
-  // and is thrown again.
+  // on). It comes into the picture late, so arrows run up the pole to it from the net on. Whoever misses it goes back over the edge of the
+  // gallery and is thrown again.
   const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.1, rung = LINE - 1.2;
   X = r(X + 8.4); Y = r(Y + up);
   const yard = (x: number, y: number, z: number): void => { // (what hangs there, from the pole)
     beam('post', (x + post) / 2, y + BOX + .36, back + .3, Math.abs(post - x) + .5, .24, .24); beam('post', x, y + BOX + .2, (back + z) / 2, .2, .22, Math.abs(back - z) + .5); };
   for (const [i, [dx, dy]] of [[-3.6, -6.26], [-2.5, -.63], [-1.5, 3.31]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
   crate(X + .7, Y + 6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6), rung] }); yard(X + .7, Y + 6, rung);
-  for (const dy of [1.9, 3.3, 4.7]) for (const k of [-1, 1]) beam('yellow', post + k * .44, Y + dy, back + .58, 1.3, .3, .16, 0, -45 * k);
+  for (const dy of [-11, -8.6, -6.2, -3.2, 1.9, 3.3, 4.7]) for (const k of [-1, 1]) beam('yellow', post + k * .44, Y + dy, back + .58, 1.3, .3, .16, 0, -45 * k);
   // (and for whoever holds Jump on the net, a life at the very end of the pole)
   crate(post, Y + 9.6, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.6), hung] }); yard(post, Y + 9.6, hung);
   column('timber', post, BED, back, .42, Y + 11.4 - BED, .24, 12); column('gold', post, Y + 11.4, back, .42, .5, .2, 12);
