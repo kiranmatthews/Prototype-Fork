@@ -449,6 +449,8 @@ export function phrases(b, course) {
     },
     *tower(all = false) {
       const t = m.tower, net = i => t.mid + (i % 2 ? -t.side : t.side), to = x => () => ({ x: Math.max(-1, Math.min(1, (x + (b.aside ?? 0) - p.pos.x) * 1.2)) }), over = i => to(net(i));
+      // (Straight up until he is past the rim of the next net, and only then over it: who steers at once catches its edge, and climbs.)
+      const past = i => () => { const at = p.pos.x - (b.aside ?? 0) - net(i), rim = Math.sign(at) * 2.8; return to(p.pos.y > t.low - 3.9 + i * t.up ? net(i) : net(i) + (Math.abs(at) > 2.8 ? rim : at))(); };
       // What the bot holds comes to meet him, and throws him onto the first net: he jumps so that it is under him as he comes down.
       // (If it is walking away, or about to, he waits until it has turned.)
       const bot = level.enemies.find(e => e.bot && Math.abs(e.x1 - t.end) < .1), turns = () => bot.state === 'turn' ? (bot.bot.turn - bot.stateT) * 60 : 0;
@@ -473,7 +475,7 @@ export function phrases(b, course) {
         if (!bang.bangUsed) yield* b.bounce(over(0));
         if (!bang.bangUsed) yield* down(() => t.bang, () => bang.bangUsed, true);
       }
-      for (let i = 1; i < t.n; i++) yield* all ? b.spinning(b.bounce(over(i)), () => p.vVel < 3) : b.bounce(over(i));
+      for (let i = 1; i < t.n; i++) yield* all ? b.spinning(b.bounce(past(i)), () => p.vVel < 3) : b.bounce(past(i));
       yield* all ? b.spinning(b.land(), () => p.vVel < 0) : b.land();
     },
     *'tower*'() { yield* F.tower(true); },
@@ -520,19 +522,20 @@ export function phrases(b, course) {
       const t = m.last;
       if (!all) { yield* b.bounce(); yield* b.land(); yield* b.hold(right, 90); return; }
       // Every box: Jump held on the net throws him past the bell to the end of the pole. The first Spin takes the notes, the second rings
-      // the bell. Then he steers, so as to come down short of the gate. Has he missed anything, he stops, turns, goes back over the
-      // edge of the gallery, slowly, so that he comes down on the end of the net (on foot he catches the edge first, and lets go of it),
-      // and is thrown again.
+      // the bell; and he lets the net carry him, or he would come down on the way out. Has he missed anything, he stops, turns and goes
+      // back over the edge of the gallery, slowly, so that he comes down on the end of the net (on foot he catches the edge first, and
+      // lets go of it), and is thrown again.
       const left = () => level.crates.some(c => c.alive && !c.nitroBang && c.mesh.position.x > t.net), way = () => p.pos.x - p.prevPos.x;
+      const short = () => ({ x: p.pos.x > t.x + 1 ? -1 : p.pos.y > t.gallery && p.pos.x < t.x + .5 ? 1 : 0 });
       for (let n = 0; n < 4; n++) {
         yield* b.bounce(() => ({ x: !n ? 1 : p.state === 'hang' ? -1 : 0, jump: p.vVel < 0 && p.pos.y < t.y + 2.5 }));
-        for (let i = 0; i < 38; i++) yield { x: n && p.pos.y < t.gallery ? 0 : 1, jump: true, spin: i > 3 && i < 10 || i > 31 };
-        yield {}; yield* b.land(() => ({ x: p.pos.x > t.x + 5 ? -1 : p.pos.x < t.x + 3 ? 1 : 0 }));
+        for (let i = 0; i < 40; i++) yield { ...(!n && i < 12 ? right : short()), jump: true, spin: i > 5 && i < 12 || i > 33 };
+        yield {}; yield* b.land(short);
         if (!left()) break;
         yield* b.until(() => Math.abs(way()) < .004, () => ({ x: -Math.sign(way()) }), 200, 'a stop'); yield* b.hold({}, 15);
         yield* b.until(() => p.pos.x < t.x - .05, () => ({ x: way() > -.03 ? -1 : 0 }), 600, 'the edge of the gallery');
       }
-      yield* b.hold({}, 12); yield* b.hold(right, 120);
+      yield* b.hold({}, 12); yield* b.hold(right, 160);
     },
     *'last*'() { yield* F.last(true); },
   };

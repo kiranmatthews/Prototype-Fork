@@ -781,7 +781,8 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // LIGHT IT, LEAD IT, RUN. What the bot holds comes to meet the hop he makes anyway, and throws him onto the first net. The bot
   // runs after him, as far as its lane goes, and the TNT goes off over a grating with a '!' under it: six beats and a half later,
   // as he comes down on the third net and sees it. Killed, it drops the box where that will do as well.
-  const g = switchFor('Tower: the boxes at the top of each throw'), grate = r(X + 12.5), lane = legs(5, 2.4), end = X + 12.95, side = 2.5, mid = X + 14.9, up = 5.6, n = 4, foot = Y + 1.4, high = foot + (n - 1) * up;
+  // (The first net lies where the lid throws him, six metres on at the most: from the near half of it he would catch the edge of the second.)
+  const g = switchFor('Tower: the boxes at the top of each throw'), grate = r(X + 12.5), lane = legs(5, 2.4), end = X + 12.95, side = 2.5, mid = X + 14.1, up = 5.6, n = 4, foot = Y + 1.4, high = foot + (n - 1) * up;
   terrace(X, grate - BOX, Y, 'Tower: the terrace below');
   terrace(grate + BOX, mid + side + 5, Y, 'Tower: the terrace under the nets');
   checkpoint(X + 3, Y, 'under the tower');
