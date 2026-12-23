@@ -49,8 +49,8 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
 - **A section that stands says where it faces.** `z.loft` turns an open section up; one that stands upright takes
   `faces: 'left' | 'right'`. A closed section faces out.
 - **Paint on the ground lies low.** A stripe or a floor in another colour is a sheet with `solid: false`. Two coats lie two centimetres
-  apart, for places are kept to the centimetre and closer ones flicker. The top one stays under ten: a wheel is ten high and
-  would look sunk in it.
+  apart: closer ones flicker. The top one stays under ten: a wheel is ten high and would look sunk in it. (Level ground and
+  whatever belongs to a ridden wall is kept to the millimetre, everything else to the centimetre.)
 - **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
 - **A road on arches keeps its parapets free.** Where a wall or a deck lies over a parapet, `arcade` takes
   `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
@@ -65,7 +65,7 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
 ```
 
 - **`repeat` is for whatever stands more than once.** `make` builds the thing at the first place; a place is x, y, z, the bearing it
-  faces (south, if left out) and how many times its size it has. The level keeps the thing once and each other place in some 25
+  faces (south, if left out) and how many times its size it has. The level keeps the thing once and each other place in some 30
   characters for each paint the thing has. Its rails and plants are written out for every place. A repeat within a repeat keeps its
   copies too (posts of a fence that stands in six places are one post and its places); one part stands in at most 1,001 places. A copy
   costs the graphics card what the first one does: count the triangles of all of them.
@@ -74,7 +74,7 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
 - **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
   stood safely. Its corners are kept to the decimetre only, which is right for hills, lawns and roads round a park.
 - **Plants are the look's own**, all of them 20 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about
-  280) and a round tree (about 170) are not: a wood is made of the last two. Riders pass through plants: where a trunk stands in
+  280) and a round tree (about 170) are not: a wood is made of the last two. A palm of more than 13 m is slimmer than a low one. Riders pass through plants: where a trunk stands in
   their way, an unseen post stops them.
 
 The kit stops with a message where a shape cannot be right: a lip or a foot that folds over itself because its bend is tighter
