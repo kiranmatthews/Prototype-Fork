@@ -4,7 +4,7 @@ import { clamp, follow, glowTexture, Kit, lerp, smooth, steady, Dice } from './g
 import { LookingGlass } from './gorgonGlass';
 import { LANE_GAP } from './gorgonLanes';
 import type { GorgonRig } from './gorgonRig';
-import { livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
+import { humpOf, livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
 
 // WHAT SHE WAS BEFORE THE STAGE: the same woman eleven times the size, out of the sea behind him, a serpent from
 // the waist down. He never sees her straight, only in her own mirror, until the one moment she sees herself. Her
@@ -105,7 +105,7 @@ export class Tail {
   t = 0;
   /** Where it lands: the lane's x, and from where to where along the line. */
   x = 0; s0 = 0; s1 = 0;
-  readonly whips: { s: number; v: number; live: boolean; t: number }[] = [];
+  readonly whips: { s: number; v: number; live: boolean; t: number; heat: number }[] = [];
   private span = 1; private lag = 0;
   private readonly from: THREE.Vector3[] = Array.from({ length: NODES }, () => new THREE.Vector3());
   private readonly twin: THREE.Mesh;
@@ -159,7 +159,7 @@ export class Tail {
     }
   }
 
-  step(dt: number, origin: number, giant: Giant, clock: number): void {
+  step(dt: number, origin: number, giant: Giant, clock: number, riderS: number): void {
     if (this.pose === 'gone') return;
     this.t += dt; this.base = giant.at.z; const { snake } = this; snake.remember();
     for (let i = 0; i < NODES; i++) {
@@ -171,7 +171,7 @@ export class Tail {
     const lies = this.pose === 'bridge' && this.t > this.span;
     if (lies) this.layRail(origin); else this.rail.grindable = false;
     snake.glow += ((this.pose === 'bridge' ? 1 : 0) - snake.glow) * follow(8, dt);
-    this.stepWhips(dt);
+    this.stepWhips(dt, riderS);
   }
 
   private layRail(origin: number): void {
@@ -185,12 +185,12 @@ export class Tail {
   private girthAt(q: number): number { return this.snake.radiusAt(Math.min(.97, .16 + q * .84)) * 1.14 - .06; }
 
   /** A hump, to meet a rider at `s` who does `v` where the bridge is `at` metres on. */
-  whip(at: number, s: number, v: number): void { const to = this.s0 + at; this.whips.push({ s: to + Math.max(4, (to - s) / Math.max(8, v) * WHIP), v: WHIP, live: true, t: 0 }); }
-  private stepWhips(dt: number): void {
+  whip(at: number, s: number, v: number): void { const to = this.s0 + at; this.whips.push({ s: to + Math.max(4, (to - s) / Math.max(8, v) * WHIP), v: WHIP, live: true, t: 0, heat: 0 }); }
+  private stepWhips(dt: number, riderS: number): void {
     const { humps } = this.snake; humps.length = 0;
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt; whip.t += dt; if (whip.s < this.s0 + 2) { this.whips.splice(i, 1); continue; }
-      const q = (whip.s - this.s0) / BRIDGE; humps.push({ u: .16 + q * .84, height: .95 * smooth(whip.t / .22), width: 1.6 / (BRIDGE * 1.2) });
+      humps.push(humpOf(whip, .95 * smooth(whip.t / .22), 1.6, riderS, dt));
     }
   }
 

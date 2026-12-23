@@ -5,7 +5,7 @@ import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
 import { GORGON_PLATE } from './plate';
 import { Brood } from './gorgonBrood';
 import { Finale, type Show } from './gorgonFinale';
-import { HitRing, LaneMarks, Motes } from './gorgonFx';
+import { glowAhead, HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
 import { Gaze } from './gorgonGaze';
 import { Lock } from './gorgonHair';
 import { clamp, Dice, disposeTree, follow, lerp, smooth, steady } from './gorgonKit';
@@ -86,6 +86,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   readonly scraps: Motes;
   readonly marks: LaneMarks;
   readonly ring: HitRing;
+  readonly ripples: RippleGlow;
   private readonly checkpoints: Checkpoint[];
   readonly dice = new Dice(0x7e57);
   /** The stop the fight is at: rounds one to three, and the finale. */
@@ -147,7 +148,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.locks = LOCKS.map((_, i) => new Lock(this.kit, i));
     for (const lock of this.locks) this.root.add(lock.snake.group);
     this.sparks = new Motes(this.root); this.scraps = new Motes(this.root, true);
-    this.ring = new HitRing(this.root); this.marks = new LaneMarks(this.root);
+    this.ring = new HitRing(this.root); this.marks = new LaneMarks(this.root); this.ripples = new RippleGlow(this.root);
     this.brood = new Brood(this.kit, this.root, 4, this.sparks, this.ring);
     this.tresses = new Tresses(this.kit, this.root); this.props = new Props(this.root, this.scraps);
     for (let i = 0; i < 2; i++) {
@@ -187,6 +188,10 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.track.present(alpha); this.rig.present(alpha, this.finale.stopped ? 1 : alpha); this.finale.present(alpha);
     for (const lock of this.locks) lock.snake.present(alpha, pulse);
     this.brood.present(alpha, pulse); this.tresses.present(alpha, pulse); this.props.present(alpha);
+    // Red round what is to be hopped: the ripples in her hair (her tail's are lit already), and what rolls down it. That has colours of its own, so its light stands behind it.
+    for (const { snake } of [...this.locks, ...this.tresses.all]) this.ripples.take(snake, 2.2, this.riderS);
+    for (const { live, mesh, s, t } of this.props.rolls) if (live) this.ripples.at(mesh.position, 2.2, clamp(t / .1, 0, 1) * glowAhead(s - this.riderS), -2);
+    this.ripples.present();
     if (!this.finale.active) { this.rig.eye(-1, _eyes[0]); this.rig.eye(1, _eyes[1]); } this.gaze.present(alpha, _eyes, this.clock);
     this.sparks.viewer = this.pace; this.sparks.present(alpha); this.scraps.present(alpha); this.marks.present(); this.ring.present();
     this.world.present(this.origin + this.riderX * .3, this.riderS);
@@ -427,7 +432,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (this.finale.active) this.finale.pose(dt); else this.poseBody(dt);
     this.rig.step(dt, this.wagonV);
     const moved = this.wagonS - before, floor = (_x: number, z: number): number => this.track.deckAt(-z) ? 0 : -900;
-    for (const lock of this.locks) lock.step(dt, this.rig, moved, this.clock, floor);
+    for (const lock of this.locks) lock.step(dt, this.rig, moved, this.clock, floor, this.riderS);
     for (const tress of this.tresses.all) tress.step(dt, this.origin, this.rig, this.riderS, this.wagonS, this.clock, s => this.track.deckAt(s));
     this.props.step(dt, moved, this.riderS);
     this.rig.eye(0, _v);
