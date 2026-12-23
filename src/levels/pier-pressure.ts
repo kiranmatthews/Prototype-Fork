@@ -748,19 +748,22 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   ropeLadder(net0, Y + 9.6, 6.3, .1, 5, 0, 'Into the net: the cargo net', wide);
   const edge = net0 + wide / 2, tops = [Y + 10.6, Y + 12.5, Y + 14.4];
   tops.forEach((top, i) => ladder(edge + 3.4 + i * SKIP, top, 5.6, `Into the net: still ladder ${i + 1}`, Y));
+  // Whoever is too slow to fly comes down short of the net, on a steel arrow, and it throws him in. (Whoever lets go of the net has it there as
+  // the way back up. He who flies passes high over it.)
+  crate(lip + 3, Y, 'metalbounce', 'Into the net: the arrow before the net');
   // Right under the first of them, a TNT in a nest of wood. Who lets go up there falls on it, is thrown back up to the rung he left, and has
   // three ladders' time (six beats and a half) to be somewhere else.
   row(edge + 3.4 - 2.5 * BOX, Y, ['wood', 'wood', 'tnt', 'wood', 'wood'], 'Into the net: the nest under the first ladder');
   phrase('cargo', 'Into the net', X + 12, Y, { pad: r(pad), ring: r(ring), radius: LOOP.radius, lip: r(lip), net: r(net0), edge: r(edge), last: r(edge + 3.4 + 2 * SKIP) });
   rest(X + 6, Y, 'shade'); rest(X + 16, Y, 'green'); rest(ring + 9, Y, 'stand'); // (and nothing green between the loop and the net: it would hide the towers)
-  X = r(edge + 3.4 + 2 * SKIP + 2.6); Y = r(Y + 11);
+  X = r(edge + 3.4 + 2 * SKIP + 4.1); Y = r(Y + 11);
 }
 // 16 · ROPE, NET, ROPE. Slow: climb while it swings, let go at the end of the swing. Each comes to meet the last.
 {
   part('ropes');
-  terrace(X, X + 11, Y, 'Ropes: the terrace below');
+  terrace(X, X + 11.8, Y, 'Ropes: the terrace below');
   checkpoint(X + 3, Y, 'before the ropes');
-  const edge = X + 11, one = edge + 4.4, wide = 4.2, mid = one + 9, two = mid + 8.8;
+  const edge = X + 11.8, one = edge + 4.4, wide = 4.2, mid = one + 9, two = mid + 8.8;
   // (`soon` starts all three where whoever comes straight from the spawn gets one swing out of each and waits for none: three beats, five, four.)
   const soon = 7.5;
   swingRope(one, Y + 9, 8.8, .36, late(-soon), 'Ropes: the first rope');
@@ -772,16 +775,27 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // through is a row of five that hangs in the air beyond the first rope. (Who has waited until it turns its back needs only the one.)
   foe('carrier', X + 7.44, Y, 'Ropes: the robot with the crate', { carry: 'wood', ...legs(3, 1.3), phase: 1.167, wake: 9.9 });
   row(mid - 5.56, Y + .92, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Ropes: the row behind the rope');
-  phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y });
+  // Each of the three has a box out behind the far end of it. That is where he has to let go, and a Spin from there reaches it: one Spin, and
+  // off. (So far behind his line that a leap without a Spin goes past in front of it, with the stick held up as well.)
+  for (const [i, [x, y]] of [[one + 2.2, 3.2], [mid + 2.4, 5.6], [two + 2.2, 10.7]].entries()) crate(x, Y + y, 'wood', `Ropes: the box at the end of the ${['first rope', 'net', 'second rope'][i]}`, { p: [r(x), r(Y + y), LINE - 1.55] });
+  // (Who falls short of the terrace, or lets go of the second rope too soon, is thrown up over its edge. The wall down from it keeps him from
+  // flying on underneath.)
+  net(two - .6, two + 4.2, Y + 3, 'Ropes: the net under the second rope');
+  deck(two + 4.3, two + 4.8, Y + 9.6, 'Ropes: the wall up to the next terrace', CREAM, 7.6);
+  // Beyond the last of them a steel arrow, where the leap comes down. With Jump held it throws him six metres high, and there one more of these
+  // boxes hangs; without, four, and it is out of reach. Nothing happens to whoever misses the arrow, or comes back for the box.
+  const arrow = r(two + 7), lid = Y + 9.6 + BOX;
+  crate(arrow, Y + 9.6, 'metalbounce', 'Ropes: the arrow beyond the second rope'); crate(arrow + 4.9, lid + 6.1, 'wood', 'Ropes: the box over the arrow', { p: [r(arrow + 4.9), r(lid + 6.1), LINE - 1.55] });
+  phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y, arrow, one: r(Y + 2.9), between: r(Y + 5.5), two: r(Y + 10.4) });
   rest(X + 1.9, Y, 'boxes'); // (behind the landing, so that the robot has nothing dark behind it)
   X = r(two + 4.8); Y = r(Y + 9.6);
 }
 // 17 · UPHILL. The refrain climbs: out over a wall higher than the one he came in by, onto a ladder, into the next pipe, onto another.
 {
   part('uphill');
-  terrace(X, X + 8.05, Y, 'Uphill: the terrace below');
-  checkpoint(X + 3, Y, 'before the pipes that climb');
-  const a = pipe('Uphill: the first pipe', X + 12, Y, 2, [3.5, 5], [4, 0], CREAM);
+  terrace(X, X + 11.05, Y, 'Uphill: the terrace below');
+  checkpoint(X + 12.6, Y, 'before the pipes that climb');
+  const a = pipe('Uphill: the first pipe', X + 15, Y, 2, [3.5, 5], [4, 0], CREAM);
   // (near enough to the lip that he has it at the far end of its swing too, out of the hang a little late)
   ropeLadder(a.east + 2.3, a.eastY + 5.4, 7, .14, 5, 0, 'Uphill: the ladder between');
   const b = pipe('Uphill: the second pipe', a.east + 7, a.eastY, 2, [4.5, 5], [1, 0], MINT);
@@ -793,11 +807,16 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // Two boxes draw a second, higher way across: a leap off the ladder's top rung goes through both, half a beat apart. The plain leap passes
   // under. (Neither hangs on the near side of the arc: a box met on the way up stops him.)
   crate(b.west - 1.2, a.eastY + 8.1, 'wood', 'Uphill: the first box of the high arc'); crate(b.west + 1.05, a.eastY + 6.4, 'wood', 'Uphill: the second box of the high arc');
+  // The refrain has its top note here too: a box on the way from the hang to the ladder. He goes through it without a button. (None over the
+  // second lip: whoever comes up there too low would knock his head on it, and miss the ladder.)
+  crate(a.east + 1.3, a.eastY + 2.9, 'wood', 'Uphill: the top note');
   // (The better he left the last one, the higher up this one he comes. It is as tall as the best of it.)
-  ladder(b.east + 2.5, b.eastY + 9.8, 9.8, 'Uphill: the ladder out');
+  ladder(b.east + 2.5, b.eastY + 9.8, 11.3, 'Uphill: the ladder out');
   const land = b.east + 5.4, top = r(b.eastY + 6);
   water(b.east, land, b.eastY - 1, 'Uphill: the last drop');
-  phrase('uphill', 'Uphill', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, in: b.west, out2: b.east, outY2: b.eastY, land: r(land), top });
+  // (and a net under it, for whoever comes past the ladder: out of the pipe, or off the end of the balcony above)
+  net(b.east + .1, land - .1, b.eastY - 3, 'Uphill: the net under the ladder out');
+  phrase('uphill', 'Uphill', X + 12.6, Y, { lip: a.west, out: a.east, outY: a.eastY, in: b.west, out2: b.east, outY2: b.eastY, land: r(land), top });
   rest(X + 5.4, Y, 'shade');
   X = r(land); Y = top;
 }
@@ -806,19 +825,28 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
 // he comes, it is there.
 {
   part('balls');
-  terrace(X, X + 12, Y, 'Balls: the terrace below');
+  terrace(X, X + 15, Y, 'Balls: the terrace below');
   checkpoint(X + 4, Y, 'before the chains');
-  const edge = X + 12, dx = 4.4, up = 2, first = edge + 3.2;
+  const edge = X + 15, dx = 4.4, up = 2, first = edge + 3.2;
+  // A row that ends in the air: with Grind held he rides out on it, and leaps from the last lid. (It reaches so far out that whoever forgets to
+  // leap has the chain all the same. Straight through it goes as well.)
+  const last = row(X + 9.9, Y, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Balls: the row before the chains');
   for (let i = 0; i < 3; i++) add({ t: 'pendulum', p: [r(first + i * dx), r(Y + 4.4 + i * up), LINE], len: 8, amp: .56, speed: swing(4), phase: r(i * Math.PI / 2), yaw: 100, grp: GR.movers, nm: `Balls: ball ${i + 1}, held by its chain` });
-  water(edge, first + 2 * dx + 3.4, Y, 'Balls: the drop');
+  water(edge, first + 2 * dx + 1.8, Y, 'Balls: the drop');
+  // THE LAST STEP IS SIX METRES HIGH, and a steel arrow stands before it: down on it off the third chain, Jump held, and he is thrown up on to
+  // the top. (Who misses it stands on the same floor as it does, and hops on.)
+  const foot = Y + 3.45, spring = r(first + 2 * dx + 5.2), wall = r(spring + 5.25), top = r(foot + BOX + 4.9);
+  terrace(first + 2 * dx + 1.8, wall - .4, foot, 'Balls: the landing');
+  deck(wall - .5, wall, top, 'Balls: the last step', CREAM, top - foot + 2.4);
+  crate(spring, foot, 'metalbounce', 'Balls: the arrow before the last step');
   // Off the way: from the ladder he sees two floors of one height. The way goes on to the right. To the left, over the pipe he came out of, a
   // robot carries an arrow to and fro under three boxes, and the arrow drives on while it throws him: on at the end of its walk with Jump held,
   // and as he comes down it has turned and is on its way under the next box. Beaten, it lets the arrow fall, and there that stays: no way to
-  // spoil it. Back to the ladder: who runs off this end with the stick held has it even without a jump. Off the other end he falls into the pipe,
-  // whose ladder brings him up again.
+  // spoil it. Back to the ladder: who runs off this end with the stick held to the right has it even without a jump, and who holds it up as well
+  // falls short of it, into the net. Off the other end he falls into the pipe, whose ladder brings him up again.
   const quay = X - 6.6, walk = legs(6, 2), post = quay - 1.84 - walk.range;
   deck(post - walk.range - 1.84, quay, Y, 'Balls: the balcony', MINT, .6, 'planks|coral|free');
-  foe('carrier', post, Y, 'Balls: the robot with the arrow', { carry: 'metalbounce', ...walk, phase: 4.67, wake: 11.5 });
+  foe('carrier', post, Y, 'Balls: the robot with the arrow', { carry: 'metalbounce', ...walk, phase: 1.46, wake: 11.5 });
   for (const k of [0, 1, 2]) crate(quay - 3.4 - k * 2, Y + 9.35, 'wood', 'Balls: the boxes over the balcony');
   // (it hangs by four ropes from a frame that stands behind the pipe)
   for (const x of [quay - .5, quay - 8.8]) {
@@ -826,9 +854,9 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
     for (const z of [-2.7, 2.7]) beam('cream', x, Y + 5.95, LINE + z, .1, 11.9, .1);
   }
   beam('post', quay - 4.65, Y + 12, LINE - 3.6, 10, .4, .4);
-  phrase('balls', 'Ride the balls', X + 4, Y, { edge: r(edge), n: 3, back: X, quay: r(quay), y: Y });
+  phrase('balls', 'Ride the balls', X + 4, Y, { edge: r(edge), last, n: 3, back: X, quay: r(quay), y: Y, top });
   rest(X + 7.4, Y, 'green');
-  X = r(first + 2 * dx + 3.4); Y = r(Y + 7);
+  X = wall; Y = top;
 }
 // 19 · THE TOWER. Nets on alternate sides of a chimney: right, left, right, left, and out at the top. One more net's worth
 // of height each time, terrace and all, is two beats and a half a throw. Somebody lives at the foot of it, with TNT in its arms.
