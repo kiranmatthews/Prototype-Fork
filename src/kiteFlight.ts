@@ -22,6 +22,25 @@ export class KiteFlight {
 
   reset():void{this.initialized=false;this.height=this.lead=NaN;this.obstructionCount=0;this.candidates.clear();}
 
+  private heading=0;
+  /** A course that turns: the canopy leads high over the rooftops and swings round after the rider's
+   * heading. The position is in the tow's own frame (-Z ahead); lines may cross scenery. */
+  stepRoute(yaw:number,time:number,steer:number,wind:number,aloft:number,aspect:number,dt:number):void{
+    const delta=THREE.MathUtils.clamp(dt,0,.1);
+    if(!this.initialized){this.heading=yaw;this.height=NaN;this.initialized=true;}
+    const turn=Math.atan2(Math.sin(yaw-this.heading),Math.cos(yaw-this.heading));
+    this.heading+=turn*(1-Math.exp(-2.4*delta));
+    const height=THREE.MathUtils.lerp(25,34,aloft),lead=THREE.MathUtils.lerp(KITE_FLIGHT.lead,88,aloft)*Math.max(1,1.6/Math.max(.35,aspect));
+    const k=Number.isFinite(this.height)?1-Math.exp(-1.6*delta):1;
+    this.height=THREE.MathUtils.lerp(Number.isFinite(this.height)?this.height:height,height,k);
+    this.lead=THREE.MathUtils.lerp(Number.isFinite(this.lead)?this.lead:lead,lead,k);
+    const lag=THREE.MathUtils.clamp(Math.atan2(Math.sin(this.heading-yaw),Math.cos(this.heading-yaw)),-.5,.5);
+    const x=1.2+steer*1.4+wind*KITE_FLIGHT.windSway+Math.sin(time*1.4)*.25;
+    this.position.set(x,this.height+Math.sin(time*1.8)*.25,-this.lead).applyAxisAngle(THREE.Object3D.DEFAULT_UP,lag);
+    this.rotation.set(.22+wind*.02,lag-.04*steer,-.10*steer-wind*.09-lag*.5);
+    this.obstructionCount=0;
+  }
+
   private floor(x:number,z:number,base:number,solids:WorldSolids|undefined,ahead:boolean,returnZ=z):number{
     if(!solids)return base;
     const b=this.rotated,q=this.query;

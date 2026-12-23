@@ -4353,9 +4353,13 @@ function updateCamera(dt: number): void {
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
 }
 
+const CAMERA_UP = new THREE.Vector3(0, 1, 0);
 function updateBaseCamera(dt: number): void {
   const subject = player.renderPosition;
-  const cameraValues = level.cameraRig ?? TUNING;
+  // A kite route frames its own reveals, flights and set pieces by distance along the course.
+  const kiteShot = level.kiteRoute && player.kiteRouteDistance >= 0
+    ? level.kiteRoute.framing(player.kiteRouteDistance, level.cameraRig ?? TUNING, level.cameraAirLift ?? TUNING.camAirLift) : null;
+  const cameraValues = kiteShot ?? level.cameraRig ?? TUNING;
   if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active) {
     worldMapController.frameCamera(camera, dt);
     if(!editorViewActive)mapIslandLighting?.update(worldMapController.destinationKey,dt);
@@ -4548,7 +4552,7 @@ function updateBaseCamera(dt: number): void {
   // global tuning, camera yaw, or the player's camera-relative input frame.
   const springFollow = player.launchCameraPresentation !== null || launchCamera.diagnostics.weight > 0;
   // A wall-kick chain climbs far past what the ground anchor frames; the rig rides up with it.
-  const airLift = swimmingView||waterDeath!==null||springFollow ? 1 : Math.max(level.cameraAirLift ?? TUNING.camAirLift, boulderF, sideF, player.wallPlantCameraLift ?? 0);
+  const airLift = swimmingView||waterDeath!==null||springFollow ? 1 : Math.max(kiteShot?.follow ?? level.cameraAirLift ?? TUNING.camAirLift, boulderF, sideF, player.wallPlantCameraLift ?? 0);
   // Full-follow centres the visible posed rider, not just the feet that own
   // collision. The readonly pose offset is zero on ordinary upright support.
   const poseYOffset = level.cameraAirLift === 1 ? (player.cameraPoseYOffset ?? 0) : 0;
@@ -4561,6 +4565,7 @@ function updateBaseCamera(dt: number): void {
     : null;
   const laneOrigin = laneTarget ? level.cameraLanePointAhead(cameraLaneCursor, 0, cameraLaneOrigin) : null;
   if(!twistingAir||snapped)cameraViewForward.copy(cameraLaneHeading.step(laneOrigin, laneTarget, camF, dt, snapped));
+  if (kiteShot?.look) cameraViewForward.applyAxisAngle(CAMERA_UP, -THREE.MathUtils.degToRad(kiteShot.look));
   camTarget.set(
     subject.x - cameraViewForward.x * framing.distance,
     effY + framing.height,
@@ -4641,6 +4646,11 @@ function updateBaseCamera(dt: number): void {
   // roll would say nothing about it. Applied AFTER lookAt, which rewrites the
   // orientation from scratch each frame, so the roll is about the view axis and
   // never accumulates.
+  const knock = level.kiteSetPieces?.shake ?? 0;
+  if (knock > 0) {
+    const k = knock * knock * .16, t = player.runTime * 41;
+    camera.position.x += Math.sin(t) * k; camera.position.y += Math.sin(t * 1.31 + 1) * k;
+  }
   const meter = player.balanceMeter;
   const rollGoal =
     meter && meter.mode === "grind"
