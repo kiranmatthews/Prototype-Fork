@@ -21672,7 +21672,7 @@ export class Player {
         // before them stops dead against one outside a Shopify park)
         const glances=this.boardRules(level)&&!this.vertAir;
         const parkImpact=glances &&
-          (this.resolveBailWallImpact(ROCK_CONTACT.x,ROCK_CONTACT.z)||this.softSkateImpact(ROCK_CONTACT.x,ROCK_CONTACT.z,entry,this.knockLimit(ROCK_CONTACT.x,ROCK_CONTACT.z,TUNING.wallBailSpeed)));
+          (this.resolveBailWallImpact(ROCK_CONTACT.x,ROCK_CONTACT.z)||this.softSkateImpact(ROCK_CONTACT.x,ROCK_CONTACT.z,entry));
         if(!parkImpact&&this.freeSkate&&this.axisF.dot(ROCK_CONTACT)<-.25){
           if(glances)this.wallSmack(sideContactX,sideContactZ,entry);
           if(!this.boardRules(level)||!this.isBailing)this.speed=0;
@@ -23098,12 +23098,6 @@ export class Player {
     const hi = Math.max(TUNING.tripCarryMin, TUNING.tripCarryMax);
     return Math.sign(entrySignedSpeed || 1) * Math.abs(entrySignedSpeed) *
       THREE.MathUtils.lerp(lo, hi, this.simRand());
-  }
-
-  /** From this speed on a solid does more than knock him aside. Down a hill road he is always faster than that, so
-   * there it takes one he meets head on. */
-  private knockLimit(nx: number, nz: number, limit: number): number {
-    return this.downhill?.onRoad && -(this.axisF.x * nx + this.axisF.z * nz) < TUNING.wallBailFrontal ? Infinity : limit;
   }
 
   private softSkateImpact(nx: number, nz: number, entrySpeed: number, threshold = TUNING.wallBailSpeed, allowAir = false): boolean {
@@ -27864,9 +27858,10 @@ export class Player {
         intoRail >= THREE.MathUtils.clamp(TUNING.wallBailFrontal, 0, 1)
       ) {
         this.railWipeout(rail, s.point.y, signedEntrySpeed, Math.abs(signedEntrySpeed) * intoRail);
-      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, level.kitPark ? Infinity : this.knockLimit(perpX * side, perpZ * side, TUNING.railTripSpeed))) {
+      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, level.kitPark || this.downhill?.onRoad ? Infinity : TUNING.railTripSpeed)) {
         // Slow rail contact is a board-preserving rebound, not a curb stop.
-        // (in a park of our own a fast one too, where he meets it too flat to be thrown: a wall glances him off)
+        // (in a park of our own and down a hill road a fast one too, where he meets it too flat to be thrown: a wall
+        // glances him off)
       } else if (Math.abs(this.speed) > 0.1) {
         // Curb stop: kill the into-rail component of travel.
         if (Math.abs(this.axisF.x * perpX + this.axisF.z * perpZ) > 0.35) this.speed = 0;

@@ -51,16 +51,17 @@ about a second. The score and the names of the tricks are on screen here as they
 a close pass is worth is half of why one takes the risk.
 
 **The others.** Golf carts come up the road and potter down it. Passing one closely is a trick (`Close Shave`, or
-`Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a death.
-Rolled up to gently it only holds him up: behind a slower one he drops to its pace, and leaned on from the side it lets
-him roll on. On foot, standing on the board or lying in the road he cannot be run over: a cart stops for him until he is
-past it, and he cannot walk through it. The one that struck him waits until he is on his feet and out of its way, one
-that comes by later waits for whoever lies beside the road, and one he has overtaken keeps its distance. They keep two
-metres apart from one another and go round what stands in the road: roadworks, crates, the ends of the guardrails,
-stones that have come down. Where only one of them can get by, the one that would have to cross over waits for the
-other. Stones come off the bank and have stopped rolling before he gets there. One more than 60 cm across throws him,
-smaller ones cost a little speed, and so does a cone. On Coast and Canyon roadworks close one lane. There is always a
-way through: the other lane, the middle between two carts, the far side of the stones.
+`Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a
+death, and it takes him with it whatever he holds. Rolled up to gently it only holds him up: behind a slower one he
+drops to its pace, and leaned on from the side it lets him roll on. On foot, standing on the board or lying in the road
+he cannot be run over: a cart stops for him until he is past it, and he cannot walk through it. The one that struck him
+waits until he is on his feet and out of its way, one that comes by later waits for whoever lies beside the road, and
+one he has overtaken keeps its distance. They keep two metres apart from one another and go round what stands in the
+road: roadworks, crates, the ends of the guardrails, stones that have come down. Where only one of them can get by, the
+one that would have to cross over waits for the other. Stones come off the bank and have stopped rolling before he gets
+there. One more than 60 cm across throws him, smaller ones cost a little speed, and so does a cone. On Coast and Canyon
+roadworks close one lane. There is always a way through: the other lane, the middle between two carts, the far side of
+the stones.
 
 **The crystal** hangs higher than an ollie off the road reaches, by something he can grind. On Coast and in Forest it
 is past the end of a fallen rib or limb and wants the grind and an ollie off the end, or a well-timed double jump. In
