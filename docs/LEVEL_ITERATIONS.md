@@ -19500,3 +19500,15 @@ Checks:
 - **Checks:** `npm run check:look` and `npm run check:editor-security` both run through to the end, all fourteen scripts of the second included. `test-rail-tightrope`, `test-rail-bars`, `npm run build` and `npm run check:release` pass (956,896,824 bytes in 3,383 files).
 - **Browser:** in the production build at MAX/native (1280 × 800), a user level with a strip turned 90° had a supported spawn. The board caught and held the grind on both lips, a rider dropped onto a lip on foot did not start a tightrope walk, and there were no console errors. With the real physics outside the browser, all four turns tried (0°, 80°, 90° and 270°) grind in both directions, where `main` had no lip at all for the last three.
 - **Still failing on `main`, untouched here:** `node tools/test-course-edge-policy.mjs jungle` reports one physical edge that cannot be caught. It does so with and without this change.
+
+## 2026-12-23 — Slanted and round lips catch a near miss as square ones do
+
+Found while testing stepping stones and slanted pit edges for the Treehouse Trail grey box redesign (its own entry follows with that course).
+
+- **The fault:** a jump that came up a hand's breadth short was caught and climbed at a square edge, and fell past the same edge cut at a slant (from 15°) or rounded. Pressed against a slanted face, his travel is turned along the face, and the ledge probe followed that travel: beside the lip, never over it. The nearest misses fell while clumsier jumps were caught.
+- **The fix, in `src/player.ts`:** when the first probe finds nothing and a wall was met in the same step, the probe runs once more, straight up the face he is pressed against. Reach, timing and heights are the ones used everywhere else; `src/tuning.ts` is unchanged. It applies on foot only, and not in skate parks.
+- **Recordings:** the geometry policy is now 11. Runs recorded under 10 or earlier replay with the old rule, so saved ghosts and times keep their paths.
+- **New check:** `node tools/test-slanted-lip-catch.mjs` (44 s, also part of `npm run check:ledge`) takes seven running jumps with the real player, each 15 cm further back, at square, 15°, 22° and 40° lips and at eight-sided and round tops. All 42 land or climb out. On the commit before this one the first jump at the 15° lip falls.
+- **Checks:** diagonal ledges, ledge recovery, hands and crates, board and trampoline ledges, the skate park guard, jump cancellation replays, bonus landings, replay bails and Shopify Beach pass, as do `npm run build` and `npm run check:release`.
+- **Browser:** at MAX/native, a jump short of a 25° bank and one short of a round stone both catch, hang and climb out, with no console errors.
+- **Still failing on `main`, untouched here:** `tools/test-level-ledge-policy.mjs`, `tools/validate-ledge-traversal.mjs` and `tools/test-locomotion-replays.mjs` stop at the same assertions with and without this change.
