@@ -14,7 +14,7 @@ import { Wood, girth, type Tree } from './low-road-forest-trees';
  * drawn from scratch. See docs/LOW_ROAD.md.
  *
  * 1.6 km, 234 m down: one bend into the next between very old trees, a hollow on the left, a mossy bank on the right,
- * and the sun at the bottom. */
+ * and the sun at the bottom, behind two giants that have grown together over the line. */
 
 const HALF = 3.75, EDGE = HALF + .35;
 const PIECES: RoadPiece[] = [
@@ -24,7 +24,9 @@ const PIECES: RoadPiece[] = [
   [14.5, 1 / 297, .205], [53.5, 1 / 297, .21], [24, 0, .15], [37.5, 0, .16],
   [19.5, -1 / 50, .045], [80.5, -1 / 50, .045], [19, 1 / 70, .105], [49, 1 / 70, .11], [18, 0, .17], [27.5, 0, .165],
   [28.5, 1 / 152, .16], [64, 1 / 152, .155], [25, -1 / 81, .125], [43, -1 / 81, .13], [25.5, 1 / 115, .14], [41, 1 / 115, .14],
-  [20.5, -1 / 73, .08], [34, -1 / 73, .08], [29.5, -1 / 132, .105], [76.5, -1 / 132, .1], [12.5, 0, .16], [60, 0, .16], [22, 0, .13], [80, 0, .11],
+  [20.5, -1 / 73, .08], [34, -1 / 73, .08], [29.5, -1 / 132, .105], [76.5, -1 / 132, .1], [12.5, 0, .16], [60, 0, .16], [22, 0, .13],
+  // (past the line it goes on round a bend of our own, so that nobody sees it end)
+  [10, 0, .11], [70, -1 / 50, .09],
 ];
 /** Turned so that the last straight runs at the painted sun, thirty degrees right of -Z. Until then it stands behind his left shoulder. */
 export const FOREST_ROAD = new DownhillCourse(PIECES, { at: [0, 250, 0], heading: 133.2 * Math.PI / 180 });
@@ -70,10 +72,20 @@ export const FOREST_LAND: RoadLand = { course: FOREST_ROAD, half: HALF, beside, 
 /** Toward the sun, and how fast its light climbs on the way there, metres a metre. */
 const SUN: Point3 = [.486, .259, -.835], LIGHT: readonly [number, number] = [SUN[0] / Math.hypot(SUN[0], SUN[2]), SUN[2] / Math.hypot(SUN[0], SUN[2])], CLIMB = SUN[1] / Math.hypot(SUN[0], SUN[2]);
 
+/** The finish. Two of the oldest have leaned on each other over the road for so long that they have grown together. */
+function gateway(kit: RoadKit): Tree[] {
+  return ([-1, 1] as const).map(side => {
+    const s = FOREST_FINISH + 2 - side * 1.3, p = FOREST_ROAD.at(s), across = [Math.cos(p.heading), Math.sin(p.heading)] as const, u = side * 9.6, x = p.x + across[0] * u, z = p.z + across[1] * u;
+    return { x, y: kit.landHeight(x, z).y, z, s, radius: 1.8, height: 18.5, lean: [across[0] * side * -11.4, across[1] * side * -11.4], seed: .52 + .21 * side };
+  });
+}
+
 /** Where the trees stand. The first rows come close to the road; behind them they are scattered, and fewer where their
  * crowns would put the whole road in the dark. */
 export function plant(kit: RoadKit): { tree: Tree; deep: number }[] {
-  const roll = dice(33071), standing: { tree: Tree; deep: number }[] = [], cells = new Map<string, Tree[]>();
+  const standing: { tree: Tree; deep: number }[] = [], cells = new Map<string, Tree[]>();
+  // (each part of the wood has numbers of its own: a tree more in one does not move all the others)
+  let roll = dice(33071);
   const free = (x: number, z: number, room: number): boolean => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(`${Math.floor(x / 14) + i},${Math.floor(z / 14) + j}`) ?? []) if (Math.hypot(o.x - x, o.z - z) < room) return false;
     return true;
@@ -95,6 +107,7 @@ export function plant(kit: RoadKit): { tree: Tree; deep: number }[] {
   };
   // Beside the road. On the inside of a hard bend they stand back, so that he can see round it.
   for (const side of [-1, 1] as const) for (let s = 6; s < FOREST_ROAD.length - 4;) {
+    if (s === 6 && side > 0) roll = dice(1329204967);
     const p = FOREST_ROAD.at(s), radius = 1 + roll() * .55, foot = radius * 2.15;
     let inside = 0;
     for (let a = s - 20; a <= s + 45; a += 5) inside = Math.max(inside, FOREST_ROAD.at(clamp(a, 0, FOREST_ROAD.length)).bend * side);
@@ -104,6 +117,7 @@ export function plant(kit: RoadKit): { tree: Tree; deep: number }[] {
     s += (glade ? 16 : 11) + roll() * 13;
   }
   // Deeper in.
+  roll = dice(3700172688);
   for (let s = 2; s < FOREST_ROAD.length + 60; s += 1.95) {
     const p = FOREST_ROAD.at(Math.min(s, FOREST_ROAD.length)), side = roll() < .5 ? -1 : 1, d = 9 + roll() ** 1.25 * 120, u = side * (EDGE + d), past = Math.max(0, s - FOREST_ROAD.length);
     const x = p.x + Math.cos(p.heading) * u + Math.sin(p.heading) * past, z = p.z + Math.sin(p.heading) * u - Math.cos(p.heading) * past, near = kit.nearest(x, z);
@@ -115,11 +129,14 @@ export function plant(kit: RoadKit): { tree: Tree; deep: number }[] {
     stand(x, z, near.s, near.distance - EDGE, .62 + roll() * .6, height);
   }
   // The slope beyond the great bend stands right in front of him for a long while, so it is filled.
+  roll = dice(2611742825);
   for (let i = 0; i < 90; i++) {
     const s = 955 + roll() * 125, p = FOREST_ROAD.at(s), u = EDGE + 11 + roll() * 105, x = p.x + Math.cos(p.heading) * u, z = p.z + Math.sin(p.heading) * u, near = kit.nearest(x, z);
     if (near.distance > EDGE + 9 && free(x, z, 9.5)) stand(x, z, near.s, near.distance - EDGE, .7 + roll() * .6, 15 + roll() * 8);
   }
-  return standing;
+  // The two over the finish have the ground to themselves.
+  const gate = gateway(kit), left = standing.filter(({ tree }) => gate.every(g => Math.hypot(g.x - tree.x, g.z - tree.z) > 9.5));
+  return [...left, ...gate.map(tree => ({ tree, deep: 4 }))];
 }
 
 /** Each kind of leaf is drawn once for every twenty metres of ground it stands on. With one kind to a patch the wood is
@@ -277,8 +294,14 @@ function buildComponents(): CustomComponent[] {
   kit.paint([-HALF + .2, HALF - .2], .1, tint('#cfcabd', .8), undefined, 0, FOREST_ROAD.length, .45);
   kit.paint([0], .12, tint('#cfcabd', .8), [3, 9], 0, FOREST_ROAD.length, .35);
   kit.country([-150, -150, 1370, 970], 11, { most: 148 });
-  // (one coat of moss over all of it, laid on the map so that no seam shows)
-  for (const c of kit.components) if (c.grp === 3 || c.grp === 4) { c.tex = 'coast-moss'; c.uvs = c.uvs!.map((_, i) => round((c.p[i % 2 * 2] + c.vertices![(i >> 1) * 3 + i % 2 * 2]) * .13)); }
+  // (one coat of moss over all of it, laid on the map so that no seam shows, and pulled about so that it nowhere lies in rows)
+  for (const c of kit.components) if (c.grp === 3 || c.grp === 4) {
+    c.tex = 'coast-moss'; c.uvs = [];
+    for (let i = 0, v = c.vertices!; i < v.length; i += 3) {
+      const [x, z] = kit.drape(c.p[0] + v[i], c.p[1] + v[i + 1], c.p[2] + v[i + 2]), pull = (seed: number) => 5 * noise(x * .027 + seed, z * .027);
+      c.uvs.push(round((x + pull(0)) * .13), round((z + pull(40)) * .13));
+    }
+  }
   wood(kit); valley(kit); floor(kit); stock(kit);
   // (the road and the open land lie flat under everything: no shadow of theirs would ever be seen)
   for (const c of kit.components) if (c.t === 'mesh' && (c.grp === 1 || c.grp === 4)) c.castShadow = false;
@@ -288,18 +311,18 @@ function buildComponents(): CustomComponent[] {
   kit.checkpoint(818, 2.4, 'The long straight');
   kit.checkpoint(1166, -2.4, 'Below the great bend');
   kit.checkpoint(1540, 2.4, 'Out of the trees');
-  kit.add({ t: 'clock', p: kit.point(23, 2.9, .02), grp: 8, nm: 'Trial clock' });
+  kit.add({ t: 'clock', p: kit.point(23, 2.4, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 
 const start = FOREST_ROAD.place(14);
 export const LOW_ROAD_FOREST_LEVEL: CustomLevelData = {
   v: 1, name: 'Low Road: Forest', spawn: [start[0], start[1] + .4, start[2]] as Point3, startWarpPad: false, killY: -120,
-  alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [130, 420], traffic: TRAFFIC },
+  alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [130, 420], traffic: TRAFFIC, earth: '#7c6650' },
   medalTimes: { gold: 67, silver: 75, bronze: 90 },
   sky: 'bryce-golden-hour', keepPlayFog: true,
   atmosphere: {
-    backdrop: 'painted sky', fogEnabled: true, fogNear: 24, fogFar: 600, fogColor: '#d9b48c', drawDistance: 900,
+    backdrop: 'painted sky', fogEnabled: true, fogNear: 24, fogFar: 600, fogColor: '#d9b48c', drawDistance: 900, hazeElevation: .12,
     ambientSky: '#b3bccb', ambientGround: '#77683c', ambientIntensity: 1.2,
     sunColor: '#ffcb8a', sunIntensity: 7.6, sunDirection: [.486, .259, -.835], fillColor: '#9fb0c8', fillIntensity: .35, shadowStrength: 1,
   },

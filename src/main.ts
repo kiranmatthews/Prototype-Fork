@@ -807,7 +807,7 @@ function applyTheme(): void {
   skyHazeColor.value.copy(sceneFogColor);
   skyHazeStrength.value=(!level.water||level.isCampaignMap)&&atmosphere.backdrop==='painted sky'&&atmosphere.fogEnabled?(level.isCampaignMap ? .78 : 1):0;
   skyOpaqueBackdrop.value=atmosphere.backdrop==='painted sky'?1:0;
-  skyProjection.setHazeElevation(SKY_PRESETS[skyPreset].hazeElevation??.26);
+  skyProjection.setHazeElevation(atmosphere.hazeElevation);
   skyProjection.setStormGlow(0,Math.PI);stormSquall.stop();
   scene.fog = editorViewActive || !atmosphere.fogEnabled ? null :
     new THREE.Fog(sceneFogColor, atmosphere.fogNear, atmosphere.fogFar);
@@ -2762,7 +2762,8 @@ function startBonusDeparture(kind:'enter'|'exit'|'level-exit',receipt?:BonusRece
     if(kind==='level-exit')updateCamera(1);
     document.body.classList.add('bonus-travel-active');
     const pad=level.bonusPlatformDiagnostics;
-    const origin=kind==='enter'&&player.kiteBonusDocked?player.pos.clone():kind==='enter'&&pad?new THREE.Vector3(pad.x,pad.topY,pad.z)
+    // (behind the line of a hill road he is taken from where he came to a stand)
+    const origin=kind==='enter'&&player.kiteBonusDocked||kind==='level-exit'&&level.downhillRoad?player.pos.clone():kind==='enter'&&pad?new THREE.Vector3(pad.x,pad.topY,pad.z)
       :new THREE.Vector3((level.finishBox.min.x+level.finishBox.max.x)/2,level.finishBox.min.y+WARP_PAD_TOP,(level.finishBox.min.z+level.finishBox.max.z)/2);
     const eye=camera.position.clone(),direction=camera.getWorldDirection(new THREE.Vector3()).negate();
     const focus=origin.clone().add(new THREE.Vector3(0,1.6,0));
@@ -4388,7 +4389,8 @@ function updateBaseCamera(dt: number): void {
   }
   if (level.downhillRoad) {
     downhillCamera.update(camera, level.downhillRoad, player.downhill, { at: subject, speed: player.cameraSkateSpeed,
-      grounded: player.grounded, down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds }, dt, snapped, ray => level.raycastGround(ray));
+      grounded: player.grounded, down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds, traffic: level.roadTraffic?.rules ?? null },
+      dt, snapped, ray => level.raycastGround(ray));
     cameraLook.step(input.lookX, input.lookY, dt);
     cameraLook.apply(camera, downhillCamera.aim);
     camControlDir.copy(downhillCamera.control);
@@ -4998,6 +5000,7 @@ function advanceFrame(nowMs: number): void {
     level.updateCityVisibility(camera.position);
     input.consumeEdges(true);
     acc = 0;
+    sfx.stopLoops(); suspendStormSquall();
     sky.position.copy(camera.position);
     skyMist.position.copy(camera.position);
     updateSeaHorizon();

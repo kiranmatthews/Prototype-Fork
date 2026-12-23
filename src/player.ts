@@ -8197,7 +8197,7 @@ export class Player {
     // TIME TRIAL clock: runs through everything you do — except while a
     // broken time crate's freeze is counting down, and never once you're
     // dead or across the line.
-    if (this.ttActive && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished') {
+    if (this.ttActive && this.state !== 'dead' && this.state !== 'gameover' && this.state !== 'finished' && !this.downhill?.over) {
       if (this.ttFreeze > 0) this.ttFreeze = Math.max(0, this.ttFreeze - dt);
       else this.ttTime += dt;
     }
@@ -10785,7 +10785,8 @@ export class Player {
   /** Surface frame at the interpolated render pose; never consumed by gameplay. */
   get loopPresentationFrame(): LoopCameraFrame | null {
     const ride = this.loopRide;
-    if (this.state !== 'ride' || !this.grounded) return null;
+    // (behind the line of a hill road he is still riding it: he slides to a stop there)
+    if (this.state !== 'ride' && !(this.state === 'finished' && this.downhill?.over) || !this.grounded) return null;
     if(!ride){
       if(!this.groundHit?.gravityTrack)return null;
       this.loopRenderFrame.normal.copy(this.rideNormal);
@@ -13002,7 +13003,7 @@ export class Player {
         this.score(CONST.ptsEnemy * 3, 'Fore!');
         this.landingScoring = false;
         this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
-        this.strikeCart(event.cart, 16);
+        this.strikeCart(event.cart);
       } else if (event.kind === 'hit') { this.struckByCart(event.cart, event.square, event.side); return; }
       else if (event.kind === 'against') this.leanOnCart(event.cart);
       else if (event.kind === 'cone') { this.speed = Math.min(this.speed, Math.max(4, this.speed - 2.2)); sfx.play('crateBounce', .6, 1.5); }
@@ -13014,12 +13015,12 @@ export class Player {
     }
   }
 
-  /** Sparks and a clang from where the two of them meet, at the height of its bumper. */
-  private strikeCart(cart: RoadCart, sparks: number): void {
-    const { road, spot } = this.downhill!, { clamp } = THREE.MathUtils, at = Player.ROAD_TOUCH;
-    road.place(spot.s + clamp(cart.s - spot.s, -.6, .6), spot.u + clamp(cart.u - spot.u, -.6, .6), at);
-    at.y += .6;
-    this.emitSparks(sparks, 0xffcc78, 3, at);
+  /** A clang from where the two of them meet, at the height of its bumper. What flies there is drawn with the road's
+   * own dust. */
+  private strikeCart(cart: RoadCart): void {
+    const { road, spot, blow } = this.downhill!, { clamp } = THREE.MathUtils;
+    road.place(spot.s - Math.sign(cart.s - spot.s) * .3, spot.u + clamp(cart.u - spot.u, -.5, .5), blow.at);
+    blow.at.y += .7; blow.hard = Math.abs(this.speed - cart.v); blow.pace = cart.meeting.speed * (cart.meeting.way === 'up' ? -1 : 1); blow.count++;
     this.sound.hit('metal', 1);
   }
 
@@ -13035,13 +13036,14 @@ export class Player {
     if (into < 0) { walk.x -= x * into; walk.z -= z * into; }
   }
 
-  /** Square on, the way the cart was going is the way he goes. Caught by its side, he is spun off it and on down the hill. */
+  /** Square on, one coming up the road takes him with it, and off the back of a slower one he drops where he struck it.
+   * Caught by its side, he is spun off it and on down the hill. */
   private struckByCart(cart: RoadCart, square: boolean, side: 1 | -1): void {
-    const run = this.downhill!, h = run.road.heading(run.spot.s), speed = this.speed;
-    const pace = cart.meeting.speed * (cart.meeting.way === 'up' ? -1 : 1);
-    const along = square ? pace * .68 : speed * .5, across = side * (square ? 2.2 : 6.4);
+    const run = this.downhill!, h = run.road.heading(run.spot.s), speed = this.speed, up = cart.meeting.way === 'up';
+    const pace = cart.meeting.speed * (up ? -1 : 1);
+    const along = !square ? speed * .5 : up ? pace * .68 : -2.4, across = side * (square ? 2.2 : 6.4);
     const x = Math.sin(h) * along + Math.cos(h) * across, z = -Math.cos(h) * along + Math.sin(h) * across;
-    this.strikeCart(cart, 14);
+    this.strikeCart(cart);
     this.throwFromRoad(x, z, square ? 8.2 : 5, square ? 6 : 3.6, side * (square ? .8 : 4.5), 'trip', Math.abs(speed - pace));
   }
 
@@ -18608,8 +18610,19 @@ export class Player {
   }
 
   private stepFinished(dt: number, level: Level): void {
+    const run = this.downhill?.road === level.downhillRoad ? this.downhill : null, slides = !!run && this.freeSkate && this.grounded;
+    if (run) {
+      // On a hill road he comes round to the way it runs, throws the board across it and slides to a stand in his own
+      // lane. Then the run is over.
+      const h = run.road.heading(run.locate(this.pos.x, this.pos.z).s), now = Math.atan2(this.axisF.x, -this.axisF.z);
+      const to = now + wrapAngle(h - now) * (1 - Math.exp(-9 * dt)), n = this.rideNormal;
+      this.axisF.set(Math.sin(to), 0, -Math.cos(to)); this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+      if (slides) { run.read(this.speed, this.axisF.x, this.axisF.z, n.x, n.y, n.z); run.halt(dt); }
+      else if (!this.freeSkate) { this.walkVelocity.set(0, 0, 0); this.lastPlanar = 0; } // (got up from a fall: the walk ends too)
+      if (run.stood >= 0 && this.speed === 0 && (run.stood += dt) > DOWNHILL.stand) { run.stood = -1; this.reportFinish(); }
+    }
     this.downhill?.settle(dt);
-    this.speed = Math.max(0, this.speed - 40 * dt);
+    this.speed = Math.max(0, this.speed - (slides ? DOWNHILL.halt : 40) * dt);
     // Coast on through along the course's travel axis — sideways levels (and
     // rotated gates) finish eastbound/westbound, not always -z.
     this.pos.addScaledVector(this.axisF, this.speed * dt);
@@ -18617,7 +18630,8 @@ export class Player {
     // midair hover after the run is already over. Clamp across the gate's
     // WIDE axis (post to post), whichever world axis that is after its yaw.
     const fb = level.finishBox;
-    if (!level.boss && fb.max.x - fb.min.x >= fb.max.z - fb.min.z) {
+    if (run) { /* the road itself is his deck */ }
+    else if (!level.boss && fb.max.x - fb.min.x >= fb.max.z - fb.min.z) {
       this.pos.x = THREE.MathUtils.clamp(this.pos.x, fb.min.x + 1.5, fb.max.x - 1.5);
     } else if (!level.boss) {
       this.pos.z = THREE.MathUtils.clamp(this.pos.z, fb.min.z + 1.5, fb.max.z - 1.5);
@@ -21557,9 +21571,11 @@ export class Player {
     const onPad = this.grounded && !!this.groundHit?.finishPad;
     if (this.kiteReleased && this.grounded && !onPad) this.kiteFinishJump = false;
     const finishReady = !level.kiteTow || this.kiteReleased && this.kiteFinishJump;
-    // (down a hill road it is a line, and it runs on over the ground on both sides)
-    const hill = level.downhillRoad;
-    const touchingFinish = finishReady && (hill ? this.downhill?.road === hill && this.downhill.finished(this.pos.x, this.pos.z)
+    // (down a hill road it is a line, and it runs on over the ground on both sides: the clock stops as he crosses it, and
+    // he finishes whatever he is in the middle of)
+    const hill = level.downhillRoad, run = hill && this.downhill?.road === hill ? this.downhill : null;
+    if (run && !run.over) run.over = run.finished(this.pos.x, this.pos.z);
+    const touchingFinish = finishReady && (hill ? !!run?.over && this.grounded && !this.isBailing && !run.fall.active
       : onPad || this.playerBox.intersectsBox(level.finishGlow));
     const parkGoalsComplete = !level.skateCollectathon || level.skateCollectathon.exitReady;
     if (touchingFinish && !parkGoalsComplete && !this.parkGoalHintShown) {
@@ -21573,7 +21589,8 @@ export class Player {
       // Planted, not coasting — but only when you actually landed on it.
       // Killing the speed of someone who jumped THROUGH the glow would stop
       // them dead in mid-air.
-      if (onPad || level.boss) this.speed = 0;
+      // (the line across a hill road is not a pad: he slides to a stop behind it, and that is the end of the run)
+      if (onPad && !hill || level.boss) this.speed = 0;
       // A COMBO RUN ends on the line too. bankCombo() above just closed the
       // chain, so without this the watchdog below sees "comboRun live, combo
       // just ended, gem still out there", calls failComboRun, and 1.2s after
@@ -21587,12 +21604,17 @@ export class Player {
         this.comboGraceT = 0;
         this.onComboRunEnd();
       }
-      if (this.ttActive) {
-        this.ttActive = false; // the clock stops dead on the line
-        this.onTTFinish(this.ttTime);
-      } else {
-        this.onFinish(this.runTime);
-      }
+      if (run) run.stood = 0;
+      else this.reportFinish();
+    }
+  }
+
+  private reportFinish(): void {
+    if (this.ttActive) {
+      this.ttActive = false; // the clock stops dead on the line
+      this.onTTFinish(this.ttTime);
+    } else {
+      this.onFinish(this.runTime);
     }
   }
 

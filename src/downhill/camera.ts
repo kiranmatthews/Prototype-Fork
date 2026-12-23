@@ -3,12 +3,15 @@ import { clamp, mix, smooth } from './course';
 import type { RoadSpot } from './road';
 import type { DownhillRun } from './run';
 import type { DownhillRoad } from './road';
+import { ROAD_TRAFFIC, type RoadCart, type RoadTraffic } from './traffic';
 
 /** How a downhill road is filmed. Close behind him and low enough that speed shows in the asphalt, turned toward
  * where the road goes rather than where the board points, so a bend opens before he is in it. In a tuck the shot
  * comes down with him, and on the straight it moves out to one side: there his flat back and his hands can be seen,
  * and he does not stand in front of the road. In a slide it drops and comes in, so the hand on the road and the board
- * across it are large in the picture. When he goes over the edge it stays behind on the asphalt.
+ * across it are large in the picture. A cart he has gone by it goes by as well, on the same side and with a little air
+ * between, and one that comes up his own lane is never hidden behind his back. When he goes over the edge it stays
+ * behind on the asphalt.
  *
  * Triples are: up on the board, tucked, sliding. */
 export const DOWNHILL_SHOT = Object.freeze({
@@ -17,9 +20,12 @@ export const DOWNHILL_SHOT = Object.freeze({
   stretch: .024,
   /** Metres above the road he is on. */
   up: [1.95, 1.42, 1.08] as const,
-  /** To the right of him: up on the board, and folded down on the straight, never past the edge of the asphalt. In a
-   * slide the shot goes to the side his board is thrown to. */
+  /** To the right of him: up on the board, and folded down on the straight. In a slide the shot goes to the side his
+   * board is thrown to. It is never past the edge of the asphalt. */
   aside: [.62, 1.75, .9] as const,
+  /** While a cart is coming at him in his lane it stands so far out on the side it is on, and does not go through
+   * behind his back: from so many seconds before they meet. */
+  coming: [1.45, 2.6] as const,
   /** It is a straight while the road asks for less than the first of these, m/s², and a bend from the second. */
   straight: [2.2, 5] as const,
   /** The lens, in degrees, between two speeds. */
@@ -33,6 +39,16 @@ export const DOWNHILL_SHOT = Object.freeze({
   turnMost: .42,
   /** How far the horizon leans into a bend at the most the wheels can hold, in radians. */
   lean: .06,
+  /** The air between it and the side of a cart or a cone, and how long before it is beside a cart it begins to move
+   * over: seconds, within these distances. */
+  clear: .5,
+  over: .75,
+  overWithin: [5, 24] as const,
+  /** The fastest it moves over, m/s. */
+  overMost: 6,
+  /** A row of cones is never between the two of them: from so many metres before it it moves over, at so many it is
+   * there, and it goes back as slowly. */
+  cones: [32, 10] as const,
   /** A fall: how far from him it stands on the road, how far it lets him get, and how high it looks over the edge. */
   fallBack: 3.6,
   fallMost: 7.5,
@@ -53,6 +69,8 @@ export interface DownhillSubject {
   readonly down: boolean;
   /** What of him is in the picture. */
   readonly bounds: THREE.Box3 | null;
+  /** Who and what else is on the road. */
+  readonly traffic: RoadTraffic | null;
 }
 
 export class DownhillCamera {
@@ -63,8 +81,14 @@ export class DownhillCamera {
   private readonly spot: RoadSpot = { s: -1, u: 0 };
   private readonly far: RoadSpot = { s: -1, u: 0 };
   private back = 0; private up = 0; private aside = 0; private u = 0; private above = 0;
+  /** The slide it has come round to: how much of it, + to his right. */
+  private slid = 0;
   private turn = 0; private pitch = 0; private lens = 0; private roll = 0; private jolt = 0; private time = 0;
-  private fall = 0;
+  private fall = 0; private over = 0;
+  /** 0 .. 1 while somebody comes at him in his lane, and the side it was on when that began. */
+  private met = 0; private keeps: 1 | -1 = 1;
+  /** The side of each cart near it that it goes by on. */
+  private readonly sides = new Map<RoadCart, number>();
   private readonly eye = new THREE.Vector3();
   private readonly body = new THREE.Vector3();
   private readonly last = new THREE.Vector3();
@@ -85,6 +109,36 @@ export class DownhillCamera {
     return best;
   }
 
+  /** Somebody comes at him in his own lane. */
+  private meets({ carts }: RoadTraffic, s: number, u: number, speed: number): boolean {
+    return carts.some(cart => cart.phase === 'driving' && cart.v < 0 && cart.s > s && cart.s - s < (speed - cart.v) * DOWNHILL_SHOT.coming[1] && Math.abs(cart.u - u) < 1.7);
+  }
+
+  /** How far across it has to move from `u` for what it would go through at `s`: each on the side he is on. */
+  private past({ carts, cones }: RoadTraffic, s: number, u: number, him: number, speed: number): number {
+    const K = DOWNHILL_SHOT, { long, wide } = ROAD_TRAFFIC.cart;
+    let to = u;
+    for (const cone of cones) {
+      const off = cone.s0 - s, near = cone.flung < 0 ? smooth(K.cones[0], K.cones[1], off) * smooth(-K.cones[0], -1, off) : 0;
+      if (near <= 0) continue;
+      const side = Math.sign(him - cone.u0) || 1, short = side * (cone.u0 - u) + K.clear;
+      if (short > 0) to = side > 0 ? Math.max(to, u + short * near) : Math.min(to, u - short * near);
+    }
+    for (const cart of carts) {
+      if (cart.phase !== 'driving' && cart.phase !== 'hit') continue;
+      const closing = Math.abs(speed - cart.v), off = Math.abs(cart.s - s) - long / 2 - K.clear - closing * .08;
+      const near = 1 - smooth(0, clamp(closing * K.over, K.overWithin[0], K.overWithin[1]), off);
+      if (near <= 0) { this.sides.delete(cart); continue; }
+      // (one right in front of him or right behind him has the side with more road, and keeps it while he wavers)
+      const his = him - cart.u, kept = this.sides.get(cart);
+      const side = kept && his * kept > -.35 ? kept : Math.abs(his) > .35 ? Math.sign(his) : -Math.sign(cart.u) || 1;
+      this.sides.set(cart, side);
+      const short = side * (cart.u - u) + wide / 2 + K.clear;
+      if (short > 0) to = side > 0 ? Math.max(to, u + short * near) : Math.min(to, u - short * near);
+    }
+    return to - u;
+  }
+
   update(camera: THREE.PerspectiveCamera, road: DownhillRoad, run: DownhillRun | null, rider: DownhillSubject, dt: number,
       snap: boolean, cast: (ray: THREE.Raycaster) => THREE.Intersection[]): void {
     const K = DOWNHILL_SHOT, { at } = rider, v = Math.abs(rider.speed);
@@ -100,8 +154,14 @@ export class DownhillCamera {
     this.back = go(this.back, three(K.back) + K.stretch * Math.max(0, v - 12), 2.6);
     this.up = go(this.up, three(K.up), 2.4);
     const asks = v * v * Math.max(Math.abs(road.bend(s)), Math.abs(road.bend(s + v * .9)));
-    const out = Math.min(mix(K.aside[0], K.aside[1], tuck * (1 - smooth(K.straight[0], K.straight[1], asks))), Math.max(0, road.halfWidth - .2 - u));
-    this.aside = go(this.aside, mix(out, -side * K.aside[2], slide), slide > .05 ? 2.6 : 1.5);
+    const within = (out: number) => out < 0 ? Math.max(out, Math.min(0, .2 - road.halfWidth - u)) : Math.min(out, Math.max(0, road.halfWidth - .2 - u));
+    const out = mix(K.aside[0], K.aside[1], tuck * (1 - smooth(K.straight[0], K.straight[1], asks)));
+    const met = !!rider.traffic && this.meets(rider.traffic, s, u, v);
+    if (this.met < .02) this.keeps = this.aside < 0 ? -1 : 1;
+    this.met = snap ? 0 : ease(this.met, met ? 1 : 0, 5, dt);
+    this.slid = go(this.slid, side * slide, 12);
+    const stands = mix(mix(within(out), within(-Math.sign(this.slid) * K.aside[2]), Math.abs(this.slid)), within(this.keeps < 0 ? -K.coming[0] : Math.max(out, K.coming[0])), this.met);
+    this.aside = go(this.aside, stands, met || slide > .05 ? 2.6 : 1.5);
     this.u = go(this.u, u, mix(5, 9, smooth(4, 14, v)));
     // (a jump rises through the picture; standing somewhere above or below the road, it stands there with him)
     const above = at.y - road.height(clamp(s, 0, road.length));
@@ -145,9 +205,18 @@ export class DownhillCamera {
       const floor = this.ground(this.eye.x, this.eye.z, Math.max(this.body.y, road.height(this.far.s)) + 5, cast) ?? this.body.y;
       const flat = Math.hypot(this.eye.x - this.body.x, this.eye.z - this.body.z), over = K.fallUp[0] + clamp((floor - this.body.y) * .5 + (flat - 3) * .3, 0, K.fallUp[1] - K.fallUp[0]);
       this.eye.y = ease(this.eye.y, floor + over, 5, dt);
-      const w = smooth(0, 1, this.fall), off = this.eye.distanceTo(this.body);
+      const off = this.eye.distanceTo(this.body), w = smooth(0, 1, this.fall);
       lens = mix(lens, clamp(THREE.MathUtils.radToDeg(2 * Math.atan(1.75 / Math.max(1, off))), K.fallLens[0], K.fallLens[1]), w);
       eye.lerp(this.eye, w); ahead.lerp(this.body, w);
+    }
+    // WHOEVER ELSE IS THERE. A cart he has just gone by is beside the lens a moment later.
+    road.locate(eye.x, eye.z, behind, this.far);
+    const w = smooth(0, 1, this.fall);
+    const over = rider.traffic ? this.past(rider.traffic, this.far.s, this.far.u, u, v * (1 - w)) : 0, most = snap ? Infinity : DOWNHILL_SHOT.overMost * dt;
+    this.over += clamp(go(this.over, over, 11) - this.over, -most, most);
+    if (Math.abs(this.over) > 1e-4) {
+      const b = road.heading(this.far.s), x = Math.cos(b) * this.over, z = Math.sin(b) * this.over, k = .6 * (1 - w);
+      eye.x += x; eye.z += z; ahead.x += x * k; ahead.z += z * k;
     }
     camera.position.copy(eye); this.aim.copy(ahead);
     if (Math.abs(camera.fov - lens) > .005) { camera.fov = lens; camera.updateProjectionMatrix(); }

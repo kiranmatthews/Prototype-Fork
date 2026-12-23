@@ -27,9 +27,16 @@ export class DownhillRun implements DownhillPlace {
   way = 0;
   /** When he last went close by somebody, on the run's clock. */
   shaved = -9;
+  /** The last time he and a cart met: how often that has been, where, how hard, and the pace of the cart down the road,
+   * m/s. */
+  readonly blow = { count: 0, at: { x: 0, y: 0, z: 0 }, hard: 0, pace: 0 };
   /** He has been well on the asphalt since he last got on. Getting back on out in the dirt there is no edge to catch
    * his wheels: only riding off the road throws him. */
   onceOnRoad = false;
+  /** He has crossed the line and the clock stands. A jump still lands and a fall still gets up before the run is over. */
+  over = false;
+  /** Seconds he has stood behind the line. Below zero nobody is waiting for that. */
+  stood = -1;
   private ridden = false;
   private readonly marks = new Map<StandingBox, number>();
 
@@ -44,8 +51,8 @@ export class DownhillRun implements DownhillPlace {
     this.ride.reset(); this.fall.end();
     this.spot.s = -1; this.spot.u = 0;
     this.weight = this.speed = this.drift = this.slope = this.paid = this.way = 0;
-    this.ridden = this.scored = this.onceOnRoad = false;
-    this.shaved = -9; this.heading = 1;
+    this.ridden = this.scored = this.onceOnRoad = this.over = false;
+    this.shaved = -9; this.heading = 1; this.stood = -1;
   }
 
   locate(x: number, z: number): RoadSpot { return this.road.locate(x, z, this.spot.s, this.spot); }
@@ -83,6 +90,12 @@ export class DownhillRun implements DownhillPlace {
     this.slope = (nx * fx + nz * fz) / Math.max(.2, ny);
     this.weight = smooth(DOWNHILL.blend[0], DOWNHILL.blend[1], speed);
     this.ridden = true;
+  }
+
+  /** Over the line: thrown sideways until he stands, whatever is held. */
+  halt(dt: number): void {
+    this.controls.steer = this.controls.tuck = 0; this.controls.brake = true;
+    this.ride.step(dt, this.controls, this);
   }
 
   /** Once a step: a step that was not ridden by the road's rules lets the tuck and the slide go. */

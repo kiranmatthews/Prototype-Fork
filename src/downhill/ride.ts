@@ -29,6 +29,10 @@ export const DOWNHILL = Object.freeze({
   scrub: [1.2, .30] as const,
   /** And a second or two into one held on, at least this much a second, on any hill. */
   stop: 4,
+  /** Over the finish line he throws it across the road for good: this much a second, and then so long at a stand before
+   * anything takes him away. */
+  halt: 24,
+  stand: .35,
   /** Leaning hard costs a little. */
   leanCost: .5,
   /** A brake let go of sooner than this was a tap: the slide runs on to `flick` and pulls the line in, for this much

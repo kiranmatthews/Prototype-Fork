@@ -195,7 +195,7 @@ export class DownhillSound {
     const run = road && rider.downhill?.road === road ? rider.downhill : null;
     if (!run) { this.stop(); return false; }
     const slides = run.ride.sliding || run.ride.depth > .05;
-    const riding = !run.fall.active && rider.bailTimeLeft <= 0 && (rider.state === 'ride' || rider.state === 'air') && rider.cameraSkateSpeed > 0;
+    const riding = !run.fall.active && rider.bailTimeLeft <= 0 && (rider.state === 'ride' || rider.state === 'air' || rider.state === 'finished') && rider.cameraSkateSpeed > 0;
     if (!riding) { this.rest(); return slides; }
     if (this.voices) {
       // A pause or a menu cuts the sound at the bus and nobody says so: it is seen in the bus itself, and, for a page
@@ -214,7 +214,7 @@ export class DownhillSound {
   }
 
   private listen(rider: RoadHeard, run: DownhillRun, now: number, dt: number): void {
-    const { mix: m } = this, { ride } = run, v = Math.abs(rider.speed), wheels = rider.grounded && rider.state === 'ride' ? 1 : 0, { tuck, depth } = ride;
+    const { mix: m } = this, { ride } = run, v = Math.abs(rider.speed), wheels = rider.grounded && rider.state !== 'air' ? 1 : 0, { tuck, depth } = ride;
     // THE AIR. Up on the board it is broad and buffets him; folded away in a tuck it runs past thin and high.
     const fast = clamp((v - 11) / 25, 0, 1.15), gust = .82 + .18 * (Math.sin(now * .83) + Math.sin(now * 1.37 + 1) + .6 * Math.sin(now * 2.9 + 2)) / 1.6;
     m.wind = 1.3 * fast ** 1.1 * gust * (1 - .45 * tuck);

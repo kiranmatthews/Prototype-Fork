@@ -165,12 +165,20 @@ export class RoadKit {
     return laid;
   }
 
+  /** Laid from straight above, a texture is drawn out down every slope. So each place on the ground takes its own from
+   * farther out, by as much as it lies above or below the road: on a wall it then runs down the wall. */
+  drape(x: number, y: number, z: number): [number, number] {
+    const near = this.nearest(x, z), p = this.land.course.at(near.s), more = .6 * Math.abs(y - p.y) * smooth(130, 70, near.distance) / Math.max(1, near.distance);
+    return [x + (x - p.x) * more, z + (z - p.z) * more];
+  }
+
   /** Lays a painted texture over a finished piece of road or ground. */
-  private paper(c: CustomComponent, grain?: Grain): void {
+  private paper(c: CustomComponent, grain?: Grain, draped = false): void {
     if (!grain) return;
     const uvs: number[] = [], colors: number[] = [], v = c.vertices!, own = c.colors!;
     for (let i = 0; i < v.length; i += 3) {
-      uvs.push(...onGrain(grain, c.p[0] + v[i], c.p[2] + v[i + 2]));
+      const x = c.p[0] + v[i], z = c.p[2] + v[i + 2];
+      uvs.push(...onGrain(grain, ...(draped ? this.drape(x, c.p[1] + v[i + 1], z) : [x, z] as const)));
       colors.push(...under(grain, [own[i], own[i + 1], own[i + 2]]).map(round));
     }
     c.uvs = uvs; c.colors = colors; c.tex = grain.tex;
@@ -299,7 +307,7 @@ export class RoadKit {
     this.net = { x0, z0, cell, nx, nz, wide, ys, near };
     const strips = [...this.strips], ground = this.land.grain?.ground;
     this.sew(tints, normals3);
-    for (const strip of strips) this.paper(strip, ground);
+    for (const strip of strips) this.paper(strip, ground, true);
     const tile = 24;
     for (let tz = 0; tz < nz; tz += tile) for (let tx = 0; tx < nx; tx += tile) {
       const w = Math.min(tile, nx - tx), h = Math.min(tile, nz - tz), origin: Point3 = [round(x0 + tx * cell), 0, round(z0 + tz * cell)];
@@ -316,7 +324,7 @@ export class RoadKit {
         const a = k * (w + 1) + j;
         indices.push(a, a + w + 1, a + 1, a + 1, a + w + 1, a + w + 2);
       }
-      if (indices.length) this.paper(this.add({ t: 'mesh', p: origin, vertices, normals, colors, uvs, indices, tex: options.texture ?? 'solid', smoothCollision: true, edgeGrinding: false, vert: false, grp: 4, nm: 'The land' }), ground);
+      if (indices.length) this.paper(this.add({ t: 'mesh', p: origin, vertices, normals, colors, uvs, indices, tex: options.texture ?? 'solid', smoothCollision: true, edgeGrinding: false, vert: false, grp: 4, nm: 'The land' }), ground, true);
     }
   }
 

@@ -41,6 +41,8 @@ const LOOK = Object.freeze({
   /** The wheels catch, and a body strikes the bank: dust, and clods. */
   caught: [46, 34] as const,
   struck: [9, 9] as const,
+  /** He and a cart meet: dust shaken off both, what breaks off, and sparks. */
+  blow: [18, 14, 16] as const,
 });
 
 const VERTEX = /* glsl */`
@@ -256,6 +258,9 @@ class RoadDust {
     return count;
   }
 
+  /** What the hill beside this road is made of. */
+  earth(colour: string): void { (this.material.uniforms.earth.value as THREE.Color).set(colour); }
+
   /** `ago` seconds before now, so what is raised between two frames has already gone its way. */
   raise(at: THREE.Vector3, going: THREE.Vector3, normal: THREE.Vector3, life: number, from: number, to: number, thick: number, kind: number, ago = 0): void {
     const i = this.next, k = i * 4;
@@ -324,6 +329,7 @@ export class DownhillEffects {
   private heat = 0;
   private broke = false;
   private fell = false;
+  private blows = 0;
   private sinking = 0;
   private readonly due = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   private readonly wheels = [0, 1, 2, 3].map(() => ({ at: new THREE.Vector3(), was: new THREE.Vector3(), down: false, press: 0, behind: 0, off: 0 }));
@@ -351,7 +357,7 @@ export class DownhillEffects {
   /** Once a frame, after he is posed for it. `road` is the level's own: what he keeps of an earlier one is not this ride. */
   update(camera: THREE.Camera, dt: number, rider: RoadRider, drawn: DrawnRider | null, sun: THREE.DirectionalLight | null, road: DownhillRoad | null | undefined): void {
     const run = road && rider.downhill?.road === road ? rider.downhill : null;
-    if (rider.renderSnapVersion !== this.snap) { this.snap = rider.renderSnapVersion; this.clear(); }
+    if (rider.renderSnapVersion !== this.snap) { this.snap = rider.renderSnapVersion; this.clear(); if (road) this.dust.earth(road.earth); }
     if (road && !this.made) {
       // The first picture of the first road is drawn behind the loading screen. All of this is in it with nothing in it to
       // see, so the card makes its programs then and not in the middle of the first slide.
@@ -365,6 +371,7 @@ export class DownhillEffects {
       if (this.had) this.going.copy(rider.renderPosition).sub(this.was).divideScalar(dt); else this.going.set(0, 0, 0);
       const under = rider.loopPresentationFrame;
       if (under) this.normal.copy(under.normal);
+      if (run.blow.count !== this.blows) { this.blows = run.blow.count; if (this.blows) this.blow(run); }
       if (run.fall.active) this.falling(step, rider, run);
       else {
         this.fell = false;
@@ -493,6 +500,22 @@ export class DownhillEffects {
       this.fly.copy(going).multiplyScalar(mix(.05, .35, Math.random())); this.scatter(.7, .1, .9);
       this.dust.raise(this.at, this.fly, normal, mix(.7, 1.5, Math.random()), .09, mix(.35, .7, Math.random()), .3, mix(.7, 1, Math.random()));
     }
+  }
+
+  /** Against a cart. It is over in a blink, so it is bright and goes every way at once, only more the way the cart goes. */
+  private blow({ blow, road, spot }: DownhillRun): void {
+    const { normal, dust: pool } = this, hard = clamp(blow.hard / 26, .4, 1.3), [dust, bits, sparks] = LOOK.blow, h = road.heading(spot.s);
+    const throwOff = (count: number, speed: number, up: readonly [number, number], raise: () => void) => {
+      for (let n = Math.round(count * hard); n > 0; n--) {
+        this.at.set(blow.at.x + either(.35), blow.at.y + either(.25), blow.at.z + either(.35));
+        const along = blow.pace * mix(-.1, .75, Math.random());
+        this.fly.set(Math.sin(h) * along, 0, -Math.cos(h) * along); this.scatter(speed, up[0], up[1]);
+        raise();
+      }
+    };
+    throwOff(dust, 2.6, [.1, 2.2], () => pool.raise(this.at, this.fly, normal, mix(.45, 1, Math.random()), .1, mix(.4, .85, Math.random()), .55, .15 * Math.random()));
+    throwOff(bits, 4, [1.2, 5], () => pool.raise(this.at, this.fly, normal, mix(.5, 1.1, Math.random()), mix(.016, .045, Math.random() ** 2), 0, 1, STONE));
+    throwOff(sparks, 5, [.6, 4], () => pool.raise(this.at, this.fly, normal, mix(.18, .4, Math.random()), mix(.012, .022, Math.random()), 0, 1, SPARK));
   }
 
   /** Dust and clods at a place, or where his wheels last stood, thrown up and out with what he had of speed: enough

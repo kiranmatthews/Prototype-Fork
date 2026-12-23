@@ -38,6 +38,8 @@ export const ROAD_TRAFFIC = Object.freeze({
   /** The driver leans on the horn this many seconds before they meet, and gives him what room there is. */
   horn: 1.5,
   room: .45,
+  /** It stops this far short of somebody in its way, and follows him no closer. The shot of him is between the two. */
+  apart: 9,
   /** Seconds a stone rolls for, and how long it has been still when he gets there. */
   roll: 1.9,
   still: 1.3,
@@ -114,7 +116,7 @@ export type RoadEvent =
   | { kind: 'horn'; cart: RoadCart }
   /** He went by with `room` metres to spare. */
   | { kind: 'close'; cart: RoadCart; room: number }
-  /** Struck it: `square` across its front, or only its side. */
+  /** Struck it: `square` across its front, or only its side. `side` is the way he goes: 1 right, -1 left. */
   | { kind: 'hit'; cart: RoadCart; square: boolean; side: 1 | -1 }
   /** Up against it without a knock: it is in his way, and he has to go round. */
   | { kind: 'against'; cart: RoadCart }
@@ -235,17 +237,18 @@ export class RoadTraffic {
     }
     const before = cart.s - rider.s, closing = rider.v - cart.v, wide = size.wide / 2 + body, room = Math.abs(rider.u - cart.u);
     cart.shaken = Math.max(0, cart.shaken - dt * .8);
-    // (whoever has hit somebody sits there for a moment, and then drives on)
-    if (cart.phase === 'hit' && !cart.shaken) cart.phase = 'driving';
+    // (whoever has hit somebody sits there until he is on his feet again, and then drives on)
+    if (cart.phase === 'hit' && !cart.shaken && (rider.up || rider.afoot)) cart.phase = 'driving';
 
     const way = up ? -1 : 1, inFront = -before * way, his = rider.v * way;
     let pace = cart.phase === 'hit' ? 0 : way * meeting.speed, aim = lane;
-    if (inFront > 0 && room < wide + .6) {
-      // Somebody lying in the road, walking on it or standing about is waited for, and nobody is run into from behind.
+    if (inFront > 0 && (room < wide + .6 || !rider.up && !rider.afoot)) {
+      // Somebody lying in the road or beside it, walking on it or standing about is waited for, and nobody is run into
+      // from behind.
       if (inFront < 30 && (!rider.up || Math.abs(rider.v) < 3)) {
-        pace *= inFront < 6 ? 0 : .35;
+        pace *= inFront < ROAD_TRAFFIC.apart ? 0 : .35;
         if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
-      } else if (inFront < 14 && his > 0) pace = way * Math.min(Math.abs(pace), Math.max(0, his - .5));
+      } else if (inFront < 14 && his > 0) pace = way * Math.min(Math.abs(pace), Math.max(0, his - (inFront < ROAD_TRAFFIC.apart ? 2.5 : .5)));
     }
     if (cart.phase === 'driving' && rider.up && before * closing > 0 && Math.abs(closing) > 2 && before / closing < ROAD_TRAFFIC.horn && room < wide + .7) {
       if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
@@ -270,7 +273,9 @@ export class RoadTraffic {
         cart.passed = true; cart.shaken = 1; cart.phase = 'hit';
         // (it stops for him as a wall would, only a wall with springs)
         cart.v *= .35;
-        this.events.push({ kind: 'hit', cart, square: Math.abs(off) < size.wide / 2 - .3, side: off < 0 ? -1 : 1 });
+        // Between its outer side and the end of the road there is no room for him: there he goes back over its bonnet too.
+        const side = off < 0 ? -1 : 1, narrow = this.halfWidth - side * cart.u - size.wide / 2 < 1.4;
+        this.events.push({ kind: 'hit', cart, square: narrow || Math.abs(off) < size.wide / 2 - .3, side: narrow ? side < 0 ? 1 : -1 : side });
         return;
       }
       this.events.push({ kind: 'against', cart });

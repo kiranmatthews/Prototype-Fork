@@ -53,10 +53,13 @@ class Tumble {
 
 interface CartModel {
   readonly group: THREE.Group;
+  readonly shade: THREE.Object3D;
   readonly wheels: THREE.InstancedMesh;
   readonly driver: CartDriver;
   readonly pose: Pose;
   readonly tumble: Tumble;
+  /** Metres the ground under it lies above the road as it was laid out. */
+  lift: number;
   placed: boolean;
 }
 
@@ -88,6 +91,21 @@ function stoneGeometry(): THREE.BufferGeometry {
   }
   stone.computeVertexNormals();
   return stone;
+}
+
+/** What a cart keeps from the light of the sky under it. In the shade of a hill nothing else says that it stands on the
+ * road. Dark in the middle, and gone at the edge. */
+function shadeGeometry(): THREE.BufferGeometry {
+  const at: number[] = [], tone: number[] = [], index: number[] = [], round = 28;
+  for (const [ring, [size, dark]] of ([[.5, .62], [.82, .5], [1.16, 0]] as const).entries()) for (let i = 0; i < round; i++) {
+    const w = i / round * Math.PI * 2, c = Math.cos(w), s = Math.sin(w), box = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** -.2;
+    at.push(c * box * size * 1.02, 0, s * box * size * 1.62); tone.push(0, 0, 0, dark);
+    const k = ring * round + i, m = ring * round + (i + 1) % round;
+    if (ring) index.push(k - round, m - round, k, m - round, m, k); else if (i > 1) index.push(0, i, i - 1);
+  }
+  const card = new THREE.BufferGeometry();
+  card.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); card.setAttribute('color', new THREE.Float32BufferAttribute(tone, 4)); card.setIndex(index);
+  return card;
 }
 
 /** Two short notes, the second bending down as he goes by. */
@@ -140,7 +158,7 @@ export class RoadTrafficView {
     if (stones.length) {
       const mesh = instanced(stoneGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .95, flatShading: true }), stones.length, 'Fallen stones');
       const tint = new THREE.Color();
-      stones.forEach((_, i) => mesh.setColorAt(i, tint.set(['#9a7b60', '#85694f', '#ad8e70'][i % 3])));
+      stones.forEach((_, i) => mesh.setColorAt(i, tint.set(road.earth).multiplyScalar([.96, .72, 1.2][i % 3])));
       this.stones = { mesh, poses: stones.map(() => new Pose()) };
     }
     if (cones.length) {
@@ -165,6 +183,7 @@ export class RoadTrafficView {
     const canopies = CART_PALETTES.map(look => keep(new THREE.MeshStandardMaterial({ map: kit.textures.canopy, color: look.cream, roughness: .85 })));
     const bags = CART_PALETTES.map(look => keep(new THREE.MeshStandardMaterial({ map: kit.textures.bagPaint, color: look.cargo, roughness: .85 })));
     const straps = keep(new THREE.MeshStandardMaterial({ map: kit.textures.bag, roughness: .85 }));
+    const card = keep(shadeGeometry()), dim = keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
     const painted = new Map<number, THREE.BufferGeometry>();
     // Everything of one flat colour becomes one mesh: at forty metres a second nobody counts the bumpers.
     const paint = (which: number): THREE.BufferGeometry => {
@@ -195,8 +214,9 @@ export class RoadTrafficView {
       wheels.castShadow = true; wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage); wheels.frustumCulled = false; group.add(wheels);
       const driver = keep(drivers.create(DRIVER_STYLES[cart.look % DRIVER_STYLES.length]));
       driver.root.position.set(-.33, 1.035, .32); group.add(driver.root);
+      const shade = new THREE.Mesh(card, dim); shade.position.y = .03; group.add(shade);
       const pose = new Pose();
-      this.carts.push({ group, wheels, driver, pose, tumble: new Tumble(pose, 1.05 * ROAD_TRAFFIC.cart.scale), placed: false });
+      this.carts.push({ group, shade, wheels, driver, pose, tumble: new Tumble(pose, 1.05 * ROAD_TRAFFIC.cart.scale), lift: 0, placed: false });
       this.group.add(group);
     }
   }
@@ -283,10 +303,12 @@ export class RoadTrafficView {
     pose.keep();
     if (cart.phase === 'flung') model.tumble.step(dt, this.ground);
     else {
-      const { road } = this, up = cart.meeting.way === 'up', close = Math.abs(cart.s - this.near) < 130, y = pose.at.y;
+      const { road } = this, up = cart.meeting.way === 'up', close = Math.abs(cart.s - this.near) < 130;
       road.place(cart.s, cart.u, pose.at);
       const floor = close ? this.ground(pose.at.x, pose.at.y + 2.5, pose.at.z) : null;
-      if (floor !== null) pose.at.y = model.placed ? mix(y, floor, 1 - Math.exp(-30 * dt)) : floor;
+      // (only what the ground differs by is eased: easing the height itself, it would trail behind on every slope)
+      if (floor !== null) model.lift = mix(model.lift, floor - pose.at.y, model.placed ? 1 - Math.exp(-30 * dt) : 1);
+      pose.at.y += model.lift;
       const rattle = cart.shaken * cart.shaken, bounce = .012 * Math.sin(cart.driven * 2.3) * clamp(Math.abs(cart.v) / 6);
       pose.at.y += bounce + rattle * .1 * Math.abs(Math.sin(this.time * 15));
       const slope = Math.atan(road.fall(cart.s)) * (up ? 1 : -1);
@@ -295,6 +317,7 @@ export class RoadTrafficView {
     }
     if (!model.placed) { model.placed = true; pose.drop(); }
     group.visible = true;
+    model.shade.visible = cart.phase !== 'flung';
     const { wheels, driver } = model;
     for (let i = 0; i < 4; i++) {
       TURN.set(-cart.driven / .41, i < 2 ? -cart.steer * .5 : 0, 0);

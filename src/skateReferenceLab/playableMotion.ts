@@ -446,7 +446,8 @@ export class PlayableSkateMotion {
     // ladder. A second blend here would turn the rider twice on a catch.
     if(p.ladderBoardOwnsRide)return LADDER_BOARD_OWNER;
     if(p.state==='dead' && p.animationClipHint===PIT_FALL_CLIP_ID)return PIT_FALL_CLIP_ID;
-    if(!['ride','air'].includes(p.state))return p.state;
+    // (over the line of a hill road he is still riding: he slides to a stop)
+    if(!['ride','air'].includes(p.state)&&!(p.state==='finished'&&p.downhill?.over&&p.freeSkate))return p.state;
     // The last rebound plays over the first free strides. Once control
     // returns, let those strides prepare and commit a real board mount.
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||

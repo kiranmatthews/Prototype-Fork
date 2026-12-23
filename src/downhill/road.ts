@@ -10,6 +10,8 @@ export interface DownhillData {
   forgiving?: [number, number];
   /** Carts, fallen stones and coned-off stretches, each by the metre where he meets it. */
   traffic?: RoadMeeting[];
+  /** The colour of the hill, `#rrggbb`: of the stones that come down it and the dust he raises from it. */
+  earth?: string;
 }
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -17,7 +19,8 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 export function validDownhill(value: unknown): value is DownhillData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as DownhillData;
-  if (!Object.keys(d).every(key => key === 'halfWidth' || key === 'forgiving' || key === 'traffic')) return false;
+  if (!Object.keys(d).every(key => key === 'halfWidth' || key === 'forgiving' || key === 'traffic' || key === 'earth')) return false;
+  if (d.earth !== undefined && !(typeof d.earth === 'string' && /^#[0-9a-f]{6}$/i.test(d.earth))) return false;
   if (d.traffic !== undefined && !validMeetings(d.traffic)) return false;
   if (!finite(d.halfWidth) || d.halfWidth < 1.5 || d.halfWidth > 20) return false;
   return d.forgiving === undefined || Array.isArray(d.forgiving) && d.forgiving.length === 2 &&
@@ -70,6 +73,7 @@ export class DownhillRoad {
   }
 
   get halfWidth(): number { return this.data.halfWidth; }
+  get earth(): string { return this.data.earth ?? '#a07c5c'; }
 
   private segment(s: number): number {
     let lo = 0, hi = this.arc.length - 1;

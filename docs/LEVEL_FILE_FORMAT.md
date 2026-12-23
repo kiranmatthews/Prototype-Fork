@@ -133,7 +133,8 @@ fog, lighting, backdrop and draw-distance settings. Overrides apply after sky,
 jungle and map defaults. Supported keys and bounds are defined in
 `src/levelAtmosphere.ts`; unknown keys are rejected. Fog distances are bounded
 by 5,000 m, intensities by 0–8, shadow strength by 0–1, and draw distance by
-25–2,000 m. Colors are `#rrggbb` or three finite linear RGB values in 0–1; tuples
+25–2,000 m. `hazeElevation` (0.02–1) is how high the haze over the horizon of a
+painted sky reaches, as the sine of the angle where the painting is clear. Colors are `#rrggbb` or three finite linear RGB values in 0–1; tuples
 preserve native blended colors without quantization. Both authored fog
 endpoints must be ordered. `backdrop` is `"sky"` or `"fog"`; `fogEnabled` and
 `fallbackStars` are booleans. Fallback sky colors and sun placement apply only
@@ -236,7 +237,7 @@ A view volume may also author the shot: `cameraPosition` and `cameraTarget` give
 
 ### Roads ridden downhill
 
-`downhill` makes a level's course a road that is ridden at speed ([LOW_ROAD.md](LOW_ROAD.md)). The road is read from the level's own ordered `camnode`s, which must run along its middle on its surface. At least three are required, not counting nodes that carry a camera view. `halfWidth` (1.5–20 m) is the distance from the middle to where the riding surface ends. Optional `forgiving: [until, gone]` names two metres along the road: a tuck held through a bend is forgiven up to the first, less and less after it, and not at all from the second. Optional `traffic` is a list of at most 64 meetings, each placed by `at`, the metre where the rider meets it: `{kind: "cart", at, way: "up" | "down", speed, lane?}`, `{kind: "stones", at, from: 1 | -1}` and `{kind: "cones", at, side: 1 | -1, length}` with a `length` of 10–200 m. Sides are 1 for the right of a rider going down and -1 for the left. The level is filmed by [the road's own camera](../src/downhill/camera.ts), and its other camera fields have no effect. The run is over at the `gate`'s distance down the road, across the asphalt and 20 m of the ground on either side. A level without the field is ridden exactly as before.
+`downhill` makes a level's course a road that is ridden at speed ([LOW_ROAD.md](LOW_ROAD.md)). The road is read from the level's own ordered `camnode`s, which must run along its middle on its surface. At least three are required, not counting nodes that carry a camera view. `halfWidth` (1.5–20 m) is the distance from the middle to where the riding surface ends. Optional `forgiving: [until, gone]` names two metres along the road: a tuck held through a bend is forgiven up to the first, less and less after it, and not at all from the second. Optional `traffic` is a list of at most 64 meetings, each placed by `at`, the metre where the rider meets it: `{kind: "cart", at, way: "up" | "down", speed, lane?}`, `{kind: "stones", at, from: 1 | -1}` and `{kind: "cones", at, side: 1 | -1, length}` with a `length` of 10–200 m. Sides are 1 for the right of a rider going down and -1 for the left. Optional `earth` (`#rrggbb`) is the colour of the ground beside the road, which its stones and its dust take. The level is filmed by [the road's own camera](../src/downhill/camera.ts), and its other camera fields have no effect. The run is over at the `gate`'s distance down the road, across the asphalt and 20 m of the ground on either side. A level without the field is ridden exactly as before.
 
 ### Playable water
 

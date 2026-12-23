@@ -52,12 +52,18 @@ a close pass is worth is half of why one takes the risk.
 **The others.** Golf carts come up the road and potter down it. Passing one closely is a trick (`Close Shave`, or
 `Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a
 death. On foot, or standing on the board, he cannot be run over: a cart stops for him, and he cannot walk through it.
+The one that struck him waits until he is on his feet and out of its way, one that comes by later waits for whoever
+lies beside the road, and one he has overtaken keeps its distance.
 Stones come off the bank and have stopped rolling before he gets there; on Coast and Canyon roadworks close one lane.
 A cone costs a little speed. Nothing stands on the way into a hard bend.
 
 **The crystal** hangs past the end of something he can grind, higher than an ollie off the road reaches: a fallen rib on
 Coast, the guardrail in the middle of Canyon, a fallen limb in Forest. It wants the grind and an ollie off the end of
 it. On Coast and in Forest a well-timed double jump will do as well.
+
+**The line.** The clock stops as he crosses it. Then, whatever is held, he throws the board across the road and slides
+to a stand about 20 m on, and only when he stands does the game take him away. A jump over the line lands first and a
+fall over it gets up first. Both count.
 
 **The clock** stands at the top of each road. A clean ride standing up earns silver. Gold takes the tuck:
 
@@ -106,7 +112,7 @@ course moved in the editor is ridden where it now lies.
 | [`ride.ts`](../src/downhill/ride.ts) | Tuck, slide, hold, wind and the shake. All the numbers of the feel are at its top |
 | [`run.ts`](../src/downhill/run.ts) | One rider on one road. What the pose, the camera, the effects and the sound know of the ride they read here |
 | [`fall.ts`](../src/downhill/fall.ts) | Leaving the edge: the launch, and when there is no coming back |
-| [`camera.ts`](../src/downhill/camera.ts) | Low and close behind, turned toward the bend; falls watched from the road |
+| [`camera.ts`](../src/downhill/camera.ts) | Low and close behind, turned toward the bend. It keeps a cart coming in his lane in the picture beside him, steps aside for the carts and cones he has passed, and watches a fall from the road |
 | [`pose.ts`](../src/downhill/pose.ts) | The tuck, the slide on either hand, and what lies between |
 | [`effects.ts`](../src/downhill/effects.ts), [`skid.ts`](../src/downhill/skid.ts), [`sound.ts`](../src/downhill/sound.ts) | Smoke, marks on the asphalt, the glove's sparks, wind, wheels and the slide's hiss |
 | [`traffic.ts`](../src/downhill/traffic.ts), [`trafficView.ts`](../src/downhill/trafficView.ts) | Carts, stones and cones: their rules, and how they are drawn |
@@ -122,11 +128,15 @@ downhill: {
     { kind: 'cones', at: 296, side: 1, length: 42 },
     { kind: 'stones', at: 812, from: 1 },
   ],
+  earth: '#a07c5c',         // what the ground here is made of: the stones that come down it, and its dust
 }
 ```
 
 It needs ordered `camnode`s along the middle of the road. Without the field nothing here runs, and the shared tuning in
 `src/tuning.ts` is not touched.
+
+Canyon and Forest also set how high the haze over the horizon stands (`atmosphere.hazeElevation`), so that the far
+ground fades into the painted sky without drowning a sun that hangs just above it.
 
 ## Before any of this ships
 
@@ -140,13 +150,15 @@ It needs ordered `camnode`s along the middle of the road. Without the field noth
   every level is meant to use. And the skull rock, the ribs, the arch and the old trees are shapes made in code, where
   complex pieces are meant to be generated models.
 - Then it needs what every level needs: campaign wiring, previews, translations of the new trick names (`Powerslide`,
-  `Close Shave`, `Threaded`, `Fore!`), and a listen to every sound.
+  `Close Shave`, `Threaded`, `Fore!`) and something to stand for SLOW on the road in other languages, and a listen to
+  every sound.
 
 ## Checks
 
 `npm run check:low-road` proves the rules on their own, then rides each road from top to bottom with the real player: a
-careful run and a fast one through the traffic, every checkpoint, and a fall off either side every 95 m (each has to
-end back at a checkpoint or on his feet beside the road). On Coast it also tries the combo a tuck carries, the
-guardrail from both sides of its limit, an ollie off it, the ways round the rules that were found while testing, a
-cart struck, a cart batted away and a cart walked into. Two more parts measure the tuck and the slide on the drawn
-rider, and what the smoke, the marks and the sounds do.
+careful run and a fast one through the traffic, every checkpoint, the finish line (rolling, turned, in the air and
+tumbling), and a fall off either side every 95 m (each has to end back at a checkpoint or on his feet beside the road).
+The game's own camera films both runs: it must never be inside a cart or have a cone between it and him. On Coast the
+test also tries the combo a tuck carries, the guardrail from both sides of its limit, an ollie off it, the ways round
+the rules that were found while testing, a cart struck, a cart batted away and a cart walked into. Two more parts
+measure the tuck and the slide on the drawn rider, and what the smoke, the marks and the sounds do.

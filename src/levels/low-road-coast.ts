@@ -337,7 +337,7 @@ function stock(kit: RoadKit): void {
   // Fruit lies on the good line, in short runs with a reason each: wide before a bend, close in through the middle of
   // it, and along the straights where a tuck pays. Every piece is drawn by itself, so there are no more than teach.
   for (const [from, count, every] of [[44, 5, 5], [100, 5, 5], [162, 5, 5], [212, 4, 5], [244, 4, 5], [304, 5, 6], [384, 4, 5], [431, 5, 4], [498, 4, 4], [546, 5, 5], [698, 5, 4.5], [780, 4, 4], [807, 4, 4],
-    [868, 6, 6], [949, 4, 4], [1062, 5, 4.5]] as const) kit.fruit(from, from + (count - .5) * every, every, line);
+    [868, 6, 6], [949, 4, 4], [1054, 5, 4.5]] as const) kit.fruit(from, from + (count - .5) * every, every, line);
   const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
   // (it hangs too high for a plain ollie from the road)
   kit.add({ t: 'crystal', p: kit.point(1045, -2.5, 5), grp: 8, nm: 'The crystal past the fallen rib' });
@@ -379,7 +379,7 @@ function buildComponents(): CustomComponent[] {
   kit.checkpoint(487, -1.5, 'Out of the gap');
   kit.checkpoint(649, 1.4, 'Past the horseshoe');
   kit.checkpoint(856, 1.7, 'The long ledge');
-  kit.add({ t: 'clock', p: kit.point(18, -3.3, .02), grp: 8, nm: 'Trial clock' });
+  kit.add({ t: 'clock', p: kit.point(18, -2.4, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 

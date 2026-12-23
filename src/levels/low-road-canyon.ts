@@ -365,18 +365,18 @@ function buildComponents(): CustomComponent[] {
   kit.checkpoint(526, 2.4, 'Between the first and the second');
   kit.checkpoint(884, -2.4, 'Into the gorge');
   kit.checkpoint(1130, 2.4, 'The long straight');
-  kit.add({ t: 'clock', p: kit.point(23, 2.9, .02), grp: 8, nm: 'Trial clock' });
+  kit.add({ t: 'clock', p: kit.point(23, 2.4, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 
 const start = CANYON_ROAD.place(14);
 export const LOW_ROAD_CANYON_LEVEL: CustomLevelData = {
   v: 1, name: 'Low Road: Canyon', spawn: [start[0], start[1] + .4, start[2]] as Point3, startWarpPad: false, killY: -120,
-  alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [150, 360], traffic: TRAFFIC },
+  alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [150, 360], traffic: TRAFFIC, earth: '#b4603a' },
   medalTimes: { gold: 64, silver: 70, bronze: 84 },
   sky: 'bryce-golden-hour', keepPlayFog: true,
   atmosphere: {
-    backdrop: 'painted sky', fogEnabled: true, fogNear: 220, fogFar: 1500, fogColor: '#e4b79a', drawDistance: 1900,
+    backdrop: 'painted sky', fogEnabled: true, fogNear: 220, fogFar: 1500, fogColor: '#e4b79a', drawDistance: 1900, hazeElevation: .2,
     ambientSky: '#a9b6d6', ambientGround: '#b0704a', ambientIntensity: 1.12,
     sunColor: '#ffd2a0', sunIntensity: 4.6, sunDirection: [.486, .259, -.835], fillColor: '#9fb0d8', fillIntensity: .36, shadowStrength: 1,
   },
