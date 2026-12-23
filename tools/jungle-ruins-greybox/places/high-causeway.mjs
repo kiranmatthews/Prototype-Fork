@@ -29,6 +29,8 @@ export function build(course, a, next) {
    * wide, so its middle lies .6 outside the road's edge.
    */
   const rim = (...pts) => { const [x, z, , y] = pts[0]; course.add({ t: 'wallpath', p: [x, r3(y - 1.6), z], pts: pts.map(([a, b, round, h]) => [r3(a - x), r3(b - z), round, r3(h - y)]), curve: 'corner', w: 1.2, rise: 2.8, collisionHeight: 2.8, tex: 'solid', color: C.floor2, nm: 'parapet', ...inside }); };
+  /** The dark foot of a slab behind a hole. The slab on it is thin, so the hole shows as a black band under its golden edge. */
+  const foot = (l, f0, f1, r0, r1, y, bottom) => l.wall(f0, f1, r0, r1, bottom, y, { c: C.pit, nm: 'foot in the dark', ...inside });
   /** The rock under a hill's road. It is seen in the holes, and it stops whoever would fly on under the far side. */
   const rock = (x0, x1, z0, z1, y) => course.box([x0, DEEP, z0], [x1, y, z1], { t: 'wall', c: C.jungle2, nm: 'rock', ...inside });
   /** The jungle outside a bend, behind the low wall: crowns far below the road, and what ends a fall. */
@@ -63,9 +65,9 @@ export function build(course, a, next) {
   // ---- first hill: split by a cleft, then the road bends to the right -------------------------------------------------------------
   // At 17 m/s the slab carries him over by itself, at 12 he has to jump off it. On foot there is a stone in the cleft, on the right.
   const cleft = [108.5, 117.1];
-  s2.floor(100, 8.5, 15, -3.8, { h: 3, ...inside }); s2.ramp(101.5, cleft[0], -3.8, -2.4, 6.8, { r: -.4, c: C.ledge, nm: 'leaning slab', ...inside });
+  s2.floor(100, 8.5, 15, -3.8, { h: 3, ...inside }); s2.ramp(101.5, cleft[0], -3.8, -2.4, 6.8, { r: -.4, c: C.ledge, nm: 'leaning slab', ...inside }); s2.body(101.5, cleft[0], -3.8, -2.4, 6.8, { r: -.4 });
   s2.pillar(112.8, 5.6, -3.8, 2.8, { bottom: DEEP - 30, c: C.ledge, nm: 'stone in the cleft', ...inside });
-  s2.block(cleft[1], 120.1, -7.5, 7.5, -3.8, { h: 3, c: C.ledge, nm: 'far side', ...inside }); s2.floor(120.1, 7.9, 15, -3.8, { h: 2, ...inside }); s2.ramp(128, 140, -3.8, -5.4, 15, inside); s2.floor(140, 22.5, 15, -5.4, { h: 2, ...inside });
+  s2.block(cleft[1], 120.1, -7.5, 7.5, -3.8, { h: .9, c: C.ledge, nm: 'far side', ...inside }); foot(s2, cleft[1] + .2, 120, -7.5, 7.5, -3.9, -8); s2.floor(120.1, 7.9, 15, -3.8, { h: 2, ...inside }); s2.ramp(128, 140, -3.8, -5.4, 15, inside); s2.floor(140, 22.5, 15, -5.4, { h: 2, ...inside });
   rock(189.3, 203.7, -399.7, -391.8, 23.4); rock(189.3, 203.7, -382.6, -360, 24.5); rock(163.3, 203.7, -360, -337.8, 23.5); rock(172, 203.6, -337.8, -332.4, 23.4);
   course.pit(160, 236, -391.5, -382.9, 15.4);
   for (const [z0, z1] of [[-402, -391.5], [-382.9, -360]]) { bank(150, 189, z0, z1, 34.6, C.jungle2); bank(204, 240, z0, z1, 35); } // the cleft runs on through both sides
@@ -75,7 +77,7 @@ export function build(course, a, next) {
   // He may arrive with 23 m/s: the bend is 5 m wider on its outer side, so that he is through his turn before he meets the low wall
   course.box([163, 22.6, -337.5], [204, 24.6, -332], { c: C.floor, nm: 'floor', ...inside });
   // the outer side is open: he sees the rest of the causeway, the last arch and the sea
-  rim([206.2, -357, 0, 24.6], [204.6, -353.6, 2, 24.6], [204.6, -331.4, 17, 24.6], [182, -331.4, 14, 24.6], [158, -339.9, 12, 24.6], [148, -339.9, 0, 24.6]); rim([170.6, -354.7, 0, 24.6], [167.2, -353.1, 1, 24.6], [161, -350.1, 3, 24.6], [148, -350.1, 0, 24.6]);
+  rim([206.2, -357, 0, 24.6], [204.5, -353.6, 2, 24.6], [204.5, -331.4, 17, 24.6], [182, -331.4, 14, 24.6], [158, -339.9, 12, 24.6], [148, -339.9, 0, 24.6]); rim([170.6, -354.7, 0, 24.6], [167.2, -353.1, 1, 24.6], [161, -350.1, 3, 24.6], [148, -350.1, 0, 24.6]);
   below(150, 214, -336, -296, 16.6, [[150, 172, -334, -310, 13], [172, 190, -331, -300, 10.4, C.jungle2], [190, 208, -335, -306, 14.6]]);
   const b2 = course.leg(205, 24.6, -345, 'W');
   b2.floor(16, 29, 15, 0, { h: 2, ...inside }); b2.floor(45, 12, 5.8, 0, inside);
@@ -109,11 +111,12 @@ export function build(course, a, next) {
   b2.run(98, -4.4, { y: -1, near: 3 }); b3.run(-33, -1, { y: 1.2, near: 9 }).run(-14, 0);
 
   // ---- bridge 3: the fallen middle ------------------------------------------------------------------------------------------------
-  // The near edge of each fallen slab stands up, .6 higher than the floor before the hole. Below 17 m/s he has to jump.
+  // The near edge of each fallen slab stands up, .6 higher than the floor before the hole: he has to jump, unless he is very fast. On foot
+  // 4.8 m is what an ordinary jump makes.
   const s3 = b3.from(0, 2); // the lower road, x 93
-  b3.block(11.6, 14.2, -6, 3, .6, { bottom: -3.4, c: C.ledge, nm: 'fallen slab' }); b3.ramp(14.2, 22, .6, -1.8, 9, { r: -1.5, nm: 'fallen slab', ...inside }); b3.block(22, 27, -6, 3, -1.8, { bottom: -3.4, c: C.floor2, nm: 'fallen slab' });
+  b3.block(10.8, 14.2, -6, 3, .6, { bottom: -.3, c: C.ledge, nm: 'fallen slab' }); foot(b3, 11, 14.1, -5.9, 2.9, .5, -3.4); b3.ramp(14.2, 22, .6, -1.8, 9, { r: -1.5, nm: 'fallen slab', ...inside }); b3.block(22, 27, -6, 3, -1.8, { bottom: -3.4, c: C.floor2, nm: 'fallen slab' });
   b3.block(14.2, 22, -5.9, 2.9, -1.9, { bottom: -3.4, c: C.floor2, nm: 'fallen slab', ...inside }); b3.block(16, 22, -4.6, 1.6, -3.4, { bottom: DEEP - 22.4, c: C.temple2, nm: 'rubble', ...inside });
-  s3.block(32.6, 35.4, -W, W, -1.2, { bottom: -4, c: C.ledge, nm: 'fallen slab' }); s3.floor(35.4, 14.6, 2 * W, -1.2, inside); s3.ramp(50, 74, -1.2, -5.6, 2 * W, inside); s3.floor(74, 6, 2 * W, -5.6, inside);
+  s3.block(31.8, 35.4, -W, W, -1.2, { bottom: -2.1, c: C.ledge, nm: 'fallen slab' }); foot(s3, 32, 35.3, -W + .1, W - .1, -1.3, -4); s3.floor(35.4, 14.6, 2 * W, -1.2, inside); s3.ramp(50, 74, -1.2, -5.6, 2 * W, inside); s3.floor(74, 6, 2 * W, -5.6, inside);
   kerb(s3, 37, 50, -1.2, -1, false); kerb(s3, 37, 50, -1.2, 1, false); for (const [f, y] of [[39, -1.2], [52, -1.6], [66, -4.2], [77, -5.6]]) pier(s3, f, y);
   arch(s3, 45, -1.2, { whole: false }); b3.crates(24.6, -4.7, 'ww', -1.8); s3.crates(39, 3.3, 'w/ww', -1.2);
   b3.arc(6, 12.4, { r0: -1, y0: 0, y1: .6, up: 1.2 }); b3.arc(27, 33.6, { r0: -.6, r1: .8, y0: -1.8, y1: -1.2, up: 1.2 }); s3.trail(54, 70, { y0: -1.9, y1: -4.9, n: 4 });
@@ -123,7 +126,7 @@ export function build(course, a, next) {
 
   // ---- third hill: a wide hole at its door, and where the road bends it has caved in ----------------------------------------------
   // The slope before the wide hole gives him the speed for it. On foot he takes the tongue on the right.
-  s3.block(87.4, 91, -6, 5.5, -5.4, { h: 2.4, c: C.ledge, nm: 'far side', ...inside }); s3.block(84.8, 87.4, 1.9, 5.5, -5.4, { h: 2.4, c: C.ledge, nm: 'tongue', ...inside }); s3.ramp(91, 103, -5.4, -7.6, 11.5, { r: -.25, ...inside });
+  s3.block(87.4, 91, -6, 5.5, -5.4, { h: .9, c: C.ledge, nm: 'far side', ...inside }); s3.block(84.8, 87.4, 1.9, 5.5, -5.4, { h: .9, c: C.ledge, nm: 'tongue', ...inside }); foot(s3, 87.6, 90.9, -5.9, 5.4, -5.5, -8.4); foot(s3, 85, 87.6, 2.1, 5.3, -5.5, -8.4); s3.ramp(91, 103, -5.4, -7.6, 11.5, { r: -.25, ...inside });
   s3.arc(80, 88.6, { r0: -1, y0: -5.6, y1: -5.4, up: 1.9, n: 4 });
   // the road comes in at x 95 and leaves at x 112; the cave-in lies on the straight line between, with room on both sides of it
   const y3 = 14.8, slab = (x0, x1, z0, z1, more = {}) => course.box([x0, y3 - 2, z0], [x1, y3, z1], { c: C.floor, nm: 'floor', ...inside, ...more }), hole = [100.4, 108, -173.2, -167.8], [hx0, hx1, hz0, hz1] = hole;
@@ -147,8 +150,9 @@ export function build(course, a, next) {
   // ---- bridge 4: two ways, then the widest gap ---------------------------------------------------------------------------------
   b4.floor(0, 8, 10.4, 0, inside);
   // the two ways touch: whoever keeps to the middle rolls on along the low side
-  b4.block(8, 27, -.3, WIDE / 2, 0, { nm: 'low side', ...inside }); b4.block(31.8, 34, -.3, W, -.6, { c: C.ledge, nm: 'far side', ...inside }); b4.block(34, 46, -.3, W, -.6, { nm: 'low side', ...inside }); b4.block(8, 22, -5.2, -.3, -.1, { nm: 'under the high side', ...inside });
-  b4.ramp(8, 22, 0, 2.4, 4.2, { r: -2.4, c: C.option, nm: 'high side', ...inside }); b4.block(22, 26, -W, -.3, 2.4, { c: C.option, nm: 'high side', ...inside }); b4.block(34, 46, -W, -.35, .8, { bottom: -1.8, c: C.option, nm: 'high side' });
+  b4.block(8, 27, -.3, WIDE / 2, 0, { nm: 'low side', ...inside }); b4.block(31.8, 34, -1, W, -.6, { h: .7, c: C.ledge, nm: 'far side', ...inside }); foot(b4, 32, 33.9, -.9, W - .1, -.7, -4); b4.block(34, 46, -1, W, -.6, { nm: 'low side', ...inside }); b4.block(8, 22, -5.2, -.3, -.1, { nm: 'under the high side', ...inside });
+  b4.ramp(8, 22, 0, 2.4, 4.2, { r: -2.4, c: C.option, nm: 'high side', ...inside }); b4.block(22, 26, -W, -.3, 2.4, { c: C.option, nm: 'high side', ...inside }); b4.block(34, 46, -W, -1.05, .8, { bottom: -1.8, c: C.option, nm: 'high side' });
+  b4.body(8, 22, 0, 2.4, 4.2, { r: -2.4, bottom: -.1, inset: .6 }); b4.block(22, 25.9, -4.4, -.9, 1.1, { bottom: -.6, c: C.floor2, nm: 'body of the slope', ...inside }); // a rider who drifts over from the low side bumps against them
   b4.crates(39, -2.4, 'w/ww', .8); b4.arc(26, 34, { r0: -2.4, y0: 2.4, y1: .8, up: 1.6, n: 4 }); b4.arc(27, 32, { r0: 2.4, y0: 0, y1: -.6, up: 1.2 });
   b4.floor(46, 26, WIDE, -.6, inside); kerb(b4, 48, 62, -.6, -1); kerb(b4, 34, 62, -.6, 1);
   b4.block(82.5, 85.5, -W, W, -1.8, { c: C.ledge, nm: 'far side', ...inside }); b4.floor(85.5, 18.5, 2 * W, -1.8, inside); b4.floor(104, 16, WIDE, -1.8, inside); kerb(b4, 88, 112, -1.8, 1);

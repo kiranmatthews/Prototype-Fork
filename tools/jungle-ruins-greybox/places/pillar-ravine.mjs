@@ -72,7 +72,7 @@ export function build(course, a, next) {
 
   // ---- leap onto the drum, run down the slope behind it, leap at the wall: the far bank's gate stands over all of it --------
   // The drum lies only a little under the stump, so he sees that there is a hole before he leaps. The slope is wider than the drum: he sees it on both sides.
-  col(136.4, 139.6, 36.8, 41.2, 3.7, { nm: 'fallen drum' }); a.ramp(139.6, 146, 3.6, 0, 6.4, { r: 39, nm: 'slope from the drum' }); col(137.6, 147.6, 34, 44, 0, { c: C.floor, nm: 'slab' }); out(139.2, 142.8, 30.4, 34, -2.6); a.block(147.6, 152.2, 31, 47, -1.9, { bottom: deep, c: C.ledge, nm: 'foot of the bank' });
+  col(136.4, 139.6, 36.8, 41.2, 3.7, { nm: 'fallen drum' }); a.ramp(139.6, 146, 3.6, 0, 6.4, { r: 39, nm: 'slope from the drum' }); a.body(139.6, 146, 3.6, 0, 6.4, { r: 39 }); col(137.6, 147.6, 34, 44, 0, { c: C.floor, nm: 'slab' }); out(139.2, 142.8, 30.4, 34, -2.6); a.block(147.6, 152.2, 31, 47, -1.9, { bottom: deep, c: C.ledge, nm: 'foot of the bank' });
   a.net(152.2, 39, 5, { len: 6.9, w: 6.4 }); a.arc(132.4, 136.4, { r0: 40.4, y0: 4.4, y1: 3.7, up: 1.3 }); for (const y of [-.4, 1.2, 2.8]) a.fruit(151.4, 39, y);
   a.wall(151.2, 154.2, 30.8, 32.8, deep, 12.4, { nm: 'gate post' }); a.block(151.2, 154.2, 44.4, 46.4, 7.2, { bottom: deep, c: C.wall, nm: 'broken gate post' });
   // a shallow stream with a bent edge crosses the top of the bank: he leaps it at a run, or wades and loses a moment. Two fallen drums lead over it, with crates on them

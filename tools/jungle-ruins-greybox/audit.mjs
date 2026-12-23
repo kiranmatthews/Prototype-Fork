@@ -52,7 +52,7 @@ export function audit(components, { only = null } = {}) {
     if (open) say('WALL TOP IN REACH', `${at(w.c)} ends ${(w.y1 - near.y1).toFixed(1)} m above ${at(near.c)}: raise it to ${(near.y1 + REACH).toFixed(1)} or make it a platform`);
   }
   // A walker's lane: something solid from .25 to 2.6 m over a floor's middle means he cannot stand there; told only for small floors.
-  for (const f of blocks.filter(b => TOPS.has(b.c.t) && mine(b.c))) { const w = Math.min(f.x1 - f.x0, f.z1 - f.z0); if (w < 1.15) say('THIN', `${at(f.c)} is ${w.toFixed(2)} m wide`); }
+  for (const f of blocks.filter(b => TOPS.has(b.c.t) && mine(b.c))) { const w = Math.min(f.x1 - f.x0, f.z1 - f.z0); if (w < 1.15 && !/body of the slope/.test(f.c.nm)) say('THIN', `${at(f.c)} is ${w.toFixed(2)} m wide`); }
   const slanted = components.filter(c => TOPS.has(c.t) && c.s && !c.pts && !square(c)).map(c => { const k = c.yaw * Math.PI / 180; return { c, y1: c.t === 'platform' ? c.p[1] + c.s[1] / 2 : c.p[1], on: (x, z) => { const dx = x - c.p[0], dz = z - c.p[2]; return Math.abs(dx * Math.cos(k) - dz * Math.sin(k)) < c.s[0] / 2 && Math.abs(dx * Math.sin(k) + dz * Math.cos(k)) < c.s[2] / 2; } }; });
   const under = (x, z, y, slack = .06) => slanted.some(q => Math.abs(q.y1 - y) < slack && q.on(x, z)) || blocks.some(b => x > b.x0 - .02 && x < b.x1 + .02 && z > b.z0 - .02 && z < b.z1 + .02 && Math.abs(b.y1 - y) < slack), crates = components.filter(c => c.t === 'crate');
   for (const c of crates.filter(mine)) {

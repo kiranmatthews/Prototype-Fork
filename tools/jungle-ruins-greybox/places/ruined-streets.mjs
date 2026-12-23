@@ -13,7 +13,7 @@ export function build(course, a) {
    * A roof he can walk on: a house with a pale green top. The house runs up inside that top: if it ended under it, its own edge would be a second
    * lip a metre lower, where he could hang but not pull himself up.
    */
-  const roof = (leg, f0, f1, r0, r1, y, c = C.wall) => { leg.block(f0, f1, r0, r1, y - .1, { ...deep, c, nm: 'house' }); leg.block(f0 - .1, f1 + .1, r0 - .1, r1 + .1, y, { h: 1.1, c: C.option, nm: 'roof walk' }); };
+  const roof = (leg, f0, f1, r0, r1, y, c = C.wall) => { leg.block(f0, f1, r0, r1, y - .1, { ...deep, c, nm: 'house', edgeGrinding: false }); leg.block(f0 - .1, f1 + .1, r0 - .1, r1 + .1, y, { h: 1.1, c: C.option, nm: 'roof walk' }); };
   /**
    * Windows on the fronts of the houses along a street: dark openings between a pale lintel and a pale sill, all of them high over his head, so that
    * none looks like a way in. Only looked at. Each front is [axis, at, side, ...windows]: it lies in the plane x = `at` or z = `at` and looks to that
@@ -41,7 +41,7 @@ export function build(course, a) {
   // a stage: he sees it as soon as he comes round the corner, twenty metres before it can touch him -------------------------------------
   const s2 = a.from(42, 0, 0, 'left'); // north, from (112, 8, -535)
   s2.block(7, 12.4, -5, 5, 0, { ...deep, nm: 'second street' }); s2.block(12.4, 15.6, -5, 5, 2.2, { ...deep, c: C.ledge, nm: 'step to the upper street' });
-  s2.block(15.6, 33.2, -5, 5, 2.2, { ...deep, c: C.floor2, nm: 'upper street' }); s2.checkpoint(14.1, 2.8, 2.2, 'upper street'); s2.crates(30, 4.2, 'w/w', 2.2);
+  s2.block(15.6, 33.2, -5, 5, 2.2, { ...deep, c: C.floor2, nm: 'upper street' }); s2.block(24, 31, -7.8, -5, 2.2, { ...deep, c: C.floor2, nm: 'upper street, wider at the corner' }); s2.checkpoint(14.1, 2.8, 2.2, 'upper street'); s2.crates(30, 4.2, 'w/w', 2.2);
   s2.enemy('moa', 22.4, -.4, 2.2, { range: 2.6, speed: 1.5, nm: 'first moa' });
 
   // the corner square is gone: hugging the inside it is a short hop, further out a long one
@@ -61,7 +61,7 @@ export function build(course, a) {
   s3.block(46.8, 53, 2.6, 8, 3.6, { bottom: -1, c: C.option, nm: 'gallery' }); s3.block(57.2, 64, 2.6, 8, 4.6, { bottom: -1, c: C.option, nm: 'gallery' });
   s3.arc(44, 46.8, { r0: 3.4, y0: 2, y1: 3.6, n: 2 }); s3.arc(53, 57.2, { r0: 4.4, y0: 3.6, y1: 4.6 }); s3.arc(64, 69, { r0: 4, r1: 3, y0: 4.6, y1: 1 }); s3.crates(61.8, 5.6, 'wqw', 4.6);
   s3.crates(50, -6.2, 'w/ww', .2); s3.crates(66.4, -5.4, 'www', .2); s3.trail(50, 65, { r0: -.6, y0: .2, n: 3 });
-  s3.block(69, 79.4, -5, 8, 1, { ...deep, nm: 'third street' }); s3.block(79.4, 84.5, -5, 5, 1, { ...deep, nm: 'third street' }); s3.checkpoint(75.4, 2.8, 1, 'crossroads'); s3.arc(84.5, 87.5, { y0: 1, y1: 0, n: 2 });
+  s3.block(69, 79.4, -5, 8, 1, { ...deep, nm: 'third street' }); s3.block(79.4, 84.5, -5, 2.2, 1, { ...deep, nm: 'third street' }); s3.block(79.4, 82, 2.2, 5, 1, { ...deep, nm: 'third street' }); s3.checkpoint(75.4, 2.8, 1, 'crossroads'); s3.arc(84.5, 87.5, { y0: 1, y1: 0, n: 2 });
 
   // ---- the crossroads: an island with a moa. In from the east, out to the north; crates on the south arm, a net on the west -----
   const s4 = s3.from(92, 0, 0, 'right'); // north, from (20, 8, -575)
@@ -108,16 +108,16 @@ export function build(course, a) {
   roof(s4, 32, 42.9, 5, 12.4, 12); roof(s4, 34.6, 42.9, 12.6, 25, 12); s4.crates(38.4, 8.6, 'wlw', 12);
 
   // ---- the houses. Inner blocks low, outer blocks thick; the roofs open where the temple and the great wall shall be seen -----------------
-  house(66.6, 84, -542.1, -570, 21, C.wall2); house(84, 96, -540.1, -570, 19); house(96, 107, -540, -566, 20.4, C.wall2); // between the first street and the third
+  house(66.6, 84, -542.1, -570, 21, C.wall2); house(84, 96, -540.1, -570, 19); house(96, 107, -540, -559, 20.4, C.wall2); house(96, 104.2, -559, -566, 20.4, C.wall2); // between the first street and the third
   house(117, 136, -526, -592, 20.5); crown(119, 131, -541, -560, 20.6, 26);
-  house(97, 117, -580, -612, 16.6); house(84, 97, -580, -612, 21, C.wall2); house(68, 84, -580.1, -612, 21); house(32.5, 68, -583, -609.4, 28.7, C.wall2);
+  house(97, 117, -580, -612, 16.6, C.wall, 'house', 8.2); house(97.2, 116.8, -580.2, -611.8, 8.3, C.pit, 'foot in the dark'); house(84, 97, -580, -612, 21, C.wall2); house(68, 84, -580.1, -612, 21); house(32.5, 68, -583, -609.4, 28.7, C.wall2);
   house(43, 66.6, -550, -567, 21); house(35, 43, -550, -570, 19.4, C.wall2); house(15, 34.9, -550, -559, 21.4); house(-8, 15, -550, -570, 24, C.wall2); crown(-4, 9, -553, -566, 24.1, 29);
   house(-8, 3, -570, -585, 31, C.wall); house(-8, 8, -585, -655, 28.6, C.wall2); house(25, 32.4, -580, -589.4, 21, C.wall2); house(25, 32.4, -598.3, -607, 28.4, C.wall2); // the last two: beside the fourth street, one low, one tall
   house(45, 62, -609.5, -617.9, 28.3, C.wall);
   house(8, 33, -650, -655, 25.4, C.wall2); house(33, 45, -637.2, -655, 28.8, C.wall); house(55, 78, -612, -655, 27.9, C.wall);
 
   windows('first street', ['z', -542.1, 1, [70.4, 14, 1.8, 2.6], [75.2, 14, 1.8, 2.6], [80, 14, 1.8, 2.6]], ['z', -540.1, 1, [90, 13, 4.4, 2]], ['z', -540, 1, [99, 14.6, 1.6, 2.4], [102.6, 14.6, 1.6, 2.4]]);
-  windows('second street', ['x', 107, 1, [-545, 14.6, 1.8, 2.8], [-551, 14.6, 1.8, 2.8], [-559.5, 13.6, 3.6, 2.2]], ['x', 117, -1, [-538, 15, 4, 2], [-549, 14.2, 1.7, 2.8], [-554, 14.2, 1.7, 2.8], [-568, 15, 3.6, 2]]);
+  windows('second street', ['x', 107, 1, [-545, 14.6, 1.8, 2.8], [-551, 14.6, 1.8, 2.8]], ['x', 104.2, 1, [-562.6, 13.6, 3.6, 2.2]], ['x', 117, -1, [-538, 15, 4, 2], [-549, 14.2, 1.7, 2.8], [-554, 14.2, 1.7, 2.8], [-568, 15, 3.6, 2]]);
   windows('third street', ['z', -580, 1, [111.6, 12.6, 1.8, 2.2], [107.4, 12.6, 1.8, 2.2], [103.2, 12.6, 1.8, 2.2], [92.6, 14.4, 3.8, 2]], ['z', -566, -1, [101.6, 13.6, 3.6, 2.2]], ['z', -570, -1, [92.4, 14, 1.8, 2.6], [88.6, 14, 1.8, 2.6]],
     ['z', -567, -1, [62.4, 14.4, 1.8, 2.6], [57.6, 14.4, 1.8, 2.6], [52.8, 14.4, 1.8, 2.6]], ['z', -583, 1, [64.6, 15.4, 1.7, 2.8], [44, 15.4, 1.7, 2.8], [40, 15.4, 1.7, 2.8], [54, 20, 4.4, 2]]);
   windows('fourth street', ['x', 25, -1, [-584.6, 14.2, 3.4, 2.2], [-601, 14.6, 1.7, 2.8], [-604.6, 14.6, 1.7, 2.8], [-602.8, 21.4, 3.6, 2], [-613, 13.8, 3.6, 2.2]], ['x', 15, 1, [-589, 14.4, 1.7, 2.6], [-602, 14.8, 1.7, 2.8], [-606.4, 14.8, 1.7, 2.8], [-610.8, 14.8, 1.7, 2.8]],

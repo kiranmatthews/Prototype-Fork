@@ -41,9 +41,9 @@ export function build(course, a) {
   // The near end of the bastion stands a step higher: so he sees, over the lip of the corbel, where the leap ends and that there is a hole before it.
   // The floor beside it keeps .25 m away from the step: whoever hangs in that corner has room to pull himself up
   w.block(31, 34.2, -9.6, -5.2, 1.4, { h: .8, c: C.ledge, nm: 'bastion step' });
-  w.block(34.1, 39.9, -9.6, -4.95, 0, { nm: 'bastion' }); w.block(31, 39.9, -4.95, 1, 0, { nm: 'bastion' });
+  w.block(34.1, 39.9, -9.6, -4.95, 0, { nm: 'bastion', edgeGrinding: false }); w.block(31, 39.9, -4.95, 1, 0, { nm: 'bastion', edgeGrinding: false }); // their edges meet, or lie under the step
   // what carries it is wall and stands back under the floors: nobody who falls short finds a second lip there
-  for (const [f0, r0, r1, y] of [[31.8, -8.8, -5.3, .75], [34.1, -8.8, -5, -1], [31.8, -5, .2, -1]]) w.wall(f0, y > 0 ? 34.1 : 39.1, r0, r1, rib.bottom, y, { c: rib.c, nm: 'foot of the bastion' });
+  for (const [f0, r0, r1, y] of [[31.8, -8.8, -5.3, .75], [34.1, -8.8, -5, -1], [31.8, -5, .2, -1]]) w.wall(f0, y > 0 ? 34.1 : 39.1, r0, r1, rib.bottom, y, { c: rib.c, nm: 'foot of the bastion', edgeGrinding: false });
   w.crates(9.5, -1.4, 'ww', 0, { deep: 2 }); // one layer only: a stack here would be a step onto the roof
   w.checkpoint(-6, -1.4, 0, 'west roof'); w.checkpoint(37.4, -2.6, 0, 'bastion');
 

@@ -22,7 +22,7 @@ export const PLACES = [
 ];
 export const META = {
   v: 1, name: 'Jungle Ruins (Grey Box)', spawn: [0, 2.02, 6], startWarpPad: false, killY: -40, sky: 'day', jungleDepthFade: false, jungleStyle: 'greybox', keepPlayFog: true,
-  cameraRig: { camDist: 9.6, camHeight: 5.3, camPitch: 15.5, camFov: 59 }, cameraLookAhead: 8, cameraAirLift: .5, fallRecoveryDrop: 22, relicTime: 420, crateLayoutRevision: 1,
+  cameraRig: { camDist: 9.6, camHeight: 5.3, camPitch: 15.5, camFov: 59 }, cameraLookAhead: 8, cameraAirLift: .5, fallRecoveryDrop: 22, relicTime: 480, crateLayoutRevision: 1,
   atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#bcd2e2', fallbackBottom: '#e3eaee', fallbackFog: '#d3dde4', fogEnabled: true, fogNear: 260, fogFar: 1700, fogColor: '#d3dde4',
     ambientSky: '#e2ebf0', ambientGround: '#8d8578', ambientIntensity: 1.25, sunDirection: [.42, .82, .3], sunColor: '#fff6e6', sunIntensity: 2, fillColor: '#d9dde3', fillIntensity: .42, shadowStrength: .85, drawDistance: 1700 },
 };

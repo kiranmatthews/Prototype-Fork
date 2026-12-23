@@ -130,6 +130,14 @@ export class Leg {
     return this.course.add({ t: 'ramp', p: this.at((f0 + f1) / 2, r, Math.min(y0, y1)), len: r3(Math.abs(f1 - f0)), rise: r3(Math.abs(y1 - y0)), w, yaw: this.yaw(y1 >= y0 ? 0 : 180), tex: 'solid', color: c, nm, ...more });
   }
   /**
+   * The stone inside a slope. A ramp has no solid sides: without a body he walks into it from beside, and through it. Low steps in its own
+   * outline, a little under its surface and `inset` metres inside its sides; `bottom` is the floor it stands on.
+   */
+  body(f0, f1, y0, y1, w, { r = 0, bottom = Math.min(y0, y1), inset = .55, tread = 1 } = {}) {
+    const at = f => y0 + (y1 - y0) * (f - f0) / (f1 - f0), n = Math.max(1, Math.round((f1 - f0) / tread));
+    for (let i = 0; i < n; i++) { const a = f0 + (f1 - f0) * i / n, b = f0 + (f1 - f0) * (i + 1) / n, y = Math.min(at(a), at(b)) - .06; if (y > bottom + .25) this.block(a, b, r - w / 2 + inset, r + w / 2 - inset, y, { bottom: bottom - .05, c: C.floor2, nm: 'body of the slope', edgeGrinding: false }); }
+  }
+  /**
    * A floor drawn as a map, the far row first, as it is seen on screen. One letter is one tile.
    *   '#' floor · '.' or ' ' nothing · '1'-'9' floor raised by that many `step`s · others: see `legend`
    * legend: { a: { y: 1.2, c: C.option, hole: false, put: (leg, f, r, y) => {…} } } — `put` gets the tile's middle.
