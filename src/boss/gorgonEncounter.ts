@@ -55,8 +55,12 @@ const STOOP = 5.85;
 const FLARE = .3, FADE = .07, FAIR = 1.15;
 /** Where he is to be when it is let go: so far short of the barricade that the light has come and gone, and then the leaf is down, before he is there. */
 const refuge = (pace: number): number => Math.max(5, CLEAR + .6 + pace * (FLARE + FADE + FALL));
-/** ...but a hop on its way there is waited for so long (s): most of what is left of one that was begun in time. */
+/** ...but one who is on his way in is waited for so long (s): most of what is left of a hop that was begun in time. */
 const HOP = .2;
+/** A rider who is moving at all is soon at a run (m/s). */
+const RUN = 9;
+/** From being shown the next lane to being in it, on foot: a moment to see it, half a second across, and some to spare (s). */
+const CROSS = 1.2;
 /** Off the neck and this near her wagon, a caught lock tears itself loose. */
 const LOOSE_GAP = 11;
 
@@ -284,8 +288,9 @@ export class GorgonEncounter implements BossEncounter, Show {
   interact(dt: number, rider: EncounterRider): void {
     const p = rider.position, s = -p.z, before = this.riderFresh ? s : this.riderS;
     if (this.riderFresh) { this.riderS = s; this.riderFresh = false; }
+    this.slide = (p.x - this.origin - this.riderX) / Math.max(1e-4, dt);
     this.pace += (clamp((s - this.riderS) / Math.max(1e-4, dt), 0, 26) - this.pace) * follow(7, dt);
-    this.slide = (p.x - this.origin - this.riderX) / Math.max(1e-4, dt); this.riderX = p.x - this.origin; this.riderY = p.y; this.riderS = s;
+    this.riderX = p.x - this.origin; this.riderY = p.y; this.riderS = s;
     this.riderUp = rider.supported; this.riderHeld = rider.holding;
     this.laneNow = laneOf(this.riderX);
     if (this.bankDue) { rider.bank(this.stop === 0 ? null : this.checkpoints[this.stop - 1] ?? null); this.bankDue = false; }
@@ -445,8 +450,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.props.step(dt, moved, this.riderS);
     this.rig.eye(0, _v);
     this.gaze.step(dt, this.riderS, this.pace, _v, this.sparks, this.scraps, s => this.track.deckAt(s));
-    // (gold, as whatever is good for him is: the lane from the first, up to the barricade once there is one, and full where he is to be. In the light itself the shade says it.)
-    if (this.shelter && this.gaze.flare <= 0) { const from = this.riderS - 2.5, { lanes, s, deep } = this.shelter, to = deep ? s - .3 : this.wagonS; for (const lane of lanes) this.marks.setAt(1 + lane, laneX(lane), .1, from, to, deep / Math.max(1, to - from), 1.9, true); }
+    // (gold, as whatever is good for him is: the lane from the first, up to the barricade once there is one, and full where he is to be)
+    if (this.shelter && this.beat === 'charge') { const from = this.riderS - 2.5, { lanes, s, deep } = this.shelter, to = deep ? s - .3 : this.wagonS; for (const lane of lanes) this.marks.setAt(1 + lane, laneX(lane), .1, from, to, deep / Math.max(1, to - from), 1.9, true); }
     if (!this.finale.active) { this.rig.glare.want = clamp(this.gaze.power + this.gaze.flash * 1.5, 0, 2); this.world.glare = Math.max(this.gaze.flash * .85, this.world.glare * (1 - follow(7, dt))); }
     this.track.update(dt, this.riderS, this.wagonS); this.finale.step(dt);
     this.brood.update(dt, this.origin, this.riderS, this.wagonS, this.laneNow);
@@ -701,8 +706,12 @@ export class GorgonEncounter implements BossEncounter, Show {
 
   /** Light gathers behind her lids, and is let go. `next` keeps her down there for another straight after. */
   private *stare(o: { tell: number; stand: number; next?: boolean }): Script {
-    yield* this.charge(this.landing, o); yield* this.letGo();
+    yield* this.footing(); yield* this.charge(this.landing, o); yield* this.letGo();
     if (!o.next) yield* this.wait(.35);
+  }
+  /** Nobody is called to another lane over a deck that would run out under him on his way there: it runs out first. */
+  private *footing(): Script {
+    yield* this.until(() => !this.riderUp || this.riderHeld || !this.track.deckAt(this.riderS) || this.track.deckAt(this.riderS + Math.max(this.pace, RUN) * CROSS), 2);
   }
   /** The lane he is in, or is coming down in. */
   private get landing(): number { return this.riderUp || this.riderHeld ? this.laneNow : laneOf(this.riderX + this.slide * .25); }
@@ -710,22 +719,21 @@ export class GorgonEncounter implements BossEncounter, Show {
   /**
    * She gathers it. The lanes to be in are gold from the start, and then the barricades stand up in them: as far off as he can
    * come at his own pace to be in the thick of their shade when the light is let go. His being there is what lets it go, `early`
-   * before he is; never before they have stood long enough to be got to, unless he is in behind one already.
+   * before he is; never before they have stood long enough to be got to, unless he is in the shade of one already.
    */
   private *charge(own: number, o: { tell: number; stand: number }, early = 0, each: (t: number) => void = () => {}): Script {
     this.beat = 'charge'; this.setMood('charge'); voice.charge(o.tell);
     const shelter = this.shelter = { lanes: this.stand(o.stand, own), s: 0, deep: 0 }; let up = 0;
     for (let t = 0; ; t += 1 / 60) {
-      const deep = refuge(this.pace), room = this.wagonS - 2 - this.riderS, want = this.pace * (o.tell - t) + deep;
-      // (a fast one needs a longer look down the line)
-      this.lead = Math.max(LEAD, this.pace * FAIR + deep + 3);
       if (shelter.deep) up += 1 / 60;
       else {
-        shelter.s = this.riderS + Math.min(want, room);
-        if (want < room || o.tell - t < FAIR) { shelter.deep = deep + 1; this.gaze.raise(this.origin, shelter.lanes, shelter.s, this.scraps); this.shake = Math.max(this.shake, .2); }
+        // (one who stands still may go on doing so, and that is known at the last moment; a fast one needs a longer look down the line)
+        const pace = this.pace < 2 ? 0 : Math.max(this.pace, RUN), deep = refuge(pace), want = pace * (o.tell - t) + deep, room = this.wagonS - 2 - this.riderS;
+        this.lead = Math.max(LEAD, pace * FAIR + deep + 3); shelter.s = this.riderS + Math.min(want, room);
+        if (pace && want < room || o.tell - t < FAIR) { shelter.deep = deep + 1; this.gaze.raise(this.origin, shelter.lanes, shelter.s, this.scraps); this.shake = Math.max(this.shake, .2); }
       }
-      const at = this.riderS + this.pace * early, down = this.riderUp || this.riderHeld, hop = down || this.lit < .5 ? 0 : HOP * this.pace;
-      if (shelter.deep && (up + early > FAIR || shelter.lanes.includes(this.laneNow)) && (at > shelter.s - deep + hop || t + early > o.tell && down && at > shelter.s - .42 * (this.wagonS - at)) || t > o.tell + 2.5) break;
+      const at = this.riderS + this.pace * early, coming = this.lit > .5 && Math.abs(this.slide) > 1.5;
+      if (shelter.deep && (up + early > FAIR || this.lit < .1) && (at > shelter.s - refuge(this.pace) + (coming ? HOP * this.pace : 0) || t + early > o.tell && !coming && at > shelter.s - .42 * (this.wagonS - at)) || t > o.tell + 2.5) break;
       this.gaze.power = clamp(t / o.tell, 0, 1); each(t / o.tell); yield;
     }
     this.lead = LEAD;
@@ -733,9 +741,13 @@ export class GorgonEncounter implements BossEncounter, Show {
 
   private *letGo(): Script {
     this.beat = 'flare'; this.setMood('flare'); this.moodT = 0; voice.flare(); this.gaze.power = 0; this.gaze.flare = FLARE; this.litFor = 0; this.shake = Math.max(this.shake, .45);
+    // (nothing painted on the line shows in it, so that the shade does)
+    this.marks.clear();
     // (it is out before the first of them has to be down for him)
     const up = this.gaze.standing.length, over = (): boolean => this.gaze.standing.length < up;
     yield* this.until(over, FLARE); this.gaze.flare = 0; yield* this.until(over, FADE); this.gaze.lower(); this.shelter = null; this.beat = 'dark';
+    // (one she has caught is worth a laugh: there is no more of it until he is back)
+    yield* this.until(() => !this.riderDown);
   }
 
   /** How much of her light falls on him, 0..1. (A hop behind a barricade is behind it, and half way up the side of the line is no way round one.) */
@@ -750,7 +762,7 @@ export class GorgonEncounter implements BossEncounter, Show {
 
   /** The strike and the stare together: her own lock is the one thing out there with nothing in front of it. */
   private *stoneStrike(o: { tell: number; stand: number }, gaps: readonly (readonly [number, number])[]): Script {
-    this.struck = false;
+    this.struck = false; yield* this.footing();
     const lane = this.landing, lock = this.nextLock(), fall = .2, warn = (fuse: number): void => this.marks.set(0, lane, this.riderS - 2.5, this.wagonS, fuse);
     this.yankLane = lane; lock.rear(lane, 10, 9.4); voice.hiss(o.tell, .8);
     yield* this.charge(lane, o, fall, warn);

@@ -98,10 +98,11 @@ export class Barricade {
   private readonly gilt: THREE.MeshBasicMaterial;
 
   constructor(parent: THREE.Object3D, index: number, light: GazeLight, parts: BarricadeParts) {
-    this.group.name = `Barricade ${index + 1}`; this.group.visible = false; parent.add(this.group);
+    this.group.name = `Barricade ${index + 1}`; parent.add(this.group);
     const material = leafMaterial(light, this.stone); this.gilt = new THREE.MeshBasicMaterial({ color: GILT, toneMapped: false });
     const boards = new THREE.Mesh(parts.leaf, material), edge = new THREE.Mesh(parts.edge, this.gilt); this.props = new THREE.Mesh(parts.props, material);
     boards.castShadow = this.props.castShadow = true; this.leaf.add(boards, edge); this.group.add(this.leaf, this.props);
+    for (const mesh of [boards, edge, this.props]) mesh.frustumCulled = false;
   }
 
   /** How high it stands just now (m). */
@@ -109,13 +110,14 @@ export class Barricade {
 
   raise(origin: number, lane: number, s: number): void {
     this.lane = lane; this.s = s; this.state = 'up'; this.t = 0; this.lie = this.lieWas = 1; this.stone.value = 0;
-    this.group.position.set(origin + laneX(lane), 0, -s); this.group.visible = true;
+    this.group.position.set(origin + laneX(lane), 0, -s);
   }
   lower(): void { if (this.state === 'up') { this.state = 'down'; this.t = 0; } }
-  hide(): void { this.state = 'off'; this.s = -1e9; this.group.visible = false; }
+  /** Under the sea, and at the next step not drawn at all. (The loading screen comes before the first step, and makes ready what it finds there: the first of them springs up without a hitch.) */
+  hide(): void { this.state = 'off'; this.s = -1e9; this.group.position.y = -60; }
 
   step(dt: number, riderS: number, pace: number, lit: boolean, dust: Motes): void {
-    if (this.state === 'off') return;
+    this.group.visible = this.state !== 'off'; if (!this.group.visible) return;
     // (whatever else is going on, it is out of his way before he comes to it)
     if (this.state === 'up' && this.s - riderS < CLEAR + pace * FALL) this.lower();
     this.t += dt; this.lieWas = this.lie; if (lit) this.stone.value = Math.min(1, this.stone.value + dt / .2);
@@ -258,7 +260,7 @@ export class Gaze {
     return open;
   }
 
-  /** Each that is up off the ground takes a slab, on the side of it that she sees. (A touch wider than the leaf: there is no light to be had between two of them.) */
+  /** Each that is up off the ground takes a slab, on the side of it that she sees. (A touch wider than the leaf: what gets between two of them is a chink, and turns nobody to stone.) */
   private shade(): void {
     const up = this.barricades.filter(one => one.top > .3);
     this.light.uCover.value.forEach((slab, i) => { const one = up[i]; one ? slab.set(one.group.position.x, one.group.position.z - .2, WIDE + .06, one.top) : slab.set(0, 0, 0, -99); });
