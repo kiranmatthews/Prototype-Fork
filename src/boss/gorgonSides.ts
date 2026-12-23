@@ -72,6 +72,8 @@ export function standing(long: number): THREE.BufferGeometry {
 // ------------------------------------------------------------ the masonry --
 
 const PALE = 0x9aa3ba, STONE = 0x7f879f, DARK = 0x565d78, MORTAR = 0x3a4158;
+/** One stone in seven of the inside has never dried out, and one in seven was put in after the rest. */
+const DAMP = 0x697890, NEWER = 0x8d95ac;
 /** The courses up the inside, by how far round the curve each begins (the last figure is where the coping lies). */
 const COURSES = [0, 17, 33, 48, 62, 75].map(deg => deg * Math.PI / 180);
 /** How far every other course runs on into the next tile: the joints are broken, and so is the end of it when that tile is gone. */
@@ -124,8 +126,8 @@ export function sidesGeometry(variant: number, long: number): THREE.BufferGeomet
     for (let i = 0; i < 5; i++) {
       const on = i % 2 ? TOOTH : 0, end = -half - on; let z = half - on;
       while (z > end + .01) {
-        const left = z - end, stone = left < 3 ? left : dice.range(1.5, 2.3), next = left - stone < .9 ? end : z - stone;
-        kit.add(facing(COURSES[i], COURSES[i + 1], next, z), STONE, place, .075, (p, c) => { c.multiplyScalar(lerp(.84, 1.13, Math.min(1, Math.max(0, p.y) / TOP))); });
+        const left = z - end, stone = left < 3 ? left : dice.range(1.5, 2.3), next = left - stone < .9 ? end : z - stone, age = dice.next();
+        kit.add(facing(COURSES[i], COURSES[i + 1], next, z), age < .14 ? DAMP : age > .86 ? NEWER : STONE, place, .075, (p, c) => { c.multiplyScalar(lerp(.84, 1.13, Math.min(1, Math.max(0, p.y) / TOP))); });
         z = next;
       }
     }

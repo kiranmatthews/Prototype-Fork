@@ -93,7 +93,7 @@ export class LaneMarks {
   /** `sides`: where, from one place along the line to another, the sides stand. */
   constructor(parent: THREE.Object3D, private readonly sides: (s0: number, s1: number) => readonly [number, number]) {
     this.root.name = 'Lane marks'; parent.add(this.root);
-    const geometry = new THREE.PlaneGeometry(1, 1, 24, 1).rotateX(-Math.PI / 2);
+    const geometry = new THREE.PlaneGeometry(1, 1, 60, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < MARKS; i++) {
       const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
         uniforms: { uFuse: { value: 0 }, uHeat: { value: 0 }, uLength: { value: 1 }, uTime: this.time, uColor: { value: DANGER.clone() },
