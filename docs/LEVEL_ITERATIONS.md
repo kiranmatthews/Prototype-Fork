@@ -19786,3 +19786,52 @@ Checks:
 - **Browser:** the production build in headless Chromium at MAX/native: start, keys, jump and mount, the first black pit and its checkpoint, a miss over the mill pool, a crash off the board, a fall off a grind beside a hidden edge, the bonus room and back, the whole run to the gate and the results screen, with no console errors.
 - **Not judged:** how it feels in the hands. Nobody has played it by hand yet; difficulty, pace and the length of the run-ups are measured, not felt.
 - **Known:** after a checkpoint return he always faces north, in every level. On the stretches of this loop that run another way he has to be turned round first. And a fully charged board with a second press of Jump at the right moment can fly over the ravine without the root (5 of 24 tries). A grind goes through walls wherever an edge runs into one; only this level has been searched for such places.
+
+## 2026-12-23 — Low Road: riding downhill at speed, an experiment on three borrowed roads
+
+**First playable took 62 minutes** (00:39–01:41 UTC: the Coast road as a greybox, with the ride, the slide, the fall and the camera). Scenery, the other two roads, the poses, traffic, sound and eight rounds of review took it to about fifteen and a half hours.
+
+- **Brief:** the owner likes *Low Sun*, a browser game by another maker, and asked to see its levels and its riding ported into this game and hybridised: our rider, controls and rules, with its tuck, its hand-down slides and the way a rider is thrown when he leaves the edge. An experiment; roads of our own would be drawn before any of it ships.
+- **Levels:** `low-road-coast`, `low-road-canyon` and `low-road-forest`, off-campaign. Coast's bends, grades and ground come from the other game's own figures. For Canyon and Forest only its start-screen drawing was at hand; bends and grades were worked out from that, and everything beside those two roads is ours. [docs/LOW_ROAD.md](LOW_ROAD.md) says what has to be replaced.
+- **Riding:** no new button. The stick forward is the tuck, any brake at speed is the slide, a tap tightens the line. It is a mode of the level (`downhill` in the level data) with constants of its own in [`src/downhill/ride.ts`](../src/downhill/ride.ts). `src/tuning.ts` is untouched and no other level reads any of it.
+- **Hybrid:** slides, close shaves and a spun golf cart are tricks in the ordinary combo, and staying in the tuck carries it from one to the next, as a manual does on the flat. Over a drop costs one attempt and returns him to the checkpoint, already rolling; beside the road he tumbles and gets up. Fruit, crates, checkpoints, the trial clock, a crystal, grindable guardrails and the gate are the game's own.
+
+**What testing changed.**
+
+- The first slides never let go of the bend, so one was as good as ten. Now each bend pays once.
+- A rider thrown at a guardrail was bounced back onto the road. He is now carried over it.
+- A scripted rider who holds the stick forward and never brakes was thrown in the first hairpin of Coast and of Canyon, and nothing there told a player that a brake helps. SLOW is painted on the asphalt before the bends that want one: whoever brakes for it finds out what a brake does.
+- He stopped dead on the finish line from full speed. Now the clock stops there and he slides to a stand behind it before the game takes him away. Nothing behind the line can take the run from him.
+- The gate's warp pad was invisible here and still solid, so whoever crossed the middle of the line rode up over half a metre of nothing.
+- The camera went through carts that had just gone by, and a cart coming in his own lane was hidden behind him half the time. The lens now steps aside.
+- The broken edge of the asphalt could be ground for one piece of the road, 84 m, and threw him at the joint. It is one line now.
+- Carts drove into one another when he stood in their lane, through roadworks, crates and the ends of the guardrails, and over him when he lay in front of one. They now go round what stands in the road, one at a time where only one can get by, keep two metres apart, and stop for him however he comes to be in their way.
+- After most falls the road went on taking him for a rider, so the next cart ran him over on his own feet. Leaning on the side of a cart threw him, rolling up behind one stopped him dead, and after being struck the stick drew his body back through it. A cart now only throws whoever really hits it.
+- From one slide into the other, as in an S-bend, the glove he had on the road was let go of in one step, 0.38 m from where it was: out of reach of his arm it had been sent up to 13 m under the road. The pose test had ridden one order of the two slides, with one pause between them and one foot in front. It rides all of them now.
+- An ollie off the guardrail took his head out of the picture for a third of a second, just as he reached Canyon's crystal. The camera goes up and down with him now, and the road tests hold his head in the frame.
+
+**Played by scripted riders** on the real `Player` and `Level`, with human delay and noise:
+
+| Rider | Gets down | Falls | Takes on Coast, in Canyon, in Forest |
+|---|---|---|---|
+| A good one, five rides a road | always | one, in three of the fifteen rides | 46 to 52 s, 64 to 69 s, 66 to 72 s |
+| A careful one, five rides a road | always | none to two | 65 to 69 s, 88 to 97 s, 97 to 106 s |
+| One who finds the brake late, four rides a road | always | one to six | 56 to 64 s, 74 to 80 s, 75 to 100 s |
+| One who never brakes, four rides a road | never in Canyon, once on Coast, always in Forest | seven to ten in Forest | |
+
+**Shared code.** Every other level is meant to stay as it was. Three things found late show how easily that slips:
+
+- Where he meets a wall, `softSkateImpact` had been given its own default limit as an explicit argument. `parkImpacts.ts` tells an argument from none, so walls no longer let him glance off, in any level. No Low Road check could see it; `npm run check:motu-greybox` did, after merging `main`. The call is `main`'s again.
+- A new haze height (`atmosphere.hazeElevation`) was written into every atmosphere the editor makes custom, and then no longer followed the sky. It is written now only where somebody sets it.
+- From a ride straight into the editor of another level, the wind of the road went on and its dust stayed in the picture.
+
+After that three readers went through every changed line of the shared files, and 52 other levels were ridden the same way on `main` and on this branch: 3,998 steps each, with jumps, grabs, spins and sixteen fast rolls into whatever was in the way. He and every joint of him are in the same place at every step. (Beach Street's wind is random, so there even two rides on `main` differ. Given the same random numbers it is the same too.) After the later merges 25 of them were ridden once more, with the same result.
+
+`Rail.closest` (`src/rails.ts`) makes one sample a call instead of one for every segment, with the same answers bit for bit. A body thrown down a hillside lies on it instead of sinking in (`src/character/bailScenery.ts`, `fastRagdollNarrowphase.ts`), only on the smooth ground of a level with a `downhill` road.
+
+Checks:
+
+- **Automatic.** `npm run check:low-road` (six parts), `check:levels`, `check:motu-greybox`, `check:shore-walls` and `npm run build` pass on the newest `main`. Before its last two merges `check:editor-roundtrip` and 73 of 74 older checks of the shared code and of the parks passed as well (the 74th is `test-shore-thing`, below). `npm run check:release`: 964,708,608 bytes in 3,693 files.
+- **Browser.** The production build in headless Chromium at 1920 × 1080, opened through the menu: all three roads from the start to the results, with Retry, Continue and the pause screen, a run on Coast's clock to its time and medal, a Game Over answered with yes and with no, and from the middle of a slide into the editor of another level, which is silent and shows no dust. No console errors. Both stances of the tuck and of the slides were looked at in pictures.
+- **Not judged.** Nobody has ridden it by hand, and nobody has listened to it: the sounds are measured, not heard. The new trick names are in English only. The river in Canyon stands still.
+- **Failing on `main` as well.** `test-gameplay-animation-lifecycle`, `test-footstep-audio`, `test-course-edge-policy bryce-canyon`, `test-blockworks-edge-grinding`, `test-shore-thing`, `test-bonus-departure`, `test-motu-beach` (thrown on the ordinary way over the volcano) and `test-rusty-rails` (a hit on her that was no grind, in the scene `thumb`). `test-stock-level-preservation` and `test-school-default-transfers` want more than the 12 GB this machine gives them, on `main` too.
