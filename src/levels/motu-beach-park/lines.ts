@@ -3,7 +3,7 @@
 // The law of the plan: WATER CUTS, HANDS BUILD. What lies under the street is cut by water and has no straight line in it;
 // what stands over the street is built by hand and has straight edges. The river's outer banks are cut banks (high, upright,
 // with a coping); the shores of its islands are point bars (low, laid back, rolled over). Water lies level: the river's bed is
-// at one height all the way from the lagoon to the wave.
+// at one height all the way from the snake's mouth to the wave.
 //
 // The figure of the plan: fire comes down from the mountain in the south, runs as a river round the turtle and round the
 // temple's island in a figure of eight, and leaves the park in the north as a wave.
@@ -19,25 +19,61 @@ export const Y = { street: 0, bank: 3.2, temple: 6.4, second: 9.6, first: 16, la
 export const xz = (p: Point): XZ => [p[0], p[2]];
 const at = (p: Point): Knot => [p[0], p[2], p[1]];
 
-// ---- THE RIVER: one lip of its outer bank, from the south mouth round by the west, the wave, the arena and back (with the clock)
-export const RIVER = C.flow([
-  // the south shore of the lagoon, where fire meets water: low, so that the start sees over it
-  [-9, 40, 0], [-22, 41.8, 0], [-37, 42, .2], [-51, 39.5, .1], [-60.5, 32.5, 0],
-  // the west bank: two pockets and a nose between them
-  [-68.5, 23, 1.2], [-72.5, 12, 3], [-70, 1.5, 3.2], [-64.8, -6.5, 3.2], [-63.4, -15, 2.8], [-59, -23, 2.1], [-50.5, -28.4, 1.4], [-39, -31.2, 1.2], [-28.4, -31.8, 1.2],
-  // the Neck: the cape's point, a spine between the two rings
-  [-27.4, -32.5, 1.2], [-28.4, -33.2, 1.2], [-39.3, -32.6, 1.2], [-49.5, -30.3, 1.2],
-  // the west arm
-  [-58, -31.6, 1], [-65, -37, .6], [-70, -46, .2], [-73.5, -57, 0], [-76, -69, 0],
-  // THE BREAK: from nothing, 5, 6, then 13.5 metres, and down into the arena
-  [-74.5, -80, .4], [-66, -90, 1.4], [-53, -96, 2.2], [-39, -97, 2.4], [-25, -93.4, 2.4], [-11, -92, 3.2], [2, -94.6, 5], [15, -99.6, 7.8], [26, -103.4, 9.8], [36, -104.2, 10.4], [46, -101.6, 8.6], [55, -95.8, 5.8], [62.4, -87.8, 4.2], [67.6, -78.5, 3.5], [70.8, -69, 3.2], [72.3, -59, 3.2], [72.5, -50, 3.2],
-  // the arena: a straight finals wall, then its round south end cut into the terrace
-  [72.5, -34, 3.2], [72.5, -18, 3.2], [72.5, -4, 3.2], [72.4, 8.5, 3.2], [70.4, 15.6, 3.2], [65.3, 20.8, 3.2], [58.2, 22.7, 3.2], [51.1, 20.8, 3.2], [46, 15.6, 3.2], [44.1, 8.5, 3.2], [43.6, 0, 3.2],
-  // the south shore of the east arm, and the East Cape
-  [40, -7.4, 3.2], [31, -9.8, 3.2], [20, -10.4, 3.2], [9, -12, 2.2], [3.2, -14.8, 1.3], [1, -13.8, 1.3], [1.2, -9.6, 1.7],
-  // the lagoon's east bank
-  [3.8, -2, 3], [6, 8, 3.2], [5.6, 19, 2.4], [1.6, 31, .6],
-], { closed: true });
+// ---- LAVA: the snake, a hundred metres of gully that joins the river as a stream joins a stream. Its outer lip and the river's
+// west bank are one line; its inner lip and the pool it curls round stand back to back.
+const RAD = Math.PI / 180, HEAD = 28, H: XZ = [Math.sin(HEAD * RAD), -Math.cos(HEAD * RAD)], Q: XZ = [-H[1], H[0]];
+/** Where the snake's floor meets the river's bed, half its width, and which way it runs there. */
+export const JOIN = { at: [-75.2, 27.5] as XZ, half: 7, way: HEAD };
+const beside = (ahead: number, right: number, y: number): Point => [JOIN.at[0] + H[0] * ahead + Q[0] * right, y, JOIN.at[1] + H[1] * ahead + Q[1] * right];
+/** The round pool in the snake's curl. */
+export const KETTLE = { at: [-62.5, 45] as XZ, r: 10 };
+/** The snake's floor: from the west landing a bend of 14 metres, a sweep of 19.5 round the Kettle, and out. */
+export const SNAKE: Curve = (() => {
+  // (how high its floor stands after so many metres: it falls 20 in a hundred at first, then 26, and is level at the end)
+  const y = (m: number): number => Math.max(BED, m < 12 ? Y.landing - .2 * m : Y.landing - 2.4 - .26 * (m - 12)), knots: [number, number, number][] = [[-30, 70.5, Y.landing]];
+  for (const d of [-30, -52, -75, -98, -120]) knots.push([-44.6 + 14 * Math.cos(d * RAD), 73.2 + 14 * Math.sin(d * RAD), y(5 + (-30 - d) * .2443)]);
+  for (const d of [62, 84, 105, 126, 147, 168, 188, 206]) knots.push([KETTLE.at[0] + 19.5 * Math.cos(d * RAD), KETTLE.at[1] + 19.5 * Math.sin(d * RAD), y(29 + (d - 60) * .3403)]);
+  for (const [m, h] of [[6, 1.35], [3, .48], [1.5, .12]] as const) knots.push([JOIN.at[0] - H[0] * m, JOIN.at[1] - H[1] * m, BED + h]);
+  return { closed: false, points: [...C.spline(knots, { step: 1.9 }).points, beside(0, 0, BED)] };
+})();
+/** A value drawn through places along a line: [how far, how much]. */
+export const table = (rows: readonly (readonly [number, number])[]) => (q: number): number => { let k = 1; while (k < rows.length - 1 && rows[k][0] < q) k++; return C.lerp(rows[k - 1][1], rows[k][1], C.ramp(q, rows[k - 1][0], rows[k][0])); };
+/** How high its two walls stand over its floor: always the outer one higher, as fast water cuts it. */
+export const SNAKE_WALLS = { outer: table([[0, 0], [.09, 2.6], [.34, 3], [.5, 4.8], [.86, 4.8], [1, 4.7]]), inner: table([[0, 0], [.09, 3.6], [.3, 3.8], [.46, 2.8], [.9, 2.6], [1, -BED]]) };
+const SNAKE_INNER: Curve = (() => { const far = C.distances(SNAKE), total = far[far.length - 1], plan = C.offset(SNAKE, JOIN.half, 'right'); return { closed: false, points: plan.points.map((p, i) => [p[0], SNAKE.points[i][1] + SNAKE_WALLS.inner(far[i] / total), p[2]] as Point) }; })();
+
+// ---- THE RIVER: the one lip of its outer bank, with the clock, from the snake's mouth round by the west, the wave, the arena, the
+// lagoon's east and south shore and the Kettle back to the snake's mouth. Its water lies to its RIGHT.
+export const RIVER: Curve = (() => {
+  // the Kettle's western wall runs along the snake's inner lip, with a ridge of two and a half metres between them
+  const ridge = C.offset(SNAKE_INNER, 2.5, 'right'), long = C.lengthOf(ridge), pool = (d: number, y: number): Knot => [KETTLE.at[0] + KETTLE.r * Math.cos(d * RAD), KETTLE.at[1] + KETTLE.r * Math.sin(d * RAD), y], wall = (back: number): Knot => { const p = C.pointAt(ridge, long - back); return [p[0], p[2], Math.min(4.4, p[1])]; };
+  const middle = C.flow([
+    at(beside(1.5, -JOIN.half, 1.5)), at(beside(3.4, -JOIN.half, 1.6)),
+    // the west bank: one long bend, and a nose
+    [-76.4, 14.6, 2.6], [-73.2, 7, 3.2], [-69.6, -.6, 3.2], [-65.6, -7.4, 3.2], [-63.4, -15, 2.8], [-59, -23, 2.1], [-50.5, -28.4, 1.4], [-39, -31.2, 1.2], [-28.4, -31.8, 1.2],
+    // the Neck: the cape's point, a spine between the two rings
+    [-27.4, -32.5, 1.2], [-28.4, -33.2, 1.2], [-39.3, -32.6, 1.2], [-49.5, -30.3, 1.2],
+    // the west arm
+    [-58, -31.6, 1], [-65, -37, .6], [-70, -46, .2], [-73.5, -57, 0], [-76, -69, 0],
+    // THE BREAK: from nothing, 5, 6, then 13.5 metres, and down into the arena
+    [-74.5, -80, .4], [-66, -90, 1.4], [-53, -96, 2.2], [-39, -97, 2.4], [-25, -93.4, 2.4], [-11, -92, 3.2], [2, -94.6, 5], [15, -99.6, 7.8], [26, -103.4, 9.8], [36, -104.2, 10.4], [46, -101.6, 8.6], [55, -95.8, 5.8], [62.4, -87.8, 4.2], [67.6, -78.5, 3.5], [70.8, -69, 3.2], [72.3, -59, 3.2], [72.5, -50, 3.2],
+    // the arena: a straight finals wall, then its round south end cut into the terrace
+    [72.5, -34, 3.2], [72.5, -18, 3.2], [72.5, -4, 3.2], [72.4, 8.5, 3.2], [70.4, 15.6, 3.2], [65.3, 20.8, 3.2], [58.2, 22.7, 3.2], [51.1, 20.8, 3.2], [46, 15.6, 3.2], [44.1, 8.5, 3.2], [43.6, 0, 3.2],
+    // the south shore of the east arm, and the East Cape
+    [40, -7.4, 3.2], [31, -9.8, 3.2], [20, -10.4, 3.2], [9, -12, 2.2], [3.2, -14.8, 1.3], [1, -13.8, 1.3], [1.2, -9.6, 1.7],
+    // the lagoon's east bank
+    [3.8, -2, 3], [6, 8, 3.2], [5.6, 19, 2.4], [1.6, 31, .6],
+    // its south shore, where fire meets water: low, so that the start sees over it
+    [-9, 40, 0], [-22, 41.8, 0], [-36, 41.8, 0], [-44.5, 41, 0], [-49.6, 41.6, .1],
+    // THE KETTLE: its wall climbs to the snake's own lip
+    pool(14, .3), pool(38, .7), pool(62, 1.1), pool(86, 1.6), pool(110, 2.2), pool(134, 2.8), pool(158, 3.3), pool(182, 3.3), pool(200, 2.5), wall(9), wall(5.5), wall(3),
+    // the ridge's point, and back along the snake
+    at(beside(2.8, JOIN.half + 1.5, 0)), at(beside(2.4, JOIN.half + .25, 0)), at(beside(1.3, JOIN.half, 0)),
+  ]);
+  return { closed: false, points: [beside(0, -JOIN.half, 1.5), ...middle.points, beside(0, JOIN.half, 0)] };
+})();
+/** Its two ends, at the snake's mouth: where the west plaza and the Hearth begin. */
+export const RIVER_ENDS = { west: xz(RIVER.points[0]), south: xz(RIVER.points[RIVER.points.length - 1]) };
 /** A stretch of the river's lip, with the clock from one place to another. */
 export const bank = (from: XZ, to: XZ): Curve => C.slice(RIVER, from, to);
 /** The river's bed: level; in the north-west it runs out on the beach. */
@@ -73,9 +109,7 @@ export const FIRST = C.flow([at(pro(26, -9.5, Y.first)), at(pro(26, 0, Y.first))
 /** (its east half looks out over the arena: a straight stretch square to the arena's length, for the big roll-in) */
 export const SECOND = C.flow([at(pro(52, -4.5, Y.second)), at(pro(52, 0, Y.second)), at(pro(52, 9, Y.second)), at(pro(52, 17, Y.second)), [41.5, 34.2, Y.second], [49, 38.4, Y.second], [55.5, 40.2, Y.second], [62, 40.8, Y.second], [66.6, 45.2, Y.second], [68.3, 53, Y.second], [68.3, 64, Y.second], [66.5, 75, Y.second]], { most: 2 });
 
-// ---- FIRE: the two ways it comes down
-/** The snake's floor: from the west landing round the mountain's foot to the south-west mouth. */
-export const SNAKE = C.spline([[-30, 70.5, 19.2], [-35.5, 61.5, 17.3], [-44, 54.9, 15.1], [-54, 53.5, 13], [-62.5, 57.3, 11], [-70, 59.6, 9.4], [-79.2, 56, 7.4], [-83, 47, 5.3], [-79.2, 38, 3.2], [-70.5, 34, 1.2], [-61.5, 32.2, .02]], { step: 1.8 });
+// ---- FIRE: the tongue, and the way to the snake
 /** The tongue's floor: over the brink, down 42 degrees, and out into the south mouth. */
 export const TONGUE: Curve = (() => {
   const s = section(Y.rim, 16, 9, 42), plan = C.spline([[-13, 77], [-12.4, 66], [-10.9, 54], [-8.8, 42.6]], { step: .5 }), long = C.lengthOf(plan), k = long / s.run, n = 26;
@@ -86,7 +120,7 @@ export const GATE = C.flow([[-19.8, 74.2, Y.rim], [-23.4, 78.8, Y.rim], [-27, 83
 
 // ---- THE WAYS BACK UP, each a road along the mountain's side
 /** The high road: from the west plaza over the beach and round the mountain to the landing, on arches. */
-export const WEST_ROAD = C.spline([[-89, 18, 0], [-94, 32, 2.4], [-96.4, 48, 5.2], [-92, 65.5, 8.4], [-80.5, 78.5, 11.6], [-64, 86, 14.6], [-48, 87, 17.4], [-37.5, 83.5, 19.2]], { step: 3 });
+export const WEST_ROAD = C.spline([[-89, 18, 0], [-93, 32, 2.4], [-94.6, 47, 5.2], [-91.4, 63, 8.2], [-82, 76, 11.4], [-66, 84, 14.6], [-49.5, 85.6, 17.4], [-37.5, 83.5, 19.2]], { step: 3 });
 export const EAST_ROAD = [
   C.spline([[24.2, 87.5, 22.4], [35, 91.5, 19.4], [47, 88.5, 16]], { step: 2.5 }),
   C.spline([[47.5, 81.2, 16], [58, 84, 12.8], [66.2, 79.5, 9.6]], { step: 2.5 }),
@@ -108,3 +142,7 @@ export const HULL: Curve = (() => {
 // ---- THE COAST: where the built island ends
 export const WEST_COAST = C.flow([[-78.5, -83, .2], [-86, -76, 0], [-90, -62, 0], [-92, -45, 0], [-93, -25, 0], [-93, -5, 0], [-92.6, 10, 0], [-92.6, 19, 0]], { most: 4 });
 export const EAST_COAST = C.flow([[76.5, -63, 3.2], [86, -60, 3.2], [94.5, -52, 3.2], [96, -30, 3.2], [95.5, -6, 3.2], [93.5, 10, 3.2], [91, 26, 3.2], [88.6, 38, 3.2]], { most: 4 });
+
+// ---- THE CURRENT: the two rings as they are ridden, drawn on the river's bed: round the turtle, and round the temple
+export const ORBIT = C.flow([[-29, 36], [-20, 35.5], [-11, 33], [-4.5, 26], [-1.4, 18], [-.6, 10], [-1.4, 3], [-4, -4], [-6, -11], [-10, -20], [-17, -25.5], [-26, -24.5], [-34, -23.6], [-42, -23.6], [-50, -20.6], [-56, -15], [-60, -8], [-63, 0], [-65.6, 8], [-66, 16], [-62.6, 24.4], [-55, 31], [-45, 35], [-36, 35.8]], { closed: true, y: BED, most: 3 });
+export const TEMPLE = C.flow([[-8, -22], [-14, -29], [-20.5, -38], [-29, -47], [-38, -56], [-44.5, -66], [-46, -76], [-39, -86], [-27, -86.5], [-14, -84], [-2, -84.5], [10, -88], [22, -92.5], [34, -94], [44, -92], [53, -86], [60, -78], [65, -67], [67.4, -55], [67, -43], [62.5, -32], [54, -24.5], [45, -21], [36, -20.4], [26, -21], [14, -22.5], [3, -22.6]], { closed: true, y: BED, most: 3 });

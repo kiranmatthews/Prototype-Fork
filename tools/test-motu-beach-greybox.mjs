@@ -1,0 +1,59 @@
+// Motu Beach Invitational (Grey Box): its data, its ground and its lines, without a browser.
+//
+//   npm run check:motu-greybox                      everything (about a minute)
+//   node tools/test-motu-beach-greybox.mjs --data    only what is measured
+//   node tools/test-motu-beach-greybox.mjs --lines Fire,River --tell    these lines, and where he went
+//
+// The lines are named in tools/motu-beach-lines.mjs. They are ridden by a scripted player on the real Player and Level: a
+// line passes when he keeps to it from end to end, stays on his board and does not fall.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { checkToonPark, levelData } from './check-toon-park.mjs';
+import { LINES } from './motu-beach-lines.mjs';
+import { rideLine, tell, withPark } from './park-rider.mjs';
+
+const ID = 'motu-beach-invitational-greybox', args = process.argv.slice(2), only = args.includes('--lines') ? args[args.indexOf('--lines') + 1].split(',') : null;
+const data = await levelData(ID), text = JSON.stringify(data), parts = data.components, problems = [];
+const check = (ok, message) => { if (!ok) problems.push(message); };
+
+if (!only) {
+  // ---- what it is
+  check(data.skatepark === true && data.toonPark?.look === 'motu-beach', 'it is a skatepark in its own toon look');
+  check(!data.shopifyPark && !data.shopifySet, 'it uses neither an archived park nor its set');
+  check(text.length < 5 * 1024 * 1024, `its data is ${(text.length / 1048576).toFixed(2)} MB: more than a level file may hold`);
+  for (const t of ['crate', 'enemy', 'gem', 'crystal', 'gate', 'checkpoint', 'bonusplatform', 'fruit', 'wumpa']) check(!parts.some(c => c.t === t), `a free park has no ${t}`);
+  // (the published park's crowd and festival attach to names that begin with its prefix)
+  check(!parts.some(c => /^Motu \//.test(c.nm ?? '')), 'no part carries the published park\'s name prefix: its crowd would come');
+  const own = ['src/levels/motu-beach-park', 'src/levels/motu-beach-park/props', 'src/parkKit'].flatMap(dir => readdirSync(new URL(`../${dir}/`, import.meta.url)).filter(f => f.endsWith('.ts')).map(f => `${dir}/${f}`));
+  for (const file of [...own, 'src/motuBeachLook.ts', 'src/motuBeachPictures.ts']) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+    check(!/shopify-park\/|skate\/assets\/|\.glb|\.webp|\.ktx2|\.png/.test(source), `${file} names an asset file: everything here is drawn by code`);
+  }
+
+  // ---- how it is built
+  const { numbers, limits, lines, backs, coplanar, floating, traps, holes } = checkToonPark(data, {});
+  check(!limits.length, `limits broken: ${limits.join('; ')}`);
+  for (const [name, list] of Object.entries({ 'copings without a wall': lines.bare, 'trip wires on a bank': lines.trips, 'lips at an angle that behaves at random': lines.odd, 'copings over walls under a metre': lines.low, 'lines in the ground': lines.buried }))
+    check(!list.length, `${name}: ${JSON.stringify(list).slice(0, 400)}`);
+  check(!traps.length, `places one cannot walk out of: ${JSON.stringify(traps).slice(0, 400)}`);
+  check(!holes.length, `holes in the ground: ${JSON.stringify(holes).slice(0, 400)}`);
+  check(!floating.length, `pieces that stand on nothing: ${JSON.stringify(floating).slice(0, 400)}`);
+  void backs; void coplanar;
+  console.log(`PARK ${parts.length} parts, ${(text.length / 1048576).toFixed(2)} MB`, JSON.stringify(numbers));
+}
+
+if (!args.includes('--data')) await withPark(data, park => {
+  const { level, player } = park;
+  // ---- where he starts: on the ground, on his board, at rest
+  check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
+  check(level.parkSurfaces?.length > 0 && level.meshCopings?.length > 0, 'the park rules have its ground and its copings');
+  for (const line of LINES) {
+    if (only && !only.some(name => line.name.toLowerCase().includes(name.toLowerCase()))) continue;
+    const ride = rideLine(park, line);
+    if (args.includes('--tell') || !ride.clean) console.log(tell(ride)); else console.log(`LINE ${line.name}: clean, ${ride.log?.metres ?? '?'} m`);
+    check(ride.clean, `the line "${line.name}" is not clean`);
+  }
+}, ID);
+
+if (problems.length) { console.error(problems.map(p => `  - ${p}`).join('\n')); assert.fail(`${problems.length} problem${problems.length > 1 ? 's' : ''} in the park`); }
+console.log('MOTU BEACH GREY BOX ok');

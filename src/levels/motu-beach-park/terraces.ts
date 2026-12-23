@@ -2,14 +2,14 @@ import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import { shore } from '../../parkKit/shore';
-import type { Chute } from './fire';
+import type { Lava } from './fire';
 import { BED, BRIDGE, EAST_COAST, EAST_ROAD, FIRST, PROCESSION, RIM, SECOND, Y, bank, levee, pro, xz, type XZ } from './lines';
 import { DARK, PALE, STEPS, level, loop, type Site } from './site';
 
 // THE TERRACES: the river's banks go on up the mountain. Three edges one over the other, each the coping of a wall that stands on
 // the next; the Procession comes down through them, a flight and a bank side by side; under them the East Street.
 
-export function terraces(site: Site, chute: Chute): void {
+export function terraces(site: Site, { tongue }: Lava): void {
   const { plan } = site, z = plan.zone('Terraces');
   const flights = [0, 26, 52] as const, tops = [RIM, FIRST, SECOND] as const, lows = [Y.first, Y.second, Y.bank] as const, hues = ['lava', 'sun', 'reef'] as const;
   const feet = tops.map((lip, k) => shore(z, `Terrace wall ${k + 1}`, lip, { down: 'left', foot: 5.8, to: lows[k],
@@ -20,7 +20,7 @@ export function terraces(site: Site, chute: Chute): void {
     for (const r of [-4, 4]) P.hubba(z, `Flight ${k + 1} hubba`, PALE, flight, r, { over: .5, width: 1, before: 2.4, after: 2 });
     P.handrail(z, flight, 0, { paint: 'rail', before: 2, after: 1.6 });
   });
-  const rimOf = (a: XZ, b: XZ, y: number): Curve => C.lift(C.offset(C.slice(chute.right, a, b), 1, 'right'), y), west: Point[] = [[1.4, Y.second, 46], [5.4, Y.second, 36]];
+  const rimOf = (a: XZ, b: XZ, y: number): Curve => C.lift(C.offset(C.slice(tongue.right, a, b), 1, 'right'), y), west: Point[] = [[1.4, Y.second, 46], [5.4, Y.second, 36]];
   const w1 = rimOf([-6, 70], [-3, 51], Y.first);
   z.ground('Terrace 1', 'plaza', C.plot(feet[0], C.reverse(w1), FIRST, [46.6, Y.first, 84.6], [47.8, Y.first, 91.9], [39, Y.first, 93], [31, Y.first, 85.5]), [], { spacing: 6 });
   site.keep(level(C.plot(RIM, C.reverse(w1), FIRST, [46.6, 0, 84.6], [47.8, 0, 92], [39, 0, 94], [25, 0, 85]), Y.first));
@@ -33,7 +33,7 @@ export function terraces(site: Site, chute: Chute): void {
 
   // THE EAST STREET, at the height of the river's bank
   const end = EAST_COAST.points[EAST_COAST.points.length - 1], inner = bank([58.2, 22.7], [-1, 36]), low = levee(Y.bank, 2, 8), s = plan.zone('East street');
-  s.ground('East street', 'plaza', C.plot(feet[2], [10.6, 2.7, 25.4], [5.4, 1, 36], [1.4, .1, 46], [-1, 0, 46.5], C.reverse(inner), [58.2, Y.bank, 26], [70, Y.bank, 26], [84, Y.bank, 26], end, [88.4, Y.bank, 46], [80, Y.bank, 58], [73.6, Y.bank, 64]), [],
+  s.ground('East street', 'plaza', C.plot(feet[2], [10.6, 2.7, 25.4], [5.4, 1, 36], [1.4, .1, 46], [-.4, 0, 46.2], [-.4, 0, 42.3], C.reverse(inner), [58.2, Y.bank, 26], [70, Y.bank, 26], [84, Y.bank, 26], end, [88.4, Y.bank, 46], [80, Y.bank, 58], [73.6, Y.bank, 64]), [],
     { spacing: 4, relief: (x, q, y) => x < 11 && q > 16 ? y : C.lerp(low(x, q), y, q > 6 && x < 16 ? C.ramp(q, 6, 16) : 0) });
   site.keep(level(C.plot(SECOND, [10.6, 0, 25.4], [5.4, 0, 36], [1.4, 0, 46], C.reverse(inner), [88.6, 0, 24], [89, 0, 40], [84, 0, 52], [76, 0, 64]), Y.bank));
   // the bridge over the river's east arm

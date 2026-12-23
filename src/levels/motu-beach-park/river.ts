@@ -1,9 +1,11 @@
 import * as C from '../../parkKit/curves';
-import type { Point } from '../../parkKit/curves';
-import { painted, shore, type ShoreMouth } from '../../parkKit/shore';
+import type { Curve, Point } from '../../parkKit/curves';
+import { painted, shore, stripe, type ShoreMouth } from '../../parkKit/shore';
+import type { Surface } from '../../parkKit/surfaces';
 import { crest } from '../../parkKit/wave';
+import type { Lava } from './fire';
 import { honu } from './honu';
-import { HONU, HULL, MARAE_SHORE, RIVER, SEA, WAKA, bank, bed, pro, xz, type XZ } from './lines';
+import { BED, HONU, HULL, KETTLE, MARAE_SHORE, ORBIT, RIVER, SEA, TEMPLE, WAKA, bank, bed, pro, xz, type XZ } from './lines';
 import type { Site } from './site';
 
 // THE RIVER: its outer bank from end to end, its bed, the shores of its three islands (the Great Honu, the Marae, the Waka),
@@ -11,15 +13,19 @@ import type { Site } from './site';
 
 /** Where one rides into it over a bank instead of a coping. */
 export const MOUTHS = {
-  south: { at: [-8.6, 40], width: 15, ease: 6, steepest: 30, foot: 7, crown: 5 },
-  snake: { at: [-60.5, 32.5], width: 12, ease: 5, steepest: 30, foot: 6, crown: 4 },
+  south: { at: [-8.6, 40], width: 15, ease: 6, steepest: 30, foot: 7, crown: 5, paint: 'ember' },
   arena: { at: [57.8, 22.7], width: 9, ease: 6, steepest: 38, foot: 5, crown: 3.2 },
 } satisfies Record<string, ShoreMouth>;
 
-export function river({ plan }: Site): void {
+/** A flat disc of paint. */
+const disc = (x: number, q: number, r: number, y: number, n = 28): Surface => ({ positions: [x, y, q, ...Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 2 * Math.PI) * r, y, q + Math.sin(i / n * 2 * Math.PI) * r]).flat()], normals: Array.from({ length: n + 1 }, () => [0, 1, 0]).flat(), uvs: Array.from({ length: (n + 1) * 2 }, () => 0), indices: Array.from({ length: n }, (_, i) => [0, (i + 1) % n + 1, i + 1]).flat() });
+
+export function river({ plan }: Site, { snake }: Lava): void {
   const z = plan.zone('River'), depth = (p: Point): number => p[1] - bed(p[0], p[2]), to = (_: number, p: Point): number => bed(p[0], p[2]);
-  const outer = shore(z, 'River', RIVER, { down: 'in', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), mouthPaint: 'lagoon-floor', gaps: [{ at: xz(pro(89.4)), width: 9 }],
-    paint: ([x, , q]) => x > 43 && q > -56 ? ['band-coral', 'sun'] : q < -72 || x > 43 ? ['band', 'wave'] : q < -30.2 || x > 0 && q < -5.5 && x < 43.4 ? ['band-coral', 'reef'] : ['band', 'lagoon'] });
+  // (the coping of its first and of its last stretch goes on up the snake: one coping from the west landing to the wave)
+  const outer = shore(z, 'River', RIVER, { down: 'right', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), mouthPaint: 'lagoon-floor', gaps: [{ at: xz(pro(89.4)), width: 9 }],
+    lead: C.part(snake.left, C.lengthOf(snake.left) * .07, 1e3), tail: C.reverse(C.part(snake.right, C.lengthOf(snake.right) * .06, 1e3)),
+    paint: ([x, , q]) => x > 43 && q > -56 ? ['band-coral', 'sun'] : q < -72 || x > 43 ? ['band', 'wave'] : q < -32.4 || x > 3 && q < -5.5 && x < 43.4 ? ['band-coral', 'reef'] : ['band', 'lagoon'] });
   // THE GREAT HONU lies in it: his whole outline is one coping, laid back at his nose, his tail and his hind flippers
   const t = honu(plan.zone('Honu'), 'The Great Honu', { at: HONU.at, way: HONU.way, y: 0, size: HONU.size });
   const turtle = shore(z, 'Honu shore', t.lip, { down: 'out', to, foot: (_, p) => Math.max(.5, depth(p) * .84), mouths: t.mouths.map(m => ({ ...m, at: [m.at[0], m.at[1]] as XZ })), least: 1.6, mouthPaint: 'lagoon-floor', paint: () => ['band-lava', 'lagoon'] });
@@ -36,8 +42,16 @@ export function river({ plan }: Site): void {
     const e: XZ = [WAKA.at[0] + Math.sin(a) * 12.2 * s, WAKA.at[1] - Math.cos(a) * 12.2 * s], n = C.straight([e[0], .7, e[1]], [e[0] + Math.sin(a) * 3.4 * s, .7, e[1] - Math.cos(a) * 3.4 * s], 1.1);
     z.loft('Waka post', 'carved', n, q => { const up = h * (.35 + .65 * q ** .6), w = .3 - .16 * q; return [[w, q * .6 - .2], [w * .6, up], [-w * .6, up], [-w, q * .6 - .2]]; });
   }
-  painted(z, 'River', outer.foot, [turtle.foot, isle.foot, canoe.foot], { spacing: (_, q) => q < -70 ? 3.4 : 2.8, finest: 2.8, relief: (x, q) => bed(x, q) },
-    (x, q) => q < -73.4 + 2.5 * Math.sin(x * .16) && x > -57 || x > 45.5 ? 'wave-deep' : 'lagoon-floor');
+  // its bed: the lagoon's green water and the wave's deep blue meet along two drawn lines
+  const cut = (a: XZ, b: XZ) => C.straight(C.corner(isle.foot, a), C.corner(outer.foot, b), 2.4), west = cut([-34, -76], [-58, -90]), east = cut([48, -34], [46.4, -9]);
+  const over = (c: Curve, x: number, q: number): number => { const a = c.points[0], b = c.points[c.points.length - 1]; return (b[0] - a[0]) * (q - a[2]) - (b[2] - a[2]) * (x - a[0]); };
+  painted(z, 'River', { closed: true, points: outer.foot.points }, [turtle.foot, isle.foot, canoe.foot], { spacing: (_, q) => q < -70 ? 3.6 : 3, finest: 2.8, lines: [west, east], relief: (x, q) => bed(x, q) },
+    (x, q) => q < -70 && over(west, x, q) > 0 || x > 44 && over(east, x, q) < 0 || x > 44 && q < -60 ? 'wave-deep' : 'lagoon-floor');
+  // THE CURRENT, drawn on it: two rings that cross under the turtle's nose, and an eddy wherever one turns
+  const c = plan.zone('Current'), draw = (line: Curve, wide: number, side = 0): void => stripe(c, 'Current', 'foam', C.lift(side ? C.offset(line, side, 'right') : line, (_, p) => bed(p[0], p[2])), wide, .04);
+  for (const ring of [ORBIT, TEMPLE]) { draw(ring, .5); draw(ring, .2, 1.1); draw(ring, .2, -1.1); }
+  for (const [x, q, r, from] of [[KETTLE.at[0], KETTLE.at[1], 5.4, 40], [-66, -79.5, 3.6, 0], [1.4, 25, 3, 200]] as const) draw({ closed: false, points: Array.from({ length: 34 }, (_, i) => { const k = i / 33, t = from * Math.PI / 180 + k * Math.PI * 5; return [x + Math.cos(t) * r * k ** .8, BED, q + Math.sin(t) * r * k ** .8] as Point; }) }, .32);
+  c.put('Sun', 'sun-floor', disc(58, 4, 7.4, BED + .03), { solid: false, shadow: false }); c.put('Sun', 'yellow', disc(58, 4, 3.4, BED + .05), { solid: false, shadow: false });
 
   // THE BREAK: what stands behind the lip of the northern bank, and is thrown over it where it breaks into the arena
   const lip = bank([-75, -78], [71.4, -65]), along = (x: number, q: number): number => C.reach(lip, x, q).s;
