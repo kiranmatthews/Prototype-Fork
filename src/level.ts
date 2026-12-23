@@ -1398,6 +1398,8 @@ export interface CustomLevelData {
   /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
    * scenery model in one flat untextured grey, for a development copy of a course. */
   jungleStyle?: 'painterly' | 'greybox';
+  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
+  greyboxColours?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -2906,7 +2908,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -3205,7 +3207,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (typeof source.shopifyPark !== "string" || !SHOPIFY_PARKS.has(source.shopifyPark) || !source.skatepark)) return null;
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
   if (source.crystalTrials !== undefined &&
@@ -5009,6 +5011,7 @@ export class Level {
   jungleAtmosphere = false;
   jungleDepthFade = true;
   jungleStyle:'painterly'|'greybox'|undefined;
+  greyboxColours = false;
   private jungleTime = { value: 0 };
   private sceneryCaptureGroups: CustomGroup[] = [];
   private arrowTex: THREE.CanvasTexture | null = null;
@@ -8044,6 +8047,7 @@ export class Level {
       jungleAtmosphere: this.jungleAtmosphere || undefined,
       jungleDepthFade: this.jungleDepthFade ? undefined : false,
       jungleStyle:this.jungleStyle,
+      greyboxColours:this.greyboxColours||undefined,
       atmosphere: resolveLevelAtmosphere(this),
       components: C,
       groups,
@@ -8188,6 +8192,7 @@ export class Level {
     this.jungleAtmosphere = data.jungleAtmosphere === true;
     this.jungleDepthFade = data.jungleDepthFade !== false;
     this.jungleStyle=data.jungleStyle;
+    this.greyboxColours=data.greyboxColours===true;
     if (this.jungleAtmosphere) this.bermTint = 0xd9c5a6;
     // A grey box draws its terrain kerbs like its scenery: one flat, untextured grey.
     if (this.jungleStyle === "greybox") this.bermTint = GREYBOX_SCENERY_COLOUR;
@@ -14641,8 +14646,9 @@ export class Level {
       const [planks,poles]=buildWoodPathMeshes(layout,c.seed??7319,c.plankPalette,c.polePalette);
       // A greybox level draws a walkway's boards and posts in the scenery's one flat grey.
       if(this.jungleStyle==='greybox'){
-        const grey=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR});
-        for(const part of [planks,poles])part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=grey;});
+        const timber=this.greyboxColours&&c.color?new THREE.Color(c.color):null;
+        const boards=new THREE.MeshLambertMaterial({color:timber??GREYBOX_SCENERY_COLOUR}),posts=timber?new THREE.MeshLambertMaterial({color:timber.clone().multiplyScalar(.55)}):boards;
+        for(const [part,flat] of [[planks,boards],[poles,posts]] as const)part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=flat;});
       }
       this.root.add(planks,poles);
     }
@@ -17701,7 +17707,7 @@ export class Level {
   private emberCourt:EmberCourtPresentation|null=null;
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
-  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox');this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
+  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox',this.greyboxColours);this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
   private jungleAsset(c: CustomComponent): void {
     if (!isJungleAsset(c.dkind)) return;
     const { t: _type, p: _position, dkind, ...extra } = c;
@@ -17709,7 +17715,7 @@ export class Level {
     if(dkind==='hollowcavebore'&&c.pts?.length){this.hollowwakeKit().add(c);return;}
     if(dkind==='hollowglowfungus')this.hollowwakeKit().addGlow(c);
     if (!this.jungleAssets && !c.invisible) {
-      this.jungleAssets = new JungleAssetKit(!EDITOR_BUILD, this.liteDecor, this.jungleAtmosphere && this.jungleDepthFade, !EDITOR_BUILD,this.jungleStyle);
+      this.jungleAssets = new JungleAssetKit(!EDITOR_BUILD, this.liteDecor, this.jungleAtmosphere && this.jungleDepthFade, !EDITOR_BUILD,this.jungleStyle,this.greyboxColours);
       this.jungleAssets.setShadowOccluder(this.holdShadowOccluder);
       this.root.add(this.jungleAssets.root);
     }
