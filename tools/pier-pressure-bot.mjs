@@ -386,6 +386,11 @@ export function phrases(b, course) {
       yield* b.until(() => p.dropInPerch || along() > t.in + 1.8, on, 200, 'the pipe after the net');
       if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
       yield* b.until(() => p.vertAir && along() > t.out2 - 3, on, 400, 'the last wall'); yield* b.until(() => p.state === 'grind', { y: 1, grind: true }, 220, 'the rail round the turn');
+      yield* b.balance(() => along() < t.steel - 4.65 - .9); yield* b.hold({ jump: true, grind: true }, 3); yield* b.until(() => p.state !== 'grind', {}, 20, 'the hop over the steel');
+      yield* b.until(() => p.state === 'grind', i => ({ grind: i > 2 && i % 6 < 3 }), 60, 'the rail behind the steel');
+      let far = along(), px = p.pos.x, pz = p.pos.z; // (how far along the rail he is, round the turn as well)
+      const gone = () => { far += Math.hypot(p.pos.x - px, p.pos.z - pz); px = p.pos.x; pz = p.pos.z; return far; };
+      for (const at of [t.spin0, t.spin1]) { yield* b.balance(() => gone() < at - 1.6); yield* b.spinning(b.balance(() => gone() < at + 1), () => true); }
       yield* b.balance(); yield* b.land(right); yield* b.hold(right, 20);
     },
     /** Leaning to the right from the drop on, he takes the whole line; with a Spin on it costs him no speed. The net has him at its edge, and he is back in the middle with the bounce. */

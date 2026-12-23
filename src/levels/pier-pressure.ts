@@ -611,31 +611,43 @@ const WALL = { s: 0, foot: 0, top: 0 };
   S = r(S + thick); PY = r(top);
 }
 // 14 · THE REFRAIN AGAIN, from behind: pipe, net, pipe, and a rail that turns back out to the right.
-const TURN = { radius: 14, run: 8, end: 15, x: 0, y: 0, z: 0 };
+const TURN = { radius: 14, run: 18.4, end: 15, x: 0, y: 0, z: 0 };
 {
   part('turn');
   checkpointAt(on(S - 1.8, 0, PY), 'over the wall');
   pier(S - .05, S + 2.05, PY, 'Turn: the approach');
-  // ONE CARVED LINE. A pipe is as wide as the pier, and he may lean in it as he crosses it: four boxes lie across its bed from the
-  // middle out to the right, as far apart as he comes when he leans from the drop on. He who rides straight through touches none
-  // of them; the net is as wide as the pipe, whoever comes out at the edge of the one is over the other, and back in the middle
-  // with the next bounce.
+  // ONE CARVED LINE. A pipe is as wide as the pier, and he may lean in it as he crosses it: three boxes lie across its bed from the
+  // middle out to the right, as far apart as he comes when he leans from the lip on, the first of them past where he comes down.
+  // He who rides straight through touches none of them; the net is as wide as the pipe, whoever comes out at the edge of the one
+  // is over the other, and back in the middle with the next bounce.
   const a = lanePipe('Turn: the pipe before', S + 6, PY, 2, [3.5, 3.5], [4, 0]);
-  for (let i = 0; i < 4; i++) crateOn(a.west + 3.55 + i * 1.6, 1.9 + i * .53, r(PY - 3.5 + [0, 0, 0, .12][i]!), 'wood', `Turn: the carved line ${i + 1}`);
+  for (let i = 0; i < 3; i++) crateOn(a.west + 5.65 + i * 1.35, 2.07 + i * .45, r(PY - 3.5), 'wood', `Turn: the carved line ${i + 1}`);
   laneNet(a.east + 3.2, 0, PY - .4, LANE_PIPE, 5, CORAL, 'Turn: the net between');
   const b = lanePipe('Turn: the pipe after', a.east + 7.4, PY, 2, [3.5, 3.5], [1, 0], MINT);
   gulf(a.east, b.west - 1, PY - 1, 'Turn: open water');
   const s0 = b.east - .25, turn = 3 + TURN.run + TURN.radius, y0 = b.eastY + 3.1, slope = 1.2 / (TURN.run + TURN.radius * Math.PI / 2 + TURN.end);
   TURN.x = r(BEND.x + TURN.radius); TURN.y = r(y0 - 3.6 - 1.3); TURN.z = r(BEND.z - s0 - turn);
   const arcAt = quarter(0, -3 - TURN.run, -2.4 - slope * TURN.run, 0, -1, 1, 0, TURN.radius, slope);
-  rail(on(s0, 0, y0), [[0, 0, 0], [0, -3, -2.4], [0, -3 - TURN.run, -2.4 - slope * TURN.run], ...arcAt, [TURN.radius + TURN.end, -turn, -3.6]], TURN.y, 'Turn: the rail back out', .2);
+  const deep = r(TURN.y - 1.3);
+  rail(on(s0, 0, y0), [[0, 0, 0], [0, -3, -2.4], [0, -3 - TURN.run, -2.4 - slope * TURN.run], ...arcAt, [TURN.radius + TURN.end, -turn, -3.6]], deep, 'Turn: the rail back out', .2);
+  // A RIDE FOR THE HANDS, all of it before him while he hangs over the last lip, and where a thing is says what to do with it. Steel,
+  // threaded on the rail: hopped, off on two and on again on three. Wood on the rail: ridden through, on four and six. Wood beside
+  // the rail: a Spin has it, on five and seven. Eight is the checkpoint. (Steel only throws him off, down to the landing; that lies
+  // so deep because what he hops he must be able to ride under.)
+  const steel = s0 + 14.6, onRail = (beyond: number, aside: number): [number, number, number] => { // (so many metres past where it begins to turn)
+    const a = Math.min(beyond / TURN.radius, Math.PI / 2), past = beyond - TURN.radius * a, wide = TURN.radius + aside;
+    return [r(BEND.x + TURN.radius - wide * Math.cos(a) + past), r(y0 - 2.4 - slope * (TURN.run + beyond)), r(BEND.z - s0 - 3 - TURN.run - wide * Math.sin(a))]; };
+  crateOn(steel, 0, r(y0 - 2.4 - slope * (steel - s0 - 3) - .6), 'metal', 'Turn: steel on the rail, to be hopped');
+  const hits = [5.5, 12.2, 20.4, 28.1];
+  hits.forEach((at, i) => crate(0, 0, 'wood', `Turn: wood ${i % 2 ? 'beside' : 'on'} the rail, on ${i + 4}`, { p: onRail(at, i % 2 ? 1.75 : 0) }));
   // (and the slow way round under it: its edges are no rails, or he would find them before he found the rail. As wide as the pipe
-  // where he comes down who jumps off the last lip away to one side of the rail)
-  const landing = b.east + 12;
-  for (const [s0, s1, wide, nm] of [[b.east, landing, LANE_PIPE, 'the landing under it'], [landing, BEND.z - TURN.z + 1.5, 3, 'the boardwalk, to the corner']] as const)
-    add({ t: 'platform', p: on((s0 + s1) / 2, 0, TURN.y - .4), s: [wide, .8, r(s1 - s0)], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: `Turn: ${nm}` });
-  add({ t: 'platform', p: [r((BEND.x + 1.45 + TURN.x + 2.05) / 2), r(TURN.y - .4), TURN.z], s: [r(TURN.x + 2.05 - BEND.x - 1.45), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Turn: the boardwalk, round the corner' });
-  lane('turn', 'The turn', S - 1.8, PY, { lip: a.west, out: a.east, in: b.west, out2: b.east });
+  // where he comes down who jumps off the last lip away to one side of the rail, or is thrown off it by the steel)
+  const landing = b.east + 21, corner = BEND.z - TURN.z, foot = r(BEND.x + 12.2), top = r(TURN.x + 2.05);
+  for (const [s0, s1, wide, nm] of [[b.east, landing, LANE_PIPE, 'the landing under it'], [landing, corner + 1.5, 3, 'the boardwalk, to the corner']] as const)
+    add({ t: 'platform', p: on((s0 + s1) / 2, 0, deep - .4), s: [wide, .8, r(s1 - s0)], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: `Turn: ${nm}` });
+  add({ t: 'platform', p: [r((BEND.x + 1.45 + foot) / 2), r(deep - .4), TURN.z], s: [r(foot - BEND.x - 1.45), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Turn: the boardwalk, round the corner' });
+  add({ t: 'ramp', p: [r((foot + top) / 2), deep, TURN.z], len: r(top - foot), rise: r(TURN.y - deep), w: 3, yaw: -90, tex: 'pavement', color: CORAL, paint: 'chevrons|ply', grp: GR.deck, nm: 'Turn: up from the boardwalk' });
+  lane('turn', 'The turn', S - 1.8, PY, { lip: a.west, out: a.east, in: b.west, out2: b.east, steel, spin0: r(steel - 14.6 + 3 + TURN.run + hits[1]), spin1: r(steel - 14.6 + 3 + TURN.run + hits[3]) });
   S = b.east;
 }
 /** Where the rail lets go, and the line the climb is played on. */
