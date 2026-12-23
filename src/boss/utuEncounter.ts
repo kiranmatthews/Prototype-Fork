@@ -228,6 +228,8 @@ export class UtuEncounter implements BossEncounter {
   private riderDead = false;
   private readonly scene: Scene = { time: 0, speed: 22, rider: this.riderPos, chain: this.chain, rope: 0, first: 0 };
   private readonly lens = { x: 0, y: 5.5, tall: 22.4, wide: 40, tilt: .11, response: 2.6 };
+  /** How far the air between him and us has cleared, for his colours (0..1). */
+  private clear = 0;
 
   constructor(level: Level, root: THREE.Object3D) {
     this.world.name = 'Utu Boys';
@@ -694,11 +696,12 @@ export class UtuEncounter implements BossEncounter {
   }
 
   /** The country's air in front of the big one while he stands back from the slab, and the dust of the road round his wheels:
-   * they lift his blacks, so that the rider reads against him. */
+   * they lift his blacks, so that the rider reads against him. (While he shows his colours, he is what there is to read.) */
   private air(): void {
-    const { fog } = this.road.light.now, far = ease((-this.brute.hog.at.z - 5) / 8), off = this.brute.mode === 'ski' || this.brute.mode === 'air';
+    const { fog } = this.road.light.now, far = ease((-this.brute.hog.at.z - 5) / 8), off = this.brute.mode === 'ski' || this.brute.mode === 'air', him = this.skins[2].material;
+    this.clear += clamp((this.brute.act === 'show' ? 1 : 0) - this.clear, -this.dt * 1.5, this.dt * 4);
     // (off it, he is as near as the rider is, with a little of the road on him)
-    for (const paint of [...this.brute.hog.coats, this.skins[2].material]) { const k = off && paint === this.skins[2].material ? .16 : far; paint.haze.set(fog.r, fog.g, fog.b, .06 * k); paint.dust.x = .3 * k; }
+    for (const paint of [...this.brute.hog.coats, him]) { const k = paint !== him ? far : off ? .16 : far * (1 - .85 * this.clear); paint.haze.set(fog.r, fog.g, fog.b, .06 * k); paint.dust.x = .3 * k; }
     utuDust.value.copy(this.road.dust).lerp(fog, .45);
   }
 
@@ -836,7 +839,7 @@ export class UtuEncounter implements BossEncounter {
     this.fx.burst('steel', S.half + .4, -.7, .4, 26, 11, { up: 4 }); this.fx.puff('dust', 0, S.road + .5, S.deep, 14, { size: 1.3, speed: 5, spread: 22 }); this.fx.burst('dirt', 0, S.road + .4, S.deep, 26, 8, { up: 5, spread: 22 });
     this.arriving = false;
     // And who they are: he turns his back on all of us, so that it can be read; then his face.
-    b.play('show'); this.frame(4.6, 7.7, 17.6, 31, .08, 2.4); voice.grunt('brute');
+    b.play('show'); this.frame(3.9, 6.5, 13.6, 23.6, .05, 3); voice.grunt('brute');
     yield* this.wait(SHOW); voice.roar('brute'); this.shake = Math.max(this.shake, .3);
     yield* this.wait(1.2); this.frame();
     yield* this.wait(.4);
