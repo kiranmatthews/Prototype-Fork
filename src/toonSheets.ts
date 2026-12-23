@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// The sheets the toon parks' surface shader reads (shopifyParkShaders.ts: grain, broad noise, stains, plywood) and a
+// The sheets the toon parks' surface shader reads (shopifyParkShaders.ts: grain, broad noise, plywood) and a
 // sheet of clouds for their sky, all made here in code. A park of our own takes no picture from the archive's files.
 // Each sheet has the measure of the one it stands in for (mean, spread, size of its marks), because the shader's own
 // numbers were chosen for those. The bytes are kept, so a level opened again makes nothing twice.
@@ -77,22 +77,6 @@ function noise(size = 256): Bytes {
   for (let i = 0; i < size * size; i++) data.set([byte(r[i]), byte(g[i]), byte(b[i]), 255], i * 4);
   return data;
 }
-/** Spots on the ground (red and green; nothing almost everywhere): red small ones, 51 to a tile of 5.6 m and 2 to 12 cm
- * across; green large ones, 16 to a tile of 18.9 m and up to 46 cm. Each a lopsided soft ellipse of its own strength. */
-function stains(size = 1024): Bytes {
-  const rand = seeded(37), data = new Uint8Array(size * size * 2);
-  for (const [channel, count, metres, least, most] of [[0, 51, 5.6, .02, .125], [1, 16, 18.9, .04, .46]]) for (let k = 0; k < count; k++) {
-    const r = (least + (most - least) * rand() ** 1.6) / 2 / metres * size, squash = .55 + rand() * .45, turn = rand() * Math.PI, cx = rand() * size, cy = rand() * size, strength = .25 + rand() * .42;
-    const lobes = [rand() * 6.28, rand() * 6.28, rand() * 6.28], c = Math.cos(turn), s = Math.sin(turn), reach = Math.ceil(r * 1.6 + 2);
-    for (let y = -reach; y <= reach; y++) for (let x = -reach; x <= reach; x++) {
-      const u = (x * c + y * s) / r, v = (y * c - x * s) / (r * squash), a = Math.atan2(v, u);
-      const edge = 1 + .16 * Math.sin(a * 2 + lobes[0]) + .1 * Math.sin(a * 3 + lobes[1]) + .06 * Math.sin(a * 5 + lobes[2]);
-      const cover = Math.min(1, Math.max(0, (edge - Math.hypot(u, v)) * r / 1.6 + .5));
-      if (cover > 0) { const at = (((cy + y | 0) + size) % size * size + ((cx + x | 0) + size) % size) * 2 + channel; data[at] = Math.max(data[at], byte(cover * strength)); }
-    }
-  }
-  return data;
-}
 /** Plywood's grain (one channel, one sheet of 2.44 by 1.22 m): mean .5, spread .064: thin dark rings with a pale one beside
  * each, drawn out along the sheet. */
 function plywood(w = 1024, h = 512): Bytes {
@@ -112,13 +96,13 @@ function sheet(data: Bytes, w: number, h: number, format: THREE.PixelFormat): TH
   texture.anisotropy = 8; texture.generateMipmaps = true; texture.colorSpace = THREE.NoColorSpace; texture.unpackAlignment = 1; texture.needsUpdate = true;
   return texture;
 }
-let kept: { concrete: Bytes; noise: Bytes; stains: Bytes; plywood: Bytes } | null = null;
-export interface ToonSheets { concrete: THREE.DataTexture; noise: THREE.DataTexture; stains: THREE.DataTexture; plywood: THREE.DataTexture }
-/** The four sheets, as textures of the caller's own to dispose of. */
+let kept: { concrete: Bytes; noise: Bytes; plywood: Bytes } | null = null;
+export interface ToonSheets { concrete: THREE.DataTexture; noise: THREE.DataTexture; plywood: THREE.DataTexture }
+/** The three sheets, as textures of the caller's own to dispose of. */
 export function toonSheets(): ToonSheets {
-  kept ??= { concrete: concrete(), noise: noise(), stains: stains(), plywood: plywood() };
+  kept ??= { concrete: concrete(), noise: noise(), plywood: plywood() };
   return { concrete: sheet(kept.concrete, 1024, 1024, THREE.RedFormat), noise: sheet(kept.noise, 256, 256, THREE.RGBAFormat),
-    stains: sheet(kept.stains, 1024, 1024, THREE.RGFormat), plywood: sheet(kept.plywood, 1024, 512, THREE.RedFormat) };
+    plywood: sheet(kept.plywood, 1024, 512, THREE.RedFormat) };
 }
 
 /** Six toon clouds, three across and two down, straight alpha, for the parks' sky (shopifyParkSky.ts): each a heap of lobes

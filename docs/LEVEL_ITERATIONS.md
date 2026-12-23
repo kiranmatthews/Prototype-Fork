@@ -19660,3 +19660,20 @@ The park's checker now knows these faults: grind lines that run into a body, gap
 - **Browser:** in headless Chromium at MAX/native on the production build: the start, the way down to the lagoon, the level editor (paint a part, reload the page, restore the original), over to the published park and back, with no console errors.
 - **Next:** eight builders are giving each part one more great rail and a last polish. That follows as an entry of its own.
 - **Not judged:** no person has skated it yet, so how it feels in the hands is open. Frame rates come from counting work, not from a real graphics card.
+
+## 2026-12-23 — Motu Beach Invitational (Grey Box): from painted volcano to a town's waterfront
+
+The brief, after seeing the first version: no custom patterns, stickers or murals, no turtle logo ("turtle shaped bowl is sick though"), and not a painted volcano: "this is meant to plausibly be a skate competition in a medium sized wealthy but cool island town not a theme park". Keep the geometry, make it look civic.
+
+**Prompt to playable took about 1 hour 45 minutes** (12:06 to 13:50 UTC). This is the first of two steps; the town around the park, planting and street furniture follow.
+
+- **Kept:** every bowl, wall, stair and road, and the turtle-shaped bowl. The eight builders' last round is in it as well: the Handle over the Round Pool (41 m), the Overpass (49 m), the Lei round the great tree, the Crossing, the Loose End (52 m), the Fishing Line over the surf (74 m), the Rip in the sea, a high road parapet in one piece (82 m).
+- **Gone:** all twelve patterns, every painted sign, mural and mark on the ground, the logo, the lava, smoke and fire, the masks and carvings, bamboo and thatch. The code that drew them is deleted, not switched off.
+- **Now:** each material has one use, which is how the ground is read at speed: warm limestone slabs where people stand, smooth white concrete where it curves up and is ridden, sea-glass green where the baths' water lay, granite for the Parade, timber for decks, white pavilions with thin roofs. A paint is one colour; only paving joints, stone courses and boards are drawn on it. The brown specks in the concrete are gone, and the turtle's shell is one plain dome instead of drawn plates.
+- **New names** in the source and the guide, because the old ones told the volcano's story: Spillway, Storm Channel, Flume, Reservoir, Lookout, Baths, Forum, Parade, Viaduct, Band Shell. They are ours to change; nobody sees them in play.
+- **New for the kit:** letters as solid bodies (`src/parkKit/letters.ts`), so that a sign needs no painted picture, and a `water` paint for ponds.
+- **The level** is 3.2 million characters instead of 4.34, with 1,054 parts.
+- **Checks:** the ten lines through the park and the 98 of its districts are ridden without a bail; `check:levels`, type check, `npm run build` and `check:release` pass.
+- **Failing on `main` before this work, untouched here:** `node tools/test-motu-beach.mjs`, `node tools/test-motu-festival.mjs` and `node tools/test-motu-crowd.mjs` (the published park's), and `node tools/test-course-edge-policy.mjs jungle`.
+- **The painted volcano** stays in the history as commit `f00fee0c`, for the theme park that is to come.
+- **Not judged:** no person has skated it yet.
