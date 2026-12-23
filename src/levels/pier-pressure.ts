@@ -210,8 +210,8 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands.
   for (const post of [back - 18.4, back - 6.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
   banner('scurve', back - 17.9, 7.1, -2.5, 11.2, 2.6);
-  prop('umbrella', back - 20, 0, -1.7); prop('beach_chair', back - 20.8, 0, -1.2, 200); prop('bench', back - 12.4, 0, -2.3, 0); prop('A_sign', back - 2.6, 0, -2.2, 20);
-  potted(back + 1.6, -.1, -4.7, 1); potted(back - 23.6, -.2, -2.4, 1.15);
+  prop('umbrella', back - 20, 0, -1.7); prop('beach_chair', back - 20.8, 0, -1.2, 200); prop('bench', back - 12.4, 0, -2.3, 0); prop('A_sign', back - .5, 0, -2.2, 20); // (what stands behind the line stands between the stacks)
+  potted(back + 4.7, -.1, -4.7, 1); potted(back - 23.6, -.2, -2.4, 1.15);
 }
 // 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
 const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
@@ -287,8 +287,9 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   const b = pipe('Ladder: the pipe after', a.east + 7.6, top, 2, [4.5, 5], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Ladder: open water');
   phrase('ladder', 'Pipe, ladder, pipe', x + 3.2, top, { lip: a.west, out: a.east, ladder: r(a.east + 2.9), in: b.west, out2: b.east });
-  // A marlin leaps as high over the decks here as anywhere: where he is caught it snaps at his heels and cannot reach him. The boxes in
-  // the gap are lower than his leap from there. Whoever wants them climbs down, into its reach, and leaves through them: the lower, the more.
+  // A marlin leaps as high over the decks here as anywhere: where he is caught it snaps at his heels and cannot reach him. The two boxes
+  // in the gap are a stair, up and out along the leap from the last rungs, and his leap from where he was caught passes over them. Whoever
+  // wants them lets it snap, climbs down into its reach and is off through them before it is back.
   marlin(a.east + 2.8, top, 1.2, .4, 'Ladder: the marlin at his heels', { wake: 10 });
   for (const i of [0, 1]) crate(a.east + 5.05 + i * G, top + 1 + i * BOX, 'wood', 'Ladder: the low way off');
   A2.x = b.end; A2.top = b.eastY;
