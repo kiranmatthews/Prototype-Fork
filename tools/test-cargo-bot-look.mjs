@@ -145,6 +145,21 @@ await withSkateRuntime(async ({ THREE, server, Level, level: stock, player: p })
     assert.equal(of('reel'), 'shock,dizzy', 'shocked, then dizzy'); assert.equal(of('patrol'), 'sad,angry', 'sad over its empty hands, then angry'); assert.ok(Math.max(...key) > 1.6, 'it throws up its arms');
     assert.ok(stars.some(Boolean) && stars.every((s, n) => !s || faces[n][0] === 'reel'), 'it sees stars, as long as it is dizzy'); assert.deepEqual([heard.includes('enemyFrogHop'), heard.filter(s => s === 'enemyDroneHover').length], [true, 1], 'a cry, and one round of dizziness');
   }
+  {
+    // SURPRISED IN THE MIDDLE OF A TURN. One whose box is smashed is put straight by its rules at once: what is seen of it whirls
+    // round to there. One whose box is lit turns on as slowly as it began, and takes hold of it anew.
+    const ahead = new THREE.Vector3(), facing = v => { v.group.updateMatrixWorld(true); ahead.set(0, 0, 1).transformDirection(bone(v, 'chest').matrixWorld).transformDirection(visualOf(v).matrixWorld); return Math.atan2(ahead.x, ahead.z); };
+    for (const it of [lab, lit]) {
+      it.level.reset(true); it.level.playerPos.set(-20, 0, 0); for (let n = 0; n < 900 && !(it.e.state === 'turn' && it.e.stateT > .3); n++) step(it); assert.equal(it.e.state, 'turn');
+      let way = facing(it.v), up = bone(it.v, 'handL').matrixWorld.elements[13], most = 0, lift = 0; if (it === lab) it.level.breakCrate(it.e.cargo); else it.level.lightFuse(it.e.cargo);
+      for (let n = 0; n < 40; n++) {
+        step(it); finite(it.v, 'surprised'); const now = facing(it.v), y = bone(it.v, 'handL').matrixWorld.elements[13];
+        most = Math.max(most, Math.abs(Math.atan2(Math.sin(now - way), Math.cos(now - way)))); lift = Math.max(lift, Math.abs(y - up)); way = now; up = y;
+      }
+      assert.ok(most < .8, `it does not jump round (${(most * 57.3).toFixed(0)} degrees in one step)`); if (it === lit) assert.ok(lift < .06, `its hands do not jump (${(lift * 100).toFixed(1)} cm in one step)`);
+      numbers[it === lab ? 'whirls round, degrees a step' : 'takes hold anew, cm a step'] = +(it === lab ? most * 57.3 : lift * 100).toFixed(1);
+    }
+  }
   for (const flung of [false, true]) {
     lab.level.reset(true); for (let n = 0; n < 40; n++) step(lab);
     lab.level.killEnemy(lab.e, flung ? new THREE.Vector3(6, 9, 0) : undefined, undefined, undefined, flung ? undefined : 'stomp'); heard.length = 0; let low = Infinity, high = 0;
