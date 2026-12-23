@@ -201,30 +201,32 @@ function lamps(z: Zone): void {
 }
 /** Three arches beside the cove, which nobody rides through: a front of glass and timber two metres back in each, one stone floor before it, lights on inside. A cafe, boats for hire, a workshop for surfboards. */
 function fronts(z: Zone): void {
-  const X = 99.5, F = -.04, front = (q: Zone, place: Place, half: number, spring: number, crown: number): void => {
-    const at = framed(place), glass = surface(), wood = surface(), dark = surface(), stone = surface(), W = 1.75, H = 3.5, h = half + .12, rise = (r: number): number => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (r / half) ** 2)) + .12;
+  const X = 99.5, F = .1, HIGH = .6, front = (q: Zone, place: Place, half: number, spring: number, crown: number): void => {
+    const at = framed(place), glass = surface(), wood = surface(), dark = surface(), stone = surface(), W = 1.75, H = Math.min(3.5, spring - .75), h = half + .12, rise = (r: number): number => spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - (r / half) ** 2)) + .12;
     // (its glass runs on into the masonry on every side)
     box(glass, at, [-h, -W], [.6, spring], [-.1, 0], [2]); box(glass, at, [W, h], [.6, spring], [-.1, 0], [2]); box(glass, at, [-W, W], [H, spring], [-.1, 0], [2]); box(glass, at, [-h, h], [spring, crown + .3], [-.1, 0], [2]);
     for (const [a, b] of [[-h, -W], [W, h]] as const) box(wood, at, [a, b], [0, .6], [-.1, .1], [2, 4]);
     box(wood, at, [-h, h], [spring - .16, spring + .16], [-.1, .2], [2, 4, 5]); box(wood, at, [-W, W], [H, H + .2], [-.1, .12], [2, 5]);
     for (const r of [-half * .68, -W, W, half * .68]) box(wood, at, [r - .09, r + .09], [0, rise(Math.abs(r) + .09)], [-.1, .12], [1, 2, 3]); box(wood, at, [-.09, .09], [spring, crown + .1], [-.1, .12], [1, 2, 3]);
-    // its open door: a room of pale timber, a counter, a line of light on the ceiling over it
-    box(wood, at, [-W, W], [0, H], [-2.7, -2.6], [2]); for (const k of [-1, 1]) box(dark, at, k < 0 ? [-W - .1, -W] : [W, W + .1], [0, H], [-2.6, 0], [k < 0 ? 1 : 3]); box(dark, at, [-W, W], [H, H + .1], [-2.6, 0], [5]);
-    box(wood, at, [-W, W], [0, 1.7], [-1.7, -1], [2, 4]); q.put('Arch lights', 'lamp', box(surface(), at, [-W + .2, W - .2], [H - .1, H + .02], [-1.5, -1.38], [1, 2, 3, 4, 5]), { solid: false, shadow: false });
-    // the floor, and one step down to the sand: each a hand over a rider's knee, or it would catch his wheels
-    box(stone, at, [-h, h], [-1.8, 0], [-3, 2.5], [2, 4]); box(stone, at, [-h - .6, h + .6], [-1.8, -.46], [2.5, 3.2], [1, 2, 3, 4]);
+    // its open door: a counter of timber, shelves on a lit wall behind it
+    const lit = surface(); box(lit, at, [-W, W], [1.6, H], [-2.7, -2.6], [2]); for (const k of [-1, 1]) box(dark, at, k < 0 ? [-W - .1, -W] : [W, W + .1], [0, H], [-2.6, 0], [k < 0 ? 1 : 3]); box(dark, at, [-W, W], [H, H + .1], [-2.6, 0], [5]);
+    box(wood, at, [-W, W], [0, 1.6], [-1.7, -1], [2, 4]); for (const u of [2.15, 2.75]) box(wood, at, [-W, W], [u, u + .08], [-2.6, -2.25], [2, 4, 5]); q.put('Arch lights', 'lamp', lit, { solid: false, shadow: false });
+    box(stone, at, [-h, h], [-1.9, 0], [-3, 2], [2, 4]);
     q.put('Arch glass', 'glass-dark', glass, { solid: false }); q.put('Arch front', 'timber-pale', wood, { solid: false }); q.put('Arch room', 'white', dark, { solid: false }); q.put('Arch floor', 'terrace', stone);
     q.put('Arch front body', 'white', box(surface(), at, [-h, h], [0, spring + 1], [-.1, .13], [2]), { visible: false, shadow: false });
   };
-  z.repeat([[X, F, -.4, 90], [X, F, -12, 90]], (q, p) => front(q, p as Place, 4.8, 4.24, 9));
-  front(z, [X, F, 10.13, 90], 3.75, 4.79, 8.5);
-  // before the first two tables, by the other doors boards that lean on the glass; boats to hire lie under the fourth arch
-  z.repeat([-3.6, 2.8].map((q): Place => [X + 1.2, F, q, 90]), (q, p) => cafeTable(q, 'Arch cafe', p as Place, { chairs: 2, parasol: false }));
-  for (const [paint, places] of [['hull', [-14.3, -16.1, 7.9]], ['hull-sea', [-15.2, 7]]] as const) z.repeat(places.map((q): Place => [X + .75, F, q, 90]), (q, p) => {
+  // one floor before them all, a step down to the sand, and one up to the first, where the sand lies higher: each a hand over a rider's knee, or it would catch his wheels
+  const row = framed([X, F, -1.7, 90]), floor = surface(); box(floor, row, [-15.9, 15.9], [-1.9, 0], [2, 2.6], [1, 2, 3, 4]); box(floor, row, [-15.9, 15.9], [-1.9, -.5], [2.6, 3.4], [1, 2, 3, 4]); z.put('Arch floor', 'terrace', floor);
+  z.repeat([[X, F, -.4, 90], [X, F, -12, 90]], (q, p) => front(q, p as Place, 4.8, 4.1, 8.86));
+  front(z, [X, HIGH, 10.13, 90], 3.75, 4.15, 7.86);
+  // before the first two tables, by the other doors boards that lean on the glass, and a shower at the floor's end; boats to hire lie under the fourth arch
+  z.repeat([-3.6, 2.8].map((q): Place => [X + .8, F, q, 0]), (q, p) => cafeTable(q, 'Arch cafe', p as Place, { chairs: 2, parasol: false }));
+  for (const [paint, places] of [['hull', [-14.25, -15.95, 7.9]], ['hull-sea', [-15.1, 7]]] as const) z.repeat(places.map((q): Place => [X + .75, q > 0 ? HIGH : F, q, 90]), (q, p) => {
     const at = framed(p as Place), s = surface(), half = [[0, .15], [.1, .3], [.32, .41], [.6, .42], [.84, .32], [.96, .16], [1, .04]] as const, rim = [...half, ...half.map(([t, w]) => [t, -w] as const).reverse()].map(([t, w]) => [0, .1].map(o => at([w, t * 3.85, o - t * .62]))), out = minus(at([0, .16, 1]), at([0, 0, 0]));
     for (let i = 0; i < 6; i++) plate(s, [rim[i][1], rim[i + 1][1], rim[12 - i][1], rim[13 - i][1]], out); rim.forEach((a, i) => { const b = rim[(i + 1) % 14]; plate(s, [a[0], b[0], b[1], a[1]], minus(a[0], at([0, 1.9, -.3]))); }); q.put('Arch boards', paint, s, { solid: false });
   });
-  z.repeat([[97.7, sandAt(97.7, -24.3) - .12, -24.3, 0], [100.6, sandAt(100.6, -24.3) - .12, -24.3, 0], [98.6, sandAt(98.6, 54) - .12, 54, 34]], (q, p) => skiff(laid(q, p as Place, .24, 90, /engine/), 'Beach boat', p as Place));
+  const wet = framed([X + 1.7, HIGH, 13.45, 0]), pole = surface(); box(pole, wet, [-.07, .07], [0, 3.6], [-.07, .07], [0, 1, 2, 3, 4]); box(pole, wet, [-.05, .05], [3.42, 3.52], [.07, .7], [1, 2, 3, 4, 5]); box(pole, wet, [-.2, .2], [3.34, 3.42], [.45, .85]); z.put('Arch shower', 'white', pole, { solid: false });
+  z.repeat([[97.7, sandAt(97.7, -25) - .12, -25, 0], [100.6, sandAt(100.6, -25) - .12, -25, 0], [98.6, sandAt(98.6, 54) - .12, 54, 34]], (q, p) => skiff(laid(q, p as Place, .24, 90, /engine/), 'Beach boat', p as Place));
 }
 
 /** A thing that lies on a slope: everything of it but its parasol goes down with the sand, so many metres a metre, to where it faces (or so many degrees to the right of that). */
@@ -261,8 +263,8 @@ function platform(z: Zone): void {
   const face = (k: number): Rib[] => { const over = C.ramp(k, .62, 1); return ([[.42, 0], [1.15, .32], [1.85, 1.1], [2.2, 2.15], [2.1, 3.2], [1.6, 4], [.75, 4.5], [-.35, 4.55]] as const).map(([r, u], i): Rib => [.42 + (r - .42) * (i < 5 ? k : k * over), .02 + u * k]); };
   const behind = (line: readonly Rib[], by: (i: number) => number): Rib[] => line.map(([r, u], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [r + (b[1] - a[1]) / l * by(i), u - (b[0] - a[0]) / l * by(i)]; });
   z.loft('Finals curl', [...Array.from({ length: 7 }, () => 'ply'), 'timber-pale'], CREST, q => { const f = face(curled(q * long)); return [...f, ...behind(f, () => .14).reverse()]; }, { crease: 34, solid: false });
-  // (under its lip: white cloth down to the floor's own edge)
-  z.loft('Finals edge', ['timber', 'timber', 'hull'], CREST, (_, p) => [[.2, y - .75 - p[1]], [.5, y - .75 - p[1]], [.5, y - p[1]], [.5, -.28]], { closed: false, solid: false, faces: 'right' });
+  // (under its lip, whose underside is boards: white cloth down to the floor's own edge)
+  z.loft('Finals edge', ['timber', 'timber', 'hull', 'timber'], CREST, (_, p) => [[-.1, y - .75 - p[1]], [.5, y - .75 - p[1]], [.5, y - p[1]], [.5, -.3], [1.15, -.3]], { closed: false, solid: false, faces: 'right' });
   // THE FRAME that holds it: a rib of white steel behind the sheets, deep at its foot and thin at its head, each with a strut down to the scaffold
   const BAY = 2.12, ribs = Array.from({ length: 11 }, (_, i) => 1.28 + BAY * i), low = y - .78, stand = (d: number): ((r: number, h: number, w?: number) => Point) => { const p = C.pointAt(CREST, d), a = C.pointAt(CREST, d - .3), b = C.pointAt(CREST, d + .3), l = Math.hypot(b[0] - a[0], b[2] - a[2]), [x, q] = [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; return (r, h, w = 0) => [p[0] - q * r + x * w, h, p[2] + x * r + q * w]; };
   const rib = (z: Zone, d: number): void => {
@@ -273,7 +275,7 @@ function platform(z: Zone): void {
     if (curled(d) > .5) z.tube('Finals struts', 'rail-white', C.curve([on(far[2], 0), at(-.55, low - 3)]), .07, { sides: 4, solid: false });
   };
   for (const i of [2, 3, 7, 8]) rib(z, ribs[i]); z.repeat([5, 4, 6].map((i): Stand => { const at = stand(ribs[i]), a = at(0, 0), b = at(0, 0, 1); return [a[0], C.pointAt(CREST, ribs[i])[1], a[2], Math.atan2(b[0] - a[0], a[2] - b[2]) * 180 / Math.PI]; }), q => rib(q, ribs[5]));
-  // THE SCAFFOLD: white posts on pads in the sand, one under each rib, a rail from post to post, white cloth behind them
+  // THE SCAFFOLD: white posts on pads in the sand every two metres, a rail from post to post, white cloth behind them
   const posts = ribs.map(d => stand(d)(-.55, low)), turn = (a: Point, b: Point): number => Math.atan2(b[0] - a[0], a[2] - b[2]) * 180 / Math.PI + 90, stands: Point[] = [...posts, [89.1, low, -61.75], [91, low, -61.75], [89.1, low, -62.6], [91, low, -62.6]];
   z.repeat(stands, (q, [px, py, pz]) => q.tube('Finals posts', 'rail-white', C.curve([[px, py, pz], [px, -2.6, pz]]), .075, { sides: 6, solid: false }));
   z.repeat(stands.map(([px, , pz]): Point => [px, sandAt(px, pz) + .06, pz]), (q, [px, py, pz]) => { q.box('Finals pads', { top: 'concrete', side: 'concrete' }, [px, pz], [.8, .8], py, py - .5, { solid: false }); });
@@ -282,10 +284,11 @@ function platform(z: Zone): void {
   z.face('Finals cloth', 'hull', ring, .8, 'right', { solid: false }); z.face('Finals cloth', 'hull', ring, -2.4, 'right', { visible: false, shadow: false });
   z.face('Finals net', 'white', C.raise(C.offset(C.join(C.part(CREST, 1.5, 1e3), C.part(HUBBA, 0, 9)), 1.05, 'right'), 3.4), (_, p) => p[1] - 4.2, 'left', { visible: false, shadow: false });
   // (where the screen is low one sees what holds him: ropes between posts that stand on its outer edge)
-  const edge = C.offset(C.join(C.part(CREST, 1.5, 1e3), C.part(HUBBA, 0, 9)), 1.26, 'right'), all = C.lengthOf(edge);
-  const roped = ([[0, 5.6], [all - 12.6, all]] as const).map(([a, b]) => { const line = C.part(edge, a, b), long = C.lengthOf(line), n = Math.round(long / 2.8); return Array.from({ length: n + 1 }, (_, i) => C.pointAt(line, long * i / n)); });
-  for (const posts of roped) z.repeat([.8, 1.75, 2.7].map((up): Point => [posts[0][0], up, posts[0][2]]), (q, [, up]) => q.loft('Finals ropes', 'white', C.raise(C.curve(posts), up), [[.045, -.03], [0, .05], [-.045, -.03]], { solid: false, shadow: false }));
-  z.repeat(roped.flat(), (q, [px, py, pz]) => { q.box('Finals rope posts', { top: 'white', side: 'white' }, [px, pz], [.2, .2], py + 3, py - .5, { solid: false }); });
+  const edge = C.offset(C.join(C.part(CREST, 1.5, 1e3), C.part(HUBBA, 0, 9)), 1.26, 'right'), all = C.lengthOf(edge), side = (d: number, r: number, up: number): Point => stand(d)(r, C.pointAt(CREST, d)[1] + up);
+  const last = Array.from({ length: 5 }, (_, i) => C.pointAt(edge, all - 12.6 + 3.15 * i)), first = [side(1.5, 1.26, 0), side(4.2, 1.26, 0)], rope = (q: Zone, line: Curve): void => q.loft('Finals ropes', 'white', line, [[.045, -.03], [0, .05], [-.045, -.03]], { solid: false, shadow: false });
+  z.repeat([.8, 1.75, 2.7].map((up): Point => [last[0][0], up, last[0][2]]), (q, [, up]) => rope(q, C.raise(C.curve(last), up)));
+  for (const [up, end] of [[.8, side(ribs[2], 1.3, .8)], [1.75, side(ribs[2], .95, 1.7)], [2.7, side(ribs[3], 1.25, 2.7)]] as const) rope(z, C.curve([...first.map(([px, py, pz]): Point => [px, py + up, pz]), end])); // (each to the first rib it reaches)
+  z.repeat([...first, ...last], (q, [px, py, pz]) => { q.box('Finals rope posts', { top: 'white', side: 'white' }, [px, pz], [.2, .2], py + 3, py - .5, { solid: false }); });
 
   // THE GATE of the finals: the contest's gantry, one leg between the drop and the steps, the other behind the hubba on a footing of its own
   const x = west + 1.5, [s, n] = [-48.7, -62], mid = (s + n) / 2;
@@ -342,10 +345,9 @@ function beach(z: Zone): void {
   // the arch in the sea: a plain rock with a hole in it, no turf on it and no tree, and lower rocks at its feet
   const bare = Object.assign(Object.create(z) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('turf')) z.put(name, paint, s, o); }, plant: () => undefined }); seaArch(bare, 'Sea arch', [133, SEA, 35, 262], { height: 15, span: 11, seed: 4, palms: 0 });
   for (const [x, q, size, seed] of [[134.5, 19.5, 14, 6], [131.6, 48.5, 9, 9]] as const) rock(z, 'Sea arch foot', [x, SEA - size * .16, q, seed * 40], { size, seed });
-  // THE COVE: loungers to hire in one row above the water, palms between them, a shower by the arches (and a boat drawn up: see `fronts`)
+  // THE COVE: loungers to hire in one row above the water, palms between them (the boat beside them and the shower: see `fronts`)
   z.repeat([[104.9, 40, 124], [107.5, 35.8, 112], [109.7, 31.3, 100]].map(([x, q, faces]): Place => [x, sandAt(x, q) + .02, q, faces]), (q, p) => lounger(laid(q, p as Place, .28), 'Cove lounger', p as Place));
-  const [wx, wy, wz] = on(101.4, 33.8), wet = framed([wx, wy, wz, 90]), pole = surface(); box(pole, wet, [-.08, .08], [0, 3.6], [-.08, .08], [0, 1, 2, 3, 4]); box(pole, wet, [-.06, .06], [3.4, 3.52], [.08, .7], [1, 2, 3, 4, 5]); box(pole, wet, [-.22, .22], [3.3, 3.4], [.44, .88]); z.put('Cove shower', 'white', pole, { solid: false }); z.box('Cove shower pad', { top: 'stone-pale', side: 'stone-pale' }, [wx + .3, wz], [2, 2], wy + .1, wy - .7, { solid: false });
   // (the terraces' Sea loop goes round two of them: their crowns stay under its road)
-  for (const [x, q, rise] of [[81.2, 77.9, 7], [79.6, 76.2, 5.2], [90.6, 66.2, 10.8], [92.2, 68.2, 7.6], [103.4, 42.2, 9.6], [106.4, 38, 10.4], [108.9, 33.6, 9.8], [103.4, 5.4, 21.6], [103.4, -6.2, 21], [103.4, -17.8, 21.8], [103.4, -30.8, 21.2]] as const) z.palm(on(x, q).slice(0, 3) as unknown as Point, rise, 90);
+  for (const [x, q, rise] of [[81.2, 77.9, 7], [79.6, 76.2, 5.2], [90.6, 66.2, 10.8], [92.2, 68.2, 7.6], [103.4, 42.2, 9.6], [106.4, 38, 10.4], [108.9, 33.6, 9.8], [107.9, 5.4, 21.6], [107.4, -6.2, 21], [106.9, -17.8, 21.8], [106.4, -30.8, 21.2]] as const) z.palm(on(x, q).slice(0, 3) as unknown as Point, rise, x > 100 ? 90 : undefined);
   for (const [kind, x, q, size] of [['broadleaf', 82, 65.6, 2.4], ['fern', 84.6, 64.6, 2], ['flowers', 80, 64.8, 1.6], ['broadleaf', 82.4, 76.4, 2.6], ['fern', 79.4, 78.6, 1.9], ['fern', 88.8, 67.8, 1.7], ['fern', 87.4, 58.4, 1.6]] as const) z.plant(kind, on(x, q).slice(0, 3) as unknown as Point, size);
 }

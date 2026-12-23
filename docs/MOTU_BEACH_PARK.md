@@ -72,8 +72,8 @@ X is east and north is −Z. The origin lies between the turtle and the arena.
 | **The forum** | `forum.ts` | The civic steps, two tiers of cut stone on two axes, seats, banks and quarters all round. The judges' pavilion over the arena, its seats empty. For the week: a stage of plywood, a screen, white flags |
 | **The arena** | `arena.ts` | The finals. In the middle of its long wall the Crown, nine metres over the bed. A road goes on over it, through the grandstand and up to the viaduct. Stands with a hedge along their backs, the score tower with the town's clock, the podium, the riders' tent, the Overpass (49 m of rail) |
 | **The viaduct** | `viaduct.ts` | A road on arches behind the stands, whose parapet is one grind of 155 m, to the finals platform, plywood on scaffolding. Under it the beach and the shore break, and in three of its arches a café, boats for hire and a workshop for surfboards. Out in the sea the Rip, a ring of rail through the sea arch |
-| **The west** | `west.ts` | The surf club on its porch, which ends in the Noserider, a springing deck fifteen metres long, with a dune to land on. The slip, the lifeguard's tower, the great tree with the Lei round it, a long seat |
-| **The pier** | `pier.ts` | A stem, a quay and a wooden ship on the slip, ridden inside. One line, the String, runs 143 m from the beach steps round the ship's rail |
+| **The west** | `west.ts` | A boardwalk from the high road to the pier, past the lifeguards' club, which stands on a timber porch over the beach with a terrace behind it. One rides through between the posts below, down the Slip to the sand, or off the Noserider, a springing deck fifteen metres long. A shade tree in a stone ring with the Lei (one coral rail) round it, a long seat, the west beach with its loungers and the lifeguards' tower |
+| **The pier** | `pier.ts` | A timber pier on piles with a swell along its sea side. At its head lies the Floating Bowl, a white hull moored between four piles and ridden inside. One line, the String, runs 143 m from the beach steps over the swell's lip and a mooring rope to the hull's rail. An upturned boat to bank and grind on, a plank out over the water, the town's lamps along the side to the baths |
 
 There is nobody in the park yet: the stands, the judges' seats and the podium are empty on purpose.
 
@@ -86,7 +86,7 @@ drawn to be looked at from the park. Only the ends of its promenades, the beach 
 |---|---|---|
 | **The ground** | `coast.ts` | The bay with its long beach and sea wall in the west, the quay and the mole in the east, 0.9 km of street round it, promenades, the ridge with its woods, the two capes. Everything else stands along its lines (`BEACH_WALL`, `QUAY`, `STREET`); `beside(...)` gives a place so many metres along one and so many off it |
 | **The west town** | `westside.ts` | The promenade under Norfolk pines and palms, the hotel in the middle of a front of flats, loungers in rows, bathing cabins, the lighthouse on the cape. At its near end the visitors' entrance, and on a groyne in the bay the town's name |
-| **The harbour** | `harbour.ts` | The marina behind its mole, a restaurant on piles, the harbour office, the ferry. Over the quay the old houses, the market hall, flats round the bend. On the quay square the contest's yard with the television vans |
+| **The harbour** | `harbour.ts` | The marina behind its mole, a restaurant on piles, the harbour office, the ferry outside. Over the quay a row of old houses with one lane between them, two more streets of them above, the market hall, flats round the bend. At the quay's near end the contest's yard: white vans with tall aerials behind a fence |
 | **The middle** | `centre.ts` | The town hall and its clock tower, a library, the street round the hill, houses up the valley |
 | **The horizon** | `horizon.ts` | Other islands, yachts |
 

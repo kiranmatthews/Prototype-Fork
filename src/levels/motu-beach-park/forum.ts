@@ -173,8 +173,9 @@ export function forum({ plan, town }: Site): void {
 /** A low stage of plywood on white cloth under a slim white frame with its lamps: one looks through it at the baths. */
 function stage(z: Zone, place: Place): void {
   const at = framed(place), floor = surface(), skirt = surface(), frame = surface(), W = 3.1, H = .5, T = 5.4;
-  box(floor, at, [-W, W], [H - .08, H], [-1.5, 1.5]); box(skirt, at, [-W + .05, W - .05], [0, H - .08], [-1.45, 1.45], [0, 1, 2, 3]);
+  box(floor, at, [-W, W], [0, H], [-1.5, 1.5], [4]); box(skirt, at, [-W, W], [0, H], [-1.5, 1.5], [0, 1, 2, 3]);
   for (const k of [-1, 1]) box(frame, at, [k * W - .11, k * W + .11], [H, T], [-1.3, -1.08], [0, 1, 2, 3]); box(frame, at, [-W - .11, W + .11], [T, T + .3], [-1.34, -1.04]);
   z.repeat([-2, -.7, .7, 2].map(r => [...at([r, T, -1.15]), place[3]]), (q, p) => q.put('Stage lamps', 'dark', box(surface(), framed(p as Place), [-.2, .2], [-.5, -.05], [-.25, .25]), { solid: false }));
+  floor.uvs = [-W, -1.5, W, -1.5, W, 1.5, -W, 1.5]; // (its sheets lie along its front)
   z.put('Stage floor', 'ply', floor); z.put('Stage skirt', 'white', skirt); z.put('Stage frame', 'white', frame);
 }

@@ -109,7 +109,7 @@ function pile(z: Zone, site: Site): Rock {
     if (many.get(top(f[0]))! < 8) continue;
     const [a, b, c] = f.map(i => points[i]), m = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3), r = Math.hypot(m[0] - MIDDLE[0], m[2] - MIDDLE[1]);
     const u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], level = Math.abs(n[1]) / (Math.hypot(...n) || 1);
-    const paint = r > 60 && m[1] < -1.9 ? 'sand' : level < .52 ? 'cliff' : 'hill';
+    const paint = r > 60 && m[1] < -1.9 && m[2] < 88 ? 'sand' : level < .52 ? 'cliff' : 'hill';
     const key = `${paint}${f.every(i => away[i]) ? ' ward' : ''}`; let coat = coats.get(key); if (!coat) coats.set(key, coat = { s: surface(), ids: new Map() });
     for (const i of f) { let k = coat.ids.get(i); if (k === undefined) { coat.ids.set(i, k = coat.ids.size); coat.s.positions.push(...points[i]); coat.s.normals.push(0, 1, 0); coat.s.uvs.push(points[i][0], points[i][2]); } coat.s.indices.push(k); }
     for (let gx = Math.floor(Math.min(a[0], b[0], c[0]) / 6); gx <= Math.floor(Math.max(a[0], b[0], c[0]) / 6); gx++) for (let gz = Math.floor(Math.min(a[2], b[2], c[2]) / 6); gz <= Math.floor(Math.max(a[2], b[2], c[2]) / 6); gz++) { const key = `${gx},${gz}`, list = grid.get(key); if (list) list.push(f); else grid.set(key, [f]); }

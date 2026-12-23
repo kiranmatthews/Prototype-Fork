@@ -191,6 +191,8 @@ if (want('cracks')) {
 // ---- backs and coplanar pairs, from points strewn over every surface
 const SKY = [.2, .6, 1.1].flatMap(up => Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * Math.cos(up), Math.sin(up), Math.sin(i * Math.PI / 6) * Math.cos(up)]));
 const EYES = (() => { const cells = new Map(); for (const [x, y, z] of lines.flatMap(nodesOf)) { const at = [x, y + 3, z], key = `${Math.floor(at[0] / 40)},${Math.floor(at[2] / 40)}`; if (!(cells.get(key)?.[1] >= at[1])) cells.set(key, at); } return [...cells.values()]; })();
+/** The side of a face from which its back is seen (`n`: where the face itself looks). */
+const sideOf = ([x, y, z]) => y > .75 ? 'underside' : y < -.75 ? 'top' : ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(Math.atan2(-x, z) / (Math.PI / 4) + 8) % 8];
 if (want('backs') || want('coplanar')) {
   let s = 7; const rand = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }, backs = [], flat = [];
   tris.forEach((t, i) => {
@@ -205,15 +207,15 @@ if (want('backs') || want('coplanar')) {
         // what lies behind it is a place to look from if it sees the sky: a hollow under a deck or inside a roof does not
         // (what stands far outside is seen from the park alone: from over its rails and copings)
         const o = q.map((w, j) => w - n[j] * .3), out = EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
-        const watched = out && EYES.some(e => { const way = e.map((v, j) => v - q[j]), l = Math.hypot(...way); return way.reduce((sum, v, j) => sum + v * n[j], 0) < -.03 * l && !first(seen, o, way.map(v => v / l), l); }); if (o[1] > sea && (sky > 2 || watched)) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q }); }
+        const watched = out && EYES.some(e => { const way = e.map((v, j) => v - q[j]), l = Math.hypot(...way); return way.reduce((sum, v, j) => sum + v * n[j], 0) < -.03 * l && !first(seen, o, way.map(v => v / l), l); }); if (o[1] > sea && (sky > 2 || watched)) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q, open: sideOf(n) }); }
       if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .9995 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker, for no back is drawn; and two that cross, be it by two degrees, share a line and no more)
         // (inside the other one, not on its border)
         const A = p(o.a), B = p(o.b), C = p(o.c), tri = new THREE.Triangle(new THREE.Vector3(...A), new THREE.Vector3(...B), new THREE.Vector3(...C)), bary = tri.getBarycoord(new THREE.Vector3(...q), new THREE.Vector3()); const e = .02; if (!bary || bary.x < e || bary.y < e || bary.z < e) continue;
         const [x, y] = [`${t.body} [${t.part.paint}]`, `${o.body} [${o.part.paint}]`].sort(); flat.push({ key: `${x}  with  ${y}`, size: size / 2, at: q }); }
     }
   });
-  if (where) for (const [kind, list] of [['back', backs], ['one plane', flat]]) for (const q of list) if (q.key.toLowerCase().includes(where.toLowerCase())) console.log(`  ${kind}: ${q.key}: ${q.size.toFixed(2)} m2 at (${q.at.map(v => v.toFixed(2)).join(', ')})`);
-  if (want('backs')) { const g = group(backs).filter(q => q.sum > .4); out.backs = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at })); say('BACKS THAT CAN BE SEEN (m2 by body; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'back']); }
+  if (where) for (const [kind, list] of [['back', backs], ['one plane', flat]]) for (const q of list) if (q.key.toLowerCase().includes(where.toLowerCase())) console.log(`  ${kind}: ${q.key}: ${q.size.toFixed(2)} m2 at (${q.at.map(v => v.toFixed(2)).join(', ')})${q.open ? `, open to the ${q.open}` : ''}`);
+  if (want('backs')) { const g = group(backs).filter(q => q.sum > .4); out.backs = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at, open: q.best.open })); say('BACKS THAT CAN BE SEEN (m2 by body; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'back']); }
   if (want('coplanar')) { const g = group(flat).filter(q => q.sum > .15); out.coplanar = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at })); say('TWO SURFACES IN ONE PLANE (m2; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'flicker']); }
 }
 // ---- floating
@@ -224,7 +226,7 @@ if (want('floating')) {
   const pieceOf = i => find(W[tris[i].a]), list = [];
   for (const q of pieces.values()) {
     if (q.t.again || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
-    const c = [...q.corners].map(p).sort((a, b) => a[1] - b[1]), some = c.filter((_, i) => i < 40 || i % Math.ceil(c.length / 60) === 0); if (!some.some(v => inBox(v[0], v[2])) || c[0][1] < sea - .3) continue;
+    const c = [...q.corners].map(p).sort((a, b) => a[1] - b[1]), some = c.filter((_, i) => i < 40 || i % Math.ceil(c.length / 60) === 0); if (!some.some(v => inBox(v[0], v[2])) || c[0][1] < sea - .1) continue; // (what dips into the sea swims, or stands in it)
     // (what stands far outside may keep a hand's breadth from what carries it: nobody sees that from the park)
     const reach = EYES.length && EYES.every(e => Math.hypot(e[0] - c[0][0], e[2] - c[0][2]) > 45) ? .35 : .1;
     let touches = false, gap = Infinity; for (const v of some) { if (near(seen, v, reach, i => pieceOf(i) === q.r).length) { touches = true; break; } const h = hits(seen, [v[0], v[1] + .02, v[2]], [0, -1, 0], 60).find(h => pieceOf(h.i) !== q.r); if (h) gap = Math.min(gap, h.d); }

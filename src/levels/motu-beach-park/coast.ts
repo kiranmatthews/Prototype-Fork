@@ -141,7 +141,7 @@ export function coast(z: Zone): void {
 function terrain(z: Zone): void {
   const rand = chance(5), capeW = deep(WEST_CAPE), capeE = deep(EAST_CAPE), outer = C.curve([
     under(BEACH_WALL, WEST_END + 2, 22, 'right', SEA - 3.4), under(BEACH_WALL, WEST_END, 1, 'right', TOWN.sand - 1.6), under(BEACH_WALL, WEST_END, .2, 'left', TOWN.street - .16), ...C.thinned(C.lift(C.offset(C.part(STREET, 4, C.lengthOf(STREET) - 4), 7.5, 'right'), TOWN.street - .1), .6).points,
-    under(QUAY, EAST_END, 6.5, 'right', TOWN.street - .16), under(QUAY, EAST_END, 5.9, 'right', TOWN.quay - .1), under(QUAY, EAST_END, .3, 'right', TOWN.quay - .1), under(QUAY, EAST_END, 0, 'right', SEA - 2.4), ...capeE.points, ...OUTER.slice().reverse().map(([x, q]): Point => [x, SEA - 4, q]), ...[...capeW.points].reverse(),
+    under(QUAY, EAST_END, 6.5, 'right', TOWN.street - .16), under(QUAY, EAST_END, 5.9, 'right', TOWN.quay - .6), under(QUAY, EAST_END, .3, 'right', TOWN.quay - .6), under(QUAY, EAST_END, 0, 'right', SEA - 2.4), ...capeE.points, ...OUTER.slice().reverse().map(([x, q]): Point => [x, SEA - 4, q]), ...[...capeW.points].reverse(),
   ], true);
   const shore = [capeW, capeE], rim = OUTER.map(([x, q]) => [x, 0, q] as Point), edge = { closed: false, points: rim };
   const high = (x: number, q: number): number => {

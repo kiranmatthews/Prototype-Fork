@@ -46,12 +46,13 @@ export class Works {
   put(z: Zone, options: PutOptions = SEEN): void { for (const [name, paint, s] of this.parts.values()) z.put(name, paint, s, options); }
   private along(r0: number, r1: number): number[] { return [r0, ...this.bends.filter(r => r > r0 + .01 && r < r1 - .01), r1]; }
 
-  /** A flat piece of four corners that looks `way`. */
+  /** A flat piece of four corners (of three, if its last two are one) that looks `way`. */
   quad(word: string, paint: string, corners: readonly [Own, Own, Own, Own], way: Own): void {
     const s = this.on(word, paint), q = corners.map(this.at), f = s.positions.length / 3, [a] = corners, w = this.at([a[0] + way[0] * .01, a[1] + way[1] * .01, a[2] + way[2] * .01]), u = [0, 1, 2].map(k => q[2][k] - q[0][k]), v = [0, 1, 2].map(k => q[3][k] - q[1][k]);
     let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; const l = Math.hypot(...n); if (l < 1e-6) return;
     const out = n.reduce((sum, m, k) => sum + m * (w[k] - q[0][k]), 0) >= 0; n = n.map(m => m / l * (out ? 1 : -1));
-    for (const p of q) { s.positions.push(...p); s.normals.push(n[0], n[1], n[2]); s.uvs.push(p[0], p[2]); } s.indices.push(...(out ? [f, f + 1, f + 2, f, f + 2, f + 3] : [f, f + 2, f + 1, f, f + 3, f + 2]));
+    const three = Math.hypot(q[3][0] - q[2][0], q[3][1] - q[2][1], q[3][2] - q[2][2]) < 1e-6, turn = out ? [f, f + 1, f + 2, f, f + 2, f + 3] : [f, f + 2, f + 1, f, f + 3, f + 2];
+    for (const p of three ? q.slice(0, 3) : q) { s.positions.push(...p); s.normals.push(n[0], n[1], n[2]); s.uvs.push(p[0], p[2]); } s.indices.push(...(three ? turn.slice(0, 3) : turn));
   }
   /** A box, or some of its sides. */
   box(word: string, paint: string, [r0, r1]: Span, [u0, u1]: Span, [o0, o1]: Span, sides: readonly number[] = WALLS): void {
@@ -114,7 +115,7 @@ export class Works {
   }
   /** A clipped hedge; three rows of solar panels on a roof. */
   hedge(r: Span, u: Span, o: Span): void { this.box('hedge', 'hedge', r, u, o, BLOCK); }
-  solar(r: Span, o: number, roof: number): void { for (let i = 0; i < 3; i++) this.strip('panels', 'glass-dark', r, [[o - i * 2.1, roof], [o - i * 2.1, roof + .1], [o - i * 2.1 - 1.5, roof + .75], [o - i * 2.1 - 1.5, roof]], { ends: true }); }
+  solar(r: Span, o: number, roof: number): void { for (let i = 0; i < 3; i++) this.strip('panels', 'glass-dark', r, [[o - i * 2.1, roof - .05], [o - i * 2.1 - 1.5, roof + .7], [o - i * 2.1 - 1.5, roof - .05]], { ends: true }); }
 }
 export const stood = (name: string, place: Place, mirror = false): Works => { const at = framed(place); return new Works(name, mirror ? ([r, u, o]) => at([-r, u, o]) : at); };
 
@@ -149,21 +150,21 @@ export function villa(z: Zone, name: string, place: Place, kind: VillaKind = 'lo
   } else if (kind === 'stepped') {
     const A = F + 4.6, T = A + 4.7; b.stand([[-15, 15], [-9, 4.8]], [[-12.6, 7], [4.8, 9.4]], F, down, water([-10.6, 2, 5.9, 8.5]), [-11.8, -2.8, 6.2], [[-11.4, -4], [-1.6, 5.8]]); if (steep) { b.rail([7.2, 14.8], F, 4.6, 1.6, 2); b.rail([2.6, 6.8], F, 9.2, 1.6, 1); }
     b.box('', wall, [-13.4, -12.9], [F, A - .5], [-8, 3.8], BAR); b.glass([-12.9, 2.4], [F, A - .5], .8, 4); b.face('', wall, [2.4, 9.4], [F, A - .5], 2.8, [[3.8, 8, F + 1, F + 3.4]], .8); b.box('', wall, [2.4, 9.4], [F, A - .5], [.6, 2.8], [LEFT]);
-    b.box('stone', 'stone', [9.4, 14], [F, T + 1.2], [-7.4, 3.4], BLOCK); b.roof([-14.4, 9.4], [-9, 4.8], A, { cover: 'trim' }); b.box('edge', 'white', [-13.8, 9.5], [A - .45, A + .75], [3.1, 4.3], BLOCK); b.hedge([-13.5, 9.7], [A + .7, A + 1.4], [3.4, 4.05]); left.rail([-8.4, 3], A, 13.8);
+    b.box('stone', 'stone', [9.4, 14], [F, T + 1.2], [-8.3, 3.4], BLOCK); b.roof([-14.4, 9.4], [-9, 4.8], A, { cover: 'trim' }); b.box('edge', 'white', [-13.8, 9.5], [A - .45, A + .75], [3.1, 4.3], BLOCK); b.hedge([-13.5, 9.7], [A + .7, A + 1.4], [3.4, 4.05]); left.rail([-8.4, 3], A, 13.8);
     // (above, far back: a room of glass between a white one and the stone)
     b.face('', wall, [-9, -4.4], [A, T - .5], -1.2, [[-8, -5.4, A + .9, A + 3.3]]); b.box('', wall, [-9, -4.4], [A, T - .5], [-8, -1.2], [LEFT, RIGHT]); b.glass([-4.4, 9.4], [A, T - .5], -2.8, 4); b.box('door', 'timber', [6.9, 9.4], [A, T - .5], [-2.8, -2.2], [FRONT, LEFT]);
     back.face('', wall, [-13.4, 9.4], [F, A - .2], 8, [[-11.6, -8, F + 1, F + 3.2], [3.4, 6, F, F + 3.5, 'timber']]); back.face('', wall, [-9, 9.4], [A, T - .5], 8, [[-7.6, -4.8, A + 1, A + 3.2], [1.6, 6, A + 1, A + 3.2]]);
-    b.roof([-10.4, 9.4], [-9, 2.2], T); b.posts([-9.8, -3.7, 2.4], [A, T - .5], 1.5); right.box('glass', 'glass-dark', [-3.6, -2.4], [F + 1.4, T], [13.9, 14.16], [FRONT, RIGHT, LEFT, TOP, UNDER]); left.rail([5, 9.2], F, 12.5, 1.6, 1);
+    b.roof([-10.4, 9.4], [-9, 2.2], T); b.posts([-9.8, -3.7, 2.4], [A, T - .5], 1.5); right.box('glass', 'glass-dark', [-3.6, -2.4], [F + 1.4, T], [13.9, 14.16], [...BAR, TOP]); left.rail([5, 9.2], F, 12.5, 1.6, 1);
   } else if (kind === 'tall') {
     const A = F + 4.6, T = F + 9.4; b.stand([[-14.4, 14.4], [-8.6, 5.4]], [[-1.6, 14.4], [5.4, 9]], F, down, water([.4, 10.6, 5.9, 8]), [-1, 6.4, 13.8], [[-12.4, -3.2], [.6, 10.4]]);
     for (const r of [-13.4, -2]) b.box('', wall, [r, r + .5], [F, T - .5], [-7.6, 4.6], BAR); b.glass([-12.9, -2], [F, T - .5], 2.6, 3); b.box('edge', 'white', [-12.9, -2], [A - .4, A], [2.6, 2.9], [FRONT, TOP, UNDER]); back.face('', wall, [-13.4, -1.5], [F, T - .5], 7.6, [[-8.4, -6.6, F + 1, T - 1.6]]); b.roof([-14.4, -.6], [-8.6, 6.4], T);
     b.face('', wall, [-1.5, 7.4], [F, A - .5], 1.8, [[-.4, 1.2, F, F + 3.5, 'timber'], [2.6, 6.4, F, F + 3.5]], .8); b.box('stone', 'stone', [7.4, 13.2], [F, A - .5], [-6.8, 2.6]); back.face('', wall, [-1.5, 7.4], [F, A - .5], 6.6, [[1, 5.6, F + 1, F + 3.2]]);
     b.roof([-1.5, 14], [-7.4, 3.6], A, { cover: 'trim' }); b.rail([-1.5, 13.4], A, 3); right.rail([-6.8, 3], A, 13.5); back.rail([-1.5, 13.4], A, 6.9);
-    for (const o1 of [-4.6, 1.4]) { b.posts([1.4, 9.4], [A, A + 3.5], o1); b.box('edge', 'white', [-1.5, 10.2], [A + 3.5, A + 3.8], [o1 - .12, o1 + .12], [BACK, RIGHT, FRONT, TOP, UNDER]); } for (const r of series(6, -.4, 9.4)) b.box('soffit', 'timber-pale', [r - .1, r + .1], [A + 3.77, A + 4.05], [-5.4, 2.2], [RIGHT, LEFT, TOP, UNDER]);
+    for (const o1 of [-4.6, 1.4]) { b.posts([1.4, 9.4], [A, A + 3.5], o1); b.box('edge', 'white', [-1.5, 10.2], [A + 3.5, A + 3.8], [o1 - .12, o1 + .12], [BACK, RIGHT, FRONT, TOP, UNDER]); } for (const r of series(6, -.4, 9.4)) b.box('soffit', 'timber-pale', [r - .1, r + .1], [A + 3.72, A + 4.05], [-5.4, 2.2], [RIGHT, LEFT, TOP, UNDER]);
     b.rail([-14.2, -2], F, 5.2); right.rail([5.6, 8.8], F, 14.3, 1.6, 1); b.hedge([-1.2, 14.2], [F, F + 1.9], [-8.4, -7.6]);
   } else {
     const A = F + 4.7, T = F + 9.3; b.base([-15, 15], [-9.4, 9.4], F, steep ? down + 3 : down, water([-11.6, .4, 3, 6.2])); if (steep) for (const v of [b, back]) for (const r of [[-12.6, -6], [-3.4, 3.2], [7.4, 13]] as const) v.box('glass', 'glass-dark', r, [F - 3.6, F - 1], [8.9, 9.21], [FRONT, RIGHT, LEFT, TOP, UNDER]);
-    b.box('', wall, [-14, -13.5], [F, A - .5], [-8.4, -.6], BAR); b.glass([-13.5, 6.6], [F, A - .5], -2.8, 5); b.roof([-15, 6.6], [-9.4, 1.2], A); b.posts(series(4, -13.8, 3.6), [F, A - .5], .6); b.solar([-11, .6], -2.6, A);
+    b.box('', wall, [-14, -13.5], [F, A - .5], [-8.4, -.6], BAR); b.glass([-13.5, 6.6], [F, A - .5], -2.8, 5); b.roof([-15, 7.7], [-9.4, 1.2], A); b.posts(series(4, -13.8, 3.6), [F, A - .5], .6); b.solar([-11, .6], -2.6, A);
     back.face('', wall, [-14, 13.9], [F, A - .5], 8.4, [[-11, -7.6, F + 1, F + 3.2], [-1, 1.4, F, F + 3.5, 'timber'], [8, 12.6, F + 1, F + 3.2]]); back.face('', wall, [6.6, 14], [A - .5, T - .5], 8.4, [[8, 12.6, A + 1, A + 3]]);
     // (the wing to the street: a garage of stone, a white frame over it)
     b.face('stone', 'stone', [6.75, 13.85], [F, A], 8.4, [[7.6, 13, F, F + 3.6, steep ? undefined : 'timber']], .6); b.face('', wall, [6.6, 14], [A, T - .5], 8.6, [[7.1, 13.5, A + .2, T - 1]], 1.8); b.box('', wall, [6.6, 14], [A - .15, A], [-8.4, 8.6], [...BAR, UNDER]); b.rail([7.1, 13.5], A + .2, 8.4, 1.5);
@@ -202,7 +203,7 @@ function curtains(b: Works, windows: readonly number[], floors: readonly number[
 /** A plain back up to the roof at `top`: windows on every floor and at its foot, a thin ledge over each row, and a low parapet; ledges and parapet take the light. */
 function rear(b: Works, wall: string, r: Span, o: number, floors: readonly number[], top: number, windows: readonly number[], wide = 5): void {
   const back = b.view('back'); back.pane('', wall, r, [LOBBY, top + .4], o); back.strip('edge', 'white', r, [[o, top + .4], [o - .6, top + .75], [o - .6, top - .1]]);
-  for (const u of floors) { for (const m of windows) back.pane('pane', 'glass', [m - wide / 2, m + wide / 2], [u + 1.1, u + 3.3], o + .16); back.strip('edge', 'white', r, [[o - .1, u + 3.5], [o + .9, u + 3.5], [o + .9, u + 3.66], [o - .1, u + 4.05]]); }
+  for (const u of floors) { for (const m of windows) back.pane('pane', 'glass', [m - wide / 2, m + wide / 2], [u + 1.1, u + 3.3], o + .16); back.strip('edge', 'white', r, [[o - .1, u + 3.5], [o + .9, u + 3.5], [o + .9, u + 3.66], [o - .1, u + 4.05]], { ends: true }); }
   windows.forEach((m, i) => { if (i === 1) back.pane('door', 'timber', [m - 1.5, m + 1.5], [LOBBY, 3.9], o + .16); else back.pane('pane', 'glass', [m - 1.6, m + 1.6], [1.6, 3.7], o + .16); });
 }
 /** A HOUSE OF FLATS. Five that differ in shape: `slab`, long balconies on both sides of a stair tower; `bow`, white balconies in one long curve; `stepped`, a frame of deep
@@ -287,17 +288,18 @@ const OLD: readonly (readonly [wide: number, floors: number, more: number, wall:
   [10.4, 3, .1, 'plaster-sea', 'white', 3, 'canvas-navy'], [8, 2, 1, 'white', 'shutter-navy', 2], [9, 3, -.3, 'plaster-sand', 'shutter', 2], [8, 3, .3, 'plaster-sage', 'white', 2, 'canvas'],
 ];
 /** A ROW OF OLD HOUSES by the harbour: narrow, of two and three floors, in quiet colours, with shutters and tiled roofs, a shop under some of them. `first` (0 to 8): which of nine the row
- * begins with, so that no two rows need be the same (and so that their kerbs differ a little in height where two rows meet). Its place is the middle of the row. */
+ * begins with, so that no two rows need be the same. Its place is the middle of the row. (Its kerb is a little higher and deeper the later it begins: where two rows, or houses put up one by one, stand
+ * side by side, their kerbs lie over each other, and no two of them may lie in one plane.) */
 export function terraceHouses(z: Zone, name: string, place: Place, n = 6, o: { first?: number; mirror?: boolean; down?: number } = {}): void {
-  const { first = 0, mirror = false, down = .5 } = o, b = stood(name, place, mirror), back = b.view('back'), D = 7, K = .2 + first * .015, list = Array.from({ length: n }, (_, i) => OLD[(first + i) % OLD.length]), eaves = list.map(([, floors, more]) => 5 + (floors - 1) * 4.3 + more), RISE = 3; let at = -list.reduce((w, h) => w + h[0], 0) / 2;
-  b.box('base', 'stone', [at - .7, .7 - at], [-down, K], [-D - .7, D + 1.6], BLOCK);
+  const { first = 0, mirror = false, down = .5 } = o, b = stood(name, place, mirror), back = b.view('back'), D = 7, own = first * .015, K = .2 + own, list = Array.from({ length: n }, (_, i) => OLD[(first + i) % OLD.length]), eaves = list.map(([, floors, more]) => 5 + (floors - 1) * 4.3 + more), RISE = 3; let at = -list.reduce((w, h) => w + h[0], 0) / 2;
+  b.box('base', 'stone', [at - .7, .7 - at], [-down, K], [-D - .7 - own, D + 1.6 + own], BLOCK);
   list.forEach(([wide, floors, , wall, shutter, across, awning], i) => {
     const r0 = at, r1 = at += wide, e = eaves[i], word = `house ${i % 2 + 1}`, tiles = `roof ${i % 2 + 1}`; b.box(word, wall, [r0, r1], [K, e], [-D, D], [FRONT, BACK]);
     for (const [r, next, w] of [[r0, eaves[i - 1], -1], [r1, eaves[i + 1], 1]] as const) if (next === undefined || next < e) { // (a gable, where it stands higher than its neighbour)
       const u = next === undefined ? K : next - .4, t = e + .3, v = r + w * .25; b.quad(word, wall, [[r, u, D + LAP], [r, u, -D - LAP], [r, t, -D - LAP], [r, t, D + LAP]], [w, 0, 0]); b.quad(word, wall, [[r, t, D + LAP], [r, t, -D - LAP], [r, t + RISE, 0], [r, t + RISE, 0]], [w, 0, 0]);
-      for (const k of [-1, 1]) b.quad('edge', 'white', [[v, e - .3, k * (D + .7)], [v, e + .1, k * (D + .7)], [v, e + RISE + .4, 0], [v, e + RISE, 0]], [w, 0, 0]); // (the board along its verge)
+      for (const k of [-1, 1]) { b.quad('edge', 'white', [[v, e - .3, k * (D + .7)], [v, e + .1, k * (D + .7)], [v, e + RISE + .4, 0], [v, e + RISE, 0]], [w, 0, 0]); b.quad('edge', 'white', [[v, e - .3, k * (D - .1)], [v, e - .3, k * (D + .7)], [v, e + .05, k * (D - .1)], [v, e + .05, k * (D - .1)]], [w, 0, 0]); } // (the board along its verge, the end of its eaves)
       if (next === undefined) for (const [m, h, u0, u1] of [[-2.6 * w, .7, 5.7, 7.9], [0, .6, e + .5, e + 1.9]]) (w < 0 ? b.view('left') : b.view('right')).pane('pane', 'glass', [m - h, m + h], [u0, u1], Math.abs(r) + .16); // (one on the second floor, one under the ridge: whatever stands beside it hides them whole or not at all)
-    }
+    } else if (next > e) for (const k of [-1, 1]) b.quad('edge', 'white', [[r + w * .25, e - .3, k * (D - .1)], [r + w * .25, e - .3, k * (D + .7)], [r + w * .25, e + .1, k * (D + .7)], [r + w * .25, e + .44, k * (D - .1)]], [w, 0, 0]); // (the end of its eaves before a higher neighbour's front)
     if (i + 1 < n) for (const v of [b, back]) v.pane(word, wall, [r1 - .4, r1 + .4], [K, Math.min(e, eaves[i + 1]) - .1], D - .15); // (behind the joint with the next house)
     // (its roof: two slopes of tiles a little wider than the house, a white board along the eaves)
     b.strip(tiles, 'roof-clay', [r0 - .25, r1 + .25], [[D + .7, e + .1], [0, e + RISE + .4], [-D - .7, e + .1]]); b.strip('edge', 'white', [r0 - .25, r1 + .25], [[D - .1, e - .3], [D + .7, e - .3], [D + .7, e + .1]]); b.strip('edge', 'white', [r0 - .25, r1 + .25], [[-D - .7, e + .1], [-D - .7, e - .3], [.1 - D, e - .3]]);
@@ -312,7 +314,7 @@ export function terraceHouses(z: Zone, name: string, place: Place, n = 6, o: { f
 /** A ROW OF SHOPS of one storey: `n` of them, each 8 m wide, glass between white piers, a deep awning over each and one white edge over all. Its place is the middle of the row. */
 export function shopRow(z: Zone, name: string, place: Place, n = 5, o: { awning?: string; wall?: string; down?: number } = {}): void {
   const { awning = 'canvas', wall = 'plaster', down = .4 } = o, b = stood(name, place), W = n * 4, F = .25, E = 5.6, T = 5.3, lines = series(n + 1, -W, W);
-  b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-6.6, E + 1.4], BLOCK); b.glass([-W, W], [F, 4.4], E - 1.4); for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .5, -W - .1] : [W + .1, W + .5], [F, T + .15], [-6, E - .15], [RIGHT, LEFT, TOP]); b.box('', wall, [-W - .5, W + .5], [T - .2, T + .15], [-6, -5.6], [FRONT, BACK, TOP]); for (const r of lines) b.box('', wall, [r - .35, r + .35], [F, 4.4], [E - 1.4, E - .1], BAR); b.posts(lines.slice(1).map(r => r - 2.8), [F, 4.4], E - 1.3, .18, BAR);
+  b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-6.6, E + 1.4], BLOCK); b.glass([-W, W], [F, 4.4], E - 1.4); for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .5, -W - .1] : [W + .1, W + .5], [F, T + .15], [-6, E - .15], [RIGHT, FRONT, LEFT, TOP]); b.box('', wall, [-W - .5, W + .5], [T - .2, T + .15], [-6, -5.6], [FRONT, BACK, TOP]); for (const r of lines) b.box('', wall, [r - .35, r + .35], [F, 4.4], [E - 1.4, E - .1], BAR); b.posts(lines.slice(1).map(r => r - 2.8), [F, 4.4], E - 1.3, .18, BAR);
   b.strip('edge', 'white', [-W - .7, W + .7], [[E - 1.4, 4.4], [E + .3, 4.4], [E + .3, T], [E - .4, T + .35], [E - .4, T - .2]], { ends: true }); b.box('roof', 'roof-pale', [-W - .3, W + .3], [T - .4, T], [-5.8, E - .3], [TOP]); for (const r of lines.slice(0, -1)) b.strip('awning', awning, [r + .5, r + 7.5], [[E + .2, 3.9], [E + 3, 3.05], [E + 3, 3.45], [E + .2, 4.5], [E + .2, 3.9]], { ends: true });
   b.view('back').face('', wall, [-W - .5, W + .5], [F, T], 6, lines.slice(0, -1).map((r): Hole => [r + 3, r + 4.6, F, F + 3.5, 'timber']), .3); for (const r of lines.slice(0, -1)) b.box('', wall, [r + 1.4, r + 3.4], [T - .2, T + 1], [-3, -1.4], BLOCK); b.put(z);
 }
@@ -327,7 +329,7 @@ export function townHall(z: Zone, name: string, place: Place, o: { mirror?: bool
   b.box('glass', 'glass-dark', [-14.5, 0], [F, U + .2], [5.15, 10]); b.box('glass', 'glass-dark', [9, 22.5], [F, U + .2], [5.15, 10]); b.box('glass', 'glass-dark', [-14.5, 22.5], [F, U + .2], [-11.5, -6.65]); b.box('door', 'timber', [-12, -10.2], [F, F + 3.6], [10, 10.2], [FRONT]);
   for (const w of [q[1] - .7, q[0] + .7]) b.posts(series(7, r[0] + .7, r[1] - .7), [F, U + .2], w, .4); for (const w of series(3, q[0] + 7.4, q[1] - 7.4)) b.posts([r[0] + .7, r[1] - .7], [F, U + .2], w, .4);
   // (above: a sill, a head, and blades between them; the court's walls are plainer)
-  const storey = (v: Works, s: Span, e: number): void => { const n = Math.round((s[1] - s[0]) / 3.6); v.strip('', paint, s, [[e, U], [e, U + 1.3], [e - 1, U + 1.4]]); v.pane('glass', 'glass-dark', [s[0] + 1, s[1] - 1], [U + 1.3, T - .9], e - 1); v.strip('', paint, s, [[e - 1, T - 1], [e, T - 1], [e, T - .4]]); for (const m of series(n + 1, s[0] + .2, s[1] - .2)) v.box('', paint, [m - .15, m + .15], [U + 1.3, T - .9], [e - 1, e - .3], BAR); };
+  const storey = (v: Works, s: Span, e: number): void => { const n = Math.round((s[1] - s[0]) / 3.6); v.strip('', paint, s, [[e, U], [e, U + 1.3], [e - 1, U + 1.4]]); v.pane('glass', 'glass-dark', [s[0] + 1, s[1] - 1], [U + 1.3, T - .9], e - 1); v.strip('', paint, s, [[e - 1, T - 1], [e, T - 1], [e, T - .4]]); series(n + 1, s[0] + .2, s[1] - .2).forEach((m, i) => v.box('', paint, [m - .15, m + .15], [U + 1.3, T - .9], [e - 1, e - .3], i % n ? BAR : WALLS)); };
   storey(b, r, q[1]); storey(back, r, -q[0]); storey(right, q, r[1]); storey(left, q, -r[0]);
   const yard = (v: Works, s: Span, e: number): void => { v.pane('', paint, s, [U, U + 1.3], e); v.pane('glass', 'glass-dark', s, [U + 1.3, T - .4], e); }; yard(b, [court[0], court[1]], court[2]); yard(back, [court[0], court[1]], -court[3]); yard(right, [court[2], court[3]], court[0]); yard(left, [court[2], court[3]], -court[1]);
   ringRoof(b, [r[0] - 2, r[1] + 2], [q[0] - 2, q[1] + 2], T, [court[0] + 1.2, court[1] - 1.2, court[2] + 1.2, court[3] - 1.2]); underside(b, r, q, U, court);
@@ -357,7 +359,7 @@ export function library(z: Zone, name: string, place: Place, o: { roof?: 'folded
       const [a, c] = [r + k * 3, r + k * 3 + 3], [p, q] = k ? [ridge, T] : [T, ridge], up: Own = [k ? .8 : -.8, 1, 0]; b.quad(`roof ${k + 1}`, 'white', [[a, p, 11], [c, q, 11], [c, q, -9.6], [a, p, -9.6]], up); b.quad('soffit', 'timber-pale', [[a, p - .42, 11], [c, q - .42, 11], [c, q - .42, -9.6], [a, p - .42, -9.6]], [-up[0], -1, 0]);
       for (const [e, w] of [[11, 1], [-9.6, -1]] as const) b.quad('edge', 'white', [[a, p - .42, e], [c, q - .42, e], [c, q, e], [a, p, e]], [0, 0, w]); b.quad('glass', 'glass-dark', [[a, F, 6.4], [c, F, 6.4], [c, q - .42, 6.4], [a, p - .42, 6.4]], [0, 0, 1]); b.quad('', wall, [[a, F, -8], [c, F, -8], [c, q - .42, -8], [a, p - .42, -8]], [0, 0, -1]);
     }
-    b.posts(lines, [F, T - .3], 10, .36); b.posts(series(bays, -W + 3, W - 3), [F, ridge - .42], 6.5, .2, BAR); for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .15, -W + .4] : [W - .4, W + .15], [F, T - .3], [-8.2, 7.6]); b.box('edge', 'white', [-W, W], [T - .42, T], [-9.6, 11], [RIGHT, LEFT]);
+    b.posts(lines, [F, T - .3], 10, .36); b.posts(series(bays, -W + 3, W - 3), [F, ridge - .42], 6.5, .2, BAR); for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .15, -W + .4] : [W - .4, W + .15], [F, T - .3], [-8.2, 7.6], BLOCK); b.box('edge', 'white', [-W, W], [T - .42, T], [-9.6, 11], [RIGHT, LEFT]);
   } else {
     const ridge = T + 3; b.box('', wall, [-W, W], [F, T], [-8, 7], [RIGHT, LEFT]); b.face('', wall, [-W, W], [F, T], 7, lines.slice(0, -1).map((r): Hole => [r + .4, r + 5.6, F, T - 1.4]), 1); back.pane('', wall, [-W, W], [F, T + LAP], 8); b.roof([-W - .8, W + .8], [6.4, 11], T - .5); b.posts(lines, [F, T - 1], 10.3, .32);
     for (const r of lines.slice(0, -1)) { const a = r - .2, c = r + 6.3, p = T, q = ridge + .3; b.quad('roof', 'roof-pale', [[a, p, 7.8], [c, q, 7.8], [c, q, -8.8], [a, p, -8.8]], [-.5, 1, 0]); b.quad('soffit', 'timber-pale', [[a, p - .4, 7.8], [c, q - .4, 7.8], [c, q - .4, -8.8], [a, p - .4, -8.8]], [.5, -1, 0]); b.quad('glass', 'glass-dark', [[r + 6, T, 7], [r + 6, T, -8], [r + 6, ridge - .2, -8], [r + 6, ridge - .2, 7]], [1, 0, 0]); for (const [x, u, w] of [[c, q, 1], [a, p, -1]] as const) b.quad('edge', 'white', [[x, u - .4, 7.8], [x, u - .4, -8.8], [x, u, -8.8], [x, u, 7.8]], [w, 0, 0]);

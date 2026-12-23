@@ -44,20 +44,21 @@ export function arena({ plan }: Site): void {
 
 // ---- THE CONTEST'S SATURDAY: white, slim, on feet of its own, and where nobody rides -----------------------------------------------------
 
-/** The strip behind the stands, along the viaduct's street side: its middle (x), its height, and the step of what stands on it. It is counted from the road's axis to both sides, so the row is the same north and south of the portal. */
-const ROW = { x: 94.1, y: Y.second + .5, step: 4.3 } as const, stood = (k: number): number => AXIS + Math.sign(k) * (ROW.step * 1.5 + (Math.abs(k) - 1) * ROW.step);
+/** The strip behind the stands, along the viaduct's street side: its middle (x), its height, and the one step of all that stands on it, counted from z 0. */
+const ROW = { x: 94.1, y: Y.second + .5, step: 3.8 } as const;
 function saturday(z: Zone): void {
-  // THE ROW: seven coral flags and two light masts in one line, all the way along; a clipped hedge at their feet hides the backs of the stands. (The viaduct's
-  // parapet beside them is ground on: nothing here stops anybody.)
-  z.repeat([-2, -1, 1, 2, 4, 5, 6].map((k): Place => [ROW.x, ROW.y, stood(k), 62]), (q, p) => {
+  // THE ROW: six coral flags between two light masts, in one line and at one distance (it leaves out the crowd's stair and the portal); a clipped hedge at their feet
+  // hides the backs of the stands. (The viaduct's parapet beside them is ground on: nothing here stops anybody.)
+  z.repeat([0, -1, -3, -4, -8, -9].map((k): Place => [ROW.x, ROW.y, k * ROW.step, 62]), (q, p) => {
     const at = framed(p as Place), pole = surface(); box(pole, at, [-.07, .07], [0, 9.2], [-.07, .07], [0, 1, 2, 3, 4]); box(pole, at, [.07, 1.8], [8.98, 9.06], [-.035, .035], [0, 1, 2, 4, 5]);
     q.put('Row flag', 'rail-white', pole, { solid: false }); q.quad('Row flag cloth', 'flag-coral', [at([.12, 2.98, 0]), at([1.72, 2.98, 0]), at([1.72, 8.98, 0]), at([.12, 8.98, 0])]);
   });
-  z.repeat([-.35, -13.2, -34.8].map((q): Point => [ROW.x, ROW.y, q]), (g, [x, y, q]) => {
+  z.repeat([0, -13.2, -34.9].map((q): Point => [ROW.x, ROW.y, q]), (g, [x, y, q]) => {
     const row = (name: string, paint: string, long: number, ribs: [number, number][]): void => g.loft(name, paint, C.straight([x, y, q + long], [x, y, q - long], 1e3), ribs, { solid: false, crease: 10 });
-    row('Row hedge', 'hedge', 4.6, [[.4, .2], [.44, .88], [.36, 1], [-.36, 1], [-.44, .88], [-.4, .2]]); row('Row trough', 'concrete', 4.7, [[.5, 0], [.5, .34], [-.5, .34], [-.5, 0]]);
+    row('Row hedge', 'hedge', 4.3, [[.16, .2], [.21, .88], [.13, 1], [-.27, 1], [-.35, .88], [-.3, .2]]); row('Row trough', 'concrete', 4.4, [[.26, 0], [.26, .34], [-.4, .34], [-.4, 0]]);
   });
-  z.repeat([-3, 3].map((k): Place => [ROW.x, ROW.y - .3, stood(k), 270]), (q, p) => lightMast(Object.assign(Object.create(q) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('foot')) q.put(name, paint, s, { ...o, solid: false }); } }), 'Light mast', p as Place));
+  // (their base plates lie under the floor)
+  z.repeat([1, -10].map((k): Place => [ROW.x, ROW.y - .72, k * ROW.step, 270]), (q, p) => lightMast(Object.assign(Object.create(q) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('foot')) q.put(name, paint, s, { ...o, solid: false }); } }), 'Light mast', p as Place, { height: 14.4 }));
   mediaTower(z, 'Media tower', [63.4, Y.second, 44.4, 0]);
   speakerMast(z, 'Speaker mast', [88.2, Y.bank, 33.4, 310], { boxes: 4 });
   // THE RIDERS' TENT in the corner of the South Deck, between the podium and the arches: boards, a bench, cold drinks. Barriers behind it, along the drop to the sand.
