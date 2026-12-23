@@ -83,8 +83,13 @@ export const MOUTHS = {
 export const RIVER_ENDS = { west: xz(RIVER.points[0]), south: xz(RIVER.points[RIVER.points.length - 1]) };
 /** A stretch of the river's lip, with the clock from one place to another. */
 export const bank = (from: XZ, to: XZ): Curve => C.slice(RIVER, from, to);
-/** The river's bed: level; in the north-west it runs out on the beach. */
-export const bed = (x: number, z: number): number => C.lerp(BED, 0, C.ramp(x, -52, -73.5) * C.ramp(z, -42, -56));
+/** THE RAPIDS: standing waves in the straight of the east arm, before the bridge, under it and after it. */
+export const RAPIDS = { from: 5, long: 13, count: 3, high: .6 } as const;
+/** The river's bed: level but for the Rapids; in the north-west it runs out on the beach. */
+export const bed = (x: number, z: number): number => {
+  const q = (x - RAPIDS.from) / RAPIDS.long, swell = q > 0 && q < RAPIDS.count && z > -36 && z < -4 ? RAPIDS.high * (1 - Math.cos(q * 2 * Math.PI)) / 2 : 0;
+  return C.lerp(BED, 0, C.ramp(x, -52, -73.5) * C.ramp(z, -42, -56)) + swell;
+};
 /** How high the land lies behind the river's lip: `level` ground that comes up (or down) to the lip's own height, with `flat`
  * metres level behind the coping and a bank after them. */
 export const levee = (level: number, flat = 3, long = 9) => (x: number, z: number): number => { const e = C.reach(RIVER, x, z); return C.lerp(e.y, level, C.ramp(e.distance, flat, flat + long)); };
@@ -125,8 +130,8 @@ export const TONGUE: Curve = (() => {
   const s = section(Y.rim, 16, 9, 42), plan = C.spline([[-13, 77], [-12.4, 66], [-10.9, 54], [-8.8, 42.6]], { step: .5 }), long = C.lengthOf(plan), k = long / s.run, n = 26;
   return { closed: false, points: Array.from({ length: n + 1 }, (_, i) => { const q = s.at(s.length * (1 - i / n)), p = C.pointAt(plan, (s.run - q.x) * k); return [p[0], q.y + .02, p[2]] as Point; }) };
 })();
-/** THE BERM, the third stream: from the rim's east end a banked left-hander, down one terrace, square on to the big roll-in. */
-export const BERM: Curve = (() => { const arc = (d: number, y: number): [number, number, number] => [47.1 + 11.5 * Math.cos(d * RAD), 82.6 + 11.5 * Math.sin(d * RAD), y]; return C.spline([[24.6, 87.4, 22.4], [30, 88.7, 21.9], [37.6, 91.9, 20.7], arc(96, 19.2), arc(74, 18.4), arc(50, 17.5), arc(26, 16.7), arc(4, 16.1), [58.6, 78, 16]], { step: 1.9 }); })();
+/** THE FLUME, the third stream, of warm water: from the rim's east end a banked left-hander, down one terrace, square on to the big roll-in. */
+export const FLUME: Curve = (() => { const arc = (d: number, y: number): [number, number, number] => [47.1 + 11.5 * Math.cos(d * RAD), 82.6 + 11.5 * Math.sin(d * RAD), y]; return C.spline([[24.6, 87.4, 22.4], [30, 88.7, 21.9], [37.6, 91.9, 20.7], arc(96, 19.2), arc(74, 18.4), arc(50, 17.5), arc(26, 16.7), arc(4, 16.1), [58.6, 78, 16]], { step: 1.9 }); })();
 /** The bank from the rim down to the west landing, where the snake begins and the high road ends. */
 export const GATE = C.flow([[-19.8, 74.2, Y.rim], [-23.4, 78.8, Y.rim], [-27, 83.4, Y.rim]], { most: 1.6 });
 
@@ -166,4 +171,4 @@ export const EAST_COAST = C.flow([[76.5, -63, 3.2], [86, -60, 3.2], [94.5, -52, 
 
 // ---- THE CURRENT: the two rings as they are ridden, drawn on the river's bed: round the turtle, and round the temple
 export const ORBIT = C.flow([[-29, 36], [-20, 35.5], [-11, 33], [-4.5, 26], [-1.4, 18], [-.6, 10], [-1.4, 3], [-4, -4], [-6, -11], [-10, -20], [-17, -25.5], [-26, -24.5], [-34, -23.6], [-42, -23.6], [-50, -20.6], [-56, -15], [-60, -8], [-63, 0], [-65.6, 8], [-66, 16], [-62.6, 24.4], [-55, 31], [-45, 35], [-36, 35.8]], { closed: true, y: BED, most: 3 });
-export const TEMPLE = C.flow([[-8, -22], [-14, -29], [-20.5, -38], [-29, -47], [-38, -56], [-44.5, -66], [-46, -76], [-39, -86], [-27, -86.5], [-14, -84], [-2, -84.5], [10, -88], [22, -92], [33, -94.6], [43, -94.6], [50.2, -91], [56, -84.8], [60.8, -77], [63.7, -69], [66, -58], [66.6, -48], [64, -36], [57, -27], [47, -21.6], [36, -20.4], [26, -21], [14, -22.5], [3, -22.6]], { closed: true, y: BED, most: 3 });
+export const TEMPLE = C.flow([[-8, -22], [-14, -28.4], [-21, -37], [-30, -45.6], [-39.6, -54], [-47.4, -63.6], [-49.4, -74], [-42.4, -84], [-29, -86.6], [-14, -84.4], [-2, -84.8], [10, -88], [22, -91.4], [33, -93.6], [43, -93.8], [50.2, -90.6], [56, -84.8], [60.6, -77], [63.4, -69], [65.6, -58], [66, -48], [63.6, -36], [57, -27], [47, -21.6], [36, -20.4], [26, -21], [14, -22.4], [3, -22.6]], { closed: true, y: BED, most: 3 });

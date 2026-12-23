@@ -14,6 +14,7 @@ import { Site } from './site';
 import { street } from './street';
 import { terraces } from './terraces';
 import { mountain } from './volcano';
+import { ways } from './ways';
 import { west } from './west';
 
 /** MOTU BEACH INVITATIONAL (GREY BOX): fire comes down the mountain, runs round the turtle and round the temple in a figure of
@@ -22,7 +23,7 @@ export function motuBeachPark(): CustomLevelData {
   const plan = new ParkPlan(), site = new Site(plan);
   const lava = fire(site);
   river(site, lava); marae(site); arena(site); gallery(site); street(site, terraces(site, lava));
-  west(site, lava); pier(site); rim(site);
+  west(site, lava); pier(site); rim(site); ways(site);
   mountain(site); horizon(plan.zone('Horizon'), SEA);
   return { v: 1, name: 'Motu Beach Invitational (Grey Box)', spawn: [-13, Y.rim + .1, 78.2], killY: -30, skatepark: true, ...DAYLIGHT,
     toonPark: { look: 'motu-beach', water: [{ minX: -400, maxX: 400, minZ: -400, maxZ: 400, y: SEA }] }, components: plan.components(), groups: plan.groups };

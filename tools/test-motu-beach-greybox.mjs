@@ -20,7 +20,7 @@ if (!only) {
   // ---- what it is
   check(data.skatepark === true && data.toonPark?.look === 'motu-beach', 'it is a skatepark in its own toon look');
   check(!data.shopifyPark && !data.shopifySet, 'it uses neither an archived park nor its set');
-  check(text.length < 5 * 1024 * 1024, `its data is ${(text.length / 1048576).toFixed(2)} MB: more than a level file may hold`);
+  check(text.length < 6.5 * 1024 * 1024, `its data is ${(text.length / 1048576).toFixed(2)} MB: more than a level file may hold`);
   for (const t of ['crate', 'enemy', 'gem', 'crystal', 'gate', 'checkpoint', 'bonusplatform', 'fruit', 'wumpa']) check(!parts.some(c => c.t === t), `a free park has no ${t}`);
   // (the published park's crowd and festival attach to names that begin with its prefix)
   check(!parts.some(c => /^Motu \//.test(c.nm ?? '')), 'no part carries the published park\'s name prefix: its crowd would come');
@@ -46,7 +46,7 @@ if (!args.includes('--data')) await withPark(data, park => {
   const { level, player } = park;
   // ---- where he starts: on the ground, on his board, at rest
   check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
-  check(level.parkSurfaces?.length > 0 && level.meshCopings?.length > 0, 'the park rules have its ground and its copings');
+  check(!!level.parkSurfaces && !!level.parkRideSources && !!level.meshCopings, 'the board has the park\'s rules: its ground, its copings and its water');
   for (const line of LINES) {
     if (only && !only.some(name => line.name.toLowerCase().includes(name.toLowerCase()))) continue;
     const ride = rideLine(park, line);

@@ -5,7 +5,7 @@ import type { Surface } from '../../parkKit/surfaces';
 import { crest } from '../../parkKit/wave';
 import type { Lava } from './fire';
 import { honu } from './honu';
-import { BED, HONU, HULL, KETTLE, MARAE_SHORE, MOUTHS, ORBIT, RIVER, SEA, TEMPLE, WAKA, bank, bed, pro, xz, type XZ } from './lines';
+import { BED, HONU, HULL, KETTLE, MARAE_SHORE, MOUTHS, ORBIT, RAPIDS, RIVER, SEA, TEMPLE, WAKA, bank, bed, pro, xz, type XZ } from './lines';
 import type { Site } from './site';
 
 // THE RIVER: its outer bank from end to end, its bed, the shores of its three islands (the Great Honu, the Marae, the Waka),
@@ -50,12 +50,18 @@ export function river({ plan }: Site, { snake }: Lava): void {
   // its bed: the lagoon's green water and the wave's deep blue meet along two drawn lines
   const cut = (a: XZ, b: XZ) => C.straight(C.corner(isle.foot, a), C.corner(outer.foot, b), 2.4), west = cut([-34, -76], [-58, -90]), east = cut([48, -34], [46.4, -9]);
   const over = (c: Curve, x: number, q: number): number => { const a = c.points[0], b = c.points[c.points.length - 1]; return (b[0] - a[0]) * (q - a[2]) - (b[2] - a[2]) * (x - a[0]); };
-  painted(z, 'River', { closed: true, points: outer.foot.points }, [turtle.foot, isle.foot, canoe.foot], { spacing: (_, q) => q < -70 ? 3.6 : 3, finest: 2.8, lines: [west, east], relief: (x, q) => bed(x, q) },
+  painted(z, 'River', { closed: true, points: outer.foot.points }, [turtle.foot, isle.foot, canoe.foot], { spacing: (x, q) => q < -70 ? 3.6 : x > 3 && x < 46 && q > -36 ? 2 : 3, finest: 2, lines: [west, east], relief: (x, q) => bed(x, q) },
     (x, q) => q < -70 && over(west, x, q) > 0 || x > 44 && over(east, x, q) < 0 || x > 44 && q < -60 ? 'wave-deep' : 'lagoon-floor');
   // THE CURRENT, drawn on it: two rings that cross under the turtle's nose, and an eddy wherever one turns
   const c = plan.zone('Current'), draw = (line: Curve, wide: number, side = 0): void => stripe(c, 'Current', 'foam', C.lift(side ? C.offset(line, side, 'right') : line, (_, p) => bed(p[0], p[2])), wide, .06);
   for (const ring of [ORBIT, TEMPLE].map(line => roomy(line, [outer.foot, turtle.foot, isle.foot, canoe.foot], 1.5))) { draw(ring, .5); draw(ring, .2, 1.05); draw(ring, .2, -1.05); }
   for (const [x, q, r, from] of [[KETTLE.at[0] + .9, KETTLE.at[1] - .6, 4.4, 40], [-62, -77, 3.6, 0]] as const) draw({ closed: false, points: Array.from({ length: 34 }, (_, i) => { const k = i / 33, t = from * Math.PI / 180 + k * Math.PI * 5; return [x + Math.cos(t) * r * k ** .8, BED, q + Math.sin(t) * r * k ** .8] as Point; }) }, .32);
+  // the crests of the Rapids, from wall to wall
+  for (let k = 0; k < RAPIDS.count; k++) {
+    const x = RAPIDS.from + (k + .5) * RAPIDS.long, near = (line: Curve, ok: (q: number) => boolean): number[] => line.points.filter(p => Math.abs(p[0] - x) < 2.4 && ok(p[2])).map(p => p[2]);
+    const north = Math.max(...near(isle.foot, q => q > -36)) + .5, south = Math.min(...near(outer.foot, q => q < -4 && q > -30)) - .5;
+    for (const [o, w] of [[0, .7], [-1.5, .28], [1.5, .28]] as const) draw({ closed: false, points: Array.from({ length: 9 }, (_, i) => [x + o + 1.1 * Math.sin(i / 8 * Math.PI), BED, C.lerp(north, south, i / 8)] as Point) }, w);
+  }
   c.put('Sun', 'sun-floor', disc(58, 4, 7.4, BED + .03), { solid: false, shadow: false }); c.put('Sun', 'yellow', disc(58, 4, 3.4, BED + .05), { solid: false, shadow: false });
 
   // THE BREAK: what stands behind the lip of the northern bank, and is thrown over it where it breaks into the arena
