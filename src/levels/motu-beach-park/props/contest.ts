@@ -22,10 +22,8 @@ const CLOTH = 'hull', STEEL = 'rail-white', BLACK = 'dark', WEIGHT = 'concrete-m
 
 /** A place in a thing's own frame, turned from it by so many degrees (to the left as one looks at its face). */
 const there = (at: Frame, place: Place, own: Own, turn = 0): Place => [...at(own), (place[3] ?? 180) + turn] as unknown as Place;
-/** One thing in several places: it is built once and stands again, a few characters each. Inside a `repeat`, whose copies cannot be copied, each is built. */
-function again(z: Zone, places: readonly Place[], make: (z: Zone, place: Place) => void): void {
-  if (z.plan.groups[0]?.nm === 'Repeated') for (const p of places) make(z, p); else z.repeat(places, (q, p) => make(q, p as Place));
-}
+/** What comes again within a thing: it is built once, at the first of its places. */
+const again = (z: Zone, places: readonly Place[], make: (z: Zone, place: Place) => void): void => z.repeat(places, (q, p) => make(q, p as Place));
 /** A bar through points of a thing's own frame. */
 const bar = (s: Surface, at: Frame, line: readonly Own[], thick: Along = .05, sides = 4, ends = false): void => { merge(s, tube(C.curve(line.map(at)), thick, sides, ends)); };
 /** A frame inside a thing's frame: at a point of it, turned about its upright (degrees, its face to the right), then its face tipped down. */
