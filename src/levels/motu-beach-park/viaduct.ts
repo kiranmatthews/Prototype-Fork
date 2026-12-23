@@ -356,5 +356,5 @@ function beach(z: Zone): void {
   z.repeat([[107.5, 35.8, 112, .28], [109.7, 31.3, 100, 0]].map(([x, q, faces, down]): Place => [x, sandAt(x, q) + .02 - down, q, faces]), (q, p) => lounger(laid(q, p as Place, .28), 'Cove lounger', p as Place));
   // (the terraces' Sea loop goes round two of them: their crowns stay under its road)
   for (const [x, q, rise] of [[90.6, 66.2, 10.8], [92.2, 68.2, 7.6], [103.4, 42.2, 9.6], [106.4, 38, 10.4], [108.9, 33.6, 9.8], [107.9, 5.4, 21.6], [107.4, -6.2, 21], [106.9, -17.8, 21.8], [106.4, -30.8, 21.2]] as const) z.palm(on(x, q).slice(0, 3) as unknown as Point, rise, x > 100 ? 90 : undefined);
-  for (const [kind, x, q, size] of [['broadleaf', 82, 65.6, 2.4], ['fern', 84.6, 64.6, 2], ['flowers', 80, 64.8, 1.6], ['fern', 81.3, 72.6, 1.9], ['fern', 88.8, 67.8, 1.7], ['fern', 87.4, 58.4, 1.6]] as const) z.plant(kind, on(x, q).slice(0, 3) as unknown as Point, size);
+  for (const [kind, x, q, size] of [['broadleaf', 82, 65.6, 2.4], ['fern', 84.6, 64.6, 2], ['flowers', 82.4, 63.6, 1.6], ['fern', 81.3, 72.6, 1.9], ['fern', 88.8, 67.8, 1.7], ['fern', 87.4, 58.4, 1.6]] as const) z.plant(kind, on(x, q).slice(0, 3) as unknown as Point, size);
 }

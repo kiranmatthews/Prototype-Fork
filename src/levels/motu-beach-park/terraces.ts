@@ -193,7 +193,7 @@ function row(z: Zone): void {
   for (let i = 0; i < 13; i++) { const s = nth(-1) - MEASURE / 6 + i * MEASURE / 3, k = bed.findIndex(b => b[0] > s), [a, b] = [bed[k - 1], bed[k]]; z.plant('fern', pro(s, -7.9, C.lerp(a[2], b[2], (s - a[0]) / (b[0] - a[0])) - .05), .95 + .12 * (i % 3), i * 67); }
   const pit = (s: number, y: (s: number, r: number) => number): void => { const ring = (h: number): Curve => C.curve(([[-h, -h], [h, -h], [h, h], [-h, h]] as const).map(([a, b]) => pro(s + a, R + b, y(s + a, R + b) + .04)), true), o = { solid: false, shadow: false, spacing: 1e3 } as const; z.ground('Palm pit', 'dark', ring(1), [ring(.88)], o); z.ground('Palm pit earth', 'soil', ring(.88), [], o); };
   const street = (s: number, r: number): number => { const k = C.clamp((s - 59.7) / 6.5, 0, 1), side = (r + 9.5) / 2.2; return s < 67.3 ? C.lerp(C.lerp(2.73, 2.95, side), 3.1, k) : Y.bank; };
-  for (const [k, y, rise] of [[0, .6, 21], [1, .97, 20.6], [2, 1.55, 19.9], [3, 2.6, 18.7], [4, 2.85, 18], [5, 3.1, 17.4], [6, 3.2, 17], [7, 4.3, 15.7]] as const) {
+  for (const [k, y, rise] of [[0, .6, 21], [1, .97, 20.6], [2, 1.55, 19.9], [3, 2.6, 18.7], [4, 2.85, 18], [5, 3.1, 17.4], [6, 3.2, 17], [7, 4, 15.7]] as const) {
     z.palm(pro(nth(k), k > 6 ? -7.4 : R, y - .15), rise, 166.7 + [8, -14, 4, 18, -9, 12, -4][(k + 3) % 7]); if (k > 3 && k < 7) pit(nth(k), street);
   }
 }

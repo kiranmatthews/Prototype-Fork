@@ -45,7 +45,7 @@ export interface WornPark {
 }
 type Wear = [level: Level, root: THREE.Object3D, data: CustomLevelData, park: ToonParkData, loose: boolean];
 /** The looks of archived parks. Each is drawn by code of its own, which comes with its level (levels/motu-beach-volcano/) and
- * says so here. (A copy of such a level saved by hand and opened before the archive itself is ridden as it should be, in the wrong colours.) */
+ * says so here. (A level imported from an export of one, and opened before the archive itself, is ridden as it should be, in this park's paints.) */
 const KEPT_LOOKS: readonly string[] = ['motu-volcano'];
 interface KeptLook { paints: readonly string[]; /** Its cloths and pictures. */ sheets: readonly string[]; wear: (...park: Wear) => WornPark }
 const kept = new Map<string, KeptLook>();

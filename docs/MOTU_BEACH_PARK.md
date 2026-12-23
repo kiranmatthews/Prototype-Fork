@@ -8,9 +8,10 @@ It is a free-skate development park: no competition event, no campaign progress,
 ([Jungle Cup](JUNGLE_CUP.md)) is untouched.
 
 The first version of this park, a painted volcano with its fire running down to the sea, is kept as a level of its own, so that
-things can be picked out of it: `/?playtest&level=motu-beach-volcano-greybox`, or right below this one in the picker. It is not
-worked on. [`src/levels/motu-beach-volcano/`](../src/levels/motu-beach-volcano/index.ts) holds its data, frozen, and the drawing code only it
-needs; its first lines say what to delete when nothing more is wanted of it.
+things can be picked out of it: `/?playtest&level=motu-beach-volcano-greybox`, or right below this one in the picker. The editor
+changes nothing in it. Parts copied there can be pasted into this park; where it does not have their paint, they show as plain
+stone until another is chosen. [`src/levels/motu-beach-volcano/`](../src/levels/motu-beach-volcano/index.ts) holds its data, frozen, and
+the drawing code only it needs; its first lines say what to delete when nothing more is wanted of it.
 
 The park is code, not a JSON file: [`src/levels/motu-beach-park/`](../src/levels/motu-beach-park/park.ts), one file for each
 district, drawn with the [park kit](PARK_KIT.md). Its output is ordinary level data, so the level editor opens it.
@@ -24,10 +25,10 @@ of the year it is a public park. For one week each summer the baths are drained 
 So there are two layers, and everything belongs to one of them:
 
 - **What the town built** is made to stay: white concrete, limestone, granite, timber boardwalk, white pavilions with thin roofs,
-  steel copings, lawns, hedges and palms, and the arena's concrete stands. It has no signs of the event on it, but for the board on the
+  steel copings, lawns, hedges and palms, and the arena's stone stands. It has no signs of the event on it, but for the board on the
   score tower and the word over the road through the stands.
 - **What the contest brought** leaves again: gantries, barriers, tents, flags in one colour, the media tower, light masts, a
-  screen with the score, the finals' timber platform.
+  screen that says when the finals are, the finals' timber platform.
 
 It is not a theme park. Nothing is dressed up as something else, and there are no murals, stickers, patterns or mascots. The
 turtle is a bowl in the shape of a turtle, and nothing else says so.

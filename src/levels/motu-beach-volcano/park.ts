@@ -137,10 +137,10 @@ export class VolcanoPark implements WornPark {
     for (const [kind, places] of plants) this.show(this.grown(kind, places));
   }
 
-  /** Plants of one kind, in the look's own shapes and paints. */
+  /** Plants of one kind, in the look's own shapes and paints. (A tree it has no shape for stands there as a palm: that day there were none.) */
   private grown(kind: string, places: readonly PlantPlace[]): THREE.InstancedMesh | null {
     const { paints, look } = this;
-    return kind === 'palm' ? toonPalms(paints, places, look.palm) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null;
+    return look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : toonPalms(paints, places, look.palm);
   }
 
   get diagnostics(): { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null {

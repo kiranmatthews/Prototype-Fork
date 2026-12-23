@@ -99,7 +99,7 @@ from the sea, is taken back to where he last stood safely. (Keep them a few metr
 picked, moved, saved and exported like any others:
 
 - **Ground** is every `mesh` with a `paint` (lower-case letters, digits and hyphens: a name of the look's; an unknown one
-  is drawn magenta). What shares a group and a name is one body to the board, whatever its paints; what shares all three
+  is drawn as plain stone). What shares a group and a name is one body to the board, whatever its paints; what shares all three
   is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
   measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
   only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it

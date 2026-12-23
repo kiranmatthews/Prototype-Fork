@@ -38,7 +38,7 @@ interface GreyboxLevel {
   /** The name in its bonus room's data, for the level picker; only a copy with a room has one. */
   bonusName?: string;
   /** A layout this course's slot held before, kept to be looked at. The level picker lists it below the slot's own; the
-   *  Island Map does not open it. */
+   *  Island Map does not open it, and the editor changes nothing in it: things are copied out of it. */
   archive?: true;
   /** For a slot whose layout has been replaced since: whether an edit kept in a browser is of the layout
    *  it held before. Such an edit would hide the new one (downloadGreyboxLevel in main.ts). */
@@ -204,6 +204,11 @@ export function greyboxMenuEntry(parentKey: string):
 /** A greybox copy or a copy's bonus room. */
 export function isGreyboxLevel(id: string): boolean {
   return copyFor(id) !== undefined;
+}
+
+/** A layout kept as it was: the editor changes nothing in it. */
+export function isArchivedLevel(id: string): boolean {
+  return GREYBOX_LEVELS.some(level => level.id === id && level.archive === true);
 }
 
 /** The campaign course a greybox copy (or its room) is opened from: where the Island Map returns to. */

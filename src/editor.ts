@@ -72,7 +72,8 @@ import {
   setEditorBuild,
   worldMapComponentPoints,
 } from "./level";
-import { toonPaintsFor } from "./toonPark";
+import { toonPaintNames, toonPaintsFor } from "./toonPark";
+import { isArchivedLevel } from "./greyboxLevels";
 import { standing } from "./parkKit/copies";
 import {
   PROP_FAMILIES,
@@ -3063,6 +3064,13 @@ export class Editor {
     this.refreshSpawnMarker();
   }
 
+  /** An archived layout stays as it was. (An edit or a copy of one would also fill the browser's store by itself.) */
+  private archived(): boolean {
+    if (!isArchivedLevel(this.targetId)) return false;
+    this.showMessage("ARCHIVED LEVEL", "it stays as it was · copy parts with ⌘C and paste them into another level");
+    return true;
+  }
+
   private trimHistory(): void {
     // One byte a character, two when a name holds one beyond Latin-1. The largest courses are 6 million characters: ten steps of one of those.
     const maxChars = 64 * 1024 * 1024;
@@ -3081,6 +3089,7 @@ export class Editor {
     // built-in override unless the working JSON actually changed.
     const beforePrune = JSON.stringify(this.data);
     if (beforePrune === this.lastCommitted) return true;
+    if (this.archived()) { this.restoreCommittedData(); return false; }
     const special = (this.forkOnFirstCommit && this.targetId === this.initialTargetId) ||
       (this.pristineBuiltin && this.targetId === this.initialTargetId && beforePrune === this.initialJson);
     let prepared = special ? null : this.prepareDraft(this.targetId, this.draftName(), this.data);
@@ -3455,6 +3464,8 @@ export class Editor {
     if (this.addBatch(copies, true, this.clipboardGroups)) {
       this.pasteBump = bump;
       this.lastPasteKey = key;
+      const paints = this.data.toonPark && new Set(toonPaintNames(this.data.toonPark)), plain = paints ? copies.filter((c) => c.paint !== undefined && !paints.has(c.paint)).length : 0;
+      if (plain) this.showMessage("PASTED", `${plain} of ${copies.length} parts in plain stone: this park does not have their paint`);
     }
   }
 
@@ -6815,7 +6826,7 @@ export class Editor {
     // a risky change never costs you the version that worked.
     mk("duplicate", () => {
       this.cancelScrub?.(); this.rollbackActiveGesture(true);
-      if (!this.hooks.preflight()) return;
+      if (this.archived() || !this.hooks.preflight()) return;
       const id = saveUserLevel({
         id: "",
         name: `${this.targetName} copy`,

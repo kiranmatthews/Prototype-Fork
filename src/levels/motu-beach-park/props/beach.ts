@@ -263,14 +263,14 @@ function leaves(at: V, wide: number, high: number, seed: number): Shape {
   const rand = chance(seed), lump = rand() * 6.28, sides = Math.max(9, Math.round(wide * 1.7)), ring = (r: number, y: number, tooth = 0): V[] => count(sides * 2, k => { const a = k / sides * Math.PI, own = r * (1 + .08 * Math.sin(a * 3 + lump) + .05 * Math.sin(a * 5 - lump)) * (1 + (k % 2 ? tooth : -tooth * .4)); return [at[0] + Math.cos(a) * own * wide / 2, at[1] + y * high, at[2] + Math.sin(a) * own * wide / 2]; });
   return skin([ring(0, 1), ring(.5, .88), ring(.88, .46), ring(1, -.08, .1).map((p, k): V => [p[0], p[1] - (k % 2 ? .35 + rand() * .3 : 0), p[2]]), ring(.74, 0)], { ends: 'last' });
 }
-export interface TreeOptions { height?: number; /** How far its leaves reach from its trunk. */ spread?: number; seed?: number; /** How many of its hanging roots have reached the ground. */ props?: number; bark?: string }
+export interface TreeOptions { height?: number; /** How far its roots run out from its middle at most. */ roots?: number; /** How far its leaves reach from its trunk. */ spread?: number; seed?: number; /** How many of its hanging roots have reached the ground. */ props?: number; bark?: string }
 /** A great old tree: many stems grown into one, limbs that reach far out, roots let down from them to the ground like posts, and a roof of leaves in clouds. */
 export function greatTree(z: Zone, name: string, place: Place, o: TreeOptions = {}): void {
-  const { height = 14, spread = 10.5, seed = 1, props = 7, bark = 'timber' } = o, spot = new Spot(z, place), rand = chance(seed + 60), h = height / 14, w = spread / 10, turn = rand() * 360;
+  const { height = 14, spread = 10.5, seed = 1, props = 7, bark = 'timber', roots = 9 } = o, spot = new Spot(z, place), rand = chance(seed + 60), h = height / 14, w = spread / 10, turn = rand() * 360;
   const at = (deg: number, r: number, y: number): V => [Math.cos((deg + turn) * RAD) * r * w, y * h, Math.sin((deg + turn) * RAD) * r * w], stems: Shape[][] = [[], []];
   for (let i = 0; i < 6; i++) { const a = i * 60 + rand() * 24; stems[i % 2].push(limb([[1.7, -.3], [1.25, 1], [.86, 2.6], [.66, 4.2], [.5, 5.4]].map(([r, y], k) => at(a + k * 16, r, y)), k => [.72, .58, .52, .5, .3][k] * w, 6)); }
   // Its roots run out over the ground from between its stems.
-  for (let i = 0; i < 7; i++) { const a = i * 51.4 + 24 + rand() * 16, far = 3.4 + rand() * 1.5; stems[i % 2].push(limb([at(a, .9, 1.5), at(a + 5, 1.9, .62), at(a + 8, far * .75, .14), at(a + 16 - rand() * 20, far, -.16)], k => [.5, .4, .27, .1][k] * w, 6)); }
+  for (let i = 0; i < 7; i++) { const a = i * 51.4 + 24 + rand() * 16, far = Math.min(3.4 + rand() * 1.5, roots / w); stems[i % 2].push(limb([at(a, .9, 1.5), at(a + 5, 1.9, .62), at(a + 8, far * .75, .14), at(a + 16 - rand() * 20, far, -.16)], k => [.5, .4, .27, .1][k] * w, 6)); }
   // Its lower limbs and what each carries, a big cloud and a small one beside it; its upper limbs; its crown.
   const clouds: [V, number, number, number][] = [], arms: V[][] = [];
   for (let i = 0; i < 7; i++) {

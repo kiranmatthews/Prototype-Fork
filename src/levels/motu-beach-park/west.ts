@@ -81,7 +81,7 @@ export function west({ plan, town }: Site, { channel }: Channels): void {
   // THE TREE, in a ring one grinds all the way round
   const t = plan.zone('Tree'), ring = C.circle(-74.6, -28, 4.4, { pieces: 28 });
   B.planter(t, 'Tree ring', ring, { wall: 'stone', cap: 'timber', height: .62, rim: .95, palms: 0, dense: .6, scale: .9, seed: 4 });
-  B.greatTree(t, 'Great tree', [-74.6, .45, -28], { spread: 9.4, height: 13.4, props: 0, seed: 3 });
+  B.greatTree(t, 'Great tree', [-74.6, .45, -28], { spread: 9.4, height: 13.4, props: 0, roots: 3.9, seed: 3 });
 
   // THE LONG SEAT: it peels away from the sea wall towards the end of the pier's String and runs out into the ground there, so that
   // one rolls up it from the pier as well as off it; something grows in the corner it leaves behind it. (Between it and the String

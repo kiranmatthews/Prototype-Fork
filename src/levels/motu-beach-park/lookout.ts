@@ -104,6 +104,9 @@ function belvedere(site: Site): void {
   const z = site.plan.zone('Belvedere'), y = Y.rim, high = y + .7, wall = C.offset(GARDEN_WALL, .25, 'left'), s = (x: number, q: number): number => C.reach(wall, x, q).s, edge = C.curve([[-41, high, 94.9], [-38.9, high, 85.8], [-31.6, high, 88.07], [-28.6, y + .05, 89]]);
   const floor = C.plot(edge, C.lift(C.part(LIP, 0, 17.4), (_, p) => Math.min(p[1] - .03, high)), C.lift(C.reverse(C.part(wall, s(-41, 94.9), s(-32.8, 107.6))), high));
   z.ground('West block', 'terrace', floor, [], { spacing: 4 }); z.face('West block', 'stone', edge, Y.landing - 3, 'left'); site.keep(level(floor, high), { slope: 2, ledge: .1 });
+  // (beside the end of the banked wall, and under that end: only seen, for the floor lies low enough there to roll onto)
+  const under = [[-28.6, .05, 89], [-29, .25, 89.6], [-28.95, .2, 89.63], [-28.89, .15, 89.66], [-28.83, .11, 89.7], [-28.76, .07, 89.74], [-28.54, .02, 89.86]].map(([x, up, q]): Point => [x, y + up, q]);
+  z.face('West block', 'stone', C.curve(under), y - .02, 'left', { solid: false });
   railing(z, 'West railing', C.part(C.raise(C.offset(edge, .3, 'right'), .02), .3, C.lengthOf(edge) - 4));
   const { p, way, out } = LANDING, n = 13;
   P.stairs(z, 'Garden steps', { at: out(4.2), top: p[1], way, width: 2.9, steps: n, rise: (p[1] - high) / n, run: .54, paint: STEPS });

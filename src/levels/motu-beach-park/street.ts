@@ -112,9 +112,9 @@ function prow(z: Zone): void {
   // (its ledge comes down at the far end too, beside the nose of the bridge's parapet: whoever grinds home over the bridge drops onto it)
   slope(z, 'Prow nose', 84.9, -5.3, -4.2, TIER, { west: 0, east: 0, soft: true }, -1);
   z.rail(C.curve([on([71.4, -4.2], G + .08), on([S, -4.2], top), on([81, -4.2], top), on([84.5, -4.2], G + .08)]), { bare: true });
-  z.ground('Prow', CAP, area(top - .012, [S, -4.4], [S + 1.16, -4.4], [S + 1.16, -7.2], [S, -6.7]), []); z.ground('Prow bed', 'grass', bed, [], { spacing: 1.4, relief: (_x, _z, y) => y + .3 });
+  z.ground('Prow', CAP, area(top - .012, [S, -4.4], [S + 1.16, -4.4], [S + 1.16, -7.2], [S, -6.7]), []); z.ground('Prow bed', 'grass', bed, []);
   // (what grows and stands in it keeps a rider's width off the ledge along the Parade, and out of his camera's way)
-  for (const [kind, s, r, size] of [['broadleaf', 79.4, -7.7, 1.2], ['broadleaf', 78.3, -8, 1.1], ['fern', 76.5, -6.9, 1], ['flowers', 79.6, -6.6, 1], ['flowers', 77.4, -6.5, .9], ['fern', 78.6, -6.8, .9], ['flowers', 75.8, -6.4, .8]] as const) z.plant(kind, on([s, r], top + .22), size, s * 77);
+  for (const [kind, s, r, size] of [['broadleaf', 79.4, -7.7, 1.2], ['broadleaf', 78.3, -7.1, 1.1], ['fern', 76.5, -6.2, 1], ['flowers', 79.6, -6.6, 1], ['flowers', 77.4, -6.5, .9], ['fern', 78.6, -6.8, .9], ['flowers', 76, -5.8, .8]] as const) z.plant(kind, on([s, r], top - .02), size, s * 77);
 }
 
 /** THE MARKET: a stone platform of two levels. From the south a bank and a quarter, from the west a ledge, eastward steps to the arena,
