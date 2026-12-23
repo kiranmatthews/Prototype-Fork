@@ -200,6 +200,7 @@ import { inBoardLeap, ladderLeap, leapHandOpen, plantLeapGrip, type LadderLeap }
 import { LadderBoard, ladderBoardRelease } from './animation/ladderBoard';
 import { captureLadderPush, carryLadderTurn, ladderLaunchLengths, placeLadderLeap, releaseLadder, springOut, type LadderPush } from './animation/ladderLaunch';
 import { LADDER, LadderGrip, type Ladder } from './ladder';
+import { HeldLine } from './animation/heldLine';
 import { drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity } from './ropeGeometry';
 import { JAK_SLIDE, JAK_SLIDE_JUMP } from './animation/jakSlide';
 import { JAK_SKID } from './animation/jakSkid';
@@ -6861,6 +6862,7 @@ export class Player {
     this.manualArmT = 0;
     this.manualCoyoteT = 0;
     this.ropeObj = null;
+    this.heldLine.drop();
     this.ladderGrip = this.releasedLadder = null;
     this.fitRungGrips(0);
     this.ladderReach = null;
@@ -9430,6 +9432,8 @@ export class Player {
   // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
   // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
   private encounterRiderPort: EncounterRider | null = null;
+  /** A line an encounter has put in his hands. */
+  private readonly heldLine = new HeldLine();
   /** Tricks landed from one rail onto another (or the same one again), counted for an encounter to watch. */
   private railTrickLandings = 0;
   /** The pull his own flight took off his vertical speed this step (m/s² over the step), 0 on a step that took
@@ -9477,9 +9481,12 @@ export class Player {
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),
-      face: (x, z) => {
+      face: (x, z, most = Math.PI) => {
         if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
-        player.visualYaw = wrapAngle(Math.atan2(x, z) - Math.PI);
+        player.visualYaw = wrapAngle(player.visualYaw + THREE.MathUtils.clamp(wrapAngle(Math.atan2(x, z) - Math.PI - player.visualYaw), -most, most));
+      },
+      hold: (grip, along, strain) => {
+        if (player.state === 'ride' && player.grounded && !player.freeSkate && !player.isBailing) player.heldLine.take(grip, along, strain);
       },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
@@ -35382,9 +35389,12 @@ export class Player {
       if (this.ladderSpot || this.reachRecovery.active)
         this.reachRecovery.follow(this.ladderSpot, this.animationRig, dt);
     } else this.reachRecovery.reset();
+    if (this.isBailing || this.state !== 'ride' || this.playerAnimationBridge.previewActive) this.heldLine.drop();
+    const lineHeld = this.heldLine.live;
+    if (lineHeld) this.heldLine.pose(this.animationRig, dt);
     // The last gaze change must carry the skull with the neck even
     // on ticks where every hold is in reach without a second IK pass.
-    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush)
+    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush || lineHeld)
       this.characterProportionLayer.refreshHeadPlacement();
     if (!this.playerAnimationBridge.previewActive) {
       if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup);

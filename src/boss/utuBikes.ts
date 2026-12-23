@@ -148,7 +148,7 @@ const FRAME: Record<BikeKind, () => UtuKit> = {
     k.add(new THREE.BoxGeometry(9.6, 1.0, 3.5), dark, 'leather', [-.1, B + 1.0, 0]);
     k.pair(s => {
       for (const [x, y, w, h, lean] of [[2.9, 4.75, 3.5, 1.15, .1], [-.5, 4.62, 3.0, 1.0, 0], [-3.5, 4.75, 2.8, 1.1, -.1]] as const) {
-        k.add(new THREE.BoxGeometry(w, h, .22), red, 'gloss', [x, y, s * 1.86], [s * -.12, 0, lean]).add(new THREE.BoxGeometry(w * .92, .1, .26), GOLD, 'chrome', [x, y + h * .32, s * 1.84], [s * -.12, 0, lean]);
+        k.add(new THREE.BoxGeometry(w, h, .22), red, 'skin', [x, y, s * 1.86], [s * -.12, 0, lean]).add(new THREE.BoxGeometry(w * .92, .1, .26), GOLD, 'chrome', [x, y + h * .32, s * 1.84], [s * -.12, 0, lean]);
         for (let i = 0; i < 4; i++) for (const q of [-.42, .2]) k.add(new THREE.SphereGeometry(.07, 7, 5), CHROME, 'chrome', [x + (i / 3 - .5) * w * .86, y + q * h, s * 2.0]);
       }
       // Mudguards over each wheel.

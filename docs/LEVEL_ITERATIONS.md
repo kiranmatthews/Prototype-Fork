@@ -19554,3 +19554,21 @@ Found while testing stepping stones and slanted pit edges for the Treehouse Trai
 - **Checks:** `npm run check:utu-boys`, `check:levels`, `check:campaign`, `check:level-select`, `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,163,672 bytes in 3,390 files). In headless Chromium on the production build at MAX/native (1920 × 1080), the fight was opened from Level Select, stepped through with `L` and `K`, and played by input from the first wave to the results screen, with no console errors.
 - **Still failing on `main`, untouched here:** `npm run check:sound-check` stops at the ladder, rope ladder and rigging parts, which have no entry in its audio plan yet, and `tools/test-footstep-audio.mjs` stops at a contact in the run (“run left”, frame 177).
 - **Not judged:** how it feels in a person's hands, and how it sounds. Nobody has listened to it yet.
+
+## 2026-12-23 — The Utu Boys: second round, the rig and what the danger looks like
+
+**About 1 hour 25 minutes** (04:10–05:35 UTC), started once the first version was live. Rig and gameplay only; the characters' design is unchanged.
+
+- **The truck about to drive over him:** the big one first draws up alongside, so that its glowing belly and the cyan bottle under it are seen side on. Before each pass he now noses into the picture, and both show about two seconds before he arrives. He keeps his distance from a rider who stands at that end.
+- **The rope that comes round twice:** the first time it comes cold and harmless, to be watched, with the same two claps.
+- **The cold string he can jump on:** ripples run out from it right next to him from the start. The tyre he sent back bounces along it three times, with its lights out, to show what the string does.
+- **Hits:** the chain stops for an eighth of a second where it caught him, still hot, and drops to the slab afterwards. A string rings too fast to follow, so it stands still where it touched him.
+- **Rig:** in the hammer throw both his fists are on the chain, and he leans back against the weight and steps round on the spot (`src/animation/heldLine.ts`; an encounter asks for it with `EncounterRider.hold`). Whoever holds the chain has it wound round his fist. After the throw it flies off behind the big one instead of lying on the slab.
+
+**Difficulty, by the same simulated player:** 7.7 deaths for the average one and 2.7 for a good one, wrong guesses included. It was 7.2 and 2.9 before, and 1.8 and 1.3 against the chief.
+
+**Read by fresh eyes again,** from stills, by a third AI agent. The truck, which the last one misread, was now read right, though it was only half sure. The hot rope that comes round twice was still answered with one jump. In play its two claps are heard and it has been shown cold first; stills carry neither. The tyre drew its eye away from the string he should jump on; the tyre's lights and the earlier ripples were changed after that and have not been read again.
+
+- **Checks:** `npm run check:utu-boys` (every part, run in three groups; now also that both fists are on the chain), `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,171,729 bytes in 3,390 files). The fight is won without a death in 256 s, in 259 s and 267 s from the slab's ends, and in 257 s by a rider a third of a second late. In headless Chromium on the production build it was played by input from the first wave to the end at MAX/native (1920 × 1080), and the results screen was checked in a second run, with no console errors.
+- **Found on the way:** with the truck nosing in, an exact rider near the slab's right end died under it every time. It now holds back from him, and exact riders from nine places on the slab come through.
+- **Not judged:** still no person has played it or listened to it.
