@@ -39,10 +39,10 @@ stays the ordinary collider it is, but no wallride takes hold of it. Use it for
 the unseen walls that hold a side view to its line: beside a plain `invisible`
 one, a rider who holds Grind and faces it rides along thin air.
 
-A wallride starts on the face he has met: at the end of a thick block (its sides
-nearer to each other than its ends) there is none. In a side view, a `zone` with
-`sideOn`, no face that stands across the line is ridden, since the ride would lead
-out of the picture.
+A wallride starts on the face he has met. Only a wall less than 2.2 m thick is
+ridden along its long side whichever part of it he meets. In a side view, a `zone`
+with `sideOn`, no face that stands across the line is ridden, since the ride would
+lead out of the picture.
 
 ## Steep ground met at speed
 

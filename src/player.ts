@@ -14994,9 +14994,10 @@ export class Player {
     const nx = face.normal.x / length, nz = face.normal.z / length;
     // (down the face or along it he goes where the ground takes him)
     if ((this.pos.x - fromX) * nx + (this.pos.z - fromZ) * nz > -1e-4) return false;
-    // (still on that mesh, on its face or lifted onto its deck: the ground follow has him)
-    if (found && found.mesh === mesh &&
-        found.y <= this.pos.y + (found.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8)) return false;
+    // (still on that mesh, on its face or lifted onto its deck: the ground follow has him. A walker goes on across the next
+    // face at his height too: where two lengths of a round tunnel overlap, the one he comes from is over him all the way)
+    if (found && found.y <= this.pos.y + (found.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : .8) &&
+        (found.mesh === mesh || !this.isBailing && found.vert === true && found.y > this.pos.y - .8)) return false;
     // Is that mesh over him? Looked for from above its top, down to the highest he could still be set onto.
     const top = FACE_BOX.setFromObject(mesh).max.y + .5, reach = this.pos.y + .8;
     if (!(top > reach)) return false;
@@ -24039,13 +24040,16 @@ export class Player {
         return false;
       const extX = w.max.x - w.min.x;
       const extZ = w.max.z - w.min.z;
-      const alongZ = extX <= extZ; // thin in X → wall runs along Z (normal ±X); else along X
+      // Thin in X → wall runs along Z (normal ±X); else along X. A block thick both ways has no long side
+      // to speak of (it can be metres from the end he ran into): he rides the face he has met.
+      const outside = (min: number, max: number, at: number) => Math.max(min - at, at - max);
+      const alongZ = legacyFarFaceReplay() || Math.min(extX, extZ) <= 2 * FACE_REACH ? extX <= extZ
+        : outside(w.min.x, w.max.x, this.pos.x) >= outside(w.min.z, w.max.z, this.pos.z);
       // Outward normal: points from the wall face back toward the skater.
       const nx = alongZ ? (this.pos.x >= (w.min.x + w.max.x) / 2 ? 1 : -1) : 0;
       const nz = alongZ ? 0 : this.pos.z >= (w.min.z + w.max.z) / 2 ? 1 : -1;
       if (!this.wallrideFacesWall(nx,nz)) return false;
       if (this.wallStandsAcrossLine(level, nx, nz)) return false;
-      // He rides the face he has met. The long side of a thick block can be metres from the end he ran into.
       const away = nx ? Math.abs((nx > 0 ? w.max.x : w.min.x) - this.pos.x) : Math.abs((nz > 0 ? w.max.z : w.min.z) - this.pos.z);
       if (away > FACE_REACH && !legacyFarFaceReplay()) return false;
       this.wallPath = null;
