@@ -328,7 +328,7 @@ let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
-  const park=!desert&&(!!level.shopifyPark||!!level.shopifySet);
+  const park=!desert&&level.shopifyLook;
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
     ? MAP_SHADOW_HALF
     : park ? PARK_SHADOW_HALF : SHADOW_HALF;
