@@ -868,7 +868,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const wide = 3.2, hem = perch + 4.4, mid = spring + 3.4 + wide / 2, rope = mid + 4.6;
   ropeLadder(mid, hem, 6.2, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   // (whoever holds Jump on the arrows would be thrown over the net, and past the rope as often as not: the yard over it sends him down on it)
-  add({ t: 'platform', p: [r(spring + 3.9), r(perch + 7.35), LINE], s: [6.4, .5, 1.1], color: BLUE, edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.35, LINE - 1.3, .26, .26, 1.6);
+  add({ t: 'platform', p: [r(spring + 3.9), r(perch + 7.35), LINE], s: [6.4, .5, 1.1], tex: 'pavement', color: BLUE, paint: 'blue|blue|free', edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.35, LINE - 1.3, .26, .26, 1.6);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-3.5, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
