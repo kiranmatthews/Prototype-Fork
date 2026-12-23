@@ -81,9 +81,34 @@ export function controllerGlyph(family: ControllerFamily, index: number): Prompt
   return { family, label:label??`Button ${index+1}`, url:file?ROOT+file:svgGlyph(String(index+1)), fallback:!file };
 }
 
+const STICK_ART: Record<ControllerFamily, readonly [all: string, side: string]> = {
+  xbox: ['xbox/T_X_L_2D.png', 'xbox/T_X_L_X.png'],
+  steamdeck: ['xbox/T_X_L_2D.png', 'xbox/T_X_L_X.png'],
+  // The PS4 pack's X and Y sheets are swapped: its Y file carries the left and right arrows.
+  ps4: ['ps4/T_P4_l_2D_Stylized.png', 'ps4/T_P4_l_Y_Stylized.png'],
+  ps5: ['ps5/T_P5_L_2D.png', 'ps5/T_P5_L_X.png'],
+  switch: ['switch/T_S_L_2D.png', 'switch/T_S_L_X.png'],
+};
+/** The pack has single caps only. One picture of the four arrow keys (3:2), or of left and right (2:1), each with the way on lit: the right hand's
+ * keys, so that the left one is free for the buttons, and in the same place on every keyboard. */
+function movementKeys(side: boolean): string {
+  const cap = (x: number, y: number, turn: number, lit = 1): string =>
+    `<g opacity="${lit}"><rect x="${x + 1}" y="${y + 5}" width="58" height="57" rx="10" fill="#121212"/><rect x="${x + 2}" y="${y + 2}" width="56" height="54" rx="9" fill="#292929" stroke="#3a3a3a" stroke-width="3"/><path transform="translate(${x + 30} ${y + 29}) rotate(${turn})" d="M0-14 12 0H4.500V13H-4.500V0H-12Z" fill="#fff"/></g>`;
+  const [width, height, caps] = side ? [128, 64, cap(0, 0, 270, .28) + cap(66, 0, 90)] as const
+    : [192, 128, cap(66, 0, 0) + cap(0, 64, 270, .5) + cap(66, 64, 180, .5) + cap(132, 64, 90, .5)] as const;
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${caps}</svg>`)}`;
+}
+/** Movement is an axis: the stick with its arrows, or the movement keys. */
+export function movementGlyph(family: ControllerFamily | 'keyboard', side: boolean): PromptGlyph {
+  return family === 'keyboard' ? { family, label: side ? 'Right arrow' : 'Arrow keys', url: movementKeys(side) }
+    : { family, label: 'Left stick', url: ROOT + STICK_ART[family][side ? 1 : 0] };
+}
+
 export class InputPromptSystem {
   private pad: Gamepad | null = null;
   private touch = false;
+  private typing = false;
+  private byHand = false;
   private hostFamily: ControllerFamily | null = null;
   private override: ControllerFamily | null = null;
   private provider: PromptGlyphProvider | null = null;
@@ -92,14 +117,21 @@ export class InputPromptSystem {
   constructor() {
     try { const saved=localStorage.getItem(PROMPT_STYLE_KEY); if(CONTROLLER_FAMILIES.includes(saved as ControllerFamily)) this.override=saved as ControllerFamily; } catch { /* optional storage */ }
   }
-  get family(): PromptFamily { return this.hostFamily ?? (this.pad ? this.override ?? detectControllerFamily(this.pad.id) : this.touch ? 'touch' : 'keyboard'); }
+  get family(): PromptFamily { return this.hostFamily ?? (this.typing && this.byHand ? 'keyboard' : this.pad ? this.override ?? detectControllerFamily(this.pad.id) : this.touch ? 'touch' : 'keyboard'); }
   get gamepad(): Gamepad | null { return this.pad; }
   get controllerModel() { return detectControllerModel(this.pad, this.hostFamily); }
   get controllerOverride(): ControllerFamily | null { return this.override; }
   get revision(): number { return this.revisionValue; }
-  update(pad: Gamepad | null, touch: boolean): void {
+  /** For a course that names its buttons aloud (src/coach/): there the keyboard used last wins over a pad that only lies on the
+   *  desk, and over a screen that could be touched. Everywhere else a connected pad keeps its own prompts. */
+  followHands(on: boolean): void {
+    const before = this.family; this.byHand = on;
+    if (before !== this.family) this.changed();
+  }
+  /** `typing`: the keyboard was used last (`followHands`). */
+  update(pad: Gamepad | null, touch: boolean, typing = false): void {
     const before = `${this.family}:${this.pad?.id}:${this.pad?.mapping}`;
-    this.pad = pad?.connected ? pad : null; this.touch = touch;
+    this.pad = pad?.connected ? pad : null; this.touch = touch; this.typing = typing;
     if (before !== `${this.family}:${this.pad?.id}:${this.pad?.mapping}`) this.changed();
   }
   setControllerOverride(value: ControllerFamily | null): void {
@@ -117,6 +149,7 @@ export class InputPromptSystem {
   resolve(action: InputAction): PromptGlyph | null {
     if (this.family==='touch') return null;
     const supplied=this.provider?.(action,this.family); if(supplied)return supplied;
+    if(action==='move'||action==='moveSide')return movementGlyph(this.family,action==='moveSide');
     const binding=INPUT_BINDINGS[action];
     if(this.family==='keyboard')return keyboardGlyph(binding.key);
     if(this.pad?.mapping!== 'standard' && this.pad && !this.hostFamily && !this.override)

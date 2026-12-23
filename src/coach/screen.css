@@ -1,0 +1,39 @@
+/* The coach: a subtitle at the edge of the picture and a button beside the rider. No boxes. */
+.coach { position:fixed; inset:0; z-index:13; pointer-events:none; overflow:hidden; }
+.coach[hidden], .coach [hidden],
+body:is(.storm-dialogue-active,.world-map-active,.game-shell-modal,.game-shell-transitioning,.game-startup-loading,.ed-active,.tool-panel-open,.character-lab-open,.animation-studio-open,.game-field-studio-open,.bonus-travel-active) .coach { display:none; }
+.coach-caption { position:absolute; left:50%; bottom:max(4.4vh, calc(env(safe-area-inset-bottom) + 14px)); transform:translateX(-50%); width:max-content; max-width:min(46em, calc(100vw - 72px)); margin:0;
+  font:700 clamp(18px, 3.15vh, 40px)/1.3 var(--font-secondary); color:#e9eef0; text-align:center; text-wrap:balance; text-shadow:0 0 3px #000, 0 2px 3px #000, 0 0 12px #000a; }
+.coach-caption-keys { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; column-gap:.26em; }
+.coach-caption-keys [data-prompt-word] { white-space:nowrap; }
+.coach-caption-keys .coach-glued { margin-left:-.2em; }
+.coach-caption-keys .coach-held { display:inline-flex; align-items:center; column-gap:.1em; }
+/* Lines end between words, where the language has no spaces to show them, and Korean ones at its spaces (the painter counts on it). */
+.coach-caption:lang(ja) { word-break:auto-phrase; }
+.coach-caption:lang(ko) { word-break:keep-all; }
+.coach-caption-keys .input-glyph { --prompt-icon-size:1.7em; margin-block:-.2em; }
+/* The space bar's picture is mostly the air above and below it. It is the key that is named most: large enough to read. */
+.coach-caption-keys .input-glyph[data-input-action="jump"][data-prompt-family="keyboard"] { --prompt-icon-size:2.7em; margin:-.7em -.08em; }
+.coach-cue { position:absolute; left:0; top:0; display:flex; align-items:center; gap:.42em; width:max-content; font:700 clamp(19px, 3.5vh, 44px)/1 var(--font-secondary); color:#fff; will-change:transform; }
+.coach-word { white-space:nowrap; padding:.1em .06em; text-shadow:0 0 3px #000, 0 2px 3px #000; }
+.coach-key { position:relative; display:grid; place-items:center; min-width:1.95em; height:1.95em; border-radius:999px; background:#fff8e6; box-shadow:0 3px 8px #0007; }
+.coach-key .input-glyph { --prompt-icon-size:1.72em; }
+.coach-key:has([data-prompt-family="keyboard"]) { border-radius:.5em; padding:0 .14em; }
+.coach-key .input-glyph[data-input-action="jump"][data-prompt-family="keyboard"] { --prompt-icon-size:2.75em; margin-block:-.6em; }
+.coach-key .input-glyph[data-input-action="move"] { --prompt-icon-size:2.1em; }
+.coach-key:has([data-input-action="move"][data-prompt-family="keyboard"]) { height:2.35em; padding:0 .2em; }
+.coach-key .input-glyph[data-input-action="moveSide"][data-prompt-family="keyboard"] { --prompt-icon-size:1.45em; }
+.coach-key[data-how="hold"]::before { content:""; position:absolute; inset:-.32em; border-radius:999px; z-index:-1; background:conic-gradient(#ffd278 calc(var(--fill,0)*360deg), #0008 0); }
+/* Touch has words for buttons, and the real button in view: it glows (coach-thumb). */
+.coach-key .input-glyph-touch-text { padding:.2em .6em; color:#fff8e6; }
+.coach-key:has(.input-glyph-touch-text) { height:1.6em; border-radius:.5em; background:#10191c; }
+.coach-key[data-how="hold"]:has(.input-glyph-touch-text)::before { content:none; }
+.coach-thumb { position:absolute; border-radius:999px; box-shadow:0 0 0 4px #ffd278; }
+.coach-thumb:is([data-lean="up"],[data-lean="right"]) { box-shadow:0 0 0 3px #ffffffb0; }
+/* Composited: this layer's ink is painted under the CRT. A filter, never opacity: the prompt painter multiplies
+   the opacity of every ancestor of a glyph. */
+body.game-interface-composited .coach { filter:opacity(0) !important; }
+/* Touch controls on: thumbs own the bottom at every size, so the words sit between fruit and lives. */
+body.tc-on .coach-caption { bottom:auto; top:max(10px, env(safe-area-inset-top)); max-width:min(34em, calc(100vw - 390px - 2*max(env(safe-area-inset-left), env(safe-area-inset-right)))); }
+@media (max-width:820px) and (orientation:portrait) { body.tc-on .coach-caption { top:calc(max(8px, env(safe-area-inset-top)) + 94px); max-width:calc(100vw - 32px); } }
+@media (max-height:479px), (max-width:600px) and (orientation:portrait) { .coach-caption { font-size:17px; } }

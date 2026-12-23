@@ -203,7 +203,9 @@ export function mapParkTransitions(group: Mesh[], hinted: boolean): MeasuredTran
   // of a ramp as a fan, whose slivers lie beside each other. There the next
   // triangle is above where it rises from the edge the two share.
   const ridden=new Uint8Array(faces.length),climb:number[]=[];
-  for(let i=0;i<faces.length;i++)if(transition[i]&&faces[i].normal.y>PARK_WALL_NORMAL_Y){ridden[i]=1;climb.push(i);}
+  // A park of our own says which of its faces are such a wall (`climbed`: how many of the mesh's indices, from the first).
+  // Read from the middles alone, one triangle of every four-cornered face stayed a plain wall where a lip rises or falls.
+  for(let i=0;i<faces.length;i++)if(transition[i]&&(faces[i].normal.y>PARK_WALL_NORMAL_Y||faces[i].index<((faces[i].mesh.userData.climbed as number|undefined)??0))){ridden[i]=1;climb.push(i);}
   const along=new Vector3(),apex=new Vector3();
   for(let at=0;at<climb.length;at++){
     const face=faces[climb[at]],wall=face.normal.y<=PARK_WALL_NORMAL_Y;

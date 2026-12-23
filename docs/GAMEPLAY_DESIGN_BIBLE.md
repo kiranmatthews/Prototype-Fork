@@ -1165,11 +1165,12 @@ boulderChase: {
 ```
 The engine rejects the whole level if the chase breaks its limits (`validBoulderChase` in
 `src/boulderChase.ts`): radius 1–12 m, speed and every pace 2–35 m/s, one pace per leg
-(`shelters + 1`), `headStart` ≥ 2 × radius + 4 m, a path longer than twice the head start, and each
-shelter 18–480 m long along the path, starting ≥ 3 × radius + 30 m after the previous shelter (or
-the path start) and ending ≥ 3 × radius + 20 m before the path's end. A long shelter holds a whole
-scene without a boulder. How each boulder arrives (`releases`), the camera (`shots`) and what comes
-down on the way (`cue`) are level data too: see `docs/LEVEL_FILE_FORMAT.md`.
+(`shelters + 1`), `headStart` from 2 × radius + 4 m to 100 m, a path longer than twice the head
+start, and each shelter 18–480 m long along the path, starting ≥ 3 × radius + 30 m after the previous
+shelter (or the path start) and ending ≥ 3 × radius + 20 m before the path's end, or before the
+`brink`. A long shelter holds a whole scene without a boulder. How each boulder arrives (`releases`),
+how its pace changes on the way (`paceKeys`), the camera (`shots`) and what comes down on the way
+(`cue`) are level data too: see `docs/LEVEL_FILE_FORMAT.md`.
 Lane 7–8 m wide (1.3–1.5 × the 5.2 m diameter), hazards that ask for a lateral step or a jump and
 never a stop. Check: run each leg at 8 m/s with one mistake; the boulder must not reach the
 shelter first. On the board use paces above cruise. Paces of 23–30 m/s require the rider to charge.
