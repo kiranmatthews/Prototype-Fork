@@ -582,6 +582,16 @@ await withBlockworksRuntime(async r => {
       // Her stone neck: over the breaks of the worst of them goes who hops at the red edge, though Jump is up a moment after it and not before; and not who has Grind down and leaves it at that.
       const neck = who => { fresh(1, 'brood 1', 'stare'); boss.health = 5; settle(); let on = false; run(who, 30, () => { on ||= !!d.mount; return d.health < 5 || on && !d.mount && p.state === 'grind' && boss.track.laneOfRail(p.grindRail) >= 0 || p.state === 'dead'; }); assert.ok(on, 'never got on to it'); return d.health < 5; };
       const pilot = new Hands(r); assert.ok(neck({ sample: () => (d.mount || p.state === 'air' && boss.left ? { moveX: pilot.balance(), grindHeld: true } : pilot.sample(d)) }) === false, 'he went over the breaks without a hop'); assert.ok(neck(Object.assign(new Hands(r), { edge: .05 })), `off her stone neck at a break (${d.beat}, ${p.state})`);
+      // Up her tail, which has two bends in it: the stick is still over with the needle at every hop, and wherever it goes to under him he comes down on it.
+      for (const first of [1, -1]) {
+        fresh(3); run(new Pilot(r), 60, () => d.finale?.on); assert.ok(d.finale?.on, 'never got on to her tail'); const { tail } = boss.finale; let stick = first, hops = 0;
+        for (; tail.s0 + 60 > d.rider.s; stick = -stick, hops++) {
+          tail.whips.length = 0; const from = d.rider.s - tail.s0; p.balance = p.balanceVel = 0; for (let i = 0; i < 3; i++) step({ moveX: stick, jumpHeld: true, grindHeld: true });
+          for (let i = 0; i < 90 && (i < 8 || p.state === 'air'); i++) step({ moveX: i < 12 ? stick : 0, grindHeld: p.vVel < 3 && i > 6 });
+          assert.ok(p.state === 'grind' && d.finale.on, `off her tail with the needle: from ${round(from)} m up it, the stick at ${stick} (${p.state}, ${round(tail.rail.closestXZ(p.pos).distXZ)} m beside it)`);
+        }
+        assert.ok(hops > 4, `${hops} hops up her tail`);
+      }
       // And the last climb: one thing at a time, and none before he has his trucks down again after the last.
       fresh(2, 'brood 2'); rider = new Hands(r); fell = 0; const met = [], seen = new Set();
       run(rider, 90, () => {

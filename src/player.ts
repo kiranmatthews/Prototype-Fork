@@ -18656,9 +18656,10 @@ export class Player {
   /** A hop off a line with a drop beside it (`Rail.hopsTo`): the sideways pace that has him over one of its lines as he comes down, the nearest to where `lat` (m/s)
    * would take him. With the stick in the middle that is the one he left, for as long as it runs on under him. Which it is; or null where none is named, and he goes as `lat` has it. */
   private aimHop(from: Rail, level: Level, lat: number): Rail | null {
-    const rise = this.airGravityAt(1), fall = this.airGravityAt(-1), v = this.vVel;
-    const left = v / rise + Math.sqrt((v * v / rise + 2 * (this.pos.y - this.hopFromY)) / fall);
-    if (!(v > 0 && left > 0)) return from;
+    if (this.vVel <= 0) return from;
+    // (how long it is until he is as low again as he left it, a step at a time: the board hangs at the top of its arc)
+    let left = 0;
+    for (let v = this.vVel, y = this.pos.y - this.hopFromY; (v > 0 || y > 0) && left < 2; left += CONST.fixedStep) { v -= this.airGravityAt(v) * CONST.fixedStep; y += v * CONST.fixedStep; }
     this.hopSpan ||= left;
     const ahead = this.speed * left, stick = lat * this.hopSpan; // (m along the line, and across it)
     _hopEnd.copy(this.pos).addScaledVector(this.axisF, ahead);
@@ -18668,9 +18669,10 @@ export class Player {
     let best = Infinity, to = from;
     for (const rail of lines) {
       if (!rail.grindable || (stick === 0 && rail !== from)) continue;
-      const { point } = rail.closestXZ(_hopEnd), dx = point.x - _hopEnd.x, dz = point.z - _hopEnd.z;
-      if (Math.abs(dx * this.axisF.x + dz * this.axisF.z) > .5) continue; // (it does not run as far as that, or not yet)
-      const across = dx * this.axisL.x + dz * this.axisL.z, off = Math.abs(across - stick);
+      const { point, tangent } = rail.closestXZ(_hopEnd), dx = point.x - _hopEnd.x, dz = point.z - _hopEnd.z, on = tangent.x * this.axisF.x + tangent.z * this.axisF.z;
+      if (Math.abs(on) < .5 || Math.abs(dx * tangent.x + dz * tangent.z) > .5) continue; // (it does not run as far as that, or not yet)
+      // Level with him, that is: a line on a bend is nearest to him somewhat before that, or after.
+      const past = (dx * this.axisF.x + dz * this.axisF.z) / on, across = (dx - tangent.x * past) * this.axisL.x + (dz - tangent.z * past) * this.axisL.z, off = Math.abs(across - stick);
       if (off < best) { best = off; to = rail; this.grindAirLat = across / left; }
     }
     return to;
