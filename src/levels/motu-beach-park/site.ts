@@ -1,5 +1,6 @@
 import type { ParkPlan } from '../../parkKit/plan';
 import type { Curve, Point } from '../../parkKit/curves';
+import { Stock } from './props/stock';
 
 /** Ground the hill has to keep clear of. */
 export interface Clearing {
@@ -8,10 +9,11 @@ export interface Clearing {
   /** How far under it the rock stays, how steeply the rock climbs away from it (rise over run), and how wide it stays level first. */
   under?: number; slope?: number; ledge?: number;
 }
-/** What the districts share while the park is put down: the plan, and the ground the hill has to keep clear of. The
- * hill is laid last (hill.ts), under and beside everything that was ridden into it. */
+/** What the districts share while the park is put down: the plan, the town's stock of houses, cars and lamps, and the ground the hill has
+ * to keep clear of. The hill is laid last (hill.ts), under and beside everything that was ridden into it. */
 export class Site {
   readonly clear: Clearing[] = [];
+  readonly town = new Stock();
   constructor(readonly plan: ParkPlan) {}
   /** The rock stays under this closed line (at the height of its corners) and rises again beside it. */
   keep(line: Curve, o: Partial<Clearing> = {}): void { this.clear.push({ line, under: .5, slope: 1.7, ledge: 1, ...o }); }

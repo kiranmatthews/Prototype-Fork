@@ -32,6 +32,8 @@ interface Piece { zone: number; name: string; paint: string; solid: boolean; vis
 /** A mesh component holds at most this many corners and this many triangles. (The level format allows 4,096 of each. Small
  * parts have short numbers, and more of them can be left undrawn where nobody looks.) */
 const CORNERS = 500, FACES = 4000;
+/** (and stands in at most this many other places: see `validCopies`) */
+const COPIES = 1000;
 /** (A corner that is not a number is a slip in the plan: without this it would show only as a piece that is missing.) */
 function whole(name: string, s: Surface): void { for (const v of s.positions) if (!Number.isFinite(v)) throw new Error(`Park kit: '${name}' has a corner that is not a number`); }
 function sound(c: CustomComponent): void { if (![...c.p, ...(c.pts ?? []).flat()].every(Number.isFinite)) throw new Error(`Park kit: '${c.nm ?? c.t}' has a corner that is not a number`); }
@@ -78,7 +80,7 @@ export class ParkPlan {
   }
   /** A thing that stands in many places (`Zone.repeat`): it is built once, on a plan of its own. */
   repeat(zone: number, places: readonly Stand[], make: (z: Zone, place: Stand) => void): void {
-    const own = new ParkPlan(); make(own.zone('Repeated'), places[0]); this.repeated.push({ zone, places, own });
+    const own = new ParkPlan(); make(own.zone('Thing'), places[0]); this.repeated.push({ zone, places, own });
   }
   line(zone: number, component: CustomComponent): void { sound(component); this.lines.push({ ...component, grp: zone }); }
   add(zone: number, component: CustomComponent): void { sound(component); this.others.push({ ...component, grp: zone }); }
@@ -106,10 +108,11 @@ function stood(parts: readonly CustomComponent[], places: readonly Stand[]): Cus
   } }; });
   return parts.flatMap(c => {
     if (c.t === 'mesh') {
-      const [first, ...rest] = ways.map(({ turn, size, move }): PartCopy => { const p = move(c.p); return [cm(p[0] - c.p[0]), cm(p[1] - c.p[1]), cm(p[2] - c.p[2]), Math.round(turn * 10) / 10, ...(size === 1 ? [] : [Math.round(size * 1e3) / 1e3])] as unknown as PartCopy; });
-      if (first[4] === undefined) return [{ ...c, ...(rest.length ? { copies: rest } : {}) }];
-      const p: [number, number, number] = [c.p[0] + first[0], c.p[1] + first[1], c.p[2] + first[2]], s = first[4]; // (the first stands in another size than it was built in)
-      return [{ ...c, p, s: [s, s, s], ...(rest.length ? { copies: rest.map(([x, y, z, turn, size = 1]) => [cm(x - first[0]), cm(y - first[1]), cm(z - first[2]), turn, Math.round(size / s * 1e3) / 1e3] as PartCopy) } : {}) }];
+      // (what is repeated within the thing stands so often in each of its places)
+      const [first, ...rest] = ways.flatMap(({ turn, size, move }) => [[0, 0, 0, 0] as PartCopy, ...c.copies ?? []].map(([x, y, z, more, times = 1]) => ({ p: move([c.p[0] + x, c.p[1] + y, c.p[2] + z]), turn: turn + more, size: size * times })));
+      if (rest.length > COPIES) throw new Error(`Park kit: '${c.nm}' would stand in ${rest.length + 1} places; ${COPIES + 1} is the most`);
+      const copies = rest.map(({ p, turn, size }): PartCopy => { const by = Math.round(size / first.size * 1e3) / 1e3, to: PartCopy = [cm(p[0] - first.p[0]), cm(p[1] - first.p[1]), cm(p[2] - first.p[2]), Math.round((turn - 360 * Math.round(turn / 360)) * 10) / 10]; if (by !== 1) to.push(by); return to; });
+      return [{ ...c, p: first.p, ...(first.size === 1 ? {} : { s: [0, 1, 2].map(k => (c.s?.[k] ?? 1) * first.size) as [number, number, number] }), ...(copies.length ? { copies } : {}) }]; // (the first may stand in another size than it was built in)
     }
     return ways.map(({ turn, size, move }, i): CustomComponent => ({ ...c, p: move(c.p), ...(c.nm && i ? { nm: `${c.nm} ${i + 1}` } : {}), ...(c.yaw === undefined ? {} : { yaw: c.yaw + turn }),
       ...(c.pts ? { pts: c.pts.map(([x, z, bevel, y = 0]) => { const q = move([x, y, z], [0, 0, 0], [0, 0, 0]); return [q[0], q[2], bevel, q[1]] as [number, number, number, number]; }) } : {}), ...(c.rise === undefined ? {} : { rise: c.rise * size }), ...(c.w === undefined ? {} : { w: c.w * size }) }));

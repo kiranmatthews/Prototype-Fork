@@ -4,6 +4,7 @@ import { fill } from '../../parkKit/fill';
 import type { PutOptions, Zone } from '../../parkKit/plan';
 import { surface, type Surface } from '../../parkKit/surfaces';
 import { SEA, type XZ } from './lines';
+import { woods } from './props/green';
 
 // THE TOWN'S GROUND. The park is the point in the middle of a bay: west of it a long beach under a promenade and a boulevard, east of it
 // the marina behind its mole, behind it the town, and round everything a green ridge that runs out into two capes. Nobody rides here. All
@@ -12,6 +13,8 @@ import { SEA, type XZ } from './lines';
 
 /** The levels of the town: its streets and promenades, the quay the boats lie at, the sand under the sea wall. */
 export const TOWN = { street: .6, quay: -2.2, sand: -2.75 } as const;
+/** How far behind the middle of the street the woods begin: the town has what lies between. */
+export const WOODS = 108;
 /** How it is put down: felt by whoever leaves the park, and too far off to throw a shadow. */
 const GROUND: PutOptions = { ward: true, shadow: false };
 const flat = (knots: readonly Knot[], y: number, step = 7): Curve => C.lift(C.spline(knots, { step }), y);
@@ -172,4 +175,11 @@ function terrain(z: Zone): void {
     for (const k of f) { let id = coat.ids.get(k); if (id === undefined) { coat.ids.set(k, id = coat.ids.size); coat.s.positions.push(...points[k]); coat.s.normals.push(0, 1, 0); coat.s.uvs.push(points[k][0], points[k][2]); } coat.s.indices.push(id); }
   }
   for (const [paint, { s }] of coats) z.put('Land', paint, s, GROUND);
+  // THE WOODS on the ridge, from above the town up over its crest, and along the capes' backs
+  const on = (x: number, q: number): number => {
+    for (let i = 0; i < made.triangles.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => points[made.triangles[i + k]]), den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (q - c[2])) / den, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (q - c[2])) / den; if (u >= 0 && v >= 0 && u + v <= 1) return a[1] * u + b[1] * v + c[1] * (1 - u - v); }
+    return land(x, q);
+  };
+  const back = crest[0], town = C.offset(C.part(STREET, 30, C.lengthOf(STREET) - 30), WOODS, 'right'), spine = C.lengthOf(back), strip = (from: number, to: number): Curve => { const line = C.part(back, from, to); return C.curve([...C.offset(line, 24, 'left').points, ...C.offset(line, 24, 'right').points.slice().reverse()], true); };
+  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], on, { every: 21, seed: 3, size: [.8, 1.6], clear: (x, q) => on(x, q) < 7 });
 }
