@@ -296,8 +296,8 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   A2.x = b.end; A2.top = b.eastY;
 }
 // 6 · PIPE, RAIL, PIPE. The way over is a rail above a low deck, and where the rail ends two lines of boxes go on with it:
-// one Grind, held from the hang to the wall, carries him along all three. Nothing hangs on it. The deck runs through beneath,
-// and whoever comes down on it goes through the same boxes on his own wheels.
+// one Grind, held from the hang to the wall, carries him along all three. Nothing hangs on it. The deck runs through beneath, and
+// whoever comes down on it meets the cargo bot, and then goes through the same boxes on his own wheels or up onto them.
 {
   part('grind');
   const top = A2.top, x = A2.x, low = r(top - 2.7);
@@ -314,8 +314,9 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   row(two, low, ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Rail: and on');
   const b = pipe('Rail: the wall after', r(two + 6 * BOX + 4.4), low, 2, [0, 3.5], [0, 2], MINT);
   deck(down.end - .05, b.west + .05, low, 'Rail: the low deck', PALE);
-  // It stays asleep while he is still in the pipe, and wakes with its box towards him: he rides through the box, never into its back.
-  foe('carrier', a.east + 7.5, low, 'Rail: a cargo bot under the rail', { ...legs(6, 1.8), wake: 7.4, phase: r(legs(6, 1.8).range / 1.8 + 28 / 60) });
+  // It stays asleep while he is still in the pipe, and wakes with its box towards him: he rides through the box, never into its back. And he meets
+  // that box before the rail over it takes hold of him: whoever has kept Grind down is taken up to its end, and goes on along both lines.
+  foe('carrier', a.east + 6.3, low, 'Rail: a cargo bot under the rail', { ...legs(6, 1.8), wake: 6.2, phase: r(legs(6, 1.8).range / 1.8 + 28 / 60) });
   phrase('grind', 'Pipe, rail, pipe', x + 3.2, top, { lip: a.west, out: a.east, end, one, two, in: b.west, out2: b.east });
   A2.x = r(b.end + 2); A2.top = b.eastY;
 }
@@ -365,9 +366,10 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
   for (const p of [onRail(.96), onRail(1.54), onRail(Math.PI / 2, 7.9)]) crate(p[0], p[1], 'wood', 'Bend: a box a beat, on the rail', { p });
   // The second way up to it, for whoever came over the lip without it: through the boxes, and with a jump and a Grind onto the rail before it turns away.
   const low = row(r(down.end + 2.7), BEND.y, ['wood', 'wood', 'wood'], 'Bend: boxes under the rail');
-  // The slow way round: a boardwalk under the rail, for whoever comes over the lip without it.
-  add({ t: 'platform', p: [r((down.end - .05 + BEND.x + 1.5) / 2), r(BEND.y - .4), 0], s: [r(BEND.x + 1.5 - down.end + .05), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, to the corner' });
-  add({ t: 'platform', p: [BEND.x, r(BEND.y - .4), r((BEND.z - 1 - 1.45) / 2)], s: [3, .8, r(-BEND.z - 1 - 1.45 + 2.05)], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, round the corner' });
+  // The slow way round: a boardwalk under the rail, for whoever comes over the lip without it. (Its edges are no rails: whoever holds Grind down there
+  // is meant for the line of boxes, and round the corner for the rail over his head.)
+  add({ t: 'platform', p: [r((down.end - .05 + BEND.x + 1.5) / 2), r(BEND.y - .4), 0], s: [r(BEND.x + 1.5 - down.end + .05), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Bend: the boardwalk, to the corner' });
+  add({ t: 'platform', p: [BEND.x, r(BEND.y - .4), r((BEND.z - 1 - 1.45) / 2)], s: [3, .8, r(-BEND.z - 1 - 1.45 + 2.05)], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Bend: the boardwalk, round the corner' });
   // It is three metres wide, and he comes to its corner at fifteen a second: the parapet along the outside leads him round, however late he turns.
   const rim = r(BEND.x + 1.65), far = r(BEND.z + 1), along = r(1.5 - far); // (as far as the wide deck of the pier)
   add({ t: 'wall', p: [rim, r(BEND.y - .8), r(1.5 - along / 2)], s: [.3, 1.6, along], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Bend: the parapet round the corner' });

@@ -241,10 +241,11 @@ export function phrases(b, course) {
       yield* b.enter(t.lip); yield* b.until(() => p.vertAir && p.pos.x > t.out - 3, right, 400, 'the hang under the rail'); yield* b.hold(right, 3);
       yield* held(() => p.pos.x > t.in + 1); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
-    /** Every box of it: under the rail instead, through the cargo bot and the box it carries, and then the same two lines. */
+    /** Every box of it: down under the rail instead and through the one the cargo bot carries. The same held Grind takes him up onto
+     * the rail's end from there, and along both lines. */
     *'grind*'() {
       const t = m.grind;
-      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.end + 1);
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land();
       yield* held(() => p.pos.x > t.in + 1); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
     *chain() {
