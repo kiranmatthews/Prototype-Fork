@@ -465,7 +465,7 @@ let S = 0; // how far along it the building has come
   part('wave');
   const n = 4, edge = S + 13, side = 3.2, pivot = 7.4, len = 6.2;
   pier(S, edge, PY, 'Wave: the deck before');
-  checkpointAt(on(S + 5, 0, PY), 'before the wave');
+  checkpointAt(on(S + 9, 0, PY), 'before the wave'); // (where he runs on: the last net throws him over the first six metres of the deck)
   for (let i = 0; i < n; i++) {
     const s = edge + i * HOP, right = i % 2 === 1, dx = right ? side : -side;
     add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(4), phase: r((right ? 1 : -1) * Math.PI / 2 - (i - 1) * Math.PI / 2), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
@@ -494,7 +494,7 @@ let S = 0; // how far along it the building has come
   }
   pier(quay, face, PY, 'Wave: the quay');
   flanks(S + 1, edge - .8, PY); flanks(end + 1, plank - .6, PY, 4.2, false); flanks(quay + .8, face - 6.4, PY, 5.6, false);
-  lane('wave', 'The wave', S + 5, PY, { edge, step: HOP, n, plank, quay, fuse, aside, first });
+  lane('wave', 'The wave', S + 9, PY, { edge, step: HOP, n, plank, quay, fuse, aside, first });
   S = face;
 }
 const WALL = { s: 0, foot: 0, top: 0 };
