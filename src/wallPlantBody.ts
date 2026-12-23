@@ -40,8 +40,11 @@ export interface WallPlantStep {
   readonly pos: THREE.Vector3;
   /** He is in an air that may be drawn: no bail, slam, vert or ride owns him. */
   readonly open: boolean;
-  /** ...but a trick, a spin or a second jump has the pose. */
+  /** ...but a trick or a second jump has the pose. */
   readonly busy: boolean;
+  /** How far the stick has turned him on the board, radians. With a wall ahead that is not drawn (the wall ends the
+   * turn); else it is a trick. */
+  readonly turn: number;
   readonly board: boolean;
   /** Seconds since his feet met the wall, and the whole of the hold; -1 off a wall. */
   readonly held: number;
@@ -111,16 +114,23 @@ const ARRIVE_BOARD: Clock = {
 const HANG = { foot: .22, board: .23, over: .3 } as const;
 /** A part that has fallen behind its clock (a late press, a wall seen late) makes it up at this many times its pace. */
 const CATCH_UP = 2.6;
-/** Seconds to come into a plant nothing led up to, and to give the pose up to something else... */
+/** Seconds to come into a plant nothing led up to, and to give the pose up: to something else, to a trick in the air,
+ * and to the fall off a wall he was at when no kick came... */
 const TAKE_UP = .085;
 const GIVE_UP = .11;
-/** ...and each part's own share of that: the feet are on the wall first, the hands and the look come after. */
+const GIVE_WAY = .15;
+const SLIP_OFF = .3;
+/** Seconds for a hand or a foot that a trick on the board had in the wall to come out of it, when a plant ends the trick. */
+const LET_OUT = .067;
+/** ...and each part's own share of the first: the feet are on the wall first, the hands and the look come after. */
 const SHARE: Readonly<Record<Part, readonly [number, number]>> = {
   leadLeg: [0, .75], trailLeg: [0, .75], deck: [0, .7], tilt: [0, .7], out: [0, .75], up: [0, .75], pelvis: [0, .8],
   chest: [.05, .9], leadArm: [0, 1], trailArm: [0, 1], head: [.05, 1],
 };
 /** The half turn of a board leap that no wall waits for: he left tail first. */
 const TURN_SECONDS = .4;
+/** ...and what is left of it when a trick takes the pose: he turns into the trick. */
+const ROUND_SECONDS = .24;
 
 /** The segments that give (animation/elasticity.ts). */
 const LENGTHS = ELASTIC_LENGTH_CONTROLS.map(([control]) => control);
@@ -228,6 +238,16 @@ class Bearing {
     return this;
   }
   stand(spot: THREE.Vector3, off: number): void { this.foot.copy(spot).addScaledVector(this.out, -off); }
+  copy(other: Bearing): this {
+    this.out.copy(other.out); this.along.copy(other.along); this.foot.copy(other.foot); this.left = other.left;
+    return this;
+  }
+  /** Round the upright through a point. */
+  turnAbout(point: THREE.Vector3, angle: number): void {
+    const turn = TURN.setFromAxisAngle(UP, angle);
+    this.out.applyQuaternion(turn); this.along.applyQuaternion(turn);
+    this.foot.sub(point).applyQuaternion(turn).add(point);
+  }
   way(target: THREE.Vector3, v: WallVec): THREE.Vector3 {
     return target.set(0, v[1], 0).addScaledVector(this.out, v[0]).addScaledVector(this.along, v[2]);
   }
@@ -258,6 +278,10 @@ class Link {
   turn = 0;
   turnFrom = 0;
   turnFor = TURN_SECONDS;
+  /** The wall where it stands, whichever way the shape made on it has been turned since. */
+  readonly wall = new Bearing();
+  /** How deep the limb in hand may stay in it. */
+  sunk = 0;
   constructor(board: boolean, chain: number, plant: PlantShape, scene: PlantScene) {
     this.board = board; this.chain = chain; this.plant = plant; this.scene = scene;
   }
@@ -318,10 +342,26 @@ export class WallPlantBody {
 
   private from: Link | null = null;
   private to: Link | null = null;
+  /** How far he has come into the picture, and how much of it is left while something else takes the pose. */
   private show = 0;
+  private stay = 1;
+  /** 1 while a trick on the board has the pose, and down to nothing over the first steps of the plant that ends it. */
+  private caught = 0;
+  /** A trick has had the rest of this leap: it does not come back into the picture. */
+  private given = false;
+  /** Given up in the open air, the shape goes round with him; taken by a ledge or the ground, it stays where it reached. */
+  private loose = false;
+  /** How far the stick had turned him under the drawing, and how fast it is turning him, radians a second. */
+  private stick = 0;
+  private stickRate = 0;
   private noseLeft = true;
   /** The turn between his own facing and the game's, followed so that a half turn never changes its mind. */
   private apart = Number.NaN;
+  /** How much of that turn was still his in the last picture, how much of it he had as a trick took over, and the
+   * seconds since then. */
+  private facing = 0;
+  private behind = 0;
+  private behindFor = 0;
   /** How far each limb has to roll over from card to card (off the wall, onto the next, and from the game's own pose), followed likewise. */
   private readonly rolls = Array.from({ length: 4 }, () => [Number.NaN, Number.NaN, Number.NaN]);
   /** ...and how each hand and foot turns on the end of it. */
@@ -393,7 +433,9 @@ export class WallPlantBody {
   /** Something else has the whole of him now: let go at once, and remember only which shapes were used. */
   drop(): void {
     this.from = this.to = null;
-    this.show = 0;
+    this.show = this.caught = this.facing = this.behind = this.behindFor = 0;
+    this.stay = 1;
+    this.given = this.loose = false;
     this.apart = Number.NaN;
     this.was.taken = this.before.taken = false;
     this.clearReadout();
@@ -408,7 +450,7 @@ export class WallPlantBody {
   get diagnostics() {
     const on = this.to?.touched ? this.to : this.from, turned = this.show > 0 ? on ?? this.to : null;
     return {
-      weight: this.drawn ? smooth(this.show) : 0, seat: this.seatWeight, soles: this.soleWeight, palm: this.palmWeight,
+      weight: this.drawn ? smooth(this.show) * smooth(this.stay) : 0, seat: this.seatWeight, soles: this.soleWeight, palm: this.palmWeight,
       deck: this.deckWeight, leap: this.leapWeight,
       shape: this.show > 0 ? on?.plant.name ?? null : null,
       flight: this.show > 0 ? this.from?.leap?.name ?? null : null,
@@ -422,12 +464,12 @@ export class WallPlantBody {
 
   /** Take the step in and draw it. `dt` 0 draws the same moment again. */
   update(step: WallPlantStep, dt: number): boolean {
-    if (step.open && step.held >= 0 && this.show < 1 && !this.to?.touched) [this.before, this.was] = [this.was, this.before];
+    if (step.open && step.held >= 0 && !this.whole && !this.to?.touched) [this.before, this.was] = [this.was, this.before];
     this.advance(step, dt);
     this.clearReadout();
-    if (this.show >= 1 || !this.to && !this.from) this.before.taken = false;
+    if (this.whole || !this.to && !this.from) this.before.taken = false;
     if (step.open && step.held < 0) this.take(this.was, dt); else this.was.taken = false;
-    if (!(this.show > 0) || !(this.from || this.to)) { this.apart = Number.NaN; return false; }
+    if (!(this.show > 0 || this.late > 0) || !(this.from || this.to)) { this.apart = Number.NaN; this.facing = 0; return false; }
     return this.draw(step);
   }
 
@@ -478,11 +520,15 @@ export class WallPlantBody {
     } else if (this.to && !this.to.touched) {
       this.to.seconds = Math.max(0, this.to.seconds - dt);
       this.to.lost += dt;
+      // (no kick came of it: the shape goes along with him while it goes out of him)
+      this.to.at.foot.addScaledVector(step.velocity, dt);
     }
     if (planted && this.to) {
       this.to.seconds = -step.held;
       this.to.at.stand(step.spot, step.off);
     }
+    // He was at the wall, and no kick came: all of it goes out of him as he slips off it.
+    const missed = this.to !== null && !this.to.touched && this.to.lost > .05 && this.to.come.pelvis > .5;
     if (this.to) {
       const to = this.to, clock = to.board ? ARRIVE_BOARD : ARRIVE_FOOT;
       // The longer the chain, the sooner he goes for the next wall.
@@ -490,8 +536,8 @@ export class WallPlantBody {
       let any = false;
       for (const part of PARTS) {
         const lo = clock[part][0] * early, hi = clock[part][1];
-        const want = to.lost > .05 ? 0 : clamp01((lo - to.seconds) / (lo - hi));
-        const most = this.from ? dt / (lo - hi) * CATCH_UP : 1;
+        const gone = to.lost > .05, want = missed ? to.come[part] : gone ? 0 : clamp01((lo - to.seconds) / (lo - hi));
+        const most = gone ? dt / (lo - hi) : this.from ? dt / (lo - hi) * CATCH_UP : 1;
         to.come[part] += THREE.MathUtils.clamp(want - to.come[part], -most, most);
         any ||= to.come[part] > 0;
       }
@@ -504,14 +550,35 @@ export class WallPlantBody {
       this.turnRound(from, TURN_SECONDS);
     }
 
-    const hang = this.hang;
-    const wanted = step.open && !step.busy && (planted || (this.to !== null && this.to.lost <= .05 && (step.pressed || this.from !== null)) ||
-      (this.from !== null && step.flight >= 0 && hang < 1));
-    this.show = clamp01(this.show + (wanted ? dt / TAKE_UP : -dt / GIVE_UP));
-    if (hang >= 1 && !this.to) this.show = 0;
-    if (this.show <= 0) { this.from = null; if (!wanted) this.to = null; }
+    const turned = step.turn - this.stick;
+    this.stick = step.turn;
+    this.stickRate = dt > 0 && !planted && Math.abs(turned) < .5 ? turned / dt : 0;
+
+    const hang = this.hang, busy = step.busy || Math.abs(step.turn) > .08 && !this.to;
+    this.caught = step.board && step.open && busy && this.show <= 0 ? 1 : Math.max(0, this.caught - dt / LET_OUT);
+    this.given = !planted && !this.to && (this.given || busy && this.from !== null);
+    const wanted = step.open && !busy && !missed && (planted || this.to !== null || (this.from !== null && !this.given && step.flight >= 0 && hang < 1));
+    if (wanted) this.show = clamp01(this.show + dt / TAKE_UP);
+    if (this.stay >= 1) this.loose = step.open;
+    this.stay = clamp01(this.stay + (wanted ? dt / (planted ? TAKE_UP : GIVE_WAY) : -dt / (!step.open ? GIVE_UP : busy || this.given ? GIVE_WAY : SLIP_OFF)));
+    if (this.stay <= 0 || hang >= 1 && !this.to) this.show = 0;
+    if (this.show <= 0) this.stay = 1;
+    // A trick on the board takes the pose at once, and he comes round into it from the way the wall had him.
+    if (!(step.board && step.open && busy && this.from)) this.behindFor = this.late > 0 ? this.behindFor + dt * 2 : 0;
+    else if (this.behindFor > 0) this.behindFor += dt;
+    else { this.behind = this.facing; this.behindFor = dt; }
+    if (this.show <= 0 && this.late <= 0) { this.from = null; if (!wanted) this.to = null; }
     if (!planted) this.rise = step.velocity.y;
   }
+
+  /** How far his hands, his feet and his deck are kept out of the walls: all the way, and less and less as the picture is given up. */
+  private get clear(): number { return smooth(this.stay); }
+
+  /** All of the picture is the plant's. */
+  private get whole(): boolean { return this.show >= 1 && this.stay >= 1; }
+
+  /** 0..1: how much of the turn into a trick is still to go. */
+  private get late(): number { return this.behindFor > 0 ? this.behind * smooth(1 - this.behindFor / ROUND_SECONDS) : 0; }
 
   /** 0..1: how far the leap has given way to the ordinary fall under it. */
   private get hang(): number {
@@ -626,7 +693,7 @@ export class WallPlantBody {
 
   private draw(step: WallPlantStep): boolean {
     const { rig, from, to } = this;
-    const shown = (part: Part) => fling(span(this.show, SHARE[part])), leap = from?.leap ?? null;
+    const stay = smooth(this.stay), shown = (part: Part) => fling(span(this.show, SHARE[part])) * stay, leap = from?.leap ?? null;
     const leave = from?.board ? LEAVE_BOARD : LEAVE_FOOT;
     const gone = (part: Part) => from ? OFF[part](span(from.flight, leave[part])) : 0;
     const come = (part: Part) => to ? smooth(to.come[part]) : 0;
@@ -635,7 +702,8 @@ export class WallPlantBody {
     // How much of the picture is the plant's: all of it in a chain; toward and after a lone wall, what each part has
     // of the wall, over the ordinary jump.
     const own = (part: Part) => shown(part) * (1 - hang * (1 - come(part)));
-    if (PARTS.every(part => own(part) <= 1e-4)) { this.apart = Number.NaN; return false; }
+    const facing = this.facing = Math.max(own('pelvis'), this.late);
+    if (facing <= 1e-4 && PARTS.every(part => own(part) <= 1e-4)) { this.apart = Number.NaN; return false; }
 
     // The give of him: down onto the wall, long off it, long again at the height of the leap. It takes the place of
     // the jump's own, as each part of him passes from the jump to the plant.
@@ -670,6 +738,8 @@ export class WallPlantBody {
     if (Object.keys(factors).length) {
       rig.stretch(factors);
       for (const { node, p, q, s } of this.laid) { p.copy(node.position); q.copy(node.quaternion); s.copy(node.scale); }
+      // (laying his proportions on again hangs the arms a second time: a new length turns no joint)
+      for (const { node, q } of this.kept) node.quaternion.copy(q);
     }
 
     if (this.before.taken) this.takeUp(this.before);
@@ -728,8 +798,12 @@ export class WallPlantBody {
     const seatOwn = own('out'), riseOwn = own('up'), pelvisOwn = own('pelvis');
     const mineTurn = Q[6].copy(turn);
     this.hipsAt.set(underHips.x + (at.x - underHips.x) * seatOwn, underHips.y + (at.y - underHips.y) * riseOwn, underHips.z + (at.z - underHips.z) * seatOwn);
-    this.comeRound(turn, underTurn, mineTurn, pelvisOwn, (from ?? to)!.at.left ? 1 : -1);
+    this.comeRound(turn, underTurn, mineTurn, pelvisOwn, facing, (from ?? to)!.at.left ? 1 : -1);
     const drawnTurn = Q[7].copy(turn);
+    // A shape he is giving up goes round with him as one: there is nothing left on the wall for it to meet.
+    const round = this.loose && this.stay < 1 && Number.isFinite(this.apart) ? this.apart * (1 - facing) : 0;
+    for (const link of [from, to]) if (link) { link.wall.copy(link.at); if (round) link.at.turnAbout(at, round); }
+    if (from && round) line.turnAbout(at, round);
     // (the whole of him turns outside his scale; the joints above it lie flat in it)
     if (rider) { rider.quaternion.slerp(IDENTITY, pelvisOwn); rider.position.multiplyScalar(1 - pelvisOwn); }
     hips.quaternion.slerp(IDENTITY, pelvisOwn);
@@ -759,14 +833,14 @@ export class WallPlantBody {
     if (to && head) {
       this.place(head, V[1], Q[1]);
       V[1].add(V[2].copy(SKULL).multiply(head.scale).applyQuaternion(Q[1]));
-      const lack = HEAD_ROOM - this.outOfBody(V[1]).sub(to.at.foot).dot(to.at.out);
-      if (lack > 0) { this.hipsAt.addScaledVector(to.at.out, lack * own('head')); seatBody(); }
+      const lack = HEAD_ROOM - this.outOfBody(V[1]).sub(to.wall.foot).dot(to.wall.out);
+      if (lack > 0) { this.hipsAt.addScaledVector(to.wall.out, lack * own('head')); seatBody(); }
     }
 
     // 3. The deck: up the wall, under him, up the next wall.
-    const deckOwn = board && (from ?? to)!.board ? own('deck') : 0;
+    const deckOwn = board && (from ?? to)!.board ? own('deck') : 0, deckDrawn = deckOwn > 0 || facing > pelvisOwn;
     let deckHeld = 0;
-    if (board && deckOwn > 0) {
+    if (board && deckDrawn) {
       deckHeld = this.placeDeck(from, to, leap, line, gone, come);
       // Until it is all the plant's it comes from where the game has it under him, and goes round with him.
       if (deckOwn < 1) {
@@ -797,10 +871,10 @@ export class WallPlantBody {
         seatBody();
         this.legs.forEach((leg, i) => this.reachFor(i, leg, from, to, leap, line, gone, come, REACH[i]));
       }
-      this.writeDeck(board);
       this.deckWeight = deckHeld * deckOwn;
       if (deckHeld > .999 && deckOwn > .999) this.deckError = this.deckP.distanceTo(DECK_AT);
     }
+    if (board && deckDrawn) this.writeDeck(board);
     let soles = 2;
     this.legs.forEach((leg, i) => {
       const role = to && leg.left === to.at.left ? 'leadLeg' : 'trailLeg';
@@ -822,6 +896,7 @@ export class WallPlantBody {
         if (got.on && weight > .999) this.palmError = Math.max(this.palmError, this.miss(arm, got.reach));
       }
     });
+    if (round) for (const link of [from, to]) if (link) link.at.copy(link.wall);
     rig.settle();
     body.updateWorldMatrix(false, true);
     return true;
@@ -833,8 +908,9 @@ export class WallPlantBody {
     this.drawn = true;
   }
 
-  /** From the game's pelvis to his, with the turn about the upright taken apart so that it goes the way it was begun. */
-  private comeRound(target: THREE.Quaternion, under: THREE.Quaternion, mine: THREE.Quaternion, weight: number, prefer: number): void {
+  /** From the game's pelvis to his, with the turn about the upright taken apart so that it goes the way it was begun,
+   * and can come after the rest of him (`facing` over `weight`). */
+  private comeRound(target: THREE.Quaternion, under: THREE.Quaternion, mine: THREE.Quaternion, weight: number, facing: number, prefer: number): void {
     if (weight >= 1) { this.apart = Number.NaN; target.copy(mine); return; }
     const gap = TURN.copy(under).multiply(Q[9].copy(mine).invert()).normalize();
     // Taken out of a somersault he goes on over the way he was going, onto his feet.
@@ -854,15 +930,22 @@ export class WallPlantBody {
     round = wrap(round);
     if (Number.isFinite(this.apart)) {
       round = this.apart + wrap(round - this.apart);
-      if (Math.abs(round) > Math.PI * 1.5) round = wrap(round);
-    } else if (Math.abs(round) > 2.3) round = prefer * Math.abs(round);
+    } else {
+      // The short way to where the stick will have turned him by then; near half a turn, his chest leading.
+      const on = this.stickRate * .15;
+      round = wrap(round + on);
+      if (Math.abs(round) > 2.3 && round * prefer < 0) round += prefer * 2 * Math.PI;
+      round -= on;
+    }
     this.apart = round;
     const upright = Q[9].setFromAxisAngle(UP, round);
     // (what is left once that turn is out: how he is tipped)
     gap.multiply(Q[10].copy(upright).invert()).normalize();
     if (gap.w < 0) gap.set(-gap.x, -gap.y, -gap.z, -gap.w);
     target.setFromAxisAngle(UP, round * (1 - weight)).multiply(mine);
-    target.premultiply(gap.slerp(IDENTITY, weight)).normalize();
+    target.premultiply(gap.slerp(IDENTITY, weight));
+    if (facing > weight) target.premultiply(upright.setFromAxisAngle(UP, round * (weight - facing)));
+    target.normalize();
   }
 
   /** A turn in the world as the body's own space has it, squared up inside its scale. */
@@ -951,12 +1034,12 @@ export class WallPlantBody {
   private clearDeck(): void {
     for (const link of [this.from, this.to]) {
       if (!link || !this.near(link)) continue;
-      const { out, foot } = link.at, to = POINT.copy(out).negate().applyQuaternion(END_TURN.copy(this.deckQ).invert());
+      const { out, foot } = link.wall, to = POINT.copy(out).negate().applyQuaternion(END_TURN.copy(this.deckQ).invert());
       const across = Math.abs(to.x), along = Math.abs(to.z), { y, z, x, r } = WHEEL;
       let reach = y * to.y + z * along + x * across + r * Math.hypot(to.y, to.z);
       for (const edge of DECK_EDGE) reach = Math.max(reach, edge[0] * across + edge[1] * to.y + edge[2] * along);
       const room = POINT.copy(this.deckP).sub(foot).dot(out);
-      if (reach > room) this.deckP.addScaledVector(out, reach - room);
+      if (reach > room) this.deckP.addScaledVector(out, (reach - room) * this.clear);
     }
   }
 
@@ -1184,18 +1267,21 @@ export class WallPlantBody {
       rolls[2] = swing(UNDER, MINE, weight, via, bend, rolls[2]);
       twist(end.quaternion, last.normalize(), weight, ways[2]).normalize();
       offRoot.slerp(IDENTITY, weight); offMid.slerp(IDENTITY, weight);
-      // (he may well have come at the wall with a hand or a foot in it)
+      // (he may well have come at the wall with a hand or a foot in it; and the fall he is handed back to may have one there)
+      const back = 1 - this.clear * (1 - smooth(this.caught));
       for (let pass = 0; pass < 4; pass++) {
         this.solve(limb, UNDER.to, UNDER.hinge, fold, turn, folded, low);
         root.quaternion.copy(above).multiply(turn).multiply(offRoot).normalize();
         mid.quaternion.copy(folded).multiply(offMid).normalize();
         this.place(end, END_AT, END_TURN);
-        let clear = true;
+        let done = true;
         for (const link of [this.from, this.to]) {
-          const deep = link && this.near(link) ? this.sunk(limb, END_AT, END_TURN, fold, link) : 0;
-          if (deep > 1e-3) { this.outward(UNDER.to, link!, deep); clear = false; }
+          if (!link || !this.near(link)) continue;
+          const deep = this.sunk(limb, END_AT, END_TURN, fold, link);
+          if (pass === 0) link.sunk = deep * back;
+          if (deep - link.sunk > 1e-3) { this.outward(UNDER.to, link, deep - link.sunk); done = false; }
         }
-        if (clear) break;
+        if (done) break;
       }
     }
     limb.tip?.quaternion.slerp(IDENTITY, weight);
@@ -1209,7 +1295,7 @@ export class WallPlantBody {
       if (!link || !this.near(link)) continue;
       const most = this.length(limb) * .9995, far = to.length();
       if (far > most) to.multiplyScalar(most / far);
-      const deep = this.sunk(limb, END_AT.copy(joint).add(to), turn, fold, link);
+      const deep = this.sunk(limb, END_AT.copy(joint).add(to), turn, fold, link) * this.clear;
       if (deep <= 1e-3) continue;
       this.outward(to, link, deep);
       moved = true;
@@ -1223,7 +1309,7 @@ export class WallPlantBody {
   /** How deep a shoe or a hand (its palm and finger ends) is in a wall, with the end joint `at` there in the body's
    * space; metres. */
   private sunk(limb: Limb, at: THREE.Vector3, turn: THREE.Quaternion, fold: 1 | -1, link: Link): number {
-    const { out, foot } = link.at;
+    const { out, foot } = link.wall;
     let deep = 0;
     const touch = (skin: THREE.Vector3, room: number) => {
       deep = Math.max(deep, room - this.outOfBody(skin.applyQuaternion(turn).add(at)).sub(foot).dot(out));
@@ -1235,7 +1321,7 @@ export class WallPlantBody {
 
   /** Move a point of the body's space off a wall. */
   private outward(point: THREE.Vector3, link: Link, by: number): void {
-    point.add(POINT.copy(link.at.out).multiplyScalar(by).applyQuaternion(this.bodyQInv).divide(this.bodyS));
+    point.add(POINT.copy(link.wall.out).multiplyScalar(by).applyQuaternion(this.bodyQInv).divide(this.bodyS));
   }
 
   /** The collarbone goes with the arm: up beside the head, forward across the chest. */
