@@ -365,8 +365,9 @@ export class SetPieces {
 
   /** `behind` answers whether a place lies before the restart, for a cue set off by the rider or by a
    * boulder: what already happened there stays, or what has begun its `delay`; everything ahead is whole again.
-   * `passed`: he was put beyond them (a skip), as if he had come by and set them off. `banked`: what his checkpoint
-   * remembers, though a skip back to the start has made everything whole since. */
+   * `passed`: he was put beyond them (a skip), as if he had come by and set them off; without a chase nobody can say
+   * which those are, and they stay as they were. `banked`: what his checkpoint remembers, though a skip back to the
+   * start has made everything whole since. */
   reset(behind: ((point: THREE.Vector3, by: SetPieceCue['by'], index: number) => boolean) | null, parked: readonly RollingBody[] = [], passed = false, banked?: readonly boolean[]): void {
     for (const [index, body] of this.bodies.entries()) {
       const at = body.trigger.placed ? body.trigger.centre : body.bounds.getCenter(this.point);

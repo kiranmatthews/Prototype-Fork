@@ -11256,8 +11256,8 @@ export class Level {
       this.chaseLightning?.update(dt);
       const priorProgress=b.course.progress;
       if(b.course.update(dt,this.playerPos)){
-        sfx.play('crunch',.9,.55);
-        if(b.course.actors[b.course.stage].rolling)this.cameraQuake=Math.max(this.cameraQuake,b.course.actors[b.course.stage].quake);
+        const a=b.course.actors[b.course.stage];sfx.play('crunch',.9,.55);
+        if(b.course.burstsOut(a))this.cameraQuake=Math.max(this.cameraQuake,a.quake);
       }
       b.st=b.course.stone;
       for(const event of b.course.events){

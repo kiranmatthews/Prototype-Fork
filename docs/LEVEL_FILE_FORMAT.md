@@ -335,8 +335,9 @@ stands until it goes (`to`, `burst`).
 
 A piece has exactly one of `from`, `to` and `burst`, except that `from` may add `burst`. A solid piece that arrives turns solid when
 it has landed; one that leaves stops being solid when it goes. The blocks of a `burst` fall to whatever ground is really below them.
-He runs, rides, lands, grinds and hangs on a solid piece as on any other, but he does not climb onto it from a stand, and his board
-does not come to rest on it: a jump gets him up.
+He runs, rides, lands, grinds and hangs on a solid piece as on any other, and lets go of it when it goes. But a step of more than
+about half a metre up onto it stops him on foot, and his board does not come to rest on it: a jump gets him up. Boxes on a piece that
+goes stay in the air. A solid block that lands on him takes him in unhurt, and he can walk out of it.
 `cue` cannot be combined with `breakable`, `outline`, `invisible`, `loopRadius`, `cloudRoad`, `swimDepth` or `bridgeSpan`, and neither
 `cue` nor `turning` with the painted parts (`paint`) of a `toonPark`.
 
@@ -348,7 +349,8 @@ through `p`. A `mover` with `orbit` may turn the other way with a negative `spee
 
 **After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
 fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
-when he took his checkpoint stays.
+when he took his checkpoint stays. L, the key that skips ahead, sets off what the rider would have passed; in a level without a chase
+it leaves the pieces as they are.
 
 **In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning, scaling or copying it takes its zone,
 hinge and route along.
@@ -357,7 +359,7 @@ hinge and route along.
 
 | Field | Meaning |
 | --- | --- |
-| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off, `delay` seconds later (0–10). `from` comes before `at` on the road. `at` lies between the exit of the shelter before this chase and the entry of the one after it, and `from` no further back than the entry of the one before. It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace, out of sight until then (its `drop` is 0 unless given) |
+| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off, `delay` seconds later (0–10). `from` comes before `at` on the road. `at` lies between the exit of the shelter before this chase and the entry of the one after it, and `from` no further back than the entry of the one before and at least the boulder's radius and 0.75 m short of the entry of the one after. It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace, out of sight until then (its `drop` is 0 unless given) |
 | `paceKeys` | Up to 256 `{at, pace}` in the order of the road (2–35 m/s), eased from one to the next: the boulder hangs back where the road asks for most and closes up where he is fast. A chase without keys keeps its pace from `paces` |
 | `shots` | Up to 256 keyframes `{at, distance, height, fov, orbit, lead, lift}` for one continuous camera, eased from one to the next along the road. `orbit` is degrees anticlockwise seen from above: 0 is ahead of the rider looking back at him, 180 is behind him. `lead` and `lift` move the point it looks at, down the road and up |
 | `courseCamera` | Up to 16 stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |
