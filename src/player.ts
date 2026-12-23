@@ -12926,11 +12926,11 @@ export class Player {
         hit.y > this.pos.y + (hit.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : STAIR_RISE)) {
       hit = this.queryGround(level, 0, 0, this.pos.y + STAIR_RISE) ?? hit;
     }
-    // (and the face he is lying on stops him, or the one he slides up on foot: he does not step level through it, in under its deck)
-    const slidesUp = this.slideTimer > 0 && !this.isBailing && !legacyRisingBankReplay();
-    if ((this.isBailing || slidesUp) && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ)) {
+    // (and the face he is lying on stops him, or the one he walks or slides up: he does not step level through it, in under its deck)
+    const onFoot = !this.freeSkate && !this.isBailing && !legacyRisingBankReplay();
+    if ((this.isBailing || onFoot) && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ)) {
       hit = this.queryGround(level) ?? previousGroundHit;
-      if (slidesUp) {
+      if (onFoot && this.slideTimer > 0) {
         this.slideTimer = this.slideDistanceLeft = this.slideSpd = this.speed = 0;
         this.slideGraceHold = true;
       }
@@ -14967,7 +14967,8 @@ export class Player {
    * inside the shell and got up in it. So when a step INTO a steep face leaves the point under a surface of that
    * same mesh, with nothing of that mesh in reach under it, the point is put back where the step began and what it
    * and the body had into the face is taken from both. The face has stopped him, as a wall does. His travel along
-   * it is his to keep. A slide on foot is carried level as well, and ends there.
+   * it is his to keep. A walk or a slide on foot is carried level as well: the slide ends there, and the walk keeps
+   * only what goes along the face.
    */
   private stoppedByOwnFace(face: GroundHit | null, found: GroundHit | null, fromX: number, fromZ: number): boolean {
     const mesh = face?.mesh;
@@ -14992,6 +14993,8 @@ export class Player {
     if (into < 0 && this.isBailing) this.redirectBailVelocity(Player.RAG_TRAVEL.set(
       this.axisF.x * this.speed - into * nx, this.vVel, this.axisF.z * this.speed - into * nz));
     if (this.ragActive && this.articulated?.active) this.articulated.body.stopAgainst(nx, nz);
+    const walked = this.isBailing ? 0 : this.walkVelocity.x * nx + this.walkVelocity.z * nz;
+    if (walked < 0) { this.walkVelocity.x -= walked * nx; this.walkVelocity.z -= walked * nz; }
     return true;
   }
 
