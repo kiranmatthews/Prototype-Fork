@@ -24400,9 +24400,6 @@ export class Player {
     const useX = penX < penZ;
     const nx = useX ? Math.sign(this.pos.x - cx) || 1 : 0;
     const nz = useX ? 0 : Math.sign(this.pos.z - cz) || 1;
-    // In a side view he keeps to one line. When he jumps up into a wide slab from below, its side can be nearer
-    // than its end and still metres off that line, out of the picture: no ledge of his.
-    if (!useX && penZ > FACE_REACH && !legacyFarFaceReplay() && level.zoneAt(this.pos.x, this.pos.z)?.line === true) return false;
     // "heading into the face" reads the MEASURED travel direction (on foot the
     // course frame axisF is not the walk direction — a sideways walk would
     // never register). Pressed flush at the wall there IS no measured travel,
@@ -24730,6 +24727,10 @@ export class Player {
     // behind the bars. Leave the climbing face free to catch on descent.
     if (this.releasedLadder && ladderReachEnabled() &&
         level.ladders.some(ladder => ladder.coversLip(this.ledgeAnchor, this.ledgeNormal, this.ledgeLip))) return false;
+    // Jumping up into a wide slab from below, the side nearest to him can be metres away and beyond an unseen
+    // boundary of the course: he would be drawn through it, off the lane and out of the picture.
+    if (!legacyFarFaceReplay() && Math.hypot(this.ledgeAnchor.x - this.pos.x, this.ledgeAnchor.z - this.pos.z) > FACE_REACH &&
+        level.boundaryBetween(this.pos, this.ledgeAnchor)) return false;
     const incoming = this.airFromSkate ? this.axisF.clone().multiplyScalar(this.speed) : this.walkVelocity.clone();
     const tangent = new THREE.Vector3(this.ledgeNormal.z, 0, -this.ledgeNormal.x);
     const along = incoming.lengthSq() > .01 ? incoming.normalize().dot(tangent) : 0;

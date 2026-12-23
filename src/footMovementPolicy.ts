@@ -49,5 +49,5 @@ export function legacyRisingBankReplay(): boolean { return (geometry ?? 0) < 12;
 // wedged off the floor, where nothing carries it from below, never got up again.
 export function legacyBailReplay(): boolean { return (geometry ?? 0) < 12; }
 // Earlier runs could take hold of a face metres from where he met it: a wallride on the far side of a thick block or across a
-// side view's line, and a hang on the side of a slab he had jumped up into from below.
+// side view's line, and a hang on the side of a slab beyond an unseen boundary.
 export function legacyFarFaceReplay(): boolean { return (geometry ?? 0) < 12; }

@@ -27,7 +27,8 @@ Published packs use `{ "v": 2, "levels": [<entry>, ...] }`; each entry requires 
 
 A `wallpath` may set `containment: true` to act as a course boundary. Its contacts
 resolve together after ordinary collisions, including adjoining corner faces.
-Containment walls cannot be grabbed or acquired as wallrides. Use `closed: true`
+Containment walls cannot be grabbed or acquired as wallrides, and nobody who jumps
+up into a wide floor is drawn through one to the floor's far side. Use `closed: true`
 for a complete perimeter, and `invisible: true` to keep the collision shell out
 of gameplay rendering. The editor displays such a shell as a wireframe ghost;
 its **contain player** checkbox controls this field. The wall still uses the
@@ -41,8 +42,7 @@ one, a rider who holds Grind and faces it rides along thin air.
 A wallride starts on the face he has met: at the end of a thick block (its sides
 nearer to each other than its ends) there is none. In a side view, a `zone` with
 `sideOn`, no face that stands across the line is ridden, since the ride would lead
-out of the picture. There he does not hang from the side of a floor he has jumped up
-into from below either, unless that side is within reach (1.1 m).
+out of the picture.
 
 ## Steep ground met at speed
 

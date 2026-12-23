@@ -14519,6 +14519,21 @@ export class Level {
     return this.wallPathSegmentByBox.get(box);
   }
 
+  /** Whether an unseen boundary of the course (a `wallpath` with `containment`) stands between two places, seen from above. */
+  boundaryBetween(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean {
+    const dx = to.x - from.x, dz = to.z - from.z, y = Math.max(from.y, to.y);
+    for (const box of this.containmentWalls) {
+      const path = this.wallPathForBox(box), segment = this.wallPathSegmentForBox(box);
+      if (!path || segment === undefined || y < box.min.y || y > box.max.y) continue;
+      const a = path.spine[segment], b = path.spine[(segment + 1) % path.spine.length];
+      const ex = b.x - a.x, ez = b.z - a.z, across = dx * ez - dz * ex;
+      if (Math.abs(across) < 1e-9) continue; // (side by side)
+      const way = ((a.x - from.x) * ez - (a.z - from.z) * ex) / across, along = ((a.x - from.x) * dz - (a.z - from.z) * dx) / across;
+      if (way > 0 && way < 1 && along >= 0 && along <= 1) return true;
+    }
+    return false;
+  }
+
   private makeWallPathRuntime(
     spine: VertRampNode[],
     halfThickness: number,
