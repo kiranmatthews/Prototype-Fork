@@ -26,11 +26,15 @@ export class KiteTowVisual {
   readonly gripErrors = [0, 0];
   hangingHand: number | null = null;
   private hangingSide = -1;
+  private leftHand = 0;
   private readonly handBase = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly headBounds = new THREE.Box3();
   flyingAway = false;
   deathAge = 0;
   readonly flight = new KiteFlight();
+  /** Way the tow is going; -Z except along a kite route. */
+  private readonly ahead = new THREE.Vector3(0, 0, -1);
+  private yaw = 0;
 
   /** Destination loading waits for both parts before revealing Beach Street. */
   prepare(): Promise<void> {
@@ -47,7 +51,7 @@ export class KiteTowVisual {
     if (!this.flyingAway) return;
     this.deathAge += dt;
     if (this.deathAge >= 5) { this.flyingAway = false; this.root.visible = false; return; }
-    this.root.position.z -= (8 + this.deathAge * 18) * dt;
+    this.root.position.addScaledVector(this.ahead, (8 + this.deathAge * 18) * dt);
     this.root.position.y += (2 + this.deathAge * 4) * dt;
     this.root.position.x += Math.sin(this.deathAge * 2) * dt;
     this.root.rotation.z = Math.sin(this.deathAge * 2.3) * .08;
@@ -132,10 +136,13 @@ export class KiteTowVisual {
     this.root.visible = false;
   }
 
-  pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids): void {
+  pose(pos: THREE.Vector3, time: number, steer: number, lift: number, wind: number, left: Arm | null, right: Arm | null, aspect = 1.6, hang = 0, barHand = 0, head?: THREE.Object3D, dt = 1/60, solids?: WorldSolids, route?: {yaw: number; aloft: number}): void {
     this.root.position.copy(pos);
-    this.root.rotation.set(0, 0, 0);
-    this.flight.step(pos,time,steer,lift,wind,aspect,dt,solids);
+    this.yaw = route?.yaw ?? 0;
+    this.root.rotation.set(0, this.yaw, 0);
+    this.ahead.set(0, 0, -1).applyAxisAngle(UP, this.yaw);
+    if (route) this.flight.stepRoute(route.yaw,time,steer,wind,route.aloft,aspect,dt);
+    else this.flight.step(pos,time,steer,lift,wind,aspect,dt,solids);
     this.sail.position.copy(this.flight.position);
     this.sail.rotation.copy(this.flight.rotation);
     // Shoulder-relative bar placement works for the editable character's size.
@@ -144,8 +151,9 @@ export class KiteTowVisual {
     let leftIndex = 0;
     if (left && right) {
       left.root.getWorldPosition(this.a); right.root.getWorldPosition(this.b);
-      leftIndex = this.a.x < this.b.x ? 0 : 1;
-      this.bar.position.copy(this.a).add(this.b).multiplyScalar(.5).sub(pos);
+      this.a.sub(pos).applyAxisAngle(UP, -this.yaw); this.b.sub(pos).applyAxisAngle(UP, -this.yaw);
+      this.leftHand = leftIndex = this.a.x < this.b.x ? 0 : 1;
+      this.bar.position.copy(this.a).add(this.b).multiplyScalar(.5);
       this.bar.position.y -= .12; this.bar.position.z -= .48;
     }
     if(hang>0){
@@ -159,7 +167,7 @@ export class KiteTowVisual {
       this.bar.position.y=THREE.MathUtils.lerp(this.bar.position.y,hangingY,hang);
       this.bar.position.z+=.40*hang;
     }else this.hangingHand=null;
-    this.bar.rotation.z = -.07 * steer - wind * .04;
+    this.bar.rotation.set(0, 0, -.07 * steer - wind * .04);
     this.root.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {
       const arm = arms[i]; if (!arm) continue;
@@ -170,7 +178,7 @@ export class KiteTowVisual {
       arm.root.getWorldPosition(this.a);
       const side = hang>0?(i===barHand?this.hangingSide:-this.hangingSide):(i === leftIndex ? -1 : 1);
       this.target.set(side * .34, 0, 0); this.bar.localToWorld(this.target);
-      this.pole.copy(this.a).add(this.delta.set(side*.5, -.45, .05));
+      this.pole.copy(this.a).add(this.delta.set(side*.5, -.45, .05).applyAxisAngle(UP, this.yaw));
       for (let pass = 0; pass < 3; pass++) solveTwoBoneIk({root: arm.root, mid: arm.mid, end: arm.end,
         effector: arm.grip, target: this.target, pole: this.pole, accountForParentScale: true, tolerance: .002});
       // SkateAnimation owns the trailing-hand Indy contact. Release that
@@ -180,9 +188,43 @@ export class KiteTowVisual {
       (arm.grip ?? arm.end).getWorldPosition(this.a);
       this.gripErrors[i] = this.a.distanceTo(this.target);
     }
+    this.stringLines(pos);
+  }
+
+  /** The grip hand `i` (0 his right, 1 his left) has on the bar, in the world. */
+  gripPoint(i: number, out: THREE.Vector3): THREE.Vector3 {
+    this.bar.updateWorldMatrix(true, false);
+    return this.bar.localToWorld(out.set((i === this.leftHand ? -1 : 1) * .34, 0, 0));
+  }
+
+  /** Move the bar for this picture only, his hands and the lines with it (the sail stays where it flies). `open`
+   * lets a hand go by that much, to `away`. A hand let go on purpose has no grip error. */
+  hold(at: THREE.Vector3, turn: THREE.Quaternion, arms: readonly [Arm, Arm], open: readonly [number, number], away: readonly [THREE.Vector3, THREE.Vector3]): void {
+    this.placeBar(at, turn);
+    for (let i = 0; i < 2; i++) {
+      const arm = arms[i], side = i === this.leftHand ? -1 : 1;
+      this.gripPoint(i, this.target).lerp(away[i], open[i]);
+      arm.root.getWorldPosition(this.a);
+      this.pole.copy(this.a).add(this.delta.set(side * .5, -.45, .05).applyAxisAngle(UP, this.yaw));
+      for (let pass = 0; pass < 3; pass++) solveTwoBoneIk({root: arm.root, mid: arm.mid, end: arm.end,
+        effector: arm.grip, target: this.target, pole: this.pole, tolerance: .002});
+      arm.root.updateWorldMatrix(true, true);
+      (arm.grip ?? arm.end).getWorldPosition(this.a);
+      this.gripErrors[i] = open[i] > .01 ? 0 : this.a.distanceTo(this.target);
+    }
+  }
+  placeBar(at: THREE.Vector3, turn: THREE.Quaternion): void {
+    this.root.updateWorldMatrix(true, false);
+    this.bar.position.copy(at); this.root.worldToLocal(this.bar.position);
+    this.bar.quaternion.copy(this.root.quaternion).invert().multiply(turn);
+    this.root.updateMatrixWorld(true);
+    this.stringLines(this.root.position);
+  }
+
+  private stringLines(pos: THREE.Vector3): void {
     for (let i = 0; i < this.lines.length; i++) {
-      this.a.copy(this.origins[i]); this.bar.localToWorld(this.a); this.a.sub(pos);
-      this.b.copy(this.endpoints[i]); this.sail.localToWorld(this.b); this.b.sub(pos);
+      this.a.copy(this.origins[i]); this.bar.localToWorld(this.a); this.a.sub(pos).applyAxisAngle(UP, -this.yaw);
+      this.b.copy(this.endpoints[i]); this.sail.localToWorld(this.b); this.b.sub(pos).applyAxisAngle(UP, -this.yaw);
       const line = this.lines[i]; line.position.copy(this.a).add(this.b).multiplyScalar(.5);
       this.delta.copy(this.b).sub(this.a); line.scale.y = this.delta.length();
       line.quaternion.setFromUnitVectors(UP, this.delta.normalize());

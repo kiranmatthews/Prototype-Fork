@@ -19614,3 +19614,15 @@ Checks:
 - `npm run build` and `npm run check:release` pass on the same code (958,196,340 bytes in 3,390 files). `npm run check:levels`, `npm run check:utu-boys` (its seven parts in groups), `test-rail-tightrope` and `test-caldera-titan` passed on the merge, just before the last fixes to this boss alone.
 - In headless Chromium at MAX/native (1920 × 1080), the production build ran the whole fight, the ending and the results screen with no console errors.
 - The sounds of the snakes and the barricades were measured for level only; nobody has listened to them yet.
+
+## 2026-12-23 — Beach Street grey box: a new course with a flight, a coaster and a finish on foot
+
+The brief: a big redesign of the grey box, more cinematic, about 1.5 times as long, off the straight road and over roofs, a swinging flight in the middle, no hiding on the beach, deaths and near misses that fit what happened, and the bonus platform in some forward platforming at the end. During the work the owner added: water on the right and tall scenery on the left throughout.
+
+- **Prompt to playable:** the first full pass was playable about an hour after the brief (02:03 UTC). The finished version came about seven hours after it; most of that was the deaths and close calls.
+- **Course:** 4.58 km against 3.02 km. Headland and falling bridge, coast road, harbour street, rooftops, harbour flight with a ship halfway, pier and collapsing coaster, promenade with a runaway big wheel, release, then steps, bonus stone, gondola and gate on foot. 14 checkpoints, 12 moving set pieces.
+- **Engine:** a level can carry a `kiteRoute`: a path that turns and climbs, flights, camera shots and set pieces. Levels without one are untouched, the published Beach Street included.
+- **Sand** ends the run after 0.85 s, and steering straight back saves it.
+- **Dressing:** pieces are named `SLOT …`, set pieces take a model through `asset`, and collision never depends on the picture. See `docs/beach-street/GREYBOX_ROUTE.md`.
+- **Checks:** `test-beach-greybox-route` (all groups), `test-kite-drama`, the existing kite and Beach Street tests, `check:levels`, `npm run build` and `check:release`. A scripted rider finishes the course without dying.
+- **Not covered:** nobody has played it by hand yet, so difficulty and the feel of the swing are judged from scripted runs. On a wall hit his hands and head go up to 14 cm into the wall for a few frames.
