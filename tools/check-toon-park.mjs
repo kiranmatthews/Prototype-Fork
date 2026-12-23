@@ -200,10 +200,11 @@ if (want('floating')) {
 // ---- traps and holes: walk the whole park on foot, over a grid of floors
 if (want('traps')) {
   const G = .75; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; tris.forEach((t, i) => { if (!t.solid || N[i * 3 + 1] < .3) return; for (const c of [t.a, t.b, t.c]) { if (P[c * 3 + 1] < sea - 1) continue; x0 = Math.min(x0, P[c * 3]); x1 = Math.max(x1, P[c * 3]); z0 = Math.min(z0, P[c * 3 + 2]); z1 = Math.max(z1, P[c * 3 + 2]); } });
-  if (box) [x0, z0, x1, z1] = box; const nx = Math.ceil((x1 - x0) / G) + 1, nz = Math.ceil((z1 - z0) / G) + 1, cells = Array.from({ length: nx * nz }, () => null), any = new Uint8Array(nx * nz); let nodes = [];
+  x0 -= 3; z0 -= 3; x1 += 3; z1 += 3; if (box) [x0, z0, x1, z1] = box; const nx = Math.ceil((x1 - x0) / G) + 1, nz = Math.ceil((z1 - z0) / G) + 1, cells = Array.from({ length: nx * nz }, () => null), any = new Uint8Array(nx * nz); let nodes = [];
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
     const x = x0 + (i + .37) * G, z = z0 + (k + .41) * G, h = hits(solid, [x, 400, z], [0, -1, 0]), floors = []; any[k * nx + i] = h.length ? 1 : 0;
     for (let q = 0; q < h.length; q++) if (h[q].front && N[h[q].i * 3 + 1] > .3 && (q === 0 || h[q - 1].front || h[q - 1].y - h[q].y > 1.9) && !(q && h[q - 1].y - h[q].y < 1.9)) { const wet = h[q].y < sea - .02; floors.push({ n: nodes.length, x, y: wet ? sea : h[q].y, z, wet, up: N[h[q].i * 3 + 1], tri: h[q].i }); nodes.push(floors.at(-1)); if (wet) break; }
+    if (!h.length && sea > -Infinity) { floors.push({ n: nodes.length, x, y: sea, z, wet: true, up: 0, tri: -1 }); nodes.push(floors[0]); } // (open sea: he swims, and gets out where a beach lets him)
     cells[k * nx + i] = floors;
   }
   // from a to b on foot: walk or jump up to 2.4 m (from ground he can stand on), drop any height; not through walls; 40 degrees and more only downhill

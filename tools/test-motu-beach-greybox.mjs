@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { checkToonPark, levelData } from './check-toon-park.mjs';
 import { LINES } from './motu-beach-lines.mjs';
-import { frames, rideLine, tell, withPark } from './park-rider.mjs';
+import { frames, ride, rideLine, tell, withPark } from './park-rider.mjs';
 
 const ID = 'motu-beach-invitational-greybox', args = process.argv.slice(2), only = args.includes('--lines') ? args[args.indexOf('--lines') + 1].split(',') : null;
 const data = await levelData(ID), text = JSON.stringify(data), parts = data.components, problems = [];
@@ -52,11 +52,16 @@ if (!args.includes('--data')) await withPark(data, park => {
   check(!!level.parkSurfaces && !!level.parkRideSources && !!level.meshCopings, 'the board has the park\'s rules: its ground, its copings and its water');
   for (const line of LINES) {
     if (only && !only.some(name => line.name.toLowerCase().includes(name.toLowerCase()))) continue;
-    const ride = rideLine(park, line); if (film) seen.push(...frames(ride, Number(film[1]) || 1.5));
-    if (args.includes('--tell') || !ride.clean) console.log(tell(ride)); else console.log(`LINE ${line.name}: clean, ${ride.log?.metres ?? '?'} m`);
-    check(ride.clean, `the line "${line.name}" is not clean`);
+    const run = rideLine(park, line); if (film) seen.push(...frames(run, Number(film[1]) || 1.5));
+    if (args.includes('--tell') || !run.clean) console.log(tell(run)); else console.log(`LINE ${line.name}: clean, ${run.log?.metres ?? '?'} m`);
+    check(run.clean, `the line "${line.name}" is not clean`);
   }
   if (film) writeFileSync(film[0], JSON.stringify(seen));
+  // ---- whoever falls into the sea swims to a beach and walks up it
+  if (!only || only.includes('swim')) for (const [side, from, to] of [['west', [-125, -4.6, -20], [-94, -20]], ['east', [130, -4.6, 0], [98, 0]]]) {
+    const { end } = ride(park, { pos: from, onFoot: true, seconds: 9, stop: ({ row }) => row.grounded && row.y > -2.5, control: ({ t, p }) => ({ world: [to[0] - p.pos.x, to[1] - p.pos.z], jump: t % 1.2 < .12 }) });
+    check(end.grounded && end.y > -2.5, `he does not get out of the sea at the ${side} beach: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
+  }
 }, ID);
 
 if (problems.length) { console.error(problems.map(p => `  - ${p}`).join('\n')); assert.fail(`${problems.length} problem${problems.length > 1 ? 's' : ''} in the park`); }
