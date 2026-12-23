@@ -11,6 +11,12 @@ skins with Meshy-derived motion, not untouched provider auto-rigs. The frog,
 drone, turret and spinner use custom state animation. Runtime elasticity is
 applied to individual segments and preserves planted contacts.
 
+Two later enemies came without a generator. The Cargo Bot is built and moved in
+code (`src/enemies/carrierVisual.ts`). The Harbour Marlin is the marlin of the
+beach park (`public/skate/assets/`), taken out of its scene, closed, recoloured
+and put on bones of its own by `tools/enemies/extract_marlin.mjs`; code lays it
+on the curve of its leap.
+
 `manifest.json` records final artifact hashes, generation task IDs and motion
 provenance. Full references, prompts, authoring tools and rig specifications are
 in `tools/enemies/`; raw provider and FBX source files remain local authoring
