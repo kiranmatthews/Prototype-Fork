@@ -124,7 +124,7 @@ export class KoalaSkin {
     // The patch on his back, and what is drawn on him: a big man's sheet is a big one.
     void gangArt().then(drawn => {
       if (this.gone) return;
-      art.utuPatch.value = gangPatch(drawn); art.utuInk.value = this.ink = inkSheet(drawn, b.name, b.name === 'Brute' ? 2048 : 1024); art.utuInked.value = 1;
+      art.utuPatch.value = gangPatch(drawn); art.utuInk.value = this.ink = inkSheet(drawn, b.name, b.name === 'Brute' ? 2048 : 1536); art.utuInked.value = 1;
     }, error => console.warn('Utu Boys:', error));
     void sculpt(b.name).then(geometry => {
       if (this.gone) return;

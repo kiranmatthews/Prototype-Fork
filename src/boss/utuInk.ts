@@ -43,16 +43,23 @@ export function sheetShape(b: KoalaBuild, sheet: Sheet): number {
   }
 }
 
-/** Draw it into this box of the sheet; `only`, one group of it. */
-export function draw(g: CanvasRenderingContext2D, d: Drawing, x: number, y: number, w: number, h: number, only?: string): void {
+/** Draw it into this box of the sheet; `only`, these groups of it. */
+export function draw(g: CanvasRenderingContext2D, d: Drawing, x: number, y: number, w: number, h: number, only?: readonly string[]): void {
   g.save(); g.translate(x, y); g.scale(w / d.view[0], h / d.view[1]);
   for (const l of d.layers) {
-    if (only && l.group !== only) continue;
+    if (only && !only.includes(l.group ?? '')) continue;
     const p = new Path2D(l.d); g.lineJoin = l.join ?? 'round'; g.lineCap = l.cap ?? 'round';
     if (l.fill) { g.fillStyle = l.fill; g.fill(p, l.rule ?? 'nonzero'); }
     if (l.stroke) { g.strokeStyle = l.stroke; g.lineWidth = l.width ?? 1; g.stroke(p); }
   }
   g.restore();
+}
+
+/** What of the patch goes where: with the tag in his ear on their backs, where one stands right before it, and without it on
+ * what flies. Where it is small, a simpler head is drawn in its place: `mark` says which, and the box that lies in. */
+const WORN = ['top', 'mascot', 'bottom', 'tab'], FLOWN = ['top', 'mascot', 'bottom'];
+export function mark({ patch }: GangArt): { only: string[]; box: readonly [number, number, number, number] } {
+  const name = patch.boxes?.small ? 'small' : 'mascot'; return { only: [name], box: patch.boxes?.[name] ?? [0, 0, ...patch.view] };
 }
 
 function sheetOf(c: HTMLCanvasElement): THREE.CanvasTexture {
@@ -61,7 +68,7 @@ function sheetOf(c: HTMLCanvasElement): THREE.CanvasTexture {
 /** The patch by itself, sewn on: every piece of it casts a little shadow on what is under it. */
 export function patchSheet(art: GangArt, height = 1024): THREE.CanvasTexture {
   const c = document.createElement('canvas'), d = art.patch; c.height = height; c.width = Math.round(height * d.view[0] / d.view[1]);
-  const g = c.getContext('2d')!; g.save(); g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = height * .008; g.shadowOffsetY = height * .008; draw(g, d, 0, 0, c.width, c.height); g.restore(); draw(g, d, 0, 0, c.width, c.height);
+  const g = c.getContext('2d')!; g.save(); g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = height * .008; g.shadowOffsetY = height * .008; draw(g, d, 0, 0, c.width, c.height, WORN); g.restore(); draw(g, d, 0, 0, c.width, c.height, WORN);
   return sheetOf(c);
 }
 /** Everything that is drawn on one of them. */
@@ -79,12 +86,12 @@ export function flagSheet(art: GangArt): THREE.CanvasTexture {
   const W = 960, H = 640, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!;
   g.fillStyle = '#15121a'; g.beginPath(); g.moveTo(W, 0); g.lineTo(60, 12); for (let i = 0; i <= 12; i++) g.lineTo(i % 2 ? 66 + (i * 67) % 58 : 4 + (i * 53) % 34, 14 + i * (H - 28) / 12); g.lineTo(W, H); g.fill();
   g.globalCompositeOperation = 'source-atop'; g.fillStyle = art.edge; g.fillRect(0, 20, W, 13); g.fillRect(0, H - 33, W, 13);
-  const h = H * .86, w = h * art.patch.view[0] / art.patch.view[1]; draw(g, art.patch, W * .54 - w / 2, (H - h) / 2, w, h); return sheetOf(c);
+  const h = H * .86, w = h * art.patch.view[0] / art.patch.view[1]; draw(g, art.patch, W * .54 - w / 2, (H - h) / 2, w, h, FLOWN); return sheetOf(c);
 }
 /** What the gang goes by: the mascot, on nothing. */
 export function emblemSheet(art: GangArt, height = 512): THREE.CanvasTexture {
-  const [x, y, w, h] = art.patch.boxes?.mascot ?? [0, 0, ...art.patch.view], c = document.createElement('canvas'), k = height / h; c.height = height; c.width = Math.round(w * k);
-  draw(c.getContext('2d')!, art.patch, -x * k, -y * k, art.patch.view[0] * k, art.patch.view[1] * k, 'mascot'); return sheetOf(c);
+  const { only, box: [x, y, w, h] } = mark(art), c = document.createElement('canvas'), k = height / h; c.height = height; c.width = Math.round(w * k);
+  draw(c.getContext('2d')!, art.patch, -x * k, -y * k, art.patch.view[0] * k, art.patch.view[1] * k, only); return sheetOf(c);
 }
 /** His cut as one sees it from behind, hung up: 1 wide, 1.12 high. The back of the sheet's alpha is the front's. */
 export function cutSheet(art: GangArt): THREE.CanvasTexture {
@@ -96,7 +103,7 @@ export function cutSheet(art: GangArt): THREE.CanvasTexture {
   const stitch = (x0: number, y0: number, x1: number, y1: number, n: number, dx: number, dy: number): void => { for (let i = 0; i < n; i++) { const u = (i + .5) / n, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke(); } };
   for (const s of [-1, 1]) { const X = (x: number): number => 512 + s * (512 - x); stitch(X(98), 400, X(114), 1080, 13, s * -20, 12); stitch(X(396), 26, X(250), 70, 4, 8, 16); }
   stitch(130, 1104, 894, 1104, 17, 12, 18);
-  const w = W * .7, h = w * art.patch.view[1] / art.patch.view[0]; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.shadowOffsetY = 9; draw(g, art.patch, (W - w) / 2, 190, w, h); return sheetOf(c);
+  const w = W * .7, h = w * art.patch.view[1] / art.patch.view[0]; g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 10; g.shadowOffsetY = 9; draw(g, art.patch, (W - w) / 2, 190, w, h, WORN); return sheetOf(c);
 }
 
 let asked: Promise<GangArt> | null = null;

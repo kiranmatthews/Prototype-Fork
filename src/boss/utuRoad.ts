@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { UTU_SLAB } from '../levels/utu-boys';
 import { UtuLight, type Chapter } from './utuLight';
 import { UtuRain } from './utuRain';
-import { draw, gangArt } from './utuInk';
+import { draw, gangArt, mark } from './utuInk';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial, type V3 } from './utuPaint';
 import { banana, battered, coconut, hibiscus, leafMaterial, leafShadow, shaggy, snapped, twins, yard, type Wind } from './utuPalms';
 import { koalaOutline } from './utuProps';
@@ -241,7 +241,7 @@ function slabTag(): THREE.Mesh | null {
   // Knocked about by the road; and what they go by, for a full stop, as soon as its drawing is there.
   const knock = (from: number, to: number): void => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 15; if (x < from || x > to) continue; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
   knock(0, W);
-  void gangArt().then(art => { const [x, y, w, h] = art.patch.boxes?.mascot ?? [0, 0, ...art.patch.view], k = H * .96 / h, at = 2140 - w * k / 2; draw(g, art.patch, at - x * k, H * .02 - y * k, art.patch.view[0] * k, art.patch.view[1] * k, 'mascot'); knock(at - 20, at + w * k + 20); map.needsUpdate = true; }, () => {});
+  void gangArt().then(art => { const { only, box: [x, y, w, h] } = mark(art), k = H * .96 / h, at = 2140 - w * k / 2; draw(g, art.patch, at - x * k, H * .02 - y * k, art.patch.view[0] * k, art.patch.view[1] * k, only); knock(at - 20, at + w * k + 20); map.needsUpdate = true; }, () => {});
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const geometry = new THREE.PlaneGeometry(S.half * 1.92, .86, 40, 1), mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })); mesh.position.set(0, -.52, S.deep + .03); mesh.rotation.x = .12; mesh.name = 'Utu tag'; mesh.receiveShadow = true; return mesh;
 }
