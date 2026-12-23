@@ -14,10 +14,17 @@ function vault(k, s0, s1, floor, pots, tone, { before = 8, after = 8, open = 0 }
   const shape = s => { if (s < s0 || s > s1) return GATE; for (const [p, q] of pots) { if (s > p + .05 && s < q - .05) return BACK; if (s > p - before + .05 && s < q + after - .05) return SKY; } return CAVE; };
   for (const side of [-1, 1]) {
     const I = rows.map((s, i) => { const P = shape(s), near = min(...pots.map(([p, q]) => min(abs(s - p + before), abs(s - q - after)))), low = P === CAVE ? 1 - .2 * smooth(1 - near / 12) : 1, [A, B] = (P === SKY || P === BACK ? OPEN : tone(s)).map(rgb); return P.map(([u, h], j) => {
-      const q = z => rand(own, side, i, j, z) - .5, wild = P === BACK || P === GATE ? (j ? .8 : 0) : j > 2 ? 1.3 : 0, x = u + q(1) * wild - (wild ? 0 : .1 * (q(1) + .5)), y = floor(s) + (j > 2 ? h * low : h) + q(2) * wild * .8, w = k.p(s + (j > 2 && (P === CAVE || P === SKY) ? q(3) * 1.4 : 0), side * (j === 7 && (P === CAVE || P === GATE) ? 0 : x), y);
+      const q = z => rand(own, side, i, j, z) - .5, wild = P === BACK || P === GATE ? (j ? .8 : 0) : j > 2 ? 1.3 : 0, x = u + q(1) * wild - (wild ? 0 : .1 * (q(1) + .5)) - (P === CAVE && j === 2 ? .45 * (1 + sin(s / 2.3 + side * 1.4 + 1.7 * sin(s / 7.1))) : 0), y = floor(s) + (j > 2 ? h * low : h) + q(2) * wild * .8, w = k.p(s + (j > 2 && (P === CAVE || P === SKY) ? q(3) * 1.4 : 0), side * (j === 7 && (P === CAVE || P === GATE) ? 0 : x), y);
       v.push(r3(w[0] - o[0]), r3(w[1]), r3(w[2] - o[2])); const dark = P === CAVE ? .4 * smooth((h - 5) / 9) : 0; col.push(...A.map((c, z) => r3(mix(mix(c, B[z], q(4) + .5), c * .25, dark + (j === 0 ? .25 : 0))))); return v.length / 3 - 1; }); });
     // (`open`: on this side there is no rock from pot to cave: light, and the sea)
     const gone = i => side === open && pots.some(([p, q]) => rows[i] > p - before + .05 && rows[i + 1] < q + after - .05);
+    // (where it begins again, the wall is as thick as rock: a broken face from the gully out to the water)
+    if (side === open) for (const [, q] of pots) {
+      const i = rows.findIndex(s => s > q + after - .15), [A, B] = tone(q + after + 1).map(rgb), T = I[i].slice(2, 6).map(p => [v[p * 3], v[p * 3 + 1], v[p * 3 + 2]]), rnd = (r, c, z) => rand(own, 77, i, r * 5 + c, z) - .5;
+      const G = [[-4.5, [6.1, 8.8, 11.9, 14.4], 1.4], [.6, [6.08, 8.9, 11.6, 13.9], .9], [2.9, [6.02, 8.6, 11.5, 13.5], .5]].map(([h, us, out], r) => us.map((u, c) => { const w = k.p(rows[i] - (c ? out * (.6 + rnd(r, c, 1)) : 0) + (c === 3 ? 1.5 : 0), side * u, floor(rows[i]) + h + (c ? rnd(r, c, 2) * 1.2 : 0)); return [w[0] - o[0], w[1], w[2] - o[2]]; })).concat([T]);
+      const at = G.map((R, r) => R.map((w, c) => { v.push(...w.map(r3)); col.push(...A.map((x, z) => r3(mix(x, B[z], rnd(r, c, 3) + .5) * .9))); return v.length / 3 - 1; }));
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) { const [x, y, z, w] = [at[r][c], at[r][c + 1], at[r + 1][c], at[r + 1][c + 1]]; ix.push(...(side > 0 ? [x, y, z, y, w, z] : [x, z, y, y, z, w])); }
+    }
     for (let i = 0; i + 1 < I.length; i++) for (let j = 0; j < 7 && !gone(i); j++) { const [a, b, c, d] = [I[i][j], I[i][j + 1], I[i + 1][j], I[i + 1][j + 1]]; ix.push(...(side > 0 ? [a, b, c, b, d, c] : [a, c, b, b, c, d])); }
   }
   return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, colors: col, tex: 'solid', color: '#ffffff', flatShading: true, solid: false, edgeGrinding: false, nm: 'cave' });
@@ -82,7 +89,7 @@ export default { id: 'tunnel', name: 'The Tide Tunnel', spine: [[12, 0], [28, -4
   for (const [s, y] of FLOOR) k.y(a + s, y);
   for (const side of [-1, 1]) { k.fence(a + 9, b - 2.6, side, { u: [[a + 9, 6.4], ...[P1, P2].flatMap(([p, q]) => [[p - 7, 6.4], [p - .8, 4.8], [q + .6, 4.8], [q + 6, 6.4]]), [b - 2.6, 6.4]], y: -1, h: 38 }); k.fence(b - 2.6, b + 34, side, { u: [[b - 2.6, 6.4], [b + 22, 12]], y: 0, h: 18 }); }
   vault(k, a + 8.7, b - 1.7, F, [P1, P2], tone, { before: 7, after: 6, open: 1 });
-  rocks(k, 'custardshoreboulder', [[a + 61.6, 10.4, -3, 7.4, 9.6, 6.6, 40, OPEN[1]], [a + 107.4, 10.6, -4, 7.4, 9.4, 6.6, 160, OPEN[1]]]); // (they stand before the outside of the next cave)
+  rocks(k, 'custardshoreboulder', [[a + 60.6, 12.4, -3, 7.4, 11, 7, 40, '#5580a6'], [a + 107.2, 12.4, -4, 7.4, 10.6, 7, 160, '#6f9468']]); // (they are the ends of the next cave's wall: without them it looks as thin as paper)
   pot(k, ...P1, F(P1[1])); pot(k, ...P2, F(P2[1]));
   // what boils over runs down the next piece to a puddle where the floor is lowest
   for (const [p, q] of pieces.slice(1)) {
@@ -95,6 +102,14 @@ export default { id: 'tunnel', name: 'The Tide Tunnel', spine: [[12, 0], [28, -4
   // (the game knows such a lip only along the axes of the world: it lies 14 degrees askew to his way, and the boards reach under it on one side)
   k.add({ t: 'vertramp', vkind: 'half', sideOn: true, p: k.p(a + 9, -.4, LIP - RISE), yaw: Math.round(k.yaw(a + 9, 90) / 90) * 90, len: 8, w: 1, rise: RISE, wallRise: [0, RISE], wallDeck: [0, 2], arc: 90, tex: 'solid', color: COLOR.pipe, nm: 'the lip' });
   k.beams([[k.p(a + 5.1, -3.2, LIP), k.p(a + 7.05, 4.5, LIP), .13]], { color: '#efe0bd', nm: 'edge of the lip' });
+  { // (its last boards turn with it, one after another: so nothing is askew any more)
+    const own = 1705, o = k.p(a + 5, 0, 0), v = [], ix = [], n = 5; for (let i = 0; i < n; i++) {
+      const [t, e] = [i / n, (i + .9) / n], L = q => a + mix(3.75, 5, q), R = q => a + mix(3.75, 6.95, q), l = -3.45 + (rand(own, i) - .5) * .5, r = 3.9 + (rand(own, i, 1) - .5) * .7, m = v.length / 3;
+      for (const h of [LIP + .06, LIP - .14]) for (const [s, u] of [[L(t), l], [R(t), r], [R(e), r], [L(e), l]]) { const w = k.p(s, u, h); v.push(r3(w[0] - o[0]), r3(h), r3(w[2] - o[2])); }
+      ix.push(...[0, 1, 2, 0, 2, 3, 0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4].map(q => q + m));
+    }
+    k.add({ t: 'mesh', p: [r3(o[0]), 0, r3(o[2])], vertices: v, indices: ix, tex: 'solid', color: COLOR.board ?? '#c08a54', flatShading: true, doubleSided: true, solid: false, edgeGrinding: false, nm: 'the last boards' });
+  }
   k.y(a + 5, LIP); k.y(a + 5.9, LIP);
   k.ground(a + 2.5, a + 5.4, -13, 13, 4.75, { sand: false, cuts: 4, step: 2.4, color: '#8a5e48', nm: 'floor of the gate' }); for (const side of [-1, 1]) k.fence(a - 1, a + 9.7, side, { u: [[a - 1, 7], [a + 2.2, 4.1], [a + 6.6, 4.1], [a + 9.7, 4.6]], y: 1, h: 15 });
   rocks(k, 'custardshoreboulder', [[a + 8, -7.6, 1.6, 6.4, 5.4, 5, 20, RED.color2], [a + 7.6, 7.8, 1.6, 6.8, 6.6, 5, 140, RED.color2]]);

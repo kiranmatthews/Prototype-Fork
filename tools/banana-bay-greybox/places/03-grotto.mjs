@@ -31,7 +31,7 @@ export default { id: 'grotto', name: 'The Blue Grotto', spine: [[5, 0, 'The cave
 
   // stones to the island under the hole in the roof
   const wet = { body: DEEP }; step(k, a + 18.6, -.6, 1.6, 4.3, 4.3, wet); step(k, a + 25.9, .9, 1.7, 4.1, 4.1, wet); step(k, a + 35.6, -.4, 1.8, 9.4, 9, { ...wet, nm: 'island' }); k.y(a + 13, 1.9); k.y(a + 19, 1.6); k.y(a + 26, 1.7); k.y(a + 32, 1.8); k.y(a + 40, 1.8);
-  k.palm(a + 38.3, -3.4, 1.7, { k: .8, turn: 100, trunk: true }); k.greens(a + 37.2, a + 39.4, -4.1, -2.6, 1.8, { n: 3 });
+  k.palm(a + 33.4, 3.2, 1.7, { k: 1, turn: 60, trunk: true }); k.greens(a + 32.6, a + 34.8, 2.7, 3.9, 1.8, { n: 3 }); // (on the near side and to the right: he waits for the raft at the far end, and his lens is nine metres behind him)
   for (const [s, u, w, h, turn, color] of [[24.4, -21.4, 17, 28, 80, BLUE2], [46.8, -19.6, 22, 29, 100, BLUE2], [36, -22.4, 32, 33, 90, BLUE], [30, 14.6, 13, 27, -86, BLUE], [40.5, 15.2, 14, 29, -96, BLUE2], [51.5, 15.4, 13, 26, -84, BLUE], [54, -15.6, 12, 26, 90, BLUE]]) k.model('sunnycliff', a + s, u, -4, [w, h, 9], { turn, color, nm: 'wall of the light well' });
   for (const [s, u, z] of [[25, -21, 1.2], [46.4, -19.4, 1.4], [35, 16, 1.3], [46, 16, 1]]) k.palm(a + s, u, 22.4, { k: z }); for (const [s, u, turn] of [[36, 11.6, -90], [45.5, 11.8, -96], [44.6, -15.2, 90]]) k.model('bayvine', a + s, u, 9.5, [4.4, 11, 1.8], { turn, color: COLOR.vine, nm: 'hanging vine' });
   // the light that falls through the hole in the roof: on the island, and on the water round it
@@ -47,7 +47,7 @@ export default { id: 'grotto', name: 'The Blue Grotto', spine: [[5, 0, 'The cave
   // rafts: the first hardly leaves its place, the second does
   raft(k, a + 45.1, 0, .7, { amp: 1.1 }); raft(k, a + 52.1, 0, .7, { amp: 2.8, phase: 1.6 }); k.y(a + 45, .8); k.y(a + 52, .8);
   // boards: over to the right, over to the left (he steers on the deck he stands on, and jumps the way he runs), and long, out into the sun
-  for (const [s0, s1, y, o] of [[57.1, 65.6, 1.6, {}], [68.6, 74.6, 1.8, { u: 2.4, w: 4.4 }], [77.6, 85.2, 2, { u: -2.2, w: 4.6 }]]) { boards(k, a + s0, a + s1, y, { base: -3, ...o }); full(k, a + s0, a + s1, y, o); } k.pennants(a + 84.9, 2, { u: -2.2, w: 4.6 }); boards(k, a + 90.8, b + 14, [[a + 90.8, 2], [a + 98, 2.2], [b, 2.6]], { base: -3, low: true });
+  for (const [s0, s1, y, o] of [[57.1, 65.6, 1.6, {}], [68.6, 74.6, 1.8, { u: 2.4, w: 4.4 }], [77.6, 85.2, 2, { u: -2.2, w: 4.6 }]]) { boards(k, a + s0, a + s1, y, { base: -3, ...o }); full(k, a + s0, a + s1, y, o); } k.pennants(a + 84.9, 2, { u: -2.2, w: 4.6 }); boards(k, a + 90.4, b + 14, [[a + 90.4, 2], [a + 98, 2.2], [b, 2.6]], { base: -3, low: true });
 
   const inside = [[a + 7.5, -11.4, 9, 19, 84, BLUE2], [a + 15.6, -12, 9, 21, 96, BLUE2], [a + 8.5, 11.4, 10, 20, -92, BLUE2], [a + 17.4, 12, 9, 22, -84, BLUE2], [a + 75, 11.8, 9, 19, -98, BLUE2], [a + 27, 11.4, 9, 20, -50, BLUE2], [a + 62, -11.6, 9, 20, 80, BLUE2], [a + 74, -11.4, 8, 18, 70, BLUE], [a + 66, 12.4, 9, 20, -80, BLUE], [a + 83, 10.6, 7, 18, -80, BLUE2], [a + 84.6, -10.8, 7, 18, 80, BLUE2], [a + 56.6, 13, 10, 21, -88, BLUE2]]; for (const [s, u, w, h, turn, color] of inside) k.model('sunnycliff', s, u, -4, [w, h, 7], { turn, color, nm: 'rock in the cave' });
   k.model('crownstalactitevault', a + 14.6, 0, 10.6, [21, 7, 15], { color: BLUE2 }); k.model('crownstalactitevault', a + 66, 0, 10.8, [24, 7, 16], { color: BLUE2, turn: 180 });
@@ -67,5 +67,5 @@ export default { id: 'grotto', name: 'The Blue Grotto', spine: [[5, 0, 'The cave
 }, route(k, a, b) {
   short(k, a + 13, a + 18, 1.6, { u1: -.6 }); short(k, a + 20.7, a + 25.4, 1.7, { u: -.6, u1: .9 }); short(k, a + 27.9, a + 32.6, 1.8, { u: .9, u1: -.2 }); k.run(a + 39.6);
   k.do({ do: 'raft', s: a + 40, to: a + 45.1, nm: 'raft' }); k.do({ do: 'raft', s: a + 47.1, to: a + 52.1, nm: 'raft', from: 'raft' }); k.do({ do: 'off', s: a + 54.1, to: a + 58.6, y: 1.6, from: 'raft' });
-  k.run(a + 65.6, 1.2); short(k, a + 65.6, a + 70.2, 1.8, { u: 1.2, u1: 2.2 }); k.run(a + 74.6, .8); short(k, a + 74.6, a + 79.2, 2, { u: .8, u1: -1.6 }); k.run(a + 85.2, -1.9); k.hop(a + 85.2, a + 91.6, 2, { u: -1.9, u1: -1.7 }); k.run(b - 3);
+  k.run(a + 65.6, 1.2); short(k, a + 65.6, a + 70.2, 1.8, { u: 1.2, u1: 2.2 }); k.run(a + 74.6, .8); short(k, a + 74.6, a + 79.2, 2, { u: .8, u1: -1.6 }); k.run(a + 85.2, -1.9); k.hop(a + 85.2, a + 91.2, 2, { u: -1.9, u1: -1.7 }); k.run(b - 3);
 } };

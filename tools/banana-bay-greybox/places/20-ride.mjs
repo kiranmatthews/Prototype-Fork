@@ -76,7 +76,7 @@ export default { id: 'ride', name: 'The Long Ride Home', spine: [[28, -50], [18,
   k.net(m(9.35), 0, 18, 4.7, 6.8); for (const u of [-5, 5]) k.net(m(27), u, 16.6, 3.9, 2.8); k.pennants(m(40), 15.6, { w: 6 }); // (whoever misses the first deck, or falls off it, runs on and is up again)
   for (const [s, y] of [[84, 12.2], [117, 8.8]]) wedge(k, m(s), y, { len: 2.6, rise: .26, w: 6.8, color: COLOR.pipe }); // (so low that nobody has to press anything, and whoever does flies)
   // a rail over each short gap, out of the turf and back down to it, with crates between the two: the way for whoever leaves the boards. They stand well clear of them, for whoever rides into the end of a rail falls
-  const Q = [[[m(78.5), 12], [m(81.5), 13], [m(85), 12.9], [m(92), 11]], [[m(111.5), 8.8], [m(114.5), 9.7], [m(118), 9.6], [m(125), 7.7]]]; Q.forEach(q => k.rail(q[0][0], q[3][0], q, { u: -6.4 }));
+  const Q = [[[m(78.5), 12], [m(81.5), 13], [m(85), 12.9], [m(92), 11]], [[m(111.5), 8.8], [m(114.5), 9.7], [m(118), 9.6], [m(125), 7.7]]]; Q.forEach((q, i) => k.rail(q[0][0], q[3][0], q, { u: i ? 6.4 : -6.4 })); // (the first on the left, the second on the right: whoever wants both crosses the boards in between)
   // three terraces, each ending in a step of rock under a brink: a hand behind it, or whoever rolls off is set down on the ledge instead of flying.
   // On the land side a bank of rock with the hill above it, on the sea side a rim of rock: that is where the course ends.
   const T = [[3, 83.9, 13.3, 11.8], [83.9, 116.9, 9.4, 8.1], [116.9, 179.5, 6, 5.1]], R = line([...D2, ...D3, ...D4]), U = [-44, -34, -26, -20, -16.4, -15.6, -14.8, -14.2, -11, -8.4, -6.6, -4.6, -3.9, -3.45, 0, 3.45, 3.9, 4.6, 6.6, 8.4, 10.4, 11, 11.7, 12.6, 13.4, 15, 17.5];
@@ -113,7 +113,7 @@ export default { id: 'ride', name: 'The Long Ride Home', spine: [[28, -50], [18,
   bendwall(k, z(197), b - 4, 1, D5, { rails: false }); k.railing(z(172.9), b, D5, [[z(190), -7.35], [z(200), -4.85], [z(207), -3.35]], { high: 1.1 }); k.railing(z(172.9), z(197), D5, [[z(186), 7.35], [z(197), 4.9]], { high: 1.1 });
   rocks(k, 'coastv2buttress', [[z(190), -21, -3, 22, 22, 20, 80, GOLD], [z(214), -15.6, -3, 24, 27, 22, 70, GOLD2], [z(231), -15, -3, 22, 23, 20, 80, GOLD], [z(222), -30, -3, 34, 34, 26, 90, GOLD2]]);
   rocks(k, 'treehousemossrock', [[z(189), -10.5, -1.6, 7, 3.4, 5, 10, C.wet], [z(209), -6.6, -1.6, 8, 3.2, 5, 80, C.wet2], [z(224), -6.8, -1.6, 9, 3, 5, 95, C.wet]]);
-  rocks(k, 'treehousemossrock', [[z(194.9), 7.6, -2.6, 5.6, 8.4, 4.4, 0, C.wet2]]); piles(k, [[z(201), 9.4, 1.6], [z(212), 9.4, 1.6]], { t: .3 }); // (the wall grows out of a rock)
+  rocks(k, 'treehousemossrock', [[z(196.2), 7.9, -2.6, 5.8, 8.6, 5, 0, C.wet2]]); // (the wall grows out of a rock)
   // the hill: its cliff behind, a rock on the inside of the swoop that keeps the rest of the ride for later, the shack where the boards are kept
   wall(k, m(-2), m(138), { u: 36, h: 24, base: 6, step: 13, size: 1.2, green: .5, back: true, color: GOLD, color2: GOLD2 });
   rocks(k, 'coastv2buttress', [[m(69), 17.2, -4, 20, 25, 16, -70, GOLD], [m(78), 17, -4, 15, 19, 14, -100, GOLD2]]);
@@ -125,15 +125,15 @@ export default { id: 'ride', name: 'The Long Ride Home', spine: [[28, -50], [18,
   piles(k, [[m(27.6), -6.3, 24.9], [m(27.6), 6.3, 24.9]], { base: 12, t: .3 }); bunting(k, [m(27.6), -6.3, 24.7], [m(27.6), 6.3, 24.7], { sag: 1, n: 12 }); // (so high that the camera goes under it)
   // what he takes on the way
   for (const [s, u] of [[15, -2.6], [16.2, -2.6]]) k.crate(m(s), u, line(D1)(m(s))); for (const u of [-1.3, 0, 1.3]) k.crate(m(57), u, line(D2)(m(57))); for (const [s, u] of [[101, -8], [102.3, -8.6], [103.6, -8]]) k.crate(m(s), u, ground(m(s), u)); for (const s of [147.5, 149, 150.5, 152]) k.crate(z(s), -17.4, .5);
-  for (const s of [245.5, 249.5]) for (const u of [-1.3, 0, 1.3]) k.crate(z(s), u, line(D5)(z(s)));
+  for (const u of [-1.3, 0, 1.3]) { k.crate(z(120), u, line(D4)(z(120))); k.crate(z(247), u, line(D5)(z(247))); }
   for (const s of [50, 54, 60, 64, 68]) k.fruit(m(s), 0, line(D2)(m(s))); k.arc(m(83), m(93), 12.4, 10.7, { n: 3, up: 1.7 }); k.arc(m(116), m(126.5), 9, 7.3, { n: 3, up: 1.7 }); for (const [d, y] of [[3.9, 9.3], [8.1, 9.6], [12.3, 9.3], [16.5, 8.1], [23.5, 4.2]]) k.fruit(z(152 + d), 0, y);
-  for (const s of [82, 85, 88]) k.fruit(m(s), -6.4, line(Q[0])(m(s))); for (const s of [115, 118, 121]) k.fruit(m(s), -6.4, line(Q[1])(m(s)));
+  for (const s of [82, 85, 88]) k.fruit(m(s), -6.4, line(Q[0])(m(s))); for (const s of [115, 118, 121]) k.fruit(m(s), 6.4, line(Q[1])(m(s)));
   for (let s = 208; s <= 232; s += 4) k.fruit(z(s), 5.4, line(D5)(z(s)) + 1); // (high on the wall)
   k.checkpoint(m(72), -2.2, line(D2)(m(72)), 'The drop'); k.checkpoint(z(202), -2.2, line(D5)(z(202)), 'Round the headland');
 }, route(k, a, b) {
   const m = v => a + v, z = v => a + 28.5 + v, ride = (to, how = 'up', s) => k.do({ do: 'cruise', s: m(s ?? to - 4), to: m(to), how, board: true });
   k.hop(m(6), m(11), 18); k.do({ do: 'crossing', lip: m(31), out: m(40), board: true }); ride(76, 'up', 47); leaps(m, z).forEach(q => k.do(q)); k.do({ do: 'bendwall', s: z(202), to: z(244), side: 1, board: true });
   // the other ways: along the rails, and down to the gold behind the fall and out by the pool
-  k.side('ride: the rails', [m(48), 0, 15.5], [{ do: 'grind', s: m(78.5), to: m(92), u: -7.3, board: true }, { do: 'grind', s: m(111.5), to: m(125), u: -7.3, board: true }, { do: 'ride', s: z(182), line: [[m(126), -6.4], [m(138), -1], [z(182), 0]], board: true }]);
+  k.side('ride: the rails', [m(48), 0, 15.5], [{ do: 'grind', s: m(78.5), to: m(92), u: -7.3, board: true }, { do: 'grind', s: m(111.5), to: m(125), u: 7.3, board: true }, { do: 'ride', s: z(182), line: [[m(126), 6.4], [m(138), -1], [z(182), 0]], board: true }]);
   k.side('ride: the gold behind the fall', [m(156), 0, 6], [{ do: 'run', s: z(134), u: -7 }, { do: 'run', s: z(143), u: -9.4 }, { do: 'swim', s: z(151), u: -12.4 }, { do: 'run', s: z(147.6), u: -17 }, { do: 'run', s: z(152), u: -17 }, { do: 'swim', s: z(155.5), u: -8.4 }, { do: 'out', s: z(173.1), u: 0, y: 2 }]);
 } };

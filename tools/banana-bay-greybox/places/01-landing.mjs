@@ -1,4 +1,4 @@
-// S S L · crates · crab · up the fallen palm · S S L over the brook · off the boards · round the boat · crab · arch          (behind the white fall: gold and four crates)
+// S S L · crates · crab · up the fallen palm · S up, S up, and the first great leap: down over the brook onto the beach · round the boat · crab · arch          (behind the white fall: gold and four crates)
 import { COLOR, SEA, curve, line, smooth, clamp, mix, rand, r3 } from '../coast.mjs';
 import { C, W, sin, cos, PI } from '../sea.mjs';
 import { frame, boat, loft, lump } from '../shapes.mjs';
@@ -73,20 +73,20 @@ function fallen(k, a, b, d) {
 
 export default { id: 'landing', name: 'Landing Cove', spine: [[14, 0], [36, 35], [62, -75], [6, 0], [12, 0, 'The headland arch']], parts(k, a, b) {
   const drop = s => shore(s) + 18 + 4 * Math.sin(s * .11) + 2.2 * Math.sin(s * .29 + 1), foot = curve([[a - 34, 17], [a + 30, 13.5], [a + 70, 19], [a + 92, 17.5], [a + 110, 15], [b, 11]]), shore = curve([[a - 34, 16], [a + 34, 12], [a + 62, 14.5], [a + 95, 17], [a + 118, 14], [b, 10]]), G = a + 99;
-  // sand, washed through by the tide under every gap: [where, half its width, how far up the beach it reaches]
-  const tides = [[a + 18.5, 2.5, 9], [a + 27.5, 2.5, 7], [a + 38.8, 3.5, 11], [a + 82.1, 2.5, 8], [a + 90.3, 2.4, 7], [a + 101.5, 3.4, 30]];
-  const wash = (s, u) => tides.reduce((q, [at, half, up]) => { const x = Math.abs(s - at - .16 * u - .5 * Math.sin(u * .35 + at)) / half; return Math.max(q, (1 - smooth((x - .42) / .95)) * smooth((u + up) / 5)); }, 1 - smooth((Math.hypot(s - G - .8, (u + 9.6) * .9) - 3.6) / 3));
-  const Y = (s, u) => { const E = shore(s), A = foot(s), t = clamp((u + 3) / (E + 3), 0, 1); let y = mix(.8, SEA, t ** 1.4) - Math.max(0, s - b) * .13 + .95 * smooth((-u - 4) / (A - 5)) + Math.max(0, -u - A) * .16 - Math.max(0, u - E) * .15 - Math.max(0, u - drop(s)) * .5 + Math.sin(s * .13) * .06 + Math.sin(u * .35 + s * .07) * .06; y = mix(y, mix(y, 2.02, clamp((s - a - 69.6) / 4, 0, 1)), smooth((4.8 - Math.abs(u)) / 1.8) * smooth((s - a - 68.6) / 2) * (1 - smooth((s - a - 75.4) / 2.4))); return mix(y, Math.min(y, -.86), wash(s, u)); };
-  land(k, rows(a - 30, b + 4, tides.map(q => q[0]).concat(a + 74)), [s => -foot(s) - 9, s => -foot(s), -11.5, -9, -7, -5.2, -3.6, -2, -.4, 1.2, 2.8, 4.4, 6, 8, s => shore(s) - 2.2, s => shore(s) - .8, s => shore(s) + .4, s => shore(s) + 3, s => shore(s) + 9, s => drop(s) - 2, s => drop(s) + 3.5, s => drop(s) + 14], Y, { beachSand: true, tint: (s, u, y) => [['#cbb585', .8 * smooth((.22 - y) / .4)], [C.pale, smooth((SEA - .04 - y) / .3)], [COLOR.deep, smooth((-1.7 - y) / 4.2)]] });
+  // sand, washed through by the tide under every gap: [where, half its width, how far up the beach it reaches, a flat far shore?]. The brook has one: there he comes down out of the great leap
+  const tides = [[a + 18.5, 2.5, 9], [a + 27.5, 2.5, 7], [a + 38.8, 3.5, 11], [a + 82.1, 2.5, 8], [a + 90.3, 2.4, 7], [a + 101, 3.1, 30, true]];
+  const wash = (s, u) => tides.reduce((q, [at, half, up, flat]) => { const x = (s - at - .16 * u - .5 * Math.sin(u * .35 + at)) / half; return Math.max(q, (1 - smooth(flat && x > 0 ? (x - .3) / 1.8 : (Math.abs(x) - .42) / .95)) * smooth((u + up) / 5)); }, 1 - smooth((Math.hypot(s - G - .8, (u + 9.6) * .9) - 3.6) / 3));
+  const Y = (s, u) => { const E = shore(s), A = foot(s), t = clamp((u + 3) / (E + 3), 0, 1); let y = mix(.8, SEA, t ** 1.4) - Math.max(0, s - b + .6) * .26 + .95 * smooth((-u - 4) / (A - 5)) + Math.max(0, -u - A) * .16 - Math.max(0, u - E) * .15 - Math.max(0, u - drop(s)) * .5 + Math.sin(s * .13) * .06 + Math.sin(u * .35 + s * .07) * .06; y = mix(y, mix(y, 2.02, clamp((s - a - 69.6) / 4, 0, 1)), smooth((4.8 - Math.abs(u)) / 1.8) * smooth((s - a - 68.6) / 2) * (1 - smooth((s - a - 75.4) / 2.4))); return mix(y, Math.min(y, -.86), wash(s, u)); };
+  land(k, rows(a - 30, b + 4, tides.map(q => q[0]).concat(a + 74, a + 106.6, b)), [s => -foot(s) - 9, s => -foot(s), -11.5, -9, -7, -5.2, -3.6, -2, -.4, 1.2, 2.8, 4.4, 6, 8, s => shore(s) - 2.2, s => shore(s) - .8, s => shore(s) + .4, s => shore(s) + 3, s => shore(s) + 9, s => drop(s) - 2, s => drop(s) + 3.5, s => drop(s) + 14], Y, { beachSand: true, tint: (s, u, y) => [['#cbb585', .8 * smooth((.22 - y) / .4)], [C.pale, smooth((SEA - .04 - y) / .3)], [COLOR.deep, smooth((-1.7 - y) / 4.2)]] });
   tide(k, a - 30, b - 8, s => shore(s) + .3);
 
-  // the boards: short, short, long; and again over the brook
+  // the boards: short, short, long. Then they climb, and from the last of them he leaps down over the brook onto the beach
   const deck = { base: -1.4, low: true };
   boards(k, a - 12, a + 17, 2, { ...deck, ends: [0, 1] }); boards(k, a + 20, a + 26, 2, deck); boards(k, a + 29, a + 36.2, 2, deck); k.pennants(a + 35.9, 2, { w: 6.4 });
   boards(k, a + 41.4, a + 52, [[a + 41.4, 2], [a + 47.4, 2], [a + 52, .85]], deck); k.y(a + 54, .85); k.y(a + 65, .85);
   fallen(k, [a + 62.6, 1.5, .72], [a + 75.7, -1.6, 2.28], 2.5); k.model('baycrown', a + 79.2, -6.3, .2, [8.2, 4, 8], { turn: 70, color: COLOR.leaf, nm: 'palm crown' });
-  boards(k, a + 74.4, a + 80.6, 2.1, deck); boards(k, a + 83.6, a + 88.8, 2.1, deck); boards(k, a + 91.8, a + 98.8, 2.1, deck); k.pennants(a + 98.5, 2.1, { w: 6.4 });
-  boards(k, a + 104.2, a + 108.6, 2.1, deck); k.y(a + 111, .75); k.y(a + 128, .72); // (here they end: he drops onto the beach)
+  boards(k, a + 74.4, a + 80.6, 2.1, deck); boards(k, a + 83.6, a + 88.8, 2.8, deck); boards(k, a + 91.8, a + 98.8, 3.5, deck); k.pennants(a + 98.5, 3.5, { w: 6.4 });
+  k.y(a + 105, .3); k.y(a + 111, .75); k.y(a + 128, .72);
 
   // the cliff opens round the white fall; behind the lower water, under a shelf of rock, there is gold. On the side he comes from nothing stands: his lens is nine metres behind him
   k.cliff(a - 30, a + 87, { u: s => foot(s) + 7 * smooth((s - a - 70) / 12), h: [[a - 30, 22], [a + 50, 27], [a + 87, 29]] }); k.cliff(a + 111, b - 5, { u: foot, h: 27 });
@@ -103,9 +103,11 @@ export default { id: 'landing', name: 'Landing Cove', spine: [[14, 0], [36, 35],
     block(k, s, u, Y(s, u) + .72, [...side(-1), ...side(1).reverse()], { low: -.4, invisible: true, nm: 'stranded boat (solid)' }); }
   stars(k, [[111, 2.2, .5], [112, -2.8, .4], [116, 4.8, .55], [120.6, 3.4, .45], [124.6, 1.6, .5]].map(([s, u, z]) => [a + s, u, Y(a + s, u) + .05, z]));
   k.model('kookterrace', a + 61, 9.4, Y(a + 61, 9.4) - .1, 1, { turn: -40, color: C.red });
-  for (const [s, u, z, turn] of [[8, -11, 1.7, 15], [10.5, 12, 1.45, 200], [24, -11.6, 1.4, 60], [44, 9.6, 1.25, 185], [57, -11, 1.6, 20], [72.6, 10.6, 1.5, 165], [81.6, -14.8, 1.3, 10], [111, -13.4, 1.7, 0], [106, 11, 1.4, 190], [119, -10, 1.35, 40]]) k.palm(a + s, u, Y(a + s, u) - .1, { k: z, turn, trunk: true });
+  for (const [s, u, z, turn] of [[8, -11, 1.7, 15], [10.5, 12, 1.45, 200], [24, -11.6, 1.4, 60], [44, 9.6, 1.25, 185], [57, -11, 1.6, 20], [72.6, 10.6, 1.5, 165], [81.6, -14.8, 1.3, 10], [111, -13.4, 1.7, 0], [110.6, 11.6, 1.4, 190], [119, -10, 1.35, 40]]) k.palm(a + s, u, Y(a + s, u) - .1, { k: z, turn, trunk: true });
   // the boulder on the beach: what lies behind the bend he sees only when he is round it (the palm grows right behind it: any farther off, and he sticks between the two)
   k.model('sunnycliff', a + 69, 9.7, -.6, [7, 6.4, 5.4], { turn: -14, color: COLOR.rock2, nm: 'boulder' }); solid(k, a + 69, 9.7, -.6, [6.2, 6, 4.4], { turn: -14, nm: 'boulder' });
+  // and a second one where the brook runs out: from up on the first boards it stands before the arch, so the beach ends there; from the brook on he sees through
+  k.model('sunnycliff', a + 107.6, 9.8, -3.4, [7.8, 10, 6.4], { turn: 22, color: COLOR.rock2, nm: 'boulder' }); solid(k, a + 107.6, 9.8, -1.6, [6.8, 7.6, 5], { turn: 22, nm: 'boulder' });
   k.greens(a - 6, a + 86, s => -foot(s) + 1.5, s => -foot(s) + 5, Y, { n: 13 });
 
   // he may walk into the sea as far as his chin; the rock and the ship hold him
@@ -121,9 +123,9 @@ export default { id: 'landing', name: 'Landing Cove', spine: [[14, 0], [36, 35],
   k.crates(G + .4, -17.6, Y(G, -17.6), 2, 2); for (const [s, u] of [[115.6, -3.5], [116.8, -3.5]]) k.crate(a + s, u, Y(a + s, u));
   for (const [s, u] of [[12, 0], [14.4, 0]]) k.fruit(a + s, u, s < 40 ? 2 : .86); for (const [s, u, y] of [[66, .7, 1.2], [70, -.25, 1.7]]) k.fruit(a + s, u, y); for (const [s, u] of [[86, -5.4], [90, -8.6], [94.4, -12]]) k.fruit(a + s, u, Y(a + s, u));
   k.fruit(a + 116.8, .6, Y(a + 116.8, .6) + .5); // (one lies in the boat)
-  k.side('behind the white fall', [a + 84.6, -1, 2.1], [{ do: 'run', s: a + 87.6, u: -5.6 }, { do: 'run', s: a + 95, u: -12.4 }, { do: 'run', s: G - .8, u: -16.6 }, { do: 'run', s: G + 6.4, u: -12.4 }, { do: 'run', s: a + 112, u: -5.4 }, { do: 'run', s: a + 126, u: -4.6 }, { do: 'run', s: a + 129, u: 0 }]);
+  k.side('behind the white fall', [a + 84.6, -1, 2.8], [{ do: 'run', s: a + 87.6, u: -5.6 }, { do: 'run', s: a + 95, u: -12.4 }, { do: 'run', s: G - .8, u: -16.6 }, { do: 'run', s: G + 6.4, u: -12.4 }, { do: 'run', s: a + 112, u: -5.4 }, { do: 'run', s: a + 126, u: -4.6 }, { do: 'run', s: a + 129, u: 0 }]);
   solid(k, a + 9.6, 7.2, .4, [2, 1.6, 5.2], { turn: 146, nm: 'rowing boat' }); solid(k, a + 61, 9.4, .2, [1.4, 1.2, 1.4], { nm: 'table' });
 }, route(k, a, b) {
   k.run(a + 17); short(k, a + 17, a + 21.9, 2); k.run(a + 26); short(k, a + 26, a + 30.9, 2); k.run(a + 36.2); k.hop(a + 36.2, a + 42.2, 2); k.run(a + 60, 1); k.run(a + 64, 1.2); k.run(a + 75, -1.4); k.run(a + 80.6);
-  short(k, a + 80.6, a + 85.5, 2.1); k.run(a + 88.8); short(k, a + 88.8, a + 93.7, 2.1); k.run(a + 98.8); k.hop(a + 98.8, a + 105, 2.1); k.run(a + 111, -1); k.run(a + 114, -1.9); k.run(a + 119.6, -1.9); k.run(a + 130);
+  short(k, a + 80.6, a + 85.5, 2.8, { from: 2.1 }); k.run(a + 88.8); short(k, a + 88.8, a + 93.7, 3.5, { from: 2.8 }); k.run(a + 98.8); k.hop(a + 98.8, a + 105.6, .1, { from: 3.5, double: false }); k.run(a + 111, -1); k.run(a + 114, -1.9); k.run(a + 119.6, -1.9); k.run(a + 130);
 } };

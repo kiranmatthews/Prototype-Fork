@@ -49,8 +49,9 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
   const shore = curve([[a + 4, 24.4], [a + 20, 25.6], [a + 46, 24.6], [a + 62, 16], [b - 4, 9], [b + 3, 6.8]]), left = s => shore(s) + 6 * smooth(1.7 - abs(s - cove) / 4);
 
   // the cliff he comes over, and the board he goes off
-  rocks(k, 'custardgorgecliff', [[a - 2, 0, -5, 44, 29, 17, 0, RED.color2], [a - 6, -21, -5, 30, 44, 20, 20, RED.color], [a - 4, 24, -5, 26, 34, 18, -14, RED.color]]); sheet(k, [-5, 21.6].map(h => [-21, 21].map(u => k.p(a - 1, u, h))), { color: '#6b3f2d', flat: true, doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'rock behind the cracks' });
+  rocks(k, 'custardgorgecliff', [[a - 2, 0, -5, 44, 29, 17, 0, RED.color2], [a - 6, -21, -5, 30, 44, 20, 20, RED.color], [a + 9, 25, -5, 25, 34, 17, 6, RED.color]]); sheet(k, [-5, 21.6].map(h => [-21, 21].map(u => k.p(a - 1, u, h))), { color: '#6b3f2d', flat: true, doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'rock behind the cracks' });
   slab(k, a - 9, a + 6.6, -8, 11, 24.2, { color: RED.color, side: RED.color2, deep: 3, rag: 1, note: false, nm: 'cliff top' });
+  k.net(a - 9, 0, 24.1, 6.4, 5.2); // (under the red flags: whoever jumps too short hangs in the net and climbs up)
   W(k, a - 1, a + 9, y, { posts: false, w: 5 });
   k.bounce(a + 12.3, 0, y - 1, { w: 2.6, d: 6, up: 8, color: C.yellow, nm: 'springboard' });
   k.beams([-1, 1].flatMap(q => [[k.p(a + 5, q * .9, y - 1.55), k.p(a + 14.4, q * .9, y - 1.36), .16], [k.p(a + 6, q * .9, y - 4.4), k.p(a + 11, q * .9, y - 1.6), .16]]), { nm: 'springboard brackets' });
@@ -60,7 +61,7 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
   // a red crater, a blue hole in the middle of its lagoon, sand all round and a beach before the gate
   // (on the right the sea has broken in: between the two halves of the wall stand only low rocks, and he sees the open sea over them)
   for (const side of [-1, 1]) { const o = { side, u: half, h: side < 0 ? [[a + 8, 40], [a + 30, 33], [b, 36]] : [[a + 8, 38], [a + 34, 33], [b, 36]], base: -5, green: .8, ...RED }; if (side > 0) { wall(k, a + 10, a + 31, o); wall(k, a + 71, b + 3, o); } else { wall(k, a + 10, cove - 12, o); wall(k, cove + 12, b + 3, o); } }
-  const deep = (s, u) => 1 - smooth((hypot(s - hole, u) - R + 1.4) / 2.4), edge = (s, u) => u < 0 ? left(s) : shore(s), dry = (s, u) => u < 0 ? mix(3.6, 6.4, smooth((s - cove) / 7)) : 3.6, beach = curve([[a + 52, -3.3], [a + 65, .5], [a + 69, 2.5], [b - .8, 4.75], [b + 4, 4.75]]); // (it climbs beside the boards: whoever comes by the sand gets to the lip as well)
+  const deep = (s, u) => 1 - smooth((hypot(s - hole, u) - R + 1.4) / 2.4), edge = (s, u) => u < 0 ? left(s) : shore(s), dry = (s, u) => u < 0 ? mix(3.6, 6.4, smooth((s - cove) / 7)) : 3.6, beach = curve([[a + 52, -3.3], [a + 65, .5], [a + 69, 2.5], [b - .8, 4.75], [b + 1.8, 4.74], [b + 4, 4.4]]); // (it climbs beside the boards: whoever comes by the sand gets to the lip as well)
   skin(k, a - 2, b + 4, s => -left(s) - 4 - 14 * smooth((s - cove - 9) / 6), s => shore(s) + 4, (s, u) => max(mix(-3.3, .85, smooth((abs(u) - edge(s, u) + dry(s, u) + 3.6) / 5.4)), beach(s) + .06 * sin(s * .8 + u) * (s < b - 4 ? 1 : 0)) - 3.4 * max(deep(s, u), smooth((a + 15 - s) / 9) * smooth((21 - abs(u)) / 5)) + .1 * sin(s + u) * (s < a + 60), {
     color: '#dcfbe6', cuts: 30, step: 2.2, nm: 'lagoon floor', emissive: '#2f6f6a', tint: (s, u, h) => [['#0f4f86', smooth((-3.6 - h) / 2.6)], [COLOR.sand, smooth((h - SEA + .5) / .6)]] });
   // the unseen edge, one wall on each side: along the cliff top, out along the foot of the cliff, round the lagoon to the gate; and one across under the cliff (nobody swims in under it: there is nothing behind)

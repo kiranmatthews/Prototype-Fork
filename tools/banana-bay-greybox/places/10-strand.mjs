@@ -88,7 +88,7 @@ export default { id: 'strand', name: 'The Strand', spine: [[52, 0], [40, -60], [
     return y - 1.8 * between(s, a + 21.2, a + 33.9, 1.7) * smooth((8.4 - abs(u)) / 3.2);
   };
   sands(k, lines([a - 10, a + 20, 3], [a + 20, a + 45, 1.6], [a + 45, a + 96, 3], [a + 96, a + 110, 3.5]), s => [-62, -50, -42, -36, -30, -25, -21, -17.5, -14.5, -12, -10, -8.4, -7.2, -5.6, -3, 0, 3, 5.6, 7.2, 8.4, 10, 12, 14.5].concat([18, 23, 29, 36, 46].map(u => 14.5 + (u - 14.5) * slack(s))), ground);
-  k.swim(a + 30, a + 108, -40, 28); k.fence(a - 3, a + 108, 1, { u: [[a - 3, 8], [a + 4, 14], [a + 34, 14.5], [a + 38, 10.6], [a + 51, 10.4], [a + 58, 8.9], [a + 70, 9.4], [a + 79, 10.6], [a + 93, 10.6], [a + 100, 13.5]] }); k.fence(a - 3, a + 108, -1, { u: [[a - 3, 8], [a + 4, 13], [a + 92, 14.5], [a + 102, 22]] });
+  k.swim(a + 30, a + 108, -40, 28); k.fence(a - 3, a + 108, 1, { u: [[a - 3, 8], [a + 4, 14], [a + 34, 14.5], [a + 38, 10.6], [a + 48, 9.6], [a + 55, 7.6], [a + 70, 7.4], [a + 77, 8.2], [a + 81, 6.6], [a + 90, 6.8], [a + 94.5, 10.4], [a + 100, 13.5]] }); k.fence(a - 3, a + 108, -1, { u: [[a - 3, 8], [a + 4, 13], [a + 92, 14.5], [a + 102, 22]] });
   wall(k, a - 4, b + 26, { u: [[a, 14], [a + 22, 40], [a + 90, 56], [b, 64]], h: [[a, 20], [a + 30, 24], [b, 26]], back: true, green: .5 });
   stream(k, a - 3.8, a + 5.8, (s, u) => ground(s, u), { l: [[a - 3.8, -2.6], [a - 1.6, -3.3], [a + .4, -2.4], [a + 2.2, 1], [a + 3.6, 6], [a + 4.8, 11.5], [a + 5.8, 16.7]], r: [[a - 3.8, 3], [a - 1.6, 5.4], [a + .6, 9], [a + 2.6, 13], [a + 4.2, 15.6], [a + 5.8, 16.8]], cuts: 14, step: .6, color: '#a9e3e2' }); // the flume's water runs out over the sand and off to the sea
   // the ride: boards, the pipe that throws him by itself, boards, and then a rail or a rolling deck through the bend
@@ -103,13 +103,13 @@ export default { id: 'strand', name: 'The Strand', spine: [[52, 0], [40, -60], [
   k.swing(a + 97.1, 0, 2, { wide: 6.2 });
   decks.push(W(k, a + 102.4, a + 107.2, 2.1, { u: -1.4, w: 5.6, base: -2.6 }), W(k, a + 110, a + 115, 2.3, { u: 3, w: 5.2, base: -2.6 })); k.pennants(a + 114.9, 2.3, { u: 3, w: 5.2 }); skirts(k, decks, { under: [, .12] });
   // big things: the rock he rides round, a ship at anchor behind it, huts and palms on the land side
-  rocks(k, 'bayrock', [[a + 65, 19, -2.6, 27, 15, 18, 60, COLOR.rock2], [a + 79, 24, -3, 20, 12, 15, 150, COLOR.rock], [a + 58, 40, -3, 30, 26, 24, 100, COLOR.rock2], [a + 25, 34, -3, 29, 22, 22, 40, COLOR.rock2]]); palms(k, 12, [[a + 62, 18, 1.4, 200], [a + 68, 20, 1.1, 100]]); palms(k, 21, [[a + 58, 40, 1.5, 160]]); palms(k, 17.6, [[a + 25, 34, 1.4, 200]]);
+  rocks(k, 'bayrock', [[a + 85.6, 10.6, -1.6, 10, 9.4, 8, 75, COLOR.rock], [a + 64, 17.4, -2.6, 27, 15, 18, 60, COLOR.rock2], [a + 79, 24, -3, 20, 12, 15, 150, COLOR.rock], [a + 58, 40, -3, 30, 26, 24, 100, COLOR.rock2], [a + 25, 34, -3, 29, 22, 22, 40, COLOR.rock2]]); palms(k, 12, [[a + 62, 18, 1.4, 200], [a + 68, 20, 1.1, 100]]); palms(k, 21, [[a + 58, 40, 1.5, 160]]); palms(k, 17.6, [[a + 25, 34, 1.4, 200]]);
   leanpalm(k, a + 16.4, -8.8, ground(a + 16.4, -8.8), { ds: 2, du: 3.8, h: 8.6, crown: 1.35, r: .68, bend: .75 }); leanpalm(k, a + 32, 13.4, ground(a + 32, 13.4), { ds: 5.6, du: -3.6, h: 5.2, crown: 1.3, r: .62, bend: .8 }); // (one over the first boards, one out over the lagoon: what comes after the pipe shows piece by piece)
   k.model('crowncargolighter', a + 41, 15.6, -.7, [7.4, 12.4, 18.6], { turn: 100, color: COLOR.hull });
   palms(k, ground, [[a + 7, -15.6, 1.6, 10], [a + 15, 16.4, 1.3, 190], [a + 27, -15.6, 1.4, 20], [a + 44, -16.6, 1.7, 0], [a + 55, -17, 1.5, 20], [a + 72, -16.4, 1.6, 20], [a + 84, -17, 1.8, 10], [a + 88, 13, 1.4, 190]]);
   k.hut(a + 60, -21, ground(a + 60, -21) - .3, { kind: 'trialsv2crabshack', k: 1.5, turn: 30 }); k.hut(a + 78, -23, ground(a + 78, -23) - .3, { kind: 'treehousecrabshack', k: 1.35, turn: 40 });
-  k.model('kookterrace', a + 20, -11, ground(a + 20, -11), 1, { turn: 30, color: C.yellow }); k.model('kookterrace', a + 12, 9.8, ground(a + 12, 9.8), 1, { turn: -50, color: C.teal }); k.model('kookterrace', a + 83, 8.4, ground(a + 83, 8.4), 1, { turn: -40, color: C.red }); k.greens(a, a + 92, -28, -15, ground, { n: 16 });
-  reef(k, a + 98, b + 2, 12, 26, { n: 6, h: 2.6 });
+  k.model('kookterrace', a + 20, -11, ground(a + 20, -11), 1, { turn: 30, color: C.yellow }); k.model('kookterrace', a + 12, 9.8, ground(a + 12, 9.8), 1, { turn: -50, color: C.teal }); k.model('kookterrace', a + 75, -10.4, ground(a + 75, -10.4), 1, { turn: 40, color: C.red }); k.greens(a, a + 92, -28, -15, ground, { n: 16 });
+  reef(k, a + 98, b + 2, 12, 26, { n: 5, h: 2.6 });
   // crabs on the sand beside the way, each with something behind it
   k.enemy('grunt', a + 28.5, -10, ground(a + 28.5, -10), { range: 2 }); k.crates(a + 32.6, -10.2, ground(a + 32.6, -10.2), 2, 1); k.crate(a + 34, -10.4, ground(a + 34, -10.4));
   k.enemy('grunt', a + 84, -8.6, ground(a + 84, -8.6), { range: 2.4 }); k.crates(a + 88.4, -8.8, ground(a + 88.4, -8.8), 2, 2);

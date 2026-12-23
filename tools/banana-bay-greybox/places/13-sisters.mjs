@@ -42,7 +42,7 @@ function teeth(k, list) { rocks(k, 'bayrock', list.map(([s, u, w], i) => [s, u, 
 /** The red pennants of a jump that wants a second press. */
 export const flags = (k, s, y, w) => k.pennants(s, y, { w, color: C.red });
 /** The loose boards in the cleft: [middle, how far to the right, how high]. */
-const LOOSE = [[123.7, -1.2, 11.12], [130.3, 1.2, 11.3], [136.9, -1.2, 11.48]];
+const LOOSE = [[123.7, -1.1, 11.12], [130.3, 1.1, 11.3], [136.9, -1.1, 11.48]];
 
 export default { id: 'sisters', name: 'The Three Sisters', spine: [[35, 64], [20, 0], [33, -60], [20, 0], [33, 60], [18, 0]], parts(k, a, b) {
   // the land goes on behind the bay: a wall of cliffs a hundred metres off, a great fall in the middle of it; and out at sea an arch
@@ -53,7 +53,7 @@ export default { id: 'sisters', name: 'The Three Sisters', spine: [[35, 64], [20
 
   // the green one. He comes up from the sail onto her porch. All round its foot lies a low rock: whoever misses the porch or drops into the first gap stands on it (one tap out of the water, one more up, or the rope ladder)
   sister(k, a + 19, -15.6, { r: 12, h: 34, trees: 5, ...GREEN }); k.fence(a + 4, a + 32, -1, { u: [[a + 4, 10], [a + 7.6, 6], [a + 9.2, 3]], h: 40 });
-  stand(k, a + 2.5, a + 9.5, -3, 6.6, { d: 11.2, color: GREEN.color2, column: true }); k.checkpoint(a + 7.4, -2.5, 6.6, 'The Three Sisters'); k.crates(a + 7.2, -5, 6.6, 2);
+  stand(k, a + 1.2, a + 9.5, -3, 6.6, { d: 11.2, color: GREEN.color2, column: true }); k.checkpoint(a + 7.4, -2.5, 6.6, 'The Three Sisters'); k.crates(a + 7.2, -5, 6.6, 2);
   stand(k, a + 2.5, a + 15.6, .5, 2.7, { d: 11, color: GREEN.color2, column: true, lane: false }); rocks(k, 'sunnycliff', [[a + 14.9, .3, -2, 6.8, 8.4, 4.8, 0, GREEN.color2]]); k.face(a + 12.3, 1, 6.9, { w: 6, foot: SEA - 1.6, deep: 4, seen: false }); k.ladder(a + 12.3, 1.5, 6.9, 4, { rope: true });
   const boards = (p, q, y, side, more) => { W(k, p, q, y, { posts: false, w: 5.4, ...more }); k.struts(p, q, y, { w: 5.4, side }); };
   boards(a + 12.3, a + 18, 6.9, -1); boards(a + 21, a + 28.6, 7.2, -1); k.pennants(a + 28.3, 7.2, { w: 5.2 });
@@ -69,15 +69,15 @@ export default { id: 'sisters', name: 'The Three Sisters', spine: [[35, 64], [20
   stand(k, a + 84, a + 93.6, -.5, 12.6, { d: 7, h: 9, ...WHITE }); k.enemy('grunt', a + 90.2, -.3, 12.6, { range: 1.7 }); k.crates(a + 91.6, -2.6, 12.6, 2, 2); teeth(k, [[a + 63, 6.4, 4], [a + 81, 7.4, 4.6]]); k.seastack(a + 80, 19, 25, 8.4, { color: C.wet, green: 1 }); ring(k, a + 80, 19, 9.6, 9.4, { wide: 1.6 }); // (the stack out in the sea also keeps him from seeing the whole way at once from the bridge)
 
   // over to the red one by a bridge that broke
-  half(k, a + 93.4, a + 101.4, 12.6, 11.3, 4.6); flags(k, a + 101.1, 11.3, 3.9); half(k, a + 113.4, a + 107.7, 11, 10.7, 2.3);
+  half(k, a + 93.4, a + 101.4, 12.6, 11.3, 4.6); flags(k, a + 101.1, 11.3, 3.9); half(k, a + 113.4, a + 107.7, 11, 10.7, 2.3); k.net(a + 107.7, 0, 10.6, 5, 3.4);
 
   // through the red one: two halves of one rock, a boulder stuck between them, the sea boiling below
   sister(k, a + 126, -15.6, { r: 10.5, h: 44, trees: 2, ...RED }); sister(k, a + 119.6, 18, { r: 11, h: 38, trees: 2, ...RED }); wall(k, a + 129, a + 139, { side: 1, u: 5.8, h: 40, base: -6, step: 9, green: 0, ...RED });
   for (const [side, u] of [[-1, 4.2], [1, 5.6]]) k.fence(a + 112, a + 140, side, { u, y: -2, h: 44 }); rocks(k, 'custardboulder', [[a + 124, .6, 20, 15, 11, 9, 0, RED.color2]]); surf(k, a + 111, a + 139, -3.2, { wide: 1.5 }); surf(k, a + 111, a + 139, 4.6, { wide: -1.5 }); reef(k, a + 118, a + 138, -1.6, 2.6, { n: 4, h: 1.4, w: 3 });
   boards(a + 113.2, a + 119, 11, -1); k.checkpoint(a + 115.8, -1.8, 11, 'Through the red Sister');
-  for (const [s, u, y] of LOOSE) { k.plank(a + s, u, y, { w: 3.6, d: 3.8 }); k.y(a + s, y + .15); }
+  for (const [s, u, y] of LOOSE) { k.plank(a + s, u, y, { w: 4.8, d: 3.8 }); k.y(a + s, y + .15); }
   const mid = line([[a + 118.8, 0], ...LOOSE.map(([s, u]) => [a + s, u]), [a + 141.8, 0]]); k.beams([-1.1, 1.1].flatMap(u => Array.from({ length: 8 }, (_, i) => { const at = j => { const s = a + 118.8 + j * 23 / 8; return k.p(s, mid(s) + u, 10.7 + j * .11 - .25 * sin(j / 8 * PI)); }; return [at(i), at(i + 1), .07]; })), { color: COLOR.rope, nm: 'ropes under the boards' });
-  W(k, a + 141.6, a + 151.6, [[a + 141.6, 11.9], [a + 146, 11.9], [a + 151.6, 11.6]], { posts: false, w: 5.4 }); k.beams([142.6, 150.4].flatMap(s => [-1, 1].map(q => [k.p(a + s, q * 2.3, 11.2), k.p(a + s, q * 3.1, -1.4), .26])).concat([142.6, 150.4].map(s => [k.p(a + s, -2.9, 6), k.p(a + s, 2.9, 6), .16])), { nm: 'long legs' }); teeth(k, [[a + 142.4, -.4, 7.6], [a + 150.4, .4, 7.2]]); k.crates(a + 145.6, 1.8, 11.9, 1, 2); k.enemy('grunt', a + 148, -.4, 11.8, { range: 1.5 });
+  k.net(a + 141.6, 0, 11.8, 5.6, 4.8); W(k, a + 141.6, a + 151.6, [[a + 141.6, 11.9], [a + 146, 11.9], [a + 151.6, 11.6]], { posts: false, w: 5.4 }); k.beams([142.6, 150.4].flatMap(s => [-1, 1].map(q => [k.p(a + s, q * 2.3, 11.2), k.p(a + s, q * 3.1, -1.4), .26])).concat([142.6, 150.4].map(s => [k.p(a + s, -2.9, 6), k.p(a + s, 2.9, 6), .16])), { nm: 'long legs' }); teeth(k, [[a + 142.4, -.4, 7.6], [a + 150.4, .4, 7.2]]); k.crates(a + 145.6, 1.8, 11.9, 1, 2); k.enemy('grunt', a + 148, -.4, 11.8, { range: 1.5 });
 
   // the reef keeps the lagoon from the open sea: beyond it the water is dark and no place to swim
   reef(k, a + 13.4, a + 16.8, 8, 30, { n: 8, h: 2.8, w: 5.6 }); ring(k, a + 14.6, 17, 27, 7, { wide: 3 }); surf(k, a - 1, a + 14, 26, { wide: 3 });
@@ -92,5 +92,5 @@ export default { id: 'sisters', name: 'The Three Sisters', spine: [[35, 64], [20
   const face = (s, u) => { const q = k.p(s, u, 0); return [q[0], q[2], k.at(s).h]; };
   k.side('The gull\'s nest', [a + 55.4, 0, 8], [{ do: 'recipe', nm: 'the net', s: a + 61, frame: face(a + 61, 0), steps: [{ do: 'up', u: -5.8, y: 14 }] }, { do: 'run', s: a + 68, u: -5.4 }, { do: 'hop', s: a + 68.6, to: a + 73, y: 14, u: -5.4, u1: -5 }, { do: 'run', s: a + 80, u: -4.8 }, { do: 'hop', s: a + 80.6, to: a + 86.4, y: 12.6, u: -4.8, u1: -1 }]);
   k.side('Up again by the rope ladder', [a + 8, 8, .3], [{ do: 'out', s: a + 10.6, u: 2.6, y: 2.7 }, { do: 'up', s: a + 12.3, u: 1.5, y: 6.9 }, { do: 'run', s: a + 17, u: 0 }]);
-  k.side('Up again from under the sail', [a - 8, -3, .3], [{ do: 'out', s: a + 3, u: .6, y: 2.7 }, { do: 'recipe', nm: 'the porch', s: a + 3, frame: face(a + 3, 0), steps: [{ do: 'mount', u: .6, y: 6.6 }] }, { do: 'run', s: a + 8, u: -1 }]);
+  k.side('Up again from under the sail', [a - 8, -3, .3], [{ do: 'out', s: a + 4.6, u: 4, y: 2.7 }, { do: 'run', s: a + 10.4, u: 3.4 }, { do: 'up', s: a + 12.3, u: 1.5, y: 6.9 }, { do: 'run', s: a + 17, u: 0 }]);
 } };

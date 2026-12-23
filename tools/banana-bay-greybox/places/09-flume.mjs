@@ -3,7 +3,7 @@
 import { COLOR, line, mix, rand, smooth } from '../coast.mjs';
 import { C, stream, skin, wall, mouth, veil, fall, lathe, sin, cos, max, min, abs, round, PI } from '../sea.mjs';
 import { frame, lump, tube } from '../shapes.mjs';
-const LIP = 17.4, RISE = 3, HALF = 3, FOOT = 1.9, KICK = 1; // the lip he drops in from, how deep the pipe is, half its flat bottom, the beach, and how far the pipe lifts before the broken stretch
+const LIP = 17.4, RISE = 3, HALF = 3, FOOT = 1.9, KICK = 1, EDGE = .8; // the lip he drops in from, how deep the pipe is, half its flat bottom, the beach, how far the pipe lifts before the broken stretch, and how far its walls stand up straight behind it
 
 export default { id: 'flume', name: 'The Flume', spine: [[12, 0], [26, -38], [42, 76], [13, 0], [45, -82], [24, 44], [16, 0]], parts(k, a, b) {
   const m = v => a + v, s0 = m(8), s1 = b - 4, E = m(85), F = m(95), floor = line([[s0, LIP - RISE], [s1, FOOT]]), at = s => [s, floor(s)], high = s => floor(s) + (s <= E ? KICK * max(0, (s - E + 5) / 5) : 0);
@@ -11,16 +11,16 @@ export default { id: 'flume', name: 'The Flume', spine: [[12, 0], [26, -38], [42
   k.add({ t: 'speedpad', p: k.p(m(-1.6), 0, LIP + .01), s: [5.6, .1, 6.4], yaw: k.yaw(m(-1.6)), speed: 12, cycle: .5, boards: true, edgeGrinding: false, nm: 'board pad' });
   k.add({ t: 'vertramp', vkind: 'half', sideOn: true, p: k.p(m(7), 0, LIP - RISE), yaw: k.yaw(m(7), 90), len: 6, w: 1, rise: RISE, wallRise: [0, RISE], wallDeck: [0, 2], arc: 90, tex: 'solid', color: COLOR.pipe, nm: 'the lip' });
   k.add({ t: 'platform', p: k.p(m(5), 0, LIP - RISE - 1.1), s: [6, 2, 8], yaw: k.yaw(m(5)), tex: 'solid', color: COLOR.post, edgeGrinding: false, nm: 'footing' });
-  // the pipe, ten metres of it missing, with the water that runs in it
-  k.halfpipe(s0, E, [at(s0), at(E - 5), [E, high(E)]], { lipRise: 0, deck: 1.6, step: (E - s0) / 15, nm: 'flume' }); k.halfpipe(F, s1, floor, { lipRise: 0, deck: 1.6, nm: 'flume' }); stream(k, F + .1, s1 - .2, floor);
+  // the pipe, ten metres of it missing, with the water that runs in it (no flat top on its rims: whoever carved up to one tumbled there. Behind the broken stretch a straight edge turns him back; before it that would hide the sea)
+  k.halfpipe(s0, E, [at(s0), at(E - 5), [E, high(E)]], { lipRise: 0, deck: 0, step: (E - s0) / 15, nm: 'flume' }); k.halfpipe(F, s1, floor, { lipRise: EDGE, deck: 0, nm: 'flume' }); stream(k, F + .1, s1 - .2, floor);
   stream(k, m(15), E - .1, (s, u) => high(s) + bed(abs(u)) + .16, { l: [[m(15), -5.9], [m(18), -5.6], [m(22), -3.4], [m(26), -1.5]], r: [[m(15), -4.9], [m(17.5), -2.8], [m(21), .6], [m(26), 1.5]], cuts: 5 }); // (it comes from the fall on the left)
   // a bed of rock close under it and unseen walls beside it, so that nobody ever falls out of it
-  k.ground(s0, s1, -7.6, 7.6, (s, u) => floor(s) + bed(abs(u)), { sand: false, cuts: 24, step: 4, color: C.wet2, nm: 'bed' }); for (const side of [-1, 1]) k.fence(s0, b - 3, side, { u: 7.6, y: 0, h: 36 });
+  k.ground(s0, s1, -7.6, 7.6, (s, u) => floor(s) + bed(abs(u)) + (s > F && abs(u) > 6 ? EDGE : 0), { sand: false, cuts: 24, step: 4, color: C.wet2, nm: 'bed' }); for (const side of [-1, 1]) k.fence(s0, b - 3, side, { u: 7.6, y: 0, h: 36 });
   k.y(a, LIP); k.y(m(3), LIP); k.y(m(6), LIP - RISE); for (let s = s0; s < s1; s += 20) k.y(...at(s)); k.y(...at(s1)); k.checkpoint(m(-6.6), -2.3, LIP, 'The Flume');
 
   // timber: the gate at the lip, planks along both rims, hoops in the pipe, frames over his head
   gate(k, m(5.4), LIP); hoops(k, [...knots(s0, E, 15, 2), ...knots(F, s1, round((s1 - F) / 4), 2)], high); k.beams([31, 47, 61, 75].flatMap(q => frameOver(k, m(q), floor(m(q)))), { nm: 'timber frames' });
-  for (const side of [-1, 1]) for (const [p, q] of [[s0, E], [F, s1]]) skin(k, p, q, () => side < 0 ? -7.6 : 6.02, () => side < 0 ? -6.02 : 7.6, s => high(s) + RISE + .05, { color: COLOR.board, cuts: 1, step: 4, solid: false, nm: 'planks along the rim' });
+  for (const side of [-1, 1]) for (const [p, q] of [[s0, E], [F, s1]]) skin(k, p, q, () => side < 0 ? -7.6 : 6.02, () => side < 0 ? -6.02 : 7.6, s => high(s) + RISE + .05 + (p === F ? EDGE : 0), { color: COLOR.board, cuts: 1, step: 4, solid: false, nm: 'planks along the rim' });
   // the cleft: rock on both sides, a fall that fills the flume, roots over his head
   wall(k, m(2), m(40), { side: -1, u: 8.2, h: 22, base: 9, back: true, green: .9 }); wall(k, m(2), m(32), { side: 1, u: 8.2, h: 16, base: 9, green: .9 }); fall(k, m(17), -5.7, floor(m(17)) + 1.5, 30, 4.2); lump(k, frame(k, m(17), -5.1, floor(m(17)) + 1.1), [0, 0, 0], [2.3, 1.1, 4.8], { n: 9, m: 5, rough: .2, color: C.foam, opacity: .85, castShadow: false, nm: 'foam' });
   for (const [q, p, h, r] of [[14, 22, 12.4, .8], [19, 17, 11, .5], [23, 28, 12, .65]]) tube(k, Array.from({ length: 8 }, (_, i) => { const t = i / 7; return k.p(m(mix(q, p, t)) + .5 * sin(t * 9 + q), mix(-10, 9.6, t), floor(m(q)) + h + 1.4 * sin(t * PI) - 3 * t); }), t => r * mix(1.3, .5, t), { sides: 7, color: COLOR.wood, nm: 'root' });

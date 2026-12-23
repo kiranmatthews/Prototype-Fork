@@ -1,8 +1,8 @@
-// The Broken Galleon. the net · a look · down · down · the swinging weight · the rope over the hold · rest, a crab · ! · the mast · a rock · the mast, over the crow's nest · her sail
+// The Broken Galleon. the net · a look · down · down · past the swinging weight, which guards the crates on the right · the rope over the hold · rest, a crab · ! · the mast · a rock · the mast, over the crow's nest · her sail
 // She lies in three pieces. He climbs her stern, tumbles down through her decks, swings over the open hold, and leaves through the hole in her bow.
 import { COLOR, mix, smooth } from '../coast.mjs';
 import { TAU, lerp3, frame, loft, sheet, tube } from '../shapes.mjs';
-import { C, W, ring, surf, stone, reef, drape, bunting, spar } from '../sea.mjs';
+import { C, W, ring, surf, stone, reef, drape, bunting, spar, skin } from '../sea.mjs';
 import { sands, lines, skirts, blocks, corners } from './10-strand.mjs';
 
 const { min, max, abs, sin, cos, round } = Math, DARK = '#5a4334', IRON = '#3f4246';
@@ -12,15 +12,15 @@ function bands(k, p, q, d, e, gap = 3) { const L = Math.hypot(...q.map((v, i) =>
 /** Her torn sail, tied by its corners to four posts: red and white, it hangs down in the middle, and it throws whoever comes down in it `up` metres. */
 function sail(k, s, u, y, { w, d, up }) {
   k.bounce(s, u, y, { w, d, up, color: C.red, nm: 'her sail' }); const n = 9, on = [], tone = [C.red, C.white].map(h => [1, 3, 5].map(i => round((parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2 * 1000) / 1000)), P = (x, z, h) => k.p(s + z * d / 2, u + x * w / 2, y + h);
-  const cloth = z => Array.from({ length: n }, (_, i) => [i, i + 1].map(e => { const x = mix(-1.05, 1.05, e / n), over = abs(z) > 1.1; return P(x, over ? Math.sign(z) * 1.07 : z * 1.05, .24 + 1.5 * abs(x) ** 3 * abs(over ? 1 : z) ** 3 - (over ? .62 + .1 * (e % 2) : 0)); })).flat(); // (every stripe has its own two edges, so that the colours stay apart; at both ends the cloth hangs over)
+  const cloth = z => Array.from({ length: n }, (_, i) => [i, i + 1].map(e => { const x = mix(-1.05, 1.05, e / n), over = abs(z) > 1.1; return P(x, over ? Math.sign(z) * 1.07 : z * 1.05, .24 + (z < 0 ? .5 : 1.5) * abs(x) ** 3 * abs(over ? 1 : z) ** 3 - (over ? .62 + .1 * (e % 2) : 0)); })).flat(); // (every stripe has its own two edges, so that the colours stay apart; at both ends the cloth hangs over; its front corners hang low, level with the boards beside it, because there he runs onto it)
   const rows = [-2, -1, -.8, -.5, 0, .5, .8, 1, 2]; for (const _ of rows) for (let i = 0; i < n; i++) on.push(...tone[i % 2], ...tone[i % 2]); sheet(k, rows.map(cloth), { color: '#ffffff', colors: on, nm: 'her sail' });
-  k.beams([-1, 1].flatMap(a => [-1, 1].flatMap(b => { const top = k.p(s + a * (d / 2 + .9), u + b * (w / 2 + .9), y + 2.7); return [[k.p(s + a * (d / 2 + .5), u + b * (w / 2 + .5), -3), top, .2], [P(b * 1.05, a * 1.05, 1.74), top.map((q, i) => q - (i === 1 ? .35 : 0)), .07]]; })), { nm: 'posts of the sail' });
+  k.beams([-1, 1].flatMap(a => [-1, 1].flatMap(b => { const top = k.p(s + a * (d / 2 + .9), u + b * (w / 2 + .9), y + 2.7); return [[k.p(s + a * (d / 2 + .5), u + b * (w / 2 + .5), -3), top, .2], [P(b * 1.05, a * 1.05, a < 0 ? .74 : 1.74), top.map((q, i) => q - (i === 1 ? .35 : 0)), .07]]; })), { nm: 'posts of the sail' });
 }
 
 export default { id: 'galleon', name: 'The Broken Galleon', spine: [[64, 0], [30, -16], [36, 0]], parts(k, a, b) {
   const m = v => a + v, H = frame(k, m(64), 0, 0), hull = (s, u, y) => H([u, y, s - 64]); // (her own axis: straight on where the way bends off to the right)
   sands(k, lines([m(18), b + 14, 6]), [-50, -42, -34, -26, -18, -10, -2, 6, 13, 19, 25, 32, 40, 52], (s, u) => -3.2 - 4.6 * smooth((u - 12) / 24) + .16 * sin(s * .17 + u * .11), { nm: 'bottom of the bay', foam: false }); k.swim(m(14), b + 14, [[m(14), -16], [b - 20, -16], [b, -44]], [[m(14), 20], [b, 26]]);
-  reef(k, m(18), b - 4, 19, 34, { n: 11, h: 4.4, w: 8 }); reef(k, m(20), b, -36, -20, { n: 6, h: 2.4, w: 6 }); surf(k, b - 8, b, 26, { wide: 3 });
+  reef(k, m(18), b - 4, 19, 34, { n: 10, h: 4.4, w: 8 }); reef(k, m(20), b, -36, -20, { n: 6, h: 2.4, w: 6 }); surf(k, b - 8, b, 26, { wide: 3 });
   k.model('crownroyalhull', m(64), 0, -4.6, [27, 17, 101], { color: COLOR.hull, nm: 'the galleon' }); ring(k, m(36), 0, 24, 40, { wide: 2 }); ring(k, m(90), 0, 20, 46, { wide: 2 });
   /** What of her is solid is unseen: floors with bulwarks along her own axis, `rows` of [s, y at each of `U`], none where a height is missing. */
   const deck = (U, rows, nm) => { const v = [], ix = [], o = hull(rows[0][0], 0, 0), n = U.length; for (const [s, Y] of rows) U.forEach((u, i) => v.push(...hull(s, u, (Y[i] ?? 0) + .03).map((q, j) => round((q - o[j]) * 1000) / 1000)));
@@ -39,10 +39,11 @@ export default { id: 'galleon', name: 'The Broken Galleon', spine: [[64, 0], [30
   for (const line of [[[-8, 15], [6, 12.4], [13.6, 12.4], [13.6, 3.9], [35.3, 3.7], [35.3, 6.5], [55.4, 6.5], [55.4, 10.5], [62.2, 10.5], [62.2, 7.7], [72, 7.4], [80, 6.5], [85, 5.8], [86.4, 5.8], [88, 7.2], [91, 6.7], [95, 5.4], [97, 4.6], [98.6, 14.6], [111, 14.8], [124, 15], [130, 25.6], [143.7, 25.6], [143, 18], [145, 8]], [[-8, -15], [6, -12.4], [13.6, -12.4], [13.6, -3.9], [35.3, -3.7], [35.3, -7.1], [55.4, -7.1], [55.4, -10.5], [62.2, -10.5], [62.2, -7.7], [72, -8], [80, -9], [86, -9.2], [92, -8.6], [98, -7.4], [101, -6.6], [103.4, -4.4], [113.2, -3.8], [118, -4.4], [121, -13], [125.6, -19.5], [126.1, -14], [128.3, -9.1], [131.6, -6.3], [135, -6.2]]]) {
     const P = line.map(([s, u]) => k.p(m(s), u, -6)), pts = P.map(q => [round((q[0] - P[0][0]) * 1000) / 1000, round((q[2] - P[0][2]) * 1000) / 1000]); k.add({ t: 'coastwall', p: P[0], w: .6, rise: 38, nm: 'edge of the course', pts });
     k.add({ t: 'wallpath', p: P[0], w: .2, rise: 38, invisible: true, nm: 'edge of the course for hands', pts }); } // (a second one, thin, inside the first: it also stops him where he would pull himself up through a corner of it, off the bulkhead)
-  k.crates(m(30), 2, 7.6, 2, 1); k.crate(m(31.2), -2.2, 7.6); k.checkpoint(m(39), -2.2, 4.3, 'The Broken Galleon');
-  // a weight swings on a chain across the whole deck, ten metres before the brink: whoever waits there for the rope has the chain behind the lens (the game hangs it in a grey frame: ship's timbers hide that)
-  k.add({ t: 'pendulum', p: k.p(m(45), 0, 14), len: 8.6, amp: .55, speed: 1.2, phase: 0, yaw: k.yaw(m(45)), nm: 'swinging weight' }); k.crates(m(51.4), 4.6, 4.3, 2); k.crate(m(51.2), -6.3, 4.3, 'nitro'); k.crate(m(52.4), 3.6, 4.3);
-  k.beams([...[-9.8, 9.8].map(u => [k.p(m(45), u, 3.2), k.p(m(45), u, 15.1), .46]), [k.p(m(45), -11.2, 14.3), k.p(m(45), 11.2, 14.3), .42]], { color: COLOR.trunk, nm: 'timbers over the deck' });
+  k.crates(m(30), 1.7, 7.6, 2, 1); k.crate(m(31.1), 2.2, 7.6); k.checkpoint(m(39), -4.8, 4.3, 'The Broken Galleon'); // (the crates stand on the right of the poop: he comes down in the middle or on the left, where the weight does not reach)
+  // a weight swings on a chain over the right half of the deck, before the crates, and has worn a groove in the boards that shows how far it comes. (Over the whole deck it took one in three who came down from the poop: they land right before it.) It hangs ten metres before the brink: whoever waits there for the rope has the chain behind the lens (the game hangs it in a grey frame: ship's timbers hide that)
+  k.add({ t: 'pendulum', p: k.p(m(45), 4.2, 14), len: 8.6, amp: .2, speed: 1.15, phase: 0, yaw: k.yaw(m(45)), nm: 'swinging weight' }); k.crates(m(49.4), 4.6, 4.3, 2); k.crate(m(50.4), 3.6, 4.3); k.crate(m(50.4), 5.6, 4.3);
+  skin(k, m(44.2), m(45.8), s => 4.1 - 2.5 * Math.sqrt(max(0, 1 - ((s - m(45)) / .85) ** 2)), s => 4.1 + 2.3 * Math.sqrt(max(0, 1 - ((s - m(45)) / .85) ** 2)), () => 4.36, { color: '#6d4a30', cuts: 1, step: .2, solid: false, castShadow: false, nm: 'groove of the weight' });
+  k.beams([...[-5.6, 14].map(u => [k.p(m(45), u, 3.2), k.p(m(45), u, 15.1), .46]), [k.p(m(45), -7.2, 14.3), k.p(m(45), 15.2, 14.3), .42]], { color: COLOR.trunk, nm: 'timbers over the deck' }); solids.push([[[0, -.5], [.4, 0], [0, .5], [-.4, 0]].map(([x, f]) => k.p(m(45) + f, x - 5.6, 9)), 5]);
   // the rope over the open hold, hung on her fallen mainmast; hatches float below, and under the fore deck lies what she carried
   spar(k, [m(44), -15.2, 14.6], [m(72.4), 15.2, 10.6], 1.1, { solid: false, color: COLOR.trunk, nm: 'fallen mainmast' }); k.swing(m(58.2), 0, 4.3, { frame: 'none', over: 7.6, amp: .35 });
   for (const [q, u] of [[57, -3], [59, 2.7], [60.9, -3]]) { const bob = { axis: 'y', amp: .25, speed: 1.4, phase: q };
@@ -78,9 +79,9 @@ export default { id: 'galleon', name: 'The Broken Galleon', spine: [[64, 0], [30
   // the mizzen with its torn sail over the stern
   spar(k, [m(29), -7.4, 6], [m(25), -9.4, 34], 1.2, { d1: .7, solid: false }); spar(k, [m(26), -20.4, 29.6], [m(26.4), 5.6, 27.2], .7, { d1: .5, solid: false }); drape(k, m(25.4), -8.8, 28, 21, 8.6, C.white, -5); bunting(k, [m(25), -9.4, 33.4], [m(60), 11, 13], { n: 16, sag: 3 });
 }, route(k, a, b) {
-  k.fruit(a + 23.7, 0, 11.3); k.fruit(a + 35.3, 0, 7.9); // (at the brinks: over the middle of so deep a jump they would hang right before the lens)
-  k.run(a + 10, 0); k.climb(a + 13.8, 0, 10.8); k.run(a + 23); k.hop(a + 23.4, a + 27.2, 7.7, { fruit: false }); k.run(a + 34.6); k.hop(a + 35, a + 39.4, 4.3, { fruit: false }); k.do({ do: 'pendulum', s: a + 45 }); k.ropes(a + 55.2, [a + 58.2], a + 66, 4.62);
-  k.run(a + 82); k.do({ do: 'beam', s: a + 84.4, to: a + 99.4 }); k.trail(a + 85, a + 98, s => 5.1 + (s - a - 84) * .11, { gap: 6 }); k.run(a + 102.6); k.do({ do: 'beam', s: a + 104, to: a + 111.6 }); k.trail(a + 106, a + 111, s => 6.5 - (s - a - 104) * .076, { gap: 5 }); k.hop(a + 113.2, a + 116.7, 5.55); k.do({ do: 'beam', s: a + 117.4, to: a + 118.6 }); k.springs(a + 121.8, [[a + 128, .4]], a + 135.6, 6.6, { u1: -.6, jump: true });
+  k.fruit(a + 23.7, 0, 11.3); k.fruit(a + 35.3, -2.3, 7.9); for (const [s, u] of [[42, -2.6], [46, -2.8], [50, -1.4]]) k.fruit(a + s, u, 4.6); // (at the brinks: over the middle of so deep a jump they would hang right before the lens)
+  k.run(a + 10, 0); k.climb(a + 13.8, 0, 10.8); k.run(a + 23); k.hop(a + 23.4, a + 27.2, 7.7, { u1: -1, fruit: false }); k.run(a + 30, -1.6); k.run(a + 34.6, -2.2); k.hop(a + 35, a + 39.4, 4.3, { u: -2.2, u1: -2.4, fruit: false }); k.run(a + 46, -2.8); k.run(a + 51, -.7); k.ropes(a + 55.2, [a + 58.2], a + 66, 4.62);
+  k.run(a + 82); k.do({ do: 'beam', s: a + 84.4, to: a + 99.4 }); k.fruit(a + 91.5, 0, 5.9); k.run(a + 102.6); k.do({ do: 'beam', s: a + 104, to: a + 111.6 }); k.fruit(a + 108.5, 0, 6.2); k.hop(a + 113.2, a + 116.7, 5.55); k.do({ do: 'beam', s: a + 117.4, to: a + 118.6 }); k.springs(a + 121.8, [[a + 128, .4]], a + 135.6, 6.6, { u1: -.6, jump: true });
   k.side('down over the hatches into the hold', [a + 50, -1, 4.3], [{ do: 'run', s: a + 54.6, u: -3 }, { do: 'hop', s: a + 55.2, u: -3, to: a + 61, u1: -3, y: .6 }, { do: 'hop', s: a + 61.6, u: -3, to: a + 62.8, u1: -2.8, y: 1.6 }, { do: 'climb', s: a + 64.2, u: -2.4, y: 4.62 }]);
   k.trail(a + 87, a + 94.4, s => 4.9 + max(0, s - a - 91) * .26, { u: -6.1, gap: 3.7 }); k.arc(a + 95, a + 97.4, 6.1, 6.4, { u: -5.8, u1: -3.4, n: 2 });
   k.side('over her bow', [a + 82, -3, 4.7], [{ do: 'run', s: a + 88, u: -6.1 }, { do: 'run', s: a + 94.4, u: -6.1 }, { do: 'hop', s: a + 94.8, u: -5.8, to: a + 97, u1: -3.4, y: 6.4 }, { do: 'hop', s: a + 97.5, u: -3.1, to: a + 101.4, u1: -.4, y: 6.6 }]);
