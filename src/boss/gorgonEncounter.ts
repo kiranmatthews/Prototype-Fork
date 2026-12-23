@@ -699,7 +699,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   /** Locks still on her head, the outer ones first: they go in the order they grow. */
   private nextLock(skip = 0): Lock { const there = this.locks.filter(lock => lock.mode === 'hair'); return there[Math.min(skip, there.length - 1)]; }
 
-  /** (The start is to be simple. A tenth of a second more in every warning than a quick hand needs has one ordinary rider in sixteen struck in this round, where one in three was.) */
+  /** The start is to be simple: every warning in it is a tenth of a second longer than it might be. (With that one ordinary rider in sixteen is struck in this round; without it one in three was.) */
   private *roundOne(): Script {
     yield* this.overture();
     while (this.health > 9) yield* this.strikes({ tells: [1.35], whips: 0 });
@@ -995,7 +995,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.beat = 'climb'; this.haul = 'drag'; let due = 0, i = 0;
     const down = [['whip', 9], ['roll', 6.5], ['roll', 6.5], ['whip', 9], ['roll', 6.5]] as const;
     for (let t = 0, off = 1; !this.struck; t += 1 / 60) {
-      // (a hop is still a climb: she gains on him only when he has let go of it)
+      // (a hop is still a climb: she gains on him only when he has let go of it. At half his pace it is seven seconds long, and has room for four things at that beat)
       const on = this.ride === tress; off = on ? 0 : off + 1 / 60; this.dragSpeed = off < .8 ? Math.max(3.2, this.pace * .5) : this.pace;
       // One at a time as they get to him, whatever they were as they left her: each is nearer than the last, and has less far to come.
       const [what, v] = down[i % down.length], there = t + (this.wagonS - this.riderS) / (this.pace + v);

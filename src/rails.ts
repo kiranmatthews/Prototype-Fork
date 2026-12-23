@@ -85,6 +85,7 @@ export class Rail {
   runOn: { reach: number; speed: number } | null = null;
   /** There is only a drop beside this line. A hop off it comes down on whichever of these is nearest to where the stick would have
    * taken him, this one among them if it is named: a thumb that is busy with the needle does not throw him off the line.
+   * Nor is it too slow for him: the stick is heard for a tenth of a second after he has left, and pushed on and aside at once it is aside.
    * `ground`: there is something there to come down on. null, as on every ordinary rail, or none named: he goes where the stick takes him. */
   hopsTo: ((ground: boolean) => readonly Rail[]) | null = null;
   /** False for a thing nobody could stand on, a live one say: coming down on it on foot is never a tightrope walk. */
