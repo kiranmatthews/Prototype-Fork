@@ -410,7 +410,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   const aerial = { at: new THREE.Vector3(), by: new THREE.Vector3(), off: new THREE.Vector3() }, nape = { at: new THREE.Vector3(), by: new THREE.Vector3(), off: new THREE.Vector3() };
   const ends = [0, 0].map(() => ({ known: false, x: 0, z: 0, yaw: 0 }));
   const eye = new THREE.Vector3(); let watched = false;
-  let state = '', mix = 1, clock = 0, phase = 0, keyed = 0, cheat = 0, ahead = 0, yaw = 0, way = 1, bare = 0, lost = false, down = 0, wasAlive = true, fresh = true;
+  let state = '', mix = 1, clock = 0, phase = 0, keyed = 0, cheat = 0, ahead = 0, yaw = 0, way = 1, bare = 0, lost = false, down = 0, wasAlive = true, fresh = true, hot = false, quick = false;
   let mood: Mood = 'content', lit = 1, puffed = 0, treadL = 0, treadR = 0, brake = 0, moving = 0;
 
   // Room to work in: nothing is made anew in a step.
@@ -470,9 +470,9 @@ export function createCarrierVisual(url?: string): EnemyVisual {
         if (stop > .05) { next = 'dizzy'; clip = 'Dizzy'; }
       }
     } else if (frame.state === 'turn') {
-      const whole = burning ? CARRIER.spinRound : CARRIER.turn, u = clamp(t / whole, 0, 1), swing = Math.sin(Math.PI * u), hard = burning ? 1.5 : 1;
+      const whole = quick ? CARRIER.spinRound : CARRIER.turn, u = clamp(t / whole, 0, 1), swing = Math.sin(Math.PI * u), hard = burning ? 1.5 : 1;
       // It has stopped dead: everything that was not bolted down goes on for a moment. Then round, and down again.
-      const stop = enemyElasticPulse(t, burning ? .16 : .3) * soft.anticipation, land = enemyElasticPulse(t - whole * .74, whole * .5) * soft.landing;
+      const stop = enemyElasticPulse(t, quick ? .16 : .3) * soft.anticipation, land = enemyElasticPulse(t - whole * .74, whole * .5) * soft.landing;
       const lead = Math.sin(Math.PI * Math.min(1, u * 1.7)), trail = window01(u, .55, 1.2, .2, .2);
       p.lean = (holding ? -.17 : .12) - .3 * stop - .08 * swing; p.tip = -.13 * Math.min(0, stop) - .05 * swing; p.body = 1 + .16 * stop + .1 * swing + .16 * land; p.squat = 1 + .08 * stop + .1 * land;
       p.slew = way * (.3 * lead - .2 * trail) * hard; p.cant = way * .13 * swing * hard; p.sway = way * .08 * swing * hard; p.up = .05 * swing;
@@ -693,9 +693,13 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     if (frame.state === 'reel') lost = true; else if (frame.state === 'turn') lost = false;
     const turned = Math.atan2(Math.sin(group.rotation.y - yaw), Math.cos(group.rotation.y - yaw)); if (frame.state === 'turn' && Math.abs(turned) > 1e-6 && !fresh) way = Math.sign(turned);
     const rate = step > 0 && !fresh && frame.alive ? clamp(turned / step, -20, 20) : 0; yaw = group.rotation.y;
-    // A new state takes over from the pose the last one left.
-    if (frame.state !== state || frame.alive !== wasAlive) {
+    // A new state takes over from the pose the last one left. (So does a fuse that is lit while it turns: that goes on as slowly as it began.)
+    if (frame.state !== state || frame.alive !== wasAlive || burning !== hot) {
       if (state && !fresh) { Object.assign(from, now); mix = 0; }
+      hot = burning;
+    }
+    if (frame.state !== state || frame.alive !== wasAlive) {
+      quick = burning;
       if (frame.state === 'turn' && state === 'patrol' && !fresh) { const at = ends[Math.abs(Math.sin(yaw)) > .5 ? Math.sin(yaw) > 0 ? 0 : 1 : Math.cos(yaw) > 0 ? 0 : 1]; at.known = true; at.x = group.position.x; at.z = group.position.z; at.yaw = yaw; }
       if (frame.state === 'turn' && !fresh) for (const k of SIDES) puff(k * .3, .2, .13, k * .5, .7, .9);
       if (frame.state === 'reel' && !fresh) phase = Math.floor(phase);
@@ -736,7 +740,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   }
 
   function reset(): void {
-    Object.assign(now, REST); Object.assign(from, REST); state = ''; mix = 1; clock = phase = keyed = bare = down = brake = moving = treadL = treadR = 0; lost = false; wasAlive = true; fresh = true; mood = 'content'; lit = 1; way = 1; puffed = 0;
+    Object.assign(now, REST); Object.assign(from, REST); state = ''; mix = 1; clock = phase = keyed = bare = down = brake = moving = treadL = treadR = 0; lost = false; wasAlive = true; fresh = true; hot = quick = false; mood = 'content'; lit = 1; way = 1; puffed = 0;
     for (const at of ends) at.known = false; for (const it of puffs) it.life = 0;
     diagnostics.animationTime = 0; diagnostics.gaitPhase = 0; diagnostics.state = 'patrol'; diagnostics.activeClip = mesh ? 'Carry' : null;
     if (!disposed) update(0, STILL); fresh = true; state = '';
