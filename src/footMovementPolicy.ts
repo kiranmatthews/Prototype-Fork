@@ -42,5 +42,6 @@ export function legacyCrackReplay(): boolean { return (geometry ?? 0) < 9; }
 export function legacySupportReplay(): boolean { return (geometry ?? 0) < 10; }
 // Earlier runs slid along a slanted or rounded lip met a hand's breadth short, and fell past it.
 export function legacySlantedLipReplay(): boolean { return (geometry ?? 0) < 11; }
-// Earlier runs could fall through a bank that rises under him faster than one step of the fall lets him land on it.
+// Earlier runs could fall through a bank that rises under him faster than one step of the fall lets him land on it,
+// and slide on foot through the upper part of a pipe's wall, in under its deck.
 export function legacyRisingBankReplay(): boolean { return (geometry ?? 0) < 12; }

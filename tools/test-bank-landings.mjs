@@ -1,11 +1,12 @@
-// A fast board that flies at a bank comes down on it, not through it.
+// Whoever flies or slides at a bank ends up on it, not in it.
 //
-// Two rules, each with the real player on ground made for it:
+// Three rules, each with the real player on ground made for it:
 //  - Coming down on a bank that rises toward him, he lands on it however far it has risen under him within one step.
 //    That holds in every level. A recorded run from before geometry policy 12 keeps the old rule.
 //  - A face so steep that he is still on his way up when he meets it is swept for if the mesh asks for it
 //    (`sweptLanding`). It holds for a rider who has already fallen, too: his body used to lose the ground under it
 //    there for good, and he never got up.
+//  - A slide on foot up the wall of a pipe ends at its face. It is carried level, and used to go in under the deck.
 //
 //   node tools/test-bank-landings.mjs
 import assert from 'node:assert/strict';
@@ -19,9 +20,11 @@ function bank(x, run, top, extra = {}) {
   return { t: 'mesh', p: [x, 0, 0], vertices, indices, solid: true, solidSides: true, tex: 'solid', color: '#c4bfb4', ...extra };
 }
 const GENTLE = { run: 22, top: 8 }, STEEP = { run: 3.2, top: 4.5 }; // 20 and 55 degrees
+const PIPE = { half: 5, rise: 4.5 };
 const level = {
-  v: 1, name: 'Bank landings', spawn: [0, .1, 50], killY: -30, alwaysSkate: true, components: [
+  v: 1, name: 'Bank landings', spawn: [0, .1, 50], killY: -30, components: [
     bank(0, GENTLE.run, GENTLE.top), bank(LANE, STEEP.run, STEEP.top, { sweptLanding: true }), bank(2 * LANE, STEEP.run, STEEP.top),
+    { t: 'vertramp', vkind: 'half', p: [3 * LANE, 0, 0], pts: [[0, 50, 0, 0], [0, -50, 0, 0]], rise: PIPE.rise, w: PIPE.half, arc: 90, deck: 9, hangLock: true },
     { t: 'platform', p: [-60, -.5, 50], s: [8, 1, 8] }, { t: 'gate', p: [-60, 0, 50] }, { t: 'camnode', p: [0, 0, 60] }, { t: 'camnode', p: [0, 0, -60] },
   ],
 };
@@ -30,7 +33,7 @@ const height = ({ run, top }, z) => z >= 0 ? 0 : z <= -run ? top : -z / run * to
 await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, THREE, server }) => {
   const { setGeometryReplayPolicy, GEOMETRY_POLICY } = await server.ssrLoadModule('/src/footMovementPolicy.ts');
   const ahead = (jumpHeld = false) => ({ ...worldDirectionInput({ x: 0, z: -1 }, 1), jumpHeld });
-  const start = (lane, z, y = .08) => p.respawn(l, true, false, { position: new THREE.Vector3(lane * LANE, y, z), heading: new THREE.Vector3(0, 0, -1) });
+  const start = (lane, z, y = .08) => { p.respawn(l, true, false, { position: new THREE.Vector3(lane * LANE, y, z), heading: new THREE.Vector3(0, 0, -1) }); p.freeSkate = true; };
   /** How far he is under the ground at the worst, from now until he stands on it or `frames` are over. */
   const fly = (ground, frames = 90) => { let under = 0, stood = 0; for (let i = 0; i < frames; i++) { tick(ahead()); under = Math.max(under, height(ground, p.pos.z) - p.pos.y); stood = p.grounded ? stood + 1 : 0; if (stood > 20 && !p.isBailing || p.pos.y < -6) break; } return { under, stood }; };
 
@@ -60,7 +63,17 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, THREE, ser
   assert.equal(with_({ solid: false, solidSides: undefined }), null, 'a mesh nobody stands on cannot ask for it');
 
   assert.ok(through > 0, 'without the field the steep face would have to be swept for as well: then the field is not needed');
+  // On foot onto the wall of the pipe, and into a slide as he touches it.
+  const wall = u => { const x = Math.abs(u) - PIPE.half; return x <= 0 ? 0 : x >= PIPE.rise ? PIPE.rise : PIPE.rise - Math.sqrt(PIPE.rise ** 2 - x * x); };
+  const under = policy => { let n = 0; setGeometryReplayPolicy(policy); for (const side of [-1, 1]) for (let u = 7; u < 9; u += .25) {
+    p.respawn(l, true, false, { position: new THREE.Vector3(3 * LANE + side * 3, .08, 0), heading: new THREE.Vector3(side, 0, 0) }); for (let i = 0; i < 6; i++) tick({});
+    p.pos.set(3 * LANE + side * u, wall(u) + .5, 0); p.prevPos.copy(p.pos); p.freeSkate = false; p.walkVelocity.set(side * 9, 0, 0); p.grounded = false; p.state = 'air'; p.vVel = -12; let deep = 0, slid = false;
+    for (let i = 0; i < 60; i++) { tick({ ...worldDirectionInput({ x: side, z: 0 }, 1), grabHeld: i > 3 && i < 10 }); slid ||= p.slideTimer > 0; deep = Math.max(deep, wall(p.pos.x - 3 * LANE) - p.pos.y); }
+    if (slid && deep > .8) n++;
+  } setGeometryReplayPolicy(GEOMETRY_POLICY); return n; };
+  const slid = under(11); assert.ok(slid > 0, 'none of these slides reaches the upper part of the wall, so nothing was tried'); assert.equal(under(GEOMETRY_POLICY), 0, 'a slide on foot goes in under the deck of the pipe');
+  console.log(`slides up a pipe on foot, older rule: ${slid} of 16 went in under its deck`);
   console.log(`gentle bank, older rule: ${sank} of 44 went through; steep face without the field: ${through} of 11`);
 }, { source: () => level, levelId: 'bank-landings', maxFrames: 60000, trace: false });
 
-console.log('PASS a board comes down on rising banks, and on steep faces that ask for it');
+console.log('PASS he comes down on rising banks and on steep faces that ask for it, and a slide ends at the wall of a pipe');

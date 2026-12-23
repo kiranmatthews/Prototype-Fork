@@ -12926,9 +12926,15 @@ export class Player {
         hit.y > this.pos.y + (hit.normal.y < CONST.steepSnapNormal ? TUNING.wallStick : STAIR_RISE)) {
       hit = this.queryGround(level, 0, 0, this.pos.y + STAIR_RISE) ?? hit;
     }
-    // (and the face he is lying on stops him: he does not step level through it, in under its deck)
-    if (this.isBailing && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ))
+    // (and the face he is lying on stops him, or the one he slides up on foot: he does not step level through it, in under its deck)
+    const slidesUp = this.slideTimer > 0 && !this.isBailing && !legacyRisingBankReplay();
+    if ((this.isBailing || slidesUp) && this.stoppedByOwnFace(previousGroundHit, hit, stepFromX, stepFromZ)) {
       hit = this.queryGround(level) ?? previousGroundHit;
+      if (slidesUp) {
+        this.slideTimer = this.slideDistanceLeft = this.slideSpd = this.speed = 0;
+        this.slideGraceHold = true;
+      }
+    }
     // A crack is stepped over, not fallen down. The ray under his middle can
     // pass down a seam narrower than a foot (a falling slab shaking away from
     // the floor it abuts) and find a floor a metre or more below, which the
@@ -14961,7 +14967,7 @@ export class Player {
    * inside the shell and got up in it. So when a step INTO a steep face leaves the point under a surface of that
    * same mesh, with nothing of that mesh in reach under it, the point is put back where the step began and what it
    * and the body had into the face is taken from both. The face has stopped him, as a wall does. His travel along
-   * it is his to keep.
+   * it is his to keep. A slide on foot is carried level as well, and ends there.
    */
   private stoppedByOwnFace(face: GroundHit | null, found: GroundHit | null, fromX: number, fromZ: number): boolean {
     const mesh = face?.mesh;
@@ -14983,7 +14989,7 @@ export class Player {
     this.pos.x = fromX;
     this.pos.z = fromZ;
     const into = (this.axisF.x * nx + this.axisF.z * nz) * this.speed;
-    if (into < 0) this.redirectBailVelocity(Player.RAG_TRAVEL.set(
+    if (into < 0 && this.isBailing) this.redirectBailVelocity(Player.RAG_TRAVEL.set(
       this.axisF.x * this.speed - into * nx, this.vVel, this.axisF.z * this.speed - into * nz));
     if (this.ragActive && this.articulated?.active) this.articulated.body.stopAgainst(nx, nz);
     return true;
