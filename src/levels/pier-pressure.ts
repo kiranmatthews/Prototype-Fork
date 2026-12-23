@@ -874,7 +874,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
   // THE RAIL IS TOO SHORT, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held. The boxes it makes real
   // stand on the deck of the last pipe, which reaches back to under the end of the rail: whoever jumps over the '!' comes down on that, among
-  // what he might have had, and rides on. So does whoever comes off the rail too early or too late.
+  // what he might have had, and rides on. So does whoever slips off its end; only who lets go in its first metres falls short of it.
   const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 5.7, fall = .92, bang = 4.3, foot = r(y0 - fall - 4), g = switchFor('Encore: the rest of the rail');
   rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
   crate(s0 + bang, y0 - fall * bang / run, 'bang', "Encore: the '!' on the rail", { grp: g });
