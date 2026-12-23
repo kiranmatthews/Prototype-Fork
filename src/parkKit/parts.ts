@@ -165,7 +165,7 @@ export function spine(z: Zone, name: string, paint: string | WallPaint, line: Cu
   return { left: made[0].foot, right: made[1].foot };
 }
 
-/** A funbox, a pyramid or a volcano's foot: a level top with a bank all round it. Returns where it meets the floor.
+/** A funbox, a pyramid or the foot of a hill: a level top with a bank all round it. Returns where it meets the floor.
  * (With `rails` its top edge is ground on: its crown must then stay 1.2 or more, or the line trips a board that rolls up to it.) */
 export function mound(z: Zone, name: string, paint: { top: string; bank: string }, top: Curve, o: { to: Along; steepest?: Along; foot?: Along; crown?: Along; hole?: Curve; fill?: FillOptions; rails?: boolean }): Curve {
   const foot = z.wall(name, paint.bank, top, { down: 'out', to: toed(o.to), foot: o.foot ?? 2.4, crown: o.crown ?? 1.2, steepest: o.steepest ?? 30 });

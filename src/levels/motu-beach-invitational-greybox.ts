@@ -10,7 +10,7 @@
 // comes out is ordinary level data: painted meshes, rails, plants. The in-game editor opens it like any level.
 //
 // It carries `toonPark`: it is ridden by the rules of the archived Shopify parks and drawn in their toon light and
-// ink, with paints, pictures, sky, sea and plants of its own (docs/LEVEL_FILE_FORMAT.md).
+// ink, with paints, sky, sea and plants of its own (docs/LEVEL_FILE_FORMAT.md).
 //
 // It plays as a free skate park: the competition runs only on the published park's id, and it has no bonus room.
 // It is registered in src/greyboxLevels.ts, which also explains how it is opened and why it records no campaign

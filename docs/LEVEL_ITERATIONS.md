@@ -19706,9 +19706,26 @@ The park's checker now knows these faults: grind lines that run into a body, gap
 - **Failing on an untouched `main` too, with the same messages:** the `mistakes` and `edges` parts of Shore Thing's test, `test-crab-carcass.mjs` (part of `check:enemies`), `test-ladder-actions.mjs`, `validate-ledge-traversal.mjs`, `test-waterpark-vert.mjs` and four of Carlisle's tests (`coast`, `grinds`, `route`, `slippery`).
 - **Not judged:** how it feels in a person's hands, and how it sounds.
 
+## 2026-12-23 — Motu Beach Invitational (Grey Box): from painted volcano to a town's waterfront
+
+The brief, after seeing the first version: no custom patterns, stickers or murals, no turtle logo ("turtle shaped bowl is sick though"), and not a painted volcano: "this is meant to plausibly be a skate competition in a medium sized wealthy but cool island town not a theme park". Keep the geometry, make it look civic.
+
+**Prompt to playable took about 1 hour 40 minutes** (12:06 to 13:45 UTC). This is the first of two steps; the town around the park, planting and street furniture follow.
+
+- **Kept:** every bowl, wall, stair and road, and the turtle-shaped bowl. The eight builders' last round is in it as well: the Handle over the Round Pool (41 m), the Overpass (49 m), the Lei round the great tree, the Crossing, the Loose End (52 m), the Fishing Line over the surf (74 m), the Rip in the sea, a high road parapet in one piece (82 m).
+- **Gone:** all twelve patterns, every painted sign, mural and mark on the ground, the logo, the lava, smoke and fire, the masks and carvings, bamboo and thatch. The code that drew them is deleted, not switched off.
+- **Now:** each material has one use, which is how the ground is read at speed: warm limestone slabs where people stand, smooth white concrete where it curves up and is ridden, sea-glass green where the baths' water lay, granite for the Parade, timber for decks, white pavilions with thin roofs. A paint is one colour; only paving joints, stone courses and boards are drawn on it. The brown specks in the concrete are gone, and the turtle's shell is one plain dome instead of drawn plates.
+- **New names** in the source and the guide, because the old ones told the volcano's story: Spillway, Storm Channel, Flume, Reservoir, Lookout, Baths, Forum, Parade, Viaduct, Band Shell. They are ours to change; nobody sees them in play.
+- **New for the kit:** letters as solid bodies (`src/parkKit/letters.ts`), so that a sign needs no painted picture, and a `water` paint for ponds.
+- **The level** is 3.2 million characters instead of 4.34, with 1,054 parts.
+- **Checks:** on the tree merged with `main` at `bf57f024`, whose boards roll off a lip with a little air, the ten lines through the park and the 98 of its districts are ridden without a bail. `check:levels`, type check, `npm run build` and `check:release` pass.
+- **Failing on `main` before this work, untouched here:** `node tools/test-motu-beach.mjs`, `node tools/test-motu-festival.mjs` and `node tools/test-motu-crowd.mjs` (the published park's), and `node tools/test-course-edge-policy.mjs jungle`.
+- **The painted volcano** stays in the history as commit `f00fee0c`, for the theme park that is to come.
+- **Not judged:** no person has skated it yet.
+
 ## 2026-12-23 — Rusty Rails: known issues, first update
 
-**Brief at about 12:00 UTC on 23 December, playable at 13:33 UTC.** The last of the five testers of the second pass reported after it was published, with a serious fault, and the owner asked for it and the other known issues to be fixed. This is the fault and the cures the testers had already tried out. The rest of the list follows in a second update.
+**Brief at about 12:00 UTC on 23 December, playable at 13:51 UTC.** The last of the five testers of the second pass reported after it was published, with a serious fault, and the owner asked for it and the other known issues to be fixed. This is the fault and the cures the testers had already tried out. The rest of the list follows in a second update.
 
 **A hop made while righting the needle ended in the sea.** On a rail, the stick that rights the needle also says where a hop goes. A rider still pushing it as they hopped over a ripple flew one to two metres off her hair, the last climb or her tail, and there is nothing beside those to come down on. Every scripted rider so far had let go of the stick before each hop, as no person does, so no run had shown it.
 
@@ -19737,5 +19754,5 @@ The park's checker now knows these faults: grind lines that run into a body, gap
 Checks:
 
 - `npm run check:rusty-rails` passes on the newest main (189.72 s for a rider on input alone, with no deaths). New in it: hops off every line of hers with the stick each way, and a rider who leans on every hop over a ripple. It can now be run in parts, side by side (`node tools/test-rusty-rails.mjs fight`, or a scene by name). The game's own test of hops off a rail (`test-grind-ollie-intent`) passes as well, and so do `test-natural-grind-landings` and `test-grind-catch-buffer`.
-- `npm run build` and `npm run check:release` pass (963,370,568 bytes in 3,687 files).
+- `npm run build` and `npm run check:release` pass (963,658,741 bytes in 3,690 files).
 - In headless Chromium at MAX/native (1920 × 1080), the production build ran the whole fight, the ending and the results screen with no console errors.
