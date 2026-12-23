@@ -170,6 +170,9 @@ export function phrases(b, course) {
   // (`aside`: a hand that is that many metres off all the way)
   const steer = (dx, y = 1) => () => ({ x: Math.max(-1, Math.min(1, (m.bend.turn + dx + (b.aside ?? 0) - p.pos.x) * 1.2)), y });
   const run = (s, dx = 0) => b.until(() => along() >= s, steer(dx), 500, `${s} m of pier`);
+  /** Of all of these the one nearest to a place on the pier (enemies by their kind, boxes by theirs). */
+  const nearestOf = (list, where, s) => { const off = e => { const q = where(e); return Math.abs(m.bend.end - q.z - s) + Math.abs(q.x - m.bend.turn) / 9; }; return list.sort((e, f) => off(e) - off(f))[0]; };
+  const nearest = (kind, s) => nearestOf(level.enemies.filter(e => e.kind === kind), e => e.group.position, s), nearest_ = (kind, s) => nearestOf(level.crates.filter(c => c[kind]), c => c.mesh.position, s);
   const on = { y: 1 }, right = { x: 1 };
   /** Out of a net's side of a cloth: along it until it goes no further. */
   let was = 0, still = 0;
@@ -242,6 +245,17 @@ export function phrases(b, course) {
       }
       yield* b.land(on);
     },
+    /** Straight on instead of up onto the first rail: down to the bull, which is dizzy then and flies at the boxes behind it; what it leaves is taken in passing; and from below up to the third rail. */
+    *'slalom*'() {
+      const t = m.slalom, bull = nearest('charger', t.bull);
+      if (!p.freeSkate) { yield* b.hold({}, 6); yield* b.hold({ y: 1, jump: true }, 40); yield* b.hold(on, 4); yield* b.land(on); }
+      yield* b.calmly(b.until(() => along() > 24, steer(0), 400, 'the low deck'));
+      yield* b.calmly(b.until(() => bull.state === 'recover' && bull.group.position.distanceTo(p.pos) < 2.9, steer(0), 200, 'the bull, dizzy'));
+      yield* b.spin(on); yield* b.until(() => along() > t.top - 5, steer(0), 400, 'the ramp'); yield* b.jump(3, on); yield* b.tapRail(() => on, 70, 'the line of boxes');
+      yield* b.balance(() => along() < t.end2 - .8 - 6 * p.speed / 60); yield* b.hold({ x: 1, y: 1, jump: true }, 4); yield { x: 1, y: 1 };
+      yield* b.tapRail(k => ({ x: k < 14 ? 1 : 0, y: 1 }), 70, 'rail 4'); yield* b.balance(() => along() < t.end3 - .8 - 6 * p.speed / 60); yield* b.hold({ y: 1, jump: true }, 4); yield on;
+      yield* b.land(on);
+    },
     /** Over a pipe that lies across the pier: in over its near lip, and out of the hang over its far one. */
     *lanePipe(t) {
       const middle = () => p.grounded ? steer(0)() : on; // (in the air on a board the stick would only spin it)
@@ -251,28 +265,55 @@ export function phrases(b, course) {
       yield* b.until(() => p.vertAir && along() > t.out - 3, middle, 400, 'the far wall');
       yield* b.hold(on, 3); yield* b.hold({ y: 1, jump: true }, 4); yield on;
     },
-    *swings() {
+    /** (`meanwhile`: what he does on a rope before he looks for the end of its swing.) */
+    *swings(meanwhile = null) {
       const t = m.swings;
       yield* F.lanePipe(t);
       // He takes hold of what comes and lets go of it at the end of a swing. Past a rope, he makes for the next one.
       for (let i = 0; !(p.grounded && along() > t.land - .5); i++) {
         if (i > 600) throw new Error(`the deck after the ropes never came: ${at(p)}`);
         const n = level.ropeSwings.indexOf(holding(p));
-        if (n >= 0) { yield* b.until(k => k >= (n ? 4 : 16) && b.far(n, .8), {}, 400, 'the far end of the rope'); yield* b.leap(3, { x: n ? -.2 : .4, y: 1 }); }
+        if (n >= 0) { if (meanwhile) yield* meanwhile(n); yield* b.until(k => k >= (n || meanwhile ? 4 : 16) && b.far(n, .8), {}, 400, 'the far end of the rope'); yield* b.leap(3, { x: n ? -.2 : .4, y: 1 }); }
         yield steer(along() > t.out + 7 && along() < t.out + 13.6 ? t.side : 0)();
       }
     },
-    *zigzag() {
-      const t = m.zigzag;
-      yield* run(t.edge - 1, -t.side * .8); yield* b.jump(3, steer(-t.side)); yield* b.bounce(steer(-t.side));
-      for (let i = 1; i < 4; i++) yield* b.bounce(steer(i % 2 ? t.side : -t.side));
-      yield* b.land(steer(0));
+    /** A Spin at the far end of the first swing, once for the box he hangs beside and once, climbed or slid to, for the other; and one on the second as the watcher is down (or up, for whoever hangs high). */
+    *'swings*'() {
+      const t = m.swings, foe = nearest('floater', t.land);
+      yield* F.swings(function* (n) {
+        yield* b.hold({}, 8);
+        if (n) { while (foe.alive) { yield* b.until(() => !foe.alive || foe.group.position.distanceTo(p.pos) < 2.2, {}, 400, 'the watcher'); yield* b.spin({}); yield* b.hold({}, 12); } return; }
+        const boxes = [t.low, t.high].map(y => y + .576 - .9).sort((a, c) => Math.abs(a - p.pos.y) - Math.abs(c - p.pos.y));
+        for (const y of boxes) { yield* b.until(() => b.far(n, .7) && Math.abs(p.pos.y - y) < .8, () => ({ y: Math.abs(p.pos.y - y) < .3 ? 0 : Math.sign(y - p.pos.y) }), 600, 'a box beside the rope'); yield* b.spin({}); }
+      });
     },
-    *wave() {
+    /** Left, right, left, right; and two beats up, at the top, his thumb, for the two that are boxes. (`lid`: he holds Jump for the third net.) */
+    *zigzag(lid = null) {
+      const t = m.zigzag, over = i => steer(i % 2 ? t.side : -t.side);
+      yield* run(t.edge - 5.4, 0); yield* run(t.edge - 1, -t.side * .8); yield* b.jump(3, over(0)); yield* b.bounce(over(0));
+      for (let i = 1; i < 3; i++) { let k = 0; yield* b.spinning(b.bounce(k => ({ ...over(i)(), jump: !!lid && i === 2 && k > 62 })), () => ++k > 50); }
+      yield* lid ? lid() : b.bounce(over(3)); yield* b.land(steer(0));
+    },
+    /** With Jump held the third net throws him over the TNT, and he comes down on its lid: that lights it, and throws him straight to the deck. */
+    *'zigzag*'() {
+      const t = m.zigzag, tnt = nearest_('tnt', t.tnt);
+      yield* F.zigzag(() => b.until(() => tnt.fuse !== undefined, () => ({ x: steer(t.side + 1.3)().x, y: Math.max(-1, Math.min(1, (t.tnt - along()) * .45)) }), 140, 'the lid of the TNT'));
+    },
+    *wave(before = null) {
       const t = m.wave, q = level.pendulums[0];
       yield* run(t.edge - 6);
       yield* b.until(() => Math.sin(q.speed * (level.time + 6 / 9 + .25) + q.phase) < -.95, {}, 600, 'the wave'); yield* b.hold({}, b.waveLate ?? 0);
       for (let i = 0; i < t.n; i++) { yield* run(t.edge + i * t.step - 1); yield* b.jump(2, steer(0)); yield* b.land(steer(0)); }
+      if (before) yield* before(); yield* run(t.quay);
+    },
+    /** Before he goes over the plank he jumps on the TNT beside it, is thrown back to the deck, and waits for the last bang. */
+    *'wave*'() {
+      const t = m.wave, tnt = nearest_('tnt', t.fuse), last = nearest_('nitro', t.quay);
+      yield* F.wave(function* () {
+        const over = () => ({ x: steer(t.aside)().x, y: Math.max(-1, Math.min(1, (t.fuse - along()) * .6)) });
+        yield* b.calmly(run(t.fuse - 4, t.aside)); yield* b.calmly(b.jump(4, steer(t.aside))); yield* b.calmly(b.until(() => tnt.fuse !== undefined, over, 120, 'the lid of the TNT'));
+        yield* b.until(() => p.grounded, steer(t.aside + 1.5, -1), 120, 'the deck again'); yield* b.calmly(b.until(() => along() < t.fuse - 4, { y: -1 }, 90, 'a safe place')); yield* b.until(() => !last.alive, {}, 400, 'the last bang'); yield* b.hold({}, 20);
+      });
     },
     *upTheWall(leaps) {
       const t = m.wall, side = i => i % 2 ? 1 : -1;
@@ -280,20 +321,39 @@ export function phrases(b, course) {
       for (let i = 1; i < leaps; i++) { yield* b.hold(on, 20); yield* b.leap(8, { x: side(i) }); yield* b.caught({ x: side(i), y: .3 }, 90); }
     },
     *wall() { yield* F.upTheWall(m.wall.n); yield* b.until(() => p.grounded, on, 600, 'the top of the wall'); },
-    /** The way out to the crystal: from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
+    /** Round to the sentry on the quay and a Spin at it, another at the boxes it keeps, and to the foot of the first ladder. */
+    *silence() {
+      const t = m.wall, gun = nearest('sentry', t.gun), pull = q => Math.max(-1, Math.min(1, q * 1.2)), to = (s, dx) => () => ({ x: pull(m.bend.turn + dx - p.pos.x), y: pull(s - along()) });
+      yield* run(t.gun - .6, -3.8); yield* b.until(() => !gun.alive || gun.group.position.distanceTo(p.pos) < 2.1, to(t.gun + .1, -9), 120, 'the sentry'); if (gun.alive) yield* b.spin({});
+      yield* b.calmly(b.until(k => along() > t.face - 1.3 || k > 60, to(t.face, -7.3), 90, 'its boxes')); yield* b.hold({}, 4); yield* b.spin({}); yield* b.hold({}, 8);
+      yield* b.until(() => p.pos.x > m.bend.turn - 2.6, to(t.face - 3.4, -1.5), 120, 'the foot of the ladder');
+    },
+    *'wall*'() { yield* F.silence(); yield* F.wall(); },
+    /** The way out to the crystal, for which he has to hang about: so the sentry first. Then from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
     *crystal() {
-      yield* F.upTheWall(3); yield* b.hold(on, b.crystalWait ?? 34); yield* b.leap(8, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90);
-      yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
+      const { line } = level.ladders.find(q => q.anchor.x < m.bend.turn - 6 && Math.abs(q.anchor.z - m.bend.end + m.wall.face) < 2);
+      yield* F.silence(); yield* F.upTheWall(3); yield* b.hold(on, 20); yield* b.until(() => line.theta > .2 && line.thetaV < 0, on, 260, 'the ladder out there'); yield* b.leap(8, { x: -1 }); yield* b.hold({ x: -1 }, 4);
+      yield* b.until(() => p.state === 'rope' || p.state === 'hang', { x: -1, y: .3 }, 90, 'the ladder, or the edge over it'); yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
       yield* b.until(() => p.hasCrystal, steer(-8.6), 240, 'the crystal'); b.mark('crystal');
       yield* b.until(() => p.pos.x > m.bend.turn - 2.1, { x: 1, y: -.2 }, 240, 'the way back'); yield* b.hold(right, 20);
     },
-    *turn() {
+    *turn(first = F.lanePipe(m.turn)) {
       const t = m.turn;
-      yield* F.lanePipe(t); yield* b.bounce(on); yield* b.land(on);
+      yield* first; yield* b.bounce(on); yield* b.land(steer(0));
       yield* b.until(() => p.dropInPerch || along() > t.in + 1.8, on, 200, 'the pipe after the net');
       if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
       yield* b.until(() => p.vertAir && along() > t.out2 - 3, on, 400, 'the last wall'); yield* b.until(() => p.state === 'grind', { y: 1, grind: true }, 220, 'the rail round the turn');
       yield* b.balance(); yield* b.land(right); yield* b.hold(right, 20);
+    },
+    /** Leaning to the right from the drop on, he takes the whole line; with a Spin on it costs him no speed. The net has him at its edge, and he is back in the middle with the bounce. */
+    *'turn*'() {
+      const t = m.turn, lean = { x: 1, y: 1 };
+      yield* F.turn(function* () {
+        yield* b.until(() => p.dropInPerch || along() > t.lip + 1.2, steer(0), 500, 'the near lip');
+        if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
+        b.left = null; yield* b.spinning(b.until(() => p.vertAir && along() > t.out - 3, lean, 400, 'the far wall'), () => along() > t.lip + (b.spinFrom ?? 1.5));
+        yield* b.hold(on, 3); yield* b.hold({ y: 1, jump: true }, 4); yield on;
+      }());
     },
     // --------------------------------------------------------------- the climb
     *cargo() {
