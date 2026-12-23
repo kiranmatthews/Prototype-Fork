@@ -84,12 +84,13 @@ export function build(course, a) {
   course.pit(-80, 40, -192, -79, -6.5, { nm: 'dark under the road' });
   c.wall(6, 32, -14, -5.1, -9, 7.4, { c: C.jungle, nm: 'west bank' }); d.wall(21, 39.6, -15, -5, -9, 10.8, { c: C.jungle, nm: 'west bank' }); d.wall(39.6, 45.4, -16, -10, -9, 11.4, { c: C.wall2, nm: 'side court wall' });
   d.wall(45.4, 60, -34, -5, -9, 12, { c: C.jungle, nm: 'west bank' }); d.wall(47, 58, -32, -11, 12, 15.6, { c: C.jungle2, nm: 'west crown' }); d.wall(8, 34, -30, -15, -9, 12.2, { c: C.jungle2, nm: 'west crown' });
-  d.wall(68, 88, -30, -21, -9, 11.2, { c: C.wall2, nm: 'cloister wall' }); d.wall(88, 108, -32, -20, -9, 10.4, { c: C.jungle, nm: 'west bank' }); d.wall(61, 87.8, 5, 9, -9, 12.4, { nm: 'cloister wall' });
+  d.wall(68, 88, -30, -21, -9, 11.2, { c: C.wall2, nm: 'cloister wall' }); d.wall(88, 108, -32, -20, -9, 13.4, { c: C.jungle, nm: 'west bank' }); d.wall(61, 87.8, 5, 9, -9, 12.4, { nm: 'cloister wall' });
   d.wall(87.8, 91.4, -9.6, 9, -9, 8.6, { c: C.wall2, nm: 'cloister wall' });
   c.wall(6, 35.5, 5.1, 10, -9, 8.5, { c: C.wall, nm: 'east wall' });
   for (const [f, r, w, n, y] of [[34, 14, 7, 8, -8], [43, 21, 11, 9, 1.2], [53, 13.5, 8, 7, -8], [58, 24, 12, 12, 2.6], [72, 16, 9, 11, -8], [84, 26, 12, 9, 1.4], [63.6, -10.4, 9, 6, -8], [64, -21.4, 11, 7, -.2], [97, 0, 10, 8, -8], [101, 13, 11, 12, -1.8]]) d.wall(f - n / 2, f + n / 2, r - w / 2, r + w / 2, -9, y, { c: f % 2 ? C.jungle : C.jungle2, nm: 'tree tops' });
-  // two broken piers where the ravine opens. They go on beside the stair to the sill: behind a lone column he would be out of sight
-  d.wall(103, 113, -19.9, -17.6, -9, 11.2, { c: C.wall, nm: 'pier' }); d.block(103, 113, -12.2, -9.9, 4.6, { bottom: -9, c: C.wall, nm: 'pier' });
+  // two broken piers where the ravine opens. They go on beside the stair to the sill, for behind a lone column he would be out of sight,
+  // and stay low: from the sill he looks over them and sees both ways through the ravine
+  d.block(103, 106, -19.9, -17.6, 6.2, { bottom: -9, c: C.wall, nm: 'pier' }); d.block(106, 113, -19.9, -17.6, 5, { bottom: -9, c: C.wall, nm: 'pier' }); d.block(103, 113, -12.2, -9.9, 4.6, { bottom: -9, c: C.wall, nm: 'pier' });
 
   // ---- the camera's line and the scripted player ----------------------------------------------------------------------------
   // The line begins out at the gem's island: so on the beach and on the sea Up is up the course, too

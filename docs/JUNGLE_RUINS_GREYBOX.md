@@ -54,6 +54,8 @@ inside he sees the end of the next one.
   round. On the causeway two are there to be steered past at speed.
 - **He sees the hole before he reaches it.** The floor behind a hole is level with the one before it or a little higher, so that its
   front shows. Where the road leaps down, a golden step lies about a metre under the lip and takes the rest of the drop.
+- **He is in view wherever he stops.** The camera misses the floor close behind a tall block. So no pocket he can fall into lies between
+  two such blocks, and a corner the lens swings through in a bend is one solid block.
 - **The temple is the landmark.** It is in sight from the start, hidden by the shrine and the town walls, and found again higher
   and closer each time.
 - **Rises are hops (2 to 2.6 m) or hauls (3.2 to 3.9 m).** Lower steps climb themselves and ask nothing.
