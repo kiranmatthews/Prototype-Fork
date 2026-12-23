@@ -114,21 +114,24 @@ export function hands(p, level) {
       yield* M.until(() => p.dropInPerch || p.vertAir || p.pos.x > lip + 1.2, { x: 1 }, 400, `the lip at ${lip}`);
       if (p.dropInPerch) { yield* M.hold({ x: 1 }, 6); yield* M.hold({ x: 1, jump: true }, 3); }
     },
+    /** On to the right; and if he came to the next pipe on foot after all, and is stood on its lip, a breath and a press to drop in. */
+    perched: 0,
+    across: () => { M.perched = p.dropInPerch ? M.perched + 1 : 0; const n = M.perched % 40; return { x: 1, jump: n > 6 && n < 10 }; },
     /** Ridden up the far wall, and out of the hang over it. */
     *popOut(from) {
       M.left = null;
-      yield* M.until(() => p.vertAir && p.pos.x > from, { x: 1 }, 400, `a hang past ${from}`);
+      yield* M.until(() => p.vertAir && p.pos.x > from, M.across, 400, `a hang past ${from}`);
       yield* M.hold({ x: 1 }, 3); yield* M.hold({ x: 1, jump: true }, 4); yield { x: 1 };
     },
     /** The same where the far wall stands higher than the near one: he waits until he is over it. */
     *over(lip, y, wait = 2) {
       M.left = null;
-      yield* M.until(() => p.vertAir && p.pos.x > lip - 6 && p.pos.y > y - .2 && p.vVel > 0, { x: 1 }, 700, `over the lip at ${y}`);
+      yield* M.until(() => p.vertAir && p.pos.x > lip - 6 && p.pos.y > y - .2 && p.vVel > 0, M.across, 700, `over the lip at ${y}`);
       yield* M.hold({ x: 1 }, wait); yield* M.hold({ x: 1, jump: true }, 4); yield { x: 1 };
     },
     /** Out of a hang onto the rail over the lip, and along it. */
     *rail(from) {
-      yield* M.until(() => p.vertAir && p.pos.x > from, { x: 1 }, 400, 'the hang under the rail');
+      yield* M.until(() => p.vertAir && p.pos.x > from, M.across, 400, 'the hang under the rail');
       yield* M.until(() => p.state === 'grind', { x: 1, grind: true }, 90, 'the rail');
       yield* M.balance();
     },
@@ -366,7 +369,9 @@ export function phrases(b, course) {
     /** The way out to the crystal, for which he has to hang about: so the sentry first. Then from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
     *crystal() {
       const { line } = level.ladders.find(q => q.anchor.x < m.bend.turn - 6 && Math.abs(q.anchor.z - m.bend.end + m.wall.face) < 2);
-      yield* F.silence(); yield* F.upTheWall(3); yield* b.hold(on, 20); yield* b.until(() => line.theta > .2 && line.thetaV < 0, on, 260, 'the ladder out there'); yield* b.leap(8, { x: -1 }); yield* b.hold({ x: -1 }, 4);
+      yield* F.silence(); yield* F.upTheWall(3); yield* b.hold(on, 20);
+      // (without climbing on: from its top rung he would reach the fifth, which hangs over it)
+      yield* b.until(() => line.theta > .2 && line.thetaV < 0, {}, 260, 'the ladder out there'); yield* b.leap(8, { x: -1 }); yield* b.hold({ x: -1 }, 4);
       yield* b.until(() => p.state === 'rope' || p.state === 'hang', { x: -1, y: .3 }, 90, 'the ladder, or the edge over it'); yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
       yield* b.until(() => p.hasCrystal, steer(-8.6), 240, 'the crystal'); b.mark('crystal');
       yield* b.until(() => p.pos.x > m.bend.turn - 2.1, { x: 1, y: -.2 }, 240, 'the way back'); yield* b.hold(right, 20);
@@ -668,20 +673,21 @@ const RUNS = [
   ['net', 'out', 0, 'bounce', 0, 1], ['net', 'bounce', 0, 'land', 0], ['net', 'out', 1, 'land', 0, 1],
   ['ladder', 'out', 0, 'catch', 0, 1], ['ladder', 'letgo', 0, 'land', 0], ['ladder', 'out', 1, 'land', 0, 1],
   ['grind', 'grind', 0, 'land', 0, 1], ['grind', 'out', 1, 'land', 0, 1],
-  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 0], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'land', 0, 1],
+  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 0], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'stomp', 0, 1], ['chain', 'stomp', 0, 'land', 0],
   ['bend', 'grind', 0, 'land', 0, 1],
   ['slalom', 'grind', 0, 'land', 0], ['swings', 'out', 0, 'catch', 0, 1], ['swings', 'letgo', 0, 'catch', 0, 1, true], ['swings', 'letgo', 1, 'land', 0],
   ['zigzag', 'bounce', 0, 'bounce', 0], ['zigzag', 'bounce', 1, 'bounce', 0], ['zigzag', 'bounce', 2, 'bounce', 0], ['zigzag', 'bounce', 3, 'land', 0],
-  ['wave', 'air', 0, 'land', 3], ['wall', 'letgo', 0, 'catch', 0, 1, true], ['wall', 'letgo', 1, 'catch', 0, 1, true], ['wall', 'letgo', 2, 'catch', 0, 1, true], ['wall', 'letgo', 3, 'catch', 0, 1, true],
-  ['turn', 'out', 0, 'bounce', 0, 1], ['turn', 'bounce', 0, 'land', 0], ['turn', 'grind', 0, 'land', 0, 1],
+  // (past the three whirlers, a beat from each to the next, and on to the wall)
+  ['wave', 'air', 0, 'land', 3], ['wave', 'land', 3, 'foe', 2], ['wall', 'air', 0, 'catch', 0, 4], ['wall', 'letgo', 0, 'catch', 0, 1, true], ['wall', 'letgo', 1, 'catch', 0, 1, true], ['wall', 'letgo', 2, 'catch', 0, 1, true], ['wall', 'letgo', 3, 'catch', 0, 1, true],
+  ['turn', 'out', 0, 'bounce', 0, 1], ['turn', 'bounce', 0, 'land', 0], ['turn', 'vert', 1, 'grind', 0], ['turn', 'grind', 0, 'land', 0],
   ['cargo', 'pad', 0, 'catch', 0, 4], ['cargo', 'letgo', 0, 'catch', 0, 1, true], ['cargo', 'letgo', 1, 'catch', 0, 1, true], ['cargo', 'letgo', 2, 'catch', 0, 1, true], ['cargo', 'letgo', 3, 'land', 0, 1, true],
   ['ropes', 'letgo', 0, 'catch', 0, 1, true], ['ropes', 'letgo', 1, 'catch', 0, 1, true], ['ropes', 'letgo', 2, 'land', 0],
   ['uphill', 'out', 0, 'catch', 0, 1, true], ['uphill', 'letgo', 0, 'land', 0], ['uphill', 'out', 1, 'catch', 0, 1, true], ['uphill', 'letgo', 1, 'land', 0, 1, true],
   ['balls', 'letgo', 0, 'catch', 0, 1, true], ['balls', 'letgo', 1, 'catch', 0, 1, true], ['balls', 'letgo', 2, 'land', 0, 1, true],
-  ['tower', 'bounce', 0, 'bounce', 0], ['tower', 'bounce', 1, 'bounce', 0], ['tower', 'bounce', 2, 'bounce', 0], ['tower', 'bounce', 3, 'land', 0],
+  ['tower', 'stomp', 0, 'bounce', 0], ['tower', 'bounce', 0, 'bounce', 0], ['tower', 'bounce', 1, 'bounce', 0], ['tower', 'bounce', 2, 'bounce', 0], ['tower', 'bounce', 3, 'land', 0],
   ['shaft', 'kick', 0, 'land', 0],
   ['encore', 'out', 0, 'catch', 0, 1, true], ['encore', 'letgo', 0, 'bounce', 0], ['encore', 'bounce', 0, 'catch', 0], ['encore', 'letgo', 1, 'land', 0, 1, true], ['encore', 'letgo', 2, 'catch', 0, 1, true],
-  ['encore', 'letgo', 3, 'land', 0], ['last', 'bounce', 0, 'land', 0],
+  ['encore', 'letgo', 3, 'grind', 0], ['encore', 'grind', 0, 'land', 0], ['last', 'bounce', 0, 'land', 0, 3],
 ];
 /** The steps at which each run of a ride's events begins and ends: `[phrase, start, end, lead, leap]`. */
 function runsOf(ride) {
@@ -704,6 +710,9 @@ export function fruitOf(ride, course) {
   /** Chest high over his feet: towards the middle of the ring, in the loop. */
   const loop = course.PHRASES.find(q => q.id === 'cargo');
   const chest = ({ feet: [x, y, z], ring }, high = CHEST) => { const u = ring ? [loop.marks.ring - x, loop.from[1] + loop.marks.radius - y] : [0, 1], l = Math.hypot(...u) || 1; return [x + u[0] / l * high, y + u[1] / l * high, z]; };
+  /** In a box, one that a '!' puts there included, or where an enemy stands: the one would be drawn through the other. */
+  const things = course.PIER_PRESSURE_LEVEL.components.filter(c => c.t === 'crate' || c.t === 'enemy' && !c.range).map(c => ({ at: c.p, wide: c.t === 'crate' ? .8 : 1.1, tall: c.t === 'crate' ? 1.25 : 1.9 }));
+  const taken = ([x, y, z]) => things.some(({ at, wide, tall }) => Math.abs(x - at[0]) < wide && Math.abs(z - at[2]) < wide && y > at[1] - .3 && y < at[1] + tall);
   const away = (q, { body: [min, max] }) => Math.hypot(...q.map((v, i) => Math.max(0, min[i] - v, v - max[i])));
   for (const { phrase, begun, start, end, lead, leap } of runsOf(ride)) {
     const [x, y, z] = course.PHRASES.find(q => q.id === phrase).from;
@@ -714,15 +723,15 @@ export function fruitOf(ride, course) {
       let best = null;
       for (let n = want + 1, on = true; on && n < Math.min(want + 130, ride.path.length); n++) for (const high of [CHEST, .8, 1.4, .5, 1.7]) {
         const q = chest(step(n), high);
-        if (all.some(w => Math.hypot(...q.map((v, i) => v - w[i])) < 1.3)) continue; // (nor may two hang in one another)
-        let taken = Math.max(1, want - 400), soon = null; // (never out of reach before that: he has not been here)
-        for (; taken < n && away(q, step(taken)) > REACH; taken++) if (soon === null && away(q, step(taken)) <= REACH + HOVER) soon = taken;
-        let late = taken;
+        if (all.some(w => Math.hypot(...q.map((v, i) => v - w[i])) < 1.3) || taken(q)) continue; // (nor may two hang in one another)
+        let got = Math.max(1, want - 400), soon = null; // (never out of reach before that: he has not been here)
+        for (; got < n && away(q, step(got)) > REACH; got++) if (soon === null && away(q, step(got)) <= REACH + HOVER) soon = got;
+        let late = got;
         while (late < n && away(q, step(late)) > REACH - HOVER) late++;
         // (it bobs up and down: where he comes at it slowly that alone could move its tick)
-        const off = Math.abs(taken - want), loose = late - (soon ?? taken), cost = off * 10 + loose * 5 + Math.abs(high - CHEST) + (n - want) * .01;
+        const off = Math.abs(got - want), loose = late - (soon ?? got), cost = off * 10 + loose * 5 + Math.abs(high - CHEST) + (n - want) * .01;
         if (!best || cost < best.cost) best = { q, off, cost };
-        if (high === CHEST && taken > want + HALF) on = false;
+        if (high === CHEST && got > want + HALF) on = false;
       }
       return best;
     };
