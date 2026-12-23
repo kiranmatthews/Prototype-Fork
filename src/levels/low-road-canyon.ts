@@ -305,7 +305,7 @@ function dress(kit: RoadKit): void {
     const u = side * (EDGE + .5 + roll() ** 1.4 * 7);
     if (roll() < .2) beside.bush(s, u, .35 + roll() * .5, SAGE, PALE); else beside.tuft(s, u, .4 + roll() * .55, DRY, STRAW);
   }
-  wear(beside, { finish: CANYON_FINISH, dirt: DUST, slow: [258, 354, 536, 732], mended: tint('#4b3f40'), cracks: 13, seed: 7301,
+  wear(beside, { finish: CANYON_FINISH, dirt: DUST, slow: [250, 354, 509, 732], mended: tint('#4b3f40'), cracks: 13, seed: 7301,
     marks: [[270, 1.4, 292, -1], [354, -1.4, 382, 1], [361, -.4, 388, 1], [530, 1.6, 558, -1], [537, .7, 563, -1], [724, -1.5, 752, 1], [731, -.5, 758, 1], [1184, 1.4, 1204, -1]] });
   // The road says early where it goes: a warning before the first hard bend and before each hairpin, arrows round the outside of the hard bends, and
   // white posts where there is nothing but air past the edge.

@@ -44,9 +44,10 @@ the finish count for him there too: both are had by riding past them. Whoever wa
 round the barrier behind the start, is fetched back at the cost of one attempt.
 
 **The combo.** A slide is a trick (`Powerslide`) when it is held for half a second in a real bend, once in each bend,
-and pays more in a hard one. What a manual is on the flat, the tuck is here: while he stays down in it the combo is kept, so slides, rails, ollies and close shaves can be strung together
-all the way down. Standing up lets it go after about a second. The score and the names of the tricks are on screen
-here as they are in a skate park: what a slide or a close pass is worth is half of why one takes the risk.
+and pays more in a hard one. What a manual is on the flat, the tuck is here: while he stays down in it the combo is
+kept, so slides, rails, ollies and close shaves can be strung together all the way down. Standing up lets it go after
+about a second. The score and the names of the tricks are on screen here as they are in a skate park: what a slide or
+a close pass is worth is half of why one takes the risk.
 
 **The others.** Golf carts come up the road and potter down it. Passing one closely is a trick (`Close Shave`, or
 `Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a
@@ -54,8 +55,9 @@ death. On foot, or standing on the board, he cannot be run over: a cart stops fo
 Stones come off the bank and have stopped rolling before he gets there; on Coast and Canyon roadworks close one lane.
 A cone costs a little speed. Nothing stands on the way into a hard bend.
 
-**The crystal** hangs over the road beside something he can grind: the guardrail on Coast, a rib of the skeleton in
-Canyon, a fallen limb in Forest. It wants an ollie off the end of that, or a well-timed double jump.
+**The crystal** hangs past the end of something he can grind, higher than an ollie off the road reaches: a fallen rib on
+Coast, the guardrail in the middle of Canyon, a fallen limb in Forest. It wants the grind and an ollie off the end of
+it. On Coast and in Forest a well-timed double jump will do as well.
 
 **The clock** stands at the top of each road. A clean ride standing up earns silver. Gold takes the tuck:
 

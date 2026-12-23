@@ -232,7 +232,7 @@ function dress(kit: RoadKit): void {
 
   // (a line to start from, and a band of squares to finish on)
   const white = tint('#d9d1c0');
-  for (const s of [368, 480, 642]) made.slow(s);
+  for (const s of [334, 476, 638]) made.slow(s);
   made.barrier(2.4);
   made.patch(12, 12.45, -HALF + .34, HALF - .34, white, .02);
   for (const row of [0, 1]) for (let i = 0; i < 10; i++) made.patch(COAST_FINISH - 1.6 + row * .7, COAST_FINISH - .9 + row * .7, -3.4 + i * .68, -2.72 + i * .68, (i + row) % 2 ? tar : white, .015);
