@@ -6139,7 +6139,7 @@ export class Player {
       }
     }
     const speed = this.animationPlanarSpeed / Math.max(.001, TUNING.walkSpeed);
-    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9)) {
+    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9, this.bodyGroup.position.y)) {
       const hit = this.groundHit;
       const surface = this.supportSound(hit);
       const bridge=hit?.mesh?ropeBridgeContacts.get(hit.mesh):undefined;
@@ -9801,12 +9801,12 @@ export class Player {
     return Math.abs(this.speed) > .2 ? 'crawl' : 'crouch';
   }
   private stepEncounterHeight(dt: number): void {
-    const stance = this.encounterStance;
-    const want = this.isBailing ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
+    const stance = this.encounterStance, flat = this.slamFlatT > 0; // (flat on his face after a body slam)
+    const want = this.isBailing || flat ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
       : this.spinning && this.spinCrouched && stance !== 'stand' ? ENCOUNTER_HEIGHT.spin : ENCOUNTER_HEIGHT[stance];
     // Going down is his from the press; from a crouch, the crawl's flat back takes a stride to come down, and
     // any rise takes as long as the body does.
-    if (stance !== 'stand') this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
+    if (stance !== 'stand' || flat) this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
     const rate = (want < this.encounterHeight ? 3.6 : 3) * dt;
     this.encounterHeight += THREE.MathUtils.clamp(want - this.encounterHeight, -rate, rate);
   }

@@ -2,9 +2,12 @@ import type { CustomLevelData } from '../../level';
 import { MOTU_BEACH_LOOK as LOOK } from '../../motuBeachLook';
 import { ParkPlan } from '../../parkKit/plan';
 import { arena } from './arena';
+import { centre } from './centre';
 import { channels } from './channels';
+import { coast } from './coast';
 import { DAYLIGHT } from './daylight';
 import { forum } from './forum';
+import { harbour } from './harbour';
 import { hill } from './hill';
 import { horizon } from './horizon';
 import { LAND, SEA, Y } from './lines';
@@ -17,6 +20,7 @@ import { terraces } from './terraces';
 import { viaduct } from './viaduct';
 import { ways } from './ways';
 import { west } from './west';
+import { westside } from './westside';
 
 /** What is laid by the surface's own measure (boards); the rest goes by where it lies on the map. */
 const laid = (paint: string): boolean => !!(LOOK.paints[paint]?.uv || LOOK.cloths[paint]);
@@ -29,7 +33,7 @@ export function motuBeachPark(): CustomLevelData {
   const plan = new ParkPlan(), site = new Site(plan), water = channels(site);
   baths(site, water); forum(site); arena(site); viaduct(site); street(site, terraces(site, water));
   west(site, water); pier(site); lookout(site); ways(site);
-  hill(site); horizon(plan.zone('Horizon'), SEA);
+  hill(site); coast(plan.zone('Coast')); westside(site); harbour(site); centre(site); site.town.build(plan.zone('Town stock')); horizon(plan.zone('Horizon'), SEA);
   return { v: 1, name: 'Motu Beach Invitational (Grey Box)', spawn: [-13, Y.rim + .1, 78.2], killY: -30, skatepark: true, ...DAYLIGHT,
     toonPark: { look: 'motu-beach', water: [{ minX: -400, maxX: 400, minZ: -400, maxZ: 400, y: SEA }], land: LAND }, components: plan.components(laid), groups: plan.groups };
 }

@@ -126,6 +126,7 @@ import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
 import { ToonPark, toonParkTakes, validToonPaint, validToonPark, type ToonParkData } from "./toonPark";
+import { validCopies, type PartCopy } from "./parkKit/copies";
 import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -1144,6 +1145,7 @@ export interface CustomComponent {
   color?: string; // '#rrggbb' tint for surfaces, rocks, pits and procedural thorns
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
   paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
+  copies?: PartCopy[]; // a painted mesh of a level with a `toonPark`: where the same part stands again, seen and ridden like the first (parkKit/copies.ts)
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
   grp?: number; // innermost editor group id — groups wire '!' crates to their outlines
@@ -1485,6 +1487,8 @@ export interface CustomLevelData {
   /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
    * scenery model in one flat untextured grey, for a development copy of a course. */
   jungleStyle?: 'painterly' | 'greybox';
+  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
+  greyboxColours?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -2995,7 +2999,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -3007,7 +3011,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
-  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
+  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
   "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
@@ -3295,7 +3299,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -3631,6 +3635,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       return null;
     if (component.paint !== undefined && (source.toonPark !== undefined ? component.t !== "mesh" || !validToonPaint(component.paint)
       : !wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
+    if (component.copies !== undefined && (source.toonPark === undefined || component.t !== "mesh" || component.paint === undefined || component.outOfBounds || component.lethal ||
+      !validCopies(component.copies))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
@@ -3717,8 +3723,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const triangles = (component.indices?.length ?? vertexCount) / 3;
       if (component.grindTopTriangles !== undefined && (!Number.isSafeInteger(component.grindTopTriangles) ||
           component.grindTopTriangles < 0 || component.grindTopTriangles > triangles)) return null;
-      meshVertices += vertexCount;
-      meshTriangles += triangles;
+      const times = 1 + (component.copies?.length ?? 0);
+      meshVertices += vertexCount * times;
+      meshTriangles += triangles * times;
       if (meshVertices > 400_000 || meshTriangles > 400_000) return null;
       // Explicit buffers have their own vertex/face cap. Procedural expansion
       // is still charged to MAX_GENERATED_SAMPLES below.
@@ -5163,6 +5170,7 @@ export class Level {
   jungleAtmosphere = false;
   jungleDepthFade = true;
   jungleStyle:'painterly'|'greybox'|undefined;
+  greyboxColours = false;
   private jungleTime = { value: 0 };
   private sceneryCaptureGroups: CustomGroup[] = [];
   private arrowTex: THREE.CanvasTexture | null = null;
@@ -8251,6 +8259,7 @@ export class Level {
       jungleAtmosphere: this.jungleAtmosphere || undefined,
       jungleDepthFade: this.jungleDepthFade ? undefined : false,
       jungleStyle:this.jungleStyle,
+      greyboxColours:this.greyboxColours||undefined,
       atmosphere: resolveLevelAtmosphere(this),
       components: C,
       groups,
@@ -8396,6 +8405,7 @@ export class Level {
     this.jungleAtmosphere = data.jungleAtmosphere === true;
     this.jungleDepthFade = data.jungleDepthFade !== false;
     this.jungleStyle=data.jungleStyle;
+    this.greyboxColours=data.greyboxColours===true;
     if (this.jungleAtmosphere) this.bermTint = 0xd9c5a6;
     // A grey box draws its terrain kerbs like its scenery: one flat, untextured grey.
     if (this.jungleStyle === "greybox") this.bermTint = GREYBOX_SCENERY_COLOUR;
@@ -14953,8 +14963,9 @@ export class Level {
       const [planks,poles]=buildWoodPathMeshes(layout,c.seed??7319,c.plankPalette,c.polePalette);
       // A greybox level draws a walkway's boards and posts in the scenery's one flat grey.
       if(this.jungleStyle==='greybox'){
-        const grey=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR});
-        for(const part of [planks,poles])part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=grey;});
+        const timber=this.greyboxColours&&c.color?new THREE.Color(c.color):null;
+        const boards=new THREE.MeshLambertMaterial({color:timber??GREYBOX_SCENERY_COLOUR}),posts=timber?new THREE.MeshLambertMaterial({color:timber.clone().multiplyScalar(.55)}):boards;
+        for(const [part,flat] of [[planks,boards],[poles,posts]] as const)part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=flat;});
       }
       this.root.add(planks,poles);
     }
@@ -18013,7 +18024,7 @@ export class Level {
   private emberCourt:EmberCourtPresentation|null=null;
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
-  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox');this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
+  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox',this.greyboxColours);this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
   private jungleAsset(c: CustomComponent): void {
     if (!isJungleAsset(c.dkind)) return;
     const { t: _type, p: _position, dkind, ...extra } = c;
@@ -18021,7 +18032,7 @@ export class Level {
     if(dkind==='hollowcavebore'&&c.pts?.length){this.hollowwakeKit().add(c);return;}
     if(dkind==='hollowglowfungus')this.hollowwakeKit().addGlow(c);
     if (!this.jungleAssets && !c.invisible) {
-      this.jungleAssets = new JungleAssetKit(!EDITOR_BUILD, this.liteDecor, this.jungleAtmosphere && this.jungleDepthFade, !EDITOR_BUILD,this.jungleStyle);
+      this.jungleAssets = new JungleAssetKit(!EDITOR_BUILD, this.liteDecor, this.jungleAtmosphere && this.jungleDepthFade, !EDITOR_BUILD,this.jungleStyle,this.greyboxColours);
       this.jungleAssets.setShadowOccluder(this.holdShadowOccluder);
       this.root.add(this.jungleAssets.root);
     }

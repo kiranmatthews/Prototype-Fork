@@ -15,10 +15,10 @@ export function channels(site: Site): Channels {
   const { plan } = site, drains = plan.zone('Channels'), t = SPILLWAY, s = CHANNEL, W = CHANNEL_WALLS;
   // THE SPILLWAY: 22 metres in one breath
   const half = (q: number): number => C.lerp(5.6, 8, C.ramp(q, .15, 1));
-  const spillway = P.trough(drains, 'Spillway', { paint: 'concrete', bands: [[.5, 'tile']] }, t, { half, left: q => 2.6 * C.ramp(q, .03, .3) * (1 - C.ramp(q, .76, .95)), foot: 2.6, floor: 'concrete-mid', coping: false, body: { base: () => -.6, rim: q => C.lerp(.05, 1, C.ramp(q, 0, .06)), rimPaint: 'granite', side: 'concrete-dark' } });
+  const spillway = P.trough(drains, 'Spillway', { paint: 'concrete', bands: [[.5, 'tile']] }, t, { half, left: q => 2.6 * C.ramp(q, .03, .3) * (1 - C.ramp(q, .76, .95)), foot: 2.6, floor: 'concrete-mid', coping: false, body: { base: () => -.6, rim: q => C.lerp(.05, 1, C.ramp(q, 0, .06)), rimPaint: 'trim', side: 'concrete-dark' } });
   site.keep(loop(level(C.offset(spillway.left, 1.1, 'left'), (_, i) => t.points[i][1]), level(C.offset(spillway.right, 1.1, 'right'), (_, i) => t.points[i][1])), { under: .8, slope: 2.4, ledge: .4 });
   // THE STORM CHANNEL: a hundred metres; the copings of its lips are the baths' own, that go on up it (baths.ts)
-  const channel = P.trough(drains, 'Storm channel', { paint: 'concrete', bands: [[.6, 'tile']] }, s, { half: JOIN.half, left: W.outer, rightLip: W.inner, foot: (_, p, i) => Math.max(.5, (p[1] - s.points[i][1]) * .9), steepest: 78, floor: 'concrete-mid', coping: false, body: { base: () => BED - .5, rim: 1.2, rimPaint: 'granite', side: 'concrete-dark', open: ['last'] } });
+  const channel = P.trough(drains, 'Storm channel', { paint: 'concrete', bands: [[.6, 'tile']] }, s, { half: JOIN.half, left: W.outer, rightLip: W.inner, foot: (_, p, i) => Math.max(.5, (p[1] - s.points[i][1]) * .9), steepest: 78, floor: 'concrete-mid', coping: false, body: { base: () => BED - .5, rim: 1.2, rimPaint: 'trim', side: 'concrete-dark', open: ['last'] } });
   site.keep(loop(level(C.offset(channel.left, 1.3, 'left'), (_, i) => s.points[i][1]), level(C.offset(channel.right, 1.3, 'right'), (_, i) => s.points[i][1])), { under: .8, slope: 1.9, ledge: .5 });
   // THE FLUME: the reservoir's overflow, a banked left-hander. Open on its inner side where it comes down on the terrace, a wall of
   // 3.4 metres on its outer
@@ -29,10 +29,10 @@ export function channels(site: Site): Channels {
   // THE LOOKOUT, where he starts, with the reservoir at his back; and the landing under it in the west
   const z = plan.zone('Lookout'), pit = C.circle(-13, 91, 9.2, { y: Y.rim, from: 180, to: 360, step: 1.8 }), top = t.points[0], tl = spillway.left.points[0], tr = spillway.right.points[0], sl = channel.left.points[0], sr = channel.right.points[0];
   const deck = C.plot(RIM, flume.left.points[0], FLUME.points[0], flume.right.points[0], [12, Y.rim, 92.8], C.reverse(pit), [-24, Y.rim, 92.5], [-28.6, Y.rim, 89], C.reverse(GATE), tl, top, tr);
-  z.ground('Lookout', 'granite', deck, [], { spacing: 4 }); site.keep(level(deck, Y.rim), { ledge: 1.2 });
+  z.ground('Lookout', 'terrace', deck, [], { spacing: 4 }); site.keep(level(deck, Y.rim), { ledge: 1.2 });
   const gate = P.ramp(z, 'West gate', 'concrete-mid', GATE, { down: 'right', to: Y.landing, steepest: 30, foot: 5, crown: 3, coping: false, side: 'concrete-dark', base: Y.landing - 3, open: ['last'] });
   const landing = C.plot(gate.foot, [-33.5, Y.landing, 90.5], [-37.8, Y.landing, 86.8], [-37.2, Y.landing, 80.2], sl, s.points[0], sr, [-20.8, Y.landing, 70]);
-  z.ground('West landing', 'granite', landing, [], { spacing: 4 });
+  z.ground('West landing', 'terrace', landing, [], { spacing: 4 });
   site.keep(level(C.plot(GATE, [-28.6, 0, 89], [-33.5, 0, 91], [-38, 0, 87], [-37.2, 0, 80], sl, sr, [-19.6, 0, 69.5]), Y.landing), { ledge: .8 });
 
   // THE SHORE: the ground between the cliff and the baths, and the ridge between the storm channel and the Round Pool

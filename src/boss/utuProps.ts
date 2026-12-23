@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cutSheet, gangArt } from './utuInk';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial, type V3 } from './utuPaint';
 
 const lerp = THREE.MathUtils.lerp;
@@ -247,5 +248,35 @@ export class UtuSign extends UtuProp {
     const m = utuMesh(k, coat, 'Utu plate'); this.made.push(m.geometry); plate.root.add(m);
   }
   punch(on: boolean): void { this.whole.visible = !on; this.holed.visible = on; }
+}
+
+/** The big one's cut, without him in it: heavy leather with the patch on the back, blowing about, or hung up. */
+export class UtuCut extends UtuProp {
+  static readonly WIDE = 3.7; static readonly HIGH = 4.14;
+  /** Turned about the upright, and tipped back, on top of its turn; how hard it blows (0: it hangs); how far it has folded
+   * itself round what it hangs on. */
+  yaw = 0; tip = 0; blow = 1; hung = 0;
+  /** The fight's own clock (s). */
+  time = 0;
+  private readonly cloth: THREE.PlaneGeometry; private readonly flat: Float32Array;
+  constructor() {
+    super('Utu cut');
+    this.cloth = new THREE.PlaneGeometry(UtuCut.WIDE, UtuCut.HIGH, 12, 14); this.flat = Float32Array.from(this.cloth.getAttribute('position').array);
+    const out = new THREE.MeshStandardMaterial({ color: '#241d20', alphaTest: .5, roughness: .68 }), lining = new THREE.MeshStandardMaterial({ color: '#3c6f14', alphaTest: .5, roughness: .9, side: THREE.BackSide });
+    this.made.push(out, lining, { dispose: () => { out.map?.dispose(); } });
+    for (const m of [out, lining]) this.mesh(this.cloth, m).frustumCulled = false;
+    if (typeof document !== 'undefined') void gangArt().then(art => { const map = cutSheet(art); out.map = map; out.color.set('#ffffff'); lining.alphaMap = null; lining.map = map; lining.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\ndiffuseColor.a *= texture2D(map, vMapUv).a;\n#endif'); }; out.needsUpdate = lining.needsUpdate = true; }, () => {});
+  }
+  present(alpha: number): void {
+    super.present(alpha); if (!this.root.visible) return;
+    this.root.rotation.set(this.tip, this.yaw, this.root.rotation.z, 'YXZ');
+    const a = this.cloth.getAttribute('position') as THREE.BufferAttribute, o = this.flat, t = this.time, W = UtuCut.WIDE / 2, H = UtuCut.HIGH / 2;
+    for (let i = 0; i < a.count; i++) {
+      const x = o[i * 3], y = o[i * 3 + 1], u = x / W, v = .5 - y / H / 2, free = lerp(1, v * v, this.hung); // (v: 0 at the shoulders, which hold still once it hangs)
+      const wave = Math.sin(t * 11 - v * 4.4 + u * 1.7) * .34 + Math.sin(t * 7.3 + u * 3.1 + v * 2) * .2, round = -u * u * lerp(.55, .05, this.hung) + .1 * this.hung * Math.sin(v * 6 + u * 2); // (what it hangs on is flat)
+      a.setXYZ(i, x * (1 - .07 * u * u), y + Math.abs(wave) * .1 * free * this.blow, round + wave * free * this.blow);
+    }
+    a.needsUpdate = true; this.cloth.computeVertexNormals();
+  }
 }
 const _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3(), _q = new THREE.Quaternion();

@@ -2734,13 +2734,15 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
 /** Downloads a greybox copy (once) and makes it a level like any other: its bonus room is linked
  * first, because building the course counts that room's crates. */
 async function downloadGreyboxLevel(id: string): Promise<void> {
-  const { entry, bonus, bonusEntry } = await loadGreyboxLevel(id);
+  const { entry, bonus, bonusEntry, outdated } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
-  // An edit kept in this browser wins over a level's own data. Where the slot holds a park of its own now (`toonPark`), an
-  // edit of the copy it held before would hide it: it is kept as a level of its own instead.
+  // An edit kept in this browser wins over a level's own data. Where the slot's layout has been replaced since, an edit of
+  // the one before would hide it: it is kept as a level of its own instead. (Not while the editor is open on it: that would
+  // save it right back. It moves at the next launch.)
   const edit = isBuiltin(entry.id) ? null : findLevel(entry.id);
+  const editing = localStorage.getItem("solProtoEditorOpen") === "1" && localStorage.getItem("solProtoEditorTarget") === entry.id;
   registerLevelSource(entry);
-  if (edit?.data && !edit.data.toonPark && entry.data?.toonPark) {
+  if (edit?.data && !editing && outdated(edit.data)) {
     const kept = saveUserLevel({ id: '', name: `Old ${entry.name.replace(' (Grey Box)', '')}`, data: edit.data });
     if (findLevel(kept)?.data) restoreBuiltin(entry.id);
   }

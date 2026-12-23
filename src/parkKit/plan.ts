@@ -1,4 +1,5 @@
 import type { CustomComponent, CustomGroup } from '../level';
+import type { PartCopy } from './copies';
 import { curve, distances, path, sideways, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
 import { face, ground, loft, merge, surface, tube, turned, wall, type LoftOptions, type Rib, type Surface, type Wall, type WallOptions } from './surfaces';
@@ -23,16 +24,20 @@ export interface PutOptions {
   /** It is rock: ground and wall as it lies, and never a transition, however it bends. (Whatever climbs in a hollow curve is
    * measured as one otherwise, and offers its edges to stop on and to hang from, also to a board on what covers them.) */
   rock?: boolean;
+  /** Out of bounds: it is seen like any ground, and whoever touches it is taken back to where he last stood safely. */
+  ward?: boolean;
 }
-interface Piece { zone: number; name: string; paint: string; solid: boolean; visible: boolean; shadow: boolean; vert: boolean; rock: boolean; surface: Surface; alone?: boolean }
+interface Piece { zone: number; name: string; paint: string; solid: boolean; visible: boolean; shadow: boolean; vert: boolean; rock: boolean; ward: boolean; surface: Surface; alone?: boolean }
 
 /** A mesh component holds at most this many corners and this many triangles. (The level format allows 4,096 of each. Small
  * parts have short numbers, and more of them can be left undrawn where nobody looks.) */
 const CORNERS = 500, FACES = 4000;
+/** (and stands in at most this many other places: see `validCopies`) */
+const COPIES = 1000;
 /** (A corner that is not a number is a slip in the plan: without this it would show only as a piece that is missing.) */
 function whole(name: string, s: Surface): void { for (const v of s.positions) if (!Number.isFinite(v)) throw new Error(`Park kit: '${name}' has a corner that is not a number`); }
 function sound(c: CustomComponent): void { if (![...c.p, ...(c.pts ?? []).flat()].every(Number.isFinite)) throw new Error(`Park kit: '${c.nm ?? c.t}' has a corner that is not a number`); }
-const mm = (v: number): number => Math.round(v * 1e3) / 1e3, cm = (v: number): number => Math.round(v * 100) / 100;
+const mm = (v: number): number => Math.round(v * 1e3) / 1e3, cm = (v: number): number => Math.round(v * 100) / 100, dm = (v: number): number => Math.round(v * 10) / 10;
 
 export interface WallPaint { paint: string; /** From the lip down: [metres of wall, paint]. */ bands?: readonly (readonly [number, string])[] }
 export interface CopingOptions { paint?: string; radius?: number; /** The grind line only: nothing is drawn. */ bare?: boolean; name?: string }
@@ -45,29 +50,37 @@ export interface RailOptions {
   name?: string;
 }
 
+/** Where a thing stands: x, y, z, the bearing it faces (0 north, 90 east; south if left out), and how many times its size it is there. */
+export type Stand = readonly [x: number, y: number, z: number, faces?: number, size?: number];
+
 export class ParkPlan {
   readonly groups: CustomGroup[] = [];
   private readonly pieces: Piece[] = [];
   private readonly lines: CustomComponent[] = [];
   private readonly others: CustomComponent[] = [];
+  private readonly repeated: { zone: number; places: readonly Stand[]; own: ParkPlan }[] = [];
 
   zone(name: string): Zone {
     this.groups.push({ id: this.groups.length + 1, nm: name, editorOnly: true });
     return new Zone(this, this.groups.length);
   }
   put(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
-    const { solid = true, visible = true, shadow = true, vert = false, rock = false } = options;
+    const { solid = true, visible = true, shadow = true, vert = false, rock = false, ward = false } = options;
     if (!s.indices.length) return;
     whole(name, s);
-    const same = this.pieces.find(p => !p.alone && p.zone === zone && p.name === name && p.paint === paint && p.solid === solid && p.visible === visible && p.shadow === shadow && p.vert === vert && p.rock === rock);
+    const same = this.pieces.find(p => !p.alone && p.zone === zone && p.name === name && p.paint === paint && p.solid === solid && p.visible === visible && p.shadow === shadow && p.vert === vert && p.rock === rock && p.ward === ward);
     if (same) merge(same.surface, s);
-    else this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, surface: merge(surface(), s) });
+    else this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, ward, surface: merge(surface(), s) });
   }
   /** A piece that stays a part of its own whatever else shares its name and paint (a cloth). */
   alone(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
-    const { solid = true, visible = true, shadow = true, vert = false, rock = false } = options;
+    const { solid = true, visible = true, shadow = true, vert = false, rock = false, ward = false } = options;
     whole(name, s);
-    this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, surface: s, alone: true });
+    this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, ward, surface: s, alone: true });
+  }
+  /** A thing that stands in many places (`Zone.repeat`): it is built once, on a plan of its own. */
+  repeat(zone: number, places: readonly Stand[], make: (z: Zone, place: Stand) => void): void {
+    const own = new ParkPlan(); make(own.zone('Thing'), places[0]); this.repeated.push({ zone, places, own });
   }
   line(zone: number, component: CustomComponent): void { sound(component); this.lines.push({ ...component, grp: zone }); }
   add(zone: number, component: CustomComponent): void { sound(component); this.others.push({ ...component, grp: zone }); }
@@ -76,12 +89,34 @@ export class ParkPlan {
    * by a surface's own coordinates (all, unless it is given): the others go by the map, and theirs are left out. */
   components(laid: (paint: string) => boolean = () => true): CustomComponent[] {
     const body = (piece: Piece): string => `${piece.zone}|${piece.name}`, walls = new Set(this.pieces.filter(piece => piece.vert).map(body));
-    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), walls.has(body(piece)) ? mm : cm)), ...this.lines, ...this.others];
+    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.repeated.flatMap(({ zone, places, own }) => stood(own.components(laid), places).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
   }
   /** (for checks) How much there is of it. */
   get size(): { pieces: number; triangles: number; lines: number } {
-    return { pieces: this.pieces.length, triangles: this.pieces.reduce((n, p) => n + p.surface.indices.length / 3, 0), lines: this.lines.length };
+    const own = this.repeated.map(({ own: { size }, places }) => ({ ...size, triangles: size.triangles * places.length, lines: size.lines * places.length })), all = (key: 'pieces' | 'triangles' | 'lines'): number => own.reduce((n, s) => n + s[key], 0);
+    return { pieces: this.pieces.length + all('pieces'), triangles: this.pieces.reduce((n, p) => n + p.surface.indices.length / 3, 0) + all('triangles'), lines: this.lines.length + all('lines') };
   }
+}
+
+/** The parts of a thing that was built at the first of these places, wherever it stands: its surfaces once with their copies, its lines and
+ * all else again at each. */
+function stood(parts: readonly CustomComponent[], places: readonly Stand[]): CustomComponent[] {
+  const [x0, y0, z0, faces0 = 180] = places[0];
+  // (a bearing goes round with the clock, a part's `yaw` against it; a tenth of a degree is as finely as a copy keeps it, so its parts are set by that too)
+  const ways = places.map(([x, y, z, faces = 180, size = 1]) => { const turn = Math.round((faces0 - faces) * 10) / 10, a = turn * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a); return { turn, size, move: (p: readonly number[], from: readonly number[] = [x0, y0, z0], to: readonly number[] = [x, y, z]): [number, number, number] => {
+    const [dx, dy, dz] = [0, 1, 2].map(k => (p[k] - from[k]) * size); return [mm(to[0] + dx * cos + dz * sin), mm(to[1] + dy), mm(to[2] - dx * sin + dz * cos)];
+  } }; });
+  return parts.flatMap(c => {
+    if (c.t === 'mesh') {
+      // (what is repeated within the thing stands so often in each of its places)
+      const [first, ...rest] = ways.flatMap(({ turn, size, move }) => [[0, 0, 0, 0] as PartCopy, ...c.copies ?? []].map(([x, y, z, more, times = 1]) => ({ p: move([c.p[0] + x, c.p[1] + y, c.p[2] + z]), turn: turn + more, size: size * times })));
+      if (rest.length > COPIES) throw new Error(`Park kit: '${c.nm}' would stand in ${rest.length + 1} places; ${COPIES + 1} is the most`);
+      const copies = rest.map(({ p, turn, size }): PartCopy => { const by = Math.round(size / first.size * 1e3) / 1e3, to: PartCopy = [mm(p[0] - first.p[0]), mm(p[1] - first.p[1]), mm(p[2] - first.p[2]), Math.round((turn - 360 * Math.round(turn / 360)) * 10) / 10]; if (by !== 1) to.push(by); return to; });
+      return [{ ...c, p: first.p, ...(first.size === 1 ? {} : { s: [0, 1, 2].map(k => (c.s?.[k] ?? 1) * first.size) as [number, number, number] }), ...(copies.length ? { copies } : {}) }]; // (the first may stand in another size than it was built in)
+    }
+    return ways.map(({ turn, size, move }, i): CustomComponent => ({ ...c, p: move(c.p), ...(c.nm && i ? { nm: `${c.nm} ${i + 1}` } : {}), ...(c.yaw === undefined ? {} : { yaw: c.yaw + turn }),
+      ...(c.pts ? { pts: c.pts.map(([x, z, bevel, y = 0]) => { const q = move([x, y, z], [0, 0, 0], [0, 0, 0]); return [q[0], q[2], bevel, q[1]] as [number, number, number, number]; }) } : {}), ...(c.rise === undefined ? {} : { rise: c.rise * size }), ...(c.w === undefined ? {} : { w: c.w * size }) }));
+  });
 }
 
 /** Which corner of a surface stands for each: the first at its place (as finely as the level keeps it) with the same
@@ -89,17 +124,17 @@ export class ParkPlan {
 function shared({ positions, uvs, indices }: Surface, laid: boolean, fine: (v: number) => number): Int32Array {
   const facing = new Float64Array(positions.length), same = new Int32Array(positions.length / 3), at = new Map<string, number[]>();
   for (let t = 0; t < indices.length; t += 3) {
-    const [a, b, c] = [indices[t] * 3, indices[t + 1] * 3, indices[t + 2] * 3], u = [0, 1, 2].map(k => positions[b + k] - positions[a + k]), v = [0, 1, 2].map(k => positions[c + k] - positions[a + k]);
-    for (const i of [a, b, c]) for (let k = 0; k < 3; k++) facing[i + k] += u[(k + 1) % 3] * v[(k + 2) % 3] - u[(k + 2) % 3] * v[(k + 1) % 3];
+    const a = indices[t] * 3, b = indices[t + 1] * 3, c = indices[t + 2] * 3, ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2], vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const i of [a, b, c]) { facing[i] += x; facing[i + 1] += y; facing[i + 2] += z; }
   }
   for (let i = 0; i < same.length; i++) {
-    const [x, y, z] = facing.subarray(i * 3, i * 3 + 3), l = Math.hypot(x, y, z), key = [fine(positions[i * 3]), fine(positions[i * 3 + 1]), fine(positions[i * 3 + 2]), ...laid ? [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])] : []].join(), list = at.get(key) ?? [];
-    const twin = list.find(j => facing[j * 3] * x + facing[j * 3 + 1] * y + facing[j * 3 + 2] * z > .99 * l * Math.hypot(facing[j * 3], facing[j * 3 + 1], facing[j * 3 + 2]));
+    const k = i * 3, x = facing[k], y = facing[k + 1], z = facing[k + 2], l = Math.sqrt(x * x + y * y + z * z), place = `${fine(positions[k])},${fine(positions[k + 1])},${fine(positions[k + 2])}`, key = laid ? `${place},${cm(uvs[i * 2])},${cm(uvs[i * 2 + 1])}` : place, list = at.get(key) ?? [];
+    const twin = list.find(j => { const [a, b, c] = [facing[j * 3], facing[j * 3 + 1], facing[j * 3 + 2]]; return a * x + b * y + c * z > .99 * l * Math.sqrt(a * a + b * b + c * c); });
     same[i] = twin ?? i; if (twin === undefined) { list.push(i); at.set(key, list); }
   }
   return same;
 }
-/** One piece as mesh components. A wall that is ridden is kept to the millimetre, everything else to the centimetre. */
+/** One piece as mesh components. A wall that is ridden is kept to the millimetre, what lies out of bounds to the decimetre, everything else to the centimetre. */
 function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomComponent[] {
   const { positions, uvs, indices } = piece.surface, out: CustomComponent[] = [], same = shared(piece.surface, laid, fine);
   let ids = new Map<number, number>(), tris: number[] = [], order: number[] = [];
@@ -115,7 +150,7 @@ function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomCo
       ...(!laid || order.every(i => Math.abs(uvs[i * 2] - positions[i * 3]) < .02 && Math.abs(uvs[i * 2 + 1] - positions[i * 3 + 2]) < .02) ? {}
         : { uvs: order.flatMap(i => [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])]) }),
       indices: tris,
-      ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : piece.rock ? { vert: false } : {}),
+      ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : piece.rock ? { vert: false } : {}), ...(piece.ward ? { outOfBounds: true } : {}),
     });
     ids = new Map(); tris = []; order = [];
   };
@@ -133,6 +168,8 @@ function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomCo
   return out;
 }
 
+/** Level ground: it is laid up to walls that are kept to the millimetre, and a centimetre between the two is a light that shows. */
+const even = ({ positions }: Surface): boolean => { for (let i = 4; i < positions.length; i += 3) if (Math.abs(positions[i] - positions[1]) > .004) return false; return positions.length > 0; };
 const nodes = (c: Curve, p: Point): [number, number, number, number][] => c.points.map(q => [mm(q[0] - p[0]), mm(q[2] - p[2]), 0, mm(q[1] - p[1])]);
 
 export class Zone {
@@ -145,6 +182,10 @@ export class Zone {
   }
   /** Any level component of its own (a zone, a prop, a pad). */
   add(component: CustomComponent): void { this.plan.add(this.id, component); }
+
+  /** A thing that stands in many places: `make` builds it once, at the first of them, and the level keeps only where the others are (a few
+   * dozen characters each). A place is x, y, z, the bearing it faces, and how many times its size it is there. */
+  repeat(places: readonly Stand[], make: (z: Zone, place: Stand) => void): void { if (places.length) this.plan.repeat(this.id, places, make); }
 
   /** Ground between lines (fill.ts). */
   ground(name: string, paint: string, outer: Curve, holes: readonly Curve[] = [], options: FillOptions & PutOptions = {}): void {
@@ -209,6 +250,12 @@ export class Zone {
   }
   /** A palm of the look's (`rise` metres tall), or another of its plants: 'fern', 'broadleaf', 'flowers' (at `size` 1 they are 2.4, 3.5 and 1.2 m across). */
   palm(at: Point, rise = 10, yaw?: number): void { this.add({ t: 'decor', dkind: 'palm', p: [mm(at[0]), mm(at[1]), mm(at[2])], rise, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
+  /** A wide shade tree, `rise` metres tall and a little wider than that; a Norfolk pine; a small round street tree. (Riders pass through every plant: an
+   * unseen post stops them where a trunk stands in their way.) */
+  tree(at: Point, rise = 11, yaw?: number): void { this.grow('jungletree', at, { rise }, yaw); }
+  pine(at: Point, rise = 20, yaw?: number): void { this.grow('pine', at, { w: mm(rise / 17.6) }, yaw); }
+  round(at: Point, rise = 7, yaw?: number): void { this.grow('tree', at, { w: mm(rise / 6.4) }, yaw); }
+  private grow(dkind: 'jungletree' | 'pine' | 'tree', at: Point, size: { rise?: number; w?: number }, yaw?: number): void { this.add({ t: 'decor', dkind, p: [mm(at[0]), mm(at[1]), mm(at[2])], ...size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
   plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.add({ t: 'decor', dkind: kind, p: [mm(at[0]), mm(at[1]), mm(at[2])], w: size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
 
   /** A solid with a level or following top and upright sides: `outline` gives the top, `base` where its sides end. */

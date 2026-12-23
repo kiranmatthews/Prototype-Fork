@@ -90,14 +90,20 @@ picked, moved, saved and exported like any others:
   is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
   measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
   only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it
-  does in any level.
+  does in any level. (With `outOfBounds` it is the land round a park: whoever touches it is taken back to where he last stood safely.)
+- **Copies.** A painted mesh may stand in many places: `copies` lists up to 1,000 of them as `[east, up, south, turn]` or
+  `[east, up, south, turn, size]`: metres from its own `p`, degrees added to its `yaw`, and how many times its own size it has there.
+  A copy is seen and ridden like the first, and outlined as a shape of its own. `copies` on any other part, or beside
+  `outOfBounds` or `lethal`, is rejected, and so is a level whose meshes, every copy counted, have more than 400,000 corners or
+  triangles. The editor moves, turns and scales the copies with their part, and makes parts of their own out of them on request.
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
   else shows).
 - A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
   flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
   moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)
-- A `decor` palm, fern, broadleaf or flowers is drawn as one of the look's own.
+- A `decor` palm, jungletree (a wide shade tree), pine (a Norfolk pine), tree (a small round one), fern, broadleaf or flowers is drawn
+  as one of the look's own. Riders pass through them.
 
 `platform`, `ramp` and `vertramp` are built as everywhere else and do not get the park rules: do not mix them into the
 lines of such a park. Its light, its fog and its missing backdrop come from the level's own `atmosphere`. Ground a skater
