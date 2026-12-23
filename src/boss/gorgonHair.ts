@@ -227,7 +227,8 @@ export class Lock {
     if (this.t > this.stands) this.gone = Math.min(length - 3, this.gone + dt * 8.5);
     // Drawn from its teeth back; the line is measured the same way.
     const u = (d: number): number => 1 - clamp(d / length, 0, 1), { holes } = snake; holes.length = 0;
-    // (whoever has missed it runs into the broken end from below, and so much of that comes away round him: it is no more than stone, and rotten)
+    // A break is hopped, and come down beyond. Whoever has missed it runs into the broken end from below, and so much of that comes away round him that Grind, held
+    // down, has nothing to have him up by: it is no more than stone, and rotten.
     if (this.missed) { const at = (riderS - this.headS) / Math.max(1, -this.root.z - this.headS) * length, gap = this.gaps.find(one => at > one.from && at < one.to + 2);
       while (gap && gap.to < Math.min(at + 1.4, length - 3)) { gap.to += .6; this.onCrumble?.(snake.nodeAt(u(gap.to), _a)); } }
     for (const gap of this.gaps) holes.push({ a: u(gap.to), b: u(gap.from) });
@@ -237,8 +238,7 @@ export class Lock {
       let from = .9; const rails = [snake.rail, ...this.uppers];
       rails.forEach((rail, i) => {
         const gap = this.gaps[i], to = gap ? gap.from + LATE : i <= this.gaps.length ? length - .5 : 0, near = Math.max(from, this.gone + .3), stands = i <= this.gaps.length && near < to - 1.5;
-        // (a break is hopped, and come down beyond: Grind held down, it had him up from under it, and there was nothing to it)
-        rail.grindable = stands && this.t > .12 && !(i && this.missed);
+        rail.grindable = stands && this.t > .12;
         if (stands) snake.bakeSpan(rail, u(near), u(to));
         from = gap ? gap.to : length;
       });

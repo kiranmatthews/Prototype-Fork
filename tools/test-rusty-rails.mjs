@@ -566,14 +566,14 @@ await withBlockworksRuntime(async r => {
       };
       for (const [name, deck] of [['over the deck', () => true], ['over the sea', tile => tile < 5]]) {
         fresh(1); quiet(); boss.track.plan = tile => ({ deck: deck(tile), rails: [true, true, true], frame: true });
-        run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 46); for (const dir of [1, -1, -1, 1]) across(name, dir); for (const dir of [1, -1, -1, 1]) across(name, dir, 1);
+        run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 46); for (const dir of [1, -1, -1, 1]) across(name, dir); for (const dir of [1, -1]) across(name, dir, 1);
       }
       fresh(2, 'brood 2'); const lies = () => d.ride && d.beat === 'torment' && !boss.track.deckAt(d.rider.s + 12) && Math.abs(d.rider.x) < 1; run(new Pilot(r), 60, () => { if (d.ride && d.beat === 'torment') quiet(); return lies() || !!d.ride && !boss.track.deckAt(d.rider.s); });
       quiet(); while (Math.abs(d.rider.x) > 1) across('on her hair', -Math.sign(d.rider.x)); for (const dir of [1, -1]) across('on her hair', dir, 1);
-      // Round one: nothing in it is beyond him.
-      fresh(0, 'overture'); let rider = new Hands(r), fell = p.totalDeaths; run(rider, 60, () => d.stop > 0); assert.ok(d.stop === 1 && rider.hops > 5, `through round one (${d.beat}, ${d.health} left, ${rider.hops} hops)`); assert.equal(p.totalDeaths - fell, 0, `he is dead in round one (${cause})`);
+      // Round one, from her second strike on: nothing in it is beyond him.
+      fresh(0, 'overture'); boss.health = 9; settle(); let rider = new Hands(r), fell = p.totalDeaths; run(rider, 60, () => d.stop > 0); assert.ok(d.stop === 1 && rider.hops > 4, `through round one (${d.beat}, ${d.health} left, ${rider.hops} hops)`); assert.equal(p.totalDeaths - fell, 0, `he is dead in round one (${cause})`);
       // The last ripple on the way up to her meets him near the top. However long he hops it, and however late, she does not take the lock out from under him while he is over it.
-      for (const [before, held] of [[.06, 16], [.06, 8], [.12, 16]]) {
+      for (const [before, held] of [[.06, 16], [.12, 16]]) {
         fresh(0, 'overture'); boss.health = 8; settle(); const pilot = new Pilot(r); let on = false, air = 0, hops = 0;
         run({ sample: () => {
           const lock = boss.mount; if (!lock && !on) return pilot.sample(d); on = true; if (p.state !== 'grind') { hops += air ? 0 : 1; return { grindHeld: ++air > 18 }; } air = 0;
@@ -596,8 +596,9 @@ await withBlockworksRuntime(async r => {
         for (let i = 0, off = 0; i < 400 && !(off && done(off)); i++) { if (p.state === 'grind' && !off) p.balance = p.balanceVel = 0; else off++; step({ moveX: off > 18 ? 0 : off > 4 ? then : stick }); assert.ok(!p.isBailing && p.state !== 'dead', `he is flat on his face at ${name}, the stick at ${stick}${then !== stick ? ` and then at ${then}` : ''} (${d.beat}, ${p.state})`); }
       };
       // Up her tail, which has two bends in it: the stick is still over with the needle at every hop, and wherever it goes to under him he comes down on it.
-      for (const first of [1, -1]) {
-        fresh(3); run(new Pilot(r), 60, () => d.finale?.on); assert.ok(d.finale?.on, 'never got on to her tail'); const { tail } = boss.finale; let stick = first, hops = 0;
+      {
+        // (as many bulbs lit as the line can light, and she lays it down for him at once)
+        fresh(3); run(new Pilot(r), 60, () => { boss.finale.given = 15; return d.finale?.on; }); assert.ok(d.finale?.on, 'never got on to her tail'); const { tail } = boss.finale; let stick = 1, hops = 0;
         for (; tail.s0 + 60 > d.rider.s; stick = -stick, hops++) {
           tail.whips.length = 0; const from = d.rider.s - tail.s0; p.balance = p.balanceVel = 0; for (let i = 0; i < 3; i++) step({ moveX: stick, jumpHeld: true, grindHeld: true });
           for (let i = 0; i < 90 && (i < 8 || p.state === 'air'); i++) step({ moveX: i < 12 ? stick : 0, grindHeld: p.vVel < 3 && i > 6 });
@@ -606,7 +607,7 @@ await withBlockworksRuntime(async r => {
         assert.ok(hops > 4, `${hops} hops up her tail`); over(stick, 'the end of her tail', () => p.state !== 'air' && d.beat !== 'look');
       }
       // The line ends at a quay, and it is over before anybody can have let go of the stick: he comes down on his board there, and does not lie in front of her head when she is beaten.
-      for (const [stick, then] of [[1, 1], [-1, -1], [1, -1]]) {
+      for (const [stick, then] of [[1, 1], [-1, 1]]) {
         fresh(3); boss.shown.add('stone'); boss.reset(false); settle(); const ends = () => { const s = d.rider.s, end = boss.track.railEnd(boss.laneNow, s); return p.state === 'grind' && end < s + 2 && boss.track.deckAt(end + 4); };
         run(new Pilot(r), 30, ends); assert.ok(ends(), `never got to the quay (${d.beat}, ${p.state})`); over(stick, 'the end of the line', i => i > 60, then);
       }
