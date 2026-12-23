@@ -577,20 +577,24 @@ const GOO_THROW = new THREE.Vector3();
 const GOO_WHEELS: THREE.Vector3[] = [];
 
 // ROLLED OFF A VERT LIP. A board that reaches the top edge of a vert wall at a
-// medium roll or better runs out of deck and leaves it: level, at its own pace,
-// the wall falling away under the wheels. The air is short (a third of a second
-// over a 3.5 m wall), and nothing on that wall reaches up for the board in it:
+// medium roll or better runs out of deck and leaves it: at its own pace, the
+// nose going down over the edge with it, the wall falling away under the wheels.
+// The air is short (a quarter of a second over a 3.5 m wall, and a metre off it
+// at the most), and nothing on that wall reaches up for the board in it:
 // neither the drop-in's seat under the coping nor the metres of ground-snap a
 // steep transition has for a board already riding it. The first took every roll
 // under 17 m/s and the second took a roll or let it go by where in the step it
 // had crossed the edge, so the same roll sometimes flew and was mostly sucked
 // onto the curve.
 //
-// He comes down low on the transition or just past the foot of it. What he fell
+// He comes down low on the transition or, flat out, at the foot of it. What he fell
 // goes into his roll there, as it does for a rider the wall carried down: with
 // it lost on the flat, the faster way in was the one that could not climb out.
 const LIP_ROLL_OFF = {
-  speed: 8,                    // m/s: from this up he leaves the edge. Slower, a side-on lip is a place to stop (below), any other is rolled over
+  speed: 8,                    // m/s: from this up he leaves the edge of a lip he could stop on (below: slower, he waits there)...
+  anyWall: 3,                  // ...and from this up that of every other wall. Slower, he is rolled over onto it
+  tip: 0.5,                    // of his roll, this much is a drop from the first of it: the board tips over the edge with him. Level, he sailed
+                               // over the whole of the curve and came down on the flat behind it; so he is down on the last of it
   carryKeep: 0.55,             // of the roll he had, this much is counted beside the fall...
   carry: [4.5, 9.5] as const,  // ...within these (m/s): what a drop-in at that pace takes into the wall
   down: 0.5,                   // m under the lip before a touchdown is one down in the pipe
@@ -12572,7 +12576,8 @@ export class Player {
     }
     // Rolling on the flat, fast enough to leave a vert lip in the air if this step has carried him over one (LIP_ROLL_OFF).
     const lipSpeed = this.freeSkate && !this.isBailing && !this.dropInFlewOff && !legacyLipRollReplay() &&
-      previousGroundHit !== null && !previousGroundHit.halfpipe && previousNormalY > .9 && Math.abs(this.speed) >= LIP_ROLL_OFF.speed;
+      previousGroundHit !== null && !previousGroundHit.halfpipe && previousNormalY > .9 &&
+      Math.abs(this.speed) >= (this.dropInDeck ? LIP_ROLL_OFF.speed : LIP_ROLL_OFF.anyWall);
     if (!hit && !flewFromMesh && this.freeSkate && this.groundHit?.vert === true && (this.groundHit.mesh?.userData.vertRampMesh || this.groundHit.mesh?.userData.authoredVertMesh)) {
       const mesh = this.groundHit.mesh;
       // Follow the face along its normal. A world-down feeler becomes
@@ -12881,7 +12886,7 @@ export class Player {
       this.floatAir = this.freeSkate && (liftTy > 0.05 || this.rideNormal.y < 0.985);
       // Authored kicker launch: leaving an uphill lip converts the climb to
       // lift (forward travel only — backing off an edge just drops).
-      this.vVel =
+      this.vVel = this.lipRollOff ? -LIP_ROLL_OFF.tip * this.lipRollOff.v :
         this.speed > 0 && liftTy > 0.05
           ? Math.min(liftTy * this.speed, CONST.maxFallSpeed)
           : 0;
