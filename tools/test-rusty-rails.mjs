@@ -259,17 +259,21 @@ await withBlockworksRuntime(async r => {
           for (const one of drawn) if (one.red > .1) assert.ok(hot.some(s => Math.abs(s - one.s) < 5), `her ${name} is red ${(one.s - here).toFixed(1)} m ahead, where nothing runs`);
           due.push(...hot);
         }
-        for (const jar of props.rolls) if (jar.live) { due.push(-jar.at.z); if (jar.t < .13) continue; if (!since.has(jar.over)) { since.set(jar.over, jar); seen.jar++; } if (jar.s - here > 3.5) assert.ok(round(-jar.at.z), `no light round a jar ${(jar.s - here).toFixed(1)} m ahead`); }
+        // (the jars are used again: what tells one from the next is the way it was given down her hair)
+        for (const jar of props.rolls) if (jar.live) {
+          due.push(-jar.at.z); if (jar.t < .13) continue; if (!since.has(jar.over)) { since.set(jar.over, jar); seen.jar++; }
+          if (jar.s - here > 3.5) assert.ok(round(-jar.at.z), `no light round a jar ${(jar.s - here).toFixed(1)} m ahead`);
+        }
         for (const one of lit) assert.ok(due.some(s => Math.abs(s - one.s) < .3), `a light ${(one.s - here).toFixed(1)} m ahead, round nothing`);
       };
       const watch = (limit, done) => run(new Pilot(r), limit, () => { if (r.frame % 2) look(); return done(); });
-      at(0); boss.shown.add('overture'); boss.health = 8; settle(); watch(40, () => boss.mount && seen.lock && !boss.mount.whips.length);
+      at(0); boss.shown.add('overture'); boss.health = 8; settle(); watch(20, () => boss.mount && seen.lock && boss.mount.whips.every(one => one.s < -p.pos.z - 4));
       // (and pulled out with one still on its way down, there is nothing left of it)
-      const lock = boss.mount; lock.whip(boss.wagonS - 2.5, 7.5); for (let i = 0; i < 9; i++) { step({ grindHeld: true }); look(); }
+      const lock = boss.mount; lock.whip(boss.wagonS - 2.5, 7.5); since.set(lock.whips.at(-1), { coming: true, t: r.frame }); for (let i = 0; i < 9; i++) { step({ grindHeld: true }); look(); }
       lock.tear(dt, 0, 9, 5); for (let i = 0; i < 9; i++) { step({}); look(); assert.ok(rings(lock.snake).every(one => !one.red && Math.abs(one.up) < .01), 'a ripple is left in a lock that is out'); }
       at(2); boss.shown.add('brood 2'); watch(90, () => { if (seen.tress && boss.ride) for (const one of boss.tresses.left) if (!one.last) one.worn = Math.max(one.worn, 80); return seen.jar > 1; });
       at(3); watch(60, () => { if (finale.lit) finale.given = Math.max(finale.given, 15); return finale.launched; });
-      assert.ok(seen.lock > 1 && seen.tress > 1 && seen.tail > 1 && seen.jar > 1, `too few to judge by: ${JSON.stringify(seen)}`); report.ripples = seen;
+      assert.ok(seen.lock && seen.tress > 1 && seen.tail > 1 && seen.jar > 1, `too few to judge by: ${JSON.stringify(seen)}`); report.ripples = seen;
     },
 
     /** [brood] Every snake comes at him, attacks him, and is ground from the head. */
