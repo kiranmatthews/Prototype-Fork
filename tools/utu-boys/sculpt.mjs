@@ -146,8 +146,8 @@ function koala(b) {
   // ---- what he wears
   const jeans = piece('jeans', S.leather, .1 * W * (lash ? .8 : 1)), jc = C.jeans, T = lash ? .4 : .43, waistY = b.waist * .28;
   jeans.add(egg([0, -.02 * b.waist, 0], [G * (lash ? 1.02 : .98), b.waist * .72, G * (lash ? .92 : .95)]), near([0, 0, 0], [G * 1.1, b.waist, G * 1.1]), { color: jc, skin: trunkSkin });
-  for (const s of [-1, 1]) { const X = (y, z = 0) => [s * b.hips * (1 + .06 * (-y / b.leg[0])), y, z], hip = X(-.1), k = [s * b.hips, knee, 0], a = [s * b.hips, ankle + .12 * L, 0];
-    jeans.add(cone(hip, k, T * G * (lash ? .92 : 1), T * .76 * G), span(hip, k, T * G * 1.05), { k: .2 * G, color: jc, skin: legSkin(s) }).add(cone(k, a, T * .76 * G, T * .58 * G), span(k, a, T * .8 * G), { k: .06 * G, color: jc, skin: legSkin(s) })
+  for (const s of [-1, 1]) { const X = (y, z = 0) => [s * b.hips * (1 + .06 * (-y / b.leg[0])), y, z], hip = X(-.1), k = [s * b.hips, knee, 0], a = [s * b.hips, ankle + .5 * L, 0]; // (they end inside the boots' shafts)
+    jeans.add(cone(hip, k, T * G * (lash ? .92 : 1), T * .76 * G), span(hip, k, T * G * 1.05), { k: .2 * G, color: jc, skin: legSkin(s) }).add(cone(k, a, T * .76 * G, T * .6 * G), span(k, a, T * .8 * G), { k: .06 * G, color: jc, skin: legSkin(s) })
       .add(ball([s * b.hips, knee, .12 * G], T * .74 * G), near([s * b.hips, knee, .12 * G], T * .8 * G), { k: .08 * G, color: tint(C.jeans, 1.35), skin: legSkin(s) }); }
   jeans.bump = (x, y, z) => .03 * G * (Math.sin((y * 9 + Math.sin(x * 5 / G) * 1.4 + z * 3) / G) * smooth(.35 * b.leg[0], 0, Math.min(Math.abs(y - knee), Math.abs(y - ankle - .35 * L), Math.abs(y + .35 * G))));
   jeans.cut(half([0, waistY, 0], [0, -1, -.12]), .02 * W); jeans.cuts.at(-1).f = (f => (x, y, z) => -f(x, y, z))(half([0, waistY, 0], [0, 1, .12]));
@@ -159,7 +159,7 @@ function koala(b) {
     boots.add(cone(X(.72, -.02), X(.02, -.02), bootR, Math.max(.36 * L, T * .64 * G)), span(X(.72, 0), X(0, 0), bootR * 1.1), { color: C.boot, skin })
       .add(egg(X(-.12, .42), [.37 * L, .3 * L, .68 * L]), near(X(-.12, .42), [.42 * L, .35 * L, .75 * L]), { k: .16 * L, color: C.boot, skin })
       .add(ring(X(.74, -.02), bootR * .96, .085 * L), near(X(.74, 0), bootR * 1.3), { k: .02 * L, color: tint(C.boot, 1.7), skin });
-    for (const [y, z] of [[.36, .0], [.02, .12]]) boots.add(ring(X(y, z), (y > .2 ? .43 : .42) * L, .05 * L, [y > .2 ? 0 : .5, 0, 0], (y > .2 ? .43 : .5) * L, .1 * L), near(X(y, z), .62 * L), { color: tint(C.boot, .55), skin });
+    for (const [y, z] of [[.36, .0], [.02, .12]]) boots.add(ring(X(y, z), (y > .2 ? .45 : .43) * L, .075 * L, [y > .2 ? 0 : .5, 0, 0], (y > .2 ? .45 : .56) * L, .1 * L), near(X(y, z), .7 * L), { k: .03 * L, color: tint(C.boot, .55), skin });
     boots.cut(half(X(-.3, 0), [0, 1, 0]), .02 * L); boots.cuts.at(-1).f = (f => (x, y, z) => Math.abs(x - s * b.hips) < .6 * L ? f(x, y, z) : 1e3)(half(X(-.3, 0), [0, 1, 0]));
     soles.add(box(X(-.36, .4), [.36 * L, .1 * L, .68 * L], .09 * L), near(X(-.36, .4), [.4 * L, .15 * L, .75 * L]), { color: RUBBER, skin }).add(box(X(-.33, -.16), [.3 * L, .16 * L, .2 * L], .06 * L), near(X(-.33, -.16), .35 * L), { color: RUBBER, skin }); }
 
@@ -182,11 +182,12 @@ function koala(b) {
   }
   // Ball chain down both fronts of the other one, where he is not laced.
   if (torch) for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const y = lerp(hem + .1 * W, Y.neck - .3 * b.neck, i / 11), x = s * (gap(y) + .03 * W), c = [x, y, onTrunk(x, y, false, THICK * .9)]; if (c[2] > .15 * W) trim.add(ball(c, .058 * W), near(c, .075 * W), { color: STEEL, skin: trunkSkin }); }
-  // Two short straps over the top of each shoulder, in the gang's colour, each with a chrome buckle at the front.
-  const strap = piece('straps', S.leather, .07 * W, 1.4), over = grown(trunk, THICK + .04 * W);
-  if (!brute) for (const s of [-1, 1]) for (const [k, x0] of [[0, .5], [1, .78]]) {
-    const x = s * x0 * sx, w = .085 * W, y0 = sy + (k ? .08 : .2) * W;
-    strap.add(both(over, X => Math.abs(X - x) - w, (_x, y) => y0 - y), [[x - w * 1.5, y0 - .1 * W, -W * 1.2], [x + w * 1.5, Y.neck + .4 * W, W * 1.2]], { color: GANG, skin: trunkSkin });
+  // Two short straps over the top of each shoulder of the stocky one, in the gang's colour, each with a chrome buckle at the
+  // front.
+  const strap = piece('straps', S.leather, .07 * W, 1.4), over = grown(trunk, THICK + .026 * W);
+  if (torch) for (const s of [-1, 1]) for (const [k, x0] of [[0, .5], [1, .78]]) {
+    const x = s * x0 * sx, w = .07 * W, y0 = sy + (k ? .12 : .24) * W;
+    strap.add(both(over, X => Math.abs(X - x) - w, (_x, y) => y0 - y), [[x - w * 1.5, y0 - .1 * W, -W * 1.2], [x + w * 1.5, Y.neck + .4 * W, W * 1.2]], { color: tint(GANG, .72), skin: trunkSkin });
     const y = y0 + .03 * W, c = [x, y, onTrunk(x, y, false, THICK + .07 * W)]; if (c[2] > .1 * W) trim.add(box(c, [w * 1.25, .07 * W, .025 * W], .02 * W, [-.45, 0, 0]), near(c, .16 * W), { color: STEEL, skin: trunkSkin });
   }
   // His buckle: a plate as wide as a hand. The big one's says who he is.

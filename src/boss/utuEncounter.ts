@@ -199,6 +199,8 @@ export class UtuEncounter implements BossEncounter {
    * how far the two hang apart at the top (0..1), whether it has been under him, and how much of its fire it has left: once it
    * has been, it goes out, so that what still glows is still to come. */
   private readonly first = { on: false, phi: Math.PI, rate: 0, held: true, apart: 0, passed: false, fire: 1 };
+  /** How far the rope that stays has gone over into their far hands, to make room for the other (0..1). */
+  private handed = 0;
   private readonly twin = new UtuChain();
   private readonly twinView: UtuChainView;
   /** How long a hot string has been only just touching him. */
@@ -342,7 +344,7 @@ export class UtuEncounter implements BossEncounter {
     this.over_ = this.parked = this.burst = this.bared = this.stomped = this.tipping = false; this.faced = false; this.wallOff(); this.flailing = 'off'; this.scrape = 0; this.poised = 0; this.whirl.on = false; this.whirl.spins = 0; this.fires.length = 0; this.lone = false; this.turnabout.show(0, 0); this.brute.hog.sizzle = this.brute.droop = 0; this.ball.pass = 0;
     this.sign.punch(false);
     this.frame();
-    Object.assign(this.rope, { phi: 0, rate: 0, passes: 0, held: false, twice: false, full: 0 }); this.first.on = false; this.twin.still();
+    Object.assign(this.rope, { phi: 0, rate: 0, passes: 0, held: false, twice: false, full: 0 }); this.first.on = false; this.handed = 0; this.twin.still();
     this.hitStop = 0; this.slow = 1; this.shake = 0; this.singe = 0; this.doom = false;
     const emptied = this.round > 2 && !this.finale && this.past.has('hogs'); // (he has had both his bottles already)
     if (emptied) this.health = EMPTIED;
@@ -697,13 +699,14 @@ export class UtuEncounter implements BossEncounter {
 
   /** The chain's ends are where the fists are, or what else holds them. */
   private holdChain(): void {
-    const c = this.chain, { l, r } = c.fist, big = this.brute.koala.fist, o = c.loose;
+    const c = this.chain, { l, r } = c.fist, big = this.brute.koala.fist, o = c.loose, over = this.first.on ? this.first.apart : 0;
+    this.handed += clamp(over - this.handed, -this.dt * 4, this.dt * 8);
     o.on = this.hold === 'flail' || this.hold === 'whirl' || this.hold === 'thrown';
     switch (this.hold) {
       case 'sides': for (const a of this.sides) {
         if (this.snagged) c.fist[a.end].lerp(_v.copy(a.loose.bike).setY(Math.max(S.road + .5, a.loose.bike.y + .6)), .35);
         else if (a.act === 'fly' || a.act === 'gone') c.fist[a.end].lerp(_v.set(a.s * 13.6, a.s < 0 ? .3 : S.road + .3, .5), .12); // (its end lies where it fell)
-        else c.fist[a.end].lerpVectors(a.koala.fist[a.near], a.koala.fist[a.far], this.first.on ? this.first.apart : 0);
+        else c.fist[a.end].lerpVectors(a.koala.fist[a.near], a.koala.fist[a.far], clamp(this.handed, 0, 1));
         this.twin.fist[a.end].copy(a.act === 'fly' || a.act === 'gone' ? c.fist[a.end] : a.koala.fist[a.near]);
         if (this.grip < 1) c.fist[a.end].lerpVectors(_v.set(a.s < 0 ? -12.9 : 13.1, a.s < 0 ? .25 : -.3, .5), c.fist[a.end], ease(this.grip));
       } break;

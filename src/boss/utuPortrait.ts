@@ -3,7 +3,7 @@ import type { BossPlate } from './plate';
 // THE GANG'S PLATE: three faces beside the meter. They take the beating the meter counts: a black eye, a swollen one, and
 // then out cold. Drawn, no picture file.
 
-const INK = '#140907';
+const INK = '#140907', GANG = '#93c33b';
 type Who = 'lash' | 'torch' | 'brute';
 /** 0 spoiling for it, 1 bruised, 2 battered, 3 out. */
 export type Hurt = 0 | 1 | 2 | 3;
@@ -86,6 +86,9 @@ function head(c: C, who: Who, x: number, y: number, r: number, hurt: Hurt, ragin
     c.lineWidth = .22; c.beginPath(); c.moveTo(-.98, -.38); c.quadraticCurveTo(0, -.72, .98, -.38); c.stroke(); c.lineWidth = .1;
     for (const s of [-1, 1]) { oval(c, s * .3, -.56, .25, .2, '#b9a06a'); oval(c, s * .3, -.56, .15, .12, hurt >= 2 && s > 0 ? '#39424c' : '#a9d3d6', false); if (hurt >= 2 && s > 0) { c.lineWidth = .04; c.strokeStyle = '#dfe9ea'; c.beginPath(); c.moveTo(.2, -.6); c.lineTo(.3, -.54); c.lineTo(.28, -.46); c.moveTo(.3, -.54); c.lineTo(.4, -.6); c.stroke(); c.strokeStyle = INK; c.lineWidth = .1; } }
   }
+  if (who === 'brute') for (const s of [-1, 1]) { // (dark glasses, pushed up)
+    c.lineWidth = .06; c.beginPath(); c.moveTo(s * .52, -.66); c.lineTo(s * .96, -.5); c.stroke(); c.save(); c.translate(s * .3, -.66); c.rotate(s * .12); oval(c, 0, 0, .27, .15, '#17131a'); c.globalAlpha = .55; oval(c, -.08, -.05, .09, .035, '#d9d3e6', false); c.restore(); c.lineWidth = .1;
+  }
   // A plaster, once there is something to put it on.
   if (hurt >= 1) { c.save(); c.translate(.6, .3); c.rotate(-.6); c.lineWidth = .06; c.beginPath(); c.roundRect(-.24, -.08, .48, .16, .07); c.fillStyle = '#f2c79a'; c.fill(); c.stroke(); oval(c, 0, 0, .06, .05, '#d99f70', false); c.restore(); }
   if (hurt >= 2 && who === 'brute') { oval(c, .3, -1.02, .24, .22, '#e8808a'); oval(c, .24, -1.08, .07, .05, '#ffd9d4', false); }
@@ -109,8 +112,10 @@ export class GangPlate implements BossPlate {
     const c = canvas.getContext('2d');
     if (!c) return canvas;
     c.save(); c.scale(size / 100, size / 100);
-    const disc = c.createRadialGradient(71, 40, 6, 71, 52, 50); disc.addColorStop(0, '#ffc06a'); disc.addColorStop(.55, '#b8413a'); disc.addColorStop(1, '#3a1526');
-    c.beginPath(); c.arc(71, 51, 45, 0, Math.PI * 2); c.fillStyle = disc; c.fill(); c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); c.lineWidth = 3.4; c.strokeStyle = '#b9bec8'; c.stroke();
+    // A round of black leather with the gang's colour sewn round it, like everything else they wear.
+    const disc = c.createRadialGradient(71, 38, 4, 71, 52, 48); disc.addColorStop(0, '#6a5560'); disc.addColorStop(.6, '#3a2c35'); disc.addColorStop(1, '#1d161b');
+    c.beginPath(); c.arc(71, 51, 45, 0, Math.PI * 2); c.fillStyle = disc; c.fill(); c.lineWidth = 9; c.strokeStyle = INK; c.stroke(); c.lineWidth = 5.6; c.strokeStyle = GANG; c.stroke();
+    c.lineWidth = 1.1; c.strokeStyle = '#2f4a0e'; c.setLineDash([3.2, 2.4]); c.stroke(); c.setLineDash([]);
     head(c, 'brute', 71, 47, 30, b, this.raging && b < 3);
     head(c, 'lash', 27, 71, 19.5, l, false); head(c, 'torch', 115, 71, 19.5, r, false);
     c.restore();
