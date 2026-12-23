@@ -113,7 +113,7 @@ export class Tress {
       if (this.t > .5) this.rail.grindable = false;
       if (this.t > 1.9) { this.hide(); return; }
     }
-    this.layRail(origin, n, end);
+    this.layRail(origin, n);
     this.pose(origin, riderS, end, clock);
     this.stepWhips(dt, riderS);
     this.alarm += (this.alarmWant - this.alarm) * follow(this.alarmWant > this.alarm ? 26 : 12, dt); this.alarmWant = 0;
@@ -132,8 +132,8 @@ export class Tress {
     return out.set(this.lies.x * a + _c.x * b + _d.x * c + this.root.x * d, this.lies.y * a + _c.y * b + _d.y * c + this.root.y * d, this.lies.z * a + _c.z * b + _d.z * c + this.root.z * d);
   }
 
-  private layRail(origin: number, n: number, end: number): void {
-    const { points } = this.rail, want = n + 1 + TAIL, lift = crestHeight(RADIUS); void end;
+  private layRail(origin: number, n: number): void {
+    const { points } = this.rail, want = n + 1 + TAIL, lift = crestHeight(RADIUS);
     while (points.length < want) points.push(new THREE.Vector3());
     points.length = want;
     for (let i = 0; i <= n; i++) points[i].set(origin + this.xs[i], this.ys[i] + lift, -(this.s0 + i * STEP));

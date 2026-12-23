@@ -6,7 +6,7 @@ import type { Snake } from './gorgonSnake';
 
 // What the fight throws in the air and paints on the line: pooled sparks and scraps, the mark a blow
 // leaves on a lane before it lands, the ring a hit sends out, and the light round what comes at him along what he
-// rides. Gold means ride it; pink means leave; red means hop it.
+// rides. Gold means ride it, or be here; pink means leave; red means hop it.
 
 const COUNT = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
@@ -85,7 +85,7 @@ export class Motes {
   }
 }
 
-const MARKS = 5;
+const MARKS = 4;
 /** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. An outer lane goes on
  * up the side of the trough to the lip of it, as far as there are sides, and so does its mark. */
 export class LaneMarks {

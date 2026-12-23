@@ -6760,7 +6760,7 @@ export class Player {
     this.slideEndPending = false;
     this.slideGraceHold = false;
     this.slideAirLat = 0;
-    this.frameDriftX = 0;
+    this.frameDriftX = this.frameSlideX = 0;
     this.slideJumpAir = false;
     this.slideRecoverT = 0;
     this.skateBlockT = 0;
@@ -9459,7 +9459,7 @@ export class Player {
         if (player.freeSkate) player.speed = Math.sign(player.speed) * Math.sqrt(Math.max(0, player.speed ** 2 - 2 * TUNING.groundGravity * dy));
       },
       turn: (x, z, most) => {
-        if (!player.grounded || !player.freeSkate || player.state !== 'ride') return;
+        if (!player.freeSkate || !(player.state === 'ride' ? player.grounded : player.state === 'air' && !player.isBailing && !player.vertAir)) return;
         const f = player.axisF, by = THREE.MathUtils.clamp(Math.atan2(x * f.z - z * f.x, x * f.x + z * f.z), -most, most);
         f.applyAxisAngle(THREE.Object3D.DEFAULT_UP, by); player.axisL.applyAxisAngle(THREE.Object3D.DEFAULT_UP, by);
       },
@@ -28147,7 +28147,8 @@ export class Player {
     }
     if (!to) return false;
     if (this.freeSkate) this.enterGrind(to.rail, to.rail.closest(this.pos), level);
-    else this.enterTightrope(to.rail, to.at, level);
+    // (a slide that ran out over the end is done with: there is no getting up from it on a wire)
+    else { this.slideEndPending = false; this.enterTightrope(to.rail, to.at, level); }
     return true;
   }
 
@@ -28155,6 +28156,7 @@ export class Player {
    * Held over, it is the next on that side, if at his own run he can still get there; else the nearest. He comes down over it,
    * and not past it. (On the same stick a hop out of a grind goes straight, or one rail over.) */
   private steerToRail(level: Level, dt: number): void {
+    if (!level.rails.some(rail => rail.runOn)) return; // (anywhere else not so much as the stick is read)
     const from = this.prevPos, stick = this.tightropeStickWorld(level), v = this.vVel, rise = this.airGravityAt(1), fall = this.airGravityAt(-1);
     let to: { dx: number; dz: number; off: number; over: boolean; left: number; tangent: THREE.Vector3 } | null = null, across = false, there = false;
     for (const rail of level.rails) {

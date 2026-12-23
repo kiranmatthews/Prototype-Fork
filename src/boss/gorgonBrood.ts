@@ -13,8 +13,8 @@ import { gorgonVoice as voice } from './gorgonVoice';
 //
 // Nothing kills one but the way anything here is killed: he grinds it, from the snout to the tail, its beads bursting
 // under him one by one and the last of it going off like a cork. Off the ground when it gets to him, it has missed, and
-// he comes down on its back. Grinding, its jaws shut on his trucks: that is a knock, but he is up over its snout and on
-// his way. On his feet, or rolling, he is floored, and it comes again. Its mouth shut, it is a rail like any other.
+// he comes down on its back. Grinding, its jaws shut on his trucks: that is a knock, and his thumb's to meet, but he is
+// up over its snout and on his way. On his feet, or rolling, he is floored, and it comes again. Its mouth shut, it is a rail like any other.
 
 export const SLITHER = { beads: 8, length: 10.5, radius: .44 } as const;
 const BEAD = SLITHER.length / SLITHER.beads;

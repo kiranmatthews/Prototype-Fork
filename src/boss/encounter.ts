@@ -67,14 +67,15 @@ export interface EncounterRider {
    * False if he is on none, or it is out of reach. */
   carryOnto(rail: Rail): boolean;
   /** Knock the needle of the grind he is in this much further over (the whole arc is 1), the way it already leans: it is
-   * flung there in about a fifth of a second, the thumb's to stop, and never by itself so far as to throw him. Nothing off the rails. */
+   * flung there in about a fifth of a second, to .94 of the arc at the most, and is the thumb's to stop: one that was half
+   * over already throws him if he lets it. Nothing off the rails. */
   unsettle(push: number): void;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;
   /** Let a rider who is on the ground go `by` metres across it, toward +x or away, up or down whatever slope is there: rolling,
    * not pushed. A board points where that and its own speed take it between them, and has the height it gives up as speed. */
   slide(by: number): void;
-  /** Bring the board he is rolling on round toward (x, z), by no more than `most` radians: as the stick turns it, its speed kept. */
+  /** Bring the board he is rolling or flying on round toward (x, z), by no more than `most` radians: as the stick turns it, its speed kept. */
   turn(x: number, z: number, most: number): void;
   /** Take the way off a rider who is on the ground: the share of his speed he keeps this step, 0 to stand him still. */
   slow(keep: number): void;

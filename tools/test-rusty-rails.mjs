@@ -17,6 +17,10 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // stone; wearing her last three locks through while she shakes them and throws things; and in the finale,
 // lighting her mirror by grinding, up her tail, past the look, and away from her head to the end of the line.
 // Part four dies in that getaway: she stays beaten, and only the getaway is to do again.
+// Part five takes what a rider may count on a scene at a time: the sides of the trough hold him; what is to be
+// hopped is red; every snake comes at him, attacks him and is ground from the head; wherever he is in the gold he
+// has a barricade between him and her light; the needle leaves him time however long he grinds; and off the end of
+// the deck in the middle of a lane he walks the rail.
 const ID = 'rusty-rails', SLOT = 'ghost-train';
 const LINES = [0, 400, 800, 1200], HEALTH = [10, 7, 4, 1];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), laneX = lane => (lane - 1) * 3.2, round = v => +v.toFixed(2);
@@ -288,7 +292,8 @@ await withBlockworksRuntime(async r => {
 
     /** [ripple] What is to be hopped is red, and nothing else is. */
     ripples() {
-      const { ripples: lights, finale, props } = boss, v = p.pos.clone(), way = v.clone(), since = new Map(), seen = { lock: 0, tress: 0, tail: 0, jar: 0 }, least = { lock: .85, tress: 1.2, tail: 1 };
+      const hue = boss.ripples.mesh.material.uniforms.uHop.value; assert.ok(hue.r > .9 && hue.g < .1 && hue.b < .1, 'what is to be hopped is red');
+      const { ripples: lights, finale, props } = boss, v = p.pos.clone(), way = v.clone(), since = new Map(), seen = { lock: 0, tress: 0, tail: 0, jar: 0, edge: 0 }, least = { lock: .85, tress: 1.2, tail: 1 };
       // (a body as it is drawn, ring by ring: where on the line it is, how far over where it would lie with no ripple in it, and how red)
       const rings = snake => { const { position: at, heat } = snake.hide.geometry.attributes, last = at.count / 13 - 1;
         return Array.from({ length: last + 1 }, (_, i) => { snake.spline(snake.drawn, i / last, v, way); return { s: -v.z, up: (at.getY(i * 13 + 3) + at.getY(i * 13 + 9)) / 2 - v.y, red: heat.getX(i * 13) }; }); };
@@ -306,6 +311,12 @@ await withBlockworksRuntime(async r => {
             assert.ok(near.some(one => one.red > .9), `a ripple ${where} is not red`); if (whip.s - here > 3.5) assert.ok(round(whip.s), `no light round a ripple ${where}`);
             const off = near.reduce((sum, one) => sum + one.k * one.s, 0) / near.reduce((sum, one) => sum + one.k, 0) - whip.s; assert.ok(Math.abs(off) < .3, `a ripple ${where} is drawn ${off.toFixed(2)} m from where it strikes`);
           }
+          // (and where a stone neck breaks off, which is to be hopped as well: the edge he leaves, and not the one he comes down on)
+          const lock = boss.locks.find(one => one.snake === snake); if (lock?.mode === 'stone') lock.gapsAlong().forEach(([from, to], i) => {
+            if (lock.gaps[i].from <= lock.gone) return; hot.push(from); if (snake.stone < 1) return; seen.edge++; const red = (a, b) => Math.max(...drawn.filter(one => one.s > a && one.s < b).map(one => one.red));
+            assert.ok(red(from - 1, from) > .8, `the edge ${(from - here).toFixed(1)} m ahead is not red (${red(from - 1, from).toFixed(2)})`); assert.ok(red(to, to + 3) < .2, `the far side of the break is red (${red(to, to + 3).toFixed(2)})`);
+            if (from - here > 3.5) assert.ok(round(from - .3), `no light round the edge ${(from - here).toFixed(1)} m ahead`);
+          });
           for (const one of drawn) if (one.red > .1) assert.ok(hot.some(s => Math.abs(s - one.s) < 5), `her ${name} is red ${(one.s - here).toFixed(1)} m ahead, where nothing runs`);
           due.push(...hot);
         }
@@ -321,9 +332,10 @@ await withBlockworksRuntime(async r => {
       // (and pulled out with one still on its way down, there is nothing left of it)
       const lock = boss.mount; lock.whip(boss.wagonS - 2.5, 7.5); since.set(lock.whips.at(-1), { coming: true, t: r.frame }); for (let i = 0; i < 9; i++) { step({ grindHeld: true }); look(); }
       lock.tear(dt, 0, 9, 5); for (let i = 0; i < 9; i++) { step({}); look(); assert.ok(rings(lock.snake).every(one => !one.red && Math.abs(one.up) < .01), 'a ripple is left in a lock that is out'); }
+      at(1); boss.shown.add('brood 1').add('stare'); boss.health = 5; settle(); watch(60, () => d.health < 5);
       at(2); boss.shown.add('brood 2'); watch(90, () => { if (seen.tress && boss.ride) for (const one of boss.tresses.left) if (!one.last) one.worn = Math.max(one.worn, 80); return seen.jar > 1; });
       at(3); watch(60, () => { if (finale.lit) finale.given = Math.max(finale.given, 15); return finale.launched; });
-      assert.ok(seen.lock && seen.tress > 1 && seen.tail > 1 && seen.jar > 1, `too few to judge by: ${JSON.stringify(seen)}`); report.ripples = seen;
+      assert.ok(seen.lock && seen.tress > 1 && seen.tail > 1 && seen.jar > 1 && seen.edge > 60, `too few to judge by: ${JSON.stringify(seen)}`); report.ripples = seen;
     },
 
     /** [brood] Every snake comes at him, attacks him, and is ground from the head. */
@@ -389,6 +401,17 @@ await withBlockworksRuntime(async r => {
         });
         assert.notEqual(pace, null, `no light for a rider who ${name}`); report[name] = pace;
       }
+      // Wherever he is in the gold he is in the shade, however he got there and whatever he does in it: with a barricade a stride in front of him or thirty metres off.
+      for (const [name, along] of [['stops in it', () => 0], ['creeps along it', () => .3], ['strolls', () => .5], ['backs away in it', () => r.frame % 90 < 24 ? -1 : 0]]) for (const stand of [3, 2, 1]) {
+        at(1); boss.script = (function* () { for (;;) { yield* boss.stare({ tell: 2.1, stand }); yield* boss.wait(.8); } })(); let lights = 0, was = false;
+        const into = () => { const to = d.covers.map(one => laneX(one.lane) - d.rider.x).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; return to === undefined ? { moveY: lights ? along() : 1 } : { moveX: Math.abs(to) < .5 ? 0 : clamp(to * 1.4, -1, 1), moveY: Math.abs(to) < .9 ? along() : 1 }; };
+        run({ sample: into }, 45, () => {
+          const lit = d.gaze.flare > 0; if (lit && !was) { lights++; assert.ok(d.covers.length === stand && d.covers.every(one => one.up > 0), `light ${lights}: a barricade in every lane that is gold (${JSON.stringify(d.covers)})`); } was = lit;
+          if (lit) assert.ok(d.gaze.open < .1, `light ${lights} of ${stand}: he who ${name} is out in it (${d.gaze.open}, ${JSON.stringify(d.covers)}, lane ${d.rider.lane}, x ${d.rider.x})`);
+          assert.notEqual(p.state, 'dead', `he who ${name} lives (${cause})`); return lights > 4 && !lit;
+        });
+        assert.ok(lights > 4, `five lights for him who ${name} (${lights})`);
+      }
       // On foot he makes for the lane he is called to; and he is never called to one off a deck that would run out under him on the way.
       at(1); boss.shown.add('brood 1').add('stare'); const deck = ahead => boss.track.deckAt(d.rider.s + ahead); let calls = 0, was = '';
       run({ sample: () => { const to = d.covers.map(one => laneX(one.lane) - d.rider.x).sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0; return { moveY: 1, moveX: clamp(to * 2, -1, 1) }; } }, 20, () => {
@@ -408,6 +431,9 @@ await withBlockworksRuntime(async r => {
         for (; p.state === 'grind' && Math.abs(p.balance) < .85 && n < 60 * 9; n++) { p.invulnTimer = 1; for (const one of boss.tresses.all) one.worn = 0; r.tick({ grindHeld: true }); }
         least = Math.min(least, n * dt); p.balance = p.balanceVel = 0;
       } return round(least); };
+      // (and on everything there is to grind)
+      const lines = { locks: boss.locks.map(one => one.rail), 'stone necks': boss.uppers, tresses: boss.tresses.rails, brood: boss.brood.rails, tail: [boss.finale.tail.rail], line: [...boss.track.lanes, ...boss.track.edges].flatMap(line => line.rails) };
+      for (const [name, rails] of Object.entries(lines)) { assert.ok(rails.length, name); for (const rail of rails) assert.ok(rail.needlePace === .5 && rail.catchEase === 1.2 && rail.wobble <= .4, `the needle on her ${name} (${rail.needlePace}, ${rail.catchEase}, ${rail.wobble})`); }
       for (const [stop, on, name] of [[2, () => d.ride && d.beat === 'torment', 'her hair'], [3, () => d.finale && p.state === 'grind' && d.beat !== 'rise', 'the last line']]) {
         at(stop); boss.shown.add('brood 2'); run(new Pilot(r), 60, on); assert.ok(on(), `never got on to ${name}`);
         boss.script = boss.idle(); boss.finale.marked.length = 0; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0;
@@ -442,6 +468,8 @@ await withBlockworksRuntime(async r => {
       step({ ...forward, grindHeld: true }); step({ ...forward, grindHeld: true }); assert.equal(how(), 'grind', 'Grind puts him on his trucks');
       const over = { moveX: .6, moveY: .8 }; start(0); to(44); for (let i = 0; i < 20; i++) step(over); assert.ok(how() === 'walks' && p.speed > 8.9, 'with the stick over he keeps his pace'); hop(over); assert.equal(how(), 'walks', 'and a hop takes him to the next rail'); to(s() + 4); assert.ok(Math.abs(x() - laneX(2)) < .01, `(${round(x())})`);
       start(0); to(44); hop(forward, { ...forward, grindHeld: true }); assert.equal(how(), 'grind', 'and with Grind down he comes down grinding');
+      // Hit where there is no more than a rail under him he goes to pieces, and does not sink past it on his feet; on the deck he is knocked flat.
+      for (const [line, how] of [[44, 'blast'], [30, 'contact']]) { start(0); to(line); boss.blow = { x: 0, s0: s() - 1, s1: s() + 2, live: true }; step(forward); boss.blow = null; assert.deepEqual([p.state, cause], ['dead', how]); }
       // Nothing she does is only for a man on his trucks: her tail takes him up off his feet, and at a run he outruns her head.
       at(3); to(26); assert.equal(how(), 'walks'); boss.script = boss.finale.reach(); for (let i = 0; i < 60 * 8 && !d.finale.on; i++) step(forward); assert.ok(d.finale.on, `he runs up on to her tail (he ${how()})`);
       at(3); boss.script = boss.finale.play(false, true); let ran = 0; const dead = p.totalDeaths; run(new Runner(r), 30, () => { ran += how() === 'walks' ? dt : 0; return d.beat === 'curtain' || p.state === 'dead'; });
@@ -451,5 +479,5 @@ await withBlockworksRuntime(async r => {
   for (const scene of Object.values(scenes)) scene();
   console.log(JSON.stringify(report));
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
-  console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, and a death in the getaway that leaves her beaten.');
+  console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, and the walk along a bare rail.');
 }, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 60000 });

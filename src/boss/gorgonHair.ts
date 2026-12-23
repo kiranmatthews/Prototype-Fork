@@ -13,7 +13,7 @@ import { laneX } from './gorgonLanes';
 // One caught in her own stare goes to stone in mid-strike. It is still a rail, but a rotten one: pieces are
 // out of it already, and it falls away from its near end while he makes up his mind.
 
-export type LockMode = 'hair' | 'rear' | 'strike' | 'stuck' | 'stone' | 'back' | 'held' | 'torn' | 'gone';
+export type LockMode = 'hair' | 'rear' | 'strike' | 'stuck' | 'stone' | 'back' | 'torn' | 'gone';
 
 /** A hump travelling down a taut neck from her end to its teeth, and how red it is. */
 export interface Whip { s: number; v: number; height: number; live: boolean; heat: number; }
@@ -65,7 +65,6 @@ export class Lock {
   }
 
   get rail() { return this.snake.rail; }
-  get out(): boolean { return this.mode !== 'hair' && this.mode !== 'torn' && this.mode !== 'gone'; }
 
   private set(mode: LockMode): void { this.mode = mode; this.t = 0; this.from.copy(this.head); this.fromDir.copy(this.headDir); }
 
@@ -144,7 +143,7 @@ export class Lock {
       return;
     }
     rig.socket(this.index, this.root, this.rootDir);
-    const stone = this.mode === 'stone', stuck = this.mode === 'stuck' || this.mode === 'held' || stone;
+    const stone = this.mode === 'stone', stuck = this.mode === 'stuck' || stone;
     if (!stuck) { this.head.z -= moved; this.from.z -= moved; }
     // (stone does not stretch: its teeth plough along the line after the train)
     if (stone) this.headS += moved;
@@ -245,6 +244,8 @@ export class Lock {
   private stepWhips(dt: number, stuck: boolean, riderS: number): void {
     const humps = this.snake.humps; humps.length = 0;
     if (!stuck) { this.whips.length = 0; return; }
+    // (where a stone neck breaks off he has to hop as well: the edge he leaves is red, for as long as it is there, and what he comes down on is gold)
+    if (this.mode === 'stone') { this.gapsAlong().forEach(([edge], i) => { if (this.gaps[i].from > this.gone) humps.push({ s: edge - .3, was: edge - .3, height: 0, width: .5, heat: this.snake.stone }); }); return; }
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt;
       if (whip.s < this.headS + 1.4) { this.whips.splice(i, 1); this.snake.flash = .25; continue; }

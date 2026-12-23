@@ -7,8 +7,10 @@ import { gorgonVoice as voice } from './gorgonVoice';
 
 // HER STARE, and what stands in the way of it. Light goes out from her eyes over the whole line, and what it
 // falls on turns to stone; but whatever stands up to it throws a shadow, and in the shadow a rider is safe. One
-// rule makes both the picture and the verdict: a point is in shadow where the line from it to her eyes goes
+// rule makes both the picture and the verdict: a point is in shadow where the line from it to her light goes
 // through a barricade's slab. The masonry's shader asks it of every pixel, the fight asks it of the rider's chest.
+// (For shadows her light is a long way behind her, or one that stands near her would throw its shade over the side
+// of the line and not down its lane: what is gold is dark, from the foot of the barricade to the rider and past him.)
 //
 // The barricades are part of the line: a leaf of its own sleepers strapped in iron and hinged at the foot. One
 // springs up ahead of him, always with its back to him: the side to hide behind, props, gilt edge and all. The
@@ -16,17 +18,19 @@ import { gorgonVoice as voice } from './gorgonVoice';
 
 /** Slabs the masonry's shader holds: all that can be standing at once, and one for luck. */
 export const COVERS = 4;
+/** What is no further than this behind a slab is the barricade's own far side (m). */
+const SKIN = .07;
 
 export interface GazeLight {
-  /** Where the light comes from: her eyes, in the level. */
-  uGazeAt: { value: THREE.Vector3 };
+  /** Where the light comes from: her eyes, in the level. And where it comes from as far as shadows go. */
+  uGazeAt: { value: THREE.Vector3 }; uGazeFrom: { value: THREE.Vector3 };
   /** Its colour and strength. */
   uGaze: { value: THREE.Vector3 };
   /** Each slab: x, z, half its width, its top. A top below the line is no slab. */
   uCover: { value: THREE.Vector4[] };
 }
 export const gazeLight = (): GazeLight => ({
-  uGazeAt: { value: new THREE.Vector3(0, 9, -30) }, uGaze: { value: new THREE.Vector3() },
+  uGazeAt: { value: new THREE.Vector3(0, 9, -30) }, uGazeFrom: { value: new THREE.Vector3(0, 9, -30) }, uGaze: { value: new THREE.Vector3() },
   uCover: { value: Array.from({ length: COVERS }, () => new THREE.Vector4(0, 0, 0, -99)) },
 });
 
@@ -45,13 +49,13 @@ export function litByGaze<T extends THREE.Material>(material: T, light: GazeLigh
         vGazeP = (modelMatrix * gp).xyz; vGazeN = mat3(modelMatrix) * gn; }`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vGazeP; varying vec3 vGazeN;
-        uniform vec3 uGazeAt, uGaze; uniform vec4 uCover[${COVERS}];
+        uniform vec3 uGazeAt, uGazeFrom, uGaze; uniform vec4 uCover[${COVERS}];
         float gazeShade(vec3 p){
           float open = 1.0;
           for (int i = 0; i < ${COVERS}; i++) {
-            vec4 c = uCover[i]; float t = (c.y - p.z) / min(-0.01, uGazeAt.z - p.z);
-            vec3 q = mix(p, uGazeAt, t);
-            float inside = step(0.004, t) * step(t, 1.0) * (1.0 - smoothstep(c.z - 0.10, c.z + 0.16, abs(q.x - c.x))) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.25, q.y));
+            vec4 c = uCover[i]; float behind = p.z - c.y, t = behind / max(0.01, p.z - uGazeFrom.z);
+            vec3 q = mix(p, uGazeFrom, t);
+            float inside = step(${SKIN}, behind) * step(t, 1.0) * (1.0 - smoothstep(c.z - 0.10, c.z + 0.16, abs(q.x - c.x))) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.25, q.y));
             open *= 1.0 - inside;
           }
           return open;
@@ -78,6 +82,8 @@ export const CLEAR = 3.4;
 const PIN = 2.3, PROP = 2.8, APART = .8;
 /** How far behind him one is let go of. */
 const PASSED = 9;
+/** So many times as far beyond a barricade as he is short of it: that is where her light comes from, as far as shadows go. */
+const FAR = 9;
 
 /** Something to hide behind. */
 export class Barricade {
@@ -176,7 +182,6 @@ export class StoneRider {
   constructor(parent: THREE.Object3D, geometry: THREE.BufferGeometry, stone: THREE.Material) {
     this.mesh = new THREE.Mesh(geometry, stone); this.mesh.name = 'The rider, in stone'; this.mesh.visible = false; this.mesh.castShadow = true; this.mesh.scale.setScalar(.56); parent.add(this.mesh);
   }
-  get busy(): boolean { return this.t >= 0; }
   begin(at: THREE.Vector3, speed: number, side: number): void { this.at.copy(at); this.was.copy(at); this.t = 0; this.v = speed; this.vy = 0; this.roll = this.rollWas = 0; this.side = side || 1; this.mesh.visible = true; }
   clear(): void { this.t = -1; this.mesh.visible = false; }
   step(dt: number, floor: (s: number) => boolean): void {
@@ -235,8 +240,8 @@ export class Gaze {
   /** One springs up in each of `lanes`, `s` along the line. */
   raise(origin: number, lanes: readonly number[], s: number, dust: Motes): void {
     for (const lane of lanes) {
-      // (the one furthest behind him, or that is nowhere)
-      this.barricades.reduce((a, b) => b.s < a.s ? b : a).raise(origin, lane, s);
+      // (the one furthest behind him, or that is nowhere; and never one that stands, or he who has not moved is shown a lane with nothing in it)
+      this.barricades.filter(one => one.state !== 'up').reduce((a, b) => b.s < a.s ? b : a).raise(origin, lane, s);
       dust.burst(origin + laneX(lane), .2, -s, { count: 12, speed: 6, size: .17, up: 6, color: 0x9a6a44, to: 0x4a3546, life: .8, spread: 2.2 });
       puffs.burst('dustRing', origin + laneX(lane), .1, -s, { strength: .8, count: 5, surface: 'wood', groundY: 0, ambient: true });
     }
@@ -247,23 +252,27 @@ export class Gaze {
   /** Those that stand between him and her. */
   get standing(): Barricade[] { return this.barricades.filter(one => one.state === 'up'); }
 
-  clear(): void { for (const one of this.barricades) one.hide(); this.power = this.flare = this.hot = 0; this.rider.clear(); this.shade(); }
+  clear(): void { for (const one of this.barricades) one.hide(); this.power = this.flare = this.hot = 0; this.rider.clear(); this.shade(0); }
 
   /** How much of her light falls on (x, y, z) in the level: 1 out in it, 0 in a shadow. */
   open(x: number, y: number, z: number): number {
-    const eye = this.light.uGazeAt.value; let open = 1;
+    const from = this.light.uGazeFrom.value; let open = 1;
     for (const c of this.light.uCover.value) {
-      const t = (c.y - z) / Math.min(-.01, eye.z - z); if (t < .004 || t > 1) continue;
-      _p.set(x, y, z).lerp(eye, t);
+      const behind = z - c.y, t = behind / Math.max(.01, z - from.z); if (behind < SKIN || t > 1) continue;
+      _p.set(x, y, z).lerp(from, t);
       const inside = (1 - smooth((Math.abs(_p.x - c.x) - (c.z - .1)) / .26)) * (1 - smooth((_p.y - (c.w - .12)) / .37)); open *= 1 - inside;
     }
     return open;
   }
 
-  /** Each that is up off the ground takes a slab, on the side of it that she sees. (A touch wider than the leaf: what gets between two of them is a chink, and turns nobody to stone.) */
-  private shade(): void {
-    const up = this.barricades.filter(one => one.top > .3);
-    this.light.uCover.value.forEach((slab, i) => { const one = up[i]; one ? slab.set(one.group.position.x, one.group.position.z - .2, WIDE + .06, one.top) : slab.set(0, 0, 0, -99); });
+  /** Each that is up off the ground takes a slab, on the side of it that she sees. (A touch wider than the leaf: what gets between two of them is a chink, and turns nobody to stone.)
+   * And its shade comes back to him however far off he is: his lane is gold from under his feet to the foot of it, and wherever he stops in that he is behind it. */
+  private shade(riderS: number): void {
+    const from = this.light.uGazeFrom.value.copy(this.light.uGazeAt.value), up = this.barricades.filter(one => one.top > .3);
+    this.light.uCover.value.forEach((slab, i) => {
+      const one = up[i]; if (!one) { slab.set(0, 0, 0, -99); return; }
+      const z = one.group.position.z - .2; slab.set(one.group.position.x, z, WIDE + .06, one.top); from.z = Math.min(from.z, z - FAR * (-riderS - z));
+    });
   }
 
   /** `eye` is the point between her eyes. */
@@ -277,7 +286,7 @@ export class Gaze {
       one.step(dt, riderS, pace, lit, dust);
       if (lit && one.state === 'up') for (let i = 0; i < 3; i++) { one.rim(this.streaks = (this.streaks + .618) % 1, _p); sparks.burst(_p.x, _p.y, _p.z, { count: 1, speed: 1.5, size: .13, up: 0, along: -24, gravity: 0, color: 0xfff0f8, to: 0xff4f98, life: .4 }); }
     }
-    this.shade(); this.rider.step(dt, floor);
+    this.shade(riderS); this.rider.step(dt, floor);
   }
 
   /** The light let go of, as the sky sees it. */

@@ -3,7 +3,6 @@ import { puffs } from '../puffs';
 import { Rail } from '../rails';
 import type { EncounterRider, EncounterShot } from './encounter';
 import type { HitRing, LaneMarks, Motes, RippleGlow } from './gorgonFx';
-import type { Gaze } from './gorgonGaze';
 import { Beam, BRIDGE, Current, Giant, GIANT, riderFigure, Tail } from './gorgonGiant';
 import { LookingGlass } from './gorgonGlass';
 import { clamp, type Dice, disposeTree, follow, Kit, lerp, smooth, Dice as Seeded } from './gorgonKit';
@@ -40,13 +39,13 @@ const HUMPS = [[.4, 16], [43, 59.5]] as const;
 const TOPPLE = .84;
 
 export interface Show {
-  readonly root: THREE.Group; readonly track: GorgonTrack; readonly world: GorgonWorld; readonly rig: GorgonRig; readonly gaze: Gaze;
+  readonly root: THREE.Group; readonly track: GorgonTrack; readonly world: GorgonWorld; readonly rig: GorgonRig;
   readonly marks: LaneMarks; readonly ring: HitRing; readonly ripples: RippleGlow; readonly sparks: Motes; readonly scraps: Motes; readonly dice: Dice;
   origin: number; clock: number; wagonS: number; wagonV: number; lead: number; haul: 'lead' | 'drag' | 'bolt' | 'stand'; leaves: TileState; holdTo: number;
   riderX: number; riderY: number; riderS: number; across: number; above: number; pace: number; riderUp: boolean; riderHeld: boolean; riderDown: boolean; laneNow: number;
   shake: number; hitStop: number; beat: string; cut: boolean;
-  /** To stone with him. */
-  petrify(rider: EncounterRider): void;
+  /** To stone with him; and down with him, hit by something that comes from `from`. */
+  petrify(rider: EncounterRider): void; fell(rider: EncounterRider, from: THREE.Vector3): void;
   /** She is beaten; and the run may end, with him standing where he is. */
   win(): void; finish(): void;
 }
@@ -246,7 +245,7 @@ export class Finale {
     const { show, tail } = this;
     for (let n = 0; n < times; n++) {
       show.beat = 'skip'; this.feel('swing'); tail.side = this.strikeSide = n % 2 ? -this.strikeSide : show.dice.sign(); voice.rattle(.8);
-      const ahead = 1.6, s = show.riderS + Math.max(11, show.pace) * ahead; tail.s0 = s; tail.s1 = s; tail.slung = show.track.sidesAt(s) ? LIP.y : 0; tail.go('cross', .75, .25); voice.swoop(.8);
+      const ahead = 1.6, s = show.riderS + Math.max(11, show.pace) * ahead; tail.s0 = s; tail.s1 = s; tail.slung = show.track.sidesAt(s) && show.track.plan(Math.floor(s / TILE)).deck ? LIP.y : 0; tail.go('cross', .75, .25); voice.swoop(.8);
       for (let t = 0; t < 2.4 && show.riderS < s + 2.4; t += 1 / 60) {
         const k = clamp(t / (ahead - .1), 0, 1); this.marked = [{ lane: -1, s0: s, fuse: k }];
         if (show.riderS < s) show.marks.setAt(0, 0, .3, s - 1.2, s + 1.2, k, LANE_GAP * 3);
@@ -411,7 +410,7 @@ export class Finale {
     }
     const { blow } = this;
     if (blow && !rider.guarded && !(this.stone && show.beat === 'curtain') && (blow.kills ? Math.abs(show.across - blow.x) < 1.35 : true) && show.riderS > blow.s0 && show.riderS < blow.s1 && show.above < blow.high) {
-      this.blow = null; if (blow.kills) { rider.kill('contact', _a.set(show.origin + blow.x, .8, -blow.s1)); return; } voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return;
+      this.blow = null; if (blow.kills) { show.fell(rider, _a.set(show.origin + blow.x, .8, -blow.s1)); return; } voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return;
     }
     if (this.onTail) {
       for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return; } }
@@ -421,7 +420,7 @@ export class Finale {
       const near = tail.rail.closest(rider.position); if (near.distance < 1.9 && Math.abs(near.point.x - rider.position.x) < .9 && near.point.y - rider.position.y > .1 && Math.abs(near.point.z - rider.position.z) < .7) rider.carryOnto(tail.rail);
     }
     if (this.launched) this.rideAt += dt;
-    if (this.boulder.live && !this.seat && !rider.guarded && show.riderS - this.boulder.s < 4.2) { rider.kill('contact', _a.set(show.origin, 2, -this.boulder.s)); return; }
+    if (this.boulder.live && !this.seat && !rider.guarded && show.riderS - this.boulder.s < 4.2) { show.fell(rider, _a.set(show.origin, 2, -this.boulder.s)); return; }
     if (this.seat) { if (rider.rail) rider.throwOff(1.5, rider.speed); else rider.slow(show.riderS > this.stopS - 26.5 || rider.speed < 1.2 ? 0 : .955); }
   }
 
@@ -645,4 +644,3 @@ function terminusGeometry(): THREE.BufferGeometry {
   for (const x of [-2.6, 2.6]) kit.block(1, 3, 2, .1, 0x7a3b33, { x, y: 1.5, z: -40.6, rx: -.3 }).tube(.7, .7, .5, 14, 0x2b3149, { x, y: 1.9, z: -39.2, rx: Math.PI / 2 }); kit.block(7, .8, .9, .1, 0x7a3b33, { y: 2.6, z: -40.8 });
   return kit.build();
 }
-export { LANES };

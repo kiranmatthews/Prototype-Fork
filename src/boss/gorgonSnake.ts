@@ -39,8 +39,8 @@ export function livingMaterial(perVertex: boolean, map: THREE.Texture | null = n
         float stoneL = dot(diffuseColor.rgb, vec3(.3, .55, .15));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .63, .70) * (.62 + stoneL * .9), stoneK);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), uFlash);
-        // (a ripple is red with a light of its own, whatever falls on it: its gold gives way to it, its scales show in it, its core is hottest)
-        float ripple = vHeat * (1.0 - stoneK), rippleLit = ripple;
+        // (what he has to hop is red with a light of its own, whatever falls on it, and in stone too: its gold gives way to it, its scales show in it, its core is hottest)
+        float ripple = vHeat, rippleLit = ripple;
         #ifdef USE_MAP
           rippleLit *= 0.35 + 0.75 * sampledDiffuseColor.g;
         #endif
@@ -122,13 +122,13 @@ export class Snake {
   readonly beads: number;
   /** Beads burst, by index from the root. */
   readonly burst: boolean[] = [];
-  /** How each burst bead shrinks away, 1..0. */
+  /** How far each burst bead has swelled before it is gone. */
   private readonly swell: number[] = [];
   readonly radius: number;
   readonly humps: Hump[] = [];
   /** The crest's light, 0..1. */
   glow = 0;
-  /** Stone from the root out to this part of its length (0..1), or (from the head) back to `stoneBack`. */
+  /** Stone from the root out to this part of its length (0..1). */
   stone = 0;
   /** Ground away: the crest's gold and the skin's colour gone, 0..1. */
   drain = 0;

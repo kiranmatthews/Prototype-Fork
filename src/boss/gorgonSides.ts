@@ -7,7 +7,7 @@ import { Dice, Kit, lerp } from './gorgonKit';
 //
 // Here are its shape, what is stood on and what is seen. The track lays it; the encounter leans on whoever is up it.
 
-/** Flat this far out from the middle rail: past her strike and its mark (to 4.54) and the shade he hides in (to 4.52). */
+/** Flat this far out from the middle rail: past her strike and its mark (to 4.54). The shade he hides in runs a hand's breadth up it (to 4.76). */
 export const FLAT = 4.5;
 /** From there a quarter of a pipe, but for its last fifteen degrees: more, and nothing leans a board back off it. */
 const R = 2.2, RISE = 75 * Math.PI / 180, RUN = R * Math.sin(RISE);

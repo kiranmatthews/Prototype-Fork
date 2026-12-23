@@ -9,8 +9,6 @@ export const lerp = THREE.MathUtils.lerp;
 export const smooth = (t: number): number => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
 /** How far a follower at `rate` per second closes in dt. */
 export const follow = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
-export const easeOut = (t: number): number => 1 - (1 - clamp(t, 0, 1)) ** 3;
-export const easeIn = (t: number): number => clamp(t, 0, 1) ** 3;
 /** Past its mark and back: a pop. */
 export const backOut = (t: number): number => { const k = clamp(t, 0, 1) - 1; return 1 + k * k * (2.7 * k + 1.7); };
 export const wrap = (i: number, n: number): number => ((i % n) + n) % n;

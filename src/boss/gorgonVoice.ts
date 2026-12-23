@@ -136,7 +136,6 @@ export const gorgonVoice = {
       return level;
     }, .85);
   },
-  sulk(): void { sfx.synth('gorgonSulk', (ctx, out, now) => sing(ctx, out, now, .32, [{ at: 0, for: .28, from: 587, to: 494, vowel: 'oh' }, { at: .3, for: .5, from: 494, to: 370, vowel: 'oh', into: 'oo', wobble: 1.6 }]), .8); },
 
   // --------------------------------------------------------- her snakes --
   hiss(seconds = .8, strength = 1): void {
@@ -372,15 +371,6 @@ export const gorgonVoice = {
       note(ctx, out, now, { from: f * 2, gain: .24, decay: .6 }); note(ctx, out, now, { type: 'triangle', from: f, gain: .2, decay: .35 }); note(ctx, out, now, { from: f * 5.4, gain: .05, decay: .2 });
       return .8;
     }, 1);
-  },
-  /** A great metal disc spinning down on stone: slower turns, faster rings. */
-  coin(seconds: number): void {
-    sfx.synth('gorgonCoin', (ctx, out, now) => {
-      let at = 0, gap = .3;
-      while (at < seconds) { const k = at / seconds; note(ctx, out, now, { type: 'triangle', from: 392 + 60 * k, gain: .26 * (1 - k * .6), decay: .16, at }); note(ctx, out, now, { from: 1174, gain: .1 * (1 - k * .5), decay: .2, at }); at += gap; gap = Math.max(.035, gap * .9); }
-      note(ctx, out, now, { from: 196, to: 190, gain: .4, decay: 1.6, at: seconds }); air(ctx, out, now, { type: 'lowpass', from: 1400, to: 200, gain: .4, attack: .002, decay: .3, at: seconds });
-      return seconds + 1.8;
-    }, .7);
   },
   /** Something the size of a church goes into the sea. */
   splash(strength = 1): void {

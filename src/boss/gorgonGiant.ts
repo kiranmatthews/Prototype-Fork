@@ -56,7 +56,6 @@ export class Giant {
   root(s = this.at.z): void { this.rooted = s; this.at.z = this.was.z = s; }
   /** Where along the line the middle of her head comes down. */
   get headS(): number { return this.at.z + Math.sin(this.topple) * 9.1 * GIANT; }
-  sink(): void { this.wantRisen = 0; }
   private get height(): number { return lerp(-46, -12.2, this.risen); }
 
   step(dt: number, riderX: number, riderS: number, clock: number): void {
@@ -224,7 +223,6 @@ export class Current {
     Object.assign(bead, { x, y, s, v, bulb, t: -1, live: true }); bead.at.set(0, -900, 0); bead.was.copy(bead.at);
   }
   clear(): void { for (const bead of this.beads) bead.live = false; }
-  get coming(): number { return this.beads.reduce((n, bead) => n + (bead.live && bead.bulb >= 0 ? 1 : 0), 0); }
   step(dt: number, origin: number, wagonS: number, rail: (s: number, bead: { x: number; y: number }) => void, bulbAt: (i: number, out: THREE.Vector3) => THREE.Vector3, onBulb: (i: number) => void): void {
     for (const bead of this.beads) {
       if (!bead.live) continue;
