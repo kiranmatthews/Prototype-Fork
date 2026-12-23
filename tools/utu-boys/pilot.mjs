@@ -11,7 +11,7 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .335, pair: .38, tall: .57, rope: .29, twice: .3, flail: .35, fire: .37, knot: .26, tyre: .36 };
+const BEST = { hump: .335, pair: .38, tall: .57, rope: .34, twice: .3, flail: .35, fire: .37, knot: .26, tyre: .42 };
 /** From one press to the second, in the air (s): over a wave; and over two ropes, a press for each as it comes. */
 const AGAIN = { wave: .3, rope: .48 };
 
@@ -127,7 +127,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     }
     if (b.tyre.state === 'roll' && (x - b.tyre.x) * Math.sign(b.tyre.vx) > -.3) {
       if (!m.rolling) { m.rolling = true; m.tyres = (m.tyres ?? 0) + 1; }
-      const t = Math.abs(x - b.tyre.x) / 5.4 + slip(`tyre${m.tyres}`);
+      const t = Math.abs((x - b.tyre.x) / b.tyre.vx) + slip(`tyre${m.tyres}`);
       if (t < good.tyre && m.spinWait <= 0) spin(30);
     } else m.rolling = false;
     // The rope: he is in its rhythm, more or less.

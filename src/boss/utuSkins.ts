@@ -125,14 +125,14 @@ export class KoalaSkin {
     void gangArt().then(drawn => {
       if (this.gone) return;
       art.utuPatch.value = gangPatch(drawn); art.utuInk.value = this.ink = inkSheet(drawn, b.name, b.name === 'Brute' ? 2048 : 1536); art.utuInked.value = 1;
-    }, error => console.warn('Utu Boys:', error));
+    }, error => console.warn(`Utu Boys: ${error}`));
     void sculpt(b.name).then(geometry => {
       if (this.gone) return;
       const mesh = this.mesh = new THREE.SkinnedMesh(geometry, this.material);
       mesh.name = `${b.name} skin`; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
       k.root.add(mesh);
       mesh.bind(new THREE.Skeleton(k.skeletonBones, k.bindInverses()), new THREE.Matrix4());
-    }, error => console.warn('Utu Boys:', error));
+    }, error => console.warn(`Utu Boys: ${error}`));
   }
 
   present(dt: number): void {

@@ -15,9 +15,9 @@ import { makePilot } from './utu-boys/pilot.mjs';
 // is new to him a third of a second late, and later still where he has to make out what it is. If he lives, there is
 // time to see everything. Part five: four more riders, each of whom leaves one thing out (he never jumps, never crouches,
 // never crawls, never spins): none of them can get through the round that is about it, so the fight needs all four.
-// Part six: how long the window for each jump and each spin is, one threat at a time, against a rider who stands still:
-// nothing in the fight may ask for more than a person has. For the big one alone, also how long each thing he does is to be
-// seen before it gets there, and how long it is from one to the next.
+// Part six: how long the window for each jump and each spin is, one threat at a time, against a rider who stands still, and how
+// late a rider may be who has to get down, or away: nothing in the fight may ask for more than a person has. For the big one
+// alone, also how long each thing he does is to be seen before it gets there, and how long it is from one to the next.
 const ID = 'utu-boys', SLOT = 'quagmire-boss';
 const PARTS = ['stage', 'win', 'homes', 'cuts', 'slow', 'verbs', 'fair'];
 const only = process.argv[2]?.split(','), part = name => only.includes(name);
@@ -31,7 +31,7 @@ if (!only) {
   console.log('PASS The Utu Boys: the slot and the slab, an idle death, four stops, an exact win by input alone, more from either end of the slab, after a dozen false starts and by a slow rider, four riders who each leave a move out and get nowhere, and a fair window for every jump and every spin');
   process.exit(0);
 }
-const runtime = (run, seconds = 400) => withBlockworksRuntime(run, { modulePath: '/src/levels/utu-boys.ts', source: m => m.UTU_BOYS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: Math.round(seconds * 60) });
+const runtime = (run, seconds = 440) => withBlockworksRuntime(run, { modulePath: '/src/levels/utu-boys.ts', source: m => m.UTU_BOYS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: Math.round(seconds * 60) });
 const gone = p => p.state === 'dead' || p.state === 'gameover';
 
 if (part('stage')) await runtime(async r => {
@@ -124,7 +124,7 @@ function win(r, home, person = {}) {
   const { p, l } = r, boss = l.boss, dt = r.dt, pilot = makePilot({ home, ...person });
   const beats = [], used = { jump: 0, crouch: 0, crawl: 0, slide: 0, spin: 0 };
   let was = {}, health = boss.health, beat = boss.diagnostics.beat;
-  for (let i = 0; i < 340 / dt; i++) {
+  for (let i = 0; i < 420 / dt; i++) {
     const b = boss.diagnostics;
     r.tick(pilot(p, b)); if (i % 300 === 0) r.trace.length = 0;
     const now = { jump: !p.grounded, crouch: p.crawling && Math.abs(p.speed) < .2, crawl: p.crawling && Math.abs(p.speed) > .5, slide: p.sliding, spin: p.spinning };
@@ -144,10 +144,10 @@ if (part('win')) await runtime(async r => {
   const { end, used } = win(r, 0);
   assert.ok(used.jump > 45 && used.slide > 18 && used.crouch > 8 && used.crawl > 10 && used.spin > 14, `all of his moves, and many times: ${JSON.stringify(used)}`);
   console.log(`win: ${end.toFixed(0)} s without a death; ${Object.entries(used).map(([k, v]) => `${v} ${k}`).join(', ')}`);
-}, 360);
+}, 440);
 if (part('homes')) for (const home of [-9, 9]) await runtime(async r => {
   console.log(`homes: standing at ${home}: ${win(r, home).end.toFixed(0)} s without a death`);
-}, 360);
+}, 440);
 if (part('cuts')) await runtime(async r => {
   // (cut short in the middle of a dozen beats, back and forth between the rounds)
   const { p, l } = r, pilot = makePilot({ home: 5, seed: 7 });
@@ -161,10 +161,10 @@ if (part('cuts')) await runtime(async r => {
   for (let i = 0; i < 3; i++) p.warpCheckpoint(l, -1);
   assert.equal(l.boss.diagnostics.health, 10);
   console.log(`cuts: after ${cuts} of them: ${win(r, 5).end.toFixed(0)} s without a death`);
-}, 560);
+}, 640);
 if (part('slow')) await runtime(async r => {
   console.log(`slow: a third of a second late: ${win(r, 0, SLOW).end.toFixed(0)} s without a death`);
-}, 360);
+}, 440);
 
 // ---- part five -----------------------------------------------------------------------------------------------------------
 // (who, where he starts, and the health of theirs he cannot get past)
@@ -185,7 +185,8 @@ if (part('verbs')) for (const [without, stop, wall] of [['spin', 1, 10], ['jump'
 // ---- part six ------------------------------------------------------------------------------------------------------------
 if (part('fair')) await runtime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
-  p.finishVisualStep = () => {}; // (nobody looks at him here: he need not be drawn, and it is four times as quick)
+  // (nobody looks at him here: he is not drawn, which is four times as quick, unless he has been knocked down, for then his body is the one that gets up)
+  const looks = p.finishVisualStep; p.finishVisualStep = function (...a) { if (this.isBailing || this.bailRecoverT >= 0) looks.apply(this, a); else this.group.position.copy(this.pos); };
   const forever = function* () { for (;;) yield; };
   /** How many of from..to are fine, if those that are lie side by side: every fourth, and then the two edges. */
   const span = (from, to, fine) => {
@@ -199,15 +200,15 @@ if (part('fair')) await runtime(async r => {
   };
   const tap = [[-3, 0]], twice = [[-3, 0], [12, 15]];
   /** One threat and nothing else, against a rider who stands still in the middle; `press` says when he holds Jump, from
-   * the frame he leaves the floor. How many frames there are to leave it in. */
-  const windowOf = (round, threat, press) => {
+   * the frame he leaves the floor (or another button, from the frame he goes down). How many frames there are to do it in. */
+  const windowOf = (round, threat, press, button = 'jumpHeld') => {
     const go = at => {
       boss.debugRound(round); p.warpCheckpoint(l, 0); boss.debugRound(round);
       p.respawn(l, true, false, { position: p.pos.clone().set(0, .6, 0) }); boss.debugRound(round);
       boss.tasks = []; boss.script = (function* () { yield* boss.wait(.4); yield* threat(); yield* forever(); })();
       let after = 0;
       for (let i = 0; i < 260; i++) {
-        r.tick({ jumpHeld: press.some(([a, b]) => i - at >= a && i - at < b) });
+        r.tick({ [button]: press.some(([a, b]) => i - at >= a && i - at < b) });
         if (gone(p)) return i;
         if (at < 900 && i > at + 75) return null;
         after = i;
@@ -219,6 +220,8 @@ if (part('fair')) await runtime(async r => {
     return span(due - 48, due + 6, at => go(at) === null) * dt * 1000;
   };
   const wave = o => function* () { yield* boss.send({ at: 0, end: 'r', kind: 'hump', ...o }); };
+  /** The big one's: one, one with both hands, or (`again`) another that long after it. */
+  const big = (speed, tall = false, again = 0) => function* () { boss.cracks(speed, tall); if (again) { yield* boss.wait(again); boss.cracks(speed); } };
   /** The same for one time round of the skipping rope, all those before it jumped exactly: how long before it is under him
    * he may leave the floor. */
   const ropeWindow = (k, press, passes = 1) => {
@@ -231,7 +234,7 @@ if (part('fair')) await runtime(async r => {
       for (let i = 0; i < 3000 && !gone(p); i++) {
         const b = boss.diagnostics;
         if (b.rope.passes > k + passes - 1 && p.grounded) { fine = true; break; }
-        if (left === null && b.rope.passes === k && b.rope.rate > 0 && b.rope.phi > 2 && b.rope.due <= early * dt) left = i;
+        if (left === null && b.rope.passes === k && b.rope.rate > 0 && b.rope.phi > 2 && b.rope.due <= early * dt) { left = i; if (b.rope.due < (early - 1.5) * dt) break; } // (it was due before he could press: no other press than the one before)
         const mine = b.rope.passes >= k;
         r.tick(mine ? { jumpHeld: left !== null && press.some(([a, z]) => i - left >= a + 3 && i - left < z + 3) } : pilot(p, b));
       }
@@ -239,11 +242,11 @@ if (part('fair')) await runtime(async r => {
     });
   };
   /** One knot along a string that is otherwise at rest: how long before it is under him, and after, he may start to spin. */
-  const knotWindow = speed => dt * 1000 * span(-24, 48, early => {
+  const knotWindow = (speed, size) => dt * 1000 * span(-24, 48, early => {
     r.trace.length = 0;
     boss.debugRound(1); p.respawn(l, true, false, { position: p.pos.clone().set(0, .6, 0) }); boss.debugRound(1);
     let knot = null, pressed = null;
-    boss.tasks = []; boss.script = (function* () { const from = boss.actor('l'); yield* boss.wait(.4); const wave = yield* boss.knot('l', .3, 1.75, () => from.koala.fist[from.near]); wave.speed = speed; knot = wave; yield* forever(); })();
+    boss.tasks = []; boss.script = (function* () { const from = boss.actor('l'); yield* boss.wait(.4); const wave = yield* boss.knot('l', .3, size, () => from.koala.fist[from.near]); wave.speed = speed; knot = wave; yield* forever(); })();
     for (let i = 0; i < 400 && !gone(p); i++) {
       const ahead = knot ? (p.pos.x - knot.x) * knot.dir : 99;
       if (pressed === null && ahead / speed <= early * dt) pressed = i;
@@ -253,29 +256,69 @@ if (part('fair')) await runtime(async r => {
     }
     return false;
   });
-  for (const [what, round, threat, press, least] of [
-    ['a wave, slow', 1, wave({ speed: 9.5 }), tap, 250], ['a wave, fast', 1, wave({ speed: 12.5 }), tap, 260],
-    ['a tall wave, jumped twice', 1, wave({ tall: true, speed: 10 }), twice, 200], ['two waves, jumped twice', 1, wave({ twice: true, speed: 10.5 }), twice, 250],
-    ["one of the big one's waves", 1, function* () { boss.chain.whip('hump', 'l', 13, 1.35, 2.6); }, tap, 230],
+  for (const [what, round, threat, press, least, button] of [
+    ['a wave, slow', 1, wave({}), tap, 285], ['a wave, fast', 1, wave({ speed: 9.4 }), tap, 300], ['one from either end', 1, function* () { yield* boss.both(boss.send({ at: 0, end: 'l', kind: 'hump', speed: 9.4 }), boss.send({ at: 0, end: 'r', kind: 'hump', speed: 9.4 })); }, tap, 300],
+    ['a tall wave, jumped twice', 1, wave({ tall: true, speed: 9 }), twice, 285], ['two waves, jumped twice', 1, wave({ twice: true }), twice, 330],
+    ['a wave overhead, crouched under for half a second', 1, function* () { yield* boss.swing(true); yield* boss.send({ at: 0, end: 'r', kind: 'dip' }); }, [[0, 30]], 420, 'grabHeld'],
+    ["one of the big one's waves", 1, big(11.4), tap, 300], ['the slowest of them', 1, big(9.6), tap, 270], ['two of them, jumped twice', 1, big(11.4, false, .19), twice, 330], ['his tall one, jumped twice', 1, big(9.6, true), twice, 285],
     ['fire on the slab', 1, function* () { boss.ignite(7, [-1], 11, 12); }, tap, 435],
   ]) {
-    const ms = windowOf(round, threat, press);
+    const ms = windowOf(round, threat, press, button);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
   for (const [what, k, press, passes, least] of [
-    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 21, tap, 1, 200],
+    ['the rope, first time it burns', 1, tap, 1, 550], ['the rope at its quickest', 21, tap, 1, 430],
     ['the rope twice round, jumped twice', 11, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 23, [[-3, 0], [16, 19]], 2, 250],
   ]) {
     const ms = ropeWindow(k, press, passes);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
-  for (const [what, speed, least] of [['a knot, at its first pace', 8.5, 300], ['a knot sent back', 12, 250]]) {
-    const ms = knotWindow(speed);
+  for (const [what, speed, size, least] of [['a knot, at its first pace', 7.5, 1.75, 465], ['a knot sent back', 10.3, 1.75, 405], ["the quickest of the big one's", 12.9, 2.15, 375]]) {
+    const ms = knotWindow(speed, size);
     console.log(`fair: ${what}, spun: ${ms.toFixed(0)} ms`);
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
+  /** The spare tyre: how many frames there are to begin a spin in. */
+  const tyreWindow = () => {
+    const go = at => {
+      boss.debugRound(2); p.respawn(l, true, false, { position: p.pos.clone().set(0, .6, 0) }); boss.debugRound(2);
+      boss.tasks = []; boss.script = (function* () { boss.lone = true; yield* boss.serve(1); yield* forever(); })();
+      for (let i = 0; i < 400 && boss.diagnostics.tyre.state !== 'back'; i++) { r.tick({ spinHeld: i >= at && i < at + 3 }); if (p.isBailing) return i; }
+      return null;
+    };
+    const due = go(999); return dt * 1000 * span(due - 48, due + 3, at => go(at) === null);
+  };
+  /** A part of round two, met by a rider like this who likes to stand at `home`: true once the string has gone cold for him, false if
+   * they start on it again, null if it is the end of him. */
+  const through = (part, who, home = 0) => {
+    r.trace.length = 0;
+    boss.debugRound(2); p.respawn(l, true, false, { position: p.pos.clone().set(home, .6, 0) }); boss.debugRound(2);
+    let end = null; const pilot = makePilot({ home, ...who });
+    boss.tasks = []; boss.script = (function* () { yield* boss.wait(.4); end = yield* part(); yield* forever(); })();
+    for (let i = 0; i < 3600 && end === null && !gone(p); i++) r.tick(pilot(p, boss.diagnostics));
+    return gone(p) ? null : end;
+  };
+  /** How much too late he may be, all through it, about every one thing of a kind, who is exact in all else (`who` makes him so). */
+  const lateBy = (part, who, home) => {
+    const go = late => through(part, who(late * dt || 1e-9), home);
+    let fine = 0, late = 90; assert.ok(go(0), 'in time, it is survived');
+    while (late - fine > 1) { const at = fine + late >> 1; if (go(at)) fine = at; else late = at; }
+    return fine * dt * 1000;
+  };
+  const of = kind => shift => ({ shift, kind });
+  for (const [what, measure, least] of [
+    ['a tyre, spun', tyreWindow, 430], ['the string tipping: to be gone from under it', () => lateBy(() => boss.limbo(0, false), of('^turn')), 670],
+    ['the same, from right out at the end of the slab', () => lateBy(() => boss.limbo(0, false), of('^turn'), 11), 450],
+    ['a chord: to be off to a still place', () => lateBy(() => boss.chords(0, false), of('^chord')), 610], ['the string coming down: to be down before it', () => lateBy(() => boss.limbo(1, false), react => ({ react })), 510],
+  ]) {
+    const ms = measure();
+    console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);
+    assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
+  }
+  // (a tyre bowls him over, and no more than that: the string lets him up again)
+  for (const home of [0, 9]) assert.equal(through(() => boss.limbo(1, false), { without: 'spin' }, home), false, `bowled over under the string, he gets up again (at home at ${home})`);
 
   // The big one alone. What he does with the flail is asked of him, so that this is always the fight's own: `casts` and `slams`, each as it is told.
   const enough = (what, ms, least) => { console.log(`fair: ${what}: ${ms.toFixed(0)} ms`); assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`); };

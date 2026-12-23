@@ -29,37 +29,44 @@ const EMPTIED = 2;
 /** The chain overhead: how high its run hangs. */
 const OVERHEAD = 4.75;
 /** A hot wave along the floor: how high, and how long. Short: a slow one is still soon gone by under him. */
-const HUMP = 1.15, HUMP_WIDE = 2.3;
+const HUMP = .9, HUMP_WIDE = 1.45;
 /** The same from the big one: bigger, as he is. */
-const BIG_HUMP = 1.35, BIG_WIDE = 2.6;
+const BIG_HUMP = 1, BIG_WIDE = 1.7;
 /** Two whipped one behind the other, this long apart (s): they have to be cleared without coming down between them, which
  * a second jump in the air does with room to spare, and one good one just. */
-const PAIR = .21;
+const PAIR = .19;
 /** How fast a hot wave runs along the chain, unless it says otherwise (m/s). */
-const WAVE = 9.5;
-/** One thrown with both hands, as a cold one is: higher than he is, and it wants a second jump in the air. */
-const TALL = 2.6, TALL_WIDE = 3.2;
+const WAVE = 8.5;
+/** One thrown with both hands, as a cold one is: as high as he is, and it wants a second jump in the air. */
+const TALL = 2.3, TALL_WIDE = 2.3;
+/** One whipped along it while it is overhead: how low it hangs at its lowest, just low enough to catch the head of a man who
+ * stands, and how long it is. */
+const SAG = 2.5, SAG_WIDE = 3;
+/** How long the two of them wind up for a wave, unless it says otherwise, and for anything they throw with both hands (s): it is
+ * the first there is to see of it. How much of a windup it takes to get an arm up: up there it waits for the rest of it. */
+const COCK = .8, HEAVE = 1.06, RAISED = .7;
 /** Fire along the slab: how high it burns him, and how far before and behind its front; how far from the blow it gets
  * before it is burnt out, and how long it gathers there first. (Whoever slid out from under the blow is still picking
  * himself up, and cannot jump until he has.) */
 const FIRE = .7, FRONT = .3, BURNT = 7.4, GATHERS = .46;
 /** A knot of the chain, wound up in their fists and rolled along it at him: how big it is, and how big the big one's is. It
- * can be spun from this far off its edge. */
-const KNOT = 1.75, KNOT_BIG = 2.15, SPUN = .85;
+ * can be spun from this far off its edge, which is as far as a spin gets, until he is this deep in it: then it has him down.
+ * And how long whoever it is sent back to has his hands full of it (s). */
+const KNOT = 1.75, KNOT_BIG = 2.15, SPUN = 1.3, DEEP = .3, CAUGHT = .4;
 /** The string: out of the way, low enough to crouch under, low enough to crawl under, and where it can be jumped on. */
 const HIGH = 3.3, CROUCH = 2.32, CRAWL = 1.63, BOW = 1.75;
 /** The string on a slope: its middle, just clear of a slide, and how far its ends are from that: one of them on the
  * floor. */
 const PIVOT = 1.98, LEAN = 2;
 /** A string only just touching him singes for this long before it burns. */
-const SINGE = .32;
+const SINGE = .4;
 /** The Hog's belly over the slab, half its hull's length, and where it waits off either end. */
 const BELLY = 1.62, HULL = 5.3, OFF = 30;
 /** How long it stands on top of him while the big one looks for him, and how far off the bottle hangs then. */
 const PARKED = 3.9, SLUNG = 3.3;
 /** The chain as he hauls on it: a string from his fists down to the slab's far end. How high it is in the middle, and how
  * much lower at that end. */
-const TOW = 2.46, FALL = 1.68;
+const TOW = 2.5, FALL = 1.5;
 /** The flail's two lines along the slab: ploughing it (jump), and at a standing man's head (crouch). */
 const LOW = BALL_R - .08, OVER = 2.95;
 /** How much of it hits: its iron, not its spikes; how much of him there is for it to hit, to either side of his middle (m);
@@ -74,6 +81,9 @@ const HOME = 16;
 const NOSE = 2.3, CHIN = 2.2, BROW = .9;
 /** How often the tyre comes down on the string before it goes. */
 const HOPS = 3;
+/** How fast it comes rolling along the slab (m/s); how near it has to be for a spin to send it back, and how near it bowls
+ * him over (m). */
+const ROLLS = 4.5, SENT = 1.65, BOWLED = .85;
 /** Double dutch: two ropes, and the second passes under him this long after the first (s). A press for each, in the time
  * they come in, carries him over both, off the floor or out of the air. */
 const AFTER = .51;
@@ -153,6 +163,8 @@ export class UtuEncounter implements BossEncounter {
   private rollT = 0;
   /** It is the only thing there is: there is no string for it to come down on. */
   private lone = false;
+  /** The rider has been knocked down, and is not himself again yet. */
+  private down = false;
   /** The Hog is running over the slab, or stands there; how long it has been only just scraping him. */
   private over_ = false; private parked = false; private scrape = 0;
   /** It comes at him tail first. */
@@ -208,8 +220,8 @@ export class UtuEncounter implements BossEncounter {
   private handed = 0;
   private readonly twin = new UtuChain();
   private readonly twinView: UtuChainView;
-  /** How long a hot string has been only just touching him. */
-  private singe = 0;
+  /** How long a hot string has been only just touching him; and how long he has been back on the floor (s). */
+  private singe = 0; private afoot = 0;
   private slow = 1;
   private hogV = 0;
   private readonly wraps: { koala: UtuKoala; hand: Hand; mesh: THREE.InstancedMesh }[] = [];
@@ -352,7 +364,7 @@ export class UtuEncounter implements BossEncounter {
     this.sign.punch(false);
     this.frame();
     Object.assign(this.rope, { phi: 0, rate: 0, passes: 0, held: false, twice: false, full: 0 }); this.first.on = false; this.handed = 0; this.twin.still();
-    this.hitStop = 0; this.slow = 1; this.shake = 0; this.singe = 0; this.doom = false;
+    this.hitStop = 0; this.slow = 1; this.shake = 0; this.singe = this.afoot = 0; this.down = this.doom = false;
     const emptied = this.round > 2 && !this.finale && this.past.has('hogs'); // (he has had both his bottles already)
     if (emptied) this.health = EMPTIED;
     const beaten: Hurt = this.round > 2 ? 3 : this.round > 1 ? 1 : 0; Object.assign(this.hurt, { l: beaten, r: beaten, b: this.finale ? 2 : emptied ? 1 : 0 }); this.bruise();
@@ -418,7 +430,7 @@ export class UtuEncounter implements BossEncounter {
       this.bankDue = false;
     }
     if (!rider.alive) { this.riderDown(); return; }
-    this.riderDead = false;
+    this.riderDead = false; this.down = rider.guarded && !rider.immune;
     if (this.defeated) return;
     if (this.doom) { this.doom = false; rider.kill('crush', _v.set(p.x - 1, 1, 0)); this.riderDown(); return; }
     this.meetWaves(rider);
@@ -477,7 +489,7 @@ export class UtuEncounter implements BossEncounter {
         this.fx.ring('#8ff4ff', wave.x, p.y + 1, .4, 3.4, .3);
         continue;
       }
-      if (!wave.met && Math.abs(d) < wave.height * .5 - .1 && p.y < wave.height - .3) {
+      if (!wave.met && Math.abs(d) < wave.height * .5 - DEEP && p.y < wave.height - .3) {
         wave.met = true;
         if (!rider.guarded && rider.tumble(-wave.dir * 9)) {
           this.shake = Math.max(this.shake, .3);
@@ -491,7 +503,7 @@ export class UtuEncounter implements BossEncounter {
   private meetTyre(rider: EncounterRider): void {
     if (this.roll !== 'roll') return;
     const p = rider.position, t = this.tyre, d = t.at.x - p.x;
-    if (rider.spinning && Math.abs(d) < 1.45 && p.y < 1.4) {
+    if (rider.spinning && Math.abs(d) < SENT && p.y < 1.4) {
       const back = -Math.sign(t.v.x);
       this.roll = 'back'; this.rollT = 0;
       t.v.set(back * 23, 2.2, 0); t.w = -back * 30;
@@ -499,7 +511,7 @@ export class UtuEncounter implements BossEncounter {
       this.fx.burst('cold', t.at.x, .8, .3, 26, 12, { size: .13, up: 3, vx: back * 6 });
       this.fx.ring('#8ff4ff', t.at.x, .8, .4, 2.8, .28);
       voice.parry(0); voice.bounce(.5);
-    } else if (Math.abs(d) < .95 && p.y < 1.25 && !rider.guarded && rider.tumble(-Math.sign(t.v.x) * 9)) {
+    } else if (Math.abs(d) < BOWLED && p.y < 1.25 && !rider.guarded && rider.tumble(-Math.sign(t.v.x) * 9)) {
       this.shake = Math.max(this.shake, .35);
       this.fx.burst('dirt', p.x, .5, .3, 12, 7); voice.bounce(1);
     }
@@ -637,9 +649,11 @@ export class UtuEncounter implements BossEncounter {
 
   /** Hot steel against the rider's body, as he holds it. */
   private burn(dt: number, rider: EncounterRider): void {
+    this.afoot = rider.supported ? this.afoot + dt : 0;
     if (rider.guarded) { this.singe = 0; return; }
-    // (in the air his legs are tucked up under him: it is the body that has to clear it)
-    const p = rider.position, up = !rider.supported, low = up ? .36 : .06, half = up ? .28 : .4, top = p.y + rider.height - .04;
+    // (in the air his legs are tucked up under him: it is the body that has to clear it; and a rope that goes by just as he
+    // comes down has gone by)
+    const p = rider.position, up = !rider.supported || this.chain.belly > 0 && this.afoot < .06, low = up ? .36 : .06, half = up ? .28 : .4, top = p.y + rider.height - .04;
     let hit = this.chain.touch(p.x - half, p.x + half, p.y + low, top);
     if (this.first.on && !(hit && hit.hot >= HOT_BURNS)) hit = this.twin.touch(p.x - half, p.x + half, p.y + low, top) ?? hit;
     if (!hit || hit.hot < HOT_BURNS) { this.singe = Math.max(0, this.singe - dt * 1.5); return; }
@@ -856,7 +870,7 @@ export class UtuEncounter implements BossEncounter {
   }
 
   /** Swing the chain's run round the far side of the slab, from the floor to overhead or back. */
-  private *swing(over: boolean, seconds = .6): Script {
+  private *swing(over: boolean, seconds = .7): Script {
     const mid = (LINK_HALF + OVERHEAD) / 2, radius = (OVERHEAD - LINK_HALF) / 2;
     for (const a of this.sides) a.play(over ? 'over' : 'ride');
     voice.whup(seconds * 1.4);
@@ -870,11 +884,11 @@ export class UtuEncounter implements BossEncounter {
 
   /** One hot wave, from the windup to the whip. */
   private *send(note: Note): Script {
-    const a = this.actor(note.end), dip = note.kind === 'dip', tall = !!note.tall, windup = note.windup ?? (tall ? .8 : .56);
-    a.play(dip ? 'dipcock' : tall ? 'heave' : 'cock', windup); voice.windup(dip, windup); this.brute.call(a.s, dip, windup);
+    const a = this.actor(note.end), dip = note.kind === 'dip', tall = !!note.tall, windup = note.windup ?? (tall ? HEAVE : COCK);
+    a.play(dip ? 'dipcock' : tall ? 'heave' : 'cock', tall ? windup : windup * RAISED); voice.windup(dip, windup); this.brute.call(a.s, dip, windup);
     if (tall) { voice.grunt(this.name(a)); yield* this.kindle('hot', windup, () => a.koala.fist[a.near]); } else yield* this.wait(windup);
     a.play(dip ? 'dipsnap' : tall ? 'hurl' : 'snap');
-    const height = dip ? OVERHEAD - 2.32 : tall ? TALL : HUMP, width = dip ? 4.2 : tall ? TALL_WIDE : HUMP_WIDE;
+    const height = dip ? OVERHEAD - SAG : tall ? TALL : HUMP, width = dip ? SAG_WIDE : tall ? TALL_WIDE : HUMP_WIDE;
     const whip = (): void => { this.chain.whip(note.kind, note.end, note.speed ?? WAVE, height, width); voice.crack(dip); this.fx.burst('hot', a.s * 13.4, dip ? 4.4 : .8, .3, 14, 7); };
     whip();
     if (note.twice) { a.play('cock', PAIR); yield* this.wait(PAIR); a.play('snap'); whip(); }
@@ -912,6 +926,16 @@ export class UtuEncounter implements BossEncounter {
     wave.wound = 1;
     return wave;
   }
+  /** With another on its way to him, one is held back until it will be there together with that, so that one spin does for
+   * both, or a good while after it: never hard on its heels. `pace`: how fast it will be thrown. */
+  private *apart(wave: ChainWave, pace: number): Script {
+    for (;;) {
+      const x = this.riderPos.x, other = this.chain.waves.find(w => w !== wave && w.kind === 'cold' && w.speed > 0 && (x - w.x) * w.dir > 0);
+      const gap = other ? Math.abs(Math.abs(x - wave.x) / pace - Math.abs(x - other.x) / other.speed) : 0;
+      if (gap < .1 || gap > .75) return;
+      yield;
+    }
+  }
   /** One that has come undone, in the hands it came to. */
   private *undo(wave: ChainWave): Script { wave.speed = 0; yield* this.over(.3, k => { wave.wound = 1 - k; }); this.chain.remove(wave); }
 
@@ -921,13 +945,14 @@ export class UtuEncounter implements BossEncounter {
   private *rally(end: ChainEnd, need: number, speed: number, land = true, meddled = false, gentle = false): Script<boolean> {
     const from = this.actor(end), other: ChainEnd = end === 'l' ? 'r' : 'l';
     if (meddled) {
-      // (it gets to him a jump's length before the knot does, wherever he stands)
-      const first = .85 + this.away(end) / speed - .7 - (.56 + this.away(other) / WAVE);
+      // (it gets to him a jump and a breath before the knot does, wherever he stands)
+      const first = HEAVE + this.away(end) / speed - .8 - (COCK + this.away(other) / WAVE);
       this.tasks.push(this.later(first, this.send({ at: 0, end: other, kind: 'hump' })));
       yield* this.wait(-first);
     }
-    from.play('heave', .85); voice.grunt(this.name(from)); this.brute.call(from.s, false, .85);
-    const wave = yield* this.knot(end, .85, KNOT, () => from.koala.fist[from.near]);
+    from.play('heave', HEAVE); voice.grunt(this.name(from)); this.brute.call(from.s, false, HEAVE);
+    const wave = yield* this.knot(end, HEAVE, KNOT, () => from.koala.fist[from.near]);
+    yield* this.apart(wave, speed);
     from.play('hurl'); wave.speed = speed;
     voice.cold(0);
     let sent = 0, passes = 0;
@@ -950,12 +975,12 @@ export class UtuEncounter implements BossEncounter {
       // He takes it on his fist and whips it back.
       const pace = returned ? speed * (1 + .24 * sent) : speed;
       wave.speed = 0;
-      who.play('caught', .2); voice.clank(1, .5);
+      who.play('caught', CAUGHT); voice.clank(1, .5);
       if (meddled && returned && sent === 1) {
         const far: ChainEnd = at === 'l' ? 'r' : 'l';
-        this.tasks.push(this.later(.2 + this.away(at) / pace + .5 - (.42 + this.away(far) / WAVE), this.send({ at: 0, end: far, kind: 'hump', windup: .42 })));
+        this.tasks.push(this.later(CAUGHT + this.away(at) / pace + .62 - (.6 + this.away(far) / WAVE), this.send({ at: 0, end: far, kind: 'hump', windup: .6 })));
       }
-      yield* this.wait(.2);
+      yield* this.wait(CAUGHT); yield* this.apart(wave, pace);
       who.play('hurl'); voice.cold(sent);
       wave.dir = -wave.dir; wave.speed = pace; wave.met = false; wave.arrived = false; wave.age = 0;
       this.fx.burst('cold', who.s * 13, 1.4, .3, 12, 8);
@@ -994,30 +1019,30 @@ export class UtuEncounter implements BossEncounter {
       this.beat = `rope ${stage + 1}`;
       const brief = this.past.has(this.beat);
       if (stage === 0) {
-        yield* this.phrase(misses % 2 || brief ? [{ at: 0, end: 'l', kind: 'hump' }, { at: 1.3, end: 'r', kind: 'hump', twice: brief }]
-          : [{ at: 0, end: 'r', kind: 'hump' }, { at: 1.9, end: 'l', kind: 'hump' }, { at: 3.6, end: 'r', kind: 'hump', twice: true }]);
-        won = yield* this.rally(misses % 2 ? 'l' : 'r', 1, 8.5, true, false, !brief);
+        yield* this.phrase(misses % 2 || brief ? [{ at: 0, end: 'l', kind: 'hump' }, { at: 1.55, end: 'r', kind: 'hump', twice: brief }]
+          : [{ at: 0, end: 'r', kind: 'hump' }, { at: 2.25, end: 'l', kind: 'hump' }, { at: 4.25, end: 'r', kind: 'hump', twice: true }]);
+        won = yield* this.rally(misses % 2 ? 'l' : 'r', 1, 7.5, true, false, !brief);
       } else if (stage === 1) {
         yield* this.swing(true);
-        yield* this.wait(.2);
-        yield* this.phrase(misses % 2 ? [{ at: 0, end: 'r', kind: 'dip' }, { at: 1.2, end: 'l', kind: 'dip' }] : brief ? [{ at: 0, end: 'l', kind: 'dip' }, { at: 1.2, end: 'l', kind: 'dip', speed: 11 }, { at: 1.2, end: 'r', kind: 'dip', speed: 11 }]
-          : [{ at: 0, end: 'l', kind: 'dip' }, { at: 1.6, end: 'r', kind: 'dip' }, { at: 2.7, end: 'l', kind: 'dip' }, { at: 3.4, end: 'l', kind: 'dip', windup: .4 }, { at: 4.3, end: 'l', kind: 'dip', speed: 11 }, { at: 4.3, end: 'r', kind: 'dip', speed: 11 }]);
+        yield* this.wait(.25);
+        yield* this.phrase(misses % 2 ? [{ at: 0, end: 'r', kind: 'dip' }, { at: 1.45, end: 'l', kind: 'dip' }] : brief ? [{ at: 0, end: 'l', kind: 'dip' }, { at: 1.45, end: 'l', kind: 'dip', speed: 9.9 }, { at: 1.45, end: 'r', kind: 'dip', speed: 9.9 }]
+          : [{ at: 0, end: 'l', kind: 'dip' }, { at: 1.9, end: 'r', kind: 'dip' }, { at: 3.2, end: 'l', kind: 'dip' }, { at: 4.05, end: 'l', kind: 'dip', windup: .6 }, { at: 5.1, end: 'l', kind: 'dip', speed: 9.9 }, { at: 5.1, end: 'r', kind: 'dip', speed: 9.9 }]);
         yield* this.swing(false);
-        won = yield* this.rally(misses % 2 ? 'r' : 'l', 2, 9.5, true, !misses);
+        won = yield* this.rally(misses % 2 ? 'r' : 'l', 2, 8.3, true, !misses);
       } else {
         // Everything at once: and one that is thrown like a cold one, and is not.
-        yield* this.phrase([{ at: 0, end: 'r', kind: 'hump', speed: 10.5 }, { at: .8, end: 'l', kind: 'hump', speed: 10.5 }, { at: 1.6, end: 'r', kind: 'hump', speed: 10.5, twice: true }, { at: 3, end: 'l', kind: 'hump', tall: true, speed: 10 }]);
-        yield* this.swing(true, .5);
-        yield* this.phrase([{ at: 0, end: 'l', kind: 'dip', speed: 10.5 }, { at: .7, end: 'r', kind: 'dip', speed: 10.5 }, { at: 1.75, end: 'l', kind: 'dip', speed: 11.5 }, { at: 1.75, end: 'r', kind: 'dip', speed: 11.5 }]);
-        yield* this.swing(false, .5);
-        yield* this.phrase([{ at: 0, end: 'l', kind: 'hump', speed: 10.5 }, { at: 0, end: 'r', kind: 'hump', speed: 10.5 }, { at: 1.2, end: 'r', kind: 'hump', tall: true, speed: 10 },
-          { at: 2.4, end: 'l', kind: 'hump', speed: 10.5 }, { at: 3.04, end: 'r', kind: 'hump', speed: 10.5 }, { at: 3.68, end: 'l', kind: 'hump', speed: 10.5 }]);
-        const [a, b] = yield* this.both(this.rally('l', 3, 9, false), this.rally('r', 3, 9, false));
+        yield* this.phrase([{ at: 0, end: 'r', kind: 'hump', speed: 9.4 }, { at: .95, end: 'l', kind: 'hump', speed: 9.4 }, { at: 1.9, end: 'r', kind: 'hump', speed: 9.4, twice: true }, { at: 3.6, end: 'l', kind: 'hump', tall: true, speed: 9 }]);
+        yield* this.swing(true, .6);
+        yield* this.phrase([{ at: 0, end: 'l', kind: 'dip', speed: 9.4 }, { at: .85, end: 'r', kind: 'dip', speed: 9.4 }, { at: 2.1, end: 'l', kind: 'dip', speed: 10.3 }, { at: 2.1, end: 'r', kind: 'dip', speed: 10.3 }]);
+        yield* this.swing(false, .6);
+        yield* this.phrase([{ at: 0, end: 'l', kind: 'hump', speed: 9.4 }, { at: 0, end: 'r', kind: 'hump', speed: 9.4 }, { at: 1.45, end: 'r', kind: 'hump', tall: true, speed: 9 },
+          { at: 2.85, end: 'l', kind: 'hump', speed: 9.4 }, { at: 3.6, end: 'r', kind: 'hump', speed: 9.4 }, { at: 4.35, end: 'l', kind: 'hump', speed: 9.4 }]);
+        const [a, b] = yield* this.both(this.rally('l', 3, 7.8, false), this.rally('r', 3, 7.8, false));
         won = a && b;
         if (won) this.landHit(this.lash, this.torch);
       }
       misses = won ? 0 : misses + 1; if (won) this.past.add(this.beat);
-      yield* this.wait(won ? 1.5 : .8);
+      yield* this.wait(won ? 1.8 : .95);
     }
   }
 
@@ -1102,8 +1127,8 @@ export class UtuEncounter implements BossEncounter {
       const stage = ROUND_HEALTH[1] - this.health;
       this.beat = `string ${stage + 1}`;
       const brief = this.past.has(this.beat), open = stage === 0 ? yield* this.limbo(misses, brief) : stage === 1 ? yield* this.chords(misses, brief) : yield* this.skipping(misses);
-      const won = open && (yield* this.bowWindow(stage === 0 ? 5.5 : 4.2, stage === 2 ? 38 : 27));
-      if (won) { misses = 0; this.past.add(this.beat); if (stage < 2) { yield* this.twang(); yield* this.wait(1.1); } else yield* this.pileUp(); }
+      const won = open && (yield* this.bowWindow(stage === 0 ? 6.5 : 5, stage === 2 ? 38 : 27));
+      if (won) { misses = 0; this.past.add(this.beat); if (stage < 2) { yield* this.twang(); yield* this.wait(1.45); } else yield* this.pileUp(); }
       else misses++;
     }
   }
@@ -1113,53 +1138,57 @@ export class UtuEncounter implements BossEncounter {
     const c = this.chain;
     if (!misses && !brief) yield* this.spare();
     this.brute.lead = 'string';
-    if (c.slack > .5) { yield* this.draw(HIGH); yield* this.wait(.3); }
+    if (c.slack > .5) { yield* this.draw(HIGH); yield* this.wait(.36); }
     else for (const a of this.sides) a.play('taut');
-    yield* this.string(HIGH, .25);
+    yield* this.string(HIGH, .3);
     c.side = 0;
-    if (c.heat < 1) yield* this.heatUp(misses ? .5 : .85);
+    if (c.heat < 1) yield* this.heatUp(misses ? .6 : 1);
     if (!misses) {
-      yield* this.string(CROUCH, .66); yield* this.wait(.6);
-      yield* this.string(HIGH, .3); yield* this.wait(.35);
+      yield* this.string(CROUCH, .8); yield* this.wait(.7);
+      yield* this.string(HIGH, .36); yield* this.wait(.42);
       const s = this.riderPos.x < 0 ? -1 : 1; // (his own end goes up: this once he has only to look)
-      if (brief) { yield* this.string(PIVOT, 1.15, LEAN * s); yield* this.wait(.4); }
+      if (brief) { yield* this.string(PIVOT, 1.36, LEAN * s); yield* this.wait(.48); }
       else {
         // The first time, the heat goes out of it: it leans behind him, plain steel, and can be looked at. Then the heat
         // comes along it, from the low end up to the high one.
-        yield* this.over(.3, k => { c.heat = 1 - k; c.side = -.8 * k; });
-        yield* this.string(PIVOT, .9, LEAN * s); yield* this.wait(.2);
-        yield* this.both(this.heatUp(.85, s > 0 ? 'l' : 'r'), this.later(.3, this.over(.4, k => { c.side = -.8 * (1 - k); }))); yield* this.wait(.3);
+        yield* this.over(.36, k => { c.heat = 1 - k; c.side = -.8 * k; });
+        yield* this.string(PIVOT, 1.06, LEAN * s); yield* this.wait(.24);
+        yield* this.both(this.heatUp(1, s > 0 ? 'l' : 'r'), this.later(.36, this.over(.47, k => { c.side = -.8 * (1 - k); }))); yield* this.wait(.36);
       }
       // (quicker each time; and not in time, so that it has to be watched)
       // (how long it rattles, how long it takes to tip, how long it rests)
-      for (const [i, [warns, tips, rests]] of (brief ? [[.44, .9, .3], [.38, .74, .46], [.34, .6, .3]] : [[.6, 1.1, .36], [.52, .96, .3], [.44, .84, .28], [.4, .74, .5], [.36, .66, .2], [.34, .6, .44], [.33, .56, .16], [.32, .54, .3]]).entries()) {
+      for (const [i, [warns, tips, rests]] of (brief ? [[.52, 1.06, .36], [.45, .88, .55], [.4, .71, .36]] : [[.71, 1.3, .43], [.62, 1.14, .36], [.52, 1, .34], [.48, .88, .6], [.43, .78, .24], [.41, .72, .52], [.4, .68, .2], [.39, .66, .36]]).entries()) {
         if (i === 3 && !brief) this.tasks.push(this.stray());
+        while (this.down) yield; // (bowled over by the stray: they let him get up)
         yield* this.seesaw(tips, warns); yield* this.wait(rests);
       }
-      yield* this.string(HIGH, .4); yield* this.wait(.2);
+      yield* this.string(HIGH, .47); yield* this.wait(.24);
     }
     while (!this.rollIs('off')) yield;
     const s = this.riderPos.x > 0 ? -1 : 1;
     this.tasks.push(this.serve(s));
-    yield* this.wait(.35);
-    yield* this.string(CROUCH, .6);
+    yield* this.wait(.42);
+    yield* this.string(CROUCH, .72);
     while (this.roll === 'thrown' || this.brute.act === 'lift') yield;
-    yield* this.string(CRAWL, .8);
-    while (this.roll === 'roll') yield;
+    yield* this.string(CRAWL, 1);
+    while (this.roll === 'roll' && !this.down) yield;
     this.brute.lead = 'bars'; this.brute.abreast = true;
-    if (this.roll !== 'back') { this.brute.play('laugh'); voice.laugh('brute'); yield* this.string(HIGH, .25); yield* this.wait(.6); return false; }
-    // (sent back: the string goes cold when it lands)
+    if (this.roll === 'roll' || this.roll === 'away' || this.roll === 'off') { this.brute.play('laugh'); voice.laugh('brute'); yield* this.string(HIGH, .3); yield* this.wait(.7); return false; }
+    // (sent back: the string goes cold when it lands. If he went to meet it, it has landed already, and is about to come down)
+    const met = this.roll !== 'back';
     while (this.roll === 'back') yield;
     c.shiver = 1;
-    yield* this.over(.3, k => { c.heat = 1 - k; c.level = lerp(CRAWL, BOW, k); });
+    yield* this.over(met ? .12 : .3, k => { c.heat = 1 - k; c.level = lerp(CRAWL, BOW, k); });
     return true;
   }
 
   /** The sloping string tipped the other way. It leans further into the slope first, and rattles all along its length, over
    * his head too, louder and louder; and whoever's end is going to come down is already getting down to it, while the other
-   * one gets under his. */
+   * one gets under his. (It is a long way over from right out at the high end: the further out he is, the longer it rattles, and
+   * the slower it goes.) */
   private *seesaw(seconds: number, warning: number): Script {
-    const c = this.chain, t0 = c.tilt, way = Math.sign(t0);
+    const c = this.chain, t0 = c.tilt, way = Math.sign(t0), far = clamp((way * this.riderPos.x - 4) / 7, 0, 1);
+    seconds += .5 * far; warning += .25 * far;
     for (const a of this.sides) a.brace = -way * a.s;
     this.tipping = true; voice.rattle(warning);
     yield* this.over(warning, k => { c.tilt = t0 * (1 + .18 * k); c.shiver = .5 + 1.1 * k; });
@@ -1176,7 +1205,7 @@ export class UtuEncounter implements BossEncounter {
     while (this.roll === 'thrown' || this.roll === 'roll' || this.roll === 'back') yield;
     if (Math.abs(this.tyre.at.x) > S.half && this.tyre.v.y < 5) { this.brute.play('laugh'); voice.laugh('brute'); }
     this.brute.abreast = true; this.lone = false;
-    yield* this.wait(.7);
+    yield* this.wait(.95);
   }
 
   /** Another in the middle of it, onto the end he is at: he will be gone from there by the time it lands, and back again to
@@ -1191,11 +1220,11 @@ export class UtuEncounter implements BossEncounter {
   /** The big one picks up a spare and throws it onto the slab's end. */
   private *serve(s: number): Script {
     this.brute.claw.set(s * 11.2, 0, 0); this.brute.lane.x = s > 0 ? 7.5 : 5; this.brute.abreast = false;
-    this.brute.play('lift', .6); voice.grunt('brute');
+    this.brute.play('lift', .71); voice.grunt('brute');
     this.roll = 'off'; this.rollT = 0;
-    for (let t = 0; t < .6; t += this.dt) { this.carryTyre(t > this.dt); yield; }
+    for (let t = 0; t < .71; t += this.dt) { this.carryTyre(t > this.dt); yield; }
     this.brute.play('lob'); voice.thrown();
-    const T = .72, t = this.tyre;
+    const T = .85, t = this.tyre;
     t.v.set((s * 11.2 - t.at.x) / T, (TYRE_R - t.at.y) / T + .5 * 30 * T, (0 - t.at.z) / T); t.w = -s * 6;
     this.roll = 'thrown'; this.rollT = 0;
   }
@@ -1238,7 +1267,7 @@ export class UtuEncounter implements BossEncounter {
         t.update(dt, 30);
         if (t.at.y <= TYRE_R && t.v.y < 0) {
           const s = Math.sign(t.at.x);
-          this.roll = 'roll'; t.at.y = TYRE_R; t.at.z = 0; t.v.set(-s * 5.4, 0, 0); t.w = s * 5.4 / TYRE_R;
+          this.roll = 'roll'; t.at.y = TYRE_R; t.at.z = 0; t.v.set(-s * ROLLS, 0, 0); t.w = s * ROLLS / TYRE_R;
           this.shake = Math.max(this.shake, .3); this.fx.puff('dust', t.at.x, .2, 0, 6, { size: .8, speed: 4 });
           voice.bounce();
         }
@@ -1296,13 +1325,13 @@ export class UtuEncounter implements BossEncounter {
     yield* this.draw(HIGH - .2);
     c.side = 0;
     b.lane.set(0, 0, -7.1); b.abreast = false; b.pull = 2.3; // (near enough to get a claw to it)
-    yield* this.wait(.5);
+    yield* this.wait(.6);
     // (how long each is shown before it sounds, how long it rings, and whether he has to move for it: now and then he is
     // standing in the right place already, and it is the one who panics that burns)
     // (never less than it takes to see it, and to slide five metres. What gets shorter is the breath between two of them.)
-    const run: readonly (readonly [number, number, boolean])[] = misses ? [[.94, .6, true], [.84, .44, false], [.78, .36, true], [.74, .34, true]]
-      : brief ? [[.98, .6, true], [.86, .42, true], [.78, .32, true], [.74, .3, false], [.7, .26, true], [.68, .28, true]]
-      : [[1.1, .8, true], [.98, .6, true], [.9, .46, true], [.84, .4, false], [.8, .34, true], [.77, .3, true], [.75, .28, false], [.73, .26, true], [.71, .24, true], [.69, .22, true], [.68, .22, false], [.67, .2, true], [.66, .2, true], [.66, .28, true]];
+    const run: readonly (readonly [number, number, boolean])[] = misses ? [[1.12, .7, true], [1, .52, false], [.93, .42, true], [.88, .4, true]]
+      : brief ? [[1.16, .7, true], [1.02, .5, true], [.93, .38, true], [.88, .36, false], [.84, .31, true], [.81, .33, true]]
+      : [[1.3, .94, true], [1.16, .7, true], [1.07, .54, true], [1, .47, false], [.95, .4, true], [.92, .36, true], [.89, .33, false], [.87, .31, true], [.85, .28, true], [.83, .26, true], [.81, .26, false], [.8, .24, true], [.79, .24, true], [.79, .33, true]];
     for (const [lead, rings, moves] of run) yield* this.chord(lead, rings, moves);
     // The last one: his claw stays in it.
     const xa = c.bow.x;
@@ -1323,7 +1352,7 @@ export class UtuEncounter implements BossEncounter {
     for (let k = 0; k < n; k++) { const at = -RUN_HALF + 2 * RUN_HALF * (k + .5) / n, d = Math.abs(at - x) + 1.4 * Math.abs(at - b.hog.at.x); if (d < near) { near = d; xa = at; } }
     c.ring.n = n; c.ring.amp = 0; c.ring.heat = 0; c.ring.reach = CHORD[n];
     // (four loops: smaller ones, as a string has them, and a little longer to find the places between them)
-    if (n === 4) lead += .12;
+    if (n === 4) lead += .15;
     b.lane.x = xa * .84; b.claw.set(xa, c.level, 0); b.play('hook');
     c.bow.x = xa; c.bow.z = -.1; voice.bend(n, lead);
     const l0 = c.level;
@@ -1334,7 +1363,7 @@ export class UtuEncounter implements BossEncounter {
     voice.chord(n);
     const amp = c.ring.reach;
     for (let t = 0; t < rings; t += this.dt) { c.ring.amp = amp * Math.min(1, t / .06); this.chainView.foresee = Math.max(0, this.chainView.foresee - this.dt * 5); yield; }
-    const rests = clamp(rings * .5, .14, .24);
+    const rests = clamp(rings * .5, .17, .29);
     yield* this.over(rests, k => { c.ring.amp = amp * (1 - k); c.ring.heat = 1 - k; });
     c.ring.amp = 0; c.ring.heat = 0;
     yield* this.string(HIGH - .3, rests);
@@ -1373,9 +1402,9 @@ export class UtuEncounter implements BossEncounter {
     const round = c.belly;
     yield* this.over(seconds, k => { c.belly = c.slack = round * (1 - k); c.level = lerp(top, OVERHEAD, k); });
     c.shiver = 1; voice.tighten();
-    yield* this.string(CROUCH, .46); yield* this.wait(.4);
-    if (low < CROUCH) { yield* this.string(low, .62); yield* this.wait(.45); }
-    yield* this.over(.36, k => { c.belly = c.slack = k; c.level = lerp(low, top, k); });
+    yield* this.string(CROUCH, .55); yield* this.wait(.47);
+    if (low < CROUCH) { yield* this.string(low, .76); yield* this.wait(.53); }
+    yield* this.over(.43, k => { c.belly = c.slack = k; c.level = lerp(low, top, k); });
     this.turnOn();
   }
   private turnOn(): void { for (const a of this.sides) a.play('turn'); this.brute.lead = 'clap'; }
@@ -1447,14 +1476,14 @@ export class UtuEncounter implements BossEncounter {
     this.turnOn(); this.brute.aside = 2.7;
     r.phi = 0; r.passes = 0; r.rate = 0; r.held = r.twice = false;
     const l0 = c.level, s0 = c.slack;
-    yield* this.over(.4, k => { c.level = lerp(l0, LINK_HALF, k); c.slack = lerp(s0, 1, k); c.belly = k; });
-    // (the first turn is plain steel, to be looked at; each has its length, how long it is held at the top, how low they
-    // bring it down from there, whether they make two of it up there, and whether they show him that cold first. After that
-    // they need a breath, and so does he.)
-    const asked = misses ? [[1.3], [1.05], [.9], [.82, .26, CROUCH], [.8], [.76, .62, 0, 1]]
-      : [[1.45], [1.15], [1], [.9], [.82, .6], [.82], [.76], [.8, .26, CROUCH], [.82], [.9, .78, 0, 1, 1], [.94, .62, 0, 1], [1.24], [.8], [.76, .26, CRAWL], [.72], [.66], [.64], [.7, .24, CROUCH], [.66], [.62], [.62], [.72, .56, 0, 1]];
+    yield* this.over(.47, k => { c.level = lerp(l0, LINK_HALF, k); c.slack = lerp(s0, 1, k); c.belly = k; });
+    // (the first turn is plain steel all the way round, to be looked at, unless he has seen it already; each has its length, how
+    // long it is held at the top, how low they bring it down from there, whether they make two of it up there, and whether they
+    // show him that cold first. After that they need a breath, and so does he.)
+    const asked = misses ? [[1.54], [1.24], [1.07], [.97, .31, CROUCH], [.95], [.76, .62, 0, 1]]
+      : [[1.71], [1.36], [1.18], [1.06], [.97, .71], [.97], [.9], [.95, .31, CROUCH], [.97], [.9, .78, 0, 1, 1], [.94, .62, 0, 1], [1.46], [.95], [.9, .31, CRAWL], [.85], [.78], [.76], [.83, .29, CROUCH], [.78], [.73], [.73], [.72, .56, 0, 1]];
     for (const [i, [beat, held = 0, low = 0, twice = 0, cold = 0]] of asked.entries()) {
-      const lights = i === 0 ? 2.6 : asked[i - 1][4] && !cold ? .9 : 0; // (how far round it is when it takes fire)
+      const lights = !i ? misses && 2.6 : i === 1 && !misses || asked[i - 1][4] && !cold ? .9 : 0; // (how far round it is when it takes fire)
       let rate = Math.PI * 2 / beat;
       let from = i ? r.rate : 0, since = 0, stopped = false, warned = false;
       for (let turned = 0; turned < Math.PI * 2;) {
@@ -1482,7 +1511,7 @@ export class UtuEncounter implements BossEncounter {
         this.hang(); yield;
       }
       r.phi = 0; r.held = r.twice = false;
-      this.slapped(!!cold);
+      this.slapped(c.heat < HOT_BURNS);
     }
     // Round once more by itself, and they have had enough.
     for (let turned = 0; turned < Math.PI;) { const step = r.rate * .8 * this.dt; turned += step; r.phi = Math.min(Math.PI, turned); if (this.first.on && r.phi > 2.8) this.join(); c.heat = 1 - turned / Math.PI; this.hang(); yield; }
@@ -1678,7 +1707,7 @@ export class UtuEncounter implements BossEncounter {
       this.beat = `flail ${misses + 1}`;
       // (how quick; what lines; how much quicker each is than the one before it: the last time he works himself up; and how
       // long it hangs there first)
-      const casts: [number, readonly number[], number?, number?][] = misses ? [[.95, [LOW, OVER, LOW, OVER]]] : [[.92, [LOW, LOW], 0, .44], [1.08, [OVER, LOW, OVER, OVER]], [1.19, [LOW, OVER, LOW, LOW, OVER, LOW, OVER, OVER, LOW, OVER], .03]];
+      const casts: [number, readonly number[], number?, number?][] = misses ? [[.95, [LOW, OVER, LOW, OVER]]] : [[.92, [LOW, LOW], 0, .44], [1.08, [OVER, LOW, OVER, OVER]], [1.19, [LOW, OVER, LOW, LOW, OVER, LOW, OVER, OVER], .03]];
       for (const [quick, lines, gain, hangs] of seen && !misses ? casts.slice(1) : casts) yield* this.cast(quick, lines, gain, hangs);
       // One; then two in a breath; and the one that sticks.
       for (const [aim, speed] of misses ? [[.95, 9.4]] : [[1.05, 9], [.93, 9.8], [.83, 10.2], [.79, 11], [.75, 11.5]]) yield* this.slam(false, speed, aim);
@@ -1910,43 +1939,43 @@ export class UtuEncounter implements BossEncounter {
   private *haul(): Script {
     const b = this.brute, at = b.self.at;
     this.beat = 'haul';
-    yield* this.wait(1.7);
+    yield* this.wait(2);
     let back = 0, tries = 0;
     for (;;) {
       this.beat = `haul ${back + 1}`;
       // (how long after the last one he winds up for it, and for how long; how fast it runs; whether it is one of his big ones)
-      const notes = back === 0 ? [[0, .5, 10.5, 0], [.4, .5, 10.5, 0], [0, PAIR, 10.5, 0], [.36, .5, 10.5, 0]] : back === 1 ? [[0, .5, 12, 0], [0, PAIR, 12, 0], [.34, .5, 12, 0], [.38, .6, 10.8, 1], [.56, .48, 12, 0], [.16, .46, 12, 0]]
-        : [[0, .46, 13, 0], [0, PAIR, 13, 0], [.28, .46, 13, 0], [.16, .45, 13, 0], [.15, .45, 13, 0], [.32, .58, 11.2, 1], [.58, .46, 13, 0], [0, PAIR, 13, 0], [.28, .46, 13, 0], [.16, .45, 13, 0], [.15, .45, 13, 0], [0, PAIR, 13, 0]];
+      const notes = back === 0 ? [[0, .74, 9.6, 0], [.32, .74, 9.6, 0], [0, PAIR, 9.6, 0], [.33, .74, 9.6, 0]] : back === 1 ? [[0, .64, 10.5, 0], [0, PAIR, 10.5, 0], [.41, .64, 10.5, 0], [.39, .8, 9.6, 1], [.58, .62, 10.5, 0], [.13, .6, 10.5, 0]]
+        : [[0, .6, 11.4, 0], [0, PAIR, 11.4, 0], [.33, .6, 11.4, 0], [.14, .58, 11.4, 0], [.13, .58, 11.4, 0], [.3, .78, 9.9, 1], [.61, .6, 11.4, 0], [0, PAIR, 11.4, 0], [.33, .6, 11.4, 0], [.14, .58, 11.4, 0], [.13, .58, 11.4, 0], [0, PAIR, 11.4, 0]];
       yield* this.pullIn(.85);
       for (const [after, windup, speed, tall] of tries % 2 ? notes.slice(0, 1) : notes) {
         yield* this.wait(after);
-        b.play(tall ? 'heave' : 'cock', windup); voice.windup(false, windup); if (tall) voice.grunt('brute');
+        b.play(tall ? 'heave' : 'cock', tall ? windup : windup * RAISED); voice.windup(false, windup); if (tall) voice.grunt('brute');
         yield* tall ? this.kindle('hot', windup, () => b.koala.fist.r) : this.wait(windup);
-        b.play(tall ? 'hurl' : 'snap'); this.chain.whip('hump', 'l', speed, tall ? TALL : BIG_HUMP, tall ? TALL_WIDE : BIG_WIDE);
-        voice.crack(false); this.fx.burst('hot', -13.4, .9, .3, tall ? 30 : 16, 8);
+        b.play(tall ? 'hurl' : 'snap'); this.cracks(speed, !!tall);
       }
-      yield* this.wait(.45);
-      b.play('heave', .7); voice.grunt('brute');
-      const wave = yield* this.knot('l', .7, KNOT_BIG, () => b.koala.fist.r), bats = tries ? Math.min(1, back) : back;
-      b.play('hurl'); wave.speed = 10.5 + back * 1.6; voice.cold(back);
-      let sent = 0;
+      yield* this.wait(.55);
+      b.play('heave', .85); voice.grunt('brute');
+      const wave = yield* this.knot('l', .85, KNOT_BIG, () => b.koala.fist.r), bats = tries ? Math.min(1, back) : back;
+      b.play('hurl'); wave.speed = 9.2 + back * 1.4; voice.cold(back);
+      let sent = 0, clear = 0; // (clear: when the rider can have come down from the last hot one)
       for (;;) {
         while (!wave.arrived) yield;
         if (wave.returns === sent || wave.returns > bats) break;
-        // He has seen how that goes: he bats it back, with a hot one on its heels; the last time, twice.
-        sent = wave.returns; wave.speed = 0;
-        b.play('cock', .2); b.koala.jolt(.5); voice.clank(1.1, .5); this.shake = Math.max(this.shake, .3); this.fx.burst('cold', -13.2, 2.4, .3, 18, 10);
-        yield* this.wait(.2);
+        // He has seen how that goes: he bats it back, with a hot one on its heels; the last time, twice. (A rider close to him
+        // has it back with him before the hot one has left: it waits in his fist for that, and then for the rider to be clear.)
+        sent = wave.returns; wave.speed = 0; const pace = 10.7 + 1.1 * sent;
+        b.play('cock', CAUGHT); b.koala.jolt(.5); voice.clank(1.1, .5); this.shake = Math.max(this.shake, .3); this.fx.burst('cold', -13.2, 2.4, .3, 18, 10);
+        yield* this.wait(Math.max(CAUGHT, clear - this.away('l') / pace - this.time));
         b.play('hurl'); voice.cold(sent);
-        Object.assign(wave, { dir: 1, speed: 12.5 + 1.5 * sent, met: false, arrived: false, age: 0 });
-        yield* this.wait(.5);
-        b.play('snap'); this.chain.whip('hump', 'l', 13, BIG_HUMP, BIG_WIDE); voice.crack(false); this.fx.burst('hot', -13.4, .9, .3, 16, 8);
+        Object.assign(wave, { dir: 1, speed: pace, met: false, arrived: false, age: 0 });
+        for (let t = 0; t < .66; t += this.dt) { if (wave.arrived) wave.speed = 0; yield; }
+        b.play('snap'); this.cracks(11.4); clear = this.time + this.away('l') / 11.4 + .8;
       }
       if (wave.returns === sent) this.tasks.push(this.undo(wave)); else this.chain.remove(wave);
       if (wave.returns === sent) {
         // It ran out at the far end, past him. He laughs, and is nearer.
         tries++;
-        b.play('laugh'); voice.laugh('brute'); yield* this.wait(.5);
+        b.play('laugh'); voice.laugh('brute'); yield* this.wait(.6);
         yield* this.pullIn(1.1);
         if (at.x > -15.2) { yield* this.aboard(); return; }
         continue;
@@ -1959,21 +1988,23 @@ export class UtuEncounter implements BossEncounter {
       b.play('hurt');
       const x = at.x, to = Math.max(-20.5, x - 3.2);
       yield* this.over(.6, k => { at.x = lerp(x, to, k); if (this.fx.random() < .7) this.fx.burst('steel', at.x + 1.5, S.road + .3, .5, 3, 9, { up: 5, vx: -8 }); });
-      yield* this.wait(.35);
+      yield* this.wait(.75);
     }
   }
+  /** A hot one of his, or one with both hands. */
+  private cracks(speed: number, tall = false): void { this.chain.whip('hump', 'l', speed, tall ? TALL : BIG_HUMP, tall ? TALL_WIDE : BIG_WIDE); voice.crack(false); this.fx.burst('hot', -13.4, .9, .3, tall ? 30 : 16, 8); }
   /** Hand over hand. The chain comes up off the slab as he takes the weight on it, tight from his fists down to where it
    * is wedged; and the heat runs down it from him. The nearer to him, the more room there is under it. */
   private *pullIn(metres: number): Script {
     const b = this.brute, c = this.chain, x = b.self.at.x;
     b.play('haul'); voice.grunt('brute'); voice.tighten();
-    yield* this.over(.45, k => { c.slack = 1 - Math.min(1, k * 1.5); c.side = -.8 * Math.sin(Math.PI * k); c.level = lerp(LINK_HALF, TOW, k); c.tilt = -FALL * k; });
+    yield* this.over(.55, k => { c.slack = 1 - Math.min(1, k * 1.5); c.side = -.8 * Math.sin(Math.PI * k); c.level = lerp(LINK_HALF, TOW, k); c.tilt = -FALL * k; });
     c.shiver = .9; this.shake = Math.max(this.shake, .25); this.fx.burst('steel', 12.4, .9, .2, 12, 8);
     c.heat = 1; c.creepFrom = 'l'; voice.windup(true, .3);
-    yield* this.over(metres / 1.05 + .15, k => { b.self.at.x = x + metres * k; }, k => { c.creep = Math.min(1, k * 1.6); if (this.fx.random() < .3) this.fx.burst('steel', b.self.at.x + 1.5, S.road + .3, .5, 2, 7, { up: 4, vx: -8 }); });
+    yield* this.over(metres / 1.05 + .15, k => { b.self.at.x = x + metres * k; }, k => { c.creep = Math.min(1, k * 1.3); if (this.fx.random() < .3) this.fx.burst('steel', b.self.at.x + 1.5, S.road + .3, .5, 2, 7, { up: 4, vx: -8 }); });
     // (the heat goes out of it before it comes down)
     b.play('cruise'); yield* this.over(.18, k => { c.heat = 1 - k; }); voice.clank(.8, .4);
-    yield* this.over(.28, k => { c.slack = k; c.level = lerp(TOW, LINK_HALF, k * k); c.tilt = -FALL * (1 - k); });
+    yield* this.over(.42, k => { c.slack = k; c.level = lerp(TOW, LINK_HALF, k * k); c.tilt = -FALL * (1 - k); });
     c.creep = 1; c.creepFrom = 'r';
   }
   /** Hand over hand all the way: he has the slab. */
