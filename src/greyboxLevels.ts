@@ -58,9 +58,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.components.some(part => /^(S\d\d|WORLD) · /.test(part.nm ?? '')),
     load: () => import('./levels/treehouse-trail-greybox').then(module => (
       { level: module.TREEHOUSE_TRAIL_GREYBOX_LEVEL, bonus: module.TREEHOUSE_TRAIL_GREYBOX_BONUS })) },
-  // Banana Bay's campaign entry keeps the progress key of its earlier name, Beachside Run.
+  // Banana Bay's campaign entry keeps the progress key of its earlier name, Beachside Run. Its layout was drawn
+  // again in December 2026, and only that one is a coloured grey box.
   { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     bonusName: 'Bonus: Lifeguard Lockup (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
   // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run.

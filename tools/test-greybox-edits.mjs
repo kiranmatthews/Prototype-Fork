@@ -6,12 +6,12 @@ let wrong = 0; const check = (ok, what) => { if (!ok) wrong++; console.log(ok ? 
 try {
   const { loadGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
   const plain = { v: 1, name: 'An edit', spawn: [0, .1, 0], killY: -9, components: [{ t: 'platform', p: [0, -.5, 0], s: [6, 1, 6] }] };
-  for (const id of ['treehouse-trail-greybox', 'motu-beach-invitational-greybox']) {
+  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'motu-beach-invitational-greybox']) {
     const { entry, outdated } = await loadGreyboxLevel(id), data = entry.data, half = { ...data, components: data.components.slice(data.components.length >> 1) };
     check(outdated(plain), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(data) && !outdated(half), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
-  const { entry, outdated } = await loadGreyboxLevel('banana-bay-greybox');
+  const { entry, outdated } = await loadGreyboxLevel('ripcord-river-greybox');
   check(!outdated(plain) && !outdated(entry.data), `${entry.name}: its layout was never replaced, so every edit stays`);
 } finally { await server.close(); }
 process.exit(wrong ? 1 : 0);

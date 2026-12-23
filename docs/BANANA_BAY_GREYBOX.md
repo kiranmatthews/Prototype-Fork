@@ -6,6 +6,9 @@ that happens on them. Play it at `/?playtest&level=banana-bay-greybox`.
 
 The data is [`src/levels/banana-bay-greybox.json`](../src/levels/banana-bay-greybox.json). Each place is an editor group.
 
+An edit of an earlier layout that a browser still keeps moves aside as a level of its own, *Old Banana Bay*. It would hide
+this one otherwise. An edit of this layout stays where it is.
+
 ## What a player can rely on
 
 - **Short, short, LONG.** Decks and gaps come in bars: two easy gaps of about 3 m, then one that needs a full jump. The
