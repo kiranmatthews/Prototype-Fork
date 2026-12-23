@@ -1104,6 +1104,7 @@ const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
 const _boardLine = new THREE.Vector3(); // Player.boardLine
 const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
+const _hopEnd = new THREE.Vector3(); // Player.aimHop
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -18633,11 +18634,30 @@ export class Player {
         transfer,
         true,
       );
+      if (rail.hopsTo) this.aimHop(rail, level);
       if (perfect) this.applyPerfectGrind();
       // grind exits are board airs: no somersault
       return true;
     }
     return false;
+  }
+
+  /** A hop off a line with a drop beside it (`Rail.hopsTo`), as he leaves it: the sideways pace that has him over one of its lines as he
+   * comes down. With the stick in the middle that is the one he left, for as long as it runs on under him. */
+  private aimHop(from: Rail, level: Level): void {
+    const rise = this.airGravityAt(1), air = this.vVel / rise + this.vVel / Math.sqrt(rise * this.airGravityAt(-1));
+    if (!(air > 0)) return;
+    const ahead = this.speed * air, stick = this.grindAirLat * air; // (m along the line, and across it)
+    _hopEnd.copy(this.pos).addScaledVector(this.axisF, ahead);
+    const under = this.queryGround(level, this.axisF.x * ahead + this.axisL.x * stick, this.axisF.z * ahead + this.axisL.z * stick);
+    let best = Infinity;
+    for (const rail of from.hopsTo!(under !== null && this.pos.y - under.y < 4)) {
+      if (!rail.grindable || (stick === 0 && rail !== from)) continue;
+      const { point } = rail.closestXZ(_hopEnd), dx = point.x - _hopEnd.x, dz = point.z - _hopEnd.z;
+      if (Math.abs(dx * this.axisF.x + dz * this.axisF.z) > .5) continue; // (it does not run as far as that, or not yet)
+      const across = dx * this.axisL.x + dz * this.axisL.z, off = Math.abs(across - stick);
+      if (off < best) { best = off; this.grindAirLat = across / air; }
+    }
   }
 
   private stepFinished(dt: number, level: Level): void {

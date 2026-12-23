@@ -140,6 +140,21 @@ class Pilot {
   }
 }
 
+/** The same rider with a thumb that is still busy with the needle as he hops: over what comes at him he goes with the stick held against the way it leans, and lets go in the air. */
+class Thumb extends Pilot {
+  leant = 0;
+  *hop(to, charge = 2, at = 3) {
+    if (!this.on || Math.abs(to - this.x) >= .6) { yield* super.hop(to, charge, at); return; }
+    const held = -Math.sign(this.p.balance || this.p.balanceVel || 1) * .8; this.leant++;
+    for (let i = 0; i < charge; i++) yield { moveX: held, jumpHeld: true, grindHeld: true };
+    yield { moveX: held };
+    for (const from = this.t; this.t - from < 1.6;) {
+      if (this.t - from > .06 && (this.p.state === 'grind' || this.p.grounded && this.p.state !== 'air')) return;
+      yield { moveX: this.t - from < .2 ? held : Math.abs(this.x - to) < .5 ? 0 : Math.sign(to - this.x), grindHeld: this.p.vVel < at && this.t - from > .1 };
+    }
+  }
+}
+
 /** The same rider with no Grind button, and the stick held on forward: he runs her rails, and hops from one to the next. */
 class Runner extends Pilot { get on() { return super.on || this.p.tightropeWalking; } sample(d) { return { ...super.sample(d), moveY: 1, grindHeld: false }; } }
 
@@ -471,6 +486,38 @@ await withBlockworksRuntime(async r => {
       at(2); boss.shown.add('brood 2'); const pilot = new Pilot(r), on = () => d.ride && d.beat === 'torment'; run(pilot, 60, on); assert.ok(on(), 'never got on to her hair');
       const { health } = d; boss.ride.worn = 999; for (let i = 0; i < 51; i++) { step({ ...pilot.keep(), grindHeld: true }); assert.equal(p.state, 'grind', `it is gone from under him after ${round(i * dt)} s`); }
       assert.equal(d.health, health - 1, 'it came apart'); run(pilot, 5, () => p.state === 'dead'); assert.notEqual(p.state, 'dead', `and then he dies (${cause})`);
+    },
+
+    /** [hop] Over the sea, a hop off a line of hers comes down on a line of hers, wherever the stick was: across only when it was well over and there is one on that side. */
+    hop() {
+      const lean = (stick, name, want) => {
+        const x = d.rider.x; Object.assign(p, { balance: 0, balanceVel: 0 }); p.invulnTimer = 9;
+        for (let i = 0; i < 3; i++) step({ moveX: stick, jumpHeld: true, grindHeld: true }); step({ moveX: stick });
+        for (let n = 0; n < 90 && (n < 8 || p.state === 'air'); n++) step({ moveX: n < 12 ? stick : 0, grindHeld: p.vVel < 3 && n > 6 });
+        assert.equal(p.state, 'grind', `${name}, the stick at ${stick}: he is off it (${p.state}, x ${round(x)} to ${d.rider.x}, y ${d.rider.y})`);
+        const went = d.rider.x - x, way = Math.abs(went) < .9 ? 0 : Math.sign(went); if (want !== null) assert.equal(way, want, `${name}, the stick at ${stick}: from ${round(x)} to ${d.rider.x}`); p.balance = p.balanceVel = 0;
+      };
+      const still = () => { boss.script = boss.idle(); boss.marks.clear(); boss.warnings.length = 0; boss.blow = null; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0; };
+      const fresh = () => { for (const one of boss.tresses.all) one.worn = 0; };
+      // Round three: three of them, then two, then the one she hauls him in by.
+      at(2); boss.shown.add('brood 2'); let on = () => d.ride && d.beat === 'torment' && !boss.track.deckAt(d.rider.s + 12); run(new Pilot(r), 60, on); assert.ok(on(), 'never got on to her hair'); still();
+      const edge = () => { const xs = boss.tresses.left.map(one => one.xAt(d.rider.s)), x = d.rider.x; return [xs.some(at => at < x - 1), xs.some(at => at > x + 1)]; };
+      for (const stick of [-.35, .35, -.55, .55, 1, 1, .7, -1, -1, -.7, 1]) { fresh(); lean(stick, 'three left', Math.abs(stick) < .6 ? 0 : edge()[stick > 0 ? 1 : 0] ? Math.sign(stick) : 0); }
+      boss.ride.worn = 999; step({ grindHeld: true }); assert.equal(boss.ride.state, 'dying'); boss.tresses.gather(); lean(.4, 'one that comes apart', null); assert.equal(boss.ride?.state, 'lies', 'on to one that is whole');
+      for (let i = 0; i < 90; i++) { fresh(); step({ grindHeld: true, moveX: new Pilot(r).balance() }); p.balance = 0; }
+      for (const stick of [-.4, .4, 1, 1, -1, -1]) { fresh(); lean(stick, 'two left', Math.abs(stick) < .6 ? 0 : edge()[stick > 0 ? 1 : 0] ? Math.sign(stick) : 0); }
+      // Her tail, the bare line she leaves, and a lock of hers.
+      for (const [stop, up, name, most] of [[3, () => d.finale?.on, 'her tail', 60], [0, () => !!d.mount, 'a lock', 40]]) { at(stop); if (!stop) boss.shown.add('overture'); settle(); run(new Pilot(r), most, up); assert.ok(up(), `never got on to ${name}`); if (stop) boss.finale.tail.whips.length = 0; else still(); for (const stick of [-1, .5]) { lean(stick, name, null); assert.ok(up(), `back on ${name}`); } } // (a lock runs slantwise up to her head)
+      at(1); boss.script = boss.idle(); boss.track.plan = tile => ({ deck: tile < 5, rails: [true, true, true], frame: true }); p.pos.x = p.prevPos.x = boss.origin - 3.2; run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 44);
+      for (const stick of [-1, -.4, .4, 1, 1, 1]) lean(stick, 'a bare lane', Math.abs(stick) < .6 ? 0 : stick < 0 ? 0 : d.rider.x < 2 ? 1 : 0);
+    },
+
+    /** ...so whoever is still righting the needle as he hops gets through her worst: her hair, the climb and her tail. */
+    thumb() {
+      for (const [stop, end] of [[2, () => d.stop === 3], [3, () => d.defeated]]) {
+        at(stop); boss.shown.add('brood 2'); const pilot = new Thumb(r), fell = p.totalDeaths; run(pilot, 200, end);
+        assert.ok(end(), `never through stop ${stop}`); (report.thumb ??= []).push([pilot.leant, p.totalDeaths - fell]); assert.ok(pilot.leant > 1); assert.ok(p.totalDeaths - fell < 2, `${p.totalDeaths - fell} deaths at stop ${stop} (${cause})`);
+      }
     },
 
     /** Off the end of the deck in the middle of a lane he walks the rail, at a run and for as long as he likes; well off it he falls. */
