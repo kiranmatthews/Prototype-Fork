@@ -200,7 +200,7 @@ export class Slitherling {
     // (hopped off with most of it gone, the rest of it goes too)
     if (this.state === 'ridden') { if (this.popped > 4) return 'killed'; this.set('spent'); }
     if (gap > .4 || him.s > this.end + .2) return 'none';
-    if (this.state === 'lunge' && gap > -1.5 && !him.air && Math.abs(him.x - this.x) < 1 && him.y - this.y < .75) return rider.rail ? 'jolt' : rider.guarded ? 'none' : 'floored';
+    if (this.state === 'lunge' && gap > -1.5 && !him.air && Math.abs(him.x - this.x) < 1 && him.y - this.y < .75) return rider.rail ?? rider.walking ? 'jolt' : rider.guarded ? 'none' : 'floored';
     if (him.air) {
       this.snake.nodeAt(clamp(1 - (him.s - this.s) / (this.end - this.s), 0, 1), _at); const top = _at.y + crestHeight(SLITHER.radius);
       return rider.verticalSpeed < -1 && Math.abs(rider.position.x - _at.x) < 1 && prevY >= top - .25 && him.y <= top + .15 ? 'bounce' : 'none';

@@ -177,7 +177,7 @@ export class Snake {
     for (let i = 0; i < this.beads; i++) { this.burst.push(false); this.swell.push(1); }
     for (let i = 0; i < this.count; i++) for (const list of [this.nodes, this.prev, this.drawn, this.old]) list.push(new THREE.Vector3(0, -900, -i));
     this.rail = new Rail(this.nodes.map(node => node.clone()), false);
-    this.rail.grindable = false; this.rail.object.name = `${options.name} back`;
+    this.rail.grindable = this.rail.walkable = false; this.rail.object.name = `${options.name} back`;
 
     const cols = SNAKE_SIDES + 1, rows = this.rings + 1, vertices = cols * rows;
     this.position = new Float32Array(vertices * 3); this.normal = new Float32Array(vertices * 3);

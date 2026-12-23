@@ -188,8 +188,9 @@ export class Finale {
     const { show } = this; if (lane < 0 || lane >= LANES) return false;
     const from = show.riderS + show.pace * .4 + 1; return show.track.railEnd(lane, from) >= from + (tell + .5) * Math.max(10, show.pace);
   }
-  /** Never at a man with nowhere to go: she waits till there is a whole line beside him. */
-  private *fair(tell: number): Script { yield* this.until(() => this.show.riderHeld && (this.sound(this.show.laneNow - 1, tell) || this.sound(this.show.laneNow + 1, tell)), 4); }
+  /** Never at a man with nowhere to go: she waits till he is on a rail and there is a whole line beside him. (Five seconds: at a run he is off
+   * the far end of her longest island by then.) */
+  private *fair(tell: number): Script { yield* this.until(() => this.show.riderHeld && (this.sound(this.show.laneNow - 1, tell) || this.sound(this.show.laneNow + 1, tell)), 5); }
 
   /** Her eyes come up in the glass behind him, and look down the lane he is in. */
   private *glower(tell: number, also = -1): Script {
@@ -216,7 +217,7 @@ export class Finale {
   private *pincer(tell: number): Script {
     // (which leaves the one next to him, and that has to be a whole one)
     const pick = (): number => { const here = this.show.laneNow; if (here !== 1) return this.sound(1, tell) ? 2 - here : -1; const left = this.sound(0, tell), right = this.sound(2, tell); return left && right ? (this.show.dice.next() < .5 ? 0 : 2) : left ? 2 : right ? 0 : -1; };
-    yield* this.until(() => this.show.riderHeld && pick() >= 0, 4);
+    yield* this.until(() => this.show.riderHeld && pick() >= 0, 5);
     // (no such lane, no such trick: the one he is in, then)
     yield* this.glower(tell, pick());
   }
@@ -402,7 +403,7 @@ export class Finale {
       if (this.given >= this.limit) this.charge = Math.min(this.charge, COST * .9);
       else if (!this.onTail) while (this.charge >= COST && this.given < this.limit) { this.charge -= COST; this.give(1); }
       if ((this.tick -= dt) <= 0) { this.tick = .085; this.current.send(this.show.riderX, rider.position.y + .12, show.riderS + 1, show.pace + 34); }
-    } else { this.tricks = rider.trickLandings; if (rider.supported) this.lastLane = -1; }
+    } else { this.tricks = rider.trickLandings; if (rider.supported || rider.walking) this.lastLane = -1; }
 
     if (this.beamFor > 0 && !rider.guarded && !this.stone) {
       const open = this.beamLanes.some(at => Math.abs(show.across - laneX(at)) < 1.3) && show.above < 5; this.litFor = open ? this.litFor + dt : 0;
@@ -415,8 +416,8 @@ export class Finale {
     if (this.onTail) {
       for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return; } }
       if (tail.rail.totalLength - rider.railDistance < 1.1) { this.launched = true; this.rideAt = 0; rider.throwOff(13.5, 15.5); voice.boing(); voice.swoop(1); show.shake = Math.max(show.shake, .4); show.sparks.burst(rider.position.x, rider.position.y, rider.position.z, { count: 26, speed: 9, size: .18, up: 6, color: 0xfff6c8, to: 0xffa53a, life: .8, along: 9 }); }
-    } else if (tail.rail.grindable && !rider.guarded && rail && lane >= 0) {
-      // It lies along the middle lane: a grind that runs into it runs up on to it.
+    } else if (tail.rail.grindable && !rider.guarded && show.track.laneOfRail(rail ?? rider.walking) >= 0) {
+      // It lies along the middle lane: a grind that runs into it runs up on to it, and so does a man who walks the rail.
       const near = tail.rail.closest(rider.position); if (near.distance < 1.9 && Math.abs(near.point.x - rider.position.x) < .9 && near.point.y - rider.position.y > .1 && Math.abs(near.point.z - rider.position.z) < .7) rider.carryOnto(tail.rail);
     }
     if (this.launched) this.rideAt += dt;

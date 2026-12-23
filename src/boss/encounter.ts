@@ -63,7 +63,8 @@ export interface EncounterRider {
    * grind exit. Launches a rider who is not on one. */
   throwOff(up: number, forward: number): void;
   /** Carry the grind he is in straight on to a rail that lies along the one he is riding, rising to it as he would to
-   * any catch: the same grind, its speed and needle kept. False if he is not grinding, or it is out of reach. */
+   * any catch: the same grind, its speed and needle kept. One who is walking his rail is caught by it, on his board.
+   * False if he is on none, or it is out of reach. */
   carryOnto(rail: Rail): boolean;
   /** Knock the needle of the grind he is in this much further over (the whole arc is 1), the way it already leans: it is
    * flung there in about a fifth of a second, the thumb's to stop, and never by itself so far as to throw him. Nothing off the rails. */

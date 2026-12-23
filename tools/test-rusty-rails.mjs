@@ -24,7 +24,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), laneX = lane => (lane - 
 /** A rider with a thumb and a reaction time, who reads the fight off its diagnostics as a player reads it off the screen. */
 class Pilot {
   constructor(r) { Object.assign(this, { r, p: r.p, boss: r.l.boss, plan: null, seen: new Map(), past: [], tapUntil: 0, tapDir: 0, goalUntil: 0 }); }
-  get x() { return this.p.pos.x - this.boss.origin; } get s() { return -this.p.pos.z; } get t() { return this.r.frame / 60; }
+  get x() { return this.p.pos.x - this.boss.origin; } get s() { return -this.p.pos.z; } get t() { return this.r.frame / 60; } get on() { return this.p.state === 'grind'; }
   /** True once `now` has been true for a quarter of a second. */
   aware(key, now) { if (!now) { this.seen.delete(key); return false; } if (!this.seen.has(key)) this.seen.set(key, this.t); return this.t - this.seen.get(key) >= .26; }
   /** The needle, seen a sixth of a second late, pushed back for a moment or let go. */
@@ -57,10 +57,12 @@ class Pilot {
   /** A tap of Grind now and then. */
   tap(every) { return this.r.frame % every < 3; }
   think(d) {
-    const { p } = this, lane = d.rider.lane, on = p.state === 'grind', keep = () => this.keep();
+    const { p, on } = this, lane = d.rider.lane, keep = () => this.keep();
     if (on && this.was !== p.grindRail) this.landed = this.t; this.was = on ? p.grindRail : null;
     if (on && this.t - this.landed < .13) return keep();
     if (p.state === 'dead' || p.isBailing) return { moveY: 1 };
+    // (he ran off the deck with no Grind down and is walking the rail: on to his trucks)
+    if (p.tightropeWalking && !on) return { moveY: 1, grindHeld: this.tap(12) };
     if (d.finale) return this.last(d, d.finale, lane, on);
     if (d.mount) {
       const neck = d.stuck.find(one => one.index === d.mount.index), whip = Math.min(...(neck?.whips ?? []).filter(s => s > this.s - .5));
@@ -133,6 +135,9 @@ class Pilot {
     return on ? this.keep() : this.steer(laneX(lane), this.tap(20));
   }
 }
+
+/** The same rider with no Grind button, and the stick held on forward: he runs her rails, and hops from one to the next. */
+class Runner extends Pilot { get on() { return super.on || this.p.tightropeWalking; } sample(d) { return { ...super.sample(d), moveY: 1, grindHeld: false }; } }
 
 await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
@@ -404,8 +409,38 @@ await withBlockworksRuntime(async r => {
       }
     },
 
-    /** [walk] Off the end of the deck in the middle of a lane he walks the rail; well off it he falls. */
-    walk() {},
+    /** Off the end of the deck in the middle of a lane he walks the rail, at a run and for as long as he likes; well off it he falls. */
+    walk() {
+      const whole = { deck: true, rails: [true, true, true], frame: true }, bare = { ...whole, deck: false }, forward = { moveY: 1 }, s = () => -p.pos.z, x = () => p.pos.x - boss.origin;
+      const how = () => p.state === 'dead' ? cause : p.tightropeWalking ? 'walks' : p.state === 'ride' ? p.freeSkate ? 'rolls' : 'runs' : p.state;
+      // (twenty metres of deck before him; then three tiles bare, and two whole, over and over)
+      const start = (from, board, plan = tile => tile < 5 || (tile - 5) % 5 > 2 ? whole : bare) => {
+        at(1); boss.script = boss.idle(); boss.track.plan = plan; p.pos.x = p.prevPos.x = boss.origin + from; if (!board) p.pos.z = p.prevPos.z = -20;
+        for (let i = 0; board && !(i > 60 && p.grounded) && i < 120; i++) step({ ...forward, jumpHeld: i < 42 });
+      };
+      const to = (line, sample = forward) => { for (let i = 0; i < 60 * 6 && s() < line && p.state !== 'dead'; i++) step(sample); };
+      const hop = (sample = forward, down = sample) => { for (let i = 0; i < 3; i++) step({ ...sample, jumpHeld: true }); step(sample); assert.equal(p.state, 'air', 'a hop'); for (let i = 0; i < 60 && p.state === 'air'; i++) step(p.vVel < 3 ? down : sample); };
+      for (const lane of [0, 1, 2]) {
+        const aside = lane === 2 ? -1 : 1;
+        for (const off of [0, .9]) {
+          const from = `off the deck in lane ${lane}, ${off} m from the middle`; start(laneX(lane) + aside * off); to(40.4); assert.equal(how(), 'walks', from);
+          for (let i = 0; s() < 63.5 && i < 200; i++) { step(forward); assert.ok(how() === 'walks' && p.speed > 8.9 && d.rider.held, `${from}: he ${how()} at ${round(p.speed)} m/s, ${round(s() - 40)} m on`); if (i > 20) assert.ok(Math.abs(x() - laneX(lane)) < .01, `${from}: he is not on the line (${round(x())})`); }
+          to(64.6); assert.ok(how() === 'runs' && p.speed > 8.9 && p.pos.y < .01, `${from}: and the deck comes back under him (he ${how()} at ${round(p.speed)} m/s)`);
+        }
+        start(laneX(lane) + aside * 1.4); to(60); assert.equal(how(), 'pit', `1.4 m off the middle of lane ${lane} there is only the sea`);
+        start(laneX(lane) + aside * .9, true); assert.equal(how(), 'rolls'); to(40.8); assert.equal(how(), 'grind', `on his board he drops on to the rail of lane ${lane} with nothing pressed`);
+        start(laneX(lane), false, () => whole); for (let i = 0; i < 150; i++) { step({ ...forward, jumpHeld: i % 45 > 41 }); assert.ok(!p.tightropeWalking, `there is no wire over a whole deck (lane ${lane})`); }
+      }
+      // From the rail: on along it, over to the next, and on to his trucks from the air and from his feet.
+      start(0); to(44); hop(); assert.equal(how(), 'walks', 'he comes down on the rail he hopped from'); assert.ok(Math.abs(x()) < .01 && p.speed > 8.9); for (let i = 0; i < 30; i++) step(forward); assert.equal(how(), 'walks', 'and goes on');
+      step({ ...forward, grindHeld: true }); step({ ...forward, grindHeld: true }); assert.equal(how(), 'grind', 'Grind puts him on his trucks');
+      start(0); to(44); hop({ moveX: .5, moveY: .85 }); assert.equal(how(), 'walks', 'with the stick over it is the next rail'); to(s() + 4); assert.ok(Math.abs(x() - laneX(2)) < .01, `(${round(x())})`);
+      start(0); to(44); hop(forward, { ...forward, grindHeld: true }); assert.equal(how(), 'grind', 'and with Grind down he comes down grinding');
+      // Nothing she does is only for a man on his trucks: her tail takes him up off his feet, and at a run he outruns her head.
+      at(3); to(26); assert.equal(how(), 'walks'); boss.script = boss.finale.reach(); for (let i = 0; i < 60 * 8 && !d.finale.on; i++) step(forward); assert.ok(d.finale.on, `he runs up on to her tail (he ${how()})`);
+      at(3); boss.script = boss.finale.play(false, true); let ran = 0; const dead = p.totalDeaths; run(new Runner(r), 30, () => { ran += how() === 'walks' ? dt : 0; return d.beat === 'curtain' || p.state === 'dead'; });
+      assert.equal(p.totalDeaths, dead, `on foot he gets away from her head (${cause} after ${round(ran)} s on the rails)`); assert.ok(ran > 3, `most of it on the rails (${round(ran)} s)`); report.ran = round(ran);
+    },
   };
   for (const scene of Object.values(scenes)) scene();
   console.log(JSON.stringify(report));
