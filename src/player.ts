@@ -9639,10 +9639,11 @@ export class Player {
   }
 
   /** A knock to the needle of the grind he is in: flung `push` further over the way it leans. It is given as speed, which runs
-   * out there as any speed of the needle's does (stepBalanceCore), so it is seen to go, and can be met on its way. */
+   * out there as any speed of the needle's does (stepBalanceCore), so it is seen to go, and can be met on its way. It stops short
+   * of the end, but only just: one who was more than half way there already is off, unless he was on his way back. */
   private knockNeedle(push: number): void {
     if (this.state !== 'grind') return;
-    const over = Math.sign(this.balance || this.balanceVel || 1) * Math.min(push, Math.max(0, .9 - Math.abs(this.balance)));
+    const over = Math.sign(this.balance || this.balanceVel || 1) * Math.min(push, Math.max(0, .94 - Math.abs(this.balance)));
     if (TUNING.balanceInertia > 0) this.balanceVel = over * this.needleResponse; else this.balance += over;
   }
 
