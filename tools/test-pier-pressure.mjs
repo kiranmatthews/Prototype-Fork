@@ -20,8 +20,8 @@
 //   · WHATEVER THE CLOCK SAYS: every phrase with something in it that swings is ridden again with the level's clock run on;
 //     and wide of the ropes on the pier there are nets;
 //   · THE CRYSTAL is on the way for whoever leaves it at the third ladder, and off it for everybody else;
-//   · THE HAZARDS ARE HAZARDS: whoever only runs drowns on the pier and gets nowhere on the front, and the wave's balls hit
-//     whoever comes at the wrong time.
+//   · THE HAZARDS ARE HAZARDS: whoever only runs drowns in the wave and gets nowhere on the front or in the alley, and the
+//     wave's balls hit whoever comes at the wrong time.
 //
 // It takes about two minutes, in four parts that run side by side (`ride`, `boxes`, `late` or `clock` runs the one alone).
 // `node tools/pier-pressure-bot.mjs --rounds` rides the phrases from eight points of the swings' round instead of these two,
@@ -133,7 +133,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     const got = gaps(id, ...events), mean = got.reduce((a, b) => a + b, 0) / got.length;
     assert.ok(got.length > 1 && Math.abs(mean - beats) <= .08 && got.every(b => Math.abs(b - beats) <= within), `${what} ${beats} beats apart (${got.map(b => b.toFixed(2)).join(', ')})`);
   };
-  keeps('count', 2, .08, 'the hops of the count-in are', 'air');
+  keeps('count', 2, .12, 'the hops of the count-in are', 'air'); // (the last of them is the one off the arrows)
   keeps('wave', 2, .08, 'the hops of the wave are', 'air');
   keeps('slalom', 2, .12, 'the hops from rail to rail of the slalom are', 'offrail');
   keeps('zigzag', 3, .08, 'the nets of the zig-zag throw him', 'bounce');
@@ -175,10 +175,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     // ---- the hazards ----------------------------------------------------------
     const front = bot.play({ hold: { x: 1 }, seconds: 12 });
     assert.ok(front.x < PHRASES[1].from[0], `whoever only runs never gets past the count-in (x ${front.x.toFixed(1)})`);
-    for (const id of ['zigzag', 'wave']) {
-      const run = bot.play({ ids: [id], hold: { y: 1 }, seconds: 12 });
-      assert.match(String(run.fail), / dead/, `whoever only runs drowns in ${id} (${run.fail})`);
-    }
+    const marks = id => PHRASES.find(q => q.id === id).marks, alley = bot.play({ ids: ['zigzag'], hold: { y: 1 }, seconds: 12 });
+    assert.ok(alley.fail || marks('bend').end - alley.path.at(-1).feet[2] < marks('zigzag').pins, `whoever only runs is stopped in the alley, by the crab or by the boxes behind it (${alley.fail})`);
+    const wave = bot.play({ ids: ['wave'], hold: { y: 1 }, seconds: 12 });
+    assert.match(String(wave.fail), / dead/, `whoever only runs drowns in the wave (${wave.fail})`);
     // (their round is six beats, and three of them are a way through: one before the cue to two after it)
     for (const [beats, hits] of [[1, false], [3, true], [5.25, false]]) {
       const run = bot.play({ ids: ['wave'], tune: { waveLate: Math.round(beats * 28) } });

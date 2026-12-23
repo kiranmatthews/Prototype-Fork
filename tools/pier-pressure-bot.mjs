@@ -276,7 +276,9 @@ export function phrases(b, course) {
     *'bend*'() {
       const t = m.bend;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low - 2.2); yield* b.jump(14);
-      yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on); yield* b.hold(on, 30);
+      yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on);
+      // (by this way he comes off the rail at twenty metres a second, and would meet the bull before it is dizzy: so he brakes)
+      for (let i = 0; i < 24; i++) yield p.speed > 13 ? { y: -1 } : {};
     },
     // ---------------------------------------------------------------- the pier
     *slalom() {
