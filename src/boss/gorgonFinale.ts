@@ -250,14 +250,14 @@ export class Finale {
     for (let n = 0; n < times; n++) {
       show.beat = 'skip'; this.feel('swing'); tail.side = this.strikeSide = n % 2 ? -this.strikeSide : show.dice.sign(); voice.rattle(.8);
       const ahead = 1.6, s = show.riderS + Math.max(11, show.pace) * ahead; tail.s0 = s; tail.s1 = s; tail.slung = show.track.sidesAt(s) && show.track.plan(Math.floor(s / TILE)).deck ? LIP.y : 0; tail.go('cross', .6, .2); voice.swoop(.8);
-      for (let t = 0; t < 2.4 && show.riderS < s + 2.4; t += 1 / 60) {
+      for (let t = 0, lies = false; t < 2.4 && show.riderS < s + 2.4; t += 1 / 60) {
         const k = clamp(t / (ahead - .1), 0, 1); this.marked = [{ lane: -1, s0: s, fuse: k }];
         // (red, as whatever is to be hopped is, and all the way across: there is no lane to leave it for)
         tail.heat = clamp(t * 4, 0, 1);
-        if (t > .8 && Math.abs(show.riderS - s) < 1.6) { this.blow = { x: 0, s0: s - .62, s1: s + .62, high: .5, kills: false }; this.blowFor = .05; }
+        if (!lies && t > .8) { lies = true; this.blow = { x: 0, s0: s - .62, s1: s + .62, high: .5, kills: false }; this.blowFor = 1.6; }
         yield;
       }
-      tail.heat = this.marked.length = 0; tail.go('rest', .5, .15); this.feel('loom'); yield* this.wait(.3);
+      this.blow = null; tail.heat = this.marked.length = 0; tail.go('rest', .5, .15); this.feel('loom'); yield* this.wait(.3);
     }
   }
 
@@ -424,8 +424,12 @@ export class Finale {
       if (this.litFor > .06) { show.petrify(rider); return; }
     }
     const { blow } = this;
-    if (blow && !rider.guarded && !(this.stone && show.beat === 'curtain') && (blow.kills ? Math.abs(show.across - blow.x) < 1.35 : true) && show.riderS > blow.s0 && show.riderS < blow.s1 && show.above < blow.high) {
-      this.blow = null; if (blow.kills) { show.fell(rider, _a.set(show.origin + blow.x, .8, -blow.s1)); return; } voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return;
+    if (blow && !rider.guarded && !(this.stone && show.beat === 'curtain') && (blow.kills ? Math.abs(show.across - blow.x) < 1.35 : !!rail || rider.supported || !!rider.walking) && show.riderS > blow.s0 && show.riderS < blow.s1 && show.above < blow.high) {
+      this.blow = null; if (blow.kills) { show.fell(rider, _a.set(show.origin + blow.x, .8, -blow.s1)); return; }
+      // (what is red throws his needle if he lets it through under him; and once he has left the line he is over it, however late he left. So with this: it had him in the sea either way,
+      // and it only ever comes to one who is in trouble)
+      voice.boing(); if (!rail) { show.shake = Math.max(show.shake, .5); rider.tumble(-4); return; }
+      show.jar(rider); show.scraps.burst(rider.position.x, rider.position.y, rider.position.z, { count: 20, speed: 7, size: .24, up: 6, color: 0x4fe08f, to: 0x127a55, life: .8, spread: 1, along: rider.speed * .6 });
     }
     if (this.onTail) {
       for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.jar(rider); } }

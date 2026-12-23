@@ -236,15 +236,15 @@ await withBlockworksRuntime(async r => {
     boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
     // (The curtain goes up on her train where it is, before a step is taken. And whatever of hers is seen from here on the loading screen has been shown before, and put away as it was: nothing is made ready in the middle of a fight.)
     assert.equal(boss.rig.root.position.z, -boss.wagonS, 'the first picture has her train down the line'); assert.ok(boss.straight, 'made ready for the screen itself');
-    const were = [], ready = new Set(); boss.root.traverse(o => were.push([o, o.visible, o.frustumCulled]));
+    const were = [], ready = new Set(), named = o => o.name || named(o.parent); boss.root.traverse(o => were.push([o, o.visible, o.frustumCulled]));
     const seen = look => boss.root.traverseVisible(o => { if (o.isMesh && o.material.visible) look(`${o.material.uuid} ${[o.isInstancedMesh, o.instanceColor, o.morphTargetInfluences?.length].map(Boolean)}`, o); });
     boss.warm(true); seen((what, o) => { assert.equal(o.frustumCulled, false); ready.add(what); }); boss.warm(false);
-    for (const [o, visible, culled] of were) assert.ok(o.visible === visible && o.frustumCulled === culled, `${o.name} is left showing`);
-    boss.root.traverse(o => { if (o.material?.isShaderMaterial) assert.ok(o.userData.noShadow, `the light of ${o.name} throws a shadow`); });
+    for (const [o, visible, culled] of were) assert.ok(o.visible === visible && o.frustumCulled === culled, `something of ${named(o)} is left showing`);
+    boss.root.traverse(o => { if (o.material?.isShaderMaterial) assert.ok(o.userData.noShadow, `the light of ${named(o)} throws a shadow`); });
     assert.match(await readFile(new URL('../src/main.ts', import.meta.url), 'utf8'), /level\.boss\?\.straight\?'all'/, 'and the loading screen does as it asks');
     const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
     run(pilot, 300, () => {
-      if (r.frame % 5 === 0) { boss.present(1); seen((what, o) => assert.ok(ready.has(what), `${o.name || o.parent.name} is seen for the first time in the middle of it (stop ${d.stop}, ${d.beat})`)); }
+      if (r.frame % 5 === 0) { boss.present(1); seen((what, o) => assert.ok(ready.has(what), `something of ${named(o)} is seen for the first time in the middle of it (stop ${d.stop}, ${d.beat})`)); }
       if (won === null && d.defeated) won = time(); return p.state === 'finished';
     });
     Object.assign(report, { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events });
@@ -411,6 +411,16 @@ await withBlockworksRuntime(async r => {
         });
         for (let i = 0; i < 60 && p.state === 'air'; i++) step(rider.sample(d)); assert.ok(lain > 15 && p.state === 'grind' && boss.track.deckAt(-p.pos.z) === whole, `and he is over it (${lain}, ${p.state})`);
       }
+      // One who lets it through under his trucks has his needle thrown by it, once, as by any ripple: over the sea he can do without more than that. One who has left the rail is over it, however late he left.
+      for (const hops of [false, true]) {
+        at(3); const rider = new Pilot(r); let most = 0, low = 9; run(rider, 20, () => d.beat === 'glower' && p.state === 'grind'); finale.marked.length = 0; boss.script = (function* () { yield* finale.skip(1); yield* boss.idle(); })();
+        for (let i = 0; i < 200 && (i < 60 || tail.heat || p.state === 'air'); i++) {
+          const gap = tail.s0 + p.pos.z; step(rider.plan ? rider.sample(d) : hops && tail.heat && gap > 0 && gap < 1.5 ? rider.do(rider.hop(rider.x)) : rider.keep());
+          if (tail.heat && gap < .6) { most = Math.max(most, Math.abs(p.balance)); if (gap > -.6) low = Math.min(low, p.pos.y); }
+        }
+        for (let i = 0; i < 40; i++) step(rider.keep()); assert.ok(p.state === 'grind' && !p.isBailing && !boss.track.deckAt(-p.pos.z), `it has him in the sea, ${hops ? 'late' : 'not hopped'} (${p.state} ${cause})`);
+        assert.ok(low < .7 && (hops ? most < .35 : most > .35), `${hops ? 'a late hop is a hop' : 'it throws his needle'} (${round(most)}, ${round(low)} m up)`);
+      }
       assert.ok(seen.lock && seen.tress > 1 && seen.tail > 1 && seen.jar > 1 && seen.edge > 60, `too few to judge by: ${JSON.stringify(seen)}`); report.ripples = seen;
     },
 
@@ -576,7 +586,7 @@ await withBlockworksRuntime(async r => {
       for (const stands of [false, true]) {
         at(3); const { boulder } = boss.finale, rider = new Pilot(r); run(rider, 60, () => boulder.live && p.state === 'grind'); assert.equal(d.beat, 'escape');
         p.invulnTimer = 0; boss.orders.push(rider => rider.tumble(-4)); step({}); assert.ok(p.isBailing, 'he is knocked down'); let near = 99;
-        for (let i = 0; p.invulnTimer > 0 || p.isBailing; i++) { step(stands ? {} : rider.sample(d)); near = Math.min(near, d.rider.s - boulder.s); assert.ok(i < 300 && p.state !== 'dead'); } assert.ok(near > 6, `it is over him as he lies there (${round(near)} m behind)`);
+        for (let i = 0; p.invulnTimer > 0 || p.isBailing; i++) { step(stands ? {} : rider.sample(d)); near = Math.min(near, d.rider.s - boulder.s); assert.ok(i < 300 && p.state !== 'dead', 'it has him before he is up'); } assert.ok(near > 6, `it is over him as he lies there (${round(near)} m behind)`);
         const up = r.frame; run({ sample: d => stands ? {} : rider.sample(d) }, 14, () => p.state === 'dead' || d.beat === 'curtain');
         if (stands) assert.deepEqual([p.state, cause], ['dead', 'contact'], 'it does not wait for ever'); else assert.equal(d.beat, 'curtain', `he is up and away from it (${p.state} of ${cause} after ${round((r.frame - up) * dt)} s)`);
       }
