@@ -1,3 +1,4 @@
+import { arcade } from '../../parkKit/arcade';
 import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import { plume, volcano } from '../../parkKit/mountain';
@@ -34,7 +35,7 @@ export function fire(site: Site): Chute {
   site.keep(level(C.plot(GATE, [-28.6, 0, 89], [-33.5, 0, 91], [-38, 0, 87], [-37.2, 0, 80], sl, sr, [-19.6, 0, 69.5]), Y.landing), { ledge: .8 });
 
   // THE HIGH ROAD back up
-  P.strip(z, 'High road', 'promenade', WEST_ROAD, 7, { thick: 9, side: 'stone' });
+  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, inset: [2.5, 2] });
   site.keep(loop(C.offset(WEST_ROAD, 3.9, 'left'), C.offset(WEST_ROAD, 3.9, 'right')), { slope: 1.6, ledge: .6 });
   return tongue;
 }

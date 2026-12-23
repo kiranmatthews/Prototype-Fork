@@ -30,6 +30,8 @@ export interface ShoreOptions extends Omit<WallOptions, 'bands' | 'name'> {
   band?: number;
   /** The plain upright strip between two paints that meet. */
   divide?: string | null;
+  /** What a mouth is painted where it lies back: plain, so that it is read as a way in (and a pattern is not drawn out over it). */
+  mouthPaint?: string;
   mouths?: readonly ShoreMouth[];
   /** Stretches of the lip without a coping, though the wall stands there (a bridge or a flight lands on it): the middle and the width. */
   gaps?: readonly { at: readonly [number, number]; width: number }[];
@@ -39,7 +41,7 @@ export interface ShoreOptions extends Omit<WallOptions, 'bands' | 'name'> {
 }
 /** ONE wall under one lip (one body to the board), with its mouths, its paints, and its copings wherever it stands up. */
 export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foot: Curve; made: Wall; copings: Curve[] } {
-  const { paint, band = .6, divide = 'trim', mouths = [], gaps = [], least = 1.3, coping = {}, ...rest } = o, at = distances(lip), total = at[at.length - 1], n = lip.points.length;
+  const { paint, band = .6, divide = 'trim', mouthPaint, mouths = [], gaps = [], least = 1.3, coping = {}, ...rest } = o, at = distances(lip), total = at[at.length - 1], n = lip.points.length;
   const near = (q: readonly [number, number]): number => at[nearest(lip, q[0], q[1])], away = (i: number, s: number): number => { const d = Math.abs(at[i] - s); return lip.closed ? Math.min(d, total - d) : d; };
   const open = mouths.map(m => ({ ease: 7, steepest: 33, foot: 6, crown: 3.4, ...m, s: near(m.at) }));
   const mixed = (own: Along, key: 'steepest' | 'foot' | 'crown'): Along => (t, p, i) => open.reduce((v, m) => v + (m[key] - v) * ramp(away(i, m.s), m.width / 2 + m.ease, m.width / 2), along(own, t, p, i));
@@ -47,7 +49,7 @@ export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foo
   // (a round-over is there or it is not: one of a few centimetres is of no use to the board, and would cost the whole wall its rows)
   const crown: Along = (t, p, i) => { const r = along(round, t, p, i); return r < 1 ? 0 : r; };
   const made = wall(lip, { ...rest, steepest, foot, crown, name, bands: [band] }), columns = n + (lip.closed ? 1 : 0);
-  const paints = lip.points.map((p, i) => paint(p, i));
+  const paints = lip.points.map((p, i) => mouthPaint && open.some(m => away(i, m.s) < m.width / 2 + m.ease * .45) ? [mouthPaint, mouthPaint] as const : paint(p, i));
   made.surfaces.forEach((s, part) => { // (the band first, then the wall under it)
     const rows = s.positions.length / 3 / columns, parts = new Map<string, number[]>();
     for (let k = 0; k < s.indices.length; k += 3) {

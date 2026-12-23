@@ -9,7 +9,7 @@ import { DARK, PALE, type Site } from './site';
 export function west({ plan }: Site): void {
   const z = plan.zone('West plaza'), coast = WEST_COAST, ground = levee(0);
   z.ground('West plaza', 'plaza', C.plot(bank([-1, 36], [-74.5, -80]), [-78.5, .2, -83], coast, [-85.6, 0, 19], [-84.5, 0, 30], [-84, 0, 52], [-60, 0, 54], [-40, 0, 52], [-20, 0, 50], [-1, 0, 46.5]), [], { spacing: (x, q) => C.reach(RIVER, x, q).distance < 13 ? 2.7 : 6, finest: 2.7, relief: (x, q) => ground(x, q) });
-  z.face('West sea wall', 'stone', coast, -3.4, 'left');
+  z.face('West sea wall', 'stone', coast, -3.4, 'right');
   // to skate: a seat that bends like the river, a drift log, a board to manual on, a star
   P.ledge(z, 'Plaza seat', PALE, C.lift(C.spline([[-85.4, 12], [-82.4, 3], [-84.6, -8], [-82, -19], [-85.4, -29]], { step: 1.6 }), .55), { width: 1.5, base: 0 });
   z.rail(C.spline([[-80.5, -36, .5], [-79.2, -44, .75], [-81, -54, .55]], { step: 1.6 }), { paint: 'rail-teal', height: .6 });

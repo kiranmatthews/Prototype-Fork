@@ -18,13 +18,13 @@ export const MOUTHS = {
 
 export function river({ plan }: Site): void {
   const z = plan.zone('River'), depth = (p: Point): number => p[1] - bed(p[0], p[2]), to = (_: number, p: Point): number => bed(p[0], p[2]);
-  const outer = shore(z, 'River', RIVER, { down: 'in', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), gaps: [{ at: xz(pro(89.4)), width: 9 }],
+  const outer = shore(z, 'River', RIVER, { down: 'in', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), mouthPaint: 'lagoon-floor', gaps: [{ at: xz(pro(89.4)), width: 9 }],
     paint: ([x, , q]) => x > 43 && q > -56 ? ['band-coral', 'sun'] : q < -72 || x > 43 ? ['band', 'wave'] : q < -30.2 || x > 0 && q < -5.5 && x < 43.4 ? ['band-coral', 'reef'] : ['band', 'lagoon'] });
   // THE GREAT HONU lies in it: his whole outline is one coping, laid back at his nose, his tail and his hind flippers
   const t = honu(plan.zone('Honu'), 'The Great Honu', { at: HONU.at, way: HONU.way, y: 0, size: HONU.size });
-  const turtle = shore(z, 'Honu shore', t.lip, { down: 'out', to, foot: (_, p) => Math.max(.5, depth(p) * .84), mouths: t.mouths.map(m => ({ ...m, at: [m.at[0], m.at[1]] as XZ })), least: 1.6, paint: () => ['band-lava', 'lagoon'] });
+  const turtle = shore(z, 'Honu shore', t.lip, { down: 'out', to, foot: (_, p) => Math.max(.5, depth(p) * .84), mouths: t.mouths.map(m => ({ ...m, at: [m.at[0], m.at[1]] as XZ })), least: 1.6, mouthPaint: 'lagoon-floor', paint: () => ['band-lava', 'lagoon'] });
   // THE MARAE's shore: masonry, with point bars let into its low western side where one rides up on it
-  const isle = shore(z, 'Marae shore', MARAE_SHORE, { down: 'out', to, foot: (_, p) => Math.max(.8, depth(p) * .9), gaps: [{ at: xz(pro(111)), width: 9 }], mouths: [
+  const isle = shore(z, 'Marae shore', MARAE_SHORE, { down: 'out', to, foot: (_, p) => Math.max(.8, depth(p) * .9), gaps: [{ at: xz(pro(111)), width: 9 }], mouthPaint: 'basalt', mouths: [
     { at: [-5.6, -30.6], width: 10, ease: 5, steepest: 30, foot: 5, crown: 3.4 }, { at: [-22, -50], width: 11, ease: 5, steepest: 28, foot: 5, crown: 3.4 }, { at: [-37.6, -66.4], width: 6, ease: 4, steepest: 30, foot: 5, crown: 3.4 },
     { at: [37.3, -68.9], width: 11, ease: 5, steepest: 33, foot: 7, crown: 1.4 },
   ], paint: p => p[0] > -18 && p[2] < -60 || p[0] > 14 ? ['band', 'stone-pale'] : ['band', 'stone'] });
