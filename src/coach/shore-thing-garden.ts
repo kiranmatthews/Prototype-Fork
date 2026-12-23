@@ -12,7 +12,8 @@ const far = (d: number): number => SIDE + d;
 const riding = (n: Now): boolean => n.rider.onBoard && n.rider.speed > 5;
 
 // ---------------------------------------------------------------- getting on --
-export const mount3 = mounting('mount3', down(A.start + 14), down(A.slow[0][0] + 4), { ask: ['garden.mount'], askAfter: .2, nudges: ['garden.nudge', 'mount.longer'],
+/** (Not at once: the whole sea has just come into view, and he has something to say about that.) */
+export const mount3 = mounting('mount3', down(A.start + 26), down(A.slow[0][1] + 10), { ask: ['garden.mount'], askAfter: .2, nudges: ['garden.nudge', 'mount.longer'],
   fixes: { short: ['mount.short', 'mount.longer'], tapped: ['mount.hold', 'mount.longer'], walks: ['mount.walks', 'garden.nudge'], bump: ['garden.nudge', 'mount.longer'] } });
 /** (Only for somebody who still holds it.) */
 export const cruise3 = cruising('cruise3', down(A.start), down(A.slow[0][1]), n => n.hands.buttons.jump.down ? ['cruise.up'] : null, { askAfter: .5, passed: n => n.held('cruising', !n.hands.buttons.jump.down && n.hands.along > .3, .5), fixes: { holding: ['cruise.up'] } });

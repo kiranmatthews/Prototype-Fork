@@ -95,9 +95,10 @@ function shore(x: number, d: number): number {
   return mix(hill, S.bedY - .2, pond) - .03;
 }
 const OUT = [44, 34, 26, 20, 15, 11, 8, 6, 4.8, 4, 3.4, 3, 1.6, 0, -1.6, -3, -3.6, -5, -7.5, -11, -14, -18, -24, -36, -60];
-/** One stretch of it in one cloth. The steps are where the course has them, and upright. */
+/** One stretch of it in one cloth. The steps are where the course has them, and upright: one that ends at a step ends on its own
+ *  level, or the solid sand would run up the face like a ramp. */
 function stretch(x0: number, x1: number, tex: string, color: string, tile: number, nm: string, more: Parameters<typeof sheet>[7] = {}, rows: readonly number[] = OUT): void {
-  const X = new Set<number>([x0, x1]); for (let x = x0; x < x1; x += 2.4) X.add(x); for (const [k] of TOP) if (k > x0 && k < x1) { X.add(k - .004); X.add(k + .004); } for (const k of CUT_BACK) if (k >= x0 && k < x1) for (const by of [.9, 1.8, 3]) X.add(k + by);
+  const X = new Set<number>([x0, TOP.some(([k]) => k === x1) ? x1 - .004 : x1]); for (let x = x0; x < x1; x += 2.4) X.add(x); for (const [k] of TOP) if (k > x0 && k < x1) { X.add(k - .004); X.add(k + .004); } for (const k of CUT_BACK) if (k >= x0 && k < x1) for (const by of [.9, 1.8, 3]) X.add(k + by);
   const list = [...X].sort((a, b) => a - b).filter((x, i, all) => !i || x - all[i - 1] > .006 || TOP.some(([k]) => Math.abs(k - x) < .005));
   add(sheet(rows.length - 1, list.length - 1, (i, j) => [list[j], land(list[j], rows[i]), LINE + rows[i]], tile, tex, color, nm, more));
 }
@@ -206,7 +207,7 @@ const corner: [number, number][] = Array.from({ length: 13 }, (_, i): [number, n
 way([[S.climb[1] + 1, 0], ...corner, [A.x, -15], [A.x, -17], [A.x, -A.start]], 1.75, 'sunny-sand', '#fff6e4', 5.4, 'Sandy way', PATH, [1.75, 1.75, 1.75, 1.75, 1.8, 1.9, 2, 2.1, 2.3, 2.5, 2.7, 3, 3.3, 3.7, 4.1, 4.4, 4.6]);
 for (const [a, b] of [[A.start, A.ramps[0]], [A.ramps[0], A.ramps[1]], [A.ramps[1], A.ramps[2]], [A.ramps[2], A.steps], [A.steps + A.stepsRun, A.pools[0]], [A.pools[2], A.last], [A.last, A.sand[0] - 1]] as const) paved(a + .01, b - .01);
 // (the moss lies over all of it, from edge to edge, and frays where it begins and where it ends)
-for (const [a, b] of A.slow) { const n = Math.ceil((b - a) / 2.5), y = along(TERRACES, (a + b) / 2); add(sheet(n, 12, (i, j) => { const s = (j - 6) / 6, fray = i === 0 ? 1.1 * Math.sin(j * 2.3 + a) + .5 * Math.sin(j * 4.1) : i === n ? 1.1 * Math.sin(j * 1.9 + b) + .5 * Math.sin(j * 3.7) : 0;
+for (const [a, b] of A.slow) { const n = Math.ceil((b - a) / 2.5), y = along(TERRACES, (a + b) / 2); add(sheet(n, 24, (i, j) => { const s = (j - 12) / 12, fray = i === 0 ? .55 * Math.sin(j * .8 + a) + .2 * Math.sin(j * 2.3) : i === n ? .55 * Math.sin(j * .7 + b) + .2 * Math.sin(j * 2.1) : 0;
   return [A.x + s * 5.3, y - .03 + .05 - .03 * (Math.abs(s) > .9 ? 1 : 0) - (i % n ? 0 : .012), LINE - mix(a, b, i / n) - fray]; }, 8, 'coast-moss', '#dfeab8', 'Moss over the paving', { flat: true })); }
 
 /** Something with a side view, all the way across: `points` are metres down the way, and up. */

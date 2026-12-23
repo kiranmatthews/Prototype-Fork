@@ -28,7 +28,7 @@ export const GR = { ground: 1, boxes: 2, water: 3, play: 4, camera: 5, dressing:
 /** The one line that the side view is played on (z), and the level of its first decks. */
 export const LINE = -242, HIGH = 7.5;
 /** Into the screen: distances up the beach (-z). */
-export const BEACH = { rocks: [19, 37], boxes: 68, more: [76.5, 83.5, 90.5], crab: 116, gap: 2.3, log: 169, log2: 180, logY: .5, ledge: 193, ledgeY: 2, stop: 202, steps: [210, 217.5, 225], court: 225 } as const;
+export const BEACH = { rocks: [19, 37], boxes: 68, more: [76.5, 83.5, 90.5], crab: 114, gap: 2.3, log: 173, log2: 184, logY: .5, ledge: 193, ledgeY: 2, stop: 202, steps: [210, 217.5, 225], court: 225 } as const;
 /** From the side: x along the line. */
 export const SHORE = {
   turn: 14, narrow: 24, hop: 38,

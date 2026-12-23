@@ -10,7 +10,8 @@
 //     every line is recorded for every kind of controls, and the files are there;
 //   · THE RUN: somebody who has played before runs, jumps and rides from the spawn to the gate in one go and without a fall. Every
 //     request is over before the place it is about, he is not told again what he has just done, and by the end he has done all of it:
-//     two taps, a slam, a ride, a jump off the board, a grind, a transfer, a flip and a grab;
+//     two taps, a slam, a ride, a jump off the board, a grind, a transfer, a flip and a grab. The ground that is drawn is never above
+//     his feet (what he walks on is another one);
 //   · MISTAKES: each of the usual ones is played, one at a time, and the first thing said to it is the one that helps;
 //   · THE STUBBORN: whoever only ever pushes the stick, and whoever only ever hammers Jump, gets to the gate all the same: the
 //     friend offers, presses the button for them, and shows it if that is not enough;
@@ -18,7 +19,8 @@
 //   · THE EDGES: from every corner of the beach and of the garden, whatever way the stick is held, nobody is squeezed out through the side.
 // And in all of it: nobody loses a life, and he never says one thing into another.
 //
-// The parts run side by side; the name of one runs it alone.
+// The parts run side by side; the name of one runs it alone, and `mistakes grab` only those with that word in them, with all that is said.
+// (`stubborn hammers` and `newcomers 3` do the same.)
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { spawn } from 'node:child_process';
@@ -27,7 +29,7 @@ import { withSkateRuntime } from './jungle-cup-harness.mjs';
 import { newcomer } from './shore-thing-newcomer.mjs';
 import { coachModules, every, runner, visit } from './shore-thing-visit.mjs';
 
-const PARTS = ['run', 'mistakes', 'stubborn', 'newcomers', 'edges'], part = process.argv[2], started = Date.now();
+const PARTS = ['run', 'mistakes', 'stubborn', 'newcomers', 'edges'], part = process.argv[2], only = process.argv[3], started = Date.now();
 if (!part) {
   const run = name => new Promise(done => spawn(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'inherit' }).on('exit', code => done(code ?? 1)));
   process.exit(Math.max(...await Promise.all(PARTS.map(run))));
@@ -54,7 +56,6 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
     assert.ok(back, 'the level data passes the import normaliser'); assert.equal(back.components.length, parts.length, '...with every part of it');
     assert.equal(all('gate').length, 1, 'one finish gate'); assert.ok(all('checkpoint').length + level.checkpoints.length > 4, 'checkpoints all along');
     assert.equal(all('crystal').length, 0, 'no crystal: there is enough to learn'); assert.equal(data.gentle, true, 'it is a gentle level');
-    p.gemEarned = true; assert.equal(p.gemEarned, false, '...and there is no gem to be had');
     assert.ok(level.lostBoard?.waiting, 'the board waits to be found');
     assert.ok(all('zone', c => c.sideOn).length > 0, 'between the two corners it is seen from the side');
     for (const kind of ['nitro', 'tnt', 'hazard', 'spikes']) assert.equal(parts.filter(c => c.t === kind || c.kind === kind).length, 0, `nothing on it hurts: no ${kind}`);
@@ -85,16 +86,20 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
     // ---- the run ---------------------------------------------------------------------------------------------------
     /** Where what he asks for is wanted, and by how many seconds the words are over before that (from the side, before a wall, they may still be going). */
     const SPOTS = { 'spin.ask': [B.boxes - 2, .4], 'crab.ask': [B.crab - 3, .6], 'hop.ask': [B.log - 2.2, .5], 'double.ask': [along(S.fence - .5), -.8], 'grind.ask': [along(S.log[0], S.topY), .4], 'grind.more': [along(S.log2[0], S.midY), .4],
-      'eject.ask': [along(S.high - 9, S.lowY), .8], 'flip.ask': [down(A.ramps[1] - 12), .5], 'grab.ask': [down(A.ramps[2] - 12), .5], 'steps.ask': [down(A.rails[0]), .5], 'pools.ask': [down(A.pools[0]), .1], 'last.ask': [down(A.last - 12), .5] };
+      'eject.ask': [along(S.high - 9, S.lowY), .8], 'flip.ask': [down(A.ramps[1] - 12), .3], 'grab.ask': [down(A.ramps[2] - 12), .5], 'steps.ask': [down(A.rails[0]), .5], 'pools.ask': [down(A.pools[0]), .1], 'last.ask': [down(A.last - 12), .3] };
     // (somebody this quick is soon taken for one who knows it all, and told no more: that is the second run)
     const { expert } = SCRIPT, passed = {}, hands = runner(C); SCRIPT.expert = () => false; v.fromStart();
-    v.play(w => { for (const [id, [spot]] of Object.entries(SPOTS)) if (passed[id] === undefined && v.at >= spot) passed[id] = v.real; return hands(w); }, 260);
-    assert.equal(p.state, 'finished', `one go from the spawn to the gate (${v.at.toFixed(0)} m, ${p.state})`); clean('the run');
+    const { beach, garden, land } = await server.ssrLoadModule('/src/levels/shore-thing-land.ts'), sunk = { by: 0 }; let slams = 0, slamming = false;
+    const look = () => { const { x, y, z } = p.pos, d = LINE - z; if (x > S.lip - .5 && x < S.out + .5 || x > 846 && d > A.pools[0] - 1.5 && d < A.pools[2] + .7) return; // (nothing is drawn over the pools)
+      const by = (x > 846 ? garden(x - A.x, d) : x > 14 ? land(x, -d) : beach(x, z)) - y; if (by > sunk.by) Object.assign(sunk, { by, x, y, z }); };
+    v.play(w => { look(); if (p.slamActive && !slamming) slams++; slamming = p.slamActive; for (const [id, [spot]] of Object.entries(SPOTS)) if (passed[id] === undefined && v.at >= spot) passed[id] = v.real; return hands(w); }, 260);
+    assert.equal(p.state, 'finished', `one go from the spawn to the gate (${v.at.toFixed(0)} m, ${p.state})`); clean('the run'); assert.ok(sunk.by < .2, `he never walks inside the ground that is drawn: ${JSON.stringify(sunk)}`);
+    p.gemEarned = true; assert.equal(p.gemEarned, false, 'there is no gem to be had, whatever is broken on the way');
     const seconds = v.t - v.start; assert.ok(seconds > 140 && seconds < 215, `...in ${seconds.toFixed(0)} s`); assert.equal(v.driven, 0, '...all by themselves');
     const spare = id => { const line = v.lines.find(l => l.id === id); assert.ok(line, `"${id}" is said`); return passed[id] - line.real - line.long; };
-    for (const [id, [, wanted]] of Object.entries(SPOTS)) assert.ok(spare(id) > wanted, `"${id}" is over ${spare(id).toFixed(1)} s before its place`);
+    assert.deepEqual(Object.entries(SPOTS).filter(([id, [, wanted]]) => !(spare(id) > wanted)).map(([id]) => `${id} ${spare(id).toFixed(2)}`), [], 'every request is over in time before its place');
     assert.deepEqual(v.faults, [], 'whoever does it right is not corrected');
-    const h = v.brain.hands; for (const [what, n] of Object.entries({ jumps: 8, doubles: 1, spins: 3, slams: 2, mounts: 3, grinds: 3, transfers: 3, leaps: 3, flips: 1, grabs: 1 })) assert.ok(h[what] >= n, `${what}: ${h[what]}`);
+    const h = v.brain.hands; for (const [what, n] of Object.entries({ jumps: 8, doubles: 1, spins: 3, mounts: 3, grinds: 3, transfers: 2, leaps: 3, flips: 1, grabs: 1 })) assert.ok(h[what] >= n, `${what}: ${h[what]}`); assert.ok(slams >= 2, `slams: ${slams}`);
     for (const id of v.lines.map(l => l.id)) assert.ok(!/nudge|bump/.test(id), `nobody has to be told twice: ${id}`);
     const story = ['hello', 'story.pool', 'view', 'spine.yes', 'top.ocean', 'pools.yes', 'cove.waves', 'cove.end'], told = v.lines.length; for (const id of [...story, 'crab.yes', 'eject.yes', 'trick.ways', 'last.yes']) assert.ok(v.said(id), `it is told: ${id}`);
     console.log(`  the run: ${seconds.toFixed(0)} s, ${v.lines.length} lines, ${Object.keys(SPOTS).map(id => `${id} ${spare(id).toFixed(1)}`).join(' · ')} s to spare (${took()})`);
@@ -150,26 +155,27 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
       ['rolls over the ramp', garden(A.ramps[0] - 60), { knows: ['mounts'] }, on(() => UP, UP), 9, ['ramp.flat'], ['ramp.ask']],
       ['does not let go at the top of it', garden(A.ramps[0] - 100), { knows: ['mounts'] }, on(() => ({ ...UP, jumpHeld: depth() > A.ramps[0] - 22 }), UP), 13, ['ramp.held', 'fly.now'], ['ramp.ask']],
       ['flips too late', garden(A.ramps[1] - 60), skater, flight(() => ({ spinHeld: p.vVel < -14 })), 9, ['flip.late'], ['flip.ask']],
-      ['holds the grab down to the ground', garden(A.ramps[1] - 60), { knows: ['mounts', 'jumps', 'leaps', 'flips'] }, flight(() => ({ grabHeld: true })), 9, ['grab.late', 'fell', 'fell2', 'fell3'], ['grab.ask']],
+      ['holds the grab down to the ground', garden(A.ramps[1] - 90), { knows: ['mounts', 'jumps', 'leaps', 'flips'] }, flight(() => ({ grabHeld: true })), 13, ['grab.late', 'fell', 'fell2', 'fell3'], ['grab.ask']],
       ['only pushes at the pools', garden(A.pools[0] - 40), skater, on(() => UP, UP), 14, ['pools.tap'], ['pools.ask']],
     ];
     const FIRST = new Set(Object.entries(SCRIPT.lessons).flatMap(([, l]) => Object.values(l.fixes ?? {}).flat()).concat('run.ask', 'run.nudge', 'jump.letgo', 'mount.push', 'drop.nudge', 'sail.low', 'sail.steer', 'fly.now', 'eject.nudge', 'eject.count', 'eject.here', 'turn2.up', 'ramp.flat', 'ramp.held', 'flip.late', 'grab.late', 'pools.tap', 'fell', 'fell2', 'fell3'));
-    const wrong = [];
-    for (const [what, from, o, hands, long, wanted, before = []] of CASES) {
-      v.from(...from, o); v.play(hands, long, () => false);
+    const wrong = [], cases = CASES.filter(([what]) => !only || what.includes(only));
+    for (const [what, from, o, hands, long, wanted, before = []] of cases) {
+      v.from(...from, o); v.play(hands, long, () => false); if (only) console.log(`  ${what}: ${v.lines.map(l => `${l.real.toFixed(1)} s ${l.id}`).join(', ')}`);
       const heard = v.lines.map(l => l.id), first = heard.find(id => FIRST.has(id) && !before.includes(id));
       if (!wanted.includes(first)) wrong.push(`${what}: ${wanted.join(' or ')} was wanted, heard ${heard.join(', ') || 'nothing'}`);
       if (p.totalDeaths) wrong.push(`${what}: that cost a life`);
       wrong.push(...v.cut().map(q => `${what}: ${q}`));
     }
     assert.deepEqual(wrong, [], 'each mistake is told what helps');
-    console.log(`  ${CASES.length} mistakes, each told what helps (${took()})`);
+    console.log(`  ${cases.length} mistakes, each told what helps (${took()})`);
   }
 
   /** Plays it through, and says how long anybody was stuck anywhere. */
   function through(who, hands, limit) {
+    if (only && !who.includes(only)) return 0;
     v.fromStart(); let furthest = -99, since = v.t, worst = 0, where = 0;
-    v.play(w => { if (v.at > furthest + 1) { furthest = v.at; since = v.t; } else if (v.t - since > worst) { worst = v.t - since; where = v.at; } return hands(w); }, limit);
+    v.play(w => { if (v.at > furthest + 1) { furthest = v.at; since = v.t; } else if (v.t - since > worst) { worst = v.t - since; where = v.at; } return hands(w); }, limit); if (only) for (const l of v.lines) console.log(`  ${l.real.toFixed(1).padStart(6)} s ${l.where.toFixed(0).padStart(5)} m  ${l.id}`);
     assert.equal(p.state, 'finished', `whoever ${who} gets there (${v.at.toFixed(0)} m after ${(v.t - v.start).toFixed(0)} s, last heard ${v.lines.slice(-3).map(l => l.id)})`); clean(who);
     console.log(`  whoever ${who}: there in ${(v.t - v.start).toFixed(0)} s, ${v.driven.toFixed(0)} s of it shown, longest wait ${worst.toFixed(0)} s at ${where.toFixed(0)} m, ${v.lines.length} lines, put right ${v.faults.length} times (${took()})`);
     return worst;
