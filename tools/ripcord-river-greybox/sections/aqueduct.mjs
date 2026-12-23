@@ -1,5 +1,5 @@
-// 6. The aqueduct: a white road in the sky with pieces missing, and it comes down behind the boulder span by span. Verb: leap.
-import { Body, PAL, loc, lbox, crates, gateZone, falling, lip, chevrons, cliff, axisForward, axisRight, headwall } from '../parts.mjs';
+// 7. The aqueduct: a white road in the sky with pieces missing, and it comes down behind the boulder span by span. Verb: leap.
+import { Body, PAL, loc, lbox, crates, gateZone, falling, lip, chevrons, cliff, axisForward, axisRight, headwall, LENS } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, mix } from '../kit.mjs';
 import { MILL_END } from './mill.mjs';
 
@@ -29,7 +29,7 @@ export const aqueduct = {
     const edge = (s, l = -HW, r = HW, a = s - 12) => lip(c, 'Brink line', s, l, r, PAL.warn, .8, { cue: fall(a, s) });
     // --- out of the mill ---
     c.ground('Mill step', E, K.ch, { edge: s => { const g = lerp(9.5, 8.4, smooth((s - E) / 16)); return [-g, g]; }, color: PAL.cream, depth: 26, cols: 3 }); lip(c, 'Ledge line', K.ch, -8.4, 8.4, PAL.white, .8);
-    headwall(c, 'Mill rock', MILL_END - 15, { y0: c.y(E), gap: 17.5, over: 27, tall: 74, low: 46, spread: 120, color: '#a98d76', depth: 26, flat: .5, thin: r => r > 0 && r < 52 ? 2.4 : 26 });
+    headwall(c, 'Mill rock', MILL_END - 15, { y0: c.y(E), gap: 17.5, over: 27, tall: 74, low: 72, spread: 120, color: '#a98d76', depth: 26, flat: .5, thin: r => r < 0 ? 3 : r < 52 ? 2.4 : 26, shift: r => r < 0 ? 21 : r < 52 ? 24 : 0 }); // sheets where the mill's lens looks past their edge
     // --- the road, with pieces missing ---
     deck(K.ch, E + 43); deck(E + 43, K.g1, { front: false }); edge(K.g1); deck(K.g1e, K.h1); deck(K.h1, K.h1e, { l: .2, arch: false }); deck(K.h1e, MID); deck(MID, K.h2); deck(K.h2, K.h2e, { r: -.2, arch: false }); deck(K.h2e, K.g2); edge(K.g2);
     c.decal('Hole line', [[[K.h1 - .7, -HW], [K.h1, -HW], [K.h1, .2], [K.h1 - .7, .2]]], PAL.warn, { extra: { cue: fall(K.g1e, K.h1) } }); c.decal('Hole line', [[[K.h2 - .7, -.2], [K.h2, -.2], [K.h2, HW], [K.h2 - .7, HW]]], PAL.warn, { extra: { cue: fall(MID, K.h2) } });
@@ -62,7 +62,7 @@ export const aqueduct = {
     { const [x, z] = c.plan.world(E + 190, 0), lake = new Body('Valley river', { color: PAL.water }); lake.box([x + 30, low - .5, z - 40], [560, 1, 520]); c.put(lake.emit({ castShadow: false })); c.put({ t: 'pit', p: [n2(x + 30), n2(low + 2), n2(z - 40)], s: [560, 1, 520], invisible: true, nm: 'Valley river' }); }
     paces[3] = 23.5;
     const S = (x, o) => shots.push({ s: E + x, ...o });
-    S(30, { distance: 32, height: 10, fov: 56, lead: 2, lift: 3 }); S(66, { distance: 34, height: 12.5, fov: 54, lead: 5, lift: 1.6 }); S(134, { distance: 34, height: 13, fov: 54, lead: 6, lift: 1.4 }); S(163, { distance: 58, height: 21, fov: 45, orbit: 24, lead: 9, lift: 0 }); S(194, { distance: 58, height: 20, fov: 45, orbit: 22, lead: 9, lift: 0 });
-    S(221, { distance: 38, height: 12, fov: 52, orbit: 6, lead: 5, lift: 1.4 }); S(242, { distance: 34, height: 11, fov: 54, lead: 5, lift: 0 }); S(268, { distance: 34, height: 12, fov: 54, lead: 4, lift: 2 }); S(304, { distance: 34, height: 10, fov: 54, orbit: -14, lead: 2, lift: 4 }); S(336, { distance: 30, height: 9, fov: 54, orbit: -4, lead: 1, lift: 4 });
+    S(30, { distance: 36, height: 9, fov: 50, lead: 0, lift: 3.4 }); S(66, { ...LENS.road, height: 9.6 }); S(134, { ...LENS.road, height: 10 }); S(163, { distance: 58, height: 21, fov: 45, orbit: 24, lead: 9, lift: 0 }); S(194, { distance: 58, height: 20, fov: 45, orbit: 22, lead: 9, lift: 0 });
+    S(221, { ...LENS.road, height: 9.1, fov: 42, orbit: 6 }); S(242, { ...LENS.road, height: 8.3, lift: 1 }); S(268, { ...LENS.road, height: 9.1, lift: 2.6 }); S(304, { distance: 44, height: 9, fov: 43, orbit: -14, lead: 0, lift: 3.4 }); S(336, { ...LENS.gate, orbit: -2 });
   },
 };

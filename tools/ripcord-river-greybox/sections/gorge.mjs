@@ -1,5 +1,5 @@
-// 8. The flood gorge: the sluice house gives way and the river comes down after him. Verb: carve the banks, hop what the river left.
-import { Body, PAL, loc, lbox, crates, gateZone, falling, rubble, lip, chevrons, cliff, axisForward, axisRight, headwall, nosed } from '../parts.mjs';
+// 9. The flood gorge: the sluice house gives way and the river comes down after him. Verb: carve the banks, hop what the river left.
+import { Body, PAL, loc, lbox, crates, gateZone, falling, rubble, lip, chevrons, cliff, axisForward, axisRight, headwall, nosed, LENS } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, mix, clamp } from '../kit.mjs';
 import { SLUICE_END } from './sluice.mjs';
 
@@ -45,6 +45,6 @@ export const gorge = {
     // --- the river itself, either side of the last straight ---
     releases[4] = { from: G - 28, at: G + 13, drop: 0, rolling: true, quake: 1 };
     const S = (x, o) => shots.push({ s: G + x, ...o });
-    S(14, { distance: 27, height: 8, fov: 58, lead: 0, lift: 6 }); S(44, { distance: 30, height: 10, fov: 56, lead: 3, lift: 3.6 }); S(88, { distance: 28, height: 9.5, fov: 56, lead: 4, lift: 2.6 }); S(116, { distance: 29, height: 9, fov: 56, lead: 4, lift: 3 }); S(142, { distance: 27, height: 6.6, fov: 58, lead: 2, lift: 5 }); S(172, { distance: 31, height: 11, fov: 55, lead: 5, lift: 2.4 }); S(214, { distance: 32, height: 11, fov: 54, lead: 5, lift: 2.4 });
+    S(14, { distance: 27, height: 8, fov: 58, lead: 0, lift: 6 }); S(44, { ...LENS.bend, height: 8.3, lift: 3 }); S(88, { ...LENS.bend, height: 8.3 }); S(116, { ...LENS.bend, height: 7.9 }); S(142, { distance: 36, height: 6.6, fov: 48, lead: 0, lift: 3.6 }); S(172, { ...LENS.bend }); S(214, { ...LENS.road, height: 8.7 });
   },
 };

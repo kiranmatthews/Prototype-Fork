@@ -6162,7 +6162,10 @@ export class Level {
   }
   private resetSetPieces(hard: boolean): void {
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
-    this.setPieces.reset(course && start !== null ? point => course.project(point) < start - 1 : null, this.rollingBodies(true));
+    // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
+    const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
+    this.setPieces.reset(course && start !== null
+      ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity) : null, this.rollingBodies(true));
     this.syncSurfaceEdgeRails();
   }
   private setPieceImpact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void {
@@ -9371,7 +9374,7 @@ export class Level {
             const route = c.pts as [number, number, number][], [x, y, z] = route[0], radius = c.radius ?? 4;
             this.stone(x, y, z, z, c.speed ?? 20, radius);
             const st = this.stones[this.stones.length - 1]; st.mesh.name = c.nm ?? 'set piece boulder';
-            (this.hazardVisuals ??= new HazardVisuals(this.jungleStyle === 'greybox')).rollingBoulder(st.mesh, radius);
+            (this.hazardVisuals ??= new HazardVisuals(this.jungleStyle === 'greybox')).rollingBoulder(st.mesh, radius, data.boulderChase?.look);
             this.setPieces.addStone(st, route, c.speed ?? 20, c.cue);
           } else if (c.t === "stone") {
             const half = Math.abs(c.range ?? 20);
@@ -9594,7 +9597,7 @@ export class Level {
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
         this.stone(start[0],start[1],start[2],start[2],spec.speed,spec.radius);
         const st=this.stones[this.stones.length-1];st.mesh.name=`Rumblewater pursuit boulder ${i+1}`;stones.push(st);
-        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius);
+        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius,spec.look);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
       this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);

@@ -1,5 +1,5 @@
 // 3. The keystone hall: the boulder plugs the round gate behind you.
-import { Body, PAL, loc, lbox, crates, fruitLine, column, wings } from '../parts.mjs';
+import { Body, PAL, loc, lbox, crates, fruitLine, column, wings, pebble, gateZone } from '../parts.mjs';
 import { shade, hash, range, n2, lerp } from '../kit.mjs';
 import { GATE_A } from './stair.mjs';
 
@@ -19,12 +19,12 @@ export function refugeDoor(c, s, name, { w = 9.2 } = {}) {
   const y = c.y(s); c.put({ t: 'tumblezone', checkpointTrip: true, p: c.p(s + .4, 0, 5.8), s: [w, 12, 1.4], yaw: c.yaw(s), nm: `${name}: board trip` });
   c.put({ t: 'platform', p: c.p(s + .4, 0, .11), s: [w, .22, .9], yaw: c.yaw(s), tex: 'solid', color: PAL.warn, edgeGrinding: false, nm: `${name}: sill` });
 }
-const A = GATE_A, B = GATE_A + 48;
+const A = GATE_A, B = GATE_A + 46;
 export const HALL_END = B;
 export const keystone = {
   key: 'keystone', name: 'The keystone hall',
   layout({ plan, relief }) { plan.go(B - plan.length); relief.to(B, -.6); },
-  build({ c, shots, shelters, releases, guide, act }) {
+  build({ c, shots, guide, act }) {
     gatehouse(c, 'Keystone gate', A, { height: 28, width: 40 }); refugeDoor(c, A, 'Keystone hall'); wings(c, 'Gate wing', A, { from: 10.3, len: 15, color: PAL.stone });
     c.ground('Hall floor', A, B, { w: 13.4, color: PAL.tealPale, depth: 8 });
     for (const e of [-1, 1]) c.wall('Hall wall', A + 3, B - 1, { u: e * 6.7, side: e, thick: 2, h: 8.4, color: e < 0 ? PAL.tealDark : shade(PAL.tealDark, -.06), chunk: 48 });
@@ -34,11 +34,11 @@ export const keystone = {
     for (const [s, e] of [[A + 18, -1], [A + 34, 1]]) { const p = loc(c, s, e * 5.3, c.y(s)); c.put(column('Lamp stand', p, 2.2, .35, PAL.cream, { sides: 6, cap: true }).emit({ solid: true })); const l = new Body('Lamp', { color: PAL.lamp }); l.box([p[0], p[1] + 2.6, p[2]], [.55, .6, .55]); c.put(l.emit({ emissive: '#ff9a3c' })); }
     c.put({ t: 'checkpoint', p: c.p(A + 22, 0), yaw: c.yaw(A + 22), nm: 'Keystone hall checkpoint' });
     act(A + 19.4, 'spin');
-    crates(c, A + 36, -4.4, [[0, 0], [1, 0], [0, 0, 1], [0, 1]]); crates(c, A + 28, 4.6, [[0, 0], [1, 0], [2, 0]]);
+    // A chip off it gets in where it cannot.
+    pebble(c, 'Little stone, the first', [A + 1, 2.6], [A + 16.5, 3.4], { zone: gateZone(c, A + 8, 9, 8, 2), delay: .9, seconds: 1.7, r: .55 });
+    crates(c, A + 34, -4.6, [[0, 0], [1, 0], [0, 0, 1], [0, 1]]); crates(c, A + 28, 4.6, [[0, 0], [1, 0], [2, 0]]);
     guide([[A + 24, 0], [B, 0]], { from: A + 27, to: B - 2 });
-    gatehouse(c, 'Hall end', B - 3.2, { height: 20, width: 26, depth: 3.2, half: 4.6, top: 7, socket: 1, color: PAL.teal, trim: PAL.teal });
-    wings(c, 'Hall wing', B - 3.2, { from: 6.5, len: 5.4, n: 2, color: PAL.tealPale, solidOnly: true, high: 1.5 });
-    shelters.push({ entry: A, exit: B });
+    wings(c, 'Hall wing', B - .4, { from: 6.5, len: 5.4, n: 2, color: PAL.tealPale, solidOnly: true, high: 1.5 });
     shots.push({ s: A - 12, distance: 20, height: 4.8, fov: 54, lead: 0, lift: 2.6 }, { s: A + 3, distance: 14, height: 4, fov: 52, lead: 1, lift: 2.2 }, { s: A + 26, distance: 13.5, height: 4.2, fov: 50, lead: 2, lift: 1.8 }, { s: B - 6, distance: 15, height: 4.2, fov: 52, lead: 1, lift: 2.2 });
   },
 };

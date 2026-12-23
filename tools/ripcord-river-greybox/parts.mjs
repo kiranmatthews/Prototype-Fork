@@ -75,9 +75,10 @@ export function avenue(c, name, stations, { u = 7.6, h = 9, r = .95, color = PAL
 
 /** The river god: a block face whose mouth is a doorway. Origin = the sill of the mouth, looking down-course.
  * k scales it; returns { face, brow, lids, eyes } bodies. */
-export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick, tooth = PAL.ivory, seed = 'god', mossy = 0, asleep = false, doorway = 3.9, doorTop = 5.6 } = {}) {
-  const face = new Body('River god: face', { color: stone }), brow = new Body('River god: brow', { color: stone }), lids = new Body('River god: eyelids', { color: shade(stone, -.1) }), eyes = new Body('River god: eyes', { color: '#6fe3f2' });
-  const q = (b, r, yy, w, h, f, d, color, o) => lbox(b, c, s, [r * k, y + (yy + h / 2) * k, (f - d / 2) * k], [w * k - .05, h * k - .05, d * k], color ?? tone(r, yy), o);
+export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick, tooth = PAL.ivory, seed = 'god', mossy = 0, asleep = false, doorway = 3.9, doorTop = 5.6, core = 0 } = {}) {
+  const face = new Body('River god: face', { color: stone }), heart = core ? new Body('River god: heart of the face', { color: stone }) : face, brow = new Body('River god: brow', { color: stone }), lids = new Body('River god: eyelids', { color: shade(stone, -.1) }), eyes = new Body('River god: eyes', { color: '#6fe3f2' });
+  // `core`: the blocks within that many metres of the middle are a body of their own, so the stone can punch them out while the rest only comes down.
+  const q = (b, r, yy, w, h, f, d, color, o) => lbox(b === face && Math.abs(r) * k < core ? heart : b, c, s, [r * k, y + (yy + h / 2) * k, (f - d / 2) * k], [w * k - .05, h * k - .05, d * k], color ?? tone(r, yy), o);
   const tone = (r, yy) => { const base = shade(stone, (hash(seed, r, yy) - .5) * .13); return mossy && hash(seed, 'm', r, yy) < mossy ? mix(base, PAL.moss, .75) : base; };
   const D = doorway / k, T = doorTop / k;
   // jaw either side of the mouth, three courses high
@@ -89,14 +90,14 @@ export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick
   for (let j = 0; j < 4; j++) q(face, (j - 1.5) * D * .52, T - 1.25, D * .36, 1.3, 4, 1.4, tooth, { taper: 1 });
   // nose, cheeks
   q(face, 0, T + 2.1, 5.2, 2.6, 6.4, 7, shade(stone, .06)); q(face, 0, T + 4.7, 4, 2.6, 5.2, 6, shade(stone, .03)); q(face, 0, T + 7.3, 3.2, 3.4, 4, 5);
-  for (const e of [-1, 1]) { q(face, e * 6.2, T + 2.1, 7.2, 3, 3.6, 6); q(face, e * 11.4, T + 1, 4, 5.5, 1.8, 5); }
+  for (const e of [-1, 1]) { q(face, e * 6.2, T + 2.1, 7.2, 3, 3.6, 6); q(face, e * 10.9, T, 5, 6.5, 1.8, 5); }
   // eye sockets, eyes, lids
   const shut = asleep ? [-1, 1].map(e => new Body(`River god: ${e < 0 ? 'right' : 'left'} eyelid`, { color: shade(stone, .04) })) : null;
   for (const e of [-1, 1]) { q(brow, e * 6.1, T + 5.1, 8.6, 5.2, .4, 3, PAL.dark); q(eyes, e * 5.9, T + 6, 4.4, 2.7, 1.7, 1.4, '#6fe3f2'); if (shut) { const b = shut[(e + 1) / 2]; q(b, e * 6.05, T + 5.2, 8.7, 5.2, 2.6, 1.6, shade(stone, .04)); q(b, e * 6.05, T + 5, 8.8, .8, 3.1, 1.6, shade(stone, -.34)); } else q(lids, e * 5.9, T + 5.7, 5.2, 3.4, 2.4, 1); q(brow, e * 11.8, T + 5, 3.4, 6.6, 2.2, 5); }
   // brow, crown of river reeds
   q(brow, 0, T + 10.4, 6.4, 3, 4.6, 6, shade(stone, .05)); for (const e of [-1, 1]) { q(brow, e * 6.7, T + 10.3, 7.4, 2.4, 4.4, 6, shade(stone, .09), { roll: e * (asleep ? -5 : 5) }); q(brow, e * 12.4, T + 10.4, 4.4, 4, 2.6, 5); }
   for (let j = 0; j < 9; j++) { const r = (j - 4) * 3.5, h = 5 + 5.5 * Math.cos((j - 4) / 3.1); q(brow, r, T + 13, 3.3, h, 2.4 - Math.abs(j - 4) * .35, 5, j % 2 ? accent : shade(stone, -.04)); }
-  return { face, brow, lids, eyes, shut };
+  return { face, heart, brow, lids, eyes, shut };
 }
 
 /** A pipe laid along the course: two transitions with a flat between, its floor flush with the road. */
@@ -105,6 +106,14 @@ export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = 
   return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, tex: 'solid', color, ...extra, nm: name });
 }
 
+/** Chase lenses. The camera flies ahead of the rider and looks back: a long lens keeps the stone big behind him and still shows a second of road.
+ *  road: straights and wide bends. bend: walls closer than about 60 m of radius. low: a drop or a kicker, seen from under it. */
+export const LENS = {
+  road: { distance: 41, height: 8.6, fov: 39, lead: .5, lift: 2 },
+  bend: { distance: 35, height: 8.4, fov: 44, lead: 1, lift: 2.2 },
+  low: { distance: 38, height: 6, fov: 38, lead: 0, lift: 2.4 },
+  gate: { distance: 30, height: 5.2, fov: 45, lead: 0, lift: 2.6 }, // about 35 m before a gate: the lens has to fit under its lintel first
+};
 /** Tree of the ending: a flared trunk with a stacked crown. */
 export function tree(trunks, crowns, [x, y, z], h, r, seed, { crown = 5.5, leaf = PAL.leaf, lean = 0, tiers = 3, base = PAL.trunk } = {}) {
   const dx = (hash(seed, 'x') - .5) * lean * 2, dz = (hash(seed, 'z') - .5) * lean * 2, bark = shade(base, (hash(seed, 'b') - .5) * .2);
@@ -126,8 +135,8 @@ export function chevrons(c, name, stations, u, { size = 1.6, color = PAL.safe, s
 /** Banded hazard edge: a strip along the brink of a gap or a ledge. */
 export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7, extra) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color, { extra });
 /** A rock face square across the course, with room for a gate in the middle: `gap` metres clear to each side up to `over`. */
-export function headwall(c, name, s, { y0, gap = 12, over = 24, spread = 84, low = 40, tall = 60, color = '#a59b88', step = 10.5, back = 0, depth = 22, flat = 1, thin } = {}) {
-  const b = new Body(name, { color }), slab = (r, y, w, h, f, tone) => { const D = thin?.(r) ?? depth; return lbox(b, c, s, [r, y0 + y + h / 2, f - D / 2 - back], [w - .08, h, D], shade(color, tone + (hash(name, r, y) - .5) * .12)); };
+export function headwall(c, name, s, { y0, gap = 12, over = 24, spread = 84, low = 40, tall = 60, color = '#a59b88', step = 10.5, back = 0, depth = 22, flat = 1, thin, shift } = {}) {
+  const b = new Body(name, { color }), slab = (r, y, w, h, f, tone) => { const D = thin?.(r) ?? depth; return lbox(b, c, s, [r, y0 + y + h / 2, f - D / 2 - back + (shift?.(r) ?? 0)], [w - .08, h, D], shade(color, tone + (hash(name, r, y) - .5) * .12)); };
   for (const e of [-1, 1]) for (let r = gap + step / 2, j = 0; r < spread; r += step, j++) { const h = tall * (1 - j * .045) + 13 * hash(name, 'h', e, j), f = -j * 1.3 * flat + 2.6 * hash(name, 'f', e, j), a = h * (.3 + .12 * hash(name, 'a', e, j)), m = h * .42; slab(e * r, -low, step, low + a, f, -.06); slab(e * (r + .5), a, step * .95, m, f - 1.8 - 1.6 * hash(name, 'g', e, j), .02); slab(e * (r + 1), a + m, step * .84, Math.max(4, h - a - m), f - 4.6, .1); }
   for (let r = -gap + step / 2, j = 0; r < gap; r += step, j++) { slab(r, over + 2 * hash(name, 'o', j), step, tall * .34 + 8 * hash(name, 'p', j), 1 - 2 * hash(name, 'q', j), .02); slab(r, over + tall * .34 + 3, step * .9, tall * .22 + 9 * hash(name, 'r', j), -3, .1); }
   c.put(b.emit({}));
@@ -157,6 +166,26 @@ export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split,
 /** A slab or pillar that comes down on the lane well ahead of the rider, then is an obstacle until the boulder comes. */
 export function falling(c, body, { at, delay = .1, seconds = 1, turn, axis, pivot, move, quake = .45, dust = 3, shake, ease = 'fall', burst = 15, extra = {}, zone } = {}) {
   return c.put(body.emit({ solid: true, cue: { by: 'runner', zone: zone ?? gateZone(c, at), delay, ...(shake ? { shake } : {}), seconds, ease, quake, dust, from: { ...(turn ? { turn, axis, pivot } : {}), ...(move ? { move } : {}) }, ...(burst ? { burst } : {}) }, ...extra }));
+}
+/** A piece of the mountain the blast has thrown: unseen until then, it comes over the rider's head and is part of the road when he gets there.
+ *  Lands `delay + seconds` after the stone breaks through at `zone`, flying in from `back` metres up-course and `up` metres above. */
+export function thrown(c, body, s, u, { zone, delay = .1, seconds = 1.2, back = 46, up = 38, side = 0, spin = 250, quake = .6, dust = 4, solid = true, burst = 15 } = {}) {
+  const h = rad(c.plan.at(s).h), move = [-Math.sin(h) * back + Math.cos(h) * side, up, Math.cos(h) * back + Math.sin(h) * side].map(n2);
+  return c.put(body.emit({ solid, cue: { by: 'boulder', zone, delay, seconds, ease: 'linear', hidden: true, from: { move, turn: spin, axis: axisRight(c, s), pivot: loc(c, s, u, c.y(s) + 1.2, 0).map(n2) }, burst, quake, dust } }));
+}
+/** A stone no bigger than a football that has got loose from the big one: it rolls in and stops beside the road. Harmless. */
+export function pebble(c, name, from, to, { zone, r = .62, delay = .05, seconds = 1.5, lift = .5, quake = .12 } = {}) {
+  const p = c.p(to[0], to[1], r).map(n2), a = c.p(from[0], from[1], r + lift), move = a.map((k, i) => n2(k - p[i])), L = Math.hypot(move[0], move[2]), b = new Body(name, { color: PAL.stoneDark });
+  b.blob(p, [r, r, r], '#3d4149', name, .1); b.box([p[0] + r * .2, p[1] + r * .62, p[2]], [r * .9, r * .5, r * .5], 20, '#efe3c6');
+  return c.put(b.emit({ solid: false, cue: { by: 'runner', zone, delay, seconds, ease: 'launch', hidden: true, from: { move, turn: n2(-L / r * 180 / Math.PI), axis: [n2(-move[2] / L), 0, n2(move[0] / L)], pivot: p }, quake, dust: .5 } }));
+}
+/** Someone enormous, up to the waist in the valley, holding a stone over his head. One of them has dropped his. */
+export function colossus(b, [x, y, z], h, { stone = true, color = '#c3b59a', yaw = 0, seed = 'col' } = {}) {
+  const k = h / 60, a = rad(yaw), c0 = Math.cos(a), s0 = Math.sin(a), q = (dx, dy, dz, w, hh, d, tone = 0, o = {}) => b.box([x + (dx * c0 + dz * s0) * k, y + dy * k, z + (-dx * s0 + dz * c0) * k], [w * k, hh * k, d * k], yaw, shade(color, tone + (hash(seed, dx, dy) - .5) * .06), o);
+  for (const e of [-1, 1]) { q(e * 5.4, -14, 0, 7.6, 34, 8, -.08); q(e * 11.6, 23, 0, 5.6, 17, 6.4, -.04, { roll: e * -14 }); q(e * 12.2, 38.5, .6, 4.9, 17, 5.6, .03, { roll: e * 9 }); q(e * 9.6, 48, .8, 6.4, 4, 7, .08, { roll: e * 16 }); }
+  q(0, 6, 0, 17, 8, 9, -.1); q(0, 16.5, 0, 19, 14, 10, 0); q(0, 24.6, 0, 23, 5, 10.6, .06); q(0, 32.4, 1.2, 9.6, 11.4, 9.4, .04); q(0, 35.4, 6.3, 10.4, 2, 2.4, .1); q(0, 29.4, 6.3, 6, 1.6, 1.8, -.3); q(0, 39.4, .8, 11.6, 3, 10.6, .1); // hips, chest, shoulders, head, brow, mouth, crown
+  for (const e of [-1, 1]) q(e * 2.5, 33.4, 6, 2.2, 1.6, 1.2, -.45);
+  if (stone) b.blob([x, y + 58.6 * k, z], [10.4 * k, 10.4 * k, 10.4 * k], '#3d4149', `${seed}s`, .06);
 }
 /** Water sheet between two edges of the course, following `y(s)`. Seen only. */
 export function water(c, name, a, b, { edge, y, ds = 6, color = PAL.water, extra = {} } = {}) {
@@ -191,7 +220,7 @@ export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds
   c.fruit(pts.filter((_, i) => i > 1 && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
   boxes.forEach((k, i) => { const [ds, up] = Array.isArray(k) ? k : [k, lift], p = at([ds, half + rise + .05, up]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
   for (const [ds, kd] of deckRow) { const p = at([ds, half + rise + 1.35, rise]); c.put({ t: 'crate', p: p.map(n2), kind: kd ?? 'wood', nm: `${name}: coping box` }); }
-  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26 }];
+  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26, stay: deckRow.length ? 88 : 60 }];
 }
 
 /** The red cord: strung across the way between two iron rings, and whipped aside by whoever runs through it. */

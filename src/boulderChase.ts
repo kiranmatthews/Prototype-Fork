@@ -36,6 +36,8 @@ export interface ChaseShot {
   /** Metres over the road that the lens looks at (default 1.6). */
   lift?:number;
 }
+/** Colours as #rrggbb: the stone, and one broad ring round it. */
+export interface BoulderLook { color:string; band?:string }
 export interface BoulderChaseData {
   /** One continuous camera/floor spine; shelters divide its pursuit into runs. */
   path:Point[];
@@ -55,6 +57,8 @@ export interface BoulderChaseData {
   /** Where the last run's stone rolls off the edge and falls. The path may go on beyond it for the runner,
    * who is out of danger there; without it the stone falls at the end of the path. */
   brink?:Point;
+  /** Grey boxes only: paint for the stones, so they stand out from the rock around them. */
+  look?:BoulderLook;
   /** One entry per run; null keeps that run's default release. */
   releases?:(BoulderRelease|null)[];
   /** Ordered keyframes. They replace the automatic refuge and release framing. */
@@ -116,10 +120,16 @@ function validStaging(d:BoulderChaseData,finish:number):boolean {
   }
   return true;
 }
+const HEX=/^#[0-9a-f]{6}$/i;
+const validLook=(look:unknown):look is BoulderLook=>!!look&&typeof look==='object'&&!Array.isArray(look)&&
+  Object.keys(look).every(k=>k==='color'||k==='band')&&HEX.test(String((look as BoulderLook).color))&&
+  ((look as BoulderLook).band===undefined||HEX.test(String((look as BoulderLook).band)));
+
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const d=value as BoulderChaseData;
-  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera'].includes(k)))return false;
+  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','look'].includes(k)))return false;
+  if(d.look!==undefined&&!validLook(d.look))return false;
   if(d.cameraMode!==undefined&&d.cameraMode!=='tunnel')return false;
   if(d.cameraPath!==undefined&&(!Array.isArray(d.cameraPath)||d.cameraPath.length<2||d.cameraPath.length>1024||!d.cameraPath.every(validPoint)||d.cameraPath.some((p,i)=>i>0&&Math.hypot(p[0]-d.cameraPath![i-1][0],p[2]-d.cameraPath![i-1][2])<.01)))return false;
   if(d.openingDrop!==undefined&&typeof d.openingDrop!=='boolean')return false;

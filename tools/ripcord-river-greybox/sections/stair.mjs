@@ -1,7 +1,7 @@
 // 2. The broken stair: a giant's staircase of terraces. Verb: drop, weave, bound.
-import { Body, PAL, loc, lbox, cliff, column, avenue, rubble, falling, crates, water, cascade, gateZone, axisForward, axisRight, lip, chevrons, nosed } from '../parts.mjs';
+import { Body, PAL, loc, lbox, cliff, column, avenue, rubble, falling, crates, water, cascade, gateZone, axisForward, axisRight, lip, chevrons, nosed, thrown, LENS } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, clamp } from '../kit.mjs';
-import { MOUTH } from './throat.mjs';
+import { MOUTH, blast } from './throat.mjs';
 
 const E = { t2: 176, t3: 238, stairs: [300, 313, 326], split: 339, neck: 402, brink: 458, far: 465, gate: 492 };
 export const GATE_A = E.gate;
@@ -28,10 +28,13 @@ export const stair = {
     c.ground('Gate terrace', E.far, E.gate, { w: 20, color: shade(col, -.03), depth: 16, cols: 3 });
     for (const [s, w] of [[E.t2, 11.4], [E.t3, half], [E.stairs[0], 10.4], [E.stairs[1], 10.4], [E.stairs[2], 10.9]]) lip(c, 'Ledge line', s, -w, w, PAL.white, .8);
     lip(c, 'Brink line', E.brink, -7, 7, PAL.warn, .8);
-    // Terrace 2: two blocks to weave through, then the drop.
-    rubble(c, 'Fallen block', 206, -4.6, [6.4, 2.6, 3], { color: PAL.stone }); rubble(c, 'Fallen block', 224, 4.8, [6.6, 3, 3], { color: PAL.stone });
-    guide([[180, 0], [188, 0], [203, 3.6], [209, 3.6], [221, -4], [228, -4], [238, 0]], { to: 236 });
-    crates(c, 206, 7.6, [[0, 0], [1, 0], [2, 0]]);
+    // Terrace 2: his face comes down round the rider. Each piece lands well ahead, left, right, left, and then it is something to weave through.
+    const chunk = (name, s, u, [w, h, d], o, tint = 0) => { const b = new Body(name, { color: PAL.stone }), y = c.y(s), n = Math.max(1, Math.round(w / 2.2)), e = Math.sign(u) || 1; // cut corner toward the open side
+      for (let i = 0; i < n - 1; i++) lbox(b, c, s, [u + e * ((i + 1.5) * w / n - w / 2), y - .4 + h / 2, 0], [w / n - .04, h - (i % 2) * .3, d - (i % 2) * .2], shade(PAL.stone, tint + (hash(name, s, i) - .5) * .16)); b.prism(nosed(c, s, u - e * (w / 2 - w / n / 2), [w / n - .04, d], { only: -e, cut: Math.min(1.3, w / n * .6), along: d * .6 }), y - .4, y + h - .4, shade(PAL.stone, tint + .06), { capBottom: true }); return thrown(c, b, s, u, { zone: blast(c), ...o }); };
+    chunk('Thrown block', 211, -5, [6.4, 3, 3.2], { delay: .06, seconds: .84, back: 40, up: 30, side: 4 }); chunk('Thrown block', 227, 5, [6.6, 3.4, 3.2], { delay: .16, seconds: 1.2, back: 48, up: 38, side: -6 }, .05); chunk('Thrown block', 253, -6.4, [6.4, 3.6, 3.4], { delay: .5, seconds: 1.7, back: 60, up: 52, side: 8, spin: 400 }, -.04);
+    for (const [s, u, w, delay, seconds, back, up] of [[196, -16, 4, .02, .7, 30, 24], [218, -19, 5.4, .2, 1, 40, 34], [236, -15.5, 3.4, .35, 1.3, 46, 40], [262, -20, 6, .6, 1.7, 58, 52]]) { const b = new Body('Thrown block, into the river', { color: PAL.stone }), y = c.y(s) - 3.6; b.blob([...loc(c, s, u, y + w * .2, 0)], [w * .62, w * .5, w * .62], shade(PAL.stone, (hash('tr', s) - .5) * .16), `tr${s}`, .2); thrown(c, b, s, u, { zone: blast(c), delay, seconds, back, up, solid: false, burst: undefined, dust: 5, quake: .15 }); }
+    guide([[180, 0], [190, 0], [207, 3.8], [214, 3.8], [223, -3.4], [231, -3.4], [238, 0]], { to: 236 });
+    crates(c, 209, 7.8, [[0, 0], [1, 0], [2, 0]]);
     // Terrace 3: a column twice the height of the road comes down across it.
     const fell = 270, by = c.y(fell) - .3, len = 16.8, col1 = new Body('Toppled column', { color: PAL.stone });
     for (let i = 0; i < 6; i++) lbox(col1, c, fell, [-13.5 + (i + .5) * len / 7, by + 1.5, 0], [len / 7 - .04, 3 - i * .1, 3 - i * .1], shade(PAL.stone, (hash('tc', i) - .5) * .14 + (i % 2 ? .05 : 0)));
@@ -65,6 +68,6 @@ export const stair = {
     // The terraces' own cascades, beside the road.
     for (const [a, b] of [[MOUTH + 4, E.t2], [E.t2, E.t3], [E.t3, E.stairs[0]], [E.stairs[0], E.neck], [E.neck, E.gate]]) { const y0 = c.y((a + b) / 2) - 3.2; const g = b === E.gate ? 21 : 26; water(c, 'River', a, b, { edge: () => [-g, -11.6], y: s => y0 }); const f = new Body('Cascade', { color: PAL.foam }), y1 = b === E.gate ? lake : c.y(Math.min(E.gate - 2, b + 12)) - 3.2; cascade(f, c, b, -g, -11.6, y0 + .02, Math.min(y1, y0 - 1), { f: -.3, out: clamp((y0 - y1) * .5, 1.4, 5), step: 2.1, seed: `rv${Math.round(a)}` }); c.put(f.emit({ doubleSided: true, castShadow: false })); }
     paces[1] = 22.4;
-    shots.push({ s: 220, distance: 30, height: 11, fov: 54, lead: 4, lift: 2 }, { s: 262, distance: 33, height: 11.5, fov: 54, lead: 5, lift: 2 }, { s: 300, distance: 33, height: 8.5, fov: 54, lead: 3, lift: 3.5 }, { s: 338, distance: 34, height: 12.5, fov: 54, lead: 6, lift: 2 }, { s: 400, distance: 31, height: 10, fov: 52, lead: 4, lift: 2.4 }, { s: 444, distance: 27, height: 7.2, fov: 54, lead: 2, lift: 3 });
+    shots.push({ s: 220, ...LENS.road, height: 9.1 }, { s: 262, ...LENS.road, height: 9.1 }, { s: 300, ...LENS.low }, { s: 338, ...LENS.road, height: 9, lift: 3.4 }, { s: 372, ...LENS.road, height: 9, lift: 3 }, { s: 400, ...LENS.road }, { s: 450, ...LENS.gate });
   },
 };

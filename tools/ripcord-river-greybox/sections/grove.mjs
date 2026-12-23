@@ -1,5 +1,5 @@
-// 10. The grove: the log runs on into the trees, the picture has come round behind him, and it is quiet.
-import { Body, PAL, loc, lbox, crates, gateZone, riverGod, tree, bush, fern, cascade, headwall, cord } from '../parts.mjs';
+// 11. The grove: the log runs on into the trees, the picture has come round behind him, and it is quiet.
+import { Body, PAL, loc, lbox, crates, gateZone, pebble, riverGod, tree, bush, fern, cascade, headwall, cord } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, mix, clamp } from '../kit.mjs';
 import { LOG_END, FAR } from './brink.mjs';
 
@@ -37,6 +37,7 @@ export const grove = {
     c.put(trunks.emit({}), crowns.emit({}), low.emit({ doubleSided: true }), far.emit({ castShadow: false }));
     { const b = new Body('Mossy log', { color: PAL.trunk }), s = K.log, y = c.y(s) + .22; for (let i = 0; i < 3; i++) { const r = -4.2 + i * 1.7; lbox(b, c, s, [r, y, 0], [1.66, .9, .95], shade(PAL.trunk, (hash('ml', i) - .5) * .2)); b.blob(loc(c, s, r, y + .42, 0), [.95, .22, .52], shade(MOSS, (hash('mn', i) - .5) * .2), `ml${i}`, .2, true); } c.put(b.emit({ solid: true })); }
     const sun = new Body('Sunlight on the path', { color: '#c9dc8a' }); for (const [i, s] of range(O + 12, K.glade - 6, 11.5).entries()) { if (brook(s) < 6) continue; const u = (hash('su', i) - .5) * 4, r = 1.3 + hash('sv', i), id = [], v = Array.from({ length: 7 }, (_, k) => { const q = [s + Math.sin(k / 7 * 6.28) * r * 1.5, u + Math.cos(k / 7 * 6.28) * r], [x, z] = c.plan.world(q[0], q[1]); return [x, c.y(q[0], q[1]) + .05, z]; }); for (let k = 1; k < 6; k++) id.push(0, k, k + 1); sun.add(v, id, '#c9dc8a'); } c.put(sun.emit({ doubleSided: true, castShadow: false }));
+    c.put({ t: 'checkpoint', p: c.p(O + 15, 0), yaw: c.yaw(O + 15), nm: 'Grove checkpoint' });
     cord(c, 'Ripcord, the other end', K.glade - 4, 4.1);
     // --- the glade: the god again, small, asleep and grown over; the way out is his mouth. He opens one eye. ---
     const back = { plan: { at: s => { const p = c.plan.at(s); return { ...p, h: p.h + 180 }; } }, yaw: s => n2(-(c.plan.at(s).h + 180)), y: s => c.y(s), put: (...o) => c.put(...o) }, gy = c.y(K.god - 1), god = riverGod(back, K.god + 5.6, gy, { k: .62, mossy: .42, asleep: true, seed: 'small', doorway: 2.5, doorTop: 4.2 });
@@ -46,6 +47,8 @@ export const grove = {
     { const t2 = new Body('Trees above the glade', { color: PAL.trunk }), k2 = new Body('Crowns above the glade', { color: PAL.leaf }); for (let i = 0; i < 13; i++) { const r = (i - 6) * 8 + 3 * (hash('ga', i) - .5); tree(t2, k2, loc(c, K.god + 17 + 4 * hash('gb', i), r, gy + 15 + 3 * hash('gc', i), 0), 9 + 4 * hash('gd', i), .9, `g${i}`, { crown: 7, leaf: leaf(`g${i}`), lean: 1 }); } c.put(t2.emit({}), k2.emit({})); }
     for (const e of [-1, 1]) { const f = new Body('Little fall', { color: PAL.foam }); cascade(f, back, K.god + 4.6, e * 11.6 - 1.5, e * 11.6 + 1.5, gy + 11, gy + .1, { f: 0, out: 1.3, step: 1.1, seed: `lf${e}` }); lbox(f, c, K.god + 1.6, [e * 11.4, gy + .1, 0], [5.6, .2, 5.4], PAL.water); c.put(f.emit({ doubleSided: true, castShadow: false })); const l = new Body('Lantern', { color: PAL.lamp }); lbox(l, c, K.god - 5, [e * 4.6, gy + 2.3, 0], [.5, .6, .5], PAL.lamp); const q = new Body('Lantern post', { color: PAL.woodDark }); lbox(q, c, K.god - 5, [e * 4.6, gy + 1, 0], [.26, 2.1, .26]); lbox(q, c, K.god - 5, [e * 4.6, gy + 2.72, 0], [.8, .16, .8], PAL.woodDark); c.put(l.emit({ emissive: '#ff9a3c' }), q.emit({})); }
     c.put({ t: 'gate', p: c.p(K.god - .4, 0), yaw: c.yaw(K.god) });
+    // The last word: he coughs, and a stone the size of a football rolls out and stops at the rider's feet.
+    pebble(c, 'Little stone', [K.god + 5, .2], [K.god - 8.5, 2.1], { zone: gateZone(c, K.glade + .5, 26, 8, 1.6, gy + 3) });
     crates(c, O + 24, -2.9, [[0, 0], [1, 0], [0, 0, 1]]); crates(c, K.log + 6, -2.8, [[0, 0], [1, 0], [0, 0, 1]]); crates(c, K.brook + 17, 3, [[0, 0], [1, 0], [2, 0], [1, 0, 1]]); crates(c, K.glade + 12, -8, [[0, 0], [1, 0], [0, 1], [0, 0, 1]]); crates(c, K.glade + 12, 8, [[0, 0], [1, 0], [0, -1], [0, 0, 1]]);
     guide([[O, 0], [K.log - 16, 0], [K.log, 1.6], [K.log + 12, 1.2], [K.glade, 0], [K.end, 0]], { from: O + 4, to: K.god - 6, step: 5.4 });
     { const a = c.plan.world(FAR - 8, 0), b = c.plan.world(K.end + 10, 0); c.put({ t: 'zone', p: [n2((a[0] + b[0]) / 2), 0, n2((a[1] + b[1]) / 2)], s: [150, 1, n2(Math.abs(a[1] - b[1]))], dir: 'S', nm: 'Grove: seen from behind' }); }

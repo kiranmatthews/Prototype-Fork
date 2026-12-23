@@ -64,7 +64,7 @@ const validPose = (value: unknown): value is CuePose => {
   const pose = value as CuePose;
   return (pose.move !== undefined || pose.turn !== undefined) &&
     (pose.move === undefined || vector(pose.move, 400)) &&
-    (pose.turn === undefined || finite(pose.turn, -720, 720)) &&
+    (pose.turn === undefined || finite(pose.turn, -3600, 3600)) &&
     (pose.axis === undefined || vector(pose.axis, 1) && Math.hypot(...pose.axis) > .1) &&
     (pose.pivot === undefined || vector(pose.pivot, 10000));
 };
@@ -322,15 +322,15 @@ export class SetPieces {
     body.mesh.updateWorldMatrix(true, false);
   }
 
-  /** `behind` answers whether a place lies before the restart: what already
-   * happened there stays, everything ahead is whole again. */
-  reset(behind: ((point: THREE.Vector3) => boolean) | null, parked: readonly RollingBody[] = []): void {
+  /** `behind` answers whether a place lies before the restart, for a cue set off by the rider or by a
+   * boulder: what already happened there stays, everything ahead is whole again. */
+  reset(behind: ((point: THREE.Vector3, by: SetPieceCue['by']) => boolean) | null, parked: readonly RollingBody[] = []): void {
     for (const body of this.bodies) {
       const at = body.trigger.placed ? body.trigger.centre : body.bounds.getCenter(this.point);
       const happened = body.phase !== 'ready' && body.phase !== 'waiting', broken = body.phase === 'broken';
       const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
-      if (pressed || happened && behind?.(at)) { this.clear(body); if (broken || under && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
+      if (pressed || happened && behind?.(at, body.cue.by)) { this.clear(body); if (broken || under && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
       else this.rest(body);
     }
     for (const stone of this.stones) {

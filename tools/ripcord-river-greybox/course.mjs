@@ -3,6 +3,7 @@ import { Plan, Relief, Course, range, clamp, n2, rollBall, smooth, lerp } from '
 import { throat, SPAWN } from './sections/throat.mjs';
 import { stair } from './sections/stair.mjs';
 import { keystone } from './sections/keystone.mjs';
+import { cistern } from './sections/cistern.mjs';
 import { spillway } from './sections/spillway.mjs';
 import { mill } from './sections/mill.mjs';
 import { aqueduct } from './sections/aqueduct.mjs';
@@ -11,7 +12,7 @@ import { gorge } from './sections/gorge.mjs';
 import { brink } from './sections/brink.mjs';
 import { grove } from './sections/grove.mjs';
 
-export const SECTIONS = [throat, stair, keystone, spillway, mill, aqueduct, sluice, gorge, brink, grove];
+export const SECTIONS = [throat, stair, keystone, cistern, spillway, mill, aqueduct, sluice, gorge, brink, grove];
 export const RADIUS = 8.2;
 
 export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key === 'grove' ? 0 : 90 } = {}) {
@@ -40,13 +41,13 @@ export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key =
   const at = s => { const [x, z] = plan.world(s); return [n2(x), n2(c.y(clamp(s, 0, plan.length))), n2(z)]; };
   const shots = ctx.shots.sort((a, b) => a.s - b.s).map(({ s, ...o }) => ({ at: at(s), ...o }));
   const releases = Array.from({ length: N }, (_, i) => ctx.releases[i] ? { ...ctx.releases[i], from: at(ctx.releases[i].from), at: at(ctx.releases[i].at) } : null);
-  const boulderChase = { path, cameraPath, radius: RADIUS, speed: 22, paces: Array.from({ length: N }, (_, i) => ctx.paces[i] ?? 22), headStart: 27, shelters: ctx.shelters.map(r => ({ entry: at(r.entry), exit: at(r.exit) })), ...(ctx.brink ? { brink: at(ctx.brink) } : {}), releases, shots, ...(ctx.courseCamera.length ? { courseCamera: ctx.courseCamera.map(k => ({ from: at(k.from), to: at(k.to) })) } : {}) };
+  const boulderChase = { path, cameraPath, radius: RADIUS, speed: 22, look: { color: '#3d4149', band: '#efe3c6' }, paces: Array.from({ length: N }, (_, i) => ctx.paces[i] ?? 22), headStart: 27, shelters: ctx.shelters.map(r => ({ entry: at(r.entry), exit: at(r.exit) })), ...(ctx.brink ? { brink: at(ctx.brink) } : {}), releases, shots, ...(ctx.courseCamera.length ? { courseCamera: ctx.courseCamera.map(k => ({ from: at(k.from), to: at(k.to) })) } : {}) };
   const lane = ctx.laneEnd ?? end; for (const s of range(0, lane, 6).reverse()) c.put({ t: 'camnode', p: at(s), radius: 0, nm: 'Travel line' });
   if (!c.out.some(k => k.t === 'gate')) c.put({ t: 'gate', p: at(plan.length - 8), yaw: c.yaw(plan.length - 8) });
   const lowest = Math.min(...range(0, plan.length, 5).map(s => c.y(s)));
   const level = { v: 1, name: 'Ripcord River (Grey Box)', spawn: c.p(SPAWN, 0, .15), startWarpPad: false, killY: Math.floor(lowest - 60), sky: 'day', keepPlayFog: true, cameraAirLift: 1, jungleStyle: 'greybox', jungleDepthFade: false,
-    medalTimes: { gold: 150, silver: 185, bronze: 230 },
-    groups: sections.map((s, i) => ({ id: i + 1, nm: `${i + 1}. ${s.name}` })),
+    medalTimes: { gold: 135, silver: 160, bronze: 200 },
+    groups: sections.map((s, i) => ({ id: i + 1, nm: `${i + 1}. ${s.name}`, editorOnly: true })),
     atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#9fc3dc', fallbackBottom: '#e9e4d6', fallbackFog: '#d9dfdf', fogEnabled: true, fogNear: 120, fogFar: 430, fogColor: '#cfdde2', ambientSky: '#e6eef6', ambientGround: '#a3947e', ambientIntensity: 1.25, sunColor: '#fff0d6', sunIntensity: 2.3, sunDirection: [.55, .7, -.45], fillColor: '#c5d6e8', fillIntensity: .45, drawDistance: 470, shadowStrength: .62 },
     boulderChase, components: c.out };
   ctx.line.sort((a, b) => a[0] - b[0]); ctx.acts.sort((a, b) => a.s - b.s); ctx.walks.sort((a, b) => a.s - b.s);

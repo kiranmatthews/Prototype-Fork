@@ -150,12 +150,13 @@ export class Course {
     for (let i = 0, cuts = range(a, b, chunk); i < cuts.length - 1; i++) {
       const S = range(cuts[i], cuts[i + 1], ds), nu = cols, base = this.plan.world((cuts[i] + cuts[i + 1]) / 2, 0), oy = Math.round(h((cuts[i] + cuts[i + 1]) / 2, 0)), o = [Math.round(base[0]), oy, Math.round(base[1])];
       const v = [], nm = [], idx = [], tints = [], P = (s, u, yy) => { const [x, z] = this.plan.world(s, u); return [x - o[0], (yy ?? h(s, u)) - o[1], z - o[2]]; };
-      const paint = c => hex(c).map(k => n3(linear(k))), light = paint(shade(color, .035)), mid = paint(shade(color, -.05)), wallTop = paint(sideColor ?? shade(color, -.26)), wallFoot = paint(shade(sideColor ?? color, sideColor ? -.35 : -.6));
+      const paint = c => hex(c).map(k => n3(linear(k))), // Bumps vanish from the front in a flat colour, so a crest is painted lighter and a trough darker.
+        tint = (s, u, k) => { const b = !y && part.bump ? clamp(part.bump(s, u, part) * .2, -.1, .1) : 0; return paint(shade(color, k + Math.round(b * 50) / 50)); }, wallTop = paint(sideColor ?? shade(color, -.26)), wallFoot = paint(shade(sideColor ?? color, sideColor ? -.35 : -.6));
       const push = (q, n, tint) => { v.push(...q.map(n2)); nm.push(...n.map(n3)); tints.push(...tint); return v.length / 3 - 1; };
       const cross = (p, q) => { const r = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...r) || 1; return r.map(k => k / l); }, sub = (p, q) => p.map((k, j) => k - q[j]);
       const uAt = (s, j) => { const [l, r] = edges(s); return lerp(l, r, j / (nu - 1)); };
       for (const s of S) for (let j = 0; j < nu; j++) { const u = uAt(s, j), e = .6, s0 = clamp(s - e, a + .001, b - .001), s1 = clamp(s + e, a + .001, b - .001);
-        const along = sub(P(s1, u), P(s0, u)), across = sub(P(s, u + e), P(s, u - e)); let n = cross(across, along); if (n[1] < 0) n = n.map(k => -k); push(P(s, u), n, Math.floor(s / band + .001) % 2 ? light : mid); }
+        const along = sub(P(s1, u), P(s0, u)), across = sub(P(s, u + e), P(s, u - e)); let n = cross(across, along); if (n[1] < 0) n = n.map(k => -k); push(P(s, u), n, tint(s, u, Math.floor(s / band + .001) % 2 ? .035 : -.05)); }
       for (let r = 0; r < S.length - 1; r++) for (let j = 0; j < nu - 1; j++) { const k = r * nu + j; idx.push(k, k + 1, k + nu + 1, k, k + nu + 1, k + nu); }
       const top = idx.length / 3;
       const face = (...q) => { const n = cross(sub(q[1], q[0]), sub(q[3], q[0])), k = v.length / 3, m = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4; for (const p of q) push(p, n, p[1] > m ? wallTop : wallFoot); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };

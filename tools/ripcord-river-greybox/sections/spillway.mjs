@@ -1,9 +1,9 @@
-// 4. The spillway: the boulder comes over the dam. Verb: carve. The pipes pay in boxes that only a hang reaches.
-import { Body, PAL, loc, lbox, cliff, column, rubble, falling, crates, water, gateZone, axisForward, axisRight, lip, chevrons, pipe, boxLine, avenue } from '../parts.mjs';
+// 5. The spillway: the boulder comes over the dam. Verb: carve. The pipes pay in boxes that only a hang reaches.
+import { Body, PAL, loc, lbox, cliff, column, rubble, falling, crates, water, gateZone, axisForward, axisRight, lip, chevrons, pipe, boxLine, avenue, LENS } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, clamp, rad } from '../kit.mjs';
-import { HALL_END } from './keystone.mjs';
+import { CISTERN_END } from './cistern.mjs';
 
-const A = HALL_END, P1 = A + 28, P1e = P1 + 86, W = P1e, DROP = W + 88, P2 = DROP + 14, P2e = P2 + 80, TURN = P2e + 6, OUT = TURN + 126, END = OUT + 22;
+const A = CISTERN_END, P1 = A + 28, P1e = P1 + 86, W = P1e, DROP = W + 88, P2 = DROP + 14, P2e = P2 + 80, TURN = P2e + 6, OUT = TURN + 126, END = OUT + 22;
 export const GATE_B = END;
 const swell = (s, a, b, k = 7) => smooth((s - a) / k) * smooth((b - s) / k);
 export const spillway = {
@@ -35,7 +35,7 @@ export const spillway = {
     for (const [s, at] of [[TURN + 40, TURN + 10], [TURN + 58, TURN + 28]]) { const b = new Body('Culvert ring', { color: PAL.cream }), y = c.y(s), n = 12; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n, r = 9.3; lbox(b, c, s, [Math.cos(a) * r, y + .2 + Math.sin(a) * r, 0], [1.6, 2.6, 4.6], i % 2 ? PAL.cream : shade(PAL.brick, .1), { roll: a * 180 / Math.PI }); }
       for (const e of [-1, 1]) lbox(b, c, s, [e * 9.6, y - .3, 0], [1.7, 4.8, 4.6], shade(PAL.cream, -.08)); falling(c, b, { at, delay: 0, seconds: .75, move: [0, 26, 0], quake: .6, dust: 5 }); }
     rubble(c, 'Bend block', TURN + 82, 5, [6.4, 2.4, 2.6], { color: PAL.teal }); rubble(c, 'Bend sill', TURN + 104, -4.4, [9, .95, 1.5], { color: PAL.brick, split: [5, 1, 1] });
-    guide([[P2e + 2, 0], [TURN + 62, 0], [TURN + 78, -4], [TURN + 86, -4], [TURN + 101, 4.6], [TURN + 107, 4.6], [OUT + 4, 0], [END, 0]], { from: P2e + 8 }); crates(c, TURN + 92, 8.6, [[0, 0], [1, 0], [2, 0]]); crates(c, TURN + 30, 9, [[0, 0], [1, 0]]);
+    guide([[P2e + 2, 0], [TURN + 62, 0], [TURN + 78, -4], [TURN + 86, -4], [TURN + 101, 4.6], [TURN + 107, 4.6], [OUT + 4, 0], [END, 0]], { from: P2e + 8 }); crates(c, TURN + 108, 8, [[0, 0], [1, 0], [2, 0]]); crates(c, TURN + 30, 9, [[0, 0], [1, 0]]);
     // --- the dam behind it all ---
     const dam = new Body('Dam', { color: '#a7bdb8' }), y0 = c.y(A), slab = (r, y, w, h, f, d, t = 0) => lbox(dam, c, A, [r, y0 + y + h / 2, f - d / 2], [w, h, d], shade('#a7bdb8', t));
     for (let i = -6; i <= 6; i++) { if (Math.abs(i) < 1) continue; const r = i * 12.4; slab(r, -30, 12.2, 82, -.6 - Math.abs(i) * .5, 14, (hash('dm', i) - .5) * .08); slab(r - Math.sign(i) * 5.4, -30, 2.4, 78, 2.6 - Math.abs(i) * .5, 6, -.1); slab(r, 51, 12.6, 3, 1.4 - Math.abs(i) * .5, 16, .1); }
@@ -46,6 +46,6 @@ export const spillway = {
     cliff(c, 'Spillway valley, far side', A + 14, TURN - 44, -1, { u: s => 78 + 10 * Math.sin(s / 23), y0: () => low - 4, h: s => 74 + 14 * Math.sin(s / 29), lean: .18, rows: 5, step: 17, color: '#a3b3ac', rough: 3.4 });
     const pool = new Body('Spillway pool', { color: PAL.water }), [px, pz] = c.plan.world((A + END) / 2 + 20, -30); pool.box([px + 20, low - .5, pz], [460, 1, 520]); c.put(pool.emit({ castShadow: false })); c.put({ t: 'pit', p: [n2(px + 20), n2(low + 1), n2(pz)], s: [460, 1, 520], invisible: true, nm: 'Spillway pool' });
     releases[2] = { from: A + 12, at: A + 17, drop: 46, quake: .8 }; paces[2] = 25;
-    shots.push({ s: A + 6, distance: 24, height: 7, fov: 60, lead: 0, lift: 8 }, { s: A + 24, distance: 40, height: 13, fov: 62, lead: 0, lift: 10 }, { s: P1 + 22, distance: 34, height: 13, fov: 56, lead: 2, lift: 4 }, { s: P1 + 60, distance: 34, height: 13, fov: 54, lead: 3, lift: 4 }, { s: W + 14, distance: 34, height: 12.5, fov: 54, lead: 6, lift: 2 }, { s: DROP - 4, distance: 31, height: 8.5, fov: 54, lead: 3, lift: 3 }, { s: P2 + 24, distance: 34, height: 13, fov: 56, lead: 2, lift: 4 }, { s: TURN + 2, distance: 33, height: 8.4, fov: 54, lead: 4, lift: 2.8 }, { s: TURN + 40, distance: 31, height: 7.6, fov: 55, lead: 3, lift: 3 }, { s: TURN + 74, distance: 32, height: 10, fov: 54, lead: 4, lift: 2.6 }, { s: OUT - 10, distance: 30, height: 9, fov: 52, lead: 3, lift: 3 });
+    shots.push({ s: A + 4, distance: 25, height: 5.4, fov: 62, lead: 0, lift: 7 }, { s: A + 16, distance: 42, height: 7, fov: 66, lead: 0, lift: 19.5 }, { s: A + 27, distance: 46, height: 8.5, fov: 62, lead: 0, lift: 15 }, { s: P1 + 20, ...LENS.road, height: 9.6, fov: 41, lift: 4 }, { s: P1 + 60, ...LENS.road, height: 9.6, fov: 40, lift: 3.4 }, { s: W + 14, ...LENS.road, height: 9.6 }, { s: DROP - 4, ...LENS.low }, { s: P2 + 24, ...LENS.road, height: 9.6, fov: 41, lift: 3.4 }, { s: TURN + 2, ...LENS.bend, height: 7.7 }, { s: TURN + 40, ...LENS.bend, height: 7, lift: 2.6 }, { s: TURN + 74, ...LENS.bend }, { s: OUT - 10, ...LENS.gate });
   },
 };

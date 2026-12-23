@@ -3,6 +3,8 @@ import { Body, PAL, loc, lbox, passage, propFrame, riverGod, cliff, gateZone, ax
 import { shade, hash, range, lerp, smooth, n2, rad } from '../kit.mjs';
 
 export const SPAWN = 62, MOUTH = 134, CAVE = 92;
+/** The stone meets the face here: everything the blast throws starts on this gate. */
+export const blast = c => { const [x, y, z] = loc(c, MOUTH, 0, c.y(MOUTH) + 8, 3).map(n2); return [x, y, z, 26, 18, 8, c.yaw(MOUTH)]; };
 export const throat = {
   key: 'throat', name: 'The throat',
   layout({ plan, relief }) {
@@ -28,13 +30,16 @@ export const throat = {
     const hollow = new Body('Hollow in the mountain', { color: '#4b443b' }), y0 = c.y(MOUTH), H = (r, y, f) => loc(c, MOUTH, r, y0 + y, f), A = -CAVE;
     const cave = (a, b, tint) => { const f0 = a - MOUTH, f1 = b - MOUTH; const ring = [[-10.4, -1.2], [-10.4, 9], [-7, 16.5], [7, 16.5], [10.4, 9], [10.4, -1.2]]; for (let k = 0; k < 5; k++) hollow.quad(H(...ring[k], f0), H(...ring[k + 1], f0), H(...ring[k + 1], f1), H(...ring[k], f1), shade('#4b443b', tint + (hash(a, k) - .5) * .12)); };
     cave(CAVE + 1, 108, -.35); cave(108, 121, -.15); cave(121, MOUTH - 3, 0);
+    // Rock round the hollow, so the hole he leaves in the mountain is dark all the way out.
+    { const f = -3.2, P = (a, b, y1, y2) => hollow.quad(H(a, y1, f), H(b, y1, f), H(b, y2, f), H(a, y2, f), shade('#4b443b', -.25 + (hash(a, y1) - .5) * .1)); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) P(e * 10.4, e * 26, -2 + i * 7.4, 5.4 + i * 7.4); P(-10.4, 10.4, 16.5, 25.7); P(-10.4, 10.4, 25.7, 35); }
     c.put(hollow.emit({ doubleSided: true }));
     // Its dark end stands across the adit, so it waits until both the rider and the lens are through.
     { const end = new Body('End of the hollow', { color: '#1c1916' }), f = CAVE + 1 - MOUTH; end.quad(H(-10.4, -1.2, f), H(10.4, -1.2, f), H(10.4, 16.5, f), H(-10.4, 16.5, f), '#1c1916'); c.put(end.emit({ doubleSided: true, castShadow: false, cue: { by: 'runner', zone: gateZone(c, CAVE + 9, 9, 9, 3, y0 + 4), seconds: .05, hidden: true, from: { move: [0, -20, 0] } } })); }
     for (const e of [-1, 1]) c.ground('Hollow floor', CAVE + 1, MOUTH - 3, { edge: () => e < 0 ? [-10.4, -3.8] : [3.8, 10.4], y: s => c.y(s) - .4, color: '#5a5145', depth: 2, caps: false, extra: { edgeGrinding: false } });
     // --- the god ---
-    const god = riverGod(c, MOUTH, y0, { k: 1.18, doorway: 3.9, doorTop: 5.5 }), wake = gateZone(c, MOUTH + 7, 30, 30, 2), blow = [...loc(c, MOUTH, 0, y0 + 8, 3).map(n2), 26, 18, 8, c.yaw(MOUTH)];
-    c.put(god.face.emit({ solid: true, cue: { by: 'boulder', burst: 17, quake: 1, dust: 9 } }));
+    const god = riverGod(c, MOUTH, y0, { k: 1.18, doorway: 3.9, doorTop: 5.5, core: 8.6 }), wake = gateZone(c, MOUTH + 7, 30, 30, 2), blow = blast(c);
+    // What stands in the stone's way is punched clean out; the rest of the face only comes down, so the stone is never hidden by its own blast.
+    c.put(god.heart.emit({ solid: true, cue: { by: 'boulder', burst: 32, quake: 1, dust: 8 } }), god.face.emit({ solid: true, cue: { by: 'boulder', zone: blow, burst: 10, dust: 5 } }));
     c.put(god.lids.emit({ cue: { by: 'runner', zone: wake, delay: .1, seconds: .42, ease: 'slide', to: { move: [0, 3.6, 0] }, quake: .3 } }));
     c.put(god.eyes.emit({ emissive: '#34d6ea', cue: { by: 'boulder', zone: blow, delay: .1, seconds: 1.5, to: { move: [0, -26, 0] }, gone: true } }));
     c.put(god.brow.emit({ cue: { by: 'boulder', zone: blow, delay: .28, shake: .28, burst: 9, quake: .7, dust: 8 } }));
@@ -58,6 +63,6 @@ export const throat = {
     shots.push({ s: SPAWN - 2, distance: 6.2, height: 2.1, fov: 50, lead: .4, lift: 1.55 }, { s: 84, distance: 7, height: 2.5, fov: 50, lead: .4, lift: 1.5 }, { s: 118, distance: 7.6, height: 2.4, fov: 52, lead: 0, lift: 1.8 },
       { s: MOUTH - 4, distance: 10, height: 2.2, fov: 56, lead: -2, lift: 3.2 }, { s: MOUTH + 11, distance: 18, height: 4, fov: 64, lead: -4, lift: 8.5 }, { s: MOUTH + 23, distance: 21, height: 5, fov: 64, lead: -3, lift: 7.6 },
       // As the face bursts the lens backs away and closes in at once: he stays the same size and the stone swells behind him.
-      { s: MOUTH + 45, distance: 45, height: 11, fov: 34, lead: -2, lift: 5.2 }, { s: MOUTH + 64, distance: 34, height: 11, fov: 50, lead: 4, lift: 3 });
+      { s: MOUTH + 37, distance: 32, height: 6.6, fov: 34, lead: -2, lift: 6.4 }, { s: MOUTH + 58, distance: 40, height: 9.2, fov: 35, lead: 0, lift: 4 });
   },
 };
