@@ -1277,6 +1277,7 @@ const CRATE_UP = new THREE.Vector3(0, 1, 0);
 const CRATE_SKULL = new THREE.Box3();
 const CRATE_NORMAL = new THREE.Vector3(), CRATE_EDGE = new THREE.Vector3();
 const CRATE_CONTACT_SHIFT = new THREE.Vector3();
+const SHORE_PUSH = new THREE.Vector3();
 const NO_CRATE_CONTACTS: ReadonlySet<Crate> = new Set();
 // Procedural bail recovery: the physical ragdoll owns the impact/bounces, then
 // stable ground hands the final beat to a shoulder-roll and moving stand-up.
@@ -1512,6 +1513,7 @@ export class Player {
   private ledgeSourceSide = 0;
   private readonly ledgeHands = new LedgeHandMotion();
   private airLedge: AirLedge | null = null;
+  private shoreWalls: Level | null = null; // whose hidden shore walls an un-stick push may not cross
   private ledgeRestSeconds = 0;
   private ledgeReachLift = 0;
   /** The lift his arms needed as they were last solved: the reach lift settles to this, and no lower. */
@@ -20230,6 +20232,7 @@ export class Player {
       }
     }
     const half = this.hitboxHalf;
+    this.shoreWalls = level;
     if (!ledgeOnly && this.state !== 'grind' && !this.wallriding) {
       const coastHit = level.resolveCoastBoundary(
         this.prevPos,
@@ -21324,6 +21327,15 @@ export class Player {
         if(!hitSide&&parkFace){
           const n=parkFace.normal,penetration=(this.pos.x-parkFace.x)*n.x+(this.pos.z-parkFace.z)*n.z;
           if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
+        }
+        // The side of a body may not push him out through a hidden shore wall:
+        // off an edge grind he stays over the body, wedged between both he stops.
+        if(hitSide&&level.hasShoreWalls){
+          const half=this.hitboxHalf,held=level.resolveCoastBoundary(this.prevPos,this.pos,half.x,half.y,half.z);
+          if(held){
+            const free=!level.resolveCoastBoundary(this.prevPos,this.prevPos,half.x-.05,half.y,half.z-.05);
+            this.pos.x=free?this.prevPos.x:held.x;this.pos.z=free?this.prevPos.z:held.z;
+          }
         }
       }
       const sideHitX=ROCK_CONTACT.x,sideHitZ=ROCK_CONTACT.z; // the face met this step, for the lip above it
@@ -23509,6 +23521,15 @@ export class Player {
     return this.playerBox.intersectsBox(box)?this.pushOutOf(box):true;
   }
 
+  /** Would a push of (x, z) out of a solid lead through a hidden shore wall? */
+  private shoreWallCloses(x: number, z: number): boolean {
+    if (!this.shoreWalls) return false;
+    const half = this.hitboxHalf;
+    SHORE_PUSH.set(this.pos.x + x, this.pos.y, this.pos.z + z);
+    const hit = this.shoreWalls.resolveCoastBoundary(this.pos, SHORE_PUSH, half.x, half.y, half.z);
+    return !!hit && Math.hypot(hit.x - SHORE_PUSH.x, hit.z - SHORE_PUSH.z) > 0.02;
+  }
+
   private pushOutOf(box: THREE.Box3): boolean {
     if (this.passesTripObstacle(box)) return false;
     const hx = CONST.playerHalf.x + 0.02;
@@ -23522,14 +23543,21 @@ export class Player {
     const insideBefore = px > minX && px < maxX && pz > minZ && pz < maxZ;
 
     if (insideBefore) {
-      // Un-stick: shallowest way out, at most 0.5u per frame.
-      let pen = this.pos.x - minX, ax: 'x' | 'z' = 'x', dir = -1;
-      if (maxX - this.pos.x < pen) { pen = maxX - this.pos.x; dir = 1; }
-      if (this.pos.z - minZ < pen) { pen = this.pos.z - minZ; ax = 'z'; dir = -1; }
-      if (maxZ - this.pos.z < pen) { pen = maxZ - this.pos.z; ax = 'z'; dir = 1; }
-      const step = Math.min(pen + 0.01, 0.5) * dir;
-      const shiftX = ax === 'x' ? step : 0;
-      const shiftZ = ax === 'z' ? step : 0;
+      // Un-stick: shallowest way out (-x, +x, -z, +z), at most 0.5u per frame.
+      const out = [this.pos.x - minX, maxX - this.pos.x, this.pos.z - minZ, maxZ - this.pos.z];
+      let way = 0;
+      for (let i = 1; i < 4; i++) if (out[i] < out[way]) way = i;
+      // Both samples move together, so the sweep against a hidden shore wall
+      // never sees this shift. A way that leads through one is closed: he
+      // takes the next shallowest, along the lane.
+      const push = () => Math.min(out[way] + 0.01, 0.5) * (way % 2 ? 1 : -1);
+      for (let tries = 0; tries < 3 && this.shoreWallCloses(way < 2 ? push() : 0, way < 2 ? 0 : push()); tries++) {
+        out[way] = Infinity;
+        for (let i = 0; i < 4; i++) if (out[i] < out[way]) way = i;
+      }
+      const step = push();
+      const shiftX = way < 2 ? step : 0;
+      const shiftZ = way < 2 ? 0 : step;
       this.pos.x += shiftX;
       this.pos.z += shiftZ;
       // Positional repair is not authored travel. Move the previous sample
