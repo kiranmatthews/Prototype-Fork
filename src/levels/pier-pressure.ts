@@ -179,7 +179,7 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
 {
   part('count');
   deck(-22, 6, 0, 'Start: the head of the pier');
-  add({ t: 'clock', p: [-17, 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
+  add({ t: 'clock', p: [-20.5, 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
   const at = phrase('count', 'Count-in', -12, 0, { hop: HOP, first: 6 });
   let x = 6;
   for (let i = 0; i < 4; i++) {
@@ -189,10 +189,26 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
     at.marks[`edge${i}`] = r(x);
     x = x1;
   }
+  // One, two, three: a stack a beat, each a box higher, and on the fourth beat a crab. Spun, it is a ball: it counts them down
+  // again on the pads before him, three, two, one. Stepped on, it throws him over the first gap and leaves the pads full.
+  const four = 3.7, pad = (i: number): number => 6 + i * HOP + 3.4; // (his Spin at the crab comes a beat before the jump)
+  for (const n of [1, 2, 3]) stack(four - (4 - n) * HOP / 2, 0, Array<Box>(n).fill('wood'), `Count-in: a stack of ${n}`);
+  foe('grunt', four, 0, 'Count-in: the fourth beat, and the ball for the pins', { ...legs(1, 1.5), wake: 12 });
+  drum(pad(0) + 3.3, .5, 'Count-in: three pins');
+  stack(pad(1) + 3.8, 1, ['wood', 'wood'], 'Count-in: two pins');
+  crate(pad(2) + 1.8, 1.5, 'wood', 'Count-in: one pin');
+  // Two marlins in one round, set going by where he is: whoever keeps running leaps over the first one's spout and over the second
+  // one's splash, and stands between the two of them when they are highest. Whoever stops can read it: a beat of spout, two of leap.
+  marlin(24.5, 1, 1.2, .4, 'Count-in: the first marlin, up behind whoever keeps running', { wake: 21.4 });
+  marlin(32.9, 1.5, 1.2, .4, 'Count-in: the second marlin, down before him', { wake: 14.3 });
+  // (No jump gets as high as this. The fish does.)
+  crate(32.6, 9.6, 'life', 'Count-in: the bait over the second marlin');
+  // For whoever looks back: a box to bounce on five times.
+  crate(-16.2, 0, 'multihit', 'Count-in: behind the start, five hits');
   // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands.
   for (const post of [-18.4, -6.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
   banner('scurve', -17.9, 7.1, -2.5, 11.2, 2.6);
-  prop('umbrella', -20, 0, -1.7); prop('beach_chair', -20.8, 0, -1.2, 200); prop('bench', -12.4, 0, -2.3, 0); prop('A_sign', -4.4, 0, -2.2, 20);
+  prop('umbrella', -20, 0, -1.7); prop('beach_chair', -20.8, 0, -1.2, 200); prop('bench', -12.4, 0, -2.3, 0); prop('A_sign', -2.6, 0, -2.2, 20);
   potted(1.6, -.1, -4.7, 1); potted(-23.6, -.2, -2.4, 1.15);
 }
 // 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
@@ -200,9 +216,13 @@ const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
 {
   part('refrain');
   deck(A2.x, A2.x + 7.05, A2.top, 'Refrain: the first pipe deck');
-  const one = pipe('Refrain: the first pipe', A2.x + 11, A2.top, 2, [3.5, 3.5], [4, 4]);
+  // (two metres of the pipe's own deck behind the far lip and the next deck from there: where the two meet nobody comes down,
+  // however late he jumps. Four metres back he did, and climbed on to an edge that is not there.)
+  const one = pipe('Refrain: the first pipe', A2.x + 11, A2.top, 2, [3.5, 3.5], [4, 2]);
   phrase('refrain', 'The refrain', A2.x + 1.5, A2.top, { lip: one.west, out: one.east });
-  A2.x = one.end;
+  // Nothing in the tune but its top note: a box where the jump out of the hang is highest. He goes through it without a button.
+  crate(one.east + 1.9, one.eastY + 4.5, 'wood', 'Refrain: the top note');
+  A2.x = one.end + 2;
 }
 /** The run-up between two phrases: with the decks either side of it, one bar from the landing to the next wall. */
 const RUN = 6;
@@ -210,13 +230,19 @@ const RUN = 6;
 {
   part('triple');
   const top = A2.top, x = A2.x;
-  deck(x - .05, x + RUN + .05, top, 'Three in a row: the approach');
+  deck(x - 2.05, x + RUN + .05, top, 'Three in a row: the approach');
   checkpoint(x + 3.2, top, 'before three pipes in a row');
   const a = pipe('Three in a row: one', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
   const b = pipe('Three in a row: two', a.east, top, 3.25, [3.5, 3.5], [0, 0], MINT);
   const c = pipe('Three in a row: three', b.east, top, 3.25, [3.5, 4], [0, 4], CREAM);
   phrase('triple', 'Three in a row', x + 3.2, top, { lip: a.west, ridge1: a.east, ridge2: b.east, out: c.east });
   for (const k of [-.5, .5]) crate(b.cross + k * G, b.floor, 'wood', 'Three in a row: boxes on the riding line');
+  // The top note again, over every wall: up and ahead of him where he is highest, and free.
+  crate(a.east + 1.45, top + 3.7, 'wood', 'Three in a row: the top note, first ridge'); crate(b.east + 1.45, top + 4.2, 'wood', 'Three in a row: the top note, second ridge');
+  crate(c.east + 2.9, c.eastY + 6.85, 'wood', 'Three in a row: the top note, last lip');
+  // Two more over the first of them, out of reach in passing. Whoever does not jump at the second ridge falls back in, and that one
+  // swing of the pipe takes him up to them: every swing goes higher than the last.
+  stack(a.east + 1.45, top + 6, ['wood', 'wood'], 'Three in a row: one swing more');
   A2.x = c.end; A2.top = c.eastY;
 }
 // 4 · PIPE, NET, PIPE.
@@ -231,6 +257,14 @@ const RUN = 6;
   const b = pipe('Net: the pipe after', a.east + 7.4, top, 2.5, [2.5, 4], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Net: open water');
   phrase('net', 'Pipe, net, pipe', x + 2, top, { lip: a.west, out: a.east, net: r((n0 + n1) / 2), in: b.west, out2: b.east });
+  // Two ways up from the net. As it throws him he comes to a watcher just behind the top: one Spin, any time from the net to there, and it
+  // is a ball as the crab was, and takes the box over the pipe with it. With Jump held he goes over it, half as high again, through a box at
+  // the very top, but comes down flat and has to swing the pipe once more. A Spin on the way past, with Jump held: both.
+  // (It dives once as he comes up the pipe, and is back at its height before he is in the air. It hangs a hand's breadth behind the line, so
+  // that it flies out to sea: straight on it would clear the boxes at the ladder, forty metres away, where nobody sees it.)
+  add({ t: 'enemy', foe: 'floater', p: [r(b.west + .7), r(top + 5.9), LINE - .12], range: 0, speed: 0, aloft: true, phase: 2.6, wake: 21, grp: GR.foes, nm: 'Net: the watcher behind the top of the throw' });
+  crate(b.west + 8, top + 8.26, 'empty', 'Net: the pin for the watcher');
+  crate(b.west + 2.3, r(top - .4 + 13.6), 'wood', 'Net: the top of the high throw');
   A2.x = b.end; A2.top = b.eastY;
 }
 /** A swinging rope ladder on the line, its top rung at `top`. `w` makes it a net to climb across. */
@@ -250,6 +284,10 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   const b = pipe('Ladder: the pipe after', a.east + 7.6, top, 2, [4.5, 5], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Ladder: open water');
   phrase('ladder', 'Pipe, ladder, pipe', x + 3.2, top, { lip: a.west, out: a.east, ladder: r(a.east + 2.9), in: b.west, out2: b.east });
+  // A marlin leaps as high over the decks here as anywhere: where he is caught it snaps at his heels and cannot reach him. The boxes in
+  // the gap are lower than his leap from there. Whoever wants them climbs down, into its reach, and leaves through them: the lower, the more.
+  marlin(a.east + 2.8, top, 1.2, .4, 'Ladder: the marlin at his heels', { wake: 10 });
+  stack(a.east + 5.3, top + .3, ['wood', 'wood'], 'Ladder: the low way off');
   A2.x = b.end; A2.top = b.eastY;
 }
 // 6 · PIPE, RAIL, PIPE. The way over is a rail above a low deck. Miss it and he tumbles on the deck, no worse.
