@@ -63,6 +63,8 @@ import { CityAssetKit, CITY_ASSETS, CITY_ASSET_KINDS, CITY_ASSET_LABELS, isCityA
 import { updateExplosiveBundle, disposeExplosiveBundle, type ExplosiveBundle } from "./explosiveBundle";
 import { setWoodCrateState, disposeWoodCrate, woodCrateTexture, type WoodCrate } from "./woodCrate";
 import {attachBonusStone,BonusJumpGate,BONUS_PLATFORM_HEIGHT,BONUS_PLATFORM_RADIUS,BONUS_LANDING_RADIUS} from './bonusPlatform';
+import {KiteRoute,validKiteRoute,type KiteRouteData} from './kiteRoute';
+import {KiteSetPieces} from './kiteSetPieces';
 import {KITE_BONUS_TILT,kiteBonusFrame,type KiteBonusFrame} from './kiteBonus';
 import { DECK_TRICKS, deckTrickInfo, type DeckTrickKind } from './skateTricks';
 import { createJungleCupTrophy } from "./competition/trophy";
@@ -1355,6 +1357,9 @@ export interface CustomLevelData {
   shopifySet?: ShopifySetData;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
+  /** With kiteTow: the kite follows this path through bends, flights and set pieces, then lets go for a
+   * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. */
+  kiteRoute?: KiteRouteData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
   /** Park-only objective: authored wumpa markers become exploration tokens. */
@@ -2904,7 +2909,7 @@ const MAX_LEVEL_LABEL_LENGTH = 120;
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
-  'encounter', 'kiteTow',
+  'encounter', 'kiteTow', 'kiteRoute',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
@@ -3217,6 +3222,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.minefields!==undefined&&!validMinefields(source.minefields))return null;
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
+  if(source.kiteRoute!==undefined&&(source.kiteTow!==true||!validKiteRoute(source.kiteRoute)))return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;
@@ -4799,6 +4805,19 @@ export class Level {
   /** Park and competition levels (and any non-boulder level while Chase Camera is enabled) are filmed
    * by the Shopify park camera: its chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
   get parkCamera(): boolean { return (this.skatepark || TUNING.chaseCam > 0.5) && this.boardRules && !this.boulder; }
+  /** Built with the level from its kiteRoute data. */
+  kiteRoute: KiteRoute | null = null;
+  kiteSetPieces: KiteSetPieces | null = null;
+  /** The rider's place along the route, published by the player each step. */
+  kiteDistance = 0;
+  /** A kite route is finished on foot, so its bonus stone is the ordinary one: landed on, not docked with. */
+  get kiteDocksBonus(): boolean { return this.kiteTow && !this.kiteRoute; }
+  syncKiteRoute(at: THREE.Vector3): number {
+    if (!this.kiteRoute) return -1;
+    this.kiteDistance = this.kiteRoute.project(at.x, at.z).d;
+    this.kiteSetPieces?.reset(this.kiteDistance);
+    return this.kiteDistance;
+  }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
@@ -8205,6 +8224,9 @@ export class Level {
     this.cameraAirLift = data.cameraAirLift;
     this.cameraLookAhead = data.cameraLookAhead;
     this.cameraRig = data.cameraRig ? {...data.cameraRig} : undefined;
+    this.kiteRoute = data.kiteTow && data.kiteRoute ? new KiteRoute(data.kiteRoute) : null;
+    this.kiteSetPieces = null;
+    this.kiteDistance = this.kiteRoute?.project(data.spawn[0], data.spawn[2]).d ?? 0;
     this.minefields = data.minefields?.length ? new Minefields(data.minefields) : null;
     this.killY = data.killY;
     this.fallRecoveryDrop = data.fallRecoveryDrop;
@@ -9514,6 +9536,11 @@ export class Level {
       const id=data.components[rail.object.userData.editorIdx]?.minefieldTrap;
       if(id!==undefined)this.minefields.trappedRails.push({rail,id});
     }
+    if(data.kiteRoute?.setPieces?.length&&!EDITOR_BUILD){
+      this.kiteSetPieces=new KiteSetPieces(this.root,data.kiteRoute.setPieces,
+        object=>data.components[object.userData.editorIdx as number]?.grp,()=>!this.root.parent);
+      this.kiteSetPieces.reset(this.kiteDistance);
+    }
     if(data.boulderChase){
       const spec=data.boulderChase,start=spec.path[0],stones:Stone[]=[];
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
@@ -9951,7 +9978,7 @@ export class Level {
 
   consumeBonusLanding(position:THREE.Vector3,state:{enabled:boolean;grounded:boolean;jump:boolean;rising:boolean}):boolean {
     const platform=this.bonusPlatform;if(!platform)return false;
-    if(this.kiteTow){
+    if(this.kiteDocksBonus){
       const enter=this.kiteBonusEntry&&state.enabled&&!this.timeTrial&&!platform.locked&&platform.group.visible;
       this.kiteBonusEntry=false;return enter;
     }
@@ -9965,7 +9992,7 @@ export class Level {
 
   get kiteBonusPad():KiteBonusFrame|null {
     const p=this.bonusPlatform;
-    return this.kiteTow&&p&&!p.locked&&!this.timeTrial&&p.group.visible?kiteBonusFrame(p.group):null;
+    return this.kiteDocksBonus&&p&&!p.locked&&!this.timeTrial&&p.group.visible?kiteBonusFrame(p.group):null;
   }
   catchKiteBonus(previous:THREE.Vector3,position:THREE.Vector3):KiteBonusFrame|null {
     const pad=this.kiteBonusPad,p=this.bonusPlatform;if(!pad||!p)return null;
@@ -9979,7 +10006,7 @@ export class Level {
   /** Steep circular sides block running without adding square invisible corners. */
   resolveBonusPlatformContact(previous:THREE.Vector3,position:THREE.Vector3,half:{x:number;y:number;z:number},normal:THREE.Vector3):boolean {
     const p=this.bonusPlatform;if(!p||this.timeTrial||!p.group.visible)return false;
-    if(this.kiteTow)return false; // automatic front contact is owned by the dock
+    if(this.kiteDocksBonus)return false; // automatic front contact is owned by the dock
     const center=p.group.position,top=center.y+BONUS_PLATFORM_HEIGHT;
     if(position.y>=top-.025||position.y+half.y*2<center.y)return false;
     let dx=position.x-center.x,dz=position.z-center.z,d=Math.hypot(dx,dz);
@@ -9992,7 +10019,7 @@ export class Level {
   bonusReturnPoint(completed = true): THREE.Vector3 {
     // Forward-only kite travel needs a new approach after a failed bonus.
     // Align with the pad, with room to start the tow or steer around it again.
-    if (!completed && this.kiteTow && this.bonusPlatform)
+    if (!completed && this.kiteDocksBonus && this.bonusPlatform)
       return this.bonusPlatform.basePoint.clone().add(new THREE.Vector3(0, .1, 16));
     return this.bonusPlatform?.returnPoint.clone() ?? this.spawnPos.clone();
   }
@@ -10691,6 +10718,7 @@ export class Level {
     this.motuBeach?.update(this.standingWaterClock.value);
     this.rainWeather?.update(dt);
     this.minefields?.update(dt);
+    this.kiteSetPieces?.update(dt,this.kiteDistance);
     this.carlisleCones?.update(dt,this.playerPos);
     this.carlisleShipyard?.update(dt,this.playerPos);
     this.shopifyPark?.update(dt);
@@ -12915,7 +12943,7 @@ export class Level {
     const group = new THREE.Group();
     group.name = "bonus platform";
     group.position.set(x, deckY, z);
-    if(this.kiteTow){group.position.y+=1.8;group.rotation.x=KITE_BONUS_TILT;}
+    if(this.kiteDocksBonus){group.position.y+=1.8;group.rotation.x=KITE_BONUS_TILT;}
     const baseMaterial = new THREE.MeshLambertMaterial({visible:false});
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.52,1.52,.12,32),
@@ -12925,7 +12953,7 @@ export class Level {
     base.name = "bonus platform deck";
     base.userData.edgeGrinding = false;
     group.add(base);
-    if(!this.kiteTow)this.groundMeshes.push(base);
+    if(!this.kiteDocksBonus)this.groundMeshes.push(base);
     this.root.add(group);
     this.bonusPlatform = {
       basePoint:new THREE.Vector3(x,deckY,z),
@@ -19945,7 +19973,7 @@ export class Level {
       if (on && index >= 0) {
         bonus.groundIndex = index;
         this.groundMeshes.splice(index, 1);
-      } else if (!on && index < 0 && !this.kiteTow) {
+      } else if (!on && index < 0 && !this.kiteDocksBonus) {
         this.groundMeshes.splice(Math.min(bonus.groundIndex, this.groundMeshes.length), 0, bonus.ground);
       }
     }
