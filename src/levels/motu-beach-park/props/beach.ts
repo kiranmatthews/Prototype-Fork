@@ -946,7 +946,7 @@ export function lifeguardTower(z: Zone, name: string, place: Place, o: TowerOpti
   if (!wide) return jettyLadder(z, `${name} ladder`, [...spot.at([0, H, back]), (place[3] ?? 180) + 180] as unknown as Place, { down: H });
   // The ramp: it rounds over from the platform, runs down at 24 degrees and rounds out on the ground.
   const cut = section(H, 5, 2.4, 24), n = 14, half = wide / 2, rows = count(n + 1, i => { const { x, y } = cut.at(cut.length * (1 - i / n)); return [back + cut.run - x, i === n ? .012 : y] as Flat; }), slab = (x0: number, x1: number, a: number, b: number): Shape => skin(rows.map(([zz, y]) => [[x0, y - a, zz], [x1, y - a, zz], [x1, y - b, zz], [x0, y - b, zz]] as V[]));
-  put('ramp', 'deck', slab(-half, half, 0, .12), { crease: 40 }); put('strings', 'timber', both(beam([half - .1, rows[3][1] - .34, rows[3][0]], [half - .1, rows[n - 4][1] - .3, rows[n - 4][0]], .14, .3))); put('strings', 'trim', both(slab(half, half + .07, .012, .3)), { crease: 40 });
+  put('ramp', 'deck', slab(-half, half, 0, .12), { crease: 40 }); put('strings', 'timber', both(beam([half - .1, rows[3][1] - .34, rows[3][0]], [half - .1, rows[n - 4][1] - .3, rows[n - 4][0]], .14, .3))); put('strings', 'trim', both(slab(half, half + .07, .012, .3)), { ...LOOSE, crease: 40 });
   for (const t of [.3, .62]) { const [zz, y] = rows[Math.round(n * t)]; put('props', 'timber', [...both(beam([half - .1, -.2, zz], [half - .1, y - .3, zz], .2, .2)), beam([-half - .1, y - .42, zz], [half + .1, y - .42, zz], .16, .2)]); }
 }
 

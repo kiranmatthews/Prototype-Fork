@@ -4,16 +4,21 @@ import { onGround } from '../../parkKit/pictures';
 import type { Zone } from '../../parkKit/plan';
 import { stripe } from '../../parkKit/shore';
 import type { Surface } from '../../parkKit/surfaces';
-import { FIRST, MOUTHS, SECOND, Y, pro, type XZ } from './lines';
+import { FIRST, GATE, MOUTHS, SECOND, Y, pro, xz, type XZ } from './lines';
 import type { Site } from './site';
 
 // WHAT THE GROUND SAYS. Flush paint that leads the eye and never stops a wheel: the three streams as they are born at the crater
 // (fire to the west and ahead, warm water to the east), the water's way over the terraces and the street down to the arena, the
 // Procession's dark stone, and the ripples the river has left beside its banks.
 
-/** A stream that grows: its width at both ends, and a bright run in its middle. */
-function stream(z: Zone, line: Curve, from: number, to: number, paints: readonly (readonly [paint: string, part: number, over: number])[]): void {
-  for (const [paint, k, over] of paints) z.loft('Stream', paint, C.raise(line, over), q => { const w = C.lerp(from, to, q ** 1.6) / 2 * k; return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
+/** A stream that grows: its width at both ends, and a bright run in its middle. Where it runs over a brink that lies aslant (`brink`:
+ * two places on it, with what is behind it to the left of the way from one to the other) it ends along that. */
+function stream(z: Zone, line: Curve, from: number, to: number, paints: readonly (readonly [paint: string, part: number, over: number])[], brink?: readonly [XZ, XZ]): void {
+  for (const [paint, k, over] of paints) if (brink) {
+    const [a, b] = brink, past = (p: Point): number => (b[0] - a[0]) * (p[2] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    const edge = (side: C.Side): Point[] => { const all = C.raise(C.offset(line, q => C.lerp(from, to, q ** 1.6) / 2 * k, side), over).points, i = all.findIndex(p => past(p) < 0), p = all[i - 1], q = all[i], t = past(p) / (past(p) - past(q)); return [...all.slice(0, i), [C.lerp(p[0], q[0], t), p[1], C.lerp(p[2], q[2], t)]]; };
+    z.ground('Stream', paint, { closed: true, points: [...edge('left'), ...edge('right').reverse()] }, [], { spacing: 1e3, solid: false, shadow: false });
+  } else z.loft('Stream', paint, C.raise(line, over), q => { const w = C.lerp(from, to, q ** 1.6) / 2 * k; return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
 }
 const FIRE = [['ember', 1, .03], ['lava-glow', .34, .05]] as const, WATER = [['white', 1, .03], ['lagoon-floor', .88, .05]] as const;
 /** A flat disc of paint. */
@@ -23,7 +28,7 @@ const flat = (knots: readonly XZ[], y: number, step = 1.4): Curve => C.spline(kn
 export function ways({ plan }: Site): void {
   const glow = plan.zone('Glow'), water = plan.zone('Springs'), z = plan.zone('Ways');
   // three streams begin at his feet: fire to the left and ahead, water to the right; and a pale lane to the Procession's steps
-  stream(glow, flat([[-14.5, 79.1], [-18.4, 79.3], [-23.2, 78.8]], Y.rim, .9), 1.3, 6.4, FIRE);
+  stream(glow, flat([[-14.5, 79.1], [-18.4, 79.3], [-23.2, 78.8], [-28, 78]], Y.rim, .9), 1.3, 10.4, FIRE, [xz(GATE.points[GATE.points.length - 1]), xz(GATE.points[0])]);
   stream(glow, flat([[-13, 80.2], [-13, 78.6], [-13, 77.1]], Y.rim, .7), 1.3, 8.6, FIRE);
   stream(water, flat([[-11.5, 79.2], [-6.2, 79.6], [1.6, 81.6], [10.4, 84.7], [18.4, 86], [24.6, 87.6]], Y.rim), 1.3, 8.3, WATER);
   stripe(z, 'Way', 'terrace', C.straight(pro(-3, 0, Y.rim), pro(.1, 0, Y.rim), 1.2), 6.6, .03);

@@ -18,7 +18,7 @@ export function fire(site: Site): Lava {
   const { plan } = site, lava = plan.zone('Lava'), glow = plan.zone('Glow'), t = TONGUE, s = SNAKE, W = SNAKE_WALLS;
   // THE TONGUE: 22 metres in one breath
   const half = (q: number): number => C.lerp(5.6, 8, C.ramp(q, .15, 1));
-  const tongue = P.trough(lava, 'Tongue', { paint: 'lava', bands: [[.5, 'band-lava']] }, t, { half, left: q => 2.6 * C.ramp(q, .03, .3) * (1 - C.ramp(q, .76, .95)), foot: 2.6, floor: 'ember', coping: false, body: { base: () => -.6, rim: 1, rimPaint: 'basalt', side: 'lava-stone' } });
+  const tongue = P.trough(lava, 'Tongue', { paint: 'lava', bands: [[.5, 'band-lava']] }, t, { half, left: q => 2.6 * C.ramp(q, .03, .3) * (1 - C.ramp(q, .76, .95)), foot: 2.6, floor: 'ember', coping: false, body: { base: () => -.6, rim: q => C.lerp(.05, 1, C.ramp(q, 0, .06)), rimPaint: 'basalt', side: 'lava-stone' } });
   site.keep(loop(level(C.offset(tongue.left, 1.1, 'left'), (_, i) => t.points[i][1]), level(C.offset(tongue.right, 1.1, 'right'), (_, i) => t.points[i][1])), { under: .8, slope: 2.4, ledge: .4 });
   // THE SNAKE: a hundred metres; the copings of its lips are the river's own, that go on up it (river.ts)
   const snake = P.trough(lava, 'Snake', { paint: 'lava', bands: [[.6, 'band-lava']] }, s, { half: JOIN.half, left: W.outer, rightLip: W.inner, foot: (_, p, i) => Math.max(.5, (p[1] - s.points[i][1]) * .9), floor: 'ember', coping: false, body: { base: () => BED - .5, rim: 1.2, rimPaint: 'basalt', side: 'lava-stone', open: ['last'] } });
@@ -50,7 +50,7 @@ export function fire(site: Site): Lava {
   site.keep(level({ closed: true, points: RIVER.points }, BED - .3), { slope: 3, ledge: .3 });
 
   // THE HIGH ROAD back up
-  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, inset: [2.5, 2], covered: { right: [[-95.2, 60.8], [-64, 88]], left: [[-90.6, 64.6], [-81.4, 76.6]] } });
+  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, nose: [3, 0], inset: [2.5, 2], covered: { right: [[-95.2, 60.8], [-64, 88]], left: [[-90.6, 64.6], [-81.4, 76.6]] } });
   site.keep(loop(C.offset(WEST_ROAD, 3.9, 'left'), C.offset(WEST_ROAD, 3.9, 'right')), { slope: 1.6, ledge: .6 });
   return { tongue, snake, flume };
 }

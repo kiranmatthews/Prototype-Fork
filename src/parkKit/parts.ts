@@ -67,7 +67,7 @@ export interface TroughOptions {
   foot?: Along; steepest?: Along; crown?: Along;
   floor?: string; coping?: CopingOptions | false;
   /** Where it stands over other ground: the body it is cut into. Its rim is `rim` wide behind each lip, its sides go down to `base`. */
-  body?: { base: Along; rim?: number; rimPaint?: string; side?: string; open?: readonly ('first' | 'last')[] };
+  body?: { base: Along; rim?: Along; rimPaint?: string; side?: string; open?: readonly ('first' | 'last')[] };
 }
 /** A gully along a line on its floor: a snake run, a half-pipe, a barrel's bed. Each lip is on the plan `half` away from the
  * line and `left` (`rightLip`) over it. Returns its lips, for what stands behind them, and its feet. */

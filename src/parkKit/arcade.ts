@@ -1,4 +1,4 @@
-import { distances, lengthOf, lerp, offset, part, pointAt, raise, reach, straight, type Curve, type Point } from './curves';
+import { clamp, distances, lengthOf, lerp, offset, part, pointAt, raise, reach, straight, type Curve, type Point } from './curves';
 import type { Zone } from './plan';
 import type { Rib } from './surfaces';
 
@@ -16,6 +16,8 @@ export interface ArcadeOptions {
   pier?: number; thick?: number;
   /** Its low walls: how high (0: none) and how wide. The inner edge of each is ground on. */
   parapet?: number; kerb?: number; walls?: 'both' | 'left' | 'right';
+  /** Over so many metres each low wall climbs out of the road at its first and its last end (0: it ends upright, as where it meets another wall). */
+  nose?: readonly [number, number];
   /** The grind lines stop this far short of its first and its last end. */
   inset?: readonly [number, number];
   /** Where something else lies over a low wall, from one place [x, z] to another: there is nothing to grind there. */
@@ -26,13 +28,14 @@ export interface ArcadeOptions {
 }
 /** `line` is the middle of its road, with its heights. */
 export function arcade(z: Zone, name: string, line: Curve, o: ArcadeOptions): void {
-  const { width, ground, span = 11, pier = 1.8, thick = 1.5, parapet = .5, kerb = .7, walls = 'both', inset = [1.5, 1.5], covered = {}, least = 3.2 } = o;
+  const { width, ground, span = 11, pier = 1.8, thick = 1.5, parapet = .5, kerb = .7, walls = 'both', inset = [1.5, 1.5], nose = [0, 0], covered = {}, least = 3.2 } = o;
   const { deck = 'promenade', stone = 'stone-pale', ring = 'trim', trim = 'trim' } = o.paint ?? {}, w = width / 2, long = lengthOf(line), at = distances(line), under = .75;
   const wall = { left: walls !== 'right' && parapet > 0, right: walls !== 'left' && parapet > 0 };
   // The road: its deck, its walls and a moulding under each of its edges, in one section.
-  const edge = (up: boolean): Rib[] => up ? [[w - .3, -under], [w, -.3], [w, parapet], [w - kerb, parapet], [w - kerb, 0]] : [[w - .3, -under], [w, -.3], [w, -.02], [w - .02, 0], [w - kerb, 0]];
-  const right = edge(wall.right), left = edge(wall.left).map(([x, y]) => [-x, y] as Rib).reverse();
-  z.loft(name, [stone, stone, trim, stone, deck, stone, trim, stone, stone, stone], line, [...right, ...left], { crease: 20, capPaint: stone });
+  const tall = (i: number): number => parapet * Math.min(nose[0] ? clamp(at[i] / nose[0], .04, 1) : 1, nose[1] ? clamp((long - at[i]) / nose[1], .04, 1) : 1);
+  const edge = (up: boolean, high = parapet): Rib[] => up ? [[w - .3, -under], [w, -.3], [w, high], [w - kerb, high], [w - kerb, 0]] : [[w - .3, -under], [w, -.3], [w, -.02], [w - .02, 0], [w - kerb, 0]];
+  const section = (i: number): Rib[] => [...edge(wall.right, tall(i)), ...edge(wall.left, tall(i)).map(([x, y]) => [-x, y] as Rib).reverse()];
+  z.loft(name, [stone, stone, trim, stone, deck, stone, trim, stone, stone, stone], line, nose[0] || nose[1] ? (_t, _p, i) => section(i) : section(0), { crease: 20, capPaint: stone });
   for (const side of ['left', 'right'] as const) if (wall[side]) {
     const own = offset(line, w - kerb, side), end = lengthOf(own) - inset[1], [from, to] = covered[side]?.map(([x, q]) => reach(own, x, q).s) ?? [end, end];
     for (const [a, b] of [[inset[0], from], [to, end]]) if (b - a > 2) z.rail(raise(part(own, a, b), parapet), { bare: true, name: 'Parapet' });
