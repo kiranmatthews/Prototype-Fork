@@ -207,7 +207,7 @@ export class Lock {
     else if (this.mode === 'stuck' && this.t < .4) this.snake.sway(0, Math.exp(-this.t * 9) * 1.1, 1.5, this.t * 40);
     this.stepWhips(dt, stuck, riderS);
     if (stone) { this.stepStone(dt); return; }
-    if (stuck) this.snake.bakeRail(true, .9, .5);
+    if (stuck) this.snake.bakeRail(.9, .5);
     this.snake.rail.grindable = stuck && this.t > .1;
   }
 
