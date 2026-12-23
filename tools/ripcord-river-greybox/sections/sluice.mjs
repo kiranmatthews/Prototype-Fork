@@ -27,7 +27,7 @@ export const sluice = {
     c.put({ t: 'bonusplatform', p: c.p(A + 36, -4.7), to: c.p(A + 40, -2.4, .1), yaw: c.yaw(A + 36), nm: 'Sluice house bonus' });
     crates(c, A + 15, 5, [[0, 0], [1, 0], [0, 0, 1]]); crates(c, A + 50, -5, [[0, 0], [1, 0], [2, 0], [1, 0, 1]]);
     guide([[A + 6, 0], [B + 6, 0]], { from: A + 9, to: B - 4, skip: s => Math.abs(s - A - 33) < 3 });
-    shelters.push({ entry: A, exit: B }); paces[4] = 23.9;
+    shelters.push({ entry: A, exit: B }); paces[4] = 24.3;
     shots.push({ s: A - 12, distance: 19, height: 4.6, fov: 54, lead: 0, lift: 2.6 }, { s: A + 2, distance: 15, height: 3.9, fov: 54, lead: 1, lift: 2.4 }, { s: A + 46, distance: 15, height: 3.9, fov: 54, lead: 1, lift: 2.4 }, { s: B - 5, distance: 17, height: 4.4, fov: 56, lead: 0, lift: 3 });
   },
 };

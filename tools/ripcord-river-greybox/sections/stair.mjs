@@ -54,7 +54,7 @@ export const stair = {
     c.fruit(range(355, 379, 4).map(s => c.p(s, -6.6, .9 + 1.7 * smooth(1 - Math.abs(s - 367) / 6))));
     const dark = new Body('Crevasse', { color: PAL.dark }); { const P = (s, u, d) => { const [x, z] = c.plan.world(s, u); return [x, c.y(s) - d, z]; }; for (let s = 350; s < 384; s += 4) dark.quad(P(s, -3, 13), P(s, 3, 13), P(s + 4, 3, 13), P(s + 4, -3, 13), PAL.deep); } c.put(dark.emit({ doubleSided: true }));
     // The neck: columns the boulder ploughs through; slabs come down left, then right.
-    avenue(c, 'Neck column', [404, 418, 432, 446], { u: 7.9, h: 10, r: .9, color: PAL.stone });
+    avenue(c, 'Neck column', [418, 432, 446], { u: 7.9, h: 10, r: .9, color: PAL.stone });
     for (const [s, e, at] of [[416, -1, 378], [437, 1, 399]]) { const b = new Body('Fallen lintel', { color: PAL.brick }); for (let i = 1; i < 4; i++) lbox(b, c, s, [e * (1.6 + i * 1.5), c.y(s) + 1.1, 0], [1.46, 3, 2.6], shade(PAL.brick, (hash('fl', s, i) - .5) * .16)); b.prism(nosed(c, s, e * 1.6, [1.46, 2.6], { only: -e, cut: 1.1, along: 1.9 }), c.y(s) - .4, c.y(s) + 2.6, shade(PAL.brick, .08), { capBottom: true }); falling(c, b, { at, seconds: .9, move: [0, 17, 0], turn: 24 * e, axis: axisForward(c, s), quake: .5, dust: 3 }); }
     guide([[402, 1], [413, 3.8], [419, 3.8], [434, -3.8], [440, -3.8], [452, 0], [492, 0]], { to: 448 });
     c.fruit([452, 456, 460, 464, 468].map((s, i) => c.p(s, 0, 0, c.y(E.brink) + [1.1, 1.8, 2.1, 1.6, .2][i] - .4)));
@@ -68,6 +68,6 @@ export const stair = {
     // The terraces' own cascades, beside the road.
     for (const [a, b] of [[MOUTH + 4, E.t2], [E.t2, E.t3], [E.t3, E.stairs[0]], [E.stairs[0], E.neck], [E.neck, E.gate]]) { const y0 = c.y((a + b) / 2) - 3.2; const g = b === E.gate ? 21 : 26; water(c, 'River', a, b, { edge: () => [-g, -11.6], y: s => y0 }); const f = new Body('Cascade', { color: PAL.foam }), y1 = b === E.gate ? lake : c.y(Math.min(E.gate - 2, b + 12)) - 3.2; cascade(f, c, b, -g, -11.6, y0 + .02, Math.min(y1, y0 - 1), { f: -.3, out: clamp((y0 - y1) * .5, 1.4, 5), step: 2.1, seed: `rv${Math.round(a)}` }); c.put(f.emit({ doubleSided: true, castShadow: false })); }
     paces[1] = 22.4;
-    shots.push({ s: 220, ...LENS.road, height: 9.1 }, { s: 262, ...LENS.road, height: 9.1 }, { s: 300, ...LENS.low }, { s: 338, ...LENS.road, height: 9, lift: 3.4 }, { s: 372, ...LENS.road, height: 9, lift: 3 }, { s: 400, ...LENS.road }, { s: 450, ...LENS.gate });
+    shots.push({ s: 220, ...LENS.road, height: 10.8 }, { s: 262, ...LENS.road, height: 10.8 }, { s: 300, ...LENS.low }, { s: 338, ...LENS.road, height: 10.6, lift: 3.2 }, { s: 372, ...LENS.road, height: 10.6, lift: 2.8 }, { s: 400, ...LENS.road }, { s: 450, ...LENS.gate });
   },
 };

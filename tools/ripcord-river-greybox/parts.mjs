@@ -107,12 +107,12 @@ export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = 
   return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, hangLock: true, tex: 'solid', color, ...extra, nm: name });
 }
 
-/** Chase lenses. The camera flies ahead of the rider and looks back: a long lens keeps the stone big behind him and still shows a second of road.
+/** Chase lenses. The camera flies ahead of the rider and looks back: a long lens keeps the stone big behind him and shows a full second of road before him.
  *  road: straights and wide bends. bend: walls closer than about 60 m of radius. low: a drop or a kicker, seen from under it. */
 export const LENS = {
-  road: { distance: 41, height: 8.6, fov: 39, lead: .5, lift: 2 },
-  bend: { distance: 35, height: 8.4, fov: 44, lead: 1, lift: 2.2 },
-  low: { distance: 38, height: 6, fov: 38, lead: 0, lift: 2.4 },
+  road: { distance: 50, height: 10.4, fov: 36, lead: 5, lift: 2.2 },
+  bend: { distance: 41, height: 9.4, fov: 40, lead: 3.4, lift: 2.4 },
+  low: { distance: 46, height: 6.8, fov: 34, lead: 2.4, lift: 2.5 },
   gate: { distance: 30, height: 5.2, fov: 45, lead: 0, lift: 2.6 }, // about 35 m before a gate: the lens has to fit under its lintel first
 };
 /** Tree of the ending: a flared trunk with a stacked crown. */
@@ -146,9 +146,11 @@ export { strip, Body };
 
 /** Footprint of a block w × d with its two front corners cut back, in the frame of a station, as world [x, z] points: what a brush past slides along. */
 export const nosed = (c, s, u, [w, d], { cut = Math.min(1.15, w * .3), along = Math.min(cut * 1.5, d * .8), yaw = 0, f = 0, only = 0 } = {}) => { const a = rad(yaw), C = Math.cos(a), Q = Math.sin(a), L = -w / 2, R = w / 2, B = -d / 2, T = d / 2, ring = [...(only > 0 ? [[L, B]] : [[L, B + along], [L + cut, B]]), ...(only < 0 ? [[R, B]] : [[R - cut, B], [R, B + along]]), [R, T], [L, T]]; return ring.map(([r, k]) => { const p = loc(c, s, u + r * C + k * Q, 0, f + k * C - r * Q); return [p[0], p[2]]; }); };
-/** Low wing walls that close in on a doorway at a shallow angle: they steer a rider in, and the boulder smashes them. */
-export function wings(c, name, s, { from = 9.6, to = 4.75, len = 15, low = .9, high = 2.1, thick = 1.5, color = PAL.stone, n = 5, burst = 14, solidOnly = false } = {}) {
-  for (const e of [-1, 1]) { const b = new Body(name, { color }); for (let i = 0; i < n; i++) { const a = s - len + i * len / n, z = a + len / n - .04, ua = lerp(from, to, i / n), ub = lerp(from, to, (i + 1) / n), y = Math.min(c.y(a, e * ua), c.y(z, e * ub)); b.prism([[a, ua], [z, ub], [z, ub + thick], [a, ua + thick]].map(([q, u]) => c.plan.world(q, e * u)), y - .8, y + lerp(low, high, (i + .5) / n), shade(color, (hash(name, e, i) - .5) * .14), { capBottom: true }); }
+/** Low wing walls that close in on a doorway at a shallow angle: they steer a rider in, and the boulder smashes them.
+ *  They are narrower than the doorway (4.6 m to each side), reach that width `front` metres before it and run on into it, so that a rider who comes in along one never meets the post. */
+export function wings(c, name, s, { from = 9.6, to = 4.25, len = 15, low = .9, high = 2.1, thick = 1.5, color = PAL.stone, n = 5, burst = 14, solidOnly = false, front = 1.5, tail = .4 } = {}) {
+  const parts = Array.from({ length: n }, (_, i) => [s - len + i * (len - front) / n, s - len + (i + 1) * (len - front) / n, lerp(from, to, i / n), lerp(from, to, (i + 1) / n), lerp(low, high, (i + .5) / n)]); parts.push([s - front, s + tail, to, to, high]);
+  for (const e of [-1, 1]) { const b = new Body(name, { color }); for (const [i, [a, q1, ua, ub, h]] of parts.entries()) { const z = q1 - .04, y = Math.min(c.y(a, e * ua), c.y(z, e * ub)); b.prism([[a, ua], [z, ub], [z, ub + thick], [a, ua + thick]].map(([q, u]) => c.plan.world(q, e * u)), y - .8, y + h, shade(color, (hash(name, e, i) - .5) * .14), { capBottom: true }); }
     c.put(b.emit({ solid: true, ...(solidOnly ? {} : { cue: { by: 'boulder', burst, quake: .1, dust: 1.4 } }) })); }
 }
 

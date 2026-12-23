@@ -234,6 +234,53 @@ A `camnode` with `cameraView: true` is a fixed-view volume rather than a point i
 
 A view volume may also author the shot: `cameraPosition` and `cameraTarget` give its eye line, `cameraFov` its lens (never wider than the rig's own), `cameraFollowDistance` how far the eye stands from the player and `cameraKeepDistance: true` holds that distance instead of letting the side-scroll rig pull in. The close rig stops at 18 m. `cameraTelephoto: true` (only accepted together with `cameraKeepDistance`) lifts that limit to 100 m, for a **long lens**: the same frame taken from far back through a narrow `cameraFov`, so depth behind the play plane barely changes scale and the picture reads flat. Side Pipe Lab frames its whole course this way (52 m through 18°, the frame an 18 m view has through 49°). The normaliser rejects the flag on a view that does not keep its distance.
 
+### Set pieces and directed chases
+
+Ripcord River (Grey Box) uses all of this; its files are the worked example. Points are `[x, y, z]` in world metres. A point
+that names a place on the road is projected onto `boulderChase.path`.
+
+**`cue`** makes a `mesh` move or break once. It is authored where it matters: where it lands (`from`) or where it
+stands until it goes (`to`, `burst`).
+
+| Field | Meaning |
+| --- | --- |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
+| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred. Required for the runner, for `from` and for a stone |
+| `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles |
+| `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about a world point |
+| `seconds`, `ease` | Length of the move (default 1.2); `"fall"`, `"slide"`, `"launch"` or `"linear"` |
+| `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder reaches it |
+| `hidden`, `gone` | Out of sight before the cue; out of sight after the move |
+| `quake`, `dust` | Camera rumble (0–1); clouds of dust (0–12) |
+
+A piece has exactly one of `from`, `to` and `burst`, except that `from` may add `burst`. A solid piece that arrives turns solid when
+it has landed; one that leaves stops being solid when it goes. `cue` cannot be combined with `breakable`, `outline`,
+`invisible`, `loopRadius`, `cloudRoad` or `swimDepth`.
+
+A `stone` with `cue` and `pts` (points on the floor) rolls that route once at `speed`. Its cue takes only `by`, `zone`, `delay`, `shake`,
+`hidden`, `quake` and `dust`.
+
+**`turning`** on a `mesh` with `solid: false` keeps it turning for ever: `{axis, speed}`, degrees a second (±1080) about an axis
+through `p`.
+
+**After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
+fell. Everything a boulder breaks is whole again from where the next boulder waits.
+
+**`boulderChase`** also takes:
+
+| Field | Meaning |
+| --- | --- |
+| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off. It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace and is out of sight until then |
+| `shots` | Up to 256 keyframes `{at, distance, height, fov, orbit, lead, lift}` for one continuous camera, eased from one to the next along the road. `orbit` is degrees anticlockwise seen from above: 0 is ahead of the rider looking back at him, 180 is behind him. `lead` and `lift` move the point it looks at, down the road and up |
+| `courseCamera` | Stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |
+| `brink` | Where the last boulder rolls off an edge. The road may go on beyond it, out of danger |
+| `look` | `{color, band?}` as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls |
+
+`shots` replace the automatic framing of shelters and releases. A shelter may be 18 to 480 m long.
+
+**A held stick keeps its meaning.** In a chase with `shots` the picture may swing round him while he rides. A direction held through a turn
+of about 70° or more goes on meaning what it meant until he lets go or pushes another way.
+
 ### Playable water
 
 An `ocean` may opt into swimming with `swimBounds: [minX, minZ, maxX, maxZ]` in world Three XZ coordinates. The four finite values must be ordered and within the existing coordinate limits. The bounds describe playable water, independently of the longer visual horizon. Actual surface height uses the ocean wave sample. Omit this property to retain a presentation-only ocean. See [SWIMMING.md](SWIMMING.md).
