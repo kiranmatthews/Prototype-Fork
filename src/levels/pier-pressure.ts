@@ -683,8 +683,8 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.8;
   ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
-  crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.4] });
-  beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.4, .08, 3.9 - BOX, .08);
+  crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
+  beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
   // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
   const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10, fall = 1.6, bang = 6.2, g = switchFor('Encore: the rest of the rail');
   rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
@@ -698,10 +698,10 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
 // 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
 {
   part('last');
-  const n0 = X + .7, n1 = X + 7.2, up = 13.8;
+  const n0 = X + .7, n1 = X + 8.2, up = 13.8; // (the net reaches under the gallery's edge: who rolls off it is thrown again)
   net(n0, n1, Y - .4, 'The last bounce', 36, 'red');
   water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
-  phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up), x: r(X + 8.4), y: Y });
+  phrase('last', 'The last bounce', X - 11, Y, { net: r(X + 3.95), gallery: r(Y + up), x: r(X + 8.4), y: Y });
   // THE HIGH STRIKER. He is the puck. A box on every half beat of the way up, two to a Spin, and with the second Spin, at the very top,
   // he rings the bell: a green '!'. Whoever misses it goes back over the edge of the gallery and is thrown again.
   const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.2;
