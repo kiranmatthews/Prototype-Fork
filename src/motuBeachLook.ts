@@ -36,7 +36,8 @@ const paints: Record<string, ToonLook> = {
   // ---- what a bowl, a bank or a wave is painted in
   lagoon: { colour: '#dac0a8', pattern: { kind: 'swell', a: '#2fb0ab', b: '#8ed9cd', c: CREAM, cell: 1.5 }, uv: true }, 'lagoon-floor': { colour: '#8fd6c8', uv: true }, 'lagoon-deep': { colour: '#2f9fa6' },
   reef: { colour: '#dac0a8', pattern: { kind: 'lozenge', a: '#e8795b', b: '#f3b295', c: CREAM, cell: .9 }, uv: true }, 'reef-floor': { colour: '#f0b295' },
-  honu: { colour: '#dac0a8', pattern: { kind: 'shell', a: '#5aa565', b: '#2f6650', c: '#b6d884', cell: 1.7 } }, 'honu-skin': { colour: '#a3c76b' },
+  honu: { colour: '#dac0a8', pattern: { kind: 'shell', a: '#5aa565', b: '#2f6650', c: '#b6d884', cell: 1.7 } }, 'honu-skin': { colour: '#a3c76b' }, 'honu-spot': { colour: '#7fae55' },
+  scute: { colour: '#5fae68' }, 'scute-line': { colour: '#c3dd8c' }, 'scute-a': { colour: '#2f7250' }, 'scute-b': { colour: '#34795a' }, 'scute-c': { colour: '#2c6a55' }, 'scute-d': { colour: '#377a4d' }, 'scute-rim': { colour: '#3b8558' }, 'scute-edge': { colour: '#86bd62' },
   lava: { colour: '#dac0a8', pattern: { kind: 'mosaic', a: LAVA, b: EMBER, c: '#f5bd4c', cell: .8 }, uv: true }, ember: { colour: '#e98a45' }, 'lava-stone': { colour: '#5d5667', dotShade: .88, dots: .14 },
   wave: { colour: '#dac0a8', pattern: { kind: 'surf', a: '#2382b4', b: '#48b7d3', c: CREAM, cell: 1.6 }, uv: true }, 'wave-deep': { colour: '#246f98' }, foam: { colour: '#dac0a8', pattern: { kind: 'shell', a: '#f4f4ee', b: '#dbe9ea', c: '#f0f4f1', cell: 1.6 }, uv: true }, 'wave-back': { colour: '#dac0a8', pattern: { kind: 'surf', a: '#2f86b3', b: '#3d97bf', c: '#a9dbe0', cell: 3.2 }, uv: true },
   sun: { colour: '#dac0a8', pattern: { kind: 'rays', a: YELLOW, b: '#f3d79a', c: CORAL, cell: 1.6 }, uv: true }, 'sun-floor': { colour: '#f0c566' },
