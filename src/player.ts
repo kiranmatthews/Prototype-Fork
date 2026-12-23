@@ -1104,7 +1104,9 @@ const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
 const _boardLine = new THREE.Vector3(); // Player.boardLine
 const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
-const _hopEnd = new THREE.Vector3(); // Player.aimHop
+const _hopEnd = new THREE.Vector3(); // Player.lineAhead
+/** How much quicker across than a full side hop he may go to come down on another line (`Rail.hopsTo`): at a tap that reaches 4.3 m. */
+const HOP_REACH = 1.7;
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -18643,21 +18645,39 @@ export class Player {
   }
 
   /** A hop off a line with a drop beside it (`Rail.hopsTo`), as he leaves it: the sideways pace that has him over one of its lines as he
-   * comes down. With the stick in the middle that is the one he left, for as long as it runs on under him. */
+   * comes down to it. With the stick in the middle that is the one he left, for as long as it runs on under him. */
   private aimHop(from: Rail, level: Level): void {
-    const rise = this.airGravityAt(1), air = this.vVel / rise + this.vVel / Math.sqrt(rise * this.airGravityAt(-1));
-    if (!(air > 0)) return;
-    const ahead = this.speed * air, stick = this.grindAirLat * air; // (m along the line, and across it)
-    _hopEnd.copy(this.pos).addScaledVector(this.axisF, ahead);
-    const under = this.queryGround(level, this.axisF.x * ahead + this.axisL.x * stick, this.axisF.z * ahead + this.axisL.z * stick);
+    const { pos, axisF, axisL, speed } = this, dt = CONST.fixedStep, high: number[] = [];
+    // (how high he will be at each step of it: up, down again, and on down to a line that has fallen away)
+    for (let v = this.vVel, y = 0; high.length < 80; high.push(y)) { v = this.airFallSpeed(v - this.airGravityAt(v) * dt, dt); y += v * dt; }
+    const top = high.indexOf(Math.max(...high)), flat = (high.findIndex((y, n) => n > top && y <= 0) + 1) * dt, ahead = speed * flat, stick = this.grindAirLat * flat; // (m along the line, and across it)
+    const under = this.queryGround(level, axisF.x * ahead + axisL.x * stick, axisF.z * ahead + axisL.z * stick);
     let best = Infinity;
-    for (const rail of from.hopsTo!(under !== null && this.pos.y - under.y < 4)) {
+    for (const rail of from.hopsTo!(under !== null && pos.y - under.y < 4)) {
       if (!rail.grindable || (stick === 0 && rail !== from)) continue;
-      const { point } = rail.closestXZ(_hopEnd), dx = point.x - _hopEnd.x, dz = point.z - _hopEnd.z;
-      if (Math.abs(dx * this.axisF.x + dz * this.axisF.z) > .5) continue; // (it does not run as far as that, or not yet)
-      const across = dx * this.axisL.x + dz * this.axisL.z, off = Math.abs(across - stick);
-      if (off < best) { best = off; this.grindAirLat = across / air; }
+      // (it may bend, and climb to meet him or fall away)
+      for (let n = top; n < high.length; n++) {
+        const t = (n + 1) * dt, at = this.lineAhead(rail, speed * t);
+        if (!at) break; // (it does not run as far as that)
+        if (pos.y + high[n] > at.y + CONST.railRideHeight) continue;
+        const off = Math.abs(at.across - stick);
+        // (with the one he left he goes round its bends, however sharp; to another he can only hop)
+        if (n > top && off < best && (rail === from || Math.abs(at.across) < t * TUNING.grindTransferSpeed * HOP_REACH)) { best = off; this.grindAirLat = at.across / t; }
+        break;
+      }
     }
+  }
+
+  /** Where a rail is, `ahead` metres on along the way he faces: how far to his side, and how high. */
+  private lineAhead(rail: Rail, ahead: number): { across: number; y: number } | null {
+    const { pos, axisF, axisL } = this, on = (p: THREE.Vector3): number => (p.x - pos.x) * axisF.x + (p.z - pos.z) * axisF.z - ahead;
+    for (let i = 1; i < rail.points.length; i++) {
+      const a = rail.points[i - 1], b = rail.points[i], from = on(a), to = on(b);
+      if (from * to > 0 || from === to) continue;
+      const { x, y, z } = _hopEnd.lerpVectors(a, b, from / (from - to));
+      return { across: (x - pos.x) * axisL.x + (z - pos.z) * axisL.z, y };
+    }
+    return null;
   }
 
   private stepFinished(dt: number, level: Level): void {

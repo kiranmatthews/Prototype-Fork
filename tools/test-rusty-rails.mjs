@@ -498,25 +498,33 @@ await withBlockworksRuntime(async r => {
     /** [hop] Over the sea, a hop off a line of hers comes down on a line of hers, wherever the stick was: across only when it was well over and there is one on that side. */
     hop() {
       const lean = (stick, name, want) => {
-        const x = d.rider.x; Object.assign(p, { balance: 0, balanceVel: 0 }); p.invulnTimer = 9;
+        p.invulnTimer = 9; for (let i = 0; i < 24; i++) { Object.assign(p, { balance: 0, balanceVel: 0 }); step({ grindHeld: true }); } // (caught from the side, he takes a moment to be over it)
+        const x = d.rider.x, way = typeof want === 'function' ? want(stick) : want;
         for (let i = 0; i < 3; i++) step({ moveX: stick, jumpHeld: true, grindHeld: true }); step({ moveX: stick });
         for (let n = 0; n < 90 && (n < 8 || p.state === 'air'); n++) step({ moveX: n < 12 ? stick : 0, grindHeld: p.vVel < 3 && n > 6 });
         assert.equal(p.state, 'grind', `${name}, the stick at ${stick}: he is off it (${p.state}, x ${round(x)} to ${d.rider.x}, y ${d.rider.y})`);
-        const went = d.rider.x - x, way = Math.abs(went) < .9 ? 0 : Math.sign(went); if (want !== null) assert.equal(way, want, `${name}, the stick at ${stick}: from ${round(x)} to ${d.rider.x}`); p.balance = p.balanceVel = 0;
+        const went = d.rider.x - x; if (way !== null) assert.equal(Math.abs(went) < .9 ? 0 : Math.sign(went), way, `${name}, the stick at ${stick}: from ${round(x)} to ${d.rider.x}`); p.balance = p.balanceVel = 0;
       };
       const still = () => { boss.script = boss.idle(); boss.marks.clear(); boss.warnings.length = 0; boss.blow = null; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0; };
       const fresh = () => { for (const one of boss.tresses.all) one.worn = 0; };
       // Round three: three of them, then two, then the one she hauls him in by.
       at(2); boss.shown.add('brood 2'); let on = () => d.ride && d.beat === 'torment' && !boss.track.deckAt(d.rider.s + 12); run(new Pilot(r), 60, on); assert.ok(on(), 'never got on to her hair'); still();
-      const edge = () => { const xs = boss.tresses.left.map(one => one.xAt(d.rider.s)), x = d.rider.x; return [xs.some(at => at < x - 1), xs.some(at => at > x + 1)]; };
-      for (const stick of [-.35, .35, -.55, .55, 1, 1, .7, -1, -1, -.7, 1]) { fresh(); lean(stick, 'three left', Math.abs(stick) < .6 ? 0 : edge()[stick > 0 ? 1 : 0] ? Math.sign(stick) : 0); }
+      const over = stick => Math.abs(stick) > .6 && boss.tresses.left.some(one => (one.xAt(d.rider.s) - d.rider.x) * Math.sign(stick) > 1) ? Math.sign(stick) : 0;
+      for (const stick of [-.35, .35, -.55, .55, 1, 1, .7, -1, -1, -.7, 1]) { fresh(); lean(stick, 'three left', over); }
+      // (and never on the one she has marked: off it with next to nothing, and past it with the stick hard over)
+      const middle = boss.tresses.nearest(0, d.rider.s); let marked = null; boss.script = (function* () { for (;;) { marked?.threaten(.9); yield; } })();
+      while (boss.ride !== middle) lean(-Math.sign(d.rider.x), 'to the middle', null); marked = middle; for (let i = 0; i < 12; i++) step({ grindHeld: true }); lean(.35, 'the one she has marked', 1); lean(-1, 'the marked one beside him', 0); marked = null; for (let i = 0; i < 40; i++) step({ grindHeld: true, moveX: new Pilot(r).balance() }); boss.script = boss.idle();
       boss.ride.worn = 999; step({ grindHeld: true }); assert.equal(boss.ride.state, 'dying'); boss.tresses.gather(); lean(.4, 'one that comes apart', null); assert.equal(boss.ride?.state, 'lies', 'on to one that is whole');
       for (let i = 0; i < 90; i++) { fresh(); step({ grindHeld: true, moveX: new Pilot(r).balance() }); p.balance = 0; }
-      for (const stick of [-.4, .4, 1, 1, -1, -1]) { fresh(); lean(stick, 'two left', Math.abs(stick) < .6 ? 0 : edge()[stick > 0 ? 1 : 0] ? Math.sign(stick) : 0); }
-      // Her tail, the bare line she leaves, and a lock of hers.
-      for (const [stop, up, name, most] of [[3, () => d.finale?.on, 'her tail', 60], [0, () => !!d.mount, 'a lock', 40]]) { at(stop); if (!stop) boss.shown.add('overture'); settle(); run(new Pilot(r), most, up); assert.ok(up(), `never got on to ${name}`); if (stop) boss.finale.tail.whips.length = 0; else still(); for (const stick of [-1, .5]) { lean(stick, name, null); assert.ok(up(), `back on ${name}`); } } // (a lock runs slantwise up to her head)
+      for (const stick of [-.4, .4, 1, 1, -1, -1]) { fresh(); lean(stick, 'two left', over); }
+      // Her tail, from one end to the other: it bends, and climbs. In the last of it a hop is the leap, begun early.
+      at(3); on = () => d.finale?.on; run(new Pilot(r), 60, on); assert.ok(on(), 'never got on to her tail'); still(); boss.finale.tail.whips.length = 0;
+      for (const [i, stick] of [-1, .5, 0, 1, -.4, .4, -1, 0, 1, -.5].entries()) { p.grindT = 3 + i * 5; lean(stick, `her tail, ${9 + i * 5} m up it`, null); assert.ok(on(), `off her tail, ${9 + i * 5} m up it, the stick at ${stick} (${p.state})`); }
+      p.grindT = 66; for (let i = 0; i < 4; i++) step({ jumpHeld: i < 3, grindHeld: true }); assert.ok(boss.finale.launched && p.vVel > 12, 'and he leaps');
+      // A lock of hers, which runs slantwise up to her head; and the bare line she leaves.
+      at(0); boss.shown.add('overture'); settle(); on = () => !!d.mount; run(new Pilot(r), 40, on); assert.ok(on(), 'never got on to a lock'); still(); for (const stick of [-1, .5]) { lean(stick, 'a lock', null); assert.ok(on(), 'back on the lock'); }
       at(1); boss.script = boss.idle(); boss.track.plan = tile => ({ deck: tile < 5, rails: [true, true, true], frame: true }); p.pos.x = p.prevPos.x = boss.origin - 3.2; run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 44);
-      for (const stick of [-1, -.4, .4, 1, 1, 1]) lean(stick, 'a bare lane', Math.abs(stick) < .6 ? 0 : stick < 0 ? 0 : d.rider.x < 2 ? 1 : 0);
+      for (const stick of [-1, -.4, .4, 1, 1, 1]) lean(stick, 'a bare lane', stick => stick < .6 || d.rider.x > 2 ? 0 : 1);
     },
 
     /** ...so whoever is still righting the needle as he hops gets through her worst: her hair, the climb and her tail. */

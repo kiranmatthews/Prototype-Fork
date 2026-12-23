@@ -90,7 +90,7 @@ const NODES = 46, RINGS = 104;
 export type TailPose = 'rest' | 'cock' | 'slam' | 'cross' | 'bridge' | 'gone';
 /** The bridge she makes of herself: how long it is, and what it does on the way. */
 export const BRIDGE = 74;
-const LAUNCH = 9;
+export const LAUNCH = 9;
 const BENDS = [19, 55] as const, WHIP = 9.5;
 
 export class Tail {

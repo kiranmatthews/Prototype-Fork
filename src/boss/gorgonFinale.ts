@@ -3,7 +3,7 @@ import { puffs } from '../puffs';
 import { Rail } from '../rails';
 import type { EncounterRider, EncounterShot } from './encounter';
 import { glowAhead, type HitRing, type LaneMarks, type Motes, type RippleGlow } from './gorgonFx';
-import { Beam, BRIDGE, Current, Giant, GIANT, riderFigure, Tail } from './gorgonGiant';
+import { Beam, BRIDGE, Current, Giant, GIANT, LAUNCH, riderFigure, Tail } from './gorgonGiant';
 import { LookingGlass } from './gorgonGlass';
 import { clamp, type Dice, disposeTree, follow, Kit, lerp, smooth, Dice as Seeded } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
@@ -397,7 +397,9 @@ export class Finale {
 
   /** Once a step, with him: what he makes, and what gets him. */
   meet(dt: number, rider: EncounterRider, moved: number): void {
-    const { show, tail } = this, { rail } = rider, lane = rail ? show.track.laneOfRail(rail) : -1; this.onTail = !!rail && rail === tail.rail;
+    const { show, tail } = this, { rail } = rider, lane = rail ? show.track.laneOfRail(rail) : -1, was = this.onTail; this.onTail = !!rail && rail === tail.rail;
+    // (whoever hops in the last few metres of it, where there is none of it left to come down on, has begun his leap early)
+    if (was && !rail && !this.launched && !rider.supported && show.riderS > tail.s0 + BRIDGE - LAUNCH) this.leapOff(rider);
     if (this.tricks < 0) this.tricks = rider.trickLandings;
     if (rail && (lane >= 0 || this.onTail)) {
       this.charge += Math.max(0, moved) + (lane >= 0 && this.lastLane >= 0 && lane !== this.lastLane ? COST * HOP_SHARE : 0);
@@ -418,7 +420,7 @@ export class Finale {
     }
     if (this.onTail) {
       for (const whip of tail.whips) if (whip.live && Math.abs(whip.s - show.riderS) < .7) { whip.live = false; if (show.riderS - tail.s0 > 6 && !rider.guarded) { voice.boing(); show.jar(rider); } }
-      if (tail.rail.totalLength - rider.railDistance < 1.1) { this.launched = true; this.rideAt = 0; rider.throwOff(13.5, 15.5); voice.boing(); voice.swoop(1); show.shake = Math.max(show.shake, .4); show.sparks.burst(rider.position.x, rider.position.y, rider.position.z, { count: 26, speed: 9, size: .18, up: 6, color: 0xfff6c8, to: 0xffa53a, life: .8, along: 9 }); }
+      if (tail.rail.totalLength - rider.railDistance < 1.1) this.leapOff(rider);
     } else if (tail.rail.grindable && !rider.guarded && show.track.laneOfRail(rail ?? rider.walking) >= 0) {
       // It lies along the middle lane: a grind that runs into it runs up on to it, and so does a man who walks the rail.
       const near = tail.rail.closest(rider.position); if (near.distance < 1.9 && Math.abs(near.point.x - rider.position.x) < .9 && near.point.y - rider.position.y > .1 && Math.abs(near.point.z - rider.position.z) < .7) rider.carryOnto(tail.rail);
@@ -426,6 +428,14 @@ export class Finale {
     if (this.launched) this.rideAt += dt;
     if (this.boulder.live && !this.seat && !rider.guarded && show.riderS - this.boulder.s < 4.2) { show.fell(rider, _a.set(show.origin, 2, -this.boulder.s)); return; }
     if (this.seat) { if (rider.rail) rider.throwOff(1.5, rider.speed); else rider.slow(show.riderS > this.stopS - 26.5 || rider.speed < 1.2 ? 0 : .955); }
+  }
+
+  /** Off the end of her, over everything. */
+  private leapOff(rider: EncounterRider): void {
+    const { show } = this; rider.throwOff(13.5, 15.5);
+    if (rider.verticalSpeed < 13) return; // (the needle has thrown him, and there is no more to be had from him but a fall)
+    this.launched = true; this.rideAt = 0; voice.boing(); voice.swoop(1); show.shake = Math.max(show.shake, .4);
+    show.sparks.burst(rider.position.x, rider.position.y, rider.position.z, { count: 26, speed: 9, size: .18, up: 6, color: 0xfff6c8, to: 0xffa53a, life: .8, along: 9 });
   }
 
   private give(n: number): void { const { show } = this; for (let i = 0; i < n && this.given < BULBS; i++) this.current.send(show.riderX, show.riderY + .15, show.riderS + 1, show.pace + 52, this.given++); }

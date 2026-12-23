@@ -185,8 +185,8 @@ export class Tresses {
   readonly all: Tress[];
   constructor(kit: SnakeKit, parent: THREE.Object3D) {
     this.all = [0, 1, 2].map(i => new Tress(kit, parent, i));
-    // (over the sea there is nothing else to come down on)
-    for (const { rail } of this.all) rail.hopsTo = () => this.left.map(tress => tress.rail);
+    // Over the sea there is nothing else to come down on; and nobody means to come down on the one she has marked.
+    for (const { rail } of this.all) rail.hopsTo = () => { const { left } = this, safe = left.filter(tress => tress.alarm < .1); return (safe.length ? safe : left).map(tress => tress.rail); };
   }
   get rails(): Rail[] { return this.all.map(tress => tress.rail); }
   get left(): Tress[] { return this.all.filter(tress => tress.alive); }
