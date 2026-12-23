@@ -167,10 +167,11 @@ function terrain(z: Zone): void {
   }
   points.forEach((p, i) => { if (!edges.has(`${made.points[i][0].toFixed(2)},${made.points[i][2].toFixed(2)}`)) points[i] = [p[0], high(p[0], p[2]), p[2]]; });
   const coats = new Map<string, { s: Surface; ids: Map<number, number> }>();
+  const seaside = (x: number, q: number): boolean => [...shore, edge].some(c => C.reach(c, x, q).distance < 40); // (inland a steep place is green like the rest)
   for (let i = 0; i < made.triangles.length; i += 3) {
     const f = [0, 1, 2].map(k => made.triangles[i + k]), [a, b, c] = f.map(k => points[k]), u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], level = Math.abs(n[1]) / (Math.hypot(...n) || 1), y = (a[1] + b[1] + c[1]) / 3;
     if (Math.max(a[1], b[1], c[1]) < SEA - 1) continue;
-    const paint = y < 1.2 && level > .97 ? 'lawn' : level < .66 || Math.min(a[1], b[1], c[1]) < SEA ? 'rock' : (Math.sin(a[0] * .031) + Math.sin(a[2] * .027 + 2) > .55) ? 'hill-pale' : 'hill';
+    const paint = y < 1.2 && level > .97 ? 'lawn' : Math.min(a[1], b[1], c[1]) < SEA || level < .66 && seaside((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3) ? 'rock' : (Math.sin(a[0] * .031) + Math.sin(a[2] * .027 + 2) > .55) ? 'hill-pale' : 'hill';
     let coat = coats.get(paint); if (!coat) coats.set(paint, coat = { s: surface(), ids: new Map() });
     for (const k of f) { let id = coat.ids.get(k); if (id === undefined) { coat.ids.set(k, id = coat.ids.size); coat.s.positions.push(...points[k]); coat.s.normals.push(0, 1, 0); coat.s.uvs.push(points[k][0], points[k][2]); } coat.s.indices.push(id); }
   }

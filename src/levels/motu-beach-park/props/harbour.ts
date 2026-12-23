@@ -101,16 +101,14 @@ function rig(at: Frame, spar: Surface, o: { mast: number; from: number; top: num
   bar(spar, at, bow, [0, top * .93, m + .25], .1, .045);
 }
 
-export interface SailOptions {
-  /** 'large' (18.2 long with the step at her stern, 5.7 wide, her mast 24 high) or 'small' (14.4, 4.6, 18.5). */
-  size?: 'large' | 'small';
-  /** Her sides, and the canvas over her sails. */
-  hull?: string; cover?: string;
-}
-/** A sailing yacht at her berth, her sails rolled up under their covers. Her place is the middle of her on the water; her bow points to where
- * she faces. */
-export function sailBoat(z: Zone, name: string, place: Place, o: SailOptions = {}): void {
-  const { size = 'large', hull: sides = 'hull', cover = 'canvas-navy' } = o, big = size === 'large', at = framed(place), L = big ? 1 : .777, B = big ? 1 : .8, H = big ? 1 : .86;
+export interface SailOptions { size?: 'large' | 'small'; hull?: string; cover?: string }
+/** A sailing yacht at her berth, her sails rolled up under their covers. Her place is the middle of her on the water; her bow points to where she faces.
+ * `size`: 'large' (18.2 long with the step at her stern, 5.7 wide, her mast 24 high) or 'small' (14.4, 4.6, 18.5). `hull`: the paint of her sides
+ * ('hull'), `cover`: that of the canvas over her sails ('canvas-navy'). */
+export function sailBoat(z: Zone, name: string, place: Place, o: SailOptions = {}): void { yacht(z, name, place, o); }
+/** (The same, or only her coat: her sides and her canvas; or only the rest of her, which is alike on all of her size.) */
+function yacht(z: Zone, name: string, place: Place, { size = 'large', hull: sides = 'hull', cover = 'canvas-navy' }: SailOptions, only?: 'coat' | 'rest'): void {
+  const big = size === 'large', at = framed(place), L = big ? 1 : .777, B = big ? 1 : .8, H = big ? 1 : .86;
   const side = surface(), foot = surface(), deck = surface(), wood = surface(), cabin = surface(), glass = surface(), cloth = surface(), spar = surface();
   const rim = hull(at, ([[-7.9, -8.5, 1.9, 2.3, 1.6, 2.1], [-5, -5, 1.88, 2.7, 2.15, 2.56], [-1.7, -1.7, 1.92, 2.85, 2.35, 2.72], [2.2, 2.2, 2.02, 2.5, 1.85, 2.3], [5.3, 5.2, 2.14, 1.66, 1, 1.4], [7.5, 7.25, 2.24, .8, .36, .6], [8.75, 8.35, 2.3, 0, 0, 0]] as const).map(([a, b, h, c, d, e]): Rib => [a * L, b * L, h * H, c * B, d * B, e * B]), side, foot);
   const D = 1.9 * H, C = 1.5 * B, F = D - .75, stern = rim[0][2], front = rim[2][2];
@@ -122,7 +120,8 @@ export function sailBoat(z: Zone, name: string, place: Place, o: SailOptions = {
   const T = house[0][2][1], h = 1.42 * B, hood = (k: number): Own[] => [[h * k, T - .3, -1.96 * L], [h * k * .92, T + .9, -2.3 * L], [h * k * .92, T + .84, -1.3 * L], [h * k, T - .02, -.1 * L]], [p, q] = [hood(1), hood(-1)];
   for (const k of [p, q]) panel(cloth, at, k, [0, T, -1.3 * L]); panel(cloth, at, [p[1], q[1], q[2], p[2]], UNDER); panel(glass, at, [p[2], q[2], q[3], p[3]], UNDER); panel(glass, at, [[h * 1.03, T - .7, -1.8 * L], [h * .925, T + .89, -2.26 * L], [-h * .925, T + .89, -2.26 * L], [-h * 1.03, T - .7, -1.8 * L]], [0, T, 1e4]);
   const m = 1.3 * L; rig(at, spar, { mast: m, from: T - .1, top: big ? 24 : 18.5, chain: [2.6 * B, D], reach: 1.5 * B, bow: [0, 2.6 * H, 8.35 * L], stern: [0, D, stern - .1] }); furled(cloth, at, T + 1.3, m - .2, -5.6 * L, big ? 1 : .85);
-  put(z, name, [['', sides, side], ['foot', sides === 'hull' ? 'hull-navy' : 'hull', foot], ['deck', 'white', deck], ['timber', 'deck', wood], ['cabin', 'white', cabin], ['glass', 'glass-dark', glass], ['cover', cover, cloth], ['mast', 'rail-white', spar]]);
+  if (only !== 'rest') put(z, name, [['', sides, side], ['foot', sides === 'hull' ? 'hull-navy' : 'hull', foot], ['cover', cover, cloth]]);
+  if (only !== 'coat') put(z, name, [['deck', 'white', deck], ['timber', 'deck', wood], ['cabin', 'white', cabin], ['glass', 'glass-dark', glass], ['mast', 'rail-white', spar]]);
 }
 
 /** A sailing catamaran, 18.7 long, 10.9 wide, her mast 28 high: two slim hulls, a glazed cabin on the deck between them whose roof reaches out over
@@ -216,19 +215,14 @@ function beside(line: Curve, m: number, off = 0): { at: Point; way: number } {
   return { at: [p[0] + c * off, p[1], p[2] + s * off], way: way * 180 / Math.PI };
 }
 
-export interface PontoonOptions {
-  /** How wide its walkway is (3.2), and how high its boards lie over the water (.8). */
-  wide?: number; over?: number;
-  /** How far apart its fingers are (14.6: two boats lie between them), how long they are (11), and on which sides of the line. */
-  every?: number; finger?: number; sides?: 'both' | 'left' | 'right' | 'none';
-  /** The quay its line begins at lies so high over the water: a gangway goes down from it, over the first 9 metres of the line. */
-  quay?: number;
-  /** Low lamps along it (true). */
-  lamps?: boolean;
-}
+export interface PontoonOptions { wide?: number; over?: number; every?: number; finger?: number; sides?: 'both' | 'left' | 'right' | 'none'; quay?: number; lamps?: boolean }
 /** A floating walkway of grey timber along a straight line on the water, round piles beside it, and fingers between its berths. Gives its berths: each is
- * the place of a boat 17.5 metres long that lies with her stern to the walkway (`berthed` moves one for a boat of another length).
- * (It repeats its own parts, so it is not to be called inside `Zone.repeat`.) */
+ * the place of a boat 17.5 metres long that lies with her stern to the walkway (`berthed` moves one for a boat of another length). Its boats reach 20
+ * metres to each side of the line, so two lines with boats between them lie 42 metres apart or more. `wide`: its walkway (3.2); `over`: its boards over
+ * the water (.8); `every`: from finger to finger, two boats lie between them (14.6); `finger`: how long they are (11); `sides`: on which sides of the line
+ * they are ('both'; with 'none' it is a plain jetty and gives no berths); `quay`: how high over the water the quay lies that the line begins at, a gangway
+ * goes down from it over the first 9 metres (none without it); `lamps`: low ones along it (true). (Several alike are cheapest
+ * as one inside `Zone.repeat`, its berths moved along for the others.) */
 export function pontoon(z: Zone, name: string, line: Curve, o: PontoonOptions = {}): Stand[] {
   const { wide = 3.2, over = .8, every = 14.6, finger = 11, sides = 'both', quay, lamps = true } = o, long = C.lengthOf(line), from = quay === undefined ? 0 : 9, n = Math.max(1, Math.floor((long - from - 1.4) / every)), step = (long - from - 1.4) / n, w = wide / 2, ways = sides === 'none' ? [] : sides === 'both' ? [1, -1] : [sides === 'right' ? 1 : -1];
   const { way } = beside(line, long / 2), walk = framed([...C.pointAt(line, 0), way]), boards = surface(), beam = surface(); // (this frame looks along the line)
@@ -253,13 +247,13 @@ export const berthed = ([x, y, q, faces = 180]: Stand, long: number, bow: 'out' 
 /** A marina's boats on these berths: sailing yachts of two sizes and small motor yachts, white and navy, here and there an empty place. Each kind is
  * built once, so give it the berths of all pontoons together. `full`: how many of the berths are taken (.88). */
 export function moored(z: Zone, name: string, berths: readonly Stand[], o: { full?: number; seed?: number } = {}): void {
-  const { full = .88, seed = 1 } = o, rand = chance(seed * 7919), kinds = [
-    { share: 5, long: 17.5, make: (q: Zone, p: Place) => sailBoat(q, `${name} A`, p) }, { share: 3, long: 17.5, make: (q: Zone, p: Place) => sailBoat(q, `${name} B`, p, { hull: 'hull-navy', cover: 'canvas' }) },
-    { share: 4, long: 14.2, make: (q: Zone, p: Place) => sailBoat(q, `${name} C`, p, { size: 'small', cover: 'canvas' }) }, { share: 2, long: 14.2, make: (q: Zone, p: Place) => sailBoat(q, `${name} D`, p, { size: 'small', hull: 'hull-sea' }) },
-    { share: 4, long: 16.8, make: (q: Zone, p: Place) => motorYacht(q, `${name} E`, p) },
+  const { full = .88, seed = 1 } = o, rand = chance(seed * 7919), kinds: readonly { share: number; long: number; like?: SailOptions }[] = [
+    { share: 5, long: 17.5, like: {} }, { share: 3, long: 17.5, like: { hull: 'hull-navy', cover: 'canvas' } }, { share: 4, long: 14.2, like: { size: 'small', cover: 'canvas' } }, { share: 2, long: 14.2, like: { size: 'small', hull: 'hull-sea' } }, { share: 4, long: 16.8 },
   ], places: Stand[][] = kinds.map(() => []), all = kinds.reduce((n, k) => n + k.share, 0); let last = -1;
   for (const b of berths) { const empty = rand() > full, bow = rand() < .62 ? 'out' : 'in'; let t = rand() * all, k = 0; while (k < kinds.length - 1 && t >= kinds[k].share) t -= kinds[k++].share; if (empty) { last = -1; continue; } if (k === last) k = (k + 1 + Math.floor(rand() * 3)) % kinds.length; last = k; places[k].push(berthed(b, kinds[k].long, bow)); }
-  kinds.forEach((kind, i) => z.repeat(places[i], (q, p) => kind.make(q, p as unknown as Place)));
+  // (two yachts of one size differ in their coats only: what is alike on both is built once)
+  kinds.forEach(({ like }, i) => z.repeat(places[i], (q, p) => like ? yacht(q, `${name} ${'ABCD'[i]}`, p as unknown as Place, like, 'coat') : motorYacht(q, `${name} E`, p as unknown as Place)));
+  for (const [size, i] of [['large', 0], ['small', 2]] as const) z.repeat([...places[i], ...places[i + 1]], (q, p) => yacht(q, `${name} ${size}`, p as unknown as Place, { size }, 'rest'));
 }
 
 // ---- cars
@@ -275,6 +269,8 @@ export type CarKind = keyof typeof SHAPES;
 interface Made { body: Surface; glass: Surface; tyre: Surface; hub: Surface; light: Surface; tail: Surface }
 const made = (): Made => ({ body: surface(), glass: surface(), tyre: surface(), hub: surface(), light: surface(), tail: surface() });
 const RIGHT_LEFT = [1, -1] as const, mirror = (p: Own, k: number): Own => k > 0 ? p : flip(p);
+/** A panel in another paint than those beside it: it laps over them a little on all its sides, for copies are laid to the centimetre. */
+const lapped = (q: readonly Own[]): Own[] => q.map((p, i) => { const by = [q[(i + 1) % q.length], q[(i + q.length - 1) % q.length]].map(r => p.map((v, k) => (v - r[k]) * .015 / Math.hypot(...p.map((w, m) => w - r[m])))); return p.map((v, k) => v + by[0][k] + by[1][k]) as unknown as Own; });
 
 /** The triangles of an outline of any shape as it is seen from the side: one corner after the other is cut off it. */
 function ears(p: readonly Own[]): number[][] {
@@ -304,8 +300,8 @@ function undercarriage(m: Made, at: Frame, shoulder: readonly Own[], sill: numbe
 function carOf(at: Frame, { shoulder: S, belt: B, sill, axles, wheel, glass: [g0, g1], roof: { back, front, wide, high, thick }, pillar }: Shape, bare = 0): Made {
   const m = made(), n = S.length - 1, core: Own = [0, 1, 0]; undercarriage(m, at, S, sill, axles, wheel);
   // (from its shoulder to its belt, where its lamps are the panels of its four corners and its grille lies between them; its tail, its bonnet, its boot)
-  for (const k of RIGHT_LEFT) for (let i = 0; i < n; i++) panel(i === 0 ? m.tail : i === n - 1 ? m.light : m.body, at, [S[i], S[i + 1], B[i + 1], B[i]].map(p => mirror(p, k)), core);
-  for (const i of [0, n]) panel(i ? m.tyre : m.body, at, [S[i], B[i], flip(B[i]), flip(S[i])], core); for (let i = bare; i < n; i++) if (i < g0 || i >= g1) panel(m.body, at, [B[i], B[i + 1], flip(B[i + 1]), flip(B[i])], UNDER);
+  for (const k of RIGHT_LEFT) for (let i = 0; i < n; i++) { const q = [S[i], S[i + 1], B[i + 1], B[i]].map(p => mirror(p, k)); panel(i === 0 ? m.tail : i === n - 1 ? m.light : m.body, at, i % (n - 1) ? q : lapped(q), core); }
+  for (const i of [0, n]) { const q = [S[i], B[i], flip(B[i]), flip(S[i])]; panel(i ? m.tyre : m.body, at, i ? lapped(q) : q, core); } for (let i = bare; i < n; i++) if (i < g0 || i >= g1) panel(m.body, at, [B[i], B[i + 1], flip(B[i + 1]), flip(B[i])], UNDER);
   // (glass all round between the belt and the roof, but for the pillar at its back; it goes on a little into the body, in its own plane)
   const on = (p: Own, q: Own, t: number): Own => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], [c, d] = [back, front].map((o): Own => [wide, high, o]), [a, b] = ([[B[g0], back], [B[g1], front]] as const).map(([[r, u, o], t]): Own => [r - .022, u - .1, o + (o - t) * .1 / (high - u)]), [p, q] = [on(a, b, pillar), on(c, d, pillar * .8)], mid: Own = [0, 1.6, 0]; panel(m.body, at, [a, b, flip(b), flip(a)], UNDER);
   for (const k of RIGHT_LEFT) { panel(m.body, at, [a, p, q, c].map(v => mirror(v, k)), mid); panel(m.glass, at, [p, b, d, q].map(v => mirror(v, k)), mid); } panel(m.glass, at, [a, c, flip(c), flip(a)], mid); panel(m.glass, at, [b, d, flip(d), flip(b)], mid);
@@ -316,15 +312,10 @@ const WHEELS = (m: Made): [string, string, Surface][] => [['glass', 'glass-dark'
 /** Its unseen body for whoever rides into it: a plain closed box. */
 function felt(z: Zone, name: string, at: Frame, w: number, u: number, o: Span): void { z.put(`${name} body`, 'hull', box(surface(), at, [-w, w], [0, u], o, [0, 1, 2, 3, 4]), { visible: false }); }
 
-export interface CarOptions {
-  /** 'hatch' (6.5 long, 2.9 wide, 2.4 high), 'saloon' (7.3, 2.9, 2.3) or 'suv' (6.9, 3, 2.7). */
-  kind?: CarKind;
-  /** 'hull' (white), 'hull-sand', 'hull-sea', 'hull-navy' or 'hull-coral'. */
-  paint?: string;
-  /** A rider runs into it (he does not, unless it says so). */
-  solid?: boolean;
-}
-/** A parked car. Its place is the middle of it on the road; its nose points to where it faces. */
+export interface CarOptions { kind?: CarKind; paint?: string; solid?: boolean }
+/** A parked car. Its place is the middle of it on the road; its nose points to where it faces. `kind`: 'hatch' (6.5 long, 2.9 wide, 2.4 high), 'saloon' (7.3,
+ * 2.9, 2.3) or 'suv' (6.9, 3, 2.7). `paint`: 'hull' (white), 'hull-sand', 'hull-sea', 'hull-navy' or 'hull-coral'. `solid`: a rider runs into it (he does
+ * not, unless it says so). */
 export function car(z: Zone, name: string, place: Place, o: CarOptions = {}): void {
   const { kind = 'hatch', paint = 'hull', solid = false } = o, at = framed(place), shape = SHAPES[kind], m = carOf(at, shape); put(z, name, [['', paint, m.body], ...WHEELS(m)]);
   if (solid) felt(z, name, at, 1.45, shape.roof.high, [shape.shoulder[0][2], shape.shoulder[shape.shoulder.length - 1][2]]);
@@ -348,8 +339,8 @@ export function pickup(z: Zone, name: string, place: Place, o: { paint?: string;
 /** A van, 8.5 long, 3.1 wide, 3.6 high, with windows along its sides, or (`closed`) a plain one for goods. */
 export function van(z: Zone, name: string, place: Place, o: { paint?: string; closed?: boolean; solid?: boolean } = {}): void {
   const { paint = 'hull', closed = false, solid = false } = o, at = framed(place), m = made(), S: readonly Own[] = [[1.28, 1.42, -4.24], [1.52, 1.46, -4], [1.56, 1.42, 2.8], [1.46, 1.24, 3.8], [1.06, 1.06, 4.24]], B: readonly Own[] = [[1.26, 1.9, -4.22], [1.49, 1.94, -3.98], [1.52, 1.9, 2.8], [1.38, 1.64, 3.64], [1, 1.46, 4.06]], core: Own = [0, 1.4, 0];
-  undercarriage(m, at, S, .46, [-2.5, 2.72], .58); for (const k of RIGHT_LEFT) for (let i = 0; i < 4; i++) panel(i === 3 ? m.light : i ? m.body : m.tail, at, [S[i], S[i + 1], B[i + 1], B[i]].map(p => mirror(p, k)), core);
-  for (const i of [0, 4]) panel(i ? m.tyre : m.body, at, [S[i], B[i], flip(B[i]), flip(S[i])], core); for (const i of [2, 3]) panel(m.body, at, [B[i], B[i + 1], flip(B[i + 1]), flip(B[i])], UNDER);
+  undercarriage(m, at, S, .46, [-2.5, 2.72], .58); for (const k of RIGHT_LEFT) for (let i = 0; i < 4; i++) { const q = [S[i], S[i + 1], B[i + 1], B[i]].map(p => mirror(p, k)); panel(i === 3 ? m.light : i ? m.body : m.tail, at, i % 3 ? q : lapped(q), core); }
+  for (const i of [0, 4]) { const q = [S[i], B[i], flip(B[i]), flip(S[i])]; panel(i ? m.tyre : m.body, at, i ? lapped(q) : q, core); } for (const i of [2, 3]) panel(m.body, at, [B[i], B[i + 1], flip(B[i + 1]), flip(B[i])], UNDER);
   const walls = block(m.body, at, both([[1.27, -4.23], [1.5, -3.98], [1.53, 2.86]]), [1.88, 3.3], { upper: both([[1.16, -4.12], [1.36, -3.88], [1.36, 1.72]]), top: false, sides: k => k === 2 ? m.glass : m.body }); block(m.body, at, both([[1.18, -4.14], [1.38, -3.9], [1.38, 1.76]]), [3.28, 3.58], { upper: both([[.9, -3.86], [1.08, -3.62], [1.08, 1.2]]) });
   for (const k of [1, 3]) for (const [a, b] of closed ? [[.76, .955]] : [[.05, .37], [.4, .72], [.76, .955]]) pane(m.glass, at, walls[k], k === 1 ? [a, b] : [1 - b, 1 - a], [.1, .82], core, .05); if (!closed) pane(m.glass, at, walls[5], [.1, .9], [.1, .82], core, .05);
   put(z, name, [['', paint, m.body], ...WHEELS(m)]); if (solid) felt(z, name, at, 1.56, 3.5, [-4.24, 4.2]);
@@ -376,15 +367,10 @@ export function scooter(z: Zone, name: string, place: Place, o: { paint?: string
   put(z, name, [['', paint, body], ['dark', 'rubber', dark], ['lamp', 'glass-pale', light]]);
 }
 
-export interface ParkedOptions {
-  /** They stand side by side across the line, most of them with their noses to it (4.3 each, 7.8 deep), not one behind the other along it (8.6 each, 3.4 deep). */
-  square?: boolean;
-  /** How many of the places are taken (.8), and which ones. */
-  full?: number; seed?: number;
-  /** A rider runs into them. */
-  solid?: boolean;
-}
-/** The places for cars on one side of a line, their middles and where they face: the line is the kerb, and it lies on their drivers' right. (Without `full`: every one.) */
+export interface ParkedOptions { square?: boolean; full?: number; seed?: number; solid?: boolean }
+/** The places for cars on one side of a line, their middles and where they face: the line is the kerb, and it lies on their drivers' right. They stand one
+ * behind the other along it (8.6 each, 3.4 deep) or, `square`, side by side across it, most of them with their noses to it (4.3 each, 7.8 deep).
+ * `full`: how many of the places are taken (every one; in `parked` .8), `seed`: which ones. */
 export function parking(line: Curve, side: Side, o: ParkedOptions = {}): Stand[] {
   const { square = false, full = 1, seed = 1 } = o, rand = chance(seed * 104729), each = square ? 4.3 : 8.6, long = C.lengthOf(line), n = Math.max(1, Math.floor(long / each)), k = side === 'left' ? -1 : 1, out: Stand[] = [];
   for (let i = 0; i < n; i++) { const { at, way } = beside(line, (long - n * each) / 2 + each * (i + .5), (square ? 4.1 : 1.95) * k), turn = rand(), here = rand() < full; if (here) out.push([...at, square ? way + (turn < .8 ? -90 : 90) * k : way + (k > 0 ? 180 : 0)]); }
@@ -398,7 +384,8 @@ export function cars(z: Zone, name: string, places: readonly Stand[], o: { seed?
   for (const p of places) { const kind = KINDS[Math.min(2, Math.floor(rand() * 2.8))], paint = colours[kind][Math.floor(rand() * colours[kind].length)]; add(kind, p); add(`${kind} ${paint}`, p); }
   for (const [key, list] of lists) z.repeat(list, (q, p) => { const [kind, paint] = key.split(' ') as [CarKind, string | undefined], shape = SHAPES[kind], at = framed(p as unknown as Place), m = carOf(at, shape), n = `${name} ${kind}`; if (paint) q.put(n, paint, m.body, SEEN); else { put(q, n, WHEELS(m)); if (solid) felt(q, n, at, 1.45, shape.roof.high, [shape.shoulder[0][2], shape.shoulder[shape.shoulder.length - 1][2]]); } });
 }
-/** A row of parked cars along the kerb `line`, on its `side`: true gaps, a few places empty. (For several streets: `cars` with the `parking` of each.) */
+/** A row of parked cars along the kerb `line`, on its `side`: true gaps, a few places empty (see `parking`). `solid`: a rider runs into them. (For several
+ * streets: `cars` with the `parking` of each.) */
 export function parked(z: Zone, name: string, line: Curve, side: Side, o: ParkedOptions = {}): void { cars(z, name, parking(line, side, { full: .8, ...o }), o); }
 
 // ---- the quay front
@@ -414,26 +401,29 @@ function posts(s: Surface, at: Frame, from: Own, to: Own, n: number, high: numbe
 const flat = (s: Surface, at: Frame, r: Span, u: Span, wall: number, bare = false, proud = .12): Surface => box(s, at, r, u, wall > 0 ? [wall, wall + proud] : [wall - proud, wall], [wall > 0 ? 2 : 0, ...(bare ? [] : [1, 3, 4])]);
 
 /** A restaurant on the quay, 31 wide, 23.5 deep, 6 high (its chimney 7.6): a glass pavilion with a timber kitchen, a thin white roof that reaches far out,
- * and before it a timber terrace with tables, five of them under parasols. Its place is the middle of it; its terrace is .36 high. `down`: how
- * far its base goes below its place. */
-export function restaurant(z: Zone, name: string, place: Place, o: { canvas?: string; down?: number } = {}): void {
-  const { canvas = 'canvas', down = .2 } = o, at = framed(place), base = surface(), floor = surface(), glass = surface(), white = surface(), wood = surface(), roof = surface(), cloth = surface(), chairs = surface(), F = .36, H = 5.2, B = F - .06;
-  box(base, at, [-15.5, 15.5], [-down, B], [-11.75, 11.75], [0, 1, 2, 3, 4]); box(floor, at, [-15.3, 15.3], [B, F], [-1.4, 11.55], [0, 1, 2, 3, 4]);
+ * and before it a timber terrace with tables, five of them under parasols (`canvas`). Its place is the middle of it; its terrace is .36 high. `down`: how
+ * far its base goes below its place. `piles`: it reaches out over the water, on round piles that go so far below its place. */
+export function restaurant(z: Zone, name: string, place: Place, o: { canvas?: string; down?: number; piles?: number } = {}): void {
+  const { canvas = 'canvas', piles, down = piles ? .45 : .2 } = o, at = framed(place), base = surface(), floor = surface(), glass = surface(), white = surface(), wood = surface(), roof = surface(), F = .36, H = 5.2, B = F - .06;
+  box(base, at, [-15.5, 15.5], [-down, B], [-11.75, 11.75], piles ? undefined : [0, 1, 2, 3, 4]); box(floor, at, [-15.3, 15.3], [B, F], [-1.4, 11.55], [0, 1, 2, 3, 4]);
   box(glass, at, [-12.6, 5.6], [B, H + .22], [-9.6, -1.4], [0, 2, 3]); for (let i = 0; i <= 5; i++) { const r = -12.52 + 18.04 * i / 5; box(white, at, [r - .08, r + .08], [B, H + .22], [-1.42, -1.24], [1, 2, 3]); box(white, at, [r - .08, r + .08], [B, H + .22], [-9.76, -9.58], [0, 1, 3]); } box(white, at, [-12.6, 5.6], [3.5, 3.64], [-1.42, -1.28], [2, 4, 5]); box(white, at, [-12.76, -12.58], [B, H + .22], [-5.58, -5.42], [0, 2, 3]);
   box(wood, at, [5.6, 13.4], [B, H + .22], [-10, -.4], [0, 1, 2, 3]); flat(white, at, [10.4, 12], [B, 3.7], -10); flat(glass, at, [6.8, 9.6], [2, 3.7], -10); box(white, at, [8.6, 10.2], [H, H + 2.4], [-7.4, -5.8], [0, 1, 2, 3, 4]); leaf(roof, at, [-15.2, 15.2], [-11.4, 4.6], H + .1); posts(white, at, [-14.4, F, 3.8], [14.4, F, 3.8], 5, H);
+  put(z, name, [['base', 'stone-pale', base], ['terrace', 'deck', floor], ['glass', 'glass-dark', glass], ['', 'white', white], ['timber', 'timber', wood], ['roof', 'white', roof]]);
   // (its tables: three in the shade of the roof, five under parasols; two woven chairs at each)
-  for (const [r, q] of [[-9, 1.5], [-3, 1.5], [3, 1.5], [-12, 8.2], [-6, 8.2], [0, 8.2], [6, 8.2], [12, 8.2]]) {
-    box(white, at, [r - .7, r + .7], [F + 1.1, F + 1.2], [q - .7, q + .7]); box(white, at, [r - .08, r + .08], [F, F + 1.15], [q - .08, q + .08], [0, 1, 2, 3]);
-    for (const k of RIGHT_LEFT) { box(chairs, at, k > 0 ? [r + .8, r + 1.5] : [r - 1.5, r - .8], [F, F + .72], [q - .45, q + .45], [0, k > 0 ? 3 : 1, 2, 4]); box(chairs, at, k > 0 ? [r + 1.5, r + 1.66] : [r - 1.66, r - 1.5], [F, F + 1.46], [q - .45, q + .45], [0, 1, 2, 3, 4]); }
-    if (q > 5) { bar(white, at, [r, F + 1.2, q], [r, F + 4, q], .06); const ring = (w: number, u: number): Own[] => [[w, u, -w], [w, u, w], [-w, u, w], [-w, u, -w], [w, u, -w]].map(([a, b, c]) => [r + a, b, q + c] as const); skin(at, [ring(2.15, F + 3.16), ring(2.15, F + 3.34), ring(0, F + 4.3)], cloth); panel(cloth, at, ring(2.13, F + 3.18).slice(0, 4), [r, 99, q]); }
-  }
-  put(z, name, [['base', 'stone-pale', base], ['terrace', 'deck', floor], ['glass', 'glass-dark', glass], ['', 'white', white], ['timber', 'timber', wood], ['roof', 'white', roof], ['chairs', 'driftwood', chairs], ['parasols', canvas, cloth]]);
+  const on = (r: number, u: number, q: number): Stand => [...at([r, u, q]), place[3] ?? 180], sunny = [-12, -6, 0, 6, 12].map(r => on(r, F, 8.2));
+  z.repeat([...sunny, ...[-9, -3, 3].map(r => on(r, F, 1.5))], (own, p) => { const to = framed(p as unknown as Place), table = surface(), chairs = surface();
+    box(table, to, [-.7, .7], [1.1, 1.2], [-.7, .7]); box(table, to, [-.08, .08], [0, 1.15], [-.08, .08], [0, 1, 2, 3]);
+    for (const k of RIGHT_LEFT) { box(chairs, to, k > 0 ? [.8, 1.5] : [-1.5, -.8], [0, .72], [-.45, .45], [0, k > 0 ? 3 : 1, 2, 4]); box(chairs, to, k > 0 ? [1.5, 1.66] : [-1.66, -1.5], [0, 1.46], [-.45, .45], [0, 1, 2, 3, 4]); }
+    put(own, name, [['tables', 'white', table], ['chairs', 'driftwood', chairs]]); });
+  z.repeat(sunny, (own, p) => { const to = framed(p as unknown as Place), pole = surface(), cloth = surface(), ring = (w: number, u: number): Own[] => [[w, u, -w], [w, u, w], [-w, u, w], [-w, u, -w], [w, u, -w]];
+    bar(pole, to, [0, 1.2, 0], [0, 4, 0], .06); skin(to, [ring(2.15, 3.16), ring(2.15, 3.34), ring(0, 4.3)], cloth); panel(cloth, to, ring(2.13, 3.18).slice(0, 4), [0, 99, 0]); put(own, name, [['parasol poles', 'white', pole], ['parasols', canvas, cloth]]); });
+  if (piles) z.repeat([-14.4, -7.2, 0, 7.2, 14.4].flatMap(r => [10.6, 3.4].map(q => on(r, 0, q))), (own, p) => { const foot = surface(); bar(foot, framed(p as unknown as Place), [0, -piles, 0], [0, .05 - down, 0], .3, .3, 6); own.put(`${name} piles`, 'concrete-dark', foot, SEEN); });
 }
 
 /** The market hall, 43 long (7.2 for each of its `folds`), 17 deep, 9 high: a folded white roof on a slim post under each of its valleys, open on all sides,
  * timber counters in its shade and a plain white house for the fishmonger at its right end. */
 export function marketHall(z: Zone, name: string, place: Place, o: { folds?: number; down?: number } = {}): void {
-  const { folds = 6, down = .2 } = o, at = framed(place), base = surface(), white = surface(), wood = surface(), tops = surface(), glass = surface(), one = surface(), two = surface(), W = 7.2, w = folds * W / 2, D = 8.5, low = 5.6, high = 8.6, T = .34;
+  const { folds = 6, down = .2 } = o, at = framed(place), base = surface(), white = surface(), wood = surface(), glass = surface(), one = surface(), two = surface(), W = 7.2, w = folds * W / 2, D = 8.5, low = 5.6, high = 8.6, T = .34;
   box(base, at, [-w + .2, w - .2], [-down, .2], [-D + 1, D - 1], [0, 1, 2, 3, 4]);
   // (each fold is two leaves, whose edges draw a line of peaks along both its long sides)
   for (let i = 0; i < folds; i++) for (const k of [0, 1]) {
@@ -441,10 +431,12 @@ export function marketHall(z: Zone, name: string, place: Place, o: { folds?: num
     panel(s, at, [...q(D, T), ...q(-D, T).reverse()], UNDER); panel(s, at, [...q(D, 0), ...q(-D, 0).reverse()], [m, 99, 0]); for (const e of [D, -D]) panel(s, at, [...q(e, 0), ...q(e, T).reverse()], [m, 7, 0]);
     if (i + k === 0 || i + k === folds) panel(s, at, k ? [[r1, u1, D], [r1, u1, -D], [r1, u1 + T, -D], [r1, u1 + T, D]] : [[r0, u0, D], [r0, u0, -D], [r0, u0 + T, -D], [r0, u0 + T, D]], [m, 7, 0]);
   }
-  for (const q of [-D + 2, D - 2]) for (let i = 0; i <= folds; i++) { const r = Math.max(.3 - w, Math.min(w - .3, W * i - w)); box(white, at, [r - .15, r + .15], [.2, low + (i % folds ? .3 : .38)], [q - .15, q + .15], [0, 1, 2, 3]); }
   const [h0, h1] = [w - 10.6, w - 2], walls = block(white, at, [[h1, -4.6], [h1, 4.6], [h0, 4.6], [h0, -4.6]], [.2, 4.7]), core: Own = [(h0 + h1) / 2, 2, 0]; pane(glass, at, walls[1], [.08, .92], [.28, .82], core, .09); pane(wood, at, walls[2], [.34, .66], [0, .76], core, .09); pane(glass, at, walls[3], [.08, .6], [.36, .76], core, .09); pane(wood, at, walls[3], [.7, .88], [0, .76], core, .09);
-  for (let i = 0; i < folds - 2; i++) for (const q of [-2.9, 2.9]) { const r = W * (i + .5) - w; box(wood, at, [r - 2.4, r + 2.4], [.2, 1.55], [q - .8, q + .8], [0, 1, 2, 3]); box(tops, at, [r - 2.6, r + 2.6], [1.5, 1.62], [q - 1, q + 1]); }
-  put(z, name, [['base', 'stone-pale', base], ['', 'white', white], ['glass', 'glass-dark', glass], ['roof', 'white', one], ['roof b', 'white', two], ['counters', 'timber', wood], ['tops', 'white', tops]]);
+  put(z, name, [['base', 'stone-pale', base], ['', 'white', white], ['glass', 'glass-dark', glass], ['roof', 'white', one], ['roof b', 'white', two], ['doors', 'timber', wood]]);
+  // (its posts, those at the ends a little longer, and its counters)
+  const on = (r: number, q: number): Stand => [...at([r, .2, q]), place[3] ?? 180], each = Array.from({ length: folds + 1 }, (_, i) => i);
+  for (const end of [true, false]) z.repeat([-D + 2, D - 2].flatMap(q => each.filter(i => (i % folds === 0) === end).map(i => on(Math.max(.3 - w, Math.min(w - .3, W * i - w)), q))), (own, p) => own.put(`${name} ${end ? 'end posts' : 'posts'}`, 'white', box(surface(), framed(p as unknown as Place), [-.15, .15], [0, low + (end ? .18 : .1)], [-.15, .15], [0, 1, 2, 3]), SEEN));
+  z.repeat([-2.9, 2.9].flatMap(q => each.slice(0, Math.max(0, folds - 2)).map(i => on(W * (i + .5) - w, q))), (own, p) => { const to = framed(p as unknown as Place); put(own, name, [['counters', 'timber', box(surface(), to, [-2.4, 2.4], [0, 1.35], [-.8, .8], [0, 1, 2, 3])], ['tops', 'white', box(surface(), to, [-2.6, 2.6], [1.3, 1.42], [-1, 1])]]); });
 }
 
 /** Boat sheds side by side (`count`), each 10.4 wide, 18 deep and 8.8 high: white gables, ribbed metal roofs, tall folding doors of timber to where they face.
@@ -474,9 +466,10 @@ export function harbourOffice(z: Zone, name: string, place: Place, o: { down?: n
   // (the room over it: its deck, a low wall, glass that leans out, a roof)
   box(white, at, [-1.3, 8.5], [U, U + .26], [-5.1, 5.5]); const low: Plan = [[7, -3.6], [7, 4], [.2, 4], [.2, -3.6]], out: Plan = [[7.7, -4.1], [7.7, 4.7], [-.5, 4.7], [-.5, -4.1]]; block(walls, at, low, [U + .26, U + 1.3], { top: false }); const room = block(glass, at, low, [U + 1.3, V + .1], { upper: out, top: false }); leaf(white, at, [-1.5, 8.7], [-5.1, 5.7], V, .18, .26, 1.2);
   for (const w of room) for (const t of [0, 1 / 3, 2 / 3, 1]) pane(white, at, w, [Math.max(0, t - .015), Math.min(1, t + .015)], [0, 1], [3.6, 8, 0], .05);
-  const rail: Own[] = [[8.4, U + 1.8, -5], [8.4, U + 1.8, 5.4], [-1.2, U + 1.8, 5.4], [-1.2, U + 1.8, -5], [8.4, U + 1.8, -5]]; for (let i = 0; i < 4; i++) { const [a, b] = [rail[i], rail[i + 1]]; for (const d of [0, .75]) bar(steel, at, [a[0], a[1] - d, a[2]], [b[0], b[1] - d, b[2]], .045, .045, 3); for (const t of [0, .25, .5, .75]) { const r = a[0] + (b[0] - a[0]) * t, q = a[2] + (b[2] - a[2]) * t; bar(steel, at, [r, U + .2, q], [r, U + 1.8, q], .045, .045, 3); } }
+  const rail: Own[] = [[8.4, U + 1.8, -5], [8.4, U + 1.8, 5.4], [-1.2, U + 1.8, 5.4], [-1.2, U + 1.8, -5], [8.4, U + 1.8, -5]], stands: Stand[] = []; for (let i = 0; i < 4; i++) { const [a, b] = [rail[i], rail[i + 1]]; for (const d of [0, .75]) bar(steel, at, [a[0], a[1] - d, a[2]], [b[0], b[1] - d, b[2]], .045, .045, 3); for (const t of [0, .25, .5, .75]) stands.push([...at([a[0] + (b[0] - a[0]) * t, U + .2, a[2] + (b[2] - a[2]) * t]), place[3] ?? 180]); }
   bar(white, at, [3.6, V + .4, -2.4], [3.6, 19, -2.4], .11, .06); bar(white, at, [2.2, 16.6, -2.4], [5, 16.6, -2.4], .05); box(white, at, [2.7, 4.5], [14.2, 14.45], [-2.6, -2]);
   put(z, name, [['', 'white', walls], ['glass', 'glass-dark', glass], ['roof', 'white', white], ['door', 'timber', wood], ['rail', 'rail-white', steel]]);
+  z.repeat(stands, (own, p) => { const post = surface(); bar(post, framed(p as unknown as Place), [0, 0, 0], [0, 1.6, 0], .045, .045, 3); own.put(`${name} rail posts`, 'rail-white', post, SEEN); });
 }
 
 const round = (n: number, r: number, u: number): Own[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i + .5) / n * 2 * Math.PI; return [Math.cos(a) * r, u, Math.sin(a) * r]; });
@@ -485,11 +478,12 @@ function turned(s: Surface, at: Frame, n: number, line: readonly (readonly [radi
 /** The lighthouse, 26 high from its foot: a plain white tower on a round base, a gallery round its glazed lantern, and the keeper's small house beside it (to its right as
  * one looks at its door, 13 by 8.5; none with `house: false`). `down`: how far its base goes into the rock. */
 export function lighthouse(z: Zone, name: string, place: Place, o: { house?: boolean; down?: number } = {}): void {
-  const { house = true, down = 1 } = o, at = framed(place), base = surface(), tower = surface(), top = surface(), glass = surface(), rail = surface(), dark = surface(), wood = surface(), R = (u: number): number => 3.3 - 1.15 * ((u - 1) / 18) ** .8;
+  const { house = true, down = 1 } = o, at = framed(place), base = surface(), tower = surface(), top = surface(), glass = surface(), dark = surface(), wood = surface(), R = (u: number): number => 3.3 - 1.15 * ((u - 1) / 18) ** .8;
   turned(base, at, 12, [[4.9, -down], [4.7, 1]], true); for (const i of [1, 2]) box(base, at, [-1.4, 1.4], [-down, 1 - i / 3], [4.2, 4.6 + .55 * i], [1, 2, 3, 4]); turned(tower, at, 12, [[R(1), 1], [R(7), 7], [R(19), 19]]);
   turned(top, at, 8, [[2.1, 18.4], [3.6, 19.5], [3.6, 19.85]], true); turned(top, at, 8, [[1.98, 19.85], [1.98, 20.9]], true); const [foot, head] = turned(glass, at, 8, [[1.74, 20.9], [1.74, 23.4]]); for (let i = 0; i < 8; i++) for (const t of [0, .92]) pane(top, at, [foot[i], foot[i + 1], head[i + 1], head[i]], [t, t + .08], [0, 1], [0, 22, 0], .05);
   turned(top, at, 8, [[1.7, 23.3], [2.3, 23.4], [2.26, 23.64], [1.2, 24.7], [.13, 25.2]]); bar(top, at, [0, 25.1, 0], [0, 26, 0], .1, .06);
-  const brim = round(8, 3.42, 21.4); for (let i = 0; i < 8; i++) { for (const d of [0, .75]) bar(rail, at, [brim[i][0], 21.4 - d, brim[i][2]], [brim[i + 1][0], 21.4 - d, brim[i + 1][2]], .05, .05, 3); bar(rail, at, [brim[i][0], 19.8, brim[i][2]], brim[i], .05, .05, 3); }
+  // (one side of the gallery's rail, eight times round)
+  z.repeat(Array.from({ length: 8 }, (_, i): Stand => [place[0], place[1], place[2], (place[3] ?? 180) + 45 * i]), (own, p) => { const to = framed(p as unknown as Place), rail = surface(), [a, b] = round(8, 3.42, 21.4); for (const d of [0, .75]) bar(rail, to, [a[0], 21.4 - d, a[2]], [b[0], 21.4 - d, b[2]], .05, .05, 3); bar(rail, to, [a[0], 19.8, a[2]], a, .05, .05, 3); own.put(`${name} rail`, 'rail-white', rail, SEEN); });
   // (its door, and three small windows over it)
   const face = (s: Surface, u: number, w: number, h: number): void => { const q = (v: number): number => R(v) * Math.cos(Math.PI / 12) + .09; panel(s, at, [[-w, u, q(u)], [w, u, q(u)], [w, u + h, q(u + h)], [-w, u + h, q(u + h)]], [0, u, 0]); }; face(wood, 1, .85, 3.3); for (const u of [6.4, 10.6, 14.8]) face(dark, u, .42, 1.5);
   const wall = surface(), tiles = surface(), edge = surface(); if (house) {
@@ -497,7 +491,7 @@ export function lighthouse(z: Zone, name: string, place: Place, o: { house?: boo
     for (const k of RIGHT_LEFT) { const q = (r: number, v: number): Own[] => [[r, P + v, m], [r, E - .36 + v, m + (d + .65) * k]]; panel(tiles, at, [...q(r0 - .5, .24), ...q(r1 + .5, .24).reverse()], UNDER); panel(edge, at, [...q(r0 - .5, 0), ...q(r1 + .5, 0).reverse()], [12, 99, m]); for (const r of [r0 - .5, r1 + .5]) panel(edge, at, [...q(r, 0), ...q(r, .24).reverse()], [12, 5, m]); panel(edge, at, [q(r0 - .5, 0)[1], q(r0 - .5, .24)[1], q(r1 + .5, .24)[1], q(r1 + .5, 0)[1]], [12, 5, m]); }
     box(wall, at, [15.4, 16.5], [E, P + 1.1], [m - 1.6, m - .5], [0, 1, 2, 3, 4]); flat(wood, at, [11.3, 12.8], [.3, 3.6], m + d); for (const r of [7.4, 9.3, 14.2, 16.1]) flat(dark, at, [r - .6, r + .6], [1.6, 3.5], m + d); for (const r of [8.2, 12, 15.8]) flat(dark, at, [r - .8, r + .8], [1.6, 3.5], m - d);
   }
-  put(z, name, [['base', 'stone-pale', base], ['', 'white', tower], ['gallery', 'white', top], ['glass', 'glass-pale', glass], ['rail', 'rail-white', rail], ['window', 'glass-dark', dark], ['door', 'timber', wood], ...(house ? [['house', 'white', wall], ['roof', 'roof-clay', tiles], ['edge', 'white', edge]] as const : [])]);
+  put(z, name, [['base', 'stone-pale', base], ['', 'white', tower], ['gallery', 'white', top], ['glass', 'glass-pale', glass], ['window', 'glass-dark', dark], ['door', 'timber', wood], ...(house ? [['house', 'white', wall], ['roof', 'roof-clay', tiles], ['edge', 'white', edge]] as const : [])]);
 }
 /** The light at the end of a mole: a white post 7 high on a round concrete foot 3 wide. */
 export function moleLight(z: Zone, name: string, place: Place, o: { down?: number } = {}): void {
