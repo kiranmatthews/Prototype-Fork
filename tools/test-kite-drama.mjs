@@ -91,18 +91,23 @@ await withSkateRuntime(async({server,THREE,Level,level,player:p,CONST})=>{
   let sunk=0;const outside=(label,what)=>{const [deep,part]=past(...ON[what]);sunk=Math.max(sunk,deep);assert.ok(deep<.17,`${label}: his ${part} is ${deep.toFixed(2)} m into the ${what==='floor'?'road':'wall'}`);};
   const grips=(label,hands)=>hands.forEach((on,i)=>{if(!on)return;closed++;
     const curl=named(`finger-middle-proximal-${i?'left':'right'}`).rotation.x;assert.ok(curl>.5,`${label}: his ${i?'left':'right'} hand is closed on the bar (${curl.toFixed(2)})`);});
+  // Nothing of him is in one place in one picture and somewhere else in the next: a hand torn off the bar, a foot that was
+  // stopped, his head. How far each goes in a step, beside his chest, from the last of the ride on.
+  const LOOSE=['wrist-right','wrist-left','ankle-right','ankle-left','socket-head-visual-center'];let lastAt=null,leapt=0;
+  const flows=(label='')=>{p.bodyGroup.updateMatrixWorld(true);const at=name=>new THREE.Vector3().setFromMatrixPosition(named(name).matrixWorld),chest=at('chest'),now=LOOSE.map(name=>at(name).sub(chest));
+    if(label)now.forEach((v,i)=>{const by=v.distanceTo(lastAt[i]);leapt=Math.max(leapt,by);assert.ok(by<.75,`${label}: his ${LOOSE[i]} is ${by.toFixed(2)} m from where it was a step ago`);});lastAt=now;};
 
   // Every way to go: its own performance, moving as it should, and the course back afterwards.
   for(const kind of KINDS){
     const [d,x=0,drive=()=>({}),up=.2]=RUNS[kind];place(d,x,up);
-    let i=0;for(;i<600&&p.state!=='dead';i++)tick(drive(p,i,level));
-    assert.equal(p.state,'dead',`${kind}: he is killed (at ${p.kiteD.toFixed(1)})`);
+    let i=0;for(;i<600&&p.state!=='dead';i++){flows();tick(drive(p,i,level));}
+    assert.equal(p.state,'dead',`${kind}: he is killed (at ${p.kiteD.toFixed(1)})`);flows(kind);
     assert.equal(p.kiteDrama.fatalKind,kind,`${kind}: reported as itself`);
     const wreck=p.kiteStage.wreck;
     assert.ok(wreck.active&&wreck.kind===kind,`${kind}: has the performance of its own, not ${wreck.kind}`);
     const from=new THREE.Vector3(...wreck.diagnostics.hips),phases=new Set();let far=0,frames=0,gone=-1;
     while(p.state==='dead'&&frames<400){tick();frames++;if(p.state!=='dead')break;finite(kind);
-      const w=wreck.diagnostics;phases.add(w.phase);if(!w.broken)whole(kind);grips(kind,w.held);
+      const w=wreck.diagnostics;phases.add(w.phase);if(!w.broken){whole(kind);flows(kind);}grips(kind,w.held);
       if(!w.broken&&['wall','trip','scrape'].includes(kind)){outside(kind,'floor');if(ON[kind]&&w.phase===0)outside(kind,kind);}
       if(kind==='wall'&&frames===12)assert.ok(w.hips[2]>-100&&w.hips[2]<-99.5,`flat to the wall (${(w.hips[2]+100).toFixed(2)} m from it)`);far=Math.max(far,from.distanceTo(new THREE.Vector3(...w.hips)));
       if(gone<0&&!w.held[0]&&!w.held[1])gone=frames;}
@@ -125,7 +130,7 @@ await withSkateRuntime(async({server,THREE,Level,level,player:p,CONST})=>{
   assert.ok(one>25,`hung by one hand for ${one} steps`);report.deaths.hitAloft={oneHand:one};
 
   assert.ok(stretched>1.2&&shortest<.98,`drawn out and pressed short along the way (${shortest.toFixed(2)} to ${stretched.toFixed(2)})`);
-  report.sunk=+sunk.toFixed(3);report.onePiece={shin:[+shortest.toFixed(2),+stretched.toFixed(2)],handsClosed:closed};
+  report.sunk=+sunk.toFixed(3);report.leapt=+leapt.toFixed(2);report.onePiece={shin:[+shortest.toFixed(2),+stretched.toFixed(2)],handsClosed:closed};
 
   // Told 'wall' where there is only the side of one, he goes along that and never into it.
   place(256,-4);for(let i=0;i<200&&!(p.kiteDrama.scrapeSide&&p.kiteDrama.scrapeSeconds>.1);i++)tick({moveX:-1});
