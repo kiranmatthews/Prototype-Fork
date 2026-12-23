@@ -758,45 +758,45 @@ These original media files are also pinned. Native park audio uses its own asset
 
 | Line | Owner | Call |
 | --- | --- | --- |
-| [6053](../src/level.ts#L6053) | `Level` | `sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3)` |
-| [6056](../src/level.ts#L6056) | `Level` | `sfx.play(material + '.palm1', volume * .7, 1.18)` |
-| [6059](../src/level.ts#L6059) | `Level` | `sfx.play(kind === 'glass' ? 'crateBreak2' : 'crateBreak1', .4, kind === 'glass' ? 1.65 : 1.15)` |
-| [6063](../src/level.ts#L6063) | `Level` | `sfx.play(removed ? 'crateBounce' : 'crateBreak1', removed ? .18 : .35, removed ? 1.5 : 1.15)` |
-| [9718](../src/level.ts#L9718) | `strikeChaseLightning` | `sfx.play('tntBoom',.8,.65)` |
-| [10887](../src/level.ts#L10887) | `triggerSpinBridges` | `sfx.play('woosh2', .7, .9)` |
-| [11086](../src/level.ts#L11086) | `update` | `sfx.play('crunch',.9,.55)` |
-| [11094](../src/level.ts#L11094) | `update` | `sfx.play('crunch',1,event.kind==='gate'?.4:.5)` |
-| [11137](../src/level.ts#L11137) | `update` | `sfx.play("crunch", 0.9, 0.55)` |
-| [11322](../src/level.ts#L11322) | `update` | `this.playNearbySound("crunch", c.base, 0.45, 0.9, 45)` |
-| [11412](../src/level.ts#L11412) | `update` | `this.playNearbySound("crunch", r.rest[0], 0.5, 1.15, 55)` |
-| [11458](../src/level.ts#L11458) | `update` | `this.playNearbySound("crunch", {x:cr.x,y:cr.restY,z:cr.z}, 0.4, 0.5, 45)` |
-| [11509](../src/level.ts#L11509) | `update` | `sfx.play("woosh", 0.28, 1.25)` |
-| [11585](../src/level.ts#L11585) | `update` | `sfx.play(digit % 2 === 0 ? "tntCount2" : "tntCount", 0.7)` |
-| [11838](../src/level.ts#L11838) | `settleCrates` | `sfx.play("crateBounce", 0.5, 0.95)` |
-| [11839](../src/level.ts#L11839) | `settleCrates` | `sfx.play("crateBounce", 0.35, 1.15)` |
-| [11850](../src/level.ts#L11850) | `playNearbySound` | `sfx.play(name,volume*gain,rate)` |
-| [11881](../src/level.ts#L11881) | `breakCrate` | `sfx.play('crunch',.9,.65)` |
-| [11883](../src/level.ts#L11883) | `breakCrate` | `sfx.play(Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8)` |
-| [11895](../src/level.ts#L11895) | `smashChaseHazard` | `sfx.play('crunch',1,.55)` |
-| [11966](../src/level.ts#L11966) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.2)` |
-| [11972](../src/level.ts#L11972) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.4)` |
-| [12030](../src/level.ts#L12030) | `detonate` | `sfx.play("tntBoom", 0.9)` |
-| [12057](../src/level.ts#L12057) | `killEnemy` | `playEnemySound(enemy, "recover", this.playerPos)` |
-| [12089](../src/level.ts#L12089) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
-| [12106](../src/level.ts#L12106) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
-| [12119](../src/level.ts#L12119) | `killEnemy` | `sfx.play("enemyDown", .7, .9)` |
-| [12128](../src/level.ts#L12128) | `killEnemy` | `sfx.play("fruitSpun", 0.8)` |
-| [12136](../src/level.ts#L12136) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
-| [12147](../src/level.ts#L12147) | `flingCrabCarcass` | `sfx.play("fruitSpun", .8)` |
-| [12156](../src/level.ts#L12156) | `flingTurtleShell` | `sfx.play("fruitSpun", .8)` |
-| [12165](../src/level.ts#L12165) | `clearMoaRoast` | `sfx.play("fruitSpun", .6, 1.15)` |
-| [12188](../src/level.ts#L12188) | `activateCheckpoint` | `sfx.play("lifeGet", 0.8)` |
-| [15360](../src/level.ts#L15360) | `defeatGrindosaurus` | `sfx.play("enemyDown", 0.8, 0.75)` |
-| [15376](../src/level.ts#L15376) | `defeatAngryBall` | `sfx.play("enemyDown", 0.7, 1.3)` |
-| [16666](../src/level.ts#L16666) | `showPhasePad` | `this.playNearbySound(on ? "woosh2" : "crunch", pad.mesh.position, 0.32, on ? 1.5 : 1.2, 40)` |
-| [16791](../src/level.ts#L16791) | `updateSlotSteps` | `this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40)` |
-| [18050](../src/level.ts#L18050) | `can` | `sfx.play(cue, gain, rate, .025)` |
-| [20890](../src/level.ts#L20890) | `updateEnemyVisual` | `updateEnemySounds(e, dt, speed, this.playerPos)` |
+| [6056](../src/level.ts#L6056) | `Level` | `sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3)` |
+| [6059](../src/level.ts#L6059) | `Level` | `sfx.play(material + '.palm1', volume * .7, 1.18)` |
+| [6062](../src/level.ts#L6062) | `Level` | `sfx.play(kind === 'glass' ? 'crateBreak2' : 'crateBreak1', .4, kind === 'glass' ? 1.65 : 1.15)` |
+| [6066](../src/level.ts#L6066) | `Level` | `sfx.play(removed ? 'crateBounce' : 'crateBreak1', removed ? .18 : .35, removed ? 1.5 : 1.15)` |
+| [9723](../src/level.ts#L9723) | `strikeChaseLightning` | `sfx.play('tntBoom',.8,.65)` |
+| [10892](../src/level.ts#L10892) | `triggerSpinBridges` | `sfx.play('woosh2', .7, .9)` |
+| [11091](../src/level.ts#L11091) | `update` | `sfx.play('crunch',.9,.55)` |
+| [11099](../src/level.ts#L11099) | `update` | `sfx.play('crunch',1,event.kind==='gate'?.4:.5)` |
+| [11142](../src/level.ts#L11142) | `update` | `sfx.play("crunch", 0.9, 0.55)` |
+| [11327](../src/level.ts#L11327) | `update` | `this.playNearbySound("crunch", c.base, 0.45, 0.9, 45)` |
+| [11417](../src/level.ts#L11417) | `update` | `this.playNearbySound("crunch", r.rest[0], 0.5, 1.15, 55)` |
+| [11463](../src/level.ts#L11463) | `update` | `this.playNearbySound("crunch", {x:cr.x,y:cr.restY,z:cr.z}, 0.4, 0.5, 45)` |
+| [11514](../src/level.ts#L11514) | `update` | `sfx.play("woosh", 0.28, 1.25)` |
+| [11590](../src/level.ts#L11590) | `update` | `sfx.play(digit % 2 === 0 ? "tntCount2" : "tntCount", 0.7)` |
+| [11843](../src/level.ts#L11843) | `settleCrates` | `sfx.play("crateBounce", 0.5, 0.95)` |
+| [11844](../src/level.ts#L11844) | `settleCrates` | `sfx.play("crateBounce", 0.35, 1.15)` |
+| [11855](../src/level.ts#L11855) | `playNearbySound` | `sfx.play(name,volume*gain,rate)` |
+| [11886](../src/level.ts#L11886) | `breakCrate` | `sfx.play('crunch',.9,.65)` |
+| [11888](../src/level.ts#L11888) | `breakCrate` | `sfx.play(Math.random() < 0.5 ? "crateBreak1" : "crateBreak2", 0.8)` |
+| [11900](../src/level.ts#L11900) | `smashChaseHazard` | `sfx.play('crunch',1,.55)` |
+| [11971](../src/level.ts#L11971) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.2)` |
+| [11977](../src/level.ts#L11977) | `triggerBang` | `sfx.play("crateBreak1", 0.6, 1.4)` |
+| [12035](../src/level.ts#L12035) | `detonate` | `sfx.play("tntBoom", 0.9)` |
+| [12062](../src/level.ts#L12062) | `killEnemy` | `playEnemySound(enemy, "recover", this.playerPos)` |
+| [12094](../src/level.ts#L12094) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
+| [12111](../src/level.ts#L12111) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
+| [12124](../src/level.ts#L12124) | `killEnemy` | `sfx.play("enemyDown", .7, .9)` |
+| [12133](../src/level.ts#L12133) | `killEnemy` | `sfx.play("fruitSpun", 0.8)` |
+| [12141](../src/level.ts#L12141) | `killEnemy` | `playEnemySound(enemy, "defeat", this.playerPos)` |
+| [12152](../src/level.ts#L12152) | `flingCrabCarcass` | `sfx.play("fruitSpun", .8)` |
+| [12161](../src/level.ts#L12161) | `flingTurtleShell` | `sfx.play("fruitSpun", .8)` |
+| [12170](../src/level.ts#L12170) | `clearMoaRoast` | `sfx.play("fruitSpun", .6, 1.15)` |
+| [12193](../src/level.ts#L12193) | `activateCheckpoint` | `sfx.play("lifeGet", 0.8)` |
+| [15366](../src/level.ts#L15366) | `defeatGrindosaurus` | `sfx.play("enemyDown", 0.8, 0.75)` |
+| [15382](../src/level.ts#L15382) | `defeatAngryBall` | `sfx.play("enemyDown", 0.7, 1.3)` |
+| [16672](../src/level.ts#L16672) | `showPhasePad` | `this.playNearbySound(on ? "woosh2" : "crunch", pad.mesh.position, 0.32, on ? 1.5 : 1.2, 40)` |
+| [16797](../src/level.ts#L16797) | `updateSlotSteps` | `this.playNearbySound("woosh2", step.holder.position, 0.26, moving > 0 ? 1.15 : 0.8, 40)` |
+| [18056](../src/level.ts#L18056) | `can` | `sfx.play(cue, gain, rate, .025)` |
+| [20896](../src/level.ts#L20896) | `updateEnemyVisual` | `updateEnemySounds(e, dt, speed, this.playerPos)` |
 
 ### src/main.ts
 
@@ -805,12 +805,12 @@ These original media files are also pinned. Native park audio uses its own asset
 | [431](../src/main.ts#L431) | `stormSquall` | `sfx.playManaged('rooftop-thunder','rooftopThunder',gain,rate)` |
 | [2217](../src/main.ts#L2217) | `syncCompetitionLevel` | `sfx.countdownBeep()` |
 | [2260](../src/main.ts#L2260) | `handleCompetitionAction` | `sfx.countdownBeep()` |
-| [2802](../src/main.ts#L2802) | `renderWarpArrival` | `sfx.play('woosh2',.5,.9,0)` |
-| [2841](../src/main.ts#L2841) | `renderBonusDeparture` | `sfx.play('woosh2',.75,1.1,0)` |
-| [4143](../src/main.ts#L4143) | `module` | `sfx.play("lifeGet", 0.8)` |
-| [4802](../src/main.ts#L4802) | `updateAudio` | `sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0))` |
-| [4804](../src/main.ts#L4804) | `updateAudio` | `sfx.setLoop("uber", "uberMusic", player.invincible, 0.65, 1)` |
-| [4808](../src/main.ts#L4808) | `updateAudio` | `sfx.setLoop( "boulder", "grindLoop", !!bo && bo.active, Math.max(0.12, Math.min(0.85, 1.05 - bDist / 55)), 0.3, )` |
+| [2804](../src/main.ts#L2804) | `renderWarpArrival` | `sfx.play('woosh2',.5,.9,0)` |
+| [2843](../src/main.ts#L2843) | `renderBonusDeparture` | `sfx.play('woosh2',.75,1.1,0)` |
+| [4145](../src/main.ts#L4145) | `module` | `sfx.play("lifeGet", 0.8)` |
+| [4804](../src/main.ts#L4804) | `updateAudio` | `sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0))` |
+| [4806](../src/main.ts#L4806) | `updateAudio` | `sfx.setLoop("uber", "uberMusic", player.invincible, 0.65, 1)` |
+| [4810](../src/main.ts#L4810) | `updateAudio` | `sfx.setLoop( "boulder", "grindLoop", !!bo && bo.active, Math.max(0.12, Math.min(0.85, 1.05 - bDist / 55)), 0.3, )` |
 
 ### src/minefields.ts
 
