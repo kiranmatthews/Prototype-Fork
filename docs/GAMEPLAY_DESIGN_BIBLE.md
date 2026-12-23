@@ -612,6 +612,14 @@ Build kick shafts **3–5 m wide**; 4 m is the sweet spot and 6 m is the limit o
 enters faster than the kick's own 9.5 m/s crosses sooner, so his first plants gain less (1.7 m in 0.25 s
 from 24 m/s in a 4.8 m shaft), and each plant brings him nearer to the beat above.
 
+**A late press costs time, not height.** On foot the far wall of a 4.8 m shaft is met at the top of the arc,
+and in the eight steps a thumb is late by the rider falls 1.2 m down it. The push makes up for that slide.
+From one wall to the next, a kick 8 steps late is worth 100 % of one in time, 10 steps late 97 %, and 12 steps
+late, where the window ends, 90 %. On the board it is 99 % or more throughout. Each step late still moves the
+beat by a step. The push never carries more than twice as far up as a kick in time (17.7 m/s), so a long fall
+past a wall is not thrown back whole. Give the first wall a rider meets in the air at least 1.5 m of face below
+that point, or 2.5 m to cover the whole window: once he has slid past its lower edge there is nothing to kick.
+
 **What a kick is not.**
 
 - **One wall is one kick.** The face last kicked takes no second kick until the rider lands, grinds, hangs
@@ -632,10 +640,12 @@ from 24 m/s in a 4.8 m shaft), and each plant brings him nearer to the beat abov
   A course can opt out entirely with `wallPlants: false` in its level data.
 - **It does not refresh the double jump**, and it does not spend it.
 
-**On the board.** The plant must be pressed *before* a wall the rider would otherwise wipe out on (any
-airborne hit at more than about 8 m/s into the face; a face whose top is a ledge he goes up with the board,
+**On the board.** The plant must be pressed *before* a wall the rider would otherwise wipe out on (a hit
+nearly square on at more than about 21 m/s; a face whose top is a ledge he goes up with the board,
 XV.3, is gone up instead unless the plant was pressed first); below that speed the 0.2 s after the touch
-counts too. The hold is the same 0.08 s. It returns 90 % of the speed carried into the wall (never less than
+counts too. A square hit turns him away from the wall, and in the lane of a side view that is straight back
+off it. For a late press the wall is still his for as far as that has carried him, and the hold brings him in
+again. The hold is the same 0.08 s. It returns 90 % of the speed carried into the wall (never less than
 9.5 m/s) and pops at 12.5 m/s, the kick's own push. A single plant goes 2.3 m up and 0.82 s through the air,
 and comes down riding:
 
@@ -653,9 +663,12 @@ A deck mid-flip is caught by the plant and the air after it is a fresh one for t
 **How it looks.** On foot and on the board there are five shapes on the wall and five leaps
 (`src/wallPlantShapes.ts`). What is happening picks them: how he arrives, the side he leads with, and which
 ones the climb has used. The same shape never comes twice running, and every leap ends as the reach for
-the next wall. A side view shows them best: stand the camera beside the shaft, not behind it. The drawing
-decides nothing. Position, reach and the box that takes fruit and breaks crates are those of the ordinary
-jump all the way up, so place fruit in a shaft by his flight and not by his pose.
+the next wall. In a climb he stays on a wall he has met for as long as a late press counts, and slides down it
+on his hands and feet: while he does, the kick is still there to be had. On the board, a turn of the stick
+shows only while no wall is ahead, because the next plant ends it. A side view shows them best: stand the
+camera beside the shaft, not behind it. The drawing decides nothing. Position, reach and the box that takes
+fruit and breaks crates are those of the ordinary jump all the way up, so place fruit in a shaft by his flight
+and not by his pose.
 
 ### XV.16 A vert met on foot (measured)
 

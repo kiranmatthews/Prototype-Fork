@@ -135,7 +135,8 @@ export interface ReplayFile {
   trampolinePolicy?: TrampolinePolicy;
   /** Extra skate speed earned from a sustained top-speed push or boost. */
   skateOverdrivePolicy?: 1;
-  /** A timed X at a wall plants on it (wall kick / wallplant). 2 draws it after his contact bounds are taken. */
+  /** A timed X at a wall plants on it (wall kick / wallplant). 2 draws it after his contact bounds are taken,
+   * and a late X makes up for the slide down the wall. */
   wallPlantPolicy?: 1 | 2;
   /** On-foot mid-air spin glide: 1 activates on press; 2 activates only while holding Spin. */
   spinGlidePolicy?: SpinGlidePolicy;

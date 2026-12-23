@@ -58,6 +58,8 @@ export interface WallPlantStep {
   readonly off: number;
   /** A press is waiting for a wall. */
   readonly pressed: boolean;
+  /** He has met the wall, and a late press would still plant him on it. */
+  readonly offered: boolean;
   readonly ahead: WallAhead | null;
   /** The side a chain begins on: +1 or -1. */
   readonly side: number;
@@ -518,10 +520,14 @@ export class WallPlantBody {
       to.seconds = ahead.seconds;
       to.lost = 0;
     } else if (this.to && !this.to.touched) {
-      this.to.seconds = Math.max(0, this.to.seconds - dt);
-      this.to.lost += dt;
-      // (no kick came of it: the shape goes along with him while it goes out of him)
-      this.to.at.foot.addScaledVector(step.velocity, dt);
+      const to = this.to, { out, foot } = to.at, off = out.dot(step.velocity), offered = step.offered && out.dot(step.normal) > .7;
+      to.seconds = Math.max(0, to.seconds - dt);
+      // At the wall, and X may still come: he stays on it, and goes down it on his hands and feet. Once it is too late, no
+      // kick came of it: the shape goes along with him while it goes out of him. (But never on into the wall, in the
+      // step before his body meets it.)
+      foot.addScaledVector(step.velocity, dt);
+      if (offered || off < 0 && to.seconds <= 0) foot.addScaledVector(out, -off * dt);
+      if (!offered) to.lost += dt;
     }
     if (planted && this.to) {
       this.to.seconds = -step.held;
