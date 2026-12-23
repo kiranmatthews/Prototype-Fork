@@ -1,0 +1,171 @@
+// Bigger pieces for the Ripcord River grey box, built from kit.mjs: cliffs, tunnels,
+// columns, gatehouses, the river god, pipes with a painted line, trees.
+import { Body, range, rad, clamp, lerp, smooth, hash, shade, mix, n2, strip } from './kit.mjs';
+
+export const PAL = {
+  sand: '#d8c9a6', sandDark: '#b7a37c', stone: '#b9b3a6', stoneDark: '#8f897d', slate: '#76808a', slateDark: '#4f5a66', teal: '#5f9d9a', tealDark: '#3f7376', tealPale: '#a9cdc8',
+  brick: '#c07a55', brickDark: '#8c5238', cream: '#e9e1cf', ivory: '#f1ece0', wood: '#8a6a4c', woodDark: '#5f4731', water: '#4fa9cf', deep: '#2f7fa8', foam: '#e4f4f8',
+  moss: '#7ea35a', leaf: '#5d9a4c', leafDark: '#3c7340', leafPale: '#9cc163', soil: '#8b7a55', trunk: '#75573d', dark: '#24211e', lamp: '#ffb765', line: '#ff7a2f', warn: '#e4572e', safe: '#ffd23f', grind: '#f2c12e', white: '#fbf7ec',
+};
+
+/** A point in the frame of a station: r metres right, y absolute, f metres forward. */
+export const loc = (c, s, r, y, f = 0) => { const p = c.plan.at(s), a = rad(p.h); return [p.x + Math.cos(a) * r + Math.sin(a) * f, y, p.z + Math.sin(a) * r - Math.cos(a) * f]; };
+/** Box in the frame of a station: centre right/up/forward, size right/up/forward. */
+export const lbox = (body, c, s, [r, y, f], size, color, o = {}) => body.box(loc(c, s, r, y, f), size, c.yaw(s) + (o.yaw ?? 0), color, o);
+/** Unit vectors of a station's frame, for turn axes. */
+export const axisRight = (c, s) => { const a = rad(c.plan.at(s).h); return [n2(Math.cos(a)), 0, n2(Math.sin(a))]; };
+export const axisForward = (c, s) => { const a = rad(c.plan.at(s).h); return [n2(Math.sin(a)), 0, n2(-Math.cos(a))]; };
+/** Cue zone across the course at a station. */
+export const gateZone = (c, s, w = 40, h = 40, d = 3, y) => { const p = loc(c, s, 0, y ?? c.y(s) + h / 2 - 6); return [n2(p[0]), n2(p[1]), n2(p[2]), w, h, d, c.yaw(s)]; };
+
+/** Faceted rock wall beside the course. `u(s)` is its foot, it leans back by `lean` and rises `h(s)` from `y0(s)`. */
+export function cliff(c, name, a, b, side, { u, y0, h, lean = .16, rows = 4, step = 9, color = PAL.stoneDark, tint = .16, rough = 2.4, solid = false, seed = name, top = true, ledges = .35 } = {}) {
+  const body = new Body(name, { color }), S = range(a, b, step), fn = v => typeof v === 'function' ? v : () => v, U = fn(u), Y = fn(y0), H = fn(h);
+  const pt = (i, r) => { const s = S[i], t = r / rows, rag = r === 0 ? 0 : (hash(seed, i, r) - .5) * 2 * rough, stepBack = r === 0 ? 0 : Math.floor(t * 3) * ledges * 2, along = r === 0 || i === 0 || i === S.length - 1 ? 0 : (hash(seed, 'a', i, r) - .5) * step * .5;
+    const height = H(s) * t + (r === rows ? (hash(seed, 't', i) - .3) * H(s) * .22 : r ? (hash(seed, 'h', i, r) - .5) * H(s) / rows * .5 : 0);
+    const [x, z] = c.plan.world(s + along, side * (U(s) + Math.max(0, H(s) * t * lean + stepBack + rag))); return [x, Y(s) + height, z]; };
+  for (let i = 0; i < S.length - 1; i++) {
+    for (let r = 0; r < rows; r++) { const q = [pt(i, r), pt(i, r + 1), pt(i + 1, r + 1), pt(i + 1, r)], tone = shade(color, (hash(seed, 'c', i, r) - .5) * tint + (r / rows - .5) * .1); side > 0 ? body.quad(q[0], q[1], q[2], q[3], tone) : body.quad(q[3], q[2], q[1], q[0], tone); }
+    if (top) { const A = pt(i, rows), B = pt(i + 1, rows), back = (s, y) => { const [x, z] = c.plan.world(s, side * (U(s) + H(s) * lean + 26)); return [x, y - 3, z]; }; const C = back(S[i + 1], B[1]), D = back(S[i], A[1]); side > 0 ? body.quad(A, D, C, B, shade(color, .12)) : body.quad(A, B, C, D, shade(color, .12)); }
+  }
+  c.put(body.emit({ solid, doubleSided: true })); return body;
+}
+
+/** The walls and roof of a passage. The walls stand plumb and stop a rider; the roof is only seen.
+ * `segment` splits it into bodies that can each go their own way (`cue(a, b)`). */
+export function passage(c, name, a, b, { half = 3.6, wall = 3, height = 5.4, color = '#8d8578', roof, thick = 1.2, ds = 4, segment = 60, cue, seed = name, open } = {}) {
+  const prof = [[-half, wall], [-half * .8, lerp(wall, height, .62)], [-half * .38, height * .97], [half * .38, height * .97], [half * .8, lerp(wall, height, .62)], [half, wall]];
+  for (let k = 0, cuts = range(a, b, segment); k < cuts.length - 1; k++) {
+    const p = cuts[k], q = cuts[k + 1], extra = cue ? { cue: cue(p, q, k) } : {}, S = range(p, q, ds);
+    const walls = new Body(`${name} wall`, { color }), top = new Body(`${name} roof`, { color: roof ?? color });
+    for (let i = 0; i < S.length - 1; i++) for (const side of [-1, 1]) {
+      const s0 = S[i], s1 = S[i + 1], P = (s, r, y) => { const [x, z] = c.plan.world(s, side * r); return [x, y, z]; }, y0 = c.y(s0), y1 = c.y(s1), v = [P(s0, half, y0 - 1), P(s0, half, y0 + wall), P(s1, half, y1 + wall), P(s1, half, y1 - 1), P(s0, half + thick, y0 - 1), P(s0, half + thick, y0 + wall), P(s1, half + thick, y1 + wall), P(s1, half + thick, y1 - 1)];
+      const f = side > 0 ? [0, 1, 2, 0, 2, 3, 1, 5, 6, 1, 6, 2, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7] : [0, 2, 1, 0, 3, 2, 1, 6, 5, 1, 2, 6, 0, 5, 4, 0, 1, 5, 3, 6, 2, 3, 7, 6]; walls.add(v, f, shade(color, (hash(seed, 'w', k, i, side) - .5) * .16));
+    }
+    for (let i = 0; i < S.length - 1; i++) for (let j = 0; j < prof.length - 1; j++) {
+      if (open?.(S[i], S[i + 1], j)) continue;
+      const P = (s, m) => { const w = m === 0 || m === prof.length - 1 ? 0 : (hash(seed, Math.round(s * 2), m) - .5) * .5, [x, z] = c.plan.world(s, prof[m][0] * (1 + w * .12)); return [x, c.y(s) + prof[m][1] + w * .7, z]; };
+      top.quad(P(S[i], j), P(S[i], j + 1), P(S[i + 1], j + 1), P(S[i + 1], j), shade(roof ?? color, (hash(seed, 'r', k, i, j) - .5) * .2));
+    }
+    c.put(walls.emit({ solid: true, ...extra }), top.emit({ doubleSided: true, ...extra }));
+  }
+}
+
+/** Timber frame across a passage. */
+export function propFrame(c, s, { half = 3.2, h = 4.1, color = PAL.wood, thick = .42 } = {}) {
+  const b = new Body(`Prop ${Math.round(s)}`, { color }); for (const side of [-1, 1]) lbox(b, c, s, [side * half, c.y(s) + h / 2 - .2, 0], [thick, h + .4, thick], shade(color, side * .05)); lbox(b, c, s, [0, c.y(s) + h + thick / 2, 0], [half * 2 + 1, thick * 1.1, thick * 1.1], shade(color, .06)); return b;
+}
+
+/** A drum column: base, shaft, capital. Returns the body so that the caller chooses how it stands or falls. */
+export function column(name, [x, y, z], h, r, color, { sides = 8, broken = 0, seed = name, cap = true } = {}) {
+  const b = new Body(name, { color }); b.box([x, y + .35, z], [r * 2.7, .7, r * 2.7], 0, shade(color, -.08));
+  const n = Math.max(2, Math.round(h / (r * 2.2))), dh = (h - .7 - (cap ? 1.1 : 0)) / n;
+  for (let i = 0; i < n; i++) b.drum([x, y + .7 + i * dh, z], r * (1 - .02 * i), r * (1 - .02 * (i + 1)), dh - .04, sides, shade(color, (hash(seed, i) - .5) * .12), { turn: .2 });
+  if (cap) { b.box([x, y + h - .75, z], [r * 2.4, .7, r * 2.4], 0, shade(color, .05)); b.box([x, y + h - .2, z], [r * 3, .4, r * 3], 0, shade(color, .1)); }
+  return b;
+}
+
+/** Pairs of columns at the road's edge that a 16 m boulder cannot miss. */
+export function avenue(c, name, stations, { u = 7.6, h = 9, r = .95, color = PAL.stone, burst = 17, quake = .12, lintel = false } = {}) {
+  for (const s of stations) for (const side of [-1, 1]) {
+    const p = loc(c, s, side * u, c.y(s, side * u) - .3), b = column(`${name} ${Math.round(s)}${side < 0 ? 'L' : 'R'}`, p, h + (hash(name, s, side) - .5) * 2, r, shade(color, (hash(name, 'c', s, side) - .5) * .12));
+    c.put(b.emit({ solid: true, cue: { by: 'boulder', burst, quake, dust: 1 } }));
+  }
+}
+
+/** The river god: a block face whose mouth is a doorway. Origin = the sill of the mouth, looking down-course.
+ * k scales it; returns { face, brow, lids, eyes } bodies. */
+export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick, tooth = PAL.ivory, seed = 'god', mossy = 0, doorway = 3.9, doorTop = 5.6 } = {}) {
+  const face = new Body('River god: face', { color: stone }), brow = new Body('River god: brow', { color: stone }), lids = new Body('River god: eyelids', { color: shade(stone, -.1) }), eyes = new Body('River god: eyes', { color: '#6fe3f2' });
+  const q = (b, r, yy, w, h, f, d, color, o) => lbox(b, c, s, [r * k, y + (yy + h / 2) * k, (f - d / 2) * k], [w * k - .05, h * k - .05, d * k], color ?? tone(r, yy), o);
+  const tone = (r, yy) => { const base = shade(stone, (hash(seed, r, yy) - .5) * .13); return mossy && hash(seed, 'm', r, yy) < mossy ? mix(base, PAL.moss, .75) : base; };
+  const D = doorway / k, T = doorTop / k;
+  // jaw either side of the mouth, three courses high
+  for (let row = 0; row < 3; row++) for (const e of [-1, 1]) for (let j = 0; j < 3; j++) q(face, e * (D + 1.75 + j * 3.4), row * T / 3, 3.4, T / 3, 2.6 - j * .8 - row * .15, 5);
+  // lower lip steps and beard flanking the road
+  for (const e of [-1, 1]) { q(face, e * (D + 1.1), 0, 2.2, 1.1, 4.4, 3, shade(stone, .1)); q(face, e * (D + 9), -7, 5, 9, 2.2, 6); q(face, e * (D + 4.2), -7, 4.6, 7, 3.4, 6, shade(stone, -.05)); }
+  // upper lip, teeth
+  for (let j = 0; j < 5; j++) q(face, (j - 2) * 3.3, T, 3.3, 2.1, 4.2 - Math.abs(j - 2) * .5, 6, shade(stone, .1));
+  for (let j = 0; j < 4; j++) q(face, (j - 1.5) * D * .52, T - 1.25, D * .36, 1.3, 4, 1.4, tooth, { taper: 1 });
+  // nose, cheeks
+  q(face, 0, T + 2.1, 5.2, 2.6, 6.4, 7, shade(stone, .06)); q(face, 0, T + 4.7, 4, 2.6, 5.2, 6, shade(stone, .03)); q(face, 0, T + 7.3, 3.2, 3.4, 4, 5);
+  for (const e of [-1, 1]) { q(face, e * 6.2, T + 2.1, 7.2, 3, 3.6, 6); q(face, e * 11.4, T + 1, 4, 5.5, 1.8, 5); }
+  // eye sockets, eyes, lids
+  for (const e of [-1, 1]) { q(brow, e * 6.1, T + 5.1, 8.6, 5.2, .4, 3, PAL.dark); q(eyes, e * 5.9, T + 6, 4.4, 2.7, 1.7, 1.4, '#6fe3f2'); q(lids, e * 5.9, T + 5.7, 5.2, 3.4, 2.4, 1); q(brow, e * 11.8, T + 5, 3.4, 6.6, 2.2, 5); }
+  // brow, crown of river reeds
+  q(brow, 0, T + 10.4, 6.4, 3, 4.6, 6, shade(stone, .05)); for (const e of [-1, 1]) { q(brow, e * 6.7, T + 10.3, 7.4, 2.4, 4.4, 6, shade(stone, .09), { roll: e * 5 }); q(brow, e * 12.4, T + 10.4, 4.4, 4, 2.6, 5); }
+  for (let j = 0; j < 9; j++) { const r = (j - 4) * 3.5, h = 5 + 5.5 * Math.cos((j - 4) / 3.1); q(brow, r, T + 13, 3.3, h, 2.4 - Math.abs(j - 4) * .35, 5, j % 2 ? accent : shade(stone, -.04)); }
+  return { face, brow, lids, eyes };
+}
+
+/** A pipe laid along the course: two transitions with a flat between, its floor flush with the road. */
+export function pipe(c, name, a, b, { half = 5, rise = 4.5, deck = 2.4, color = PAL.tealPale, ds = 3, extra = {} } = {}) {
+  const S = range(a, b, ds), o = c.p(a, 0); const pts = S.map(s => { const p = c.p(s, 0); return [n2(p[0] - o[0]), n2(p[2] - o[2]), 0, n2(p[1] - o[1])]; });
+  return c.put({ t: 'vertramp', vkind: 'half', p: o, pts, rise, w: half, arc: 90, deck, tex: 'solid', color, ...extra, nm: name });
+}
+
+/** Tree of the ending: a flared trunk with a stacked crown. */
+export function tree(trunks, crowns, [x, y, z], h, r, seed, { crown = 5.5, leaf = PAL.leaf, lean = 0, tiers = 3, base = PAL.trunk } = {}) {
+  const dx = (hash(seed, 'x') - .5) * lean * 2, dz = (hash(seed, 'z') - .5) * lean * 2, bark = shade(base, (hash(seed, 'b') - .5) * .2);
+  trunks.drum([x, y - .6, z], r * 1.7, r, 1.8, 7, shade(bark, -.08), { turn: hash(seed) }); trunks.drum([x, y + 1.2, z], r, r * .62, h - 1.2, 7, bark, { turn: hash(seed), dx, dz });
+  for (let i = 0; i < 3; i++) { const a = hash(seed, 'r', i) * 6.28; trunks.box([x + Math.cos(a) * r * 1.5, y + .15, z + Math.sin(a) * r * 1.5], [r * 1.9, .9, r * .7], -a * 180 / Math.PI, shade(bark, -.12)); }
+  for (let i = 0; i < tiers; i++) { const t = i / Math.max(1, tiers - 1), w = crown * (1 - t * .38) * (.86 + hash(seed, 'w', i) * .3), off = crown * .34 * (1 - t); crowns.blob([x + dx + (hash(seed, 'ox', i) - .5) * 2 * off, y + h - crown * .25 + i * crown * .52, z + dz + (hash(seed, 'oz', i) - .5) * 2 * off], [w, w * .55, w], shade(mix(leaf, PAL.leafPale, t * .45), (hash(seed, 'l', i) - .5) * .16), `${seed}${i}`, .14); }
+}
+export function bush(body, [x, y, z], r, seed, leaf = PAL.leaf) { for (let i = 0; i < 2; i++) body.blob([x + (hash(seed, i, 'x') - .5) * r, y + r * .3, z + (hash(seed, i, 'z') - .5) * r], [r * (1 - i * .25), r * .75, r * (1 - i * .25)], shade(leaf, (hash(seed, i) - .5) * .24), `${seed}b${i}`, .2, true); }
+export function fern(body, [x, y, z], r, seed, leaf = PAL.leafPale) { const n = 5; for (let i = 0; i < n; i++) { const a = i / n * 6.28 + hash(seed) * 3, dx = Math.cos(a), dz = Math.sin(a), w = r * .2; body.add([[x + dz * w, y + .1, z - dx * w], [x - dz * w, y + .1, z + dx * w], [x + dx * r * .6 - dz * w, y + r * .62, z + dz * r * .6 + dx * w], [x + dx * r * .6 + dz * w, y + r * .62, z + dz * r * .6 - dx * w], [x + dx * r * 1.15, y + r * .3, z + dz * r * 1.15]], [0, 1, 2, 0, 2, 3, 3, 2, 4], shade(leaf, (hash(seed, i) - .5) * .2)); } }
+
+/** Arrow heads on the ground pointing down-course (or along `bend`). */
+export function chevrons(c, name, stations, u, { size = 1.6, color = PAL.safe, side = 0 } = {}) {
+  const polys = []; for (const s of stations) { const v = typeof u === 'function' ? u(s) : u, k = size, L = side ? [[0, -k * .5 * side], [k * .5, 0], [0, k * .5 * side]] : null;
+    if (side) polys.push([[s - k * .7, v - side * k * .5], [s - k * .25, v - side * k * .5], [s, v + side * k * .5], [s - k * .45, v + side * k * .5]], [[s, v + side * k * .5], [s - k * .45, v + side * k * .5], [s - k * .7 + k * .9, v - side * k * .5], [s + k * .65, v - side * k * .5]]);
+    else polys.push([[s, v], [s - k * .8, v - k], [s - k * .35, v - k], [s + k * .45, v]], [[s, v], [s + k * .45, v], [s - k * .35, v + k], [s - k * .8, v + k]]); }
+  c.decal(name, polys, color, { extra: { depthBias: 1 } });
+}
+
+/** Banded hazard edge: a strip along the brink of a gap or a ledge. */
+export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color);
+export { strip, Body };
+
+/** A block in the lane made of smaller blocks: solid to a rider, blown apart by the boulder. */
+export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split, yaw = 0, burst = 15, y, sink = .5, quake = .08, extra = {} } = {}) {
+  const [nx, ny, nz] = split ?? [Math.max(1, Math.round(w / 1.9)), Math.max(1, Math.round(h / 1.5)), Math.max(1, Math.round(d / 2))], b = new Body(name, { color }), base = (y ?? c.y(s, u)) - sink, H = h + sink;
+  const a = rad(yaw), C = Math.cos(a), Q = Math.sin(a);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) { const r = ((i + .5) / nx - .5) * w, f = ((k + .5) / nz - .5) * d; lbox(b, c, s, [u + r * C + f * Q, base + (j + .5) * H / ny, f * C - r * Q], [w / nx, H / ny, d / nz], shade(color, (hash(name, i, j, k) - .5) * .14 + (j === ny - 1 ? .06 : 0)), { yaw: -yaw }); }
+  return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst, quake, dust: 1.2 }, ...extra }));
+}
+/** A slab or pillar that comes down on the lane well ahead of the rider, then is an obstacle until the boulder comes. */
+export function falling(c, body, { at, delay = .1, seconds = 1, turn, axis, pivot, move, quake = .45, dust = 3, shake, ease = 'fall', extra = {}, zone } = {}) {
+  return c.put(body.emit({ solid: true, cue: { by: 'runner', zone: zone ?? gateZone(c, at), delay, ...(shake ? { shake } : {}), seconds, ease, quake, dust, from: { ...(turn ? { turn, axis, pivot } : {}), ...(move ? { move } : {}) } }, ...extra }));
+}
+/** Water sheet between two edges of the course, following `y(s)`. Seen only. */
+export function water(c, name, a, b, { edge, y, ds = 6, color = PAL.water, extra = {} } = {}) {
+  const S = range(a, b, ds), body = new Body(name, { color }); for (let i = 0; i < S.length - 1; i++) { const P = (s, k) => { const [x, z] = c.plan.world(s, edge(s)[k]); return [x, y(s, k), z]; }; body.quad(P(S[i], 0), P(S[i], 1), P(S[i + 1], 1), P(S[i + 1], 0), shade(color, (hash(name, i) - .5) * .05)); }
+  return c.put(body.emit({ doubleSided: true, castShadow: false, ...extra }));
+}
+/** Fruit along the lane: stations with a side offset and a lift. */
+export const fruitLine = (c, a, b, u = 0, { step = 3.4, lift = .9, y } = {}) => c.fruit(range(a, b, step).map(s => { const v = typeof u === 'function' ? u(s) : u; return c.p(s, v, typeof lift === 'function' ? lift(s) : lift, y ? y(s, v) : undefined); }));
+/** Crates in a row, wall or stack: [ds, du, level] on the crate grid. */
+export const crates = (c, s, u, list, { kind = 'wood', y } = {}) => { for (const [ds, du, k = 0, kd] of list) c.crate(s + ds * 1.18, u + du * 1.18, { kind: kd ?? kind, lift: k * 1.16, y: y ?? c.y(s, u) }); };
+
+/** The measured ride up a wall at chase speed on a 5 % fall: metres from the turn-in, metres out, height over the pipe floor. */
+export const CARVE = [[0, .05, 0], [2.7, .34, 0], [4.8, .88, 0], [6.8, 1.67, 0], [8.7, 2.69, 0], [10.4, 3.91, 0], [12.1, 5.17, 0], [13.9, 6.4, .24], [15.6, 7.49, .75], [17.5, 8.32, 1.48], [19.3, 8.84, 2.19], [21.3, 9.18, 2.86], [23.4, 9.34, 3.37], [25.5, 9.43, 3.76], [27.7, 9.45, 4.03]];
+export const HANG = [[32.2, 4.75], [35.2, 6.45], [38.2, 7.6], [41.2, 8.21], [44.2, 8.26], [47.2, 7.76], [50.2, 6.7], [53.2, 5.1]];
+/** The box line of a pipe: a stripe that bends up the wall under boxes which only a hang reaches, fruit along it, and what waits on the coping after it. */
+export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, deckRow = [], half = 5, rise = 4.5 } = {}) {
+  const c = ctx.c, floor = s => c.y(s, 0), at = ([ds, u, h], k = 0) => { const [x, z] = c.plan.world(s0 + ds, side * u); return [x, floor(s0 + ds) + h + k, z]; };
+  // Ribbon laid on floor and wall: each cross-section is square to the ride and lies in the surface.
+  const b = new Body(name, { color }), pts = CARVE, normal = u => { const e = clamp((u - half) / rise, 0, .999), a = Math.asin(e); return u <= half ? [0, 1] : [-Math.sin(a), Math.cos(a)]; };
+  for (let i = 0; i < pts.length - 1; i++) {
+    if (i % 3 === 2 && i < pts.length - 4) continue; // dashes
+    const A = pts[i], B = pts[i + 1], w = lerp(.55, .85, i / pts.length), q = P => { const n = normal(P[1]), next = P === A ? B : P, prev = P === A ? A : A, ds = next[0] - prev[0], du = next[1] - prev[1], dh = next[2] - prev[2], l = Math.hypot(ds, du, dh); const t = [ds / l, du / l, dh / l], m = [t[1] * n[1] - t[2] * n[0], -t[0] * n[1], t[0] * n[0]]; return [-1, 1].map(e => at([P[0] + m[0] * w * e, P[1] + m[1] * w * e + n[0] * .05, P[2] + m[2] * w * e + n[1] * .05])); };
+    const [a0, a1] = q(A), [b0, b1] = q(B); b.quad(a0, a1, b1, b0, color);
+  }
+  // arrow head at the coping, right under the boxes
+  { const y = 4.05, tip = 4.5; b.quad(at([26.6, 9.42, 3.3]), at([26.6, 9.42, 4.5]), at([30.6, 9.42, tip]), at([29.4, 9.42, y - .5]), color); }
+  c.put(b.emit({ doubleSided: true, castShadow: false }));
+  c.decal(`${name}: turn here`, [[[s0 - 9, -1.5], [s0 - 1.6, -1.5], [s0 - 1.6, 1.5], [s0 - 9, 1.5]].map(([s, u]) => [s, u * .55])], color);
+  c.fruit(pts.filter((_, i) => i > 1 && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
+  boxes.forEach((ds, i) => { const p = at([ds, half + rise + .05, lift]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
+  for (const [ds, kd] of deckRow) { const p = at([ds, half + rise + 1.35, rise]); c.put({ t: 'crate', p: p.map(n2), kind: kd ?? 'wood', nm: `${name}: coping box` }); }
+  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side }];
+}

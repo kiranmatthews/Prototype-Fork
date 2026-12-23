@@ -12,7 +12,7 @@ export interface BoulderRelease {
   at:Point;
   /** Metres it hangs over the path (default 13; 0 rests on it). */
   drop?:number;
-  /** It is already rolling at the run's full pace when it appears. */
+  /** It appears already rolling at the run's full pace; until then it is out of sight, even where the runner passes it. */
   rolling?:boolean;
   /** Seconds between the runner passing `at` and the release. */
   delay?:number;
@@ -350,6 +350,8 @@ export class BoulderChase {
     if(a.phase==='dropping')return 1;
     return Math.min(1,a.reveal);
   }
+  /** A rock that is to burst out of somewhere is out of sight until it moves: the runner may pass its hiding place. */
+  private concealed(a:ChaseBoulder):boolean {return a.rolling&&a.phase==='waiting';}
   private place(a:ChaseBoulder):void {
     this.sampleBoulder(a.progress,a.stone.mesh.position).y+=this.data.radius+a.drop;
   }
@@ -396,7 +398,7 @@ export class BoulderChase {
         if(this.playerProgress>this.length+1)a.phase='gone';
       }else a.trigger=a.cue;
       for(const fork of this.forks)if(a.progress>=fork.start&&a.progress<=fork.end)fork.locked=true;
-      this.place(a);a.stone.mesh.visible=a.phase!=='gone'&&Math.abs(a.progress-this.playerProgress)<160;
+      this.place(a);a.stone.mesh.visible=a.phase!=='gone'&&!this.concealed(a)&&Math.abs(a.progress-this.playerProgress)<160;
     }
   }
   update(dt:number,player:{x:number;y:number;z:number}):boolean {
@@ -413,7 +415,7 @@ export class BoulderChase {
         mesh.visible=true;this.cameraRun.update(dt,mesh);a.progress=this.project(mesh.position);a.speed=this.cameraRun.hit?0:a.pace;continue;
       }
       if(a.phase==='gone'){mesh.visible=false;continue;}
-      mesh.visible=Math.abs(a.progress-this.playerProgress)<160;
+      mesh.visible=!this.concealed(a)&&Math.abs(a.progress-this.playerProgress)<160;
       if(a.phase==='waiting'){
         this.place(a);
         if(a.index===this.stage&&this.playerProgress>a.trigger){

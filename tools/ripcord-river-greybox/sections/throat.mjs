@@ -1,0 +1,56 @@
+// 1. The throat: a tight adit, then the mouth of the river god. The god wakes, and the boulder comes out through his face.
+import { Body, PAL, loc, lbox, passage, propFrame, riverGod, cliff, gateZone, axisForward, axisRight, fruitLine, water } from '../parts.mjs';
+import { shade, hash, range, lerp, smooth, n2, rad } from '../kit.mjs';
+
+export const SPAWN = 62, MOUTH = 134, CAVE = 92;
+export const throat = {
+  key: 'throat', name: 'The throat',
+  layout({ plan, relief }) {
+    plan.go(64); plan.go(30, 16); plan.go(30, -16); plan.go(10); // to the mouth
+    relief.to(78, -.4); relief.to(104, -1.2, (s) => -.75 * Math.sin((s - 78) / 26 * Math.PI) ** 2); relief.to(118, -.8); relief.drop(1.1); relief.to(MOUTH, -1);
+  },
+  build({ c, shots, shelters, releases, paces, guide }) {
+    const floor = { w: 7.4, color: '#a3937a', depth: 2.4, cols: 2 };
+    c.ground('Adit floor', 50, 118, floor); c.ground('Adit floor, lower', 118, MOUTH, { ...floor, edge: s => { const g = 3.7; return [-g, g]; } });
+    passage(c, 'Adit', 52, CAVE, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 40 });
+    passage(c, 'Adit, the thin part', CAVE, MOUTH - 1.5, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 10.5, cue: () => ({ by: 'boulder', burst: 11, dust: 0 }) });
+    const back = new Body('Fallen end of the adit', { color: PAL.stoneDark });
+    for (let i = 0; i < 12; i++) lbox(back, c, 53.4 + hash('b', i) * .8, [-3.4 + (i % 4) * 2.3, c.y(54) + Math.floor(i / 4) * 1.75 + .7, 0], [2.7, 2.1, 2.6], shade('#7f725f', (hash('bc', i) - .5) * .24), { yaw: hash('by', i) * 36 - 18 });
+    c.put(back.emit({ solid: true }));
+    // Props give way behind the runner, one after another.
+    const dir = [1, -1, 1, 1, -1, 1, -1];
+    range(69, 125, 9.3).forEach((s, i) => { const b = propFrame(c, s, { half: 3.25 }), by = c.y(s), z = gateZone(c, s + 4.5, 9, 8, 2, by + 3);
+      c.put(b.emit({ cue: { by: 'runner', zone: z, delay: .08, seconds: .62, to: { turn: dir[i % 7] * 64, axis: axisForward(c, s), pivot: loc(c, s, -dir[i % 7] * 3.2, by, 0).map(n2), move: [0, -.5, 0] }, quake: .2, dust: 1.3 } })); });
+    for (const [s, e] of [[63.5, 1], [82, -1], [100.5, 1], [119, -1]]) { const l = new Body('Adit lamp', { color: PAL.lamp }); lbox(l, c, s, [e * 3.35, c.y(s) + 2.5, 0], [.34, .5, .34], PAL.lamp); c.put(l.emit({ emissive: '#ff9a3c' })); }
+    c.put({ t: 'clock', p: c.p(71, 2.3) });
+    guide([[62, 0], [76, 0], [90, 1.3], [104, -1.3], [118, 0], [150, 0]], { from: 76, to: 128 });
+    // The hollow the boulder comes down: only seen once the face has gone.
+    const hollow = new Body('Hollow in the mountain', { color: '#4b443b' }), y0 = c.y(MOUTH), H = (r, y, f) => loc(c, MOUTH, r, y0 + y, f), A = -CAVE;
+    const cave = (a, b, tint) => { const f0 = a - MOUTH, f1 = b - MOUTH; const ring = [[-10.4, -1.2], [-10.4, 9], [-7, 16.5], [7, 16.5], [10.4, 9], [10.4, -1.2]]; for (let k = 0; k < 5; k++) hollow.quad(H(...ring[k], f0), H(...ring[k + 1], f0), H(...ring[k + 1], f1), H(...ring[k], f1), shade('#4b443b', tint + (hash(a, k) - .5) * .12)); };
+    cave(CAVE + 1, 108, -.35); cave(108, 121, -.15); cave(121, MOUTH - 3, 0);
+    hollow.quad(H(-10.4, -1.2, CAVE + 1 - MOUTH), H(10.4, -1.2, CAVE + 1 - MOUTH), H(10.4, 16.5, CAVE + 1 - MOUTH), H(-10.4, 16.5, CAVE + 1 - MOUTH), '#1c1916');
+    c.put(hollow.emit({ doubleSided: true }));
+    for (const e of [-1, 1]) c.ground('Hollow floor', CAVE + 1, MOUTH - 3, { edge: () => e < 0 ? [-10.4, -3.8] : [3.8, 10.4], y: s => c.y(s) - .4, color: '#5a5145', depth: 2, caps: false, extra: { edgeGrinding: false } });
+    // --- the god ---
+    const god = riverGod(c, MOUTH, y0, { k: 1.18, doorway: 3.9, doorTop: 5.5 }), wake = gateZone(c, MOUTH + 7, 30, 30, 2), blow = [...loc(c, MOUTH, 0, y0 + 8, 3).map(n2), 26, 18, 8, c.yaw(MOUTH)];
+    c.put(god.face.emit({ solid: true, cue: { by: 'boulder', burst: 17, quake: 1, dust: 9 } }));
+    c.put(god.lids.emit({ cue: { by: 'runner', zone: wake, delay: .1, seconds: .42, ease: 'slide', to: { move: [0, 3.6, 0] }, quake: .3 } }));
+    c.put(god.eyes.emit({ emissive: '#34d6ea', cue: { by: 'boulder', zone: blow, delay: .1, seconds: 1.5, to: { move: [0, -26, 0] }, gone: true } }));
+    c.put(god.brow.emit({ cue: { by: 'boulder', zone: blow, delay: .28, shake: .28, burst: 9, quake: .7, dust: 8 } }));
+    // --- the mountain he is carved from ---
+    const wall = (e, name) => cliff(c, name, MOUTH - 40, MOUTH + 3, e, { u: s => 18 + (MOUTH + 3 - s) * .1, y0: () => y0 - 34, h: s => 96 + 14 * Math.sin(s * .3), lean: .03, rows: 7, step: 9, color: '#a59b88', rough: 1.4 });
+    wall(-1, 'Headwall, left'); wall(1, 'Headwall, right');
+    const front = new Body('Headwall', { color: '#a59b88' });
+    const slab = (r, y, w, h, f, d, tone = 0) => lbox(front, c, MOUTH, [r, y0 + y + h / 2, f - d / 2], [w, h, d], shade('#a59b88', tone + (hash('hw', r, y) - .5) * .1));
+    for (const e of [-1, 1]) for (let j = 0; j < 6; j++) { const r = 22.5 + j * 10.5, h = 78 - j * 7 + 14 * hash('hh', e, j); slab(e * r, -36, 10.4, 36 + h * .45, 1.5 - j * 1.4 + 3 * hash('hf', e, j), 24, -.05); slab(e * (r + .8), -36 + 36 + h * .45, 9.8, h * .33, -2 - j * 1.6 + 2 * hash('hg', e, j), 22, .02); slab(e * (r + 1.8), h * .78, 8.6, h * .22, -5 - j * 2, 20, .1); }
+    for (let j = 0; j < 5; j++) { const r = (j - 2) * 9.2; slab(r, 28 + 3 * (j % 2), 9.1, 26 + 9 * hash('ht', j), 1 - 2.5 * hash('hd', j), 26, .03); slab(r, 54 + 3 * (j % 2), 8.4, 14 + 10 * hash('hu', j), -4, 24, .1); }
+    c.put(front.emit({}));
+    // Two falls pour out of the rock beside him.
+    for (const e of [-1, 1]) { const f = new Body('Headwater fall', { color: PAL.foam }); for (let k = 0; k < 3; k++) lbox(f, c, MOUTH, [e * (18.2 + k * 1.5), y0 - 2 - k * .8, 3.2 + k * .3], [1.35, 62, .5], k === 1 ? PAL.foam : shade(PAL.water, .3 + k * .1)); c.put(f.emit({ castShadow: false })); }
+    // Light on the ledge: it opens out of the mouth.
+    shelters.push({ entry: 56, exit: MOUTH - 6 });
+    releases[1] = { from: 98, at: MOUTH + 5, drop: 0, rolling: true, quake: .2 };
+    shots.push({ s: SPAWN - 2, distance: 6.2, height: 2.1, fov: 50, lead: .4, lift: 1.55 }, { s: 84, distance: 7, height: 2.5, fov: 50, lead: .4, lift: 1.5 }, { s: 118, distance: 7.6, height: 2.4, fov: 52, lead: 0, lift: 1.8 },
+      { s: MOUTH - 4, distance: 10, height: 2.2, fov: 56, lead: -2, lift: 3.2 }, { s: MOUTH + 12, distance: 19, height: 4.2, fov: 62, lead: -4, lift: 8.5 }, { s: MOUTH + 34, distance: 25, height: 6.5, fov: 62, lead: -2, lift: 8 }, { s: MOUTH + 62, distance: 30, height: 10.5, fov: 56, lead: 4, lift: 3 });
+  },
+};
