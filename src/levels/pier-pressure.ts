@@ -670,6 +670,9 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   ropeLadder(a.east + 2.3, top + 5.4, 7, .14, 5, 0, 'Encore: the ladder');
   const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
   net(n0, n1, up, 'Encore: the net', 28);
+  // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, a watcher on the way up from a net, a box to hit from a rope.
+  crate(n0 + .5, up + 3.3, 'wood', 'Encore: at the top of the leap', { p: [r(n0 + .5), r(up + 3.3), LINE - 1.55] });
+  foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
   const p0 = r(ball + 3.4), perch = r(pivot - 3.6), p1 = r(p0 + 8.4);
@@ -679,11 +682,15 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.8;
   ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
-  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10;
-  const b = pipe('Encore: the last pipe', s0 + run + 3.4, r(perch + 1), 2, [4.5, 5], [1, 0], MINT);
-  rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -1.6]], BED, 'Encore: the rail', .3);
-  water(p1, b.west - 1, perch - 1, 'Encore: the second drop');
-  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, net: r(mid + wide / 2), rail: s0, out2: b.east, outY2: b.eastY });
+  crate(rope + 1.4, perch + 5.8, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1.4), r(perch + 5.8), LINE - 1.4] });
+  // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
+  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10, fall = 1.6, bang = 6.2, g = switchFor('Encore: the rest of the rail');
+  rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
+  crate(s0 + bang, y0 - fall * bang / run, 'bang', "Encore: the '!' on the rail", { grp: g });
+  const lid = r(y0 - fall - 2.8), end = row(s0 + run + 5, lid - BOX, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Encore: the rest of the rail', { grp: g, outline: true });
+  const b = pipe('Encore: the last pipe', end + 4.6, lid, 2, [4.5, 5], [4.5, 0], MINT);
+  water(p1, b.west - 4.5, perch - 1, 'Encore: the second drop');
+  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, net: r(mid + wide / 2), rail: s0, end, out2: b.east, outY2: b.eastY });
   X = b.east; Y = b.eastY;
 }
 // 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
@@ -692,10 +699,28 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const n0 = X + .7, n1 = X + 7.2, up = 13.8;
   net(n0, n1, Y - .4, 'The last bounce', 36, 'red');
   water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
-  phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up) });
+  phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up), x: r(X + 8.4), y: Y });
+  // THE HIGH STRIKER. He is the puck. A box on every half beat of the way up, two to a Spin, and with the second Spin, at the very top,
+  // he rings the bell: a green '!'. Whoever misses it goes back over the edge of the gallery and is thrown again.
+  const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.5;
   X = r(X + 8.4); Y = r(Y + up);
+  const yard = (x: number, y: number, z: number): void => { // (what hangs there, from the pole)
+    beam('post', (x + post) / 2, y + BOX + .36, back + .3, Math.abs(post - x) + .5, .24, .24); beam('post', x, y + BOX + .2, (back + z) / 2, .2, .22, Math.abs(back - z) + .5); };
+  for (const [i, [dx, dy]] of [[-3.4, -4.1], [-2.2, 1.5], [-1, 5.2]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
+  crate(X + .7, Y + 7.2, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 7.2), hung] }); yard(X + .7, Y + 7.2, hung);
+  // (and for whoever holds Jump on the net, a life at the very end of the pole)
+  crate(post, Y + 9.9, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.9), hung] }); yard(post, Y + 9.9, hung);
+  column('timber', post, BED, back, .42, Y + 11.6 - BED, .24, 12); column('gold', post, Y + 11.6, back, .42, .5, .2, 12);
+  // What it sets off hangs across the gallery: a garland of crackers, a half beat from each to the next, and the last one goes over the gate.
+  const string: [number, number][] = [[-.45, 6.7], [2, 6], [4.45, 5.5], [6.92, 5.3], [9.38, 5.5]], rope: [number, number][] = [[-.45, 8.5], [.95, 8.2], [2, 7.5], [4.45, 7], [6.92, 6.9], [9.38, 7.1], [11.7, 7.7]];
+  for (const [i, [dx, dy]] of string.entries()) {
+    crate(X + dx, Y + dy, i ? 'tnt' : 'nitro', `The last bounce: ${i ? `cracker ${i}` : 'the first of the string'}`, { p: [r(X + dx), r(Y + dy), LINE - 3.6] });
+    const hook = rope.find(([x]) => x === dx)![1]; beam('coral', X + dx, Y + (dy + BOX + hook) / 2, LINE - 3.6, .07, hook - dy - BOX, .07);
+  }
+  for (let i = 1; i < rope.length; i++) { const [[x0, y0], [x1, y1]] = [rope[i - 1], rope[i]]; beam('coral', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, LINE - 3.6, Math.hypot(x1 - x0, y1 - y0) + .04, .09, .09, 0, Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI); }
+  mast(X + 11.7, Y + 5.6, LINE - 2.1);
 }
-deck(X, X + 16, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
+deck(X, X + 24, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
 {
   // The lighthouse, out of the sea to over his head: bands of ten metres, the lamp and its cap.
   const x = X + 8, z = LINE - 7.6, bands = 12, foot = BED, tall = (Y - 1.4 - foot) / bands, wide = (k: number): number => 5.2 - 1.3 * k / bands;
