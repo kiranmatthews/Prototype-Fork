@@ -78,8 +78,8 @@ const _eyes: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Ve
 const GOLD = 0xffd36a, GREEN = 0x4fe08f;
 /** How long what a side of the trough gave him lasts him on the flat (s): it leaves him in the outer lane. */
 const EASE = .35;
-/** How hard the stone brings a board's nose round, to what its slope alone would. (Tuned with a thumb held hard over: at 1 he hung up there at
- * half his pace; at 2 the stone turns quicker than the thumb from halfway up, and he carves it and keeps three quarters.) */
+/** How hard the stone brings a board's nose round, to what its slope alone would. (Tuned with a thumb held hard over: at 1 he hung there with
+ * his nose to the lip and slid along it; at 2 the stone turns quicker than the thumb from halfway up, and he carves up it and down.) */
 const CARVE = 2;
 /** A man on his feet runs up it as if it were flat. It takes him down this much quicker than a board, up to a pace that goes with the slope
  * (m/s, as if it were upright): running flat out straight at it he gets a metre up. (With a board's rolling he got to the lip and hung there.) */
@@ -329,7 +329,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.riderDown = false;
     // Over the side: the sea has him.
     if (p.y < -13) { rider.kill('pit'); this.fallen(); return; }
-    this.holdIn(dt, rider, s - before);
+    this.holdIn(dt, rider);
     while (this.orders.length) this.orders.shift()!(rider);
     this.meetBlow(rider); if (!rider.alive) { this.fallen(); return; }
     this.meetGaze(dt, rider); if (!rider.alive) { this.fallen(); return; }
@@ -354,15 +354,12 @@ export class GorgonEncounter implements BossEncounter, Show {
 
   /** Whole track is a trough, and nobody goes over the side of it. Up a side, a board has the slope only along the line it points, and a man on
    * his feet has none of it: what the stone's steepness takes from either across the line, it takes here. */
-  private holdIn(dt: number, rider: EncounterRider, moved: number): void {
-    const sides = this.track.sidesAt(this.riderS), steep = sides && rider.supported ? steepness(this.riderX) : 0, weight = TUNING.groundGravity, pull = weight * steep * dt;
+  private holdIn(dt: number, rider: EncounterRider): void {
+    const sides = this.track.sidesAt(this.riderS), down = rider.groundMesh !== null, steep = sides && down ? steepness(this.riderX) : 0, pull = TUNING.groundGravity * steep * dt;
     this.level.containmentWalls = sides ? this.fence : OPEN; if (sides) this.carryFence();
-    this.roll = !rider.supported ? 0 : rider.onBoard ? (this.roll + pull) * Math.exp(-dt / EASE) : Math.min(this.roll + AFOOT * pull, SLIP * steep);
-    if (pull && rider.onBoard && rider.speed > 1) {
-      // It brings his nose round down the line as well, and what it takes off his way for climbing it gives back as far as he is only getting on.
-      rider.turn(0, -1, CARVE * pull / Math.max(3, rider.speed));
-      rider.frame(0, weight * clamp(moved / dt / rider.speed, 0, 1) ** 2, dt);
-    }
+    this.roll = !down ? 0 : rider.supported && !rider.onBoard ? Math.min(this.roll + AFOOT * pull, SLIP * steep) : (this.roll + pull) * Math.exp(-dt / EASE);
+    // (it brings his nose round down the line as well: he carves up it and down)
+    if (pull && rider.onBoard && rider.speed > 1) rider.turn(0, -1, CARVE * pull / Math.max(3, rider.speed));
     if (this.roll > .02) rider.slide((this.riderX > 0 ? -1 : 1) * this.roll * dt);
   }
 

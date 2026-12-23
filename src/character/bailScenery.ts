@@ -486,6 +486,10 @@ export class BailScenery {
     if (floor && !floor.lethal && !floor.outOfBounds) {
       if (!foundFloor && floor.mesh instanceof Mesh)
         this.mesh(floor.mesh, floor.mesh.geometry, floor.mesh.matrixWorld);
+      // (a road an encounter lays in pieces names them all: he lies across more than the one his point is on)
+      for (const piece of (floor.mesh?.userData.laid as (() => readonly Mesh[]) | undefined)?.() ?? [])
+        if (piece !== floor.mesh && this.region.intersectsBox(triangleBox.copy(piece.geometry.boundingBox!).applyMatrix4(piece.matrixWorld)))
+          this.mesh(piece, piece.geometry, piece.matrixWorld);
       if (floor.crate?.alive && !floor.crate.pending) this.box(floor.crate, floor.crate.box);
     }
     if (wall && this.region.intersectsBox(wall)) this.box(wall, wall);

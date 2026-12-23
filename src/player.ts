@@ -8312,8 +8312,9 @@ export class Player {
       const pinned = feedback?.pinned ?? false;
       // Sliding down a bank still needs to settle. A rider whose gameplay hull
       // and torso are pinned to the same place has already stopped travelling.
-      const stableGround = footing && (pinned || this.bailRecoverT >= 0 ||
-        !this.onTransition || this.rideNormal.y >= .97 || Math.abs(this.speed) <= 3);
+      // (one whom a boss's stage has sliding down a slope of its own is at the foot of that before he gets up)
+      const stableGround = footing && (pinned || this.bailRecoverT >= 0 || this.rideNormal.y >= .97 ||
+        this.frameSlideX === 0 && (!this.onTransition || Math.abs(this.speed) <= 3));
       this.bailGroundT = stableGround ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt) : 0;
       if (feedback && this.bailRecoverT < 0) {
         const laidOut = 1 - THREE.MathUtils.smoothstep(feedback.upright, .1, .85);
@@ -9454,6 +9455,7 @@ export class Player {
         const n = player.rideNormal, across = Math.hypot(n.x, n.y) || 1, dx = by * n.y / across, dy = -by * n.x / across;
         player.pos.x += dx; player.prevPos.x += dx; player.pos.y += dy; player.prevPos.y += dy;
         player.frameSlideX = dx;
+        if (player.freeSkate) player.speed = Math.sign(player.speed) * Math.sqrt(Math.max(0, player.speed ** 2 - 2 * TUNING.groundGravity * dy));
       },
       turn: (x, z, most) => {
         if (!player.grounded || !player.freeSkate || player.state !== 'ride') return;

@@ -171,21 +171,21 @@ export class GorgonTrack {
     // (where she leaves a lane bare he runs on along it: from as far off the line as the ties he sees reach, at his own run)
     for (const line of this.lanes) for (const rail of line.rails) rail.runOn = { reach: 1, speed: TUNING.walkSpeed };
     for (const line of this.edges) for (const rail of line.rails) { rail.coping = true; rail.walkable = false; }
-    const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE), trough = standing(TILE);
-    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE), trough = standing(TILE), laid: THREE.Mesh[] = [];
+    const unseen = new THREE.MeshBasicMaterial({ visible: false }); slab.computeBoundingBox();
     for (let i = 0; i < SLOTS; i++) {
       for (const [list, geometry, name] of [[this.floors, slab, 'Viaduct deck'], [this.walls, trough, 'Sides of the trough']] as const) {
         const mesh = new THREE.Mesh(geometry, unseen); mesh.name = name; mesh.visible = false;
         // (ground, and nothing but: a tile that is carried to the horizon must not sweep up whoever is in between)
         Object.assign(mesh.userData, { smoothCollision: true, vert: false,
           edgeGrinding: false, ledgeGrab: false, authoredGround: true, noCameraBlock: true });
-        // (steep enough to be flown into, and no box to climb on to)
-        mesh.userData.trough = geometry === trough;
-        mesh.position.y = GONE_Y; mesh.updateMatrixWorld(true); list.push(mesh);
+        // (steep enough to be flown into, and no box to climb on to; and whoever is knocked flat lies on all of it that is under him)
+        Object.assign(mesh.userData, { trough: geometry === trough, laid: () => laid });
+        mesh.position.y = GONE_Y; mesh.updateMatrixWorld(true); list.push(mesh); laid.push(mesh);
       }
       this.state.push(RAZED);
     }
-    level.addCollisionSurfaces([...this.floors, ...this.walls], [...this.lanes, ...this.edges].flatMap(line => line.rails));
+    level.addCollisionSurfaces(laid, [...this.lanes, ...this.edges].flatMap(line => line.rails));
 
     const lit = litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), light, 'masonry');
     const gold = litByGaze(railMaterial(), light, 'rail');
