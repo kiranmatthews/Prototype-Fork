@@ -358,8 +358,10 @@ const REST = {
 type Pose = typeof REST;
 const KEYS = Object.keys(REST) as (keyof Pose)[];
 
-/** Where the hands are on the box, in the bot's own space: on the crossing of its braces' lower halves, flat on the face. */
-const HOLD = { x: CRATE_SIZE / 2 - .004 + PALM.x, y: .74, z: .72 } as const;
+/** Where the hands are on the box, in the bot's own space: on the lower rail of its frame, a finger under its edge. Every
+ * box has something to hold there, a few centimetres behind the plane of the face; further up most have a sunken panel. A
+ * bundle that burns it takes by the strap above: that is as far from it as its arms go. */
+const HOLD = { x: CRATE_SIZE / 2 - .026 + PALM.x, y: .53, z: .66, strap: { y: .7, z: .76 } } as const;
 
 /** So far it turns its face from where it is going to whoever watches it from the side. */
 const GLANCE = 1;
@@ -505,7 +507,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
       p.lz += (s1 > 0 ? .62 : .78) * s1 * run; p.rz -= (s1 < 0 ? .62 : .78) * s1 * run; p.ly += (s1 > 0 ? .3 : .1) * s1 * run; p.ry -= (s1 < 0 ? .3 : .1) * s1 * run; p.lp -= (s1 > 0 ? .5 : 2) * s1 * run; p.rp += (s1 < 0 ? .5 : 2) * s1 * run;
       next = look > .5 ? 'sad' : 'angry'; clip = look > .5 ? 'Empty hands' : 'Hurry';
     }
-    if (carries(frame)) hands(p, HOLD.x, HOLD.y, HOLD.z, -.04, 0, 0, .1);
+    if (carries(frame)) hands(p, HOLD.x, burning ? HOLD.strap.y : HOLD.y, burning ? HOLD.strap.z : HOLD.z, -.04, 0, 0, .1);
     // It turns its face to whoever watches, and over its box to whoever comes towards it.
     p.look += cheat; if (holding && frame.state !== 'reel') p.neck += .3 * ahead;
     p.peek += cheat * (holding ? .12 : .03); p.tilt -= cheat * (holding ? .16 : .06);
@@ -719,7 +721,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     act(frame, step);
     const k = ease(mix); for (const key of KEYS) now[key] = lerp(from[key], to[key], k);
     if (mix >= 1) for (const key of KEYS) now[key] = to[key];
-    if (carries(frame)) { now.lx = now.rx = HOLD.x; now.ly = now.ry = HOLD.y; now.lz = now.rz = HOLD.z; now.lw = now.rw = now.lr = now.rr = 0; }
+    if (carries(frame)) { now.lx = now.rx = HOLD.x; now.ly = now.ry = clamp(now.ly, HOLD.y, HOLD.strap.y); now.lz = now.rz = clamp(now.lz, HOLD.z, HOLD.strap.z); now.lw = now.rw = now.lr = now.rr = 0; }
     // What hangs loose is a little late for everything.
     for (const it of puffs) if (it.life > 0) { it.age += step; it.at.addScaledVector(it.by, step); it.by.multiplyScalar(Math.exp(-step * 5)); if (it.age >= it.life) it.life = 0; }
     if (roll && !fresh) { const every = burning ? 1 : 2; if (Math.floor(phase / every) !== Math.floor((phase - step * (1.05 + .52 * speed)) / every) && speed > 2.4) for (const k of SIDES) puff(k * TRACK.x, -.42 - .12 * (k > 0 ? 1 : 0), (burning ? .15 : .11) + (k > 0 ? .03 : 0), k * .3, .6, -.7 - .5 * k); }

@@ -44,7 +44,8 @@ await withSkateRuntime(async ({ THREE, server, Level, level: stock, player: p })
   const pose = v => visualOf(v).skeleton.bones.map(b => b.matrixWorld.elements.slice());
   const same = (a, b, what, only) => a.forEach((m, i) => { if (!only || only(i)) m.forEach((x, k) => assert.equal(x, b[i][k], `${what} (bone ${i})`)); });
 
-  /** How far each hand is from the side of its box: the nearest of it, over the face. Below nothing, it is in the wood. */
+  /** How far each hand is from the side of its box: the nearest of it, over the face. Below nothing, it is behind the plane of the
+   * face, where the frames of the boxes are drawn (the lower rail: 4 cm behind it on wood, 5 on steel, none on a bundle of TNT). */
   const point = new THREE.Vector3(), hands = new WeakMap();
   const gaps = v => {
     const mesh = visualOf(v), g = mesh.geometry; let list = hands.get(g);
@@ -73,7 +74,7 @@ await withSkateRuntime(async ({ THREE, server, Level, level: stock, player: p })
   const worst = {}, onBox = (v, what) => {
     gaps(v).forEach(([gap, on], k) => {
       const w = worst[what] ??= [Infinity, -Infinity]; w[0] = Math.min(w[0], gap); w[1] = Math.max(w[1], gap);
-      assert.ok(gap > -.02 && gap < .02, `${what}: its ${k ? 'right' : 'left'} hand is ${(gap * 100).toFixed(1)} cm from its box`); assert.ok(on >= 8, `${what}: its palm lies on the face of the box, not beside it (${on})`);
+      assert.ok(gap > -.045 && gap < .01, `${what}: its ${k ? 'right' : 'left'} hand is ${(gap * 100).toFixed(1)} cm from its box`); assert.ok(on >= 8, `${what}: its palm lies on the face of the box, not beside it (${on})`);
     });
     if (++steps % 2) return;
     const deep = sunk(v); deepest = Math.max(deepest, deep); assert.ok(deep < .05, `${what}: its face is ${(deep * 100).toFixed(1)} cm deep in its box`);
