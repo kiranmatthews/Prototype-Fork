@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { emblemSheet, flagSheet, gangArt } from './utuInk';
+import { emblemSheet, flagSheet, gangArt, mark } from './utuInk';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial } from './utuPaint';
 
 // THE GANG'S MACHINES. Lash's long chopper, Torch's burner, and the Hog: four tractor wheels, a boar's face and a belly
@@ -234,7 +234,7 @@ export class UtuBike {
     if (p.track) this.faded = utuMaterial({ transparent: true });
     if (kind === 'hog') {
       this.flag = warFlag(); this.badge = flank();
-      const { flag, badge } = this; if (flag && badge) { this.root.add(flag, badge); void gangArt().then(art => { if (!flag.parent) return; flag.material.map = flagSheet(art); flag.material.color.set('#ffffff'); badge.material.map = emblemSheet(art); const [, , w, h] = art.patch.boxes?.mascot ?? [0, 0, 1, 1]; badge.scale.set(1.12 * w / h, 1.12, 1); for (const m of [flag, badge]) { m.material.needsUpdate = true; m.visible = true; } }, () => {}); }
+      const { flag, badge } = this; if (flag && badge) { this.root.add(flag, badge); void gangArt().then(art => { if (!flag.parent) return; flag.material.map = flagSheet(art); flag.material.color.set('#ffffff'); badge.material.map = emblemSheet(art); const [, , w, h] = mark(art).box; badge.scale.set(1.12 * w / h, 1.12, 1); for (const m of [flag, badge]) { m.material.needsUpdate = true; m.visible = true; } }, () => {}); }
       this.root.add(utuMesh(legs(new UtuKit(), 1), this.faded!, 'hog legs'));
       this.sill = new HotSill(p.belly + .02, 5.05, 2.24); this.root.add(this.sill.group);
     }
