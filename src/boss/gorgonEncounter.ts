@@ -71,8 +71,10 @@ const HOP = .2;
 /** How far a ripple in her hair throws the needle of whoever lets it go through under him. */
 const JAR = .5;
 /** Between one thing that is to be hopped and the next, as they get to him (s): .52 of it is his hop over the first, and then he wants his trucks down, and Jump down and up
- * again. (Tuned with riders who have human hands: at .65 nearly all of them came down on the next one, at .72 every fifth, from .78 on none.) */
-const BEAT = .8;
+ * again. (Tuned with riders who have human hands: at .65 nearly all of them came down on the next one, at .72 every fifth; from .78 on none who hopped what he saw.) */
+const BEAT = .9;
+/** ...and the least he has from its leaving her to its being there (s): a third of a second to see it, a tenth for his thumb, and as much again to choose the moment. */
+const LOOK = .75;
 /** The pace of a rider on foot at a run (m/s). */
 const RUN = 9;
 /** From being shown the next lane to being in it, on foot: a moment to see it, half a second across, and some to spare (s). */
@@ -381,6 +383,9 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.roll = !on ? 0 : rider.supported && !rider.onBoard ? Math.min(this.roll + AFOOT * pull, SLIP * steep) : (this.roll + pull) * Math.exp(-dt / (rider.onBoard ? EASE : SKID));
     // (it brings his nose round down the line as well: he carves up it and down)
     if (pull && rider.onBoard && rider.speed > 1) rider.turn(0, -1, CARVE * pull / Math.max(3, rider.speed));
+    // (a grind the wrong way ends with his nose to the head of it, and there he would push at that, and not off: it brings him round, once)
+    this.nosed = sides && on && rider.onBoard && rider.speed < 1 && this.riderS < this.track.tail + 1 ? this.nosed + dt : 0;
+    if (this.nosed && this.nosed < Math.PI / WHIP) rider.turn(0, -1, WHIP * dt);
     if (this.roll > .02) rider.slide((this.riderX > 0 ? -1 : 1) * this.roll * dt);
     // An air off it is an air off a pipe: up, with his nose coming round down the line, never out over the lip, and down on the stone again. Popped from the
     // slope he is turned at once; one from the flat goes on as far as there is room for. (What was done to an air is part of his pace once he is down.)
@@ -394,6 +399,8 @@ export class GorgonEncounter implements BossEncounter, Show {
   }
   /** The ground he last left was the slope of a side; and the air since then has been turned back by it. */
   private popped = false; private turned = false;
+  /** How long he has stood with his board against the head of the trough (s). */
+  private nosed = 0;
 
   /** The fence stands about the line he is on, and across it where what is left of it behind him ends. */
   private carryFence(): void {
@@ -988,10 +995,10 @@ export class GorgonEncounter implements BossEncounter, Show {
     const down = [['whip', 9], ['roll', 6.5], ['roll', 6.5], ['whip', 9], ['roll', 6.5]] as const;
     for (let t = 0, off = 1; !this.struck; t += 1 / 60) {
       // (a hop is still a climb: she gains on him only when he has let go of it)
-      const on = this.ride === tress; off = on ? 0 : off + 1 / 60; this.dragSpeed = off < .8 ? Math.max(3.2, this.pace * .42) : this.pace;
+      const on = this.ride === tress; off = on ? 0 : off + 1 / 60; this.dragSpeed = off < .8 ? Math.max(3.2, this.pace * .5) : this.pace;
       // One at a time as they get to him, whatever they were as they left her: each is nearer than the last, and has less far to come.
       const [what, v] = down[i % down.length], there = t + (this.wagonS - this.riderS) / (this.pace + v);
-      if (on && t > .15 && there > due + BEAT && this.climbLeft > 15) {
+      if (off < .6 && t > .15 && there > due + BEAT && there > t + LOOK) {
         due = there; i++;
         if (what === 'whip') this.lash(tress, v);
         else { this.armUp = i % 2 ? 'r' : 'l'; this.setMood('hurl'); this.moodT = .3; this.rig.socket(tress.index, _v); this.props.roll(this.thrown++ % PROPS, -_v.z - 1.6, v, (s, out) => tress.over(s, out)); voice.hurl(); }
