@@ -35,15 +35,17 @@ export function build(course, a) {
 ...####...
 `, { f: 31, r: -15, cell: 3, y: 1.2, bottom: -4, nm: 'court slab', legend: { a: { y: 1.2, c: C.ledge } } });
   a.crates(56.6, 0, 'w.w/www', 2.4);
-  for (const [f0, f1, w, e] of [[31, 45, 9, 7.8], [45, 60, 8.4, 6.8], [60, 72.9, 9.9, 7.4]]) { a.wall(f0, f1, -19, -16, -5, w, { c: C.wall2, nm: 'court wall' }); a.wall(f0, f1, 16, 19, -5, e, { c: C.wall2, nm: 'court wall' }); }
-  a.wall(26, 70.6, -34, -19, -5, 9.5, { c: C.jungle, nm: 'west bank' }); a.wall(26, 98, 19, 40, -5, 8.6, { c: C.jungle, nm: 'east bank' }); a.wall(36, 66, 22, 38, 8.6, 13, { c: C.jungle2, nm: 'east crown' });
+  for (const [f0, f1, w, e] of [[31, 45, 9, 7.8], [45, 60, 8.4, 6.8], [60, 66, 9.9, 7.4]]) { a.wall(f0, Math.min(f1, 64), -19, -16, -5, w, { c: C.wall2, nm: 'court wall' }); a.wall(f0, f1, 16, 19, -5, e, { c: C.wall2, nm: 'court wall' }); }
+  a.wall(26, 64, -34, -19, -5, 9.5, { c: C.jungle, nm: 'west bank' }); a.wall(64, 70.6, -34, -27, -5, 9.5, { c: C.jungle, nm: 'west bank' }); a.wall(26, 98, 19, 40, -5, 8.6, { c: C.jungle, nm: 'east bank' }); a.wall(36, 66, 22, 38, 8.6, 13, { c: C.jungle2, nm: 'east crown' });
 
   // ---- the corner: the road turns west, then north ---------------------------------------------------------------------
-  a.block(73, 84, -7, 7, 1.2, { bottom: -5, nm: 'corner' }); a.checkpoint(77, 2.4, 1.2, 'court');
-  a.wall(84, 90, -11, 12, -5, 9.7, { c: C.jungle2, nm: 'north bank' }); a.wall(73, 84, 7, 19, -5, 8.5, { c: C.wall, nm: 'corner wall' });
+  // (In this bend the lens swings over the court's two far corners. Each is one solid block with no wall inside it: from inside he
+  // looks out through its back, but an end wall in there would fill the picture)
+  a.block(73, 84, -7, 10.5, 1.2, { bottom: -5, nm: 'corner' }); a.checkpoint(77, 2.4, 1.2, 'court');
+  a.wall(84, 90, -11, 12, -5, 9.7, { c: C.jungle2, nm: 'north bank' }); a.wall(66, 84, 10.5, 24, -5, 8.5, { c: C.wall, nm: 'corner wall' });
   const b = a.from(78, -7, 1.2, 'left'); // west
-  b.block(0, 20, -5, 6, 0, { bottom: -6, nm: 'cross road' }); b.wall(0, 9, -9, -5, -6, 7.3, { c: C.wall, nm: 'cross road wall' }); b.crates(6, 3.9, 'ww'); b.enemy('grunt', 8.4, .6, 0, { walk: 'across', range: 2.6, speed: 1.7, nm: 'first crab' });
-  b.wall(20, 27, -1.4, 6, -6, 9, { c: C.jungle, nm: 'west bank' }); b.wall(20, 26, -9, -1.4, -6, 7.8, { c: C.jungle, nm: 'west bank' }); b.wall(9, 20, -9, -5, -6, 7.4, { c: C.jungle2, nm: 'south bank' });
+  b.block(0, 20, -5, 6, 0, { bottom: -6, nm: 'cross road' }); b.wall(1, 20, -14, -5, -6, 7.4, { c: C.wall, nm: 'corner tower' }); b.crates(6, 3.9, 'ww'); b.enemy('grunt', 8.4, .6, 0, { walk: 'across', range: 2.6, speed: 1.7, nm: 'first crab' });
+  b.wall(20, 27, -1.4, 6, -6, 9, { c: C.jungle, nm: 'west bank' }); b.wall(20, 26, -9, -1.4, -6, 7.8, { c: C.jungle, nm: 'west bank' });
 
   // ---- the broken road ---------------------------------------------------------------------------------------------------
   const c = b.from(15, 0, 0, 'right'), road = { bottom: -9, nm: 'road' }; // north, from (-22, 3.2, -72)
@@ -86,8 +88,8 @@ export function build(course, a) {
   d.wall(87.8, 91.4, -9.6, 9, -9, 8.6, { c: C.wall2, nm: 'cloister wall' });
   c.wall(6, 35.5, 5.1, 10, -9, 8.5, { c: C.wall, nm: 'east wall' });
   for (const [f, r, w, n, y] of [[34, 14, 7, 8, -8], [43, 21, 11, 9, 1.2], [53, 13.5, 8, 7, -8], [58, 24, 12, 12, 2.6], [72, 16, 9, 11, -8], [84, 26, 12, 9, 1.4], [63.6, -10.4, 9, 6, -8], [64, -21.4, 11, 7, -.2], [97, 0, 10, 8, -8], [101, 13, 11, 12, -1.8]]) d.wall(f - n / 2, f + n / 2, r - w / 2, r + w / 2, -9, y, { c: f % 2 ? C.jungle : C.jungle2, nm: 'tree tops' });
-  // two broken columns where the ravine opens
-  d.wall(103, 106, -20, -17.6, .8, 8.2, { c: C.wall, nm: 'column' }); d.block(103, 106, -12.2, -10, 4.6, { bottom: .8, c: C.wall, nm: 'column' });
+  // two broken piers where the ravine opens. They go on beside the stair to the sill: behind a lone column he would be out of sight
+  d.wall(103, 113, -19.9, -17.6, -9, 11.2, { c: C.wall, nm: 'pier' }); d.block(103, 113, -12.2, -9.9, 4.6, { bottom: -9, c: C.wall, nm: 'pier' });
 
   // ---- the camera's line and the scripted player ----------------------------------------------------------------------------
   // The line begins out at the gem's island: so on the beach and on the sea Up is up the course, too

@@ -58,8 +58,10 @@ function lookOf(material: THREE.Material | THREE.Material[]): string | null {
  * A grey box is made of hundreds of flat-coloured boxes that differ only in
  * size, place and colour, and each of them costs a draw of its own. Here they
  * are drawn by the cell, as instances of one cube. They come after everything
- * that draws itself, and no longer in the order of the list: where two colours
- * lie in exactly one plane, another one may win.
+ * that draws itself, and no longer in the order of the list. Where depth cannot
+ * decide, another colour may win: where two lie in one plane, and from far away
+ * also where one lies a little in front of the other (5 cm from 290 m, 15 cm
+ * from 500 m).
  *
  * Every block keeps its mesh and material, visible and in place: support, side
  * contact, grind edges, rays, the shoreline and shadow flags all read them. The

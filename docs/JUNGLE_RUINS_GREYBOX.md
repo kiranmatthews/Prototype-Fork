@@ -11,7 +11,8 @@ An edit of the earlier copy that a browser still keeps moves aside as a level of
 layout otherwise. An edit of this layout stays where it is.
 
 The level sets `batchedBlocks`, so the game draws its plain blocks by the cell. Two blocks of different colours must not lie in
-exactly one plane, or the wrong one may show; `audit.mjs` finds such places.
+one plane, or the wrong one may show; `audit.mjs` finds such places. Take a second look where the camera swings through a wall: from
+inside he sees the end of the next one.
 
 ## Colours
 

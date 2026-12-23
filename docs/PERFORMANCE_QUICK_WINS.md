@@ -33,11 +33,12 @@ native, pickable mesh per fruit and crate.
    edges, rays, the shoreline and the shadow flags read them; it is only culled
    from every view. A block with any further setting and one that a ladder's
    see-through window redraws draw themselves; a change in play is followed.
-   It is not on by itself because it changes the order of drawing: where two
-   colours lie in exactly one plane, the later block of the list used to win and
-   now the batch does. Fruit gain as well when a level lists them so that
-   neighbours share one of the six shapes (`dealFruit` in
-   `tools/jungle-ruins-greybox/layout.mjs`).
+   It is not on by itself because it changes the order of drawing. Where two
+   colours lie in one plane, the later one in the list used to win and now the
+   batch may. From far away the same goes for things laid just in front of a
+   block, such as the windows of Beach Street, 9 cm off their walls. Fruit gain
+   as well when a level lists them so that neighbours share one of the six
+   shapes (`dealFruit` in `tools/jungle-ruins-greybox/layout.mjs`).
 
 ## Measurements
 

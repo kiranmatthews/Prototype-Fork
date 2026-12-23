@@ -1483,7 +1483,8 @@ export interface CustomLevelData {
   /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
   greyboxColours?: boolean;
   /** Draw the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one: the same picture for far
-   * fewer draw calls. Only the order of drawing changes, so it asks for a level without two colours in exactly one plane. */
+   * fewer draw calls. Only the order of drawing changes, and that decides wherever depth cannot. So it asks for a level without two
+   * colours in one plane, and without anything less than 15 cm in front of a block that is seen from 300 m or more. */
   batchedBlocks?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */

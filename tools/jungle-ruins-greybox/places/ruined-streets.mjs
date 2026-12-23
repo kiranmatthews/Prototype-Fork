@@ -59,6 +59,7 @@ export function build(course, a) {
   // ---- the market, a sunken square. Down among the stalls with a moa, or over the gallery on the right --------------------------
   s3.block(44, 69, -8, 8, .2, { ...deep, c: C.floor2, nm: 'market' }); s3.enemy('moa', 57.5, -2.8, .2, { range: 2.8, speed: 1.6, nm: 'market moa' });
   s3.block(46.8, 53, 2.6, 8, 3.6, { bottom: -1, c: C.option, nm: 'gallery' }); s3.block(57.2, 64, 2.6, 8, 4.6, { bottom: -1, c: C.option, nm: 'gallery' });
+  for (const [f0, f1, y] of [[53, 57.2, 2.3], [64, 66.6, 3.1], [66.6, 69, 2.1]]) s3.block(f0, f1, 2.7, 8, y, { bottom: -1, c: C.option, nm: 'stall' }); // no pocket between them: there the next roof would hide him
   s3.arc(44, 46.8, { r0: 3.4, y0: 2, y1: 3.6, n: 2 }); s3.arc(53, 57.2, { r0: 4.4, y0: 3.6, y1: 4.6 }); s3.arc(64, 69, { r0: 4, r1: 3, y0: 4.6, y1: 1 }); s3.crates(61.8, 5.6, 'wqw', 4.6);
   s3.crates(50, -6.2, 'w/ww', .2); s3.crates(66.4, -5.4, 'www', .2); s3.trail(50, 65, { r0: -.6, y0: .2, n: 3 });
   s3.block(69, 79.4, -5, 8, 1, { ...deep, nm: 'third street' }); s3.block(79.4, 84.5, -5, 2.2, 1, { ...deep, nm: 'third street' }); s3.block(79.4, 82, 2.2, 5, 1, { ...deep, nm: 'third street' }); s3.checkpoint(75.4, 2.8, 1, 'crossroads'); s3.arc(84.5, 87.5, { y0: 1, y1: 0, n: 2 });
@@ -97,15 +98,18 @@ export function build(course, a) {
 
   // ---- the roof walk: up from the west arm by a net and two hauls, over the roofs of the fourth street, down to the last one -----------
   s4.block(3, 6.5, -17, -5, 5, { ...deep, c: C.option, nm: 'first ledge' }); s4.net(3, -12, 5, { len: 4.9 });
-  s4.block(6.5, 10, -17, -5, 8.4, { ...deep, c: C.option, nm: 'second ledge' });
-  roof(s4, 10, 18.4, -12, -5, 12); roof(s4, 22.6, 38.6, -12, -5, 13.2); roof(s4, 42, 49.9, -12, -5, 12); roof(s4, 49.9, 62, -12, 2.4, 12);
+  s4.block(6.5, 10, -17, -4.95, 8.4, { ...deep, c: C.option, nm: 'second ledge' });
+  s4.block(9.9, 18.5, -12.1, -4.9, 12, { h: 1.1, c: C.option, nm: 'roof walk' }); s4.block(10, 18.4, -12, -5, 11.9, { bottom: 8.2, c: C.wall, nm: 'house', edgeGrinding: false });
+  s4.block(7, 18.4, -12, -5, 8.2, { ...deep, c: C.wall, nm: 'house', edgeGrinding: false }); // (it begins inside the ledge: the lens hangs there while he walks along its foot)
+  roof(s4, 22.6, 38.6, -12, -5, 13.2); roof(s4, 42, 49.9, -12, -5, 12); roof(s4, 49.9, 62, -12, 2.4, 12);
   s4.arc(18.4, 22.6, { r0: -8.5, y0: 12, y1: 13.2 }); s4.trail(27, 35, { r0: -8.5, y0: 13.2, n: 2 }); s4.arc(38.6, 42, { r0: -8.5, y0: 13.2, y1: 12, n: 2 }); s4.crates(59.4, -8.6, 'www', 12);
   // a trench between two roofs: a jump across, or a walk along the narrow roof over the kerb. Who falls in hops out again
   roof(s4, 49.9, 51.1, 2.4, 6.8, 12); s4.block(51.1, 62, 2.4, 6.8, 9.7, { ...deep, c: C.wall2, nm: 'trench' }); roof(s4, 49.9, 62, 6.8, 14.2, 12);
   // over the yard to the last roof, and off its open side down into the last street. A chimney stands where a hole lies below
   roof(s4, 49.9, 62, 18.8, 25, 10.6); s4.block(58.8, 61.9, 21.6, 24.8, 12.8, { bottom: 10.5, c: C.wall2, nm: 'chimney' }); s4.arc(54.2, 54.2, { r0: 23.6, r1: 28.4, y0: 10.6, y1: 9 });
   // the last house on the other side of the street: over a lintel to a life, and back over the other lintel
-  roof(s4, 32, 42.9, 5, 12.4, 12); roof(s4, 34.6, 42.9, 12.6, 25, 12); s4.crates(38.4, 8.6, 'wlw', 12);
+  roof(s4, 32, 42.9, 5, 12.4, 12); s4.block(34.5, 43, 12.5, 25.1, 12, { h: 1.1, c: C.option, nm: 'roof walk' }); s4.crates(38.4, 8.6, 'wlw', 12);
+  s4.block(34.6, 42.9, 12.6, 42, 11.9, { ...deep, c: C.wall, nm: 'house', edgeGrinding: false }); // it goes on under the tall house beside it: the camera swings through here in the bend, and an end wall would fill half the picture
 
   // ---- the houses. Inner blocks low, outer blocks thick; the roofs open where the temple and the great wall shall be seen -----------------
   house(66.6, 84, -542.1, -570, 21, C.wall2); house(84, 96, -540.1, -570, 19); house(96, 107, -540, -559, 20.4, C.wall2); house(96, 104.2, -559, -566, 20.4, C.wall2); // between the first street and the third
@@ -113,7 +117,7 @@ export function build(course, a) {
   house(97, 117, -580, -612, 16.6, C.wall, 'house', 8.2); house(97.2, 116.8, -580.2, -611.8, 8.3, C.pit, 'foot in the dark'); house(84, 97, -580, -612, 21, C.wall2); house(68, 84, -580.1, -612, 21); house(32.5, 68, -583, -609.4, 28.7, C.wall2);
   house(43, 66.6, -550, -567, 21); house(35, 43, -550, -570, 19.4, C.wall2); house(15, 34.9, -550, -559, 21.4); house(-8, 15, -550, -570, 24, C.wall2); crown(-4, 9, -553, -566, 24.1, 29);
   house(-8, 3, -570, -585, 31, C.wall); house(-8, 8, -585, -655, 28.6, C.wall2); house(25, 32.4, -580, -589.4, 21, C.wall2); house(25, 32.4, -598.3, -607, 28.4, C.wall2); // the last two: beside the fourth street, one low, one tall
-  house(45, 62, -609.5, -617.9, 28.3, C.wall);
+  house(45, 62, -609.5, -617.9, 28.3, C.wall, 'house', 19.8);
   house(8, 33, -650, -655, 25.4, C.wall2); house(33, 45, -637.2, -655, 28.8, C.wall); house(55, 78, -612, -655, 27.9, C.wall);
 
   windows('first street', ['z', -542.1, 1, [70.4, 14, 1.8, 2.6], [75.2, 14, 1.8, 2.6], [80, 14, 1.8, 2.6]], ['z', -540.1, 1, [90, 13, 4.4, 2]], ['z', -540, 1, [99, 14.6, 1.6, 2.4], [102.6, 14.6, 1.6, 2.4]]);
@@ -149,7 +153,8 @@ export function build(course, a) {
   s4.run(17.6, 0, { y: -1 }).run(20.6, 0, { y: -1 }).hop(23.5, 28, { y: -1, y1: 2.2, hang: true }).run(30, 0, { y: 2.2 }).hop(32.9, 39.4, { y: 2.2, y1: 1.6 }).hop(43.5, 48.5, { r: 1.4, r1: 1.8, y: 1.6 });
   s5.run(5.4, -1.6).run(18.6, .6, { y: -1, when: { crusher: 'alley crusher 1', in: .1, for: .7 }, stay: s5.at(6.2, -1.6) }).run(27, .6, { y: -1.2, when: { crusher: 'alley crusher 2', in: .1, for: .7 }, stay: s5.at(18.8, .8, -1) });
   s6.run(8, 0).hop(12.8, 17.2, { y: 0, y1: 1.4, when: { crusher: 'last crusher', in: .2, for: 1.1 }, stay: s6.at(9.4, 0) }).run(24, 0, { y: .2 }).run(32, 0, { y: -.4 });
-  course.alt('gallery', s3.at(26, 0, 3.2), () => { s3.run(41.6, 2, { y: 2, when: { crusher: 'gate crusher', in: .1, for: .9 } }).hop(44, 48.6, { r: 3, r1: 3.6, y: 2, y1: 3.6, hold: 'tap' }).run(50, 4, { y: 3.6 }).hop(53, 58.8, { r: 4, y: 3.6, y1: 4.6 }).run(61, 3.4, { y: 4.6 }).hop(64, 71, { r: 3.8, r1: 2.6, y: 4.6, y1: 1 }); }, [-1, 0, 0]);
+  course.alt('gallery', s3.at(26, 0, 3.2), () => { s3.run(41.6, 2, { y: 2, when: { crusher: 'gate crusher', in: .1, for: .9 } }).hop(44, 48.6, { r: 3, r1: 3.6, y: 2, y1: 3.6, hold: 'tap' }).run(50, 4, { y: 3.6 }).hop(53, 58.8, { r: 4, y: 3.6, y1: 4.6 }).run(60.6, 3.1, { y: 4.6 }).hop(64, 67.9, { r: 3.1, r1: 3.6, y: 4.6, y1: 2.1 }).run(71.5, 2.6, { y: 1 }); }, [-1, 0, 0]);
+  course.alt('up the stalls', s3.at(55, -1.5, .2), () => { s3.hop(55, 55, { r: 1.2, r1: 4.4, y: .2, y1: 2.3, hang: true }).hop(56, 59, { r: 4.2, r1: 3.6, y: 2.3, y1: 4.6, hang: true }).run(60.4, 3.1, { y: 4.6 }).run(63, 3.1, { y: 4.6 }).run(71.5, 3, { y: 1 }); }, [-1, 0, 0]);
   course.alt('gallery from the market', s3.at(50, -4, .2), () => { s3.hop(50, 50, { r: 1.4, r1: 4.4, y: .2, y1: 3.6, hang: true, dbl: true }); }, [-1, 0, 0]);
   course.alt('south arm', s3.at(80, -2, 1), () => { s3.hop(84.5, 88.4, { r: -4.4, r1: -9, y: 1, y1: 0 }); s4.run(-10.2, 1.6).run(-9.4, -1).hop(-7.5, -2.6); }, [-1, 0, 0]);
   course.alt('roof walk', s3.at(80, 0, 1), () => {
