@@ -8,7 +8,7 @@
 //     material, and the last one to go lets go of both;
 //   · ITS HANDS LIE ON ITS BOX in every step of its round, of a turn, of the run with a burning box and of the change from any
 //     of these to any other, at 60 and at 30 steps a second, whoever watches from wherever: no gap to be seen, and no hand in
-//     the wood;
+//     the wood. Nor does its face go into the box, however hard it brakes;
 //   · ITS TRACKS go round with the ground: the lug that is down stays where it is;
 //   · EVERY STATE HAS ITS FACE, and what a state brings with it (stars, sweat, a red lamp) goes when the state goes;
 //   · IT COMES TO REST: a while after it stopped, a bot that has been about stands exactly like one that never moved. A step of no
@@ -62,10 +62,22 @@ await withSkateRuntime(async ({ THREE, server, Level, level: stock, player: p })
       return [least, on];
     });
   };
-  const worst = {}, onBox = (v, what) => gaps(v).forEach(([gap, on], k) => {
-    const w = worst[what] ??= [Infinity, -Infinity]; w[0] = Math.min(w[0], gap); w[1] = Math.max(w[1], gap);
-    assert.ok(gap > -.02 && gap < .02, `${what}: its ${k ? 'right' : 'left'} hand is ${(gap * 100).toFixed(1)} cm from its box`); assert.ok(on >= 8, `${what}: its palm lies on the face of the box, not beside it (${on})`);
-  });
+  /** How deep the front of its head is in the box. */
+  const brows = new WeakMap(), sunk = v => {
+    const mesh = visualOf(v), g = mesh.geometry; let list = brows.get(g), deep = 0;
+    if (!list) { const head = mesh.skeleton.bones.findIndex(b => b.name === 'head'); brows.set(g, list = []); for (let i = 0; i < g.attributes.position.count; i++) if (g.attributes.skinIndex.getX(i) === head && g.attributes.position.getZ(i) > .25) list.push(i); }
+    for (const i of list) { mesh.getVertexPosition(i, point); deep = Math.max(deep, Math.min(HALF - Math.abs(point.x), HALF - Math.abs(point.y - CARRIER.lift - HALF), HALF - Math.abs(point.z - CARRIER.lead))); }
+    return deep;
+  };
+  let steps = 0, deepest = 0;
+  const worst = {}, onBox = (v, what) => {
+    gaps(v).forEach(([gap, on], k) => {
+      const w = worst[what] ??= [Infinity, -Infinity]; w[0] = Math.min(w[0], gap); w[1] = Math.max(w[1], gap);
+      assert.ok(gap > -.02 && gap < .02, `${what}: its ${k ? 'right' : 'left'} hand is ${(gap * 100).toFixed(1)} cm from its box`); assert.ok(on >= 8, `${what}: its palm lies on the face of the box, not beside it (${on})`);
+    });
+    if (++steps % 2) return;
+    const deep = sunk(v); deepest = Math.max(deepest, deep); assert.ok(deep < .05, `${what}: its face is ${(deep * 100).toFixed(1)} cm deep in its box`);
+  };
   const finite = (v, what) => { for (const b of visualOf(v).skeleton.bones) for (const x of b.matrixWorld.elements) assert.ok(Number.isFinite(x), `${what}: ${b.name} is nowhere`); };
   const camera = new THREE.PerspectiveCamera(), watch = (v, x, y, z) => { camera.position.set(x, y, z); camera.updateMatrixWorld(true); visualOf(v).onBeforeRender(null, null, camera); };
 
@@ -167,6 +179,7 @@ await withSkateRuntime(async ({ THREE, server, Level, level: stock, player: p })
   // (gone before it has come)
   { const early = createCarrierVisual(); early.dispose(); await early.ready; assert.deepEqual([early.diagnostics.status, early.group.children.length], ['disposed', 0]); }
   for (const [k, [lo, hi]] of Object.entries(worst)) numbers[`hand to box, ${k}`] = `${(lo * 1000).toFixed(1)} to ${(hi * 1000).toFixed(1)} mm`;
+  numbers['face in box at the most'] = `${(deepest * 1000).toFixed(1)} mm`;
   void p;
 });
 console.log('The cargo bot looks right:', JSON.stringify(numbers));

@@ -500,7 +500,8 @@ export function createCarrierVisual(url?: string): EnemyVisual {
       p.lean = lerp(.1, .4, run) + .05 * bob; p.sway = .05 * rock * go * run; p.twist = -.16 * s1 * run;
       p.neck = lerp(.08, .13, run) + .03 * lag; p.crane = .05 * run; p.nod = lerp(.42, .03, run) + .05 * lag; p.look = look * .3 * Math.sin(clock * 8); p.tilt = .05 * rock * go; p.skull = 1 + .045 * lag;
       hands(p, lerp(.34, .72, run), lerp(.9, .72, run) + .03 * lag, lerp(.62, .3, run), lerp(-.45, -.2, run), lerp(-.12, .05, run), lerp(-1.5, 0, run), lerp(.35 * down1, -.42, run));
-      const which = .13 * look * Math.sin(clock * 8); p.ly += which; p.ry -= which; p.lz += .1 * Math.sign(cheat) * look; p.rz -= .1 * Math.sign(cheat) * look;
+      // (one hand and then the other, back and palm: nothing there)
+      const turned = Math.sin(clock * 8), which = .15 * look * turned; p.lr = lerp(0, -.85 + .6 * turned, look); p.rr = lerp(0, -.85 - .6 * turned, look); p.ly += which; p.ry -= which; p.lz += .1 * Math.sign(cheat) * look; p.rz -= .1 * Math.sign(cheat) * look;
       p.lz += (s1 > 0 ? .62 : .78) * s1 * run; p.rz -= (s1 < 0 ? .62 : .78) * s1 * run; p.ly += (s1 > 0 ? .3 : .1) * s1 * run; p.ry -= (s1 < 0 ? .3 : .1) * s1 * run; p.lp -= (s1 > 0 ? .5 : 2) * s1 * run; p.rp += (s1 < 0 ? .5 : 2) * s1 * run;
       next = look > .5 ? 'sad' : 'angry'; clip = look > .5 ? 'Empty hands' : 'Hurry';
     }
@@ -590,7 +591,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     b.set(0, 1, 0).transformDirection(M.chest).lerp(y.set(0, 1, 0), .35).normalize();
     c.copy(a).addScaledVector(b, p.neck + .015); c.x += p.peek + nape.off.x; c.y += nape.off.y * .5; c.z += p.crane + nape.off.z;
     // (thrown forward it bumps against its box, unless it is up above that)
-    if (carries(frame)) { const room = CARRIER.lead - CRATE_SIZE / 2 - .47 * Math.abs(Math.sin(p.look)) - .41 * Math.cos(p.look); if (c.z > room) c.z = lerp(room, c.z, ease((c.y - CARRIER.lift - CRATE_SIZE + .04) / .1)); }
+    if (carries(frame)) { const room = CARRIER.lead - CRATE_SIZE / 2 - .5 * Math.abs(Math.sin(p.look)) - .43 * Math.cos(p.look); if (c.z > room) c.z = lerp(room, c.z, ease((c.y - CARRIER.lift - CRATE_SIZE + .04) / .1)); }
     joint(M.head, null, c.x, c.y, c.z, p.nod + nape.off.z * 1.4, p.look, p.tilt - nape.off.x * 1.4);
     const H = wide(p.skull); skin(B.head, M.head, H, p.skull, H);
     d.subVectors(c, a); const reach = Math.max(.02, d.length());
