@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
@@ -16,12 +16,14 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // grinding both broods to pieces; keeping behind the barricades and climbing her hair where it has turned to
 // stone; wearing her last three locks through while she shakes them and throws things; and in the finale,
 // lighting her mirror by grinding, up her tail, past the look, and away from her head to the end of the line.
+// Nothing of hers is seen in it that the loading screen has not been shown.
 // Part four dies in that getaway: she stays beaten, and only the getaway is to do again.
 // Part five takes what a rider may count on a scene at a time: the sides of the trough hold him; what is to be
 // hopped is red; every snake comes at him, attacks him and is ground from the head; wherever he is in the gold he
-// has a barricade between him and her light; the needle leaves him time however long he grinds; and off the end of
-// the deck in the middle of a lane he walks the rail; and however busy his thumb is with the needle, a hop off a line
-// of hers comes down on a line of hers.
+// has a barricade between him and her light; the needle leaves him time however long he grinds; off the end of the
+// deck in the middle of a lane he walks the rail; however busy his thumb is with the needle, a hop off a line of
+// hers comes down on a line of hers; on foot in the finale he is shown what would light her mirror; and her head keeps
+// off a man who is down.
 //
 // node tools/test-rusty-rails.mjs [part,part...] runs only those: `fight` (parts one to four), or a scene by its name.
 const ID = 'rusty-rails', SLOT = 'ghost-train';
@@ -232,8 +234,19 @@ await withBlockworksRuntime(async r => {
 
     // Part three. The fight, by device input alone.
     boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
+    // (The curtain goes up on her train where it is, before a step is taken. And whatever of hers is seen from here on the loading screen has been shown before, and put away as it was: nothing is made ready in the middle of a fight.)
+    assert.equal(boss.rig.root.position.z, -boss.wagonS, 'the first picture has her train down the line'); assert.ok(boss.straight, 'made ready for the screen itself');
+    const were = [], ready = new Set(); boss.root.traverse(o => were.push([o, o.visible, o.frustumCulled]));
+    const seen = look => boss.root.traverseVisible(o => { if (o.isMesh && o.material.visible) look(`${o.material.uuid} ${[o.isInstancedMesh, o.instanceColor, o.morphTargetInfluences?.length].map(Boolean)}`, o); });
+    boss.warm(true); seen((what, o) => { assert.equal(o.frustumCulled, false); ready.add(what); }); boss.warm(false);
+    for (const [o, visible, culled] of were) assert.ok(o.visible === visible && o.frustumCulled === culled, `${o.name} is left showing`);
+    boss.root.traverse(o => { if (o.material?.isShaderMaterial) assert.ok(o.userData.noShadow, `the light of ${o.name} throws a shadow`); });
+    assert.match(await readFile(new URL('../src/main.ts', import.meta.url), 'utf8'), /level\.boss\?\.straight\?'all'/, 'and the loading screen does as it asks');
     const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
-    run(pilot, 300, () => { if (won === null && d.defeated) won = time(); return p.state === 'finished'; });
+    run(pilot, 300, () => {
+      if (r.frame % 5 === 0) { boss.present(1); seen((what, o) => assert.ok(ready.has(what), `${o.name || o.parent.name} is seen for the first time in the middle of it (stop ${d.stop}, ${d.beat})`)); }
+      if (won === null && d.defeated) won = time(); return p.state === 'finished';
+    });
     Object.assign(report, { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events });
     await writeFile(process.env.RUSTY_REPORT ?? join(tmpdir(), 'rusty-rails.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
     assert.equal(p.state, 'finished', `the end of the line finishes the level (${d.beat}, stop ${d.stop}, ${d.health} left)`);
@@ -295,6 +308,9 @@ await withBlockworksRuntime(async r => {
         if (side > 0) { while (p.state === 'grind') { p.balance = 1.2; step({ grindHeld: true }); } assert.ok(p.isBailing, 'he lost his balance on the lip'); up('fallen off the lip'); }
         for (let i = 0; i < 150 && (i < 10 || !p.grounded || out() > 4.7); i++) step({ moveX: -side, moveY: 1, jumpHeld: i < 8 }); assert.ok(p.state === 'ride' && out() < 4.7, `off the lip, and down (${round(out())} m out, ${p.state})`);
       }
+      // In the finale it is as good as a rail: what he makes on it lights her mirror.
+      at(3); step({}); alone(); for (let i = 0; i < 90 && !p.freeSkate; i++) step({ moveY: 1, jumpHeld: true }); for (let i = 0; i < 40 || !p.grounded; i++) step({ moveY: 1 });
+      assert.ok(boss.finale.active && !boss.finale.given); lip(1); for (let i = 0; i < 100; i++) hold(); assert.ok(track.isEdge(p.grindRail) && boss.finale.given > 0, `he lights nothing from the lip (${p.state}, ${boss.finale.given})`);
       // An ollie off it is an air off a pipe: up, and back down on the stone, with the stick held hard over or let go.
       for (const side of [-1, 1]) for (const [moveX, moveY] of [[.5, 1], [1, 1], [1, 0]]) for (const held of [true, false]) {
         const lean = { moveX: side * moveX, moveY }, what = `${side < 0 ? 'left' : 'right'}, ${moveX} across and ${moveY} on, ${held ? 'held' : 'let go'}`; let far = 0, high = 0, air = 0;
@@ -341,9 +357,9 @@ await withBlockworksRuntime(async r => {
     ripples() {
       const hue = boss.ripples.mesh.material.uniforms.uHop.value; assert.ok(hue.r > .9 && hue.g < .1 && hue.b < .1, 'what is to be hopped is red');
       const { ripples: lights, finale, props } = boss, v = p.pos.clone(), way = v.clone(), since = new Map(), seen = { lock: 0, tress: 0, tail: 0, jar: 0, edge: 0 }, least = { lock: .85, tress: 1.2, tail: 1 };
-      // (a body as it is drawn, ring by ring: where on the line it is, how far over where it would lie with no ripple in it, and how red)
+      // (a body as it is drawn, ring by ring: where on the line it is and where across it, how far over where it would lie with no ripple in it, and how red)
       const rings = snake => { const { position: at, heat } = snake.hide.geometry.attributes, last = at.count / 13 - 1;
-        return Array.from({ length: last + 1 }, (_, i) => { snake.spline(snake.drawn, i / last, v, way); return { s: -v.z, up: (at.getY(i * 13 + 3) + at.getY(i * 13 + 9)) / 2 - v.y, red: heat.getX(i * 13) }; }); };
+        return Array.from({ length: last + 1 }, (_, i) => { snake.spline(snake.drawn, i / last, v, way); return { s: -v.z, x: v.x - boss.origin, up: (at.getY(i * 13 + 3) + at.getY(i * 13 + 9)) / 2 - v.y, red: heat.getX(i * 13) }; }); };
       const look = () => {
         boss.present(1); const here = -p.pos.z, at = lights.mesh.instanceMatrix.array, due = [];
         const lit = [...lights.heat.array].flatMap((heat, i) => at[i * 16] ? [{ s: -at[i * 16 + 14], heat }] : []), round = s => lit.some(one => Math.abs(one.s - s) < .3 && one.heat > .9);
@@ -364,6 +380,8 @@ await withBlockworksRuntime(async r => {
             assert.ok(red(from - 1, from) > .8, `the edge ${(from - here).toFixed(1)} m ahead is not red (${red(from - 1, from).toFixed(2)})`); assert.ok(red(to, to + 3) < .2, `the far side of the break is red (${red(to, to + 3).toFixed(2)})`);
             if (from - here > 3.5) assert.ok(round(from - .3), `no light round the edge ${(from - here).toFixed(1)} m ahead`);
           });
+          // (and where her tail is to come down across the line, for as long as it is to be hopped)
+          if (snake === finale.tail.snake && finale.tail.heat) hot.push(finale.tail.s0);
           for (const one of drawn) if (one.red > .1) assert.ok(hot.some(s => Math.abs(s - one.s) < 5), `her ${name} is red ${(one.s - here).toFixed(1)} m ahead, where nothing runs`);
           due.push(...hot);
         }
@@ -382,6 +400,17 @@ await withBlockworksRuntime(async r => {
       at(1); boss.shown.add('brood 1').add('stare'); boss.health = 5; settle(); watch(60, () => d.health < 5);
       at(2); boss.shown.add('brood 2'); watch(90, () => { if (seen.tress && boss.ride) for (const one of boss.tresses.left) if (!one.last) one.worn = Math.max(one.worn, 80); return seen.jar > 1; });
       at(3); watch(60, () => { if (finale.lit) finale.given = Math.max(finale.given, 15); return finale.launched; });
+      // Her tail in low across all three lanes is a rope to be skipped: all of it that lies over the line is red a good half second before he is there, with a light in every lane, over bare rails and whole track; and there is no pink, for there is nowhere to go.
+      const { tail } = finale, own = tail.snake; for (const whole of [false, true]) {
+        at(3); const rider = new Pilot(r); let lain = 0; run(rider, 20, () => d.beat === 'glower' && p.state === 'grind'); finale.marked.length = 0; if (whole) boss.holdTo = boss.wagonS + 8 * 12;
+        boss.script = boss.idle(); for (let i = 0; i < (whole ? 150 : 30); i++) step(rider.keep()); boss.marks.clear(); boss.script = (function* () { yield* finale.skip(1); yield* boss.idle(); })();
+        run(rider, 3, () => {
+          const here = -p.pos.z, time = (tail.s0 - here) / p.speed; if (!tail.heat) return lain > 0; look(); assert.ok(boss.marks.states.every(one => one.ride || one.heat < .05), 'it is marked pink as well'); if (time > .7 || time < .3) return false;
+          const over = rings(own).filter(one => Math.abs(one.x) < 4.2); lain++; assert.ok(over.length > 6 && over.every(one => Math.abs(one.s - tail.s0) < .8 && one.red > .6), `it is not red across the line ${time.toFixed(2)} s before he is there (${over.map(one => one.red.toFixed(2))})`);
+          const { array: at } = lights.mesh.instanceMatrix, lit = [...lights.heat.array].flatMap((heat, i) => heat > .8 && at[i * 16] ? [at[i * 16 + 12] - boss.origin] : []); assert.deepEqual(lit.sort((a, b) => a - b).map(round), [-3.2, 0, 3.2], 'a light in every lane'); return false;
+        });
+        for (let i = 0; i < 60 && p.state === 'air'; i++) step(rider.sample(d)); assert.ok(lain > 15 && p.state === 'grind' && boss.track.deckAt(-p.pos.z) === whole, `and he is over it (${lain}, ${p.state})`);
+      }
       assert.ok(seen.lock && seen.tress > 1 && seen.tail > 1 && seen.jar > 1 && seen.edge > 60, `too few to judge by: ${JSON.stringify(seen)}`); report.ripples = seen;
     },
 
@@ -527,6 +556,32 @@ await withBlockworksRuntime(async r => {
       }
     },
 
+    /** On his feet in the finale he lights nothing, and is shown what would: the line under him is gold, but where it is marked; a spark goes up it from his boots, and the next bulb sputters. It comes on when he grinds, and there is no more of that. */
+    foot() {
+      at(3); const { finale, marks } = boss, { setAt } = marks, asked = [], gold = () => marks.states.filter(one => one.ride && one.heat > .3); let lit = 0, most = 0, steps = 0, fled = 0, rode = 0;
+      marks.setAt = (...a) => { asked.push({ x: a[1], ride: !!a[7] }); setAt.apply(marks, a); };
+      run(new Runner(r), 24, () => {
+        assert.equal(finale.lit, 0, 'he lights nothing on his feet'); assert.ok(p.state !== 'dead', `he runs on (${cause})`); steps++; if (p.tightropeWalking) rode++; most = Math.max(most, finale.glimmer); if (gold().length) lit++;
+        const flee = [...asked.filter(one => !one.ride).map(one => one.x), ...finale.beamFor > 0 ? finale.beamLanes.map(laneX) : []], ride = asked.filter(one => one.ride); asked.length = 0; if (flee.some(x => Math.abs(x - d.rider.x) < 1.6)) fled++;
+        for (const one of ride) assert.ok(!flee.some(x => Math.abs(x - one.x) < 1), `the lane at ${one.x} is gold and to be left at once (${d.beat})`);
+        for (const one of gold()) { const lane = Math.round(one.x / 3.2) + 1; assert.ok(one.s1 <= boss.track.railEnd(lane, one.s0 + 2) + .1, 'there is a rail as far as it is gold'); } return false;
+      });
+      delete marks.setAt; assert.ok(rode > 600 && fled > 60 && lit > steps * .5 && most > .9, `the line he is to ride is gold and a bulb all but comes on (${round(lit / steps)} of the time, ${most}; on the wire ${rode}, in a bad lane ${fled})`); report.gold = round(lit / steps);
+      const rider = new Pilot(r); let ground = 0; run(rider, 8, () => { if (p.state === 'grind') ground += dt; return finale.lit > 0; }); assert.ok(finale.lit > 0 && ground < 2.6, `and it comes on when he grinds (after ${round(ground)} s)`);
+      for (let i = 0; i < 30 && p.state === 'grind'; i++) step(rider.sample(d)); assert.equal(gold().length, 0, 'which needs no telling once he does');
+    },
+
+    /** Her head keeps off a man it finds flat on the deck: he gets up with it behind him, and gets away. One who then only stands there it has. */
+    head() {
+      for (const stands of [false, true]) {
+        at(3); const { boulder } = boss.finale, rider = new Pilot(r); run(rider, 60, () => boulder.live && p.state === 'grind'); assert.equal(d.beat, 'escape');
+        p.invulnTimer = 0; boss.orders.push(rider => rider.tumble(-4)); step({}); assert.ok(p.isBailing, 'he is knocked down'); let near = 99;
+        for (let i = 0; p.invulnTimer > 0 || p.isBailing; i++) { step(stands ? {} : rider.sample(d)); near = Math.min(near, d.rider.s - boulder.s); assert.ok(i < 300 && p.state !== 'dead'); } assert.ok(near > 6, `it is over him as he lies there (${round(near)} m behind)`);
+        const up = r.frame; run({ sample: d => stands ? {} : rider.sample(d) }, 14, () => p.state === 'dead' || d.beat === 'curtain');
+        if (stands) assert.deepEqual([p.state, cause], ['dead', 'contact'], 'it does not wait for ever'); else assert.equal(d.beat, 'curtain', `he is up and away from it (${p.state} of ${cause} after ${round((r.frame - up) * dt)} s)`);
+      }
+    },
+
     /** Off the end of the deck in the middle of a lane he walks the rail, at a run and for as long as he likes; well off it he falls. */
     walk() {
       const whole = { deck: true, rails: [true, true, true], frame: true }, bare = { ...whole, deck: false }, forward = { moveY: 1 }, s = () => -p.pos.z, x = () => p.pos.x - boss.origin;
@@ -567,5 +622,5 @@ await withBlockworksRuntime(async r => {
   console.log(JSON.stringify(report));
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
   if (only) console.log(`PASS Rusty Rails, in part: ${only.join(', ')}.`);
-  else console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, the walk along a bare rail, strikes she pulls back, a snake that comes apart, and every hop off a line of hers.');
+  else console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, the walk along a bare rail, strikes she pulls back, a snake that comes apart, every hop off a line of hers, the gold under a man on foot in the finale, and her head behind one who is down.');
 }, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 90000 });

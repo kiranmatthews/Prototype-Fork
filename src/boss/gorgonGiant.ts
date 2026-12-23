@@ -107,6 +107,8 @@ export class Tail {
   /** How high the sides stand where it is to cross: it hangs from the lip of one to the lip of the other. */
   slung = 0;
   readonly whips: { s: number; v: number; live: boolean; t: number; heat: number }[] = [];
+  /** How red it is where it lies across the line, to be hopped, 0..1. */
+  heat = 0;
   private span = 1; private lag = 0;
   private readonly from: THREE.Vector3[] = Array.from({ length: NODES }, () => new THREE.Vector3());
   private readonly twin: THREE.Mesh;
@@ -191,6 +193,8 @@ export class Tail {
   whip(at: number, s: number, v: number): void { const to = this.s0 + at; this.whips.push({ s: to + Math.max(4, (to - s) / Math.max(8, v) * WHIP), v: WHIP, live: true, t: 0, heat: 0 }); }
   private stepWhips(dt: number, riderS: number): void {
     const { humps } = this.snake; humps.length = 0;
+    // (red as a ripple is, with no hump to it: all of it that lies across the line. At its hottest that red is all but orange, and on so much of her at once it would pass for gold)
+    if (this.heat) humps.push({ s: this.s0, was: this.s0, height: 0, width: .8, heat: this.heat * .7 });
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt; whip.t += dt; if (whip.s < this.s0 + 2) { this.whips.splice(i, 1); continue; }
       humps.push(humpOf(whip, .95 * smooth(whip.t / .22), 1.6, riderS, dt));
@@ -203,8 +207,9 @@ const _bend = { x: 0, y: 0 };
 
 // ------------------------------------------------- the current, and the light --
 
-interface Bead { s: number; x: number; y: number; v: number; bulb: number; t: number; live: boolean; at: THREE.Vector3; was: THREE.Vector3; from: THREE.Vector3; }
-const BEADS = 30, HOP = .24;
+interface Bead { s: number; x: number; y: number; v: number; bulb: number; faint: boolean; t: number; live: boolean; at: THREE.Vector3; was: THREE.Vector3; from: THREE.Vector3; }
+/** How long a bead takes from the wagon to its bulb (s), and how long a faint one hangs about it before it goes out. */
+const BEADS = 30, HOP = .24, FIZZLE = .32;
 
 /** His grinding is the dynamo: what it makes runs up the rail to the wagon, and up the wagon to a bulb. */
 export class Current {
@@ -216,15 +221,15 @@ export class Current {
     this.halos = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffb648, map: glow, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), BEADS);
     this.halos.visible = !!glow; this.halos.renderOrder = 6;
     for (const mesh of [this.cores, this.halos]) { mesh.frustumCulled = false; mesh.name = 'Current'; parent.add(mesh); for (let i = 0; i < BEADS; i++) mesh.setMatrixAt(i, ZERO); }
-    for (let i = 0; i < BEADS; i++) this.beads.push({ s: 0, x: 0, y: 0, v: 0, bulb: -1, t: 0, live: false, at: new THREE.Vector3(), was: new THREE.Vector3(), from: new THREE.Vector3() });
+    for (let i = 0; i < BEADS; i++) this.beads.push({ s: 0, x: 0, y: 0, v: 0, bulb: -1, faint: false, t: 0, live: false, at: new THREE.Vector3(), was: new THREE.Vector3(), from: new THREE.Vector3() });
   }
-  /** From (x, y) at s up the line. A bead with a bulb to go to lights it. */
-  send(x: number, y: number, s: number, v: number, bulb = -1): void {
-    const bead = this.beads.find(one => !one.live) ?? (bulb >= 0 ? this.beads.find(one => one.bulb < 0) : null); if (!bead) return;
-    Object.assign(bead, { x, y, s, v, bulb, t: -1, live: true }); bead.at.set(0, -900, 0); bead.was.copy(bead.at);
+  /** From (x, y) at s up the line. A bead with a bulb to go to lights it, or if it is a `faint` one has it glimmer. */
+  send(x: number, y: number, s: number, v: number, bulb = -1, faint = false): void {
+    const bead = this.beads.find(one => !one.live) ?? (bulb >= 0 && !faint ? this.beads.find(one => one.bulb < 0) : null); if (!bead) return;
+    Object.assign(bead, { x, y, s, v, bulb, faint, t: -1, live: true }); bead.at.set(0, -900, 0); bead.was.copy(bead.at);
   }
   clear(): void { for (const bead of this.beads) bead.live = false; }
-  step(dt: number, origin: number, wagonS: number, rail: (s: number, bead: { x: number; y: number }) => void, bulbAt: (i: number, out: THREE.Vector3) => THREE.Vector3, onBulb: (i: number) => void): void {
+  step(dt: number, origin: number, wagonS: number, rail: (s: number, bead: { x: number; y: number }) => void, bulbAt: (i: number, out: THREE.Vector3) => THREE.Vector3, onBulb: (i: number, faint: boolean) => void): void {
     for (const bead of this.beads) {
       if (!bead.live) continue;
       const fresh = bead.at.y < -800; bead.was.copy(bead.at);
@@ -232,9 +237,9 @@ export class Current {
         bead.s += bead.v * dt; rail(bead.s, bead); bead.at.set(origin + bead.x, bead.y, -bead.s);
         if (bead.s >= wagonS - .4) { if (bead.bulb < 0) { bead.live = false; continue; } bead.t = 0; bead.from.copy(bead.at); }
       } else {
-        bead.t += dt; const k = clamp(bead.t / HOP, 0, 1); bulbAt(bead.bulb, _a); bead.from.z = Math.min(bead.from.z, -wagonS + .4);
+        const there = bead.t >= HOP; bead.t += dt; const k = clamp(bead.t / HOP, 0, 1); bulbAt(bead.bulb, _a); bead.from.z = Math.min(bead.from.z, -wagonS + .4);
         bead.at.lerpVectors(bead.from, _a, smooth(k)); bead.at.z += Math.sin(k * Math.PI) * 2.2;
-        if (k >= 1) { bead.live = false; onBulb(bead.bulb); }
+        if (k >= 1 && !there) onBulb(bead.bulb, bead.faint); if (bead.t >= HOP + (bead.faint ? FIZZLE : 0)) bead.live = false;
       }
       if (fresh) bead.was.copy(bead.at);
     }
@@ -242,9 +247,11 @@ export class Current {
   present(alpha: number): void {
     this.beads.forEach((bead, i) => {
       if (!bead.live || bead.at.y < -800) { this.cores.setMatrixAt(i, ZERO); this.halos.setMatrixAt(i, ZERO); return; }
-      const big = bead.bulb >= 0; _a.lerpVectors(bead.was, bead.at, alpha);
+      const big = bead.bulb >= 0 && !bead.faint; _a.lerpVectors(bead.was, bead.at, alpha);
       const m = _mm.makeScale(big ? .3 : .12, big ? .3 : .12, big ? .5 : .55); m.setPosition(_a); this.cores.setMatrixAt(i, m);
-      m.makeScale(big ? 3.6 : 1.3, big ? 3.6 : 1.3, 1); m.setPosition(_a.x, _a.y, _a.z + .1); this.halos.setMatrixAt(i, m);
+      // (a faint one flares up as it gets to its bulb, and dies there by fits and starts)
+      const wide = big ? 3.6 : bead.t < HOP ? 1.3 : 3.8 * (1 - (bead.t - HOP) / FIZZLE) * (.6 + .4 * Math.sin(bead.t * 60));
+      m.makeScale(wide, wide, 1); m.setPosition(_a.x, _a.y, _a.z + .1); this.halos.setMatrixAt(i, m);
     });
     this.cores.instanceMatrix.needsUpdate = this.halos.instanceMatrix.needsUpdate = true;
   }
