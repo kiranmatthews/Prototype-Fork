@@ -366,30 +366,30 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
  * from a take-off on, each has to be taken on one, and hangs on his way as far ahead as he reaches it then.
  *
  * RUNS are what it counts, as `[phrase, from, i, to, j, lead, leap]`: half beat by half beat from that phrase's i-th event
- * `from` to its j-th event `to`. It can begin some half beats earlier (`lead`), and a leap from hold to hold has one (`leap`).
+ * `from` to the j-th event `to` after it. It can begin some half beats earlier (`lead`), and a leap from hold to hold has one (`leap`).
  */
 const REACH = 1.75, HOVER = .12, CHEST = 1.1;
 const RUNS = [
   // (the run-up ticks the count before the first jump)
   ['count', 'air', 0, 'land', 3, 6], ['refrain', 'out', 0, 'land', 0, 1],
-  ['triple', 'vert', 0, 'land', 0, 1], ['triple', 'vert', 1, 'land', 1, 1], ['triple', 'out', 2, 'land', 2, 1],
-  ['net', 'out', 0, 'bounce', 0, 1], ['net', 'bounce', 0, 'land', 0], ['net', 'out', 1, 'land', 1, 1],
-  ['ladder', 'out', 0, 'catch', 0, 1], ['ladder', 'letgo', 0, 'land', 0], ['ladder', 'out', 1, 'land', 1, 1],
-  ['grind', 'grind', 0, 'land', 0, 1], ['grind', 'out', 1, 'land', 1, 1],
-  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 1], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'land', 1, 1],
+  ['triple', 'vert', 0, 'land', 0, 1], ['triple', 'vert', 1, 'land', 0, 1], ['triple', 'out', 2, 'land', 0, 1],
+  ['net', 'out', 0, 'bounce', 0, 1], ['net', 'bounce', 0, 'land', 0], ['net', 'out', 1, 'land', 0, 1],
+  ['ladder', 'out', 0, 'catch', 0, 1], ['ladder', 'letgo', 0, 'land', 0], ['ladder', 'out', 1, 'land', 0, 1],
+  ['grind', 'grind', 0, 'land', 0, 1], ['grind', 'out', 1, 'land', 0, 1],
+  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 0], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'land', 0, 1],
   ['bend', 'grind', 0, 'land', 0, 1],
-  ['slalom', 'grind', 0, 'land', 0], ['swings', 'out', 0, 'catch', 0, 1], ['swings', 'letgo', 0, 'catch', 1, 1, true], ['swings', 'letgo', 1, 'land', 0],
-  ['zigzag', 'bounce', 0, 'bounce', 1], ['zigzag', 'bounce', 1, 'bounce', 2], ['zigzag', 'bounce', 2, 'bounce', 3], ['zigzag', 'bounce', 3, 'land', 0],
-  ['wave', 'air', 0, 'land', 3], ['wall', 'letgo', 0, 'catch', 1, 1, true], ['wall', 'letgo', 1, 'catch', 2, 1, true], ['wall', 'letgo', 2, 'catch', 3, 1, true], ['wall', 'letgo', 3, 'catch', 4, 1, true],
-  ['turn', 'out', 0, 'bounce', 0, 1], ['turn', 'bounce', 0, 'land', 0], ['turn', 'grind', 0, 'land', 1, 1],
-  ['cargo', 'pad', 0, 'catch', 0, 4], ['cargo', 'letgo', 0, 'catch', 1, 1, true], ['cargo', 'letgo', 1, 'catch', 2, 1, true], ['cargo', 'letgo', 2, 'catch', 3, 1, true], ['cargo', 'letgo', 3, 'land', 0, 1, true],
-  ['ropes', 'letgo', 0, 'catch', 1, 1, true], ['ropes', 'letgo', 1, 'catch', 2, 1, true], ['ropes', 'letgo', 2, 'land', 0],
-  ['uphill', 'out', 0, 'catch', 0, 1, true], ['uphill', 'letgo', 0, 'land', 0], ['uphill', 'out', 1, 'catch', 1, 1, true], ['uphill', 'letgo', 1, 'land', 1, 1, true],
-  ['balls', 'letgo', 0, 'catch', 1, 1, true], ['balls', 'letgo', 1, 'catch', 2, 1, true], ['balls', 'letgo', 2, 'land', 0, 1, true],
-  ['tower', 'bounce', 0, 'bounce', 1], ['tower', 'bounce', 1, 'bounce', 2], ['tower', 'bounce', 2, 'bounce', 3], ['tower', 'bounce', 3, 'land', 0],
+  ['slalom', 'grind', 0, 'land', 0], ['swings', 'out', 0, 'catch', 0, 1], ['swings', 'letgo', 0, 'catch', 0, 1, true], ['swings', 'letgo', 1, 'land', 0],
+  ['zigzag', 'bounce', 0, 'bounce', 0], ['zigzag', 'bounce', 1, 'bounce', 0], ['zigzag', 'bounce', 2, 'bounce', 0], ['zigzag', 'bounce', 3, 'land', 0],
+  ['wave', 'air', 0, 'land', 3], ['wall', 'letgo', 0, 'catch', 0, 1, true], ['wall', 'letgo', 1, 'catch', 0, 1, true], ['wall', 'letgo', 2, 'catch', 0, 1, true], ['wall', 'letgo', 3, 'catch', 0, 1, true],
+  ['turn', 'out', 0, 'bounce', 0, 1], ['turn', 'bounce', 0, 'land', 0], ['turn', 'grind', 0, 'land', 0, 1],
+  ['cargo', 'pad', 0, 'catch', 0, 4], ['cargo', 'letgo', 0, 'catch', 0, 1, true], ['cargo', 'letgo', 1, 'catch', 0, 1, true], ['cargo', 'letgo', 2, 'catch', 0, 1, true], ['cargo', 'letgo', 3, 'land', 0, 1, true],
+  ['ropes', 'letgo', 0, 'catch', 0, 1, true], ['ropes', 'letgo', 1, 'catch', 0, 1, true], ['ropes', 'letgo', 2, 'land', 0],
+  ['uphill', 'out', 0, 'catch', 0, 1, true], ['uphill', 'letgo', 0, 'land', 0], ['uphill', 'out', 1, 'catch', 0, 1, true], ['uphill', 'letgo', 1, 'land', 0, 1, true],
+  ['balls', 'letgo', 0, 'catch', 0, 1, true], ['balls', 'letgo', 1, 'catch', 0, 1, true], ['balls', 'letgo', 2, 'land', 0, 1, true],
+  ['tower', 'bounce', 0, 'bounce', 0], ['tower', 'bounce', 1, 'bounce', 0], ['tower', 'bounce', 2, 'bounce', 0], ['tower', 'bounce', 3, 'land', 0],
   ['shaft', 'kick', 0, 'land', 0],
-  ['encore', 'out', 0, 'catch', 0, 1, true], ['encore', 'letgo', 0, 'bounce', 0], ['encore', 'bounce', 0, 'catch', 1], ['encore', 'letgo', 1, 'land', 0, 1, true], ['encore', 'letgo', 2, 'catch', 3, 1, true],
-  ['encore', 'letgo', 3, 'land', 1], ['last', 'bounce', 0, 'land', 0],
+  ['encore', 'out', 0, 'catch', 0, 1, true], ['encore', 'letgo', 0, 'bounce', 0], ['encore', 'bounce', 0, 'catch', 0], ['encore', 'letgo', 1, 'land', 0, 1, true], ['encore', 'letgo', 2, 'catch', 0, 1, true],
+  ['encore', 'letgo', 3, 'land', 0], ['last', 'bounce', 0, 'land', 0],
 ];
 /** The steps at which each run of a ride's events begins and ends: `[phrase, start, end, lead, leap]`. */
 function runsOf(ride) {
@@ -397,7 +397,7 @@ function runsOf(ride) {
   let id = null;
   for (const e of ride.log) { if (e.what === 'phrase') { id = e.name; steps[id] = e.step; } else (steps[`${id} ${e.what === 'mark' ? e.name : e.what}`] ??= []).push(e.step); }
   return RUNS.map(([phrase, from, i, to, j, lead = 0, leap = false]) => {
-    const start = steps[`${phrase} ${from}`]?.[i], stop = steps[`${phrase} ${to}`]?.[j];
+    const start = steps[`${phrase} ${from}`]?.[i], stop = steps[`${phrase} ${to}`]?.filter(n => n > start)[j];
     if (start === undefined || stop === undefined) throw new Error(`the ride has no ${from} ${i} to ${to} ${j} in ${phrase}`);
     return { phrase, begun: steps[phrase], start, end: stop + (to === 'catch' ? 2 : 0), lead, leap };
   });

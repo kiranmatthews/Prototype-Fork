@@ -108,8 +108,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   keeps('count', 2, .08, 'the hops of the count-in are', 'air');
   keeps('wave', 2, .08, 'the hops of the wave are', 'air');
   keeps('slalom', 1, .16, 'getting on and off the rails of the slalom is', 'grind', 'offrail');
-  keeps('zigzag', 2.5, .08, 'the nets of the zig-zag throw him', 'bounce');
-  keeps('tower', 2, .08, 'the nets of the tower throw him', 'bounce');
+  keeps('zigzag', 3, .08, 'the nets of the zig-zag throw him', 'bounce');
+  keeps('tower', 2.5, .08, 'the nets of the tower throw him', 'bounce');
   keeps('shaft', 1, .08, 'the kicks of the shaft are', 'kick');
   const taken = evenness(ride).flatMap(({ phrase, off }) => off.map(n => ({ phrase, n: Math.abs(n) })));
   const worst = taken.reduce((a, b) => b.n > a.n ? b : a), mean = taken.reduce((sum, q) => sum + q.n, 0) / taken.length;

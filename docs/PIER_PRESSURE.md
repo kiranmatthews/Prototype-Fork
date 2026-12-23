@@ -25,7 +25,7 @@ The course is about 1,015 m long and takes 139 s ridden clean.
 A **beat** is 28 steps of the simulation (0.467 s), and everything that keeps time is a multiple of it:
 
 - a running jump and the run to the next one: 2 beats (8.4 m);
-- a net's throw to the next net: 2 beats straight up the tower, 2½ on the zig-zag;
+- a net's throw to the next net: 2½ beats up the tower, 3 on the zig-zag;
 - a kick between two walls: 1 beat;
 - what swings goes from side to side in 3, 4 or 5 whole beats;
 - slab joints, bollards and rail posts pass one a beat at a board's cruise (5.6 m).
@@ -39,14 +39,14 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 1 | Count-in | four pads, a gap between each | a landing every 2 |
 | 2 | The refrain | one pipe, and out over its far lip | 2½ across, 2 in the air |
 | 3 | Three in a row | three pipes that share two ridges, boxes in the middle one | a lip every 4 |
-| 4 | Pipe, net, pipe | the net between them catches the pop | 2¼ to the net, 2¾ to the next floor |
+| 4 | Pipe, net, pipe | the net between them catches the pop | 2 to the net, 3 to the next floor |
 | 5 | Pipe, ladder, pipe | a swinging rope ladder in the net's place; the board stays under him | caught at 1½, left ½ later, down in 2 |
 | 6 | Pipe, rail, pipe | out of the hang onto a falling rail over a low deck | 1¾ to the rail, 2 on it |
-| 7 | The long chain | pipe, net, ladder, net, pipe, each link higher | 2¼, 1½, ½, 2, 3 |
+| 7 | The long chain | pipe, net, ladder, net, pipe, each link higher | 2, 1¾, ½, 2, 3 |
 | 8 | The bend | a rail from the last lip out across the view and round into the screen | 7 on the rail |
 | 9 | Slalom | four rails that change sides | 2 from the bend to the first, then 1 on, 1 off |
 | 10 | Thrown at a rope | a pipe throws him at two ropes, a net under each | 2 in the air, 2 on a rope, 1 across, 2 on the next |
-| 11 | Zig-zag | four nets, left and right, each 1.5 m up | a throw every 2½ |
+| 11 | Zig-zag | four nets, left and right, each 1.5 m up | a throw every 3 |
 | 12 | The wave | the count-in's hops again, a ball swinging into every gap | a landing every 2 |
 | 13 | The wall | five swinging ladders up a harbour wall, left, right | 1 on a ladder, 1 to the next |
 | 14 | The turn | pipe, net, pipe, and a rail back out to the right | 7 on the rail |
@@ -54,10 +54,10 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 16 | Rope, net, rope | up a rope while it swings, off at the end of the swing, across a net, up another rope | 5½ from hold to hold |
 | 17 | Uphill | the refrain, each pipe higher than the one before, a ladder out of each | 1½ to a ladder |
 | 18 | Ride the balls | up the chain of one ball and across to the next | 2 a ball |
-| 19 | The tower | four nets, right and left up a chimney | a throw every 2 |
+| 19 | The tower | four nets, right and left up a chimney | a throw every 2½ |
 | 20 | The shaft | two bare walls | a kick every beat |
 | 21 | Encore | pipe, ladder, net, ball; then net, rope, rail, pipe | all of the above |
-| 22 | The last bounce | the last pipe throws him onto the biggest net, and that up to the lighthouse | 2½ down, 3 up |
+| 22 | The last bounce | the last pipe throws him onto the biggest net, and that up to the lighthouse | 2¼ down, 3 up |
 
 **The fruit is the metronome.** The game has no level music, so the course's own sounds are its music. A
 fruit is heard about one beat after it is touched (it flies to the counter first), and each of the 231 hangs
