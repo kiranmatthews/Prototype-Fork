@@ -145,6 +145,17 @@ the detected name shows in the debug panel.
 
 ## The courses
 
+`Shore Thing` is the first level anybody should play: a beach, then a jungle shore seen
+from the side. A friend sits beside you and talks you through it, by voice and in
+captions with your own controller's buttons: moving, spinning, jumping, the double
+jump, the body slam, getting on and off the board, grinding and the spine transfer.
+He speaks as you get to each place, answers each mistake with what to change, and
+offers a hand where it stays hard. Nothing in it can kill, and its gate leads to the
+island map. It is made to open a first New Game, which is switched off for now
+(`OPENS_NEW_GAME` in [src/firstSteps.ts](src/firstSteps.ts)). Direct link:
+`?playtest&level=shore-thing`. See [docs/SHORE_THING.md](docs/SHORE_THING.md);
+`npm run check:shore-thing` plays it with the real player and the real friend.
+
 `Side Pipe Lab` is a side-scrolling test course whose path runs through
 halfpipes seen across their section: walking up to a coping puts you on the
 board at the lip, Jump (or the stick pressed on again) drops you in, and Jump

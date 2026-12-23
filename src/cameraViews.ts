@@ -19,6 +19,9 @@ export interface CameraView {
   cameraTelephoto?: boolean;
   /** Relative target height keeps tall crate goals visible at a close lens. */
   cameraFollowTargetHeight?: number;
+  /** Look-ahead: the subject stands this share of half the picture's width to
+   * the left of its centre, so that more of what is coming is in view. */
+  cameraFollowLead?: number;
   /** Legacy authoring metadata; gameplay no longer starts with a distant establishing shot. */
   cameraIntroDistance?: number;
 }
@@ -173,7 +176,14 @@ export class CameraViewFraming {
           this.followTarget.y=this.anchorY;
         }else this.groundView=null;
         this.followTarget.y+=targetHeight;
-        this.followEye.copy(this.shotEye).sub(this.shotTarget).setLength(distance).add(this.followTarget);
+        this.followEye.copy(this.shotEye).sub(this.shotTarget);
+        if(view.cameraFollowLead){
+          // In picture widths, not metres: a narrow window keeps him in view.
+          const lead=view.cameraFollowLead*Math.tan(THREE.MathUtils.degToRad(shotFov)/2)*distance*camera.aspect;
+          const across=Math.hypot(this.followEye.x,this.followEye.z)||1;
+          this.followTarget.x+=this.followEye.z/across*lead;this.followTarget.z-=this.followEye.x/across*lead;
+        }
+        this.followEye.setLength(distance).add(this.followTarget);
         this.shotEye.copy(this.followEye);this.shotTarget.copy(this.followTarget);
       }else this.shotEye.sub(this.shotTarget).setLength(distance).add(this.shotTarget);
       this.shotMatrix.lookAt(this.shotEye,this.shotTarget,this.worldUp);

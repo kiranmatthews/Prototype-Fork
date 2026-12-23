@@ -224,6 +224,20 @@ The audit adds gameplay-preserving representations for campaign maps, bonus entr
 
 Run `npm run check:editor-security`, `npm run check:editor-roundtrip`, and the full `npm run build` before publishing. `tools/test-level-security.mjs` exercises malicious keys, schema/type errors, numerical extremes, geometric work amplification, self-intersecting polygons, executable object hooks, malformed wrappers, pack replacement atomicity, streamed remote size/UTF-8/version failures, quota recovery, and compatibility with all source-authored and published level data. The editor roundtrip suite builds accepted data and compares gameplay/capture contracts in both lite and full modes. Finish with a real-browser editor/import smoke test and a console-error check.
 
+## A first-steps course
+
+These fields came with [Shore Thing](SHORE_THING.md), the level a new game opens on. All are optional, and leaving one out changes nothing.
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `gentle: true` | the level | No trial clock, and no life lost in either play mode. The board cannot be thrown away in the air and there are no wallrides. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm |
+| `lostBoard: [x, y, z]` | the level | Where his board lies waiting. He has none to ride until he touches it. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
+| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground: a held Jump is only a jump. A rider keeps his |
+| `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
+| `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
+| `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
+| `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
+
 ## Floating rock terrain and flexible ropes
 
 Nightworks uses existing `platform`, `mover`, `phasepad`, `rail`, `ropeswing` and `decor` components. The built-in `dkind` values `nightplateau`, `nightlongisland`, `nightsteppingrock`, `nightphaserock` and `nightrockridge` select fitted rock surfaces. Platforms retain centre-based `p`; mover and phase-pad `p` remains the top. Their `s` gives width, hanging depth and length. Collision and visible geometry share the fitted mesh, including the irregular planar rim. A `rail` with `nightrockridge` has a physical moving rock body along its grind path. `nightanchorrock` and `nightdistantarch` are decorative assets.

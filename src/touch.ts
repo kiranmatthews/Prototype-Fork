@@ -194,6 +194,9 @@ export class TouchControls {
     (window as unknown as Record<string, unknown>).__touch = this; // test hook
   }
 
+  /** A thumb is on the glass, or has just been. */
+  get inUse(): boolean { return this.captures.size > 0 || Object.values(this.pressedBtn).some(owners => owners.size > 0); }
+
   transferActive(): boolean {
     return this.triggerActive('transfer');
   }

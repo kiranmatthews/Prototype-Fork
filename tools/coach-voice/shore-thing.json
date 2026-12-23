@@ -1,0 +1,1186 @@
+{
+ "again": {
+  "words": "[happy, relaxed] Hey, you’re back! Let’s go.",
+  "seconds": 2.34
+ },
+ "back": {
+  "words": "[warm, encouraging] There you go. The next one’s yours.",
+  "seconds": 2.3
+ },
+ "back2": {
+  "words": "[relaxed, upbeat] Okay, your turn.",
+  "seconds": 1.46
+ },
+ "bet.ask": {
+  "words": "[relaxed, upbeat] I bet you can get that box.",
+  "seconds": 1.76
+ },
+ "bet.nudge": {
+  "words": "[warm, encouraging] Two jumps, just like before.",
+  "seconds": 2.07
+ },
+ "bet.over": {
+  "words": "[warm, encouraging] Now jump to the other side.",
+  "seconds": 1.67
+ },
+ "bet.won": {
+  "words": "[happy, excited] Yes! You got it!",
+  "seconds": 1.76
+ },
+ "board.ask": {
+  "words": "[happy, excited] There it is! Go get your board.",
+  "seconds": 2.09
+ },
+ "board.nudge": {
+  "words": "[warm, relaxed] Your board’s over there, on the right.",
+  "seconds": 1.94
+ },
+ "cove.end": {
+  "words": "[warm, happy] That was so fun. Come on, there’s lots more to see.",
+  "seconds": 3.94
+ },
+ "cove.hear": {
+  "words": "[curious, excited] Listen! You hear that?",
+  "seconds": 1.57
+ },
+ "cove.time": {
+  "words": "[happy, amazed] And I thought it was flat today!",
+  "seconds": 2.02
+ },
+ "cove.waves": {
+  "words": "[stoked] Waves! Look at those waves!",
+  "seconds": 2.72
+ },
+ "died": {
+  "words": "[warm, encouraging] No worries. Try it again.",
+  "seconds": 2.1
+ },
+ "double.again": {
+  "words": "[warm, encouraging] So close! Try that again.",
+  "seconds": 2.47
+ },
+ "double.ask": {
+  "words": "[relaxed, upbeat] Big wall. Jump, then jump again in the air.",
+  "seconds": 3.22
+ },
+ "double.nudge": {
+  "words": "[warm, relaxed] One jump off the ground, and one in the air.",
+  "seconds": 2.93
+ },
+ "double.one": {
+  "words": "[warm, encouraging] Good! Do that, then jump again in the air.",
+  "seconds": 3.59
+ },
+ "double.one2": {
+  "words": "[warm, encouraging] Jump, and while you’re up there, jump again.",
+  "seconds": 3.03
+ },
+ "double.push": {
+  "words": "[warm, encouraging] Keep pushing right, all the way over.",
+  "seconds": 2.47
+ },
+ "double.quick": {
+  "words": "[warm, relaxed] Quick taps. Don’t hold the second one.",
+  "seconds": 2.45
+ },
+ "double.sooner": {
+  "words": "[warm, encouraging] Do the second jump a little sooner.",
+  "seconds": 2.31
+ },
+ "double.tall": {
+  "words": "[warm, encouraging] It takes two. Jump, and again before you land.",
+  "seconds": 3.45
+ },
+ "double.yes": {
+  "words": "[happy, excited] Sweet double jump!",
+  "seconds": 1.83
+ },
+ "drop.nudge.keys": {
+  "words": "[warm, encouraging] Tap Space to drop in.",
+  "seconds": 1.66
+ },
+ "drop.nudge.ps": {
+  "words": "[warm, encouraging] Tap X to drop in.",
+  "seconds": 1.7
+ },
+ "drop.nudge.switch": {
+  "words": "[warm, encouraging] Tap B to drop in.",
+  "seconds": 1.79
+ },
+ "drop.nudge.touch": {
+  "words": "[warm, encouraging] Tap Jump to drop in.",
+  "seconds": 1.83
+ },
+ "drop.nudge.xbox": {
+  "words": "[warm, encouraging] Tap “A” to drop in.",
+  "seconds": 1.85
+ },
+ "drop.nudge2": {
+  "words": "[warm, encouraging] Don’t worry, you can do it. Tap jump.",
+  "seconds": 3.14
+ },
+ "edge.up": {
+  "words": "[happy] Great catch! Push up to climb.",
+  "seconds": 2.61
+ },
+ "expert": {
+  "words": "[happy] You already know this stuff. Let’s have fun!",
+  "seconds": 2.86
+ },
+ "fell": {
+  "words": "[warm, relaxed] You’re okay. Happens to everybody.",
+  "seconds": 2.43
+ },
+ "fell2": {
+  "words": "[warm, encouraging] Shake it off. You can do it.",
+  "seconds": 2.15
+ },
+ "fell3": {
+  "words": "[warm, encouraging] No big deal. You’ll get it.",
+  "seconds": 2.07
+ },
+ "fly.now": {
+  "words": "[quick, excited] Let go!",
+  "seconds": 0.78
+ },
+ "fly.yes": {
+  "words": "[stoked] Whoa, you were flying!",
+  "seconds": 2.19
+ },
+ "found.behind": {
+  "words": "[happy] Good find! Always look behind you.",
+  "seconds": 2.72
+ },
+ "found.float": {
+  "words": "[happy] Cool! Hold spin in the air, and you float.",
+  "seconds": 3.28
+ },
+ "found.slide": {
+  "words": "[happy] Cool, you found the slide.",
+  "seconds": 2.15
+ },
+ "found.spins": {
+  "words": "[happy] That’s your spin. Pretty fun, huh?",
+  "seconds": 2.5
+ },
+ "found.tricks": {
+  "words": "[happy, excited] Whoa, you’re doing tricks! Awesome!",
+  "seconds": 3.2
+ },
+ "grind.ask.keys": {
+  "words": "[relaxed, upbeat] Hold E, and roll right onto that beam.",
+  "seconds": 2.86
+ },
+ "grind.ask.ps": {
+  "words": "[relaxed, upbeat] Hold Triangle, and roll right onto that beam.",
+  "seconds": 2.94
+ },
+ "grind.ask.switch": {
+  "words": "[relaxed, upbeat] Hold X, and roll right onto that beam.",
+  "seconds": 2.84
+ },
+ "grind.ask.touch": {
+  "words": "[relaxed, upbeat] Hold Grind, and roll right onto that beam.",
+  "seconds": 2.99
+ },
+ "grind.ask.xbox": {
+  "words": "[relaxed, upbeat] Hold Y, and roll right onto that beam.",
+  "seconds": 2.99
+ },
+ "grind.hold.keys": {
+  "words": "[warm, encouraging] Next time, hold E before the edge.",
+  "seconds": 2.73
+ },
+ "grind.hold.ps": {
+  "words": "[warm, encouraging] Next time, hold Triangle before the edge.",
+  "seconds": 2.74
+ },
+ "grind.hold.switch": {
+  "words": "[warm, encouraging] Next time, hold X before the edge.",
+  "seconds": 2.59
+ },
+ "grind.hold.touch": {
+  "words": "[warm, encouraging] Next time, hold Grind before the edge.",
+  "seconds": 2.8
+ },
+ "grind.hold.xbox": {
+  "words": "[warm, encouraging] Next time, hold Y before the edge.",
+  "seconds": 2.66
+ },
+ "grind.keep": {
+  "words": "[warm, encouraging] Hold it a little longer.",
+  "seconds": 1.83
+ },
+ "grind.landed.keys": {
+  "words": "[warm, encouraging] So close! Hold E next time.",
+  "seconds": 3.07
+ },
+ "grind.landed.ps": {
+  "words": "[warm, encouraging] So close! Hold Triangle next time.",
+  "seconds": 3.06
+ },
+ "grind.landed.switch": {
+  "words": "[warm, encouraging] So close! Hold X next time.",
+  "seconds": 2.93
+ },
+ "grind.landed.touch": {
+  "words": "[warm, encouraging] So close! Hold Grind next time.",
+  "seconds": 3.02
+ },
+ "grind.landed.xbox": {
+  "words": "[warm, encouraging] So close! Hold Y next time.",
+  "seconds": 3
+ },
+ "grind.later": {
+  "words": "[warm, relaxed] No worries, there’s plenty more of those.",
+  "seconds": 2.8
+ },
+ "grind.lean": {
+  "words": "[warm, relaxed] When you tip, push the other way.",
+  "seconds": 2.17
+ },
+ "grind.more": {
+  "words": "[relaxed, upbeat] Here’s a longer one.",
+  "seconds": 1.2
+ },
+ "grind.next.keys": {
+  "words": "[relaxed, upbeat] Here comes another. Hold E.",
+  "seconds": 2.21
+ },
+ "grind.next.ps": {
+  "words": "[relaxed, upbeat] Here comes another. Hold Triangle.",
+  "seconds": 2.3
+ },
+ "grind.next.switch": {
+  "words": "[relaxed, upbeat] Here comes another. Hold X.",
+  "seconds": 2.18
+ },
+ "grind.next.touch": {
+  "words": "[relaxed, upbeat] Here comes another. Hold Grind.",
+  "seconds": 2.46
+ },
+ "grind.next.xbox": {
+  "words": "[relaxed, upbeat] Here comes another. Hold Y.",
+  "seconds": 2.06
+ },
+ "grind.nudge.keys": {
+  "words": "[warm, encouraging] Hold E, and roll right off the edge.",
+  "seconds": 2.85
+ },
+ "grind.nudge.ps": {
+  "words": "[warm, encouraging] Hold Triangle, and roll right off the edge.",
+  "seconds": 2.86
+ },
+ "grind.nudge.switch": {
+  "words": "[warm, encouraging] Hold X, and roll right off the edge.",
+  "seconds": 2.77
+ },
+ "grind.nudge.touch": {
+  "words": "[warm, encouraging] Hold Grind, and roll right off the edge.",
+  "seconds": 2.84
+ },
+ "grind.nudge.xbox": {
+  "words": "[warm, encouraging] Hold Y, and roll right off the edge.",
+  "seconds": 2.94
+ },
+ "grind.tiptoe.keys": {
+  "words": "[happy] Good balance. Next time, hold E.",
+  "seconds": 2.96
+ },
+ "grind.tiptoe.ps": {
+  "words": "[happy] Good balance. Next time, hold Triangle.",
+  "seconds": 3.09
+ },
+ "grind.tiptoe.switch": {
+  "words": "[happy] Good balance. Next time, hold X.",
+  "seconds": 2.98
+ },
+ "grind.tiptoe.touch": {
+  "words": "[happy] Good balance. Next time, hold Grind.",
+  "seconds": 3.14
+ },
+ "grind.tiptoe.xbox": {
+  "words": "[happy] Good balance. Next time, hold Y.",
+  "seconds": 2.93
+ },
+ "grind.yes": {
+  "words": "[happy] Right on! You’re grinding!",
+  "seconds": 2.22
+ },
+ "hello": {
+  "words": "[happy, relaxed] Hey, you made it! Man, what a beautiful day.",
+  "seconds": 3.73
+ },
+ "home.fast": {
+  "words": "[quick, excited] Hold jump, and get ready!",
+  "seconds": 1.75
+ },
+ "hop.ask.keys": {
+  "words": "[relaxed, upbeat] Log ahead. Tap Space to hop over.",
+  "seconds": 2.78
+ },
+ "hop.ask.ps": {
+  "words": "[relaxed, upbeat] Log ahead. Tap X to hop over.",
+  "seconds": 2.72
+ },
+ "hop.ask.switch": {
+  "words": "[relaxed, upbeat] Log ahead. Tap B to hop over.",
+  "seconds": 2.64
+ },
+ "hop.ask.touch": {
+  "words": "[relaxed, upbeat] Log ahead. Tap Jump to hop over.",
+  "seconds": 2.99
+ },
+ "hop.ask.xbox": {
+  "words": "[relaxed, upbeat] Log ahead. Tap “A” to hop over.",
+  "seconds": 2.79
+ },
+ "hop.bump.keys": {
+  "words": "[warm, relaxed] You need to jump this one. Tap Space.",
+  "seconds": 2.8
+ },
+ "hop.bump.ps": {
+  "words": "[warm, relaxed] You need to jump this one. Tap X.",
+  "seconds": 2.59
+ },
+ "hop.bump.switch": {
+  "words": "[warm, relaxed] You need to jump this one. Tap B.",
+  "seconds": 2.63
+ },
+ "hop.bump.touch": {
+  "words": "[warm, relaxed] You need to jump this one. Tap Jump.",
+  "seconds": 2.62
+ },
+ "hop.bump.xbox": {
+  "words": "[warm, relaxed] You need to jump this one. Tap “A”.",
+  "seconds": 2.62
+ },
+ "hop.nudge.keys": {
+  "words": "[warm, encouraging] Run at it, and tap Space.",
+  "seconds": 2.23
+ },
+ "hop.nudge.ps": {
+  "words": "[warm, encouraging] Run at it, and tap X.",
+  "seconds": 2.15
+ },
+ "hop.nudge.switch": {
+  "words": "[warm, encouraging] Run at it, and tap B.",
+  "seconds": 2.05
+ },
+ "hop.nudge.touch": {
+  "words": "[warm, encouraging] Run at it, and tap Jump.",
+  "seconds": 2.15
+ },
+ "hop.nudge.xbox": {
+  "words": "[warm, encouraging] Run at it, and tap “A”.",
+  "seconds": 2.2
+ },
+ "idle": {
+  "words": "[warm, relaxed] Take your time. No hurry.",
+  "seconds": 1.88
+ },
+ "idle.back": {
+  "words": "[happy, relaxed] Hey, welcome back! Let’s keep going.",
+  "seconds": 2.62
+ },
+ "idle2": {
+  "words": "[warm, relaxed] I’m gonna get a soda. You want one?",
+  "seconds": 2.15
+ },
+ "jump.letgo.keys": {
+  "words": "[quick, encouraging] Let go of Space! That’s when you jump.",
+  "seconds": 2.47
+ },
+ "jump.letgo.ps": {
+  "words": "[quick, encouraging] Let go of X! That’s when you jump.",
+  "seconds": 2.35
+ },
+ "jump.letgo.switch": {
+  "words": "[quick, encouraging] Let go of B! That’s when you jump.",
+  "seconds": 2.35
+ },
+ "jump.letgo.touch": {
+  "words": "[quick, encouraging] Let go of Jump! That’s when you jump.",
+  "seconds": 2.54
+ },
+ "jump.letgo.xbox": {
+  "words": "[quick, encouraging] Let go of “A”! That’s when you jump.",
+  "seconds": 2.54
+ },
+ "jump.letgo2": {
+  "words": "[warm, encouraging] Just a quick tap.",
+  "seconds": 1.35
+ },
+ "jump.move": {
+  "words": "[warm, encouraging] Good jump! Now try it while you’re running.",
+  "seconds": 2.8
+ },
+ "lean.left": {
+  "words": "[quick] Push left!",
+  "seconds": 0.76
+ },
+ "lean.right": {
+  "words": "[quick] Push right!",
+  "seconds": 0.74
+ },
+ "ledge.close": {
+  "words": "[warm, encouraging] A little closer, then jump.",
+  "seconds": 2.22
+ },
+ "ledge.first.keys": {
+  "words": "[relaxed, upbeat] That’s too tall to walk up. Tap Space.",
+  "seconds": 2.92
+ },
+ "ledge.first.ps": {
+  "words": "[relaxed, upbeat] That’s too tall to walk up. Tap X.",
+  "seconds": 2.75
+ },
+ "ledge.first.switch": {
+  "words": "[relaxed, upbeat] That’s too tall to walk up. Tap B.",
+  "seconds": 2.84
+ },
+ "ledge.first.touch": {
+  "words": "[relaxed, upbeat] That’s too tall to walk up. Tap Jump.",
+  "seconds": 2.79
+ },
+ "ledge.first.xbox": {
+  "words": "[relaxed, upbeat] That’s too tall to walk up. Tap “A”.",
+  "seconds": 2.84
+ },
+ "ledge.last": {
+  "words": "[relaxed, upbeat] Here’s another ledge. Jump on up!",
+  "seconds": 2.2
+ },
+ "ledge.nudge": {
+  "words": "[warm, encouraging] Just jump at it. You’ll catch the edge.",
+  "seconds": 2.39
+ },
+ "ledge.nudge2.keys": {
+  "words": "[warm, relaxed] Walk right up to it, and tap Space.",
+  "seconds": 2.56
+ },
+ "ledge.nudge2.ps": {
+  "words": "[warm, relaxed] Walk right up to it, and tap X.",
+  "seconds": 2.51
+ },
+ "ledge.nudge2.switch": {
+  "words": "[warm, relaxed] Walk right up to it, and tap B.",
+  "seconds": 2.37
+ },
+ "ledge.nudge2.touch": {
+  "words": "[warm, relaxed] Walk right up to it, and tap Jump.",
+  "seconds": 2.61
+ },
+ "ledge.nudge2.xbox": {
+  "words": "[warm, relaxed] Walk right up to it, and tap “A”.",
+  "seconds": 2.49
+ },
+ "ledge.push": {
+  "words": "[warm, encouraging] Keep moving while you jump.",
+  "seconds": 1.78
+ },
+ "ledge.up": {
+  "words": "[warm, encouraging] Jump. You can reach that.",
+  "seconds": 1.97
+ },
+ "ledge.yes": {
+  "words": "[happy] Nice! You can climb, too.",
+  "seconds": 2.22
+ },
+ "mount.again": {
+  "words": "[relaxed, upbeat] Hop back on. Hold jump, and go.",
+  "seconds": 2.84
+ },
+ "mount.ask.keys": {
+  "words": "[relaxed, upbeat] Hold Space and run. You’ll hop right on.",
+  "seconds": 3.02
+ },
+ "mount.ask.ps": {
+  "words": "[relaxed, upbeat] Hold X and run. You’ll hop right on.",
+  "seconds": 2.85
+ },
+ "mount.ask.switch": {
+  "words": "[relaxed, upbeat] Hold B and run. You’ll hop right on.",
+  "seconds": 2.82
+ },
+ "mount.ask.touch": {
+  "words": "[relaxed, upbeat] Hold Jump and run. You’ll hop right on.",
+  "seconds": 2.89
+ },
+ "mount.ask.xbox": {
+  "words": "[relaxed, upbeat] Hold “A” and run. You’ll hop right on.",
+  "seconds": 2.95
+ },
+ "mount.hold": {
+  "words": "[warm, encouraging] You let go too soon. Hold it down.",
+  "seconds": 2.79
+ },
+ "mount.keep": {
+  "words": "[quick, excited] Keep holding, keep holding!",
+  "seconds": 1.68
+ },
+ "mount.longer": {
+  "words": "[warm, encouraging] Hold it till you’re rolling.",
+  "seconds": 1.88
+ },
+ "mount.nudge.keys": {
+  "words": "[warm, encouraging] Run, and hold Space down.",
+  "seconds": 2.23
+ },
+ "mount.nudge.ps": {
+  "words": "[warm, encouraging] Run, and hold X down.",
+  "seconds": 2.25
+ },
+ "mount.nudge.switch": {
+  "words": "[warm, encouraging] Run, and hold B down.",
+  "seconds": 2.21
+ },
+ "mount.nudge.touch": {
+  "words": "[warm, encouraging] Run, and hold Jump down.",
+  "seconds": 2.34
+ },
+ "mount.nudge.xbox": {
+  "words": "[warm, encouraging] Run, and hold “A” down.",
+  "seconds": 2.22
+ },
+ "mount.push": {
+  "words": "[quick, encouraging] Keep holding, and go right.",
+  "seconds": 1.84
+ },
+ "mount.short": {
+  "words": "[warm, encouraging] Almost! Keep holding while you run.",
+  "seconds": 2.47
+ },
+ "mount.top": {
+  "words": "[relaxed, upbeat] Time to skate! Hold jump, and go.",
+  "seconds": 2.96
+ },
+ "mount.walks": {
+  "words": "[relaxed, upbeat] Let’s ride! Hold jump while you run.",
+  "seconds": 3.01
+ },
+ "mount.yes": {
+  "words": "[stoked] There you go! You’re skating!",
+  "seconds": 2.38
+ },
+ "off.again.keys": {
+  "words": "[relaxed, upbeat] More sand. Hold Q to hop off.",
+  "seconds": 2.8
+ },
+ "off.again.ps": {
+  "words": "[relaxed, upbeat] More sand. Hold Circle to hop off.",
+  "seconds": 2.86
+ },
+ "off.again.switch": {
+  "words": "[relaxed, upbeat] More sand. Hold “A” to hop off.",
+  "seconds": 2.98
+ },
+ "off.again.touch": {
+  "words": "[relaxed, upbeat] More sand. Hold Grab to hop off.",
+  "seconds": 2.82
+ },
+ "off.again.xbox": {
+  "words": "[relaxed, upbeat] More sand. Hold B to hop off.",
+  "seconds": 2.91
+ },
+ "off.ask.keys": {
+  "words": "[relaxed, upbeat] Sand ahead. Hold Q to hop off.",
+  "seconds": 2.77
+ },
+ "off.ask.ps": {
+  "words": "[relaxed, upbeat] Sand ahead. Hold Circle to hop off.",
+  "seconds": 2.77
+ },
+ "off.ask.switch": {
+  "words": "[relaxed, upbeat] Sand ahead. Hold “A” to hop off.",
+  "seconds": 2.84
+ },
+ "off.ask.touch": {
+  "words": "[relaxed, upbeat] Sand ahead. Hold Grab to hop off.",
+  "seconds": 2.82
+ },
+ "off.ask.xbox": {
+  "words": "[relaxed, upbeat] Sand ahead. Hold B to hop off.",
+  "seconds": 2.68
+ },
+ "off.back.keys": {
+  "words": "[warm, relaxed] You’ve stopped. Now hold Q.",
+  "seconds": 2.41
+ },
+ "off.back.ps": {
+  "words": "[warm, relaxed] You’ve stopped. Now hold Circle.",
+  "seconds": 2.47
+ },
+ "off.back.switch": {
+  "words": "[warm, relaxed] You’ve stopped. Now hold “A”.",
+  "seconds": 2.34
+ },
+ "off.back.touch": {
+  "words": "[warm, relaxed] You’ve stopped. Now hold Grab.",
+  "seconds": 2.33
+ },
+ "off.back.xbox": {
+  "words": "[warm, relaxed] You’ve stopped. Now hold B.",
+  "seconds": 2.41
+ },
+ "off.hold": {
+  "words": "[warm, encouraging] Hold it down till you step off.",
+  "seconds": 2
+ },
+ "off.nudge.keys": {
+  "words": "[warm, encouraging] Hold Q till you’re off the board.",
+  "seconds": 2.18
+ },
+ "off.nudge.ps": {
+  "words": "[warm, encouraging] Hold Circle till you’re off the board.",
+  "seconds": 2.19
+ },
+ "off.nudge.switch": {
+  "words": "[warm, encouraging] Hold “A” till you’re off the board.",
+  "seconds": 2.28
+ },
+ "off.nudge.touch": {
+  "words": "[warm, encouraging] Hold Grab till you’re off the board.",
+  "seconds": 2.12
+ },
+ "off.nudge.xbox": {
+  "words": "[warm, encouraging] Hold B till you’re off the board.",
+  "seconds": 2.23
+ },
+ "offer": {
+  "words": "[warm, relaxed] You keep going, and I’ll do the rest.",
+  "seconds": 2.45
+ },
+ "offer2": {
+  "words": "[warm, relaxed] I’ll help with this one. You keep going.",
+  "seconds": 2.31
+ },
+ "offer3": {
+  "words": "[warm, relaxed] I’ll help you out.",
+  "seconds": 1.12
+ },
+ "offer4": {
+  "words": "[warm, relaxed] Let me get this one for you.",
+  "seconds": 1.71
+ },
+ "out.ask": {
+  "words": "[relaxed, upbeat] One more time, out the right side.",
+  "seconds": 2.21
+ },
+ "out.near": {
+  "words": "[warm, encouraging] Same tap, but on the right side.",
+  "seconds": 2.28
+ },
+ "pond.out": {
+  "words": "[happy] You got it. Way to go!",
+  "seconds": 2.15
+ },
+ "pond.walked": {
+  "words": "[warm, relaxed] It’s not deep. Just keep going.",
+  "seconds": 2.15
+ },
+ "pond.wet": {
+  "words": "[happy] No worries, the water’s warm.",
+  "seconds": 2.21
+ },
+ "pool.here": {
+  "words": "[happy, excited] All right, here’s the pool!",
+  "seconds": 2.09
+ },
+ "relief": {
+  "words": "[stoked] Yes! I knew you’d get it!",
+  "seconds": 2.22
+ },
+ "relief2": {
+  "words": "[stoked] You did it! I’m so stoked!",
+  "seconds": 2.61
+ },
+ "ride.boxes": {
+  "words": "[relaxed, upbeat] Ride right through those boxes.",
+  "seconds": 2.19
+ },
+ "ride.hop": {
+  "words": "[happy, excited] Nice ollie!",
+  "seconds": 1.47
+ },
+ "ride.left": {
+  "words": "[warm, relaxed] You stopped. Let go, then push again.",
+  "seconds": 3.15
+ },
+ "run.around": {
+  "words": "[relaxed, upbeat] Go around the rocks. Follow the fruit.",
+  "seconds": 2.47
+ },
+ "run.ask": {
+  "words": "[relaxed, upbeat] Push the left stick up, and let’s go.",
+  "seconds": 2.33
+ },
+ "run.ask.keys": {
+  "words": "[relaxed, upbeat] Hold the up arrow, and let’s go.",
+  "seconds": 2.15
+ },
+ "run.ask.touch": {
+  "words": "[relaxed, upbeat] Slide your left thumb up, and let’s go.",
+  "seconds": 2.56
+ },
+ "run.nudge": {
+  "words": "[warm, relaxed] It’s the stick on the left. Push it forward.",
+  "seconds": 2.57
+ },
+ "run.nudge.keys": {
+  "words": "[warm, relaxed] It’s the up arrow. Just hold it down.",
+  "seconds": 2.3
+ },
+ "run.nudge.touch": {
+  "words": "[warm, relaxed] Slide your left thumb up, and hold it there.",
+  "seconds": 2.92
+ },
+ "run.nudge2": {
+  "words": "[warm, relaxed] Push any way you like. Get a feel for it.",
+  "seconds": 2.76
+ },
+ "run.nudge2.keys": {
+  "words": "[warm, relaxed] Try all the arrows. Get a feel for it.",
+  "seconds": 2.59
+ },
+ "run.nudge2.touch": {
+  "words": "[warm, relaxed] Slide any way you like. Get a feel for it.",
+  "seconds": 2.92
+ },
+ "sail.ask": {
+  "words": "[relaxed, upbeat] Body slam that trampoline, and you’ll fly.",
+  "seconds": 3.15
+ },
+ "sail.low.keys": {
+  "words": "[quick, encouraging] In the air, hit Q.",
+  "seconds": 1.58
+ },
+ "sail.low.ps": {
+  "words": "[quick, encouraging] In the air, hit Circle.",
+  "seconds": 1.66
+ },
+ "sail.low.switch": {
+  "words": "[quick, encouraging] In the air, hit “A”.",
+  "seconds": 1.67
+ },
+ "sail.low.touch": {
+  "words": "[quick, encouraging] In the air, hit Grab.",
+  "seconds": 1.63
+ },
+ "sail.low.xbox": {
+  "words": "[quick, encouraging] In the air, hit B.",
+  "seconds": 1.55
+ },
+ "sail.nudge.keys": {
+  "words": "[warm, relaxed] Bounce on the trampoline, then hit Q.",
+  "seconds": 2.6
+ },
+ "sail.nudge.ps": {
+  "words": "[warm, relaxed] Bounce on the trampoline, then hit Circle.",
+  "seconds": 2.63
+ },
+ "sail.nudge.switch": {
+  "words": "[warm, relaxed] Bounce on the trampoline, then hit “A”.",
+  "seconds": 2.56
+ },
+ "sail.nudge.touch": {
+  "words": "[warm, relaxed] Bounce on the trampoline, then hit Grab.",
+  "seconds": 2.55
+ },
+ "sail.nudge.xbox": {
+  "words": "[warm, relaxed] Bounce on the trampoline, then hit B.",
+  "seconds": 2.54
+ },
+ "sail.whoa": {
+  "words": "[stoked] Woo-hoo!",
+  "seconds": 1.26
+ },
+ "sail.yes": {
+  "words": "[happy, excited] Whoa, what a launch!",
+  "seconds": 2.24
+ },
+ "slam.air.keys": {
+  "words": "[warm, relaxed] Jump first, then hit Q in the air.",
+  "seconds": 2.76
+ },
+ "slam.air.ps": {
+  "words": "[warm, relaxed] Jump first, then hit Circle in the air.",
+  "seconds": 2.82
+ },
+ "slam.air.switch": {
+  "words": "[warm, relaxed] Jump first, then hit “A” in the air.",
+  "seconds": 2.83
+ },
+ "slam.air.touch": {
+  "words": "[warm, relaxed] Jump first, then hit Grab in the air.",
+  "seconds": 2.72
+ },
+ "slam.air.xbox": {
+  "words": "[warm, relaxed] Jump first, then hit B in the air.",
+  "seconds": 2.78
+ },
+ "slam.ask.keys": {
+  "words": "[relaxed, upbeat] Jump up, then hit Q to smash through.",
+  "seconds": 3.03
+ },
+ "slam.ask.ps": {
+  "words": "[relaxed, upbeat] Jump up, then hit Circle to smash through.",
+  "seconds": 3.06
+ },
+ "slam.ask.switch": {
+  "words": "[relaxed, upbeat] Jump up, then hit “A” to smash through.",
+  "seconds": 3.03
+ },
+ "slam.ask.touch": {
+  "words": "[relaxed, upbeat] Jump up, then hit Grab to smash through.",
+  "seconds": 2.98
+ },
+ "slam.ask.xbox": {
+  "words": "[relaxed, upbeat] Jump up, then hit B to smash through.",
+  "seconds": 2.97
+ },
+ "slam.last": {
+  "words": "[happy, excited] One last body slam. Right through!",
+  "seconds": 2.72
+ },
+ "slam.look": {
+  "words": "[happy, excited] Look! Your board’s right down there.",
+  "seconds": 2.32
+ },
+ "slam.now.keys": {
+  "words": "[warm, encouraging] At the top of your jump, hit Q.",
+  "seconds": 2.26
+ },
+ "slam.now.ps": {
+  "words": "[warm, encouraging] At the top of your jump, hit Circle.",
+  "seconds": 2.33
+ },
+ "slam.now.switch": {
+  "words": "[warm, encouraging] At the top of your jump, hit “A”.",
+  "seconds": 2.31
+ },
+ "slam.now.touch": {
+  "words": "[warm, encouraging] At the top of your jump, hit Grab.",
+  "seconds": 2.31
+ },
+ "slam.now.xbox": {
+  "words": "[warm, encouraging] At the top of your jump, hit B.",
+  "seconds": 2.27
+ },
+ "slam.nudge.keys": {
+  "words": "[warm, relaxed] Stand on the boxes, jump, then hit Q.",
+  "seconds": 3.21
+ },
+ "slam.nudge.ps": {
+  "words": "[warm, relaxed] Stand on the boxes, jump, then hit Circle.",
+  "seconds": 3.25
+ },
+ "slam.nudge.switch": {
+  "words": "[warm, relaxed] Stand on the boxes, jump, then hit “A”.",
+  "seconds": 3.22
+ },
+ "slam.nudge.touch": {
+  "words": "[warm, relaxed] Stand on the boxes, jump, then hit Grab.",
+  "seconds": 3.33
+ },
+ "slam.nudge.xbox": {
+  "words": "[warm, relaxed] Stand on the boxes, jump, then hit B.",
+  "seconds": 3.23
+ },
+ "slam.on": {
+  "words": "[happy, excited] That’s it! Now do it on the boxes.",
+  "seconds": 2.47
+ },
+ "slam.slide": {
+  "words": "[warm, encouraging] That’s a slide. This time, jump first.",
+  "seconds": 3.16
+ },
+ "slam.spun.keys": {
+  "words": "[warm, encouraging] Too tough for a spin. Jump, then hit Q.",
+  "seconds": 3.52
+ },
+ "slam.spun.ps": {
+  "words": "[warm, encouraging] Too tough for a spin. Jump, then hit Circle.",
+  "seconds": 3.51
+ },
+ "slam.spun.switch": {
+  "words": "[warm, encouraging] Too tough for a spin. Jump, then hit “A”.",
+  "seconds": 3.44
+ },
+ "slam.spun.touch": {
+  "words": "[warm, encouraging] Too tough for a spin. Jump, then hit Grab.",
+  "seconds": 3.56
+ },
+ "slam.spun.xbox": {
+  "words": "[warm, encouraging] Too tough for a spin. Jump, then hit B.",
+  "seconds": 3.38
+ },
+ "slam.together.keys": {
+  "words": "[warm, relaxed] One at a time. Jump, then hit Q.",
+  "seconds": 3.07
+ },
+ "slam.together.ps": {
+  "words": "[warm, relaxed] One at a time. Jump, then hit Circle.",
+  "seconds": 3.11
+ },
+ "slam.together.switch": {
+  "words": "[warm, relaxed] One at a time. Jump, then hit “A”.",
+  "seconds": 3.06
+ },
+ "slam.together.touch": {
+  "words": "[warm, relaxed] One at a time. Jump, then hit Grab.",
+  "seconds": 3.18
+ },
+ "slam.together.xbox": {
+  "words": "[warm, relaxed] One at a time. Jump, then hit B.",
+  "seconds": 2.94
+ },
+ "slam.wall.keys": {
+  "words": "[warm, relaxed] That’s solid rock. Jump, then hit Q.",
+  "seconds": 3.43
+ },
+ "slam.wall.ps": {
+  "words": "[warm, relaxed] That’s solid rock. Jump, then hit Circle.",
+  "seconds": 3.6
+ },
+ "slam.wall.switch": {
+  "words": "[warm, relaxed] That’s solid rock. Jump, then hit “A”.",
+  "seconds": 3.41
+ },
+ "slam.wall.touch": {
+  "words": "[warm, relaxed] That’s solid rock. Jump, then hit Grab.",
+  "seconds": 3.5
+ },
+ "slam.wall.xbox": {
+  "words": "[warm, relaxed] That’s solid rock. Jump, then hit B.",
+  "seconds": 3.49
+ },
+ "slam.yes": {
+  "words": "[stoked] Yeah! That’s a body slam!",
+  "seconds": 2.73
+ },
+ "spin.ask.keys": {
+  "words": "[relaxed, upbeat] See those boxes? Hit F to smash ’em.",
+  "seconds": 2.85
+ },
+ "spin.ask.ps": {
+  "words": "[relaxed, upbeat] See those boxes? Hit Square to smash ’em.",
+  "seconds": 2.82
+ },
+ "spin.ask.switch": {
+  "words": "[relaxed, upbeat] See those boxes? Hit Y to smash ’em.",
+  "seconds": 2.77
+ },
+ "spin.ask.touch": {
+  "words": "[relaxed, upbeat] See those boxes? Hit Spin to smash ’em.",
+  "seconds": 2.92
+ },
+ "spin.ask.xbox": {
+  "words": "[relaxed, upbeat] See those boxes? Hit X to smash ’em.",
+  "seconds": 2.86
+ },
+ "spin.box": {
+  "words": "[relaxed, upbeat] Smash that box with a spin.",
+  "seconds": 2.23
+ },
+ "spin.bump.keys": {
+  "words": "[warm, encouraging] You gotta break those. Hit F.",
+  "seconds": 2.36
+ },
+ "spin.bump.ps": {
+  "words": "[warm, encouraging] You gotta break those. Hit Square.",
+  "seconds": 2.4
+ },
+ "spin.bump.switch": {
+  "words": "[warm, encouraging] You gotta break those. Hit Y.",
+  "seconds": 2.44
+ },
+ "spin.bump.touch": {
+  "words": "[warm, encouraging] You gotta break those. Hit Spin.",
+  "seconds": 2.39
+ },
+ "spin.bump.xbox": {
+  "words": "[warm, encouraging] You gotta break those. Hit X.",
+  "seconds": 2.41
+ },
+ "spin.button.keys": {
+  "words": "[warm, relaxed] Try the other button. Hit F.",
+  "seconds": 2.15
+ },
+ "spin.button.ps": {
+  "words": "[warm, relaxed] Try the other button. Hit Square.",
+  "seconds": 2.16
+ },
+ "spin.button.switch": {
+  "words": "[warm, relaxed] Try the other button. Hit Y.",
+  "seconds": 2.14
+ },
+ "spin.button.touch": {
+  "words": "[warm, relaxed] Try the other button. Hit Spin.",
+  "seconds": 2.23
+ },
+ "spin.button.xbox": {
+  "words": "[warm, relaxed] Try the other button. Hit X.",
+  "seconds": 2.2
+ },
+ "spin.close": {
+  "words": "[warm, encouraging] Get a little closer, then spin.",
+  "seconds": 2.63
+ },
+ "spin.clutch": {
+  "words": "[warm, relaxed] Just tap it. One tap, one spin.",
+  "seconds": 2.79
+ },
+ "spin.know": {
+  "words": "[relaxed, upbeat] You know what to do. Smash ’em!",
+  "seconds": 2.22
+ },
+ "spin.nudge.keys": {
+  "words": "[warm, encouraging] Get up close, and hit F.",
+  "seconds": 2.17
+ },
+ "spin.nudge.ps": {
+  "words": "[warm, encouraging] Get up close, and hit Square.",
+  "seconds": 2.2
+ },
+ "spin.nudge.switch": {
+  "words": "[warm, encouraging] Get up close, and hit Y.",
+  "seconds": 2.16
+ },
+ "spin.nudge.touch": {
+  "words": "[warm, encouraging] Get up close, and hit Spin.",
+  "seconds": 2.3
+ },
+ "spin.nudge.xbox": {
+  "words": "[warm, encouraging] Get up close, and hit X.",
+  "seconds": 2.23
+ },
+ "spin.over": {
+  "words": "[happy] Sweet, right over the top.",
+  "seconds": 2.17
+ },
+ "spin.yes": {
+  "words": "[happy] All right! Nice one!",
+  "seconds": 2.17
+ },
+ "spine.again": {
+  "words": "[warm, encouraging] Almost! You’ll get the next one.",
+  "seconds": 2.09
+ },
+ "spine.carry": {
+  "words": "[warm, relaxed] Let go of jump, then tap it at the top.",
+  "seconds": 2.63
+ },
+ "spine.early": {
+  "words": "[warm, encouraging] A little early. Wait till you’re in the air.",
+  "seconds": 2.77
+ },
+ "spine.foot": {
+  "words": "[relaxed, upbeat] Hold jump and run to get back on.",
+  "seconds": 2.36
+ },
+ "spine.late": {
+  "words": "[warm, encouraging] A little sooner, right as you take off.",
+  "seconds": 2.43
+ },
+ "spine.name": {
+  "words": "[happy] That’s called a spine transfer. So cool.",
+  "seconds": 3.21
+ },
+ "spine.near": {
+  "words": "[warm, encouraging] Wait for the wall in the middle.",
+  "seconds": 1.62
+ },
+ "spine.now": {
+  "words": "[quick] Now!",
+  "seconds": 0.63
+ },
+ "spine.push": {
+  "words": "[warm, encouraging] Hold right, and tap jump.",
+  "seconds": 2.12
+ },
+ "spine.quick": {
+  "words": "[warm, relaxed] Just a quick tap, right at the top.",
+  "seconds": 2.43
+ },
+ "spine.see.keys": {
+  "words": "[quick, excited] That’s where you tap Space!",
+  "seconds": 1.56
+ },
+ "spine.see.ps": {
+  "words": "[quick, excited] That’s where you tap X!",
+  "seconds": 1.5
+ },
+ "spine.see.switch": {
+  "words": "[quick, excited] That’s where you tap B!",
+  "seconds": 1.44
+ },
+ "spine.see.touch": {
+  "words": "[quick, excited] That’s where you tap Jump!",
+  "seconds": 1.52
+ },
+ "spine.see.xbox": {
+  "words": "[quick, excited] That’s where you tap “A”!",
+  "seconds": 1.52
+ },
+ "spine.tap": {
+  "words": "[warm, encouraging] Keep holding right, and tap jump at the top.",
+  "seconds": 2.76
+ },
+ "spine.wait": {
+  "words": "[quick, building up] Get ready...",
+  "seconds": 0.93
+ },
+ "spine.yes": {
+  "words": "[happy, excited] Dude! That was a spine transfer!",
+  "seconds": 2.57
+ },
+ "stop.yes": {
+  "words": "[warm, relaxed] That’s a checkpoint. It saves your spot.",
+  "seconds": 2.44
+ },
+ "story.board": {
+  "words": "[warm, relaxed] First, let’s find your board.",
+  "seconds": 1.93
+ },
+ "story.pool": {
+  "words": "[relaxed, upbeat] No waves today, so let’s skate the old pool.",
+  "seconds": 3.1
+ },
+ "take": {
+  "words": "[relaxed, upbeat] Watch this, I’ll show you.",
+  "seconds": 1.64
+ },
+ "take2": {
+  "words": "[warm, relaxed] Here, let me show you.",
+  "seconds": 1.6
+ },
+ "turn.ask": {
+  "words": "[relaxed, upbeat] The path turns here. Go right.",
+  "seconds": 2.13
+ },
+ "turn.further": {
+  "words": "[warm, encouraging] Go up first, then turn right.",
+  "seconds": 2.2
+ },
+ "turn.nudge": {
+  "words": "[relaxed, upbeat] This way, over to the right.",
+  "seconds": 1.8
+ },
+ "turn.right": {
+  "words": "[warm, encouraging] You’re at the corner. Now go right.",
+  "seconds": 2.22
+ },
+ "updown": {
+  "words": "[warm, relaxed] From here on, it’s just left and right.",
+  "seconds": 2.49
+ },
+ "view": {
+  "words": "[happy, content] Man, look at that view.",
+  "seconds": 2.31
+ },
+ "yours": {
+  "words": "[happy] All right, go for it!",
+  "seconds": 1.81
+ }
+}

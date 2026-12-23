@@ -68,6 +68,9 @@ import { afterPresentationPaint, presentationAssets, warmPresentationTextures, w
 import { LoadingVortexPresentation } from './loadingVortex';
 import { loadingTitleAtlasUrl } from './loadingTitle';
 import { forgetRetiredFeatureData, installLocalResetListener } from "./localGameStorage";
+import { FIRST_LEVEL_ID, OPENS_NEW_GAME, firstSteps } from "./firstSteps";
+import type { Coach } from "./coach/coach";
+import { coachFor } from "./coach/courses";
 import { Input } from "./input";
 import { requiresTerrainSupportBuildCheck } from "./terrainSupportBudget";
 import {
@@ -1483,6 +1486,14 @@ const competitionUI = new CompetitionPresentation(handleCompetitionAction, {
 });
 const bossUI = new BossPresentation();
 const gameInterface = new GameInterfaceSurface(competitionUI, bossUI);
+/** The friend beside you on the first level (src/coach/). He belongs to one built Level, and every other has none. */
+let coach: Coach | null = null;
+function syncCoach(): void {
+  if (coach?.level === level) return;
+  coach?.dispose();
+  coach = coachFor(level, firstSteps, import.meta.env.BASE_URL);
+  gameInterface.coach = coach?.screen ?? null;
+}
 const campaign = new CampaignStore();
 let worldMapController: WorldMapController | null = null;
 let worldMapUI: WorldMapUI | null = null;
@@ -1753,6 +1764,7 @@ const player = new Player(scene);
 let runStartInventory = { lives: player.lives, fruit: player.fruit };
 player.onWipeout = () => competition?.bail();
 player.onPresentationRestart(() => recorder.forgetStartPoses());
+player.onPresentationRestart(() => coach?.restart());
 const playerAnimationBinding = RigBinding.fromDefinition(player.animationRig.root,
   withSkatePresentationRig(RigBinding.fromSculptRuntime(player.animationRig.root, { strict: false }).definition), { strict: false });
 const playerAnimationStarter = createPlayerStarterAnimationSuite(
@@ -1880,7 +1892,7 @@ gameFlow = new GameFlowUI(
   campaign,
   {
     onDeveloperChromeChange: (visible) => ui.setDebugMessagesEnabled(visible),
-    onNewGame: startNewCampaign,
+    onNewGame: startFirstAdventure,
     onLoadGame: loadCampaign,
     onSaveGame: saveCampaignFromWarp,
     onAutosaveChange: setCampaignAutosave,
@@ -2288,6 +2300,44 @@ function applyGamePlayMode(mode: GamePlayMode): void {
 
 function guardGameplayFromMenu(): void {
   input.armMenuReleaseGuard();
+}
+
+/** A first New Game on this device can open on the beach (OPENS_NEW_GAME); later ones go straight to the map. */
+function startFirstAdventure(slot: number): void {
+  if (!OPENS_NEW_GAME || firstSteps.done) { startNewCampaign(slot); return; }
+  campaignMapOriginId = "warproom";
+  pendingMapUnlockReveal = [];
+  guardGameplayFromMenu();
+  void gameFlow.transition(async () => {
+    const save = campaign.newGame(slot);
+    player.lives = save.lives;
+    player.fruit = save.fruit;
+    // A first level that will not build must never block New Game: the map opens instead.
+    if (!switchLevel(FIRST_LEVEL_ID, false, true) && !switchLevel("warproom", false, true)) return;
+    paused = false;
+    try {
+      await prepareActivePresentationAssets();
+    } catch (error) {
+      console.error("Could not prepare the first level; opening the Island Map.", error);
+      if (!switchLevel("warproom", false, true)) throw error;
+      await prepareActivePresentationAssets();
+    }
+    gameFlow.hide();
+  });
+}
+
+/** The gate leads straight onto the map: no score sheet for a first walk on the beach. */
+function finishFirstAdventure(): void {
+  player.bankFlyingFruit();
+  campaign.updateInventory(player.lives, player.fruit);
+  if (!shellBypass) firstSteps.finish(); // an inspection run leaves the player's own record alone
+  guardGameplayFromMenu();
+  void gameFlow.transition(async () => {
+    if (!switchLevel("warproom", false, true)) return;
+    paused = false;
+    await prepareActivePresentationAssets();
+    gameFlow.hide();
+  });
 }
 
 function startNewCampaign(slot: number): void {
@@ -2974,6 +3024,10 @@ function flushPendingCompletion(): void {
     ui.setTimeTrial(false);
     level.setTimeTrial(false);
     showTimeTrialResults(completion.time);
+    return;
+  }
+  if (current.id === FIRST_LEVEL_ID) {
+    finishFirstAdventure();
     return;
   }
   showCampaignResults();
@@ -4870,6 +4924,7 @@ function advanceFrame(nowMs: number): void {
   if(reportStage!==reportedPresentationStage){reportedPresentationStage=reportStage;recordPresentationStage(reportStage);}
   if(graphicsRecovery.lost)return;
   if (!allowRenderFrame(nowMs)) return;
+  syncCoach();
   renderer.info.reset();
   const rawDt = clock.getDelta();
   const dt = launchReview ? (launchReview.rate === 0 ? launchReview.advance : Math.min(rawDt, .1)*launchReview.rate) : Math.min(rawDt, 0.1);
@@ -4925,6 +4980,8 @@ function advanceFrame(nowMs: number): void {
   }
   gameFlow.update(nowMs);
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
+  // (a take plays back without him: it already holds whatever he pressed)
+  coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
   const inSoundLab = current.id === SOUND_CHECK_ID;
   if ((inSoundLab || soundTraceEnabled) && !gameFlow.blocksGameplay && !editor.active && !paused) {
     if (soundCheckHud && soundCheckHud.inLab !== inSoundLab) {
@@ -5088,7 +5145,8 @@ function advanceFrame(nowMs: number): void {
   settleParkArrival();
   // (nothing is stepped over the hole where a Shopify park's ground will be)
   // (a boss may hold the simulation's clock for an instant: the blow that tells)
-  acc = level.parkPending ? 0 : acc + (level.boss ? level.boss.scaleTime(dt) : dt);
+  // (and the coach may slow it down round a button that is hard to hit)
+  acc = level.parkPending ? 0 : acc + (level.boss ? level.boss.scaleTime(dt) : coach && !replayer.active ? coach.scaleTime(dt) : dt);
   let simSteps = 0;
   // Tiny epsilon prevents an exact half+half tick from being stranded one RAF
   // by binary floating-point error (the visible symptom is another repeated
@@ -5139,7 +5197,7 @@ function advanceFrame(nowMs: number): void {
     // Snapshot the controls before movement can remap them. The HUD-dependent
     // competition finish neither consumes playback nor extends the recording.
     const recording = gameplayStep && !replayer.active;
-    if (recording) recorder.record(input, player.camDir);
+    if (recording) { coach?.lend(input); recorder.record(input, player.camDir); }
     // The board's wall kick as the Shopify park draws it, wherever its rules hold.
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
@@ -5173,6 +5231,7 @@ function advanceFrame(nowMs: number): void {
     // Player.step authors the fixed pose. Only now is the simulation tick
     // complete and safe to publish to rendering.
     player.commitRenderStep(level);
+    if (recording) coach?.step(CONST.fixedStep, player, input);
     input.consumeEdges(); // one press = one step
     acc = Math.max(0, acc - CONST.fixedStep);
     simSteps++;
@@ -5303,6 +5362,7 @@ function advanceFrame(nowMs: number): void {
   // then opaque color+depth for refraction/intersection/caustics, then the
   // main water draw and coast-only post chain. In lite mode the ocean's
   // quality switch makes these hooks a cheap feature-disable path.
+  coach?.place(camera, player, dt);
   renderGameplayScene(dt, true, level.hudMode !== "hub");
   // Fruit, icons and the HUD were composed together above.
     frameStats.cameraTargetX = camTarget.x;
@@ -5356,6 +5416,7 @@ requestAnimationFrame(frame);
   getLaunchCameraDiagnostics: () => launchCamera.diagnostics,
   getParkCameraDiagnostics: () => parkChaseCamera.diagnostics,
   getCompetition: () => competition,
+  getCoach: () => coach,
   competitionUI,
   competitionTuning: COMPETITION_TUNING,
   competitionRoster: COMPETITORS,

@@ -358,5 +358,10 @@
   "Menu": "Menu",
   "View": "Affichage",
   "Plus": "Plus",
-  "Minus": "Moins"
+  "Minus": "Moins",
+  "Tap": "Appuyez",
+  "Hold": "Maintenez",
+  "Drag": "Glissez",
+  "Let go!": "Lâchez !",
+  "Space": "Espace"
 }

@@ -150,6 +150,9 @@ class SfxEngine {
   private master: GainNode | null = null;
   private sfxBus: GainNode | null = null;
   private musicBus: GainNode | null = null;
+  private sfxDuck: GainNode | null = null;
+  private musicDuck: GainNode | null = null;
+  private voiceBus: GainNode | null = null;
   private sfxVolume = 1;
   private musicVolume = 1;
   private buffers = new Map<string, AudioBuffer>();
@@ -255,8 +258,17 @@ class SfxEngine {
         this.musicBus = this.ctx.createGain();
         this.sfxBus.gain.value = this.sfxVolume;
         this.musicBus.gain.value = this.musicVolume;
-        this.sfxBus.connect(this.master);
-        this.musicBus.connect(this.master);
+        // The ducks sit after the user-volume buses: a spoken line lowers the
+        // world without touching either setting. The voice has its own way out.
+        this.sfxDuck = this.ctx.createGain();
+        this.musicDuck = this.ctx.createGain();
+        this.voiceBus = this.ctx.createGain();
+        this.voiceBus.gain.value = this.sfxVolume;
+        this.sfxBus.connect(this.sfxDuck);
+        this.musicBus.connect(this.musicDuck);
+        this.sfxDuck.connect(this.master);
+        this.musicDuck.connect(this.master);
+        this.voiceBus.connect(this.master);
         this.master.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
@@ -594,6 +606,24 @@ class SfxEngine {
     this.musicVolume = options.musicVolume;
     if (this.sfxBus) this.sfxBus.gain.value = this.sfxVolume;
     if (this.musicBus) this.musicBus.gain.value = this.musicVolume;
+    if (this.voiceBus) this.voiceBus.gain.value = this.sfxVolume;
+  }
+
+  /** The spoken-line output: outside the one-shot cap, stopLoops() and the ducks. */
+  get voice(): { ctx: AudioContext; bus: GainNode; volume: number } | null {
+    return this.ctx && this.voiceBus ? { ctx: this.ctx, bus: this.voiceBus, volume: this.sfxVolume } : null;
+  }
+
+  /** Lower the world under speech; 1 restores it. Call on a change, not every frame. */
+  duck(effects = 1, music = effects, seconds = .07): void {
+    const now = this.ctx?.currentTime ?? 0;
+    for (const [node, level] of [[this.sfxDuck, effects], [this.musicDuck, music]] as const) {
+      if (!node) continue;
+      if (node.gain.setTargetAtTime) {
+        node.gain.cancelScheduledValues(now);
+        node.gain.setTargetAtTime(level, now, seconds);
+      } else node.gain.value = level;
+    }
   }
 
   stopLoops(): void {

@@ -15,6 +15,9 @@ export const INPUT_BINDINGS = {
   mapLevelSelect: { key: 'Tab', button: 17 },
   up: { key: 'ArrowUp', button: 12 }, down: { key: 'ArrowDown', button: 13 },
   left: { key: 'ArrowLeft', button: 14 }, right: { key: 'ArrowRight', button: 15 },
+  // Movement is an axis, not a button. These two exist for prompts only: the key and button named here are the
+  // nearest single control (W or D, and the stick's own click). `resolve` draws the stick or the movement keys.
+  move: { key: 'KeyW', button: 10 }, moveSide: { key: 'KeyD', button: 10 },
 } as const;
 export type InputAction = keyof typeof INPUT_BINDINGS;
 export function actionButtonDown(pad: Gamepad | null, action: InputAction): boolean {
