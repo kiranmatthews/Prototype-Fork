@@ -527,8 +527,9 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
   // THE ALLEY. From the rope he looks down on a deck like a bowling alley: a crab keeps it, and before the first net lie six boxes.
   // Two beats after his landing they meet. Spun from straight behind, the crab is the ball and takes all six, and he runs on through
   // where they were. Stepped on, it throws him past them, onto the net or before it. Jumped over, it leaves them to him. And there is
-  // room to go round it all. (The checkpoint stands where he lands, a Spin and a breath before the one at the crab.)
-  const edge = S + 14.9, step = 8.4, up = 1.5, side = 2.2, crab = S + 8.3, pins = S + 13.1;
+  // room to go round it all. (The checkpoint stands where he lands: whoever bumps into it and only then Spins is off at full speed
+  // at once, and needs the way from there for his next Spin to be ready in time. A jump at once from there comes down short of it.)
+  const edge = S + 16.7, step = 8.4, up = 1.5, side = 2.2, crab = S + 10.1, pins = S + 14.9;
   pier(S, edge, PY, 'Zig-zag: the alley');
   checkpointAt(on(S + 3.2, 0, PY), 'before the nets');
   foeOn('grunt', crab, 0, PY, 'Zig-zag: the crab in the alley', { range: .2, speed: .5, wake: 8 });
@@ -560,7 +561,7 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
   checkpointAt(on(S + 9, 0, PY), 'before the wave'); // (where he runs on: the last net throws him over the first six metres of the deck)
   for (let i = 0; i < n; i++) {
     const s = edge + i * HOP, right = i % 2 === 1, dx = right ? side : -side;
-    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(3), phase: r((right ? 1 : -1) * Math.PI / 2 - swung(3.72 + 2 * i)), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
+    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(3), phase: r((right ? 1 : -1) * Math.PI / 2 - swung(4.15 + 2 * i)), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
     for (const post of [dx - len - 1.2, dx + len + 1.2]) column('timber', BEND.x + post, BED, BEND.z - s - 1.7, .5, PY - .4 - BED, .42, 10); // (its gallows go on down to the sea)
     if (i < n - 2) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
   }
@@ -653,14 +654,14 @@ const TURN = { radius: 14, run: 18.4, end: 15, x: 0, y: 0, z: 0 };
   const arcAt = quarter(0, -3 - TURN.run, -2.4 - slope * TURN.run, 0, -1, 1, 0, TURN.radius, slope);
   const deep = r(TURN.y - 1.3);
   rail(on(s0, 0, y0), [[0, 0, 0], [0, -3, -2.4], [0, -3 - TURN.run, -2.4 - slope * TURN.run], ...arcAt, [TURN.radius + TURN.end, -turn, -3.6]], deep, 'Turn: the rail back out', .2);
-  // A RIDE FOR THE HANDS, all of it before him while he hangs over the last lip, and where a thing is says what to do with it. Steel,
-  // threaded on the rail: hopped, off on two and on again on three. Wood on the rail: ridden through, on four and six. Wood beside
+  // A RIDE FOR THE HANDS, all of it before him while he hangs over the last lip, and where a thing is says what to do with it. Steel
+  // across the rail: hopped, off on two and on again on three. Wood on the rail: ridden through, on four and six. Wood beside
   // the rail: a Spin has it, on five and seven. Eight is the checkpoint. (Steel only throws him off, down to the landing; that lies
   // so deep because what he hops he must be able to ride under.)
   const steel = s0 + 14.6, onRail = (beyond: number, aside: number): [number, number, number] => { // (so many metres past where it begins to turn)
     const a = Math.min(beyond / TURN.radius, Math.PI / 2), past = beyond - TURN.radius * a, wide = TURN.radius + aside;
     return [r(BEND.x + TURN.radius - wide * Math.cos(a) + past), r(y0 - 2.4 - slope * (TURN.run + beyond)), r(BEND.z - s0 - 3 - TURN.run - wide * Math.sin(a))]; };
-  crateOn(steel, 0, r(y0 - 2.4 - slope * (steel - s0 - 3) - .6), 'metal', 'Turn: steel on the rail, to be hopped');
+  for (const dx of [-1, 0, 1]) crateOn(steel, dx * G, r(y0 - 2.4 - slope * (steel - s0 - 3) - .6), 'metal', 'Turn: steel across the rail, to be hopped'); // (three abreast: the one on the rail he hides from himself)
   const hits = [5.5, 12.2, 20.4, 28.1];
   hits.forEach((at, i) => crate(0, 0, 'wood', `Turn: wood ${i % 2 ? 'beside' : 'on'} the rail, on ${i + 4}`, { p: onRail(at, i % 2 ? 1.75 : 0) }));
   // (and the slow way round under it: its edges are no rails, or he would find them before he found the rail. As wide as the pipe
