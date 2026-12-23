@@ -13,6 +13,7 @@ This is the Codex/sol fork of
 - [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.
 - [Unity-backport level primitives](docs/UNITY_BACKPORT_PRIMITIVES.md)
 - [Level-editor round-trip contract](docs/EDITOR_ROUNDTRIP.md)
+- [Park kit](docs/PARK_KIT.md): sculpted skateparks from code, in a toon look of their own. The grey box of the [Motu Beach Invitational](docs/MOTU_BEACH_PARK.md) is built with it.
 - [Universal ground-query acceleration](docs/GROUND_QUERY_ACCELERATION.md)
 - [Unity Surf Cruiser skateboard + shape lab port](docs/UNITY_SKATEBOARD_WEB_PORT.md)
 - [Unity spin effects + orbital-ring lab port](docs/UNITY_SPIN_EFFECTS_WEB_PORT.md)

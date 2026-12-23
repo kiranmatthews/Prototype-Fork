@@ -2,7 +2,7 @@
 
 Generated from the game catalogue with `node tools/player-foley/inventory.mjs --write`. See the [listening guide](PLAYER_FOLEY.md) and [trigger map](PLAYER_SOUND_MAP.md).
 
-72 registered levels, 68 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
+73 registered levels, 69 with source component lists. These generated levels require live inspection instead of a static component scan — jungle, dark, warproom, beachfront.
 
 ## Surface tags
 
@@ -10,8 +10,8 @@ This column runs the material resolver with the texture name alone. A tag marked
 
 | Texture | Pieces | Texture alone | Example level and part |
 | --- | ---: | --- | --- |
-| (untagged) | 9123 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
-| solid | 1645 | support | treehouse-trail / Exact visible river stone support 1 |
+| (untagged) | 9128 | support | treehouse-trail / Secluded bonus nook behind the left corridor planting |
+| solid | 1646 | support | treehouse-trail / Exact visible river stone support 1 |
 | pavement | 623 | concrete | flats / ramp |
 | desert-trail | 574 | dirt | bryce-canyon / Packed sandstone trail 64 |
 | stone | 318 | stone | flats / wall |
@@ -125,7 +125,8 @@ This table identifies candidate fixtures by their source components. Some cues d
 | bonus-cinder-sanctum | 192 | 3 | box, firetiki, fuse/switch, gate, pit, torch |
 | bonus-powderkeg-peak | 97 | 7 | box, crumble, crusher, fuse/switch, gate, pit, torch |
 | caldera-vert | 13 | 2 | checkpoint, gate, vertramp |
-| rusty-rails | 9 | 1 | checkpoint, gate |
+| utu-boys | 10 | 2 | checkpoint, gate |
+| rusty-rails | 10 | 2 | checkpoint, gate |
 | codex-lab | 4769 | 3 | bonusplatform, box, checkpoint, clock, crystal, enemy, fuse/switch, gate, mover, pit, rail, vertramp |
 | side-pipe-lab | 423 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
 | side-pipe-lab-forward | 416 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |

@@ -125,7 +125,7 @@ vec3 pkCloth(out vec3 facing) {
   float belly = lz * p * (sin(breath * PK_TAU + seed) * .15 + .85);
   float out_ = o * d3.y * l * belly + o * d3.z * l * gust * wave;
   float down = i - sag * (1. - clamp(p, 0., 1.) * .55) * 4. * max(s * (1. - s), 0.);
-  return origin + pkTurn3(turn, vec3(r, down, out_));
+  return origin + pkTurn3(turn, vec3(vec2(r, down) + uv, out_)); // (uv: how far a point of a cloth that is no rectangle hangs from its place in one. The archive's are all rectangles, and carry none)
 }
 #endif
 

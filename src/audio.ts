@@ -53,6 +53,9 @@ export const FILES: Record<string, string> = {
   rooftopThunder: 'weather/rooftop-thunder.wav',
   carlisleWater: 'carlisle/harbour-water.wav',
   carlisleWind: 'carlisle/coastal-wind.wav',
+  utuTwin: 'utu-boys/twin.wav', // the Utu Boys' engines, and the slab they drag (tools/utu-boys/engines.mjs)
+  utuEight: 'utu-boys/eight.wav',
+  utuDrag: 'utu-boys/drag.wav',
   enemyCrabStep: 'enemies/crab-step.wav',
   enemyCrabClack: 'enemies/crab-clack.wav',
   enemySpikerStep: 'enemies/spiker-step.wav',
@@ -100,7 +103,7 @@ export function boardTake(kind: keyof typeof BOARD_TAKES): string {
 
 // Long environment beds are requested by their owning scenery, rather than
 // adding several megabytes to every level's initial sound bank.
-const DEFERRED = new Set([...TRASHCAN_SOUNDS, 'hedgeRustle', 'carlisleWater', 'carlisleWind','bridgeStepLeft','bridgeStepRight','bridgeLand']);
+const DEFERRED = new Set([...TRASHCAN_SOUNDS, 'hedgeRustle', 'carlisleWater', 'carlisleWind', 'utuTwin', 'utuEight', 'utuDrag', 'bridgeStepLeft','bridgeStepRight','bridgeLand']);
 
 interface LoopChannel {
   src: AudioBufferSourceNode;

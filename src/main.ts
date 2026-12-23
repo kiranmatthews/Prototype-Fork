@@ -83,6 +83,7 @@ import {
   findLevel,
   saveUserLevel,
   deleteUserLevel,
+  isBuiltin,
   restoreBuiltin,
   adoptLegacyLevels,
   starterCustomLevel,
@@ -331,7 +332,7 @@ let mapIslandLighting:MapIslandLighting|undefined;
 function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   drownedCrownLighting?.update(focusX,focusY+1,focusZ);
   const desert=isDesertCanyonLevel(current.id);
-  const park=!desert&&(!!level.shopifyPark||!!level.shopifySet);
+  const park=!desert&&level.shopifyLook;
   const shadowHalf = desert ? DESERT_SHADOW_HALF : document.body.classList.contains("game-world-map")
     ? MAP_SHADOW_HALF
     : park ? PARK_SHADOW_HALF : SHADOW_HALF;
@@ -374,6 +375,15 @@ function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
     level.boss.worldDirectionToLevel(THREE.Object3D.DEFAULT_UP,hemi.position);
     level.boss.worldDirectionToLevel(bossGlowDirection,fill.position).multiplyScalar(40);
     bossLighting=true;
+    // An encounter that travels brings its own light with it.
+    const mood=level.boss.lighting;
+    if(mood&&!editorViewActive){
+      offset=authoredSunOffset.copy(mood.keyFrom).normalize().multiplyScalar(90);fill.position.copy(mood.fillFrom).multiplyScalar(40);
+      hemi.color.copy(mood.sky);hemi.groundColor.copy(mood.ground);hemi.intensity=mood.ambient;
+      sun.color.copy(mood.key);sun.intensity=mood.keyed;fill.color.copy(mood.fill);fill.intensity=mood.filled;
+      if(scene.fog instanceof THREE.Fog){scene.fog.color.copy(mood.fog);scene.fog.near=mood.near;scene.fog.far=mood.far;}
+      if(scene.background instanceof THREE.Color)scene.background.copy(mood.fog);
+    }
   }else if(bossLighting){hemi.position.set(0,1,0);bossLighting=false;}
   const heatSun = competition && isCompetitionLevel(current.id) && !editorViewActive
     ? (current.id==='jungle-cup'?motuHeatLook(competition.runNumber):competition.heatLook).sunOffset : null;
@@ -1404,6 +1414,7 @@ async function warmDestinationPresentation(): Promise<void> {
     else updateSunShadow(player.pos.x, player.pos.y - 1, player.pos.z);
     ui.setHUD(currentHudState(), 0);
     recordPresentationStage('destination:texture-upload');
+    if(level.boss?.warm){level.boss.warm(true);player.warmSpin(true);}
     await warmPresentationTextures(renderer,scene);
     recordPresentationStage('destination:scene-warmup');
     const puffPreparation = (['alpha','add'] as const).map(style=>puffs.createPresentationProxy(style));
@@ -1414,7 +1425,7 @@ async function warmDestinationPresentation(): Promise<void> {
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat}))],
         LITE_RENDER||!coastPost?.active?puffPreparation:[]);
-    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); }
+    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); if(level.boss?.warm){level.boss.warm(false);player.warmSpin(false);} }
   }
 }
 
@@ -2720,7 +2731,14 @@ function enterCampaignLevel(targetId: string, forfeitCurrentRun = false): void {
 async function downloadGreyboxLevel(id: string): Promise<void> {
   const { entry, bonus, bonusEntry } = await loadGreyboxLevel(id);
   if (bonus) registerBonusLevel(entry.id, bonus);
+  // An edit kept in this browser wins over a level's own data. Where the slot holds a park of its own now (`toonPark`), an
+  // edit of the copy it held before would hide it: it is kept as a level of its own instead.
+  const edit = isBuiltin(entry.id) ? null : findLevel(entry.id);
   registerLevelSource(entry);
+  if (edit?.data && !edit.data.toonPark && entry.data?.toonPark) {
+    const kept = saveUserLevel({ id: '', name: `Old ${entry.name.replace(' (Grey Box)', '')}`, data: edit.data });
+    if (findLevel(kept)?.data) restoreBuiltin(entry.id);
+  }
   if (bonusEntry) registerLevelSource(bonusEntry);
 }
 
@@ -4012,9 +4030,9 @@ function applyQueuedDebugLevel(): void {
 }
 
 /** The level picker lists greybox copies before their data is downloaded: picking or editing one
- * downloads it first, then repeats the request. */
+ * downloads it first, then repeats the request. (An edited one too: its original has to be there to go back to.) */
 function downloadGreyboxThen(id: string, then: () => void): boolean {
-  if (findLevel(id) || !isGreyboxLevel(id)) return false;
+  if (!isGreyboxLevel(id) || isBuiltin(id)) return false;
   void downloadGreyboxLevel(id).then(() => { ui.refreshLevels(); then(); },
     error => console.error(`Could not download the greybox level ${id}.`, error));
   return true;
@@ -4389,9 +4407,13 @@ function updateCamera(dt: number): void {
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
 }
 
+const CAMERA_UP = new THREE.Vector3(0, 1, 0);
 function updateBaseCamera(dt: number): void {
   const subject = player.renderPosition;
-  const cameraValues = level.cameraRig ?? TUNING;
+  // A kite route frames its own reveals, flights and set pieces by distance along the course.
+  const kiteShot = level.kiteRoute && player.kiteRouteDistance >= 0
+    ? level.kiteRoute.framing(player.kiteRouteDistance, level.cameraRig ?? TUNING, level.cameraAirLift ?? TUNING.camAirLift) : null;
+  const cameraValues = kiteShot ?? level.cameraRig ?? TUNING;
   if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active) {
     worldMapController.frameCamera(camera, dt);
     if(!editorViewActive)mapIslandLighting?.update(worldMapController.destinationKey,dt);
@@ -4584,7 +4606,7 @@ function updateBaseCamera(dt: number): void {
   // global tuning, camera yaw, or the player's camera-relative input frame.
   const springFollow = player.launchCameraPresentation !== null || launchCamera.diagnostics.weight > 0;
   // A wall-kick chain climbs far past what the ground anchor frames; the rig rides up with it.
-  const airLift = swimmingView||waterDeath!==null||springFollow ? 1 : Math.max(level.cameraAirLift ?? TUNING.camAirLift, boulderF, sideF, player.wallPlantCameraLift ?? 0);
+  const airLift = swimmingView||waterDeath!==null||springFollow ? 1 : Math.max(kiteShot?.follow ?? level.cameraAirLift ?? TUNING.camAirLift, boulderF, sideF, player.wallPlantCameraLift ?? 0);
   // Full-follow centres the visible posed rider, not just the feet that own
   // collision. The readonly pose offset is zero on ordinary upright support.
   const poseYOffset = level.cameraAirLift === 1 ? (player.cameraPoseYOffset ?? 0) : 0;
@@ -4597,6 +4619,7 @@ function updateBaseCamera(dt: number): void {
     : null;
   const laneOrigin = laneTarget ? level.cameraLanePointAhead(cameraLaneCursor, 0, cameraLaneOrigin) : null;
   if(!twistingAir||snapped)cameraViewForward.copy(cameraLaneHeading.step(laneOrigin, laneTarget, camF, dt, snapped));
+  if (kiteShot?.look) cameraViewForward.applyAxisAngle(CAMERA_UP, -THREE.MathUtils.degToRad(kiteShot.look));
   camTarget.set(
     subject.x - cameraViewForward.x * framing.distance,
     effY + framing.height,
@@ -4677,6 +4700,11 @@ function updateBaseCamera(dt: number): void {
   // roll would say nothing about it. Applied AFTER lookAt, which rewrites the
   // orientation from scratch each frame, so the roll is about the view axis and
   // never accumulates.
+  const knock = level.kiteSetPieces?.shake ?? 0;
+  if (knock > 0) {
+    const k = knock * knock * .16, t = player.runTime * 41;
+    camera.position.x += Math.sin(t) * k; camera.position.y += Math.sin(t * 1.31 + 1) * k;
+  }
   const meter = player.balanceMeter;
   const rollGoal =
     meter && meter.mode === "grind"
@@ -5581,6 +5609,8 @@ async function prepareStartupPresentation(): Promise<void> {
   if (startupGreyboxId) {
     // Opened like a level picked from the MENU, once its data has arrived.
     void downloadGreyboxLevel(startupGreyboxId).then(() => {
+      // (the editor came back on this very level: it stays, and its buttons learn that there is an original)
+      if (localStorage.getItem("solProtoEditorOpen") === "1" && localStorage.getItem("solProtoEditorTarget") === startupGreyboxId) { loadedEditor?.syncFileButtons(); return; }
       queuedDebugLevel = startupGreyboxId;
       applyQueuedDebugLevel();
     }, error => console.error(`Could not download the greybox level ${startupGreyboxId}.`, error));
