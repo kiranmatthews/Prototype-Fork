@@ -7646,6 +7646,7 @@ export class Player {
         if (this.looseBoard) { this.flyBoardVel.copy(velocity); this.flyBoardAng.copy(spin); }
         if (this.boardG) this.boardG.visible = false;
       },
+      looseDeck: () => this.looseBoard?.root.position ?? null,
       shatter: (style, velocity, origin) => {
         this.breakApart ??= new CharacterBreakApart(this.bodyGroup);
         const at = this.bodyGroup.getWorldPosition(new THREE.Vector3()), under = ground(at.x, at.z, at.y + 1.6);
@@ -29422,7 +29423,8 @@ export class Player {
     origin ??= this.runLevel.killBoxes.find(box => box.intersectsBox(this.playerBox))?.getCenter(new THREE.Vector3());
     if (!drama.fatalKind) {
       const lost = cause === 'pit' || !origin && this.groundHit?.lethal && this.pos.y < this.kiteFrame.y - 2;
-      const side = origin ? Math.sign(_renderDelta.copy(this.pos).sub(origin).dot(this.axisL)) : 0;
+      const side = cause === 'balance' ? Math.sign(this.balance) // the way the needle went
+        : origin ? Math.sign(_renderDelta.copy(this.pos).sub(origin).dot(this.axisL)) : 0;
       drama.fatal(lost ? 'fall' : cause === 'crush' ? 'crush' : cause === 'balance' ? 'balance' : 'hit', side || this.stance);
     }
     this.captureWipeoutVelocity(BAIL_TARGET);
