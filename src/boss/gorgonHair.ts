@@ -214,19 +214,22 @@ export class Lock {
     else if (this.mode === 'rear') this.snake.sway(.5, .4, 1.4, clock * 3 + this.index);
     else if (this.mode === 'stuck' && this.t < .4) this.snake.sway(0, Math.exp(-this.t * 9) * 1.1, 1.5, this.t * 40);
     this.stepWhips(dt, stuck, riderS);
-    if (stone) { this.stepStone(dt); return; }
+    if (stone) { this.stepStone(dt, riderS); return; }
     if (stuck) this.snake.bakeRail(.9, .5);
     this.snake.rail.grindable = stuck && this.caught && this.t > .1;
   }
 
   /** Stone: the light runs down it, and after a while it starts to go from the near end. `ridden` holds the line under him still. */
   ridden = false;
-  private stepStone(dt: number): void {
+  private stepStone(dt: number, riderS: number): void {
     const { snake } = this, length = this.length;
     snake.stone = clamp(this.t / .22, 0, 1); snake.gape = 1;
     if (this.t > this.stands) this.gone = Math.min(length - 3, this.gone + dt * 8.5);
     // Drawn from its teeth back; the line is measured the same way.
     const u = (d: number): number => 1 - clamp(d / length, 0, 1), { holes } = snake; holes.length = 0;
+    // (whoever has missed it runs into the broken end from below, and so much of that comes away round him: it is no more than stone, and rotten)
+    if (this.missed) { const at = (riderS - this.headS) / Math.max(1, -this.root.z - this.headS) * length, gap = this.gaps.find(one => at > one.from && at < one.to + 2);
+      while (gap && gap.to < Math.min(at + 1.4, length - 3)) { gap.to += .6; this.onCrumble?.(snake.nodeAt(u(gap.to), _a)); } }
     for (const gap of this.gaps) holes.push({ a: u(gap.to), b: u(gap.from) });
     if (this.gone > .2) { holes.push({ a: u(this.gone), b: 1.01 }); snake.headless = true; }
     while (this.fell < this.gone) { snake.nodeAt(u(this.fell), _a); if (!this.gaps.some(gap => this.fell > gap.from && this.fell < gap.to)) this.onCrumble?.(_a); this.fell += 1.1; }
