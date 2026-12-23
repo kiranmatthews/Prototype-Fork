@@ -28509,8 +28509,9 @@ export class Player {
     const contact = Math.cos(this.tightropeStepPhase);
     if (contact * this.tightropeStepSign < -0.96) {
       this.tightropeStepSign *= -1;
-      sfx.play('footstep2', .34, speed < 0 ? 1.08 : 1.24);
-      sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75);
+      const soft = 1 - .25 * this.tightropeRun; // (at a run there are twice as many, and all together they are as loud as his run on the ground)
+      sfx.play('footstep2', .34 * soft, speed < 0 ? 1.08 : 1.24);
+      sfx.play('railLand', (ropeInfo.isRope ? .06 : .11) * soft, ropeInfo.isRope ? 1.35 : 1.75);
     }
   }
 
