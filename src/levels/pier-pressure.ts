@@ -212,7 +212,7 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   for (const post of [start - 7, start + 5.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
   banner('scurve', start - 6.5, 7.1, -2.5, 11.2, 2.6);
   prop('umbrella', start - 8, 0, -1.7); prop('beach_chair', start - 8.8, 0, -1.2, 200); prop('bench', start - .4, 0, -2.3, 0); prop('A_sign', first + 6.3, 0, -2.2, 20);
-  potted(crab - 3.2, -.1, -4.7, 1); potted(start - 13.2, -.2, -2.4, 1.15);
+  potted(crab - 6.4, -.1, -4.9, .9); potted(start - 13.2, -.2, -2.4, 1.15);
 }
 // 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
 const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
@@ -310,8 +310,9 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   rail([r(a.east - .25), r(top + 3.1), LINE], [[0, -.62, 0], [.8, -.74, -.64], [3, -.75, -2.4], [7.4, -.75, -3.95], [9.6, -.75, -4.12], [11.8, -.75, -3.88]], low, 'Rail: over the low deck', .3);
   // 6.75 m: at the speed a rail leaves him with, that is as soon as a held Grind takes hold again. A beat and a half from the end of one to the end of the next.
   const one = r(end + 6.75), two = r(one + 6 * BOX + 6.75);
-  row(one, low, ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Rail: the rail goes on');
-  row(two, low, ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Rail: and on');
+  // (A good metre behind his line: whoever rides along the deck passes in front of them and keeps the speed he needs for the wall, and has them with a Spin.)
+  const lines = (x0: number, nm: string): void => { const kinds = Array<Box>(6).fill('wood'), middle = x0 + 3 * BOX; kinds.forEach((kind, i) => crate(0, 0, kind, nm, { p: [r(middle + (i - 2.5) * G), low, LINE - 1.15] })); };
+  lines(one, 'Rail: the rail goes on'); lines(two, 'Rail: and on');
   const b = pipe('Rail: the wall after', r(two + 6 * BOX + 4.4), low, 2, [0, 3.5], [0, 2], MINT);
   deck(down.end - .05, b.west + .05, low, 'Rail: the low deck', PALE);
   // It stays asleep while he is still in the pipe, and wakes with its box towards him: he rides through the box, never into its back. And he meets
@@ -327,7 +328,8 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   part('chain');
   const top = A2.top, x = A2.x;
   deck(x - 2.05, x + RUN + .05, top, 'Long chain: the approach');
-  drum(x + 3.2, top, 'Long chain: boxes on the riding line');
+  checkpoint(x + 1.6, top, 'before the long chain');
+  drum(x + 3.4, top, 'Long chain: boxes on the riding line');
   const a = pipe('Long chain: the pipe before', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
   const n = [a.east + .7, a.east + 5.7], l = a.east + 7.2, m = [l + 1.6, l + 8]; // (the second as long as the longest leap off a ladder he has caught high)
   net(n[0], n[1], top - .4, 'Long chain: the first net');
@@ -338,8 +340,8 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   water(a.east, b.west - 4.7, top - 1, 'Long chain: open water');
   const over = switchFor('Chain: a line over the second net');
   // On a shelf of the mast behind the ladder, where neither the flight up from the net nor the leap brushes it.
-  crate(l + .7, top + 8, 'bang', 'Chain: the ! on the mast', { p: [r(l + .7), r(top + 8), LINE - 1.3], grp: over });
-  beam('post', l + .55, top + 7.91, LINE - 1.42, 1.6, .18, 1.3);
+  crate(l + 1.05, top + 8, 'bang', 'Chain: the ! on the mast', { p: [r(l + 1.05), r(top + 8), LINE - 1.3], grp: over });
+  beam('post', l + .75, top + 7.91, LINE - 1.42, 1.9, .18, 1.3);
   // It begins where the leap begins to fall: off a ladder a held Grind takes hold of nothing for the first half second, and by then his feet must be level with the lids.
   row(l + 3.9, top + 8.6, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
   foe('floater', l + 9.25, top + 4.8, 'Chain: a watcher over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
@@ -354,7 +356,7 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
   part('bend');
   const top = A2.top, x = A2.x;
   deck(x - 2.05, x + RUN + .05, top, 'Bend: the approach');
-  checkpoint(x + 3.2, top, 'before the bend');
+  checkpoint(x + 5, top, 'before the bend'); // (well past where the last throw sets him down)
   const a = pipe('Bend: the last pipe of the front', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
   const x0 = r(a.east - .25), y0 = r(a.eastY + 3.1), turn = 3 + BEND.run + BEND.radius, slope = .04;
   BEND.x = r(x0 + turn); BEND.y = r(y0 - 4.4 - 1.4); BEND.z = -(BEND.radius + BEND.end);
@@ -391,7 +393,7 @@ const FRONT_END = r(BEND.x - BEND.radius);
   raft(18, -34, 8, 20); raft(92, -46, 9, 160); raft(196, -38, 8, 70); raft(286, -44, 9, 200);
   buoy(40, -24, 'red'); buoy(76, -58, 'gold'); buoy(128, -28, 'red'); buoy(172, -62, 'coral'); buoy(232, -30, 'gold'); buoy(268, -66, 'red'); buoy(318, -34, 'coral');
   island(-12, -66, 11, 3); island(124, -80, 13, 4); island(248, -92, 14, 3);
-  prop('lifeguard_hut', 58, SEA - 1.2, -78, 90); prop('marlin', 150, SEA - 1, -52, 200, 1.4);
+  prop('lifeguard_hut', 58, SEA - 1.2, -78, 90);
 }
 
 // =============================================== MOVEMENT TWO · THE PIER ==
@@ -470,8 +472,8 @@ let S = 0; // how far along it the building has come
     // but the last runs on past where the beat has him leave it, so that a late hop is a hop too.)
     const s0 = i ? ends[i - 1] + 4.8 : first, bent = i ? 0 : .7, long = ends[i] - s0 + (i < n - 1 ? 1.8 : 0);
     if (i !== 2) { rail(on(s0, sides[i], PY + .55 - bent), [[0, 0, 0], ...(bent ? [[0, -2, bent] as [number, number, number]] : []), [0, -long, bent]], i < 2 ? low : way, `Slalom: rail ${i + 1}`); continue; }
-    // The third is a line of boxes, a drum roll under his board. Its end is of steel: that is where the beat has left it behind.
-    const x0 = s0 + .8, x1 = rowOn(x0, sides[i], PY + .55 - BOX, [...Array<Box>(8).fill('wood'), 'metal', 'metal'], 'Slalom: rail 3, a line of boxes');
+    // The third is a line of boxes, a drum roll under his board. (All of it wood: whoever has missed it comes along underneath, and takes it down with his head.)
+    const x0 = s0 + .8, x1 = rowOn(x0, sides[i], PY + .55 - BOX, Array<Box>(10).fill('wood'), 'Slalom: rail 3, a line of boxes');
     for (const s of [x0 + .6, (x0 + x1) / 2, x1 - .6]) column('grey', BEND.x + sides[i], way, BEND.z - s, .1, PY + .55 - BOX - way, .1, 8);
   }
   lane('slalom', 'Slalom', 8.4, PY, { first, n, side0: sides[0], side1: sides[1], side2: sides[2], side3: sides[3], end0: ends[0], end1: ends[1], end2: ends[2], end3: ends[3], bull, tins, top });
@@ -523,10 +525,10 @@ let S = 0; // how far along it the building has come
   // At the top of a throw, two beats after the net, something hangs just outside his line: too far off to touch, near enough
   // for a Spin. Right a box, left a box; and right again, for a thumb that has stopped looking, a TNT. Left alone it does
   // nothing. Whoever wants that one too holds Jump for the net under it, comes down on its lid, and is thrown straight to the
-  // deck; it goes when he is long there.
-  const tnt = r(edge + 2 * step + 10.8);
-  for (const i of [0, 1]) crateOn(edge + 9.6 + i * step, (i ? -1 : 1) * (side + 1.3), PY + 8.85 + i * up, 'wood', `Zig-zag: a box at the top of throw ${i + 1}`);
-  crateOn(tnt, side + 1.3, PY + 9.1 + 2 * up, 'tnt', 'Zig-zag: not a box, at the top of throw 3');
+  // deck; it goes when he is long there. (All three in one pattern: each is whole in the picture from the top of the throw before.)
+  const tnt = r(edge + 2 * step + 9.6);
+  for (const i of [0, 1]) crateOn(edge + 9.6 + i * step, (i ? -1 : 1) * (side + 1.55), PY + 8.85 + i * up, 'wood', `Zig-zag: a box at the top of throw ${i + 1}`);
+  crateOn(tnt, side + 1.3, PY + 8.85 + 2 * up, 'tnt', 'Zig-zag: not a box, at the top of throw 3');
   gulf(edge, edge + 4.4 + 3 * step + 3, PY, 'Zig-zag: open water');
   flanks(S + 1.6, S + 7.4, PY);
   lane('zigzag', 'Zig-zag', S + 3.2, PY, { edge, first: edge + 4.4, step, side, tnt });
@@ -550,13 +552,14 @@ let S = 0; // how far along it the building has come
   // A GREEN WAVE. Where the deck runs out in a plank stand three whirlers, a beat apart, and out their blades take all of it.
   // Each begins its round as he comes within two beats of it: for him who keeps running it folds a beat before he is there, on
   // the beat, and the next one on the next. Hands still he runs past them all; a Spin a beat has all three. Whoever stops finds
-  // them turning, a beat apart for good: when the first one shuts, the way is open to the end.
+  // them turning, a beat apart for good: when the first one shuts, the way is open to the end. (They stand left and right of the
+  // middle by turns, or from behind they would look like one.)
   const end = edge + (n - 1) * HOP + 3.4, first = end + 11.2, plank = r(first - 1.5), quay = r(first + HOP + 1.5), face = r(end + 30.3);
   gulf(edge, end, PY, 'Wave: open water');
   pier(end, plank, PY, 'Wave: the deck after');
   pier(plank, quay, PY, 'Wave: the plank', 2.6, MINT);
   gulf(plank, quay, PY, 'Wave: the water under the plank');
-  for (let i = 0; i < 3; i++) foeOn('spinner', first + i * HOP / 2, 0, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 2.8, phase: 1.45, wake: HOP });
+  for (let i = 0; i < 3; i++) foeOn('spinner', first + i * HOP / 2, i % 2 ? .35 : -.35, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 3.733, phase: 2.033, wake: HOP });
   // THE FUSE. Or he blows them away. At the left corner of the deck stands a TNT, and from there a row of Nitros runs along
   // beside the plank, too low to touch from it. He jumps on the TNT and is thrown clear; six beats and a half later it goes, and
   // then they go, one every half beat, and the whirlers with them. He can stand back and watch, or run on over the plank and
@@ -597,7 +600,7 @@ const WALL = { s: 0, foot: 0, top: 0 };
   // on when it bursts, and has a beat to spare on any of them. (Out on the deck before the wall it lets him stand and look.) No
   // good to whoever wants the crystal, and has to wait up there until its ladder comes: he goes round and silences it first.
   const gun = { s: S - 4.4, dx: -7.2 };
-  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.2, cycle: 1.967, phase: .4 });
+  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.2, cycle: 1.967, phase: .02 });
   for (const i of [-1, 0, 1]) crateOn(S + .3 - BOX / 2, -7.3 + i * G, PY, 'wood', `Wall: what the sentry keeps ${i + 2}`);
   for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
   for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
@@ -675,7 +678,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   const pad = X + 21, ring = pad + 8, lip = ring + 26, wide = 4.2;
   terrace(X, lip + 24, Y, 'Into the net: the long deck');
   checkpoint(X + 12, Y, 'at the foot of the climb');
-  add({ t: 'speedpad', p: [r(pad), r(Y + .06), LINE], s: [5, .12, 4], yaw: -90, speed: LOOP.pad, cycle: .6, grp: GR.movers, nm: 'Into the net: the pad' });
+  add({ t: 'speedpad', p: [r(pad), r(Y + .06), LINE], s: [5, .12, 4], yaw: -90, speed: LOOP.pad, cycle: .6, boards: true, grp: GR.movers, nm: 'Into the net: the pad' });
   add({ t: 'mesh', p: [r(ring), r(Y + .02), r(LINE - LOOP.offset / 2)], yaw: -90, ...createLoopMeshData(LOOP.radius, LOOP.width, LOOP.offset, 128),
     loopRadius: LOOP.radius, loopOffset: LOOP.offset, loopSide: true, w: LOOP.width, tex: 'pavement', color: BLUE, paint: 'check-violet', doubleSided: true, edgeGrinding: false, grp: GR.pipes, nm: 'Into the net: the loop' });
   LOOP.x = r(ring);

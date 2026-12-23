@@ -41,6 +41,8 @@ export function setLegacyLipRollReplay(value: boolean): void { legacyLipRoll = v
 export function legacyLipRollReplay(): boolean { return legacyLipRoll; }
 // ...and a crossed pipe held him to one line from behind as well as from the side.
 export function legacyPipeCarveReplay(): boolean { return legacyLipRoll; }
+// ...and a TNT that was burning as he banked a checkpoint stood there whole again after his next fall.
+export function legacyCheckpointFuseReplay(): boolean { return legacyLipRoll; }
 
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.

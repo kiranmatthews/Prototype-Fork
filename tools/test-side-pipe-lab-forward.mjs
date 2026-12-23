@@ -22,9 +22,9 @@
 //     foot (toward the camera) its four walls answer a runner as they do in
 //     the side view;
 //   - the width: a walker can leave the centre line and is stopped at the edge;
-//   - along the pipe: left and right carve him along a pipe he crosses, in the
-//     crossing's own time, to its end and never off it; the same stick held into
-//     a hang spins nothing; and from the side none of that exists.
+//   - along the pipe: left and right carve him along a pipe he crosses, from the
+//     lip on, in the crossing's own time, to its end and never off it; the same
+//     stick held into a hang spins nothing; and from the side none of that exists.
 //
 // Run with: node tools/test-side-pipe-lab-forward.mjs (part of npm run check:side-pipe)
 import assert from 'node:assert/strict';
@@ -259,12 +259,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
         const go = q => { p.camDir.set(side || !east ? 0 : 1, 0, side || !east ? -1 : 0); const { on = 1, right = 0, ...rest } = q; p.step(dt, makeInput({ ...rest, moveX: side ? on : right, moveY: side ? -right : on }), course); course.update(dt); };
         for (let i = 0; i < 3; i++) go({ on: 0 });
         p.freeSkate = true; p.axisF.copy(east ? new V(1, 0, 0) : new V(0, 0, -1)); p.axisL.crossVectors(new V(0, 1, 0), p.axisF).normalize(); p.speed = 12; p.visualYaw = Math.atan2(p.axisF.x, p.axisF.z);
-        const log = { mid: null, hang: null, back: null, most: 0, spin: 0, drift: 0, straight: null, fell: false, out: null, jump: 0 }; let from = null, air = 0, hangAt = null, letGo = null, v0 = null, last = 0;
+        const log = { down: null, side: 0, mid: null, hang: null, back: null, most: 0, spin: 0, drift: 0, straight: null, fell: false, out: null, jump: 0 }; let from = null, air = 0, hangAt = null, letGo = null, v0 = null, last = 0;
         for (let i = 0; i < 230; i++) {
           const t = from === null ? -1 : (i - from) / 60, h = p.vertAir ? ++air / 60 : (air = 0), q = pad(t, h, log); go(q);
           if (from === null) { if (along() > lip) { from = i; last = over(); } continue; }
           const v = (over() - last) * 60; last = over(); log.jump = Math.max(log.jump, Math.abs(v - (v0 ?? v))); v0 = v;
-          if (Math.abs(over()) > Math.abs(log.most)) log.most = over();
+          if (Math.abs(over()) > Math.abs(log.most)) log.most = over(); if (log.down === null && p.grounded) { log.down = t; log.side = over(); }
           log.spin = Math.max(log.spin, Math.abs(p.grabSpinAngle)); if (log.mid === null && along() > 0) log.mid = t;
           if (q.right) letGo = null; else { letGo ??= t; if (log.straight === null && log.most && Math.abs(v) < .05) log.straight = t - letGo; }
           if (log.hang === null && p.vertAir && along() > 0) { log.hang = t; hangAt = over(); } if (hangAt !== null && log.back === null) log.drift = over() - hangAt;
@@ -278,10 +278,13 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       assert.ok(!plain.fell && plain.hang !== null && plain.back !== null && Math.abs(plain.most) < .01, `${name}: only forward held, he crosses on one line (${say(plain)})`);
       for (const way of [1, -1]) {
         const hand = way > 0 ? 'right' : 'left', held = ride(t => ({ right: t > .34 ? way * .8 : 0 })); // (from where his wheels are down in the pipe)
-        // (the air off the lip is a third of a second: a stick pushed over in it has no time to be a turn, and is none)
-        const nudged = ride(t => ({ right: t > .1 && t < .3 ? way : 0 }));
+        // (the air off the lip is a third of a second, and he is over the pipe in it: the stick does there what it does in the pipe, and turns nobody)
+        const nudged = ride(t => ({ right: t > .1 && t < .3 ? way : 0 })), eager = ride(t => ({ right: t >= 0 ? way * .8 : 0 }));
         assert.ok(!nudged.fell && nudged.spin === 0 && nudged.hang !== null, `${name}: ${hand} pressed in the air off the lip turns nobody (${say(nudged)}, ${(nudged.spin * 57.3).toFixed(0)} degrees)`);
-        if (side) { assert.ok(!held.fell && Math.abs(held.most) < .01, `${name}: up and down on the stick move nobody along the pipe`); continue; }
+        if (side) { assert.ok(!held.fell && [held, nudged, eager].every(run => Math.abs(run.most) < .01), `${name}: up and down on the stick move nobody along the pipe`); continue; }
+        assert.ok(nudged.side * way > .5 && eager.side * way > 1, `${name}: ${hand} takes hold in the air off the lip already (${f2(nudged.side)} m and ${f2(eager.side)} m along the pipe when his wheels are down)`);
+        assert.ok(!eager.fell && eager.spin === 0 && Math.abs(eager.down - plain.down) < .02 && Math.abs(eager.hang - plain.hang) < .07 && eager.most * way < W / 2 - .19 && eager.jump < 1.25,
+          `${name}: ${hand} held from the lip on neither changes the time nor takes him off the end (${say(eager)}, ${eager.jump.toFixed(2)} m/s in one step)`);
         assert.ok(!held.fell && held.spin === 0, `${name}: ${hand} held all the way over neither spins him nor throws him`);
         assert.ok(Math.abs(held.mid - plain.mid) < .06 && Math.abs(held.hang - plain.hang) < .07 && Math.abs(held.back - plain.back) < .12, `${name}: ${hand} held changes nothing about the crossing's time (${say(held)}; straight ${say(plain)})`);
         assert.ok(held.most * way > 4 && held.most * way < W / 2 - .19, `${name}: ${hand} held carries him to that end of the pipe and never off it (${say(held)})`);

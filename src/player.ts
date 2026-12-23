@@ -1250,6 +1250,7 @@ interface GroundHit {
   speedPadSpeed?: number;
   speedPadHold?: number;
   speedPadId?: number;
+  speedPadBoards?: boolean; // it puts a runner on his board
   undersideThickness?: number;
 }
 
@@ -6221,6 +6222,16 @@ export class Player {
 
   private applySpeedPad(): void {
     const hit = this.groundHit;
+    if (hit?.speedPadBoards && !this.freeSkate && this.state === 'ride' && this.grounded && !this.isBailing) {
+      // The way he runs is the way he rides.
+      const pace = Math.hypot(this.walkVelocity.x, this.walkVelocity.z);
+      if (pace > 1) {
+        this.axisF.set(this.walkVelocity.x / pace, 0, this.walkVelocity.z / pace);
+        this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+        this.speed = pace;
+        this.mountBoardFromFoot();
+      }
+    }
     const id =
       this.state === 'ride' &&
       this.grounded &&
@@ -13474,7 +13485,8 @@ export class Player {
     // Non-pipe hangs first RE-AIM that plane at whatever the wall feeler
     // finds, so curved walls and bowl corners carry the hang around with them.
     if (this.vertAir && !this.hangPipe && !this.pipeHang && !this.parkWallGlue) this.trackVertWall(level, dt);
-    if (this.pipeCarve !== 0) this.stepPipeCarveAir(dt);
+    if (this.lipRollOff?.pipe && this.airFromSkate) this.stepPipeCarveOffLip(this.lipRollOff.pipe, dt);
+    else if (this.pipeCarve !== 0) this.stepPipeCarveAir(dt);
     if (this.pinSideOnHang() || this.sideOnCarryArmed) this.stepSideOnCarry(level);
     if (this.vertAir) {
       // BALLISTIC VERT (THPS): the air is free flight. The launch already did
@@ -14172,7 +14184,7 @@ export class Player {
           hit.trampolineBounce === undefined && !hit.gravityTrack &&
           (rolled.pipe === null || hit.halfpipe === rolled.pipe) && rolled.y - hit.y > LIP_ROLL_OFF.down) {
         // (come over the lip at an angle, what of his roll runs along the pipe goes on along it: a fall adds nothing to that)
-        if (hit.halfpipe?.sideOn) this.pipeCarve = this.rollAlongPipe(hit.halfpipe);
+        if (hit.halfpipe?.sideOn) this.pipeCarve = THREE.MathUtils.clamp(this.pipeCarve + this.rollAlongPipe(hit.halfpipe), -PIPE_CARVE.speed, PIPE_CARVE.speed);
         const carried = THREE.MathUtils.clamp(rolled.v * LIP_ROLL_OFF.carryKeep, LIP_ROLL_OFF.carry[0], LIP_ROLL_OFF.carry[1]);
         const flow = Math.sqrt(carried * carried + 2 * TUNING.groundGravity * (rolled.y - hit.y));
         if (Math.abs(this.speed) < flow) this.speed = Math.min(flow, TUNING.downhillMax) * (this.speed < 0 ? -1 : 1);
@@ -15182,6 +15194,7 @@ export class Player {
       this.discardedBoardLevel = level;
     }
     resetVertBoardRelease(this.vertBoardRelease);
+    this.pipeCarve = 0;
     this.jumpReleaseRearmRequired = false;
     this.clearCoyoteJumpWindow();
     const hadBoard = this.freeSkate;
@@ -16758,6 +16771,7 @@ export class Player {
   // climb square holding Triangle through the crest; airs never catch it.
   private enterLipStall(hp: Halfpipe|null,authored: {center:THREE.Vector3;inward:THREE.Vector3}|null=null): void {
     this.dropInPerch = false;
+    this.pipeCarve = 0;
     this.authoredLip=authored;
     if(hp){
       const pr = hp.project(hp.crossCoord(this.pos.x, this.pos.z), this.pos.y);
@@ -16954,6 +16968,26 @@ export class Player {
       ? Math.sign(this.pipeCarve) * Math.min(Math.abs(this.pipeCarve), PIPE_CARVE.hangSpeed) : 0;
     this.easePipeCarve(keep, PIPE_CARVE.hang, dt);
     if (hp) this.holdPipeCarve(hp, dt);
+    this.pos[this.pipeCarveAxis] += this.pipeCarve * dt;
+  }
+
+  /**
+   * ...and off the lip with a little air under him (LIP_ROLL_OFF): he is over the pipe already, so the stick takes him
+   * along it from the first step, as it will on the curve he comes down on. It turns nothing there (see spinStick).
+   */
+  private stepPipeCarveOffLip(hp: Halfpipe, dt: number): void {
+    const over = Math.abs(hp.crossCoord(this.pos.x, this.pos.z) - hp.cross) < hp.lipX;
+    const rx = over ? this.pipeCarveStick(hp) : 0;
+    if (rx === 0 && this.pipeCarve === 0) return;
+    this.pipeCarveAxis = hp.axis;
+    const right = this.boardInputBasis(this.runLevel!), way = hp.axis === 'z' ? right.x : -right.z;
+    // (come over the edge at an angle, a part of his roll runs along the pipe by itself)
+    const rolls = this.rollAlongPipe(hp);
+    this.pipeCarve += rolls;
+    this.easePipeCarve(rx !== 0 ? rx * Math.sign(way) * PIPE_CARVE.speed : rolls, rx !== 0 ? PIPE_CARVE.turnIn : PIPE_CARVE.straighten, dt);
+    this.holdPipeCarve(hp, dt);
+    this.pipeCarve -= rolls;
+    if (rx === 0 && Math.abs(this.pipeCarve) < 0.05) this.pipeCarve = 0;
     this.pos[this.pipeCarveAxis] += this.pipeCarve * dt;
   }
 
@@ -18823,6 +18857,7 @@ export class Player {
     this.vertLatVel = this.vertLossT = 0;
     this.hangPipe = null;
     this.lipRollOff = null;
+    this.pipeCarve = 0; // (a rail takes all of his way: off its end he is not carved on)
     this.clearCoyoteJumpWindow();
     this.boardOllieAir = false;
     this.emergencyEjectCharging = false;
@@ -29988,6 +30023,7 @@ export class Player {
       speedPadSpeed: hit.object.userData.speedPadSpeed as number | undefined,
       speedPadHold: hit.object.userData.speedPadHold as number | undefined,
       speedPadId: hit.object.userData.speedPadId as number | undefined,
+      speedPadBoards: hit.object.userData.speedPadBoards as boolean | undefined,
       undersideThickness: hit.object.userData.undersideThickness as
         | number
         | undefined,

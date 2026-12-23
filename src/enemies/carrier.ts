@@ -59,6 +59,8 @@ export function stepCarrier(e: Enemy, dt: number, player: THREE.Vector3): void {
   bot.prey = player[key];
   e.stateT += dt;
   if (bot.had && !holding) {
+    // (hit when it is more than half round, that is the way it goes on)
+    if (e.state === 'turn' && e.stateT > bot.turn / 2) e.dir = bot.next;
     // Whoever comes on at the speed he has reaches it again just one beat later, as it comes to a stop.
     e.state = 'reel'; e.stateT = 0; bot.grace = true; bot.away = -Math.sign(gap) || e.dir;
     bot.push = THREE.MathUtils.clamp(2 * speed - 5.3, CARRIER.least, CARRIER.most);
@@ -80,9 +82,10 @@ export function stepCarrier(e: Enemy, dt: number, player: THREE.Vector3): void {
     if (want !== e.dir && Math.abs(gap) > .7) turnTo(want, CARRIER.spinRound);
     else if (Math.abs(gap) > CARRIER.lead) at[key] = THREE.MathUtils.clamp(at[key] + e.dir * e.speed * CARRIER.chase * dt, e.x0, e.x1);
   } else {
-    at[key] += e.dir * e.speed * (holding ? 1 : CARRIER.bare) * dt;
-    const end = e.dir > 0 ? e.x1 : e.x0;
-    if ((at[key] - end) * e.dir >= 0) { at[key] = end; turnTo(-e.dir, CARRIER.turn); }
+    const way = e.speed * (holding ? 1 : CARRIER.bare) * dt, end = e.dir > 0 ? e.x1 : e.x0, left = (end - at[key]) * e.dir;
+    if (left > way) at[key] += e.dir * way;
+    // (shoved out beyond its lane it turns round where it is)
+    else { if (left > -way) at[key] = end; turnTo(-e.dir, CARRIER.turn); }
   }
   if (e.state !== 'turn') e.group.rotation.y = facing(e, e.dir);
   if (bot.grace && e.state !== 'reel' && (Math.abs(gap) > 1.9 || player.y > e.baseY + CARRIER.height + .6)) bot.grace = false;

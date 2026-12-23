@@ -9,10 +9,10 @@
 //     normaliser refuses them where they mean nothing, and a level read back out of the game still has them;
 //   · THE CARGO BOT keeps its beat; what it holds is one of the level's own boxes; from the front one Spin takes the box and
 //     only a second one the bot; between the two it hurts nobody; from behind one is enough; close to an edge the first one
-//     sends it overboard; an arrow in its arms throws him and goes on throwing; steel carries him along; a burning TNT comes
+//     sends it overboard, a wall behind it stops it, and hit late in a turn it does not jump; an arrow in its arms throws him and goes on throwing; steel carries him along; a burning TNT comes
 //     after him; and a death gives everything back;
 //   · THE MARLIN gives a beat's warning; it kills on the way up; from the top on its back throws him, pays once and only sends
-//     it home for a round; a Spin is the end of it.
+//     it home for a round; a Spin is the end of it, and three rounds later another one leaps in its time.
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
@@ -20,6 +20,7 @@ const BEAT = 28;
 await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, CONST }) => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   const { CARRIER } = await server.ssrLoadModule('/src/enemies/carrier.ts');
+  const { LEAPER } = await server.ssrLoadModule('/src/enemies/leaper.ts');
   const DT = CONST.fixedStep, made = [];
   stock.dispose(); p.competitionMode = false;
   const deck = (z0, z1) => ({ t: 'platform', p: [0, -.5, (z0 + z1) / 2], s: [40, 1, Math.abs(z1 - z0)] });
@@ -118,6 +119,22 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
       assert.ok(!e.cargo.alive || Math.abs(e.cargo.box.min.y) < .02, 'the box it held is broken or down on the floor');
     }
     level.reset(true); assert.ok(e.alive && e.cargo.alive && e.cargo.held, 'and a new attempt has both of them again');
+    // Beaten with a TNT in its arms, it drops it burning: landed on beside its box or hit from behind, that goes off all the same.
+    const [bomber] = build([bot({ p: [0, 0, -40], range: 3, carry: 'tnt' })]).enemies, field = made[0];
+    start(field, 0, { run: false }); step(field); field.killEnemy(bomber, undefined, undefined, undefined, 'stomp'); let gone = -1;
+    for (let n = 0; n < 260 && gone < 0; n++) { step(field); if (!bomber.cargo.alive) gone = n; }
+    near(gone, 179, 2, 'a TNT it drops burns, and goes off');
+    // At the edge of a deck its box is out over the water: beaten there, it lets go of it over the deck.
+    const edge = build([bot({ p: [0, 0, -32], range: 3 })], deck(22, -35.4)), [last] = edge.enemies; start(edge, -10, { run: false });
+    for (let n = 0; n < 600 && !(last.state === 'patrol' && last.dir < 0 && last.group.position.z < -34.8); n++) step(edge);
+    assert.ok(last.cargo.mesh.position.z < -35.6, '(its box is over the edge)'); edge.killEnemy(last); for (let n = 0; n < 60; n++) step(edge);
+    assert.ok(last.cargo.alive && last.cargo.box.min.z < -34.2 && last.cargo.mesh.position.z > -35.4 && Math.abs(last.cargo.box.min.y) < .02, `beaten at the edge it leaves its box on the deck (${last.cargo.mesh.position.z.toFixed(2)})`);
+  }
+  {
+    // Whatever part of its round is over when it begins, it begins alike wherever he has fallen before.
+    const level = build([{ t: 'enemy', foe: 'charger', p: [0, 0, -40], range: 8, speed: 4, phase: 3 }, { t: 'enemy', foe: 'sentry', p: [6, 0, -40], phase: 2, cycle: 3 }]), marks = [];
+    for (const z of [0, -34, -46]) { start(level, 0, { run: false }); p.pos.set(0, 0, z); level.playerPos.copy(p.pos); level.reset(false); marks.push(level.enemies.map(e => `${e.state} ${e.stateT.toFixed(3)} ${e.group.position.z.toFixed(3)} ${e.dir}`).join(' | ')); }
+    assert.equal(new Set(marks).size, 1, `a head start does not depend on where he fell: ${marks.join('  //  ')}`);
   }
   {
     // Close to an edge the first Spin sends it overboard.
@@ -128,6 +145,25 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
     let over = false;
     for (let n = 0; n < 60; n++) { step(level, { y: n < 4 ? 1 : 0, spin: n < 3 }); over ||= !e.alive && e.flungT !== undefined; }
     assert.ok(over && !dead(), 'shoved over the edge it goes overboard');
+  }
+  {
+    // A wall, a box or a higher floor behind it stops it.
+    for (const [what, part] of [['a wall', { t: 'wall', p: [0, 0, -36.25], s: [8, 4, .5] }], ['a box', { t: 'crate', p: [0, 0, -36.5], kind: 'metal' }], ['a higher floor', { t: 'platform', p: [0, .5, -38], s: [8, 1, 4] }]]) {
+      const level = build([bot({ p: [0, 0, -32], range: 3 }), part]), [e] = level.enemies;
+      start(level, -20, { run: false });
+      for (let n = 0; n < 600 && !(e.state === 'patrol' && e.dir > 0 && e.group.position.z > -34.6 && e.group.position.z < -34); n++) step(level);
+      p.pos.z = e.cargo.mesh.position.z + 2.1; p.prevPos.copy(p.pos); p.speed = 9; let back = 0;
+      for (let n = 0; n < 60; n++) { step(level, { y: n < 4 ? 1 : 0, spin: n < 3 }); back = Math.min(back, e.group.position.z); }
+      assert.ok(e.alive && !e.cargo.alive, `${what} behind it: it only loses its box`); assert.ok(back > -35.55 && back < -35.2, `${what} behind it stops it (${back.toFixed(2)})`);
+    }
+    // Its box gone while it turns: it is shoved from where it stands, however far round it is.
+    const level = build([bot({ p: [0, 0, -40], range: 6 })]), [e] = level.enemies;
+    for (const at of [4, 12, 18, 25]) {
+      start(level, -10, { run: false }); for (let n = 0; n < 900 && !(e.state === 'turn' && Math.round(e.stateT * 60) === at); n++) step(level);
+      // (he is over the middle of its lane: it is shoved out beyond the end of it)
+      e.cargo.alive = false; let far = 0; for (let n = 0, z = e.group.position.z; n < 200; n++) { p.pos.set(0, 5, e.x0 + 6); step(level); far = Math.max(far, Math.abs(e.group.position.z - z)); z = e.group.position.z; }
+      assert.ok(far < .45, `hit ${at} steps into its turn it is never moved further than a shove (${far.toFixed(2)} m in one step)`); assert.ok(e.group.position.z > e.x0 - .5 && e.group.position.z < e.x1 + .5, '...and is back on its lane');
+    }
   }
   {
     const on = (carry, extra) => { const level = build([bot({ carry, ...extra })]), [e] = level.enemies; start(level, 0, { run: false }); for (let n = 0; n < 30; n++) step(level); drop(e.cargo.mesh.position.z + e.dir * .5, 5); return [level, e]; };
@@ -170,6 +206,9 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
     meet('fall', 30); assert.ok(e.alive, 'landed on, it is only sent home'); const was = [];
     for (let n = 0, last = e.state; n < 5 * 112; n++) { step(level); p.pos.set(0, 1, 6); if (e.state !== last) { was.push([e.state, n]); last = e.state; } }
     const next = was.find(m => m[0] === 'leap')[1]; assert.ok(next > 4 * BEAT && next < 9 * BEAT, `and is back after a round's rest (${next})`);
+    assert.equal(meet('spin', 20), 'down'); { const begun = Math.round((e.fish.t - LEAPER.warn) * 60); let n = 0;
+      for (; n < 9 * 4 * BEAT && !(e.alive && e.state === 'leap'); n++) { step(level); p.pos.set(0, 1, 6); }
+      near(n + begun, 3 * 4 * BEAT, 1, 'after a Spin another one leaps three rounds later, in time'); near(e.group.rotation.x, 0, 1e-9, '(and does not tumble)'); assert.ok(e.group.visible); }
     level.reset(true); assert.equal(level.killEnemy(e, undefined, undefined, undefined, 'stomp'), true, 'the first landing pays'); assert.equal(level.killEnemy(e, undefined, undefined, undefined, 'stomp'), false, '...and no other');
   }
   for (const old of made) old.dispose();

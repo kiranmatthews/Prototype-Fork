@@ -88,7 +88,7 @@ import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
 import {playEnemySound,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { stepMoa, updateMoaAttack } from "./enemies/moaBehavior";
 import { CARRIER, type CarrierState, carryBox, dropBox, newCarrier, stepCarrier } from "./enemies/carrier";
-import { LEAPER, type LeaperState, bonkLeaper, leaperBox, newLeaper, stepLeaper } from "./enemies/leaper";
+import { LEAPER, type LeaperState, awaitLeaper, bonkLeaper, endLeaper, leaperBox, newLeaper, stepLeaper } from "./enemies/leaper";
 import {BlockworksSurfaces,BLOCKWORKS_SURFACE_KINDS,BLOCKWORKS_SURFACE_LABELS,isBlockworksSurface} from './blockworksSurfaces';
 import { BlockworksAssetKit, BLOCKWORKS_ASSET_KINDS, BLOCKWORKS_ASSET_LABELS, isBlockworksAsset } from './blockworksAssets';
 import { BlockworksMattes, BLOCKWORKS_MATTE_KINDS, BLOCKWORKS_MATTE_LABELS } from './blockworksMattes';
@@ -119,7 +119,7 @@ import { ParkSurfaceIndex } from "./parkSurfaceIndex";
 import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
-import { legacyBoardRulesReplay } from "./boardRulesPolicy";
+import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
 import {
@@ -849,12 +849,19 @@ export interface Pickup {
   magnetOwner?: object;
 }
 
+/** What of a cargo bot meets a wall, and a look ahead of it for the side of a higher floor (Level.stopsCarrier). */
+const CARRIER_BODY = { box: new THREE.Box3(), size: new THREE.Vector3(CARRIER.width - .04, 1, CARRIER.width - .04), ahead: new THREE.Raycaster() };
+
+/** How far (m) a TNT has to be from a checkpoint to go on burning over a respawn there: well out of its blast. */
+const CHECKPOINT_FUSE_CLEAR = 7;
+
 export interface CheckpointSnapshot {
   spawnPos: THREE.Vector3;
   savedAlive: boolean[]; // crate alive-states captured when this was broken
   savedPending: boolean[]; // outline-ghost states captured alongside
   savedBangUsed: boolean[]; // '!' switch states captured alongside
   savedHitsRemaining: (number | undefined)[]; // partial multi-hit progress
+  savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
@@ -1035,6 +1042,7 @@ export interface CustomComponent {
   foe?: EnemyKind; // enemy variant (including the wingless moa)
   wake?: number; // enemy: its round begins when the player comes this near to its post (metres), and not before
   aloft?: boolean; // enemy: stays at its authored height instead of being seated on the nearest floor
+  boards?: boolean; // speedpad: whoever runs onto it is put on his board and sent off like a rider (without it a pad does nothing for a runner)
   carry?: CarriedKind; // cargo bot only: the box in its arms (a real one: counted, broken, bounced on; default wood)
   kookRole?: 'lookout' | 'gunner'; // Legacy import only; retired pig actors are removed during migration.
   alertGroup?: number; // Legacy pig encounter field, accepted only to migrate old saves.
@@ -2953,7 +2961,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "berms", "n", "outline", "range", "speed", "foe", "wake", "aloft", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "pickupLift", "berms", "n", "outline", "range", "speed", "foe", "wake", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3403,7 +3411,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
     "slip", "closed", "vert", "lit", "pickupLift", "berms", "outline", "invisible", "containment",
-    "scaffold", "supports", "rails", "terrainSupports", "aloft", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
+    "scaffold", "supports", "rails", "terrainSupports", "aloft", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
@@ -3532,6 +3540,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.foe !== undefined && !foes.has(component.foe)) ||
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
       ((component.wake !== undefined || component.aloft !== undefined) && component.t !== "enemy") ||
+      (component.boards !== undefined && component.t !== "speedpad") ||
       (component.trick !== undefined && !tricks.has(component.trick)) ||
       (component.dir !== undefined && !directions.has(component.dir)) ||
       (component.structureStyle !== undefined &&
@@ -9512,6 +9521,7 @@ export class Level {
             pad.userData.speedPadSpeed = Math.max(0.1, c.speed ?? 48);
             pad.userData.speedPadHold = Math.max(0.05, c.cycle ?? 3.9);
             pad.userData.speedPadId = i + 1;
+            pad.userData.speedPadBoards = c.boards === true;
           } else if (c.t === "trickgate") {
             this.buildTrickGate(c);
           } else if (c.t === "trickrail") {
@@ -11904,7 +11914,16 @@ export class Level {
     }
     enemy.alive = false;
     enemy.attackBox?.makeEmpty();
-    if (dropBox(enemy)) this.settleLiveCrates = -1; // (what it held falls from where it is)
+    const held = dropBox(enemy);
+    if (held) {
+      // What it held falls from where it is; over nothing it falls where the bot stood, so that nobody loses it. Dropped, a TNT burns.
+      const at = held.mesh.position, under = this.nearbyFloorY(at.x, at.z, enemy.baseY);
+      if (under === null || Math.abs(under - enemy.baseY) > .3) {
+        at.x = enemy.group.position.x; at.z = enemy.group.position.z;
+        held.box.setFromCenterAndSize(at, new THREE.Vector3(CRATE_SIZE, CRATE_SIZE, CRATE_SIZE));
+      }
+      this.settleLiveCrates = -1; this.lightFuse(held);
+    }
     // A defeated turret is no longer a visible/legible source. Its already-
     // fired orange orbs must not keep attacking from nowhere for 3.4 seconds.
     this.clearProjectilesFrom(enemy);
@@ -11956,6 +11975,7 @@ export class Level {
       return true;
     }
     if(isTribalGuardian(enemy)){enemy.state='defeated';enemy.stateT=0;}
+    const pays = !enemy.fish || endLeaper(enemy);
     if (fling) {
       // ping away instead of popping; update() flies it into whatever lines up
       enemy.flungVel = fling.clone();
@@ -11970,7 +11990,7 @@ export class Level {
       enemy.defeatedT = 0;
       playEnemySound(enemy, "defeat", this.playerPos);
     }
-    return true;
+    return pays;
   }
 
   /** The stomped crab keeps its X-eye model throughout the ordinary tumble. */
@@ -12046,6 +12066,7 @@ export class Level {
       savedPending: this.crates.map(c => !!c.pending),
       savedBangUsed: this.crates.map(c => !!c.bangUsed),
       savedHitsRemaining: this.crates.map(c => c.hitsRemaining),
+      savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
@@ -12168,6 +12189,9 @@ export class Level {
           ? (cpSnap.savedHitsRemaining?.[i] ?? 5)
           : undefined;
         this.restoreCrateHome(c);
+        // A TNT he had lit before he banked goes on burning, and takes what it would have taken: it was his already.
+        // (Not one beside the place he comes back to, nor one that is in a robot's arms again.)
+        if (c.alive && !c.cargo && c.mesh.position.distanceTo(cpSnap.spawnPos) > CHECKPOINT_FUSE_CLEAR) c.fuse = cpSnap.savedFuse?.[i];
         this.restoreTntFace(c);
         this.restoreMultiHitFace(c);
         this.setCratePending(c, cpSnap.savedPending?.[i] ?? !!c.pending);
@@ -20441,6 +20465,16 @@ export class Level {
     }
   }
 
+  /** Shoved back, a cargo bot goes no further than the next wall, box or step up. */
+  private stopsCarrier(e: Enemy): boolean {
+    const {box, size, ahead} = CARRIER_BODY, middle = ahead.ray.origin.copy(e.group.position).setY(e.baseY + .9);
+    box.setFromCenterAndSize(middle, size);
+    if (this.walls.some(wall => wall.intersectsBox(box))) return true;
+    if (this.crates.some(c => c.alive && !c.pending && !c.held && c.box.intersectsBox(box))) return true;
+    ahead.ray.direction.set(0, 0, 0)[e.axis === "z" ? "z" : "x"] = Math.sign(e.bot!.away) || 1;
+    ahead.far = size.x / 2 + .03;
+    return ahead.intersectObjects(this.groundMeshes, false).length > 0;
+  }
   /** How far a cargo bot could be shoved along its lane before the floor ends (m, along its axis). */
   private laneFloor(e: Enemy): [number, number] {
     const key = e.axis === "z" ? "z" : "x", at = e.group.position.clone(), ends: [number, number] = [e.x0, e.x1];
@@ -20497,7 +20531,13 @@ export class Level {
       carryBox(e, true);
     }
     if (e.fish) e.fish = newLeaper(e.fish.top, e.fish.top - e.fish.water, e.fish.cycle);
-    for (let n = Math.round((e.headStart ?? 0) / CONST.fixedStep); n > 0; n--) this.stepEnemy(e, CONST.fixedStep);
+    if (e.headStart) {
+      // What it has behind it when the round begins it did with nobody near: so it begins alike wherever he has fallen.
+      const he = this.playerPos.clone();
+      this.playerPos.set(e.group.position.x, e.group.position.y + 1000, e.group.position.z);
+      for (let n = Math.round(e.headStart / CONST.fixedStep); n > 0; n--) this.stepEnemy(e, CONST.fixedStep);
+      this.playerPos.copy(he);
+    }
     carryBox(e, true);
   }
 
@@ -20548,6 +20588,7 @@ export class Level {
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
       const beforeX = e.group.position.x, beforeZ = e.group.position.z;
+      if (!e.alive && e.fish && awaitLeaper(e, dt)) this.nextLeaper(e);
       if (!e.alive) {
         if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
         if (isTribalGuardian(e) || e.roast || e.shell || e.crabCarcass || e.state === "shell-flung" || e.state === "crab-carcass-flung") e.stateT += dt;
@@ -20591,6 +20632,16 @@ export class Level {
         this.killEnemy(e, over);
       }
     }
+  }
+
+  /** Another marlin takes the place of the one he has beaten, in the same round. */
+  private nextLeaper(e: Enemy): void {
+    const round = e.fish!;
+    e.alive = e.group.visible = true;
+    e.flungT = undefined; e.flungVel = undefined;
+    if (e.homePosition) e.group.position.copy(e.homePosition);
+    this.resetEnemyVisual(e);
+    e.fish = round; e.asleep = false; e.state = "under";
   }
 
   /** One step of an enemy's own round. Returns the width, height and middle (over its foot) of its box. */
@@ -20648,9 +20699,12 @@ export class Level {
         boxW = e.state === "out" ? 2.1 : 0.8;
         cy = 0.55;
         break;
-      case "carrier":
+      case "carrier": {
+        const key = e.axis === "z" ? "z" : "x", was = e.group.position[key];
         stepCarrier(e, dt, this.playerPos);
+        if (e.state === "reel" && e.group.position[key] !== was && this.stopsCarrier(e)) e.group.position[key] = was;
         carryBox(e);
+      }
         boxW = CARRIER.width; boxH = CARRIER.height; cy = boxH / 2;
         break;
       case "leaper":

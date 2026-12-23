@@ -389,14 +389,15 @@ it, and every input that names a direction is read against the camera:
 | Up and down spin in a hang. Left and right aim an exit. | Left and right spin in a hang, pressed afresh in it. Forward and back aim an exit. |
 | (the line across the pipe is all there is) | left/right on the pipe's surface: he **carves along the pipe** |
 
-What a forward player has that a side-scrolling one does not is the **width of the pipe**. Left and right on
-the stick carve him along it, up to 6.5 m/s beside the swing (`PIPE_CARVE` in `src/player.ts`), with the board
-drawn along the way he goes. It adds nothing to the swing and takes nothing from it: a crossing takes the time
-it takes wherever in the pipe it is ridden, so what hangs over a lip on a beat stays on it. Let go, he
-straightens within a quarter of a second. Held into a hang the same stick goes on carrying him along the lip
-(up to 5 m/s) and spins nothing; let go and pressed afresh there, it is a spin. At the ends of the pipe he is
-eased to a stop, 0.6 m short of the edge. Dropped in at an angle, what of his roll ran along the pipe goes on
-as a carve that dies away. In a side view none of this exists.
+What a forward player has that a side-scrolling one does not is the **width of the pipe**. Left and right
+on the stick carve him along it, up to 6.5 m/s beside the swing (`PIPE_CARVE` in `src/player.ts`), with
+the board drawn along the way he goes. It adds nothing to the swing and takes nothing from it: a crossing
+takes the time it takes wherever in the pipe it is ridden, so what hangs over a lip on a beat stays on it.
+It takes hold at the lip, in the short air off it as much as with his wheels down. Let go, he straightens
+within a quarter of a second. Held into a hang the same stick goes on carrying him along the lip (up to 5
+m/s) and spins nothing; let go and pressed afresh there, it is a spin. At the ends of the pipe he is eased
+to a stop, 0.6 m short of the edge. Dropped in at an angle, what of his roll ran along the pipe goes on as
+a carve that dies away. In a side view none of this exists.
 
 So a rail or a box over a lip no longer has to hang on the line he dropped in on; it has to hang within reach
 of it. At a crossing's pace (about a second from lip to hang) that is 4.5 m to either hand.
