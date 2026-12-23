@@ -219,12 +219,12 @@ class Grown {
     return g;
   }
 }
-export interface PalmShape { height?: number; lean?: number; fronds?: number; reach?: number; seed?: number; /** Its paints: the trunk's, then the fronds' in turn. Concrete looks only (a number under 256). */ trunk: string; leaves: readonly string[] }
+export interface PalmShape { height?: number; lean?: number; fronds?: number; reach?: number; seed?: number; /** How thick its trunk is. */ stout?: number; /** Its paints: the trunk's, then the fronds' in turn. Concrete looks only (a number under 256). */ trunk: string; leaves: readonly string[] }
 /** A palm in the look's metres, its foot at nothing. Its corners say how far up the palm they are and how far out a frond. */
-function palm(paints: ToonPaints, { height = 6.2, lean = .9, fronds = 13, reach = 2.7, seed = 3, trunk, leaves }: PalmShape): THREE.BufferGeometry {
+function palm(paints: ToonPaints, { height = 6.2, lean = .9, fronds = 13, reach = 2.7, seed = 3, stout = .8, trunk, leaves }: PalmShape): THREE.BufferGeometry {
   const V = THREE.Vector3, rand = seeded(seed), grown = new Grown(), push = grown.add.bind(grown);
   const code = (name: string): number => paintCode(paints, name), at = (t: number) => new V(lean * t * t, height * t, 0), rings = 9, sides = 7, bark = paints.nextId();
-  const ring = (i: number, flare = 0) => { const t = i / rings, r = .21 * (1 - .45 * t) + (i ? 0 : .1) + flare; return Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * Math.PI * 2, d = new V(Math.cos(a), 0, Math.sin(a)); return { p: at(t).addScaledVector(d, r), d, s: [t, 0, 0, code(trunk)] as Corner }; }); };
+  const ring = (i: number, flare = 0) => { const t = i / rings, r = (.21 * (1 - .45 * t) + (i ? 0 : .1) + flare) * stout; return Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * Math.PI * 2, d = new V(Math.cos(a), 0, Math.sin(a)); return { p: at(t).addScaledVector(d, r), d, s: [t, 0, 0, code(trunk)] as Corner }; }); };
   for (let i = 0; i < rings; i++) { const lo = ring(i), hi = ring(i + 1, .035); // (each length of trunk flares a little over the next)
     for (let k = 0; k < sides; k++) for (const q of [[lo[k], hi[k], hi[k + 1]], [lo[k], hi[k + 1], lo[k + 1]]]) push(q.map(c => c.p), q.map(c => c.s), bark, q.map(c => c.d)); }
   const crown = at(1);
@@ -252,8 +252,10 @@ function planted(paints: ToonPaints, geometry: THREE.BufferGeometry, places: rea
   if (mesh.boundingSphere) mesh.boundingSphere.radius += reach; // (they rock out of their rest)
   return mesh;
 }
-export const toonPalms = (paints: ToonPaints, places: readonly PlantPlace[], shape: PalmShape): THREE.InstancedMesh | null =>
-  places.length ? planted(paints, palm(paints, shape), places, 'Toon palms', 3) : null;
+/** Palms. A tall one is slim: its trunk and its crown do not grow as fast as it does. */
+export const toonPalms = (paints: ToonPaints, places: readonly PlantPlace[], shape: PalmShape): THREE.InstancedMesh[] => [false, true].flatMap(tall => {
+  const list = places.filter(({ scale = 1 }) => scale > 1.35 === tall); return list.length ? [planted(paints, palm(paints, tall ? { ...shape, stout: (shape.stout ?? .8) * .75, reach: (shape.reach ?? 2.7) * .85 } : shape), list, 'Toon palms', 3)] : [];
+});
 
 export interface ClumpShape { /** How many leaves, how long and how wide (the look's metres). */ leaves?: number; length?: number; width?: number; /** How steeply they leave the ground (0 flat to 1 upright) and how far they bow over. */ rise?: number; bow?: number; seed?: number; paints: readonly string[] }
 /** A clump of broad leaves from one root: an agave (stiff: bow .1), a fern or a banana (bow .6), beach grass (many, narrow). */

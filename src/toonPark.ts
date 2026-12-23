@@ -173,7 +173,8 @@ export class ToonPark {
     for (const [cell, batch] of batches) { this.triangles += batch.triangles; this.show(batch.mesh(`Toon park ${cell}`, cell.startsWith('casts'))); }
     this.show(toonPond(paints, ponds, { ...look.sea, horizon: this.sky.horizon }));
     this.show(toonCloths(paints, cloths));
-    for (const [kind, places] of plants) this.show(kind === 'palm' ? toonPalms(paints, places, look.palm) : kind === 'jungletree' ? toonTrees(paints, places, 'shade', look.tree) : kind === 'pine' ? toonTrees(paints, places, 'pine', look.pine) : kind === 'tree' ? toonTrees(paints, places, 'round', look.round) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);
+    for (const palms of toonPalms(paints, plants.get('palm') ?? [], look.palm)) this.show(palms);
+    for (const [kind, places] of plants) this.show(kind === 'palm' ? null : kind === 'jungletree' ? toonTrees(paints, places, 'shade', look.tree) : kind === 'pine' ? toonTrees(paints, places, 'pine', look.pine) : kind === 'tree' ? toonTrees(paints, places, 'round', look.round) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);
   }
 
   get diagnostics(): { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null {
