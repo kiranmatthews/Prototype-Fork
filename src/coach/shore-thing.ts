@@ -92,13 +92,14 @@ const cruise2 = cruising('cruise2', OUT + S.sail[1] + 1.5, OUT + S.slow[0] - 14,
 const offBoard = stepOff('off', OUT + S.piles[1] + 2.5, OUT + S.sand[1] + 1, ['off.ask']);
 const climb = step('climb', OUT + S.sand[0] + 2, OUT + S.step, S.stepY, { when: n => !n.rider.onBoard, patience: 2.4, nudges: ['ledge.up', 'ledge.nudge2'], fixes: { bump: ['ledge.up', 'ledge.nudge2'], still: ['ledge.push'], early: ['ledge.close'] } });
 
-/** The same move, the other way up: a slam on the trampoline throws him onto the cliff. Bouncing alone does not reach, and neither does a slam without the stick: up
+/** The same move, the other way up: a slam on the trampoline throws him onto the cliff. A slam without the stick only comes down again: up
  *  there he has a good second to be told so, for the world slows down for him from the first time on. */
 const onSail = (n: Now): boolean => n.rider.position.x > S.sail[0] - .3 && n.rider.position.x < S.sail[1] + .3;
 /** Thrown up by it, and not on his way to the cliff yet. */
 const thrown = (n: Now): boolean => onSail(n) && n.hands.air?.flung === true && !n.rider.slamming && n.rider.position.y > S.sailY + 1.2;
 const sail: Lesson = { id: 'sail', from: OUT + S.step + .5, to: OUT + S.sail[1] + 5, patience: 1.2, ask: ['sail.ask'], nudges: n => onSail(n) ? ['slam.air', 'slam.now'] : ['sail.nudge', 'slam.air'], when: n => n.rider.position.y > S.stepY - .5,
-  cue: n => thrown(n) && n.rider.verticalSpeed > -8 ? { keys: [RIGHT] } : { keys: [tap('jump'), tap('grab')], join: '>', now: !onSail(n) ? undefined : n.rider.grounded ? 0 : 1 }, doing: n => n.rider.slamming && onSail(n),
+  // (nothing more to press for somebody who is on his way over)
+  cue: n => n.hands.air?.flung && !onSail(n) ? null : thrown(n) && n.rider.verticalSpeed > -8 ? { keys: [RIGHT] } : { keys: [tap('jump'), tap('grab')], join: '>', now: !onSail(n) ? undefined : n.rider.grounded ? 0 : 1 }, doing: n => n.rider.slamming && onSail(n),
   lives: ['sail.steer', 'sail.whoa'], live: n => !thrown(n) ? clinging(n) : pushing(n) ? (n.rider.verticalSpeed > 20 ? ['sail.whoa'] : null) : n.rider.verticalSpeed > -6 ? ['sail.steer'] : null, liveAgain: 3, liveFor: 1.5,
   passed: n => n.rider.position.y > S.topY - .4 && n.rider.position.x > S.sail[1] - .2 && (n.rider.grounded || n.rider.state === 'hang' || n.rider.position.x > S.sail[1] + 1), praise: ['sail.yes'], after: .3,
   // (every bounce ends one trip and begins the next, with all the time in the world to say so on the way up)

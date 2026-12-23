@@ -37,9 +37,11 @@ for (let k = 1; k < ends.length; k++) { const z0 = k > 1 ? -ends[k - 1] - EDGE :
 for (const d of FACES) add(sheet(3, 40, (i, j) => { const x = mix(-60, 15, j / 40); return [x, mix(beach(x, -d + EDGE) - .3, beach(x, -d - EDGE) + .01, i / 3), -d]; }, 5, 'treehouse-stone', '#d8c19a', 'Face of a ledge'));
 
 // ================================================================ along the shore ==
+/** The rock he is thrown up beside begins a little behind the wall that he feels, or he would be half inside it: boards on top of it reach out as far as that. */
+const CLIFF = S.sail[1] + .95;
 /** The ground on the line, with its steps. Under a roof it is the floor. */
 const TOP: Knots = [[-60, HIGH], [S.pond[0], HIGH], [S.pond[0], S.bedY], [S.pond[1], S.bedY], [S.pond[1], HIGH], [S.cave[0], HIGH], [S.cave[0], S.caveY], [S.ride[0], S.caveY], [S.ride[1], S.pierY], [S.pier, S.pierY], [S.pier, S.rideY], [S.step, S.rideY], [S.step, S.stepY],
-  [S.sail[1], S.stepY], [S.sail[1], S.topY], [S.log[0], S.topY], [S.log[0], S.midY], [S.log2[0], S.midY], [S.log2[0], S.poolY], [S.lip, S.poolY], [S.lip, 1.6], [S.out, 1.6], [S.out, S.ridgeY], [S.down[0], S.ridgeY], [S.down[1], S.dipY], [S.kick, S.edgeY], [S.kick, S.lowY],
+  [CLIFF, S.stepY], [CLIFF, S.topY], [S.log[0], S.topY], [S.log[0], S.midY], [S.log2[0], S.midY], [S.log2[0], S.poolY], [S.lip, S.poolY], [S.lip, 1.6], [S.out, 1.6], [S.out, S.ridgeY], [S.down[0], S.ridgeY], [S.down[1], S.dipY], [S.kick, S.edgeY], [S.kick, S.lowY],
   [S.high, S.lowY], [S.high, S.highY], [S.climb[0], S.highY], [S.climb[1], A.y[0]], [1000, A.y[0]]];
 export const top = (x: number): number => { for (let i = 1; i < TOP.length; i++) if (x < TOP[i][0]) { const [a, va] = TOP[i - 1], [b, vb] = TOP[i]; return mix(va, vb, clamp((x - a) / (b - a || 1))); } return A.y[0]; };
 /** The hill behind him, ten metres in. */
@@ -84,7 +86,7 @@ const boards = (x: number): number => .09 * within(x, S.planks[0] + 1, S.planks[
 export const SEAM = 846;
 const below = (x: number): number => x > TERRACE[0] && x < TERRACE[1] ? FOOT : top(x);
 /** A face that he comes up against is cut back toward the eye, or it would stand in front of him while he goes up it. */
-const CUT_BACK = [S.step, S.sail[1]], cutBack = (x: number, d: number): number | null => { for (const k of CUT_BACK) if (x >= k && x < k + (d - 1.7) * .62) return top(k - .1); return null; };
+const CUT_BACK = [S.step, CLIFF], cutBack = (x: number, d: number): number | null => { for (const k of CUT_BACK) if (x >= k && x < k + (d - 1.7) * .62) return top(k - .1); return null; };
 function shore(x: number, d: number): number {
   const cut = cutBack(x, d); if (cut !== null) return cut - fall(x, d) - .03;
   if (d >= 0) return (d > 3.01 ? near(below, x, (d - 3) * .7, Math.min) : top(x)) - fall(x, d) + ripple(x, d) * smooth(3.4, 7, d) - .03 - boards(x);
@@ -133,7 +135,7 @@ way(round, 2.1, 'sunny-sand', '#fff6e4', 5.4, 'Sandy way', PATH, [9, 7.4, 6, 4.9
 for (const [a, b] of [[14, S.pond[0]], [S.pond[1], S.cave[0]], [S.step, S.sail[0] - .3]] as const) way(straight(a + .01, b - .01), 1.75, 'sunny-sand', '#fff6e4', 5.4, 'Sandy way', PATH);
 // What he rides on is never sand: that is where a board stops. Planks along the little beach (its last ones have gone under), old paving through the hotel's garden.
 for (const [a, b] of [[S.planks[0], S.pier], [S.pier + .01, S.planks[1]]] as const) add(planks(a, b, x => top(clamp((x - a) / (b - a)) * (b - a - .02) + a), LINE, 1.75, 'treehouse-timber', '#f0cf9c', 'Plank walk', x => .16 * smooth(S.planks[1] - 4.5, S.planks[1], x) + .1 * (1 - smooth(S.planks[0], S.planks[0] + 2, x))));
-for (const [a, b] of [[S.sail[1], S.log[0]], [S.log[0], S.log2[0]], [S.log2[0], TERRACE[0] + .1], [TERRACE[1] - .1, S.kick], [S.kick, S.high]] as const) way(straight(a + .01, b - .01), 1.75, 'bay-paving', '#fff0d8', 4.6, 'Old paving', { flat: true });
+for (const [a, b] of [[CLIFF, S.log[0]], [S.log[0], S.log2[0]], [S.log2[0], TERRACE[0] + .1], [TERRACE[1] - .1, S.kick], [S.kick, S.high]] as const) way(straight(a + .01, b - .01), 1.75, 'bay-paving', '#fff0d8', 4.6, 'Old paving', { flat: true });
 for (const [a, b] of [[S.high + .3, S.climb[0]], [S.climb[0], S.climb[1]], [S.climb[1], S.climb[1] + 5]] as const) way(straight(a, b), 1.75, 'sunny-sand', '#fff6e4', 5.4, 'Sandy way', PATH);
 /** Moss that has grown over it: nobody is fast on that. */
 const moss = (a: number, b: number, half: number, nm = 'Moss over the paving'): void => { const n = Math.max(6, Math.round((b - a) / 2)); add(sheet(4, n, (i, j) => { const x = mix(a, b, j / n), s = 1 - i / 2, end = Math.min(j, n - j) < 1 ? .72 : 1; return [x + (end < 1 ? .5 * Math.sin(i * 2.1) : 0), top(clamp((x - a) / (b - a)) * (b - a - .02) + a + .01) + .016 - .024 * Math.abs(s), LINE + half * s * end * (1 + .13 * Math.sin(j * 1.9 + s))]; }, 8, 'coast-moss', MOSS, nm, { flat: true })); };
