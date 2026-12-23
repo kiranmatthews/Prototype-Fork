@@ -459,7 +459,7 @@ export class UtuEncounter implements BossEncounter {
   private *drops(): Script {
     this.rope.rate = this.first.rate = 0; this.rope.held = false; this.chainView.foresee = 0;
     while (this.hitStop > 0) yield;
-    const w = this.twin, wl = w.level, wz = w.side;
+    const w = this.twin, wl = w.level, wz = w.side, wh = w.heat;
     const c = this.chain, l0 = c.level, t0 = c.tilt, z0 = c.side, s0 = c.slack, b0 = c.belly, h0 = c.heat, k0 = c.cold, a0 = c.ring.amp;
     yield* this.over(clamp(Math.sqrt(Math.max(0, l0)) * .17, .1, .5), k => {
       c.level = lerp(l0, LINK_HALF, k * k); c.tilt = t0 * (1 - k * k); c.side = z0 * (1 - k); c.slack = lerp(s0, 1, k); c.belly = b0 * (1 - k); c.cold = k0 * (1 - k); c.ring.amp = a0 * (1 - k); c.bow.k *= 1 - k;
@@ -468,7 +468,7 @@ export class UtuEncounter implements BossEncounter {
     voice.clank(.7, .5); c.shiver = .5; this.fx.puff('dust', 0, .1, 0, 5, { size: .6, spread: 16 });
     // (what burned him goes on glowing for a while where it lies)
     const r0 = c.ring.heat;
-    yield* this.over(.9, k => { c.heat = w.heat = h0 * (1 - k); c.ring.heat = r0 * (1 - k); });
+    yield* this.over(.9, k => { c.heat = h0 * (1 - k); w.heat = wh * (1 - k); c.ring.heat = r0 * (1 - k); });
   }
 
   /** The knots against the rider: a spin sends one back the way it came; one that gets to him knocks him down. It flares
@@ -983,7 +983,7 @@ export class UtuEncounter implements BossEncounter {
       }
       yield* this.wait(CAUGHT); yield* this.apart(wave, pace);
       who.play('hurl'); voice.cold(sent);
-      wave.dir = -wave.dir; wave.speed = pace; wave.met = false; wave.arrived = false; wave.age = 0;
+      wave.dir = -wave.dir; wave.speed = pace; wave.met = wave.struck = false; wave.arrived = false; wave.age = 0; // (it comes anew: he who stands right by that end can spin it again)
       this.fx.burst('cold', who.s * 13, 1.4, .3, 12, 8);
     }
   }
@@ -1167,14 +1167,15 @@ export class UtuEncounter implements BossEncounter {
     }
     while (!this.rollIs('off')) yield;
     const s = this.riderPos.x > 0 ? -1 : 1;
-    this.tasks.push(this.serve(s));
+    this.lone = false; this.tasks.push(this.serve(s));
     yield* this.wait(.42);
     yield* this.string(CROUCH, .72);
     while (this.roll === 'thrown' || this.brute.act === 'lift') yield;
     yield* this.string(CRAWL, 1);
     while (this.roll === 'roll' && !this.down) yield;
     this.brute.lead = 'bars'; this.brute.abreast = true;
-    if (this.roll === 'roll' || this.roll === 'away' || this.roll === 'off') { this.brute.play('laugh'); voice.laugh('brute'); yield* this.string(HIGH, .3); yield* this.wait(.7); return false; }
+    // (missed: whoever sends it back now, late, only throws it away, for the string will not wait for it)
+    if (this.roll === 'roll' || this.roll === 'away' || this.roll === 'off') { this.lone = true; this.brute.play('laugh'); voice.laugh('brute'); yield* this.string(HIGH, .3); yield* this.wait(.7); return false; }
     // (sent back: the string goes cold when it lands. If he went to meet it, it has landed already, and is about to come down)
     const met = this.roll !== 'back';
     while (this.roll === 'back') yield;
@@ -1968,7 +1969,7 @@ export class UtuEncounter implements BossEncounter {
         b.play('cock', CAUGHT); b.koala.jolt(.5); voice.clank(1.1, .5); this.shake = Math.max(this.shake, .3); this.fx.burst('cold', -13.2, 2.4, .3, 18, 10);
         yield* this.wait(Math.max(CAUGHT, clear - this.away('l') / pace - this.time));
         b.play('hurl'); voice.cold(sent);
-        Object.assign(wave, { dir: 1, speed: pace, met: false, arrived: false, age: 0 });
+        Object.assign(wave, { dir: 1, speed: pace, met: false, struck: false, arrived: false, age: 0 });
         for (let t = 0; t < .66; t += this.dt) { if (wave.arrived) wave.speed = 0; yield; }
         b.play('snap'); this.cracks(11.4); clear = this.time + this.away('l') / 11.4 + .8;
       }
@@ -2077,7 +2078,7 @@ export class UtuEncounter implements BossEncounter {
     this.sign.at.x = sx; this.sign.punch(true);
     b.mode = 'gone'; b.koala.root.visible = false;
     const plate = this.sign.plate;
-    plate.put(sx, sy, sz - 1); plate.v.set(6, 16, -16); plate.w = 7; plate.root.scale.setScalar(1);
+    plate.put(sx, sy, sz - 1); plate.v.set(6, 16, -16); plate.w = 7; plate.root.scale.setScalar(1); plate.root.rotation.y = 0;
     this.fx.burst('steel', sx, sy, sz + 1, 60, 30, { size: .4, up: 6, life: 1.4 }); this.fx.puff('dust', sx, sy, sz + 1, 12, { size: 3, speed: 12, life: 1.2 }); this.fx.ring('#fff6d0', sx, sy, sz + 2, 16, .6);
     voice.gong(); this.hurt.b = 3; this.tasks.push(this.unpatched());
   }

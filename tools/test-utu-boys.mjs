@@ -382,6 +382,20 @@ if (part('fair')) await runtime(async r => {
   // (counted from when it starts on him, for how long it takes to get that far is never twice the same)
   const bottle = at => { begin(0, () => boss.overTheTop()); let zero = null; for (let i = 0; i < 900 && !gone(p); i++) { if (boss.over_) zero ??= i; const k = zero === null ? -1 : i - zero; if (boss.burst) return true; if (k > at + 30) return false; r.tick(k < 0 ? {} : { grabHeld: true, moveX: k < 8 ? 0 : Math.floor(k / 30) % 2 ? -1 : 1, spinHeld: k >= at && k < at + 3 }); } return false; };
   enough('the bottle under the Hog, spun', span(90, 170, bottle) * dt * 1000, 735);
+
+  // (A knot he bats back at a man who stands at the very end of the slab, an arm's length from him, can be spun there as anywhere
+  // else. Nothing kills this one but being hauled aboard, and spinning is all he does.)
+  port.kill = (cause, at) => { if (cause === 'crush') kill(cause, at); };
+  r.trace.length = 0; boss.debugRound(4); p.respawn(l, true, false, { position: p.pos.clone().set(-11.5, .6, 0) }); boss.debugRound(4);
+  let rest = 0, spin = 0, haul = null;
+  for (let i = 0; i < 60 * 70 && haul === null; i++) {
+    const knot = boss.chain.waves.find(w => w.kind === 'cold');
+    if (--rest <= 0 && knot?.speed > 0 && (p.pos.x - knot.x) * knot.dir > -.3 && Math.abs(p.pos.x - knot.x) / knot.speed < .24) { spin = 3; rest = 28; }
+    r.tick({ spinHeld: spin-- > 0 }); assert.ok(!gone(p), `from the end of the slab too, every knot can be sent back (${boss.diagnostics.beat})`);
+    if (boss.diagnostics.beat === 'hammer') haul = i * dt;
+  }
+  assert.ok(haul !== null, 'the haul can be won from the very end of the slab'); console.log(`fair: the haul, won by spins alone from the very end of the slab in ${haul.toFixed(0)} s`);
+  port.kill = kill;
 }, 20000);
 
 console.log(`PASS The Utu Boys, in part: ${only.join(', ')}.`);
