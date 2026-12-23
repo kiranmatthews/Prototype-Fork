@@ -2013,12 +2013,14 @@ const MOVE_GIZMO_PX = 96; // on-screen length of an arrow, held constant with di
 // grid rounding + structural copies, used all over the editor
 const snapHalf = (v: number): number => Math.round(v * 2) / 2;
 const deepClone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+// `to` is a spot in the world the player comes out at, and belongs to its piece.
+const hasReturnSpot = (c: CustomComponent): boolean => c.t === "returnportal" || c.t === "bonusplatform" || c.outOfBounds === true;
 
 // These fields are world anchors owned by the piece, not independent objects.
 // Keep them attached through every move path, including copies and cancellation.
 export function setComponentPosition(c: CustomComponent, p: CustomComponent["p"]): void {
   const delta = p.map((v, i) => v - c.p[i]);
-  if ((c.t === "returnportal" || c.t === "bonusplatform") && c.to)
+  if (hasReturnSpot(c) && c.to)
     c.to = c.to.map((v, i) => v + delta[i]) as CustomComponent["p"];
   if (c.t === "camnode" && c.cameraView)
     for (const key of ["cameraPosition", "cameraTarget"] as const)
@@ -4134,7 +4136,7 @@ export class Editor {
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>[
         anchor.x+(a[0]-anchor.x)*sx,anchor.y+(a[1]-anchor.y)*sy,anchor.z+(a[2]-anchor.z)*sz,
       ]) as NonNullable<CustomComponent["bridgeSpan"]>;
-      if ((c.t === "returnportal" || c.t === "bonusplatform") && c.to)
+      if (hasReturnSpot(c) && c.to)
         c.to = [
           anchor.x + (c.to[0] - anchor.x) * sx,
           anchor.y + (c.to[1] - anchor.y) * sy,
@@ -7453,7 +7455,7 @@ export class Editor {
             const [x, z] = rot(c[key]![0] - cx, c[key]![2] - cz);
             c[key] = [Math.round((cx + x) * 100) / 100, c[key]![1], Math.round((cz + z) * 100) / 100];
           }
-      if (c.t === "returnportal" || c.t === "bonusplatform") {
+      if (hasReturnSpot(c)) {
         if (c.to) {
           const [tx, tz] = rot(c.to[0] - cx, c.to[2] - cz);
           c.to = [
@@ -7465,7 +7467,7 @@ export class Editor {
         // exitYaw uses -Z as zero. Rotate the actual heading vector, then
         // convert it back, rather than assuming its sign convention matches
         // component yaw.
-        if (c.t !== "returnportal") continue;
+        if (c.t !== "returnportal" && c.exitYaw === undefined) continue;
         const exit = THREE.MathUtils.degToRad(c.exitYaw ?? 0);
         const [hx, hz] = rot(Math.sin(exit), -Math.cos(exit));
         c.exitYaw =
@@ -8048,15 +8050,26 @@ export class Editor {
       });
       if (c.t === "mesh") {
         boolRow("lethal surface", () => c.lethal === true, value => {
-          if (value) { c.lethal = true; delete c.outOfBounds; }
+          if (value) { c.lethal = true; delete c.outOfBounds; delete c.to; delete c.exitYaw; }
           else delete c.lethal;
           this.renderProps();
         });
         boolRow("return to safe ground", () => c.outOfBounds === true, value => {
           if (value) { c.outOfBounds = true; delete c.lethal; }
-          else delete c.outOfBounds;
+          else { delete c.outOfBounds; delete c.to; delete c.exitYaw; }
           this.renderProps();
         });
+        if (c.outOfBounds) {
+          boolRow("choose the return spot", () => c.to !== undefined, value => {
+            if (value) c.to = [...c.p]; else { delete c.to; delete c.exitYaw; }
+            this.renderProps();
+          });
+          if (c.to) {
+            for (const [axis, name] of ["x", "y", "z"].entries())
+              num(`return ${name}`, () => c.to![axis], value => { c.to = c.to!.map((v, i) => i === axis ? value : v) as [number, number, number]; }, 0.5);
+            num("return yaw °", () => c.exitYaw ?? 0, value => (c.exitYaw = value), 15);
+          }
+        }
       }
     }
     if(c.t==='mesh'&&c.solid===false&&['water','jungle-stream'].includes(c.materialStyle??'')){
@@ -8296,7 +8309,7 @@ export class Editor {
       const clearLoop = (): void => { delete c.loopRadius; delete c.loopOffset; };
       const makeScenery = (): void => {
         c.solid = false; delete c.outline;
-        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal;
+        delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.to; delete c.exitYaw;
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };

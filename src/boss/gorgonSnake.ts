@@ -339,6 +339,7 @@ export class Snake {
     const cols = SNAKE_SIDES + 1, base = this.travelBase;
     let travel = 0;
     crestLight.copy(GOLD).lerp(ALARM, this.alarm);
+    const gone = clamp((this.drain - .9) / .1, 0, 1);
     _w.set(0, 1, 0);
     for (let i = 0; i <= this.rings; i++) {
       const u = i / this.rings;
@@ -356,7 +357,8 @@ export class Snake {
       // (as wide as it is spread, and as flat)
       const flare = this.hood > 0 ? this.hood * Math.max(0, 1 - ((u - HOOD.at) / HOOD.half) ** 2) : 0, wide = lerp(r, this.radius * this.girth * HOOD.wide, flare), thin = lerp(r, r * .5, flare);
       const band = .5 + .5 * Math.sin((travel - base) * 2.6 / Math.max(.4, this.radius * 2));
-      const lit = this.glow * Math.max(glowPulse * (1 - this.drain) * (1 - stone * .3), this.alarm * 1.5);
+      // (what is worn goes grey, but the line along the top, which is to be ridden, stays gold for as long as it holds)
+      const lit = this.glow * Math.max(glowPulse * (1 - gone) * (1 - stone * .3), this.alarm * 1.5);
       for (let j = 0; j <= SNAKE_SIDES; j++) {
         // (the seam lies under the belly; the ring's top vertex is the crest)
         const a = (j / SNAKE_SIDES) * Math.PI * 2 - Math.PI, c = Math.cos(a), s = Math.sin(a);
@@ -371,7 +373,7 @@ export class Snake {
         const belly = smooth((-c - .15) / .5) * (1 - flare * smooth((Math.abs(s) - .25) / .35));
         _c.copy(DARK).lerp(GREEN, clamp(band * .8 + (1 - Math.abs(s)) * .1 + .15, 0, 1)).lerp(BELLY, belly);
         if (crest) _c.lerp(crestLight, .9);
-        if (this.drain > 0) _c.lerp(DEAD, this.drain * (crest ? 1 : .85));
+        if (this.drain > 0) _c.lerp(DEAD, crest ? gone : this.drain * .85);
         this.color[k * 3] = _c.r; this.color[k * 3 + 1] = _c.g; this.color[k * 3 + 2] = _c.b;
         const g = crest * lit * .95 + (Math.abs(j - SNAKE_SIDES / 2) === 1 ? lit * .16 : 0) + this.flash * .8;
         this.living[k * 4] = crestLight.r * g; this.living[k * 4 + 1] = crestLight.g * g; this.living[k * 4 + 2] = crestLight.b * g; this.living[k * 4 + 3] = crest ? stone * .12 : stone;

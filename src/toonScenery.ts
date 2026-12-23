@@ -4,13 +4,12 @@ import { createShopifyParkSky, type CloudCard, type ShopifyParkSky } from './sho
 import { shopifyClothGeometry, type ShopifyCloth } from './shopifyParkCloth';
 import { PARK_SCALE } from './shopifySkate/riderScale';
 import { cloudSheet, seeded } from './toonSheets';
-import { picture, type SurfaceId, type ToonPaints, type ToonPart } from './toonPaint';
-import { TOON_PATTERNS, TOON_PATTERN_GLSL, type ToonPattern } from './toonPatterns';
+import { ToonBatch, picture, type SurfaceId, type ToonPaints, type ToonPart } from './toonPaint';
 
-// SKY, SEA, CLOTH, PLANTS AND PICTURES OF OUR OWN, in the toon parks' light and ink.
+// SKY, SEA, CLOTH AND PLANTS OF OUR OWN, in the toon parks' light and ink.
 //
 // How they move and how they are lit is the archive's (its cloth in the wind, its palms' sway, its two-tone light). What
-// is drawn is ours: the clouds, the patterns on the cloth, the palm, the shape of the coast and its foam.
+// is drawn is ours: the clouds, the cloth, the palm, the shape of the coast and its foam.
 // Everything takes and gives the LEVEL's metres; what has to be in the look's own is turned here.
 
 // ---- sky ----------------------------------------------------------------------------------------------------------
@@ -69,28 +68,42 @@ void main() {
 }`;
 /** How far a point is from the shore (level metres), more than nothing at sea and less than nothing on land. */
 export type Coast = (x: number, z: number) => number;
-export interface SeaOptions { y: number; coast: Coast; /** Where the coast is drawn from: x0, z0, x1, z1. */ box: readonly [number, number, number, number]; horizon: THREE.Color; shallow?: string; deep?: string; foam?: string; depths?: readonly [number, number] }
-/** A sheet of sea to the horizon, pale and laced with foam along a coast of any shape. */
-export function toonSea(paints: ToonPaints, options: SeaOptions): THREE.Mesh {
-  const { y, coast, box: [x0, z0, x1, z1], horizon, shallow = '#45cdd0', deep = '#1c8cc2', foam = '#eefcfb', depths = [2, 70] } = options, size = 256, data = new Uint16Array(size * size);
-  for (let j = 0, i = 0; j < size; j++) for (let k = 0; k < size; k++, i++) data[i] = THREE.DataUtils.toHalfFloat(coast(x0 + (k + .5) / size * (x1 - x0), z0 + (j + .5) / size * (z1 - z0)));
-  const field = paints.own(new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.HalfFloatType));
-  field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
+export interface WaterColours { horizon: THREE.Color; shallow?: string; deep?: string; foam?: string; depths?: readonly [number, number] }
+export interface SeaOptions extends WaterColours { y: number; coast: Coast; /** Where the coast is drawn from: x0, z0, x1, z1. */ box: readonly [number, number, number, number] }
+/** A mesh in the sea's colours. `field`: how far out from the shore it is at every place in the box. */
+function water(paints: ToonPaints, name: string, geometry: THREE.BufferGeometry, field: THREE.DataTexture, [x0, z0, x1, z1]: SeaOptions['box'], { horizon, shallow = '#45cdd0', deep = '#1c8cc2', foam = '#eefcfb', depths = [2, 70] }: WaterColours): THREE.Mesh {
   const { uParkInverse, uParkScale } = paints.shared, material = paints.own(new THREE.ShaderMaterial({
-    name: 'Toon sea', vertexShader: WATER_VERTEX, fragmentShader: SEA_FRAGMENT,
+    name, vertexShader: WATER_VERTEX, fragmentShader: SEA_FRAGMENT,
     uniforms: { uParkInverse, uParkScale, uTime: paints.time, uNoise: { value: paints.noise }, uCoast: { value: field }, uCoastBox: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) },
       uShallow: { value: new THREE.Color(shallow) }, uDeep: { value: new THREE.Color(deep) }, uFoam: { value: new THREE.Color(foam) }, uHorizon: { value: new THREE.Color() },
       uDepths: { value: new THREE.Vector2(...depths) }, uReach: { value: 1400 } },
   }));
   material.userData.shopifyInk = true;
-  const mesh = picture(paints.own(new THREE.PlaneGeometry(9600, 9600).rotateX(-Math.PI / 2)), material, 'Toon sea', false);
-  mesh.position.y = y; mesh.userData.receiveShadow = false; mesh.receiveShadow = false; mesh.frustumCulled = false;
+  const mesh = picture(paints.own(geometry), material, name, false);
+  mesh.userData.receiveShadow = false; mesh.receiveShadow = false;
   // It goes to the sky's colour at the horizon where the level stops drawing. (That is mixed in after the screen's curve,
   // so it is wanted in the space the picture is being drawn in: a target's, or the screen's.)
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     horizon.getRGB(material.uniforms.uHorizon.value as THREE.Color, renderer.getRenderTarget() === null ? renderer.outputColorSpace as THREE.ColorSpace : THREE.ColorManagement.workingColorSpace);
     material.uniforms.uReach.value = Math.min(1400, (camera as THREE.PerspectiveCamera).far / PARK_SCALE);
   };
+  return mesh;
+}
+/** Still water: parts of the level that lie `out` metres from any shore, so that nothing breaks on their edges. */
+export function toonPond(paints: ToonPaints, parts: readonly ToonPart[], colours: WaterColours, out = 24): THREE.Mesh | null {
+  if (!parts.length) return null;
+  const batch = new ToonBatch(paints), id = paints.nextId(), field = paints.own(new THREE.DataTexture(Uint16Array.of(THREE.DataUtils.toHalfFloat(out)), 1, 1, THREE.RedFormat, THREE.HalfFloatType));
+  field.needsUpdate = true; for (const part of parts) batch.add(part, 'water', id);
+  return water(paints, 'Toon pond', batch.geometry(), field, [-1e4, -1e4, 1e4, 1e4], colours);
+}
+/** A sheet of sea to the horizon, pale and laced with foam along a coast of any shape. */
+export function toonSea(paints: ToonPaints, options: SeaOptions): THREE.Mesh {
+  const { y, coast, box: [x0, z0, x1, z1] } = options, size = 256, data = new Uint16Array(size * size);
+  for (let j = 0, i = 0; j < size; j++) for (let k = 0; k < size; k++, i++) data[i] = THREE.DataUtils.toHalfFloat(coast(x0 + (k + .5) / size * (x1 - x0), z0 + (j + .5) / size * (z1 - z0)));
+  const field = paints.own(new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.HalfFloatType));
+  field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;
+  const mesh = water(paints, 'Toon sea', new THREE.PlaneGeometry(9600, 9600).rotateX(-Math.PI / 2), field, options.box, options);
+  mesh.position.y = y; mesh.frustumCulled = false;
   return mesh;
 }
 
@@ -127,12 +140,10 @@ void toonOut(vec3 albedo) {
   gl_FragColor = vec4(mix(cool, albedo, lit), 1.);
   pkInkId = vec4(vInk.rgb, 1.); pkInkInfo = vec4(.5, .5, vInk.a, 1.);
 }`;
-const CLOTH_FRAGMENT = LIT_HEAD + TOON_PATTERN_GLSL + /* glsl */`
-varying vec2 vClothAt; flat varying vec4 vClothFg, vClothBg;
+const CLOTH_FRAGMENT = LIT_HEAD + /* glsl */`
+flat varying vec4 vClothBg;
 void main() {
-  float w = max(max(length(dFdx(vClothAt)), length(dFdy(vClothAt))), 1e-6);
-  vec3 o = vClothBg.w < -.5 ? vec3(0.) : tkPatternIn(vClothBg.w, vClothAt, w);
-  toonOut(mix(mix(vClothBg.rgb, vClothFg.rgb, o.x), mix(vClothBg.rgb, vClothFg.rgb, .5), o.y) * (1. + o.z));
+  toonOut(vClothBg.rgb);
   #include <fog_fragment>
   #include <colorspace_fragment>
 }`;
@@ -141,9 +152,9 @@ export interface ToonCloth {
   at: readonly [number, number, number]; yaw?: number; width: number; height: number;
   /** Or how it is turned; and, where it is no rectangle, its corners from that one, round by the right: metres along it and up it. */
   frame?: THREE.Quaternion; shape?: readonly (readonly [number, number])[];
-  /** Or a sail: three corners, pulled tight, its pattern on its underside too. */
+  /** Or a sail: three corners, pulled tight. */
   corners?: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
-  pattern: ToonPattern | 'plain'; figure: string; ground: string; /** How wide a cell of the pattern is. */ cell?: number;
+  colour: string;
 }
 const clamp = THREE.MathUtils.clamp;
 /** Banners hung from their top edge, and sails, all as one mesh that moves in the wind. */
@@ -159,9 +170,9 @@ export function toonCloths(paints: ToonPaints, list: readonly ToonCloth[]): THRE
       origin = a; quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, rise, out)); width = a.distanceTo(b); height = -to.dot(rise); apex = to.dot(along);
     }
     const sail = apex !== undefined, least = Math.min(width, height), longest = Math.max(width, height), sag = sail ? .07 * longest : .023 * width;
-    const columns = Math.max(1, Math.round(width * S / (c.cell ?? .9))), cell = width / columns, figure = new THREE.Color(c.figure), ground = new THREE.Color(c.ground), tempo = clamp(Math.sqrt(3 / height), .6, 1.4) * (sail ? 1.5 : 1);
-    data.set([origin.x, origin.y, origin.z, c.pattern === 'plain' ? -1 : TOON_PATTERNS.indexOf(c.pattern), quaternion.x, quaternion.y, quaternion.z, quaternion.w, width, sail ? -height : height, sag, i * 7.3 + .4,
-      tempo, sail ? 0 : .12 + .1 * clamp((1 - width / height) / .66, 0, 1), sail ? .01 : .055, clamp(Math.max(.2 * width, .8 * least), .6, 4), figure.r, figure.g, figure.b, 1 / cell, ground.r, ground.g, ground.b, 1 / cell], i * 24);
+    const colour = new THREE.Color(c.colour), tempo = clamp(Math.sqrt(3 / height), .6, 1.4) * (sail ? 1.5 : 1);
+    data.set([origin.x, origin.y, origin.z, -1, quaternion.x, quaternion.y, quaternion.z, quaternion.w, width, sail ? -height : height, sag, i * 7.3 + .4,
+      tempo, sail ? 0 : .12 + .1 * clamp((1 - width / height) / .66, 0, 1), sail ? .01 : .055, clamp(Math.max(.2 * width, .8 * least), .6, 4), colour.r, colour.g, colour.b, 1, colour.r, colour.g, colour.b, 1], i * 24);
     return { name: `cloth ${i}`, origin, quaternion, width, height, ...(sail ? { apex } : {}), spec: { sag } as ShopifyCloth['spec'] }; // (the geometry asks a spec for nothing but its sag)
   });
   const rows = paints.own(new THREE.DataTexture(data, 6, list.length, THREE.RGBAFormat, THREE.FloatType)); rows.minFilter = rows.magFilter = THREE.NearestFilter; rows.needsUpdate = true;
@@ -246,68 +257,3 @@ function clump(paints: ToonPaints, { leaves = 11, length = .9, width = .2, rise 
 }
 export const toonClumps = (paints: ToonPaints, places: readonly PlantPlace[], shape: ClumpShape, name = 'Toon plants'): THREE.InstancedMesh | null =>
   places.length ? planted(paints, clump(paints, shape), places, name, .5) : null;
-
-// ---- pictures ------------------------------------------------------------------------------------------------------
-/** A picture: so many metres wide and tall, drawn in those metres from its upper left. */
-export interface ToonPicture { wide: number; tall: number; draw(c: CanvasRenderingContext2D): void }
-/** A part laid on what is under it (2 or 3 cm off it), in one of the look's pictures: its uv runs 0 to 1 across the
- * picture and up it. */
-export interface ToonPicturePart { part: ToonPart; picture: string }
-type Boxes = ReadonlyMap<string, readonly [number, number, number, number]>;
-/** The sheet last painted: a level that is built again (each edit does that) takes it as it is. */
-let kept: { key: string; pictures: unknown; canvas: HTMLCanvasElement; at: Boxes } | null = null;
-/** So many pixels to a metre at the most, and as few as this before the sheet is made larger. */
-const FINEST = 160, COARSEST = 128, GAP = 8;
-/** The pictures a park uses, painted once into one sheet, and parts that wear them as meshes. They take the light and the
- * shadows, may be cut out by their alpha, and draw no line of their own. */
-export class ToonPictures {
-  private readonly material: THREE.ShaderMaterial | null = null;
-  private readonly at: Boxes = new Map();
-  private readonly size = new THREE.Vector2();
-  constructor(private readonly paints: ToonPaints, pictures: Readonly<Record<string, ToonPicture>>, used: Iterable<string>) {
-    const names = [...new Set(used)].sort((a, b) => pictures[b].tall - pictures[a].tall || (a < b ? -1 : 1)), key = names.join();
-    if (!names.length) return;
-    if (kept?.key !== key || kept.pictures !== pictures) {
-      const canvas = document.createElement('canvas'), at = ToonPictures.lay(canvas, names, pictures), c = canvas.getContext('2d');
-      if (!at || !c) return;
-      for (const [name, [x, y, w, h]] of at) {
-        c.save(); c.beginPath(); c.rect(x - GAP / 2, y - GAP / 2, w + GAP, h + GAP); c.clip(); c.translate(x, y); c.scale(w / pictures[name].wide, h / pictures[name].tall); pictures[name].draw(c); c.restore();
-      }
-      kept = { key, pictures, canvas, at };
-    }
-    const texture = paints.own(new THREE.CanvasTexture(kept.canvas)); texture.anisotropy = 8; texture.generateMipmaps = true; texture.minFilter = THREE.LinearMipmapLinearFilter;
-    // (its colours times its alpha, as it stands: so what is clear lends no colour to the edges beside it. The shader turns both back.)
-    texture.premultiplyAlpha = true; texture.colorSpace = THREE.NoColorSpace;
-    this.at = kept.at; this.size.set(kept.canvas.width, kept.canvas.height);
-    this.material = paints.material('pictures', { decal: true, defines: { PARK_DECAL: '' }, uniforms: { uDecal: { value: texture }, uDecalMask: { value: paints.shared.uAtlas.value } } });
-  }
-  /** Rows of pictures, the tallest first, in the smallest sheet that leaves them sharp. */
-  private static lay(canvas: HTMLCanvasElement, names: readonly string[], pictures: Readonly<Record<string, ToonPicture>>): Boxes | null {
-    for (const [wide, tall] of [[2048, 2048], [4096, 2048], [4096, 4096]]) for (let k = FINEST; k > 4; k *= .94) {
-      if (k < COARSEST && wide * tall < 4096 * 4096) break;
-      const at = new Map<string, readonly [number, number, number, number]>(); let x = GAP, y = GAP, high = 0;
-      for (const name of names) {
-        const w = Math.round(pictures[name].wide * k), h = Math.round(pictures[name].tall * k); if (w + GAP * 2 > wide) break;
-        if (x + w + GAP > wide) { x = GAP; y += high + GAP; high = 0; }
-        if (y + h + GAP > tall) break;
-        at.set(name, [x, y, w, h]); x += w + GAP; high = Math.max(high, h);
-      }
-      if (at.size === names.length) { canvas.width = wide; canvas.height = tall; return at; }
-    }
-    return null;
-  }
-  mesh(parts: readonly ToonPicturePart[], name = 'Toon pictures'): THREE.Mesh | null {
-    if (!parts.length || !this.material) return null;
-    const P: number[] = [], N: number[] = [], U: number[] = [], I: number[] = [];
-    for (const { part, picture: worn } of parts) {
-      const [x, y, w, h] = this.at.get(worn)!, first = P.length / 3, v = Array.from(part.vertices), f = Array.from(part.indices), g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(f); g.computeVertexNormals();
-      P.push(...v); N.push(...Array.from(g.getAttribute('normal').array)); for (const i of f) I.push(first + i);
-      for (let i = 0; i < v.length / 3; i++) U.push((x + (part.uvs?.[i * 2] ?? 0) * w) / this.size.x, 1 - (y + (1 - (part.uvs?.[i * 2 + 1] ?? 0)) * h) / this.size.y);
-    }
-    const g = new THREE.BufferGeometry(), count = P.length / 3, set = (key: string, list: number[], size: number) => g.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
-    set('position', P, 3); set('normal', N, 3); set('uv', U, 2); set('_decal_mask', new Array(count).fill(0), 1); set('color', new Array(count * 3).fill(1), 3);
-    g.setAttribute('color_1', new THREE.BufferAttribute(new Uint8Array(count * 4).fill(255), 4, true)); g.setIndex(I);
-    return picture(this.paints.own(g), this.material, name, false);
-  }
-}

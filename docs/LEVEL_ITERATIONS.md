@@ -19606,7 +19606,7 @@ The owner played the level and sent six notes. Each is answered below with the c
 - Round two: a bite looks grander than a clean landing on a snake's back, and the red light round a rearing mouth ends in a straight line at the deck. A rider who keeps dodging the brood is not told that it has to be ground.
 - Round three: with two snakes left, the one the rider lands on can be marked while the one they left is still pink. A ripple hopped too late there is always the sea. On the last climb the rider's head reaches the top of the picture, and they come down inside the dead snake.
 - Finale: the tail's sweep across all three lanes is marked pink, though it is to be hopped, which is red everywhere else. A rider on foot is not told that nothing lights unless they grind. Six effects are compiled in the frame it opens on, which may cost a slow machine a hitch.
-- On keys, the direction that rights the needle also makes a hop a full side hop, on every rail in the game. Most deaths of a scripted rider on keys in round three look like that.
+- On keys, the direction that rights the needle also makes a hop a full side hop, on every rail in the game. Most deaths of a scripted rider on keys in round three look like that. (It turned out to be the same on a stick: see the known issues, below.)
 
 Checks:
 
@@ -19705,3 +19705,128 @@ The park's checker now knows these faults: grind lines that run into a body, gap
 - **Checks:** on the tree merged with `main` at `3a3677c1`: `check:pier-pressure`, `check:wall-plant`, `check:side-pipe`, `check:trampoline`, `check:board-rules`, `check:replay`, `check:rusty-rails`, `check:levels`, `check:shopify-beach`, `check:editor-roundtrip`, `check:motu-greybox` with every district, the tests of cameras, wallrides, launches and drop-ins, and all but one of `check:enemies` pass. The release check passes at 963,656,393 bytes for 3,690 files. `check:side-platform`, `check:utu-boys`, `test-nitro-clear-switch.mjs` and the rest of a longer list of 132 commands ran before that merge.
 - **Failing on an untouched `main` too, with the same messages:** the `mistakes` and `edges` parts of Shore Thing's test, `test-crab-carcass.mjs` (part of `check:enemies`), `test-ladder-actions.mjs`, `validate-ledge-traversal.mjs`, `test-waterpark-vert.mjs` and four of Carlisle's tests (`coast`, `grinds`, `route`, `slippery`).
 - **Not judged:** how it feels in a person's hands, and how it sounds.
+
+## 2026-12-23 — Motu Beach Invitational (Grey Box): from painted volcano to a town's waterfront
+
+The brief, after seeing the first version: no custom patterns, stickers or murals, no turtle logo ("turtle shaped bowl is sick though"), and not a painted volcano: "this is meant to plausibly be a skate competition in a medium sized wealthy but cool island town not a theme park". Keep the geometry, make it look civic.
+
+**Prompt to playable took about 1 hour 40 minutes** (12:06 to 13:45 UTC). This is the first of two steps; the town around the park, planting and street furniture follow.
+
+- **Kept:** every bowl, wall, stair and road, and the turtle-shaped bowl. The eight builders' last round is in it as well: the Handle over the Round Pool (41 m), the Overpass (49 m), the Lei round the great tree, the Crossing, the Loose End (52 m), the Fishing Line over the surf (74 m), the Rip in the sea, a high road parapet in one piece (82 m).
+- **Gone:** all twelve patterns, every painted sign, mural and mark on the ground, the logo, the lava, smoke and fire, the masks and carvings, bamboo and thatch. The code that drew them is deleted, not switched off.
+- **Now:** each material has one use, which is how the ground is read at speed: warm limestone slabs where people stand, smooth white concrete where it curves up and is ridden, sea-glass green where the baths' water lay, granite for the Parade, timber for decks, white pavilions with thin roofs. A paint is one colour; only paving joints, stone courses and boards are drawn on it. The brown specks in the concrete are gone, and the turtle's shell is one plain dome instead of drawn plates.
+- **New names** in the source and the guide, because the old ones told the volcano's story: Spillway, Storm Channel, Flume, Reservoir, Lookout, Baths, Forum, Parade, Viaduct, Band Shell. They are ours to change; nobody sees them in play.
+- **New for the kit:** letters as solid bodies (`src/parkKit/letters.ts`), so that a sign needs no painted picture, and a `water` paint for ponds.
+- **The level** is 3.2 million characters instead of 4.34, with 1,054 parts.
+- **Checks:** on the tree merged with `main` at `bf57f024`, whose boards roll off a lip with a little air, the ten lines through the park and the 98 of its districts are ridden without a bail. `check:levels`, type check, `npm run build` and `check:release` pass.
+- **Failing on `main` before this work, untouched here:** `node tools/test-motu-beach.mjs`, `node tools/test-motu-festival.mjs` and `node tools/test-motu-crowd.mjs` (the published park's), and `node tools/test-course-edge-policy.mjs jungle`.
+- **The painted volcano** stays in the history as commit `f00fee0c`, for the theme park that is to come.
+- **Not judged:** no person has skated it yet.
+
+## 2026-12-23 — Rusty Rails: known issues, first update
+
+**Brief at about 12:00 UTC on 23 December, playable at 13:51 UTC.** The last of the five testers of the second pass reported after it was published, with a serious fault, and the owner asked for it and the other known issues to be fixed. This is the fault and the cures the testers had already tried out. The rest of the list follows in a second update.
+
+**A hop made while righting the needle ended in the sea.** On a rail, the stick that rights the needle also says where a hop goes. A rider still pushing it as they hopped over a ripple flew one to two metres off her hair, the last climb or her tail, and there is nothing beside those to come down on. Every scripted rider so far had let go of the stick before each hop, as no person does, so no run had shown it.
+
+- A line can now name the lines a hop off it may come down on: `Rail.hopsTo` in `src/rails.ts`, null on every other rail in the game. The rider lands on whichever is nearest to where the stick would have taken them, the one they left among them. So a stick well over still goes across to the next line, and anything less comes straight back down.
+- It is set on her hair, her locks and her tail, and on the bare rails where there is no deck to land on. The flight is worked out with the game's own gravity, so it also holds on the bends of her tail: of 71 hops from one end of it to the other, with the stick each way, none is lost.
+- A hop never comes down on a snake she has marked pink while there is another to land on.
+- A hop in the last few metres of her tail counts as the leap that ends it.
+
+| Rider who keeps righting the needle | Before | Now |
+| --- | --- | --- |
+| ordinary thumb, round three | through 1 of 4 tries, 15 deaths | 4 of 4, none |
+| slow thumb, round three | 0 of 4, 17 deaths | 4 of 4, none |
+| ordinary thumb, finale | 2 of 3, 2 deaths | 3 of 3, none |
+| slow thumb, finale | 0 of 3, 9 deaths | 3 of 3, none |
+
+**Also in this update:**
+
+- Round three never marks two lanes at once. The second throw waits until the first has landed.
+- A ripple that goes through under a rider in round three, or on her tail, throws the needle over instead of the rider.
+- A snake that is nearly worn through keeps its gold line until it comes apart. It used to look dead, and riders left it.
+- The last of her hair falls clear of her bald head at once, and the rider can be seen as they land.
+- The camera stays with the rider through the hops of the last climb.
+- The low sweep of her tail in the finale is lit red, as everything that is to be hopped is, and it can be hopped as early or late as a ripple.
+- A rail torn up under a rider throws them off it. It used to take them with it to where unused rails are kept.
+
+Checks:
+
+- `npm run check:rusty-rails` passes on the newest main (189.72 s for a rider on input alone, with no deaths). New in it: hops off every line of hers with the stick each way, and a rider who leans on every hop over a ripple. It can now be run in parts, side by side (`node tools/test-rusty-rails.mjs fight`, or a scene by name). The game's own test of hops off a rail (`test-grind-ollie-intent`) passes as well, and so do `test-natural-grind-landings` and `test-grind-catch-buffer`.
+- `npm run build` and `npm run check:release` pass (963,658,741 bytes in 3,690 files).
+- In headless Chromium at MAX/native (1920 × 1080), the production build ran the whole fight, the ending and the results screen with no console errors.
+
+## 2026-12-23 — Treehouse Trail (Grey Box): the layout drawn again
+
+**Prompt to playable took about 5 and a half hours** (01:20 to 06:50 UTC): the whole course, played from the beach to the gate in one run. Reviewing, mending and the release took until about 15:25 UTC.
+
+- **Brief:** redo the grey box around gameplay, collision and the shape of the whole level. Wanted: a side-scrolling start with the shoreline along the bottom of the picture, a curve into forward platforming, treehouses and trees out of the way, fairly easy because it follows the tutorial, the skateboard essential in parts, 2.5 times the length, better jump gaps and more kinds of pit, more height, better stepping stones and climbing, ramp jumps, and variety without everything at once.
+- **Layout:** one loop in 17 sections, 2,024 m against 781 m, 29 gaps against two. The [layout note](TREEHOUSE_TRAIL_GREYBOX.md) lists each section, the colour code and the rules it keeps. The bonus room is unchanged; its stone now stands beside the road in Mill Pool.
+- **References:** the beach openings and side-on stretches of the *Crash Bandicoot* series for the start and the turn. What came over: show the goal in the first picture, one idea to a place, harmless first, and rides as a rest between climbs.
+- **Beside its neighbours:** no boardwalk gaps, ladders, lifts, ropes, rafts or flume (Banana Bay), no chase (Ripcord River), no kite (Beach Street), no body slams or ramp transfers (Shore Thing). What it has to itself: gaps for the board alone, pits in the phases of the moon, a trunk split lengthwise, one long root to grind.
+- **Played by a script** on the real `Player` and `Level`, by input alone: from the beach to the gate in 177 s without dying, then 238 lines section by section: early and late jumps, side routes, ways out of the pits, and what must not work, such as a board gap on foot. A clumsy one, with take-offs up to 1.4 m off, clears every section twelve times out of twelve.
+
+**Five AI agents then reviewed it,** each in its own way: as a newcomer, for the shapes, on the board, trying to break it, and by looking at pictures. Two more tried to disprove their 29 findings. The worst, all mended:
+
+- A light jump right before a stack of crates on the beach pushed him through the hidden edge. He fell through the drawn sea and lost a life.
+- Pressing Grind anywhere on the beach pulled him to the edge of the sand, and hopping off it took him out the same way. The beach does not grind now, and hidden edges hold beside a grind everywhere.
+- A flat green sheet of land lay over the left half of the mill pool, the first big picture of the forest.
+- On foot he could cross the ravine by way of the root, and the gaps for the board with a perfect double jump, a glide and a grab. The gaps over black are 20.5 m and wider now: 1,482 tries on foot, none across. The first one, over water, is 20.0 m and can just be made.
+- One double jump skipped the drifting log slices, and the crystal could be had from the ground without its stumps. The water is 11 m wide now, and the last two stumps stand 7 m high.
+- Letting go of Jump, which every ramp before had taught, hopped him off the Long Root to his death. A ledge under its far end catches him now, and he climbs out onto the landing. On foot nobody reaches it (456 tries).
+- The big leaps felt alike, and the winding road's holes asked nothing: a rider who only held the stick up passed them all. The leaps differ in what they ask now, a hole sits in every bend, and holding up alone ends in one.
+
+**Found after the reviews, testing that ledge:** a grind does not stop at a wall. Whoever slid along an edge that ran into a higher block went through its wall and fell inside it, in some places to his death: from the road into the side of a ramp, from a step into the next one. 37 pairs of blocks in the course met like that, and the new ledge would have added two. Those edges do not grind any more, or what stood in their way has moved. The level's bot looks for such places before every whole run. In some 2,300 rides of someone who holds Grind wherever he is, none ended inside a block.
+
+- **Engine, opt-in:** a splash floor can name the spot it returns him to (`to`, `exitYaw` on an `outOfBounds` mesh), because the last safe ground lay too close to the lip for another run-up. Floors without a spot behave as before (`tools/test-return-spot.mjs`).
+- **Engine, for every level with a `coastwall`** (this one, Deadwater Park's grey box) or a built-in ocean edge: the wall now holds when a crate pushes him out, where two walls meet, and when he falls off a grind beside it. `npm run check:shore-walls` covers all three, and each part fails on the engine as it was. Nothing changes where there is no such wall.
+- **An older edit** of this grey box in a browser is kept there as a level of its own, *Old Treehouse Trail*. The first release, at 15:23 UTC, lacked this: whoever had such an edit still saw the old course. A slot whose layout is replaced says how to tell the two apart (`outdated` in `src/greyboxLevels.ts`, `npm run check:greybox-edits`). Motu Beach's slot works the same way now; no other slot has it yet. Tried in the browser with an old edit, with an edit of the new course, and with the editor left open on an old one.
+- **Boards that roll off a lip**, new on `main` the same day, changed nothing here: there is no vert wall in the level. The unbroken run, the section lines and the clumsy player were repeated on the merged code.
+- **Checks:** `npm run check:levels`, `check:shore-walls`, `test-editor-current-components`, `test-level-security`, type check, `npm run build` and `check:release` pass (964,504,463 bytes in 3,690 files).
+- **Browser:** the production build in headless Chromium at MAX/native: start, keys, jump and mount, the first black pit and its checkpoint, a miss over the mill pool, a crash off the board, a fall off a grind beside a hidden edge, the bonus room and back, the whole run to the gate and the results screen, with no console errors. The public page passed the same check after the release: start, first black pit, bonus room and gate.
+- **Cost:** 589 draw calls and 1.4 million triangles on average at seven places along the course (most: 828 and 2.1 million). Banana Bay's grey box on the same build, also at seven places: 630 and 2.9 million (most: 1,180 and 4.9 million). The level data is 2.9 million characters.
+- **Not judged:** how it feels in the hands. Nobody has played it by hand yet; difficulty, pace and the length of the run-ups are measured, not felt.
+- **Known:** after a checkpoint return he always faces north, in every level. On the stretches of this loop that run another way he has to be turned round first. And a fully charged board with a second press of Jump at the right moment can fly over the ravine without the root (5 of 24 tries). A grind goes through walls wherever an edge runs into one; only this level has been searched for such places.
+
+## 2026-12-23 — Banana Bay (Grey Box): started again as a run along one coast
+
+The brief, after seeing the loop published the day before: "I don't like this at all… start fresh, this is not good." Not a loop: water on the right, land and cliff on the left, a cooler version of the old level with its trees and cliffs kept and heavy use of boardwalks. Much less forward visibility, broken up with curves, caves and obstacles. Parts over sand, high cliff and water; ladder climbs and rope swings; low-stakes boardwalk gaps; pipes that make the board relevant without being everywhere; twice as long. References: Crash Bandicoot 4's pirate levels and the N. Sanity Island levels.
+
+**Brief at 03:31 UTC, first complete version playable at 15:33 UTC: about 12 hours.** This is the first of two steps. A review of the whole course and its mends follow.
+
+- **Gone:** the loop and everything built for it. Nothing of its layout is left; the tools folder is new as well.
+- **Now:** a 3,071 m run along one coast in 21 places (the old course was 1,381 m), half of it on boards. Each place has its own thing to do and its own colour: jetties, blowholes, a dark cave with rafts, a town on stilts, a hull that is a pipe, a gorge of waterfalls, a cliff walk with ropes, a meadow, a log flume, a beach on the board, a whale's skeleton, a wreck in three pieces, three sea stacks, a shaft that breathes, a giant's face, a 25 m dive, a tunnel, mangroves, a skull to run through, a long ride home and a sandcastle. [The guide](BANANA_BAY_GREYBOX.md) has them in order, and the rules a player can rely on.
+- **From the references:** a landmark that comes back ever nearer and is then run through (the skull and the wreck), one new thing per place and a rest after each long gap, caves and bends as curtains, creatures that stand where the next jump starts, and the board kept for passages of its own.
+- **Sight:** measured from the play camera every 6 m, the road ahead is seen in one piece for 42 to 60 m at the median of each quarter of the course, for 102 m or less at nine spots in ten, and nowhere for more than 138 m. In the old course the median was 210 m. Some later road can still be glimpsed across a bay, at most 414 m off.
+- **Played through:** a scripted player on the game's own `Player` and `Level` runs from the spawn to the gate in 301 moves and 402 s without a failed one. A second player that knows nothing of the course (it runs on, jumps where the floor ends and lets go of ropes at the far end) reached the gate too. It lost six lives, fell into bright water three times, and had to be set on its way twice inside the skull, where the way climbs to the side and it only knows forward.
+- **Outside the level:** one new switch in the level data, `greyboxColours`. With it, scenery, boardwalks and cave bores of a grey box are drawn flat in the `color` their data names. Without it nothing is drawn differently, and only this level sets it.
+- **An older edit** of this grey box in a browser would hide the new course, so it is kept there as a level of its own, *Old Banana Bay*. This uses the rule Treehouse Trail brought in the same day (`outdated` in `src/greyboxLevels.ts`, `npm run check:greybox-edits`).
+- **Checks:** on the tree merged with `main` at `767e1f08`, `check:levels`, the type check, `npm run build` and `check:release` pass (968,920,896 bytes in 3,690 files). In the production build the level opened with a supported spawn, L went through all 26 checkpoints and K back, the bonus pad led to its room and back, a fall off the Gull Road cost one life and ended at the last checkpoint, the crystal could be taken, and the gate ended the level, with no console errors. Jungle Ruins (Grey Box) still draws in plain grey.
+- **Not judged:** nobody has played it by hand yet.
+
+## 2026-12-23 — The Utu Boys: third round, more time for everything, and colours of their own
+
+**About 5 hours** (12:01–17:05 UTC), after the owner had played it. The look was right; the level was too hard. The brief: mend the known issues, make the timing at least 15 % easier and further apart, a few palms, tattoos and a wardrobe after the slightly camp gang fashion of *Once Were Warriors*, and above all the gang's patch.
+
+- **Timing.** Every warning, every window and every gap between two things was measured before and after, in the middle of the slab and at its ends. Each is at least 15 % longer, most by a fifth to a half; the exceptions are a few gaps of one to three seconds near the slab's ends, which grew by 4 to 13 %. In the middle, a jump over a wave now has 317–383 ms (it was 217–283), one over the skipping rope 483–617 ms (283–417), a spin at a knot 417–517 ms (350–417), and the flail hangs in sight for at least 650 ms before it comes (500). Every challenge is still there; the flail's longest series is eight passes instead of ten. A clean run takes 300 s (it was 256).
+- **A fault in the finale, mended.** A knot batted back at a rider who stood right beside whoever threw it went through his spin. At the left end of the slab, where the hauled chain leaves the most room, that made the last fight impossible to win. It had been there since the first version. `check:utu-boys` now wins the haul from the very end of the slab by spins alone.
+- **The two ropes** (known issue): one rope that came round twice was read as two ropes. Now it is two. Each biker has one in either hand, they show it cold once, and it asks for a jump per rope.
+- **The flail's way back:** the chain sags across the slab, he reaches for it, it snaps tight, and only then does the weight come. Whoever stands near that end is told as long before as in the middle; until now it was all but certain death there.
+- **The patch:** a living koala with a dyed fringe over one eye, a slit brow and the gang's chain in his teeth, and in one ear a ranger's tag that says NOT ASLEEP. It is on all three backs, on a flag and the flank of the Hog, on the slab and, as black leather bound in the gang's green, round the boss meter. The leader turns his back on the camera and points at it when they arrive and between rounds. In the end his cut is torn off him, and it hangs beside the winner on the results screen.
+- **Wardrobe:** black leather cuts laced in green, a net singlet, studded belts, a plate buckle that says UTU, plaited armbands, dark glasses, and a badge each: BRANCH MANAGER, HOT UTU, DROP BEAR.
+- **Ink:** sleeves for all three and the gang's name across the leader's belly, in old-school pictures of their own (koalas, engines, a python, gum leaves, palms, MUM). No koru, no facial moko. A second artist went over every sheet for those and for the signs of real clubs and hate groups, and took several things out.
+- **How it is drawn:** plain outlines in `public/enemies/utu-boys/art.json` (394 KB, no picture files, no fonts), made by `tools/utu-boys/art`, painted onto a sheet for each koala and laid on his body in the shader. The koalas are sculpted in code as before; Tripo and Meshy were not available here.
+- **Palms:** seven kinds among the gums, with banana clumps and a wreck or a tyre at the foot of some; one or none in the picture most of the time, bent by the wind and torn in the storm. Rows of the roadside with nothing in them are no longer drawn, so the level draws fewer triangles than before.
+- **For every boss:** a rider lying flat after a body slam counts as that low. Until now he was hit as if he stood.
+- **Audio checks** (known issue, failing on `main`): the ladder, the rope ladder, the net and the plop of water have their place in the sound register, and in the starter suite's run the body's bounce is no longer taken for a footfall.
+
+**Difficulty, by the same simulated player:** 3.6 deaths for the average one and 1.5 for a good one, wrong guesses included. It was 7.7 and 2.7 before, and it is 1.8 and 1.3 against the chief. Most of what still kills is a wrong guess, not a late press.
+
+**Read by fresh eyes again,** from strips of a rider who does nothing, by an AI agent that knew nothing of the fight. Waves, waves overhead, the tyre, the two ropes, the truck, the flail and the hauled chain were read right at first sight, the two ropes for the first time; of the truck and the hauled chain it was only half sure. The cold string was taken for something to spin at, with a jump onto it as the second idea.
+
+- **Reviewed by two AI agents** before release, one for the fight and one for drawing and cost. Eight findings, all mended: the knot above; a tyre sent back too late that pulled the hot string down on the rider; the loading screen, which did not wait for the drawings; smaller sheets on phones; and four small leftovers.
+- **Checks:** `check:utu-boys` (all parts, in groups), `check:audio`, `check:sound-check`, `check:caldera`, `check:level-select`, the type check, `npm run build` and `check:release` pass. In headless Chromium at MAX/native (1920 × 1080) the production build was played by input from the first wave to the results screen, with no console errors.
+- **Failing on `main` without this work, and left to its own chat:** the whole of `check:rusty-rails` stops in its scene `thumb` ("only a grind hurts her"). That scene passes when it is run by itself.
+- **Known, and left:** a rider who squats in the slab's west corner is not reached by the chords, and one who crawls to and fro in the very middle can sit out the tipping string.
+- **Not judged:** no person has played this version or listened to it. The patch and the ink should be seen by someone who knows tā moko, and by someone from New Zealand together with the name; what is said above about them is the judgement of AI agents.

@@ -34,7 +34,7 @@ export interface ShoreOptions extends Omit<WallOptions, 'bands' | 'name'> {
   band?: number;
   /** The plain upright strip between two paints that meet. */
   divide?: string | null;
-  /** What a mouth is painted where it lies back: plain, so that it is read as a way in (and a pattern is not drawn out over it). */
+  /** What a mouth is painted where it lies back: in another colour than the wall beside it, so that it is read as a way in. */
   mouthPaint?: string;
   mouths?: readonly ShoreMouth[];
   /** Stretches of the lip without a coping, though the wall stands there (a bridge or a flight lands on it): the middle and the width. */

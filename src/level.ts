@@ -410,6 +410,7 @@ interface Projectile {
 
 const MILK_IDLE_VELOCITY = new THREE.Vector3();
 const PROJECTILE_PATH_DIR = new THREE.Vector3();
+const COAST_PLACE = new THREE.Vector3();
 const PROJECTILE_PATH_HIT = new THREE.Vector3();
 const PROJECTILE_PREVIOUS = new THREE.Vector3();
 const PROJECTILE_PATH_RAY = new THREE.Ray();
@@ -1118,8 +1119,8 @@ export interface CustomComponent {
   shoreSeaLevel?: number; // shoreProfile waterline; defaults to centerY - 1.41
   shorePhase?: number; // deterministic organic outline/height phase
   trick?: DeckTrickKind; // trickgate / trickrail requirement
-  to?: [number, number, number]; // returnportal destination feet point
-  exitYaw?: number; // returnportal outgoing heading in degrees (0 = -Z)
+  to?: [number, number, number]; // returnportal destination feet point; on an outOfBounds mesh, the spot the player comes back to instead of the last safe ground
+  exitYaw?: number; // returnportal outgoing heading in degrees (0 = -Z); on an outOfBounds mesh with `to`, the way the player then faces
   airOnly?: boolean; // returnportal only accepts an airborne player
   coverage?: number; // grindosaurus: fraction of spine that must be ridden to defeat it
   cameraPresentationOnly?: boolean; // camnode: framing without changing movement/input axes
@@ -1483,6 +1484,8 @@ export interface CustomLevelData {
   /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
    * scenery model in one flat untextured grey, for a development copy of a course. */
   jungleStyle?: 'painterly' | 'greybox';
+  /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
+  greyboxColours?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -2993,7 +2996,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -3293,7 +3296,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -5179,6 +5182,7 @@ export class Level {
   jungleAtmosphere = false;
   jungleDepthFade = true;
   jungleStyle:'painterly'|'greybox'|undefined;
+  greyboxColours = false;
   private jungleTime = { value: 0 };
   private sceneryCaptureGroups: CustomGroup[] = [];
   private arrowTex: THREE.CanvasTexture | null = null;
@@ -7398,7 +7402,10 @@ export class Level {
     if (c.gravityTrack) mesh.userData.gravityTrack = true;
     if (c.lethal) mesh.userData.lethal = true;
     if (c.skateCamera) mesh.userData.skateCamera = true;
-    if (c.outOfBounds) {mesh.userData.outOfBounds = true;this.hasOutOfBoundsSurfaces = true;}
+    if (c.outOfBounds) {
+      mesh.userData.outOfBounds = true; this.hasOutOfBoundsSurfaces = true;
+      if (c.to) mesh.userData.returnSpot = { at: new THREE.Vector3(...c.to), yaw: c.exitYaw };
+    }
     if (c.loopRadius !== undefined) {
       this.loopMeshes.push(mesh);
       mesh.userData.loopKind = c.loopKind;
@@ -8277,6 +8284,7 @@ export class Level {
       jungleAtmosphere: this.jungleAtmosphere || undefined,
       jungleDepthFade: this.jungleDepthFade ? undefined : false,
       jungleStyle:this.jungleStyle,
+      greyboxColours:this.greyboxColours||undefined,
       atmosphere: resolveLevelAtmosphere(this),
       components: C,
       groups,
@@ -8422,6 +8430,7 @@ export class Level {
     this.jungleAtmosphere = data.jungleAtmosphere === true;
     this.jungleDepthFade = data.jungleDepthFade !== false;
     this.jungleStyle=data.jungleStyle;
+    this.greyboxColours=data.greyboxColours===true;
     if (this.jungleAtmosphere) this.bermTint = 0xd9c5a6;
     // A grey box draws its terrain kerbs like its scenery: one flat, untextured grey.
     if (this.jungleStyle === "greybox") this.bermTint = GREYBOX_SCENERY_COLOUR;
@@ -10441,6 +10450,9 @@ export class Level {
     });
   }
 
+  /** Does anything here hold him with a hidden shore wall? */
+  get hasShoreWalls(): boolean { return !!this.coastBoundary || this.customCoastBoundaries.length > 0; }
+
   resolveCoastBoundary(
     previous: THREE.Vector3,
     current: THREE.Vector3,
@@ -10449,12 +10461,31 @@ export class Level {
     halfZ: number,
   ): CoastBoundaryHit | null {
     let best: CoastBoundaryHit | null = null;
-    for (const boundary of [this.coastBoundary, ...this.customCoastBoundaries]) {
-      if (!boundary) continue;
-      const hit = this.resolveOneCoastBoundary(boundary, previous, current, halfX, halfY, halfZ);
-      if (hit && (!best || Math.hypot(hit.x - previous.x, hit.z - previous.z) < Math.hypot(best.x - previous.x, best.z - previous.z))) best = hit;
+    let holding: ContinuousCoastBoundary | null = null;
+    // The nearest correction any wall asks for on the way to `place`.
+    const ask = (place: THREE.Vector3): CoastBoundaryHit | null => {
+      let nearest: CoastBoundaryHit | null = null;
+      let wall = holding;
+      for (const boundary of [this.coastBoundary, ...this.customCoastBoundaries]) {
+        if (!boundary || boundary === holding) continue;
+        const hit = this.resolveOneCoastBoundary(boundary, previous, place, halfX, halfY, halfZ);
+        if (hit && (!nearest || Math.hypot(hit.x - previous.x, hit.z - previous.z) < Math.hypot(nearest.x - previous.x, nearest.z - previous.z))) {
+          nearest = hit;
+          wall = boundary;
+        }
+      }
+      holding = wall;
+      return nearest;
+    };
+    // Every wall is solved on its own, so giving way to one may lead into the
+    // next where two of them meet: ask the others about the corrected place.
+    for (let pass = 0; pass < 5; pass++) {
+      const hit = ask(best ? COAST_PLACE.set(best.x, current.y, best.z) : current);
+      if (!hit) return best;
+      best = best ? { ...hit, nx: best.nx, nz: best.nz, frontal: best.frontal || hit.frontal } : hit;
     }
-    return best;
+    // Pressed into a corner, where no step suits them all: he stays.
+    return best && { ...best, x: previous.x, z: previous.z };
   }
 
   private resolveOneCoastBoundary(
@@ -10516,6 +10547,14 @@ export class Level {
         nz: bestNz,
       };
     };
+
+    /** Does the way from one place to the other cross the middle of the wall? */
+    const leadsThrough = (x0: number, z0: number, x1: number, z1: number): boolean =>
+      boundary.segments.some(({ ax, az, bx, bz }) => {
+        const side = (x: number, z: number) => (bx - ax) * (z - az) - (bz - az) * (x - ax);
+        const end = (x: number, z: number) => (x1 - x0) * (z - z0) - (z1 - z0) * (x - x0);
+        return side(x0, z0) * side(x1, z1) < 0 && end(ax, az) * end(bx, bz) <= 0;
+      });
 
     type SweepHit = {
       t: number;
@@ -10632,6 +10671,18 @@ export class Level {
         const desiredX = resolvedX + remainingX;
         const desiredZ = resolvedZ + remainingZ;
         const desiredNearest = nearest(desiredX, desiredZ);
+        if (leadsThrough(resolvedX, resolvedZ, desiredX, desiredZ)) {
+          // An edge grind can end inside the wall. Whatever throws him off it,
+          // he comes out on the side he was on.
+          const inward = remainingX * startNearest.nx + remainingZ * startNearest.nz;
+          const repair = Math.min(radius - startNearest.distance + 0.01, 0.5);
+          resolvedX = desiredX + startNearest.nx * (repair - inward);
+          resolvedZ = desiredZ + startNearest.nz * (repair - inward);
+          hitNx = startNearest.nx;
+          hitNz = startNearest.nz;
+          hit = true;
+          break;
+        }
         if (desiredNearest.distance >= radius) {
           // An already-overlapping body may always leave the collider.
           resolvedX = desiredX;
@@ -14938,8 +14989,9 @@ export class Level {
       const [planks,poles]=buildWoodPathMeshes(layout,c.seed??7319,c.plankPalette,c.polePalette);
       // A greybox level draws a walkway's boards and posts in the scenery's one flat grey.
       if(this.jungleStyle==='greybox'){
-        const grey=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR});
-        for(const part of [planks,poles])part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=grey;});
+        const timber=this.greyboxColours&&c.color?new THREE.Color(c.color):null;
+        const boards=new THREE.MeshLambertMaterial({color:timber??GREYBOX_SCENERY_COLOUR}),posts=timber?new THREE.MeshLambertMaterial({color:timber.clone().multiplyScalar(.55)}):boards;
+        for(const [part,flat] of [[planks,boards],[poles,posts]] as const)part.traverse(object=>{if(object instanceof THREE.Mesh)object.material=flat;});
       }
       this.root.add(planks,poles);
     }
@@ -17998,7 +18050,7 @@ export class Level {
   private emberCourt:EmberCourtPresentation|null=null;
 
   get hollowwakeDiagnostics(){return this.hollowwakeTunnels?.diagnostics??null;}
-  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox');this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
+  private hollowwakeKit(){if(!this.hollowwakeTunnels){this.hollowwakeTunnels=new HollowwakeTunnels(this.jungleStyle==='greybox',this.greyboxColours);this.root.add(this.hollowwakeTunnels.root);}return this.hollowwakeTunnels;}
   private jungleAsset(c: CustomComponent): void {
     if (!isJungleAsset(c.dkind)) return;
     const { t: _type, p: _position, dkind, ...extra } = c;
@@ -18006,7 +18058,7 @@ export class Level {
     if(dkind==='hollowcavebore'&&c.pts?.length){this.hollowwakeKit().add(c);return;}
     if(dkind==='hollowglowfungus')this.hollowwakeKit().addGlow(c);
     if (!this.jungleAssets && !c.invisible) {
-      this.jungleAssets = new JungleAssetKit(!EDITOR_BUILD, this.liteDecor, this.jungleAtmosphere && this.jungleDepthFade, !EDITOR_BUILD,this.jungleStyle);
+      this.jungleAssets = new JungleAssetKit(!EDITOR_BUILD, this.liteDecor, this.jungleAtmosphere && this.jungleDepthFade, !EDITOR_BUILD,this.jungleStyle,this.greyboxColours);
       this.jungleAssets.setShadowOccluder(this.holdShadowOccluder);
       this.root.add(this.jungleAssets.root);
     }

@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { UTU_SLAB } from '../levels/utu-boys';
 import { UtuLight, type Chapter } from './utuLight';
 import { UtuRain } from './utuRain';
+import { draw, gangArt, mark } from './utuInk';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial, type V3 } from './utuPaint';
+import { banana, battered, coconut, hibiscus, leafMaterial, leafShadow, shaggy, snapped, twins, yard, type Wind } from './utuPalms';
 import { koalaOutline } from './utuProps';
+import { facets, hash, noise, shove, smooth } from './utuShapes';
 
 // THE ROAD. The slab stays where it is and the country goes by: sky, sand, tarmac, and strips of things standing beside
 // it. A strip's pieces leave on the left and come in again on the right, and what comes in belongs to the round being
@@ -11,16 +14,6 @@ import { koalaOutline } from './utuProps';
 
 const S = UTU_SLAB, ROAD = S.road;
 const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
-const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const hash = (a: number, b = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-/** Rough ground for the sculpted things: value noise on a grid. */
-const noise = (x: number, y: number, z = 0): number => {
-  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = x - i, g = y - j, h = z - k, s = (t: number): number => t * t * (3 - 2 * t), at = (a: number, b: number, c: number): number => hash(i + a + (k + c) * 57, j + b);
-  const q = (c: number): number => lerp(lerp(at(0, 0, c), at(1, 0, c), s(f)), lerp(at(0, 1, c), at(1, 1, c), s(f)), s(g)); return lerp(q(0), q(1), s(h));
-};
-/** Every face its own flat facet, for rock and leaves. */
-const facets = (g: THREE.BufferGeometry): THREE.BufferGeometry => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
-const shove = (g: THREE.BufferGeometry, by: (p: THREE.Vector3) => void): THREE.BufferGeometry => { const a = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i); by(_v); a.setXYZ(i, _v.x, _v.y, _v.z); } return g; };
 
 // ---- things beside the road -------------------------------------------------------------------------------------------
 
@@ -95,27 +88,38 @@ function pump(): UtuKit {
 /** Spinifex: a hedgehog of dry grass. */
 function tuft(seed: number, dark = false): UtuKit { const k = new UtuKit(), base = dark ? '#3a2c36' : '#8f7a64', tip = dark ? '#6b5560' : '#d9c79a'; for (let i = 0; i < 13; i++) { const a = i * 2.4 + seed, t = .35 + .75 * hash(seed, i), l = .7 + hash(seed, i + 20) * .7; k.add(new THREE.ConeGeometry(.055, l, 3).translate(0, l / 2, 0), (_x, y, _z, o) => { o.set(base).lerp(_c.set(tip), clamp(y / l, 0, 1)); }, 'cloth', [Math.cos(a) * .12, -.05, Math.sin(a) * .12], [Math.sin(a) * t, 0, -Math.cos(a) * t]); } return k; }
 
-/** A row of the same thing along the road. */
+/** A row of the same thing along the road. `room`: other rows it keeps out of the way of, by so many metres. `last`: where it
+ * stands (z, and how deep) in the last country instead. */
 class Strip {
   readonly mesh: THREE.InstancedMesh;
   private readonly span: number;
   private readonly lap: Int32Array; private readonly on: Uint8Array;
-  constructor(kit: UtuKit | null, material: THREE.Material, private readonly n: number, private readonly gap: number, private readonly o: { z: number; deep?: number; jitter?: number; scale?: readonly [number, number]; turn?: number; in: readonly Chapter[]; odds?: number; seed?: number; y?: number; shade?: boolean }) {
+  /** Where on the road each of them stands, and how far back. */
+  private readonly at: Float64Array; private readonly back: Float64Array;
+  constructor(kit: UtuKit | null, material: THREE.Material, private readonly n: number, private readonly gap: number, private readonly o: { z: number; deep?: number; jitter?: number; scale?: readonly [number, number]; turn?: number; in: readonly Chapter[]; from?: number; odds?: number; even?: number; seed?: number; y?: number; shade?: boolean; room?: readonly [readonly Strip[], number]; last?: readonly [number, number] }) {
     this.mesh = new THREE.InstancedMesh(kit ? kit.build() : beamShape(), material, n); this.mesh.frustumCulled = false; this.mesh.castShadow = !!o.shade; this.mesh.receiveShadow = !!o.shade;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.span = n * gap; this.lap = new Int32Array(n).fill(1 << 30); this.on = new Uint8Array(n);
+    this.span = n * gap; this.lap = new Int32Array(n).fill(1 << 30); this.on = new Uint8Array(n); this.at = new Float64Array(n); this.back = new Float64Array(n);
   }
+  /** (they all lean the way the wind goes: what needs the room is a little to the left of the foot) */
+  private near(x: number, by: number): boolean { return this.at.some((at, i) => !!this.on[i] && Math.abs(at - 2 - x) < by); }
   /** `d`: how far the road has come; what comes round again belongs to `chapter` (or all of it at once, on a cut). */
   place(d: number, chapter: Chapter, cut: boolean): void {
-    const { o, n, gap, span } = this, seed = o.seed ?? 1;
+    const { o, n, gap, span } = this, seed = o.seed ?? 1; let up = 0;
     for (let i = 0; i < n; i++) {
       const u = i * gap - d, w = Math.floor((u + span / 2) / span);
-      if (cut || w !== this.lap[i]) { this.lap[i] = w; this.on[i] = o.in.includes(chapter) && hash(i + seed * 13, w) < (o.odds ?? 1) ? 1 : 0; }
-      if (!this.on[i]) { _m.makeScale(0, 0, 0); this.mesh.setMatrixAt(i, _m); continue; }
-      const r = hash(i + seed * 31, w + 5), q = hash(i + seed * 17, w + 9), s = o.scale ? lerp(o.scale[0], o.scale[1], r) : 1;
-      _p.set(u - w * span + (q - .5) * gap * (o.jitter ?? 0), ROAD + (o.y ?? 0), o.z - (o.deep ?? 0) * hash(i + seed * 7, w + 2));
-      _q.setFromAxisAngle(_up, (o.turn ?? 0) * (r * 2 - 1)); this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(s)));
+      if (cut || w !== this.lap[i]) {
+        // (drawn by lot; or, `even`, spread over the places so that neighbours never get the same)
+        const lot = o.even === undefined ? hash(i + seed * 13, w) : THREE.MathUtils.euclideanModulo((i - w * n) * .618034 + o.even, 1), x = i * gap - w * span + (hash(i + seed * 17, w + 9) - .5) * gap * (o.jitter ?? 0), [z, deep] = chapter === 4 && o.last || [o.z, o.deep ?? 0]; this.lap[i] = w; this.at[i] = x; this.back[i] = z - deep * hash(i + seed * 7, w + 2);
+        this.on[i] = o.in.includes(chapter) && lot >= (o.from ?? 0) && lot < (o.odds ?? 1) && !o.room?.[0].some(s => s.near(x, o.room![1])) ? 1 : 0;
+      }
+      if (!this.on[i]) continue;
+      const r = hash(i + seed * 31, w + 5), s = o.scale ? lerp(o.scale[0], o.scale[1], r) : 1;
+      _p.set(this.at[i] - d, ROAD + (o.y ?? 0), this.back[i]);
+      _q.setFromAxisAngle(_up, (o.turn ?? 0) * (r * 2 - 1)); this.mesh.setMatrixAt(up++, _m.compose(_p, _q, _s.setScalar(s)));
     }
+    // (only what stands there is drawn; with nothing there, it is hidden, and one of no size is left for the loading screen to warm up with)
+    this.mesh.visible = up > 0; if (!up) this.mesh.setMatrixAt(up++, _m.makeScale(0, 0, 0)); this.mesh.count = up;
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
@@ -224,7 +228,6 @@ function slabKit(): UtuKit {
 function slabTag(): THREE.Mesh | null {
   if (typeof document === 'undefined' || typeof Path2D === 'undefined') return null; // (a test has no paint)
   const W = 3456, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
-  const blob = (x: number, y: number, r: number, color: string, a = 1): void => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r, r * .92, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
   // Old colours underneath, half gone.
   for (let i = 0; i < 26; i++) { const x = hash(i, 71) * W, w = 90 + hash(i, 72) * 240; g.globalAlpha = .5; g.fillStyle = ['#5d3f94', '#3c6e58', '#8e3b57', '#b89a4a', '#46569a'][i % 5]; g.beginPath(); g.moveTo(x, H * .9); g.lineTo(x + 34, H * .1); g.lineTo(x + w, H * .1); g.lineTo(x + w - 34, H * .9); g.fill(); g.globalAlpha = 1; }
   // Fat letters, one stroke of the can each, on a 100-unit square.
@@ -235,10 +238,10 @@ function slabTag(): THREE.Mesh | null {
   };
   write('UTU BOYS', 1090, 24, 82, ['#fff3dc', '#ff6f9f']); write('UTU', 2790, 34, 66, ['#e8fbff', '#3fb8d8']); write('BOYS', 210, 38, 62, ['#fff0b8', '#f0862a']);
   for (let i = 0; i < 12; i++) { const x = 1100 + hash(i, 81) * 900; g.fillStyle = '#17131c'; g.fillRect(x, H * .8, 4, 6 + hash(i, 82) * 20); }
-  // A koala's face for a full stop.
-  const kx = 2150, ky = H * .53; for (const s of [-1, 1]) { blob(kx + s * 48, ky - 24, 27, '#17131c'); blob(kx + s * 48, ky - 24, 18, '#f1ead9'); blob(kx + s * 48, ky - 24, 9, '#e58aa8'); } blob(kx, ky, 53, '#17131c'); blob(kx, ky, 44, '#f1ead9'); for (const s of [-1, 1]) { g.strokeStyle = '#17131c'; g.lineWidth = 6; g.beginPath(); g.moveTo(kx + s * 28, ky - 20); g.lineTo(kx + s * 11, ky - 11); g.stroke(); blob(kx + s * 19, ky - 5, 6, '#17131c'); } g.fillStyle = '#17131c'; g.beginPath(); g.ellipse(kx, ky + 6, 10, 16, 0, 0, 7); g.fill();
-  // Knocked about by the road.
-  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 15; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); }
+  // Knocked about by the road; and what they go by, for a full stop, as soon as its drawing is there.
+  const knock = (from: number, to: number): void => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 15; if (x < from || x > to) continue; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  knock(0, W);
+  void gangArt().then(art => { const { only, box: [x, y, w, h] } = mark(art), k = H * .96 / h, at = 2140 - w * k / 2; draw(g, art.patch, at - x * k, H * .02 - y * k, art.patch.view[0] * k, art.patch.view[1] * k, only); knock(at - 20, at + w * k + 20); map.needsUpdate = true; }, () => {});
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const geometry = new THREE.PlaneGeometry(S.half * 1.92, .86, 40, 1), mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })); mesh.position.set(0, -.52, S.deep + .03); mesh.rotation.x = .12; mesh.name = 'Utu tag'; mesh.receiveShadow = true; return mesh;
 }
@@ -250,6 +253,8 @@ export class UtuRoad {
   readonly light = new UtuLight();
   private readonly paint: UtuMaterial = utuMaterial(); private readonly rock: UtuMaterial = utuMaterial();
   private readonly beam = beamMaterial();
+  /** The wind in what grows there; its clock, now and a step ago, runs faster in the storm. */
+  private readonly wind: Wind = { value: new THREE.Vector4() }; private readonly leaf = leafMaterial(this.wind); private readonly shade = leafShadow(this.wind); private blown = 0; private blownBefore = 0;
   private readonly sky = skyDome();
   private readonly rain = new UtuRain();
   /** What the wheels throw up: this country's own dust. */
@@ -268,13 +273,25 @@ export class UtuRoad {
     this.sky.name = 'Utu sky'; this.sky.frustumCulled = false; this.sky.renderOrder = -50;
     this.ground = new THREE.Mesh(new THREE.PlaneGeometry(1500, 780, 60, 40).rotateX(-Math.PI / 2), groundMaterial(this.u)); this.ground.position.set(0, ROAD, -370); this.ground.receiveShadow = true; this.ground.name = 'Utu ground';
     this.slab.add(utuMesh(slabKit(), this.paint, 'Utu slab')); const tag = slabTag(); if (tag) this.slab.add(tag);
-    const p = this.paint, r = this.rock;
-    this.strips = [
+    const p = this.paint, r = this.rock, f = this.leaf;
+    // Palms: one set of places for all kinds of them, and each place gets one kind or none, so there are never many, and never
+    // two of a kind together. The low plants in the same way.
+    const palm = (kit: UtuKit, from: number, odds: number, where: readonly Chapter[], scale: readonly [number, number], turn = .5, last?: readonly [number, number]): Strip => new Strip(kit, f, 4, 52, { z: -32, deep: 16, jitter: .8, turn, seed: 729, even: .13, in: where, from, odds, scale, last });
+    const low = (kit: UtuKit, from: number, odds: number, scale: readonly [number, number], turn: number): Strip => new Strip(kit, f, 8, 31, { z: -26, deep: 10, jitter: .8, turn, seed: 376, even: .15, in: [1, 4], from, odds, scale });
+    // (at dawn the tall ones stand further back than the great sign the big one is thrown through, so that none of them hides the hole)
+    const behind = [-53, 8] as const, palms = [
+      palm(coconut(1), 0, .2, [1, 4], [.92, 1.1], .5, behind), palm(shaggy(1), .2, .34, [1, 4], [.95, 1.2], .2, behind), palm(twins(1), .34, .46, [1, 4], [.95, 1.15]), palm(coconut(2), .5, .64, [1, 3, 4], [.8, .98], .5, behind), palm(yard(1), .66, .76, [1, 4], [1, 1.1], .3),
+      palm(battered(1), 0, .28, [3], [.95, 1.2]), palm(snapped(1), .28, .48, [3], [.95, 1.2]),
+      // (in the canyon now and then a crooked one out of the foot of the rock)
+      new Strip(battered(2), f, 5, 62, { z: -37, deep: 2.5, jitter: .8, turn: .35, seed: 187, even: .5, in: [2], odds: .2, scale: [.8, 1] }),
+    ], room = [palms, 9.5] as const, plants = [low(banana(1), 0, .22, [.9, 1.2], 3), low(hibiscus(1), .22, .42, [.95, 1.25], .6)];
+    for (const s of [...palms, ...plants]) s.mesh.customDepthMaterial = this.shade;
+    this.strips = [...palms, ...plants, // (first: the other trees keep out of their way)
       new Strip(post(), p, 24, 6, { z: -21.6, in: [1, 2, 3, 4], seed: 1 }),
       new Strip(pole(), p, 8, WIRE, { z: -28, in: [1, 3, 4], seed: 2 }),
-      new Strip(gum(1), p, 13, 19, { z: -36, deep: 34, jitter: .9, scale: [.8, 1.35], turn: 3, in: [1, 4], seed: 3, odds: .85 }),
-      new Strip(gum(2), p, 13, 21, { z: -38, deep: 44, jitter: .9, scale: [.7, 1.3], turn: 3, in: [1, 4], seed: 4, odds: .8 }),
-      new Strip(snag(3), p, 10, 27, { z: -34, deep: 44, jitter: .9, scale: [.8, 1.4], turn: 3, in: [3], seed: 5, odds: .8 }),
+      new Strip(gum(1), p, 13, 19, { z: -36, deep: 34, jitter: .9, scale: [.8, 1.35], turn: 3, in: [1, 4], seed: 3, odds: .95, room }),
+      new Strip(gum(2), p, 13, 21, { z: -38, deep: 44, jitter: .9, scale: [.7, 1.3], turn: 3, in: [1, 4], seed: 4, odds: .9, room }),
+      new Strip(snag(3), p, 10, 27, { z: -34, deep: 44, jitter: .9, scale: [.8, 1.4], turn: 3, in: [3], seed: 5, odds: .8, room }),
       new Strip(tuft(1), p, 44, 3.6, { z: -23, deep: 9, jitter: 1, scale: [.8, 1.7], turn: 3, in: [1, 3, 4], seed: 6 }),
       new Strip(tuft(4), p, 40, 5.2, { z: -31, deep: 24, jitter: 1, scale: [1, 2.2], turn: 3, in: [1, 3, 4], seed: 7 }),
       new Strip(mesa(1), r, 7, 131, { z: -330, deep: 120, jitter: .9, scale: [.5, 1.05], turn: 3, in: [1, 3, 4], seed: 8 }),
@@ -301,15 +318,15 @@ export class UtuRoad {
     for (const m of [this.shadow, this.rim]) { m.visible = k > .01; m.position.set(x, m === this.rim ? .035 : .03, 0); }
     this.shadow.material.opacity = .55 * k; this.shadow.scale.setScalar(.45 + .55 * k); this.rim.material.opacity = k; this.rim.scale.setScalar(2.2 - 1.2 * k);
   }
-  update(dt: number, speed: number): void { this.dust.copy(this.light.now.sand).lerp(_c.set('#ffffff'), .28); this.before = this.travelled; this.travelled += speed * dt; this.pace = speed; this.t += dt; this.light.update(dt, hash(Math.floor(this.t * 7))); }
+  update(dt: number, speed: number): void { this.dust.copy(this.light.now.sand).lerp(_c.set('#ffffff'), .28); this.before = this.travelled; this.travelled += speed * dt; this.pace = speed; this.t += dt; this.light.update(dt, hash(Math.floor(this.t * 7))); this.blownBefore = this.blown; this.blown += dt * (1 + .9 * this.light.now.storm); }
   present(alpha: number): void {
     const d = this.before + (this.travelled - this.before) * alpha, l = this.light, n = l.now, s = this.sky.material.uniforms;
     this.u.shift.value = d % PERIOD;
     for (const strip of this.strips) strip.place(d, this.chapter, this.cut);
-    this.cut = false; this.rain.present(this.t, d, this.pace, n.storm);
+    this.cut = false; this.rain.present(this.t, d, this.pace, n.storm); this.wind.value.set(lerp(this.blownBefore, this.blown, alpha), .35 + .65 * n.storm, d, 0);
     s.top.value.copy(n.top); s.mid.value.copy(n.mid); s.low.value.copy(n.low); s.haze.value.copy(n.fog); s.disc.value.copy(n.disc); s.sun.value.set(n.discX / 52.7, lerp(-.05, .018, Math.min(1, n.risen)) + Math.max(0, n.risen - .62) * .05, smooth(.05, .4, n.risen));
     s.clouds.value = n.clouds; s.stars.value = n.stars; s.t.value = this.t; s.flash.value = l.flash; s.stroke.value = l.stroke; s.at.value.set(l.flashX, l.seed); this.u.wet.value = n.storm; this.u.sky.value.copy(n.mid).lerp(n.low, .3).lerp(_c.set('#dfe8ff'), .6 * l.flash); s.mist.value = .022 + .034 * n.storm;
   }
-  dispose(): void { this.group.removeFromParent(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material) { (m.material as THREE.MeshStandardMaterial).map?.dispose(); (m.material as THREE.Material).dispose(); } if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); }
+  dispose(): void { this.group.removeFromParent(); this.shade.dispose(); this.group.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); if (m.material) { (m.material as THREE.MeshStandardMaterial).map?.dispose(); (m.material as THREE.Material).dispose(); } if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); }); }
 }
-const _v = new THREE.Vector3(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
+const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();

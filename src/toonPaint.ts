@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { PARK_SHADOW_FADE, PARK_VERTEX } from './shopifyParkShaders';
+import { PARK_FRAGMENT, PARK_SHADOW_FADE, PARK_VERTEX } from './shopifyParkShaders';
 import { PARK_SCALE } from './shopifySkate/riderScale';
-import { TOON_FRAGMENT, TOON_PATTERNS, type ToonPattern } from './toonPatterns';
 import { toonSheets } from './toonSheets';
 
 // PAINTS OF OUR OWN ON THE TOON PARKS' SURFACE SHADER.
@@ -17,16 +16,10 @@ export interface ToonLook {
   colour?: string;
   /** Its joints: a slab's size, how wide the line is (.018), how much darker (.42), how far slabs differ in tone (.035). */
   slab?: Pair; line?: number; dark?: number; tint?: number;
-  /** Without the grain of concrete; without stains. */
-  grain?: false; stains?: false;
+  /** Without the grain of concrete. */
+  grain?: false;
   /** Laid out by the surface's own uv, not over the map and up the walls. */
   uv?: true;
-  /** A halftone of dots: how much of the colour a dot keeps, and how far apart they are (.07). */
-  dotShade?: number; dots?: number;
-  /** One of our own patterns (toonPatterns.ts): its figure `a` on its ground `b`, its accent `c` (`a` unless it says), its
-   * cells this wide.
-   * `flow`: so many metres a second it runs up the surface, or down it (below 0). `glow`: how much light of its own it has. */
-  pattern?: { kind: ToonPattern; a: string; b: string; c?: string; cell: number; flow?: number; glow?: number };
   wood?: 'planks' | 'plywood';
   /** One flat colour (with `glow`: light of its own, linear, above 1 to bloom). */
   flat?: string; glow?: string; power?: number;
@@ -36,6 +29,8 @@ export interface ToonLook {
   metal?: string;
   /** Ribbed steel sheets, screwed on. */
   steel?: string;
+  /** Still water: drawn in the sea's moving colours. (In the editor it lies in its `flat` colour.) */
+  water?: true;
 }
 export type SurfaceId = readonly [number, number, number];
 interface Paint { code: number; tint: THREE.Color; glow: THREE.Color | null; facets: boolean }
@@ -58,18 +53,14 @@ function slotRow(look: ToonLook): Float32Array {
   const row = new Float32Array(SLOT), base = look.colour ? linear(look.colour).toArray() : [1, 1, 1], slab = look.slab ?? [3.2, 3.2], own = look.wood === 'planks' && look.colour ? PLANK : MEAN;
   // 0: the colour over the material's own; laid over the map (0) or by the uv (2)
   row.set([base[0] / own[0], base[1] / own[1], base[2] / own[2], look.uv ? 2 : 0], 0);
-  // 1: slab; picture (6 boards, 8 plywood); joints 1 + grain 2 + stains 4
-  row.set([slab[0], slab[1], look.wood === 'planks' ? 6 : look.wood === 'plywood' ? 8 : 0, (look.slab ? 1 : 0) + (look.grain === false ? 0 : 2) + (look.stains === false ? 0 : 4)], 4);
-  // 2: a picture's place in the atlas (we have none): how a pattern runs and glows; 3: a picture's size, the dots' spacing and shade
-  row.set([look.pattern?.flow ?? 0, look.pattern?.glow ?? 0, 1, 1], 8);
+  // 1: slab; picture (6 boards, 8 plywood); joints 1 + grain 2 (and 4 would be stains: none of ours is stained)
+  row.set([slab[0], slab[1], look.wood === 'planks' ? 6 : look.wood === 'plywood' ? 8 : 0, (look.slab ? 1 : 0) + (look.grain === false ? 0 : 2)], 4);
+  // 2: a picture's place in the atlas (we have none); 3: a picture's size, and dots over it (none)
+  row.set([0, 0, 1, 1], 8);
   row.set(look.wood === 'planks' ? [5.04, 9.2] : look.wood === 'plywood' ? [2.44, -1.22] : [1, 1], 12);
-  row.set([look.dots ?? .07, look.dotShade ?? 1], 14);
-  // 4: joint width and darkness, slabs' tone, what is painted over it; 5 to 7: that paint
-  row.set([look.line ?? .018, look.dark ?? .42, look.tint ?? .035, look.pattern ? 10 + TOON_PATTERNS.indexOf(look.pattern.kind) : 0], 16);
-  if (look.pattern) {
-    const { a, b, c = a, cell } = look.pattern, A = linear(a), B = linear(b), C = linear(c);
-    row.set([A.r, A.g, A.b, 1, B.r, B.g, B.b, cell, C.r, C.g, C.b, 0], 20);
-  }
+  row.set([.07, 1], 14);
+  // 4: joint width and darkness, slabs' tone, what is painted over it (nothing: 5 to 7 would be that paint)
+  row.set([look.line ?? .018, look.dark ?? .42, look.tint ?? .035, 0], 16);
   return row;
 }
 function table(rows: readonly Float32Array[], floats: number): THREE.DataTexture {
@@ -118,7 +109,7 @@ export class ToonPaints {
     for (const t of [...Object.values(sheets), one, slotTable, tileTable]) this.own(t);
     this.shared = {
       uTime: this.time, uParkScale: { value: PARK_SCALE }, uParkInverse: { value: new THREE.Matrix4().makeScale(1 / PARK_SCALE, 1 / PARK_SCALE, 1 / PARK_SCALE) },
-      uSlots: { value: slotTable }, uTiles: { value: tileTable }, uConcrete: { value: sheets.concrete }, uNoise: { value: sheets.noise }, uStains: { value: sheets.stains },
+      uSlots: { value: slotTable }, uTiles: { value: tileTable }, uConcrete: { value: sheets.concrete }, uNoise: { value: sheets.noise }, uStains: { value: one },
       uPlywood: { value: sheets.plywood }, uAtlas: { value: one }, uLogos: { value: one },
       uShade: { value: linear('#9ba8d8') }, uStain: { value: linear('#8a7a70') }, uSunFallback: { value: sun.clone().normalize() },
       uInkFlags: { value: 0 }, uShadowFade: { value: PARK_SHADOW_FADE },
@@ -141,7 +132,7 @@ export class ToonPaints {
     let material = this.materials.get(key);
     if (material) return material;
     material = new THREE.ShaderMaterial({
-      name: `Toon paint ${key}`, vertexShader: options.vertexShader ?? PARK_VERTEX, fragmentShader: options.fragmentShader ?? TOON_FRAGMENT, lights: true, fog: true,
+      name: `Toon paint ${key}`, vertexShader: options.vertexShader ?? PARK_VERTEX, fragmentShader: options.fragmentShader ?? PARK_FRAGMENT, lights: true, fog: true,
       defines: { ...options.defines }, side: options.double ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), ...this.shared, ...options.uniforms },
     });

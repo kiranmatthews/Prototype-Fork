@@ -90,7 +90,7 @@ is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 `toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
 with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
-"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, pictures, sky and sea (`src/motuBeachLook.ts`);
+"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`);
 `water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
 boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
 from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
@@ -106,8 +106,9 @@ picked, moved, saved and exported like any others:
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
   else shows).
-- A paint may be a **cloth** or a **picture** of the look's. A mesh of four corners with a cloth's paint moves in the
-  wind, in the shape its corners give it (lying flat, with one corner given twice, it is a three-cornered sail); one with a picture's paint shows that picture, 2–3 cm off what is under it.
+- A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
+  flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
+  moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)
 - A `decor` palm, fern, broadleaf or flowers is drawn as one of the look's own.
 
 `platform`, `ramp` and `vertramp` are built as everywhere else and do not get the park rules: do not mix them into the
@@ -125,6 +126,13 @@ within the Level, while tint, glow and transparency remain
 editable. Captured metric UVs and normals survive transforms. `tex: "solid"`
 explicitly requests an untextured surface; leaving `tex` absent retains each
 primitive's existing default.
+
+`outOfBounds: true` on a solid mesh turns it into a surface that returns the
+player: touching it ends the combo and puts him back on the last safe ground,
+with no life and no score lost. By default that is a place he stood on a moment
+before, close to the lip he came from. `to` (a feet point) names a fixed spot
+instead, and `exitYaw` (degrees, 0 = -Z) the way he then faces: for a pool under
+a gap that needs a run-up.
 
 A `rail` that draws its own tube and stands 0.3 m or more over the ground is a bar: a body does not
 pass through it. Met across his travel it is clambered over, up to 1.15 m high and only with somewhere to
@@ -265,7 +273,7 @@ These checks cover the format and resource-expansion paths exercised by the regr
 
 ## Editor audit and conversion limits
 
-The editor exposes native components, indexed mesh vertices, path knots and level-owned ocean/sand/foam controls. Moving an owner also moves its portal return point, timber support floor and shelf waterline. Search, responsive exclusive docks, persistent save/error feedback, bounded history and canonical working data keep editing state aligned with the preview and export. Numeric edits commit on change, blur or Enter; Escape and pointer interruption cancel unfinished gestures.
+The editor exposes native components, indexed mesh vertices, path knots and level-owned ocean/sand/foam controls. Moving an owner also moves its return point (portal, bonus lift or returning surface), timber support floor and shelf waterline. Search, responsive exclusive docks, persistent save/error feedback, bounded history and canonical working data keep editing state aligned with the preview and export. Numeric edits commit on change, blur or Enter; Escape and pointer interruption cancel unfinished gestures.
 
 The audit adds gameplay-preserving representations for campaign maps, bonus entrances, traffic roads, continuous coast blockers, tumble volumes, irregular ground triangles and curved oceans. Runtime tests cover collisions, gaps, transforms and the supported gameplay relationships. The diagnostic `--strict-hand-built` object comparison still reports differences for legacy hand-coded scenes: some custom material/theme effects and manually emitted visual-only scenery do not have complete capture parity. Opening and closing without editing retains the original built level exactly. Do not interpret the ordinary round-trip suite as proof of pixel-identical conversion of every legacy scene.
 
