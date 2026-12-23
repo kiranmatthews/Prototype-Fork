@@ -3,6 +3,8 @@ import { curve } from '../../../parkKit/curves';
 import { letters } from '../../../parkKit/letters';
 import type { Zone } from '../../../parkKit/plan';
 import { surface } from '../../../parkKit/surfaces';
+import { stood } from './houses';
+import { railing } from './street';
 import { box, framed, type Place } from './town';
 
 // MOTU BEACH: the town's buildings by the baths, and the stands. All of one family: a base of concrete, white posts, glass, timber where
@@ -50,26 +52,26 @@ function wedge(s: ReturnType<typeof surface>, at: ReturnType<typeof framed>, [r0
   for (const [i, j, k, l] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) quad(c[i], c[j], c[k], c[l], mid);
 }
 
-/** THE JUDGES' PAVILION: a glazed room on a plinth whose edge is ground on, and on its roof, under a second roof, the table the judges
- * sit at. 10 x 8 m; its stair comes down behind it. */
+/** THE JUDGES' PAVILION: a glazed room on a plinth whose edge is ground on, and on its roof, in the shade of a second one, the long table the
+ * judges sit at. 10 x 8 m; its stair comes down behind it. */
 export function pavilion(z: Zone, name: string, place: Place): void {
-  const at = framed(place), stone = surface(), white = surface(), glass = surface(), wood = surface(), steel = surface(), D = 3.7, W = 4.95, H = 3.95;
-  box(stone, at, [-W, W], [-.15, .52], [-H, H], [0, 1, 2, 3, 4]);
-  z.rail(curve([at([-2.6, .52, -H]), at([-W, .52, -H]), at([-W, .52, H]), at([W, .52, H]), at([W, .52, -H]), at([-.2, .52, -H])]), { bare: true });
-  // (its room: a wall of timber at the back, glass on three sides, a post at each corner)
-  box(glass, at, [-3.3, 3.3], [.52, D - .35], [-2.1, 2.3], [0, 1, 2, 3]); box(wood, at, [-3.4, 3.4], [.52, D - .35], [-2.6, -2.1], [0, 1, 2, 3]);
-  for (const r of [-4.3, 4.3]) for (const o of [-3.3, 3.3]) box(white, at, [r - .12, r + .12], [.52, D - .3], [o - .12, o + .12], [0, 1, 2, 3]);
-  box(white, at, [-5.1, 5.1], [D - .35, D], [-4.1, 4.1]);
-  // (up there: a table, three stools, a rail of steel, and the roof)
-  box(wood, at, [-3, 3], [D + .72, D + .8], [2.3, 3.1]); box(white, at, [-2.8, 2.8], [D, D + .75], [2.75, 2.85], [0, 1, 2, 3]); for (const r of [-1.9, 0, 1.9]) box(wood, at, [r - .24, r + .24], [D, D + .48], [1.4, 1.88], [0, 1, 2, 3, 4]);
-  const guard = (a: readonly [number, number], b: readonly [number, number]): void => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.6)); for (let i = 0; i <= n; i++) { const r = a[0] + (b[0] - a[0]) * i / n, o = a[1] + (b[1] - a[1]) * i / n; box(steel, at, [r - .03, r + .03], [D, D + 1.02], [o - .03, o + .03], [0, 1, 2, 3]); } for (const u of [.4, .7, 1]) box(steel, at, [Math.min(a[0], b[0]) - .03, Math.max(a[0], b[0]) + .03], [D + u - .025, D + u + .025], [Math.min(a[1], b[1]) - .03, Math.max(a[1], b[1]) + .03]); };
-  guard([-4.9, 3.9], [4.9, 3.9]); guard([4.9, 3.9], [4.9, -3.9]); guard([-4.9, -3.9], [-4.9, 3.9]); guard([-4.9, -3.9], [-2.5, -3.9]); guard([-.5, -3.9], [4.9, -3.9]);
-  for (const r of [-3.9, 3.9]) for (const o of [-2.6, 2.6]) box(white, at, [r - .07, r + .07], [D, D + 2.7], [o - .07, o + .07], [0, 1, 2, 3]);
-  wedge(white, at, [-5.3, 5.3], [-3.9, 4.9], [D + 2.62, D + 2.86], [D + 2.84, D + 3]);
+  const at = framed(place), b = stood(name, place), stone = surface(), F = .52, D = 5, U = D + 4.1, W = 4.95, H = 3.95, back = b.view('back'), right = b.view('right'), left = b.view('left');
+  box(stone, at, [-W, W], [-.15, F], [-H, H], [0, 1, 2, 3, 4]); z.put(`${name} plinth`, 'stone-pale', stone);
+  z.rail(curve([at([-2.6, F, -H]), at([-W, F, -H]), at([-W, F, H]), at([W, F, H]), at([W, F, -H]), at([-.2, F, -H])]), { bare: true });
+  // (the room: glass on three sides between white bars, timber at its back with the door in it, a post at each corner)
+  b.glass([-3.4, 3.4], [F, D - .5], 2.4, 4); for (const v of [right, left]) v.glass(v === right ? [-2.3, 2.4] : [-2.4, 2.3], [F, D - .5], 3.4, 2);
+  back.box('timber', 'timber-pale', [-3.5, 3.5], [F, D - .5], [2.2, 2.6], [1, 2, 3]); back.pane('door', 'glass-dark', [-2.9, -1.3], [F, F + 3.4], 2.72); b.posts([-3.4, 3.4], [F, D - .5], 2.4, .22);
+  for (const o of [-3.3, 3.3]) b.posts([-4.3, 4.3], [F, D - .5], o);
+  // (up there: a floor, a rail of glass, the table with its white front and what stands on it, four chairs, and the roof on slim posts)
+  b.strip('edge', 'white', [-5.2, 5.2], [[-4.2, D - .5], [4.2, D - .5], [4.2, D - .16], [3.7, D], [-3.7, D], [-4.2, D - .16]], { ends: true }); b.box('floor', 'terrace', [-5.1, 5.1], [D - .02, D + .02], [-3.7, 3.7], [4]);
+  railing(z, `${name} railing`, curve(([[-.4, -3.95], [4.95, -3.95], [4.95, 3.95], [-4.95, 3.95], [-4.95, -3.95], [-2.6, -3.95]] as const).map(([r, o]) => at([r, D, o]))));
+  b.box('table', 'white', [-3.3, 3.3], [D + .1, D + 1.12], [3, 3.1], [0, 1, 2, 3]); b.box('table', 'timber-pale', [-3.5, 3.5], [D + 1.12, D + 1.22], [2, 3.2], [0, 1, 2, 3, 4, 5]);
+  for (const r of [-2.5, -.85, .85, 2.5]) { b.box('chairs', 'canvas', [r - .36, r + .36], [D + .66, D + .76], [.8, 1.5], [0, 1, 2, 3, 4]); b.box('chairs', 'canvas', [r - .36, r + .36], [D + .76, D + 1.5], [.72, .82], [0, 1, 2, 3, 4]); b.box('chair legs', 'dark', [r - .06, r + .06], [D, D + .66], [1.05, 1.17]); b.box('screens', 'dark', [r - .42, r + .42], [D + 1.34, D + 1.86], [2.78, 2.86], [0, 1, 2, 3, 4]); }
+  for (const o of [-3, 3]) b.posts([-4.4, 4.4], [D, U - .3], o, .18); b.roof([-5.7, 5.7], [-4.4, 5.2], U + .14, { thick: .44, rise: .3 });
   // (the stair: treads between two strings)
-  const n = 12; for (let i = 1; i < n; i++) { const u = D * i / n, o = -H - .1 - 3.6 * (1 - i / n); box(wood, at, [-2.4, -.6], [u - .09, u], [o - .34, o]); }
-  for (const r of [-2.44, -.6]) wedge(white, at, [r, r + .06], [-H - 3.9, -H - .1], [-.05, D - .5], [.2, D - .06]);
-  z.put(`${name} plinth`, 'stone-pale', stone); z.put(name, 'white', white); z.put(`${name} glass`, 'glass', glass); z.put(`${name} timber`, 'deck-pale', wood); z.put(`${name} rail`, 'steel', steel, { solid: false });
+  const n = 14, foot = H + 4.6; for (let i = 1; i < n; i++) { const u = D * i / n, o = -foot + (foot - H - .2) * i / n; b.box('stair', 'timber-pale', [-2.4, -.6], [u - .1, u], [o - .3, o + .06], [0, 1, 2, 3, 4, 5]); }
+  for (const r of [-2.5, -.6]) { const s = surface(); wedge(s, at, [r, r + .1], [-foot - .2, -H - .2], [-.05, D - .5], [.24, D - .04]); z.put(`${name} strings`, 'white', s); }
+  b.put(z, {});
 }
 
 /** THE SCORE TOWER: a shaft of concrete with the town's clock at its head, and the board on the side that looks to the water. `base`: how
@@ -103,17 +105,19 @@ export function podium(z: Zone, name: string, place: Place, wide = 2.55): void {
 /** THE SURF CLUB: a bar open to the porch under a far-reaching roof, the boats' store behind it, and over the store a glazed room that looks
  * out to sea. 13 x 8.2 m; its floor lies .2 over its place. */
 export function surfClub(z: Zone, name: string, place: Place): void {
-  const at = framed(place), F = .2, floor = surface(), stone = surface(), white = surface(), wood = surface(), glass = surface(), dark = surface(), R = 4.2;
-  box(floor, at, [-6.5, 6.5], [F - .1, F], [-3.9, 4.3], [4]); box(stone, at, [-6.5, 6.5], [-.1, F - .02], [-3.9, 4.3], [0, 1, 2, 3]);
-  // (the store, the bar's two cheeks, its counter, and what stands behind it)
-  box(white, at, [-5.7, 5.7], [F, R], [-3.42, -.6], [0, 1, 2, 3]); box(white, at, [-5.7, -2.3], [F, R], [-.6, 1.6], [1, 2, 3]); box(white, at, [4.5, 5.7], [F, R], [-.6, 1.6], [1, 2, 3]);
-  box(wood, at, [-2.3, 4.5], [F, 1.22], [1.3, 1.55], [0, 2]); box(white, at, [-2.5, 4.7], [1.22, 1.32], [1.05, 1.95]); box(wood, at, [-2.3, 4.5], [F, R], [-.6, -.52], [2]);
-  for (const u of [1.35, 2.15]) box(white, at, [-1.9, 4.1], [u, u + .06], [-.52, -.16], [1, 2, 3, 4, 5]);
-  box(dark, at, [-4.7, -3.5], [F, 2.5], [1.5, 1.64], [1, 2, 3, 4]); for (const r of [-4.4, 0, 4.4]) box(wood, at, [r - 1.05, r + 1.05], [F, 2.7], [-3.5, -3.4], [0, 1, 3, 4]);
-  // (its roof on slim posts, and the room on it)
-  wedge(white, at, [-7.5, 7.5], [-4.4, 5.9], [R - .02, R + .22], [R + .24, R + .34]); for (const r of [-6.1, -2.6, 2.1, 6.1]) box(white, at, [r - .09, r + .09], [F, R + .16], [3.66, 3.84], [0, 1, 2, 3]);
-  const U = R + .26; box(glass, at, [-1.2, 5.3], [U, U + 2.4], [-3.2, .6], [0, 1, 2, 3]); for (const r of [-1.2, .97, 3.13, 5.3]) for (const o of [-3.2, .6]) box(white, at, [r - .06, r + .06], [U, U + 2.4], [o - .08, o + .08], [0, 1, 2, 3]);
-  wedge(white, at, [-2.2, 6.2], [-4.5, 1.5], [U + 2.5, U + 2.36], [U + 2.72, U + 2.6]);
-  z.put(`${name} floor`, 'deck', floor); z.put(`${name} base`, 'concrete-dark', stone); z.put(name, 'white', white); z.put(`${name} timber`, 'timber', wood); z.put(`${name} glass`, 'glass', glass); z.put(`${name} door`, 'glass', dark, { solid: false });
-  letters(z, `${name} letters`, name, at([-3.9, R + .32, 5.55]), place[3] ?? 180, { high: .72, deep: .12, paint: 'navy' });
+  const at = framed(place), b = stood(name, place), F = .2, R = 5.2, U = R + .5, back = b.view('back'), right = b.view('right'), left = b.view('left');
+  b.box('floor', 'deck', [-6.5, 6.5], [F - .1, F], [-3.9, 4.3], [4]); b.box('base', 'concrete-dark', [-6.5, 6.5], [-.1, F - .02], [-3.9, 4.3]);
+  // (the store: white, three doors of timber to the street and long windows high in its sides; the bar's two cheeks, and a door in the left one)
+  back.face('', 'white', [-5.7, 5.7], [F, R - .4], 3.42, [[-5, -2.5, F, F + 3.6, 'timber'], [-1.25, 1.25, F, F + 3.6, 'timber'], [2.5, 5, F, F + 3.6, 'timber']], .3);
+  for (const v of [right, left]) v.face('', 'white', v === right ? [-3.42, 1.6] : [-1.6, 3.42], [F, R - .4], 5.7, [v === right ? [-2.6, .8, F + 2.4, F + 3.7] : [-.8, 2.6, F + 2.4, F + 3.7]], .3);
+  b.face('', 'white', [-5.7, -2.3], [F, R - .4], 1.6, [[-4.9, -3.2, F, F + 3.4, 'timber']], .3); b.face('', 'white', [4.5, 5.7], [F, R - .4], 1.6, []); b.box('', 'white', [-2.5, -2.3], [F, R - .4], [-.6, 1.6], [1]); b.box('', 'white', [4.5, 4.7], [F, R - .4], [-.6, 1.6], [3]);
+  // (the bar: its back of timber with two shelves, and the counter)
+  b.box('timber', 'timber', [-2.3, 4.5], [F, R - .4], [-.7, -.6], [2]); for (const u of [2.1, 3.1]) b.box('shelf', 'white', [-1.9, 4.1], [u, u + .09], [-.6, -.1], [1, 2, 3, 4, 5]);
+  b.box('timber', 'timber', [-2.3, 4.5], [F, F + 1.62], [1.3, 1.55], [0, 2]); b.box('counter', 'white', [-2.5, 4.7], [F + 1.62, F + 1.76], [1, 2.05], [0, 1, 2, 3, 4, 5]);
+  // (its roof on slim posts, and the room on it: glass between white bars on three sides)
+  b.roof([-7.5, 7.5], [-4.4, 5.9], R + .1); b.posts([-6.1, -2.6, 2.1, 6.1], [F, R - .4], 3.75, .2);
+  b.glass([-1.2, 5.3], [U - .5, U + 3.2], .6, 4); right.glass([-3.2, .6], [U - .5, U + 3.2], 5.3, 2); left.glass([-.6, 3.2], [U - .5, U + 3.2], 1.2, 2); back.face('', 'white', [-5.4, 1.3], [U - .5, U + 3.2], 3.2, [[-4.4, -.2, U + 1.3, U + 2.4]], .25);
+  for (const r of [-1.2, 5.3]) b.posts([r], [U - .5, U + 3.2], .6, .2); b.roof([-2.4, 6.4], [-4.3, 2.1], U + 3.7);
+  b.put(z, {});
+  letters(z, `${name} letters`, name, at([-6.7, R + .1, 4.95]), place[3] ?? 180, { high: 1, deep: .16, paint: 'navy', from: 'left' });
 }

@@ -82,25 +82,27 @@ export interface TentOptions {
   weights?: boolean;
   solid?: boolean;
 }
+/** Closed sides hang down to just under the paving: where they ended on it, a line of sun would run along their foot. */
+const HEM = -.1;
 /** What is closed beside a closed side: its ends are only made where the next side is open. */
 const beside = (side: TentSide, closed: readonly TentSide[]): { along: boolean; way: number; ends: readonly boolean[] } => ({ along: side === 'back' || side === 'front', way: side === 'back' || side === 'left' ? -1 : 1, ends: (side === 'back' || side === 'front' ? ['left', 'right'] as const : ['back', 'front'] as const).map(next => !closed.includes(next)) });
 /** A white tent on four slim posts under a roof drawn up to a point: 4.8 square (5.3 with its weights), 3.5 clear, 6.5 to its point. Closed sides hang outside its posts. Posts, weights and closed sides are solid. */
 export function peakTent(z: Zone, name: string, place: Place, o: TentOptions = {}): void {
   const { size = 4.8, clear = 3.5, closed = [], weights = true, solid = true } = o, at = framed(place), h = size / 2, k = h - .06, edge = clear + .42, put: PutOptions = { solid };
-  const ring = (w: number, u: number): Point[] => [[-w, -w], [w, -w], [w, w], [-w, w]].map(([r, d]) => at([r, u, d])), foot = ring(h + .09, clear), within = at([0, edge, 0]), above = at([0, edge + size, 0]);
+  const ring = (w: number, u: number): Point[] => [[-w, -w], [w, -w], [w, w], [-w, w]].map(([r, d]) => at([r, u, d])), foot = ring(h + .15, clear), within = at([0, edge, 0]), above = at([0, edge + size, 0]);
   // (its roof, and the cloth one sees from under it, which throws the shade. Front and back go by one name, right and left by another: a line runs up each of its hips)
-  const roof = [foot, ring(h + .09, edge), ring(h * .56, edge + size * .15), ring(h * .2, edge + size * .365), ring(0, edge + size * .54)], lining = [foot, ring(h * .5, clear + size * .22), ring(0, clear + size * .54)];
+  const roof = [foot, ring(h + .15, edge), ring(h * .56, edge + size * .15), ring(h * .2, edge + size * .365), ring(0, edge + size * .54)], lining = [foot, ring(h * .5, clear + size * .22), ring(0, clear + size * .54)];
   for (const [what, rows, behind] of [['', roof, within], [' lining', lining, above]] as const) for (const [which, sides] of [['', [0, 2]], [' flanks', [1, 3]]] as const) {
     const s = surface(); for (const i of sides) rows.slice(1).forEach((up, n) => { const j = (i + 1) % 4; facet(s, n === rows.length - 2 ? [rows[n][i], rows[n][j], up[i]] : [rows[n][i], rows[n][j], up[j], up[i]], behind); }); z.put(name + what + which, CLOTH, s, SEEN);
   }
   again(z, [-k, k].flatMap(r => [-k, k].map(d => there(at, place, [r, 0, d]))), (q, p) => { const on = framed(p); q.put(`${name} posts`, STEEL, box(surface(), on, [-.06, .06], [0, clear + .2], [-.06, .06], [0, 1, 2, 3]), put); if (weights) q.put(`${name} weights`, WEIGHT, box(surface(), on, [-.29, .29], [0, .32], [-.29, .29], [0, 1, 2, 3, 4]), put); });
-  for (const side of closed) { const { along, way, ends } = beside(side, closed), w: Span = way < 0 ? [-k - .12, -k - .06] : [k + .06, k + .12], long: Span = [-k - .12, k + .12]; z.put(`${name} ${along ? 'side' : 'side flanks'}`, CLOTH, box(surface(), at, along ? long : w, [.02, clear], along ? w : long, along ? [0, 2, ...ends[0] ? [3] : [], ...ends[1] ? [1] : []] : [1, 3, ...ends[0] ? [0] : [], ...ends[1] ? [2] : []]), put); }
+  for (const side of closed) { const { along, way, ends } = beside(side, closed), w: Span = way < 0 ? [-k - .18, -k - .12] : [k + .12, k + .18], long: Span = [-k - .18, k + .18]; z.put(`${name} ${along ? 'side' : 'side flanks'}`, CLOTH, box(surface(), at, along ? long : w, [HEM, clear], along ? w : long, along ? [0, 2, ...ends[0] ? [3] : [], ...ends[1] ? [1] : []] : [1, 3, ...ends[0] ? [0] : [], ...ends[1] ? [2] : []]), put); }
 }
 
 export interface MarqueeOptions { bays?: number; bay?: number; deep?: number; clear?: number; closed?: readonly TentSide[]; solid?: boolean }
 /** A long white tent: `bays` of 4.8 under one gable 9.6 deep, 3.9 clear, 6.4 to its ridge. Its front is one of its long sides, its `right` and `left` are its two ends. Closed sides hang outside its posts. Posts and closed sides are solid; it is ridden through where it is open. */
 export function marquee(z: Zone, name: string, place: Place, o: MarqueeOptions = {}): void {
-  const { bays = 3, bay = 4.8, deep = 9.6, clear = 3.9, closed = [], solid = true } = o, at = framed(place), w = bays * bay / 2, d = deep / 2, eave = clear + .44, ridge = eave + deep * .21, e = d + .17, put: PutOptions = { solid };
+  const { bays = 3, bay = 4.8, deep = 9.6, clear = 3.9, closed = [], solid = true } = o, at = framed(place), w = bays * bay / 2, d = deep / 2, eave = clear + .44, ridge = eave + deep * .21, e = d + .23, put: PutOptions = { solid };
   const frame = surface(), gable = surface(), end = surface(), ceiling = surface(), sheets = [surface(), surface()];
   z.loft(name, CLOTH, C.curve([at([-w - .26, 0, 0]), at([w + .26, 0, 0])]), [[e, clear], [e, eave], [0, ridge], [-e, eave], [-e, clear], [-e + .05, clear], [-e + .05, eave - .03], [0, ridge - .05], [e - .05, eave - .03], [e - .05, clear]], SEEN);
   for (const k of [-1, 1]) facet(ceiling, ([[-w - .14, eave - .13, k * (e - .05)], [w + .14, eave - .13, k * (e - .05)], [w + .14, ridge - .18, 0], [-w - .14, ridge - .18, 0]] as const).map(at), at([0, ridge + 9, 0]));
@@ -114,12 +116,12 @@ export function marquee(z: Zone, name: string, place: Place, o: MarqueeOptions =
   });
   // (its two ends: a gable over the open ones, one sheet from the ground to the ridge where they are closed)
   for (const [k, side] of [[-1, 'left'], [1, 'right']] as const) {
-    const shut = closed.includes(side), q = shut ? d + .14 : e - .05, mid = at([k * (w + .17), eave, 0]), sheet = (x: number): Point[] => { const half: Own[] = [[x, clear, q], [x, eave - .02, q]], foot: Own[] = shut ? [[x, .02, q]] : [], over = (p: Own): Own => [p[0], p[1], -p[2]]; return [...foot, ...half, [x, ridge - .04, 0] as const, ...[...foot, ...half].reverse().map(over)].map(at); };
+    const shut = closed.includes(side), q = shut ? d + .2 : e - .05, mid = at([k * (w + .17), eave, 0]), sheet = (x: number): Point[] => { const half: Own[] = [[x, clear, q], [x, eave - .02, q]], foot: Own[] = shut ? [[x, HEM, q]] : [], over = (p: Own): Own => [p[0], p[1], -p[2]]; return [...foot, ...half, [x, ridge - .04, 0] as const, ...[...foot, ...half].reverse().map(over)].map(at); };
     for (const x of [w + .2, w + .14]) facet(shut ? end : gable, sheet(k * x), mid);
     if (shut) for (const r of [-d / 3, d / 3]) box(frame, at, [k * w - .06, k * w + .06], [.02, eave - .3 + (ridge - eave - .06) * 2 / 3], [r - .06, r + .06], [0, 1, 2, 3]);
   }
   // (its long sides: a sheet to each bay, two names by turns, so there is a line at every post)
-  for (const side of closed) { const { along, way, ends } = beside(side, closed); if (along) for (let i = 0; i < bays; i++) { const [first, last] = [!i, i === bays - 1]; box(sheets[i % 2], at, [-w + i * bay - (first ? ends[0] ? .08 : .2 : 0), -w + (i + 1) * bay + (last ? ends[1] ? .08 : .2 : 0)], [.02, clear], way < 0 ? [-d - .14, -d - .08] : [d + .08, d + .14], [0, 2, ...first && ends[0] ? [3] : [], ...last && ends[1] ? [1] : []]); } }
+  for (const side of closed) { const { along, way, ends } = beside(side, closed); if (along) for (let i = 0; i < bays; i++) { const [first, last] = [!i, i === bays - 1]; box(sheets[i % 2], at, [-w + i * bay - (first ? ends[0] ? .08 : .2 : 0), -w + (i + 1) * bay + (last ? ends[1] ? .08 : .2 : 0)], [HEM, clear], way < 0 ? [-d - .2, -d - .14] : [d + .14, d + .2], [0, 2, ...first && ends[0] ? [3] : [], ...last && ends[1] ? [1] : []]); } }
   z.put(name, CLOTH, ceiling, LINING); z.put(`${name} frame`, STEEL, frame, SEEN); z.put(`${name} gable`, CLOTH, gable, SEEN); z.put(`${name} end`, CLOTH, end, put); z.put(`${name} side`, CLOTH, sheets[0], put); z.put(`${name} other side`, CLOTH, sheets[1], put);
 }
 
@@ -161,7 +163,7 @@ export function screen(z: Zone, name: string, place: Place, o: { wide?: number; 
   box(face, at, [-w, w], [clear, top], [0, .3], [1, 2, 3, 4, 5]); box(back, at, [-w, w], [clear, top], [-.16, 0], [0, 1, 3, 4, 5]);
   again(z, [-tower, tower].map(r => there(at, place, [r, 0, 0])), (q, p) => {
     const on = framed(p), bars = surface(), feet = surface(), blocks = surface(), felt = surface(); bar(bars, on, [[0, 5.6, -.4], [0, 1.1, -2]], .055);
-    box(feet, on, [-.42, .42], [0, .12], [-1.3, 1.8], [1, 2, 3, 4]); box(blocks, on, [-.62, .62], [0, 1.15], [-2.5, -1.3], [0, 1, 2, 3, 4]); box(felt, on, [-.34, .34], [0, top], [-.44, .24], [0, 1, 2, 3, 4]);
+    box(feet, on, [-.42, .42], [0, .12], [-1.3, 1.8], [1, 2, 3, 4]); box(blocks, on, [-.62, .62], [0, 1.15], [-2.5, -1.3], [0, 1, 2, 3, 4]); box(felt, on, [-.34, .34], [0, top], [-.44, .24], [0, 1, 2, 3, 4]); box(felt, on, [-.62, .62], [0, 1.15], [-1.32, -.42], [1, 2, 3, 4]);
     q.put(`${name} braces`, STEEL, bars, SEEN); q.put(`${name} feet`, WEIGHT, feet, SEEN); q.put(`${name} weights`, WEIGHT, blocks); q.put(`${name} towers`, STEEL, felt, FELT);
   });
   trusses(z, `${name} towers`, [-tower, tower].map(r => there(at, place, [r, .12, -.1])), top + .83, true, [0, 1, 3]); trusses(z, `${name} truss`, [there(at, place, [-tower - .3, top + .6, -.1])], 2 * tower + .6, false, [1, 2]);
@@ -255,6 +257,8 @@ export function gate(z: Zone, name: string, place: Place, o: { tent?: 'right' | 
   again(z, [-1.85, 0, 1.85].map(r => there(at, place, [r, 0, 0])), (q, p) => { q.put(`${name} turnstile`, STEEL, box(surface(), framed(p), [-.17, .17], [0, 1.5], [-.95, .95], [0, 1, 2, 3])); q.put(`${name} turnstile top`, BLACK, box(surface(), framed(p), [-.2, .2], [1.5, 1.58], [-.98, .98])); });
   again(z, [-.17, 1.68].map(r => there(at, place, [r, 0, 0])), (q, p) => { const on = framed(p), arms = surface(), hub = surface(); box(hub, on, [-.12, 0], [1.18, 1.42], [-.12, .12], [0, 2, 3, 4, 5]); for (const [x, y, w] of [[-1, 0, 0], [-.25, -.75, .61], [-.25, -.75, -.61]]) bar(arms, on, [[-.1, 1.32, 0], [-.1 + 1.12 * x, 1.32 + 1.12 * y, 1.12 * w]], .045, 4, true); q.put(`${name} turnstile hub`, BLACK, hub, SEEN); q.put(`${name} arms`, 'coping', arms, SEEN); });
   z.put(`${name} frame`, STEEL, white); z.put(`${name} feet`, WEIGHT, feet, SEEN);
+  // (the slot between a post and the housing beside it is closed unseen)
+  const slots = surface(); for (const k of [-2.17, 2.17]) box(slots, at, [k - .17, k + .17], [0, 1.58], [-.95, .95], [0, 1, 2, 3, 4]); z.put(`${name} body`, STEEL, slots, FELT);
   if (!tent) return;
   const desk = surface(), top = surface(), q = tent === 'left' ? -5.8 : 5.8; peakTent(z, `${name} tent`, there(at, place, [q, 0, 0]), { closed: ['back', tent] });
   box(desk, at, [q - 2, q + 2], [0, 1.7], [1.2, 1.9], [0, 1, 2, 3]); box(top, at, [q - 2.1, q + 2.1], [1.7, 1.78], [1.1, 2.1]); z.put(`${name} counter`, CLOTH, desk); z.put(`${name} counter top`, 'ply', top);
@@ -296,8 +300,8 @@ export function platformStage(z: Zone, name: string, place: Place, o: { wide?: n
   const { wide = 10.4, deep = 7.2, height = .9, wall = 5 } = o, at = framed(place), w = wide / 2, d = deep / 2, top = height + wall, floor = surface(), skirt = surface(), back = surface(), frame = surface();
   box(floor, at, [-w, w], [height - .1, height], [-d, d]); box(skirt, at, [-w + .06, w - .06], [0, height - .1], [-d + .06, d - .06], [0, 1, 2, 3]);
   for (const k of [1, 2]) box(floor, at, [-w - .56 * k, -w - .56 * (k - 1)], [0, height * (3 - k) / 3], [-1.1, 1.1], [0, 2, 3, 4]);
-  box(back, at, [-w, w], [0, top], [-d - .3, -d - .14], [0, 2]); for (const k of [-1, 1]) box(frame, at, [k * w - (k > 0 ? 0 : .14), k * w + (k > 0 ? .14 : 0)], [0, top], [-d - .34, -d - .08], [0, 1, 2, 3]); box(frame, at, [-w - .14, w + .14], [top, top + .14], [-d - .34, -d - .08]);
-  again(z, [0, 1, 2, 3].map(i => there(at, place, [-w + .8 + (wide - 1.6) * i / 3, 0, -d])), (q, p) => { const on = framed(p), steel = surface(), block = surface(); bar(steel, on, [[0, top - 1.3, -.36], [0, .3, -2.3]], .06); bar(steel, on, [[0, .3, -.36], [0, .3, -2.3]], .06); box(block, on, [-.35, .35], [0, .5], [-2.65, -1.85], [0, 1, 2, 3, 4]); q.put(`${name} braces`, STEEL, steel, SEEN); q.put(`${name} weights`, WEIGHT, block); });
+  box(back, at, [-w, w], [0, top], [-d - .3, -d - .14], [0, 2]); for (const k of [-1, 1]) box(frame, at, [k * w - (k > 0 ? 0 : .14), k * w + (k > 0 ? .14 : 0)], [0, top], [-d - .42, -d - .02], [0, 1, 2, 3]); box(frame, at, [-w - .14, w + .14], [top, top + .14], [-d - .42, -d - .02]);
+  again(z, [0, 1, 2, 3].map(i => there(at, place, [-w + .8 + (wide - 1.6) * i / 3, 0, -d])), (q, p) => { const on = framed(p), steel = surface(), block = surface(); bar(steel, on, [[0, top - 1.3, -.34], [0, .3, -2.3]], .06); bar(steel, on, [[0, .3, -.34], [0, .3, -2.3]], .06); box(block, on, [-.35, .35], [0, .5], [-2.65, -1.85], [0, 1, 2, 3, 4]); q.put(`${name} braces`, STEEL, steel, SEEN); q.put(`${name} weights`, WEIGHT, block); });
   z.put(`${name} floor`, 'ply', floor); z.put(`${name} skirt`, CLOTH, skirt); z.put(`${name} wall`, CLOTH, back); z.put(`${name} frame`, STEEL, frame);
   return there(at, place, [0, height, -.6]);
 }
@@ -338,11 +342,12 @@ export function tableWithBottles(z: Zone, name: string, place: Place): void {
   spun(s, at, [.85, 1.2, 0], [0, 1, 0], [[.27, 0], [.27, .56]], 8); spun(lid, at, [.85, 1.2, 0], [0, 1, 0], [[.3, .56], [.3, .66], [0, .72]], 8);
   box(felt, at, [-1.5, 1.5], [0, 1.2], [-.6, .6], [0, 1, 2, 3, 4]); z.put(name, 'hull', s, SEEN); z.put(`${name} legs`, STEEL, legs, SEEN); z.put(`${name} lid`, 'canvas-teal', lid, SEEN); z.put(`${name} body`, CLOTH, felt, FELT);
 }
-/** The athletes' tent, furnished: a marquee closed behind and at its left end, two racks of boards along its back, benches, a table with drinks and a cool box. Four bays: 19.2 x 9.6 (`bays`: 4 or more, what stands in it keeps to its two ends). Solid as its parts are; it is ridden into from the front. */
+/** The athletes' tent, furnished: a marquee closed behind and at its left end, a rack of boards in each of its two right bays, a table with drinks and a cool box in its left one, and a bench before each. Four bays: 19.2 x 9.6 (`bays`: 4 or more, what stands in it keeps to its two ends). Solid as its parts are; it is ridden into from the front. */
 export function athletesTent(z: Zone, name: string, place: Place, o: { bays?: number; colours?: readonly string[] } = {}): void {
-  const { bays = 4, colours } = o, at = framed(place), w = bays * 2.4; marquee(z, name, place, { bays, closed: ['back', 'left'] });
-  for (const r of [w - 2.6, w - 6.4]) boardStand(z, `${name} boards`, there(at, place, [r, 0, -3.9]), colours ? { colours } : {}); again(z, [w - 2.6, w - 6.4, -w + 3.4].map(r => there(at, place, [r, 0, -.8])), (q, p) => bench(q, `${name} bench`, p));
-  coolBox(z, `${name} cool box`, there(at, place, [-w + .95, 0, -4.1])); tableWithBottles(z, `${name} table`, there(at, place, [-w + 3.4, 0, -3.9]));
+  const { bays = 4, colours } = o, at = framed(place), w = bays * 2.4, spots = [w - 2.4, w - 7.2, -w + 3.2]; marquee(z, name, place, { bays, closed: ['back', 'left'] });
+  for (const r of spots.slice(0, 2)) boardStand(z, `${name} boards`, there(at, place, [r, 0, -4.51]), colours ? { colours } : {}); again(z, spots.map(r => there(at, place, [r, 0, -.8])), (q, p) => bench(q, `${name} bench`, p));
+  // (all of it stands right against the cloth, and what is left open beside the cool box is filled unseen: nobody slips in behind)
+  coolBox(z, `${name} cool box`, there(at, place, [-w + 1.05, 0, -4.49])); tableWithBottles(z, `${name} table`, there(at, place, [-w + 3.2, 0, -4.27])); z.put(`${name} body`, CLOTH, box(surface(), at, [-w - .13, -w + 1.72], [0, .8], [-4.93, -4.12], [1, 2, 3, 4]), FELT);
 }
 /** A flat rubber cover over cables along a line: pieces 1.5 long and .9 wide laid end to end, .05 high, rolled over and not solid. */
 export function cableRamp(z: Zone, name: string, line: Curve): void {
@@ -357,45 +362,61 @@ export function cableRamp(z: Zone, name: string, line: Curve): void {
 // ---- what it came in ----------------------------------------------------------------------------------------------------------------------
 const mirrored = ([r, u, o]: Own): Own => [-r, u, o];
 /** A body of flat faces between rings of points. Each ring is given by its right half, from its back round to its front; its left half is the same, mirrored. `into` says where the face goes that stands
- * on each edge of each ring (the edges of the right half in turn, then its front, then its back). */
-function shell(at: Frame, rings: readonly (readonly Own[])[], into: (ring: number, edge: number) => Surface): void {
+ * on each edge of each ring (the edges of the right half in turn, then its front, then its back); null: it is made elsewhere. */
+function shell(at: Frame, rings: readonly (readonly Own[])[], into: (ring: number, edge: number) => Surface | null): void {
   rings.slice(1).forEach((b, k) => {
     const a = rings[k], n = a.length, all = [...a, ...b], core = at([0, all.reduce((v, p) => v + p[1], 0) / all.length, all.reduce((v, p) => v + p[2], 0) / all.length]);
-    for (let i = 0; i + 1 < n; i++) for (const side of [(p: Own): Own => p, mirrored]) facet(into(k, i), [a[i], a[i + 1], b[i + 1], b[i]].map(p => at(side(p))), core);
-    for (const [e, i] of [[n - 1, n - 1], [n, 0]]) facet(into(k, e), [a[i], b[i], mirrored(b[i]), mirrored(a[i])].map(at), core);
+    for (let e = 0; e <= n; e++) {
+      const s = into(k, e), i = e < n ? e : 0; if (!s) continue;
+      if (e < n - 1) for (const side of [(p: Own): Own => p, mirrored]) facet(s, [a[i], a[i + 1], b[i + 1], b[i]].map(p => at(side(p))), core); else facet(s, [a[i], b[i], mirrored(b[i]), mirrored(a[i])].map(at), core);
+    }
   });
 }
-/** A pane on a flat face of four corners (its foot, then the top over that), `s` along it and `t` up it, a little proud of it on the side away from `behind`. */
-function pane(s: Surface, at: Frame, [a, b, c, d]: readonly Own[], [s0, s1]: Span, [t0, t1]: Span, behind: Own, proud = .03): void {
-  const m = crossed(a, b, d), long = Math.hypot(...m), out = m.reduce((q, w, k) => q + w * (a[k] - behind[k]), 0) < 0 ? -proud / long : proud / long;
-  facet(s, ([[s0, t0], [s1, t0], [s1, t1], [s0, t1]] as const).map(([p, q]) => at([0, 1, 2].map(k => (a[k] * (1 - p) + b[k] * p) * (1 - q) + (d[k] * (1 - p) + c[k] * p) * q + m[k] * out) as unknown as Own)), at(behind));
+/** A vehicle's side is laid out flat: its doors, its panes and the body round them lie side by side in one plane and share their corners, none on another, so nothing flickers from far. `out` is how far
+ * out it stands at each height; a corner is [metres along, up]. */
+interface Side { at: Frame; out: (u: number) => number; sides: readonly number[] }
+const laid = ({ at, out }: Side, k: number, q: readonly Span[]): Point[] => q.map(([l, u]) => at([k * out(u), u, l]));
+/** A piece of it, with a pane let into it. */
+function flank(s: Surface, side: Side, corners: readonly Span[], glass?: Surface, pane: readonly Span[] = []): void {
+  for (const k of side.sides) { const behind = side.at([0, corners[0][1], corners[0][0]]), face = laid(side, k, corners); if (glass) inlaid(s, glass, face, laid(side, k, pane), behind); else facet(s, face, behind); }
 }
-/** A pane on both sides of a vehicle (or on its right one): its corners as [metres along, up], laid on the flat face that goes through three points of its right side. */
-function flank(s: Surface, at: Frame, [a, b, d]: readonly Own[], corners: readonly Span[], proud = .03, sides: readonly number[] = [1, -1]): void {
-  const m = crossed(a, b, d); for (const k of sides) facet(s, corners.map(([l, u]) => at([k * (a[0] - (m[1] * (u - a[1]) + m[2] * (l - a[2])) / m[0] + proud), u, l])), at([0, corners[0][1], corners[0][0]]));
+/** Its foot round a wheel, whose middle is at [along, up]: from `back` to the edge `nose` (from the ground up), cut out in a round arch, with a dark band between the cut and the wheel. `over`: where else a corner is on its top edge. */
+function arch(s: Surface, dark: Surface, side: Side, [c, h]: Span, r: number, back: number, nose: readonly Span[], over: readonly number[] = []): void {
+  const foot = nose[0][1], tip = nose[nose.length - 1], top = tip[1], round = (q: number): Span[] => { const from = Math.asin((foot - h) / q); return Array.from({ length: 7 }, (_, i): Span => { const a = Math.PI - from - (Math.PI - 2 * from) * i / 6; return [c + q * Math.cos(a), h + q * Math.sin(a)]; }); }, cut = round(r), wheel = round(r * .7);
+  for (const q of [[[back, top], [back, foot], ...cut.slice(0, 4)], [cut[5], cut[6], ...nose], [tip, cut[3], cut[4], cut[5]], [cut[3], [back, top], ...over.map((l): Span => [l, top]), tip]] as Span[][]) flank(s, side, q);
+  for (let i = 0; i < 6; i++) flank(dark, side, [cut[i], cut[i + 1], wheel[i + 1], wheel[i]]);
 }
-const crossed = (a: Own, b: Own, d: Own): number[] => { const u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => d[k] - a[k]); return [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; };
-/** Its wheels: how far out their outer sides stand, and where they are along it. */
-function wheels(z: Zone, name: string, at: Frame, place: Place, out: number, along: readonly number[], radius: number): void {
-  again(z, along.flatMap(l => [there(at, place, [out, 0, l]), there(at, place, [-out, 0, l], 180)]), (q, p) => { const on = framed(p), tyre = surface(), hub = surface(); spun(tyre, on, [-.45, radius, 0], [1, 0, 0], [[radius, 0], [radius, .45], [0, .45]], 10); spun(hub, on, [-.45, radius, 0], [1, 0, 0], [[radius * .54, .47], [0, .47]], 8); q.put(`${name} tyres`, 'rubber', tyre, SEEN); q.put(`${name} hubs`, 'coping', hub, SEEN); });
+/** Its wheels: how far out their outer sides stand, where they are along it, and how deep they are. */
+function wheels(z: Zone, name: string, at: Frame, place: Place, out: number, along: readonly number[], radius: number, deep = .45): void {
+  again(z, along.flatMap(l => [there(at, place, [out, 0, l]), there(at, place, [-out, 0, l], 180)]), (q, p) => { const on = framed(p), tyre = surface(), hub = surface(), rim = radius * .56; spun(tyre, on, [-deep, radius, 0], [1, 0, 0], [[0, 0], [radius, 0], [radius, deep], [rim, deep]], 10); spun(hub, on, [-deep, radius, 0], [1, 0, 0], [[rim, deep], [0, deep]], 10); q.put(`${name} tyres`, 'rubber', tyre, SEEN); q.put(`${name} hubs`, 'coping', hub, SEEN); });
 }
 /** What every vehicle is made of, and its parts put down under its name. */
-const parts = () => ({ body: surface(), doors: surface(), glass: surface(), dark: surface(), lights: surface(), tail: surface(), felt: surface() });
+const parts = () => ({ body: surface(), doors: surface(), slider: surface(), glass: surface(), dark: surface(), lights: surface(), tail: surface(), felt: surface() });
 function onWheels(z: Zone, name: string, paint: string, m: ReturnType<typeof parts>): void {
-  z.put(name, paint, m.body, SEEN); z.put(`${name} doors`, paint, m.doors, LINING); for (const [word, wears, s] of [['glass', 'glass-dark', m.glass], ['grille', 'rubber', m.dark], ['lights', 'glass-pale', m.lights], ['tail lights', 'hull-coral', m.tail]] as const) z.put(`${name} ${word}`, wears, s, SEEN);
+  for (const [word, wears, s] of [['', paint, m.body], [' doors', paint, m.doors], [' other door', paint, m.slider], [' glass', 'glass-dark', m.glass], [' grille', 'rubber', m.dark], [' lights', 'glass-pale', m.lights], [' tail lights', 'hull-coral', m.tail]] as const) z.put(name + word, wears, s, SEEN);
   z.put(`${name} body`, paint, m.felt, FELT);
 }
 
 /** The television van: 8.5 x 3.2, 3.7 high, white and closed, a dish on its roof and its mast up to 11 (`air: false`: a plain van). Its nose looks the way it faces. Solid as two boxes. */
 export function tvVan(z: Zone, name: string, place: Place, o: { air?: boolean; paint?: string } = {}): void {
   const { air = true, paint = 'hull' } = o, at = framed(place), m = parts(), steel = surface(), dish = surface(), core: Own = [0, 1.6, -.4];
-  const sill: Own[] = [[1.28, .48, -4.22], [1.52, .48, -3.98], [1.58, .48, 2.85], [1.46, .5, 3.86], [1.08, .52, 4.25]], low: Own[] = [[1.28, 1.36, -4.24], [1.52, 1.4, -4], [1.59, 1.34, 2.85], [1.46, 1.16, 3.84], [1.08, 1.06, 4.23]], belt: Own[] = [[1.27, 1.92, -4.23], [1.51, 1.95, -3.99], [1.56, 1.9, 2.85], [1.38, 1.66, 3.66], [1.02, 1.5, 4.04]];
-  const waist: Own[] = [[1.27, 1.92, -4.23], [1.51, 1.95, -3.99], [1.55, 1.88, 2.92]], head: Own[] = [[1.18, 3.38, -4.14], [1.4, 3.38, -3.9], [1.4, 3.38, 1.76]], roof: Own[] = [[.94, 3.7, -3.9], [1.12, 3.7, -3.66], [1.12, 3.7, 1.2]];
-  shell(at, [sill, low, belt], (k, e) => k && e === 4 ? m.dark : k && e === 3 ? m.lights : k && !e ? m.tail : m.body); shell(at, [waist, head], (_k, e) => e === 2 ? m.glass : m.body); shell(at, [head, roof], () => m.body);
+  const sill: Own[] = [[1.28, .48, -4.22], [1.56, .48, -4], [1.56, .48, 3.46], [1.46, .5, 3.86], [1.08, .52, 4.25]], low: Own[] = [[1.28, 1.36, -4.24], [1.56, 1.38, -4], [1.56, 1.38, 3.4], [1.46, 1.16, 3.84], [1.08, 1.06, 4.23]], belt: Own[] = [[1.27, 1.9, -4.23], [1.56, 1.9, -4], [1.56, 1.9, 2.9], [1.38, 1.66, 3.66], [1.02, 1.5, 4.04]];
+  const waist = belt.slice(0, 3), head: Own[] = [[1.18, 3.38, -4.14], [1.4, 3.38, -3.9], [1.4, 3.38, 1.76]], roof: Own[] = [[.94, 3.7, -3.9], [1.12, 3.7, -3.66], [1.12, 3.7, 1.2]];
+  shell(at, [sill, low, belt], (k, e) => e === 1 ? null : k && e === 4 ? m.dark : k && e === 3 ? m.lights : k && !e ? m.tail : m.body); shell(at, [waist, head], (_k, e) => e === 2 ? m.glass : e ? null : m.body); shell(at, [head, roof], (_k, e) => e === 1 ? null : m.body);
   facet(m.body, [...roof, ...roof.map(mirrored).reverse()].map(at), at(core)); facet(m.dark, [...sill, ...sill.map(mirrored).reverse()].map(([r, , q]) => at([r, .5, q])), at(core)); for (const i of [2, 3]) facet(m.body, [belt[i], belt[i + 1], mirrored(belt[i + 1]), mirrored(belt[i])].map(at), at([0, 0, 2]));
-  const wall = [waist[1], waist[2], head[1]], door = (l0: number, l1: readonly number[], sides?: readonly number[]): void => { [[sill[1], sill[2], low[1]], [low[1], low[2], belt[1]], wall].forEach((q, k) => { const [u0, u1] = [[.56, 1.39], [1.35, 1.94], [1.88, 3.28]][k]; flank(m.doors, at, q, [[l0, u0], [l1[k], u0], [l1[k + 1], u1], [l0, u1]], .035, sides); }); };
-  flank(m.glass, at, wall, [[.98, 2.04], [2.62, 2.04], [1.8, 3.16], [.98, 3.16]], .06); door(.86, [2, 2, 2.76, 1.76]); door(-1.12, [.78, .78, .78, .78], [1]); wheels(z, name, at, place, 1.6, [2.72, -2.55], .6);
-  const rear = [mirrored(waist[0]), waist[0], head[0], mirrored(head[0])]; for (const q of [[.06, .47], [.53, .94]] as const) pane(m.glass, at, rear, q, [.16, .82], core);
+  // (its sides, the right one with a sliding door)
+  for (const [k, back] of [[1, -1.14], [-1, .84]] as const) {
+    const side: Side = { at, out: u => 1.56 - Math.max(0, u - 1.9) * .16 / 1.48, sides: [k] }, slope: Side = { at, out: u => 1.4 - (u - 3.38) * .28 / .32, sides: [k] }, D = .84, F = 1.89;
+    arch(m.body, m.dark, side, [-2.55, .6], .74, -4, [[back, .48], [back, 1.38]]); arch(m.body, m.dark, side, [2.62, .6], .74, F, [[3.46, .48], [3.4, 1.38]]);
+    for (const q of [[[-4, 1.38], [back, 1.38], [back, 1.9], [-4, 1.9]], [[-4, 1.9], [back, 1.9], [back, 3.38], [-3.9, 3.38]], [[F, 1.38], [3.4, 1.38], [2.9, 1.9]]] as Span[][]) flank(m.body, side, q);
+    if (k > 0) for (const [u0, u1] of [[.48, 1.38], [1.38, 1.9], [1.9, 3.38]] as const) flank(m.slider, side, [[back, u0], [D, u0], [D, u1], [back, u1]]);
+    flank(m.doors, side, [[D, .48], [F, .48], [F, 1.38], [D, 1.38]]); flank(m.doors, side, [[D, 1.38], [F, 1.38], [2.9, 1.9], [D, 1.9]]); flank(m.doors, side, [[D, 1.9], [2.9, 1.9], [1.76, 3.38], [D, 3.38]], m.glass, [[.98, 2.06], [2.6, 2.06], [1.72, 3.2], [.98, 3.2]]);
+    flank(m.body, slope, [[-3.66, 3.7], [-3.9, 3.38], ...k > 0 ? [[back, 3.38] as Span] : [], [D, 3.38], [1.76, 3.38], [1.2, 3.7]]);
+  }
+  // (its back, with two panes)
+  const rear = ([r, u]: Span): Point => at([r, u, -4.23 + (u - 1.9) * .09 / 1.48]), [p, q] = [[[-1.05, 2.1], [-.09, 2.1], [-.09, 3.12], [-1, 3.12]], [[.09, 2.1], [1.05, 2.1], [1, 3.12], [.09, 3.12]]] as Span[][], corner = [[-1.27, 1.9], [1.27, 1.9], [1.18, 3.38], [-1.18, 3.38]] as Span[];
+  for (const f of [[corner[0], corner[1], q[1], q[0], p[1], p[0]], [corner[3], p[3], p[2], q[3], q[2], corner[2]], [corner[3], corner[0], p[0], p[3]], [corner[1], corner[2], q[2], q[1]], [p[1], q[0], q[3], p[2]]]) facet(m.body, f.map(rear), at(core)); for (const f of [p, q]) facet(m.glass, f.map(rear), at(core));
+  for (const k of [-1, 1]) box(m.dark, at, k > 0 ? [1.5, 1.92] : [-1.92, -1.5], [2.02, 2.5], [2.3, 2.48], k > 0 ? [0, 1, 2, 4, 5] : [0, 2, 3, 4, 5]); wheels(z, name, at, place, 1.61, [2.62, -2.55], .6);
   box(m.felt, at, [-1.55, 1.55], [0, 3.6], [-4.2, 2.3], [0, 1, 2, 3, 4]); box(m.felt, at, [-1.55, 1.55], [0, 1.9], [2.3, 4.2], [1, 2, 3, 4]);
   if (air) {
     box(steel, at, [-1, 1], [3.7, 3.82], [-3.7, -.3], [0, 1, 2, 3, 4]); box(steel, at, [-.18, .18], [3.82, 4.6], [-2.7, -2.34], [0, 1, 2, 3]); spun(dish, at, [0, 4.86, -2.6], [0, .72, -.69], [[0, -.3], [.62, -.2], [1.12, .06], [.62, -.12], [0, -.22]], 12); bar(steel, at, [[0, 4.1, -3.3], [0, 5.3, -3.86]], .035, 3); box(steel, at, [-.1, .1], [5.24, 5.44], [-3.96, -3.76]);
@@ -407,16 +428,24 @@ export function tvVan(z: Zone, name: string, place: Place, o: { air?: boolean; p
 /** The lorry the ramps came in: 12.8 x 4, its white box 5.6 high, open behind with its ramp down (5 more behind it, 3 wide, 18 degrees; `ramp: false`: shut behind, as it stands on the road). Its nose looks the way it faces, its place is its middle without the ramp. Solid; its ramp is ridden up into the box. */
 export function truck(z: Zone, name: string, place: Place, o: { ramp?: boolean; paint?: string } = {}): void {
   const { ramp = true, paint = 'hull' } = o, at = framed(place), m = parts(), white = surface(), room = surface(), floor = surface(), load = surface(), cases = surface(), plate = surface(), wedge = surface(), core: Own = [0, 2.4, 4.6];
-  const ring = (u: number, r: number, l: number, c: number, q: number): Own[] => [[r, u, 3.3], [r, u, l], [c, u, q]], belt = ring(2.36, 1.86, 5.86, 1.46, 6.36), head = ring(3.78, 1.76, 5.66, 1.34, 6.06), roof = ring(4.14, 1.5, 5.2, 1.16, 5.5);
-  const sill = ring(.72, 1.86, 5.92, 1.5, 6.4); shell(at, [sill, ring(1.14, 1.86, 5.92, 1.5, 6.42), ring(1.56, 1.86, 5.9, 1.48, 6.4), belt, head, roof], (k, e) => k === 3 && e === 2 ? m.glass : k === 1 && e === 2 ? m.dark : k === 1 && e === 1 ? m.lights : m.body); facet(m.body, [...roof, ...roof.map(mirrored).reverse()].map(at), at(core)); facet(m.dark, [...sill, ...sill.map(mirrored).reverse()].map(at), at(core));
-  const wall = [belt[0], belt[1], head[0]]; flank(m.glass, at, wall, [[4.3, 2.5], [5.68, 2.5], [5.52, 3.6], [4.3, 3.6]], .06); flank(m.doors, at, [[1.86, 1, 3.3], [1.86, 1, 5.9], belt[0]], [[4.1, 1.66], [5.78, 1.66], [5.78, 2.36], [4.1, 2.36]], .035); flank(m.doors, at, wall, [[4.1, 2.36], [5.78, 2.36], [5.6, 3.72], [4.1, 3.72]], .035);
-  wheels(z, name, at, place, 1.94, [4.62, -3.9], .8);
+  const ring = (u: number, r: number, l: number, c: number, q: number): Own[] => [[r, u, 3.3], [r, u, l], [c, u, q]], sill = ring(.72, 1.86, 5.9, 1.5, 6.4), belt = ring(2.36, 1.86, 5.86, 1.46, 6.36), head = ring(3.78, 1.76, 5.66, 1.34, 6.06), roof = ring(4.14, 1.5, 5.2, 1.16, 5.5);
+  shell(at, [sill, ring(1.14, 1.86, 5.9, 1.5, 6.42), ring(1.56, 1.86, 5.9, 1.48, 6.4), ring(1.9, 1.86, 5.9, 1.47, 6.38), belt, head, roof], (k, e) => !e || e === 3 ? null : k === 4 && e === 2 ? m.glass : k === 1 ? e === 2 ? m.dark : m.lights : m.body);
+  facet(m.body, [...roof, ...roof.map(mirrored).reverse()].map(at), at(core)); facet(m.dark, [...sill, ...sill.map(mirrored).reverse()].map(at), at(core)); const spine: Own[] = [sill[0], [1.86, 1.9, 3.3], belt[0], head[0], roof[0]]; facet(m.body, [...spine, ...spine.map(mirrored).reverse()].map(at), at(core));
+  const side: Side = { at, out: u => 1.86 - Math.max(0, u - 2.36) * .1 / 1.42, sides: [1, -1] }, slope: Side = { at, out: u => 1.76 - (u - 3.78) * .26 / .36, sides: [1, -1] }, D = 3.8;
+  arch(m.body, m.dark, side, [4.62, .8], .96, 3.3, [[5.9, .72], [5.9, 1.14], [5.9, 1.56], [5.9, 1.9]], [D]); for (const [u0, u1] of [[1.9, 2.36], [2.36, 3.78]] as const) flank(m.body, side, [[3.3, u0], [D, u0], [D, u1], [3.3, u1]]); flank(m.body, slope, [[3.3, 4.14], [3.3, 3.78], [D, 3.78], [5.66, 3.78], [5.2, 4.14]]);
+  flank(m.doors, side, [[D, 1.9], [5.9, 1.9], [5.86, 2.36], [D, 2.36]]); flank(m.doors, side, [[D, 2.36], [5.86, 2.36], [5.66, 3.78], [D, 3.78]], m.glass, [[3.98, 2.52], [5.68, 2.52], [5.52, 3.6], [3.98, 3.6]]);
+  wheels(z, name, at, place, 1.94, [4.62, -3.9], .8, .7);
   for (const k of [1, -1]) {
-    box(m.dark, at, [k * 1.8 - .05, k * 1.8 + .05], [.7, 1.3], [-2.8, 3.4]); facet(m.tail, ([[k * 1.5, 1.1, -6.44], [k * 1.92, 1.1, -6.44], [k * 1.92, 1.34, -6.44], [k * 1.5, 1.34, -6.44]] as const).map(at), at([0, 1.2, 0]));
+    const w = (a: number, b: number): Span => k > 0 ? [a, b] : [-b, -a], shown = k > 0 ? [0, 1, 2] : [0, 2, 3]; box(m.dark, at, w(1.75, 1.85), [.7, 1.3], [-2.8, 3.3]); box(m.dark, at, w(1.94, 2.26), [2.6, 3.4], [5.5, 5.68]); box(m.dark, at, w(1.76, 1.94), [3.2, 3.3], [5.55, 5.63], [0, 2, 4, 5]);
+    box(m.tail, at, w(1.5, 1.96), [1.04, 1.36], [-6.4, -6.2], shown);
   }
-  box(m.dark, at, [-.6, .6], [.9, 1.5], [-6.2, 3.3], [0, 1, 3, 5]); box(m.dark, at, [-1.96, 1.96], [1.02, 1.42], [-6.4, -6.2], [0, 1, 2, 3, 5]);
-  const L0 = -6.4, L1 = 3, [w, v] = [2, 1.84], [lo, hi, f, c] = [1.5, 5.6, 1.62, 5.26], quad = (s: Surface, q: readonly Own[], behind: Own): void => facet(s, q.map(at), at(behind)); box(white, at, [-w, w], [lo, hi], [L0, L1], ramp ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5]);
-  if (!ramp) for (const k of [-.94, .94]) quad(m.doors, [[k - .92, f, L0 - .035], [k + .92, f, L0 - .035], [k + .92, hi - .12, L0 - .035], [k - .92, hi - .12, L0 - .035]], [0, 3, 0]);
+  box(m.dark, at, [-.6, .6], [.9, 1.5], [-6.3, 3.3], [0, 1, 3, 5]); box(m.dark, at, [-1.5, 1.5], [1.04, 1.36], [-6.4, -6.2], [0, 2]); box(m.dark, at, [-1.96, 1.96], [1.04, 1.36], [-6.4, -6.2], [4, 5]);
+  const L0 = -6.4, L1 = 3, [w, v] = [2, 1.84], [lo, hi, f, c] = [1.5, 5.6, 1.62, 5.26], quad = (s: Surface, q: readonly Own[], behind: Own): void => facet(s, q.map(at), at(behind)); box(white, at, [-w, w], [lo, hi], [L0, L1], [1, 2, 3, 4, 5]);
+  if (!ramp) {
+    // (two doors, let into the frame of its back)
+    const y = hi - .12, back = (s: Surface, q: readonly Span[]): void => quad(s, q.map(([r, u]): Own => [r, u, L0]), [0, 3, 0]);
+    for (const k of [-1, 1]) { back(k > 0 ? m.doors : m.slider, [[0, f], [k * v, f], [k * v, y], [0, y]]); back(white, [[k * w, lo], [k * w, hi], [k * v, y], [k * v, f]]); } back(white, [[-w, lo], [w, lo], [v, f], [0, f], [-v, f]]); back(white, [[-w, hi], [w, hi], [v, y], [0, y], [-v, y]]);
+  }
   else {
     // (the frame of its mouth, the room in it, and in the thickness of its walls what keeps the sun out)
     const square = (r: number, a: number, b: number): Span[] => [[-r, a], [r, a], [r, b], [-r, b]], out = square(w, lo, hi), hole = square(v, f, c), hide = square(w - .02, lo + .02, hi - .02);
