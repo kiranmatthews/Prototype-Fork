@@ -65,8 +65,8 @@ export function honu(z: Zone, name: string, o: HonuOptions): Honu {
   const spots = [...SPOTS, ...SPOTS.map(([u, a, s]) => [-u, a, s] as const), ...BROW].map(([u, a, s], i): XY[] => Array.from({ length: 14 }, (_, k) => { const t = k / 14 * Math.PI * 2, l = s * (1 + .1 * Math.sin(3 * t + i)); return [u + Math.cos(t) * l, a + Math.sin(t) * l] as const; }));
   z.ground(name, 'honu-skin', lip, [{ closed: true, points: closed(...Array.from({ length: 26 }, (_, i) => arc((i - .5) * STEP, (i + .5) * STEP, 1))).map(([u, a]) => point(u, a)) }, ...spots.map(s => ({ closed: true, points: s.map(([u, a]) => point(u, a)) }))], { spacing: 2.1, relief });
   for (const s of spots) lay(s, 'honu-spot');
-  // ---- its eyes
-  const ball = (u: number, a: number, h: number, radius: number, paint: string): void => { const [x, zz] = place(u, a); z.turned(`${name}'s eyes`, paint, [x, zz], Array.from({ length: 9 }, (_, k) => { const t = (k / 8 - .5) * Math.PI; return [Math.max(.001, Math.cos(t) * radius * size), Math.sin(t) * radius * size] as const; }), { y: high(u, a) + h, sides: 16, crease: 60, solid: false }); };
+  // ---- its eyes (what of the balls stands out of its head)
+  const ball = (u: number, a: number, h: number, radius: number, paint: string): void => { const [x, zz] = place(u, a); z.turned(`${name}'s eyes`, paint, [x, zz], Array.from({ length: 7 }, (_, k) => { const t = (k / 6 * .76 - .26) * Math.PI; return [Math.max(.001, Math.cos(t) * radius * size), Math.sin(t) * radius * size] as const; }), { y: high(u, a) + h, sides: 14, crease: 60, solid: false }); };
   for (const side of [-1, 1]) { ball(side * 3.35, 23.9, .42, .92, 'white'); ball(side * 3.78, 24.35, .55, .58, 'dark'); }
   const rear: XY = [20.3, -20.2];
   return { lip, height: relief, place, mouths: [

@@ -44,6 +44,10 @@ He stands on the emblem and three painted streams begin under his feet.
 | **Fire, ahead**: the tongue | Straight over the brink, 22 m down into the lagoon, the turtle in front of him | 30 m/s |
 | **Water, right**: the flume | A banked left-hander to the first terrace, then the Big One: terrace, terrace, roll-in, street, arena | 27 m/s |
 
+The paint goes where the rider goes. The fire runs down both gullies in arms that part and meet, and out in round lobes over the
+lagoon's bed. The warm water crosses the terraces and the street to the arena. In the north-east what falls from the finals'
+platform washes out over the river's bed.
+
 The fourth way is **the Procession**: a band of dark basalt that runs dead straight from the rim over three terraces, a bridge
 and a court to the temple. Every flight on it has stairs, hubbas and a rail in the middle, and a bank to the right.
 

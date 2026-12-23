@@ -47,6 +47,9 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
   one ended.
 - **A section that stands says where it faces.** `z.loft` turns an open section up; one that stands upright takes
   `faces: 'left' | 'right'`. A closed section faces out.
+- **Paint on the ground lies low.** A stripe, a stream or a mark is a sheet with `solid: false`. Two coats lie two centimetres
+  apart, for places are kept to the centimetre and closer ones flicker. The top one stays under ten: a wheel is ten high and
+  would look sunk in it.
 - **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
 - **A road on arches keeps its parapets free.** Where a wall or a deck lies over a parapet, `arcade` takes
   `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
