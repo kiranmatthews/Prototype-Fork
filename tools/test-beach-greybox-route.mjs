@@ -17,6 +17,9 @@ await withSkateRuntime(async({THREE,server,level:l,player:p,CONST})=>{
   if(wants('data')){
     assert.ok(r.length>=1.5*3020,`one and a half times the old street: ${r.length}`);
     assert.ok(data.components.filter(c=>c.t==='gate').length===1&&data.components.filter(c=>c.t==='crystal').length===1);
+    const {parseCustomLevelJson}=await server.ssrLoadModule('/src/level.ts');
+    const kept=parseCustomLevelJson(JSON.stringify(data));assert.ok(kept,'the editor accepts the file');
+    assert.deepEqual(kept.kiteRoute,data.kiteRoute);assert.ok(kept.components.length>=data.components.length);
     const bad=change=>{const c=structuredClone(data.kiteRoute);change(c);return validKiteRoute(c);};
     assert.ok(validKiteRoute(data.kiteRoute));
     assert.equal(bad(c=>{c.path[3]=[0,NaN,0];}),false);assert.equal(bad(c=>{c.release=1e9;}),false);
