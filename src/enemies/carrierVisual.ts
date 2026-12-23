@@ -410,7 +410,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   const aerial = { at: new THREE.Vector3(), by: new THREE.Vector3(), off: new THREE.Vector3() }, nape = { at: new THREE.Vector3(), by: new THREE.Vector3(), off: new THREE.Vector3() };
   const ends = [0, 0].map(() => ({ known: false, x: 0, z: 0, yaw: 0 }));
   const eye = new THREE.Vector3(); let watched = false;
-  let state = '', mix = 1, clock = 0, phase = 0, keyed = 0, cheat = 0, ahead = 0, yaw = 0, way = 1, bare = 0, lost = false, down = 0, wasAlive = true, fresh = true, hot = false, quick = false;
+  let state = '', mix = 1, clock = 0, phase = 0, keyed = 0, cheat = 0, ahead = 0, yaw = 0, way = 1, bare = 0, lost = false, down = 0, wasAlive = true, fresh = true, hot = false, quick = false, whirl = 0;
   let mood: Mood = 'content', lit = 1, puffed = 0, treadL = 0, treadR = 0, brake = 0, moving = 0;
 
   // Room to work in: nothing is made anew in a step.
@@ -563,7 +563,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   /** Every bone to its place. */
   function set(p: Pose, frame: EnemyAnimationFrame): void {
     // The rules turn a flung one about the spot it stood on. Seen from outside it goes head over heels about its middle.
-    body.position.set(0, 0, 0);
+    body.position.set(0, 0, 0); body.rotation.y = whirl;
     if (!frame.alive && frame.flung) { v.set(0, MIDDLE, 0).applyQuaternion(q.copy(group.quaternion).invert()); v.y -= MIDDLE; body.position.copy(v).multiplyScalar(ease(down / .12)); }
     body.updateMatrixWorld(true);
     // (with its nose or its tail in the air it stands on the rollers at the other end, and leaning over on the edge of one track)
@@ -702,10 +702,12 @@ export function createCarrierVisual(url?: string): EnemyVisual {
       quick = burning;
       if (frame.state === 'turn' && state === 'patrol' && !fresh) { const at = ends[Math.abs(Math.sin(yaw)) > .5 ? Math.sin(yaw) > 0 ? 0 : 1 : Math.cos(yaw) > 0 ? 0 : 1]; at.known = true; at.x = group.position.x; at.z = group.position.z; at.yaw = yaw; }
       if (frame.state === 'turn' && !fresh) for (const k of SIDES) puff(k * .3, .2, .13, k * .5, .7, .9);
-      if (frame.state === 'reel' && !fresh) phase = Math.floor(phase);
+      // (hit in the middle of a turn it faces the way it came from at once, says the rule: seen from outside the blow whirls it round to there)
+      if (frame.state === 'reel' && !fresh) { phase = Math.floor(phase); whirl = -turned; }
       state = frame.state; wasAlive = frame.alive;
     }
     mix = Math.min(1, mix + step / (frame.alive ? frame.state === 'reel' ? .035 : .1 : .02));
+    whirl *= Math.exp(-step * 14); if (Math.abs(whirl) < 1e-3) whirl = 0;
     bare = holding || frame.state === 'reel' ? 0 : bare + step; down = frame.alive ? 0 : down + step;
     const roll = frame.alive && (frame.state === 'patrol' || frame.state === 'chase' || frame.state === 'idle');
     moving += ((roll ? ease(speed / 1.2) : 0) - moving) * (1 - Math.exp(-step * 14)); if (moving < 1e-3) moving = 0;
@@ -719,7 +721,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     keyed = (keyed + step * (!frame.alive ? 16 : frame.state === 'reel' ? -26 * (1 - ease(frame.stateTime / CARRIER.reel)) : burning ? 17 : frame.state === 'turn' ? 2.5 : .5 + 1.5 * speed)) % TAU;
     // Whoever watches: from straight behind it, it is not aware of them.
     if (watched) {
-      const at = Math.atan2(eye.x - group.position.x, eye.z - group.position.z) - group.rotation.y, side = Math.atan2(Math.sin(at), Math.cos(at)), soon = fresh ? 1 : 1 - Math.exp(-step * (frame.state === 'turn' ? 40 : 10));
+      const at = Math.atan2(eye.x - group.position.x, eye.z - group.position.z) - group.rotation.y - whirl, side = Math.atan2(Math.sin(at), Math.cos(at)), soon = fresh ? 1 : 1 - Math.exp(-step * (frame.state === 'turn' ? 40 : 10));
       cheat += (clamp(side, -GLANCE, GLANCE) * (1 - ease((Math.abs(side) - 1.95) / .7)) - cheat) * soon; ahead += (1 - ease((Math.abs(side) - .3) / .7) - ahead) * soon;
     }
     act(frame, step);
@@ -740,7 +742,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   }
 
   function reset(): void {
-    Object.assign(now, REST); Object.assign(from, REST); state = ''; mix = 1; clock = phase = keyed = bare = down = brake = moving = treadL = treadR = 0; lost = false; wasAlive = true; fresh = true; hot = quick = false; mood = 'content'; lit = 1; way = 1; puffed = 0;
+    Object.assign(now, REST); Object.assign(from, REST); state = ''; mix = 1; clock = phase = keyed = bare = down = brake = moving = treadL = treadR = 0; lost = false; wasAlive = true; fresh = true; hot = quick = false; whirl = 0; mood = 'content'; lit = 1; way = 1; puffed = 0;
     for (const at of ends) at.known = false; for (const it of puffs) it.life = 0;
     diagnostics.animationTime = 0; diagnostics.gaitPhase = 0; diagnostics.state = 'patrol'; diagnostics.activeClip = mesh ? 'Carry' : null;
     if (!disposed) update(0, STILL); fresh = true; state = '';
