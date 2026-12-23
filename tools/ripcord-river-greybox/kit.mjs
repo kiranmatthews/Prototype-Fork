@@ -145,7 +145,7 @@ export class Course {
 
   /** Rideable ground between two stations of ONE terrace. `edge(s)` gives [left, right] in metres, `cols` the cross samples.
    * The top carries smooth ride normals; the sides are real walls down to `depth` below. */
-  ground(name, a, b, { edge, w = 16, color = '#c4bfb4', side, depth = 7, cols = 2, ds = 2, y, caps = true, chunk = 56, band = 4, sideColor, extra = {} } = {}) {
+  ground(name, a, b, { edge, w = 16, color = '#c4bfb4', side, depth = 7, cols = 2, ds = 2, y, caps = true, front = true, chunk = 56, band = 4, sideColor, extra = {} } = {}) {
     const edges = edge ?? (() => [-w / 2, w / 2]), part = this.relief.part((a + b) / 2), h = y ?? ((s, u) => this.relief.of(part, s, u)), out = [];
     for (let i = 0, cuts = range(a, b, chunk); i < cuts.length - 1; i++) {
       const S = range(cuts[i], cuts[i + 1], ds), nu = cols, base = this.plan.world((cuts[i] + cuts[i + 1]) / 2, 0), oy = Math.round(h((cuts[i] + cuts[i + 1]) / 2, 0)), o = [Math.round(base[0]), oy, Math.round(base[1])];
@@ -163,7 +163,7 @@ export class Course {
       for (let r = 0; r < S.length - 1; r++) { const s = S[r], q = S[r + 1], R = uAt(s, nu - 1), R1 = uAt(q, nu - 1), L = uAt(s, 0), L1 = uAt(q, 0);
         face(P(s, R), P(s, R, low(s)), P(q, R1, low(q)), P(q, R1)); face(P(s, L, low(s)), P(s, L), P(q, L1), P(q, L1, low(q))); }
       const cap = (s, front) => { for (let j = 0; j < nu - 1; j++) { const u0 = uAt(s, j), u1 = uAt(s, j + 1), A = P(s, u0), B = P(s, u0, low(s)), C = P(s, u1, low(s)), D = P(s, u1); front ? face(D, C, B, A) : face(A, B, C, D); } };
-      if (caps && i === 0) cap(S[0], false); if (caps && i === cuts.length - 2) cap(S[S.length - 1], true);
+      if (caps && front && i === 0) cap(S[0], false); if (caps && i === cuts.length - 2) cap(S[S.length - 1], true);
       out.push({ t: 'mesh', p: o, vertices: v, indices: idx, normals: nm, colors: tints, tex: 'solid', color: '#ffffff', solidSides: true, smoothCollision: true, grindTopTriangles: top, ...extra, nm: name });
     }
     this.put(out); return out;

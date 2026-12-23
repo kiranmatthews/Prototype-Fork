@@ -1,6 +1,6 @@
 // 5. The mill: the chase breaks off, the picture swings round to the side, and the way through is a water mill coming down.
 // Everything here is on foot and in profile. Distances are x = metres into the mill, heights are over its sill.
-import { Body, PAL, loc, lbox, crates, column, gateZone } from '../parts.mjs';
+import { Body, PAL, loc, lbox, crates, column, gateZone, wings } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, rad, mix } from '../kit.mjs';
 import { GATE_B } from './spillway.mjs';
 import { gatehouse, refugeDoor } from './keystone.mjs';
@@ -31,7 +31,7 @@ export const mill = {
     const cueAt = (x, w = 2, h = 30) => { const p = at(x, 0, 2); return [p[0], p[1], p[2], w, h, 12]; }, RUN = [0, 0, 1];
 
     // ---- the gate it jams in ----
-    gatehouse(c, 'Mill gate', M, { height: 24, width: 20, color: BRICK, trim: CREAM }); refugeDoor(c, M, 'Mill');
+    gatehouse(c, 'Mill gate', M, { height: 24, width: 20, color: BRICK, trim: CREAM }); refugeDoor(c, M, 'Mill'); wings(c, 'Mill wing', M, { from: 10.7, len: 16, color: BRICK });
     const wing = new Body('Mill gate wing', { color: BRICK }); for (let r = 0; r < 9; r++) for (let k = 0; k < 4; k++) bx(wing, .3, 4.2, r * 2.7 - 1, r * 2.7 + 1.65, -10 - (k + 1) * 4.4, -10 - k * 4.4 - .05, shade(BRICK, (hash('gw', r, k) - .5) * .16)); c.put(wing.emit({}));
     { const b = new Body('Gate stones', { color: BRICK }); for (let i = 0; i < 9; i++) bx(b, 3.2 + hash('gs', i), 5 + hash('gs', i), 7.2 + (i % 3) * 1.7, 8.8 + (i % 3) * 1.7, -5 + (i / 3 | 0) * 3.2, -3.2 + (i / 3 | 0) * 3.2, shade(CREAM, (hash('gt', i) - .5) * .2)); const p = at(-9.5, 0, 8); c.put(b.emit({ cue: { by: 'boulder', zone: [...p, 4, 12, 12], burst: 7, quake: .5, dust: 4 } })); }
     // ---- floors on foot ----
@@ -73,7 +73,7 @@ export const mill = {
       c.put(keep.emit({ solid: true }), plug.emit({ solid: true, cue: { by: 'boulder', burst: 13, quake: .7, dust: 6 } })); }
     c.put({ t: 'checkpoint', p: at(191.5, 0, -11), yaw: -90, nm: 'Undercroft checkpoint' }); walk({ x: 188.9, kind: 'spin' });
     // The stamps: one shaft lifts three hammers, a third of a turn apart.
-    const cycle = 3.2, H = [200, 208.6, 217.2]; for (const [i, x] of H.entries()) { c.put({ t: 'crusher', p: at(x, 0, -11), s: [3.3, 3.2, 3.6], cycle, phase: n2((cycle * 4 - (x - H[0]) / 9) % cycle), nm: `Stamp ${i + 1}` });
+    const cycle = 3.2, H = [200, 208.6, 217.2]; for (const [i, x] of H.entries()) { c.put({ t: 'crusher', p: at(x, 0, -11), s: [3.3, 3.2, 3.6], tex: 'solid', color: PAL.warn, cycle, phase: n2((cycle * 4 - (x - H[0]) / 9) % cycle), nm: `Stamp ${i + 1}` });
       const g = new Body('Stamp frame', { color: IRON }); for (const e of [-1, 1]) bx(g, x + e * 2.3 - .3, x + e * 2.3 + .3, -11, -.4, -3.4, -2.6, shade(IRON, e * .05)); bx(g, x - 3, x + 3, -.9, -.1, -3.6, -2.4, shade(IRON, .1)); c.put(g.emit({})); }
     { const shaft = new Body('Cam shaft', { color: WOOD }), o = at(208.6, -5.6, -3.6); bx(shaft, 194, 223, -4.05, -3.15, -6.05, -5.15, WOOD); for (const [i, x] of H.entries()) for (const k of [0, 1, 2]) { const a = i * 118 + k * 0, b2 = new Body('cam'); bx(b2, x - .8, x + .8, -3.6, -1.1 - k * .3, -5.6 - 1.1 + k * .3, -5.6 + 1.1 - k * .3, shade(IRON, .12)); b2.turn(a, [1, 0, 0], o); shaft.parts.push(...b2.parts); } c.put(shaft.emit({ solid: false, origin: o, turning: { axis: [1, 0, 0], speed: 112.5 } })); }
     crates(c, M + 224.2, 0, [[0, 0], [0, 0, 1]], { y: Y - 11 }); for (const x of [204.3, 212.9, 221.4]) c.put({ t: 'wumpa', p: at(x, 0, -10), nm: 'Between the stamps' });
@@ -113,7 +113,7 @@ export const mill = {
     c.put({ t: 'checkpoint', p: c.p(M + 344, 4.6), yaw: -90, nm: 'Mill terrace checkpoint' }); crates(c, M + 341, -5, [[0, 0], [1, 0], [2, 0], [0, 0, 1]]);
 
     // ---- the hall behind it all ----
-    const HALL = '#c79c80', back = new Body('Mill back wall', { color: HALL }), BU = -33, bay = 25; for (let i = -1; i < 14; i++) { const x = 6 + i * bay, tone = (hash('bw', i) - .5) * .08; bx(back, x, x + bay - .1, LOW, 2, BU - 3, BU, shade(HALL, tone - .3)); bx(back, x - 5.4, x + 5.4, 2, 24, BU - 3, BU + .6, shade(HALL, tone)); bx(back, x, x + bay - .1, 24, 33, BU - 3, BU, shade(HALL, tone - .12)); for (let k = 0; k <= 6; k++) { const a = Math.PI * k / 6, r = 7.1; lbox(back, c, M + x + bay / 2 - Math.cos(a) * r, [BU + .5, Y + 16 + Math.sin(a) * r, 0], [2, 3.2, 3.1], shade(BRICK, k % 2 ? .08 : -.05), { tilt: 90 - k * 30 }); } bx(back, x + 4.8, x + bay - 4.8, .6, 2.4, BU, BU + 2, shade(CREAM, -.12)); } c.put(back.emit({}));
+    const HALL = '#c79c80', back = new Body('Mill back wall', { color: HALL }), BU = -33, bay = 25; for (let i = -1; i < 14; i++) { const x = 6 + i * bay, tone = (hash('bw', i) - .5) * .08; bx(back, x, x + bay - .1, LOW, 2, BU - 3, BU, shade(mix(HALL, '#8fa39b', .7), tone - .06)); bx(back, x - 5.4, x + 5.4, 2, 24, BU - 3, BU + .6, shade(HALL, tone)); bx(back, x, x + bay - .1, 24, 33, BU - 3, BU, shade(HALL, tone - .12)); for (let k = 0; k <= 6; k++) { const a = Math.PI * k / 6, r = 7.1; lbox(back, c, M + x + bay / 2 - Math.cos(a) * r, [BU + .5, Y + 16 + Math.sin(a) * r, 0], [2, 3.2, 3.1], shade(BRICK, k % 2 ? .08 : -.05), { tilt: 90 - k * 30 }); } bx(back, x + 4.8, x + bay - 4.8, .6, 2.4, BU, BU + 2, shade(CREAM, -.12)); } c.put(back.emit({}));
     const race = new Body('Mill race', { color: PAL.deep }); { const p = at((LEN - 54) / 2, 6, LOW + 3); race.box(p, [LEN + 36, 1, 84]); } c.put(race.emit({ castShadow: false })); { const p = at(LEN / 2 - 4, 6, LOW + 5); c.put({ t: 'pit', p, s: [LEN - 14, 1, 70], invisible: true, nm: 'Mill race' }); }
     c.put(pier.emit({}));
 

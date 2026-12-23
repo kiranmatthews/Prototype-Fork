@@ -1,5 +1,5 @@
 // 8. The flood gorge: the sluice house gives way and the river comes down after him. Verb: carve the banks, hop what the river left.
-import { Body, PAL, loc, lbox, crates, gateZone, falling, rubble, lip, chevrons, cliff, axisForward, axisRight, headwall } from '../parts.mjs';
+import { Body, PAL, loc, lbox, crates, gateZone, falling, rubble, lip, chevrons, cliff, axisForward, axisRight, headwall, nosed } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, mix, clamp } from '../kit.mjs';
 import { SLUICE_END } from './sluice.mjs';
 
@@ -33,7 +33,7 @@ export const gorge = {
       for (let k = 0; k <= n; k++) { const t = Math.abs(k / n * 2 - 1), u = lerp(-w, w, k / n), h = lerp(4.8, 10.5 - 4.5 * open, t ** 2.2) + 2 * (hash('fk', i, k) - .4), ahead = 7.5 * t * t, at = [P(u, -1.5, 5 + ahead), P(u, h * .45, 4.8 + ahead - .9 * hash('fm', i, k)), P(u, h, 1.6 + ahead * .7), P(u, h - 1.1, -2.2 + ahead * .4), P(u, 4, -11.5)]; if (prev) for (let j = 0; j < 4; j++) b.quad(prev[j], at[j], at[j + 1], prev[j + 1], j < 2 ? mix(PAL.foam, shade(PAL.water, .3), hash('fn', i, k, j) * .5) : j === 2 ? PAL.foam : shade(PAL.water, .06 + .16 * hash('fo', i, k))); prev = at; }
       c.put(b.emit({ doubleSided: true, castShadow: false, cue: { by: 'boulder', zone: gateZone(c, s, 28, 16, 2, c.y(s) + 5), delay: .1, seconds: .5, ease: 'launch', hidden: true, quake: .12, dust: 1, from: { move: [0, -11, 0] } } })); }
     // --- what the river left in the way ---
-    const fin = (s, e) => { const b = new Body('Rock fin', { color: SLATE }); for (let j = 0; j < 4; j++) lbox(b, c, s + (hash('ff', s, j) - .5), [e * (9.6 + j * .5), c.y(s, e * 9.6) - .6 + j * 2.2 + 1.1, 0], [4.4 - j * .7, 2.24, 3 - j * .45], shade(SLATE, (hash('fc', s, e, j) - .5) * .18 + j * .04), { yaw: 14 * (hash('fy', s, j) - .5) }); c.put(b.emit({ solid: true, cue: { by: 'boulder', burst: 15, quake: .1, dust: 1.4 } })); };
+    const fin = (s, e) => { const b = new Body('Rock fin', { color: SLATE }); for (let j = 0; j < 4; j++) b.prism(nosed(c, s + (hash('ff', s, j) - .5), e * (9.6 + j * .5), [4.4 - j * .7, 3.6 - j * .5], { only: -e, cut: 1.9 - j * .2, along: 3 - j * .35 }), c.y(s, e * 9.6) - .6 + j * 2.2, c.y(s, e * 9.6) + 1.64 + j * 2.2, shade(SLATE, (hash('fc', s, e, j) - .5) * .18 + j * .04), { capBottom: true }); c.put(b.emit({ solid: true, cue: { by: 'boulder', burst: 15, quake: .1, dust: 1.4 } })); };
     for (const [s, e] of [[G + 44, 1], [G + 74, 1], [G + 130, 1], [G + 152, -1]]) fin(s, e);
     rubble(c, 'Rock in the stream', G + 61, -1.6, [4.4, 3.4, 3], { color: SLATE, yaw: 8 });
     { const b = new Body('Drift log', { color: PAL.trunk }), s = K.log, y = c.y(s) + .28; for (let i = 0; i < 6; i++) { const r = (i - 2.5) * 4; lbox(b, c, s, [r, y + (hash('dl', i) - .5) * .1, 0], [3.96, 1.05, 1.1], shade(PAL.trunk, (hash('dm', i) - .5) * .2)); } c.put(b.emit({ solid: true, cue: { by: 'boulder', burst: 15, quake: .2, dust: 2 } })); act(s - 5, 'ollie'); c.fruit([-3, 0, 3, 6].map((d, i) => c.p(s + d, 0, [1.8, 2.6, 2.5, 1.6][i]))); }
@@ -43,7 +43,7 @@ export const gorge = {
     rubble(c, 'River block', G + 212, -3.8, [5.4, 2, 2.4], { color: SLATE });
     guide([[G + 4, 0], [G + 36, -1.6], [G + 54, 3.4], [G + 66, 3.4], [G + 80, 0], [K.c1 - 4, 0], [K.log + 6, 0], [K.tree, -1.5], [K.c2 - 3, 0], [K.p2 + 6, 0], [G + 207, 3.2], [G + 216, 3.2], [K.kick - 6, 0], [K.brink + 40, 0]], { from: G + 12, to: K.brink - 3, skip: s => Math.abs(s - K.log) < 8 || s > K.p1 - 2 && s < K.p1e + 2 || s > K.p2 - 2 && s < K.p2e + 2 });
     // --- the river itself, either side of the last straight ---
-    releases[4] = { from: G - 26, at: G + 7, drop: 0, rolling: true, quake: 1 };
+    releases[4] = { from: G - 28, at: G + 13, drop: 0, rolling: true, quake: 1 };
     const S = (x, o) => shots.push({ s: G + x, ...o });
     S(14, { distance: 27, height: 8, fov: 58, lead: 0, lift: 6 }); S(44, { distance: 30, height: 10, fov: 56, lead: 3, lift: 3.6 }); S(88, { distance: 28, height: 9.5, fov: 56, lead: 4, lift: 2.6 }); S(116, { distance: 29, height: 9, fov: 56, lead: 4, lift: 3 }); S(142, { distance: 27, height: 6.6, fov: 58, lead: 2, lift: 5 }); S(172, { distance: 31, height: 11, fov: 55, lead: 5, lift: 2.4 }); S(214, { distance: 32, height: 11, fov: 54, lead: 5, lift: 2.4 });
   },

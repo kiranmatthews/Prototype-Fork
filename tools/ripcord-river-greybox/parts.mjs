@@ -58,7 +58,7 @@ export function propFrame(c, s, { half = 3.2, h = 4.1, color = PAL.wood, thick =
 
 /** A drum column: base, shaft, capital. Returns the body so that the caller chooses how it stands or falls. */
 export function column(name, [x, y, z], h, r, color, { sides = 8, broken = 0, seed = name, cap = true } = {}) {
-  const b = new Body(name, { color }); b.box([x, y + .35, z], [r * 2.7, .7, r * 2.7], 0, shade(color, -.08));
+  const b = new Body(name, { color }); b.drum([x, y, z], r * 1.5, r * 1.36, .7, 8, shade(color, -.08), { turn: Math.PI / 8 });
   const n = Math.max(2, Math.round(h / (r * 2.2))), dh = (h - .7 - (cap ? 1.1 : 0)) / n;
   for (let i = 0; i < n; i++) b.drum([x, y + .7 + i * dh, z], r * (1 - .02 * i), r * (1 - .02 * (i + 1)), dh - .04, sides, shade(color, (hash(seed, i) - .5) * .12), { turn: .2 });
   if (cap) { b.box([x, y + h - .75, z], [r * 2.4, .7, r * 2.4], 0, shade(color, .05)); b.box([x, y + h - .2, z], [r * 3, .4, r * 3], 0, shade(color, .1)); }
@@ -126,19 +126,32 @@ export function chevrons(c, name, stations, u, { size = 1.6, color = PAL.safe, s
 /** Banded hazard edge: a strip along the brink of a gap or a ledge. */
 export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7, extra) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color, { extra });
 /** A rock face square across the course, with room for a gate in the middle: `gap` metres clear to each side up to `over`. */
-export function headwall(c, name, s, { y0, gap = 12, over = 24, spread = 84, low = 40, tall = 60, color = '#a59b88', step = 10.5, back = 0, depth = 22, flat = 1 } = {}) {
-  const b = new Body(name, { color }), slab = (r, y, w, h, f, tone) => lbox(b, c, s, [r, y0 + y + h / 2, f - depth / 2 - back], [w - .08, h, depth], shade(color, tone + (hash(name, r, y) - .5) * .12));
+export function headwall(c, name, s, { y0, gap = 12, over = 24, spread = 84, low = 40, tall = 60, color = '#a59b88', step = 10.5, back = 0, depth = 22, flat = 1, thin } = {}) {
+  const b = new Body(name, { color }), slab = (r, y, w, h, f, tone) => { const D = thin?.(r) ?? depth; return lbox(b, c, s, [r, y0 + y + h / 2, f - D / 2 - back], [w - .08, h, D], shade(color, tone + (hash(name, r, y) - .5) * .12)); };
   for (const e of [-1, 1]) for (let r = gap + step / 2, j = 0; r < spread; r += step, j++) { const h = tall * (1 - j * .045) + 13 * hash(name, 'h', e, j), f = -j * 1.3 * flat + 2.6 * hash(name, 'f', e, j), a = h * (.3 + .12 * hash(name, 'a', e, j)), m = h * .42; slab(e * r, -low, step, low + a, f, -.06); slab(e * (r + .5), a, step * .95, m, f - 1.8 - 1.6 * hash(name, 'g', e, j), .02); slab(e * (r + 1), a + m, step * .84, Math.max(4, h - a - m), f - 4.6, .1); }
   for (let r = -gap + step / 2, j = 0; r < gap; r += step, j++) { slab(r, over + 2 * hash(name, 'o', j), step, tall * .34 + 8 * hash(name, 'p', j), 1 - 2 * hash(name, 'q', j), .02); slab(r, over + tall * .34 + 3, step * .9, tall * .22 + 9 * hash(name, 'r', j), -3, .1); }
   c.put(b.emit({}));
 }
 export { strip, Body };
 
-/** A block in the lane made of smaller blocks: solid to a rider, blown apart by the boulder. */
-export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split, yaw = 0, burst = 15, y, sink = .5, quake = .08, extra = {} } = {}) {
+/** Footprint of a block w × d with its two front corners cut back, in the frame of a station, as world [x, z] points: what a brush past slides along. */
+export const nosed = (c, s, u, [w, d], { cut = Math.min(1.15, w * .3), along = Math.min(cut * 1.5, d * .8), yaw = 0, f = 0, only = 0 } = {}) => { const a = rad(yaw), C = Math.cos(a), Q = Math.sin(a), L = -w / 2, R = w / 2, B = -d / 2, T = d / 2, ring = [...(only > 0 ? [[L, B]] : [[L, B + along], [L + cut, B]]), ...(only < 0 ? [[R, B]] : [[R - cut, B], [R, B + along]]), [R, T], [L, T]]; return ring.map(([r, k]) => { const p = loc(c, s, u + r * C + k * Q, 0, f + k * C - r * Q); return [p[0], p[2]]; }); };
+/** Low wing walls that close in on a doorway at a shallow angle: they steer a rider in, and the boulder smashes them. */
+export function wings(c, name, s, { from = 9.6, to = 4.75, len = 15, low = .9, high = 2.1, thick = 1.5, color = PAL.stone, n = 5, burst = 14, solidOnly = false } = {}) {
+  for (const e of [-1, 1]) { const b = new Body(name, { color }); for (let i = 0; i < n; i++) { const a = s - len + i * len / n, z = a + len / n - .04, ua = lerp(from, to, i / n), ub = lerp(from, to, (i + 1) / n), y = Math.min(c.y(a, e * ua), c.y(z, e * ub)); b.prism([[a, ua], [z, ub], [z, ub + thick], [a, ua + thick]].map(([q, u]) => c.plan.world(q, e * u)), y - .8, y + lerp(low, high, (i + .5) / n), shade(color, (hash(name, e, i) - .5) * .14), { capBottom: true }); }
+    c.put(b.emit({ solid: true, ...(solidOnly ? {} : { cue: { by: 'boulder', burst, quake: .1, dust: 1.4 } }) })); }
+}
+
+/** A block in the lane made of smaller blocks: solid to a rider, blown apart by the boulder.
+ * Its two front corners are cut back like a bridge pier's, so that a brush past it slides off; only a square hit throws him. */
+export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split, yaw = 0, burst = 15, y, sink = .5, quake = .08, nose = true, extra = {} } = {}) {
   const [nx, ny, nz] = split ?? [Math.max(1, Math.round(w / 1.9)), Math.max(1, Math.round(h / 1.5)), Math.max(1, Math.round(d / 2))], b = new Body(name, { color }), base = (y ?? c.y(s, u)) - sink, H = h + sink;
-  const a = rad(yaw), C = Math.cos(a), Q = Math.sin(a);
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) { const r = ((i + .5) / nx - .5) * w, f = ((k + .5) / nz - .5) * d; lbox(b, c, s, [u + r * C + f * Q, base + (j + .5) * H / ny, f * C - r * Q], [w / nx, H / ny, d / nz], shade(color, (hash(name, i, j, k) - .5) * .14 + (j === ny - 1 ? .06 : 0)), { yaw: -yaw }); }
+  const a = rad(yaw), C = Math.cos(a), Q = Math.sin(a), [ox, , oz] = loc(c, s, u, 0), R = axisRight(c, s), F = axisForward(c, s), N = nose ? Math.min(1.15, w * .3) : 0, L = Math.min(N * 1.5, d * .8);
+  const world = ([r, f]) => { const x = r * C + f * Q, z = f * C - r * Q; return [ox + R[0] * x + F[0] * z, oz + R[2] * x + F[2] * z]; };
+  const cut = (ring, e) => { const depth = ([r, f]) => (w / 2 - e * r) / N + (d / 2 + f) / L - 1, out = []; ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length], m = depth(p), n = depth(q); if (m >= 0) out.push(p); if (m * n < 0) { const t = m / (m - n); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }); return out; };
+  const area = ring => Math.abs(ring.reduce((m, p, i) => { const q = ring[(i + 1) % ring.length]; return m + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const r0 = (i / nx - .5) * w, r1 = r0 + w / nx, f0 = (k / nz - .5) * d, f1 = f0 + d / nz; let ring = [[r0, f0], [r1, f0], [r1, f1], [r0, f1]]; if (N) for (const e of [-1, 1]) ring = cut(ring, e); if (ring.length < 3 || area(ring) < .06) continue; ring = ring.map(world);
+    for (let j = 0; j < ny; j++) b.prism(ring, base + j * H / ny, base + (j + 1) * H / ny, shade(color, (hash(name, i, j, k) - .5) * .14 + (j === ny - 1 ? .06 : 0)), { capBottom: true }); }
   return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst, quake, dust: 1.2 }, ...extra }));
 }
 /** A slab or pillar that comes down on the lane well ahead of the rider, then is an obstacle until the boulder comes. */

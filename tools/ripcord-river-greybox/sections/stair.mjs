@@ -1,5 +1,5 @@
 // 2. The broken stair: a giant's staircase of terraces. Verb: drop, weave, bound.
-import { Body, PAL, loc, lbox, cliff, column, avenue, rubble, falling, crates, water, cascade, gateZone, axisForward, axisRight, lip, chevrons } from '../parts.mjs';
+import { Body, PAL, loc, lbox, cliff, column, avenue, rubble, falling, crates, water, cascade, gateZone, axisForward, axisRight, lip, chevrons, nosed } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, clamp } from '../kit.mjs';
 import { MOUTH } from './throat.mjs';
 
@@ -34,13 +34,14 @@ export const stair = {
     crates(c, 206, 7.6, [[0, 0], [1, 0], [2, 0]]);
     // Terrace 3: a column twice the height of the road comes down across it.
     const fell = 270, by = c.y(fell) - .3, len = 16.8, col1 = new Body('Toppled column', { color: PAL.stone });
-    for (let i = 0; i < 7; i++) lbox(col1, c, fell, [-13.5 + (i + .5) * len / 7, by + 1.5, 0], [len / 7 - .04, 3 - i * .1, 3 - i * .1], shade(PAL.stone, (hash('tc', i) - .5) * .14 + (i % 2 ? .05 : 0)));
+    for (let i = 0; i < 6; i++) lbox(col1, c, fell, [-13.5 + (i + .5) * len / 7, by + 1.5, 0], [len / 7 - .04, 3 - i * .1, 3 - i * .1], shade(PAL.stone, (hash('tc', i) - .5) * .14 + (i % 2 ? .05 : 0)));
+    col1.prism(nosed(c, fell, -13.5 + 6.5 * len / 7, [len / 7 - .04, 2.4], { only: 1, cut: 1.3, along: 2 }), by, by + 2.4, shade(PAL.stone, .1), { capBottom: true });
     falling(c, col1, { at: 232, seconds: 1.05, turn: 88, axis: axisForward(c, fell).map(v => -v), pivot: loc(c, fell, -13.5, by, 0).map(n2), quake: .7, dust: 5 });
     const plinth = new Body('Column plinth', { color: PAL.stoneDark }); lbox(plinth, c, fell, [-15.4, by - 7, 0], [4.2, 15, 4.6]); c.put(plinth.emit({ solid: true }));
     chevrons(c, 'Way round the column', [254, 258.5, 263], 6.4, { size: 1.5 }); guide([[240, 0], [249, 0], [264, 6.9], [275, 6.9], [290, 0]], { from: 246 });
     // The stairs: bound down them, or take the rail along the edge.
     const railAt = (s, h) => c.p(s, 9.7, h, undefined); const R = [[293, .95], [300, 1.0], [312, 2.3], [325, 2.2], [337, .95], [343, .9]].map(([s, h]) => railAt(s, h)); c.rail('Stair rail', R);
-    for (const s of [293.5, 300, 312.4, 325.4, 337]) { const q = railAt(s, 0), top = s === 312.4 || s === 325.4 ? 2.2 : .95, b = new Body('Rail post', { color: '#6d6a63' }); b.box([q[0], q[1] + top / 2 - .1, q[2]], [.16, top, .16]); c.put(b.emit({})); }
+    for (const s of [293.5, 300, 312.4, 325.4, 337]) { const q = railAt(s, 0), top = s === 312.4 || s === 325.4 ? 2.2 : .95, b = new Body('Rail post', { color: '#6d6a63' }); b.box([q[0], q[1] + top / 2 - .1, q[2]], [.16, top, .16]); c.put(b.emit({ solid: false })); }
     c.fruit([296, 301, 306, 311, 316, 321, 326, 331, 336].map(s => { const y = lerp(R[0][1], R[4][1], (s - 293) / 44); return [railAt(s, 0)[0], n2(y + 1.1), railAt(s, 0)[2]]; }));
     guide([[300, 0], [340, 0]], { step: 4.4, lift: s => 1 + 1.5 * Math.max(0, 1 - ((s - 300) % 13) / 8) });
     crates(c, 340, 7.6, [[0, 0], [0, -1], [1, 0], [1, -1]]);
@@ -51,7 +52,7 @@ export const stair = {
     const dark = new Body('Crevasse', { color: PAL.dark }); { const P = (s, u, d) => { const [x, z] = c.plan.world(s, u); return [x, c.y(s) - d, z]; }; for (let s = 350; s < 384; s += 4) dark.quad(P(s, -3, 13), P(s, 3, 13), P(s + 4, 3, 13), P(s + 4, -3, 13), PAL.deep); } c.put(dark.emit({ doubleSided: true }));
     // The neck: columns the boulder ploughs through; slabs come down left, then right.
     avenue(c, 'Neck column', [404, 418, 432, 446], { u: 7.9, h: 10, r: .9, color: PAL.stone });
-    for (const [s, e, at] of [[416, -1, 378], [437, 1, 399]]) { const b = new Body('Fallen lintel', { color: PAL.brick }); for (let i = 0; i < 4; i++) lbox(b, c, s, [e * (1.6 + i * 1.5), c.y(s) + 1.1, 0], [1.46, 3, 2.6], shade(PAL.brick, (hash('fl', s, i) - .5) * .16)); falling(c, b, { at, seconds: .9, move: [0, 17, 0], turn: 24 * e, axis: axisForward(c, s), quake: .5, dust: 3 }); }
+    for (const [s, e, at] of [[416, -1, 378], [437, 1, 399]]) { const b = new Body('Fallen lintel', { color: PAL.brick }); for (let i = 1; i < 4; i++) lbox(b, c, s, [e * (1.6 + i * 1.5), c.y(s) + 1.1, 0], [1.46, 3, 2.6], shade(PAL.brick, (hash('fl', s, i) - .5) * .16)); b.prism(nosed(c, s, e * 1.6, [1.46, 2.6], { only: -e, cut: 1.1, along: 1.9 }), c.y(s) - .4, c.y(s) + 2.6, shade(PAL.brick, .08), { capBottom: true }); falling(c, b, { at, seconds: .9, move: [0, 17, 0], turn: 24 * e, axis: axisForward(c, s), quake: .5, dust: 3 }); }
     guide([[402, 1], [413, 3.8], [419, 3.8], [434, -3.8], [440, -3.8], [452, 0], [492, 0]], { to: 448 });
     c.fruit([452, 456, 460, 464, 468].map((s, i) => c.p(s, 0, 0, c.y(E.brink) + [1.1, 1.8, 2.1, 1.6, .2][i] - .4)));
     // --- what stands round it: the drop on one side, the river and its cliff on the other ---
@@ -63,7 +64,7 @@ export const stair = {
     { const [x, z] = c.plan.world(320, 30); c.put({ t: 'pit', p: [n2(x), n2(lake + 1), n2(z)], s: [420, 1, 560], invisible: true, nm: 'The lake' }); }
     // The terraces' own cascades, beside the road.
     for (const [a, b] of [[MOUTH + 4, E.t2], [E.t2, E.t3], [E.t3, E.stairs[0]], [E.stairs[0], E.neck], [E.neck, E.gate]]) { const y0 = c.y((a + b) / 2) - 3.2; const g = b === E.gate ? 21 : 26; water(c, 'River', a, b, { edge: () => [-g, -11.6], y: s => y0 }); const f = new Body('Cascade', { color: PAL.foam }), y1 = b === E.gate ? lake : c.y(Math.min(E.gate - 2, b + 12)) - 3.2; cascade(f, c, b, -g, -11.6, y0 + .02, Math.min(y1, y0 - 1), { f: -.3, out: clamp((y0 - y1) * .5, 1.4, 5), step: 2.1, seed: `rv${Math.round(a)}` }); c.put(f.emit({ doubleSided: true, castShadow: false })); }
-    paces[1] = 22.8;
+    paces[1] = 22.4;
     shots.push({ s: 220, distance: 30, height: 11, fov: 54, lead: 4, lift: 2 }, { s: 262, distance: 33, height: 11.5, fov: 54, lead: 5, lift: 2 }, { s: 300, distance: 33, height: 8.5, fov: 54, lead: 3, lift: 3.5 }, { s: 338, distance: 34, height: 12.5, fov: 54, lead: 6, lift: 2 }, { s: 400, distance: 31, height: 10, fov: 52, lead: 4, lift: 2.4 }, { s: 444, distance: 27, height: 7.2, fov: 54, lead: 2, lift: 3 });
   },
 };

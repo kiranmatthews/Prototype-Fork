@@ -54,7 +54,7 @@ export const throat = {
     for (const e of [-1, 1]) { const f = new Body('Headwater fall', { color: PAL.foam }); cascade(f, c, MOUTH, e > 0 ? 17.4 : -24.4, e > 0 ? 24.4 : -17.4, y0 + 40, y0 - 38, { f: 4.4, out: 5, step: 1.8, seed: `hw${e}` }); c.put(f.emit({ doubleSided: true, castShadow: false })); }
     // Light on the ledge: it opens out of the mouth.
     shelters.push({ entry: 56, exit: MOUTH - 6 });
-    releases[1] = { from: 98, at: MOUTH + 5, drop: 0, rolling: true, quake: .2 };
+    releases[1] = { from: 97, at: MOUTH + 9, drop: 0, rolling: true, quake: .2 };
     shots.push({ s: SPAWN - 2, distance: 6.2, height: 2.1, fov: 50, lead: .4, lift: 1.55 }, { s: 84, distance: 7, height: 2.5, fov: 50, lead: .4, lift: 1.5 }, { s: 118, distance: 7.6, height: 2.4, fov: 52, lead: 0, lift: 1.8 },
       { s: MOUTH - 4, distance: 10, height: 2.2, fov: 56, lead: -2, lift: 3.2 }, { s: MOUTH + 11, distance: 18, height: 4, fov: 64, lead: -4, lift: 8.5 }, { s: MOUTH + 23, distance: 21, height: 5, fov: 64, lead: -3, lift: 7.6 },
       // As the face bursts the lens backs away and closes in at once: he stays the same size and the stone swells behind him.

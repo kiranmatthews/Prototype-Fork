@@ -1,5 +1,5 @@
 // 3. The keystone hall: the boulder plugs the round gate behind you.
-import { Body, PAL, loc, lbox, crates, fruitLine, column } from '../parts.mjs';
+import { Body, PAL, loc, lbox, crates, fruitLine, column, wings } from '../parts.mjs';
 import { shade, hash, range, n2, lerp } from '../kit.mjs';
 import { GATE_A } from './stair.mjs';
 
@@ -25,7 +25,7 @@ export const keystone = {
   key: 'keystone', name: 'The keystone hall',
   layout({ plan, relief }) { plan.go(B - plan.length); relief.to(B, -.6); },
   build({ c, shots, shelters, releases, guide, act }) {
-    gatehouse(c, 'Keystone gate', A, { height: 28, width: 40 }); refugeDoor(c, A, 'Keystone hall');
+    gatehouse(c, 'Keystone gate', A, { height: 28, width: 40 }); refugeDoor(c, A, 'Keystone hall'); wings(c, 'Gate wing', A, { from: 10.3, len: 15, color: PAL.stone });
     c.ground('Hall floor', A, B, { w: 13.4, color: PAL.tealPale, depth: 8 });
     for (const e of [-1, 1]) c.wall('Hall wall', A + 3, B - 1, { u: e * 6.7, side: e, thick: 2, h: 8.4, color: e < 0 ? PAL.tealDark : shade(PAL.tealDark, -.06), chunk: 48 });
     // Ribs, and a roof with openings that let the light down.
@@ -37,6 +37,7 @@ export const keystone = {
     crates(c, A + 36, -4.4, [[0, 0], [1, 0], [0, 0, 1], [0, 1]]); crates(c, A + 28, 4.6, [[0, 0], [1, 0], [2, 0]]);
     guide([[A + 24, 0], [B, 0]], { from: A + 27, to: B - 2 });
     gatehouse(c, 'Hall end', B - 3.2, { height: 20, width: 26, depth: 3.2, half: 4.6, top: 7, socket: 1, color: PAL.teal, trim: PAL.teal });
+    wings(c, 'Hall wing', B - 3.2, { from: 6.5, len: 5.4, n: 2, color: PAL.tealPale, solidOnly: true, high: 1.5 });
     shelters.push({ entry: A, exit: B });
     shots.push({ s: A - 12, distance: 20, height: 4.8, fov: 54, lead: 0, lift: 2.6 }, { s: A + 3, distance: 14, height: 4, fov: 52, lead: 1, lift: 2.2 }, { s: A + 26, distance: 13.5, height: 4.2, fov: 50, lead: 2, lift: 1.8 }, { s: B - 6, distance: 15, height: 4.2, fov: 52, lead: 1, lift: 2.2 });
   },
