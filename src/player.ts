@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailPitReplay, legacyWallrideReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1190,9 +1190,9 @@ const WP_TARGET = new THREE.Vector3(), WP_POLE = new THREE.Vector3(), WP_AIM = n
 const WP_X = new THREE.Vector3(), WP_Y = new THREE.Vector3(), WP_Z = new THREE.Vector3();
 const WP_Q = new THREE.Quaternion(), WP_Q2 = new THREE.Quaternion(), WP_Q3 = new THREE.Quaternion();
 const WP_M = new THREE.Matrix4(), WP_INV = new THREE.Matrix4();
+/** How far a face he takes hold of may be from him, metres: half his width, one step at full speed, and the edge of a thin wall. */
+const FACE_REACH = 1.1;
 /** Radians the heel is lifted off the face: the plant stands on the balls of the feet. */
-/** How far the face of a wallride may be from him, metres: half his width, one step at full speed, and the edge of a thin wall. */
-const WALLRIDE_REACH = 1.1;
 const WALL_PLANT_HEEL_LIFT = 0.3;
 /** A foot bone's own contact sockets. The bone knows which side it is on. */
 function soleSockets(ankle: THREE.Object3D | null) {
@@ -8669,7 +8669,9 @@ export class Player {
           this.bailObstruction.stalled(dt, this.pos, articulated.center, articulated.sense.upright,
             this.groundHit?.mesh,
             footing && !this.groundHit?.lethal && !this.groundHit?.outOfBounds && articulated.age > .32 &&
-            (articulated.sense.supported || articulated.sense.upperLoad > .12 || articulated.sense.footLoad > .12),
+            // (a body that stays where it is with nothing under it is wedged, between a wall and a post say)
+            (articulated.sense.supported || articulated.sense.upperLoad > .12 || articulated.sense.footLoad > .12 ||
+              articulated.age > 1.2 && !legacyBailReplay()),
             this.hitboxHalf.y / CONST.playerHalf.y, askingToRise);
         this.bailFeedback = readBailFeedback(articulated, pinned);
       }
@@ -21462,7 +21464,7 @@ export class Player {
         // nor against any other fall that ends in one: he used to sink through
         // the water, and died only far below it.
         const railBailPit = isPit && this.isBailing && this.railBailRef !== null;
-        const fellIn = isPit && this.isBailing && !this.grounded && this.vVel < -12 && !legacyBailPitReplay();
+        const fellIn = isPit && this.isBailing && !this.grounded && this.vVel < -12 && !legacyBailReplay();
         if (!railBailPit && (this.invincible || (this.invulnTimer > 0 && !fellIn))) continue;
         this.die(isPit ? 'pit' : 'contact');
         return;
@@ -23962,7 +23964,7 @@ export class Player {
 
   /** In a side view he keeps to one line, and that runs along x: a ride on a face across it would lead out of the picture. */
   private wallStandsAcrossLine(level: Level, nx: number, nz: number): boolean {
-    return Math.abs(nx) > Math.abs(nz) && !legacyWallrideReplay() && level.zoneAt(this.pos.x, this.pos.z)?.line === true;
+    return Math.abs(nx) > Math.abs(nz) && !legacyFarFaceReplay() && level.zoneAt(this.pos.x, this.pos.z)?.line === true;
   }
 
   private tryWallride(w: THREE.Box3 | null, level: Level, meshFace?: ParkWallFace): boolean {
@@ -24045,7 +24047,7 @@ export class Player {
       if (this.wallStandsAcrossLine(level, nx, nz)) return false;
       // He rides the face he has met. The long side of a thick block can be metres from the end he ran into.
       const away = nx ? Math.abs((nx > 0 ? w.max.x : w.min.x) - this.pos.x) : Math.abs((nz > 0 ? w.max.z : w.min.z) - this.pos.z);
-      if (away > WALLRIDE_REACH && !legacyWallrideReplay()) return false;
+      if (away > FACE_REACH && !legacyFarFaceReplay()) return false;
       this.wallPath = null;
       if (alongZ) {
         this.wallNormal.set(nx, 0, 0);
@@ -24398,6 +24400,9 @@ export class Player {
     const useX = penX < penZ;
     const nx = useX ? Math.sign(this.pos.x - cx) || 1 : 0;
     const nz = useX ? 0 : Math.sign(this.pos.z - cz) || 1;
+    // In a side view he keeps to one line. When he jumps up into a wide slab from below, its side can be nearer
+    // than its end and still metres off that line, out of the picture: no ledge of his.
+    if (!useX && penZ > FACE_REACH && !legacyFarFaceReplay() && level.zoneAt(this.pos.x, this.pos.z)?.line === true) return false;
     // "heading into the face" reads the MEASURED travel direction (on foot the
     // course frame axisF is not the walk direction — a sideways walk would
     // never register). Pressed flush at the wall there IS no measured travel,

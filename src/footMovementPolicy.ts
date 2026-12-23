@@ -45,7 +45,9 @@ export function legacySlantedLipReplay(): boolean { return (geometry ?? 0) < 11;
 // Earlier runs could fall through a bank that rises under him faster than one step of the fall lets him land on it,
 // and walk or slide through the upper part of a pipe's wall, in under its deck.
 export function legacyRisingBankReplay(): boolean { return (geometry ?? 0) < 12; }
-// Earlier runs sank through the water of a pit in a crash, and died only at the floor of the world.
-export function legacyBailPitReplay(): boolean { return (geometry ?? 0) < 12; }
-// Earlier runs could start a wallride on the far side of a thick block, metres from where he met it, or across a side view's line.
-export function legacyWallrideReplay(): boolean { return (geometry ?? 0) < 12; }
+// Earlier runs sank through the water of a pit in a crash, and died only at the floor of the world. A fallen body
+// wedged off the floor, where nothing carries it from below, never got up again.
+export function legacyBailReplay(): boolean { return (geometry ?? 0) < 12; }
+// Earlier runs could take hold of a face metres from where he met it: a wallride on the far side of a thick block or across a
+// side view's line, and a hang on the side of a slab he had jumped up into from below.
+export function legacyFarFaceReplay(): boolean { return (geometry ?? 0) < 12; }

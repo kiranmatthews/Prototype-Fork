@@ -41,7 +41,8 @@ one, a rider who holds Grind and faces it rides along thin air.
 A wallride starts on the face he has met: at the end of a thick block (its sides
 nearer to each other than its ends) there is none. In a side view, a `zone` with
 `sideOn`, no face that stands across the line is ridden, since the ride would lead
-out of the picture.
+out of the picture. There he does not hang from the side of a floor he has jumped up
+into from below either, unless that side is within reach (1.1 m).
 
 ## Steep ground met at speed
 
