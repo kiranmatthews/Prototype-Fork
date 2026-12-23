@@ -78,9 +78,14 @@ export class Course {
     const s = [Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)].map(r3), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     return this.add({ t, p: [r3(cx), r3(t === 'wall' ? Math.min(y0, y1) : (y0 + y1) / 2), r3(cz)], s, tex: 'solid', color: c, nm, ...more });
   }
-  /** Deadly ground between two world corners: he is lost at height `y`; the dark jungle floor he sees lies a little lower. */
+  /**
+   * Deadly ground between two world corners: he is lost at height `y`; the dark jungle floor he sees lies a little lower. A rider who tumbles off a
+   * rail cannot be hurt for a second or so and would drop right through, so there is always something under it that holds him: that floor, or,
+   * where nothing is to be seen (`floor: false`), a hidden plate.
+   */
   pit(x0, x1, z0, z1, y, { c = C.deep, floor = true, ...more } = {}) {
     if (floor) this.box([x0, y - 2.6, z0], [x1, y - 1.4, z1], { t: 'wall', c, nm: 'jungle floor', solid: false });
+    this.add({ t: 'ramp', p: [r3((x0 + x1) / 2), r3(y - 1.38), r3((z0 + z1) / 2)], len: r3(Math.abs(z1 - z0)), w: r3(Math.abs(x1 - x0)), rise: 0, invisible: true, edgeGrinding: false, nm: 'under the pit' });
     return this.add({ t: 'pit', p: [r3((x0 + x1) / 2), r3(y), r3((z0 + z1) / 2)], s: [r3(Math.abs(x1 - x0)), 1, r3(Math.abs(z1 - z0))], invisible: true, nm: 'pit', ...more });
   }
   /** One knot of the camera lane, at floor height. */

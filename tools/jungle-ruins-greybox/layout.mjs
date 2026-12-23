@@ -18,7 +18,7 @@ export const PLACES = [
   { id: 'temple-crown', name: 'Great Temple: heart, back and crown', from: [60, 38, -853], heading: 'N' },
   { id: 'sun-rail', name: 'Sun Rail', from: [60, 84, -872], heading: 'S' },
   { id: 'high-causeway', name: 'High Causeway', from: [205, 30, -500], heading: 'S' },
-  { id: 'sea-gate', name: 'Sea Gate', from: [112, 13, -20], heading: 'S' },
+  { id: 'sea-wall', name: 'Sea Wall and Home Gate', from: [112, 13, -20], heading: 'S' },
 ];
 export const META = {
   v: 1, name: 'Jungle Ruins (Grey Box)', spawn: [0, 2.02, 6], startWarpPad: false, killY: -40, sky: 'day', jungleDepthFade: false, jungleStyle: 'greybox', keepPlayFog: true,
