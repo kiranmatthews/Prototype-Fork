@@ -114,9 +114,10 @@ export function hands(p, level) {
       yield* M.until(() => p.dropInPerch || p.vertAir || p.pos.x > lip + 1.2, { x: 1 }, 400, `the lip at ${lip}`);
       if (p.dropInPerch) { yield* M.hold({ x: 1 }, 6); yield* M.hold({ x: 1, jump: true }, 3); }
     },
-    /** On to the right; and if he came to the next pipe on foot after all, and is stood on its lip, a breath and a press to drop in. */
+    /** On to the right; and if he came to the next pipe on foot after all, and is stood on its lip, a press to drop in. (Not before he is stood
+     *  there for a second and a half: a press of his that comes late is still on its way.) */
     perched: 0,
-    across: () => { M.perched = p.dropInPerch ? M.perched + 1 : 0; const n = M.perched % 40; return { x: 1, jump: n > 6 && n < 10 }; },
+    across: () => { M.perched = p.dropInPerch ? M.perched + 1 : 0; const n = M.perched % 90; return { x: 1, jump: n > 80 && n < 84 }; },
     /** Ridden up the far wall, and out of the hang over it. */
     *popOut(from) {
       M.left = null;
