@@ -103,7 +103,7 @@ export function validKiteRoute(value: unknown): value is KiteRouteData {
       (s.asset === undefined || typeof s.asset === 'string' && /^[\w./-]+\.glb$/.test(s.asset) && !s.asset.includes('..')) &&
       Array.isArray(s.keys) && s.keys.length > 0 && s.keys.length <= 32 &&
       s.keys.every((k, i) => !!k && only(k, ['t', 'p', 'r', 'ease', 'hit']) && num(k.t, 0, 60) && (i === 0 || k.t > s.keys[i - 1].t) &&
-        (k.p === undefined || p3(k.p, 1000)) && (k.r === undefined || p3(k.r, 1080)) && (k.hit === undefined || num(k.hit, 0, 2)) &&
+        (k.p === undefined || p3(k.p, 1000)) && (k.r === undefined || p3(k.r, 3600)) && (k.hit === undefined || num(k.hit, 0, 2)) &&
         (k.ease === undefined || ['linear', 'in', 'out', 'smooth'].includes(k.ease))));
 }
 
