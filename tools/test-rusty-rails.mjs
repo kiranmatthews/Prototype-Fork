@@ -350,7 +350,7 @@ await withBlockworksRuntime(async r => {
       for (const early of [.4, .35, .3, .25, .2, .15]) { // (he goes for the first of two in the instant it bites, off his feet so long before it does, Grind going like a hammer; and then plays on)
         at(0); boss.shown.add('overture'); boss.health = 9; settle(); const pilot = new Pilot(r); let seen = null, left = null, lane = 1, second = false;
         run({ sample: () => {
-          if (seen === null && d.beat === 'tell 1/2') { seen = r.frame; lane = boss.yankLane; } if (left === null && seen !== null && (r.frame - seen) * dt >= 1.25 - early) left = r.frame;
+          if (seen === null && d.beat === 'tell 1/2') { seen = r.frame; lane = boss.yankLane; } if (left === null && seen !== null && (r.frame - seen) * dt >= 1.4 - early) left = r.frame; // (a warning of 1.2 s, and .2 to come down)
           if (left === null || r.frame - left > 25) return pilot.sample(d); const n = r.frame - left, to = laneX(lane) - d.rider.x;
           return { moveX: Math.abs(to) < .5 ? 0 : Math.sign(to), jumpHeld: n < 3, grindHeld: n > 2 && n % 8 < 4 };
         } }, 14, () => {

@@ -699,13 +699,14 @@ export class GorgonEncounter implements BossEncounter, Show {
   /** Locks still on her head, the outer ones first: they go in the order they grow. */
   private nextLock(skip = 0): Lock { const there = this.locks.filter(lock => lock.mode === 'hair'); return there[Math.min(skip, there.length - 1)]; }
 
+  /** (The start is to be simple. A tenth of a second more in every warning than a quick hand needs has one ordinary rider in sixteen struck in this round, where one in three was.) */
   private *roundOne(): Script {
     yield* this.overture();
-    while (this.health > 9) yield* this.strikes({ tells: [1.25], whips: 0 });
+    while (this.health > 9) yield* this.strikes({ tells: [1.35], whips: 0 });
     yield* this.breathe(1.5);
-    while (this.health > 8) yield* this.strikes({ tells: [1.05, .95], whips: 1 });
+    while (this.health > 8) yield* this.strikes({ tells: [1.2, 1.1], whips: 1 });
     yield* this.breathe(1.5);
-    while (this.health > 7) yield* this.strikes({ tells: [.95, .86, .84], whips: 2 });
+    while (this.health > 7) yield* this.strikes({ tells: [1.1, 1, .95], whips: 2 });
     yield* this.breathe(1.6);
   }
 
