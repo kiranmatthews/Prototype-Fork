@@ -29,7 +29,8 @@ export interface CustomAtmosphereData {
   fillIntensity?: number;
   shadowStrength?: number;
   drawDistance?: number;
-  /** How high the haze over the horizon of a painted sky reaches: the sine of the angle where the painting is clear. */
+  /** How high the haze over the horizon of a painted sky reaches: the sine of the angle where the painting is clear.
+   * Left out it is the sky's own, and stays out of the resolved values: it goes with the sky when that is changed. */
   hazeElevation?: number;
   backdrop?: "sky" | "painted sky" | "fog";
   fallbackTop?: AtmosphereColor;
@@ -42,7 +43,7 @@ export interface CustomAtmosphereData {
   fallbackSunU?: number;
   fallbackSunV?: number;
 }
-export type ResolvedAtmosphere = Required<Omit<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'>> & Pick<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'>;
+export type ResolvedAtmosphere = Required<Omit<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'|'hazeElevation'>> & Pick<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'|'hazeElevation'>;
 
 export const ATMOSPHERE_NUMBERS = {
   fogNear: { label: "fog start", min: 0, max: 4999.99, step: 1 },
@@ -392,7 +393,6 @@ export function resolveLevelAtmosphere(source: AtmosphereSource): ResolvedAtmosp
     fillColor: blend(t.hemiSky, preset.fillTint, preset.fillK), fillIntensity: ambientIntensity * preset.fillMul,
     shadowStrength: source.skyPreset === "coast" ? 0.62 : 1,
     drawDistance: source.jungleAtmosphere ? 175 : preset.farPlane ?? 400,
-    hazeElevation: preset.hazeElevation ?? .26,
     backdrop: source.skyBackdrop ?? "sky", fallbackTop: preset.top, fallbackBottom: preset.bottom, fallbackFog: linear(preset.fog),
     fallbackRidges: true, fallbackStars: preset.stars, fallbackSunColor: preset.sunHex === null ? null : (preset.sunHex ?? t.sunColorHex) || null,
     fallbackSunU: t.sunU, fallbackSunV: t.sunV,

@@ -811,7 +811,7 @@ function applyTheme(): void {
   skyHazeColor.value.copy(sceneFogColor);
   skyHazeStrength.value=(!level.water||level.isCampaignMap)&&atmosphere.backdrop==='painted sky'&&atmosphere.fogEnabled?(level.isCampaignMap ? .78 : 1):0;
   skyOpaqueBackdrop.value=atmosphere.backdrop==='painted sky'?1:0;
-  skyProjection.setHazeElevation(atmosphere.hazeElevation);
+  skyProjection.setHazeElevation(atmosphere.hazeElevation??SKY_PRESETS[skyPreset].hazeElevation??.26);
   skyProjection.setStormGlow(0,Math.PI);stormSquall.stop();
   scene.fog = editorViewActive || !atmosphere.fogEnabled ? null :
     new THREE.Fog(sceneFogColor, atmosphere.fogNear, atmosphere.fogFar);
@@ -1147,7 +1147,8 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   // His board is posed for this frame: the rail sparks are struck from where it rides.
   grindSparks.update(camera, dt, player.renderSnapVersion, gameplayAnimation?.skate.retarget.board ?? null,
     player.grindSparkRail);
-  downhillEffects.update(camera, dt, player, gameplayAnimation?.skate.retarget ?? null, sun, level.downhillRoad);
+  if (level.downhillRoad) downhillEffects ??= new DownhillEffects(scene);
+  downhillEffects?.update(camera, dt, player, gameplayAnimation?.skate.retarget ?? null, sun, level.downhillRoad);
   if (renderer.getContext().isContextLost()) return;
   // Game-owned UI shares the world resolution on every device.
   const wantsPreCrtUi = coastPost?.active ?? false;
@@ -4285,8 +4286,8 @@ player.onGameOver = () => {
 // (Declared ahead of the camera's own state: tools lift that block out whole to run the camera alone.)
 const grindSparks = new GrindSparks();
 scene.add(grindSparks.mesh);
-// The dust, the skid marks and the gravel of a ride down a road (src/downhill/effects.ts). Idle everywhere else.
-const downhillEffects = new DownhillEffects(scene);
+// The dust, the skid marks and the gravel of a ride down a road (src/downhill/effects.ts), made with the first road.
+let downhillEffects: DownhillEffects | null = null;
 const downhillSound = new DownhillSound();
 
 // The shot of a road ridden downhill at speed (src/downhill/camera.ts), on the levels that have one.
@@ -5076,7 +5077,9 @@ function advanceFrame(nowMs: number): void {
     level.updateCityVisibility(camera.position);
     input.consumeEdges(true);
     acc = 0;
-    sfx.stopLoops(); suspendStormSquall();
+    // (straight from a ride down a hill road into the editor, of that level or of another: its wind and its dust stay behind)
+    if (downhillSound.playing) sfx.stopLoops();
+    downhillSound.stop(); downhillEffects?.update(camera, 0, player, null, null, null);
     sky.position.copy(camera.position);
     skyMist.position.copy(camera.position);
     updateSeaHorizon();
@@ -5481,7 +5484,7 @@ requestAnimationFrame(frame);
   competitionAction: handleCompetitionAction,
   getLevel: () => level,
   grindSparks,
-  downhillEffects,
+  get downhillEffects() { return downhillEffects; },
   downhillSound,
   input,
   TUNING,

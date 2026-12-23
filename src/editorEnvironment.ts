@@ -1,5 +1,5 @@
 import type { CustomLevelData, CustomOceanData } from "./level";
-import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere,
+import { ATMOSPHERE_NUMBERS, ATMOSPHERE_COLORS, SKY_PRESETS, atmosphereColorHex, resolveDataAtmosphere, usesNightworksAtmosphere,
   type AtmosphereColor, type CustomAtmosphereData } from "./levelAtmosphere";
 
 /** Enter node editing without changing any ocean geometry. */
@@ -157,7 +157,9 @@ export class EditorEnvironment {
         const limits = ATMOSPHERE_NUMBERS[key];
         // Display round-off tails without changing the captured value. The
         // numeric editor compares against this same getter before committing.
-        num(limits.label, () => Number(resolved()[key].toPrecision(12)), value => {
+        // (only a haze height can be left to the sky)
+        const now = () => resolved()[key] ?? SKY_PRESETS[data().sky ?? "sunset"].hazeElevation ?? .26;
+        num(limits.label, () => Number(now().toPrecision(12)), value => {
           let next = Math.min(limits.max, Math.max(limits.min, value));
           if (key === "fogNear") next = Math.min(next, resolved().fogFar - 0.01);
           if (key === "fogFar") next = Math.max(next, resolved().fogNear + 0.01);
