@@ -118,7 +118,7 @@ function oldTown(site: Site): void {
   // the market hall closes the row; the quay leaves it here, and what lies between is its square
   const TOP = TOWN.street + .5, edge = C.lift(C.offset(C.part(FRONT, C.reach(FRONT, 208, 137).s, C.reach(FRONT, 262, 112).s), .3, 'left'), TOP), end = edge.points[edge.points.length - 1];
   z.ground('Market square', 'terrace', C.plot(edge, [end[0], TOP, Z - 1], [252, TOP, Z + 2], [208, TOP, Z + 2]), [], { spacing: 1e3, ...FAR }); z.face('Market step', 'stone-pale', edge, TOWN.street, 'left', FAR);
-  z.repeat([[220, TOP, Z + 8.5, 0], [241.6, TOP, Z + 8.5, 0]], (q, p) => H.marketHall(q, 'Market hall', own(p), { folds: 3, down: .4 }));
+  z.repeat([220, 241.6].map((x): Stand => [x, TOP + .2, Z + 8.5, 0]), (q, p) => H.marketHall(q, 'Market hall', own(p), { folds: 3, down: .6 }));
   for (const [a, rise] of [[210, 9.5], [218, 11], [226, 10]] as const) { const [x, , q] = house(a, 7); z.round([x, TOP - .1, q], rise, a * 40); }
 }
 
@@ -139,7 +139,7 @@ function eastTown(site: Site): void {
   // round trees where the flats leave room along the pavement; green between the houses, up the slope and over the cape
   for (const [a, deep, rise] of [[277, 9, 10.5], [279, 17, 9], [322, 8, 10], [323, 17, 11.5], [381, 9, 10], [386, 17, 11.5]] as const) { const [x, y, q] = house(a, deep); z.round([x, y, q], rise, a * 50); }
   const behind = (a0: number, a1: number, near: number, far: number): Curve => { const way = C.part(FRONT, a0, a1); return C.curve([...C.offset(way, near, 'right').points, ...C.offset(way, far, 'right').points.slice().reverse()], true); };
-  gardens(z, [C.curve([[212, 0, -166], [214, 0, -150], [236, 0, -128], [252, 0, -112], [262, 0, -96], [300, 0, -78], [322, 0, -62], [340, 0, -84], [330, 0, -108], [300, 0, -128], [270, 0, -146], [230, 0, -170]], true), behind(204, 421, 38, 100), C.curve([[88, 0, 240], [122, 0, 238], [132, 0, 254], [192, 0, 232], [194, 0, 180], [222, 0, 170], [214, 0, 214], [196, 0, 250], [130, 0, 268], [88, 0, 262]], true), C.curve([[112, 0, 174], [123, 0, 174], [123, 0, 208], [112, 0, 212]], true), C.curve([[140, 0, 172], [182, 0, 166], [184, 0, 182], [140, 0, 202]], true)],
+  gardens(z, [C.curve([[212, 0, -166], [214, 0, -150], [236, 0, -128], [252, 0, -112], [262, 0, -96], [300, 0, -78], [322, 0, -62], [340, 0, -84], [330, 0, -108], [300, 0, -128], [270, 0, -146], [230, 0, -170]], true), behind(204, 421, 38, 100), C.curve([[88, 0, 240], [122, 0, 238], [132, 0, 254], [192, 0, 232], [194, 0, 180], [222, 0, 170], [214, 0, 214], [196, 0, 250], [130, 0, 268], [88, 0, 262]], true), C.curve([[112, 0, 174], [123, 0, 174], [123, 0, 208], [112, 0, 212]], true), C.curve([[140, 0, 172], [182, 0, 166], [184, 0, 182], [140, 0, 202]], true), C.curve([[208, 0, 196], [224, 0, 180], [250, 0, 190], [276, 0, 204], [270, 0, 236], [240, 0, 250], [204, 0, 244]], true)],
     [...villas.map(([, a, deep]) => house(a, deep)), on(268, -118, 0), on(294, -104, 0), on(316, -84, 0), house(255, 13), house(300, 14)]);
 }
 
