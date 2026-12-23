@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, Dice, smooth } from './gorgonKit';
 import { LANE_GAP, laneX } from './gorgonLanes';
+import { BEND_GLSL, FLAT, LIP_ACROSS } from './gorgonSides';
 import type { Snake } from './gorgonSnake';
 
 // What the fight throws in the air and paints on the line: pooled sparks and scraps, the mark a blow
@@ -82,7 +83,8 @@ export class Motes {
 }
 
 const MARKS = 5;
-/** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. */
+/** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. An outer lane goes on
+ * up the side of the trough to the lip of it, as far as there are sides, and so does its mark. */
 export class LaneMarks {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly states: { x: number; y: number; s0: number; s1: number; fuse: number; heat: number; want: number; wide: number; ride: boolean }[] = [];
@@ -90,19 +92,29 @@ export class LaneMarks {
   private readonly root = new THREE.Group();
   origin = 0;
 
-  constructor(parent: THREE.Object3D) {
+  /** `sides`: where, from one place along the line to another, the sides stand. */
+  constructor(parent: THREE.Object3D, private readonly sides: (s0: number, s1: number) => readonly [number, number]) {
     this.root.name = 'Lane marks'; parent.add(this.root);
-    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const geometry = new THREE.PlaneGeometry(1, 1, 60, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < MARKS; i++) {
       const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-        uniforms: { uFuse: { value: 0 }, uHeat: { value: 0 }, uLength: { value: 1 }, uTime: this.time, uColor: { value: DANGER.clone() } },
-        vertexShader: 'varying vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `varying vec2 vAt; uniform float uFuse, uHeat, uLength, uTime; uniform vec3 uColor;
+        uniforms: { uFuse: { value: 0 }, uHeat: { value: 0 }, uLength: { value: 1 }, uTime: this.time, uColor: { value: DANGER.clone() },
+          uLift: { value: .3 }, uFlat: { value: new THREE.Vector2() }, uSpan: { value: new THREE.Vector2() }, uSides: { value: new THREE.Vector2() } },
+        vertexShader: `varying vec2 vAt; uniform vec2 uSpan, uSides; uniform float uLift; ${BEND_GLSL}
           void main(){
-            float side = abs(vAt.x - 0.5) * 2.0, along = vAt.y;                 // 0 at the near end, 1 at the far one
-            float edge = smoothstep(0.80, 0.96, side), ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
+            float across = mix(uSpan.x, uSpan.y, uv.x);
+            vAt = vec2(across, uv.y);
+            vec2 at = uSides.y > uSides.x ? bend(across, mix(uLift, 0.08, smoothstep(0.0, 0.6, abs(across) - ${FLAT.toFixed(2)}))) : vec2(across, uLift);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(at, position.z, 1.0);
+          }`,
+        fragmentShader: `varying vec2 vAt; uniform vec2 uFlat, uSpan, uSides; uniform float uFuse, uHeat, uLength, uTime; uniform vec3 uColor;
+          void main(){
+            float along = vAt.y;                                                  // 0 at the near end, 1 at the far one
+            vec2 rim = along > uSides.x && along < uSides.y ? uSpan : uFlat;       // from here to there across the line (m)
+            float in_ = min(vAt.x - rim.x, rim.y - vAt.x), wide = uFlat.y - uFlat.x; if (in_ < 0.0) discard;
+            float edge = 1.0 - smoothstep(0.02 * wide, 0.10 * wide, in_), ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
             float front = smoothstep(1.0 - uFuse - 0.03, 1.0 - uFuse + 0.03, along);
-            float arrow = fract(along * uLength / 2.6 + abs(vAt.x - 0.5) * 0.9 + uTime * 2.6);
+            float arrow = fract(along * uLength / 2.6 + abs(vAt.x - (uFlat.x + uFlat.y) * 0.5) / wide * 0.9 + uTime * 2.6);
             arrow = smoothstep(0.42, 0.5, arrow) * smoothstep(0.98, 0.9, arrow);
             float light = edge * 0.9 + front * (0.38 + 0.42 * arrow) + arrow * 0.10 + 0.05;
             light *= ends * uHeat * (0.82 + 0.18 * sin(uTime * 26.0) * uFuse);
@@ -129,8 +141,10 @@ export class LaneMarks {
     this.states.forEach((state, i) => {
       const mesh = this.meshes[i], uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
       mesh.visible = state.heat > .02; if (!mesh.visible) return;
-      const length = Math.max(.5, state.s1 - state.s0);
-      mesh.position.set(this.origin + state.x, state.y, -(state.s0 + length / 2)); mesh.scale.set(state.wide, 1, length); (uniforms.uColor.value as THREE.Color).copy(state.ride ? RIDE : DANGER);
+      const length = Math.max(.5, state.s1 - state.s0), left = state.x - state.wide / 2, right = state.x + state.wide / 2, [a, b] = this.sides(state.s0, state.s0 + length);
+      mesh.position.set(this.origin, 0, -(state.s0 + length / 2)); mesh.scale.set(1, 1, length); (uniforms.uColor.value as THREE.Color).copy(state.ride ? RIDE : DANGER);
+      uniforms.uLift.value = state.y; uniforms.uFlat.value.set(left, right); uniforms.uSides.value.set((a - state.s0) / length, (b - state.s0) / length);
+      uniforms.uSpan.value.set(b > a && left < -FLAT ? -LIP_ACROSS + .06 : left, b > a && right > FLAT ? LIP_ACROSS - .06 : right);
       uniforms.uFuse.value = state.fuse; uniforms.uHeat.value = state.heat; uniforms.uLength.value = length;
     });
   }

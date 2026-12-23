@@ -9,6 +9,7 @@ import { LookingGlass } from './gorgonGlass';
 import { clamp, type Dice, disposeTree, follow, Kit, lerp, smooth, Dice as Seeded } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
 import { type GorgonRig, MIRROR } from './gorgonRig';
+import { LIP } from './gorgonSides';
 import type { SnakeKit } from './gorgonSnake';
 import { livingMaterial } from './gorgonSnake';
 import { BARE, type GorgonTrack, RAZED, TILE, type TileState, WHOLE } from './gorgonTrack';
@@ -42,7 +43,7 @@ export interface Show {
   readonly root: THREE.Group; readonly track: GorgonTrack; readonly world: GorgonWorld; readonly rig: GorgonRig; readonly gaze: Gaze;
   readonly marks: LaneMarks; readonly ring: HitRing; readonly ripples: RippleGlow; readonly sparks: Motes; readonly scraps: Motes; readonly dice: Dice;
   origin: number; clock: number; wagonS: number; wagonV: number; lead: number; haul: 'lead' | 'drag' | 'bolt' | 'stand'; leaves: TileState; holdTo: number;
-  riderX: number; riderY: number; riderS: number; pace: number; riderUp: boolean; riderHeld: boolean; riderDown: boolean; laneNow: number;
+  riderX: number; riderY: number; riderS: number; across: number; above: number; pace: number; riderUp: boolean; riderHeld: boolean; riderDown: boolean; laneNow: number;
   shake: number; hitStop: number; beat: string; cut: boolean;
   /** To stone with him. */
   petrify(rider: EncounterRider): void;
@@ -244,7 +245,7 @@ export class Finale {
     const { show, tail } = this;
     for (let n = 0; n < times; n++) {
       show.beat = 'skip'; this.feel('swing'); tail.side = this.strikeSide = n % 2 ? -this.strikeSide : show.dice.sign(); voice.rattle(.8);
-      const ahead = 1.6, s = show.riderS + Math.max(11, show.pace) * ahead; tail.s0 = s; tail.s1 = s; tail.go('cross', .75, .25); voice.swoop(.8);
+      const ahead = 1.6, s = show.riderS + Math.max(11, show.pace) * ahead; tail.s0 = s; tail.s1 = s; tail.slung = show.track.sidesAt(s) ? LIP.y : 0; tail.go('cross', .75, .25); voice.swoop(.8);
       for (let t = 0; t < 2.4 && show.riderS < s + 2.4; t += 1 / 60) {
         const k = clamp(t / (ahead - .1), 0, 1); this.marked = [{ lane: -1, s0: s, fuse: k }];
         if (show.riderS < s) show.marks.setAt(0, 0, .3, s - 1.2, s + 1.2, k, LANE_GAP * 3);
@@ -365,6 +366,7 @@ export class Finale {
   private placeTerminus(): void {
     const { show } = this; this.stopS = Math.ceil((show.riderS + 122) / TILE) * TILE; this.terminus.place(show.origin, this.stopS);
     const plan = show.track.plan, quay = this.stopS - TILE * 5; show.track.plan = tile => tile * TILE >= quay ? QUAY : plan(tile);
+    show.track.open(quay);
   }
 
   /** The train finds the buffers. He rolls to a stand; her head goes over him, and comes to rest where it always wanted to be. */
@@ -403,11 +405,11 @@ export class Finale {
     } else { this.tricks = rider.trickLandings; if (rider.supported) this.lastLane = -1; }
 
     if (this.beamFor > 0 && !rider.guarded && !this.stone) {
-      const open = this.beamLanes.some(at => Math.abs(show.riderX - laneX(at)) < 1.3) && show.riderY < 5; this.litFor = open ? this.litFor + dt : 0;
+      const open = this.beamLanes.some(at => Math.abs(show.across - laneX(at)) < 1.3) && show.above < 5; this.litFor = open ? this.litFor + dt : 0;
       if (this.litFor > .06) { show.petrify(rider); return; }
     }
     const { blow } = this;
-    if (blow && !rider.guarded && !(this.stone && show.beat === 'curtain') && (blow.kills ? Math.abs(show.riderX - blow.x) < 1.35 : true) && show.riderS > blow.s0 && show.riderS < blow.s1 && show.riderY < blow.high) {
+    if (blow && !rider.guarded && !(this.stone && show.beat === 'curtain') && (blow.kills ? Math.abs(show.across - blow.x) < 1.35 : true) && show.riderS > blow.s0 && show.riderS < blow.s1 && show.above < blow.high) {
       this.blow = null; if (blow.kills) { rider.kill('contact', _a.set(show.origin + blow.x, .8, -blow.s1)); return; } voice.boing(); show.shake = Math.max(show.shake, .5); rider.tumble(-4); return;
     }
     if (this.onTail) {

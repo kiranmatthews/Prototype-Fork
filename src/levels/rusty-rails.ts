@@ -22,13 +22,18 @@ const components: CustomComponent[] = [
   ...GORGON_LINE_X.slice(1).map((x, i): CustomComponent => ({ t: 'checkpoint', p: [x, 0, 0], grp: GR.rounds, nm: NAMES[i + 1] })),
   // Victory completes on her defeat, not here: the encounter carries this gate to wherever the last ride ends.
   { t: 'gate', p: [0, 0, 6], yaw: 0, invisible: true, grp: GR.rounds, nm: 'Logical exit · the fight ends when she sees herself' },
+  // The sides of the trough and the back end of the line, for whoever would go over the top of them. The encounter puts it
+  // wherever he is on whole track, and takes it away where there is none. It holds the middle of him half a metre and a bit
+  // off (6.86 out): past the lip, so that a grind on that is let be, and short of the shelf's edge, so that he has stone under him.
+  { t: 'wallpath', p: [0, -1, 40], pts: [[-7.63, -240], [-7.63, .25], [7.63, .25], [7.63, -240]], w: .5, rise: 40, containment: true, invisible: true,
+    edgeGrinding: false, grp: GR.frame, nm: 'What nobody goes over the sides of' },
   { t: 'zone', p: [600, 0, -3000], s: [2000, 1, 6400], dir: 'S', grp: GR.frame, nm: 'The line runs down the course' },
 ];
 
 const groups: CustomGroup[] = [
   { id: GR.halts, nm: 'The halts each round starts from', editorOnly: true },
   { id: GR.rounds, nm: 'Round starts and the logical exit', editorOnly: true },
-  { id: GR.frame, nm: 'Travel zone', editorOnly: true },
+  { id: GR.frame, nm: 'Travel zone, and the fence that goes with him', editorOnly: true },
 ];
 
 export const RUSTY_RAILS_LEVEL: CustomLevelData = {

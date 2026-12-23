@@ -1867,6 +1867,7 @@ export class Player {
   private slideGraceHold = false; // preserve freshly refreshed grace through the first ordinary tick after an exact partial-step finish
   private slideAirLat = 0; // slide-jump: launch velocity component ACROSS the heading (keeps sideways slide-jumps sideways)
   private frameDriftX = 0; // a boss stage's sideways pull on this air, level +X (applyFrameForce)
+  private frameSlideX = 0; // how far a boss stage let him slide across the ground last step, level +X: his board points along it too
   private slideJumpAir = false; // in a committed slide-jump arc: no input air-steer (no diagonal drift)
   private slideRecoverT = 0; // dry-ground get-up beat after a slide: movement locked while the skater gets off the ground
   private skateBlockT = 0; // brief window after a slide-jump touchdown where the board CAN'T pop (a slide jump lands on foot, period — slope re-accel or a held direction mustn't flip it out)
@@ -9397,6 +9398,7 @@ export class Player {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
     if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
+    this.frameSlideX = 0;
     if (level.boss) level.boss.interact(dt, this.encounterRider);
   }
 
@@ -9444,6 +9446,17 @@ export class Player {
       carryOnto: rail => player.carryGrindOnto(rail),
       unsettle: push => player.knockNeedle(push),
       shove: dx => { if (player.grounded) { player.pos.x += dx; player.prevPos.x += dx; } },
+      slide: by => {
+        if (!player.grounded) return;
+        const n = player.rideNormal, across = Math.hypot(n.x, n.y) || 1, dx = by * n.y / across, dy = -by * n.x / across;
+        player.pos.x += dx; player.prevPos.x += dx; player.pos.y += dy; player.prevPos.y += dy;
+        player.frameSlideX = dx;
+      },
+      turn: (x, z, most) => {
+        if (!player.grounded || !player.freeSkate || player.state !== 'ride') return;
+        const f = player.axisF, by = THREE.MathUtils.clamp(Math.atan2(x * f.z - z * f.x, x * f.x + z * f.z), -most, most);
+        f.applyAxisAngle(THREE.Object3D.DEFAULT_UP, by); player.axisL.applyAxisAngle(THREE.Object3D.DEFAULT_UP, by);
+      },
       slow: keep => {
         if (!player.grounded) return;
         player.speed *= keep;
@@ -14213,7 +14226,8 @@ export class Player {
       }
       // A slow, obstructed hop can touch down sideways before the player
       // can realign. Charge a sketchy landing, keeping full trick penalties.
-      const recovery = !legacyGeometryReplay() && !this.vertAir && Math.abs(this.speed) < 4 &&
+      // (nor can one who met the side of a trough halfway through his turn)
+      const recovery = hit.mesh?.userData.trough === true && !flipLate || !legacyGeometryReplay() && !this.vertAir && Math.abs(this.speed) < 4 &&
         this.airPeakY - hit.y < 1.25 && Math.abs(this.grabSpinAngle) < Math.PI * 1.5 &&
         !flipLate && !this.airGrabShown && this.grabPhase === 'none';
       // The trucks can scrub the last two ticks of a vert rotation.
@@ -29416,7 +29430,9 @@ export class Player {
     this.raycaster.far = distance + 0.015;
     for (const hit of this.raycaster.intersectObjects(level.groundMeshes, false)) {
       if (!hit.face) continue;
-      const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true;
+      // (`trough`: the sides of an encounter's road, that curve up as steep as a vert's and are none)
+      const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true ||
+        hit.object.userData.trough === true;
       if (!transition && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
       const normal = meshContactNormal(hit);
       if (normal.y < 0 || normal.dot(VERT_RAY_D) >= -1e-4) continue;
@@ -33135,7 +33151,7 @@ export class Player {
       if (Math.hypot(hx, hz) > 1e-5)
         targetYaw = wrapAngle(Math.atan2(hx, hz) - Math.PI);
     } else {
-      let vx = this.pos.x - this.prevPos.x;
+      let vx = this.pos.x - this.prevPos.x + this.frameSlideX;
       let vz = this.pos.z - this.prevPos.z;
       // On a park's transition face his travel is read in the wall's own
       // frame, as it is made there. Its flat run is foreshortened down the
