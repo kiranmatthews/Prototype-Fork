@@ -159,6 +159,8 @@ export class GorgonEncounter implements BossEncounter, Show {
   private upFor = 9;
   /** The lock he is on the back of, and how much of it is left (m). */
   private mount: Lock | null = null;
+  /** The one he was on the back of before he took to the air. */
+  private left: Lock | null = null;
   private climbLeft = 0;
   /** Things to do to the rider, asked for by the script, done when he next steps. */
   private readonly orders: ((rider: EncounterRider) => void)[] = [];
@@ -283,7 +285,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.dice.reset(0x7e57 + stop * 977);
     this.wagonS = this.lead = LEAD; this.wagonV = 0; this.haul = 'lead'; this.wheelTick = 0;
     this.riderX = this.riderY = this.riderS = this.pace = this.across = this.above = 0; this.riderFresh = true; this.riderDown = false; this.upFor = 9;
-    this.roll = 0; this.mount = null; this.climbLeft = 0; this.struck = false; this.orders.length = 0; this.close = 0; this.away = 9; this.rig.stick.visible = false;
+    this.roll = 0; this.mount = this.left = null; this.climbLeft = 0; this.struck = false; this.orders.length = 0; this.close = 0; this.away = 9; this.rig.stick.visible = false;
     this.hitStop = 0; this.shake = 0; this.bankDue = true; this.cut = true; this.warnings.length = 0; this.blowFor = 0; this.thrown = 0;
     this.leaves = WHOLE; this.holdTo = -1; this.held = WHOLE; this.track.plan = tile => tile * TILE < this.holdTo ? this.held : this.leaves;
     this.litFor = 0; this.blow = null; this.ride = null; this.gaze.clear(); this.shelter = null; this.tresses.clear(); this.props.clear();
@@ -423,7 +425,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     const on = this.locks.find(lock => lock.owns(rider.rail)) ?? null;
     if (on && on !== this.mount) this.mounted();
     this.mount = on;
-    for (const lock of this.locks) lock.ridden = lock === on;
+    if (on || rider.supported || rider.holding) this.left = on;
+    for (const lock of this.locks) { lock.ridden = lock === on; lock.missed = !on && lock === this.left && this.riderY < lock.heightAt(this.riderS) - .4; }
     if (!on) { for (const lock of this.locks) if (lock.mode === 'stuck' || lock.mode === 'stone') this.alongside(lock.near1(rider.position), rider, 1.7, .62); return; }
     this.climbLeft = on.leftFrom(rider.rail!, rider.railDistance);
     for (const whip of on.whips) if (whip.live && Math.abs(whip.s - this.riderS) < .62) {

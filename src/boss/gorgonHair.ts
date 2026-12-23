@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Rail } from '../rails';
 import { clamp, follow, lerp, smooth, steady } from './gorgonKit';
 import { LOCKS, type GorgonRig } from './gorgonRig';
-import { humpOf, Snake, type SnakeKit } from './gorgonSnake';
+import { crestHeight, humpOf, Snake, type SnakeKit } from './gorgonSnake';
 import { laneX } from './gorgonLanes';
 
 // A LOCK OF HER HAIR: a great snake with its root in her scalp. At rest it curls and watches. Roused, it
@@ -21,6 +21,8 @@ export interface Whip { s: number; v: number; height: number; live: boolean; hea
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
 const HAIR_GIRTH = .7;
 export const LOCK_RADIUS = .52;
+/** How far past the edge of a break it still carries him (m): a thumb that means to let go at the edge is as often a little after it as before. */
+const LATE = 1;
 /** The height a stuck snake's own middle lies at, by its teeth. */
 export const STUCK_Y = .5;
 
@@ -52,6 +54,8 @@ export class Lock {
   gone = 0;
   private stands = 2.4;
   private uppers: readonly Rail[] = [];
+  /** He has run off the edge of a break, and is under what stands beyond it. */
+  missed = false;
   /** Told of each piece as it falls. */
   onCrumble: ((at: THREE.Vector3) => void) | null = null;
   private fell = 0;
@@ -85,7 +89,7 @@ export class Lock {
   whip(s: number, v: number, height = 1): void { this.whips.push({ s, v, height, live: true, heat: 0 }); }
   /** Her own stare has it. `gaps` are the parts of its length (0 at its teeth) already missing; `uppers` are rails for what stands beyond each. */
   petrify(gaps: readonly (readonly [number, number])[], uppers: readonly Rail[], stands = 2.4): void {
-    this.set('stone'); this.whips.length = 0; this.gone = this.fell = 0; this.stands = stands; this.uppers = uppers; for (const rail of uppers) rail.hopsTo = this.snake.rail.hopsTo;
+    this.set('stone'); this.whips.length = 0; this.gone = this.fell = 0; this.missed = false; this.stands = stands; this.uppers = uppers; for (const rail of uppers) rail.hopsTo = this.snake.rail.hopsTo;
     const length = this.length; this.gaps.length = 0; for (const [a, b] of gaps) this.gaps.push({ from: a * length, to: b * length });
   }
   /** The shell breaks off what is left, and it is hair again. */
@@ -100,6 +104,8 @@ export class Lock {
     const run = (-this.root.z - this.headS) / this.length;
     return this.gaps.map(gap => [this.headS + gap.from * run, this.headS + gap.to * run]);
   }
+  /** How high his trucks go on it, in stone, at a place along the line. */
+  heightAt(s: number): number { return lerp(this.head.y, this.root.y, clamp((s - this.headS) / Math.max(1, -this.root.z - this.headS), 0, 1)) + crestHeight(LOCK_RADIUS) + .15; }
   owns(rail: Rail | null): boolean { return !!rail && (rail === this.snake.rail || this.uppers.includes(rail)); }
   /** Its rail, or the piece of it, that passes nearest a place: whatever there is to ride there. */
   near1(at: THREE.Vector3): Rail | null {
@@ -227,15 +233,16 @@ export class Lock {
     if (!this.ridden) {
       let from = .9; const rails = [snake.rail, ...this.uppers];
       rails.forEach((rail, i) => {
-        const gap = this.gaps[i], to = gap ? gap.from : i <= this.gaps.length ? length - .5 : 0, near = Math.max(from, this.gone + .3), stands = i <= this.gaps.length && near < to - 1.5;
-        rail.grindable = stands && this.t > .12;
+        const gap = this.gaps[i], to = gap ? gap.from + LATE : i <= this.gaps.length ? length - .5 : 0, near = Math.max(from, this.gone + .3), stands = i <= this.gaps.length && near < to - 1.5;
+        // (a break is hopped, and come down beyond: Grind held down, it had him up from under it, and there was nothing to it)
+        rail.grindable = stands && this.t > .12 && !(i && this.missed);
         if (stands) snake.bakeSpan(rail, u(near), u(to));
         from = gap ? gap.to : length;
       });
     } else {
       // (it still moves with the train under him: the same pieces, laid where they are now)
       const rails = [snake.rail, ...this.uppers]; let from = .9;
-      rails.forEach((rail, i) => { const gap = this.gaps[i]; if (i > this.gaps.length) return; const to = gap ? gap.from : length - .5; if (rail.grindable) snake.bakeSpan(rail, u(Math.max(from, this.near[i] ?? from)), u(to)); from = gap ? gap.to : length; });
+      rails.forEach((rail, i) => { const gap = this.gaps[i]; if (i > this.gaps.length) return; const to = gap ? gap.from + LATE : length - .5; if (rail.grindable) snake.bakeSpan(rail, u(Math.max(from, this.near[i] ?? from)), u(to)); from = gap ? gap.to : length; });
       return;
     }
     let from = .9; this.near.length = 0;
