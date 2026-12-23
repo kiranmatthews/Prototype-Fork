@@ -34,6 +34,8 @@ try {
     doubleJumpHorizontalScale: 1, // v26: the second jump retains directional travel
     jumpFlipMinSpeed: 8.85, // D chooses the roll from the authored takeoff-speed threshold
     boardAbandonSteering: 25, // v28: gentler steering after the deliberate board jump-off
+    // v33 (c1876094): a neutral coast breaks wood from 8.5 m/s. TNT keeps the captured 12.5 m/s under its own key.
+    smashSpeed: 8.5, tntSmashSpeed: 12.5,
     // 91fe4413, the designated movement/animation baseline: the crawl is paced
     // by its 0.9 m stride (was 3.5 m/s) so a planted hand no longer slides.
     crawlSpeed: 1.1,
@@ -75,7 +77,10 @@ try {
   const proportions = new character.CharacterProportionSettings(null);
   assert.equal(proportions.activeHeadProfile, 'skull');
   assert.deepEqual(proportions.value, expected.character);
-  assert.deepEqual(proportions.headProfiles, expected.headProfiles);
+  // Storm became the second head (5f5fd3d3) after the browser capture, with its own authored profile.
+  assert.deepEqual(proportions.headProfiles, { ...expected.headProfiles,
+    storm: { headSize: 1.64, headWidth: 1.04, headDepth: 1.06, neckLength: .01, headForwardOffset: -.045, headRestPitch: 0 },
+  });
   const { characterCollisionHeight, characterDesignHeight } =
     await server.ssrLoadModule('/src/character/collisionDimensions.ts');
   const historicalCalibration = {

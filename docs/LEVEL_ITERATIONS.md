@@ -19487,3 +19487,16 @@ Checks:
 - `npm run check:levels`, the chief's own test, the rail tests and the campaign checks pass.
 - The release build is 956,846,179 bytes in 3,383 files. In headless Chromium at MAX/native (1920 × 1080), it ran the first brood, the finale, the getaway and the results screen ("BOSS DEFEATED") with no console errors. An earlier build of the same day was played from the first strike to the finish the same way.
 - The sounds were measured for level only; nobody has listened to them yet.
+
+## 2026-12-22 — Two stale checks on `main`: factory defaults and terrain berm rails
+
+**Both tests first passed about 11 minutes after the brief** (20:38–20:49 UTC). The full chains, the production build and the browser pass were done at 21:01 UTC.
+
+- **Brief:** `tools/test-factory-defaults.mjs` and `tools/test-editor-ux.mjs` failed on `main` from before Pier Pressure. Find out for each whether the game or the test was wrong, without retuning anything or dropping an assertion.
+- **Smash speeds:** the test was out of date. `c1876094` split `smashSpeed` on purpose: 8.5 m/s for wood, and the old 12.5 m/s for TNT under `tntSmashSpeed`. Both values are now listed with the test's other later additions. `src/tuning.ts` is unchanged.
+- **Storm's head:** with the smash speeds settled, the same test stopped at its head profiles. The browser capture is older than Storm (`5f5fd3d3`), so that head's authored profile is now listed there in full. The captured fixture is unchanged.
+- **Berm rails:** the game was wrong. `4526129d` (29 November) drops the edge curbs of native slabs that lie across the direction of travel, and picks them out by the tag `automaticCurb`. `391109c0` (9 December) gave berm lips the same tag so that nobody tightrope-walks them, which put them through that filter as well. The case passes on the commit before `391109c0` and fails on it. A terrain strip turned to within 15° of crosswise, in a level without camera nodes along it, lost both lips. The filter in `src/level.ts` now leaves rails that belong to their terrain strip alone, and the lips still cannot be tightrope-walked.
+- **Reach:** no published course had lost a lip. Jungle Ruins and its greybox copy keep all 12, with 167 grind rails before and after. The fault showed only in courses made in the editor.
+- **Checks:** `npm run check:look` and `npm run check:editor-security` both run through to the end, all fourteen scripts of the second included. `test-rail-tightrope`, `test-rail-bars`, `npm run build` and `npm run check:release` pass (956,896,824 bytes in 3,383 files).
+- **Browser:** in the production build at MAX/native (1280 × 800), a user level with a strip turned 90° had a supported spawn. The board caught and held the grind on both lips, a rider dropped onto a lip on foot did not start a tightrope walk, and there were no console errors. With the real physics outside the browser, all four turns tried (0°, 80°, 90° and 270°) grind in both directions, where `main` had no lip at all for the last three.
+- **Still failing on `main`, untouched here:** `node tools/test-course-edge-policy.mjs jungle` reports one physical edge that cannot be caught. It does so with and without this change.
