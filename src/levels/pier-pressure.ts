@@ -501,7 +501,7 @@ let S = 0; // how far along it the building has come
  * the end of its swing finds the wave open, whenever he began. All of it runs this many beats late, so that he who comes from the
  * spawn in one go gets the first rope in his hands straight out of the pipe, and has it for two beats and a half. (What changes the
  * way to the pier changes that: then set this again, and both follow.) */
-const PIER_LATE = 4.06;
+const PIER_LATE = 1.09;
 const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (so far has it swung by then)
 // 10 · THROWN AT A ROPE. The low deck runs into a pipe; the pipe throws him at two ropes. They take his board.
 {
