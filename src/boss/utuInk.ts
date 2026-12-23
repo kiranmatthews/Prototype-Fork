@@ -107,9 +107,9 @@ export function cutSheet(art: GangArt): THREE.CanvasTexture {
 }
 
 let asked: Promise<GangArt> | null = null;
-/** The drawings, fetched once. */
+/** The drawings, fetched once, and by three's own loader: that is what the loading screen waits for. */
 export function gangArt(): Promise<GangArt> {
-  return asked ??= fetch(`${import.meta.env.BASE_URL}enemies/utu-boys/art.json`).then(r => { if (!r.ok) throw new Error(`the gang's drawings: ${r.status}`); return r.json() as Promise<GangArt>; }).catch(e => { asked = null; throw e; });
+  return asked ??= (new THREE.FileLoader().setResponseType('json').loadAsync(`${import.meta.env.BASE_URL}enemies/utu-boys/art.json`) as unknown as Promise<GangArt>).catch(e => { asked = null; throw e; });
 }
 
 let sewn: THREE.CanvasTexture | null = null;

@@ -393,6 +393,7 @@ export class UtuEncounter implements BossEncounter {
     for (const k of this.koalas) k.dispose();
     for (const b of this.bikes) b.dispose();
     for (const s of this.skins) s.dispose();
+    for (const { mesh } of this.wraps) { mesh.geometry.dispose(); mesh.dispose(); }
     unpick(); this.tow.dispose(); this.daze.dispose(); this.lamps.dispose(); this.turnabout.dispose(); this.quiet();
     this.world.removeFromParent();
   }
@@ -2084,7 +2085,7 @@ export class UtuEncounter implements BossEncounter {
   /** He has been knocked clean out of his cut. It comes back at the lens, patch first, and away over the top of the picture. */
   private *unpatched(): Script {
     const c = this.colours, a = this.sign.at.clone().add(_v.set(-2, 1, 3)), b = new THREE.Vector3(1.8, 13, 42.5), T = 1.6;
-    c.put(a.x, a.y, a.z); c.blow = 1.3; c.hung = 0; c.tip = 0; c.turn = 1.2;
+    c.put(a.x, a.y, a.z); c.root.scale.setScalar(1); c.blow = 1.3; c.hung = 0; c.tip = 0; c.turn = 1.2;
     for (let t = 0; t < T; t += this.dt) {
       const u = t / T, k = 1 - Math.pow(1 - Math.min(1, u / .66), 2.4), out = Math.max(0, (u - .74) / .26), far = 1 - k;
       c.at.lerpVectors(a, b, k); c.at.y += 2.5 * 4 * k * far + out * out * 9; c.at.x -= out * out * 4;

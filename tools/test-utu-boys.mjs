@@ -269,7 +269,7 @@ if (part('fair')) await runtime(async r => {
   }
   for (const [what, k, press, passes, least] of [
     ['the rope, first time it burns', 1, tap, 1, 550], ['the rope at its quickest', 21, tap, 1, 430],
-    ['the rope twice round, jumped twice', 11, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 23, [[-3, 0], [16, 19]], 2, 250],
+    ['two ropes, a jump for each', 11, [[-3, 0], [26, 29]], 2, 510], ['and again, near the end', 23, [[-3, 0], [26, 29]], 2, 510],
   ]) {
     const ms = ropeWindow(k, press, passes);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);

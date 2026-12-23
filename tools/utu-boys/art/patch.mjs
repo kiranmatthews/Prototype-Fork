@@ -1,18 +1,18 @@
-// THE PATCH OF THE UTU BOYS. Writes patch.json beside this file (or the file you name):
+// THE PATCH OF THE UTU BOYS, "the chain". Writes patch.json beside this file (or the file you name):
 //   node tools/utu-boys/art/patch.mjs [out.json], and then node tools/utu-boys/art/build.mjs
 //
-// The leader himself, a living koala: heavy lids, a dyed fringe of 1994, the gang's chain clamped in his teeth. It is built the way a
-// leather patch is: pieces cut by hand, laid on each other and sewn. Five flat colours; the black leather it is worn on is not drawn.
-// Groups: "top" (UTU BOYS), "mascot" (head and chain; works alone), "bottom" (QUAGMIRE), "tab" (the ranger's tag in his ear; may be left
-// out) and "small" (head and chain once more, drawn simply for 36 to 80 px; is used alone, in the place of "mascot").
+// A live koala with the gang's chain clamped in his teeth: grey fur, pale ears and muzzle, a black leather nose, a dyed fringe worn in dead
+// earnest. It is built the way a leather patch is: pieces cut with a knife, laid on each other and sewn. Seven flat colours; the black leather
+// it is worn on is not drawn. Groups: "top" (UTU BOYS), "mascot" (head and chain; works alone), "bottom" (QUAGMIRE), "tab" (the ranger's tag
+// in his ear, for large pictures only), "small" (the head once more for 36 to 80 pixels, in the same place; used alone, never with the others).
 //
 // TO CHANGE IT: the colours are the next line; every part below begins with its own measures. All lengths are in units of the drawing
-// (1000 wide, 1120 high). The head is drawn round the middle line: x 0 is the middle of the patch, y is the height on the patch.
-// The tools the drawing is made with come last and need no touching.
+// (1000 wide, 1120 high). The tools the drawing is made with come last and need no touching.
 import { writeFileSync } from 'node:fs';
-import { LETTERS } from './letters.mjs';
+import { LETTERS, bald } from './letters.mjs';
 
-const INK = '#17131a', BONE = '#efe6d2', GREY = '#aca4b4', GANG = '#84d20f', DEEP = '#336d10';
+const INK = '#17131a', BONE = '#efe6d2', GREY = '#aca4b4', GANG = '#84d20f', DEEP = '#336d10', FUR = '#8a8096', STEEL = '#6f667b'; // (FUR: the koala; STEEL: chain, fang, eyelet; GREY stays for lights and for the shade of leather)
+const LOWER_IN_COLOUR = true; // QUAGMIRE on the gang's green with a bone border; false: on bone with a green border, like the name
 const VIEW = [1000, 1120], layers = [];
 
 /** One layer: a filled shape, or with `line` a drawn line. fine: digits kept after the point. */
@@ -20,169 +20,175 @@ const put = (group, d, fill, { fine = 1, ...more } = {}) => { layers.push({ grou
 const line = (group, d, stroke, width, more = {}) => put(group, d, null, { stroke, width, join: 'round', cap: 'round', ...more });
 
 // ============================================================================================================ THE MEASURES
-const RIM = 20, KEY = 7;                                  // the coloured border round a piece; the black line inside it
-const THREAD = { on: 13, off: 9, uneven: .05, lean: .4 }; // stitches: how long, how far apart, how far from even; 3.4 wide, always in the other colour
-const EAR = { x: 312, y: 502, r: 128 };                   // an ear, taken as a circle seen from the middle line: the upper rocker makes room for it
-const TOP = { cx: 500, cy: 752, out: 740, thick: 200, half: 40.5, up: true, seed: 3, bites: [-1, 1].map(s => [500 + s * EAR.x, EAR.y, EAR.r + RIM + KEY + 36]) }; // (that is what the bites are)
-const LOW = { cx: 500, cy: 366, out: 740, thick: 173, half: 36.5, up: false, seed: 4 };
+const RIM = 20, KEY = 7; // the coloured border round a piece; the black line inside it. Between two pieces at least 28 of black leather stay free
+const EAR = { x: 300, y: 488, r: 114 }; // an ear, counted from the middle of the face
+const TOP = { cx: 500, cy: 748, out: 740, thick: 198, half: 40.5, up: true, seed: 3, bites: [-1, 1].map(s => [500 + s * EAR.x, EAR.y, EAR.r + 6 + RIM + KEY + 37]) }; // (its lower corners make room for the ears)
+const LOW = { cx: 500, cy: 366, out: 740, thick: 176, half: 36.5, up: false, seed: 4 };
 
 // ============================================================================================================ THE ROCKERS
-/** A curved piece with a word on it: border, stitches, field, creases, letters. `turned`: a field in the gang's colour with a bone border. */
-function rocker(group, shape, s, letters, folds, turned = false) {
+/** A curved piece with a word on it: border, stitches, field, creases, letters. */
+function rocker(group, shape, s, letters, turned = false) {
   const f = banana(shape), own = banana({ ...shape, seed: shape.seed + 40, rough: 2.4 }), inner = (x, y) => own(x, y) + RIM; // (the inner edge is cut by itself)
-  const [edge, under, field, shade, yarn] = turned ? [BONE, GREY, GANG, DEEP, DEEP] : [GANG, DEEP, BONE, GREY, BONE];
+  const [edge, under, field, shade] = turned ? [BONE, GREY, GANG, DEEP] : [GANG, DEEP, BONE, GREY];
   put(group, shift(cut(f, -1, PAGE, 3), 0, 6), under); put(group, cut(f, 0, PAGE, 3), edge);
-  line(group, thread(contour(f, -RIM * .47, PAGE, 3), { ...THREAD, seed: shape.seed + 2 }), yarn, 3.4);
+  line(group, thread(contour(f, -RIM * .5, PAGE, 3), { on: 20, off: 9, uneven: .05, lean: .3, seed: shape.seed + 2 }), turned ? DEEP : BONE, 3.6);
   put(group, cut(inner, 0, PAGE, 3), shade, { stroke: INK, width: 6, join: 'miter' }); put(group, cut(lit(inner, 5), 0, PAGE, 3), field);
-  put(group, folds.flatMap(([a, out, l, lean]) => crease(shape, a, out, l, lean)), shade);
   const cutout = word(s, { ...shape, ...letters }).map(l => wobble(l, 1.1, 60, 8));
+  if (!turned) creases(group, inner, distance(join(...cutout), 5), shade, shape.seed + 60, 5, 11); // (the lower word leaves no room for them)
   put(group, shift(join(...cutout), 0, 4), shade, { fine: 0 }); for (const l of cutout) put(group, l, INK);
   let least = 1e9; for (const r of flat(join(...cutout), 4)) for (const [x, y] of r) least = Math.min(least, -inner(x, y)); console.log(s, 'keeps', least.toFixed(1), 'from the edge of its field');
 }
 /** One word on an arc. up: the arch over the head (letters stand outwards); otherwise the bowl under the chin. */
-function word(s, { cx, cy, top, h, up, gap = 9, space = 30 }) {
+function word(s, { cx, cy, top, h, up, gap = 9, space = 30, track = 0, trim = {} }) {
+  const shape = [...s].map((c, i) => c === ' ' ? '' : bald(LETTERS[c].d, trim[i] ?? 'none'));
   const k = h / 100, foot = up ? top - h : top + h, middle = (top + foot) / 2, rows = [.6, 99.4]; for (let v = 5; v < 100; v += 5) rows.push(v);
   // (optically even gaps: the white between two letters is the same for every pair, counted no deeper than `deep`)
-  const profile = c => { const r = flat(LETTERS[c].d, 3)[0]; return rows.map(v => { let a = 1e9, b = -1e9; r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if ((p[1] > v) !== (q[1] > v)) { const x = p[0] + (v - p[1]) / (q[1] - p[1]) * (q[0] - p[0]); a = Math.min(a, x); b = Math.max(b, x); } }); return [a, b]; }); };
-  const deep = 17, sides = Object.fromEntries([...new Set(s.replace(/ /g, ''))].map(c => [c, profile(c)])), at = []; let x = 0, before = null, extra = 0;
-  for (const c of s) {
+  const profile = i => { const r = flat(shape[i], 3)[0]; return rows.map(v => { let a = 1e9, b = -1e9; r.forEach((p, i) => { const q = r[(i + 1) % r.length]; if ((p[1] > v) !== (q[1] > v)) { const x = p[0] + (v - p[1]) / (q[1] - p[1]) * (q[0] - p[0]); a = Math.min(a, x); b = Math.max(b, x); } }); return [a, b]; }); };
+  const deep = 17, sides = [...s].map((c, i) => c === ' ' ? null : profile(i)), at = []; let x = 0, before = null, extra = 0;
+  for (const [n, c] of [...s].entries()) {
     if (c === ' ') { extra = space; continue; }
-    if (before) { let a = -40, b = 60; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; let sum = 0, least = 1e9; rows.forEach((_, j) => { const g = m + LETTERS[before].w + sides[c][j][0] - sides[before][j][1]; least = Math.min(least, g); sum += Math.min(g, deep); }); if (sum / rows.length > gap && least > gap * .5) b = m; else a = m; } x += LETTERS[before].w + b + extra; }
-    at.push([c, x]); before = c; extra = 0;
+    if (before !== null) { let a = -40, b = 60; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; let sum = 0, least = 1e9; rows.forEach((_, j) => { const g = m + LETTERS[s[before]].w + sides[n][j][0] - sides[before][j][1]; least = Math.min(least, g); sum += Math.min(g, deep); }); if (sum / rows.length > gap && least > gap * .5) b = m; else a = m; } x += LETTERS[s[before]].w + b + track + extra; }
+    at.push([n, x]); before = n; extra = 0;
   }
-  const all = x + LETTERS[before].w, F = (u, v) => { const a = (u - all / 2) * k / middle, r = up ? top - v * k : top + v * k; return up ? [cx + r * Math.sin(a), cy - r * Math.cos(a)] : [cx + r * Math.sin(a), cy + r * Math.cos(a)]; };
-  return at.map(([c, x0]) => bend(shift(LETTERS[c].d, x0, 0), F, 48));
+  const all = x + LETTERS[s[before]].w, F = (u, v) => { const a = (u - all / 2) * k / middle, r = up ? top - v * k : top + v * k; return up ? [cx + r * Math.sin(a), cy - r * Math.cos(a)] : [cx + r * Math.sin(a), cy + r * Math.cos(a)]; };
+  return at.map(([n, x0]) => bend(shift(shape[n], x0, 0), F, 48));
 }
-/** A banana of leather, as a field: minus inside. A bite is taken out of it round each of the given circles, and the corner it leaves is eased. */
+/** A banana of leather, as a field: minus inside. A bite is taken out of it round each of the given circles. */
 function banana({ cx, cy, out, thick, half, up, bites = [], seed = 1, rough = 1.8 }) {
   const n = noise(seed), m = noise(seed + 9); return (x0, y0) => {
     const x = x0 + rough * n(x0 / 160, y0 / 160), y = y0 + rough * m(x0 / 160, y0 / 160), dx = x - cx, dy = up ? cy - y : y - cy, r = hyp(dx, dy), a = Math.abs(Math.atan2(dx, dy));
-    let d = Math.max(Math.abs(r - (out - thick / 2)) - thick / 2, a > rad(half) + 1.2 ? r : r * Math.sin(a - rad(half))); for (const [bx, by, br] of bites) d = ease(d, br - hyp(x - bx, y - by), 34); return d;
+    let d = Math.max(Math.abs(r - (out - thick / 2)) - thick / 2, a > rad(half) + 1.2 ? r : r * Math.sin(a - rad(half))); for (const [bx, by, br] of bites) { const b = br - hyp(x - bx, y - by), k = 28, m = Math.max(k - Math.abs(d - b), 0); d = Math.max(d, b) + m * m / (4 * k); } return d;
   };
 }
-/** One crease in worn leather, tapered: at `a` degrees along the rocker, from its outer (1) or inner (-1) edge, l long, leaning. Set them where no letter stands. */
-function crease({ cx, cy, out: R, thick, up }, a, out, l, lean) {
-  const r0 = out > 0 ? R - RIM - 3 : R - thick + RIM + 3, at = (t, w) => { const r = r0 - out * l * t, b = rad(a + lean * t * t) + w / r; return `${cx + r * Math.sin(b)} ${cy + (up ? -r : r) * Math.cos(b)}`; };
-  return parse(`M${at(0, -2)}Q${at(.5, -1.6)} ${at(1, 0)}Q${at(.5, 1.6)} ${at(0, 2)}Z`);
-}
-
-// ============================================================================================================ THE HEAD: ITS PARTS
-// Every part is drawn round the middle line (x 0), at its true height on the patch. RIGHT puts it down as drawn, LEFT its mirror image,
-// BOTH the pair, and WHOLE makes a closed shape of a right half that runs from the middle line at the top to the middle line at the foot.
-const AT = d => shift(d, 500, 0), RIGHT = AT, LEFT = d => AT(mirror(d)), BOTH = d => join(LEFT(d), RIGHT(d)), WHOLE = d => AT(whole(d));
-/** The shaggy edge of a piece of fur, going on from the point a: one tuft after the other, [its tip x, y, the next notch x, y]. The outer side
- *  of a tuft swells and the inner is hollow, so that it hangs like a claw. (The fur lies on the right hand of the way.) */
-function shag(a, tufts, swell = .2, hollow = .16) {
-  let [x, y] = a, s = '';
-  for (const [tx, ty, nx, ny] of tufts) {
-    const u = tx - x, v = ty - y, p = nx - tx, q = ny - ty;
-    s += `C${x + u * .3 + v * swell} ${y + v * .3 - u * swell} ${x + u * .8 + v * swell * .7} ${y + v * .8 - u * swell * .7} ${tx} ${ty}`;
-    s += `C${tx + p * .3 - q * hollow} ${ty + q * .3 + p * hollow} ${tx + p * .75 - q * hollow} ${ty + q * .75 + p * hollow} ${nx} ${ny}`; x = nx; y = ny;
+/** A few folds that run in from the edge of a piece, as worn leather has them: only where no letter is in the way. */
+function creases(group, f, letters, colour, seed, many, clear) {
+  const r = dice(seed), edge = contour((x, y) => f(x, y) + 3, 0, PAGE, 4)[0], e = 2, o = [], at = [];
+  for (let i = 0; i < 400 && at.length < many; i++) {
+    const p = edge[Math.floor(r() * edge.length)], a = Math.atan2(f(p[0], p[1] - e) - f(p[0], p[1] + e), f(p[0] - e, p[1]) - f(p[0] + e, p[1])) + (r() - .5) * 1.1, bow = (r() - .5) * 1.4, l = 38 + r() * 30;
+    const q = [p[0] + Math.cos(a) * l * .5, p[1] + Math.sin(a) * l * .5], z = [q[0] + Math.cos(a + bow) * l * .5, q[1] + Math.sin(a + bow) * l * .5], n = [-Math.sin(a) * 2.2, Math.cos(a) * 2.2];
+    if (Math.min(letters(...p), letters(...q), letters(...z)) < clear || Math.max(f(...q), f(...z)) > -9 || at.some(b => hyp(b[0] - p[0], b[1] - p[1]) < 60)) continue;
+    at.push(p); o.push(...parse(`M${p[0] - n[0]} ${p[1] - n[1]}Q${q[0] - n[0]} ${q[1] - n[1]} ${z[0]} ${z[1]}Q${q[0] + n[0]} ${q[1] + n[1]} ${p[0] + n[0]} ${p[1] + n[1]}Z`));
   }
-  return s;
-}
-/** The edge of the border round a piece: one smooth cut, `wide` away from it, that does not follow every tuft. A field, minus inside. */
-function hem(piece, wide, soft) {
-  const near = distance(piece, 8), round = distance(contour(near, wide + soft, AROUND, 4).map(r => fit(r, { tol: .8, corner: 80, step: 4 })), 10), n = noise(31);
-  return (x, y) => round(x, y) + soft + 1.6 * n(x / 150, y / 150);
-}
-/** Links of the chain, counted from the middle one (0; minus: to the left). The odd ones are seen from the front, as rings; the even ones from
- *  the edge, as bars, and lie over them. long, high, wire: one ring; bar: how thick a bar is; key: the black line round it; rise: how far the chain climbs to the sides. */
-function chain(g, { long, high, wire, bar, key, y, rise = 0 }, links, shine = true) {
-  const link = n => d => { const x = n * (long - 2 * wire), k = rise / 331 ** 2; return AT(place(d, x, y - k * x * x, 1, Math.atan(-2 * k * x) * 180 / Math.PI)); };
-  const rings = links.filter(n => n % 2).map(link), bars = links.filter(n => n % 2 === 0).map(link), all = (links, d) => join(...links.map(f => f(d))), a = -long / 2, b = -high / 2;
-  if (rings.length) {
-    const body = all(rings, pill(long, high)); line(g, body, INK, 2 * key, { fill: INK }); put(g, join(body, all(rings, pill(long - 2 * wire, high - 2 * wire))), GREY, { rule: 'evenodd' });
-    if (shine) line(g, all(rings, `M${a + 9} -9C${a + 12} ${b + 15} ${a + 24} ${b + 8} ${a + 42} ${b + 8}L${-a - 44} ${b + 8}`), BONE, 7);
-  }
-  if (bars.length) { line(g, all(bars, pill(long, bar)), INK, 2 * key); put(g, all(bars, pill(long, bar)), GREY); if (shine) line(g, all(bars, `M${a + 14} -7L${-a - 24} -7`), BONE, 7); }
+  if (o.length) put(group, o, colour);
 }
 
 // ============================================================================================================ THE MASCOT
+// A live koala with a chain in his teeth. x is counted from the middle of the face, y is that of the page. Every edge is one cut of the knife.
+/** The knife: from the first point on, each next one [x, y, belly, skew] is one cut; belly: how far it bows out (part of its length). Strings are plain path data. */
+function knife(...p) {
+  let [x, y] = p[0], d = `M${x} ${y}`; for (const q of p.slice(1)) {
+    if (typeof q === 'string') { const n = q.match(/-?[\d.]+/g); d += q; [x, y] = [+n.at(-2), +n.at(-1)]; continue; }
+    const [X, Y, b = 0, s = 0] = q, u = X - x, v = Y - y, m = v * b * 4 / 3, n = -u * b * 4 / 3; d += b ? `C${x + u * (1 / 3 + s) + m} ${y + v * (1 / 3 + s) + n} ${x + u * (2 / 3 + s) + m} ${y + v * (2 / 3 + s) + n} ${X} ${Y}` : `L${X} ${Y}`; x = X; y = Y;
+  } return d;
+}
+const AXIS = 500, H = d => shift(d, AXIS, 0), both = d => H(join(d, mirror(d)));
+/** A shaggy ring round (cx, cy), clockwise: [angle of a tip, how far out, angle of the cut after it, how deep, belly]. */
+function shag(cx, cy, r, from, list, to) {
+  const P = (a, q) => [cx + q * Math.cos(rad(a)), cy + q * Math.sin(rad(a))];
+  return knife(P(from[0], r + from[1]), ...list.flatMap(([a, t, b, v, k = .13]) => [[...P(a, r + t), k], [...P(b, r + v), -.1]]), [...P(to[0], r + to[1]), .13]) + 'Z';
+}
+/** The gang's chain on a shallow curve: bars (links seen from the edge) and rings (seen from the front) by turns, the middle bar in his teeth. */
+function chain(g, { long: L, high: T, wire: W, bar, y, rise, links, ink, shine, from = 0 }) {
+  const curve = x => y - rise * (x / 316) ** 2, bars = [], rings = [], a = -L / 2, b = -T / 2;
+  for (let i = 0, x = 0; i < links; i++) { const t = Math.atan2(curve(x + 1) - curve(x - 1), 2), X = x; if (i >= from) for (const s of i ? [1, -1] : [1]) (i % 2 ? rings : bars).push(d => H(place(d, s * X, curve(X), 1, s * t * 180 / Math.PI))); x += (L - 2 * W) * Math.cos(t); }
+  const all = (links, d) => join(...links.map(f => f(d))), body = all(rings, pill(L, T));
+  line(g, body, INK, 2 * ink, { fill: INK }); put(g, join(body, all(rings, pill(L - 2 * W, T - 2 * W))), STEEL, { rule: 'evenodd' });
+  if (shine && from) line(g, all(rings, `M${a + W * .4} ${-W * .4}C${a + W * .5} ${b + W * .65} ${a + W} ${b + W * .36} ${a + W * 1.8} ${b + W * .36}L${-a - W * 2} ${b + W * .36}`), BONE, shine);
+  line(g, all(bars, pill(L, bar)), INK, 2 * ink); put(g, all(bars, pill(L, bar)), STEEL); if (shine && from) line(g, all(bars, `M${a + bar * .45} ${-bar * .18}L${-a - bar * .8} ${-bar * .18}`), BONE, shine);
+}
+/** One cut round everything given, `far` away from it, which does not follow every tuft. */
+function hem(path, far, soft = 46) { const near = distance(path, 8), round = distance(contour(near, far + soft, AROUND, 4).map(r => fit(r, { tol: 1, corner: 80, step: 5 })), 10); return (x, y) => round(x, y) + soft; }
+
+const NOSE = 'M0 434C42 434 64 452 69 486C74 524 82 556 95 590C108 626 102 659 77 678C56 693 30 696 0 696';
 function mascot(g = 'mascot') {
-  const FACE = [120, 250, 880, 900]; // the box the face lies in
-  // the head: a broad dome, cheeks that hang in three tufts (two above the chain, one below), a round chin
-  const head = WHOLE('M0 289C80 289 152 307 198 353C236 393 256 440 260 486C261 504 261 516 258 528' + shag([258, 528], [[338, 600, 286, 608], [354, 688, 276, 708]])
-    + 'L250 768' + shag([250, 768], [[220, 816, 174, 798]], .1, .2) + 'C150 844 92 871 0 871');
-  // the ears: round above, shaggy below; in them the long pale hair, and on that the shade the head throws
-  const ear = 'M180 440C206 398 256 370 314 370C364 370 406 390 428 428' + shag([428, 428], [[451, 496, 433, 502], [452, 572, 422, 572], [436, 632, 396, 614], [384, 668, 346, 626], [326, 668, 304, 620]]) + 'L200 600Z', ears = [LEFT(ear), RIGHT(ear)];
-  const hair = 'M210 440C240 408 286 394 326 398' + shag([326, 398], [[400, 426, 386, 454], [430, 502, 402, 516], [424, 580, 378, 572], [378, 632, 334, 594], [312, 640, 284, 590]], .16, .2) + 'L210 600Z';
-  const shade = 'M236 404C266 444 280 484 276 518C314 526 350 568 358 612L330 606L250 528C258 480 244 436 206 392Z';
-  // the fringe: it rises from the crown at the parting and is swept to one side; the longest lock falls across the brow
-  const fringe = AT('M-130 306C-104 284 -54 273 4 273C68 273 126 291 162 329C198 345 228 373 242 411C224 397 206 390 188 390C213 424 225 466 219 517C196 470 165 427 122 399C129 414 132 430 129 447C100 408 62 382 16 364C24 380 27 394 24 410C0 382 -34 362 -72 348C-67 362 -66 376 -69 392C-80 358 -102 328 -130 306Z');
-  const under = AT('M-106 312C-90 322 -78 334 -72 348C-67 362 -66 376 -69 392C-74 362 -86 336 -106 312ZM-60 306C-28 318 0 340 16 364C24 380 27 394 24 410C8 372 -20 336 -60 306ZM0 300C50 322 94 356 122 399C129 414 132 430 129 447C108 396 62 340 0 300ZM88 300C138 322 170 354 188 390C213 424 225 466 219 517C198 440 160 358 88 300Z'); // (each lock is dark where the next one lies over it)
+  const FACE = [120, 250, 880, 900];
+  const head = H(whole(knife([0, 278], 'C74 278 142 292 190 334', 'C228 368 248 420 254 470', 'C258 506 264 536 280 562', [348, 634, .16], [298, 618, -.1], [328, 709, .16], [270, 696, -.1], 'C268 762 214 812 150 838', 'C104 860 50 866 0 866')));
+  const shell = shag(EAR.x, EAR.y, EAR.r, [-160, 0], [[-104, 4, -104, 4, .12], [-56, 12, -62, -6, .12], [-16, 24, -24, -8], [20, 32, 12, -10], [54, 34, 46, -10], [88, 26, 80, -8]], [130, 0]);
+  const hollow = shag(272, 500, 106, [-150, 0], [[-52, 8, -58, -10, .15], [-14, 22, -22, -12, .15], [22, 28, 14, -14, .15], [56, 28, 48, -14, .15], [84, 20, 96, -44]], [130, -10]), ears = both(shell);
 
-  // THE BORDER
-  const all = join(...ears, head, fringe), edge = hem(all, RIM + KEY, 26), rim = cut(edge, 0, AROUND, 4, { tol: .7 });
-  put(g, shift(rim, 0, 6), DEEP); put(g, rim, GANG); line(g, thread(contour((x, y) => edge(x, y) + RIM * .47, 0, AROUND, 4), { ...THREAD, seed: 9 }), BONE, 3.4); line(g, all, INK, 2 * KEY);
+  // THE FRINGE: it rises at the parting and is swept to one side; the longest lock falls over his left eye. `under`: each lock is dark where the next lies over it
+  const fringe = H('M-130 306C-104 284 -54 273 4 273C76 273 144 287 193 330C218 352 235 381 244 412C226 397 206 390 188 390C213 424 225 466 219 517C196 470 165 427 122 399C129 414 132 430 129 447C100 408 62 382 16 364C24 380 27 394 24 410C0 382 -34 362 -72 348C-67 362 -66 376 -69 392C-80 358 -102 328 -130 306Z');
+  const under = H('M-106 312C-90 322 -78 334 -72 348C-67 362 -66 376 -69 392C-74 362 -86 336 -106 312ZM-60 306C-28 318 0 340 16 364C24 380 27 394 24 410C8 372 -20 336 -60 306ZM0 300C50 322 94 356 122 399C129 414 132 430 129 447C108 396 62 340 0 300ZM88 300C138 322 170 354 188 390C213 424 225 466 219 517C198 440 160 358 88 300Z');
 
-  // THE EARS
-  ears.forEach((skin, i) => { const side = i ? RIGHT : LEFT; put(g, skin, GREY); put(g, side(hair), BONE); put(g, side(shade), GREY); });
+  // THE BORDER with its thread
+  const outline = join(ears, head, fringe), edge = hem(outline, RIM + KEY), rim = cut(edge, 0, AROUND, 4, { tol: .8 });
+  put(g, shift(rim, 0, 6), DEEP, { fine: 0 }); put(g, rim, GANG);
+  line(g, thread(contour((x, y) => edge(x, y) + RIM * .5, 0, AROUND, 4), { on: 20, off: 9, uneven: .05, lean: .3, seed: 9 }), BONE, 3.6);
+  line(g, outline, INK, 2 * KEY);
 
-  // THE FACE: grey over brow and cheekbones, in points that are combed back like the tufts; pale on muzzle, chin and cheeks, but not where they turn under
-  const hide = distance(head, 6), pale = distance(WHOLE('M0 545L84 556C108 559 128 568 146 584C178 612 202 650 216 696C220 666 220 640 214 616C234 624 254 638 270 660C272 642 270 626 264 612C272 613 282 612 290 610L420 640L300 900L0 900'), 6);
-  line(g, head, INK, 2 * KEY); put(g, head, GREY); put(g, cut((x, y) => Math.max(pale(x, y), lit(hide, 11)(x, y)), 0, FACE, 3), BONE);
+  // THE EARS: round on top, shaggy where the hair hangs, pale inside
+  put(g, ears, FUR); put(g, both(hollow), BONE);
 
-  // THE EYES: a black brow driven down to the nose; the left one is cocked, with a cut through it. Under it a heavy lid in the gang's dark green, and what is left of the eye
-  const socket = 'C230 540 192 567 148 565C106 563 78 541 70 508C66 496 62 490 62 480Z';
-  put(g, RIGHT('M62 480C112 460 160 420 198 374C220 400 240 444 236 490' + socket), INK); put(g, LEFT('M62 480C102 456 140 410 180 366C188 358 198 362 206 372C228 402 240 446 236 490' + socket), INK);
-  put(g, RIGHT('M114 499C148 491 184 477 216 460C221 470 223 480 221 488C182 488 146 493 114 499Z'), DEEP); put(g, LEFT('M112 499C142 489 170 471 200 452C208 448 214 451 217 459C222 470 223 480 221 488C182 488 146 493 112 499Z'), DEEP);
-  put(g, BOTH('M88 516C130 507 178 500 222 500C214 531 184 547 148 545C120 543 98 534 88 516Z'), GANG); put(g, BOTH('M134 502C133 526 140 537 150 537C161 537 167 525 167 499Z'), INK);
-  put(g, LEFT('M142 391L148 384L209 447L202 455Z'), GREY);
+  // THE HEAD: grey over brow and cheekbones; the pale fur of muzzle, cheeks and chin meets it in broad points
+  line(g, head, INK, 2 * KEY + 2, { fill: INK }); put(g, head, FUR);
+  const field = distance(head, 6), fur = distance(H(whole(knife([0, 420], 'C50 420 79 440 84 482', 'C89 530 108 566 140 598', 'C164 620 180 648 188 680', [190, 624, -.06], [256, 664, .12], [250, 600, -.06], [330, 580, .1], 'L420 700', 'L420 940', 'L0 940'))), 6);
+  put(g, cut((x, y) => Math.max(fur(x, y), lit(field, 10)(x, y)), 0, FACE, 1.5, { tol: .4 }), BONE);
 
-  // THE NOSE lies in a pale rim (the nose itself comes last, over the lip), and THE FRINGE falls over both
-  const nose = WHOLE('M0 414C40 414 60 434 66 478C72 526 100 550 104 604C107 648 66 670 0 670'); line(g, nose, BONE, 20, { fill: BONE });
-  line(g, fringe, INK, 2 * KEY); put(g, fringe, GANG); put(g, under, DEEP);
+  // THE EYES under one heavy brow
+  put(g, both(knife([87, 463], [203, 376, -.04], 'C226 402 235 442 225 472', 'C214 508 183 535 150 535', 'C117 535 91 522 84 500', 'C81 488 83 475 87 463') + 'Z'), INK);
+  put(g, both(knife([104, 508], [207, 460, .02], 'C208 492 185 518 152 520', 'C131 521 114 518 104 508') + 'Z'), GANG);
+  put(g, both('M137 488L156 479C161 494 157 511 148 515C139 511 135 501 137 488Z'), INK);
 
-  // THE MOUTH, from the back to the front: the dark, the links that are in it, the lower teeth, the lower lip over their roots …
-  const CHAIN = { long: 124, high: 80, wire: 23, bar: 29, key: 7, y: 752, rise: 6 }, how = { stroke: INK, width: 6 };
-  const lifted = 'M-150 744C-138 718 -106 704 -76 702C-46 700 -22 706 0 712C20 700 44 686 80 682C120 678 148 706 156 738', low = 'C160 764 142 788 110 790C74 792 40 787 0 787C-40 787 -74 792 -108 790C-140 788 -156 768 -150 744';
-  put(g, AT(lifted + low + 'Z'), INK); chain(g, CHAIN, [-1, 0, 1], false);
-  put(g, AT('M-70 800C-70 784 -64 770 -54 769C-44 768 -38 776 -37 800ZM-34 800L-33 776Q-32 770 -26 770L-10 770Q-4 770 -3 776L-2 800ZM1 800L2 776Q3 770 9 770L24 770Q30 770 31 776L32 800ZM35 800C36 778 42 768 52 769C62 770 68 784 69 800Z'), BONE, how);
-  put(g, AT('M156 738' + low + 'L-178 790L-120 814L120 814L184 790Z'), BONE); line(g, AT('M156 738' + low), INK, 8); put(g, AT('M-86 812C-44 826 44 826 86 812C50 840 -50 840 -86 812Z'), GREY);
-  // … the chain that runs out of its corners, and the short upper row that comes down on it: a fang, one tooth that broke on the chain between two whole ones, and a fang of steel
-  chain(g, CHAIN, [-5, -4, -3, -2, 2, 3, 4, 5]);
-  put(g, AT('M-114 680L-72 680L-74 734C-78 752 -86 766 -95 771C-104 758 -112 736 -114 680ZM-68 680L-26 680L-27 742Q-28 748 -34 748L-60 746Q-66 746 -67 739ZM24 680L66 680L66 740Q65 746 59 746L32 748Q25 748 24 742Z'), BONE, how);
-  put(g, AT('M-22 680L20 680L20 744L12 736L6 741L0 726L-7 748L-16 748Q-21 748 -22 742Z'), BONE, how);
-  put(g, AT('M70 670L116 670C116 730 110 760 96 774C84 764 74 750 72 734Z'), GREY, how); line(g, AT('M81 700L82 730'), BONE, 7);
-  // … and the upper lip over their roots, lifted on one side
-  const lip = 'M-147 731C-136 714 -106 704 -76 702C-46 700 -22 706 0 712C20 700 44 686 80 682C118 678 144 702 153 727'; put(g, AT(lip + 'L130 640L-130 640Z'), BONE); line(g, AT(lip), INK, 9);
-  put(g, nose, INK); put(g, AT('M-36 456C-31 438 -13 440 -15 460C-18 500 -24 534 -34 570C-40 594 -54 588 -50 564C-44 530 -42 494 -36 456Z'), GREY);
+  put(g, H(mirror('M112 492C150 478 184 460 213 437C219 443 221 450 221 456C186 460 150 478 112 492Z')), DEEP); put(g, H(mirror('M150 408L159 401L195 443L186 450Z')), FUR); // (his right eye: a dark green lid, and a cut through the brow that ends above it)
 
-  // THE RING in his ear, a lock of the pale hair pulled through it
-  const ring = place(DISC, 913, 450, 34); line(g, ring, INK, 25, { fill: BONE }); line(g, ring, GREY, 11); line(g, AT('M384 439C389 427 397 420 407 418'), BONE, 4);
+  // THE NOSE: black leather, a round foot, one bar of light
+  put(g, H(whole(NOSE)), INK); put(g, H('M-37 480C-31 461 -12 465 -14 485C-17 528 -24 560 -33 594C-39 614 -55 608 -51 586C-45 552 -42 516 -37 480Z'), GREY);
+
+  put(g, H('M118 396L156 420L133 452Z'), INK); // (no chip of fur between the last two locks)
+  line(g, fringe, INK, 14); put(g, fringe, GANG); put(g, under, DEEP);
+
+  // THE EYELET in his left ear: steel, open, the pale hair shows through it; it stays inside the thread
+  const eyelet = place(DISC, 872, 440, 27); line(g, eyelet, INK, 24, { fill: BONE }); line(g, eyelet, STEEL, 12); line(g, H('M347 431C351 421 359 415 367 414'), BONE, 4);
+
+  // THE MOUTH: a sneer, lifted over the steel fang. The two inner links lie behind the lower lip, so the chain is in the mouth and not before it
+  const sneer = 'M0 726C22 716 44 706 70 694C112 676 166 676 194 710C210 734 216 758 212 782', rest = 'M0 726C22 716 44 708 70 702C112 690 162 693 190 722C206 742 214 762 212 782', low = 'C202 806 168 820 126 820C80 820 50 806 0 803Z';
+  const mouth = H(join(sneer + low, mirror(rest + low))), CHAIN = { long: 124, high: 80, wire: 23, bar: 31, y: 780, rise: 23, ink: 7, shine: 6.5 };
+  line(g, mouth, FUR, 18); put(g, mouth, INK); chain(g, { ...CHAIN, links: 2 });
+  put(g, H(whole('M0 799C44 801 84 814 126 816C158 817 182 808 200 794C188 812 170 822 148 830C104 850 50 856 0 856')), BONE); line(g, H('M-200 794C-182 808 -158 817 -126 816C-84 814 -44 801 0 799C44 801 84 814 126 816C158 817 182 808 200 794'), INK, 9);
+  chain(g, { ...CHAIN, links: 6, from: 2 });
+
+  // THE TEETH: two short ones on the bar, one chipped; two fangs through the links beside it, the one under the lifted lip of steel
+  const how = { stroke: INK, width: 7 }; put(g, H('M-68 706L0 728L68 700L68 763L-68 763Z'), INK); // (nothing but black between them)
+  put(g, H('M-53 707L-3 724L-4 768Q-5 774 -12 774L-41 773Q-50 772 -50 764Z'), BONE, how);
+  put(g, H('M3 724L53 702L50 764Q50 772 42 773L31 773L22 757L4 747Z'), BONE, how);
+  put(g, H(mirror('M110 698L60 706L66 752Q74 784 90 797Q107 777 110 742Z')), BONE, how); put(g, H('M114 692L63 702L68 750Q76 784 92 797Q110 777 116 738Z'), STEEL, how); line(g, H('M76 712L79 742'), BONE, 7);
+  line(g, H('M-126 701C-108 702 -90 706 -72 711C-46 717 -24 726 0 736C24 725 46 713 72 702C92 693 112 687 134 688C152 689 168 696 180 708'), INK, 11);
+  put(g, H(join('M0 716C22 706 44 698 70 687C108 670 156 670 188 704C160 688 112 685 72 702C46 713 24 725 0 736Z', mirror('M0 716C22 706 42 699 68 693C104 682 146 682 176 706C148 699 108 702 72 711C46 717 24 726 0 736Z'))), FUR); // (the lip hangs over their roots)
 }
 
 // ============================================================================================================ THE TAB
-// A ranger put it in his ear while he slept, and koalas sleep twenty hours a day. He has kept it, because he denies it.
+/** The tag a ranger put in his ear while he slept. He has kept it, because he denies it. */
 function tag(g = 'tab') {
-  const P = d => place(d, 98, 604, .92, 9), shape = P('M-19 -36C-19 -52 19 -52 19 -36C20 -22 34 -17 64 -12C78 -9 83 -4 83 6L80 66C79 75 74 79 64 79L-64 79C-74 79 -79 75 -80 66L-83 6C-83 -4 -78 -9 -64 -12C-34 -17 -20 -22 -19 -36Z');
-  line(g, shift(shape, 0, 3), INK, 18); put(g, shift(shape, 0, 6), DEEP); put(g, shape, GANG); put(g, P('M-10 -34C-10 -48 10 -48 10 -34C10 -21 -10 -21 -10 -34Z'), BONE, { stroke: INK, width: 5 });
-  const row = (s, y, h, gap) => { const k = h / 100; let w = -gap; const at = [...s].map(c => { const x = w + gap; w = x + LETTERS[c].w; return [c, x]; }); return at.flatMap(([c, x]) => place(LETTERS[c].d, (x - w / 2) * k, y, k)); };
-  put(g, P(join(row('NOT', -3, 34, 8), row('ASLEEP', 38, 30, 6))), INK);
+  const P = d => place(d, 91, 600, 1, 7), shape = P('M-19 -60C-19 -80 19 -80 19 -60C20 -49 32 -45 56 -42C70 -40 75 -34 75 -22L72 44C71 53 66 57 56 57L-56 57C-66 57 -71 53 -72 44L-75 -22C-75 -34 -70 -40 -56 -42C-32 -45 -20 -49 -19 -60Z');
+  const words = (s, y, h, gap, narrow) => { const k = h / 100; let w = -gap; const at = [...s].map(c => { const x = w + gap; w = x + LETTERS[c].w; return [c, x]; }); return at.flatMap(([c, x]) => place(bald(LETTERS[c].d, 'both'), (x - w / 2) * k * narrow, y, k * narrow, 0, k)); };
+  line(g, shift(shape, 0, 3), INK, 20); put(g, shift(shape, 0, 6), GREY); put(g, shape, BONE); put(g, P(place(DISC, 0, -60, 9)), GREY, { stroke: INK, width: 5 });
+  put(g, P(join(words('NOT', -31, 36, 8, 1), words('ASLEEP', 13, 34, 6, .78))), INK);
 }
 
 // ============================================================================================================ THE SMALL ONE
-// The same head for 36 to 80 px: everything thicker, nothing sewn, no more pieces than the eye can count there.
+/** The same head for 36 to 80 pixels: fewer and bigger pieces, more black between them, no thread. */
 function small(g = 'small') {
-  const jaw = shag([259, 532], [[346, 606, 290, 618], [356, 700, 274, 716]]) + 'C260 760 232 792 188 812C140 842 84 860 0 860', head = WHOLE('M0 298C84 298 156 314 202 362C240 402 258 450 262 496C263 510 262 522 259 532' + jaw);
-  const ear = 'M180 450C206 402 256 374 312 374C386 374 434 424 438 494C438 524 434 548 426 566' + shag([426, 566], [[436, 636, 382, 620], [342, 672, 300, 620]]) + 'L200 620Z', ears = [LEFT(ear), RIGHT(ear)];
-  const fringe = AT('M-134 318C-106 292 -54 282 4 282C70 282 130 300 168 340C204 356 234 384 248 424C228 408 208 400 190 400C216 438 232 484 226 536C202 472 160 420 100 386C104 402 102 420 94 438C60 404 12 376 -46 362C-44 380 -48 398 -58 412C-72 374 -100 344 -134 318Z');
-  const all = join(...ears, head, fringe); put(g, cut(hem(all, 42, 32), 0, AROUND, 5, { tol: 1 }), GANG); line(g, all, INK, 26, { fill: INK });
-  for (const hide of ears) put(g, hide, GREY); put(g, BOTH('M200 450C236 416 280 402 320 404C370 408 402 440 408 488' + shag([408, 488], [[420, 578, 366, 572], [350, 640, 296, 590]], .12) + 'L200 600Z'), BONE);
-  line(g, head, INK, 24); put(g, head, GREY); put(g, WHOLE('M0 560L96 566C152 578 204 636 226 704C234 672 232 640 222 612C244 622 268 624 294 619C318 640 346 668 356 700C322 698 296 704 274 716C260 760 232 792 188 812C140 842 84 860 0 860'), BONE);
-  // brow, lid, eye
-  put(g, BOTH('M58 484C112 462 158 416 198 366C226 396 246 446 242 496C236 552 194 578 148 576C102 574 74 550 64 514Z'), INK); put(g, BOTH('M116 491C152 482 186 466 216 446C222 458 224 468 222 478C184 478 152 484 116 491Z'), DEEP);
-  put(g, BOTH('M84 512C128 502 180 494 224 494C216 534 184 554 148 552C116 550 94 538 84 512Z'), GANG); put(g, BOTH('M136 496L166 494C166 522 162 534 151 534C140 534 136 522 136 496Z'), INK);
-  const nose = WHOLE('M0 416C42 416 62 438 68 480C74 530 104 556 108 608C110 656 68 678 0 678'); line(g, nose, BONE, 28, { fill: BONE }); put(g, nose, INK); line(g, AT('M-28 466C-30 512 -36 546 -45 580'), GREY, 24);
-  line(g, fringe, INK, 24); put(g, fringe, GANG);
-  // seven big links; the mouth hides the two rings that are in it
-  const CHAIN = { long: 180, high: 96, wire: 30, bar: 37, key: 10, y: 758 }; chain(g, CHAIN, [-3, -1, 1, 3], false);
-  put(g, AT('M-154 752C-144 704 -76 692 0 704C62 676 148 678 160 746C160 792 80 804 0 804C-80 804 -152 794 -154 752Z'), INK); chain(g, CHAIN, [-2, 0, 2], false);
-  put(g, AT('M-122 720L-70 711L-74 750L-97 786L-117 750ZM-60 710L-8 713L-9 757L-57 757ZM4 712L58 696L57 757L33 740L7 758Z'), BONE, { stroke: INK, width: 9 }); put(g, AT('M69 696L122 702L117 750L95 788L73 750Z'), GREY, { stroke: INK, width: 9 });
-  const ring = place(DISC, 912, 452, 36); line(g, ring, INK, 34, { fill: BONE }); line(g, ring, GREY, 15);
+  const FACE = [120, 250, 880, 900];
+  const head = H(whole(knife([0, 280], 'C80 280 146 296 192 340', 'C230 378 250 424 256 480', 'C260 512 268 540 284 566', [348, 676, .16], [300, 668, -.1], 'C296 760 220 812 150 838', 'C104 858 50 864 0 864')));
+  const shell = shag(EAR.x, EAR.y, EAR.r + 4, [-160, 0], [[-60, 8, -62, -4, .22], [2, 28, -6, -10, .15], [50, 36, 42, -12, .15], [88, 24, 80, -8, .15]], [130, 0]), ears = both(shell), outline = join(ears, head);
+  put(g, cut(hem(outline, 33, 50), 0, AROUND, 5, { tol: 1.2 }), GANG, { fine: 0 }); line(g, outline, INK, 22); put(g, ears, FUR);
+  put(g, both(shag(272, 498, 110, [-150, 0], [[-34, 12, -42, -12, .2], [16, 26, 8, -16, .16], [62, 26, 92, -48, .16]], [130, -10])), BONE);
+  line(g, head, INK, 22, { fill: INK }); put(g, head, FUR);
+  const field = distance(head, 6), fur = distance(H(whole(knife([0, 414], 'C54 414 84 436 90 482', 'C95 532 118 566 156 598', 'C188 624 212 650 222 684', [220, 616, -.06], [350, 590, .1], 'L420 700', 'L420 940', 'L0 940'))), 6); put(g, cut((x, y) => Math.max(fur(x, y), field(x, y)), 0, FACE, 2), BONE, { fine: 0 });
+  // eyes, nose, fringe
+  put(g, both(knife([92, 462], [206, 366, -.04], 'C232 396 242 442 230 474', 'C218 514 188 544 153 544', 'C118 544 95 530 88 506', 'C85 492 87 476 92 462') + 'Z'), INK);
+  put(g, both(knife([106, 510], [212, 460, .02], 'C214 500 188 528 153 528', 'C132 528 114 522 106 510') + 'Z'), GANG);
+  put(g, both('M136 492L164 480C167 502 163 520 151 522C139 520 134 506 136 492Z'), INK);
+  put(g, H(whole(NOSE)), INK); put(g, H('M-42 482C-34 457 -10 463 -12 489C-15 532 -23 562 -33 596C-41 620 -63 612 -58 586C-51 552 -48 516 -42 482Z'), GREY);
+  const hair = H('M-134 318C-106 292 -54 280 4 280C78 280 146 296 194 340C222 366 240 396 250 428C230 410 210 402 190 402C216 440 230 484 224 532C202 472 160 420 100 386C104 402 102 420 94 438C60 404 12 376 -46 362C-44 380 -48 398 -58 412C-72 374 -100 344 -134 318Z'); line(g, hair, INK, 22); put(g, hair, GANG);
+  // the mouth: the lip hangs over the teeth, the chin comes up in front of the chain
+  line(g, H(whole(knife([0, 726], 'C24 716 46 706 72 700', 'C116 688 168 694 196 726', 'C210 744 216 760 216 776', 'L252 778', 'C232 800 190 824 150 838', 'C104 858 50 864 0 864'))), INK, 4, { fill: INK });
+  chain(g, { long: 178, high: 104, wire: 32, bar: 42, y: 780, rise: 24, links: 3, ink: 10 });
+  put(g, H(whole('M0 812C50 812 96 816 130 836C96 852 48 861 0 861')), BONE); line(g, H('M-140 838C-96 816 -50 812 0 812C50 812 96 816 140 838'), INK, 12);
+  const how = { stroke: INK, width: 10 }, fang = 'M112 694L52 704L58 770Q66 790 82 794Q104 780 112 746Z'; put(g, H('M-64 706L0 730L64 706L64 758L-64 758Z'), INK); put(g, H('M-35 722L35 722L33 774L-33 774Z'), BONE, how); put(g, H(fang), BONE, how); put(g, H(mirror(fang)), STEEL, how);
+  line(g, H('M-130 703C-112 703 -94 707 -74 712C-48 718 -24 728 0 738C24 728 48 718 74 712C94 707 112 703 130 703'), INK, 16);
+  put(g, H(whole('M0 712C26 702 46 696 72 690C112 680 160 684 188 712C156 700 112 702 74 712C48 718 24 728 0 738')), FUR);
 }
-
 // ============================================================================================================ THE TOOLS
 // A "path" is a list of rings, a ring a list of cubic curves { closed, seg: [[x0,y0, x1,y1, x2,y2, x3,y3, straight?], ...] }. x to the right, y down.
 const PAGE = [0, 0, 1000, 1120], AROUND = [-120, -120, 1120, 1240];
@@ -191,10 +197,8 @@ const DISC = 'M-1 0C-1 -.55 -.55 -1 0 -1C.55 -1 1 -.55 1 0C1 .55 .55 1 0 1C-.55 
 const lit = (f, s) => (x, y) => Math.max(f(x, y), f(x, y + s));
 /** A bar with round ends, l long and t thick, round (0, 0). */
 const pill = (l, t) => { const r = t / 2, a = l / 2 - r, q = r * .5523; return `M${-a} ${-r}L${a} ${-r}C${a + q} ${-r} ${a + r} ${-q} ${a + r} 0C${a + r} ${q} ${a + q} ${r} ${a} ${r}L${-a} ${r}C${-a - q} ${r} ${-a - r} ${q} ${-a - r} 0C${-a - r} ${-q} ${-a - q} ${-r} ${-a} ${-r}Z`; };
-const rad = d => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const TAU = Math.PI * 2, rad = d => d * Math.PI / 180, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hyp = Math.hypot;
-/** The larger of two numbers, with the corner between them eased over k. */
-const ease = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k / 4; };
 
 /** A seeded random number, so that every run cuts the same leather. */
 function dice(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -363,10 +367,8 @@ function thread(rings, { on = 13, off = 8, uneven = .12, seed = 3, lean = 0, fin
 }
 
 // ============================================================================================================ DRAW IT
-rocker('top', TOP, 'UTU BOYS', { top: TOP.out - 35, h: 128, gap: 8.8, space: 28 }, [[-37.8, 1, 50, 2], [-36.6, 1, 26, 1], [-.6, 1, 74, 1.4], [.7, -1, 36, -1], [38.4, 1, 40, -2.4]]);
-rocker('bottom', LOW, 'QUAGMIRE', { top: LOW.out - LOW.thick + 30, h: 105, gap: 9 }, [[-33.4, -1, 44, 1.4], [-32.4, -1, 22, 1], [33.6, 1, 40, -1.6], [-9.5, 1, 26, 1], [16.5, 1, 24, -1]], true);
-mascot();
-tag();
-small();
-const file = process.argv[2] ?? new URL('./patch.json', import.meta.url).pathname, weight = l => (JSON.stringify(l).length / 1024).toFixed(1) + ' KB'; writeFileSync(file, JSON.stringify({ view: VIEW, layers }));
-console.log(layers.length, 'layers,', weight(layers.filter(l => l.group !== 'small')), 'and', weight(layers.filter(l => l.group === 'small')), 'for the small one ->', file);
+rocker('top', TOP, 'UTU BOYS', { top: TOP.out - 36, h: 128, gap: 10.4, space: 32, trim: { 5: 'right' } });
+rocker('bottom', LOW, 'QUAGMIRE', { top: LOW.out - LOW.thick + 33, h: 105, gap: 10, track: 7, trim: { 0: 'right', 1: 'right', 2: 'right', 4: 'both', 5: 'right' } }, LOWER_IN_COLOUR);
+mascot(); tag(); small();
+const file = process.argv[2] ?? new URL('./patch.json', import.meta.url).pathname; writeFileSync(file, JSON.stringify({ view: VIEW, layers }));
+{ const size = {}; for (const l of layers) size[l.group] = (size[l.group] ?? 0) + JSON.stringify(l).length / 1024; console.log(layers.length, 'layers,', Object.entries(size).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '), 'KB ->', file); }

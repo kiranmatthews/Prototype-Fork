@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { touchControlsRequested } from '../touch';
 import type { UtuKoala } from './utuKoala';
 import { artUniforms, gangArt, gangPatch, inkSheet } from './utuInk';
 import { UtuKit, utuMaterial, type UtuMaterial } from './utuPaint';
@@ -121,10 +122,10 @@ export class KoalaSkin {
     this.face = new UtuFace(k, bare);
     // (A test has no page to draw on, and needs none.)
     if (typeof document === 'undefined') return;
-    // The patch on his back, and what is drawn on him: a big man's sheet is a big one.
+    // The patch on his back, and what is drawn on him: a big man's sheet is a big one (and a phone's is as fine as a phone's picture).
     void gangArt().then(drawn => {
       if (this.gone) return;
-      art.utuPatch.value = gangPatch(drawn); art.utuInk.value = this.ink = inkSheet(drawn, b.name, b.name === 'Brute' ? 2048 : 1536); art.utuInked.value = 1;
+      art.utuPatch.value = gangPatch(drawn); art.utuInk.value = this.ink = inkSheet(drawn, b.name, touchControlsRequested() ? 1024 : b.name === 'Brute' ? 2048 : 1536); art.utuInked.value = 1;
     }, error => console.warn(`Utu Boys: ${error}`));
     void sculpt(b.name).then(geometry => {
       if (this.gone) return;
@@ -141,5 +142,5 @@ export class KoalaSkin {
     this.face.present(dt);
   }
 
-  dispose(): void { this.gone = true; this.mesh?.removeFromParent(); this.mesh?.skeleton.dispose(); this.ink?.dispose(); this.face.dispose(); this.bare.dispose(); this.material.dispose(); }
+  dispose(): void { this.gone = true; this.mesh?.removeFromParent(); this.mesh?.skeleton.dispose(); if (this.ink) { this.ink.dispose(); const sheet = this.ink.image as HTMLCanvasElement; sheet.width = sheet.height = 1; } this.face.dispose(); this.bare.dispose(); this.material.dispose(); }
 }

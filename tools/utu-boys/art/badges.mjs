@@ -2,7 +2,7 @@
 //   node tools/utu-boys/art/badges.mjs <file.json>   writes all three below each other, to look at
 import { writeFileSync } from 'node:fs';
 import { GANG, GANG_DARK, moved } from './leather.mjs';
-import { LETTERS } from './letters.mjs';
+import { LETTERS, bald } from './letters.mjs';
 
 const INK = '#17131a', BONE = '#efe6d2', GREY = '#aca4b4';
 const n1 = v => Math.round(v * 10) / 10;
@@ -17,7 +17,7 @@ function badge(lines, look, seed) {
   const w = most + PAD * 2, h = tall.reduce((a, b) => a + b, 0) + (lines.length - 1) * 20 + PAD * 2, [rim, thread, field, ink] = look; let y = PAD;
   const layers = [{ d: moved(cut(w, h, 1, seed), 0, 7, 1), fill: INK }, { d: cut(w, h, 1, seed), fill: rim }, { d: cut(w, h, RIM, seed + 1), fill: field, stroke: INK, width: 4, join: 'miter' }], m = RIM * .5;
   layers.push({ d: [[[m + 8, m], [w - m - 8, m]], [[w - m, m + 8], [w - m, h - m - 8]], [[w - m - 8, h - m], [m + 8, h - m]], [[m, h - m - 8], [m, m + 8]]].map(([a, b]) => sewn(a, b, 12, 9)).join(''), stroke: thread, width: 4, cap: 'round' });
-  lines.forEach((s, i) => { const k = tall[i] / 100; let x = w / 2 - wide(s) * k / 2, d = ''; for (const c of s) { if (c !== ' ') d += moved(LETTERS[c].d, x, y, k); x += (c === ' ' ? SPACE : LETTERS[c].w + GAP) * k; } layers.push({ d, fill: ink }); y += tall[i] + 20; });
+  lines.forEach((s, i) => { const k = tall[i] / 100; let x = w / 2 - wide(s) * k / 2, d = ''; for (const [j, c] of [...s].entries()) { if (c !== ' ') d += moved(bald(LETTERS[c].d, !j ? 'right' : j === s.length - 1 ? 'left' : 'both'), x, y, k); x += (c === ' ' ? SPACE : LETTERS[c].w + GAP) * k; } layers.push({ d, fill: ink }); y += tall[i] + 20; });
   return { view: [n1(w), n1(h + 8)], layers };
 }
 const LIKE_THE_NAME = [GANG, BONE, BONE, INK], LIKE_THE_PLACE = [BONE, GANG_DARK, GANG, INK], NIGHT = [GANG, GANG_DARK, INK, BONE];
