@@ -348,7 +348,7 @@ export function phrases(b, course) {
       const t = m.wave, q = level.pendulums[0];
       yield* run(t.edge - 6);
       // (is the first ball far enough out as he passes it? then all are, and he runs on; else he stands until it is right out)
-      const out = () => -Math.sin(q.speed * (level.time + 6 / 9 + .42) + q.phase); if (out() < .5) yield* b.until(() => out() > .95, {}, 600, 'the wave'); yield* b.hold({}, b.waveLate ?? 0);
+      const out = () => -Math.sin(q.speed * (level.time + 6 / 9 + .42) + q.phase); if (out() < .5 || b.waveLate) yield* b.until(() => out() > .95, {}, 600, 'the wave'); yield* b.hold({}, b.waveLate ?? 0);
       // (the last pad is a bed of arrows: he comes down on it with Jump held, and is thrown over the last gap)
       for (let i = 0; i < t.n - 1; i++) { yield* run(t.edge + i * t.step - 1); yield* b.jump(2, steer(0)); if (i < t.n - 2) yield* b.land(steer(0)); }
       let k = 0; yield* b.until(() => p.vVel > 15, () => ({ ...steer(0)(), jump: !b.noHold && ++k > 6 }), 90, 'the bed of arrows'); yield* b.hold({ ...on, jump: !b.noHold }, 4); yield* b.land(steer(0));
