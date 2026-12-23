@@ -205,6 +205,11 @@ export class KitePuppet {
         if (morphs?.length) morphs[0] = stretchableBoneVolumeMorphInfluence(bone, stretchableBoneShaftLengthRatio(bone, from, to), morphs[0]);
       }
       this.joint(`${mid}-${side}`).position.y *= used;
+      // (what he wears on it goes with it, or it comes away at the ankle: the sock, and the hem of his shorts)
+      for (const worn of this.joint(`${root}-${side}`).children) if ((worn as THREE.Mesh).isMesh) {
+        worn.position.y *= used; worn.scale.multiply(this.v.set(1 / Math.sqrt(used), used, 1 / Math.sqrt(used)));
+      }
+      if (root === 'hip') this.hem(side, (this.body.getObjectByName(`shorts-leg-length-${side}`)?.scale.y ?? 1) * used);
     }
     const k = THREE.MathUtils.clamp(lengths['deform.torso.length'] ?? 1, .55, 1.5);
     if (Math.abs(k - 1) < 1e-4) return;
@@ -212,14 +217,21 @@ export class KitePuppet {
     const morphs = (this.body.getObjectByName('meshy-torso-surface') as THREE.Mesh | undefined)?.morphTargetInfluences;
     if (morphs && morphs.length >= 2) for (const i of [0, 1]) morphs[i] = (1 + morphs[i]) / Math.sqrt(meshyTorsoLengthRatio(k)) - 1;
   }
+  /** (as MeshyShortsComponent.setLegStretch: cloth lengthens with a thigh and folds over a short one) */
+  private hem(side: string, k: number): void {
+    const leg = this.body.getObjectByName(`shorts-leg-length-${side}`);
+    if (leg) leg.scale.y = THREE.MathUtils.clamp(k, 1, 1.75);
+  }
   /** Every joint of him at once: turned so, set where it is his own (`homes`), its segments this many times that
    * length. Nothing is left of the pose the game drew. */
   pose(turns: readonly THREE.Quaternion[], homes: readonly THREE.Vector3[], lengths: Readonly<Record<string, number>>): void {
-    // (his own lengths first, whatever they were drawn at, and then these)
-    const own: Record<string, number> = {};
-    for (const side of ['right', 'left'] as const) for (const [control, root] of [['arm.upper', 'shoulder'], ['arm.lower', 'elbow'], ['leg.upper', 'hip'], ['leg.lower', 'knee']]) {
+    // (his own lengths first, whatever they were drawn at, and then these. A bone is as long as its joints are apart
+    // on him, which is not how long it was modelled: any less and his shins stop short of his shoes)
+    const own: Record<string, number> = {}, LIMBS = [['arm.upper', 'shoulder', 'elbow'], ['arm.lower', 'elbow', 'wrist'], ['leg.upper', 'hip', 'knee'], ['leg.lower', 'knee', 'ankle']];
+    const far = (name: string): number => homes[(KITE_JOINTS as readonly string[]).indexOf(name)].y;
+    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of LIMBS) {
       const bone = directStretchableBones(this.joint(`${root}-${side}`))[0], id = `deform.${control}.${side}.length`;
-      own[id] = (lengths[id] ?? 1) / (bone ? stretchableBoneLengthScale(bone) : 1);
+      own[id] = (lengths[id] ?? 1) * (bone ? Math.abs(far(`${mid}-${side}`)) / (bone.metadata.baseLength * stretchableBoneLengthScale(bone)) : 1);
     }
     const chest = this.joint('chest').position.y, home = homes[3].y;
     own['deform.torso.length'] = (lengths['deform.torso.length'] ?? 1) * (Math.abs(chest) > .02 ? home / chest : 1);
@@ -227,9 +239,10 @@ export class KitePuppet {
     this.joints.forEach((node, i) => { node.position.copy(homes[i]); node.quaternion.copy(turns[i]); });
     const torso = THREE.MathUtils.clamp(lengths['deform.torso.length'] ?? 1, .55, 1.5);
     for (const name of ['chest', 'neck', 'clavicle-right', 'clavicle-left']) this.joint(name).position.y *= torso;
-    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of [['arm.upper', 'shoulder', 'elbow'], ['arm.lower', 'elbow', 'wrist'], ['leg.upper', 'hip', 'knee'], ['leg.lower', 'knee', 'ankle']]) {
-      const bone = directStretchableBones(this.joint(`${root}-${side}`))[0];
-      this.joint(`${mid}-${side}`).position.y *= bone ? stretchableBoneLengthScale(bone) : lengths[`deform.${control}.${side}.length`] ?? 1;
+    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of LIMBS) {
+      const bone = directStretchableBones(this.joint(`${root}-${side}`))[0], end = this.joint(`${mid}-${side}`);
+      end.position.y = bone ? Math.sign(end.position.y) * bone.metadata.baseLength * stretchableBoneLengthScale(bone) : end.position.y * (lengths[`deform.${control}.${side}.length`] ?? 1);
+      if (root === 'hip') this.hem(side, lengths[`deform.${control}.${side}.length`] ?? 1);
     }
   }
   /** Squash the skull alone: across, up and out of the face. */

@@ -7592,7 +7592,8 @@ export class Player {
     f.dt = dt; f.time = this.runTime;
     f.mode = this.state === 'dead' || this.state === 'gameover' ? 'dead' : this.kiteTowing && !this.kiteDock ? 'tow' : 'foot';
     f.grounded = this.grounded; f.grinding = this.state === 'grind';
-    f.forward.copy(this.axisF); f.right.copy(this.axisL);
+    // (not axisL: rubbing along a kerb leaves that the other way round until the next step)
+    f.forward.copy(this.axisF); f.right.set(-this.axisF.z, 0, this.axisF.x);
     f.speed = this.speed; f.climb = this.vVel; f.lateral = this.kiteMotion.lateral;
     f.road = this.kiteFrame.y; f.flight = span ? span.at[1] - this.kiteD : 0;
     this.kiteStage.present(f);
@@ -7653,6 +7654,7 @@ export class Player {
         this.breakApart.request('air', velocity, true, under && Math.abs(under.y - at.y) < 1.2 ? under : null, { style, origin });
       },
       gloves: () => this.syncRiggedCartoonHands(),
+      grip: hand => { const glove = hand ? this.gloveLeft : this.gloveRight; if (glove) setCartoonGlovePose(glove, CARTOON_GLOVE_POSES.grab); },
       joints: () => this.ragdollPoseJoints(), homes: () => this.bailPivotHomes(), solids: () => this.runLevel?.worldSolids ?? null,
     };
   }
@@ -29424,11 +29426,11 @@ export class Player {
     if (!drama.fatalKind) {
       const lost = cause === 'pit' || !origin && this.groundHit?.lethal && this.pos.y < this.kiteFrame.y - 2;
       const side = cause === 'balance' ? Math.sign(this.balance) // the way the needle went
-        : origin ? Math.sign(_renderDelta.copy(this.pos).sub(origin).dot(this.axisL)) : 0;
+        : origin ? Math.sign(_renderDelta.copy(this.pos).sub(origin).dot(this.kiteShown.right)) : 0;
       drama.fatal(lost ? 'fall' : cause === 'crush' ? 'crush' : cause === 'balance' ? 'balance' : 'hit', side || this.stance);
     }
     this.captureWipeoutVelocity(BAIL_TARGET);
-    if (this.kiteSwing.active) BAIL_TARGET.addScaledVector(this.axisL, this.kiteSwing.vx);
+    if (this.kiteSwing.active) BAIL_TARGET.addScaledVector(this.kiteShown.right, this.kiteSwing.vx);
     BAIL_TARGET.y = this.vVel;
     return !!this.kiteStage?.end(drama.fatalKind!, drama.fatalSide, BAIL_TARGET, origin);
   }

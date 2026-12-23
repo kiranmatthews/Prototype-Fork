@@ -51,6 +51,8 @@ export interface KiteStageHost {
   shatter(style: BreakApartStyle, velocity: THREE.Vector3, origin?: THREE.Vector3): void;
   /** The drawn gloves take their fingers from the rig's. */
   gloves(): void;
+  /** Close a hand (0 his right, 1 his left) round the bar: his own pose lets go of it as soon as he is dead. */
+  grip(hand: number): void;
 }
 
 /** Everything a near miss can do to him, as [rate, damping]. Each beat only says where these would like to be; the

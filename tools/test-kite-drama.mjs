@@ -49,7 +49,7 @@ const trace=(on,{level,player:p,CONST})=>{
 };
 let drawn;const {random}=Math;Math.random=()=>.5;
 
-await withSkateRuntime(async({THREE,Level,level,player:p,CONST})=>{
+await withSkateRuntime(async({server,THREE,Level,level,player:p,CONST})=>{
   drawn=trace(true,{level,player:p,CONST});Math.random=random;
   const {place,tick}=drive_({level,player:p,CONST});
   const pose=()=>{const out=[];p.bodyGroup.traverse(n=>out.push(...n.position.toArray(),n.quaternion.x,n.quaternion.y,n.quaternion.z,n.quaternion.w,...n.scale.toArray()));return out;};
@@ -61,6 +61,21 @@ await withSkateRuntime(async({THREE,Level,level,player:p,CONST})=>{
     if(before){pose().forEach((v,i)=>left=Math.max(left,Math.abs(v-before[i])));undone++;before=null;}return r;};
   const finite=label=>p.bodyGroup.traverse(n=>assert.ok(Number.isFinite(n.quaternion.x+n.quaternion.w+n.position.x+n.position.y+n.position.z+n.scale.x),`${label}: ${n.name||n.type} is somewhere`));
   const held=()=>{const k=p.kiteVisual;return k&&p.kiteTowing?Math.max(...k.gripErrors):0;};
+  // However far he is stretched he is in one piece: a bone goes from its joint to the next, his socks go down to his
+  // shoes and his shorts as far along the thigh as they did. A hand that has hold of the bar is closed round it.
+  const {directStretchableBones,stretchableBoneLengthScale}=await server.ssrLoadModule('/src/character/stretchableBone.ts');
+  const named=name=>{const node=p.bodyGroup.getObjectByName(name);assert.ok(node,`he has a ${name}`);return node;},box3=new THREE.Box3();
+  let stretched=1,shortest=1,closed=0;
+  const whole=label=>{for(const side of ['right','left']){
+    for(const [from,to] of [['shoulder','elbow'],['elbow','wrist'],['hip','knee'],['knee','ankle']]){
+      const bone=directStretchableBones(named(`${from}-${side}`))[0],drawn=bone.metadata.baseLength*stretchableBoneLengthScale(bone),apart=Math.abs(named(`${to}-${side}`).position.y);
+      assert.ok(Math.abs(drawn-apart)<.004,`${label}: his ${side} ${from} is ${drawn.toFixed(3)} m long and the ${to} ${apart.toFixed(3)} m away`);
+      if(from==='knee'){stretched=Math.max(stretched,apart/.353);shortest=Math.min(shortest,apart/.353);}}
+    const sock=named(`sock-${side}`),ankle=named(`ankle-${side}`).position.y;sock.updateMatrix();
+    const end=box3.setFromBufferAttribute(sock.geometry.attributes.position).applyMatrix4(sock.matrix).min.y;
+    assert.ok(Math.abs(end-ankle)<.012,`${label}: his ${side} sock ends ${(end-ankle).toFixed(3)} m off his shoe`);}};
+  const grips=(label,hands)=>hands.forEach((on,i)=>{if(!on)return;closed++;
+    const curl=named(`finger-middle-proximal-${i?'left':'right'}`).rotation.x;assert.ok(curl>.5,`${label}: his ${i?'left':'right'} hand is closed on the bar (${curl.toFixed(2)})`);});
 
   // Every way to go: its own performance, moving as it should, and the course back afterwards.
   for(const kind of KINDS){
@@ -72,7 +87,8 @@ await withSkateRuntime(async({THREE,Level,level,player:p,CONST})=>{
     assert.ok(wreck.active&&wreck.kind===kind,`${kind}: has the performance of its own, not ${wreck.kind}`);
     const from=new THREE.Vector3(...wreck.diagnostics.hips),phases=new Set();let far=0,frames=0,gone=-1;
     while(p.state==='dead'&&frames<400){tick();frames++;if(p.state!=='dead')break;finite(kind);
-      const w=wreck.diagnostics;phases.add(w.phase);far=Math.max(far,from.distanceTo(new THREE.Vector3(...w.hips)));
+      const w=wreck.diagnostics;phases.add(w.phase);if(!w.broken)whole(kind);grips(kind,w.held);
+      if(kind==='wall'&&frames===12)assert.ok(w.hips[2]>-100&&w.hips[2]<-99.5,`flat to the wall (${(w.hips[2]+100).toFixed(2)} m from it)`);far=Math.max(far,from.distanceTo(new THREE.Vector3(...w.hips)));
       if(gone<0&&!w.held[0]&&!w.held[1])gone=frames;}
     assert.ok(frames>90&&frames<200,`${kind}: he is put back, after ${frames} steps`);
     assert.ok(far>.5,`${kind}: he goes somewhere (${far.toFixed(2)} m)`);
@@ -91,6 +107,17 @@ await withSkateRuntime(async({THREE,Level,level,player:p,CONST})=>{
   assert.equal(p.kiteDrama.fatalKind,'hit');assert.equal(p.kiteDrama.fatalSide,1,'thrown away from what hit him');
   let one=0;while(p.state==='dead'){tick();const h=p.kiteStage.wreck.diagnostics.held;if(p.state==='dead'&&h[0]!==h[1])one++;}
   assert.ok(one>25,`hung by one hand for ${one} steps`);report.deaths.hitAloft={oneHand:one};
+
+  assert.ok(stretched>1.2&&shortest<.98,`drawn out and pressed short along the way (${shortest.toFixed(2)} to ${stretched.toFixed(2)})`);
+  report.onePiece={shin:[+shortest.toFixed(2),+stretched.toFixed(2)],handsClosed:closed};
+
+  // Told 'wall' where there is only the side of one, he goes along that and never into it.
+  place(256,-4);for(let i=0;i<200&&!(p.kiteDrama.scrapeSide&&p.kiteDrama.scrapeSeconds>.1);i++)tick({moveX:-1});
+  assert.ok(p.kiteDrama.scrapeSide,'he is along the wall');
+  p.blastCheck=function(){delete p.blastCheck;p.kiteDrama.fatal('wall',0);p.die('wall');};tick({moveX:-1});
+  assert.equal(p.kiteDrama.fatalKind,'wall');assert.equal(p.kiteStage.wreck.kind,'scrape','ground along what is beside him');
+  let nearest=Infinity;while(p.state==='dead'){const w=p.kiteStage.wreck.diagnostics;if(!w.broken)whole('beside');nearest=Math.min(nearest,w.hips[0]+6.5);tick();}
+  assert.ok(nearest>0&&nearest<.7,`against it, not through it (${nearest.toFixed(2)} m)`);report.beside=+nearest.toFixed(2);
 
   // Close calls: seen, and then gone to exactly nothing, with him drawn as the game posed him.
   for(const kind of ['clip','lip','sand','landing','kick','dismount']){
@@ -112,6 +139,22 @@ await withSkateRuntime(async({THREE,Level,level,player:p,CONST})=>{
   }
   assert.ok(left<1e-9&&undone>1500,`all of it comes off again (${left} over ${undone} steps)`);report.undone=undone;
   stage.present=present;stage.reset=reset;stage.restore=restore;
+
+  // Knocked round one corner into the next he only catches the end of a wall: what he is flattened on is the wall.
+  const EDGE=-.6,FACE=-62.7,corner=new Level(new THREE.Scene(),{id:'kite-corner',name:'Corner',data:{v:1,name:'Corner',spawn:[0,.2,-20],killY:-10,kiteTow:true,
+    kiteRoute:{path:[[0,0,0],[0,0,-300]],release:290,wind:.45,fall:9},
+    components:[{t:'platform',p:[0,-.5,-140],s:[14,1,320]},{t:'wall',p:[2.2,0,-60.5],s:[4,6,1]},{t:'wall',p:[EDGE+2.5,0,FACE-.5],s:[5,6,1]},{t:'gate',p:[0,0,-290]}]}});
+  try{
+    p.respawn(corner,true);p.kiteMotion.reset(17);p.lives=9;let clipped=false;
+    const step=(o={})=>{p.step(CONST.fixedStep,makeInput(o),corner);corner.update(CONST.fixedStep);};
+    for(let i=0;i<400&&p.state!=='dead';i++){clipped||=p.kiteDrama.closeKind==='clip';step({spinPressed:!p.kiteDiagnostics?.started,moveX:clipped?0:middle(p).moveX});}
+    assert.ok(clipped&&p.kiteDrama.fatalKind==='wall','round the first and into the second');
+    const caught=p.pos.x-EDGE;assert.ok(caught<-.05&&caught>-.5,`by the shoulder: the middle of him goes past the end of it (${caught.toFixed(2)})`);
+    for(let i=0;i<14;i++)step();
+    const [x,,z]=p.kiteStage.wreck.diagnostics.hips;assert.equal(p.kiteStage.wreck.kind,'wall');
+    assert.ok(x>EDGE&&x<EDGE+.5&&z>FACE&&z<FACE+.5,`his chest is on it (${(x-EDGE).toFixed(2)} m in, ${(z-FACE).toFixed(2)} m off)`);
+    report.corner={caught:+caught.toFixed(2),flattened:+(x-EDGE).toFixed(2)};
+  }finally{corner.dispose();}
 
   // A kite tow with no route keeps the ending it has always had.
   const plain=new Level(new THREE.Scene(),{id:'kite-plain',name:'Plain tow',data:{v:1,name:'Plain tow',spawn:[0,.2,0],killY:-10,kiteTow:true,

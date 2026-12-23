@@ -65,8 +65,8 @@ export class KiteWreck {
   private floor = -Infinity; private readonly slope = new THREE.Vector3(0, 1, 0);
   /** Street or sea under the course, where the course itself has nothing. */
   private bottom: { y: number; wet: boolean } | null = null; private wet = false;
-  // What he ran into: a point of its face and the way that faces.
-  private readonly face = new THREE.Vector3(); private readonly n = new THREE.Vector3();
+  // What he ran into: a point of its face, the way that faces, and how far across he still has to go to be on it.
+  private readonly face = new THREE.Vector3(); private readonly n = new THREE.Vector3(); private aside = 0;
   private readonly blow = new THREE.Vector3(); private aloft = false;
   private press: THREE.Box3 | null = null;
   /** The top of what he tripped on; how far the lines fetch him back up; where he hangs by one hand. */
@@ -140,15 +140,16 @@ export class KiteWreck {
       // Run into the side of one that is already down, it is only another wall.
       if (box && box.min.y > from.y + .55) this.press = box; else this.kind = 'wall';
     }
-    if (this.kind === 'wall' || this.kind === 'trip') this.meet(from);
+    this.aside = 0;
+    if ((this.kind === 'wall' || this.kind === 'trip') && !this.meet(from) && this.kind === 'wall') this.beside(from);
     if (this.kind === 'trip') {
       const lid = this.scratch.copy(this.face).addScaledVector(this.n, -.25), over = this.host.ground(lid.x, lid.z, p.boardAt.y + 1.25);
       this.top = over && over.y > this.floor + .08 ? over.y : p.boardAt.y + .3;
     }
     if (this.kind === 'scrape') {
       this.n.copy(this.R).multiplyScalar(this.side);
-      const hit = this.host.wall(from.clone().addScaledVector(this.n, .3), from.clone().addScaledVector(this.n, -2.2), .8, 1.3);
-      if (hit && Math.abs(hit.normal.dot(this.R)) > .6) { this.face.copy(hit.point); this.n.copy(hit.normal).setY(0).normalize(); }
+      const hit = this.host.wall(from.clone().addScaledVector(this.n, .6), from.clone().addScaledVector(this.n, -2.2), .8, 1.3);
+      if (hit && hit.normal.dot(this.n) > .6) { this.face.copy(hit.point); this.n.copy(hit.normal).setY(0).normalize(); }
       else this.face.copy(from).addScaledVector(this.n, -.46);
     }
     if (origin) this.blow.copy(from).sub(origin).setY(0);
@@ -157,12 +158,38 @@ export class KiteWreck {
     return true;
   }
 
-  /** The face ahead of him. */
-  private meet(from: THREE.Vector3): void {
-    const high = this.kind === 'trip' ? .35 : 1.35, low = this.kind === 'trip' ? .12 : .5;
-    const hit = this.host.wall(from.clone().addScaledVector(this.F, -.7), from.clone().addScaledVector(this.F, 3.2), low, high);
+  /** The face ahead of him. He may only have caught the end of it: `aside` is how far across his chest has to go to be on it. */
+  private meet(from: THREE.Vector3): boolean {
+    const trip = this.kind === 'trip', point = new THREE.Vector3(), normal = new THREE.Vector3();
+    const cast = (x: number, reach: number): boolean => {
+      const at = from.clone().addScaledVector(this.R, x);
+      const hit = this.host.wall(at.clone().addScaledVector(this.F, -.7), at.addScaledVector(this.F, reach), trip ? .12 : .5, trip ? .35 : 1.35);
+      if (!hit || hit.normal.dot(this.F) > -.3) return false;
+      point.copy(hit.point); normal.copy(hit.normal).setY(0).normalize();
+      return true;
+    };
     this.n.copy(this.F).multiplyScalar(-1); this.face.copy(from).addScaledVector(this.F, .8);
-    if (hit && hit.normal.dot(this.F) < -.3) { this.face.copy(hit.point); this.n.copy(hit.normal).setY(0).normalize(); }
+    const caught = [0, -.2, .2, -.4, .4, -.6, .6, -.8, .8].find(x => cast(x, 1.3)) ?? (cast(0, 3.2) ? 0 : null);
+    if (caught === null) return false;
+    this.face.copy(point); this.n.copy(normal);
+    const on = (x: number): boolean => cast(x, 3.2) && normal.dot(this.n) > .8 && Math.abs(point.sub(this.face).dot(this.n)) < .3;
+    let low = caught, high = caught;
+    while (low > caught - 1.5 && on(low - .1)) low -= .1;
+    while (high < caught + 1.5 && on(high + .1)) high += .1;
+    const now = this.s2.copy(this.at).sub(from).dot(this.R);
+    // (only as far as that takes: past the end of a wall is where he can still be seen)
+    this.aside = (high - low > .5 ? clamp(now, low + .12, high - .12) : (low + high) / 2) - now;
+    return true;
+  }
+  /** There is nothing ahead of him: it was the side of what he was already against, so he goes along that. */
+  private beside(from: THREE.Vector3): void {
+    let near = 1.3;
+    for (const side of [1, -1]) {
+      // (he is drawn hard up against it, so from well clear of it)
+      const hit = this.host.wall(from.clone().addScaledVector(this.R, .6 * side), from.clone().addScaledVector(this.R, -1.3 * side), .5, 1);
+      const off = hit && hit.normal.dot(this.R) * side > .6 ? Math.abs(this.s2.copy(hit.point).sub(from).dot(this.R)) : near;
+      if (off < near) { near = off; this.side = side; this.kind = 'scrape'; }
+    }
   }
   /** What is under him now. */
   private look(above = .5): void {
@@ -202,6 +229,7 @@ export class KiteWreck {
     this.t += f.dt; this.since += f.dt;
     p.save();
     if (this.limp) this.roll(f, p); else this[this.kind](f, p);
+    for (let i = 0; i < 2; i++) if (this.held[i] && !this.flown) this.host.grip(i);
     p.body.updateMatrixWorld(true);
     this.host.gloves();
     // (a deck that was thrown makes a splash of its own)
@@ -380,6 +408,9 @@ export class KiteWreck {
   private wall(f: KiteStageFrame, p: KitePuppet): void {
     const dt = f.dt, n = this.n, into = this.scratch.copy(this.at).sub(this.face).dot(n);
     const front = n.clone().multiplyScalar(-1), REST = .21;
+    // (whatever part of him it caught, it stops all of him: across, until there is wall behind his chest)
+    const across = this.aside * (1 - Math.exp(-24 * dt));
+    this.at.addScaledVector(this.R, across); this.aside -= across;
     if (this.phase === 0) {
       // On it in two or three steps. He sees it.
       this.go(POSES.brace, 34, .7);
@@ -408,7 +439,7 @@ export class KiteWreck {
       this.long = { torso: -.15, arms: [this.flown ? .1 : .9, this.flown ? .1 : .9], legs: [.25, .25], skull: .75 };
       this.at.addScaledVector(n, REST - into);
       this.at.y -= .22 * dt;
-      this.bear(front, UP, 30, dt);
+      this.bear(front, UP.clone().addScaledVector(this.R, this.aside), 30, dt);
       const shiver = Math.exp(-9 * this.since) * .05;
       this.at.addScaledVector(this.R, Math.sin(this.since * 88) * shiver * .5); this.at.y += Math.cos(this.since * 88) * shiver * .3;
       this.figure(f, p);
