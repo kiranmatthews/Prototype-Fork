@@ -183,7 +183,7 @@ export class GorgonRig {
     this.grip.l = this.grip.r = false;
   }
 
-  /** Her head hauled down over the wagon's rear by a caught lock, and both hands to its root. */
+  /** Her head down over the wagon's rear, hauled there by a caught lock or put there to look along the line. */
   yank(x: number, y: number, z: number, strain: number): void {
     this.headAt.want.set(x, y, z);
     this.chestAt.want.set(x * .35, lerp(5.6, 4.7, strain), lerp(-3.2, -2.2, strain));
@@ -207,15 +207,16 @@ export class GorgonRig {
     return out.set(this.at.x + Math.cos(a) * r, MIRROR.y + Math.sin(a) * r, this.at.z + MIRROR.z + .5);
   }
 
-  /** The glasses: on her nose, or in the air (level space, thrown over the rider's head), or away. */
+  /** The glasses: on her nose, or in the air (in the wagon's frame), or away. */
   private flung: { at: THREE.Vector3; was: THREE.Vector3; v: THREE.Vector3; t: number } | null = null;
   wear(on: boolean): void {
     this.flung = null; this.head.add(this.glasses); this.glasses.position.set(0, .16, 1.42); this.glasses.rotation.set(0, 0, 0); this.glasses.scale.setScalar(1); this.glasses.visible = on;
   }
+  /** Knocked off it: up over her own shoulder, over the top of the mirror, and gone behind it. */
   flingGlasses(): void {
-    this.headPose(1, _d, _q); const at = new THREE.Vector3(0, .3, 1.7).applyQuaternion(_q).add(_d).add(this.at);
-    this.flung = { at, was: at.clone(), v: new THREE.Vector3(3.4, 8.5, 6), t: 0 };
-    this.root.parent?.add(this.glasses); this.glasses.position.copy(at);
+    this.headPose(1, _d, _q); const at = new THREE.Vector3(0, .3, 1.7).applyQuaternion(_q).add(_d);
+    this.flung = { at, was: at.clone(), v: new THREE.Vector3(5, 23, (MIRROR.z - at.z) / .5), t: 0 };
+    this.body.add(this.glasses); this.glasses.position.copy(at);
   }
 
   step(dt: number, speed: number): void {
@@ -225,7 +226,7 @@ export class GorgonRig {
     this.jolt = Math.max(0, this.jolt - dt * 3);
     if (this.flung) {
       const f = this.flung; f.t += dt; f.was.copy(f.at); f.v.y -= 15 * dt; f.at.addScaledVector(f.v, dt);
-      if (f.t > 3) { this.flung = null; this.glasses.visible = false; }
+      if (f.t > .8) { this.flung = null; this.glasses.visible = false; }
     }
   }
 

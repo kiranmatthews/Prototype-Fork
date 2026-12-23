@@ -13,7 +13,7 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // Part two steps the debug stops (K and L): the three rounds and the finale, each on its own line, with ground
 // under him.
 // Part three plays the fight by device input alone: dodging her strikes and grinding the lock that sticks;
-// grinding both broods to pieces; keeping behind the statues and climbing her hair where it has turned to
+// grinding both broods to pieces; keeping behind the barricades and climbing her hair where it has turned to
 // stone; wearing her last three locks through while she shakes them and throws things; and in the finale,
 // lighting her mirror by grinding, up her tail, past the look, and away from her head to the end of the line.
 // Part four dies in that getaway: she stays beaten, and only the getaway is to do again.
@@ -87,9 +87,9 @@ class Pilot {
       const to = lying.sort((a, b) => Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[0];
       return this.steer(to.x, this.s > to.from + .6 && Math.abs(to.x - this.x) < 1.8 && this.tap(6));
     }
-    // Her stare: be behind something that is stone already.
-    const cover = d.covers.at(-1);
-    if (cover && !(d.gaze.flare > 0 && d.covers.length === 1) && this.aware(`cover ${d.beat[0]}${cover.lane}`, /charge|dark|flare|torn|breathe|unmask/.test(d.beat))) {
+    // Her stare: the lanes to be in are gold, and a barricade stands up in each of them. In behind the nearest.
+    const cover = d.covers.filter(one => one.gap > 0).sort((a, b) => Math.abs(a.lane - lane) - Math.abs(b.lane - lane))[0];
+    if (cover && (this.aware('cover', d.beat === 'charge') || d.beat === 'flare')) {
       if (cover.lane === lane) return on ? keep() : this.steer(laneX(lane), this.tap(20));
       return on ? this.do(this.hop(laneX(lane + Math.sign(cover.lane - lane)), 3)) : this.steer(laneX(cover.lane));
     }
@@ -351,7 +351,43 @@ await withBlockworksRuntime(async r => {
     },
 
     /** [stare] There is a barricade to hide behind, in time, and it is never in his way. */
-    stare() {},
+    stare() {
+      // From the last lock of round one to the end of round two.
+      at(0); boss.shown.add('overture').add('brood 1'); boss.health = last.health = 8;
+      const { glasses } = boss.rig, lights = []; let light = null, shade = 1, worn = 0;
+      const look = () => {
+        if (d.health > 7) { assert.ok(glasses.visible, 'she keeps her glasses on for the first round'); worn = r.frame; return; }
+        assert.ok(!glasses.visible || r.frame - worn < 60, 'and they go with the last lock of it');
+        if (d.stop < 1 || p.state === 'dead') return;
+        const up = boss.gaze.barricades.filter(one => one.top > .3), gaps = up.map(one => round(one.s - d.rider.s)), lane = d.rider.lane;
+        assert.ok(gaps.every(gap => gap > 2), `none of them stands at his side, or behind him (${gaps} in ${d.beat})`);
+        if (d.gaze.flare > 0) {
+          if (!light) {
+            lights.push(light = { stood: Math.max(0, ...d.covers.filter(one => Math.abs(one.lane - lane) <= 1).map(one => one.up)), shade });
+            assert.ok(light.stood >= 1.1, `one stood no further off than the next lane, and in good time (from lane ${lane}: ${JSON.stringify(d.covers)})`);
+          }
+          if (up.some(one => one.lane === lane)) assert.ok(Math.max(d.gaze.open, light.shade) < .1, `behind one he is in its shade before the light, and to the end of it (${light.shade}, ${d.gaze.open})`);
+        } else light = null;
+        shade = d.gaze.open;
+      };
+      run(new Pilot(r), 90, () => { look(); return d.stop > 1; }); assert.equal(d.stop, 2, `round two is played to its end (${d.beat}, ${d.health} left)`);
+      assert.ok(lights.length >= 10, `and the light let go ten times in it (${lights.length})`); report.stood = Math.min(...lights.map(one => one.stood));
+      for (const stop of [1, 2, 3]) { at(stop); step({}); assert.ok(!glasses.visible, `and no glasses at stop ${stop}`); }
+      // Behind one he is safe at any pace: at none, and flat out on his board.
+      for (const [name, sample] of [['stands still', () => ({})], ['goes flat out', () => ({ moveY: 1, jumpHeld: p.freeSkate || r.frame % 60 < 42 })]]) {
+        at(1); boss.shown.add('brood 1'); let pace = null; run({ sample }, 20, () => { if (d.gaze.flare > 0) pace ??= d.rider.pace; assert.notEqual(p.state, 'dead', `a rider who ${name} is safe behind his`); return pace !== null && d.beat === 'breathe'; });
+        assert.notEqual(pace, null, `no light for a rider who ${name}`); report[name] = pace;
+      }
+      // On foot he makes for the lane he is called to; and he is never called to one off a deck that would run out under him on the way.
+      at(1); boss.shown.add('brood 1').add('stare'); const deck = ahead => boss.track.deckAt(d.rider.s + ahead); let calls = 0, was = '';
+      run({ sample: () => { const to = d.covers.map(one => laneX(one.lane) - d.rider.x).sort((a, b) => Math.abs(a) - Math.abs(b))[0] ?? 0; return { moveY: 1, moveX: clamp(to * 2, -1, 1) }; } }, 20, () => {
+        if (d.beat === 'charge' && was !== 'charge') { calls++; assert.ok(!deck(0) || deck(9), `called to lanes ${d.covers.map(one => one.lane)} with the end of the deck in front of him`); }
+        was = d.beat; return calls > 0 && !deck(0); });
+      assert.ok(calls > 0 && p.state !== 'dead', 'and comes to the end of it alive');
+      // And out from behind them he is stone.
+      at(1); boss.shown.add('brood 1').add('stare'); const blind = new Pilot(r); cause = null;
+      run({ sample: d => blind.sample({ ...d, covers: [] }) }, 20, () => p.state === 'dead'); assert.deepEqual([cause, d.beat], ['stone', 'flare'], 'out in the open he is turned to stone');
+    },
 
     /** Half a minute into a run of grinds, when the needle is at its worst, there is still time to see it go. */
     needle() {
