@@ -2,11 +2,13 @@ import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import { letters } from '../../parkKit/letters';
-import type { Zone } from '../../parkKit/plan';
+import type { PutOptions, Zone } from '../../parkKit/plan';
+import { surface, type Surface } from '../../parkKit/surfaces';
 import { painted, stripe } from '../../parkKit/shore';
 import { EAST_COAST, FINALS, BATHS, SEA, STANDS, Y, bank } from './lines';
 import { podium, scoreTower, stand } from './props/buildings';
-import { flag } from './props/town';
+import { bench, boardStand, coolBox, crowdFence, lightMast, mediaTower, peakTent, speakerMast, tripodCamera } from './props/contest';
+import { box, flag, framed, type Place } from './props/town';
 import { STEPS, type Site } from './site';
 
 // THE ARENA: the east basin of the baths (its walls belong to the one lip of them all), the deck of the finals beside it, and its stands.
@@ -37,7 +39,32 @@ const north = (x: number, y: number, s: number, n: number): Curve => C.straight(
 
 export function arena({ plan }: Site): void {
   const z = plan.zone('Arena');
-  deck(z); standRoad(z); grandstand(z); grandstandSteps(z); northEnd(z); overpass(z); southDeck(z);
+  deck(z); standRoad(z); grandstand(z); grandstandSteps(z); northEnd(z); overpass(z); southDeck(z); saturday(plan.zone('Contest at the arena'));
+}
+
+// ---- THE CONTEST'S SATURDAY: white, slim, on feet of its own, and where nobody rides -----------------------------------------------------
+
+/** The strip behind the stands, along the viaduct's street side: its middle (x), its height, and the step of what stands on it. It is counted from the road's axis to both sides, so the row is the same north and south of the portal. */
+const ROW = { x: 94.1, y: Y.second + .5, step: 4.3 } as const, stood = (k: number): number => AXIS + Math.sign(k) * (ROW.step * 1.5 + (Math.abs(k) - 1) * ROW.step);
+function saturday(z: Zone): void {
+  // THE ROW: seven coral flags and two light masts in one line, all the way along; a clipped hedge at their feet hides the backs of the stands. (The viaduct's
+  // parapet beside them is ground on: nothing here stops anybody.)
+  z.repeat([-2, -1, 1, 2, 4, 5, 6].map((k): Place => [ROW.x, ROW.y, stood(k), 62]), (q, p) => {
+    const at = framed(p as Place), pole = surface(); box(pole, at, [-.07, .07], [0, 9.2], [-.07, .07], [0, 1, 2, 3, 4]); box(pole, at, [.07, 1.8], [8.98, 9.06], [-.035, .035], [0, 1, 2, 4, 5]);
+    q.put('Row flag', 'rail-white', pole, { solid: false }); q.quad('Row flag cloth', 'flag-coral', [at([.12, 2.98, 0]), at([1.72, 2.98, 0]), at([1.72, 8.98, 0]), at([.12, 8.98, 0])]);
+  });
+  z.repeat([-.35, -13.2, -34.8].map((q): Point => [ROW.x, ROW.y, q]), (g, [x, y, q]) => {
+    const row = (name: string, paint: string, long: number, ribs: [number, number][]): void => g.loft(name, paint, C.straight([x, y, q + long], [x, y, q - long], 1e3), ribs, { solid: false, crease: 10 });
+    row('Row hedge', 'hedge', 4.6, [[.4, .2], [.44, .88], [.36, 1], [-.36, 1], [-.44, .88], [-.4, .2]]); row('Row trough', 'concrete', 4.7, [[.5, 0], [.5, .34], [-.5, .34], [-.5, 0]]);
+  });
+  z.repeat([-3, 3].map((k): Place => [ROW.x, ROW.y - .3, stood(k), 270]), (q, p) => lightMast(Object.assign(Object.create(q) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('foot')) q.put(name, paint, s, { ...o, solid: false }); } }), 'Light mast', p as Place));
+  mediaTower(z, 'Media tower', [63.4, Y.second, 44.4, 0]);
+  speakerMast(z, 'Speaker mast', [88.2, Y.bank, 33.4, 310], { boxes: 4 });
+  // THE RIDERS' TENT in the corner of the South Deck, between the podium and the arches: boards, a bench, cold drinks. Barriers behind it, along the drop to the sand.
+  const W = 279.5, T: Place = [89.35, Y.bank, 24.95, W], tent = framed(T), there = (r: number, o: number, turn = 0): Place => [...tent([r, 0, o]), W + turn];
+  peakTent(z, 'Riders tent', T, { size: 3.6, solid: false }); boardStand(z, 'Riders boards', there(-.1, -1.2), { colours: ['navy', 'timber-pale'] }); bench(z, 'Riders bench', there(1.2, .1, -90), 2.4); coolBox(z, 'Riders cool box', there(-1.3, .2, 90));
+  crowdFence(z, 'Riders barrier', C.straight([91.42, Y.bank, 21.9], [90.72, Y.bank, 28.1], 1e3));
+  tripodCamera(z, 'Crown camera', [78.4, hip(78.4, -18.6), -18.6, 285]);
 }
 
 /** Under the joint between the viaduct's edge, which is bent, and what is laid straight against it: stone shines through there, and not the sea. */
@@ -160,6 +187,5 @@ function southDeck(z: Zone): void {
   podium(z, 'Podium', [x, Y.bank, q, 180], wide);
   for (const [from, to, low, name] of [[E + 1.25, E, .55, 'Podium step 3'], [W - .7, W, .85, 'Podium step 2']] as const)
     z.loft(name, 'white', C.curve([[from, at(low) + .005, q], [to, at(1.2), q]]), (_, p) => [[half, at(low) - p[1]], [half, 0], [-half, 0], [-half, at(low) - p[1]]], { capPaint: 'white' });
-  for (const [px, pz, kind, size] of [[92.4, 24.6, 'broadleaf', 1.5], [91.5, 25.5, 'fern', 1.2], [92.7, 23.5, 'flowers', 1]] as const) z.plant(kind, [px, Y.bank, pz], size);
   z.rail(C.curve([[E + 1.6, at(.55), q + half], [E + 1.25, at(.55), q + half], [E, at(1.2), q + half], [W, at(1.2), q + half], [W - .7, at(.85), q + half], [W - wide - .02, at(.85), q + half]]), { bare: true });
 }

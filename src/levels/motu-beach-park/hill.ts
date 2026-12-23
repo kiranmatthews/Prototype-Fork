@@ -1,11 +1,12 @@
 import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import { fill } from '../../parkKit/fill';
-import type { Zone } from '../../parkKit/plan';
+import type { Stand, Zone } from '../../parkKit/plan';
 import { surface, type Surface } from '../../parkKit/surfaces';
 import { TOWN } from './coast';
-import { BATHS, Y, table, type XZ } from './lines';
-import { framed, house } from './props/town';
+import { BATHS, WEST_ROAD, Y, table, type XZ } from './lines';
+import { woods } from './props/green';
+import { box, framed } from './props/town';
 import type { Site } from './site';
 
 // THE HILL behind the town: one green back, 40 metres high, with the lookout and the reservoir let into its northern shoulder and the
@@ -38,7 +39,7 @@ export function hill(site: Site): void {
   site.keep(C.plot([1.9, .4, 47.2], [3.6, .4, 47.6], [2.9, .4, 50.6], [-1.2, .4, 51.4], [2.1, .4, 50]), { under: .3 });
   const rock = pile(z, site);
   gardenWall(z, rock);
-  houses(plan.zone('Houses'), rock);
+  villas(site, plan.zone('Gardens on the hill'), rock);
 }
 
 const chance = (seed: number): (() => number) => () => { seed = seed + 0x6D2B79F5 >>> 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -81,11 +82,13 @@ function pile(z: Zone, site: Site): Rock {
   // where a face cuts through what is ridden, though its corners stand clear of it, it is lowered
   const roof = (x: number, q: number): number => { let y = Infinity; for (const { c, box } of cuts) if (x > box[0] && x < box[2] && q > box[1] && q < box[3] && C.inside(c.line, x, q)) { const e = C.reach(c.line, x, q); y = Math.min(y, e.y - (e.distance > 1.2 ? 1 : .15)); } return y; };
   const spots = [[.33, .33], [.6, .2], [.2, .6], [.2, .2], [.48, .04], [.04, .48], [.48, .48], [.8, .1], [.1, .8], [.1, .1]] as const, low = points.map(p => p[1]);
-  for (let pass = 0; pass < 4; pass++) for (const f of faces) for (const [u, v] of spots) {
-    const [a, b, c] = f.map(i => points[i]), w = 1 - u - v, x = a[0] * u + b[0] * v + c[0] * w, q = a[2] * u + b[2] * v + c[2] * w, y = low[f[0]] * u + low[f[1]] * v + low[f[2]] * w, most = roof(x, q);
+  // (how high each spot may be: the same in every pass)
+  const under = faces.map(f => { const [a, b, c] = f.map(i => points[i]); return spots.map(([u, v]) => roof(a[0] * u + b[0] * v + c[0] * (1 - u - v), a[2] * u + b[2] * v + c[2] * (1 - u - v))); });
+  for (let pass = 0; pass < 4; pass++) faces.forEach((f, n) => spots.forEach(([u, v], spot) => {
+    const w = 1 - u - v, y = low[f[0]] * u + low[f[1]] * v + low[f[2]] * w, most = under[n][spot];
     // (the corner that is nearest gives way most, or a floor under the summit would pull the summit down)
     if (y > most) { const by = (y - most + .05) / (u * u + v * v + w * w); [u, v, w].forEach((share, k) => { low[f[k]] = Math.max(BASE - .4, low[f[k]] - by * share); }); }
-  }
+  }));
   // (and no needles: a corner stands at most so steeply over the highest of its neighbours)
   const beside: Set<number>[] = points.map(() => new Set()); for (const f of faces) for (const i of f) for (const j of f) if (i !== j) beside[i].add(j);
   for (let pass = 0; pass < 3; pass++) for (let i = 0; i < points.length; i++) { if (foots[i]) continue; let most = -Infinity; for (const j of beside[i]) most = Math.max(most, low[j] + .95 * Math.hypot(points[i][0] - points[j][0], points[i][2] - points[j][2])); low[i] = Math.min(low[i], most); }
@@ -127,17 +130,38 @@ function gardenWall(z: Zone, rock: Rock): void {
   z.loft('Garden wall', ['stone-pale', 'trim', 'trim', 'trim', 'trim', 'trim', 'stone-pale', 'stone-pale'], line, (_t, _p, i) => [[-.3, rel(low[i], i) - .8], [-.3, -.2], [-.38, -.2], [-.38, 0], [.4, 0], [.4, -.2], [.3, -.2], [.3, rel(low[i], i) - .8]], { crease: 20 });
   z.loft('Garden hedge', 'hedge', line, [[-.1, -.1], [-.24, .9], [-.1, 1.5], [.8, 1.6], [1.2, 1], [1.1, -.4]], { crease: 60 });
 }
-/** Houses on the hill: along its brow, where they look over the park, and down its flanks towards the sea. */
-function houses(z: Zone, rock: Rock): void {
-  const ground = (x: number, q: number): number => rock.at(x, q) ?? -99;
-  // [where, which way it looks, how wide, how deep, storeys, its plaster]
-  const list: readonly (readonly [number, number, number, number, number, 1 | 2, string])[] = [
-    [-33, 119, 338, 11, 7.5, 2, 'plaster'], [-19.5, 123.5, 352, 13, 8, 1, 'plaster-sand'], [-4.5, 124.5, 2, 12, 8.5, 2, 'plaster'], [10, 122.5, 12, 11, 7.5, 1, 'plaster-rose'], [22, 115.5, 30, 12, 7.5, 2, 'plaster'],
-    [-50, 107, 300, 11, 7.5, 1, 'plaster-sand'], [-56, 118, 285, 12, 8, 2, 'plaster'], [-46, 131, 230, 11, 7.5, 1, 'plaster-sage'], [-70, 107, 285, 10, 7, 1, 'plaster'], [-68, 125, 245, 11, 7, 2, 'plaster-rose'],
-    [36, 112, 75, 11, 7.5, 2, 'plaster-sand'], [31, 126, 130, 12, 8, 1, 'plaster'], [46, 121, 105, 10, 7, 1, 'plaster-sea'], [14, 137, 165, 12, 8, 2, 'plaster'], [-14, 142, 185, 11, 7.5, 1, 'plaster-rose'], [-31, 141, 205, 12, 7.5, 2, 'plaster'],
-  ];
-  list.forEach(([x, q, faces, wide, deep, storeys, wall], i) => {
-    const plan = framed([x, 0, q, faces]), spots = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 1], [0, 0]].map(([r, o]) => { const p = plan([r * wide / 2, 0, o * deep / 2]); return ground(p[0], p[2]); }), floor = Math.max(...spots) - .5, least = Math.min(...spots) - 1; if (least < -50) return;
-    house(z, [x, floor, q, faces], { wide, deep, storeys, wall, down: floor - least, seed: i });
-  });
+/** THE VILLAS ON THE HILL, along its brow and close behind the garden wall, each between two gardens, and one lower down on its western flank. [which, x, the height of its terrace, z, which way it looks, its size]. */
+const VILLAS: readonly (readonly ['long villa' | 'crossed villa' | 'stepped villa' | 'tall villa', ...place: Stand])[] = [
+  ['long villa', -8, 34.4, 128.4, 0], ['stepped villa', -53, 25, 111, 300], ['crossed villa', 29.5, 27.8, 119.5, 60],
+  ['crossed villa', -74, 11.6, 109, 283, .9], ['tall villa', -35, 28, 131.5, 255, .85],
+];
+/** What carries each of them, seen from its front: from its left to its right how far the house reaches, from its back to its front, and where the posts of its terrace stand. */
+const FEET = { 'long villa': [[-15.7, 15.7, -8.7, 3.1], [-6.2, .4, 7]], 'crossed villa': [[-14.7, 14.7, -8.7, 4.1], [-13.6, -2.6, 7.8]], 'stepped villa': [[-14.7, 14.7, -8.7, 4.5], [-11.8, -2.8, 6.2]], 'tall villa': [[-14.1, 14.1, -8.3, 5.1], [-1, 6.4, 13.8]] } as const;
+function villas(site: Site, z: Zone, rock: Rock): void {
+  const ground = (x: number, q: number): number => rock.at(x, q) ?? TOWN.street - .1, on = (x: number, q: number): Point => [x, ground(x, q) - .2, q];
+  for (const [kind, ...place] of VILLAS) site.town.stand(kind, place);
+  // (their own foundations go nine metres down, the posts twelve: where the hill falls away faster, stone goes on from there to the ground)
+  const stone = surface();
+  for (const [kind, x, y, q, faces, size = 1] of VILLAS) {
+    const at = framed([x, y, q, faces]), down = ([r0, r1, o0, o1]: readonly number[], top: number): void => {
+      const under = Array.from({ length: 45 }, (_, i) => { const p = at([(r0 + (r1 - r0) * (i % 9) / 8) * size, 0, (o0 + (o1 - o0) * Math.floor(i / 9) / 4) * size]); return ground(p[0], p[2]) - y; }), low = Math.min(...under);
+      if (low < top * size) box(stone, at, [r0 * size, r1 * size], [low - 1, (top + .4) * size], [o0 * size, o1 * size], [0, 1, 2, 3, 4]);
+    };
+    const [house, posts] = FEET[kind]; down(house, -9); for (const r of posts) down([r - .7, r + .7, 7.2, 8.8], -12);
+  }
+  z.put('Villa foundations', 'stone', stone, { solid: false });
+  // (whether a place lies under a villa, or so near to one)
+  const built = (x: number, q: number, near = 0): boolean => VILLAS.some(([, px, , pz, faces = 0, size = 1]) => { const s = Math.sin(faces * RAD), c = -Math.cos(faces * RAD), dx = x - px, dz = q - pz; return Math.abs(dx * c - dz * s) < 15.4 * size + near && Math.abs(dx * s + dz * c) < 9.4 * size + near; });
+  const area = (...p: readonly XZ[]): Curve => ({ closed: true, points: p.map(([x, q]) => [x, 0, q]) }), wall = C.lift(GARDEN_WALL, 0);
+  woods(z, 'Shrubs', [area([-76, 88], [-60, 92], [-45, 92.4], [-41, 95], [-37, 99.4], [-35, 105], [-31, 110], [-25, 114], [-12, 116], [2, 113.6], [18, 105], [22.4, 101], [27, 98.8], [44, 101.4], [55.4, 101.6], [62.4, 96.6], [66.4, 90], [69, 93], [66, 102], [60, 109], [54, 118], [44, 127], [26, 128], [8, 124], [-30, 124], [-46, 118], [-62, 112], [-72, 102], [-82, 98])],
+    (x, q) => ground(x, q) + .9, { every: 4.4, dense: 1, size: [.36, .56], seed: 5, clear: (x, q) => built(x, q, 1.8) || C.reach(wall, x, q).distance < 3.4 });
+  // (low plants on the bank and at the wall's foot behind the reservoir, and in one more row along the hedge's garden side)
+  const beds: readonly (readonly [from: number, to: number, off: number, side: 'left' | 'right', kind: 'broadleaf' | 'fern'])[] = [[1, 92, 1.4, 'left', 'broadleaf'], [3, 43, 3.4, 'left', 'fern'], [32, 38, 5.2, 'left', 'broadleaf'], [48, 86, 3, 'left', 'fern'], [111, 126, 1.5, 'left', 'broadleaf'], [113, 125, 3.6, 'left', 'fern'], [1, 128, 2.5, 'right', 'broadleaf'], [20, 126, 4.6, 'right', 'broadleaf']];
+  for (const [from, to, off, side, kind] of beds) { const line = C.offset(wall, off, side); for (let s = from; s < to; s += 2.6) {
+    const [x, , q] = C.pointAt(line, s), free = C.reach(WEST_ROAD, x, q).distance - 4.1; if (free > .7 && !built(x, q, .4)) z.plant(kind, on(x, q), Math.min(1.15 + .4 * rough(x, q), .35 + free * .7), Math.round(rough(q, x) * 36) * 10);
+  } }
+  for (const [x, q, rise] of [[12, 117, 31], [16, 122.5, 27], [13.5, 127.5, 24], [-27.4, 121, 26]] as const) z.pine(on(x, q), rise, x * 7);
+  for (const [x, q, rise] of [[-38, 111, 16], [-57, 135, 15], [48, 118, 14]] as const) z.tree(on(x, q), rise, x * 9);
+  for (const [x, q, rise] of [[-66, 128, 9], [-48, 141, 9], [54, 108, 8], [50, 124, 9]] as const) z.round(on(x, q), rise, x * 13);
+  for (const [x, q, rise] of [[-61, 97, 16], [-62.3, 100.4, 13], [-66.5, 122.5, 17], [-71, 127, 14], [-83, 96, 15], [-86.5, 101, 13], [36, 107, 14], [40, 110, 17], [46, 127, 15], [39, 137, 13]] as const) z.palm(on(x, q), rise, x * 11);
 }

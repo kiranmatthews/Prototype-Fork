@@ -64,18 +64,42 @@ X is east and north is −Z. The origin lies between the turtle and the arena.
 
 | District | File | What stands there |
 |---|---|---|
-| **The lookout** | `lookout.ts`, `channels.ts`, `hill.ts` | The start gantry on a paved court. The reservoir, a round pond in a banked horseshoe. The spillway, the storm channel and the flume. The high road on its arches, with a high wall on the outside of its bend. At the channel's bend the band shell to ride round, and the fins, a wall of concrete blades. Behind it all the hill and its houses |
-| **The terraces** | `terraces.ts` | Three walls, planters, a pool block to ride round. Three flights of stairs with handrails, hubbas and gap walls. The Loose End, 52 m of rail from the second terrace to the arena. The Sea Loop, a road on arches over the surf |
+| **The lookout** | `lookout.ts`, `channels.ts`, `hill.ts` | The start gantry, eight metres past the brink, so that one drops in through it with the town under its beam. The reservoir, a round pond in a banked horseshoe, and behind its lip the Upper Walk with palms, seats and a café. The spillway, the storm channel and the flume. The high road on its arches, a high wall on the outside of its bend, a row of Norfolk pines beside it. On the shore the band shell to ride round, and the fins, slabs of concrete that hold the hill. Villas in their gardens along its brow |
+| **The terraces** | `terraces.ts` | Three walls. On the first ledge the garden terrace, slabs of stone among planting, with the Diving Stone that stands out over the wall; on the second the Spring, an old swimming pool. Three flights of stairs with handrails, hubbas and gap walls, and one row of palms all the way down beside them. In the great wall the Gallery, three glazed bays. The Sea Loop, a road on arches over the surf |
 | **The turtle** | `turtle.ts` | Fifty metres long, asleep in the baths. Its shore is a coping, its flippers are kickers, its shell is a dome to roll over |
-| **The baths** | `baths.ts` | The outer bank, one lip of 230 m from the storm channel's mouth to the breakwater and back; and the breakwater, a white shell that stands up into a wave with a barrel |
-| **The street** | `street.ts` | Market street under a folded canopy, planters, the long grind from the terrace over the bridge to the forum's court. A pool block, and the undercroft beneath it all |
-| **The forum** | `forum.ts` | The civic steps, seats and a stage, banks and quarters all round. The judges' pavilion over the arena, its seats empty |
-| **The arena** | `arena.ts` | The finals. In the middle of its long wall the Crown, nine metres over the bed. A road goes on over it, through the grandstand and up to the viaduct. Stands, the score tower with the town's clock, the podium, the Overpass (49 m of rail) |
-| **The viaduct** | `viaduct.ts` | A road on arches behind the stands, whose parapet is one grind of 155 m, to the finals platform in timber. Under it the beach and the shore break. Out in the sea the Rip, a ring of rail through the sea arch |
+| **The baths** | `baths.ts` | The outer bank, one lip of 230 m from the storm channel's mouth to the breakwater and back; the Long Boat, a spine of timber in the shape of a boat; and the breakwater, a white shell that stands up into a wave with a barrel. On its sea side the Sun Steps go down to the water. Ladders, a lifeguard's chair and a sluice say what the place is for the rest of the year |
+| **The street** | `street.ts` | The market, a stone platform under a folded canopy, with fruit on its tables. The footbridge on its two arched girders. The Long Grind from the terrace over the bridge to the forum's court. The undercroft with a walled quarter that nobody sees from the street, and the Loose End, 52 m of rail from the second terrace to the arena |
+| **The forum** | `forum.ts` | The civic steps, two tiers of cut stone on two axes, seats, banks and quarters all round. The judges' pavilion over the arena, its seats empty. For the week: a stage of plywood, a screen, white flags |
+| **The arena** | `arena.ts` | The finals. In the middle of its long wall the Crown, nine metres over the bed. A road goes on over it, through the grandstand and up to the viaduct. Stands with a hedge along their backs, the score tower with the town's clock, the podium, the riders' tent, the Overpass (49 m of rail) |
+| **The viaduct** | `viaduct.ts` | A road on arches behind the stands, whose parapet is one grind of 155 m, to the finals platform, plywood on scaffolding. Under it the beach and the shore break, and in three of its arches a café, boats for hire and a workshop for surfboards. Out in the sea the Rip, a ring of rail through the sea arch |
 | **The west** | `west.ts` | The surf club on its porch, which ends in the Noserider, a springing deck fifteen metres long, with a dune to land on. The slip, the lifeguard's tower, the great tree with the Lei round it, a long seat |
 | **The pier** | `pier.ts` | A stem, a quay and a wooden ship on the slip, ridden inside. One line, the String, runs 143 m from the beach steps round the ship's rail |
 
 There is nobody in the park yet: the stands, the judges' seats and the podium are empty on purpose.
+
+## The town
+
+The park lies on a point in the middle of a bay, between two green capes, and the town runs round it from cape to cape. It is
+drawn to be looked at from the park. Only the ends of its promenades, the beach and the yard by the quay touch ridden ground.
+
+| Part | File | What stands there |
+|---|---|---|
+| **The ground** | `coast.ts` | The bay with its long beach and sea wall in the west, the quay and the mole in the east, 0.9 km of street round it, promenades, the ridge with its woods, the two capes. Everything else stands along its lines (`BEACH_WALL`, `QUAY`, `STREET`); `beside(...)` gives a place so many metres along one and so many off it |
+| **The west town** | `westside.ts` | The promenade under Norfolk pines and palms, the hotel in the middle of a front of flats, loungers in rows, bathing cabins, the lighthouse on the cape. At its near end the visitors' entrance, and on a groyne in the bay the town's name |
+| **The harbour** | `harbour.ts` | The marina behind its mole, a restaurant on piles, the harbour office, the ferry. Over the quay the old houses, the market hall, flats round the bend. On the quay square the contest's yard with the television vans |
+| **The middle** | `centre.ts` | The town hall and its clock tower, a library, the street round the hill, houses up the valley |
+| **The horizon** | `horizon.ts` | Other islands, yachts |
+
+**Everything people use is 1.6 times its size in the world**, for the rider is 2.72 m tall: a storey is 4.4 to 4.8 m high, a door
+3.4 m, a railing 1.65 m, a street lamp 8.6 m, a car 6.9 m long. Ledges, rails and stairs that are ridden keep the sizes the board
+likes.
+
+**What stands in many places is built once.** `props/stock.ts` holds the houses, flats, shops, lamps, seats and parked cars of the
+whole town. A district says where one stands (`site.town.stand('long villa', [x, y, z, faces])`), and each kind is built at the end
+with all its places. The kits they come from are `props/street.ts` (what stands on a pavement), `props/houses.ts`,
+`props/harbour.ts` (boats, cars, the sea front) and `props/contest.ts` (what comes on lorries for the week).
+
+**Nobody gets lost in it.** The town's ground is marked `ward`: whoever comes down on it is taken back to where he last stood.
 
 ## The look
 
@@ -102,8 +126,8 @@ Each material has one use, which is how the ground is read at speed:
 **Lettering is built, not painted.** A sign is a row of plain letters that stand out of what carries them
 (`src/parkKit/letters.ts`): MOTU BEACH INVITATIONAL over the start, FINALS, the score board, the surf club's name.
 
-**One low sun, from the south-south-west.** It stands behind the hill's shoulder, so the start looks down on a lit park, and long
-shadows of palms and arches lie across the streets.
+**One sun, in the south-west, half way up the sky.** It stands behind the hill's shoulder, so the start looks down on a lit park, and
+the shadows of palms and arches lie across the streets.
 
 ## The lines
 
