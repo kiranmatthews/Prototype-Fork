@@ -1,0 +1,451 @@
+import * as THREE from 'three';
+import type { Stone } from './level';
+
+type Vec = [number, number, number];
+
+/** Where a body stands before it arrives, or after it has left, relative to
+ * the place its component is authored: a turn about a world point, then a shift. */
+export interface CuePose {
+  move?: Vec;
+  /** Degrees about `axis` (default +X) through `pivot` (default the component's own point). */
+  turn?: number;
+  axis?: Vec;
+  pivot?: Vec;
+}
+
+export type CueEase = 'fall' | 'slide' | 'launch' | 'linear';
+const EASES: readonly CueEase[] = ['fall', 'slide', 'launch', 'linear'];
+
+/** One scripted moment. A mesh plays it once and keeps the result until the
+ * next retry; a stone with `pts` rolls that route once. */
+export interface SetPieceCue {
+  /** The rider entering `zone`, or a boulder reaching the body (or `zone`). */
+  by: 'runner' | 'boulder';
+  /** Trigger box in world space: centre x y z, size x y z, then an optional yaw in degrees. */
+  zone?: number[];
+  /** Seconds between the trigger and the first movement. */
+  delay?: number;
+  /** Seconds of that delay spent trembling. */
+  shake?: number;
+  /** The component is authored where it ends. It arrives from here and turns solid once it has landed. */
+  from?: CuePose;
+  /** The component is authored where it starts. It is solid until it leaves for here. */
+  to?: CuePose;
+  /** Length of the move in seconds (default 1.2). */
+  seconds?: number;
+  ease?: CueEase;
+  /** Breaks into the mesh's separate blocks, thrown at this speed in metres a second. */
+  burst?: number;
+  /** Out of sight until its cue. */
+  hidden?: boolean;
+  /** Out of sight once the move is over. */
+  gone?: boolean;
+  /** Camera rumble, 0 to 1, when it lands, bursts or starts to leave. */
+  quake?: number;
+  /** Clouds of dust where it lands or breaks (default 1 for solid bodies, 0 for the rest). */
+  dust?: number;
+}
+
+const finite = (value: unknown, low: number, high: number): boolean =>
+  typeof value === 'number' && Number.isFinite(value) && value >= low && value <= high;
+const vector = (value: unknown, limit: number): value is Vec =>
+  Array.isArray(value) && value.length === 3 && value.every(n => finite(n, -limit, limit));
+const only = (value: object, keys: readonly string[]): boolean => Object.keys(value).every(key => keys.includes(key));
+const validPose = (value: unknown): value is CuePose => {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !only(value, ['move', 'turn', 'axis', 'pivot'])) return false;
+  const pose = value as CuePose;
+  return (pose.move !== undefined || pose.turn !== undefined) &&
+    (pose.move === undefined || vector(pose.move, 400)) &&
+    (pose.turn === undefined || finite(pose.turn, -720, 720)) &&
+    (pose.axis === undefined || vector(pose.axis, 1) && Math.hypot(...pose.axis) > .1) &&
+    (pose.pivot === undefined || vector(pose.pivot, 10000));
+};
+
+/** `rolling` cues belong to stones: the route is the motion. */
+export function validCue(value: unknown, rolling = false): value is SetPieceCue {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+    !only(value, ['by', 'zone', 'delay', 'shake', 'from', 'to', 'seconds', 'ease', 'burst', 'hidden', 'gone', 'quake', 'dust'])) return false;
+  const cue = value as SetPieceCue;
+  if (cue.by !== 'runner' && cue.by !== 'boulder') return false;
+  if (cue.zone === undefined ? cue.by === 'runner' || cue.from !== undefined || rolling
+    : !Array.isArray(cue.zone) || cue.zone.length < 6 || cue.zone.length > 7 || !cue.zone.every(n => finite(n, -10000, 10000)) ||
+      cue.zone.slice(3, 6).some(size => size < 1)) return false;
+  if (cue.delay !== undefined && !finite(cue.delay, 0, 30) || cue.shake !== undefined && !finite(cue.shake, 0, cue.delay ?? 0) ||
+    cue.seconds !== undefined && !finite(cue.seconds, .05, 30) || cue.ease !== undefined && !EASES.includes(cue.ease) ||
+    cue.quake !== undefined && !finite(cue.quake, 0, 1) || cue.dust !== undefined && !finite(cue.dust, 0, 12) ||
+    cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
+  const motions = [cue.from, cue.to, cue.burst].filter(motion => motion !== undefined).length;
+  if (rolling) return motions === 0 && cue.seconds === undefined && cue.ease === undefined && cue.gone === undefined;
+  return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
+    (cue.burst === undefined || finite(cue.burst, 0, 60));
+}
+
+const eased = (ease: CueEase, t: number): number =>
+  ease === 'fall' ? Math.pow(t, 2.2) : ease === 'slide' ? t * t * (3 - 2 * t) : ease === 'launch' ? 1 - Math.pow(1 - t, 2.6) : t;
+/** Repeatable scatter: the same block always flies the same way. */
+const scatter = (seed: number): number => { const n = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+
+class Trigger {
+  private readonly inverse: THREE.Matrix4 | null = null;
+  private readonly half = new THREE.Vector3();
+  readonly centre = new THREE.Vector3();
+  private readonly local = new THREE.Vector3();
+  constructor(zone: number[] | undefined) {
+    if (!zone) return;
+    this.centre.set(zone[0], zone[1], zone[2]);
+    this.half.set(zone[3] / 2, zone[4] / 2, zone[5] / 2);
+    this.inverse = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(zone[6] ?? 0)).setPosition(this.centre).invert();
+  }
+  get placed(): boolean { return this.inverse !== null; }
+  /** The point, or a sphere of `radius` around it, touches the box. */
+  touches(point: THREE.Vector3, radius = 0): boolean {
+    if (!this.inverse) return false;
+    this.local.copy(point).applyMatrix4(this.inverse);
+    const x = Math.max(0, Math.abs(this.local.x) - this.half.x), y = Math.max(0, Math.abs(this.local.y) - this.half.y),
+      z = Math.max(0, Math.abs(this.local.z) - this.half.z);
+    return x * x + y * y + z * z <= radius * radius;
+  }
+}
+
+interface Block {
+  first: number; vertices: Float32Array; centre: THREE.Vector3; size: number;
+  position: THREE.Vector3; velocity: THREE.Vector3; axis: THREE.Vector3; spin: number; angle: number; wait: number; resting: boolean;
+}
+
+export type SetPiecePhase = 'ready' | 'waiting' | 'moving' | 'settling' | 'done';
+export interface SetPieceBody {
+  readonly mesh: THREE.Mesh; readonly cue: SetPieceCue; readonly trigger: Trigger; readonly bounds: THREE.Box3;
+  /** The authored place, which owns the collision when the body is solid. */
+  readonly home: { position: THREE.Vector3; quaternion: THREE.Quaternion };
+  readonly physical: boolean;
+  phase: SetPiecePhase; time: number; solid: boolean;
+  blocks: Block[] | null; pieces: THREE.Mesh | null;
+}
+export interface CueStone {
+  readonly stone: Stone; readonly cue: SetPieceCue; readonly trigger: Trigger; readonly points: THREE.Vector3[]; readonly lengths: number[];
+  readonly pace: number; phase: 'ready' | 'waiting' | 'rolling' | 'done'; time: number; travelled: number; speed: number;
+}
+export interface RollingBody { position: THREE.Vector3; radius: number; velocity: THREE.Vector3; }
+
+export interface SetPieceHost {
+  /** Adds the body to the world's ground and walls, or takes it out. */
+  solid(mesh: THREE.Mesh, solid: boolean): void;
+  /** Height of the road under a falling block, or null where nothing would catch it. */
+  floor(point: THREE.Vector3): number | null;
+  impact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void;
+}
+
+const GRAVITY = 26;
+const SETTLE = .36;
+const PIECE_LIFE = 5;
+
+/** Scripted world changes for authored courses: pillars that topple into
+ * bridges, faces that burst, floors that leave, extra boulders that cross the
+ * road. They run on the fixed step, so a replay and a retry see the same thing. */
+export class SetPieces {
+  readonly root = new THREE.Group();
+  readonly bodies: SetPieceBody[] = [];
+  readonly stones: CueStone[] = [];
+  private readonly turn = new THREE.Quaternion();
+  private readonly axis = new THREE.Vector3();
+  private readonly offset = new THREE.Vector3();
+  private readonly point = new THREE.Vector3();
+  private readonly tangent = new THREE.Vector3();
+  constructor(private readonly host: SetPieceHost) { this.root.name = 'set piece fragments'; }
+
+  get active(): boolean { return this.bodies.length > 0 || this.stones.length > 0; }
+
+  add(mesh: THREE.Mesh, cue: SetPieceCue, physical: boolean): SetPieceBody {
+    mesh.updateWorldMatrix(true, false);
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const body: SetPieceBody = { mesh, cue, trigger: new Trigger(cue.zone), physical,
+      bounds: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld),
+      home: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone() },
+      phase: 'ready', time: 0, solid: physical, blocks: null, pieces: null };
+    // A leaving or landing body sweeps far outside its authored bounds.
+    mesh.frustumCulled = false;
+    mesh.userData.solidDynamic = true;
+    this.bodies.push(body);
+    return body;
+  }
+
+  addStone(stone: Stone, points: Vec[], pace: number, cue: SetPieceCue): void {
+    const path = points.map(p => new THREE.Vector3(...p)), lengths = [0];
+    for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + path[i].distanceTo(path[i - 1]));
+    stone.chase = true; // its route, not the patrol loop, moves it
+    this.stones.push({ stone, cue, trigger: new Trigger(cue.zone), points: path, lengths, pace,
+      phase: 'ready', time: 0, travelled: 0, speed: 0 });
+  }
+
+  /** Every rolling mass that can set off a cue this step. */
+  private rolling(chasers: readonly RollingBody[]): RollingBody[] {
+    const extra = this.stones.filter(s => s.phase === 'rolling').map(s => ({ position: s.stone.mesh.position, radius: s.stone.r,
+      velocity: this.along(s, new THREE.Vector3()).multiplyScalar(s.speed) }));
+    return [...chasers, ...extra];
+  }
+
+  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[]): void {
+    if (dt <= 0 || !this.active) return;
+    for (const stone of this.stones) this.roll(stone, dt, runner, chasers);
+    const rolling = this.rolling(chasers);
+    for (const body of this.bodies) {
+      if (body.phase === 'done') { if (body.pieces) this.fly(body, dt); continue; }
+      if (body.phase === 'ready') {
+        const hit = body.cue.by === 'runner' ? (body.trigger.touches(runner, .5) ? null : undefined)
+          : rolling.find(ball => body.trigger.placed ? body.trigger.touches(ball.position, ball.radius)
+            : body.bounds.distanceToPoint(ball.position) <= ball.radius);
+        if (hit === undefined) continue;
+        body.phase = 'waiting'; body.time = 0;
+        if (body.cue.burst !== undefined && hit) this.aim(body, hit);
+      } else body.time += dt;
+      this.step(body);
+      if (body.pieces) this.fly(body, dt);
+    }
+  }
+
+  private step(body: SetPieceBody): void {
+    const { cue, mesh } = body, delay = cue.delay ?? 0, shake = cue.shake ?? 0, seconds = cue.seconds ?? 1.2;
+    if (body.phase === 'waiting') {
+      if (body.time < delay) {
+        const into = body.time - (delay - shake);
+        if (into > 0) {
+          this.pose(body, cue.from ? 1 : 0);
+          const swing = .035 + .07 * Math.min(1, into / Math.max(.01, shake));
+          mesh.position.x += Math.sin(body.time * 71) * swing; mesh.position.z += Math.cos(body.time * 57) * swing;
+          mesh.position.y += Math.abs(Math.sin(body.time * 63)) * swing * .5;
+        }
+        return;
+      }
+      body.time -= delay; body.phase = 'moving'; mesh.visible = !mesh.userData.editorGhost;
+      if (cue.burst !== undefined) { this.shatter(body); return; }
+      if (cue.to) { this.setSolid(body, false); this.report(body, 'leave'); }
+    }
+    if (body.phase === 'moving') {
+      const t = Math.min(1, body.time / seconds), at = eased(cue.ease ?? 'fall', t);
+      this.pose(body, cue.from ? 1 - at : at);
+      if (t < 1) return;
+      body.phase = 'settling'; body.time = 0;
+      if (cue.from) this.report(body, 'land');
+    }
+    if (body.phase === 'settling') {
+      // A heavy body lands with one short rebound, then owns its new place.
+      const heavy = cue.from !== undefined && (cue.ease ?? 'fall') === 'fall', t = Math.min(1, body.time / SETTLE);
+      if (heavy && t < 1) { this.pose(body, .018 * Math.sin(Math.PI * t) * (1 - t)); return; }
+      this.finish(body);
+    }
+  }
+
+  private pose(body: SetPieceBody, amount: number): void {
+    const shift = body.cue.from ?? body.cue.to, { mesh, home } = body;
+    mesh.position.copy(home.position); mesh.quaternion.copy(home.quaternion);
+    if (!shift || amount === 0) return;
+    if (shift.turn) {
+      this.turn.setFromAxisAngle(this.axis.set(...(shift.axis ?? [1, 0, 0])).normalize(), THREE.MathUtils.degToRad(shift.turn) * amount);
+      if (shift.pivot) this.offset.set(...shift.pivot); else this.offset.copy(home.position);
+      mesh.position.sub(this.offset).applyQuaternion(this.turn).add(this.offset);
+      mesh.quaternion.premultiply(this.turn);
+    }
+    if (shift.move) mesh.position.addScaledVector(this.offset.set(...shift.move), amount);
+  }
+
+  private setSolid(body: SetPieceBody, solid: boolean): void {
+    if (!body.physical || body.solid === solid) return;
+    body.solid = solid; body.mesh.updateWorldMatrix(true, false); this.host.solid(body.mesh, solid);
+  }
+
+  private report(body: SetPieceBody, kind: 'leave' | 'land' | 'burst'): void {
+    const size = body.bounds.getSize(this.offset).length();
+    this.host.impact(body.bounds.getCenter(this.point), size, body.cue.dust ?? (body.physical ? 1 : 0), body.cue.quake ?? 0, kind);
+  }
+
+  /** The end state, reached by playing it or restored at once on a retry. */
+  private finish(body: SetPieceBody): void {
+    const { cue, mesh } = body;
+    body.phase = 'done'; body.time = 0;
+    if (cue.burst !== undefined) { mesh.visible = false; this.setSolid(body, false); return; }
+    this.pose(body, cue.to ? 1 : 0);
+    mesh.visible = !cue.gone && !mesh.userData.editorGhost;
+    this.setSolid(body, !!cue.from);
+  }
+
+  private rest(body: SetPieceBody): void {
+    this.clear(body);
+    body.phase = 'ready'; body.time = 0;
+    body.mesh.visible = !body.cue.hidden && !body.mesh.userData.editorGhost;
+    // Bring the collider home before it is handed over: the pose at rest of an
+    // arriving body is somewhere else, and it is not solid there.
+    this.pose(body, 0); this.setSolid(body, !body.cue.from);
+    if (body.cue.from) this.pose(body, 1);
+    body.mesh.updateWorldMatrix(true, false);
+  }
+
+  /** `behind` answers whether a place lies before the restart: what already
+   * happened there stays, everything ahead is whole again. */
+  reset(behind: ((point: THREE.Vector3) => boolean) | null, parked: readonly RollingBody[] = []): void {
+    for (const body of this.bodies) {
+      const at = body.trigger.placed ? body.trigger.centre : body.bounds.getCenter(this.point);
+      const happened = body.phase === 'done' || body.phase === 'moving' || body.phase === 'settling';
+      const pressed = body.cue.by === 'boulder' && parked.some(ball => body.trigger.placed
+        ? body.trigger.touches(ball.position, ball.radius) : body.bounds.distanceToPoint(ball.position) <= ball.radius);
+      if (pressed || happened && behind?.(at)) { this.clear(body); this.finish(body); }
+      else this.rest(body);
+    }
+    for (const stone of this.stones) {
+      stone.phase = 'ready'; stone.time = stone.travelled = stone.speed = 0;
+      stone.stone.mesh.visible = false; stone.stone.box.makeEmpty(); stone.stone.speed = 0;
+      this.place(stone);
+    }
+  }
+
+  // --- extra boulders --------------------------------------------------------
+  private along(s: CueStone, out: THREE.Vector3): THREE.Vector3 {
+    let i = 0; while (i < s.points.length - 2 && s.lengths[i + 1] <= s.travelled) i++;
+    return out.copy(s.points[i + 1]).sub(s.points[i]).normalize();
+  }
+  private place(s: CueStone): void {
+    let i = 0; while (i < s.points.length - 2 && s.lengths[i + 1] <= s.travelled) i++;
+    const t = THREE.MathUtils.clamp((s.travelled - s.lengths[i]) / Math.max(1e-6, s.lengths[i + 1] - s.lengths[i]), 0, 1);
+    s.stone.mesh.position.copy(s.points[i]).lerp(s.points[i + 1], t); s.stone.mesh.position.y += s.stone.r;
+  }
+  private roll(s: CueStone, dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[]): void {
+    const { mesh, r } = s.stone;
+    if (s.phase === 'done') return;
+    if (s.phase === 'ready') {
+      const set = s.cue.by === 'runner' ? s.trigger.touches(runner, .5) : chasers.some(ball => s.trigger.touches(ball.position, ball.radius));
+      if (!set) return;
+      s.phase = 'waiting'; s.time = 0;
+    } else s.time += dt;
+    if (s.phase === 'waiting') {
+      if (s.time < (s.cue.delay ?? 0)) return;
+      s.phase = 'rolling'; s.speed = s.pace; mesh.visible = true;
+      this.host.impact(this.point.copy(mesh.position), r * 2, s.cue.dust ?? 1, s.cue.quake ?? 0, 'roll');
+    }
+    this.along(s, this.tangent);
+    // It rolls at its pace, and falls like a stone wherever the route drops away.
+    if (this.tangent.y < -.35 || this.tangent.y > .35) s.speed = Math.max(3, s.speed - this.tangent.y * GRAVITY * dt);
+    else s.speed += THREE.MathUtils.clamp(s.pace - s.speed, -14 * dt, 14 * dt);
+    s.travelled += s.speed * dt;
+    if (s.travelled >= s.lengths[s.lengths.length - 1]) {
+      s.phase = 'done'; mesh.visible = false; s.stone.box.makeEmpty(); s.stone.speed = 0; return;
+    }
+    this.place(s); s.stone.speed = s.speed;
+    this.axis.set(this.tangent.z, 0, -this.tangent.x);
+    if (this.axis.lengthSq() > 1e-6) mesh.rotateOnWorldAxis(this.axis.normalize(), s.speed * dt / r);
+    this.point.copy(mesh.position); s.stone.box.setFromCenterAndSize(this.point, this.offset.set(r * 1.55, r * 1.9, r * 1.55));
+  }
+
+  // --- bursting bodies -------------------------------------------------------
+  private readonly blast = new Map<SetPieceBody, { from: THREE.Vector3; travel: THREE.Vector3 }>();
+  private aim(body: SetPieceBody, ball: RollingBody): void {
+    this.blast.set(body, { from: ball.position.clone(), travel: ball.velocity.clone() });
+  }
+
+  /** Blocks are the mesh's separate shells: triangles that share a vertex index stay together. */
+  private split(body: SetPieceBody): Block[] {
+    const geometry = body.mesh.geometry, position = geometry.getAttribute('position') as THREE.BufferAttribute, index = geometry.index;
+    const count = position.count, parent = Array.from({ length: count }, (_, i) => i);
+    const find = (i: number): number => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    for (let i = 0; i < (index?.count ?? count); i += 3) {
+      const a = find(index ? index.getX(i) : i);
+      for (const j of [1, 2]) parent[find(index ? index.getX(i + j) : i + j)] = a;
+    }
+    const groups = new Map<number, number[]>();
+    for (let i = 0; i < count; i++) { const root = find(i), list = groups.get(root); if (list) list.push(i); else groups.set(root, [i]); }
+    const vertex = new THREE.Vector3(), blocks: Block[] = [];
+    // Block vertices are written back as one run each, in the order the pieces' index expects.
+    for (const list of groups.values()) {
+      const centre = new THREE.Vector3(), vertices = new Float32Array(list.length * 3);
+      const world = list.map(i => vertex.fromBufferAttribute(position, i).applyMatrix4(body.mesh.matrixWorld).clone());
+      for (const v of world) centre.add(v); centre.multiplyScalar(1 / world.length);
+      let size = 0;
+      world.forEach((v, k) => { v.sub(centre); size = Math.max(size, v.length()); v.toArray(vertices, k * 3); });
+      const block: Block = { first: 0, vertices, centre, size, position: centre.clone(), velocity: new THREE.Vector3(),
+        axis: new THREE.Vector3(1, 0, 0), spin: 0, angle: 0, wait: 0, resting: false };
+      (block as Block & { ids: number[] }).ids = list;
+      blocks.push(block);
+    }
+    return blocks;
+  }
+
+  private shatter(body: SetPieceBody): void {
+    const { mesh, cue } = body, speed = cue.burst ?? 8, hit = this.blast.get(body);
+    this.blast.delete(body);
+    this.pose(body, 0); mesh.updateWorldMatrix(true, false);
+    const from = hit?.from ?? body.bounds.getCenter(new THREE.Vector3()), travel = hit?.travel ?? new THREE.Vector3();
+    const source = mesh.geometry, blocks = this.split(body), order = new Map<number, number>();
+    let next = 0;
+    for (const block of blocks) {
+      block.first = next;
+      for (const id of (block as Block & { ids: number[] }).ids) order.set(id, next++);
+    }
+    const geometry = new THREE.BufferGeometry(), positions = new Float32Array(next * 3);
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+    for (const name of ['color', 'uv']) {
+      const attribute = source.getAttribute(name) as THREE.BufferAttribute | undefined; if (!attribute) continue;
+      const values = new Float32Array(next * attribute.itemSize);
+      for (const [id, to] of order) for (let k = 0; k < attribute.itemSize; k++) values[to * attribute.itemSize + k] = attribute.getComponent(id, k);
+      geometry.setAttribute(name, new THREE.BufferAttribute(values, attribute.itemSize));
+    }
+    const index = source.index, indices: number[] = [];
+    for (let i = 0; i < (index?.count ?? source.getAttribute('position').count); i++) indices.push(order.get(index ? index.getX(i) : i)!);
+    geometry.setIndex(indices);
+    geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(next * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    blocks.forEach((block, i) => {
+      const away = this.offset.copy(block.centre).sub(from), distance = away.length();
+      const near = Math.max(0, 1 - distance / 42), kick = speed * (.35 + .65 * near) * (.75 + .5 * scatter(i + 1));
+      // The break runs outward from the blow; far blocks hang a moment, then come down.
+      block.wait = distance / 46 + .12 * scatter(i + 7);
+      away.normalize();
+      block.velocity.copy(away).multiplyScalar(kick).addScaledVector(travel, (.25 + .5 * scatter(i + 3)) * near);
+      block.velocity.y = Math.max(block.velocity.y, kick * .25) + 3 * near * scatter(i + 11);
+      block.velocity.x += (scatter(i + 13) - .5) * speed * .5; block.velocity.z += (scatter(i + 17) - .5) * speed * .5;
+      block.axis.set(scatter(i + 19) - .5, scatter(i + 23) - .5, scatter(i + 29) - .5).normalize();
+      block.spin = (1.5 + 5 * scatter(i + 31)) * (.4 + near);
+    });
+    const pieces = new THREE.Mesh(geometry, mesh.material);
+    pieces.frustumCulled = false; pieces.castShadow = mesh.castShadow; pieces.receiveShadow = mesh.receiveShadow;
+    pieces.name = `${mesh.name} pieces`; pieces.userData.visualOnly = true; pieces.userData.edgeGrinding = false;
+    body.blocks = blocks; body.pieces = pieces; this.root.add(pieces);
+    this.report(body, 'burst'); this.finish(body);
+    this.write(body);
+  }
+
+  private fly(body: SetPieceBody, dt: number): void {
+    body.time += dt;
+    if (body.time > PIECE_LIFE) { this.clear(body); return; }
+    for (const block of body.blocks!) {
+      if (block.wait > 0) { block.wait -= dt; continue; }
+      if (block.resting) continue;
+      block.velocity.y -= GRAVITY * dt; block.position.addScaledVector(block.velocity, dt); block.angle += block.spin * dt;
+      if (block.velocity.y >= 0) continue;
+      const floor = this.host.floor(block.position), low = block.size * .45;
+      if (floor === null || block.position.y - low > floor || block.position.y - low < floor - 2.5) continue;
+      block.position.y = floor + low;
+      if (block.velocity.y < -4) { block.velocity.y *= -.28; block.velocity.x *= .55; block.velocity.z *= .55; block.spin *= .5; }
+      else block.resting = true;
+    }
+    this.write(body);
+  }
+
+  private write(body: SetPieceBody): void {
+    const geometry = body.pieces!.geometry, position = geometry.getAttribute('position') as THREE.BufferAttribute;
+    // Blocks sink away over the last second instead of blinking out.
+    const shrink = THREE.MathUtils.clamp((PIECE_LIFE - body.time) / 1, 0, 1);
+    for (const block of body.blocks!) {
+      this.turn.setFromAxisAngle(block.axis, block.angle);
+      for (let i = 0; i < block.vertices.length; i += 3) {
+        this.point.fromArray(block.vertices, i).multiplyScalar(shrink).applyQuaternion(this.turn).add(block.position);
+        position.setXYZ(block.first + i / 3, this.point.x, this.point.y, this.point.z);
+      }
+    }
+    position.needsUpdate = true; geometry.computeVertexNormals();
+  }
+
+  private clear(body: SetPieceBody): void {
+    this.blast.delete(body);
+    if (body.pieces) { this.root.remove(body.pieces); body.pieces.geometry.dispose(); }
+    body.pieces = null; body.blocks = null;
+  }
+
+  dispose(): void { for (const body of this.bodies) this.clear(body); this.root.removeFromParent(); }
+}

@@ -3,6 +3,39 @@ import type {Stone} from './level';
 import {BoulderCameraRun} from './boulderCameraRun';
 
 type Point=[number,number,number];
+/** Where one run's boulder waits and what sets it off. A run without one keeps
+ * the default: the opening head start, or a 13 m drop just past its refuge. */
+export interface BoulderRelease {
+  /** Where the rock waits. It may stand inside the refuge's own hillside. */
+  from:Point;
+  /** The runner passing this station sets it off. */
+  at:Point;
+  /** Metres it hangs over the path (default 13; 0 rests on it). */
+  drop?:number;
+  /** It is already rolling at the run's full pace when it appears. */
+  rolling?:boolean;
+  /** Seconds between the runner passing `at` and the release. */
+  delay?:number;
+  /** Camera rumble, 0 to 1, when it lands, bursts out and slams into its refuge. */
+  quake?:number;
+}
+/** One keyframe of the chase shot. The values ease from key to key along the
+ * path; the controls keep the course's own axis whatever the lens does. */
+export interface ChaseShot {
+  at:Point;
+  /** Metres from the runner to the lens (default 32). */
+  distance?:number;
+  /** Metres from the road up to the lens (default 9.5). */
+  height?:number;
+  /** Vertical lens in degrees (default 48). */
+  fov?:number;
+  /** Degrees anticlockwise, seen from above, from dead ahead of the runner. 180 stands behind them. */
+  orbit?:number;
+  /** Metres down-course of the runner that the lens looks at (default 3.5). */
+  lead?:number;
+  /** Metres over the road that the lens looks at (default 1.6). */
+  lift?:number;
+}
 export interface BoulderChaseData {
   /** One continuous camera/floor spine; shelters divide its pursuit into runs. */
   path:Point[];
@@ -10,7 +43,8 @@ export interface BoulderChaseData {
   forks?:{paths:Point[][]}[];
   /** Enclosed courses frame the selected bore instead of looking through its divider. */
   cameraMode?:'tunnel';
-  /** Camera floor continues beyond the stone’s final drop; excludes rolling dips. */
+  /** Camera floor continues beyond the stone’s final drop; excludes rolling dips. With `shots` it is the
+   * floor every shot stands on, so its plan must follow `path`. */
   cameraPath?:Point[];
   radius:number;
   speed:number;
@@ -18,7 +52,19 @@ export interface BoulderChaseData {
   openingDrop?:boolean;
   headStart:number;
   shelters?:{entry:Point;exit:Point}[];
+  /** One entry per run; null keeps that run's default release. */
+  releases?:(BoulderRelease|null)[];
+  /** Ordered keyframes. They replace the automatic refuge and release framing. */
+  shots?:ChaseShot[];
+  /** Stretches filmed by the course's own cameras: travel zones, lanes and views. */
+  courseCamera?:{from:Point;to:Point}[];
 }
+/** The longest refuge: a whole act without a boulder fits between two runs. */
+export const MAX_REFUGE_LENGTH=480;
+const SHOT_RANGES={distance:[3,90],height:[-20,80],fov:[20,85],orbit:[-360,360],lead:[-60,80],lift:[-30,60]} as const;
+type ShotValue=keyof typeof SHOT_RANGES;
+const SHOT_DEFAULTS:Record<ShotValue,number>={distance:32,height:9.5,fov:48,orbit:0,lead:3.5,lift:1.6};
+export type ResolvedShot=Record<ShotValue,number>;
 const smooth=(value:number)=>{const t=THREE.MathUtils.clamp(value,0,1);return t*t*(3-2*t);};
 const validPoint=(p:unknown):p is Point=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<=10000);
 function projection(path:Point[],p:{x:number;z:number}):number {
@@ -30,10 +76,47 @@ function projection(path:Point[],p:{x:number;z:number}):number {
     if(distance<best){best=distance;result=arc+length*t;}arc+=length;
   }return result;
 }
+const inRange=(value:unknown,low:number,high:number)=>typeof value==='number'&&Number.isFinite(value)&&value>=low&&value<=high;
+const onlyKeys=(value:object,keys:readonly string[])=>Object.keys(value).every(key=>keys.includes(key));
+const isObject=(value:unknown):value is object=>!!value&&typeof value==='object'&&!Array.isArray(value);
+/** Releases, shots and course-camera stretches all name stations on one valid path. */
+function validStaging(d:BoulderChaseData,length:number):boolean {
+  const at=(p:Point)=>projection(d.path,{x:p[0],z:p[2]});
+  const rooms=(d.shelters??[]).map(room=>({entry:at(room.entry),exit:at(room.exit)}));
+  if(d.releases!==undefined){
+    if(!Array.isArray(d.releases)||d.releases.length!==rooms.length+1)return false;
+    for(const [index,release]of d.releases.entries()){
+      if(release===null)continue;
+      if(!isObject(release)||!onlyKeys(release,['from','at','drop','rolling','delay','quake'])||!validPoint(release.from)||!validPoint(release.at)||
+        release.drop!==undefined&&!inRange(release.drop,0,90)||release.quake!==undefined&&!inRange(release.quake,0,1)||release.delay!==undefined&&!inRange(release.delay,0,10)||
+        release.rolling!==undefined&&typeof release.rolling!=='boolean')return false;
+      const from=at(release.from),trigger=at(release.at),end=rooms[index]?.entry??length;
+      if(from>=trigger||trigger>=end||from<(rooms[index-1]?.entry??-.001)||trigger<(rooms[index-1]?.exit??0))return false;
+    }
+  }
+  if(d.shots!==undefined){
+    if(!Array.isArray(d.shots)||!d.shots.length||d.shots.length>256)return false;
+    let previous=-Infinity;
+    for(const shot of d.shots){
+      if(!isObject(shot)||!onlyKeys(shot,['at',...Object.keys(SHOT_RANGES)])||!validPoint(shot.at))return false;
+      for(const [key,[low,high]]of Object.entries(SHOT_RANGES))if(shot[key as ShotValue]!==undefined&&!inRange(shot[key as ShotValue],low,high))return false;
+      const station=at(shot.at);if(station<=previous)return false;previous=station;
+    }
+  }
+  if(d.courseCamera!==undefined){
+    if(!Array.isArray(d.courseCamera)||d.courseCamera.length>16)return false;
+    let previous=-Infinity;
+    for(const span of d.courseCamera){
+      if(!isObject(span)||!onlyKeys(span,['from','to'])||!validPoint(span.from)||!validPoint(span.to))return false;
+      const from=at(span.from),to=at(span.to);if(from<previous||to<=from)return false;previous=to;
+    }
+  }
+  return true;
+}
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const d=value as BoulderChaseData;
-  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','paces','openingDrop','forks','cameraMode','cameraPath'].includes(k)))return false;
+  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera'].includes(k)))return false;
   if(d.cameraMode!==undefined&&d.cameraMode!=='tunnel')return false;
   if(d.cameraPath!==undefined&&(!Array.isArray(d.cameraPath)||d.cameraPath.length<2||d.cameraPath.length>1024||!d.cameraPath.every(validPoint)||d.cameraPath.some((p,i)=>i>0&&Math.hypot(p[0]-d.cameraPath![i-1][0],p[2]-d.cameraPath![i-1][2])<.01)))return false;
   if(d.openingDrop!==undefined&&typeof d.openingDrop!=='boolean')return false;
@@ -52,7 +135,7 @@ export function validBoulderChase(value:unknown):value is BoulderChaseData {
     for(const room of d.shelters){
       if(!room||typeof room!=='object'||Object.keys(room).some(k=>!['entry','exit'].includes(k))||!validPoint(room.entry)||!validPoint(room.exit))return false;
       const entry=projection(d.path,{x:room.entry[0],z:room.entry[2]}),exit=projection(d.path,{x:room.exit[0],z:room.exit[2]});
-      if(entry-previous<d.radius*3+30||exit-entry<18||exit-entry>100||exit>length-d.radius*3-20)return false;
+      if(entry-previous<d.radius*3+30||exit-entry<18||exit-entry>MAX_REFUGE_LENGTH||exit>length-d.radius*3-20)return false;
       previous=exit;
     }
   }
@@ -87,11 +170,13 @@ export function validBoulderChase(value:unknown):value is BoulderChaseData {
       previous=end;
     }
   }
-  return true;
+  return validStaging(d,length);
 }
 export type BoulderPhase='waiting'|'dropping'|'chasing'|'retiring'|'jammed'|'falling'|'gone'|'camera-run';
 export interface ChaseBoulder {
   stone:Stone;index:number;pace:number;start:number;trigger:number;end:number;progress:number;speed:number;
+  /** Height it waits at, whether it is rolling when it appears, and the pause before it goes. */
+  hang:number;rolling:boolean;delay:number;quake:number;readonly cue:number;
   phase:BoulderPhase;drop:number;verticalSpeed:number;release:number;settle:number;reveal:number;
   jamBox:THREE.Box3;jamRotation:THREE.Quaternion;crushBox:THREE.Box3;previousPosition:THREE.Vector3;
 }
@@ -121,6 +206,9 @@ export class BoulderChase {
   readonly actors:ChaseBoulder[];
   readonly events:ChaseEvent[]=[];
   readonly forks:ChaseFork[];
+  private readonly shots:{at:number;value:ResolvedShot}[];
+  private readonly shot:ResolvedShot={...SHOT_DEFAULTS};
+  private readonly courseCamera:{from:number;to:number}[];
   cameraRun:BoulderCameraRun|null=null;
   readonly sectionDeaths:number[];
   overtakenSeconds=0;
@@ -146,9 +234,11 @@ export class BoulderChase {
     if(pool.length!==this.shelters.length+1)throw Error('A chase needs one independent boulder per run');
     this.actors=pool.map((stone,index)=>{
       stone.chase=true;
-      const start=index?this.shelters[index-1].exit+data.radius+2:data.openingDrop?Math.max(0,this.project(spawn)-data.headStart):0;
-      return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:start+6,end:index<this.shelters.length?this.shelters[index].entry-data.radius-.75:this.length,
-        progress:start,speed:0,phase:'waiting',drop:index||data.openingDrop?13:0,verticalSpeed:0,release:index?0:.65,settle:0,reveal:0,
+      const staged=data.releases?.[index]??null;
+      const start=staged?this.project({x:staged.from[0],z:staged.from[2]}):index?this.shelters[index-1].exit+data.radius+2:data.openingDrop?Math.max(0,this.project(spawn)-data.headStart):0;
+      const cue=staged?this.project({x:staged.at[0],z:staged.at[2]}):start+6,hang=staged?staged.drop??13:index||data.openingDrop?13:0,delay=staged?staged.delay??0:index?0:.65;
+      return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:cue,cue,hang,delay,quake:staged?.quake??0,rolling:staged?.rolling===true,end:index<this.shelters.length?this.shelters[index].entry-data.radius-.75:this.length,
+        progress:start,speed:0,phase:'waiting',drop:hang,verticalSpeed:0,release:delay,settle:0,reveal:0,
         jamBox:new THREE.Box3(),jamRotation:new THREE.Quaternion(),crushBox:new THREE.Box3(),previousPosition:new THREE.Vector3()};
     });
     this.sectionDeaths=this.actors.map(()=>0);
@@ -160,6 +250,8 @@ export class BoulderChase {
         return{points,progress,lengths};
       });return{start:paths[0].progress[0],end:paths[0].progress[paths[0].progress.length-1],paths,choice:-1,locked:false};
     });
+    this.shots=(data.shots??[]).map(({at,...value})=>({at:this.project({x:at[0],z:at[2]}),value:{...SHOT_DEFAULTS,...value}}));
+    this.courseCamera=(data.courseCamera??[]).map(span=>({from:this.project({x:span.from[0],z:span.from[2]}),to:this.project({x:span.to[0],z:span.to[2]})}));
     this.reset(spawn);
   }
   get stone():Stone{return this.actors[this.stage].stone;}
@@ -170,6 +262,16 @@ export class BoulderChase {
   get finished():boolean{return this.stage===this.actors.length-1&&this.actors[this.stage].phase==='gone';}
   get sheltered():boolean{return this.shelters.some(r=>this.playerProgress>=r.entry&&this.playerProgress<=r.exit);}
   project(p:{x:number;z:number}):number{return projection(this.data.path,p);}
+  /** True where the course's own cameras film the runner instead of the chase shot. */
+  courseFilms(s:number):boolean {return this.courseCamera.some(span=>s>=span.from&&s<=span.to);}
+  /** The authored shot at a station, eased between its two keys; null keeps the automatic framing. */
+  shotAt(s:number):ResolvedShot|null {
+    const shots=this.shots;if(!shots.length)return null;
+    let i=0;while(i<shots.length-1&&shots[i+1].at<=s)i++;
+    const a=shots[i],b=shots[Math.min(i+1,shots.length-1)],t=b.at>a.at?smooth((s-a.at)/(b.at-a.at)):0;
+    for(const key of Object.keys(SHOT_DEFAULTS) as ShotValue[])this.shot[key]=THREE.MathUtils.lerp(a.value[key],b.value[key],t);
+    return this.shot;
+  }
   sample(s:number,out=new THREE.Vector3()):THREE.Vector3 {
     let lo=0,hi=this.points.length-1;
     while(hi-lo>1){const mid=(lo+hi)>>1;if(this.lengths[mid]>s)hi=mid;else lo=mid;}
@@ -286,13 +388,13 @@ export class BoulderChase {
     for(const fork of this.forks){fork.choice=-1;fork.locked=false;}this.chooseForks(spawn);
     for(const a of this.actors){
       a.pace=(this.data.paces?.[a.index]??this.data.speed)*this.speedScale(a.index);
-      a.progress=a.start;a.speed=0;a.drop=a.index||this.data.openingDrop?13:0;a.verticalSpeed=0;a.release=a.index?0:.65;a.reveal=0;a.settle=0;
+      a.progress=a.start;a.speed=0;a.drop=a.hang;a.verticalSpeed=0;a.release=a.delay;a.reveal=0;a.settle=0;
       a.phase='waiting';a.stone.box.makeEmpty();a.crushBox.makeEmpty();a.jamBox.makeEmpty();a.stone.mesh.quaternion.identity();a.stone.speed=0;
       if(a.index<this.stage){a.progress=a.end;this.jam(a,false);}
-      else if(a.index===this.stage&&!this.sheltered){
+      else if(a.index===this.stage&&!this.sheltered&&!(this.data.releases?.[a.index]&&this.playerProgress<a.cue)){
         a.progress=Math.min(a.end,Math.max(a.start,this.playerProgress-this.data.headStart));a.trigger=this.playerProgress+5;a.drop=!a.index&&this.data.openingDrop&&this.playerProgress<=a.start+this.data.headStart+1?13:0;a.release=.65;
         if(this.playerProgress>this.length+1)a.phase='gone';
-      }else a.trigger=a.start+6;
+      }else a.trigger=a.cue;
       for(const fork of this.forks)if(a.progress>=fork.start&&a.progress<=fork.end)fork.locked=true;
       this.place(a);a.stone.mesh.visible=a.phase!=='gone'&&Math.abs(a.progress-this.playerProgress)<160;
     }
@@ -316,7 +418,7 @@ export class BoulderChase {
         this.place(a);
         if(a.index===this.stage&&this.playerProgress>a.trigger){
           a.release-=dt;
-          if(a.release<=0){a.phase=a.drop>0?'dropping':'chasing';a.verticalSpeed=0;began=true;if(a.drop>0)this.events.push({kind:'release',actor:a});else this.collision(a);}
+          if(a.release<=0){a.phase=a.drop>0?'dropping':'chasing';a.verticalSpeed=0;if(a.rolling)a.speed=a.pace;began=true;if(a.drop>0)this.events.push({kind:'release',actor:a});else this.collision(a);}
         }continue;
       }
       if(a.phase==='dropping'){
@@ -372,13 +474,16 @@ export class BoulderChaseCamera {
   update(camera:THREE.PerspectiveCamera,chase:BoulderChase,subject:THREE.Vector3,speed:number,
     dt:number,snap:boolean,bounds?:THREE.Box3|null):void {
     const tunnel=chase.data.cameraMode==='tunnel',s=chase.project(subject);
-    const sample=(at:number,out:THREE.Vector3)=>tunnel?chase.sampleCamera(at,out):chase.sample(at,out);
+    // An authored camera floor also carries a shot over ledges and rollers that the stone bounds across.
+    const floorPath=tunnel||!!chase.data.shots&&!!chase.data.cameraPath;
+    const sample=(at:number,out:THREE.Vector3)=>floorPath?chase.sampleCamera(at,out):chase.sample(at,out);
     const floor=sample(s,this.origin).y;
     sample(s+(tunnel?10:18),this.ahead);sample(s-(tunnel?4:8),this.look);
     this.ahead.sub(this.look).setY(0).normalize();
     this.forward.lerp(this.ahead,snap?1:1-Math.exp(-5*dt)).normalize();
     this.control.copy(this.forward).negate();
-    const narrow=Math.max(0,1.35-camera.aspect);
+    const narrow=Math.max(0,1.35-camera.aspect),shot=chase.shotAt(s);
+    if(shot){this.film(camera,shot,subject,floor,narrow,dt,snap,bounds);return;}
     const refuge=chase.shelterCameraWeight(s),release=chase.releaseCameraWeight;
     const distance=THREE.MathUtils.lerp(THREE.MathUtils.lerp((tunnel?25.5:32)+THREE.MathUtils.clamp((Math.abs(speed)-12)*.28,0,tunnel?2.5:6)+narrow*(tunnel?5:12),(tunnel?15:18)+narrow*5,refuge),(tunnel?30:44)+narrow*(tunnel?4:8),release);
     let height=THREE.MathUtils.lerp(THREE.MathUtils.lerp((tunnel?7.2:9.5)+narrow*(tunnel?2:5)+THREE.MathUtils.clamp(subject.y-floor,0,tunnel?5:10)*(tunnel?.35:.72),5.7,refuge),(tunnel?10:14)+narrow*2,release);
@@ -404,6 +509,23 @@ export class BoulderChaseCamera {
     // Translation and route yaw supply damping without jump-induced pitch lag.
     camera.up.set(0,1,0);camera.lookAt(this.aim);
     camera.fov=(tunnel?50:48)+14*release;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    this.fit(camera,bounds);
+  }
+  /** The authored shot: the same course frame and damping, with the keyframed lens. */
+  private film(camera:THREE.PerspectiveCamera,shot:ResolvedShot,subject:THREE.Vector3,floor:number,narrow:number,
+    dt:number,snap:boolean,bounds?:THREE.Box3|null):void {
+    const jump=THREE.MathUtils.clamp(subject.y-floor,-10,10),angle=THREE.MathUtils.degToRad(shot.orbit);
+    this.look.copy(this.forward).applyAxisAngle(THREE.Object3D.DEFAULT_UP,angle);
+    this.eye.copy(this.origin).lerp(subject,.58).addScaledVector(this.look,shot.distance*(1+narrow*.35));
+    this.eye.y=floor+shot.height+narrow*3+jump*.72;
+    this.aim.copy(this.origin).lerp(subject,Math.min(1,camera.aspect/.95)).addScaledVector(this.forward,shot.lead);
+    this.aim.y=floor+shot.lift+(jump>0?jump*.2:jump*.8);
+    camera.position.lerp(this.eye,snap?1:1-Math.exp(-9*dt));
+    camera.up.set(0,1,0);camera.lookAt(this.aim);
+    camera.fov=shot.fov;camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    this.fit(camera,bounds);
+  }
+  private fit(camera:THREE.PerspectiveCamera,bounds?:THREE.Box3|null):void {
     if(bounds&&!bounds.isEmpty()){
       let max=0;
       for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){

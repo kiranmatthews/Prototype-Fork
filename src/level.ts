@@ -44,6 +44,7 @@ import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderCha
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
+import { SetPieces, validCue, type RollingBody, type SetPieceCue } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { custardWaterfallMaterial } from './custardWaterfall';
@@ -1065,6 +1066,7 @@ export interface CustomComponent {
   cameraTelephoto?: boolean; // cameraView: a long lens. The kept follow distance may pass the close rig's 18 m limit (up to 100 m), so a narrow cameraFov holds its framing from far back and the picture flattens. Needs cameraKeepDistance.
   cameraIntroDistance?: number; // legacy authoring value; gameplay starts in close follow
   radius?: number; // camnode: lane corner radius · stone: the boulder's radius
+  cue?: SetPieceCue; // mesh: one scripted move or burst, set off by the runner or a boulder · stone: rolls its `pts` (floor points) once at `speed`
   materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz"; // mesh only: registered material factory
   castShadow?: boolean; // mesh: visual overlays can receive light without casting onto their support
   emissive?: string; // bounded surface emission on EMISSIVE_COMPONENT_TYPES
@@ -2919,7 +2921,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
-  "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "cue", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3540,6 +3542,15 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const previous = breakGroups.get(component.breakGroup);
       if (previous && previous !== component.breakable) return null;
       breakGroups.set(component.breakGroup, component.breakable);
+    }
+    // A route belongs to a stone that waits for its cue; a patrolling stone has none.
+    if (component.t === 'stone' && (component.cue !== undefined) !== (component.pts !== undefined)) return null;
+    if (component.cue !== undefined) {
+      if (component.t === 'stone') {
+        if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
+            i > 0 && Math.hypot(...point.map((value, k) => value - component.pts![i - 1][k])) < .01) || (component.speed ?? 20) <= 0) return null;
+      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible ||
+        component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined) return null;
     }
     if (component.outOfBounds !== undefined && (component.t !== 'mesh' || component.solid === false || component.lethal === true)) return null;
     if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&
@@ -4985,6 +4996,23 @@ export class Level {
   readonly discardedBoards = new DiscardedBoards();
   readonly crateEffects = new CrateEffects();
   readonly breakableScenery = new BreakableScenery();
+  /** Scripted world changes: toppling, leaving and bursting bodies, and boulders that roll one route. */
+  readonly setPieces = new SetPieces({
+    solid: (mesh, solid) => {
+      const at = this.groundMeshes.indexOf(mesh);
+      if (solid && at < 0) this.groundMeshes.push(mesh); else if (!solid && at >= 0) this.groundMeshes.splice(at, 1);
+    },
+    floor: point => {
+      const course = this.boulder?.course; if (!course) return null;
+      const road = course.sample(course.project(point), this.setPieceRoad);
+      return Math.hypot(point.x - road.x, point.z - road.z) < 11 ? road.y : null;
+    },
+    impact: (at, size, dust, quake, kind) => this.setPieceImpact(at, size, dust, quake, kind),
+  });
+  private readonly setPieceRoad = new THREE.Vector3();
+  private cameraQuake = 0;
+  /** The strongest jolt since the last frame, 0 to 1, for the camera's rumble. */
+  takeCameraQuake(): number { const hit = this.cameraQuake; this.cameraQuake = 0; return hit; }
   readonly trashcans: Trashcan[] = [];
   /** One particle system for every 'greenecovent' decor in the level; main.ts updates it each rendered frame. */
   greenEco: GreenEcoFire | null = null;
@@ -5916,7 +5944,7 @@ export class Level {
     this.scene = scene;
     this.desertContacts=hasDesertContacts(entry.id)?new DesertContacts(this.worldSolids,entry.id==='bryce-canyon'):null;
     scene.add(this.root);
-    this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root);
+    this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root, this.setPieces.root);
     this.discardedBoards.onImpact = (broken, speed, floor) => {
       const volume = Math.min(broken ? .4 : .28, .07 + speed * .012);
       sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3);
@@ -6112,6 +6140,36 @@ export class Level {
         this.crateShellBatch = new CrateShellBatch(this.root, this.crates);
       });
     }
+    // Every collider and grind edge was built in its authored place. Only now
+    // may the bodies that arrive later step out to where they wait.
+    if (this.setPieces.active) this.resetSetPieces(true);
+  }
+
+  /** The boulders that can set off a cue: the pursuers, wherever their mass is moving or parked. */
+  private rollingBodies(parked = false): RollingBody[] {
+    const course = this.boulder?.course; if (!course) return [];
+    return course.actors.filter(a => parked ? a.phase === 'jammed' : ['chasing', 'dropping', 'retiring', 'falling'].includes(a.phase))
+      .map(a => ({ position: a.stone.mesh.position, radius: a.stone.r,
+        velocity: course.tangentBoulder(a.progress).multiplyScalar(a.speed || a.pace) }));
+  }
+  private resetSetPieces(hard: boolean): void {
+    const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
+    this.setPieces.reset(course && start !== null ? point => course.project(point) < start - 1 : null, this.rollingBodies(true));
+    this.syncSurfaceEdgeRails();
+  }
+  private setPieceImpact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void {
+    this.cameraQuake = Math.max(this.cameraQuake, quake);
+    const near = THREE.MathUtils.clamp(1.15 - at.distanceTo(this.playerPos) / 130, .12, 1);
+    if (dust > 0 || quake > 0) {
+      if (kind === 'burst' && quake >= .5) sfx.play('tntBoom', .7 * near, .58);
+      sfx.play('crunch', near, kind === 'leave' ? .62 : size > 24 ? .4 : .5);
+    }
+    const clouds = Math.min(10, Math.round(dust * (kind === 'leave' ? 1 : 2)));
+    for (let i = 0; i < clouds; i++) {
+      const turn = i * 2.39996, reach = Math.min(12, size * .3) * Math.sqrt((i + .5) / clouds);
+      const x = at.x + Math.cos(turn) * reach, z = at.z + Math.sin(turn) * reach, y = at.y - (kind === 'land' ? Math.min(3, size * .12) : 0) + (kind === 'burst' ? (i % 3 - 1) * size * .1 : 0);
+      puffs.burst('dustLandHeavy', x, y, z, { strength: 5, count: 9, groundY: y - 1, surface: 'stone', tint: 0xb9b2a6, ambient: true });
+    }
   }
 
   private installGroundAcceleration(meshes: readonly THREE.Mesh[]): void {
@@ -6297,6 +6355,7 @@ export class Level {
     for (const pad of this.phasePads) dynamic.set(pad.mesh, () => pad.on);
     for (const bridge of this.spinBridges) dynamic.set(bridge.mesh, () => bridge.deployed);
     for (const surface of this.outlinedSurfaces) dynamic.set(surface.mesh, () => surface.active);
+    for (const body of this.setPieces.bodies) if (body.physical) dynamic.set(body.mesh, () => body.solid);
     const meshes = new Set<THREE.Mesh>([
       ...this.groundMeshes,
       ...this.obstacleEdgeMeshes,
@@ -7134,7 +7193,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7249,6 +7308,7 @@ export class Level {
         active:false,opacity:material.opacity,color:material.color.clone(),bridge});
       material.wireframe=true;material.opacity=.22;material.transparent=true;material.depthWrite=false;material.color.set('#e8c86c');
     }else if (c.solid !== false) this.groundMeshes.push(mesh);
+    if(c.cue)this.setPieces.add(mesh,c.cue,c.solid!==false);
   }
 
   captureData(): CustomLevelData {
@@ -9298,6 +9358,12 @@ export class Level {
               c.speed ?? 4,
               c.color,
             );
+          } else if (c.t === "stone" && c.cue && c.pts) {
+            const route = c.pts as [number, number, number][], [x, y, z] = route[0], radius = c.radius ?? 4;
+            this.stone(x, y, z, z, c.speed ?? 20, radius);
+            const st = this.stones[this.stones.length - 1]; st.mesh.name = c.nm ?? 'set piece boulder';
+            (this.hazardVisuals ??= new HazardVisuals(this.jungleStyle === 'greybox')).rollingBoulder(st.mesh, radius);
+            this.setPieces.addStone(st, route, c.speed ?? 20, c.cue);
           } else if (c.t === "stone") {
             const half = Math.abs(c.range ?? 20);
             if (c.axis === "x")
@@ -9555,6 +9621,7 @@ export class Level {
     this.carlisleScenery.dispose();
     this.worldSurfaceBinding?.dispose();this.worldSurfaceBinding=null;
     this.breakableScenery.dispose();
+    this.setPieces.dispose();
     for (const can of this.trashcans) can.stopSounds();
     this.trashcans.length = 0;
     this.boss?.dispose();
@@ -10859,7 +10926,10 @@ export class Level {
     if(b?.course){
       this.chaseLightning?.update(dt);
       const priorProgress=b.course.progress;
-      if(b.course.update(dt,this.playerPos))sfx.play('crunch',.9,.55);
+      if(b.course.update(dt,this.playerPos)){
+        sfx.play('crunch',.9,.55);
+        if(b.course.actors[b.course.stage].rolling)this.cameraQuake=Math.max(this.cameraQuake,b.course.actors[b.course.stage].quake);
+      }
       b.st=b.course.stone;
       for(const event of b.course.events){
         const a=event.actor,floor=b.course.sampleBoulder(a.progress);
@@ -10868,6 +10938,7 @@ export class Level {
         }else{
           if(event.kind==='gate'){const tangent=b.course.tangentBoulder(a.progress);floor.addScaledVector(tangent,a.stone.r-.7);}
           sfx.play('crunch',1,event.kind==='gate'?.4:.5);
+          this.cameraQuake=Math.max(this.cameraQuake,a.quake*(event.kind==='gate'?.8:1));
           puffs.burst('dustLandHeavy',floor.x,floor.y+(event.kind==='gate'?5:.3),floor.z,{strength:5,count:18,groundY:floor.y,surface:'stone',tint:0xb79b75,ambient:true});
         }
       }
@@ -10966,6 +11037,8 @@ export class Level {
         if (p.y < this.killY - 20) b.falling = false;
       }
     }
+
+    this.setPieces.update(dt, this.playerPos, this.rollingBodies());
 
     // Moving platforms: sine slide along one axis; the player reads lastDelta
     // at the top of their step so they ride along.
@@ -12265,6 +12338,7 @@ export class Level {
       b.st.mesh.visible = true;
       b.st.box.makeEmpty();
     }
+    if (this.setPieces.active) this.resetSetPieces(hard);
     // Reset can run inside a catch-up fixed step, before any renderer pass.
     // Publish restored mover/crumble/phase transforms immediately so every
     // subsequent ground ray sees the reset world rather than stale matrices.
