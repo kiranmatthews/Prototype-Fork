@@ -327,7 +327,7 @@ export class CoachBrain {
     // Nothing is being tried, or nothing comes of it: say it another way. Longer each time, and never on top of anything.
     const said = typeof lesson.nudges === 'function' ? lesson.nudges(now) : lesson.nudges, ways = said ?? [], nudges = Math.min(ways.length, this.carried ? 1 : 9), patience = (lesson.patience ?? 4.5) + Math.min(this.nudged, nudges) * 2;
     // (Pushing at something that does not give is waited out half as long: there is nothing in it to be found out.)
-    if (said === null || now.rider.state === 'hang' || this.offered || this.explaining || mouth.quietFor <= Math.min(patience, hands.jammed > STUCK ? .5 : 9) || Math.min(now.t - this.nudgeAt, Math.max(hands.idle, hands.stuck, hands.jammed * 2)) <= patience) return;
+    if (said === null || !this.asked || now.rider.state === 'hang' || this.offered || this.explaining || mouth.quietFor <= Math.min(patience, hands.jammed > STUCK ? .5 : 9) || Math.min(now.t - this.nudgeAt, Math.max(hands.idle, hands.stuck, hands.jammed * 2)) <= patience) return;
     this.nudgeAt = now.t; this.nudged++;
     // Said every way there is, and he is still at it: that is where a friend holds out a hand. (Nobody there? Then he waits.)
     if ((this.nudged > nudges || !this.lecture(ways, { priority: VOICE.nudge, ttl: 1, still: here })) && this.nudged > 1 && lesson.drive && (hands.idle < 2 || hands.idle < 15 && BUTTONS.some(b => hands.buttons[b].since < now.t))) this.offer(here);
