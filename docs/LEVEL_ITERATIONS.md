@@ -19950,7 +19950,7 @@ Checks:
 
 ## 2026-12-23 — Low Road: BONE MAN was too large for the road
 
-**Prompt to playable: about ten minutes** (19:56 to 20:06 UTC: all three roads wider, with everything on them). Fitting the camera, the traffic and the tests to it and checking the three roads again took it to two hours and forty minutes.
+**Prompt to playable: about ten minutes** (19:56 to 20:06 UTC: all three roads wider, with everything on them). Fitting the camera, the traffic and the tests to it and checking the three roads again took it to about two and a half hours.
 
 - **Brief:** "Bone man is too large relative to the road, hopefully that is a minor fix."
 - **Cause:** the roads were as wide as in *Low Sun*, 7.5 m, where the rider stands 1.8 m tall. BONE MAN stands 2.6 m with his spikes on. The camera sat so close behind him that he filled half the height of the picture as well.
@@ -19967,7 +19967,7 @@ Checks:
 - How near a cart has to come before the camera steps aside for it had been a plain 1.7 m. His own back hid an oncoming cart for a second and a half before they met. That goes with the width of the road now, and it is a quarter of a second.
 - Cones of sand stood before the rock in Canyon's first hairpin: the wide grid of the land came up through the ground beside the road. They were there before, half as many. Within seven metres of the asphalt there are none now.
 
-Every one of these has a test, and the rules of the carts are now tried on roads of both widths. The same scripted riders as before, on the wider roads:
+Each of these but the height of the camera has a test, and the rules of the carts are now tried on roads of both widths. The same scripted riders as before, on the wider roads:
 
 | Rider | Gets down | Falls | Takes on Coast, in Canyon, in Forest |
 |---|---|---|---|
