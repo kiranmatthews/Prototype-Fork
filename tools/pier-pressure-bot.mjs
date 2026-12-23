@@ -690,17 +690,17 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
 const REACH = 1.75, HOVER = .12, CHEST = 1.1;
 const RUNS = [
   // (the run-up ticks the count before the first jump)
-  ['count', 'air', 0, 'land', 3, 6], ['refrain', 'out', 0, 'land', 0, 1],
+  ['count', 'air', 0, 'land', 3, 6], ['count', 'stomp', 0, 'land', 0], ['refrain', 'out', 0, 'land', 0, 1],
   ['triple', 'vert', 0, 'land', 0, 1], ['triple', 'vert', 1, 'land', 0, 1], ['triple', 'out', 2, 'land', 0, 1],
   ['net', 'out', 0, 'bounce', 0, 1], ['net', 'bounce', 0, 'land', 0], ['net', 'out', 1, 'land', 0, 1],
   ['ladder', 'out', 0, 'catch', 0, 1], ['ladder', 'letgo', 0, 'land', 0], ['ladder', 'out', 1, 'land', 0, 1],
   ['grind', 'grind', 0, 'land', 0, 1], ['grind', 'out', 1, 'land', 0, 1],
-  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 0], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'stomp', 0, 1], ['chain', 'stomp', 0, 'land', 0],
+  ['chain', 'out', 0, 'bounce', 0, 1], ['chain', 'bounce', 0, 'catch', 0], ['chain', 'letgo', 0, 'bounce', 0], ['chain', 'bounce', 1, 'land', 0], ['chain', 'out', 1, 'land', 0, 1],
   ['bend', 'grind', 0, 'land', 0, 1],
   ['slalom', 'grind', 0, 'land', 0], ['swings', 'out', 0, 'catch', 0, 1], ['swings', 'letgo', 0, 'catch', 0, 1, true], ['swings', 'letgo', 1, 'land', 0],
   ['zigzag', 'bounce', 0, 'bounce', 0], ['zigzag', 'bounce', 1, 'bounce', 0], ['zigzag', 'bounce', 2, 'bounce', 0], ['zigzag', 'bounce', 3, 'land', 0],
   // (past the three whirlers, a beat from each to the next, and on to the wall)
-  ['wave', 'air', 0, 'land', 3], ['wave', 'land', 3, 'foe', 2], ['wall', 'air', 0, 'catch', 0, 4], ['wall', 'letgo', 0, 'catch', 0, 1, true], ['wall', 'letgo', 1, 'catch', 0, 1, true], ['wall', 'letgo', 2, 'catch', 0, 1, true], ['wall', 'letgo', 3, 'catch', 0, 1, true],
+  ['wave', 'air', 0, 'land', 2], ['wave', 'land', 2, 'foe', 2], ['wall', 'air', 0, 'catch', 0, 4], ['wall', 'letgo', 0, 'catch', 0, 1, true], ['wall', 'letgo', 1, 'catch', 0, 1, true], ['wall', 'letgo', 2, 'catch', 0, 1, true], ['wall', 'letgo', 3, 'catch', 0, 1, true],
   ['turn', 'out', 0, 'bounce', 0, 1], ['turn', 'bounce', 0, 'land', 0], ['turn', 'vert', 1, 'grind', 0], ['turn', 'grind', 0, 'land', 0],
   ['cargo', 'pad', 0, 'catch', 0, 4], ['cargo', 'letgo', 0, 'catch', 0, 1, true], ['cargo', 'letgo', 1, 'catch', 0, 1, true], ['cargo', 'letgo', 2, 'catch', 0, 1, true], ['cargo', 'letgo', 3, 'land', 0, 1, true],
   ['ropes', 'letgo', 0, 'catch', 0, 1, true], ['ropes', 'letgo', 1, 'catch', 0, 1, true], ['ropes', 'letgo', 2, 'land', 0],
@@ -709,7 +709,7 @@ const RUNS = [
   ['tower', 'stomp', 0, 'bounce', 0], ['tower', 'bounce', 0, 'bounce', 0], ['tower', 'bounce', 1, 'bounce', 0], ['tower', 'bounce', 2, 'bounce', 0], ['tower', 'bounce', 3, 'land', 0],
   ['shaft', 'kick', 0, 'land', 0],
   ['encore', 'out', 0, 'catch', 0, 1, true], ['encore', 'letgo', 0, 'bounce', 0], ['encore', 'bounce', 0, 'catch', 0], ['encore', 'letgo', 1, 'land', 0, 1, true], ['encore', 'letgo', 2, 'catch', 0, 1, true],
-  ['encore', 'letgo', 3, 'grind', 0], ['encore', 'grind', 0, 'land', 0], ['last', 'bounce', 0, 'land', 0, 3],
+  ['encore', 'stomp', 0, 'catch', 0, 1], ['encore', 'letgo', 3, 'grind', 0], ['encore', 'grind', 0, 'land', 0], ['last', 'bounce', 0, 'land', 0, 3],
 ];
 /** The steps at which each run of a ride's events begins and ends: `[phrase, start, end, lead, leap]`. */
 function runsOf(ride) {

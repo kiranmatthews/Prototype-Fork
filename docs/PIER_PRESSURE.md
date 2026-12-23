@@ -46,11 +46,11 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 7 | The long chain | pipe, net, ladder, net, pipe, each link higher; a watcher over the second net | 2, 1½, ½, 2, 3 |
 | 8 | The bend | a rail from the last lip out across the view and round into the screen, a `!` on it that fills in the rest | 8 on the rail: the `!` after 3, then a box every 1 |
 | 9 | Slalom | four rails that change sides, the third of them a line of boxes; under the first two a pit with a bull | a hop every 2: 1 on, 1 off |
-| 10 | Thrown at a rope | a pipe throws him at two ropes, a net under each; two boxes hang beside the one, a watcher beside the other | 2 in the air, 2½ on a rope, 1 across, 2 on the next |
-| 11 | Zig-zag | four nets, left and right, each 1.5 m up; at the top of the throws a box, a box and a TNT | a throw every 3 |
-| 12 | The wave | the count-in's hops again, a ball swinging into every gap; then three whirlers on a plank, a fuse of Nitros beside it | a landing every 2, then a whirler every 1 |
+| 10 | Thrown at a rope | a pipe throws him at two ropes, a net under each; a box hangs low beside the one, beside the other a watcher with a box behind it | 2 in the air, 2½ on a rope, 1 across, 2 on the next |
+| 11 | Zig-zag | an alley with a crab in it and six boxes at its end; then four nets, left and right, each 1.5 m up; at the top of the throws a box, a box and a TNT | the crab on 2½, the first net on 5¾, then a throw every 3 |
+| 12 | The wave | the count-in's hops again, a ball swinging into every gap, the last pad a bed of arrows; then three whirlers on a plank, a fuse of Nitros beside it | a landing every 2, then a whirler every 1 |
 | 13 | The wall | five swinging ladders up a harbour wall, left, right; a sentry shoots at where he was | 1 on a ladder, 1 to the next |
-| 14 | The turn | pipe, net, pipe, and a rail back out to the right; a line of boxes to carve across the first pipe | 7 on the rail |
+| 14 | The turn | pipe, net, pipe, and a rail back out to the right, steel across it to be hopped, wood on it and beside it; three boxes to carve across the first pipe | 8 on the rail: the hop on 2, wood on 4, 5, 6 and 7 |
 | 15 | Into the net | a speed pad (it puts a runner on his board), a loop, two towers of boxes he goes through, a kicker, a cargo net to climb across, three still ladders | 1 from tower to tower, 1 in the air, ½ on a ladder |
 | 16 | Rope, net, rope | a robot that comes to meet him with a crate; up a rope while it swings, off at the end of the swing, across a net, up another rope | 1 from blow to blow, 3 to 5 on a hold |
 | 17 | Uphill | the refrain, each pipe higher than the one before, a frog in the first, a ladder out of each | 1½ to a ladder, the frog 2½ a hop |
@@ -114,11 +114,23 @@ beside his line, and he sees it two beats before it matters.
 
 - **The bull in the slalom's pit** is there for whoever goes straight on: a Spin while it is dizzy sends it into a
   pyramid of boxes, and a ramp leads back up to the third rail.
+- **Beside the second rope hangs a watcher, and behind it what it watches**: at the very end of the swing one Spin has
+  both.
+- **The crab in the alley is the question of the pier.** He has seen it from the second rope: a crab, and six boxes
+  behind it before the first net. Spun from straight behind, it takes all six, and he runs on through where they
+  stood. Stepped on, it throws him past them; jumped over, it leaves them to him; and there is room to go round it. A
+  Spin a metre too early has run out when he gets there.
+- **The last pad of the wave is a bed of arrows**: hop, hop, hop, and fly, over the last ball and not past it. With
+  Jump held the throw is one hop long; without, it is a metre and a half shorter, and the deck comes that much to meet
+  him.
 - **The three whirlers after the wave** start when he comes, and each is shut as he gets there; or he jumps on the
   TNT at the corner of the deck, and six and a half beats later the Nitros beside the plank take them away.
   Whoever stops before the plank has a second cue: go as the first whirler shuts, and Spin once a beat.
 - **The sentry before the wall** shoots at where he is, and its ball comes when he is gone. On the first and the
   third ladder he has a beat to spare; in the middle of the deck he can stand and look as long as he likes.
+- **On the turn's rail, where a thing is says what to do with it**: steel across the rail is hopped, wood on it is
+  ridden through, wood beside it wants a Spin. The steel only throws him down to the landing, and the way round below
+  costs him about three seconds and the four boxes.
 
 ### The climb
 
@@ -165,8 +177,9 @@ sight from it and each with a way back into the ride:
 | The long chain | Spin the `!` from the ladder, and leap with Grind held along the line it makes | - |
 | The bend | under the rail, and with a jump and Grind back up to it | - |
 | Slalom | straight on, down to the bull | - |
-| Thrown at a rope | two boxes at the far end of the first rope's swing, one Spin each | 3.4 s |
-| The wave | the TNT at the corner, and off the deck before the Nitros go | 9.4 s |
+| Thrown at a rope | climb down the first rope to the box at the far end of its swing; at the end of the second one Spin for the watcher and the box behind it | 5.7 s |
+| Zig-zag | at the top of the third throw come down on the TNT | 0.7 s |
+| The wave | the TNT at the corner, and off the deck before the Nitros go | 5.9 s |
 | The wall | round to the back of the sentry | 2.6 s |
 | The turn | lean to the right from the drop on, Spin held up, along the line across the pipe | - |
 | Into the net | let go of the first ladder on the spot, onto the TNT in its nest of wood, and be on the third when it goes off | 1.6 s |
@@ -191,8 +204,8 @@ before it: any box or fruit taken first puts it out for that run.
 ## What a mistake costs
 
 - A fall costs two phrases at most. There are 16 checkpoints, and they leave out the places where one
-  phrase is meant to run into the next: the count-in into the refrain, the slalom into the ropes, the wave
-  into the wall, the encore into the last bounce.
+  phrase is meant to run into the next: the count-in into the refrain, the slalom into the ropes, the
+  encore into the last bounce.
 - The bends and the slalom have a slow way round under their rails, and the harbour wall drops him back on
   its quay. Whoever comes over the bend's lip without the rail has the boardwalk: three boxes, a jump back up to the
   rail, and a parapet that leads him round the corner, however late he turns.
@@ -203,8 +216,9 @@ before it: any box or fruit taken first puts it out for that run.
   the gate, and he still has all of the fruit (`--late=8`). A ladder or a rope is in reach then at any point
   of its swing, and the rails of the slalom run on past the place to hop off them.
 - **Nobody has to wait.** The bot starts each phrase from eight points of the swings' round (`--rounds`)
-  and gets through all of them. Only the wave has a cue: go as the first ball leaves. Of its eight-beat
-  round, four and a half beats are a way through. And what swings is started so that a clean ride meets it
+  and gets through all of them. Only the wave has a cue: go as the first ball leaves. Of its six-beat
+  round three beats are a way through, and it goes round with the ropes: whoever leaves the second rope at the end of
+  its swing comes in time, whenever he set out. And what swings is started so that a clean ride meets it
   on its way in: from the spawn to the gate he is never still for a whole beat, and holds nothing that swings
   for five.
 - Under both ropes on the pier lie nets as wide as the pipe before them. Whoever misses the ropes, or rides
@@ -260,8 +274,9 @@ clock, the crystal, and that the hazards are hazards. Its four parts run side by
 minutes.
 
 A change that makes the ride longer or shorter also changes when he gets to whatever swings after it. The
-phases that are set for a clean ride are those of the two ropes and the balls on the pier, of the climb's
-ropes (`soon`) and of the encore's net and rope. Then the fruit has to be read again.
+phases that are set for a clean ride are those of the pier (one number, `PIER_LATE`, for its two ropes and the wave's
+balls: he is to catch the first rope straight out of the pipe and hold it two beats and a half), of the climb's ropes
+(`soon`) and of the encore's net and rope. Then the fruit has to be read again.
 
 An enemy's round is set by where he is when it wakes, not by the clock. Move it, or what comes before it, and look
 again from several starts, with late hands, and with hands that do nothing but run: `wake` is measured from the spot

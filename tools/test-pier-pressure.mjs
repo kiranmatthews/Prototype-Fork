@@ -179,8 +179,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       const run = bot.play({ ids: [id], hold: { y: 1 }, seconds: 12 });
       assert.match(String(run.fail), / dead/, `whoever only runs drowns in ${id} (${run.fail})`);
     }
-    // (their round is eight beats, and four and a half of them are a way through: two before the cue to two and a half after it)
-    for (const [beats, hits] of [[1.5, false], [4, true], [6.5, false]]) {
+    // (their round is six beats, and three of them are a way through: one before the cue to two after it)
+    for (const [beats, hits] of [[1, false], [3, true], [5.25, false]]) {
       const run = bot.play({ ids: ['wave'], tune: { waveLate: Math.round(beats * 28) } });
       assert.equal(run.fail !== null, hits, `whoever comes to the wave ${beats} beats after its cue is ${hits ? 'hit by it' : 'let through'} (${run.fail})`);
     }
