@@ -35,13 +35,13 @@ function inward(line: readonly Corner[], closed: boolean): [number, number][] {
 
 export function packPark(components: readonly CustomComponent[], water: readonly PackedWater[] = []): PackedPark {
   const S = RIDER_SCALE, floats: number[] = [], indices: number[] = [];
-  const bodies = new Map<string, { vert: boolean; ids: Map<string, number>; corners: number[]; faces: number[] }>();
+  const bodies = new Map<string, { vert: boolean; rock: boolean; ids: Map<string, number>; corners: number[]; faces: number[] }>();
   components.forEach((c, index) => {
     if (!isParkGround(c)) return;
     const key = c.nm ? `${c.grp ?? 0}:${c.nm}` : `part ${index}`;
     let body = bodies.get(key);
-    if (!body) bodies.set(key, body = { vert: false, ids: new Map(), corners: [], faces: [] });
-    if (c.vert) body.vert = true;
+    if (!body) bodies.set(key, body = { vert: false, rock: false, ids: new Map(), corners: [], faces: [] });
+    if (c.vert) body.vert = true; else if (c.vert === false) body.rock = true;
     const { vertices: v = [], indices: f = Array.from({ length: v.length / 3 }, (_, i) => i) } = c, a = (c.yaw ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), s = c.s ?? [1, 1, 1], ids: number[] = [];
     for (let i = 0; i < v.length; i += 3) {
       const x = v[i] * s[0], z = v[i + 2] * s[2], at = [c.p[0] + x * cos + z * sin, c.p[1] + v[i + 1] * s[1], c.p[2] - x * sin + z * cos];
@@ -59,7 +59,7 @@ export function packPark(components: readonly CustomComponent[], water: readonly
     const from: [number, number] = [floats.length, body.corners.length], faces: [number, number] = [indices.length, body.faces.length];
     for (const n of body.corners) floats.push(n);
     for (const n of body.faces) indices.push(n);
-    return { name, mirrored: false, ramp: body.vert, moving: false, position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number], vertices: from, indices: faces };
+    return { name, mirrored: false, ramp: body.vert, ...(body.rock && !body.vert ? { rock: true } : {}), moving: false, position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number], vertices: from, indices: faces };
   });
   // The archive lists its lines with the opposite Z to its solids.
   const lines = components.filter(isParkLine).map(c => {

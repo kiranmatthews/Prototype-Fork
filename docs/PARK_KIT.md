@@ -40,6 +40,9 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
   the ink, with one outline. Give a bowl's wall, bands and floor one name (the parts do).
 - **Two surfaces that meet share the same curve.** The lip above is also the hole in the plaza, so there is no crack.
 - **Every line that can be ground is a rail or a coping.** A mesh has no edges of its own.
+- **Rock is `{ rock: true }`.** The board measures whatever climbs in a hollow curve as a wall to ride, and stops a slow rider
+  at its upper edge to drop in, even where that edge lies half a metre under the ground he is on. A cliff, a mountain or a
+  boulder says that it is none. Walls to ride (`wall` from 60° up, `bowl`, `trough`, `spine`, `shore`) say so themselves.
 - **`C.plot(...)` closes an outline** from lines and single corners. Each line is turned by itself to go on from where the last
   one ended.
 

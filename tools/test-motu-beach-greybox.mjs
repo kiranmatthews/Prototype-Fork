@@ -50,6 +50,9 @@ if (!args.includes('--data')) await withPark(data, park => {
   // ---- where he starts: on the ground, on his board, at rest
   check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
   check(!!level.parkSurfaces && !!level.parkRideSources && !!level.meshCopings, 'the board has the park\'s rules: its ground, its copings and its water');
+  // (a hollow in the rock is measured as a wall to ride unless its part says it is rock, and stops a slow rider dead at its edge)
+  const walls = new Set(parts.filter(c => c.vert).map(c => `${c.grp ?? 0}:${c.nm}`)), taken = new Set(level.groundMeshes.filter(mesh => mesh.userData.authoredVertMesh && !walls.has(mesh.name)).map(mesh => mesh.name));
+  check(!taken.size, `bodies the board takes for a ride wall that are none (put them down with \`rock: true\`): ${[...taken].join(', ')}`);
   for (const line of LINES) {
     if (only && !only.some(name => line.name.toLowerCase().includes(name.toLowerCase()))) continue;
     const run = rideLine(park, line); if (film) seen.push(...frames(run, Number(film[1]) || 1.5));

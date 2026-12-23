@@ -78,8 +78,9 @@ like any others:
 
 - **Ground** is every `mesh` with a `paint` (lower-case letters, digits and hyphens: a name of the look's; an unknown one
   is drawn magenta). What shares a group and a name is one body to the board, whatever its paints; what shares all three
-  is one shape to the ink, with a line round it. `vert: true` marks a transition; `solid: false` is only seen,
-  `invisible: true` only felt.
+  is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
+  measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
+  only felt.
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction.
 - A paint may be a **cloth** or a **picture** of the look's. A mesh of four corners with a cloth's paint moves in the

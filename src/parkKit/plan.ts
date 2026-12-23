@@ -20,8 +20,11 @@ export interface PutOptions {
   shadow?: boolean;
   /** It is a transition: the board may leave it straight up, hang over it and come back into it, however low it is. */
   vert?: boolean;
+  /** It is rock: ground and wall as it lies, and never a transition, however it bends. (Whatever climbs in a hollow curve is
+   * measured as one otherwise, and offers its edges to stop on and to hang from, also to a board on what covers them.) */
+  rock?: boolean;
 }
-interface Piece { zone: number; name: string; paint: string; solid: boolean; visible: boolean; shadow: boolean; vert: boolean; surface: Surface; alone?: boolean }
+interface Piece { zone: number; name: string; paint: string; solid: boolean; visible: boolean; shadow: boolean; vert: boolean; rock: boolean; surface: Surface; alone?: boolean }
 
 /** A mesh component holds at most this many corners and this many triangles (the level format's own limit is 4,096). */
 const MOST = 4000;
@@ -51,18 +54,18 @@ export class ParkPlan {
     return new Zone(this, this.groups.length);
   }
   put(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
-    const { solid = true, visible = true, shadow = true, vert = false } = options;
+    const { solid = true, visible = true, shadow = true, vert = false, rock = false } = options;
     if (!s.indices.length) return;
     whole(name, s);
-    const same = this.pieces.find(p => !p.alone && p.zone === zone && p.name === name && p.paint === paint && p.solid === solid && p.visible === visible && p.shadow === shadow && p.vert === vert);
+    const same = this.pieces.find(p => !p.alone && p.zone === zone && p.name === name && p.paint === paint && p.solid === solid && p.visible === visible && p.shadow === shadow && p.vert === vert && p.rock === rock);
     if (same) merge(same.surface, s);
-    else this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, surface: merge(surface(), s) });
+    else this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, surface: merge(surface(), s) });
   }
   /** A piece that stays a part of its own whatever else shares its name and paint (a cloth, a picture). */
   alone(zone: number, name: string, paint: string, s: Surface, options: PutOptions = {}): void {
-    const { solid = true, visible = true, shadow = true, vert = false } = options;
+    const { solid = true, visible = true, shadow = true, vert = false, rock = false } = options;
     whole(name, s);
-    this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, surface: s, alone: true });
+    this.pieces.push({ zone, name, paint, solid, visible, shadow, vert, rock, surface: s, alone: true });
   }
   line(zone: number, component: CustomComponent): void { this.lines.push({ ...component, grp: zone }); }
   add(zone: number, component: CustomComponent): void { this.others.push({ ...component, grp: zone }); }
@@ -93,7 +96,7 @@ function cut(piece: Piece): CustomComponent[] {
       ...(order.every(i => Math.abs(uvs[i * 2] - positions[i * 3]) < .02 && Math.abs(uvs[i * 2 + 1] - positions[i * 3 + 2]) < .02) ? {}
         : { uvs: order.flatMap(i => [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])]) }),
       indices: tris, edgeGrinding: false,
-      ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : {}),
+      ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : piece.rock ? { vert: false } : {}),
     });
     ids = new Map(); tris = []; order = [];
   };

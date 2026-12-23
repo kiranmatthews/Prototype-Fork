@@ -20,6 +20,8 @@ import {PARK_SCALE, RIDER_SCALE} from './shopifySkate/riderScale';
 
 interface PackedCollider {
   name: string; mirrored: boolean; ramp: boolean; moving: boolean;
+  /** Rock: whatever its shape, no transition is measured in it (src/parkKit/ride.ts). The archive has none. */
+  rock?: boolean;
   position: [number, number, number]; rotation: [number, number, number, number];
   vertices?: [number, number]; indices?: [number, number];
   halfExtents?: [number, number, number]; radius?: number; halfHeight?: number;
@@ -302,7 +304,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     if (line.isRope && !rail.coping) ropes.push({rail, name: line.name});
   }
 
-  interface Entry extends ParkCollider { mesh: THREE.Mesh; ramp: boolean; facets: Facets | null }
+  interface Entry extends ParkCollider { mesh: THREE.Mesh; ramp: boolean; rock?: boolean; facets: Facets | null }
   const entries: Entry[] = [];
   for (const collider of header.colliders) {
     // What the archive's own simulation moves was read wherever it was at the time: a conveyor's box
@@ -318,7 +320,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     const mesh = parkColliderMesh(geometry, collider.name, collider.moving);
     mesh.position.fromArray(collider.position); mesh.quaternion.fromArray(collider.rotation);
     mesh.updateMatrixWorld(true);
-    entries.push({mesh, moving: collider.moving, parts: [mesh], ramp: collider.ramp, facets: trimesh ? facetsOf(geometry) : null});
+    entries.push({mesh, moving: collider.moving, parts: [mesh], ramp: collider.ramp, rock: collider.rock, facets: trimesh ? facetsOf(geometry) : null});
   }
   // Shopify authors a bowl, its deck and sometimes its back wall inside the
   // same named object. Only the measured transition gets vert ownership.
@@ -331,7 +333,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
   const fixedPaths = copings.filter((_, i) => !header.copings[i].moving);
   const pathBounds = copings.map(line => new THREE.Box3().setFromPoints(line));
   const generated = new Set<THREE.Vector3[]>();
-  const measured = [...groups.values()].map(meshes => ({meshes,
+  const measured = [...groups.values()].filter(meshes => !meshes.every(mesh => owners.get(mesh)!.rock)).map(meshes => ({meshes,
     hinted: meshes.some(mesh => owners.get(mesh)!.ramp || legacyTransition.test(mesh.name))}));
   for (const {mesh, source: from, paths} of mapPark(measured)) {
     const owner = owners.get(from)!;

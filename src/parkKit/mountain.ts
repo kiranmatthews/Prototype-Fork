@@ -59,11 +59,11 @@ export function volcano(z: Zone, name: string, o: VolcanoOptions): Volcano {
   for (let r = 0; r < rows; r++) { const a = ring(r).t ** .86, b = ring(r + 1).t ** .86, s = r >= rows - 4 ? upper : lower;
     for (let k = 0; k < sides; k++) { const p = corner(a, k, r % 2 === 1), q = corner(a, k + 1, r % 2 === 1), u = corner(b, k, r % 2 === 0), v = corner(b, k + 1, r % 2 === 0);
       if (r % 2 === 0) { put(s, p, u, q); put(s, q, u, v); } else { put(s, p, u, v); put(s, p, v, q); } } }
-  z.put(name, rock, weld(lower)); z.put(name, high, weld(upper));
+  z.put(name, rock, weld(lower), { rock: true }); z.put(name, high, weld(upper), { rock: true });
   // the throat, and the lake of lava in it
   const pit = surface(), R = 4, floor = rim - depth;
   for (let r = 0; r < R; r++) for (let k = 0; k < sides; k += 2) { const p = (q: number, i: number): Point => { const t = q / R, a = i / sides * Math.PI * 2, d = crater * (1 - .55 * t), x = cx + Math.sin(a) * d, zz = cz - Math.cos(a) * d, top = height(cx + Math.sin(a) * crater * 1.0001, cz - Math.cos(a) * crater * 1.0001); return [x, q === 0 ? top : lerp(top, floor, t ** .7), zz]; }; const a = p(r, k), b = p(r, k + 2), c = p(r + 1, k), d = p(r + 1, k + 2), m = p(r, k + 1); if (r === 0) { put(pit, a, c, m); put(pit, m, c, d); put(pit, m, d, b); } else { put(pit, a, c, b); put(pit, b, c, d); } }
-  z.put(`${name} throat`, throat, weld(pit));
+  z.put(`${name} throat`, throat, weld(pit), { rock: true });
   z.turned(`${name} lake`, lava, [cx, cz], [[crater * .62, 0], [0, .02]], { y: floor + depth * .14, sides: 20, solid: false });
   // streams: ribbons laid over the rock, down from the rim, with a lip of their own
   for (const [i, s] of streams.entries()) {
