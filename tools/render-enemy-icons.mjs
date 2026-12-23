@@ -27,8 +27,16 @@ try{
     for(const kind of ENEMY_KINDS.filter(kind=>!only||kind===only)){
       const visual=createEnemyVisual(kind);await visual.ready;
       if(visual.diagnostics.status!=='ready')throw Error(JSON.stringify(visual.diagnostics));
-      scene.add(visual.group);scene.updateMatrixWorld(true);
-      const box=new THREE.Box3().setFromObject(visual.group,true),centre=box.getCenter(new THREE.Vector3());
+      scene.add(visual.group);
+      // (A marlin is out of sight until it leaps: this is it on its way up, sail out, turned to the camera and without its water.
+      // It has to be drawn all along, since one that nobody sees is not posed either.)
+      if(kind==='leaper'){
+        camera.left=camera.bottom=-9;camera.right=camera.top=9;camera.updateProjectionMatrix();camera.position.set(9,6,12);camera.lookAt(0,0,0);
+        for(let t=0;t<.4;t+=1/60){visual.update(1/60,{state:'leap',stateTime:t,time:t,speed:0,verticalVelocity:0,grounded:false,alive:true,flung:false});renderer.render(scene,camera);}
+        visual.group.getObjectByName('Marlin water').visible=false;visual.group.rotation.y=-.65;
+      }
+      scene.updateMatrixWorld(true);
+      const box=new THREE.Box3().setFromObject(kind==='leaper'?visual.body:visual.group,true),centre=box.getCenter(new THREE.Vector3());
       const size=box.getSize(new THREE.Vector3()),extent=size.length()*.52;
       camera.left=camera.bottom=-extent;camera.right=camera.top=extent;camera.updateProjectionMatrix();
       camera.position.copy(centre).add(new THREE.Vector3(3,2.1,4).normalize().multiplyScalar(5));camera.lookAt(centre);
