@@ -48,6 +48,7 @@ import { KiteTowVisual } from './kiteTowVisual';
 import { KiteGrab, KITE_GRAB } from './kiteGrab';
 import { KiteSwing, type KiteFlightSpan, type KiteRoute, type KiteRouteFrame } from './kiteRoute';
 import { KiteDrama, KITE_SAND_SECONDS } from './kiteDrama';
+import { KiteStage, type KiteStageFrame, type KiteStageHost } from './kiteStage';
 import { KiteBonusDock } from './kiteBonus';
 import { groundDriveCeiling, groundSpeedLimit, softGroundSpeed } from './softGround';
 import { meshContactNormal } from './meshContactNormal';
@@ -185,7 +186,7 @@ import {
 import type { ProceduralMotionContext } from './animation/types';
 import { solveTwoBoneIk } from './animation/ik';
 import type { ParkWallFace } from './parkSurfaceIndex';
-import { solidContact } from './worldSolids';
+import { solidContact, type SolidContact } from './worldSolids';
 import type { SolidQuery, SolidSurface } from './worldSolids';
 import type { DropInLip } from './meshCopings';
 import { VERT_RUN_CLIP_IDS, isVertRunClip } from './animation/vertRunUp';
@@ -1564,6 +1565,10 @@ export class Player {
   private readonly kiteSwing = new KiteSwing();
   /** Close calls and context-specific deaths on a kite route; picture only. */
   readonly kiteDrama = new KiteDrama();
+  /** Draws them, over the finished pose of a step. Made on the first kite route he rides. */
+  kiteStage: KiteStage | null = null;
+  private readonly kiteShown: KiteStageFrame = { dt: 0, time: 0, mode: 'tow', grounded: false, grinding: false, pos: this.pos,
+    forward: new THREE.Vector3(0, 0, -1), right: new THREE.Vector3(1, 0, 0), speed: 0, climb: 0, lateral: 0, road: 0, flight: 0 };
   private readonly kiteFrame: KiteRouteFrame = { d: 0, lateral: 0, x: 0, y: 0, z: 0, fx: 0, fz: -1 };
   private kiteD = -1;
   private kiteSandT = 0;
@@ -6681,7 +6686,7 @@ export class Player {
     this.rideRules?.release(level);
     this.kiteDock = null; this.kiteMotion.reset(); this.kiteVisual?.reset();
     this.kiteFinishJump = false;
-    this.kiteSwing.reset(); this.kiteDrama.reset(); this.kiteSandT = this.kiteClipT = 0;
+    this.kiteSwing.reset(); this.kiteDrama.reset(); this.kiteStage?.reset(); this.kiteSandT = this.kiteClipT = 0;
     this.kiteD = level.syncKiteRoute(this.pos);
     // A restart past the dismount is already on foot; the kite is not flown away a second time.
     this.kiteReleaseT = level.kiteRoute && this.kiteD >= level.kiteRoute.data.release ? 5 : -1;
@@ -7296,6 +7301,7 @@ export class Player {
     // Detached sockets are a final presentation layer. Never let them enter
     // the authored-pose baseline, interaction bounds or movement simulation.
     this.breakApart?.restore();
+    this.kiteStage?.restore();
     this.stepSideLanes(dt, level);
     // (where a side loop keeps his lane, toward or away from the lens is not a way he can go: the stick's left
     // and right are the way along the line, and its up and down ask for nothing)
@@ -7308,6 +7314,7 @@ export class Player {
     }
     this.holdOutOfSideLoops(level);
     this.kiteVisual?.stepFlyaway(dt);
+    if (level.kiteRoute) this.presentKite(dt, level);
     this.breakApart?.step(dt, level, this.bailRecoverT >= 0,
       this.bailDownT / this.bailRush, this.isBailing);
   }
@@ -7576,6 +7583,90 @@ export class Player {
       this.state = 'air'; this.vVel = Math.max(this.vVel, 7); this.airborneT = 0; this.airPeakY = this.pos.y;
       this.kiteDrama.close('dismount', this.stance, 1);
     }
+  }
+
+  /** The last thing drawn on him and the first taken off again: the run never reads it. */
+  private presentKite(dt: number, level: Level): void {
+    this.kiteStage ??= new KiteStage(this.kiteStageHost());
+    const f = this.kiteShown, span = this.kiteSwing.active ? level.kiteRoute!.flightAt(this.kiteD) : null;
+    f.dt = dt; f.time = this.runTime;
+    f.mode = this.state === 'dead' || this.state === 'gameover' ? 'dead' : this.kiteTowing && !this.kiteDock ? 'tow' : 'foot';
+    f.grounded = this.grounded; f.grinding = this.state === 'grind';
+    f.forward.copy(this.axisF); f.right.copy(this.axisL);
+    f.speed = this.speed; f.climb = this.vVel; f.lateral = this.kiteMotion.lateral;
+    f.road = this.kiteFrame.y; f.flight = span ? span.at[1] - this.kiteD : 0;
+    this.kiteStage.present(f);
+  }
+  private kiteStageHost(): KiteStageHost {
+    const ray = new THREE.Raycaster(), hits: THREE.Intersection[] = [], contact = solidContact(), normal = new THREE.Vector3();
+    const ground = (x: number, z: number, from: number) => {
+      const level = this.runLevel;
+      if (!level) return null;
+      ray.set(ray.ray.origin.set(x, from, z), DOWN); ray.far = 60; hits.length = 0;
+      ray.intersectObjects(level.groundMeshes, false, hits);
+      for (const hit of hits) {
+        const cid = hit.object.userData.crumbleId as number | undefined, state = cid === undefined ? '' : level.crumbles[cid]?.state;
+        if (!hit.face || state === 'fall' || state === 'gone') continue;
+        normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+        if (normal.y > .3) return { y: hit.point.y, normal: normal.clone(), mesh: hit.object };
+      }
+      return null;
+    };
+    return {
+      drama: this.kiteDrama, swing: this.kiteSwing, ground,
+      rider: () => this.riderG ? this.bodyGroup : null, kite: () => this.kiteVisual,
+      below: at => {
+        const found: THREE.Intersection[] = [], reach = new THREE.Vector3();
+        ray.set(ray.ray.origin.copy(at), DOWN); ray.far = 45;
+        // (anything drawn that is big enough to be a street or the sea)
+        this.group.parent?.traverseVisible(node => {
+          const mesh = node as THREE.Mesh;
+          if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
+          if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+          if (mesh.geometry.boundingSphere!.radius * reach.setFromMatrixScale(mesh.matrixWorld).x > 6) mesh.raycast(ray, found);
+        });
+        found.sort((a, b) => a.distance - b.distance);
+        const hit = found.find(h => h.face && normal.copy(h.face.normal).transformDirection(h.object.matrixWorld).y > .6);
+        const skin = hit && (hit.object as THREE.Mesh).material, material = Array.isArray(skin) ? skin[0] : skin;
+        if (!hit || !material) return null;
+        const tone = { h: 0, s: 0, l: 0 };
+        (material as THREE.MeshStandardMaterial).color?.getHSL(tone);
+        // (water says so; the grey box's sea is only a blue sheet)
+        return { y: hit.point.y, wet: !!material.userData.waterSurface || tone.h > .5 && tone.h < .66 && tone.s > .35 };
+      },
+      wall: (from, to, low, high) => this.runLevel?.worldSolids.cast(from, to, { low, high, radius: .04, ignoreGround: true }, contact) && contact.surface
+        ? contact : this.wallBoxBetween(from, to, high, contact),
+      press: at => this.runLevel?.crushers.find(c => Math.abs(c.x - at.x) < c.w / 2 + .7 && Math.abs(c.z - at.z) < c.d / 2 + .7)?.box ?? null,
+      sparks: (count, colour, kick, at) => this.emitSparks(count, colour, kick, at),
+      puff: (preset, at, count, strength, surface) => puffs.burst(preset, at.x, at.y, at.z,
+        { count, strength, dir: PUFF_UP, groundY: at.y, surface: surface ?? surfaceFromName(this.surfaceName) }),
+      sound: (name, volume, pitch) => { if (name === 'plop') sfx.waterPlop(); else sfx.play(name, volume, pitch); },
+      throwBoard: (velocity, spin) => {
+        this.throwBoard(true);
+        if (this.looseBoard) { this.flyBoardVel.copy(velocity); this.flyBoardAng.copy(spin); }
+        if (this.boardG) this.boardG.visible = false;
+      },
+      shatter: (style, velocity, origin) => {
+        this.breakApart ??= new CharacterBreakApart(this.bodyGroup);
+        const at = this.bodyGroup.getWorldPosition(new THREE.Vector3()), under = ground(at.x, at.z, at.y + 1.6);
+        this.breakApart.request('air', velocity, true, under && Math.abs(under.y - at.y) < 1.2 ? under : null, { style, origin });
+      },
+      gloves: () => this.syncRiggedCartoonHands(),
+      joints: () => this.ragdollPoseJoints(), homes: () => this.bailPivotHomes(), solids: () => this.runLevel?.worldSolids ?? null,
+    };
+  }
+  /** Walls the level keeps only as boxes. */
+  private wallBoxBetween(from: THREE.Vector3, to: THREE.Vector3, high: number, out: SolidContact): SolidContact | null {
+    const ray = new THREE.Ray(from.clone(), to.clone().sub(from).normalize()), reach = from.distanceTo(to), at = new THREE.Vector3();
+    ray.origin.y += high;
+    let near = reach;
+    for (const wall of this.runLevel?.walls ?? []) {
+      if (!ray.intersectBox(wall, at) || at.distanceTo(ray.origin) > near) continue;
+      near = at.distanceTo(ray.origin); out.point.copy(at);
+      const dx = Math.min(Math.abs(at.x - wall.min.x), Math.abs(at.x - wall.max.x)), dz = Math.min(Math.abs(at.z - wall.min.z), Math.abs(at.z - wall.max.z));
+      out.normal.set(dx < dz ? -Math.sign(ray.direction.x) : 0, 0, dx < dz ? 0 : -Math.sign(ray.direction.z));
+    }
+    return near < reach ? out : null;
   }
 
   prepareKiteBonusDeparture(level:Level,dt:number):void {
@@ -29335,6 +29426,23 @@ export class Player {
     sfx.waterPlop();
   }
 
+  /** On a kite route each way to go has its own performance. Says whether there is one to play. */
+  private stageKiteWreck(cause: WipeoutCause, origin?: THREE.Vector3): boolean {
+    if (!this.runLevel?.kiteRoute) return false;
+    const drama = this.kiteDrama;
+    // What hit him, if it was not said: whatever deadly thing he is standing in.
+    origin ??= this.runLevel.killBoxes.find(box => box.intersectsBox(this.playerBox))?.getCenter(new THREE.Vector3());
+    if (!drama.fatalKind) {
+      const lost = cause === 'pit' || !origin && this.groundHit?.lethal && this.pos.y < this.kiteFrame.y - 2;
+      const side = origin ? Math.sign(_renderDelta.copy(this.pos).sub(origin).dot(this.axisL)) : 0;
+      drama.fatal(lost ? 'fall' : cause === 'crush' ? 'crush' : cause === 'balance' ? 'balance' : 'hit', side || this.stance);
+    }
+    this.captureWipeoutVelocity(BAIL_TARGET);
+    if (this.kiteSwing.active) BAIL_TARGET.addScaledVector(this.axisL, this.kiteSwing.vx);
+    BAIL_TARGET.y = this.vVel;
+    return !!this.kiteStage?.end(drama.fatalKind!, drama.fatalSide, BAIL_TARGET, origin);
+  }
+
   private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
     if (this.state === 'dead' || this.state === 'gameover') return;
     if (this.hubMode) {
@@ -29366,7 +29474,8 @@ export class Player {
       }
       this.speed = this.vVel = 0;
     }
-    const style = kiteDeath ? 'kite-collapse' : selectWipeoutStyle(cause, 0, true);
+    const staged = kiteDeath && this.stageKiteWreck(cause, origin);
+    const style = staged ? null : kiteDeath ? 'kite-collapse' : selectWipeoutStyle(cause, 0, true);
     if (style || this.breakApart?.active) {
       this.captureWipeoutVelocity(BAIL_TARGET);
       BAIL_TARGET.y = this.vVel;

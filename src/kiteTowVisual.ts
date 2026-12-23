@@ -26,6 +26,7 @@ export class KiteTowVisual {
   readonly gripErrors = [0, 0];
   hangingHand: number | null = null;
   private hangingSide = -1;
+  private leftHand = 0;
   private readonly handBase = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
   private readonly headBounds = new THREE.Box3();
   flyingAway = false;
@@ -151,7 +152,7 @@ export class KiteTowVisual {
     if (left && right) {
       left.root.getWorldPosition(this.a); right.root.getWorldPosition(this.b);
       this.a.sub(pos).applyAxisAngle(UP, -this.yaw); this.b.sub(pos).applyAxisAngle(UP, -this.yaw);
-      leftIndex = this.a.x < this.b.x ? 0 : 1;
+      this.leftHand = leftIndex = this.a.x < this.b.x ? 0 : 1;
       this.bar.position.copy(this.a).add(this.b).multiplyScalar(.5);
       this.bar.position.y -= .12; this.bar.position.z -= .48;
     }
@@ -166,7 +167,7 @@ export class KiteTowVisual {
       this.bar.position.y=THREE.MathUtils.lerp(this.bar.position.y,hangingY,hang);
       this.bar.position.z+=.40*hang;
     }else this.hangingHand=null;
-    this.bar.rotation.z = -.07 * steer - wind * .04;
+    this.bar.rotation.set(0, 0, -.07 * steer - wind * .04);
     this.root.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {
       const arm = arms[i]; if (!arm) continue;
@@ -187,6 +188,40 @@ export class KiteTowVisual {
       (arm.grip ?? arm.end).getWorldPosition(this.a);
       this.gripErrors[i] = this.a.distanceTo(this.target);
     }
+    this.stringLines(pos);
+  }
+
+  /** The grip hand `i` (0 his right, 1 his left) has on the bar, in the world. */
+  gripPoint(i: number, out: THREE.Vector3): THREE.Vector3 {
+    this.bar.updateWorldMatrix(true, false);
+    return this.bar.localToWorld(out.set((i === this.leftHand ? -1 : 1) * .34, 0, 0));
+  }
+
+  /** Move the bar for this picture only, his hands and the lines with it (the sail stays where it flies). `open`
+   * lets a hand go by that much, to `away`. A hand let go on purpose has no grip error. */
+  hold(at: THREE.Vector3, turn: THREE.Quaternion, arms: readonly [Arm, Arm], open: readonly [number, number], away: readonly [THREE.Vector3, THREE.Vector3]): void {
+    this.placeBar(at, turn);
+    for (let i = 0; i < 2; i++) {
+      const arm = arms[i], side = i === this.leftHand ? -1 : 1;
+      this.gripPoint(i, this.target).lerp(away[i], open[i]);
+      arm.root.getWorldPosition(this.a);
+      this.pole.copy(this.a).add(this.delta.set(side * .5, -.45, .05).applyAxisAngle(UP, this.yaw));
+      for (let pass = 0; pass < 3; pass++) solveTwoBoneIk({root: arm.root, mid: arm.mid, end: arm.end,
+        effector: arm.grip, target: this.target, pole: this.pole, tolerance: .002});
+      arm.root.updateWorldMatrix(true, true);
+      (arm.grip ?? arm.end).getWorldPosition(this.a);
+      this.gripErrors[i] = open[i] > .01 ? 0 : this.a.distanceTo(this.target);
+    }
+  }
+  placeBar(at: THREE.Vector3, turn: THREE.Quaternion): void {
+    this.root.updateWorldMatrix(true, false);
+    this.bar.position.copy(at); this.root.worldToLocal(this.bar.position);
+    this.bar.quaternion.copy(this.root.quaternion).invert().multiply(turn);
+    this.root.updateMatrixWorld(true);
+    this.stringLines(this.root.position);
+  }
+
+  private stringLines(pos: THREE.Vector3): void {
     for (let i = 0; i < this.lines.length; i++) {
       this.a.copy(this.origins[i]); this.bar.localToWorld(this.a); this.a.sub(pos).applyAxisAngle(UP, -this.yaw);
       this.b.copy(this.endpoints[i]); this.sail.localToWorld(this.b); this.b.sub(pos).applyAxisAngle(UP, -this.yaw);
