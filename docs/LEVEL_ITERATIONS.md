@@ -19500,3 +19500,57 @@ Checks:
 - **Checks:** `npm run check:look` and `npm run check:editor-security` both run through to the end, all fourteen scripts of the second included. `test-rail-tightrope`, `test-rail-bars`, `npm run build` and `npm run check:release` pass (956,896,824 bytes in 3,383 files).
 - **Browser:** in the production build at MAX/native (1280 × 800), a user level with a strip turned 90° had a supported spawn. The board caught and held the grind on both lips, a rider dropped onto a lip on foot did not start a tightrope walk, and there were no console errors. With the real physics outside the browser, all four turns tried (0°, 80°, 90° and 270°) grind in both directions, where `main` had no lip at all for the last three.
 - **Still failing on `main`, untouched here:** `node tools/test-course-edge-policy.mjs jungle` reports one physical edge that cannot be caught. It does so with and without this change.
+
+## 2026-12-23 — Banana Bay (Grey Box): the layout drawn again
+
+**Prompt to playable took about 1 hour 22 minutes.** That is from the brief at 01:36 UTC to the final production build in a browser.
+
+- **Brief:** redo the Banana Bay grey box around gameplay, collision and the shape of the whole level. The old draft was long and straight, with far too much of it in view. Wanted: curves, caves and obstacles that break up the sight lines, stretches over sand, high cliff and water, ladder climbs and rope swings, low-stakes boardwalk gaps, pipes without a string of transfers, and at least twice the length.
+- **Layout:** one loop round a bay in 23 scenes, 2.9 km against 1.4 km. The [layout note](BANANA_BAY_GREYBOX.md) lists each scene, the colour code and the rules it keeps. The bonus room is unchanged; its pad is now in Smugglers' Cave.
+- **References:** *Crash Bandicoot 4*'s beach, peak and pirate levels and the first game's N. Sanity Beach, from written guides and their screenshots. What came over: close the road after a few landings and keep long views for landmarks, one idea to a place, short forks that rejoin, and rides as a rest between stretches on foot.
+- **Sight lines:** from every tenth metre, the play camera has 66 m of road in the picture on average, against 339 m before. Half the time the farthest road in view is 56 m away or less, against 400 m or more. The long views left are of the wreck, Banana Rock and the course beyond the bay.
+- **Played through:** a scripted player on the real `Player` and `Level` runs spawn to gate in one go, 183 moves, about six and a half minutes with its waits. It passes on time and with every button 2 and 4 steps late. It also climbs the mast to the crystal's perch, and climbs back from the shelf under the catwalk. It takes the plain line, so the side routes and most boxes are untested by it.
+- **Changed on the way:** the cliff walls first faced inwards and let the camera see through them. Rafts and ferries drifted slantwise, because a mover only knows the world's axes; the headings there are now square. A sea stack stood in the camera's path after the wreck.
+- **Checks:** `npm run check:levels`, `npm run build` and `npm run check:release` pass. In headless Chromium on the production build at 1280 × 720 native, with software rendering: spawn, walking, falling in the gorge and coming back, the bonus room in and out, and finishing at the gate, with no console errors. The return from the bonus room was called by script. `L` and `K` step between checkpoints there with the debug controls showing, and the game's own warp code lands on solid ground at all 24.
+- **Not judged:** how it feels in a person's hands. The gaps, the raft timings and the pace of the ride down the flume are measured, not felt.
+
+## 2026-12-23 — Slanted and round lips catch a near miss as square ones do
+
+Found while testing stepping stones and slanted pit edges for the Treehouse Trail grey box redesign (its own entry follows with that course).
+
+- **The fault:** a jump that came up a hand's breadth short was caught and climbed at a square edge, and fell past the same edge cut at a slant (from 15°) or rounded. Pressed against a slanted face, his travel is turned along the face, and the ledge probe followed that travel: beside the lip, never over it. The nearest misses fell while clumsier jumps were caught.
+- **The fix, in `src/player.ts`:** when the first probe finds nothing and a wall was met in the same step, the probe runs once more, straight up the face he is pressed against. Reach, timing and heights are the ones used everywhere else; `src/tuning.ts` is unchanged. It applies on foot only, and not in skate parks.
+- **Recordings:** the geometry policy is now 11. Runs recorded under 10 or earlier replay with the old rule, so saved ghosts and times keep their paths.
+- **New check:** `node tools/test-slanted-lip-catch.mjs` (44 s, also part of `npm run check:ledge`) takes seven running jumps with the real player, each 15 cm further back, at square, 15°, 22° and 40° lips and at eight-sided and round tops. All 42 land or climb out. On the commit before this one the first jump at the 15° lip falls.
+- **Checks:** diagonal ledges, ledge recovery, hands and crates, board and trampoline ledges, the skate park guard, jump cancellation replays, bonus landings, replay bails and Shopify Beach pass, as do `npm run build` and `npm run check:release`.
+- **Browser:** at MAX/native, a jump short of a 25° bank and one short of a round stone both catch, hang and climb out, with no console errors.
+- **Still failing on `main`, untouched here:** `tools/test-level-ledge-policy.mjs`, `tools/validate-ledge-traversal.mjs` and `tools/test-locomotion-replays.mjs` stop at the same assertions with and without this change.
+
+## 2026-12-23 — The Utu Boys: three biker koalas, fought with jumps, crouches, crawls and spins
+
+**Prompt to a fight playable from start to finish took about 1 hour 29 minutes** (11:26–12:55 UTC on 22 December, with stand-in bodies). The release build followed about 16 hours after the brief, at 03:34 UTC on 23 December. The time between went on the koalas, readability and difficulty.
+
+- **Brief:** a later and harder boss than High Chief Uga Ha ku. Three biker koalas, one biggest and two sidekicks, who make jumping, crouching, crawling and spinning essential. Existing moves and controls only, and no text hints.
+- **Place:** the last slot of Quagmire Caverns (`quagmire-boss`), until now a planned boss. It is the campaign's final boss, so Secret Island can now be reached.
+- **Idea:** he stands on a slab the gang drags down a highway. Nearly everything that can hurt him is one length of chain, and each round they do something else with it.
+- **Round one, the chain on the floor:** hot waves run along it. He jumps the ones on the floor, slides or crouches under the ones that hang, and jumps twice for a tall one. A knot of cold chain can be spun back at whoever sent it.
+- **Round two, the chain pulled tight:** a string at head height that drops, tips like a see-saw and rings in loops with still points between them. Then the two of them turn it as a skipping rope. Each time it goes cold he can jump on it, and it throws him clear while it jerks them off their bikes.
+- **Round three, the big one alone:** he drives his truck over the slab, and the rider lies flat under it and spins the nitro bottle slung below. Then comes a flail made from the wreck of the two motorbikes, a tug of war along the hot chain, and a hammer throw, with the biggest of them on the end.
+- **What it says without words:** orange burns, and nothing harmless is orange. Cyan is his chance to hit back. Arcs of light round a thing mean spin it, and ripples on it mean jump on it. Plain steel is safe.
+- **After a death** he goes back to the start of the round, and the parts of it he has already beaten come back shortened or not at all.
+
+**Played by a scripted rider** on the real `Player` and `Level`, by input alone:
+
+- The fight is won without a death in 252 s, from the middle and from either end of the slab, and by a rider a third of a second late.
+- A rider who never jumps, never crouches, never crawls or never spins gets stuck in the round about that move.
+- Taken one at a time, every jump and spin leaves him at least a quarter of a second to press in.
+
+**Harder than the chief, by the same yardstick.** A simulated average player, with human delay, mistimed presses and wrong guesses, died 7.2 times on the way through; the same player died 1.8 times against the chief. Without the wrong guesses it was 2.9 against 1.1. This compares the two fights; it does not predict how often a person will die.
+
+**Read by fresh eyes.** A separate AI agent that had seen neither the code nor the plan was shown film strips of 23 moments and asked what it would do. It was right about 13 at first, and a second one about 21 after the warnings were redrawn. Two still misread: the rope that comes round twice, and the truck about to drive over him. Both are next. No person has tried it yet.
+
+- **Models:** Tripo and Meshy are not available in this environment, so the koalas are sculpted in code (`tools/utu-boys/sculpt.mjs`) on skinned skeletons, about 28,500 triangles each. Bikes, truck and props are built from simple solids.
+- **Shared code:** an encounter can bring its own light, hold its meter back until it has arrived, and move a solid. A meter picture may be wider than it is high and may change during the fight. `src/tuning.ts` is unchanged.
+- **Checks:** `npm run check:utu-boys`, `check:levels`, `check:campaign`, `check:level-select`, `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,163,672 bytes in 3,390 files). In headless Chromium on the production build at MAX/native (1920 × 1080), the fight was opened from Level Select, stepped through with `L` and `K`, and played by input from the first wave to the results screen, with no console errors.
+- **Still failing on `main`, untouched here:** `npm run check:sound-check` stops at the ladder, rope ladder and rigging parts, which have no entry in its audio plan yet, and `tools/test-footstep-audio.mjs` stops at a contact in the run (“run left”, frame 177).
+- **Not judged:** how it feels in a person's hands, and how it sounds. Nobody has listened to it yet.

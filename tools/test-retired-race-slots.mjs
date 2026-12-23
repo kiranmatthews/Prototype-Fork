@@ -111,12 +111,12 @@ try {
   for (const level of levels.filter(d => d.islandId !== 'hidden-shores' && !d.inactive)) {
     assert.equal(store.levelUnlocked(level.progressKey), true, level.name);
     if (level.placeholder) continue;
+    if (level.progressKey === 'quagmire-boss') assert.equal(c.secretIslandUnlocked(save), false, 'the final boss no longer guards Secret Island');
     if (level.competition) store.commitCompetitionWin(level.levelId);
     else store.commitClear(level.levelId, rewards);
     if (c.campaignHasTimeTrial(level)) store.commitTimeTrial(level.levelId, {time:55, medal:'gold'});
   }
-  assert.equal(c.secretIslandUnlocked(save), false, 'planned final boss gate was lost');
-  save.levels['quagmire-boss'].cleared = true;
+  assert.equal(save.levels['quagmire-boss'].cleared, true);
   assert.equal(c.secretIslandUnlocked(save), true);
   for (const level of levels.filter(d => d.islandId === 'hidden-shores' && !d.placeholder)) {
     assert.equal(store.levelPlayable(level.levelId), true, level.name);
