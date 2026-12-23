@@ -3,7 +3,7 @@ import type { Curve, Point } from '../../parkKit/curves';
 import { painted, roomy, shore, stripe } from '../../parkKit/shore';
 import type { Surface } from '../../parkKit/surfaces';
 import { crest } from '../../parkKit/wave';
-import type { Lava } from './fire';
+import { delta, type Lava } from './fire';
 import { honu } from './honu';
 import { BED, HONU, HULL, KETTLE, MARAE_SHORE, MOUTHS, ORBIT, RAPIDS, RIVER, SEA, TEMPLE, WAKA, bank, bed, pro, xz, type XZ } from './lines';
 import type { Site } from './site';
@@ -25,12 +25,14 @@ const coat = (): (p: Point, i: number) => readonly [string, string] => {
 /** A flat disc of paint. */
 const disc = (x: number, q: number, r: number, y: number, n = 28): Surface => ({ positions: [x, y, q, ...Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 2 * Math.PI) * r, y, q + Math.sin(i / n * 2 * Math.PI) * r]).flat()], normals: Array.from({ length: n + 1 }, () => [0, 1, 0]).flat(), uvs: Array.from({ length: (n + 1) * 2 }, () => 0), indices: Array.from({ length: n }, (_, i) => [0, (i + 1) % n + 1, i + 1]).flat() });
 
-export function river({ plan }: Site, { snake }: Lava): void {
+export function river(site: Site, { snake, tongue }: Lava): void {
+  const { plan } = site;
   const z = plan.zone('River'), depth = (p: Point): number => p[1] - bed(p[0], p[2]), to = (_: number, p: Point): number => bed(p[0], p[2]);
   // (the coping of its first and of its last stretch goes on up the snake: one coping from the west landing to the wave)
   const outer = shore(z, 'River', RIVER, { down: 'right', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), mouthPaint: 'lagoon-floor', gaps: [{ at: xz(pro(89.4)), width: 11 }, { at: [-75.7, -73], width: 13 }],
     lead: C.part(snake.left, C.lengthOf(snake.left) * .07, 1e3), tail: C.reverse(C.part(snake.right, C.lengthOf(snake.right) * .06, 1e3)),
     paint: coat() });
+  delta(site, tongue, outer.made.surfaces);
   // THE GREAT HONU lies in it: his whole outline is one coping, laid back at his nose, his tail and his hind flippers
   const t = honu(plan.zone('Honu'), 'The Great Honu', { at: HONU.at, way: HONU.way, y: 0, size: HONU.size });
   const turtle = shore(z, 'Honu shore', t.lip, { down: 'out', to, foot: (_, p) => Math.max(.5, depth(p) * .84), mouths: t.mouths.map(m => ({ ...m, at: [m.at[0], m.at[1]] as XZ })), least: 1.6, mouthPaint: 'lagoon-floor', paint: () => ['band-lava', 'lagoon'] });
@@ -53,9 +55,13 @@ export function river({ plan }: Site, { snake }: Lava): void {
   painted(z, 'River', { closed: true, points: outer.foot.points }, [turtle.foot, isle.foot, canoe.foot], { spacing: (x, q) => q < -70 ? 3.6 : x > 3 && x < 46 && q > -36 ? 2 : 3, finest: 2, lines: [west, east], relief: (x, q) => bed(x, q) },
     (x, q) => q < -70 && over(west, x, q) > 0 || x > 44 && over(east, x, q) < 0 || x > 44 && q < -60 ? 'wave-deep' : 'lagoon-floor');
   // THE CURRENT, drawn on it: two rings that cross under the turtle's nose, and an eddy wherever one turns
-  const c = plan.zone('Current'), draw = (line: Curve, wide: number, side = 0): void => stripe(c, 'Current', 'foam', C.lift(side ? C.offset(line, side, 'right') : line, (_, p) => bed(p[0], p[2])), wide, .08);
+  const c = plan.zone('Current'), draw = (line: Curve, wide: number, side = 0): void => stripe(c, 'Current', 'foam', C.lift(side ? C.offset(line, side, 'right') : line, (_, p) => { const y = bed(p[0], p[2]); return y > BED + .01 ? y + .05 : y; }), wide, .02);
   for (const ring of [ORBIT, TEMPLE].map(line => roomy(line, [outer.foot, turtle.foot, isle.foot, canoe.foot], 1.5))) { draw(ring, .5); draw(ring, .2, 1.05); draw(ring, .2, -1.05); }
   for (const [x, q, r, from] of [[KETTLE.at[0] + .9, KETTLE.at[1] - .6, 4.4, 40], [-62, -77, 3.6, 0]] as const) draw({ closed: false, points: Array.from({ length: 72 }, (_, i) => { const k = i / 71, t = from * Math.PI / 180 + k * Math.PI * 5; return [x + Math.cos(t) * r * k ** .8, BED, q + Math.sin(t) * r * k ** .8] as Point; }) }, .32);
+  // where the finals' water comes down into it, it runs out over the bed as a wave does on the sand, with a line of foam round it and what is left of another
+  const wash = C.spline([[67.5, -57.6], [65, -58.6], [62.4, -58.4], [60, -57.7], [58.3, -56.5], [57.6, -55], [58.4, -53.7], [58.9, -53.1], [57.6, -52.6], [55.9, -51.6], [55.3, -50.1], [56.3, -48.9], [57.9, -48.3], [58.3, -47.6], [57.5, -46.7], [57.9, -45.4], [59.6, -44.6], [62, -44.2], [64.6, -44.2], [67.5, -45]], { closed: true, step: .5, y: BED + .04 });
+  z.ground('River', 'lagoon-floor', wash, [], { spacing: 1e3, solid: false, shadow: false }); stripe(c, 'Current', 'foam', wash, .44, .02);
+  for (const line of [[[61.4, -57], [59.9, -56.3], [59.2, -55.1], [60, -53.9]], [[58.9, -51.8], [57.3, -51], [56.8, -50], [57.9, -49.4]], [[60, -47.3], [59.4, -46.4], [60.3, -45.8], [61.8, -45.6]]] as const) stripe(c, 'Current', 'foam', C.spline(line, { step: .5, y: BED + .04 }), .18, .02);
   // the crests of the Rapids, from wall to wall
   for (let k = 0; k < RAPIDS.count; k++) {
     const x = RAPIDS.from + (k + .5) * RAPIDS.long, near = (line: Curve, ok: (q: number) => boolean): number[] => line.points.filter(p => Math.abs(p[0] - x) < 2.4 && ok(p[2])).map(p => p[2]);

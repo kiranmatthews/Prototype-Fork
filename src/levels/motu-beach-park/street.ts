@@ -3,6 +3,7 @@ import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import { hang } from '../../parkKit/pictures';
 import type { Zone } from '../../parkKit/plan';
+import { stripe } from '../../parkKit/shore';
 import { pane } from '../../parkKit/surfaces';
 import { BRIDGE, EAST_COAST, EAST_ROAD, GALLERY, PROCESSION, SECOND, Y, bank, levee, pro, xz } from './lines';
 import { boardsLeaning, coolBox } from './props/beach';
@@ -133,7 +134,7 @@ function market(z: Zone): void {
   const S1 = slope(z, 'Market bank', FOOT, W, M, 2 * TIER, { west: TIER, east: 0 });
   z.ground('Market deck', 'terrace', area(deck, [S1, M], [S2, M], [S2, d(S2)], [N - 1, d(N - 1)], [N - .5, d(N - 1)], [N - .5, W + .5], [S1, W + .5]), [], { spacing: 4 });
   // the deck's edge over the ledge, round the corner, and on past the steps
-  capped(z, 'Market edge', line(deck, [S1, W], [N, W], [N, e(N)], [N - 1, e(N - 1)], [N - 1, d(N - 1)]), G, { wide: .5, out: -1 });
+  capped(z, 'Market edge', line(deck, [S1, W], [N, W], [N, e(N)], [N - 1, e(N - 1)], [N - 1, d(N - 1)]), G, { wide: .5, out: -1 }); stripe(z, 'Market edge', CAP, C.straight(on([N - .5, d(N - 1) + .1], deck), on([N - .5, e(N) - .4], deck), 1e3), .2, -.03); // (where the edge comes back along itself, its own stone lies under the joint)
   // the stage, with its quarter towards the terrace wall
   const lip = line(stage, [S0, M], [S0, (M + e(S0)) / 2], [S0, e(S0)]), rim = capped(z, 'Market stage', line(stage, [S0, e(S0)], [S2, e(S2)], [S2, M], [S0, M]), G, { wide: .45 });
   z.ground('Market stage', 'terrace', C.plot(C.part(lip, 0, C.lengthOf(lip) - .47), { points: rim.points.slice(1), closed: false }), [], { spacing: 4 }); // (the lip's last piece lies under the edge's cap)

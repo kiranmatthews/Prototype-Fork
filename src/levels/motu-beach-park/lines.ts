@@ -25,7 +25,8 @@ const at = (p: Point): Knot => [p[0], p[2], p[1]];
 const RAD = Math.PI / 180, HEAD = 28, H: XZ = [Math.sin(HEAD * RAD), -Math.cos(HEAD * RAD)], Q: XZ = [-H[1], H[0]];
 /** Where the snake's floor meets the river's bed, half its width, and which way it runs there. */
 export const JOIN = { at: [-75.2, 27.5] as XZ, half: 7, way: HEAD };
-const beside = (ahead: number, right: number, y: number): Point => [JOIN.at[0] + H[0] * ahead + Q[0] * right, y, JOIN.at[1] + H[1] * ahead + Q[1] * right];
+/** A place on the bed before the snake's mouth: so far ahead of it, so far to its right. */
+export const beside = (ahead: number, right: number, y: number): Point => [JOIN.at[0] + H[0] * ahead + Q[0] * right, y, JOIN.at[1] + H[1] * ahead + Q[1] * right];
 /** The round pool in the snake's curl. */
 export const KETTLE = { at: [-62.5, 45] as XZ, r: 10 };
 /** The snake's floor: from the west landing a bend of 14 metres, a sweep of 19.5 round the Kettle, and out. */
