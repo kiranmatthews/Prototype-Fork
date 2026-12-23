@@ -28,8 +28,11 @@ export class Motes {
   viewer = 0;
 
   constructor(parent: THREE.Object3D, private readonly solid = false) {
-    this.mesh = new THREE.InstancedMesh(solid ? new THREE.TetrahedronGeometry(1) : new THREE.OctahedronGeometry(1),
-      solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), COUNT);
+    const material = solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    // (a scrap that flies at the lens dwindles before it is in front of everything; he is seven metres off at the nearest, and all round him keep their size)
+    if (solid) material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed *= smoothstep(2.0, 6.0, -(modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z);`); };
+    this.mesh = new THREE.InstancedMesh(solid ? new THREE.TetrahedronGeometry(1) : new THREE.OctahedronGeometry(1), material, COUNT);
     this.mesh.name = solid ? 'Gorgon scraps' : 'Gorgon sparks'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 7;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < COUNT; i++) { this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, _c.set(0xffffff)); }
