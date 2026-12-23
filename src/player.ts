@@ -27,7 +27,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -206,6 +206,7 @@ import { inBoardLeap, ladderLeap, leapHandOpen, plantLeapGrip, type LadderLeap }
 import { LadderBoard, ladderBoardRelease } from './animation/ladderBoard';
 import { captureLadderPush, carryLadderTurn, ladderLaunchLengths, placeLadderLeap, releaseLadder, springOut, type LadderPush } from './animation/ladderLaunch';
 import { LADDER, LadderGrip, type Ladder } from './ladder';
+import { HeldLine } from './animation/heldLine';
 import { drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity } from './ropeGeometry';
 import { JAK_SLIDE, JAK_SLIDE_JUMP } from './animation/jakSlide';
 import { JAK_SKID } from './animation/jakSkid';
@@ -1371,6 +1372,8 @@ const _wallHeading = new THREE.Vector3();
 
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
+/** Body heights over the feet, as drawn (m), that a boss's bars are measured against (EncounterRider.height). */
+const ENCOUNTER_HEIGHT = { stand: 2.55, board: 2.3, crouch: 1.97, crawl: 1.35, slide: 1.78, spin: 1.3, down: 1.2 } as const;
 // A board at rest on a boss's tilting stage: the pull (m/s²) along the floor that tips it off its rider's
 // planted foot, and the speed it starts rolling at (clear of the stopped-board rule).
 const PIPE_RIDER_WAKE_PULL = 3;
@@ -6514,6 +6517,8 @@ export class Player {
       this.kiteTowing ? this.kiteVisual?.prepare() : undefined]);
     await this.spinEffects?.prepare();
   }
+  /** Behind the loading screen of a level whose first spin must not stutter. */
+  warmSpin(on: boolean): void { this.spinEffects?.warm(on); }
 
   /** A frozen surface in the player's local metre frame for the Spin Lab. */
   captureSpinSmearSource(spinPose = true): THREE.Group {
@@ -6876,6 +6881,7 @@ export class Player {
     this.manualArmT = 0;
     this.manualCoyoteT = 0;
     this.ropeObj = null;
+    this.heldLine.drop();
     this.ladderGrip = this.releasedLadder = null;
     this.fitRungGrips(0);
     this.ladderReach = null;
@@ -9422,13 +9428,37 @@ export class Player {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
     if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
-    if (level.boss) level.boss.interact(dt, this.encounterRider);
+    if (level.boss) {
+      this.stepEncounterHeight(dt);
+      level.boss.interact(dt, this.encounterRider);
+    }
+  }
+
+  /** The rider's drawn height over his feet (m) and how he carries it, for a boss's bars (EncounterRider). */
+  private encounterHeight: number = ENCOUNTER_HEIGHT.stand;
+  private get encounterStance(): 'stand' | 'crouch' | 'crawl' | 'slide' {
+    if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.isBailing) return 'stand';
+    if (this.sliding) return 'slide';
+    if (!this.crawling) return 'stand';
+    return Math.abs(this.speed) > .2 ? 'crawl' : 'crouch';
+  }
+  private stepEncounterHeight(dt: number): void {
+    const stance = this.encounterStance;
+    const want = this.isBailing ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
+      : this.spinning && this.spinCrouched && stance !== 'stand' ? ENCOUNTER_HEIGHT.spin : ENCOUNTER_HEIGHT[stance];
+    // Going down is his from the press; from a crouch, the crawl's flat back takes a stride to come down, and
+    // any rise takes as long as the body does.
+    if (stance !== 'stand') this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
+    const rate = (want < this.encounterHeight ? 3.6 : 3) * dt;
+    this.encounterHeight += THREE.MathUtils.clamp(want - this.encounterHeight, -rate, rate);
   }
 
   // A boss's stage never moves in the level's own space: the encounter moves the world round it and
   // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
   // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
   private encounterRiderPort: EncounterRider | null = null;
+  /** A line an encounter has put in his hands. */
+  private readonly heldLine = new HeldLine();
   /** Tricks landed from one rail onto another (or the same one again), counted for an encounter to watch. */
   private railTrickLandings = 0;
   /** The pull his own flight took off his vertical speed this step (m/s² over the step), 0 on a step that took
@@ -9451,6 +9481,7 @@ export class Player {
       get groundNormal() { return player.rideNormal; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },
       get railDistance() { return player.state === 'grind' ? player.grindT : 0; },
@@ -9475,6 +9506,13 @@ export class Player {
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),
+      face: (x, z, most = Math.PI) => {
+        if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
+        player.visualYaw = wrapAngle(player.visualYaw + THREE.MathUtils.clamp(wrapAngle(Math.atan2(x, z) - Math.PI - player.visualYaw), -most, most));
+      },
+      hold: (grip, along, strain) => {
+        if (player.state === 'ride' && player.grounded && !player.freeSkate && !player.isBailing) player.heldLine.take(grip, along, strain);
+      },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {
@@ -21213,6 +21251,7 @@ export class Player {
           if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
         }
       }
+      const sideHitX=ROCK_CONTACT.x,sideHitZ=ROCK_CONTACT.z; // the face met this step, for the lip above it
       if(hitSide){
         if (!slidVelocity) {
           const inward = this.walkVelocity.dot(ROCK_CONTACT);
@@ -21311,7 +21350,9 @@ export class Player {
       // displaced strips and polygon platforms have no wall colliders at
       // their gap faces, so falling past them was ungrabbable by the loop
       // above no matter how clean the reach was.
-      if (this.state === 'air' && !this.boardLedge) this.tryLedgeGrabMesh(level);
+      if (this.state === 'air' && !this.boardLedge && !this.tryLedgeGrabMesh(level) &&
+          hitSide && !this.freeSkate && !level.parkSurfaces && !legacySlantedLipReplay())
+        this.tryLedgeGrabMesh(level, sideHitX, sideHitZ);
       if(this.state!=='hang'&&level.resolveBonusPlatformContact?.(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT)){
         const inward=this.walkVelocity.dot(ROCK_CONTACT);
         if(inward<0)this.walkVelocity.addScaledVector(ROCK_CONTACT,-inward);
@@ -24001,14 +24042,18 @@ export class Player {
   // probes the ground just ahead of the fall line — standable ground up at
   // hand height with open air at your own column IS a ledge, whatever
   // geometry made it.
-  private tryLedgeGrabMesh(level: Level): boolean {
+  //
+  // (faceX, faceZ): the outward normal of a wall he is pressed against. Met at a slant the wall turns
+  // his travel along itself, and a probe along that travel runs beside the lip and never over it: the
+  // nearest misses slid past the edge a clumsier jump caught. His hands go up the face he is against.
+  private tryLedgeGrabMesh(level: Level, faceX = 0, faceZ = 0): boolean {
     // A vert's lip is a ledge like any other to a body that JUMPED or FELL to it on foot: it is
     // caught and hung from exactly as a platform's is, anywhere. (Never from the board: a rider
     // over a coping is in the pipe's own air. And running up the transition to it on foot is the
     // vert run-up, which reaches the same hang its own way.)
     this.ledgeOnVert = !this.freeSkate && !this.airFromSkate;
     this.ledgeCaughtVert = false;
-    const caught = this.catchLedgeMesh(level);
+    const caught = this.catchLedgeMesh(level, undefined, faceX, faceZ);
     this.ledgeOnVert = caught && this.ledgeCaughtVert;
     return caught;
   }
@@ -24030,7 +24075,7 @@ export class Player {
   private ledgeOffRate = 1;
   private ledgeDropPushT = 9;
 
-  private catchLedgeMesh(level: Level, face?: ParkWallFace): boolean {
+  private catchLedgeMesh(level: Level, face?: ParkWallFace, faceX = 0, faceZ = 0): boolean {
     if (level.kiteTow || level.ledgeGrabs === false) return false;
     if (this.alwaysSkate) return false; // always-mounted parks never enter an on-foot ledge hang
     if (
@@ -24059,7 +24104,8 @@ export class Player {
     const pl = Math.hypot(this.lastVelX, this.lastVelZ);
     let hx: number;
     let hz: number;
-    if (pl > 1.5) {
+    const against = Math.hypot(faceX, faceZ); // (pressed to a face, his travel is a slide along it: the stick says where he is going)
+    if (pl > 1.5 && !against) {
       hx = this.lastVelX / pl;
       hz = this.lastVelZ / pl;
     } else if (!this.freeSkate && this.walkIntent.lengthSq() > 0.09) {
@@ -24078,6 +24124,10 @@ export class Player {
       const into=-(hx*face.normal.x+hz*face.normal.z);
       if(into<(this.grounded?catchEnvelope.groundedIntoThreshold:catchEnvelope.airIntoThreshold))return false;
       hx=-face.normal.x;hz=-face.normal.z;
+    }
+    if (against) {
+      if (-(hx * faceX + hz * faceZ) < catchEnvelope.airIntoThreshold * against) return false;
+      hx = -faceX / against; hz = -faceZ / against;
     }
     // standable ground at horizontal offset t along the fall line, between
     // grip height and full reach? (verts and pipes are never "ledges")
@@ -35639,9 +35689,12 @@ export class Player {
       if (this.ladderSpot || this.reachRecovery.active)
         this.reachRecovery.follow(this.ladderSpot, this.animationRig, dt);
     } else this.reachRecovery.reset();
+    if (this.isBailing || this.state !== 'ride' || this.playerAnimationBridge.previewActive) this.heldLine.drop();
+    const lineHeld = this.heldLine.live;
+    if (lineHeld) this.heldLine.pose(this.animationRig, dt);
     // The last gaze change must carry the skull with the neck even
     // on ticks where every hold is in reach without a second IK pass.
-    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush)
+    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush || lineHeld)
       this.characterProportionLayer.refreshHeadPlacement();
     if (!this.playerAnimationBridge.previewActive) {
       if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup);

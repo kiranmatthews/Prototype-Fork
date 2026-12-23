@@ -374,6 +374,15 @@ function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
     level.boss.worldDirectionToLevel(THREE.Object3D.DEFAULT_UP,hemi.position);
     level.boss.worldDirectionToLevel(bossGlowDirection,fill.position).multiplyScalar(40);
     bossLighting=true;
+    // An encounter that travels brings its own light with it.
+    const mood=level.boss.lighting;
+    if(mood&&!editorViewActive){
+      offset=authoredSunOffset.copy(mood.keyFrom).normalize().multiplyScalar(90);fill.position.copy(mood.fillFrom).multiplyScalar(40);
+      hemi.color.copy(mood.sky);hemi.groundColor.copy(mood.ground);hemi.intensity=mood.ambient;
+      sun.color.copy(mood.key);sun.intensity=mood.keyed;fill.color.copy(mood.fill);fill.intensity=mood.filled;
+      if(scene.fog instanceof THREE.Fog){scene.fog.color.copy(mood.fog);scene.fog.near=mood.near;scene.fog.far=mood.far;}
+      if(scene.background instanceof THREE.Color)scene.background.copy(mood.fog);
+    }
   }else if(bossLighting){hemi.position.set(0,1,0);bossLighting=false;}
   const heatSun = competition && isCompetitionLevel(current.id) && !editorViewActive
     ? (current.id==='jungle-cup'?motuHeatLook(competition.runNumber):competition.heatLook).sunOffset : null;
@@ -1405,6 +1414,7 @@ async function warmDestinationPresentation(): Promise<void> {
     else updateSunShadow(player.pos.x, player.pos.y - 1, player.pos.z);
     ui.setHUD(currentHudState(), 0);
     recordPresentationStage('destination:texture-upload');
+    if(level.boss?.warm){level.boss.warm(true);player.warmSpin(true);}
     await warmPresentationTextures(renderer,scene);
     recordPresentationStage('destination:scene-warmup');
     const puffPreparation = (['alpha','add'] as const).map(style=>puffs.createPresentationProxy(style));
@@ -1415,7 +1425,7 @@ async function warmDestinationPresentation(): Promise<void> {
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat}))],
         LITE_RENDER||!coastPost?.active?puffPreparation:[]);
-    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); }
+    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); if(level.boss?.warm){level.boss.warm(false);player.warmSpin(false);} }
   }
 }
 
