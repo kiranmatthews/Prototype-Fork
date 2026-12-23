@@ -38,6 +38,13 @@ stays the ordinary collider it is, but no wallride takes hold of it. Use it for
 the unseen walls that hold a side view to its line: beside a plain `invisible`
 one, a rider who holds Grind and faces it rides along thin air.
 
+## Steep ground met at speed
+
+At 23 m/s he moves 0.38 m in one step, and a face of 55 degrees rises 0.55 m in that. The ordinary landing check can find him
+under it then, and he goes through. A solid `mesh` may set `sweptLanding: true`: each step of a flight is then swept against its
+slopes (10 to 78 degrees), and he comes down where he meets one, on his way up as well, and in the middle of a fall. Use it for
+carved banks, steep ramps and the ends of a pipe. A `vertramp` does this without being asked.
+
 ## Side-on pipes
 
 A straight, axis-aligned, 90-degree `vertramp` may set `sideOn: true` for a vert the course crosses
