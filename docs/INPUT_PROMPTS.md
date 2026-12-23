@@ -40,8 +40,9 @@ button.prepend(createInputGlyph('mapEnter'));
 setPromptText(subtitle, 'Hold {left} + {spin} while airborne');
 ```
 
-Movement is an axis, not a button. `move` and `moveSide` exist for prompts only:
-they draw the left stick with its arrows, or the arrow keys with the way on lit.
+Movement is an axis, not a button. `moveUp`, `moveRight` and `moveLeft` exist for
+prompts only: they draw the left stick with the one arrow that is meant, or the
+arrow keys with that key lit.
 
 Unknown template tokens remain literal text. Glyphs keep accessible names,
 reserve their layout size, and fall back to labelled shapes if an image fails.

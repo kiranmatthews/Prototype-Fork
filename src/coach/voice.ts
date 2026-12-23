@@ -3,6 +3,9 @@ import { VOICE, type Mouth, type SayOptions } from './types';
 
 // ONE VOICE, NEVER PART OF THE SIMULATION. The coach asks for lines on the render clock. Nothing here reads or
 // writes player state, and a line that cannot be heard (muted, blocked, failed) is still shown and still ends.
+//
+// WHAT HE HAS BEGUN TO SAY HE SAYS TO THE END. Nothing cuts in on him, not even he himself: the next line waits, and if
+// its moment has passed by then it is not said at all. It is up to his head (brain.ts) not to begin what is in the way.
 
 /** One recording. `file` is null when there is nothing to hear: the line then lasts as long as it takes to read. */
 export interface Clip { file: string | null; seconds: number }
@@ -10,10 +13,15 @@ export interface Clip { file: string | null; seconds: number }
 interface Item { id: string; opts: SayOptions; priority: number; ttl: number; age: number }
 interface Playing extends Item { clip: Clip; offset: number; from: number; source: AudioBufferSourceNode | null; gain: GainNode | null }
 
-// A line this close to its end is allowed to finish: nearly always when only the next thing is waiting to be said, less when
-// something has just gone wrong, hardly ever when a word is wanted this instant.
-const GRACE = { calm: 1.5, wrong: .8, now: .4 };
-const GAP = .3, FADE = .03, BREAK = .12, REWIND = .35, QUEUE = 2, DECODED_SECONDS = 60, LATE = .8;
+/** The breath between two lines. */
+export const GAP = .3;
+const FADE = .03, BREAK = .12, REWIND = .35, QUEUE = 2, DECODED_SECONDS = 60;
+/** Seconds a line waits for its recording, but never more than this share of the time it has: then it is shown without a sound. */
+const LATE = .8, PATIENCE = .6;
+/** Seconds he keeps his very first words back for a browser that lets a page sound only once it has been touched: from the first touch on, or so many times longer for somebody who only looks. */
+const UNTOUCHED = 2.5, LOOKING = 8;
+/** Seconds before a recording that could not be fetched is tried again. */
+const RETRY = 8;
 const DUCK = { effects: .5, music: .35, attack: .07, release: .4 };
 
 export class CoachVoice implements Mouth {
@@ -25,10 +33,15 @@ export class CoachVoice implements Mouth {
   private paused = false;
   private ducked = false;
   private disposed = false;
+  /** He may begin: there is sound, or none is to be had. */
+  private begun = false;
+  private held = 0;
   private readonly said = new Map<string, number>();
   private readonly bytes = new Map<string, Promise<ArrayBuffer | null>>();
   private readonly decoded = new Map<string, AudioBuffer>();
   private readonly decoding = new Set<string>();
+  /** When a recording failed to come. */
+  private readonly failed = new Map<string, number>();
   private readonly abort = new AbortController();
 
   constructor(
@@ -43,6 +56,11 @@ export class CoachVoice implements Mouth {
   get busy(): boolean { return !!this.playing || this.queue.length > 0; }
   /** Seconds of silence so far: what a nudge or a joke should wait for. */
   get quietFor(): number { return this.busy ? 0 : this.clock - this.endedAt; }
+  /** Seconds until he could begin something new. */
+  get left(): number {
+    const now = this.playing, rest = now ? Math.max(0, now.clip.seconds - this.at(now)) + GAP : Math.max(0, this.freeAt - this.clock);
+    return this.queue.reduce((sum, item) => sum + this.clip(item.id).seconds + GAP, rest);
+  }
 
   takes(id: string): number { return this.clip(id).seconds; }
 
@@ -52,10 +70,7 @@ export class CoachVoice implements Mouth {
     const { cooldown = 0, priority = VOICE.teach, ttl = 4 } = opts;
     if (this.playing?.id === id || this.queue.some(item => item.id === id)) return false;
     if (this.clock - (this.said.get(id) ?? -Infinity) < cooldown) return false;
-    const item: Item = { id, opts, priority, ttl, age: 0 }, now = this.playing;
-    // (A punch line is not walked over by the next thing to be explained.)
-    const punch = now?.opts.whole === true && now.priority === VOICE.praise && priority <= VOICE.teach;
-    if (now && !punch && priority > now.priority && now.clip.seconds - this.at(now) > (priority >= VOICE.live ? GRACE.now : priority === VOICE.fix ? GRACE.wrong : GRACE.calm)) this.cut();
+    const item: Item = { id, opts, priority, ttl, age: 0 };
     this.queue.push(item);
     // The queue is short on purpose. The least important, then the oldest, goes.
     while (this.queue.length > QUEUE) {
@@ -67,13 +82,14 @@ export class CoachVoice implements Mouth {
     return true;
   }
 
-  /** Every rendered frame, paused or not. */
-  update(dt: number, paused: boolean): void {
+  /** Every rendered frame, paused or not. `looking`: nobody has touched anything yet. */
+  update(dt: number, paused: boolean, looking = false): void {
     if (this.disposed) return;
     if (paused !== this.paused) { this.paused = paused; if (paused) this.hold(); else this.carryOn(); }
     if (paused) return;
     const step = Math.min(dt, .1);
     this.clock += step;
+    if (!this.begun) { const out = sfx.voice; this.held += looking ? step / LOOKING : step; this.begun = !out || out.volume <= 0 || out.ctx.state === 'running' || this.held > UNTOUCHED; if (!this.begun) return; }
     for (const item of [...this.queue]) {
       item.age += step;
       if (item.age > item.ttl + .05 || item.opts.still?.() === false) this.drop(item);
@@ -84,11 +100,10 @@ export class CoachVoice implements Mouth {
       // An interrupted context (a phone call, a closed lid) must not hold the queue: go on in captions.
       if (now.source && out?.ctx.state !== 'running') { now.offset = this.at(now); this.silence(now); }
       if (!now.source) now.offset += step;
-      const left = now.clip.seconds - this.at(now);
-      if (left <= 0) { this.release(now); this.freeAt = this.clock + GAP; now.opts.done?.('finished'); }
-      else if (left > GRACE.wrong && !now.opts.whole && now.opts.still?.() === false) this.cut();
+      if (this.at(now) >= now.clip.seconds) { this.release(now); this.freeAt = this.clock + GAP; now.opts.done?.('finished'); }
     } else if (this.queue.length) {
-      const next = this.queue.reduce((a, b) => b.priority > a.priority ? b : a);
+      // (His very first words are the ones he thought of first: hello comes before what to do.)
+      const next = this.said.size ? this.queue.reduce((a, b) => b.priority > a.priority ? b : a) : this.queue[0];
       // A breath between two thoughts; none before a word that is wanted this instant.
       if ((this.clock >= this.freeAt || next.priority >= VOICE.live) && this.ready(next)) { this.queue.splice(this.queue.indexOf(next), 1); this.start(next); }
     }
@@ -100,14 +115,15 @@ export class CoachVoice implements Mouth {
     }
   }
 
-  /** A fall or a warp: stop the thought, unless the line asked to survive it. */
-  hush(everything = false): void {
-    for (const item of [...this.queue]) if (everything || !item.opts.keep) this.drop(item);
-    if (this.playing && (everything || !this.playing.opts.keep)) this.cut();
+  /** The level is over, or begins again: the only thing that stops him in the middle of a word. */
+  private hush(): void {
+    for (const item of [...this.queue]) this.drop(item);
+    const now = this.playing;
+    if (now) { this.release(now, BREAK); this.freeAt = this.clock + BREAK; now.opts.done?.('cut'); }
   }
 
   /** A restart: nothing has been said yet. */
-  forget(): void { this.hush(true); this.said.clear(); this.endedAt = this.clock; }
+  forget(): void { this.hush(); this.said.clear(); this.endedAt = this.clock; }
 
   /** Fetch these in order, two at a time, and keep them compressed. */
   async preload(ids: readonly string[]): Promise<void> {
@@ -117,12 +133,12 @@ export class CoachVoice implements Mouth {
     }));
   }
 
-  /** Decode the next beat's lines ahead, so praise and warnings start on the frame they are earned. */
+  /** Decode what may be wanted next, so that a word for this very moment starts on its frame. */
   warm(ids: readonly string[]): void { for (const id of ids) void this.decode(id); }
 
   dispose(): void {
     if (this.disposed) return;
-    this.hush(true);
+    this.hush();
     this.disposed = true; this.abort.abort();
     if (this.ducked) sfx.duck(1, 1, .1);
     this.bytes.clear(); this.decoded.clear();
@@ -130,9 +146,10 @@ export class CoachVoice implements Mouth {
 
   private load(file: string): Promise<ArrayBuffer | null> {
     let data = this.bytes.get(file);
+    if (!data && this.clock - (this.failed.get(file) ?? -Infinity) < RETRY) return Promise.resolve(null);
     if (!data) this.bytes.set(file, data = fetch(this.base + file, { signal: this.abort.signal, priority: 'low' } as RequestInit)
       .then(response => { if (!response.ok) throw Error(String(response.status)); return response.arrayBuffer(); })
-      .catch(() => { if (!this.abort.signal.aborted) console.warn('Coach voice: failed to load', file); return null; }));
+      .catch(() => { if (!this.abort.signal.aborted) { if (!this.failed.has(file)) console.warn('Coach voice: failed to load', file); this.failed.set(file, this.clock); this.bytes.delete(file); } return null; }));
     return data;
   }
 
@@ -150,13 +167,13 @@ export class CoachVoice implements Mouth {
     } catch { /* The caption still plays. */ } finally { this.decoding.delete(file); }
   }
 
-  /** Wait briefly for a late clip or a context that needs a first gesture, then go on without sound. */
+  /** Wait briefly for a late clip or a context that has been stopped, then go on without sound: before the line itself has grown too old. */
   private ready(item: Item): boolean {
     const out = sfx.voice, { file } = this.clip(item.id);
     if (!file || (out && out.volume <= 0)) return true;
     if (out?.ctx.state === 'running' && this.decoded.has(file)) return true;
     void this.decode(item.id);
-    return item.age > LATE;
+    return item.age > Math.min(LATE, item.ttl * PATIENCE);
   }
 
   private start(item: Item): void {
@@ -206,12 +223,6 @@ export class CoachVoice implements Mouth {
 
   private release(now: Playing, fade = FADE): void {
     this.silence(now, fade); this.playing = null; this.endedAt = this.clock; this.heard(null);
-  }
-
-  private cut(): void {
-    const now = this.playing!;
-    this.release(now, BREAK); this.freeAt = this.clock + BREAK;
-    now.opts.done?.('cut');
   }
 
   private drop(item: Item): void { this.queue.splice(this.queue.indexOf(item), 1); item.opts.done?.('dropped'); }

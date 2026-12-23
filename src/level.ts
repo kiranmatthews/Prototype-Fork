@@ -257,6 +257,7 @@ import {
 import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
+import { PlainBlockBatch } from "./plainBlockBatch";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
 /** What the on-foot box clamber asks of a level's fixed surfaces. */
 export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
@@ -1006,7 +1007,7 @@ export interface CustomComponent {
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
-  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump); a rider keeps his
+  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -1489,6 +1490,10 @@ export interface CustomLevelData {
   jungleStyle?: 'painterly' | 'greybox';
   /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
   greyboxColours?: boolean;
+  /** Draw the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one: the same picture for far
+   * fewer draw calls. Only the order of drawing changes, and that decides wherever depth cannot. So it asks for a level without two
+   * colours in one plane, and without anything less than 15 cm in front of a block that is seen from 300 m or more. */
+  batchedBlocks?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -1510,6 +1515,8 @@ export interface CustomOceanData {
   ribbonDirection?: [number, number];
   /** Detail interval projected onto ribbonDirection in local XZ coordinates. */
   ribbonFocus?: [number, number];
+  /** Outside that interval the rows drift apart: never further than this, in metres. (A sea with waves all along the course.) */
+  ribbonStep?: number;
   /** Optional playable water extent in world XZ: minX, minZ, maxX, maxZ. */
   swimBounds?: [number, number, number, number];
   /** Version 2 uses the editor's world Three positions and positive-Y yaw. */
@@ -2999,7 +3006,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -3299,7 +3306,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -3348,13 +3355,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (
       !ocean ||
       !hasOnlyKeys(ocean, new Set(["p", "length", "yaw", "seaward", "width", "overlap",
-        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "swell"])) ||
+        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "ribbonStep", "swell"])) ||
       (ocean.look !== undefined && ocean.look !== "pirate-harbour" && ocean.look !== 'sunny-beach' && ocean.look !== 'waterpark-island') ||
       (ocean.shoreGeometry !== undefined && ocean.shoreGeometry !== "ground") ||
       (ocean.horizonOffset !== undefined && (!Number.isFinite(ocean.horizonOffset) || ocean.horizonOffset < 0 || ocean.horizonOffset > MAX_ABS || ocean.horizonMode !== "shoreline")) ||
       (ocean.horizonMode !== undefined && ocean.horizonMode !== "surround" && ocean.horizonMode !== "shoreline") ||
       (ocean.ribbonDirection !== undefined && (!finiteTuple(ocean.ribbonDirection,2) || Math.hypot(...ocean.ribbonDirection)<1e-6 || ocean.ribbonDirection.some(n=>Math.abs(n)>MAX_ABS))) ||
       (ocean.ribbonFocus !== undefined && (!ocean.ribbonDirection || !finiteTuple(ocean.ribbonFocus,2) || ocean.ribbonFocus[0]>=ocean.ribbonFocus[1] || ocean.ribbonFocus.some(n=>Math.abs(n)>MAX_ABS))) ||
+      (ocean.ribbonStep !== undefined && (!ocean.ribbonFocus || !(ocean.ribbonStep >= 4 && ocean.ribbonStep <= 1000))) ||
       (ocean.swell !== undefined && (!finiteTuple(ocean.swell, 4) || ocean.swell.some(n => Math.abs(n) > MAX_ABS) ||
         ocean.swell[0] >= ocean.swell[1] || ocean.swell.slice(2).some(n => n < 0 || n > 4))) ||
       (ocean.swimBounds !== undefined && (!finiteTuple(ocean.swimBounds, 4) ||
@@ -4840,6 +4848,9 @@ export class Level {
   private crateShellBatchWanted = false;
   /** Settles once the batch exists; covered warm-up waits for it. */
   private crateShellBatchReady: Promise<void> = Promise.resolve();
+  private plainBlockBatch: PlainBlockBatch | null = null;
+  /** Batched blocks whose shader the covered warm-up has to prepare, in view or not. */
+  get plainBlockSamples(): THREE.Mesh[] { return this.plainBlockBatch?.samples ?? []; }
   rails: Rail[] = [];
   halfpipes: Halfpipe[] = []; // dedicated smooth transitions ridden by the pipe physics
   // Travel zones: rectangular regions where the course itself runs along X
@@ -6276,6 +6287,11 @@ export class Level {
         this.crateShellBatch = new CrateShellBatch(this.root, this.crates);
       });
     }
+    // A large grey box is a thousand flat-coloured blocks. One that asks for it has
+    // them drawn by the cell; they stay in place for everything that reads them.
+    if (!EDITOR_BUILD && this.builtFromData?.batchedBlocks)
+      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components,
+        (block) => this.ladderSightline?.covers(block) === true);
   }
 
   private installGroundAcceleration(meshes: readonly THREE.Mesh[]): void {
@@ -8335,6 +8351,7 @@ export class Level {
         swell: spec.swell,
         ribbonDirection: spec.ribbonDirection && [spec.ribbonDirection[0]*cosine+spec.ribbonDirection[1]*sine,
           -spec.ribbonDirection[0]*sine+spec.ribbonDirection[1]*cosine],
+        ribbonStep: spec.ribbonStep,
         ribbonFocus: spec.ribbonFocus && spec.ribbonDirection && spec.ribbonFocus.map(n=>n+
           (spec.p[0]*(spec.ribbonDirection![0]*cosine+spec.ribbonDirection![1]*sine)+
            spec.p[2]*(-spec.ribbonDirection![0]*sine+spec.ribbonDirection![1]*cosine))/Math.hypot(...spec.ribbonDirection!)) as [number,number] | undefined,
@@ -9795,6 +9812,7 @@ export class Level {
     this.verticalLoopView?.dispose();this.verticalLoopView=null;
     this.pickupVisualBatch?.dispose();this.pickupVisualBatch=null;
     this.crateShellBatchWanted=false;this.crateShellBatch?.dispose();this.crateShellBatch=null;
+    this.plainBlockBatch?.dispose();this.plainBlockBatch=null;
     this.chaseLightning?.dispose();this.chaseLightning=undefined;
     for (const tiki of this.fireTikis) tiki.dispose();
     this.clockVisual?.dispose();
@@ -17988,6 +18006,7 @@ export class Level {
     }else this.heightFog?.disable();
     this.pickupVisualBatch?.sync();
     this.crateShellBatch?.sync();
+    this.plainBlockBatch?.sync();
     this.hollowwakeTunnels?.setView(camera.position);
     this.custardFinale?.update(camera);
     if(!clearInspectionView)this.tribalTrampolines?.view(camera,this.scene);

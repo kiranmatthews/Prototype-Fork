@@ -47,7 +47,7 @@ try {
  assert.throws(()=>model.setHostFamily('bad'));assert.throws(()=>model.setControllerOverride('bad'));
  const all=[];
  for(const family of CONTROLLER_FAMILIES)for(let index=0;index<16;index++)all.push(controllerGlyph(family,index));
- for(const family of [...CONTROLLER_FAMILIES,'keyboard'])for(const side of [false,true])all.push(movementGlyph(family,side));
+ for(const family of [...CONTROLLER_FAMILIES,'keyboard']){const ways=['up','right','left'].map(way=>movementGlyph(family,way));assert.equal(new Set(ways.map(g=>g.url)).size,3,'a stick hint shows one way, and which');all.push(...ways);}
  for(const key of [...Object.values(INPUT_BINDINGS).map(b=>b.key),'MouseLeft','MouseRight','MouseMiddle','Digit4','KeyZ'])all.push(keyboardGlyph(key));
  for(const glyph of all){assert.doesNotMatch(glyph.label,/[\u{1f000}-\u{1ffff}]/u);if(!glyph.url.startsWith('data:'))await access(new URL('../public'+glyph.url,import.meta.url));}
  const p=pad('Xbox');for(const action of Object.keys(INPUT_BINDINGS)){p.buttons.forEach(b=>b.pressed=false);p.buttons[INPUT_BINDINGS[action].button].pressed=true;assert.equal(actionButtonDown(p,action),true);}
