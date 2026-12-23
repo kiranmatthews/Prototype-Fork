@@ -159,7 +159,8 @@ export class Tress {
         if (i === up) travel += node.distanceTo(snake.nodes[i - 1]);
         if (this.shake > .02) { node.x += Math.sin(clock * 41 + s * .9) * .13 * this.shake; node.y += Math.sin(clock * 53 - s * 1.3) * .1 * this.shake; }
       }
-      if (this.fell > 0) node.y -= this.fell * 28 * clamp(i / up, .05, 1) * (1 + .35 * Math.sin(i * 1.7));
+      // (it goes from the far end first; the last of them is out by the root, and hides neither her bare head nor him)
+      if (this.fell > 0) node.y -= this.fell * 28 * clamp(i / up, this.last ? 1 : .05, 1) * (1 + .35 * Math.sin(i * 1.7));
     }
     // (the scales stay with the hair, which is not moving: they are measured from the line, not from her)
     snake.travelBase = travel + end;
@@ -182,7 +183,11 @@ export class Tress {
 /** Three of them, and which are left. */
 export class Tresses {
   readonly all: Tress[];
-  constructor(kit: SnakeKit, parent: THREE.Object3D) { this.all = [0, 1, 2].map(i => new Tress(kit, parent, i)); }
+  constructor(kit: SnakeKit, parent: THREE.Object3D) {
+    this.all = [0, 1, 2].map(i => new Tress(kit, parent, i));
+    // Over the sea there is nothing else to come down on; and nobody means to come down on the one she has marked.
+    for (const { rail } of this.all) rail.hopsTo = () => { const { left } = this, safe = left.filter(tress => tress.alarm < .1); return (safe.length ? safe : left).map(tress => tress.rail); };
+  }
   get rails(): Rail[] { return this.all.map(tress => tress.rail); }
   get left(): Tress[] { return this.all.filter(tress => tress.alive); }
   on(rail: Rail | null): Tress | null { return rail ? this.all.find(tress => tress.rail === rail && tress.state !== 'off') ?? null : null; }
