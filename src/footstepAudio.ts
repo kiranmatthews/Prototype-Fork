@@ -33,6 +33,8 @@ export function footstepSurface(surface: SurfaceKind, materialName: string): Foo
 interface FootContact {
   previous: number;
   drop: number;
+  /** The sole with the body's own bounce taken off. */
+  leg: number;
   peak: number;
   trough: number;
   armed: boolean;
@@ -49,7 +51,8 @@ export class FootstepContacts {
 
   reset(): void { this.feet = null; }
 
-  sample(heights: readonly [number, number], scuffing = false, running = false): FootSide[] {
+  /** `bounce` is how far the whole body has been lifted, the soles with it. */
+  sample(heights: readonly [number, number], scuffing = false, running = false, bounce = 0): FootSide[] {
     if (!heights.every(Number.isFinite)) { this.reset(); return []; }
     if (this.scuffing !== scuffing) this.reset();
     this.scuffing = scuffing;
@@ -57,7 +60,7 @@ export class FootstepContacts {
     // other even at contact. Relative lift removes the shared torso bounce;
     // a fresh rise and completed fall identify each small corrective scuff.
     const signals = scuffing ? [heights[0] - heights[1], heights[1] - heights[0]] : heights;
-    this.feet ??= signals.map(height => ({ previous: height, drop: 0, peak: height, trough: height, armed: false, descending: false })) as [FootContact, FootContact];
+    this.feet ??= signals.map(height => ({ previous: height, drop: 0, leg: height - bounce, peak: height, trough: height, armed: false, descending: false })) as [FootContact, FootContact];
     const landed: FootSide[] = [];
     for (const index of [0, 1] as const) {
       const foot = this.feet[index], height = heights[index], other = heights[1 - index];
@@ -76,9 +79,14 @@ export class FootstepContacts {
       // first upward sample costs a frame. On a braking downstroke recognise
       // the low point while the sole is still descending. Always require a
       // full relative lift and fall. Glides and hand plants use their own cues.
-      const drop = foot.previous - signal;
+      // The starter suite's run also bounces the whole body, on a clock of its
+      // own. Where that turns upward under a leg still swinging down, the sole
+      // brakes just the same, two frames or more before its low. So the leg must
+      // have slowed as well. (The game's own scheme has no bounce: there this asks nothing.)
+      const drop = foot.previous - signal, leg = signal - bounce;
       const settling = running && !scuffing && signal < .115 && drop >= 0 &&
-        foot.drop > .008 && drop <= Math.min(.008, foot.drop * .48) && foot.peak - signal > .14;
+        foot.drop > .008 && drop <= Math.min(.008, foot.drop * .48) && foot.peak - signal > .14 &&
+        foot.leg - leg < .018;
       const bottomOfStride = foot.descending && signal >= foot.previous - .0003;
       if (foot.armed && foot.peak - signal >= .025 && (scuffing || height <= other + .006) && (atFloor || settling || bottomOfStride)) {
         landed.push(index === 0 ? 'left' : 'right');
@@ -87,6 +95,7 @@ export class FootstepContacts {
         foot.peak = foot.trough = signal;
       }
       foot.drop = drop;
+      foot.leg = leg;
       foot.previous = signal;
     }
     return landed;

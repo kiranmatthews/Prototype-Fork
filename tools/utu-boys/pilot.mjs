@@ -11,9 +11,9 @@ const RUN = 13, LINK = .17;
 const LEAN = 2;
 /** When a press is best made, before the thing gets to him (s): each the middle of what is survived, as
  * tools/test-utu-boys.mjs measures it, less the moment a jump is held. */
-const BEST = { hump: .335, pair: .38, tall: .57, rope: .29, twice: .24, flail: .35, fire: .37, knot: .26, tyre: .36 };
-/** From one press to the second, in the air (s): over a wave, and over a rope that comes round twice. */
-const AGAIN = { wave: .3, rope: .33 };
+const BEST = { hump: .335, pair: .38, tall: .57, rope: .34, twice: .3, flail: .35, fire: .37, knot: .26, tyre: .42 };
+/** From one press to the second, in the air (s): over a wave; and over two ropes, a press for each as it comes. */
+const AGAIN = { wave: .3, rope: .48 };
 
 /** A small seeded generator, so that a run can be had again. */
 function dice(seed) {
@@ -127,7 +127,7 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     }
     if (b.tyre.state === 'roll' && (x - b.tyre.x) * Math.sign(b.tyre.vx) > -.3) {
       if (!m.rolling) { m.rolling = true; m.tyres = (m.tyres ?? 0) + 1; }
-      const t = Math.abs(x - b.tyre.x) / 5.4 + slip(`tyre${m.tyres}`);
+      const t = Math.abs((x - b.tyre.x) / b.tyre.vx) + slip(`tyre${m.tyres}`);
       if (t < good.tyre && m.spinWait <= 0) spin(30);
     } else m.rolling = false;
     // The rope: he is in its rhythm, more or less.
@@ -143,9 +143,12 @@ export function makePilot({ react = 0, read = 0, sigma = 0, lapse = 0, mix = 0, 
     // The Hog over him, and what hangs from it.
     if (b.hog.over && !m.under) m.hogs = (m.hogs ?? 0) + 1;
     m.under = b.hog.over;
-    if (b.hog.over) {
+    if (!b.hog.over) m.low = false;
+    else {
       const v = b.hog.vx || .01, dir = Math.sign(v), nose = (x - b.hog.x) * dir - 5.6, off = slip(`hog${m.hogs}`), bottle = b.hog.x + b.hog.slung; // (nose: how far it still has to come)
-      if (nose < Math.max(1.2, Math.abs(v) * (.45 - off)) && nose > -11.6) {
+      // (once he is down he stays down till it has gone by, even if his slide has taken him out ahead of it again: he who lets go of a slide is half a second getting up)
+      m.low = nose > -11.6 && (m.low || nose < Math.max(1.2, Math.abs(v) * (.45 - off)));
+      if (m.low) {
         crouch = true; m.dir = Math.abs(x) > 9 ? -Math.sign(x) : old.hog.parked && b.hog.bottle ? Math.sign(bottle - x) : m.dir; go = can.crawl ? m.dir : 0;
       }
       if (b.hog.bottle && Math.abs(bottle - x) < 1.3 + Math.abs(v) * (.03 - off) && m.spinWait <= 0) spin(26);

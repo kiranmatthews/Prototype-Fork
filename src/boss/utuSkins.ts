@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { touchControlsRequested } from '../touch';
 import type { UtuKoala } from './utuKoala';
+import { artUniforms, gangArt, gangPatch, inkSheet } from './utuInk';
 import { UtuKit, utuMaterial, type UtuMaterial } from './utuPaint';
 
 // THE UTU BOYS' SKINS. Each is one skinned mesh, sculpted by tools/utu-boys/sculpt.mjs on the bones of utuKoala.ts
@@ -104,24 +106,35 @@ function sculpt(name: string): Promise<THREE.BufferGeometry> {
 }
 
 export class KoalaSkin {
-  readonly material = utuMaterial();
+  readonly material: UtuMaterial;
+  private readonly bare: UtuMaterial;
   readonly face: UtuFace;
   private mesh: THREE.SkinnedMesh | null = null;
+  private ink: THREE.Texture | null = null;
   private gone = false;
 
   constructor(private readonly k: UtuKoala) {
-    const b = k.build;
+    const b = k.build, art = artUniforms(b);
+    // (seen from the inside as well: where a bent arm parts from the shoulder of his cut, there is the lining of it and not the sky)
+    this.material = utuMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide }, art);
     this.material.lie.set(b.shoulders * 1.05, b.waist + b.chest + b.neck - b.drop, b.barrel, b.skull);
-    this.face = new UtuFace(k, this.material);
+    // (his brows and lids are coats of the same paint, lit up and hazed with the rest of him, and nothing is drawn on them)
+    const m = this.material, bare = this.bare = utuMaterial(); bare.flash = m.flash; bare.haze = m.haze; bare.dust = m.dust; bare.lie = m.lie;
+    this.face = new UtuFace(k, bare);
     // (A test has no page to draw on, and needs none.)
     if (typeof document === 'undefined') return;
+    // The patch on his back, and what is drawn on him: a big man's sheet is a big one (and a phone's is as fine as a phone's picture).
+    void gangArt().then(drawn => {
+      if (this.gone) return;
+      art.utuPatch.value = gangPatch(drawn); art.utuInk.value = this.ink = inkSheet(drawn, b.name, touchControlsRequested() ? 1024 : b.name === 'Brute' ? 2048 : 1536); art.utuInked.value = 1;
+    }, error => console.warn(`Utu Boys: ${error}`));
     void sculpt(b.name).then(geometry => {
       if (this.gone) return;
       const mesh = this.mesh = new THREE.SkinnedMesh(geometry, this.material);
       mesh.name = `${b.name} skin`; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
       k.root.add(mesh);
       mesh.bind(new THREE.Skeleton(k.skeletonBones, k.bindInverses()), new THREE.Matrix4());
-    }, error => console.warn('Utu Boys:', error));
+    }, error => console.warn(`Utu Boys: ${error}`));
   }
 
   present(dt: number): void {
@@ -130,5 +143,5 @@ export class KoalaSkin {
     this.face.present(dt);
   }
 
-  dispose(): void { this.gone = true; this.mesh?.removeFromParent(); this.mesh?.skeleton.dispose(); this.face.dispose(); this.material.dispose(); }
+  dispose(): void { this.gone = true; this.mesh?.removeFromParent(); this.mesh?.skeleton.dispose(); if (this.ink) { this.ink.dispose(); const sheet = this.ink.image as HTMLCanvasElement; sheet.width = sheet.height = 1; } this.face.dispose(); this.bare.dispose(); this.material.dispose(); }
 }

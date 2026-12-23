@@ -18,6 +18,9 @@ export const RUN_HALF = 13;
 export const LINK_HALF = .17;
 /** A link this hot burns. */
 export const HOT_BURNS = .5;
+/** How far off the play plane steel still reaches him (m). (Not a rope on its way round: that gets him in the one step in
+ * which it goes under his feet, or not at all.) */
+const DEEP = .62;
 
 const SAMPLES = 201;
 
@@ -243,16 +246,16 @@ export class UtuChain {
    * step, or null. */
   touch(x0: number, x1: number, y0: number, y1: number, cold = false): ChainTouch | null {
     let best: ChainTouch | null = null;
-    const half = (this.x[1] - this.x[0]) * .5;
+    const half = (this.x[1] - this.x[0]) * .5, deep = this.belly > 0 ? 0 : DEEP;
     for (let i = 0; i < SAMPLES; i++) {
       const x = this.x[i];
       if (x < x0 - half || x > x1 + half) continue;
       const za = this.prevZ[i], zb = this.z[i];
-      if (Math.min(za, zb) > .62 || Math.max(za, zb) < -.62) continue;
+      if (Math.min(za, zb) >= deep || Math.max(za, zb) < -deep) continue;
       let ya = this.prevY[i], yb = this.y[i];
       // (swung through the play plane: only the part of the step it spent in it counts)
       if (Math.abs(zb - za) > .3) {
-        const a = clamp((-.62 * Math.sign(zb - za) - za) / (zb - za), 0, 1), b = clamp((.62 * Math.sign(zb - za) - za) / (zb - za), 0, 1);
+        const a = clamp((-deep * Math.sign(zb - za) - za) / (zb - za), 0, 1), b = clamp((deep * Math.sign(zb - za) - za) / (zb - za), 0, 1);
         const from = ya, to = yb;
         ya = lerp(from, to, a); yb = lerp(from, to, b);
       }
