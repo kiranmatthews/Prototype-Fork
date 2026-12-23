@@ -358,11 +358,20 @@ export function phrases(b, course) {
     *last(all = false) {
       const t = m.last;
       if (!all) { yield* b.bounce(); yield* b.land(); yield* b.hold(right, 90); return; }
-      // Every box: Jump held on the net throws him past the bell to the end of the pole, and two Spins take all of it on the way. Then
-      // he steers, so as to come down short of the gate.
-      yield* b.bounce(() => ({ x: 1, jump: p.vVel < 0 && p.pos.y < t.y + 2.5 }));
-      for (const [steps, spin] of [[6, false], [6, true], [22, false], [6, true]]) yield* b.hold({ x: 1, jump: true, spin }, steps);
-      yield {}; yield* b.land(() => ({ x: p.pos.x > t.x + 5 ? -1 : p.pos.x < t.x + 3 ? 1 : 0 })); yield* b.hold({}, 12); yield* b.hold(right, 120);
+      // Every box: Jump held on the net throws him past the bell to the end of the pole. The first Spin takes the notes, the second rings
+      // the bell. Then he steers, so as to come down short of the gate. Has he missed anything, he stops, turns, goes back over the
+      // edge of the gallery, slowly, so that he comes down on the end of the net (on foot he catches the edge first, and lets go of it),
+      // and is thrown again.
+      const left = () => level.crates.some(c => c.alive && !c.nitroBang && c.mesh.position.x > t.net), way = () => p.pos.x - p.prevPos.x;
+      for (let n = 0; n < 4; n++) {
+        yield* b.bounce(() => ({ x: !n ? 1 : p.state === 'hang' ? -1 : 0, jump: p.vVel < 0 && p.pos.y < t.y + 2.5 }));
+        for (let i = 0; i < 38; i++) yield { x: n && p.pos.y < t.gallery ? 0 : 1, jump: true, spin: i > 3 && i < 10 || i > 31 };
+        yield {}; yield* b.land(() => ({ x: p.pos.x > t.x + 5 ? -1 : p.pos.x < t.x + 3 ? 1 : 0 }));
+        if (!left()) break;
+        yield* b.until(() => Math.abs(way()) < .004, () => ({ x: -Math.sign(way()) }), 200, 'a stop'); yield* b.hold({}, 15);
+        yield* b.until(() => p.pos.x < t.x - .05, () => ({ x: way() > -.03 ? -1 : 0 }), 600, 'the edge of the gallery');
+      }
+      yield* b.hold({}, 12); yield* b.hold(right, 120);
     },
     *'last*'() { yield* F.last(true); },
   };

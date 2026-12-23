@@ -704,12 +704,12 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   phrase('last', 'The last bounce', X - 11, Y, { net: r(X + 3.95), gallery: r(Y + up), x: r(X + 8.4), y: Y });
   // THE HIGH STRIKER. He is the puck. A box on every half beat of the way up, two to a Spin, and with the second Spin, at the very top,
   // he rings the bell: a green '!'. Whoever misses it goes back over the edge of the gallery and is thrown again.
-  const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.2;
+  const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.1, rung = LINE - 1.2;
   X = r(X + 8.4); Y = r(Y + up);
   const yard = (x: number, y: number, z: number): void => { // (what hangs there, from the pole)
     beam('post', (x + post) / 2, y + BOX + .36, back + .3, Math.abs(post - x) + .5, .24, .24); beam('post', x, y + BOX + .2, (back + z) / 2, .2, .22, Math.abs(back - z) + .5); };
   for (const [i, [dx, dy]] of [[-3.4, -4.1], [-2.2, 1.5], [-1, 5.2]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
-  crate(X + .7, Y + 6.6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6.6), hung] }); yard(X + .7, Y + 6.6, hung);
+  crate(X + .7, Y + 6.6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6.6), rung] }); yard(X + .7, Y + 6.6, rung);
   // (and for whoever holds Jump on the net, a life at the very end of the pole)
   crate(post, Y + 9.6, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.6), hung] }); yard(post, Y + 9.6, hung);
   column('timber', post, BED, back, .42, Y + 11.4 - BED, .24, 12); column('gold', post, Y + 11.4, back, .42, .5, .2, 12);
