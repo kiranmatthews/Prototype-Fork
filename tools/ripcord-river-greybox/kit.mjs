@@ -105,15 +105,22 @@ export class Body {
     const v = base.map((p, k) => { const f = 1 + (hash(seed, k) - .5) * 2 * rough, X = p[0] / l, Y = p[1] / l, Z = p[2] / l; return [x + (X * c + Z * q) * rx * f, y + (half ? Math.max(Y, -.35) : Y) * ry * f, z + (-X * q + Z * c) * rz * f]; });
     return this.add(v, [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1], color);
   }
+  /** Turns everything drawn so far by `degrees` about a line through `pivot` (right-handed about `axis`). */
+  turn(degrees, axis, pivot) {
+    const a = rad(degrees), c = Math.cos(a), q = Math.sin(a), l = Math.hypot(...axis), [x, y, z] = axis.map(k => k / l), d = 1 - c;
+    const m = [[c + x * x * d, x * y * d - z * q, x * z * d + y * q], [y * x * d + z * q, c + y * y * d, y * z * d - x * q], [z * x * d - y * q, z * y * d + x * q, c + z * z * d]];
+    for (const part of this.parts) part.v = part.v.map(p => { const r = p.map((k, i) => k - pivot[i]); return m.map((row, i) => row[0] * r[0] + row[1] * r[1] + row[2] * r[2] + pivot[i]); });
+    return this;
+  }
   /** Free quads, each given by four corners seen anticlockwise from outside. */
   quad(a, b, c, d, color) { return this.add([a, b, c, d], [0, 1, 2, 0, 2, 3], color); }
 
   /** Level components. Solid bodies stop a rider at their upright faces and carry them on their tops. */
-  emit({ solid = false, edges = false, tone = null, limit = 3600, ...extra } = {}) {
+  emit({ solid = false, edges = false, limit = 3600, origin, ...extra } = {}) {
     const out = []; let batch = [];
     const flush = () => {
       if (!batch.length) return;
-      const o = batch[0].v[0].map(Math.round), v = [], i = [], c = []; const flat = batch.every(p => p.c === batch[0].c);
+      const o = origin ? origin.map(n2) : batch[0].v[0].map(Math.round), v = [], i = [], c = []; const flat = batch.every(p => p.c === batch[0].c);
       for (const p of batch) { const base = v.length / 3, tint = flat ? null : hex(p.c).map(k => n3(linear(k)));
         for (const q of p.v) { v.push(n2(q[0] - o[0]), n2(q[1] - o[1]), n2(q[2] - o[2])); if (tint) c.push(...tint); }
         for (const k of p.i) i.push(k + base); }

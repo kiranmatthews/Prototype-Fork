@@ -32,8 +32,8 @@ export const spillway = {
     // Banked bend round to the east.
     c.ground('Banked bend', P2e, OUT, { edge: s => { const g = lerp(9.5, 11, smooth((s - P2e) / 16)); return [-g, g]; }, color: shade(col, -.04), depth: 14, cols: 5, ds: 2 }); c.ground('Mill apron', OUT, END, { w: 21, color: shade(col, .06), depth: 12 });
     // Pipe rings drop onto the bend, and the road runs through them.
-    for (const [s, at] of [[TURN + 40, TURN - 4], [TURN + 58, TURN + 12]]) { const b = new Body('Culvert ring', { color: PAL.cream }), y = c.y(s), n = 12; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n, r = 7.1; lbox(b, c, s, [Math.cos(a) * r, y + .4 + Math.sin(a) * r, 0], [1.5, 2, 4.6], i % 2 ? PAL.cream : shade(PAL.brick, .1), { roll: a * 180 / Math.PI }); }
-      for (const e of [-1, 1]) lbox(b, c, s, [e * 7.1, y - .1, 0], [1.6, 4.4, 4.6], shade(PAL.cream, -.08)); falling(c, b, { at, seconds: 1.05, move: [0, 26, 0], quake: .6, dust: 5 }); }
+    for (const [s, at] of [[TURN + 40, TURN + 10], [TURN + 58, TURN + 28]]) { const b = new Body('Culvert ring', { color: PAL.cream }), y = c.y(s), n = 12; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n, r = 7.1; lbox(b, c, s, [Math.cos(a) * r, y + .4 + Math.sin(a) * r, 0], [1.5, 2, 4.6], i % 2 ? PAL.cream : shade(PAL.brick, .1), { roll: a * 180 / Math.PI }); }
+      for (const e of [-1, 1]) lbox(b, c, s, [e * 7.1, y - .1, 0], [1.6, 4.4, 4.6], shade(PAL.cream, -.08)); falling(c, b, { at, delay: 0, seconds: .75, move: [0, 26, 0], quake: .6, dust: 5 }); }
     rubble(c, 'Bend block', TURN + 82, 5, [6.4, 2.4, 2.6], { color: PAL.teal }); rubble(c, 'Bend sill', TURN + 104, -4.4, [9, .95, 1.5], { color: PAL.brick, split: [5, 1, 1] });
     guide([[P2e + 2, 0], [TURN + 62, 0], [TURN + 78, -4], [TURN + 86, -4], [TURN + 101, 4.6], [TURN + 107, 4.6], [OUT + 4, 0], [END, 0]], { from: P2e + 8 }); crates(c, TURN + 92, 8.6, [[0, 0], [1, 0], [2, 0]]); crates(c, TURN + 30, 9, [[0, 0], [1, 0]]);
     // --- the dam behind it all ---

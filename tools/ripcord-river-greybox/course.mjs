@@ -4,8 +4,9 @@ import { throat, SPAWN } from './sections/throat.mjs';
 import { stair } from './sections/stair.mjs';
 import { keystone } from './sections/keystone.mjs';
 import { spillway } from './sections/spillway.mjs';
+import { mill } from './sections/mill.mjs';
 
-export const SECTIONS = [throat, stair, keystone, spillway];
+export const SECTIONS = [throat, stair, keystone, spillway, mill];
 export const RADIUS = 8.2;
 
 export function buildCourse(sections = SECTIONS, { tail = 90 } = {}) {
@@ -13,12 +14,14 @@ export function buildCourse(sections = SECTIONS, { tail = 90 } = {}) {
   for (const sec of sections) { S[sec.key] = plan.length; sec.layout({ plan, relief, S }); }
   S.end = plan.length;
   if (tail) { plan.go(tail); relief.to(plan.length, -tail * .06); }
-  const c = new Course(plan, relief), ctx = { c, S, shots: [], shelters: [], releases: [null], paces: [21], courseCamera: [], bridges: [], trackEnd: plan.length, track: {}, line: [], acts: [] };
+  const c = new Course(plan, relief), ctx = { c, S, shots: [], shelters: [], releases: [null], paces: [21], courseCamera: [], bridges: [], trackEnd: plan.length, track: {}, line: [], acts: [], walks: [] };
   // The safe line: fruit shows it, and the test rider follows it.
   const between = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], smooth((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]))); return P[P.length - 1][1]; };
   ctx.guide = (P, { fruit = true, step = 3.6, lift = .9, from = P[0][0], to = P[P.length - 1][0], skip = () => false } = {}) => { ctx.line.push(...P); if (fruit) c.fruit(range(from, to, step).filter(s => !skip(s)).map(s => c.p(s, between(P, s), typeof lift === 'function' ? lift(s) : lift))); return x => between(P, x); };
   ctx.act = (s, kind, o = {}) => ctx.acts.push({ s, kind, ...o });
-  sections.forEach((sec, i) => { c.group = i + 1; ctx.group = i + 1; sec.build(ctx); });
+  // What a walker does in profile, in order: { x: metres into the section, kind, … }.
+  ctx.walk = (...steps) => { for (const k of steps) ctx.walks.push({ ...k, s: ctx.origin + k.x }); };
+  sections.forEach((sec, i) => { ctx.origin = S[sec.key]; c.group = i + 1; ctx.group = i + 1; sec.build(ctx); });
   c.group = undefined;
   if (tail) c.ground('Test run-out', S.end, plan.length, { w: 18, color: '#cfcabd' });
   const end = ctx.trackEnd, N = ctx.shelters.length + 1;
@@ -41,6 +44,6 @@ export function buildCourse(sections = SECTIONS, { tail = 90 } = {}) {
     groups: sections.map((s, i) => ({ id: i + 1, nm: `${i + 1}. ${s.name}` })),
     atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#9fc3dc', fallbackBottom: '#e9e4d6', fallbackFog: '#d9dfdf', fogEnabled: true, fogNear: 120, fogFar: 430, fogColor: '#cfdde2', ambientSky: '#e6eef6', ambientGround: '#a3947e', ambientIntensity: 1.25, sunColor: '#fff0d6', sunIntensity: 2.3, sunDirection: [.55, .7, -.45], fillColor: '#c5d6e8', fillIntensity: .45, drawDistance: 470, shadowStrength: .62 },
     boulderChase, components: c.out };
-  ctx.line.sort((a, b) => a[0] - b[0]); ctx.acts.sort((a, b) => a.s - b.s);
+  ctx.line.sort((a, b) => a[0] - b[0]); ctx.acts.sort((a, b) => a.s - b.s); ctx.walks.sort((a, b) => a.s - b.s);
   return { level, c, ctx, S, plan, relief, trackY, lineAt: x => between(ctx.line, x) };
 }

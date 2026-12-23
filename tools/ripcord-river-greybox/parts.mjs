@@ -134,8 +134,8 @@ export function rubble(c, name, s, u, [w, h, d], { color = PAL.stoneDark, split,
   return c.put(b.emit({ solid: true, cue: { by: 'boulder', burst, quake, dust: 1.2 }, ...extra }));
 }
 /** A slab or pillar that comes down on the lane well ahead of the rider, then is an obstacle until the boulder comes. */
-export function falling(c, body, { at, delay = .1, seconds = 1, turn, axis, pivot, move, quake = .45, dust = 3, shake, ease = 'fall', extra = {}, zone } = {}) {
-  return c.put(body.emit({ solid: true, cue: { by: 'runner', zone: zone ?? gateZone(c, at), delay, ...(shake ? { shake } : {}), seconds, ease, quake, dust, from: { ...(turn ? { turn, axis, pivot } : {}), ...(move ? { move } : {}) } }, ...extra }));
+export function falling(c, body, { at, delay = .1, seconds = 1, turn, axis, pivot, move, quake = .45, dust = 3, shake, ease = 'fall', burst = 15, extra = {}, zone } = {}) {
+  return c.put(body.emit({ solid: true, cue: { by: 'runner', zone: zone ?? gateZone(c, at), delay, ...(shake ? { shake } : {}), seconds, ease, quake, dust, from: { ...(turn ? { turn, axis, pivot } : {}), ...(move ? { move } : {}) }, ...(burst ? { burst } : {}) }, ...extra }));
 }
 /** Water sheet between two edges of the course, following `y(s)`. Seen only. */
 export function water(c, name, a, b, { edge, y, ds = 6, color = PAL.water, extra = {} } = {}) {

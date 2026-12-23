@@ -44,7 +44,7 @@ import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderCha
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
-import { SetPieces, validCue, type RollingBody, type SetPieceCue } from './setPieces';
+import { SetPieces, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { custardWaterfallMaterial } from './custardWaterfall';
@@ -1067,6 +1067,7 @@ export interface CustomComponent {
   cameraIntroDistance?: number; // legacy authoring value; gameplay starts in close follow
   radius?: number; // camnode: lane corner radius · stone: the boulder's radius
   cue?: SetPieceCue; // mesh: one scripted move or burst, set off by the runner or a boulder · stone: rolls its `pts` (floor points) once at `speed`
+  turning?: Turning; // mesh with solid:false: machinery that turns for ever about an axis through `p`
   materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz"; // mesh only: registered material factory
   castShadow?: boolean; // mesh: visual overlays can receive light without casting onto their support
   emissive?: string; // bounded surface emission on EMISSIVE_COMPONENT_TYPES
@@ -2921,7 +2922,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
-  "cue", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "cue", "turning", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3545,6 +3546,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     }
     // A route belongs to a stone that waits for its cue; a patrolling stone has none.
     if (component.t === 'stone' && (component.cue !== undefined) !== (component.pts !== undefined)) return null;
+    if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline)) return null;
     if (component.cue !== undefined) {
       if (component.t === 'stone') {
         if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
@@ -7193,7 +7195,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7309,6 +7311,7 @@ export class Level {
       material.wireframe=true;material.opacity=.22;material.transparent=true;material.depthWrite=false;material.color.set('#e8c86c');
     }else if (c.solid !== false) this.groundMeshes.push(mesh);
     if(c.cue)this.setPieces.add(mesh,c.cue,c.solid!==false);
+    if(c.turning)this.setPieces.addTurning(mesh,c.turning);
   }
 
   captureData(): CustomLevelData {
@@ -11038,7 +11041,7 @@ export class Level {
       }
     }
 
-    this.setPieces.update(dt, this.playerPos, this.rollingBodies());
+    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time);
 
     // Moving platforms: sine slide along one axis; the player reads lastDelta
     // at the top of their step so they ride along.

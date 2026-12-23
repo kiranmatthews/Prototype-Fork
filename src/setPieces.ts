@@ -34,7 +34,8 @@ export interface SetPieceCue {
   /** Length of the move in seconds (default 1.2). */
   seconds?: number;
   ease?: CueEase;
-  /** Breaks into the mesh's separate blocks, thrown at this speed in metres a second. */
+  /** Breaks into the mesh's separate blocks, thrown at this speed in metres a second.
+   * Together with `from`: once it has arrived, the next boulder to reach it breaks it. */
   burst?: number;
   /** Out of sight until its cue. */
   hidden?: boolean;
@@ -44,6 +45,13 @@ export interface SetPieceCue {
   quake?: number;
   /** Clouds of dust where it lands or breaks (default 1 for solid bodies, 0 for the rest). */
   dust?: number;
+}
+
+/** Machinery: scenery that never stops turning about an axis through its own point. */
+export interface Turning {
+  axis: Vec;
+  /** Degrees a second; negative turns the other way. */
+  speed: number;
 }
 
 const finite = (value: unknown, low: number, high: number): boolean =>
@@ -61,6 +69,10 @@ const validPose = (value: unknown): value is CuePose => {
     (pose.pivot === undefined || vector(pose.pivot, 10000));
 };
 
+export const validTurning = (value: unknown): value is Turning =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && only(value, ['axis', 'speed']) &&
+  vector((value as Turning).axis, 1) && Math.hypot(...(value as Turning).axis) > .1 && finite((value as Turning).speed, -1080, 1080);
+
 /** `rolling` cues belong to stones: the route is the motion. */
 export function validCue(value: unknown, rolling = false): value is SetPieceCue {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -74,8 +86,8 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
     cue.seconds !== undefined && !finite(cue.seconds, .05, 30) || cue.ease !== undefined && !EASES.includes(cue.ease) ||
     cue.quake !== undefined && !finite(cue.quake, 0, 1) || cue.dust !== undefined && !finite(cue.dust, 0, 12) ||
     cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
-  const motions = [cue.from, cue.to, cue.burst].filter(motion => motion !== undefined).length;
-  if (rolling) return motions === 0 && cue.seconds === undefined && cue.ease === undefined && cue.gone === undefined;
+  const motions = [cue.from, cue.to, cue.from ? undefined : cue.burst].filter(motion => motion !== undefined).length;
+  if (rolling) return motions === 0 && cue.burst === undefined && cue.seconds === undefined && cue.ease === undefined && cue.gone === undefined;
   return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
     (cue.burst === undefined || finite(cue.burst, 0, 60));
 }
@@ -112,7 +124,7 @@ interface Block {
   position: THREE.Vector3; velocity: THREE.Vector3; axis: THREE.Vector3; spin: number; angle: number; wait: number; resting: boolean;
 }
 
-export type SetPiecePhase = 'ready' | 'waiting' | 'moving' | 'settling' | 'done';
+export type SetPiecePhase = 'ready' | 'waiting' | 'moving' | 'settling' | 'done' | 'broken';
 export interface SetPieceBody {
   readonly mesh: THREE.Mesh; readonly cue: SetPieceCue; readonly trigger: Trigger; readonly bounds: THREE.Box3;
   /** The authored place, which owns the collision when the body is solid. */
@@ -146,6 +158,7 @@ export class SetPieces {
   readonly root = new THREE.Group();
   readonly bodies: SetPieceBody[] = [];
   readonly stones: CueStone[] = [];
+  private readonly wheels: { mesh: THREE.Mesh; home: THREE.Quaternion; axis: THREE.Vector3; speed: number; body?: SetPieceBody; amount: number }[] = [];
   private readonly turn = new THREE.Quaternion();
   private readonly axis = new THREE.Vector3();
   private readonly offset = new THREE.Vector3();
@@ -154,6 +167,21 @@ export class SetPieces {
   constructor(private readonly host: SetPieceHost) { this.root.name = 'set piece fragments'; }
 
   get active(): boolean { return this.bodies.length > 0 || this.stones.length > 0; }
+
+  /** A wheel turns on its own axle, wherever a cue of its own may carry it. Call after `add` for a body with a cue. */
+  addTurning(mesh: THREE.Mesh, turning: Turning): void {
+    const body = this.bodies.find(b => b.mesh === mesh);
+    mesh.userData.solidDynamic = true;
+    this.wheels.push({ mesh, home: mesh.quaternion.clone(), axis: new THREE.Vector3(...turning.axis).normalize(),
+      speed: THREE.MathUtils.degToRad(turning.speed), body, amount: 0 });
+  }
+  /** Read off the level's clock, like the moving decks, so that decks and the wheel that carries them stay together. */
+  private spin(time: number): void {
+    for (const wheel of this.wheels) {
+      if (wheel.body) this.pose(wheel.body, wheel.amount); else wheel.mesh.quaternion.copy(wheel.home);
+      wheel.mesh.quaternion.multiply(this.turn.setFromAxisAngle(wheel.axis, wheel.speed * time % (Math.PI * 2)));
+    }
+  }
 
   add(mesh: THREE.Mesh, cue: SetPieceCue, physical: boolean): SetPieceBody {
     mesh.updateWorldMatrix(true, false);
@@ -184,19 +212,29 @@ export class SetPieces {
     return [...chasers, ...extra];
   }
 
-  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[]): void {
-    if (dt <= 0 || !this.active) return;
+  update(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[], time = 0): void {
+    if (dt <= 0) return;
+    if (this.active) this.play(dt, runner, chasers);
+    if (this.wheels.length) this.spin(time);
+  }
+
+  private play(dt: number, runner: THREE.Vector3, chasers: readonly RollingBody[]): void {
     for (const stone of this.stones) this.roll(stone, dt, runner, chasers);
     const rolling = this.rolling(chasers);
     for (const body of this.bodies) {
-      if (body.phase === 'done') { if (body.pieces) this.fly(body, dt); continue; }
+      if (body.phase === 'broken') { if (body.pieces) this.fly(body, dt); continue; }
+      const met = (): RollingBody | undefined => rolling.find(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
+      if (body.phase === 'done') {
+        const ball = body.cue.from && body.cue.burst !== undefined ? met() : undefined;
+        if (ball) { this.aim(body, ball); this.shatter(body); }
+        continue;
+      }
       if (body.phase === 'ready') {
         const hit = body.cue.by === 'runner' ? (body.trigger.touches(runner, .5) ? null : undefined)
-          : rolling.find(ball => body.trigger.placed ? body.trigger.touches(ball.position, ball.radius)
-            : body.bounds.distanceToPoint(ball.position) <= ball.radius);
+          : body.trigger.placed ? rolling.find(ball => body.trigger.touches(ball.position, ball.radius)) : met();
         if (hit === undefined) continue;
         body.phase = 'waiting'; body.time = 0;
-        if (body.cue.burst !== undefined && hit) this.aim(body, hit);
+        if (body.cue.burst !== undefined && !body.cue.from && hit) this.aim(body, hit);
       } else body.time += dt;
       this.step(body);
       if (body.pieces) this.fly(body, dt);
@@ -217,7 +255,7 @@ export class SetPieces {
         return;
       }
       body.time -= delay; body.phase = 'moving'; mesh.visible = !mesh.userData.editorGhost;
-      if (cue.burst !== undefined) { this.shatter(body); return; }
+      if (cue.burst !== undefined && !cue.from) { this.shatter(body); return; }
       if (cue.to) { this.setSolid(body, false); this.report(body, 'leave'); }
     }
     if (body.phase === 'moving') {
@@ -225,7 +263,7 @@ export class SetPieces {
       this.pose(body, cue.from ? 1 - at : at);
       if (t < 1) return;
       body.phase = 'settling'; body.time = 0;
-      if (cue.from) this.report(body, 'land');
+      if (cue.from || !cue.gone && (cue.ease ?? 'fall') === 'fall') this.report(body, 'land');
     }
     if (body.phase === 'settling') {
       // A heavy body lands with one short rebound, then owns its new place.
@@ -236,7 +274,8 @@ export class SetPieces {
   }
 
   private pose(body: SetPieceBody, amount: number): void {
-    const shift = body.cue.from ?? body.cue.to, { mesh, home } = body;
+    const shift = body.cue.from ?? body.cue.to, { mesh, home } = body, wheel = this.wheels.find(w => w.body === body);
+    if (wheel) wheel.amount = amount;
     mesh.position.copy(home.position); mesh.quaternion.copy(home.quaternion);
     if (!shift || amount === 0) return;
     if (shift.turn) {
@@ -255,18 +294,22 @@ export class SetPieces {
 
   private report(body: SetPieceBody, kind: 'leave' | 'land' | 'burst'): void {
     const size = body.bounds.getSize(this.offset).length();
-    this.host.impact(body.bounds.getCenter(this.point), size, body.cue.dust ?? (body.physical ? 1 : 0), body.cue.quake ?? 0, kind);
+    if (kind === 'land') { body.mesh.updateWorldMatrix(true, false); body.mesh.geometry.boundingBox!.getCenter(this.point).applyMatrix4(body.mesh.matrixWorld); }
+    else body.bounds.getCenter(this.point);
+    this.host.impact(this.point, size, body.cue.dust ?? (body.physical ? 1 : 0), body.cue.quake ?? 0, kind);
   }
 
   /** The end state, reached by playing it or restored at once on a retry. */
   private finish(body: SetPieceBody): void {
     const { cue, mesh } = body;
-    body.phase = 'done'; body.time = 0;
-    if (cue.burst !== undefined) { mesh.visible = false; this.setSolid(body, false); return; }
+    body.phase = cue.burst !== undefined && !cue.from ? 'broken' : 'done'; body.time = 0;
+    if (body.phase === 'broken') { this.gone(body); return; }
     this.pose(body, cue.to ? 1 : 0);
     mesh.visible = !cue.gone && !mesh.userData.editorGhost;
     this.setSolid(body, !!cue.from);
   }
+
+  private gone(body: SetPieceBody): void { body.phase = 'broken'; body.time = 0; body.mesh.visible = false; this.setSolid(body, false); }
 
   private rest(body: SetPieceBody): void {
     this.clear(body);
@@ -284,10 +327,10 @@ export class SetPieces {
   reset(behind: ((point: THREE.Vector3) => boolean) | null, parked: readonly RollingBody[] = []): void {
     for (const body of this.bodies) {
       const at = body.trigger.placed ? body.trigger.centre : body.bounds.getCenter(this.point);
-      const happened = body.phase === 'done' || body.phase === 'moving' || body.phase === 'settling';
-      const pressed = body.cue.by === 'boulder' && parked.some(ball => body.trigger.placed
-        ? body.trigger.touches(ball.position, ball.radius) : body.bounds.distanceToPoint(ball.position) <= ball.radius);
-      if (pressed || happened && behind?.(at)) { this.clear(body); this.finish(body); }
+      const happened = body.phase !== 'ready' && body.phase !== 'waiting', broken = body.phase === 'broken';
+      const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
+      const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
+      if (pressed || happened && behind?.(at)) { this.clear(body); if (broken || under && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
       else this.rest(body);
     }
     for (const stone of this.stones) {
@@ -406,7 +449,7 @@ export class SetPieces {
     pieces.frustumCulled = false; pieces.castShadow = mesh.castShadow; pieces.receiveShadow = mesh.receiveShadow;
     pieces.name = `${mesh.name} pieces`; pieces.userData.visualOnly = true; pieces.userData.edgeGrinding = false;
     body.blocks = blocks; body.pieces = pieces; this.root.add(pieces);
-    this.report(body, 'burst'); this.finish(body);
+    this.report(body, 'burst'); this.gone(body);
     this.write(body);
   }
 
