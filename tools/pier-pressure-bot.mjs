@@ -261,16 +261,21 @@ export function phrases(b, course) {
       yield* b.balance(); yield* b.land(right); yield* b.hold(right, 20);
     },
     // --------------------------------------------------------------- the climb
-    *cargo() {
+    *cargo(nest = false) {
       const t = m.cargo;
       if (!p.freeSkate) { yield* b.hold({}, 6); yield* b.hold({ x: 1, jump: true }, 40); yield* b.hold(right, 2); }
       yield* b.until(() => p.speed > 30, right, 400, 'the pad'); b.mark('pad');
       yield* b.until(() => p.pos.x > t.ring + 9, right, 400, 'the way out of the loop'); b.mark('round');
       yield* b.to(t.lip - .9); yield* b.caught(); b.mark('net');
       yield* b.until(() => p.pos.x > t.edge - .8, { x: 1, y: .45 }, 400, 'the far side of the net');
-      for (let i = 0; i < 3; i++) { yield* b.leap(); yield* b.caught({ x: 1, y: .6 }, 90); yield* b.hold(on, 10); }
+      for (let i = 0; i < 3; i++) {
+        yield* b.leap(); yield* b.caught({ x: 1, y: .6 }, 90); yield* b.hold(on, 10);
+        // (off the ladder on the spot, down past it onto the TNT, and what that throws him up to is the ladder he left)
+        if (nest && !i) { yield* b.leap(3, {}); yield* b.until(() => p.vVel > 13, {}, 120, 'the TNT'); b.left = null; yield* b.caught(on, 90); yield* b.hold(on, 10); }
+      }
       yield* b.leap(6); yield* b.land();
     },
+    *'cargo*'() { yield* F.cargo(true); },
     *ropes() {
       const t = m.ropes;
       if (!p.freeSkate) { yield* b.to(t.edge - 2.4); yield* b.until(() => b.near(2, .75), {}, 400, 'the rope'); }

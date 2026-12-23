@@ -541,11 +541,20 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   add({ t: 'mesh', p: [r(ring), r(Y + .02), r(LINE - LOOP.offset / 2)], yaw: -90, ...createLoopMeshData(LOOP.radius, LOOP.width, LOOP.offset, 128),
     loopRadius: LOOP.radius, loopOffset: LOOP.offset, loopSide: true, w: LOOP.width, tex: 'pavement', color: BLUE, paint: 'check-violet', doubleSided: true, edgeGrinding: false, grp: GR.pipes, nm: 'Into the net: the loop' });
   LOOP.x = r(ring);
-  ramp(lip - 5, lip, Y, 1.4, 'Into the net: the kicker');
+  // What stands in the way of thirty metres a second goes to pieces: a tower on the deck, and a beat on one that blocks the very end of the
+  // kicker, out of whose splinters he flies into the net. It stands on the kicker's nose, which is there for its own sake too: the square
+  // end of a bare wedge draws down whoever ends a step on it. (The towers take a sixth of his speed, so the kicker is as much higher.)
+  const kick = 1.8, tower: Box[] = ['wood', 'wood', 'wood'];
+  stack(lip - 10.8, Y, tower, 'Into the net: the tower on the deck');
+  ramp(lip - 6.43, lip, Y, kick, 'Into the net: the kicker'); deck(lip - .05, lip + 1.65, Y + kick, 'Into the net: the nose of the kicker', CORAL, .3, 'coral|cream');
+  stack(lip + .85, Y + kick, tower, 'Into the net: the tower on the nose');
   const net0 = lip + 5 + wide / 2;
   ropeLadder(net0, Y + 9.6, 6.3, .1, 5, 0, 'Into the net: the cargo net', wide);
   const edge = net0 + wide / 2, tops = [Y + 10.6, Y + 12.5, Y + 14.4];
   tops.forEach((top, i) => ladder(edge + 3.4 + i * SKIP, top, 5.6, `Into the net: still ladder ${i + 1}`, Y));
+  // Right under the first of them, a TNT in a nest of wood. Who lets go up there falls on it, is thrown back up to the rung he left, and has
+  // three ladders' time (six beats and a half) to be somewhere else.
+  row(edge + 3.4 - 2.5 * BOX, Y, ['wood', 'wood', 'tnt', 'wood', 'wood'], 'Into the net: the nest under the first ladder');
   phrase('cargo', 'Into the net', X + 12, Y, { pad: r(pad), ring: r(ring), radius: LOOP.radius, lip: r(lip), net: r(net0), edge: r(edge), last: r(edge + 3.4 + 2 * SKIP) });
   rest(X + 6, Y, 'shade'); rest(X + 16, Y, 'green'); rest(ring + 9, Y, 'stand'); rest(ring + 15, Y, 'green');
   X = r(edge + 3.4 + 2 * SKIP + 2.6); Y = r(Y + 11);
@@ -562,6 +571,10 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   ropeLadder(mid, Y + 11.4, 7.7, .12, 5, late(1.2 - soon) + Math.PI, 'Ropes: the net between', wide);
   swingRope(two, Y + 15.4, 9, .44, late(.6 - soon), 'Ropes: the second rope');
   water(edge, two + 4.8, Y, 'Ropes: the drop');
+  // A robot with a crate in its arms goes to and fro on the terrace. The first Spin breaks the crate and shoves it back, the second, a
+  // beat later, sends it flying, and what it flies through is a row of five that hangs in the air behind the first rope.
+  foe('carrier', X + 7.3, Y, 'Ropes: the robot with the crate', { carry: 'wood', ...legs(1, 2), wake: 14.7 });
+  row(mid - 5.56, Y + .92, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Ropes: the row behind the rope');
   phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y });
   rest(X + 6.4, Y, 'boxes');
   X = r(two + 4.8); Y = r(Y + 9.6);
