@@ -201,7 +201,7 @@ if (want('backs') || want('coplanar')) {
       const q = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u + (c[j] - a[j]) * v), size = AREA[i] / count; if (!inBox(q[0], q[2])) continue;
       if (want('backs') && q[1] > sea + .1) {
         if (near(seen, q, .014, j => j === i).some(h => N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2] < -.9)) continue; // (another face covers it)
-        const thin = first(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin && (!thin.front || thin.d < .15)) continue; // (a thin body: its other side is there; or a plate laid on a wall)
+        const thin = hits(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin.length && (thin[0].d < .15 || thin.some(h => !h.front))) continue; // (a thin body: its other side is there, if behind the face that lies hidden in a roof; or a plate laid on a wall)
         // what lies behind it is a place to look from if it sees the sky: a hollow under a deck or inside a roof does not
         // (what stands far outside is seen from the park alone: from over its rails and copings)
         const o = q.map((w, j) => w - n[j] * .3), out = EYES.every(e => Math.hypot(e[0] - q[0], e[2] - q[2]) > 45), sky = out ? 0 : SKY.filter(way => !first(seen, o, way)).length;
@@ -225,10 +225,13 @@ if (want('floating')) {
   for (const q of pieces.values()) {
     if (q.t.again || q.area < .25 || q.area > 2500 || q.t.part.solid === false && /flag|net|pennant|far-/.test(q.t.part.paint)) continue;
     const c = [...q.corners].map(p).sort((a, b) => a[1] - b[1]), some = c.filter((_, i) => i < 40 || i % Math.ceil(c.length / 60) === 0); if (!some.some(v => inBox(v[0], v[2])) || c[0][1] < sea - .3) continue;
-    let touches = false, gap = Infinity; for (const v of some) { if (near(seen, v, .1, i => pieceOf(i) === q.r).length) { touches = true; break; } const h = hits(seen, [v[0], v[1] + .02, v[2]], [0, -1, 0], 60).find(h => pieceOf(h.i) !== q.r); if (h) gap = Math.min(gap, h.d); }
-    if (!touches) { // (another piece may stick into this one between its corners)
-      const b = new THREE.Box3(); for (const v of c) b.expandByPoint(at3.set(...v)); b.expandByScalar(.02); let met = false; const mine = tris.map((t, i) => i).filter(i => tris[i].seen && pieceOf(i) === q.r).slice(0, 400);
-      seen.bvh.shapecast({ intersectsBounds: k => k.intersectsBox(b), intersectsTriangle: (tri, k) => { const i = seen.ids[k]; if (pieceOf(i) === q.r) return false; for (const m of mine) { const t = tris[m]; if (tri.intersectsTriangle(new THREE.Triangle(new THREE.Vector3(...p(t.a)), new THREE.Vector3(...p(t.b)), new THREE.Vector3(...p(t.c))))) { met = true; return true; } } return false; } });
+    // (what stands far outside may keep a hand's breadth from what carries it: nobody sees that from the park)
+    const reach = EYES.length && EYES.every(e => Math.hypot(e[0] - c[0][0], e[2] - c[0][2]) > 45) ? .35 : .1;
+    let touches = false, gap = Infinity; for (const v of some) { if (near(seen, v, reach, i => pieceOf(i) === q.r).length) { touches = true; break; } const h = hits(seen, [v[0], v[1] + .02, v[2]], [0, -1, 0], 60).find(h => pieceOf(h.i) !== q.r); if (h) gap = Math.min(gap, h.d); }
+    if (!touches) { // (another piece may stick into this one between its corners, or end just under it, as a post does under a roof)
+      const b = new THREE.Box3(), triangle = i => { const t = tris[i]; return new THREE.Triangle(new THREE.Vector3(...p(t.a)), new THREE.Vector3(...p(t.b)), new THREE.Vector3(...p(t.c))); }; for (const v of c) b.expandByPoint(at3.set(...v)); b.expandByScalar(reach);
+      let met = false; const mine = tris.map((t, i) => i).filter(i => tris[i].seen && pieceOf(i) === q.r).slice(0, 400).map(triangle);
+      seen.bvh.shapecast({ intersectsBounds: k => k.intersectsBox(b), intersectsTriangle: (tri, k) => { if (pieceOf(seen.ids[k]) === q.r) return false; return met = mine.some(m => tri.intersectsTriangle(m) || [tri.a, tri.b, tri.c].some(v => m.closestPointToPoint(v, near3).distanceTo(v) < reach)); } });
       if (!met) list.push({ name: `${q.t.body} [${q.t.part.paint}]`, at: c[0], gap, area: q.area });
     }
   }

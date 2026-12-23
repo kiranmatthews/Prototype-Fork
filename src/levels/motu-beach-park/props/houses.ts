@@ -80,12 +80,13 @@ export class Works {
   posts(at: readonly number[], u: Span, o: number, wide = .24, sides: readonly number[] = WALLS): void { for (const r of at) this.box('edge', 'white', [r - wide / 2, r + wide / 2], u, [o - wide / 2, o + wide / 2], sides); }
   /** A wall of dark glass from floor to roof, `n` bars before it. */
   glass(r: Span, u: Span, o: number, n = 0): void { this.pane('glass', 'glass-dark', [r[0] - LAP, r[1] + LAP], [u[0] - LAP, u[1] + LAP], o); if (n) this.posts(series(n, r[0] + (r[1] - r[0]) / (n + 1), r[1] - (r[1] - r[0]) / (n + 1)), u, o + .1, .16, BAR); }
-  /** A thin roof: its edge is low and slopes up to its top on all four sides; its underside is timber. */
+  /** A thin roof: its edge is low and slopes up to its top on all four sides; its underside is timber. (One more face lies hidden in it and looks down: a shadow is drawn from the faces that look
+   * away from the sun, and starts a hand's breadth behind them, so without it a line of sun would run along the wall just under the roof.) */
   roof([r0, r1]: Span, [o0, o1]: Span, top: number, o: { thick?: number; rim?: number; rise?: number; cover?: string } = {}): void {
     const { thick = .52, rim = .7, rise = .36, cover = 'roof-pale' } = o, cuts = this.along(r0, r1), n = cuts.length - 1, ring = (i: number, k: number, u: number): Point[] => { const a = cuts[i] + (i ? 0 : k), b = cuts[i + 1] - (i < n - 1 ? 0 : k); return ([[a, u, o0 + k], [b, u, o0 + k], [b, u, o1 - k], [a, u, o1 - k]] as const).map(this.at); };
     for (let i = 0; i < n; i++) {
       const low = ring(i, 0, top - thick), edge = ring(i, 0, top - rise), high = ring(i, rim, top), sides = WALLS.filter(k => (k !== LEFT || !i) && (k !== RIGHT || i === n - 1));
-      body(this.on('edge', 'white'), [...low, ...edge], sides); body(this.on('edge', 'white'), [...edge, ...high], sides); body(this.on('roof', cover), [...edge, ...high], [TOP]); body(this.on('soffit', 'timber-pale'), [...low, ...edge], [UNDER]);
+      body(this.on('edge', 'white'), [...low, ...edge], sides); body(this.on('edge', 'white'), [...edge, ...high], sides); body(this.on('roof', cover), [...edge, ...high], [TOP]); for (const face of [[...low, ...edge], [...ring(i, .05, top - rise), ...high]]) body(this.on('soffit', 'timber-pale'), face, [UNDER]);
     }
   }
   /** A balcony from the glass behind it to its edge (the same all along it, or in `n` pieces as a function says): a white band whose top slopes back, over a ceiling of timber. The edge of a flat roof is the same, only lower. */
@@ -148,10 +149,10 @@ export function villa(z: Zone, name: string, place: Place, kind: VillaKind = 'lo
   } else if (kind === 'stepped') {
     const A = F + 4.6, T = A + 4.7; b.stand([[-15, 15], [-9, 4.8]], [[-12.6, 7], [4.8, 9.4]], F, down, water([-10.6, 2, 5.9, 8.5]), [-11.8, -2.8, 6.2], [[-11.4, -4], [-1.6, 5.8]]); if (steep) { b.rail([7.2, 14.8], F, 4.6, 1.6, 2); b.rail([2.6, 6.8], F, 9.2, 1.6, 1); }
     b.box('', wall, [-13.4, -12.9], [F, A - .5], [-8, 3.8], BAR); b.glass([-12.9, 2.4], [F, A - .5], .8, 4); b.face('', wall, [2.4, 9.4], [F, A - .5], 2.8, [[3.8, 8, F + 1, F + 3.4]], .8); b.box('', wall, [2.4, 9.4], [F, A - .5], [.6, 2.8], [LEFT]);
-    b.box('stone', 'stone', [9.4, 14], [F, T + 1.2], [-7.4, 3.4], BLOCK); b.roof([-14.4, 9.4], [-9, 4.8], A, { cover: 'trim' }); b.box('edge', 'white', [-13.8, 9.5], [A - .3, A + .75], [3.1, 4.3], BLOCK); b.hedge([-13.5, 9.7], [A + .7, A + 1.4], [3.4, 4.05]); left.rail([-8.4, 3], A, 13.8);
+    b.box('stone', 'stone', [9.4, 14], [F, T + 1.2], [-7.4, 3.4], BLOCK); b.roof([-14.4, 9.4], [-9, 4.8], A, { cover: 'trim' }); b.box('edge', 'white', [-13.8, 9.5], [A - .45, A + .75], [3.1, 4.3], BLOCK); b.hedge([-13.5, 9.7], [A + .7, A + 1.4], [3.4, 4.05]); left.rail([-8.4, 3], A, 13.8);
     // (above, far back: a room of glass between a white one and the stone)
     b.face('', wall, [-9, -4.4], [A, T - .5], -1.2, [[-8, -5.4, A + .9, A + 3.3]]); b.box('', wall, [-9, -4.4], [A, T - .5], [-8, -1.2], [LEFT, RIGHT]); b.glass([-4.4, 9.4], [A, T - .5], -2.8, 4); b.box('door', 'timber', [6.9, 9.4], [A, T - .5], [-2.8, -2.2], [FRONT, LEFT]);
-    back.face('', wall, [-13.4, 9.4], [F, A - .2], 8, [[-11.6, -8, F + 1, F + 3.2]]); back.face('', wall, [-9, 9.4], [A, T - .5], 8, [[-7.6, -5.2, A + 1, A + 3.2], [-3, -.6, A + 1, A + 3.2], [3.4, 6, A, A + 3.5, 'timber']]);
+    back.face('', wall, [-13.4, 9.4], [F, A - .2], 8, [[-11.6, -8, F + 1, F + 3.2], [3.4, 6, F, F + 3.5, 'timber']]); back.face('', wall, [-9, 9.4], [A, T - .5], 8, [[-7.6, -4.8, A + 1, A + 3.2], [1.6, 6, A + 1, A + 3.2]]);
     b.roof([-10.4, 9.4], [-9, 2.2], T); b.posts([-9.8, -3.7, 2.4], [A, T - .5], 1.5); right.pane('glass', 'glass-dark', [-3.6, -2.4], [F + 1.4, T], 14.16); left.rail([5, 9.2], F, 12.5, 1.6, 1);
   } else if (kind === 'tall') {
     const A = F + 4.6, T = F + 9.4; b.stand([[-14.4, 14.4], [-8.6, 5.4]], [[-1.6, 14.4], [5.4, 9]], F, down, water([.4, 10.6, 5.9, 8]), [-1, 6.4, 13.8], [[-12.4, -3.2], [.6, 10.4]]);
@@ -176,7 +177,7 @@ export function villa(z: Zone, name: string, place: Place, kind: VillaKind = 'lo
 
 export type FlatsKind = 'slab' | 'bow' | 'stepped' | 'tower' | 'small';
 export interface FlatsOptions {
-  /** Its full floors with the ground floor (what stands back on its roof is not counted): 3 to 8. */
+  /** Its full floors with the ground floor (what stands back on its roof is not counted): 3 to 8, `small` 2 to 4. */
   storeys?: number;
   wall?: string; mirror?: boolean; down?: number;
   /** Its ground floor: a glazed hall, shops under awnings (of that canvas; not the tower), or open between posts (`small` has its own: doors and a garage). */
@@ -194,7 +195,7 @@ function groundFloor(b: Works, kind: NonNullable<FlatsOptions['ground']>, [r0, r
   const top = GROUND - .42, line = inner - .6; b.posts(at, [LOBBY, top + .1], edge - .6, .5); b.box('soffit', 'timber-pale', [r0, r1], [top + .14, top + .2], [kind === 'open' ? -7.9 : line - .1, inner + .3], [UNDER]);
   if (kind === 'open') { b.box('stone', 'stone', [r0 + (r1 - r0) * .3, r0 + (r1 - r0) * .66], [LOBBY, top + .2], [line - 9, line - 1.6]); return; }
   b.glass([r0, r1], [LOBBY, top + .2], line); if (door !== undefined) { b.box('door', 'timber', [door - 2.1, door + 2.1], [LOBBY, 4.1], [line - .1, line + 1], [...BAR, TOP]); b.pane('glass', 'glass-dark', [door - 1.5, door + 1.5], [LOBBY, 3.6], line + 1.16); }
-  if (kind === 'shops') for (let i = 0; i + 1 < at.length; i++) if (door === undefined || door < at[i] || door > at[i + 1]) b.strip('awning', awning, [at[i] + .45, at[i + 1] - .45], [[edge - .3, 4.1], [edge + 2.2, 3.3], [edge + 2.2, 3.7], [edge - .3, 4.8]], { ends: true });
+  if (kind === 'shops') for (let i = 0; i + 1 < at.length; i++) if (door === undefined || door < at[i] || door > at[i + 1]) b.strip('awning', awning, [at[i] + .45, at[i + 1] - .45], [[edge - .3, 4.1], [edge + 2.2, 3.3], [edge + 2.2, 3.7], [edge - .3, 4.8], [edge - .3, 4.1]], { ends: true });
 }
 /** Curtains drawn at some of the windows: a pale one here and there on every floor, behind the balconies. */
 function curtains(b: Works, windows: readonly number[], floors: readonly number[], o: number, wide = 1.7): void { floors.forEach((u, i) => windows.forEach((r, k) => { if ((i * 5 + k * 3 + (i >> 1)) % 7 < 3) b.pane('curtain', 'canvas', [r - wide / 2, r + wide / 2], [u, u + STOREY - .5], o + .16); })); }
@@ -205,7 +206,7 @@ function rear(b: Works, wall: string, r: Span, o: number, floors: readonly numbe
   windows.forEach((m, i) => { if (i === 1) back.pane('door', 'timber', [m - 1.5, m + 1.5], [LOBBY, 3.9], o + .16); else back.pane('pane', 'glass', [m - 1.6, m + 1.6], [1.6, 3.7], o + .16); });
 }
 /** A HOUSE OF FLATS. Five that differ in shape: `slab`, long balconies on both sides of a stair tower; `bow`, white balconies in one long curve; `stepped`, a frame of deep
- * loggias that steps down to one side, a terrace on every step; `tower`, thin plates all round a square core; `small`, three floors with loggias and shutters. */
+ * loggias that steps down to one side, a terrace on every step; `tower`, square, a white pier in the middle of each side and white balconies round its four corners; `small`, three floors with loggias and shutters. */
 export function apartments(z: Zone, name: string, place: Place, kind: FlatsKind = 'slab', o: FlatsOptions = {}): void {
   const { wall = 'plaster', mirror = false, down = .4, ground = 'hall', awning = 'canvas', shutter = 'shutter' } = o, b = stood(name, place, mirror), F = LOBBY, storeys = o.storeys ?? { slab: 5, bow: 6, stepped: 7, tower: 7, small: 3 }[kind], level = (s: number): number => s ? GROUND + (s - 1) * STOREY : F, top = level(storeys), floors = Array.from({ length: storeys - 1 }, (_, i) => level(i + 1));
   if (kind === 'slab') {
@@ -218,10 +219,10 @@ export function apartments(z: Zone, name: string, place: Place, kind: FlatsKind 
     rear(b, wall, [-W, W], B, floors, top, series(5, -15.6, 15.6)); b.box('roof', 'roof-pale', [-W + .2, W - .2], [top - .5, top], [.2 - B, E - .5], [TOP]); penthouse(b, [-W + 3, S[0] - 1.6], [-B + 2.4, L - 1.6], top, wall); b.solar([12.4, 18.6], 2, top);
     groundFloor(b, ground, sides[0], [-W + 1.6, ...fins, S[0] - .7], E, L, awning); groundFloor(b, ground, sides[1], [S[1] + .7, W - 1.6], E, L, awning);
   } else if (kind === 'bow') {
-    const W = 18, L = 4.2, B = 8, edge = (r: number): number => L + .8 + 4.6 * (1 - (r / W) ** 2), all: Span = [-W - .2, W + .2];
-    b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-B - .6, L + 6.8], BLOCK); b.glass(all, [GROUND, top - .15], L); for (const u of floors) b.balcony(all, [L, edge], u, .85, 6); b.balcony(all, [L, edge], top, .3, 6); curtains(b, [-16.4, -9.2, -5, -2, 5.2, 9.2, 16.4], floors, L);
-    for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .5, -W] : [W, W + .5], [F, top + .9], [-B - .2, L + 1.3], BLOCK); for (const r of [-10.8, -3.6, 3.6, 10.8]) b.box('', wall, [r - .15, r + .15], [GROUND - .2, top - .15], [L - .1, edge(r) - .4], BAR); for (const v of [b.view('right'), b.view('left')]) for (const u of floors) v.pane('pane', 'glass', [-4.6, -1], [u + 1.1, u + 3.3], W + .66);
-    rear(b, wall, all, B, floors, top, series(5, -14, 14), 4.4); b.box('roof', 'roof-pale', all, [top - .5, top], [.2 - B, L + .4], [TOP]); penthouse(b, [-9, 9], [-B + 2, L - 1], top, wall); b.box('', wall, [11, 14.6], [top, top + 3], [-5.4, -.6], BLOCK); groundFloor(b, ground, all, [-14.4, -10.8, -3.6, 3.6, 10.8, 14.4], L + 1.9, L, awning, 0);
+    const W = 18, L = 4.2, B = 8, edge = (r: number): number => L + .8 + 4.6 * (1 - (r / W) ** 2), all: Span = [-W - .2, W + .2], fins = series(6, ...all).slice(1, -1); // (its curve is made of five straight bays, from one dividing wall to the next)
+    b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-B - .6, L + 6.8], BLOCK); b.glass(all, [GROUND, top - .15], L); for (const u of floors) b.balcony(all, [L, edge], u, .85, 5); b.balcony(all, [L, edge], top, .3, 5); curtains(b, [-16.4, -9.2, -5, -2, 5.2, 9.2, 16.4], floors, L);
+    for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .5, -W] : [W, W + .5], [F, top + .9], [-B - .2, L + 1.3], BLOCK); for (const r of fins) b.box('', wall, [r - .15, r + .15], [GROUND - .2, top - .15], [L - .1, edge(r) - .3], BAR); for (const v of [b.view('right'), b.view('left')]) for (const u of floors) v.pane('pane', 'glass', [-4.6, -1], [u + 1.1, u + 3.3], W + .66);
+    rear(b, wall, all, B, floors, top, series(5, -14, 14), 4.4); b.box('roof', 'roof-pale', all, [top - .5, top], [.2 - B, L + .4], [TOP]); penthouse(b, [-9, 9], [-B + 2, L - 1], top, wall); b.box('', wall, [11, 14.6], [top, top + 3], [-5.4, -.6], BLOCK); groundFloor(b, ground, all, [-14.4, ...fins, 14.4], L + 1.9, L, awning, 0);
   } else if (kind === 'stepped') {
     // (`wide`: how many bays each storey has, from the ground up; it loses one, then two, then two)
     const D = 7.2, E = 8.4, L = 5.8, B = 8.4, bays = 6, W = D * bays / 2, wide = Array.from({ length: storeys }, (_, s) => Math.max(1, bays - [0, 1, 3, 4][Math.max(0, s - (storeys - 4))])), line = (k: number): number => -W + k * D, over = (k: number): number => level(wide.filter(n => n > k).length);
@@ -230,7 +231,7 @@ export function apartments(z: Zone, name: string, place: Place, kind: FlatsKind 
     for (let k = 0; k < bays; k++) { b.glass([line(k), line(k + 1)], [GROUND, over(k) + .1], L); b.view('back').pane('', wall, [line(k) - LAP, line(k + 1) + LAP], [F, over(k) + .1], B); for (let s = 1; level(s) < over(k); s++) b.view('back').pane('pane', 'glass', [line(k) + 1.6, line(k + 1) - 1.6], [level(s) + 1.1, level(s) + 3.3], B + .16); if (k) b.box('', wall, [line(k) - .25, line(k) + .25], [GROUND - .2, over(k) + .1], [L - .1, E - .15], BAR); }
     curtains(b, [line(0) + 1.4, line(1) - 1.4, line(1) + 1.4, line(2) - 1.4], floors, L); curtains(b, [line(3) - 1.4, line(4) + 1.4, line(5) - 1.4, line(5) + 1.4], floors.slice(0, storeys - 4), L);
     // (its end walls, one for each step, and a terrace with a hedge on each)
-    b.box('', wall, [line(0) - .1, line(0) + .5], [F, top + .3], [-B - .2, E + .15]); const ends = [...new Set(wide)]; for (const v of [b.view('left')]) for (const u of floors) v.pane('pane', 'glass', [-1, 1], [u + 1.1, u + 3.3], W + .26);
+    b.box('', wall, [line(0) - .1, line(0) + .5], [F, top + .1], [-B - .2, E + .15]); const ends = [...new Set(wide)]; for (const v of [b.view('left')]) for (const u of floors) v.pane('pane', 'glass', [-1, 1], [u + 1.1, u + 3.3], W + .26);
     ends.forEach((n, i) => { const s0 = wide.indexOf(n), s1 = wide.lastIndexOf(n) + 1, u = level(s1), a = i + 1 < ends.length ? line(ends[i + 1]) : line(0) - .7; b.box('', wall, [line(n) - .5, line(n) + .1], [s0 ? level(s0) : F, u + .1], [-B - .2, E + .15]); b.roof([a, line(n) + .8], [-B - .5, E + .5], u + .5, { cover: 'trim' }); b.box('edge', 'white', [a + (i + 1 < ends.length ? 0 : .7), line(n)], [u + .2, u + 1.2], [E - .9, E - .05], BLOCK); b.hedge([a + (i + 1 < ends.length ? .2 : .9), line(n) - .2], [u + 1.15, u + 1.8], [E - .75, E - .2]); if (i + 1 < ends.length) b.view('right').rail([-B, E - 1.2], u + .5, line(n) + .1, 1.6, 2); });
     b.box('', wall, [line(0) + 1.4, line(0) + 6], [top + .5, top + 3.8], [-5, .6], BLOCK); groundFloor(b, ground, [line(0) + .5, line(bays) - .5], series(bays + 1, line(0) + .8, line(bays) - .8), E, L, awning, line(2.5));
   } else if (kind === 'tower') {
@@ -245,7 +246,7 @@ export function apartments(z: Zone, name: string, place: Place, kind: FlatsKind 
     for (const v of [b, b.view('back')]) { curtains(v, [-6.6, 5], floors, K, 1.8); v.posts([.9 - P, P - .9], [F, GROUND - .42], P - .9, .5); }
     // (its foot: glass round the piers, or open, with a core of stone and a blade under each pier; over the roof a room of glass under a thin roof)
     if (open) { b.box('stone', 'stone', [-4.4, 4.4], [F, foot], [-4.4, 4.4]); b.pane('door', 'timber', [-1.5, 1.5], [F, 4], 4.56); for (const v of sides) v.box('', wall, [-.25, .25], [F, foot], [K, P]); }
-    else { b.pane('door', 'timber', [-1.7, 1.7], [F, 4.1], P + .46); b.roof([-3.2, 3.2], [P - .4, P + 3.4], 5, { thick: .44 }); }
+    else { b.pane('door', 'timber', [-1.7, 1.7], [F, 4.1], P + .46); b.roof([-3.2, 3.2], [P - .6, P + 3.4], 5, { thick: .44 }); }
     b.box('glass', 'glass-dark', [-5.6, 5.6], [top, top + 3.8], [-5.6, 5.6]); b.roof([-8.4, 8.4], [-8.4, 8.4], top + 4.2); b.box('', wall, [-2.6, 2.6], [top, top + 6.4], [-2.6, 2.6], BLOCK);
   } else {
     const W = 9, E = 6.4, B = 6.4, back = b.view('back'); b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-B - .6, E + 1.4], BLOCK); b.box('', wall, [-W, W], [F, top], [-B, E], [RIGHT, LEFT]);
@@ -286,16 +287,16 @@ const OLD: readonly (readonly [wide: number, floors: number, more: number, wall:
   [10.4, 3, .1, 'plaster-sea', 'white', 3, 'canvas-navy'], [8, 2, 1, 'white', 'shutter-navy', 2], [9, 3, -.3, 'plaster-sand', 'shutter', 2], [8, 3, .3, 'plaster-sage', 'white', 2, 'canvas'],
 ];
 /** A ROW OF OLD HOUSES by the harbour: narrow, of two and three floors, in quiet colours, with shutters and tiled roofs, a shop under some of them. `first` (0 to 8): which of nine the row
- * begins with, so that no two rows need be the same. Its place is the middle of the row. */
+ * begins with, so that no two rows need be the same (and so that their kerbs differ a little in height where two rows meet). Its place is the middle of the row. */
 export function terraceHouses(z: Zone, name: string, place: Place, n = 6, o: { first?: number; mirror?: boolean; down?: number } = {}): void {
-  const { first = 0, mirror = false, down = .5 } = o, b = stood(name, place, mirror), back = b.view('back'), D = 7, K = .2, list = Array.from({ length: n }, (_, i) => OLD[(first + i) % OLD.length]), eaves = list.map(([, floors, more]) => 5 + (floors - 1) * 4.3 + more), RISE = 3; let at = -list.reduce((w, h) => w + h[0], 0) / 2;
+  const { first = 0, mirror = false, down = .5 } = o, b = stood(name, place, mirror), back = b.view('back'), D = 7, K = .2 + first * .015, list = Array.from({ length: n }, (_, i) => OLD[(first + i) % OLD.length]), eaves = list.map(([, floors, more]) => 5 + (floors - 1) * 4.3 + more), RISE = 3; let at = -list.reduce((w, h) => w + h[0], 0) / 2;
   b.box('base', 'stone', [at - .7, .7 - at], [-down, K], [-D - .7, D + 1.6], BLOCK);
   list.forEach(([wide, floors, , wall, shutter, across, awning], i) => {
     const r0 = at, r1 = at += wide, e = eaves[i], word = `house ${i % 2 + 1}`, tiles = `roof ${i % 2 + 1}`; b.box(word, wall, [r0, r1], [K, e], [-D, D], [FRONT, BACK]);
     for (const [r, next, w] of [[r0, eaves[i - 1], -1], [r1, eaves[i + 1], 1]] as const) if (next === undefined || next < e) { // (a gable, where it stands higher than its neighbour)
       const u = next === undefined ? K : next - .4, t = e + .3, v = r + w * .25; b.quad(word, wall, [[r, u, D + LAP], [r, u, -D - LAP], [r, t, -D - LAP], [r, t, D + LAP]], [w, 0, 0]); b.quad(word, wall, [[r, t, D + LAP], [r, t, -D - LAP], [r, t + RISE, 0], [r, t + RISE, 0]], [w, 0, 0]);
       for (const k of [-1, 1]) b.quad('edge', 'white', [[v, e - .3, k * (D + .7)], [v, e + .1, k * (D + .7)], [v, e + RISE + .4, 0], [v, e + RISE, 0]], [w, 0, 0]); // (the board along its verge)
-      if (next === undefined) for (let f = 1; f < floors; f++) (w < 0 ? b.view('left') : b.view('right')).pane('pane', 'glass', [-2.6 * w - .7, -2.6 * w + .7], [1.4 + f * 4.3, 3.6 + f * 4.3], Math.abs(r) + .16);
+      if (next === undefined) for (const [m, h, u0, u1] of [[-2.6 * w, .7, 5.7, 7.9], [0, .6, e + .5, e + 1.9]]) (w < 0 ? b.view('left') : b.view('right')).pane('pane', 'glass', [m - h, m + h], [u0, u1], Math.abs(r) + .16); // (one on the second floor, one under the ridge: whatever stands beside it hides them whole or not at all)
     }
     if (i + 1 < n) for (const v of [b, back]) v.pane(word, wall, [r1 - .4, r1 + .4], [K, Math.min(e, eaves[i + 1]) - .1], D - .15); // (behind the joint with the next house)
     // (its roof: two slopes of tiles a little wider than the house, a white board along the eaves)
@@ -311,8 +312,8 @@ export function terraceHouses(z: Zone, name: string, place: Place, n = 6, o: { f
 /** A ROW OF SHOPS of one storey: `n` of them, each 8 m wide, glass between white piers, a deep awning over each and one white edge over all. Its place is the middle of the row. */
 export function shopRow(z: Zone, name: string, place: Place, n = 5, o: { awning?: string; wall?: string; down?: number } = {}): void {
   const { awning = 'canvas', wall = 'plaster', down = .4 } = o, b = stood(name, place), W = n * 4, F = .25, E = 5.6, T = 5.3, lines = series(n + 1, -W, W);
-  b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-6.6, E + 1.4], BLOCK); b.glass([-W, W], [F, 4.4], E - 1.4); for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .5, -W - .1] : [W + .1, W + .5], [F, T + .15], [-6, E], [RIGHT, LEFT, TOP]); b.box('', wall, [-W - .5, W + .5], [T - .2, T + .15], [-6, -5.6], [FRONT, BACK, TOP]); for (const r of lines) b.box('', wall, [r - .35, r + .35], [F, 4.4], [E - 1.4, E - .1], BAR); b.posts(lines.slice(1).map(r => r - 2.8), [F, 4.4], E - 1.3, .18, BAR);
-  b.strip('edge', 'white', [-W - .7, W + .7], [[E - 1.4, 4.4], [E + .3, 4.4], [E + .3, T], [E - .4, T + .35], [E - .4, T - .2]], { ends: true }); b.box('roof', 'roof-pale', [-W - .3, W + .3], [T - .4, T], [-5.8, E - .3], [TOP]); for (const r of lines.slice(0, -1)) b.strip('awning', awning, [r + .5, r + 7.5], [[E + .2, 3.9], [E + 3, 3.05], [E + 3, 3.45], [E + .2, 4.5]], { ends: true });
+  b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-6.6, E + 1.4], BLOCK); b.glass([-W, W], [F, 4.4], E - 1.4); for (const k of [-1, 1]) b.box('', wall, k < 0 ? [-W - .5, -W - .1] : [W + .1, W + .5], [F, T + .15], [-6, E - .15], [RIGHT, LEFT, TOP]); b.box('', wall, [-W - .5, W + .5], [T - .2, T + .15], [-6, -5.6], [FRONT, BACK, TOP]); for (const r of lines) b.box('', wall, [r - .35, r + .35], [F, 4.4], [E - 1.4, E - .1], BAR); b.posts(lines.slice(1).map(r => r - 2.8), [F, 4.4], E - 1.3, .18, BAR);
+  b.strip('edge', 'white', [-W - .7, W + .7], [[E - 1.4, 4.4], [E + .3, 4.4], [E + .3, T], [E - .4, T + .35], [E - .4, T - .2]], { ends: true }); b.box('roof', 'roof-pale', [-W - .3, W + .3], [T - .4, T], [-5.8, E - .3], [TOP]); for (const r of lines.slice(0, -1)) b.strip('awning', awning, [r + .5, r + 7.5], [[E + .2, 3.9], [E + 3, 3.05], [E + 3, 3.45], [E + .2, 4.5], [E + .2, 3.9]], { ends: true });
   b.view('back').face('', wall, [-W - .5, W + .5], [F, T], 6, lines.slice(0, -1).map((r): Hole => [r + 3, r + 4.6, F, F + 3.5, 'timber']), .3); for (const r of lines.slice(0, -1)) b.box('', wall, [r + 1.4, r + 3.4], [T - .2, T + 1], [-3, -1.4], BLOCK); b.put(z);
 }
 
