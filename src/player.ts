@@ -1286,6 +1286,8 @@ interface LedgeTop {
   receiverDrop?: number;
   /** The top belongs to a vert: its deck, behind its coping. */
   vert?: boolean;
+  /** Ground that no board is brought to (level.ts, feetOnly). */
+  feetOnly?: boolean;
 }
 
 /** Compare the two walkable surfaces at the same point on their shared edge. */
@@ -1780,7 +1782,10 @@ export class Player {
   onTTFinish: (time: number) => void = () => {};
   hasCrystal = false; // Crash collectathon: the level crystal
   gemSpawned = false; // every box broken: the gem has MATERIALIZED
-  gemEarned = false; // ...and you have since touched it. The HUD reads this.
+  /** ...and you have since touched it. The HUD reads this. (A first-steps course has none: breaking boxes there is its own reward.) */
+  get gemEarned(): boolean { return this.gemHeld; }
+  set gemEarned(held: boolean) { this.gemHeld = held && !this.runLevel?.gentle; }
+  private gemHeld = false;
 
   // ---- relic vault -------------------------------------------------------
   // A relic, once earned, is EARNED. Resetting the level (R, a death, a
@@ -4474,8 +4479,24 @@ export class Player {
       get balance() { return player.balance; },
       get mounting() { return Math.min(1, player.skateCharge / Math.max(TUNING.skateHoldTime, .001)); },
       get boxes() { return player.cratesBroken; },
+      get flipping() { return player.flipT > 0; },
+      get flip() { return player.flipKind; },
+      get grabbing() { return player.grabPhase !== 'none'; },
+      get grab() { return player.grabKind; },
+      tricks: player.airTricks,
+      get ejects() { return player.ejects; },
+      get bumps() { return player.bumps; },
+      get launches() { return player.trampolineLaunchId; },
+      get beaten() { return player.runLevel?.enemies.reduce((n, e) => n + (e.alive ? 0 : 1), 0) ?? 0; },
+      get squashed() { return player.runLevel?.enemies.some(e => !e.alive && !!e.crabCarcass) ?? false; },
     };
   }
+  /** What he has done in the air so far: tricks finished in time, tricks that were not, turns landed, and how far the last one went. */
+  private readonly airTricks = { flips: 0, lateFlips: 0, grabs: 0, lateGrabs: 0, turns: 0, turned: 0 };
+  /** Times he has jumped off the board in the air, and been knocked back by an enemy. */
+  private ejects = 0;
+  private bumps = 0;
+  private readonly enemyBump = new THREE.Vector3();
 
   get ropeAnimationDiagnostics() {
     return {
@@ -7624,7 +7645,7 @@ export class Player {
     if (this.state === 'ride' || this.state === 'air' || this.state === 'grind') {
       this.collide(level, false, dt);
       this.flushLevelCrateRewards(level);
-      if (!this.bonusMode && !level.runMode && !this.gemSpawned && !this.gemEarned &&
+      if (!this.bonusMode && !level.runMode && !level.gentle && !this.gemSpawned && !this.gemEarned &&
           level.totalCrates > 0 && this.cratesBroken + this.bonusCrates >= level.totalCrates &&
           (this.state as MoveState) !== 'dead') {
         this.gemSpawned = true;
@@ -9222,6 +9243,7 @@ export class Player {
       if (
         !this.bonusMode &&
         !level.runMode &&
+        !level.gentle &&
         !this.gemSpawned &&
         !this.gemEarned &&
         level.totalCrates > 0 &&
@@ -11718,6 +11740,9 @@ export class Player {
     // like pushing forward, never stuck in second-class walk.
     const stickHeld = input.moveX !== 0 || input.moveY !== 0;
     if (!this.boardMountBlocked && this.charging && stickHeld) this.skateCharge += dt;
+    // (On a first-steps course most of the hold counts without the stick: whoever holds Jump and only then
+    // remembers the stick is on the board at once.)
+    else if (level.gentle && !this.boardMountBlocked && this.charging) this.skateCharge = Math.min(this.skateCharge + dt, TUNING.skateHoldTime * .65);
     else this.skateCharge = 0;
     const planarSpeed = Math.max(Math.abs(this.speed), this.lastPlanar);
     // Standstill launch: a charge planted from a dead stop keeps the feet pinned
@@ -12822,7 +12847,7 @@ export class Player {
       ridingPipe &&
       this.freeSkate &&
       this.lipCoolT <= 0 &&
-      this.rawInput.grindHeld &&
+      this.lipAsked &&
       this.pos.y >= ridingPipe.lipYOf(this.pipeSide(ridingPipe)) - 0.9 &&
       !ridingPipe.isOpen(this.pipeSide(ridingPipe)) &&
       this.lipHeadOn(ridingPipe)
@@ -13047,12 +13072,12 @@ export class Player {
       // check lives here, ahead of the pop. Holding Triangle, SQUARE to the
       // wall (within lipAngle of 90°): park on the coping instead of hanging.
       // Speed doesn't matter — only that you actually made it up here.
-      if (hpNow && this.lipCoolT <= 0 && this.rawInput.grindHeld && this.lipHeadOn(hpNow)) {
+      if (hpNow && this.lipCoolT <= 0 && this.lipAsked && this.lipHeadOn(hpNow)) {
         this.enterLipStall(hpNow);
         return;
       }
       const authoredLip = this.authoredLipContact(crestHit, true);
-      if (authoredLip && this.lipCoolT <= 0 && this.rawInput.grindHeld) {
+      if (authoredLip && this.lipCoolT <= 0 && this.lipAsked) {
         this.enterLipStall(null, authoredLip);
         return;
       }
@@ -13089,7 +13114,7 @@ export class Player {
       hit.normal.y >= CONST.steepSnapNormal
     ) {
       const authoredLip = this.authoredLipContact(previousGroundHit, true);
-      if (authoredLip && this.lipCoolT <= 0 && this.rawInput.grindHeld) {
+      if (authoredLip && this.lipCoolT <= 0 && this.lipAsked) {
         this.enterLipStall(null, authoredLip);
         return;
       }
@@ -13285,7 +13310,9 @@ export class Player {
           // jump, playing out as air movement the moment you release.
           // (lastPlanar = PREVIOUS frame's measured movement — the walk drive
           // above may have already set this frame's speed before we arm.)
-          this.chargePlanted = this.lastPlanar < 1 && this.slideTimer <= 0;
+          // (On a first-steps course only where there is a board to get on: without one, whoever holds Jump before he
+          // pushes the stick would stand there until he lets go of it.)
+          this.chargePlanted = this.lastPlanar < 1 && this.slideTimer <= 0 && !(level.gentle && this.boardMountBlocked);
         }
         this.charging = true;
         this.chargeTimer = Math.min(this.chargeTimer + dt, TUNING.jumpChargeTime);
@@ -13338,10 +13365,11 @@ export class Player {
 
   /** Ordinary and vert airs share the same dismount rules. Older park
    * and competition replays can still require the rider to stay mounted.
-   * So does a first-steps course: whoever hammers Jump in its pool would
-   * throw the only thing that gets him out of it. */
+   * So does a first-steps course over its pools: whoever hammers Jump there
+   * would throw the only thing that gets him out of one. */
   private get boardAbandonAllowed(): boolean {
-    return this.runLevel?.alwaysSkate !== true && !this.runLevel?.gentle && (!this.competitionMode || this.boardRules(this.runLevel));
+    return this.runLevel?.alwaysSkate !== true && !(this.runLevel?.gentle && (this.vertAir || this.pipeHang)) &&
+      (!this.competitionMode || this.boardRules(this.runLevel));
   }
 
   /** The board's double jump is open in this air: an ordinary ollie's, the
@@ -13452,6 +13480,7 @@ export class Player {
         this.speed = 0;
       }
     }
+    if (label === 'Emergency Eject') this.ejects++;
     // Both rider and discarded deck retain the complete departure momentum.
     if(mounted){this.throwBoard(true);sfx.play('dismount',.54);}
     // The trailing foot flicks the loose deck sideways out of the palm/roll
@@ -14675,10 +14704,13 @@ export class Player {
       // On vert the hand can finish letting go as the knees compress.
       // A release mostly complete earns the normal catch. Late or held
       // grabs cost speed. Keep the drawn pose easing out in either case.
+      // (On a first-steps course they do so anywhere: a trick finished too late is a wobble there, and never a fall.)
+      const lenient = this.runLevel?.gentle === true;
       let rushedCatch = false;
-      if (vertCatch && this.grabPhase !== 'none') {
+      if ((vertCatch || lenient) && this.grabPhase !== 'none') {
         rushedCatch = this.grabPhase !== 'exit' || input.grabHeld ||
           this.grabT + 1e-7 < TUNING.grabRelease * .6;
+        if (!rushedCatch) this.airTricks.grabs++;
         this.grabPhase = 'none';
         this.grabT = 0;
         this.grabGraceTimer = rushedCatch ? 0 : CONST.grabGrace;
@@ -14723,8 +14755,10 @@ export class Player {
       // A board square across the fall line still cannot roll out.
       const catchNet = vertCatch ? Math.max(sketchNet, Math.min(THREE.MathUtils.degToRad(73),
         sketchNet + 2 * CONST.fixedStep * TUNING.grabSpinRate)) : sketchNet;
-      const funny = (spun && offLine > catchNet && !recovery) || lateSpecialFlip;
+      const funny = !lenient && ((spun && offLine > catchNet && !recovery) || lateSpecialFlip);
       const sketchy = !funny && ((spun && offLine > tol) || flipLate || rushedCatch);
+      if (flipLate) this.airTricks.lateFlips++;
+      if (rushedCatch) this.airTricks.lateGrabs++;
       if (this.grabPhase !== 'none' || funny) {
         if (this.invincible) {
           this.grabPhase = 'none';
@@ -14775,6 +14809,7 @@ export class Player {
         // (a real combo), and a bare hang-time spin still pays on its own.
         // Net rotation, credited in 180s (the snap already pulled it on-axis).
         const halves = Math.round(Math.abs(this.grabSpinAngle) / Math.PI);
+        if (halves > 0 && !wasPipeHang) { this.airTricks.turns++; this.airTricks.turned = halves * 180; }
         const completedSpecialGrab = this.specialGrabLanding;
         let landedTrick = completedSpecialGrab||completedLandingFlip||this.grindAirTrickCompleted;
         if (this.grabGraceTimer > 0) {
@@ -17143,6 +17178,10 @@ export class Player {
     this.lipDispSign = -s; // vertical bar: bal + -> needle sinks, so flip when the pipe reads "away"
     return s;
   }
+
+  /** Grind held on the way up asks for a stall on the lip. (Not on a first-steps course: whoever still holds it from the last
+   * log would hang on there every time, and never get out of the pool.) */
+  private get lipAsked(): boolean { return this.rawInput.grindHeld && !this.runLevel?.gentle; }
 
   // Park on the coping, BALANCING: the needle (shared with the manual meter)
   // tips between the pipe below and the deck behind. Ride-side entry ONLY —
@@ -19837,6 +19876,7 @@ export class Player {
   private completeDeckTrick(): void {
     sfx.play('boardCatch',.35);
     const completedSpecial=this.specialFlip;
+    if(!completedSpecial)this.airTricks.flips++;
     this.score(completedSpecial?.points??deckTrickInfo(this.flipKind).points,this.flipName);
     this.grindAirTrickCompleted = true;
     if(completedSpecial)this.specialGrabLanding=true;
@@ -20177,6 +20217,7 @@ export class Player {
     if (this.grabT + (legacyGrabReleaseReplay() ? 0 : 1e-7) >= TUNING.grabRelease) {
       this.grabPhase = 'none';
       this.grabGraceTimer = CONST.grabGrace;
+      this.airTricks.grabs++;
     }
   }
 
@@ -21361,6 +21402,7 @@ export class Player {
           if (this.invincible || this.invulnTimer > 0) continue;
           this.enemyTouch.copy(bodyContact ? e.box : e.attackBox!).expandByScalar(-0.15);
           if (!this.playerBox.intersectsBox(this.enemyTouch)) continue;
+          if (level.gentle) { this.bumpedBack(e.group.position); return; }
           // Only a descending hopper arriving above the torso is a crush.
           // Side contact keeps the ordinary intact defeat animation.
           const crushed = e.kind === 'hopper' && e.vy < -1 &&
@@ -23264,7 +23306,7 @@ export class Player {
     // still smacks once it's properly plummeting.
     if (!this.airRose && this.vVel > -3) return false;
     if (!this.airFromSkate && !this.freeSkate) return false;
-    if (this.isBailing || this.slamActive) return false;
+    if (this.isBailing || this.slamActive || level.gentle) return false; // (a first-steps course lets him drop past it)
     const grindRequested = this.grindRequested(input) &&
       (!this.grindExitAir || !this.grindOllieAir || this.grindOllieCatchArmed);
     if (grindRequested) return false;
@@ -23794,7 +23836,15 @@ export class Player {
         this.walkVelocity.z-=contact.nz*into;
       }
       const heading=this.axisF.x*contact.nx+this.axisF.z*contact.nz;
-      if (heading<0 && this.speed>0) this.speed*=Math.sqrt(Math.max(0,1-heading*heading));
+      if (heading<0 && this.speed>0) {
+        this.speed*=Math.sqrt(Math.max(0,1-heading*heading));
+        // On a first-steps course it turns the board along itself as well. Whoever steers into it goes on
+        // beside it: elsewhere a thumb held a little to one side grinds him to a halt against it.
+        if (level.gentle && this.freeSkate && !this.isBailing && heading>-.999) {
+          this.axisF.set(this.axisF.x-contact.nx*heading,0,this.axisF.z-contact.nz*heading).normalize();
+          this.axisL.set(this.axisF.z,0,-this.axisF.x);
+        }
+      }
       // A fallen body is not in contact with this barrier itself: it is no
       // solid of the bail's own scenery. A supported tumble takes its next
       // step's speed from that body, so the stop has to reach it as well, or
@@ -23970,7 +24020,7 @@ export class Player {
 
   private tryWallride(w: THREE.Box3 | null, level: Level, meshFace?: ParkWallFace): boolean {
     if (
-      level.gentle || // (a ride on the end of a long block starts on its side, metres away from where he met it)
+      level.gentle || // (a first-steps course has no wallrides: Grind held beside a wall is a mistake there, not a wish)
       this.state !== 'air' ||
       this.isBailing ||
       this.wallCoolT > 0 ||
@@ -24133,7 +24183,7 @@ export class Player {
     this.raycaster.far = Math.max(0.05, rayTop - rayBottom);
     const hits = this.raycaster.intersectObjects(level.parkSurfaces?.nearby(x,z) ?? level.groundMeshes, false);
     for (const hit of hits) {
-      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number };
+      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean };
       const vert = !!data.halfpipe || !!data.pipeDeck || data.vert === true;
       if ((!this.ledgeOnVert && vert) || !hit.face || (!landingReceiver && data.ledgeGrab === false)) continue;
       LEDGE_FACE_NORMAL.copy(hit.face.normal)
@@ -24151,7 +24201,7 @@ export class Player {
         receiverDrop: data.ledgeReceiverDrop,
         slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
           ? new THREE.Plane().setFromNormalAndCoplanarPoint(LEDGE_FACE_NORMAL, hit.point) : undefined,
-        vert,
+        vert, feetOnly: data.feetOnly === true,
       };
     }
     return null;
@@ -28462,7 +28512,7 @@ export class Player {
    */
   private planBoardLedge(level: Level, nx: number, nz: number, ex: number, ez: number, top: LedgeTop, ahead: boolean): boolean {
     const B = BOARD_LEDGE;
-    if (top.moverId !== undefined || top.slotStepId !== undefined || top.vert) return false;
+    if (top.moverId !== undefined || top.slotStepId !== undefined || top.vert || top.feetOnly) return false;
     const grounded = this.state === 'ride';
     const sign = Math.sign(this.speed) || 1, pace = Math.abs(this.speed);
     const way = this.boardLedgeWay(nx, nz, grounded ? B.into : 0.08);
@@ -28846,7 +28896,8 @@ export class Player {
       if (skate) {
         // Only a jump is an ollie: a body rolled off a ledge beside a bar is not thrown by it.
         // (Grind asked for does not excuse it: a catch that could be made was made before he got here.)
-        if (!through || !this.airRose) continue;
+        // (On a first-steps course he drops past it: he will have been told about Grind just now, and may not have found it yet.)
+        if (!through || !this.airRose || level.gentle) continue;
         this.pos.x = s.point.x + nx * (RAIL_BAR.body + 0.01);
         this.pos.z = s.point.z + nz * (RAIL_BAR.body + 0.01);
         const signedEntrySpeed = this.speed;
@@ -30255,6 +30306,28 @@ export class Player {
     if (this.kiteSwing.active) BAIL_TARGET.addScaledVector(this.kiteShown.right, this.kiteSwing.vx);
     BAIL_TARGET.y = this.vVel;
     return !!this.kiteStage?.end(drama.fatalKind!, drama.fatalSide, BAIL_TARGET, origin);
+  }
+
+  /** On a first-steps course an enemy takes no try from him. It knocks him back the way he came, on his feet, and he can have
+   * another go. */
+  private bumpedBack(from: THREE.Vector3): void {
+    const away = this.enemyBump.subVectors(this.pos, from).setY(0);
+    if (away.lengthSq() < .01) away.copy(this.axisF).multiplyScalar(-Math.sign(this.speed || 1));
+    away.setLength(7);
+    this.endManual();
+    this.cancelSlideTraversal(true);
+    this.slamActive = false; this.charging = false; this.chargePlanted = false; this.chargeTimer = 0; this.jumpBufferT = 0;
+    this.freeSkate = this.airFromSkate = false; this.stepOff = true;
+    this.speed = away.dot(this.axisF); this.slideAirLat = away.dot(this.axisL);
+    this.walkVelocity.copy(away); this.walkIntent.set(0, 0, 0);
+    this.vVel = 6; this.state = 'air'; this.grounded = false;
+    this.airGrav = 'foot'; this.airMomentum = true; // (nothing he holds shortens it)
+    this.clearCoyoteJumpWindow();
+    this.airJumpUsed = true;
+    this.invulnTimer = .9;
+    this.bumps++;
+    sfx.play('crateBounce', .6, .8);
+    this.sound.reaction(false);
   }
 
   private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {

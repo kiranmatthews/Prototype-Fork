@@ -3,7 +3,9 @@ import type { Input } from '../input';
 import { inputPrompts } from '../inputPrompts';
 import type { Level } from '../level';
 import type { Player } from '../player';
+import { onLanguageChange } from '../i18n';
 import { CoachBrain, type Memory, type Place, type Script } from './brain';
+import { Lending } from './lending';
 import { RollOn } from './roll';
 import { CoachScreen } from './screen';
 import { caption, captionLabel, clipFinder } from './speech';
@@ -26,6 +28,8 @@ export interface CoachCourse {
   around?: () => { update(dt: number, at: number): void };
 }
 
+/** Seconds the gate waits for his goodbye. */
+const GOODBYE = 4.5;
 const HELD = ['jumpHeld', 'grabHeld', 'spinHeld', 'grindHeld'] as const, EDGES = ['jumpPressed', 'jumpReleased', 'grabPressed', 'spinPressed', 'grindPressed'] as const;
 
 // A FRIEND ON THE SOFA NEXT TO YOU. His head (brain.ts) runs on the fixed clock, his voice and his pointing
@@ -40,59 +44,73 @@ export class Coach {
     grabHeld: false, grabPressed: false, spinHeld: false, spinPressed: false, grindHeld: false, grindPressed: false };
   /** The friend's buttons went in this step, and the player's own are kept aside in `mine`. */
   private lent = false;
-  private wasHolding = false;
+  private readonly lending = new Lending();
   private rider: CoachRider | null = null;
   private readonly roll = new RollOn();
   /** Lessons behind him when the last frame was drawn. */
   private done = 0;
   private first = true;
+  /** Nobody has touched anything yet. */
+  private looking = true;
   private readonly around: { update(dt: number, at: number): void } | null;
-  private readonly stop: () => void;
+  private readonly stops: (() => void)[] = [];
+  /** What he is saying. */
+  private line: string | null = null;
+  /** What is to happen once he has said goodbye, and how long it will wait for that. */
+  private after: (() => void) | null = null;
+  private patience = 0;
 
   constructor(readonly level: Level, private readonly course: CoachCourse, memory: Memory, base: string) {
     inputPrompts.followHands(true); // he says the buttons that are under the hands, not those of a pad that lies beside them
     const clip = clipFinder(course.lines, course.recordings, course.folder, () => inputPrompts.family);
-    this.voice = new CoachVoice(clip, base, id => { const line = id === null ? null : course.lines[id]; this.screen.say(line && caption(line, inputPrompts.family), line ? captionLabel(line, inputPrompts.family) : ''); });
+    this.voice = new CoachVoice(clip, base, id => { this.line = id; this.write(); });
     this.brain = new CoachBrain(course.script, this.voice, memory);
     this.around = course.around?.() ?? null;
-    this.screen.prepare(['move', 'moveSide', 'jump', 'spin', 'grab', 'grind']);
+    this.screen.prepare(['moveUp', 'moveRight', 'moveLeft', 'jump', 'spin', 'grab', 'grind']);
     const fetchAll = (): void => { void this.voice.preload([...new Set([...course.first, ...Object.keys(course.lines)])]); };
     fetchAll();
-    // Another pad in his hands: other recordings.
+    // Another pad in his hands: other recordings, and other words for the very line he is in the middle of. The same goes for another language.
     let family = inputPrompts.family;
-    this.stop = inputPrompts.subscribe(() => { if (inputPrompts.family !== family) { family = inputPrompts.family; fetchAll(); } });
+    this.stops.push(inputPrompts.subscribe(() => { if (inputPrompts.family !== family) { family = inputPrompts.family; fetchAll(); this.rewrite(); } }), onLanguageChange(() => this.rewrite()));
   }
+
+  private write(): void {
+    const line = this.line === null ? null : this.course.lines[this.line];
+    this.screen.say(line && caption(line, inputPrompts.family), line ? captionLabel(line, inputPrompts.family) : '');
+  }
+  private rewrite(): void { if (this.line !== null) this.write(); }
 
   /** Fixed step, before the take is recorded and before he moves: the friend's hands, while he has the controls. */
   lend(input: Input): void {
-    const theirs = this.brain.driving;
     for (const key of [...HELD, ...EDGES] as const) this.mine[key] = input[key];
     this.mine.moveX = input.moveX; this.mine.moveY = input.moveY; this.mine.moveAnalog = input.moveAnalog;
-    // Handed back in the middle of a held jump: let it go without leaping.
-    if (!theirs && this.wasHolding && !input.jumpHeld) input.jumpCancelled = true;
-    this.wasHolding = theirs?.jumpHeld === true;
-    this.lent = theirs !== null;
-    if (theirs) Object.assign(input, theirs, { moveAnalog: false });
-    else if (this.rider) this.roll.help(input, this.rider);
+    this.lent = this.lending.pass(input, this.brain.driving);
+    if (!this.lent && this.rider) this.roll.help(input, this.rider);
   }
 
   /** Fixed step, once the world has moved. */
   step(dt: number, player: Player, input: Input): void {
     if (this.lent) { Object.assign(input, this.mine); this.lent = false; }
-    if (this.first) { this.first = false; this.brain.hands.reset(); this.roll.reset(); }
+    if (this.first) { this.first = false; this.brain.hands.reset(); this.roll.reset(); this.lending.reset(); }
     this.rider = player.coachRider;
-    this.roll.watch(this.rider);
-    this.brain.step(dt, player.coachRider, this.mine, { ...this.course.place(player.pos), board: this.level.lostBoard?.waiting !== true, saves: this.level.checkpoints.reduce((n, c) => n + Number(c.active), 0) });
+    const place = this.course.place(player.pos);
+    this.roll.watch(this.rider, place.sideways);
+    this.brain.step(dt, player.coachRider, this.mine, { ...place, board: this.level.lostBoard?.waiting !== true, saves: this.level.checkpoints.reduce((n, c) => n + Number(c.active), 0) });
+    if (!this.brain.hands.idle) this.looking = false;
+    if (this.after && ((this.patience -= dt) <= 0 || this.voice.quietFor > .5)) { const { after } = this; this.after = null; after(); }
   }
+
+  /** Through the gate: he has the last word, then it goes on. */
+  leave(then: () => void): void { this.after = then; this.patience = GOODBYE; }
 
   /** How long this frame is, in his world: he slows it where a button is hard to hit. */
   scaleTime(dt: number): number { return dt * this.brain.scale; }
 
   /** Every drawn frame. `paused` keeps his place in a sentence; `hidden` clears the picture. */
   frame(dt: number, paused: boolean, hidden: boolean): void {
-    // (The gate takes the picture away in the middle of his last sentence. He finishes it over the way out.)
+    // (Where the gate has not waited long enough, he finishes his sentence over the way out.)
     const leaving = this.rider?.state === 'finished' && this.voice.speaking;
-    this.voice.update(dt, paused || hidden && !leaving);
+    this.voice.update(dt, paused || hidden && !leaving, this.looking);
     if (this.rider && !paused && !hidden) this.around?.update(dt, this.course.place(this.rider.position).at);
     if (this.brain.results.size !== this.done) { if (this.brain.results.size > this.done) this.screen.cheer(); this.done = this.brain.results.size; }
     this.screen.show(hidden ? null : this.brain.cue);
@@ -108,7 +126,7 @@ export class Coach {
   }
 
   /** The run again from its first step (the Level is the same one). */
-  restart(): void { this.voice.forget(); this.brain.restart(); this.screen.say(null); this.first = true; }
+  restart(): void { this.after = null; this.voice.forget(); this.brain.restart(); this.screen.say(null); this.first = true; }
 
-  dispose(): void { this.stop(); inputPrompts.followHands(false); this.voice.dispose(); this.screen.dispose(); }
+  dispose(): void { for (const stop of this.stops) stop(); inputPrompts.followHands(false); this.voice.dispose(); this.screen.dispose(); }
 }

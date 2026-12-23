@@ -1424,7 +1424,8 @@ async function warmDestinationPresentation(): Promise<void> {
       await warmPresentationScene(renderer,scene,camera,
         [...level.phasePads.map(pad=>({mesh:pad.mesh,material:pad.ghostMat})),
           // every ghost outline shares one line program: warming one is enough
-          ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat}))],
+          ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat})),
+          ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material}))],
         LITE_RENDER||!coastPost?.active?puffPreparation:[]);
     } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); if(level.boss?.warm){level.boss.warm(false);player.warmSpin(false);} }
   }
@@ -4196,7 +4197,9 @@ player.onDeath = () => {
 // Gameplay event hooks remain available for authored presentation. Do not
 // attach generic checkpoint, collectible or trick-instruction title popups.
 player.onFinish = () => {
-  pendingCompletion = { kind: bonusSession ? "bonus" : "normal" };
+  const finish = () => { pendingCompletion = { kind: bonusSession ? "bonus" : "normal" }; };
+  // (the friend beside you says goodbye first)
+  if (coach && !replayer.active) coach.leave(finish); else finish();
 };
 player.onBonusDeath = () => returnFromBonus(false);
 player.onRespawn = () => {

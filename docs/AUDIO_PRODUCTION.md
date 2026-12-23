@@ -4,7 +4,7 @@
 
 **Hold production release of the current audio.** The current inventory covers 158 audio files under `public/`, including the opt-in study and four unused takes. A mute, hidden menu or unused ID still leaves a downloadable file. The audit does not change playback or approve a replacement.
 
-The 295 spoken lines of [Shore Thing](SHORE_THING.md) were added on 23 December 2026 and come on top of these numbers. They have their own rows in `current.csv` and are blocked on the same evidence as the Storm dialogue. [How they are recorded](#the-friends-voice-in-shore-thing).
+The 432 recordings of the friend's voice in [Shore Thing](SHORE_THING.md) were added on 23 December 2026 and come on top of these numbers. They have their own rows in `current.csv` and are blocked on the same evidence as the Storm dialogue. [How they are recorded](#the-friends-voice-in-shore-thing).
 
 ## What to open
 
