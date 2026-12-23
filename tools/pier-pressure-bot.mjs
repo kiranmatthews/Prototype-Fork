@@ -224,7 +224,7 @@ export function phrases(b, course) {
     /** Under the rail: straight through the boxes on the boardwalk, and with a jump and a held Grind up to it before it turns away. */
     *'bend*'() {
       const t = m.bend;
-      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low + (b.hopAt ?? .5)); yield* b.jump(b.hopHold ?? 16);
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low - 2.2); yield* b.jump(14);
       yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on); yield* b.hold(on, 30);
     },
     // ---------------------------------------------------------------- the pier
@@ -373,6 +373,7 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
     level.reset(true);
     level.time = 0; // (the clock runs on through a reset, and everything that moves is a function of it)
     p.respawn(level, true);
+    if (hips) belt.copy(hips.position); // (as he was built: whoever drove him before may have left them anywhere)
     const b = hands(p, level), hand = phrases(b, course), mind = {};
     const list = ids ?? course.PHRASES.map(({ id }) => all && hand[`${id}*`] ? `${id}*` : id), first = course.PHRASES.find(q => q.id === phraseOf(list[0]));
     if (ids) { p.pos.set(first.from[0], first.from[1] + .05, first.from[2]); p.prevPos.copy(p.pos); }
