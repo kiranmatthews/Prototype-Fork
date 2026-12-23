@@ -487,7 +487,7 @@ let S = 0; // how far along it the building has come
   for (let i = 0; i < n; i++) {
     // (The first one's near end is bent down to the deck: jumped for late, he comes up over it and not against it. And each
     // but the last runs on past where the beat has him leave it, so that a late hop is a hop too.)
-    const s0 = i ? ends[i - 1] + 4.8 : first, bent = i ? 0 : .7, long = ends[i] - s0 + (i < n - 1 ? 1.8 : 0);
+    const s0 = i ? ends[i - 1] + 4.8 : first, bent = i ? 0 : .7, long = ends[i] - s0 + (i < n - 1 ? 3.3 : 0);
     if (i !== 2) { rail(on(s0, sides[i], PY + .55 - bent), [[0, 0, 0], ...(bent ? [[0, -2, bent] as [number, number, number]] : []), [0, -long, bent]], i < 2 ? low : way, `Slalom: rail ${i + 1}`); continue; }
     // The third is a line of boxes, a drum roll under his board. (All of it wood: whoever has missed it comes along underneath, and takes it down with his head.)
     const x0 = s0 + .8, x1 = rowOn(x0, sides[i], PY + .55 - BOX, Array<Box>(10).fill('wood'), 'Slalom: rail 3, a line of boxes');
@@ -1082,8 +1082,8 @@ export const PIER_PRESSURE_LEVEL: CustomLevelData = {
   v: 1, name: 'Pier Pressure', spawn: [PHRASES[0].from[0], .1, 0], killY: -40, components, groups: wired,
   cameraRig: { camDist: 7.5, camHeight: 6.6, camPitch: 28, camFov: 58 }, cameraAirLift: 1, cameraLookAhead: 6,
   trampolineCamera: { weight: .85, sideTilt: 26 },
-  // (a clean ride reads 103 s on the trial's clock, with the numbered boxes on the way; with every button eight steps late, 125 s)
-  medalTimes: { gold: 115, silver: 145, bronze: 190 },
+  // (a clean ride reads 82 s on the trial's clock, with the numbered boxes on the way; with every button eight steps late, 85 s)
+  medalTimes: { gold: 95, silver: 120, bronze: 160 },
   ...shopifyParkDaylight(),
   // The beach the whole ride is made towards: its globe stands straight ahead up the pier, its docks and its town under the
   // climb. (What its town has west of there is left out: the front looks out over open water, and the beach comes to meet it.)
