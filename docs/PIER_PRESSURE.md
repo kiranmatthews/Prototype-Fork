@@ -57,7 +57,7 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 18 | Ride the balls | up the chain of one ball and across to the next; to the left of the way a balcony, where a robot's arrow throws him at three boxes | 2 a ball; on the arrow ¾ up, ¾ down |
 | 19 | The tower | a box of TNT, carried to meet him, throws him at the first of four nets, right and left up a chimney | a throw every 2½ |
 | 20 | The shaft | over a wall that walks, past a gunner, then two bare walls | a kick every 1 |
-| 21 | Encore | pipe, ladder, net, a watcher over it, ball; then net, rope, rail, five boxes where the rail should have gone on, pipe | all of the above |
+| 21 | Encore | pipe, ladder, net, a watcher over it, ball; then two steel arrows that throw him up at a cargo net, rope, a rail that is too short, five boxes where it should have gone on, pipe | all of the above |
 | 22 | The last bounce | the last pipe throws him onto the biggest net, and that up to the lighthouse, past three boxes and a bell | 2¼ down, 3 up |
 
 **The fruit is the metronome.** The game has no level music, so the course's own sounds are its music. A
@@ -136,11 +136,17 @@ about.
 - **Under the tower a robot carries TNT to meet him**; he comes down on its lid and is thrown onto the first net. The
   robot runs after him and stops over a grating. Six and a half beats later the TNT goes off, the `!` under the
   grating with it, and a box stands at the top of every throw. Two are still before him. Whoever wants all four stays
-  on the first net until the bang.
+  on the first net until the bang. Whoever comes down late meets the robot instead: beaten, it drops the box burning,
+  and the boxes come all the same.
 - **Before the shaft a robot walks a box of steel to and fro, and behind it stands a gunner.** His count is four
   beats, the way to him is one: come through the doorway spinning, or sliding. Whoever stops has the steel to stand
-  behind. The gunner is the only one here who has to be beaten; whoever only jumps is shot.
+  behind. The gunner can be jumped as well, but then it is straight up the shaft without a stop: whoever
+  falls back lands on him.
 - **The encore has a watcher over its first net**, beside the way as in the front.
+- **On the perch of the encore two steel arrows are the way itself**: a hop onto them, and they throw him over the hem
+  of the cargo net into the middle of it, where a jump of his own only gets him to its near edge. Whoever comes down
+  behind them runs off the end of the perch into the same net; whoever holds Jump on them is sent down on it by the
+  yard above.
 
 ## The boxes
 
@@ -166,13 +172,15 @@ sight from it and each with a way back into the ride:
 | Into the net | let go of the first ladder on the spot, onto the TNT in its nest of wood, and be on the third when it goes off | 1.6 s |
 | Uphill | leap from the top rung of the rope ladder | 2.2 s |
 | Ride the balls | back along the balcony, and ride the robot's arrow | 12.1 s |
-| The tower | stay on the first net until the robot's TNT has set off the `!` | 2.5 s |
+| The tower | stay on the first net until the robot's TNT has set off the `!` | 2.8 s |
 | The shaft | a Spin between two kicks, three times; and from the terrace back for a seventh kick | 2.1 s |
-| Encore | the box over the ladder's leap and the one at the end of the rope; through the `!` on the rail, and Grind held across the five it makes | 1.6 s |
-| The last bounce | a Spin a half beat, and one more at the bell: the only green `!`, which sets off every Nitro there is | 1.0 s |
+| Encore | the box over the ladder's leap and the one at the end of the rope; through the `!` on the rail, and Grind held across the five it makes | - |
+| The last bounce | a Spin at the top for the bell: the only green `!`, which sets off every Nitro there is; and Jump held on the net for the life at the end of the pole | 0.7 s |
 
-**The last bounce is a high striker, and he is the puck.** Three boxes hang beside the way up, half a beat apart, and at
-the top the bell. It sets off a string of crackers across the lighthouse, the last one beyond the gate. With Jump held on
+**The last bounce is a high striker, and he is the puck.** On the way up his body
+takes three boxes, on the first, second and third half beat after the throw. Arrows run up the pole from the net to the
+bell, which hangs a hand's breadth further back and wants a Spin of its own, begun any time between the second box and
+his way down. The bell sets off a string of crackers across the lighthouse, the last one beyond the gate. With Jump held on
 the net he flies past it to a life at the end of the pole. Whoever missed something rolls back over the edge of the
 gallery, and the net throws him again.
 
@@ -188,7 +196,9 @@ before it: any box or fruit taken first puts it out for that run.
 - The bends and the slalom have a slow way round under their rails, and the harbour wall drops him back on
   its quay. Whoever comes over the bend's lip without the rail has the boardwalk: three boxes, a jump back up to the
   rail, and a parapet that leads him round the corner, however late he turns.
-- Whoever hops over the `!` on the encore's rail starts again halfway through the encore.
+- Whoever hops over the `!` on the encore's rail loses its five boxes and nothing else: the deck of the last pipe
+  reaches back to under the rail's end, he comes down on it where they would have stood, and is on the gallery at
+  most a beat and a half later.
 - **Late hands get through.** Every button can come 8 steps late, an eighth of a second, from the spawn to
   the gate, and he still has all of the fruit (`--late=8`). A ladder or a rope is in reach then at any point
   of its swing, and the rails of the slalom run on past the place to hop off them.
@@ -283,3 +293,7 @@ What the game does that is easy to trip over when a part is moved:
 - A steel box in a robot's arms is a wall to a rider.
 - The first net of the tower lies where the lid of the TNT throws him, six metres on at the most. From its near
   half he would catch the edge of the second net and climb instead of flying.
+- After a hop off a rail, Grind still held catches nothing: it has to be pressed again, or coming down on the rail is
+  a fall. A rail that is hopped on has to end before he can come down on it.
+- A wall does not stop his head from below, a platform does: the yard over the encore's cargo net is one.
+- One beat less on the encore's rope is one less in its `late(...)`.
