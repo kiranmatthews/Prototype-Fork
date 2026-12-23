@@ -19884,7 +19884,7 @@ export class Player {
     const run = this.downhill, { s, u } = run?.locate(this.pos.x, this.pos.z) ?? { s: 0, u: 0 }, out = Math.abs(u) - road.halfWidth;
     if (!run || out < -1 || out > 1.5 || s <= 0 || s >= road.length || this.speed < 4) return;
     const h = road.heading(s), way = this.axisF.x * Math.sin(h) - this.axisF.z * Math.cos(h) < 0 ? -1 : 1, side = u > 0 ? 1 : -1;
-    const to = road.place(s + way * this.speed * .6, side * (2 + .9 * side * THREE.MathUtils.clamp(this.rawInput.moveX, -1, 1)), Player.ROAD_TOUCH);
+    const to = road.place(s + way * this.speed * .6, side * (road.halfWidth - 1.75 + .9 * side * THREE.MathUtils.clamp(this.rawInput.moveX, -1, 1)), Player.ROAD_TOUCH);
     this.axisF.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize();
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
     this.grindAirLat = 0;

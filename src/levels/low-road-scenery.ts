@@ -1,6 +1,6 @@
 import type { CustomComponent } from '../level';
 import { JOINT, clamp, mix, smooth, type Point3 } from '../downhill/course';
-import { blend, brushwork, dice, noise, onGrain, round, shade, tint, under, type Grain, type RoadKit, type Tint } from './low-road-kit';
+import { WIDER, blend, brushwork, dice, noise, onGrain, round, shade, tint, under, type Grain, type RoadKit, type Tint } from './low-road-kit';
 
 /** What stands beside a Low Road and lies on it, made by hand from a few simple shapes: posts, a rail, signs, poles
  * and wire, stones, grass, brush, trees and old bones. Nothing here is a model and nothing changes with distance.
@@ -424,7 +424,7 @@ export class RoadScenery {
 
   /** Shut: striped boards from edge to edge of the road, on trestles with stones on their feet. It stops whoever comes to it. */
   barrier(s: number): void {
-    const { kit } = this, half = kit.land.half - .1, parts = 12, f = this.stand(s, 0), pile = this.facets(s, 8 * (parts * 2 + 16), 10 * (parts * 2 + 16));
+    const { kit } = this, half = kit.land.half - .1, parts = Math.round(half / .62) * 2, f = this.stand(s, 0), pile = this.facets(s, 8 * (parts * 2 + 16), 10 * (parts * 2 + 16));
     for (const [row, up] of [.56, 1].entries()) for (let i = 0; i < parts; i++)
       this.box(pile, f, [mix(-half, half, (i + .5) / parts), up, -.06], [half * 2 / parts, .26, .04], shade((i + row) % 2 ? WHITE : SIGNAL, .92 + .1 * this.random()));
     for (const x of [-.8, -.27, .27, .8]) {
@@ -497,7 +497,7 @@ export class RoadScenery {
   /** SLOW, on the asphalt in the lane he comes down, drawn out along the road as such words are to be read from low down.
    * It is all the teaching there is: whoever brakes for it finds out what a brake does here. */
   slow(s: number, u = this.kit.land.half / 2): void {
-    const { kit } = this, tall = 3.4, wide = .6, gap = .22, v = .23, h = .11; // (stroke widths, as parts of a letter)
+    const { kit } = this, tall = 3.4 * WIDER, wide = .6 * WIDER, gap = .22 * WIDER, v = .23, h = .11; // (stroke widths, as parts of a letter)
     type Stroke = readonly [left: number, right: number, farLeft: number, farRight: number, near: number, far: number];
     const bar = (a: number, b: number, near: number, far: number): Stroke => [a, b, a, b, near, far], slant = (a: number, b: number, near: number, far: number): Stroke => [a - v / 2, a + v / 2, b - v / 2, b + v / 2, near, far];
     const letters: readonly (readonly Stroke[])[] = [
@@ -516,6 +516,11 @@ export class RoadScenery {
       }
       for (let i = 0; i < rows; i++) { const k = base + i * 2; pile.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     } });
+  }
+  /** Two rows of squares right across the road: the finish. */
+  chequers(s: number, dark: Tint, light: Tint): void {
+    const edge = this.kit.land.half - .35, count = Math.round(edge / .68) * 2, wide = edge * 2 / count;
+    for (const row of [0, 1]) for (let i = 0; i < count; i++) this.patch(s - 1.6 + row * .7, s - .9 + row * .7, i * wide - edge, (i + 1) * wide - edge, (i + row) % 2 ? dark : light, .015);
   }
   /** A crack, or the tar run along one: a thin line through places [s, u] on the road. */
   crack(line: readonly [number, number][], width: number, c: Tint): void {

@@ -5,29 +5,29 @@ import type { DownhillRun } from './run';
 import type { DownhillRoad } from './road';
 import { ROAD_TRAFFIC, type RoadCart, type RoadTraffic } from './traffic';
 
-/** How a downhill road is filmed. Close behind him and low enough that speed shows in the asphalt, turned toward
- * where the road goes rather than where the board points, so a bend opens before he is in it. In a tuck the shot
- * comes down with him, and on the straight it moves out to one side: there his flat back and his hands can be seen,
- * and he does not stand in front of the road. In a slide it drops and comes in, so the hand on the road and the board
- * across it are large in the picture. A cart he has gone by it goes by as well, on the same side and with a little air
- * between, and one that comes up his own lane is never hidden behind his back. When he goes over the edge it stays
- * behind on the asphalt.
+/** How a downhill road is filmed. Close behind him and low enough that speed shows in the asphalt, but far enough back
+ * that the road lies on both sides of him and he does not fill the picture. Turned toward where the road goes rather than
+ * where the board points, so a bend opens before he is in it. In a tuck the shot comes down with him, and on the straight
+ * it moves out to one side: there his flat back and his hands can be seen, and he does not stand in front of the road. In
+ * a slide it drops and comes in, so the hand on the road and the board across it are large in the picture. A cart he has
+ * gone by it goes by as well, on the same side and with a little air between, and one that comes up his own lane is never
+ * hidden behind his back. When he goes over the edge it stays behind on the asphalt.
  *
  * Triples are: up on the board, tucked, sliding. */
 export const DOWNHILL_SHOT = Object.freeze({
   /** Metres behind him, and more the faster he goes. */
-  back: [4.7, 4.15, 3.65] as const,
-  stretch: .024,
+  back: [5.9, 5.2, 4.6] as const,
+  stretch: .03,
   /** And while he grinds: off a rail he jumps higher than off the road. */
   rail: 1.3,
-  /** Metres above the road he is on. */
-  up: [1.95, 1.42, 1.08] as const,
+  /** Metres above the road he is on. Any higher, and the asphalt runs through the picture so much more slowly. */
+  up: [2, 1.45, 1.1] as const,
   /** To the right of him: up on the board, and folded down on the straight. In a slide the shot goes to the side his
    * board is thrown to. It is never past the edge of the asphalt. */
-  aside: [.62, 1.75, .9] as const,
+  aside: [.75, 2.2, 1.1] as const,
   /** While a cart is coming at him in his lane it stands so far out on the side it is on, and does not go through
    * behind his back: from so many seconds before they meet. */
-  coming: [1.45, 2.6] as const,
+  coming: [1.75, 2.6] as const,
   /** It is a straight while the road asks for less than the first of these, m/s², and a bend from the second. */
   straight: [2.2, 5] as const,
   /** The lens, in degrees, between two speeds. */

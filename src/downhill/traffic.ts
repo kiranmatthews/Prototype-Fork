@@ -37,8 +37,8 @@ export const ROAD_TRAFFIC = Object.freeze({
   lane: .52,
   /** A cart is out on the road this many seconds before he meets it. */
   ahead: 8,
-  /** Closer than this to its side is a close shave. */
-  shave: 1.15,
+  /** Closer than this to its side is a close shave: about as far as his arm reaches. On a wide road it has to be sought. */
+  shave: 1.4,
   /** It keeps this far behind him before it is put away. */
   behind: 90,
   /** The driver leans on the horn this many seconds before they meet, and gives him what room there is. */
@@ -65,6 +65,9 @@ export const ROAD_TRAFFIC = Object.freeze({
   trip: .3,
   /** Slower than this against a cart, m/s, and it is only something to steer round. */
   knock: 5,
+  /** With less road than this beyond its side, whoever strikes that side is not spun off it, or he would be thrown off the
+   * road: he goes back over its bonnet, toward the middle. */
+  spun: 3,
 });
 
 /** The rider as the road sees him. */
@@ -201,9 +204,10 @@ const CONES = { inner: .75 };
 function conesFor(at: number, side: 1 | -1, length: number, half: number): RoadCone[] {
   const cones: RoadCone[] = [], put = (s: number, u: number) =>
     cones.push({ s0: at + s, u0: side * u, flung: -1, vs: 0, vu: 0, vy: 0 });
-  // (a slant of five that turns him over in good time, then the long straight side of it)
-  for (let i = 0; i < 5; i++) put(i * 3.4, mix(half - .3, CONES.inner, i / 4));
-  for (let s = 5 * 3.4 + 2.2; s < length; s += 5.6) put(s, CONES.inner);
+  // (a slant that turns him over in good time, close enough that he cannot slip through it, then the long straight side)
+  const slant = Math.max(2, Math.round((half - .3 - CONES.inner) / .7) + 1);
+  for (let i = 0; i < slant; i++) put(i * 3.4, mix(half - .3, CONES.inner, i / (slant - 1)));
+  for (let s = slant * 3.4 + 2.2; s < length; s += 5.6) put(s, CONES.inner);
   return cones;
 }
 
@@ -319,8 +323,10 @@ export class RoadTraffic {
   private freeFrom(cart: RoadCart, s: number, lane: number, way: number): number {
     const { cart: size } = ROAD_TRAFFIC;
     let free = Infinity;
-    for (const { from, to, side, stand, fall } of this.blocks) {
+    for (const { from, to, side, mid, clear, stand, fall } of this.blocks) {
       const off = way > 0 ? from - s : s - to, closed = Math.sign(lane) === side;
+      // (on a wide road it may get past in its own lane)
+      if (closed && Math.abs(lane - mid) >= clear) continue;
       // (once it has begun to cross over it goes on)
       if (!stand || off > stand + 25 || off < from - to - size.long || fall && fall.rolling < 0 || cart.phase !== 'waiting' && (closed ? Math.abs(cart.u - lane) > .5 : off < 0)) continue;
       for (const other of this.carts) {
@@ -427,8 +433,7 @@ export class RoadTraffic {
         cart.passed = true; cart.shaken = 1; cart.phase = 'hit';
         // (it stops for him as a wall would, only a wall with springs)
         cart.v *= .35;
-        // Between its outer side and the end of the road there is no room for him: there he goes back over its bonnet too.
-        const side = off < 0 ? -1 : 1, narrow = this.halfWidth - side * cart.u - size.wide / 2 < 1.4;
+        const side = off < 0 ? -1 : 1, narrow = this.halfWidth - side * cart.u - size.wide / 2 < ROAD_TRAFFIC.spun;
         this.events.push({ kind: 'hit', cart, square: narrow || Math.abs(off) < size.wide / 2 - .3, side: narrow ? side < 0 ? 1 : -1 : side });
         return;
       }

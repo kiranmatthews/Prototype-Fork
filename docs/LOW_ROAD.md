@@ -57,7 +57,7 @@ drops to its pace, and leaned on from the side it lets him roll on. On foot, sta
 he cannot be run over: a cart stops for him until he is past it, and he cannot walk through it. The one that struck him
 waits until he is on his feet and out of its way, one that comes by later waits for whoever lies beside the road, and
 one he has overtaken keeps its distance. They keep two metres apart from one another and go round what stands in the
-road: roadworks, crates, the ends of the guardrails, stones that have come down. Where only one of them can get by, the
+road: roadworks, crates, the fallen rib and the fallen limb, stones that have come down. Where only one of them can get by, the
 one that would have to cross over waits for the other. Stones come off the bank and have stopped rolling before he gets
 there. One more than 60 cm across throws him, smaller ones cost a little speed, and so does a cone. On Coast and Canyon
 roadworks close one lane. There is always a way through: the other lane, the middle between two carts, the far side of
@@ -107,6 +107,14 @@ The rule for every choice was that this should sit in BONE MAN as if it had alwa
 The ground, the scenery and the traffic of Canyon and Forest are ours. So is everything standing on Coast. It is all
 built from existing kits and simple shapes made in code, under the game's own painted sky.
 
+**Their width is ours too.** The originals are 7.5 m wide for a rider of 1.8 m. BONE MAN is 2.6 m tall with his spikes on
+and looked like a giant on them. The roads are 10.5 m wide here, along the same line, so he has the same share of his lane
+as the rider there. That is one number, `ROAD_HALF` in [`low-road-kit.ts`](../src/levels/low-road-kit.ts): the ground
+beside the road, the signs and rails, the paint, the good line with its fruit, the crates and the lanes of the carts all
+follow it. Two things keep their own distance from the middle, because it is he who has to fit: the pairs of carts that
+meet him side by side (2.1 m each) and the long side of roadworks (.75 m). Speeds, bends and times are what they were. A
+bend forgives a little more, and a close shave has to be sought.
+
 ## How it is built
 
 A road is a list of pieces, `[length, bend, fall]`, laid end to end by
@@ -120,7 +128,7 @@ course moved in the editor is ridden where it now lies.
 | [`ride.ts`](../src/downhill/ride.ts) | Tuck, slide, hold, wind and the shake. All the numbers of the feel are at its top |
 | [`run.ts`](../src/downhill/run.ts) | One rider on one road. What the pose, the camera, the effects and the sound know of the ride they read here |
 | [`fall.ts`](../src/downhill/fall.ts) | Leaving the edge: the launch, and when there is no coming back |
-| [`camera.ts`](../src/downhill/camera.ts) | Low and close behind, turned toward the bend. It keeps a cart coming in his lane in the picture beside him, steps aside for the carts and cones he has passed, stands a step farther back while he grinds, goes up and down with him in a high jump so that his head stays in the frame, and watches a fall from the road |
+| [`camera.ts`](../src/downhill/camera.ts) | Low behind him, near enough to see what his hands do and far enough back to show the road on both sides, turned toward the bend. It keeps a cart coming in his lane in the picture beside him, steps aside for the carts and cones he has passed, stands a step farther back while he grinds, goes up and down with him in a high jump so that his head stays in the frame, and watches a fall from the road |
 | [`pose.ts`](../src/downhill/pose.ts) | The tuck, the slide on either hand, and what lies between |
 | [`effects.ts`](../src/downhill/effects.ts), [`skid.ts`](../src/downhill/skid.ts), [`sound.ts`](../src/downhill/sound.ts) | Smoke, marks on the asphalt, the glove's sparks, wind, wheels and the slide's hiss |
 | [`traffic.ts`](../src/downhill/traffic.ts), [`trafficView.ts`](../src/downhill/trafficView.ts) | Carts, stones and cones: their rules, and how they are drawn |
@@ -129,7 +137,7 @@ A level opts in with one field:
 
 ```ts
 downhill: {
-  halfWidth: 3.75,          // metres from the middle to where the asphalt ends
+  halfWidth: 5.25,          // metres from the middle to where the asphalt ends
   forgiving: [150, 420],    // a tuck held through a bend is forgiven up to the first metre, less and less to the second
   traffic: [                // each by the metre where he meets it
     { kind: 'cart', at: 204, way: 'up', speed: 14 },

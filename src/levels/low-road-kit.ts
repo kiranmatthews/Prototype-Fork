@@ -83,6 +83,15 @@ export interface RoadLand {
   grain?: { road?: Grain; ground?: Grain };
 }
 
+/** From the middle of these roads to where the asphalt ends, in metres. The roads they are borrowed from are 7.5 m wide for a
+ * rider of 1.8 m. Ours is 2.6 m tall with his spikes on, so his are as much wider, and he is as small on them.
+ *
+ * Whatever lies across the road follows this one number: it is placed so far from the edge, or as many metres from the middle as
+ * on the old road, times `WIDER`. Only what he has to fit between keeps its own distance: two carts side by side, and the long
+ * side of roadworks. */
+export const ROAD_HALF = 5.25;
+export const WIDER = ROAD_HALF / 3.75;
+
 /** Past the end of the riding surface a hand's width of it is broken away, and the ground begins. */
 const BROKEN = .35;
 /** Where the lines of the road's net run along it, in halves of its width. */
@@ -320,7 +329,7 @@ export class RoadKit {
         uvs.push(round((x0 + (tx + j) * cell) * .1), round((z0 + (tz + k) * cell) * .1));
         if (j === w || k === h) continue;
         const corners = [i, i + 1, i + wide, i + wide + 1];
-        if (corners.every(c => ys[c] < floor) || corners.every(c => near[c].distance > most) || corners.every(c => cover(near[c]) > 8.5)) continue;
+        if (corners.every(c => ys[c] < floor) || corners.every(c => near[c].distance > most) || corners.every(c => cover(near[c]) > 1.5)) continue;
         const a = k * (w + 1) + j;
         indices.push(a, a + w + 1, a + 1, a + 1, a + w + 1, a + w + 2);
       }

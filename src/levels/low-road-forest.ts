@@ -2,7 +2,7 @@ import type { CustomComponent, CustomLevelData } from '../level';
 import { DownhillCourse, clamp, readTable, smooth, type Point3, type RoadPiece, type SoftTable } from '../downhill/course';
 import type { RoadMeeting } from '../downhill/traffic';
 import { lazySourceField } from './lazy-source';
-import { RoadKit, blend, dice, grit, noise, rough, round, shade, tint, type RoadLand, type Tint } from './low-road-kit';
+import { ROAD_HALF, RoadKit, WIDER, blend, dice, grit, noise, rough, round, shade, tint, type RoadLand, type Tint } from './low-road-kit';
 import { RoadScenery } from './low-road-scenery';
 import { hem, wear } from './low-road-canyon-wear';
 import { Wood, girth, type Tree } from './low-road-forest-trees';
@@ -16,7 +16,7 @@ import { Wood, girth, type Tree } from './low-road-forest-trees';
  * 1.6 km, 234 m down: one bend into the next between very old trees, a hollow on the left, a mossy bank on the right,
  * and the sun at the bottom, behind two giants that have grown together over the line. */
 
-const HALF = 3.75, EDGE = HALF + .35;
+const HALF = ROAD_HALF, EDGE = HALF + .35;
 const PIECES: RoadPiece[] = [
   [45, 0, .15], [46, 0, .185], [27, 0, .18], [20, 1 / 155, .16], [83, 1 / 155, .155], [21.5, -1 / 82, .135], [39.5, -1 / 82, .135],
   [35, 1 / 113, .135], [42.5, 1 / 113, .14], [27.5, -1 / 86, .12], [39.5, -1 / 86, .125], [13.5, 0, .182], [32.5, 0, .18],
@@ -75,8 +75,8 @@ const SUN: Point3 = [.486, .259, -.835], LIGHT: readonly [number, number] = [SUN
 /** The finish. Two of the oldest have leaned on each other over the road for so long that they have grown together. */
 function gateway(kit: RoadKit): Tree[] {
   return ([-1, 1] as const).map(side => {
-    const s = FOREST_FINISH + 2 - side * 1.3, p = FOREST_ROAD.at(s), across = [Math.cos(p.heading), Math.sin(p.heading)] as const, u = side * 9.6, x = p.x + across[0] * u, z = p.z + across[1] * u;
-    return { x, y: kit.landHeight(x, z).y, z, s, radius: 1.8, height: 18.5, lean: [across[0] * side * -11.4, across[1] * side * -11.4], seed: .52 + .21 * side };
+    const s = FOREST_FINISH + 2 - side * 1.3, p = FOREST_ROAD.at(s), across = [Math.cos(p.heading), Math.sin(p.heading)] as const, u = side * (HALF + 5.85), x = p.x + across[0] * u, z = p.z + across[1] * u;
+    return { x, y: kit.landHeight(x, z).y, z, s, radius: 1.8, height: 18.5, lean: [across[0] * side * -(HALF + 7.65), across[1] * side * -(HALF + 7.65)], seed: .52 + .21 * side };
   });
 }
 
@@ -170,7 +170,7 @@ function wood(kit: RoadKit): void {
   const g = FOREST_ROAD.at(GIANT), over = (u: number, up: number): Point3 => { const p = FOREST_ROAD.place(GIANT + 2.9 - .1725 * (u + 10), u); return [p[0], g.y + up, p[2]]; };
   trunks.log([over(34, 8.9), over(27, 8.9), over(21, 8.7), over(12, 8.3), over(3, 7.8), over(-5, 7.35), over(-10, 7.05), over(-16, 6.7)], GIANT, t => 1.8 - .6 * t, 16, 3.7);
   // One of its limbs lies along the edge of the road. It lifts whoever grinds it to what hangs past its end.
-  const limb = Array.from({ length: 15 }, (_, i): Point3 => { const t = i / 14, s = LIMB[0] + (LIMB[1] - LIMB[0]) * t, p = FOREST_ROAD.place(s, 3.05 - .5 * t - .35 * Math.sin(t * Math.PI)); return [p[0], p[1] + .12 + 1.75 * t ** 1.7, p[2]]; });
+  const limb = Array.from({ length: 15 }, (_, i): Point3 => { const t = i / 14, s = LIMB[0] + (LIMB[1] - LIMB[0]) * t, p = FOREST_ROAD.place(s, HALF - .7 - .5 * t - .35 * Math.sin(t * Math.PI)); return [p[0], p[1] + .12 + 1.75 * t ** 1.7, p[2]]; });
   trunks.log(limb, LIMB[0], t => .34 * (1.08 - .2 * t), 9, 8.1);
   const o = limb[0].map(round) as Point3;
   kit.add({ t: 'rail', p: [o[0], round(o[1] + .28), o[2]], pts: limb.map(p => [round(p[0] - o[0]), round(p[2] - o[2]), 0, round(p[1] - o[1])] as [number, number, number, number]), invisible: true, grp: 7, nm: 'Fallen limb' });
@@ -266,24 +266,25 @@ function floor(kit: RoadKit): void {
 function line(s: number): number {
   const bend = (a: number) => FOREST_ROAD.at(clamp(a, 0, FOREST_ROAD.length)).bend;
   const now = (bend(s - 9) + bend(s) * 2 + bend(s + 9)) / 4, next = bend(s + 36), last = bend(s - 32);
-  return clamp(now * 110, -2.3, 2.3) - clamp((next + last) * 30, -1.2, 1.2) * smooth(1 / 90, 0, Math.abs(now));
+  return (clamp(now * 110, -2.3, 2.3) - clamp((next + last) * 30, -1.2, 1.2) * smooth(1 / 90, 0, Math.abs(now))) * WIDER;
 }
 function stock(kit: RoadKit): void {
   // Fruit lies on the good line, in short runs: through the middle of a bend and out of it into the next.
   for (const [from, to] of [[56, 76], [134, 159], [292, 317], [430, 445], [494, 519], [640, 665], [796, 816], [930, 945], [990, 1015], [1074, 1094], [1196, 1221], [1286, 1306], [1424, 1444], [1490, 1515], [1586, 1626]] as const) kit.fruit(from, to, 6, line);
-  const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
+  /** `side` 1 is the right, and it stands so far in from the end of the asphalt. */
+  const crate = (s: number, side: 1 | -1, inside: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, side * (HALF - inside), -.06), kind, grp: 8, nm: 'Crate by the road' });
   // Crates stand where only somebody who means it goes: at the outer edge, on the way out of a bend.
-  crate(186, 3); crate(190, 3.1); crate(268, 3.1); crate(440, -3.1); crate(544, 3.1); crate(548, 3.2); crate(690, -3); crate(1112, -3.1); crate(1116, -3.2); crate(1250, 3.1); crate(1472, 3.1, 'life');
+  crate(186, 1, .75); crate(190, 1, .65); crate(268, 1, .65); crate(440, -1, .65); crate(544, 1, .65); crate(548, 1, .55); crate(690, -1, .75); crate(1112, -1, .65); crate(1116, -1, .55); crate(1250, 1, .65); crate(1472, 1, .65, 'life');
   // (it hangs too high for a plain ollie from the road)
-  kit.add({ t: 'crystal', p: kit.point(769, 2.5, 5), grp: 8, nm: 'The crystal past the fallen limb' });
+  kit.add({ t: 'crystal', p: kit.point(769, HALF - 1.25, 5), grp: 8, nm: 'The crystal past the fallen limb' });
 }
 
 /** Who else is on the road, and where he meets them. The two that meet at the end of the long straight, well before
- * the great bend, leave the way between them. */
+ * the great bend, keep close to the middle and leave the way between them. */
 const TRAFFIC: RoadMeeting[] = [
   { kind: 'cart', at: 160, way: 'up', speed: 14 }, { kind: 'cart', at: 262, way: 'up', speed: 14 },
   { kind: 'stones', at: 404, from: 1 }, { kind: 'cart', at: 560, way: 'up', speed: 14 },
-  { kind: 'cart', at: 872, way: 'down', speed: 12.5 }, { kind: 'cart', at: 872, way: 'up', speed: 15 },
+  { kind: 'cart', at: 872, way: 'down', speed: 12.5, lane: 2.1 }, { kind: 'cart', at: 872, way: 'up', speed: 15, lane: -2.1 },
   { kind: 'cart', at: 1112, way: 'down', speed: 8 }, { kind: 'stones', at: 1318, from: 1 },
   { kind: 'cart', at: 1440, way: 'up', speed: 14 },
 ];
@@ -291,8 +292,8 @@ const TRAFFIC: RoadMeeting[] = [
 function buildComponents(): CustomComponent[] {
   const kit = new RoadKit(FOREST_LAND);
   kit.road(); kit.verges(); hem(kit, shade(NEEDLES, .5));
-  kit.paint([-HALF + .2, HALF - .2], .1, tint('#cfcabd', .8), undefined, 0, FOREST_ROAD.length, .45);
-  kit.paint([0], .12, tint('#cfcabd', .8), [3, 9], 0, FOREST_ROAD.length, .35);
+  kit.paint([-HALF + .2, HALF - .2], .1 * WIDER, tint('#cfcabd', .8), undefined, 0, FOREST_ROAD.length, .45);
+  kit.paint([0], .12 * WIDER, tint('#cfcabd', .8), [3, 9], 0, FOREST_ROAD.length, .35);
   kit.country([-150, -150, 1370, 970], 11, { most: 148 });
   // (one coat of moss over all of it, laid on the map so that no seam shows, and pulled about so that it nowhere lies in rows)
   for (const c of kit.components) if (c.grp === 3 || c.grp === 4) {
@@ -307,11 +308,11 @@ function buildComponents(): CustomComponent[] {
   for (const c of kit.components) if (c.t === 'mesh' && (c.grp === 1 || c.grp === 4)) c.castShadow = false;
   kit.spine();
   kit.finish(FOREST_FINISH);
-  kit.checkpoint(452, 2.4, 'The first hollow');
+  kit.checkpoint(452, 2.4 * WIDER, 'The first hollow');
   kit.checkpoint(818, 0, 'The long straight'); // (between the two lanes: a cart goes by it on its way to him)
-  kit.checkpoint(1166, -2.4, 'Below the great bend');
-  kit.checkpoint(1540, 2.4, 'Out of the trees');
-  kit.add({ t: 'clock', p: kit.point(23, 2.4, .02), grp: 8, nm: 'Trial clock' });
+  kit.checkpoint(1166, -2.4 * WIDER, 'Below the great bend');
+  kit.checkpoint(1540, 2.4 * WIDER, 'Out of the trees');
+  kit.add({ t: 'clock', p: kit.point(23, 2.4 * WIDER, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 

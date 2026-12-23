@@ -2,7 +2,7 @@ import type { CustomComponent, CustomLevelData } from '../level';
 import { DownhillCourse, clamp, mix, readTable, smooth, type Point3, type RoadPiece, type SoftTable } from '../downhill/course';
 import type { RoadMeeting } from '../downhill/traffic';
 import { lazySourceField } from './lazy-source';
-import { RoadKit, blend, brushwork, grit, noise, rough, round, shade, tint, under, type RoadLand, type Tint } from './low-road-kit';
+import { ROAD_HALF, RoadKit, WIDER, blend, brushwork, grit, noise, rough, round, shade, tint, under, type RoadLand, type Tint } from './low-road-kit';
 import { RoadScenery } from './low-road-scenery';
 
 /** LOW ROAD: COAST. An experiment, and not a level to ship: the road's bends and grades, and where the hill and
@@ -14,7 +14,7 @@ import { RoadScenery } from './low-road-scenery';
  * evening: the sun stands low over the water ahead, and the last stretch runs straight at it, through the ribs of
  * something that lay down there long ago. */
 
-const HALF = 3.75;
+const HALF = ROAD_HALF;
 const PIECES: RoadPiece[] = [
   [34, 0, .12], [28, 0, .17], [16, 1 / 44, .17], [50, 1 / 44, .145], [22, 0, .16], [46, 0, .215],
   [24, -1 / 72, .20], [40, -1 / 72, .16], [22, 0, .145], [34, 0, .15], [78, 0, .225],
@@ -194,10 +194,11 @@ function skull(kit: RoadKit, x0: number, z0: number, heading: number, tall: numb
 
 // ---- what is on it ----------------------------------------------------------------------------------------------------
 
-/** The way a good rider takes the road: wide before a bend, close to the inside in it, and out again. */
+/** The way a good rider takes the road: wide before a bend, close to the inside in it, and out again. Set out on a road of the
+ * old width. */
 const LINE: SoftTable = [[0, 0], [44, -.6], [64, -1.7], [98, 2.2], [126, 2], [152, -1], [186, 0], [212, 1.8], [246, -2.2], [270, -1.7], [292, -1.3], [336, -1.5], [354, .9], [398, 2], [438, -2.3], [462, -1.6], [482, 1.2],
   [506, -1.8], [552, 2.3], [604, 2], [632, -1.2], [664, 1.9], [708, -2.2], [738, -1.4], [762, 1.2], [780, 1.2], [803, -2.1], [818, -2.1], [838, .6], [900, 0], [934, -1.5], [958, 1.9], [984, -.8], [1010, 0], [1100, 0]];
-const line = (s: number): number => readTable(LINE, s);
+const line = (s: number): number => readTable(LINE, s) * WIDER;
 
 function dress(kit: RoadKit): void {
   const made = new RoadScenery(kit, { sun: SUN, wind: [.86, .5], seed: 7741, grain: TARMAC }), { random } = made, length = COAST_ROAD.length;
@@ -212,13 +213,13 @@ function dress(kit: RoadKit): void {
   // (where other riders threw their boards across, just before each bend that needs it: from, how far out, to, which way)
   const thrown = [[214, 1.5, 238, -1], [396, 1.8, 424, -1], [402, .9, 428, -1], [500, -1.5, 526, 1], [507, -.6, 530, 1], [664, 1.7, 690, -1], [941, -1.2, 955, 1]] as const;
   for (let s = 14; s < length - 20; s += 18 + random() * 34) {
-    const right = random() < .5, long = 4 + random() * 12, a = right ? .25 + random() * .6 : -HALF + .35 + random() * .5, wide = 1.1 + random() * 1.5, tone = .92 + random() * .22;
+    const right = random() < .5, long = 4 + random() * 12, a = right ? .25 + random() * .6 : -HALF + .35 + random() * .5, wide = (1.1 + random() * 1.5) * WIDER, tone = .92 + random() * .22;
     if (!thrown.some(([from, , to]) => s < to + 1 && s + long > from - 1)) made.patch(s, s + long, a, Math.min(a + wide, right ? HALF - .3 : -.25), shade(mend, tone), .05);
   }
   for (let s = 8; s < length - 14; s += 6 + random() * 12) {
     // Most cracks run across the road, nearly straight, and shiver: that is how a road on a hillside goes. A few wander
     // along it for a short way.
-    const across = random() < .74, seed = random() * 99, start = -HALF + .25 + random() * HALF * (across ? .9 : 1.5), n = across ? 14 + Math.floor(random() * 12) : 10 + Math.floor(random() * 9), by = across ? .27 : .5;
+    const across = random() < .74, seed = random() * 99, start = -HALF + .25 + random() * HALF * (across ? .9 : 1.5), n = across ? 14 + Math.floor(random() * 12) : 10 + Math.floor(random() * 9), by = across ? .27 * WIDER : .5;
     const at = (i: number): [number, number] => across
       ? [s + noise(seed, i * .22) * .5 + noise(seed + 3, i * .9) * .17, clamp(start + i * by, -HALF + .1, HALF - .1)]
       : [s + i * by, clamp(start + noise(seed + 5, i * .13) * .7 + noise(seed + 8, i * .9) * .17, -HALF + .1, HALF - .1)];
@@ -228,14 +229,14 @@ function dress(kit: RoadKit): void {
   made.joints(4, length, seam);
   for (const side of [-1, 1] as const) made.crumble(0, length, side, shade(DIRT, .95), .62);
   for (const [s, u, to, k] of thrown) for (const pair of [0, .55])
-    made.skid(Array.from({ length: 15 }, (_, i): [number, number] => { const t = i / 14; return [mix(s, to, t), u + pair * k * smooth(0, .3, t) + k * 1.3 * t * t]; }), .13, tint('#3f3b3e'));
+    made.skid(Array.from({ length: 15 }, (_, i): [number, number] => { const t = i / 14; return [mix(s, to, t), u * WIDER + pair * k * smooth(0, .3, t) + k * 1.3 * t * t]; }), .13, tint('#3f3b3e'));
 
   // (a line to start from, and a band of squares to finish on)
   const white = tint('#d9d1c0');
   for (const s of [334, 476, 638]) made.slow(s);
   made.barrier(2.4);
   made.patch(12, 12.45, -HALF + .34, HALF - .34, white, .02);
-  for (const row of [0, 1]) for (let i = 0; i < 10; i++) made.patch(COAST_FINISH - 1.6 + row * .7, COAST_FINISH - .9 + row * .7, -3.4 + i * .68, -2.72 + i * .68, (i + row) % 2 ? tar : white, .015);
+  made.chequers(COAST_FINISH, tar, white);
 
   // POSTS AND SIGNS.
   made.posts(36, length - 6, -(HALF + .98), 13, railed);
@@ -249,7 +250,7 @@ function dress(kit: RoadKit): void {
 
   // THE TOP OF THE ROAD: a lay-by, a bench, big stones along its edge, and a fair warning.
   for (let s = 1; s < 30; s += 1.9) made.stone(s, -(HALF + 8.5 * layBy(s + 1) + .9 + random() * .3), .48 + random() * .24, shade(PALE, .9), .72);
-  const bench = made.stand(17, -9.4, { turn: -90 }), wood = tint('#8d6a4a');
+  const bench = made.stand(17, -(HALF + 5.65), { turn: -90 }), wood = tint('#8d6a4a');
   for (const [mid, size] of [[[0, .46, 0], [1.9, .07, .46]], [[0, .86, -.24], [1.9, .3, .06]], [[-.7, .2, 0], [.1, .5, .42]], [[.7, .2, 0], [.1, .5, .42]]] as [Point3, Point3][]) made.box(made.facets(17, 8, 10), bench, mid, size, wood);
   made.warning(27, -(HALF + 1.6), 'skull');
 
@@ -264,7 +265,9 @@ function dress(kit: RoadKit): void {
     const right = COAST_ROAD.at(s);
     made.tree(s, HALF + 2.9 + random() * 2.6, 7 + random() * 2.6, dark, light, [-Math.cos(right.heading) * 3.6, -Math.sin(right.heading) * 3.6]);
   }
-  for (const [s, u, h] of [[634, -7.2, 8.6], [641, -8.6, 7.4], [672, -7.4, 8], [298, -15, 9], [330, -19, 8], [352, -14, 9.4], [377, -18, 8.2], [470, 13, 8], [476, 17, 9], [752, 12, 8.6], [796, 14, 7.8], [852, 10, 8.4], [888, 15, 9], [990, 13, 8]] as const) made.tree(s, u, h, dark, light);
+  // (each by its metre, its side, how far off the asphalt it stands, and its height)
+  for (const [s, side, out, h] of [[634, -1, 3.45, 8.6], [641, -1, 4.85, 7.4], [672, -1, 3.65, 8], [298, -1, 11.25, 9], [330, -1, 15.25, 8], [352, -1, 10.25, 9.4], [377, -1, 14.25, 8.2], [470, 1, 9.25, 8], [476, 1, 13.25, 9], [752, 1, 8.25, 8.6],
+    [796, 1, 10.25, 7.8], [852, 1, 6.25, 8.4], [888, 1, 11.25, 9], [990, 1, 9.25, 8]] as const) made.tree(s, side * (HALF + out), h, dark, light);
 
   // GRASS, BRUSH AND STONES. In drifts, thickest a pace from the asphalt, and thin where the hill is cut to the rock.
   const straw = tint('#8f6b30'), bright = tint('#f0c766'), sage = tint('#5c6440'), silver = tint('#a9a877');
@@ -329,7 +332,7 @@ function dress(kit: RoadKit): void {
     for (const side of [-1, 1]) made.rib(s, side * (HALF + 3.5) * (.88 + .12 * big), 9.4 * big, 1.5, .5 * big, 3.6, i === 2 && side < 0 ? .3 : i === 5 && side > 0 ? .62 : 1);
   }
   // One rib has come down along the edge of the road. It lifts whoever grinds it to what hangs past its end.
-  made.bone(Array.from({ length: 15 }, (_, i): [number, number, number] => { const t = i / 14; return [1014 + 27 * t, -3.05 + .5 * t + .35 * Math.sin(t * Math.PI), .12 + 1.75 * t ** 1.7]; }), .3);
+  made.bone(Array.from({ length: 15 }, (_, i): [number, number, number] => { const t = i / 14; return [1014 + 27 * t, .7 - HALF + .5 * t + .35 * Math.sin(t * Math.PI), .12 + 1.75 * t ** 1.7]; }), .3);
   made.flush();
 }
 
@@ -338,31 +341,32 @@ function stock(kit: RoadKit): void {
   // it, and along the straights where a tuck pays. Every piece is drawn by itself, so there are no more than teach.
   for (const [from, count, every] of [[44, 5, 5], [100, 5, 5], [162, 5, 5], [212, 4, 5], [244, 4, 5], [304, 5, 6], [384, 4, 5], [431, 5, 4], [498, 4, 4], [546, 5, 5], [698, 5, 4.5], [780, 4, 4], [807, 4, 4],
     [868, 6, 6], [949, 4, 4], [1054, 5, 4.5]] as const) kit.fruit(from, from + (count - .5) * every, every, line);
-  const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
+  /** `side` 1 is the right, and it stands so far in from the end of the asphalt. */
+  const crate = (s: number, side: 1 | -1, inside: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, side * (HALF - inside), -.06), kind, grp: 8, nm: 'Crate by the road' });
   // (it hangs too high for a plain ollie from the road)
-  kit.add({ t: 'crystal', p: kit.point(1045, -2.5, 5), grp: 8, nm: 'The crystal past the fallen rib' });
+  kit.add({ t: 'crystal', p: kit.point(1045, 1.25 - HALF, 5), grp: 8, nm: 'The crystal past the fallen rib' });
   // Fruit on top of the first rail shows what a rail is for.
   for (let s = 104; s < 130; s += 6) kit.add({ t: 'wumpa', p: kit.point(s, -(HALF + .42), 1.75), grp: 8 });
-  crate(232, 3.1); crate(236, 3.2);
-  crate(300, -3.2); crate(479, -3); crate(483, -3.1);
-  crate(646, 3); crate(766, -3.1); crate(770, -3.2); crate(880, -3.2, 'life');
+  crate(232, 1, .65); crate(236, 1, .55);
+  crate(300, -1, .55); crate(479, -1, .75); crate(483, -1, .65);
+  crate(646, 1, .65); crate(766, -1, .65); crate(770, -1, .55); crate(880, -1, .55, 'life');
 }
 
 /** Who else is on the road, and where he meets them. One thing at a time, each with a way past it that is the good line,
- * until the two that meet on the long ledge: between those is the way. */
+ * until the two that meet on the long ledge, both close to the middle: between those is the way. */
 const TRAFFIC: RoadMeeting[] = [
   { kind: 'cart', at: 112, way: 'up', speed: 13 }, { kind: 'cart', at: 204, way: 'up', speed: 14 },
   { kind: 'cones', at: 296, side: 1, length: 42 }, { kind: 'cart', at: 384, way: 'up', speed: 14 },
   { kind: 'cart', at: 588, way: 'down', speed: 7.5 }, { kind: 'cart', at: 650, way: 'up', speed: 15 },
   { kind: 'stones', at: 812, from: 1 },
-  { kind: 'cart', at: 914, way: 'down', speed: 12.5 }, { kind: 'cart', at: 914, way: 'up', speed: 15 },
+  { kind: 'cart', at: 914, way: 'down', speed: 12.5, lane: 2.1 }, { kind: 'cart', at: 914, way: 'up', speed: 15, lane: -2.1 },
 ];
 
 function buildComponents(): CustomComponent[] {
   const kit = new RoadKit(LAND);
   kit.road(); kit.verges();
-  kit.paint([-HALF + .24, HALF - .24], .1, tint('#e4dccb', .9), undefined, 0, COAST_ROAD.length, .5);
-  kit.paint([-.11, .11], .09, tint('#dda23a', .95), undefined, 0, COAST_ROAD.length, .42);
+  kit.paint([-HALF + .24, HALF - .24], .1 * WIDER, tint('#e4dccb', .9), undefined, 0, COAST_ROAD.length, .5);
+  kit.paint([-.11 * WIDER, .11 * WIDER], .09 * WIDER, tint('#dda23a', .95), undefined, 0, COAST_ROAD.length, .42);
   kit.country([-330, -1130, 860, 260], 8, { floor: SEA - 14, most: 335 });
   sea(kit);
   capes(kit, [
@@ -374,12 +378,13 @@ function buildComponents(): CustomComponent[] {
   kit.spine();
   kit.finish(COAST_FINISH);
   // Each on a straight, a stride to one side of the good line, with room ahead for a rider who is put back there at 14 m/s.
-  kit.checkpoint(178, 1.7, 'Above the first drop');
-  kit.checkpoint(349, 1.3, 'Past the first trees');
-  kit.checkpoint(487, -1.5, 'Out of the gap');
-  kit.checkpoint(649, 1.4, 'Past the horseshoe');
-  kit.checkpoint(856, 0, 'The long ledge'); // (between the two lanes: a cart goes by it on its way to him)
-  kit.add({ t: 'clock', p: kit.point(18, -2.4, .02), grp: 8, nm: 'Trial clock' });
+  kit.checkpoint(178, 1.7 * WIDER, 'Above the first drop');
+  kit.checkpoint(349, 1.3 * WIDER, 'Past the first trees');
+  kit.checkpoint(487, -1.5 * WIDER, 'Out of the gap');
+  // (these two between the lanes: carts go by them in their own)
+  kit.checkpoint(649, 0, 'Past the horseshoe');
+  kit.checkpoint(856, 0, 'The long ledge');
+  kit.add({ t: 'clock', p: kit.point(18, -2.4 * WIDER, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 
