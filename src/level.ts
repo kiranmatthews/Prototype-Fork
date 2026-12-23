@@ -6386,7 +6386,7 @@ export class Level {
     const banked = this.activeCheckpoint?.savedSetPieces;
     this.setPieces.reset(hard ? null : course && start !== null
       ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity)
-      : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed);
+      : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed, banked);
     this.syncSurfaceEdgeRails();
   }
   private setPieceImpact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void {

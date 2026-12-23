@@ -94,6 +94,9 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   fresh(); assert.ok(player.warpCheckpoint(l, 1));
   assert.deepEqual([drop.phase, drop.solid, leave.phase, leave.solid, S.bodies.find(b => b.cue.by === 'boulder' && b.phase !== 'ready')], ['done', true, 'done', false, undefined], 'skipped on: as if he had come by');
   tick(.1, l.checkpoints[0].spawnPos.z); assert.ok(player.warpCheckpoint(l, -1)); assert.deepEqual([...new Set(S.bodies.map(b => b.phase))], ['ready'], 'and back at the start, though a checkpoint is active');
+  player.respawn(l, false); assert.deepEqual([drop.phase, leave.phase, wall.phase], ['ready', 'ready', 'ready'], 'skipped to, his checkpoint had seen nothing happen');
+  fresh(); tick(3, -10); tick(.1, l.checkpoints[0].spawnPos.z); l.activateCheckpoint(l.checkpoints[0], 0); assert.ok(player.warpCheckpoint(l, -1)); assert.equal(drop.phase, 'ready'); player.respawn(l, false);
+  assert.deepEqual([drop.phase, drop.solid, leave.phase, leave.solid, wall.phase], ['done', true, 'done', false, 'ready'], 'he goes back to the start and dies there: at his checkpoint it is as it was when he took it');
   // What has begun to count when he dies comes all the same: he is behind its trigger afterwards.
   fresh(); const loose = body('wheel that breaks loose'); tick(.2, -60); assert.equal(loose.phase, 'waiting'); const stood = loose.home.position; let shaken = 0; for (let i = 0; i < 30; i++) { tick(1 / 60, -60); shaken = Math.max(shaken, loose.mesh.position.distanceTo(stood)); }
   assert.ok(shaken > .02, `a wheel trembles too before it goes (${shaken.toFixed(3)} m)`); S.reset(behind(-65), []); assert.equal(loose.phase, 'done', 'its delay had begun'); assert.ok(loose.mesh.position.distanceTo(stood) > 4.9);
@@ -105,6 +108,7 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   const [bridge, bar] = open.setPieces.bodies, go = to => { for (let i = 0; i < 90; i++) { player.pos.set(0, 0, to); open.playerPos.copy(player.pos); open.update(1 / 60); } };
   go(-10); assert.equal(bridge.phase, 'done'); open.activateCheckpoint(open.checkpoints[0], 0); go(-50); assert.equal(bar.phase, 'done');
   open.reset(false); assert.deepEqual([bridge.phase, bridge.solid, bar.phase, bar.solid], ['done', true, 'ready', false], 'back at the checkpoint the bridge he let down is still down, and the gate beyond it is open again');
+  open.resetSetPieces(true); assert.equal(bridge.phase, 'ready'); open.reset(false); assert.deepEqual([bridge.phase, bar.phase], ['done', 'ready'], 'and also after a skip back to the start');
   open.reset(true); assert.deepEqual([bridge.phase, bar.phase], ['ready', 'ready']); open.dispose();
   // A jolt that came while he was down belongs to the picture before the retry, in a level with no set pieces as well.
   const bare = new Level(scene, { id: 'bare', name: 'Bare', data: { v: 1, name: 'Bare', spawn: [0, .1, 6], killY: -40, components: level.components.slice(0, 2) } }); bare.cameraQuake = .8; bare.reset(false); assert.equal(bare.takeCameraQuake(), 0); bare.dispose();

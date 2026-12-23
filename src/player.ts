@@ -1288,6 +1288,8 @@ interface LedgeTop {
   vert?: boolean;
   /** Ground that no board is brought to (level.ts, feetOnly). */
   feetOnly?: boolean;
+  /** A piece of the scenery with a cue (setPieces.ts): when it goes, so does the hold on it. */
+  piece?: THREE.Object3D;
 }
 
 /** Compare the two walkable surfaces at the same point on their shared edge. */
@@ -2835,6 +2837,7 @@ export class Player {
   private readonly ledgeAnchor = new THREE.Vector3(); // hang position (hands at the lip)
   private readonly ledgeLanding = new THREE.Vector3(); // validated feet point inward of the lip
   private ledgeMoverId: number | undefined; // moving support carried while hanging/climbing
+  private ledgePiece: THREE.Object3D | undefined; // set piece he holds on to
   private ledgeCrumbleId: number | undefined; // falling crumble support carried while hanging/climbing
   private ledgeCrumbleVy = 0; // vertical speed inherited if releasing from a falling crumble
   /** The slot step whose edge he hangs from: it carries him, and its wall knocks him off. */
@@ -7143,7 +7146,7 @@ export class Player {
     this.ledgeCoolT = 0;
     this.ledgeEaseT = 0;
     this.ledgeLanding.set(0, 0, 0);
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgePose = 0;
     this.ledgePhase = 'grip';
     this.vertRun = null; this.vertRunScan = null; this.vertRunCoolT = 0; this.vertRunStallT = 0; this.vertRunBlend = 0; this.vertRunGripped = false; this.ledgeOnVert = false;
@@ -18302,7 +18305,7 @@ export class Player {
     this.ropeObj = null;
     this.ladderGrip = this.releasedLadder = null;
     this.ledgeT = 0;
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgeClimbQueued = false;
     this.hangClipName = null;
     this.hangExitW = 0;
@@ -24183,7 +24186,7 @@ export class Player {
     this.raycaster.far = Math.max(0.05, rayTop - rayBottom);
     const hits = this.raycaster.intersectObjects(level.parkSurfaces?.nearby(x,z) ?? level.groundMeshes, false);
     for (const hit of hits) {
-      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean };
+      const data = hit.object.userData as { halfpipe?: unknown; pipeDeck?: unknown; vert?: boolean; ledgeGrab?: boolean; ledgeReceiverDrop?: number; feetOnly?: boolean; cued?: boolean };
       const vert = !!data.halfpipe || !!data.pipeDeck || data.vert === true;
       if ((!this.ledgeOnVert && vert) || !hit.face || (!landingReceiver && data.ledgeGrab === false)) continue;
       LEDGE_FACE_NORMAL.copy(hit.face.normal)
@@ -24201,7 +24204,7 @@ export class Player {
         receiverDrop: data.ledgeReceiverDrop,
         slope: LEDGE_FACE_NORMAL.y < .9999 && !legacyLedgeReplay()
           ? new THREE.Plane().setFromNormalAndCoplanarPoint(LEDGE_FACE_NORMAL, hit.point) : undefined,
-        vert, feetOnly: data.feetOnly === true,
+        vert, feetOnly: data.feetOnly === true, piece: data.cued === true ? hit.object : undefined,
       };
     }
     return null;
@@ -24526,7 +24529,7 @@ export class Player {
     if (resolvedLip === null) return false;
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = resolvedLip.piece; this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeHasHangingRoom(level)) return false;
     return this.commitLedgeCatch(level);
@@ -24748,7 +24751,7 @@ export class Player {
       this.transitionBelowLip(level, fx, resolvedLip.y, fz, basis.nx, basis.nz));
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = resolvedLip.y;
-    this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = resolvedLip.piece; this.ledgeMoverId = resolvedLip.moverId; this.ledgeSlotStepId = resolvedLip.slotStepId; this.ledgeCrumbleId = resolvedLip.crumbleId; this.ledgeCrumbleVy = 0;
     this.ledgeAnchor.y = resolvedLip.y - LEDGE_HANG_DEPTH;
     if (!this.ledgeCaughtVert && !this.ledgeHasHangingRoom(level)) return false;
     if (!legacyGeometryReplay()) this.ledgeOnVert = this.ledgeCaughtVert;
@@ -25138,7 +25141,7 @@ export class Player {
         const held = this.resolveLedgeSupport(level, this.ledgeAnchor, basis, W.lipY, this.ledgeLanding);
         if (held) {
           this.ledgeNormal.set(basis.nx, 0, basis.nz);
-          this.ledgeLip = held.y; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
+          this.ledgeLip = held.y; this.ledgePiece = held.piece; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
           // (caught from against the face: the catch eases him out from it onto his arms)
           this.pos.x -= dx * 0.2; this.pos.z -= dz * 0.2;
           if (this.commitLedgeCatch(level)) return 'taken';
@@ -25221,7 +25224,7 @@ export class Player {
     plan.sample(0, this.vertRun.frame);
     this.vertRunScan = null;
     this.ledgeLip = W.lipY;
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.ledgePhase = 'vert';
     this.ledgeEaseT = 0; this.ledgeClimbT = 0; this.ledgeClimbK = 0; this.ledgeAwayT = 0; this.ledgeShimmy = 0;
     this.ledgeClimbQueued = false; this.ledgeSourceSeconds = 0; this.ledgeRestSeconds = 0; this.ledgeReachLift = this.ledgeReachNeed = 0;
@@ -25336,7 +25339,7 @@ export class Player {
       this.ledgeAnchor.copy(this.pos);
       const held = this.resolveLedgeSupport(level, this.ledgeAnchor, basis, run.plan.wall.lipY, this.ledgeLanding);
       if (held) {
-        this.ledgeLip = held.y; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
+        this.ledgeLip = held.y; this.ledgePiece = held.piece; this.ledgeMoverId = held.moverId; this.ledgeSlotStepId = held.slotStepId; this.ledgeAnchor.y = held.y - LEDGE_HANG_DEPTH;
         this.commitLedgeCatch(level);
         // The hang's own catch opens by easing a falling body onto the lip and dropping it to its
         // dead hang. He is on the lip and in his dead hang already: it is entered there, and what
@@ -26569,6 +26572,7 @@ export class Player {
   private stepHang(dt: number, input: Input, level: Level): void {
     this.runTime += dt;
     this.ledgeSourceSeconds += dt;
+    if (this.ledgePiece?.userData.standing === false) { this.ledgeLetGo(); this.measurePlanar(dt); return; }
     if (this.ledgeMoverId !== undefined) {
       const carry = level.moverCarryTransform(this.ledgeMoverId);
       if (carry?.matrix) {
@@ -26720,7 +26724,7 @@ export class Player {
         this.jumpReleaseRearmRequired = this.rawInput.jumpHeld;
         this.speed = 0;
         this.ledgeCoolT = 0.35;
-        this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+        this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
         this.prevPos.copy(this.pos); // fresh sweep origin ON the deck — no back-clip
         sfx.play(this.supportSound()+'.walk1', 0.6, 1.05);
         this.emitDust(3);
@@ -26791,7 +26795,7 @@ export class Player {
           this.ledgeAnchor.y = lip.y - LEDGE_HANG_DEPTH;
           this.ledgeLanding.copy(LEDGE_LANDING);
           this.ledgeLip = lip.y;
-          this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId; this.ledgeCrumbleId = lip.crumbleId;
+          this.ledgePiece = lip.piece; this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId; this.ledgeCrumbleId = lip.crumbleId;
           if (lip.crumbleId !== undefined) level.touchCrumble(lip.crumbleId);
           didShimmy = true;
         }
@@ -26848,7 +26852,7 @@ export class Player {
     this.ledgeAnchor.copy(LEDGE_CANDIDATE);
     this.ledgeNormal.set(basis.nx, 0, basis.nz);
     this.ledgeLip = lip.y;
-    this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId; this.ledgeCrumbleId = lip.crumbleId;
+    this.ledgePiece = lip.piece; this.ledgeMoverId = lip.moverId; this.ledgeSlotStepId = lip.slotStepId; this.ledgeCrumbleId = lip.crumbleId;
     if (lip.crumbleId !== undefined) level.touchCrumble(lip.crumbleId);
     this.ledgeAnchor.y = lip.y - LEDGE_HANG_DEPTH;
     this.ledgeLanding.copy(LEDGE_LANDING);
@@ -26904,7 +26908,7 @@ export class Player {
     this.vVel = fromFallingJump
       ? Math.max(LEDGE_OFF.hop, TUNING.jumpVelocity * 0.72 + fallCarry * 0.35)
       : LEDGE_OFF.hop + fallCarry;
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.speed = 0;
     this.walkVelocity.set(0, 0, 0);
     this.walkIntent.set(0, 0, 0);
@@ -27040,7 +27044,7 @@ export class Player {
     this.state = 'air';
     this.grounded = false;
     this.vVel = Math.min(-0.5, carryVy);
-    this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
+    this.ledgePiece = this.ledgeMoverId = undefined; this.ledgeSlotStepId = undefined; this.ledgeCrumbleId = undefined; this.ledgeCrumbleVy = 0;
     this.speed = 0;
     this.walkVelocity.set(0, 0, 0);
     this.walkIntent.set(0, 0, 0);
