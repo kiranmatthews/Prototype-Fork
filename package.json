@@ -38,7 +38,7 @@
     "check:campaign": "node tools/test-retired-race-slots.mjs && node tools/test-six-island-campaign.mjs && node tools/test-secret-course-roster.mjs && node tools/test-inside-your-room-retirement.mjs && node tools/test-level-retirement.mjs && node tools/test-map-archipelago.mjs && node tools/test-playtest-level-flow.mjs && node tools/test-campaign-flow.mjs && node tools/test-secret-combo-gems.mjs && node tools/test-save-slot-previews.mjs && node tools/test-time-medals.mjs && node tools/test-map-level-presentation.mjs && node tools/test-collectible-specular.mjs && node tools/test-campaign-death-flow.mjs && node tools/test-campaign-collectible-visibility.mjs && node tools/test-campaign-performance.mjs && node tools/test-warp-room-return.mjs && node tools/test-gouraud-context-presets.mjs && node tools/test-game-flow-surface.mjs && node tools/test-game-flow-results.mjs && node tools/test-results-presentation.mjs && node tools/test-game-flow-interaction.mjs && node tools/test-game-flow-vortex.mjs && node tools/test-presentation-loading.mjs && node tools/test-bonus-polish.mjs",
     "check:chimeworks": "node tools/test-chimeworks.mjs",
     "check:slipstream": "node tools/test-slipstream-descent.mjs && node tools/test-slipstream-descent.mjs --high-route",
-    "check:set-pieces": "node tools/test-set-pieces.mjs",
+    "check:set-pieces": "node tools/test-set-pieces.mjs && node tools/test-set-piece-editing.mjs",
     "check:bank-landings": "node tools/test-bank-landings.mjs",
     "check:bail-pit": "node tools/test-bail-pit.mjs",
     "check:bail-wedge": "node tools/test-bail-wedge.mjs",

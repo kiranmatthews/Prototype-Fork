@@ -3064,7 +3064,7 @@ export class Editor {
   }
 
   private trimHistory(): void {
-    // JSON is ASCII, one byte a character. The largest courses are 6 million characters: ten steps of one of those.
+    // One byte a character, two when a name holds one beyond Latin-1. The largest courses are 6 million characters: ten steps of one of those.
     const maxChars = 64 * 1024 * 1024;
     let chars = [...this.undoStack, ...this.redoStack].reduce((n, v) => n + v.length, 0);
     while (chars > maxChars && this.undoStack.length + this.redoStack.length > 1) {
@@ -3921,7 +3921,7 @@ export class Editor {
             c.t === "wallpath" && c.closed === true,
           )
         : null;
-    if (c.pts) {
+    if (c.pts && c.t !== "stone") { // (moveSetPiece has scaled a stone's route)
       // drawn nodes are authored in world XZ around p; radius + per-node height ride along
       c.pts = c.pts.map((pt) => {
         const q = [...pt] as number[];
@@ -4083,6 +4083,7 @@ export class Editor {
             c.axis === "y" ? sy : c.axis === "z" ? sz : sx;
           c.amp = Math.max(0, c.amp * travelScale);
         }
+        if (c.orbit) c.orbit = [c.orbit[0] * (c.axis === "y" || c.axis === "z" ? sx : sy), c.orbit[1] * (c.axis === "z" ? sy : sz)];
         break;
       case "stone":
         if (c.range != null)
@@ -4746,7 +4747,7 @@ export class Editor {
       c.range = c.range ?? 12;
     } else if (c.t === "stone") {
       c.range = c.range ?? 20;
-      c.radius = c.radius ?? 0.9;
+      c.radius = c.radius ?? (c.cue ? 4 : 0.9); // (one that rolls a route is a boulder)
     } else if (c.t === "mover") c.amp = c.amp ?? 4;
     else if (c.t === "firetiki") {
       c.range ??= 7.1; c.cycle ??= 7.8; c.amp ??= 28; c.w ??= 1;
@@ -7336,6 +7337,15 @@ export class Editor {
     return row;
   }
 
+  /** A yaw typed into the panel turns a piece about its own point, and its trigger, hinge and motion with it. */
+  private setYaw(c: CustomComponent, yaw: number): void {
+    const by = yaw - (c.yaw ?? 0), a = THREE.MathUtils.degToRad(by), cos = Math.cos(a), sin = Math.sin(a), [cx, , cz] = c.p;
+    const turned = (x: number, z: number): [number, number] => [x * cos + z * sin, z * cos - x * sin];
+    if (Number.isFinite(by)) moveSetPiece(c, ([x, y, z]) => { const [tx, tz] = turned(x - cx, z - cz); return [Math.round((cx + tx) * 100) / 100, y, Math.round((cz + tz) * 100) / 100]; },
+      ([x, y, z]) => { const [tx, tz] = turned(x, z); return [tx, y, tz]; }, by);
+    c.yaw = yaw;
+  }
+
   // Rotate the whole selection 90° about its center — the way you turn a
   // stretch of course sideways for a side-scroll zone. Positions orbit the
   // pivot; yaw-capable items add the turn; drawn shapes rotate their node
@@ -7410,7 +7420,7 @@ export class Editor {
       if (c.copies) c.copies = c.copies.map(([x, y, z, ...rest]) => { const [nx, nz] = rot(x, z); return [nx, y, nz, ...rest]; });
       if (c.t === "worldmap" || c.t === "terrain" || (c.t === "camnode" && c.cameraView)) {
         c.yaw = ((((c.yaw ?? 0) + deg) % 360) + 360) % 360;
-      } else if (c.pts) {
+      } else if (c.pts && c.t !== "stone") { // (a stone's route lies in the world: moveSetPiece has turned it)
         c.pts = c.pts.map((pt) => {
           const [nx, nz] = rot(pt[0], pt[1]);
           const out = [...pt] as typeof pt;
@@ -7451,11 +7461,18 @@ export class Editor {
           if (sign < 0) c.travelSign = -1;
           else delete c.travelSign;
         }
+        // An ellipse (kineticPose) knows no travelSign: its radii change places, and its deck starts a quarter
+        // further on or back, or goes round the other way. So a wheel and its buckets stay together.
+        if (c.orbit) {
+          c.orbit = [c.orbit[1], c.orbit[0]];
+          if (axis === "x" && deg === 90 || axis === "z" && deg === -90) { c.speed = -(c.speed ?? 0.6); c.phase = Math.PI / 2 - (c.phase ?? 0); }
+          else c.phase = (c.phase ?? 0) + (axis === "x" ? 1 : axis === "z" ? -1 : -Math.sign(deg)) * Math.PI / 2;
+        }
       }
       if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>{
         const [x,z]=rot(a[0]-cx,a[2]-cz);return [cx+x,a[1],cz+z];
       }) as NonNullable<CustomComponent["bridgeSpan"]>;
-      if (c.t === "stone") c.axis = c.axis === "x" ? "z" : "x";
+      if (c.t === "stone" && !c.cue) c.axis = c.axis === "x" ? "z" : "x";
       if (c.t === "camnode" && c.cameraView)
         for (const key of ["cameraPosition", "cameraTarget"] as const)
           if (c[key]) {
@@ -7828,7 +7845,7 @@ export class Editor {
         brow(
           "yaw °",
           () => prim.yaw ?? 0,
-          (cc, v) => (cc.yaw = v),
+          (cc, v) => this.setYaw(cc, v),
           15,
         );
       }
@@ -8315,7 +8332,7 @@ export class Editor {
     } else if (c.t === "mesh") {
       const clearLoop = (): void => { delete c.loopRadius; delete c.loopOffset; };
       const makeScenery = (): void => {
-        c.solid = false; delete c.outline;
+        c.solid = false; delete c.outline; delete c.solidSides; delete c.sweptLanding;
         delete c.gravityTrack; delete c.skateCamera; delete c.outOfBounds; delete c.lethal; delete c.to; delete c.exitYaw;
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
@@ -8378,7 +8395,7 @@ export class Editor {
             const scale: [number, number, number] = [...(c.s ?? [1, 1, 1])];
             scale[axis] = Math.max(0.001, value); c.s = scale;
           }, 0.1);
-      num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
+      num("yaw °", () => c.yaw ?? 0, value => this.setYaw(c, value), 15);
       if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
       if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
       boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
@@ -9727,7 +9744,7 @@ export class Editor {
         colorRow();
       }
     } else if (c.t === "stone") {
-      num(
+      if (!c.cue) num(
         "patrol ±z",
         () => c.range ?? 20,
         (v) => (c.range = Math.max(1, v)),
@@ -9735,13 +9752,13 @@ export class Editor {
       );
       num(
         "speed",
-        () => c.speed ?? 6,
+        () => c.speed ?? (c.cue ? 20 : 6),
         (v) => (c.speed = Math.max(0, v)),
         0.5,
       );
       num(
         "radius",
-        () => c.radius ?? 0.9,
+        () => c.radius ?? (c.cue ? 4 : 0.9),
         (v) => (c.radius = Math.max(0.2, v)),
         0.1,
       );

@@ -100,7 +100,7 @@ function validStaging(d:BoulderChaseData,finish:number):boolean {
         release.drop!==undefined&&!inRange(release.drop,0,90)||release.quake!==undefined&&!inRange(release.quake,0,1)||release.delay!==undefined&&!inRange(release.delay,0,10)||
         release.rolling!==undefined&&typeof release.rolling!=='boolean')return false;
       const from=at(release.from),trigger=at(release.at),end=rooms[index]?.entry??finish;
-      if(from>=trigger||trigger>=end||from<(rooms[index-1]?.entry??-.001)||trigger<(rooms[index-1]?.exit??0))return false;
+      if(from>=trigger||trigger>=end||rooms[index]&&from>=end-d.radius-.75||from<(rooms[index-1]?.entry??-.001)||trigger<(rooms[index-1]?.exit??0))return false;
     }
   }
   if(d.shots!==undefined){
@@ -396,13 +396,15 @@ export class BoulderChase {
     return weight;
   }
   get releaseCameraWeight():number {
-    const a=this.actors[this.stage];if(!a.index)return this.data.openingDrop&&a.drop>0?1:Math.min(1,a.reveal);
-    if(a.phase==='waiting'&&a.drop>0)return smooth((this.playerProgress-this.shelters[a.index-1].exit-2)/12);
+    const a=this.actors[this.stage],staged=this.data.releases?.[a.index];if(!a.index&&!staged)return this.data.openingDrop&&a.drop>0?1:Math.min(1,a.reveal);
+    if(a.phase==='waiting'&&a.drop>0)return smooth((this.playerProgress-(staged?a.cue-12:this.shelters[a.index-1].exit+2))/12);
     if(a.phase==='dropping')return 1;
     return Math.min(1,a.reveal);
   }
-  /** A rock that is to burst out of somewhere is out of sight until it moves: the runner may pass its hiding place. */
-  private concealed(a:ChaseBoulder):boolean {return a.rolling&&a.phase==='waiting';}
+  /** A rock that is to burst out of somewhere is out of sight until it moves: the runner may pass its hiding place.
+   * After a retry beyond its cue it waits on the open road instead, and starts from there like any other. */
+  private burstsOut(a:ChaseBoulder):boolean {return a.rolling&&a.trigger===a.cue;}
+  private concealed(a:ChaseBoulder):boolean {return this.burstsOut(a)&&a.phase==='waiting';}
   private place(a:ChaseBoulder):void {
     this.sampleBoulder(a.progress,a.stone.mesh.position).y+=this.data.radius+a.drop;
   }
@@ -479,7 +481,7 @@ export class BoulderChase {
         this.place(a);
         if(a.index===this.stage&&this.playerProgress>a.trigger){
           a.release-=dt;
-          if(a.release<=0){a.phase=a.drop>0?'dropping':'chasing';a.verticalSpeed=0;if(a.rolling)a.speed=a.pace;began=true;if(a.drop>0)this.events.push({kind:'release',actor:a});else this.collision(a);}
+          if(a.release<=0){a.phase=a.drop>0?'dropping':'chasing';a.verticalSpeed=0;if(this.burstsOut(a))a.speed=a.pace;began=true;if(a.drop>0)this.events.push({kind:'release',actor:a});else this.collision(a);}
         }continue;
       }
       if(a.phase==='dropping'){

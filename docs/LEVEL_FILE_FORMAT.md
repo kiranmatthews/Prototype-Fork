@@ -49,7 +49,7 @@ lead out of the picture.
 At 23 m/s he moves 0.38 m in one step, and a face of 55 degrees rises 0.55 m in that. The ordinary landing check can find him
 under it then, and he goes through. A solid `mesh` may set `sweptLanding: true`: each step of a flight is then swept against its
 slopes (10 to 78 degrees), and he comes down where he meets one, on his way up as well, and in the middle of a fall. Use it for
-carved banks, steep ramps and the ends of a pipe. A `vertramp` does this without being asked.
+carved banks, steep ramps and the ends of a pipe. A `vertramp` does this without being asked, unless it has `vert: false`.
 
 ## Side-on pipes
 
@@ -326,33 +326,37 @@ stands until it goes (`to`, `burst`).
 | `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
 | `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from` and for a stone |
 | `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
-| `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about a world point |
-| `seconds`, `ease` | Length of the move (0.05–30, default 1.2); `"fall"`, `"slide"`, `"launch"` or `"linear"` |
+| `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about an `axis` (three numbers from −1 to 1) through a world point |
+| `seconds`, `ease` | Length of the move (0.05–30, default 1.2); `"fall"` (default), `"slide"`, `"launch"` or `"linear"` |
 | `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder reaches it |
-| `hidden`, `gone` | Out of sight before the cue; out of sight after the move (`gone` goes with `to`, not with `from`) |
+| `hidden`, `gone` | Out of sight before the cue (a solid piece only if it arrives, with `from`); out of sight after the move (`gone` goes with `to`, not with `from`) |
 | `quake`, `dust` | Camera rumble (0–1); clouds of dust (0–12, default 1 for a solid piece) |
 
 A piece has exactly one of `from`, `to` and `burst`, except that `from` may add `burst`. A solid piece that arrives turns solid when
 it has landed; one that leaves stops being solid when it goes. The blocks of a `burst` fall to whatever ground is really below them.
-`cue` cannot be combined with `breakable`, `outline`, `invisible`, `loopRadius`, `cloudRoad` or `swimDepth`.
+He runs, rides, lands, grinds and hangs on a solid piece as on any other, but he does not climb onto it from a stand, and his board
+does not come to rest on it: a jump gets him up.
+`cue` cannot be combined with `breakable`, `outline`, `invisible`, `loopRadius`, `cloudRoad`, `swimDepth` or `bridgeSpan`, and neither
+`cue` nor `turning` with the painted parts (`paint`) of a `toonPark`.
 
 A `stone` with `pts` (points on the floor) needs a `cue`, and a stone with a `cue` needs `pts`: it rolls that route once at `speed`.
-Its cue takes only `by`, `zone`, `delay`, `shake`, `hidden`, `quake` and `dust`.
+Its cue takes only `by`, `zone`, `delay`, `quake` and `dust`. It has a `radius` of 4 m unless it says otherwise.
 
 **`turning`** on a `mesh` with `solid: false` keeps it turning for ever: `{axis, speed}`, degrees a second (±1080) about an axis
 through `p`. A `mover` with `orbit` may turn the other way with a negative `speed`: that is how a wheel carries its buckets.
 
 **After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
-fell. Everything a boulder breaks is whole again from where the next boulder waits.
+fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
+when he took his checkpoint stays.
 
-**In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning or copying it takes its zone, hinge and
-route along.
+**In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning, scaling or copying it takes its zone,
+hinge and route along.
 
 **`boulderChase`** also takes:
 
 | Field | Meaning |
 | --- | --- |
-| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off, `delay` seconds later (0–10). It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace, out of sight until then (its `drop` is 0 unless given) |
+| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off, `delay` seconds later (0–10). `from` comes before `at` on the road. `at` lies between the exit of the shelter before this chase and the entry of the one after it, and `from` no further back than the entry of the one before. It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace, out of sight until then (its `drop` is 0 unless given) |
 | `paceKeys` | Up to 256 `{at, pace}` in the order of the road (2–35 m/s), eased from one to the next: the boulder hangs back where the road asks for most and closes up where he is fast. A chase without keys keeps its pace from `paces` |
 | `shots` | Up to 256 keyframes `{at, distance, height, fov, orbit, lead, lift}` for one continuous camera, eased from one to the next along the road. `orbit` is degrees anticlockwise seen from above: 0 is ahead of the rider looking back at him, 180 is behind him. `lead` and `lift` move the point it looks at, down the road and up |
 | `courseCamera` | Up to 16 stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |

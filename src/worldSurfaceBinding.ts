@@ -127,9 +127,11 @@ export class WorldSurfaceBinding {
     const c=this.sources.component(mesh),native=this.groundSet.has(mesh)||mesh.userData.outlinedSurface===true||c?.t==='phasepad'||c?.t==='crumble'||c?.t==='spinbridge'||(c?.t==='slotstep'&&mesh.name==='slot step'),role=this.role(mesh,c,native);
     if(role==='none')return;
     const geometry=role==='trunk'?this.trunk(mesh.geometry):mesh.geometry;if(geometry.getAttribute('position').count<3)return;
-    const dynamic=mesh.userData.solidDynamic===true||!!c&&CHANGING.has(c.t)||mesh.userData.moverId!==undefined||mesh.userData.crumbleId!==undefined||mesh.userData.phasePadId!==undefined;
-    // Scenery with a cue stops nothing once it has burst or left.
-    const active=()=>this.sources.active?.(mesh)!==false&&(native&&c?.t!=='spinbridge'?this.groundSet.has(mesh):this.watched.has(mesh)&&!(mesh.userData.cued&&!mesh.visible));
+    // A piece with a cue is an obstacle only where it is authored, and it is bound there. On its way, or lying where
+    // it fell, it stops nothing. So no sweep has to look at hundreds of them anew; only a wheel never stands still.
+    const cued=mesh.userData.cued===true,placed=cued&&mesh.userData.wheel!==true;
+    const dynamic=mesh.userData.solidDynamic===true&&!placed||!!c&&CHANGING.has(c.t)||mesh.userData.moverId!==undefined||mesh.userData.crumbleId!==undefined||mesh.userData.phasePadId!==undefined;
+    const active=()=>this.sources.active?.(mesh)!==false&&(native&&c?.t!=='spinbridge'?this.groundSet.has(mesh):this.watched.has(mesh)&&(!cued||mesh.visible&&(!placed||mesh.userData.inPlace===true)));
     const keys=[mesh,...(c?[c]:[]),...(mesh.userData.cityAsset?[mesh.userData.cityAsset]:[])];
     const record:BoundMesh={surfaces:[],proxies:[],native,keys};this.bound.set(mesh,record);
     for(const key of keys)this.owners.set(key,(this.owners.get(key)??0)+1);

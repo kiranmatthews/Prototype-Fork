@@ -87,7 +87,7 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
     cue.quake !== undefined && !finite(cue.quake, 0, 1) || cue.dust !== undefined && !finite(cue.dust, 0, 12) ||
     cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
   const motions = [cue.from, cue.to, cue.from ? undefined : cue.burst].filter(motion => motion !== undefined).length;
-  if (rolling) return motions === 0 && cue.burst === undefined && cue.seconds === undefined && cue.ease === undefined && cue.gone === undefined;
+  if (rolling) return motions === 0 && [cue.burst, cue.seconds, cue.ease, cue.gone, cue.shake, cue.hidden].every(field => field === undefined);
   // A body that arrives stays: gone as well would leave a wall that nobody can see.
   if (cue.from && cue.gone) return false;
   return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
@@ -195,14 +195,16 @@ export class SetPieces {
   /** A wheel turns on its own axle, wherever a cue of its own may carry it. Call after `add` for a body with a cue. */
   addTurning(mesh: THREE.Mesh, turning: Turning): void {
     const body = this.bodies.find(b => b.mesh === mesh);
-    mesh.userData.solidDynamic = true;
+    mesh.userData.solidDynamic = mesh.userData.wheel = true;
     this.wheels.push({ mesh, home: mesh.quaternion.clone(), axis: new THREE.Vector3(...turning.axis).normalize(),
       speed: THREE.MathUtils.degToRad(turning.speed), body, amount: 0 });
   }
   /** Read off the level's clock, like the moving decks, so that decks and the wheel that carries them stay together. */
   private spin(time: number): void {
     for (const wheel of this.wheels) {
-      if (wheel.body) this.pose(wheel.body, wheel.amount); else wheel.mesh.quaternion.copy(wheel.home);
+      // (Where it is this step stays, trembling included: only its turn is laid on anew.)
+      if (wheel.body) { this.point.copy(wheel.mesh.position); this.pose(wheel.body, wheel.amount); wheel.mesh.position.copy(this.point); }
+      else wheel.mesh.quaternion.copy(wheel.home);
       wheel.mesh.quaternion.multiply(this.turn.setFromAxisAngle(wheel.axis, wheel.speed * time % (Math.PI * 2)));
     }
   }
@@ -214,8 +216,8 @@ export class SetPieces {
       bounds: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld),
       home: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone() },
       phase: 'ready', time: 0, solid: physical, blocks: null, pieces: null };
-    mesh.userData.solidDynamic = true;
-    mesh.userData.cued = true;
+    // Debris and a fallen rider's limbs meet it only `inPlace`, where it is authored (worldSurfaceBinding.ts).
+    mesh.userData.solidDynamic = mesh.userData.cued = mesh.userData.inPlace = true;
     this.bodies.push(body);
     return body;
   }
@@ -302,6 +304,7 @@ export class SetPieces {
   private pose(body: SetPieceBody, amount: number): void {
     const shift = body.cue.from ?? body.cue.to, { mesh, home } = body, wheel = this.wheels.find(w => w.body === body);
     if (wheel) wheel.amount = amount;
+    mesh.userData.inPlace = amount < .02;
     mesh.position.copy(home.position); mesh.quaternion.copy(home.quaternion);
     if (!shift || amount === 0) return;
     if (shift.turn) {
@@ -357,15 +360,19 @@ export class SetPieces {
     body.mesh.updateWorldMatrix(true, false);
   }
 
+  /** What a checkpoint remembers: which bodies have had their moment by now. */
+  happened(): boolean[] { return this.bodies.map(body => body.phase !== 'ready'); }
+
   /** `behind` answers whether a place lies before the restart, for a cue set off by the rider or by a
-   * boulder: what already happened there stays, everything ahead is whole again. */
-  reset(behind: ((point: THREE.Vector3, by: SetPieceCue['by']) => boolean) | null, parked: readonly RollingBody[] = []): void {
-    for (const body of this.bodies) {
+   * boulder: what already happened there stays, or what has begun its `delay`; everything ahead is whole again.
+   * `passed`: he was put beyond them (a skip), as if he had come by and set them off. */
+  reset(behind: ((point: THREE.Vector3, by: SetPieceCue['by'], index: number) => boolean) | null, parked: readonly RollingBody[] = [], passed = false): void {
+    for (const [index, body] of this.bodies.entries()) {
       const at = body.trigger.placed ? body.trigger.centre : body.bounds.getCenter(this.point);
-      const happened = body.phase !== 'ready' && body.phase !== 'waiting', broken = body.phase === 'broken';
+      const happened = body.phase !== 'ready' || passed && body.cue.by === 'runner', broken = body.phase === 'broken';
       const under = parked.some(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       const pressed = body.cue.by === 'boulder' && (body.trigger.placed ? parked.some(ball => body.trigger.touches(ball.position, ball.radius)) : under);
-      if (pressed || happened && behind?.(at, body.cue.by)) { this.clear(body); if (broken || under && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
+      if (pressed || happened && behind?.(at, body.cue.by, index)) { this.clear(body); if (broken || under && body.cue.from && body.cue.burst !== undefined) this.gone(body); else this.finish(body); }
       else this.rest(body);
     }
     for (const stone of this.stones) {

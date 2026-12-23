@@ -886,6 +886,7 @@ export interface CheckpointSnapshot {
   savedHitsRemaining: (number | undefined)[]; // partial multi-hit progress
   savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
+  savedSetPieces?: boolean[]; // set pieces that had already happened
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
   savedPoints: number;
@@ -3677,13 +3678,16 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     }
     // A route belongs to a stone that waits for its cue; a patrolling stone has none.
     if (component.t === 'stone' && (component.cue !== undefined) !== (component.pts !== undefined)) return null;
-    if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline)) return null;
+    if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline ||
+      source.toonPark !== undefined && component.paint !== undefined)) return null;
     if (component.cue !== undefined) {
       if (component.t === 'stone') {
         if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
             i > 0 && Math.hypot(...point.map((value, k) => value - component.pts![i - 1][k])) < .01) || (component.speed ?? 20) <= 0) return null;
       } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible ||
-        component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined) return null;
+        component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined || component.bridgeSpan ||
+        source.toonPark !== undefined && component.paint !== undefined ||
+        component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
     }
     if (component.outOfBounds !== undefined && (component.t !== 'mesh' || component.solid === false || component.lethal === true)) return null;
     if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&
@@ -6356,14 +6360,17 @@ export class Level {
     if (!this.setPieces.active) return;
     if (editing) this.setPieces.display(); else this.resetSetPieces(true);
   }
-  resetSetPieces(hard: boolean): void {
-    if (!this.setPieces.active) return;
+  resetSetPieces(hard: boolean, passed = false): void {
     this.cameraQuake = 0;
+    if (!this.setPieces.active) return;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
     // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
     const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
-    this.setPieces.reset(course && start !== null
-      ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity) : null, this.rollingBodies(true));
+    // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
+    const banked = this.activeCheckpoint?.savedSetPieces;
+    this.setPieces.reset(hard ? null : course && start !== null
+      ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity)
+      : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed);
     this.syncSurfaceEdgeRails();
   }
   private setPieceImpact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void {
@@ -12366,6 +12373,7 @@ export class Level {
       savedHitsRemaining: this.crates.map(c => c.hitsRemaining),
       savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
+      savedSetPieces: this.setPieces.happened(),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
       savedPoints: points,

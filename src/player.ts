@@ -7283,7 +7283,7 @@ export class Player {
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
     }
-    level.resetSetPieces(false);
+    level.resetSetPieces(!stop.cp, true);
     return true;
   }
 
