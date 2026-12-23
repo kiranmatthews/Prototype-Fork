@@ -19500,3 +19500,28 @@ Checks:
 - **Checks:** `npm run check:look` and `npm run check:editor-security` both run through to the end, all fourteen scripts of the second included. `test-rail-tightrope`, `test-rail-bars`, `npm run build` and `npm run check:release` pass (956,896,824 bytes in 3,383 files).
 - **Browser:** in the production build at MAX/native (1280 × 800), a user level with a strip turned 90° had a supported spawn. The board caught and held the grind on both lips, a rider dropped onto a lip on foot did not start a tightrope walk, and there were no console errors. With the real physics outside the browser, all four turns tried (0°, 80°, 90° and 270°) grind in both directions, where `main` had no lip at all for the last three.
 - **Still failing on `main`, untouched here:** `node tools/test-course-edge-policy.mjs jungle` reports one physical edge that cannot be caught. It does so with and without this change.
+
+## 2026-12-23 — Banana Bay (Grey Box): the layout drawn again
+
+**Prompt to playable took about 1 hour 22 minutes.** That is from the brief at 01:36 UTC to the final production build in a browser.
+
+- **Brief:** redo the Banana Bay grey box around gameplay, collision and the shape of the whole level. The old draft was long and straight, with far too much of it in view. Wanted: curves, caves and obstacles that break up the sight lines, stretches over sand, high cliff and water, ladder climbs and rope swings, low-stakes boardwalk gaps, pipes without a string of transfers, and at least twice the length.
+- **Layout:** one loop round a bay in 23 scenes, 2.9 km against 1.4 km. The [layout note](BANANA_BAY_GREYBOX.md) lists each scene, the colour code and the rules it keeps. The bonus room is unchanged; its pad is now in Smugglers' Cave.
+- **References:** *Crash Bandicoot 4*'s beach, peak and pirate levels and the first game's N. Sanity Beach, from written guides and their screenshots. What came over: close the road after a few landings and keep long views for landmarks, one idea to a place, short forks that rejoin, and rides as a rest between stretches on foot.
+- **Sight lines:** from every tenth metre, the play camera has 66 m of road in the picture on average, against 339 m before. Half the time the farthest road in view is 56 m away or less, against 400 m or more. The long views left are of the wreck, Banana Rock and the course beyond the bay.
+- **Played through:** a scripted player on the real `Player` and `Level` runs spawn to gate in one go, 183 moves, about six and a half minutes with its waits. It passes on time and with every button 2 and 4 steps late. It also climbs the mast to the crystal's perch, and climbs back from the shelf under the catwalk. It takes the plain line, so the side routes and most boxes are untested by it.
+- **Changed on the way:** the cliff walls first faced inwards and let the camera see through them. Rafts and ferries drifted slantwise, because a mover only knows the world's axes; the headings there are now square. A sea stack stood in the camera's path after the wreck.
+- **Checks:** `npm run check:levels`, `npm run build` and `npm run check:release` pass. In headless Chromium on the production build at 1280 × 720 native, with software rendering: spawn, walking, falling in the gorge and coming back, the bonus room in and out, and finishing at the gate, with no console errors. The return from the bonus room was called by script. `L` and `K` step between checkpoints there with the debug controls showing, and the game's own warp code lands on solid ground at all 24.
+- **Not judged:** how it feels in a person's hands. The gaps, the raft timings and the pace of the ride down the flume are measured, not felt.
+
+## 2026-12-23 — Slanted and round lips catch a near miss as square ones do
+
+Found while testing stepping stones and slanted pit edges for the Treehouse Trail grey box redesign (its own entry follows with that course).
+
+- **The fault:** a jump that came up a hand's breadth short was caught and climbed at a square edge, and fell past the same edge cut at a slant (from 15°) or rounded. Pressed against a slanted face, his travel is turned along the face, and the ledge probe followed that travel: beside the lip, never over it. The nearest misses fell while clumsier jumps were caught.
+- **The fix, in `src/player.ts`:** when the first probe finds nothing and a wall was met in the same step, the probe runs once more, straight up the face he is pressed against. Reach, timing and heights are the ones used everywhere else; `src/tuning.ts` is unchanged. It applies on foot only, and not in skate parks.
+- **Recordings:** the geometry policy is now 11. Runs recorded under 10 or earlier replay with the old rule, so saved ghosts and times keep their paths.
+- **New check:** `node tools/test-slanted-lip-catch.mjs` (44 s, also part of `npm run check:ledge`) takes seven running jumps with the real player, each 15 cm further back, at square, 15°, 22° and 40° lips and at eight-sided and round tops. All 42 land or climb out. On the commit before this one the first jump at the 15° lip falls.
+- **Checks:** diagonal ledges, ledge recovery, hands and crates, board and trampoline ledges, the skate park guard, jump cancellation replays, bonus landings, replay bails and Shopify Beach pass, as do `npm run build` and `npm run check:release`.
+- **Browser:** at MAX/native, a jump short of a 25° bank and one short of a round stone both catch, hang and climb out, with no console errors.
+- **Still failing on `main`, untouched here:** `tools/test-level-ledge-policy.mjs`, `tools/validate-ledge-traversal.mjs` and `tools/test-locomotion-replays.mjs` stop at the same assertions with and without this change.
