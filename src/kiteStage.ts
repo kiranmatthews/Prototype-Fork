@@ -159,7 +159,8 @@ export class KiteStage {
     const moving = this.settle(f);
     if (f.mode === 'foot') this.dismount(f, p);
     else if (moving) this.compose(f, p);
-    this.picture.take(p, f.forward, f.right);
+    this.picture.take(p, f.forward, f.right, this.host.kite());
+    this.picture.off[0] = this.s.open0.x; this.picture.off[1] = this.s.open1.x;
   }
 
   // ------------------------------------------------------------------------------------- what has just happened
@@ -566,9 +567,9 @@ export class KiteStage {
     this.host.gloves();
   }
 
-  /** Up, until none of its wheels is in the road (that goes through where they all stood). Soft sand gives under them,
-   * and over a brink there is nothing: out of either they are back up in a moment, but not in none. */
   private readonly wheel = new THREE.Vector3(); private readonly lift = new THREE.Vector3();
+  /** Up, until none of its wheels is in the road (which goes through where they all stood). Soft sand gives under them,
+   * and beyond a brink there is nothing: from either they come back up over a few steps, not at once. */
   private wheelsOut(f: KiteStageFrame, at: THREE.Vector3, turn: THREE.Quaternion, much: number): void {
     const up = this.lift.set(0, 1, 0).applyQuaternion(this.deckTurn), low = [0, 0], give = this.give;
     for (const along of [WHEELS, -WHEELS]) for (const across of [TRACK, -TRACK]) {

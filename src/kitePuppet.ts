@@ -294,8 +294,8 @@ export class KitePuppet {
     return Number.isFinite(d) ? d : 0;
   }
 
-  /** Keep a hand, or a foot to its toes, out of the surface facing `n` that goes through `on`. */
-  keepOut(limb: KiteLimb, n: THREE.Vector3, on: THREE.Vector3): void {
+  /** Keep a hand, or a foot to its toes, out of the surface facing `n` that goes through `on`: laid along it, or just moved. */
+  keepOut(limb: KiteLimb, n: THREE.Vector3, on: THREE.Vector3, lay = true): void {
     const foot = limb === this.legs[0] || limb === this.legs[1], tip = foot ? limb.end : limb.tip;
     const push = (by: number): void => {
       const to = tip.getWorldPosition(new THREE.Vector3()).addScaledVector(n, by);
@@ -308,7 +308,7 @@ export class KitePuppet {
       const deep = -this.clearance(n, on, limb.end);
       if (deep < .012) return;
       const toe = limb.tip.getWorldPosition(new THREE.Vector3()).sub(limb.end.getWorldPosition(this.v));
-      if (toe.dot(n) > 0 || !foot && pass > 1) { push(deep); continue; }
+      if (!lay || toe.dot(n) > 0 || !foot && pass > 1) { push(deep); continue; }
       // (his shoes are long, and so are his fingers: one that points into it is laid along it)
       const axis = toe.cross(n);
       if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0).applyQuaternion(this.turnOf(limb.end));
@@ -357,7 +357,10 @@ export class KitePicture {
   readonly places = KITE_JOINTS.map(() => new THREE.Vector3());
   readonly riderAt = new THREE.Vector3(); readonly riderTurn = new THREE.Quaternion();
   readonly forward = new THREE.Vector3(0, 0, -1); readonly right = new THREE.Vector3(1, 0, 0);
-  take(p: KitePuppet, forward: THREE.Vector3, right: THREE.Vector3): void {
+  /** The bar as it was drawn, and how far each hand (right, left) was off it. */
+  readonly barAt = new THREE.Vector3(); readonly barTurn = new THREE.Quaternion(); readonly off: [number, number] = [0, 0];
+  take(p: KitePuppet, forward: THREE.Vector3, right: THREE.Vector3, kite: { root: THREE.Object3D; bar: THREE.Object3D } | null): void {
+    if (kite) { kite.bar.updateWorldMatrix(true, false); this.barAt.setFromMatrixPosition(kite.bar.matrixWorld); this.barTurn.copy(kite.root.quaternion).multiply(kite.bar.quaternion); }
     this.forward.copy(forward); this.right.copy(right);
     this.bodyAt.setFromMatrixPosition(p.body.matrixWorld); p.turnOf(p.body, this.bodyTurn);
     this.hipsAt.setFromMatrixPosition(p.hips.matrixWorld);

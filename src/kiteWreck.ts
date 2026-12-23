@@ -11,6 +11,8 @@ const UP = new THREE.Vector3(0, 1, 0);
 const GRAVITY = 24;
 const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
 const smooth = (x: number): number => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+/** Where each limb begins among the joints, three to a limb: arms and then legs, right and left. */
+const LIMB = (['shoulder-right', 'shoulder-left', 'hip-right', 'hip-left'] as const).map(name => KITE_JOINTS.indexOf(name));
 
 // Whole figures, his front to +Z and his crown up. Outward is + on both sides (see kiteStance).
 const POSES = {
@@ -75,7 +77,7 @@ export class KiteWreck {
   private press: THREE.Box3 | null = null;
   /** His feet when he trips: where they stopped and how they stood, how far along the way over, and how far loose. */
   private readonly feet = [new THREE.Vector3(), new THREE.Vector3()]; private readonly soles = [new THREE.Quaternion(), new THREE.Quaternion()];
-  private readonly crept = [0, 0]; private readonly loose = [0, 0];
+  private readonly crept = [0, 0]; private readonly loose = [0, 0]; private readonly atWas = new THREE.Vector3();
   /** The top of what he tripped on, and how deep that is; how far the lines fetch him back up; where he hangs by one hand. */
   private top = 0; private deep = 0; private fetch = 0; private readonly grip = new THREE.Vector3();
   /** Spun like a top: which way he is facing and how fast that goes round. */
@@ -89,7 +91,13 @@ export class KiteWreck {
   private readonly leg = [new KiteSpring(26, .4), new KiteSpring(26, .4)]; private readonly skull = new KiteSpring(34, .36);
   private long = { torso: 0, arms: [0, 0], legs: [0, 0], skull: 0 };
   // The bar and the hands still on it.
-  private readonly held = [true, true]; private flown = false; private readonly open = [0, 0];
+  private readonly held = [true, true]; private flown = false;
+  /** Is each foot set on his deck? */
+  private readonly stood = [false, false];
+  /** How each limb was last drawn; whether it had hold of the bar, or stood on the deck, then; and, when that has just
+   * changed, how it was drawn before and how much of that is still in it. */
+  private readonly limbWas = LIMB.map(() => [0, 1, 2].map(() => new THREE.Quaternion())); private readonly on = [true, true, false, false];
+  private readonly limbFrom = LIMB.map(() => [0, 1, 2].map(() => new THREE.Quaternion())); private readonly seam = [0, 0, 0, 0]; private readonly seamFor = [.1, .1, .1, .1];
   private readonly bar = new THREE.Vector3(); private readonly barTurn = new THREE.Quaternion(); private readonly kiteFrom = new THREE.Vector3();
   private readonly hipsFrom = new THREE.Vector3();
   private readonly palms = [new THREE.Vector3(), new THREE.Vector3()];
@@ -133,9 +141,14 @@ export class KiteWreck {
     this.deckAt.copy(p.boardAt); this.deckTurn.copy(p.boardTurn); this.road = p.boardAt.y;
     this.held[0] = this.held[1] = true;
     if (kite.hangingHand !== null) this.held[1 - kite.hangingHand] = false;
-    this.open[0] = this.held[0] ? 0 : 1; this.open[1] = this.held[1] ? 0 : 1;
-    kite.bar.updateWorldMatrix(true, false);
-    this.bar.setFromMatrixPosition(kite.bar.matrixWorld); this.barTurn.copy(kite.root.quaternion).multiply(kite.bar.quaternion);
+    this.stood[0] = this.stood[1] = kind === 'balance';
+    for (let i = 0; i < 4; i++) {
+      this.on[i] = i > 1 ? this.stood[i - 2] : this.held[i] && p.off[i] < .5; this.seam[i] = 0;
+      // (one that is on the wall already is not put back on the bar to be torn off it)
+      if (kind === 'scrape' && i < 2) this.held[i] = this.on[i];
+      this.limbWas[i].forEach((q, k) => q.copy(p.turns[LIMB[i] + k]));
+    }
+    this.bar.copy(p.barAt); this.barTurn.copy(p.barTurn);
     this.kiteFrom.copy(kite.root.position);
     this.sought = kind === 'fall'; this.look(.6);
     // (a fall can end just under the surface of what he fell into)
@@ -251,6 +264,7 @@ export class KiteWreck {
     this.t += f.dt; this.since += f.dt;
     p.save();
     if (this.limp) this.roll(f, p); else this[this.kind](f, p);
+    this.handOver(p, f.dt); this.atWas.copy(this.at);
     for (let i = 0; i < 2; i++) if (this.held[i] && !this.flown) this.host.grip(i);
     p.body.updateMatrixWorld(true);
     this.host.gloves();
@@ -316,16 +330,22 @@ export class KiteWreck {
   }
   /** Keep his hands and feet, and his head if he is lying on it, out of whatever is under each of them. */
   private clearFloor(p: KitePuppet, head = false): void {
-    const under = (at: THREE.Vector3): { y: number; normal: THREE.Vector3 } | null => this.host.ground(at.x, at.z, at.y + .6)
-      ?? (this.bottom && !this.wet && this.floor === this.bottom.y ? { y: this.floor, normal: UP } : null);
-    for (let i = 0; i < 2; i++) for (const limb of [p.arms[i], p.legs[i]]) {
-      if (limb === p.arms[i] && this.held[i] && !this.flown) continue;
-      const at = limb.tip.getWorldPosition(new THREE.Vector3()), on = under(at);
-      if (on && at.y < on.y + .45) p.keepOut(limb, this.s3.copy(on.normal), at.setY(on.y));
-    }
+    for (let i = 0; i < 2; i++) for (const limb of [p.arms[i], p.legs[i]]) if (limb !== p.arms[i] || !this.held[i] || this.flown) this.offFloor(p, limb);
     if (!head) return;
-    const at = p.skull.getWorldPosition(new THREE.Vector3()), on = under(at);
-    if (on) p.headOut(this.s3.copy(on.normal), at.setY(on.y));
+    const at = p.skull.getWorldPosition(new THREE.Vector3()), on = this.beneath(at);
+    // (thrown down on his back it has been whipped a long way over)
+    if (on) p.headOut(this.s3.copy(on.normal), at.setY(on.y), this.kind === 'scrape' ? 1.7 : 1);
+  }
+  private offFloor(p: KitePuppet, limb: KitePuppet['arms'][number], lay = true): void {
+    const at = limb.tip.getWorldPosition(new THREE.Vector3()), on = this.beneath(at);
+    if (on && at.y < on.y + .45) p.keepOut(limb, this.s3.copy(on.normal), at.setY(on.y), lay);
+  }
+  private beneath(at: THREE.Vector3): { y: number; normal: THREE.Vector3 } | null {
+    const on = this.host.ground(at.x, at.z, at.y + .6);
+    if (on) return on;
+    // (a road can stop just short of the wall he is ground along: his toes do not go down that)
+    if (this.kind === 'scrape' && Math.abs(at.y - this.road) < .6 && this.s2.copy(at).sub(this.face).dot(this.n) < .8) return { y: this.road, normal: UP };
+    return this.bottom && !this.wet && this.floor === this.bottom.y ? { y: this.floor, normal: UP } : null;
   }
   /** And out of the wall he is against. */
   private clearWall(p: KitePuppet, arms = true, head = false): void {
@@ -333,11 +353,13 @@ export class KiteWreck {
       p.keepOut(p.legs[i], this.n, this.face);
       if (arms && (!this.held[i] || this.flown)) p.keepOut(p.arms[i], this.n, this.face);
     }
-    if (head) p.headOut(this.n, this.face, .8);
+    if (head) p.headOut(this.n, this.face, this.phase > 0 ? 1.3 : .8);
   }
-  /** Out of both. (there is no road to be found inside a wall, so: out of that, up off the road, and flat along the wall) */
+  /** Out of both. (there is no road to be found inside a wall, so: out of that, up off the road, flat along the wall, and
+   * up again if that has put his toes in the road) */
   private clearBoth(p: KitePuppet, arms = false, lying = false, head = false): void {
     this.clearWall(p, arms); this.clearFloor(p, lying); this.clearWall(p, arms, head);
+    for (const leg of p.legs) this.offFloor(p, leg, false);
   }
   /** His feet stay where they were stopped and he is drawn out from them, straight, until his legs will give no more.
    * Then they are fetched along the road, up the side of what he tripped on and over its edge, and snap after him. */
@@ -354,11 +376,14 @@ export class KiteWreck {
         return at.setY(lerp(low, this.top + .05, clamp((u - .3) / .5, 0, 1)) + .11 * clamp((u - .8) / .2, 0, 1));
       };
       const most = (Math.abs(this.own[KITE_JOINTS.indexOf(`knee-${side}`)].y) + Math.abs(this.own[KITE_JOINTS.indexOf(`ankle-${side}`)].y)) * 1.5;
+      const soon = hip.clone().addScaledVector(this.s3.copy(this.at).sub(this.atWas), this.t > dt * 1.5 ? 3 : 0);
       const fits = (at: THREE.Vector3): boolean => {
-        const beyond = -out(hip), before = out(at);
-        return at.distanceTo(hip) <= most && (beyond <= 0 || before <= 0 || lerp(hip.y, at.y, beyond / (beyond + before)) > this.top + .07);
+        const beyond = -out(soon), before = out(at);
+        return at.distanceTo(soon) <= most && (beyond <= 0 || before <= 0 || lerp(soon.y, at.y, beyond / (beyond + before)) > this.top + .07);
       };
-      while (this.crept[i] < 1 && !fits(way(this.crept[i]))) this.crept[i] = Math.min(1, this.crept[i] + .04);
+      // (a little before he has to, for it takes them a few steps)
+      const now = this.crept[i];
+      while (this.crept[i] < Math.min(1, now + .17) && !fits(way(this.crept[i]))) this.crept[i] = Math.min(1, this.crept[i] + .04);
       if (this.crept[i] >= 1) this.loose[i] = Math.min(1, this.loose[i] + dt / .09);
       const free = smooth(this.loose[i]);
       if (free >= 1) continue;
@@ -396,6 +421,25 @@ export class KiteWreck {
     for (let i = 0; i < 2; i++) this.palms[i].setFromMatrixPosition(p.arms[i].tip.matrixWorld);
     kite.hold(this.bar, this.barTurn, arms, [this.held[0] ? 0 : 1, this.held[1] ? 0 : 1], this.palms as unknown as readonly [THREE.Vector3, THREE.Vector3]);
     for (let i = 0; i < 2; i++) if (!this.held[i]) p.openHand(i, .7);
+  }
+  /** A limb that takes hold or lets go does it from just how it was, in a tenth of a second or as long as so far takes it,
+   * and not between two pictures. */
+  private handOver(p: KitePuppet, dt: number): void {
+    for (let i = 0; i < 4; i++) {
+      const on = i > 1 ? this.stood[i - 2] : this.held[i] && !this.flown, was = this.limbWas[i], from = this.limbFrom[i], limb = i > 1 ? p.legs[i - 2] : p.arms[i];
+      if (on !== this.on[i]) {
+        this.on[i] = on; this.seam[i] = 1; from.forEach((q, k) => q.copy(was[k]));
+        this.seamFor[i] = clamp(Math.max(...from.map((q, k) => q.angleTo(p.joints[LIMB[i] + k].quaternion))) / 11, .10, .26);
+      }
+      const much = smooth(this.seam[i]);
+      this.seam[i] = Math.max(0, this.seam[i] - dt / this.seamFor[i]);
+      if (much > 0) {
+        from.forEach((q, k) => p.joints[LIMB[i] + k].quaternion.slerp(q, much)); limb.root.updateMatrixWorld(true);
+        // (on its way it is kept out of the wall, like the rest of him)
+        if (!on && (this.kind === 'wall' || this.kind === 'scrape') && this.s2.copy(this.at).sub(this.face).dot(this.n) < 1.9) p.keepOut(limb, this.n, this.face);
+      }
+      was.forEach((q, k) => q.copy(p.joints[LIMB[i] + k].quaternion));
+    }
   }
   private lose(hand: number): void { this.held[hand] = false; this.long.arms[hand] = 0; }
   /** Torn out of his hands, or let slip: it is gone with the kite. */
@@ -808,7 +852,7 @@ export class KiteWreck {
       } else this.v.y = 0;
     }
     this.bear(face.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(face, -Math.sin(a)), 60, dt);
-    this.figure(f, p); if (gap < 1.3) this.clearBoth(p, true, true, gap < .8); else this.clearFloor(p, true);
+    this.figure(f, p); if (gap < 1.9) this.clearBoth(p, true, true, true); else this.clearFloor(p, true);
   }
 
   /** CRUSH. Under it, then as flat as the road; what will not fit sticks out of the back. */
@@ -884,7 +928,8 @@ export class KiteWreck {
       // (the bar goes first, and he is what hangs off it)
       const above = this.at.clone().addScaledVector(crown.normalize(), 1.72).addScaledVector(F, .20 * legs);
       above.y += Math.max(0, pull) + .5 * (1 - legs);
-      this.haul(p, above, this.barFlat(), dt, 70);
+      this.bar.addScaledVector(this.v, dt * (1 - smooth(t / .14)));
+      this.haul(p, above, this.barFlat(), dt, lerp(7, 70, smooth(t / .16)));
       if (t > .38) { this.next(); this.lose(first); this.grip.copy(this.host.kite()!.gripPoint(last, this.s2)); this.host.sound('skateTransition', .4, 1.5); }
       return;
     }
@@ -986,6 +1031,7 @@ export class KiteWreck {
       }
       this.haul(p, this.at.clone().addScaledVector(UP, .75).addScaledVector(F, .75).addScaledVector(R, -s * .12), this.q2.copy(this.barFlat()).premultiply(this.q1.setFromAxisAngle(F, -s * .5 * u)).clone(), dt);
       if (u >= 1) {
+        this.stood[0] = this.stood[1] = false;
         this.next(); this.v.copy(F).multiplyScalar(this.pace * .55).addScaledVector(R, s * 2.6); this.v.y = .8; this.spin.copy(F).multiplyScalar(s * 2.4);
         this.throwDeck(p, F.clone().multiplyScalar(this.pace * .8).addScaledVector(R, -s * 1.2).addScaledVector(UP, 1.6), F.clone().multiplyScalar(-s * 6).addScaledVector(UP, s * 3));
         this.host.sound('skateTransition', .6, .7);
