@@ -53,6 +53,7 @@ export class Tress {
   private near = 0;
   private shake = 0;
   private fell = 0;
+  private limp = 0;
 
   constructor(kit: SnakeKit, parent: THREE.Object3D, n: number) {
     this.snake = new Snake(kit, { name: `Tress ${n}`, radius: RADIUS, nodes: NODES, rings: 100, root: .84, neck: .9, head: 1.02 });
@@ -76,7 +77,8 @@ export class Tress {
   whip(s: number, v: number, height = 1): void { this.whips.push({ s, v, height, live: true, heat: 0 }); }
   wear(metres: number): void { if (!this.last) this.worn += metres; }
   rest(): void { this.worn = Math.min(this.worn, TRESS_LIFE * .34); }
-  part(): void { this.state = 'dying'; this.t = 0; this.whips.length = 0; }
+  /** It lies limp for so many seconds, still there to be ridden, and then it drops. */
+  part(limp: number): void { this.state = 'dying'; this.t = 0; this.limp = limp; this.whips.length = 0; }
 
   /** Across the line, and up, where it lies at `s`. */
   xAt(s: number): number { const k = clamp((s - this.s0) / STEP, 0, this.xs.length - 1), i = Math.min(this.xs.length - 1, Math.floor(k)), j = Math.min(this.xs.length - 1, i + 1); return lerp(this.xs[i], this.xs[j], k - i); }
@@ -109,9 +111,9 @@ export class Tress {
     this.lies.set(origin + this.xs[n], this.ys[n], -end);
     if (this.state === 'dying') {
       // Limp for a moment, then gone from under him.
-      this.fell += dt * dt * 30 * (this.t > .5 ? 1 : 0);
-      if (this.t > .5) this.rail.grindable = false;
-      if (this.t > 1.9) { this.hide(); return; }
+      this.fell += dt * dt * 30 * (this.t > this.limp ? 1 : 0);
+      if (this.t > this.limp) this.rail.grindable = false;
+      if (this.t > this.limp + 1.4) { this.hide(); return; }
     }
     this.layRail(origin, n);
     this.pose(origin, riderS, end, clock);

@@ -466,6 +466,13 @@ await withBlockworksRuntime(async r => {
       }
     },
 
+    /** [tress] One that comes apart under him lies there for a second yet: he sees it, takes .85 s over it, and hops to another. */
+    limp() {
+      at(2); boss.shown.add('brood 2'); const pilot = new Pilot(r), on = () => d.ride && d.beat === 'torment'; run(pilot, 60, on); assert.ok(on(), 'never got on to her hair');
+      const { health } = d; boss.ride.worn = 999; for (let i = 0; i < 51; i++) { step({ ...pilot.keep(), grindHeld: true }); assert.equal(p.state, 'grind', `it is gone from under him after ${round(i * dt)} s`); }
+      assert.equal(d.health, health - 1, 'it came apart'); run(pilot, 5, () => p.state === 'dead'); assert.notEqual(p.state, 'dead', `and then he dies (${cause})`);
+    },
+
     /** Off the end of the deck in the middle of a lane he walks the rail, at a run and for as long as he likes; well off it he falls. */
     walk() {
       const whole = { deck: true, rails: [true, true, true], frame: true }, bare = { ...whole, deck: false }, forward = { moveY: 1 }, s = () => -p.pos.z, x = () => p.pos.x - boss.origin;

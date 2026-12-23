@@ -493,7 +493,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   }
 
   private wornThrough(tress: Tress, rider: EncounterRider): void {
-    tress.part(); this.health = Math.max(0, this.health - 1); this.struck = true;
+    tress.part(1); this.health = Math.max(0, this.health - 1); this.struck = true; // (a second is time to see it and be gone; half of one was not)
     this.hitStop = .1; this.shake = 1;
     // (whatever she had in the air goes to pieces with her nerve: he is not dropped into a blow)
     this.props.fumble(); this.warnings.length = 0; this.blow = null;
@@ -511,7 +511,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.rig.socket(tress.index, _w); this.ring.fire(_w.x, _w.y, _w.z + 1, 10, .5);
     this.sparks.burst(_w.x, _w.y, _w.z, { count: 60, speed: 17, size: .28, up: 8, color: 0xfff6c8, to: 0xff5aa8, life: 1 });
     this.scraps.burst(_w.x, _w.y, _w.z, { count: 40, speed: 11, size: .26, up: 8, color: GREEN, to: 0x127a55, life: 1.6 });
-    tress.part(); this.rig.bald(tress.index, true); this.rig.jolt = 1; this.props.clear();
+    tress.part(.5); this.rig.bald(tress.index, true); this.rig.jolt = 1; this.props.clear();
     voice.tear(); voice.part(); voice.shriek(6);
     this.haul = 'bolt'; this.lead = LEAD; this.setMood('reel');
   }
