@@ -25,6 +25,17 @@ native, pickable mesh per fruit and crate.
 4. **Shared world-map sand.** The island and sky/dry sand materials share one
    upload of the 2048² MatrixRex sand maps and the moss map.
 
+5. **Plain block instancing in grey boxes** (December 2026).
+   `src/plainBlockBatch.ts` draws the flat-coloured `platform` and `wall` blocks
+   of a grey box (`jungleStyle: "greybox"`, `tex: "solid"`) as instances of one
+   cube per 64 m cell. Each block keeps its mesh and material, visible and in
+   place, because support, side contact, grind edges, rays, the shoreline and
+   the shadow flags read them; it is only culled from every view. A block with
+   any further setting, one that a ladder's see-through window redraws, and one
+   that hides, moves or changes in play are followed or draw themselves. Fruit
+   gain as well when a level lists them so that neighbours share one of the six
+   shapes (`dealFruit` in `tools/jungle-ruins-greybox/layout.mjs`).
+
 ## Measurements
 
 The measurements were taken in headless Chromium using SwiftShader WebGL at

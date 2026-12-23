@@ -253,6 +253,7 @@ import {
 import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
+import { PlainBlockBatch } from "./plainBlockBatch";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
 /** What the on-foot box clamber asks of a level's fixed surfaces. */
 export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
@@ -4824,6 +4825,7 @@ export class Level {
   private crateShellBatchWanted = false;
   /** Settles once the batch exists; covered warm-up waits for it. */
   private crateShellBatchReady: Promise<void> = Promise.resolve();
+  private plainBlockBatch: PlainBlockBatch | null = null;
   rails: Rail[] = [];
   halfpipes: Halfpipe[] = []; // dedicated smooth transitions ridden by the pipe physics
   // Travel zones: rectangular regions where the course itself runs along X
@@ -6244,6 +6246,11 @@ export class Level {
         this.crateShellBatch = new CrateShellBatch(this.root, this.crates);
       });
     }
+    // A grey box is hundreds of flat-coloured blocks. Play builds draw them by
+    // the cell; the blocks themselves stay in place for everything that reads them.
+    if (!EDITOR_BUILD && this.jungleStyle === "greybox" && this.builtFromData)
+      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components,
+        (block) => this.ladderSightline?.covers(block) === true);
   }
 
   private installGroundAcceleration(meshes: readonly THREE.Mesh[]): void {
@@ -9720,6 +9727,7 @@ export class Level {
     this.verticalLoopView?.dispose();this.verticalLoopView=null;
     this.pickupVisualBatch?.dispose();this.pickupVisualBatch=null;
     this.crateShellBatchWanted=false;this.crateShellBatch?.dispose();this.crateShellBatch=null;
+    this.plainBlockBatch?.dispose();this.plainBlockBatch=null;
     this.chaseLightning?.dispose();this.chaseLightning=undefined;
     for (const tiki of this.fireTikis) tiki.dispose();
     this.clockVisual?.dispose();
@@ -17864,6 +17872,7 @@ export class Level {
     }else this.heightFog?.disable();
     this.pickupVisualBatch?.sync();
     this.crateShellBatch?.sync();
+    this.plainBlockBatch?.sync();
     this.hollowwakeTunnels?.setView(camera.position);
     this.custardFinale?.update(camera);
     if(!clearInspectionView)this.tribalTrampolines?.view(camera,this.scene);
