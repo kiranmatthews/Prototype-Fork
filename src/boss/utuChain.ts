@@ -184,7 +184,7 @@ export class UtuChain {
       const end = x < 0 ? -l.x : r.x, from = lerp(RUN_HALF, SLAB_HALF - .6, this.slack);
       const t = clamp((ax - from) / Math.max(.6, end - from), 0, 1);
       const flat = 1 - lerp(t, t * t * (1.6 - .6 * t), this.slack);
-      const round = Math.pow(Math.max(0, Math.sin(Math.PI * u)), .62);
+      const round = Math.pow(Math.max(0, Math.sin(Math.PI * u)), .46);
       const run = lerp(flat, round, this.belly), fistY = this.belly > 0 ? lerp(x < 0 ? l.y : r.y, lineY, this.belly) : x < 0 ? l.y : r.y;
       let y = lerp(fistY, this.level + this.tilt * clamp(x / RUN_HALF, -1.2, 1.2), run);
       let z = (this.belly > 0 ? lineZ : x < 0 ? l.z : r.z) * (1 - run) + this.side * run;
