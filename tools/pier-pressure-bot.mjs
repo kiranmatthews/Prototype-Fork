@@ -510,7 +510,11 @@ export function phrases(b, course) {
     *encore(all = false) {
       const t = m.encore, spun = (move, met) => all ? b.spinning(move, met) : move;
       yield* b.enter(t.lip); yield* b.over(t.out, t.outY); yield* b.caught(); yield* b.climb(t.outY); yield* b.leap();
-      yield* spun(b.bounce(), () => p.vVel < 4); yield* b.caught(right, 120); yield* b.hold(on, 24); yield* b.leap(8); yield* b.land();
+      yield* spun(b.bounce(), () => p.vVel < 4);
+      // (thrown a little further than the ball, he comes down on the perch by himself, where it would have taken him)
+      const from = b.left; b.left = undefined;
+      yield* b.until(() => holding(p) && holding(p) !== from || p.grounded && p.pos.y > t.perch - .5, { x: 1, y: .3 }, 200, 'a hold, or the perch');
+      if (!p.grounded) { yield* b.hold(on, 24); yield* b.leap(8); } yield* b.land();
       yield* b.brink(t.p1, 6); yield* b.caught(right, 90); b.mark('net'); yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
       yield* spun(all ? b.until(k => k >= 6 && b.far(4, .85), () => ({ y: p.pos.y < t.perch + 5.4 ? 1 : 0 }), 600, 'the far end of the rope') : swungOver(4, .85, 6), () => level.crates.some(c => c.alive && c.mesh.position.x - p.pos.x < .95 && c.mesh.position.x > p.pos.x && Math.abs(c.mesh.position.y - p.pos.y - 1) < 1.4)); yield* b.leap();
       yield* b.tapRail(() => right, 120, 'the last rail'); yield* b.balance();
@@ -558,11 +562,12 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
 
   /**
    * Plays `ids` (every phrase, from the spawn, when there are none), or `hold`: one input and nothing else. `warm` seconds of
-   * the level's clock go by first, so that everything that swings is met at another point of its round.
+   * the level's clock go by first, so that everything that swings is met at another point of its round; or the clock is put
+   * forward to `clock` at once.
    */
-  function play({ ids = null, all = false, warm = 0, seconds = 300, hold = null, tune = null, late = 0, watch = null } = {}) {
+  function play({ ids = null, all = false, warm = 0, clock = 0, seconds = 300, hold = null, tune = null, late = 0, watch = null } = {}) {
     level.reset(true);
-    level.time = 0; // (the clock runs on through a reset, and everything that moves is a function of it)
+    level.time = clock; // (it runs on through a reset, and everything that moves is a function of it)
     p.respawn(level, true);
     if (hips) belt.copy(hips.position); // (as he was built: whoever drove him before may have left them anywhere)
     const b = hands(p, level), hand = phrases(b, course), mind = {};

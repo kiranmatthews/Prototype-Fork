@@ -493,7 +493,7 @@ let S = 0; // how far along it the building has come
   laneNet(a.east + 12, 0, a.eastY - .4, 9.6, 7.2, BLUE, 'Ropes: the net under the second rope');
   // (Each is on its way to him when he leaves the pipe, or the other: two beats in the air, two on a rope.)
   [one, two].forEach((s, i) => {
-    add({ t: 'ropeswing', p: on(s, i ? side : 0, anchor), len: 12.4, amp: 0.16, speed: swing(3), phase: r((i + .5) * Math.PI), yaw: 90, grp: GR.movers, nm: `Ropes: rope ${i + 1}` });
+    add({ t: 'ropeswing', p: on(s, i ? side : 0, anchor), len: 12.4, amp: 0.16, speed: swing(3), phase: r((i + .5 + 2 / 3) * Math.PI), yaw: 90, grp: GR.movers, nm: `Ropes: rope ${i + 1}` });
     // (a gallows astride the lane for each)
     for (const x of [-6.4, 6.4]) { column('timber', BEND.x + x, BED, BEND.z - s, .42, anchor + 1.6 - BED, .3, 10); beam('post', BEND.x + x * .8, anchor - 1, BEND.z - s, .28, 3.4, .28, 0, x > 0 ? 45 : -45); }
     beam('post', BEND.x, anchor + .5, BEND.z - s, 14.2, .5, .5);
@@ -543,7 +543,7 @@ let S = 0; // how far along it the building has come
   checkpointAt(on(S + 9, 0, PY), 'before the wave'); // (where he runs on: the last net throws him over the first six metres of the deck)
   for (let i = 0; i < n; i++) {
     const s = edge + i * HOP, right = i % 2 === 1, dx = right ? side : -side;
-    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(4), phase: r((right ? 1 : -1) * Math.PI / 2 - (i - 1) * Math.PI / 2), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
+    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(4), phase: r((right ? 1 : -1) * Math.PI / 2 - (i - 1.75) * Math.PI / 2 + 3 * Math.PI / 8), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
     for (const post of [dx - len - 1.2, dx + len + 1.2]) column('timber', BEND.x + post, BED, BEND.z - s - 1.7, .5, PY - .4 - BED, .42, 10); // (its gallows go on down to the sea)
     if (i < n - 1) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
   }
@@ -706,7 +706,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   checkpoint(X + 3, Y, 'before the ropes');
   const edge = X + 11, one = edge + 4.4, wide = 4.2, mid = one + 9, two = mid + 8.8;
   // (`soon` starts all three where whoever comes straight from the harbour gets one swing out of each: five beats and a half, three times.)
-  const soon = 6;
+  const soon = 7.5;
   swingRope(one, Y + 9, 8.8, .36, late(-soon), 'Ropes: the first rope');
   ropeLadder(mid, Y + 11.4, 7.7, .12, 5, late(1.2 - soon) + Math.PI, 'Ropes: the net between', wide);
   swingRope(two, Y + 15.4, 9, .44, late(.6 - soon), 'Ropes: the second rope');
@@ -857,9 +857,9 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   deck(p0, p1, perch, 'Encore: the perch', MINT, 2.4);
   checkpoint(p0 + 5, perch, 'halfway through the encore'); // (past where the chain sets him down: a box he lands on throws him back up)
   water(a.east, p0, top - 1, 'Encore: the first drop');
-  const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.8;
+  const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.4;
   ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
-  swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
+  swingRope(rope, perch + 9.8, 9.4, .28, late(-3.5, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
   // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
@@ -890,7 +890,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   // (and for whoever holds Jump on the net, a life at the very end of the pole)
   crate(post, Y + 9.6, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.6), hung] }); yard(post, Y + 9.6, hung);
   column('timber', post, BED, back, .42, Y + 11.4 - BED, .24, 12); column('gold', post, Y + 11.4, back, .42, .5, .2, 12);
-  // What it sets off hangs across the gallery: a garland of crackers, a half beat from each to the next, and the last one goes over the gate.
+  // What it sets off hangs across the gallery: a garland of crackers, a half beat from each to the next.
   const string: [number, number][] = [[-.45, 6.2], [2, 5.7], [4.45, 5.3], [6.92, 5.2], [9.38, 5.4]], rope: [number, number][] = [[-.45, 8], [.95, 7.8], [2, 7.3], [4.45, 6.8], [6.92, 6.7], [9.38, 6.9], [11.7, 7.5]];
   for (const [i, [dx, dy]] of string.entries()) {
     crate(X + dx, Y + dy, i ? 'tnt' : 'nitro', `The last bounce: ${i ? `cracker ${i}` : 'the first of the string'}`, { p: [r(X + dx), r(Y + dy), LINE - 3.6] });
@@ -907,7 +907,7 @@ deck(X, X + 23, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); dec
   column('cream|planks', x, Y - 1.4, z, 4.1, 1.4, 5.4, 24); column('red', x, Y, z, 3, 4.6, 2.8, 24); column('grey', x, Y + 4.6, z, 3.5, .4, 3.5, 24);
   column('yellow', x, Y + 5, z, 1.9, 2.8, 1.9, 16); column('red', x, Y + 7.8, z, 3.3, 2.4, .3, 24); column('gold', x, Y + 10.2, z, .4, .8, .3, 12);
   for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; column('grey', x + Math.cos(a) * 2.5, Y + 5, z + Math.sin(a) * 2.5, .1, 2.9, .1, 6); }
-  prop('umbrella', X + 13.6, Y, LINE - 1.8, 30); prop('beach_chair', X + 14.8, Y, LINE - 1.6, 170);
+  prop('umbrella', X + 18.4, Y, LINE - 1.8, 30); prop('beach_chair', X + 19.6, Y, LINE - 1.6, 170);
 }
 
 part('');
@@ -944,7 +944,7 @@ for (const z of [12, -30, BEND.z - S - 60]) add({ t: 'camnode', p: [BEND.x, BEND
     cameraPosition: [BEND.x, r(mid + 1.4), r(z + 12.5)], cameraTarget: [BEND.x, r(mid + 3), z], cameraFollowDistance: 12.5, cameraFollowTargetHeight: 2.6, cameraFov: 48, radius: 4, grp: GR.camera, nm: 'The wall: looking up it' });
 }
 sideView(TURN.x, X + 40, CLIMB.y, 160, 26, 'The climb', LOOP.x);
-add({ t: 'gate', p: [r(X + 9), Y, LINE], yaw: 90, grp: GR.finish });
+add({ t: 'gate', p: [r(X + 14.6), Y, LINE], yaw: 90, grp: GR.finish }); // (far enough along that whoever rings the bell late still sees the last cracker go off)
 
 // ================================================================= FRUIT ==
 /**
