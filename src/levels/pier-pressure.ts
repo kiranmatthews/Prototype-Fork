@@ -800,7 +800,8 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   part('tower');
   // LIGHT IT, LEAD IT, RUN. What the bot holds comes to meet the hop he makes anyway, and throws him onto the first net. The bot
   // runs after him, as far as its lane goes, and the TNT goes off over a grating with a '!' under it: six beats and a half later,
-  // as he comes down on the third net and sees it. Killed, it drops the box where that will do as well.
+  // as he comes down on the third net and sees it. Whoever comes down late meets the bot instead: beaten, it drops the box burning, and
+  // that does as well.
   // (The first net lies where the lid throws him, six metres on at the most: from the near half of it he would catch the edge of the second.)
   const g = switchFor('Tower: the boxes at the top of each throw'), grate = r(X + 12.5), lane = legs(5, 2.4), end = X + 12.95, side = 2.5, mid = X + 14.1, up = 5.6, n = 4, foot = Y + 1.4, high = foot + (n - 1) * up;
   terrace(X, grate - BOX, Y, 'Tower: the terrace below');
@@ -856,7 +857,6 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.4] });
   beam('timber', x - .5, top + 5.7, LINE - 1.4, .3, 3.4, .3); beam('timber', (x - .5 + mid) / 2, top + 5.5 + BOX, LINE - 1.4, mid - x + 1, .26, .26); beam('grey', mid, top + 5.2 + BOX, LINE - 1.4, .08, .5, .08);
   phrase('shaft', 'The shaft', X + 3, Y, { wait: r(X + 4.5), left: r(x), right: r(x + width), top });
-  rest(X + 6, Y, 'stand');
   X = r(x + width + PARAPET); Y = top;
 }
 // 21 · ENCORE. Everything once, without stopping: pipe, ladder, net, ball; net, rope, rail, pipe.
@@ -873,23 +873,31 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
-  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), p1 = r(p0 + 8.4);
+  const p0 = r(ball + 3.4), perch = r(pivot - 3.6), spring = r(p0 + 9), p1 = r(spring + 3.2);
   deck(p0, p1, perch, 'Encore: the perch', MINT, 2.4);
   checkpoint(p0 + 5, perch, 'halfway through the encore'); // (past where the chain sets him down: a box he lands on throws him back up)
+  // THE SPRINGBOARD. A hop, two arrows, and he is over the hem of the cargo net and comes down in the middle of it, where a jump of his own only
+  // gets him to its edge. (Whoever comes down behind them runs off the end of the perch, and the same net, which hangs down past it, has him.)
+  row(spring - BOX, perch, ['metalbounce', 'metalbounce'], 'Encore: the springboard on the perch');
   water(a.east, p0, top - 1, 'Encore: the first drop');
-  const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.4;
-  ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
+  const wide = 3.2, hem = perch + 4.4, mid = spring + 3.4 + wide / 2, rope = mid + 4.6;
+  ropeLadder(mid, hem, 6.2, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
+  // (whoever holds Jump on the arrows would be thrown over the net, and past the rope as often as not: the yard over it sends him down on it)
+  add({ t: 'platform', p: [r(spring + 3.4), r(perch + 8.05), LINE], s: [5, .5, 1.1], tex: 'pavement', color: BLUE, paint: 'blue|blue|free', edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.6, LINE - 2.1, .3, 1.3, .3); beam('post', mid, perch + 8.05, LINE - 1.3, .26, .26, 1.6);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-3.5, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
-  // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
-  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10, fall = 1.6, bang = 6.2, g = switchFor('Encore: the rest of the rail');
+  // THE RAIL IS TOO SHORT, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held. The boxes it makes real
+  // stand on the deck of the last pipe, which reaches back to under the end of the rail: whoever jumps over the '!' comes down on that, among
+  // what he might have had, and rides on. So does whoever slips off its end; only who lets go in its first metres falls short of it.
+  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 5.7, fall = .92, bang = 4.3, foot = r(y0 - fall - 4), g = switchFor('Encore: the rest of the rail');
   rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
   crate(s0 + bang, y0 - fall * bang / run, 'bang', "Encore: the '!' on the rail", { grp: g });
-  const lid = r(y0 - fall - 2.8), end = row(s0 + run + 5, lid - BOX, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Encore: the rest of the rail', { grp: g, outline: true });
-  const b = pipe('Encore: the last pipe', end + 4.6, lid, 2, [4.5, 5], [4.5, 0], MINT);
-  water(p1, b.west - 4.5, perch - 1, 'Encore: the second drop');
-  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, net: r(mid + wide / 2), rail: s0, end, out2: b.east, outY2: b.eastY });
+  const end = row(s0 + run + 5, foot, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Encore: the rest of the rail', { grp: g, outline: true });
+  const b = pipe('Encore: the last pipe', end + 4.6, foot, 2, [4.5, 5], [4.5, 0], MINT), quay = r(s0 + run + .9);
+  deck(quay, b.west - 4.5, foot, 'Encore: the deck under the end of the rail', MINT, 1.4);
+  water(p1, quay, perch - 1, 'Encore: the second drop');
+  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, spring, net: r(mid + wide / 2), rail: s0, end, out2: b.east, outY2: b.eastY });
   X = b.east; Y = b.eastY;
 }
 // 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
@@ -899,14 +907,17 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   net(n0, n1, Y - .4, 'The last bounce', 36, 'red');
   water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
   phrase('last', 'The last bounce', X - 11, Y, { net: r(X + 3.95), gallery: r(Y + up), x: r(X + 8.4), y: Y });
-  // THE HIGH STRIKER. He is the puck. A box on every half beat of the way up, two to a Spin, and with the second Spin, at the very top,
-  // he rings the bell: a green '!'. Whoever misses it goes back over the edge of the gallery and is thrown again.
+  // THE HIGH STRIKER. He is the puck. On the way up his body takes a box on each of the first three half beats, and at the very top, where the
+  // fourth would be, hangs the bell: a green '!', a hand's breadth further back, which wants a Spin of its own (begun anywhere from the second box
+  // on). It comes into the picture late, so arrows run up the pole to it from the net on. Whoever misses it goes back over the edge of the
+  // gallery and is thrown again.
   const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.1, rung = LINE - 1.2;
   X = r(X + 8.4); Y = r(Y + up);
   const yard = (x: number, y: number, z: number): void => { // (what hangs there, from the pole)
     beam('post', (x + post) / 2, y + BOX + .36, back + .3, Math.abs(post - x) + .5, .24, .24); beam('post', x, y + BOX + .2, (back + z) / 2, .2, .22, Math.abs(back - z) + .5); };
-  for (const [i, [dx, dy]] of [[-3.4, -4.1], [-2.2, 1.5], [-1, 5.2]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
-  crate(X + .7, Y + 6.6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6.6), rung] }); yard(X + .7, Y + 6.6, rung);
+  for (const [i, [dx, dy]] of [[-3.6, -6.26], [-2.5, -.63], [-1.5, 3.31]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
+  crate(X + .7, Y + 6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6), rung] }); yard(X + .7, Y + 6, rung);
+  for (const dy of [-11, -8.6, -6.2, -3.2, 1.9, 3.3, 4.7]) for (const k of [-1, 1]) beam('yellow', post + k * .44, Y + dy, back + .58, 1.3, .3, .16, 0, -45 * k);
   // (and for whoever holds Jump on the net, a life at the very end of the pole)
   crate(post, Y + 9.6, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.6), hung] }); yard(post, Y + 9.6, hung);
   column('timber', post, BED, back, .42, Y + 11.4 - BED, .24, 12); column('gold', post, Y + 11.4, back, .42, .5, .2, 12);

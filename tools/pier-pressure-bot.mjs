@@ -527,7 +527,10 @@ export function phrases(b, course) {
       const from = b.left; b.left = undefined;
       yield* b.until(() => holding(p) && holding(p) !== from || p.grounded && p.pos.y > t.perch - .5, { x: 1, y: .3 }, 200, 'a hold, or the perch');
       if (!p.grounded) { yield* b.hold(on, 24); yield* b.leap(8); } yield* b.land();
-      yield* b.brink(t.p1, 6); yield* b.caught(right, 90); b.mark('net'); yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
+      // (a tap, and he comes down on the first half of the arrows: a late one still finds the second)
+      // (down in front of them he hops again; and down behind them he runs on, off the end of the perch and into the net)
+      yield* b.to(t.spring - 5.2); yield* b.jump(2); yield* b.hold(right, 10); yield* b.until(() => p.vVel > 14 || p.grounded, right, 90, 'the springboard'); if (p.grounded && p.pos.x < t.spring) yield* b.jump(4);
+      yield* b.caught(right, 120); b.mark('net'); yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
       yield* spun(all ? b.until(k => k >= 6 && b.far(4, .85), () => ({ y: p.pos.y < t.perch + 5.4 ? 1 : 0 }), 600, 'the far end of the rope') : swungOver(4, .85, 6), () => level.crates.some(c => c.alive && c.mesh.position.x - p.pos.x < .95 && c.mesh.position.x > p.pos.x && Math.abs(c.mesh.position.y - p.pos.y - 1) < 1.4)); yield* b.leap();
       yield* b.tapRail(() => right, 120, 'the last rail'); yield* b.balance();
       // (Grind is simply held on to, over the end of the rail)
