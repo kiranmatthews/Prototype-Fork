@@ -218,6 +218,7 @@ if (part('fair')) await runtime(async r => {
   for (const [what, round, threat, press, least] of [
     ['a wave, slow', 1, wave({ speed: 9.5 }), tap, 250], ['a wave, fast', 1, wave({ speed: 12.5 }), tap, 260],
     ['a tall wave, jumped twice', 1, wave({ tall: true, speed: 10 }), twice, 200], ['two waves, jumped twice', 1, wave({ twice: true, speed: 10.5 }), twice, 250],
+    ["one of the big one's waves", 1, function* () { boss.chain.whip('hump', 'l', 13, 1.35, 2.6); }, tap, 230],
     ['fire on the slab', 1, function* () { boss.ignite(7, [-1], 11, 12); }, tap, 300],
   ]) {
     const ms = windowOf(round, threat, press);
@@ -225,8 +226,8 @@ if (part('fair')) await runtime(async r => {
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
   for (const [what, k, press, passes, least] of [
-    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 16, tap, 1, 200],
-    ['the rope twice round, jumped twice', 9, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 18, [[-3, 0], [16, 19]], 2, 250],
+    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 19, tap, 1, 200],
+    ['the rope twice round, jumped twice', 9, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 21, [[-3, 0], [16, 19]], 2, 250],
   ]) {
     const ms = ropeWindow(k, press, passes);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);

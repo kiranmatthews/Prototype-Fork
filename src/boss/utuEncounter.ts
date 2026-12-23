@@ -1179,7 +1179,7 @@ export class UtuEncounter implements BossEncounter {
         if (q >= 1) { this.roll = 'away'; t.v.set(Math.sign(t.at.x) * -2, 34, 0); t.w = 20; c.shiver = .8; this.fx.ring('#8ff4ff', t.at.x, .7, .3, 2.6, .3, true); voice.loose(); }
         break;
       }
-      case 'away': t.update(dt, 26); if (this.bow.state !== 'drawn') c.bow.k = Math.max(0, c.bow.k - dt * 9); if (t.at.y < S.road - 2 || t.at.y > 34) { this.roll = 'off'; t.away(); } break;
+      case 'away': t.update(dt, 26); if (this.bow.state !== 'drawn') c.bow.k = Math.max(0, c.bow.k - dt * 9); if (t.at.y < S.road - 2 || t.at.y > 17) { this.roll = 'off'; t.away(); } break; // (over the top of the picture, it has gone)
     }
   }
 
