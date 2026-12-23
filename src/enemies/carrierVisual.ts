@@ -456,10 +456,10 @@ export function createCarrierVisual(url?: string): EnemyVisual {
       p.body = 1 - .26 * hit + .16 * slide + .12 * rebound; p.neck = .1 - .07 * hit + .2 * slide + .05 * rebound; p.skull = 1 - .14 * hit + .1 * slide + .06 * rebound; p.squat = 1 - .12 * hit + .05 * rebound;
       p.lean = -.1 * hit - (.42 - .14 * topple) * slide - .2 * rebound; p.tip = -(.14 + .34 * topple) * slide - .16 * rebound; p.nod = .2 * hit - .24 * slide - .12 * rebound; p.up = .03 * slide; p.back = -.05 * slide;
       // (they fly up, and come down when it stands, in a wide arc before its face: whoever watches from the side sees that all the time)
-      const fly = ease((t - .01) / .1), fall = ease((t - CARRIER.shove + .03) / .15), arc = Math.sin(Math.PI * fly) + Math.sin(Math.PI * fall);
-      hands(p, .76 + .16 * slide, lerp(lerp(.8, 1.86, fly), .52, fall), lerp(lerp(.72, .5, fly), .3, fall) + .42 * arc, lerp(lerp(.1, -1.15, fly), 1.1, fall), .3 * slide, 0, .55 * slide);
+      const fly = ease((t - .01) / .1), fall = ease((t - CARRIER.shove + .03) / .12), arc = Math.sin(Math.PI * fly) + Math.sin(Math.PI * fall);
+      hands(p, .76 + .16 * slide, lerp(lerp(.8, 1.86, fly), .52, fall), lerp(lerp(.72, .64, fly), .3, fall) + .4 * arc, lerp(lerp(.1, -1.15, fly), 1.1, fall), .3 * slide, 0, .55 * slide);
       // (rowing with them against the fall)
-      p.ly += .15 * slide * Math.sin(mill); p.ry -= .15 * slide * Math.sin(mill); p.lz += .2 * slide * Math.cos(mill); p.rz -= .2 * slide * Math.cos(mill);
+      p.ly += .15 * slide * Math.sin(mill); p.ry -= .15 * slide * Math.sin(mill); p.lz += .17 * slide * Math.cos(mill); p.rz -= .17 * slide * Math.cos(mill);
       p.lp += .35 * slide * Math.sin(mill); p.rp -= .35 * slide * Math.sin(mill); p.twist = .1 * slide * Math.cos(mill); p.sway = .06 * slide * Math.sin(mill);
       next = 'shock'; clip = 'Reel';
       if (stop > 0) {
