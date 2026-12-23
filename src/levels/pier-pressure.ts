@@ -571,9 +571,10 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   ropeLadder(mid, Y + 11.4, 7.7, .12, 5, late(1.2 - soon) + Math.PI, 'Ropes: the net between', wide);
   swingRope(two, Y + 15.4, 9, .44, late(.6 - soon), 'Ropes: the second rope');
   water(edge, two + 4.8, Y, 'Ropes: the drop');
-  // A robot with a crate in its arms goes to and fro on the terrace. The first Spin breaks the crate and shoves it back, the second, a
-  // beat later, sends it flying, and what it flies through is a row of five that hangs in the air behind the first rope.
-  foe('carrier', X + 7.3, Y, 'Ropes: the robot with the crate', { carry: 'wood', ...legs(1, 2), wake: 14.7 });
+  // A robot comes to meet him with a crate held out in front of it, from the moment he leaps off the last ladder: always the same way, crate first.
+  // One Spin breaks the crate and shoves the robot back, dizzy, to the very edge. The next, a beat later, sends it flying, and what it flies
+  // through is a row of five that hangs in the air beyond the first rope. (Who has waited until it turns its back needs only the one.)
+  foe('carrier', X + 7.44, Y, 'Ropes: the robot with the crate', { carry: 'wood', ...legs(3, 1.3), phase: 1.167, wake: 9.9 });
   row(mid - 5.56, Y + .92, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Ropes: the row behind the rope');
   phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y });
   rest(X + 6.4, Y, 'boxes');
