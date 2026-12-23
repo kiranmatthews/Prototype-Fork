@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 import { makePilot } from './utu-boys/pilot.mjs';
 
@@ -16,7 +18,18 @@ import { makePilot } from './utu-boys/pilot.mjs';
 // Part six: how long the window for each jump and each spin is, one threat at a time, against a rider who stands still:
 // nothing in the fight may ask for more than a person has.
 const ID = 'utu-boys', SLOT = 'quagmire-boss';
-const only = process.argv[2]?.split(','), part = name => !only || only.includes(name);
+const PARTS = ['stage', 'win', 'homes', 'cuts', 'slow', 'verbs', 'fair'];
+const only = process.argv[2]?.split(','), part = name => only.includes(name);
+assert.ok(process.argv.length < 4 && (only ?? []).every(name => PARTS.includes(name)), `parts, with commas between them: ${PARTS.join(', ')}`);
+// (each part in a process of its own: every one of them builds the level afresh, and node gives little of it back)
+if (!only) {
+  for (const name of PARTS) {
+    const { status } = spawnSync(process.execPath, [fileURLToPath(import.meta.url), name], { stdio: 'inherit' });
+    if (status !== 0) process.exit(status ?? 1);
+  }
+  console.log('PASS The Utu Boys: the slot and the slab, an idle death, four stops, an exact win by input alone, more from either end of the slab, after a dozen false starts and by a slow rider, four riders who each leave a move out and get nowhere, and a fair window for every jump and every spin');
+  process.exit(0);
+}
 const runtime = (run, seconds = 400) => withBlockworksRuntime(run, { modulePath: '/src/levels/utu-boys.ts', source: m => m.UTU_BOYS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: Math.round(seconds * 60) });
 const gone = p => p.state === 'dead' || p.state === 'gameover';
 
@@ -248,5 +261,5 @@ if (part('fair')) await runtime(async r => {
   }
 }, 20000);
 
-console.log('PASS The Utu Boys: the slot and the slab, an idle death, four stops, an exact win by input alone, more from either end of the slab, after a dozen false starts and by a slow rider, four riders who each leave a move out and get nowhere, and a fair window for every jump and every spin');
+console.log(`PASS The Utu Boys, in part: ${only.join(', ')}.`);
 process.exit(0);
