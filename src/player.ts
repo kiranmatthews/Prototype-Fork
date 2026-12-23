@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -21121,6 +21121,7 @@ export class Player {
           if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
         }
       }
+      const sideHitX=ROCK_CONTACT.x,sideHitZ=ROCK_CONTACT.z; // the face met this step, for the lip above it
       if(hitSide){
         if (!slidVelocity) {
           const inward = this.walkVelocity.dot(ROCK_CONTACT);
@@ -21219,7 +21220,9 @@ export class Player {
       // displaced strips and polygon platforms have no wall colliders at
       // their gap faces, so falling past them was ungrabbable by the loop
       // above no matter how clean the reach was.
-      if (this.state === 'air' && !this.boardLedge) this.tryLedgeGrabMesh(level);
+      if (this.state === 'air' && !this.boardLedge && !this.tryLedgeGrabMesh(level) &&
+          hitSide && !this.freeSkate && !level.parkSurfaces && !legacySlantedLipReplay())
+        this.tryLedgeGrabMesh(level, sideHitX, sideHitZ);
       if(this.state!=='hang'&&level.resolveBonusPlatformContact?.(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT)){
         const inward=this.walkVelocity.dot(ROCK_CONTACT);
         if(inward<0)this.walkVelocity.addScaledVector(ROCK_CONTACT,-inward);
@@ -23895,14 +23898,18 @@ export class Player {
   // probes the ground just ahead of the fall line — standable ground up at
   // hand height with open air at your own column IS a ledge, whatever
   // geometry made it.
-  private tryLedgeGrabMesh(level: Level): boolean {
+  //
+  // (faceX, faceZ): the outward normal of a wall he is pressed against. Met at a slant the wall turns
+  // his travel along itself, and a probe along that travel runs beside the lip and never over it: the
+  // nearest misses slid past the edge a clumsier jump caught. His hands go up the face he is against.
+  private tryLedgeGrabMesh(level: Level, faceX = 0, faceZ = 0): boolean {
     // A vert's lip is a ledge like any other to a body that JUMPED or FELL to it on foot: it is
     // caught and hung from exactly as a platform's is, anywhere. (Never from the board: a rider
     // over a coping is in the pipe's own air. And running up the transition to it on foot is the
     // vert run-up, which reaches the same hang its own way.)
     this.ledgeOnVert = !this.freeSkate && !this.airFromSkate;
     this.ledgeCaughtVert = false;
-    const caught = this.catchLedgeMesh(level);
+    const caught = this.catchLedgeMesh(level, undefined, faceX, faceZ);
     this.ledgeOnVert = caught && this.ledgeCaughtVert;
     return caught;
   }
@@ -23924,7 +23931,7 @@ export class Player {
   private ledgeOffRate = 1;
   private ledgeDropPushT = 9;
 
-  private catchLedgeMesh(level: Level, face?: ParkWallFace): boolean {
+  private catchLedgeMesh(level: Level, face?: ParkWallFace, faceX = 0, faceZ = 0): boolean {
     if (level.kiteTow || level.ledgeGrabs === false) return false;
     if (this.alwaysSkate) return false; // always-mounted parks never enter an on-foot ledge hang
     if (
@@ -23953,7 +23960,8 @@ export class Player {
     const pl = Math.hypot(this.lastVelX, this.lastVelZ);
     let hx: number;
     let hz: number;
-    if (pl > 1.5) {
+    const against = Math.hypot(faceX, faceZ); // (pressed to a face, his travel is a slide along it: the stick says where he is going)
+    if (pl > 1.5 && !against) {
       hx = this.lastVelX / pl;
       hz = this.lastVelZ / pl;
     } else if (!this.freeSkate && this.walkIntent.lengthSq() > 0.09) {
@@ -23972,6 +23980,10 @@ export class Player {
       const into=-(hx*face.normal.x+hz*face.normal.z);
       if(into<(this.grounded?catchEnvelope.groundedIntoThreshold:catchEnvelope.airIntoThreshold))return false;
       hx=-face.normal.x;hz=-face.normal.z;
+    }
+    if (against) {
+      if (-(hx * faceX + hz * faceZ) < catchEnvelope.airIntoThreshold * against) return false;
+      hx = -faceX / against; hz = -faceZ / against;
     }
     // standable ground at horizontal offset t along the fall line, between
     // grip height and full reach? (verts and pipes are never "ledges")
