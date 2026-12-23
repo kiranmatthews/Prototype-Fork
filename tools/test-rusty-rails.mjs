@@ -20,8 +20,9 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // Part five takes what a rider may count on a scene at a time: the sides of the trough hold him; what is to be
 // hopped is red; every snake comes at him, attacks him and is ground from the head; wherever he is in the gold he
 // has a barricade between him and her light; the needle leaves him time however long he grinds; and off the end of
-// the deck in the middle of a lane he walks the rail; and however busy his thumb is with the needle, a hop off a line
-// of hers comes down on a line of hers.
+// the deck in the middle of a lane he walks the rail; however busy his thumb is with the needle, a hop off a line
+// of hers comes down on a line of hers; and a rider with hands, who is a tenth of a second over a tap, is asked for
+// nothing they cannot do.
 //
 // node tools/test-rusty-rails.mjs [part,part...] runs only those: `fight` (parts one to four), or a scene by its name.
 const ID = 'rusty-rails', SLOT = 'ghost-train';
@@ -87,7 +88,7 @@ class Pilot {
         const near = lying.filter(one => one.i !== mine.i && Math.abs(one.x - this.x) < 4.2).sort((a, b) => (a.alarm > .4) - (b.alarm > .4) || (b.life > .15) - (a.life > .15) || Math.abs(a.x - this.x) - Math.abs(b.x - this.x))[0];
         const coming = Math.min(...[...mine.whips, ...(mine.last ? d.rolls : [])].map(([s, v]) => (s - this.s) / (p.speed + v)).filter(t => t > -.05));
         if (coming < .25) return this.do(this.hop(this.x, 1));
-        if (near && (mine.state === 'dying' || this.aware(`alarm ${d.beat}`, mine.alarm > .3) || mine.life < .1 && !mine.last && near.alarm < .5)) return this.do(this.hop(near.x, 3));
+        if (near && (mine.state === 'dying' || this.aware('alarm', mine.alarm > .3) || mine.life < .1 && !mine.last && near.alarm < .3)) return this.do(this.hop(near.x, 3));
         return keep();
       }
       if (on) {
@@ -155,6 +156,30 @@ class Thumb extends Pilot {
     for (const from = this.t; this.t - from < 1.6;) {
       if (this.t - from > .06 && (this.p.state === 'grind' || this.p.grounded && this.p.state !== 'air')) return;
       yield { moveX: this.t - from < .2 ? held : Math.abs(this.x - to) < .5 ? 0 : Math.sign(to - this.x), grindHeld: this.p.vVel < at && this.t - from > .1 };
+    }
+  }
+}
+
+/** The same rider with a pair of hands. What is there gets through to him a tenth of a second later still. He has Jump down for five steps to hop, where the others have it down for one or two; his stick is a while on its way over,
+ * and sets out from wherever the needle had it as his other thumb goes down. */
+class Hands extends Pilot {
+  stick = 0; hops = 0;
+  /** How long before the edge of a break he puts his thumb down (s). */
+  edge = .2;
+  aware(key, now) { if (!now) return super.aware(key, now); super.aware(key, now); return this.t - this.seen.get(key) >= .37; }
+  sample(d) { const s = super.sample(d); this.stick += clamp((s.moveX ?? 0) - this.stick, -.28, .28); return { ...s, moveX: this.stick }; }
+  think(d) {
+    const neck = d.mount && d.stuck.find(one => one.index === d.mount.index), edge = neck?.gaps.find(([from]) => from > this.s - .3);
+    return edge && this.on && this.t - this.landed > .13 && (edge[0] - this.s) / (this.p.speed - d.wagon.v) < this.edge ? this.do(this.hop(this.x, 2, 1)) : super.think(d);
+  }
+  *hop(to, charge, at = 3) {
+    if (!this.on) { yield* super.hop(to, charge, at); return; }
+    const dir = Math.abs(to - this.x) < .6 ? 0 : Math.sign(to - this.x), way = () => dir || this.balance(); this.hops++;
+    for (let i = 0; i < 5; i++) yield { moveX: way(), jumpHeld: true, grindHeld: true };
+    const held = way(); yield { moveX: held };
+    for (const from = this.t; this.t - from < 1.6;) {
+      if (this.t - from > .06 && (this.p.state === 'grind' || this.p.grounded && this.p.state !== 'air')) return;
+      yield { moveX: this.t - from < .2 ? held : 0, grindHeld: this.p.vVel < at && this.t - from > .1 };
     }
   }
 }
@@ -527,6 +552,40 @@ await withBlockworksRuntime(async r => {
       }
     },
 
+    /** ...and whoever has hands, and not only a head, is asked for nothing they cannot do. (The riders above hop within a step or two of making up their minds; nobody saw what that hid.) */
+    hands() {
+      const fresh = (stop, ...shown) => { at(stop); boss.clock = 0; p.simSeed = 1; boss.props.dice.reset(0x3a7); for (const one of shown) boss.shown.add(one); settle(); };
+      const quiet = () => { boss.script = boss.idle(); boss.marks.clear(); boss.warnings.length = 0; boss.blow = null; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0; };
+      // His thumb has the stick right over with the needle, and he wants to go the other way: Jump is up again before the stick is there. He goes across all the same, over the deck, over the sea, and on her hair.
+      const across = (name, dir) => {
+        let stick = -dir; for (let i = 0; i < 6; i++) { p.balance = p.balanceVel = 0; step({ moveX: stick, grindHeld: true }); } const x = d.rider.x;
+        for (let i = 0; i < 90 && (i < 8 || p.state === 'air'); i++) { stick = clamp(stick + dir * .28, -1, 1); if (p.state === 'grind') p.balance = p.balanceVel = 0; step({ moveX: i < 14 ? stick : 0, jumpHeld: i < 5, grindHeld: p.vVel < 3 && i > 12 }); }
+        for (let i = 0; i < 15 && p.state === 'grind'; i++) { p.balance = p.balanceVel = 0; step({ grindHeld: true }); } // (caught, he is a moment sliding on to it)
+        assert.ok(p.state === 'grind' && (d.rider.x - x) * dir > 2, `${name}: he pushed ${dir < 0 ? 'left' : 'right'}, and went from ${round(x)} to ${d.rider.x} (${p.state})`);
+      };
+      for (const [name, deck] of [['over the deck', () => true], ['over the sea', tile => tile < 5]]) {
+        fresh(1); quiet(); boss.track.plan = tile => ({ deck: deck(tile), rails: [true, true, true], frame: true });
+        run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 46); for (const dir of [1, -1, -1, 1]) across(name, dir);
+      }
+      fresh(2, 'brood 2'); const lies = () => d.ride && d.beat === 'torment' && !boss.track.deckAt(d.rider.s + 12) && Math.abs(d.rider.x) < 1; run(new Pilot(r), 60, () => { if (d.ride && d.beat === 'torment') quiet(); return lies() || !!d.ride && !boss.track.deckAt(d.rider.s); });
+      quiet(); while (Math.abs(d.rider.x) > 1) across('on her hair', -Math.sign(d.rider.x)); for (const dir of [1, -1]) across('on her hair', dir);
+      // Round one: nothing in it is beyond him.
+      fresh(0, 'overture'); let rider = new Hands(r), fell = p.totalDeaths; run(rider, 60, () => d.stop > 0); assert.ok(d.stop === 1 && rider.hops > 5, `through round one (${d.beat}, ${d.health} left, ${rider.hops} hops)`); assert.equal(p.totalDeaths - fell, 0, `he is dead in round one (${cause})`);
+      // Thrown flat by a ripple he is let get up before she strikes again.
+      fresh(0, 'overture'); boss.health = 9; settle(); let down = false, up = null, least = 9; rider = new Hands(r);
+      run({ sample: () => boss.mount || p.isBailing ? { grindHeld: true, moveX: rider.balance() } : rider.sample(d) }, 14, () => { if (p.isBailing) { down = true; up = null; } else if (down) up ??= r.frame; if (down && /tell|strike/.test(d.beat)) assert.ok(up !== null, 'she takes aim at a man on his back'); if (up !== null && boss.blow) least = (r.frame - up) * dt; return least < 9 || p.state === 'dead'; });
+      assert.ok(down && least > 1.3, `on his feet for ${round(least)} s before the next blow`);
+      // Her stone neck: over the breaks of the worst of them goes who hops at the red edge, though Jump is up a moment after it and not before; and not who has Grind down and leaves it at that.
+      const neck = who => { fresh(1, 'brood 1', 'stare'); boss.health = 5; settle(); let on = false; run(who, 30, () => { on ||= !!d.mount; return d.health < 5 || on && !d.mount && p.state === 'grind' && boss.track.laneOfRail(p.grindRail) >= 0 || p.state === 'dead'; }); assert.ok(on, 'never got on to it'); return d.health < 5; };
+      const pilot = new Hands(r); assert.ok(neck({ sample: () => (d.mount || p.state === 'air' && boss.left ? { moveX: pilot.balance(), grindHeld: true } : pilot.sample(d)) }) === false, 'he went over the breaks without a hop'); assert.ok(neck(Object.assign(new Hands(r), { edge: .05 })), `off her stone neck at a break (${d.beat}, ${p.state})`);
+      // And the last climb: one thing at a time, and none before he has his trucks down again after the last.
+      fresh(2, 'brood 2'); rider = new Hands(r); fell = 0; const met = [], seen = new Set();
+      run(rider, 90, () => {
+        for (const one of boss.tresses.left) if (!one.last && one.t > 1.5) one.worn = Math.max(one.worn, 80 + one.lane * 5); if (d.beat !== 'climb') return d.beat === 'bald';
+        for (const one of [...boss.tresses.left.flatMap(tress => tress.whips), ...boss.props.rolls.filter(jar => jar.live)]) { const id = one.over ?? one; if (one.s < d.rider.s && !seen.has(id)) { seen.add(id); met.push(r.frame * dt); } } if (p.state === 'dead') fell++; return fell > 0; });
+      const apart = met.slice(1).map((t, i) => round(t - met[i])); assert.ok(d.beat === 'bald' && met.length > 2, `up the last climb (${fell ? `dead of ${cause}` : d.beat}, ${apart} s apart)`); assert.ok(Math.min(...apart) > .64, `what comes down it gets to him ${apart} s apart`); report.hands = { up: round(least), apart };
+    },
+
     /** Off the end of the deck in the middle of a lane he walks the rail, at a run and for as long as he likes; well off it he falls. */
     walk() {
       const whole = { deck: true, rails: [true, true, true], frame: true }, bare = { ...whole, deck: false }, forward = { moveY: 1 }, s = () => -p.pos.z, x = () => p.pos.x - boss.origin;
@@ -567,5 +626,5 @@ await withBlockworksRuntime(async r => {
   console.log(JSON.stringify(report));
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
   if (only) console.log(`PASS Rusty Rails, in part: ${only.join(', ')}.`);
-  else console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, the walk along a bare rail, strikes she pulls back, a snake that comes apart, and every hop off a line of hers.');
+  else console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, the walk along a bare rail, strikes she pulls back, a snake that comes apart, every hop off a line of hers, and a rider with hands.');
 }, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 90000 });
