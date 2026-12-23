@@ -89,6 +89,15 @@ await withSkateRuntime(async({THREE,server,level:l,player:p,CONST})=>{
     }
     assert.ok(entered,'a jump onto the stone opens the bonus');console.log('dismount ok');
   }
+  if(wants('leftwall')){
+    // pressing into the fronts on his left scrapes him along them: there is no slot to drop into
+    for(const d of[1140,1160,1180,1212,1410,1560,1620,1790,1880,1960]){
+      const q=l.kiteRoute.sample(d);l.currentSpawn.set(q.x,q.y+.2,q.z);p.lives=99;p.respawn(l,false);p.kiteMotion.reset(17);
+      for(let i=0;i<100&&p.state!=='dead';i++)tick({spinPressed:i===1,moveX:-.35});
+      assert.notEqual(p.kiteDrama.fatalKind,'fall',`fell beside the fronts from ${d}`);
+    }
+    console.log('leftwall ok');
+  }
   if(wants('crystal')){
     const steps=data.components.filter(c=>/gondola step|wheel hub perch/.test(c.nm??''));
     const s=steps[0];l.currentSpawn.set(s.p[0]+4.4,14.8,s.p[2]);p.respawn(l,true);l.currentSpawn.set(s.p[0]+4.4,14.8,s.p[2]);p.respawn(l,false);

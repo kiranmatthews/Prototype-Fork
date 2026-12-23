@@ -1,6 +1,6 @@
 # Beach Street (Grey Box): route, set pieces and dressing
 
-Open it with `?playtest&level=beach-street-greybox`. Data: `src/levels/beach-street-greybox.json`. Check: `node tools/test-beach-greybox-route.mjs` (or one group at a time: `data`, `checkpoints`, `sand`, `flight`, `dismount`, `crystal`).
+Open it with `?playtest&level=beach-street-greybox`. Data: `src/levels/beach-street-greybox.json`. Check: `node tools/test-beach-greybox-route.mjs` (or one group at a time: `data`, `checkpoints`, `sand`, `flight`, `dismount`, `leftwall`, `crystal`).
 
 The course is 4.58 km along its path; the old street was 3.02 km. `K` and `L` step through its checkpoints.
 
@@ -16,6 +16,10 @@ The course is 4.58 km along its path; the old street was 3.02 km. `K` and `L` st
 | 2874–3533 | Pier and coaster | Missing planks, then two humps of coaster track with bays dropping away beside him. |
 | 3611–4391 | Promenade | The big wheel tears loose and rolls down the beach alongside. |
 | 4391–4576 | On foot | The kite throws him off the ramp and lets go. Steps, bonus stone, a moving gondola, the gate. The crystal is up the gondolas on the left. |
+
+Keep the fronts within half a metre of the riding edge on his left. A wider slot swallows him out of the camera's sight.
+
+Each way of dying has a performance of its own (`src/kiteWreck.ts`): wall, trip, scrape, crush, sand, fall, balance and hit. Close calls and the flight body are in `src/kiteStage.ts`. Both are drawing only and never change the ride. `node tools/test-kite-drama.mjs` checks them on a bench of its own.
 
 In the air, left and right lean the swing, and holding Jump lifts him about 3.4 m. A side knock is kicked off; a head-on hit is fatal.
 
