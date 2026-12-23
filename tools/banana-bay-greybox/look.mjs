@@ -12,7 +12,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 export async function openPage(port = 5199) {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = new Set();
   page.on('pageerror', e => errors.add(e.message)); page.on('console', m => { if (m.type() === 'error') errors.add(m.text().slice(0, 300)); });
-  await page.goto(`http://127.0.0.1:${port}/tools/banana-bay-greybox/preview.html`); await page.waitForFunction(() => window.bb, null, { timeout: 120000 });
+  try { await page.goto(`http://127.0.0.1:${port}/tools/banana-bay-greybox/preview.html`); await page.waitForFunction(() => window.bb, null, { timeout: 120000 }); } catch (e) { await browser.close().catch(() => {}); throw e; }
   return { browser, page, errors };
 }
 export async function look(page, argv, say = console.log) {

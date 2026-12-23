@@ -148,11 +148,22 @@ export class Coast {
   }
 
   // ---------------------------------------------------------------- floors --
-  /** A timber boardwalk along the course. `y` and `u` may be curves of s. */
-  walk(s0, s1, y, { u = 0, w = 6.4, rails = false, base = -2.6, color = COLOR.board, bay = 4.4, posts = true, nm = 'boardwalk', ...more } = {}) {
+  /** A timber boardwalk along the course. `y` and `u` may be curves of s. `ends`: which of its ends get a face (see `face`). */
+  walk(s0, s1, y, { u = 0, w = 6.4, rails = false, base = -2.6, color = COLOR.board, bay = 4.4, posts = true, ends = [1, 1], nm = 'boardwalk', ...more } = {}) {
     const U = curve(u), Y = line(y), n = Math.max(1, Math.ceil((s1 - s0) / 3.2)), o = this.p(s0, U(s0), Y(s0)), bend = Math.abs(this.at(s1).h - this.at(s0).h) > .2 || typeof u !== 'number' || typeof y !== 'number';
     const at = bend ? Array.from({ length: n + 1 }, (_, i) => mix(s0, s1, i / n)) : [s0, s1];
-    return this.add({ t: 'woodpath', p: o, pts: at.map(s => { const q = this.p(s, U(s), Y(s)); return [r3(q[0] - o[0]), r3(q[2] - o[2]), 0, r3(q[1] - o[1])]; }), w, widths: at.map(() => w), curve: at.length > 2 ? 'spline' : undefined, structureStyle: 'beach', rails, supports: posts, scaffold: posts || rails, terrainSupports: false, supportBaseY: base, supportDepth: 5, spacing: .72, baySpacing: bay, tex: 'plank', color, nm, ...more });
+    const deck = this.add({ t: 'woodpath', p: o, pts: at.map(s => { const q = this.p(s, U(s), Y(s)); return [r3(q[0] - o[0]), r3(q[2] - o[2]), 0, r3(q[1] - o[1])]; }), w, widths: at.map(() => w), curve: at.length > 2 ? 'spline' : undefined, structureStyle: 'beach', rails, supports: posts, scaffold: posts || rails, terrainSupports: false, supportBaseY: base, supportDepth: 5, spacing: .72, baySpacing: bay, tex: 'plank', color, nm, ...more });
+    if (ends[0]) this.face(s0, 1, Y, { u: U(s0), w }); if (ends[1]) this.face(s1, -1, Y, { u: U(s1), w });
+    return deck;
+  }
+  /**
+   * The timber face across a deck that begins (`way` 1) or ends (-1) at `s`. A bare boardwalk end is a trap: a jump that comes in a hand too low falls through it,
+   * a board rolls in under it and a swimmer never gets up there. On this face his hands catch, and one tap lifts him out of the water (decks up to 3.2 m over it).
+   */
+  face(s, way, y, { u = 0, w = 6.4, deep = 1.6, foot, color = COLOR.post, seen = true, nm = 'deck end' } = {}) {
+    const Y = line(y), top = Math.min(Y(s), Y(s + way * deep)) - .02, low = foot ?? (top < 3.6 ? SEA - 1.5 : top - 1);
+    if (seen) { const list = [], shown = Math.max(low, SEA - .35); for (let h = Y(s) - .3; h > shown && list.length < 5; h -= .62) list.push([this.p(s - way * .02, u - w / 2 + .12, h), this.p(s - way * .02, u + w / 2 - .12, h), .17]); this.beams(list, { color, nm }); }
+    return this.add({ t: 'platform', p: this.p(s + way * (deep / 2 - .04), u, (top + low) / 2), s: [r3(w), r3(top - low), deep], yaw: this.yaw(s), invisible: true, edgeGrinding: false, nm: `${nm} (solid)` });
   }
   /** A smooth skin between lateral lines `l` and `r`; `y(s, u)` its height. Sand unless told otherwise. */
   ground(s0, s1, l, r, y, { color = COLOR.sand, cuts = 10, step = 3, nm = 'sand', sand = true, ...more } = {}) {
@@ -226,8 +237,11 @@ export class Coast {
   ladder(s, u, y, len, { rope = false, nm = rope ? 'rope ladder' : 'ladder', ...more } = {}) { return this.add({ t: rope ? 'ropeladder' : 'ladder', p: this.p(s - .46, u, y), len: r3(len), yaw: this.yaw(s), ...(rope ? { amp: .1, speed: 0 } : {}), nm, ...more }); }
   /** A cargo net hung on a face at `s`, climbed up, down and sideways. */
   net(s, u, y, len, w = 5, { nm = 'cargo net', ...more } = {}) { return this.add({ t: 'rigging', p: this.p(s - .46, u, y), len: r3(len), w, amp: 0, speed: 0, yaw: this.yaw(s), nm, ...more }); }
-  /** A swinging rope hung `over` metres above the deck height `y`. `frame`: 'gallows' (posts from `foot`), 'spar' (a beam into the cliff on `side`) or none. */
-  swing(s, u, y, { len = 6, over = 8, amp = .6, phase = 0, frame = 'gallows', wide = 7.4, foot = -3, side = -1, nm = 'rope swing', ...more } = {}) {
+  /**
+   * A swinging rope hung `over` metres above the deck height `y`. `frame`: 'gallows' (posts from `foot`), 'spar' (a beam into the cliff on `side`) or none.
+   * As it stands it is the easy rope: hung 3 m past the brink he may run at it at any moment, and the far deck begins 7 to 11 m from the brink (12 and more: a second rope, 8 m on and half a swing out of step).
+   */
+  swing(s, u, y, { len = 6, over = 7.5, amp = .35, phase = 0, frame = 'gallows', wide = 7.4, foot = -3, side = -1, nm = 'rope swing', ...more } = {}) {
     const top = y + over + .15;
     if (frame === 'gallows') this.beams([...[-1, 1].flatMap(q => [[this.p(s, u + q * wide, foot), this.p(s, u + q * (wide - .5), top + .5), .3], [this.p(s, u + q * (wide - .4), top - 2.2), this.p(s, u + q * (wide - 2.6), top), .16]]), [this.p(s, u - wide - .7, top), this.p(s, u + wide + .7, top), .26]], { nm: 'swing frame' });
     if (frame === 'spar') this.beams([[this.p(s, u - side * 1.6, top), this.p(s, u + side * 9, top - .3), .26], [this.p(s, u + side * 1.5, top - .1), this.p(s, u + side * 8, top - 4), .17]], { nm: 'swing spar' });
@@ -245,10 +259,12 @@ export class Coast {
   /** A raft or hanging stage that travels `amp` metres each way about its place, along the course ('on'), across it ('over') or up and down ('up'). */
   raft(s, u, y, { w = 4, d = 4, way = 'over', amp = 2.4, speed = .8, phase = 0, color = COLOR.board, nm = 'raft', ...more } = {}) {
     const h = ((Math.round(this.at(s).h / 90) % 4) + 4) % 4, axis = way === 'up' ? 'y' : (way === 'on') === (h % 2 === 0) ? 'z' : 'x';
+    const low = SEA - .8, top = y - .05; // (a thin raft snaps a swimmer up through itself, so one that floats has an unseen hull)
+    if (way !== 'up' && y < SEA + 1.6) this.add({ t: 'mover', p: this.p(s, u, (top + low) / 2), s: [w - .1, r3(top - low), d - .1], yaw: this.yaw(s), axis, amp, speed, phase, invisible: true, nm: `${nm} hull` });
     return this.add({ t: 'mover', p: this.p(s, u, y), s: [w, .5, d], yaw: this.yaw(s), axis, amp, speed, phase, tex: 'solid', color, flatShading: true, ...this.planked(w, d), nm, ...more });
   }
   /** A board that shakes under him and drops, and comes back. */
-  plank(s, u, y, { w = 3.4, d = 2.6, shake = .8, color = COLOR.board2, nm = 'loose board' } = {}) { return this.add({ t: 'crumble', p: this.p(s, u, y), s: [w, .35, d], yaw: this.yaw(s), shake, tex: 'solid', color, flatShading: true, ...this.planked(w, d, { logs: 0, top: .175 }), nm }); }
+  plank(s, u, y, { w = 3.4, d = 2.8, shake = 1.3, color = COLOR.board2, nm = 'loose board' } = {}) { return this.add({ t: 'crumble', p: this.p(s, u, y), s: [w, .35, d], yaw: this.yaw(s), shake, tex: 'solid', color, flatShading: true, ...this.planked(w, d, { logs: 0, top: .175 }), nm }); }
   /** A stretched awning or fishing net that throws him up; `up` is about how high, in metres. */
   bounce(s, u, y, { w = 4.5, d = 4, up = 5, color = COLOR.cloth, nm = 'awning', ...more } = {}) { return this.add({ t: 'trampoline', p: this.p(s, u, y), s: [w, .4, d], yaw: this.yaw(s), bounce: r3(Math.sqrt(66 * up)), tex: 'solid', color, nm, ...more }); }
   /** A rail to grind along the course at `y`. */
@@ -261,16 +277,16 @@ export class Coast {
 
   // ---------------------------------------------------------------- riding --
   /** One half-pipe he CROSSES, in over the lip at `lip` and out over the far one. The heading must be a multiple of 90. Gives the far lip. */
-  crosspipe(lip, y, { rise = 3.5, half = 2, len = 11, deck = 4, color = COLOR.pipe, nm = 'crossing pipe', ...more } = {}) {
-    const mid = lip + rise + half, h = Math.round(this.at(mid).h / 90) * 90;
+  crosspipe(lip, y, { rise = 3, half = 2, len = 12, deck = 4, color = COLOR.pipe, nm = 'crossing pipe', ...more } = {}) {
+    const mid = lip + rise + half, h = Math.round(this.at(mid).h / 90) * 90; this.add({ t: 'platform', p: this.p(mid, 0, y - rise - 1.06), s: [len, 2, 2 * (rise + half + deck)], yaw: h, tex: 'solid', color: COLOR.hull, edgeGrinding: false, nm: `${nm} footing` });
     if (Math.abs(this.at(mid).h - h) > .01) throw new Error(`${nm}: the course must run along an axis at ${lip}`);
     this.add({ t: 'vertramp', vkind: 'half', sideOn: true, p: this.p(mid, 0, y - rise), len, yaw: h + 90, w: half, rise, deck, tex: 'solid', color, nm, ...more });
     return lip + 2 * (rise + half);
   }
-  /** A half-pipe that runs along the course like a slide; `y` is its floor. */
-  halfpipe(s0, s1, y, { w = 2.6, rise = 3.2, arc = 86, deck = 1.3, step = 4, color = COLOR.pipe, nm = 'half-pipe', ...more } = {}) {
+  /** A half-pipe that runs along the course like a slide; `y` is its floor. Its walls curve up for `rise` metres and stand upright for `lipRise` more, so nobody is thrown out of it. */
+  halfpipe(s0, s1, y, { w = 3, rise = 3, arc = 90, lipRise = 3, deck = 1.2, step = 4, color = COLOR.pipe, nm = 'half-pipe', ...more } = {}) {
     const Y = line(y), o = this.p(s0, 0, Y(s0)), n = Math.max(1, Math.round((s1 - s0) / step));
-    return this.add({ t: 'vertramp', vkind: 'half', p: o, pts: Array.from({ length: n + 1 }, (_, i) => { const s = mix(s0, s1, i / n), q = this.p(s, 0, Y(s)); return [r3(q[0] - o[0]), r3(q[2] - o[2]), 0, r3(q[1] - o[1])]; }), w, rise, arc, arcSteps: 16, curve: 'corner', deck, bank: 0, rails: true, hangLock: true, tex: 'solid', color, nm, ...more });
+    return this.add({ t: 'vertramp', vkind: 'half', p: o, pts: Array.from({ length: n + 1 }, (_, i) => { const s = mix(s0, s1, i / n), q = this.p(s, 0, Y(s)); return [r3(q[0] - o[0]), r3(q[2] - o[2]), 0, r3(q[1] - o[1])]; }), w, rise, arc, arcSteps: 16, curve: 'corner', deck, bank: 0, rails: false, hangLock: true, lipRise, tex: 'solid', color, nm, ...more });
   }
 
   // ---------------------------------------------------------------- dressing --
@@ -301,6 +317,9 @@ export class Coast {
     return this.add({ t: 'mesh', p: o, vertices: v, indices: ix, solid: false, materialStyle: 'water', swimDepth: depth, invisible: true, castShadow: false, edgeGrinding: false, nm });
   }
 
+  /** Rough sea: whoever falls in is lost at once, at the surface. It is not drawn. For the dark water under the high ways; keep it away from water he may swim in. */
+  surf(s0, s1, l, r, { y = SEA, nm = 'rough sea' } = {}) { const c = this.swim(s0, s1, l, r, { y, nm }); delete c.swimDepth; c.lethal = true; return c; }
+
   // --------------------------------------------------------------- pickups --
   crate(s, u, y, kind = 'wood', more = {}) { return this.add({ t: 'crate', p: this.p(s, u, y), kind, ...more }); }
   /** Crates side by side across the course (`n`), stacked `high`. */
@@ -317,9 +336,13 @@ export class Coast {
 
   // ----------------------------------------------------------------- moves --
   /** What a player does here, in running order. bot.mjs plays these moves with the real player and level. */
-  do(move) { this.route.push({ section: this.sections.at(-1)?.id, ...this.moved(move) }); return move; }
+  do(move) { const m = this.moved(move), s = m.s ?? m.lip ?? 0; this.route.push({ section: this.sections.filter(q => q.from <= s).at(-1)?.id, ...m }); return move; }
   /** A move with its places counted from the start of the course. */
-  moved(move) { const m = { ...move }; for (const k of ['s', 'to', 'at', 'lip', 'out']) if (typeof m[k] === 'number') m[k] = r3(m[k] + this.base); if (m.line) m.line = m.line.map(([s, u]) => [r3(s + this.base), u]); return m; }
+  moved(move) {
+    const m = { ...move }; for (const k of ['s', 'to', 'at', 'lip', 'out']) if (typeof m[k] === 'number') m[k] = r3(m[k] + this.base);
+    for (const k of ['line', 'pads', 'spots']) if (m[k]) m[k] = m[k].map(([s, ...q]) => [r3(s + this.base), ...q]);
+    if (m.ropes) m.ropes = m.ropes.map(q => Array.isArray(q) && q.length > 2 ? q : (([s, u = 0]) => { const p = this.p(s, u, 0); return [p[0], 0, p[2]]; })([q].flat())); return m;
+  }
   /** A way off the main line, tried by `bot.mjs --sides`: he is put down at `start` [s, u, y] and plays `moves`. */
   side(nm, start, moves) { this.sides.push({ nm, s: r3(start[0] + this.base), start: [r3(start[0] + this.base), start[1], start[2]], moves: moves.map(m => this.moved(m)) }); }
   /** Runs to `s`, `u` metres off the centreline. */
@@ -327,6 +350,37 @@ export class Coast {
   /** Jumps from the edge at `s` and lands at `to`, `y` high; `fruit` marks the arc. A jump too long for one press is doubled. */
   hop(s, to, y, { u = 0, u1 = u, double = to - s > 6.6, fruit = true, from = y, ...more } = {}) { if (fruit) this.arc(s, to, from, y, { u, u1, up: double ? 2.6 : 1.6 }); return this.do({ do: 'hop', s, to, y, u, u1, double, ...more }); }
 
+  /** Up the ladder, rope ladder or net at `s`, `u`, to the floor `y` at its top. */
+  climb(s, u, y, { fruit = 0, ...more } = {}) { for (let i = 0; i < fruit; i++) this.fruit(s - 1.1, u, y - 1.9 - i * 1.3); return this.do({ do: 'up', s, u, y, ...more }); }
+  /** Off the brink at `s` onto the rope at `at[0]` ([s, u] or s), on to the next, and off to (`to`, `u1`) at height `y`. */
+  ropes(s, at, to, y, { u = 0, u1 = 0, fruit = true, ...more } = {}) { if (fruit) for (const q of at) { const [a, b = 0] = [q].flat(); for (const [d, h] of [[-1.7, 1.25], [0, .95], [1.7, 1.25]]) this.fruit(a + d, b, y + h - .9); } return this.do({ do: 'ropes', s, ropes: at, to, y, u, u1, ...more }); }
+  /** From the brink at `s` over loose boards (`spots` [s, u, y, how long]) to `to`. */
+  boards(s, spots, to, y, { u1 = 0, fruit = true, ...more } = {}) { if (fruit) for (const [a, b, h] of spots) this.fruit(a, b, h + .1); return this.do({ do: 'boards', s, spots, to, y, u1, ...more }); }
+  /** Off the edge at `s` onto something springy, or a chain of it (`pads` [s, u]), and on to (`to`, `u1`) at height `y`. The fruit over a spring says: up. */
+  springs(s, pads, to, y, { u = 0, u1 = 0, jump = true, fruit = 3, ...more } = {}) { for (const [a, b = 0, h] of pads) for (let i = 0; i < fruit; i++) this.fruit(a, b, (h ?? y - 3) + i * 1.5); return this.do({ do: 'springs', s, pads: pads.map(([a, b = 0]) => [a, b]), to, y, u, u1, jump, ...more }); }
+
+  /**
+   * The land this coast belongs to: green country on the left of the whole course, its foot `out` metres beside the way and `high` metres up behind
+   * the cliffs (knots over s). He hardly sees it; it is there so that no cliff stands in the sea like a stage wall. One coarse skin on a square grid.
+   */
+  mainland({ out = 46, high = 12, far = 300, grid = 20, color = COLOR.turf, foot = COLOR.rock2, nm = 'mainland' } = {}) {
+    const D = line(out), H = line(high), end = this.nodes.at(-1).s, way = Array.from({ length: Math.floor(end / 5) + 1 }, (_, i) => ({ s: i * 5, ...this.at(i * 5) })), X = way.map(q => q.x), Z = way.map(q => q.z);
+    const x0 = Math.min(...X) - far - grid, z0 = Math.min(...Z) - 120, nx = Math.ceil((Math.max(...X) + 40 - x0) / grid), nz = Math.ceil((Math.max(...Z) + 90 - z0) / grid), lin = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2), A = lin(color), B = lin(foot);
+    const look = (x, z) => { let b = way[0], d = 1e9; for (const q of way) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; b = q; } } const h = b.h * DEG, r = Math.sqrt(d), u = Math.cos(h) * (x - b.x) - Math.sin(h) * (z - b.z); let f = u < 0 ? r - D(b.s) : -r - D(b.s); const past = -Math.sin(h) * (x - b.x) - Math.cos(h) * (z - b.z); if (b.s < 3) f = Math.min(f, 70 + past); f = Math.min(f, far - r + Math.sin(z * .021) * 26); return { x, z, f, y: mix(-1.4, H(b.s), smooth(f / 26)) + smooth(f / 60) * (Math.sin(x * .043 + z * .021) * 2.2 + Math.sin(z * .05) * 1.6), g: smooth((f - 9) / 14) }; };
+    const G = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => look(x0 + i * grid, z0 + j * grid)));
+    for (let a = 0, rows = Math.ceil(600 / grid); a < nz; a += rows) { // (in pieces, so that what lies behind him is not drawn)
+      const v = [], ix = [], col = [], seen = new Map(), o = [r3(x0), 0, r3(z0 + a * grid)], put = (key, x, y, z, g) => { if (!seen.has(key)) { seen.set(key, v.length / 3); v.push(r3(x - o[0]), r3(y), r3(z - o[2])); col.push(...A.map((q, i) => r3(mix(B[i], q, g)))); } return seen.get(key); };
+      const cut = (p, q) => { if (p.x > q.x || p.z > q.z) [p, q] = [q, p]; const t = p.f / (p.f - q.f); return put(`${p.x}/${p.z}-${q.x}/${q.z}`, mix(p.x, q.x, t), -1.4, mix(p.z, q.z, t), 0); };
+      for (let j = a; j < Math.min(nz, a + rows); j++) for (let i = 0; i < nx; i++) { const Q = [G[j][i], G[j + 1][i], G[j + 1][i + 1], G[j][i + 1]], ring = []; for (let e = 0; e < 4; e++) { const p = Q[e], q = Q[(e + 1) % 4]; if (p.f > 0) ring.push(put(`${p.x}/${p.z}`, p.x, p.y, p.z, p.g)); if (p.f > 0 !== q.f > 0) ring.push(cut(p, q)); } for (let e = 1; e + 1 < ring.length; e++) ix.push(ring[0], ring[e], ring[e + 1]); }
+      if (ix.length) this.add({ t: 'mesh', p: o, vertices: v, indices: ix, colors: col, tex: 'solid', color: '#ffffff', solid: false, castShadow: false, edgeGrinding: false, nm });
+    }
+  }
+  /** Two orange pennants at a brink. All along the coast they say the same thing: the long one comes now. */
+  pennants(s, y, { u = 0, w = 5, up = 3.4, color = '#f08a2e' } = {}) {
+    const P = [-1, 1].map(q => this.p(s, u + q * (w / 2 - .25), y)); this.beams(P.map(p => [p, [p[0], p[1] + up, p[2]], .07]), { nm: 'pennant pole' });
+    const h = this.at(s).h * DEG, o = P[0], v = [], ix = []; P.forEach((p, i) => { const q = i ? 1 : -1, tip = [Math.cos(h) * q * 1.5 + Math.sin(h) * .3, -Math.sin(h) * q * 1.5 + Math.cos(h) * .3], b = v.length / 3; v.push(...[p[0] - o[0], p[1] + up - o[1], p[2] - o[2], p[0] - o[0], p[1] + up - .95 - o[1], p[2] - o[2], p[0] - o[0] + tip[0], p[1] + up - .6 - o[1], p[2] - o[2] + tip[1]].map(r3)); ix.push(b, b + 1, b + 2); });
+    this.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color, doubleSided: true, flatShading: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'pennant' });
+  }
   camnodes() {
     this.base = 0; const knots = [...this.lane].sort((a, b) => a[0] - b[0]), Y = this.laneY = line(knots), out = [];
     for (let s = -8; s <= this.S + 12; s += 4) out.push({ t: 'camnode', p: this.p(s, 0, Y(s)), grp: 99 });
