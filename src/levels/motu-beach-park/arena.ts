@@ -40,6 +40,9 @@ export function arena({ plan }: Site): void {
   deck(z); royalRoad(z); grandstand(z); grandstandSteps(z); northEnd(z); southDeck(z); lights(z);
 }
 
+/** Under the joint between the gallery's edge, which is bent, and what is laid straight against it: stone shines through there, and not the sea. */
+const joint = (z: Zone, q: number, width: number, y: number): void => stripe(z, 'Joint', 'stone-pale', C.straight([WEST + .03, y, q - width / 2], [WEST + .03, y, q + width / 2], 1e3), .22, -.03);
+
 /** THE DECK. A half sun lies on it where it rises to the Crown; the two coral lanes run over it to the coping. */
 function deck(z: Zone): void {
   const coast = EAST_COAST, end = coast.points[coast.points.length - 1], lip = bank([71.9, -59.5], [58.2, 22.7]);
@@ -67,7 +70,7 @@ function deck(z: Zone): void {
 
 /** THE ROYAL ROAD: down from the crest of the gallery's wave between the stands, and the great shell over its head. */
 function royalRoad(z: Zone): void {
-  const line = (s: number, n: number): Curve => north(WEST, HEAD, s, n);
+  const line = (s: number, n: number): Curve => north(WEST, HEAD, s, n); joint(z, AXIS, 2 * CUT, HEAD);
   for (const [s, n, paint, open] of [[AXIS + CUT, AXIS + LANE, 'sun', ['last']], [AXIS + LANE, AXIS - LANE, 'coral', ['first', 'last']], [AXIS - LANE, AXIS - CUT, 'sun', ['first']]] as const)
     P.ramp(z, 'Royal road', paint, line(s, n), { down: 'left', to: Y.bank, steepest: 38, foot: 5, crown: 3.2, coping: false, side: 'stone-pale', open });
   z.face('Royal road back', 'stone-pale', line(AXIS + CUT, AXIS - CUT), Y.bank, 'right');
@@ -135,10 +138,10 @@ function grandstand(z: Zone): void {
     ledge(z, 'Long ledge', edge, ROWS.front);
     const boards = Math.floor(long / 3.6); for (let i = 0; i < boards; i++) hang(z, 'Long ledge board', `board-${(i + k * 2) % 6 + 1}`, [x, Y.bank + .06, C.lerp(s, s - long, (i + .5) / boards)], 270, { wide: 3.2, tall: .8 });
     // a floor over the gap between its back and the gallery, and a pennant on each of the masts its shells are stayed from
-    const back = ROWS.front + ROWS.depth + .2; z.box('Grandstand back', { top: 'terrace', side: 'stone-pale' }, [(back + WEST) / 2, (s + n) / 2], [WEST - back, s - n], Y.second + .5, Y.second - .5);
+    const back = ROWS.front + ROWS.depth + .2; z.box('Grandstand back', { top: 'terrace', side: 'stone-pale' }, [(back + WEST) / 2, (s + n) / 2], [WEST - back, s - n], Y.second + .5, Y.second - .5); joint(z, (s + n) / 2, s - n, Y.second + .5);
     for (const t of [.25, .75]) flag(z, [ROWS.front + ROWS.depth + 1.27, Y.bank + 11.1, C.lerp(s - .5, n + .5, t)], cloths[k * 2 + (t > .5 ? 1 : 0)]);
   });
-  P.stairs(z, 'Crowd stair', { at: [WEST - .02, -7], top: Y.second, way: 270, width: 3, ...STEP, paint: STEPS });
+  P.stairs(z, 'Crowd stair', { at: [WEST - .02, -7], top: Y.second, way: 270, width: 3, ...STEP, paint: STEPS }); joint(z, -7, 3, Y.second);
 }
 /** A long pennant on a pole that goes on from the top of a mast: the trade wind blows it to the north-west. */
 function flag(z: Zone, [x, y, q]: Point, colour: string, up = 3.6, long = 3.3): void {
@@ -150,7 +153,7 @@ function flag(z: Zone, [x, y, q]: Point, colour: string, up = 3.6, long = 3.3): 
 /** THE GRANDSTAND STEPS, from the gallery's door down to the round end of the bowl, with a coral runner. */
 function grandstandSteps(z: Zone): void {
   const flight = (q: number, width: number, coral = false) => P.stairs(z, 'Grandstand steps', { at: [WEST - .02, q], top: Y.second, way: 270, width, ...STEP, paint: coral ? { tread: 'coral', riser: 'awning-coral', side: 'stone-pale' } : STEPS });
-  const s = flight(DOOR, LANE * 2, true); for (const k of [-1, 1]) flight(DOOR + k * (3 + LANE) / 2, 3 - LANE);
+  const s = flight(DOOR, LANE * 2, true); for (const k of [-1, 1]) flight(DOOR + k * (3 + LANE) / 2, 3 - LANE); joint(z, DOOR, 6, Y.second);
   for (const side of [-1, 1]) { const [a, b] = [s.at(0, side * 3.5, .5), s.at(s.run, side * 3.5, .5)]; hubba(z, 'Grandstand hubba', C.curve([a, [b[0], s.y + .5, b[2]], [b[0] - .7, s.y + .5, b[2]]]), 1, Y.bank); }
   P.handrail(z, s, 0, { over: .9, before: .3, after: .9, paint: 'rail-navy' });
   // the winners' colours on its sunlit wall, each longer than the last

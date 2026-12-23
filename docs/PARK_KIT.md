@@ -50,6 +50,7 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
 - **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
 - **A road on arches keeps its parapets free.** Where a wall or a deck lies over a parapet, `arcade` takes
   `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
+  Where its end stands free, `nose: [3, 0]` lets them climb out of the ground over three metres: a blunt end stops a board.
 
 The kit stops with a message where a shape cannot be right: a lip or a foot that folds over itself because its bend is tighter
 than its wall is deep, the two walls of a gully that meet, two lines of an outline that cross, an upright section that does not

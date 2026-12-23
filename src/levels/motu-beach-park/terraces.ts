@@ -66,7 +66,7 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
   // (terrace 1 ends along the flume's inner rim: the flume's own floor runs out to the lip, and a plate lies close under it)
   const shoreline = level(C.offset(flume.left, .86, 'left'), s1), bend = C.part(shoreline, C.reach(shoreline, 25.2, 84.6).s, 1e3);
   z.ground('Terrace 1', 'basalt', C.plot(feet[0], corner, C.reverse(w1), C.part(FIRST, 0, C.reach(FIRST, last(bend)[0], 78).s), bend), [], { spacing: 6 });
-  z.ground('Plate', 'lagoon-floor', C.path([[53.6, 78.02], [64, 78.02], [64, 84.4], [53.6, 84.4]], { closed: true, y: s1 - .05, straight: 1e3 }), [], { spacing: 1e3 });
+  z.ground('Plate', 'lagoon-floor', C.path([[53.2, 77.97], [64, 77.97], [64, 84.4], [53.2, 84.4]], { closed: true, y: s1 - .05, straight: 1e3 }), [], { spacing: 1e3 });
   z.ground('Terrace 1', 'basalt', C.path([[24.8, 82.2], [26.3, 82.2], [26.3, 83.5], [24.8, 83.5]], { closed: true, y: s1 - .05, straight: 1e3 }), [], { spacing: 1e3 });
   site.keep(level(C.plot(RIM, C.reverse(w1), FIRST, [66, 0, 81.4], [62.4, 0, 87], [51.4, 0, 91], [38, 0, 90], [25, 0, 85]), s1), { under: 1.5 });
   site.keep(level(loop(RIM, C.offset(RIM, 10, 'right')), Y.rim), { under: 1.6 });

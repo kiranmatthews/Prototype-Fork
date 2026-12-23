@@ -3,7 +3,7 @@ import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import { hang } from '../../parkKit/pictures';
 import type { PutOptions, Zone } from '../../parkKit/plan';
-import { painted } from '../../parkKit/shore';
+import { painted, stripe } from '../../parkKit/shore';
 import { ground, lattice, surface, type Rib, type Surface } from '../../parkKit/surfaces';
 import { EAST_COAST, EAST_ROAD, FINALS, GALLERY, SEA, Y } from './lines';
 import { canoe, driftwood, parasol, rock, seaArch, surfboard, type Place } from './props/beach';
@@ -220,7 +220,7 @@ function platform(z: Zone): void {
   const foot = z.wall(name, { paint: 'lagoon', bands: [[.6, 'band']] }, CREST, { down: 'left', to: y, foot: (_, p) => curl(p[1] - y), steepest: 90, vert: true });
   z.loft(name, 'timber', CREST, [[1.15, -.3], [1.15, 0], [0, 0]], { closed: false });
   const feet = C.curve(C.reverse(foot).points.map((p): Point => [Math.max(west, p[0]), p[1], p[2]])); // (from the drop's edge on)
-  const deck = C.plot([west, y, south], lip(DROP.south, f0 + .35), lip(f0, f1), lip(f1 - .35, feet.points[0][2]), feet, [94.5, y, south]); z.ground(name, 'deck', deck, [], { spacing: 5 });
+  const deck = C.plot([west, y, south], lip(DROP.south, f0 + .35), lip(f0, f1), lip(f1 - .35, feet.points[0][2]), feet, [94.5, y, south]); z.ground(name, 'deck', deck, [], { spacing: 5 }); stripe(z, name, 'timber', C.straight([94.6, y, south + .03], [100.6, y, south + .03], 1e3), .22, -.03); // (and a board under its joint with the road)
   const below = ground(C.lift(C.plot([west, y, south], C.reverse(CREST)), y - .72), [], { spacing: 1e3 }); below.normals = below.normals.map(v => -v); for (let i = 0; i < below.indices.length; i += 3) [below.indices[i], below.indices[i + 1]] = [below.indices[i + 1], below.indices[i]]; z.put('Finals floor', 'timber', below);
   // THE DROP: the water falls down the middle of it; steps on one side, the hubba on the other
   P.ramp(z, name, 'ply', lip(DROP.south, f0 + .35), { ...drop, coping: false, side: 'timber', open: ['last'] }); P.ramp(z, name, 'ply', lip(f1 - .35, DROP.north), { ...drop, coping: false, side: 'timber', open: ['first'] });
@@ -275,7 +275,7 @@ function shoreBreak(z: Zone): void {
   z.wall(name, { paint: 'wave', bands: [[.4, 'foam']] }, BREAK, { down: 'left', to: (_t, _p, i) => floor(i), foot: (_t, _p, i) => Math.max(.3, curl(high(i))), steepest: 90, vert: true }); z.coping(C.part(BREAK, 7, C.lengthOf(BREAK) - 7), 'left');
   // (at both ends, where it is lower than a knee, sand is washed up against its back)
   const low = BREAK.points.map((_, i) => i).filter(i => high(i) < .42), split = low.findIndex((i, k) => k > 0 && i > low[k - 1] + 1);
-  for (const end of [low.slice(0, split), low.slice(split)]) z.loft(`${name} bank`, 'sand', { closed: false, points: end.map(i => BREAK.points[i]) }, (_t, _p, k) => [[.04, 0], [1.7 * high(end[k]) + .1, -high(end[k]) - .25]], { closed: false, rock: true });
+  for (const end of [low.slice(0, split), low.slice(split)]) z.loft(`${name} bank`, 'sand', { closed: false, points: end.map(i => BREAK.points[i]) }, (_t, _p, k) => [[-.004, -.012], [1.7 * high(end[k]) + .1, -high(end[k]) - .25]], { closed: false, rock: true });
   // its crest leans over the lip in a hand of foam, and its back runs down into the sea
   const tall = BREAK.points.map((_, i) => i).filter(i => high(i) > .22), from = tall[0], till = tall[tall.length - 1] + 1;
   z.loft(`${name} crest`, ['foam', 'wave', 'wave', 'foam', 'foam', 'wave-back', 'wave-back', 'wave-back'], { closed: false, points: BREAK.points.slice(from, till) }, (_t, p, i) => {

@@ -55,10 +55,15 @@ export function fire(site: Site): Lava {
   return { tongue, snake, flume };
 }
 
-/** A tongue of glowing paint on the river's bed. */
+/** Where the lava runs out: three fingers of glowing paint on the river's bed, round at their ends as lava is (a point would look like
+ * a thing that stands there). `FINGERS`: how far out, how far to the right, in parts of its length and of half its width. */
+const FINGERS: readonly XZ[] = [[0, 1], [.2, 1], [.4, .96], [.52, .8], [.5, .62], [.41, .5], [.5, .37], [.74, .31], [.93, .2], [1, 0], [.93, -.2], [.72, -.29], [.42, -.35], [.31, -.47], [.42, -.59], [.62, -.65], [.7, -.8], [.58, -.95], [.3, -1], [0, -1]];
 function flame(z: Zone, from: XZ, way: number, long: number, wide: number): void {
-  const a = way * Math.PI / 180, line = C.straight([from[0], BED, from[1]], [from[0] + Math.sin(a) * long, BED, from[1] - Math.cos(a) * long], 1.4);
-  for (const [paint, k, up] of [['ember', 1, .1], ['lava-glow', .42, .125]] as const) z.loft('Flame', paint, C.raise(line, up), q => [[wide / 2 * k * (1 - q) ** .8 + .02, 0], [-wide / 2 * k * (1 - q) ** .8 - .02, 0]], { closed: false, solid: false, shadow: false });
+  const a = way * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a);
+  for (const [paint, k, up] of [['ember', 1, .1], ['lava-glow', .46, .125]] as const) {
+    const at = FINGERS.map(([u, v]): XZ => [u * long * (.55 + .45 * k), v * wide / 2 * k]);
+    z.ground('Flame', paint, { closed: true, points: C.spline(at.map(([u, v]): XZ => [from[0] + dx * u - dz * v, from[1] + dz * u + dx * v]), { step: .7, y: BED + up }).points }, [], { spacing: 1e3, solid: false, shadow: false });
+  }
 }
 /** A fall of lava down an upright face, `off` before it, into a basin of stone at its foot. */
 function fall(z: Zone, top: Point, low: number, way: XZ, wide: number, off = .35): void {

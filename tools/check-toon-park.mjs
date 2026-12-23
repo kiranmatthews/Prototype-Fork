@@ -1,7 +1,7 @@
 // DOES A TOON SKATEPARK HOLD TOGETHER? Reads a level's data and looks for what a rider would trip over or an eye would
 // catch on. No browser and no game: a second or two.
 //
-//   node tools/check-toon-park.mjs [level id, a .ts or a .json] [--only limits,lines,edges,backs,coplanar,floating,traps]
+//   node tools/check-toon-park.mjs [level id, a .ts or a .json] [--only limits,lines,edges,cracks,backs,coplanar,floating,traps]
 //                                  [--box x0,z0,x1,z1] [--top 12] [--json out.json]
 //                                  [--where name]  every place of the backs and same-plane pairs with this in their name
 //
@@ -9,6 +9,7 @@
 //   lines     copings without a wall, trip wires (a line on top of a plain bank), lips of 43 to 57 degrees, short run-outs,
 //             lines in the ground or high over it
 //   edges     open edges: cracks, panes that end in the air, hollow backs (above the sea, where they can be seen)
+//   cracks    narrow gaps between two plates of the ground: what lies under them shines through
 //   backs     surfaces whose back can be seen (nothing is drawn there, and nothing stops him)
 //   coplanar  two surfaces in one plane (they flicker)
 //   floating  bodies that touch nothing and stand on nothing
@@ -155,6 +156,27 @@ if (want('edges')) {
   }
   const g = group(open); out.edges = g.map(q => ({ name: q.key, metres: q.sum, at: q.best.at }));
   say('OPEN EDGES (metres by body; one place)', g.filter(q => q.sum > .3), q => `${q.key}: ${f1(q.sum)} m in ${q.n}, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g.filter(q => q.sum > 1)) marks.push([q.best.at, 'open']);
+}
+// ---- cracks: past an open edge of the ground nothing is drawn for a few centimetres, and then the ground goes on at the same height
+if (want('cracks')) {
+  const edges = new Map(), OUT = [.003, .006, .01, .015, .02, .03, .05, .08, .12, .18, .25], open = [];
+  tris.forEach((t, i) => { if (!t.seen || !t.solid || AREA[i] < 1e-7 || N[i * 3 + 1] < .35) return; for (const [a, b, c] of [[t.a, t.b, t.c], [t.b, t.c, t.a], [t.c, t.a, t.b]]) { const u = W[a], v = W[b], k = u < v ? `${u},${v}` : `${v},${u}`, e = edges.get(k); if (u === v) continue; if (e) e.n++; else edges.set(k, { n: 1, a, b, c, i }); } });
+  for (const e of edges.values()) {
+    if (e.n > 1) continue; const a = p(e.a), b = p(e.b), c = p(e.c), l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l < .05) continue;
+    let ox = -(b[2] - a[2]) / l, oz = (b[0] - a[0]) / l; if ((c[0] - a[0]) * ox + (c[2] - a[2]) * oz > 0) { ox = -ox; oz = -oz; }
+    const count = Math.max(1, Math.round(l / .4)), t = tris[e.i], mine = `${t.body} [${t.part.paint}]`;
+    for (let k = 0; k < count; k++) {
+      const [x, y, z] = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * (k + .5) / count); if (!inBox(x, z) || y < sea + .05) continue;
+      let wide = 0; for (const o of OUT) {
+        const h = first(seen, [x + ox * o, y + .12, z + oz * o], [0, -1, 0], .37); if (!h) { if (first(seen, [x + ox * o, y + .01, z + oz * o], [0, 1, 0], .6)) break; wide = o; continue; } // (inside a wall, or under one)
+        // (a wall or a step up is no other side; and what is made of boards has joints)
+        const other = tris[h.i]; if (wide >= .01 && h.front && Math.abs(h.y - y) < .1 && N[h.i * 3 + 1] > .35 && `${other.body} [${other.part.paint}]` !== mine && !first(seen, [x - ox * .02, y + .04, z - oz * .02], [ox, 0, oz], o + .02)) open.push({ key: [mine, `${other.body} [${other.part.paint}]`].sort().join('  and  '), size: l / count, wide, at: [x, y, z] });
+        break;
+      }
+    }
+  }
+  const g = group(open).map(q => ({ ...q, wide: Math.max(...open.filter(o => o.key === q.key).map(o => o.wide)) })).filter(q => q.sum > .3).sort((a, b) => b.sum * b.wide - a.sum * a.wide);
+  out.cracks = g.map(q => ({ name: q.key, metres: q.sum, wide: q.wide, at: q.best.at })); say('CRACKS between two plates of the ground (metres, both sides counted)', g, q => `${q.key}: ${f1(q.sum)} m, up to ${(q.wide * 100).toFixed(1)} cm wide, e.g. (${q.best.at.map(v => v.toFixed(2)).join(', ')})`); for (const q of g) marks.push([q.best.at, 'crack']);
 }
 // ---- backs and coplanar pairs, from points strewn over every surface
 const SKY = [.2, .6, 1.1].flatMap(up => Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * Math.cos(up), Math.sin(up), Math.sin(i * Math.PI / 6) * Math.cos(up)]));

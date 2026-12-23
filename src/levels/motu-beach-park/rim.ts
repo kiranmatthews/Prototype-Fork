@@ -67,7 +67,7 @@ function crater(site: Site): void {
   z.ground('Gate rocks', 'cinder', C.plot(...[...cliff].reverse(), [-24.7, 15.6, 63.4], [-24, 16.6, 64.5], [-23.4, 17.6, 65.5], [-23.3, Y.landing - .06, 66.3], [-24.1, Y.landing - .06, 67.2], [-22.3, Y.landing - .06, 69.3], [-20.7, Y.landing - .06, 70.1], [-20.83, 18.6, 68.1], [-19, 18.6, 68.1], [-19, 18, 66], [-19, 15, 62.5]), [], { spacing: 3, rock: true });
   z.face('Gate rocks', 'lava-stone', { closed: false, points: cliff }, 0, 'left', { rock: true });
   // (and over in the east a floor for the corner between the flume and the terrace under it)
-  z.ground('Terrace corner', 'basalt', C.plot([27.1, Y.first - .015, 79.1], [29.2, Y.first - .015, 83.2], [25.6, Y.first - .015, 82.4], [26.4, Y.first - .015, 80.9]), [], { spacing: 9 });
+  z.ground('Terrace corner', 'basalt', C.plot([27.1, Y.first - .015, 79.1], [29.8, Y.first - .015, 83.5], [25.6, Y.first - .015, 82.4], [26.4, Y.first - .015, 80.9]), [], { spacing: 9 });
   // and THE WATCHER beside it, on the block that closes it against the rock
   // (its top rises from the rim and from the ring's lip, so that nothing upright stands in the way of who comes round the fire)
   const high = y + .7, ledge: Curve = { closed: false, points: C.part(lip, 0, 7.4).points.map(p => [p[0], Math.min(p[1] - .03, high), p[2]] as Point) };

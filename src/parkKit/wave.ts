@@ -62,12 +62,13 @@ export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve
       outsideFoam.push(Array.from({ length: TIP + 1 }, (_, q) => { const a = lerp(edge, white * .8, q / TIP); return point(a, radius + (q === 0 ? 0 : body(a))); }));
       outside.push(Array.from({ length: ARC + 1 }, (_, q) => { const a = white * .8 * (1 - q / ARC); return point(a, radius + body(a)); }));
       S.push(s);
-      // (its ledge and its back are even: every other station is enough for them)
+      // (its ledge and its back are even: every other station is enough for them. Both run on into the crest, so that nothing
+      // shines through where it has a corner and they have none)
       if (i % 2 && i < count) continue;
-      deckNet.push([p, [p[0] - d[0] * room, p[1], p[2] - d[1] * room]]);
+      deckNet.push([p, [p[0] - d[0] * (room + .06), p[1], p[2] - d[1] * (room + .06)]]);
       // its back: round over the shoulder, then drawn out into the water
       const reach = along(back, t, p, i) * Math.max(.35, end), start = room + body(0), fall = p[1] - sea + 1.2;
-      backNet.push(Array.from({ length: B + 1 }, (_, q) => { const w = q / B, x = start + reach * w, y = p[1] - fall * (w * w * (3 - 2 * w) * .55 + w * .45); return [p[0] - d[0] * x, y, p[2] - d[1] * x] as Point; }));
+      backNet.push(Array.from({ length: B + 1 }, (_, q) => { const w = q / B, x = q ? start + reach * w : start - .08, y = q ? p[1] - fall * (w * w * (3 - 2 * w) * .55 + w * .45) : p[1] + .03; return [p[0] - d[0] * x, y, p[2] - d[1] * x] as Point; }));
       under.push(backNet[backNet.length - 1][B]); wide.push(s);
     }
     // (its pattern counts up the inside to the tip, and over the outside to the tip again: what runs in it is thrown forward)

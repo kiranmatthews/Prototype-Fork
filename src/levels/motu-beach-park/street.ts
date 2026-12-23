@@ -65,7 +65,7 @@ function floor(site: Site, z: Zone, wall: Curve): void {
   // (the bank's lip on both sides of the bridge: the bridge begins where the street ends)
   const far = C.distances(inner), right = (p: Point): number => (p[0] - 3) * Math.cos(LEAN) + (p[2] - 77) * Math.sin(LEAN), cross = (r: number): number => { const i = inner.points.findIndex((p, k) => k > 0 && p[2] < 0 && right(p) < r), a = right(inner.points[i - 1]), b = right(inner.points[i]); return C.lerp(far[i - 1], far[i], (r - a) / (b - a)); };
   const east = C.part(inner, 0, cross(half)), west = C.part(inner, cross(-half), far[far.length - 1]);
-  z.ground('East street', 'plaza', C.plot(wall, [10.6, G, 25.4], [6.2, 1, 36], [2.2, .1, 46], [-.4, 0, 46.2], [-.4, 0, 42.3], C.reverse(west), on([from, -half]), on([from, half]), C.reverse(east), [58.2, G, 26], [70, G, 26], [84, G, 26], end, [88.4, G, 46], [80, G, 58], [73.6, G, 66], [70, G, 76]), [],
+  z.ground('East street', 'plaza', C.plot(wall, [10.6, G, 25.4], [6.2, 1, 36], [2.2, .1, 46], [-.4, 0, 46.2], [-.4, 0, 44.4], C.reverse(west), on([from, -half]), on([from, half]), C.reverse(east), [58.2, G, 26], [70, G, 26], [84, G, 26], end, [88.4, G, 46], [80, G, 58], [73.6, G, 66], [70, G, 76]), [],
     { spacing: 4, relief: (x, q, y) => x < 11 && q > 16 ? y : Math.min(G, C.lerp(low(x, q), y, q > 6 && x < 16 ? C.ramp(q, 6, 16) : 0)) });
   site.keep(level(C.plot(SECOND, [10.6, 0, 25.4], [5.4, 0, 36], [1.4, 0, 46], C.reverse(inner), [88.6, 0, 24], [89, 0, 40], [84, 0, 52], [76, 0, 64]), G));
 }
@@ -131,7 +131,7 @@ function market(z: Zone): void {
   slope(z, 'Market bank', N + 3.9, 4.2, 5.05, TIER, { west: 0, east: 0, soft: true }, -1);
   // the bank up to its deck, in line with the bank from the terrace
   const S1 = slope(z, 'Market bank', FOOT, W, M, 2 * TIER, { west: TIER, east: 0 });
-  z.ground('Market deck', 'terrace', area(deck, [S1, M], [S2, M], [S2, d(S2)], [N - 1, d(N - 1)], [N - .5, d(N - .5)], [N - .5, W + .5], [S1, W + .5]), [], { spacing: 4 });
+  z.ground('Market deck', 'terrace', area(deck, [S1, M], [S2, M], [S2, d(S2)], [N - 1, d(N - 1)], [N - .5, d(N - 1)], [N - .5, W + .5], [S1, W + .5]), [], { spacing: 4 });
   // the deck's edge over the ledge, round the corner, and on past the steps
   capped(z, 'Market edge', line(deck, [S1, W], [N, W], [N, e(N)], [N - 1, e(N - 1)], [N - 1, d(N - 1)]), G, { wide: .5, out: -1 });
   // the stage, with its quarter towards the terrace wall
@@ -169,7 +169,7 @@ function undercroft(z: Zone): void {
   const D = G + 2 * TIER, X = 74.2, LIP = 45.3, BANK = 46, road = C.offset(EAST_ROAD, 3.5, 'left'), kerb = C.nearest(road, 80.6, 48.4), south = C.between(road, C.nearest(road, 74.2, 59), C.nearest(road, 80.9, LIP + .2));
   const lip = C.straight([X, D, LIP], [80.95, D, LIP], 1.2), axis = C.spline(GALLERY.points.map(p => [p[0], p[2]] as const), { step: .5 });
   P.ramp(z, 'Undercroft quarter', { paint: 'cream', bands: [[.34, 'navy']] }, lip, { down: 'left', to: G, foot: 1.5, side: 'stone', coping: { paint: 'white', radius: .11 }, open: ['first', 'last'] });
-  z.ground('Undercroft deck', 'basalt', C.plot(C.straight([69.6, D, BANK], [X, D, BANK], 1e3), lip, C.lift(C.reverse(south), D), [69.4, D, 59]), [], { spacing: 6 });
+  z.ground('Undercroft deck', 'basalt', C.plot(C.straight([69.6, D, BANK], [X, D, BANK], 1e3), lip, C.lift(C.reverse(south), D), [69.3, D, 59.5]), [], { spacing: 6 });
   // the bank to the little arch: it runs into the terrace's wall on its one side and falls off into the quarter on its other
   const down = [...SLOPE].reverse().map(([x, y]) => [5.3 - x, y - 2 * TIER] as const);
   z.loft('Undercroft bank', 'cream', C.straight([69.4, D, BANK], [X, D, BANK], 1e3), down.map(([x, y]): [number, number] => [-x, y]), { closed: false, caps: false, crease: 14, rock: true });
