@@ -117,6 +117,8 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 - **Four rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
   theirs. The line of an edge ends where its ledge does. A bar met too flat to throw him glances him off at any speed. When he
   hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed.
+- **A body says what it is made of.** The look lists its paints by material (`made` in `src/motuBeachLook.ts`), and a body is what
+  most of its floor is. So sand throws sand, a deck throws splinters, and a sound for each material has a place to go.
 
 An upright front of more than 0.25 m stops a board dead. Where people ride, give a block a sloping nose.
 

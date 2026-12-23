@@ -14,6 +14,8 @@ import type { ClumpShape, PalmShape, SkyColours, TreeShape } from './toonScenery
 export interface ToonClothPaint { colour: string }
 export interface ToonParkLook {
   paints: Readonly<Record<string, ToonLook>>;
+  /** What the paints are made of, in the game's own words, for the dust they throw and their sound. What is not named is concrete. */
+  made: Readonly<Record<string, string>>;
   cloths: Readonly<Record<string, ToonClothPaint>>;
   sky: SkyColours;
   sea: { shallow: string; deep: string; foam: string; depths: readonly [number, number] };
@@ -61,6 +63,12 @@ const paints: Record<string, ToonLook> = {
   'far-blue': { colour: '#6fa9c6', grain: false }, 'far-haze': { colour: '#92c3d4', grain: false },
 };
 
+const MADE = {
+  stone: 'plaza terrace promenade granite granite-dark tread riser tread-dark riser-dark sandstone sandstone-pale stone stone-pale trim kerb cliff rock rock-dark',
+  wood: 'deck deck-pale deck-grey pier-deck pier-pale ply timber timber-pale driftwood', metal: 'steel coping', asphalt: 'road',
+  sand: 'sand wet-sand', grass: 'lawn hedge grass leaf leaf-dark hill hill-pale', dirt: 'soil',
+} as const;
+
 const cloths: Record<string, ToonClothPaint> = {
   'flag-white': { colour: '#f7f3ea' }, 'flag-coral': { colour: '#ed7857' }, 'flag-teal': { colour: '#25b8b2' }, 'flag-navy': { colour: '#2b4a5e' }, 'flag-yellow': { colour: '#efbc52' },
 };
@@ -73,7 +81,7 @@ const CLOUDS: readonly CloudCard[] = [
   [-66, 22, 210, 2, true], [-81, 5, 250, 5, false], [-103, 12, 320, 0, true], [-123, 5, 240, 3, false], [-131, 23, 180, 4, false], // west
 ];
 export const MOTU_BEACH_LOOK: ToonParkLook = {
-  paints, cloths,
+  paints, made: Object.fromEntries(Object.entries(MADE).flatMap(([what, names]) => names.split(' ').map(name => [name, what]))), cloths,
   sky: { horizon: '#c3e8e2', zenith: '#3aa5cd', sun: '#fff3d2', ring: CLOUDS },
   sea: { shallow: '#52d3cd', deep: '#1b86bd', foam: '#f2fdfb', depths: [2, 70] },
   palm: { trunk: 'trunk', leaves: ['frond', 'frond-dark', 'frond-pale'] },

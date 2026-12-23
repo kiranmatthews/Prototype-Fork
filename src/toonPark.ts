@@ -102,7 +102,7 @@ export class ToonPark {
   constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
     const parts = data.components.flatMap(standing), look = this.look = LOOKS[park.look], sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
     if (!loose) {
-      const adopted = this.adopted = adoptPackedPark(level, packPark(parts, park.water, park.land));
+      const adopted = this.adopted = adoptPackedPark(level, packPark(parts, park.water, park.land, paint => look.made[paint] ?? 'concrete'));
       level.parkRideSources = { copings: adopted.copings, sea: adopted.sea };
       level.parkRevision++;
       if (park.land?.length && park.water?.length) this.under(level, park.land, Math.min(...park.water.map(w => w.y)) - UNDER_LAND);

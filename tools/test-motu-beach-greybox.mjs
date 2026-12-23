@@ -98,6 +98,7 @@ if (!args.includes('--data')) await withPark(data, async park => {
       z.put('Rock', 'rock', { positions: [x, 0, -6, x + 9, 0, -6, x + 9, 9, -6 - 9 * back, x, 9, -6 - 9 * back], normals: [...n, ...n, ...n, ...n], uvs: [0, 0, 9, 0, 9, 9, 0, 9], indices: [0, 1, 2, 0, 2, 3] }, { rock: true });
     }
     const yard = new park.Level(park.scene, { id: 'yard', name: 'Yard', data: { v: 1, name: 'Yard', spawn: [0, .1, 30], killY: -30, skatepark: true, atmosphere: data.atmosphere, toonPark: { look: 'motu-beach', water: data.toonPark.water.map(w => ({ ...w, y: -8 })) }, components: plan.components(), groups: plan.groups } });
+    check(yard.groundMeshes.some(mesh => mesh.name.endsWith(':Floor') && mesh.userData.surfaceName === 'stone'), 'the ground does not say what it is made of: it throws the wrong dust');
     for (const speed of [6, 12, 20]) {
       const { rows, end } = ride({ ...park, level: yard }, { pos: [-17, 3, -2.6], heading: [1, -.25], speed, seconds: 1.6, control: () => ({ world: [1, -.25] }) }), slowest = Math.min(...rows.map(q => q.v));
       check(end.x > -11 && end.y < .1 && slowest > 3, `rolling off the side of a bank at ${speed} m/s he is held: he is at (${end.x.toFixed(1)}, ${end.y.toFixed(1)}, ${end.z.toFixed(1)}), slowest ${slowest.toFixed(1)} m/s`);
