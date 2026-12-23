@@ -19830,3 +19830,20 @@ The brief, after seeing the loop published the day before: "I don't like this at
 - **Failing on `main` without this work, and left to its own chat:** the whole of `check:rusty-rails` stops in its scene `thumb` ("only a grind hurts her"). That scene passes when it is run by itself.
 - **Known, and left:** a rider who squats in the slab's west corner is not reached by the chords, and one who crawls to and fro in the very middle can sit out the tipping string.
 - **Not judged:** no person has played this version or listened to it. The patch and the ink should be seen by someone who knows tā moko, and by someone from New Zealand together with the name; what is said above about them is the judgement of AI agents.
+
+## 2026-12-23 — Motu Beach Invitational (Grey Box): the town round the park
+
+The second step of the same brief: "this is meant to plausibly be a skate competition in a medium sized wealthy but cool island town not a theme park". The first step had made the park's own ground civic. It still stood in front of empty green hills.
+
+**Prompt to playable took about 6 hours** (12:06 to 18:06 UTC), the first step included. A round of critics follows.
+
+- **There is a town now, from cape to cape.** In the west a long beach under Norfolk pines and palms, the hotel, flats, loungers in rows, a lighthouse. In the east the old houses along the quay, the marina, a market hall, the mole. In the middle the town hall with its clock tower, and villas in their gardens on the hill behind the start. Out at sea other islands and yachts. That is 23 old houses, 43 villas, 12 blocks of flats, 50 parked cars and vans, 36 boats and 55 street lamps, all of them drawn for this level.
+- **The park is planted and furnished:** one row of palms from the balcony down to the water, squares with shade trees, planted beds in the banks, seats along the walks, a café and a belvedere at the top, a surf club and a kiosk on the plaza, a gallery and workshops behind glass in the great walls. 185 plants stand in the park, 257 in the town.
+- **The contest is a layer of its own**, all white, on weights: tents, the media tower, light masts, a screen with the score, barriers, a fenced yard with plain white vans. One could take it away on Monday and the park would be complete.
+- **True scale.** The rider is 2.72 m tall, so everything people use is 1.6 times its size in the world: storeys 4.4 to 4.8 m, doors 3.4 m, cars 6.9 m. Ledges, rails and stairs that are ridden kept their sizes.
+- **The ridden geometry is the same.** What was added keeps clear of where people ride, land and look. Two faults were mended on the way: level ground meets its walls to the millimetre, where rounding had left small lips, and a slit in the wave's back is closed.
+- **New in the kit** ([Park kit](PARK_KIT.md), "Round the ridden ground"): a thing that stands in many places is built once and costs some thirty characters for one more (`Zone.repeat`, `copies` on a painted mesh; it works in the editor too). Plants are instanced. Ground that takes whoever comes down on it back into the park (`ward`). Bodies tell the game what they are made of, so sand, timber and lawns throw their own dust. Shadows begin at the foot of what throws them.
+- **What the town is built from** stands in `src/levels/motu-beach-park/props/`: street furniture, houses, harbour, contest, and the town's shared stock. Read [The park](MOTU_BEACH_PARK.md), "The town".
+- **Size:** 2,118 parts, 253,000 triangles with every copy and plant, 4.27 million characters of the 4.5 million a level may have. The level builds in about 0.8 s.
+- **Checks:** the ten lines through the park, the 98 of its districts, the swims and the ground out of bounds are ridden without a bail (`npm run check:motu-greybox`). `check:levels`, `check:greybox-edits`, type check, `npm run build` and `check:release` pass (970,542,737 bytes). In headless Chromium the built game opens the level at MAX/native, rides off and falls into the sea with no error in the console and no failed request.
+- **Not judged:** no person has skated it yet, and nobody has listened to it.

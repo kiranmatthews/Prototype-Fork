@@ -4,14 +4,15 @@ import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import type { Zone } from '../../parkKit/plan';
 import { shore, stripe } from '../../parkKit/shore';
-import { section, tube } from '../../parkKit/surfaces';
+import { section, surface, tube } from '../../parkKit/surfaces';
 import type { Channels } from './channels';
 import { EAST_ROAD, FIRST, VIADUCT, PARADE, RIM, SECOND, Y, pro, xz, type XZ } from './lines';
-import { plantLine } from './props/beach';
-import { DARK, PALE, STEPS, STEPS_DARK, level, loop, type Site } from './site';
+import { bikeRack, cafeTable, drinkingFountain, lawnBed, parasol, railing, seatWall, treePit } from './props/street';
+import { box, framed, type Place } from './props/town';
+import { PALE, STEPS_DARK, level, loop, type Site } from './site';
 
 // THE TERRACES: the hillside from the lookout down to the street, in three walls one over the other. On the first ledge lies THE GARDEN
-// TERRACE, slabs of dark granite among planting, with THE DIVING STONE, which stands out over the wall; on the second THE SPRING, an old
+// TERRACE, slabs of stone among planting, with THE DIVING STONE, which stands out over the wall; on the second THE SPRING, an old
 // swimming pool. The Parade comes down on their west side in three flights, the flume on their east.
 //
 // The garden's rule: every edge of it runs one of three ways, 37, 97 or 157 degrees: 37 is the way of the dive. What stands along the
@@ -24,6 +25,9 @@ const dive = frame([21.3, 82.1], 37);
 /** The spring: metres along it (towards the gallery) and metres from its middle towards the hill. */
 const spring = frame([32.5, 45.8], 113);
 const DEEP = 2.8;
+/** The west side of all that stands beside the Parade (metres to its right), and THE MEASURE of it: so far apart stand the palms down to the Prow, and the piers of the gallery. One is at the second
+ * terrace's corner, 34.9 metres down the way. */
+const WEST = -7.2, MEASURE = 6.33, nth = (k: number): number => 34.9 + k * MEASURE;
 /** Its lip: two round ends that a hip parts on the side of the view, and a straight shore on the side of the hill. */
 const SPRING: Curve = (() => {
   const arc = (u: number, v: number, r: number, from: number, to: number, n: number): Point[] => Array.from({ length: n + 1 }, (_, i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return spring(u + Math.cos(a) * r, -(v + Math.sin(a) * r), Y.second); });
@@ -51,7 +55,7 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
     divide: null, paint: () => ['tile', 'concrete'],
   })), feet = walls.map(w => w.foot);
   const corner = shore(z, 'Terrace wall 1 west', C.part(RIM, 0, by(RIM, 0, -4)), { down: 'left', foot: 5.8, to: s1, coping: false, divide: null, paint: () => ['tile', 'concrete'] }).foot; z.coping(C.part(RIM, 0, by(RIM, 0, -4) - 2), 'left'); // (it stops before the hubba of the first flight: a line that runs into a body takes him in with it)
-  cheek(z, walls[0].made.ends[1], s1, 'left', { top: 'granite', deck: 0 }); cheek(z, walls[1].made.ends[1], s2, 'left', { deck: 0 });
+  cheek(z, walls[0].made.ends[1], s1, 'left', { deck: 0 }); cheek(z, walls[1].made.ends[1], s2, 'left', { deck: 0 });
   // (over the first cheek, on to the flume's body: one looked under the rim there)
   z.face('Terrace side', 'stone', C.curve([[23.6, Y.rim, 83.8], [25.58, Y.rim, 82.91]]), s1 - 2.5, 'left');
 
@@ -59,16 +63,16 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   const rimOf = (a: XZ, b: XZ, y: number): Curve => C.lift(C.offset(C.slice(spillway.right, a, b), 1, 'right'), y), w1 = rimOf([-6, 70], [-3, 51], s1);
   // (terrace 1 ends along the flume's inner rim: the flume's own floor runs out to the lip, and a plate lies close under it)
   const shoreline = level(C.offset(flume.left, .86, 'left'), s1), bend = C.part(shoreline, C.reach(shoreline, 25.2, 84.6).s, 1e3);
-  z.ground('Terrace 1', 'granite', C.plot(feet[0], corner, C.reverse(w1), C.part(FIRST, 0, C.reach(FIRST, last(bend)[0], 78).s), bend), [], { spacing: 6 });
+  z.ground('Terrace 1', 'terrace', C.plot(feet[0], corner, C.reverse(w1), C.part(FIRST, 0, C.reach(FIRST, last(bend)[0], 78).s), bend), [], { spacing: 6 });
   z.ground('Plate', 'pool-floor', C.path([[53.2, 77.97], [64, 77.97], [64, 84.4], [53.2, 84.4]], { closed: true, y: s1 - .05, straight: 1e3 }), [], { spacing: 1e3 });
-  z.ground('Terrace 1', 'granite', C.path([[24.8, 82.2], [26.3, 82.2], [26.3, 83.5], [24.8, 83.5]], { closed: true, y: s1 - .05, straight: 1e3 }), [], { spacing: 1e3 });
+  z.ground('Terrace 1', 'terrace', C.path([[24.8, 82.2], [26.3, 82.2], [26.3, 83.5], [24.8, 83.5]], { closed: true, y: s1 - .05, straight: 1e3 }), [], { spacing: 1e3 });
   site.keep(level(C.plot(RIM, C.reverse(w1), FIRST, [66, 0, 81.4], [62.4, 0, 87], [51.4, 0, 91], [38, 0, 90], [25, 0, 85]), s1), { under: 1.5 });
   site.keep(level(loop(RIM, C.offset(RIM, 10, 'right')), Y.rim), { under: 1.6 });
-  z.face('Terrace side', 'stone', C.curve([...w1.points, FIRST.points[0], pro(26.02, -7.2, s1)]), -1, 'left');
+  const tall = C.curve([...w1.points, FIRST.points[0], pro(26.02, WEST, s1)]); z.face('Terrace side', 'stone-pale', tall, -1, 'left'); cap(z, tall);
   // (terrace 2: its west side is a straight wall along the Parade; in the east it goes on to the two roads and the bastion)
   const west = [pro(34.9, -4.55, s2), pro(34.9, -7.2, s2), pro(52, -7.2, s2)] as const, east: readonly Point[] = [first(side(EAST_ROAD, 'left')), first(side(EAST_ROAD, 'right')), last(side(LOOP, 'right')), last(side(LOOP, 'left')), first(side(LOOP, 'left')), [65, s2, 78] as Point].map(q => [q[0], s2, q[2]] as Point);
   z.ground('Terrace 2', 'terrace', C.plot(feet[1], ...west, edge2, ...east), [SPRING], { spacing: 6 });
-  z.face('Terrace side', 'stone', C.curve([...west.slice(1), SECOND.points[0]]), -1, 'left'); z.face('Terrace side', 'stone', C.curve(east.slice(1, 5)), -5.6, 'left');
+  z.face('Terrace side', 'stone', C.curve(east.slice(1, 5)), -5.6, 'left');
   // (in the crook of the two roads one looked in under the terrace)
   z.face('Terrace side', 'stone', C.curve([[71.7, s2, 67.7], [71.92, s2 - .5, 67]]), -5.6, 'right');
   site.keep(level(C.plot(FIRST, ...west, edge2, ...east), s2), { under: 1.5 });
@@ -76,34 +80,46 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   site.keep(level(SPRING, s2 - DEEP), { under: 1, ledge: 1.5 });
 
   // ---- THE THREE FLIGHTS of the Grand Steps
+  const STONE = { ...STEPS_DARK, side: 'stone-pale' };
   const step = (name: string, s: number, top: number, steps: number, run: number, paint: { tread: string; riser: string; side: string }, base?: number): P.Stairs => P.stairs(z, name, { at: xz(pro(s)), top, way: PARADE, width: 7, steps, run, paint, base });
-  const one = step('Flight 1', 0, Y.rim, 32, .42, STEPS_DARK);
-  for (const r of [-4, 4]) P.hubba(z, 'Flight 1 hubba', DARK, one, r, { over: .5, width: 1, before: 2.4, after: 2 });
+  const one = step('Flight 1', 0, Y.rim, 32, .42, STONE);
+  for (const r of [-4, 4]) P.hubba(z, 'Flight 1 hubba', PALE, one, r, { over: .5, width: 1, before: 2.4, after: 2 });
   P.handrail(z, one, 0, { paint: 'rail-coral', before: 2, after: 1.6 });
   // the second has a landing half way, which goes on to the west as THE BALCONY; one long rail down over all of it
-  const up = step('Flight 2', 26, s1, 16, .38, STEPS, s2), down = step('Flight 2 foot', 34.9, half, 16, .38, STEPS);
-  z.block('Balcony', PALE, C.path([pro(26.02, -7.2), pro(25.88, -7.05), pro(25.88, 3.55), pro(34.9, 3.55), pro(34.9, -7.2)].map(p => [p[0], p[2]] as const), { closed: true, y: half, straight: 1e3 }), (_, p) => p[0] < 6 ? -1 : s2);
+  const up = step('Flight 2', 26, s1, 16, .38, STONE, s2), down = step('Flight 2 foot', 34.9, half, 16, .38, STONE);
+  const balcony = ([[26.02, WEST], [25.88, -7.05], [25.88, 3.55], [34.9, 3.55], [34.9, WEST]] as const).map(([q, r]) => pro(q, r, half)); // (its west side is the gallery's front)
+  z.ground('Balcony', PALE.top, C.curve(balcony, true), [], { spacing: 1e3 }); z.face('Balcony', PALE.side, C.curve(balcony), (_, _p, i) => i < 2 ? -1 : s2 - .1, 'right');
   z.face('Balcony wall', 'stone', C.part(FIRST, 2.3, 4.9), half - .1, 'left');
   // (its east hubba is one stone all the way, as the rail is; the west one leaves the balcony open)
   P.ledge(z, 'Flight 2 hubba', PALE, C.curve([pro(23.6, 4, s1 + .5), pro(26, 4, s1 + .5), pro(31.7, 4, half + .5), pro(34.9, 4, half + .5), pro(40.6, 4, s2 + .5), pro(42.6, 4, s2 + .5)]), { width: 1, base: s2 });
   P.hubba(z, 'Flight 2 hubba', PALE, up, -4, { over: .5, width: 1, before: 2.4, after: .1, base: half }); P.hubba(z, 'Flight 2 hubba', PALE, down, -4, { over: .5, width: 1, before: .1, after: 2 });
-  z.rail(C.curve([pro(24, 0, s1 + .85), pro(26, 0, s1 + .85), pro(31.7, 0, half + .85), pro(34.9, 0, half + .85), pro(40.6, 0, s2 + .85), pro(42.2, 0, s2 + .85)]), { height: .85, posts: 2.6 });
-  const three = step('Flight 3', 52, s2, 32, .42, STEPS);
+  z.rail(C.curve([pro(24, 0, s1 + .85), pro(26, 0, s1 + .85), pro(31.7, 0, half + .85), pro(34.9, 0, half + .85), pro(40.6, 0, s2 + .85), pro(42.2, 0, s2 + .85)]), { paint: 'rail-coral', height: .85, posts: 2.6 });
+  const three = step('Flight 3', 52, s2, 32, .42, STONE);
   for (const r of [-4, 4]) P.hubba(z, 'Flight 3 hubba', PALE, three, r, { over: .5, width: 1, before: 2.4, after: 1.335 }); // (each goes on in a nose: street.ts)
   P.handrail(z, three, 0, { paint: 'rail-coral', before: 2, after: 1.6 });
+  // THE PARADE's granite, laid from hubba to hubba: over the terraces and the landing it is one band from the lookout to the bridge
+  for (const [from, to, y] of [[13.42, 26, s1], [32, 34.9, half], [40.9, 52, s2], [65.4, 88.15, Y.bank]] as const) stripe(z, 'Parade', 'granite', C.straight(pro(from, 0, y), pro(to, 0, y), 1e3), 7, .05);
   // THE PARAPET: three ledges in one line down the Parade's west side, each 3.2 m under the last, over the baths
   for (const [from, to, y] of [[14, 25.7, s1], [27.7, 34.7, half], [36, 51.8, s2]] as const) P.ledge(z, 'Parapet', PALE, C.lift(C.straight(pro(from, -6.65), pro(to, -6.65), 20), y + .62), { width: 1.1, base: y });
 
-  // ---- THE GARDEN TERRACE. THE DIVING STONE: a spillway of granite that rises half a metre and stands out two metres over the wall
+  // ---- THE GARDEN TERRACE. THE DIVING STONE: a long stone that rises half a metre and stands out two metres over the wall
   // (its flanks are laid back as far as the edge: whoever comes along the terrace rolls over it)
   const tilt = (t: number): number => s1 - .02 + .52 * (t - 15.5) / 10.8, stone = [15.5, 18, 21, 24, 24.6, 25.6, 26.3];
-  z.loft('Diving stone', ['concrete-dark', 'granite-dark', 'concrete-dark', 'concrete-dark'], C.curve(stone.map(t => dive(t, 0, tilt(t)))), (_, p, i) => { const w = [2.5, 2.4, 2.25, 2.1, 2.05, 2, .9][i], f = i < 4 ? .15 + Math.max(0, p[1] - s1) * 5 : 0, d = i < 4 ? p[1] - s1 + .02 : [.9, .8, .5][i - 4]; return [[w + f, -d], [w, 0], [-w, 0], [-w - f, -d]]; });
-  // THE STEPPING SLABS: three slabs of granite, each half a metre over the last. (They stand back from the terrace's edge: between them
+  z.loft('Diving stone', ['stone', 'concrete-mid', 'stone', 'stone'], C.curve(stone.map(t => dive(t, 0, tilt(t)))), (_, p, i) => { const w = [2.5, 2.4, 2.25, 2.1, 2.05, 2, .9][i], f = i < 4 ? .15 + Math.max(0, p[1] - s1) * 5 : 0, d = i < 4 ? p[1] - s1 + .02 : [.9, .8, .5][i - 4]; return [[w + f, -d], [w, 0], [-w, 0], [-w - f, -d]]; });
+  // THE STEPPING SLABS: three slabs of stone, each half a metre over the last. (They stand back from the terrace's edge: between them
   // and the stone's low root goes the way from the Parade to the sea)
   const steps = frame([34.7, 77.6], 157);
   for (const [a, r, long, high] of [[0, 0, 8.6, .45], [0, 3, 7, .9], [-.6, 6, 5, 1.4]] as const) slab(z, xz(steps(a, r)), 157, [2.5, long], s1 + high, s1);
   slab(z, [44.6, 81.6], 97, [2.8, 8], s1 + .45, s1);
   garden(z, [44.8, 84.3], s1, flume.left);
+  // (the wedge between the slabs and the flume's wall is one bed, and a row of trees stands in it before the wall)
+  const G1 = plan.zone('Garden terrace'), along = (x: number): Point => { const p = shoreline.points, i = p.findIndex(q => q[0] > x), [a, b] = [p[i - 1], p[i]]; return [x, s1, C.lerp(a[2], b[2], (x - a[0]) / (b[0] - a[0]))]; };
+  lawnBed(G1, 'Garden bed', C.curve([[29.9, s1, 82.05], [36.7, s1, 82.05], [40, s1, 84.7], [41, s1, 86.2], ...[41.1, 39.2, 37.7, 36, 34.1, 32, 29.7, 27.2].map(along)], true), { kerb: .14, swell: .3, grass: 'grass' });
+  for (const [x, q, rise, turn] of [[31.8, 82.85, 9.2, 20], [35.8, 84, 9.8, 140], [39.6, 85.6, 9.4, 260]] as const) G1.round([x, s1, q], rise, turn);
+  for (const [kind, x, q, size] of [['fern', 29.9, 82.55, .8], ['broadleaf', 33.8, 83.1, .8], ['fern', 34.8, 82.8, .9], ['broadleaf', 37.5, 84.2, .9], ['fern', 36.8, 83.1, .9], ['fern', 38.6, 84.4, .85], ['broadleaf', 40.2, 86.2, .8]] as const) G1.plant(kind, [x, s1 + .15, q], size, x * 77);
+
+  // (and before the bed a wall to sit on, its back to the trees)
+  seatWall(G1, 'Garden seat', C.straight([37.1, s1, 81.75], [39.95, s1, 84.05], 20));
 
   // ---- THE SPRING
   const bottom = shore(z, 'Spring', SPRING, { down: 'in', to: s2 - DEEP, foot: 2.4, paint: () => ['tile', 'concrete'], mouthPaint: 'concrete-mid', divide: null, mouths: [{ at: xz(spring(.1, 4.95)), width: 6.4, ease: 3.6, steepest: 36, foot: 3.6, crown: 2 }] }).foot;
@@ -112,13 +128,67 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   for (const [from, to, high] of [[-5.2, 2.6, .45], [2.6, 9.6, .87]] as const) P.ledge(z, 'Spring ledge', PALE, C.lift(C.straight(spring(from, -7.6), spring(to, -7.6), 20), s2 + high), { width: 1.2, base: s2 });
   seaside(site, z, side(flume.right, 'right', .9));
 
-  // ---- WHAT GROWS
-  // (one palm on each side, both in corners nobody rides through)
-  z.palm(pro(21.5, -9.4, s1), 9, 120); z.palm([66.4, s2, 76.8], 9.5, 200);
-  const low = (q: number): number => .3 + (q > 36 ? .1 + .09 * Math.max(0, 46 - q) : 1 + .16 * (36 - q)), wide = [[26.4, 2.4], [30, 2.1], [36, 1.3], [40, .9], [51, .9]] as const, row = (r: (w: number) => number): Point[] => wide.map(([m, w]) => { const q = pro(m, r(w)); return [q[0], low(q[2]), q[2]] as Point; });
-  z.block('West bed', { top: 'grass', side: 'stone-pale' }, { closed: true, points: [...row(() => -7.1), ...row(w => -7.1 - w).reverse()] }, -.9);
-  plantLine(z, C.curve(row(w => -7.1 - w / 2)), { palms: 0, every: 4.4, wide: .5, scale: .9, seed: 5 });
+  gallery(plan.zone('Gallery')); row(plan.zone('Parade palms'));
+  // the first terrace's west edge: the town's railing, and two tables with the whole shore before them
+  const west1 = C.offset(w1, .4, 'right'), W = plan.zone('West edge');
+  railing(W, 'Terrace railing', C.curve([...C.part(west1, 1.6, C.lengthOf(west1)).points, [.12, s1, 49.98], pro(25.55, -7.7, s1)]));
+  W.repeat([-3.5, -2.5].map(k => [...pro(nth(k), -8.75, s1), PARADE + 270] as const), (q, p) => { cafeTable(q, 'West table', p as Place, { chairs: 3, solid: false }); parasol(q, 'West parasol', p as Place, { wide: 3.4 }); });
+  drinkingFountain(W, 'Terrace fountain', [...pro(9.2, -8.75, s1), PARADE + 90]); // (at the foot of the great stair, its back to the railing)
+  // THE SECOND TERRACE, a square with a row of trees along its south side, between the way out of the spring and the way in from the sea, seats between them, and a bed in the corner under the wall
+  const Q = plan.zone('Terrace square');
+  Q.repeat([46, 51, 56].map((x, i) => [x, s2, 60.2, 90 * i] as const), (q, p) => treePit(q, 'Square tree', p as Place, { tree: 'round', rise: 10.6, solid: false }));
+  site.town.stand('seat', [48.5, s2, 60.5, 0], [53.5, s2, 60.5, 0]);
+  lawnBed(Q, 'Corner bed', C.curve([[46.9, s2, 66.3], [50.6, s2, 65.3], [52.7, s2, 65.9], [51.5, s2, 69.6], [51.1, s2, 70.5], [50.4, s2, 70.2], [49.4, s2, 69.5], [48.7, s2, 68.8], [47.9, s2, 67.7]], true), { kerb: .14, swell: .3, grass: 'grass' });
+  // (nothing taller than a fern in it: over it one flies down from the first terrace)
+  for (const [kind, x, q, size] of [['broadleaf', 48.6, 67.1, 1], ['fern', 49.7, 66.4, .9], ['fern', 51.7, 66.6, .9], ['broadleaf', 51.1, 68.7, .9], ['fern', 50.1, 68.4, 1]] as const) Q.plant(kind, [x, s2 + .15, q], size, x * 77);
+  railing(Q, 'Square railing', C.curve([[68.02, s2, 56.2], [68.16, s2, 60.7]])); bikeRack(Q, 'Terrace bicycles', [66.8, s2, 58.5, 270], { hoops: 3, bikes: 3 });
   return C.curve([pro(57.8, -4.5, Y.bank), ...feet[2].points]);
+}
+
+/** A cap of pale stone along the top of a wall that looks to the left of its line. */
+function cap(z: Zone, top: Curve): void { z.loft('Terrace cap', 'trim', C.thinned(top, .02), [[.03, -.45], [.03, -.005], [-.14, -.005], [-.14, -.45]], { solid: false, crease: 1 }); }
+
+/** THE GALLERY in the great wall under the second terrace: a base as high as the street, three square bays on the measure of the palms, and far back in their shade glass, timber and doors. (The wall as it was still stands
+ * there, unseen: nobody gets in.) */
+function gallery(z: Zone): void {
+  const sill = Y.bank, head = 8.53, deep = 3.3, high = head - sill, up = [12.8, Y.second] as const, wall = 'stone-pale', SEEN = { solid: false } as const;
+  const at = (s: number, y: number, inn = 0): Point => pro(s, WEST + inn, y), line = (y: number, a: number, b: number, inn = 0): Curve => C.curve([at(a, y, inn), at(b, y, inn)]);
+  const bays = [-1, 0, 1].map(k => [nth(k) + .5, nth(k + 1) - .5] as const), marks = [26.02, ...bays[0], nth(0), ...bays[1], ...bays[2], 52], from = bays[0][0], to = bays[2][1];
+  for (const [k, [a, b]] of ([[0, [26.02, nth(0)]], [1, [nth(0), 52]]] as const)) { z.face('West front', wall, line(up[k], a, b), -1, 'left', { visible: false }); cap(z, k ? C.curve([at(a, up[k]), at(b, up[k]), pro(52, -4.5, up[k])]) : line(up[k], a, b)); }
+  marks.slice(1).forEach((b, i) => {
+    const a = marks[i]; z.face('West base', 'stone', line(sill, a, b), -1, 'left', SEEN);
+    if (!bays.some(([p]) => p === a)) z.face('West front', wall, line(head, a, b), sill, 'left', SEEN); z.face('West front', wall, line(a < 34 ? up[0] : up[1], a, b), head, 'left', SEEN);
+  });
+  const end = C.curve([at(52, up[1]), pro(52, -4.5, up[1])]); z.face('West front', wall, end, sill, 'left'); z.face('West base', 'stone', C.raise(end, sill - up[1]), -1, 'left');
+  z.loft('West course', 'trim', C.curve([at(26.02, sill), at(52, sill), pro(52, -4.5, sill)]), [[0, -.3], [0, 0], [-.12, 0], [-.12, -.3]], { ...SEEN, crease: 1 });
+  // (the two ends of the hall reach to its back, the piers between the bays only so far that one sees past them)
+  bays.forEach(([a, b], i) => { for (const [s, side, d] of [[a, 'left', i ? 1 : deep], [b, 'right', i < 2 ? 1 : deep]] as const) z.face('Gallery pier', wall, C.curve([at(s, head), at(s, head, d)]), sill, side, SEEN); });
+  z.loft('Gallery ceiling', 'timber', line(head, from, to), [[0, 0], [deep, 0]], { closed: false, faces: 'down', ...SEEN }); z.loft('Gallery floor', 'terrace', line(sill, from, to), [[0, 0], [deep, 0]], { closed: false, ...SEEN });
+  z.face('Gallery glass', 'glass-dark', line(head, from, to, deep), sill, 'left', SEEN);
+  z.repeat(bays.map(([a, b]) => [...at((a + b) / 2, sill, deep), PARADE + 270] as const), (q, p) => {
+    const on = framed(p as Place), w = (bays[0][1] - bays[0][0]) / 2, wood = surface(), door = surface();
+    for (const r of [-w + .02, -w / 2, 0, w / 2, w - .02]) box(wood, on, [r - .09, r + .09], [0, high], [.02, .18], [1, 2, 3]);
+    for (const [u, t] of [[0, .22], [3.4, .18], [high - .2, .2]] as const) box(wood, on, [-w, w], [u, u + t], [.02, .15], [2, 4, 5]);
+    for (const k of [-1, 1]) box(door, on, [k > 0 ? .1 : -w / 2 + .1, k > 0 ? w / 2 - .1 : -.1], [.22, 3.4], [.02, .08], [2]);
+    q.put('Gallery frame', 'timber', wood, SEEN); q.put('Gallery door', 'timber-pale', door, SEEN);
+    railing(q, 'Gallery railing', C.curve([on([-w, 0, deep - .2]), on([w, 0, deep - .2])]), { solid: false });
+  });
+}
+
+/** THE ROW of palms down the Parade's west side, from below the balcony to the Prow: under the second terrace in one long bed that lies level with the ground and goes down with it, in the street each in its pit. They
+ * lean a little towards the water. (Nobody is stopped by them: whoever comes off the parapet lands along the row. On the terraces above there are none: they would stand in the first view from the start, and hang before
+ * the eyes of whoever flies down to the balcony) */
+function row(z: Zone): void {
+  const R = -8.2, bed = [[26.4, -9.45, .4, .4], [29.4, -9.2, .42, .4], [31.6, -9.4, .5, .36], [35, -9.4, .72, .5], [38, -9.4, .9, .68], [41, -9.4, 1.08, .84], [44, -9.4, 1.34, 1], [47, -9.4, 1.72, 1.3], [50, -9.4, 2.14, 1.66], [52, -9.4, 2.52, 2], [55.6, -9.4, 2.76, 2.52]] as const;
+  const inner = bed.map(([s, , y]) => pro(s, WEST + .02, y)), outer = bed.map(([s, r, , y]) => pro(s, r, y));
+  z.block('West bed', { top: 'grass', side: 'stone-pale' }, { closed: true, points: [...inner, ...[...outer].reverse()] }, -.9);
+  z.loft('West bed kerb', 'trim', C.curve([...outer.slice(1), pro(55.6, WEST, 2.76)]), [[-.03, -.3], [-.03, .05], [.22, .05], [.22, -.05]], { closed: false, crease: 1 });
+  for (let i = 0; i < 13; i++) { const s = nth(-1) - MEASURE / 6 + i * MEASURE / 3, k = bed.findIndex(b => b[0] > s), [a, b] = [bed[k - 1], bed[k]]; z.plant('fern', pro(s, -7.9, C.lerp(a[2], b[2], (s - a[0]) / (b[0] - a[0])) - .05), .95 + .12 * (i % 3), i * 67); }
+  const pit = (s: number, y: (s: number, r: number) => number): void => { const ring = (h: number): Curve => C.curve(([[-h, -h], [h, -h], [h, h], [-h, h]] as const).map(([a, b]) => pro(s + a, R + b, y(s + a, R + b) + .04)), true), o = { solid: false, shadow: false, spacing: 1e3 } as const; z.ground('Palm pit', 'dark', ring(1), [ring(.88)], o); z.ground('Palm pit earth', 'soil', ring(.88), [], o); };
+  const street = (s: number, r: number): number => { const k = C.clamp((s - 59.7) / 6.5, 0, 1), side = (r + 9.5) / 2.2; return s < 67.3 ? C.lerp(C.lerp(2.73, 2.95, side), 3.1, k) : Y.bank; };
+  for (const [k, y, rise] of [[0, .6, 21], [1, .97, 20.6], [2, 1.55, 19.9], [3, 2.6, 18.7], [4, 2.85, 18], [5, 3.1, 17.4], [6, 3.2, 17], [7, 4.3, 15.7]] as const) {
+    z.palm(pro(nth(k), k > 6 ? -7.4 : R, y - .15), rise, 166.7 + [8, -14, 4, 18, -9, 12, -4][(k + 3) % 7]); if (k > 3 && k < 7) pit(nth(k), street);
+  }
 }
 
 /** The bastion, the loop and the east road, with their parapets. `back` is the outer edge of the flume's rim, that sinks into the terrace. */
@@ -149,12 +219,8 @@ function seaside(site: Site, z: Zone, back: Curve): void {
   // hold him on the road. It leaves the wall before that grows)
   const bar = C.spline([...C.raise(C.part(crest, 1, 19), .08).points.map(p => [p[0], p[2], p[1]] as const), [94.5, 88.1, 16.65], [98.4, 86.1, 16.2], [101.6, 83.1, 15.18], [103.8, 79.3, 14.05], [104.8, 75, 12.92], [104.5, 70.6, 11.79], [103, 66.5, 10.66], [100.3, 63, 9.53], [97, 60.2, 8.4], [93.6, 57.3, 7.31], [91.3, 55.4, 6.65], [89.3, 53.2, 6.04], [87.9, 50.5, 5.49], [87.3, 47.6, 5]], { step: 1.6 });
   z.rail(bar, { bare: true }); z.tube('Fishing line', 'rail-coral', C.thinned(bar, .05), .09, { sides: 5, solid: false });
-  // (it hangs in pairs of poles, which stand clear of the gallery's bar in the surf and of the ways along the beach)
-  for (const [m, low] of [[30, -5.4], [41, -5.4], [60, -.5]] as const) {
-    const q = C.pointAt(bar, m), b = C.pointAt(bar, m + .5), l = Math.hypot(b[0] - q[0], b[2] - q[2]), leg = (e: number, k: number): Point => { const r = e * (.1 + k * (.9 + (q[1] - low) * .05)); return [q[0] - (b[2] - q[2]) / l * r, C.lerp(q[1] - .1, low, k), q[2] + (b[0] - q[0]) / l * r]; };
-    for (const e of [-1, 1]) z.put('Fishing poles', 'timber', tube(C.curve([leg(e, 1), leg(e, 0)]), t => .17 - .07 * t, 5, false), { solid: false });
-    z.put('Fishing poles', 'rail-coral', tube(C.curve([[q[0], q[1] - .75, q[2]], [q[0], q[1] - .3, q[2]]]), t => .29 - .08 * t, 6, false), { solid: false });
-  }
+  // (it stands on slim white posts at equal distances, clear of the gallery's bar in the surf and of the ways along the beach)
+  for (const [m, low] of [[26, -5.4], [37, -5.4], [48, -5.6], [59, -2.9], [70, .9]] as const) { const q = C.pointAt(bar, m); z.put('Fishing posts', 'white', tube(C.curve([[q[0], low, q[2]], [q[0], q[1] - .06, q[2]]]), .13, 6, false), { solid: false }); }
   parapet(z, 'Loop wall', C.join(C.curve([[A[0] + v[0] * .8 - v[1] * .35, s1, A[2] + v[1] * .8 + v[0] * .35], [A[0] + v[0] * 2.4 - v[1] * .35, s1, A[2] + v[1] * 2.4 + v[0] * .35]]), side(LOOP, 'left', LANE - .35)));
   const out = side(road, 'right', LANE - .35), well = side(road, 'left', LANE - .35);
   parapet(z, 'Sea wall', C.part(out, .6, C.lengthOf(out) - 6), { bare: 5 }); parapet(z, 'Road wall', C.part(well, .6, C.reach(well, 79.6, 51.4).s), { bare: 99 }); // (no edge of its own: the Loose End lies on it, street.ts)
@@ -190,9 +256,9 @@ function garden(z: Zone, [x0, z0]: XZ, floor: number, rim: Curve): void {
   z.palm([x0 - .5, floor + 1, z0 + 1.2], 8.4, 70); z.palm([x0 + .8, floor + 1, z0 + .8], 6.4, 250);
   for (const [kind, a, r, size] of [['broadleaf', -66, 3, 1], ['fern', -34, 3, .9], ['broadleaf', -4, 3, 1.1], ['flowers', 24, 3, .9], ['broadleaf', 48, 3, 1], ['fern', 74, 3, .9], ['fern', -50, 1.5, .9], ['flowers', 4, 1.6, .9], ['fern', 52, 1.5, .9]] as const) { const x = x0 + Math.sin(a * Math.PI / 180) * r, q = z0 + Math.cos(a * Math.PI / 180) * r; if (C.reach(rim, x, q).distance > 2.4) z.plant(kind, [x, floor + (r > 2.35 ? .5 : 1.1), q], size, a * 7); }
 }
-/** A slab of granite, six-sided, its long edges along a bearing, both of them to grind on. */
+/** A slab of stone, six-sided, its long edges along a bearing, both of them to grind on. */
 function slab(z: Zone, at: XZ, way: number, [wide, long]: XZ, top: number, floor: number): void {
   const p = frame(at, way), w = wide / 2, l = long / 2, k = l - wide * .2887;
-  z.block('Garden slab', { top: 'granite', side: 'concrete-dark' }, { closed: true, points: ([[l, 0], [k, w], [-k, w], [-l, 0], [-k, -w], [k, -w]] as const).map(([a, r]) => p(a, r, top)) }, floor);
+  z.block('Garden slab', { top: 'terrace', side: 'stone' }, { closed: true, points: ([[l, 0], [k, w], [-k, w], [-l, 0], [-k, -w], [k, -w]] as const).map(([a, r]) => p(a, r, top)) }, floor);
   for (const r of [-1, 1]) { z.rail(C.straight(p(-k, r * w, top), p(k, r * w, top), 1e3), { bare: true }); stripe(z, 'Garden slab', 'trim', C.straight(p(-k, r * (w - .13), top), p(k, r * (w - .13), top), 1e3), .26, .02); }
 }

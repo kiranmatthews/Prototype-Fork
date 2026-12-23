@@ -190,17 +190,41 @@ export function toonCloths(paints: ToonPaints, list: readonly ToonCloth[]): THRE
 }
 
 // ---- plants -------------------------------------------------------------------------------------------------------
-export interface PalmShape { height?: number; lean?: number; fronds?: number; reach?: number; seed?: number; /** Its paints: the trunk's, then the fronds' in turn. Concrete looks only (a number under 256). */ trunk: string; leaves: readonly string[] }
+/** How a plant's corner moves and what paints it: how far up the plant it is (it rocks), how far out along its leaf (it flutters), 1 on a plant without a trunk, and its paint. */
+type Corner = [number, number, number, number];
+const paintCode = (paints: ToonPaints, name: string): number => { const { code } = paints.paint(name); return (code < 256 ? code : 0) / 255; };
+/** The triangles of one plant. */
+class Grown {
+  private readonly at: number[] = []; private readonly way: number[] = []; private readonly sway: number[] = []; private readonly ids: number[] = [];
+  add(corners: readonly THREE.Vector3[], sway: readonly Corner[], id: SurfaceId, normals?: readonly THREE.Vector3[]): void {
+    const flat = corners[1].clone().sub(corners[0]).cross(corners[2].clone().sub(corners[0])); if (flat.lengthSq() < 1e-12) return; flat.normalize();
+    corners.forEach((p, i) => { const n = normals?.[i] ?? flat; this.at.push(p.x, p.y, p.z); this.way.push(n.x, n.y, n.z); this.sway.push(...sway[i]); this.ids.push(id[0], id[1], id[2], 255); });
+  }
+  /** A limb from ring to ring: each ring a middle, how thick it is there, and its corners' sway. */
+  limb(rings: readonly (readonly [THREE.Vector3, number, Corner])[], id: SurfaceId, sides = 6): void {
+    const ring = ([p, r, sway]: readonly [THREE.Vector3, number, Corner]) => Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * Math.PI * 2, d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); return { p: p.clone().addScaledVector(d, r), d, sway }; });
+    for (let i = 0; i + 1 < rings.length; i++) { const lo = ring(rings[i]), hi = ring(rings[i + 1]); for (let k = 0; k < sides; k++) for (const q of [[lo[k], hi[k], hi[k + 1]], [lo[k], hi[k + 1], lo[k + 1]]]) this.add(q.map(c => c.p), q.map(c => c.sway), id, q.map(c => c.d)); }
+  }
+  /** A dome of leaves with a ragged rim: its middle, how far it reaches, how high it is for that, and how far round from its top its rings lie (degrees). */
+  lump(middle: THREE.Vector3, r: number, tall: number, sides: number, rings: readonly number[], turn: number, id: SurfaceId, green: number): void {
+    const last = rings.length - 1, ring = (j: number) => Array.from({ length: sides + 1 }, (_, i) => {
+      const k = i % sides, a = turn + k / sides * Math.PI * 2, down = rings[j] * Math.PI / 180 + (j === last ? k % 2 ? .2 : -.06 : 0), out = Math.sin(down), up = Math.cos(down);
+      return { p: middle.clone().add(new THREE.Vector3(Math.cos(a) * out * r, up * r * tall, Math.sin(a) * out * r)), way: new THREE.Vector3(Math.cos(a) * out * tall, up, Math.sin(a) * out * tall).normalize(), s: [.6, j / last * .6, 0, green] as Corner };
+    });
+    for (let j = 0; j < last; j++) { const up = ring(j), low = ring(j + 1); for (let k = 0; k < sides; k++) for (const q of j ? [[up[k], up[k + 1], low[k + 1]], [up[k], low[k + 1], low[k]]] : [[up[k], low[k + 1], low[k]]]) this.add(q.map(c => c.p), q.map(c => c.s), id, q.map(c => c.way)); }
+  }
+  geometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry(), set = (name: string, list: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+    set('position', this.at, 3); set('normal', this.way, 3); set('uv', new Array(this.at.length / 3 * 2).fill(0), 2); set('_palm_sway', this.sway, 4); g.setAttribute('color_1', new THREE.BufferAttribute(Uint8Array.from(this.ids), 4, true));
+    return g;
+  }
+}
+export interface PalmShape { height?: number; lean?: number; fronds?: number; reach?: number; seed?: number; /** How thick its trunk is. */ stout?: number; /** Its paints: the trunk's, then the fronds' in turn. Concrete looks only (a number under 256). */ trunk: string; leaves: readonly string[] }
 /** A palm in the look's metres, its foot at nothing. Its corners say how far up the palm they are and how far out a frond. */
-function palm(paints: ToonPaints, { height = 6.2, lean = .9, fronds = 13, reach = 2.7, seed = 3, trunk, leaves }: PalmShape): THREE.BufferGeometry {
-  const V = THREE.Vector3, rand = seeded(seed), P: number[] = [], N: number[] = [], S: number[] = [], I: number[] = [];
-  type Corner = [number, number, number, number];
-  const push = (corners: THREE.Vector3[], sway: Corner[], id: SurfaceId, normals?: THREE.Vector3[]): void => {
-    const flat = corners[1].clone().sub(corners[0]).cross(corners[2].clone().sub(corners[0])).normalize();
-    corners.forEach((p, i) => { const n = normals?.[i] ?? flat; P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); S.push(...sway[i]); I.push(id[0], id[1], id[2], 255); });
-  };
-  const code = (name: string): number => { const c = paints.paint(name).code; return (c < 256 ? c : 0) / 255; }, at = (t: number) => new V(lean * t * t, height * t, 0), rings = 9, sides = 7, bark = paints.nextId();
-  const ring = (i: number, flare = 0) => { const t = i / rings, r = .21 * (1 - .45 * t) + (i ? 0 : .1) + flare; return Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * Math.PI * 2, d = new V(Math.cos(a), 0, Math.sin(a)); return { p: at(t).addScaledVector(d, r), d, s: [t, 0, 0, code(trunk)] as Corner }; }); };
+function palm(paints: ToonPaints, { height = 6.2, lean = .9, fronds = 13, reach = 2.7, seed = 3, stout = .8, trunk, leaves }: PalmShape): THREE.BufferGeometry {
+  const V = THREE.Vector3, rand = seeded(seed), grown = new Grown(), push = grown.add.bind(grown);
+  const code = (name: string): number => paintCode(paints, name), at = (t: number) => new V(lean * t * t, height * t, 0), rings = 9, sides = 7, bark = paints.nextId();
+  const ring = (i: number, flare = 0) => { const t = i / rings, r = (.21 * (1 - .45 * t) + (i ? 0 : .1) + flare) * stout; return Array.from({ length: sides + 1 }, (_, k) => { const a = k / sides * Math.PI * 2, d = new V(Math.cos(a), 0, Math.sin(a)); return { p: at(t).addScaledVector(d, r), d, s: [t, 0, 0, code(trunk)] as Corner }; }); };
   for (let i = 0; i < rings; i++) { const lo = ring(i), hi = ring(i + 1, .035); // (each length of trunk flares a little over the next)
     for (let k = 0; k < sides; k++) for (const q of [[lo[k], hi[k], hi[k + 1]], [lo[k], hi[k + 1], lo[k + 1]]]) push(q.map(c => c.p), q.map(c => c.s), bark, q.map(c => c.d)); }
   const crown = at(1);
@@ -215,9 +239,7 @@ function palm(paints: ToonPaints, { height = 6.2, lean = .9, fronds = 13, reach 
       for (const [q, c] of [[[r0, r1, tip], [c0, c1, c1]], [[r0, tip, root], [c0, c1, c0]]] as [THREE.Vector3[], Corner[]][]) if (s > 0) push([q[0], q[2], q[1]], [c[0], c[2], c[1]], id); else push(q, c, id);
     }
   }
-  const g = new THREE.BufferGeometry(), set = (name: string, list: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  set('position', P, 3); set('normal', N, 3); set('uv', new Array(P.length / 3 * 2).fill(0), 2); set('_palm_sway', S, 4); g.setAttribute('color_1', new THREE.BufferAttribute(Uint8Array.from(I), 4, true));
-  return g;
+  return grown.geometry();
 }
 export interface PlantPlace { at: readonly [number, number, number]; yaw?: number; scale?: number }
 /** One plant stood in many places, in one draw. */
@@ -230,15 +252,17 @@ function planted(paints: ToonPaints, geometry: THREE.BufferGeometry, places: rea
   if (mesh.boundingSphere) mesh.boundingSphere.radius += reach; // (they rock out of their rest)
   return mesh;
 }
-export const toonPalms = (paints: ToonPaints, places: readonly PlantPlace[], shape: PalmShape): THREE.InstancedMesh | null =>
-  places.length ? planted(paints, palm(paints, shape), places, 'Toon palms', 3) : null;
+/** Palms. A tall one is slim: its trunk and its crown do not grow as fast as it does. */
+export const toonPalms = (paints: ToonPaints, places: readonly PlantPlace[], shape: PalmShape): THREE.InstancedMesh[] => [false, true].flatMap(tall => {
+  const list = places.filter(({ scale = 1 }) => scale > 1.35 === tall); return list.length ? [planted(paints, palm(paints, tall ? { ...shape, stout: (shape.stout ?? .8) * .75, reach: (shape.reach ?? 2.7) * .85 } : shape), list, 'Toon palms', 3)] : [];
+});
 
 export interface ClumpShape { /** How many leaves, how long and how wide (the look's metres). */ leaves?: number; length?: number; width?: number; /** How steeply they leave the ground (0 flat to 1 upright) and how far they bow over. */ rise?: number; bow?: number; seed?: number; paints: readonly string[] }
 /** A clump of broad leaves from one root: an agave (stiff: bow .1), a fern or a banana (bow .6), beach grass (many, narrow). */
 function clump(paints: ToonPaints, { leaves = 11, length = .9, width = .2, rise = .75, bow = .35, seed = 5, paints: names }: ClumpShape): THREE.BufferGeometry {
-  const V = THREE.Vector3, rand = seeded(seed), P: number[] = [], N: number[] = [], S: number[] = [], I: number[] = [], n = 4;
+  const V = THREE.Vector3, rand = seeded(seed), grown = new Grown(), n = 4;
   for (let f = 0; f < leaves; f++) {
-    const a = f * 2.39996 + rand() * .5, inner = f / leaves, long = length * (.75 + .35 * rand()), up = clamp(rise * (.55 + .6 * (1 - inner)) + rand() * .12, .05, 1.2), id = paints.nextId(), code = paints.paint(names[f % names.length]).code, row = (code < 256 ? code : 0) / 255;
+    const a = f * 2.39996 + rand() * .5, inner = f / leaves, long = length * (.75 + .35 * rand()), up = clamp(rise * (.55 + .6 * (1 - inner)) + rand() * .12, .05, 1.2), id = paints.nextId(), row = paintCode(paints, names[f % names.length]);
     const out = new V(Math.cos(a), 0, Math.sin(a)), side = new V(-Math.sin(a), 0, Math.cos(a));
     const rib = (t: number) => out.clone().multiplyScalar(long * t * (1 - .25 * up)).add(new V(0, long * (up * t - bow * t * t), 0)), half = (t: number) => width * .5 * Math.sin(Math.PI * (.12 + .88 * t) ** .8);
     // (each leaf is folded along its rib, so its two halves take the light apart)
@@ -246,14 +270,48 @@ function clump(paints: ToonPaints, { leaves = 11, length = .9, width = .2, rise 
       const t0 = k / n, t1 = (k + 1) / n, r0 = rib(t0), r1 = rib(t1), e0 = r0.clone().addScaledVector(side, s * half(t0)).add(new V(0, half(t0) * .45, 0)), e1 = r1.clone().addScaledVector(side, s * half(t1)).add(new V(0, half(t1) * .45, 0));
       for (const q of [[[r0, t0], [r1, t1], [e1, t1]], [[r0, t0], [e1, t1], [e0, t0]]] as [THREE.Vector3, number][][]) {
         if (s > 0) [q[1], q[2]] = [q[2], q[1]];
-        const flat = q[1][0].clone().sub(q[0][0]).cross(q[2][0].clone().sub(q[0][0])); if (flat.lengthSq() < 1e-12) continue; flat.normalize();
-        for (const [v, t] of q) { P.push(v.x, v.y, v.z); N.push(flat.x, flat.y, flat.z); S.push(0, t, 1, row); I.push(id[0], id[1], id[2], 255); }
+        grown.add(q.map(([v]) => v), q.map(([, t]): Corner => [0, t, 1, row]), id);
       }
     }
   }
-  const g = new THREE.BufferGeometry(), set = (name: string, list: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  set('position', P, 3); set('normal', N, 3); set('uv', new Array(P.length / 3 * 2).fill(0), 2); set('_palm_sway', S, 4); g.setAttribute('color_1', new THREE.BufferAttribute(Uint8Array.from(I), 4, true));
-  return g;
+  return grown.geometry();
 }
 export const toonClumps = (paints: ToonPaints, places: readonly PlantPlace[], shape: ClumpShape, name = 'Toon plants'): THREE.InstancedMesh | null =>
   places.length ? planted(paints, clump(paints, shape), places, name, .5) : null;
+
+export interface TreeShape { /** How tall it is and how far its crown reaches (the look's metres). */ height?: number; reach?: number; seed?: number; trunk: string; leaves: readonly string[] }
+/** A shade tree as towns plant them: a clear trunk that forks, and a wide crown of leafy domes with ragged rims. */
+function shadeTree(paints: ToonPaints, { height = 5, reach = 2.6, seed = 4, trunk, leaves }: TreeShape): THREE.BufferGeometry {
+  const V = THREE.Vector3, rand = seeded(seed), grown = new Grown(), bark = paints.nextId(), wood = paintCode(paints, trunk), fork = height * .4, sway = (y: number): Corner => [y / height * .7, 0, 0, wood];
+  grown.limb([[new V(0, 0, 0), .24, sway(0)], [new V(.02, .35, 0), .16, sway(.35)], [new V(.05, fork, .03), .13, sway(fork)]], bark, 7);
+  // (six domes round the crown, two within it and one on its top)
+  const domes: [THREE.Vector3, number][] = [...Array.from({ length: 6 }, (_, i): [THREE.Vector3, number] => { const a = i * Math.PI / 3 + rand() * .4, r = reach * .6; return [new V(Math.cos(a) * r, height * (.56 + rand() * .06), Math.sin(a) * r), reach * (.42 + rand() * .06)]; }),
+    ...[.6, 3.6].map((a): [THREE.Vector3, number] => [new V(Math.cos(a) * reach * .26, height * .7, Math.sin(a) * reach * .26), reach * .46]), [new V(0, height * .78, 0), reach * .44]];
+  domes.slice(0, 6).forEach(([p], i) => { if (i % 2 === 0) grown.limb([[new V(.05, fork * .95, .03), .1, sway(fork)], [p.clone().setY(p.y + .1), .05, sway(p.y)]], bark, 5); });
+  domes.forEach(([p, r], i) => grown.lump(p, r, .8, 10, [0, 38, 72, 106], rand() * 6.28, paints.nextId(), paintCode(paints, leaves[i % leaves.length])));
+  return grown.geometry();
+}
+/** A Norfolk pine, the tree of every well-kept seafront in the south: a straight mast, and tier over tier of level branches. */
+function norfolkPine(paints: ToonPaints, { height = 11, reach = 2.2, seed = 6, trunk, leaves }: TreeShape): THREE.BufferGeometry {
+  const V = THREE.Vector3, rand = seeded(seed), grown = new Grown(), wood = paintCode(paints, trunk), tiers = 15, arms = 8, up = new V(0, 1, 0);
+  grown.limb([0, .12, .5, 1].map(t => [new V(0, t * height, 0), .2 * (1 - t) ** .8 + .02, [t * .6, 0, 0, wood] as Corner] as const), paints.nextId());
+  for (let i = 0; i < tiers; i++) {
+    const t = .15 + .84 * (i / (tiers - 1)) ** .93, y = t * height, long = reach * (1.04 - t) ** .75 * (.93 + rand() * .14), id = paints.nextId(), green = paintCode(paints, leaves[i % leaves.length]);
+    for (let k = 0; k < arms; k++) {
+      const a = (k + i * .5) / arms * Math.PI * 2 + rand() * .1, out = new V(Math.cos(a), 0, Math.sin(a)), side = new V(-Math.sin(a), 0, Math.cos(a)), lift = long * .16;
+      const rib = (q: number): THREE.Vector3 => new V(0, y, 0).addScaledVector(out, long * q).addScaledVector(up, lift * (q * q - .45 * q)), w = long * .3, s = (q: number): Corner => [t * .6, q * .35, 0, green];
+      for (const e of [-1, 1]) for (const [p, m, q] of [[0, .58, 1]] as const) { const edge = rib(m).addScaledVector(side, e * w).addScaledVector(up, -long * .07), c = [rib(p), rib(q), edge], z = [s(p), s(q), s(m)]; if (e > 0) grown.add([c[0], c[2], c[1]], [z[0], z[2], z[1]], id); else grown.add(c, z, id); }
+    }
+  }
+  return grown.geometry();
+}
+/** A small round tree, as they line streets: a slim trunk and one full head of leaves, of a few lumps. */
+function roundTree(paints: ToonPaints, { height = 4, reach = 1.35, seed = 9, trunk, leaves }: TreeShape): THREE.BufferGeometry {
+  const V = THREE.Vector3, rand = seeded(seed), grown = new Grown(), wood = paintCode(paints, trunk), sway = (y: number): Corner => [y / height * .7, 0, 0, wood];
+  grown.limb([[new V(0, 0, 0), .12, sway(0)], [new V(.02, height * .5, 0), .08, sway(height * .5)]], paints.nextId(), 5);
+  const lumps: [THREE.Vector3, number][] = [[new V(0, height * .7, 0), reach], ...[.4, 2.6, 4.6].map((a): [THREE.Vector3, number] => [new V(Math.cos(a) * reach * .5, height * (.6 + rand() * .16), Math.sin(a) * reach * .5), reach * .68])];
+  lumps.forEach(([p, r], i) => grown.lump(p, r, .92, 8, [0, 42, 84, 128], rand() * 6.28, paints.nextId(), paintCode(paints, leaves[i % leaves.length])));
+  return grown.geometry();
+}
+const TREES = { shade: shadeTree, pine: norfolkPine, round: roundTree } as const;
+export const toonTrees = (paints: ToonPaints, places: readonly PlantPlace[], kind: keyof typeof TREES, shape: TreeShape): THREE.InstancedMesh | null => planted(paints, TREES[kind](paints, shape), places, `Toon trees: ${kind}`, 1);

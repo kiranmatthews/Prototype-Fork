@@ -2,12 +2,17 @@ import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import type { Zone } from '../../parkKit/plan';
-import { painted } from '../../parkKit/shore';
+import { painted, stripe } from '../../parkKit/shore';
 import { pane, surface, type Rib } from '../../parkKit/surfaces';
 import type { Channels } from './channels';
+import { SAND_LINE } from './coast';
 import { BATHS, BATH_ENDS, SEA, WEST_COAST, bank, levee } from './lines';
 import * as B from './props/beach';
 import { surfClub } from './props/buildings';
+import { bench, coolBox, peakTent } from './props/contest';
+import { skiff } from './props/harbour';
+import * as S from './props/street';
+import { box, framed, type Place } from './props/town';
 import type { Site } from './site';
 
 // THE WEST: the locals' side of the waterfront. The plaza lies between the baths' levee and the sea wall, and is narrow: so the surf
@@ -27,6 +32,8 @@ const PORCH = { y: .96, sea: -106, front: -88.8, south: -.8, north: -19.6, wall:
 /** The planks that lead up to it: gentle enough to be ridden at any speed, one section for the plaza's side and the sand's. */
 const RISE = { crown: 4, steepest: 20 } as const;
 const CLUB = [-101.6, -12.2] as const;
+/** The club's terrace: as wide as the porch, and this far out over the beach. */
+const TERRACE = -110.6;
 /** The springboard on it: the middle of its tail, where it points (the pier's own bearing), its length. */
 const BOARD = { tail: [-92.6, -9], way: 350, long: 15 } as const;
 /** THE SAND. How high it lies against the sea wall (`d` metres out from it): a wall's height below the plaza; blown up to its very
@@ -41,14 +48,14 @@ const heap = (z: number, d = 0): number => {
  * along the beach. */
 const slipFoot = (z: number): number => sand(PORCH.slip, 11.4) + .015 + .067 * (11.4 - z) ** 2;
 const blown = (x: number, z: number): number => { const under = sand(x, z) - .05, k = (1 - C.smooth(C.clamp((PORCH.slip - x) / 2.6, 0, 1))) * C.ramp(z, 7.8, 8.6); return under + (slipFoot(Math.min(z, 11.4)) - .03 - under) * k; };
-const SHORE: Curve = { closed: false, points: C.plot(WEST_COAST, [-94.4, 0, 27], [-96, 0, 36], [-97.6, 0, 46], [-98.4, 0, 53]).points };
+const SHORE: Curve = { closed: false, points: C.plot(WEST_COAST, [-94.4, 0, 27], [-96, 0, 36], [-96.2, 0, SAND_LINE]).points };
 /** A level berm, as wide as people need to lie on it and to ride past the porch; then the foreshore down into the sea; under the pier it falls evenly. */
 const BERM = 16.5, sand = (x: number, z: number): number => {
   const d = C.reach(SHORE, x, z).distance, W = heap(z, d), berm = -2.7 - .02 * Math.min(d, BERM) - .33 * Math.max(0, d - BERM), even = W - d * .47;
-  return C.lerp(C.lerp(C.lerp(W, berm, C.smooth((d - .6) / 9.5)), even, C.ramp(z, -52, -62)), SEA - 2.4, C.ramp(z, 38, 53));
+  return C.lerp(C.lerp(W, berm, C.smooth((d - .6) / 9.5)), even, C.ramp(z, -52, -62));
 };
 
-export function west({ plan }: Site, { channel }: Channels): void {
+export function west({ plan, town }: Site, { channel }: Channels): void {
   const z = plan.zone('West plaza'), coast = WEST_COAST, ground = levee(0), lip = channel.left, edge = C.part(C.offset(lip, .7, 'left'), C.lengthOf(lip) * .76, 1e3);
   // THE BOARDWALK, flush in the plaza: from the high road's foot to the pier's
   const middle = C.spline([[-89, 16.7], [-89, 11], [-87.2, 3], [-84.4, -5], [-83.6, -14], [-83.7, -26], [-83.4, -38], [-82.2, -48]], { step: 3 }), walk = (_: number, p: Point): number => C.lerp(3.6, 2.7, C.ramp(p[2], 16, 2));
@@ -57,6 +64,9 @@ export function west({ plan }: Site, { channel }: Channels): void {
   // (its last corner in the north lies a hand deeper: the great wave's deck begins on it)
   painted(z, 'West plaza', C.plot(C.lift(bank(BATH_ENDS.west, [-74.5, -80]), (_, p) => p[1] - (p[2] < -79 ? .08 : 0)), [-78.5, .2, -83], coast, [-91, 0, 24], [-92.6, 0, 32], [-93.4, 0, 39.2], [-91.2, 0, 39.9], [-91.2, 0, 44.4], C.lift(edge, (_, p) => Math.min(p[1] - .02, ground(p[0], p[2])))), [],
     { spacing: (x, q) => C.reach(BATHS, x, q).distance < 13 ? 2.7 : 6, finest: 2.7, relief: (x, q, y) => q > 20 ? y : ground(x, q), lines: [in_] }, (x, q) => C.inside(in_, x, q) ? 'deck-pale' : 'plaza');
+  // (a narrow course of paler stone along each side of it)
+  const course = (side: 'left' | 'right', to: number): void => stripe(z, 'Boardwalk edge', 'stone-pale', C.lift({ closed: false, points: C.offset(middle, (t, p) => walk(t, p) + .32, side).points.filter(p => p[2] > -52 && p[2] < to) }, (_, p) => ground(p[0], p[2])), .64, .02);
+  course('right', 3); course('left', -20.5);
   z.face('West sea wall', 'stone', coast, -3.4, 'right');
   z.loft('Sea wall cap', 'trim', C.lift(C.resample(C.slice(coast, [-91.4, -51.6], [-92.6, 18.4]), 4), (_, p) => Math.max(p[1], ground(p[0] + .5, p[2]))), [[0, -.3], [.14, -.3], [.14, .03], [-.5, .03]], { closed: false });
 
@@ -70,7 +80,7 @@ export function west({ plan }: Site, { channel }: Channels): void {
 
   // THE TREE, in a ring one grinds all the way round
   const t = plan.zone('Tree'), ring = C.circle(-74.6, -28, 4.4, { pieces: 28 });
-  B.planter(t, 'Tree ring', ring, { wall: 'stone', height: .62, rim: .95, palms: 0, dense: .6, scale: .9, seed: 4 });
+  B.planter(t, 'Tree ring', ring, { wall: 'stone', cap: 'timber', height: .62, rim: .95, palms: 0, dense: .6, scale: .9, seed: 4 });
   B.greatTree(t, 'Great tree', [-74.6, .45, -28], { spread: 9.4, height: 13.4, props: 0, seed: 3 });
 
   // THE LONG SEAT: it peels away from the sea wall towards the end of the pier's String and runs out into the ground there, so that
@@ -85,11 +95,12 @@ export function west({ plan }: Site, { channel }: Channels): void {
   for (const [x, q, h] of [[-91.05, -40, 11.5], [-91.62, -38.5, 9]] as const) s.palm([x, .3, q], h);
   for (const [kind, x, q, size] of [['broadleaf', -90.85, -40.2, 1], ['fern', -91.6, -39.4, .9], ['fern', -91.9, -37.6, .7]] as const) s.plant(kind, [x, .4, q], size);
 
-  // where the high road, the storm channel and the plaza meet: a few boulders, and what has grown between them
-  const k = plan.zone('South corner');
-  B.rocks(k, 'Corner rocks', [-88, .38, 31, 20], { size: 1.7, count: 4, seed: 5 });
-  k.palm([-89.4, 0, 35.4], 12.5);
-  for (const [x, y, q, size] of [[-87.7, .7, 28, 1.25], [-86.6, .7, 29.6, 1], [-88.9, .15, 33.2, 1.5], [-88, .2, 33.4, 1.1]] as const) k.plant(size > 1.2 ? 'broadleaf' : 'fern', [x, y, q], size);
+  // where the high road, the storm channel and the plaza meet: a bed between their walls, and three palms that climb with the road
+  const k = plan.zone('Road palms');
+  S.lawnBed(k, 'Palm bed', C.curve([[-86.35, .83, 23.5], [-83.7, 1.3, 25], [-84.7, 1.22, 27.6], [-85.5, .92, 29.2], [-86.75, .5, 31.2], [-87.75, .15, 33.2], [-89.1, .02, 36.2], [-89.5, .02, 35], [-89.1, .14, 33], [-88.6, .32, 31], [-88.1, .55, 29], [-87.6, .7, 27.2], [-87, .8, 25.4]], true), { swell: .12 });
+  for (const [x, y, q, rise] of [[-85.5, 1.1, 25.9, 13], [-86.7, .8, 29.2, 14.5], [-88.1, .3, 32.5, 16]] as const) k.palm([x, y, q], rise);
+
+  town.stand('lamp', [-85.9, .95, 23.9, 315], [-80.7, 0, -7, 270]); town.stand('bin', [-106.1, PORCH.y, -1.5, 0]);
 
   beach(plan.zone('West beach'));
 }
@@ -164,7 +175,20 @@ function porch(z: Zone): void {
 
   // the club, and a bench that looks out over the sea
   surfClub(z, 'Surf club', [cx, y - .2, cz, 90]);
-  B.bench(z, 'Porch bench', [sea + .75, y, -3.3, 270], { length: 4.2, edge: false });
+  S.boardRack(z, 'Boards for hire', [-102.9, y, -4.1, 180], { n: 4 });
+  terrace(z.plan.zone('Sea terrace'));
+}
+
+/** THE SEA TERRACE: the porch's own planks, carried on behind the club over the beach. Two tables, a shower and a fountain at the end where one comes up from the water. */
+function terrace(z: Zone): void {
+  const { y, sea, north, south } = PORCH, x = TERRACE, x1 = x + .7;
+  z.ground('Sea terrace', 'deck', C.plot([sea, y, north], [x, y, north], [x, y, south], [sea, y, south]), [], { spacing: 99 }); z.face('Sea terrace', 'timber', C.curve([[sea, y, north], [x, y, north], [x, y, south], [sea, y, south]]), y - .42, 'right'); under(z, 'Sea terrace', 'timber', [x, sea], [north, south], y - .42);
+  z.repeat([-19.1, -14.6, -10.1, -5.7, -1.3].map(q => [x1, sand(x1, q) - .8, q] as const), (b, [, low, q]) => { b.turned('Stilt', 'timber', [x1, q], [[.36, 0], [.29, y - .7 - low]], { y: low, sides: 7 }); b.loft('Beam', 'timber', C.straight([x + .1, y - .42, q], [sea + .1, y - .42, q], 20), [[.16, -.36], [.16, 0], [-.16, 0], [-.16, -.36]]); });
+  S.railing(z, 'Terrace railing', C.curve([[sea + .1, y, north + .12], [x + .12, y, north + .12], [x + .12, y, south - .12], [sea + .1, y, south - .12]]), { rails: 2 });
+  z.repeat([-12.3, -7.8].map(q => [-108.3, y, q, 270] as const), (b, p) => S.cafeTable(b, 'Table', p as Place, { parasol: true }));
+  // (the contest's first aid beside the lifeguards' doors)
+  const aid = z.plan.zone('First aid'); peakTent(aid, 'First aid', [-108.3, y, -17.1, 180], { size: 4, closed: ['back'] }); bench(aid, 'Couch', [-109.6, y, -17.1, 90]); coolBox(aid, 'Cool box', [-107, y, -18.4, 180], 'canvas-coral');
+  S.beachShower(z, 'Shower', [-108.9, y, -3, 180]); S.drinkingFountain(z, 'Fountain', [-107, y, -1.45, 0]);
 }
 
 /** A long springing deck drawn like a surfboard: `line` is its middle from its tail to its nose, `half` half its width. */
@@ -181,10 +205,10 @@ function under(z: Zone, name: string, paint: string, [x0, x1]: readonly [number,
 
 /** THE WEST BEACH. (Its sand counts as rock to the board: a dune climbs in a hollow curve too, and is no wall to hang on.) */
 function beach(b: Zone): void {
-  const deep = SEA - 2.4, far = C.flow([[-74.5, -94], [-86, -90], [-99.5, -73], [-107, -62], [-115.6, -49], [-120.4, -32], [-121, -8], [-121, 12], [-120, 29], [-114.6, 43], [-104.6, 54]], { most: 6, y: deep }), inner = C.lift(C.resample(SHORE, 2.2), (_, p) => sand(p[0], p[2]));
+  const deep = SEA - 2.4, far = C.flow([[-74.5, -94], [-86, -90], [-99.5, -73], [-107, -62], [-115.6, -49], [-120.4, -32], [-121, -8], [-121, 12], [-121.6, 26], [-122.6, SAND_LINE]], { most: 6, y: deep }), inner = C.lift(C.resample(SHORE, 2.2), (_, p) => sand(p[0], p[2]));
   // (as far as the sea runs up it is wet; people lie as far as the brow of the berm)
   const wash = C.resample(SHORE, 8.4).points.flatMap((p, i, all) => { const q = C.pointAt(far, C.lengthOf(far) * i / (all.length - 1)); let d = 0; for (let k = .5; k > .004; k /= 2) if (sand(C.lerp(p[0], q[0], d + k), C.lerp(p[2], q[2], d + k)) > SEA + .8) d += k; return d ? [[C.lerp(p[0], q[0], d), C.lerp(p[2], q[2], d)] as const] : []; });
-  const laid = (c: Curve): Curve => C.lift(c, (_, p) => sand(p[0], p[2])), tide = laid(C.spline([...wash, [-106, 42.3], [-97.8, 42.5]], { step: 3.2 })), brow = laid(C.offset(C.resample(C.slice(SHORE, [-91.8, -48], [-96, 36]), 4.4), BERM, 'right')), dry = C.plot(C.slice(inner, [-78.5, -83], [-97, 42]), C.reverse(tide));
+  const laid = (c: Curve): Curve => C.lift(c, (_, p) => sand(p[0], p[2])), tide = laid(C.spline([...wash, [-114.4, SAND_LINE], [-96.2, SAND_LINE]], { step: 3.2 })), brow = laid(C.offset(C.resample(C.slice(SHORE, [-91.8, -48], [-96, 36]), 4.4), BERM, 'right')), dry = C.plot(C.slice(inner, [-78.5, -83], [-96.2, SAND_LINE]), C.reverse(tide));
   painted(b, 'West beach', C.plot(inner, C.reverse(far)), [], { spacing: (x, q) => q < -19 && q > -54 && x > -103 ? 1.9 : C.inside(dry, x, q) ? 4.4 : 9, finest: 1.9, lines: [tide, brow], relief: (x, q) => sand(x, q), rock: true }, (x, q) => C.inside(dry, x, q) ? 'sand' : 'wet-sand');
   b.ground('West beach', 'sand', C.lift(C.resample(C.plot([-98.4, 0, 7.7], [-98.4, 0, 11.8], [-99.6, 0, 12.3], [-101.4, 0, 11.4], [-101.5, 0, 8.6], [-100.4, 0, 7.7]), .8), (_, p) => blown(p[0], p[2])), [], { spacing: .9, finest: .8, relief: blown, rock: true });
   // the lifeguards' tower, square to the Parade: it looks into the evening sun, its ramp runs out towards the Slip
@@ -193,5 +217,18 @@ function beach(b: Zone): void {
   const on = (x: number, q: number, faces: number): readonly [number, number, number, number] => [x, sand(x, q), q, faces];
   B.canoe(b, 'Canoe', on(-105.4, 26.6, 13.3), { turned: true, colours: ['white', 'navy', 'trim'] });
   B.driftwood(b, 'Log', on(-103, -37.8, 95), { length: 4.4, grind: true, paint: 'driftwood' });
-  for (const [kind, x, q, size] of [['broadleaf', -94.9, 24.6, 1.5], ['fern', -95.7, 26.2, 1.2], ['fern', -94.2, 22.8, 1.1], ['flowers', -95.5, 23.6, .9]] as const) b.plant(kind, [x, sand(x, q) - .04, q], size);
+  // two rows of loungers before the wall, three palms behind them, and three where the beach is narrow, all at one distance; the lifeguards' boat, ready on its trailer
+  const l = b.plan.zone('Lido');
+  l.repeat([-101, -106.2].flatMap(x => [-43.1, -47.7, -52.3].map(q => on(x, q, 270))), (r, p) => S.lounger(r, 'Lounger', p as Place));
+  for (const [x, q, rise] of [[-97.4, -45.4, 14], [-97.4, -50, 13], [-97.4, -54.6, 14.5], [-95.4, 12.9, 13.5], [-95.7, 17.5, 12.5], [-96, 22.1, 14.5]] as const) l.palm([x, sand(x, q) - .1, q], rise);
+  const [x, q] = [-108.4, -34.6], y = sand(x, q); skiff(l, 'Rescue boat', [x, y + 1.05, q, 0]); trailer(l, 'Trailer', [x, y, q, 0]);
+}
+
+/** A boat trailer: two beams on an axle, a bar to draw it by, and a post for the boat's bow. */
+function trailer(z: Zone, name: string, place: Place): void {
+  const at = framed(place), steel = surface();
+  for (const r of [-.62, .5]) box(steel, at, [r, r + .12], [.58, .7], [-3.2, 2.6]); box(steel, at, [-1.2, 1.2], [.42, .54], [-.9, -.74]); box(steel, at, [-.62, .62], [.56, .68], [2.5, 2.66]); box(steel, at, [-.07, .07], [.54, .68], [2.6, 5.4]); box(steel, at, [-.06, .06], [0, .6], [5, 5.12]); box(steel, at, [-.06, .06], [.68, 1.7], [4.4, 4.52]);
+  z.put(name, 'coping', steel, { solid: false });
+  for (const r of [-1.2, 1.2]) z.tube(`${name} wheel`, 'rubber', C.curve([at([r - .13, .44, -.82]), at([r + .13, .44, -.82])]), .44, { sides: 10, solid: false });
+  z.block(`${name} body`, { top: 'white', side: 'white' }, C.curve([[-1.3, -4.5], [1.3, -4.5], [1.3, 3.4], [.2, 4.6], [-.2, 4.6], [-1.3, 3.4]].map(([r, o]) => at([r, 2, o])), true), place[1] - .2, { visible: false });
 }

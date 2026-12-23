@@ -74,7 +74,8 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
       { level: module.RIPCORD_RIVER_GREYBOX_LEVEL, bonus: module.RIPCORD_RIVER_GREYBOX_BONUS })) },
   // Motu Beach Invitational's campaign entry keeps the progress key of its earlier name, Jungle Cup.
   { id: 'motu-beach-invitational-greybox', name: 'Motu Beach Invitational (Grey Box)', parentKey: 'jungle-cup',
-    outdated: edit => !edit.toonPark,
+    // (its first layouts had no town round them, and so no group named Coast)
+    outdated: edit => !edit.toonPark || !edit.groups?.some(group => group.nm === 'Coast'),
     load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
       { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',

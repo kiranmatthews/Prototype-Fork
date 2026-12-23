@@ -1,6 +1,6 @@
 import type { ToonLook } from './toonPaint';
 import type { CloudCard } from './shopifyParkSky';
-import type { ClumpShape, PalmShape, SkyColours } from './toonScenery';
+import type { ClumpShape, PalmShape, SkyColours, TreeShape } from './toonScenery';
 
 // MOTU BEACH'S OWN MATERIALS, CLOTH, SKY AND SEA, for its park in the toon look (toonPark.ts).
 //
@@ -14,10 +14,16 @@ import type { ClumpShape, PalmShape, SkyColours } from './toonScenery';
 export interface ToonClothPaint { colour: string }
 export interface ToonParkLook {
   paints: Readonly<Record<string, ToonLook>>;
+  /** What the paints are made of, in the game's own words, for the dust they throw and their sound. What is not named is concrete. */
+  made: Readonly<Record<string, string>>;
   cloths: Readonly<Record<string, ToonClothPaint>>;
   sky: SkyColours;
   sea: { shallow: string; deep: string; foam: string; depths: readonly [number, number] };
   palm: PalmShape;
+  /** The town's wide shade tree (the level's `jungletree`) and its seafront pine (`pine`). */
+  tree: TreeShape; pine: TreeShape;
+  /** A small round street tree (`tree`). */
+  round: TreeShape;
   /** What stands for the level's small plants (`decor` by its kind). */
   plants: Readonly<Record<string, ClumpShape>>;
 }
@@ -38,8 +44,11 @@ const paints: Record<string, ToonLook> = {
   // ---- walls and trims
   stone: { colour: '#cfc1ab', slab: [3, 1.5], dark: .16 }, 'stone-pale': { colour: '#e8decb', slab: [3, 1.5], dark: .14 }, trim: { colour: '#f4eee2', slab: [2.4, 1.2], dark: .12 },
   white: { colour: '#f4f1ea' }, cream: { colour: '#efe9dc' }, teal: { colour: '#5fa9a5' }, navy: { colour: '#36566b' }, coral: { colour: '#dd8a6e' }, yellow: { colour: '#e3bd6c' }, mint: { colour: '#c5ddd0' }, dark: { colour: '#45484d' },
-  plaster: { colour: '#f1ece1' }, 'plaster-sand': { colour: '#e6d3b3' }, 'plaster-rose': { colour: '#e2b8a2' }, 'plaster-sage': { colour: '#bccab0' }, 'plaster-sea': { colour: '#b5cfd0' }, glass: { colour: '#54798a', grain: false },
-  roof: { colour: '#7f9694', slab: [.45, 9], line: .05, dark: .22 }, 'roof-pale': { colour: '#dedbd1', slab: [.45, 9], line: .05, dark: .14 }, 'roof-clay': { colour: '#c08064' },
+  plaster: { colour: '#f1ece1' }, 'plaster-sand': { colour: '#e6d3b3' }, 'plaster-rose': { colour: '#e2b8a2' }, 'plaster-sage': { colour: '#bccab0' }, 'plaster-sea': { colour: '#b5cfd0' }, glass: { colour: '#54798a', grain: false }, 'glass-dark': { colour: '#3d5866', grain: false }, 'glass-pale': { colour: '#9dbcc0', grain: false }, shutter: { colour: '#6f9c97' }, 'shutter-navy': { colour: '#46657a' },
+  roof: { colour: '#7f9694', slab: [.45, 9], line: .05, dark: .22 }, 'roof-pale': { colour: '#dedbd1', slab: [.45, 9], line: .05, dark: .14 }, 'roof-clay': { colour: '#c4836a' }, 'roof-clay-dark': { colour: '#a96b57' },
+  // ---- streets and the harbour: asphalt, kerbs, lawns; hulls and car bodies (smooth, without grain)
+  road: { colour: '#9a9c9e' }, kerb: { colour: '#d8d2c6', slab: [1.6, 9], dark: .14 }, lawn: { colour: '#8fb463' }, hedge: { colour: '#5d9450' }, soil: { colour: '#8f7a64' },
+  hull: { colour: '#f6f4ee', grain: false }, 'hull-navy': { colour: '#34536a', grain: false }, 'hull-sea': { colour: '#7fb4b3', grain: false }, 'hull-coral': { colour: '#d98468', grain: false }, 'hull-sand': { colour: '#e2cfa6', grain: false }, rubber: { colour: '#4b4d50', grain: false },
   // ---- timber
   deck: { wood: 'planks', colour: '#c8a27d' }, 'deck-pale': { wood: 'planks', colour: '#dccbb0' }, 'deck-grey': { wood: 'planks', colour: '#b8afa6' }, 'pier-deck': { wood: 'planks', colour: '#c8a27d', uv: true }, 'pier-pale': { wood: 'planks', colour: '#dccbb0', uv: true }, ply: { wood: 'plywood', uv: true },
   timber: { colour: '#a67a54' }, 'timber-pale': { colour: '#c8a877' }, driftwood: { colour: '#c9bfae' },
@@ -47,12 +56,18 @@ const paints: Record<string, ToonLook> = {
   'canvas-coral': { colour: '#e58f74' }, 'canvas-teal': { colour: '#5fb0ab' }, 'canvas-navy': { colour: '#36607a' }, canvas: { colour: '#efe9dc' },
   // ---- metal and light
   water: { flat: '#4fbecb', water: true },
-  coping: { metal: '#b9bdbb' }, steel: { steel: '#8fb0ad', uv: true }, rail: { flat: '#e3bd6c' }, 'rail-coral': { flat: '#ed7857' }, 'rail-teal': { flat: '#25b8b2' }, 'rail-navy': { flat: '#2b4a5e' }, 'rail-white': { flat: '#f4f1ea' }, lamp: { flat: '#ffe6ac', glow: '#ffd27a', power: 1.3 },
+  coping: { metal: '#b9bdbb' }, steel: { steel: '#8fb0ad', uv: true }, rail: { flat: '#e3bd6c' }, 'rail-coral': { flat: '#ed7857' }, 'rail-teal': { flat: '#25b8b2' }, 'rail-navy': { flat: '#2b4a5e' }, 'rail-white': { flat: '#f4f1ea' }, 'letter-white': { flat: '#f4f1ea', glow: '#ffffff', power: .25 }, lamp: { flat: '#ffe6ac', glow: '#ffd27a', power: 1.3 },
   // ---- ground that nobody laid
-  sand: { colour: '#ead4a8' }, 'wet-sand': { colour: '#cfb083' }, grass: { colour: '#8ab060' }, leaf: { colour: '#5a9d4b' }, 'leaf-dark': { colour: '#3f7f48' },
+  sand: { colour: '#eccd94' }, 'wet-sand': { colour: '#cfa974' }, grass: { colour: '#8ab060' }, leaf: { colour: '#5a9d4b' }, 'leaf-dark': { colour: '#3f7f48' }, pine: { colour: '#4c8763' }, 'pine-dark': { colour: '#3c7156' },
   hill: { colour: '#7da35c', facets: true }, 'hill-pale': { colour: '#93b26a', facets: true }, cliff: { colour: '#8d877c', facets: true }, rock: { colour: '#a29b90', facets: true }, 'rock-dark': { colour: '#7d776e', facets: true },
   'far-blue': { colour: '#6fa9c6', grain: false }, 'far-haze': { colour: '#92c3d4', grain: false },
 };
+
+const MADE = {
+  stone: 'plaza terrace promenade granite granite-dark tread riser tread-dark riser-dark sandstone sandstone-pale stone stone-pale trim kerb cliff rock rock-dark',
+  wood: 'deck deck-pale deck-grey pier-deck pier-pale ply timber timber-pale driftwood', metal: 'steel coping', asphalt: 'road',
+  sand: 'sand wet-sand', grass: 'lawn hedge grass leaf leaf-dark hill hill-pale', dirt: 'soil',
+} as const;
 
 const cloths: Record<string, ToonClothPaint> = {
   'flag-white': { colour: '#f7f3ea' }, 'flag-coral': { colour: '#ed7857' }, 'flag-teal': { colour: '#25b8b2' }, 'flag-navy': { colour: '#2b4a5e' }, 'flag-yellow': { colour: '#efbc52' },
@@ -66,10 +81,13 @@ const CLOUDS: readonly CloudCard[] = [
   [-66, 22, 210, 2, true], [-81, 5, 250, 5, false], [-103, 12, 320, 0, true], [-123, 5, 240, 3, false], [-131, 23, 180, 4, false], // west
 ];
 export const MOTU_BEACH_LOOK: ToonParkLook = {
-  paints, cloths,
+  paints, made: Object.fromEntries(Object.entries(MADE).flatMap(([what, names]) => names.split(' ').map(name => [name, what]))), cloths,
   sky: { horizon: '#c3e8e2', zenith: '#3aa5cd', sun: '#fff3d2', ring: CLOUDS },
   sea: { shallow: '#52d3cd', deep: '#1b86bd', foam: '#f2fdfb', depths: [2, 70] },
   palm: { trunk: 'trunk', leaves: ['frond', 'frond-dark', 'frond-pale'] },
+  tree: { trunk: 'trunk', leaves: ['leaf', 'leaf-dark', 'frond', 'leaf-dark', 'leaf'] },
+  pine: { trunk: 'trunk', leaves: ['pine', 'pine-dark'] },
+  round: { trunk: 'trunk', leaves: ['leaf', 'leaf-dark'] },
   plants: {
     fern: { leaves: 13, length: .95, width: .26, rise: .7, bow: .5, seed: 5, paints: ['frond', 'frond-dark', 'frond-pale'] },
     broadleaf: { leaves: 9, length: 1.5, width: .5, rise: .95, bow: .5, seed: 8, paints: ['frond-dark', 'frond', 'frond-pale'] },

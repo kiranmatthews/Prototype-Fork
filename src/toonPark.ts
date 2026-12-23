@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData, Level } from './level';
 import { MOTU_BEACH_LOOK, type ToonParkLook } from './motuBeachLook';
+import { standing } from './parkKit/copies';
 import { isParkGround, isParkLine, isParkWard, lineOf, packPark } from './parkKit/ride';
 import { tube } from './parkKit/surfaces';
 import { adoptPackedPark, type AdoptedPark, type PackedBox, type PackedWater } from './shopifyParkCollision';
 import { bodyNormals } from './toonNormals';
 import { ToonBatch, ToonPaints, type SurfaceId, type ToonLook, type ToonPart } from './toonPaint';
-import { toonClumps, toonCloths, toonPalms, toonPond, toonSea, toonSky, type PlantPlace, type ToonCloth } from './toonScenery';
+import { toonClumps, toonCloths, toonPalms, toonPond, toonSea, toonSky, toonTrees, type PlantPlace, type ToonCloth } from './toonScenery';
 import { shoreOf } from './toonShore';
 
 /**
@@ -18,7 +19,7 @@ import { shoreOf } from './toonShore';
  * in the archive's parks; and they are drawn here, in the toon light and ink of shopifyToon.ts, with sheets,
  * sky, sea and palms of our own: nothing of the archive's art is read. What shares a group, a name and a paint is one
  * shape to the ink. A paint may also be a cloth (a flat part of four corners then moves in the wind), and a `decor` palm,
- * fern, broadleaf or flowers is drawn as one of the look's own.
+ * tree, pine, fern, broadleaf or flowers is drawn as one of the look's own. A part may stand in many places (parkKit/copies.ts).
  * Everything else in the level is built as it always is.
  */
 export interface ToonParkData {
@@ -54,7 +55,7 @@ export const toonPaintsFor = ({ look }: ToonParkData, parts: readonly CustomComp
 
 /** The parts a toon park builds for itself while it is played. (The level's editor builds the others in its own way.) */
 export const toonParkTakes = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && !isParkWard(c) || c.t === 'rail' && !c.amp || isPlant(c);
-const PLANTS: ReadonlySet<string> = new Set(['palm', 'fern', 'broadleaf', 'flowers']);
+const PLANTS: ReadonlySet<string> = new Set(['palm', 'jungletree', 'tree', 'pine', 'fern', 'broadleaf', 'flowers']);
 const isPlant = (c: CustomComponent): boolean => c.t === 'decor' && c.dkind !== undefined && PLANTS.has(c.dkind);
 
 /** A mesh part's surface where it stands in the level, its uv metres along and up it (over the map where it has none). */
@@ -99,9 +100,9 @@ export class ToonPark {
 
   /** `loose`: the level editor's build. Every part is a mesh of its own there, to be picked and moved, and nobody rides it. */
   constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
-    const look = this.look = LOOKS[park.look], sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
+    const parts = data.components.flatMap(standing), look = this.look = LOOKS[park.look], sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
     if (!loose) {
-      const adopted = this.adopted = adoptPackedPark(level, packPark(data.components, park.water, park.land));
+      const adopted = this.adopted = adoptPackedPark(level, packPark(parts, park.water, park.land, paint => look.made[paint] ?? 'concrete'));
       level.parkRideSources = { copings: adopted.copings, sea: adopted.sea };
       level.parkRevision++;
       if (park.land?.length && park.water?.length) this.under(level, park.land, Math.min(...park.water.map(w => w.y)) - UNDER_LAND);
@@ -111,7 +112,7 @@ export class ToonPark {
     this.show(this.sky.root);
     this.draw(data, level, loose);
     const sea = park.water?.[0];
-    if (sea) this.show(toonSea(this.paints, { ...look.sea, y: sea.y, ...shoreOf(data.components.filter(isParkGround).map(placed), sea), horizon: this.sky.horizon }));
+    if (sea) this.show(toonSea(this.paints, { ...look.sea, y: sea.y, ...shoreOf(parts.filter(c => isParkGround(c) || isParkWard(c) && c.paint !== undefined && !c.invisible).map(placed), sea), horizon: this.sky.horizon }));
   }
 
   /** The unseen floor under the land that hands a rider back. */
@@ -128,11 +129,11 @@ export class ToonPark {
   private draw(data: CustomLevelData, level: Level, loose: boolean): void {
     const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], plants = new Map<string, PlantPlace[]>();
     const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], ponds: ToonPart[] = [], bodies = new Map<string, number[]>(); let ghost: THREE.Material | null = null;
-    data.components.forEach((c, index) => {
+    data.components.forEach((own, index) => standing(own).forEach((c, copy) => {
       if (isPlant(c)) { // (in the editor the level builds its own of these)
         if (loose) return;
         const list = plants.get(c.dkind!) ?? []; plants.set(c.dkind!, list);
-        list.push({ at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.w ?? 1 }); // (their sizes as the level reads them, and the editor sets them)
+        list.push({ at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.dkind === 'jungletree' ? (c.rise ?? 9) / 7.7 : c.w ?? 1 }); // (their sizes as the level reads them, and the editor sets them)
         return;
       }
       if (isParkLine(c) && !c.invisible && !loose) { // (one laid by hand in the editor: the kit hides its own, and lays a bar over each)
@@ -144,7 +145,7 @@ export class ToonPark {
       const part = placed(c), casts = c.castShadow !== false, cloth = look.cloths[c.paint], hangs = cloth && hung(part, cloth);
       if (!loose && hangs) { cloths.push(hangs); return; }
       if (!loose && look.paints[c.paint]?.water) { ponds.push(part); return; }
-      const key = `${c.grp ?? 0}|${c.nm ?? index}|${c.paint}`, paint = cloth && !(loose && hangs) ? cloth.colour : c.paint; let id = ids.get(key);
+      const key = `${c.grp ?? 0}|${c.nm ?? index}|${c.paint}|${copy}`, paint = cloth && !(loose && hangs) ? cloth.colour : c.paint; let id = ids.get(key);
       if (!id) ids.set(key, id = paints.nextId());
       if (loose) { // (picked, moved and measured one by one)
         const size = hangs?.corners ? [6, 6] : hangs ? [hangs.width, hangs.height] : [1, 1], own = { ...part, vertices: Array.from(part.vertices, (v, i) => v - c.p[i % 3]), uvs: Array.from(part.uvs ?? [], (n, i) => n * size[i % 2]) }, batch = new ToonBatch(paints); batch.add(own, paint, id);
@@ -158,10 +159,10 @@ export class ToonPark {
         this.show(mesh);
         return;
       }
-      const body = `${c.grp ?? 0}|${c.nm ?? index}`, own = bodies.get(body);
-      if (own) own.push(drawn.length); else bodies.set(body, [drawn.length]);
+      const body = `${c.grp ?? 0}|${c.nm ?? index}|${copy}`, pieces = bodies.get(body);
+      if (pieces) pieces.push(drawn.length); else bodies.set(body, [drawn.length]);
       drawn.push({ cell: `${casts ? 'casts' : 'lies'} ${Math.floor(c.p[0] / CELL)} ${Math.floor(c.p[2] / CELL)}`, part, paint, id });
-    });
+    }));
     // (a body's light is worked out over the whole of it, so its shade runs on across its bands and wherever it was cut)
     for (const body of bodies.values()) bodyNormals(body.map(i => drawn[i].part)).forEach((normals, k) => { drawn[body[k]].part.normals = normals; });
     for (const { cell, part, paint, id } of drawn) {
@@ -172,7 +173,8 @@ export class ToonPark {
     for (const [cell, batch] of batches) { this.triangles += batch.triangles; this.show(batch.mesh(`Toon park ${cell}`, cell.startsWith('casts'))); }
     this.show(toonPond(paints, ponds, { ...look.sea, horizon: this.sky.horizon }));
     this.show(toonCloths(paints, cloths));
-    for (const [kind, places] of plants) this.show(kind === 'palm' ? toonPalms(paints, places, look.palm) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);
+    for (const palms of toonPalms(paints, plants.get('palm') ?? [], look.palm)) this.show(palms);
+    for (const [kind, places] of plants) this.show(kind === 'palm' ? null : kind === 'jungletree' ? toonTrees(paints, places, 'shade', look.tree) : kind === 'pine' ? toonTrees(paints, places, 'pine', look.pine) : kind === 'tree' ? toonTrees(paints, places, 'round', look.round) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);
   }
 
   get diagnostics(): { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null {
