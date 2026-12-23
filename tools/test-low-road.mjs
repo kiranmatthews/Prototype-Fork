@@ -121,7 +121,7 @@ async function rules() {
   // ---- the traffic ------------------------------------------------------------
   const meetings = [{ kind: 'cart', at: 200, way: 'up', speed: 14 }, { kind: 'cart', at: 330, way: 'down', speed: 7.5 },
     { kind: 'stones', at: 470, from: 1 }, { kind: 'cones', at: 560, side: 1, length: 42 }];
-  assert.ok(m.validMeetings(meetings) && !m.validMeetings([{ kind: 'stones', at: 4, from: 0 }]) && !m.validMeetings([{ kind: 'cones', at: 4, side: 1, length: 1e6 }]) && !m.validMeetings([{ ...meetings[0], speed: 31 }]), 'what a level may put on its road');
+  assert.ok(m.validMeetings(meetings) && !m.validMeetings([{ kind: 'stones', at: 4, from: 0 }]) && !m.validMeetings([{ kind: 'cones', at: 4, side: 1, length: 1e6 }]) && !m.validMeetings([{ ...meetings[0], speed: 26 }]), 'what a level may put on its road');
   const drive = (u, { v = 26, swinging = false, from = 0, traffic = new m.RoadTraffic(meetings, 800, 3.75) } = {}) => {
     const seen = [], rider = { s: from, u, v, lift: 0, up: true, afoot: false, swinging };
     traffic.reset(from);
@@ -237,9 +237,9 @@ async function rules() {
   assert.equal(due.phase, 'driving', 'a little later');
   // It holds its line until he is past its tail. Whoever was told he got by is not struck by it after all, and whoever
   // stands or creeps beside it is waited for.
-  for (const v of [3, 8, 16, 26]) for (let u = -3.6; u < 0; u += .03) {
-    const by = new m.RoadTraffic([coming(200)], 800, 3.75), him = { ...stander, s: 200 - 14 * v / 26, u, v }; by.reset(0); let told = false;
-    him.s = 200 - 8 * v; for (let t = 0; t < 12 && by.carts[0].phase !== 'gone'; t += DT) { him.s += v * DT; for (const { kind } of by.step(DT, him)) { assert.ok(!told || kind !== 'hit', `told he got by at ${v} m/s, ${u.toFixed(2)} m across, and struck by the same cart`); if (kind === 'hit') t = 99; told ||= kind === 'close'; } }
+  for (const [cart, side, speeds] of [[coming(200), -1, [3, 8, 16, 26]], [{ kind: 'cart', at: 200, way: 'down', speed: 7.5 }, 1, [12, 18, 26, 34]]]) for (const v of speeds) for (let u = 0; u < 3.6; u += .03) {
+    const by = new m.RoadTraffic([cart], 800, 3.75), him = { ...stander, s: 200 - 8 * v, u: u * side, v }; by.reset(0); let told = false;
+    for (let t = 0; t < 12 && by.carts[0].phase !== 'gone'; t += DT) { him.s += v * DT; for (const { kind } of by.step(DT, him)) { assert.ok(!told || kind !== 'hit', `told he got by at ${v} m/s, ${u.toFixed(2)} m across, and struck by the same cart`); if (kind === 'hit') t = 99; told ||= kind === 'close'; } }
   }
   for (let past = -1; past < 1.9; past += .2) for (let u = -.9; u <= -.2; u += .1) {
     const by = new m.RoadTraffic([coming(200)], 800, 3.75), [it] = by.carts, him = { ...stander, s: 150, u, v: 12 }; by.reset(him.s); let still = 0;

@@ -20,7 +20,7 @@ const sided = (v: unknown): boolean => v === 1 || v === -1;
 export function validMeetings(value: unknown): value is RoadMeeting[] {
   return Array.isArray(value) && value.length <= 64 && value.every((m: RoadMeeting) => {
     if (!m || typeof m !== 'object' || !finite(m.at) || m.at < 0 || m.at > 100000) return false;
-    if (m.kind === 'cart') return (m.way === 'up' || m.way === 'down') && finite(m.speed) && m.speed > 0 && m.speed <= 30 &&
+    if (m.kind === 'cart') return (m.way === 'up' || m.way === 'down') && finite(m.speed) && m.speed > 0 && m.speed <= 25 &&
       (m.lane === undefined || finite(m.lane) && Math.abs(m.lane) <= 20);
     if (m.kind === 'stones') return sided(m.from);
     return m.kind === 'cones' && sided(m.side) && finite(m.length) && m.length >= 10 && m.length <= 200;
