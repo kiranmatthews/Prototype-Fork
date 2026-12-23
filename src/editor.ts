@@ -81,6 +81,7 @@ import { TROPICAL_PLANT_KINDS } from "./tropicalPlants";
 import { CITY_ASSETS, CITY_ASSET_KINDS, isCityAsset, type CityKind } from "./cityAssets";
 import { JUNGLE_ASSETS, JUNGLE_ASSET_KINDS, isJungleAsset, jungleSolidRole, type JungleAssetKind } from "./jungleAssets";
 import { isNightworksSurface } from "./nightworksRocks";
+import { moveSetPiece } from "./setPieces";
 
 interface Hooks {
   preflight: (prepared?: LevelEntry) => boolean;
@@ -2019,6 +2020,7 @@ export function setComponentPosition(c: CustomComponent, p: CustomComponent["p"]
   if (c.t === "woodpath" && c.supportBaseY !== undefined) c.supportBaseY += delta[1];
   if (c.t === "platform" && c.shoreSeaLevel !== undefined) c.shoreSeaLevel += delta[1];
   if(c.bridgeSpan)c.bridgeSpan=c.bridgeSpan.map(a=>a.map((v,i)=>v+delta[i])) as NonNullable<CustomComponent["bridgeSpan"]>;
+  moveSetPiece(c, ([x, y, z]) => [x + delta[0], y + delta[1], z + delta[2]]);
   c.p = [...p];
 }
 
@@ -3028,6 +3030,7 @@ export class Editor {
     this.getLevel().pickRoot.traverse((o) => {
       if (o.userData.editorGhost) o.visible = on;
     });
+    this.getLevel().stageSetPieces(on);
   }
 
   // ---- data mutation + history ----
@@ -4139,6 +4142,8 @@ export class Editor {
           ];
       if (c.t === "woodpath" && c.supportBaseY !== undefined)
         c.supportBaseY = anchor.y + (c.supportBaseY - anchor.y) * sy;
+      moveSetPiece(c, ([x, y, z]) => [anchor.x + (x - anchor.x) * sx, anchor.y + (y - anchor.y) * sy, anchor.z + (z - anchor.z) * sz],
+        ([x, y, z], axis) => axis ? [x, y, z] : [x * sx, y * sy, z * sz]);
       if (c.t === "platform" && c.shoreSeaLevel !== undefined)
         c.shoreSeaLevel = anchor.y + (c.shoreSeaLevel - anchor.y) * sy;
       c.p = [
@@ -7370,6 +7375,8 @@ export class Editor {
         c.t === "zone"
       )
         this.materializeDims(c);
+      moveSetPiece(c, ([x, y, z]) => { const [tx, tz] = rot(x - cx, z - cz); return [Math.round((cx + tx) * 100) / 100, y, Math.round((cz + tz) * 100) / 100]; },
+        ([x, y, z]) => { const [tx, tz] = rot(x, z); return [tx, y, tz]; }, deg);
       const [rx, rz] = rot(c.p[0] - cx, c.p[2] - cz);
       c.p = [
         Math.round((cx + rx) * 100) / 100,

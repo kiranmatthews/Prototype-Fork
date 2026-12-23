@@ -1556,6 +1556,7 @@ export class Player {
   private viewInput = new CameraInputFrame();
   /** A chase shot that ends up behind the runner turns the stick about; what is held through that turn keeps its meaning. */
   private turnedInput = new TurnedInputFrame();
+  private stickRest = 0; // seconds since the stick was last pushed
   speed = 0; // signed along-course velocity (+ = forward, - = toward camera)
   vVel = 0;
   state: MoveState = 'ride';
@@ -7115,6 +7116,7 @@ export class Player {
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
     }
+    level.resetSetPieces(false);
     return true;
   }
 
@@ -7214,6 +7216,9 @@ export class Player {
     this.cameraContactShift.set(0, 0, 0);
     this.stepAirGravity = 0;
     this.bailFeedback = input.replayBail;
+    // Let go: the next push means what the picture shows. A thumb that only slips for a moment has not let go.
+    this.stickRest = Math.hypot(input.moveX, input.moveY) > .1 ? 0 : this.stickRest + dt;
+    if (this.stickRest > .1) this.turnedInput.reset();
     // Keep the take-off controls through a jump across a camera boundary. Sample
     // before a side lane removes depth input and before the assisted air turn.
     if (this.grounded || this.state !== 'air') {
@@ -7956,9 +7961,10 @@ export class Player {
     // shot is active; the receiving platform resumes the authored lane.
     const mazeSpringAir = this.state === 'air' && this.trampolineAir && level.verticalLoop?.launchCamera;
     const tightropeOwnsAxes = this.tightropeRail !== null;
+    const turned = this.state !== 'grind' && !this.freeSkate && !tightropeOwnsAxes ? this.heldThroughTurn(level) : null;
     const laneDir =
       this.state !== 'grind' && !this.freeSkate && !mazeSpringAir && !tightropeOwnsAxes
-        ? (this.courseInputDirection(level) ??
+        ? (turned ?? this.courseInputDirection(level) ??
           (chaseMode ? (level.alwaysSkate ? this.axisF : this.camDir) : null))
         : null;
     if (laneDir && !this.isBailing && !(this.state === 'air' && this.emergencyEjectLandingPending)) {
@@ -8034,7 +8040,7 @@ export class Player {
       this.setTravelDir(this.travelDir);
     }
     let ctl =
-      this.travelDir === 'S' || this.travelDir === 'N' || (level.laneActive && !zone)
+      turned || this.travelDir === 'S' || this.travelDir === 'N' || (level.laneActive && !zone)
         ? input
         : this.travelDir === 'E'
           ? ({ ...input, moveY: input.moveX, moveX: input.moveY } as unknown as Input)
@@ -10265,6 +10271,14 @@ export class Player {
   /** Course or camera frame for playtest tools steering the rider. */
   inputBasis(level: Level): { x: number; z: number } {
     return this.courseInputDirection(level) ?? this.camDir;
+  }
+
+  /** The frame the stick was pushed in before the picture turned about, for as long as it is held; null when nothing has turned. */
+  private heldThroughTurn(level: Level): { x: number; z: number } | null {
+    if (!level.boulder?.course?.data.shots || this.stickRest > 0) return null;
+    const frame = this.courseInputDirection(level) ?? SCREEN_UP;
+    const held = this.turnedInput.sample(this.rawInput?.moveX ?? 0, this.rawInput?.moveY ?? 0, frame);
+    return held === frame ? null : held;
   }
 
   private boardInputBasis(level: Level): { x: number; z: number } {

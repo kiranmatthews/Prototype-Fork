@@ -18,7 +18,10 @@ const chase = {
 const level = {
   v: 1, name: 'Set pieces', spawn: [0, .1, 6], killY: -40, jungleStyle: 'greybox', boulderChase: chase,
   components: [
-    { t: 'platform', p: [0, -.5, -190], s: [24, 1, 440], tex: 'solid', color: '#cccccc', nm: 'Road' }, { t: 'gate', p: [0, 0, -385] },
+    { t: 'platform', p: [0, -.5, -190], s: [24, 1, 440], tex: 'solid', color: '#cccccc', nm: 'Road' }, { t: 'gate', p: [0, 0, -385] }, { t: 'checkpoint', p: [10, 0, -250] },
+    { t: 'platform', p: [-8, .75, -58], s: [5, 1.5, 34], tex: 'solid', color: '#999999', nm: 'Step beside the road' },
+    blocks('bursts over the step', [-8, 3, -45], { cue: { by: 'boulder', zone: zone(-45), burst: .5 } }), blocks('bursts over the edge', [13.4, 1, -45], { cue: { by: 'boulder', zone: zone(-45), burst: .5 } }),
+    blocks('leaves later', [-3, 0, -52], { cue: { by: 'runner', zone: zone(-170), seconds: .3, gone: true, to: { move: [0, -20, 0] } } }), blocks('stands on it', [-3, 2, -52], { cue: { by: 'runner', zone: zone(-80), burst: .1 } }),
     blocks('arrives', [4, 0, -20], { cue: { by: 'runner', zone: zone(-10), delay: .5, seconds: 1, from: { move: [0, 30, 0] } } }),
     blocks('leaves', [-4, 0, -20], { cue: { by: 'runner', zone: zone(-10), seconds: .5, gone: true, to: { move: [0, -20, 0] } } }),
     blocks('bursts', [0, 0, -40], { cue: { by: 'boulder', burst: 10 } }),
@@ -31,7 +34,7 @@ const level = {
 
 await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   const { Level, normalizeCustomLevelData: normal } = await server.ssrLoadModule('/src/level.ts'), { validBoulderChase, MAX_REFUGE_LENGTH } = await server.ssrLoadModule('/src/boulderChase.ts');
-  const { validCue, validTurning } = await server.ssrLoadModule('/src/setPieces.ts'), { TurnedInputFrame } = await server.ssrLoadModule('/src/cameraViews.ts');
+  const { validCue, validTurning, moveSetPiece } = await server.ssrLoadModule('/src/setPieces.ts'), { TurnedInputFrame } = await server.ssrLoadModule('/src/cameraViews.ts');
 
   // --- what is accepted ---
   assert.ok(validBoulderChase(chase), 'a directed chase is valid');
@@ -43,12 +46,16 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   })) assert.ok(!validBoulderChase({ ...chase, ...patch }), why);
   const runner = { by: 'runner', zone: zone(0) }, move = { move: [0, 1, 0] };
   for (const cue of [{ ...runner, from: move }, { ...runner, to: { turn: 720 } }, { by: 'boulder', burst: 0 }, { ...runner, from: move, burst: 4 }]) assert.ok(validCue(cue), JSON.stringify(cue));
-  for (const cue of [{ by: 'runner', from: move }, { by: 'boulder', from: move }, runner, { ...runner, from: move, to: move }, { ...runner, to: move, burst: 4 }, { ...runner, from: {} }, { ...runner, from: move, shake: 1 }, { ...runner, from: move, ease: 'bounce' }, { ...runner, from: move, run: '1' }, { by: 'boulder', burst: 90 }, { ...runner, zone: [0, 0, 0, 0, 1, 1], from: move }]) assert.ok(!validCue(cue), `refused: ${JSON.stringify(cue)}`);
+  for (const cue of [{ by: 'runner', from: move }, { by: 'boulder', from: move }, runner, { ...runner, from: move, to: move }, { ...runner, from: move, gone: true }, { ...runner, to: move, burst: 4 }, { ...runner, from: {} }, { ...runner, from: move, shake: 1 }, { ...runner, from: move, ease: 'bounce' }, { ...runner, from: move, run: '1' }, { by: 'boulder', burst: 90 }, { ...runner, zone: [0, 0, 0, 0, 1, 1], from: move }]) assert.ok(!validCue(cue), `refused: ${JSON.stringify(cue)}`);
   assert.ok(validCue(runner, true) && !validCue({ ...runner, from: move }, true) && !validCue({ by: 'boulder' }, true), 'the cue of a stone is only its trigger');
   assert.ok(validTurning({ axis: [0, 1, 0], speed: -90 }) && !validTurning({ axis: [0, 0, 0], speed: 90 }) && !validTurning({ axis: [0, 1, 0], speed: 5000 }));
   const accepted = extra => normal({ ...level, components: [...level.components, extra] }) !== null; assert.ok(accepted(blocks('plain', [0, 0, -200])));
   for (const [why, extra] of Object.entries({ 'turning and solid': { turning: { axis: [1, 0, 0], speed: 9 } }, 'cue on glass that breaks': { breakable: 'glass', cue: { by: 'boulder', burst: 5 } }, 'cue on what cannot be seen': { invisible: true, cue: { by: 'boulder', burst: 5 } } })) assert.ok(!accepted(blocks(why, [0, 0, -200], extra)), why);
   assert.ok(!accepted({ t: 'stone', p: [0, 2, -70], radius: 2, pts: [[0, 0, -70], [5, 0, -70]] }) && !accepted({ t: 'stone', p: [0, 2, -70], radius: 2, cue: runner }), 'a route and a cue belong together');
+
+  const mover = { t: 'mover', p: [0, 5, -200], s: [2, .5, 2], speed: -.4 }; assert.ok(accepted({ ...mover, orbit: [4, 4] }) && !accepted(mover), 'only an ellipse has another way round');
+  assert.ok(validBoulderChase({ ...chase, paceKeys: [{ at: [0, 0, -40], pace: 12 }, { at: [0, 0, -80], pace: 20 }] }));
+  for (const paceKeys of [[], [{ at: [0, 0, -80], pace: 12 }, { at: [0, 0, -40], pace: 20 }], [{ at: [0, 0, -40], pace: 60 }], [{ at: [0, 0, -40] }]]) assert.ok(!validBoulderChase({ ...chase, paceKeys }));
 
   // --- what it does ---
   stock.dispose(); player.endlessDeaths = true; player.die = () => {}; /* he is a marker here, moved by hand */ const l = new Level(scene, { id: 'set-pieces', name: level.name, data: level }), S = l.setPieces; player.respawn(l, true); scene.updateMatrixWorld(true);
@@ -63,14 +70,45 @@ await withSkateRuntime(async ({ server, scene, player, level: stock }) => {
   const course = l.boulder.course; assert.equal(course.actors[0].phase, 'chasing', 'the rider passed `at`');
   for (let i = 0; i < 60 && wall.phase !== 'broken'; i++) tick(.25, -80); assert.equal(wall.phase, 'broken', 'the boulder went through it'); assert.equal(wall.solid, false); assert.ok(thrown.solid, 'thrown by the boulder, and down before the rider gets there');
 
+  // Rubble comes to rest on what is there: a step beside the road, nothing over the edge. It falls on when its support leaves.
+  const over = body('bursts over the step'), edge = body('bursts over the edge'), upper = body('stands on it'), lower = body('leaves later'), feet = b => b.blocks.map(k => +(k.position.y - k.size * .45).toFixed(2));
+  tick(.1, -80); assert.deepEqual([over, edge, upper].map(b => b.phase), ['broken', 'broken', 'broken']); for (const b of [over, edge, upper]) b.time = 0; tick(1.6);
+  assert.ok(feet(over).every(y => Math.abs(y - 1.5) < .1), `on the step: ${feet(over)}`); assert.ok(feet(edge).every(y => y < -8), `past the edge: ${feet(edge)}`); assert.ok(feet(upper).every(y => Math.abs(y - 2) < .1), `on the lower block: ${feet(upper)}`);
+  tick(.1, -170); assert.equal(lower.solid, false); tick(1.2); assert.ok(feet(upper).every(y => Math.abs(y) < .1), `down on the road: ${feet(upper)}`);
+
   // --- what a retry puts back ---
   const behind = z => point => point.z > z; S.reset(behind(-30), []);
   assert.deepEqual([drop.phase, leave.phase], ['done', 'done'], 'what the rider set off behind the restart stays as it fell'); assert.deepEqual([wall.phase, wall.solid, wall.mesh.visible], ['ready', true, true], 'what lies ahead is whole again');
+  z = -250; player.pos.set(0, 0, z); player.competitionMode = false; assert.ok(player.warpCheckpoint(l, -1)); assert.deepEqual([...new Set(S.bodies.map(b => b.phase))], ['ready'], 'a warp back to the start puts everything back'); assert.equal(l.takeCameraQuake(), 0, 'no jolt is left over');
   S.reset(null, []); assert.deepEqual([drop.solid, leave.solid, wall.solid, slab.solid, thrown.mesh.visible], [false, true, true, false, false], 'from the start, everything is as it was');
+
+  // --- in the editor ---
+  l.stageSetPieces(true); assert.ok(S.bodies.every(b => b.mesh.visible && b.mesh.position.distanceTo(b.home.position) < 1e-6) && S.stones[0].stone.mesh.visible, 'all in sight, where they are authored');
+  l.stageSetPieces(false); assert.deepEqual([thrown.mesh.visible, drop.mesh.position.y > 25, S.stones[0].stone.mesh.visible], [false, true, false], 'back in play they wait');
+  const piece = { t: 'stone', pts: [[1, 2, 3], [4, 5, 6]], cue: { by: 'runner', zone: [1, 2, 3, 4, 5, 6, 90] } }; moveSetPiece(piece, ([x, y, z]) => [x + 10, y, z - 10]);
+  assert.deepEqual([piece.pts, piece.cue.zone], [[[11, 2, -7], [14, 5, -4]], [11, 2, -7, 4, 5, 6, 90]], 'trigger and route move with it');
+  const hinged = { t: 'mesh', cue: { by: 'boulder', zone: [1, 0, 0, 4, 5, 6], to: { turn: 90, move: [2, 1, 0], pivot: [1, 0, 0] } } }, quarter = ([x, y, z]) => [z, y, -x || 0];
+  moveSetPiece(hinged, quarter, quarter, 90); assert.deepEqual(hinged.cue, { by: 'boulder', zone: [0, 0, -1, 4, 5, 6, 90], to: { turn: 90, move: [0, 1, -2], pivot: [0, 0, -1], axis: [0, 0, -1] } }, 'and turn with it');
+
+  // --- the stone's reach and pace ---
+  const slope = Math.SQRT1_2, diagonal = { ...chase, path: Array.from({ length: 41 }, (_, i) => [(i * 10 - 20) * slope, 0, (20 - i * 10) * slope]), shelters: undefined, paces: undefined, releases: [{ from: [0, 0, 0], at: [10, 0, -10], rolling: true }], brink: undefined, shots: undefined, courseCamera: undefined,
+    paceKeys: [{ at: [60, 0, -60], pace: 12 }, { at: [100, 0, -100], pace: 24 }] };
+  const { BoulderChase } = await server.ssrLoadModule('/src/boulderChase.ts'), { Box3, Vector3 } = await server.ssrLoadModule('/node_modules/three/build/three.module.js');
+  const ball = { ...S.stones[0].stone, r: 3, mesh: S.stones[0].stone.mesh.clone(), box: new Box3() }, run = new BoulderChase(diagonal, [ball], new Vector3(6, 0, -6)), actor = run.actors[0], ahead = new Vector3(140, 0, -140);
+  assert.equal(actor.hang, 0, 'a rolling release starts on the ground'); for (let i = 0; i < 300; i++) run.update(1 / 60, ahead); assert.equal(actor.phase, 'chasing'); assert.equal(actor.speed, 12);
+  const here = actor.stone.mesh.position, beside = d => new Box3().setFromCenterAndSize(new Vector3(here.x + d * slope, 3, here.z + d * slope), new Vector3(.2, 1, .2)); assert.ok(run.crushes(actor, beside(2.9)) && run.crushes(actor, beside(-2.9)) && !run.crushes(actor, beside(3.6)), 'as wide as the stone on a diagonal road too');
+  let pace = 0; for (let i = 0; i < 900 && actor.phase === 'chasing'; i++) { run.update(1 / 60, ahead); if (actor.progress > 132.6 && actor.progress < 133.6) pace = actor.speed; } assert.ok(pace > 16 && pace < 20, `half-way between two keys: ${pace}`); assert.equal(actor.pace, 24);
 
   // --- a held stick keeps its meaning ---
   const frame = new TurnedInputFrame(), north = { x: 0, z: -1 }, east = { x: 1, z: 0 }, bend = { x: .5, z: -.866 };
   assert.deepEqual(frame.sample(0, -1, north), north); assert.deepEqual(frame.sample(0, -1, bend), bend, 'an ordinary bend stays with the course'); frame.reset(); frame.sample(1, 0, north);
   assert.deepEqual(frame.sample(1, 0, east), north, 'held through a quarter turn'); assert.deepEqual(frame.sample(1, 0, east), north); assert.deepEqual(frame.sample(0, 0, east), east, 'let go'); assert.deepEqual(frame.sample(1, 0, east), east); frame.reset(); frame.sample(1, 0, north); frame.sample(1, 0, east); assert.deepEqual(frame.sample(0, 1, east), east, 'or pushed another way');
-  l.dispose(); console.log('set pieces: data rules, arrivals, departures, bursts, a second boulder, machinery, retries and the held stick hold');
+  // The same with the real rider: in the refuge the picture turns about, and Down still leads on until he lets go.
+  l.dispose(); const turned = new Level(scene, { id: 'turned', name: 'Turned', data: { ...level, spawn: [0, .1, -126], components: [level.components[0], level.components[1], { t: 'zone', p: [0, 0, -210], s: [24, 20, 140], dir: 'S' }, ...Array.from({ length: 41 }, (_, i) => ({ t: 'camnode', p: [0, 0, -380 + i * 10], radius: 0 }))] } });
+  for (const [how, extra] of [['on foot', {}], ['on the board', { jumpHeld: true }]]) {
+    player.respawn(turned, true); const ride = (seconds, input) => { for (let i = 0; i < seconds * 60; i++) { player.step(1 / 60, makeInput({ ...input, ...extra }), turned); turned.update(1 / 60, player.pos); } return player.pos.z; };
+    const inside = ride(3.4, { moveY: -1 }); assert.ok(inside < -148, `${how}: held through the turn he goes on (${inside.toFixed(1)})`); ride(.3, {}); const pushed = ride(.2, { moveY: -1 }), later = ride(2.2, { moveY: -1 });
+    assert.ok(later > pushed + (how === 'on foot' ? 5 : -14), `${how}: pushed again, Down means what the picture shows (${pushed.toFixed(1)} to ${later.toFixed(1)})`);
+  }
+  turned.dispose(); console.log('set pieces: data rules, arrivals, departures, bursts, a second boulder, machinery, retries, the editor, the stone\'s reach and pace and the held stick hold');
 });

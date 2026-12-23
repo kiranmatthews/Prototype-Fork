@@ -88,8 +88,28 @@ export function validCue(value: unknown, rolling = false): value is SetPieceCue 
     cue.hidden !== undefined && typeof cue.hidden !== 'boolean' || cue.gone !== undefined && typeof cue.gone !== 'boolean') return false;
   const motions = [cue.from, cue.to, cue.from ? undefined : cue.burst].filter(motion => motion !== undefined).length;
   if (rolling) return motions === 0 && cue.burst === undefined && cue.seconds === undefined && cue.ease === undefined && cue.gone === undefined;
+  // A body that arrives stays: gone as well would leave a wall that nobody can see.
+  if (cue.from && cue.gone) return false;
   return motions === 1 && (cue.from === undefined || validPose(cue.from)) && (cue.to === undefined || validPose(cue.to)) &&
     (cue.burst === undefined || finite(cue.burst, 0, 60));
+}
+
+/** A trigger, a hinge and a stone's route are places in the world, but they belong to their piece: the editor
+ * moves them with it. `place` maps a point; `direct` maps a shift or an axis when the piece turns or is scaled. */
+export function moveSetPiece(piece: { t: string; pts?: number[][]; cue?: SetPieceCue }, place: (point: Vec) => Vec,
+  direct?: (way: Vec, axis: boolean) => Vec, turn = 0): void {
+  const { cue } = piece; if (!cue) return;
+  if (cue.zone) {
+    const [x, y, z, ...size] = cue.zone;
+    cue.zone = [...place([x, y, z]), ...size];
+    if (turn) cue.zone[6] = ((((cue.zone[6] ?? 0) + turn) % 360) + 360) % 360;
+  }
+  for (const pose of [cue.from, cue.to]) if (pose) {
+    if (pose.pivot) pose.pivot = place(pose.pivot);
+    if (direct && pose.move) pose.move = direct(pose.move, false);
+    if (direct && pose.turn) pose.axis = direct(pose.axis ?? [1, 0, 0], true);
+  }
+  if (piece.t === 'stone' && piece.pts) piece.pts = piece.pts.map(point => place(point as Vec));
 }
 
 const eased = (ease: CueEase, t: number): number =>
@@ -122,6 +142,8 @@ class Trigger {
 interface Block {
   first: number; vertices: Float32Array; centre: THREE.Vector3; size: number;
   position: THREE.Vector3; velocity: THREE.Vector3; axis: THREE.Vector3; spin: number; angle: number; wait: number; resting: boolean;
+  /** Last leg of the road it was over; what carries it here (null: nothing), and where that was found out. */
+  leg: number; ground: number | null; askedX: number; askedZ: number;
 }
 
 export type SetPiecePhase = 'ready' | 'waiting' | 'moving' | 'settling' | 'done' | 'broken';
@@ -142,8 +164,10 @@ export interface RollingBody { position: THREE.Vector3; radius: number; velocity
 export interface SetPieceHost {
   /** Adds the body to the world's ground and walls, or takes it out. */
   solid(mesh: THREE.Mesh, solid: boolean): void;
-  /** Height of the road under a falling block, or null where nothing would catch it. */
-  floor(point: THREE.Vector3): number | null;
+  /** Height of the road near a falling block, null away from it, undefined on a course without one. Cheap: asked every step. */
+  road(block: { position: THREE.Vector3; leg: number }): number | null | undefined;
+  /** Height of what really carries a block at this place, looked for from `above` over it to `below` under it. */
+  ground(point: THREE.Vector3, above: number, below: number): number | null;
   impact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void;
 }
 
@@ -190,9 +214,8 @@ export class SetPieces {
       bounds: mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrixWorld),
       home: { position: mesh.position.clone(), quaternion: mesh.quaternion.clone() },
       phase: 'ready', time: 0, solid: physical, blocks: null, pieces: null };
-    // A leaving or landing body sweeps far outside its authored bounds.
-    mesh.frustumCulled = false;
     mesh.userData.solidDynamic = true;
+    mesh.userData.cued = true;
     this.bodies.push(body);
     return body;
   }
@@ -223,15 +246,14 @@ export class SetPieces {
     const rolling = this.rolling(chasers);
     for (const body of this.bodies) {
       if (body.phase === 'broken') { if (body.pieces) this.fly(body, dt); continue; }
-      const met = (): RollingBody | undefined => rolling.find(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
       if (body.phase === 'done') {
-        const ball = body.cue.from && body.cue.burst !== undefined ? met() : undefined;
+        const ball = body.cue.from && body.cue.burst !== undefined ? this.met(body, rolling) : undefined;
         if (ball) { this.aim(body, ball); this.shatter(body); }
         continue;
       }
       if (body.phase === 'ready') {
         const hit = body.cue.by === 'runner' ? (body.trigger.touches(runner, .5) ? null : undefined)
-          : body.trigger.placed ? rolling.find(ball => body.trigger.touches(ball.position, ball.radius)) : met();
+          : body.trigger.placed ? rolling.find(ball => body.trigger.touches(ball.position, ball.radius)) : this.met(body, rolling);
         if (hit === undefined) continue;
         body.phase = 'waiting'; body.time = 0;
         if (body.cue.burst !== undefined && !body.cue.from && hit) this.aim(body, hit);
@@ -239,6 +261,10 @@ export class SetPieces {
       this.step(body);
       if (body.pieces) this.fly(body, dt);
     }
+  }
+
+  private met(body: SetPieceBody, rolling: readonly RollingBody[]): RollingBody | undefined {
+    return rolling.find(ball => body.bounds.distanceToPoint(ball.position) <= ball.radius);
   }
 
   private step(body: SetPieceBody): void {
@@ -290,6 +316,15 @@ export class SetPieces {
   private setSolid(body: SetPieceBody, solid: boolean): void {
     if (!body.physical || body.solid === solid) return;
     body.solid = solid; body.mesh.updateWorldMatrix(true, false); this.host.solid(body.mesh, solid);
+    if (!solid) this.unsettle(body.bounds);
+  }
+  /** Rubble that lay on something that is no longer there falls on. */
+  private unsettle(gone: THREE.Box3): void {
+    for (const { blocks } of this.bodies) for (const block of blocks ?? []) {
+      if (gone.distanceToPoint(block.position) > block.size + .5) continue;
+      if (block.resting) { block.resting = false; block.velocity.set(0, 0, 0); }
+      block.askedX = Infinity;
+    }
   }
 
   private report(body: SetPieceBody, kind: 'leave' | 'land' | 'burst'): void {
@@ -338,6 +373,15 @@ export class SetPieces {
       stone.stone.mesh.visible = false; stone.stone.box.makeEmpty(); stone.stone.speed = 0;
       this.place(stone);
     }
+  }
+
+  /** For the editor: every body whole, in sight and where it is authored, and every stone at the start of its route. */
+  display(): void {
+    for (const body of this.bodies) {
+      this.clear(body); body.phase = 'ready'; body.time = 0;
+      this.pose(body, 0); body.mesh.visible = true; this.setSolid(body, true); body.mesh.updateWorldMatrix(true, false);
+    }
+    for (const stone of this.stones) { stone.phase = 'ready'; stone.travelled = 0; this.place(stone); stone.stone.mesh.visible = true; }
   }
 
   // --- extra boulders --------------------------------------------------------
@@ -403,7 +447,7 @@ export class SetPieces {
       let size = 0;
       world.forEach((v, k) => { v.sub(centre); size = Math.max(size, v.length()); v.toArray(vertices, k * 3); });
       const block: Block = { first: 0, vertices, centre, size, position: centre.clone(), velocity: new THREE.Vector3(),
-        axis: new THREE.Vector3(1, 0, 0), spin: 0, angle: 0, wait: 0, resting: false };
+        axis: new THREE.Vector3(1, 0, 0), spin: 0, angle: 0, wait: 0, resting: false, leg: 0, ground: null, askedX: Infinity, askedZ: 0 };
       (block as Block & { ids: number[] }).ids = list;
       blocks.push(block);
     }
@@ -461,9 +505,15 @@ export class SetPieces {
       if (block.resting) continue;
       block.velocity.y -= GRAVITY * dt; block.position.addScaledVector(block.velocity, dt); block.angle += block.spin * dt;
       if (block.velocity.y >= 0) continue;
-      const floor = this.host.floor(block.position), low = block.size * .45;
-      if (floor === null || block.position.y - low > floor || block.position.y - low < floor - 2.5) continue;
-      block.position.y = floor + low;
+      const low = block.size * .45, foot = block.position.y - low, road = this.host.road(block);
+      if (road === null || road !== undefined && (foot > road + 2 || foot < road - 3.5)) continue;
+      // Down at the road: one look at what is there, good for the next metre. A bank, a kerb or a hole is not the road.
+      if (Math.abs(block.position.x - block.askedX) + Math.abs(block.position.z - block.askedZ) > 1) {
+        block.ground = this.host.ground(block.position, Math.max(.8, low), road === undefined ? 40 : 6);
+        block.askedX = block.position.x; block.askedZ = block.position.z;
+      }
+      if (block.ground === null || foot > block.ground) continue;
+      block.position.y = block.ground + low;
       if (block.velocity.y < -4) { block.velocity.y *= -.28; block.velocity.x *= .55; block.velocity.z *= .55; block.spin *= .5; }
       else block.resting = true;
     }

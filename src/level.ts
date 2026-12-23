@@ -3668,7 +3668,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       aggregateSamples+=Math.min(320,Math.ceil(length/.58))*Math.max(12,(component.indices?.length??(component.vertices?.length??0)/3)/3);
     }
     const dynamic = !!component.bridgeSpan || dynamicKinds.has(component.t) ||
-      (component.t === "rail" && (component.amp ?? 0) > 0);
+      (component.t === "rail" && (component.amp ?? 0) > 0) || component.cue !== undefined || component.turning !== undefined;
     if (dynamic && ++dynamicCount > 1024) return null;
     if (component.t === "checkpoint" && ++checkpointCount > 128) return null;
     if (["crate", "outline", "metal"].includes(component.t) && ++crateCount > 2048) return null;
@@ -3879,7 +3879,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         if(component.alertGroup!==undefined&&(!Number.isSafeInteger(component.alertGroup)||component.alertGroup<0||component.alertGroup>9999||!component.kookRole))return null;
         break;
       case "mover":
-        if ((component.amp ?? 4) < 0 || (component.speed ?? 0.6) < 0)
+        // On an ellipse a negative speed goes round the other way.
+        if ((component.amp ?? 4) < 0 || (component.speed ?? 0.6) < 0 && !component.orbit)
           return null;
         if (component.pickupLift && (component.axis !== "y" || component.orbit || component.spin ||
             component.bounce !== undefined || component.pts || component.dkind || component.lit ||
@@ -5009,14 +5010,19 @@ export class Level {
       const at = this.groundMeshes.indexOf(mesh);
       if (solid && at < 0) this.groundMeshes.push(mesh); else if (!solid && at >= 0) this.groundMeshes.splice(at, 1);
     },
-    floor: point => {
-      const course = this.boulder?.course; if (!course) return null;
-      const road = course.sample(course.project(point), this.setPieceRoad);
-      return Math.hypot(point.x - road.x, point.z - road.z) < 11 ? road.y : null;
+    road: block => {
+      const course = this.boulder?.course; if (!course) return undefined;
+      const road = course.sample(course.projectNear(block.position, block), this.setPieceRoad);
+      return Math.hypot(block.position.x - road.x, block.position.z - road.z) < 14 ? road.y : null;
+    },
+    ground: (point, above, below) => {
+      const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + above, point.z); ray.far = above + below;
+      return this.raycastGround(ray)[0]?.point.y ?? null;
     },
     impact: (at, size, dust, quake, kind) => this.setPieceImpact(at, size, dust, quake, kind),
   });
   private readonly setPieceRoad = new THREE.Vector3();
+  private readonly setPieceRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
   private cameraQuake = 0;
   /** The strongest jolt since the last frame, 0 to 1, for the camera's rumble. */
   takeCameraQuake(): number { const hit = this.cameraQuake; this.cameraQuake = 0; return hit; }
@@ -6150,7 +6156,7 @@ export class Level {
     }
     // Every collider and grind edge was built in its authored place. Only now
     // may the bodies that arrive later step out to where they wait.
-    if (this.setPieces.active) this.resetSetPieces(true);
+    this.resetSetPieces(true);
   }
 
   /** The boulders that can set off a cue: the pursuers, wherever their mass is moving or parked. */
@@ -6160,7 +6166,14 @@ export class Level {
       .map(a => ({ position: a.stone.mesh.position, radius: a.stone.r,
         velocity: course.tangentBoulder(a.progress).multiplyScalar(a.speed || a.pace) }));
   }
-  private resetSetPieces(hard: boolean): void {
+  /** In the editor every piece stands where it is authored; back in play each waits for its cue again. */
+  stageSetPieces(editing: boolean): void {
+    if (!this.setPieces.active) return;
+    if (editing) this.setPieces.display(); else this.resetSetPieces(true);
+  }
+  resetSetPieces(hard: boolean): void {
+    if (!this.setPieces.active) return;
+    this.cameraQuake = 0;
     const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
     // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
     const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
@@ -10973,7 +10986,7 @@ export class Level {
       // Use the full swept rock footprint, including its final rush into the gate.
       for(const actor of b.course.actors){
         if(actor.crushBox.isEmpty())continue;
-        for(const c of this.crates)if(c.alive&&!c.pending&&actor.crushBox.intersectsBox(c.box))this.crushCrate(c);
+        for(const c of this.crates)if(c.alive&&!c.pending&&b.course.crushes(actor,c.box))this.crushCrate(c);
         for(const enemy of this.enemies)if(enemy.alive&&actor.crushBox.intersectsBox(enemy.box))this.killEnemy(enemy);
         for(const stone of this.stones)if(!stone.chase&&!stone.crushed&&actor.crushBox.intersectsBox(stone.box)){
           this.smashChaseHazard(stone.mesh,stone.box);stone.crushed=true;
@@ -12350,7 +12363,7 @@ export class Level {
       b.st.mesh.visible = true;
       b.st.box.makeEmpty();
     }
-    if (this.setPieces.active) this.resetSetPieces(hard);
+    this.resetSetPieces(hard);
     // Reset can run inside a catch-up fixed step, before any renderer pass.
     // Publish restored mover/crumble/phase transforms immediately so every
     // subsequent ground ray sees the reset world rather than stale matrices.

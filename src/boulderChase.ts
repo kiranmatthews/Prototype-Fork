@@ -57,6 +57,8 @@ export interface BoulderChaseData {
   /** Where the last run's stone rolls off the edge and falls. The path may go on beyond it for the runner,
    * who is out of danger there; without it the stone falls at the end of the path. */
   brink?:Point;
+  /** Ordered paces along the road, eased in between. A run keeps `paces` (or `speed`) unless keys stand on its own stretch. */
+  paceKeys?:{at:Point;pace:number}[];
   /** Grey boxes only: paint for the stones, so they stand out from the rock around them. */
   look?:BoulderLook;
   /** One entry per run; null keeps that run's default release. */
@@ -110,6 +112,14 @@ function validStaging(d:BoulderChaseData,finish:number):boolean {
       const station=at(shot.at);if(station<=previous)return false;previous=station;
     }
   }
+  if(d.paceKeys!==undefined){
+    if(!Array.isArray(d.paceKeys)||!d.paceKeys.length||d.paceKeys.length>256)return false;
+    let previous=-Infinity;
+    for(const key of d.paceKeys){
+      if(!isObject(key)||!onlyKeys(key,['at','pace'])||!validPoint(key.at)||!inRange(key.pace,2,35))return false;
+      const station=at(key.at);if(station<=previous)return false;previous=station;
+    }
+  }
   if(d.courseCamera!==undefined){
     if(!Array.isArray(d.courseCamera)||d.courseCamera.length>16)return false;
     let previous=-Infinity;
@@ -128,7 +138,7 @@ const validLook=(look:unknown):look is BoulderLook=>!!look&&typeof look==='objec
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const d=value as BoulderChaseData;
-  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','look'].includes(k)))return false;
+  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera','paceKeys','look'].includes(k)))return false;
   if(d.look!==undefined&&!validLook(d.look))return false;
   if(d.cameraMode!==undefined&&d.cameraMode!=='tunnel')return false;
   if(d.cameraPath!==undefined&&(!Array.isArray(d.cameraPath)||d.cameraPath.length<2||d.cameraPath.length>1024||!d.cameraPath.every(validPoint)||d.cameraPath.some((p,i)=>i>0&&Math.hypot(p[0]-d.cameraPath![i-1][0],p[2]-d.cameraPath![i-1][2])<.01)))return false;
@@ -227,6 +237,8 @@ export class BoulderChase {
   private readonly shots:{at:number;value:ResolvedShot}[];
   private readonly shot:ResolvedShot={...SHOT_DEFAULTS};
   private readonly courseCamera:{from:number;to:number}[];
+  /** The pace keys of each run, by station. */
+  private readonly paceKeys:{at:number;pace:number}[][];
   cameraRun:BoulderCameraRun|null=null;
   readonly sectionDeaths:number[];
   overtakenSeconds=0;
@@ -255,7 +267,7 @@ export class BoulderChase {
       stone.chase=true;
       const staged=data.releases?.[index]??null;
       const start=staged?this.project({x:staged.from[0],z:staged.from[2]}):index?this.shelters[index-1].exit+data.radius+2:data.openingDrop?Math.max(0,this.project(spawn)-data.headStart):0;
-      const cue=staged?this.project({x:staged.at[0],z:staged.at[2]}):start+6,hang=staged?staged.drop??13:index||data.openingDrop?13:0,delay=staged?staged.delay??0:index?0:.65;
+      const cue=staged?this.project({x:staged.at[0],z:staged.at[2]}):start+6,hang=staged?staged.drop??(staged.rolling?0:13):index||data.openingDrop?13:0,delay=staged?staged.delay??0:index?0:.65;
       return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:cue,cue,hang,delay,quake:staged?.quake??0,rolling:staged?.rolling===true,end:index<this.shelters.length?this.shelters[index].entry-data.radius-.75:this.finish,
         progress:start,speed:0,phase:'waiting',drop:hang,verticalSpeed:0,release:delay,settle:0,reveal:0,
         jamBox:new THREE.Box3(),jamRotation:new THREE.Quaternion(),crushBox:new THREE.Box3(),previousPosition:new THREE.Vector3()};
@@ -270,6 +282,8 @@ export class BoulderChase {
       });return{start:paths[0].progress[0],end:paths[0].progress[paths[0].progress.length-1],paths,choice:-1,locked:false};
     });
     this.shots=(data.shots??[]).map(({at,...value})=>({at:this.project({x:at[0],z:at[2]}),value:{...SHOT_DEFAULTS,...value}}));
+    const paceKeys=(data.paceKeys??[]).map(key=>({at:this.project({x:key.at[0],z:key.at[2]}),pace:key.pace}));
+    this.paceKeys=this.actors.map(a=>paceKeys.filter(key=>key.at>=(this.shelters[a.index-1]?.entry??-Infinity)&&key.at<(this.shelters[a.index]?.entry??Infinity)));
     this.courseCamera=(data.courseCamera??[]).map(span=>({from:this.project({x:span.from[0],z:span.from[2]}),to:this.project({x:span.to[0],z:span.to[2]})}));
     this.reset(spawn);
   }
@@ -281,6 +295,24 @@ export class BoulderChase {
   get finished():boolean{return this.stage===this.actors.length-1&&this.actors[this.stage].phase==='gone';}
   get sheltered():boolean{return this.shelters.some(r=>this.playerProgress>=r.entry&&this.playerProgress<=r.exit);}
   project(p:{x:number;z:number}):number{return projection(this.data.path,p);}
+  /** `project` for the many pieces of a burst: after the first question it only looks around the last answer. */
+  projectNear(p:{x:number;z:number},near:{leg:number}):number {
+    const path=this.data.path,known=near.leg>0;let best=Infinity,result=0;
+    for(let i=known?Math.max(1,near.leg-12):1,end=known?Math.min(path.length-1,near.leg+12):path.length-1;i<=end;i++){
+      const a=path[i-1],b=path[i],dx=b[0]-a[0],dz=b[2]-a[2],length=this.lengths[i]-this.lengths[i-1];
+      const t=THREE.MathUtils.clamp(((p.x-a[0])*dx+(p.z-a[2])*dz)/(length*length),0,1),x=p.x-a[0]-dx*t,z=p.z-a[2]-dz*t,distance=x*x+z*z;
+      if(distance<best){best=distance;result=this.lengths[i-1]+length*t;near.leg=i;}
+    }return result;
+  }
+  /** The authored pace where the stone is, with a retry's allowance. */
+  private paceOf(a:ChaseBoulder):number {
+    const keys=this.paceKeys[a.index];let pace=this.data.paces?.[a.index]??this.data.speed;
+    if(keys.length){
+      let i=0;while(i<keys.length-1&&keys[i+1].at<=a.progress)i++;
+      const from=keys[i],to=keys[Math.min(i+1,keys.length-1)];
+      pace=to.at>from.at?THREE.MathUtils.lerp(from.pace,to.pace,smooth((a.progress-from.at)/(to.at-from.at))):from.pace;
+    }return pace*this.speedScale(a.index);
+  }
   /** True where the course's own cameras film the runner instead of the chase shot. */
   courseFilms(s:number):boolean {return this.courseCamera.some(span=>s>=span.from&&s<=span.to);}
   /** The authored shot at a station, eased between its two keys; null keeps the automatic framing. */
@@ -383,6 +415,14 @@ export class BoulderChase {
     a.crushBox.setFromCenterAndSize(a.stone.mesh.position,this.boxSize);
     this.previousCrushBox.setFromCenterAndSize(a.previousPosition,this.boxSize);a.crushBox.union(this.previousCrushBox);
   }
+  /** What the stone rolls over: its width to both sides of the way it took this step, whichever way that way points. */
+  crushes(a:ChaseBoulder,box:THREE.Box3):boolean {
+    if(a.crushBox.isEmpty()||!a.crushBox.intersectsBox(box))return false;
+    const from=a.previousPosition,to=a.stone.mesh.position,dx=to.x-from.x,dz=to.z-from.z,run=dx*dx+dz*dz;
+    const t=run>1e-9?THREE.MathUtils.clamp((((box.min.x+box.max.x)/2-from.x)*dx+((box.min.z+box.max.z)/2-from.z)*dz)/run,0,1):1;
+    const x=from.x+dx*t,z=from.z+dz*t;
+    return Math.hypot(Math.max(box.min.x-x,0,x-box.max.x),Math.max(box.min.z-z,0,z-box.max.z))<=this.data.radius;
+  }
   private jam(a:ChaseBoulder,event=true):void {
     a.phase='jammed';a.speed=0;a.drop=0;a.settle=0;this.place(a);a.jamRotation.copy(a.stone.mesh.quaternion);a.stone.box.makeEmpty();
     a.jamBox.setFromCenterAndSize(a.stone.mesh.position,this.boxSize.set(this.data.radius*1.45,this.data.radius*1.9,this.data.radius*1.45));
@@ -408,7 +448,6 @@ export class BoulderChase {
     this.events.length=0;this.playerProgress=this.project(spawn);this.stage=this.shelters.filter(r=>this.playerProgress>=r.entry).length;
     for(const fork of this.forks){fork.choice=-1;fork.locked=false;}this.chooseForks(spawn);
     for(const a of this.actors){
-      a.pace=(this.data.paces?.[a.index]??this.data.speed)*this.speedScale(a.index);
       a.progress=a.start;a.speed=0;a.drop=a.hang;a.verticalSpeed=0;a.release=a.delay;a.reveal=0;a.settle=0;
       a.phase='waiting';a.stone.box.makeEmpty();a.crushBox.makeEmpty();a.jamBox.makeEmpty();a.stone.mesh.quaternion.identity();a.stone.speed=0;
       if(a.index<this.stage){a.progress=a.end;this.jam(a,false);}
@@ -416,6 +455,7 @@ export class BoulderChase {
         a.progress=Math.min(a.end,Math.max(a.start,this.playerProgress-this.data.headStart));a.trigger=this.playerProgress+5;a.drop=!a.index&&this.data.openingDrop&&this.playerProgress<=a.start+this.data.headStart+1?13:0;a.release=.65;
         if(this.playerProgress>this.finish+1)a.phase='gone';
       }else a.trigger=a.cue;
+      a.pace=this.paceOf(a);
       for(const fork of this.forks)if(a.progress>=fork.start&&a.progress<=fork.end)fork.locked=true;
       this.place(a);a.stone.mesh.visible=a.phase!=='gone'&&!this.concealed(a)&&Math.abs(a.progress-this.playerProgress)<160;
     }
@@ -461,6 +501,7 @@ export class BoulderChase {
         if(a.verticalSpeed>70){a.phase='gone';mesh.visible=false;}continue;
       }
       // Commit to an authored pace. Proximity to the runner never applies brakes.
+      if(this.paceKeys[a.index].length)a.pace=this.paceOf(a);
       const target=a.phase==='retiring'?Math.max(40,a.pace):a.pace;
       a.speed=Math.min(target,a.speed+12*dt);
       a.progress=Math.min(a.end,this.advance(a.progress,a.speed*dt));a.drop=0;this.place(a);

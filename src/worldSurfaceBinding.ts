@@ -128,7 +128,8 @@ export class WorldSurfaceBinding {
     if(role==='none')return;
     const geometry=role==='trunk'?this.trunk(mesh.geometry):mesh.geometry;if(geometry.getAttribute('position').count<3)return;
     const dynamic=mesh.userData.solidDynamic===true||!!c&&CHANGING.has(c.t)||mesh.userData.moverId!==undefined||mesh.userData.crumbleId!==undefined||mesh.userData.phasePadId!==undefined;
-    const active=()=>this.sources.active?.(mesh)!==false&&(native&&c?.t!=='spinbridge'?this.groundSet.has(mesh):this.watched.has(mesh));
+    // Scenery with a cue stops nothing once it has burst or left.
+    const active=()=>this.sources.active?.(mesh)!==false&&(native&&c?.t!=='spinbridge'?this.groundSet.has(mesh):this.watched.has(mesh)&&!(mesh.userData.cued&&!mesh.visible));
     const keys=[mesh,...(c?[c]:[]),...(mesh.userData.cityAsset?[mesh.userData.cityAsset]:[])];
     const record:BoundMesh={surfaces:[],proxies:[],native,keys};this.bound.set(mesh,record);
     for(const key of keys)this.owners.set(key,(this.owners.get(key)??0)+1);
