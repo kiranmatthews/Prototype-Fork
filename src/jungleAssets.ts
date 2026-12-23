@@ -516,6 +516,12 @@ export function addJungleDapple(material: THREE.Material, time: { value: number 
 interface Bucket {scenerySolid?:boolean;retryCount?:number;castShadow?:boolean;cameraCutaway?:boolean;farMesh?:THREE.InstancedMesh;kind:RenderKind;transforms:THREE.Matrix4[];colors:THREE.Color[];bounds:THREE.Box3;mesh?:THREE.InstancedMesh;assets?:ReturnType<typeof createJungleAssetScope>;}
 /** The one colour of scenery models in a greybox level (CustomLevelData.jungleStyle 'greybox'). */
 export const GREYBOX_SCENERY_COLOUR=0x9a9a9a;
+const GREYBOX_GREY=new THREE.Color(GREYBOX_SCENERY_COLOUR);
+/** What the shared grey is multiplied by to come out as `colour`. */
+const greyboxTint=(colour?:string):THREE.Color=>{
+  if(!colour)return new THREE.Color('#ffffff');
+  const c=new THREE.Color(colour);return c.setRGB(c.r/GREYBOX_GREY.r,c.g/GREYBOX_GREY.g,c.b/GREYBOX_GREY.b,THREE.LinearSRGBColorSpace);
+};
 export class JungleAssetKit {
   private assets=createJungleAssetScope();
   readonly root=new THREE.Group();readonly time={value:0};readonly errors:string[]=[];
@@ -546,7 +552,7 @@ export class JungleAssetKit {
   private lastViews:THREE.Vector3[]=[];
   private lastRadius=0;
   private cutaway=false;
-  constructor(private batched:boolean,private lite:boolean,private depthFade=false,private streamed=false,private style?:'painterly'|'greybox'){this.root.name="Jungle Ruins modular kit";this.root.userData.assetBatchRoot=true;}
+  constructor(private batched:boolean,private lite:boolean,private depthFade=false,private streamed=false,private style?:'painterly'|'greybox',private colours=false){this.root.name="Jungle Ruins modular kit";this.root.userData.assetBatchRoot=true;}
   private material(kind:RenderKind,template:Template):THREE.MeshStandardMaterial|THREE.MeshLambertMaterial|THREE.MeshBasicMaterial {
     const cache=this.materials;
     const cached=cache.get(kind);if(cached)return cached;
@@ -583,7 +589,8 @@ export class JungleAssetKit {
     }
     if(this.style==='greybox'){
       // A greybox level draws every model in one flat grey: no atlas, no normal map, no wind, and no
-      // tint (neither a placement's colour nor the stone and joint shades of a temple assembly).
+      // tint (neither a placement's colour nor the stone and joint shades of a temple assembly). A level
+      // that asks for greyboxColours tints each placement from that grey (greyboxTint).
       const material=new THREE.MeshLambertMaterial({color:GREYBOX_SCENERY_COLOUR,
         side:spec.clay?THREE.FrontSide:spec.wind||spec.doubleSided?THREE.DoubleSide:THREE.FrontSide});
       material.name=spec.label;material.userData.jungleAsset=true;
@@ -699,7 +706,7 @@ export class JungleAssetKit {
         const key=`${part.kind}:${Math.floor(point.x/cell)}:${Math.floor(point.z/cell)}:${c.cameraCutaway===true}:${c.castShadow!==false}:${c.scenerySolid}`;
         let bucket=this.buckets.get(key);
         if(!bucket){bucket={kind:part.kind,scenerySolid:c.scenerySolid,castShadow:c.castShadow,cameraCutaway:c.cameraCutaway,transforms:[],colors:[],bounds:new THREE.Box3()};this.buckets.set(key,bucket);}
-        bucket.transforms.push(part.matrix);bucket.colors.push(new THREE.Color(this.style==='greybox'?'#ffffff':part.color));
+        bucket.transforms.push(part.matrix);bucket.colors.push(this.style==='greybox'?greyboxTint(this.colours?c.color:undefined):new THREE.Color(part.color));
         // Templates are normalized around X/Z and anchored at Y=0. Include
         // wind and overhang before the actual mesh bounds become available.
         bucket.bounds.union(new THREE.Box3(new THREE.Vector3(-.75,-.3,-.75),new THREE.Vector3(.75,1.5,.75)).applyMatrix4(part.matrix));

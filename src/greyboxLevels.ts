@@ -35,6 +35,9 @@ interface GreyboxLevel {
   parentKey: string;
   /** The name in its bonus room's data, for the level picker; only a copy with a room has one. */
   bonusName?: string;
+  /** For a slot whose layout has been replaced since: whether an edit kept in a browser is of the layout
+   *  it held before. Such an edit would hide the new one (downloadGreyboxLevel in main.ts). */
+  outdated?: (edit: CustomLevelData) => boolean;
   load: () => Promise<GreyboxData>;
 }
 
@@ -44,16 +47,22 @@ export interface LoadedGreyboxLevel {
   bonus: CustomLevelData | null;
   /** That room as a level of its own (its id is greyboxBonusId of the copy's). */
   bonusEntry: LevelEntry | null;
+  /** Whether this edit of the copy is of a layout it no longer holds. */
+  outdated: (edit: CustomLevelData) => boolean;
 }
 
 const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
+  // Its layout was drawn again in December 2026. Its parts are named for their sections ('S07 · Ramp').
   { id: 'treehouse-trail-greybox', name: 'Treehouse Trail (Grey Box)', parentKey: 'treehouse-trail',
     bonusName: 'Bonus: Canopy Cache (Grey Box)',
+    outdated: edit => !edit.components.some(part => /^(S\d\d|WORLD) · /.test(part.nm ?? '')),
     load: () => import('./levels/treehouse-trail-greybox').then(module => (
       { level: module.TREEHOUSE_TRAIL_GREYBOX_LEVEL, bonus: module.TREEHOUSE_TRAIL_GREYBOX_BONUS })) },
-  // Banana Bay's campaign entry keeps the progress key of its earlier name, Beachside Run.
+  // Banana Bay's campaign entry keeps the progress key of its earlier name, Beachside Run. Its layout was drawn
+  // again in December 2026, and only that one is a coloured grey box.
   { id: 'banana-bay-greybox', name: 'Banana Bay (Grey Box)', parentKey: 'beachside-run',
     bonusName: 'Bonus: Lifeguard Lockup (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
   // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run.
@@ -63,6 +72,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
       { level: module.RIPCORD_RIVER_GREYBOX_LEVEL, bonus: module.RIPCORD_RIVER_GREYBOX_BONUS })) },
   // Motu Beach Invitational's campaign entry keeps the progress key of its earlier name, Jungle Cup.
   { id: 'motu-beach-invitational-greybox', name: 'Motu Beach Invitational (Grey Box)', parentKey: 'jungle-cup',
+    outdated: edit => !edit.toonPark,
     load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
       { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
@@ -200,6 +210,7 @@ export function loadGreyboxLevel(id: string): Promise<LoadedGreyboxLevel> {
       bonus: data.bonus ?? null,
       bonusEntry: data.bonus && level.bonusName
         ? { id: greyboxBonusId(level.id), name: data.bonus.name, data: data.bonus } : null,
+      outdated: edit => level.outdated?.(edit) ?? false,
     }));
     // A failed download can be tried again.
     pending.catch(() => loading.delete(level.id));
