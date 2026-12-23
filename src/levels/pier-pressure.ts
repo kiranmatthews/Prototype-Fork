@@ -259,12 +259,13 @@ const RUN = 6;
   const b = pipe('Net: the pipe after', a.east + 7.4, top, 2.5, [2.5, 4], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Net: open water');
   phrase('net', 'Pipe, net, pipe', x + 2, top, { lip: a.west, out: a.east, net: r((n0 + n1) / 2), in: b.west, out2: b.east });
-  // Two ways up from the net. As it throws him he comes to a watcher just behind the top: one Spin, any time from the net to there, and it
-  // is a ball as the crab was, and takes the box over the pipe with it. With Jump held he goes over it, half as high again, through a box at
-  // the very top, but comes down flat and has to swing the pipe once more. A Spin on the way past, with Jump held: both.
+  // Two ways up from the net. Just behind the top of the throw hangs a watcher, an arm's length out of his way: whoever only rides on falls
+  // past under its nose. One Spin at the top (from a little before it to a little after), and it is a ball as the crab was, and takes the
+  // box over the pipe with it. With Jump held he goes over it, half as high again, through a box at the very top, but comes down flat and
+  // has to swing the pipe once more. Jump held and a Spin on the way past: all of it.
   // (It dives once as he comes up the pipe, and is back at its height before he is in the air. It hangs a hand's breadth behind the line, so
   // that it flies out to sea: straight on it would clear the boxes at the ladder, forty metres away, where nobody sees it.)
-  add({ t: 'enemy', foe: 'floater', p: [r(b.west + .7), r(top + 5.9), LINE - .12], range: 0, speed: 0, aloft: true, phase: 2.6, wake: 21, grp: GR.foes, nm: 'Net: the watcher behind the top of the throw' });
+  add({ t: 'enemy', foe: 'floater', p: [r(b.west + 1.25), r(top + 6.5), LINE - .12], range: 0, speed: 0, aloft: true, phase: 2.6, wake: 21, grp: GR.foes, nm: 'Net: the watcher beside the top of the throw' });
   crate(b.west + 8, top + 8.26, 'empty', 'Net: the pin for the watcher');
   crate(b.west + 2.3, r(top - .4 + 13.6), 'wood', 'Net: the top of the high throw');
   A2.x = b.end; A2.top = b.eastY;

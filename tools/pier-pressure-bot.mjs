@@ -204,7 +204,11 @@ export function phrases(b, course) {
     },
     *net() { const t = m.net; yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
     // (Jump held as he comes down on the net)
-    *'net*'() { const t = m.net; yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce({ x: 1, jump: true }); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
+    *'net*'() {
+      const t = m.net, up = { x: 1, jump: true };
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(up); yield* b.hold(up, 22); yield* b.spin(up); yield* b.land();
+      if (p.pos.x < t.out2) { yield* b.over(t.out2, 4); yield* b.land(); } // (the pipe swings him up higher than its near lip)
+    },
     *ladder() {
       const t = m.ladder;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap(); yield* b.land();
