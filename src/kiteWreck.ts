@@ -3,7 +3,7 @@ import { kiteDramaElasticity } from './animation/elasticity';
 import { SkaterRagdollRig } from './character/skaterRagdollRig';
 import type { BreakApartStyle } from './character/breakApart';
 import type { KiteFatal } from './kiteDrama';
-import { KITE_JOINTS, KitePicture, KitePuppet, KiteSpring, kiteStance, type KiteStance } from './kitePuppet';
+import { KITE_JOINTS, KitePicture, KitePuppet, KiteSpring, deckDip, kiteStance, type KiteStance } from './kitePuppet';
 import type { KiteStageFrame, KiteStageHost } from './kiteStage';
 import type { KiteTowVisual } from './kiteTowVisual';
 
@@ -32,6 +32,8 @@ const POSES = {
   buried: kiteStance({ spine: [.02, 0, 0], arms: [-1.9, 0, .95], elbows: [-1.1, 0, 0], legs: [-.12, 0, .30], knees: [.25, 0, 0], feet: [.3, 0, 0] }),
   /** Spun: everything as far out as it goes. */
   star: kiteStance({ spine: [-.15, 0, 0], arms: [.1, 0, 1.62], elbows: [-.12, 0, 0], legs: [-.1, 0, .72], knees: [.25, 0, 0], neck: [-.3, 0, 0], head: [-.3, 0, 0] }),
+  /** On his back and still going round: legs up and open, chin in. */
+  whirl: kiteStance({ spine: [.16, 0, 0], chest: [.14, 0, 0], arms: [.1, 0, 1.50], elbows: [-.35, 0, 0], legs: [-.72, 0, .62], knees: [.55, 0, 0], feet: [.4, 0, 0], neck: [.30, 0, 0], head: [.20, 0, 0] }),
   drag: kiteStance({ spine: [.12, 0, 0], arms: [-1.7, 0, .55], elbows: [-.55, 0, 0], legs: [.40, 0, .24], knees: [.55, 0, 0], feet: [.7, 0, 0], neck: [-.2, 0, 0], head: [-.25, 0, 0] }),
   /** Under it: arms over his head, then as flat as the road. */
   cower: kiteStance({ spine: [.45, 0, 0], chest: [.25, 0, 0], arms: [-2.6, 0, .55], elbows: [-1.25, 0, 0], legs: [-1.5, 0, .4], knees: [2.2, 0, 0], feet: [-.5, 0, 0], neck: [.35, 0, 0] }),
@@ -63,14 +65,19 @@ export class KiteWreck {
   private readonly at = new THREE.Vector3(); private readonly v = new THREE.Vector3(); private pace = 0;
   private readonly turn = new THREE.Quaternion(); private readonly spin = new THREE.Vector3();
   private floor = -Infinity; private readonly slope = new THREE.Vector3(0, 1, 0);
+  /** How high the road was that he was last on. */
+  private road = 0;
   /** Street or sea under the course, where the course itself has nothing. */
   private bottom: { y: number; wet: boolean } | null = null; private wet = false;
-  // What he ran into: a point of its face and the way that faces.
-  private readonly face = new THREE.Vector3(); private readonly n = new THREE.Vector3();
+  // What he ran into: a point of its face, the way that faces, and how far across he still has to go to be on it.
+  private readonly face = new THREE.Vector3(); private readonly n = new THREE.Vector3(); private aside = 0;
   private readonly blow = new THREE.Vector3(); private aloft = false;
   private press: THREE.Box3 | null = null;
-  /** The top of what he tripped on; how far the lines fetch him back up; where he hangs by one hand. */
-  private top = 0; private fetch = 0; private readonly grip = new THREE.Vector3();
+  /** His feet when he trips: where they stopped and how they stood, how far along the way over, and how far loose. */
+  private readonly feet = [new THREE.Vector3(), new THREE.Vector3()]; private readonly soles = [new THREE.Quaternion(), new THREE.Quaternion()];
+  private readonly crept = [0, 0]; private readonly loose = [0, 0];
+  /** The top of what he tripped on, and how deep that is; how far the lines fetch him back up; where he hangs by one hand. */
+  private top = 0; private deep = 0; private fetch = 0; private readonly grip = new THREE.Vector3();
   /** Spun like a top: which way he is facing and how fast that goes round. */
   private heading = 0; private whirl = 0;
   // Each joint is sprung to where the performance wants it, so a blow runs out along him and he comes to rest.
@@ -88,6 +95,7 @@ export class KiteWreck {
   private readonly palms = [new THREE.Vector3(), new THREE.Vector3()];
   // The deck, while it is still this picture's to move.
   private deckGone = false; private readonly deckAt = new THREE.Vector3(); private readonly deckTurn = new THREE.Quaternion();
+  private readonly deckV = new THREE.Vector3(); private deckLow: { y: number; wet: boolean } | null = null; private sought = false; private deckIn = false;
   private rag: SkaterRagdollRig | null = null; private limp = false; private readonly root = new THREE.Vector3(); private down = false;
   private readonly rest = new THREE.Vector3(); private readonly restTurn = new THREE.Quaternion();
   private broken = false; private breaking: { style: BreakApartStyle; velocity: THREE.Vector3 } | null = null;
@@ -115,22 +123,23 @@ export class KiteWreck {
     this.active = true; this.kind = kind; this.side = side || (this.seed & 1 ? 1 : -1);
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
     this.t = this.phase = this.since = this.spent = this.heading = this.whirl = 0;
-    this.limp = this.down = this.broken = this.flown = this.deckGone = this.aloft = this.wet = false; this.bottom = null; this.breaking = null;
+    this.limp = this.down = this.broken = this.flown = this.deckGone = this.aloft = this.wet = this.deckIn = false; this.bottom = this.deckLow = null; this.breaking = null;
     this.F.copy(p.forward); this.R.copy(p.right);
     this.at.copy(p.hipsAt); this.hipsFrom.copy(p.hipsAt); this.v.copy(velocity); this.pace = Math.hypot(velocity.x, velocity.z);
     this.turn.copy(p.bodyTurn); this.spin.set(0, 0, 0);
     p.turns.forEach((q, i) => { this.turns[i].copy(q); this.rates[i].set(0, 0, 0); this.homes[i].copy(p.places[i]); });
     for (const s of [this.torso, ...this.arm, ...this.leg, this.skull]) s.stop();
     this.long = { torso: 0, arms: [0, 0], legs: [0, 0], skull: 0 };
-    this.deckAt.copy(p.boardAt); this.deckTurn.copy(p.boardTurn);
+    this.deckAt.copy(p.boardAt); this.deckTurn.copy(p.boardTurn); this.road = p.boardAt.y;
     this.held[0] = this.held[1] = true;
     if (kite.hangingHand !== null) this.held[1 - kite.hangingHand] = false;
     this.open[0] = this.held[0] ? 0 : 1; this.open[1] = this.held[1] ? 0 : 1;
     kite.bar.updateWorldMatrix(true, false);
     this.bar.setFromMatrixPosition(kite.bar.matrixWorld); this.barTurn.copy(kite.root.quaternion).multiply(kite.bar.quaternion);
     this.kiteFrom.copy(kite.root.position);
-    this.look(.6);
-    if (this.at.y - this.floor > 4) { this.bottom = this.host.below(this.at); this.look(.6); }
+    this.sought = kind === 'fall'; this.look(.6);
+    // (a fall can end just under the surface of what he fell into)
+    if (kind === 'fall' && this.at.y - this.floor > 4) { this.bottom = this.host.below(this.at.clone().addScaledVector(UP, 2.5)); this.look(.6); }
     this.press = null; this.blow.copy(this.F).multiplyScalar(-1);
     const from = this.scratch.copy(p.boardAt);
     if (kind === 'crush') {
@@ -138,15 +147,13 @@ export class KiteWreck {
       // Run into the side of one that is already down, it is only another wall.
       if (box && box.min.y > from.y + .55) this.press = box; else this.kind = 'wall';
     }
-    if (this.kind === 'wall' || this.kind === 'trip') this.meet(from);
-    if (this.kind === 'trip') {
-      const lid = this.scratch.copy(this.face).addScaledVector(this.n, -.25), over = this.host.ground(lid.x, lid.z, p.boardAt.y + 1.25);
-      this.top = over && over.y > this.floor + .08 ? over.y : p.boardAt.y + .3;
-    }
+    this.aside = 0;
+    if ((this.kind === 'wall' || this.kind === 'trip') && !this.meet(from) && this.kind === 'wall') this.beside(from);
+    if (this.kind === 'trip') this.measure();
     if (this.kind === 'scrape') {
       this.n.copy(this.R).multiplyScalar(this.side);
-      const hit = this.host.wall(from.clone().addScaledVector(this.n, .3), from.clone().addScaledVector(this.n, -2.2), .8, 1.3);
-      if (hit && Math.abs(hit.normal.dot(this.R)) > .6) { this.face.copy(hit.point); this.n.copy(hit.normal).setY(0).normalize(); }
+      const hit = this.host.wall(from.clone().addScaledVector(this.n, .6), from.clone().addScaledVector(this.n, -2.2), .8, 1.3);
+      if (hit && hit.normal.dot(this.n) > .6) { this.face.copy(hit.point); this.n.copy(hit.normal).setY(0).normalize(); }
       else this.face.copy(from).addScaledVector(this.n, -.46);
     }
     if (origin) this.blow.copy(from).sub(origin).setY(0);
@@ -155,12 +162,56 @@ export class KiteWreck {
     return true;
   }
 
-  /** The face ahead of him. */
-  private meet(from: THREE.Vector3): void {
-    const high = this.kind === 'trip' ? .35 : 1.35, low = this.kind === 'trip' ? .12 : .5;
-    const hit = this.host.wall(from.clone().addScaledVector(this.F, -.7), from.clone().addScaledVector(this.F, 3.2), low, high);
+  /** The face ahead of him. He may only have caught the end of it: `aside` is how far across his chest has to go to be on it. */
+  private meet(from: THREE.Vector3): boolean {
+    const trip = this.kind === 'trip', point = new THREE.Vector3(), normal = new THREE.Vector3();
+    const cast = (x: number, reach: number): boolean => {
+      const at = from.clone().addScaledVector(this.R, x);
+      const hit = this.host.wall(at.clone().addScaledVector(this.F, -.7), at.addScaledVector(this.F, reach), trip ? .12 : .5, trip ? .35 : 1.35);
+      if (!hit || hit.normal.dot(this.F) > -.3) return false;
+      point.copy(hit.point); normal.copy(hit.normal).setY(0).normalize();
+      return true;
+    };
     this.n.copy(this.F).multiplyScalar(-1); this.face.copy(from).addScaledVector(this.F, .8);
-    if (hit && hit.normal.dot(this.F) < -.3) { this.face.copy(hit.point); this.n.copy(hit.normal).setY(0).normalize(); }
+    const caught = [0, -.2, .2, -.4, .4, -.6, .6, -.8, .8].find(x => cast(x, 1.3)) ?? (cast(0, 3.2) ? 0 : null);
+    if (caught === null) return false;
+    this.face.copy(point); this.n.copy(normal);
+    const on = (x: number): boolean => cast(x, 3.2) && normal.dot(this.n) > .8 && Math.abs(point.sub(this.face).dot(this.n)) < .3;
+    let low = caught, high = caught;
+    while (low > caught - 1.5 && on(low - .1)) low -= .1;
+    while (high < caught + 1.5 && on(high + .1)) high += .1;
+    const now = this.s2.copy(this.at).sub(from).dot(this.R);
+    // (only as far as that takes: past the end of a wall is where he can still be seen)
+    this.aside = (high - low > .5 ? clamp(now, low + .12, high - .12) : (low + high) / 2) - now;
+    return true;
+  }
+  /** How high what he tripped on is, and how far it goes on: he has to go over all of it. */
+  private measure(): void {
+    const foot = this.face.clone().setY(this.road), lid = this.scratch.copy(foot).addScaledVector(this.n, -.25);
+    const over = this.host.ground(lid.x, lid.z, this.road + 1.25), near = foot.clone().addScaledVector(this.n, .5), past = lid.clone();
+    let high = 0;
+    if (over && over.y > this.road + .08) high = over.y - this.road;
+    // (the top of a wall is no ground of the course's: that is felt for)
+    else for (let h = .1; h < 1.3 && this.host.wall(near, past, h, h + .02); h += .04) high = h + .04;
+    this.top = this.road + (high || .3);
+    const back = this.host.wall(foot.clone().addScaledVector(this.n, -7), past, Math.max(.05, high - .12), Math.max(.1, high - .06));
+    this.deep = back && back.normal.dot(this.n) < -.5 ? this.s2.copy(back.point).sub(foot).dot(this.n) * -1 : high ? 7 : 0;
+  }
+  /** And until he is, that is what is under him. */
+  private lookOver(above: number): void {
+    this.look(above);
+    const gone = -this.s2.copy(this.at).sub(this.face).dot(this.n);
+    if (gone > 0 && gone < this.deep + .1 && this.at.y > this.top - .1) { this.floor = Math.max(this.floor, this.top); this.wet &&= this.floor < this.top; }
+  }
+  /** There is nothing ahead of him: it was the side of what he was already against, so he goes along that. */
+  private beside(from: THREE.Vector3): void {
+    let near = 1.3;
+    for (const side of [1, -1]) {
+      // (he is drawn hard up against it, so from well clear of it)
+      const hit = this.host.wall(from.clone().addScaledVector(this.R, .6 * side), from.clone().addScaledVector(this.R, -1.3 * side), .5, 1);
+      const off = hit && hit.normal.dot(this.R) * side > .6 ? Math.abs(this.s2.copy(hit.point).sub(from).dot(this.R)) : near;
+      if (off < near) { near = off; this.side = side; this.kind = 'scrape'; }
+    }
   }
   /** What is under him now. */
   private look(above = .5): void {
@@ -169,16 +220,29 @@ export class KiteWreck {
     if (under) this.slope.copy(under.normal); else this.slope.copy(UP);
   }
   private under(x: number, z: number, from: number): { y: number; normal: THREE.Vector3; mesh?: THREE.Object3D } | null {
-    const hit = this.host.ground(x, z, from), low = this.bottom;
-    this.wet = !hit && !!low?.wet;
+    const hit = this.host.ground(x, z, from);
+    // (asked once, as soon as the course has nothing under him)
+    if (!hit && !this.sought) { this.sought = true; this.bottom = this.host.below(new THREE.Vector3(x, from, z)); }
+    const low = this.bottom;
+    this.deckLow ??= low; this.wet = !hit && !!low?.wet;
     return hit ?? (low && low.y < from ? { y: low.y, normal: UP } : null);
+  }
+  /** Down on water instead of on the road. */
+  private drowned(lie: number): boolean {
+    if (!this.wet || this.at.y > this.floor + lie) return false;
+    this.splash(this.at); this.floor = -Infinity;
+    return true;
   }
   /** Into the sea, and that is the last of him. */
   private splash(at: THREE.Vector3): void {
-    const on = this.s2.copy(at).setY(this.bottom!.y + .05);
-    this.host.puff('dustRing', on, 3, 1.7, 'snow'); this.host.puff('dustLandHeavy', on, 12, 1.9, 'snow'); this.host.sparks(26, 0xeaf6ff, 1.2, on);
-    this.host.sound('plop', 1, 1); this.host.sound('splash', .6, .9);
+    this.spray(at, this.bottom!.y, 1);
     this.bottom = null; this.v.multiplyScalar(.18);
+  }
+  private spray(at: THREE.Vector3, y: number, force: number): void {
+    const on = this.s2.copy(at).setY(y + .05);
+    this.host.puff('dustRing', on, 3, 1.7 * force, 'snow'); this.host.puff('dustLandHeavy', on, Math.round(14 * force), 1.9 * force, 'snow');
+    this.host.sparks(Math.round(28 * force), 0xeaf6ff, 1.2, on);
+    this.host.sound('plop', force, 1); this.host.sound('splash', .6 * force, .9);
   }
   private next(): void { this.phase++; this.since = 0; }
   private go(pose: KiteStance, rate: number, damping = .6): void { this.goal = pose; this.rate = rate; this.damping = damping; }
@@ -187,8 +251,13 @@ export class KiteWreck {
     this.t += f.dt; this.since += f.dt;
     p.save();
     if (this.limp) this.roll(f, p); else this[this.kind](f, p);
+    for (let i = 0; i < 2; i++) if (this.held[i] && !this.flown) this.host.grip(i);
     p.body.updateMatrixWorld(true);
     this.host.gloves();
+    // (a deck that was thrown makes a splash of its own)
+    const loose = this.deckGone && !this.deckIn && this.deckLow?.wet ? this.host.looseDeck() : null;
+    if (loose && loose.position.y < this.deckLow!.y) { this.deckIn = true; this.spray(loose.position, this.deckLow!.y, .35); }
+    this.shove(p);
     const kite = this.host.kite();
     if (kite) kite.root.visible = !this.flown || kite.flyingAway;
     // (from where he is drawn, not from where the game has him)
@@ -245,14 +314,63 @@ export class KiteWreck {
       this.rates[i].add(w.applyQuaternion(p.turnOf(p.joints[i].parent!, this.q2).invert()));
     }
   }
-  /** Keep a hand or a foot out of the floor. */
-  private clearFloor(p: KitePuppet, y = this.floor): void {
-    if (!Number.isFinite(y)) return;
-    for (let i = 0; i < 2; i++) for (const [limb, tip, r] of [[p.arms[i], p.arms[i].tip, .06], [p.legs[i], p.legs[i].end, .10]] as const) {
-      const at = tip.getWorldPosition(this.scratch);
-      if (at.y >= y + r) continue;
-      const target = at.clone().setY(y + r), mid = limb.mid.getWorldPosition(new THREE.Vector3());
-      p.reach(limb, target, mid.addScaledVector(UP, .3), tip);
+  /** Keep his hands and feet, and his head if he is lying on it, out of whatever is under each of them. */
+  private clearFloor(p: KitePuppet, head = false): void {
+    const under = (at: THREE.Vector3): { y: number; normal: THREE.Vector3 } | null => this.host.ground(at.x, at.z, at.y + .6)
+      ?? (this.bottom && !this.wet && this.floor === this.bottom.y ? { y: this.floor, normal: UP } : null);
+    for (let i = 0; i < 2; i++) for (const limb of [p.arms[i], p.legs[i]]) {
+      if (limb === p.arms[i] && this.held[i] && !this.flown) continue;
+      const at = limb.tip.getWorldPosition(new THREE.Vector3()), on = under(at);
+      if (on && at.y < on.y + .45) p.keepOut(limb, this.s3.copy(on.normal), at.setY(on.y));
+    }
+    if (!head) return;
+    const at = p.skull.getWorldPosition(new THREE.Vector3()), on = under(at);
+    if (on) p.headOut(this.s3.copy(on.normal), at.setY(on.y));
+  }
+  /** And out of the wall he is against. */
+  private clearWall(p: KitePuppet, arms = true, head = false): void {
+    for (let i = 0; i < 2; i++) {
+      p.keepOut(p.legs[i], this.n, this.face);
+      if (arms && (!this.held[i] || this.flown)) p.keepOut(p.arms[i], this.n, this.face);
+    }
+    if (head) p.headOut(this.n, this.face, .8);
+  }
+  /** Out of both. (there is no road to be found inside a wall, so: out of that, up off the road, and flat along the wall) */
+  private clearBoth(p: KitePuppet, arms = false, lying = false, head = false): void {
+    this.clearWall(p, arms); this.clearFloor(p, lying); this.clearWall(p, arms, head);
+  }
+  /** His feet stay where they were stopped and he is drawn out from them, straight, until his legs will give no more.
+   * Then they are fetched along the road, up the side of what he tripped on and over its edge, and snap after him. */
+  private stuck(p: KitePuppet, dt: number): void {
+    const n = this.n, out = (at: THREE.Vector3): number => this.s2.copy(at).sub(this.face).dot(n);
+    for (let i = 0; i < 2; i++) {
+      const leg = p.legs[i], side = i === 0 ? 'right' : 'left', hip = leg.root.getWorldPosition(new THREE.Vector3());
+      const own = leg.end.getWorldPosition(new THREE.Vector3()), ownTurn = p.turnOf(leg.end), foot = this.feet[i];
+      if (this.t <= dt * 1.5) { foot.copy(own); this.soles[i].copy(ownTurn); this.crept[i] = this.loose[i] = 0; }
+      // (as far along that way as he has them, 0 where they stopped, 1 over the edge)
+      const near = Math.max(.14, out(foot)), base = foot.clone().addScaledVector(n, .14 - near), low = Math.min(foot.y, this.top + .04);
+      const way = (u: number): THREE.Vector3 => {
+        const at = base.clone().addScaledVector(n, (near - .14) * (1 - clamp(u / .3, 0, 1)) - .24 * clamp((u - .8) / .2, 0, 1));
+        return at.setY(lerp(low, this.top + .05, clamp((u - .3) / .5, 0, 1)) + .11 * clamp((u - .8) / .2, 0, 1));
+      };
+      const most = (Math.abs(this.own[KITE_JOINTS.indexOf(`knee-${side}`)].y) + Math.abs(this.own[KITE_JOINTS.indexOf(`ankle-${side}`)].y)) * 1.5;
+      const fits = (at: THREE.Vector3): boolean => {
+        const beyond = -out(hip), before = out(at);
+        return at.distanceTo(hip) <= most && (beyond <= 0 || before <= 0 || lerp(hip.y, at.y, beyond / (beyond + before)) > this.top + .07);
+      };
+      while (this.crept[i] < 1 && !fits(way(this.crept[i]))) this.crept[i] = Math.min(1, this.crept[i] + .04);
+      if (this.crept[i] >= 1) this.loose[i] = Math.min(1, this.loose[i] + dt / .09);
+      const free = smooth(this.loose[i]);
+      if (free >= 1) continue;
+      const to = way(this.crept[i]).lerp(own, free), far = to.distanceTo(hip);
+      if (far > most) to.sub(hip).multiplyScalar(most / far).add(hip);
+      const k = to.distanceTo(hip) / p.length(leg);
+      if (k > 1) p.stretch({ [`deform.leg.upper.${side}.length`]: k, [`deform.leg.lower.${side}.length`]: k });
+      p.reach(leg, to, leg.mid.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, .5).addScaledVector(n, .3));
+      // (up on their toes as he goes, and the soles last)
+      p.setTurn(leg.end, this.q1.setFromAxisAngle(this.R, -1.15 * smooth(this.crept[i])).multiply(this.soles[i]).slerp(ownTurn, free));
+      leg.end.updateMatrixWorld(true);
+      if (this.crept[i] < .8) p.keepOut(leg, UP, this.s3.copy(to).setY(this.road));
     }
   }
 
@@ -265,6 +383,8 @@ export class KiteWreck {
     kite.root.position.copy(this.kiteFrom).add(this.s2.copy(this.at).sub(this.hipsFrom)); kite.root.updateMatrixWorld(true);
     const ease = 1 - Math.exp(-rate * dt);
     this.bar.lerp(toward, ease); this.barTurn.slerp(turn, ease);
+    // (a wall stops the bar as well as him)
+    if (this.kind === 'wall') this.bar.addScaledVector(this.n, Math.max(0, .12 - this.s2.copy(this.bar).sub(this.face).dot(this.n)));
     for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 2; i++) {
       if (!this.held[i]) continue;
       kite.placeBar(this.bar, this.barTurn);
@@ -288,6 +408,20 @@ export class KiteWreck {
 
   // ------------------------------------------------------------------------------------------------ the deck
 
+  /** Lying or sliding he is heavier than it is: what of him comes against his loose deck knocks it out of the way. */
+  private shove(p: KitePuppet): void {
+    const deck = this.deckGone && !this.broken ? this.host.looseDeck() : null;
+    if (!deck) return;
+    const along = this.s3.set(0, 0, 1).applyQuaternion(deck.quaternion);
+    for (const part of [p.skull, p.chest, p.hips]) {
+      const away = this.s2.copy(deck.position).sub(this.scratch.setFromMatrixPosition(part.matrixWorld));
+      away.addScaledVector(along, clamp(-away.dot(along), -.33, .33));
+      if (away.length() > .45) continue;
+      if (Math.hypot(away.x, away.z) < .02) away.copy(this.R);
+      away.setY(0).normalize();
+      this.host.shoveDeck(away, Math.max(0, this.v.dot(away)) + 2.6);
+    }
+  }
   private throwDeck(p: KitePuppet, velocity: THREE.Vector3, spin: THREE.Vector3): void {
     if (this.deckGone) return;
     this.deck(p);
@@ -362,6 +496,9 @@ export class KiteWreck {
   private wall(f: KiteStageFrame, p: KitePuppet): void {
     const dt = f.dt, n = this.n, into = this.scratch.copy(this.at).sub(this.face).dot(n);
     const front = n.clone().multiplyScalar(-1), REST = .21;
+    // (whatever part of him it caught, it stops all of him: across, until there is wall behind his chest)
+    const across = this.aside * (1 - Math.exp(-24 * dt));
+    this.at.addScaledVector(this.R, across); this.aside -= across;
     if (this.phase === 0) {
       // On it in two or three steps. He sees it.
       this.go(POSES.brace, 34, .7);
@@ -369,7 +506,7 @@ export class KiteWreck {
       const step = Math.max(7, this.pace) * dt;
       this.at.addScaledVector(n, -Math.min(step, Math.max(0, into - REST))); this.at.y += 1.6 * dt;
       this.deckAt.addScaledVector(n, -Math.min(step, Math.max(0, this.s2.copy(this.deckAt).sub(this.face).dot(n) - .70)));
-      this.figure(f, p); this.deck(p);
+      this.figure(f, p); this.clearWall(p, false); this.deck(p);
       this.haul(p, this.s2.copy(this.at).addScaledVector(UP, 1.15).addScaledVector(n, -.02).clone(), this.barTurn, dt, 30);
       if (into - step <= REST + .02 || this.since > .14) {
         this.next();
@@ -390,10 +527,10 @@ export class KiteWreck {
       this.long = { torso: -.15, arms: [this.flown ? .1 : .9, this.flown ? .1 : .9], legs: [.25, .25], skull: .75 };
       this.at.addScaledVector(n, REST - into);
       this.at.y -= .22 * dt;
-      this.bear(front, UP, 30, dt);
+      this.bear(front, UP.clone().addScaledVector(this.R, this.aside), 30, dt);
       const shiver = Math.exp(-9 * this.since) * .05;
       this.at.addScaledVector(this.R, Math.sin(this.since * 88) * shiver * .5); this.at.y += Math.cos(this.since * 88) * shiver * .3;
-      this.figure(f, p);
+      this.figure(f, p); this.clearBoth(p);
       if (!this.flown) {
         this.haul(p, this.at.clone().addScaledVector(UP, 1.75).addScaledVector(n, -.02), this.barTurn, dt, 22);
         if (this.since > .13) { this.letGo(.7); this.arm[0].v = this.arm[1].v = -16; }
@@ -411,7 +548,7 @@ export class KiteWreck {
       this.v.y = -Math.min(3.4, .5 + this.since * 7.5) * catches;
       this.at.y += this.v.y * dt; this.at.addScaledVector(n, REST + .10 * deep - into);
       this.bear(front, UP.clone().addScaledVector(this.R, this.side * .16 * smooth(this.since / .4)), 9, dt);
-      this.figure(f, p); this.stick(p, smooth(this.since / .5));
+      this.figure(f, p); this.clearBoth(p); this.stick(p, smooth(this.since / .5));
       if (Math.floor(this.since * 60) % 5 === 0) this.host.puff('dustSkid', this.scratch.copy(this.at).addScaledVector(n, -.15).addScaledVector(UP, .3), 1, .7);
       if (high < .52 || this.since > .55) { this.next(); this.hipsFrom.copy(this.at); this.spin.set(0, 0, 0); this.rest.copy(this.at); this.look(); }
       return;
@@ -429,7 +566,7 @@ export class KiteWreck {
       this.go(POSES.supine, 11 + 6 * u, .55); this.long = { torso: 0, arms: [.1, .1], legs: [.2, .2], skull: 0 };
       this.at.copy(this.rest).addScaledVector(n, .92 * u); this.at.y = lerp(this.rest.y, this.floor + .20, u * u) + .10 * Math.sin(u * Math.PI);
       this.bear(front.multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(n, Math.sin(a)), 40, dt);
-      this.figure(f, p); this.clearFloor(p);
+      this.figure(f, p); this.clearBoth(p, false, true);
       if (u >= 1) {
         this.next(); this.v.set(0, 1.9, 0);
         this.jolt(UP.clone().multiplyScalar(6), p, .7); this.torso.v = -14;
@@ -448,9 +585,13 @@ export class KiteWreck {
       if (this.held[i] && !this.flown) continue;
       const tip = p.arms[i].tip.getWorldPosition(this.palms[i]);
       if (slide > 0) tip.y = lerp(this.wallPalm[i].y, tip.y, .35 + .4 * slide);
-      tip.addScaledVector(this.n, .05 - this.s2.copy(tip).sub(this.face).dot(this.n));
+      tip.addScaledVector(this.n, .06 - this.s2.copy(tip).sub(this.face).dot(this.n));
       p.reach(p.arms[i], tip, p.arms[i].mid.getWorldPosition(this.s2).addScaledVector(this.R, i === 0 ? .3 : -.3).addScaledVector(this.n, .1), p.arms[i].tip);
-      p.openHand(i, 1);
+      // (the palm is the +Z of his wrist: square to it, however his arm has come round)
+      p.arms[i].root.updateMatrixWorld(true);
+      p.turn(p.arms[i].end, this.q1.setFromUnitVectors(this.s2.set(0, 0, 1).applyQuaternion(p.turnOf(p.arms[i].end)), this.s3.copy(this.n).negate()));
+      p.arms[i].end.updateMatrixWorld(true);
+      p.openHand(i, 1); p.keepOut(p.arms[i], this.n, this.face);
     }
   }
   /** Down, with one small bounce left in him. */
@@ -462,7 +603,7 @@ export class KiteWreck {
     this.v.x *= slow; this.v.z *= slow;
     if (this.at.y < this.floor + lie) { this.at.y = this.floor + lie; if (this.v.y < -2.2) this.v.y *= -.28; else this.v.y = 0; }
     this.bear(front, crown, 14, dt);
-    this.figure(f, p); this.clearFloor(p); this.deck(p);
+    this.figure(f, p); this.clearFloor(p, true); this.deck(p);
   }
 
   /** TRIP. His feet stop. He is drawn out flat behind the bar, over it, down on his belly and along. */
@@ -475,8 +616,10 @@ export class KiteWreck {
       const crown = F.clone().multiplyScalar(Math.sin(a)).addScaledVector(UP, Math.cos(a));
       this.at.lerp(this.s2.copy(feet).addScaledVector(crown, .92).setY(Math.max(feet.y + .92 * Math.cos(a), this.top + .34 * u)), .35 + .65 * u);
       this.bear(F.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, -Math.sin(a)), crown, 34, dt);
+      // (the deck comes up on its front wheels)
       this.deckTurn.premultiply(this.q1.setFromAxisAngle(R, -2.6 * dt));
-      this.figure(f, p); this.deck(p);
+      this.deckAt.y = this.road + Math.max(0, deckDip(this.deckTurn) - deckDip(this.picture.boardTurn));
+      this.figure(f, p); this.stuck(p, dt); this.deck(p);
       this.haul(p, this.at.clone().addScaledVector(crown, 1.35).addScaledVector(F, .4), this.barTurn, dt);
       if (this.since <= dt * 1.5) { this.host.sound('skateHalt', .8, .85); this.host.sound('crateBounce', .5, .7); this.host.sparks(12, 0xffc887, .6, this.deckAt); }
       if (u >= 1) {
@@ -492,10 +635,10 @@ export class KiteWreck {
       this.bear(F.clone().multiplyScalar(Math.cos(lie)).addScaledVector(UP, -Math.sin(lie)), F.clone().multiplyScalar(Math.sin(lie)).addScaledVector(UP, Math.cos(lie)), 16, dt);
       const kick = Math.sin(this.since * 26) * .35;
       this.turns[14].multiply(this.q1.setFromAxisAngle(this.s3.set(1, 0, 0), kick * dt * 9)); this.turns[17].multiply(this.q1.setFromAxisAngle(this.s3, -kick * dt * 9));
-      this.figure(f, p);
+      this.figure(f, p); this.stuck(p, dt);
       this.haul(p, this.at.clone().addScaledVector(F, 1.7).addScaledVector(UP, .25 - .1 * lie), this.barTurn, dt);
-      this.look(.3);
-      if (this.at.y < this.floor + .27 && this.v.y < 0) {
+      this.lookOver(.3);
+      if (!this.drowned(.27) && this.at.y < this.floor + .27 && this.v.y < 0) {
         this.next();
         this.jolt(UP.clone().multiplyScalar(-this.v.y * 1.1).addScaledVector(F, -3.5), p, .9);
         this.v.y = 1.7; this.v.multiplyScalar(.86); this.torso.v = -22; this.skull.v = 12;
@@ -510,9 +653,9 @@ export class KiteWreck {
     this.v.y -= GRAVITY * dt; this.at.addScaledVector(this.v, dt);
     const flatV = Math.hypot(this.v.x, this.v.z), slow = flatV > 0 ? Math.max(0, 1 - 13.5 * dt / flatV) : 0;
     this.v.x *= slow; this.v.z *= slow;
-    this.look(.4);
+    this.lookOver(.4);
     const lie = .19 + .05 * over;
-    if (this.at.y < this.floor + lie) { this.at.y = this.floor + lie; if (this.v.y < -2) { this.v.y *= -.25; this.host.puff('dustLand', this.scratch.copy(this.at).setY(this.floor + .05), 3, .7); } else this.v.y = 0; }
+    if (!this.drowned(lie) && this.at.y < this.floor + lie) { this.at.y = this.floor + lie; if (this.v.y < -2) { this.v.y *= -.25; this.host.puff('dustLand', this.scratch.copy(this.at).setY(this.floor + .05), 3, .7); } else this.v.y = 0; }
     const tip = Math.PI / 2 + .28 * over;
     this.bear(F.clone().multiplyScalar(Math.cos(tip)).addScaledVector(UP, -Math.sin(tip)), F.clone().multiplyScalar(Math.sin(tip)).addScaledVector(UP, Math.cos(tip)).addScaledVector(R, this.side * .22 * smooth(this.since / .5)), 15, dt);
     this.figure(f, p);
@@ -600,13 +743,25 @@ export class KiteWreck {
         this.throwDeck(p, F.clone().multiplyScalar(this.pace * .72).addScaledVector(n, .5).addScaledVector(UP, 1.6), F.clone().multiplyScalar(-this.side * 3).addScaledVector(UP, this.side * 1.5));
         this.torso.v = -14; this.host.sound('bodySlam', .7, 1.15);
       }
+      // It goes where the wall goes, round a bend and down a hill, and where the wall ends it lets go of him.
+      // (hard up against it there may be no road under him, only the gap it stops short by)
+      this.look();
+      if (Math.abs(this.floor - this.road) < .3) { this.at.y += this.floor - this.road; this.road = this.floor; }
+      const foot = this.at.clone().setY(this.road);
+      const hit = this.host.wall(foot.clone().addScaledVector(n, .5), foot.clone().addScaledVector(n, -1.1), .8, 1.3);
+      // (one that turns into him takes him round with it; past a corner, or where it steps back, he goes straight on)
+      const on = !!hit && hit.normal.dot(n) > .6 && hit.normal.dot(F) < .25 && this.s2.copy(this.face).sub(hit.point).dot(n) < .35;
+      if (on) {
+        this.face.copy(hit.point); n.copy(hit.normal).setY(0).normalize();
+        F.addScaledVector(n, -F.dot(n)).normalize(); this.R.set(-F.z, 0, F.x);
+      }
       const u = clamp(this.since / GRIND, 0, 1), speed = Math.max(4.5, lerp(this.pace, 4.5, smooth(u * 1.5)));
       this.at.addScaledVector(F, speed * dt); this.at.y += (this.since < .1 ? .8 : -.35) * dt;
       const off = .27 + .02 * Math.sin(this.since * 90);
       this.at.addScaledVector(n, (off - this.s2.copy(this.at).sub(this.face).dot(n)) * (1 - Math.exp(-24 * dt)));
       // The side against it is held back, so he rolls that way along it: face to it, then his back, then face again.
       const roll = -this.side * (.5 * u + .5 * u * u) * Math.PI * 1.9;
-      const front = F.clone().applyAxisAngle(UP, -roll), tilt = UP.clone().addScaledVector(F, .42 - .2 * u).addScaledVector(n, .12);
+      const front = F.clone().applyAxisAngle(UP, -roll), tilt = UP.clone().addScaledVector(F, .42 - .2 * u).addScaledVector(n, .42);
       this.bear(front, tilt, 30, dt);
       this.go(POSES.drag, 18, .4); this.long = { torso: .25 + .25 * Math.sin(this.since * 70), arms: [this.flown ? .1 : .9, this.flown ? .1 : .9], legs: [.3, .3], skull: .2 };
       this.figure(f, p);
@@ -616,11 +771,15 @@ export class KiteWreck {
         if (this.held[near] && this.since > .05) this.lose(near);
         if (this.since > .22) this.letGo(.7);
       }
+      this.clearBoth(p, true, false, true);
       const mark = this.at.clone().addScaledVector(n, -off + .03);
-      this.host.sparks(3, 0xffc078, 2.4, mark.clone().addScaledVector(UP, .55)); this.host.sparks(2, 0xffe2b0, 1.8, mark.clone().addScaledVector(UP, -.1));
-      if (Math.floor(this.since * 60) % 3 === 0) this.host.puff('dustSkid', mark, 1, 1.3);
-      if (u >= 1) {
-        this.next(); this.v.copy(F).multiplyScalar(4.6).addScaledVector(n, 3.1); this.v.y = 5.0;
+      if (on) {
+        this.host.sparks(3, 0xffc078, 2.4, mark.clone().addScaledVector(UP, .55)); this.host.sparks(2, 0xffe2b0, 1.8, mark.clone().addScaledVector(UP, -.1));
+        if (Math.floor(this.since * 60) % 3 === 0) this.host.puff('dustSkid', mark, 1, 1.3);
+      }
+      if (u >= 1 || !on && this.since > .10) {
+        this.letGo(.7);
+        this.next(); this.v.copy(F).multiplyScalar(Math.max(4.6, .7 * speed)).addScaledVector(n, 3.1); this.v.y = 5.0;
         this.heading = -roll; this.whirl = this.side * 17;
         this.host.sound('woosh', .6, .9); this.host.puff('dustLand', mark, 5, 1.2);
       }
@@ -630,7 +789,7 @@ export class KiteWreck {
     this.heading += this.whirl * dt;
     const down = this.phase > 1, back = down ? 1 : smooth(this.since / .36), a = back * Math.PI / 2 * (down ? 1 : .94);
     const face = F.clone().applyAxisAngle(UP, this.heading), fling = clamp(Math.abs(this.whirl) / 12, 0, 1);
-    this.go(down && fling < .3 ? POSES.supine : POSES.star, down ? 13 : 20, .5);
+    this.go(!down ? POSES.star : fling < .3 ? POSES.supine : POSES.whirl, down ? 13 : 20, .5);
     this.long = { torso: .3 * fling, arms: [.9 * fling, .9 * fling], legs: [.6 * fling, .6 * fling], skull: 0 };
     this.v.y -= GRAVITY * dt; this.at.addScaledVector(this.v, dt); this.look(.4);
     if (down) {
@@ -641,7 +800,7 @@ export class KiteWreck {
     }
     const gap = this.s2.copy(this.at).sub(this.face).dot(n);
     if (gap < .55) this.at.addScaledVector(n, .55 - gap);
-    if (this.at.y < this.floor + .20) {
+    if (!this.drowned(.2) && this.at.y < this.floor + .20) {
       this.at.y = this.floor + .20;
       if (!down) {
         this.next(); this.jolt(UP.clone().multiplyScalar(6), p, .6); this.torso.v = -14; this.v.y = 1.5;
@@ -649,7 +808,7 @@ export class KiteWreck {
       } else this.v.y = 0;
     }
     this.bear(face.clone().multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)), UP.clone().multiplyScalar(Math.cos(a)).addScaledVector(face, -Math.sin(a)), 60, dt);
-    this.figure(f, p); this.clearFloor(p);
+    this.figure(f, p); if (gap < 1.3) this.clearBoth(p, true, true, gap < .8); else this.clearFloor(p, true);
   }
 
   /** CRUSH. Under it, then as flat as the road; what will not fit sticks out of the back. */
@@ -665,15 +824,22 @@ export class KiteWreck {
       this.go(POSES.cower, 30, .75); this.long = { torso: -.5, arms: [-.3, -.3], legs: [-.4, -.4], skull: 0 };
       this.at.addScaledVector(F, Math.min(this.pace, 8) * .35 * dt); this.at.y = lerp(this.at.y, Math.max(this.floor + .3, box.min.y - .85), 1 - Math.exp(-26 * dt));
       this.bear(F.clone().addScaledVector(UP, -.25), UP.clone().addScaledVector(F, .3), 14, dt);
-      this.figure(f, p);
+      this.figure(f, p); p.headUnder(box.min.y - .03, 1, .38);
       this.haul(p, this.at.clone().addScaledVector(F, .9).addScaledVector(UP, .35), this.barTurn, dt);
-      this.throwDeck(p, F.clone().multiplyScalar(-8.5).addScaledVector(UP, 2.2).addScaledVector(this.R, this.side * 2.2), UP.clone().multiplyScalar(this.side * 11).addScaledVector(F, 2));
+      this.deckAt.addScaledVector(F, Math.min(this.pace, 8) * .35 * dt); this.deck(p);
       if (gap < .75 || this.since > .22) {
         this.next(); this.letGo(.8); this.torso.v = 30; this.arm[0].v = this.arm[1].v = 26; this.leg[0].v = this.leg[1].v = 30;
         const at = this.at.clone().addScaledVector(F, -edge).setY(this.floor + .05);
         this.host.puff('dustRing', at, 3, 1.6); this.host.puff('dustLandHeavy', at, 9, 1.6); this.host.sound('bodySlam', 1, .7); this.host.sound('crunch', .8, .8);
       }
       return;
+    }
+    if (!this.deckGone) {
+      // (his deck is out of the back of it like a pip)
+      const under = this.s3.copy(this.deckAt).sub(middle).dot(F) + half, on = this.since <= dt * 1.5 ? Math.min(under, .3) : under;
+      this.deckAt.addScaledVector(F, on - under - 15 * dt).setY(this.floor);
+      if (on - 15 * dt < -.7) this.throwDeck(p, F.clone().multiplyScalar(-4.6).addScaledVector(UP, 2.9).addScaledVector(this.R, this.side * 1.5), UP.clone().multiplyScalar(this.side * 11).addScaledVector(F, 2));
+      else this.deck(p);
     }
     const lifted = gap > .22 && this.since > .3;
     // Laid out under it with his shins in the daylight.
@@ -689,43 +855,63 @@ export class KiteWreck {
     this.bear(UP.clone().multiplyScalar(-1).addScaledVector(F, .02), F, 40, dt);
     if (lifted && this.spent > .16 && this.phase === 1) { this.phase = 2; this.torso.v = -20; this.jolt(UP.clone().multiplyScalar(5), p, .7); this.host.sound('bouncyBounce', .4, .8); }
     if (this.spent > .34) this.break('crush', new THREE.Vector3());
-    this.figure(f, p);
+    this.figure(f, p); if (gap > .3 && !lifted) p.headUnder(box.min.y - .03, 1, .38);
   }
 
   /** FALL. The lines come tight and fetch him back up, all the length of him, to where he can see what he missed. One
    * hand goes, and that brings him round to face us; then the other does. */
   private fall(f: KiteStageFrame, p: KitePuppet): void {
     const dt = f.dt, F = this.F, R = this.R, s = this.side, first = s > 0 ? 0 : 1, last = 1 - first;
-    this.deckAt.addScaledVector(F, 3 * dt).addScaledVector(UP, -(5 + 21 * this.t) * dt).addScaledVector(R, s * dt);
-    this.deckTurn.premultiply(this.q1.setFromAxisAngle(R, -4 * dt)).premultiply(this.q1.setFromAxisAngle(F, 6.5 * s * dt));
+    this.deckGoes(dt);
     if (this.phase === 0) {
       const t = this.since;
       if (t <= dt * 1.5) {
-        this.fetch = clamp(f.road + .1 - this.at.y, 1.1, 5.4); this.v.y = Math.max(this.v.y, -15);
+        // (no higher than lets him be seen to come down again)
+        const low = this.bottom;
+        this.fetch = clamp(Math.min(f.road + .1, low ? low.y + 4.7 : Infinity) - this.at.y, .9, 5.4); this.v.y = Math.max(this.v.y, -15);
         this.host.sound('skateTransition', .5, .6);
+        if (low && this.at.y - 1.1 < low.y) { if (low.wet) this.spray(this.at, low.y, .7); else this.host.puff('dustLandHeavy', this.scratch.copy(this.at).setY(low.y + .05), 6, 1.2); }
       }
-      const goal = this.hipsFrom.y + this.fetch * smooth((t - .05) / .40), pull = goal - this.at.y;
+      const goal = this.hipsFrom.y + this.fetch * smooth((t - .03) / .30), pull = goal - this.at.y;
       this.v.y += (pull * 260 - this.v.y * 19) * dt; this.v.x *= 1 - 6 * dt; this.v.z *= 1 - 6 * dt;
       this.at.addScaledVector(this.v, dt); this.keepOff(F);
-      const long = clamp(.25 + pull * .9, .1, 1.25), legs = smooth((t - .30) / .16), swing = Math.sin(t * 8) * .20 * s * smooth(t / .2);
+      const long = clamp(.25 + pull * .9, .1, 1.25), legs = smooth((t - .20) / .13), swing = Math.sin(t * 8) * .20 * s * smooth(t / .2);
       this.go(POSES.hang, 14, .42); this.long = { torso: long, arms: [long, long], legs: [long * .8, long * .8], skull: 0 };
       this.pedal(legs, dt);
       const crown = UP.clone().addScaledVector(R, swing).addScaledVector(F, .10);
       this.bear(F, crown, 13, dt);
       this.figure(f, p); this.deck(p);
-      this.haul(p, this.at.clone().addScaledVector(crown.normalize(), 1.62).addScaledVector(F, .20), this.barFlat(), dt, 24);
-      if (t > .54) { this.next(); this.lose(first); this.grip.copy(this.host.kite()!.gripPoint(last, this.s2)); this.host.sound('skateTransition', .4, 1.5); }
+      // (the bar goes first, and he is what hangs off it)
+      const above = this.at.clone().addScaledVector(crown.normalize(), 1.72).addScaledVector(F, .20 * legs);
+      above.y += Math.max(0, pull) + .5 * (1 - legs);
+      this.haul(p, above, this.barFlat(), dt, 70);
+      if (t > .38) { this.next(); this.lose(first); this.grip.copy(this.host.kite()!.gripPoint(last, this.s2)); this.host.sound('skateTransition', .4, 1.5); }
       return;
     }
     if (this.phase === 1) {
       const t = this.since;
       this.grip.y -= (.2 + 1.2 * t) * dt; this.grip.addScaledVector(F, .8 * dt);
-      this.cling(f, p, first, this.grip, .46 * (last === 0 ? 1 : -1) * Math.cos(t * 8.5) * Math.exp(-1.6 * t), 2.75 * smooth(t / .36));
+      this.cling(f, p, first, this.grip, .46 * (last === 0 ? 1 : -1) * Math.cos(t * 8.5) * Math.exp(-1.6 * t), 2.75 * smooth(t / .30));
       this.deck(p);
-      if (t > .46) this.slip(last);
+      if (t > .35) this.slip(last);
       return;
     }
     this.plunge(f, p);
+  }
+  /** The deck has gone ahead of him. In the sea it comes back up, and floats. */
+  private deckGoes(dt: number): void {
+    const low = this.deckLow ??= this.bottom, v = this.deckV, at = this.deckAt;
+    if (this.t <= dt * 1.5) v.set(this.F.x * 3 + this.R.x * this.side, Math.min(-6, this.v.y), this.F.z * 3 + this.R.z * this.side);
+    const under = low ? low.y + .04 - at.y : -1;
+    if (low?.wet && under > 0) {
+      if (v.y < -3) this.spray(at, low.y, .35);
+      v.y += (clamp(under * 60, 0, 46) - v.y * 5.5) * dt; v.x *= 1 - 2.5 * dt; v.z *= 1 - 2.5 * dt;
+      this.deckTurn.slerp(this.q1.setFromUnitVectors(UP, this.s3.set(0, 1, 0).applyQuaternion(this.deckTurn).setY(0).multiplyScalar(.12).setY(1).normalize()).multiply(this.barFlat()), 1 - Math.exp(-7 * dt));
+    } else {
+      v.y -= GRAVITY * dt;
+      this.deckTurn.premultiply(this.q1.setFromAxisAngle(this.R, -4 * dt)).premultiply(this.q1.setFromAxisAngle(this.F, 6.5 * this.side * dt));
+    }
+    at.addScaledVector(v, dt);
   }
   /** He goes no further along than the next wall. */
   private keepOff(way: THREE.Vector3): void {
@@ -764,9 +950,9 @@ export class KiteWreck {
   }
   /** Nothing to hold on to. A moment before he believes it, and then away on his back, still reaching. */
   private plunge(f: KiteStageFrame, p: KitePuppet): void {
-    const dt = f.dt, F = this.F, t = this.since, back = 1.30 * smooth((t - .04) / .45);
+    const dt = f.dt, F = this.F, t = this.since, back = 1.30 * smooth((t - .02) / .42);
     this.go(POSES.drop, 10, .4); this.long = { torso: .2 + .3 * back, arms: [.6, .6], legs: [.35, .35], skull: 0 };
-    if (t > .09) this.v.y -= GRAVITY * dt;
+    if (t > .06) this.v.y -= GRAVITY * dt;
     this.at.addScaledVector(this.v, dt); this.keepOff(F); this.look(.2);
     this.pedal(1, dt, 27);
     for (const [i, w] of [[8, 1], [11, -1]] as const) this.turns[i].multiply(this.q1.setFromAxisAngle(this.s3.set(1, 0, 0), Math.sin(this.t * 29) * w * dt * 9));

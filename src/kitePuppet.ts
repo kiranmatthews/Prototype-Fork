@@ -75,6 +75,8 @@ export class KitePuppet {
   readonly joints: readonly THREE.Object3D[];
   readonly hips: THREE.Object3D; readonly spine: THREE.Object3D; readonly chest: THREE.Object3D; readonly head: THREE.Object3D;
   readonly rider: THREE.Object3D;
+  /** The middle of his skull, and what the whole of it hangs from. */
+  readonly skull: THREE.Object3D; readonly skullRoot: THREE.Object3D;
   readonly board: THREE.Object3D | null;
   /** His right and his left, the order the kite's bar takes them in. */
   readonly arms: readonly [KiteLimb, KiteLimb];
@@ -99,6 +101,8 @@ export class KitePuppet {
     this.joints = KITE_JOINTS.map(get);
     this.rider = get('procedural-rider');
     this.hips = get('hips'); this.spine = get('spine'); this.chest = get('chest'); this.head = get('head');
+    this.skull = body.getObjectByName('socket-head-visual-center') ?? this.head;
+    this.skullRoot = body.getObjectByName('head-presentation') ?? this.head;
     this.board = body.getObjectByName('board') ?? null;
     const arm = (side: string): KiteLimb => ({ root: get(`shoulder-${side}`), mid: get(`elbow-${side}`), end: get(`wrist-${side}`), tip: get(`socket-grip-${side}`) });
     const leg = (side: string): KiteLimb => ({ root: get(`hip-${side}`), mid: get(`knee-${side}`), end: get(`ankle-${side}`), tip: get(`socket-foot-${side}`) });
@@ -205,6 +209,11 @@ export class KitePuppet {
         if (morphs?.length) morphs[0] = stretchableBoneVolumeMorphInfluence(bone, stretchableBoneShaftLengthRatio(bone, from, to), morphs[0]);
       }
       this.joint(`${mid}-${side}`).position.y *= used;
+      // (what he wears on it goes with it, or it comes away at the ankle: the sock, and the hem of his shorts)
+      for (const worn of this.joint(`${root}-${side}`).children) if ((worn as THREE.Mesh).isMesh) {
+        worn.position.y *= used; worn.scale.multiply(this.v.set(1 / Math.sqrt(used), used, 1 / Math.sqrt(used)));
+      }
+      if (root === 'hip') this.hem(side, (this.body.getObjectByName(`shorts-leg-length-${side}`)?.scale.y ?? 1) * used);
     }
     const k = THREE.MathUtils.clamp(lengths['deform.torso.length'] ?? 1, .55, 1.5);
     if (Math.abs(k - 1) < 1e-4) return;
@@ -212,14 +221,21 @@ export class KitePuppet {
     const morphs = (this.body.getObjectByName('meshy-torso-surface') as THREE.Mesh | undefined)?.morphTargetInfluences;
     if (morphs && morphs.length >= 2) for (const i of [0, 1]) morphs[i] = (1 + morphs[i]) / Math.sqrt(meshyTorsoLengthRatio(k)) - 1;
   }
+  /** (as MeshyShortsComponent.setLegStretch: cloth lengthens with a thigh and folds over a short one) */
+  private hem(side: string, k: number): void {
+    const leg = this.body.getObjectByName(`shorts-leg-length-${side}`);
+    if (leg) leg.scale.y = THREE.MathUtils.clamp(k, 1, 1.75);
+  }
   /** Every joint of him at once: turned so, set where it is his own (`homes`), its segments this many times that
    * length. Nothing is left of the pose the game drew. */
   pose(turns: readonly THREE.Quaternion[], homes: readonly THREE.Vector3[], lengths: Readonly<Record<string, number>>): void {
-    // (his own lengths first, whatever they were drawn at, and then these)
-    const own: Record<string, number> = {};
-    for (const side of ['right', 'left'] as const) for (const [control, root] of [['arm.upper', 'shoulder'], ['arm.lower', 'elbow'], ['leg.upper', 'hip'], ['leg.lower', 'knee']]) {
+    // (his own lengths first, whatever they were drawn at, and then these. A bone is as long as its joints are apart
+    // on him, which is not how long it was modelled: any less and his shins stop short of his shoes)
+    const own: Record<string, number> = {}, LIMBS = [['arm.upper', 'shoulder', 'elbow'], ['arm.lower', 'elbow', 'wrist'], ['leg.upper', 'hip', 'knee'], ['leg.lower', 'knee', 'ankle']];
+    const far = (name: string): number => homes[(KITE_JOINTS as readonly string[]).indexOf(name)].y;
+    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of LIMBS) {
       const bone = directStretchableBones(this.joint(`${root}-${side}`))[0], id = `deform.${control}.${side}.length`;
-      own[id] = (lengths[id] ?? 1) / (bone ? stretchableBoneLengthScale(bone) : 1);
+      own[id] = (lengths[id] ?? 1) * (bone ? Math.abs(far(`${mid}-${side}`)) / (bone.metadata.baseLength * stretchableBoneLengthScale(bone)) : 1);
     }
     const chest = this.joint('chest').position.y, home = homes[3].y;
     own['deform.torso.length'] = (lengths['deform.torso.length'] ?? 1) * (Math.abs(chest) > .02 ? home / chest : 1);
@@ -227,14 +243,35 @@ export class KitePuppet {
     this.joints.forEach((node, i) => { node.position.copy(homes[i]); node.quaternion.copy(turns[i]); });
     const torso = THREE.MathUtils.clamp(lengths['deform.torso.length'] ?? 1, .55, 1.5);
     for (const name of ['chest', 'neck', 'clavicle-right', 'clavicle-left']) this.joint(name).position.y *= torso;
-    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of [['arm.upper', 'shoulder', 'elbow'], ['arm.lower', 'elbow', 'wrist'], ['leg.upper', 'hip', 'knee'], ['leg.lower', 'knee', 'ankle']]) {
-      const bone = directStretchableBones(this.joint(`${root}-${side}`))[0];
-      this.joint(`${mid}-${side}`).position.y *= bone ? stretchableBoneLengthScale(bone) : lengths[`deform.${control}.${side}.length`] ?? 1;
+    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of LIMBS) {
+      const bone = directStretchableBones(this.joint(`${root}-${side}`))[0], end = this.joint(`${mid}-${side}`);
+      end.position.y = bone ? Math.sign(end.position.y) * bone.metadata.baseLength * stretchableBoneLengthScale(bone) : end.position.y * (lengths[`deform.${control}.${side}.length`] ?? 1);
+      if (root === 'hip') this.hem(side, lengths[`deform.${control}.${side}.length`] ?? 1);
     }
   }
   /** Squash the skull alone: across, up and out of the face. */
   squashHead(x: number, y: number, z: number): void {
-    this.body.getObjectByName('head-presentation')?.scale.multiply(this.v.set(x, y, z));
+    this.skullRoot.scale.multiply(this.v.set(x, y, z));
+  }
+  /** Press his skull to this much of its height as he holds it, whichever way up that is, and out to the sides. */
+  pressHead(height: number): void {
+    const root = this.skullRoot, turn = this.turnOf(root, this.q), up = this.v.set(0, 1, 0).applyQuaternion(turn.invert());
+    const wide = 1 + .38 * (1 - height), along = (part: number): number => THREE.MathUtils.lerp(wide, height, part * part);
+    root.scale.multiply(this.v2.set(along(up.x), along(up.y), along(up.z)));
+    root.updateMatrixWorld(true);
+  }
+  /** Get his skull in below this height: his chin in, and what still sticks up of it pressed down. It has `height` of
+   * its own left as he comes to it; how much it has after is given back. */
+  headUnder(y: number, height = 1, least = .46): number {
+    const down = new THREE.Vector3(0, -1, 0), under = this.skull.getWorldPosition(new THREE.Vector3()).setY(y);
+    this.headOut(down, under, .7);
+    for (let pass = 0; pass < 3 && height > least + .01; pass++) {
+      const deep = -this.clearance(down, under, this.head);
+      if (deep < .015) break;
+      const more = THREE.MathUtils.clamp(1 - deep / Math.max(.2, y + deep - this.skullRoot.getWorldPosition(this.v).y), least / height, 1);
+      this.pressHead(more); height *= more;
+    }
+    return height;
   }
   /** Open a gloved hand from its grip: 0 closed on the bar, 1 flat. */
   openHand(hand: number, amount: number): void {
@@ -257,6 +294,42 @@ export class KitePuppet {
     return Number.isFinite(d) ? d : 0;
   }
 
+  /** Keep a hand, or a foot to its toes, out of the surface facing `n` that goes through `on`. */
+  keepOut(limb: KiteLimb, n: THREE.Vector3, on: THREE.Vector3): void {
+    const foot = limb === this.legs[0] || limb === this.legs[1], tip = foot ? limb.end : limb.tip;
+    const push = (by: number): void => {
+      const to = tip.getWorldPosition(new THREE.Vector3()).addScaledVector(n, by);
+      this.reach(limb, to, limb.mid.getWorldPosition(new THREE.Vector3()).addScaledVector(n, .3), tip);
+      limb.root.updateMatrixWorld(true);
+    };
+    const near = (foot ? .10 : .06) - tip.getWorldPosition(this.v).sub(on).dot(n);
+    if (near > 0) push(near);
+    for (let pass = 0; pass < 3; pass++) {
+      const deep = -this.clearance(n, on, limb.end);
+      if (deep < .012) return;
+      const toe = limb.tip.getWorldPosition(new THREE.Vector3()).sub(limb.end.getWorldPosition(this.v));
+      if (toe.dot(n) > 0 || !foot && pass > 1) { push(deep); continue; }
+      // (his shoes are long, and so are his fingers: one that points into it is laid along it)
+      const axis = toe.cross(n);
+      if (axis.lengthSq() < 1e-6) axis.set(1, 0, 0).applyQuaternion(this.turnOf(limb.end));
+      this.turn(limb.end, new THREE.Quaternion().setFromAxisAngle(axis.normalize(), Math.min(.8, deep / (foot ? .32 : .24))));
+      limb.end.updateMatrixWorld(true);
+    }
+  }
+  /** His skull is bigger than he is: tucked in, at most so far, until it lies on that surface and not in it. */
+  headOut(n: THREE.Vector3, on: THREE.Vector3, most = 1): void {
+    const neck = this.joint('neck');
+    for (let pass = 0; pass < 4 && most > .01; pass++) {
+      const deep = -this.clearance(n, on, this.head);
+      if (deep < .02) return;
+      const axis = this.skull.getWorldPosition(new THREE.Vector3()).sub(neck.getWorldPosition(this.v)).cross(n);
+      if (axis.lengthSq() < 1e-6) return;
+      const by = Math.min(most, .45, deep / .42), turn = new THREE.Quaternion().setFromAxisAngle(axis.normalize(), by / 2);
+      this.turn(neck, turn); this.turn(this.head, turn); neck.updateMatrixWorld(true);
+      most -= by;
+    }
+  }
+
   /** Turn his front to `front`, his crown to `crown`. */
   static facing(front: THREE.Vector3, crown: THREE.Vector3, out = new THREE.Quaternion()): THREE.Quaternion {
     const z = front.clone().normalize(), x = new THREE.Vector3().crossVectors(crown, z);
@@ -264,6 +337,14 @@ export class KitePuppet {
     x.normalize();
     return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z));
   }
+}
+
+/** Where the wheels of his deck are: this far fore and aft of the middle of it, and to either side. */
+export const WHEELS = .476, TRACK = .15;
+/** How far below the middle of it, turned so, the lowest of them is. */
+export function deckDip(turn: THREE.Quaternion): number {
+  const across = new THREE.Vector3(1, 0, 0).applyQuaternion(turn).y, along = new THREE.Vector3(0, 0, 1).applyQuaternion(turn).y;
+  return Math.abs(across) * TRACK + Math.abs(along) * WHEELS;
 }
 
 /** The whole of him at one moment, in the world, so that a fall can start from exactly what was last on the screen. */
