@@ -178,10 +178,10 @@ const phrase = (id: string, name: string, x: number, y: number, marks: Record<st
 const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
 {
   part('count');
-  // The boxes count him in, a stack a beat: one, two, three. A beat and a half on stands a crab (nearer than that, whoever has
-  // hopped on to the second stack instead of spinning would be set down at its feet), and a beat after it the pier ends.
-  const crab = 1.6, first = crab - 3.5 * HOP / 2, start = first - 3.1, back = start + 12; // (`back`: the head of the pier was built round a start at -12)
-  deck(start - 12.1, 6, 0, 'Start: the head of the pier');
+  // The boxes count him in, a stack a beat: one, two, three. A breath, and where the fifth would be stands a crab (nearer than that,
+  // whoever has hopped on to the second stack instead of spinning would be set down at its feet); a beat after it the pier ends.
+  const crab = 1.6, first = crab - 4 * HOP / 2, start = first - 3.1, back = start + 12; // (`back`: the head of the pier was built round a start at -12)
+  deck(start - 11.7, 6, 0, 'Start: the head of the pier');
   add({ t: 'clock', p: [r(start - 10.6), 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
   const at = phrase('count', 'Count-in', start, 0, { hop: HOP, first: 6, behind: r(start - 3.6) }), pads: number[] = [];
   let x = 6;
