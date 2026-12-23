@@ -777,8 +777,8 @@ export class GorgonEncounter implements BossEncounter, Show {
         held += 1 / 60;
         if (left > 0 && held > next && this.climbLeft > 9) { left--; next = held + 1.15; lock.whip(this.wagonS - 2.5, 7.5); voice.squeal(.5); this.rig.headAt.rate.y += 9; }
       }
-      // Never a wait: a rider who will not come loses his chance, and the lock comes free.
-      if (!on && (t > 7 || gap < LOOSE_GAP) && (this.riderUp || this.riderHeld || gap < LOOSE_GAP - 4)) {
+      // Never a wait: a rider who will not come loses his chance, and the lock comes free. (Not one who is over it in the middle of a hop.)
+      if (off > .8 && (t > 7 || gap < LOOSE_GAP) && (this.riderUp || this.riderHeld || gap < LOOSE_GAP - 4)) {
         lock.recoil(); this.haul = 'bolt'; this.setMood('laugh'); voice.laugh(); this.bitten(lock.lane, lock.headS); yield* this.wait(1.1); return;
       }
       yield;
@@ -903,7 +903,7 @@ export class GorgonEncounter implements BossEncounter, Show {
       off = on ? 0 : off + 1 / 60; this.dragSpeed = off < .8 ? 2.2 : clamp(this.pace * .55, 1.6, 7.5);
       if (on && this.climbLeft < 14) this.leaves = WHOLE;
       this.furrow(lock, Math.max(4, this.wagonV));
-      if (!on && (lock.gone > lock.reachOut - 6 || this.wagonS - this.riderS < LOOSE_GAP - 2) && !(this.riderUp === false && this.riderHeld === false && lock.gone < 4)) {
+      if (off > .8 && (lock.gone > lock.reachOut - 6 || this.wagonS - this.riderS < LOOSE_GAP - 2) && !(this.riderUp === false && this.riderHeld === false && lock.gone < 4)) {
         lock.thaw(); this.haul = 'bolt'; this.setMood('laugh'); voice.laugh(); yield* this.wait(1.0); return;
       }
       yield;

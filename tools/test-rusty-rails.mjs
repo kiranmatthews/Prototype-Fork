@@ -572,6 +572,15 @@ await withBlockworksRuntime(async r => {
       quiet(); while (Math.abs(d.rider.x) > 1) across('on her hair', -Math.sign(d.rider.x)); for (const dir of [1, -1]) across('on her hair', dir, 1);
       // Round one: nothing in it is beyond him.
       fresh(0, 'overture'); let rider = new Hands(r), fell = p.totalDeaths; run(rider, 60, () => d.stop > 0); assert.ok(d.stop === 1 && rider.hops > 5, `through round one (${d.beat}, ${d.health} left, ${rider.hops} hops)`); assert.equal(p.totalDeaths - fell, 0, `he is dead in round one (${cause})`);
+      // The last ripple on the way up to her meets him near the top. However long he hops it, and however late, she does not take the lock out from under him while he is over it.
+      for (const [before, held] of [[.06, 16], [.06, 8], [.12, 16]]) {
+        fresh(0, 'overture'); boss.health = 8; settle(); const pilot = new Pilot(r); let on = false, air = 0, hops = 0;
+        run({ sample: () => {
+          const lock = boss.mount; if (!lock && !on) return pilot.sample(d); on = true; if (p.state !== 'grind') { hops += air ? 0 : 1; return { grindHeld: ++air > 18 }; } air = 0;
+          const next = lock?.whips.filter(one => one.live && one.s > d.rider.s - .3).sort((a, b) => a.s - b.s)[0], left = next ? (next.s - d.rider.s) / (p.speed + 7.5) - before : 9; return { moveX: pilot.balance(), jumpHeld: left > 0 && left <= held * dt };
+        } }, 40, () => d.health < 8 || on && !boss.mount && p.state !== 'air' || p.state === 'dead');
+        assert.ok(hops > 0 && d.health === 7, `hopped ${before} s before the ripple, Jump down for ${round(held * dt)} s: up to her, and it does not count (${hops} hops, ${d.beat}, ${p.state})`);
+      }
       // Thrown flat by a ripple he is let get up before she strikes again.
       fresh(0, 'overture'); boss.health = 9; settle(); let down = false, up = null, least = 9; rider = new Hands(r);
       run({ sample: () => boss.mount || p.isBailing ? { grindHeld: true, moveX: rider.balance() } : rider.sample(d) }, 14, () => { if (p.isBailing) { down = true; up = null; } else if (down) up ??= r.frame; if (down && /tell|strike/.test(d.beat)) assert.ok(up !== null, 'she takes aim at a man on his back'); if (up !== null && boss.blow) least = (r.frame - up) * dt; return least < 9 || p.state === 'dead'; });
