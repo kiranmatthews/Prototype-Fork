@@ -203,6 +203,10 @@ const BRUTE_SPAN: Partial<Record<BruteAct, readonly [number, BruteAct]>> = {
   snap: [.45, 'cruise'], hurl: [.65, 'cruise'], bonk: [.4, 'slump'], hurt: [.75, 'cruise'],
 };
 
+/** The least he keeps to the right of the middle, level with the rider (m): their plate is up on the left, and his face and
+ * his hands are to be seen. */
+const CLEAR = 5;
+
 /** The big one, and the Hog. */
 export class BruteActor {
   mode: BruteMode = 'saddle';
@@ -268,7 +272,7 @@ export class BruteActor {
       // The Hog holds its lane like something heavy on soft springs.
       // (level with the rider as the lens has them, which stands some 53 m off)
       const w = this.pull * 2.4, level = this.abreast && this.mode === 'saddle', drift = Math.sin(T * .31) * 1.1 * fast;
-      const tx = level ? clamp(scene.rider.x, -9, 9) * (1 - this.lane.z / 53) + this.aside + drift * .2 : this.lane.x + drift * (this.mode === 'saddle' ? 1 : .2);
+      const tx = level ? Math.max(CLEAR, clamp(scene.rider.x, -9, 9) * (1 - this.lane.z / 53) + this.aside) + drift * .2 : this.lane.x + drift * (this.mode === 'saddle' ? 1 : .2);
       this.v.x += ((tx - hog.at.x) * w * w - this.v.x * 2 * w) * dt; this.v.z += ((this.lane.z - hog.at.z) * w * w - this.v.z * 2 * w) * dt;
       hog.at.x += this.v.x * dt; hog.at.z += this.v.z * dt; hog.at.y = S.road + Math.abs(Math.sin(T * 7)) * .05 * fast;
       hog.pitch = Math.sin(T * 3.1) * .008 * fast + clamp(this.v.x * .012, -.05, .05); hog.roll = Math.sin(T * 2.3) * .01 * fast + clamp(this.v.z * .02, -.06, .06); hog.heading = clamp(-this.v.z * .03, -.2, .2);

@@ -32,7 +32,7 @@ const LOOKS: Record<Chapter, Look> = {
     sand: '#4a2a42', sand2: '#331f38', road: '#29243a', clouds: 0, stars: 1, storm: 0, lamp: 24 },
   3: { top: '#161831', mid: '#3a4470', low: '#c9c792', disc: '#ffffff', discX: 0, risen: 0, fog: '#667187', near: 62, far: 560,
     ambient: '#b2bfdc', bounce: '#3a3442', lift: 1.1, key: '#f4f2dc', keyFrom: [-.45, .72, .52], keyed: 1.8, fill: '#8aa6d8', fillFrom: [.7, .35, -.6], filled: .95, rim: '#d2dcf0', rimmed: .62,
-    sand: '#6d6659', sand2: '#474455', road: '#262838', clouds: 1, stars: 0, storm: 1, lamp: 14 },
+    sand: '#6d6659', sand2: '#474455', road: '#262838', clouds: 1, stars: 0, storm: 1, lamp: 22 },
   4: { top: '#3c6cb4', mid: '#8cbcdc', low: '#ffe3ac', disc: '#fffde8', discX: 0, risen: 1, fog: '#edc9a0', near: 74, far: 540,
     ambient: '#dcebfb', bounce: '#8c6c58', lift: 1.22, key: '#fff0d0', keyFrom: [-.45, .62, .62], keyed: 2.05, fill: '#ffd49a', fillFrom: [.5, .4, -.75], filled: 1.15, rim: '#ffe4ac', rimmed: .7,
     sand: '#b48a62', sand2: '#8d6a50', road: '#4c4752', clouds: .55, stars: 0, storm: 0, lamp: 4 },

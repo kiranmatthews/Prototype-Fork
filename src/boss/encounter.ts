@@ -76,8 +76,12 @@ export interface EncounterRider {
    * get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
    * hang, a rope or a wall ride (try again once he is off it). */
   tumble(spin: number): boolean;
-  /** Turn a rider who is standing still on his feet to look this way (level space). */
-  face(x: number, z: number): void;
+  /** Turn a rider who is standing still on his feet to look this way (level space), by no more than `most` radians in
+   * this step. */
+  face(x: number, z: number, most?: number): void;
+  /** For this step, a line in both the fists of a rider on his feet: where they are on it, the way it goes from there
+   * (level space), and how hard it pulls, 0..1. Only how he is drawn: it moves nobody. */
+  hold(grip: THREE.Vector3, along: THREE.Vector3, strain: number): void;
   /** An enemy of the encounter stomped from above: the ordinary stomp's bounce, as off any enemy (none
    * while a slam punches through, or on a pipe's vert air). */
   stomped(): void;
