@@ -5,8 +5,8 @@ import { validMeetings, type RoadMeeting } from './traffic';
 export interface DownhillData {
   /** Metres from the middle of the road to where the riding surface ends. Past it the wheels catch. */
   halfWidth: number;
-  /** [from, to] metres along the road: a rider who stays tucked through a bend before `from` is forgiven,
-   * after `to` he is carried off. Left out: never forgiven. */
+  /** [until, gone] metres along the road: a rider who stays tucked through a bend is forgiven up to the first, less
+   * and less after it, and from the second on he is carried off. Left out: never forgiven. */
   forgiving?: [number, number];
   /** Carts, fallen stones and coned-off stretches, each by the metre where he meets it. */
   traffic?: RoadMeeting[];
@@ -34,6 +34,8 @@ const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
  * is ridden where it now lies. */
 export class DownhillRoad {
   readonly length: number;
+  /** Metres to the finish line. */
+  finish = Infinity;
   /** Metres along the road at each node. */
   private readonly arc: number[] = [0];
   private readonly headings: number[] = [];

@@ -4811,7 +4811,11 @@ export class Level {
   get downhillRoad(): DownhillRoad | null {
     const data = this.builtFromData?.downhill;
     if (!data || this.lanePts.length < 3) return null;
-    if (this.downhillLine?.nodes !== this.lanePts) this.downhillLine = { nodes: this.lanePts, road: new DownhillRoad(this.lanePts, data) };
+    if (this.downhillLine?.nodes !== this.lanePts) {
+      const road = new DownhillRoad(this.lanePts, data), gate = this.builtFromData!.components.find(c => c.t === 'gate');
+      if (gate) road.finish = road.locate(gate.p[0], gate.p[2], -1, { s: 0, u: 0 }).s;
+      this.downhillLine = { nodes: this.lanePts, road };
+    }
     return this.downhillLine.road;
   }
   private downhillLine: { nodes: object; road: DownhillRoad } | null = null;
@@ -6268,6 +6272,16 @@ export class Level {
     return Math.abs(along) > length * (CROSSWISE_EDGE_DOT + 1e-8);
   }
 
+  /** Down a hill road a guardrail stands over the edge of the asphalt, and the rail is what he means to catch there. */
+  private edgeUnderGuardrail(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    if (!this.builtFromData?.downhill) return false;
+    const middle = a.clone().add(b).multiplyScalar(.5);
+    return this.rails.some(rail => {
+      const { distXZ, point } = rail.closestXZ(middle);
+      return distXZ < .5 && point.y > middle.y + .4 && point.y < middle.y + 1.4;
+    });
+  }
+
   private systemicEdgeAlreadyAuthored(
     start: THREE.Vector3,
     end: THREE.Vector3,
@@ -6334,7 +6348,7 @@ export class Level {
       if (!this.componentEdgeGrinding(component)) continue;
       const boundaries = surfaceBoundaryEdges(mesh);
       const ridges = component?.ridgeGrinding ? surfaceRidgeEdges(mesh) : [];
-      const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b));
+      const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b) && !this.edgeUnderGuardrail(a, b));
       const edges: SurfaceBoundaryEdge[] = [];
       for (const [rawStart, rawEnd] of [...boundaries.filter((_, i) => eligible[i]), ...ridges]) {
         const start = rawStart.clone();

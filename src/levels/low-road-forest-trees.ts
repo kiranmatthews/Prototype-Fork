@@ -26,34 +26,46 @@ export function girth(tree: Tree, up: number, w: number): number {
   return tree.radius * ((1 - .34 * t) * (1 + .05 * ridge + .05 * noise(up * .35, w * 1.3 + tree.seed * 30)) + foot * (.62 + .5 * ridge));
 }
 
-interface Pile { origin: Point3; vertices: number[]; normals: number[]; colors: number[]; uvs: number[]; indices: number[] }
+interface Piece { kind: string; s: number; origin: Point3; vertices: number[]; normals: number[]; colors: number[]; uvs: number[]; indices: number[] }
 
 export class Wood {
-  private readonly piles = new Map<string, Pile>();
+  private readonly pieces: Piece[] = [];
   private readonly stops = new Map<number, { origin: Point3; vertices: number[]; indices: number[] }>();
   constructor(readonly kit: RoadKit, readonly grp: number, readonly stretch = 56) {}
 
-  private pile(kind: string, s: number, points: number, faces: number): Pile {
-    const long = kind === 'bark' ? this.stretch : this.stretch * 2.5, key = `${kind}:${Math.floor(s / long)}`;
-    let pile = this.piles.get(key);
-    if (pile && (pile.vertices.length / 3 + points > 4090 || pile.indices.length / 3 + faces > 4090)) { this.put(kind, pile); pile = undefined; }
-    if (!pile) this.piles.set(key, pile = { origin: this.kit.land.course.place((Math.floor(s / long) + .5) * long).map(round) as Point3, vertices: [], normals: [], colors: [], uvs: [], indices: [] });
-    return pile;
+  /** What one trunk, one crown or one fern is written to. */
+  private piece(kind: string, s: number): Piece {
+    const piece: Piece = { kind, s, origin: this.kit.land.course.place(s).map(round) as Point3, vertices: [], normals: [], colors: [], uvs: [], indices: [] };
+    this.pieces.push(piece);
+    return piece;
   }
-  private put(kind: string, { origin, vertices, normals, colors, uvs, indices }: Pile): void {
+  private put({ kind, origin, vertices, normals, colors, uvs, indices }: Piece): void {
     if (!indices.length) return;
     this.kit.add(kind === 'bark' ? { t: 'mesh', p: origin, vertices, normals, colors, uvs, indices, tex: 'waterfall-bark', solid: false, grp: this.grp, nm: 'Trunks' }
       : { t: 'mesh', p: origin, vertices, normals, colors, indices, tex: 'solid', solid: false, doubleSided: true, castShadow: kind === 'near leaves', grp: this.grp, nm: kind === 'ferns' ? 'Ferns along the bank' : 'Crowns deep in the wood' });
   }
+  /** The pieces are put together in the order they stand along the road. So every mesh is full, and none is longer than
+   * it has to be: the wood behind him is not drawn. */
   flush(): void {
-    for (const [key, pile] of this.piles) this.put(key.slice(0, key.indexOf(':')), pile);
+    for (const kind of new Set(this.pieces.map(piece => piece.kind))) {
+      let to: Piece | null = null;
+      for (const piece of this.pieces.filter(q => q.kind === kind).sort((a, b) => a.s - b.s)) {
+        if (to && Math.max(to.vertices.length + piece.vertices.length, to.indices.length + piece.indices.length) > 4090 * 3) { this.put(to); to = null; }
+        if (!to) { to = piece; continue; }
+        const base = to.vertices.length / 3, by = piece.origin.map((v, k) => v - to!.origin[k]);
+        for (let i = 0; i < piece.vertices.length; i++) to.vertices.push(round(piece.vertices[i] + by[i % 3]));
+        to.normals.push(...piece.normals); to.colors.push(...piece.colors); to.uvs.push(...piece.uvs);
+        for (const i of piece.indices) to.indices.push(i + base);
+      }
+      if (to) this.put(to);
+    }
     for (const { origin, vertices, indices } of this.stops.values()) this.kit.add({ t: 'mesh', p: origin, vertices, indices, tex: 'solid', solidSides: true, invisible: true, edgeGrinding: false, grp: 7, nm: 'Trunks, what stops him' });
-    this.piles.clear(); this.stops.clear();
+    this.pieces.length = 0; this.stops.clear();
   }
 
   /** A trunk from under the ground up into its crown. */
   trunk(tree: Tree, sides: number, rows: number): void {
-    const to = this.pile('bark', tree.s, (sides + 1) * (rows + 1), sides * rows * 2), [ox, oy, oz] = to.origin, base = to.vertices.length / 3;
+    const to = this.piece('bark', tree.s), [ox, oy, oz] = to.origin, base = to.vertices.length / 3;
     const place = (up: number, w: number): Point3 => {
       const r = girth(tree, up, w), bend = clamp(up / tree.height) ** 1.6;
       return [tree.x + Math.cos(w) * r + tree.lean[0] * bend, tree.y + up, tree.z + Math.sin(w) * r + tree.lean[1] * bend];
@@ -80,7 +92,7 @@ export class Wood {
   /** A trunk or a limb lying where it fell, along a line of places. Moss has grown along the top of it, and its broken
    * ends show the wood. */
   log(line: readonly Point3[], s: number, radius: (t: number) => number, sides: number, seed: number): void {
-    const n = line.length, to = this.pile('bark', s, n * (sides + 1) + 2 * (sides + 2), (n - 1) * sides * 2 + sides * 2), [ox, oy, oz] = to.origin, base = to.vertices.length / 3;
+    const n = line.length, to = this.piece('bark', s), [ox, oy, oz] = to.origin, base = to.vertices.length / 3;
     let run = 0;
     const ends: [Point3, Point3, Point3[], number][] = [];
     line.forEach((p, i) => {
@@ -98,10 +110,14 @@ export class Wood {
       }
       if (i === 0 || i === n - 1) ends.push([p, along, rim, i ? 1 : -1]);
     });
+    // Where it broke off the rings of its years are seen: bark, pale new wood, then darker to the heart.
     for (const [p, along, rim, out] of ends) {
-      const k = to.vertices.length / 3, face = along.map(v => round(v * out));
-      for (const q of [[p[0] - ox + along[0] * out * .08, p[1] - oy, p[2] - oz + along[2] * out * .08] as Point3, ...rim]) { to.vertices.push(...q.map(round)); to.normals.push(...face); to.uvs.push(0, 0); to.colors.push(...shade(HEART, 1.05).map(v => round(clamp(v)))); }
-      for (let j = 1; j <= sides; j++) to.indices.push(...(out > 0 ? [k, k + j, k + j + 1] : [k, k + j + 1, k + j]));
+      const first = to.vertices.length / 3, face = along.map(v => round(v * out)), middle: Point3 = [p[0] - ox + along[0] * out * .08, p[1] - oy, p[2] - oz + along[2] * out * .08], rings = [[1, .5], [.9, 1.3], [.68, .95], [.6, 1.2], [.34, .78], [.26, 1.05], [0, .6]] as const;
+      for (const [k, tone] of rings) for (const q of rim) {
+        const wide = k * (k && k < .9 ? 1 + .06 * noise(q[0] * 3 + seed, q[1] * 3 + k) : 1);
+        to.vertices.push(...q.map((v, i) => round(mix(middle[i], v, wide)))); to.normals.push(...face); to.uvs.push(round(q[0] * .02), round(q[1] * .02)); to.colors.push(...shade(HEART, tone).map(v => round(clamp(v))));
+      }
+      for (let r = 0; r < rings.length - 1; r++) for (let j = 0; j < sides; j++) { const a = first + r * (sides + 1) + j, b = a + sides + 1; to.indices.push(...(out > 0 ? [a, a + 1, b, b, a + 1, b + 1] : [a, b, a + 1, b, b + 1, a + 1])); }
     }
   }
 
@@ -122,12 +138,12 @@ export class Wood {
   /** A crown of its own for a tree that stands too deep in the wood to be looked at closely: the same broad hanging
    * leaves as the crowns beside the road have, fewer and larger, round a dark heart. */
   leaves(tree: Tree, wide: number, tall: number, dark: Tint, light: Tint, gold: Tint, sun: Point3, near: boolean): void {
-    const count = near ? 58 : 42, to = this.pile(near ? 'near leaves' : 'leaves', tree.s, BALL.points.length + count * 4, BALL.faces.length + count * 2), [ox, oy, oz] = to.origin;
+    const count = near ? 58 : 42, to = this.piece(near ? 'near leaves' : 'leaves', tree.s), [ox, oy, oz] = to.origin;
     const cx = tree.x + tree.lean[0], cy = tree.y + tree.height, cz = tree.z + tree.lean[1], base = to.vertices.length / 3;
     for (const p of BALL.points) {
       const lump = 1 + .25 * noise(p[0] * 1.9 + tree.seed * 70, p[2] * 1.9 + p[1]);
       to.vertices.push(round(cx + p[0] * wide * .24 * lump - ox), round(cy + tall * .1 + p[1] * tall * .26 * lump - oy), round(cz + p[2] * wide * .24 * lump - oz));
-      to.normals.push(...p.map(round)); to.colors.push(...shade(dark, .55 + .25 * p[1]).map(v => round(clamp(v))));
+      to.normals.push(...p.map(round)); to.colors.push(...shade(blend(dark, light, .22), .8 + .2 * p[1]).map(v => round(clamp(v))));
     }
     for (const f of BALL.faces) to.indices.push(base + f[0], base + f[1], base + f[2]);
     for (let i = 0; i < count; i++) {
@@ -144,7 +160,7 @@ export class Wood {
 
   /** A fern: a ring of fronds arching out of one root. */
   fern(s: number, u: number, size: number, dark: Tint, light: Tint, seed: number): void {
-    const count = 8, to = this.pile('ferns', s, count * 6, count * 4), [ox, oy, oz] = to.origin, root = this.kit.point(s, u, -.05);
+    const count = 8, to = this.piece('ferns', s), [ox, oy, oz] = to.origin, root = this.kit.point(s, u, -.05);
     for (let i = 0; i < count; i++) {
       const w = (i + .35 * noise(i, seed)) / count * Math.PI * 2 + seed, long = size * (.85 + .3 * noise(i * 2.3, seed + 4)), c = Math.cos(w), h = Math.sin(w), k = to.vertices.length / 3, half = long * .15;
       const at = (r: number, y: number, side: number): Point3 => [root[0] + c * r * long - h * side - ox, root[1] + y * long - oy, root[2] + h * r * long + c * side - oz];

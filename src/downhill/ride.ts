@@ -31,9 +31,11 @@ export const DOWNHILL = Object.freeze({
   stop: 4,
   /** Leaning hard costs a little. */
   leanCost: .5,
-  /** A brake let go of sooner than this was a tap: the slide runs on to `flick` and pulls the line in. */
+  /** A brake let go of sooner than this was a tap: the slide runs on to `flick` and pulls the line in, for this much
+   * of what a slide costs. The light touch is the cheap one. */
   tap: .24,
   flick: .40,
+  light: .25,
   tighten: 8,
   /** Near the edge the wheels bite harder for someone sliding, or up on the board and steering back in. */
   edgeZone: [1.5, 3.3] as const,
@@ -46,6 +48,10 @@ export const DOWNHILL = Object.freeze({
   /** The slide begins above this speed. Below it a brake is only a brake. */
   slideFrom: 8.5,
   slideUntil: 6.5,
+  /** A slide is a trick in a bend that asks for this much, m/s², once it has been held this many seconds. */
+  worth: [3, .5] as const,
+  /** Put back on the road after a fall he is already rolling this fast. */
+  again: 14,
   /** Seconds a line of tricks waits for the next one once he is neither sliding nor tucked. */
   link: 1.1,
 });
@@ -105,12 +111,14 @@ export class DownhillRide {
   private phase = 0;
   private braked = false;
   private flick = 0;
+  /** This slide was only a tap of the brake. */
+  private tapped = false;
   private lastSteer: 1 | -1 = 1;
   private readonly push: DownhillPush = { turn: 0, gain: 0 };
 
   reset(): void {
     this.tuck = this.depth = this.slideTime = this.strain = this.across = this.phase = this.flick = 0;
-    this.sliding = this.braked = false;
+    this.sliding = this.braked = this.tapped = false;
     this.side = this.lastSteer = 1;
   }
 
@@ -129,10 +137,10 @@ export class DownhillRide {
     this.depth = smooth(.14, 1, this.phase);
   }
 
-  /** What the wheels hold in a bend asking for `need`. */
+  /** What the wheels hold in a bend asking for `need`. Where he is forgiven they hold a tuck as they hold a slide. */
   private hold(need: number, forgiven: number): number {
     const [from, to, left] = DOWNHILL.letGo;
-    const tucked = mix(DOWNHILL.hold[1], left, smooth(from, to, Math.abs(need)) * (1 - forgiven));
+    const tucked = mix(mix(DOWNHILL.hold[1], left, smooth(from, to, Math.abs(need))), DOWNHILL.slideHold, forgiven);
     return mix(DOWNHILL.hold[0], tucked, this.tuck);
   }
 
@@ -147,11 +155,12 @@ export class DownhillRide {
       if (!this.sliding) {
         const bend = place.bend(9);
         this.side = Math.abs(steer) > .35 ? (steer > 0 ? 1 : -1) : Math.abs(bend) > .004 ? (bend > 0 ? 1 : -1) : this.lastSteer;
-        this.slideTime = 0;
+        this.slideTime = 0; this.tapped = false;
       }
+      if (!this.braked) this.tapped = false; // (held on after a tap it costs what a slide costs)
       this.braked = true;
     } else {
-      if (this.braked && this.slideTime < DOWNHILL.tap && v > DOWNHILL.slideUntil) this.flick = DOWNHILL.flick - this.slideTime;
+      if (this.braked && this.slideTime < DOWNHILL.tap && v > DOWNHILL.slideUntil) { this.flick = DOWNHILL.flick - this.slideTime; this.tapped = true; }
       this.braked = false;
       if (this.flick > 0) { this.flick -= dt; slide = v > DOWNHILL.slideUntil; }
     }
@@ -168,7 +177,7 @@ export class DownhillRide {
     // a slide turns him in as it starts
     if (slide && this.slideTime < DOWNHILL.flick)
       across += this.side * DOWNHILL.tighten * smooth(0, .09, this.slideTime) * (1 - smooth(DOWNHILL.tap, DOWNHILL.flick, this.slideTime));
-    // help close to the edge, but only for a rider who slides or steers back
+    // the edge helps whoever slides there, or stands up and steers for the middle
     const out = place.u < 0 ? -1 : 1, edge = Math.abs(place.u) - place.halfWidth + MEASURED_HALF;
     if (place.drift * out > -.4) {
       const carving = steer * out < -.2 ? mix(DOWNHILL.edgeBite[1], DOWNHILL.edgeBite[0] * place.forgiven, t) : 0;
@@ -176,16 +185,17 @@ export class DownhillRide {
     }
     this.across = across;
 
-    // Read .6 s down the road, so that the shake comes while he can still do something.
+    // Read .6 s down the road, so that the shake comes while he can still do something. Where he is forgiven it comes
+    // too, or he would learn nothing by it.
     let ahead = 0;
     for (const later of [0, .3, .6]) ahead = Math.max(ahead, v * v * Math.abs(place.bend(v * later)));
     const up = .6 * smooth(DOWNHILL.hold[0] * .85, DOWNHILL.hold[0] * 1.25, ahead);
-    const down = smooth(DOWNHILL.letGo[0] * .8, DOWNHILL.letGo[1] * .85, ahead) * (1 - .75 * place.forgiven);
+    const down = smooth(DOWNHILL.letGo[0] * .8, DOWNHILL.letGo[1] * .85, ahead);
     this.strain = mix(up, down, t) * (1 - d);
 
     this.push.turn = across / Math.max(1, v);
     this.push.gain = DOWNHILL.pull * place.slope - mix(DOWNHILL.wind[0], DOWNHILL.wind[1], t) * v * v
-      - d * (DOWNHILL.scrub[0] + DOWNHILL.scrub[1] * v) - (Math.abs(across) > 5 ? DOWNHILL.leanCost : 0);
+      - d * (DOWNHILL.scrub[0] + DOWNHILL.scrub[1] * v) * (this.tapped ? DOWNHILL.light : 1) - (Math.abs(across) > 5 ? DOWNHILL.leanCost : 0);
     return this.push;
   }
 }

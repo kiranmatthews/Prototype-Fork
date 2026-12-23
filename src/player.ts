@@ -78,6 +78,7 @@ import { liveCarveGripAtSpeed } from './carveGrip';
 import { solveSkateSteering } from './skateSteering';
 import { DOWNHILL } from './downhill/ride';
 import { DownhillRun } from './downhill/run';
+import type { DownhillRoad } from './downhill/road';
 import type { DownhillPose } from './downhill/pose';
 import { ROAD_FALL, roadFallLaunch } from './downhill/fall';
 import { ROAD_TRAFFIC, shaveWorth, type RoadCart, type RoadRider } from './downhill/traffic';
@@ -6463,6 +6464,8 @@ export class Player {
     }
     if (endlessScore !== null) this.points = endlessScore;
     this.settle(level, placement?.heading);
+    // After a fall down a hill road he is put back already rolling: it is the going down it that he wants to try again.
+    if (!hard && !placement && level.downhillRoad && this.freeSkate) { this.standOnArrival = false; this.speed = DOWNHILL.again; }
     this.recoveryAnchor.copy(level.spawnPos);this.recoveryCandidate.copy(level.spawnPos);
     this.recoveryHeading.set(0,0,-1);
     // (a park's start faces the way its zone turns him, and so does a return to it)
@@ -12876,9 +12879,10 @@ export class Player {
     if (this.downhill?.road !== road) this.downhill = new DownhillRun(road);
     const run = this.downhill!, { moveX, moveY } = this.rawInput, balancing = this.manualing !== 0;
     const { axisF: f, rideNormal: n } = this, h = road.heading(run.locate(this.pos.x, this.pos.z).s);
+    run.heading = f.x * Math.sin(h) - f.z * Math.cos(h);
     const brake = !balancing && (input.grabHeld || moveY < -.45);
     if (!this.freeSkate || !this.grounded || !this.groundHit || this.isBailing || this.softSkateImpactT > 0 ||
-        this.speed <= DOWNHILL.blend[0] || !run.onRoad || f.x * Math.sin(h) - f.z * Math.cos(h) < .2 ||
+        this.speed <= DOWNHILL.blend[0] || !run.onRoad || run.heading < .2 ||
         (brake && !run.ride.sliding && this.speed < DOWNHILL.slideFrom)) {
       run.weight = 0;
       return false;
@@ -12911,14 +12915,15 @@ export class Player {
     return true;
   }
 
-  /** A slide held through a bend is a trick. What a manual is on the flat, the tuck is here: staying down in it
-   * carries the line from one slide, rail, ollie or close shave to the next, and it costs him his hold in the bends. */
+  /** A slide held through a bend is a trick, once for each bend: a tap of the brake, or a slide on the straight, only
+   * keeps the line alive. What a manual is on the flat, the tuck is here: staying down in it carries the line from one
+   * slide, rail, ollie or close shave to the next, and it costs him his hold in the bends. */
   private scoreRoadSlide(dt: number, run: DownhillRun): void {
-    if (this.comboTimer > 0 && run.lineHeld) this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
-    if (!run.ride.sliding || run.ride.depth < .5) {
-      if (!run.ride.sliding) { run.scored = false; run.paid = 0; }
-      return;
-    }
+    const live = this.comboTimer > 0, bend = run.bend(0), way = Math.abs(bend) < .004 ? 0 : Math.sign(bend);
+    if (live && run.lineHeld) this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
+    if (!live || way !== run.way) { run.way = way; run.scored = false; run.paid = 0; }
+    const [asks, held] = DOWNHILL.worth, asked = run.speed * run.speed * Math.abs(bend);
+    if (!run.ride.sliding || run.ride.slideTime < held || asked < asks) return;
     if (!run.scored) {
       run.scored = true;
       this.score(CONST.ptsManualBase, 'Powerslide', 'manual');
@@ -12927,7 +12932,7 @@ export class Player {
     run.paid += dt;
     if (run.paid < .25) return;
     run.paid -= .25;
-    const hard = THREE.MathUtils.smoothstep(run.speed * run.speed * Math.abs(run.bend(0)), 3, 8);
+    const hard = THREE.MathUtils.smoothstep(asked, asks, 8);
     this.awardHeldScore('manual', .25, CONST.ptsManualTick * 4 * (.5 + 1.5 * hard) * THREE.MathUtils.clamp(run.speed / TUNING.maxSpeed, .4, 1.6));
     this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
   }
@@ -12961,7 +12966,7 @@ export class Player {
         this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
         this.strikeCart(event.cart, 16);
       } else if (event.kind === 'hit') { this.struckByCart(event.cart, event.square, event.side); return; }
-      else if (event.kind === 'against') this.leanOnCart(event.cart, dt);
+      else if (event.kind === 'against') this.leanOnCart(event.cart);
       else if (event.kind === 'cone') { this.speed = Math.min(this.speed, Math.max(4, this.speed - 2.2)); sfx.play('crateBounce', .6, 1.5); }
       else if (event.kind === 'stone') {
         if (event.stone.r < ROAD_TRAFFIC.trip || rider.swinging) { this.speed = Math.min(this.speed, Math.max(4, this.speed - 1)); sfx.play('crateBounce', .4, .7); continue; }
@@ -12981,13 +12986,15 @@ export class Player {
   }
 
   /** A cart is solid for whoever walks or rolls up to it: he is set back out at its nearest side, and stops there. */
-  private leanOnCart(cart: RoadCart, dt: number): void {
+  private leanOnCart(cart: RoadCart): void {
     const { road, spot } = this.downhill!, { cart: size, rider: body } = ROAD_TRAFFIC, h = road.heading(spot.s);
     const ds = spot.s - cart.s, du = spot.u - cart.u, along = size.long / 2 + body - Math.abs(ds), across = size.wide / 2 + body - Math.abs(du);
-    const end = along < across, side = (end ? ds : du) < 0 ? -1 : 1, out = Math.min(end ? along : across, 8 * dt);
+    const end = along < across, side = (end ? ds : du) < 0 ? -1 : 1, out = end ? along : across;
     const x = (end ? Math.sin(h) : Math.cos(h)) * side, z = (end ? -Math.cos(h) : Math.sin(h)) * side;
     this.pos.x += x * out; this.pos.z += z * out;
     this.speed *= 1 + Math.min(0, this.axisF.x * x + this.axisF.z * z);
+    const walk = this.walkVelocity, into = walk.x * x + walk.z * z;
+    if (into < 0) { walk.x -= x * into; walk.z -= z * into; }
   }
 
   /** Square on, the way the cart was going is the way he goes. Caught by its side, he is spun off it and on down the hill. */
@@ -13006,7 +13013,8 @@ export class Player {
     const run = this.downhill!, { fall, road } = run;
     run.settle(dt);
     const { s, u } = run.locate(this.pos.x, this.pos.z), side = u > 0 ? 1 : -1, out = Math.abs(u) - road.halfWidth, below = road.height(s) - this.pos.y;
-    if (this.isBailing || this.grounded && !this.freeSkate) run.onceOnRoad = false;
+    // (rolled slowly off it, he is out on the dirt, and picking up speed there he has no edge under him)
+    if (this.isBailing || this.grounded && (!this.freeSkate || out > ROAD_FALL.past && this.speed < ROAD_FALL.from)) run.onceOnRoad = false;
     else if (this.grounded && out < -.5) run.onceOnRoad = true;
     if (fall.active) {
       if (this.state === 'dead' || !this.isBailing && !fall.lost) { fall.end(); return; }
@@ -13016,7 +13024,7 @@ export class Player {
       if (now === 'losing') this.onRoadLost();
       else if (now === 'gone') {
         this.die('pit');
-        if ((this.state as MoveState) === 'dead') this.respawnTimer = CONST.respawnDelay;
+        if ((this.state as MoveState) === 'dead') this.respawnTimer = 0; // (the picture has gone already)
       }
       return;
     }
@@ -13025,19 +13033,26 @@ export class Player {
       if (out > 0 && below > 1) fall.begin(side);
       return;
     }
-    if (out > 0 && this.state !== 'dead' && (below > ROAD_FALL.astray[0] || out > ROAD_FALL.astray[1])) {
+    if (this.state !== 'dead' && (out > 0 && (below > ROAD_FALL.astray[0] || out > ROAD_FALL.astray[1]) || s < -ROAD_FALL.astray[2])) {
       fall.lose(side);
       this.onRoadLost();
       return;
     }
+    const mounted = this.freeSkate || this.airFromSkate, [pace, loses] = ROAD_FALL.dirt;
+    if (mounted && this.grounded && out > ROAD_FALL.past && !this.invincible) this.speed -= Math.max(0, this.speed - pace) * loses * dt;
+    // The rail stops his board, and at this rate not him.
+    if (mounted && this.softSkateImpactT > .3 && run.onceOnRoad && out > -.7 && run.drift * side > ROAD_FALL.rail[0] && this.speed > ROAD_FALL.from && !this.invincible) {
+      this.fallOffRoad(side, ROAD_FALL.rail[1]);
+      return;
+    }
     // (a jump over the edge is a jump until it comes down)
     const rolling = this.state === 'ride' && this.grounded || this.state === 'air' && !this.boardOllieAir && this.vVel <= 0 && this.airborneT < .2;
-    if (!rolling || !(this.freeSkate || this.airFromSkate) || this.invincible || this.speed < ROAD_FALL.from) return;
-    if (!run.onceOnRoad || s <= 0 || s >= road.length || out < ROAD_FALL.past) return;
+    if (!rolling || !mounted || this.invincible || this.speed < ROAD_FALL.from) return;
+    if (!run.onceOnRoad || s <= 0 || s >= road.length || out < ROAD_FALL.past || run.heading < 0) return;
     this.fallOffRoad(side);
   }
 
-  private fallOffRoad(side: 1 | -1): void {
+  private fallOffRoad(side: 1 | -1, higher = 0): void {
     const run = this.downhill!, launch = roadFallLaunch(this.speed), h = run.road.heading(run.spot.s), f = this.axisF;
     const ox = Math.cos(h) * side, oz = Math.sin(h) * side; // straight off the road
     // The wheels keep some of his speed, and what is left is turned outward.
@@ -13045,7 +13060,7 @@ export class Player {
     const x = f.x * keep + ox * more, z = f.z * keep + oz * more;
     f.set(f.x * (1 - ROAD_FALL.across) + ox * ROAD_FALL.across, 0, f.z * (1 - ROAD_FALL.across) + oz * ROAD_FALL.across);
     run.fall.begin(side);
-    this.throwFromRoad(x, z, launch.up, launch.turn, side * .6, 'contact', this.speed);
+    this.throwFromRoad(x, z, launch.up + higher, launch.turn, side * .6, 'contact', this.speed);
     if (!this.isBailing) run.fall.end();
   }
 
@@ -19127,6 +19142,7 @@ export class Player {
         const along = (t.x * this.axisF.x + t.z * this.axisF.z) * this.grindDir;
         this.speed = along * this.grindVel;
       }
+      if (ollie && level?.downhillRoad) this.aimForRoad(level.downhillRoad);
     }
     this.railLeft();
     this.grindRail = null;
@@ -19138,6 +19154,18 @@ export class Player {
     // Grind exits fly forward: the rail speed rides through the whole air,
     // even if it's below walking pace (footAir must not zero it).
     this.airMomentum = true;
+  }
+
+  /** An ollie off a rail along the edge of a hill road comes down on the asphalt, further in or further out as the
+   * stick is held. The road may bend away under him, so he is sent to where it will be when he lands. */
+  private aimForRoad(road: DownhillRoad): void {
+    const run = this.downhill, { s, u } = run?.locate(this.pos.x, this.pos.z) ?? { s: 0, u: 0 }, out = Math.abs(u) - road.halfWidth;
+    if (!run || out < -1 || out > 1.5 || s <= 0 || s >= road.length || this.speed < 4) return;
+    const h = road.heading(s), way = this.axisF.x * Math.sin(h) - this.axisF.z * Math.cos(h) < 0 ? -1 : 1, side = u > 0 ? 1 : -1;
+    const to = road.place(s + way * this.speed * .6, side * (2 + .9 * side * THREE.MathUtils.clamp(this.rawInput.moveX, -1, 1)), Player.ROAD_TOUCH);
+    this.axisF.set(to.x - this.pos.x, 0, to.z - this.pos.z).normalize();
+    this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+    this.grindAirLat = this.grindSpinInput = 0;
   }
 
   // THE ONE PLACE the needle becomes a direction in the world.
@@ -19699,9 +19727,20 @@ export class Player {
     }
   }
 
+  /** Seconds until he comes down on the hill road under him. Endless when he is not coming down on one. */
+  private get roadLanding(): number {
+    const run = this.downhill;
+    if (!run || !run.onRoad || this.state !== 'air' || this.vVel > 0) return Infinity;
+    const { road, spot: { s } } = run, over = Math.max(0, this.pos.y - road.height(s)), g = TUNING.boardFallGravity;
+    const sinks = -this.vVel - road.fall(s) * this.speed; // (and the road goes down with him)
+    return (Math.sqrt(sinks * sinks + 2 * g * over) - sinks) / g;
+  }
+
   private updateGrab(dt: number, input: Input): void {
     this.grabGraceTimer = Math.max(0, this.grabGraceTimer - dt);
     if(!input.grabHeld){this.grabBlockedUntilRelease=false;this.queuedGrab=null;}
+    // Pressed on the way down onto a hill road it is no grab, there is no time for one: it is the brake he lands on.
+    if(input.grabPressed&&this.grabPhase==='none'&&this.roadLanding<.35)this.grabBlockedUntilRelease=true;
     if(this.queuedGrab){this.queuedGrab.time-=dt;if(this.queuedGrab.time<=0)this.queuedGrab=null;}
     const boardAir=this.state==='air'&&this.airFromSkate&&!this.isBailing&&!this.slamActive&&!this.wallriding;
     if(input.grabPressed&&input.grabHeld&&boardAir){
@@ -19820,7 +19859,8 @@ export class Player {
         const hsp = reaching ? 0 : this.spinStick();
         // A steer held across a shallow seam is still steering. Give passive
         // roll-offs a short grace period. Ollies and tricks spin immediately.
-        const steering = !legacyGeometryReplay() && !this.airRose && this.airborneT < .16 &&
+        // (coming down on a hill road there is no time for a spin: he is steering for the bend he lands in)
+        const steering = !legacyGeometryReplay() && (!this.airRose && this.airborneT < .16 || this.roadLanding < .3) &&
           this.grabSpinAngle === 0 && this.flipT <= 0;
         const streetSpin = !steering &&
           this.airFromSkate && this.airGrav === 'board' && !this.wallriding && !this.isBailing;
@@ -21079,8 +21119,11 @@ export class Player {
       const crest = !legacyGeometryReplay() && this.freeSkate && !this.isBailing &&
         (this.grounded || (this.airborneT < .08 && this.vVel >= 0)) && this.groundHit?.mesh &&
         this.groundHit.normal.y < .995 ? this.groundHit : null;
-      const rampContact: SolidQuery['ignoreContact'] = (crest || allowParkRamp || allowFootStep || onVertFoot || railIgnore) ? (mesh, point, normal, top) => {
+      // Thrown at a guardrail he goes over it: it has stopped his board, and only that.
+      const overRail = this.isBailing && !this.grounded && this.downhill?.fall.active === true;
+      const rampContact: SolidQuery['ignoreContact'] = (crest || allowParkRamp || allowFootStep || onVertFoot || railIgnore || overRail) ? (mesh, point, normal, top) => {
         if (railIgnore?.(mesh, point, normal, top)) return true;
+        if (overRail && top - this.pos.y < 1.5) return true;
         if (crest && mesh === crest.mesh && top >= this.prevPos.y - .05 && top - this.pos.y < .65 &&
             crest.normal.x * normal.x + crest.normal.z * normal.z > .12) {
           const n = crest.normal;
@@ -21189,7 +21232,7 @@ export class Player {
         // before them stops dead against one outside a Shopify park)
         const glances=this.boardRules(level)&&!this.vertAir;
         const parkImpact=glances &&
-          (this.resolveBailWallImpact(ROCK_CONTACT.x,ROCK_CONTACT.z)||this.softSkateImpact(ROCK_CONTACT.x,ROCK_CONTACT.z,entry));
+          (this.resolveBailWallImpact(ROCK_CONTACT.x,ROCK_CONTACT.z)||this.softSkateImpact(ROCK_CONTACT.x,ROCK_CONTACT.z,entry,this.knockLimit(ROCK_CONTACT.x,ROCK_CONTACT.z,TUNING.wallBailSpeed)));
         if(!parkImpact&&this.freeSkate&&this.axisF.dot(ROCK_CONTACT)<-.25){
           if(glances)this.wallSmack(sideContactX,sideContactZ,entry);
           if(!this.boardRules(level)||!this.isBailing)this.speed=0;
@@ -21316,6 +21359,11 @@ export class Player {
     for (const cp of level.checkpoints) {
       if (level.runMode) break; // run modes have no checkpoints — the start IS the checkpoint
       if (cp.active) continue;
+      // Down a hill road at thirty metres a second nobody aims for a box: he has it when he goes by, and it bursts.
+      if (this.downhill && !this.isBailing && this.downhill.passed(cp, level.checkpoints.find(other => other === level.activeCheckpoint))) {
+        this.bankCheckpoint(level, cp);
+        continue;
+      }
       // A floating checkpoint is wood too. Its side can reach the skull
       // above the movement box, where the same mounted smash rules apply.
       const raisedHead = cp.box.min.y > this.playerBox.max.y && !this.isBailing &&
@@ -21468,7 +21516,10 @@ export class Player {
     const onPad = this.grounded && !!this.groundHit?.finishPad;
     if (this.kiteReleased && this.grounded && !onPad) this.kiteFinishJump = false;
     const finishReady = !level.kiteTow || this.kiteReleased && this.kiteFinishJump;
-    const touchingFinish = finishReady && (onPad || this.playerBox.intersectsBox(level.finishGlow));
+    // (down a hill road it is a line, and it runs on over the ground on both sides)
+    const hill = level.downhillRoad;
+    const touchingFinish = finishReady && (hill ? this.downhill?.road === hill && this.downhill.finished(this.pos.x, this.pos.z)
+      : onPad || this.playerBox.intersectsBox(level.finishGlow));
     const parkGoalsComplete = !level.skateCollectathon || level.skateCollectathon.exitReady;
     if (touchingFinish && !parkGoalsComplete && !this.parkGoalHintShown) {
       this.parkGoalHintShown = true;
@@ -22588,6 +22639,12 @@ export class Player {
     const hi = Math.max(TUNING.tripCarryMin, TUNING.tripCarryMax);
     return Math.sign(entrySignedSpeed || 1) * Math.abs(entrySignedSpeed) *
       THREE.MathUtils.lerp(lo, hi, this.simRand());
+  }
+
+  /** From this speed on a solid does more than knock him aside. Down a hill road he is always faster than that, so
+   * there it takes one he meets head on. */
+  private knockLimit(nx: number, nz: number, limit: number): number {
+    return this.downhill?.onRoad && -(this.axisF.x * nx + this.axisF.z * nz) < TUNING.wallBailFrontal ? Infinity : limit;
   }
 
   private softSkateImpact(nx: number, nz: number, entrySpeed: number, threshold = TUNING.wallBailSpeed, allowAir = false): boolean {
@@ -27328,7 +27385,7 @@ export class Player {
         intoRail >= THREE.MathUtils.clamp(TUNING.wallBailFrontal, 0, 1)
       ) {
         this.railWipeout(rail, s.point.y, signedEntrySpeed, Math.abs(signedEntrySpeed) * intoRail);
-      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, TUNING.railTripSpeed)) {
+      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, this.knockLimit(perpX * side, perpZ * side, TUNING.railTripSpeed))) {
         // Slow rail contact is a board-preserving rebound, not a curb stop.
       } else if (Math.abs(this.speed) > 0.1) {
         // Curb stop: kill the into-rail component of travel.

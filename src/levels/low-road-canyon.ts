@@ -14,7 +14,7 @@ import { desertPlantSize, type DesertPlantKind } from '../desertPlants';
  * rock, the river and everything that stands beside it are ours. Before anything like this goes into the game its
  * roads must be drawn from scratch. See docs/LOW_ROAD.md.
  *
- * 1.4 km, 227 m down: along an open rim, through three hairpins cut into the face, then down a gorge that closes in. */
+ * 1.4 km, 235 m down: along an open rim, through three hairpins cut into the face, then down a gorge that closes in. */
 
 const HALF = 3.75, EDGE = HALF + .35;
 const PIECES: RoadPiece[] = [
@@ -50,6 +50,23 @@ const RIGHT: Side = {
   foot: [[0, 3.6], [190, 2.6], [600, 2.4], [1540, 3.2]],
 };
 
+/** The cliffs the road is cut into: from where to where, on which side, how far off its edge they stand, how high they
+ * are along the way and how deep. */
+interface Cut { from: number; to: number; side: -1 | 1; foot: number; high: SoftTable; deep: number; seed: number; name: string }
+const CUTS: readonly Cut[] = [
+  { from: 58, to: 98, side: -1, foot: 4.6, high: [[58, 2.5], [72, 5.5], [88, 6.5], [98, 3.5]], deep: 6, seed: 13, name: 'Ledges above the rim' },
+  { from: 128, to: 186, side: -1, foot: 4.2, high: [[128, 3], [146, 7], [170, 8], [186, 4]], deep: 7, seed: 17, name: 'Ledges above the rim' },
+  { from: 246, to: 374, side: -1, foot: 3.1, high: [[246, 4], [262, 9], [330, 12], [374, 15]], deep: 8, seed: 3, name: 'Cut above the road' },
+  { from: 374, to: 466, side: -1, foot: 5.4, high: [[374, 15], [410, 21], [446, 18], [466, 9]], deep: 10, seed: 5, name: 'Wall round the first hairpin' },
+  { from: 508, to: 550, side: 1, foot: 2.9, high: [[508, 4], [524, 9], [550, 5]], deep: 7, seed: 7, name: 'Cut above the second leg' },
+  { from: 676, to: 770, side: -1, foot: 3, high: [[676, 3], [706, 9], [744, 12], [770, 6]], deep: 8, seed: 9, name: 'Cut above the third leg' },
+  { from: 862, to: 900, side: 1, foot: 3, high: [[862, 5], [880, 12], [900, 18]], deep: 9, seed: 11, name: 'Cut above the fourth leg' },
+];
+/** How far off the edge the ground starts to climb or to fall, metre by metre. Where a cliff stands that is behind its
+ * face: any nearer, and the sand would swallow every bed that is worn back. */
+const FEET = ([[LEFT, -1], [RIGHT, 1]] as const).map(([side, way]) => Float32Array.from({ length: Math.ceil(CANYON_ROAD.length) + 1 }, (_, s) =>
+  CUTS.reduce((foot, c) => c.side === way ? Math.max(foot, mix(foot, c.foot + 1.7, smooth(c.from - 5, c.from + 1, s) * smooth(c.to + 5, c.to - 1, s))) : foot, readTable(side.foot, s))));
+
 /** Rock laid down in beds: a slope across them breaks into steps, all of them level. */
 const BED = 8.5;
 const bedded = (y: number, x: number, z: number, much: number): number => {
@@ -60,7 +77,7 @@ const bedded = (y: number, x: number, z: number, much: number): number => {
 /** The ground beside one leg, metres above the road there. */
 function section(s: number, u: number): number {
   const d = Math.abs(u) - EDGE, side = u < 0 ? LEFT : RIGHT;
-  const bank = readTable(side.bank, s), drop = readTable(side.drop, s), far = readTable(side.far, s), foot = readTable(side.foot, s);
+  const bank = readTable(side.bank, s), drop = readTable(side.drop, s), far = readTable(side.far, s), foot = FEET[u < 0 ? 0 : 1][Math.round(clamp(s, 0, CANYON_ROAD.length))];
   const n = rough(s * .045 + (u < 0 ? 60 : 0), u * .06, 4), r = rough(s * .3 + 9, u * .33 + (u < 0 ? 20 : 0), 3);
   let y = -.1 - .02 * smooth(0, 1.4, d) + .16 * Math.exp(-(((d - 1.3) / .45) ** 2)) * smooth(2, 7, drop);
   y += (.1 * Math.max(0, d - foot + 2) + bank * smooth(foot, foot + 2.2 + bank * .36, d)) * smooth(0, 3, bank);
@@ -146,11 +163,12 @@ const STONE: Grain = { tex: 'custard-sandstone', size: 7, mean: [.745, .319, .07
  * is `deep` metres through: straight back, or toward the sun, so that the gap to the next one lets the light in. */
 interface Wall { from: number; to: number; u(s: number): number; deep: number; sunward?: boolean; top(s: number): number; close?: number; over?: number; lean?: number; solid?: boolean; tone?: number; seed?: number; name: string }
 function wall(kit: RoadKit, w: Wall): void {
-  const { from, to, deep, name, close = 60, seed = from } = w, roll = dice(Math.round(seed * 13) + 77), at: number[] = [], block: number[] = [], face: Place[] = [], back: Place[] = [], tops: number[] = [];
-  // It stands in upright blocks, three to seven metres wide, each a little farther out or in and higher or lower than the next.
+  const { from, to, deep, name, close = 60, seed = from } = w, roll = dice(Math.round(seed * 13) + 77), joint = w.solid === false ? .26 : .17, at: number[] = [], block: number[] = [], face: Place[] = [], back: Place[] = [], tops: number[] = [];
+  // It stands in upright blocks, three to seven metres wide, each a little farther out or in than the next, and each with
+  // a level top of its own.
   for (let s = from, k = 0; s < to; k++) {
-    const wide = 2.8 + roll() * 4.4, end = to - s - wide < 2.4 ? to : s + wide, parts = Math.max(1, Math.round((end - s) / 2.6)), step = (roll() - .5) * 1.5;
-    for (let i = 0; i <= parts; i++) { const q = mix(s + (k ? .1 : 0), end - (end < to ? .1 : 0), i / parts); at.push(q); block.push(k); tops.push(CANYON_ROAD.at(q).y + w.top(mix(q, (s + end) / 2, .7)) + step); }
+    const wide = 2.8 + roll() * 4.4, end = to - s - wide < 2.4 ? to : s + wide, parts = Math.max(1, Math.round((end - s) / 2.6)), top = CANYON_ROAD.at((s + end) / 2).y + w.top((s + end) / 2) + (roll() - .5) * 1.5;
+    for (let i = 0; i <= parts; i++) { at.push(mix(s + (k ? joint : 0), end - (end < to ? joint : 0), i / parts)); block.push(k); tops.push(top); }
     s = end;
   }
   for (const s of at) {
@@ -176,7 +194,7 @@ function butte(kit: RoadKit, x: number, z: number, long: number, wide: number, h
     face.push([x + dx * l + dz * (half + sway), z + dz * l - dx * (half + sway)]); back.push([x + dx * l - dz * (half - sway), z + dz * l + dx * (half - sway)]);
   }
   const base = kit.landHeight(x, z).y;
-  kit.add(rock({ face, back, foot: (a, b) => kit.landHeight(a, b).y, top: (_x, _z, t) => base + broken(t * long, tall, tall * .16, seed), lean: .06, depth, coarse, flare, skirt: .42, name }));
+  kit.add(rock({ face, back, foot: (a, b) => kit.landHeight(a, b).y, top: (_x, _z, t) => base + broken(t * Math.min(long, 80), tall, tall * .13, seed), lean: .06, depth, coarse, flare, skirt: .42, name }));
 }
 
 const NEAR = [-760, -1080, 260, 260] as const;
@@ -203,16 +221,7 @@ const GORGE = 905, RAIL = [592, 648] as const;
 /** Neighbouring rock is never quite the same colour. */
 const TONES = [1, .94, 1.05, .9, 1];
 function rocks(kit: RoadKit): void {
-  // The face the road is cut into: a wall round the outside of the first hairpin, and lower ones above the legs between.
-  const bank = (from: number, to: number, side: -1 | 1, foot: number, high: SoftTable, deep: number, seed: number, name: string, over = 0) =>
-    wall(kit, { from, to, u: s => side * (EDGE + foot + .7 * noise(s * .06, seed)), deep, top: s => broken(s, readTable(high, s), 2, seed), over, seed, name });
-  bank(58, 98, -1, 4.6, [[58, 2.5], [72, 5.5], [88, 6.5], [98, 3.5]], 6, 13, 'Ledges above the rim');
-  bank(128, 186, -1, 4.2, [[128, 3], [146, 7], [170, 8], [186, 4]], 7, 17, 'Ledges above the rim');
-  bank(246, 374, -1, 3.1, [[246, 4], [262, 9], [330, 12], [374, 15]], 8, 3, 'Cut above the road');
-  bank(374, 466, -1, 5.4, [[374, 15], [410, 21], [446, 18], [466, 9]], 10, 5, 'Wall round the first hairpin');
-  bank(508, 550, 1, 2.9, [[508, 4], [524, 9], [550, 5]], 7, 7, 'Cut above the second leg');
-  bank(676, 770, -1, 3, [[676, 3], [706, 9], [744, 12], [770, 6]], 8, 9, 'Cut above the third leg');
-  bank(862, 900, 1, 3, [[862, 5], [880, 12], [900, 18]], 9, 11, 'Cut above the fourth leg');
+  for (const { from, to, side, foot, high, deep, seed, name } of CUTS) wall(kit, { from, to, u: s => side * (EDGE + foot + .7 * noise(s * .06, seed)), deep, top: s => broken(s, readTable(high, s), 2, seed), seed, name });
 
   // The gorge. On the right it is a row of fins with their gaps cut toward the sun: that is where the light comes through.
   const near = (s: number) => readTable([[GORGE, 4.6], [1010, 3.4], [1180, 2.6], [1330, 2.2], [1400, 5], [1540, 9]], s);
@@ -236,24 +245,33 @@ function rocks(kit: RoadKit): void {
   const at = CANYON_FINISH + 9, p = CANYON_ROAD.at(at), ahead: Place = [Math.sin(p.heading), -Math.cos(p.heading)], left = -7.4, right = 10.4, middle = 1.9;
   const narrows = (up: number, high: number, sharp: number, soft: number) => Math.max(0, 1 - clamp(up / high) ** sharp) ** soft;
   kit.add(arch({ at: [p.x, p.y, p.z], ahead, tall: 17.6, sun: TO_SUN, grain: STONE, name: 'The arch over the finish',
-    open: up => { const k = narrows(up, 11.4, 2.7, .55); return [mix(middle, left, k), mix(middle, right, k)]; },
-    stands: up => { const k = narrows(up, 19, 2.6, .6), flare = 3 * smooth(4, -2, up); return [mix(middle - 3, left - 10.5, k) - flare, mix(middle + 3, right + 8.5, k) - 1.6 * smooth(4, 12, up) + flare]; },
+    open: up => { const k = narrows(up, 11.3, 2.1, .5); return [mix(middle, left, k), mix(middle, right, k)]; },
+    stands: up => { const k = narrows(up, 18.6, 14, .5), high = Math.max(0, up - 2), skirt = 2.5 * smooth(4, -2, up); return [mix(middle - 4, left - 11 + .22 * high + 1.3 * noise(up * 1.7 + 3, 2), k) - skirt, mix(middle + 4, right + 8 - .3 * high + 1.3 * noise(up * 1.3 + 9, 4), k) + skirt]; },
     thick: up => 9 + 5 * smooth(9, -1, up) }));
+  // Its top is broken into blocks like the tops of the fins, so that it is one of them with a way worn through it.
+  const upon = (u: number, v: number): Place => [p.x - ahead[1] * u + ahead[0] * v, p.z + ahead[0] * u + ahead[1] * v];
+  const along = [-10.4, -8.6, -6.8, -6.6, -4.4, -2.2, 0, .2, 2.5, 4.8, 5, 7, 9], block = [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3], above = [1.2, 3.2, 2, .8];
+  for (const c of cliff({ face: along.map(u => upon(u, -3.6)), back: along.map(u => upon(u, 3.6)), along, block, tops: block.map(k => p.y + 17.6 + above[k]), foot: () => p.y + 17.3, close: Infinity, sun: TO_SUN, grain: STONE, seed: 3, name: 'The arch over the finish' })) kit.add(c);
   for (const side of [-1, 1] as const) kit.add(guard([-5, 5].map(d => { const q = CANYON_ROAD.place(at + d, 1.5 + side * 8.5); return [q[0], q[2]] as const; }), (x, z) => kit.landHeight(x, z).y, 'The arch, what stops him'));
 }
 
-/** The river under the gorge road. It rises out of the side canyon behind the third hairpin. */
+/** The river under the gorge road. It rises out of the side canyon behind the third hairpin. Its colours are painted on:
+ * deep in the middle and pale over the sand, with long streaks of sky and here and there one of sun. */
 function river(kit: RoadKit): void {
-  const from = 792, to = CANYON_ROAD.length, rows = Math.round((to - from) / 5), cols = 4;
+  const DEEP = tint('#17646c'), SAND = tint('#6fa391'), SKY = tint('#8fb0d8'), GLOW = tint('#ffbf84'), FOAM = tint('#ecd9b8');
+  const from = 792, to = CANYON_ROAD.length, rows = Math.round((to - from) / 2.5), cols = 6, piece = 100;
   const middle = (s: number) => -readTable([[792, 36], [860, 25], [960, 22], [1100, 19.5], [1300, 16.5], [1400, 19], [1540, 26]], s), level = (s: number) => CANYON_ROAD.at(s).y - readTable(LEFT.drop, s) + 1.1;
-  for (let first = 0; first < rows; first += 28) {
-    const last = Math.min(rows, first + 28), p0 = CANYON_ROAD.place(mix(from, to, first / rows)), vertices: number[] = [], indices: number[] = [], uvs: number[] = [];
+  for (let first = 0; first < rows; first += piece) {
+    const last = Math.min(rows, first + piece), p0 = CANYON_ROAD.place(mix(from, to, first / rows)), vertices: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
     for (let i = first; i <= last; i++) for (let j = 0; j <= cols; j++) {
-      const s = mix(from, to, i / rows), p = CANYON_ROAD.place(s, middle(s) + (j / cols * 2 - 1) * (4.2 + noise(s * .05, 3)));
-      vertices.push(round(p[0] - p0[0]), round(level(s) - p0[1]), round(p[2] - p0[2])); uvs.push(j / cols * 1.6, i * .8);
+      const s = mix(from, to, i / rows), t = j / cols * 2 - 1, p = CANYON_ROAD.place(s, middle(s) + t * (4.2 + noise(s * .05, 3))), n: Point3 = [.16 * noise(s * .5, j * 2.1), 1, .16 * noise(s * .6 + 5, j * 1.7)], l = Math.hypot(...n);
+      let c = blend(DEEP, SAND, smooth(.3, 1, Math.abs(t)));
+      c = blend(c, SKY, .7 * smooth(.05, .55, noise(s * .19, j * 1.9 + 2))); c = blend(c, GLOW, .7 * smooth(.42, .75, noise(s * .33 + 9, j * 2.7)));
+      if (j === 0 || j === cols) c = blend(c, FOAM, .55 + .35 * noise(s * .4, j));
+      vertices.push(round(p[0] - p0[0]), round(level(s) - p0[1]), round(p[2] - p0[2])); normals.push(...n.map(v => round(v / l))); colors.push(...c.map(round));
       if (i < last && j < cols) { const a = (i - first) * (cols + 1) + j; indices.push(a, a + 1, a + cols + 1, a + 1, a + cols + 2, a + cols + 1); }
     }
-    kit.add({ t: 'mesh', p: p0.map(round) as Point3, vertices, indices, uvs, tex: 'custard-water', materialStyle: 'jungle-stream', color: '#6d9c94', opacity: .96, solid: false, doubleSided: true, castShadow: false, grp: 5, nm: 'The river' });
+    kit.add({ t: 'mesh', p: p0.map(round) as Point3, vertices, normals, colors, indices, tex: 'solid', materialStyle: 'water', color: '#ffffff', emissive: '#0a1c22', solid: false, castShadow: false, grp: 5, nm: 'The river' });
   }
 }
 
@@ -287,17 +305,17 @@ function dress(kit: RoadKit): void {
     const u = side * (EDGE + .5 + roll() ** 1.4 * 7);
     if (roll() < .2) beside.bush(s, u, .35 + roll() * .5, SAGE, PALE); else beside.tuft(s, u, .4 + roll() * .55, DRY, STRAW);
   }
-  wear(beside, { finish: CANYON_FINISH, dirt: DUST, mended: tint('#4b3f40'), cracks: 13, seed: 7301,
+  wear(beside, { finish: CANYON_FINISH, dirt: DUST, slow: [258, 354, 536, 732], mended: tint('#4b3f40'), cracks: 13, seed: 7301,
     marks: [[270, 1.4, 292, -1], [354, -1.4, 382, 1], [361, -.4, 388, 1], [530, 1.6, 558, -1], [537, .7, 563, -1], [724, -1.5, 752, 1], [731, -.5, 758, 1], [1184, 1.4, 1204, -1]] });
-  // The road says early where it goes: a warning before each hairpin, arrows round the outside of the hard bends, and
+  // The road says early where it goes: a warning before the first hard bend and before each hairpin, arrows round the outside of the hard bends, and
   // white posts where there is nothing but air past the edge.
-  beside.warning(338, EDGE + .8, 'right'); beside.warning(503, -(EDGE + .8), 'left'); beside.warning(694, EDGE + .8, 'right');
+  beside.warning(228, EDGE + .8, 'left'); beside.warning(338, EDGE + .8, 'right'); beside.warning(503, -(EDGE + .8), 'left'); beside.warning(694, EDGE + .8, 'right');
   beside.chevrons(296, 330, EDGE + 1, 4, false);
   beside.chevrons(392, 458, -(EDGE + 1.3), 6, true); beside.chevrons(568, 642, EDGE + 1.3, 6, false); beside.chevrons(768, 832, -(EDGE + 1.2), 6, true);
   beside.chevrons(916, 948, EDGE + 1.1, 3, false); beside.chevrons(1002, 1040, -(EDGE + 1), 4, true); beside.chevrons(1200, 1248, EDGE + 1, 4, false); beside.chevrons(1316, 1356, -(EDGE + 1), 4, true);
   beside.posts(24, 268, EDGE + .5, 12); beside.posts(516, 556, -(EDGE + .5), 10); beside.posts(652, 744, EDGE + .5, 12); beside.posts(862, 1086, -(EDGE + .5), 12, s => s > 996 && s < 1046); beside.posts(1172, 1430, -(EDGE + .5), 12, s => s > 1310 && s < 1362);
   // One old steel rail, round the way out of the middle hairpin, where the road hangs over the plain. Whoever is slow enough
-  // to stand that wide can grind it: it carries him through the crystal and sets him down on the road again at its end.
+  // to stand that wide can grind it: it carries him under the crystal and sets him down on the road again at its end.
   beside.guardrail(...RAIL, HALF + .42);
   beside.flush();
   for (const [kind, s, u, tall] of [['canyonsaguaro', 62, -11, 7.5], ['canyonpricklypear', 71, -8.2, 2.2], ['canyonsaguaro', 118, 12, 6.4], ['canyonsaguaro', 173, -15, 9], ['canyonbarrel', 181, -9.4, 1.5], ['canyonsaguaro', 232, 11.5, 7],
@@ -316,25 +334,25 @@ function stock(kit: RoadKit): void {
   const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
   // Crates stand where only somebody who means it goes: at the outer edge, on the way into a bend or out of it.
   crate(214, 3); crate(218, 3.1); crate(548, 3.1); crate(660, -3.1); crate(664, -3.2); crate(744, -3.1); crate(858, 3.1); crate(1040, 3.1); crate(828, -3.2, 'life');
-  // On the rail: only from up there does he reach it.
+  // Fruit along the rail, and the crystal high over it: from the road no plain ollie reaches that, from the rail one does.
   for (let s = 602; s < 622; s += 4) kit.add({ t: 'wumpa', p: kit.point(s, HALF + .42, 1.75), grp: 8 });
-  kit.add({ t: 'crystal', p: kit.point(630, HALF + .42, 2), grp: 8, nm: 'The crystal over the rail' });
+  kit.add({ t: 'crystal', p: kit.point(634, 3.1, 4.2), grp: 8, nm: 'The crystal over the rail' });
 }
 
-/** Who else is on the road, and where he meets them. The two that meet at 1290 leave the way between them. */
+/** Who else is on the road, and where he meets them: never on the way into a hard bend, where he has enough to do. The
+ * two that meet on the last straight leave the way between them. */
 const TRAFFIC: RoadMeeting[] = [
   { kind: 'cart', at: 124, way: 'up', speed: 13 }, { kind: 'cart', at: 236, way: 'up', speed: 14 },
-  { kind: 'stones', at: 392, from: -1 }, { kind: 'cart', at: 508, way: 'up', speed: 10 },
+  { kind: 'cart', at: 508, way: 'up', speed: 10 },
   { kind: 'cart', at: 704, way: 'down', speed: 7.5 }, { kind: 'stones', at: 912, from: 1 },
   { kind: 'cart', at: 1000, way: 'up', speed: 13 }, { kind: 'cones', at: 1076, side: -1, length: 42 },
   { kind: 'cart', at: 1166, way: 'up', speed: 15 },
-  { kind: 'cart', at: 1290, way: 'down', speed: 12.5 }, { kind: 'cart', at: 1290, way: 'up', speed: 15 },
+  { kind: 'cart', at: 1412, way: 'down', speed: 12.5 }, { kind: 'cart', at: 1412, way: 'up', speed: 15 },
 ];
 
 function buildComponents(): CustomComponent[] {
   const kit = new CanyonKit(LAND);
-  // Under the rail the edge of the road is not for grinding: the rail is what he means to catch.
-  kit.road(0, RAIL[0] - 4); kit.road(RAIL[0] - 4, RAIL[1] + 4, false); kit.road(RAIL[1] + 4); kit.verges(); hem(kit, shade(DUST, .55));
+  kit.road(); kit.verges(); hem(kit, shade(DUST, .55));
   kit.paint([-HALF + .2, HALF - .2], .1, tint('#d8d2c4', .9));
   kit.paint([-.1, .1], .09, tint('#d9a53c', .9));
   kit.country(NEAR, 10, { most: 420 });
@@ -347,7 +365,7 @@ function buildComponents(): CustomComponent[] {
   kit.checkpoint(526, 2.4, 'Between the first and the second');
   kit.checkpoint(884, -2.4, 'Into the gorge');
   kit.checkpoint(1130, 2.4, 'The long straight');
-  kit.add({ t: 'clock', p: kit.point(5, 2.9, .02), grp: 8, nm: 'Trial clock' });
+  kit.add({ t: 'clock', p: kit.point(23, 2.9, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 
@@ -356,8 +374,7 @@ export const LOW_ROAD_CANYON_LEVEL: CustomLevelData = {
   v: 1, name: 'Low Road: Canyon', spawn: [start[0], start[1] + .4, start[2]] as Point3, startWarpPad: false, killY: -120,
   alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [150, 360], traffic: TRAFFIC },
   medalTimes: { gold: 64, silver: 70, bronze: 84 },
-  sky: 'bryce-golden-hour', keepPlayFog: true, cameraLookAhead: 14, cameraAirLift: .12,
-  cameraRig: { camDist: 5, camHeight: 2.1, camPitch: 5, camFov: 68 },
+  sky: 'bryce-golden-hour', keepPlayFog: true,
   atmosphere: {
     backdrop: 'painted sky', fogEnabled: true, fogNear: 220, fogFar: 1500, fogColor: '#e4b79a', drawDistance: 1900,
     ambientSky: '#a9b6d6', ambientGround: '#b0704a', ambientIntensity: 1.12,

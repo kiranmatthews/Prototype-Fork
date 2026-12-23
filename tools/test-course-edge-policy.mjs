@@ -50,6 +50,11 @@ function reason(c,id){
     return 'buried joint support; the sampled Meshy deck surfaces retain their exposed grindable rims';
   if(id==='drowned-crown'&&c.nm==='Bilge bowl · continuous buried foundation')
     return 'buried support below the native transition; the exposed bowl lip uses its continuous coping';
+  if(id.startsWith('low-road-')){
+    if(/^(The land|Ground (left|right) of the road)$/.test(c.nm))return 'hillside: earth and grass have no hard coping';
+    if(/, what stops him$/.test(c.nm))return 'not drawn: it only stops a body';
+    if(c.nm==='Guardrail contact')return 'the rail over it owns the grind';
+  }
   if(id==='flats'&&['0,89.5,-75','0,89.5,-340'].includes(c.p.join(',')))return 'two explicitly authored legacy practice slabs';
   if(id==='jungle-minefield'){
     if(c.t==='platform'&&c.nm==='Continuous buried jungle soil'&&c.tex==='dirt')return 'continuous soil extends underneath the containment banks; no exposed coping';
@@ -100,7 +105,8 @@ try{
         // Native analytic transitions have their own authored copings.
         if(mesh.userData.vert===true)continue;
         const boundaries=surfaceBoundaryEdges(mesh);
-        const edges=boundaries.filter(([a,b])=>level.edgeFollowsTravel(a,b));
+        // (down a hill road the guardrail owns the edge it stands over)
+        const edges=boundaries.filter(([a,b])=>level.edgeFollowsTravel(a,b)&&!level.edgeUnderGuardrail(a,b));
         report.crosswise+=boundaries.length-edges.length;
         const owned=level.surfaceEdgeRails.filter(r=>level.surfaceEdgeOwners.get(r)===mesh);
         const dynamic=level.dynamicSurfaceEdges.find(b=>b.mesh===mesh);

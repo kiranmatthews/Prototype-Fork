@@ -1,5 +1,5 @@
 import type { CustomComponent } from '../level';
-import { clamp, mix, smooth, type Point3 } from '../downhill/course';
+import { JOINT, clamp, mix, smooth, type Point3 } from '../downhill/course';
 import { blend, brushwork, dice, noise, onGrain, round, shade, tint, under, type Grain, type RoadKit, type Tint } from './low-road-kit';
 
 /** What stands beside a Low Road and lies on it, made by hand from a few simple shapes: posts, a rail, signs, poles
@@ -63,7 +63,7 @@ export interface SceneryOptions {
 }
 
 const BARK = tint('#6b5645'), STEEL = tint('#9b9a94'), RUST = tint('#8a5230'), WHITE = tint('#e6dfcf'), BLACK = tint('#26231f'), AMBER = tint('#ffb02e'),
-  YELLOW = tint('#f0b429'), TIMBER = tint('#75604c'), BONE = tint('#f4e6c4');
+  YELLOW = tint('#f0b429'), SIGNAL = tint('#c8472c'), TIMBER = tint('#75604c'), BONE = tint('#f4e6c4');
 const STONEWORK = brushwork(4);
 
 export class RoadScenery {
@@ -111,10 +111,10 @@ export class RoadScenery {
   /** Rock broken out of the hill: crisp faces with brushwork on them. */
   rocks(s: number, points: number, faces: number): Pile { return this.pile(s, 'rocks', points, faces, { nm: 'Broken rock', flatShading: true }, STONEWORK, 3); }
   /** Throws none: grass and small leaves. */
-  plain(s: number, points: number, faces: number): Pile { return this.pile(s, 'plain', points, faces, { nm: 'Grass and leaves', castShadow: false }); }
+  plain(s: number, points: number, faces: number): Pile { return this.pile(s, 'plain', points, faces, { nm: 'Grass and leaves', castShadow: false, scenerySolid: false }); }
   /** Lies flat on the road, and shows the road's own texture. Paint goes on plain: nothing shines brighter than the texture does. */
   flat(s: number, points: number, faces: number, paint = false): Pile {
-    return this.pile(s, paint ? 'paint' : 'flat', points, faces, { nm: paint ? 'Painted on the road' : 'Worn into the road', castShadow: false, depthBias: -1 }, paint ? undefined : this.grain, 2);
+    return this.pile(s, paint ? 'paint' : 'flat', points, faces, { nm: paint ? 'Painted on the road' : 'Worn into the road', castShadow: false, scenerySolid: false, depthBias: -1 }, paint ? undefined : this.grain, 2);
   }
   /** Thin sheet, seen from both sides. */
   sheet(s: number, points: number, faces: number): Pile { return this.pile(s, 'sheet', points, faces, { nm: 'Sheet steel and wire', doubleSided: true }); }
@@ -374,14 +374,14 @@ export class RoadScenery {
     // where the beam is at each step: height, and how far it has turned toward the road
     const at = (i: number) => {
       const s = mix(from, to, i / count), start = smooth(0, 5, s - from), end = smooth(0, 7, to - s);
-      return { s, up: mix(.16, 1, Math.min(start, mix(.3, 1, end))), u: u - side * turnIn * (1 - end) ** 1.4 + side * .5 * (1 - start) };
+      return { s, up: mix(.16, 1, Math.min(start, mix(.3, 1, end))), u: u - side * turnIn * (1 - end) ** 1.4 + side * .5 * (1 - start), dent: noise(i * .7, side * 5) * .05 };
     };
     const lay = [[.0, .76], [-.075, .69], [-.01, .6], [-.075, .51], [0, .44]] as const;
     for (let i = 0; i < count; i++) {
-      const a = at(i), b = at(i + 1), dent = noise(i * .7, side * 5) * .05, to = this.sheet(a.s, 20, 16);
+      const a = at(i), b = at(i + 1), to = this.sheet(a.s, 20, 16);
       for (let j = 0; j < lay.length - 1; j++) {
         const spot = (q: typeof a, k: number): V3 => {
-          const [out, y] = lay[k], p = kit.land.course.place(q.s, q.u + side * (-out + .0) + dent * side);
+          const [out, y] = lay[k], p = kit.land.course.place(q.s, q.u + side * (q.dent - out));
           p[1] = kit.height(q.s, clamp(q.u, -kit.land.half, kit.land.half)) + (y - .6) * Math.min(1, q.up * 1.4) + .6 * q.up; return p;
         };
         const c = blend(shade(STEEL, .86 + .2 * noise(i * .9, j * 2.2)), RUST, clamp(noise(i * .33 + 7, j) * 1.4 - .25) * .8);
@@ -420,6 +420,19 @@ export class RoadScenery {
     this.face(pile, [...outline].reverse().map(([x, y]) => inStand(f, x, mid + y, 0)), shade(STEEL, .7), f.ahead);
     let lift = .006;
     draw?.((corners, c) => { shape(corners, c, lift); lift += .003; });
+  }
+
+  /** Shut: striped boards from edge to edge of the road, on trestles with stones on their feet. It stops whoever comes to it. */
+  barrier(s: number): void {
+    const { kit } = this, half = kit.land.half - .1, parts = 12, f = this.stand(s, 0), pile = this.facets(s, 8 * (parts * 2 + 16), 10 * (parts * 2 + 16));
+    for (const [row, up] of [.56, 1].entries()) for (let i = 0; i < parts; i++)
+      this.box(pile, f, [mix(-half, half, (i + .5) / parts), up, -.06], [half * 2 / parts, .26, .04], shade((i + row) % 2 ? WHITE : SIGNAL, .92 + .1 * this.random()));
+    for (const x of [-.8, -.27, .27, .8]) {
+      this.box(pile, f, [x * half, .6, 0], [.1, 1.2, .07], TIMBER); this.box(pile, f, [x * half, .05, 0], [.1, .09, 1.2], shade(TIMBER, .85));
+      for (const z of [-.42, .42]) this.box(pile, this.stand(s, x * half, { turn: this.random() * 40 - 20 }), [0, .17, z], [.3, .17, .22], shade(STEEL, .62 + .2 * this.random()));
+    }
+    const o = kit.point(s, 0), across = [-1, 1].map(k => kit.point(s, k * (half + .3))), vertices = across.flatMap(p => [-.3, 1.5].flatMap(y => [round(p[0] - o[0]), round(p[1] - o[1] + y), round(p[2] - o[2])]));
+    kit.add({ t: 'mesh', p: o, vertices, indices: [0, 1, 2, 1, 3, 2, 0, 2, 1, 1, 2, 3], solidSides: true, invisible: true, edgeGrinding: false, grp: 7, nm: 'The barrier, what stops him' });
   }
 
   /** Chevron boards round the outside of a bend: they point the way it goes. */
@@ -481,6 +494,29 @@ export class RoadScenery {
       if (i < rows && j < across) { const k = base + i * (across + 1) + j; pile.indices.push(k, k + 1, k + across + 1, k + 1, k + across + 2, k + across + 1); }
     }
   }
+  /** SLOW, on the asphalt in the lane he comes down, drawn out along the road as such words are to be read from low down.
+   * It is all the teaching there is: whoever brakes for it finds out what a brake does here. */
+  slow(s: number, u = this.kit.land.half / 2): void {
+    const { kit } = this, tall = 3.4, wide = .6, gap = .22, v = .23, h = .11; // (stroke widths, as parts of a letter)
+    type Stroke = readonly [left: number, right: number, farLeft: number, farRight: number, near: number, far: number];
+    const bar = (a: number, b: number, near: number, far: number): Stroke => [a, b, a, b, near, far], slant = (a: number, b: number, near: number, far: number): Stroke => [a - v / 2, a + v / 2, b - v / 2, b + v / 2, near, far];
+    const letters: readonly (readonly Stroke[])[] = [
+      [bar(0, 1, 0, h), bar(1 - v, 1, h, .5 - h / 2), bar(0, 1, .5 - h / 2, .5 + h / 2), bar(0, v, .5 + h / 2, 1 - h), bar(0, 1, 1 - h, 1)],
+      [bar(0, 1, 0, h), bar(0, v, h, 1)],
+      [bar(0, 1, 0, h), bar(0, v, h, 1 - h), bar(1 - v, 1, h, 1 - h), bar(0, 1, 1 - h, 1)],
+      [slant(.27, .02, 0, 1), slant(.27, .5, 0, .72), slant(.73, .5, 0, .72), slant(.73, .98, 0, 1)],
+    ];
+    const start = u - (letters.length * wide + (letters.length - 1) * gap) / 2;
+    letters.forEach((strokes, n) => { for (const [left, right, farLeft, farRight, near, far] of strokes) {
+      const rows = Math.max(1, Math.ceil((far - near) * tall / 1.2)), pile = this.flat(s, (rows + 1) * 2, rows * 2, true), base = pile.vertices.length / 3;
+      for (let i = 0; i <= rows; i++) for (const [a, b] of [[left, farLeft], [right, farRight]]) {
+        const t = i / rows, at = s + mix(near, far, t) * tall, across = start + n * (wide + gap) + mix(a, b, t) * wide, p = kit.land.course.place(at, across);
+        p[1] = kit.height(at, across) + .011;
+        this.point(pile, p, [0, 1, 0], blend(shade(WHITE, .93), kit.shown(at, across), .22 + .3 * Math.abs(noise(at * 1.9, across * 2.3))));
+      }
+      for (let i = 0; i < rows; i++) { const k = base + i * 2; pile.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    } });
+  }
   /** A crack, or the tar run along one: a thin line through places [s, u] on the road. */
   crack(line: readonly [number, number][], width: number, c: Tint): void {
     const pile = this.flat(line[0][0], line.length * 2, line.length * 2), base = pile.vertices.length / 3;
@@ -489,6 +525,11 @@ export class RoadScenery {
       for (const k of [-1, 1]) { const a = s - (u1 - u0) / l * w * k, b = u + (s1 - s0) / l * w * k, p = this.kit.land.course.place(a, b); p[1] = this.kit.height(a, b) + .009; this.point(pile, p, [0, 1, 0], c); }
       if (i) { const k = base + (i - 1) * 2; pile.indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
     });
+  }
+  /** The joints the road was laid in: a fine line right across it every `JOINT` metres, never quite straight. */
+  joints(from: number, to: number, c: Tint): void {
+    const edge = this.kit.land.half - .1;
+    for (let k = Math.ceil(from / JOINT); k * JOINT < to; k++) this.crack(Array.from({ length: 7 }, (_, i): [number, number] => [k * JOINT + .05 * noise(k * 3.7, i * 1.3), mix(-edge, edge, i / 6)]), .02, c);
   }
   /** Rubber left where a board was thrown across the road: a soft dark band through places [s, u] that comes in and goes out
    * again. Its edges are the road's own colour, and they take the light as the road does, so it wants bare road under it, not a patch. */

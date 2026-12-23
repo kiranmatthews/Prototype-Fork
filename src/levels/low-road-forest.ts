@@ -13,7 +13,7 @@ import { Wood, girth, type Tree } from './low-road-forest-trees';
  * ground, the trees and the light between them are ours. Before anything like this goes into the game its roads must be
  * drawn from scratch. See docs/LOW_ROAD.md.
  *
- * 1.6 km, 225 m down: one bend into the next between very old trees, a hollow on the left, a mossy bank on the right,
+ * 1.6 km, 234 m down: one bend into the next between very old trees, a hollow on the left, a mossy bank on the right,
  * and the sun at the bottom. */
 
 const HALF = 3.75, EDGE = HALF + .35;
@@ -140,7 +140,7 @@ function wood(kit: RoadKit): void {
     if (deep > 8 || roll() < .42) continue;
     const w = roll() * Math.PI * 2, r = girth(tree, .2, w) + .5 + roll() * 1.6, x = tree.x + Math.cos(w) * r, z = tree.z + Math.sin(w) * r, near = kit.nearest(x, z), k = .42 + roll() * .4;
     if (near.distance < EDGE + .4 + k * 1.3) continue;
-    kit.add({ t: 'decor', dkind: patch(x, z) ? 'trialsv2ferna' : 'trialsv2fernb', p: [round(x), round(kit.landHeight(x, z).y - .08), round(z)], s: [3 * k, 2 * k, 3 * k].map(round) as Point3, yaw: round(roll() * 360), scenerySolid: false, grp: 6, nm: 'Ferns' });
+    kit.add({ t: 'decor', dkind: patch(x, z) ? 'trialsv2ferna' : 'trialsv2fernb', p: [round(x), round(kit.landHeight(x, z).y - .08), round(z)], s: [3 * k, 2 * k, 3 * k].map(round) as Point3, yaw: round(roll() * 360), scenerySolid: false, castShadow: false, grp: 6, nm: 'Ferns' });
   }
   // Along the bank they stand in drifts.
   for (let s = 8; s < FOREST_ROAD.length - 4; s += 1.1) {
@@ -160,6 +160,67 @@ function wood(kit: RoadKit): void {
   trunks.flush();
 }
 const FROND = tint('#2c4f1f'), YOUNG = tint('#a3b545');
+
+/** The other side of the valley. Nobody comes near it, so its trees are only a trunk and one crown like those beside
+ * the road, close together on a slope that is dark between them. The haze draws them farther and farther apart. It
+ * climbs above the road, but never as high as the sun stands. */
+const ACROSS: SoftTable = [[150, -36], [215, -14], [290, 26], [370, 66], [440, 78]];
+function valley(kit: RoadKit): void {
+  interface Heap { origin: Point3; vertices: number[]; normals: number[]; colors: number[]; indices: number[] }
+  const roll = dice(7703), cell = 15.5, leaves = 6, from = 160, to = 368, meshes: Heap[] = [];
+  /** How high the slope is at a place, or nothing where it does not reach. */
+  const slope = (x: number, z: number, more = 0): number | null => {
+    const near = kit.nearest(x, z), past = near.distance - Math.abs(near.u) > 1;
+    if (near.distance < from - more || near.distance > to + more || !past && near.u > 0 || past && near.s < 100) return null;
+    const spur = noise(near.s * .011 + 4, near.distance * .004), low = 1 - .5 * smooth(1350, 1600, near.s);
+    return FOREST_ROAD.at(near.s).y + readTable(ACROSS, near.distance + 34 * spur) * low - 16;
+  };
+  const heapAt = (at: Point3, points: number, fresh = false): Heap => {
+    const last = meshes[meshes.length - 1];
+    if (last && !fresh && last.vertices.length / 3 + points <= 4090) return last;
+    const heap: Heap = { origin: at.map(round) as Point3, vertices: [], normals: [], colors: [], indices: [] };
+    meshes.push(heap);
+    return heap;
+  };
+  const put = ({ origin, vertices, normals, colors }: Heap, p: Point3, n: Point3, c: Tint): void => {
+    const l = Math.hypot(...n);
+    vertices.push(...p.map((v, k) => round(v - origin[k]))); normals.push(...n.map(v => round(v / l))); colors.push(...c.map(v => round(clamp(v))));
+  };
+  // The ground, only there so that nothing shines through between the trees.
+  const wide = 32, DEEP = shade(SHADE, .5), TRUNK = tint('#8a4326');
+  for (let x = -160; x < 1660; x += wide) for (let z = -490; z < 920; z += wide) {
+    const four = [[x, z], [x, z + wide], [x + wide, z], [x + wide, z + wide]].map(([px, pz]): Point3 | null => { const y = slope(px, pz, 32); return y === null ? null : [px, y, pz]; });
+    if (!four.every(q => q !== null)) continue;
+    const heap = heapAt(four[0], 4), base = heap.vertices.length / 3;
+    for (const q of four) put(heap, q, [0, 1, 0], DEEP);
+    heap.indices.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+  }
+  // The trees are taken in the order they stand along the road, so that only those before him are drawn.
+  const trees: { x: number; y: number; z: number; s: number; across: number; tall: number; stem: number; turn: number; own: number; gold: number }[] = [];
+  for (let x = -140; x < 1640; x += cell) for (let z = -470; z < 900; z += cell) {
+    const cx = x + (roll() - .5) * cell * .8, cz = z + (roll() - .5) * cell * .8, across = 7.6 + roll() * 4, tall = across * (.42 + roll() * .16), stem = 9 + roll() * 6, turn = roll() * 6, own = .84 + roll() * .32, gold = roll(), y = slope(cx, cz);
+    if (y !== null) trees.push({ x: cx, y, z: cz, s: kit.nearest(cx, cz).s, across, tall, stem, turn, own, gold });
+  }
+  trees.sort((a, b) => a.s - b.s);
+  // A crown is a low dome with a ring of leaves hanging from its edge, dark where they come out from under it.
+  for (const [i, { x: cx, y, z: cz, s, across, tall, stem, turn, own, gold }] of trees.entries()) {
+    const heap = heapAt([cx, y, cz], leaves * 3 + 5, i === 0), start = heap.vertices.length / 3, foot = y + stem, ring = (w: number, r: number, up: number): Point3 => [cx + Math.cos(w) * r * across, foot + up * tall, cz + Math.sin(w) * r * across];
+    const lit = (w: number) => clamp((Math.cos(w) * SUN[0] + Math.sin(w) * SUN[2]) * .7 + SUN[1]);
+    put(heap, ring(0, 0, 1), [0, 1, 0], shade(blend(LEAF, GOLD, .2 + .3 * gold), own * 1.06));
+    for (let j = 0; j < leaves; j++) {
+      const w = turn + j / leaves * Math.PI * 2, half = w + Math.PI / leaves, out = 1.02 + .18 * noise(j * 2.1, turn * 9), at = start + 1 + j * 3, on = start + 1 + (j + 1) % leaves * 3;
+      put(heap, ring(w, .76, .5), [Math.cos(w), 1.3, Math.sin(w)], shade(blend(LEAF, GOLD, .75 * lit(w)), own));
+      put(heap, ring(w, .72, .44), [Math.cos(w), .35, Math.sin(w)], shade(SHADE, own * .72));
+      put(heap, ring(half, out, -.36), [Math.cos(half), .35, Math.sin(half)], shade(blend(LEAF, GOLD, .4 * lit(half)), own * .9));
+      heap.indices.push(at, start, on, at + 1, on + 1, at + 2);
+    }
+    // (the trunk is flat and turned to the road: it is two hundred metres off)
+    const p = FOREST_ROAD.at(s), l = Math.hypot(p.x - cx, p.z - cz), n: Point3 = [(p.x - cx) / l, 0, (p.z - cz) / l], base = start + 1 + leaves * 3;
+    for (const [up, w] of [[y - 1, .85], [foot + .4 * tall, .5]] as const) for (const side of [-1, 1]) put(heap, [cx - n[2] * w * side, up, cz + n[0] * w * side], n, shade(TRUNK, own * (up < foot ? 1 : .5)));
+    heap.indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  }
+  for (const { origin, ...mesh } of meshes) kit.add({ t: 'mesh', p: origin, ...mesh, tex: 'solid', doubleSided: true, solid: false, castShadow: false, grp: 6, nm: 'The other side of the valley' });
+}
 const GIANT = 788, LIMB = [738, 765] as const;
 
 /** What grows low beside the road: moss and leaves in drifts along the bank, stones with moss on them, grass in the glades. */
@@ -172,10 +233,10 @@ function floor(kit: RoadKit): void {
   }
   for (let s = 24; s < 1720; s += 20 + roll() * 30) {
     const side = roll() < .6 ? 1 : -1, k = .6 + roll() * .45, u = side * (EDGE + 1.1 + 1.6 * k + roll() * 3), p = kit.point(s, u, -.1);
-    if (roll() < .62) kit.add({ t: 'decor', dkind: patch(p[0], p[2]) ? 'trialsv2groundcovera' : 'trialsv2groundcoverb', p, s: [5 * k, 1.2 * k, 3 * k].map(round) as Point3, yaw: round(kit.yaw(s) + 90 + (roll() - .5) * 40), scenerySolid: false, grp: 6, nm: 'Low leaves' });
+    if (roll() < .62) kit.add({ t: 'decor', dkind: patch(p[0], p[2]) ? 'trialsv2groundcovera' : 'trialsv2groundcoverb', p, s: [5 * k, 1.2 * k, 3 * k].map(round) as Point3, yaw: round(kit.yaw(s) + 90 + (roll() - .5) * 40), scenerySolid: false, castShadow: false, grp: 6, nm: 'Low leaves' });
     else kit.add({ t: 'decor', dkind: 'treehousemossrock', p: kit.point(s, u + side * .8, -.35 * k), s: [2.6 * k, 1.6 * k, 2.1 * k].map(round) as Point3, yaw: round(roll() * 360), scenerySolid: false, grp: 6, nm: 'Mossy stones' });
   }
-  wear(low, { finish: FOREST_FINISH, dirt: NEEDLES, mended: tint('#4c4a4b'), cracks: 15, seed: 5120,
+  wear(low, { finish: FOREST_FINISH, dirt: NEEDLES, slow: [936, 1380], mended: tint('#4c4a4b'), cracks: 15, seed: 5120,
     marks: [[938, 1.7, 964, -1], [946, .7, 970, -1], [1268, 1.4, 1290, -1], [1404, 1.5, 1424, -1]] });
   // Signs and posts: the wood is dark, and he comes fast.
   low.warning(158, -(EDGE + .9), 'left'); low.warning(556, -(EDGE + .9), 'left'); low.warning(892, EDGE + .8, 'left'); low.warning(1238, EDGE + .8, 'left'); low.warning(1378, EDGE + .8, 'left');
@@ -196,15 +257,16 @@ function stock(kit: RoadKit): void {
   const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
   // Crates stand where only somebody who means it goes: at the outer edge, on the way out of a bend.
   crate(186, 3); crate(190, 3.1); crate(268, 3.1); crate(440, -3.1); crate(544, 3.1); crate(548, 3.2); crate(690, -3); crate(1112, -3.1); crate(1116, -3.2); crate(1250, 3.1); crate(1472, 3.1, 'life');
-  kit.add({ t: 'crystal', p: kit.point(769, 2.5, 3.1), grp: 8, nm: 'The crystal past the fallen limb' });
+  // (it hangs too high for a plain ollie from the road)
+  kit.add({ t: 'crystal', p: kit.point(769, 2.5, 5), grp: 8, nm: 'The crystal past the fallen limb' });
 }
 
-/** Who else is on the road, and where he meets them. The two that meet at 940 leave the way between them. */
+/** Who else is on the road, and where he meets them. The two that meet at the end of the long straight, well before
+ * the great bend, leave the way between them. */
 const TRAFFIC: RoadMeeting[] = [
   { kind: 'cart', at: 160, way: 'up', speed: 14 }, { kind: 'cart', at: 262, way: 'up', speed: 14 },
   { kind: 'stones', at: 404, from: 1 }, { kind: 'cart', at: 560, way: 'up', speed: 14 },
-  { kind: 'cart', at: 850, way: 'up', speed: 15 },
-  { kind: 'cart', at: 940, way: 'down', speed: 12.5 }, { kind: 'cart', at: 940, way: 'up', speed: 15 },
+  { kind: 'cart', at: 872, way: 'down', speed: 12.5 }, { kind: 'cart', at: 872, way: 'up', speed: 15 },
   { kind: 'cart', at: 1112, way: 'down', speed: 8 }, { kind: 'stones', at: 1318, from: 1 },
   { kind: 'cart', at: 1440, way: 'up', speed: 14 },
 ];
@@ -214,17 +276,19 @@ function buildComponents(): CustomComponent[] {
   kit.road(); kit.verges(); hem(kit, shade(NEEDLES, .5));
   kit.paint([-HALF + .2, HALF - .2], .1, tint('#cfcabd', .8), undefined, 0, FOREST_ROAD.length, .45);
   kit.paint([0], .12, tint('#cfcabd', .8), [3, 9], 0, FOREST_ROAD.length, .35);
-  kit.country([-150, -150, 1370, 860], 11, { most: 170 });
+  kit.country([-150, -150, 1370, 970], 11, { most: 148 });
   // (one coat of moss over all of it, laid on the map so that no seam shows)
   for (const c of kit.components) if (c.grp === 3 || c.grp === 4) { c.tex = 'coast-moss'; c.uvs = c.uvs!.map((_, i) => round((c.p[i % 2 * 2] + c.vertices![(i >> 1) * 3 + i % 2 * 2]) * .13)); }
-  wood(kit); floor(kit); stock(kit);
+  wood(kit); valley(kit); floor(kit); stock(kit);
+  // (the road and the open land lie flat under everything: no shadow of theirs would ever be seen)
+  for (const c of kit.components) if (c.t === 'mesh' && (c.grp === 1 || c.grp === 4)) c.castShadow = false;
   kit.spine();
   kit.finish(FOREST_FINISH);
   kit.checkpoint(452, 2.4, 'The first hollow');
   kit.checkpoint(818, 2.4, 'The long straight');
   kit.checkpoint(1166, -2.4, 'Below the great bend');
   kit.checkpoint(1540, 2.4, 'Out of the trees');
-  kit.add({ t: 'clock', p: kit.point(5, 2.9, .02), grp: 8, nm: 'Trial clock' });
+  kit.add({ t: 'clock', p: kit.point(23, 2.9, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }
 
@@ -233,10 +297,9 @@ export const LOW_ROAD_FOREST_LEVEL: CustomLevelData = {
   v: 1, name: 'Low Road: Forest', spawn: [start[0], start[1] + .4, start[2]] as Point3, startWarpPad: false, killY: -120,
   alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [130, 420], traffic: TRAFFIC },
   medalTimes: { gold: 67, silver: 75, bronze: 90 },
-  sky: 'bryce-golden-hour', keepPlayFog: true, cameraLookAhead: 14, cameraAirLift: .12,
-  cameraRig: { camDist: 5, camHeight: 2.1, camPitch: 5, camFov: 68 },
+  sky: 'bryce-golden-hour', keepPlayFog: true,
   atmosphere: {
-    backdrop: 'painted sky', fogEnabled: true, fogNear: 30, fogFar: 420, fogColor: '#d9b48c', drawDistance: 900,
+    backdrop: 'painted sky', fogEnabled: true, fogNear: 24, fogFar: 600, fogColor: '#d9b48c', drawDistance: 900,
     ambientSky: '#b3bccb', ambientGround: '#77683c', ambientIntensity: 1.2,
     sunColor: '#ffcb8a', sunIntensity: 7.6, sunDirection: [.486, .259, -.835], fillColor: '#9fb0c8', fillIntensity: .35, shadowStrength: 1,
   },

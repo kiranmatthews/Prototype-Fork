@@ -375,13 +375,64 @@ async function road(name) {
       level.roadTraffic = null;
 
       // ---- a line of tricks -------------------------------------------------------
-      const slideTwice = tuck => {
-        place(300, 0, 26); let most = 0;
-        for (let t = 0; t < 2.6; t += DT) { const brake = t < .5 || t > 1.9; step(makeInput({ grabHeld: brake, moveX: brake ? .1 : 0, moveY: brake ? 0 : tuck })); most = Math.max(most, p.comboMult); }
-        return most;
+      const run = (from, u, v, until, hands) => { // hands: given where he is and the seconds, what they hold besides steering
+        place(from, u, v); let most = 0, t = 0; const before = p.points;
+        for (; t < 14 && where().s < until; t += DT) { step(makeInput({ moveX: pilot({ grip: 40, tucks: false }).moveX, ...hands(where().s, t) })); most = Math.max(most, p.comboMult); }
+        assert.ok(!p.isBailing && p.state !== 'dead', `he stays on: ${JSON.stringify(where())}`);
+        return { most, paid: p.points - before };
       };
-      assert.equal(slideTwice(1), 2, 'a tuck carries the combo from one slide to the next');
+      const slideTwice = tuck => run(692, 0, 26, 812, s => s < 726 || s > 786 ? { grabHeld: true } : { moveY: tuck }).most;
+      assert.equal(slideTwice(1), 2, 'a tuck carries the combo from a slide in one bend to a slide in the next');
       assert.equal(slideTwice(0), 1, 'standing up lets it go');
+      assert.equal(run(270, 0, 24, 390, (s, t) => ({ grabHeld: t % .3 < .1, moveY: t % .3 < .1 ? 0 : .6 })).most, 0, 'tapping the brake all the way down is no trick');
+
+      // ---- the ways a rider found round the rules ------------------------------------
+      const cps = level.checkpoints.map(cp => { const at = cp.box.getCenter(new THREE.Vector3()); return { cp, ...line.locate(at.x, at.z, -1, { s: 0, u: 0 }) }; });
+      place(cps[1].s - 12, -Math.sign(cps[1].u) * 2, 18); for (let i = 0; i < 90; i++) step(makeInput({ moveX: Math.max(-1, Math.min(1, (-Math.sign(cps[1].u) * 2 - where().u) * .4)) }));
+      assert.equal(level.activeCheckpoint, cps[1].cp, 'going by a checkpoint on the far side of the road counts');
+      const outside = verge.side * (line.halfWidth + 2.2), out = line.place(verge.s, outside, { x: 0, y: 0, z: 0 });
+      place(verge.s, 0, 0); ray.set(new THREE.Vector3(out.x, out.y + 6, out.z), new THREE.Vector3(0, -1, 0)); p.pos.set(out.x, level.raycastGround(ray)[0].point.y + .05, out.z);
+      p.freeSkate = true; p.speed = 20; spot.s = -1; let grounded = 0;
+      for (let i = 0; i < 200; i++) { step(makeInput({ moveX: Math.max(-1, Math.min(1, (outside - where().u) * .5)) })); if (p.grounded) grounded++; }
+      assert.ok(!p.isBailing && grounded > 60 && p.speed < 15, `beside the road the dirt takes his speed: ${p.speed.toFixed(1)} m/s`);
+      place(verge.s, verge.side * 3, 5, verge.side * .5); for (let i = 0; i < 150; i++) { step(makeInput({ moveX: i < 40 ? verge.side * .4 : 0 })); assert.ok(!p.isBailing, `rolling off it slowly is no fall, and picking up speed out there is none either: ${JSON.stringify(where())} at ${p.speed.toFixed(1)} m/s`); }
+      place(366, 1.5, 11, Math.PI * .86); for (let i = 0; i < 60; i++) { step(makeInput()); assert.ok(!p.isBailing, 'going up the road its edge does not throw him'); }
+      for (const s of [178, 856]) { place(s, 0, 0); for (let i = 0; i < 300; i++) { step(makeInput({ moveY: -1 })); assert.ok(Math.abs(where().s - s) < 4 && !p.isBailing, `with the stick back he stays where he stands: ${(where().s - s).toFixed(1)} m on`); } }
+      for (const early of [2, 8, 16]) for (const brakes of [true, false]) { // steps before the wheels touch
+        place(300, 0, 22); let air = 0, pressed = false, landed = -1;
+        for (let i = 0; i < 150 && landed < 12; i++) {
+          if (i > 12 && !p.grounded) air++;
+          const near = air > 6 && p.vVel < 0 && p.pos.y - line.height(where().s) < -p.vVel * early * DT, first = near && !pressed; pressed ||= near;
+          step(makeInput({ jumpPressed: i === 0, jumpHeld: i < 12, jumpReleased: i === 12, ...(brakes ? { grabHeld: pressed, grabPressed: first } : { moveX: pressed && landed < 0 ? 1 : 0 }) })); if (pressed && p.grounded) landed++;
+        }
+        assert.ok(landed >= 12 && !p.isBailing && p.downhill.ride.sliding === brakes, `${early} steps before he lands ${brakes ? 'Circle is the brake' : 'the stick steers'}: landed ${landed}, bailing ${p.isBailing}, sliding ${p.downhill.ride.sliding}`);
+      }
+
+      // ---- the guardrail ------------------------------------------------------------
+      const into = (v, turned) => { place(526, -1.6, v, turned); let over = 0; for (let i = 0; i < 100; i++) { step(makeInput()); over = Math.max(over, -where().u - line.halfWidth); if (p.isBailing && over > 1.5) return 'over'; } return p.isBailing ? 'inside' : 'on'; };
+      assert.equal(into(28, -.36), 'over', 'thrown hard at the guardrail he goes over it');
+      assert.equal(into(20, -.16), 'on', 'leaned against it he is turned along it');
+      for (const pop of [20, 44]) { // metres along it before he jumps
+        place(84, -2.6, 16, -.16); let grind = 0, hop = null, down = null, was = {}; const sway = [];
+        for (let t = 0; t < 5 && down === null && !p.isBailing; t += DT) {
+          const on = p.state === 'grind'; sway.push([p.balance, p.balanceVel ?? 0]); const [b, v] = sway.at(-Math.min(13, sway.length));
+          if (on) { grind++; if (where().s > 84 + pop) hop ??= t; } else if (hop !== null && t > hop + .2 && p.grounded) down = where().u;
+          const keys = { jumpHeld: t < .15 || hop !== null && t < hop + .1, grindHeld: t > .16 && hop === null };
+          step(makeInput({ ...keys, moveX: on && hop === null ? Math.max(-1, Math.min(1, -b * 3 - v * .8)) : 0, jumpPressed: keys.jumpHeld && !was.jumpHeld, jumpReleased: !keys.jumpHeld && !!was.jumpHeld, grindPressed: keys.grindHeld && !was.grindHeld }));
+          was = keys;
+        }
+        assert.ok(grind > 20 && down !== null && Math.abs(down) < line.halfWidth - .8 && !p.isBailing, `an ollie off the guardrail comes down on the road: ${grind} steps on it, ${down?.toFixed(1)} m across, bailing ${p.isBailing}`);
+      }
+
+      // ---- back on the road ------------------------------------------------------------
+      off(steepest.s, steepest.side * 2, 28, steepest.side * .4); for (let t = 0; t < 4 && p.state === 'dead'; t += DT) step(makeInput()); spot.s = -1;
+      assert.ok(p.freeSkate && p.speed > 10 && facing() > .95, `after a fall he is rolling down the road again at once: ${p.speed.toFixed(1)} m/s, on the board ${p.freeSkate}, facing ${facing().toFixed(2)}, ${JSON.stringify(where())}`);
+      place(4, 0, 0, Math.PI); p.freeSkate = false; p.lives = 4; for (let t = 0; t < 4; t += DT) step(makeInput({ moveY: -1 }));
+      assert.ok(where().s > 1.5 && where().s < 4 && p.state !== 'dead', `behind the start the road is shut: ${p.state} at ${JSON.stringify(where())}`);
+      place(4, 0, 0, Math.PI); p.freeSkate = false; const [gx, gy, gz] = data.spawn, back = line.heading(4); p.pos.set(gx - Math.sin(back) * 20, gy + 2, gz + Math.cos(back) * 20);
+      for (let t = 0; t < 9 && p.state !== 'dead'; t += DT) step(makeInput({ moveY: -1 }));
+      assert.equal(p.state, 'dead', `whoever gets round it is fetched back: ${JSON.stringify(where())}`);
+      for (let t = 0; t < 4 && p.state === 'dead'; t += DT) step(makeInput()); spot.s = -1;
 
       // ---- a cart -------------------------------------------------------------------
       const meet = (u, more = () => ({})) => {
@@ -399,6 +450,12 @@ async function road(name) {
       assert.ok(hit.wiped && hit.state !== 'dead', `a cart wipes him out and leaves him alive: ${JSON.stringify(hit)}`);
       let swung = false; const batted = meet(-1.95, gap => { if (swung || gap > 9) return {}; swung = true; return { spinHeld: true, spinPressed: true }; });
       assert.ok(batted.events[0] === 'swung' && !batted.wiped && batted.paid >= 300, `a spin sends it flying: ${JSON.stringify(batted)}`);
+      // On foot he cannot walk through one either.
+      const parked = { meeting: { kind: 'cart', at: 380, way: 'up', speed: 14 }, s: 380, u: -1.95, v: 0 }; let least = 1e9;
+      place(374, -1.9, 0); p.freeSkate = false;
+      level.roadTraffic = { step: (_, rider) => Math.abs(rider.s - 380) < 2.15 && Math.abs(rider.u + 1.95) < 1.45 ? [{ kind: 'against', cart: parked }] : [], update() {}, reset() {}, dispose() {} };
+      for (let i = 0; i < 90; i++) { step(makeInput({ moveY: 1 })); const at = where(); if (Math.abs(at.u + 1.95) < 1.1) least = Math.min(least, Math.abs(at.s - 380)); }
+      level.roadTraffic = null; assert.ok(least > 1.7 && least < 3, `he walks up to a cart and no farther: ${least.toFixed(2)} m from its middle`);
     }
   }, {});
 }

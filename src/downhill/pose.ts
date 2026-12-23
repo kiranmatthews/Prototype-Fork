@@ -74,7 +74,9 @@ export const POSE = {
   /** How far the board comes round, radians. */
   yaw: 1.33,
   /** Leaning into a bend that asks for 9 m/s², radians: up on the board, in the tuck, and the deck itself. */
-  lean: [.40, .26, .07],
+  lean: [.40, .75, .07],
+  /** Thirty degrees: any more and the hand behind his back is in the road. */
+  leanMost: .52,
 };
 
 /** The way he goes, to the right of it, and away from the road or from the lean he is in. */
@@ -156,6 +158,8 @@ export class DownhillPose {
   /** The breath before a tuck and the arms catching the wind after it, 0..1. */
   private breath = 0;
   private catching = 0;
+  /** How far his arms have opened to the shake of the wheels, 0..1: they take a sixth of a second over it. */
+  private opened = 0;
   private readonly fold = { hips: new Spring(), trunk: new Spring(), head: new Spring(), arms: new Spring() };
   /** Each part of the slide, + to the right and - to the left, so that one thrown over into the other swings every part
    * through the middle in its own time. */
@@ -195,7 +199,7 @@ export class DownhillPose {
   }
 
   reset(): void {
-    this.presence = this.clock = this.tucked = this.slid = this.worked = this.work = this.breath = this.catching = this.air = 0;
+    this.presence = this.clock = this.tucked = this.slid = this.worked = this.work = this.breath = this.catching = this.opened = this.air = 0;
     this.flown = false;
     this.foldAge = this.riseAge = this.biteAge = this.slideAge = -1;
     for (const s of [...Object.values(this.fold), ...Object.values(this.slide), this.lean, this.strain]) s.clear();
@@ -231,12 +235,14 @@ export class DownhillPose {
       this.foldAge = -1;
       if (this.riseAge >= 0) this.riseAge += dt;
     }
-    const down = loose || aloft ? 0 : smooth(0, .86, ride.tuck), held = want ? smooth(.02, .13, this.foldAge) : 1;
+    // (he is drawn by the stick itself: the wind and the wheels take a moment longer to feel it; thrown into a slide
+    // he stays as low as he was)
+    const down = smooth(0, .86, want ? run.controls.tuck : ride.sliding && !aloft ? ride.tuck : 0), held = want ? smooth(.02, .13, this.foldAge) : 1;
     // (jumping out of it he goes off like a spring: legs, back and head in one throw)
     fold.hips.follow(down * held, want ? 11 : aloft ? 15 : 7.5, .60, dt);
     fold.trunk.follow(down * held, want ? 10 : aloft ? 16 : 12, .60, dt);
     fold.head.follow(down * held, want ? 11 : aloft ? 17 : 14, .70, dt);
-    fold.arms.follow(down * (want ? smooth(0, .06, this.foldAge) : 1), want ? 14 : aloft ? 13 : 9, .78, dt);
+    fold.arms.follow(down * (want ? smooth(0, .06, this.foldAge) : 1), want ? 12.5 : aloft ? 13 : 9, .78, dt);
 
     // THE SLIDE. He looks, the inside shoulder dips and the glove goes down, and only then does the board come round.
     // Off the road it is over, and the rest of it is not taken up again where he lands.
@@ -270,6 +276,7 @@ export class DownhillPose {
     this.catching = toward(this.catching, pulse(this.riseAge, .62), 6 * dt);
     this.lean.follow(clamp(ride.across / 9, -1.3, 1.3) * run.weight * (1 - clamp(Math.abs(slide.hips.x))), 8, .62, dt);
     this.strain.follow(ride.strain * (loose ? .4 : 1), ride.strain > this.strain.x ? 16 : 7, .62, dt);
+    this.opened = toward(this.opened, smooth(.08, .38, this.strain.x), 6 * dt);
 
     this.tucked = fold.hips.x * this.presence; this.slid = lay(slide.hips.x) * this.presence;
     const most = Math.max(...[...Object.values(fold), ...Object.values(slide), this.strain, this.lean].map(s => Math.abs(s.x)));
@@ -308,7 +315,7 @@ export class DownhillPose {
     const stood = new THREE.Vector3(0, 1, 0).applyQuaternion(relativeRotation(this.body));
     this.turn(this.body, T, -Math.atan2(stood.dot(R), stood.dot(N)) * w * Math.max(run.weight, clamp(crossed * 3)));
     this.body.updateWorldMatrix(true, true);
-    const lean = this.lean.x * w, folded = clamp(fold.hips.x) * w, tilt = lean * mix(POSE.lean[0], POSE.lean[1], folded);
+    const lean = this.lean.x * w, folded = clamp(fold.hips.x) * w, tilt = clamp(lean * mix(POSE.lean[0], POSE.lean[1], folded), -POSE.leanMost, POSE.leanMost);
     const leaning: Frame = { T, N: N.clone().applyAxisAngle(T, tilt), R: R.clone().applyAxisAngle(T, tilt) };
 
     // What is there now.
@@ -409,7 +416,7 @@ export class DownhillPose {
 
     // THE ARMS.
     // (they come off his back or they stay on it: held half way, a hand rests on a hip and says nothing)
-    const out = smooth(.08, .38, this.strain.x) * w, catching = .8 * this.catching * w;
+    const out = smooth(0, 1, this.opened) * w, catching = .8 * this.catching * w;
     this.glove.down = 0;
     for (const s of SIDES) {
       const arm = this.arms[s], own = s === 'Right' ? 1 : -1;

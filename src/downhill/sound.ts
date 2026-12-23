@@ -1,5 +1,5 @@
 import { sfx } from '../audio';
-import { clamp, mix, smooth } from './course';
+import { JOINT, clamp, mix, smooth } from './course';
 import type { DownhillRoad } from './road';
 import type { DownhillRun } from './run';
 
@@ -17,6 +17,8 @@ const LOST = 300;
 const SHUT = .012, OPEN = .05;
 /** Seconds a graph is kept before a fresh one is made in its place. */
 const KEPT = 900;
+/** Metres between his two pairs of wheels. */
+const APART = .55;
 /** Real milliseconds of silence after which it is let go of: ten voices are not left running behind a shut gate. */
 const IDLE = 4000;
 
@@ -85,6 +87,7 @@ export class RoadVoices {
   private readonly pitches: Knob[] = [];
   private readonly octave: Knob;
   private readonly gate: GainNode;
+  private readonly thump: GainNode;
   private shut = true;
 
   constructor(ctx: BaseAudioContext, bus: AudioNode, now: number) {
@@ -110,6 +113,8 @@ export class RoadVoices {
     const hum = voice('hum', .05), octave = filter('bandpass', 281, 14, gain(.5, hum)); road.connect(octave);
     band('humPitch', 'bandpass', 140, 11, road, hum, .06);
     this.octave = new Knob('humPitch', octave.frequency, 281, .06, 1.2);
+    // Two pairs of wheels over a joint in the road, felt through the deck more than heard.
+    this.thump = gain(0, out); road.connect(filter('bandpass', 185, .9, this.thump));
     // Dragged sideways: the dry top, the scrape in the middle, and the growl.
     band('hissPitch', 'bandpass', 3400, .55, road, voice('hiss', .022));
     const scrub = filter('bandpass', 980, .8, voice('scrub', .018)); road.connect(scrub);
@@ -143,6 +148,11 @@ export class RoadVoices {
     this.octave.set(mix.humPitch * 2.011, now);
   }
 
+  /** One knock under the deck, `at` on the audio clock. */
+  knock(at: number, loud: number): void {
+    this.thump.gain.setTargetAtTime(loud, at, .003); this.thump.gain.setTargetAtTime(0, at + .012, .019);
+  }
+
   /** Every voice of it, at once. */
   close(now: number): void {
     if (this.shut) return;
@@ -168,6 +178,8 @@ export class DownhillSound {
   private hard = 0;
   private broke = false;
   private snatch = 0;
+  /** The length of road he is on, counted from the top. Below zero he has not been on one. */
+  private laid = -1;
   private readonly build = (ctx: AudioContext, out: GainNode, now: number): number => {
     this.ctx = ctx; this.out = out; this.loud = out.gain.value; this.born = this.heard = now;
     this.voices = new RoadVoices(ctx, out, now);
@@ -217,6 +229,14 @@ export class DownhillSound {
     m.rollPitch = 170 + v * 13;
     m.hum = .5 * rolls * smooth(8, 26, v);
     m.humPitch = 52 + v * 9.4;
+    // The joints of the road go by under them, and closer together the faster he is: that is how the ear counts speed.
+    const laid = wheels ? Math.floor(run.spot.s / JOINT) : -1;
+    if (laid !== this.laid && laid >= 0 && this.laid >= 0 && v > 3) {
+      const loud = 1.9 * smooth(3, 24, v) * (1 - .4 * depth);
+      this.voices!.knock(now, loud);
+      if (depth < .6) this.voices!.knock(now + APART / v, loud * .8);
+    }
+    this.laid = laid;
     // THE SLIDE. The harder it is leaned on and the longer it is held, the lower and the rougher.
     if (depth > .1 && ride.sliding && !this.broke) { this.broke = true; this.snatch = 1; } else if (depth < .04) this.broke = false;
     this.snatch *= Math.exp(-dt / .07);
@@ -241,7 +261,7 @@ export class DownhillSound {
   private rest(): void {
     this.seen = performance.now();
     if (this.quiet) { if (this.seen - this.sounded > IDLE) this.release(); return; }
-    this.quiet = true; this.hard = this.snatch = 0; this.broke = false;
+    this.quiet = true; this.hard = this.snatch = 0; this.broke = false; this.laid = -1;
     const { mix: m } = this;
     m.wind = m.air = m.whistle = m.roll = m.hum = m.hiss = m.scrub = m.growl = m.rattle = m.gravel = 0;
     if (this.voices) this.voices.close(this.ctx!.currentTime);

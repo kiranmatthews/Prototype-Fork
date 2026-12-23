@@ -7,6 +7,9 @@
 
 export type Point3 = [number, number, number];
 
+/** Metres from one joint in the asphalt to the next. They are drawn across the road, and the wheels knock over them. */
+export const JOINT = 12;
+
 /** [length m, bend at the end 1/m (+ turns right), fall at the end (metres down per metre along)]. */
 export type RoadPiece = readonly [length: number, bend: number, fall: number];
 

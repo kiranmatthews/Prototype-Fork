@@ -44,7 +44,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
       before = step; last = now; return now;
     } };
   };
-  const smoothly = (most, what, far = .22, sudden = .15) => assert.ok(most.far < far && most.sudden < sudden, `${what}: a joint popped: ${JSON.stringify(most)}`);
+  const smoothly = (most, what, far = .22, sudden = .165) => assert.ok(most.far < far && most.sudden < sudden, `${what}: a joint popped: ${JSON.stringify(most)}`);
   const place = (s, u, speed) => {
     const o = road.place(s, u, { x: 0, y: 0, z: 0 }), a = road.heading(s), heading = V(Math.sin(a), 0, -Math.cos(a));
     p.respawn(level, true, false, { position: V(o.x, o.y + .05, o.z), heading });

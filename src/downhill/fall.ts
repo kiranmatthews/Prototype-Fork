@@ -11,10 +11,15 @@ export const ROAD_FALL = Object.freeze({
   past: .2,
   /** Slower than this the board only rolls off onto the dirt. */
   from: 8,
+  /** Carried into a guardrail faster than this, m/s across the road, he goes over it, and this much higher. A gentler
+   * touch only turns him along it. */
+  rail: [6, 4] as const,
+  /** Beside the road he can roll about this fast, m/s, and loses the rest at this rate: loose ground is no short cut. */
+  dirt: [7, 2.4] as const,
   /** What the catch leaves of his speed. */
   keep: .84,
   /** How fast he is thrown outward: this much at least, and a share of his speed on top. */
-  out: [2.4, .07] as const,
+  out: [4.6, .10] as const,
   up: [2.3, .055] as const,
   /** How fast he goes over himself, rad/s, and the most. */
   turn: [2.4, .16] as const,
@@ -33,8 +38,9 @@ export const ROAD_FALL = Object.freeze({
    * until then. */
   watch: 1.75,
   hurried: .8,
-  /** On foot, or rolling slowly, he may go down there and look. This far below the road or away from it he is fetched. */
-  astray: [14, 34] as const,
+  /** On foot, or rolling slowly, he may go down there and look. This far below the road, away from it, or behind its
+   * start, he is fetched. */
+  astray: [14, 34, 30] as const,
   /** A body still going after this long is gone, wherever it is. */
   longest: 4.4,
   /** Seconds for the picture to go. */

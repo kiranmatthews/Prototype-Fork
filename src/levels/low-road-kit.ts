@@ -176,14 +176,14 @@ export class RoadKit {
     c.uvs = uvs; c.colors = colors; c.tex = grain.tex;
   }
 
-  /** The riding surface, and the broken edge past it. He can grind that edge, unless `grindable` is false: where a rail
-   * stands over it, the rail is what he means to catch. */
-  road(from = 0, to = this.land.course.length, grindable = true): void {
+  /** The riding surface, and the broken edge past it, which he can grind. (Where a guardrail stands over that edge, the
+   * level leaves it to the rail.) */
+  road(from = 0, to = this.land.course.length): void {
     const { half } = this.land, edge = half + BROKEN;
     const us = [-edge, ...NET.map(k => k * half), edge];
     this.roads.push([from, to]);
     for (const c of this.sweep(from, to, 1.5, () => us, (s, u) => this.land.surface?.(s, u) ?? asphalt(s, u, half),
-      { smoothCollision: true, gravityTrack: true, vert: false, grp: 1, nm: 'Road', ...(grindable ? {} : { edgeGrinding: false }) })) this.paper(c, this.land.grain?.road);
+      { smoothCollision: true, gravityTrack: true, vert: false, grp: 1, nm: 'Road' })) this.paper(c, this.land.grain?.road);
   }
 
   /** The colour the road shows at (s, u). It is painted at the corners of its net and runs evenly between them, so this is
@@ -201,7 +201,7 @@ export class RoadKit {
     const { course } = this.land;
     let vertices: number[] = [], indices: number[] = [], colors: number[] = [];
     const flush = () => {
-      if (indices.length) this.add({ t: 'mesh', p: [0, 0, 0], vertices, indices, colors, tex: 'solid', solid: false, castShadow: false, depthBias: -2, grp: 2, nm: 'Road paint' });
+      if (indices.length) this.add({ t: 'mesh', p: [0, 0, 0], vertices, indices, colors, tex: 'solid', solid: false, castShadow: false, scenerySolid: false, depthBias: -2, grp: 2, nm: 'Road paint' });
       vertices = []; indices = []; colors = [];
     };
     const step = dash?.[1] ?? 2;

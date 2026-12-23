@@ -10,7 +10,7 @@ import { RoadScenery } from './low-road-scenery';
  * here so the two ways of riding could be compared on the same ground. Before anything like this goes into the
  * game its roads must be drawn from scratch. See docs/LOW_ROAD.md.
  *
- * A 1.1 km road falls 180 m along a hillside above the sea. The hill is on the right, the drop on the left. It is
+ * A 1.1 km road falls 187 m along a hillside above the sea. The hill is on the right, the drop on the left. It is
  * evening: the sun stands low over the water ahead, and the last stretch runs straight at it, through the ribs of
  * something that lay down there long ago. */
 
@@ -225,12 +225,15 @@ function dress(kit: RoadKit): void {
     made.crack(Array.from({ length: n }, (_, i) => at(i)), .008 + random() * .009, seam);
     if (random() < .35) { const [fs, fu] = at(Math.floor(n / 2)), k = random() < .5 ? -1 : 1; made.crack(Array.from({ length: 9 }, (_, i): [number, number] => [fs + i * .3, clamp(fu + k * (i * .2 + noise(seed + 11, i * .7) * .12), -HALF + .1, HALF - .1)]), .008, seam); }
   }
+  made.joints(4, length, seam);
   for (const side of [-1, 1] as const) made.crumble(0, length, side, shade(DIRT, .95), .62);
   for (const [s, u, to, k] of thrown) for (const pair of [0, .55])
     made.skid(Array.from({ length: 15 }, (_, i): [number, number] => { const t = i / 14; return [mix(s, to, t), u + pair * k * smooth(0, .3, t) + k * 1.3 * t * t]; }), .13, tint('#3f3b3e'));
 
   // (a line to start from, and a band of squares to finish on)
   const white = tint('#d9d1c0');
+  for (const s of [368, 480, 642]) made.slow(s);
+  made.barrier(2.4);
   made.patch(12, 12.45, -HALF + .34, HALF - .34, white, .02);
   for (const row of [0, 1]) for (let i = 0; i < 10; i++) made.patch(COAST_FINISH - 1.6 + row * .7, COAST_FINISH - .9 + row * .7, -3.4 + i * .68, -2.72 + i * .68, (i + row) % 2 ? tar : white, .015);
 
@@ -336,7 +339,8 @@ function stock(kit: RoadKit): void {
   for (const [from, count, every] of [[44, 5, 5], [100, 5, 5], [162, 5, 5], [212, 4, 5], [244, 4, 5], [304, 5, 6], [384, 4, 5], [431, 5, 4], [498, 4, 4], [546, 5, 5], [698, 5, 4.5], [780, 4, 4], [807, 4, 4],
     [868, 6, 6], [949, 4, 4], [1062, 5, 4.5]] as const) kit.fruit(from, from + (count - .5) * every, every, line);
   const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
-  kit.add({ t: 'crystal', p: kit.point(1045, -2.5, 3.1), grp: 8, nm: 'The crystal past the fallen rib' });
+  // (it hangs too high for a plain ollie from the road)
+  kit.add({ t: 'crystal', p: kit.point(1045, -2.5, 5), grp: 8, nm: 'The crystal past the fallen rib' });
   // Fruit on top of the first rail shows what a rail is for.
   for (let s = 104; s < 130; s += 6) kit.add({ t: 'wumpa', p: kit.point(s, -(HALF + .42), 1.75), grp: 8 });
   crate(232, 3.1); crate(236, 3.2);
@@ -356,8 +360,7 @@ const TRAFFIC: RoadMeeting[] = [
 
 function buildComponents(): CustomComponent[] {
   const kit = new RoadKit(LAND);
-  for (const [from, to, edge] of [[0, 76, true], [76, 152, false], [152, 496, true], [496, 627, false], [627, 936, true], [936, 966, false], [966, 998, true], [998, 1062, false], [1062, COAST_ROAD.length, true]] as const) kit.road(from, to, edge);
-  kit.verges();
+  kit.road(); kit.verges();
   kit.paint([-HALF + .24, HALF - .24], .1, tint('#e4dccb', .9), undefined, 0, COAST_ROAD.length, .5);
   kit.paint([-.11, .11], .09, tint('#dda23a', .95), undefined, 0, COAST_ROAD.length, .42);
   kit.country([-330, -1130, 860, 260], 8, { floor: SEA - 14, most: 335 });
@@ -385,8 +388,7 @@ export const LOW_ROAD_COAST_LEVEL: CustomLevelData = {
   v: 1, name: 'Low Road: Coast', spawn: [start[0], start[1] + .4, start[2]] as Point3, startWarpPad: false, killY: SEA - 60,
   alwaysSkate: true, downhill: { halfWidth: HALF, forgiving: [150, 420], traffic: TRAFFIC },
   medalTimes: { gold: 45, silver: 50, bronze: 60 },
-  sky: 'bryce-golden-hour', keepPlayFog: true, cameraLookAhead: 14, cameraAirLift: .12,
-  cameraRig: { camDist: 5, camHeight: 2.1, camPitch: 5, camFov: 68 },
+  sky: 'bryce-golden-hour', keepPlayFog: true,
   atmosphere: {
     // (the painting is shown as it is, down to its own horizon: the fog is the colour of the haze below it, so the
     // far sea goes into it without a line)

@@ -6,23 +6,25 @@ import type { DownhillRoad } from './road';
 
 /** How a downhill road is filmed. Close behind him and low enough that speed shows in the asphalt, turned toward
  * where the road goes rather than where the board points, so a bend opens before he is in it. In a tuck the shot
- * comes down with him; in a slide it drops and stands off, so the hand on the road and the board across it are
- * both in the picture. When he goes over the edge it stays behind on the asphalt.
+ * comes down with him, and on the straight it moves out to one side: there his flat back and his hands can be seen,
+ * and he does not stand in front of the road. In a slide it drops and comes in, so the hand on the road and the board
+ * across it are large in the picture. When he goes over the edge it stays behind on the asphalt.
  *
  * Triples are: up on the board, tucked, sliding. */
 export const DOWNHILL_SHOT = Object.freeze({
   /** Metres behind him, and more the faster he goes. */
-  back: [4.7, 4.15, 4.75] as const,
+  back: [4.7, 4.15, 3.65] as const,
   stretch: .024,
   /** Metres above the road he is on. */
-  up: [1.95, 1.42, 1.3] as const,
-  /** To the right of him, so he does not stand in front of the road he is reading. In a slide the shot goes to
-   * the side his board is thrown to. */
-  aside: .62,
-  /** The lens, in degrees, between two speeds. A slide opens it a little more. */
-  lens: [62, 75] as const,
+  up: [1.95, 1.42, 1.08] as const,
+  /** To the right of him: up on the board, and folded down on the straight, never past the edge of the asphalt. In a
+   * slide the shot goes to the side his board is thrown to. */
+  aside: [.62, 1.75, .9] as const,
+  /** It is a straight while the road asks for less than the first of these, m/s², and a bend from the second. */
+  straight: [2.2, 5] as const,
+  /** The lens, in degrees, between two speeds. */
+  lens: [54, 64] as const,
   lensAt: [12, 34] as const,
-  slideLens: 2,
   /** It looks at the road this many seconds ahead, within these distances. */
   look: 1.15,
   lookWithin: [13, 38] as const,
@@ -97,7 +99,9 @@ export class DownhillCamera {
     // THE RIDE. It stands on the road behind him, so in a bend it comes round with the road and not across it.
     this.back = go(this.back, three(K.back) + K.stretch * Math.max(0, v - 12), 2.6);
     this.up = go(this.up, three(K.up), 2.4);
-    this.aside = go(this.aside, mix(K.aside, -side * .9, slide), 2.6);
+    const asks = v * v * Math.max(Math.abs(road.bend(s)), Math.abs(road.bend(s + v * .9)));
+    const out = Math.min(mix(K.aside[0], K.aside[1], tuck * (1 - smooth(K.straight[0], K.straight[1], asks))), Math.max(0, road.halfWidth - .2 - u));
+    this.aside = go(this.aside, mix(out, -side * K.aside[2], slide), slide > .05 ? 2.6 : 1.5);
     this.u = go(this.u, u, mix(5, 9, smooth(4, 14, v)));
     // (a jump rises through the picture; standing somewhere above or below the road, it stands there with him)
     const above = at.y - road.height(clamp(s, 0, road.length));
@@ -117,7 +121,7 @@ export class DownhillCamera {
     this.jolt = go(this.jolt, strain * .9 + slide * .32 + .16 * smooth(16, 34, v), 7);
     const t = this.time, j = this.jolt * .0042;
     const yaw = h + this.turn + j * (Math.sin(t * 37) + .6 * Math.sin(t * 61 + 1)), pitch = this.pitch + j * (Math.sin(t * 43 + 2) + .6 * Math.sin(t * 71));
-    this.lens = go(this.lens, mix(K.lens[0], K.lens[1], smooth(K.lensAt[0], K.lensAt[1], v)) + K.slideLens * slide, 2);
+    this.lens = go(this.lens, mix(K.lens[0], K.lens[1], smooth(K.lensAt[0], K.lensAt[1], v)), 2);
     this.roll = go(this.roll, -clamp((run?.ride.across ?? 0) / 15, -1, 1) * K.lean, 3);
     ahead.set(eye.x + Math.sin(yaw) * Math.cos(pitch) * 10, eye.y - Math.sin(pitch) * 10, eye.z - Math.cos(yaw) * Math.cos(pitch) * 10);
 

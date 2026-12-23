@@ -125,18 +125,20 @@ const COURSES: readonly Course[] = (() => {
     if (great.kind === 'soft') { courses.push(great); break; }
     const tall = 1.15 + roll() * 1.5, seam = .1 + roll() * .16, last = great.to - y - tall < 1.1, end = last ? great.to : y + tall;
     courses.push({ ...great, from: y, to: last ? end : end - seam, out: great.out + (roll() - .5) * .34, colour: clamp(great.colour + (roll() - .5) * .6) });
-    if (!last) courses.push({ ...great, from: end - seam, to: end, out: great.out - .22 - roll() * .2, kind: 'seam' });
+    if (!last) courses.push({ ...great, from: end - seam, to: end, out: great.out - .26 - roll() * .22, kind: 'seam' });
     y = end;
   }
   return courses;
 })();
 
-/** The rows of points the courses between two heights are cut into: one on either side of every ledge, and more where a
- * course is thick. Above `fine` only the great beds are cut: nobody comes near that part. */
+/** The rows of points the courses between two heights are cut into: one on either side of every ledge, more where a
+ * course is thick, and one along every seam. Above `fine` only the great beds are cut: nobody comes near that part. */
 interface Row { y: number; part: number; c: Course }
 function rowsOf(bottom: number, summit: number, fine = Infinity): Row[] {
   const great = GREAT.find(c => c.from > fine)?.from ?? Infinity;
   return [...COURSES.filter(c => c.from < great), ...GREAT.filter(c => c.from >= great)].filter(c => c.to > bottom && c.from < summit).flatMap(c => {
+    // (a seam is one line of points: a groove, with no upright face of its own that would only be a hair wide)
+    if (c.kind === 'seam') return [{ y: (c.from + c.to) / 2, part: .5, c }];
     const e = Math.min(.1, (c.to - c.from) * .22), parts = Math.max(1, Math.ceil((c.to - c.from) / 3.4));
     return Array.from({ length: parts + 1 }, (_, k) => ({ y: mix(c.from + e, c.to - e, k / parts), part: k / parts, c }));
   });
@@ -167,14 +169,23 @@ class Heap {
     this.vertices.push(round(x - this.origin[0]), round(y - this.origin[1]), round(z - this.origin[2])); this.colors.push(...under(this.grain, c).map(round)); this.uvs.push(round(u / this.grain.size), round(v / this.grain.size));
     return this.vertices.length / 3 - 1;
   }
-  at(i: number): Point3 { return [0, 1, 2].map(k => this.vertices[i * 3 + k] + this.origin[k]) as Point3; }
-  /** Three points make a face, turned the way `look` points. */
-  face(a: number, b: number, c: number, look: Point3, own = true): void {
-    const [p, q, r] = [a, b, c].map(i => this.at(i)), u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], w = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
-    const x = u[1] * w[2] - u[2] * w[1], y = u[2] * w[0] - u[0] * w[2], z = u[0] * w[1] - u[1] * w[0];
-    if (Math.hypot(x, y, z) > 1e-6) (own ? this.indices : this.beyond).push(...(x * look[0] + y * look[1] + z * look[2] >= 0 ? [a, b, c] : [a, c, b]));
+  /** The same point once more, for a face that lies another way: with a light of its own, and where it is given, another
+   * place on the painted stone. */
+  again(i: number, u?: number, v?: number): number {
+    this.vertices.push(...this.vertices.slice(i * 3, i * 3 + 3)); this.colors.push(...this.colors.slice(i * 3, i * 3 + 3));
+    if (u === undefined || v === undefined) this.uvs.push(...this.uvs.slice(i * 2, i * 2 + 2)); else this.uvs.push(round(u / this.grain.size), round(v / this.grain.size));
+    return this.vertices.length / 3 - 1;
   }
-  four(a: number, b: number, c: number, d: number, look: Point3, own = true): void { this.face(a, b, c, look, own); this.face(b, d, c, look, own); }
+  at(i: number): Point3 { return [0, 1, 2].map(k => this.vertices[i * 3 + k] + this.origin[k]) as Point3; }
+  /** Two points and the two above them make two faces. Which way round they go comes from how the lines stand to each
+   * other, never from the face itself: a ledge lies level, and has no side that is plainly the outer one. */
+  four(a: number, b: number, c: number, d: number, turned: boolean, own = true): void {
+    const to = own ? this.indices : this.beyond;
+    for (const [i, j, k] of [[a, b, c], [b, d, c]]) {
+      const [p, q, r] = [i, j, k].map(n => this.at(n)), u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], w = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+      if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 1e-6) to.push(...(turned ? [i, k, j] : [i, j, k]));
+    }
+  }
   /** Null when it is more than one mesh holds. Points no face uses are left out: most of a cliff's back is under the hill. */
   done(name: string, sun: Point3): CustomComponent | null {
     const normals = facings(this.vertices, [...this.indices, ...this.beyond], sun), used = [...new Set(this.indices)], place = new Map(used.map((i, k) => [i, k])), keep = (of: readonly number[], each: number) => used.flatMap(i => of.slice(i * each, i * each + each));
@@ -204,8 +215,10 @@ export interface CliffShape {
   tone?: number;
   name: string;
 }
-/** One upright line of points on a cliff: where it stands, which way is out, where the ground and its top are. */
-interface Line { x: number; z: number; out: Place; low: number; high: number; wave: number; run: number; block: number; front: boolean; over: number }
+/** One upright line of points on a cliff: where it stands, which way is out, where the ground and its top are. `run` is
+ * how far round the rock it is, for the paint, and `at` how far along the wall. The back and the corners it shares with
+ * the ends have only the great beds. */
+interface Line { x: number; z: number; out: Place; low: number; high: number; wave: number; run: number; at: number; block: number; front: boolean; plain: boolean; edge: boolean; over: number }
 
 /** Rock right beside the road: a cliff cut into courses and upright blocks, as long as it needs to be. It comes in pieces
  * that share a line of points where one ends and the next begins, so there is no gap and no step between them. */
@@ -216,46 +229,65 @@ export function cliff(shape: CliffShape): CustomComponent[] {
     const a = places[Math.max(0, i - 1)], b = places[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, side = dz * (places[i][0] - behind[i][0]) - dx * (places[i][1] - behind[i][1]) < 0 ? -1 : 1;
     return [dz / l * side, -dx / l * side];
   };
-  const line = ([x, z]: Place, out: Place, i: number, run: number, front = false): Line => ({ x, z, out, low: foot(x, z), high: tops[i], wave: dip(x, z), run, block: block[i], front, over: front ? over * smooth(0, 6, Math.min(along[i] - along[0], along[n - 1] - along[i])) : 0 });
-  const end = (i: number, inner: number): Line[] => [1, .7, .3].map(t => {
-    const a = face[i], b = back[i], dx = a[0] - face[inner][0], dz = a[1] - face[inner][1], l = Math.hypot(dx, dz) || 1, wide = Math.hypot(b[0] - a[0], b[1] - a[1]), bulge = t === 1 ? 0 : Math.min(1.8, wide * .2);
-    return line([mix(a[0], b[0], t) + dx / l * bulge, mix(a[1], b[1], t) + dz / l * bulge], t === 1 ? outward(back, face, i) : [dx / l, dz / l], i, along[i] + (i ? t : -t) * wide);
+  const line = ([x, z]: Place, out: Place, i: number, run: number, front = false, plain = false): Line => ({ x, z, out, low: foot(x, z), high: tops[i], wave: dip(x, z), run, at: along[i], block: block[i], front, plain,
+    edge: front && (i > 0 && block[i - 1] !== block[i] || i < n - 1 && block[i + 1] !== block[i]), over: front ? over * smooth(0, 6, Math.min(along[i] - along[0], along[n - 1] - along[i])) : 0 });
+  // (the first of its lines stands inside the back, so that nothing shines through where the two skins meet)
+  const end = (i: number, inner: number): Line[] => [1.2, 1, .7, .3].map(t => {
+    const a = face[i], b = back[i], dx = a[0] - face[inner][0], dz = a[1] - face[inner][1], l = Math.hypot(dx, dz) || 1, wide = Math.hypot(b[0] - a[0], b[1] - a[1]), out: Place = t < 1 ? [dx / l, dz / l] : outward(back, face, i), bulge = t < 1 ? Math.min(1.8, wide * .2) : t > 1 ? -1.6 : 0;
+    return line([mix(a[0], b[0], Math.min(1, t)) + dx / l * bulge - (t > 1 ? out[0] * 1.7 : 0), mix(a[1], b[1], Math.min(1, t)) + dz / l * bulge - (t > 1 ? out[1] * 1.7 : 0)], out, i, along[i] + (i ? t : -t) * wide, false, t >= 1);
   });
   // The near end, the face and the far end are one skin. The back is another, cut only into the great beds.
-  const front = [...end(0, 1), ...face.map((p, i) => line(p, outward(face, back, i), i, along[i], true)), ...end(n - 1, n - 2).reverse()], rear = back.map((p, i) => line(p, outward(back, face, i), i, along[i]));
+  const front = [...end(0, 1), ...face.map((p, i) => line(p, outward(face, back, i), i, along[i], true)), ...end(n - 1, n - 2).reverse()], rear = back.map((p, i) => line(p, outward(back, face, i), i, along[i], false, true));
+
+  // (a skin goes round the rock one way, so what holds for two lines of its face holds for all of it)
+  const turned = ([a, b]: readonly Line[]): boolean => (b.x - a.x) * a.out[1] < (b.z - a.z) * a.out[0], E = 4, way = turned(front.slice(E)), wayBehind = turned(rear);
 
   /** The piece between two lines of the face. */
   const piece = (from: number, to: number): CustomComponent | null => {
     const heap = new Heap([face[from][0], foot(...face[from]), face[from][1]], grain);
-    const skin = (lines: readonly Line[], fine: number, own: (i: number) => boolean): number[] => {
-      const rows = rowsOf(Math.min(...lines.map(q => q.low - q.wave)) - root - .3, Math.max(...lines.map(q => q.high - q.wave)) + .1, fine), grid: number[] = [], heights: number[] = [], crown: number[] = [], wide = lines.length;
+    const skin = (lines: readonly Line[], fine: number, way: boolean, own: (i: number) => boolean): number[] => {
+      const rows = rowsOf(Math.min(...lines.map(q => q.low - q.wave)) - root - .3, Math.max(...lines.map(q => q.high - q.wave)) + .1, fine), grid: number[] = [], heights: number[] = [], outs: number[] = [], crown: number[] = [], wide = lines.length;
+      // (the light must not run on from a face in the sun to the underside of its ledge: the edge of the shadow there would
+      // be a line of sparks. So close to the road an underside has points of its own.)
+      const under = new Map<number, number>(), apart = (k: number, side: number) => { const key = k * 2 + side; let at = under.get(key); if (at === undefined) under.set(key, at = heap.again(grid[k])); return at; };
       rows.forEach((row, r) => lines.forEach((q, i) => {
-        const level = row.y + q.wave, y = r ? clamp(level, q.low - root, q.high) : q.low - root - 3, up = y - q.low, { bed } = row.c;
-        const joint = (q.front ? .62 * noise(q.block * 3.71 + seed, Math.floor(bed / 4) * 1.9) : .3 * noise(q.run * .4, bed)) + .8 * noise(q.x * .09 + 3, q.z * .09) + .3 * noise(q.x * .5, q.z * .5 + bed * 2.3);
-        let push = (level > q.low - root ? row.c.out : 0) + joint - lean * Math.max(0, up) + q.over * smooth(5.5, 13, up) * (1 - .7 * smooth(16, 30, up));
+        const level = row.y + q.wave, y = r ? clamp(level, q.low - root, q.high) : q.low - root - 3, up = y - q.low, { bed } = row.c, ledge = q.plain ? GREAT[bed].out : row.c.out;
+        const joint = (q.front ? .62 * noise(q.block * 3.71 + seed, Math.floor(bed / 4) * 1.9) : .3 * noise(q.at * .4, bed)) + .8 * noise(q.x * .09 + 3, q.z * .09) + .3 * noise(q.x * .5, q.z * .5 + bed * 2.3);
+        // (round its ends the ledges are shorter: a long one there is a blade against the sky)
+        let push = ((level > q.low - root ? ledge : 0) + joint) * (q.front ? 1 : .5) - lean * Math.max(0, up) + q.over * smooth(5.5, 13, up) * (1 - .7 * smooth(16, 30, up));
         if (q.front) push = Math.min(push, mix(.5, 9, smooth(4.5, 9, up)));
         push -= .9 * smooth(1.1, 0, q.high - y) ** 2;
         // (once it is up there it stays put: the courses above are gone)
         if (level >= q.high) push = crown[i] ??= push;
-        grid.push(heap.put(q.x + q.out[0] * push, y, q.z + q.out[1] * push, q.run, y, shade(coat(row, up, q.high - y, q.run + seed, y), tone * (1 - .24 * smooth(-.3, -.9, joint)))));
-        heights.push(y);
+        grid.push(heap.put(q.x + q.out[0] * push, y, q.z + q.out[1] * push, q.run, y - row.c.out, shade(coat(row, up, q.high - y, q.run + seed, y), tone * (1 - .24 * smooth(-.3, -.9, joint)) * (q.edge ? .87 : 1))));
+        heights.push(y); outs.push(push);
         const k = r * wide + i, d = k - wide;
-        if (r && i && (heights[k] - heights[d] > 1e-3 || heights[k - 1] - heights[d - 1] > 1e-3)) heap.four(grid[d - 1], grid[d], grid[k - 1], grid[k], [q.out[0] + lines[i - 1].out[0], 0, q.out[1] + lines[i - 1].out[1]], own(i));
+        if (!r || !i || heights[k] - heights[d] <= 1e-3 && heights[k - 1] - heights[d - 1] <= 1e-3) return;
+        if (close > 0 && up < 15 && Math.max(outs[k] - outs[d], outs[k - 1] - outs[d - 1]) > .1) heap.four(apart(d - 1, 0), apart(d, 0), apart(k - 1, 1), apart(k, 1), way, own(i));
+        else heap.four(grid[d - 1], grid[d], grid[k - 1], grid[k], way, own(i));
       }));
       return grid.slice(-wide);
     };
-    const a = from ? from + 2 : 0, z = to < n - 1 ? to + 4 : n + 5, b = Math.max(0, from - 1), mine = (i: number) => b + i > from && b + i <= to;
-    const head = skin(front.slice(a, z + 1), close, i => a + i > (from ? from + 3 : 0) && a + i <= (to < n - 1 ? to + 3 : n + 5)), tail = skin(rear.slice(b, Math.min(n, to + 2)), -Infinity, mine), edge = (i: number) => head[b + i + 3 - a];
+    const a = from ? from + E - 1 : 0, z = to < n - 1 ? to + E + 1 : n + E * 2 - 1, b = Math.max(0, from - 1), mine = (i: number) => b + i > from && b + i <= to;
+    const head = skin(front.slice(a, z + 1), close, way, i => a + i > (from ? from + E : 0) && a + i <= (to < n - 1 ? to + E : z)), tail = skin(rear.slice(b, Math.min(n, to + 2)), -Infinity, wayBehind, mine), edge = (i: number) => head[b + i + E - a];
     // The top, from the face to the back, a little higher along its middle.
-    const up: Point3 = [0, 1, 0], crest = tail.map((t, i) => { const p = heap.at(edge(i)), q = heap.at(t); return heap.put((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + .3 + .3 * noise((b + i) * .7, 4), (p[2] + q[2]) / 2, along[b + i], tops[b + i] + 3, shade(DUSTY, .9 * tone)); });
-    for (let i = 1; i < tail.length; i++) { heap.four(edge(i - 1), edge(i), crest[i - 1], crest[i], up, mine(i)); heap.four(crest[i - 1], crest[i], tail[i - 1], tail[i], up, mine(i)); }
-    if (!from) for (const k of [0, 1, 2]) heap.face(head[k], head[k + 1], crest[0], up);
-    if (to === n - 1) for (const k of [1, 2, 3]) heap.face(head[head.length - k], head[head.length - k - 1], crest[crest.length - 1], up);
+    const crest = tail.map((t, i) => { const p = heap.at(edge(i)), q = heap.at(t); return heap.put((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + .3 + .3 * noise((b + i) * .7, 4), (p[2] + q[2]) / 2, along[b + i], tops[b + i] + Math.hypot(p[0] - q[0], p[2] - q[2]) / 2, shade(DUSTY, .9 * tone)); });
+    const through = (i: number) => Math.hypot(face[i][0] - back[i][0], face[i][1] - back[i][1]);
+    for (let i = 1; i < tail.length; i++) {
+      let six = [edge(i - 1), edge(i), crest[i - 1], crest[i], tail[i - 1], tail[i]];
+      // (where a block is higher than the next its side shows: upright rock, painted as such)
+      if (Math.abs(tops[b + i] - tops[b + i - 1]) > .4) six = six.map((k, j) => heap.again(k, along[b + i] + (j >> 1) * through(b + i) / 2, heap.at(k)[1]));
+      heap.four(six[0], six[1], six[2], six[3], way, mine(i)); heap.four(six[2], six[3], six[4], six[5], way, mine(i));
+    }
+    // (and out over its two ends)
+    const cap = (i: number, k: number) => heap.again(crest[k], along[i] + (i ? .5 : -.5) * through(i), tops[i] + 2);
+    if (!from) for (let k = 0, top = cap(0, 0); k < E; k++) heap.four(head[k], head[k + 1], top, top, way);
+    if (to === n - 1) for (let k = n + E - 1, top = cap(n - 1, crest.length - 1); k < n + E * 2 - 1; k++) heap.four(head[k - a], head[k + 1 - a], top, top, way);
     return heap.done(name, sun);
   };
   const made: CustomComponent[] = [];
   for (let from = 0, to; from < n - 1; from = to) {
-    let part = piece(from, to = n - 1 - from < 40 ? n - 1 : from + 30);
+    let part = piece(from, to = n - 1 - from < 30 ? n - 1 : from + 26);
     while (!part) part = piece(from, --to);
     if (part.indices!.length) made.push(part);
   }
@@ -295,18 +327,16 @@ export function arch({ at, ahead, open, stands, thick, tall, sun, grain, name }:
     const feet = ([-1, 1] as const).map((side, f) => ring.map(([t, v, su, sv], k) => {
       const inner = way[f], outer = body[f], u = mix(inner, outer, t), x = at[0] - ahead[1] * u + ahead[0] * v * deep, z = at[2] + ahead[0] * u + ahead[1] * v * deep;
       const push = row.c.out * .8 + .55 * noise(x * .16 + 3, z * .16 + row.c.bed) + .3 * noise(u * .6 + side, row.c.bed * 1.7 + v), across = closed && !t ? 0 : su * push * side, out = sv * push;
-      return heap.put(x - ahead[1] * across + ahead[0] * out, y, z + ahead[0] * across + ahead[1] * out, k <= F || k >= F + S && k <= 2 * F + S ? u : u + v * deep, y, coat(row, up + 6 * smooth(-1, -4, up), tall - up, u + v * 9, y));
+      return heap.put(x - ahead[1] * across + ahead[0] * out, y, z + ahead[0] * across + ahead[1] * out, k <= F || k >= F + S && k <= 2 * F + S ? u : u + v * deep, y - row.c.out * .8, coat(row, up + 6 * smooth(-1, -4, up), tall - up, u + v * 9, y));
     }));
     if (closed) for (const k of [0, 2 * F + S]) feet[1][k] = feet[0][k];
     if (r) for (const f of [0, 1]) for (let k = 0; k < count; k++) {
       // (above the way through the two halves are one: nothing between them)
-      const j = (k + 1) % count, side = f ? 1 : -1; if (shut && closed && k >= 2 * F + S) continue;
-      const [su, sv] = [ring[k][2] + ring[j][2], ring[k][3] + ring[j][3]], look: Point3 = [-ahead[1] * su * side + ahead[0] * sv, k >= 2 * F + S ? -.4 : .4, ahead[0] * su * side + ahead[1] * sv];
-      heap.four(before[f][k], before[f][j], feet[f][k], feet[f][j], look);
+      if (!shut || !closed || k < 2 * F + S) heap.four(before[f][k], before[f][(k + 1) % count], feet[f][k], feet[f][(k + 1) % count], f === 0);
     }
     before = feet; shut = closed;
   });
-  for (const foot of before) for (let k = 0; k < F; k++) heap.four(foot[k], foot[k + 1], foot[2 * F + S - k], foot[2 * F + S - k - 1], [0, 1, 0]);
+  before.forEach((foot, f) => { for (let k = 0; k < F; k++) heap.four(foot[k], foot[k + 1], foot[2 * F + S - k], foot[2 * F + S - k - 1], f === 0); });
   return heap.done(name, sun)!;
 }
 

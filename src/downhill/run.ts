@@ -3,6 +3,8 @@ import { RoadFall } from './fall';
 import { DOWNHILL, DownhillRide, type DownhillControls, type DownhillPlace } from './ride';
 import type { DownhillRoad, RoadSpot } from './road';
 
+interface StandingBox { readonly box: { readonly min: { x: number; z: number }; readonly max: { x: number; z: number } } }
+
 /** Everything the player keeps of a downhill road: where he is on it, how he is riding it, and a fall off its
  * edge. What the pose, the camera, the smoke and the sound know of the ride they read here. */
 export class DownhillRun implements DownhillPlace {
@@ -13,18 +15,23 @@ export class DownhillRun implements DownhillPlace {
   /** 0 the ordinary board .. 1 wholly by the road's rules. Kept through an air, dropped by any other footing. */
   weight = 0;
   speed = 0;
+  /** 1 he faces straight down the road .. -1 straight up it. */
+  heading = 1;
   drift = 0;
   slope = 0;
   /** Seconds since this slide last paid. */
   paid = 0;
-  /** This slide has been named in the combo. */
+  /** The slide through this bend has been named in the combo. */
   scored = false;
+  /** The bend he is in: 1 right, -1 left, 0 none. */
+  way = 0;
   /** When he last went close by somebody, on the run's clock. */
   shaved = -9;
   /** He has been well on the asphalt since he last got on. Getting back on out in the dirt there is no edge to catch
    * his wheels: only riding off the road throws him. */
   onceOnRoad = false;
   private ridden = false;
+  private readonly marks = new Map<StandingBox, number>();
 
   constructor(readonly road: DownhillRoad) {}
 
@@ -36,9 +43,9 @@ export class DownhillRun implements DownhillPlace {
   reset(): void {
     this.ride.reset(); this.fall.end();
     this.spot.s = -1; this.spot.u = 0;
-    this.weight = this.speed = this.drift = this.slope = this.paid = 0;
+    this.weight = this.speed = this.drift = this.slope = this.paid = this.way = 0;
     this.ridden = this.scored = this.onceOnRoad = false;
-    this.shaved = -9;
+    this.shaved = -9; this.heading = 1;
   }
 
   locate(x: number, z: number): RoadSpot { return this.road.locate(x, z, this.spot.s, this.spot); }
@@ -49,6 +56,23 @@ export class DownhillRun implements DownhillPlace {
   /** On the asphalt or a wheel's width off it, between its two ends. */
   get onRoad(): boolean {
     return this.spot.s > 0 && this.spot.s < this.road.length && Math.abs(this.spot.u) < this.road.halfWidth + 1.2;
+  }
+
+  /** How far down the road a thing stands. */
+  private metre(thing: StandingBox): number {
+    let s = this.marks.get(thing);
+    if (s === undefined) this.marks.set(thing, s = this.road.locate((thing.box.min.x + thing.box.max.x) / 2, (thing.box.min.z + thing.box.max.z) / 2, -1, { s: 0, u: 0 }).s);
+    return s;
+  }
+  /** He is on the road and has come by it, and it stands farther down than the `last` one he came by. */
+  passed(thing: StandingBox, last: StandingBox | undefined): boolean {
+    return this.onRoad && this.spot.s > this.metre(thing) - .4 && (!last || this.metre(thing) > this.metre(last));
+  }
+
+  /** He is over the line, on the road or on the twenty metres of ground on either side of it. */
+  finished(x: number, z: number): boolean {
+    const { s, u } = this.locate(x, z);
+    return s >= this.road.finish && Math.abs(u) < this.road.halfWidth + 20 && !this.fall.lost;
   }
 
   /** Read this moment of the ride: speed along the heading (fx, fz), over ground with that normal. */
