@@ -190,8 +190,8 @@ function aqueduct(z: Zone): void {
   }
 
   // (it leaves the stream on the second terrace, over whose edge it lies)
-  const branch = C.spline([[61.9, 57], [63.6, 53.5], [66.1, 52.2], [67.3, 51.85]], { step: 1.1, y: Y.second });
-  for (const [paint, half, over] of [['white', 1.3, .04], ['lagoon-floor', 1.06, .06]] as const) z.loft('Aqueduct water', paint, C.raise(branch, over), q => { const w = half + .5 * (1 - q) ** 2; return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
+  const branch = C.spline([[61.9, 57], [63.6, 53.5], [66, 52.12], [66.75, 51.97]], { step: 1.1, y: Y.second });
+  for (const [paint, half, over] of [['white', 1.3, .03], ['lagoon-floor', 1.06, .05]] as const) z.loft('Aqueduct water', paint, C.lift(branch, (t, p) => p[1] + over + .04 * (1 - C.ramp(t, .6, 1))), q => { const w = half + .5 * (1 - q) ** 2; return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
 
   // its body: the arch over the terrace's wall, the great arch over the street, the arch of the Strand, the gate tower, the door's arch, the Set
   bay(z, under, { from: .9, to: PIERS[0], a: 3.4, b: 9, crown: 8.7, spring: 5.9 });
@@ -273,11 +273,14 @@ const BREAK = ((): Curve => {
 function shoreBreak(z: Zone): void {
   const name = 'Shore break', inner = C.offset(BREAK, 3, 'left'), floor = (i: number): number => Math.min(BREAK.points[i][1] - .05, sandAt(inner.points[i][0], inner.points[i][2])), high = (i: number): number => BREAK.points[i][1] - floor(i);
   z.wall(name, { paint: 'wave', bands: [[.4, 'foam']] }, BREAK, { down: 'left', to: (_t, _p, i) => floor(i), foot: (_t, _p, i) => Math.max(.3, curl(high(i))), steepest: 90, vert: true }); z.coping(C.part(BREAK, 7, C.lengthOf(BREAK) - 7), 'left');
+  // (at both ends, where it is lower than a knee, sand is washed up against its back)
+  const low = BREAK.points.map((_, i) => i).filter(i => high(i) < .42), split = low.findIndex((i, k) => k > 0 && i > low[k - 1] + 1);
+  for (const end of [low.slice(0, split), low.slice(split)]) z.loft(`${name} bank`, 'sand', { closed: false, points: end.map(i => BREAK.points[i]) }, (_t, _p, k) => [[.04, 0], [1.7 * high(end[k]) + .1, -high(end[k]) - .25]], { closed: false, rock: true });
   // its crest leans over the lip in a hand of foam, and its back runs down into the sea
-  const tall = BREAK.points.map((_, i) => i).filter(i => high(i) > .7), from = tall[0], till = tall[tall.length - 1] + 1;
+  const tall = BREAK.points.map((_, i) => i).filter(i => high(i) > .22), from = tall[0], till = tall[tall.length - 1] + 1;
   z.loft(`${name} crest`, ['foam', 'wave', 'wave', 'foam', 'foam', 'wave-back', 'wave-back', 'wave-back'], { closed: false, points: BREAK.points.slice(from, till) }, (_t, p, i) => {
     const k = Math.min(1, high(i + from) / 3), finger = .22 * Math.abs(Math.sin(i * 1.9));
-    return ([[0, 0], [.7, .02], [1.1, .6], [.9, 1.25], [.35 - finger, 1.6 + finger], [1.15, 1.75], [2.1, 1.05], [3.4, -.6]] as const).map(([r, u]): Rib => [r * k, u * k]).concat([[5.4 * k, SEA - .6 - p[1]]]);
+    return ([[0, 0], [.7, .02], [1.1, .6], [.9, 1.25], [.35 - finger, 1.6 + finger], [1.15, 1.75], [2.1, 1.05], [3.4, -.6]] as const).map(([r, u]): Rib => [r * k, u * k]).concat([[5.4 * k, Math.max(SEA - .6 - p[1], -8 * k - .5)]]);
   }, { crease: 40, solid: false });
 }
 

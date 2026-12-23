@@ -64,11 +64,30 @@ and a court to the temple. Every flight on it has stairs, hubbas and a rail in t
 
 There is nobody in the park yet: the stands, the judges' seats and the podium are empty on purpose.
 
+## The look
+
+The toon light, its ink lines and its shadows are the renderer that draws the archived Shopify parks. Nothing else of theirs is
+used: no texture, no model, no sign, no pattern, no colour scheme, no piece of their maps. Every paint, picture, plant and cloud
+here is drawn by code, and `npm run check:motu-greybox` fails when a file of the park names an asset file.
+
+| What | Where |
+|---|---|
+| Paints, cloths, sky, sea, palms | `src/motuBeachLook.ts` |
+| Signs, murals, marks on the ground | `src/motuBeachPictures.ts` |
+| Patterns | `src/toonPatterns.ts` |
+
+**Colour says where he is.** Fire is basalt, ember and lava in facets. The river and its shores are lagoon blue with fish scales,
+under a row of shark's teeth. The hands' work is pale stone and cream boards. The sun's side has coral, yellow and half suns,
+the wave's side teal and foam.
+
+**One low sun, from the south-south-west.** It stands behind the mountain's shoulder, so the start looks down on a lit island
+and long shadows of palms and arches lie across the streets.
+
 ## The lines
 
-
-[`tools/motu-beach-lines.mjs`](../tools/motu-beach-lines.mjs) holds the named lines. A bot rides them on the real player and the
-real level:
+[`tools/motu-beach-lines.mjs`](../tools/motu-beach-lines.mjs) holds the ten lines through the whole park,
+[`tools/motu-beach-district-lines.mjs`](../tools/motu-beach-district-lines.mjs) those of the districts. A bot rides them on the
+real player and the real level:
 
 ```bash
 npm run check:motu-greybox
@@ -78,5 +97,21 @@ npm run check:motu-greybox
 node tools/test-motu-beach-greybox.mjs --lines "big one"
 ```
 
+```bash
+node tools/test-motu-beach-greybox.mjs --district pier
+```
+
 `--film out.json 1` writes the chase camera's view of the ridden lines, one every second.
 
+The check also swims ashore from several sides, falls into the fire, goes under the land, and measures the ground: cracks, holes,
+traps, trip wires, surfaces that flicker or are seen from behind.
+
+## Good to know
+
+- An edit made in the browser before this park existed hides it no longer: the game keeps that edit as a level of its own,
+  *Old Motu Beach Invitational*. If the new park is edited in the browser and should come back as published, use *restore
+  original* in the PROJECT panel.
+- Its data is close to what a browser can store for an edited copy (4.5 million characters is the limit the check enforces).
+  Whoever adds much takes something away.
+- Whoever falls into the fire or gets under the land is put back where he last stood. In the sea he swims; beaches, steps and
+  slips lead out of it on every side.

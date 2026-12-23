@@ -45,6 +45,15 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
   boulder says that it is none. Walls to ride (`wall` from 60° up, `bowl`, `trough`, `spine`, `shore`) say so themselves.
 - **`C.plot(...)` closes an outline** from lines and single corners. Each line is turned by itself to go on from where the last
   one ended.
+- **A section that stands says where it faces.** `z.loft` turns an open section up; one that stands upright takes
+  `faces: 'left' | 'right'`. A closed section faces out.
+- **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
+- **A road on arches keeps its parapets free.** Where a wall or a deck lies over a parapet, `arcade` takes
+  `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
+
+The kit stops with a message where a shape cannot be right: a lip or a foot that folds over itself because its bend is tighter
+than its wall is deep, the two walls of a gully that meet, two lines of an outline that cross, an upright section that does not
+say where it faces, a corner that is no number.
 
 ## Long shores
 
@@ -67,6 +76,18 @@ painted(z, 'River', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 - `C.reach(LIP, x, z)` gives the distance to a lip and its height there: ground that rises towards a high lip is
   `relief: (x, q) => C.lerp(e.y, level, C.ramp(e.distance, flat, flat + long))`.
 
+## How the board meets it
+
+`ride.ts` hands the painted meshes to the engine as the archived parks do, with two differences. Their own maps are untouched.
+
+- **Landings are swept.** A park of the kit says so in its header (`swept`). A rider who comes down on a slope is met on the way
+  he flew during the step, so that nobody drops through a thin bank at speed. Walls to ride keep the engine's own rule.
+- **Upright sides come in strips.** The engine takes a wall to be as high along each of its triangles as that triangle's highest
+  corner. The side of a bank or of a flight of steps runs down to nothing, so a flat upright face whose top climbs is cut into
+  strips of 0.2 m of height. Then it stops a board only where it is as high as it looks.
+
+An upright front of more than 0.25 m stops a board dead. Where people ride, give a block a sloping nose.
+
 ## What rides
 
 Measured on the real `Player` and `Level`.
@@ -85,6 +106,11 @@ Measured on the real `Player` and `Level`.
 | Stairs | Down at any speed. Up on the board only with treads of 0.8 m or more |
 | Kicker | Lip of 35° or less |
 | Landing zones | No grind line within 2 m of where people land without grinding |
+| Rail or ledge | Caught from up to 1.7 m to the side. 12 to 15 m of clear ground behind its end |
+| Pad to land on | 3 m wide or more |
+| Upright wall ahead | Met at more than 50° he falls from about 22 m/s |
+| Deck across a lip | Less than 0.6 m over the coping it takes a slow rider through: stand an unseen plank before the lip |
+| Roof over a line | The height of his jump and 2.5 m more |
 
 | Wall | Speed at its foot that coasts to its lip | Pumped from 12: metres over the lip | From 19 |
 |---|---:|---:|---:|
@@ -128,8 +154,10 @@ seen from behind, two surfaces in one plane, floating pieces, and places one can
 check another park.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
-what he does on the way (`pump`, `pop`, `grind`, `cross`). With `park.film = true` before the ride, `frames(ride)` are the chase
+what he does on the way (`pump`, `pop`, `grind`, `cross`). A ride is clean when he reaches the end on his board without a fall or a
+stop, and everything he was told to do came off: a grind that never caught or a crossing that never came counts against it. A line
+may say what he must have under him (`on: 'River'`). With `park.film = true` before the ride, `frames(ride)` are the chase
 camera's views along it, so that a line can be judged by what the player sees.
 
-A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` and
-`npm run check:motu-greybox`.
+A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` for the
+whole park, `tools/motu-beach-district-lines.mjs` for each district, and `npm run check:motu-greybox`.

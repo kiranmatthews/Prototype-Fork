@@ -25,10 +25,10 @@ export function ways({ plan }: Site): void {
   // three streams begin at his feet: fire to the left and ahead, water to the right; and a pale lane to the Procession's steps
   stream(glow, flat([[-14.5, 79.1], [-18.4, 79.3], [-23.2, 78.8]], Y.rim, .9), 1.3, 6.4, FIRE);
   stream(glow, flat([[-13, 80.2], [-13, 78.6], [-13, 77.1]], Y.rim, .7), 1.3, 8.6, FIRE);
-  stream(water, flat([[-11.5, 79.2], [-6.2, 79.6], [1.6, 81.6], [10.4, 84.7], [18.4, 85.9], [24.6, 87.4]], Y.rim), 1.3, 9.2, WATER);
+  stream(water, flat([[-11.5, 79.2], [-6.2, 79.6], [1.6, 81.6], [10.4, 84.7], [18.4, 86], [24.6, 87.6]], Y.rim), 1.3, 8.3, WATER);
   stripe(z, 'Way', 'terrace', C.straight(pro(-3, 0, Y.rim), pro(.1, 0, Y.rim), 1.2), 6.6, .03);
-  for (const [paint, r, over] of [['cream', 1.7, .06], ['navy', 1.42, .09]] as const) z.put('Start', paint, disc([-13, Y.rim + over, 79.1], r), { solid: false, shadow: false });
-  onGround(z, 'Start', 'emblem', [-13, Y.rim, 79.1], 0, { wide: 2.5, tall: 2.5, lift: .12 });
+  for (const [paint, r, over] of [['cream', 1.7, .075], ['navy', 1.42, .1]] as const) z.put('Start', paint, disc([-13, Y.rim + over, 79.1], r), { solid: false, shadow: false });
+  onGround(z, 'Start', 'emblem', [-13, Y.rim, 79.1], 0, { wide: 2.5, tall: 2.5, lift: .125 });
   // the warm water runs on, terrace by terrace, down to the arena: follow it and you are in the finals
   stream(water, flat([[58.7, 71.8], [60.2, 64.6], [59.9, 56.4], [57.4, 48.6], [58.6, 40.7]], Y.second), 6.6, 7, WATER);
   stream(water, flat([[58.6, 33.6], [59.3, 28.4], [MOUTHS.arena.at[0], MOUTHS.arena.at[1] + .1]], Y.bank), 6.6, 7, WATER);

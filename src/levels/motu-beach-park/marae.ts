@@ -23,7 +23,7 @@ const inFacade = (x: number, z: number): XZ => { const dx = x - FACE.at[0], dz =
 const slope = (t: number): number => { const k = 1 / (1 - .125 - .15), u = C.clamp(t, 0, 1); return 1 - (u < .25 ? k * u * u * 2 : u < .7 ? k * (u - .125) : 1 - k * (1 - u) * (1 - u) / .6); };
 const TRIM = 'trim';
 /** A row of flush pale stones along the crest of a bank, on the floor's side of it. */
-const crest = (z: Zone, line: Curve, floor: C.Side): void => z.loft('Crest', TRIM, C.raise(C.offset(line, .24, floor), .012), [[.2, 0], [-.2, 0]], { solid: false });
+const crest = (z: Zone, line: Curve, floor: C.Side): void => z.loft('Crest', TRIM, C.raise(C.offset(line, .24, floor), .035), [[.2, 0], [-.2, 0]], { solid: false });
 /** A cap of pale stone along an upright edge: it stands a hand over the wall and lies flush with the floor behind it. */
 function cap(z: Zone, line: Curve, side: C.Side, o: { deep?: number; thick?: number; grind?: boolean } = {}): void {
   const { deep = .55, thick = .32, grind = true } = o, s = side === 'left' ? -1 : 1;
@@ -112,7 +112,7 @@ export function marae({ plan }: Site): void {
   const across = (p: Point): number => .9732 * (p[0] - 3) - .2301 * (77 - p[2]), lie = (p: Point): number => p[2] < -56 ? C.ramp(across(p), -6.2, -9.5) : p[2] < -51 ? 1 : C.ramp(across(p), -4.8, -8.6), front = { down: 'left', to: Y.bank, steepest: (_, p) => C.lerp(90, 29, lie(p)), foot: (_, p) => C.lerp(3, 4, lie(p)), crown: (_, p) => 2.6 * lie(p), side: 'stone-pale', coping: false } as const satisfies P.RampOptions;
   const rs = [-6.6, -7.3, -8, -8.8, -10, -11];
   P.ramp(z, 'Judges quarter', { paint: 'reef', bands: [[.55, 'band-coral']] }, C.curve([EAST, 0, -2.4, -4.8, -5.4, -6, -6.6].map(r => e(SOUTH, r))), { ...front, open: ['last'] });
-  P.ramp(z, 'Temple bank', 'basalt', C.curve([...rs.map(r => e(SOUTH, r)), corner, f(9, -BACK, T), f(WING, -BACK, T)]), { ...front, vert: false, open: ['first'] } as P.RampOptions);
+  P.ramp(z, 'Temple bank', 'basalt', C.curve([...rs.map(r => e(SOUTH, r)), corner, f(9, -BACK, T), f(WING, -BACK, T)]), { ...front, to: Y.bank + .02, vert: false, open: ['first'] } as P.RampOptions);
   z.coping(C.straight(e(SOUTH, EAST), e(SOUTH, -5.2), 3), 'left');
   const high = P.stairs(z, 'Temple steps', { at: xz(f(FLIGHT, -BACK)), top: T, way: FACE.way, width: HALF * 2 + .14, steps: 13, rise: Y.bank / 13, run: .48, paint: STEPS });
   for (const s of [-1, 1]) slab(z, 'Temple hubba', 'stone-pale', down(high, s * HUBBA), { width: 1.1, base: Y.bank, root: .5, nose: .95 });

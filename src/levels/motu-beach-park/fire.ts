@@ -50,7 +50,7 @@ export function fire(site: Site): Lava {
   site.keep(level({ closed: true, points: RIVER.points }, BED - .3), { slope: 3, ledge: .3 });
 
   // THE HIGH ROAD back up
-  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, inset: [2.5, 2] });
+  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, inset: [2.5, 2], covered: { right: [[-95.2, 60.8], [-64, 88]], left: [[-90.6, 64.6], [-81.4, 76.6]] } });
   site.keep(loop(C.offset(WEST_ROAD, 3.9, 'left'), C.offset(WEST_ROAD, 3.9, 'right')), { slope: 1.6, ledge: .6 });
   return { tongue, snake, flume };
 }
@@ -58,7 +58,7 @@ export function fire(site: Site): Lava {
 /** A tongue of glowing paint on the river's bed. */
 function flame(z: Zone, from: XZ, way: number, long: number, wide: number): void {
   const a = way * Math.PI / 180, line = C.straight([from[0], BED, from[1]], [from[0] + Math.sin(a) * long, BED, from[1] - Math.cos(a) * long], 1.4);
-  for (const [paint, k, up] of [['ember', 1, .085], ['lava-glow', .42, .11]] as const) z.loft('Flame', paint, C.raise(line, up), q => [[wide / 2 * k * (1 - q) ** .8 + .02, 0], [-wide / 2 * k * (1 - q) ** .8 - .02, 0]], { closed: false, solid: false, shadow: false });
+  for (const [paint, k, up] of [['ember', 1, .1], ['lava-glow', .42, .125]] as const) z.loft('Flame', paint, C.raise(line, up), q => [[wide / 2 * k * (1 - q) ** .8 + .02, 0], [-wide / 2 * k * (1 - q) ** .8 - .02, 0]], { closed: false, solid: false, shadow: false });
 }
 /** A fall of lava down an upright face, `off` before it, into a basin of stone at its foot. */
 function fall(z: Zone, top: Point, low: number, way: XZ, wide: number, off = .35): void {

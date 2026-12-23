@@ -48,7 +48,7 @@ export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve
   const stretch = (from: number, till: number, breaks: boolean): void => {
     if (till - from < .1) return;
     const ARC = breaks ? 9 : 3, TIP = 2, B = breaks ? 6 : 5, count = Math.ceil((till - from) / FINGER * (breaks ? 6 : 4));
-    const insideNet: Point[][] = [], insideFoam: Point[][] = [], outsideFoam: Point[][] = [], outside: Point[][] = [], deckNet: Point[][] = [], backNet: Point[][] = [], S: number[] = [];
+    const insideNet: Point[][] = [], insideFoam: Point[][] = [], outsideFoam: Point[][] = [], outside: Point[][] = [], deckNet: Point[][] = [], backNet: Point[][] = [], S: number[] = [], wide: number[] = [];
     for (let i = 0; i <= count; i++) {
       const s = from + (till - from) * i / count, { p, d } = station(s), k = over(s), high = p[1] - to, end = smooth(s / fade) * smooth((long - s) / fade), small = Math.min(1, high / 3) * Math.max(.04, end), t = s / long;
       const rise = Math.max(.1, along(rises, t, p, i) * small), radius = lerp(rise * 1.25, curl?.radius ?? 0, k), turn = lerp(56, curl?.turn ?? 200, k) * Math.PI / 180;
@@ -61,21 +61,24 @@ export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve
       insideFoam.push(Array.from({ length: TIP + 1 }, (_, q) => point(lerp(white, edge, q / TIP), radius)));
       outsideFoam.push(Array.from({ length: TIP + 1 }, (_, q) => { const a = lerp(edge, white * .8, q / TIP); return point(a, radius + (q === 0 ? 0 : body(a))); }));
       outside.push(Array.from({ length: ARC + 1 }, (_, q) => { const a = white * .8 * (1 - q / ARC); return point(a, radius + body(a)); }));
+      S.push(s);
+      // (its ledge and its back are even: every other station is enough for them)
+      if (i % 2 && i < count) continue;
       deckNet.push([p, [p[0] - d[0] * room, p[1], p[2] - d[1] * room]]);
       // its back: round over the shoulder, then drawn out into the water
       const reach = along(back, t, p, i) * Math.max(.35, end), start = room + body(0), fall = p[1] - sea + 1.2;
       backNet.push(Array.from({ length: B + 1 }, (_, q) => { const w = q / B, x = start + reach * w, y = p[1] - fall * (w * w * (3 - 2 * w) * .55 + w * .45); return [p[0] - d[0] * x, y, p[2] - d[1] * x] as Point; }));
-      under.push(backNet[i][B]); S.push(s);
+      under.push(backNet[backNet.length - 1][B]); wide.push(s);
     }
     // (its pattern counts up the inside to the tip, and over the outside to the tip again: what runs in it is thrown forward)
-    const flat = (rows: readonly (readonly Point[])[], back = false) => { const run = rows.map(c => { const l = [0]; for (let r = 1; r < c.length; r++) l.push(l[r - 1] + Math.hypot(c[r][0] - c[r - 1][0], c[r][1] - c[r - 1][1], c[r][2] - c[r - 1][2])); return l; }); return (c: number, r: number): [number, number] => [S[c], back ? run[c][run[c].length - 1] - run[c][r] : run[c][r]]; };
+    const flat = (rows: readonly (readonly Point[])[], back = false, at = S) => { const run = rows.map(c => { const l = [0]; for (let r = 1; r < c.length; r++) l.push(l[r - 1] + Math.hypot(c[r][0] - c[r - 1][0], c[r][1] - c[r - 1][1], c[r][2] - c[r - 1][2])); return l; }); return (c: number, r: number): [number, number] => [at[c], back ? run[c][run[c].length - 1] - run[c][r] : run[c][r]]; };
     // (inside looks at the land, outside and back at the sea)
     z.put(`${name} crest`, inside, net(insideNet, 1, flat(insideNet)));
     z.put(`${name} crest`, foam, net(insideFoam, 1, flat(insideFoam)));
     z.put(`${name} crest`, foam, net(outsideFoam, 1, flat(outsideFoam, true)));
     z.put(`${name} crest`, shell, net(outside, 1, flat(outside, true)));
-    z.put(`${name} deck`, top, net(deckNet, 1, flat(deckNet)));
-    z.put(`${name} back`, far, net(backNet, 1, flat(backNet)));
+    z.put(`${name} deck`, top, net(deckNet, 1, flat(deckNet, false, wide)));
+    z.put(`${name} back`, far, net(backNet, 1, flat(backNet, false, wide)));
   };
   // (a stretch ends at the middle of a gap between two fingers, so that both sides have a corner there)
   const snap = (s: number): number => Math.min(long, Math.max(0, Math.round(s / FINGER) * FINGER)), a = curl ? snap(curl.from) : long, b = curl ? snap(curl.to) : long;

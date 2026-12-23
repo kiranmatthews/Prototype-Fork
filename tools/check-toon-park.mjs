@@ -157,6 +157,7 @@ if (want('edges')) {
   say('OPEN EDGES (metres by body; one place)', g.filter(q => q.sum > .3), q => `${q.key}: ${f1(q.sum)} m in ${q.n}, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g.filter(q => q.sum > 1)) marks.push([q.best.at, 'open']);
 }
 // ---- backs and coplanar pairs, from points strewn over every surface
+const SKY = [.2, .6, 1.1].flatMap(up => Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * Math.cos(up), Math.sin(up), Math.sin(i * Math.PI / 6) * Math.cos(up)]));
 if (want('backs') || want('coplanar')) {
   let s = 7; const rand = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }, backs = [], flat = [];
   tris.forEach((t, i) => {
@@ -167,11 +168,10 @@ if (want('backs') || want('coplanar')) {
       const q = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u + (c[j] - a[j]) * v), size = AREA[i] / count; if (!inBox(q[0], q[2])) continue;
       if (want('backs') && q[1] > sea + .1) {
         if (near(seen, q, .014, j => j === i).some(h => N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2] < -.9)) continue; // (another face covers it)
-        const thin = first(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin && !thin.front) continue; // (a thin body: its other side is there)
-        const open = deep => { const o = q.map((w, j) => w - n[j] * deep), h = hits(seen, o, [0, 1, 0]); if (!h.length) return o; const y = h[0].d; return h.some(k => k.d < y + .12 && !k.front) ? null : o; }, o = open(.06);
-        if (o && o[1] > sea && open(.3)) { // open sky, or a ceiling, over the point behind it: is it a place one can look from?
-          let free = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) { const h = first(seen, o, [dx, 0, dz], 8); if (!h || h.front) free++; } if (free >= 5) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q }); } }
-      if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .985 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker: no back is drawn)
+        const thin = first(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin && (!thin.front || thin.d < .15)) continue; // (a thin body: its other side is there; or a plate laid on a wall)
+        // what lies behind it is a place to look from if it sees the sky: a hollow under a deck or inside a roof does not
+        const o = q.map((w, j) => w - n[j] * .3), sky = SKY.filter(way => !first(seen, o, way)).length; if (o[1] > sea && sky > 2) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q }); }
+      if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .9995 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker, for no back is drawn; and two that cross, be it by two degrees, share a line and no more)
         // (inside the other one, not on its border)
         const A = p(o.a), B = p(o.b), C = p(o.c), tri = new THREE.Triangle(new THREE.Vector3(...A), new THREE.Vector3(...B), new THREE.Vector3(...C)), bary = tri.getBarycoord(new THREE.Vector3(...q), new THREE.Vector3()); const e = .02; if (!bary || bary.x < e || bary.y < e || bary.z < e) continue;
         const [x, y] = [`${t.body} [${t.part.paint}]`, `${o.body} [${o.part.paint}]`].sort(); flat.push({ key: `${x}  with  ${y}`, size: size / 2, at: q }); }
@@ -211,8 +211,9 @@ if (want('traps')) {
     if (!h.length && sea > -Infinity) { floors.push({ n: nodes.length, x, y: sea, z, wet: true, home: land(x, z), roof: Infinity, up: 0, tri: -1 }); nodes.push(floors[0]); } // (open sea: he swims, and gets out where a beach lets him)
     cells[k * nx + i] = floors;
   }
+  // (from one floor to its neighbour at the same height the way is taken to be free, but not into what lies under another roof: a wall may stand there)
   // from a to b on foot: walk or jump up to 2.4 m (from ground he can stand on), drop any height; not through walls, nor through what lies over it; 40 degrees and more only downhill
-  const go = (a, b, two) => { const up = b.y - a.y, stand = a.up > .62; if (up > 2.4 || up > .5 && !stand) return false; if (up > .9 && b.up < .5 || b.roof < a.y + 1.9) return false; if (!two && Math.abs(up) < .5) return true; const y = Math.max(a.y, b.y) + (up > .5 ? .35 : 1), d = [b.x - a.x, 0, b.z - a.z], l = Math.hypot(d[0], d[2]); const w = first(solid, [a.x, y, a.z], [d[0] / l, 0, d[2] / l], l); return !w; };
+  const go = (a, b, two) => { const up = b.y - a.y, stand = a.up > .62; if (up > 2.4 || up > .5 && !stand) return false; if (up > .9 && b.up < .5 || b.roof < a.y + 1.9) return false; if (!two && Math.abs(up) < .5 && Math.abs((Number.isFinite(a.roof) ? a.roof : 1e3) - (Number.isFinite(b.roof) ? b.roof : 1e3)) < .6) return true; const y = Math.max(a.y, b.y) + (up > .5 ? .35 : 1), d = [b.x - a.x, 0, b.z - a.z], l = Math.hypot(d[0], d[2]); const w = first(solid, [a.x, y, a.z], [d[0] / l, 0, d[2] / l], l); return !w; };
   const flood = (starts, back) => { const seenN = new Uint8Array(nodes.length), stack = [...starts]; for (const n of starts) seenN[n] = 1; while (stack.length) { const a = nodes[stack.pop()]; if (a.home && !back) continue; const i = Math.round((a.x - x0) / G - OX), k = Math.round((a.z - z0) / G - OZ); for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const u = i + di, v = k + dk; if (u < 0 || v < 0 || u >= nx || v >= nz) continue; for (const b of cells[v * nx + u]) if (!seenN[b.n] && (back ? go(b, a, di * di + dk * dk > 1) : go(a, b, di * di + dk * dk > 1))) { seenN[b.n] = 1; stack.push(b.n); } } } return seenN; };
   const [sx, sy, sz] = data.spawn; let start = null, bestD = Infinity; for (const n of nodes) { const d = Math.hypot(n.x - sx, (n.y - sy) * 2, n.z - sz); if (d < bestD) { bestD = d; start = n; } }
   const reach = flood([start.n], false), back = flood([start.n, ...nodes.filter(n => n.home).map(n => n.n)], true), left = new Uint8Array(nodes.length), traps = [], shut = [];
@@ -220,8 +221,10 @@ if (want('traps')) {
   patches(n => reach[n.n] && !back[n.n] && !n.wet, traps); patches(n => !reach[n.n] && !n.wet && n.up > .8, shut);
   const text = q => `${q.area.toFixed(0)} m2 round (${q.at.map(f1).join(', ')}), ${q.body}`;
   say('TRAPS (reached, but no way back to the spawn on foot)', traps.filter(q => q.area > 3), text); say('GROUND HE NEVER REACHES ON FOOT (roofs and rims are fine)', shut.filter(q => q.area > 12), text);
-  // holes: a place with ground on every side of it and none itself
-  const holes = []; for (let k = 2; k < nz - 2; k++) for (let i = 2; i < nx - 2; i++) if (!any[k * nx + i]) { let walls = 0; for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let q = 1; q < 24; q++) { const c = cells[(k + dk * q) * nx + i + di * q]; if (!c) break; if (any[(k + dk * q) * nx + i + di * q]) { walls++; break; } } if (walls === 4) holes.push({ key: `${Math.round(i / 8)},${Math.round(k / 8)}`, size: G * G, at: [x0 + (i + OX) * G, 0, z0 + (k + OZ) * G] }); }
+  // holes: a place with ground on every side of it and none itself. (A ray can slip between two faces that share an edge: a hole is
+  // one for its neighbours too. And where a level says how far its land reaches, the water between two shores is none.)
+  const through = (x, z) => [[.05, .02], [-.04, .05], [-.03, -.05]].every(([a, b]) => !first(solid, [x + a, 400, z + b], [0, -1, 0])), dry = (x, z) => !data.toonPark?.land || land(x, z);
+  const holes = []; for (let k = 2; k < nz - 2; k++) for (let i = 2; i < nx - 2; i++) if (!any[k * nx + i]) { let walls = 0; for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let q = 1; q < 24; q++) { const c = cells[(k + dk * q) * nx + i + di * q]; if (!c) break; if (any[(k + dk * q) * nx + i + di * q]) { walls++; break; } } const x = x0 + (i + OX) * G, z = z0 + (k + OZ) * G; if (walls === 4 && dry(x, z) && through(x, z)) holes.push({ key: `${Math.round(i / 8)},${Math.round(k / 8)}`, size: G * G, at: [x, 0, z] }); }
   const g = group(holes); out.holes = g.map(q => ({ area: q.sum, at: q.best.at })); say('HOLES IN THE GROUND', g, q => `${f1(q.sum)} m2 near (${f1(q.best.at[0])}, ${f1(q.best.at[2])})`);
   out.traps = traps; out.shut = shut.filter(q => q.area > 12); for (const q of traps.filter(q => q.area > 3)) marks.push([q.at, 'trap']); for (const q of g) marks.push([q.best.at, 'hole']);
 }

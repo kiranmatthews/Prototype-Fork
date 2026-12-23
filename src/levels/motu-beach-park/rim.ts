@@ -55,8 +55,8 @@ function crater(site: Site): void {
   const h = stand(.88), f = stand(.12), c = stand(.49); clockPost(z, 'Rim clock', [...c, towards(c)], { height: 4.2 }); horn(z, h, towards(h) + 24); flagPole(z, 'Shelf flag', [...f, towards(f)], 'flag-teeth');
   // THE ROAD'S END: the gate's bank goes on round the corner, so that the high road runs straight up onto the rim and into the ring
   // (it begins on the gate's own bank and lies a hand's breadth over the upright side in which that one ends, or a wheel would feel it)
-  const g = GATE.points, from = g.length - 3, over = [.012, .05, .09, .08, .07, .06, .05, .04], turn: Curve = { closed: false, points: [...g.slice(from), ...[.2, .42, .64, .82, 1].map(t => [C.lerp(-27, -28.6, t) + .03, y, C.lerp(83.4, 89, t)] as Point)].map((p, i) => [p[0], y + over[i], p[2]] as Point) }, soft = (a: number, b: number) => (_t: number, _p: Point, i: number): number => C.lerp(a, b, C.ramp(i, 2, 5));
-  z.wall('West gate', 'ember', turn, { down: 'right', to: (_t, _p, i) => Y.landing + C.lerp(over[i] * .8, .016, C.ramp(i, 2, 4)), steepest: soft(30, 22), crown: soft(3, 9), foot: soft(5, 6) }); z.face('West gate lip', 'ember', turn, y - .06, 'left', { solid: false, shadow: false });
+  const g = GATE.points, from = g.length - 3, over = [.03, .05, .09, .08, .07, .06, .05, .04], turn: Curve = { closed: false, points: [...g.slice(from), ...[.2, .42, .64, .82, 1].map(t => [C.lerp(-27, -28.6, t) + .03, y, C.lerp(83.4, 89, t)] as Point)].map((p, i) => [p[0], y + over[i], p[2]] as Point) }, soft = (a: number, b: number) => (_t: number, _p: Point, i: number): number => C.lerp(a, b, C.ramp(i, 2, 5));
+  z.wall('West gate', 'ember', turn, { down: 'right', to: (_t, _p, i) => Y.landing + C.lerp(over[i] * .8, .022, C.ramp(i, 2, 4)), steepest: soft(30, 22), crown: soft(3, 9), foot: soft(5, 6) }); z.face('West gate lip', 'ember', turn, y - .06, 'left', { solid: false, shadow: false });
   z.ground('Road end', 'basalt', C.lift(C.plot([-38.5, 0, 79.7], [-37, 0, 79.9], [-37.4, 0, 84.4], [-37.6, 0, 84.4]), Y.landing + .012)); z.face('Road end', 'lava-stone', C.straight([-38.5, Y.landing + .012, 79.7], [-37, Y.landing + .012, 79.9], 9), Y.landing - 1.6, 'right');
   // (at its other end, beside the gate's pier, it ends in a cheek to grind down on, and behind that rock closes the corner, high enough
   // that a wheel rolls back over the cheek)
@@ -98,7 +98,7 @@ function hearth(site: Site): void {
   // the basin the fall comes down in, a fire, and seats of short columns round it
   const b: XZ = [-28.7, 56.2]; z.turned('Basin', 'lava-stone', b, [[1.7, 0], [1.75, .7], [1.25, .7], [1.2, .4]], { y: top, sides: 8, crease: 10 }); z.turned('Basin glow', 'lava-hot', b, [[1.3, 0], [0, .02]], { y: top + .5, sides: 8, solid: false, shadow: false });
   const f: XZ = [-23, 57]; z.turned('Hearth fire', 'cinder-dark', f, [[.95, 0], [1, .45], [.7, .45], [.6, .3]], { y: top, sides: 7, crease: 10 }); flames(z, [f[0], top + .3, f[1]], .95);
-  const pipes: Pipe[] = [[-25.6, 57.6, .62, top + .55, top], [-24.4, 59.2, .7, top + .7, top], [-20.8, 57.4, .6, top + .6, top], [-19.9, 58.7, .86, 6.6, top - .2], [-21.4, 59.4, .95, 8.8, top - .2], [-22.95, 60.15, .95, 7.4, top - .2], [-24.45, 60.9, .95, 5.6, top - .2]];
+  const pipes: Pipe[] = [[-25.6, 57.6, .62, top + .55, top], [-24.4, 59.2, .7, top + .7, top], [-20.8, 57.4, .6, top + .6, top], [-19.9, 58.7, .86, 6.6, top - .2], [-21.4, 59.4, .95, 8.8, top - .2], [-22.95, 60.15, .95, 7.4, top - .2], [-24.45, 60.9, .95, 5.6, top - .2], [-26.3, 61, 1.15, 7.6, top - .2]];
   // the organ
   const falls = [12, 21, 39], rand = seeded(5), stand = (m: number, out: number, wide: number, high: (y: number) => number, base = 0): void => { const p = C.pointAt(cliff, m), q = C.pointAt(cliff, m + .5), l = Math.hypot(q[0] - p[0], q[2] - p[2]); pipes.push([p[0] - (q[2] - p[2]) / l * out, p[2] + (q[0] - p[0]) / l * out, wide, high(p[1]), base]); };
   const near = (m: number): number => Math.min(...falls.map(v => Math.abs(v - m)));
@@ -130,7 +130,7 @@ function highRoad(site: Site): void {
   // side and a finger over its top, or they would lie in one plane)
   const edge = C.offset(WEST_ROAD, 2.88, 'right'), base = C.part(edge, s(edge, -95.4, 60), s(edge, -64, 88)), long = C.lengthOf(base), run = C.distances(base), ends = (i: number, from: number, to: number): number => C.ramp(Math.min(run[i], long - run[i]), from, to), rise = base.points.map((_, i) => .54 + 2.06 * ends(i, 2.6, 8));
   const lip = C.offset(base, (_, __, i = 0) => 1.17 * ends(i, 2.6, 8), 'right'), top = C.lift(lip, (_, __, i) => base.points[i][1] + rise[i]);
-  P.ramp(z, 'High wall', { ...LAVA }, top, { down: 'left', to: (_t, _p, i) => base.points[i][1], foot: (_t, _p, i) => .06 + 1.5 * ends(i, 0, 2.6) + 1.04 * ends(i, 2.6, 8), deck: .6, deckPaint: 'basalt', side: 'stone', base: (_t, _p, i) => base.points[i][1] - .9, inset: 4 });
+  P.ramp(z, 'High wall', { ...LAVA }, top, { down: 'left', to: (_t, _p, i) => base.points[i][1], foot: (_t, _p, i) => .06 + 1.5 * ends(i, 0, 2.6) + 1.04 * ends(i, 2.6, 8), deck: .6, deckPaint: 'basalt', side: 'stone', base: (_t, _p, i) => base.points[i][1] - .9, inset: 5.3 });
   z.loft('High wall foot', 'stone', C.raise(C.part(C.offset(WEST_ROAD, 3.7, 'right'), s(C.offset(WEST_ROAD, 3.7, 'right'), -95.6, 63), s(C.offset(WEST_ROAD, 3.7, 'right'), -67, 87.6)), -.9), t => { const w = .95 * C.ramp(t, 0, .12) * (1 - C.ramp(t, .88, 1)) + .02; return [[w, 0], [-.1, 0], [-.1, -.9 * w]]; }, { crease: 10 });
   // THE CHANNEL, over against it: a bank on the road that goes on as a deck over the parapet, and a table from there to the snake's outer
   // lip. The wall throws one back over the road, across and down the snake; whoever flies out of the snake lands on it and rolls off.

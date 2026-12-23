@@ -50,11 +50,13 @@ function watcher(z: Zone, rock: Rock): void {
   const depth = (x: number, y: number): number => { for (let q = 104; q < 126; q += .1) if ((rock.at(x, q) ?? -9) >= y) return q; return 126; };
   for (const k of [-1, 1]) {
     const at = (u: number, v: number, out: number): Point => { const x = FIRE[0] + k * (10.2 + u * 1.25), y = 31.8 + v * 1.2; return [x, y, Math.min(depth(x, y), depth(x - .6, y), depth(x + .6, y)) - out]; };
-    const eye = [[-3.3, -1.5], [-1.2, -1.9], [1.1, -1.2], [2.9, .3], [3.7, 2.2], [1.5, 1.5], [-.8, .5], [-2.5, -.4]] as const, lay = (paint: string, size: number, out: number): void => {
-      const s = surface(), all = [[.1, -.1] as const, ...eye]; for (const [u, v] of all) { s.positions.push(...at(.1 + (u - .1) * size, -.1 + (v + .1) * size, out)); s.normals.push(0, .3, -1); s.uvs.push(u, v); }
-      for (let i = 1; i <= eye.length; i++) { const j = i % eye.length + 1; s.indices.push(0, ...(k < 0 ? [i, j] : [j, i])); } z.put('Eye', paint, faced(s), { solid: false, shadow: false });
+    const eye = [[-3.3, -1.5], [-1.2, -1.9], [1.1, -1.2], [2.9, .3], [3.7, 2.2], [1.5, 1.5], [-.8, .5], [-2.5, -.4]] as const, lay = (paint: string, size: number, out: number, back: number): void => {
+      // (its edge goes back to what lies behind it)
+      const s = surface(), n = eye.length, put = ([u, v]: readonly [number, number], o: number): void => { s.positions.push(...at(.1 + (u - .1) * size, -.1 + (v + .1) * size, o)); s.normals.push(0, .3, -1); s.uvs.push(u, v); };
+      put([.1, -.1], out); for (const o of [out, back]) for (const spot of eye) put(spot, o);
+      for (let i = 1; i <= n; i++) { const j = i % n + 1, [a, b] = k < 0 ? [i, j] : [j, i]; s.indices.push(0, a, b, a, a + n, b + n, a, b + n, b); } z.put('Eye', paint, faced(s), { solid: false, shadow: false });
     };
-    lay('lava-glow', 1, .5); lay('lava-hot', .52, .72);
+    lay('lava-glow', 1, .5, -.6); lay('lava-hot', .52, .72, .48);
     const brow = C.curve([[-4.6, -1.3], [-2.6, .4], [-.6, 1.4], [1.7, 2.3], [3.9, 3.1]].map(([u, v]) => at(u, v, .3)));
     z.tube('Brow', 'cinder-red', brow, t => 1.4 * Math.sin(Math.PI * (.12 + .8 * t)) ** .6 + .12, { sides: 5, solid: false });
   }
@@ -71,6 +73,8 @@ function sun(x: number, z: number): number {
 }
 const chance = (seed: number): (() => number) => () => { seed = seed + 0x6D2B79F5 >>> 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const bearing = (x: number, q: number): number => (Math.atan2(x - FIRE[0], FIRE[1] - q) / RAD + 360) % 360;
+/** Hollows in the rock that had no way out for one on foot: [x, z, how far round, filled up to]. */
+const HOLLOWS: readonly (readonly [number, number, number, number])[] = [[-45.4, 66.4, 3, 12.6], [42.5, 100.3, 1, 16.2], [40.1, 95.2, 1, 16.6], [45.2, 98.4, 2.6, 13.4], [-17.2, 113, 2, 26.9]];
 function pile(z: Zone, site: Site): Rock {
   const rand = chance(11), turn = Array.from({ length: 6 }, () => rand() * Math.PI * 2);
   // (its foot ends short of the lagoon, wherever a ray from the fire meets the river's lip)
@@ -110,7 +114,7 @@ function pile(z: Zone, site: Site): Rock {
   // (and no needles: a corner stands at most so steeply over the highest of its neighbours)
   const beside: Set<number>[] = points.map(() => new Set()); for (const f of faces) for (const i of f) for (const j of f) if (i !== j) beside[i].add(j);
   for (let pass = 0; pass < 3; pass++) for (let i = 0; i < points.length; i++) { if (foots[i]) continue; let most = -Infinity; for (const j of beside[i]) most = Math.max(most, low[j] + .95 * Math.hypot(points[i][0] - points[j][0], points[i][2] - points[j][2])); low[i] = Math.min(low[i], most); }
-  points.forEach((p, i) => { points[i] = [p[0], low[i], p[2]]; });
+  points.forEach((p, i) => { for (const [x, q, r, y] of HOLLOWS) if (Math.hypot(p[0] - x, p[2] - q) < r) low[i] = Math.max(low[i], Math.min(y, roof(p[0], p[2]) - .3)); points[i] = [p[0], low[i], p[2]]; });
   // what lies wholly under floors is left out (a road on arches is no floor: one sees under it)
   // (every part of it, or a slot would stay open between two floors)
   const floors = cuts.filter(({ c }) => c.slope !== 1.6), hidden = (x: number, q: number): boolean => floors.some(({ c, box }) => x > box[0] && x < box[2] && q > box[1] && q < box[3] && C.inside(c.line, x, q) && C.reach(c.line, x, q).distance > .7);
@@ -140,10 +144,10 @@ function pile(z: Zone, site: Site): Rock {
 /** Lava over the rock, down a way on the plan and just into the sea: a swelling back with a hot core. */
 function run(z: Zone, rock: Rock, way: Curve, wide: number): void {
   const n = way.points.length, sides = C.sideways(way, 'right'), at = (x: number, q: number): number => Math.max(SEA - .8, ...[[0, 0], [.7, 0], [-.7, 0], [0, .7], [0, -.7]].map(([u, v], i) => (rock.at(x + u, q + v) ?? -99) - (i ? .35 : 0)));
-  for (const [paint, share, up] of [['lava-glow', 1, 0], ['lava-fall', .72, .16]] as const) {
+  for (const [paint, share, up] of [['lava-glow', 1, 0], ['lava-fall', .72, .36]] as const) {
     const s = surface(); const met: Point[] = []; let down = 0; // (metres down it, by which the paint runs)
     way.points.forEach((p, i) => { const t = i / (n - 1), w = wide / 2 * share * (.8 + .3 * Math.sin(i * 1.3 + wide) + .25 * t) * (i === n - 1 ? .3 : 1), here: Point = [p[0], at(p[0], p[2]), p[2]], last = met[i - 1]; if (last) down += Math.hypot(here[0] - last[0], here[1] - last[1], here[2] - last[2]); met.push(here);
-      for (const k of [-1, 0, 1]) { const x = p[0] + sides[i][0] * w * k, q = p[2] + sides[i][1] * w * k; s.positions.push(x, at(x, q) + (k ? .04 + up : .4 + up * .6), q); s.normals.push(0, 1, 0); s.uvs.push(k * w, -down); } });
+      for (const k of [-1, 0, 1]) { const x = p[0] + sides[i][0] * w * k, q = p[2] + sides[i][1] * w * k; s.positions.push(x, at(x, q) + (k ? .04 + up : .4 + up * .8), q); s.normals.push(0, 1, 0); s.uvs.push(k * w, -down); } });
     lattice(s, n, 3); z.put('Lava run', paint, s, { solid: false, shadow: false });
   }
 }

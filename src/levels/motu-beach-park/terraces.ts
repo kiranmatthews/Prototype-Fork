@@ -58,6 +58,8 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
   const corner = shore(z, 'Terrace wall 1 west', C.part(RIM, 0, by(RIM, 0, -4)), { down: 'left', foot: 5.8, to: s1, divide: null, paint: () => ['band-lava', 'lava'] }).foot;
   onWall(glow, 'Lava fall', 'lava-hot', tops[1], { down: 'left', foot: 5.8, to: s2 }, { at: (far[spill] + far[spill + 1]) / 2, wide: .7, tall: 8.6, top: 0, lift: .04 });
   cheek(z, walls[0].made.ends[1], s1, 'left', { top: 'basalt', deck: 0 }); cheek(z, walls[1].made.ends[1], s2, 'left', { deck: 0 });
+  // (over the first cheek, on to the flume's body: one looked under the rim there)
+  z.face('Terrace side', 'stone', C.curve([[23.6, Y.rim, 83.8], [25.58, Y.rim, 82.91]]), s1 - 2.5, 'left');
 
   // ---- THE GROUNDS, and the mountain's rock kept well under them (a rock's edge close under a deck is a lip to the board)
   const rimOf = (a: XZ, b: XZ, y: number): Curve => C.lift(C.offset(C.slice(tongue.right, a, b), 1, 'right'), y), w1 = rimOf([-6, 70], [-3, 51], s1);
@@ -73,6 +75,8 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
   const west = [pro(34.9, -4.55, s2), pro(34.9, -7.2, s2), pro(52, -7.2, s2)] as const, east: readonly Point[] = [first(side(EAST_ROAD, 'left')), first(side(EAST_ROAD, 'right')), last(side(LOOP, 'right')), last(side(LOOP, 'left')), first(side(LOOP, 'left')), [65, s2, 78] as Point].map(q => [q[0], s2, q[2]] as Point);
   z.ground('Terrace 2', 'terrace', C.plot(feet[1], ...west, edge2, ...east), [SPRING], { spacing: 6 });
   z.face('Terrace side', 'stone', C.curve([...west.slice(1), SECOND.points[0]]), -1, 'left'); z.face('Terrace side', 'stone', C.curve(east.slice(1, 5)), -5.6, 'left');
+  // (in the crook of the two roads one looked in under the terrace)
+  z.face('Terrace side', 'stone', C.curve([[71.7, s2, 67.7], [72.06, s2 - .5, 66.56]]), -5.6, 'right');
   site.keep(level(C.plot(FIRST, ...west, edge2, ...east), s2), { under: 1.5 });
   site.keep(level(loop(FIRST, C.offset(FIRST, 9, 'right')), s1), { under: 1.6 });
   site.keep(level(SPRING, s2 - DEEP), { under: 1, ledge: 1.5 });
@@ -150,7 +154,7 @@ function seaside(site: Site, z: Zone, back: Curve): void {
   // THE ROADS, on arches: the loop's piers stand in the surf, the east road leans on the terrace
   arcade(z, 'Sea loop', LOOP, { width: 2 * LANE, parapet: 0, span: 6.4, pier: 1.5, thick: 1.2, least: 3, ground: (x, q) => x < 74 && q < 77 ? s2 : -3.6, paint });
   arcade(z, 'East road', road, { width: 2 * LANE, parapet: 0, span: 8.4, pier: 1.6, thick: 1.2, least: 2.4, ground: x => x < 73.5 ? s2 : .3, paint });
-  P.strip(z, 'East road core', 'stone', C.raise(C.offset(road, .75, 'left'), -.5), 5.4, { thick: 8.6 });
+  P.strip(z, 'East road core', 'stone', C.raise(C.part(C.offset(road, .75, 'left'), .1, C.lengthOf(C.offset(road, .75, 'left')) - .1), -.5), 5.4, { thick: 8.6 });
   for (const line of [LOOP, road]) site.keep(loop(C.offset(line, 3.9, 'left'), C.offset(line, 3.9, 'right')), { slope: 1.6, ledge: .6 });
   // THE SEA WALL, their outer side: from the flume's rim down the bank and round the loop, one line of sixty metres. (Its way at the bank
   // is the bank's own section)

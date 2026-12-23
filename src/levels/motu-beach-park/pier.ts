@@ -184,7 +184,7 @@ function root(z: Zone): void {
 function plank(z: Zone): void {
   const [fx, fz] = xz(at(28.1, 12.9)), [wx, wz] = P.bearing(106), LONG = 5.8, HIGH = .9, WIDE = 4.4, THICK = .17, R = (LONG * LONG + HIGH * HIGH) / (2 * HIGH), rise = (x: number): number => R - Math.sqrt(R * R - x * x);
   const spot = (x: number, o: number, y: number): Point => [fx + wx * x - wz * o, D + y, fz + wz * x + wx * o], ribs: [number, number][] = [];
-  for (let k = 0; k <= 8; k++) ribs.push([LONG * k / 8, Math.max(.012, rise(LONG * k / 8))]);
+  for (let k = 0; k <= 8; k++) ribs.push([LONG * k / 8, Math.max(.03, rise(LONG * k / 8))]);
   for (const x of [LONG, 4.4, 3.2]) ribs.push([x, rise(x) - THICK]);
   ribs.push([2.3, -.04], [0, -.04]);
   z.loft('The Plank', [...Array.from({ length: 8 }, (_, k) => k > 6 ? 'coral' : 'deck-pale'), 'white', ...Array.from({ length: 5 }, () => 'timber')], C.curve([spot(0, WIDE / 2, 0), spot(0, -WIDE / 2, 0)]), ribs, { crease: 20, capPaint: 'timber' });
