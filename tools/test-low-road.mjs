@@ -396,6 +396,15 @@ async function road(name) {
       assert.ok(p.isBailing || Math.max(Math.abs(crown.x), Math.abs(crown.y)) < 1, `his head is out of the picture ${what}, ${(p.pos.y - line.height(s)).toFixed(1)} m up: ${crown.x.toFixed(2)}, ${crown.y.toFixed(2)}`);
     };
 
+    // A cart that comes up beside him is not hidden behind his own back for long: he rides near the middle, it comes in its lane.
+    { const first = data.downhill.traffic.find(m => m.kind === 'cart' && m.way === 'up'), rules = new RoadTraffic([first], line.length, HALF), [cart] = rules.carts, own = level.roadTraffic, lane = -.1 * HALF; let hidden = 0, seen = 0;
+      level.roadTraffic = { rules, step: (dt, him) => rules.step(dt, him), update() {}, reset() {}, dispose() {} }; place(Math.max(12, first.at - 48), lane, 14); film(true);
+      for (let t = 0; t < 6 && !cart.passed; t += DT) {
+        step(makeInput({ moveX: Math.max(-1, Math.min(1, (lane - where().u) * .5)) })); film(false); const { s, u } = where(), left = cart.phase === 'driving' ? (cart.s - s) / (p.speed - cart.v) : 9;
+        if (left < 3 && left > 0) { seen += DT; if (Math.abs(eye.u + (cart.u - eye.u) * (s - eye.s) / (cart.s - eye.s) - u) < .5) hidden += DT; }
+      }
+      assert.ok(cart.passed && seen > 2 && hidden < .9, `the cart at ${first.at} m is hidden behind his back for ${hidden.toFixed(2)} of the last ${seen.toFixed(2)} s`); level.roadTraffic = own; }
+
     // ---- from the top to the gate ---------------------------------------------
     const ride = (style, wanted, begin) => {
       begin(); spot.s = -1; film(true);

@@ -26,8 +26,10 @@ export const DOWNHILL_SHOT = Object.freeze({
    * board is thrown to. It is never past the edge of the asphalt. */
   aside: [.75, 2.2, 1.1] as const,
   /** While a cart is coming at him in his lane it stands so far out on the side it is on, and does not go through
-   * behind his back: from so many seconds before they meet. */
+   * behind his back: from so many seconds before they meet. In his lane is closer to him than this share of half the
+   * road: any nearer the middle, and his own back would hide it. */
   coming: [1.75, 2.6] as const,
+  lane: .45,
   /** It is a straight while the road asks for less than the first of these, m/s², and a bend from the second. */
   straight: [2.2, 5] as const,
   /** The lens, in degrees, between two speeds. */
@@ -117,8 +119,8 @@ export class DownhillCamera {
   }
 
   /** Somebody comes at him in his own lane. */
-  private meets({ carts }: RoadTraffic, s: number, u: number, speed: number): boolean {
-    return carts.some(cart => cart.phase === 'driving' && cart.v < 0 && cart.s > s && cart.s - s < (speed - cart.v) * DOWNHILL_SHOT.coming[1] && Math.abs(cart.u - u) < 1.7);
+  private meets({ carts, halfWidth }: RoadTraffic, s: number, u: number, speed: number): boolean {
+    return carts.some(cart => cart.phase === 'driving' && cart.v < 0 && cart.s > s && cart.s - s < (speed - cart.v) * DOWNHILL_SHOT.coming[1] && Math.abs(cart.u - u) < halfWidth * DOWNHILL_SHOT.lane);
   }
 
   /** How far across it has to move from `u` for what it would go through at `s`: each on the side he is on. */
