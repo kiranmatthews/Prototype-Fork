@@ -128,7 +128,7 @@ class Thing {
   }
   /** A flat-topped body over an outline on the plan (right and out), its foot so much wider all round. */
   slab(part: string, paints: { top: string; side: string; under?: string }, outline: readonly XY[], [u0, u1]: Span, batter = 0, options?: PutOptions): void {
-    const top = outline.map(([r, o]) => this.at([r, u1, o])), foot = outline.map(([r, o]) => this.at([r + Math.sign(r) * batter, u0, o + Math.sign(o) * batter])), lid = surface(), sides = surface(), mid = this.at([0, u1, 0]);
+    const top = outline.map(([r, o]) => this.at([r, u1, o])), foot = outline.map(([r, o]) => this.at([r + Math.sign(r) * batter, u0, o + Math.sign(o) * batter])), lid = surface(), sides = surface(), mid = this.at([outline.reduce((a, q) => a + q[0], 0) / outline.length, u1, outline.reduce((a, q) => a + q[1], 0) / outline.length]);
     lay(lid, top, undefined, [0, 1, 0]); let u = 0;
     top.forEach((p, i) => { const j = (i + 1) % top.length, w = far(p, top[j]); lay(sides, [foot[i], foot[j], top[j], p], [[u, u0], [u + w, u0], [u + w, u1], [u, u1]], minus(mix(p, top[j], .5), mid)); u += w; });
     this.put(part, paints.top, lid, options); this.put(part, paints.side, sides, options);
@@ -336,7 +336,7 @@ export function stands(z: Zone, name: string, front: Curve, o: StandsOptions): S
     const x = walk + r * run, y = wall + (r + 1) * rise, at = (s: number, back: number, up: number): Point => f.at(s, x + back, y + up), lie = ([p, q]: readonly [number, number], line: (s: number) => [Point, Point], s: Surface, way: Point): void => { const all = f.span(p, q); for (let i = 0; i + 1 < all.length; i++) { const [a, b] = line(all[i]), [c, d] = line(all[i + 1]); lay(s, [a, c, d, b], undefined, way); } };
     runs.forEach(([p, q, colour], i) => {
       const s = surface(), out = minus(at(p, 0, 0), at(p, 1, 0));
-      lie([p, q], v => [at(v, -.09, -.38), at(v, -.09, .1)], s, out); lie([p, q], v => [at(v, -.09, .1), at(v, .62, .1)], s, [0, 1, 0]); lie([p, q], v => [at(v, .62, .1), at(v, .62, -.02)], s, minus([0, 0, 0], out)); lie([p, q], v => [at(v, -.09, -.38), at(v, .02, -.38)], s, [0, -1, 0]);
+      lie([p, q], v => [at(v, -.09, -.38), at(v, -.09, .1)], s, out); lie([p, q], v => [at(v, -.09, .1), at(v, .62, .1)], s, [0, 1, 0]); lie([p, q], v => [at(v, .62, .1), at(v, .62, -.02)], s, minus([0, 0, 0], out)); lie([p, q], v => [at(v, -.09, -.38), at(v, 0, -.38)], s, [0, -1, 0]);
       for (const [here, there] of [[p, q], [q, p]]) if (here === p ? !i : i === runs.length - 1) { const way = minus(at(here, 0, 0), at(there, 0, 0)); lay(s, [at(here, -.09, -.38), at(here, 0, -.38), at(here, 0, .1), at(here, -.09, .1)], undefined, way); lay(s, [at(here, 0, -.02), at(here, .62, -.02), at(here, .62, .1), at(here, 0, .1)], undefined, way); }
       z.put(name, colour, s);
     });
@@ -701,13 +701,13 @@ const NUMBERS: readonly (readonly XY[])[] = [
   [[-.38, 0], [.4, 0], [.37, .25], [.02, .25], [.38, .54], [.38, .84], [.2, 1], [-.2, 1], [-.38, .84], [-.36, .64], [-.08, .66], [-.04, .76], [.08, .74], [.08, .62], [-.38, .24]],
   [[-.38, .18], [-.2, 0], [.22, 0], [.4, .18], [.4, .4], [.28, .52], [.38, .64], [.36, .86], [.2, 1], [-.22, 1], [-.36, .86], [-.34, .7], [-.08, .72], [.06, .74], [.08, .63], [-.12, .6], [-.12, .43], [.1, .39], [.1, .26], [-.06, .23], [-.1, .33], [-.38, .32]],
 ];
-/** The winners' podium: three steps of 3.4 x 3.3 m, 1.2, .85 and .55 m high, ground on front and back, and a great striped shell behind. */
-export function podium(z: Zone, name: string, place: Place, o: { shell?: string | null; grind?: boolean } = {}): void {
-  const { shell: cloth = 'awning-yellow', grind = true } = o, t = Thing.at(z, name, place), sides = [-1, 1] as const;
-  ([[0, 1.2, 'coral'], [-3.42, .85, 'teal'], [3.42, .55, 'navy']] as const).forEach(([r, h, paint], i) => {
-    t.box(`step ${i + 1}`, paint, [r - 1.7, r + 1.7], [-.1, h - .14], [-1.6, 1.6]); t.slab(`step ${i + 1}`, { top: 'tread', side: 'yellow', under: 'tread' }, [[r - 1.7, -1.66], [r + 1.7, -1.66], [r + 1.7, 1.66], [r - 1.7, 1.66]], [h - .15, h]);
+/** The winners' podium: three steps (`wide` metres each, 3.3 m deep), 1.2, .85 and .55 m high, ground on front and back, and a great striped shell behind. */
+export function podium(z: Zone, name: string, place: Place, o: { shell?: string | null; grind?: boolean; wide?: number } = {}): void {
+  const { shell: cloth = 'awning-yellow', grind = true, wide = 3.4 } = o, w = wide / 2, t = Thing.at(z, name, place), sides = [-1, 1] as const;
+  ([[0, 1.2, 'coral'], [-wide - .02, .85, 'teal'], [wide + .02, .55, 'navy']] as const).forEach(([r, h, paint], i) => {
+    t.box(`step ${i + 1}`, paint, [r - w, r + w], [-.1, h - .14], [-1.6, 1.6]); t.slab(`step ${i + 1}`, { top: 'tread', side: 'yellow', under: 'tread' }, [[r - w, -1.66], [r + w, -1.66], [r + w, 1.66], [r - w, 1.66]], [h - .15, h]);
     const tall = h * .7 - .02; t.board('numbers', 'cream', NUMBERS[i].map(([a, b]) => [r + a * tall * 1.15, .06 + b * tall] as XY), 1.66, .1, SEEN);
-    if (grind) for (const k of sides) z.rail(curve([t.at([r - 1.7, h, k * 1.66]), t.at([r + 1.7, h, k * 1.66])]), { bare: true });
+    if (grind) for (const k of sides) z.rail(curve([t.at([r - w, h, k * 1.66]), t.at([r + w, h, k * 1.66])]), { bare: true });
   });
   if (!cloth) return;
   const s = t.askew(0, 1.05, -2.5); shell(s, 'shell', cloth, { half: 4.9, long: 4.7, tilt: 86, dish: .6, hinge: 'navy' });

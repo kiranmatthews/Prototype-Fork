@@ -3,6 +3,7 @@
 //
 //   node tools/check-toon-park.mjs [level id, a .ts or a .json] [--only limits,lines,edges,backs,coplanar,floating,traps]
 //                                  [--box x0,z0,x1,z1] [--top 12] [--json out.json]
+//                                  [--where name]  every place of the backs and same-plane pairs with this in their name
 //
 //   limits    what the level format allows, and what is wanted of it
 //   lines     copings without a wall, trip wires (a line on top of a plain bank), lips of 43 to 57 degrees, short run-outs,
@@ -31,7 +32,7 @@ export async function levelData(source) {
 }
 
 /** Everything found wrong with a park, by kind, with its numbers; `say` writes it out as it goes. */
-export function checkToonPark(data, { only, top: TOP = 12, box, say: write = () => {} } = {}) {
+export function checkToonPark(data, { only, top: TOP = 12, where, box, say: write = () => {} } = {}) {
 const want = k => !only || only.includes(k), out = {}, marks = [], inBox = (x, z) => !box || x >= box[0] && z >= box[1] && x <= box[2] && z <= box[3];
 const sea = data.toonPark?.water?.length ? Math.max(...data.toonPark.water.map(w => w.y)) : -Infinity, f1 = n => n.toFixed(1);
 const say = (title, list, text) => { write(`\n${title}: ${list.length ? list.length : 'none'}`); for (const q of list.slice(0, TOP)) write('  ' + text(q)); if (list.length > TOP) write(`  ... and ${list.length - TOP} more`); };
@@ -167,7 +168,7 @@ if (want('backs') || want('coplanar')) {
       if (want('backs') && q[1] > sea + .1) {
         if (near(seen, q, .014, j => j === i).some(h => N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2] < -.9)) continue; // (another face covers it)
         const thin = first(seen, q.map((w, j) => w - n[j] * .003), n.map(v => -v), .32); if (thin && !thin.front) continue; // (a thin body: its other side is there)
-        const open = deep => { const o = q.map((w, j) => w - n[j] * deep), h = hits(seen, o, [0, 1, 0]); if (!h.length) return o; const y = h[0].d; return h.some(k => k.d < y + .05 && !k.front) ? null : o; }, o = open(.06);
+        const open = deep => { const o = q.map((w, j) => w - n[j] * deep), h = hits(seen, o, [0, 1, 0]); if (!h.length) return o; const y = h[0].d; return h.some(k => k.d < y + .12 && !k.front) ? null : o; }, o = open(.06);
         if (o && o[1] > sea && open(.3)) { // open sky, or a ceiling, over the point behind it: is it a place one can look from?
           let free = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) { const h = first(seen, o, [dx, 0, dz], 8); if (!h || h.front) free++; } if (free >= 5) backs.push({ key: `${t.body} [${t.part.paint}]`, size, at: q }); } }
       if (want('coplanar')) for (const h of near(seen, q, .011, j => j === i)) { const o = tris[h.i], dot = N[h.i * 3] * n[0] + N[h.i * 3 + 1] * n[1] + N[h.i * 3 + 2] * n[2]; if (dot < .985 || o.body === t.body && o.part.paint === t.part.paint) continue; // (only two that look the same way flicker: no back is drawn)
@@ -176,6 +177,7 @@ if (want('backs') || want('coplanar')) {
         const [x, y] = [`${t.body} [${t.part.paint}]`, `${o.body} [${o.part.paint}]`].sort(); flat.push({ key: `${x}  with  ${y}`, size: size / 2, at: q }); }
     }
   });
+  if (where) for (const [kind, list] of [['back', backs], ['one plane', flat]]) for (const q of list) if (q.key.toLowerCase().includes(where.toLowerCase())) console.log(`  ${kind}: ${q.key}: ${q.size.toFixed(2)} m2 at (${q.at.map(v => v.toFixed(2)).join(', ')})`);
   if (want('backs')) { const g = group(backs).filter(q => q.sum > .4); out.backs = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at })); say('BACKS THAT CAN BE SEEN (m2 by body; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'back']); }
   if (want('coplanar')) { const g = group(flat).filter(q => q.sum > .15); out.coplanar = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at })); say('TWO SURFACES IN ONE PLANE (m2; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'flicker']); }
 }
@@ -229,6 +231,6 @@ return out;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), flags = new Map(), plain = []; for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) flags.set(args[i].slice(2), args[++i]); else plain.push(args[i]);
-  const found = checkToonPark(await levelData(plain[0] ?? 'motu-beach-invitational-greybox'), { only: flags.get('only')?.split(','), top: +(flags.get('top') ?? 12), box: flags.get('box')?.split(',').map(Number), say: text => console.log(text) });
+  const found = checkToonPark(await levelData(plain[0] ?? 'motu-beach-invitational-greybox'), { only: flags.get('only')?.split(','), top: +(flags.get('top') ?? 12), where: flags.get('where'), box: flags.get('box')?.split(',').map(Number), say: text => console.log(text) });
   if (flags.get('json')) writeFileSync(flags.get('json'), JSON.stringify(found));
 }

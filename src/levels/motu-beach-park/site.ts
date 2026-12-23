@@ -1,9 +1,15 @@
-import type { Clearing } from '../../parkKit/mountain';
 import type { ParkPlan } from '../../parkKit/plan';
 import type { Curve, Point } from '../../parkKit/curves';
 
+/** Ground the mountain's rock has to keep clear of. */
+export interface Clearing {
+  /** What is ridden there: a closed line round it, with its heights. */
+  line: Curve;
+  /** How far under it the rock stays, how steeply the rock climbs away from it (rise over run), and how wide it stays level first. */
+  under?: number; slope?: number; ledge?: number;
+}
 /** What the districts share while the park is put down: the plan, and the ground the mountain's rock has to keep clear of. The
- * rock is laid last (fire.ts `mountain`), under and beside everything that was ridden into it. */
+ * rock is laid last (volcano.ts `mountain`), under and beside everything that was ridden into it. */
 export class Site {
   readonly clear: Clearing[] = [];
   constructor(readonly plan: ParkPlan) {}

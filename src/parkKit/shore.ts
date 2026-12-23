@@ -1,4 +1,4 @@
-import { along, distances, lift, nearest, offset, ramp, raise, turning, type Along, type Curve, type Point, type Side } from './curves';
+import { along, distances, nearest, ramp, raise, thinned, turning, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
 import type { CopingOptions, PutOptions, Zone } from './plan';
 import { ground, surface, wall, type Surface, type Wall, type WallOptions } from './surfaces';
@@ -88,10 +88,27 @@ export function shore(z: Zone, name: string, lip: Curve, o: ShoreOptions): { foo
   return { foot: made.foot, made, copings };
 }
 
-/** Ground whose paint changes from place to place: along the `lines` drawn over it (they begin and end on corners of its edges),
- * or, without one, along the nearest edges of its triangles. */
+/** Lines that cross one another, each with a corner at every crossing: ground is held to them side by side, never over cross. */
+function knotted(lines: readonly Curve[]): Curve[] {
+  return lines.map((line, n) => {
+    const p = line.points, out: Point[] = [];
+    p.forEach((a, i) => {
+      out.push(a); const b = p[i + 1]; if (!b) return;
+      const u = [b[0] - a[0], b[2] - a[2]], cuts: number[] = [];
+      lines.forEach((other, m) => { if (m !== n) other.points.forEach((c, k) => {
+        const d = other.points[k + 1]; if (!d) return;
+        const v = [d[0] - c[0], d[2] - c[2]], w = [c[0] - a[0], c[2] - a[2]], det = u[0] * v[1] - u[1] * v[0], t = (w[0] * v[1] - w[1] * v[0]) / det, s = (w[0] * u[1] - w[1] * u[0]) / det;
+        if (Math.abs(det) > 1e-9 && t > 1e-5 && t < 1 - 1e-5 && s > -1e-5 && s < 1 + 1e-5) cuts.push(t);
+      }); });
+      for (const t of cuts.sort((x, y) => x - y)) out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+    });
+    return { points: out, closed: line.closed };
+  });
+}
+/** Ground whose paint changes from place to place: along the `lines` drawn over it (they begin and end on corners of its edges,
+ * and may cross), or, without one, along the nearest edges of its triangles. */
 export function painted(z: Zone, name: string, outer: Curve, holes: readonly Curve[], o: FillOptions & PutOptions, paint: (x: number, z: number) => string): void {
-  const s = ground(outer, holes, o), parts = new Map<string, number[]>();
+  const s = ground(outer, holes, { ...o, lines: o.lines && knotted(o.lines) }), parts = new Map<string, number[]>();
   for (let k = 0; k < s.indices.length; k += 3) {
     const t = [s.indices[k], s.indices[k + 1], s.indices[k + 2]], mid = (axis: number): number => t.reduce((v, i) => v + s.positions[i * 3 + axis], 0) / 3;
     sorted(parts, paint(mid(0), mid(2)), ...t);
@@ -99,15 +116,9 @@ export function painted(z: Zone, name: string, outer: Curve, holes: readonly Cur
   for (const [key, list] of parts) z.put(name, key, some(s, list), o);
 }
 
-/** A ribbon of ground between a line and the same line moved sideways, corner for corner. Gives its other edge. */
-export function shelf(z: Zone, name: string, paint: string, line: Curve, width: Along, side: Side, o: PutOptions & { y?: Along; spacing?: number } = {}): Curve {
-  const { y, spacing = 6, ...rest } = o, out = offset(line, width, side), edge = y === undefined ? out : lift(out, y);
-  z.ground(name, paint, { closed: true, points: [...line.points, ...[...edge.points].reverse()] }, [], { spacing, ...rest });
-  return edge;
-}
 /** A thin line painted on the ground: seen, never felt. */
 export function stripe(z: Zone, name: string, paint: string, line: Curve, width: number, over = .035): void {
-  z.loft(name, paint, raise(line, over), [[width / 2, 0], [-width / 2, 0]], { closed: false, solid: false, shadow: false });
+  z.loft(name, paint, raise(thinned(line, .012), over), [[width / 2, 0], [-width / 2, 0]], { closed: false, solid: false, shadow: false });
 }
 
 /** A closed line moved to where it has room: at least `room` metres off every foot of a wall, then smoothed. */

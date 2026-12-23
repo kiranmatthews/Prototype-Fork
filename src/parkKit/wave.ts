@@ -1,12 +1,11 @@
-import { along, distances, lengthOf, lerp, part, smooth, type Along, type Curve, type Point } from './curves';
+import { along, distances, lengthOf, lerp, smooth, type Along, type Curve, type Point } from './curves';
 import type { Zone } from './plan';
 import { lattice, mitred, surface, type Surface } from './surfaces';
 
-// PARK KIT: A WAVE THAT BREAKS. A vert wall whose lip climbs and falls like a swell coming in, with a foam crest standing
-// behind it, and a stretch where that crest is thrown over the rider's head into a barrel he can ride through.
-//
-// The wall and its coping are an ordinary transition (surfaces.ts `wall`). The crest stands on the deck behind the lip: a
-// shell that leans over the park a little where the wave is only standing up, and curls right over where it breaks.
+// PARK KIT: A WAVE THAT BREAKS. The wall that is ridden is an ordinary transition (shore.ts `shore`) whose lip climbs and falls
+// like a swell coming in. What makes a wave of it stands on the deck behind that lip: a crest of foam, a shell that leans over
+// the park a little where the wave is only standing up, and is thrown right over the rider's head where it breaks, into a
+// barrel he can ride through.
 
 /** A sheet of corners (`columns` of rows) with the light of a round surface; it looks the way `out` says (+1: columns x rows). */
 export function net(columns: readonly (readonly Point[])[], out: 1 | -1, uv: (c: number, r: number) => readonly [number, number]): Surface {
@@ -35,24 +34,6 @@ export interface CrestOptions {
   back?: Along; fade?: number;
   paint?: { inside?: string; outside?: string; back?: string; foam?: string; deck?: string };
 }
-export interface BreakerOptions extends CrestOptions {
-  /** The radius of the curve at its foot (.9 of its height unless it says). */
-  foot?: Along;
-  paint?: CrestOptions['paint'] & { wall?: string; band?: string };
-  coping?: string;
-}
-/** A breaking wave along its lip: the land lies to the RIGHT of the lip as it is listed, the sea to its left. Returns the
- * line where it meets its floor, and the line its back goes under the water by. */
-export function breaker(z: Zone, name: string, lip: Curve, o: BreakerOptions): { foot: Curve; back: Curve } {
-  const { to } = o, { wall = 'wave', band = 'band' } = o.paint ?? {}, long = lengthOf(lip), at = distances(lip);
-  const foot = z.wall(name, { paint: wall, bands: [[.6, band]] }, lip, { down: 'right', to, foot: o.foot ?? ((_, p) => Math.max(.5, (p[1] - to) * .9)) });
-  // (its coping stops where there is no wall left to hang from)
-  const tall = (s: number): boolean => { let k = 1; while (k < at.length - 1 && at[k] < s) k++; const t = (s - at[k - 1]) / (at[k] - at[k - 1] || 1); return lerp(lip.points[k - 1][1], lip.points[k][1], t) - to > 1; };
-  let first = 0, last = long; while (first < long && !tall(first)) first += .5; while (last > first && !tall(last)) last -= .5;
-  if (last - first > 2) z.coping(part(lip, first, last), 'right', { paint: o.coping ?? 'coping' });
-  return { foot, back: crest(z, name, lip, o) };
-}
-
 /** Only what stands behind the lip of a wave: its ledge, its crest and its back. (Its wall may belong to a longer shore.) The
  * land lies to the RIGHT of the lip. Returns the line its back goes under the water by. */
 export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve {

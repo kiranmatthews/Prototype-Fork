@@ -103,6 +103,21 @@ export function spline(knots: readonly Knot[], options: { closed?: boolean; step
   return resample(curve(fine, closed), step);
 }
 
+/** The same line without the points nobody would miss: none of it moves by more than `most` metres. (Its ends stay, and so
+ * does the first point of a closed line.) */
+export function thinned(line: Curve, most: number): Curve {
+  const p = line.closed ? [...line.points, line.points[0]] : line.points, keep = new Set([0, p.length - 1]), spans: [number, number][] = [[0, p.length - 1]];
+  for (let span = spans.pop(); span; span = spans.pop()) {
+    const [a, b] = span, d = [0, 1, 2].map(k => p[b][k] - p[a][k]), l = d[0] ** 2 + d[1] ** 2 + d[2] ** 2; let far = most, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const v = [0, 1, 2].map(k => p[i][k] - p[a][k]), t = l ? Math.min(1, Math.max(0, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / l)) : 0, off = Math.hypot(v[0] - d[0] * t, v[1] - d[1] * t, v[2] - d[2] * t);
+      if (off > far) { far = off; at = i; }
+    }
+    if (at > 0) { keep.add(at); spans.push([a, at], [at, b]); }
+  }
+  return { points: p.filter((_, i) => keep.has(i) && (i < p.length - 1 || !line.closed)), closed: line.closed };
+}
+
 /** The same smooth line with its points where it bends: no more than `turn` degrees or `most` metres between two of them.
  * A long lip needs about half as many as at even steps, and none of its curves is coarser. */
 export function flow(knots: readonly Knot[], options: { closed?: boolean; most?: number; turn?: number; y?: number } = {}): Curve {
@@ -191,11 +206,6 @@ export function lift(c: Curve, y: Along): Curve {
   return { closed: c.closed, points: c.points.map((p, i) => [p[0], typeof y === 'number' ? y : y(at[i] / total, p, i), p[2]]) };
 }
 export const raise = (c: Curve, by: number): Curve => lift(c, (_, p) => p[1] + by);
-/** The same line, turned about a vertical axis and moved. */
-export function place(c: Curve, x: number, z: number, yaw = 0, y = 0): Curve {
-  const a = yaw * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
-  return { closed: c.closed, points: c.points.map(p => [p[0] * cos + p[2] * sin + x, p[1] + y, -p[0] * sin + p[2] * cos + z]) };
-}
 
 /** The part of a curve between two of its points (round the end of a closed one if `to` is not past `from`). */
 export function between(c: Curve, from: number, to: number): Curve {
@@ -234,10 +244,6 @@ export function join(...parts: Curve[]): Curve {
     out.push(...(full(last, p[0]) <= full(last, p[p.length - 1]) ? p : [...p].reverse()));
   }
   return curve(out);
-}
-/** Open curves that together go all the way round, as one closed curve. */
-export function ring(...parts: Curve[]): Curve {
-  return curve(join(...parts).points, true);
 }
 
 /** The corner of a line that lies nearest to a place, as that very corner: what is laid out from it meets the line without a gap. */

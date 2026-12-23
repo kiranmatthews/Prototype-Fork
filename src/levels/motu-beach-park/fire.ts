@@ -25,8 +25,8 @@ export function fire(site: Site): Lava {
   site.keep(loop(level(C.offset(snake.left, 1.3, 'left'), (_, i) => s.points[i][1]), level(C.offset(snake.right, 1.3, 'right'), (_, i) => s.points[i][1])), { under: .8, slope: 1.9, ledge: .5 });
   // THE FLUME: the mountain's warm water, a banked left-hander. Open on its inner side where it comes down on the terrace, a wall of
   // 3.4 metres on its outer
-  const springs = plan.zone('Springs'), flume = P.trough(springs, 'Flume', { paint: 'lagoon', bands: [[.6, 'band']] }, FLUME, { half: 4.6, left: q => .9 * C.ramp(q, .02, .1) * (1 - C.ramp(q, .5, .72)), rightLip: q => 3.4 * C.ramp(q, .02, .2) * (1 - C.ramp(q, .84, 1)), foot: 2.9, floor: 'lagoon-floor', coping: false, body: { base: () => 9, rim: .9, rimPaint: 'trim', side: 'stone', open: ['last'] } });
-  const edge = C.lengthOf(flume.right); springs.coping(C.part(flume.right, edge * .12, edge * .92), 'left');
+  const springs = plan.zone('Springs'), flume = P.trough(springs, 'Flume', { paint: 'lagoon', bands: [[.6, 'band']] }, FLUME, { half: 4.6, left: q => .9 * C.ramp(q, .02, .1) * (1 - C.ramp(q, .5, .72)), rightLip: q => 3.4 * C.ramp(q, .02, .2) * (1 - C.ramp(q, .78, .94)), foot: 2.9, floor: 'lagoon-floor', coping: false, body: { base: () => -5.5, rim: .9, rimPaint: 'trim', side: 'stone', open: ['last'] } });
+  const edge = C.lengthOf(flume.right); springs.coping(C.part(flume.right, edge * .12, edge * .86), 'left');
   site.keep(loop(level(C.offset(flume.left, 1, 'left'), (_, i) => FLUME.points[i][1]), level(C.offset(flume.right, 1, 'right'), (_, i) => FLUME.points[i][1])), { under: .8, slope: 1.9, ledge: .4 });
   // where they reach the water the glow runs on along the bed in a point
   flame(glow, JOIN.at, 27, 22, 6.4); flame(glow, [-7.7, 34.2], 14, 19, 11);
@@ -36,9 +36,9 @@ export function fire(site: Site): Lava {
 
   // THE RIM, where he starts, with the fire at his back; and the landing under it in the west
   const z = plan.zone('Rim'), pit = C.circle(-13, 91, 9.2, { y: Y.rim, from: 180, to: 360, step: 1.8 }), top = t.points[0], tl = tongue.left.points[0], tr = tongue.right.points[0], sl = snake.left.points[0], sr = snake.right.points[0];
-  const deck = C.plot(RIM, [25.6, Y.rim, 83], flume.left.points[0], FLUME.points[0], flume.right.points[0], [12, Y.rim, 92.8], C.reverse(pit), [-24, Y.rim, 92.5], [-28.6, Y.rim, 89], C.reverse(GATE), tl, top, tr);
+  const deck = C.plot(RIM, flume.left.points[0], FLUME.points[0], flume.right.points[0], [12, Y.rim, 92.8], C.reverse(pit), [-24, Y.rim, 92.5], [-28.6, Y.rim, 89], C.reverse(GATE), tl, top, tr);
   z.ground('Rim', 'basalt', deck, [], { spacing: 4 }); site.keep(level(deck, Y.rim), { ledge: 1.2 });
-  const gate = P.ramp(z, 'West gate', 'ember', GATE, { down: 'right', to: Y.landing, steepest: 30, foot: 5, crown: 3, coping: false, side: 'lava-stone', base: Y.landing - 3 });
+  const gate = P.ramp(z, 'West gate', 'ember', GATE, { down: 'right', to: Y.landing, steepest: 30, foot: 5, crown: 3, coping: false, side: 'lava-stone', base: Y.landing - 3, open: ['last'] });
   const landing = C.plot(gate.foot, [-33.5, Y.landing, 90.5], [-37.8, Y.landing, 86.8], [-37.2, Y.landing, 80.2], sl, s.points[0], sr, [-20.8, Y.landing, 70]);
   z.ground('West landing', 'basalt', landing, [], { spacing: 4 });
   site.keep(level(C.plot(GATE, [-28.6, 0, 89], [-33.5, 0, 91], [-38, 0, 87], [-37.2, 0, 80], sl, sr, [-19.6, 0, 69.5]), Y.landing), { ledge: .8 });
@@ -58,7 +58,7 @@ export function fire(site: Site): Lava {
 /** A tongue of glowing paint on the river's bed. */
 function flame(z: Zone, from: XZ, way: number, long: number, wide: number): void {
   const a = way * Math.PI / 180, line = C.straight([from[0], BED, from[1]], [from[0] + Math.sin(a) * long, BED, from[1] - Math.cos(a) * long], 1.4);
-  for (const [paint, k, up] of [['ember', 1, .03], ['lava-glow', .42, .05]] as const) z.loft('Flame', paint, C.raise(line, up), q => [[wide / 2 * k * (1 - q) ** .8 + .02, 0], [-wide / 2 * k * (1 - q) ** .8 - .02, 0]], { closed: false, solid: false, shadow: false });
+  for (const [paint, k, up] of [['ember', 1, .085], ['lava-glow', .42, .11]] as const) z.loft('Flame', paint, C.raise(line, up), q => [[wide / 2 * k * (1 - q) ** .8 + .02, 0], [-wide / 2 * k * (1 - q) ** .8 - .02, 0]], { closed: false, solid: false, shadow: false });
 }
 /** A fall of lava down an upright face, `off` before it, into a basin of stone at its foot. */
 function fall(z: Zone, top: Point, low: number, way: XZ, wide: number, off = .35): void {

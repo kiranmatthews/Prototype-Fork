@@ -29434,7 +29434,9 @@ export class Player {
    * foundation below; backside/under-shell approaches are never landings.
    * A side loop's ribbon is one of them: an ollie into its lower quarter is
    * come down on there, not flown under it to the floor beyond (its upper
-   * half faces down, and is fallen from, never landed on). */
+   * half faces down, and is fallen from, never landed on). In a park that
+   * asks for it (`sweptLanding`) so is every other slope: a fast flight is
+   * a metre into a hillside after one step, too deep to be a landing. */
   private sweepTransitionContact(level: Level): GroundHit | null {
     VERT_RAY_O.copy(this.prevPos).addScaledVector(VERT_UP, 0.025);
     VERT_RAY_D.subVectors(this.pos, VERT_RAY_O);
@@ -29446,9 +29448,12 @@ export class Player {
     for (const hit of this.raycaster.intersectObjects(level.groundMeshes, false)) {
       if (!hit.face) continue;
       const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true;
-      if (!transition && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
+      const slope = !transition && hit.object.userData.sweptLanding === true;
+      if (!transition && !slope && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
       const normal = meshContactNormal(hit);
       if (normal.y < 0 || normal.dot(VERT_RAY_D) >= -1e-4) continue;
+      // (a floor is landed on below, and a wall stops his side)
+      if (slope && (normal.y > .985 || normal.y < .2)) return null;
       this.pos.copy(hit.point);
       return { y: hit.point.y, normal, name: hit.object.name,
         mesh: hit.object, vert: hit.object.userData.vert, gravityTrack:hit.object.userData.gravityTrack===true, skateCamera:hit.object.userData.skateCamera===true };

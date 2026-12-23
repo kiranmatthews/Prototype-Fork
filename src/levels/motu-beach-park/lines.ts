@@ -138,10 +138,8 @@ export const GATE = C.flow([[-19.8, 74.2, Y.rim], [-23.4, 78.8, Y.rim], [-27, 83
 // ---- THE WAYS BACK UP, each a road along the mountain's side
 /** The high road: from the west plaza over the beach and round the mountain to the landing, on arches. */
 export const WEST_ROAD = C.spline([[-89, 18, 0], [-93, 32, 2.4], [-94.6, 47, 5.2], [-91.4, 63, 8.2], [-82, 76, 11.4], [-66, 84, 14.6], [-49.5, 85.6, 17.4], [-37.5, 83.5, 19.2]], { step: 3 });
-export const EAST_ROAD = [
-  C.spline([[62.4, 83.4, 16], [69, 85.4, 14.5], [75, 81.6, 12.4], [75.4, 74.6, 10.4], [68.4, 71, 9.6]], { step: 2.5 }),
-  C.spline([[67.4, 65.5, 9.6], [76, 62, 8], [83, 53, 5.4], [85, 40, 3.2]], { step: 2.5 }),
-] as const;
+/** The east road: from the second terrace down to the street. (From there the Sea loop, terraces.ts, goes on up to the first.) */
+export const EAST_ROAD = C.spline([[67.4, 65.5, 9.6], [76, 62, 8], [83, 53, 5.4], [85, 40, 3.2]], { step: 2.5 });
 
 // ---- THE FINALS: the stands along the arena, the gallery on arches behind them, and the platform the finals start from
 /** The stands' front line and how far along the arena they go; they look west, over the finals wall. */

@@ -36,4 +36,4 @@ export const LINES = [
   // from the rim's other two doors
   { name: 'The Big One', path: [[14, 88.5], [24.6, 87.4], [31, 89], [38, 92], [47, 94], [54, 91], [57.8, 85.6], [58.7, 78], [58.7, 66], [58.7, 53], [58.6, 40.5], [58.5, 30], [58.4, 22.7], [58.8, 12], [60, 0], [62.4, -14], [65, -30], [66.6, -46], [66, -58], [63.7, -69], [60.8, -77], [56, -84.8], [50.2, -91], [43, -94.6], [33, -94.6], [22, -92], [10, -88], [-2, -84.5]], y: RIM, speed: 8, seconds: 20, pump: true },
   { name: 'The Procession, by its banks', path: [pro(-3, 8), pro(1, 8), pro(13, 8), pro(26, 8), pro(38, 7.4), pro(52, 5.8), pro(64, 3.8), pro(76, 1.6), pro(88, 0), pro(98, 0), pro(111, 0)], y: RIM, speed: 8, seconds: 16 },
-];
+].map(line => line.name.startsWith('The Procession') ? line : { ...line, on: 'River' }); // (all but one go down to the river and stay in it)

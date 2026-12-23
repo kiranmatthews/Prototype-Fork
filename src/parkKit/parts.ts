@@ -1,4 +1,4 @@
-import { along, areaOf, curve, distances, lengthOf, nearest, offset, part, ramp as blend, straight, turning, type Along, type Curve, type Point, type Side } from './curves';
+import { along, areaOf, curve, distances, folded, lengthOf, nearest, offset, part, ramp as blend, straight, turning, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
 import type { CopingOptions, PutOptions, RailOptions, WallPaint, Zone } from './plan';
 import { face, ground, lattice, pane, surface, type Rib, type Surface, type WallOptions } from './surfaces';
@@ -47,6 +47,7 @@ export interface BowlOptions extends Omit<WallOptions, 'down' | 'name' | 'bands'
 /** A bowl sunk under a closed lip: its wall, its floor, its copings, and any islands in it. Returns its foot. */
 export function bowl(z: Zone, name: string, paint: string | WallPaint, lip: Curve, o: BowlOptions): Curve {
   const { floor = PAINT(paint), fill = {}, islands = [], coping = {}, mouths = [], ...rest } = o, shaped = mouthed(lip, rest, mouths);
+  if (!lip.closed) throw new Error(`park kit: the lip of ${name} is not closed`);
   const foot = z.wall(name, paint, lip, { ...shaped.wall, down: 'in', vert: true });
   const feet = islands.map(island => {
     const own = mouthed(island.lip, { ...rest, ...island.wall }, island.mouths ?? []), line = z.wall(name, island.paint ?? paint, island.lip, { ...own.wall, down: 'out', vert: true });
@@ -73,8 +74,11 @@ export interface TroughOptions {
 export function trough(z: Zone, name: string, paint: string | WallPaint, line: Curve, o: TroughOptions): { left: Curve; right: Curve; feet: [Curve, Curve] } {
   const { half, right = half, left, rightLip = left, foot = 3, steepest = 90, crown = 0, floor = PAINT(paint), coping = {}, body } = o, ways = [['left', half, left], ['right', right, rightLip]] as const;
   const lips = ways.map(([side, wide, high]) => { const plan = offset(line, wide, side), at = distances(line), total = at[at.length - 1] || 1; return { closed: line.closed, points: plan.points.map((p, i) => [p[0], line.points[i][1] + along(high, at[i] / total, line.points[i], i), p[2]] as Point) }; });
+  // (a wall's own check sees its foot against its lip: where both have turned back it sees nothing)
+  for (const lip of lips) { const bad = folded(line, lip); if (bad) throw new Error(`park kit: the lip of ${name} folds over itself near (${bad[0].toFixed(1)}, ${bad[2].toFixed(1)}): its bend is tighter than its half`); }
   // (its floor stands where its middle line does, station by station)
   const walls = lips.map((lip, k) => z.walls(name, paint, lip, { down: k ? 'left' : 'right', to: (_, p, i) => Math.min(p[1], line.points[i][1]), foot, steepest, crown, vert: true })), feet = walls.map(w => w.foot) as [Curve, Curve];
+  feet[0].points.forEach((a, i) => { const b = feet[1].points[i], l = lips[0].points[i], r = lips[1].points[i]; if ((b[0] - a[0]) * (r[0] - l[0]) + (b[2] - a[2]) * (r[2] - l[2]) < -.02 * Math.hypot(r[0] - l[0], r[2] - l[2])) throw new Error(`park kit: the walls of ${name} meet near (${a[0].toFixed(1)}, ${a[2].toFixed(1)}): its half is less than their run`); });
   z.put(name, floor, between2(feet[0], feet[1]), { vert: true });
   if (coping) lips.forEach((lip, k) => z.coping(lip, k ? 'left' : 'right', coping));
   if (body) {
@@ -87,7 +91,7 @@ export function trough(z: Zone, name: string, paint: string | WallPaint, line: C
     });
     if (!line.closed) for (const [end, i] of [['first', 0], ['last', n - 1]] as const) {
       if (open.includes(end)) continue;
-      const p = line.points[i], q = line.points[i ? n - 2 : 1], k = i ? 1 : 0, low = (b: Point): number => Math.min(b[1], along(base, k, b, i)), a = backs[0].points[i], b = backs[1].points[i];
+      const p = line.points[i], q = line.points[i ? n - 2 : 1], k = i ? 1 : 0, low = (b: Point): number => Math.min(b[1], p[1], along(base, k, b, i)), a = backs[0].points[i], b = backs[1].points[i];
       z.put(`${name} body`, side, pane([[a[0], low(a), a[2]], a, ...[...walls[0].ends[k]].reverse(), ...walls[1].ends[k], b, [b[0], low(b), b[2]]], [p[0] - q[0], p[2] - q[2]]));
     }
   }
@@ -118,6 +122,7 @@ export interface RampOptions extends Omit<WallOptions, 'name' | 'bands'> {
 /** A ramp that stands on its floor: a quarter, a bank or a roll-in under an open lip, with its deck, its back and its ends.
  * (A quarter has a coping unless it says. A bank has one only where it is asked for: on the sharp crest of a bank it trips a board.) */
 export function ramp(z: Zone, name: string, paint: string | WallPaint, lip: Curve, o: RampOptions): { foot: Curve; back: Curve } {
+  if (lip.closed) throw new Error(`park kit: ${name} is a ramp on a closed lip (use a mound or a bowl)`);
   const bank = typeof o.steepest === 'number' && o.steepest < 60 && !(typeof o.crown === 'number' && o.crown >= 1.2);
   const { deck = 0, deckPaint = 'deck', side = 'trim', base = o.to, coping = bank ? false : {}, inset = 0, open = [], ...rest } = o, made = z.walls(name, paint, lip, { ...rest, to: toed(o.to) });
   const back = deck > 0 ? offset(lip, deck, other(o.down)) : lip, n = lip.points.length;
@@ -180,7 +185,7 @@ export interface StairOptions {
   base?: number;
   paint?: { tread: string; riser: string; side: string };
 }
-export interface Stairs { /** The ground at its foot, its length on the plan, and the middle of its foot. */ y: number; run: number; foot: XZ; /** A point beside or above it: metres down the way, metres to its right, metres over the line of its nosings. */ at(along: number, right: number, over?: number): Point }
+export interface Stairs { /** The ground at its foot, its length on the plan, and the middle of its foot. */ y: number; run: number; foot: XZ; /** A point beside or above it: metres down the way, metres to its right, metres over the line through the feet of its risers (a step's height under its nosings). */ at(along: number, right: number, over?: number): Point }
 /** A flight of steps. */
 export function stairs(z: Zone, name: string, o: StairOptions): Stairs {
   const { at, top, way, width, steps, rise = .2, run = .42, paint = { tread: 'tread', riser: 'riser', side: 'trim' } } = o;

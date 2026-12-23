@@ -3436,6 +3436,7 @@ export class Editor {
     }
     const copies = this.clipboard.map((c) => {
       const copy = deepClone(c);
+      if (!this.data.toonPark) delete copy.paint; // (only a toon park has paints: the format refuses them anywhere else)
       setComponentPosition(copy, [copy.p[0] + dx, copy.p[1], copy.p[2] + dz]);
       return copy;
     });
@@ -6729,7 +6730,7 @@ export class Editor {
       if (!f) return;
       const request = ++this.importSerial;
       if (f.size > MAX_LEVEL_FILE_BYTES) {
-        this.showMessage("FILE TOO LARGE", "level files must be 5 MB or smaller");
+        this.showMessage("FILE TOO LARGE", "level files must be 32 MB or smaller");
         return;
       }
       this.showMessage("READING LEVEL…", f.name);
@@ -7995,7 +7996,9 @@ export class Editor {
         ),
       );
     };
-    if ((c.t === 'mesh' || c.t === 'platform') && c.solid !== false && !c.slip) {
+    // (the board rides a painted part by its park's own rules, and its paint is its whole look: rows it has no use for stay away)
+    const painted = this.painted(c);
+    if ((c.t === 'mesh' || c.t === 'platform') && c.solid !== false && !c.slip && !painted) {
       boolRow('deep soft ground', () => c.groundSpeedLimit !== undefined, value => {
         if(value)c.groundSpeedLimit=2.4;else delete c.groundSpeedLimit;
         this.renderProps();
@@ -8003,7 +8006,7 @@ export class Editor {
       if(c.groundSpeedLimit!==undefined)
         num('soft ground pace (m/s)',()=>c.groundSpeedLimit!,value=>{c.groundSpeedLimit=Math.min(12,Math.max(.25,value));},.1);
     }
-    if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle) {
+    if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle && !painted) {
       boolRow("slippery surface", () => c.slip === true, value => {
         if (value) { c.slip = true; delete c.groundSpeedLimit; }
         else { delete c.slip; delete c.iceGrip; delete c.slipGravity; }
@@ -8020,11 +8023,11 @@ export class Editor {
       }
     }
     if ((c.t === "mesh" || c.t === "vertramp") && c.solid !== false) {
-      if (c.loopRadius === undefined)
+      if (c.loopRadius === undefined && !painted)
         boolRow("retain gravity speed", () => c.gravityTrack === true, value => {
           if (value) c.gravityTrack = true; else delete c.gravityTrack;
         });
-      boolRow("skate surface camera", () => c.skateCamera === true, value => {
+      if (!painted) boolRow("skate surface camera", () => c.skateCamera === true, value => {
         if (value) c.skateCamera = true; else delete c.skateCamera;
       });
       if (c.t === "mesh") {
@@ -8191,10 +8194,10 @@ export class Editor {
         this.propsEl.appendChild(remove);
       }
     };
-    if(c.t==="decor"||c.t==="wall"||c.t==="mesh")boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
+    if(c.t==="decor"||c.t==="wall"||(c.t==="mesh"&&!painted))boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
     if (
       c.t === "platform" ||
-      c.t === "mesh" ||
+      (c.t === "mesh" && !painted) ||
       c.t === "ramp" ||
       c.t === "wall" ||
       c.t === "terrain" ||
@@ -8233,7 +8236,6 @@ export class Editor {
         if (value) c.travelSign = -1;
         else delete c.travelSign;
       });
-    const painted = this.painted(c);
     if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";

@@ -18,7 +18,7 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 | `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
 | `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
-| `wave.ts`, `mountain.ts`, `arcade.ts` | The breaking wave, the volcano and its smoke, a road on arches |
+| `wave.ts`, `arcade.ts` | The crest of a breaking wave, a road on arches |
 | `ride.ts` | Hands a level's painted meshes and rails to the park rules |
 
 The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea,
@@ -99,14 +99,14 @@ Measured on the real `Player` and `Level`.
 | Pushing on the flat | 12 |
 | Holding X | 19 after 12 m, 23 after 22 m |
 | Foot of a roll-in | 3 m drop: 20; 6 m: 25; 9 m: 29; 12 m: 30 |
-| Lost on the flat | 0.5 every 10 m |
+| Lost on the flat | With the stick held forward 0.5 every 10 m up to 23, 2 every 10 m above that. With the stick let go 2 to 2.5 in the first 10 m from 19 to 23, 4 from 30 |
 
 A full ollie is 1.78 m high and reaches 7.5 m at 12, 9.9 at 16, 11.8 at 19. Rolling off an edge gives no height. A drop of up
 to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at 19 and 32 at 23.
 
 ## Limits
 
-One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 33 characters of
+One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 30 characters of
 level data. The Motu Beach park is the largest so far. A level edited in the browser has to fit the browser's storage with the
 owner's other edits; one that does not can still be exported. Floors need few triangles: `spacing` 5 to 8 on the flat, 2 to 3 in
 bowls.

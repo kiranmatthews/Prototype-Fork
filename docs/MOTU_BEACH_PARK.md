@@ -47,7 +47,25 @@ He stands on the emblem and three painted streams begin under his feet.
 The fourth way is **the Procession**: a band of dark basalt that runs dead straight from the rim over three terraces, a bridge
 and a court to the temple. Every flight on it has stairs, hubbas and a rail in the middle, and a bank to the right.
 
+## The districts
+
+| District | File | What stands there |
+|---|---|---|
+| **The rim** | `rim.ts`, `fire.ts`, `volcano.ts` | The mountain with its eyes and three runs of lava. In the broken crater the Ring of Fire, a banked horseshoe round a lake of lava. The start gate, the fire watcher, the High road on its arches with the High Wall on the outside of its bend, and the Channel that throws one from the road into the snake. At the snake's bend the Hearth: a clam to ride round and the Organ, a wall of basalt columns |
+| **The terraces** | `terraces.ts` | Three walls, painted as lava, sun and coral. The Fire Garden, the Diving Stone over the wall, the Hot Spring to ride round. Three flights of stairs with handrails, hubbas and gap walls. The Sea Loop, a road on arches over the surf |
+| **The great turtle** | `honu.ts` | The Great Honu, fifty metres long, asleep in the lagoon. Its shore is a coping, its flippers are kickers, its shell is a dome to roll over |
+| **The river** | `river.ts` | The river's outer bank, a 230 m lip from the snake's mouth to the wave and back, and the Break: the wave that its northern bank stands up into, with a barrel |
+| **The street** | `street.ts` | The Prow, a planted wedge. The Market under its folded canopy. The Long Grind from the terrace over the bridge to the temple's court. The Keyhole, a pool block, and the Undercroft beneath it all |
+| **The temple** | `marae.ts` | A stepped marae: the Double (two flights in one line), seats and a stage for the giant, the judges' house with its three empty seats, banks and quarters all round |
+| **The arena** | `arena.ts` | The finals. The river has thrown up the Crown, nine metres over its bed; the Royal Road goes on over it, through the grandstand and up to the gallery. Stands for the crowd, the score tower, the podium, the Long Ledge |
+| **The gallery** | `gallery.ts` | An aqueduct behind the stands that swells like a set of waves and breaks as a timber wave round the finals platform. Its parapet is one grind of 155 m. Under it the beach, and the Shore Break: the last wave of the set |
+| **The west** | `west.ts` | The surf club on stilts. The porch ends in the Noserider, a board fifteen metres long, with a dune to land on. The Slip, the lifeguard's lookout, a banyan, a long seat |
+| **The pier** | `pier.ts` | A stem, a quay and a ship that hangs in sheerlegs and is ridden inside. One coral line, the String, runs 143 m from the beach steps round the ship's rail |
+
+There is nobody in the park yet: the stands, the judges' seats and the podium are empty on purpose.
+
 ## The lines
+
 
 [`tools/motu-beach-lines.mjs`](../tools/motu-beach-lines.mjs) holds the named lines. A bot rides them on the real player and the
 real level:

@@ -38,6 +38,8 @@ interface PackedHeader {
   water?: PackedWater[];
   /** Where the land stands over the park's water: it is not swum there. */
   land?: PackedBox[];
+  /** A fast flight is met on any slope it crosses between two steps, as it is on a ride wall. */
+  swept?: boolean;
   modelSolids?: {name: string; vertices: number[]; indices: number[]}[];
   floats: number; indices: number;
   /** How many bytes its faces are packed into. */
@@ -378,6 +380,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
   enlargePark(entries, [...copings, ...generated]);
   const solids = adoptPark(level, entries, rails, [...fixedPaths, ...generated]);
   for (const mesh of own) level.parkSurfaces?.add(mesh);
+  if (header.swept) for (const mesh of entries.flatMap(entry => entry.parts)) if (!mesh.userData.vert) mesh.userData.sweptLanding = true;
   // The level draws its own root, and the park's picture is drawn apart from its ground: the ground itself is unseen.
   for (const mesh of [...entries.flatMap(entry => entry.parts), ...solids]) {
     (mesh.material as THREE.Material).visible = false;

@@ -53,10 +53,6 @@ interface Section {
   /** The rows each of its three parts earns for a stretch of itself. */
   earns(part: number, l: number): number;
   at(l: number): { x: number; y: number; slope: number };
-  /** How many rows the wall has earned by `l`: one for each few degrees it bends, one for each few metres it does not. */
-  weight(l: number): number;
-  /** The way along it where it has earned `w` rows. */
-  weighed(w: number): number;
 }
 
 export function section(height: number, foot: number, crown: number, steepest: number): Section {
@@ -65,7 +61,7 @@ export function section(height: number, foot: number, crown: number, steepest: n
   if (curve * (1 - Math.cos(a)) > h) a = Math.acos(1 - h / curve);
   const sin = Math.sin(a), cos = Math.cos(a), rest = Math.max(0, h - curve * (1 - cos)), straight = sin > 1e-6 ? rest / sin : 0;
   const la = foot * a, lb = la + straight, length = lb + crown * a, xa = foot * sin, xb = xa + straight * cos, run = xb + crown * sin;
-  const STEP = Math.PI / 180 * 8, LONG = 2.4, wa = a / STEP, wb = wa + straight / LONG;
+  const STEP = Math.PI / 180 * 8, LONG = 2.4;
   return {
     length, run, stops: [la, lb],
     earns: (part, l) => l < 1e-6 ? 0 : part === 1 ? l / LONG : l / Math.max(1e-6, part ? crown : foot) / STEP,
@@ -74,12 +70,6 @@ export function section(height: number, foot: number, crown: number, steepest: n
       if (l <= lb) return { x: xa + (l - la) * cos, y: foot * (1 - cos) + (l - la) * sin, slope: a };
       const t = crown > 0 ? a - (l - lb) / crown : a;
       return { x: run - crown * Math.sin(t), y: h - crown * (1 - Math.cos(t)), slope: t };
-    },
-    // (a foot or a crown with no radius has no rows of its own)
-    weight: l => (foot > 0 ? Math.min(l, la) / foot / STEP : 0) + Math.min(Math.max(0, l - la), straight) / LONG + (crown > 0 ? Math.max(0, l - lb) / crown / STEP : 0),
-    weighed(w) {
-      const inFoot = foot > 0 ? wa : 0, inStraight = inFoot + wb - wa;
-      return w <= inFoot ? w * STEP * foot : w <= inStraight ? la + (w - inFoot) * LONG : lb + (w - inStraight) * STEP * crown;
     },
   };
 }
@@ -132,7 +122,8 @@ export function wall(lip: Curve, options: WallOptions): Wall {
   const foot: Curve = { closed: lip.closed, points: stations.map(({ p, to, s }, i) => [p[0] + dirs[i][0] * s.run, to, p[2] + dirs[i][1] * s.run] as Point) };
   const bad = folded(lip, foot);
   if (bad) throw new Error(`park kit: the foot of ${options.name ?? 'a wall'} folds over itself near (${bad[0].toFixed(1)}, ${bad[2].toFixed(1)}): its bend is tighter than its run`);
-  const bands = [...(options.bands ?? [])], surfaces: Surface[] = [];
+  // (the pattern of a closed lip closes: 4.8 m hold a whole number of the bands' teeth, of the carving's lozenges and of the swell's scallops)
+  const bands = [...(options.bands ?? [])], surfaces: Surface[] = [], whole = lip.closed ? 4.8 * Math.max(1, Math.round(total / 4.8)) / total : 1;
   let above = 0;
   for (let b = 0; b <= bands.length; b++) {
     const top = above, bottom = b < bands.length ? above + bands[b] : Infinity;
@@ -157,7 +148,7 @@ export function wall(lip: Curve, options: WallOptions): Wall {
         out.positions.push(x, last ? p[1] : to + q.y, z);
         out.normals.push(plain[k][0] * Math.sin(q.slope), Math.cos(q.slope), plain[k][1] * Math.sin(q.slope));
         // (a band's pattern stands on the band's own lower edge, however high the wall is there)
-        out.uvs.push(at[i], b < bands.length ? l - (s.length - bottom) : l);
+        out.uvs.push(at[i] * whole, b < bands.length ? l - (s.length - bottom) : l);
       }
     }
     lattice(out, n + (lip.closed ? 1 : 0), rows + 1);
@@ -213,8 +204,8 @@ export interface LoftOptions {
   caps?: boolean;
   /** Corners that bend less than this (degrees) are rounded over in the light. */
   crease?: number;
-  /** Which way an open sheet faces (a solid faces out). */
-  faces?: 'up' | 'down';
+  /** Which way an open sheet faces (a solid faces out): up, unless it says. One that stands says to which side of its line. */
+  faces?: 'up' | 'down' | 'left' | 'right';
 }
 export interface Loft { sides: Surface[]; caps: Surface | null }
 
@@ -225,14 +216,20 @@ export function loft(line: Curve, ribs: readonly Rib[] | ((t: number, at: Point,
   const right = mitred(line, 'right'), n = line.points.length, columns = n + (line.closed ? 1 : 0);
   const sections = line.points.map((p, i) => typeof ribs === 'function' ? ribs(at[i] / total, p, i) : ribs);
   const count = sections[0].length, edges = closed ? count : count - 1;
-  // Which way round its corners are listed: a solid is made to face out of itself, a sheet up (or down).
-  let turn = 0;
-  for (const ribs of sections) for (let k = 0; k < edges; k++) { const a = ribs[k], b = ribs[(k + 1) % count]; turn += closed ? a[0] * b[1] - b[0] * a[1] : a[0] - b[0]; }
-  const sign = (turn >= 0 ? 1 : -1) * (options.faces === 'down' ? -1 : 1);
+  // Which way round its corners are listed: a solid is made to face out of itself, a sheet up (or down, or to a side).
+  const { faces = 'up' } = options, aside = faces === 'left' || faces === 'right'; let turn = 0, stands = 0;
+  for (const ribs of sections) for (let k = 0; k < edges; k++) { const a = ribs[k], b = ribs[(k + 1) % count]; turn += closed ? a[0] * b[1] - b[0] * a[1] : aside ? b[1] - a[1] : a[0] - b[0]; stands += Math.abs(b[1] - a[1]); }
+  // (a sheet that stands has no up: a few centimetres of lip would turn the whole of it)
+  if (!closed && !options.faces && Math.abs(turn) < stands * .1) throw new Error(`park kit: an open section stands upright near (${line.points[0][0].toFixed(1)}, ${line.points[0][2].toFixed(1)}): say which way it faces`);
+  const sign = (turn >= 0 ? 1 : -1) * (faces === 'down' || faces === 'left' ? -1 : 1);
   const place = (i: number, k: number): V3 => {
     const p = line.points[i], r = sections[i][k];
     return [p[0] + right[i][0] * r[0], p[1] + r[1], p[2] + right[i][1] * r[0]];
   };
+  for (let k = 0; k < count; k++) {
+    const bad = folded(line, { closed: line.closed, points: line.points.map((_, i) => place(i, k)) });
+    if (bad) throw new Error(`park kit: a section folds over itself near (${bad[0].toFixed(1)}, ${bad[2].toFixed(1)}): its bend is tighter than it is wide`);
+  }
   // Each side's own facing at each station, from its corners there and along the line.
   const facing: V3[][] = line.points.map((_, i) => {
     const a = line.closed ? (i + n - 1) % n : Math.max(0, i - 1), b = line.closed ? (i + 1) % n : Math.min(n - 1, i + 1);

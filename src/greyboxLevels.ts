@@ -11,7 +11,8 @@
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
-// - Its data is downloaded only when it is opened, so it adds nothing to the launch download. Until
+// - Its data is downloaded only when it is opened, so it adds nothing to the launch download (but for
+//   the toon look that Motu Beach's park wears, src/toonPark.ts: about 35 KB compressed). Until
 //   then it is absent from the level list; the M menu's level picker still lists it (by the id and
 //   name below) right below its parent course, and its bonus room right below the course's bonus
 //   room, and downloads the copy when either is picked or edited.

@@ -13,7 +13,8 @@
 //   { at, do: 'grind', for: seconds }  holds the grind button, and lets it go where the rail ends
 //   { at, do: 'cross' }   taps X at the top of his next hang with the stick over the lip: over a spine, or out onto a deck
 //   { at, do: 'brake', for: seconds }
-// `pump: true` holds X all the way but at his pops.
+// `pump: true` holds X all the way but at his pops. `calm: true` lets the stick go while he is in the air. `on: 'River'` names
+// the zone he must have under him from where he first comes to it.
 // `frames(ride)` are the chase camera's views along it, for pictures.
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
@@ -73,13 +74,13 @@ export function rideLine(park, line) {
   /** How far along the path a place is, looked for near where he was. */
   const along = (q, from) => { let best = from, d = Infinity; for (let s = Math.max(0, from - 6); s <= Math.min(total, from + 22); s += .5) { const e = flat(point(s), q) + Math.abs(s - from) * .02; if (e < d) { d = e; best = s; } } return [best, d]; };
   const cues = (line.cues ?? []).map(c => { let b = 0, d = Infinity; for (let s = 0; s <= total; s += .5) { const e = flat(point(s), c.at); if (e < d) { d = e; b = s; } } return { r: 2.5, ...c, s: b }; }).sort((a, b) => a.s - b.s);
-  const log = { metres: 0, total, far: 0, slowest: Infinity, fastest: 0, stood: 0, cues: [] }, hold = { jump: 0, grind: 0, brake: 0 }; let s = 0, until = null, tap = 0, cross = false, rode = false, second = 0, up = 0, held = false;
+  const log = { on: line.on, metres: 0, total, far: 0, slowest: Infinity, fastest: 0, stood: 0, cues: [] }, hold = { jump: 0, grind: 0, brake: 0 }; let s = 0, until = null, tap = 0, cross = false, rode = false, second = 0, up = 0, held = false;
   const start = line.path[0], next = point(3), first = [start[0], (line.y ?? (start.length > 2 ? start[1] : 0)) + .15, start.at(-1)];
   const r = ride(park, { pos: first, heading: line.heading ?? [next[0] - start[0], next[1] - start.at(-1)], speed: line.speed ?? 0, seconds: line.seconds ?? 30, stop: () => s >= total - .8, control: ({ t, p, last: row }) => {
     const here = [p.pos.x, p.pos.z], v = Math.abs(p.speed), [now, off] = along(here, s), air = row && !row.grounded && row.rail < 0; if (now > s) s = now;
     if (off > log.far && !row?.vert) { log.far = off; log.farAt = here; } if (t > 1) log.slowest = Math.min(log.slowest, v); log.fastest = Math.max(log.fastest, v);
     if (v < 1.2 && t > 1.5 && !air) { log.stood += 1 / 60; log.stoodAt ??= here; }
-    for (const c of cues) if (!c.fired && s >= c.s - c.r && (c.y === undefined || p.y >= c.y)) { c.fired = true; log.cues.push(`${c.do} at ${here.map(n => n.toFixed(0))} going ${v.toFixed(0)}`);
+    for (const c of cues) if (!c.fired && s >= c.s - c.r && (c.y === undefined || p.pos.y >= c.y)) { c.fired = true; c.t = t; log.cues.push(`${c.do} at ${here.map(n => n.toFixed(0))} going ${v.toFixed(0)}`);
       if (c.do === 'pump') { hold.jump = t + (c.for ?? 60); until = c.until ?? null; } else if (c.do === 'pop') { hold.jump = 0; until = null; tap = t + .04; second = 0; }
       else if (c.do === 'grind') hold.grind = t + (c.for ?? 2.5); else if (c.do === 'brake') hold.brake = t + (c.for ?? .6); else if (c.do === 'cross') cross = true; else if (c.do === 'double') second = t + (c.wait ?? .3); }
     if (until && flat(here, until) < 3) { hold.jump = 0; until = null; }
@@ -89,16 +90,22 @@ export function rideLine(park, line) {
     if (tap && !line.pump && t < tap && !(row && held)) out.jump = true; if (second && t > second && t < second + .1) out.jump = true;
     out.grind = t < hold.grind || row?.rail >= 0 && hold.grind > 0; out.brake = t < hold.brake; if (row?.rail >= 0) rode = true; else if (rode) { rode = false; hold.grind = Math.min(hold.grind, t); }
     if (cross === true && row?.vert && row.vVel < 1.5 && up >= 0) cross = t; if (typeof cross === 'number') { out.jump = t < cross + .1; if (t > cross + .7) cross = false; }
-    up = row?.vVel ?? 0; held = out.jump; return out;
+    if (line.calm && air) delete out.world; up = row?.vVel ?? 0; held = out.jump; return out;
   } });
   Object.assign(log, { metres: s, reached: s / total, missed: cues.filter(c => !c.fired).length, bails: r.events.filter(e => e.what === 'bail'), deaths: r.events.filter(e => e.what === 'death'), seconds: r.end.t });
-  return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < .6 && !log.missed };
+  // (he stays on his board from end to end; a grind counts when a rail took him, a crossing when he hung over the lip for it, and a line that is `on` a zone has nothing
+  // else under him from where he first comes to it: a deck laid over a river would leave its lines as clean as before)
+  const zone = line.on && `${park.level.builtFromData?.groups?.find(g => g.nm === line.on)?.id}:`, under = r.rows.filter(q => q.grounded && q.ground).map(q => q.ground), came = zone ? under.findIndex(name => name.startsWith(zone)) : -1;
+  log.afoot = r.rows.find(q => q.foot);
+  log.idle = cues.filter(c => c.fired && c.do === 'grind' && !r.rows.some(q => q.rail >= 0 && q.t > c.t && q.t < c.t + (c.for ?? 2.5) + .2)).length + (cross === true ? 1 : 0);
+  log.other = !zone ? [] : came < 0 ? ['nowhere on it'] : [...new Set(under.slice(came).filter(name => !name.startsWith(zone)))];
+  return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < .6 && !log.missed && !log.afoot && !log.idle && !log.other.length };
 }
 /** A ride in words: how it went, and where he was every half second. */
 export function tell({ name, clean, log: l, rows }, every = 30) {
   const spot = q => `(${q.map(n => n.toFixed(0)).join(', ')})`;
   return `${clean ? 'clean' : 'LOOK '}  ${name}: ${(l.reached * 100).toFixed(0)}% of ${l.total.toFixed(0)} m in ${l.seconds.toFixed(1)} s, ${l.slowest.toFixed(0)} to ${l.fastest.toFixed(0)} m/s`
-    + (clean ? '' : `, up to ${l.far.toFixed(1)} m off the line${l.farAt ? ` at ${spot(l.farAt)}` : ''}${l.stood > .3 ? `, stood ${l.stood.toFixed(1)} s at ${spot(l.stoodAt)}` : ''}${l.missed ? `, ${l.missed} cues missed` : ''}${l.bails.map(b => `, bailed at (${b.x.toFixed(0)}, ${b.y.toFixed(1)}, ${b.z.toFixed(0)}) going ${b.v.toFixed(0)}`).join('')}${l.deaths.length ? ', died' : ''}\n  ${l.cues.join('; ')}\n  `
+    + (clean ? '' : `, up to ${l.far.toFixed(1)} m off the line${l.farAt ? ` at ${spot(l.farAt)}` : ''}${l.stood > .3 ? `, stood ${l.stood.toFixed(1)} s at ${spot(l.stoodAt)}` : ''}${l.missed ? `, ${l.missed} cues missed` : ''}${l.afoot ? `, off his board at ${spot([l.afoot.x, l.afoot.y, l.afoot.z])}` : ''}${l.idle ? `, ${l.idle} grinds or crossings that never came` : ''}${l.other.length ? `, not on ${l.on ?? 'its own ground'}: ${l.other.join(', ')}` : ''}${l.bails.map(b => `, bailed at (${b.x.toFixed(0)}, ${b.y.toFixed(1)}, ${b.z.toFixed(0)}) going ${b.v.toFixed(0)}`).join('')}${l.deaths.length ? ', died' : ''}\n  ${l.cues.join('; ')}\n  `
       + rows.filter((_, i) => i % every === 0).map(q => `(${q.x.toFixed(0)},${q.y.toFixed(1)},${q.z.toFixed(0)})${q.v.toFixed(0)}${q.vert ? 'v' : ''}${q.rail >= 0 ? 'g' : ''}${q.bail ? '!' : ''}${q.foot ? 'f' : ''}`).join(' '));
 }
 /** What the chase camera saw every `every` seconds of a ride: [{ name, eye, target, fov, rider }]. (Set `park.film = true` before it.) */

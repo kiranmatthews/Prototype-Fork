@@ -119,9 +119,13 @@ class Delaunay {
     return this.side(a, b, c) * this.side(a, b, d) < 0 && this.side(c, d, a) * this.side(c, d, b) < 0;
   }
 
+  /** (the sides that are held: a line that crosses one of them is a slip in the plan) */
+  private readonly held = new Set<string>();
+  private keep(a: number, b: number): void { this.held.add(`${Math.min(a, b)},${Math.max(a, b)}`); }
   /** Make a-b a side of the triangulation. */
   hold(a: number, b: number): void {
-    if (a === b || this.edge(a, b)) return;
+    if (a === b) return;
+    if (this.edge(a, b)) { this.keep(a, b); return; }
     const { v, n } = this, cut: [number, number][] = [];
     // Round `a` to the triangle the line leaves it through...
     let t = -1, facing = -1;
@@ -145,6 +149,7 @@ class Delaunay {
     // ...then through every side it crosses...
     for (let guard = 0; guard < 1e5; guard++) {
       const p = v[t * 3 + (facing + 1) % 3], q = v[t * 3 + (facing + 2) % 3], u = n[t * 3 + facing];
+      if (this.held.has(`${Math.min(p, q)},${Math.max(p, q)}`)) throw new Error(`park kit: two lines cross near (${this.x[p].toFixed(2)}, ${this.z[p].toFixed(2)})`);
       cut.push([p, q]);
       let j = 0; while (n[u * 3 + j] !== t) j++;
       const m = v[u * 3 + j];
@@ -168,6 +173,7 @@ class Delaunay {
       if (this.crosses(a, b, c, d)) cut.push([c, d]);
     }
     if (!this.edge(a, b)) throw new Error(`park kit: two lines cross near (${this.x[a].toFixed(2)}, ${this.z[a].toFixed(2)})`);
+    this.keep(a, b);
   }
 }
 

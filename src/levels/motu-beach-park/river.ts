@@ -28,7 +28,7 @@ const disc = (x: number, q: number, r: number, y: number, n = 28): Surface => ({
 export function river({ plan }: Site, { snake }: Lava): void {
   const z = plan.zone('River'), depth = (p: Point): number => p[1] - bed(p[0], p[2]), to = (_: number, p: Point): number => bed(p[0], p[2]);
   // (the coping of its first and of its last stretch goes on up the snake: one coping from the west landing to the wave)
-  const outer = shore(z, 'River', RIVER, { down: 'right', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), mouthPaint: 'lagoon-floor', gaps: [{ at: xz(pro(89.4)), width: 9 }, { at: [-75.7, -73], width: 13 }],
+  const outer = shore(z, 'River', RIVER, { down: 'right', to, foot: (_, p) => Math.max(.6, depth(p) * .9), mouths: Object.values(MOUTHS), mouthPaint: 'lagoon-floor', gaps: [{ at: xz(pro(89.4)), width: 11 }, { at: [-75.7, -73], width: 13 }],
     lead: C.part(snake.left, C.lengthOf(snake.left) * .07, 1e3), tail: C.reverse(C.part(snake.right, C.lengthOf(snake.right) * .06, 1e3)),
     paint: coat() });
   // THE GREAT HONU lies in it: his whole outline is one coping, laid back at his nose, his tail and his hind flippers
