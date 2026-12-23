@@ -517,11 +517,11 @@ const WALL = { s: 0, foot: 0, top: 0 };
   pier(S - 6, S + .3, PY, 'Wall: the quay under the last leap', 6.5, PALE, -7.75);
   add({ t: 'crystal', p: on(S + 3.2, -8.6, crown + .1), grp: GR.climb, nm: 'The crystal, on the shoulder of the harbour wall' });
   // THE GUN. On that quay stands a sentry, four metres out from the wall, and it aims at where he is: its ball bursts on the
-  // stone a beat later, where he WAS. It has a shot for every second ladder, and begins its round as he comes to the wall, so
-  // that in time each comes when he has hung there for half a beat, and finds the ladder empty. No good to whoever has to wait
-  // up there, as for the crystal: he silences it first, behind its three boxes or over them.
+  // stone two beats later, where he WAS. It wakes as he comes to the first ladder, and has a shot for each of the two on the
+  // right: in time he hangs one further on when it bursts, and has two beats to spare on any of them. (Out on the deck before
+  // the wall it lets him stand and look.) No good to whoever has to wait up there, as for the crystal: he silences it first.
   const gun = { s: S - 4.4, dx: -7.6 };
-  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.7, cycle: 1.967, phase: .55 });
+  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 6.5, cycle: 1.967, phase: 0 });
   for (let i = 0; i < 3; i++) crateOn(gun.s - 1, gun.dx + .2 + i * BOX, PY, 'wood', `Wall: before the sentry ${i + 1}`);
   for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
   for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
@@ -548,8 +548,11 @@ const TURN = { radius: 14, run: 8, end: 15, x: 0, y: 0, z: 0 };
   TURN.x = r(BEND.x + TURN.radius); TURN.y = r(y0 - 3.6 - 1.3); TURN.z = r(BEND.z - s0 - turn);
   const arcAt = quarter(0, -3 - TURN.run, -2.4 - slope * TURN.run, 0, -1, 1, 0, TURN.radius, slope);
   rail(on(s0, 0, y0), [[0, 0, 0], [0, -3, -2.4], [0, -3 - TURN.run, -2.4 - slope * TURN.run], ...arcAt, [TURN.radius + TURN.end, -turn, -3.6]], TURN.y, 'Turn: the rail back out', .2);
-  // (and the slow way round under it: its edges are no rails, or he would find them before he found the rail)
-  add({ t: 'platform', p: [BEND.x, r(TURN.y - .4), r((BEND.z - b.east + TURN.z - 1.5) / 2)], s: [3, .8, r(BEND.z - b.east - TURN.z + 1.5)], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Turn: the boardwalk, to the corner' });
+  // (and the slow way round under it: its edges are no rails, or he would find them before he found the rail. As wide as the pipe
+  // where he comes down who jumps off the last lip away to one side of the rail)
+  const landing = b.east + 12;
+  for (const [s0, s1, wide, nm] of [[b.east, landing, LANE_PIPE, 'the landing under it'], [landing, BEND.z - TURN.z + 1.5, 3, 'the boardwalk, to the corner']] as const)
+    add({ t: 'platform', p: on((s0 + s1) / 2, 0, TURN.y - .4), s: [wide, .8, r(s1 - s0)], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: `Turn: ${nm}` });
   add({ t: 'platform', p: [r((BEND.x + 1.45 + TURN.x + 2.05) / 2), r(TURN.y - .4), TURN.z], s: [r(TURN.x + 2.05 - BEND.x - 1.45), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', edgeGrinding: false, grp: GR.deck, nm: 'Turn: the boardwalk, round the corner' });
   lane('turn', 'The turn', S - 1.8, PY, { lip: a.west, out: a.east, in: b.west, out2: b.east });
   S = b.east;
