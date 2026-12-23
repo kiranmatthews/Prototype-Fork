@@ -22,8 +22,9 @@ export function build(course, a) {
   g.block(4, 25.2, -28, -14, 12, { ...T1, nm: 'west cheek' }); g.block(4, 25.2, 14, 28, 12, { ...T1, nm: 'east cheek' });
   g.block(25.3, 51.1, 20, 31, 48.2, { ...T2, nm: 'east tower' }); g.block(25.3, 44, -31, -20, 28.6, { ...T2, nm: 'broken tower' }); g.block(44, 62, -31.1, -20, 45, { bottom: 9, c: C.temple, nm: 'west tower' });
 
-  // ---- forecourt and first flight: three broad treads, one hop each --------------------------------------------------------------
-  g.block(-10, 2, -14, 14, 0, { ...road, nm: 'forecourt' });
+  // ---- forecourt and first flight: three broad treads, one hop each. A moa walks up and down before them, 11 m behind the spot where
+  // the last leap of the plaza lands ------------------------------------------------------------------------------------------------
+  g.block(-10, 2, -14, 14, 0, { ...road, nm: 'forecourt' }); g.enemy('moa', -6.6, 0, 0, { range: 4.5, speed: 2.4, nm: 'moa on the forecourt' });
   g.block(2, 5, -14, 14, 2, { ...step, nm: 'tread' }); g.block(5, 8, -14, 14, 4, { ...step, nm: 'tread' }); g.block(8, 13, -14, 14, 6, { ...road, nm: 'first landing' });
 
   // ---- second flight: left two slabs in a weave over missing treads, right two giants to haul up, crates on a stump between them -----
@@ -37,7 +38,8 @@ export function build(course, a) {
   g.block(25.2, 33, -20, 20, 12, { ...road, nm: 'great landing' }); g.block(33, 40.5, -20, .2, 12, { ...road, nm: 'great landing' });
   g.block(33, 40.4, .2, 3.8, 10.4, { bottom: deep, c: C.back, nm: 'crack' });
   g.block(33.4, 37.4, -13.4, -6.6, 14.2, { bottom: 11.5, c: C.ledge, nm: 'fallen pillar' }); g.block(33.3, 37.5, -6.6, .1, 15.8, { bottom: 11.5, c: C.ledge, nm: 'fallen pillar head' });
-  g.block(33.1, 46, 3.8, 20, 18, { ...road, nm: 'terrace' }); g.checkpoint(37, 12, 18, 'temple terrace');
+  g.block(33.1, 46, 3.8, 20, 18, { ...road, nm: 'terrace' }); g.checkpoint(35, 8.6, 18, 'temple terrace');
+  g.enemy('moa', 39.4, 13.2, 18, { walk: 'along', range: 1.5, speed: 1.8, nm: 'moa on the terrace' }); // it paces across his way to the first drawer, 5 m clear of the landing and of the spot where he waits; its beat is short, so a spin in the middle always meets it
   course.pit(39.9, 65.5, -851.2, -838.4, -4, { nm: 'the drop into the temple' });
 
   // ---- the wall that breathes: four drawers in a wave up to the gallery ----------------------------------------------------------
@@ -55,22 +57,23 @@ export function build(course, a) {
   // the net at its far end, and one more drawer to the sill; who misses it falls back on the gallery and only climbs the net again
   g.block(47.5, 51, -20, -16, 33.8, { bottom: 27, c: C.floor2, nm: 'shoulder' }); g.net(47.5, -18, 33.8, { len: 5.6, w: 3.8, nm: 'net to the shoulder' });
   g.slot(49.2, -12.9, 35.8, { ...wave(0), w: 3.4, d: 3.6, nm: 'drawer to the mouth' });
-  g.checkpoint(53.6, -3.2, 38, 'the dark mouth');
+  g.checkpoint(46.2, -11.6, 28, 'behind the cleft'); g.checkpoint(53.6, -3.2, 38, 'the dark mouth');
 
   // ---- crates and fruit: every way up the second flight shows a lure, fruit over the slabs, crates on the stump, fruit on the giants ---
   g.crates(9, -21, 'wwwww', 12); g.crates(41.4, -27.4, 'w/ww', 28.6); g.crates(48.6, 16.6, 'w/ww', 38);
   g.fruit(3.5, 0, 2); g.fruit(6.5, 0, 4); g.arc(13, 16.4, { r0: -7.8, y0: 6, y1: 7.4, n: 2 }); g.arc(19.4, 22, { r0: -7.4, r1: -5.8, y0: 7.4, y1: 9.6, n: 2 }); g.fruit(16, 9, 9.6); g.fruit(21.6, 9, 12);
   for (const r of [-11, -8, -5, -2]) g.fruit(35.4, r, r < -6.6 ? 14.2 : 15.8); for (const [r, y] of [[1, 17.6], [2.4, 18.4]]) g.fruit(35.4, r, y);
+  g.trail(49, 48.6, { r0: 4, r1: 12, y0: 38, n: 3 }); // along the sill to the crates on the balcony
   g.trail(39, 41, { r0: 8, r1: 16, y0: 18, n: 4 }); g.arc(48.5, 48.5, { r0: -5, r1: -9, y0: 28, n: 3, up: 1.4 }); for (const y of [29.6, 31.2, 32.8]) g.fruit(46.6, -18, y - .9);
 
   // ---- camera and scripted player ------------------------------------------------------------------------------------------------
   for (const [f, y] of [[-10, 0], [-4, 0], [1, 0], [5, 3], [9, 6], [14, 7], [20, 9.4], [26, 12], [31, 12.6], [35, 15.8], [39, 18], [43, 21], [46, 27], [49, 32], [51, 36], [53, 38]]) g.cam(f, 0, y);
   g.view(2, 60, -34, 34, -4, 50, SHOT.climb); // whole from the first landing on, where he chooses his way
   const at = (f, r, y) => g.at(f, r, y), turn = (nm, stay, long = .7) => ({ when: { slot: nm, in: .5, for: long }, stay });
-  g.run(-2, 0).hop(1, 3.6, { y: 0, y1: 2, hold: 'tap' }).hop(4, 6.6, { y: 2, y1: 4, hold: 'tap' }).hop(7, 10, { y: 4, y1: 6, hold: 'tap' }).run(10.6, -7.2, { y: 6 });
+  g.act('hit', -6.6, 0, 0).run(-2, 0).hop(1, 3.6, { y: 0, y1: 2, hold: 'tap' }).hop(4, 6.6, { y: 2, y1: 4, hold: 'tap' }).hop(7, 10, { y: 4, y1: 6, hold: 'tap' }).run(10.6, -7.2, { y: 6 });
   g.hop(13, 17.6, { r: -7.7, y: 6, y1: 7.4 }).hop(19.4, 23.6, { r: -7.4, r1: -5, y: 7.4, y1: 9.6, hang: true }).hop(24, 27, { r: -5.2, y: 9.6, y1: 12, hold: 'tap', hang: true });
   g.run(30, -9, { y: 12 }).hop(32.2, 35.2, { r: -9.4, y: 12, y1: 14.2, hold: 'tap', hang: true }).run(35.4, -3.6, { y: 15.8 }).hop(35.6, 36.2, { r: .1, r1: 6, y: 15.8, y1: 18, hang: true });
-  g.run(38, 9, { y: 18 }).run(41, 17.8, { y: 18 });
+  g.run(38, 9, { y: 18 }).act('hit', 39.4, 13.2, 18).run(41, 17.8, { y: 18 });
   g.hop(42.7, 44.3, { r: 18.2, y: 18, y1: 20, ...turn('drawer 1', at(41, 18.2, 18), 1.2) });
   for (const i of [0, 1, 2]) g.hop(44.3, 44.3, { r: 16.8 - 4.2 * i, r1: 14 - 4.2 * i, y: 20 + 2 * i, y1: 22 + 2 * i, ...turn(`drawer ${i + 2}`, at(44.7, 17.6 - 4.2 * i, 20 + 2 * i)) });
   g.hop(45, 48.4, { r: 5.6, y: 26, y1: 28, hold: 'tap', hang: true });

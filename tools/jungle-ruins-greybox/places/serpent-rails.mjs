@@ -1,6 +1,9 @@
-// 7 SERPENT RAILS — ride, climb, ride, behind the temple. The first rail ends in the air: he taps across to the one beside it. That
-// one skims a low deck, dives, swings round behind the temple and up onto a broken tower. On foot over to its neighbour and up.
-// Then two rails side by side: fruit on the one that goes through, crates on the one that does not. Down to the plaza.
+// 7 SERPENT RAILS — ride, climb, ride, behind the temple. The first rail ends in the air: he taps across to the one beside it. Over a low
+// pier into the long dive, round behind the temple and up onto a broken tower. A torn net to climb, a moa to pass and a gap to jump.
+// Then two rails side by side: fruit on the one that goes through, crates on the one that does not. In the last dive the rail breaks off at
+// the bottom: he taps over to the one beside it, and that one takes him up to the plaza.
+// Where he lands and rolls on to the next rail, the rail already runs along the last metres of the deck, a hand above it. So Grind catches
+// it wherever he presses, and whoever forgets to press rolls past it. (.4 m above the deck it would throw him.)
 import { C, SHOT, r3 } from '../kit.mjs';
 
 /**
@@ -49,50 +52,63 @@ export function threaded(course, ride, places, right, kinds = []) {
 }
 
 export function build(course, a) {
-  const DARK = { c: C.temple2, nm: 'ruin' }, low = { bottom: -40, ...DARK };
+  const DARK = { c: C.temple2, nm: 'ruin', edgeGrinding: false }, low = { bottom: -40, ...DARK };
+  /**
+   * A ruin: light paving a metre thick in slices [f0, f1, r0, r1], and the dark mass it lies on. The mass is set a little back and runs up
+   * inside the paving: if it ended under it, its own top would be a second lip where he could hang.
+   */
+  const ruin = (leg, y, bottom, ...slices) => slices.forEach(([f0, f1, r0, r1, more], i) => {
+    leg.block(f0, f1, r0, r1, y, { h: 1, c: C.floor2, nm: 'paving', ...more }); leg.block(f0 + (i ? -.3 : .1), f1 - .1, r0 + .1, r1 - .1, y - .1, { ...DARK, bottom });
+  });
+  /** The last metres before a rail are golden, and only the rail can be ground there. What he jumps or climbs onto is golden too. */
+  const HEAD = { c: C.ledge, nm: 'bridge head', edgeGrinding: false }, LEDGE = { c: C.ledge };
   // ---- the end of the wall: the first rail starts at its lip -------------------------------------------------------------------
-  a.block(0, 7.2, -4.8, 4.8, -.1, { bottom: -48, nm: 'last platform' });
+  ruin(a, -.1, -48, [0, 4.2, -4.8, 4.8, { c: C.floor, nm: 'last platform' }], [4.2, 7.2, -4.8, 4.8, HEAD]);
 
   // ---- ride one: two rails side by side over a pier. Crates sit on the left one: tap across. Whoever rides on lands on the pier too
   const A = new Ride(course, [148, 34.1, -888], 0, [['s', 24]], [[0, -.06], [8, -.14], [24, -.14]]);
   const B = new Ride(course, [145, 32.5, -894.5], 0, [['s', 27]], [[0, -.12], [6, -.17], [27, -.17]]);
   A.rail(0, A.length, { nm: 'rail A' }); B.rail(0, B.length, { nm: 'rail B' }); threaded(course, B, [16, 19.4, 22.8], 0);
-  course.box([140.5, -40, -941.4], [152.5, 27, -906], { c: C.floor2, nm: 'pier' });
+  ruin(course.leg(146.5, 27, -906, 'N'), 0, -67, [0, 26.6, -6, 6], [26.6, 35.4, -6, 6, HEAD]);
   // ---- the long dive: through a broken gate, round to the west behind the temple, and up onto the stump tower ----------------------
   const D = new Ride(course, [146.5, 27.2, -942.2], 0, [['s', 38], ['a', 30, -90], ['s', 11]], [[0, -.08], [10, -.4], [53, -.4], [67, 0], [80, .36], [89, .36], [96, .06]]);
-  D.rail(0, D.length, { nm: 'the dive' }); D.fruit(14, 66, { every: 4 });
+  D.rail(-9, D.length, { nm: 'the dive' }); D.fruit(14, 66, { every: 4 });
   course.box([137.6, -40, -966], [141.4, 37, -960], { ...DARK, nm: 'gate' }); course.box([151.6, -40, -966], [155.4, 33, -960], { ...DARK, nm: 'gate' }); course.box([141.4, 32.4, -965.6], [151.6, 36.2, -960.4], { ...DARK, c: C.temple, nm: 'gate lintel' });
 
-  // ---- the stump tower: a net straight ahead takes him off his board. On top a moa, and the temple's dark back at his left ----------
+  // ---- the stump tower: a torn net takes him off his board. He leaps from its lower half to the upper one. On top the checkpoint, a moa
+  // further on, and the temple's dark back at his left ----------------------------------------------------------------------------------
   const e = D.at(D.length), t = course.leg(r3(e[0] + 2), r3(e[1] - .6), r3(e[2]), 'W');
-  t.block(0, 19.35, -6, 6, 0, low); t.net(19.35, 0, 5.6, { len: 5.2, w: 8 }); t.trail(19, 19, { y0: 1, y1: 4.6, n: 3 });
-  for (const [f, s, h] of [[9, -1, 1.4], [14, -1, 3.4], [12, 1, 2]]) t.block(f, f === 9 ? 14 : 19.35, s * 5.6, s * 7.2, h, low);
-  t.block(19.35, 30, -7.2, 7.2, 5.6, low); t.checkpoint(22.4, 3, 5.6, 'stump tower'); t.enemy('moa', 26, 0, 5.6, { walk: 'across', range: 3.6, speed: 2 }); t.crates(27.6, 5.4, 'w/ww', 5.6);
+  ruin(t, 0, -40, [0, 19.35, -6, 6]);
+  t.net(19.35, .8, 3.7, { len: 3.3, w: 5.8, nm: 'torn net, lower half' }); t.net(19.35, -4.2, 5.6, { len: 3.4, w: 2.6, nm: 'torn net, upper half' });
+  for (const [f, s, h] of [[9, -1, 1.4], [14, -1, 3.4], [12, 1, 2]]) t.block(f, f === 9 ? 14 : 19.2, s * 5.6, s * 7.2, h, low);
+  ruin(t, 5.6, -40, [19.35, 23.2, -7.2, 7.2, LEDGE], [23.2, 30, -7.2, 7.2]); t.checkpoint(21.8, -3.8, 5.6, 'stump tower'); t.enemy('moa', 27, 0, 5.6, { walk: 'across', range: 3.2, speed: 2 }); t.crates(27.6, 5.4, 'w/ww', 5.6);
   // ---- its broken neighbour, one wide gap away -------------------------------------------------------------------------------------
-  t.arc(30, 34.8, { y0: 5.6, y1: 4.4 }); t.block(34.8, 44.6, -6, 6, 4.4, low); t.crates(38.6, -4.4, 'w/ww', 4.4);
+  t.arc(30, 34.8, { y0: 5.6, y1: 4.4 }); ruin(t, 4.4, -40, [34.8, 44.6, -6, 6, LEDGE]); t.crates(38.6, -4.4, 'w/ww', 4.4);
 
   // ---- ride two: side by side again. Fruit on the rail that goes through, crates and a life on the one that does not ---------------
   const P = new Ride(course, t.at(44.4, 0, 4.6), -90, [['s', 35]], [[0, -.06], [7, -.13], [17, -.13], [25, .06], [31, .16], [35, .1]]);
   P.rail(0, P.length, { right: -1.5, nm: 'fruit rail' }); P.fruit(5, 31, { right: -1.5, up: .3, every: 3.2 });
   P.rail(0, 22.5, { right: 1.5, nm: 'crate rail' }); threaded(course, P, [4.6, 7.7, 10.8, 13.9], 1.5, ['wood', 'wood', 'wood', 'life']);
-  // ---- a ruin to roll across: a crate and the checkpoint stand in his way, to burst. The last rail starts at its far lip ---------------
+  // ---- a ruin to roll across: the checkpoint stands in his way, to burst, and the last rail starts behind it --------------------------
   const p = P.at(P.length), v = course.leg(r3(p[0] + 2), r3(p[1] - .7), p[2], 'W');
-  v.block(0, 13, -6, 6, 0, low); v.block(13, 21, -4.4, 6, 0, { ...low, c: C.temple }); v.crates(11, -1.5, 'w', 0); v.checkpoint(15, -1.5, 0, 'last ruin'); v.crates(8, 4.4, 'w/ww', 0);
-  // ---- the last dive: round to the south, below the plaza's rim and up onto it ------------------------------------------------------
-  const r = 28, q = v.at(21.8, 0, .2), Z = new Ride(course, q, -90, [['s', r3(q[0] + 24 - r)], ['a', r, -90], ['s', r3(-941 - (q[2] + r))]], [[0, -.08], [10, -.4], [47, -.4], [60, 0], [73, .36], [81, .36], [88, .1]]);
-  Z.rail(0, Z.length, { nm: 'the last dive' }); Z.fruit(14, 62, { every: 4 });
+  ruin(v, 0, -40, [0, 13, -6, 6], [13, 21, -4.4, 6, HEAD]); v.checkpoint(10, -1.5, 0, 'last ruin'); v.crates(8, 4.4, 'ww/ww', 0);
+  // ---- the last dive: round to the south, and at its bottom over to the rail beside it, which climbs onto the plaza's rim -------------------
+  const r = 28, q = v.at(21.8, 0, .2), Z = new Ride(course, q, -90, [['s', r3(q[0] + 21 - r)], ['a', r, -90], ['s', r3(-941 - (q[2] + r))]], [[0, -.08], [9, -.4], [45, -.4], [58, 0], [70, .325], [78, .325], [86.5, .1]]);
+  Z.rail(-5.8, 62, { nm: 'the last dive' }); Z.rail(43, Z.length, { right: 3, nm: 'the last rail' }); Z.fruit(14, 46, { every: 4 }); for (const [s, right, up] of [[51, .6, .8], [55, 1.5, 1.3], [59, 2.4, .8]]) Z.fruit(s, s, { right, up }); Z.fruit(66, 78, { right: 3, every: 4 });
 
   // ---- the camera's line -----------------------------------------------------------------------------------------------------------
   a.cam(-4, -1.5); a.cam(2, -1.5); A.cam(0, 24, 6, -1.5); for (const z of [-918, -924, -930, -936]) course.cam(146.5, 27, z); D.cam(2, D.length, 5);
-  for (const [f, y] of [[4, 0], [10, 0], [16, 0], [22, 5.6], [27, 5.6], [33, 5], [39, 4.4]]) t.cam(f, 0, y); P.cam(0, P.length, 5); for (const f of [5, 11, 17]) v.cam(f); Z.cam(1, Z.length, 5);
-  t.view(17, 38, -13, 13, -.4, 15, { dist: 16, tilt: 2, aim: 6, fov: 60, feather: 6, turn: -30, nm: 'the temple from behind' });
+  for (const [f, y] of [[4, 0], [10, 0], [16, 0], [22, 5.6], [27, 5.6], [33, 5], [39, 4.4]]) t.cam(f, 0, y); P.cam(0, P.length, 5); for (const f of [5, 11, 17]) v.cam(f); Z.cam(1, 36, 5); for (const [s, right] of [[41, .3], [46, .9], [51, 1.5], [56, 2.1], [61, 2.7]]) course.cam(...Z.at(s, right)); Z.cam(66, Z.length, 5, 3);
+  t.view(17, 38, -13, 13, -.4, 15, { dist: 16, tilt: 2, aim: 6, fov: 60, feather: 6, turn: -25, nm: 'the temple from behind' });
 
   // ---- the scripted player ---------------------------------------------------------------------------------------------------------
   tap(course, A, 0, 12, 0, B, 8); course.move({ do: 'grind', on: B.at(12), to: [146.5, 27, -930] });
-  course.move({ do: 'grind', on: D.at(0), to: t.at(8, 0, 0) }); t.act('climb', 21, 0, 5.6); course.move({ do: 'dismount' }); t.run(24, -.6, { y: 5.6, spin: 5 }).run(27, 0, { y: 5.6, spin: 5 }).hop(30, 36.8, { r: 0, y: 5.6, y1: 4.4 }).run(41, -1.5, { y: 4.4 });
+  course.move({ do: 'grind', on: D.at(-9), to: t.at(8, 0, 0) });
+  t.act('climb', 18.6, 0, 2.2, { off: false }).act('leap', 18.6, -4.2, 3.4, { onto: 'net', hold: 'tap' }).act('climb', 21, -4.2, 5.6); course.move({ do: 'dismount' });
+  t.run(24, -1.6, { y: 5.6, spin: 5 }).run(27, -.6, { y: 5.6, spin: 5 }).hop(30, 36.8, { r: 0, y: 5.6, y1: 4.4 }).run(41, -1.5, { y: 4.4 });
   course.move({ do: 'grind', on: P.at(0, -1.5), to: v.at(8, 0, 0) });
-  course.move({ do: 'grind', on: Z.at(0), to: [-24, 0, -930] }); course.move({ do: 'dismount' });
+  tap(course, Z, -5.8, 49, 0, Z, 51.4, 3); course.move({ do: 'grind', on: Z.at(68, 3), to: [-24, 0, -930] }); course.move({ do: 'dismount' });
   course.alt('crate rail', t.at(38, 0, 4.4), () => { tap(course, P, 0, 15.6, 1.5, P, 18, -1.5); course.move({ do: 'grind', on: P.at(27, -1.5), to: v.at(8, 0, 0) }); }, [-1, 0, 0]);
-  course.alt('off the end of A', a.at(2, 0, 0), () => { course.move({ do: 'grind', on: A.at(0), to: [146.5, 27, -926] }); course.move({ do: 'grind', on: D.at(0), to: t.at(8, 0, 0) }); }, [0, 0, -1]);
+  course.alt('off the end of A', a.at(2, 0, 0), () => { course.move({ do: 'grind', on: A.at(0), to: [146.5, 27, -926] }); course.move({ do: 'grind', on: D.at(-9), to: t.at(8, 0, 0) }); }, [0, 0, -1]);
   course.rides = { A, B, D, P, Z };
 }

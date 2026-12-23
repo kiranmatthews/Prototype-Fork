@@ -89,8 +89,9 @@ export function parts(given = {}) {
   const rings = [[ix, iz, shelfRing(.87), .7]];
   add(shelf(o), rock(o, sx - 1.4, iz + 3.4, 2.1, -1.5, outline(3, 2.5, 7, .2), C.option, 'island step 1'), rock(o, sx + .9, iz - 1, 3.5, -2.5, outline(3.1, 2.7, 7, .55), C.option, 'island step 2'), rock(o, sx, iz - 5.6, 5, -6, outline(3.6, 3, 8, .3), C.option, 'island summit'));
   add({ t: 'platform', p: [r2(sx), r2(W + 5.1), r2(iz - 5.8)], s: [2.2, .2, 2.2], tex: 'solid', color: C.floor2, edgeGrinding: false, nm: 'gem plinth' }, { t: 'colouredgem', gemColour: 'green', p: [r2(sx), r2(W + 5.2), r2(iz - 5.8)], nm: 'green gem' });
-  // two broken columns beside the gem: from the finish gate and from the water the island reads as part of the ruins
-  for (const [dx, dz, top, r] of [[-5.6, -5.2, 9.4, 1.3], [5.4, -6.4, 6.8, 1.2]]) add(rock(o, sx + dx, iz + dz, top, -5, [[-r, -r], [r, -r], [r, r], [-r, r]], C.temple, 'broken column'));
+  // two broken columns beside the gem: from the last wall the island reads as part of the ruins. The one where he comes ashore is
+  // only a stump, or it would stand between him and the lens
+  for (const [dx, dz, top, r] of [[-5.6, -5.2, 1.5, 1.3], [5.4, -6.4, 9.4, 1.2]]) add(rock(o, sx + dx, iz + dz, top, -5, [[-r, -r], [r, -r], [r, r], [-r, r]], C.temple, 'broken column'));
   // skerries beside the lane (a tap of Jump gets him out of the water), stacks far off it, rocks off the west headland
   const skerries = [[8.5, headZ + 34, 2.6], [-8.5, headZ + 57, 2.8], [8.5, headZ + 80, 2.6]];
   skerries.forEach(([x, z, r], i) => { const pts = outline(r, r * .85, 7, .4 + i * .2); rings.push([x, z, pts, .4]); add(rock(o, x, z, .5, -6, pts, C.wall, `skerry ${i + 1}`)); });

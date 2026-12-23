@@ -15,20 +15,20 @@ export function build(course, a, next) {
    */
   const ledge = (f0, f1, r0, r1, y, c = C.temple2, back = .3, side = .1) => { g.block(f0, f1, r0, r1, y, { c: C.ledge, nm: 'ledge' }); mass(f0 + .2, f1 + back, r0 + side, r1 - side, y - .1, c); };
 
-  // ==== the court: nothing hurts him here. The wall grows while he walks towards it ===============================================
+  // ==== the court: the wall grows while he walks towards it. One crab walks across his way, seen from the steps, with room on both sides ====
   const court = { bottom: DEEP, nm: 'court' };
   g.block(-41.5, -34.5, -8, 8, 2, { ...court, c: C.floor2, nm: 'broad step' });
   g.block(-41.5, -34.5, -27, -8, 0, court); g.block(-41.5, -34.5, 8, 27, 0, court); g.block(-34.5, -17, -27, 27, 0, court); g.block(-17, 9, -27, 27, 0, court);
   g.wall(-41.5, -3.5, -36, -27, DEEP, 10.6, { nm: 'court wall' }); g.wall(-41.5, -3.5, 27, 36, DEEP, 13, { c: C.wall2, nm: 'court wall' });
-  g.checkpoint(-30, 2.8, 0, 'court');
+  g.checkpoint(-30, 2.8, 0, 'court'); g.enemy('grunt', -19.5, -3.4, 0, { walk: 'across', range: 2.8, speed: 1.7, nm: 'crab in the court' });
   // what broke out of the wall lies on the right, against the buttress: up on it for the crates
-  mass(-8.5, -3.5, 14.5, 18.5, 2, C.temple, -1, 'fallen block'); mass(-10, -3.5, 18.5, 25, 4.5, C.temple2, -1, 'fallen block'); g.crates(-6, 22.4, 'w/ww', 4.5);
+  mass(-8.5, -3.5, 14.5, 18.5, 2, C.option, -1, 'fallen block'); mass(-10, -3.5, 18.5, 25, 4.5, C.option, -1, 'fallen block'); g.crates(-6, 22.4, 'w/ww', 4.5);
 
   // ==== the crack. A dark niche at its foot with crates straight ahead of him; above it a hollow, open to the back: that is the light he
   // sees from the court. It is wider behind the front than in it, so that nobody kicks himself up between its sides ==============
   mass(9, 20.4, -2.1, 2.1, 4.4, DARK, DEEP, 'crack'); mass(3.9, 20.4, -2.1, 2.1, 11, DARK, 4.4, 'crack'); g.crates(7, 0, 'w/ww', 0);
   g.block(3.6, 5.6, -2, 2, 11.1, { h: 1, c: C.floor2, nm: 'floor of the hollow' }); g.block(5.6, 19.3, -5, 2, 11.1, { h: 1, c: C.floor2, nm: 'floor of the hollow' });
-  mass(5.8, 20.4, -5, -2.1, 11); g.block(19.3, 20.5, -5, 2, 13.1, { bottom: 10.1, c: C.temple2, nm: 'parapet' }); g.crates(14.5, -.6, 'wlw', 11.1);
+  mass(5.8, 20.4, -5, -2.1, 11); g.block(19.3, 20.5, -5, 2, 13.1, { bottom: 10.1, c: C.temple2, nm: 'parapet' }); g.crates(14.5, -.6, 'www', 11.1);
 
   // ==== the lower half: a net, two hops, and the first crossing along a wide net ===================================================
   ledge(0, 3.7, -19, -10.5, 5.7, C.temple); ledge(0, 3.7, -10.5, -7, 7.8, C.temple); ledge(0, 3.7, -7, -2, 9.9, C.temple);
@@ -55,15 +55,16 @@ export function build(course, a, next) {
   // the far side of the crack is dark under its slab: that is how he sees the gap from up here
   ledge(7, 20.5, 2, 12, 32.5, C.temple, -.1, .3); mass(7.15, 20.35, 2.1, 4, 32.3, DARK, 22.7, 'crack');
   mass(7.2, 20.5, 12, 30, 30); g.block(9.3, 18, 12, 30, 32, { h: 2, c: C.floor, nm: 'top of the wall' });
-  g.block(8.6, 18.8, 12.6, 18.6, 33.9, { bottom: 27, c: C.floor2, nm: 'crest' }); g.crates(18.6, 7.6, 'w/ww', 32.5);
+  g.block(8.6, 18.8, 12.6, 18.6, 33.9, { bottom: 27, c: C.ledge, nm: 'crest' }); g.crates(18.6, 7.6, 'w/ww', 32.5);
   mass(5.9, 9.3, 23, 29.9, 30.9, C.temple2, 24, 'corbel'); // it carries the raised course of the walk that begins here
 
   // ==== the rest of the wall: a tower on the left and a buttress on the right frame the climb. Plain towers and piers at its back ======
   mass(-3.5, 23.5, -36, -19, 39, C.temple, DEEP, 'wall tower'); g.block(-4.3, 24.3, -36.8, -18.2, 41, { h: 2, c: C.temple2, nm: 'wall tower' });
   mass(-3.5, 7.2, 14.5, 28, 30, C.temple, DEEP, 'buttress');
   mass(5.5, 20.5, -104, -36, 32, C.temple2); mass(6.5, 19.5, -114, -104, 22.4, C.temple2, DEEP, 'broken end'); mass(3, 23.5, -92, -78, 35.4, C.temple, DEEP, 'wall tower');
-  // whoever goes over the back edge is lost at once: from the top, and out of the hollow
-  course.pit(13, 60, -745, -717.2, 26, { floor: false, nm: 'fall from the wall' }); course.pit(34, 62, -741, -717.2, 9, { floor: false, nm: 'fall from the crack' });
+  // whoever goes over the back edge is lost at once: from the top, and out of the hollow. The lower one is as wide as he can fly out of the
+  // hollow, or he would come down alive on the plaza behind the wall, a third of the course further on
+  course.pit(13, 60, -745, -717.2, 26, { floor: false, nm: 'fall from the wall' }); course.pit(12, 80, -741, -717.2, 9, { floor: false, nm: 'fall from the crack' });
 
   // ---- the camera's line: across the court to the first net, up beside the last net, and round the corner on top, east along the walk.
   // Over the walk it runs a few metres high, so that the gallery under the walk still belongs to the climb ------------------------------
@@ -87,7 +88,7 @@ export function build(course, a, next) {
   // ---- the scripted player ----------------------------------------------------------------------------------------------------------
   const tap = { hold: 'tap', hang: true };
   const low = () => g.act('climb', 1.6, -13.5, 5.7, { at: g.at(-1, -13.5, 0) }).hop(1.8, 1.8, { r: -10.9, r1: -9, y: 5.7, y1: 7.8, ...tap }).hop(1.8, 1.8, { r: -7.4, r1: -5.4, y: 7.8, y1: 9.9, ...tap }); // the edge of a hop onto a block is where the block stops him
-  g.run(-36, 0, { y: 2 }).run(-28, 0).run(-12, -8).run(-2.4, -13.5); low();
+  g.run(-36, 0, { y: 2 }).run(-28, 0).run(-18, -3.6, { spin: 6 }).run(-12, -8).run(-2.4, -13.5); low();
   g.act('climb', 2.6, -3.2, 11, { off: false, at: g.at(2.3, -3.2, 9.9) }).act('shift', 2.6, 3.4, 11).act('climb', 4.4, 3.4, 12.6);
   g.run(4.6, 6, { y: 12.6 }).hop(4.8, 5.2, { r: 8.1, r1: 10, y: 12.6, y1: 16.4, ...tap });
   g.hop(5.6, 6.4, { r: 8.5, r1: 3.6, y: 16.4, y1: 18.6, onto: 'net' }).act('shift', 6.3, 1.8, 19).act('climb', 6.3, 1.8, 21, { off: false }).act('leap', 5.4, -4, 22.6);
