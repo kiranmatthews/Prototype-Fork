@@ -167,9 +167,10 @@ ground fades into the painted sky without drowning a sun that hangs just above i
 the top and a fast one from 60 m down it, both through the traffic to the gate, every checkpoint, the finish line
 (rolling, turned, in the air, in a grind, tumbling and over the drop), a grind along the broken edge from one piece of
 the road to the next, and a fall off either side every 95 m (each has to end back at a checkpoint or on his feet beside
-the road). The game's own camera films both runs: it must never be inside a cart or have a cone between it and him. The
-carts are driven past riders at 8 to 36 m/s, and past two dozen who stop, stand about and fall. None may drive through
-another, through a crate, the end of a rail, a cone or a stone, or into him.
+the road). The game's own camera films both runs, and on Coast the ollies off the guardrail as well: it must never be
+inside a cart or have a cone between it and him, and his head must stay in the picture. The carts are driven past
+riders at 8 to 36 m/s, and past two dozen who stop, stand about and fall. None may drive through another, through a
+crate, the end of a rail, a cone or a stone, or into him.
 
 On Coast the test also tries the combo a tuck carries, the guardrail from both sides of its limit, an ollie off it, a
 cart struck, a cart batted away, one walked into, rolled up to, leaned on and jumped on, a walk down the road after a

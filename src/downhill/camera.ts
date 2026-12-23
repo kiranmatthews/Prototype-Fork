@@ -175,7 +175,7 @@ export class DownhillCamera {
     if (footing || snap) this.stood = above;
     const [his, both] = K.jump, rise = Math.max(0, above - this.stood - his), soft = both - his;
     const lift = footing ? 0 : rise < soft ? rise * rise / (2 * soft) : rise - soft / 2;
-    this.above = go(this.above, this.stood + lift, footing ? 9 : 24);
+    this.above = go(this.above, this.stood + lift, footing ? 9 : 34);
     const behind = s - this.back, eye = road.place(behind, this.u + this.aside, this.chaseEye) as THREE.Vector3;
     if (behind < 0) { const b = road.heading(0); eye.x += Math.sin(b) * behind; eye.z -= Math.cos(b) * behind; eye.y -= road.fall(0) * behind; }
     eye.y += this.above + this.up;
