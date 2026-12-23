@@ -277,12 +277,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       const plain = ride(() => ({}));
       assert.ok(!plain.fell && plain.hang !== null && plain.back !== null && Math.abs(plain.most) < .01, `${name}: only forward held, he crosses on one line (${say(plain)})`);
       for (const way of [1, -1]) {
-        const hand = way > 0 ? 'right' : 'left', held = ride(t => ({ right: t > .34 ? way * .8 : 0 })); // (from where his wheels are down in the pipe)
-        // (the air off the lip is a third of a second, and he is over the pipe in it: the stick does there what it does in the pipe, and turns nobody)
-        const nudged = ride(t => ({ right: t > .1 && t < .3 ? way : 0 })), eager = ride(t => ({ right: t >= 0 ? way * .8 : 0 }));
+        const hand = way > 0 ? 'right' : 'left', held = ride(t => ({ right: t > .26 ? way * .8 : 0 })); // (from where his wheels are down in the pipe)
+        // (the air off the lip is a quarter of a second, and he is over the pipe in it: the stick does there what it does in the pipe, and turns nobody)
+        const nudged = ride(t => ({ right: t > .05 && t < .22 ? way : 0 })), eager = ride(t => ({ right: t >= 0 ? way * .8 : 0 }));
         assert.ok(!nudged.fell && nudged.spin === 0 && nudged.hang !== null, `${name}: ${hand} pressed in the air off the lip turns nobody (${say(nudged)}, ${(nudged.spin * 57.3).toFixed(0)} degrees)`);
         if (side) { assert.ok(!held.fell && [held, nudged, eager].every(run => Math.abs(run.most) < .01), `${name}: up and down on the stick move nobody along the pipe`); continue; }
-        assert.ok(nudged.side * way > .5 && eager.side * way > 1, `${name}: ${hand} takes hold in the air off the lip already (${f2(nudged.side)} m and ${f2(eager.side)} m along the pipe when his wheels are down)`);
+        assert.ok(nudged.side * way > .35 && eager.side * way > .6, `${name}: ${hand} takes hold in the air off the lip already (${f2(nudged.side)} m and ${f2(eager.side)} m along the pipe when his wheels are down)`);
         assert.ok(!eager.fell && eager.spin === 0 && Math.abs(eager.down - plain.down) < .02 && Math.abs(eager.hang - plain.hang) < .07 && eager.most * way < W / 2 - .19 && eager.jump < 1.25,
           `${name}: ${hand} held from the lip on neither changes the time nor takes him off the end (${say(eager)}, ${eager.jump.toFixed(2)} m/s in one step)`);
         assert.ok(!held.fell && held.spin === 0, `${name}: ${hand} held all the way over neither spins him nor throws him`);

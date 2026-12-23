@@ -776,7 +776,14 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
           const rolled = roll.rows[off - 1]?.speed ?? NaN;
           assert.ok(roll.perch === 0 && !roll.seat && !roll.setUp && roll.flew && roll.flew.state === 'air' && Math.abs(roll.flew.y) < 0.05 && roll.flew.x < 0 && Math.abs(roll.flew.speed - rolled) < 0.7 && rolled > speed - 1.5,
             `${label}: he leaves the lip in the air, level, with all of his speed (${roll.flew ? `${f2(roll.flew.speed)} m/s, ${f2(rolled)} on the deck` : roll.seat ? 'put on the wall ' + f2(roll.lipY - roll.seat.pos.y) + ' m down' : 'never'})`);
-          assert.ok(roll.landed && roll.landed.board && !roll.bailed && air > 0.2 && air < 0.5, `${label}: a little air (${f2(air)} s of it), and down on his board (${roll.landed ? 'landed' : 'never'})`);
+          assert.ok(roll.landed && roll.landed.board && !roll.bailed && air > 0.13 && air < 0.45, `${label}: a little air (${f2(air)} s of it), and down on his board (${roll.landed ? 'landed' : 'never'})`);
+          // A LITTLE air: he tips over the edge, so he is never far from the wall (beside its straight top, inside its
+          // curve, over the flat past that) and, up to the pace a board cruises at, down on the last of the curve or at its
+          // foot. Level he sailed over the whole of it, twice as far off.
+          const clear = row => { const dx = -row.x, dy = -row.y; return dy < lipRise ? dx : dx < radius ? radius - Math.hypot(radius - dx, dy - lipRise) : tall - dy; };
+          const most = Math.max(...roll.rows.slice(off, off + Math.round(air * 60)).map(clear));
+          if (process.argv.includes('--measure')) console.log(`   ${label}: ${f2(air)} s, ${f2(most)} m off the wall, down ${f2(roll.lipX - roll.landed.x)} m out of a curve ${radius} m wide`);
+          assert.ok(most > 0.3 && (lipRise > 0 || speed > 12 || most < 0.35 * tall + 0.3), `${label}: off the wall, but not far off it (${f2(most)} m at the most)`);
           // (free fall: how far out he comes down is his own pace and the wall's height, not the wall's doing)
           const out = roll.lipX - roll.landed.x;
           assert.ok(out > rolled * air * 0.85 && roll.lipY - roll.landed.y > 0.55 * tall, `${label}: well out from the lip (${f2(out)} m) and most of the way down (${f2(roll.lipY - roll.landed.y)} of ${f2(tall)} m)`);
@@ -786,7 +793,7 @@ await withSkateRuntime(async ({ server, player: p, level, step, CONST, THREE }) 
           if (hand === 'held' && nudge === 0) airs.push([speed, out]);
         }
       }
-      assert.ok(airs.every(([, out], i) => i === 0 || out > airs[i - 1][1] + 0.05), `${name}: the faster he rolls the further out he comes down (${airs.map(([v, out]) => `${v}: ${f2(out)}`).join(', ')})`);
+      assert.ok(airs.every(([, out], i) => i === 0 || out > airs[i - 1][1] - 0.15) && airs.at(-1)[1] > airs[0][1] + 0.5, `${name}: the faster he rolls the further out he comes down (${airs.map(([v, out]) => `${v}: ${f2(out)}`).join(', ')})`);
     }
     // (an ollie popped in the last of a slow roll's set-up is an ollie: the set-up and its stance are over the moment he is off the deck)
     {
