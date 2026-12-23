@@ -5,6 +5,7 @@
 //   node tools/pier-pressure-bot.mjs ropes+uphill         those phrases, from the first one's checkpoint
 //   node tools/pier-pressure-bot.mjs balls --rounds       a phrase started at eight points of the swings' round
 //   node tools/pier-pressure-bot.mjs --late=6             with every button that many steps late (all of it, or some phrases)
+//   node tools/pier-pressure-bot.mjs --foot=1             with the right foot in front whenever he gets on the board (he has the left there, until a half turn)
 //   node tools/pier-pressure-bot.mjs count* --left        a phrase with every box of it, on and off the way, and what it has left standing
 //   node tools/pier-pressure-bot.mjs --all --left         the whole course that way
 //   node tools/pier-pressure-bot.mjs --fruit              the table RIDE of the level: where he is on every half beat
@@ -607,9 +608,10 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
   /**
    * Plays `ids` (every phrase, from the spawn, when there are none), or `hold`: one input and nothing else. `warm` seconds of
    * the level's clock go by first, so that everything that swings is met at another point of its round; or the clock is put
-   * forward to `clock` at once.
+   * forward to `clock` at once. `foot`: which one is in front whenever he gets on the board, 1 the right, -1 the left. (He is given
+   * the left, and has the other one there after a half turn; how far he reaches to either side of a rail goes by it.)
    */
-  function play({ ids = null, all = false, warm = 0, clock = 0, seconds = 300, hold = null, tune = null, late = 0, watch = null } = {}) {
+  function play({ ids = null, all = false, warm = 0, clock = 0, seconds = 300, hold = null, tune = null, late = 0, foot = 0, watch = null } = {}) {
     level.reset(true);
     level.time = clock; // (it runs on through a reset, and everything that moves is a function of it)
     p.respawn(level, true);
@@ -618,7 +620,7 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
     const list = ids ?? course.PHRASES.map(({ id }) => all && hand[`${id}*`] ? `${id}*` : id), first = course.PHRASES.find(q => q.id === phraseOf(list[0]));
     if (ids) { p.pos.set(first.from[0], first.from[1] + .05, first.from[2]); p.prevPos.copy(p.pos); }
     const was = {}, log = [], path = [], ticks = [];
-    let step = 0, fail = null, lead = true;
+    let step = 0, fail = null, lead = true, rode = false;
     const boxes = () => level.crates.filter(c => !c.alive && counts(c)).length + level.checkpoints.filter(c => c.active).length, before = boxes();
     const event = (what, name) => log.push({ what, ...(name ? { name } : {}), step, x: p.pos.x, y: p.pos.y, z: p.pos.z, v: p.speed, up: p.vVel, board: p.freeSkate });
     const tick = want => {
@@ -632,6 +634,8 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
       const had = level.pickups.filter(q => q.alive && !q.magnetOwner).length;
       if (hips) hips.position.copy(belt);
       p.step(DT, input, level); level.update(DT); p.flushLevelCrateRewards(level); p.commitRenderStep(level); input.consumeEdges();
+      if (foot && p.freeSkate && !rode) p.stance = foot;
+      rode = p.freeSkate;
       if (!lead) { step++; heard(); watch?.(step); const { min, max } = p.reach(0); path.push({ feet: [p.pos.x, p.pos.y, p.pos.z], how: p.state !== 'ride' ? p.state : p.vertAir ? 'hang' : p.freeSkate ? 'board' : 'foot', spin: p.spinning, ring: p.loopStatus.active, body: [[min.x, min.y, min.z], [max.x, max.y, max.z]] }); for (let n = had - level.pickups.filter(q => q.alive && !q.magnetOwner).length; n > 0; n--) ticks.push(step); }
     };
     /** What he has hit: an enemy beaten, a box broken (those of one stroke are one), a landing on something that threw him up again. */
@@ -786,7 +790,7 @@ export function fruitOf(ride, course) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { withSkateRuntime, makeInput } = await import('./jungle-cup-harness.mjs');
-  const args = process.argv.slice(2), ids = args.find(a => !a.startsWith('--'))?.split('+') ?? null, flag = name => args.includes(`--${name}`), late = Number(args.find(a => a.startsWith('--late='))?.slice(7) ?? 0);
+  const args = process.argv.slice(2), ids = args.find(a => !a.startsWith('--'))?.split('+') ?? null, flag = name => args.includes(`--${name}`), [late, foot] = ['late', 'foot'].map(name => Number(args.find(a => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? 0));
   await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, CONST }) => {
     const course = await server.ssrLoadModule('/src/levels/pier-pressure.ts'), { findLevel } = await server.ssrLoadModule('/src/level.ts');
     stock.dispose(); p.competitionMode = false;
@@ -794,9 +798,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     scene.updateMatrixWorld(true);
     const bot = makePierBot({ p, level, course, CONST, makeInput });
     const told = ride => `${ride.fail ? `FELL ${ride.fail}` : ride.finished ? 'finished' : 'done'} after ${ride.seconds.toFixed(1)} s, ${ride.ticks.length} fruit, ${ride.boxes} boxes`;
-    if (flag('rounds')) for (let i = 0; i < 8; i++) console.log(`round ${i}/8`, told(bot.play({ ids, late, warm: i * 10 * BEAT / 8, seconds: 60 })));
+    if (flag('rounds')) for (let i = 0; i < 8; i++) console.log(`round ${i}/8`, told(bot.play({ ids, late, foot, warm: i * 10 * BEAT / 8, seconds: 60 })));
     else {
-      const ride = bot.play({ ids, late, all: flag('all') });
+      const ride = bot.play({ ids, late, foot, all: flag('all') });
       if (flag('fruit')) { if (ride.fail) throw new Error(ride.fail); for (const [id, list] of Object.entries(fruitOf(ride, course))) console.log(`  ${id}: [${list.map(q => `[${q[2] ? q : q.slice(0, 2)}]`).join(', ')}],`); }
       else {
         if (flag('trace')) for (const e of ride.log) console.log(`${(e.step / 60).toFixed(2).padStart(7)} ${(e.name ?? e.what).padEnd(9)} ${e.x.toFixed(2)}, ${e.y.toFixed(2)}, ${e.z.toFixed(2)}  ${e.v.toFixed(1)} m/s${e.board ? ' board' : ''}`);

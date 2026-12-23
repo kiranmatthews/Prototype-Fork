@@ -23799,7 +23799,8 @@ export class Player {
       this.vertAir ||
       this.slamActive ||
       this.grabbing ||
-      !this.rawInput.grindHeld
+      !this.rawInput.grindHeld ||
+      (w && !level.wallRideSurface(w)) // (a wall that only holds the course together: there is nothing to ride)
     )
       return false;
     const vx = this.axisF.x * this.speed;

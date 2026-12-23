@@ -14,7 +14,8 @@
 //   · THE TIME: the hops are two beats, from rail to rail too, the nets of the zig-zag three, the tower's two and a half, a
 //     kick in the shaft one; each fruit is taken on a half beat, counted from a take-off; and nobody waits: from the spawn to
 //     the gate he is never still for a whole beat, and lets go of whatever swings before the fifth;
-//   · EVERY BOX can be had in that same run, without a fall and without turning back to a phrase that is over;
+//   · EVERY BOX can be had in that same run, without a fall and without turning back to a phrase that is over, and whichever foot
+//     is in front: past a rail he reaches further to one side than to the other;
 //   · LATE HANDS: the whole course again, at another time by the level's clock, with every button an eighth of a second late:
 //     jumps, drops, hops from rail to rail, kicks and all he lets go of;
 //   · WHATEVER THE CLOCK SAYS: every phrase with something in it that swings is ridden again with the level's clock run on;
@@ -155,11 +156,19 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   level.dispose();
 
   function everyBox() {
-    const ride = bot.play({ all: true });
-    assert.equal(ride.fail, null, `every box, from the spawn to the gate in one go (${ride.fail})`);
-    assert.deepEqual(ride.left, [], 'nothing is left standing');
-    assert.equal(ride.boxes, level.totalCrates, `all ${level.totalCrates} boxes`);
-    console.log(`Pier Pressure: all ${ride.boxes} boxes in one run of ${ride.seconds.toFixed(1)} s. ${took()}.`);
+    // (the unseen walls that hold a side view to its line are solid, and nothing to ride along)
+    const unseen = level.walls.filter(w => level.isInvisibleWall(w));
+    assert.ok(unseen.length === 6 && unseen.every(w => !level.wallRideSurface(w)), 'no wallride takes hold of the walls beside the line');
+    const seconds = [-1, 1].map(foot => {
+      let along = 0;
+      const ride = bot.play({ all: true, foot, watch: () => { along += p.wallriding && unseen.includes(p.wallBox); } }), who = `with the ${foot > 0 ? 'right' : 'left'} foot in front`;
+      assert.equal(ride.fail, null, `every box, from the spawn to the gate in one go, ${who} (${ride.fail})`);
+      assert.deepEqual(ride.left, [], `nothing is left standing ${who}`);
+      assert.equal(ride.boxes, level.totalCrates, `all ${level.totalCrates} boxes ${who}`);
+      assert.equal(along, 0, `...and he never rides along thin air ${who}`);
+      return ride.seconds;
+    });
+    console.log(`Pier Pressure: all ${level.totalCrates} boxes in one run, of ${seconds[0].toFixed(1)} s with the left foot in front and ${seconds[1].toFixed(1)} s with the right. ${took()}.`);
     level.dispose();
   }
 

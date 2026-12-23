@@ -1051,7 +1051,7 @@ export interface CustomComponent {
   alertGroup?: number; // Legacy pig encounter field, accepted only to migrate old saves.
   artProxy?: boolean; // keep native collision/camera geometry while Meshy modules own its rendering
   invisible?: boolean; // wall/pit/ramp: collider only; nitro crate: concealed at its exact authored burial height
-  containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed
+  containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed. wall: an ordinary box, but no wallride takes hold of it
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
   solid?: boolean; // wallpath: false makes a visual-only scenery sweep (earth banks/backdrops)
   cycle?: number;
@@ -4848,6 +4848,10 @@ export class Level {
   private readonly unplantableWalls = new WeakSet<THREE.Box3>();
   /** May a timed wall plant push off this collider? */
   wallPlantSurface(box: THREE.Box3): boolean { return !this.unplantableWalls.has(box); }
+  // Box walls that only hold a course together (`containment`), such as the unseen ones along a side view's line.
+  private readonly boundaryWalls = new WeakSet<THREE.Box3>();
+  /** May a wallride take hold of this collider? */
+  wallRideSurface(box: THREE.Box3): boolean { return !this.boundaryWalls.has(box); }
   cameraLookAhead: number | undefined; // presentation only; lane/input direction stays local
   cameraRig: CustomLevelData["cameraRig"];
   trampolineCamera: CustomLevelData["trampolineCamera"];
@@ -8378,6 +8382,7 @@ export class Level {
       }
       if(!surface.invisible)for(let w=wallBefore;w<this.walls.length;w++)this.worldWallSources.set(this.walls[w],surface);
       else for(let w=wallBefore;w<this.walls.length;w++)this.unplantableWalls.add(this.walls[w]);
+      if(surface.containment)for(let w=wallBefore;w<this.walls.length;w++)this.boundaryWalls.add(this.walls[w]);
       if(surface.t==='decor'&&surface.scenerySolid===false){this.groundMeshes.splice(groundBefore);this.walls.splice(wallBefore);}
       if (surface.tex === 'waterslide-fiberglass' && ['platform','crumble','mover'].includes(surface.t) && !surface.pts && !surface.dkind) {
         for (let g=groundBefore;g<this.groundMeshes.length;g++) {

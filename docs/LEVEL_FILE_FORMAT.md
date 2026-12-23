@@ -33,6 +33,11 @@ of gameplay rendering. The editor displays such a shell as a wireframe ghost;
 its **contain player** checkbox controls this field. The wall still uses the
 normal `pts`, `w`, `rise`, `collisionHeight` and `solid` fields.
 
+A box `wall` may set `containment: true` too (**no wallrides** in the editor). It
+stays the ordinary collider it is, but no wallride takes hold of it. Use it for
+the unseen walls that hold a side view to its line: beside a plain `invisible`
+one, a rider who holds Grind and faces it rides along thin air.
+
 ## Side-on pipes
 
 A straight, axis-aligned, 90-degree `vertramp` may set `sideOn: true` for a vert the course crosses

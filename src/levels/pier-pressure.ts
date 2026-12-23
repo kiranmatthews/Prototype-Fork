@@ -679,7 +679,8 @@ const TURN = { radius: 14, run: 18.4, end: 15, x: 0, y: 0, z: 0 };
     return [r(BEND.x + TURN.radius - wide * Math.cos(a) + past), r(y0 - 2.4 - slope * (TURN.run + beyond)), r(BEND.z - s0 - 3 - TURN.run - wide * Math.sin(a))]; };
   for (const dx of [-1, 0, 1]) crateOn(steel, dx * G, r(y0 - 2.4 - slope * (steel - s0 - 3) - .6), 'metal', 'Turn: steel across the rail, to be hopped'); // (three abreast: the one on the rail he hides from himself)
   const hits = [5.5, 12.2, 20.4, 28.1];
-  hits.forEach((at, i) => crate(0, 0, 'wood', `Turn: wood ${i % 2 ? 'beside' : 'on'} the rail, on ${i + 4}`, { p: onRail(at, i % 2 ? 1.75 : 0) }));
+  // (how far beside it: a Spin reaches .35 m past his body, and that is .3 m narrower with the right foot in front. In the bend, on five, he passes with his arms towards the box)
+  hits.forEach((at, i) => crate(0, 0, 'wood', `Turn: wood ${i % 2 ? 'beside' : 'on'} the rail, on ${i + 4}`, { p: onRail(at, [0, 1.85, 0, 1.5][i]) }));
   // (and the slow way round under it: its edges are no rails, or he would find them before he found the rail. As wide as the pipe
   // where he comes down who jumps off the last lip away to one side of the rail, or is thrown off it by the steel)
   const landing = b.east + 21, corner = BEND.z - TURN.z, foot = r(BEND.x + 12.2), top = r(TURN.x + 2.05);
@@ -1026,7 +1027,7 @@ const sideView = (x0: number, x1: number, y: number, tall: number, feather: numb
   add({ t: 'zone', p: [mid, 0, LINE], s: [span, 1, 12], dir: 'E', sideOn: true, grp: GR.camera, nm: `${nm}: the line` });
   // (round a loop the game keeps him in its own two lanes: the walls stop a metre short of where those join the line)
   const gap = LOOP.radius + 1 + 8 + 1, runs: [number, number][] = loop === null ? [[x0, x1]] : [[x0, loop - gap], [loop + gap, x1]];
-  for (const [w0, w1] of runs) for (const z of [-.83, .83]) add({ t: 'wall', p: [r((w0 + w1) / 2), r(y - 40), r(LINE + z)], s: [r(w1 - w0), r(tall + 60), .6], invisible: true, grp: GR.camera, nm: `${nm}: line wall` });
+  for (const [w0, w1] of runs) for (const z of [-.83, .83]) add({ t: 'wall', p: [r((w0 + w1) / 2), r(y - 40), r(LINE + z)], s: [r(w1 - w0), r(tall + 60), .6], invisible: true, containment: true, grp: GR.camera, nm: `${nm}: line wall` }); // (`containment`: or, right foot first and Grind held, he rides along this wall that nobody sees)
   add({ t: 'camnode', p: [mid, r(y + 6), LINE], s: [span, r(tall + 120), 2 * feather + 16], cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true, cameraTelephoto: true,
     cameraPosition: [mid, r(y + 3.4 + EYE_UP), r(LINE + EYE_OUT)], cameraTarget: [mid, r(y + 3.4), LINE], cameraFollowDistance: LENS.distance,
     cameraFov: LENS.fov, cameraAspect: r(16 / 9), radius: feather, grp: GR.camera, nm: `${nm}: the long lens` });

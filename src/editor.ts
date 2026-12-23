@@ -7964,6 +7964,10 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
+      if (value) c.containment = true;
+      else delete c.containment;
+    });
     const colorRow = (): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -8663,6 +8667,7 @@ export class Editor {
             if (value) c.invisible = true;
             else delete c.invisible;
           });
+          boundaryRow();
         }
         if (!(c.t === "wall" && c.invisible)) colorRow();
       }
@@ -8683,11 +8688,13 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       ); // platforms AND walls spin freely now
-      if (c.t === "wall")
+      if (c.t === "wall") {
         boolRow("invisible in play", () => c.invisible === true, (value) => {
           if (value) c.invisible = true;
           else delete c.invisible;
         });
+        boundaryRow();
+      }
       if (c.t === "wall" && c.invisible) {
         const note = document.createElement("div");
         note.className = "ed-dim";
