@@ -13212,9 +13212,14 @@ export class Player {
       this.stepWallride(dt, input, level);
       return;
     }
-    // WALL PLANT: planted on the face. Nothing moves and gravity waits; when the
-    // hold runs out the launch flies in this same step.
+    // WALL PLANT: planted on the face. He stands on his spot and gravity waits;
+    // when the hold runs out the launch flies in this same step.
     if (this.wallPlantStickT > 0) {
+      const dx = this.wallPlantSpot.x - this.pos.x, dz = this.wallPlantSpot.z - this.pos.z;
+      if (Math.hypot(dx, dz) > 1e-3) { // (a late press may start a little off the face: he comes in evenly, before the launch)
+        const share = Math.min(1, dt / Math.max(dt, this.wallPlantStickT - dt));
+        this.pos.x += dx * share; this.pos.z += dz * share;
+      }
       this.wallPlantStickT -= dt;
       if (this.wallPlantStickT > 1e-6) {
         this.speed = 0; this.vVel = 0;
@@ -26727,15 +26732,18 @@ export class Player {
   /** Still beside the face the late window was opened on? Slides the remembered
    * spot along with the body, so a late plant stands where the rider now is. */
   private wallPlantOnFace(level: Level): boolean {
-    const w = this.wallPlantWall;
+    const w = this.wallPlantWall, n = this.wallPlantNormal;
+    // A board that meets a wall square on is turned away from it (parkImpacts.ts), and in a side view that is straight
+    // back. The wall is still his for as far as that bounce has carried him: the hold brings him in again.
+    const back = this.freeSkate && !legacyWallPlantPose() ? Math.max(0, (this.axisF.x * n.x + this.axisF.z * n.z) * this.speed) : 0;
+    const reach = Math.max(0, CONST.wallPlantReach) + back * Math.max(0, TUNING.wallPlantWindow - this.wallPlantContactT);
     if(this.wallPlantMesh){
-      const face=level.parkSurfaces?.holdWall(this.pos,this.wallPlantNormal,this.hitboxHalf,CONST.wallPlantReach);
+      const face=level.parkSurfaces?.holdWall(this.pos,this.wallPlantNormal,this.hitboxHalf,reach);
       if(!face)return false;
       this.wallPlantMesh=face;this.wallPlantNormal.copy(face.normal);this.wallPlantSpot.set(face.x,this.pos.y,face.z);
       return true;
     }
     if (!w) return false;
-    const n = this.wallPlantNormal, reach = Math.max(0, CONST.wallPlantReach);
     const path = level.wallPathForBox(w);
     let off: number, bottom: number, top: number;
     if (path) {
@@ -26833,8 +26841,9 @@ export class Player {
     // A press inside coyote time is the jump off the edge just left.
     if (this.charging || this.coyotePressOpenThisStep || this.coyoteTimer > 0 ||
         this.coyoteReleaseOpenThisStep || this.coyoteReleaseT > 0) return false;
+    const met = this.wallPlantSpot.y; // the height he met the face at
     if (this.wallPlantContactT > 0 && this.wallPlantOnFace(level) && !this.wallPlantClimbable(this.wallPlantWall, this.wallPlantNormal.x, this.wallPlantNormal.z, level,this.wallPlantMesh??undefined)) {
-      this.beginWallPlant();
+      this.beginWallPlant(met - this.pos.y);
       return true;
     }
     if (TUNING.wallPlantBuffer > 0 && this.wallPlantAhead(level, TUNING.wallPlantBuffer)) {
@@ -26846,8 +26855,9 @@ export class Player {
   }
 
   /** The plant: stand on the face, drop everything the old air was doing, and
-   * decide the launch. The launch itself fires when the hold runs out. */
-  private beginWallPlant(): void {
+   * decide the launch. The launch itself fires when the hold runs out. `slid`:
+   * how far he has come down the face since he met it, before X came. */
+  private beginWallPlant(slid = 0): void {
     const n = this.wallPlantNormal;
     const board = this.freeSkate;
     // Mirror the approach in the face: travel ALONG the wall is kept, travel
@@ -26872,13 +26882,23 @@ export class Player {
       carry = along;
       up = TUNING.wallPlantUp;
     }
+    // A LATE PRESS COSTS TIME, NOT HEIGHT. A wall across a shaft is met at the
+    // top of the arc, and the fall on foot takes a metre in the eight steps a
+    // thumb is late by. He pushes off the harder for what he has slid, and comes
+    // as high as the kick in time would have brought him: at most twice as far
+    // up as that one goes, so a long fall past a wall is not thrown back whole.
+    if (slid > 0 && !legacyWallPlantPose())
+      up = Math.sqrt(up * up + Math.min(up * up, 2 * (board ? TUNING.boardRiseGravity : TUNING.riseGravity) * slid));
     this.wallPlantLaunch.set(n.x * out + tx * carry, up, n.z * out + tz * carry);
     this.wallPlantBoard = board;
     this.wallPlantLeanNormal.copy(n);
 
+    // Inside the face, or on it, he stands on his spot at once. Off it (a late press) the hold takes him there, see stepAir.
     const dx = this.wallPlantSpot.x - this.pos.x, dz = this.wallPlantSpot.z - this.pos.z;
-    this.pos.x += dx; this.pos.z += dz;
-    this.translateCollisionBoxes(dx, 0, dz);
+    if (dx * n.x + dz * n.z > -0.05 || legacyWallPlantPose()) {
+      this.pos.x += dx; this.pos.z += dz;
+      this.translateCollisionBoxes(dx, 0, dz);
+    }
 
     // The plant is a fresh launch: whatever the last one left pending is over.
     this.retireHeldVertRelease();
