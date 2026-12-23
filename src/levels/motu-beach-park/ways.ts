@@ -28,6 +28,6 @@ function crossing(z: Zone): void {
 export function ways({ plan }: Site): void {
   const z = plan.zone('Ways');
   stripe(z, 'Way', 'terrace', C.straight(pro(-3, 0, Y.rim), pro(.1, 0, Y.rim), 1.2), 6.6, .03);
-  for (const [from, to, y] of [[14.4, 26, Y.first], [40.4, 52, Y.second], [66.4, 87.6, Y.bank], [112.8, 123.1, Y.bank]] as const) stripe(z, 'Way', 'granite', C.straight(pro(from, 0, y), pro(to, 0, y), 5), 6.6, .03);
+  stripe(z, 'Way', 'granite', C.straight(pro(112.8, 0, Y.bank), pro(123.1, 0, Y.bank), 5), 6.6, .03);
   crossing(plan.zone('Crossing'));
 }

@@ -8,7 +8,7 @@ import { body, framed, type Place } from './town';
 // MOTU BEACH: the houses of the town.
 //
 // One family: a base of limestone, white walls, glass that lies far back, timber under the roofs and at the doors, and over all of it thin
-// white slabs that reach far out. They are seen from forty metres and more, where no shadow is thrown: so depth is built (what lies back is
+// white slabs that reach far out. Most are seen from forty metres and more, where no shadow is thrown: so depth is built (what lies back is
 // dark glass), and every slab has a low edge that slopes up to its top. That slope takes the sun on all four sides of a house, and draws a
 // light line round it where its walls lie in shade. Nothing here is solid: nobody rides in the town.
 //
@@ -230,6 +230,7 @@ export function apartments(z: Zone, name: string, place: Place, kind: FlatsKind 
     b.box('base', 'stone', [-W - .8, W + .8], [-down, F], [-B - .6, E + 1.4], BLOCK);
     for (let s = 1; s < storeys; s++) { const r: Span = [line(0), line(wide[s])], u = level(s); b.strip('soffit', 'timber-pale', r, [[L - .1, u - .5], [E, u - .5]]); b.strip('edge', 'white', r, [[E, u - .5], [E, u - .1], [E - .5, u + .24], [L - .1, u + .24]]); b.rail([r[0] + .3, r[1] - .3], u + .2, E - .55, 1.5, 1); }
     for (let k = 0; k < bays; k++) { b.glass([line(k), line(k + 1)], [GROUND, over(k) + .1], L); b.view('back').pane('', wall, [line(k) - LAP, line(k + 1) + LAP], [F, over(k) + .1], B); for (let s = 1; level(s) < over(k); s++) b.view('back').pane('pane', 'glass', [line(k) + 1.6, line(k + 1) - 1.6], [level(s) + 1.1, level(s) + 3.3], B + .16); if (k) b.box('', wall, [line(k) - .25, line(k) + .25], [GROUND - .2, over(k) + .1], [L - .1, E - .15], BAR); }
+    series(bays, line(.5), line(bays - .5)).forEach((m, k) => { if (k === 3) b.view('back').pane('door', 'timber', [m - 1.5, m + 1.5], [F, 3.9], B + .16); else b.view('back').pane('pane', 'glass', [m - 1.6, m + 1.6], [1.6, 3.7], B + .16); });
     curtains(b, [line(0) + 1.4, line(1) - 1.4, line(1) + 1.4, line(2) - 1.4], floors, L); curtains(b, [line(3) - 1.4, line(4) + 1.4, line(5) - 1.4, line(5) + 1.4], floors.slice(0, storeys - 4), L);
     // (its end walls, one for each step, and a terrace with a hedge on each)
     b.box('', wall, [line(0) - .1, line(0) + .5], [F, top + .1], [-B - .2, E + .15]); const ends = [...new Set(wide)]; for (const v of [b.view('left')]) for (const u of floors) v.pane('pane', 'glass', [-1, 1], [u + 1.1, u + 3.3], W + .26);
@@ -305,6 +306,7 @@ export function terraceHouses(z: Zone, name: string, place: Place, n = 6, o: { f
     b.strip(tiles, 'roof-clay', [r0 - .25, r1 + .25], [[D + .7, e + .1], [0, e + RISE + .4], [-D - .7, e + .1]]); b.strip('edge', 'white', [r0 - .25, r1 + .25], [[D - .1, e - .3], [D + .7, e - .3], [D + .7, e + .1]]); b.strip('edge', 'white', [r0 - .25, r1 + .25], [[-D - .7, e + .1], [-D - .7, e - .3], [.1 - D, e - .3]]);
     const step = wide / across, window = (v: Works, r: number, u: number, high: number, shut = false): void => { v.pane('shutters', shutter, [r - 1.4, r + 1.4], [u, u + high], D + .16); if (!shut) v.pane('glass', 'glass-dark', [r - .68, r + .68], [u, u + high], D + .32); };
     for (let f = 1; f < floors; f++) for (let k = 0; k < across; k++) { const r = r0 + step * (k + .5), u = 5.6 + (f - 1) * 4.3; window(b, r, u, f === 1 ? 2.7 : 2.3, (i * 5 + f * 3 + k) % 7 === 0); if (k < 2) back.pane('pane', 'glass', [r - .7, r + .7], [u, u + 2.2], D + .16); }
+    back.pane('door', 'timber', [r0 + 1.2, r0 + 2.6], [K, 3.4], D + .16);
     if (awning) { b.pane('glass', 'glass-dark', [r0 + .7, r1 - .7], [K, 3.8], D + .16); b.posts([r0 + wide * .36], [K, 3.8], D + .2, .2, BAR); b.strip('awning', awning, [r0 + .4, r1 - .4], [[D - .1, 3.8], [D + 2.6, 3.1], [D + 2.6, 3.5], [D - .1, 4.6]], { ends: true }); }
     else { b.pane('door', shutter.startsWith('shutter') ? shutter : 'timber', [r0 + 1, r0 + 2.6], [K, 3.6], D + .16); for (let k = 1; k < across; k++) window(b, r0 + step * (k + .5) + .2, 1, 2.6); }
     if (i % 3 === 0) b.box(word, wall, [r1 - 2, r1 - .8], [e + 1, e + RISE + 1.5], [-2.6, -1.5], BLOCK);

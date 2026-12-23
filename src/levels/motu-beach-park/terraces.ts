@@ -136,7 +136,7 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   drinkingFountain(W, 'Terrace fountain', [...pro(9.2, -8.75, s1), PARADE + 90]); // (at the foot of the great stair, its back to the railing)
   // THE SECOND TERRACE, a square with a row of trees along its south side, between the way out of the spring and the way in from the sea, seats between them, and a bed in the corner under the wall
   const Q = plan.zone('Terrace square');
-  Q.repeat([46, 51, 56].map((x, i) => [x, s2, 60.2, 90 * i] as const), (q, p) => treePit(q, 'Square tree', p as Place, { tree: 'round', rise: 10.6 }));
+  Q.repeat([46, 51, 56].map((x, i) => [x, s2, 60.2, 90 * i] as const), (q, p) => treePit(q, 'Square tree', p as Place, { tree: 'round', rise: 10.6, solid: false }));
   site.town.stand('seat', [48.5, s2, 60.5, 0], [53.5, s2, 60.5, 0]);
   lawnBed(Q, 'Corner bed', C.curve([[46.9, s2, 66.3], [50.6, s2, 65.3], [52.7, s2, 65.9], [51.5, s2, 69.6], [51.1, s2, 70.5], [50.4, s2, 70.2], [49.4, s2, 69.5], [48.7, s2, 68.8], [47.9, s2, 67.7]], true), { kerb: .14, swell: .3, grass: 'grass' });
   // (nothing taller than a fern in it: over it one flies down from the first terrace)

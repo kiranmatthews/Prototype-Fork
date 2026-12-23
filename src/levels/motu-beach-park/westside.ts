@@ -76,7 +76,7 @@ function head(z: Zone): void {
   z.repeat([[-101.3, TOWN.street + .06, HEAD.north, 0], [-106.3, TOWN.street + .06, HEAD.north, 0]], (q, p) => panel(q, p, 5));
   // a low groyne runs out from the sand into the bay, and on it stands the town's name for the whole park to read
   const root: Spot = [-127, TOWN.sand - .12, 66, 60]; made(z, 'Groyne', root, ['', 'concrete-mid', (s, on) => box(s, on, [-3, 58], [-4.5, 0], [-1.4, 2.3], OPEN)]);
-  letters(z, 'Letters', 'MOTU BEACH', [root[0] - 8.5, root[1] - .02, root[2] - 14.72], 60, { high: 4.3, deep: .9, gap: .15, paint: 'white', from: 'left', flush: true, shadow: false });
+  letters(z, 'Letters', 'MOTU BEACH', [root[0] - 8.5, root[1] - .02, root[2] - 14.72], 60, { high: 4.3, deep: .9, gap: .15, paint: 'letter-white', from: 'left', flush: true, shadow: false });
 }
 
 /** A bicycle for the eye of someone thirty metres off, 2.8 long: two flat rings, five bars, a saddle and a handlebar. */
@@ -95,7 +95,7 @@ function beach(z: Zone): void {
   const shade = KIOSKS.flatMap(s => [-6.4, 6.4].map(d => lifted(at(s + d, 4.6), WALK)));
   for (const [canvas, from] of all) z.repeat(from < 50 ? places(from).concat(shade) : places(from), (q, p) => q.turned('Parasol', canvas, [p[0], p[2]], [[2.3, 3.2], [2.3, 3.5], [.06, 4.3]], { y: p[1], sides: 8, ...SEEN }));
   z.repeat(all.flatMap(([, from]) => places(from)), (q, p) => {
-    made(q, 'Lounger', p, ['', 'white', (s, on) => { for (const r of [-1.3, 1.3]) { box(s, on, [r - .46, r + .46], [.3, .52], [-.4, 2], OPEN); body(s, ([[-.46, .3, -1.35], [.46, .3, -1.35], [.46, .3, -.4], [-.46, .3, -.4], [-.46, 1.15, -1.35], [.46, 1.15, -1.35], [.46, .52, -.4], [-.46, .52, -.4]] as const).map(([a, u, o]) => on([a + r, u, o])), OPEN); } }]);
+    made(q, 'Lounger', p, ['', 'white', (s, on) => { for (const r of [-1.3, 1.3]) { box(s, on, [r - .46, r + .46], [.3, .52], [-.4, 2], OPEN); for (const o of [-.9, 1.5]) box(s, on, [r - .4, r + .4], [-.2, .31], [o, o + .14], WALLS); for (const o of [-.9, 1.5]) box(s, on, [r - .4, r + .4], [-.2, .31], [o, o + .14], WALLS); body(s, ([[-.46, .3, -1.35], [.46, .3, -1.35], [.46, .3, -.4], [-.46, .3, -.4], [-.46, 1.15, -1.35], [.46, 1.15, -1.35], [.46, .52, -.4], [-.46, .52, -.4]] as const).map(([a, u, o]) => on([a + r, u, o])), OPEN); } }]);
   });
   // the bathing cabins against the wall, the lifeguards' tower, boards for hire, boats drawn up
   z.repeat(Array.from({ length: 12 }, (_, i) => sand(226 + i * 3, 2.2)), (q, p) => made(q, 'Cabin', p,
@@ -139,10 +139,10 @@ function town(z: Zone, { plan, town: stock }: Site): void {
   // the front row: one line of fronts 25 m behind the wall, higher and higher to the hotel, then down towards the cape; trees in its gaps
   stock.stand('slab flats', at(104, 35)); stock.stand('stepped flats', at(147, 35)); hotel(plan.zone('Hotel'), 'Hotel', at(213, 46));
   stock.stand('bow flats', at(272, 36)); stock.stand('small flats', at(302, 32.8)); stock.stand('tall villa', at(350, 34));
-  for (const s of [80, 125.5, 169, 252, 290.5]) { tree(z, s + 1, 34, 11); tree(z, s - 1, 45, 10); }
+  for (const s of [80, 125.5, 169, 252, 290.5]) { tree(z, s + 1, 34, 11); if (s > 80) tree(z, s - 1, 45, 10); }
   // and before them all a row of round trees along the pavement, each between two of the pines
   for (let s = 87.5; s < 350; s += EACH) if (Math.abs(s - 213) > 20) tree(z, s, 21.4, 8.4);
-  made(z, 'Hotel name', [...framed(at(213, 46) as unknown as Place)([-8, 0, 9.2]), at(213, 46)[3]], ['', 'white', (s, on) => word(s, on, 36.6, 5)]);
+  made(z, 'Hotel name', [...framed(at(213, 46) as unknown as Place)([-8, 0, 9.2]), at(213, 46)[3]], ['', 'letter-white', (s, on) => word(s, on, 36.6, 5)]);
   // a small park in the last gap: eight trees in two rows
   for (const s of [318, 323, 328, 333]) for (const d of [31, 38]) tree(z, s, d, 8.4);
   // houses and gardens behind it, where one sees between the fronts and over them
@@ -161,7 +161,7 @@ function word(s: Surface, on: Frame, foot: number, high: number): void {
 function cape(z: Zone, { town: stock }: Site): void {
   // the lighthouse on its tip, white under a red cap, with the keeper's house
   const [x, y, q] = [-251, 14.6, -165], ring = (part: string, paint: string, outline: readonly (readonly [number, number])[], sides = 10): void => z.turned(`Lighthouse${part}`, paint, [x, q], outline, { y, sides, ...SEEN });
-  ring(' foot', 'stone-pale', [[4.8, -5], [4.5, 1], [3, 1]]); ring('', 'white', [[3.3, 1], [2.2, 19]]); ring(' gallery', 'white', [[2.2, 18.4], [3.6, 19.5], [3.6, 19.9]]); ring(' rail', 'rail-white', [[3.5, 20.9], [3.5, 21.1]]); ring(' glass', 'glass-dark', [[1.8, 19.9], [1.8, 23.2]], 8); ring(' cap', 'roof-clay', [[2.4, 23.1], [2.4, 23.4], [.1, 25.6]], 8);
+  ring(' foot', 'stone-pale', [[4.8, -5], [4.5, 1], [3, 1]]); ring('', 'white', [[3.3, 1], [2.2, 19]]); ring(' gallery', 'white', [[2.1, 18.4], [3.6, 19.5], [3.6, 20.5], [3.4, 20.5], [3.4, 19.9], [1.7, 19.9]]); ring(' glass', 'glass-dark', [[1.8, 19.85], [1.8, 23.2]], 8); ring(' cap', 'roof-clay', [[1.7, 23.1], [2.4, 23.1], [2.4, 23.4], [.1, 25.6]], 8);
   made(z, 'Keeper house', [-263, 17.4, -158, 78], ['', 'white', (s, on) => { box(s, on, [-6, 6], [-3, 4.4], [-4, 4], WALLS); for (const k of [-1, 1]) body(s, ([[k * 5.9, 4.4, -4], [k * 6, 4.4, -4], [k * 6, 4.4, 4], [k * 5.9, 4.4, 4], [k * 5.9, 7, 0], [k * 6, 7, 0], [k * 6, 7, 0], [k * 5.9, 7, 0]] as const).map(c => on(c)), [k > 0 ? 1 : 3]); }],
     ['roof', 'roof-clay', (s, on) => { for (const k of [-1, 1]) body(s, ([[-6.5, 4.1, k * 4.6], [6.5, 4.1, k * 4.6], [6.5, 7, 0], [-6.5, 7, 0], [-6.5, 4.35, k * 4.6], [6.5, 4.35, k * 4.6], [6.5, 7.3, 0], [-6.5, 7.3, 0]] as const).map(c => on(c)), [0, 4]); }], ['window', 'glass-dark', (s, on) => { for (const r of [-3.6, 0, 3.6]) box(s, on, [r - .7, r + .7], [1.4, 3.3], [4, 4.16], [2]); }]);
   // the street's last turn: a round place with a few cars, and a roofed deck from which one watches the waves

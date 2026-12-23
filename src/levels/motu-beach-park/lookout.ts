@@ -46,7 +46,7 @@ function reservoir(site: Site): void {
   // (it begins on the gate's own bank and lies a hand's breadth over the upright side in which that one ends, or a wheel would feel it)
   const g = GATE.points, from = g.length - 3, over = [.03, .05, .09, .08, .07, .06, .05, .04], turn: Curve = { closed: false, points: [...g.slice(from), ...[.2, .42, .64, .82, 1].map(t => [C.lerp(-27, -28.6, t) + .03, y, C.lerp(83.4, 89, t)] as Point)].map((p, i) => [p[0], y + over[i], p[2]] as Point) }, soft = (a: number, b: number) => (_t: number, _p: Point, i: number): number => C.lerp(a, b, C.ramp(i, 2, 5));
   z.wall('West gate', 'concrete-mid', turn, { down: 'right', to: (_t, _p, i) => Y.landing + C.lerp(over[i] * .8, .022, C.ramp(i, 2, 4)), steepest: soft(30, 22), crown: soft(3, 9), foot: soft(5, 6) }); z.face('West gate lip', 'concrete-mid', turn, y - .06, 'left', { solid: false, shadow: false });
-  z.ground('Road end', 'promenade', C.lift(C.plot([-38.5, 0, 79.7], [-37, 0, 79.9], [-37.4, 0, 84.4], [-37.6, 0, 84.4]), Y.landing + .012)); z.face('Road end', 'stone', C.straight([-38.5, Y.landing + .012, 79.7], [-37, Y.landing + .012, 79.9], 9), Y.landing - 1.6, 'right');
+  z.ground('Road end', 'promenade', C.lift(C.plot([-38.5, 0, 79.7], [-37, 0, 79.9], [-37.4, 0, 84.4], [-37.6, 0, 84.4]), Y.landing + .012)); z.face('Road end', 'stone', C.straight([-38.5, Y.landing + .012, 79.7], [-37, Y.landing + .012, 79.9], 9), Y.landing - 1.6, 'left');
   // (at its other end, beside the gate's pier, it ends in a cheek to grind down on, and behind that a planted bank closes the corner, high
   // enough that a wheel rolls back over the cheek)
   P.ledge(z, 'Gate cheek', PALE, C.curve([[-19.6, y + .18, 74.36], [-19.9, y + .2, 74.12], [-20.41, y + .2, 73.72], [-20.98, y - .08, 73.28], [-22.42, y - 1.14, 72.15], [-23.86, y - 2.19, 71.02], [-24.33, y - 2.5, 70.66], [-25.32, y - 2.96, 69.88], [-26.3, y - 3.08, 69.12]]), { width: .8, base: (_, p) => p[1] - 1.5 });
@@ -83,7 +83,7 @@ function walk(site: Site): void {
   // (from the belvedere to the last table the floors reach the garden wall: no hill is left under them, and nothing that would grow on it)
   const behind = C.offset(GARDEN_WALL, .95, 'right'), from = C.reach(behind, -40.6, 95.2).s, to = C.reach(behind, 22, 101.4).s;
   site.keep(C.lift(C.plot([-40, 0, 94.4], [-38.2, 0, 86.6], [-31, 0, 88.8], C.part(LIP, 1, LONG * .9), C.reverse(C.part(behind, from, to))), 60));
-  z.repeat(palms.map(m => before(m, 1.65, m * 40)), (q, p) => treePit(q, 'Palm', at(p), { tree: 'palm', rise: 13 }));
+  z.repeat(palms.map(m => before(m, 1.65, m * 40)), (q, p) => treePit(q, 'Palm', at(p), { tree: 'palm', rise: 13, kerb: .1 }));
   z.palm([22.3, Y.rim + 1.6, 100.7], 13.4, 60);
   site.town.stand('seat', ...palms.slice(0, 3).map(m => before(m + 4.8, 1.2))); site.town.stand('bin', before(82.2, .9), before(98.2, .9));
   const [x, y, q, way] = before(103.5, 3.4); kiosk(z, 'Kiosk', [x, y + .1, q, way], { down: .6 });
@@ -110,7 +110,7 @@ function belvedere(site: Site): void {
 function gate(site: Site): void {
   const z = site.plan.zone('Start gantry'), [x, y, q] = [-12.7, 21.6, 69.6];
   for (const [k, base] of [[-1, 17], [1, 15]] as const) z.box('Gantry pier', { top: 'trim', side: 'concrete' }, [x + k * 6.5, q], [1.7, 3], y + .02, base);
-  gantry(z, 'Start gantry', [x, y, q, 180], { wide: 12.4, clear: 4.6 });
+  gantry(z, 'Start gantry', [x, y, q, 180], { wide: 12.4, clear: 5.6 });
 }
 
 /** THE BAND SHELL: a round bank to turn in, open to the shore, with a stage behind its lip; along the wall behind that stand THE FINS, slabs
@@ -123,7 +123,7 @@ function bandShell(site: Site): void {
   // (the stage begins a finger behind the shell's lip, under the coping, or their sides would lie in one plane)
   const deck = C.plot(C.circle(cx, cz, r + .05, { y: top, from: 155, to: 26, step: 1.1 }), [E[0], top, 58.6], [-24.4, top, 61.4], C.lift(C.offset(C.slice(inner(), [-25.6, 63], [-33.4, 55.4]), .9, 'right'), top), [-32.6, top, 51.6]);
   // (it has no front: that would stand a hand behind the shell's lip and stop whoever rides up it)
-  z.ground('Stage', 'deck', deck, [], { spacing: 4 }); z.face('Stage', 'concrete-dark', C.curve([...deck.points.slice(lip.points.length - 1), deck.points[0]]), -.3, 'left'); site.keep(level(deck, top), { slope: 2.6, ledge: .2 }); site.keep(level(C.plot([-30.6, 0, 48.6], [-18.6, 0, 48.6], C.reverse(lip)), -.2), { slope: 2, ledge: .1 });
+  z.ground('Stage', 'deck', deck, [], { spacing: 4 }); z.face('Stage', 'concrete-dark', C.curve([...deck.points.slice(lip.points.length - 1), deck.points[0], lip.points[0]]), -.3, 'left'); site.keep(level(deck, top), { slope: 2.6, ledge: .2 }); site.keep(level(C.plot([-30.6, 0, 48.6], [-18.6, 0, 48.6], C.reverse(lip)), -.2), { slope: 2, ledge: .1 });
   // the fins: [where, how thick, how high, its foot, which way it stands out from the wall]
   const fins: Fin[] = [], stand = (m: number, out: number, high: (y: number) => number, base = 0): void => { const p = C.pointAt(cliff, m), q = C.pointAt(cliff, m + .5), l = Math.hypot(q[0] - p[0], q[2] - p[2]), way: XZ = [-(q[2] - p[2]) / l, (q[0] - p[0]) / l]; fins.push([p[0] + way[0] * out, p[2] + way[1] * out, high(p[1]), base, way]); };
   for (let m = 5.22; m < 36.6; m += 1.62) stand(m, .5, y => y * .86, m < 14 ? top - .2 : 0);
@@ -132,8 +132,15 @@ function bandShell(site: Site): void {
   for (const [x, q, high, base, [u, v]] of fins) { const at = (a: number, o: number, y: number): Point => [x - v * a + u * o, y, q + u * a + v * o], w = .17, d = .62; body(slabs, [...[[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, o]) => at(a, o, base - .3)), ...[[-w, -d], [w, -d], [w, d * .5], [-w, d * .5]].map(([a, o]) => at(a, o, high))], [0, 1, 2, 3, 4]); }
   z.put('Fins', 'concrete', slabs);
   P.ledge(z, 'Shore ledge', PALE, C.straight([-35.4, .5, 49.7], [-46, .5, 49.7], 4), { width: 1, base: 0, edges: 'right' });
+  // (behind the ledge and on to the stage a planted bed as high as the ledge, or whoever comes over it falls into a pocket between two fins)
+  const row = fins.filter(f => f[0] > -46.4 && f[3] === 0).sort((a, b) => a[0] - b[0]), corner: Point = [-30.06, .46, 50.24];
+  z.block('Shore bed', { top: 'grass', side: 'stone-pale' }, C.plot([row[0][0], .46, 50.05], corner, [-32.4, .46, 51.7], C.reverse(C.curve(row.map(([x, q, , , [u, v]]): Point => [x - u * .8, .46, q - v * .8])))), -.1);
+  z.loft('Shore bed kerb', 'trim', C.straight([-35.4, .46, 50.17], corner, 3), [[-.03, -.5], [-.03, .05], [.22, .05], [.22, -.05]], { closed: false, crease: 1 });
+  row.slice(1, -1).forEach(([x, q], i) => z.plant('fern', [(x + row[i][0]) / 2, .44, (q + row[i][1]) / 2 + .1], .62 + (i > 4 ? .3 : 0), i * 67));
+  z.plant('flowers', [-31.7, .44, 50.8], .7); z.plant('broadleaf', [-32.9, .44, 51.6], .9, 40); z.plant('flowers', [-36.4, .44, 50.9], .7, 90);
+  const trunk = surface(); body(trunk, [.4, 4].flatMap(y => ([[-.46, -.46], [.46, -.46], [.46, .46], [-.46, .46]] as const).map(([a, b]): Point => [-34.5 + a, y, 51.5 + b])), [0, 1, 2, 3, 4]);
+  z.tree([-34.5, .42, 51.5], 10.1); z.put('Shore tree trunk', 'white', trunk, { visible: false });
   site.town.stand('seat', [-24.4, top, 57.4, 0]);
-  treePit(z, 'Shore tree', [-34.2, 0, 51.1], { tree: 'shade', rise: 10.5 });
   // (on the spillway's other side the terraces' bed fills the corner between them)
   z.block('Corner bed', { top: 'grass', side: 'stone-pale' }, C.plot([-.4, .39, 46.2], [.84, .39, 46.25], [-.05, .39, 49.1], [-.3, .39, 49.7], [-1.2, .39, 50], [-1.1, .39, 49]), -.6);
   z.plant('broadleaf', [.3, .34, 48.6], .8, 40); z.plant('fern', [-.1, .36, 47], .55, 110); z.plant('flowers', [.9, .4, 47.6], .8);
@@ -197,7 +204,7 @@ function grove(site: Site): void {
   const way = C.flow([[-36, 77.4], [-42, 76.2], [-48, 74.6], [-54, 74.2], [-60, 75]], { y: 0, most: 2.2 }), [near, far] = (['left', 'right'] as const).map(side => C.lift(C.offset(way, t => C.lerp(1.2, 2.3, C.ramp(t, .8, .95)), side), (_, p) => swelling(p[0], p[2])));
   z.ground('Grove path', 'terrace', C.plot(near, C.reverse(far)), [], { spacing: 9 });
   z.ground('Planted bed', 'grass', C.plot(road, [-36.5, 19.08, 80.1], near, C.reverse(far), [-35.6, 19.08, 74.1], shore), [], { spacing: 4, rock: true, relief: swelling }); site.keep(bed, { under: .9, ledge: .5, slope: 1.6 }); // (the hill goes on under it: from under the road's arches one would see in)
-  for (const [x, q, rise] of [[-53.3, 78.4, 27], [-60.4, 77.2, 31], [-67.4, 75.4, 26]] as const) z.pine(on(x, q), rise, x * 40);
+  for (const [x, q, rise] of [[-53.3, 78.4, 27], [-60.4, 77.2, 31]] as const) z.pine(on(x, q), rise, x * 40);
   for (const [x, q, rise] of [[-39.4, 79, 14], [-39.8, 74.8, 13], [-46.4, 78.6, 16]] as const) z.palm(on(x, q), rise, x * 40);
   for (const [x, q, rise] of [[-48.4, 77.6, 6.2], [-45, 70.4, 5.6]] as const) z.round(on(x, q), rise, x * 40);
   z.repeat([4, 11, 18, 25].map((m): Stand => { const p = C.pointAt(C.offset(way, 1.5, 'right'), m); return [p[0], swelling(p[0], p[2]), p[2], 190]; }), (q, p) => pathLight(q, 'Path light', at(p), { solid: false }));

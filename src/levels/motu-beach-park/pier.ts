@@ -182,14 +182,13 @@ function below(z: Zone): void {
   z.block('Landing', { top: 'trim', side: 'stone' }, C.plot([-79.4, .1, -81.8], [-75.2, .1, -80.3], [-75.9, .1, -82.8], [-76.2, .1, -85.6], [-78.6, .1, -86.4], [-80, .1, -85.2]), SEA - 3);
   for (const [x, y, q, size, seed] of [[-79, -3.3, -87.3, 3, 3], [-80.2, -5, -89.4, 2.7, 5], [-81.6, -6, -91.6, 2.9, 8]] as const) rock(z, 'Shore rock', [x, y, q, seed * 40], { size, seed, rock: true });
 }
-/** One boat lies on the sand beside the pier. */
-const DRAWN_UP: Place = [-103.4, -3.7, -55.4, 48];
-
 /** What hangs and floats about a pier: a life ring on two of the lamps, rods in their stands, a ladder down to the water, rowing boats, and the buoys round the bathing water. */
 function afloat(z: Zone): void {
   for (const [s, r] of [LAMPS[0], LAMPS[2]]) for (const [i, paint] of ['coral', 'white', 'coral', 'white'].entries()) z.tube('Life ring', paint, C.curve([0, 1, 2, 3].map(k => { const w = (i * 3 + k) * Math.PI / 6; return at(s - .28, r + Math.cos(w) * .5, 1.9 + Math.sin(w) * .5); })), .13, { sides: 5, solid: false, shadow: false });
-  z.repeat([...[[10, -15.4, 338], [33, 18.6, 12], [48.1, 61.3, 205]].map(([s, r, way]) => { const [x, , q] = at(s, r); return [x, SEA, q, way] as const; }), DRAWN_UP], (b, p) => rowingBoat(b, 'Rowing boat', p as Place));
-  const ashore = framed(DRAWN_UP); z.block('Rowing boat body', { top: 'white', side: 'white' }, C.curve(([[-.8, -2.2], [.8, -2.2], [.8, 1.4], [0, 2.7], [-.8, 1.4]] as const).map(([r, o]) => ashore([r, .5, o])), true), SEA, { visible: false });
+  z.repeat([[10, -15.4, 338], [33, 18.6, 12], [48.1, 61.3, 205]].map(([s, r, way]) => { const [x, , q] = at(s, r); return [x, SEA, q, way] as const; }), (b, p) => rowingBoat(b, 'Rowing boat', p as Place));
+  // (one more has just been drawn up on the west beach, her stern still at the water)
+  const ashore: Place = [-111.5, -3.68, 13, 84], sand = framed(ashore); rowingBoat(z, 'Rowing boat', ashore, .33);
+  z.block('Rowing boat body', { top: 'white', side: 'white' }, C.curve(([[-.8, -2.2], [.8, -2.2], [.8, 1.4], [0, 2.7], [-.8, 1.4]] as const).map(([r, o]) => sand([r, .5 + .33 * o, o])), true), SEA, { visible: false });
   for (const s of [32.3, 36.3]) {
     for (const d of [-.5, .5]) z.tube('Rod stand', 'rail-white', line([s + d, 14.1, -.3], [s + d, 14.1, 1.15]), .05, { sides: 4, solid: false }); z.tube('Rod stand', 'rail-white', line([s - .55, 14.1, 1.1], [s + .55, 14.1, 1.1]), .05, { sides: 4, solid: false });
     for (const d of [-.36, 0, .36]) z.tube('Rod', 'dark', line([s + d, 13.95, .42], [s + d * 1.5, 16.2, 3.6], [s + d * 1.9, 18.1, 5.5]), t => .032 - .02 * t, { sides: 3, solid: false, shadow: false });
@@ -199,13 +198,13 @@ function afloat(z: Zone): void {
   for (let i = 0; i < 9; i++) z.tube('Ladder', 'rail-white', line([33.2, 14.12, -.3 - i * .85], [33.8, 14.12, -.3 - i * .85]), .04, { sides: 3, solid: false });
 }
 
-/** A rowing boat 5 metres long, two planks to sit on: its place is the water, or .15 over the sand. */
-function rowingBoat(z: Zone, name: string, place: Place): void {
-  const at = framed(place), RIBS = [[-2.2, .66, .52], [-1.1, .86, .44], [.3, .88, .46], [1.5, .62, .58], [2.2, .3, .7], [2.7, .04, .84]] as const, flat = (c: number, k: number): [number, number] => [c, k];
+/** A rowing boat 5 metres long, two planks to sit on: its place is the water, or .15 over the sand. (`climb`: how much her bow rises on a metre, drawn up on a beach.) */
+function rowingBoat(z: Zone, name: string, place: Place, climb = 0): void {
+  const on = framed(place), at = ([r, u, o]: readonly [number, number, number]): Point => on([r, u + climb * o, o]), RIBS = [[-2.2, .66, .52], [-1.1, .86, .44], [.3, .88, .46], [1.5, .62, .58], [2.2, .3, .7], [2.7, .04, .84]] as const, flat = (c: number, k: number): [number, number] => [c, k];
   const outside = RIBS.map(([a, w, h]) => ([[-w, h], [-w * .93, h * .4], [-w * .5, -.14], [0, -.18], [w * .5, -.14], [w * .93, h * .4], [w, h]] as const).map(([r, u]) => at([r, u, a])));
   const inside = RIBS.map(([a, w, h]) => { const v = Math.max(.01, w - .09); return ([[-v, h], [-v * .9, h * .42], [-v * .5, .06], [0, .04], [v * .5, .06], [v * .9, h * .42], [v, h]] as const).map(([r, u]) => at([r, u, Math.max(-2.1, Math.min(a, 2.55))])); });
-  z.put(name, 'hull', [net(outside, -1, flat), net([outside[0], outside[0].map(() => at([0, .52, -2.2]))], -1, flat)], { solid: false });
-  z.put(`${name} inside`, 'deck-pale', [net(inside, 1, flat), net([inside[0], inside[0].map(() => at([0, .52, -2.1]))], 1, flat)], { solid: false, shadow: false });
+  z.put(name, 'hull', [net(outside, -1, flat), net([outside[0], outside[0].map(() => at([0, .52, -2.2]))], 1, flat)], { solid: false });
+  z.put(`${name} inside`, 'deck-pale', [net(inside, 1, flat), net([inside[0], inside[0].map(() => at([0, .52, -2.1]))], -1, flat)], { solid: false, shadow: false });
   z.put(`${name} rim`, 'timber', [0, 6].map(k => net(outside.map((o, i) => k ? [inside[i][k], o[k]] : [o[k], inside[i][k]]), 1, flat)), { solid: false, shadow: false });
   const wood = surface(); for (const a of [-1.2, .3]) box(wood, at, [-.74, .74], [.24, .32], [a - .17, a + .17]); box(wood, at, [-.67, .67], [.5, .55], [-2.23, -2.08]); z.put(`${name} seat`, 'timber', wood, { solid: false });
 }

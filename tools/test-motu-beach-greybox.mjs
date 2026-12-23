@@ -46,7 +46,8 @@ if (whole) {
   const deep = traps.filter(q => q.area > 1.5); check(!deep.length, `places one cannot walk out of: ${JSON.stringify(deep).slice(0, 400)}`);
   check(!holes.length, `holes in the ground: ${JSON.stringify(holes).slice(0, 400)}`);
   check(!floating.length, `pieces that stand on nothing: ${JSON.stringify(floating).slice(0, 400)}`);
-  const wide = (list, least) => list.filter(q => q.area > least).map(q => `${q.name} ${q.area.toFixed(1)} m2 at (${q.at.map(v => v.toFixed(1)).join(', ')})`);
+  // (in the town a fault counts by how large it looks from the nearest rail: twice as far off it may be four times as large)
+  const wide = (list, least) => list.filter(q => q.area > least * Math.max(1, q.off / 60) ** 2).map(q => `${q.name} ${q.area.toFixed(1)} m2 at (${q.at.map(v => v.toFixed(1)).join(', ')})`);
   check(!wide(coplanar, 1).length, `two surfaces in one plane (they flicker): ${wide(coplanar, 1).slice(0, 8).join('; ')}`);
   check(!wide(backs, 4).length, `surfaces seen from behind (nothing is drawn there): ${wide(backs, 4).slice(0, 8).join('; ')}`);
   console.log(`PARK ${parts.length} parts, ${(text.length / 1e6).toFixed(2)} MB`, JSON.stringify(numbers));

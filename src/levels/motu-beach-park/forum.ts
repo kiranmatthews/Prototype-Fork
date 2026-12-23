@@ -160,9 +160,7 @@ export function forum({ plan, town }: Site): void {
   stage(z, [...f(25.3, 13.7, 0), 45.9]);
   // On the east shoulder tables look out over the arena, and the big screen to the stands
   z.repeat([-58.6, -54, -49.4].map(q => [42.1, Y.bank, q, 90]), (q, p) => cafeTable(q, 'Table', p as Place, { chairs: 3, parasol: true }));
-  screen(z, 'Screen', [40.2, Y.bank, -40.4, 101], { wide: 9.6, tall: 5.4, clear: 2.8 });
-  // (from behind it is white cloth between white trusses)
-  const from = framed([40.2, Y.bank, -40.4, 101]); z.quad('Screen cloth', 'white', [from([4.78, 2.84, -.19]), from([-4.78, 2.84, -.19]), from([-4.78, 8.16, -.19]), from([4.78, 8.16, -.19])], { shadow: false });
+  screen(z, 'Screen', [40.2, Y.bank, -40.4, 101], { wide: 9.6, tall: 5.4, clear: 2.8, lines: ['FINALS', '91.50', 'RUN 2'] });
   // The town's seats and lamps, at the edges
   town.stand('seat', [...f(45.2, 14.4, 0), 45.9], [18.9, Y.bank, -33.5, 0]);
   town.stand('lamp', [...f(48.6, 14.6, 0), 45.9], [43, Y.bank, -62.8, 270]);

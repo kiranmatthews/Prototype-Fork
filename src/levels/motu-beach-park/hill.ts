@@ -101,7 +101,7 @@ function pile(z: Zone, site: Site): Rock {
   // (and an island of a few faces that is left somewhere under a floor)
   const root = points.map((_, i) => i), top = (i: number): number => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }; for (const [a, b, c] of seen) { root[top(b)] = top(a); root[top(c)] = top(a); }
   const many = new Map<number, number>(); for (const f of seen) many.set(top(f[0]), (many.get(top(f[0])) ?? 0) + 1);
-  // its paints: grass, stone where it was cut too steep for that, sand where it runs out into the sea
+  // its paints: grass, stone where it was cut too steep for that, sand where it runs out under a beach (not where the street goes round it)
   // (out of bounds is whatever lies beyond the garden wall with all of its corners)
   const away = points.map(p => C.inside(GARDENS, p[0], p[2]) || C.inside(BANK, p[0], p[2]) || C.reach(GARDEN_WALL, p[0], p[2]).distance < .1);
   const coats = new Map<string, { s: Surface; ids: Map<number, number> }>(), grid = new Map<string, [number, number, number][]>();

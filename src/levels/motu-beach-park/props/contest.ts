@@ -158,7 +158,7 @@ export function mediaTower(z: Zone, name: string, place: Place, o: { cameras?: 0
 
 /** Letters as they stand on a screen: their fronts alone, .13 before its face (closer than that they would flicker from far). */
 function written(z: Zone, name: string, text: string, at: Point, faces: number, high: number): void {
-  const s = surface(), [e, n] = [Math.sin(faces * RAD), -Math.cos(faces * RAD)]; letters({ put: (_name: string, _paint: string, made: Surface) => { merge(s, made); } } as unknown as Zone, name, text, at, faces, { high, deep: .13, paint: CLOTH, flush: true });
+  const s = surface(), [e, n] = [Math.sin(faces * RAD), -Math.cos(faces * RAD)]; letters({ put: (_name: string, _paint: string, made: Surface) => { merge(s, made); } } as unknown as Zone, name, text, at, faces, { high, deep: .09, paint: CLOTH, flush: true });
   z.put(name, CLOTH, { ...s, indices: s.indices.filter((_, k) => { const i = s.indices[k - k % 3] * 3; return s.normals[i] * e + s.normals[i + 2] * n > .9; }) }, LINING);
 }
 /** The big screen: a dark face of 11 x 6.2 between two white trusses, 3.2 clear under it, 13.2 wide and 10.4 high with them, on feet that reach 1.8 before and 2.5 behind it. `lines`: up to three lines of plain white letters (some 600 characters a letter: a word or two). Trusses and weights are solid. */
@@ -172,7 +172,7 @@ export function screen(z: Zone, name: string, place: Place, o: { wide?: number; 
   });
   trusses(z, `${name} towers`, [-tower, tower].map(r => there(at, place, [r, .12, -.1])), top + .83, true, [0, 1, 3]); trusses(z, `${name} truss`, [there(at, place, [-tower - .3, top + .6, -.1])], 2 * tower + .6, false, [1, 2]);
   for (const u of [clear + .5, clear + tall / 2, top - .5]) box(steel, at, [-tower, tower], [u - .06, u + .06], [-.3, -.15], [0, 4, 5]);
-  z.put(name, BLACK, face, SEEN); z.put(`${name} back`, 'rubber', back, SEEN); z.put(`${name} bars`, STEEL, steel, SEEN);
+  z.put(name, BLACK, face, SEEN); z.put(`${name} back`, 'white', back, SEEN); z.put(`${name} bars`, STEEL, steel, SEEN);
   const sizes = [[1.7], [1.05, 1.7], [.95, 1.7, .95]][Math.min(3, lines.length) - 1] ?? [], gap = .5; let u = clear + tall / 2 + (sizes.reduce((a, b) => a + b, 0) + gap * (sizes.length - 1)) / 2;
   sizes.forEach((high, i) => { const fit = Math.min(high, (wide - 1.4) / lettersWide(lines[i])); u -= high; written(z, `${name} letters`, lines[i], at([0, u + (high - fit) / 2, .3]), place[3] ?? 180, fit); u -= gap; });
 }

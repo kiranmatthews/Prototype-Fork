@@ -191,6 +191,8 @@ if (want('cracks')) {
 // ---- backs and coplanar pairs, from points strewn over every surface
 const SKY = [.2, .6, 1.1].flatMap(up => Array.from({ length: 12 }, (_, i) => [Math.cos(i * Math.PI / 6) * Math.cos(up), Math.sin(up), Math.sin(i * Math.PI / 6) * Math.cos(up)]));
 const EYES = (() => { const cells = new Map(); for (const [x, y, z] of lines.flatMap(nodesOf)) { const at = [x, y + 3, z], key = `${Math.floor(at[0] / 40)},${Math.floor(at[2] / 40)}`; if (!(cells.get(key)?.[1] >= at[1])) cells.set(key, at); } return [...cells.values()]; })();
+/** How far a place is from the nearest rail or coping. */
+const offLines = at => EYES.length ? Math.min(...EYES.map(e => Math.hypot(e[0] - at[0], e[2] - at[2]))) : 0;
 /** The side of a face from which its back is seen (`n`: where the face itself looks). */
 const sideOf = ([x, y, z]) => y > .75 ? 'underside' : y < -.75 ? 'top' : ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(Math.atan2(-x, z) / (Math.PI / 4) + 8) % 8];
 if (want('backs') || want('coplanar')) {
@@ -215,8 +217,8 @@ if (want('backs') || want('coplanar')) {
     }
   });
   if (where) for (const [kind, list] of [['back', backs], ['one plane', flat]]) for (const q of list) if (q.key.toLowerCase().includes(where.toLowerCase())) console.log(`  ${kind}: ${q.key}: ${q.size.toFixed(2)} m2 at (${q.at.map(v => v.toFixed(2)).join(', ')})${q.open ? `, open to the ${q.open}` : ''}`);
-  if (want('backs')) { const g = group(backs).filter(q => q.sum > .4); out.backs = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at, open: q.best.open })); say('BACKS THAT CAN BE SEEN (m2 by body; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'back']); }
-  if (want('coplanar')) { const g = group(flat).filter(q => q.sum > .15); out.coplanar = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at })); say('TWO SURFACES IN ONE PLANE (m2; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'flicker']); }
+  if (want('backs')) { const g = group(backs).filter(q => q.sum > .4); out.backs = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at, open: q.best.open, off: offLines(q.best.at) })); say('BACKS THAT CAN BE SEEN (m2 by body; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'back']); }
+  if (want('coplanar')) { const g = group(flat).filter(q => q.sum > .15); out.coplanar = g.map(q => ({ name: q.key, area: q.sum, at: q.best.at, off: offLines(q.best.at) })); say('TWO SURFACES IN ONE PLANE (m2; one place)', g, q => `${q.key}: ${f1(q.sum)} m2, e.g. (${q.best.at.map(f1).join(', ')})`); for (const q of g) marks.push([q.best.at, 'flicker']); }
 }
 // ---- floating
 if (want('floating')) {
