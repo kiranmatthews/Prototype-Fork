@@ -38,6 +38,9 @@ export interface EncounterRider {
   /** The rail he is grinding, and how far along it (m from its first point); null and 0 off the rails. */
   readonly rail: Rail | null;
   readonly railDistance: number;
+  /** The rail he is walking like a tightrope, having run on to it off the end of the ground (`Rail.runOn`); null
+   * otherwise. He is then neither `supported` nor `holding`: what lies under a man on a wire is asked of the wire. */
+  readonly walking: Rail | null;
   /** Speed along his heading (m/s; along the rail in a grind), and up. */
   readonly speed: number;
   readonly verticalSpeed: number;
@@ -63,10 +66,20 @@ export interface EncounterRider {
    * grind exit. Launches a rider who is not on one. */
   throwOff(up: number, forward: number): void;
   /** Carry the grind he is in straight on to a rail that lies along the one he is riding, rising to it as he would to
-   * any catch: the same grind, its speed and needle kept. False if he is not grinding, or it is out of reach. */
+   * any catch: the same grind, its speed and needle kept. One who is walking his rail is caught by it, on his board.
+   * False if he is on none, or it is out of reach. */
   carryOnto(rail: Rail): boolean;
+  /** Knock the needle of the grind he is in this much further over (the whole arc is 1), the way it already leans: it is
+   * flung there in about a fifth of a second, to .94 of the arc at the most, and is the thumb's to stop: one that was half
+   * over already throws him if he lets it. Nothing off the rails. */
+  unsettle(push: number): void;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;
+  /** Let a rider who is on the ground go `by` metres across it, toward +x or away, up or down whatever slope is there: rolling,
+   * not pushed. A board points where that and its own speed take it between them, and has the height it gives up as speed. */
+  slide(by: number): void;
+  /** Bring the board he is rolling or flying on round toward (x, z), by no more than `most` radians: as the stick turns it, its speed kept. */
+  turn(x: number, z: number, most: number): void;
   /** Take the way off a rider who is on the ground: the share of his speed he keeps this step, 0 to stand him still. */
   slow(keep: number): void;
   /** Turn an air round against something hard: it leaves with this velocity (level space). */

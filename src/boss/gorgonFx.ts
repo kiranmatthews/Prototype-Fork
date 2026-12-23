@@ -1,14 +1,17 @@
 import * as THREE from 'three';
-import { clamp, Dice } from './gorgonKit';
+import { clamp, Dice, smooth } from './gorgonKit';
 import { LANE_GAP, laneX } from './gorgonLanes';
+import { BEND_GLSL, FLAT, LIP_ACROSS } from './gorgonSides';
+import type { Snake } from './gorgonSnake';
 
 // What the fight throws in the air and paints on the line: pooled sparks and scraps, the mark a blow
-// leaves on a lane before it lands, and the ring a hit sends out. Gold means ride it; this pink means leave.
+// leaves on a lane before it lands, the ring a hit sends out, and the light round what comes at him along what he
+// rides. Gold means ride it, or be here; pink means leave; red means hop it.
 
 const COUNT = 420;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-export const DANGER = new THREE.Color(0xff2f7e), RIDE = new THREE.Color(0xffb02e);
+export const DANGER = new THREE.Color(0xff2f7e), RIDE = new THREE.Color(0xffb02e), HOP = new THREE.Color(0xff2a12);
 
 export interface Burst { count: number; speed: number; size?: number; up?: number; life?: number; color: THREE.ColorRepresentation; to?: THREE.ColorRepresentation;
   gravity?: number; along?: number; spread?: number; }
@@ -25,8 +28,11 @@ export class Motes {
   viewer = 0;
 
   constructor(parent: THREE.Object3D, private readonly solid = false) {
-    this.mesh = new THREE.InstancedMesh(solid ? new THREE.TetrahedronGeometry(1) : new THREE.OctahedronGeometry(1),
-      solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), COUNT);
+    const material = solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    // (a scrap that flies at the lens dwindles before it is in front of everything; he is seven metres off at the nearest, and all round him keep their size)
+    if (solid) material.onBeforeCompile = shader => { shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed *= smoothstep(2.0, 6.0, -(modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z);`); };
+    this.mesh = new THREE.InstancedMesh(solid ? new THREE.TetrahedronGeometry(1) : new THREE.OctahedronGeometry(1), material, COUNT);
     this.mesh.name = solid ? 'Gorgon scraps' : 'Gorgon sparks'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 7;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < COUNT; i++) { this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, _c.set(0xffffff)); }
@@ -79,8 +85,9 @@ export class Motes {
   }
 }
 
-const MARKS = 5;
-/** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. */
+const MARKS = 4;
+/** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. An outer lane goes on
+ * up the side of the trough to the lip of it, as far as there are sides, and so does its mark. */
 export class LaneMarks {
   private readonly meshes: THREE.Mesh[] = [];
   private readonly states: { x: number; y: number; s0: number; s1: number; fuse: number; heat: number; want: number; wide: number; ride: boolean }[] = [];
@@ -88,19 +95,29 @@ export class LaneMarks {
   private readonly root = new THREE.Group();
   origin = 0;
 
-  constructor(parent: THREE.Object3D) {
+  /** `sides`: where, from one place along the line to another, the sides stand. */
+  constructor(parent: THREE.Object3D, private readonly sides: (s0: number, s1: number) => readonly [number, number]) {
     this.root.name = 'Lane marks'; parent.add(this.root);
-    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const geometry = new THREE.PlaneGeometry(1, 1, 60, 1).rotateX(-Math.PI / 2);
     for (let i = 0; i < MARKS; i++) {
       const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
-        uniforms: { uFuse: { value: 0 }, uHeat: { value: 0 }, uLength: { value: 1 }, uTime: this.time, uColor: { value: DANGER.clone() } },
-        vertexShader: 'varying vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `varying vec2 vAt; uniform float uFuse, uHeat, uLength, uTime; uniform vec3 uColor;
+        uniforms: { uFuse: { value: 0 }, uHeat: { value: 0 }, uLength: { value: 1 }, uTime: this.time, uColor: { value: DANGER.clone() },
+          uLift: { value: .3 }, uFlat: { value: new THREE.Vector2() }, uSpan: { value: new THREE.Vector2() }, uSides: { value: new THREE.Vector2() } },
+        vertexShader: `varying vec2 vAt; uniform vec2 uSpan, uSides; uniform float uLift; ${BEND_GLSL}
           void main(){
-            float side = abs(vAt.x - 0.5) * 2.0, along = vAt.y;                 // 0 at the near end, 1 at the far one
-            float edge = smoothstep(0.80, 0.96, side), ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
+            float across = mix(uSpan.x, uSpan.y, uv.x);
+            vAt = vec2(across, uv.y);
+            vec2 at = uSides.y > uSides.x ? bend(across, mix(uLift, 0.08, smoothstep(0.0, 0.6, abs(across) - ${FLAT.toFixed(2)}))) : vec2(across, uLift);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(at, position.z, 1.0);
+          }`,
+        fragmentShader: `varying vec2 vAt; uniform vec2 uFlat, uSpan, uSides; uniform float uFuse, uHeat, uLength, uTime; uniform vec3 uColor;
+          void main(){
+            float along = vAt.y;                                                  // 0 at the near end, 1 at the far one
+            vec2 rim = along > uSides.x && along < uSides.y ? uSpan : uFlat;       // from here to there across the line (m)
+            float in_ = min(vAt.x - rim.x, rim.y - vAt.x), wide = uFlat.y - uFlat.x; if (in_ < 0.0) discard;
+            float edge = 1.0 - smoothstep(0.02 * wide, 0.10 * wide, in_), ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
             float front = smoothstep(1.0 - uFuse - 0.03, 1.0 - uFuse + 0.03, along);
-            float arrow = fract(along * uLength / 2.6 + abs(vAt.x - 0.5) * 0.9 + uTime * 2.6);
+            float arrow = fract(along * uLength / 2.6 + abs(vAt.x - (uFlat.x + uFlat.y) * 0.5) / wide * 0.9 + uTime * 2.6);
             arrow = smoothstep(0.42, 0.5, arrow) * smoothstep(0.98, 0.9, arrow);
             float light = edge * 0.9 + front * (0.38 + 0.42 * arrow) + arrow * 0.10 + 0.05;
             light *= ends * uHeat * (0.82 + 0.18 * sin(uTime * 26.0) * uFuse);
@@ -127,8 +144,10 @@ export class LaneMarks {
     this.states.forEach((state, i) => {
       const mesh = this.meshes[i], uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
       mesh.visible = state.heat > .02; if (!mesh.visible) return;
-      const length = Math.max(.5, state.s1 - state.s0);
-      mesh.position.set(this.origin + state.x, state.y, -(state.s0 + length / 2)); mesh.scale.set(state.wide, 1, length); (uniforms.uColor.value as THREE.Color).copy(state.ride ? RIDE : DANGER);
+      const length = Math.max(.5, state.s1 - state.s0), left = state.x - state.wide / 2, right = state.x + state.wide / 2, [a, b] = this.sides(state.s0, state.s0 + length);
+      mesh.position.set(this.origin, 0, -(state.s0 + length / 2)); mesh.scale.set(1, 1, length); (uniforms.uColor.value as THREE.Color).copy(state.ride ? RIDE : DANGER);
+      uniforms.uLift.value = state.y; uniforms.uFlat.value.set(left, right); uniforms.uSides.value.set((a - state.s0) / length, (b - state.s0) / length);
+      uniforms.uSpan.value.set(b > a && left < -FLAT ? -LIP_ACROSS + .06 : left, b > a && right > FLAT ? LIP_ACROSS - .06 : right);
       uniforms.uFuse.value = state.fuse; uniforms.uHeat.value = state.heat; uniforms.uLength.value = length;
     });
   }
@@ -157,4 +176,49 @@ export class HitRing {
     this.mesh.scale.setScalar(this.size); (this.mesh.material as THREE.ShaderMaterial).uniforms.uAge.value = 1 - (1 - this.age) ** 2;
   }
   clear(): void { this.age = 1; }
+}
+
+/** How much of the red round a thing is left, so far ahead of him (m). It goes out as the thing gets to him: his own back hides it
+ * by then, and from there on it would be a curtain between him and the lens. */
+export const glowAhead = (metres: number): number => smooth((metres - .5) / 3);
+const GLOWS = 8;
+/** Red round what is to be hopped, and round nothing else: a soft light in the air about it, face on to the lens. It holds
+ * back what lies behind it as well as adding to it: only added to this sea and this moon it would be pink, and pink means leave. */
+export class RippleGlow {
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly heat = new THREE.InstancedBufferAttribute(new Float32Array(GLOWS), 1).setUsage(THREE.DynamicDrawUsage);
+  private count = 0;
+
+  constructor(parent: THREE.Object3D) {
+    const card = new THREE.PlaneGeometry(2, 2); card.setAttribute('heat', this.heat);
+    this.mesh = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, uniforms: { uHop: { value: HOP } },
+      // (drawn nearer than it is, and no bigger for it: a card in the middle of a thing is cut through by it, and shows it)
+      vertexShader: `attribute float heat; varying vec2 vAt; varying float vHeat;
+        void main(){ vAt = position.xy; vHeat = heat; vec4 c = modelViewMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
+          c.xy += position.xy * instanceMatrix[0].x; c.xyz *= 1.0 + instanceMatrix[1].y / c.z; gl_Position = projectionMatrix * c; }`,
+      fragmentShader: `varying vec2 vAt; varying float vHeat; uniform vec3 uHop;
+        void main(){ float q = dot(vAt, vAt); if (q >= 1.0) discard; float a = (1.0 - q) * (1.0 - q) * vHeat * 0.75;
+          gl_FragColor = vec4(uHop, 1.0);
+          #include <colorspace_fragment>
+          gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.8); }` }), GLOWS);
+    this.mesh.name = 'Red round a ripple'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    parent.add(this.mesh); this.present();
+  }
+
+  /** One at a point, `size` metres to its edge, `heat` 0..1, and `nearer` metres on this side of it, or behind it. Lit only while it is asked for every frame. */
+  at(point: THREE.Vector3, size: number, heat: number, nearer = 1): void {
+    if (heat < .02 || this.count >= GLOWS) return;
+    this.heat.setX(this.count, heat); this.mesh.setMatrixAt(this.count++, _m.makeScale(size, nearer, 1).setPosition(point));
+  }
+
+  /** One for each ripple in a snake that has been presented: all of it on this side of the ripple, and never on this side of him. */
+  take(snake: Snake, size: number, riderS: number): void {
+    if (snake.shown) for (const hump of snake.humps) { const ahead = hump.s - riderS; this.at(snake.crown(hump, _p), size, hump.heat * glowAhead(ahead), clamp(ahead - 1, 0, size * 1.6)); }
+  }
+
+  /** What was asked for since the last time, and nothing else. (All of them are drawn, the idle ones at no size: none is ever drawn for the first time in mid-fight.) */
+  present(): void {
+    for (; this.count < GLOWS; this.count++) this.mesh.setMatrixAt(this.count, ZERO);
+    this.count = 0; this.mesh.instanceMatrix.needsUpdate = this.heat.needsUpdate = true;
+  }
 }

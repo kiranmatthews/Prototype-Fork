@@ -1,29 +1,36 @@
 import * as THREE from 'three';
-import { clamp, disposeTree, easeOut, Kit, lerp, smooth, Dice } from './gorgonKit';
+import { puffs } from '../puffs';
+import { backOut, clamp, Dice, disposeTree, Kit, lerp, smooth } from './gorgonKit';
 import type { Motes } from './gorgonFx';
 import { laneX } from './gorgonLanes';
 import { gorgonVoice as voice } from './gorgonVoice';
 
 // HER STARE, and what stands in the way of it. Light goes out from her eyes over the whole line, and what it
-// falls on turns to stone; a thing already stone throws a shadow, and in the shadow a rider is safe. One rule
-// makes both the picture and the verdict: a point is in shadow where the line from it to her eyes goes through
-// a statue's slab. The masonry's shader asks it of every pixel, the fight asks it of the rider's chest.
+// falls on turns to stone; but whatever stands up to it throws a shadow, and in the shadow a rider is safe. One
+// rule makes both the picture and the verdict: a point is in shadow where the line from it to her light goes
+// through a barricade's slab. The masonry's shader asks it of every pixel, the fight asks it of the rider's chest.
+// (For shadows her light is a long way behind her, or one that stands near her would throw its shade over the side
+// of the line and not down its lane: what is gold is dark, from the foot of the barricade to the rider and past him.)
 //
-// The statues are the riders who chased her before, still rolling down the line on their handcars. They come
-// from behind him, go by, and hold a little way ahead; each stands up to her once, and breaks.
+// The barricades are part of the line: a leaf of its own sleepers strapped in iron and hinged at the foot. One
+// springs up ahead of him, always with its back to him: the side to hide behind, props, gilt edge and all. The
+// light breaks on the other side of it, and it slams down flat before he gets there, and he goes over it.
 
+/** Slabs the masonry's shader holds: all that can be standing at once, and one for luck. */
 export const COVERS = 4;
+/** What is no further than this behind a slab is the barricade's own far side (m). */
+const SKIN = .07;
 
 export interface GazeLight {
-  /** Where the light comes from: her eyes, in the level. */
-  uGazeAt: { value: THREE.Vector3 };
+  /** Where the light comes from: her eyes, in the level. And where it comes from as far as shadows go. */
+  uGazeAt: { value: THREE.Vector3 }; uGazeFrom: { value: THREE.Vector3 };
   /** Its colour and strength. */
   uGaze: { value: THREE.Vector3 };
   /** Each slab: x, z, half its width, its top. A top below the line is no slab. */
   uCover: { value: THREE.Vector4[] };
 }
 export const gazeLight = (): GazeLight => ({
-  uGazeAt: { value: new THREE.Vector3(0, 9, -30) }, uGaze: { value: new THREE.Vector3() },
+  uGazeAt: { value: new THREE.Vector3(0, 9, -30) }, uGazeFrom: { value: new THREE.Vector3(0, 9, -30) }, uGaze: { value: new THREE.Vector3() },
   uCover: { value: Array.from({ length: COVERS }, () => new THREE.Vector4(0, 0, 0, -99)) },
 });
 
@@ -42,13 +49,13 @@ export function litByGaze<T extends THREE.Material>(material: T, light: GazeLigh
         vGazeP = (modelMatrix * gp).xyz; vGazeN = mat3(modelMatrix) * gn; }`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
         varying vec3 vGazeP; varying vec3 vGazeN;
-        uniform vec3 uGazeAt, uGaze; uniform vec4 uCover[${COVERS}];
+        uniform vec3 uGazeAt, uGazeFrom, uGaze; uniform vec4 uCover[${COVERS}];
         float gazeShade(vec3 p){
           float open = 1.0;
           for (int i = 0; i < ${COVERS}; i++) {
-            vec4 c = uCover[i]; float t = (c.y - p.z) / min(-0.01, uGazeAt.z - p.z);
-            vec3 q = mix(p, uGazeAt, t);
-            float inside = step(0.004, t) * step(t, 1.0) * (1.0 - smoothstep(c.z - 0.10, c.z + 0.16, abs(q.x - c.x))) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.25, q.y));
+            vec4 c = uCover[i]; float behind = p.z - c.y, t = behind / max(0.01, p.z - uGazeFrom.z);
+            vec3 q = mix(p, uGazeFrom, t);
+            float inside = step(${SKIN}, behind) * step(t, 1.0) * (1.0 - smoothstep(c.z - 0.10, c.z + 0.16, abs(q.x - c.x))) * (1.0 - smoothstep(c.w - 0.12, c.w + 0.25, q.y));
             open *= 1.0 - inside;
           }
           return open;
@@ -64,75 +71,108 @@ export function litByGaze<T extends THREE.Material>(material: T, light: GazeLigh
   return material;
 }
 
-export type CoverState = 'off' | 'roll' | 'crack';
-/** Who it was: a hero with a shield, an admirer with his flowers, a tourist, and a rider like this one. */
-export type Figure = 0 | 1 | 2 | 3;
-const TALL: readonly number[] = [4.5, 4.7, 4.1, 3.9];
-const HALF = 1.32;
-/** How far ahead of the rider one holds. */
-const HOLD = 7.6;
-const PASS = 1.25;
+/** A leaf: half its width, and how high it stands (m). */
+const WIDE = 1.5, TALL = 3.2;
+/** Up on its spring, and down flat again (s). */
+const RISE = .34;
+export const FALL = .12;
+/** However fast he comes, it is down flat with this much of the line still between them (m): a quarter of a second of it at a grind's pace. */
+export const CLEAR = 3.4;
+/** Where its props are pinned to it, how long they are, and how far out from the middle. */
+const PIN = 2.3, PROP = 2.8, APART = .8;
+/** How far behind him one is let go of. */
+const PASSED = 9;
+/** So many times as far beyond a barricade as he is short of it: that is where her light comes from, as far as shadows go. */
+const FAR = 9;
 
-export class Cover {
+/** Something to hide behind. */
+export class Barricade {
   readonly group = new THREE.Group();
-  state: CoverState = 'off';
+  /** Not there; standing (or on its way up); down flat (or on its way). */
+  state: 'off' | 'up' | 'down' = 'off';
   lane = 1;
-  /** Metres ahead of the rider. */
-  gap = 0;
-  s = 0;
+  /** Where it stands along the line. */
+  s = -1e9;
+  /** Since it sprang up, or since it was let fall (s). */
   t = 0;
-  tall = 4.4;
-  private readonly at = new THREE.Vector3(); private readonly was = new THREE.Vector3();
-  private readonly figures: THREE.Mesh[] = [];
-  private readonly car: THREE.Mesh;
-  private readonly wheels: THREE.Mesh[] = [];
-  private turn = 0;
+  /** How far over it is: 0 upright, 1 flat. And a step ago. */
+  private lie = 1; private lieWas = 1;
+  /** How far her light has got into it. */
+  private readonly stone = { value: 0 };
+  private readonly leaf = new THREE.Group();
+  private readonly props: THREE.Mesh;
+  private readonly gilt: THREE.MeshBasicMaterial;
 
-  constructor(parent: THREE.Object3D, index: number, stone: THREE.Material, paint: THREE.Material, parts: CoverParts) {
-    this.group.name = `Stone rider ${index}`; this.group.visible = false; parent.add(this.group);
-    this.car = new THREE.Mesh(parts.car, paint); this.car.castShadow = true; this.group.add(this.car);
-    for (const x of [-.62, .62]) for (const z of [-.72, .72]) { const wheel = new THREE.Mesh(parts.wheel, paint); wheel.position.set(x, .3, z); this.wheels.push(wheel); this.group.add(wheel); }
-    for (const geometry of parts.figures) { const mesh = new THREE.Mesh(geometry, stone); mesh.castShadow = true; mesh.visible = false; mesh.position.y = .74; this.figures.push(mesh); this.group.add(mesh); }
+  constructor(parent: THREE.Object3D, index: number, light: GazeLight, parts: BarricadeParts) {
+    this.group.name = `Barricade ${index + 1}`; parent.add(this.group);
+    const material = leafMaterial(light, this.stone); this.gilt = new THREE.MeshBasicMaterial({ color: GILT, toneMapped: false });
+    const boards = new THREE.Mesh(parts.leaf, material), edge = new THREE.Mesh(parts.edge, this.gilt); this.props = new THREE.Mesh(parts.props, material);
+    boards.castShadow = this.props.castShadow = true; this.leaf.add(boards, edge); this.group.add(this.leaf, this.props);
+    for (const mesh of [boards, edge, this.props]) mesh.frustumCulled = false;
   }
 
-  get shades(): boolean { return this.state !== 'off'; }
+  /** How high it stands just now (m). */
+  get top(): number { return this.state === 'off' ? 0 : TALL * Math.cos(clamp(this.lie, -1, 1) * Math.PI / 2); }
 
-  send(lane: number, figure: Figure, riderS: number): void {
-    this.lane = lane; this.tall = TALL[figure]; this.state = 'roll'; this.t = 0; this.gap = -15; this.s = riderS - 15;
-    this.figures.forEach((mesh, i) => { mesh.visible = i === figure; }); this.group.visible = true;
+  raise(origin: number, lane: number, s: number): void {
+    this.lane = lane; this.s = s; this.state = 'up'; this.t = 0; this.lie = this.lieWas = 1; this.stone.value = 0;
+    this.group.position.set(origin + laneX(lane), 0, -s);
   }
-  crack(): void { if (this.state === 'roll') { this.state = 'crack'; this.t = 0; } }
-  hide(): void { this.state = 'off'; this.group.visible = false; }
+  lower(): void { if (this.state === 'up') { this.state = 'down'; this.t = 0; } }
+  /** Under the sea, and at the next step not drawn at all. (The loading screen comes before the first step, and makes ready what it finds there: the first of them springs up without a hitch.) */
+  hide(): void { this.state = 'off'; this.s = -1e9; this.group.position.y = -60; }
 
-  step(dt: number, origin: number, riderS: number, dust: Motes): void {
+  step(dt: number, riderS: number, pace: number, lit: boolean, dust: Motes): void {
+    this.group.visible = this.state !== 'off'; if (!this.group.visible) return;
+    // (whatever else is going on, it is out of his way before he comes to it)
+    if (this.state === 'up' && this.s - riderS < CLEAR + pace * FALL) this.lower();
+    this.t += dt; this.lieWas = this.lie; if (lit) this.stone.value = Math.min(1, this.stone.value + dt / .2);
+    if (this.state === 'up') this.lie = 1 - backOut(this.t / RISE);
+    else { this.lie = clamp(this.t / FALL, 0, 1) ** 2; if (this.lie >= 1 && this.lieWas < 1) this.slam(dust); }
+    if (this.s < riderS - PASSED) this.hide();
+  }
+
+  /** The light goes by it on both sides and over the top: a point on the outline of it, `k` (0..1) of the way round. */
+  rim(k: number, out: THREE.Vector3): THREE.Vector3 {
+    const along = k * (TALL * 2 + WIDE * 2), over = along - TALL, { x, z } = this.group.position;
+    return over < 0 ? out.set(x - WIDE, along, z) : over < WIDE * 2 ? out.set(x - WIDE + over, TALL, z) : out.set(x + WIDE, TALL - (over - WIDE * 2), z);
+  }
+
+  private slam(dust: Motes): void {
+    const { x, z } = this.group.position;
+    for (const along of [.8, 2.6]) dust.burst(x, .2, z - along, { count: 9, speed: 7, size: .2, up: 4, color: 0xaeb4c2, to: 0x6a7088, life: .8, spread: 2.4 });
+    puffs.burst('dustRing', x, .1, z - TALL * .6, { strength: 1, count: 6, surface: 'wood', groundY: 0, ambient: true });
+    voice.slam();
+  }
+
+  present(alpha: number, pulse: number, hot: number): void {
     if (this.state === 'off') return;
-    this.t += dt; this.was.copy(this.at);
-    const from = this.s, cracks = this.state === 'crack';
-    // It comes by him fast, and brakes to keep just ahead; then he gains on it a little.
-    this.gap = cracks ? Math.max(5.2, this.gap - dt * .4) : this.t < PASS ? lerp(-15, HOLD, easeOut(this.t / PASS)) : Math.max(5.2, HOLD - (this.t - PASS) * .55);
-    this.s = riderS + this.gap;
-    this.at.set(origin + laneX(this.lane) + (cracks ? Math.sin(this.t * 90) * .05 : 0), 0, -this.s);
-    if (this.t < .03 && !cracks) this.was.copy(this.at);
-    this.turn -= (this.s - from) / .3;
-    if (cracks && this.t > .2) this.shatter(dust);
-  }
-
-  private shatter(dust: Motes): void {
-    const { x, z } = this.at;
-    dust.burst(x, 2.6, z, { count: 34, speed: 8, size: .34, up: 4, color: 0xaeb4c2, to: 0x6a7088, life: 1.3, spread: 2.2, along: 7 });
-    dust.burst(x, .7, z, { count: 10, speed: 7, size: .26, up: 5, color: 0x8a5a34, to: 0x4a3040, life: 1.1, spread: 1.4, along: 7 });
-    voice.crumble(1.1); voice.crack(.7);
-    this.hide();
-  }
-
-  present(alpha: number): void {
-    if (this.state === 'off') return;
-    this.group.position.lerpVectors(this.was, this.at, alpha);
-    for (const wheel of this.wheels) wheel.rotation.x = this.turn;
+    const over = lerp(this.lieWas, this.lie, alpha) * Math.PI / 2, up = PIN * Math.cos(over);
+    this.leaf.rotation.x = -over;
+    // (pinned to the leaf at one end, and with the other on the ground)
+    this.props.position.set(0, up, -PIN * Math.sin(over)); this.props.rotation.x = -Math.acos(clamp(up / PROP, -1, 1));
+    // Its edge is gold as a rail's is; the light behind it burns round it white; and then it is stone too.
+    this.gilt.color.copy(GILT).multiplyScalar(pulse).lerp(PALE_EDGE, this.stone.value).lerp(HOT, clamp(hot, 0, 1));
   }
 }
+const GILT = new THREE.Color(0xffb93e), PALE_EDGE = new THREE.Color(0x8e95a8), HOT = new THREE.Color(1.6, 1.25, 1.45);
 
-interface CoverParts { car: THREE.BufferGeometry; wheel: THREE.BufferGeometry; figures: THREE.BufferGeometry[]; }
+interface BarricadeParts { leaf: THREE.BufferGeometry; edge: THREE.BufferGeometry; props: THREE.BufferGeometry; }
+
+/** Timber and iron, which her light turns to pale stone: it comes round the edges from the side she sees. */
+function leafMaterial(light: GazeLight, stone: { value: number }): THREE.MeshLambertMaterial {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.uStone = stone;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = position;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeaf;\nuniform float uStone;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float inward = min(${WIDE.toFixed(2)} - abs(vLeaf.x), ${TALL.toFixed(2)} - vLeaf.y) + max(0.0, vLeaf.z + 0.18) + 0.09 * sin(vLeaf.x * 9.0 + vLeaf.y * 5.0) * sin(vLeaf.y * 13.0 - vLeaf.x * 4.0);
+          float hard = step(0.0, vLeaf.y) * (1.0 - smoothstep(-0.04, 0.04, inward - uStone * 0.62));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.60, .63, .70) * (.62 + dot(diffuseColor.rgb, vec3(.3, .55, .15)) * .9), hard); }`);
+  };
+  return litByGaze(material, light, 'leaf');
+}
 
 /** The statue he becomes: it slides on, stands, thinks about it, and goes over the side. */
 export class StoneRider {
@@ -142,7 +182,6 @@ export class StoneRider {
   constructor(parent: THREE.Object3D, geometry: THREE.BufferGeometry, stone: THREE.Material) {
     this.mesh = new THREE.Mesh(geometry, stone); this.mesh.name = 'The rider, in stone'; this.mesh.visible = false; this.mesh.castShadow = true; this.mesh.scale.setScalar(.56); parent.add(this.mesh);
   }
-  get busy(): boolean { return this.t >= 0; }
   begin(at: THREE.Vector3, speed: number, side: number): void { this.at.copy(at); this.was.copy(at); this.t = 0; this.v = speed; this.vy = 0; this.roll = this.rollWas = 0; this.side = side || 1; this.mesh.visible = true; }
   clear(): void { this.t = -1; this.mesh.visible = false; }
   step(dt: number, floor: (s: number) => boolean): void {
@@ -169,7 +208,8 @@ const _p = new THREE.Vector3();
 
 export class Gaze {
   readonly light: GazeLight = gazeLight();
-  readonly covers: Cover[];
+  /** Two stands of them at once, and a third while the first is still going by under him. */
+  readonly barricades: Barricade[];
   readonly rider: StoneRider;
   private readonly root = new THREE.Group();
   private readonly glow: THREE.Mesh[] = [];
@@ -178,17 +218,13 @@ export class Gaze {
   /** Seconds left of the flare itself. */
   flare = 0;
   private hot = 0;
-  /** He has been one of them: the next to go by may be himself. */
-  knows = false;
-  private seen = 0;
+  private streaks = 0;
 
   constructor(parent: THREE.Object3D) {
     this.root.name = 'Her stare'; parent.add(this.root);
-    const stone = litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), this.light, 'stone');
-    const paint = litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), this.light, 'car');
-    const parts: CoverParts = { car: carGeometry(), wheel: wheelGeometry(), figures: [heroGeometry(), admirerGeometry(), touristGeometry(), riderGeometry()] };
-    this.covers = Array.from({ length: COVERS }, (_, i) => new Cover(this.root, i, stone, paint, parts));
-    this.rider = new StoneRider(this.root, parts.figures[3], stone);
+    const parts: BarricadeParts = { leaf: leafGeometry(), edge: edgeGeometry(), props: propsGeometry() };
+    this.barricades = Array.from({ length: 6 }, (_, i) => new Barricade(this.root, i, this.light, parts));
+    this.rider = new StoneRider(this.root, riderGeometry(), litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), this.light, 'stone'));
     // The light itself, round each eye and across them both.
     const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uPower: { value: 0 }, uTime: { value: 0 } },
       vertexShader: `varying vec2 vAt; void main(){ vAt = uv * 2.0 - 1.0; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz)); gl_Position = projectionMatrix * c; }`,
@@ -201,50 +237,63 @@ export class Gaze {
     for (let i = 0; i < 2; i++) { const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material); mesh.renderOrder = 8; mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'Eye light'; this.glow.push(mesh); this.root.add(mesh); }
   }
 
-  get figure(): Figure { const figure = (this.knows && this.seen % 3 === 1 ? 3 : this.seen % 3) as Figure; this.seen++; return figure; }
-
-  send(lane: number, riderS: number, figure = this.figure): Cover | null {
-    const free = this.covers.find(cover => cover.state === 'off'); if (!free) return null;
-    free.send(lane, figure, riderS); return free;
+  /** One springs up in each of `lanes`, `s` along the line. */
+  raise(origin: number, lanes: readonly number[], s: number, dust: Motes): void {
+    for (const lane of lanes) {
+      // (the one furthest behind him, or that is nowhere; and never one that stands, or he who has not moved is shown a lane with nothing in it)
+      this.barricades.filter(one => one.state !== 'up').reduce((a, b) => b.s < a.s ? b : a).raise(origin, lane, s);
+      dust.burst(origin + laneX(lane), .2, -s, { count: 12, speed: 6, size: .17, up: 6, color: 0x9a6a44, to: 0x4a3546, life: .8, spread: 2.2 });
+      puffs.burst('dustRing', origin + laneX(lane), .1, -s, { strength: .8, count: 5, surface: 'wood', groundY: 0, ambient: true });
+    }
+    voice.barricade(lanes.length);
   }
+  /** They have stood there long enough. */
+  lower(): void { for (const one of this.barricades) one.lower(); }
+  /** Those that stand between him and her. */
+  get standing(): Barricade[] { return this.barricades.filter(one => one.state === 'up'); }
 
-  clear(): void { for (const cover of this.covers) cover.hide(); this.power = this.flare = this.hot = 0; this.rider.clear(); this.apply(); }
+  clear(): void { for (const one of this.barricades) one.hide(); this.power = this.flare = this.hot = 0; this.rider.clear(); this.shade(0); }
 
   /** How much of her light falls on (x, y, z) in the level: 1 out in it, 0 in a shadow. */
   open(x: number, y: number, z: number): number {
-    const eye = this.light.uGazeAt.value; let open = 1;
+    const from = this.light.uGazeFrom.value; let open = 1;
     for (const c of this.light.uCover.value) {
-      const t = (c.y - z) / Math.min(-.01, eye.z - z); if (t < .004 || t > 1) continue;
-      _p.set(x, y, z).lerp(eye, t);
+      const behind = z - c.y, t = behind / Math.max(.01, z - from.z); if (behind < SKIN || t > 1) continue;
+      _p.set(x, y, z).lerp(from, t);
       const inside = (1 - smooth((Math.abs(_p.x - c.x) - (c.z - .1)) / .26)) * (1 - smooth((_p.y - (c.w - .12)) / .37)); open *= 1 - inside;
     }
     return open;
   }
 
-  private apply(): void {
-    this.covers.forEach((cover, i) => { this.light.uCover.value[i].set(cover.group.position.x, cover.group.position.z, HALF, cover.shades ? cover.tall : -99); });
+  /** Each that is up off the ground takes a slab, on the side of it that she sees. (A touch wider than the leaf: what gets between two of them is a chink, and turns nobody to stone.)
+   * And its shade comes back to him however far off he is: his lane is gold from under his feet to the foot of it, and wherever he stops in that he is behind it. */
+  private shade(riderS: number): void {
+    const from = this.light.uGazeFrom.value.copy(this.light.uGazeAt.value), up = this.barricades.filter(one => one.top > .3);
+    this.light.uCover.value.forEach((slab, i) => {
+      const one = up[i]; if (!one) { slab.set(0, 0, 0, -99); return; }
+      const z = one.group.position.z - .2; slab.set(one.group.position.x, z, WIDE + .06, one.top); from.z = Math.min(from.z, z - FAR * (-riderS - z));
+    });
   }
 
   /** `eye` is the point between her eyes. */
-  step(dt: number, origin: number, riderS: number, eye: THREE.Vector3, dust: Motes, floor: (s: number) => boolean): void {
+  step(dt: number, riderS: number, pace: number, eye: THREE.Vector3, sparks: Motes, dust: Motes, floor: (s: number) => boolean): void {
     this.light.uGazeAt.value.copy(eye);
     this.flare = Math.max(0, this.flare - dt);
-    const want = this.flare > 0 ? 1 : 0; this.hot += (want - this.hot) * (1 - Math.exp(-dt * (want ? 40 : 7)));
-    const p = this.power, h = this.hot;
-    this.light.uGaze.value.set(p * p * .95 + h * 2.4, p * p * .1 + h * 1.35, p * p * .42 + h * 1.9);
-    for (const cover of this.covers) {
-      cover.step(dt, origin, riderS, dust);
-      // (the slab is where the statue is this step, not where it is drawn)
-      const i = this.covers.indexOf(cover); this.light.uCover.value[i].set(origin + laneX(cover.lane), -cover.s, HALF, cover.shades ? cover.tall : -99);
+    const lit = this.flare > 0; this.hot += ((lit ? 1 : 0) - this.hot) * (1 - Math.exp(-dt * (lit ? 40 : 34)));
+    const p = this.power * (.35 + .65 * this.power), h = this.hot;
+    this.light.uGaze.value.set(p * .95 + h * 2.4, p * .1 + h * 1.35, p * .42 + h * 1.9);
+    for (const one of this.barricades) {
+      one.step(dt, riderS, pace, lit, dust);
+      if (lit && one.state === 'up') for (let i = 0; i < 3; i++) { one.rim(this.streaks = (this.streaks + .618) % 1, _p); sparks.burst(_p.x, _p.y, _p.z, { count: 1, speed: 1.5, size: .13, up: 0, along: -24, gravity: 0, color: 0xfff0f8, to: 0xff4f98, life: .4 }); }
     }
-    this.rider.step(dt, floor);
+    this.shade(riderS); this.rider.step(dt, floor);
   }
 
   /** The light let go of, as the sky sees it. */
   get flash(): number { return this.hot; }
 
   present(alpha: number, eyes: readonly [THREE.Vector3, THREE.Vector3], clock: number): void {
-    for (const cover of this.covers) cover.present(alpha);
+    for (const one of this.barricades) one.present(alpha, .78 + .22 * Math.sin(clock * 9), this.hot);
     this.rider.present(alpha);
     const power = clamp(this.power * .9 + this.hot * 1.6, 0, 2.2), uniforms = (this.glow[0].material as THREE.ShaderMaterial).uniforms;
     uniforms.uPower.value = power; uniforms.uTime.value = clock;
@@ -254,72 +303,41 @@ export class Gaze {
   dispose(): void { this.root.removeFromParent(); disposeTree(this.root); }
 }
 
-// ------------------------------------------------------------ the statues --
-// Cut from blocks, larger than life, facing up the line (-z) at her.
+// --------------------------------------------------------- the barricades --
+// Standing, the foot at the origin and the side he sees toward +z.
+
+const WOOD = 0x8f5f3c, WOOD_DARK = 0x744a32, RAW = 0xb98550, IRON = 0x3b4560, BOLT = 0x8793b4;
+
+function leafGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(3)), rows = 7, high = TALL / rows;
+  for (let i = 0; i < rows; i++) kit.block(WIDE * 2 - .05 - (i * 5 % 3) * .03, high - .03, .26, .05, i % 2 ? WOOD : WOOD_DARK, { y: (i + .5) * high, z: -.09 }, .1);
+  for (const x of [-APART, APART]) for (const z of [.05, -.23]) {
+    kit.block(.3, TALL - .06, .06, .02, IRON, { x, y: TALL / 2, z });
+    for (let i = 0; i < rows; i++) kit.ball(.06, BOLT, { x, y: (i + .5) * high, z: z + Math.sign(z) * .03, sz: .6 }, [7, 5]);
+  }
+  // The hinge it turns on, and the eyes its props are pinned to.
+  kit.tube(.1, .1, WIDE * 2 - .1, 10, IRON, { rz: Math.PI / 2, z: -.06 });
+  for (const x of [-APART, APART]) kit.block(.4, .3, .16, .04, IRON, { x, y: PIN, z: .1 });
+  return kit.build();
+}
+
+function edgeGeometry(): THREE.BufferGeometry {
+  const kit = new Kit();
+  kit.box(WIDE * 2 + .1, .1, .3, 0xffffff, { y: TALL + .03, z: -.07 });
+  for (const k of [-1, 1]) kit.box(.1, TALL, .3, 0xffffff, { x: k * WIDE, y: TALL / 2, z: -.07 });
+  return kit.build();
+}
+
+/** The pair of them, hung from their pins. */
+function propsGeometry(): THREE.BufferGeometry {
+  const kit = new Kit(new Dice(8));
+  for (const x of [-APART, APART]) kit.block(.24, PROP - .1, .24, .05, RAW, { x, y: -PROP / 2, z: .1 }, .06).block(.34, .3, .34, .05, IRON, { x, y: -.22, z: .1 }).block(.4, .16, .42, .05, IRON, { x, y: -PROP + .06, z: .1 });
+  return kit.build();
+}
+
+// ------------------------------------------------------------ the statue --
 
 const PALE = 0xb4bac8, MID = 0x99a0b2, DARK = 0x7c8398;
-
-function carGeometry(): THREE.BufferGeometry {
-  const kit = new Kit(new Dice(3)), wood = 0x6a4438, iron = 0x39425c;
-  kit.block(1.9, .22, 2.3, .05, wood, { y: .58 }).block(2.05, .12, .2, .03, iron, { y: .6, z: 1.14 }).block(2.05, .12, .2, .03, iron, { y: .6, z: -1.14 });
-  for (const x of [-.62, .62]) kit.box(.12, .3, 1.9, iron, { x, y: .4 });
-  // The pump handle nobody is pumping.
-  kit.tube(.06, .06, .9, 6, iron, { y: 1.1, z: .85 }).box(1.3, .09, .09, iron, { y: 1.52, z: .85, rz: .16 });
-  return kit.build();
-}
-function wheelGeometry(): THREE.BufferGeometry {
-  const kit = new Kit(); kit.tube(.3, .3, .1, 14, 0x4a5574, { rz: Math.PI / 2 }).tube(.08, .08, .16, 8, 0xc9963f, { rz: Math.PI / 2 });
-  for (let i = 0; i < 4; i++) kit.box(.12, .5, .06, 0x2c344c, { rx: i / 4 * Math.PI }); return kit.build();
-}
-
-/** Two legs, a trunk and a head, posed: the common block of all four. */
-function man(kit: Kit, o: { stride: number; lean: number; crouch?: number; belly?: number }): { chest: number; head: number } {
-  const c = o.crouch ?? 0, hip = 1.72 - c * .5;
-  for (const k of [-1, 1]) {
-    kit.block(.44, hip * .56, .5, .1, k > 0 ? MID : PALE, { x: k * .3, y: hip * .72, z: k * o.stride * .5 - c * .2, rx: k * o.stride * .5 - c * .45 }, .05);
-    kit.block(.38, hip * .56, .42, .09, k > 0 ? PALE : MID, { x: k * .32, y: hip * .26, z: k * o.stride * .85 + c * .12, rx: k * o.stride * .2 + c * .4 }, .05);
-    kit.block(.44, .2, .78, .07, DARK, { x: k * .33, y: .1, z: k * o.stride * .9 - .12 }, .05);
-  }
-  const b = o.belly ?? 0;
-  kit.block(1.02 + b * .3, .46, .66 + b * .4, .12, MID, { y: hip + .14, z: -.03 - b * .12, rx: -o.lean * .4 }, .04);
-  kit.block(1.26 + b * .2, 1.0, .74 + b * .5, .16, PALE, { y: hip + .78, z: -.08 - o.lean * .3 - b * .1, rx: -o.lean }, .04);
-  return { chest: hip + .95, head: hip + 1.62 };
-}
-
-function heroGeometry(): THREE.BufferGeometry {
-  const kit = new Kit(new Dice(11)), { chest, head } = man(kit, { stride: .7, lean: .12 });
-  // Kilt, greaves, a crested helmet; a round shield up before him, a sword he never got to use.
-  for (let i = 0; i < 7; i++) kit.block(.2, .5, .1, .03, MID, { x: -.54 + i * .18, y: 1.72, z: -.38, rx: -.14 }, .1);
-  kit.block(.56, .62, .62, .16, PALE, { y: head + .1, z: -.2 }).block(.62, .2, .7, .08, MID, { y: head + .42, z: -.18 }).block(.13, .52, 1.15, .06, DARK, { y: head + .72, z: -.02, rx: -.12 }).block(.13, .7, .2, .05, DARK, { y: head + .36, z: .5, rx: .35 });
-  kit.block(.12, .44, .1, .03, DARK, { y: head + .08, z: -.53 });
-  kit.tube(1.05, 1.05, .16, 22, PALE, { x: -.62, y: chest + .02, z: -.78, rx: Math.PI / 2, rz: 0 }).ring(.98, .1, MID, { x: -.62, y: chest + .02, z: -.87 }, [6, 24]).ball(.26, MID, { x: -.62, y: chest + .02, z: -.86, sz: .6 }, [10, 8]);
-  kit.block(.32, .95, .34, .09, MID, { x: .82, y: chest + .52, z: .02, rz: -.42, rx: .2 }).block(.3, .34, .3, .08, PALE, { x: 1.04, y: chest + 1.05, z: .1 });
-  kit.block(.17, 1.5, .06, .03, PALE, { x: 1.1, y: chest + 1.72, z: -.34, rx: -.55 }).block(.52, .1, .14, .03, DARK, { x: 1.06, y: chest + 1.12, z: -.02, rx: -.55 });
-  return kit.build();
-}
-
-function admirerGeometry(): THREE.BufferGeometry {
-  const kit = new Kit(new Dice(12)), { chest, head } = man(kit, { stride: .34, lean: .2 });
-  // Tails, a top hat held on, and an armful of roses thrust out.
-  for (const k of [-1, 1]) kit.block(.5, 1.1, .1, .04, MID, { x: k * .28, y: 1.6, z: .42, rx: .2 }, .05);
-  kit.block(.54, .64, .58, .16, PALE, { y: head + .08, z: -.26 }).tube(.62, .62, .08, 18, MID, { y: head + .44, z: -.24 }).tube(.44, .39, .78, 18, PALE, { y: head + .84, z: -.22 }).tube(.45, .45, .13, 18, DARK, { y: head + .56, z: -.22 });
-  kit.block(.34, .13, .1, .04, DARK, { y: head - .06, z: -.56, rz: .06 });
-  for (const k of [-1, 1]) kit.block(.3, .3, 1.05, .08, MID, { x: k * .52, y: chest + .1, z: -.78, ry: k * .34, rx: .1 });
-  kit.tube(.62, .1, 1.05, 12, PALE, { y: chest + .16, z: -1.28, rx: -.35 });
-  const dice = new Dice(5); for (let i = 0; i < 15; i++) kit.ball(.21, i % 3 ? PALE : MID, { x: dice.range(-.55, .55), y: chest + .78 + dice.range(-.14, .3), z: -1.46 + dice.range(-.36, .36) }, [7, 6], .1);
-  return kit.build();
-}
-
-function touristGeometry(): THREE.BufferGeometry {
-  const kit = new Kit(new Dice(13)), { chest, head } = man(kit, { stride: .2, lean: .05, belly: 1 });
-  // Shorts, a sun hat, a pack, and one last photograph.
-  for (const k of [-1, 1]) kit.block(.62, .62, .72, .1, MID, { x: k * .33, y: 1.44, z: k * .08 - .04 }, .05);
-  kit.block(.95, 1.05, .48, .15, MID, { y: chest + .02, z: .55 }).block(.7, .4, .22, .08, DARK, { y: chest - .14, z: .84 }).tube(.18, .18, 1.05, 10, PALE, { y: chest + .68, z: .56, rz: Math.PI / 2 });
-  kit.block(.58, .6, .6, .18, PALE, { y: head + .02, z: -.16 }).tube(.4, .52, .34, 16, PALE, { y: head + .5, z: -.14 }).tube(.98, 1.05, .09, 20, MID, { y: head + .34, z: -.16, rx: -.06 });
-  for (const k of [-1, 1]) kit.block(.27, .27, .95, .08, PALE, { x: k * .56, y: chest + .3, z: -.62, ry: k * .38, rx: .42 });
-  kit.block(.8, .5, .36, .07, DARK, { y: head + .02, z: -.72 }).tube(.2, .23, .36, 14, MID, { y: head + .02, z: -1.02, rx: Math.PI / 2 }).block(.22, .14, .2, .03, MID, { x: .22, y: head + .33, z: -.72 });
-  return kit.build();
-}
 
 /** Low over a board, arms out, a crown of bone: he would know himself anywhere. */
 function riderGeometry(): THREE.BufferGeometry {
