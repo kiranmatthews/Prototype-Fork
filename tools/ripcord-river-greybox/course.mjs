@@ -5,8 +5,10 @@ import { stair } from './sections/stair.mjs';
 import { keystone } from './sections/keystone.mjs';
 import { spillway } from './sections/spillway.mjs';
 import { mill } from './sections/mill.mjs';
+import { aqueduct } from './sections/aqueduct.mjs';
+import { sluice } from './sections/sluice.mjs';
 
-export const SECTIONS = [throat, stair, keystone, spillway, mill];
+export const SECTIONS = [throat, stair, keystone, spillway, mill, aqueduct, sluice];
 export const RADIUS = 8.2;
 
 export function buildCourse(sections = SECTIONS, { tail = 90 } = {}) {

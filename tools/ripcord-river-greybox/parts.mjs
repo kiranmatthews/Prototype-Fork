@@ -123,7 +123,14 @@ export function chevrons(c, name, stations, u, { size = 1.6, color = PAL.safe, s
 }
 
 /** Banded hazard edge: a strip along the brink of a gap or a ledge. */
-export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color);
+export const lip = (c, name, s, u0, u1, color = PAL.warn, w = .7, extra) => c.decal(name, [[[s - w, u0], [s, u0], [s, u1], [s - w, u1]]], color, { extra });
+/** A rock face square across the course, with room for a gate in the middle: `gap` metres clear to each side up to `over`. */
+export function headwall(c, name, s, { y0, gap = 12, over = 24, spread = 84, low = 40, tall = 60, color = '#a59b88', step = 10.5, back = 0, depth = 22, flat = 1 } = {}) {
+  const b = new Body(name, { color }), slab = (r, y, w, h, f, tone) => lbox(b, c, s, [r, y0 + y + h / 2, f - depth / 2 - back], [w - .08, h, depth], shade(color, tone + (hash(name, r, y) - .5) * .12));
+  for (const e of [-1, 1]) for (let r = gap + step / 2, j = 0; r < spread; r += step, j++) { const h = tall * (1 - j * .045) + 13 * hash(name, 'h', e, j), f = -j * 1.3 * flat + 2.6 * hash(name, 'f', e, j), a = h * (.3 + .12 * hash(name, 'a', e, j)), m = h * .42; slab(e * r, -low, step, low + a, f, -.06); slab(e * (r + .5), a, step * .95, m, f - 1.8 - 1.6 * hash(name, 'g', e, j), .02); slab(e * (r + 1), a + m, step * .84, Math.max(4, h - a - m), f - 4.6, .1); }
+  for (let r = -gap + step / 2, j = 0; r < gap; r += step, j++) { slab(r, over + 2 * hash(name, 'o', j), step, tall * .34 + 8 * hash(name, 'p', j), 1 - 2 * hash(name, 'q', j), .02); slab(r, over + tall * .34 + 3, step * .9, tall * .22 + 9 * hash(name, 'r', j), -3, .1); }
+  c.put(b.emit({}));
+}
 export { strip, Body };
 
 /** A block in the lane made of smaller blocks: solid to a rider, blown apart by the boulder. */
