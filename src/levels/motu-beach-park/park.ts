@@ -22,8 +22,9 @@ import { ways } from './ways';
 import { west } from './west';
 import { westside } from './westside';
 
-/** What is laid by the surface's own measure (boards); the rest goes by where it lies on the map. */
-const laid = (paint: string): boolean => !!(LOOK.paints[paint]?.uv || LOOK.cloths[paint]);
+/** What is laid by the surface's own measure: boards and courses of stone, and, to the decimetre, the joints that only run down from a lip, metres apart. The rest
+ * goes by where it lies on the map. */
+const laid = (paint: string): boolean | 'roughly' => { const { uv, slab } = LOOK.paints[paint] ?? {}; return uv && slab && slab[1] > 30 ? 'roughly' : !!(uv || LOOK.cloths[paint]); };
 
 /** MOTU BEACH INVITATIONAL (GREY BOX): the waterfront of an island town, made over with its skaters. Water comes down from the hill in
  * three channels, runs through the old tidal baths round a turtle and round the forum in a figure of eight, and meets the sea at a

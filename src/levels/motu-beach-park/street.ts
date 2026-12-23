@@ -133,7 +133,7 @@ function market(z: Zone): void {
   // the stage, with its quarter towards the terrace wall
   const lip = line(stage, [S0, M], [S0, (M + e(S0)) / 2], [S0, e(S0)]), rim = capped(z, 'Market stage', line(stage, [S0, e(S0)], [S2, e(S2)], [S2, M], [S0, M]), G, { wide: .45 });
   z.ground('Market stage', 'terrace', C.plot(C.part(lip, 0, C.lengthOf(lip) - .47), { points: rim.points.slice(1), closed: false }), [], { spacing: 4 }); // (the lip's last piece lies under the edge's cap)
-  P.ramp(z, 'Market quarter', { paint: 'concrete', bands: [[.45, 'tile']] }, lip, { down: 'right', to: G, steepest: 90, foot: 2.2, side: WALL });
+  P.ramp(z, 'Market quarter', { paint: 'poured', bands: [[.45, 'tile']] }, lip, { down: 'right', to: G, steepest: 90, foot: 2.2, side: WALL });
   // the steps down to the arena
   const mid = (S2 + N - 1) / 2, x = on([mid, d(mid)]), flight = P.stairs(z, 'Market steps', { at: [STAIR, x[2]], top: deck, way: 90, width: 4.4, steps: 7, rise: 1.6 / 7, run: .48, paint: { tread: 'tread', riser: 'riser', side: WALL } });
   P.handrail(z, flight, 0, { over: .7, before: .8, after: 1.4, paint: 'rail-coral' });
@@ -173,7 +173,7 @@ function quay(z: Zone): void {
 function undercroft(z: Zone): void {
   const D = G + 2 * TIER, X = 74.2, LIP = 45.3, BANK = 46, road = C.offset(EAST_ROAD, 3.5, 'left'), kerb = C.nearest(road, 80.6, 48.4), south = C.between(road, C.nearest(road, 74.2, 59), C.nearest(road, 80.9, LIP + .2));
   const lip = C.straight([X, D, LIP], [80.95, D, LIP], 1.2);
-  P.ramp(z, 'Undercroft quarter', { paint: 'concrete', bands: [[.34, 'tile']] }, lip, { down: 'left', to: G, foot: 1.5, side: 'stone', coping: { paint: 'white', radius: .11 }, open: ['first', 'last'] });
+  P.ramp(z, 'Undercroft quarter', { paint: 'poured', bands: [[.34, 'tile']] }, lip, { down: 'left', to: G, foot: 1.5, side: 'stone', coping: { paint: 'white', radius: .11 }, open: ['first', 'last'] });
   z.ground('Undercroft deck', 'plaza', C.plot(C.straight([69.6, D, BANK], [X, D, BANK], 1e3), lip, C.lift(C.reverse(south), D), [69.3, D, 59.5]), [], { spacing: 6 });
   // the bank to the little arch: it runs into the terrace's wall on its one side and falls off into the quarter on its other
   const down = [...SLOPE].reverse().map(([x, y]) => [5.3 - x, y - 2 * TIER] as const);
@@ -193,7 +193,7 @@ function undercroft(z: Zone): void {
   z.rail(bar, { paint: 'rail-coral', height: (_, p) => p[1] - stone(p), posts: 3.4 });
   barrier(z, 'Barrier', C.straight([72.5, G, 36.6], [72.6, G, 29.6], 1e3), { height: .82 });
   // THE KEYHOLE: a pocket behind the little arch, a sunny quarter round its end under the road
-  P.ramp(z, 'Keyhole wall', 'concrete', C.lift(C.offset(C.between(road, C.nearest(road, 68.6, 61.4), C.nearest(road, 76.7, 56.5)), .03, 'left'), D + 2 * TIER), { down: 'left', to: D, foot: 1.7, side: 'stone', coping: false, open: ['first'] });
+  P.ramp(z, 'Keyhole wall', 'poured', C.lift(C.offset(C.between(road, C.nearest(road, 68.6, 61.4), C.nearest(road, 76.7, 56.5)), .03, 'left'), D + 2 * TIER), { down: 'left', to: D, foot: 1.7, side: 'stone', coping: false, open: ['first'] });
   lawnBed(z, 'Keyhole bed', C.curve([[76.75, D, 53.3], [78.8, D, 52.45], [79.2, D, 52.75], [78.3, D, 54.9], [77.4, D, 55.45], [76.8, D, 54.7]], true), { kerb: .14, swell: .25, grass: 'grass' });
   z.palm([77.8, D + .1, 53.9], 11, 30); for (const [kind, x, q, size] of [['broadleaf', 77.4, 54.7, 1.1], ['fern', 78.4, 53, 1.1], ['fern', 77.2, 53.7, .9]] as const) z.plant(kind, [x, D + .12, q], size, x * 77);
 }

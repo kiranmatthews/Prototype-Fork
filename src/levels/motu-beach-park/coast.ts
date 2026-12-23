@@ -62,7 +62,7 @@ const OUTER: readonly XZ[] = [[-396, -164], [-478, -112], [-522, -24], [-530, 90
 const WEST_END = C.lengthOf(BEACH_WALL) - 10, EAST_END = C.lengthOf(QUAY) - 10;
 /** (and where they end the land comes up through their last metres as the capes' rock) */
 const under = (line: Curve, s: number, off: number, side: 'left' | 'right', y: number): Point => { const p = C.pointAt(C.offset(line, off, side), s); return [p[0], y, p[2]]; };
-/** The height of the town's ground at a place. */
+/** The height of the town's ground at a place, before it is laid in faces (`ground` below is how it is drawn). */
 export function land(x: number, z: number): number {
   const up = Math.max(lifted(RIDGE, x, z), ...SPURS.map(s => lifted(s, x, z)));
   // (folds along its flanks, none in the streets)
@@ -85,7 +85,7 @@ export const AVENUE = flat([[-17.8, 165.4], [-26.4, 196], [-34.2, 229], [-39, 25
 /** Something that stands `s` metres along a line and `off` metres to one side of it, on the ground there, and looks at the line (turned by `turn` degrees). */
 export function beside(line: Curve, s: number, off: number, side: 'left' | 'right', turn = 0, over = 0): [number, number, number, number] {
   const long = C.lengthOf(line), p = C.pointAt(line, s), a = C.pointAt(line, Math.max(0, s - 1)), b = C.pointAt(line, Math.min(long, s + 1)), l = Math.hypot(b[0] - a[0], b[2] - a[2]), k = side === 'left' ? 1 : -1, n = [(b[2] - a[2]) / l * k, -(b[0] - a[0]) / l * k], x = p[0] + n[0] * off, q = p[2] + n[1] * off;
-  return [x, Math.max(TOWN.street, land(x, q)) + over, q, (Math.atan2(-n[0], n[1]) * 180 / Math.PI + 360 + turn) % 360];
+  return [x, Math.max(TOWN.street, ground(x, q)) + over, q, (Math.atan2(-n[0], n[1]) * 180 / Math.PI + 360 + turn) % 360];
 }
 
 /** A strip of ground between two lines with the same number of corners. */
@@ -137,26 +137,28 @@ export function coast(z: Zone): void {
   terrain(z);
 }
 
-/** The land from the pavements to behind the ridge: lawn where it is level, grass on the hills, bare rock where they are steep and where the sea reaches them. */
-function terrain(z: Zone): void {
-  const rand = chance(5), capeW = deep(WEST_CAPE), capeE = deep(EAST_CAPE), outer = C.curve([
+const SHORES = [deep(WEST_CAPE), deep(EAST_CAPE)] as const, RIM: Curve = { closed: false, points: OUTER.map(([x, q]): Point => [x, 0, q]) }, CELL = 24;
+const CRESTS = [RIDGE, ...SPURS].map((c): Curve => ({ closed: false, points: c.slice(1, -1).map(([x, q]): Point => [x, 0, q]) })).filter(c => c.points.length > 1);
+/** The land as it is drawn, from the pavements to behind the ridge: its corners, its faces, and which of those lie in a square of the map. (Laid once: the whole town asks how high it is.) */
+let laid: { points: readonly Point[]; triangles: readonly number[]; faces: ReadonlyMap<string, readonly number[]> } | undefined;
+function drawn(): NonNullable<typeof laid> {
+  if (laid) return laid;
+  const rand = chance(5), [capeW, capeE] = SHORES, outer = C.curve([
     under(BEACH_WALL, WEST_END + 2, 22, 'right', SEA - 3.4), under(BEACH_WALL, WEST_END, 1, 'right', TOWN.sand - 1.6), under(BEACH_WALL, WEST_END, .2, 'left', TOWN.street - .16), ...C.thinned(C.lift(C.offset(C.part(STREET, 4, C.lengthOf(STREET) - 4), 7.5, 'right'), TOWN.street - .1), .6).points,
     under(QUAY, EAST_END, 6.5, 'right', TOWN.street - .16), under(QUAY, EAST_END, 5.9, 'right', TOWN.quay - .6), under(QUAY, EAST_END, .3, 'right', TOWN.quay - .6), under(QUAY, EAST_END, 0, 'right', SEA - 2.4), ...capeE.points, ...OUTER.slice().reverse().map(([x, q]): Point => [x, SEA - 4, q]), ...[...capeW.points].reverse(),
   ], true);
-  const shore = [capeW, capeE], rim = OUTER.map(([x, q]) => [x, 0, q] as Point), edge = { closed: false, points: rim };
   const high = (x: number, q: number): number => {
-    const sea = Math.min(...shore.map(c => C.reach(c, x, q).distance)), out = C.reach(edge, x, q).distance;
+    const sea = Math.min(...SHORES.map(c => C.reach(c, x, q).distance)), out = C.reach(RIM, x, q).distance;
     // (rock stands up out of the sea in one step, then the land goes on as it is)
     const h = land(x, q), cliff = C.lerp(SEA - 3, Math.max(h, 7.5), C.ramp(sea, 1.5, 11)); return Math.min(h, sea < 30 ? cliff : h, SEA - 4 + out * 1.6);
   };
-  const crest: Curve[] = [RIDGE, ...SPURS].map(c => ({ closed: false, points: c.slice(1, -1).map(([x, q]) => [x, 0, q] as Point) })).filter(c => c.points.length > 1);
   // (its corners: three lattices, each twice as fine as the last, so that hills far off have a tenth of what a cape has at its foot)
-  const want = (x: number, q: number): number => { const sea = Math.min(...shore.map(c => C.reach(c, x, q).distance)), h = lifted(RIDGE, x, q); return sea < 20 ? 11 : C.reach(edge, x, q).distance < 60 || h < 1 ? 44 : 24; }, inner: Curve[] = [], [x0, q0, x1, q1] = [-540, -210, 470, 440];
+  const want = (x: number, q: number): number => { const sea = Math.min(...SHORES.map(c => C.reach(c, x, q).distance)), h = lifted(RIDGE, x, q); return sea < 20 ? 11 : C.reach(RIM, x, q).distance < 60 || h < 1 ? 44 : 24; }, inner: Curve[] = [], [x0, q0, x1, q1] = [-540, -210, 470, 440];
   for (const h of [44, 22, 11]) for (let r = 0; r * h * .866 < q1 - q0; r++) for (let c = 0; c * h < x1 - x0; c++) {
     const x = x0 + (c + (r % 2 ? .5 : 0)) * h, q = q0 + r * h * .866, w = want(x, q); if (w > h * 1.5 && h < 44 || w < h * .75 && h > 11 || !C.inside(outer, x, q) || C.reach(outer, x, q).distance < h * .45) continue;
     if (!inner.some(p => Math.hypot(p.points[0][0] - x, p.points[0][2] - q) < h * .7)) inner.push({ closed: false, points: [[x, 0, q]] });
   }
-  const made = fill(outer, [], { spacing: 1e4, lines: [...crest, ...inner] });
+  const made = fill(outer, [], { spacing: 1e4, lines: [...CRESTS, ...inner] }), faces = new Map<string, number[]>();
   const edges = new Set(outer.points.map(p => `${p[0].toFixed(2)},${p[2].toFixed(2)}`)), points = made.points.map((p): Point => {
     if (edges.has(`${p[0].toFixed(2)},${p[2].toFixed(2)}`)) return p;
     const j = 3.4, x = p[0] + (rand() - .5) * j, q = p[2] + (rand() - .5) * j; return [x, 0, q];
@@ -166,23 +168,29 @@ function terrain(z: Zone): void {
     const f = [0, 1, 2].map(k => made.triangles[i + k]), [a, b, c] = f.map(k => points[k]); if ((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 8) for (const k of f) points[k] = [made.points[k][0], points[k][1], made.points[k][2]];
   }
   points.forEach((p, i) => { if (!edges.has(`${made.points[i][0].toFixed(2)},${made.points[i][2].toFixed(2)}`)) points[i] = [p[0], high(p[0], p[2]), p[2]]; });
-  const coats = new Map<string, { s: Surface; ids: Map<number, number> }>();
-  const seaside = (x: number, q: number): boolean => [...shore, edge].some(c => C.reach(c, x, q).distance < 40); // (inland a steep place is green like the rest)
-  for (let i = 0; i < made.triangles.length; i += 3) {
-    const f = [0, 1, 2].map(k => made.triangles[i + k]), [a, b, c] = f.map(k => points[k]), u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], level = Math.abs(n[1]) / (Math.hypot(...n) || 1), y = (a[1] + b[1] + c[1]) / 3;
+  for (let i = 0; i < made.triangles.length; i += 3) { const f = [0, 1, 2].map(k => points[made.triangles[i + k]]), [x0, x1, q0, q1] = [Math.min(...f.map(p => p[0])), Math.max(...f.map(p => p[0])), Math.min(...f.map(p => p[2])), Math.max(...f.map(p => p[2]))].map(v => Math.floor(v / CELL)); for (let x = x0; x <= x1; x++) for (let q = q0; q <= q1; q++) { const k = `${x},${q}`, list = faces.get(k); if (list) list.push(i); else faces.set(k, [i]); } }
+  return laid = { points, triangles: made.triangles, faces };
+}
+/** How high the ground lies at a place as it is drawn. Its faces are up to forty metres wide: they cut across folds and hollows, and lie as much as two and a half metres over or under `land`. Whatever stands on a slope stands on this. */
+export function ground(x: number, z: number): number {
+  const { points, triangles, faces } = drawn();
+  for (const i of faces.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) { const [a, b, c] = [0, 1, 2].map(k => points[triangles[i + k]]), den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / den, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / den; if (u >= 0 && v >= 0 && u + v <= 1) return a[1] * u + b[1] * v + c[1] * (1 - u - v); }
+  return land(x, z);
+}
+
+/** The land put down: lawn where it is level, grass on the hills, bare rock where they are steep and where the sea reaches them; and the woods on it. */
+function terrain(z: Zone): void {
+  const { points, triangles } = drawn(), coats = new Map<string, { s: Surface; ids: Map<number, number> }>();
+  const seaside = (x: number, q: number): boolean => [...SHORES, RIM].some(c => C.reach(c, x, q).distance < 40); // (inland a steep place is green like the rest)
+  for (let i = 0; i < triangles.length; i += 3) {
+    const f = [0, 1, 2].map(k => triangles[i + k]), [a, b, c] = f.map(k => points[k]), u = [0, 1, 2].map(k => b[k] - a[k]), v = [0, 1, 2].map(k => c[k] - a[k]), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], level = Math.abs(n[1]) / (Math.hypot(...n) || 1), y = (a[1] + b[1] + c[1]) / 3;
     if (Math.max(a[1], b[1], c[1]) < SEA - 1) continue;
-    const paint = y < 1.2 && level > .97 ? 'lawn' : Math.min(a[1], b[1], c[1]) < SEA || level < .66 && seaside((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3) ? 'rock' : (Math.sin(a[0] * .031) + Math.sin(a[2] * .027 + 2) > .55) ? 'hill-pale' : 'hill';
+    const paint = y < 1.2 && level > .97 ? 'lawn' : Math.min(a[1], b[1], c[1]) < SEA || level < .66 && y < 13 && seaside((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3) ? 'rock' : (Math.sin(a[0] * .031) + Math.sin(a[2] * .027 + 2) > .55) ? 'hill-pale' : 'hill';
     let coat = coats.get(paint); if (!coat) coats.set(paint, coat = { s: surface(), ids: new Map() });
     for (const k of f) { let id = coat.ids.get(k); if (id === undefined) { coat.ids.set(k, id = coat.ids.size); coat.s.positions.push(...points[k]); coat.s.normals.push(0, 1, 0); coat.s.uvs.push(points[k][0], points[k][2]); } coat.s.indices.push(id); }
   }
   for (const [paint, { s }] of coats) z.put('Land', paint, s, GROUND);
   // THE WOODS on the ridge, from above the town up over its crest, and along the capes' backs
-  const cell = 24, faces = new Map<string, number[]>(); // (which faces lie in a square of the map)
-  for (let i = 0; i < made.triangles.length; i += 3) { const f = [0, 1, 2].map(k => points[made.triangles[i + k]]), [x0, x1, q0, q1] = [Math.min(...f.map(p => p[0])), Math.max(...f.map(p => p[0])), Math.min(...f.map(p => p[2])), Math.max(...f.map(p => p[2]))].map(v => Math.floor(v / cell)); for (let x = x0; x <= x1; x++) for (let q = q0; q <= q1; q++) { const k = `${x},${q}`, list = faces.get(k); if (list) list.push(i); else faces.set(k, [i]); } }
-  const on = (x: number, q: number): number => {
-    for (const i of faces.get(`${Math.floor(x / cell)},${Math.floor(q / cell)}`) ?? []) { const [a, b, c] = [0, 1, 2].map(k => points[made.triangles[i + k]]), den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]), u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (q - c[2])) / den, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (q - c[2])) / den; if (u >= 0 && v >= 0 && u + v <= 1) return a[1] * u + b[1] * v + c[1] * (1 - u - v); }
-    return land(x, q);
-  };
-  const back = crest[0], town = C.offset(C.part(STREET, 30, C.lengthOf(STREET) - 30), WOODS, 'right'), spine = C.lengthOf(back), strip = (from: number, to: number): Curve => { const line = C.part(back, from, to); return C.curve([...C.offset(line, 24, 'left').points, ...C.offset(line, 24, 'right').points.slice().reverse()], true); };
-  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], on, { every: 13.5, seed: 3, dense: .5, size: [1, 1.7], steep: true, clear: (x, q) => on(x, q) < 7 });
+  const back = CRESTS[0], town = C.offset(C.part(STREET, 30, C.lengthOf(STREET) - 30), WOODS, 'right'), spine = C.lengthOf(back), strip = (from: number, to: number): Curve => { const line = C.part(back, from, to); return C.curve([...C.offset(line, 24, 'left').points, ...C.offset(line, 24, 'right').points.slice().reverse()], true); };
+  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], ground, { every: 13.5, seed: 3, dense: .5, size: [1, 1.7], steep: true, clear: (x, q) => ground(x, q) < 7 });
 }

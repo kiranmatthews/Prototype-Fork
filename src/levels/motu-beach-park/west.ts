@@ -187,7 +187,7 @@ function terrace(z: Zone): void {
   S.railing(z, 'Terrace railing', C.curve([[sea + .1, y, north + .12], [x + .12, y, north + .12], [x + .12, y, south - .12], [sea + .1, y, south - .12]]), { rails: 2 });
   z.repeat([-12.3, -7.8].map(q => [-108.3, y, q, 270] as const), (b, p) => S.cafeTable(b, 'Table', p as Place, { parasol: true }));
   // (the contest's first aid beside the lifeguards' doors)
-  const aid = z.plan.zone('First aid'); peakTent(aid, 'First aid', [-107.9, y, -16.7, 180], { size: 4, closed: ['back'] }); bench(aid, 'Couch', [-109.9, y, -16.7, 90]); coolBox(aid, 'Cool box', [-107, y, -18, 180], 'canvas-coral');
+  const aid = z.plan.zone('First aid'); peakTent(aid, 'First aid', [-108.25, y, -16.7, 180], { size: 4, closed: ['back'] }); bench(aid, 'Couch', [-110.25, y, -16.7, 90]); coolBox(aid, 'Cool box', [-107.35, y, -18, 180], 'canvas-coral');
   S.beachShower(z, 'Shower', [-108.9, y, -3, 180]); S.drinkingFountain(z, 'Fountain', [-107, y, -1.45, 0]);
 }
 

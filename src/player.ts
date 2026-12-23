@@ -1083,6 +1083,8 @@ const CRAWL_AXIS_Y = new THREE.Vector3();
 const CRAWL_AXIS_Z = new THREE.Vector3();
 /** A seam narrower than this (m) is a crack, stepped over: no foot or board fits down it. */
 const CRACK = .2;
+/** Where two floors of a kit park meet, this far to either side of him still belongs to the seam (m). */
+const SEAM = .008;
 const VERT_RAY_O = new THREE.Vector3();
 const VERT_RAY_D = new THREE.Vector3();
 const FACE_BOX = new THREE.Box3();
@@ -21629,6 +21631,9 @@ export class Player {
         hitSide=level.meshSideCollisions?.resolve(this.prevPos,this.pos,this.hitboxHalf,ROCK_CONTACT,rampContact,
           undefined, walking ? this.walkVelocity : undefined, !this.freeSkate && !this.isBailing && !legacyStepReplay())??false;
         slidVelocity = hitSide && walking;
+        // (Sides only push him aside. Between two that stand closer together than he is wide, the solver spends all its
+        // steps on pushing him to and fro and never takes him down: he hung in the air of a kit park there for good.)
+        if(hitSide&&level.kitPark&&Math.abs(this.pos.y-sideContactY)>1e-4)this.pos.y=sideContactY;
         // Tilted facades can meet the chest sweep without owning a vertical
         // solid triangle. Clip the inward travel and keep the sideways travel.
         if(!hitSide&&parkFace){
@@ -27034,7 +27039,12 @@ export class Player {
       if (this.pos.y > pathSample.y + pathSample.height + 0.25) off = true;
       if (this.pos.y + this.hitboxHalf.y * 2 < pathSample.y - 0.05) off = true;
     } else if (this.ridingMeshWall) {
-      const face=level.parkSurfaces?.holdWall(this.pos,this.wallNormal,this.hitboxHalf,.32);
+      // (A bend he can hold leads him round it. A wall that stands across his way ends the ride in front of it: the sides
+      // of bodies let him be while he rides, so in the corner of a kit park he went through it.)
+      const across=level.kitPark?level.parkSurfaces?.sweepWall(this.prevPos,this.pos,this.hitboxHalf,true):null;
+      const blocked=!!across&&across.normal.dot(this.axisF)<-.76;
+      const face=blocked?null:level.parkSurfaces?.holdWall(this.pos,this.wallNormal,this.hitboxHalf,.32);
+      if(blocked){this.pos.x=across!.x;this.pos.z=across!.z;}
       if(!face)off=true;
       else {
         const side=this.axisF.z*this.wallNormal.x-this.axisF.x*this.wallNormal.z < 0 ? -1 : 1;
@@ -30493,6 +30503,21 @@ export class Player {
     maximumSurfaceY = Number.POSITIVE_INFINITY,
     probeY = this.pos.y,
   ): GroundHit | null {
+    const under = this.groundOnRay(level, ox, oz, maximumSurfaceY, probeY);
+    // A kit park is laid from many surfaces, and where two of them meet the
+    // seam can be open by as much as their corners are rounded, a few
+    // millimetres. The one ray under his middle goes down it, and whoever
+    // rolled along such a seam fell through the floor. With ground at the
+    // same height on both sides of it he is on that ground.
+    if (!level.kitPark || !this.grounded || ox !== 0 || oz !== 0 || (under && under.y > this.pos.y - .15)) return under;
+    for (const [x, z] of [[SEAM, 0], [0, SEAM]]) {
+      const a = this.groundOnRay(level, x, z, maximumSurfaceY, probeY), b = a && this.groundOnRay(level, -x, -z, maximumSurfaceY, probeY);
+      if (a && b && Math.abs(a.y - b.y) < .1 && (!under || Math.min(a.y, b.y) > under.y + .1)) return a.y > b.y ? a : b;
+    }
+    return under;
+  }
+
+  private groundOnRay(level: Level, ox: number, oz: number, maximumSurfaceY: number, probeY: number): GroundHit | null {
     const cx = this.pos.x + ox;
     const cz = this.pos.z + oz;
     let crateContact = this.crateFloorAt(level, cx, cz);

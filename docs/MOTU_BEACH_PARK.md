@@ -7,6 +7,11 @@ the MENU's level picker, or at `/?playtest&level=motu-beach-invitational-greybox
 It is a free-skate development park: no competition event, no campaign progress, no bonus room. The published park
 ([Jungle Cup](JUNGLE_CUP.md)) is untouched.
 
+The first version of this park, a painted volcano with its fire running down to the sea, is kept as a level of its own, so that
+things can be picked out of it: `/?playtest&level=motu-beach-volcano-greybox`, or right below this one in the picker. It is not
+worked on. [`src/levels/motu-beach-volcano/`](../src/levels/motu-beach-volcano/index.ts) holds its data, frozen, and the drawing code only it
+needs; its first lines say what to delete when nothing more is wanted of it.
+
 The park is code, not a JSON file: [`src/levels/motu-beach-park/`](../src/levels/motu-beach-park/park.ts), one file for each
 district, drawn with the [park kit](PARK_KIT.md). Its output is ordinary level data, so the level editor opens it.
 
@@ -71,7 +76,7 @@ X is east and north is −Z. The origin lies between the turtle and the arena.
 | **The baths** | `baths.ts` | The outer bank, whose lip runs 680 m from the storm channel's mouth round the breakwater and the arena and back, 230 m of it in one piece; the Long Boat, a spine of timber in the shape of a boat; and the breakwater, a white shell that stands up into a wave with a barrel. On its sea side the Sun Steps go down to the water. Ladders, a lifeguard's chair and a sluice say what the place is for the rest of the year |
 | **The street** | `street.ts` | The market, a stone platform under a folded canopy, with fruit on its tables. The footbridge on its two arched girders. The Long Grind from the terrace over the bridge to the forum's court. The undercroft with a walled quarter that nobody sees from the street, and the Loose End, 52 m of rail from the second terrace to the arena |
 | **The forum** | `forum.ts` | The civic steps, two tiers of cut stone on two axes, seats, banks and quarters all round. The judges' pavilion over the arena, its seats empty. For the week: a stage of plywood and a screen |
-| **The arena** | `arena.ts` | The finals. In the middle of its long wall the Crown, nine metres over the bed. A road goes on over it, through the grandstand and up to the viaduct. Stands with a hedge along their backs, the score tower with the town's clock, the podium, the riders' tent, the Overpass (49 m of rail) |
+| **The arena** | `arena.ts` | The finals. In the middle of its long wall the Crown, nine metres over the bed. A road goes on over it, through the grandstand and up to the viaduct. Stands with a hedge along their backs, the score tower with the town's clock, the podium, the Overpass (49 m of rail) |
 | **The viaduct** | `viaduct.ts` | A road on arches behind the stands, whose parapet is one grind of 155 m, to the finals platform, plywood on scaffolding. Under it the beach and the shore break, and in three of its arches a café, boats for hire and a workshop for surfboards. Out in the sea the Rip, a ring of rail through the sea arch |
 | **The west** | `west.ts` | A boardwalk from the high road to the pier, past the lifeguards' club, which stands on a timber porch over the beach with a terrace behind it. One rides through between the posts below, down the Slip to the sand, or off the Noserider, a springing deck fifteen metres long. A shade tree in a stone ring with the Lei (one coral rail) round it, a long seat, the west beach with its loungers and the lifeguards' tower |
 | **The pier** | `pier.ts` | A timber pier on piles with a swell along its sea side. At its head lies the Floating Bowl, a white hull moored between four piles and ridden inside. One line, the String, runs 122 m from the beach steps over the swell's lip and a mooring rope to the hull's rail. An upturned boat to bank and grind on, a plank out over the water, the town's lamps along the side to the baths |
@@ -111,8 +116,10 @@ used: no texture, no model, no sign, no pattern, no colour scheme, no piece of t
 a file of the park names an asset file.
 
 All its paints are in `src/motuBeachLook.ts`. **Every paint is one colour.** The only thing drawn on one is how it was made: the
-joints of paving, the courses of cut stone, the boards of a deck. There is no code for murals or patterns in this park, on
-purpose.
+joints of paving, the courses of cut stone, the boards of a deck, and on the baths' white walls the joints between two pours, which
+run down from the lip every 4.8 metres: they show how a wall bends, and how fast one goes. There is no code for murals or
+patterns in this park, on purpose. Painted steel, cloth and boards are smooth, without grain: so what the contest brought stands
+apart from the concrete.
 
 Each material has one use, which is how the ground is read at speed:
 
@@ -127,7 +134,8 @@ Each material has one use, which is how the ground is read at speed:
 | Coral | Bars to grind, and little else |
 
 **Lettering is built, not painted.** A sign is a row of plain letters that stand out of what carries them
-(`src/parkKit/letters.ts`): MOTU BEACH INVITATIONAL over the start, FINALS, the score board, the surf club's name.
+(`src/parkKit/letters.ts`): MOTU BEACH INVITATIONAL over the start, FINALS, the surf club's name. The boards say why nobody else
+is here yet: OPEN PRACTICE, FINALS SAT 10:00.
 
 **One sun, in the south-west, half way up the sky.** It stands behind the hill's shoulder, so the start looks down on a lit park, and
 the shadows of palms and arches lie across the streets.
@@ -163,5 +171,5 @@ holes, traps, trip wires, surfaces that flicker or are seen from behind.
 - Its data has to fit what a browser can store for an edited copy: 4.5 million characters is the limit the check enforces.
 - Whoever falls into the reservoir or gets under the land is put back where he last stood. In the sea he swims; beaches, steps and
   slips lead out of it on every side.
-- An earlier version of this park was a painted volcano with murals and lava. It is commit `f00fee0c`, kept in the history for the
-  theme park that is to come.
+- Where a body is hollow and a rider could get in (a parapet, the foot of the portal, the kiosk's store), an unseen floor in it takes
+  him back. Someone who moves such a body should move that floor with it.

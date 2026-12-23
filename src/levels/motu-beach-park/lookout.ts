@@ -6,6 +6,7 @@ import type { Stand } from '../../parkKit/plan';
 import { stripe } from '../../parkKit/shore';
 import { GARDEN_WALL } from './hill';
 import { GATE, JOIN, CHANNEL, CHANNEL_WALLS, WEST_ROAD, Y, pro, type XZ } from './lines';
+import { creeper } from './props/beach';
 import { bannerFlag, bench, boardStand, peakTent, speakerMast, tableWithBottles } from './props/contest';
 import { cafeTable, kiosk, pathLight, railing, treePit } from './props/street';
 import { body, box, framed, gantry, type Place } from './props/town';
@@ -17,7 +18,7 @@ import { STEPS, level, type Site } from './site';
 
 /** The reservoir: its middle and how far its edge is from it. */
 const POOL = [-12.6, 92.4, 7.3] as const;
-const WALL = { paint: 'concrete', bands: [[.6, 'tile']] } as const, PALE = { top: 'trim', side: 'stone-pale' } as const;
+const WALL = { paint: 'poured', bands: [[.6, 'tile']] } as const, PALE = { top: 'trim', side: 'stone-pale' } as const;
 /** The lip of the banked wall about it. */
 const LIP = C.flow([[-29, 89.6, .25], [-30.6, 92.6, 1.6], [-31.6, 97, 3], [-29.8, 102.6, 4], [-25.2, 107.2, 4.5], [-18.8, 109.6, 4.6], [-12, 110, 4.6], [-4.6, 108.4, 4.5], [1.6, 104.6, 4], [6.6, 100.4, 3.2], [12, 97.2, 2.6], [17.4, 95.4, 2.5], [21.4, 93.6, 1.2], [23.9, 92.1, .15]].map(([x, q, h]) => [x, q, Y.rim + h] as const), { most: 2.4 }), LONG = C.lengthOf(LIP);
 
@@ -90,6 +91,8 @@ function walk(site: Site): void {
   const [x, y, q, way] = before(103.5, 3.4), place: Place = [x, y + .1, q, way]; kiosk(z, 'Kiosk', place, { down: .6 });
   // (behind it a timber store fills the way between its back and the garden wall, which is too narrow to ride)
   z.put('Kiosk store', 'timber', box(surface(), framed(place), [-3.36, 3.36], [-.2, 2.3], [-3.5, -2.25], [1, 3, 4]));
+  // (a ride along the garden wall ends in it, and it has no door: whoever gets in is taken back)
+  z.put('Kiosk store floor', 'stone', box(surface(), framed(place), [-3.3, 3.3], [-.2, .1], [-3.5, -2.25], [4]), { visible: false, shadow: false, ward: true });
   // (the floor falls away under them: each is let down until its lowest chair stands)
   z.repeat(([[87, .1], [91.6, .14], [96.2, .02], [110.8, .42]] as const).map(([m, down]): Stand => { const p = C.pointAt(GARDEN_WALL, m), [x, y, q, turn] = before(m, C.reach(LIP, p[0], p[2]).distance - 4.1); return [x, y - down, q, turn]; }), (q, p) => cafeTable(q, 'Table', at(p), { parasol: true }));
 }
@@ -104,7 +107,8 @@ function belvedere(site: Site): void {
   railing(z, 'West railing', C.part(C.raise(C.offset(edge, .3, 'right'), .02), .3, C.lengthOf(edge) - 4));
   const { p, way, out } = LANDING, n = 13;
   P.stairs(z, 'Garden steps', { at: out(4.2), top: p[1], way, width: 2.9, steps: n, rise: (p[1] - high) / n, run: .54, paint: STEPS });
-  z.repeat([[-38, 87.4], [-39.8, 94.4]].map(([x, q]): Stand => [x, high, q, 240]), (q, p) => bannerFlag(q, 'Start flag', at(p)));
+  // (the first keeps a body's width and more from the railing's corner behind it)
+  z.repeat([[-37.7, 87.95], [-39.8, 94.4]].map(([x, q]): Stand => [x, high, q, 240]), (q, p) => bannerFlag(q, 'Start flag', at(p)));
   railing(z, 'Walk railing', C.offset(C.part(LIP, 6.5, LONG * .222), (_, q) => deep(C.reach(LIP, q[0], q[2]).s / LONG) - .3, 'right'));
   peakTent(z, 'Start tent', [-35.7, high, 92, 15]); tableWithBottles(z, 'Start table', [-36.3, high, 93.6, 15]); bench(z, 'Start bench', [-34.6, high, 91.7, 285]); boardStand(z, 'Boards', [-33.6, high, 96, 300]); speakerMast(z, 'Start loudspeakers', [-37.6, high, 97.2, 50]);
 }
@@ -130,11 +134,14 @@ function bandShell(site: Site): void {
   z.ground('Stage', 'deck', deck, [], { spacing: 4 }); z.face('Stage', 'concrete-dark', C.curve([...deck.points.slice(lip.points.length - 1), deck.points[0], lip.points[0]]), -.3, 'left'); site.keep(level(deck, top), { slope: 2.6, ledge: .2 }); site.keep(level(C.plot([-30.6, 0, 48.6], [-18.6, 0, 48.6], C.reverse(lip)), -.2), { slope: 2, ledge: .1 });
   // the fins: [where, how thick, how high, its foot, which way it stands out from the wall]
   const fins: Fin[] = [], stand = (m: number, out: number, high: (y: number) => number, base = 0): void => { const p = C.pointAt(cliff, m), q = C.pointAt(cliff, m + .5), l = Math.hypot(q[0] - p[0], q[2] - p[2]), way: XZ = [-(q[2] - p[2]) / l, (q[0] - p[0]) / l]; fins.push([p[0] + way[0] * out, p[2] + way[1] * out, high(p[1]), base, way]); };
-  for (let m = 5.22; m < 36.6; m += 1.62) stand(m, .5, y => y * .86, m < 14 ? top - .2 : 0);
+  // (without its second one: where the two rows meet, it left whoever fell behind them from the hill too narrow a gap to come out by)
+  for (let m = 5.22; m < 36.6; m += 1.62) if (m < 6 || m > 7) stand(m, .5, y => y * .86, m < 14 ? top - .2 : 0);
   for (const [x, q, high, turn] of [[-19.9, 58.7, 6.6, 200], [-21.4, 59.4, 8.2, 203], [-22.95, 60.15, 8.8, 206], [-24.45, 60.9, 8.4, 209], [-26.3, 61, 7.6, 212]] as const) fins.push([x, q, high, top - .2, [Math.sin(turn / 57.3), -Math.cos(turn / 57.3)]]);
   const slabs = surface();
   for (const [x, q, high, base, [u, v]] of fins) { const at = (a: number, o: number, y: number): Point => [x - v * a + u * o, y, q + u * a + v * o], w = .17, d = .62; body(slabs, [...[[-w, -d], [w, -d], [w, d], [-w, d]].map(([a, o]) => at(a, o, base - .3)), ...[[-w, -d], [w, -d], [w, d * .5], [-w, d * .5]].map(([a, o]) => at(a, o, high))], [0, 1, 2, 3, 4]); }
   z.put('Fins', 'concrete', slabs);
+  // (creepers over the wall's edge: from the baths wall, fins and hill are one large body in the shade. They begin where one no longer sees them from the start)
+  creeper(z, 'Shore creeper', C.part(cliff, 7, 50), 'right', t => (1.5 + 3.6 * Math.max(0, Math.sin(t * 11 - .4)) ** 3) * (1 - .5 * t), { seed: 7 });
   P.ledge(z, 'Shore ledge', PALE, C.straight([-35.4, .5, 49.7], [-46, .5, 49.7], 4), { width: 1, base: 0, edges: 'right' });
   // (behind the ledge and on to the stage a planted bed as high as the ledge, or whoever comes over it falls into a pocket between two fins)
   const row = fins.filter(f => f[0] > -46.4 && f[3] === 0).sort((a, b) => a[0] - b[0]), corner: Point = [-30.06, .46, 50.24];
@@ -182,6 +189,9 @@ function highRoad(site: Site): void {
   const low = C.raise(C.offset(WEST_ROAD, 3, 'right'), .5), end = C.lengthOf(low) - 10;
   z.rail(C.join(C.part(low, 2.5, s(low, -95.4, 60) - 2), back, C.part(low, s(low, -64, 88) + 2, end - 2), C.curve([C.pointAt(C.raise(C.offset(WEST_ROAD, 2.4, 'right'), .5), end)])), { bare: true, name: 'Parapet' });
   z.loft('High wall foot', 'stone', C.raise(C.part(C.offset(WEST_ROAD, 3.7, 'right'), s(C.offset(WEST_ROAD, 3.7, 'right'), -95.6, 63), s(C.offset(WEST_ROAD, 3.7, 'right'), -67, 87.6)), -.9), t => { const w = .95 * C.ramp(t, 0, .12) * (1 - C.ramp(t, .88, 1)) + .02; return [[w, 0], [-.1, 0], [-.1, -.9 * w]]; }, { crease: 10 });
+  // (between its back and the parapet it is hollow, a body wide: an unseen floor takes back whoever gets in there)
+  const hollow = (out: (i: number) => number): Curve => C.raise(C.part(C.offset(base, (_, __, i = 0) => out(i), 'right'), 5, long - 5), -.8);
+  z.ground('High wall floor', 'stone', C.plot(hollow(() => .84), C.reverse(hollow(i => Math.max(.86, 1.17 * ends(i, 2.6, 8) + .48)))), [], { visible: false, shadow: false, spacing: 99, ward: true });
   // THE CHANNEL, over against it: a bank on the road that goes on as a deck over the parapet, and a table from there to the channel's outer
   // lip. The wall throws one back over the road, across and down the channel; whoever flies out of the channel lands on it and rolls off.
   // (it lies so far over the parapet and over the channel's rim that no wheel feels their upright sides)
@@ -193,9 +203,13 @@ function highRoad(site: Site): void {
   const ridge = beside(1.22, () => .35), lap = beside(.16, () => .04); deck(over, near); deck(near, ridge); deck(ridge, lap);
   // (its sides are only seen: a wheel that leaves it would feel their upper edge)
   for (const [k, side] of [[0, 'left'], [near.points.length - 1, 'right']] as const) for (const [a, b, low] of [[over, near, .4], [near, ridge, 2.6], [ridge, lap, .5]] as const) z.face('Channel side', 'concrete-dark', C.straight(a.points[k], b.points[k], 9), (_, p) => p[1] - low, side, { solid: false });
-  // (below it, where the road and the storm channel run side by side, a planted bed fills the slot between them, a step under both)
-  const inside = C.offset(WEST_ROAD, 3.5, 'left'), slot = C.part(inside, s(inside, -90.9, 43), s(inside, -90.7, 54.5)), rim = C.offset(outer(), 1, 'left');
-  z.ground('Slot', 'grass', C.plot(C.lift(slot, (_, p) => p[1] - .35), C.reverse({ closed: false, points: slot.points.map(p => { const q = C.pointAt(rim, C.reach(rim, p[0], p[2]).s); return [q[0], Math.min(q[1], p[1]) - .35, q[2]] as Point; }) })), [], { spacing: 4, rock: true });
+  // (below it, where the road and the storm channel run side by side, a planted bed fills the slot between them, from where a body no longer
+  // goes into it, and level with the parapet: any deeper, whoever comes over the parapet is caught between its inner face and the channel's wall)
+  const inside = C.offset(WEST_ROAD, 3.5, 'left'), slot = C.raise(C.part(inside, s(inside, -90.2, 37), s(inside, -90.7, 54.5)), .47), rim = C.offset(outer(), 1, 'left');
+  z.block('Slot', { top: 'grass', side: 'stone' }, C.plot(slot, C.reverse({ closed: false, points: slot.points.map(p => { const q = C.pointAt(rim, C.reach(rim, p[0], p[2]).s); return [q[0], p[1], q[2]] as Point; }) })), (_, p) => p[1] - .8, { spacing: 4, rock: true });
+  // (the parapets are hollow: who steps off one on foot is now and then pushed into it by its own face, and does not get out again. An unseen
+  // floor in there, a hand under the road, takes him back)
+  for (const side of ['left', 'right'] as const) { const [near, far] = [3.03, 3.67].map(out => { const c = C.raise(C.offset(WEST_ROAD, out, side), -.2); return C.part(c, 1.5, C.lengthOf(c)); }); z.ground('Parapet floor', 'stone', C.plot(near, C.reverse(far)), [], { visible: false, shadow: false, spacing: 99, ward: true }); }
   // lamps along the road at one distance, on the channel's side; none where one flies over it
   site.town.stand('lamp', ...[8, 30, 74, 96].map((m): Stand => { const c = C.offset(WEST_ROAD, 4.5, 'left'), p = C.pointAt(c, m), q = C.pointAt(c, m + .4); return [p[0], p[1] - .4, p[2], Math.atan2(q[0] - p[0], p[2] - q[2]) * 57.3 + 90]; }));
 }

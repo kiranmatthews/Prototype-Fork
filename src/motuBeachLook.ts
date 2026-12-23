@@ -37,13 +37,13 @@ const paints: Record<string, ToonLook> = {
   granite: { colour: '#b5b4b0', slab: [1.6, 1.6], dark: .2, tint: .05 }, 'granite-dark': { colour: '#8e9090', slab: [1.6, 1.6], dark: .2, tint: .05 },
   tread: { colour: '#f1e8d7' }, riser: { colour: '#d9ccb6' }, 'tread-dark': { colour: '#a9a5a0' }, 'riser-dark': { colour: '#87837f' },
   // ---- concrete as it was poured: banks, bowls and channels
-  concrete: { colour: '#e7e4dd' }, 'concrete-mid': { colour: '#d2cec6' }, 'concrete-dark': { colour: '#b1aca4', slab: [3, 1.5], dark: .16 }, clay: { colour: '#e0cdb8' }, 'clay-pale': { colour: '#e9dccb' }, sandstone: { colour: '#e9dcc0' }, 'sandstone-pale': { colour: '#efe5cf' },
+  concrete: { colour: '#e7e4dd' }, poured: { colour: '#e7e4dd', slab: [4.8, 60], line: .035, dark: .3, uv: true }, 'concrete-mid': { colour: '#d2cec6' }, 'concrete-dark': { colour: '#b1aca4', slab: [3, 1.5], dark: .16 }, clay: { colour: '#e0cdb8' }, 'clay-pale': { colour: '#e9dccb' }, sandstone: { colour: '#e9dcc0' }, 'sandstone-pale': { colour: '#efe5cf' },
   // ---- the baths: white plaster, green floors, and the one line of tiles under their copings; the turtle that lies in them; their sea wall
-  pool: { colour: '#dfe6e1' }, 'pool-floor': { colour: '#a5d6d0' }, 'pool-deep': { colour: '#7fbcbd' }, tile: { colour: '#3d7f96' },
+  pool: { colour: '#dfe6e1' }, 'pool-wall': { colour: '#dfe6e1', slab: [4.8, 60], line: .035, dark: .3, uv: true }, 'bath-stone': { colour: '#e8decb', slab: [1.8, .8], line: .035, dark: .2, tint: .04, uv: true }, 'pool-floor': { colour: '#a5d6d0' }, 'pool-deep': { colour: '#7fbcbd' }, tile: { colour: '#3d7f96' },
   turtle: { colour: '#d3d8c4' }, shell: { colour: '#86ad9b' },
   // ---- walls and trims
-  stone: { colour: '#cfc1ab', slab: [3, 1.5], dark: .16 }, 'stone-pale': { colour: '#e8decb', slab: [3, 1.5], dark: .14 }, trim: { colour: '#f4eee2', slab: [2.4, 1.2], dark: .12 },
-  white: { colour: '#f4f1ea' }, cream: { colour: '#efe9dc' }, teal: { colour: '#5fa9a5' }, navy: { colour: '#36566b' }, coral: { colour: '#dd8a6e' }, yellow: { colour: '#e3bd6c' }, mint: { colour: '#c5ddd0' }, dark: { colour: '#45484d' },
+  stone: { colour: '#cfc1ab', slab: [1.8, .8], line: .035, dark: .26, tint: .06 }, 'stone-pale': { colour: '#e8decb', slab: [1.8, .8], line: .035, dark: .2, tint: .04 }, trim: { colour: '#f4eee2', slab: [2.4, 1.2], dark: .12 },
+  white: { colour: '#f4f1ea', grain: false }, cream: { colour: '#efe9dc', grain: false }, teal: { colour: '#5fa9a5', grain: false }, navy: { colour: '#36566b', grain: false }, coral: { colour: '#dd8a6e', grain: false }, yellow: { colour: '#e3bd6c', grain: false }, mint: { colour: '#c5ddd0', grain: false }, dark: { colour: '#45484d', grain: false },
   plaster: { colour: '#f1ece1' }, 'plaster-sand': { colour: '#e6d3b3' }, 'plaster-rose': { colour: '#e2b8a2' }, 'plaster-sage': { colour: '#bccab0' }, 'plaster-sea': { colour: '#b5cfd0' }, glass: { colour: '#54798a', grain: false }, 'glass-dark': { colour: '#3d5866', grain: false }, 'glass-pale': { colour: '#9dbcc0', grain: false }, shutter: { colour: '#6f9c97' }, 'shutter-navy': { colour: '#46657a' },
   roof: { colour: '#7f9694', slab: [.45, 9], line: .05, dark: .22 }, 'roof-pale': { colour: '#dedbd1', slab: [.45, 9], line: .05, dark: .14 }, 'roof-clay': { colour: '#c4836a' }, 'roof-clay-dark': { colour: '#a96b57' },
   // ---- streets and the harbour: asphalt, kerbs, lawns; hulls and car bodies (smooth, without grain)
@@ -53,7 +53,7 @@ const paints: Record<string, ToonLook> = {
   deck: { wood: 'planks', colour: '#c8a27d' }, 'deck-pale': { wood: 'planks', colour: '#dccbb0' }, 'deck-grey': { wood: 'planks', colour: '#b8afa6' }, 'pier-deck': { wood: 'planks', colour: '#c8a27d', uv: true }, 'pier-pale': { wood: 'planks', colour: '#dccbb0', uv: true }, ply: { wood: 'plywood', uv: true },
   timber: { colour: '#a67a54' }, 'timber-pale': { colour: '#c8a877' }, driftwood: { colour: '#c9bfae' },
   // ---- stiff canvas: awnings and parasols (what moves in the wind is a cloth)
-  'canvas-coral': { colour: '#e58f74' }, 'canvas-teal': { colour: '#5fb0ab' }, 'canvas-navy': { colour: '#36607a' }, canvas: { colour: '#efe9dc' },
+  'canvas-coral': { colour: '#e58f74', grain: false }, 'canvas-teal': { colour: '#5fb0ab', grain: false }, 'canvas-navy': { colour: '#36607a', grain: false }, canvas: { colour: '#efe9dc', grain: false },
   // ---- metal and light
   water: { flat: '#4fbecb', water: true },
   coping: { metal: '#b9bdbb' }, steel: { steel: '#8fb0ad', uv: true }, rail: { flat: '#e3bd6c' }, 'rail-coral': { flat: '#ed7857' }, 'rail-teal': { flat: '#25b8b2' }, 'rail-navy': { flat: '#2b4a5e' }, 'rail-white': { flat: '#f4f1ea' }, 'letter-white': { flat: '#f4f1ea', glow: '#ffffff', power: .25 }, lamp: { flat: '#ffe6ac', glow: '#ffd27a', power: 1.3 },

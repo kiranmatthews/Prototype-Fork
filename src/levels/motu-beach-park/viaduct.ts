@@ -89,10 +89,10 @@ function beam(z: Zone, name: string, paint: string, [x0, y0, z0]: Point, [x1, y1
 // ---- its arches -------------------------------------------------------------------------------------------------------
 
 type Floor = (x: number, z: number) => number;
-interface Bay { from: number; to: number; /** Its opening. */ a: number; b: number; crown: number; spring: number; /** How full its shoulders are: 2 is round. */ full?: number; /** It leans out so much for each metre down. */ batter?: number; proud?: number; ends?: boolean }
+interface Bay { from: number; to: number; /** Its opening. */ a: number; b: number; crown: number; spring: number; /** How full its shoulders are: 2 is round. */ full?: number; /** It leans out so much for each metre down. */ batter?: number; proud?: number; ends?: boolean; /** The paint of its vault. */ vault?: string }
 /** A length of its body with an opening in it: two faces and a barrel that follow the road's bend, a ring of pale stones, a keystone. */
 function bay(z: Zone, floor: Floor, o: Bay): void {
-  const { from, to, a, b, crown, spring, full = 2, batter = 0, proud = 0, ends = false } = o, mid = (a + b) / 2, c = (b - a) / 2, rise = crown - spring, N = c > 6 ? 16 : c > 3.5 ? 12 : 8, top = (s: number): number => road(s) - .66;
+  const { from, to, a, b, crown, spring, full = 2, batter = 0, proud = 0, ends = false, vault = 'stone-pale' } = o, mid = (a + b) / 2, c = (b - a) / 2, rise = crown - spring, N = c > 6 ? 16 : c > 3.5 ? 12 : 8, top = (s: number): number => road(s) - .66;
   const wide = (s: number, k: number, y: number): number => k * ((k > 0 ? inner(s) + .2 : HALF) + proud + batter * (top(s) - y)), foot = (s: number, k: number): number => { const p = spot(s, wide(s, k, 0), 0); return floor(p[0], p[2]) - 1; };
   const bow = (k: number, more = 0): readonly [s: number, y: number, ds: number, dy: number] => { const e = Math.PI * k / N, co = Math.cos(e), u = Math.sign(co) * Math.abs(co) ** (2 / full), v = Math.abs(Math.sin(e)) ** (2 / full); return [mid - (c + more) * u, spring + (rise + more) * v, Math.sign(co) * Math.abs(u) ** (full - 1) / c, -(v ** (full - 1)) / rise]; };
   const arch = Array.from({ length: N + 1 }, (_, k) => bow(k)), barrel = surface(), rings = surface(), keys = surface();
@@ -115,7 +115,7 @@ function bay(z: Zone, floor: Floor, o: Bay): void {
   // (its jambs go on up behind the barrel to where the faces' edges end: with a corner on the way up, a leaning edge would show dots of light)
   const shut = (s: number, j: number): void => { const [, x, q] = way(s), y = top(s), p = (e: number, h: number): Point => spot(s, wide(s, e, h), h); plate(barrel, [p(-1, foot(s, -1)), p(1, foot(s, 1)), p(1, y), p(-1, y)], [x * j, 0, q * j]); };
   shut(a, 1); shut(b, -1); if (ends) { shut(from, -1); shut(to, 1); }
-  z.put('Viaduct arches', 'stone-pale', barrel); z.put('Viaduct rings', 'trim', rings, { solid: false }); z.put('Viaduct keystones', 'trim', keys, { solid: false });
+  z.put('Viaduct arches', vault, barrel); z.put('Viaduct rings', 'trim', rings, { solid: false }); z.put('Viaduct keystones', 'trim', keys, { solid: false });
 }
 /** A pier: a plinth, a shaft that leans in, a moulding where the arches spring, and from there a pilaster up to the road (narrower
  * than the masonry between two arches: their jambs turn with the road, a pier does not, and at one width the two would flicker). */
@@ -153,7 +153,7 @@ const under: Floor = (x, z) => z > 38 && x < 88.5 || C.reach(EAST_COAST, x, z).d
 // -------------------------------------------------------------------------------------------------------------------------
 
 export function viaduct({ plan }: Site): void {
-  roadway(plan.zone('Viaduct')); lamps(plan.zone('Viaduct lamps')); fronts(plan.zone('Arches')); platform(plan.zone('Finals platform')); beach(plan.zone('East beach'));
+  roadway(plan.zone('Viaduct')); const lit = plan.zone('Viaduct lamps'); lamps(lit); vaultLights(lit); fronts(plan.zone('Arches')); platform(plan.zone('Finals platform')); beach(plan.zone('East beach'));
 }
 
 function roadway(z: Zone): void {
@@ -162,7 +162,7 @@ function roadway(z: Zone): void {
   const right = STOPS.map(s => spot(s, inner(s) - .04, road(s)));
   for (const { from, to } of WALLS) {
     const a = ix(from), b = ix(to), h = (i: number): number => high(STOPS[a + i]);
-    z.wall('Viaduct', { paint: 'concrete', bands: [[.6, 'tile']] }, cut(lip, a, b), { down: 'left', to: (_, p, i) => p[1] - h(i), foot: (_t, _p, i) => curl(h(i)), steepest: 90, vert: true }).points.forEach((p, i) => { right[a + i] = p; });
+    z.wall('Viaduct', { paint: 'poured', bands: [[.6, 'tile']] }, cut(lip, a, b), { down: 'left', to: (_, p, i) => p[1] - h(i), foot: (_t, _p, i) => curl(h(i)), steepest: 90, vert: true }).points.forEach((p, i) => { right[a + i] = p; });
   }
   const foot: Curve = { closed: false, points: right }, left = edge(at(-LANE), s => side(s, .7)), rim = edge(at(-LANE - KERB), s => side(s, 1)), stone = 'stone-pale';
   // the road, its cornices and its parapets
@@ -182,10 +182,10 @@ function roadway(z: Zone): void {
   jamb(0, 1, -1, () => road(0), high(0)); z.put('Viaduct', stone, ends);
   z.rail(C.join(C.part(lip, 1.4, 1e3), CREST, HUBBA), { bare: true, name: 'The long line' });
   // its body: the arch over the terrace's wall, the great arch over the street, the arch of the Strand, the gate tower, the door's arch, the Set
-  bay(z, under, { from: .9, to: PIERS[0], a: 4.3, b: 9, crown: 8.7, spring: 5.9 });
+  bay(z, under, { from: .9, to: PIERS[0], a: 4.3, b: 9, crown: 8.7, spring: 5.9, vault: 'white' });
   // (a pane inside the abutment, before the terrace wall's lip: without it the board takes the road's beginning for a deck to drop in from)
   const inside = surface(), [, ix2, iz2] = way(2.6); plate(inside, [spot(2.6, -3.6, 8.2), spot(2.6, 3.6, 8.2), spot(2.6, 3.6, Y.second - .1), spot(2.6, -3.6, Y.second - .1)], [ix2, 0, iz2]); z.put('Viaduct arches', stone, inside);
-  bay(z, under, { from: PIERS[0], to: PIERS[1], a: GATE.a, b: GATE.b, crown: 9.5, spring: 6.4, full: 2.7 });
+  bay(z, under, { from: PIERS[0], to: PIERS[1], a: GATE.a, b: GATE.b, crown: 9.5, spring: 6.4, full: 2.7, vault: 'white' });
   bay(z, under, { from: PIERS[1], to: TOWER.from + .1, a: 31, b: 42.1, crown: 8.55, spring: 3.1 });
   bay(z, under, { ...TOWER, crown: 8.1, spring: 5.5, batter: .06, proud: .3, ends: true });
   bay(z, under, { from: TOWER.to - .1, to: PIERS[2], a: 54.1, b: 61.6, crown: 8.5, spring: 4.75 });
@@ -198,6 +198,13 @@ function roadway(z: Zone): void {
 /** Its lamps: every 23.2 metres on the outer edge of the sea-side parapet, whose inner edge is one line to grind. (Nobody is stopped by them.) */
 function lamps(z: Zone): void {
   z.repeat([16.2, 39.4, 62.6, 85.8, 109].map((s): Place => { const [, x, q] = way(s), p = spot(s, inner(s) + KERB + .04, road(s) + high(s) - .5); return [...p, Math.atan2(-q, -x) * 180 / Math.PI + 180]; }), (q, p) => streetLight(q, 'Viaduct lamp', p as Place, { solid: false, height: 9 }));
+}
+/** And under the arches over the Undercroft flat lights on their vault, for they lie in the shade all day: three along the great one, two across the little one. */
+function vaultLights(z: Zone): void {
+  const under = (s: number, r: number, y: number, turn = 0): Place => { const [, x, q] = way(s), p = spot(s, r, y); return [...p, Math.atan2(x, -q) * 180 / Math.PI + turn]; };
+  z.repeat([under(20, .4, 9.5), under(14.6, .2, 9.13), under(25.4, .9, 9.13), under(6.65, -1.6, 8.68, 90), under(6.65, 1.8, 8.68, 90)], (q, p) => {
+    const at = framed(p as Place); q.put('Vault light', 'dark', box(surface(), at, [-1.1, 1.1], [-.2, .05], [-.32, .32], [0, 1, 2, 3, 5]), { solid: false }); q.put('Vault light lamp', 'lamp', box(surface(), at, [-.95, .95], [-.23, -.2], [-.2, .2], [0, 1, 2, 3, 5]), { solid: false, shadow: false });
+  });
 }
 /** Three arches beside the cove, which nobody rides through: a front of glass and timber two metres back in each, one stone floor before it, lights on inside. A cafe, boats for hire, a workshop for surfboards. */
 function fronts(z: Zone): void {
@@ -220,7 +227,7 @@ function fronts(z: Zone): void {
   z.repeat([[X, F, -.4, 90], [X, F, -12, 90]], (q, p) => front(q, p as Place, 4.8, 4.1, 8.86));
   front(z, [X, HIGH, 10.13, 90], 3.75, 4.15, 7.86);
   // before the first two tables, by the other doors boards that lean on the glass, and a shower at the floor's end; boats to hire lie under the fourth arch
-  z.repeat([-3.6, 2.8].map((q): Place => [X + .8, F, q, 0]), (q, p) => cafeTable(q, 'Arch cafe', p as Place, { chairs: 2, parasol: false }));
+  z.repeat([-3.1, 2.3].map((q): Place => [X + .8, F, q, 0]), (q, p) => cafeTable(q, 'Arch cafe', p as Place, { chairs: 2, parasol: false }));
   for (const [paint, places] of [['hull', [-14.25, -15.95, 7.9]], ['hull-sea', [-15.1, 7]]] as const) z.repeat(places.map((q): Place => [X + .75, q > 0 ? HIGH : F, q, 90]), (q, p) => {
     const at = framed(p as Place), s = surface(), half = [[0, .15], [.1, .3], [.32, .41], [.6, .42], [.84, .32], [.96, .16], [1, .04]] as const, rim = [...half, ...half.map(([t, w]) => [t, -w] as const).reverse()].map(([t, w]) => [0, .1].map(o => at([w, t * 3.85, o - t * .62]))), out = minus(at([0, .16, 1]), at([0, 0, 0]));
     for (let i = 0; i < 6; i++) plate(s, [rim[i][1], rim[i + 1][1], rim[12 - i][1], rim[13 - i][1]], out); rim.forEach((a, i) => { const b = rim[(i + 1) % 14]; plate(s, [a[0], b[0], b[1], a[1]], minus(a[0], at([0, 1.9, -.3]))); }); q.put('Arch boards', paint, s, { solid: false });
@@ -307,7 +314,7 @@ const BREAK = ((): Curve => {
 })();
 function shoreBreak(z: Zone): void {
   const name = 'Shore break', inner = C.offset(BREAK, 3, 'left'), floor = (i: number): number => Math.min(BREAK.points[i][1] - .05, sandAt(inner.points[i][0], inner.points[i][2])), high = (i: number): number => BREAK.points[i][1] - floor(i);
-  z.wall(name, { paint: 'concrete', bands: [[.4, 'tile']] }, BREAK, { down: 'left', to: (_t, _p, i) => floor(i), foot: (_t, _p, i) => Math.max(.3, curl(high(i))), steepest: 90, vert: true }); z.coping(C.part(BREAK, 7, C.lengthOf(BREAK) - 7), 'left');
+  z.wall(name, { paint: 'poured', bands: [[.4, 'tile']] }, BREAK, { down: 'left', to: (_t, _p, i) => floor(i), foot: (_t, _p, i) => Math.max(.3, curl(high(i))), steepest: 90, vert: true }); z.coping(C.part(BREAK, 7, C.lengthOf(BREAK) - 7), 'left');
   // (at both ends, where it is lower than a knee, sand is washed up against its back)
   const low = BREAK.points.map((_, i) => i).filter(i => high(i) < .42), split = low.findIndex((i, k) => k > 0 && i > low[k - 1] + 1);
   for (const end of [low.slice(0, split), low.slice(split)]) z.loft(`${name} bank`, 'sand', { closed: false, points: end.map(i => BREAK.points[i]) }, (_t, _p, k) => [[-.004, -.012], [1.7 * high(end[k]) + .1, -high(end[k]) - .25]], { closed: false, rock: true });

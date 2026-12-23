@@ -203,7 +203,9 @@ function rowingBoat(z: Zone, name: string, place: Place, climb = 0): void {
   const on = framed(place), at = ([r, u, o]: readonly [number, number, number]): Point => on([r, u + climb * o, o]), RIBS = [[-2.2, .66, .52], [-1.1, .86, .44], [.3, .88, .46], [1.5, .62, .58], [2.2, .3, .7], [2.7, .04, .84]] as const, flat = (c: number, k: number): [number, number] => [c, k];
   const outside = RIBS.map(([a, w, h]) => ([[-w, h], [-w * .93, h * .4], [-w * .5, -.14], [0, -.18], [w * .5, -.14], [w * .93, h * .4], [w, h]] as const).map(([r, u]) => at([r, u, a])));
   const inside = RIBS.map(([a, w, h]) => { const v = Math.max(.01, w - .09); return ([[-v, h], [-v * .9, h * .42], [-v * .5, .06], [0, .04], [v * .5, .06], [v * .9, h * .42], [v, h]] as const).map(([r, u]) => at([r, u, Math.max(-2.1, Math.min(a, 2.55))])); });
-  z.put(name, 'hull', [net(outside, -1, flat), net([outside[0], outside[0].map(() => at([0, .52, -2.2]))], 1, flat)], { solid: false });
+  // (its upper strake is painted: all white it is a pale wedge from afar)
+  const strakes = (from: number, to: number) => net(outside.map(rib => rib.slice(from, to + 1)), -1, flat);
+  z.put(name, 'hull', strakes(1, 5), { solid: false }); z.put(`${name} strake`, 'hull-navy', [strakes(0, 1), strakes(5, 6), net([outside[0], outside[0].map(() => at([0, .52, -2.2]))], 1, flat)], { solid: false });
   z.put(`${name} inside`, 'deck-pale', [net(inside, 1, flat), net([inside[0], inside[0].map(() => at([0, .52, -2.1]))], -1, flat)], { solid: false, shadow: false });
   z.put(`${name} rim`, 'timber', [0, 6].map(k => net(outside.map((o, i) => k ? [inside[i][k], o[k]] : [o[k], inside[i][k]]), 1, flat)), { solid: false, shadow: false });
   const wood = surface(); for (const a of [-1.2, .3]) box(wood, at, [-.74, .74], [.24, .32], [a - .17, a + .17]); box(wood, at, [-.67, .67], [.5, .55], [-2.23, -2.08]); z.put(`${name} seat`, 'timber', wood, { solid: false });

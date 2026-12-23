@@ -1,4 +1,5 @@
 import type { Stand, Zone } from '../../../parkKit/plan';
+import { bushes } from './green';
 import { cars } from './harbour';
 import { apartments, carport, pool, shopRow, villa } from './houses';
 import { bin, seat, streetLight } from './street';
@@ -26,6 +27,9 @@ const STOCK = {
   carport: (z: Zone, p: Stand) => carport(z, 'Carport', at(p)),
   garage: (z: Zone, p: Stand) => carport(z, 'Garage', at(p), { shut: true }),
   pool: (z: Zone, p: Stand) => pool(z, 'Garden pool', at(p), { down: 4 }),
+  // what grows between them
+  bushes: (z: Zone, p: Stand) => bushes(z, 'Bushes', p),
+  'dark bushes': (z: Zone, p: Stand) => bushes(z, 'Dark bushes', p, true),
   // the street: its lamp with one arm and with two, its bench, its litter bin
   lamp: (z: Zone, p: Stand) => streetLight(z, 'Lamp', at(p)),
   'double lamp': (z: Zone, p: Stand) => streetLight(z, 'Double lamp', at(p), { arms: 2 }),

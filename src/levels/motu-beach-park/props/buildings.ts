@@ -65,9 +65,12 @@ export function pavilion(z: Zone, name: string, place: Place): void {
   // (up there: a floor, a rail of glass, the table with its white front and what stands on it, four chairs, and the roof on slim posts)
   b.strip('edge', 'white', [-5.2, 5.2], [[-4.2, D - .5], [4.2, D - .5], [4.2, D - .16], [3.7, D], [-3.7, D], [-4.2, D - .16], [-4.2, D - .5]], { ends: true }); b.box('floor', 'terrace', [-5.1, 5.1], [D - .02, D + .02], [-3.7, 3.7], [4]);
   railing(z, `${name} railing`, curve(([[-.4, -3.95], [4.95, -3.95], [4.95, 3.95], [-4.95, 3.95], [-4.95, -3.95], [-2.6, -3.95]] as const).map(([r, o]) => at([r, D, o]))));
-  b.box('table', 'white', [-3.3, 3.3], [D + .1, D + 1.12], [3, 3.1], [0, 1, 2, 3]); b.box('table', 'timber-pale', [-3.5, 3.5], [D + 1.12, D + 1.22], [2, 3.2], [0, 1, 2, 3, 4, 5]);
-  for (const r of [-2.5, -.85, .85, 2.5]) { b.box('chairs', 'canvas', [r - .36, r + .36], [D + .66, D + .76], [.8, 1.5], [0, 1, 2, 3, 4, 5]); b.box('chairs', 'canvas', [r - .36, r + .36], [D + .76, D + 1.5], [.72, .82], [0, 1, 2, 3, 4]); b.box('chair legs', 'dark', [r - .06, r + .06], [D, D + .66], [1.05, 1.17]); b.box('screens', 'dark', [r - .42, r + .42], [D + 1.2, D + 1.8], [2.78, 2.86], [0, 1, 2, 3, 4]); }
-  for (const o of [-3, 3]) b.posts([-4.4, 4.4], [D, U - .27], o, .18); b.roof([-5.7, 5.7], [-4.4, 5.2], U + .14, { thick: .44, rise: .3 });
+  // (whoever climbs up here must not hang between two things that stand closer than he is wide: the table stands at the railing and is one
+  // solid block, its chairs are only seen, and the roof's posts stand in the railing's corners)
+  const seen = stood(name, place), felt = surface(); box(felt, at, [-3.5, 3.5], [D, D + 1.22], [2.68, 3.94], [0, 1, 2, 3, 4]); z.put(`${name} table body`, 'white', felt, { visible: false, shadow: false });
+  seen.box('table', 'white', [-3.3, 3.3], [D + .1, D + 1.12], [3.7, 3.8], [0, 1, 2, 3]); seen.box('table', 'timber-pale', [-3.5, 3.5], [D + 1.12, D + 1.22], [2.7, 3.9], [0, 1, 2, 3, 4, 5]);
+  for (const r of [-2.5, -.85, .85, 2.5]) { seen.box('chairs', 'canvas', [r - .36, r + .36], [D + .66, D + .76], [1.5, 2.2], [0, 1, 2, 3, 4, 5]); seen.box('chairs', 'canvas', [r - .36, r + .36], [D + .76, D + 1.5], [1.42, 1.52], [0, 1, 2, 3, 4]); seen.box('chair legs', 'dark', [r - .06, r + .06], [D, D + .66], [1.75, 1.87]); seen.box('screens', 'dark', [r - .42, r + .42], [D + 1.2, D + 1.8], [3.48, 3.56], [0, 1, 2, 3, 4]); } seen.put(z, { solid: false });
+  for (const o of [-3.84, 3.84]) b.posts([-4.84, 4.84], [D - .1, U - .27], o, .18); b.roof([-5.7, 5.7], [-4.4, 5.2], U + .14, { thick: .44, rise: .3 });
   // (the stair: treads between two strings)
   const n = 14, foot = H + 4.6; for (let i = 1; i < n; i++) { const u = D * i / n, o = -foot + (foot - H - .2) * i / n; b.box('stair', 'timber-pale', [-2.4, -.6], [u - .1, u], [o - .3, o + .06], [0, 1, 2, 3, 4, 5]); }
   for (const r of [-2.5, -.6]) { const s = surface(); wedge(s, at, [r, r + .1], [-foot - .2, -H - .2], [-.05, D - .5], [.24, D - .04]); z.put(`${name} strings`, 'white', s); }
@@ -77,7 +80,7 @@ export function pavilion(z: Zone, name: string, place: Place): void {
 /** THE SCORE TOWER: a shaft of concrete with the town's clock at its head, and the board on the side that looks to the water. `wide`: how
  * wide it is. Its place faces the way the board does. */
 export function scoreTower(z: Zone, name: string, place: Place, o: { wide?: number; high?: number; lines?: readonly string[] } = {}): void {
-  const { wide = 2.7, high = 9.6, lines = ['FINALS', '0:45', '91.50'] } = o, at = framed(place), w = wide / 2, shaft = surface(), board = surface(), faces = place[3] ?? 180;
+  const { wide = 2.7, high = 9.6, lines = ['FINALS', 'SAT', '10:00'] } = o, at = framed(place), w = wide / 2, shaft = surface(), board = surface(), faces = place[3] ?? 180;
   box(shaft, at, [-w - .2, w + .2], [0, .4], [-w - .2, w + .2], [0, 1, 2, 3, 4]); box(shaft, at, [-w, w], [.4, high], [-w, w], [0, 1, 2, 3, 4]);
   box(board, at, [-2.7, 2.7], [2.5, 6], [w, w + .3]); z.put(name, 'concrete', shaft); z.put(`${name} board`, 'dark', board);
   lines.forEach((text, i) => letters(z, `${name} letters`, text, at([0, [5.1, 3.9, 2.8][i], w + .3]), faces, { high: [.62, .9, .75][i], deep: .04, paint: 'white', shadow: false, flush: true }));
@@ -96,9 +99,9 @@ function orient(s: ReturnType<typeof surface>): void {
 }
 
 /** THE PODIUM: three white steps, `wide` metres each and 3.3 m deep, with their numbers. */
-export function podium(z: Zone, name: string, place: Place, wide = 2.55): void {
+export function podium(z: Zone, name: string, place: Place, wide = 2.55, on = 0): void {
   const at = framed(place), w = wide / 2, s = surface(), faces = place[3] ?? 180;
-  ([[0, 1.2, '1'], [-wide - .02, .85, '2'], [wide + .02, .55, '3']] as const).forEach(([r, h, n]) => { box(s, at, [r - w, r + w], [-.1, h], [-1.66, 1.66], [0, 1, 2, 3, 4]); letters(z, `${name} number`, n, at([r, h * .2, 1.66]), faces, { high: h * .6, deep: .04, paint: 'navy', shadow: false, flush: true }); });
+  ([[0, 1.2, '1'], [-wide - .02, .85, '2'], [wide + .02, .55, '3']] as const).forEach(([r, h, n]) => { const third = n === '3' ? on : 0; box(s, at, [r - w, r + w + third], [third ? -.5 : -.1, h], [-1.66, 1.66], [0, 1, 2, 3, 4]); letters(z, `${name} number`, n, at([r, h * .2, 1.66]), faces, { high: h * .6, deep: .04, paint: 'navy', shadow: false, flush: true }); });
   z.put(name, 'white', s);
 }
 

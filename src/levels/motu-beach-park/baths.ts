@@ -23,15 +23,15 @@ export function baths(site: Site, { channel }: Channels): void {
   // (the coping of its first and of its last stretch goes on up the storm channel: one coping from the west landing to the breakwater)
   const outer = shore(z, 'Baths', BATHS, { down: 'right', to, foot: (_, p) => Math.max(.6, depth(p) * .9), steepest: 78, divide: null, mouths: Object.values(MOUTHS), mouthPaint: 'pool-floor', gaps: [{ at: xz(pro(89.4)), width: 11 }, { at: [-75.7, -73], width: 13 }],
     lead: C.part(channel.left, C.lengthOf(channel.left) * .07, 1e3), tail: C.reverse(C.part(channel.right, C.lengthOf(channel.right) * .06, 1e3)),
-    paint: () => ['tile', 'concrete'] });
+    paint: () => ['tile', 'poured'] });
   // THE TURTLE lies in it: its whole outline is one coping, laid back at the nose, the tail and the hind flippers
   const t = turtle(plan.zone('Turtle'), 'The Turtle', { at: TURTLE.at, way: TURTLE.way, y: 0, size: TURTLE.size });
-  const rim = shore(z, 'Turtle shore', t.lip, { down: 'out', to, foot: (_, p) => Math.max(.5, depth(p) * .84), divide: null, mouths: t.mouths.map(m => ({ ...m, at: [m.at[0], m.at[1]] as XZ })), least: 1.6, mouthPaint: 'pool', paint: () => ['tile', 'pool'] });
+  const rim = shore(z, 'Turtle shore', t.lip, { down: 'out', to, foot: (_, p) => Math.max(.5, depth(p) * .84), divide: null, mouths: t.mouths.map(m => ({ ...m, at: [m.at[0], m.at[1]] as XZ })), least: 1.6, mouthPaint: 'pool-wall', paint: () => ['tile', 'pool-wall'] });
   // THE FORUM's shore: stone, with point bars let into its low western side where one rides up on it
   const isle = shore(z, 'Forum shore', FORUM_SHORE, { down: 'out', to, foot: (_, p) => Math.max(.8, depth(p) * .9), steepest: 78, divide: null, gaps: [{ at: xz(pro(111)), width: 9 }], mouthPaint: 'concrete-mid', mouths: [
     { at: [-5.6, -30.6], width: 10, ease: 5, steepest: 30, foot: 5, crown: 3.4 }, { at: [-22, -50], width: 11, ease: 5, steepest: 28, foot: 5, crown: 3.4 }, { at: [-37.6, -66.4], width: 6, ease: 4, steepest: 30, foot: 5, crown: 3.4 },
     { at: [37.3, -68.9], width: 11, ease: 5, steepest: 33, foot: 7, crown: 1.4 },
-  ], paint: () => ['tile', 'stone-pale'] });
+  ], paint: () => ['tile', 'bath-stone'] });
   // THE LONG BOAT: a boat-shaped spine of timber whose two gunwales are its copings
   const canoe = shore(z, 'Long Boat hull', HULL, { down: 'out', to, foot: (_, p) => depth(p) * .85, band: .5, divide: null, paint: () => ['deck-pale', 'timber'] });
   z.ground('Long Boat', 'deck', HULL, [], { spacing: 2 });
@@ -43,6 +43,10 @@ export function baths(site: Site, { channel }: Channels): void {
   }, west = cut([-34, -76], [-58, -90], 3.4), east = cut([48, -34], [46.4, -9], -2.6);
   painted(z, 'Baths', { closed: true, points: outer.foot.points }, [rim.foot, isle.foot, canoe.foot], { spacing: (x, q) => q < -70 ? x > -44 ? 8 : 3.6 : x > 3 && x < 46 && q > -36 ? 2 : 3, finest: 2, lines: [west.line, east.line], relief: (x, q) => bed(x, q) },
     (x, q) => q < -70 && west.over(x, q) > 0 || x > 44 && east.over(x, q) < 0 || x > 44 && q < -60 ? 'pool-deep' : 'pool-floor');
+  // and a drain at each of its lowest places: a grate in its ring, flat under the wheels
+  z.repeat([[-66, 22], [-62, 40], [-44, 36], [-3, 24], [-43, -50], [-30, -38], [57, -40], [57, -5]].map(([x, q]) => [x, bed(x, q), q]), (d, [x, y, q]) => {
+    d.turned('Drain', 'concrete-dark', [x, q], [[.7, 0], [.66, .035], [.48, .035]], { y, sides: 14, solid: false, shadow: false }); d.turned('Drain grate', 'dark', [x, q], [[.48, .03], [0, .031]], { y, sides: 14, solid: false, shadow: false });
+  });
 
   // THE BREAKWATER: what stands behind the lip of the northern bank, a long white shell of concrete that leans in over the walk, and is thrown right over the lip where it ends at the arena
   const lip = bank([-75, -78], [71.9, -59.5]), along = (x: number, q: number): number => C.reach(lip, x, q).s, long = C.lengthOf(lip), sea = plan.zone('Breakwater');

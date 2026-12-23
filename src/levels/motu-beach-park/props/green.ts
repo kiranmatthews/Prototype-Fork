@@ -1,7 +1,7 @@
 import * as C from '../../../parkKit/curves';
 import type { Curve, Point } from '../../../parkKit/curves';
 import type { Stand, Zone } from '../../../parkKit/plan';
-import { surface, type Surface } from '../../../parkKit/surfaces';
+import { surface, turned, type Surface } from '../../../parkKit/surfaces';
 import { framed } from './town';
 
 // MOTU BEACH: the green that stands in masses. Single trees are plants the game draws (`Zone.tree`, `round`, `pine`, `palm`); woods on
@@ -24,6 +24,24 @@ const GROUPS: readonly (readonly (readonly [number, number, number, number, numb
   [[-1.6, .8, .6, 5.4, 1.1, 1], [4.4, .6, -1.4, 5.2, .9, 0], [1.4, 0, 5, 4, .9, 1]],
   [[0, .6, 0, 6.6, .8, 0], [-6, 0, -1, 4.2, 1.05, 1], [3.4, .2, 4.8, 4.4, .95, 0]],
 ];
+
+/** BUSHES, as they grow in gardens and on a windy slope: three rounds of leaves, 14 m wide together and 6 high; the dark ones the other way about. 42 triangles. */
+export function bushes(z: Zone, name: string, [x, y, q]: Stand, dark = false): void {
+  const k = dark ? -1 : 1, round = (a: number, b: number, r: number, high: number): Surface => turned(a, b, [[r, y], [r * .76, y + high * .68], [0, y + high]], { sides: 7 });
+  z.put(name, dark ? 'leaf-dark' : 'leaf', [round(x, q, 5.6, 6.6), round(x + 5.4 * k, q + 2.2, 4.2, 4.6), round(x - 2.6 * k, q + 4.8, 3.8, 3.8)], { solid: false });
+}
+/** Where they stand on these grounds, each on the lowest ground under it: light ones and dark ones, about `every` metres apart in thickets, with open grass between those (`dense`: how much is overgrown), clear of the houses built there and of what else `clear` names. */
+export function scattered(grounds: readonly Curve[], ground: (x: number, z: number) => number, houses: readonly Stand[], o: { every?: number; size?: readonly [number, number]; dense?: number; clear?: (x: number, z: number) => boolean } = {}): { light: Stand[]; dark: Stand[] } {
+  const { every = 9, size = [.6, 1.4], dense = .5, clear = () => false } = o, light: Stand[] = [], dark: Stand[] = [], hash = (n: number): number => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5; return v - Math.floor(v); }, wave = 4.4 / every; let n = 0;
+  // (how deep in a thicket a place lies, under 0 outside: waves some seven bushes long, across one another)
+  const thick = (x: number, z: number): number => dense - .5 + .3 * Math.sin(x * .16 * wave + 1.3) * Math.cos(z * .14 * wave - .6) + .2 * Math.sin((x + z) * .093 * wave) * Math.cos((x - z) * .11 * wave + 2);
+  const built = (x: number, z: number, by: number): boolean => houses.some(([a, , b, faces = 180]) => { const s = Math.sin(faces * Math.PI / 180), c = -Math.cos(faces * Math.PI / 180); return Math.abs((x - a) * c - (z - b) * s) < 16 + by && Math.abs((x - a) * s + (z - b) * c) < 10 + by; });
+  for (const area of grounds) { const xs = area.points.map(p => p[0]), zs = area.points.map(p => p[2]); for (let q = Math.min(...zs); q < Math.max(...zs); q += every) for (let x = Math.min(...xs); x < Math.max(...xs); x += every) {
+    const px = Math.round(x + hash(n) * every * .8), pz = Math.round(q + hash(n + .3) * every * .8), lit = hash(n + .6), deep = thick(px, pz) + (hash(n + .8) - .5) * .16, big = Math.round(C.lerp(size[0], size[1], C.clamp(deep * 4, 0, 1)) * 10) / 10, r = 5 * big; n++; if (deep < 0 || !C.inside(area, px, pz) || clear(px, pz) || built(px, pz, 1.5 + r)) continue;
+    (lit < .5 ? dark : light).push([px, Math.round((Math.min(...[-r, 0, r].flatMap(d => [ground(px + d, pz), ground(px, pz + d)])) - .4) * 10) / 10, pz, Math.round(lit * 36) * 10, big]);
+  } }
+  return { light, dark };
+}
 
 /** WOODS within a closed outline (or several at once, which costs less): groups of round crowns about `every` metres apart on `ground(x, z)`, with clearings between them (`dense` 1: none, .6 as it is).
  * 63 triangles a group (three kinds in two parts each), some 50 characters for each group. Nothing of them is solid. `clear` says where none may stand. */

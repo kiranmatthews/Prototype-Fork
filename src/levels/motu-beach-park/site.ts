@@ -24,5 +24,5 @@ export const loop = (a: Curve, b: Curve): Curve => ({ closed: true, points: [...
 export const level = (c: Curve, y: number | ((p: Point, i: number) => number)): Curve => ({ closed: c.closed, points: c.points.map((p, i) => [p[0], typeof y === 'number' ? y : y(p, i), p[2]] as Point) });
 
 /** The paints of what is built by hand: granite for the Parade and its steps, pale stone for the rest. */
-export const DARK = { top: 'granite', side: 'stone' } as const, PALE = { top: 'terrace', side: 'stone-pale' } as const;
+export const PALE = { top: 'terrace', side: 'stone-pale' } as const;
 export const STEPS = { tread: 'tread', riser: 'riser', side: 'stone-pale' } as const, STEPS_DARK = { tread: 'tread-dark', riser: 'riser-dark', side: 'stone' } as const;

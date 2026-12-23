@@ -78,7 +78,7 @@ is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 `toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
 with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
-"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`);
+"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`; an archived park's look, `motu-volcano`, comes with its level);
 `water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
 boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
 from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries

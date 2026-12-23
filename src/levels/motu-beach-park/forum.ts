@@ -98,7 +98,7 @@ export function forum({ plan, town }: Site): void {
   const rest = (a: number): number => C.ramp(a, 36.4, 41.4), along = (p: Point): number => inFacade(p[0], p[2])[0], western = { down: 'left', to: 0, steepest: (_, p) => C.lerp(90, 29, rest(along(p))), foot: (_, p) => C.lerp(3, 4, rest(along(p))), crown: (_, p) => 2.6 * rest(along(p)), side: 'stone', coping: false, open: ['last'] } as const satisfies P.RampOptions;
   // (its south half is raised by one great stone, that comes down to the court in a shoulder: from below more wall, from behind a bank)
   const top = (o: number): Curve => C.curve([f(WALL, o, CREST), f(30.6, o, CREST), f(STEP, o, CREST), f(34.5, o, C.lerp(CREST, Y.bank, .5)), f(LOW, o)]);
-  P.ramp(z, 'West wall', { paint: 'concrete', bands: [[.55, 'tile']] }, C.curve([...top(0).points, f(36.4), f(37), f(37.6), f(38.3)]), western);
+  P.ramp(z, 'West wall', { paint: 'poured', bands: [[.55, 'tile']] }, C.curve([...top(0).points, f(36.4), f(37), f(37.6), f(38.3)]), western);
   z.coping(C.curve([...top(0).points, f(36.7)]), 'left');
   // (from here on it is the court's own ground, and its flags run on over it)
   const { surfaces: [slope0], ends: [, end] } = wall(C.curve([38.3, 39, 39.8, 40.6, 41.4, JOIN].map(a => f(a))), { ...western, to: TOE });
@@ -106,7 +106,7 @@ export function forum({ plan, town }: Site): void {
   z.ground('Court', 'terrace', C.plot(crestN, C.reverse(north), C.reverse(footN), C.curve(end.slice(1, -1))), [], fine);
   z.ground('West stone', TRIM, C.plot(top(0), C.reverse(top(-THICK))), [], { spacing: 1e3, lines: [C.curve([f(STEP, 0, CREST), f(STEP, -THICK, CREST)])] });
   z.face('West stone', 'stone', C.curve([f(WALL, 0, CREST), f(WALL, -THICK, CREST)]), Y.bank, 'right');
-  P.ramp(z, 'West stone', 'concrete', C.raise(top(-THICK), .001), { down: 'right', to: Y.bank, steepest: 30, foot: 1.9, crown: 1.2, coping: false, side: 'stone', open: ['last'] });
+  P.ramp(z, 'West stone', 'poured', C.raise(top(-THICK), .001), { down: 'right', to: Y.bank, steepest: 30, foot: 1.9, crown: 1.2, coping: false, side: 'stone', open: ['last'] });
 
   // (its tree is a small one: whoever climbs the steps has his camera beside its crown, not in it)
   z.round(f(22.3, 4.05, 1.14), 7.4, 40);
@@ -122,7 +122,7 @@ export function forum({ plan, town }: Site): void {
   // (its front is one wall: upright under the balcony, laid back into a bank west of it and round the corner to the upper flight. The
   // north side is the same wall again: upright where the pavilion stands behind it, laid back into the drop where the terrace is free)
   const across = (p: Point): number => .9732 * (p[0] - 3) - .2301 * (77 - p[2]), lie = (p: Point): number => p[2] < -56 ? C.ramp(across(p), -6.2, -9.5) : p[2] < -51 ? 1 : C.ramp(across(p), -4.8, -8.6), front = { down: 'left', to: Y.bank, steepest: (_, p) => C.lerp(90, 29, lie(p)), foot: (_, p) => C.lerp(3, 4, lie(p)), crown: (_, p) => 2.6 * lie(p), side: 'stone-pale', coping: false } as const satisfies P.RampOptions;
-  P.ramp(z, 'Judges quarter', { paint: 'concrete', bands: [[.55, 'tile']] }, C.curve([EAST, 0, -2.4, -4.8, -5.4, -6, -6.6].map(r => e(SOUTH, r))), { ...front, open: ['last'] });
+  P.ramp(z, 'Judges quarter', { paint: 'poured', bands: [[.55, 'tile']] }, C.curve([EAST, 0, -2.4, -4.8, -5.4, -6, -6.6].map(r => e(SOUTH, r))), { ...front, open: ['last'] });
   P.ramp(z, 'Upper bank', 'concrete', bankLip, { ...front, to: Y.bank + .02, vert: false, open: ['first'] } as P.RampOptions);
   z.coping(C.straight(e(SOUTH, EAST), e(SOUTH, -5.2), 3), 'left');
   const high = P.stairs(z, 'Upper steps', { at: xz(f(FLIGHT, -BACK)), top: T, way: FACE.way, width: HALF * 2 + .14, steps: 13, rise: Y.bank / 13, run: .48, paint: STEPS });
@@ -130,7 +130,7 @@ export function forum({ plan, town }: Site): void {
   for (const s of [-1, 1]) slab(z, 'Upper hubba', 'stone-pale', down(high, s * HUBBA, .55, .1, s < 0 ? 0 : .05), { width: 1.1, base: Y.bank, root: .5, nose: .95 });
   P.handrail(z, high, 0, { paint: 'rail-coral' });
   P.ramp(z, 'Upper drop', 'concrete', C.curve([...fan.slice().reverse(), ...LAID.map(r => e(NORTH, r))]), { ...front, vert: false, open: ['first', 'last'] } as P.RampOptions);
-  P.ramp(z, 'North quarter', { paint: 'concrete', bands: [[.55, 'tile']] }, C.curve(UPRIGHT.map(r => e(NORTH, r))), { ...front, open: ['first'] });
+  P.ramp(z, 'North quarter', { paint: 'poured', bands: [[.55, 'tile']] }, C.curve(UPRIGHT.map(r => e(NORTH, r))), { ...front, open: ['first'] });
   z.coping(C.straight(e(NORTH, -6.4), e(NORTH, EAST), 3), 'left');
   const back = C.curve([nw, nb, fanEnd]), flank = C.curve([e(NORTH, EAST), e(SOUTH, EAST)]);
   z.face('Upper wall', 'stone-pale', back, Y.bank, 'left'); z.face('Upper wall', 'stone-pale', flank, Y.bank, 'left');
@@ -153,14 +153,14 @@ export function forum({ plan, town }: Site): void {
     for (const [w, up, paint] of [[2.3, .06, 'dark'], [2.1, .085, 'soil']] as const) z.ground('Palm square', paint, C.lift(rectangle([x, -33.4], [w, w], 0), (_, p) => wing(p[0], p[2]) + up), [], { spacing: 1.2, relief: (x, q) => wing(x, q) + up, solid: false, shadow: false });
     z.palm([x, y, -33.4], rise, 292 + x);
   }
-  z.repeat(row.map(({ x, y }) => [x, y, -33.4]), (q, p) => q.put('Trunk', 'trunk', box(surface(), framed(p as Place), [-.3, .3], [0, 3.6], [-.3, .3], [0, 1, 2, 3]), { visible: false, shadow: false }));
+  z.repeat(row.map(({ x, y }) => [x, y, -33.4]), (q, p) => q.put('Trunk', 'trunk', box(surface(), framed(p as Place), [-.3, .3], [0, 3.6], [-.3, .3], [0, 1, 2, 3, 4]), { visible: false, shadow: false }));
   // Two shade trees at the water, one on each side of the court's gate to it, and beside them the stage of the prize-giving: the steps are
   // its seats (and it stays out of the way of whoever comes down them)
   for (const [i, a] of [30.2, 40.8].entries()) treePit(z, `Tree pit ${i}`, [...f(a, 13.9, 0), 45.9], { tree: 'shade', rise: 13 + i });
   stage(z, [...f(25.3, 13.7, 0), 45.9]);
   // On the east shoulder tables look out over the arena, and the big screen to the stands
   z.repeat([-58.6, -54, -49.4].map(q => [42.1, Y.bank, q, 90]), (q, p) => cafeTable(q, 'Table', p as Place, { chairs: 3, parasol: true }));
-  screen(z, 'Screen', [40.2, Y.bank, -40.4, 101], { wide: 9.6, tall: 5.4, clear: 2.8, lines: ['FINALS', '91.50', 'RUN 2'] });
+  screen(z, 'Screen', [40.2, Y.bank, -40.4, 101], { wide: 9.6, tall: 5.4, clear: 2.8, lines: ['OPEN PRACTICE', 'FINALS', 'SAT 10:00'] });
   // The town's seats and lamps, at the edges
   town.stand('seat', [...f(45.2, 14.4, 0), 45.9], [18.9, Y.bank, -35.3, 0]);
   town.stand('lamp', [...f(48.6, 14.6, 0), 45.9], [43, Y.bank, -62.8, 270]);

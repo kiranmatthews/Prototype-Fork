@@ -1,0 +1,161 @@
+import * as THREE from 'three';
+import type { CustomComponent, CustomLevelData, Level } from '../../level';
+import { isParkGround, isParkLine, lineOf, packPark } from '../../parkKit/ride';
+import { tube } from '../../parkKit/surfaces';
+import { adoptPackedPark, type AdoptedPark, type PackedBox } from '../../shopifyParkCollision';
+import { bodyNormals } from '../../toonNormals';
+import { isPlant, type ToonParkData, type WornPark } from '../../toonPark';
+import { shoreOf } from '../../toonShore';
+import { VOLCANO_LOOK, type ToonParkLook } from './look';
+import { ToonBatch, ToonPaints, type SurfaceId, type ToonLook, type ToonPart } from './paint';
+import { toonClumps, toonCloths, toonPalms, ToonPictures, toonSea, toonSky, type PlantPlace, type ToonCloth, type ToonPicturePart } from './scenery';
+
+/** How the archived park is ridden and drawn: toonPark.ts as it was on that day, when a paint could also be a pattern or a picture. */
+
+/** (that deep under the water: a swimmer beside the land never touches it) */
+const UNDER_LAND = 3;
+
+/** A mesh part's surface where it stands in the level, its uv metres along and up it (over the map where it has none). */
+function placed(c: CustomComponent): ToonPart {
+  const { vertices: v = [], indices = [], p } = c, s = c.s ?? [1, 1, 1], a = (c.yaw ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), at = new Float32Array(v.length), uvs = new Float32Array(v.length / 3 * 2);
+  for (let i = 0, k = 0; i < v.length; i += 3, k += 2) {
+    const x = v[i] * s[0], z = v[i + 2] * s[2];
+    at[i] = p[0] + x * cos + z * sin; at[i + 1] = p[1] + v[i + 1] * s[1]; at[i + 2] = p[2] - x * sin + z * cos;
+    uvs[k] = c.uvs?.[k] ?? at[i]; uvs[k + 1] = c.uvs?.[k + 1] ?? at[i + 2];
+  }
+  return { vertices: at, uvs, indices: indices.length ? indices : Array.from({ length: v.length / 3 }, (_, i) => i) };
+}
+/** A cloth from the four corners of a part, which go round against the clock as it is seen from its front: the edge that stands highest is its top. */
+function hung(part: ToonPart, look: ToonParkLook['cloths'][string]): ToonCloth | null {
+  const v = part.vertices; if (v.length !== 12) return null;
+  const q = [0, 1, 2, 3].map(i => new THREE.Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])), next = (i: number) => q[(i + 1) % 4], out = q[2].clone().sub(q[0]).cross(q[3].clone().sub(q[1])).normalize();
+  const lies = Math.abs(out.y) > .7, twice = q.findIndex((p, i) => p.distanceTo(next(i)) < .05);
+  if (lies && twice >= 0) { // (three corners, one of them listed twice: a sail, pulled tight)
+    const [a, b, c] = q.filter((_, i) => i !== twice).map(p => p.toArray()); return { at: a, width: 1, height: 1, corners: [a, b, c], ...look };
+  }
+  const top = [0, 1, 2, 3].reduce((m, i) => q[i].y + next(i).y > q[m].y + next(m).y + 1e-6 ? i : m, 0), [tr, tl, bl, br] = [0, 1, 2, 3].map(k => q[(top + k) % 4]);
+  const along = lies ? tr.clone().sub(tl).normalize() : new THREE.Vector3(0, 1, 0).cross(out).normalize(), rise = out.clone().cross(along); // (what hangs, hangs plumb, however its top edge runs)
+  const shape = [tl, tr, br, bl].map((p): [number, number] => { const d = p.clone().sub(tl); return [d.dot(along), d.dot(rise)]; });
+  return { at: tl.toArray(), frame: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, rise, out)), shape,
+    width: Math.max(.1, (tl.distanceTo(tr) + bl.distanceTo(br)) / 2), height: Math.max(.1, (tl.distanceTo(bl) + tr.distanceTo(br)) / 2), ...look };
+}
+
+/** The cloths as paints, for the editor: each hangs there as a stiff sheet that can be picked, in its own pattern. */
+const stiff = (cloths: ToonParkLook['cloths']): Record<string, ToonLook> => Object.fromEntries(Object.entries(cloths).map(([name, { pattern, figure, ground, cell = .9 }]) =>
+  [name, pattern === 'plain' ? { colour: figure } : { colour: '#dac0a8', pattern: { kind: pattern, a: figure, b: ground, cell }, uv: true }]));
+
+const CELL = 64; // (metres: what is drawn, and what throws a shadow, is chosen by squares this wide)
+
+export class VolcanoPark implements WornPark {
+  /** (nothing of it is loaded) */
+  readonly ready: Promise<void> = Promise.resolve();
+  private adopted: AdoptedPark | null = null;
+  private readonly look: ToonParkLook = VOLCANO_LOOK;
+  private readonly paints: ToonPaints;
+  private readonly made: THREE.Object3D[] = [];
+  private readonly sky: ReturnType<typeof toonSky>;
+  private triangles = 0;
+
+  /** `loose`: the level editor's build. Every part is a mesh of its own there, to be picked and moved, and nobody rides it. */
+  constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
+    const { look } = this, sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
+    if (!loose) {
+      const adopted = this.adopted = adoptPackedPark(level, packPark(data.components, park.water, park.land));
+      level.parkRideSources = { copings: adopted.copings, sea: adopted.sea };
+      level.parkRevision++;
+      if (park.land?.length && park.water?.length) this.under(level, park.land, Math.min(...park.water.map(w => w.y)) - UNDER_LAND);
+    }
+    this.paints = new ToonPaints(loose ? { ...look.paints, ...stiff(look.cloths) } : look.paints, sun);
+    this.sky = toonSky(sun, look.sky, () => { this.paints.time.value = performance.now() / 1000; });
+    this.show(this.sky.root);
+    this.draw(data, level, loose);
+    const sea = park.water?.[0];
+    if (sea) this.show(toonSea(this.paints, { ...look.sea, y: sea.y, ...shoreOf(data.components.filter(isParkGround).map(placed), sea), horizon: this.sky.horizon }));
+  }
+
+  /** The unseen floor under the land that hands a rider back. */
+  private under(level: Level, land: readonly PackedBox[], y: number): void {
+    const positions = land.flatMap(b => [b.minX, y, b.minZ, b.minX, y, b.maxZ, b.maxX, y, b.maxZ, b.maxX, y, b.minZ]), geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geometry.setIndex(land.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map(k => i * 4 + k))); geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ visible: false })); mesh.name = 'Under the land';
+    Object.assign(mesh.userData, { outOfBounds: true, edgeGrinding: false }); level.hasOutOfBoundsSurfaces = true;
+    level.groundMeshes.push(mesh); this.show(mesh);
+  }
+
+  private show(object: THREE.Object3D | null): void { if (object) { this.root.add(object); this.made.push(object); } }
+
+  private draw(data: CustomLevelData, level: Level, loose: boolean): void {
+    const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], pictures: ToonPicturePart[] = [], plants = new Map<string, PlantPlace[]>();
+    const sheet = new ToonPictures(paints, look.pictures, data.components.flatMap(c => c.t === 'mesh' && c.paint !== undefined && look.pictures[c.paint] ? [c.paint] : []));
+    const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], bodies = new Map<string, number[]>(); let ghost: THREE.Material | null = null;
+    data.components.forEach((c, index) => {
+      if (isPlant(c)) {
+        const place: PlantPlace = { at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.w ?? 1 }; // (their sizes as the level reads them, and the editor sets them)
+        if (loose) { const plant = this.grown(c.dkind!, [place]); if (plant) { plant.userData.visualOnly = false; plant.userData.editorIdx = index; this.show(plant); } return; } // (one by one, to be picked and moved)
+        const list = plants.get(c.dkind!) ?? []; plants.set(c.dkind!, list); list.push(place);
+        return;
+      }
+      if (isParkLine(c) && !c.invisible && !loose) { // (one laid by hand in the editor: the kit hides its own, and lays a bar over each)
+        const bar = tube({ points: lineOf(c), closed: c.closed === true }, c.coping ? .085 : .055, 6);
+        drawn.push({ cell: `casts ${Math.floor(c.p[0] / CELL)} ${Math.floor(c.p[2] / CELL)}`, part: { vertices: bar.positions, normals: bar.normals, uvs: bar.uvs, indices: bar.indices }, paint: c.coping ? 'coping' : 'rail', id: paints.nextId() });
+        return;
+      }
+      if (c.t !== 'mesh' || c.paint === undefined || c.invisible && !loose) return;
+      const part = placed(c), casts = c.castShadow !== false, cloth = look.cloths[c.paint], image = look.pictures[c.paint];
+      const hangs = cloth && hung(part, cloth);
+      if (!loose) {
+        if (hangs) { cloths.push(hangs); return; }
+        if (image) { pictures.push({ part, picture: c.paint }); return; }
+      }
+      const key = `${c.grp ?? 0}|${c.nm ?? index}|${c.paint}`, paint = cloth && !(loose && hangs) ? cloth.figure : c.paint; let id = ids.get(key);
+      if (!id) ids.set(key, id = paints.nextId());
+      if (loose) { // (picked, moved and measured one by one)
+        const size = hangs?.corners ? [6, 6] : hangs ? [hangs.width, hangs.height] : [1, 1], own = { ...part, vertices: Array.from(part.vertices, (v, i) => v - c.p[i % 3]), uvs: Array.from(part.uvs ?? [], (n, i) => n * size[i % 2]) }, batch = new ToonBatch(paints); if (!image) batch.add(own, paint, id);
+        const mesh = image ? sheet.mesh([{ part: own, picture: c.paint }], c.nm ?? c.paint) : batch.mesh(c.nm ?? c.paint, casts, true);
+        if (!mesh) return;
+        mesh.position.set(...c.p); mesh.userData.visualOnly = false; mesh.userData.editorIdx = index; mesh.userData.edgeGrinding = false; // (as in play: nothing here is ground by itself, and looking for edges took eleven of an edit's fifteen seconds)
+        if (c.invisible) { // (only felt: it shows as a ghost while it is edited, as unseen walls do elsewhere)
+          mesh.material = ghost ??= paints.own(new THREE.MeshBasicMaterial({ color: 0x64d8ff, transparent: true, opacity: .22, depthWrite: false })); mesh.visible = mesh.castShadow = false; mesh.userData.editorGhost = true;
+        }
+        if (isParkGround(c)) level.groundMeshes.push(mesh);
+        this.show(mesh);
+        return;
+      }
+      const body = `${c.grp ?? 0}|${c.nm ?? index}`, own = bodies.get(body);
+      if (own) own.push(drawn.length); else bodies.set(body, [drawn.length]);
+      drawn.push({ cell: `${casts ? 'casts' : 'lies'} ${Math.floor(c.p[0] / CELL)} ${Math.floor(c.p[2] / CELL)}`, part, paint, id });
+    });
+    // (a body's light is worked out over the whole of it, so its shade runs on across its bands and wherever it was cut)
+    for (const body of bodies.values()) bodyNormals(body.map(i => drawn[i].part)).forEach((normals, k) => { drawn[body[k]].part.normals = normals; });
+    for (const { cell, part, paint, id } of drawn) {
+      let batch = batches.get(cell);
+      if (!batch) batches.set(cell, batch = new ToonBatch(paints));
+      batch.add(part, paint, id);
+    }
+    for (const [cell, batch] of batches) { this.triangles += batch.triangles; this.show(batch.mesh(`Toon park ${cell}`, cell.startsWith('casts'))); }
+    this.show(toonCloths(paints, cloths)); this.show(sheet.mesh(pictures));
+    for (const [kind, places] of plants) this.show(this.grown(kind, places));
+  }
+
+  /** Plants of one kind, in the look's own shapes and paints. */
+  private grown(kind: string, places: readonly PlantPlace[]): THREE.InstancedMesh | null {
+    const { paints, look } = this;
+    return kind === 'palm' ? toonPalms(paints, places, look.palm) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null;
+  }
+
+  get diagnostics(): { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null {
+    return this.adopted && { colliders: this.adopted.colliders, faces: this.adopted.faces, rails: this.adopted.rails, copings: this.adopted.copings.length, triangles: this.triangles, draws: this.made.length };
+  }
+
+  update(_dt: number): void { /* (what moves of it moves with the picture, by the clock: the sky tells it when a frame is drawn) */ }
+
+  dispose(): void {
+    for (const object of this.made) object.removeFromParent();
+    for (const mesh of this.adopted?.solids ?? []) {
+      mesh.removeFromParent(); mesh.geometry.dispose();
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material?.dispose();
+    }
+    this.sky.sky.dispose(); this.paints.dispose();
+    this.made.length = 0; this.adopted = null;
+  }
+}

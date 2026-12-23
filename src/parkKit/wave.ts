@@ -60,22 +60,24 @@ export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve
       edgeNet.push([point(brow, radius), point(turn, radius), point(turn, radius + body(turn)), point(brow, radius + body(brow))]);
       outside.push(Array.from({ length: ARC + 1 }, (_, q) => { const a = brow * (1 - q / ARC); return point(a, radius + body(a)); }));
       S.push(s);
-      // (its ledge and its back are even: every other station is enough for them. Both run on into the crest, so that nothing
-      // shines through where it has a corner and they have none)
+      // (its ledge and its back are even: every other station is enough for its back, and the ledge has the corners of the lip.
+      // Both run on into the crest, so that nothing shines through where it has a corner and they have none)
       if (i % 2 && i < count) continue;
-      deckNet.push([p, [p[0] - d[0] * (room + .06), p[1], p[2] - d[1] * (room + .06)]]);
       // its back: round over the shoulder, then drawn out into the water
       const reach = along(back, t, p, i) * Math.max(.35, end), start = room + body(0), fall = p[1] - sea + 1.2;
       backNet.push(Array.from({ length: B + 1 }, (_, q) => { const w = q / B, x = q ? start + reach * w : start - .08, y = q ? p[1] - fall * (w * w * (3 - 2 * w) * .55 + w * .45) : p[1] + .03; return [p[0] - d[0] * x, y, p[2] - d[1] * x] as Point; }));
       under.push(backNet[backNet.length - 1][B]); wide.push(s);
     }
+    // (between other corners than the lip's own the ledge stood up to four centimetres off the coping, and whoever rolled there fell through)
+    const ledge = [from, ...at.filter(s => s > from + .02 && s < till - .02), till];
+    for (const s of ledge) { const { p, d } = station(s), room = deck * Math.max(.2, Math.min(1, (p[1] - to) / 3) * Math.max(.04, smooth(s / fade) * smooth((long - s) / fade))) + .06; deckNet.push([p, [p[0] - d[0] * room, p[1], p[2] - d[1] * room]]); }
     // (where a corner lies on its own surface: metres along the lip, and metres up from the ledge)
     const flat = (rows: readonly (readonly Point[])[], back = false, at = S) => { const run = rows.map(c => { const l = [0]; for (let r = 1; r < c.length; r++) l.push(l[r - 1] + Math.hypot(c[r][0] - c[r - 1][0], c[r][1] - c[r - 1][1], c[r][2] - c[r - 1][2])); return l; }); return (c: number, r: number): [number, number] => [at[c], back ? run[c][run[c].length - 1] - run[c][r] : run[c][r]]; };
     // (inside looks at the land, outside and back at the sea)
     z.put(`${name} crest`, inside, net(insideNet, 1, flat(insideNet)));
     z.put(`${name} edge`, lipPaint, net(edgeNet, 1, flat(edgeNet)));
     z.put(`${name} crest`, shell, net(outside, 1, flat(outside, true)));
-    z.put(`${name} deck`, top, net(deckNet, 1, flat(deckNet, false, wide)));
+    z.put(`${name} deck`, top, net(deckNet, 1, flat(deckNet, false, ledge)));
     z.put(`${name} back`, far, net(backNet, 1, flat(backNet, false, wide)));
   };
   const a = curl ? Math.max(0, curl.from) : long, b = curl ? Math.min(long, curl.to) : long;

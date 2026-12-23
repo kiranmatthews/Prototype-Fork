@@ -35,23 +35,43 @@ export interface ToonParkData {
 const UNDER_LAND = 3;
 
 const LOOKS: Readonly<Record<string, ToonParkLook>> = { 'motu-beach': MOTU_BEACH_LOOK };
+
+/** What a level asks of the park it wears. */
+export interface WornPark {
+  readonly ready: Promise<void>;
+  readonly diagnostics: { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null;
+  update(dt: number): void;
+  dispose(): void;
+}
+type Wear = [level: Level, root: THREE.Object3D, data: CustomLevelData, park: ToonParkData, loose: boolean];
+/** The looks of archived parks. Each is drawn by code of its own, which comes with its level (levels/motu-beach-volcano/) and
+ * says so here. (A copy of such a level saved by hand and opened before the archive itself is ridden as it should be, in the wrong colours.) */
+const KEPT_LOOKS: readonly string[] = ['motu-volcano'];
+interface KeptLook { paints: readonly string[]; /** Its cloths and pictures. */ sheets: readonly string[]; wear: (...park: Wear) => WornPark }
+const kept = new Map<string, KeptLook>();
+export const keepToonLook = (name: string, look: KeptLook): void => { kept.set(name, look); };
+/** The park a level's `toonPark` asks for. */
+export const wearToonPark = (...park: Wear): WornPark => kept.get(park[3].look)?.wear(...park) ?? new ToonPark(...park);
+const lookOf = (name: string): ToonParkLook => LOOKS[name] ?? MOTU_BEACH_LOOK;
+
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5;
 export function validToonPark(value: unknown): value is ToonParkData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const park = value as Record<string, unknown>;
   const boxes = (list: unknown, keys: readonly string[]): boolean => list === undefined || Array.isArray(list) && list.length <= 16 && list.every(w => !!w && typeof w === 'object' &&
     Object.keys(w).length === keys.length && keys.every(key => finite((w as Record<string, unknown>)[key])));
-  return Object.keys(park).every(key => key === 'look' || key === 'water' || key === 'land') && typeof park.look === 'string' && Object.keys(LOOKS).includes(park.look) &&
+  return Object.keys(park).every(key => key === 'look' || key === 'water' || key === 'land') && typeof park.look === 'string' && [...Object.keys(LOOKS), ...KEPT_LOOKS].includes(park.look) &&
     boxes(park.water, ['minX', 'maxX', 'minZ', 'maxZ', 'y']) && boxes(park.land, ['minX', 'maxX', 'minZ', 'maxZ']);
 }
 /** Whether a part of a toon park may wear this paint. */
 export const validToonPaint = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(value);
 
 /** What a look has to paint with: its paints and its cloths. */
-export const toonPaintNames = ({ look }: ToonParkData): string[] => { const { paints, cloths } = LOOKS[look]; return [paints, cloths].flatMap(list => Object.keys(list).sort()); };
+export const toonPaintNames = ({ look }: ToonParkData): string[] => { const { paints, sheets } = named(look); return [paints, sheets].flatMap(list => [...list].sort()); };
+const named = (look: string): Pick<KeptLook, 'paints' | 'sheets'> => kept.get(look) ?? { paints: Object.keys(lookOf(look).paints), sheets: Object.keys(lookOf(look).cloths) };
 /** What these parts may be painted by, for the editor's list: a cloth only where a sheet is to wear it (its uv runs from 0 to 1). */
 export const toonPaintsFor = ({ look }: ToonParkData, parts: readonly CustomComponent[]): string[] =>
-  parts.every(c => c.uvs?.every(n => n >= 0 && n <= 1)) ? toonPaintNames({ look }) : Object.keys(LOOKS[look].paints).sort();
+  parts.every(c => c.uvs?.every(n => n >= 0 && n <= 1)) ? toonPaintNames({ look }) : [...named(look).paints].sort();
 
 /** The parts a toon park builds for itself while it is played. (The level's editor builds the others in its own way.) */
 export const toonParkTakes = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && !isParkWard(c) || c.t === 'rail' && !c.amp || isPlant(c);
@@ -88,7 +108,7 @@ const stiff = (cloths: ToonParkLook['cloths']): Record<string, ToonLook> => Obje
 
 const CELL = 64; // (metres: what is drawn, and what throws a shadow, is chosen by squares this wide)
 
-export class ToonPark {
+export class ToonPark implements WornPark {
   /** (nothing of it is loaded) */
   readonly ready: Promise<void> = Promise.resolve();
   private adopted: AdoptedPark | null = null;
@@ -100,7 +120,7 @@ export class ToonPark {
 
   /** `loose`: the level editor's build. Every part is a mesh of its own there, to be picked and moved, and nobody rides it. */
   constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
-    const parts = data.components.flatMap(standing), look = this.look = LOOKS[park.look], sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
+    const parts = data.components.flatMap(standing), look = this.look = lookOf(park.look), sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
     if (!loose) {
       const adopted = this.adopted = adoptPackedPark(level, packPark(parts, park.water, park.land, paint => look.made[paint] ?? 'concrete'));
       level.parkRideSources = { copings: adopted.copings, sea: adopted.sea };

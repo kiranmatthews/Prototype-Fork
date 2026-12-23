@@ -1,8 +1,7 @@
-import * as C from '../../../parkKit/curves';
-import type { Curve, Point } from '../../../parkKit/curves';
+import type { Point } from '../../../parkKit/curves';
 import { letters } from '../../../parkKit/letters';
 import type { PutOptions, Zone } from '../../../parkKit/plan';
-import { loft, surface, type Surface } from '../../../parkKit/surfaces';
+import { surface, type Surface } from '../../../parkKit/surfaces';
 import { body, framed, type Place } from './town';
 
 // MOTU BEACH: the houses of the town.
@@ -385,14 +384,4 @@ export function carport(z: Zone, name: string, place: Place, o: { shut?: boolean
 export function pool(z: Zone, name: string, place: Place, o: { long?: number; wide?: number; down?: number } = {}): void {
   const { long = 14, wide = 5.6, down = .4 } = o, b = stood(name, place), W = long / 2, D = wide / 2, F = .45, s = -D - 3; b.base([-W - 1.6, W + 1.6], [-D - 5, D + 1.6], F, down, [[-W, W, -D, D]]); b.box('deck', 'deck-pale', [-W - 1.2, W + 1.2], [F, F + .14], [-D - 4.7, -D - .7], BLOCK);
   for (const r of [-2.2, .9]) b.strip('lounger', 'white', [r, r + 1.2], [[s - .9, F + .1], [s + 1.9, F + .1], [s + 1.9, F + .6], [s, F + .6], [s - 1.1, F + 1.4], [s - .9, F + .1]], { ends: true }); b.put(z);
-}
-/** A GARDEN WALL along a line at its foot: white, under a cap that slopes to both sides. It follows the line up and down, and goes `down` into the ground. */
-export function gardenWall(z: Zone, name: string, line: Curve, o: { height?: number; wide?: number; down?: number; wall?: string } = {}): void {
-  const { height = 2.6, wide = .4, down = .6, wall = 'plaster' } = o, w = wide / 2, l = C.thinned(line, .04), made = loft(l, [[w, -down], [w, height - .2], [-w, height - .2], [-w, -down]], { crease: 1 }), cap = loft(l, [[w + .12, height - .2], [w + .12, height - .1], [0, height + .08], [-w - .12, height - .1], [-w - .12, height - .2]], { crease: 1 });
-  z.put(name, wall, [made.sides[0], made.sides[2], ...(made.caps ? [made.caps] : [])], SEEN); z.put(`${name} cap`, 'white', [...cap.sides, ...(cap.caps ? [cap.caps] : [])], SEEN);
-}
-/** A RETAINING WALL under its top edge: it looks to `side` of the line and goes `down` that far (or as far as the function says), under a pale cap. */
-export function retainingWall(z: Zone, name: string, line: Curve, side: 'left' | 'right', o: { down?: C.Along; wall?: string } = {}): void {
-  const { down = 3, wall = 'stone' } = o, l = C.thinned(line, .04), s = side === 'right' ? 1 : -1, cap = loft(l, [[s * .16, -.34], [s * .16, -.1], [-s * .5, .12], [-s * .5, -.34]], { crease: 1 });
-  z.face(name, wall, l, (t, p, i) => p[1] - C.along(down, t, p, i), side, SEEN); z.put(`${name} cap`, 'trim', [...cap.sides, ...(cap.caps ? [cap.caps] : [])], SEEN);
 }

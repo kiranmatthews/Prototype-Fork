@@ -1,5 +1,5 @@
 import * as C from '../../../parkKit/curves';
-import type { Curve, Point, Side } from '../../../parkKit/curves';
+import type { Curve, Point } from '../../../parkKit/curves';
 import { letters, lettersWide } from '../../../parkKit/letters';
 import type { PutOptions, Zone } from '../../../parkKit/plan';
 import { surface, type Surface } from '../../../parkKit/surfaces';
@@ -52,27 +52,11 @@ export function gantry(z: Zone, name: string, place: Place, o: { wide?: number; 
   }
 }
 
-/** A street lamp: a slim steel post with its light on a short arm. */
-export function lamp(z: Zone, name: string, place: Place, o: { height?: number; arm?: number } = {}): void {
-  const { height = 5.2, arm = 1.1 } = o, at = framed(place), post = surface(), light = surface();
-  box(post, at, [-.07, .07], [0, height], [-.07, .07], [0, 1, 2, 3, 4]); box(post, at, [-.06, .06], [height - .12, height], [.07, arm]); box(light, at, [-.1, .1], [height - .17, height - .12], [.35, arm - .06]);
-  z.put(name, 'dark', post); z.put(`${name} light`, 'lamp', light, { ...SEEN, shadow: false });
-}
-
 /** A flag: a white pole, and a long cloth of one colour that hangs from an arm at its head. */
 export function flag(z: Zone, name: string, place: Place, cloth = 'flag-white', o: { height?: number; wide?: number; tall?: number } = {}): void {
   const { height = 8.4, wide = 1.3, tall = 4.2 } = o, at = framed(place), pole = surface();
   box(pole, at, [-.06, .06], [0, height], [-.06, .06], [0, 1, 2, 3, 4]); box(pole, at, [.06, wide + .2], [height - .16, height - .08], [-.03, .03]);
   z.put(name, 'white', pole); z.quad(`${name} cloth`, cloth, [at([.14, height - .16 - tall, 0]), at([.14 + wide, height - .16 - tall, 0]), at([.14 + wide, height - .16, 0]), at([.14, height - .16, 0])]);
-}
-
-/** A white tent on four posts, its roof drawn up to a point. */
-export function tent(z: Zone, name: string, place: Place, o: { size?: number; height?: number; paint?: string } = {}): void {
-  const { size = 4.4, height = 2.7, paint = 'white' } = o, at = framed(place), h = size / 2, posts = surface(), roof = surface();
-  for (const [r, d] of [[-h, -h], [h, -h], [h, h], [-h, h]]) box(posts, at, [r - .06, r + .06], [0, height], [d - .06, d + .06], [0, 1, 2, 3]);
-  const ring = (k: number, u: number): Point[] => [[-k, -k], [k, -k], [k, k], [-k, k]].map(([r, d]) => at([r, u, d])), rows = [ring(h + .12, height - .34), ring(h + .12, height), ring(h * .5, height + size * .16), ring(h * .16, height + size * .36), ring(.03, height + size * .52)];
-  for (let i = 0; i < rows.length - 1; i++) body(roof, [...rows[i], ...rows[i + 1]], i ? [0, 1, 2, 3] : [0, 1, 2, 3, 5]);
-  z.put(`${name} posts`, 'white', posts); z.put(name, paint, roof);
 }
 
 /** A crowd barrier along a line: a steel frame with bars, on flat feet. */
@@ -86,38 +70,4 @@ export function barrier(z: Zone, name: string, line: Curve, o: { height?: number
   }
   z.put(name, 'rail-white', s, SEEN); z.face(name, 'white', C.raise(line, height - .02), (_t, p) => p[1] - height + .02, 'left', { visible: false }); z.face(name, 'white', C.raise(line, height - .02), (_t, p) => p[1] - height + .02, 'right', { visible: false });
   if (grind) z.rail(C.raise(line, height), { bare: true });
-}
-
-/** A clipped hedge along a line, beginning at the line's own height. */
-export function hedge(z: Zone, name: string, line: Curve, o: { wide?: number; height?: number; paint?: string } = {}): void {
-  const { wide = .9, height = .8, paint = 'leaf' } = o, w = wide / 2;
-  z.loft(name, paint, line, [[w, 0], [w, height - .1], [w - .12, height], [-w + .12, height], [-w, height - .1], [-w, 0]], { crease: 25 });
-}
-
-/** The town's clock: a dark post with a plain face on both sides. */
-export function clock(z: Zone, name: string, place: Place, o: { height?: number; hour?: number } = {}): void {
-  const { height = 4.4, hour = 10.17 } = o, at = framed(place), post = surface(), hands = surface();
-  box(post, at, [-.09, .09], [0, height - .55], [-.09, .09], [0, 1, 2, 3]); z.put(name, 'dark', post);
-  const dial = (paint: string, r: number, o0: number, o1: number): void => { const s = surface(), n = 16, ring = (d: number): Point[] => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI; return at([Math.sin(a) * r, height + Math.cos(a) * r, d]); }); for (const [d, k] of [[o1, 1], [o0, -1]] as const) { const f = s.positions.length / 3, v = at([0, 0, k]), w = at([0, 0, 0]); for (const p of ring(d)) { s.positions.push(...p); s.normals.push(v[0] - w[0], 0, v[2] - w[2]); s.uvs.push(0, 0); } for (let i = 1; i < n - 1; i++) s.indices.push(...(k > 0 ? [f, f + i + 1, f + i] : [f, f + i, f + i + 1])); }
-    const A = ring(o1), B = ring(o0), f = s.positions.length / 3; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI, v = at([Math.sin(a), Math.cos(a), 0]), w = at([0, 0, 0]); for (const p of [A[i], B[i]]) { s.positions.push(...p); s.normals.push(v[0] - w[0], v[1] - w[1], v[2] - w[2]); s.uvs.push(0, 0); } } for (let i = 0; i < n; i++) { const a = f + i * 2, b = f + (i + 1) % n * 2; s.indices.push(a, b, b + 1, a, b + 1, a + 1); } z.put(name, paint, s, SEEN); };
-  dial('dark', .62, -.13, .13); dial('white', .52, -.15, .15);
-  for (const k of [1, -1]) for (const [turn, long, wide] of [[hour / 12, .3, .035], [hour % 1, .44, .025]] as const) { const a = turn * 2 * Math.PI, [s, c] = [Math.sin(a) * k, Math.cos(a)], p = (u: number, v: number, d: number): Point => at([s * u * 1 + c * v, height + c * u - s * v, d * k]); body(hands, [p(-.06, -wide, .15), p(-.06, wide, .15), p(-.06, wide, .175), p(-.06, -wide, .175), p(long, -wide, .15), p(long, wide, .15), p(long, wide, .175), p(long, -wide, .175)]); }
-  z.put(`${name} hands`, 'dark', hands, { ...SEEN, shadow: false });
-}
-
-/** Things along a line, so far apart, each told where it stands and which way the line's `side` looks. */
-export function row(line: Curve, every: number, side: Side, make: (place: Place, i: number) => void, inset = 0): void {
-  const long = C.lengthOf(line), n = Math.max(1, Math.round((long - 2 * inset) / every));
-  for (let i = 0; i <= n; i++) { const m = inset + (long - 2 * inset) * i / n, p = C.pointAt(line, m), a = C.pointAt(line, Math.max(0, m - .3)), b = C.pointAt(line, Math.min(long, m + .3)); make([p[0], p[1], p[2], Math.atan2(b[0] - a[0], a[2] - b[2]) / RAD + (side === 'left' ? -90 : 90)], i); }
-}
-
-/** A house on the hill, in the island's plain modern way: white boxes, a long window under a flat roof that reaches out over a terrace.
- * `down`: how far its base goes into the slope. */
-export function house(z: Zone, place: Place, o: { wide: number; deep: number; storeys?: 1 | 2; wall?: string; roof?: string; down?: number; seed?: number }): void {
-  const { wide, deep, storeys = 1, wall = 'plaster', roof = 'roof-pale', down = 1, seed = 0 } = o, at = framed(place), w = wide / 2, d = deep / 2, H = 3, side = seed % 2 ? 1 : -1, walls = surface(), base = surface(), glass = surface(), roofs = surface();
-  box(base, at, [-w - .6, w + .6], [-down, .02], [-d - .3, d + 2.6], [0, 1, 2, 3, 4]); // its terrace
-  box(walls, at, [-w, w], [0, H + .06], [-d, d], [0, 1, 2, 3]); box(roofs, at, [-w - .5, w + .5], [H, H + .3], [-d - .4, d + 1.3]);
-  box(glass, at, [-w + .8, w - .8], [.15, H - .35], [d - .2, d + .04], [2]);
-  if (storeys === 2) { const a = side > 0 ? [-w + .2, w * .45] as const : [-w * .45, w - .2] as const; box(walls, at, a, [H + .24, 2 * H + .26], [-d + .3, d - 1], [0, 1, 2, 3]); box(glass, at, [a[0] + .6, a[1] - .6], [H + .8, 2 * H - .15], [d - 1.2, d - .96], [2]); box(roofs, at, [a[0] - .5, a[1] + .5], [2 * H + .2, 2 * H + .5], [-d - .1, d - .2]); }
-  z.put('House', wall, walls, SEEN); z.put('House terrace', 'stone-pale', base, SEEN); z.put('House window', 'glass', glass, { ...SEEN, shadow: false }); z.put('House roof', roof, roofs, SEEN);
 }

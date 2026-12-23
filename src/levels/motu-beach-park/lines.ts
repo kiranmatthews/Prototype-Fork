@@ -108,9 +108,6 @@ export const FACE = { at: [14, -35.5] as XZ, along: [-.696, -.718] as XZ, out: [
 /** A place on that front: metres along it, metres out from it, and a height. */
 export const facade = (a: number, out: number, y: number): Point => [FACE.at[0] + FACE.along[0] * a + FACE.out[0] * out, y, FACE.at[1] + FACE.along[1] * a + FACE.out[1] * out];
 
-/** The judges' pavilion stands on its upper terrace and looks over the arena: the middle of its foot, and the way it faces. */
-export const JUDGES = { at: [31, -52] as XZ, faces: 103.3 };
-
 // ---- THE PARADE: the one straight line, from the lookout over three terraces, a bridge and a court to the steps
 const WAY = 13.3 * Math.PI / 180;
 export const PARADE = 13.3;
@@ -147,8 +144,6 @@ export const EAST_ROAD = C.spline([[67.4, 65.5, 9.6], [76, 62, 8], [83, 53, 5.4]
 export const STANDS = { x: 82, from: -43, to: 5 } as const;
 /** The viaduct's middle: from the second terrace over the street, along behind the stands with its feet on the beach, to the platform. */
 export const VIADUCT = C.spline([[66.6, 52, 9.6], [74, 50.6, 9.6], [83, 46, 9.6], [90.6, 38, 9.6], [95.8, 27, 9.6], [98.2, 14, 9.6], [98.4, 0, 9.6], [98.4, -15, 9.6], [98.4, -30, 9.6], [98.2, -45, 9.6]], { step: 3 });
-/** Where the viaduct's western parapet is open: a stair comes up to it from the finals deck, beside the stands. */
-export const VIADUCT_DOOR = { from: 6.5, to: 12.5 } as const;
 /** The platform: its western edge is the lip of the first drop. */
 export const FINALS = { west: 88.5, east: 102.4, north: -60, south: -45, y: Y.second } as const;
 
