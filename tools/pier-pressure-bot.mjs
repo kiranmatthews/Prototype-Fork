@@ -202,14 +202,16 @@ export function phrases(b, course) {
   };
   const F = {
     // (a Spin on the last pad, half a beat after the landing: at the pin the ball does not reach)
-    *count() { for (let i = 0; i < 4; i++) { const edge = m.count[`edge${i}`]; if (i === 3) { yield* b.to(edge - 2.3); yield* b.spin(); } yield* b.to(edge - 1); yield* b.jump(2); yield* b.land(); } },
-    // (back for the box behind the start; and off the second marlin's back, a beat after its spout has begun, up to the bait)
+    *count() { for (let i = 0; i < 4; i++) { const edge = m.count[`edge${i}`]; if (i === 3) { yield* b.to(edge - 2.3); yield* b.spin(); } yield* b.to(edge - 1); yield* b.jump(2); yield* b.land(); } yield* F.sprung(); },
+    /** The fifth hop, onto the spring. (`meanwhile`: what he does on it.) */
+    *sprung(meanwhile = null) { yield* b.to(m.count.spring - 5); yield* b.jump(2); yield* b.until(() => p.vVel > 15, right, 60, 'the spring'); if (meanwhile) yield* meanwhile(); yield* b.land(); },
+    // (off the second marlin's back, a beat after its spout has begun, up to the bait; and the stick let go on the spring, which plays the five hits by itself)
     *'count*'() {
       const t = m.count;
-      yield* b.until(() => p.pos.x < t.behind + 1.8, { x: -1 }, 200, 'the box behind the start'); yield* b.spin({ x: -1 });
       for (let i = 0; i < 3; i++) { yield* b.to(t[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); }
       yield* b.to(t.edge3 - 2.2); yield* b.spin({}); yield* b.hold({}, 26); yield* spouting(32.9, 28); yield* b.jump(2, {}); yield* b.until(() => p.pos.x > 32.5, { x: 1 }, 30, 'the middle of the gap');
-      yield* b.until(() => p.vVel > 13, {}, 60, 'its back'); yield* b.hold({}, 22); yield* b.jump(3, {}); yield* b.until(() => p.vVel < 0, {}, 60, 'the bait'); yield* b.land();
+      yield* b.until(() => p.vVel > 13, {}, 60, 'its back'); yield* b.hold({}, 22); yield* b.jump(3, {}); yield* b.until(() => p.vVel < 0, {}, 60, 'the bait');
+      yield* b.land(); yield* F.sprung(() => { const five = level.crates.find(c => c.multiHit && Math.abs(c.mesh.position.x - t.spring) < 1.2); return b.until(() => !five.alive, () => ({ x: Math.max(-1, Math.min(1, (five.mesh.position.x - p.pos.x) * 2)) }), 400, 'the fifth hit'); });
     },
     *refrain() { yield* b.enter(m.refrain.lip); yield* b.popOut(m.refrain.out - 3); yield* b.land(); },
     *triple() { const t = m.triple; yield* b.enter(t.lip); for (const lip of [t.ridge1, t.ridge2, t.out]) { yield* b.popOut(lip - 3); yield* b.land(); } },
@@ -218,7 +220,8 @@ export function phrases(b, course) {
       const t = m.triple;
       yield* b.enter(t.lip); yield* b.popOut(t.ridge1 - 3); yield* b.land();
       yield* swung(x => x > t.ridge2 - 3); yield* swung(x => x < t.ridge1 + 3);
-      for (const lip of [t.ridge2, t.out]) { yield* b.popOut(lip - 3); yield* b.land(); }
+      // (out of the last pipe he comes so fast that he would be over its top note, and thrown off its lid across the next boxes: a Spin in passing)
+      for (const lip of [t.ridge2, t.out]) { yield* b.popOut(lip - 3); if (lip === t.out) { yield* b.hold(right, 6); yield* b.spin(); } yield* b.land(); }
     },
     *net() { const t = m.net; yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
     // (Jump held as he comes down on the net)
