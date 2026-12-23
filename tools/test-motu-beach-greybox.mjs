@@ -40,7 +40,7 @@ if (whole) {
   check(!limits.length, `limits broken: ${limits.join('; ')}`);
   // What is meant: the String is one grind that leaves its walls for the pier's edge and the ship's rail, and the rims of the
   // canoe, the log and the keel stand up out of round boards as grind lines of their own.
-  const MEANT = [/^Pier\/The String$/, /^East beach\/Edge 2$/, /^West beach\/Edge 1$/, /^Pier\/Keel$/], strange = list => list.filter(q => !MEANT.some(m => m.test(q.name)));
+  const MEANT = [/^Pier\/The String$/, /^(East|West) beach\/.* edge$/, /^Pier\/Keel$/], strange = list => list.filter(q => !MEANT.some(m => m.test(q.name)));
   for (const [name, list] of Object.entries({ 'copings without a wall': lines.bare, 'trip wires on a bank': lines.trips, 'lips at an angle that behaves at random': lines.odd, 'copings over walls under a metre': lines.low, 'lines in the ground': lines.buried }))
     check(!strange(list).length, `${name}: ${JSON.stringify(strange(list)).slice(0, 400)}`);
   const deep = traps.filter(q => q.area > 1.5); check(!deep.length, `places one cannot walk out of: ${JSON.stringify(deep).slice(0, 400)}`);

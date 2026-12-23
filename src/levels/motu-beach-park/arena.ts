@@ -142,7 +142,7 @@ function grandstand(z: Zone): void {
     for (const t of [.25, .75]) flag(z, [ROWS.front + ROWS.depth + 1.27, Y.bank + 11.1, C.lerp(s - .5, n + .5, t)], cloths[k * 2 + (t > .5 ? 1 : 0)]);
   });
   P.stairs(z, 'Crowd stair', { at: [WEST - .02, -7], top: Y.second, way: 270, width: 3, ...STEP, paint: STEPS });
-  z.box('Grandstand buttress', { top: 'terrace', side: 'stone-pale' }, [94.75, -4.9], [2.4, 1.3], 6.2, -1.5); // (the ledge behind the stands is narrower than he is here) joint(z, -7, 3, Y.second);
+  z.box('Grandstand buttress', { top: 'terrace', side: 'stone-pale' }, [94.75, -4.9], [2.4, 1.3], 6.2, -1.5); joint(z, -7, 3, Y.second); // (the ledge behind the stands is narrower than he is here)
 }
 /** A long pennant on a pole that goes on from the top of a mast: the trade wind blows it to the north-west. */
 function flag(z: Zone, [x, y, q]: Point, colour: string, up = 3.6, long = 3.3): void {

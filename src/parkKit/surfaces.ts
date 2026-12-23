@@ -111,8 +111,9 @@ export function mitred(c: Curve, side: Side): [number, number][] {
   });
 }
 
-/** The wall under a lip: a quarter, a bank or a roll-in, or one that turns from one into another along its way. */
-export function wall(lip: Curve, options: WallOptions): Wall {
+/** The wall under a lip: a quarter, a bank or a roll-in, or one that turns from one into another along its way. (`checked` is false
+ * for whoever only wants to know where a wall lies that somebody else has built.) */
+export function wall(lip: Curve, options: WallOptions, checked = true): Wall {
   const at = distances(lip), total = at[at.length - 1] || 1, dirs = mitred(lip, options.down), n = lip.points.length;
   const plain = sideways(lip, options.down);
   const stations = lip.points.map((p, i) => {
@@ -120,7 +121,7 @@ export function wall(lip: Curve, options: WallOptions): Wall {
     return { p, to, s: section(p[1] - to, along(options.foot, t, p, i), along(options.crown ?? 0, t, p, i), along(options.steepest ?? 90, t, p, i)) };
   });
   const foot: Curve = { closed: lip.closed, points: stations.map(({ p, to, s }, i) => [p[0] + dirs[i][0] * s.run, to, p[2] + dirs[i][1] * s.run] as Point) };
-  const bad = folded(lip, foot);
+  const bad = checked && folded(lip, foot);
   if (bad) throw new Error(`park kit: the foot of ${options.name ?? 'a wall'} folds over itself near (${bad[0].toFixed(1)}, ${bad[2].toFixed(1)}): its bend is tighter than its run`);
   // (the pattern of a closed lip closes: 4.8 m hold a whole number of the bands' teeth, of the carving's lozenges and of the swell's scallops)
   const bands = [...(options.bands ?? [])], surfaces: Surface[] = [], whole = lip.closed ? 4.8 * Math.max(1, Math.round(total / 4.8)) / total : 1;

@@ -169,7 +169,7 @@ class Spot {
   /** What is felt and not seen: a plain body for something that has too many corners to ride into. */
   body(name: string, shapes: Shape | readonly (Shape | Shape[])[]): void { this.put(name, 'trim', shapes, { visible: false }); }
   /** A line to grind on. */
-  edge(points: readonly V[], closed = false): void { this.z.rail(this.line(points, closed), { bare: true }); }
+  edge(points: readonly V[], name?: string): void { this.z.rail(this.line(points), { bare: true, ...(name ? { name } : {}) }); }
   /** A cloth or a picture: its corners from its lower left round to its upper left as one looks at it. */
   sheet(name: string, paint: string, corners: readonly [V, V, V, V]): void { this.z.quad(name, paint, corners.map(p => this.at(p)) as [Point, Point, Point, Point]); }
 }
@@ -516,7 +516,7 @@ export function driftwood(z: Zone, name: string, place: Place, o: { length?: num
   spot.put(name, paint, parts);
   // (the splits the sun has opened in it, all along its grain)
   spot.put(`${name} splits`, 'riser-dark', count(7, k => { const i = k % (n - 1), t = .1 + rand() * .3, long = .5 + rand() * .5, a = (-115 + (k * 47 + rand() * 30) % 160) * RAD, at = (u: number, da: number): V => { const v = Math.min(n - .01, i + t + u * long), j = Math.floor(v), r = thick * (grind ? 1 - .02 * v : 1.12 - .62 * v / n) + .012; return add(mix(spine[j], spine[j + 1], v - j), [Math.sin(a + da) * r, Math.cos(a + da) * r, 0]); }; return skin([[at(0, 0), at(.5, .07)], [at(.5, -.07), at(1, 0)]], { sheet: [Math.sin(a), Math.cos(a), 0] }); }), LOOSE);
-  if (grind) spot.edge([[0, thick * 1.82, -length / 2], [0, thick * 1.82, length / 2]]);
+  if (grind) spot.edge([[0, thick * 1.82, -length / 2], [0, thick * 1.82, length / 2]], `${name} edge`);
 }
 
 /** A screen of bamboo along a line on the ground: thick canes side by side, no two of one height, with poles lashed across them. */
@@ -1074,7 +1074,7 @@ export function canoe(z: Zone, name: string, place: Place, o: CanoeOptions = {})
   const T = sheer(1); if (!turned) for (const s of [-1, 1]) { const stem = (list: readonly Flat[]): Flat[] => list.map(([a, y]) => [s * (long + a), y]); put('stem', strake, [fin(stem([[-.3, .16], [.12, .3], [.4, .7], [.56, 1.2], [.6, T + .35], [.44, T + .62], [.24, T + .3], [-.3, T + .02]]), -.085, .085)]); put('stem b', 'trim', [fin(stem([[.42, T + .2], [.64, T + .2], [.68, T + .5], [.5, T + .78], [.36, T + .5]]), -.12, .12)]); }
   else {
     put('stem', strake, [-1, 1].map(s => fin([[s * (long - .5), .2], [s * (long + .1), .36], [s * (long + .2), .6], [s * (long + .16), T], [s * (long - .5), T]], -.09, .09)));
-    const line = at.slice(1, -1).map((t): V => [0, deep + .06 - keel(t) + .05, t * long]); spot.put(`${name} keel`, 'trim', run(line, .16, .14)); spot.edge(line);
+    const line = at.slice(1, -1).map((t): V => [0, deep + .06 - keel(t) + .05, t * long]); spot.put(`${name} keel`, 'trim', run(line, .16, .14)); spot.edge(line, `${name} edge`);
   }
   // Thwarts, and a paddle left lying on them.
   if (!turned) {

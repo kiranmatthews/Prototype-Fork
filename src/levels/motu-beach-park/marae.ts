@@ -107,15 +107,15 @@ export function marae({ plan }: Site): void {
   const nw = f(SEATS - .07, -BACK, T), nb = f(SEATS - .07, -BACK - .7, T), axis = PROCESSION * Math.PI / 180, hub = pro(NORTH - .5, TURN + .5, T), LAID = [TURN + .5, -9, -8.4, -7.8, -7.2], UPRIGHT = [-7.2, -6.7, -6.2, -4.8, -2.4, 0, EAST];
   // (its north side goes down to the water's last mouth in a drop that is turned round the corner like a fan)
   const fan = [-3, -28, -53, -78, -100.4, -102.6].map(d => [hub[0] + .5 * Math.sin(axis + d * Math.PI / 180), T, hub[2] - .5 * Math.cos(axis + d * Math.PI / 180)] as Point), round = [e(NORTH, TURN + .5), ...fan], fanEnd = fan[fan.length - 1];
-  z.ground('Temple', 'terrace', { closed: true, points: [...[-11, -10, -8.8, -8, -7.3, -6.6, -6, -5.4, -4.8, -2.4, 0].map(r => e(SOUTH, r)), e(SOUTH, EAST), ...[...LAID.slice(1), ...UPRIGHT.slice(1)].reverse().map(r => e(NORTH, r)), ...round, nb, nw, f(WING, -BACK, T), corner] }, [], { spacing: 6 });
+  // (the bank's lip has a point at either end of the picture on it, so that both bend alike)
+  const bankLine = C.curve([...[-6.6, -7.3, -8, -8.8, -10, -11].map(r => e(SOUTH, r)), corner, f(9, -BACK, T), f(WING, -BACK, T)]), bankEnd = C.lengthOf(bankLine), carved = [bankEnd - 12.05, bankEnd - .75], bankLip = C.join(C.part(bankLine, 0, carved[0]), C.part(bankLine, carved[0], carved[1]), C.part(bankLine, carved[1], bankEnd));
+  z.ground('Temple', 'terrace', { closed: true, points: [...[-6, -5.4, -4.8, -2.4, 0].map(r => e(SOUTH, r)), e(SOUTH, EAST), ...[...LAID.slice(1), ...UPRIGHT.slice(1)].reverse().map(r => e(NORTH, r)), ...round, nb, nw, ...C.reverse(bankLip).points] }, [], { spacing: 6 });
   // (its front is one wall: upright under the balcony, laid back into a bank west of it and round the corner to the upper flight. The
   // north side is the same wall again: upright where the house stands behind it, laid back into the drop where the terrace is free)
   const across = (p: Point): number => .9732 * (p[0] - 3) - .2301 * (77 - p[2]), lie = (p: Point): number => p[2] < -56 ? C.ramp(across(p), -6.2, -9.5) : p[2] < -51 ? 1 : C.ramp(across(p), -4.8, -8.6), front = { down: 'left', to: Y.bank, steepest: (_, p) => C.lerp(90, 29, lie(p)), foot: (_, p) => C.lerp(3, 4, lie(p)), crown: (_, p) => 2.6 * lie(p), side: 'stone-pale', coping: false } as const satisfies P.RampOptions;
-  const rs = [-6.6, -7.3, -8, -8.8, -10, -11];
   P.ramp(z, 'Judges quarter', { paint: 'reef', bands: [[.55, 'band-coral']] }, C.curve([EAST, 0, -2.4, -4.8, -5.4, -6, -6.6].map(r => e(SOUTH, r))), { ...front, open: ['last'] });
-  const bankLip = C.curve([...rs.map(r => e(SOUTH, r)), corner, f(9, -BACK, T), f(WING, -BACK, T)]);
   P.ramp(z, 'Temple bank', 'basalt', bankLip, { ...front, to: Y.bank + .02, vert: false, open: ['first'] } as P.RampOptions);
-  onWall(z, 'Carvings', 'mural-rock', bankLip, { ...front, to: Y.bank + .02 }, { at: C.lengthOf(bankLip) - 6.4, wide: 11.3, tall: 4, top: .9 });
+  onWall(z, 'Carvings', 'mural-rock', bankLip, { ...front, to: Y.bank + .02 }, { at: (carved[0] + carved[1]) / 2, wide: carved[1] - carved[0], tall: 4, top: .9 });
   z.coping(C.straight(e(SOUTH, EAST), e(SOUTH, -5.2), 3), 'left');
   const high = P.stairs(z, 'Temple steps', { at: xz(f(FLIGHT, -BACK)), top: T, way: FACE.way, width: HALF * 2 + .14, steps: 13, rise: Y.bank / 13, run: .48, paint: STEPS });
   for (const s of [-1, 1]) slab(z, 'Temple hubba', 'stone-pale', down(high, s * HUBBA), { width: 1.1, base: Y.bank, root: .5, nose: .95 });

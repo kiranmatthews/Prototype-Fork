@@ -303,7 +303,7 @@ function beach(z: Zone): void {
 
   // what the sea and the sun have left on it: a canoe turned over, a log, boards in the sand, a parasol; rocks in threes
   const on = (x: number, q: number, turn = 0, sunk = 0): Place => [x, sandAt(x, q) - sunk, q, turn];
-  canoe(z, 'Canoe', on(108, 50.6, 30, .12), { turned: true, seed: 2 }); driftwood(z, 'Log', on(94.2, 54.1, 300, .06), { length: 8, grind: true, seed: 3, paint: 'driftwood' });
+  canoe(z, 'Canoe', on(108, 50.6, 30, .12), { turned: true, seed: 2 }); driftwood(z, 'Log', on(93.3, 55.7, 300, .06), { length: 8, grind: true, seed: 3, paint: 'driftwood' });
   parasol(z, 'Parasol', on(98.4, 50.4, 200), { colours: ['coral', 'white'], seed: 2 });
   ([[96.8, 53.4, 1, 14], [98, 54.2, 3, -8], [99.4, 54.2, 6, 20]] as const).forEach(([x, q, shape, turn]) => surfboard(z, 'Board', on(x, q, 210 + turn), { stand: 'upright', shape, seed: shape }));
   for (const [x, q, size, seed] of [[117.6, 13.4, 3.8, 3], [114.6, 9.6, 2.3, 8], [116.4, 7.4, 1.6, 5], [110.4, -21, 3.2, 6], [111.6, -25, 1.9, 2], [96.4, 76, 4.2, 9], [93.4, 80, 2.6, 4], [99.4, 71.6, 1.7, 7], [86.6, 66.6, 2.4, 11]] as const) rock(z, 'Rock', on(x, q, seed * 40, size * .12), { size, seed, rock: true });
