@@ -51,15 +51,15 @@ about a second. The score and the names of the tricks are on screen here as they
 a close pass is worth is half of why one takes the risk.
 
 **The others.** Golf carts come up the road and potter down it. Passing one closely is a trick (`Close Shave`, or
-`Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a
-death. On foot, standing on the board or lying in the road he cannot be run over: a cart stops for him, and he cannot
-walk through it. The one that struck him waits until he is on his feet and out of its way, one that comes by later
-waits for whoever lies beside the road, and one he has overtaken keeps its distance. They keep two metres apart from
-one another and go round what stands in the road: roadworks, crates, stones that have come down. Where only one of
-them can get by, the one that would have to cross over waits for the other.
-Stones come off the bank and have stopped rolling before he gets there. One more than 60 cm across throws him, smaller
-ones cost a little speed, and so does a cone. On Coast and Canyon roadworks close one lane. There is always a way
-through: the other lane, the middle between two carts, the far side of the stones.
+`Threaded` between two), and so is a spin that knocks one off the road (`Fore!`). Hitting one is a wipeout, not a death.
+On foot, standing on the board or lying in the road he cannot be run over: a cart stops for him, and he cannot walk
+through it. The one that struck him waits until he is on his feet and out of its way, one that comes by later waits for
+whoever lies beside the road, and one he has overtaken keeps its distance. They keep two metres apart from one another
+and go round what stands in the road: roadworks, crates, stones that have come down. Where only one of them can get by,
+the one that would have to cross over waits for the other. Stones come off the bank and have stopped rolling before he
+gets there. One more than 60 cm across throws him, smaller ones cost a little speed, and so does a cone. On Coast and
+Canyon roadworks close one lane. There is always a way through: the other lane, the middle between two carts, the far
+side of the stones.
 
 **The crystal** hangs higher than an ollie off the road reaches, by something he can grind. On Coast and in Forest it
 is past the end of a fallen rib or limb and wants the grind and an ollie off the end, or a well-timed double jump. In
@@ -67,8 +67,9 @@ Canyon it is over the guardrail, some way before that ends: an ollie out of the 
 
 **The line.** The clock stops as he crosses it. Then, whatever is held, he throws the board across the road and slides
 to a stand up to 30 m on, or some 70 after the longest jump over the line, the farther the faster he came. Only when he
-stands does the game take him away. Nothing behind the line can cost him the run: a jump over it lands first, a grind hops off, a fall gets up, and one that ends
-down a drop brings him back to the road. The carts there drive on, or wait for him.
+stands does the game take him away. Nothing behind the line can cost him the run: a jump over it lands first, a grind
+hops off, a fall gets up, and one that ends down a drop brings him back to the road. The carts there drive on, or wait
+for him.
 
 **The clock** stands at the top of each road. A clean ride standing up earns silver. Gold takes the tuck:
 
@@ -160,17 +161,17 @@ ground fades into the painted sky without drowning a sun that hangs just above i
 
 ## Checks
 
-`npm run check:low-road` proves the rules on their own, then rides each road with the real player: a careful run from the
-top and a fast one from 60 m down it, both through the traffic to the gate, every checkpoint, the finish line (rolling,
-turned, in the air, in a grind, tumbling and over the drop), a grind along the broken edge from one piece of the road to
-the next, and a fall off either side every 95 m (each has to end back at a checkpoint or on his feet beside the road).
-The game's own camera films both runs: it must never be inside a cart or have a cone between it and him. The carts are
-driven past riders of every speed, and past two dozen who stop, stand about and fall. None may drive through another,
-through a crate, a cone or a stone, or into him.
+`npm run check:low-road` proves the rules on their own, then rides each road with the real player: a careful run from
+the top and a fast one from 60 m down it, both through the traffic to the gate, every checkpoint, the finish line
+(rolling, turned, in the air, in a grind, tumbling and over the drop), a grind along the broken edge from one piece of
+the road to the next, and a fall off either side every 95 m (each has to end back at a checkpoint or on his feet beside
+the road). The game's own camera films both runs: it must never be inside a cart or have a cone between it and him. The
+carts are driven past riders at 8 to 36 m/s, and past two dozen who stop, stand about and fall. None may drive through
+another, through a crate, a cone or a stone, or into him.
 
 On Coast the test also tries the combo a tuck carries, the guardrail from both sides of its limit, an ollie off it, a
-cart struck, a cart batted away, a cart walked into and a fall in front of one. And it guards what testing turned up: a checkpoint passed on
-the far side of the road counts, the dirt is no short cut, riding back up the hill neither throws him nor steers the
-wrong way, the stick held back at a stand does not carry him off, and Circle or the stick pressed just before he lands
-is the brake or the steering and no failed trick. Two more parts measure the tuck and the slide on the drawn rider, and
-what the smoke, the marks and the sounds do.
+cart struck, a cart batted away, a cart walked into and a fall in front of one. And it guards what testing turned up: a
+checkpoint passed on the far side of the road counts, the dirt is no short cut, riding back up the hill neither throws
+him nor steers the wrong way, the stick held back at a stand does not carry him off, and Circle or the stick pressed
+just before he lands is the brake or the steering and no failed trick. Two more parts measure the tuck and the slide on
+the drawn rider, and what the smoke, the marks and the sounds do.

@@ -145,7 +145,9 @@ await withSkateRuntime(async ({ THREE, server, scene, level, player, step }) => 
 
   // Slide after slide after slide, faster than anything fades: nothing grows.
   const geometry = [marks.mesh.geometry, dust.mesh.geometry], arrays = geometry.flatMap(g => Object.values(g.attributes).map(a => a.array));
-  // (on the straight between two bends: as fast again every second, and back to the top of it without a respawn)
+  // (on the straight between two bends: as fast again every second, and back to the top of it without a respawn, with
+  // nobody coming up it in the meantime)
+  level.roadTraffic = null;
   place(296, 0, 31); ride(FRAME, {});
   const version = player.renderSnapVersion;
   for (let lap = 0; lap < 30; lap++) {
