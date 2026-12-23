@@ -296,18 +296,28 @@ export function phrases(b, course) {
     /** The way out to the crystal, for which he has to hang about: so the sentry first. Then from the third ladder to the LEFT, not the right, when the ladder out there is on its way back. */
     *crystal() {
       const { line } = level.ladders.find(q => q.anchor.x < m.bend.turn - 6 && Math.abs(q.anchor.z - m.bend.end + m.wall.face) < 2);
-      yield* F.silence(); yield* F.upTheWall(3); yield* b.hold(on, 20); yield* b.until(() => line.theta > .2 && line.thetaV < 0, on, 260, 'the ladder out there'); yield* b.leap(8, { x: -1 }); yield* b.caught({ x: -1, y: .3 }, 90);
-      yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
+      yield* F.silence(); yield* F.upTheWall(3); yield* b.hold(on, 20); yield* b.until(() => line.theta > .2 && line.thetaV < 0, on, 260, 'the ladder out there'); yield* b.leap(8, { x: -1 }); yield* b.hold({ x: -1 }, 4);
+      yield* b.until(() => p.state === 'rope' || p.state === 'hang', { x: -1, y: .3 }, 90, 'the ladder, or the edge over it'); yield* b.until(() => p.grounded, on, 600, 'the top of the shoulder'); b.mark('shoulder');
       yield* b.until(() => p.hasCrystal, steer(-8.6), 240, 'the crystal'); b.mark('crystal');
       yield* b.until(() => p.pos.x > m.bend.turn - 2.1, { x: 1, y: -.2 }, 240, 'the way back'); yield* b.hold(right, 20);
     },
-    *turn() {
+    *turn(first = F.lanePipe(m.turn)) {
       const t = m.turn;
-      yield* F.lanePipe(t); yield* b.bounce(on); yield* b.land(on);
+      yield* first; yield* b.bounce(on); yield* b.land(steer(0));
       yield* b.until(() => p.dropInPerch || along() > t.in + 1.8, on, 200, 'the pipe after the net');
       if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
       yield* b.until(() => p.vertAir && along() > t.out2 - 3, on, 400, 'the last wall'); yield* b.until(() => p.state === 'grind', { y: 1, grind: true }, 220, 'the rail round the turn');
       yield* b.balance(); yield* b.land(right); yield* b.hold(right, 20);
+    },
+    /** Leaning to the right from the drop on, he takes the whole line; with a Spin on it costs him no speed. The net has him at its edge, and he is back in the middle with the bounce. */
+    *'turn*'() {
+      const t = m.turn, lean = { x: 1, y: 1 };
+      yield* F.turn(function* () {
+        yield* b.until(() => p.dropInPerch || along() > t.lip + 1.2, steer(0), 500, 'the near lip');
+        if (p.dropInPerch) { yield* b.hold(on, 6); yield* b.hold({ y: 1, jump: true }, 3); }
+        b.left = null; yield* b.spinning(b.until(() => p.vertAir && along() > t.out - 3, lean, 400, 'the far wall'), () => along() > t.lip + (b.spinFrom ?? 1.5));
+        yield* b.hold(on, 3); yield* b.hold({ y: 1, jump: true }, 4); yield on;
+      }());
     },
     // --------------------------------------------------------------- the climb
     *cargo() {
