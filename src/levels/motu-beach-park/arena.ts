@@ -53,7 +53,7 @@ function deck(z: Zone): void {
   const lanes = [...edge.map(q => C.curve([[start, 0, q], [77.2, 0, q], [79.8, 0, q], rim(q), [83.8, 0, q]])), ...[DOOR - LANE, DOOR + LANE].map(q => C.curve([[start, 0, q], [84.6, 0, q]]))].map(laid);
   const starts = [AXIS, DOOR].map(q => laid(C.straight([start, 0, q - LANE], [start, 0, q + LANE], 2.4))), within = (x: number, q: number): boolean => q > a[2] && q < b[2] && x < rim(q)[0];
   // (no floor inside the closed bodies that stand on it: the stands, the road and the stairs between them, the bastion)
-  const inside = [...LEDGE.parts.map(([from, to]) => [ROWS.front + .05, ROWS.front + ROWS.depth, from - .55, to + .55]), [87.4, 94.2, AXIS + CUT + .45, AXIS - CUT - .45], [86, 92.9, DOOR + 2.8, 5.05], [86, 94.2, -5.05, -8.95], [84.5, 94.2, FINALS.south + 5.95, FINALS.south + 1]];
+  const inside = [...LEDGE.parts.map(([from, to]) => [ROWS.front + .05, ROWS.front + ROWS.depth, from - .55, to + .55]), [87.4, 93.5, AXIS + CUT + .45, AXIS - CUT - .45], [86, 92.9, DOOR + 2.8, 5.05], [86, 93.5, -5.05, -8.95], [84.5, 93.5, FINALS.south + 5.95, FINALS.south + 1]];
   const holes = inside.map(([x0, x1, s, n]) => C.plot([x0, Y.bank, n], [x1, Y.bank, n], [x1, Y.bank, s], [x0, Y.bank, s]));
   // (rock: its rise to the Crown is ground to roll over, not a wall that a slow board stops on)
   painted(z, 'Finals deck', C.plot(lip, [58.2, Y.bank, 26], [70, Y.bank, 26], [84, Y.bank, 26], end, coast), holes, { rock: true, spacing: (x, q) => x > 84 || q < -46 || q > -2 ? 7 : q < AXIS - LANE ? (q > -41 && x < 83 ? .95 : 1.8) : 2.6, finest: .95, lines: [sun, ...lanes, ...starts], relief: hip },
@@ -141,7 +141,8 @@ function grandstand(z: Zone): void {
     const back = ROWS.front + ROWS.depth + .2; z.box('Grandstand back', { top: 'terrace', side: 'stone-pale' }, [(back + WEST) / 2, (s + n) / 2], [WEST - back, s - n], Y.second + .5, Y.second - .5); joint(z, (s + n) / 2, s - n, Y.second + .5);
     for (const t of [.25, .75]) flag(z, [ROWS.front + ROWS.depth + 1.27, Y.bank + 11.1, C.lerp(s - .5, n + .5, t)], cloths[k * 2 + (t > .5 ? 1 : 0)]);
   });
-  P.stairs(z, 'Crowd stair', { at: [WEST - .02, -7], top: Y.second, way: 270, width: 3, ...STEP, paint: STEPS }); joint(z, -7, 3, Y.second);
+  P.stairs(z, 'Crowd stair', { at: [WEST - .02, -7], top: Y.second, way: 270, width: 3, ...STEP, paint: STEPS });
+  z.box('Grandstand buttress', { top: 'terrace', side: 'stone-pale' }, [94.75, -4.9], [2.4, 1.3], 6.2, -1.5); // (the ledge behind the stands is narrower than he is here) joint(z, -7, 3, Y.second);
 }
 /** A long pennant on a pole that goes on from the top of a mast: the trade wind blows it to the north-west. */
 function flag(z: Zone, [x, y, q]: Point, colour: string, up = 3.6, long = 3.3): void {
@@ -154,7 +155,7 @@ function flag(z: Zone, [x, y, q]: Point, colour: string, up = 3.6, long = 3.3): 
 function grandstandSteps(z: Zone): void {
   const flight = (q: number, width: number, coral = false) => P.stairs(z, 'Grandstand steps', { at: [WEST - .02, q], top: Y.second, way: 270, width, ...STEP, paint: coral ? { tread: 'coral', riser: 'awning-coral', side: 'stone-pale' } : STEPS });
   const s = flight(DOOR, LANE * 2, true); for (const k of [-1, 1]) flight(DOOR + k * (3 + LANE) / 2, 3 - LANE); joint(z, DOOR, 6, Y.second);
-  for (const side of [-1, 1]) { const [a, b] = [s.at(0, side * 3.5, .5), s.at(s.run, side * 3.5, .5)]; hubba(z, 'Grandstand hubba', C.curve([a, [b[0], s.y + .5, b[2]], [b[0] - .7, s.y + .5, b[2]]]), 1, Y.bank); }
+  for (const side of [-1, 1]) { const [a, b] = [s.at(0, side * 3.5, .5), s.at(s.run, side * 3.5, .5)]; hubba(z, 'Grandstand hubba', C.curve([a, [b[0], s.y + .5, b[2]], [b[0] - .7, s.y + .5, b[2]]]), 1, Y.bank, side > 0 ? ['left'] : ['left', 'right']); }
   P.handrail(z, s, 0, { over: .9, before: .3, after: .9, paint: 'rail-navy' });
   // the winners' colours on its sunlit wall, each longer than the last
   for (const [paint, at] of [['teal', 89.3], ['coral', 91.1], ['yellow', 92.9]] as const) banner(z, paint, at, .62, Y.second + .5 - (WEST - at + .72) * .6 - .3, Y.bank + 1.7, DOOR + 4);
@@ -171,8 +172,8 @@ function banner(z: Zone, paint: string, x: number, half: number, top: number, lo
 
 /** THE NORTH END: a hubba runs down beside the steps of the finals; between it and the stands the score tower on its bastion. */
 function northEnd(z: Zone): void {
-  const edge = FINALS.south, slope = 6.4 / 28 / .41, top = (x: number): number => Y.second + .5 - (FINALS.west - x) * slope, X = 86.4, Q = edge + 3.22, up = Y.second;
-  hubba(z, 'Finals hubba', C.curve([[FINALS.west, top(FINALS.west), edge + .48], [78.4, top(78.4), edge + .48], [77.8, top(78.4), edge + .48]]), .9, Y.bank, ['right']);
+  const edge = FINALS.south, slope = 6.4 / 28 / .31, top = (x: number): number => Y.second + .5 - (FINALS.west - x) * slope, X = 86.4, Q = edge + 3.22, up = Y.second;
+  hubba(z, 'Finals hubba', C.curve([[FINALS.west, top(FINALS.west), edge + .48], [80.8, top(80.8), edge + .48], [80.2, top(80.8), edge + .48]]), .9, Y.bank, ['right']);
   // (its floor goes on to the gallery and to the platform of the finals: from there one hops on to the hubba)
   z.box('Bastion', { top: 'terrace', side: 'trim' }, [89.5, Q], [10.36, 4.56], up, up - .32); z.box('Bastion', { top: 'trim', side: 'stone-pale' }, [89.5, Q], [10.36, 4.56], up - .32, Y.bank);
   z.box('Bastion', { top: 'terrace', side: 'stone-pale' }, [(FINALS.west + WEST) / 2, edge + .47], [WEST - FINALS.west - .02, .94], up, Y.bank);

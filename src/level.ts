@@ -4405,7 +4405,7 @@ export function cleanLevelName(name: string): string {
   const t = String(name ?? "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 28);
+    .slice(0, 48); // (the longest of the game's own has 43)
   return t || "Untitled";
 }
 
@@ -4802,6 +4802,9 @@ export class Level {
    * off it. A Shopify park always has them; a take recorded before the main
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
+  /** A park of our own, laid with parkKit/. Its many cut ledges, and its stairs with rails, showed where the board's
+   * contacts were too coarse; they are finer here (player.ts). Every level built before it is ridden as it was. */
+  get kitPark(): boolean { return this.toonPark !== null; }
   /** A course that holds its rider on the board. Parks let him off it now, so
    * this reads true only in a take recorded before they did. */
   get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }

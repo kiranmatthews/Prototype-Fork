@@ -41,7 +41,7 @@ function crater(site: Site): void {
   z.ground('Crater floor', 'basalt-dark', C.plot(...verge.points.slice(0, -1), C.reverse(C.lift(wall.foot, y + .02)), [-29.05, y + .02, 89.6]), [shore], { spacing: 4 }); site.keep(level(C.plot(verge, C.reverse(lip)), y), { ledge: .3, slope: 5 });
 
   // THE LAKE: its shore, the lava with plates of crust on it, an island that burns; and the ledge round it
-  const lake = y - .9, on = (a: number, r: number): XZ => [lx + Math.cos(a / 57.3) * r, lz + Math.sin(a / 57.3) * r]; z.turned('Fire pit', 'cinder-dark', [lx, lz], [[lr, 0], [lr - .5, -1.3]], { y, sides: shore.points.length });
+  const lake = y - .9, on = (a: number, r: number): XZ => [lx + Math.cos(a / 57.3) * r, lz + Math.sin(a / 57.3) * r]; z.turned('Fire pit', 'cinder-dark', [lx, lz], [[lr, .02], [lr - .5, -1.3]], { y, sides: shore.points.length });
   z.turned('Lava lake', 'lava-glow', [lx, lz], [[lr - .2, 0], [0, .02]], { y: lake, sides: 22, solid: false, shadow: false }); z.turned('Lava lake core', 'lava-hot', [lx, lz], [[lr * .62, 0], [0, .02]], { y: lake + .04, sides: 13, solid: false, shadow: false });
   for (const [a, r, w] of [[14, 5.3, 1.1], [58, 4.3, .8], [104, 5.6, 1.2], [152, 4.4, .9], [196, 5.6, 1], [246, 4.8, 1.2], [292, 5.7, .8], [330, 4.3, 1]] as const) z.turned('Crust', 'cinder-dark', on(a, r), [[w, 0], [0, .03]], { y: lake + .1, sides: 5 + a % 2, from: a, to: a + 360, solid: false, shadow: false });
   z.turned('Fire island', 'cinder-dark', [lx, lz], [[2.7, -.2], [1.9, 1], [1.6, 2], [1.1, 2.7], [.8, 2.3], [.001, 2.3]], { y: lake, sides: 7, crease: 8 }); flames(z, [lx, lake + 2.3, lz], 1.7);
@@ -74,7 +74,7 @@ function crater(site: Site): void {
   z.block('West block', { top: 'basalt', side: 'lava-stone' }, C.plot([-28.6, y + .05, 89], ledge, [-35.4, high, 96.8], [-38.9, high, 93], [-38.9, high, 85.8], [-31.6, high, 88.07]), Y.landing - 3, { spacing: 2.4 });
   // (up the climb the lava runs down its side; to the road it says where one is going)
   hang(z, 'Lava mural', 'mural-lava', [-35.2, high - .05 - 2.5, 86.95], 17.3, { wide: 7.2, tall: 2.5 }); hang(z, 'Start sign', 'sign-start', [-38.9, y - 1.3, 88.3], 270, { wide: 4.4, tall: 1.1, lift: .05 });
-  guardian(z, 'Watcher', [-31.4, y + .7, 90.3, 50], { kind: 'fire', height: 5.4 }); flagPole(z, 'West flag', [-34.4, y + .7, 91.2, 60], 'flag-rays'); bench(z, 'View bench', [-37.4, y + .7, 90.4, 290]);
+  guardian(z, 'Watcher', [-31.4, y + .7, 90.3, 50], { kind: 'fire', height: 5.4 }); flagPole(z, 'West flag', [-34.4, y + .7, 91.2, 60], 'flag-rays'); bench(z, 'View bench', [-36.9, y + .7, 89.1, 290]);
 }
 
 /** The start gate stands over the tongue, eight metres past the brink: from his place one reads it against the sky, the island lies
@@ -90,11 +90,11 @@ function gate(site: Site): void {
 function hearth(site: Site): void {
   const z = site.plan.zone('Hearth stage'), top = 2.2, [cx, cz, r] = [-24.4, 47.6, 6.2];
   const lip = C.circle(cx, cz, r, { y: top, from: 155, to: 26, step: 1.1 }), cliff = C.offset(inner(), 1.2, 'right'), E = lip.points[lip.points.length - 1];
-  P.ramp(z, 'Clam', { ...LAVA }, lip, { down: 'left', to: 0, foot: 2, side: 'lava-stone' });
+  P.ramp(z, 'Clam', { ...LAVA }, lip, { down: 'left', to: 0, foot: 2, side: 'lava-stone', coping: false }); z.coping(C.part(lip, 0, C.lengthOf(lip) - 1.5), 'left');
   z.ground('Clam floor', 'plaza', C.plot([-30, 0, 51.5], [-19, 0, 49], C.lift(C.reverse({ closed: false, points: lip.points.filter(([x, , q]) => q > 51.5 - (x + 30) * .227 + .06) }), 0)), [], { spacing: 3 });
   // (the stage begins a finger behind the clam's lip, under the coping, or their sides would lie in one plane)
   const deck = C.plot(C.circle(cx, cz, r + .05, { y: top, from: 155, to: 26, step: 1.1 }), [E[0], top, 58.6], [-24.4, top, 61.4], C.lift(C.offset(C.slice(inner(), [-25.6, 63], [-33.4, 55.4]), .9, 'right'), top), [-32.6, top, 51.6]);
-  z.block('Stage', { top: 'basalt', side: 'lava-stone' }, deck, -.3, { spacing: 4 }); site.keep(level(deck, top), { slope: 2.6, ledge: .2 }); site.keep(level(C.plot([-30.6, 0, 48.6], [-18.6, 0, 48.6], C.reverse(lip)), -.2), { slope: 2, ledge: .1 });
+  z.ground('Stage', 'basalt', deck, [], { spacing: 4 }); z.face('Stage', 'lava-stone', C.curve([...deck.points.slice(lip.points.length - 1), deck.points[0]]), -.3, 'left'); // (no front: it would stand a hand behind the clam's lip and stop whoever rides up it) site.keep(level(deck, top), { slope: 2.6, ledge: .2 }); site.keep(level(C.plot([-30.6, 0, 48.6], [-18.6, 0, 48.6], C.reverse(lip)), -.2), { slope: 2, ledge: .1 });
   // the basin the fall comes down in, a fire, and seats of short columns round it
   const b: XZ = [-28.7, 56.2]; z.turned('Basin', 'lava-stone', b, [[1.7, 0], [1.75, .7], [1.25, .7], [1.2, .4]], { y: top, sides: 8, crease: 10 }); z.turned('Basin glow', 'lava-hot', b, [[1.3, 0], [0, .02]], { y: top + .5, sides: 8, solid: false, shadow: false });
   const f: XZ = [-23, 57]; z.turned('Hearth fire', 'cinder-dark', f, [[.95, 0], [1, .45], [.7, .45], [.6, .3]], { y: top, sides: 7, crease: 10 }); flames(z, [f[0], top + .3, f[1]], .95);
@@ -115,7 +115,7 @@ function hearth(site: Site): void {
   }
   P.ledge(z, 'Shore ledge', DARK, C.straight([-35.4, .5, 49.7], [-46, .5, 49.7], 4), { width: 1, base: 0, edges: 'right' });
   // (what the falls bring runs on over the ground into the lagoon)
-  for (const way of [[[-37.1, 49.6], [-37.8, 46.6], [-37, 44.2], [-37.6, 41.9]], [[-54.4, 53], [-53.2, 51.4], [-53.6, 49.8]]] as const) for (const [paint, wide, up] of [['ember', 1.5, .03], ['lava-glow', .7, .05]] as const) z.loft('Runnel', paint, C.spline(way.map(([x, q]) => [x, q, up + (x < -50 ? .5 : 0)] as [number, number, number]), { step: 1.2 }), t => { const w = wide / 2 * (1 - .3 * Math.sin(t * 9)); return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
+  for (const way of [[[-37.1, 49.6], [-37.8, 46.6], [-37, 44.2], [-37.6, 41.9]]] as const) for (const [paint, wide, up] of [['ember', 1.5, .03], ['lava-glow', .7, .05]] as const) z.loft('Runnel', paint, C.spline(way.map(([x, q]) => [x, q, up + (x < -50 ? .5 : 0)] as [number, number, number]), { step: 1.2 }), t => { const w = wide / 2 * (1 - .3 * Math.sin(t * 9)); return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
   z.palm([-33.5, 0, 50.9], 12);
 }
 
@@ -135,21 +135,21 @@ function highRoad(site: Site): void {
   // THE CHANNEL, over against it: a bank on the road that goes on as a deck over the parapet, and a table from there to the snake's outer
   // lip. The wall throws one back over the road, across and down the snake; whoever flies out of the snake lands on it and rolls off.
   // (it lies so far over the parapet and over the snake's rim that no wheel feels their upright sides)
-  const line = C.part(WEST_ROAD, s(WEST_ROAD, -90.6, 64.6), s(WEST_ROAD, -81.4, 76.6)), n = line.points.length - 1, sides = C.sideways(line, 'left'), high = .82, swell = (i: number): number => .03 + (high - .03) * C.ramp(i / n, 0, .14) * (1 - C.ramp(i / n, .86, 1));
+  const line = C.part(WEST_ROAD, s(WEST_ROAD, -94.3, 51), s(WEST_ROAD, -81.4, 76.6)), n = line.points.length - 1, sides = C.sideways(line, 'left'), high = .82, swell = (i: number): number => .03 + (high - .03) * C.ramp(i / n, 0, .08) * (1 - C.ramp(i / n, .92, 1));
   const along = (out: (i: number) => number, up: (i: number) => number, from = 0, to = n): Curve => ({ closed: false, points: line.points.slice(from, to + 1).map((p, k) => { const i = k + from; return [p[0] + sides[i][0] * out(i), p[1] + up(i), p[2] + sides[i][1] * out(i)] as Point; }) });
   const deck = (a: Curve, b: Curve): void => z.ground('Channel', 'ember', C.plot(a, C.reverse(b)), [], { spacing: 3 }), brow = along(() => 2.3, swell);
   deck(along(i => 2.29 - 1.86 * (swell(i) - .03) / (high - .03), () => .03), brow); deck(brow, along(() => 3.04, swell));
-  const [i0, i1] = [Math.round(n * .14), Math.round(n * .86)], over = along(() => 3.04, () => high, i0, i1), near = along(() => 3.72, () => high, i0, i1), beside = (out: number, up: (k: number) => number): Curve => { const c = C.offset(outer(), out, 'left'); return { closed: false, points: near.points.map((p, k) => { const q = C.pointAt(c, C.reach(c, p[0], p[2]).s); return [q[0], q[1] + up(k / (i1 - i0)), q[2]] as Point; }) }; };
+  const [i0, i1] = [Math.round(n * .08), Math.round(n * .92)], over = along(() => 3.04, () => high, i0, i1), near = along(() => 3.72, () => high, i0, i1), beside = (out: number, up: (k: number) => number): Curve => { const c = C.offset(outer(), out, 'left'); return { closed: false, points: near.points.map((p, k) => { const q = C.pointAt(c, C.reach(c, p[0], p[2]).s); return [q[0], q[1] + up(k / (i1 - i0)), q[2]] as Point; }) }; };
   const ridge = beside(1.22, () => .35), lap = beside(.16, () => .04); deck(over, near); deck(near, ridge); deck(ridge, lap);
   // (its sides are only seen: a wheel that leaves it would feel their upper edge)
   for (const [k, side] of [[0, 'left'], [near.points.length - 1, 'right']] as const) for (const [a, b, low] of [[over, near, .4], [near, ridge, 2.6], [ridge, lap, .5]] as const) z.face('Channel side', 'lava-stone', C.straight(a.points[k], b.points[k], 9), (_, p) => p[1] - low, side, { solid: false });
   // (below it, where the road and the snake run side by side, rock fills the slot between them, a step under both)
-  const inside = C.offset(WEST_ROAD, 3.5, 'left'), slot = C.part(inside, s(inside, -90.9, 43), s(inside, -87.6, 63.6)), rim = C.offset(outer(), 1, 'left');
+  const inside = C.offset(WEST_ROAD, 3.5, 'left'), slot = C.part(inside, s(inside, -90.9, 43), s(inside, -90.7, 54.5)), rim = C.offset(outer(), 1, 'left');
   z.ground('Slot', 'cinder', C.plot(C.lift(slot, (_, p) => p[1] - .35), C.reverse({ closed: false, points: slot.points.map(p => { const q = C.pointAt(rim, C.reach(rim, p[0], p[2]).s); return [q[0], Math.min(q[1], p[1]) - .35, q[2]] as Point; }) })), [], { spacing: 4, rock: true });
   const upper = C.part(inside, s(inside, -82.4, 75.4), s(inside, -62.4, 81.4));
   z.ground('Slot', 'cinder', C.plot(C.raise(upper, -.35), [-61, 13.6, 79.3], [-59, 13.8, 76.7], [-56, 14.1, 75.1], [-52, 14.6, 73.6], [-49, 15.2, 72.2], [-46, 16.7, 71.2], [-43.6, 18.1, 71.1], [-41.5, 19, 71.9], [-39.4, 19.3, 73.4], C.raise(C.part(rim, s(rim, -38.5, 71.5), s(rim, -82, 68)), -.35)), [], { spacing: 4, rock: true });
   // torches along the parapet on the snake's side, and a bench where one sees it all
-  for (const m of [36, 70, 87, 104]) { const p = C.pointAt(C.offset(WEST_ROAD, 4.1, 'left'), m); z.box('Torch foot', { top: 'stone-pale', side: 'stone' }, [p[0], p[2]], [.7, .7], p[1] + .3, p[1] - 1.2); torch(z, [p[0], p[1] + .3, p[2]], 2.6); }
+  for (const m of [30, 70, 87, 104]) { const p = C.pointAt(C.offset(WEST_ROAD, 4.1, 'left'), m); z.box('Torch foot', { top: 'stone-pale', side: 'stone' }, [p[0], p[2]], [.7, .7], p[1] + .3, p[1] - 1.2); torch(z, [p[0], p[1] + .3, p[2]], 2.6); }
 }
 
 // ---- small things --------------------------------------------------------------------------------------------------

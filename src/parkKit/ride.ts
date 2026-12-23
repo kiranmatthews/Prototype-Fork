@@ -92,12 +92,12 @@ function strips(corners: number[], faces: readonly number[]): number[] {
 
 export function packPark(components: readonly CustomComponent[], water: readonly PackedWater[] = [], land: readonly PackedBox[] = []): PackedPark {
   const S = RIDER_SCALE, floats: number[] = [], indices: number[] = [];
-  const bodies = new Map<string, { vert: boolean; rock: boolean; ids: Map<string, number>; corners: number[]; faces: number[] }>();
+  const bodies = new Map<string, { vert: boolean; rock: boolean; ids: Map<string, number>; corners: number[]; faces: number[]; walls: number[] }>(); // (`walls`: its faces that are drawn to be ridden up)
   components.forEach((c, index) => {
     if (!isParkGround(c)) return;
     const key = c.nm ? `${c.grp ?? 0}:${c.nm}` : `part ${index}`;
     let body = bodies.get(key);
-    if (!body) bodies.set(key, body = { vert: false, rock: false, ids: new Map(), corners: [], faces: [] });
+    if (!body) bodies.set(key, body = { vert: false, rock: false, ids: new Map(), corners: [], faces: [], walls: [] });
     if (c.vert) body.vert = true; else if (c.vert === false) body.rock = true;
     const { vertices: v = [], indices: f = Array.from({ length: v.length / 3 }, (_, i) => i) } = c, a = (c.yaw ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), s = c.s ?? [1, 1, 1], ids: number[] = [];
     for (let i = 0; i < v.length; i += 3) {
@@ -109,15 +109,15 @@ export function packPark(components: readonly CustomComponent[], water: readonly
     }
     for (let i = 0; i + 2 < f.length; i += 3) {
       const [p, q, r] = [ids[f[i]], ids[f[i + 1]], ids[f[i + 2]]];
-      if (p !== q && q !== r && r !== p) body.faces.push(p, q, r);
+      if (p !== q && q !== r && r !== p) (c.vert ? body.walls : body.faces).push(p, q, r);
     }
   });
-  const colliders = [...bodies].filter(([, body]) => body.faces.length).map(([name, body]) => {
+  const colliders = [...bodies].filter(([, body]) => body.faces.length + body.walls.length).map(([name, body]) => {
     // (a wall that is ridden up keeps its own ends: its curve is measured in them)
-    const cut = body.vert ? body.faces : strips(body.corners, body.faces), from: [number, number] = [floats.length, body.corners.length], faces: [number, number] = [indices.length, cut.length];
+    const cut = body.vert ? [...body.walls, ...body.faces] : strips(body.corners, body.faces), from: [number, number] = [floats.length, body.corners.length], faces: [number, number] = [indices.length, cut.length];
     for (const n of body.corners) floats.push(n);
     for (const n of cut) indices.push(n);
-    return { name, mirrored: false, ramp: body.vert, ...(body.rock && !body.vert ? { rock: true } : {}), moving: false, position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number], vertices: from, indices: faces };
+    return { name, mirrored: false, ramp: body.vert, ...(body.vert ? { walls: body.walls.length } : {}), ...(body.rock && !body.vert ? { rock: true } : {}), moving: false, position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number], vertices: from, indices: faces };
   });
   // The archive lists its lines with the opposite Z to its solids.
   const lines = components.filter(isParkLine).map(c => {

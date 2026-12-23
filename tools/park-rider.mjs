@@ -95,10 +95,11 @@ export function rideLine(park, line) {
   Object.assign(log, { metres: s, reached: s / total, missed: cues.filter(c => !c.fired).length, bails: r.events.filter(e => e.what === 'bail'), deaths: r.events.filter(e => e.what === 'death'), seconds: r.end.t });
   // (he stays on his board from end to end; a grind counts when a rail took him, a crossing when he hung over the lip for it, and a line that is `on` a zone has nothing
   // else under him from where he first comes to it: a deck laid over a river would leave its lines as clean as before)
-  const zone = line.on && `${park.level.builtFromData?.groups?.find(g => g.nm === line.on)?.id}:`, under = r.rows.filter(q => q.grounded && q.ground).map(q => q.ground), came = zone ? under.findIndex(name => name.startsWith(zone)) : -1;
+  // (several groups may bear the zone's name)
+  const zones = line.on && (park.level.builtFromData?.groups ?? []).filter(g => g.nm === line.on).map(g => `${g.id}:`), on = name => zones.some(zone => name.startsWith(zone)), under = r.rows.filter(q => q.grounded && q.ground).map(q => q.ground), came = zones ? under.findIndex(on) : -1;
   log.afoot = r.rows.find(q => q.foot);
   log.idle = cues.filter(c => c.fired && c.do === 'grind' && !r.rows.some(q => q.rail >= 0 && q.t > c.t && q.t < c.t + (c.for ?? 2.5) + .2)).length + (cross === true ? 1 : 0);
-  log.other = !zone ? [] : came < 0 ? ['nowhere on it'] : [...new Set(under.slice(came).filter(name => !name.startsWith(zone)))];
+  log.other = !zones ? [] : came < 0 ? ['nowhere on it'] : [...new Set(under.slice(came).filter(name => !on(name)))];
   return { ...r, name: line.name, log, clean: log.reached > .97 && !log.bails.length && !log.deaths.length && log.stood < .6 && !log.missed && !log.afoot && !log.idle && !log.other.length };
 }
 /** A ride in words: how it went, and where he was every half second. */

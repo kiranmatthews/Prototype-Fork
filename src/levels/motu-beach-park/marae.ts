@@ -3,7 +3,7 @@ import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import type { Zone } from '../../parkKit/plan';
 import { BRIDGE, FACE, MARAE_SHORE, PROCESSION, Y, facade, pro, xz, type XZ } from './lines';
-import { hang } from '../../parkKit/pictures';
+import { hang, onGround, onWall } from '../../parkKit/pictures';
 import { guardian, planter } from './props/beach';
 import { judgesTower } from './props/event';
 import { section, wall } from '../../parkKit/surfaces';
@@ -61,14 +61,15 @@ export function marae({ plan }: Site): void {
   const crestS = C.curve([S0, f(-2, BRINK), f(3, BRINK), f(8, BRINK), f(WING, BRINK)]), crestN = C.curve([f(JOIN), N0]);
   const footS = C.curve([Ps, f(9, long(9), 0), f(WING, long(WING), 0)]), footN = C.curve([f(JOIN, laid.run, 0), f(51, far(51), 0), Pn]);
   const fine = { spacing: 1.7, relief: wing };
-  z.ground('Court', 'basalt-dark', C.plot(south, C.part(footS, .01, 1e3), C.reverse(cheek(WING)), C.reverse(crestS)), [], fine);
+  z.ground('Court', 'terrace', C.plot(south, C.part(footS, .01, 1e3), C.reverse(cheek(WING)), C.reverse(crestS)), [], fine);
   z.ground('Court', 'basalt', C.plot(west, C.reverse(footN), f(JOIN, 0, 0), f(WALL, 0, 0), f(WING, 0, 0), C.reverse(footS)), [], { spacing: 4 });
-  z.ground('Court', 'terrace', C.plot(east, [32.62, Y.bank, -30.9], bed(BRIDGE.half), bed(-BRIDGE.half), [24.42, 3.27, -30.96], bridge, crestS, f(WING), f(FLIGHT), f(SEATS), f(WALL), f(STEP), f(LOW), crestN), [], { spacing: 6 });
+  z.ground('Court', 'terrace', C.plot(east, [32.62, Y.bank, -30.9], bed(BRIDGE.half), bed(-BRIDGE.half), [24.42, 3.27, -30.96], bridge, crestS, f(WING), f(FLIGHT), f(SEATS), f(WALL), f(WALL, -.03), f(STEP, -.03), f(LOW), crestN), [], { spacing: 6 }); // (behind the sunset wall it ends a hand's breadth inside the stone: on its very face the floor's edge shines through in dots)
   // (what would let the light through between a hubba and the bank beside it)
   for (const [a, o, y, foot, paint] of [[WING, 0, Y.bank, 0, 'stone'], [WING, -BACK, Y.temple, Y.bank, 'stone-pale']] as const) z.face('Court side', paint, C.curve([f(a - .06, o, y), f(a + .12, o, y)]), foot, 'left');
   z.face('Court side', 'stone', cheek(WING), 0, 'right');
   z.face('Court side', 'stone', C.curve([f(WING, BRINK), f(WING)]), (_, p) => p[1] - (Math.abs(inFacade(p[0], p[2])[1]) < .1 ? .16 : .001), 'left');
 
+  onGround(z, 'Court sun', 'mural-sun', [-17.4, 0, -53.4], 46, { wide: 10, tall: 10, lift: .06 });
   crest(z, C.part(crestS, .6, 1e3), 'right'); crest(z, C.curve([f(37), f(JOIN), C.pointAt(crestN, C.lengthOf(crestN) - .6)]), 'right');
 
   // ---- THE LOWER TIER
@@ -93,8 +94,8 @@ export function marae({ plan }: Site): void {
   z.coping(C.curve([...top(0).points, f(36.7)]), 'left');
   // (from here on it is the court's own ground, and its flags run on over it)
   const { surfaces: [slope0], ends: [, end] } = wall(C.curve([38.3, 39, 39.8, 40.6, 41.4, JOIN].map(a => f(a))), { ...sunset, to: TOE });
-  slope0.positions.forEach((v, i) => { if (i % 3 !== 1) slope0.uvs[(i - i % 3) / 3 * 2 + (i % 3 ? 1 : 0)] = v; }); z.put('Court', 'basalt-dark', slope0);
-  z.ground('Court', 'basalt-dark', C.plot(crestN, C.reverse(north), C.reverse(footN), C.curve(end.slice(1, -1))), [], fine);
+  slope0.positions.forEach((v, i) => { if (i % 3 !== 1) slope0.uvs[(i - i % 3) / 3 * 2 + (i % 3 ? 1 : 0)] = v; }); z.put('Court', 'terrace', slope0);
+  z.ground('Court', 'terrace', C.plot(crestN, C.reverse(north), C.reverse(footN), C.curve(end.slice(1, -1))), [], fine);
   z.ground('Sunset stone', TRIM, C.plot(top(0), C.reverse(top(-THICK))), [], { spacing: 1e3, lines: [C.curve([f(STEP, 0, CREST), f(STEP, -THICK, CREST)])] });
   z.face('Sunset stone', 'stone', C.curve([f(WALL, 0, CREST), f(WALL, -THICK, CREST)]), Y.bank, 'right');
   P.ramp(z, 'Sunset stone', 'basalt', C.raise(top(-THICK), .001), { down: 'right', to: Y.bank, steepest: 30, foot: 1.9, crown: 1.2, coping: false, side: 'stone', open: ['last'] });
@@ -112,7 +113,9 @@ export function marae({ plan }: Site): void {
   const across = (p: Point): number => .9732 * (p[0] - 3) - .2301 * (77 - p[2]), lie = (p: Point): number => p[2] < -56 ? C.ramp(across(p), -6.2, -9.5) : p[2] < -51 ? 1 : C.ramp(across(p), -4.8, -8.6), front = { down: 'left', to: Y.bank, steepest: (_, p) => C.lerp(90, 29, lie(p)), foot: (_, p) => C.lerp(3, 4, lie(p)), crown: (_, p) => 2.6 * lie(p), side: 'stone-pale', coping: false } as const satisfies P.RampOptions;
   const rs = [-6.6, -7.3, -8, -8.8, -10, -11];
   P.ramp(z, 'Judges quarter', { paint: 'reef', bands: [[.55, 'band-coral']] }, C.curve([EAST, 0, -2.4, -4.8, -5.4, -6, -6.6].map(r => e(SOUTH, r))), { ...front, open: ['last'] });
-  P.ramp(z, 'Temple bank', 'basalt', C.curve([...rs.map(r => e(SOUTH, r)), corner, f(9, -BACK, T), f(WING, -BACK, T)]), { ...front, to: Y.bank + .02, vert: false, open: ['first'] } as P.RampOptions);
+  const bankLip = C.curve([...rs.map(r => e(SOUTH, r)), corner, f(9, -BACK, T), f(WING, -BACK, T)]);
+  P.ramp(z, 'Temple bank', 'basalt', bankLip, { ...front, to: Y.bank + .02, vert: false, open: ['first'] } as P.RampOptions);
+  onWall(z, 'Carvings', 'mural-rock', bankLip, { ...front, to: Y.bank + .02 }, { at: C.lengthOf(bankLip) - 6.4, wide: 11.3, tall: 4, top: .9 });
   z.coping(C.straight(e(SOUTH, EAST), e(SOUTH, -5.2), 3), 'left');
   const high = P.stairs(z, 'Temple steps', { at: xz(f(FLIGHT, -BACK)), top: T, way: FACE.way, width: HALF * 2 + .14, steps: 13, rise: Y.bank / 13, run: .48, paint: STEPS });
   for (const s of [-1, 1]) slab(z, 'Temple hubba', 'stone-pale', down(high, s * HUBBA), { width: 1.1, base: Y.bank, root: .5, nose: .95 });
@@ -129,7 +132,7 @@ export function marae({ plan }: Site): void {
   // ---- WHAT IS PAINTED, CARVED AND GROWS
   hang(z, 'Name', 'sign-marae', pro(131.4, EAST, Y.bank + 1.2), PROCESSION + 90, { wide: 6, tall: 1.5 });
   hang(z, 'Bird', 'mural-bird', C.pointAt(back, 4.6).map((v, i) => i === 1 ? Y.bank + .06 : v) as unknown as Point, 1.8, { wide: 5.6, tall: 2.8 });
-  guardian(z, 'Guardian', [...f(22.4, -11.2), FACE.way], { kind: 'turtle', height: 6 });
+  guardian(z, 'Guardian', [...f(22.4, -10.5), FACE.way], { kind: 'turtle', height: 6 });
   const grow = (kind: 'fern' | 'broadleaf' | 'flowers', x: number, q: number, y: number, size: number): void => z.plant(kind, [x, y, q], size, x * 97 % 360);
   for (const [x, q, h] of [[13.5, -32.6, 11.5], [16.3, -32.9, 8]] as const) z.palm([x, wing(x, q) - .1, q], h, h * 40);
   for (const [kind, x, q, size] of [['broadleaf', 14.6, -32.2, 1.5], ['fern', 12.6, -31.9, 1.2], ['fern', 15.4, -33.5, 1.1], ['flowers', 13.6, -33.6, 1], ['flowers', 16.9, -32.1, .9], ['broadleaf', 17.4, -33.2, 1.1]] as const) grow(kind, x, q, wing(x, q) - .05, size);

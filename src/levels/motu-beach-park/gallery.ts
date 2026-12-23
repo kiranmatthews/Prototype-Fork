@@ -141,7 +141,7 @@ const DRY = C.plot(EDGE, C.reverse(C.offset(SHORE, 2.4, 'right')));
 const heap = (x: number, z: number): number => {
   const flat = Y.bank - .015, low = .3 + Math.min(flat - .3, 1.1 * C.ramp(z, 4, 12) * C.ramp(z, 45, 35) + 1.8 * C.ramp(Math.abs((z - 31.6) * .9 - (x - 89.9) * .44), 8.4, 3.9));
   // (beside the East road's first metres it goes up with the road)
-  const top = flat + .155 * Math.min(3.4, Math.max(0, z - 40.4)) * C.ramp(x, 93, 89.4);
+  const top = flat + .155 * Math.min(3.4, Math.max(0, z - 41.2)) * C.ramp(x, 93, 89.4);
   return C.lerp(low, top, C.ramp(Math.hypot(x - 88.2, (z - 40.6) * .8), 15, 2.6)) + 3.1 * C.ramp(Math.hypot(x - 75.5, z - 74), 17, 5);
 };
 const sandAt = (x: number, z: number): number => {
@@ -194,7 +194,7 @@ function aqueduct(z: Zone): void {
   for (const [paint, half, over] of [['white', 1.3, .03], ['lagoon-floor', 1.06, .05]] as const) z.loft('Aqueduct water', paint, C.lift(branch, (t, p) => p[1] + over + .04 * (1 - C.ramp(t, .6, 1))), q => { const w = half + .5 * (1 - q) ** 2; return [[w, 0], [-w, 0]]; }, { closed: false, solid: false, shadow: false });
 
   // its body: the arch over the terrace's wall, the great arch over the street, the arch of the Strand, the gate tower, the door's arch, the Set
-  bay(z, under, { from: .9, to: PIERS[0], a: 3.4, b: 9, crown: 8.7, spring: 5.9 });
+  bay(z, under, { from: .9, to: PIERS[0], a: 4.3, b: 9, crown: 8.7, spring: 5.9 });
   // (a pane inside the abutment, before the terrace wall's lip: without it the board takes the road's beginning for a deck to drop in from)
   const inside = surface(), [, ix2, iz2] = way(2.6); plate(inside, [spot(2.6, -3.6, 8.2), spot(2.6, 3.6, 8.2), spot(2.6, 3.6, Y.second - .1), spot(2.6, -3.6, Y.second - .1)], [ix2, 0, iz2]); z.put('Gallery arches', stone, inside);
   bay(z, under, { from: PIERS[0], to: PIERS[1], a: GATE.a, b: GATE.b, crown: 9.5, spring: 6.4, full: 2.7 });
@@ -226,14 +226,14 @@ function platform(z: Zone): void {
   P.ramp(z, name, 'ply', lip(DROP.south, f0 + .35), { ...drop, coping: false, side: 'timber', open: ['last'] }); P.ramp(z, name, 'ply', lip(f1 - .35, DROP.north), { ...drop, coping: false, side: 'timber', open: ['first'] });
   for (const [a, b, paint] of [[f0 + .35, f0, 'white'], [f0, f1, 'falls'], [f1, f1 - .35, 'white']] as const) z.wall(name, paint, lip(a, b), { ...drop, to: to + .015 });
   z.face(`${name} back`, 'timber', lip(DROP.south, DROP.north), to, 'right');
-  const steps = P.stairs(z, 'Finals steps', { at: [west, (south + DROP.south) / 2], top: y, way: 270, width: south - DROP.south, steps: 28, rise: 6.4 / 28, run: .41, paint: { tread: 'deck-pale', riser: 'timber', side: 'timber' } });
-  P.handrail(z, steps, -.2, { before: 1.6, after: 1.6 });
+  const steps = P.stairs(z, 'Finals steps', { at: [west, (south + DROP.south) / 2], top: y, way: 270, width: south - DROP.south, steps: 28, rise: 6.4 / 28, run: .31, paint: { tread: 'deck-pale', riser: 'timber', side: 'timber' } });
+  P.handrail(z, steps, -.2, { before: 1.6, after: .5 });
   P.ledge(z, 'Finals hubba', { top: 'trim', side: 'timber' }, C.offset(HUBBA, .5, 'right'), { width: 1, base: (_, p) => p[0] > 80 ? -1.6 : to, edges: 'none' });
   // the water runs on over the platform, and spreads over the deck into the mouth
   const run = C.spline([[98.2, -45], [97.8, -48.8], [95.7, -52.2], [92.3, -54], [88.5, (f0 + f1) / 2]], { step: 1.4, y }), wide = (q: number): number => C.lerp(1.06, (f0 - f1) / 2, C.ramp(q, .2, 1));
   for (const [paint, more, over] of [['white', .3, .03], ['lagoon-floor', 0, .05]] as const) {
     z.loft('Aqueduct water', paint, C.raise(run, over), q => [[wide(q) + more, 0], [-wide(q) - more, 0]], { closed: false, solid: false, shadow: false });
-    const fan = (from: number, end: number, e: number): Curve => ({ closed: false, points: Array.from({ length: 8 }, (_, i): Point => { const q = i / 7; return [C.lerp(DROP.foot + .5, 72.36, q), to + over + .02, C.lerp(from, end, q ** 1.6) + e * more]; }) });
+    const fan = (from: number, end: number, e: number): Curve => ({ closed: false, points: Array.from({ length: 8 }, (_, i): Point => { const q = i / 7; return [C.lerp(DROP.foot + .5, end < -50 ? 71.9 : 72.36, q), to + over + .02, C.lerp(from, end, q ** 1.6) + e * more]; }) });
     skin(z, 'Aqueduct water', [paint], [fan(f1, -59.1, -1), fan(f0, -45.3, 1)], { solid: false, shadow: false });
   }
 
@@ -242,12 +242,19 @@ function platform(z: Zone): void {
   const swell = (q: number): number => C.ramp(q, .06, .42) * C.ramp(q, .96, .64), hue = (n: number, paint: string): string[] => Array.from({ length: n }, () => paint);
   z.loft('Finals curl', [...hue(7, 'lagoon'), ...hue(2, 'white'), ...hue(5, 'deck-grey'), ...hue(2, 'timber')], CREST, (q, p) => {
     const k = swell(q), over = C.ramp(k, .62, 1), h = p[1] - y + .75, face = ([[.42, 0], [1.15, .32], [1.85, 1.1], [2.2, 2.15], [2.1, 3.2], [1.6, 4], [.75, 4.5], [-.35, 4.55]] as const).map(([r, u], i): Rib => [.42 + (r - .42) * (i < 5 ? k : k * over), .02 + u * k]);
-    return [...face, [.42 - 1.6 * k * over, .02 + 4 * k], [.42 - .6 * k * over, .06 + 4.95 * k], [.5 + .8 * k * over, .08 + 5 * k], [.55 + 1.75 * k, .08 + 4.4 * k], [.6 + 2.3 * k, .06 + 3.3 * k], [.62 + 2.4 * k, .05 + 2 * k], [.9 + 1.7 * k, -.35 * h], [.45, -h], [0, -h]];
+    return [...face, [.38 - 1.6 * k * over, .02 + 4 * k], [.38 - .6 * k * over, .06 + 4.95 * k], [.5 + .8 * k * over, .08 + 5 * k], [.55 + 1.75 * k, .08 + 4.4 * k], [.6 + 2.3 * k, .06 + 3.3 * k], [.62 + 2.4 * k, .05 + 2 * k], [.9 + 1.7 * k, -.35 * h], [.45, -h], [0, -h]];
   }, { crease: 34, solid: false });
   z.face('Finals net', 'net-cream', C.raise(C.offset(C.join(C.part(CREST, 1.5, 1e3), C.part(HUBBA, 0, 9)), 1.05, 'right'), 3.4), (_, p) => p[1] - 4.2, 'left', { visible: false, shadow: false });
+  // (where the wave is low one sees what holds him: ropes between posts that stand on its outer edge)
+  const edge = C.offset(C.join(C.part(CREST, 1.5, 1e3), C.part(HUBBA, 0, 9)), 1.26, 'right'), all = C.lengthOf(edge);
+  for (const [a, b] of [[0, 5.6], [all - 12.6, all]] as const) {
+    const line = C.part(edge, a, b), long = C.lengthOf(line), n = Math.round(long / 2.8);
+    for (const up of [.8, 1.75, 2.7]) z.loft('Finals ropes', 'cream', C.raise(line, up), [[.045, -.03], [0, .05], [-.045, -.03]], { solid: false, shadow: false });
+    for (let i = 0; i <= n; i++) { const [px, py, pz] = C.pointAt(line, long * i / n); z.box('Finals ropes', { top: 'white', side: 'timber' }, [px, pz], [.2, .2], py + 3, py - .5, { solid: false }); }
+  }
 
   // THE GATE of the finals: two prows, the sign, and a crown of boards; two fires beside it
-  const x = west + .8, [s, n] = [-47.9, -62], mid = (s + n) / 2;
+  const x = west + .8, [s, n] = [-49.1, -62], mid = -54.95;
   for (const [q, e] of [[s, 1], [n, -1]]) z.tube('Finals gate', 'timber', C.curve([[0, -1.6], [.05, 0], [-.08, 2], [-.05, 4], [.3, 5.7], [.95, 7], [1.75, 7.9], [2.7, 8.4]].map(([o, h]): Point => [x, y + h, q + o * e])), t => C.lerp(.4, .34, t) * (1 - C.ramp(t, .45, 1.04)) + .03, { sides: 8 });
   for (const [h, long] of [[4.62, .5], [6.95, .1]]) beam(z, 'Finals gate', 'timber', [x - .18, y + h - .2, n - long], [x + .18, y + h + .2, s + long]);
   beam(z, 'Finals gate sign', 'coral', [x - .13, y + 4.86, mid - 3.8], [x + .13, y + 6.72, mid + 3.8]);
@@ -268,7 +275,7 @@ function platform(z: Zone): void {
  * on its face, and down the strand. */
 const BREAK = ((): Curve => {
   const line = C.spline([[111.6, 47], [116.4, 43], [120.2, 37.4], [121.6, 30.8], [120.2, 24.4], [116.4, 19.4], [111, 16.8], [104.6, 16.2]], { step: 1.7 }), long = C.lengthOf(line);
-  return C.lift(line, (t, p) => C.lerp(sandAt(p[0], p[2]) + .06, -.7, C.ramp(t * long, 0, 9) * C.ramp(t * long, long, long - 8)));
+  return C.lift(line, (t, p) => C.lerp(sandAt(p[0], p[2]) - .5, -.7, C.ramp(t * long, 0, 9) * C.ramp(t * long, long, long - 8)));
 })();
 function shoreBreak(z: Zone): void {
   const name = 'Shore break', inner = C.offset(BREAK, 3, 'left'), floor = (i: number): number => Math.min(BREAK.points[i][1] - .05, sandAt(inner.points[i][0], inner.points[i][2])), high = (i: number): number => BREAK.points[i][1] - floor(i);
@@ -291,11 +298,12 @@ function beach(z: Zone): void {
   const a = spot(48, -5.75, 0), b = spot(48, 8.4, 0), low = sandAt(b[0], b[2]) + .07, line = C.lift(C.straight(a, b, 1.3), (t, p) => Math.max(sandAt(p[0], p[2]) + .14, C.lerp(Y.bank, low, C.ramp(t, -.06, 1.06))));
   P.strip(z, 'Beach ramp', 'deck-pale', line, 4.6, { thick: 2.4, side: 'timber' });
 
+  for (const [name, q, wide, tall] of [['mural-palms', -10.4, 8.6, 2.3], ['tag-go', -22, 3.7, 2.6], ['mural-deck', -34, 7, 2.45], ['tag-honu', -.8, 5.4, 2.5]] as const) hang(z, 'Sea wall painting', name, [C.pointAt(EAST_COAST, C.reach(EAST_COAST, 96, q).s)[0] + .03, .55, q], 90, { wide, tall, lift: .05 });
   shoreBreak(z);
 
   // what the sea and the sun have left on it: a canoe turned over, a log, boards in the sand, a parasol; rocks in threes
   const on = (x: number, q: number, turn = 0, sunk = 0): Place => [x, sandAt(x, q) - sunk, q, turn];
-  canoe(z, 'Canoe', on(108, 50.6, 30, .12), { turned: true, seed: 2 }); driftwood(z, 'Log', on(95.6, 59.4, 41, .06), { length: 8, grind: true, seed: 3, paint: 'driftwood' });
+  canoe(z, 'Canoe', on(108, 50.6, 30, .12), { turned: true, seed: 2 }); driftwood(z, 'Log', on(94.2, 54.1, 300, .06), { length: 8, grind: true, seed: 3, paint: 'driftwood' });
   parasol(z, 'Parasol', on(98.4, 50.4, 200), { colours: ['coral', 'white'], seed: 2 });
   ([[96.8, 53.4, 1, 14], [98, 54.2, 3, -8], [99.4, 54.2, 6, 20]] as const).forEach(([x, q, shape, turn]) => surfboard(z, 'Board', on(x, q, 210 + turn), { stand: 'upright', shape, seed: shape }));
   for (const [x, q, size, seed] of [[117.6, 13.4, 3.8, 3], [114.6, 9.6, 2.3, 8], [116.4, 7.4, 1.6, 5], [110.4, -21, 3.2, 6], [111.6, -25, 1.9, 2], [96.4, 76, 4.2, 9], [93.4, 80, 2.6, 4], [99.4, 71.6, 1.7, 7], [86.6, 66.6, 2.4, 11]] as const) rock(z, 'Rock', on(x, q, seed * 40, size * .12), { size, seed, rock: true });

@@ -151,7 +151,7 @@ function sheerlegs(z: Zone): void {
   z.tube('Yard', 'timber', C.curve([way(.4, -13), way(.4, 13)]), .27, { sides: 6, solid: false });
   // the sail: a triangle that the wind has filled, its foot on the yard
   sail(z, 'Sail', 'awning-coral', [.93, .74, .56, .415].map((k, j) => [-1, -.6, -.2, .2, .6, 1].map((q): Point => { const p = way(k, q * 9.4), full = (1 - q * q) * [0, .8, .95, .25][j]; return [p[0] + .17 * full, p[1] - .2 * full, p[2] + full]; })), 0);
-  const sign = way(.29, 0);
+  const sign = way(.262, 0);
   z.box('Pier sign', { top: 'timber', side: 'timber' }, [sign[0], sign[2]], [8.3, .22], sign[1] + 2.1, sign[1], { yaw: YAW, solid: false }); hang(z, 'Pier sign face', 'sign-pier', [sign[0], sign[1] + .06, sign[2]], OUT + 180, { wide: 8, tall: 2, lift: .13 });
   // the light
   const [lx, ly, lz] = way(1.05, 0);

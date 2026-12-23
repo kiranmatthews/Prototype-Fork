@@ -5538,6 +5538,8 @@ async function prepareStartupPresentation(): Promise<void> {
   if (startupGreyboxId) {
     // Opened like a level picked from the MENU, once its data has arrived.
     void downloadGreyboxLevel(startupGreyboxId).then(() => {
+      // (the editor came back on this very level: it stays, and its buttons learn that there is an original)
+      if (localStorage.getItem("solProtoEditorOpen") === "1" && localStorage.getItem("solProtoEditorTarget") === startupGreyboxId) { loadedEditor?.syncFileButtons(); return; }
       queuedDebugLevel = startupGreyboxId;
       applyQueuedDebugLevel();
     }, error => console.error(`Could not download the greybox level ${startupGreyboxId}.`, error));

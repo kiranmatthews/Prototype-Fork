@@ -33,7 +33,7 @@ export function ways({ plan }: Site): void {
   // (the ground rises two centimetres to the tongue's brink)
   const [p, q] = TONGUE.points, l = Math.hypot(q[0] - p[0], q[2] - p[2]), brink = [-9, 9].map((k): XZ => [p[0] - (q[2] - p[2]) / l * k, p[2] + (q[0] - p[0]) / l * k]);
   stream(glow, C.spline([[-13, 80.2, Y.rim], [-13, 78.4, Y.rim], [-13, 77.2, Y.rim + .01], [-13, 76, Y.rim + .01]], { step: .7 }), 1.3, 9.6, FIRE, [brink[0], brink[1]]);
-  stream(water, flat([[-11.5, 79.2], [-6.2, 79.6], [1.6, 81.6], [10.4, 84.7], [18.4, 86], [24.6, 87.6]], Y.rim), 1.3, 8.3, WATER);
+  stream(water, flat([[-11.5, 79.2], [-6.2, 79.6], [1.6, 81.6], [10.4, 84.7], [18.4, 86], [25, 87.7]], Y.rim), 1.3, 8.3, WATER);
   stripe(z, 'Way', 'terrace', C.straight(pro(-3, 0, Y.rim), pro(.1, 0, Y.rim), 1.2), 6.6, .03);
   for (const [paint, r, over] of [['cream', 1.7, .07], ['navy', 1.42, .09]] as const) z.put('Start', paint, disc([-13, Y.rim + over, 79.1], r), { solid: false, shadow: false });
   onGround(z, 'Start', 'emblem', [-13, Y.rim, 79.1], 0, { wide: 2.5, tall: 2.5, lift: .11 });

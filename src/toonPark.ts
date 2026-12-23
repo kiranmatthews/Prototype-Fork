@@ -5,7 +5,7 @@ import { isParkGround, isParkLine, isParkWard, lineOf, packPark } from './parkKi
 import { tube } from './parkKit/surfaces';
 import { adoptPackedPark, type AdoptedPark, type PackedBox, type PackedWater } from './shopifyParkCollision';
 import { bodyNormals } from './toonNormals';
-import { ToonBatch, ToonPaints, type SurfaceId, type ToonPart } from './toonPaint';
+import { ToonBatch, ToonPaints, type SurfaceId, type ToonLook, type ToonPart } from './toonPaint';
 import { toonClumps, toonCloths, toonPalms, ToonPictures, toonSea, toonSky, type PlantPlace, type ToonCloth, type ToonPicturePart } from './toonScenery';
 import { shoreOf } from './toonShore';
 
@@ -82,6 +82,10 @@ function hung(part: ToonPart, look: ToonParkLook['cloths'][string]): ToonCloth |
     width: Math.max(.1, (tl.distanceTo(tr) + bl.distanceTo(br)) / 2), height: Math.max(.1, (tl.distanceTo(bl) + tr.distanceTo(br)) / 2), ...look };
 }
 
+/** The cloths as paints, for the editor: each hangs there as a stiff sheet that can be picked, in its own pattern. */
+const stiff = (cloths: ToonParkLook['cloths']): Record<string, ToonLook> => Object.fromEntries(Object.entries(cloths).map(([name, { pattern, figure, ground, cell = .9 }]) =>
+  [name, pattern === 'plain' ? { colour: figure } : { colour: '#dac0a8', pattern: { kind: pattern, a: figure, b: ground, cell }, uv: true }]));
+
 const CELL = 64; // (metres: what is drawn, and what throws a shadow, is chosen by squares this wide)
 
 export class ToonPark {
@@ -103,7 +107,7 @@ export class ToonPark {
       level.parkRevision++;
       if (park.land?.length && park.water?.length) this.under(level, park.land, Math.min(...park.water.map(w => w.y)) - UNDER_LAND);
     }
-    this.paints = new ToonPaints(look.paints, sun);
+    this.paints = new ToonPaints(loose ? { ...look.paints, ...stiff(look.cloths) } : look.paints, sun);
     this.sky = toonSky(sun, look.sky, () => { this.paints.time.value = performance.now() / 1000; });
     this.show(this.sky.root);
     this.draw(data, level, loose);
@@ -140,18 +144,18 @@ export class ToonPark {
       }
       if (c.t !== 'mesh' || c.paint === undefined || c.invisible && !loose) return;
       const part = placed(c), casts = c.castShadow !== false, cloth = look.cloths[c.paint], image = look.pictures[c.paint];
+      const hangs = cloth && hung(part, cloth);
       if (!loose) {
-        const hangs = cloth && hung(part, cloth);
         if (hangs) { cloths.push(hangs); return; }
         if (image) { pictures.push({ part, picture: c.paint }); return; }
       }
-      const key = `${c.grp ?? 0}|${c.nm ?? index}|${c.paint}`, paint = cloth?.figure ?? c.paint; let id = ids.get(key);
+      const key = `${c.grp ?? 0}|${c.nm ?? index}|${c.paint}`, paint = cloth && !(loose && hangs) ? cloth.figure : c.paint; let id = ids.get(key);
       if (!id) ids.set(key, id = paints.nextId());
       if (loose) { // (picked, moved and measured one by one)
-        const own = { ...part, vertices: Array.from(part.vertices, (v, i) => v - c.p[i % 3]) }, batch = new ToonBatch(paints); if (!image) batch.add(own, paint, id);
+        const size = hangs?.corners ? [6, 6] : hangs ? [hangs.width, hangs.height] : [1, 1], own = { ...part, vertices: Array.from(part.vertices, (v, i) => v - c.p[i % 3]), uvs: Array.from(part.uvs ?? [], (n, i) => n * size[i % 2]) }, batch = new ToonBatch(paints); if (!image) batch.add(own, paint, id);
         const mesh = image ? sheet.mesh([{ part: own, picture: c.paint }], c.nm ?? c.paint) : batch.mesh(c.nm ?? c.paint, casts, true);
         if (!mesh) return;
-        mesh.position.set(...c.p); mesh.userData.visualOnly = false; mesh.userData.editorIdx = index;
+        mesh.position.set(...c.p); mesh.userData.visualOnly = false; mesh.userData.editorIdx = index; mesh.userData.edgeGrinding = false; // (as in play: nothing here is ground by itself, and looking for edges took eleven of an edit's fifteen seconds)
         if (c.invisible) { // (only felt: it shows as a ghost while it is edited, as unseen walls do elsewhere)
           mesh.material = ghost ??= paints.own(new THREE.MeshBasicMaterial({ color: 0x64d8ff, transparent: true, opacity: .22, depthWrite: false })); mesh.visible = mesh.castShadow = false; mesh.userData.editorGhost = true;
         }

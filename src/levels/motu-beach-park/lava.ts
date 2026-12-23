@@ -89,6 +89,8 @@ function vein(line: Curve, height: Height, round: boolean): readonly [whole: Sur
   const full = all.map((s): Point => { const [x, , q] = C.pointAt(line, s); return [x, height(x, q) + half(s, long), q]; }), kept = new Set(C.thinned({ closed: false, points: full }, .013).points), at = all.filter((s, i) => kept.has(full[i]) || s === .5 || round && s > long - r * 1.65);
   const mid: Curve = { closed: false, points: at.map(s => C.pointAt(line, s)) }, edges = (['left', 'right'] as const).map(side => C.offset(mid, (_t, _p, i) => half(at[i], long), side).points.map(([x, , q]): Point => [x, height(x, q) + .04, q]));
   const band = ([a, b]: readonly Point[][]): Surface => faced({ positions: a.flatMap((p, i) => [...p, ...b[i]]), normals: a.flatMap(() => [0, 1, 0, 0, 1, 0]), uvs: a.flatMap(() => [0, 0, 0, 0]), indices: a.slice(1).flatMap((_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3]) });
-  const inside = at.map((s, i) => [s, i]).filter(([s]) => s > .4 && s < end), within = (k: number): Point[] => inside.map(([s, i]) => { const [p, q] = edges.map(e => e[i]), t = .5 + k * .15 * half(s, end) / half(s, long); return [C.lerp(p[0], q[0], t), C.lerp(p[1], q[1], t) + .03, C.lerp(p[2], q[2], t)]; });
+  // (where the stream twists, over the foot of a bank that lies aslant, its heart lies as much higher as the triangles under it bend)
+  const lean = (i: number): number => edges[1][i][1] - edges[0][i][1], bend = (i: number): number => .18 * Math.max(...[i - 1, i + 1].map(j => at[j] === undefined ? 0 : Math.abs(lean(i) - lean(j))));
+  const inside = at.map((s, i) => [s, i]).filter(([s]) => s > .4 && s < end), within = (k: number): Point[] => inside.map(([s, i]) => { const [p, q] = edges.map(e => e[i]), t = .5 + k * .15 * half(s, end) / half(s, long); return [C.lerp(p[0], q[0], t), C.lerp(p[1], q[1], t) + .03 + bend(i), C.lerp(p[2], q[2], t)]; });
   return [band(edges), band([within(-1), within(1)])];
 }

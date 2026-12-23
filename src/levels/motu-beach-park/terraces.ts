@@ -55,7 +55,9 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
     gaps: [...(k === 2 ? [{ at: xz(GALLERY.points[0]), width: 8.4 }] : k === 1 ? [{ at: xz(fall), width: 7 }] : [])],
     divide: null, paint: (p, i) => { const d = k ? Math.abs(p[0] - 58.7) : 99; return d < 5.4 ? ['band', 'falls'] : d < 6.5 ? ['white', 'white'] : k === 1 && i === spill ? ['lava-glow', 'lava-glow'] : [k ? 'band-coral' : 'band-lava', hues[k]]; },
   })), feet = walls.map(w => w.foot), far = C.distances(tops[1]);
-  const corner = shore(z, 'Terrace wall 1 west', C.part(RIM, 0, by(RIM, 0, -4)), { down: 'left', foot: 5.8, to: s1, divide: null, paint: () => ['band-lava', 'lava'] }).foot;
+  const corner = shore(z, 'Terrace wall 1 west', C.part(RIM, 0, by(RIM, 0, -4)), { down: 'left', foot: 5.8, to: s1, coping: false, divide: null, paint: () => ['band-lava', 'lava'] }).foot; z.coping(C.part(RIM, 0, by(RIM, 0, -4) - 2), 'left'); // (it stops before the hubba of the first flight: a line that runs into a body takes him in with it)
+  // (a sun on the plain bank beside the second flight, which lies in the shade all day and is looked at from the whole terrace)
+  onWall(z, 'Bank sun', 'mural-sun', tops[1], { down: 'left', to: s2, foot: 5.4, crown: 3.4, steepest: 33 }, { at: far[C.nearest(tops[1], ...xz(pro(26, 8)))], wide: 6.2, tall: 6.2, top: 2.8, lift: .05 });
   onWall(glow, 'Lava fall', 'lava-hot', tops[1], { down: 'left', foot: 5.8, to: s2 }, { at: (far[spill] + far[spill + 1]) / 2, wide: .7, tall: 8.6, top: 0, lift: .04 });
   cheek(z, walls[0].made.ends[1], s1, 'left', { top: 'basalt', deck: 0 }); cheek(z, walls[1].made.ends[1], s2, 'left', { deck: 0 });
   // (over the first cheek, on to the flume's body: one looked under the rim there)
@@ -97,7 +99,7 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
   z.rail(C.curve([pro(24, 0, s1 + .85), pro(26, 0, s1 + .85), pro(31.7, 0, half + .85), pro(34.9, 0, half + .85), pro(40.6, 0, s2 + .85), pro(42.2, 0, s2 + .85)]), { height: .85, posts: 2.6 });
   // water: a cascade of pale steps to the street
   const three = step('Flight 3', 52, s2, 32, .42, { ...STEPS, riser: 'lagoon-floor' });
-  for (const r of [-4, 4]) P.hubba(z, 'Flight 3 hubba', PALE, three, r, { over: .5, width: 1, before: 2.4, after: 2 });
+  for (const r of [-4, 4]) P.hubba(z, 'Flight 3 hubba', PALE, three, r, { over: .5, width: 1, before: 2.4, after: 1.335 }); // (each goes on in a nose: street.ts)
   P.handrail(z, three, 0, { paint: 'rail-teal', before: 2, after: 1.6 });
   // THE PARAPET: three ledges in one line down the Procession's west side, each 3.2 m under the last, over the lagoon
   for (const [from, to, y] of [[14, 25.7, s1], [26.4, 34.7, half], [36, 51.8, s2]] as const) P.ledge(z, 'Parapet', PALE, C.lift(C.straight(pro(from, -6.65), pro(to, -6.65), 20), y + .62), { width: 1.1, base: y });
@@ -108,7 +110,7 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
   // (its flanks are laid back as far as the edge: whoever comes along the terrace rolls over it)
   const tilt = (t: number): number => s1 - .02 + .52 * (t - 15.5) / 10.8, stone = [15.5, 18, 21, 24, 24.6, 25.6, 26.3];
   z.loft('Diving stone', ['lava-stone', 'basalt-dark', 'lava-stone', 'lava-stone'], C.curve(stone.map(t => dive(t, 0, tilt(t)))), (_, p, i) => { const w = [2.5, 2.4, 2.25, 2.1, 2.05, 2, .9][i], f = i < 4 ? .15 + Math.max(0, p[1] - s1) * 5 : 0, d = i < 4 ? p[1] - s1 + .02 : [.9, .8, .5][i - 4]; return [[w + f, -d], [w, 0], [-w, 0], [-w - f, -d]]; });
-  crack(glow, [dive(6.4, 0), dive(8.2, .5), dive(9.8, -.4), dive(11.6, .5), dive(13.4, -.4), dive(15.9, .3)].map(p => [p[0], s1, p[2]] as Point), 1.3);
+  crack(glow, [dive(4.6, .2), dive(6.4, -.3), dive(8.2, .5), dive(9.8, -.4), dive(11.6, .5), dive(13.4, -.4), dive(15.9, .3)].map(p => [p[0], s1, p[2]] as Point), 1.3);
   crack(glow, [[15.9, .3], [18.2, -.35], [20.6, .35], [23, -.3], [25.9, 0]].map(([t, r]) => dive(t, r, tilt(t))), .7);
   // THE LAVA STEPS: a plate that broke when it cooled, in three slabs, each half a metre over the last, with the fire between them.
   // (They stand back from the terrace's edge: between them and the stone's low root goes the way from the Procession to the sea)
@@ -118,6 +120,7 @@ export function terraces(site: Site, { tongue, flume }: Lava): Curve {
   const pad = frame([44.6, 81.6], 97), round = (k: number): Curve => ({ closed: true, points: ([[4 + k, 0], [3.1 + k * .8, 1.5 + k], [-3.1 - k * .8, 1.5 + k], [-4 - k, 0], [-3.1 - k * .8, -1.5 - k], [3.1 + k * .8, -1.5 - k]] as const).map(([a, r]) => pad(a, r, s1)) });
   embers(glow, round(.45), 'ember', .03); embers(glow, round(.2), 'lava-glow', .06); slab(z, [44.6, 81.6], 97, [2.8, 8], s1 + .45, s1);
   hearth(z, glow, [44.8, 84.3], s1, flume.left);
+  onWall(glow, 'Flume tag', 'tag-motu', C.offset(flume.left, .9, 'left'), { down: 'left', to: s1, foot: .01 }, { at: 8.4, wide: 8.4, tall: 3.92, top: 1.5, lift: .05 });
 
   // ---- THE HOT SPRING
   const bottom = shore(z, 'Hot Spring', SPRING, { down: 'in', to: s2 - DEEP, foot: 2.4, paint: () => ['band', 'lagoon'], mouthPaint: 'lagoon-floor', divide: 'white', mouths: [{ at: xz(spring(.1, 4.95)), width: 6.4, ease: 3.6, steepest: 36, foot: 3.6, crown: 2 }] }).foot;
@@ -166,7 +169,7 @@ function seaside(site: Site, z: Zone, back: Curve): void {
   parapet(z, 'Sea wall', C.part(out, .6, C.lengthOf(out) - 6)); parapet(z, 'Road wall', C.part(well, .6, C.reach(well, 79.6, 51.4).s));
   // (between the bastion and the loop the terrace ends over a cove: a seat along its edge, and sand from the wall's foot into the surf)
   const E = last(side(LOOP, 'left')), seat = C.straight([E[0], s2, E[2]], [L0[0], s2, L0[2]], 20), m = C.lengthOf(seat); P.ledge(z, 'Cove seat', PALE, C.raise(C.offset(C.part(seat, .5, m - .3), .4, 'right'), .55), { width: .7, base: s2, edges: 'none' });
-  z.ground('Cove', 'sand', { closed: true, points: [[72.4, 2.75, 66.6], [75.4, 2.7, 66.6], [75.6, 2.65, 70], [76.2, 2.65, 73], [77.2, 2.6, 76], [78.8, 2, 79], [79.2, 1.3, 82], [80.4, -1.6, 85], [79, -5.2, 89.5], [73.6, -5.2, 89.5], [71.4, 1, 84], [71.4, 2.6, 79], [69.6, 2.75, 74]] }, [], { spacing: 1e3 });
+  z.ground('Cove', 'sand', { closed: true, points: [[72.4, 2.75, 66.6], [75.4, 2.7, 66.6], [75.6, 2.65, 70], [76.2, 2.65, 73], [77.2, 2.6, 76], [78.8, 2, 79], [79, 1.3, 82], [79.2, -1.6, 85], [78.2, -5.2, 89.5], [73.6, -5.2, 89.5], [71.4, 1, 84], [71.4, 2.6, 79], [69.6, 2.75, 74]] }, [], { spacing: 1e3 });
   hang(z, 'Guardian', 'mural-face', [(A[0] + L0[0]) / 2 + .2, s2 + .35, (A[2] + L0[2]) / 2], Math.atan2(v[1], v[0]) * 180 / Math.PI, { wide: 4.4, tall: 5.5 });
 }
 /** A low wall along a road's edge: both its edges are ground on. `line` is its middle, on the road; the first `deep` corners of it stand on

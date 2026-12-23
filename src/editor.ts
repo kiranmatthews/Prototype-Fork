@@ -2957,7 +2957,7 @@ export class Editor {
   }
 
   /** Reset/delete read differently on a built-in than on a level you made. */
-  private syncFileButtons(): void {
+  syncFileButtons(): void {
     const builtin = isBuiltin(this.targetId);
     if (this.resetBtn) {
       this.resetBtn.dataset.label = builtin ? "restore original" : "start over";

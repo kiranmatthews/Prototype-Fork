@@ -22,7 +22,7 @@ export function fire(site: Site): Lava {
   const tongue = P.trough(lava, 'Tongue', { paint: 'lava', bands: [[.5, 'band-lava']] }, t, { half, left: q => 2.6 * C.ramp(q, .03, .3) * (1 - C.ramp(q, .76, .95)), foot: 2.6, floor: 'ember', coping: false, body: { base: () => -.6, rim: q => C.lerp(.05, 1, C.ramp(q, 0, .06)), rimPaint: 'basalt', side: 'lava-stone' } });
   site.keep(loop(level(C.offset(tongue.left, 1.1, 'left'), (_, i) => t.points[i][1]), level(C.offset(tongue.right, 1.1, 'right'), (_, i) => t.points[i][1])), { under: .8, slope: 2.4, ledge: .4 });
   // THE SNAKE: a hundred metres; the copings of its lips are the river's own, that go on up it (river.ts)
-  const snake = P.trough(lava, 'Snake', { paint: 'lava', bands: [[.6, 'band-lava']] }, s, { half: JOIN.half, left: W.outer, rightLip: W.inner, foot: (_, p, i) => Math.max(.5, (p[1] - s.points[i][1]) * .9), floor: 'ember', coping: false, body: { base: () => BED - .5, rim: 1.2, rimPaint: 'basalt', side: 'lava-stone', open: ['last'] } });
+  const snake = P.trough(lava, 'Snake', { paint: 'lava', bands: [[.6, 'band-lava']] }, s, { half: JOIN.half, left: W.outer, rightLip: W.inner, foot: (_, p, i) => Math.max(.5, (p[1] - s.points[i][1]) * .9), steepest: 78, floor: 'ember', coping: false, body: { base: () => BED - .5, rim: 1.2, rimPaint: 'basalt', side: 'lava-stone', open: ['last'] } });
   site.keep(loop(level(C.offset(snake.left, 1.3, 'left'), (_, i) => s.points[i][1]), level(C.offset(snake.right, 1.3, 'right'), (_, i) => s.points[i][1])), { under: .8, slope: 1.9, ledge: .5 });
   // THE FLUME: the mountain's warm water, a banked left-hander. Open on its inner side where it comes down on the terrace, a wall of
   // 3.4 metres on its outer
@@ -31,7 +31,7 @@ export function fire(site: Site): Lava {
   site.keep(loop(level(C.offset(flume.left, 1, 'left'), (_, i) => FLUME.points[i][1]), level(C.offset(flume.right, 1, 'right'), (_, i) => FLUME.points[i][1])), { under: .8, slope: 1.9, ledge: .4 });
   // falls of lava come over the cliff under the snake
   const cliff = C.offset(snake.right, 1.2, 'right');
-  for (const [m, w] of [[12, 2.6], [21, 1.7], [39, 2.2]] as const) { const p = C.pointAt(cliff, m), q = C.pointAt(cliff, m + .5), l = Math.hypot(q[0] - p[0], q[2] - p[2]); fall(glow, p, m > 30 ? 1.6 : 0, [-(q[2] - p[2]) / l, (q[0] - p[0]) / l], w); }
+  for (const [m, w] of [[12, 2.6], [21, 1.7], [39, 2.2]] as const) { const p = C.pointAt(cliff, m), q = C.pointAt(cliff, m + .5), l = Math.hypot(q[0] - p[0], q[2] - p[2]); fall(glow, p, m > 30 ? .2 : 0, [-(q[2] - p[2]) / l, (q[0] - p[0]) / l], w, .35, m < 30); }
 
   // THE RIM, where he starts, with the fire at his back; and the landing under it in the west
   const z = plan.zone('Rim'), pit = C.circle(-13, 91, 9.2, { y: Y.rim, from: 180, to: 360, step: 1.8 }), top = t.points[0], tl = tongue.left.points[0], tr = tongue.right.points[0], sl = snake.left.points[0], sr = snake.right.points[0];
@@ -50,17 +50,18 @@ export function fire(site: Site): Lava {
   site.keep(level({ closed: true, points: RIVER.points }, BED - .3), { slope: 3, ledge: .3 });
 
   // THE HIGH ROAD back up
-  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, nose: [3, 0], inset: [2.5, 2], covered: { right: [[-95.2, 60.8], [-64, 88]], left: [[-90.6, 64.6], [-81.4, 76.6]] } });
+  arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, nose: [3, 0], inset: [2.5, 10], covered: { right: [[-95.2, 60.8], [-64, 88]], left: [[-94.3, 51], [-81.4, 76.6]] } });
   site.keep(loop(C.offset(WEST_ROAD, 3.9, 'left'), C.offset(WEST_ROAD, 3.9, 'right')), { slope: 1.6, ledge: .6 });
   return { tongue, snake, flume };
 }
 
 /** A fall of lava down an upright face, `off` before it, into a basin of stone at its foot. */
-function fall(z: Zone, top: Point, low: number, way: XZ, wide: number, off = .35): void {
+function fall(z: Zone, top: Point, low: number, way: XZ, wide: number, off = .35, basin = true): void {
   const at = (y: number, o: number): Point => [top[0] + way[0] * o, y, top[2] + way[1] * o], line: Curve = { closed: false, points: [at(top[1] + .12, -1.5), at(top[1] + .14, -.4), at(top[1] - .2, off * .8), at(top[1] - 1.4, off), at(C.lerp(top[1], low, .5), off * 1.1), at(low + .7, off * 1.3)] };
   const side: XZ = [-way[1], way[0]], sheet = (paint: string, w: number, o: number): void => z.put('Lava fall', paint, ribbon(line, w, side, way, o), { solid: false, shadow: false });
   sheet('lava-glow', wide, 0); sheet('lava-fall', wide * .8, .07);
   const c: XZ = [top[0] + way[0] * 1.5, top[2] + way[1] * 1.5];
+  if (!basin) return; // (at the Kettle's lip there is no room for one)
   z.turned('Lava basin', 'lava-stone', c, [[wide * .95, 0], [wide * .95, .75], [wide * .7, .75], [wide * .7, .5]], { y: low, sides: 9 }); z.turned('Lava basin glow', 'lava-hot', c, [[wide * .72, 0], [.01, .02]], { y: low + .55, sides: 9, solid: false, shadow: false });
 }
 /** A sheet along a line that hangs in an upright plane: `side` is the way of its width, `way` where it looks. */

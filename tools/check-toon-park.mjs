@@ -7,13 +7,14 @@
 //
 //   limits    what the level format allows, and what is wanted of it
 //   lines     copings without a wall, trip wires (a line on top of a plain bank), lips of 43 to 57 degrees, short run-outs,
-//             lines in the ground or high over it
+//             lines in the ground or high over it, lines that run into a body (it takes him in with it)
 //   edges     open edges: cracks, panes that end in the air, hollow backs (above the sea, where they can be seen)
 //   cracks    narrow gaps between two plates of the ground: what lies under them shines through
 //   backs     surfaces whose back can be seen (nothing is drawn there, and nothing stops him)
 //   coplanar  two surfaces in one plane (they flicker)
 //   floating  bodies that touch nothing and stand on nothing
-//   traps     ground from which he cannot get back to the spawn on foot, and holes in the ground
+//   traps     ground from which he cannot get back to the spawn on foot, holes in the ground, and gaps a step wide with
+//             nothing under them (under a roof too)
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,7 +86,9 @@ const along = (q, step) => { const r = [], L = long(q); let s = 0, next = Math.m
 
 // ---- lines
 if (want('lines')) {
-  const bare = [], trips = [], odd = [], low = [], runs = [], loose = [], buried = [];
+  const bare = [], trips = [], odd = [], low = [], runs = [], loose = [], buried = [], into = [];
+  // (inside a closed body most of what stands round one shows its back)
+  const ROUND = Array.from({ length: 12 }, (_, i) => [Math.sin(i * Math.PI / 6), .02, Math.cos(i * Math.PI / 6)]), within = (x, y, z) => { let n = 0; for (const d of ROUND) { const h = first(solid, [x, y, z], d, 14); if (h && !h.front) n++; } return n >= 8; };
   const spans = (list, key, step) => { // neighbouring faults become one: {name, from, to, metres, ...}
     const o = []; for (const q of list) { const l = o.at(-1); if (l && l.line === q.line && q.s - l.last <= step * 2.1 && (key === undefined || l[key] === q[key])) { l.last = q.s; l.to = q.p; l.metres = l.last - l.s + step; l.worst = q.worst !== undefined ? Math.max(l.worst, q.worst) : undefined; } else o.push({ ...q, last: q.s, from: q.p, to: q.p, metres: step }); } return o.sort((a, b) => b.metres - a.metres);
   };
@@ -116,6 +119,11 @@ if (want('lines')) {
         if (Math.max(side(1, .3), side(-1, .3)) > .12) buried.push({ line, name, s, p: [x, y, z], worst: Math.max(side(1, .3), side(-1, .3)) });
       }
     }
+    // does he go into something with it, or right after it?
+    for (const { p: [x, y, z], s } of along(q, .5)) if (inBox(x, z) && within(x, y + .55, z)) into.push({ line, name, s, p: [x, y, z] });
+    if (!c.closed && L > 2) for (const [a, b, at] of [[q[0], q[1], -1], [q.at(-1), q.at(-2), L + .5]]) {
+      const l = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1; for (const o of [.3, .8]) { const x = a[0] + (a[0] - b[0]) / l * o, z = a[2] + (a[2] - b[2]) / l * o; if (inBox(x, z) && within(x, a[1] + .55, z)) into.push({ line, name, s: at < 0 ? -o : L + o, p: [x, a[1], z] }); }
+    }
     // what stands in the way where he comes off
     if (!c.closed && L > 4) for (const end of [0, 1]) {
       const a = end ? q.at(-1) : q[0], b = end ? q.at(-2) : q[1], l = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1, d = [(a[0] - b[0]) / l, (a[2] - b[2]) / l]; if (!inBox(a[0], a[2])) continue;
@@ -124,12 +132,13 @@ if (want('lines')) {
     }
   });
   const place = q => `(${q.from.map(v => v.toFixed(0)).join(', ')}) to (${q.to.map(v => v.toFixed(0)).join(', ')})`;
-  const lists = { bare: spans(bare, undefined, 1), trips: spans(trips, 'side', 1), odd: spans(odd, undefined, 1), low: spans(low, undefined, 1).filter(q => q.metres > 3), loose: spans(loose, undefined, 1).filter(q => q.metres > 12), buried: spans(buried, undefined, 1).filter(q => q.metres > 1.5), runs: runs.sort((a, b) => a.worst - b.worst) };
+  const lists = { bare: spans(bare, undefined, 1), trips: spans(trips, 'side', 1), odd: spans(odd, undefined, 1), low: spans(low, undefined, 1).filter(q => q.metres > 3), loose: spans(loose, undefined, 1).filter(q => q.metres > 12), buried: spans(buried, undefined, 1).filter(q => q.metres > 1.5), into: spans(into.sort((a, b) => a.line - b.line || a.s - b.s), undefined, .5), runs: runs.sort((a, b) => a.worst - b.worst) };
   say('COPINGS WITHOUT A WALL on their right', lists.bare, q => `${q.name}: ${f1(q.metres)} m, ${place(q)}`);
   say('TRIP WIRES (a line on top of a plain bank: crown 1.2, or no line, or vert)', lists.trips, q => `${q.name}: ${f1(q.metres)} m, ${place(q)}`);
   say('LIPS OF 43-57 DEGREES with a coping (behave at random)', lists.odd, q => `${q.name}: ${f1(q.metres)} m up to ${q.worst.toFixed(0)} deg, ${place(q)}`);
   say('COPINGS over walls lower than 1 m', lists.low, q => `${q.name}: ${f1(q.metres)} m, ${place(q)}`);
   say('LINES IN THE GROUND or under a deck', lists.buried, q => `${q.name}: ${f1(q.metres)} m, ground ${q.worst.toFixed(2)} m over the line, ${place(q)}`);
+  say('LINES THAT RUN INTO A BODY, or end before one', lists.into, q => `${q.name}: ${f1(q.metres)} m, ${place(q)}`);
   say('RAILS HIGH OVER THE GROUND (over 1.9 m for more than 12 m: only fine if meant)', lists.loose, q => `${q.name}: ${f1(q.metres)} m, ${f1(q.worst)} m up, ${place(q)}`);
   say('SHORT RUN-OUTS (less than 10 m open past an end)', lists.runs, q => `${q.name}: ${f1(q.worst)} m past (${q.p.map(v => v.toFixed(0)).join(', ')})`);
   out.lines = Object.fromEntries(Object.entries(lists).map(([k, l]) => [k, l.map(q => ({ name: q.name, metres: q.metres, worst: q.worst, at: q.from ?? q.p }))]));
@@ -248,6 +257,27 @@ if (want('traps')) {
   const through = (x, z) => [[.05, .02], [-.04, .05], [-.03, -.05]].every(([a, b]) => !first(solid, [x + a, 400, z + b], [0, -1, 0])), dry = (x, z) => !data.toonPark?.land || land(x, z);
   const holes = []; for (let k = 2; k < nz - 2; k++) for (let i = 2; i < nx - 2; i++) if (!any[k * nx + i]) { let walls = 0; for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let q = 1; q < 24; q++) { const c = cells[(k + dk * q) * nx + i + di * q]; if (!c) break; if (any[(k + dk * q) * nx + i + di * q]) { walls++; break; } } const x = x0 + (i + OX) * G, z = z0 + (k + OZ) * G; if (walls === 4 && dry(x, z) && through(x, z)) holes.push({ key: `${Math.round(i / 8)},${Math.round(k / 8)}`, size: G * G, at: [x, 0, z] }); }
   const g = group(holes); out.holes = g.map(q => ({ area: q.sum, at: q.best.at })); say('HOLES IN THE GROUND', g, q => `${f1(q.sum)} m2 near (${f1(q.best.at[0])}, ${f1(q.best.at[2])})`);
+  // gaps he falls through: past an open edge of the ground there is none for a step, nor anything under it, and then the ground or a wall again
+  {
+    const edges = new Map(), gaps = [], there = (x, y, z) => { const i = Math.round((x - x0) / G - OX), k = Math.round((z - z0) / G - OZ); for (let u = i - 1; u <= i + 1; u++) for (let v = k - 1; v <= k + 1; v++) if (u >= 0 && v >= 0 && u < nx && v < nz && cells[v * nx + u].some(n => reach[n.n] && Math.abs(n.y - y) < .7)) return true; return false; }; // (into the sea he may fall)
+    tris.forEach((t, i) => { if (!t.solid || AREA[i] < 1e-7 || N[i * 3 + 1] < .62) return; for (const [a, b, c] of [[t.a, t.b, t.c], [t.b, t.c, t.a], [t.c, t.a, t.b]]) { const u = W[a], v = W[b], k = u < v ? `${u},${v}` : `${v},${u}`, e = edges.get(k); if (u === v) continue; if (e) e.n++; else edges.set(k, { n: 1, a, b, c, i }); } });
+    const falls = (x, y, z) => { const h = first(solid, [x, y + .7, z], [0, -1, 0]); return !h || tris[h.i].part.outOfBounds === true; }; // (a step up is ground too)
+    for (const e of edges.values()) {
+      if (e.n > 1) continue; const a = p(e.a), b = p(e.b), c = p(e.c), l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l < .3) continue;
+      let ox = -(b[2] - a[2]) / l, oz = (b[0] - a[0]) / l; if ((c[0] - a[0]) * ox + (c[2] - a[2]) * oz > 0) { ox = -ox; oz = -oz; }
+      const count = Math.max(1, Math.round(l / .3));
+      for (let k = 0; k < count; k++) {
+        const [x, y, z] = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * (k + .5) / count); if (!inBox(x, z) || !dry(x + ox * .3, z + oz * .3) || y < sea + .4 || first(solid, [x - ox * .15, y + .05, z - oz * .15], [0, 1, 0], 1.4)) continue; // (he cannot stand there)
+        let inside = 0; for (let n = 0; n < 8; n++) { const h = first(solid, [x + ox * .3, y + .3, z + oz * .3], [Math.cos(n * Math.PI / 4), 0, Math.sin(n * Math.PI / 4)]); if (h && !h.front) inside++; }
+        const over = first(solid, [x + ox * .3, y + .3, z + oz * .3], [0, 1, 0]); if (inside > 4 || over && !over.front && over.d < 3) continue; // (inside a hollow body: nobody stands there)
+        if (![.08, .2, .32, .44].every(o => falls(x + ox * o, y, z + oz * o)) || first(solid, [x - ox * .05, y + .5, z - oz * .05], [ox, 0, oz], .5)) continue;
+        let wide = 0; for (let o = .5; o < 1.25 && !wide; o += .08) { const h = first(solid, [x + ox * o, y + .5, z + oz * o], [0, -1, 0], 1.1); if (h && h.front) wide = o; } const wall = first(solid, [x - ox * .05, y + .5, z - oz * .05], [ox, 0, oz], 1.25); if (wall && (!wide || wall.d < wide)) wide = wall.d;
+        if (wide) gaps.push({ got: there(x, y, z), key: `${tris[e.i].body} [${tris[e.i].part.paint}] ${Math.round(x / 6)} ${Math.round(z / 6)}`, size: l / count, wide, at: [x, y, z], name: tris[e.i].body });
+      }
+    }
+    const g = group(gaps).filter(q => q.sum > .5).sort((a, b) => +b.best.got - +a.best.got || b.sum - a.sum); out.gaps = g.map(q => ({ name: q.best.name, reached: q.best.got, metres: q.sum, wide: q.best.wide, at: q.best.at }));
+    say('GAPS HE FALLS THROUGH (a step wide, and nothing under them)', g, q => `${q.best.name}: ${f1(q.sum)} m, ${f1(q.best.wide)} m wide, e.g. (${q.best.at.map(v => v.toFixed(1)).join(', ')})${q.best.got ? '' : ', where this walk does not get to'}`); for (const q of g) marks.push([q.best.at, 'gap']);
+  }
   out.traps = traps; out.shut = shut.filter(q => q.area > 12); for (const q of traps.filter(q => q.area > 3)) marks.push([q.at, 'trap']); for (const q of g) marks.push([q.best.at, 'hole']);
 }
 out.marks = marks;

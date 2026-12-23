@@ -41,7 +41,7 @@ const SLOPE = [[0, .015], [.9, .13], [1.9, .4], [3.2, .8], [5.3, 1.6]] as const,
  * height on its sides stand free. What one sees of a side stops nobody, and what stops stands two hands lower: the board looks for walls well
  * ahead of itself, and would find the sides of its own slope on the way up. Its head is level for `HEAD` metres before any wall begins, for the
  * same reason. (`soft`: nothing stops there at all.) Returns how far down the Procession it ends. */
-function slope(z: Zone, name: string, s: number, from: number, to: number, tall: number, sides: { west?: number; east?: number; soft?: boolean }, way: 1 | -1 = 1): number {
+function slope(z: Zone, name: string, s: number, from: number, to: number, tall: number, sides: { west?: number; east?: number; soft?: boolean; paint?: string }, way: 1 | -1 = 1): number {
   const k = SLOPE.findIndex(([, y]) => y >= tall - .01), [x0, y0] = SLOPE[k - 1], [x1, y1] = SLOPE[k], head = C.lerp(x0, x1, (tall - y0) / (y1 - y0)), end = head + HEAD, LOW = .45;
   const up = [...SLOPE.slice(0, k), [head, tall] as const, [end, tall] as const];
   z.loft(name, 'basalt', way > 0 ? line(G, [s, to], [s, from]) : line(G, [s, from], [s, to]), up.map(([x, y]): [number, number] => [x, y]), { closed: false, caps: false, crease: 14, rock: true });
@@ -49,7 +49,7 @@ function slope(z: Zone, name: string, s: number, from: number, to: number, tall:
     if (low === undefined) continue;
     const side = (drop: number): Point[] => { const top = up.map(([x, y]) => [x, y - drop] as const).filter(([, y]) => y >= low - .01 && y > 0); return top.length < 2 ? [] : [on([s + way * top[0][0], r], G + low), ...top.map(([x, y]) => on([s + way * x, r], G + y)), on([s + way * end, r], G + low)]; };
     const facing = [Math.cos(LEAN) * out, Math.sin(LEAN) * out] as const, below = side(LOW);
-    z.put(`${name} side`, WALL, pane(side(0), facing), { solid: false }); if (below.length && !sides.soft) z.put(`${name} side`, WALL, pane(below, facing), { visible: false, rock: true });
+    z.put(`${name} side`, sides.paint ?? WALL, pane(side(0), facing), { solid: false }); if (below.length && !sides.soft) z.put(`${name} side`, WALL, pane(below, facing), { visible: false, rock: true });
   }
   return s + way * end;
 }
@@ -58,6 +58,8 @@ function slope(z: Zone, name: string, s: number, from: number, to: number, tall:
 export function street(site: Site, wall: Curve): void {
   const { plan } = site;
   floor(site, plan.zone('East street'), wall); bridge(plan.zone('Bridge')); prow(plan.zone('Prow')); market(plan.zone('Market'));
+  // (the hubbas of the flight behind end in a nose each: whoever grinds home over the river along the Prow or the Market is in line with them)
+  for (const r of [-4, 4]) slope(plan.zone('Market'), 'Flight 3 nose', 69.7, r - .5, r + .5, .5, { west: 0, east: 0, soft: true, paint: 'stone-pale' }, -1);
   quay(plan.zone('Quay')); undercroft(plan.zone('Undercroft'));
 }
 
@@ -66,7 +68,7 @@ function floor(site: Site, z: Zone, wall: Curve): void {
   // (the bank's lip on both sides of the bridge: the bridge begins where the street ends)
   const far = C.distances(inner), right = (p: Point): number => (p[0] - 3) * Math.cos(LEAN) + (p[2] - 77) * Math.sin(LEAN), cross = (r: number): number => { const i = inner.points.findIndex((p, k) => k > 0 && p[2] < 0 && right(p) < r), a = right(inner.points[i - 1]), b = right(inner.points[i]); return C.lerp(far[i - 1], far[i], (r - a) / (b - a)); };
   const east = C.part(inner, 0, cross(half)), west = C.part(inner, cross(-half), far[far.length - 1]);
-  z.ground('East street', 'plaza', C.plot(wall, [10.6, G, 25.4], [6.2, 1, 36], [2.2, .1, 46], [-.4, 0, 46.2], [-.4, 0, 44.4], C.reverse(west), on([from, -half]), on([from, half]), C.reverse(east), [58.2, G, 26], [70, G, 26], [84, G, 26], end, [88.4, G, 46], [80, G, 58], [73.6, G, 66], [70, G, 76]), [],
+  z.ground('East street', 'plaza', C.plot(wall, [10.6, G, 25.4], [6.2, 1, 36], [2.2, .1, 46], [-.4, 0, 46.2], [-.4, 0, 44.4], C.reverse(west), on([from, -half]), on([from, half]), C.reverse(east), [58.2, G, 26], [70, G, 26], [84, G, 26], end, [88.1, G, 40.67], [87, G, 43], [86, G, 48], [80, G, 58], [73.6, G, 66], [70, G, 76]), [],
     { spacing: 4, relief: (x, q, y) => x < 11 && q > 16 ? y : Math.min(G, C.lerp(low(x, q), y, q > 6 && x < 16 ? C.ramp(q, 6, 16) : 0)) });
   site.keep(level(C.plot(SECOND, [10.6, 0, 25.4], [5.4, 0, 36], [1.4, 0, 46], C.reverse(inner), [88.6, 0, 24], [89, 0, 40], [84, 0, 52], [76, 0, 64]), G));
 }
@@ -125,11 +127,11 @@ function prow(z: Zone): void {
 /** THE MARKET: a stone platform of two levels. From the south a bank and a quarter, from the west a ledge, eastward steps to the arena,
  * and northward an edge over the street. */
 function market(z: Zone): void {
-  const deck = G + 2 * TIER, stage = G + 3 * TIER, W = 6.5, M = 12.3, E = 36, STAIR = 33, S0 = 72.6, FOOT = 71.2, S2 = 77.3, N = 82.5, e = (q: number): number => meridian(E, q), d = (q: number): number => meridian(STAIR, q);
+  const deck = G + 2 * TIER, stage = G + 3 * TIER, W = 6.5, M = 12.3, E = 36, STAIR = 33, S0 = 72.6, FOOT = 71.2, S2 = 77.3, N = 82.5, L = 81, e = (q: number): number => meridian(E, q), d = (q: number): number => meridian(STAIR, q);
   // its west tier, a ledge along the Procession that begins as a bank
   const A = slope(z, 'Market bank', FOOT, 4.2, W, TIER, { west: 0 });
-  capped(z, 'Market ledge', line(G + TIER, [N, W], [N, 4.2], [A, 4.2]), G, { wide: .85, edge: false }); z.ground('Market ledge', CAP, area(G + TIER, [A, 5.05], [N - .85, 5.05], [N - .85, W], [A, W]), []); z.rail(C.curve([on([FOOT + .4, 4.2], G + .08), on([A, 4.2], G + TIER), on([N, 4.2], G + TIER), on([N + 3.5, 4.2], G + .08)]), { bare: true }); // (from the foot of the bank, where whoever comes off the hubba lands, and down again towards the bridge)
-  slope(z, 'Market bank', N + 3.9, 4.2, 5.05, TIER, { west: 0, east: 0, soft: true }, -1);
+  capped(z, 'Market ledge', line(G + TIER, [L, W], [L, 4.2], [A, 4.2]), G, { wide: .85, edge: false }); z.ground('Market ledge', CAP, area(G + TIER, [A, 5.05], [L - .85, 5.05], [L - .85, W], [A, W]), []); z.rail(C.curve([on([FOOT + .4, 4.2], G + .08), on([A, 4.2], G + TIER), on([L, 4.2], G + TIER), on([L + 3.5, 4.2], G + .08)]), { bare: true }); // (from the foot of the bank, where whoever comes off the hubba lands, and down again towards the bridge)
+  slope(z, 'Market bank', L + 3.9, 4.2, 5.05, TIER, { west: 0, east: 0, soft: true }, -1);
   // the bank up to its deck, in line with the bank from the terrace
   const S1 = slope(z, 'Market bank', FOOT, W, M, 2 * TIER, { west: TIER, east: 0 });
   z.ground('Market deck', 'terrace', area(deck, [S1, M], [S2, M], [S2, d(S2)], [N - 1, d(N - 1)], [N - .5, d(N - 1)], [N - .5, W + .5], [S1, W + .5]), [], { spacing: 4 });
@@ -176,15 +178,16 @@ function undercroft(z: Zone): void {
   z.loft('Undercroft bank', 'cream', C.straight([69.4, D, BANK], [X, D, BANK], 1e3), down.map(([x, y]): [number, number] => [-x, y]), { closed: false, caps: false, crease: 14, rock: true });
   z.loft('Undercroft bank', 'cream', C.curve(down.map(([x, y]) => [X, D + y, BANK - x])), (_, p) => [[0, 0], [-(p[1] - G) * 1.25, G - p[1] + .01]], { closed: false, caps: false, rock: true });
   // the road's edge, a ledge that grows out of the road and goes down with it into the street
-  const edge = C.between(road, kerb, road.points.length - 1);
-  P.ledge(z, 'Road ledge', { top: 'coral', side: 'stone' }, C.lift(edge, (t, p) => Math.max(p[2] > 45.2 ? D + .02 : 0, p[1] + .03 + .47 * Math.min(1, t / .17, (1 - t) / .17))), { width: .5, base: G });
+  // (with a corner of its own where the deck beside it ends: up to there it lies above the deck)
+  const whole = C.between(road, kerb, road.points.length - 1), m = C.reach(whole, 80.95, LIP - .05).s, edge = { closed: false, points: [...C.part(whole, 0, m).points, ...C.part(whole, m, C.lengthOf(whole)).points.slice(1)] };
+  P.ledge(z, 'Road ledge', { top: 'coral', side: 'stone' }, C.lift(edge, (t, p) => Math.max(p[2] > LIP - .1 ? D + .02 : 0, p[1] + .03 + .47 * Math.min(1, t / .17, (1 - t) / .17))), { width: .5, base: G });
   barrier(z, C.straight([72.5, G, 36.6], [72.6, G, 29.6], 1e3)); barrier(z, C.straight([78.6, G, 41], [78.9, G, 34], 1e3));
   // lights from the little arch to the great one
   const face = C.offset(axis, 3.2, 'left'), a = C.pointAt(face, .9), b = C.pointAt(face, 11), crown = C.pointAt(face, 20);
   festoon(z, 'Undercroft lights', [C.lerp(a[0], b[0], .2), 9, C.lerp(a[2], b[2], .2) - .1], [crown[0], 9.5, crown[2] - .15], { sag: 1.35 }); bunting(z, 'Undercroft bunting', [b[0] + .2, 9.1, b[2] - .3], [crown[0] + 3.4, 9.6, crown[2] - 3.1], { sag: 1.1 });
   boardsLeaning(z, 'Undercroft boards', [77.6, D, 50.4, 70], { count: 3, seed: 4, room: 4 }); coolBox(z, 'Undercroft box', [77.45, D, 48.5, 66], { paint: 'yellow' });
   // THE KEYHOLE: a pocket behind the little arch, a sunny quarter round its end under the road, with the writing over it that one sees from the yard
-  P.ramp(z, 'Keyhole wall', 'sun', C.lift(C.offset(C.between(road, C.nearest(road, 68.6, 61.4), C.nearest(road, 76.7, 56.5)), .03, 'left'), D + 2 * TIER), { down: 'left', to: D, foot: 1.7, side: 'stone', coping: { paint: 'white', radius: .09 }, open: ['first'], inset: 3.6 });
+  P.ramp(z, 'Keyhole wall', 'sun', C.lift(C.offset(C.between(road, C.nearest(road, 68.6, 61.4), C.nearest(road, 76.7, 56.5)), .03, 'left'), D + 2 * TIER), { down: 'left', to: D, foot: 1.7, side: 'stone', coping: false, open: ['first'] });
   const [p, q] = [[69.9, 61.02], [73.5, 59.46]] as const; hang(z, 'Undercroft tag', 'tag-fire', [(p[0] + q[0]) / 2, D + 1.72, (p[1] + q[1]) / 2], 360 - Math.atan2(p[1] - q[1], q[0] - p[0]) * 180 / Math.PI, { wide: 3, tall: 1.58, lift: .03 });
   z.palm([77.7, D, 54], 11, 30); for (const [kind, x, q, size] of [['broadleaf', 77.2, 54.9, 1.3], ['fern', 78.2, 53.2, 1.1], ['flowers', 76.9, 54.1, .9]] as const) z.plant(kind, [x, D, q], size, x * 77);
 }

@@ -20868,7 +20868,9 @@ export class Player {
         if(scenery.normal.y<-.65&&this.vVel>0)this.vVel=0;
         if(Math.hypot(this.pos.x-bx,this.pos.z-bz)>.00001){
           if(!this.resolveBailWallImpact(scenery.normal.x,scenery.normal.z)){
-            if(!this.softSkateImpact(this.pos.x-bx,this.pos.z-bz,bs))this.speed=0;
+            // (a leaning side or an underside that sets him aside while he already leaves it does not stop him: in a park of our own)
+            const dx=this.pos.x-bx,dz=this.pos.z-bz,leaves=level.kitPark&&(this.axisF.x*dx+this.axisF.z*dz)*Math.sign(bs||1)>=-.25*Math.hypot(dx,dz);
+            if(!this.softSkateImpact(dx,dz,bs)&&!leaves)this.speed=0;
             this.wallSmack(bx,bz,bs,scenery.box);
           }
         }
@@ -27138,6 +27140,9 @@ export class Player {
         if (met === 'clear') continue;
         // ('kerb': he is at it and is not going over it. It stops him as a kerb does.)
       }
+      // The line of an edge ends where its ledge does. Off that end it has no side to put him back to: one of the two
+      // is inside the stone, and the stone's own walls stop him from outside only.
+      if (level.kitPark && edgeGrindLine && Math.abs((this.pos.x - s.point.x) * s.tangent.x + (this.pos.z - s.point.z) * s.tangent.z) > RAIL_BAR.beyond) continue;
       // Skimming ALONG the rail (riding beside it) is not a side-on hit — let it
       // pass so a parallel graze never wrestles you.
       if (moveMag > 1e-4 && Math.abs(mx * s.tangent.x + mz * s.tangent.z) / moveMag > 0.85) {
@@ -27179,8 +27184,9 @@ export class Player {
         intoRail >= THREE.MathUtils.clamp(TUNING.wallBailFrontal, 0, 1)
       ) {
         this.railWipeout(rail, s.point.y, signedEntrySpeed, Math.abs(signedEntrySpeed) * intoRail);
-      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, TUNING.railTripSpeed)) {
+      } else if (this.softSkateImpact(perpX * side, perpZ * side, signedEntrySpeed, level.kitPark ? Infinity : TUNING.railTripSpeed)) {
         // Slow rail contact is a board-preserving rebound, not a curb stop.
+        // (in a park of our own a fast one too, where he meets it too flat to be thrown: a wall glances him off)
       } else if (Math.abs(this.speed) > 0.1) {
         // Curb stop: kill the into-rail component of travel.
         if (Math.abs(this.axisF.x * perpX + this.axisF.z * perpZ) > 0.35) this.speed = 0;
@@ -29680,7 +29686,9 @@ export class Player {
       if (h.point.y > maximumSurfaceY) continue;
       if (vaultBar) {
         const line = vaultBar.rail.closestXZ(h.point);
-        if (line.distXZ <= 0.45 && h.point.y >= vaultBar.ground + 0.25 && h.point.y <= line.point.y + 0.25) continue;
+        // (the bar's own tube, and what a post of it stands on. The treads under a handrail are ground.)
+        const from = level.kitPark ? Math.max(vaultBar.ground + 0.25, line.point.y - 0.35) : vaultBar.ground + 0.25;
+        if (line.distXZ <= 0.45 && h.point.y >= from && h.point.y <= line.point.y + 0.25) continue;
       }
       if (hungOver && (h.object.userData.pipeDeck as { pipe: Halfpipe } | undefined)?.pipe === hungOver) continue;
       const groundedQuery = this.state === 'ride' && this.grounded;

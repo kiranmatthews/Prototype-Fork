@@ -25,6 +25,8 @@ interface PackedCollider {
   position: [number, number, number]; rotation: [number, number, number, number];
   vertices?: [number, number]; indices?: [number, number];
   halfExtents?: [number, number, number]; radius?: number; halfHeight?: number;
+  /** Its first so many indices are the faces of walls that were drawn to be ridden up. (The archive does not say: there it is read from the shape.) */
+  walls?: number;
 }
 interface PackedLine { name: string; loop: boolean; moving: boolean; rope: boolean; points: number[]; rights?: number[] }
 /** A sheet of water, as the archive keeps one: a box on the map and its height (its colliders' own x and z, unlike
@@ -341,6 +343,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
       radius: collider.radius, halfHeight: collider.halfHeight}, collider.mirrored);
     if (!geometry) continue;
     const mesh = parkColliderMesh(geometry, collider.name, collider.moving);
+    if (collider.walls) mesh.userData.climbed = collider.walls;
     mesh.position.fromArray(collider.position); mesh.quaternion.fromArray(collider.rotation);
     mesh.updateMatrixWorld(true);
     entries.push({mesh, moving: collider.moving, parts: [mesh], ramp: collider.ramp, rock: collider.rock, facets: trimesh ? facetsOf(geometry) : null});

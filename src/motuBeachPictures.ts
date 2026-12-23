@@ -25,7 +25,7 @@ type Box = readonly [x: number, y: number, wide: number, tall: number];
 
 const INK = '#1b3b4d', NAVY = '#1d4f66', BLUE = '#2a86b0', SEA = '#4db6c9', TEAL = '#2fa9a3', MINT = '#bce4cf', CREAM = '#f2e4c9', WHITE = '#faf1df';
 const YELLOW = '#efbc52', EMBER = '#ec8f45', CORAL = '#e8795b', LAVA = '#d4512f', WINE = '#8d3a37', LIME = '#b6d884', LEAF = '#5aa565', FERN = '#2f6650';
-const WOOD = '#a06e47', BARK = '#5f3d29', DARK = '#3d3947', SHELL = '#3f8a62';
+const WOOD = '#a06e47', BARK = '#5f3d29', DARK = '#3d3947', SHELL = '#3f8a62', HEWN = '#dccdb2';
 /** The judges' own colours. */
 const MOSS = '#71a891', SOL = '#e8b55b', VOSS = '#bc5d48';
 
@@ -638,6 +638,27 @@ const murals: Record<string, ToonPicture> = {
     inked(c, INK, soft([[-.2, -.46, 1], [-.28, -.86], [-.06, -1.14], [.24, -1.06], [.36, -.9, 1], [.98, -.84], [1.3, -.6, 1], [1.24, -.46, 1], [1.08, -.66, 1], [.36, -.7, 1], [.06, -.58, 1]]), .06);
     fill(c, WHITE, soft([[.4, -.88, 1], [.96, -.82], [1.26, -.58, 1], [1.08, -.7, 1], [.4, -.74, 1]])); fill(c, WHITE, round(.08, -.88, .085, 8)); fill(c, INK, round(.1, -.88, .042, 6));
   })),
+  // what the first who lived here cut into the dark stone (lay it on a bank): a sun, a canoe, a turtle, a wave
+  'mural-rock': shared(13, 4.6, .72, c => {
+    const groove = (wide: number, points: Line, closed = false): void => line(c, HEWN, wide, points, closed), turns = (r: number, count: number): P[] => Array.from({ length: 80 }, (_, i) => { const a = i / 79 * 2 * Math.PI * count, l = r * (.1 + .9 * i / 79); return [Math.cos(a) * l, Math.sin(a) * l]; });
+    put(c, 1.75, 1.9, 0, 1, () => { groove(.17, turns(.78, 2.6)); for (let k = 0; k < 11; k++) { const a = (k + .4) / 11 * Math.PI * 2, far = k % 2 ? 1.62 : 1.4; groove(.17, [[Math.cos(a) * 1.08, Math.sin(a) * 1.08], [Math.cos(a) * far, Math.sin(a) * far]]); } });
+    put(c, 5.05, 2.2, -4, .88, () => {
+      fill(c, HEWN, soft([[-1.72, .16, 1], [-1.2, .62], [0, .82], [1.2, .6], [1.78, 0, 1], [1.5, .84], [0, 1.24], [-1.46, .92]]));
+      groove(.15, soft([[.06, .7], [-.22, -.5], [-1, -1.86]], false)); groove(.15, soft([[.06, .7], [.78, -.4], [.94, -1.96]], false)); groove(.13, soft([[-1, -1.86], [0, -1.24], [.94, -1.96]], false));
+      for (const [k, x] of [[.3, -.02], [.55, 0], [.8, .02]]) groove(.09, soft([[x - .92 * k, .5 - 2.2 * k], [x, .62 - 1.86 * k], [x + .94 * k, .44 - 2.1 * k]], false));
+      for (const y of [1.5, 1.8]) groove(.12, soft([[-1.9, y + .1], [-1.2, y - .08], [-.5, y + .1], [.2, y - .08], [.9, y + .1], [1.6, y - .08]], false));
+    });
+    put(c, 8.6, 2.15, 22, .8, () => {
+      const shell = round(0, 0, 1.02, 6, 0, 1.16); groove(.17, shell, true); groove(.12, round(0, 0, .5, 6, 0, 1.16), true); for (let k = 0; k < 6; k++) groove(.12, [round(0, 0, .5, 6, 0, 1.16)[k], shell[k]]);
+      fill(c, HEWN, soft([[-.24, -1.3], [-.3, -1.72], [0, -2, 1], [.3, -1.72], [.24, -1.3]])); groove(.12, [[0, 1.2], [0, 1.52]]);
+      both(c, () => { fill(c, HEWN, soft([[.74, -.84, 1], [1.3, -1.36], [1.82, -1.1], [2, -.42, 1], [1.5, -.72], [1, -.42, 1]])); fill(c, HEWN, soft([[.78, .72, 1], [1.3, .98], [1.42, 1.5, 1], [.92, 1.36], [.5, 1.04, 1]])); });
+    });
+    put(c, 11.5, 2.2, 0, .92, () => {
+      groove(.19, soft([[-1.5, 1.5], [-1.02, .7], [-.64, -.42], [.08, -1.2], [.98, -1.06], [1.3, -.26], [.84, .4], [.2, .24], [.12, -.3], [.52, -.46]], false));
+      groove(.13, soft([[-1.02, 1.6], [-.56, .9], [-.22, .06], [-.1, -.34]], false)); groove(.13, soft([[-.5, 1.62], [.1, 1.1], [.9, .98], [1.46, 1.2]], false)); for (const [x, y] of [[-.62, -1.34], [-1, -.86], [.3, -1.76]]) fill(c, HEWN, round(x, y, .13, 7));
+    });
+    teeth(c, HEWN, [[.3, 4.5], [12.7, 4.5]], 26, .32); worn(c, [0, 0, 13, 4.6], 60, 17, .13);
+  }),
   'mural-deck': { wide: 6, tall: 2.1, draw(c) {
     // a board from below: its sun is worn by nobody yet
     const nose = (m: number): P[] => Array.from({ length: 15 }, (_, i) => { const a = (i / 14 - .5) * Math.PI; return [2.96 + m * (1.94 + Math.cos(a) ** .8 * .84), 1.02 + m * Math.sin(a) * .6] as P; }), deck = [...nose(1), ...nose(-1)];
@@ -784,7 +805,7 @@ const marks: Record<string, ToonPicture> = {
     const chevron = (y: number, half: number, thick: number, colour: string): void => {
       const low = y + half * .82; inked(c, colour, [[1, y], [1 + half, low], [1 + half, low + thick], [1, y + thick], [1 - half, low + thick], [1 - half, low]], .07);
     };
-    inked(c, CORAL, [[1, .1], [1.88, 1.06], [1.36, .96], [1.3, 1.24], [1, .98], [.7, 1.24], [.64, .96], [.12, 1.06]], .07); chevron(1.2, .7, .38, YELLOW); chevron(1.84, .56, .32, WHITE);
+    inked(c, WHITE, [[1, .1], [1.88, 1.06], [1.36, .96], [1.3, 1.24], [1, .98], [.7, 1.24], [.64, .96], [.12, 1.06]], .07); chevron(1.2, .7, .38, YELLOW); chevron(1.84, .56, .32, WHITE); // (it lies on a coral carpet)
     worn(c, [.2, .4, 1.6, 2.2], 9, 3, .1);
   } },
   'mark-bend-right': { wide: 2.4, tall: 2.8, draw: bend },
