@@ -39,5 +39,11 @@ await withSkateRuntime(async ({ server, scene, level: stock }) => {
   const reach = Math.hypot(...seen(here)[0][0]); steady('as authored', here, reach);
   for (const turns of [[90], [-90], [90, 90], [-90, -90, -90]]) steady(`turned by ${turns.join(' and ')}`, edited(here, e => turns.forEach(deg => e.rotateSelection(deg))), reach);
   steady('grown by half', edited(here, e => e.applyScaleNoCommit(1.5, 1.5, 1.5, new Vector3(0, 40, -30))), reach * 1.5);
-  console.log('PASS a boulder\'s route, a hinge and a wheel with its buckets hold together when they are turned, scaled and given a yaw');
+
+  // --- a ferry on a slant: it swings along both directions at once ---
+  const { kineticPose } = await server.ssrLoadModule('/src/kineticPlatforms.ts'), at = (c, time) => { const axis = new Vector3(+(c.axis === 'x'), +(c.axis === 'y'), +(c.axis === 'z')).multiplyScalar(c.travelSign ?? 1), out = new Vector3(); kineticPose(new Vector3(), axis, c.amp, c.speed, c.phase, time, c.orbit, out); return out.toArray(); };
+  for (const ferry of [{ axis: 'x', amp: 8.9, orbit: [0, 1.4], phase: -Math.PI / 2, travelSign: -1 }, { axis: 'x', amp: 1.1, orbit: [0, 8.9], phase: -Math.PI / 2 }, { axis: 'x', amp: 5, orbit: [2, 3], phase: .7 }, { axis: 'y', amp: 0, orbit: [6, 2.4], phase: .4 }, { axis: 'z', amp: 0, orbit: [6, 2.4], phase: .4 }])
+    for (const turns of [[90], [-90], [90, 90], [90, 90, 90], [90, -90]]) { const before = { t: 'mover', p: [0, 6, 0], s: [4, 1, 4], speed: .62, ...ferry }, [after] = edited([before], e => turns.forEach(deg => e.rotateSelection(deg)));
+      for (const time of [0, 1.3, 4, 7.7]) near(at(after, time), turns.reduce(([x, y, z], deg) => deg === 90 ? [z, y, -x] : [-z, y, x], at(before, time)), `${JSON.stringify(ferry)} turned by ${turns.join(' and ')} at ${time} s`, 1e-6); }
+  console.log('PASS a boulder\'s route, a hinge, a wheel with its buckets and a ferry on a slant hold together when they are turned, scaled and given a yaw');
 });

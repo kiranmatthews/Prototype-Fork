@@ -7453,17 +7453,22 @@ export class Editor {
       // at a given time. Keep its clock intact, especially for ropes whose
       // swing and anchor travel may have separate phases.
       if (c.t === "mover" || c.t === "rail" || c.t === "ropeswing") {
-        const axis = c.axis ?? "x";
+        const axis = c.axis ?? "x", swing = c.amp ?? 4;
+        const slanted = c.t === "mover" && !!c.orbit && axis === "x" && swing > 0;
         if (axis !== "y") {
-          const reverse = (axis === "x" && deg === 90) || (axis === "z" && deg === -90);
+          const reverse = slanted || (axis === "x" && deg === 90) || (axis === "z" && deg === -90);
           const sign = (c.travelSign ?? 1) * (reverse ? -1 : 1);
-          c.axis = axis === "x" ? "z" : "x";
+          if (!slanted) c.axis = axis === "x" ? "z" : "x";
           if (sign < 0) c.travelSign = -1;
           else delete c.travelSign;
         }
         // An ellipse (kineticPose) knows no travelSign: its radii change places, and its deck starts a quarter
         // further on or back, or goes round the other way. So a wheel and its buckets stay together.
-        if (c.orbit) {
+        if (c.orbit && slanted) {
+          // A ferry that swings along X and Z at once stays on its axis; the two swings change places.
+          c.amp = c.orbit[1]; c.orbit = [c.orbit[0], swing];
+          if ((deg === 90) === (c.travelSign === -1)) { c.speed = -(c.speed ?? 0.6); c.phase = -(c.phase ?? 0); }
+        } else if (c.orbit) {
           c.orbit = [c.orbit[1], c.orbit[0]];
           if (axis === "x" && deg === 90 || axis === "z" && deg === -90) { c.speed = -(c.speed ?? 0.6); c.phase = Math.PI / 2 - (c.phase ?? 0); }
           else c.phase = (c.phase ?? 0) + (axis === "x" ? 1 : axis === "z" ? -1 : -Math.sign(deg)) * Math.PI / 2;
