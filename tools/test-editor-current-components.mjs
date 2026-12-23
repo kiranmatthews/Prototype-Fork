@@ -106,6 +106,16 @@ try {
     const select = row.querySelector("select"); select.value = "water"; select.dispatch("change");
     assert.equal(styled.data.components[0].solid, false); assert.ok(normalizeCustomLevelData(styled.data));
   });
+  check("a surface that returns the player can name the spot, which moves with the surface", () => {
+    const editor = editorFor({ t: "mesh", p: [10, 0, 0], vertices: [0, 0, 0, 3, 0, 0, 0, 0, -3], outOfBounds: true });
+    const c = editor.data.components[0]; editor.renderProps();
+    changeBoolean(editor, "choose the return spot", true); assert.deepEqual(c.to, [10, 0, 0]);
+    changeNumber(editor, "return z", 12); changeNumber(editor, "return yaw °", 90);
+    assert.deepEqual(c.to, [10, 0, 12]); assert.equal(c.exitYaw, 90);
+    setComponentPosition(c, [15, 2, -4]); assert.deepEqual(c.to, [15, 2, 8]);
+    assert.deepEqual(normalizeCustomLevelData(editor.data).components[0].to, [15, 2, 8]);
+    changeBoolean(editor, "return to safe ground", false); assert.equal(c.to, undefined); assert.equal(c.exitYaw, undefined);
+  });
   check("analytic loops resize mesh and ride profile together and reject circular-profile distortion", () => {
     const loop = { t: "mesh", p: [2, 1, -3], loopRadius: 10, loopOffset: 4, w: 8, ...createLoopMeshData(10, 8, 4) };
     const editor = editorFor(loop); editor.renderProps();

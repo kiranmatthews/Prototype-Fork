@@ -10844,7 +10844,14 @@ export class Player {
     this.recoveryCandidate.copy(this.pos);this.recoveryCandidateHeading.copy(this.axisF);
   }
 
-  private returnFromOutOfBounds(level:Level):void {
+  private returnFromOutOfBounds(level:Level,surface?:THREE.Object3D):void {
+    // A pool under a board leap can name the spot he comes back to. The last safe
+    // ground lies just before the lip, with too little road left for another try.
+    const spot=surface?.userData.returnSpot as {at:THREE.Vector3;yaw?:number}|undefined;
+    if(spot){
+      this.recoveryAnchor.copy(spot.at);
+      if(spot.yaw!==undefined){const yaw=THREE.MathUtils.degToRad(spot.yaw);this.recoveryHeading.set(Math.sin(yaw),0,-Math.cos(yaw));}
+    }
     // Out over a park's sea, he goes in with the game's own splash.
     const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
     if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
@@ -11263,7 +11270,7 @@ export class Player {
           this.groundHit = hit;
           this.surfaceName = hit.name;
           this.crateFloor = hit.crate ?? null;
-          if (hit.outOfBounds) { this.returnFromOutOfBounds(level); return; }
+          if (hit.outOfBounds) { this.returnFromOutOfBounds(level, hit.mesh); return; }
           if (hit.lethal) { this.die(); return; }
         } else if (carried) {
           this.state = 'air';
@@ -12596,7 +12603,7 @@ export class Player {
         walkableRiser(level.clamberSurfaces, this.pos.x, this.pos.z, stepFromX - this.pos.x, stepFromZ - this.pos.z, hit.y, this.pos.y)) {
       downWindow = STAIR_RISE;
     }
-    if(hit?.outOfBounds&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){this.returnFromOutOfBounds(level);return;}
+    if(hit?.outOfBounds&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){this.returnFromOutOfBounds(level,hit.mesh);return;}
     if(hit?.lethal&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){
       this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;
     }
@@ -12719,7 +12726,7 @@ export class Player {
       this.groundHit = hit;
       this.grounded = true;
       this.teeterPushT = 0;
-      if(hit.outOfBounds){this.returnFromOutOfBounds(level);return;}
+      if(hit.outOfBounds){this.returnFromOutOfBounds(level,hit.mesh);return;}
       if(hit.lethal){this.die();return;}
       this.surfaceName = hit.name;
       this.crateFloor = hit.crate ?? null;
@@ -13968,7 +13975,7 @@ export class Player {
     if (landNow) this.ledgeDropFall = false;
     let rollLanding = false;
     if (landNow && hit) {
-      if(hit.outOfBounds){this.returnFromOutOfBounds(level);return;}
+      if(hit.outOfBounds){this.returnFromOutOfBounds(level,hit.mesh);return;}
       if(hit.lethal){this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;}
       if (this.isBailing) {
         // A bail that existed BEFORE this surface contact owns it completely.

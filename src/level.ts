@@ -1050,8 +1050,8 @@ export interface CustomComponent {
   shoreSeaLevel?: number; // shoreProfile waterline; defaults to centerY - 1.41
   shorePhase?: number; // deterministic organic outline/height phase
   trick?: DeckTrickKind; // trickgate / trickrail requirement
-  to?: [number, number, number]; // returnportal destination feet point
-  exitYaw?: number; // returnportal outgoing heading in degrees (0 = -Z)
+  to?: [number, number, number]; // returnportal destination feet point; on an outOfBounds mesh, the spot the player comes back to instead of the last safe ground
+  exitYaw?: number; // returnportal outgoing heading in degrees (0 = -Z); on an outOfBounds mesh with `to`, the way the player then faces
   airOnly?: boolean; // returnportal only accepts an airborne player
   coverage?: number; // grindosaurus: fraction of spine that must be ridden to defeat it
   cameraPresentationOnly?: boolean; // camnode: framing without changing movement/input axes
@@ -7185,7 +7185,10 @@ export class Level {
     if (c.gravityTrack) mesh.userData.gravityTrack = true;
     if (c.lethal) mesh.userData.lethal = true;
     if (c.skateCamera) mesh.userData.skateCamera = true;
-    if (c.outOfBounds) {mesh.userData.outOfBounds = true;this.hasOutOfBoundsSurfaces = true;}
+    if (c.outOfBounds) {
+      mesh.userData.outOfBounds = true; this.hasOutOfBoundsSurfaces = true;
+      if (c.to) mesh.userData.returnSpot = { at: new THREE.Vector3(...c.to), yaw: c.exitYaw };
+    }
     if (c.loopRadius !== undefined) {
       this.loopMeshes.push(mesh);
       mesh.userData.loopKind = c.loopKind;

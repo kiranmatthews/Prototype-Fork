@@ -79,6 +79,13 @@ editable. Captured metric UVs and normals survive transforms. `tex: "solid"`
 explicitly requests an untextured surface; leaving `tex` absent retains each
 primitive's existing default.
 
+`outOfBounds: true` on a solid mesh turns it into a surface that returns the
+player: touching it ends the combo and puts him back on the last safe ground,
+with no life and no score lost. By default that is a place he stood on a moment
+before, close to the lip he came from. `to` (a feet point) names a fixed spot
+instead, and `exitYaw` (degrees, 0 = -Z) the way he then faces: for a pool under
+a gap that needs a run-up.
+
 A `rail` that draws its own tube and stands 0.3 m or more over the ground is a bar: a body does not
 pass through it. Met across his travel it is clambered over, up to 1.15 m high and only with somewhere to
 come down past it: a vault with a hand on the bar that takes about 0.9 s (a gather, up and over, down, and
@@ -216,7 +223,7 @@ These checks cover the format and resource-expansion paths exercised by the regr
 
 ## Editor audit and conversion limits
 
-The editor exposes native components, indexed mesh vertices, path knots and level-owned ocean/sand/foam controls. Moving an owner also moves its portal return point, timber support floor and shelf waterline. Search, responsive exclusive docks, persistent save/error feedback, bounded history and canonical working data keep editing state aligned with the preview and export. Numeric edits commit on change, blur or Enter; Escape and pointer interruption cancel unfinished gestures.
+The editor exposes native components, indexed mesh vertices, path knots and level-owned ocean/sand/foam controls. Moving an owner also moves its return point (portal, bonus lift or returning surface), timber support floor and shelf waterline. Search, responsive exclusive docks, persistent save/error feedback, bounded history and canonical working data keep editing state aligned with the preview and export. Numeric edits commit on change, blur or Enter; Escape and pointer interruption cancel unfinished gestures.
 
 The audit adds gameplay-preserving representations for campaign maps, bonus entrances, traffic roads, continuous coast blockers, tumble volumes, irregular ground triangles and curved oceans. Runtime tests cover collisions, gaps, transforms and the supported gameplay relationships. The diagnostic `--strict-hand-built` object comparison still reports differences for legacy hand-coded scenes: some custom material/theme effects and manually emitted visual-only scenery do not have complete capture parity. Opening and closing without editing retains the original built level exactly. Do not interpret the ordinary round-trip suite as proof of pixel-identical conversion of every legacy scene.
 
