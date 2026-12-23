@@ -365,7 +365,7 @@ function buildComponents(): CustomComponent[] {
   kit.checkpoint(262, 2.4, 'Above the hairpins');
   kit.checkpoint(526, 2.4, 'Between the first and the second');
   kit.checkpoint(884, -2.4, 'Into the gorge');
-  kit.checkpoint(1130, 2.4, 'The long straight');
+  kit.checkpoint(1130, 2.7, 'The long straight');
   kit.add({ t: 'clock', p: kit.point(23, 2.4, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }

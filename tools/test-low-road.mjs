@@ -91,7 +91,7 @@ async function rules() {
   const tap = roll({ v: 26, brake: .1, seconds: 2 }), hold = roll({ v: 26, brake: 1, seconds: 2 });
   assert.ok(tap.slide > .05 && tap.slide < .5 && hold.slide > tap.slide + .3, `a tap is a short slide (${tap.slide.toFixed(2)} s), a hold a long one (${hold.slide.toFixed(2)} s)`);
   assert.equal(tap.ride.depth, 0, 'and both come back');
-  // 27 m/s round forty-odd metres asks for 17 m/s²: more than anybody has standing up
+  // 24 m/s round 43 m asks for 13.4 m/s²: more than anybody holds standing up (9), less than a slide does (15)
   const hard = 1 / 43, into = at => Math.max(-1, Math.min(1, .5 - at.u * .4 - at.drift * .3));
   const stood = roll({ v: 24, bend: hard, slope: .14, steer: into, seconds: 2.2 }), folded = roll({ v: 24, bend: hard, slope: .14, tuck: 1, steer: into, seconds: 2.2 });
   const across = roll({ v: 24, bend: hard, slope: .14, brake: 2.2, steer: into, seconds: 2.2 });
@@ -176,6 +176,10 @@ async function rules() {
   assert.ok(behind.him.s - behind.cart.s > m.ROAD_TRAFFIC.apart - 1 && told[0] === 'horn' && !told.includes('hit') && !told.includes('against'), `a cart he has overtaken stops behind him: ${told.join(' ')} ${(behind.him.s - behind.cart.s).toFixed(1)} m`);
   behind.him.v = 4.5; let closest = 99; for (let t = 0; t < 9; t += DT) { behind.step(); closest = Math.min(closest, behind.him.s - behind.cart.s); }
   assert.ok(closest > m.ROAD_TRAFFIC.apart - 1.5 && behind.him.s - behind.cart.s < 16, `and follows him at a distance: ${closest.toFixed(1)} m`);
+  const last = one({ kind: 'cart', at: 740, way: 'down', speed: 12.5 }, { s: 640, u: -2.6 });
+  while (last.him.s < 760) last.step();
+  last.him.v = 0; for (let t = 0; t < 9; t += DT) last.step();
+  assert.ok(last.cart.phase === 'driving' && last.cart.v < .05 && last.cart.s > 788 && last.cart.s < 796, `where the road ends it stops: ${last.cart.s.toFixed(1)} of 800 m`);
   const other = one({ kind: 'cart', at: 200, way: 'up', speed: 14 }, { u: -2.4 });
   while (other.him.s < 160) other.step();
   Object.assign(other.him, { u: -6.5, v: 0, up: false });
@@ -189,7 +193,7 @@ async function rules() {
   const queue = new m.RoadTraffic([coming(200), coming(225), coming(250, 10)], 800, 3.75), stander = { s: 186, u: -1.95, v: 0, lift: 0, up: true, afoot: false, swinging: false };
   queue.reset(0); let least = 99;
   for (let t = 0; t < 30; t += DT) { queue.step(DT, stander); const [a, b, c] = queue.carts.map(cart => cart.phase === 'driving' ? cart.s : NaN); for (const gap of [b - a, c - b]) if (gap - size.long < least) least = gap - size.long; }
-  assert.ok(queue.carts.every(cart => cart.phase === 'driving' && Math.abs(cart.v) < .01) && least > 1, `they wait a length apart: ${queue.carts.map(cart => `${cart.phase} at ${cart.s.toFixed(1)}`)}, ${least.toFixed(1)} m between them`);
+  assert.ok(queue.carts.every(cart => cart.phase === 'driving' && Math.abs(cart.v) < .01) && least > 1.5, `they wait two metres apart: ${queue.carts.map(cart => `${cart.phase} at ${cart.s.toFixed(1)}`)}, ${least.toFixed(1)} m between them`);
   const works = new m.RoadTraffic([coming(260), { kind: 'cones', at: 296, side: -1, length: 42 }], 800, 3.75), driver = works.carts[0], comer = { ...stander, s: 40, u: 2.4, v: 26 };
   works.reset(0); let round = -9, back = null;
   for (let t = 0; t < 9; t += DT) {
@@ -198,6 +202,30 @@ async function rules() {
     round = Math.max(round, driver.u); if (back === null && driver.s <= comer.s + 6) back = driver.u;
   }
   assert.ok(round > .4 && back < -1.6, `round the roadworks and back into its own lane: ${round.toFixed(1)} and ${back?.toFixed(1)} m across`);
+
+  // One that comes up behind a cart he has just run into stops clear of it. Two that come to roadworks from both ends go
+  // through one after the other, and the one that would go round waits for him as well if he stands on the open side.
+  const heap = new m.RoadTraffic([{ kind: 'cart', at: 300, way: 'down', speed: 12.5 }, { kind: 'cart', at: 310, way: 'down', speed: 8 }], 800, 3.75), [late, slow] = heap.carts, wild = { ...stander, s: 290, u: 1.2, v: 25 };
+  heap.reset(0); Object.assign(slow, { phase: 'driving', s: 297, u: 1.95, v: 8 }); Object.assign(late, { phase: 'driving', s: 287.3, u: 1.95, v: 12.5, passed: true });
+  let thrown = -1, gap = 99;
+  for (let t = 0; t < 7; t += DT) {
+    if (thrown >= 0) { thrown += DT; Object.assign(wild, { v: Math.max(0, wild.v - 9 * DT), up: false, down: thrown < 2.5, afoot: thrown >= 2.5 }); }
+    wild.s += wild.v * DT; if (heap.step(DT, wild).some(e => e.kind === 'hit')) { thrown = 0; wild.v = 14; wild.u = .2; }
+    gap = Math.min(gap, slow.s - late.s - size.long);
+  }
+  assert.ok(thrown > 0 && gap > .15, `the one behind stops short of the one he struck: ${gap.toFixed(2)} m`);
+  const lane = { kind: 'cones', at: 296, side: -1, length: 42 };
+  for (const [from, to] of [[262, 372], [280, 360], [240, 400], [300, 366]]) {
+    const both = new m.RoadTraffic([lane, { kind: 'cart', at: 500, way: 'down', speed: 7.5 }, { kind: 'cart', at: 500, way: 'up', speed: 15 }], 800, 3.75), [down, up] = both.carts;
+    both.reset(0); Object.assign(down, { phase: 'driving', s: from, u: 1.95, v: 7.5 }); Object.assign(up, { phase: 'driving', s: to, u: -1.95, v: -15 });
+    for (let t = 0; t < 30; t += DT) { both.step(DT, { ...stander, s: 150, u: 3.2 }); assert.ok(Math.abs(down.s - up.s) > size.long || Math.abs(down.u - up.u) > size.wide - .02, `one at a time: ${down.s.toFixed(0)} and ${up.s.toFixed(0)} m`); }
+    assert.ok(down.s > 360 && up.s < 280, `and neither keeps the other waiting for good: ${down.s.toFixed(0)} and ${up.s.toFixed(0)} m`);
+  }
+  for (const [s, u] of [[330, 1.95], [340, 1.2], [345, 1.95], [350, 1.6], [354, .4]]) {
+    const alone = new m.RoadTraffic([lane, coming(380, 15)], 800, 3.75), him = { ...stander, s: 250, u, v: 16 }; alone.reset(200); let near = 99;
+    for (let t = 0; t < 25; t += DT) { if (him.s > s) him.v = 0; him.s += him.v * DT; assert.ok(!alone.step(DT, him).some(e => e.kind === 'hit' || e.kind === 'against'), `nobody is run down where a cart comes round roadworks: ${s} m, ${u} m across`); near = Math.min(near, alone.carts[0].phase === 'driving' ? alone.carts[0].s - him.s : 99); }
+    assert.ok(near > 4 && near < 60, `it stops before him: ${near.toFixed(1)} m`);
+  }
 }
 
 /** How far across the road he may be by the time he is there: what is coming, creeping or lying within sight of him. */
@@ -243,7 +271,7 @@ async function road(name) {
     const { Level, findLevel, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
     const { isCampaignLevel } = await server.ssrLoadModule('/src/campaign.ts');
     const { ROAD_FALL } = await server.ssrLoadModule('/src/downhill/fall.ts');
-    const { ROAD_TRAFFIC, RoadTraffic } = await server.ssrLoadModule('/src/downhill/traffic.ts');
+    const { ROAD_TRAFFIC, RoadTraffic, cratesOn } = await server.ssrLoadModule('/src/downhill/traffic.ts');
     const { DownhillCamera } = await server.ssrLoadModule('/src/downhill/camera.ts');
     const tuning = JSON.stringify(TUNING);
     for (let i = 0; i < 30; i++) { p.step(DT, makeInput({ moveY: 1 }), stock); stock.update(DT); }
@@ -323,20 +351,49 @@ async function road(name) {
 
     const traffic = level.roadTraffic, [gate] = all('gate'), end = line.locate(gate.p[0], gate.p[2], -1, { s: 0, u: 0 }).s; level.roadTraffic = null;
     // ---- who else is on it ----------------------------------------------------------
-    // Whatever his pace, no cart in sight of him drives through another, through a crate or through roadworks.
-    const crates = [...all('crate'), ...all('checkpoint')].map(c => line.locate(c.p[0], c.p[2], -1, { s: 0, u: 0 })), { long, wide } = ROAD_TRAFFIC.cart;
+    // However he rides, stands about and falls, no cart drives through another, through a crate, a cone or a stone that has come
+    // down, or into him. Ridden at every steady pace, and by two dozen who do a bit of everything.
+    const crates = cratesOn(line, data.components), { long, wide } = ROAD_TRAFFIC.cart, body = ROAD_TRAFFIC.rider;
     const within = (a, b, along, across) => Math.abs(a.s - b.s) < along && Math.abs(a.u - b.u) < across;
-    for (let v = 14; v <= 34; v += 2) {
-      const rules = new RoadTraffic(data.downhill.traffic, line.length, line.halfWidth), him = { s: 10, u: 0, v, lift: 9, up: true, afoot: false, swinging: false };
-      for (rules.reset(10); him.s < end; him.s += v * DT) {
-        rules.step(DT, him); const out = rules.carts.filter(cart => cart.phase === 'driving' && cart.s < him.s + 150);
+    const meet = (who, from, seconds, hands) => {
+      const rules = new RoadTraffic(data.downhill.traffic, line.length, line.halfWidth, crates), him = { s: from, u: 0, v: 0, lift: 0, up: true, afoot: false, down: false, swinging: false };
+      rules.reset(from);
+      for (let t = 0; t < seconds && him.s < end; t += DT) {
+        hands(him, t); him.s += him.v * DT;
+        for (const { kind, cart } of rules.step(DT, him)) {
+          if (kind === 'hit') { hands.struck?.(him, cart); him.v *= .4; }
+          else if (kind === 'against') { // (as the game does it: out at its nearest side)
+            const ds = him.s - cart.s, du = him.u - cart.u, along = long / 2 + body - Math.abs(ds), across = wide / 2 + body - Math.abs(du);
+            if (along < across) { him.s += Math.sign(ds || -1) * along; him.v = 0; } else him.u += Math.sign(du || 1) * across;
+          }
+        }
+        const out = rules.carts.filter(cart => cart.phase === 'driving' || cart.phase === 'hit');
         for (const cart of out) {
-          const what = `the cart at ${cart.s.toFixed(0)} m, ${cart.u.toFixed(1)} m across, ${(cart.s - him.s).toFixed(0)} m before a rider at ${v} m/s, drives through`;
-          assert.ok(!crates.some(box => box.s > him.s && within(cart, box, long / 2 + .4, wide / 2 + .35)), `${what} a crate`);
-          assert.ok(!rules.cones.some(cone => within(cart, { s: cone.s0, u: cone.u0 }, long / 2, wide / 2)), `${what} a cone`);
-          assert.ok(!out.some(other => other !== cart && within(cart, other, long, wide)), `${what} another`);
+          const what = `the ${cart.meeting.way} cart at ${cart.s.toFixed(1)} m, ${cart.u.toFixed(1)} m across, drives through`, whom = `(${who}, now at ${him.s.toFixed(0)} m)`;
+          const crate = crates.find(box => box.s > him.s - 3 && within(cart, box, long / 2 + box.half - .03, wide / 2 + box.half - .03));
+          assert.ok(!crate, `${what} the crate at ${crate?.s.toFixed(0)} m ${whom}`);
+          assert.ok(!rules.cones.some(cone => cone.flung < 0 && within(cart, { s: cone.s0, u: cone.u0 }, long / 2, wide / 2)), `${what} a cone ${whom}`);
+          assert.ok(!rules.stones.some(fall => fall.rolling >= 0 && fall.stones.some(stone => stone.r >= ROAD_TRAFFIC.trip && stone.hop < .1 && within(cart, stone, long / 2 + stone.r * .7, wide / 2 + stone.r * .7))), `${what} a stone ${whom}`);
+          assert.ok(!out.some(other => other !== cart && within(cart, other, long - .02, wide - .02)), `${what} another ${whom}`);
+          assert.ok(him.lift > 2 || cart.phase === 'hit' && cart.shaken > .5 || !within(cart, him, long / 2 - .1, wide / 2 - .1), `${what} him, ${him.up ? 'riding' : him.down ? 'lying' : 'on foot'} ${whom}`);
         }
       }
+    };
+    for (let v = 8; v <= 36; v += 2) meet(`a rider at ${v} m/s`, 10, 240, him => { him.v = v; him.lift = 9; });
+    for (let n = 0; n < 24; n++) {
+      let seed = n * 7919 + 5, want = 22, aim = 0, until = 0, down = -1;
+      const roll = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = Math.imul(seed ^ seed >>> 15, seed | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+      const hands = (him, t) => {
+        if (down >= 0) { // thrown and sliding, then on his feet, then off again
+          down += DT; him.v = Math.max(0, him.v - 9 * DT); if (down > 5.5) { down = -1; until = t; }
+        } else {
+          if (t >= until) { until = t + 1 + roll() * (n % 3 ? 5 : 12); want = roll() < .3 ? roll() * 6 * (n % 3 ? 1 : 0) : 12 + roll() * 22; aim = (roll() - .5) * 2 * (line.halfWidth - .4); if (roll() < .12) down = 0; }
+          him.v += Math.max(-9 * DT, Math.min(5 * DT, want - him.v)); if (him.v > 1) him.u += Math.max(-4 * DT, Math.min(4 * DT, aim - him.u));
+        }
+        him.down = down >= 0 && down < 2.5; him.afoot = down >= 2.5 || down < 0 && him.v < .05 && want < .05; him.up = !him.down && !him.afoot;
+      };
+      hands.struck = (him, cart) => { down = 0; him.s = cart.s + Math.sign(him.s - cart.s || -1) * (long / 2 + .8); };
+      meet(`rider ${n}`, [10, ...all('checkpoint').map(c => line.locate(c.p[0], c.p[2], -1, { s: 0, u: 0 }).s)][n % 5], 240, hands);
     }
 
     // ---- over the line ------------------------------------------------------------
@@ -623,6 +680,15 @@ async function road(name) {
       level.roadTraffic = { step: (_, rider) => Math.abs(rider.s - 380) < 2.15 && Math.abs(rider.u + 1.95) < 1.45 ? [{ kind: 'against', cart: parked }] : [], update() {}, reset() {}, dispose() {} };
       for (let i = 0; i < 90; i++) { step(makeInput({ moveY: 1 })); const at = where(); if (Math.abs(at.u + 1.95) < 1.1) least = Math.min(least, Math.abs(at.s - 380)); }
       level.roadTraffic = null; assert.ok(least > 1.7 && least < 3, `he walks up to a cart and no farther: ${least.toFixed(2)} m from its middle`);
+      // Whoever trips in front of one slides up to its bumper at the most. It does not drive over him or stop on him.
+      for (const [v, before] of [[12, 15], [22, 15], [22, 25], [30, 18]]) {
+        level.roadTraffic = traffic; place(540, -1.95, v); const { carts } = traffic.rules, cart = carts.find(cart => cart.meeting.way === 'up');
+        for (const other of carts) other.phase = 'gone';
+        Object.assign(cart, { phase: 'driving', s: where().s + before, u: -1.95, v: -15, passed: false, shaken: 0, gap: before }); p.bail(v, 'trip', v);
+        for (let t = 0; t < 5; t += DT) { step(makeInput()); const at = where(); if (p.isBailing && cart.phase === 'driving') assert.ok(!within(cart, at, long / 2 - .1, wide / 2 - .1), `tripped at ${v} m/s ${before} m before it he ends up under a cart: ${at.s.toFixed(1)}, and it at ${cart.s.toFixed(1)}`); }
+        assert.ok(p.state !== 'dead' && Math.abs(where().s - 540) < 60, 'and it costs him nothing more');
+      }
+      level.roadTraffic = null;
     }
   }, {});
 }

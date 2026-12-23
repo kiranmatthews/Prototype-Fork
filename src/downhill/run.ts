@@ -12,7 +12,7 @@ export class DownhillRun implements DownhillPlace {
   readonly fall = new RoadFall();
   readonly spot: RoadSpot = { s: -1, u: 0 };
   readonly controls: DownhillControls = { steer: 0, tuck: 0, brake: false };
-  /** 0 the ordinary board .. 1 wholly by the road's rules. Kept through an air, dropped by any other footing. */
+  /** 0 the ordinary board .. 1 wholly by the road's rules. Kept through an air, a grind and a fall, dropped by any other footing. */
   weight = 0;
   speed = 0;
   /** 1 he faces straight down the road .. -1 straight up it. */

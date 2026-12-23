@@ -2226,7 +2226,7 @@ export class Player {
   private static readonly RAG_IMPULSE = new THREE.Vector3();
   private static readonly RAG_TRAVEL = new THREE.Vector3();
   private static readonly RAG_WORLD_SPIN = new THREE.Vector3();
-  private static readonly ROAD_RIDER: RoadRider = { s: 0, u: 0, v: 0, lift: 0, up: false, afoot: false, swinging: false };
+  private static readonly ROAD_RIDER: RoadRider = { s: 0, u: 0, v: 0, lift: 0, up: false, afoot: false, down: false, swinging: false };
   private static readonly ROAD_TOUCH = new THREE.Vector3();
   private static readonly RAG_LOCAL_NORMAL = new THREE.Vector3();
   private static readonly RAG_PIVOT_BASE = new THREE.Vector3();
@@ -13227,6 +13227,7 @@ export class Player {
     const mounted = (this.freeSkate || this.airFromSkate) && !run.over;
     rider.up = mounted && !this.isBailing && this.invulnTimer <= 0;
     rider.afoot = !mounted && !this.isBailing;
+    rider.down = this.isBailing;
     rider.swinging = (this.spinning || this.invincible) && !run.over;
     for (const event of traffic.step(dt, rider)) {
       if (event.kind === 'close') {
@@ -13263,13 +13264,19 @@ export class Player {
     this.sound.hit('metal', 1);
   }
 
-  /** A cart is solid for whoever walks or rolls up to it: he is set back out at its nearest side, and stops there. */
+  /** A cart is solid for whoever walks, rolls or slides up to it: he is set back out at its nearest side, and stops there. */
   private leanOnCart(cart: RoadCart): void {
-    const { road, spot } = this.downhill!, { cart: size, rider: body } = ROAD_TRAFFIC, h = road.heading(spot.s);
+    const { road, spot } = this.downhill!, { cart: size } = ROAD_TRAFFIC, body = this.isBailing ? ROAD_TRAFFIC.body : ROAD_TRAFFIC.rider, h = road.heading(spot.s);
     const ds = spot.s - cart.s, du = spot.u - cart.u, along = size.long / 2 + body - Math.abs(ds), across = size.wide / 2 + body - Math.abs(du);
     const end = along < across, side = (end ? ds : du) < 0 ? -1 : 1, out = end ? along : across;
     const x = (end ? Math.sin(h) : Math.cos(h)) * side, z = (end ? -Math.cos(h) : Math.sin(h)) * side;
-    this.pos.x += x * out; this.pos.z += z * out;
+    // (a body is not snatched out from under a bumper, it is pushed)
+    const back = this.isBailing ? Math.min(out, .15) : out;
+    this.pos.x += x * back; this.pos.z += z * back;
+    if (this.isBailing) {
+      if (this.resolveBailWallImpact(x, z)) return;
+      if (this.ragActive && this.articulated?.active) this.articulated.body.stopAgainst(x, z);
+    }
     this.speed *= 1 + Math.min(0, this.axisF.x * x + this.axisF.z * z);
     const walk = this.walkVelocity, into = walk.x * x + walk.z * z;
     if (into < 0) { walk.x -= x * into; walk.z -= z * into; }

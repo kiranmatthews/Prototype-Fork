@@ -4,7 +4,7 @@ import { sfx } from '../audio';
 import type { CartDriver } from '../golf-cart/model';
 import { clamp, mix } from './course';
 import type { DownhillRoad } from './road';
-import { ROAD_TRAFFIC, RoadTraffic, type RoadCart, type RoadEvent, type RoadMeeting, type RoadRider } from './traffic';
+import { ROAD_TRAFFIC, RoadTraffic, type RoadCart, type RoadCrate, type RoadEvent, type RoadMeeting, type RoadRider } from './traffic';
 
 /** The height of the ground under a place, looking down from a little above `y`. Null where there is none. */
 type Ground = (x: number, y: number, z: number) => number | null;
@@ -144,9 +144,9 @@ export class RoadTrafficView {
   private near = -1;
   private disposed = false;
 
-  constructor(private readonly road: DownhillRoad, meetings: readonly RoadMeeting[], private readonly ground: Ground) {
+  constructor(private readonly road: DownhillRoad, meetings: readonly RoadMeeting[], crates: readonly RoadCrate[], private readonly ground: Ground) {
     this.group.name = 'Road traffic';
-    this.rules = new RoadTraffic(meetings, road.length, road.halfWidth);
+    this.rules = new RoadTraffic(meetings, road.length, road.halfWidth, crates);
     const stones = this.rules.stones.flatMap(fall => fall.stones), { cones } = this.rules;
     const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string) => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);
@@ -312,7 +312,7 @@ export class RoadTrafficView {
       const rattle = cart.shaken * cart.shaken, bounce = .012 * Math.sin(cart.driven * 2.3) * clamp(Math.abs(cart.v) / 6);
       pose.at.y += bounce + rattle * .1 * Math.abs(Math.sin(this.time * 15));
       const slope = Math.atan(road.fall(cart.s)) * (up ? 1 : -1);
-      TURN.set(slope + rattle * .14 * Math.sin(this.time * 19), (up ? Math.PI : 0) - road.heading(cart.s) - cart.steer * .1, cart.steer * .05 + rattle * .06 * Math.sin(this.time * 13));
+      TURN.set(slope + rattle * .14 * Math.sin(this.time * 19), (up ? Math.PI : 0) - road.heading(cart.s) - cart.turn, cart.steer * .05 + rattle * .06 * Math.sin(this.time * 13));
       pose.turn.setFromEuler(TURN);
     }
     if (!model.placed) { model.placed = true; pose.drop(); }

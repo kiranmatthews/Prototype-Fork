@@ -7,7 +7,7 @@ import { blend, brushwork, dice, noise, onGrain, round, shade, tint, under, type
  *
  * Everything is gathered by the stretch of road it stands on, into one mesh for each way of taking the light, so
  * thousands of tufts cost a few dozen draws and a stretch behind him is left out whole.
- * Only the rail is solid. A body falling past the rest goes through it. */
+ * Only the guardrail, the barrier and a fallen bone are solid. A body falling past the rest goes through it. */
 
 type V3 = Point3;
 const plus = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];

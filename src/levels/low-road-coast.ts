@@ -26,7 +26,7 @@ const PIECES: RoadPiece[] = [
 /** Straight north is -Z; the painted sun stands thirty degrees right of it, and the last third of this road runs at it. */
 export const COAST_ROAD = new DownhillCourse(PIECES, { at: [0, 178, 0] });
 export const COAST_FINISH = 1088;
-/** The height of the sea. The road starts 258 m above it and ends 47. */
+/** The height of the sea. The road starts 258 m above it and ends 44. */
 const SEA = -80;
 /** Toward the sun: where the painted one stands, thirty degrees right of straight north, but fifteen degrees up, so
  * the road still takes some of its light. */
@@ -345,7 +345,7 @@ function stock(kit: RoadKit): void {
   for (let s = 104; s < 130; s += 6) kit.add({ t: 'wumpa', p: kit.point(s, -(HALF + .42), 1.75), grp: 8 });
   crate(232, 3.1); crate(236, 3.2);
   crate(300, -3.2); crate(479, -3); crate(483, -3.1);
-  crate(646, 3); crate(766, -3.1); crate(770, -3.2); crate(862, -3.2, 'life');
+  crate(646, 3); crate(766, -3.1); crate(770, -3.2); crate(880, -3.2, 'life');
 }
 
 /** Who else is on the road, and where he meets them. One thing at a time, each with a way past it that is the good line,
@@ -373,7 +373,7 @@ function buildComponents(): CustomComponent[] {
   dress(kit); stock(kit);
   kit.spine();
   kit.finish(COAST_FINISH);
-  // Each on a straight, a stride to one side of the good line, with room ahead for a rider who starts there from rest.
+  // Each on a straight, a stride to one side of the good line, with room ahead for a rider who is put back there at 14 m/s.
   kit.checkpoint(178, 1.7, 'Above the first drop');
   kit.checkpoint(349, 1.3, 'Past the first trees');
   kit.checkpoint(487, -1.5, 'Out of the gap');
