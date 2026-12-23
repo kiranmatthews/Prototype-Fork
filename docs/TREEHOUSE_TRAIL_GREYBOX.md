@@ -7,6 +7,10 @@ the treetops, and home on the board. It is the first course after the tutorial, 
 The data is [`src/levels/treehouse-trail-greybox.json`](../src/levels/treehouse-trail-greybox.json). Edit that file, by hand
 or with the in-game editor. Each section is an editor group.
 
+An edit of the earlier copy that a browser still keeps moves aside as a level of its own, *Old Treehouse Trail*. It would hide
+this layout otherwise. Next to an edit of this one it nearly fills the room a browser has for levels, so delete it once it has
+served.
+
 ## The idea
 
 **The first picture shows the last place.** From the beach where he starts he sees a giant golden tree with a stair winding
