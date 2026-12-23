@@ -49,6 +49,7 @@ const paints: Record<string, ToonLook> = {
   // ---- walls and trims
   stone: { colour: '#dac0a8', pattern: { kind: 'masonry', a: STONE, b: DARK, cell: .55 } }, 'stone-pale': { colour: '#dac0a8', pattern: { kind: 'masonry', a: '#dcc7a4', b: '#b59d79', cell: .5 } },
   trim: { colour: CREAM, slab: [2.4, 1.2], dark: .2 }, white: { colour: '#f7eedd', stains: false }, cream: { colour: CREAM }, teal: { colour: '#3fb3a9' }, navy: { colour: '#2f5a73' }, coral: { colour: '#e57f61' }, yellow: { colour: '#eab955' }, mint: { colour: MINT }, dark: { colour: DARK },
+  'judge-moss': { colour: '#71a891' }, 'judge-sol': { colour: '#e8b55b' }, 'judge-voss': { colour: '#bc5d48' }, driftwood: { colour: '#c9bfae', stains: false }, husk: { colour: '#7d5233', stains: false },
   tread: { colour: '#e8d6b4' }, riser: { colour: '#c9b48f' }, 'tread-dark': { colour: '#8a8394' }, 'riser-dark': { colour: '#5f5969' },
   carved: { colour: '#dac0a8', pattern: { kind: 'lozenge', a: '#8a5a38', b: '#6b4329', c: '#c58f4b', cell: .6 }, uv: true }, bamboo: { colour: '#d8b565', slab: [10, .62], line: .07, dark: .35, stains: false }, timber: { colour: '#9a6a45', stains: false }, thatch: { colour: '#c9a35c', slab: [.3, 1.2], line: .05, dark: .3, stains: false },
   // ---- awnings and parasols (stiff: what moves in the wind is a cloth)
