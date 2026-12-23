@@ -2,9 +2,9 @@
 // The beat:  LONG lands · ramp up, rest · the PIPE (tap in the air) · deck · S · wide deck (a turtle, one TNT) · S · S · LONG into the gorge
 // Beside it: down through a gap in her side, along the bottom boards and up again: some crates, and the way on for whoever never finds the tap.
 import { COLOR, line, mix, rand, smooth } from '../coast.mjs';
-import { C as T, W, fall, sin, cos, PI, abs, sister, wall, palms, skin, corals, surf } from '../sea.mjs';
+import { C as T, sin, cos, PI, abs, sister, wall, palms, skin, corals } from '../sea.mjs';
 import { C, frame, pier, sheet, tube, gable } from '../shapes.mjs';
-import { BAY, patches, quay } from './04-village.mjs';
+import { BAY, patches, quay, closed } from './04-village.mjs';
 
 /** The boat on the slip, bow to the land: ribs, rails and stem, planked at the bow and along the bottom only. `F` lies amidships at the height of her rails, looking to the bow. */
 function ship(k, F, { L = 46, B = 11.6, D = 3.4 } = {}) {
@@ -45,30 +45,30 @@ function treads(k, lip, y, half = 5.9) {
 }
 
 export default { id: 'yard', name: 'The Boatyard', spine: [[37, 0], [26, 45], [21, 0]], parts(k, a, b) {
-  const m = v => a + v, y = 3, lip = m(21.5), mid = lip + 5;
+  const m = v => a + v, y = 3, low = 2.5, lip = m(21.5), mid = lip + 5;
   // the bay goes on; on the land side it runs up onto a slip of sand, where her bow lies
   skin(k, a, b, [[a, -26], [m(37), -20], [b, -20]], [[a, 48], [m(30), 48], [m(48), 34], [b, 20]], (s, u) => BAY.y(s)(u), { cuts: 12, step: 5, color: T.pale, nm: 'lagoon floor', tint: (s, u) => BAY.tint(s, u) });
   const slope = (s, u, foot) => mix(3.4, -2.5, smooth((u + 46) / (foot + 46))) + sin(s * .23 + u * .1) * .14; for (const [s0, s1, foot] of [[m(2), m(38), -15], [m(56), b + 3, -19]]) skin(k, s0, s1, s => -60, s => foot, (s, u) => slope(s, u, foot), { cuts: 10, step: 5, beachSand: true, nm: 'slip' });
   corals(k, m(4), b - 4, -12, 20, -2.2, 3);
   // up the slip to the pipe; the boards end where the pipe's own decks begin
-  quay(k, m(1.2), m(17.5), [[m(1.2), 2.6], [m(4.4), 2.6], [m(8), y], [m(17.5), y]], { w: 8, ends: [1, 0] }); k.checkpoint(m(14.6), -3, y, 'The Boatyard');
+  quay(k, m(1.2), m(17.5), [[m(1.2), low], [m(7.4), y], [m(17.5), y]], { w: 8, ends: [1, 0], solid: true }); k.checkpoint(m(14.6), -3, y, 'The Boatyard');
   k.crosspipe(lip, y, { color: C.timber, nm: 'belly of the boat' }); belly(k, lip, y, [-4.8, -2.4, 0, 2.4, 4.8]); treads(k, lip, y);
   ship(k, frame(k, mid, 0, y + .2, { turn: 90 })); gable(k, m(7.6), m(45.1), y, { half: 10.5, eave: 7.6, ridge: 13, color: '#b8563f' }); // (its posts stand before, behind and beyond the boat, none in her)
   for (const [s0, s1, A, B] of [[m(8.6), m(17.4), -.2, -.05], [m(35.6), m(43), .05, .2]]) for (const q of [-1, 1]) { pier(k, (s0 + s1) / 2, q * 4, q * 14, y, { w: s1 - s0, base: -2.8, ...thin, nm: 'working floor' }); k.add({ t: 'platform', p: k.p((s0 + s1 + A + B) / 2, q * 9.1, .36), s: [10.3, 4.56, s1 - s0 + B - A], yaw: k.yaw((s0 + s1) / 2), invisible: true, edgeGrinding: false, nm: 'working floor (solid down to the bottom)' }); } // (a little larger than the trestle, so that no swimmer hangs on its legs; not towards the gangway, where it would stand in his way)
   for (const [s0, s1] of [[m(8.6), m(17.4)], [m(35.6), m(43)]]) { const F = frame(k, (s0 + s1) / 2, 0, y + .03), h = (s1 - s0) / 2; sheet(k, [[-h - .8, 4.2], [-h - .001, 4.2], [-h, 14], [h, 14], [h + .001, 4.2], [h + .8, 4.2]].map(([e, w]) => [-w, -4.1, 4.1, w].map(u => F([u, 0, e]))), { solid: true, invisible: true, doubleSided: false, castShadow: false, tex: 'plank', color: COLOR.board, nm: 'working floors (they bear him, over the ends of their legs)' }); } // (on the way it begins a step before the corner legs)
   // the way through her on foot: down between the ribs, along the bottom boards, up again
   pier(k, mid, -13.6, -6, .02, { w: 4.2, posts: false, ...thin, nm: 'bottom boards' }); { const [A, B] = [[mid - 4.45, -9.4], [mid - 3.3, -14.2]].map(q => k.p(...q, 0)), dx = B[0] - A[0], dz = B[2] - A[2]; k.add({ t: 'platform', p: [(A[0] + B[0]) / 2, .1, (A[2] + B[2]) / 2], s: [.7, 4, Math.hypot(dx, dz)], yaw: Math.atan2(-dx, -dz) * 180 / PI, invisible: true, edgeGrinding: false, nm: 'rim of the boat (a swimmer climbs in over it)' }); } gangway(k, [[m(16), y + .05], [m(17.9), y + .05], [mid - 1.9, .04], [mid + 1.3, .04], [m(34.9), y + .05], [m(37), y + .05]], -7.5, 2.8); // (its two ends lie on the floors, so that he walks over their edges and legs; at the bottom there is room to turn off to the crates)
-  for (const [v0, v1, top] of [[m(28.5), m(30.4), .1], [m(30.4), m(32.6), .86], [m(32.6), m(35.7), 1.75]]) k.add({ t: 'platform', p: k.p((v0 + v1) / 2, -7.475, top / 2 - 1), s: [2.95, top + 2, v1 - v0], yaw: k.yaw((v0 + v1) / 2), invisible: true, edgeGrinding: false, nm: 'under the gangway (solid)' }); // (it is closed below: a swimmer under it would find no hold, there are planks over his head)
+  for (const [v0, v1, top] of [[m(28.5), m(30.4), .1], [m(30.4), m(32.6), .86], [m(32.6), m(35.7), 1.75]]) k.add({ t: 'platform', p: k.p((v0 + v1) / 2, -7.475, top / 2 - 1), s: [2.95, top + 2, v1 - v0], yaw: k.yaw((v0 + v1) / 2), invisible: true, edgeGrinding: false, nm: 'under the gangway (solid)' }); for (const [v0, v1] of [[21.4, 24.1], [29.3, 32.1]]) closed(k, [[m(v0), 5.95], [m(v1), 5.95], [m(v1), 6.3], [m(v0), 6.3]], 1, 'beside the pipe (closed)'); // (it is closed below: a swimmer under it would find no hold, there are planks over his head)
   k.crates(mid + 1, -11, .02, 2); k.crate(mid - .4, -12, .02); k.crates(m(12), 7, y, 2);
   // out into the cove and round to the left
-  quay(k, m(35.5), m(45.4), y, { w: 8, ends: [0, 1] }); quay(k, m(48.6), m(60.6), 2.6, { w: 10.5 }); k.enemy('turtle', m(54.8), -1.4, 2.6, { range: 1.9 }); k.crates(m(57), 3.6, 2.6, 2); k.crate(m(58.2), -2, 2.6, 'tnt'); // (well away from the edges: pulling himself up beside it would set it off)
-  quay(k, m(63.6), m(69.2), 2.6, { w: 6 }); quay(k, m(72.2), m(80.2), 2.6, { w: 6 }); k.pennants(m(80.2), 2.6, { w: 6 });
+  quay(k, m(35.5), m(45.4), y, { w: 8, ends: [0, 1], solid: true }); quay(k, m(48.6), m(60.6), low, { w: 10.5 }); k.enemy('turtle', m(54.8), -1.4, low, { range: 1.9 }); k.crates(m(57), 3.6, low, 2); k.crate(m(58.2), -2, low, 'tnt'); // (well away from the edges: pulling himself up beside it would set it off)
+  quay(k, m(63.6), m(69.2), low, { w: 6 }); quay(k, m(72.2), m(80.2), low, { w: 6 }); k.pennants(m(80.2), low, { w: 6 });
   k.swim(a, b - 2, [[a, -30], [m(36), -26], [m(46), -16], [b, -16]], [[a, 32], [m(40), 30], [b, 15]]); k.fence(a, b + 1, -1, { u: [[a, 16], [m(3), 17], [m(8), 27], [m(36), 27], [m(41), 19], [m(46), 15.4], [m(50), 14.8], [m(54), 12.8], [m(70), 12.2], [b, 12]] }); k.fence(a, b + 1, 1, { u: [[a, 12], [m(4), 13], [m(10), 28], [m(43), 28], [m(60), 17.4], [b, 11]] });
   for (const [s, u] of [[13, -11], [40, 10.4], [39, -11]]) k.model('crowncargostack', m(s), u, y, 1, { turn: u * 9, color: C.timber2, solid: true, nm: 'timber and barrels' });
   sister(k, m(61), -22.8, { r: 10, h: 21, color: C.orange, color2: C.orange2, trees: 2, foam: false, nm: 'orange rock' }); wall(k, m(44), b, { side: 1, u: [[m(44), 30], [m(60), 19], [b, 13]], h: [[m(44), 20], [b, 28]], base: -3, color: C.orange, color2: C.orange2, back: true, nm: 'orange cliff' });
   palms(k, 1, [[m(8), -31, 1.5], [m(31), -30, 1.6]]);
 }, route(k, a, b) {
-  const m = v => a + v; k.side('Through the boat on foot', [m(12), -5, 3], [{ do: 'run', s: m(16.6), u: -7.5 }, { do: 'run', s: m(26.4), u: -7.5 }, { do: 'run', s: m(36.4), u: -7.5 }, { do: 'run', s: m(42), u: 0 }]);
+  const m = v => a + v, low = 2.5; k.side('Through the boat on foot', [m(12), -5, 3], [{ do: 'run', s: m(16.6), u: -7.5 }, { do: 'run', s: m(26.4), u: -7.5 }, { do: 'run', s: m(36.4), u: -7.5 }, { do: 'run', s: m(42), u: 0 }]);
   k.run(m(16)); k.do({ do: 'crossing', lip: m(21.5), out: m(31.5), board: true }); for (const [d, h] of [[-.2, 1.2], [1, 2], [2.4, 1.9], [3.8, 1]]) k.fruit(m(31.5 + d), 0, 3 + h - .9);
-  k.run(m(44.8)); k.hop(m(45.4), m(50.2), 2.6, { from: 3 }); k.trail(m(52.8), m(57.2), 2.6, { u: [[m(52.8), 2.1], [m(53.8), 2.6], [m(57.2), 1.3]], gap: 2.2 }); k.run(m(53.6), 2.6); k.run(m(60), 0); k.hop(m(60.6), m(65), 2.6); k.hop(m(69.2), m(73.6), 2.6); k.hop(m(80.2), b + 3.4, 2.6);
+  k.run(m(44.8)); k.hop(m(45.4), m(50.2), low, { from: 3 }); k.trail(m(52.8), m(57.2), low, { u: [[m(52.8), 2.1], [m(53.8), 2.6], [m(57.2), 1.3]], gap: 2.2 }); k.run(m(53.6), 2.6); k.run(m(60), 0); k.hop(m(60.6), m(65), low); k.hop(m(69.2), m(73.6), low); k.hop(m(80.2), b + 3.4, low);
 } };

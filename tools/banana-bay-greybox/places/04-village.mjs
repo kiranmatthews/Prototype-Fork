@@ -2,7 +2,7 @@
 // The beat:  S S · market (a crab) · S · square · awning UP · roof S roof S roof · DOWN to the crab's street, rest · net UP · loft (a crab) · float float float · S S LONG
 // Beside it: from the market a second awning, off to the left, over two stalls onto the same roofs; and under the roofs the back street, which climbs back by itself.
 import { COLOR, SEA, SIZE, curve, line, mix, smooth, r3 } from '../coast.mjs';
-import { C, W, ring, surf, skin, corals, reef, piles, stall, rocks, palms, stilthut, lamps, fall, sister, sin, abs, DEG } from '../sea.mjs';
+import { C, W, ring, surf, skin, corals, reef, piles, stall, rocks, palms, stilthut, lamps, fall, sister, sin, abs } from '../sea.mjs';
 import { frame, lump, tube, sheet } from '../shapes.mjs';
 
 const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
@@ -22,18 +22,24 @@ function crab(k, s, u = 0) {
     tube(k, [G([q * 2, 19, -2.6]), G([q * 2.2, 21.4, -3.2])], () => .25, { sides: 7, ...red }); lumps([q * 2.2, 22.2, -3.3], [2.1, 2.3, 2], { color: '#fbf6e8', rough: 0, nm: 'crab eye' }); lumps([q * 2.2, 22.2, -4.3], [1, 1.2, .6], { color: '#2b2a2e', rough: 0, n: 8, m: 5, nm: 'crab eye' });
   }
 }
-/** A deck in shallow water. Under its boards it is solid down to the bottom: nobody swims in below it, and one tap lifts him out anywhere along its sides. */
-export function quay(k, s0, s1, y, { u = 0, w = 6.4, ends = [1, 1], aside = false, ...more } = {}) {
-  const Y = line(y), U = curve(u), at = s => k.p(s, U(s), Y(s)), turn = Math.abs(k.at(s1).h - k.at(s0).h) + (typeof u === 'number' ? 0 : 20), n = Math.max(1, Math.ceil(turn / 8), Math.ceil((s1 - s0) / 14), Array.isArray(y) ? Math.ceil((s1 - s0) / 5) : 0), foot = SEA - 1.5;
-  const boards = { u, w, base: -2.8, ends: [0, 0], ...more }; if (aside) k.walk(s0, s1, y, boards); else W(k, s0, s1, y, boards); // (`aside`: not the way itself; there the solid part keeps well inside the boards, which bend and climb)
-  k.beams([[s0, -.02], [s1, .02]].flatMap(([s, d], e) => ends[e] ? [.3, .92, 1.54, 2.16, 2.78].filter(h => Y(s) - h > SEA - .35).map(h => [-1, 1].map(q => k.p(s + d, U(s) + q * (w / 2 - .12), Y(s) - h)).concat(.17)) : []), { nm: 'deck end' });
-  for (let i = 0; i < n; i++) { const [a, b] = [i, i + 1].map(q => at(mix(s0, s1, q / n))), top = Math.min(a[1], b[1]) - .02, dx = b[0] - a[0], dz = b[2] - a[2]; k.add({ t: 'platform', p: [(a[0] + b[0]) / 2, (top + foot) / 2, (a[2] + b[2]) / 2].map(r3), s: [w - (aside ? .6 : .06), top - foot, Math.hypot(dx, dz)].map(r3), yaw: r3(Math.atan2(-dx, -dz) / DEG), invisible: true, edgeGrinding: false, nm: 'deck (solid down to the bottom)' }); }
+/** A smooth wall round an outline of [s, u], from the bottom up to `top`: a swimmer slides along it, and nothing can push him in under the boards. (Solid boxes that stand askew are cut into steps; those passed him on, right through a deck.) */
+export function closed(k, outline, top, nm = 'under the boards (closed)') {
+  const q = [...outline, outline[0]].map(([s, u]) => k.p(s, u, SEA - 2)), o = q[0];
+  k.add({ t: 'coastwall', p: o.map(r3), w: .1, rise: r3(top - o[1]), pts: q.map(v => [v[0] - o[0], v[2] - o[2]].map(r3)), nm });
 }
-/** A smooth wall under water along `u`, up to height `top`: a swimmer slides along it and cannot be squeezed in where two decks meet askew. */
-function along(k, s0, s1, u, top) {
-  const n = Math.ceil((s1 - s0) / 1.5), q = Array.from({ length: n + 1 }, (_, i) => mix(s0, s1, i / n)).map(s => k.p(s, u(s), -3)), o = q[0];
-  k.add({ t: 'coastwall', p: o.map(r3), w: .3, rise: r3(top + 3), pts: q.map(v => [v[0] - o[0], v[2] - o[2]].map(r3)), nm: 'beside the boards (closed)' });
+/** A deck in shallow water. Under its boards it is closed down to the bottom: nobody swims in below it, and one tap lifts him out anywhere along its sides. (`solid`: only for a deck that lies square to the world.) Its legs are only to look at: solid ones stop a swimmer who slides along. */
+export function quay(k, s0, s1, y, { u = 0, w = 6.4, ends = [1, 1], aside = false, solid = false, ...more } = {}) {
+  const Y = line(y), U = curve(u), cut = (n, d) => Array.from({ length: n + 1 }, (_, i) => mix(s0 + d, s1 - d, i / n)), at = (s, q, h) => k.p(s, U(s) + q * (w / 2 - .26), h), legs = cut(Math.max(1, Math.round((s1 - s0) / 4.4)), .3);
+  const boards = { u, w, base: -2.8, ends: [0, 0], supports: false, scaffold: false, ...more }; if (aside) k.walk(s0, s1, y, boards); else W(k, s0, s1, y, boards); // (`aside`: not the way itself)
+  const planks = s => [.3, .92, 1.54, 2.16, 2.78].filter(h => Y(s) - h > SEA - .35);
+  k.beams([...[-1, 1].flatMap(q => legs.flatMap((s, i) => [[at(s, q, -2.9), at(s, q, Y(s) - .1), .26], ...(i ? planks(s).map(h => [at(legs[i - 1], q * 1.04, Y(legs[i - 1]) - h), at(s, q * 1.04, Y(s) - h), .17]) : [])])),
+    ...[[s0, -.02], [s1, .02]].flatMap(([s, d], e) => ends[e] ? planks(s).map(h => [-1, 1].map(q => k.p(s + d, U(s) + q * (w / 2 - .12), Y(s) - h)).concat(.17)) : [])], { nm: 'legs and planks' });
+  if (solid) { const m = cut(Math.ceil((s1 - s0) / 5), 0); for (let i = 1; i < m.length; i++) { const [a, b] = [m[i - 1], m[i]], top = Math.min(Y(a), Y(b)) - .02, c = (a + b) / 2; k.add({ t: 'platform', p: k.p(c, U(c), (top + SEA - 1.5) / 2), s: [w - .06, top - SEA + 1.5, b - a].map(r3), yaw: k.yaw(c), invisible: true, edgeGrinding: false, nm: 'deck (solid down to the bottom)' }); } return; }
+  const S = cut(Math.ceil((s1 - s0) / (typeof u === 'number' ? 3 : 1.5)), .34), side = q => S.map(s => [s, U(s) + q * (w / 2 - .1)]);
+  closed(k, [...side(-1), ...side(1).reverse()], Math.min(...S.map(Y)) - .07); // (set back under both ends, or his hands do not reach the boards; a hand lower than the boards, so that side boards arrive without a step)
 }
+/** The head of a pile in the corner where side boards meet a deck askew: whoever hangs on the boards goes hand over hand as far as this, not in under the deck. */
+const pileHead = (k, s, u, y) => k.add({ t: 'platform', p: k.p(s, u, (y - 2.9) / 2), s: [.44, r3(y + 3.08), .44], yaw: k.yaw(s), color: COLOR.post, edgeGrinding: false, nm: 'pile head' });
 /** A house on the street: its porch meets the boards at `edge` and is firm underfoot; behind the porch it is all house. */
 function home(k, s, edge, y, kind, size, color, turn = 0) {
   const side = Math.sign(edge), [w, h, d] = SIZE[kind].map(v => v * size), u = edge + side * d * .5, face = side * -90 + turn, F = frame(k, s, u, y, { turn: face }), porch = d * .2, box = (f, long, wide, top) => ({ p: F([0, (top - 4) / 2, f]).map(r3), s: [wide, top + 4, long].map(r3), yaw: k.yaw(s, face), invisible: true });
@@ -80,7 +86,7 @@ const goods = (k, s, u, y, kind, size, turn, color) => { const z = SIZE[kind].ma
 export const BAY = { out: s => 40 + 5 * sin(s * .11), y: s => (u, r = BAY.out(s)) => mix(-2.2, -6.7, smooth((u - r + 8) / 14)) + sin(s * .17 + u * .11) * .18, tint: (s, u, r = BAY.out(s)) => [[COLOR.deep, smooth((u - r + 12) / 14)]] };
 
 export default { id: 'village', name: 'Crab Town on its stilts', spine: [[26, 0], [26, -45], [16, 0], [28, 50], [14, 0], [34, -62], [18, 0], [22, 27], [4, 0]], parts(k, a, b) {
-  const y = 2.6, P = ['#e2b57e', '#dd9a80', '#8dbfb0', '#ecd08c', '#c9a57c']; // a painted town
+  const y = 2.5, P = ['#e2b57e', '#dd9a80', '#8dbfb0', '#ecd08c', '#c9a57c']; // a painted town
   skin(k, a - 2, b, s => -48, s => BAY.out(s) + 8, (s, u) => BAY.y(s)(u), { cuts: 12, step: 6, color: C.pale, nm: 'lagoon floor', tint: (s, u) => [...BAY.tint(s, u), [COLOR.deep, smooth((a + 12 - s) / 12) * smooth((abs(u) - 13) / 6)]] });
   k.swim(a, b, -40, 40); // (how far he gets: to the foot of the cliff on the one side, to ships, rock and reef on the other)
   k.fence(a, b, -1, { u: [[a, 22], [a + 14, 25], [a + 40, 36], [a + 84, 31], [a + 130, 36], [b - 24, 24], [b - 10, 17], [b, 16]] }); k.fence(a, b, 1, { u: [[a, 36], [a + 46, 36], [a + 52, 15.5], [a + 68, 15.5], [a + 74, 22], [a + 80, 22], [a + 85, 17], [a + 99, 17], [a + 105, 24], [a + 110, 36], [a + 160, 36], [a + 164, 12], [b, 12]] });
@@ -92,7 +98,7 @@ export default { id: 'village', name: 'Crab Town on its stilts', spine: [[26, 0]
   // two short notes in from the harbour, then the market: houses left and right, their porches level with the street
   quay(k, a + 17.2, a + 23.2, y, { w: 6 }); quay(k, a + 26.2, a + 32.2, y, { w: 6 }); k.model('crowncrashoakarch', a + 34, 0, -1.4, [17.6, 14, 4.4], { color: '#b48a62', nm: 'town gate' }); flags(k, [a + 33.6, -5.6, y + 7.4], [a + 33.6, 5.6, y + 7.4]);
   quay(k, a + 35.2, a + 48.6, y, { w: 8.4 }); home(k, a + 43, -4.3, y, 'treehousecrabshack', 1.25, P[0], -10); home(k, a + 40.8, 4.3, y, 'trialsv2porchhut', 1.35, P[1], 8);
-  goods(k, a + 40.6, -3, y, 'crowncargostack', .66, 60, COLOR.board2); goods(k, a + 46.6, 3.5, y, 'grovecamp', .8, -66, C.teal); k.crates(a + 42.4, 3.2, y, 2); k.enemy('grunt', a + 44.2, -1.8, y, { range: 1.6 }); // (each crab keeps to one half of its deck, the fruit leads past it on the other)
+  goods(k, a + 40.6, -3, y, 'crowncargostack', .66, 90, COLOR.board2); goods(k, a + 46.6, 3.5, y, 'grovecamp', .8, -66, C.teal); k.crates(a + 42.4, 3.2, y, 2); k.enemy('grunt', a + 44.2, -1.8, y, { range: 1.6 }); // (each crab keeps to one half of its deck, the fruit leads past it on the other)
   quay(k, a + 51.8, a + 65.2, y, { w: 8.4 }); home(k, a + 57, 4.3, y, 'treehouseporchhut', 1.5, P[3], 6); bigFish(k, a + 61.4, 4.7, y); k.crates(a + 57.6, 2.6, y, 2); k.crate(a + 59, -2.7, y, 'multihit');
   stilthut(k, a + 14, -10.6, y, { turn: 66, size: 1.15, color: P[4] }); stilthut(k, a + 25, 11, y, { kind: 'treehouseporchhut', turn: -72, size: 1.35, color: P[2] }); stilthut(k, a + 56, -16, y, { kind: 'trialsv2crabshack', turn: 64, size: 1.4, color: P[2] });
   // the second awning, off to the left: two stall roofs with something on them, and over onto the roofs of the main way
@@ -100,8 +106,8 @@ export default { id: 'village', name: 'Crab Town on its stilts', spine: [[26, 0]
   k.crates(a + 57.4, -6.4, y + 3.8, 2); k.crate(a + 58.36, -6, y + 3.8); k.crate(a + 66.2, -6.4, y + 3.7, 'bouncy');
   washing(k, [a + 62.5, -12.4, y + 5.2], [a + 74.5, -12, y + 4.6], 5); washing(k, [a + 63, 10.6, y + 4.8], [a + 73.6, 11.6, y + 4.8], 4);
   // the main awning and three roofs; beside them the back street, for whoever slips
-  awning(k, a + 67.6, 0, y - 1.1); for (const [q, u, up, cloth, side] of [[74.2, .6, 3.6, C.yellow, 1], [83.2, -1.4, 3.6, C.teal, -1], [92.2, 1.2, 2.3, C.red, 1]]) stall(k, a + q, u, y, { cloth, up, w: 5.6, d: 5.6, side }); k.y(a + 71.4, 6.2); k.y(a + 86, 6.2); k.y(a + 89.4, 4.9); k.y(a + 95, 4.9);
-  quay(k, a + 69.6, a + 97.3, [[a + 69.6, 1.5], [a + 88, 1.5], [a + 97.3, 2.56]], { u: [[a + 69.6, -7], [a + 88, -6.6], [a + 97.3, -2.4]], w: 3.4, ends: [1, 0], aside: true, nm: 'back street' }); quay(k, a + 66.9, a + 69.5, .1, { u: -7, w: 3.4, ends: [1, 0], aside: true, nm: 'back street' }); along(k, a + 87, a + 97.2, s => curve([[a + 69.6, -7], [a + 88, -6.6], [a + 97.3, -2.4]])(s) + 1.75, 1.4); k.crates(a + 78, -7.4, 1.5, 2); k.crate(a + 85, -6.8, 1.5, 'bouncy'); // (before it lies a low stage: one tap, and a swimmer is up)
+  awning(k, a + 67.6, 0, y - 1.1); for (const [q, u, up, cloth, side] of [[74.2, .6, 3.6, C.yellow, 1], [83.2, -1.4, 3.6, C.teal, -1], [92.2, 1.2, 2.3, C.red, 1]]) stall(k, a + q, u, y, { cloth, up, w: 5.6, d: 5.6, side }); k.y(a + 71.4, 6.1); k.y(a + 86, 6.1); k.y(a + 89.4, 4.8); k.y(a + 95, 4.8);
+  const back = line([[a + 69.6, 1.5], [a + 97.3, 2.46]]); quay(k, a + 69.6, a + 97.3, back, { u: [[a + 69.6, -7], [a + 88, -6.6], [a + 97.3, -2.4]], w: 3.4, ends: [1, 0], aside: true, nm: 'back street' }); quay(k, a + 66.9, a + 69.5, .1, { u: -7, w: 3.4, ends: [1, 0], aside: true, nm: 'back street' }); quay(k, a + 82.4, a + 86, .1, { u: -1.4, w: 3.6, aside: true, nm: 'landing stage' }); pileHead(k, a + 96.9, -.44, y); for (const s of [a + 77.4, a + 78.4]) k.crate(s, -7.94, r3(back(s))); k.crate(a + 85, -6.8, r3(back(a + 85)), 'bouncy'); // (before it lies a low stage: one tap, and a swimmer is up; another lies under the second roof. It climbs gently all the way: from 9 % on the edges of the boards stop whoever runs along them)
   stilthut(k, a + 78, 13.4, y, { kind: 'trialsv2crabshack', turn: -64, size: 1.4, color: P[0] }); stilthut(k, a + 81, -15.4, y, { kind: 'trialsv2porchhut', turn: 76, size: 1.45, color: P[3] });
   // the crab's street
   crab(k, a + 103); quay(k, a + 97.2, a + 110.6, y, { w: 8.4 }); k.checkpoint(a + 102, -2.9, y, 'The high street'); lamps(k, [[a + 98, 3.7], [a + 110, -3.7]], y); flags(k, [a + 105, -6.1, y + 5.8], [a + 105, 6.1, y + 5.8], { n: 13, size: 1.1 }); k.crates(a + 106.4, 2.7, y, 2); k.crate(a + 107.2, -2.8, y, 'multihit');
@@ -109,23 +115,23 @@ export default { id: 'village', name: 'Crab Town on its stilts', spine: [[26, 0]
   // the headman's rock: it hides the far half of the town and what is behind it
   sister(k, a + 92, 29, { r: 11, h: 25, trees: 2 }); k.hut(a + 90, 27, 18.4, { kind: 'treehousecrabshack', k: 1.1, turn: -60 });
   // the net, the net maker's loft, then floats that dip on the swell; the low boards on the left bring a swimmer back up
-  net(k, a + 117.3, .4, 1.5); k.y(a + 117, 2.6); quay(k, a + 123.6, a + 137, y, { w: 8 }); home(k, a + 131, -4.1, y, 'treehousecrabshack', 1.3, P[3], -6); home(k, a + 128.6, 4.1, y, 'trialsv2crabshack', 1.15, P[0], 6);
+  net(k, a + 117.3, .4, 1.5); k.y(a + 117, y); quay(k, a + 123.6, a + 137, y, { w: 8 }); home(k, a + 131, -4.1, y, 'treehousecrabshack', 1.3, P[3], -6); home(k, a + 128.6, 4.1, y, 'trialsv2crabshack', 1.15, P[0], 6);
   k.enemy('grunt', a + 132, 1.6, y, { range: 1.6 }); k.crates(a + 134, 3, y, 2); goods(k, a + 129.6, -3, y, 'crowncargostack', .66, 100, COLOR.board2);
   for (const [i, q] of [141.8, 148, 154.2].entries()) k.raft(a + q, [-.8, 1.2, -.4][i], 1.4, { w: 3.8, d: 3.8, way: 'up', amp: .4, speed: 1.5, phase: i * 2, nm: 'float' }); k.y(a + 141, 1.6); k.y(a + 155, 1.6);
-  quay(k, a + 145, a + 158.9, [[a + 145, .8], [a + 149, .8], [a + 158.9, 2.56]], { u: [[a + 145, -5.6], [a + 151, -5.2], [a + 158.9, -1.4]], w: 2.8, ends: [1, 0], aside: true, nm: 'back street' });
+  quay(k, a + 145, a + 158.9, [[a + 145, .8], [a + 149, .8], [a + 158.9, 2.46]], { u: [[a + 145, -5.6], [a + 151, -5.2], [a + 158.9, -1.4]], w: 2.8, ends: [1, 0], aside: true, nm: 'low boards' }); pileHead(k, a + 158.5, .26, y);
   // the bar to the yard: short, short, LONG
   quay(k, a + 158.8, a + 164.4, y, { w: 5.8 }); quay(k, a + 167.4, a + 173, y, { w: 5.8 }); quay(k, a + 176, a + 184, y, { w: 5.8 }); k.pennants(a + 184, y, { w: 5.8 });
   stilthut(k, a + 148, -14, y, { kind: 'trialsv2crabshack', turn: 60, size: 1.4, color: P[1] }); stilthut(k, a + 168, -13.4, y, { kind: 'treehouseporchhut', turn: 74, size: 1.4, color: P[2] });
   k.model('crowncargolighter', a + 60, 21, -1.9, [7.6, 12.4, 19], { turn: 24, color: COLOR.hull }); k.model('crowncargolighter', a + 174, 17, -1.9, [7.6, 12.4, 19], { turn: 160, color: C.dusk2 }); ring(k, a + 60, 21, 9, 17, { y: SEA + .2 }); ring(k, a + 174, 17, 9, 17, { y: SEA + .2 });
   piles(k, [[a + 28, 5.4, 3.4, .3], [a + 70, 7.8, 3], [a + 122.6, 6, 3.6, .3], [a + 139, 6, 4.2, -.3], [a + 165.8, 4.6, 3.4, .3], [a + 174.6, -4.6, 3.6]]); rocks(k, 'bayrock', [[a + 128, 60, -4, 30, 24, 24, 50, COLOR.rock2], [a + 142, 74, -4, 24, 15, 20, 120, COLOR.rock]]);
 }, route(k, a, b) {
-  const y = 2.6;
-  k.side('Over the stalls', [a + 45.9, -3, y], [{ do: 'springs', s: a + 48.6, pads: [[a + 50.2, -5.4]], to: a + 55, y: 6.4, u: -3.4, u1: -6 }, { do: 'run', s: a + 58.6, u: -5.8 }, { do: 'hop', s: a + 59.4, to: a + 64, y: 6.3, u: -5.8, u1: -5.4 }, { do: 'run', s: a + 67, u: -4.6 }, { do: 'hop', s: a + 67.7, to: a + 73, y: 6.2, u: -4.2, u1: 0 }]);
-  k.side('The back street', [a + 71, -7, 1.5], [{ do: 'run', s: a + 88, u: -6.6 }, { do: 'run', s: a + 100, u: -1 }]);
+  const y = 2.5; // (a tap from the water, however short, reaches boards at 2.5)
+  k.side('Over the stalls', [a + 45.9, -3, y], [{ do: 'springs', s: a + 48.6, pads: [[a + 50.2, -5.4]], to: a + 55, y: 6.3, u: -3.4, u1: -6 }, { do: 'run', s: a + 58.6, u: -5.8 }, { do: 'hop', s: a + 59.4, to: a + 64, y: 6.2, u: -5.8, u1: -5.4 }, { do: 'run', s: a + 67, u: -4.6 }, { do: 'hop', s: a + 67.7, to: a + 73, y: 6.1, u: -4.2, u1: 0 }]);
+  k.side('The back street', [a + 71, -7, 1.6], [{ do: 'run', s: a + 88, u: -6.6 }, { do: 'run', s: a + 100, u: -1 }]);
   k.side('The low boards beside the floats', [a + 141, -4.6, -.36], [{ do: 'out', s: a + 146.4, u: -5.6, y: .8 }, { do: 'run', s: a + 150, u: -5.2 }, { do: 'run', s: a + 162, u: 0 }]);
   k.hop(a + 14, a + 18.6, y); k.hop(a + 23.2, a + 27.8, y); k.hop(a + 32.2, a + 36.8, y); k.trail(a + 41.8, a + 46.2, y, { u: [[a + 41.8, 1], [a + 43, 1.4], [a + 46.2, 1.1]], gap: 2.2 }); k.run(a + 42.8, 1.4); k.run(a + 45.2, 1.4); k.run(a + 48, 0); k.hop(a + 48.6, a + 53.2, y); k.run(a + 64.6);
-  k.springs(a + 65.2, [[a + 67.6, 0]], a + 74, 6.2, { u1: .6 }); k.hop(a + 77, a + 82.2, 6.2, { u: .6, u1: -1.4 }); k.hop(a + 86, a + 91.2, 4.9, { u: -1.4, u1: 1.2, from: 6.2 }); k.hop(a + 95, a + 99.4, y, { u: 1.2, u1: 0, from: 4.9 });
+  k.springs(a + 65.2, [[a + 67.6, 0]], a + 74, 6.1, { u1: .6 }); k.hop(a + 77, a + 82.2, 6.1, { u: .6, u1: -1.4 }); k.hop(a + 86, a + 91.2, 4.8, { u: -1.4, u1: 1.2, from: 6.1 }); k.hop(a + 95, a + 99.4, y, { u: 1.2, u1: 0, from: 4.8 });
   k.run(a + 110); k.springs(a + 110.6, [[a + 117.3, .4]], a + 126, y); k.trail(a + 130.6, a + 135, y, { u: [[a + 130.6, -1.4], [a + 131.4, -1.6], [a + 133.4, -1.6], [a + 135, -1.1]], gap: 2.2 }); k.run(a + 129, -.9); k.run(a + 131, -1.6); k.run(a + 133.4, -1.6); k.run(a + 136.4, -.6);
   k.do({ do: 'raft', s: a + 137, to: a + 141.8, u: -.8, nm: 'float' }); k.do({ do: 'raft', s: a + 143.7, to: a + 148, u: 1.2, nm: 'float', from: 'float' }); k.do({ do: 'raft', s: a + 149.9, to: a + 154.2, u: -.4, nm: 'float', from: 'float' }); k.do({ do: 'off', s: a + 156.1, to: a + 160.4, y, from: 'float' });
-  k.hop(a + 164.4, a + 169, y); k.hop(a + 173, a + 177.6, y); k.hop(a + 184, b + 3, y);
+  k.hop(a + 164.4, a + 169, y); k.hop(a + 173, a + 177.6, y); k.hop(a + 184, b + 3, 2.6, { from: y });
 } };

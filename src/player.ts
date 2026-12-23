@@ -26669,7 +26669,9 @@ export class Player {
           basis,
           shim * (this.directFootStudy ? this.ledgeHands.traverseSpeed : LEGACY_LEDGE_TRAVERSE_SPEED) * dt,
         );
-        const lip = this.resolveLedgeSupport(
+        // The unseen walls of a shore end his way along a ledge, as they do on foot.
+        const half = this.hitboxHalf;
+        const lip = level.coastBoundaryCloses(this.ledgeAnchor, LEDGE_CANDIDATE, half.x, half.y, half.z) ? null : this.resolveLedgeSupport(
           level,
           LEDGE_CANDIDATE,
           basis,

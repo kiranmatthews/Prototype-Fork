@@ -56,7 +56,7 @@
     "check:vert-air": "node tools/test-vert-air-motion.mjs && node tools/test-spine-transfer-flip.mjs && node tools/test-authored-lip-contact.mjs && node tools/test-flat-transfer.mjs",
     "check:vert-run-up": "node tools/test-vert-run-up.mjs",
     "check:teeter": "node tools/test-teeter.mjs",
-    "check:shore-walls": "node tools/test-coast-wall-crates.mjs && node tools/test-coast-wall-joints.mjs && node tools/test-coast-wall-sides.mjs && node tools/test-return-spot.mjs",
+    "check:shore-walls": "node tools/test-coast-wall-crates.mjs && node tools/test-coast-wall-ledges.mjs && node tools/test-coast-wall-joints.mjs && node tools/test-coast-wall-sides.mjs && node tools/test-return-spot.mjs",
     "check:greybox-edits": "node tools/test-greybox-edits.mjs",
     "check:ledge": "node tools/validate-ledge-traversal.mjs && node tools/test-diagonal-ledges.mjs && node tools/test-slanted-lip-catch.mjs",
     "check:ledge-crates": "node tools/test-ledge-crates.mjs",

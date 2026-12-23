@@ -89,6 +89,7 @@ export default { id: 'strand', name: 'The Strand', spine: [[52, 0], [40, -60], [
   k.y(a - 3.6, 1.86); W(k, a + 5, a + 21.9, [[a + 5, 1.84], [a + 21.9, 2]], { w: 8, base: -.6, ends: [0, 1] }); pop(k, a + 23.4, 2, { len: 10 }); cheeks(k, a + 23.4, 2, { len: 10 }); const decks = [W(k, a + 33.1, a + 46, 2, { w: 8, base: -1 })]; wedge(k, a + 46, 2.02, { w: 6.4, rise: .7, color: COLOR.pipe });
   decks.push(W(k, a + 50.4, a + 67, [[a + 50.4, 1.8], [a + 53, 1.8], [a + 56.4, 2.8], [a + 59.6, 2.1], [a + 62.4, 2.7], [a + 65, 2.2], [a + 67, 2.2]], { u: -.6, w: 6.4, base: -2.6 })); wedge(k, a + 67, 2.2, { w: 5.2, rise: .7, color: COLOR.pipe });
   const R = rail(a), bar = curve(R); k.rail(R[0][0], R.at(-1)[0], R, { u: 3.5, color: COLOR.pipe }); k.beams([41.5, 48.2, 53.8, 59.4, 65, 69.8].map(q => [k.p(a + q, 3.5, -2.8), k.p(a + q, 3.5, bar(a + q) - .08), .13]), { nm: 'rail post' });
+  wedge(Object.assign(Object.create(k), { p: (s, u, y) => k.p(s, u + 3.5, y) }), a + 40.9, 2.02, { len: 3.4, rise: .78, w: .9, color: COLOR.pipe }); // (a kicker up to the rail: it shows the way, and whoever runs along the edge of the boards does not trip over the bare end)
   // the spit: boards over the sand, a row of crates to ride through
   decks.push(W(k, a + 71.4, a + 94, 2, { w: 8.4, base: -.4 })); for (const [q, u] of [[78, -.3], [80, .3], [82, -.3], [84, .3]]) k.crate(a + q, u, 2); k.checkpoint(a + 88.5, -2.4, 2, 'The Strand');
   // over the channel to the bones
@@ -107,5 +108,5 @@ export default { id: 'strand', name: 'The Strand', spine: [[52, 0], [40, -60], [
   k.do({ do: 'cruise', s: a + 2, to: a + 21, how: 'up', board: true }); k.do({ do: 'pop', lip: a + 23.4, out: a + 31.6, board: true }); k.arc(a + 46, a + 50.4, 2.1, 1.8, { u1: -.5 }); k.do({ do: 'leap', s: a + 46, to: a + 50.4, y: 1.8, how: 'tap', board: true });
   k.do({ do: 'cruise', s: a + 51, to: a + 63, how: 'up', board: true }); k.arc(a + 67, a + 71.4, 2.4, 2); k.do({ do: 'leap', s: a + 67, to: a + 71.4, y: 2, how: 'tap', board: true }); k.trail(a + 47, a + 68, s => curve(rail(a))(s) - .2, { u: 3.5, gap: 3 });
   k.run(a + 84); k.hop(a + 94, a + 98, 2.1); k.run(a + 104); k.hop(a + 104.4, a + 108.4, 2.3); k.run(a + 114.6); k.hop(a + 115, a + 122.4, .6, { double: true });
-  k.side('the rail over the lagoon', [a + 34.5, 1, 2], [{ do: 'grind', s: a + 41, to: a + 70.4, u: 3.5, board: true }, { do: 'run', s: a + 84 }]);
+  k.side('the rail over the lagoon', [a + 34.5, 1, 2], [{ do: 'grind', s: a + 41, to: a + 70.4, u: 3.5, board: true }, { do: 'run', s: a + 84, u: 0 }]);
 } };

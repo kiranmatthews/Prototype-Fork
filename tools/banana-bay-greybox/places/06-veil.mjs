@@ -39,7 +39,7 @@ function safety(k, s1, up) {
 const spray = (k, y, list) => list.forEach(([s, u, w], i) => lump(k, frame(k, s, u, y), [0, .1, 0], [w, w * .55, w * .8], { color: C.foam, rough: .12, n: 10, m: 6, seed: i, castShadow: false, nm: 'spray' }));
 
 export default { id: 'veil', name: 'The Veil', spine: [[8, 0], [16, -28], [12, 0], [12, -17], [47, 0]], parts(k, a, b) {
-  const y = 2.6;
+  const y = 2.5;
   mouth(k, a + 4.6, y, { left: 40, right: 52, h: 34, gap: 16, clear: 12, deep: 9, lintel: 15, sink: 6 });
   skin(k, a, a + 61, [[a, -20], [a + 14, -16]], [[a, 20], [a + 14, 16]], (s, u) => BAY.y(s)(u), { cuts: 7, step: 5, color: C.pale, nm: 'lagoon floor' }); k.swim(a - 2, a + 60.6, [[a - 2, -15], [a + 24, -12]], [[a - 2, 14], [a + 24, 10]]);
   k.fence(a + 1, b + 6.2, -1, { u: [[a + 1, 12], [a + 5, 7.4], [a + 12, 8.4], [a + 24, 9.4], [a + 31, 9.8], [a + 32.4, 11.8], [a + 39.6, 11.8], [a + 41, 10], [a + 48, 8.2], [b, 7.8], [b + 6.2, 6]] }); k.fence(a + 1, b + 1.6, 1, { u: [[a + 1, 11], [a + 5, 7.4], [a + 12, 8], [a + 30, 7.8], [b, 8.2]] });
@@ -52,7 +52,7 @@ export default { id: 'veil', name: 'The Veil', spine: [[8, 0], [16, -28], [12, 0
   wedged(k, a + 53, a + 61.5, 13); k.net(a + 53, 0, 13, 5.2, 5); k.pennants(a + 61.5, 13, { w: 7 }); white(k, [-1, 1].map(q => [[a + 53.6, q * 4], [a + 53.6, q * 5.4]]), -.4, 25, { nm: 'spout' });
   const wet = { color: C.wet, side: C.wet2, note: false }; slab(k, a + 60.6, a + 67.4, s => -8, s => 8, (s, u) => 7.4 + sin(u * 1.1 + s) * .06, { ...wet, deep: 11, rag: .8, nm: 'wet ledge' }); safety(k, a + 60.6, 9.2); k.face(a + 60.6, 1, 7.4, { w: 16, deep: 6.4, foot: -2, seen: false, nm: 'wet ledge' });
   slab(k, a + 66.7, a + 75.6, s => -8, s => 8, (s, u) => 13 + sin(u * .9 + s) * .05, { ...wet, deep: 6.5, rag: .4, nm: 'room behind the water' }); net(k, a + 65.3, 0, 7.7, { w: 4.6, d: 2.8, up: 6.9, foot: 7, tall: 1, held: 1 }); k.face(a + 66.7, 1, 13, { w: 16, deep: 8.8, foot: 6.8, seen: false, nm: 'room behind the water' }); k.face(a + 75, 1, 17.6, { w: 24, deep: 2.4, foot: 12.4, seen: false, nm: 'cliff top' });
-  curtain(k, a + 64.4, 9, 2.2, 7.4, 28); spray(k, 7.4, [[a + 62.2, -6.8, 3.4], [a + 62.4, -3.6, 2.8], [a + 62.4, 3.4, 2.8], [a + 62.2, 6.6, 3.4]]); white(k, [-1, 1].map(q => [[a + 60.7, q * 4.2], [a + 60.7, q * 7.6]]), -.4, 7.4, { out: [-.5, 0] });
+  k.model('sunnycliff', a + 65.3, -.6, 26, [31, 6, 5], { color: C.wet, nm: 'rock bridge over the great fall' }); curtain(k, a + 64.4, 9, 2.2, 7.4, 28); spray(k, 7.4, [[a + 62.2, -6.8, 3.4], [a + 62.4, -3.6, 2.8], [a + 62.4, 3.4, 2.8], [a + 62.2, 6.6, 3.4]]); white(k, [-1, 1].map(q => [[a + 60.7, q * 4.2], [a + 60.7, q * 7.6]]), -.4, 7.4, { out: [-.5, 0] });
   k.crates(a + 71.4, 4.4, 13, 2, 2); k.model('crowntreasurehoard', a + 71.6, -5, 13, [3, 2.2, 2.4], { turn: 40, color: C.yellow, nm: 'gold behind the water' });
   // out on top: grass, palms, and the drop on the other side
   slab(k, a + 75, a + 77.6, s => -13, s => 13, s => s < a + 76 ? 17.66 : 17.4, { color: COLOR.turf, side: COLOR.rock2, deep: 21, rag: .3, note: false, nm: 'cliff top' }); k.ladder(a + 75, 1.2, 17.66, 4.7); k.y(a + 75.2, 17.6); for (const [s, u, y0, w, h, d] of [[a + 75.6, -5.9, 12.6, 7.6, 5.9, 2.6], [a + 75.8, 6.4, 12.6, 7, 5.6, 2.6]]) k.model('sunnycliff', s, u, y0, [w, h, d], { color: C.wet, nm: 'back wall' }); for (const q of [-1, 1]) k.model('sunnycliff', a + 71, q * 9, 11.6, [10, 8.6, 3], { turn: q * -90, color: C.wet2, nm: 'side wall' });
@@ -63,5 +63,5 @@ export default { id: 'veil', name: 'The Veil', spine: [[8, 0], [16, -28], [12, 0
   k.side('The niche behind the water', [a + 32.6, 0, 7.8], [{ do: 'run', s: a + 34.6, u: -2.4 }, { do: 'hop', s: a + 35.6, to: a + 36, y: 7.8, u: -3.1, u1: -8.4 }, { do: 'hop', s: a + 37.4, to: a + 38.2, y: 7.8, u: -6.6, u1: -1.6 }, { do: 'run', s: a + 40, u: 0 }]);
   k.side('Up again from the thin veil', [a + 40, 4.6, -.36], [{ do: 'out', s: a + 45.6, u: 1.4, y: 7.8 }, { do: 'run', s: a + 50, u: 0 }]);
   k.side('Up again from under the net', [a + 50, -4.6, -.36], [{ do: 'out', s: a + 60.9, u: 0, y: 7.4 }, { do: 'springs', s: a + 63.6, jump: 'tap', pads: [[a + 65.3, 0]], to: a + 68.6, y: 13, u: 0, u1: 0 }, { do: 'run', s: a + 72, u: 1 }]);
-  const y = 2.6; k.run(a + 11.4); k.hop(a + 12, a + 16.8, y); k.hop(a + 20.8, a + 25.4, y); k.climb(a + 31, 0, 7.8); k.run(a + 40); k.hop(a + 40.5, a + 45.6, 7.8); k.climb(a + 53, 0, 13); k.hop(a + 61.5, a + 68.6, 13); k.run(a + 72, .8); k.climb(a + 75, 1.2, 17.6); k.run(a + 90);
+  const y = 2.5; k.run(a + 11.4); k.hop(a + 12, a + 16.8, y); k.hop(a + 20.8, a + 25.4, y); k.climb(a + 31, 0, 7.8); k.run(a + 40); k.hop(a + 40.5, a + 45.6, 7.8); k.climb(a + 53, 0, 13); k.hop(a + 61.5, a + 68.6, 13); k.run(a + 72, .8); k.climb(a + 75, 1.2, 17.6); k.run(a + 90);
 } };

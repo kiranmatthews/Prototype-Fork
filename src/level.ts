@@ -10397,6 +10397,18 @@ export class Level {
     return best && { ...best, x: previous.x, z: previous.z };
   }
 
+  /** Hanging from a ledge he is moved by his hands, not by the ordinary step: does this reach take him (further) into a hidden shore wall? Along one that runs beside the ledge he may go. */
+  coastBoundaryCloses(from: THREE.Vector3, to: THREE.Vector3, halfX: number, halfY: number, halfZ: number): boolean {
+    return [this.coastBoundary, ...this.customCoastBoundaries].some(boundary => {
+      if (!boundary || to.y > boundary.maxY || to.y + halfY * 2 < boundary.minY) return false;
+      const distance = (place: THREE.Vector3) => Math.sqrt(boundary.segments.reduce((least, { ax, az, dx, dz, lengthSq }) => {
+        const u = THREE.MathUtils.clamp(((place.x - ax) * dx + (place.z - az) * dz) / lengthSq, 0, 1);
+        return Math.min(least, (place.x - ax - dx * u) ** 2 + (place.z - az - dz * u) ** 2);
+      }, Infinity)), left = distance(to);
+      return left < boundary.halfThickness + Math.max(halfX, halfZ) + 0.02 && left < distance(from) - Math.hypot(to.x - from.x, to.z - from.z) * 0.1;
+    });
+  }
+
   private resolveOneCoastBoundary(
     boundary: ContinuousCoastBoundary,
     previous: THREE.Vector3,

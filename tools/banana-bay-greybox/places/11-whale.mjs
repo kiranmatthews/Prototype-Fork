@@ -72,7 +72,7 @@ export default { id: 'whale', name: 'The Boneyard', spine: [[14, 0], [98, 88], [
   R.forEach(([s, w, h], i) => k.model('moonboneribarch', m(s), 0, -1.2, [w, h, 5], { color: C.bone, turn: i % 2 ? 0 : 180, nm: 'rib' }));
   joined(k, () => {
     for (let s = 44; s < 114; s += 3) if (s < 86 || s > 95) { const G = frame(k, m(s), 0, top(s)); lump(k, G, [0, 0, 0], [2.3, 2.1, 2.5], { color: C.bone, n: 9, m: 5, seed: s, doubleSided: true, nm: 'backbone' }); lump(k, G, [0, 1.7, -.2], [.5, 2.4, 1.5], { color: C.bone, n: 7, m: 4, seed: s, nm: 'backbone' }); }
-    R.forEach(([s, w, h], i) => { const G = frame(k, m(s), 0, -1.2, { turn: i % 2 ? 0 : 180 }); CHIPS.forEach(rim => lid(k, rim.map(([x, y, z]) => G([x * w, y * h, z * 5])))); });
+    R.forEach(([s, w, h], i) => { const G = frame(k, m(s), 0, -1.2, { turn: i % 2 ? 0 : 180 }); CHIPS.forEach(rim => lid(k, rim.map(([x, y, z]) => G([x * w, y * h, z * -5])))); });
   });
   legs(k, a, R);
   for (const [s, u, h, e] of [[89.4, -10, 6.4, .5], [91.8, 10.6, 5, -.6], [92.6, -10.2, 3.4, .3]]) { const G = frame(k, m(s), u, -1.4), q = u < 0 ? -1 : 1; tube(k, [[0, 0], [.5, .3], [.72, .42], [.8, .3], [1, -.1]].map(([x, o]) => G([q * o * 3, x * h, x * e])), x => [1.2, 1.05, .95, .55, .06][Math.round(x * 4)], { color: C.bone, nm: 'broken rib' }); }
