@@ -69,7 +69,7 @@ import {
   setEditorBuild,
   worldMapComponentPoints,
 } from "./level";
-import { toonPaintNames } from "./toonPark";
+import { toonPaintsFor } from "./toonPark";
 import {
   PROP_FAMILIES,
   PROP_TINTS,
@@ -7252,6 +7252,15 @@ export class Editor {
     return row;
   }
 
+  /** Whether a part's look is its `paint` (toonPark.ts): a level's colour, texture, glow, fog and opacity do nothing to it then. */
+  private painted(c: CustomComponent): boolean { return this.data.toonPark !== undefined && c.t === "mesh" && c.paint !== undefined; }
+
+  /** What parts of a park with paints of its own are painted in. */
+  private paintRow(parts: readonly CustomComponent[]): HTMLElement {
+    return this.pickRow("paint", toonPaintsFor(this.data.toonPark!, parts).map((name): [string, string] => [name, name]), () => parts[0].paint ?? "",
+      (value) => { for (const c of parts) if (value) c.paint = value; else delete c.paint; }, "none (built as in any level)");
+  }
+
   private appendTrickPicker(c: CustomComponent): void {
     const select = document.createElement("select");
     select.className = "ed-select";
@@ -7859,7 +7868,8 @@ export class Editor {
         "spinbridge",
         "rock",
       ]);
-      if (all.every((cc) => colorable.has(cc.t))) {
+      if (this.data.toonPark && all.every((cc) => cc.t === "mesh")) this.propsEl.appendChild(this.paintRow(all));
+      if (all.every((cc) => colorable.has(cc.t) && !this.painted(cc))) {
         const row = document.createElement("div");
         row.className = "ed-row";
         const lab = document.createElement("label");
@@ -8223,7 +8233,7 @@ export class Editor {
         if (value) c.travelSign = -1;
         else delete c.travelSign;
       });
-    const painted = c.t === "mesh" && c.paint !== undefined && !!this.data.toonPark; // (its paint is its whole look: toonPark.ts)
+    const painted = this.painted(c);
     if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";
@@ -8272,9 +8282,8 @@ export class Editor {
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };
-      if (painted) this.propsEl.appendChild(this.pickRow("paint", toonPaintNames(this.data.toonPark!).map(name => [name, name]),
-        () => c.paint ?? "", value => { if (value) c.paint = value; }, "choose a paint"));
-      else this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
+      if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
+      if (!painted) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}

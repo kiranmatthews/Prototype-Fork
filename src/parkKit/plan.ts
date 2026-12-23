@@ -205,9 +205,9 @@ export class Zone {
     s.indices.push(0, 1, 2, 0, 2, 3);
     this.plan.alone(this.id, name, paint, s, { solid: false, ...options });
   }
-  /** A palm of the look's (`rise` metres tall), or another of its plants: 'fern', 'broadleaf', 'flowers' (`size` 1 is about a metre). */
+  /** A palm of the look's (`rise` metres tall), or another of its plants: 'fern', 'broadleaf', 'flowers' (at `size` 1 they are 2.4, 3.5 and 1.2 m across). */
   palm(at: Point, rise = 10, yaw?: number): void { this.add({ t: 'decor', dkind: 'palm', p: [mm(at[0]), mm(at[1]), mm(at[2])], rise, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
-  plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.add({ t: 'decor', dkind: kind, p: [mm(at[0]), mm(at[1]), mm(at[2])], s: [size, size, size], ...(yaw === undefined ? {} : { yaw }), solid: false }); }
+  plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.add({ t: 'decor', dkind: kind, p: [mm(at[0]), mm(at[1]), mm(at[2])], w: size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
 
   /** A solid with a level or following top and upright sides: `outline` gives the top, `base` where its sides end. */
   block(name: string, paints: { top: string; side: string }, outline: Curve, base: Along, options: FillOptions & PutOptions & { crease?: number } = {}): void {

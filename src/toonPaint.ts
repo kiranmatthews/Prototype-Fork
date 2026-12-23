@@ -19,28 +19,23 @@ export interface ToonLook {
   slab?: Pair; line?: number; dark?: number; tint?: number;
   /** Without the grain of concrete; without stains. */
   grain?: false; stains?: false;
-  /** Laid out by the surface's own uv, not over the map and up the walls. (A checker or chevron always goes by the uv.) */
+  /** Laid out by the surface's own uv, not over the map and up the walls. */
   uv?: true;
   /** A halftone of dots: how much of the colour a dot keeps, and how far apart they are (.07). */
   dotShade?: number; dots?: number;
-  /** A checker of two colours, its cells this wide, closing round every `period`; and a seam at a height up the wall. */
-  checker?: { a: string; b: string; cell: number; period?: number; seamV?: number; seam?: number; seamDark?: number };
-  /** Stripes a, b, c, b that rise `slope` for each metre away from u = 0, each this wide. */
-  chevron?: { a: string; b: string; c?: string; stripe: number; slope: number };
   /** One of our own patterns (toonPatterns.ts): its figure `a` on its ground `b`, its accent `c` (`a` unless it says), its
-   * cells this wide (`squat`: how many of them stand in a cell's width up the surface, 1 unless they are flattened).
+   * cells this wide.
    * `flow`: so many metres a second it runs up the surface, or down it (below 0). `glow`: how much light of its own it has. */
-  pattern?: { kind: ToonPattern; a: string; b: string; c?: string; cell: number; squat?: number; flow?: number; glow?: number };
+  pattern?: { kind: ToonPattern; a: string; b: string; c?: string; cell: number; flow?: number; glow?: number };
   wood?: 'planks' | 'plywood';
   /** One flat colour (with `glow`: light of its own, linear, above 1 to bloom). */
   flat?: string; glow?: string; power?: number;
   /** Cut rock: every face of it takes the light by itself. */
   facets?: true;
-  /** Polished metal; `plain` 0 to 1 takes its bands of sky and ground away. */
-  metal?: string; plain?: number;
-  bricks?: true;
-  /** Ribbed steel sheets, with or without their screws. */
-  steel?: string; screws?: boolean;
+  /** Polished metal. */
+  metal?: string;
+  /** Ribbed steel sheets, screwed on. */
+  steel?: string;
 }
 export type SurfaceId = readonly [number, number, number];
 interface Paint { code: number; tint: THREE.Color; glow: THREE.Color | null; facets: boolean }
@@ -70,16 +65,10 @@ function slotRow(look: ToonLook): Float32Array {
   row.set(look.wood === 'planks' ? [5.04, 9.2] : look.wood === 'plywood' ? [2.44, -1.22] : [1, 1], 12);
   row.set([look.dots ?? .07, look.dotShade ?? 1], 14);
   // 4: joint width and darkness, slabs' tone, what is painted over it; 5 to 7: that paint
-  row.set([look.line ?? .018, look.dark ?? .42, look.tint ?? .035, look.pattern ? 10 + TOON_PATTERNS.indexOf(look.pattern.kind) : look.checker ? 1 : look.chevron ? 2 : 0], 16);
+  row.set([look.line ?? .018, look.dark ?? .42, look.tint ?? .035, look.pattern ? 10 + TOON_PATTERNS.indexOf(look.pattern.kind) : 0], 16);
   if (look.pattern) {
-    const { a, b, c = a, cell, squat = 1 } = look.pattern, A = linear(a), B = linear(b), C = linear(c);
-    row.set([A.r, A.g, A.b, squat, B.r, B.g, B.b, cell, C.r, C.g, C.b, 0], 20);
-  } else if (look.checker) {
-    const { a, b, cell, period = 2.4, seamV = -1, seam = 0, seamDark = 0 } = look.checker, A = linear(a), B = linear(b);
-    row.set([A.r, A.g, A.b, 1, B.r, B.g, B.b, cell, period, seamV, seam, seamDark], 20);
-  } else if (look.chevron) {
-    const { a, b, c = a, stripe, slope } = look.chevron, A = linear(a), B = linear(b), C = linear(c);
-    row.set([A.r, A.g, A.b, stripe, B.r, B.g, B.b, slope, C.r, C.g, C.b, 0], 20);
+    const { a, b, c = a, cell } = look.pattern, A = linear(a), B = linear(b), C = linear(c);
+    row.set([A.r, A.g, A.b, 1, B.r, B.g, B.b, cell, C.r, C.g, C.b, 0], 20);
   }
   return row;
 }
@@ -115,11 +104,11 @@ export class ToonPaints {
     const slots: Float32Array[] = [], tiles: Float32Array[] = [], white = new THREE.Color(1, 1, 1);
     for (const [name, look] of Object.entries(looks)) {
       let code = 1000, tint = white;
-      if (look.metal !== undefined) { code = 4000; tint = linear(look.metal); if (look.plain) code += Math.min(1, look.plain); }
+      if (look.metal !== undefined) { code = 4000; tint = linear(look.metal); }
       else if (look.flat !== undefined) tint = linear(look.flat);
-      else if (look.bricks || look.steel !== undefined) {
-        const c = linear(look.steel ?? '#ffffff'); code = 3000 + tiles.length;
-        tiles.push(Float32Array.from([c.r, c.g, c.b, look.bricks ? 2 : 3, look.uv ? 1 : 0, look.screws === false ? 0 : 1, 0, 0]));
+      else if (look.steel !== undefined) {
+        const c = linear(look.steel); code = 3000 + tiles.length;
+        tiles.push(Float32Array.from([c.r, c.g, c.b, 3, look.uv ? 1 : 0, 1, 0, 0]));
       } else { code = slots.length; slots.push(slotRow(look)); }
       this.paints.set(name, { code, tint, glow: look.glow ? linear(look.glow).multiplyScalar(look.power ?? 1) : null, facets: look.facets === true });
     }

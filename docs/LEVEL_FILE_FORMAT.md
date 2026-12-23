@@ -85,9 +85,10 @@ picked, moved, saved and exported like any others:
   only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it
   does in any level.
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
-  that its wall lies to the right of its direction.
+  that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
+  else shows).
 - A paint may be a **cloth** or a **picture** of the look's. A mesh of four corners with a cloth's paint moves in the
-  wind; one with a picture's paint shows that picture, 2–3 cm off what is under it.
+  wind, in the shape its corners give it (lying flat, with one corner given twice, it is a three-cornered sail); one with a picture's paint shows that picture, 2–3 cm off what is under it.
 - A `decor` palm, fern, broadleaf or flowers is drawn as one of the look's own.
 
 `platform`, `ramp` and `vertramp` are built as everywhere else and do not get the park rules: do not mix them into the
@@ -184,8 +185,9 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 
 | Input | Limit |
 | --- | ---: |
-| Single file, UTF-8 bytes before parsing | 5 MiB |
-| Published pack / local store | 16 MiB |
+| Single file, UTF-8 bytes before parsing | 32 MiB |
+| Published pack / local store | 96 MiB |
+| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters |
 | Levels in a pack | 128 |
 | Components in one level | 10,000 |
 | Dynamic hazard/enemy/animated mechanism components combined | 1,024 |
@@ -200,7 +202,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Masonry assembly layout work across the level | 12,000 units |
 | Polygon/rotated-slab collision scan estimate | 2,000,000 edge visits; also charged at 4 units per visit to the combined work budget |
 | Vertices / triangles on one native mesh component | 4,096 / 4,096 |
-| Native mesh vertices / triangles across the level | 100,000 / 100,000 |
+| Native mesh vertices / triangles across the level | 400,000 / 400,000 |
 | Terrain-support ray probes × component count | 2,000,000 |
 | Terrain-support coarse raw triangle candidates | 32,000,000 |
 | Terrain-support overlap estimate / cumulative actual BVH work | 2,000,000 |
@@ -217,7 +219,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Unity sand texture maps across all styled meshes and sand blocks | 3 per Level |
 | Vine strands per component | 64 |
 
-Additional primitive-specific minima prevent invalid geometry and zero/negative timing periods. Spline estimates allow for overshoot; fallback paths, both terrain berms, scaffold planks/supports/rails, wall collision subdivisions and ocean vertex products contribute to the combined budget. A lexical preflight rejects nesting deeper than 12 (14 for packs), more than 100,000 containers or 800,000 separators, and raw string bodies beyond 1,536 characters before parser allocation. Braces and escaped quotes inside strings do not affect nesting counts. The plain-data copier separately bounds depth (12), visited values (400,000), object fields (128), and estimated memory (16 MiB), followed by an exact serialized 5 MiB limit. Names in the menu are trimmed and limited to 28 characters after validation.
+Additional primitive-specific minima prevent invalid geometry and zero/negative timing periods. Spline estimates allow for overshoot; fallback paths, both terrain berms, scaffold planks/supports/rails, wall collision subdivisions and ocean vertex products contribute to the combined budget. A lexical preflight rejects nesting deeper than 12 (14 for packs), more than 100,000 containers or 6,000,000 separators (600,000 and 18,000,000 for packs), and raw string bodies beyond 1,536 characters before parser allocation. Braces and escaped quotes inside strings do not affect nesting counts. The plain-data copier separately bounds depth (12), visited values (6,000,000), object fields (128), and estimated memory (256 MiB), followed by an exact serialized 32 MiB limit. Names in the menu are trimmed and limited to 28 characters after validation.
 
 The dynamic cap also includes crumbling platforms, sagging ropes, moving rails, trick gates, return portals and thorn clusters because these have per-frame runtime updates. Stationary rails retain their ordinary path budget.
 

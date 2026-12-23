@@ -46,8 +46,11 @@ export function validToonPark(value: unknown): value is ToonParkData {
 /** Whether a part of a toon park may wear this paint. */
 export const validToonPaint = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(value);
 
-/** What a part of this park may be painted with: paints, then cloths, then pictures. */
-export const toonPaintNames = (park: ToonParkData): string[] => { const { paints, cloths, pictures } = LOOKS[park.look]; return [paints, cloths, pictures].flatMap(list => Object.keys(list).sort()); };
+/** What a look has to paint with: its paints, its cloths and its pictures. */
+export const toonPaintNames = ({ look }: ToonParkData): string[] => { const { paints, cloths, pictures } = LOOKS[look]; return [paints, cloths, pictures].flatMap(list => Object.keys(list).sort()); };
+/** What these parts may be painted by, for the editor's list: a cloth or a picture only where a sheet is to wear it (its uv runs from 0 to 1). */
+export const toonPaintsFor = ({ look }: ToonParkData, parts: readonly CustomComponent[]): string[] =>
+  parts.every(c => c.uvs?.every(n => n >= 0 && n <= 1)) ? toonPaintNames({ look }) : Object.keys(LOOKS[look].paints).sort();
 
 /** The parts a toon park builds for itself while it is played. (The level's editor builds the others in its own way.) */
 export const toonParkTakes = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && !isParkWard(c) || c.t === 'rail' && !c.amp || isPlant(c);
@@ -64,19 +67,19 @@ function placed(c: CustomComponent): ToonPart {
   }
   return { vertices: at, uvs, indices: indices.length ? indices : Array.from({ length: v.length / 3 }, (_, i) => i) };
 }
-/** A cloth from the four corners of a part, seen from its front: the side that stands highest is its top edge. */
+/** A cloth from the four corners of a part, which go round against the clock as it is seen from its front: the edge that stands highest is its top. */
 function hung(part: ToonPart, look: ToonParkLook['cloths'][string]): ToonCloth | null {
   const v = part.vertices; if (v.length !== 12) return null;
-  const q = [0, 1, 2, 3].map(i => new THREE.Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])), out = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).normalize(), lies = Math.abs(out.y) > .7;
-  if (lies && q.some((p, i) => p.distanceTo(q[(i + 1) % 4]) < .05)) { // (three corners, and one of them again: a sail, pulled tight)
-    const [a, b, c] = q.filter((p, i) => p.distanceTo(q[(i + 1) % 4]) >= .05); return c ? { at: a.toArray(), width: 1, height: 1, corners: [a.toArray(), b.toArray(), c.toArray()], ...look } : null;
+  const q = [0, 1, 2, 3].map(i => new THREE.Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])), next = (i: number) => q[(i + 1) % 4], out = q[2].clone().sub(q[0]).cross(q[3].clone().sub(q[1])).normalize();
+  const lies = Math.abs(out.y) > .7, twice = q.findIndex((p, i) => p.distanceTo(next(i)) < .05);
+  if (lies && twice >= 0) { // (three corners, one of them listed twice: a sail, pulled tight)
+    const [a, b, c] = q.filter((_, i) => i !== twice).map(p => p.toArray()); return { at: a, width: 1, height: 1, corners: [a, b, c], ...look };
   }
-  // (its corners go round against the clock)
-  const top = [0, 1, 2, 3].reduce((m, i) => q[i].y + q[(i + 1) % 4].y > q[m].y + q[(m + 1) % 4].y + 1e-6 ? i : m, 0), [tr, tl, bl, br] = [0, 1, 2, 3].map(k => q[(top + k) % 4]);
-  const along = lies ? tr.clone().sub(tl).normalize() : new THREE.Vector3(0, 1, 0).cross(out).normalize(), rise = out.clone().cross(along), flat = [tl, tr, br, bl].map(p => p.clone().sub(tl)).map(p => [p.dot(along), p.dot(rise)] as [number, number]);
-  const x0 = Math.min(...flat.map(p => p[0])), x1 = Math.max(...flat.map(p => p[0])), y0 = Math.min(...flat.map(p => p[1])), y1 = Math.max(...flat.map(p => p[1]));
-  return { at: tl.clone().addScaledVector(along, x0).addScaledVector(rise, y1).toArray(), frame: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, rise, out)),
-    width: Math.max(.1, x1 - x0), height: Math.max(.1, y1 - y0), shape: flat.map(([x, y]) => [x - x0, y - y1] as [number, number]), ...look };
+  const top = [0, 1, 2, 3].reduce((m, i) => q[i].y + next(i).y > q[m].y + next(m).y + 1e-6 ? i : m, 0), [tr, tl, bl, br] = [0, 1, 2, 3].map(k => q[(top + k) % 4]);
+  const along = lies ? tr.clone().sub(tl).normalize() : new THREE.Vector3(0, 1, 0).cross(out).normalize(), rise = out.clone().cross(along); // (what hangs, hangs plumb, however its top edge runs)
+  const shape = [tl, tr, br, bl].map((p): [number, number] => { const d = p.clone().sub(tl); return [d.dot(along), d.dot(rise)]; });
+  return { at: tl.toArray(), frame: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, rise, out)), shape,
+    width: Math.max(.1, (tl.distanceTo(tr) + bl.distanceTo(br)) / 2), height: Math.max(.1, (tl.distanceTo(bl) + tr.distanceTo(br)) / 2), ...look };
 }
 
 const CELL = 64; // (metres: what is drawn, and what throws a shadow, is chosen by squares this wide)
@@ -122,12 +125,12 @@ export class ToonPark {
   private draw(data: CustomLevelData, level: Level, loose: boolean): void {
     const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], pictures: ToonPicturePart[] = [], plants = new Map<string, PlantPlace[]>();
     const sheet = new ToonPictures(paints, look.pictures, data.components.flatMap(c => c.t === 'mesh' && c.paint !== undefined && look.pictures[c.paint] ? [c.paint] : []));
-    const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], bodies = new Map<string, number[]>();
+    const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], bodies = new Map<string, number[]>(); let ghost: THREE.Material | null = null;
     data.components.forEach((c, index) => {
       if (isPlant(c)) { // (in the editor the level builds its own of these)
         if (loose) return;
         const list = plants.get(c.dkind!) ?? []; plants.set(c.dkind!, list);
-        list.push({ at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 9) / 9.9 : c.w ?? c.s?.[0] ?? 1 });
+        list.push({ at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.w ?? 1 }); // (their sizes as the level reads them, and the editor sets them)
         return;
       }
       if (isParkLine(c) && !c.invisible && !loose) { // (one laid by hand in the editor: the kit hides its own, and lays a bar over each)
@@ -150,7 +153,7 @@ export class ToonPark {
         if (!mesh) return;
         mesh.position.set(...c.p); mesh.userData.visualOnly = false; mesh.userData.editorIdx = index;
         if (c.invisible) { // (only felt: it shows as a ghost while it is edited, as unseen walls do elsewhere)
-          mesh.material = paints.own(new THREE.MeshBasicMaterial({ color: 0x64d8ff, transparent: true, opacity: .22, depthWrite: false })); mesh.visible = false; mesh.userData.editorGhost = true;
+          mesh.material = ghost ??= paints.own(new THREE.MeshBasicMaterial({ color: 0x64d8ff, transparent: true, opacity: .22, depthWrite: false })); mesh.visible = mesh.castShadow = false; mesh.userData.editorGhost = true;
         }
         if (isParkGround(c)) level.groundMeshes.push(mesh);
         this.show(mesh);

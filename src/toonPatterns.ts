@@ -66,7 +66,7 @@ export const TOON_FRAGMENT = PARK_FRAGMENT
   .replace(BEFORE, `${TOON_PATTERN_GLSL}
 // (run.x: metres a second the pattern moves up the surface; run.y: how much light of its own it has)
 vec3 tkPaint(vec3 base, float lum, vec2 at, vec4 a, vec4 b, vec4 c, vec2 run, float kind) {
-  vec2 p = (at - vec2(0., uTime * run.x)) / b.w * vec2(1., a.w); float w = max(max(length(dFdx(p)), length(dFdy(p))), 1e-6);
+  vec2 p = (at - vec2(0., uTime * run.x)) / b.w; float w = max(max(length(dFdx(p)), length(dFdy(p))), 1e-6);
   vec3 o = tkPatternIn(kind, p, w), v = mix(mix(b.rgb, a.rgb, o.x), c.rgb, o.y) * (1. + o.z);
   pkGlow = v * run.y;
   return mix(base, v * mix(1., lum / .57, .45), .97);

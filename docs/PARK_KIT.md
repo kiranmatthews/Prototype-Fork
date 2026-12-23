@@ -82,11 +82,11 @@ Measured on the real `Player` and `Level`.
 | Closed lip | Radius at least the wall's height + 2 m |
 | Coping where a wall runs out | Ends where the wall is lower than 1 m |
 | Kerb, step | 0.25 m is rolled over. More is a wall |
-| Stairs | Down at any speed. Up on the board only with treads of 1.2 m |
+| Stairs | Down at any speed. Up on the board only with treads of 0.8 m or more |
 | Kicker | Lip of 35° or less |
 | Landing zones | No grind line within 2 m of where people land without grinding |
 
-| Wall | Coasting speed that reaches its lip | Pumped from 12: metres over the lip | From 19 |
+| Wall | Speed at its foot that coasts to its lip | Pumped from 12: metres over the lip | From 19 |
 |---|---:|---:|---:|
 | 2.4 m | 14 | 2.3 | 5.9 |
 | 3.6 m | 17 | 1.9 | 5.6 |
@@ -128,8 +128,8 @@ seen from behind, two surfaces in one plane, floating pieces, and places one can
 check another park.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
-what he does on the way (`pump`, `pop`, `grind`, `cross`). `frames(ride)` are the chase camera's views along the ride, so that a
-line can be judged by what the player sees.
+what he does on the way (`pump`, `pop`, `grind`, `cross`). With `park.film = true` before the ride, `frames(ride)` are the chase
+camera's views along it, so that a line can be judged by what the player sees.
 
 A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` and
 `npm run check:motu-greybox`.

@@ -139,7 +139,7 @@ void main() {
 export interface ToonCloth {
   /** Its top left corner as it is seen from in front; which way its face looks, degrees (0 = +z). */
   at: readonly [number, number, number]; yaw?: number; width: number; height: number;
-  /** Or how it is turned; and where its four corners are in it (from its upper left round to its lower left, along and up), where it is no rectangle. */
+  /** Or how it is turned; and, where it is no rectangle, its corners from that one, round by the right: metres along it and up it. */
   frame?: THREE.Quaternion; shape?: readonly (readonly [number, number])[];
   /** Or a sail: three corners, pulled tight, its pattern on its underside too. */
   corners?: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
@@ -165,13 +165,13 @@ export function toonCloths(paints: ToonPaints, list: readonly ToonCloth[]): THRE
     return { name: `cloth ${i}`, origin, quaternion, width, height, ...(sail ? { apex } : {}), spec: { sag } as ShopifyCloth['spec'] }; // (the geometry asks a spec for nothing but its sag)
   });
   const rows = paints.own(new THREE.DataTexture(data, 6, list.length, THREE.RGBAFormat, THREE.FloatType)); rows.minFilter = rows.magFilter = THREE.NearestFilter; rows.needsUpdate = true;
-  const geometry = paints.own(shopifyClothGeometry(made, () => [...paints.nextId()])), on = geometry.getAttribute('_cloth') as THREE.BufferAttribute, place = geometry.getAttribute('position') as THREE.BufferAttribute, p = new THREE.Vector3();
-  for (let i = 0; i < on.count; i++) { // (one that is no rectangle: its grid is drawn out to its own corners)
+  const geometry = paints.own(shopifyClothGeometry(made, () => [...paints.nextId()])), on = geometry.getAttribute('_cloth'), place = geometry.getAttribute('position'), off = geometry.getAttribute('uv'), p = new THREE.Vector3();
+  for (let i = 0; i < on.count; i++) { // (one that is no rectangle moves as if it were, so that its corners stay tied; how far each point of it hangs from there goes with it)
     const k = on.getW(i), shape = list[k].shape; if (!shape) continue;
-    const { width, height, origin, quaternion } = made[k], u = on.getX(i) / width, w = -on.getY(i) / height, [x, y] = [0, 1].map(j => ((shape[0][j] * (1 - u) + shape[1][j] * u) * (1 - w) + (shape[3][j] * (1 - u) + shape[2][j] * u) * w) / S);
-    on.setXY(i, x, y); p.set(x, y, 0).applyQuaternion(quaternion).add(origin); place.setXYZ(i, p.x, p.y, p.z);
+    const { width, height, quaternion } = made[k], r = on.getX(i), d = on.getY(i), u = r / width, w = -d / height, [x, y] = [0, 1].map(j => ((shape[0][j] * (1 - u) + shape[1][j] * u) * (1 - w) + (shape[3][j] * (1 - u) + shape[2][j] * u) * w) / S);
+    off.setXY(i, x - r, y - d); p.set(x - r, y - d, 0).applyQuaternion(quaternion); place.setXYZ(i, place.getX(i) + p.x, place.getY(i) + p.y, place.getZ(i) + p.z);
   }
-  geometry.computeBoundingSphere(); geometry.boundingSphere!.radius += 2;
+  geometry.computeBoundingSphere(); geometry.boundingSphere!.radius += 2; // (room for the wind)
   const mesh = picture(geometry, paints.material('cloth', { defines: { PARK_CLOTH: '' }, uniforms: { uCloths: { value: rows } }, fragmentShader: CLOTH_FRAGMENT, double: true }), 'Toon cloths', true);
   mesh.receiveShadow = mesh.userData.receiveShadow = false; // (it throws its shadow from where it hangs in still air: on itself that would be a stain)
   mesh.scale.setScalar(PARK_SCALE); // (the cloth's own numbers are the look's metres)
