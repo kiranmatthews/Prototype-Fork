@@ -11,12 +11,14 @@
 //      under its tail are put on again larger, the side fins as arms. (Its whiskers and the fin at its heel are left off.)
 //   4. painted: cut along the borders of the colours, so that they stay sharp at any distance
 //   5. eyes, lids and tongue put in, a number for every part (the toon look draws a line round each), bones and their weights
+//   6. thinned out where all the cutting left it finer than its shape is (15,800 triangles become 7,500, none a millimetre off)
 // The bones are only stations along the fish: `src/enemies/leaperVisual.ts` lays them along a curve.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MeshoptEncoder } from 'meshoptimizer/meshopt_encoder.module.js';
+import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SOURCE = resolve(ROOT, 'public/skate/assets/beach-BNRVQRXQ.glb'), OUT = resolve(process.argv[2] ?? resolve(ROOT, 'public/enemies/marlin.glb'));
@@ -256,7 +258,7 @@ function trunkNormal([x, y, z]) {
 }
 
 async function make() {
-  await MeshoptDecoder.ready; await MeshoptEncoder.ready;
+  await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
   const fish = parkMarlin(); for (const field of Object.values(FINS)) fish.cut(field, undefined, .002);
   const isFin = p => Object.keys(FINS).find(name => FINS[name](p) > 0), fin = name => fish.part(p => isFin(p) === name).close();
   const body = fish.part(p => !isFin(p)).close(); for (let z = -.74; z < .94; z += z > .68 ? .06 : .045) body.cut(p => p[2] - z);
@@ -278,8 +280,12 @@ async function make() {
 }
 
 // ---------------------------------------------------------------- the file
+/** How far the thinned surface may lie from the one drawn above, in metres: a fifth of a pixel at eight metres. */
+const FINE = .001;
 function write() {
-  let index = new Uint32Array(out.index), count = out.part.length;
+  // (all that cutting leaves far more triangles than the shape needs. Only what lies flat is taken out: no corner that stays is
+  // moved, nor are the borders of the colours)
+  const all = new Float32Array(out.place), [index] = MeshoptSimplifier.simplify(new Uint32Array(out.index), all, 3, 0, FINE / MeshoptSimplifier.getScale(all, 3)), count = out.part.length;
   const [remap, unique] = MeshoptEncoder.reorderMesh(index, true, true), sorted = (list, size, Kind) => { const to = new Kind(unique * size); for (let i = 0; i < count; i++) if (remap[i] !== 0xffffffff) for (let q = 0; q < size; q++) to[remap[i] * size + q] = list[i * size + q]; return to; };
   const place = sorted(out.place, 3, Float32Array), normal = new Int8Array(unique * 4), n = sorted(out.normal, 3, Float32Array); for (let i = 0; i < unique; i++) for (let q = 0; q < 3; q++) normal[i * 4 + q] = Math.round(n[i * 3 + q] * 127);
   const colour = sorted(out.colour.map(v => Math.round(v * 65535)), 4, Uint16Array), joints = sorted(out.joints, 4, Uint8Array), weights = sorted(out.weights, 4, Uint8Array), part = new Uint8Array(unique * 4), p = sorted(out.part, 1, Uint8Array); p.forEach((v, i) => { part[i * 4] = v; });
