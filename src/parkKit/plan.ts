@@ -102,8 +102,8 @@ export class ParkPlan {
  * all else again at each. */
 function stood(parts: readonly CustomComponent[], places: readonly Stand[]): CustomComponent[] {
   const [x0, y0, z0, faces0 = 180] = places[0];
-  // (a bearing goes round with the clock, a part's `yaw` against it)
-  const ways = places.map(([x, y, z, faces = 180, size = 1]) => { const turn = faces0 - faces, a = turn * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a); return { turn, size, move: (p: readonly number[], from: readonly number[] = [x0, y0, z0], to: readonly number[] = [x, y, z]): [number, number, number] => {
+  // (a bearing goes round with the clock, a part's `yaw` against it; a tenth of a degree is as finely as a copy keeps it, so its parts are set by that too)
+  const ways = places.map(([x, y, z, faces = 180, size = 1]) => { const turn = Math.round((faces0 - faces) * 10) / 10, a = turn * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a); return { turn, size, move: (p: readonly number[], from: readonly number[] = [x0, y0, z0], to: readonly number[] = [x, y, z]): [number, number, number] => {
     const [dx, dy, dz] = [0, 1, 2].map(k => (p[k] - from[k]) * size); return [mm(to[0] + dx * cos + dz * sin), mm(to[1] + dy), mm(to[2] - dx * sin + dz * cos)];
   } }; });
   return parts.flatMap(c => {
@@ -111,7 +111,7 @@ function stood(parts: readonly CustomComponent[], places: readonly Stand[]): Cus
       // (what is repeated within the thing stands so often in each of its places)
       const [first, ...rest] = ways.flatMap(({ turn, size, move }) => [[0, 0, 0, 0] as PartCopy, ...c.copies ?? []].map(([x, y, z, more, times = 1]) => ({ p: move([c.p[0] + x, c.p[1] + y, c.p[2] + z]), turn: turn + more, size: size * times })));
       if (rest.length > COPIES) throw new Error(`Park kit: '${c.nm}' would stand in ${rest.length + 1} places; ${COPIES + 1} is the most`);
-      const copies = rest.map(({ p, turn, size }): PartCopy => { const by = Math.round(size / first.size * 1e3) / 1e3, to: PartCopy = [cm(p[0] - first.p[0]), cm(p[1] - first.p[1]), cm(p[2] - first.p[2]), Math.round((turn - 360 * Math.round(turn / 360)) * 10) / 10]; if (by !== 1) to.push(by); return to; });
+      const copies = rest.map(({ p, turn, size }): PartCopy => { const by = Math.round(size / first.size * 1e3) / 1e3, to: PartCopy = [mm(p[0] - first.p[0]), mm(p[1] - first.p[1]), mm(p[2] - first.p[2]), Math.round((turn - 360 * Math.round(turn / 360)) * 10) / 10]; if (by !== 1) to.push(by); return to; });
       return [{ ...c, p: first.p, ...(first.size === 1 ? {} : { s: [0, 1, 2].map(k => (c.s?.[k] ?? 1) * first.size) as [number, number, number] }), ...(copies.length ? { copies } : {}) }]; // (the first may stand in another size than it was built in)
     }
     return ways.map(({ turn, size, move }, i): CustomComponent => ({ ...c, p: move(c.p), ...(c.nm && i ? { nm: `${c.nm} ${i + 1}` } : {}), ...(c.yaw === undefined ? {} : { yaw: c.yaw + turn }),
