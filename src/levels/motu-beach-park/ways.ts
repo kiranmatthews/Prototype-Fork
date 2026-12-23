@@ -8,7 +8,7 @@ import { FIRST, GATE, MOUTHS, SECOND, TONGUE, Y, pro, xz, type XZ } from './line
 import type { Site } from './site';
 
 // WHAT THE GROUND SAYS. Flush paint that leads the eye and never stops a wheel: the three streams as they are born at the crater
-// (fire to the west and ahead, whose glowing hearts are fire.ts's; warm water to the east), the water's way over the terraces and the
+// (fire to the west and ahead, whose glowing hearts are lava.ts's; warm water to the east), the water's way over the terraces and the
 // street down to the arena, the Procession's dark stone, and the ripples the river has left beside its banks. (Coats of paint lie two
 // centimetres apart, and low: a wheel is ten high, and must not look sunk in them.)
 

@@ -3,8 +3,9 @@ import type { Curve, Point } from '../../parkKit/curves';
 import { painted, roomy, shore, stripe } from '../../parkKit/shore';
 import type { Surface } from '../../parkKit/surfaces';
 import { crest } from '../../parkKit/wave';
-import { delta, type Lava } from './fire';
+import type { Lava } from './fire';
 import { honu } from './honu';
+import { delta } from './lava';
 import { BED, HONU, HULL, KETTLE, MARAE_SHORE, MOUTHS, ORBIT, RAPIDS, RIVER, SEA, TEMPLE, WAKA, bank, bed, pro, xz, type XZ } from './lines';
 import type { Site } from './site';
 

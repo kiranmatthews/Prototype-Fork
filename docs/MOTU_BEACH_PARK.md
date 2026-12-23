@@ -55,7 +55,7 @@ and a court to the temple. Every flight on it has stairs, hubbas and a rail in t
 
 | District | File | What stands there |
 |---|---|---|
-| **The rim** | `rim.ts`, `fire.ts`, `volcano.ts` | The mountain with its eyes and three runs of lava. In the broken crater the Ring of Fire, a banked horseshoe round a lake of lava. The start gate, the fire watcher, the High road on its arches with the High Wall on the outside of its bend, and the Channel that throws one from the road into the snake. At the snake's bend the Hearth: a clam to ride round and the Organ, a wall of basalt columns |
+| **The rim** | `rim.ts`, `fire.ts`, `lava.ts`, `volcano.ts` | The mountain with its eyes and three runs of lava. In the broken crater the Ring of Fire, a banked horseshoe round a lake of lava. The start gate, the fire watcher, the High road on its arches with the High Wall on the outside of its bend, and the Channel that throws one from the road into the snake. At the snake's bend the Hearth: a clam to ride round and the Organ, a wall of basalt columns |
 | **The terraces** | `terraces.ts` | Three walls, painted as lava, sun and coral. The Fire Garden, the Diving Stone over the wall, the Hot Spring to ride round. Three flights of stairs with handrails, hubbas and gap walls. The Sea Loop, a road on arches over the surf |
 | **The great turtle** | `honu.ts` | The Great Honu, fifty metres long, asleep in the lagoon. Its shore is a coping, its flippers are kickers, its shell is a dome to roll over |
 | **The river** | `river.ts` | The river's outer bank, a 230 m lip from the snake's mouth to the wave and back, and the Break: the wave that its northern bank stands up into, with a barrel |
