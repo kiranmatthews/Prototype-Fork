@@ -178,25 +178,27 @@ const phrase = (id: string, name: string, x: number, y: number, marks: Record<st
 const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
 {
   part('count');
-  deck(-22, 6, 0, 'Start: the head of the pier');
-  add({ t: 'clock', p: [-20.5, 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
-  const at = phrase('count', 'Count-in', -12, 0, { hop: HOP, first: 6 });
+  // The boxes count him in, a stack a beat: one, two, three. A beat and a half on stands a crab (nearer than that, whoever has
+  // hopped on to the second stack instead of spinning would be set down at its feet), and a beat after it the pier ends.
+  const crab = 1.6, first = crab - 3.5 * HOP / 2, start = first - 3.1, back = start + 12; // (`back`: the head of the pier was built round a start at -12)
+  deck(start - 12.1, 6, 0, 'Start: the head of the pier');
+  add({ t: 'clock', p: [r(start - 10.6), 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
+  const at = phrase('count', 'Count-in', start, 0, { hop: HOP, first: 6, behind: r(start - 3.6) }), pads: number[] = [];
   let x = 6;
   for (let i = 0; i < 4; i++) {
     const x0 = x + 3.4, x1 = x + HOP, top = r(.5 * (i + 1));
-    if (i < 3) deck(x0, x1, top, `Count-in: pad ${i + 1}`, i % 2 ? MINT : CREAM);
-    if (i < 2) { deck(x, x0, -1.6, 'Count-in: the low step under the gap', PALE, .8); } else water(x, x0, top, 'Count-in: open water');
+    if (i < 3) { deck(x0, x1, top, `Count-in: pad ${i + 1}`, i % 2 ? MINT : CREAM); pads.push(r((x0 + x1) / 2)); }
+    // (the steps under the shallow gaps come up to half a metre below the next pad: any lower, and whoever has missed walks on under it into the sea)
+    if (i < 2) deck(x, x0, r(top - 1.5), 'Count-in: the low step under the gap', PALE, .8); else water(x, x0, top, 'Count-in: open water');
     at.marks[`edge${i}`] = r(x);
     x = x1;
   }
-  // One, two, three: a stack a beat, each a box higher, and on the fourth beat a crab. Spun, it is a ball: it counts them down
-  // again on the pads before him, three, two, one. Stepped on, it throws him over the first gap and leaves the pads full.
-  const four = 3.7, pad = (i: number): number => 6 + i * HOP + 3.4; // (his Spin at the crab comes a beat before the jump)
-  for (const n of [1, 2, 3]) stack(four - (4 - n) * HOP / 2, 0, Array<Box>(n).fill('wood'), `Count-in: a stack of ${n}`);
-  foe('grunt', four, 0, 'Count-in: the fourth beat, and the ball for the pins', { ...legs(1, 1.5), wake: 12 });
-  drum(pad(0) + 3.3, .5, 'Count-in: three pins');
-  stack(pad(1) + 3.8, 1, ['wood', 'wood'], 'Count-in: two pins');
-  crate(pad(2) + 1.8, 1.5, 'wood', 'Count-in: one pin');
+  for (const n of [1, 2, 3]) stack(first + (n - 1) * HOP / 2, 0, Array<Box>(n).fill('wood'), `Count-in: a stack of ${n}`);
+  // Spun, it is a ball, and takes the pins that stand beside the lane on the pads before him: three, two. The one is his own. Stepped
+  // on, it throws him over the first gap and leaves them all to him. (A metre behind the line: where a jump is due nothing is in the
+  // way of his feet, and a Spin in passing still takes them.)
+  foe('grunt', crab, 0, 'Count-in: the crab that is a ball', { ...legs(1, 1.5), wake: 12 });
+  pads.forEach((middle, i) => { for (let k = 0; k < 3 - i; k++) crate(0, 0, 'wood', `Count-in: ${['three', 'two', 'one'][i]} for the ball`, { p: [r(middle + (k - (2 - i) / 2) * G), .5 * (i + 1), LINE - 1.1] }); });
   // Two marlins in one round, set going by where he is: whoever keeps running leaps over the first one's spout and over the second
   // one's splash, and stands between the two of them when they are highest. Whoever stops can read it: a beat of spout, two of leap.
   marlin(24.5, 1, 1.2, .4, 'Count-in: the first marlin, up behind whoever keeps running', { wake: 21.4 });
@@ -204,12 +206,12 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   // (No jump gets as high as this. The fish does.)
   crate(32.6, 9.6, 'life', 'Count-in: the bait over the second marlin');
   // For whoever looks back: a box to bounce on five times.
-  crate(-16.2, 0, 'multihit', 'Count-in: behind the start, five hits');
+  crate(at.marks.behind, 0, 'multihit', 'Count-in: behind the start, five hits');
   // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands.
-  for (const post of [-18.4, -6.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
-  banner('scurve', -17.9, 7.1, -2.5, 11.2, 2.6);
-  prop('umbrella', -20, 0, -1.7); prop('beach_chair', -20.8, 0, -1.2, 200); prop('bench', -12.4, 0, -2.3, 0); prop('A_sign', -2.6, 0, -2.2, 20);
-  potted(1.6, -.1, -4.7, 1); potted(-23.6, -.2, -2.4, 1.15);
+  for (const post of [back - 18.4, back - 6.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
+  banner('scurve', back - 17.9, 7.1, -2.5, 11.2, 2.6);
+  prop('umbrella', back - 20, 0, -1.7); prop('beach_chair', back - 20.8, 0, -1.2, 200); prop('bench', back - 12.4, 0, -2.3, 0); prop('A_sign', back - 2.6, 0, -2.2, 20);
+  potted(back + 1.6, -.1, -4.7, 1); potted(back - 23.6, -.2, -2.4, 1.15);
 }
 // 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
 const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
@@ -287,7 +289,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   // A marlin leaps as high over the decks here as anywhere: where he is caught it snaps at his heels and cannot reach him. The boxes in
   // the gap are lower than his leap from there. Whoever wants them climbs down, into its reach, and leaves through them: the lower, the more.
   marlin(a.east + 2.8, top, 1.2, .4, 'Ladder: the marlin at his heels', { wake: 10 });
-  stack(a.east + 5.3, top + .3, ['wood', 'wood'], 'Ladder: the low way off');
+  for (const i of [0, 1]) crate(a.east + 5.05 + i * G, top + 1 + i * BOX, 'wood', 'Ladder: the low way off');
   A2.x = b.end; A2.top = b.eastY;
 }
 // 6 · PIPE, RAIL, PIPE. The way over is a rail above a low deck. Miss it and he tumbles on the deck, no worse.
@@ -794,7 +796,7 @@ const RIDE: Record<string, [number, number, number?][]> = {
 for (const { id, from } of PHRASES) for (const [dx, dy, dz = 0] of RIDE[id] ?? []) add({ t: 'wumpa', p: [r(from[0] + dx), r(from[1] + dy), r(from[2] + dz)], grp: GR.crates });
 
 export const PIER_PRESSURE_LEVEL: CustomLevelData = {
-  v: 1, name: 'Pier Pressure', spawn: [-12, .1, 0], killY: -40, components, groups: wired,
+  v: 1, name: 'Pier Pressure', spawn: [PHRASES[0].from[0], .1, 0], killY: -40, components, groups: wired,
   cameraRig: { camDist: 7.5, camHeight: 6.6, camPitch: 28, camFov: 58 }, cameraAirLift: 1, cameraLookAhead: 6,
   trampolineCamera: { weight: .85, sideTilt: 26 },
   ...shopifyParkDaylight(),

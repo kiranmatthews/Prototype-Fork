@@ -183,13 +183,14 @@ export function phrases(b, course) {
   /** Up the wall of a pipe and back into it: the stick held, and no Jump in the hang. */
   const swung = function* (there) { yield* b.until(() => p.vertAir && there(p.pos.x), right, 300, 'the hang'); yield* b.until(() => p.grounded, right, 200, 'the wall again'); };
   const F = {
-    *count() { for (let i = 0; i < 4; i++) { yield* b.to(m.count[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); } },
+    // (a Spin on the last pad, half a beat after the landing: at the pin the ball does not reach)
+    *count() { for (let i = 0; i < 4; i++) { const edge = m.count[`edge${i}`]; if (i === 3) { yield* b.to(edge - 2.3); yield* b.spin(); } yield* b.to(edge - 1); yield* b.jump(2); yield* b.land(); } },
     // (back for the box behind the start; and off the second marlin's back, a beat after its spout has begun, up to the bait)
     *'count*'() {
       const t = m.count;
-      yield* b.until(() => p.pos.x < -14.4, { x: -1 }, 200, 'the box behind the start'); yield* b.spin({ x: -1 });
+      yield* b.until(() => p.pos.x < t.behind + 1.8, { x: -1 }, 200, 'the box behind the start'); yield* b.spin({ x: -1 });
       for (let i = 0; i < 3; i++) { yield* b.to(t[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); }
-      yield* b.to(t.edge3 - 2.2); yield* b.hold({}, 30); yield* spouting(32.9, 28); yield* b.jump(2, {}); yield* b.until(() => p.pos.x > 32, { x: 1 }, 30, 'the middle of the gap');
+      yield* b.to(t.edge3 - 2.2); yield* b.spin({}); yield* b.hold({}, 26); yield* spouting(32.9, 28); yield* b.jump(2, {}); yield* b.until(() => p.pos.x > 32.5, { x: 1 }, 30, 'the middle of the gap');
       yield* b.until(() => p.vVel > 13, {}, 60, 'its back'); yield* b.hold({}, 22); yield* b.jump(3, {}); yield* b.until(() => p.vVel < 0, {}, 60, 'the bait'); yield* b.land();
     },
     *refrain() { yield* b.enter(m.refrain.lip); yield* b.popOut(m.refrain.out - 3); yield* b.land(); },
@@ -213,8 +214,8 @@ export function phrases(b, course) {
     *'ladder*'() {
       const t = m.ladder, fish = marlinAt(t.ladder), down = { y: -1 };
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.until(() => p.pos.y < 6.2, down, 100, 'its reach');
-      yield* b.until(() => fish.state === 'leap' && fish.vy < -6, {}, 300, 'the snap'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
-      yield* b.leap(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
+      yield* b.until(() => !fish.alive || fish.state === 'leap' && fish.vy < -6, {}, 300, 'the snap'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
+      yield* b.leap(); yield* b.land(); yield* b.enter(t.in); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
     *grind() { const t = m.grind; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
     *chain() {
