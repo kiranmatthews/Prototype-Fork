@@ -232,10 +232,10 @@ export const BOARD_PLANTS: readonly PlantShape[] = [
     trail: { hand: { rail: [1, -0.26], elbow: [0.4, 0.3, 0.8] }, foot: { deck: true, knee: [0.6, 0.6, 0.7] } },
   },
   {
-    // Only the end of the deck and its wheels touch: jammed in, the rest stood off the wall and him up over it.
+    // Only the end of the deck touches: jammed in, the rest stood off the wall and him up over it.
     name: 'jam', leaps: ['boned', 'method'],
-    deck: { at: [0.25, 0.5, 0], line: [-0.8, 0.6, 0], top: [0.6, 0.8, 0] },
-    hips: [0.72, 1.12, -0.12],
+    deck: { at: [0.432, 0.5, 0], line: [-0.743, 0.669, 0], top: [0.669, 0.743, 0] },
+    hips: [0.8, 1.16, -0.12],
     pelvis: { up: [0.4, 0.92, 0.04], face: [0.1, 0, 0.99] },
     chest: { up: [0.24, 0.97, 0.06], face: [0.1, 0.05, 0.99] },
     look: [0.8, 0.46, 0.4],
