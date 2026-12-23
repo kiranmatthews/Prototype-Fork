@@ -114,7 +114,7 @@ export class Tail {
     this.snake = new Snake(kit, { name: 'Her tail', radius: 1.05, nodes: NODES, rings: RINGS, taper: { from: .42, to: .2 } }); this.snake.headless = true; this.snake.shown = false; parent.add(this.snake.group);
     this.twin = new THREE.Mesh(this.snake.hide.geometry, glass.seen(livingMaterial(true, kit.skin.map))); this.twin.frustumCulled = false; this.twin.name = 'Her tail (in the mirror)'; glass.hold(this.twin);
     this.rail = new Rail(Array.from({ length: 48 }, (_, i) => new THREE.Vector3(0, -900, -i)), false);
-    this.rail.grindable = false; this.rail.object.name = 'Her tail'; this.rail.slopeGravity = .12; this.rail.drive = 15; this.rail.drivePull = 9; steady(this.rail, .22);
+    this.rail.grindable = this.rail.walkable = false; this.rail.object.name = 'Her tail'; this.rail.slopeGravity = .12; this.rail.drive = 15; this.rail.drivePull = 9; steady(this.rail, .22);
   }
 
   /** Make for a pose, there in `span` seconds, the tip `lag` seconds behind the root. */

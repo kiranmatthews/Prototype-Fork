@@ -133,8 +133,8 @@ export class Slitherling {
       const top = RAIL_Y + SLITHER.radius * .62 + crestHeight(SLITHER.radius);
       if (!rider.supported && !rider.holding && rider.verticalSpeed < -1 && prevY >= top - .25 && y <= top + .15) { this.stun = 1.2; this.snake.flash = .5; return 'bounce'; }
       if (rider.supported && !rider.guarded && y < .5) return 'trip';
-      // (it lies on the rail: a grind that runs into it runs up on to it)
-      if (rider.rail && y < .7 && s > this.near + .25 && s < this.far - 1.4) return 'aboard';
+      // (it lies on the rail: a grind that runs into it runs up on to it, and so does a man who walks the rail)
+      if ((rider.rail ?? rider.walking) && y < .7 && s > this.near + .25 && s < this.far - 1.4) return 'aboard';
     }
     return 'none';
   }

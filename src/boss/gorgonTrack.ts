@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Level } from '../level';
 import { Rail } from '../rails';
 import { puffs } from '../puffs';
+import { TUNING } from '../tuning';
 import { litByGaze, type GazeLight } from './gorgonGaze';
 import type { LookingGlass } from './gorgonGlass';
 import { Dice, disposeTree, glowTexture, Kit, steady, wrap } from './gorgonKit';
@@ -153,6 +154,9 @@ export class GorgonTrack {
     this.root.name = 'Gorgon line'; parent.add(this.root);
     this.lanes = [0, 1, 2].map(lane => new RailLine(laneX(lane), RAIL_Y, 9, `Gorgon rail ${lane}`));
     this.edges = [-1, 1].map(side => new RailLine(side * (DECK_HALF - .2), .02, 6, 'Viaduct kerb'));
+    // (where she leaves a lane bare he runs on along it: from as far off the line as the ties he sees reach, at his own run)
+    for (const line of this.lanes) for (const rail of line.rails) rail.runOn = { reach: 1, speed: TUNING.walkSpeed };
+    for (const line of this.edges) for (const rail of line.rails) rail.walkable = false;
     const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE);
     const unseen = new THREE.MeshBasicMaterial({ visible: false });
     for (let i = 0; i < SLOTS; i++) {

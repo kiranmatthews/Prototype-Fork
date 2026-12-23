@@ -152,7 +152,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.tresses = new Tresses(this.kit, this.root); this.props = new Props(this.root, this.scraps);
     for (let i = 0; i < 2; i++) {
       const rail = new Rail(Array.from({ length: 16 }, (_, k) => new THREE.Vector3(0, -900, -k)), false);
-      rail.grindable = false; rail.slopeGravity = 0; rail.drive = 14.5; rail.drivePull = 11; steady(rail, .3); rail.object.name = `Stone neck ${i + 1}`; this.uppers.push(rail);
+      rail.grindable = rail.walkable = false; rail.slopeGravity = 0; rail.drive = 14.5; rail.drivePull = 11; steady(rail, .3); rail.object.name = `Stone neck ${i + 1}`; this.uppers.push(rail);
     }
     for (const lock of this.locks) lock.onCrumble = at => this.chip(at, 5);
     this.finale = new Finale(this, this.kit);
@@ -275,7 +275,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (this.riderFresh) { this.riderS = s; this.riderFresh = false; }
     this.pace += (clamp((s - this.riderS) / Math.max(1e-4, dt), 0, 26) - this.pace) * follow(7, dt);
     this.riderX = p.x - this.origin; this.riderY = p.y; this.riderS = s;
-    this.riderUp = rider.supported; this.riderHeld = rider.holding;
+    // (on a rail he is on a rail, whether on his trucks or his feet)
+    this.riderUp = rider.supported; this.riderHeld = rider.holding || !!rider.walking;
     this.laneNow = laneOf(this.riderX);
     if (this.bankDue) { rider.bank(this.stop === 0 ? null : this.checkpoints[this.stop - 1] ?? null); this.bankDue = false; }
     if (!rider.alive) { this.fallen(); return; }
@@ -326,12 +327,14 @@ export class GorgonEncounter implements BossEncounter, Show {
     if (this.climbLeft < 1.7) this.tearOut(on, rider);
   }
 
-  /** Something of hers lies along his lane. A grind that runs into it runs up on to it; anyone on the ground is leaned out of its way. */
+  /** Something of hers lies along his lane. A grind that runs into it runs up on to it, and so does a man who walks the rail; anyone
+   * on the ground is leaned out of its way. */
   private alongside(rail: Rail | null, rider: EncounterRider, reach: number, girth: number): void {
     if (!rail || rider.guarded) return;
     const p = rider.position, at = rail.closest(p), lift = at.point.y - p.y, dx = p.x - at.point.x;
     if (Math.abs(at.point.z - p.z) > .6 || Math.abs(dx) > girth + .45 || lift < .25) return;
-    if (rider.rail) { if (at.distance < reach && this.track.laneOfRail(rider.rail) >= 0) rider.carryOnto(rail); }
+    const from = rider.rail ?? rider.walking;
+    if (from) { if (at.distance < reach && this.track.laneOfRail(from) >= 0) rider.carryOnto(rail); }
     else if (rider.supported && lift < 1.7 + girth * 2) rider.shove((dx < 0 ? -1 : 1) * Math.min(.16, girth + .45 - Math.abs(dx)));
   }
 
