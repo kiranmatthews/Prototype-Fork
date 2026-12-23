@@ -38,12 +38,12 @@ export const SHORE = {
   step: 314, stepY: 3.8, sail: [322.4, 326.4], sailY: 3.95, topY: 12.4, topStop: 341, topPile: 355, slow: [362, 416],
   log: [416, 418.3, 440.3], midY: 9.6, midPiles: [452, 458], slow2: [474, 494], log2: [494, 496.3, 532.3], poolY: 6.6, bankStop: 538,
   moss: [558, 567.5], lip: 569, wall: 3.5, ridge: 579, out: 588, ridgeY: 5.6, wall2: 2.5,
-  down: [610, 650], dipY: 2.8, kick: 658, edgeY: 5, lowY: 1.6, piles2: [678, 685], slow3: [702, 734], high: 800, highY: 4.6, climb: [810, 848], end: 852,
+  down: [610, 650], dipY: 2.8, kick: 658, edgeY: 5, lowY: 1.6, piles2: [678, 685], slow3: [702, 734], high: 800, highY: 4.6, climb: [810, 846], end: 852,
 } as const;
 /** Into the screen again: `x` is the middle of the way, `half` how far he can go to either side of it, and all the rest is how far it is from the line (-z). */
 export const GARDEN = {
-  x: 866, half: 5, wide: 9.6, ramp: 8, up: 2.2, start: 20, ramps: [180, 300, 420], slow: [[60, 90], [214, 244], [334, 364], [454, 504], [564, 596], [664, 688], [706, 722]],
-  steps: 524, stepsRun: 8, rails: [526, 543], railX: [-3.3, 0, 3.3], pools: [624, 633, 642], wall: 2.5, last: 744, piles: [254, 374], sand: [778, 800], stops: [98, 656], gate: 834, end: 858,
+  x: 866, half: 5, wide: 9.6, ramp: 8, up: 2.2, start: 20, ramps: [180, 300, 420], slow: [[60, 90], [214, 244], [334, 364], [454, 504], [564, 596], [664, 688], [738, 754]],
+  steps: 524, stepsRun: 8, rails: [526, 543], railX: [-3.3, 0, 3.3], pools: [624, 633, 642], wall: 2.5, last: 776, piles: [254, 374], sand: [810, 832], stops: [98, 656], gate: 866, end: 890,
   /** Its terraces, from the top one down to the beach. */
   y: [12, 9.8, 7.6, 5.4, 2.8, 0],
 } as const;
@@ -232,6 +232,16 @@ terrace(p0 - 1.5, p2 + 4, r(deep - .06), 'Under the pools in the garden');
 garden(p2 + 4, A.last, y4, 'Last terrace'); kicker(A.last, y4); for (const [d, y] of [[A.stops[0], A.y[0]], [A.stops[1], y4]] as const) stop(A.x, y, az(d));
 terrace(A.last, A.sand[0], y5, 'The beach', { tex: 'sunny-sand' }); terrace(...A.sand, y5, 'Loose sand', { groundSpeedLimit: 5, feetOnly: true, tex: 'sunny-sand' }); terrace(A.sand[1], A.end + 8, y5, 'The beach', { tex: 'sunny-sand' });
 add({ t: 'gate', p: [A.x, y5, az(A.gate)], nm: 'Finish', grp: GR.play });
+// The fruit goes where he should: from side to side when he is told he can steer, to the boxes, along the way he flies when Jump is
+// held up a ramp and let go at the top (measured), onto a handrail, and high over the ridge of the pools.
+const trail = (d: number, u: number, y: number): void => fruit(ax(u), y, az(d));
+for (let d = A.stops[0] + 9; d < A.ramps[0] - 16; d += 3.2) trail(d, 2.9 * Math.sin((d - A.stops[0] - 9) / 17 * Math.PI) * Math.min(1, (d - A.stops[0]) / 14), A.y[0]);
+for (const [i, end] of [...A.ramps, A.last].entries()) for (const [d, up] of [[-.3, 4.3], [1.6, 5.7], [3.5, 6.8], [5.4, 7.6], [7.3, 8], [9.2, 8.1], [11.1, 8], [13, 7.5], [14.9, 6.7], [16.8, 5.4], [18.6, 3.7]]) trail(end + d, 0, r(A.y[i < 3 ? i + 1 : 5] + up - .1 + (i < 3 ? 0 : .6)));
+for (const [i, pile] of A.piles.entries()) { const u = i ? 2.6 : -2.6, y = A.y[i + 1]; for (let k = 0; k < 7; k++) trail(pile - 25 + k * 3.4, u * Math.min(1, k / 4), y); for (let k = 0; k < 8; k++) trail(pile + 6 + k * 3.4, u * Math.max(0, 1 - k / 5), y); }
+for (let d = A.ramps[2] + 34; d < A.steps - 6; d += 3.6) trail(d, 0, y3); for (const u of A.railX) for (let d = r0 + 1.5; d < r1; d += 3) trail(d, u, r(y3 - .4 + (y4 + 1.3 - y3) * (d - r0) / (r1 - r0)) - .1);
+for (let d = r1 + 14; d < A.slow[4][0] + 26; d += 3.6) trail(d, 1.8 * Math.sin((d - r1 - 14) / 14 * Math.PI), y4);
+for (const d of [p0 + 3.6, p0 + 5.4, p1 + 3.6, p1 + 5.4]) trail(d, 0, deep); for (const up of [1, 2.2, 3.4]) { trail(p1, 0, y4 + up); trail(p2, 0, y4 + up); }
+for (let d = A.stops[1] + 8; d < A.last - 14; d += 3.4) trail(d, 2.4 * Math.sin((d - A.stops[1] - 8) / 15 * Math.PI), y4); for (let d = A.sand[1] + 4; d < A.gate - 4; d += 3.2) trail(d, 0, y5);
 
 // (the fences: whoever pushes up too early is led along the slant of the upper one, and whoever only pushes right round the bend of the lower one. They begin a hand behind the sides of the line: nobody walks into their ends.
 // At the finish they come together to the width of it, and there the way stops: nobody passes it by)

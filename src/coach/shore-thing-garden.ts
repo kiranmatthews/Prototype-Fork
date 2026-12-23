@@ -48,7 +48,8 @@ const ramp = (i: number, end: number): Lesson => {
     ask: n => last ? ['last.ask'] : ASKS[skill(n, i)], doing: n => n.hands.air?.board === true && along(n) > lip - 4,
     cue: n => { const j = n.hands.buttons.jump, second = thumb(n, i), jump = hold('jump'), left = (lip - along(n)) / Math.max(6, Math.abs(n.rider.speed)), air = n.hands.air;
       if (n.rider.grounded) return { keys: second ? [jump, second] : [jump], join: '>', now: 0, fill: j.down ? Math.min(1, j.for / 1.2) : 0, close: j.down && left < .7 ? left / .7 : undefined };
-      return second && air?.board && !air.flip && !air.grab ? { keys: [jump, second], join: '>', now: 1, close: airborne(n, .3) } : null; },
+      if (!air?.board || air.flip || air.grab) return null;
+      return second ? { keys: [jump, second], join: '>', now: 1, close: airborne(n, .3) } : last ? { keys: [n.t % 1.6 < .8 ? LEFT : RIGHT, tap('spin')], join: '+' } : null; },
     live: n => n.hands.leaps < 2 && n.rider.grounded && n.hands.buttons.jump.for > .4 && (lip - along(n)) / Math.max(6, Math.abs(n.rider.speed)) < .5 ? ['fly.now'] : null,
     passed: n => along(n) > lip + 3 && n.rider.grounded, praise: verdict(lip, last), after: .1 });
 };
@@ -77,5 +78,7 @@ export const pools = crossing('pools', down(p0 - 24), down(p2 + 8), { lips: [far
 
 /** On the way down, where there is time for it. */
 export const onTheWay: readonly Remark[] = [
+  // (one flip and one grab are what he was asked for; that each of them is a whole family is for him to try, and there is one more ramp to try it on)
+  { id: 'ways', from: down(p2 + 2), to: down(A.last - 60), say: ['trick.ways'], when: n => riding(n) && n.rider.grounded && n.hands.flips + n.hands.grabs > 0, rest: .3, story: true, during: true },
   { id: 'best', from: down(A.ramps[0] + 12), to: down(A.steps - 50), say: ['garden.best'], when: n => riding(n) && !among(n.hands.sinceAir, 0, 2), rest: .8, during: true },
 ];

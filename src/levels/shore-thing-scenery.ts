@@ -158,12 +158,13 @@ for (const [x, d, w] of [[174, 8.4, 3.4], [185, 11, 4.4], [201, 9.8, 3.6], [215,
 
 // ================================================================ up on the cliff ==
 // (no rock before the line begins sooner than what he runs into: he is seen all the way up to it, and all the way up it)
-wall(S.step + 1.7, S.sail[1] + .2, -3, S.stepY - .15, 5.8, 31); wall(S.sail[1] + 1.5, S.log[0] + .1, -3, S.topY - .2, 5.8, 41);
+wall(S.step + 1.7, S.sail[1] + .2, -3, S.stepY - .15, 5.8, 31); wall(S.sail[1] + 3.4, S.log[0] + .1, -3, S.topY - .2, 5.8, 41);
 for (let x = S.sail[1] + 3, i = 0; x < S.log[0] - 1; x += 5.4, i++) add(cover([x, S.topY - .5, LINE + 3.4], i, .7), i % 3 === 1 ? prop('bayvine', [x + 2, S.topY - 4.4, LINE + 7.6], [2.6, 4.2, 1.2], 0) : []);
 for (const [x, y, w, h, d, yaw] of [[S.step - 9, -.6, 10, 6.4, -10.4, 0], [S.step - 2.6, .4, 10.4, 9.6, -8, 180], [S.step + 4.4, S.stepY - 1.6, 10, 9.6, -7, 0], [S.step + 12.4, S.stepY - 1.6, 11.4, 11, -6.7, 180]] as const) add(cliff([x, y, LINE + d], [w, h, 6.4], yaw, 'Rock behind the trampoline'));
 add(prop('bayvine', [S.step + .6, 6.2, LINE - 4.7], [2.6, 4.2, 1.2], 0), prop('bayvine', [S.step + 16, 8.6, LINE - 3.3], [2.4, 4.2, 1.2], 0), fern([S.step + 2, S.stepY - .1, LINE - 3], .8, 1), hibiscus([S.step + 5.4, S.stepY - .1, LINE - 3.1], .85, 70), cover([S.sail[1] - 5.6, S.stepY - .1, LINE - 2.9], 1, .7));
 for (const [x, d, k, yaw] of [[S.step - 13, -8, .9, 30], [S.step - 7.4, -13.6, 1.1, 150], [S.step, -12.6, 1.1, 60], [S.step + 7, -12.4, 1, 219]] as const) add(thicket([x, land(x, d) - .4, LINE + d], k, yaw));
-add(cliff([S.step + 4.65, -1, LINE + .2], [9.5, S.stepY + .9, 6.6], 180, 'Step up'), cliff([S.sail[1] + 4.7, S.stepY - 1, LINE - .1], [9.6, S.topY - S.stepY + .9, 6.9], 0, 'Cliff he is thrown up'));
+// (their fronts stand no farther toward the eye than the way is wide: they would hide him while he goes up)
+add(cliff([S.step + 4.65, -1, LINE - 1.6], [9.5, S.stepY + .9, 6.6], 180, 'Step up'), cliff([S.sail[1] + 4.7, S.stepY - 1, LINE - 1.8], [9.6, S.topY - S.stepY + .9, 6.9], 0, 'Cliff he is thrown up'));
 // what is left of the boardwalk: planks to the edge, one beam across, the rest of it below
 for (let i = 0; i < 30; i++) { const x = S.log[0] - .2 - i * .43, old = i < 9; if (old && speck(i, 51) < .26) continue; add(prop('trialsv2plank', [x, S.topY - .06, LINE + (speck(i, 52) - .5) * (old ? .8 : .24)], [4.3, .16, .38], 90 + (speck(i, 53) - .5) * (old ? 16 : 4))); }
 const [, B0, B1] = S.log, beamY = S.topY - .4;

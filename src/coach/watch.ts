@@ -185,7 +185,7 @@ export class CoachWatch {
     if (rider.sliding && !was.sliding) this.slides++;
     // (Knocked back by an enemy he is in the air without having jumped, and his second jump is spent: neither is something he can do now.)
     this.sinceBump = rider.bumps > was.bumps ? 0 : this.sinceBump + dt;
-    if (rider.bumps > was.bumps) this.knocked = true; else if (landed) this.knocked = false;
+    if (rider.bumps > was.bumps) this.knocked = true;
     if (rider.doubled && !was.doubled && !this.knocked) this.doubles++;
     if (rider.state === 'grind') { this.railed = way; if (was.state !== 'grind') this.grinds++; }
     this.transfers += Math.max(0, rider.transfers - was.transfers);
@@ -199,6 +199,7 @@ export class CoachWatch {
     if (this.air && thrown) this.land(rider, 'ground');
     if (!this.air && !landed && rider.state === 'air') { this.take(rider, pad, thrown); this.air!.flung = thrown && slammed; }
     else if (this.air && (landed || rider.tumbling)) this.land(rider, rider.tumbling ? 'tumble' : rider.state === 'hang' ? 'ledge' : rider.state === 'grind' ? 'rail' : 'ground');
+    if (landed && rider.bumps === was.bumps) this.knocked = false; // (after that: the step he lands in is still part of it)
 
     Object.assign(was, { board: rider.onBoard, spinning: rider.spinning, doubled: rider.doubled, sliding: rider.sliding, state: rider.state,
       transfers: rider.transfers, boxes: rider.boxes, bumps: rider.bumps, launches: rider.launches, vert: rider.vertAir });

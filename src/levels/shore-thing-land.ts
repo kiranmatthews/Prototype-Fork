@@ -54,11 +54,26 @@ function fall(x: number, d: number): number {
   for (let i = 1; i < FRONT.length; i++) if (x < FRONT[i][0]) { const [a, ka] = FRONT[i - 1], [b, kb] = FRONT[i]; return mix(along(FALL[ka], d), along(FALL[kb], d), smooth(a, b, x)); }
   return along(FALL.garden, d);
 }
+// (down the east coast: `u` is how far beside the middle of the way, to the right, and `g` how far down it from the line)
+/** The middle of it. */
+const TERRACES: Knots = [[-100, A.y[0]], ...A.ramps.flatMap((g, i): [number, number][] => [[g, A.y[i]], [g, A.y[i + 1]]]), [A.steps, A.y[3]], [A.steps + A.stepsRun, A.y[4]], [A.last, A.y[4]], [A.last, A.y[5]], [2000, A.y[5]]];
+/** Beside the way the edges of the terraces are banks that have slipped long ago. */
+const eased = (g: number): number => { let v = 0; for (let k = -4; k <= 4; k++) v += along(TERRACES, g + k * 2.4) / 9; return v; };
+/** What the bank comes down to, how the ground climbs into the trees, and how the last beach runs out into the other sea. */
+const EAST: Knots = [[14, 1.2], [18, .55], [21, -.05], [24, -.75], [29, -1.9], [36, -3.2], [46, -5], [70, -8]], WEST: Knots = [[5.4, 0], [6.6, .22], [9, .7], [13, 1.5], [20, 3.1], [32, 6], [46, 8]], NORTH: Knots = [[0, .1], [7, -.06], [14, -.42], [22, -1], [36, -2.1], [60, -4.2], [100, -8]];
+export function garden(u: number, g: number): number {
+  // (where the way comes in from the shore it is level as far as the slanting fence, and the hill begins behind that)
+  const hill = smooth(1.2, 11, g - 1.65 - clamp((u + 20) / 15) * 15), rough = u > 0 ? 1 : Math.max(hill, smooth(3.4, 8, -g));
+  const w = Math.abs(u), mid = along(TERRACES, g), y = mix(mid, eased(g), smooth(5.7, 9.6, w)), wild = (.3 * Math.sin(u * .27 + 1) * Math.sin(g * .19) + .13 * Math.sin(g * .53 + u * .4)) * smooth(6.4, 12, w) * rough;
+  let h = (u > 0 ? mix(y, along(EAST, u), smooth(7, 21, u)) : y + hill * along(WEST, w) * (1 - .93 * smooth(A.last - 24, A.last + 16, g))) + wild * (u > 16 ? .4 : 1);
+  if (g > A.gate) h = Math.min(h, along(NORTH, g - A.gate) + wild * .3); if (g < -3) h -= along(FALL.garden, -g) * clamp((h + 3) / 15);
+  return h - .03;
+}
 const ripple = (x: number, d: number): number => .22 * Math.sin(x * .31) * Math.sin(d * .27 + 1) + .12 * Math.sin(x * .83 + d * .4);
 /** `d` metres from the line toward the camera (or, below nothing, away from it). */
 export function land(x: number, d: number): number {
   if (x < 14 && d > 4) return mix(shore(x, d), beach(x, LINE + d), smooth(6, 16, d) * (1 - smooth(9, 14, x))) - .16 * Math.max(0, d - 16); // (tucked under the edge of the sand)
-  if (x > SEAM - 18) return mix(shore(x, d), garden(x - A.x, -d), smooth(SEAM - 18, SEAM, x));
+  if (x > SEAM - 18) return mix(shore(x, d), garden(x - A.x, -d) + top(x) - A.y[0], smooth(SEAM - 18, SEAM, x));
   return shore(x, d);
 }
 /** The same line for what lies in front of it: before the old terrace the garden is down at the foot of a wall. */
@@ -68,7 +83,10 @@ const boards = (x: number): number => .09 * within(x, S.planks[0] + 1, S.planks[
 /** Where the shore seen from the side ends and the way down the east coast begins. */
 export const SEAM = 846;
 const below = (x: number): number => x > TERRACE[0] && x < TERRACE[1] ? FOOT : top(x);
+/** A face that he comes up against is cut back toward the eye, or it would stand in front of him while he goes up it. */
+const CUT_BACK = [S.step, S.sail[1]], cutBack = (x: number, d: number): number | null => { for (const k of CUT_BACK) if (x >= k && x < k + (d - 1.7) * .62) return top(k - .1); return null; };
 function shore(x: number, d: number): number {
+  const cut = cutBack(x, d); if (cut !== null) return cut - fall(x, d) - .03;
   if (d >= 0) return (d > 3.01 ? near(below, x, (d - 3) * .7, Math.min) : top(x)) - fall(x, d) + ripple(x, d) * smooth(3.4, 7, d) - .03 - boards(x);
   const b = -d, wild = ripple(x, b) * smooth(3.4, 7, b);
   const hill = mix(near(top, x, Math.max(0, b - 3) * .5, Math.max), along(HILL, x), smooth(3.2, 9.5, b)) + 3.6 * smooth(12, 42, b) + wild;
@@ -79,7 +97,7 @@ function shore(x: number, d: number): number {
 const OUT = [44, 34, 26, 20, 15, 11, 8, 6, 4.8, 4, 3.4, 3, 1.6, 0, -1.6, -3, -3.6, -5, -7.5, -11, -14, -18, -24, -36, -60];
 /** One stretch of it in one cloth. The steps are where the course has them, and upright. */
 function stretch(x0: number, x1: number, tex: string, color: string, tile: number, nm: string, more: Parameters<typeof sheet>[7] = {}, rows: readonly number[] = OUT): void {
-  const X = new Set<number>([x0, x1]); for (let x = x0; x < x1; x += 2.4) X.add(x); for (const [k] of TOP) if (k > x0 && k < x1) { X.add(k - .004); X.add(k + .004); }
+  const X = new Set<number>([x0, x1]); for (let x = x0; x < x1; x += 2.4) X.add(x); for (const [k] of TOP) if (k > x0 && k < x1) { X.add(k - .004); X.add(k + .004); } for (const k of CUT_BACK) if (k >= x0 && k < x1) for (const by of [.9, 1.8, 3]) X.add(k + by);
   const list = [...X].sort((a, b) => a - b).filter((x, i, all) => !i || x - all[i - 1] > .006 || TOP.some(([k]) => Math.abs(k - x) < .005));
   add(sheet(rows.length - 1, list.length - 1, (i, j) => [list[j], land(list[j], rows[i]), LINE + rows[i]], tile, tex, color, nm, more));
 }
@@ -163,18 +181,6 @@ flags(WALL0, S.lip, S.poolY - .012, 3.02, -9.4, 'Terrace'); flags(S.lip, S.ridge
 // ================================================================ down the east coast ==
 // Into the screen again: terrace after terrace of the old hotel's garden, the jungle on its left, and on its right a bank down to the
 // open sea. `u` is how far beside the middle of the way (to the right), `g` how far down it from the line.
-/** The middle of it. */
-const TERRACES: Knots = [[-100, A.y[0]], ...A.ramps.flatMap((g, i): [number, number][] => [[g, A.y[i]], [g, A.y[i + 1]]]), [A.steps, A.y[3]], [A.steps + A.stepsRun, A.y[4]], [A.last, A.y[4]], [A.last, A.y[5]], [2000, A.y[5]]];
-/** Beside the way the edges of the terraces are banks that have slipped long ago. */
-const eased = (g: number): number => { let v = 0; for (let k = -4; k <= 4; k++) v += along(TERRACES, g + k * 2.4) / 9; return v; };
-/** What the bank comes down to, how the ground climbs into the trees, and how the last beach runs out into the other sea. */
-const EAST: Knots = [[14, 1.2], [18, .55], [21, -.05], [24, -.75], [29, -1.9], [36, -3.2], [46, -5], [70, -8]], WEST: Knots = [[5.4, 0], [6.6, .22], [9, .7], [13, 1.5], [20, 3.1], [32, 6], [46, 8]], NORTH: Knots = [[0, .1], [7, -.06], [14, -.42], [22, -1], [36, -2.1], [60, -4.2], [100, -8]];
-export function garden(u: number, g: number): number {
-  const w = Math.abs(u), mid = along(TERRACES, g), y = mix(mid, eased(g), smooth(5.7, 9.6, w)), wild = (.3 * Math.sin(u * .27 + 1) * Math.sin(g * .19) + .13 * Math.sin(g * .53 + u * .4)) * smooth(6.4, 12, w);
-  let h = (u > 0 ? mix(y, along(EAST, u), smooth(7, 21, u)) : y + along(WEST, w) * (1 - .93 * smooth(A.last - 24, A.last + 16, g))) + wild * (u > 16 ? .4 : 1);
-  if (g > A.gate) h = Math.min(h, along(NORTH, g - A.gate) + wild * .3); if (g < -3) h -= along(FALL.garden, -g) * clamp((h + 3) / 15);
-  return h - .03;
-}
 const U = [-46, -36, -28, -22, -20, -16.5, -13.5, -10.8, -9.2, -7.6, -6.2, -5.2, -2.6, 0, 2.6, 5.2, 6.2, 7.6, 9.4, 11.4, 13.4, 15.6, 18, 20, 22, 24.4, 28, 34, 44], JUMPS = TERRACES.map(k => k[0]);
 /** One stretch of it in one cloth. */
 function bank(g0: number, g1: number, u0: number, u1: number, tex: string, color: string, tile: number, nm: string, more: Parameters<typeof sheet>[7] = {}, step = 3.4): void {
@@ -199,7 +205,9 @@ function paved(g0: number, g1: number, tex = 'bay-paving', color = '#fff0d8', ti
 const corner: [number, number][] = Array.from({ length: 13 }, (_, i): [number, number] => { const a = i / 12 * Math.PI / 2; return [A.x - 13 + 13 * Math.sin(a), -(13 - 13 * Math.cos(a))]; });
 way([[S.climb[1] + 1, 0], ...corner, [A.x, -15], [A.x, -17], [A.x, -A.start]], 1.75, 'sunny-sand', '#fff6e4', 5.4, 'Sandy way', PATH, [1.75, 1.75, 1.75, 1.75, 1.8, 1.9, 2, 2.1, 2.3, 2.5, 2.7, 3, 3.3, 3.7, 4.1, 4.4, 4.6]);
 for (const [a, b] of [[A.start, A.ramps[0]], [A.ramps[0], A.ramps[1]], [A.ramps[1], A.ramps[2]], [A.ramps[2], A.steps], [A.steps + A.stepsRun, A.pools[0]], [A.pools[2], A.last], [A.last, A.sand[0] - 1]] as const) paved(a + .01, b - .01);
-for (const [a, b] of A.slow) paved(a, b, 'coast-moss', '#dfeab8', 8, 4.3, .046, 'Moss over the paving');
+// (the moss lies over all of it, from edge to edge, and frays where it begins and where it ends)
+for (const [a, b] of A.slow) { const n = Math.ceil((b - a) / 2.5), y = along(TERRACES, (a + b) / 2); add(sheet(n, 12, (i, j) => { const s = (j - 6) / 6, fray = i === 0 ? 1.1 * Math.sin(j * 2.3 + a) + .5 * Math.sin(j * 4.1) : i === n ? 1.1 * Math.sin(j * 1.9 + b) + .5 * Math.sin(j * 3.7) : 0;
+  return [A.x + s * 5.3, y - .03 + .05 - .03 * (Math.abs(s) > .9 ? 1 : 0) - (i % n ? 0 : .012), LINE - mix(a, b, i / n) - fray]; }, 8, 'coast-moss', '#dfeab8', 'Moss over the paving', { flat: true })); }
 
 /** Something with a side view, all the way across: `points` are metres down the way, and up. */
 function across(points: readonly (readonly [number, number])[], half: number, tex: string, color: string, nm: string, tile = 3.4): void {
