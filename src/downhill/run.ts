@@ -30,6 +30,8 @@ export class DownhillRun implements DownhillPlace {
   /** The last time he and a cart met: how often that has been, where, how hard, and the pace of the cart down the road,
    * m/s. */
   readonly blow = { count: 0, at: { x: 0, y: 0, z: 0 }, hard: 0, pace: 0 };
+  /** Seconds for which the blow of a cart still carries him, whatever he holds. */
+  thrown = 0;
   /** He has been well on the asphalt since he last got on. Getting back on out in the dirt there is no edge to catch
    * his wheels: only riding off the road throws him. */
   onceOnRoad = false;
@@ -50,7 +52,7 @@ export class DownhillRun implements DownhillPlace {
   reset(): void {
     this.ride.reset(); this.fall.end();
     this.spot.s = -1; this.spot.u = 0;
-    this.weight = this.speed = this.drift = this.slope = this.paid = this.way = 0;
+    this.weight = this.speed = this.drift = this.slope = this.paid = this.way = this.thrown = 0;
     this.ridden = this.scored = this.onceOnRoad = this.over = false;
     this.shaved = -9; this.heading = 1; this.stood = -1;
   }
@@ -102,5 +104,6 @@ export class DownhillRun implements DownhillPlace {
   settle(dt: number): void {
     if (!this.ridden) this.ride.release(dt);
     this.ridden = false;
+    this.thrown = Math.max(0, this.thrown - dt);
   }
 }

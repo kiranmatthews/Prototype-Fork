@@ -330,7 +330,7 @@ function line(s: number): number {
 }
 function stock(kit: RoadKit): void {
   // Fruit lies on the good line, in short runs: before a bend, through the middle of it, and where a tuck pays.
-  for (const [from, to] of [[48, 68], [104, 124], [180, 200], [240, 260], [300, 315], [412, 437], [588, 613], [676, 706], [784, 809], [872, 887], [920, 935], [1008, 1028], [1216, 1236], [1322, 1342], [1396, 1426]] as const) kit.fruit(from, to, 5, line);
+  for (const [from, to] of [[48, 68], [104, 124], [180, 200], [240, 260], [300, 315], [412, 437], [588, 613], [676, 706], [784, 809], [872, 887], [920, 935], [1008, 1028], [1216, 1236], [1322, 1342], [1386, 1416]] as const) kit.fruit(from, to, 5, line);
   const crate = (s: number, u: number, kind: CustomComponent['kind'] = 'wood') => kit.add({ t: 'crate', p: kit.point(s, u, -.06), kind, grp: 8, nm: 'Crate by the road' });
   // Crates stand where only somebody who means it goes: at the outer edge, on the way into a bend or out of it.
   crate(214, 3); crate(218, 3.1); crate(548, 3.1); crate(660, -3.1); crate(664, -3.2); crate(744, -3.1); crate(858, 3.1); crate(1040, 3.1); crate(828, -3.2, 'life');
@@ -348,7 +348,7 @@ const TRAFFIC: RoadMeeting[] = [
   { kind: 'cart', at: 704, way: 'down', speed: 7.5 }, { kind: 'stones', at: 912, from: 1 },
   { kind: 'cart', at: 1000, way: 'up', speed: 13 }, { kind: 'cones', at: 1076, side: -1, length: 42 },
   { kind: 'cart', at: 1166, way: 'up', speed: 15 },
-  { kind: 'cart', at: 1412, way: 'down', speed: 12.5 }, { kind: 'cart', at: 1412, way: 'up', speed: 15 },
+  { kind: 'cart', at: 1398, way: 'down', speed: 12.5 }, { kind: 'cart', at: 1398, way: 'up', speed: 15 },
 ];
 
 function buildComponents(): CustomComponent[] {

@@ -5,19 +5,22 @@
 // What is asserted:
 //   · THE ROAD read back from a level's camera nodes is the road that was laid out: place, bend and slope;
 //   · THE RIDE: a tuck is faster than standing and a slide is slower; in a hard bend a slide holds, standing nearly
-//     holds and a tuck lets go, and the shake that warns of it comes first; a tap is a short slide and a hold a long one;
+//     holds and a tuck lets go, and the shake that warns of it comes first; a tap is a short slide and a hold a long
+//     one;
 //   · THE FALL: up the bank he gets up, down the drop it is one attempt;
-//   · THE TRAFFIC: carts are met where the level puts them, with the horn first; what is close, what is struck and what a
-//     spin sends flying; a cart waits for whoever is down and keeps its distance, from him and from the next cart, and
-//     goes round roadworks; stones lie still in good time and leave a way through; the same run meets the same things;
-//   · EACH ROAD: the level survives the import normaliser; a careful rider and a fast one both reach the gate from where
-//     they start, on the controls alone and inside the edges, in the time a run should take; all the way down the game's
-//     own camera goes through no cart and has no cone between it and him; no cart drives through another or a crate; over
-//     the line he slides to a stand in his own lane, on the road and not over it, and nothing behind it takes the run from
-//     him; a grind along the broken edge runs on over every joint of the road; every checkpoint puts him back on the board
-//     facing down the road, and he gets away from it;
-//   · THE GAME AROUND IT: both kinds of fall, a combo carried from one slide to the next by a tuck, a cart struck and a
-//     cart batted away; and no other level is ridden by any of this.
+//   · THE TRAFFIC: carts are met where the level puts them, with the horn first; what is close, what is struck and what
+//     a spin sends flying; a cart waits for whoever is down or stands about until he is past it, keeps its distance,
+//     from him and from the next cart, goes round roadworks and the ends of rails, and stays on the road at both ends
+//     of it; stones lie still in good time and leave a way through; the same run meets the same things;
+//   · EACH ROAD: the level survives the import normaliser; a careful rider and a fast one both reach the gate from
+//     where they start, on the controls alone and inside the edges, in the time a run should take; all the way down the
+//     game's own camera goes through no cart and has no cone between it and him; no cart drives through another, a
+//     crate or a rail; over the line he slides to a stand in his own lane, on the road and not over it, and nothing
+//     behind it takes the run from him; a grind along the broken edge runs on over every joint of the road; every
+//     checkpoint puts him back on the board facing down the road, and he gets away from it;
+//   · THE GAME AROUND IT: both kinds of fall, a combo carried from one slide to the next by a tuck, a cart struck and
+//     not flown through, batted away, rolled up to and leaned on, a walk down the road after a fall; and no other level
+//     is ridden by any of this.
 //
 // Every road is a run of its own beside the others: `rules`, `coast`, `canyon` or `forest` runs that one alone.
 import assert from 'node:assert/strict';
@@ -118,7 +121,7 @@ async function rules() {
   // ---- the traffic ------------------------------------------------------------
   const meetings = [{ kind: 'cart', at: 200, way: 'up', speed: 14 }, { kind: 'cart', at: 330, way: 'down', speed: 7.5 },
     { kind: 'stones', at: 470, from: 1 }, { kind: 'cones', at: 560, side: 1, length: 42 }];
-  assert.ok(m.validMeetings(meetings) && !m.validMeetings([{ kind: 'stones', at: 4, from: 0 }]) && !m.validMeetings([{ kind: 'cones', at: 4, side: 1, length: 1e6 }]), 'what a level may put on its road');
+  assert.ok(m.validMeetings(meetings) && !m.validMeetings([{ kind: 'stones', at: 4, from: 0 }]) && !m.validMeetings([{ kind: 'cones', at: 4, side: 1, length: 1e6 }]) && !m.validMeetings([{ ...meetings[0], speed: 31 }]), 'what a level may put on its road');
   const drive = (u, { v = 26, swinging = false, from = 0, traffic = new m.RoadTraffic(meetings, 800, 3.75) } = {}) => {
     const seen = [], rider = { s: from, u, v, lift: 0, up: true, afoot: false, swinging };
     traffic.reset(from);
@@ -148,6 +151,8 @@ async function rules() {
   for (let s = 0, t = 0; s < 470; s += 26 * DT, t += DT) { pile.step(DT, { s, u: -2.6, v: 26, lift: 0, up: true, afoot: false, swinging: false }); if (still === null && stones.every(stone => stone.rolled === 1)) still = (470 - s) / 26; }
   assert.ok(still > 1, `the stones lie still ${still?.toFixed(2)} s before he is there`);
   assert.ok(stones.filter(stone => stone.r >= m.ROAD_TRAFFIC.trip).every(stone => stone.u - stone.r > -1.6), 'and none that would trip him is in the far lane');
+  const short = new m.RoadTraffic([meetings[2]], 800, 3.75), hurry = { s: 436, u: 1.2, v: 26, lift: 0, up: true, afoot: false, down: false, swinging: false };
+  for (short.reset(430); hurry.s < 500; hurry.s += 26 * DT) assert.ok(!short.step(DT, hurry).length && short.stones[0].rolling < 0, 'put down close before the place he meets none of them: they would still be rolling');
   assert.ok(pile.cones.filter((_, i) => i < 5).every((cone, i, all) => !i || cone.u0 < all[i - 1].u0) && pile.cones.every(cone => cone.u0 > .5), 'the cones turn him over to the open side');
   assert.deepEqual(drive(close => close < 270 ? .1 : -2.6).map(e => [e.kind, e.s]), drive(close => close < 270 ? .1 : -2.6).map(e => [e.kind, e.s]), 'the same run meets the same things');
   const kept = new m.RoadTraffic(meetings, 800, 3.75); kept.reset(250);
@@ -195,25 +200,56 @@ async function rules() {
   for (let t = 0; t < 30; t += DT) { queue.step(DT, stander); const [a, b, c] = queue.carts.map(cart => cart.phase === 'driving' ? cart.s : NaN); for (const gap of [b - a, c - b]) if (gap - size.long < least) least = gap - size.long; }
   assert.ok(queue.carts.every(cart => cart.phase === 'driving' && Math.abs(cart.v) < .01) && least > 1.5, `they wait two metres apart: ${queue.carts.map(cart => `${cart.phase} at ${cart.s.toFixed(1)}`)}, ${least.toFixed(1)} m between them`);
   const works = new m.RoadTraffic([coming(260), { kind: 'cones', at: 296, side: -1, length: 42 }], 800, 3.75), driver = works.carts[0], comer = { ...stander, s: 40, u: 2.4, v: 26 };
-  works.reset(0); let round = -9, back = null;
+  works.reset(0); let round = -9, back = null, turned = 0;
   for (let t = 0; t < 9; t += DT) {
-    comer.s += comer.v * DT; works.step(DT, comer); if (driver.phase !== 'driving') continue;
+    const was = driver.u; comer.s += comer.v * DT; works.step(DT, comer); if (driver.phase !== 'driving') continue;
+    if (driver.u - was > 2 * DT && round > -9) { turned++; assert.ok(driver.turn < .02, `it is drawn turned the way it goes: ${driver.turn.toFixed(2)} on its way to the left of its driver`); }
     assert.ok(!works.cones.some(cone => cone.flung < 0 && Math.abs(cone.s0 - driver.s) < size.long / 2 && Math.abs(cone.u0 - driver.u) < size.wide / 2), `it drives through no cone: ${driver.s.toFixed(0)} m, ${driver.u.toFixed(1)} m across`);
     round = Math.max(round, driver.u); if (back === null && driver.s <= comer.s + 6) back = driver.u;
   }
   assert.ok(round > .4 && back < -1.6, `round the roadworks and back into its own lane: ${round.toFixed(1)} and ${back?.toFixed(1)} m across`);
+  assert.ok(turned > 20, 'and it was seen to turn'); driver.turn = .3; works.reset(0); assert.equal(driver.turn, 0, 'a new attempt starts with it straight');
+
+  // Neither end of the road is driven over, and the end of a rail that comes in over the asphalt is gone round.
+  const brow = new m.RoadTraffic([coming(60, 13)], 800, 3.75), waiter = { ...stander, s: 30, u: 2 }; brow.reset(0);
+  for (let t = 0; t < 30; t += DT) brow.step(DT, waiter);
+  assert.ok(brow.carts[0].phase === 'driving' && Math.abs(brow.carts[0].s - 7) < .5 && Math.abs(brow.carts[0].v) < .1, `past him it stops before the start of the road: ${brow.carts[0].phase} at ${brow.carts[0].s.toFixed(1)} m`);
+  // (one reaches into its lane, the other only to where it would drive to give him room)
+  for (const end of [{ s: 150, u: -3.24, half: .47, along: 2 }, { s: 150, u: -3.65, half: .3, along: 2 }]) for (const u of [-.4, .2, 1.5, 3]) for (const v of [9, 20, 30]) {
+    const by = new m.RoadTraffic([coming(150)], 800, 3.75, [end]), [it] = by.carts, him = { ...stander, s: 150 - 8 * v, u, v }; by.reset(0);
+    for (let t = 0; t < 14; t += DT) { him.s += v * DT; by.step(DT, him); assert.ok(it.phase !== 'driving' || Math.abs(it.s - end.s) > size.long / 2 + end.along || Math.abs(it.u - end.u) > size.wide / 2 + end.half, `it goes round the end of a rail, and gives him no room there that it has not got: ${it.u.toFixed(2)} m across at ${it.s.toFixed(0)} m`); }
+  }
 
   // One that comes up behind a cart he has just run into stops clear of it. Two that come to roadworks from both ends go
   // through one after the other, and the one that would go round waits for him as well if he stands on the open side.
   const heap = new m.RoadTraffic([{ kind: 'cart', at: 300, way: 'down', speed: 12.5 }, { kind: 'cart', at: 310, way: 'down', speed: 8 }], 800, 3.75), [late, slow] = heap.carts, wild = { ...stander, s: 290, u: 1.2, v: 25 };
   heap.reset(0); Object.assign(slow, { phase: 'driving', s: 297, u: 1.95, v: 8 }); Object.assign(late, { phase: 'driving', s: 287.3, u: 1.95, v: 12.5, passed: true });
-  let thrown = -1, gap = 99;
-  for (let t = 0; t < 7; t += DT) {
-    if (thrown >= 0) { thrown += DT; Object.assign(wild, { v: Math.max(0, wild.v - 9 * DT), up: false, down: thrown < 2.5, afoot: thrown >= 2.5 }); }
-    wild.s += wild.v * DT; if (heap.step(DT, wild).some(e => e.kind === 'hit')) { thrown = 0; wild.v = 14; wild.u = .2; }
+  let thrown = false, gap = 99;
+  for (let t = 0; t < 7; t += DT) { // (he goes off to the side and lies behind them both: there is nothing but the first for the second to stop for)
+    wild.s += wild.v * DT; if (heap.step(DT, wild).some(e => e.kind === 'hit')) { thrown = true; Object.assign(wild, { s: 262, u: -6, v: 0, up: false, down: true }); }
     gap = Math.min(gap, slow.s - late.s - size.long);
   }
-  assert.ok(thrown > 0 && gap > .15, `the one behind stops short of the one he struck: ${gap.toFixed(2)} m`);
+  assert.ok(thrown && gap > .15 && Math.abs(late.v) < .05, `the one behind stops short of the one he struck: ${gap.toFixed(2)} m`);
+  // None comes out where another is.
+  const top = new m.RoadTraffic([{ kind: 'cart', at: 300, way: 'down', speed: 8 }, { kind: 'cart', at: 340, way: 'down', speed: 12.5 }], 800, 3.75), [there, due] = top.carts, seen = { ...stander, s: 200, u: -2.6, v: 26 };
+  top.reset(150); Object.assign(there, { phase: 'driving', s: 273.5, u: 1.95, v: 8 });
+  for (let t = 0; t < 3; t += DT) { seen.s += seen.v * DT; top.step(DT, seen); if (!t) assert.equal(due.phase, 'waiting', 'the second is due where the first is just driving, and waits'); assert.ok(due.phase !== 'driving' || Math.abs(there.s - due.s) > size.long, `it comes out clear of it: ${there.s.toFixed(1)} and ${due.s.toFixed(1)} m`); }
+  assert.equal(due.phase, 'driving', 'a little later');
+  // It holds its line until he is past its tail. Whoever was told he got by is not struck by it after all, and whoever
+  // stands or creeps beside it is waited for.
+  for (const v of [3, 8, 16, 26]) for (let u = -3.6; u < 0; u += .03) {
+    const by = new m.RoadTraffic([coming(200)], 800, 3.75), him = { ...stander, s: 200 - 14 * v / 26, u, v }; by.reset(0); let told = false;
+    him.s = 200 - 8 * v; for (let t = 0; t < 12 && by.carts[0].phase !== 'gone'; t += DT) { him.s += v * DT; for (const { kind } of by.step(DT, him)) { assert.ok(!told || kind !== 'hit', `told he got by at ${v} m/s, ${u.toFixed(2)} m across, and struck by the same cart`); if (kind === 'hit') t = 99; told ||= kind === 'close'; } }
+  }
+  for (let past = -1; past < 1.9; past += .2) for (let u = -.9; u <= -.2; u += .1) {
+    const by = new m.RoadTraffic([coming(200)], 800, 3.75), [it] = by.carts, him = { ...stander, s: 150, u, v: 12 }; by.reset(him.s); let still = 0;
+    for (let t = 0; t < 20; t += DT) {
+      const want = it.phase === 'driving' && him.s > it.s + past ? 0 : t < 1 ? 12 : 2; him.v += Math.max(-9 * DT, Math.min(5 * DT, want - him.v)); him.s += him.v * DT; still = him.v < .01 ? still + DT : 0;
+      for (const { kind } of by.step(DT, him)) { assert.notEqual(kind, 'hit', `he stands ${past.toFixed(1)} m past the middle of a cart that has stopped for him, ${u.toFixed(1)} m across, and is run over`); if (kind === 'against') him.u += .02; }
+    }
+    assert.ok(still > 5 && it.phase === 'driving' && Math.abs(it.v) < .01, `he did stand there, and it with him: ${still.toFixed(1)} s`);
+    him.s = it.s + 2.4; for (let t = 0; t < 4; t += DT) by.step(DT, him); assert.ok(it.v < -3, `once he is past its tail it drives on: ${it.v.toFixed(1)} m/s`);
+  }
   const lane = { kind: 'cones', at: 296, side: -1, length: 42 };
   for (const [from, to] of [[262, 372], [280, 360], [240, 400], [300, 366]]) {
     const both = new m.RoadTraffic([lane, { kind: 'cart', at: 500, way: 'down', speed: 7.5 }, { kind: 'cart', at: 500, way: 'up', speed: 15 }], 800, 3.75), [down, up] = both.carts;
@@ -221,6 +257,15 @@ async function rules() {
     for (let t = 0; t < 30; t += DT) { both.step(DT, { ...stander, s: 150, u: 3.2 }); assert.ok(Math.abs(down.s - up.s) > size.long || Math.abs(down.u - up.u) > size.wide - .02, `one at a time: ${down.s.toFixed(0)} and ${up.s.toFixed(0)} m`); }
     assert.ok(down.s > 360 && up.s < 280, `and neither keeps the other waiting for good: ${down.s.toFixed(0)} and ${up.s.toFixed(0)} m`);
   }
+  // Of two such places it waits before the one it comes to first. The shortest roadworks are as long as their slant.
+  const tandem = new m.RoadTraffic([{ ...lane, at: 200, length: 14 }, { ...lane, at: 222, length: 10 }, { kind: 'cart', at: 600, way: 'down', speed: 10 }, { kind: 'cart', at: 600, way: 'up', speed: 14 }], 800, 3.75), [d, w] = tandem.carts;
+  tandem.reset(0); Object.assign(d, { phase: 'driving', s: 150, u: 1.95, v: 10 }); Object.assign(w, { phase: 'driving', s: 340, u: -1.95, v: -14 });
+  for (let t = 0; t < 30; t += DT) { tandem.step(DT, { ...stander, s: 60, u: 3.2 }); for (const cart of [d, w]) for (const cone of tandem.cones) assert.ok(Math.abs(cone.s0 - cart.s) > size.long / 2 || Math.abs(cone.u0 - cart.u) > size.wide / 2, `through a cone at ${cone.s0.toFixed(1)} m`); }
+  assert.ok(d.s > 300 && w.s < 150, `both are through: ${d.s.toFixed(0)} and ${w.s.toFixed(0)} m`);
+  const stub = new m.RoadTraffic([{ ...lane, side: 1, length: 10 }, { kind: 'cart', at: 500, way: 'down', speed: 12 }], 800, 3.75), [by] = stub.carts;
+  stub.reset(0); Object.assign(by, { phase: 'driving', s: 240, u: 1.95, v: 12 });
+  for (let t = 0; t < 8; t += DT) { stub.step(DT, { ...stander, s: 60, u: -3 }); for (const cone of stub.cones) assert.ok(Math.abs(cone.s0 - by.s) > size.long / 2 || Math.abs(cone.u0 - by.u) > size.wide / 2, `back in its lane too early, through the last cone of the slant: ${by.s.toFixed(1)} m, ${by.u.toFixed(2)} m across`); }
+  assert.ok(by.s > 320 && Math.abs(by.u - 1.95) < .05, 'and then it is back in its lane');
   for (const [s, u] of [[330, 1.95], [340, 1.2], [345, 1.95], [350, 1.6], [354, .4]]) {
     const alone = new m.RoadTraffic([lane, coming(380, 15)], 800, 3.75), him = { ...stander, s: 250, u, v: 16 }; alone.reset(200); let near = 99;
     for (let t = 0; t < 25; t += DT) { if (him.s > s) him.v = 0; him.s += him.v * DT; assert.ok(!alone.step(DT, him).some(e => e.kind === 'hit' || e.kind === 'against'), `nobody is run down where a cart comes round roadworks: ${s} m, ${u} m across`); near = Math.min(near, alone.carts[0].phase === 'driving' ? alone.carts[0].s - him.s : 99); }
@@ -271,7 +316,7 @@ async function road(name) {
     const { Level, findLevel, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
     const { isCampaignLevel } = await server.ssrLoadModule('/src/campaign.ts');
     const { ROAD_FALL } = await server.ssrLoadModule('/src/downhill/fall.ts');
-    const { ROAD_TRAFFIC, RoadTraffic, cratesOn } = await server.ssrLoadModule('/src/downhill/traffic.ts');
+    const { ROAD_TRAFFIC, RoadTraffic, obstaclesOn } = await server.ssrLoadModule('/src/downhill/traffic.ts');
     const { DownhillCamera } = await server.ssrLoadModule('/src/downhill/camera.ts');
     const tuning = JSON.stringify(TUNING);
     for (let i = 0; i < 30; i++) { p.step(DT, makeInput({ moveY: 1 }), stock); stock.update(DT); }
@@ -351,17 +396,20 @@ async function road(name) {
 
     const traffic = level.roadTraffic, [gate] = all('gate'), end = line.locate(gate.p[0], gate.p[2], -1, { s: 0, u: 0 }).s; level.roadTraffic = null;
     // ---- who else is on it ----------------------------------------------------------
-    // However he rides, stands about and falls, no cart drives through another, through a crate, a cone or a stone that has come
-    // down, or into him. Ridden at every steady pace, and by two dozen who do a bit of everything.
-    const crates = cratesOn(line, data.components), { long, wide } = ROAD_TRAFFIC.cart, body = ROAD_TRAFFIC.rider;
+    // However he rides, stands about and falls, no cart drives through another, through a crate, the end of a rail, a cone or a
+    // stone that has come down, or into him. Ridden at every steady pace, and by two dozen who do a bit of everything.
+    const things = obstaclesOn(line, data.components), { long, wide } = ROAD_TRAFFIC.cart, body = ROAD_TRAFFIC.rider;
+    assert.equal(things.filter(thing => !thing.along).length, all('crate').length + all('checkpoint').length, 'every crate stands on the road, and the carts know of it');
+    assert.equal(things.filter(thing => thing.along).length, { coast: 4, canyon: 1, forest: 1 }[name], 'and of the rails that come in over it');
     const within = (a, b, along, across) => Math.abs(a.s - b.s) < along && Math.abs(a.u - b.u) < across;
     const meet = (who, from, seconds, hands) => {
-      const rules = new RoadTraffic(data.downhill.traffic, line.length, line.halfWidth, crates), him = { s: from, u: 0, v: 0, lift: 0, up: true, afoot: false, down: false, swinging: false };
-      rules.reset(from);
+      const rules = new RoadTraffic(data.downhill.traffic, line.length, line.halfWidth, things), him = { s: from, u: 0, v: 0, lift: 0, up: true, afoot: false, down: false, swinging: false };
+      rules.reset(from); let still = 0;
       for (let t = 0; t < seconds && him.s < end; t += DT) {
         hands(him, t); him.s += him.v * DT;
+        still = him.v < 3 ? still + DT : 0;
         for (const { kind, cart } of rules.step(DT, him)) {
-          if (kind === 'hit') { hands.struck?.(him, cart); him.v *= .4; }
+          if (kind === 'hit') { assert.ok(still < 1.5, `the ${cart.meeting.way} cart at ${cart.s.toFixed(1)} m runs down somebody who has stood or crept for ${still.toFixed(1)} s (${who}, at ${him.s.toFixed(0)} m)`); hands.struck?.(him, cart); him.v *= .4; }
           else if (kind === 'against') { // (as the game does it: out at its nearest side)
             const ds = him.s - cart.s, du = him.u - cart.u, along = long / 2 + body - Math.abs(ds), across = wide / 2 + body - Math.abs(du);
             if (along < across) { him.s += Math.sign(ds || -1) * along; him.v = 0; } else him.u += Math.sign(du || 1) * across;
@@ -370,8 +418,8 @@ async function road(name) {
         const out = rules.carts.filter(cart => cart.phase === 'driving' || cart.phase === 'hit');
         for (const cart of out) {
           const what = `the ${cart.meeting.way} cart at ${cart.s.toFixed(1)} m, ${cart.u.toFixed(1)} m across, drives through`, whom = `(${who}, now at ${him.s.toFixed(0)} m)`;
-          const crate = crates.find(box => box.s > him.s - 3 && within(cart, box, long / 2 + box.half - .03, wide / 2 + box.half - .03));
-          assert.ok(!crate, `${what} the crate at ${crate?.s.toFixed(0)} m ${whom}`);
+          const thing = things.find(({ s, u, half, along = half }) => s > him.s - 60 && within(cart, { s, u }, long / 2 + along - .03, wide / 2 + half - .03));
+          assert.ok(!thing, `${what} the ${thing?.along ? 'rail' : 'crate'} at ${thing?.s.toFixed(0)} m ${whom}`);
           assert.ok(!rules.cones.some(cone => cone.flung < 0 && within(cart, { s: cone.s0, u: cone.u0 }, long / 2, wide / 2)), `${what} a cone ${whom}`);
           assert.ok(!rules.stones.some(fall => fall.rolling >= 0 && fall.stones.some(stone => stone.r >= ROAD_TRAFFIC.trip && stone.hop < .1 && within(cart, stone, long / 2 + stone.r * .7, wide / 2 + stone.r * .7))), `${what} a stone ${whom}`);
           assert.ok(!out.some(other => other !== cart && within(cart, other, long - .02, wide - .02)), `${what} another ${whom}`);
@@ -680,6 +728,42 @@ async function road(name) {
       level.roadTraffic = { step: (_, rider) => Math.abs(rider.s - 380) < 2.15 && Math.abs(rider.u + 1.95) < 1.45 ? [{ kind: 'against', cart: parked }] : [], update() {}, reset() {}, dispose() {} };
       for (let i = 0; i < 90; i++) { step(makeInput({ moveY: 1 })); const at = where(); if (Math.abs(at.u + 1.95) < 1.1) least = Math.min(least, Math.abs(at.s - 380)); }
       level.roadTraffic = null; assert.ok(least > 1.7 && least < 3, `he walks up to a cart and no farther: ${least.toFixed(2)} m from its middle`);
+      // Struck once and on his feet again he counts as on foot: the next one stops for him, wherever he walks.
+      const alone = (meetings, s, u, v, turned = 0) => { // (carts of its own on this road, each as it is put)
+        const rules = new RoadTraffic(meetings, line.length, line.halfWidth); level.roadTraffic = { rules, step: (dt, him) => rules.step(dt, him), update() {}, reset() {}, dispose() {} };
+        place(s, u, v, turned); return rules.carts;
+      }, driving = (cart, more) => Object.assign(cart, { phase: 'driving', u: cart.meeting.way === 'up' ? -1.95 : 1.95, v: cart.meeting.speed * (cart.meeting.way === 'up' ? -1 : 1), gap: 9, passed: false }, more);
+      const upward = { kind: 'cart', at: 700, way: 'up', speed: 14 }, onward = { kind: 'cart', at: 700, way: 'down', speed: 7.5 };
+      for (const how of ['struck', 'over the edge']) {
+        const [one, two] = alone([upward, upward], 540, how === 'struck' ? -1.95 : 2, 22, how === 'struck' ? 0 : .3); one.phase = two.phase = 'gone'; if (how === 'struck') driving(one, { s: 556 });
+        let t = 0; for (let was = false; t < 14 && !(was && !p.isBailing && p.grounded); t += DT) { was ||= p.isBailing; step(makeInput({ moveX: how === 'struck' || was ? 0 : 1 })); }
+        assert.ok(t < 14 && !p.freeSkate && p.state === 'ride', `${how} he gets up on foot: ${p.state}`); one.phase = 'gone';
+        for (let i = 0; i < 90; i++) step(makeInput());
+        const at = where(); driving(two, { s: at.s + 60 }); p.pos.copy(line.place(at.s, -1.95, new THREE.Vector3())).y += .05; p.invulnTimer = 0;
+        for (let i = 0; i < 420; i++) { step(makeInput({ moveY: 1 })); assert.ok(!p.isBailing && p.state !== 'dead', `${how}, and walking on, he is not run over: ${JSON.stringify(where())}, it at ${two.s.toFixed(1)}`); }
+        assert.ok(two.s - at.s < 40, `it did come: ${(two.s - at.s).toFixed(0)} m`);
+      }
+      // Whoever it strikes it takes with it, or drops behind it: what he holds does not draw him back through it.
+      for (const [name2, way, u, v, gap, turned, held] of [['tucked, into one coming up', 'up', -1.95, 22, 16, 0, { moveY: 1 }], ['into the corner of one, steering at it', 'up', -1.5, 14, 16, 0, { moveX: -1 }],
+        ['tucked, into the back of one', 'down', 1.95, 22, 9, 0, { moveY: 1 }], ['riding up the hill into one', 'down', 1.95, 8, -14, Math.PI, { moveY: -1 }]]) {
+        const [cart] = alone([way === 'up' ? upward : onward], 420, u, v, turned); driving(cart, { s: where().s + gap }); let struck = 0, inside = 0;
+        for (let t = 0; t < 4 && (!struck || t < struck + 1); t += DT) {
+          step(makeInput(struck ? held : {})); const at = where(); if (!struck && p.isBailing) struck = t;
+          if (struck && t > struck + .04 && within(cart, at, long / 2, wide / 2) && p.pos.y - line.height(at.s) < 1.7) inside++;
+        }
+        assert.ok(struck && !inside, `${name2}, he ${struck ? `is ${inside} steps inside it` : 'never meets it'}`);
+      }
+      // Rolling up behind a slower one he drops to its pace, and leaned against its side he rolls on beside it.
+      for (const [name2, back, u, v, turned, stick] of [['behind', 3.4, 1.95, 10.5, 0, 0], ['beside', 0, .3, 7.6, .1, 1]]) {
+        const [cart] = alone([onward], 420, u, v, turned); driving(cart, { s: where().s + back }); let low = 99, met = false; const { step: on } = level.roadTraffic;
+        level.roadTraffic.step = (dt, him) => { const events = on(dt, him); met ||= events.some(e => e.kind === 'against'); return events; };
+        for (let i = 0; i < 100; i++) { step(makeInput({ moveX: stick })); if (met) low = Math.min(low, p.speed); assert.ok(!p.isBailing, `rolling up ${name2} a cart does not throw him: ${p.speed.toFixed(1)} m/s, it ${cart.v.toFixed(1)}`); }
+        assert.ok(met && low > 5, `${name2} it he keeps rolling: ${met ? low.toFixed(1) : 'they never met'} m/s`);
+      }
+      // Come down into the middle of one, he slides off it: he is not snatched to its side.
+      const [below] = alone([upward], 420, -1.9, 0); driving(below, { s: where().s, v: 0 }); p.freeSkate = false; p.pos.y += 2.7; p.state = 'air'; p.grounded = false; p.airGrav = 'foot';
+      let far = 0, last = where().u; for (let i = 0; i < 90; i++) { below.s = where().s; below.v = 0; step(makeInput()); far = Math.max(far, Math.abs(where().u - last)); last = where().u; }
+      assert.ok(far > .05 && far < .3 && Math.abs(last + 1.95) > 1.3, `over its side he goes, ${far.toFixed(2)} m a step at the most: ${last.toFixed(1)} m across`);
       // Whoever trips in front of one slides up to its bumper at the most. It does not drive over him or stop on him.
       for (const [v, before] of [[12, 15], [22, 15], [22, 25], [30, 18]]) {
         level.roadTraffic = traffic; place(540, -1.95, v); const { carts } = traffic.rules, cart = carts.find(cart => cart.meeting.way === 'up');

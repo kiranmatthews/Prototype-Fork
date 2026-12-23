@@ -20,7 +20,7 @@ const sided = (v: unknown): boolean => v === 1 || v === -1;
 export function validMeetings(value: unknown): value is RoadMeeting[] {
   return Array.isArray(value) && value.length <= 64 && value.every((m: RoadMeeting) => {
     if (!m || typeof m !== 'object' || !finite(m.at) || m.at < 0 || m.at > 100000) return false;
-    if (m.kind === 'cart') return (m.way === 'up' || m.way === 'down') && finite(m.speed) && m.speed > 0 && m.speed <= 40 &&
+    if (m.kind === 'cart') return (m.way === 'up' || m.way === 'down') && finite(m.speed) && m.speed > 0 && m.speed <= 30 &&
       (m.lane === undefined || finite(m.lane) && Math.abs(m.lane) <= 20);
     if (m.kind === 'stones') return sided(m.from);
     return m.kind === 'cones' && sided(m.side) && finite(m.length) && m.length >= 10 && m.length <= 200;
@@ -49,6 +49,8 @@ export const ROAD_TRAFFIC = Object.freeze({
   apart: 9,
   /** Bumper to bumper, when one comes up behind another that waits. */
   queue: 2,
+  /** It drives no closer than this to either end of the road. */
+  stop: 7,
   /** It moves across the road at this many m/s at the most, and begins so many metres before what it goes round: a base, and
    * more for every metre it has to go across. */
   swerve: 2.6,
@@ -103,6 +105,8 @@ export interface RoadCart {
   passed: boolean;
   /** Metres down the road from him, a step ago. */
   gap: number;
+  /** He was up against it a step ago. */
+  touched: boolean;
 }
 
 export interface RoadStone {
@@ -144,15 +148,34 @@ export type RoadEvent =
   | { kind: 'stone'; stone: RoadStone }
   | { kind: 'cone'; cone: RoadCone };
 
-/** A crate on the road: where its middle is, and half its width as the road sees it. */
-export interface RoadCrate { s: number; u: number; half: number }
+/** Something of the level's own that stands on the road: where its middle is, and half its width as the road sees it, across
+ * and, if that is another, along. */
+export interface RoadObstacle { s: number; u: number; half: number; along?: number }
 
-/** The crates of a level that stand on this road, checkpoints among them. */
-export function cratesOn(road: Pick<DownhillRoad, 'locate' | 'heading' | 'halfWidth'>, components: readonly CustomComponent[]): RoadCrate[] {
-  return components.filter(c => c.t === 'crate' || c.t === 'checkpoint').map(c => {
-    const { s, u } = road.locate(c.p[0], c.p[2], -1, { s: 0, u: 0 }), turned = road.heading(s) + (c.yaw ?? 0) * Math.PI / 180;
-    return { s, u, half: CRATE_SIZE / 2 * (Math.abs(Math.cos(turned)) + Math.abs(Math.sin(turned))) };
-  }).filter(crate => Math.abs(crate.u) < road.halfWidth + 1);
+/** What a level has standing on this road: its crates and checkpoints, and any rail for as far as it comes in over the asphalt,
+ * low enough for a cart to run into. */
+export function obstaclesOn(road: Pick<DownhillRoad, 'locate' | 'heading' | 'height' | 'length' | 'halfWidth'>, components: readonly CustomComponent[]): RoadObstacle[] {
+  const found: RoadObstacle[] = [], at = (x: number, z: number) => road.locate(x, z, -1, { s: 0, u: 0 });
+  for (const c of components) {
+    if (c.t === 'crate' || c.t === 'checkpoint') {
+      const { s, u } = at(c.p[0], c.p[2]), turned = road.heading(s) + (c.yaw ?? 0) * Math.PI / 180;
+      if (Math.abs(u) < road.halfWidth + 1) found.push({ s, u, half: CRATE_SIZE / 2 * (Math.abs(Math.cos(turned)) + Math.abs(Math.sin(turned))) });
+    } else if (c.t === 'rail') {
+      const turned = (c.yaw ?? 0) * Math.PI / 180, half = (c.len ?? 12) / 2, line: readonly (readonly number[])[] = c.pts ?? [-half, half].map(d => [Math.sin(turned) * d, Math.cos(turned) * d]);
+      const along: number[] = [], across: number[] = [];
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])) || 1;
+        for (let k = 0; k <= steps; k++) {
+          const f = k / steps, { s, u } = at(c.p[0] + mix(a[0], b[0], f), c.p[2] + mix(a[1], b[1], f)), up = c.p[1] + mix(a[3] ?? 0, b[3] ?? 0, f) - road.height(s);
+          if (s > 0 && s < road.length && Math.abs(u) < road.halfWidth && up > 0 && up < ROAD_TRAFFIC.cart.high) { along.push(s); across.push(u); }
+        }
+      }
+      if (!along.length) continue;
+      const from = Math.min(...along), to = Math.max(...along), low = Math.min(...across), high = Math.max(...across);
+      found.push({ s: (from + to) / 2, u: (low + high) / 2, half: (high - low) / 2 + .1, along: (to - from) / 2 + .3 });
+    }
+  }
+  return found;
 }
 
 /** The same handful of numbers for the same place on the same road. */
@@ -188,23 +211,23 @@ export class RoadTraffic {
   readonly carts: RoadCart[] = [];
   readonly stones: { at: number; rolling: number; stones: RoadStone[] }[] = [];
   readonly cones: RoadCone[] = [];
-  /** What stands in the way of a cart, roadworks, crates and stones once they have come down: where it begins and ends, its
+  /** What stands in the way of a cart, roadworks, crates, rails and stones once they have come down: where it begins and ends, its
    * side of the road (0 between the lanes), its middle, how far from there a cart has to stay, and the line past it. If that
    * takes the other lane as well, `stand` is how far before it the others wait, and otherwise 0. */
   private readonly blocks: { from: number; to: number; side: number; mid: number; clear: number; past: number; stand: number; fall?: { rolling: number } }[] = [];
   /** What happened this step. */
   readonly events: RoadEvent[] = [];
 
-  constructor(readonly meetings: readonly RoadMeeting[], readonly length: number, readonly halfWidth: number, crates: readonly RoadCrate[] = []) {
+  constructor(readonly meetings: readonly RoadMeeting[], readonly length: number, readonly halfWidth: number, obstacles: readonly RoadObstacle[] = []) {
     const { cart } = ROAD_TRAFFIC, block = (from: number, to: number, low: number, high: number, side: number, fall?: { rolling: number }) => {
       const mid = (low + high) / 2, clear = (high - low + cart.wide) / 2 + .15, past = mid - side * clear, lane = side * halfWidth * ROAD_TRAFFIC.lane;
       const [base, more] = ROAD_TRAFFIC.narrow, stand = side && Math.abs(past + lane) < cart.wide + .05 ? base + more * Math.abs(past - lane) : 0;
       this.blocks.push({ from, to, side, mid, clear: clear - .01, past, stand, fall });
     };
-    for (const { s, u, half } of crates) block(s - half, s + half, u - half, u + half, Math.abs(u) < .1 ? 0 : Math.sign(u));
+    for (const { s, u, half, along = half } of obstacles) block(s - along, s + along, u - half, u + half, Math.abs(u) < .1 ? 0 : Math.sign(u));
     for (const meeting of meetings) {
       if (meeting.kind === 'cart') this.carts.push({ meeting, look: this.carts.length, phase: 'waiting', s: 0, u: 0, v: 0,
-        steer: 0, turn: 0, driven: 0, shaken: 0, honked: false, passed: false, gap: 0 });
+        steer: 0, turn: 0, driven: 0, shaken: 0, honked: false, passed: false, gap: 0, touched: false });
       else if (meeting.kind === 'stones') {
         const fall = { at: meeting.at, rolling: -1, stones: stonesFor(meeting.at, meeting.from, halfWidth) }, big = fall.stones.filter(stone => stone.r >= ROAD_TRAFFIC.trip);
         this.stones.push(fall);
@@ -213,7 +236,7 @@ export class RoadTraffic {
       } else {
         const cones = conesFor(meeting.at, meeting.side, meeting.length, halfWidth), edges = [CONES.inner - .05, halfWidth].map(u => u * meeting.side).sort((a, b) => a - b);
         this.cones.push(...cones);
-        block(meeting.at, meeting.at + meeting.length, edges[0], edges[1], meeting.side);
+        block(meeting.at, Math.max(meeting.at + meeting.length, ...cones.map(cone => cone.s0 + .3)), edges[0], edges[1], meeting.side);
       }
     }
     this.blocks.sort((a, b) => a.from - b.from);
@@ -225,7 +248,7 @@ export class RoadTraffic {
     this.events.length = 0;
     for (const cart of this.carts) {
       cart.phase = cart.meeting.at > s + 20 ? 'waiting' : 'gone';
-      cart.v = cart.steer = cart.turn = cart.driven = cart.shaken = cart.gap = 0; cart.honked = cart.passed = false;
+      cart.v = cart.steer = cart.turn = cart.driven = cart.shaken = cart.gap = 0; cart.honked = cart.passed = cart.touched = false;
     }
     for (const fall of this.stones) {
       // (stones that came down in front of an earlier attempt are still lying there for the next)
@@ -295,6 +318,7 @@ export class RoadTraffic {
    * those who come the other way, and one whose lane is free for whoever is coming round already. */
   private freeFrom(cart: RoadCart, s: number, lane: number, way: number): number {
     const { cart: size } = ROAD_TRAFFIC;
+    let free = Infinity;
     for (const { from, to, side, stand, fall } of this.blocks) {
       const off = way > 0 ? from - s : s - to, closed = Math.sign(lane) === side;
       // (once it has begun to cross over it goes on)
@@ -303,10 +327,10 @@ export class RoadTraffic {
         if (other.phase !== 'driving' && other.phase !== 'hit' || other.meeting.way === cart.meeting.way) continue;
         const comes = way > 0 ? other.s - to : from - other.s;
         if (closed ? comes < 60 && (other.s - s) * way > -size.long - 1 :
-          comes < stand + 8 && comes > from - to - stand && Math.abs(other.u - lane) < size.wide) return Math.max(0, off - stand);
+          comes < stand + 8 && comes > from - to - stand && Math.abs(other.u - lane) < size.wide) free = Math.min(free, Math.max(0, off - stand));
       }
     }
-    return Infinity;
+    return free;
   }
 
   /** The fastest it can go and still be over on the line past what comes next. */
@@ -329,7 +353,7 @@ export class RoadTraffic {
       const eta = (meeting.at - rider.s) / Math.max(rider.v, 12);
       if (eta <= 0) { cart.phase = 'gone'; return; }
       if (eta > ROAD_TRAFFIC.ahead) return;
-      const s = clamp(meeting.at - way * meeting.speed * eta, up ? 0 : rider.s + 70, this.length - 2);
+      const s = clamp(meeting.at - way * meeting.speed * eta, up ? 0 : rider.s + 70, this.length - ROAD_TRAFFIC.stop);
       const u = this.lineAt(s, lane, way);
       // (where another one is driving at that moment, it comes out a little later)
       if (this.freeFrom(cart, s, lane, way) < Infinity || this.carts.some(other => (other.phase === 'driving' || other.phase === 'hit') &&
@@ -348,14 +372,16 @@ export class RoadTraffic {
     const inFront = -before * way, his = rider.v * way;
     const free = this.freeFrom(cart, cart.s, lane, way), waits = free < Infinity, line = this.lineAt(cart.s, lane, way, waits);
     // (where the road ends, so does the drive)
-    let pace = way * Math.min(meeting.speed, free * 1.2, this.paceFor(cart, way), up ? Infinity : Math.max(0, this.length - 7 - cart.s) * .8), aim = line, brakes = 11, clear = Infinity;
+    const left = (up ? cart.s : this.length - cart.s) - ROAD_TRAFFIC.stop;
+    let pace = way * Math.min(meeting.speed, free * 1.2, this.paceFor(cart, way), Math.max(0, left) * .8), aim = line, brakes = 11, clear = Infinity;
     if (cart.phase === 'hit') { pace = 0; brakes = 22; }
     // How far he is from where it drives, now and when it comes to him.
     const there = this.lineAt(rider.s, lane, way), aside = Math.max(0, Math.min(cart.u, line, there) - rider.u, rider.u - Math.max(cart.u, line, there));
-    if (inFront > 0 && (aside < wide + .6 || !rider.up && !rider.afoot)) {
-      // Somebody lying in the road or beside it, walking on it or standing about is waited for, and nobody is run into
-      // from behind.
-      if (inFront < 30 && (!rider.up || Math.abs(rider.v) < 3)) {
+    const slow = !rider.up || Math.abs(rider.v) < 3, beside = Math.abs(before) < size.long / 2 + body + .2 + Math.abs(closing) * dt;
+    if ((inFront > 0 || beside && slow && !rider.down) && (aside < wide + .6 || !rider.up && !rider.afoot)) {
+      // Somebody lying in the road or beside it, walking on it or standing about is waited for until he is past it, and
+      // nobody is run into from behind.
+      if (inFront < 30 && slow) {
         if (rider.down && aside < wide + .6) { pace = 0; brakes = 22; }
         pace *= inFront < ROAD_TRAFFIC.apart ? 0 : .35;
         if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
@@ -363,9 +389,13 @@ export class RoadTraffic {
     }
     if (cart.phase === 'driving' && rider.up && before * closing > 0 && Math.abs(closing) > 2 && before / closing < ROAD_TRAFFIC.horn && room < wide + .7) {
       if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
-      const most = this.halfWidth - size.wide / 2 + .1;
-      if (line === lane) aim = this.lineAt(cart.s, lane, way, waits, clamp(lane + Math.sign(cart.u - rider.u || lane) * ROAD_TRAFFIC.room, -most, most));
+      const most = this.halfWidth - size.wide / 2 + .1, wish = clamp(lane + Math.sign(cart.u - rider.u || lane) * ROAD_TRAFFIC.room, -most, most);
+      // (only where nothing stands in the way of that)
+      if (line === lane && this.lineAt(cart.s, lane, way, waits, wish) === wish) aim = wish;
     }
+    // (and it does not swing back over somebody who is still beside it)
+    if (beside && room >= wide)
+      aim = rider.u < cart.u ? Math.max(aim, Math.min(cart.u, rider.u + wide + .04)) : Math.min(aim, Math.max(cart.u, rider.u - wide - .04));
     for (const other of this.carts) {
       const off = (other.s - cart.s) * way;
       if (other.phase !== 'driving' && other.phase !== 'hit' || other.meeting.way !== meeting.way || off <= 0 || off > 25 ||
@@ -392,7 +422,8 @@ export class RoadTraffic {
         this.events.push({ kind: 'swung', cart });
         return;
       }
-      if (rider.up && cart.phase === 'driving' && Math.abs(rider.v - cart.v) > ROAD_TRAFFIC.knock) {
+      // (its side does nothing to somebody who stands there, and whoever leans on it already is not struck by it)
+      if (rider.up && cart.phase === 'driving' && !cart.touched && Math.abs(rider.v - cart.v) > ROAD_TRAFFIC.knock && (Math.abs(rider.v) > 3 || Math.abs(after) > size.long / 2)) {
         cart.passed = true; cart.shaken = 1; cart.phase = 'hit';
         // (it stops for him as a wall would, only a wall with springs)
         cart.v *= .35;
@@ -405,8 +436,9 @@ export class RoadTraffic {
         if (Math.abs(rider.v - cart.v) > ROAD_TRAFFIC.knock) cart.shaken = 1;
         if (inFront > 0) cart.v = 0;
       }
+      cart.touched = true;
       this.events.push({ kind: 'against', cart });
-    }
+    } else cart.touched = false;
     const was = cart.gap;
     cart.gap = after;
     if (!cart.passed && was > 0 && after <= 0) {

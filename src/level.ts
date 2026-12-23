@@ -42,7 +42,7 @@ import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
 import { DownhillRoad, validDownhill, type DownhillData } from './downhill/road';
-import { cratesOn } from './downhill/traffic';
+import { obstaclesOn } from './downhill/traffic';
 import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
@@ -9597,7 +9597,7 @@ export class Level {
       if(id!==undefined)this.minefields.trappedRails.push({rail,id});
     }
     if (data.downhill?.traffic?.length && this.downhillRoad) {
-      this.roadTraffic = new RoadTrafficView(this.downhillRoad, data.downhill.traffic, cratesOn(this.downhillRoad, data.components), (x, y, z) => {
+      this.roadTraffic = new RoadTrafficView(this.downhillRoad, data.downhill.traffic, obstaclesOn(this.downhillRoad, data.components), (x, y, z) => {
         this.roadRay.ray.origin.set(x, y, z);
         return this.raycastGround(this.roadRay)[0]?.point.y ?? null;
       });

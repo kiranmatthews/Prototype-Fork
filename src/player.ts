@@ -10576,7 +10576,8 @@ export class Player {
       !this.grounded &&
       (this.isBailing || this.emergencyEjectLandingPending);
     if (!ownsAir) return false;
-    if (this.downhill?.fall.active) return true; // the bank has him: nothing he holds slows the roll
+    // (the bank has him, or the blow of a cart: nothing he holds slows the roll or draws him back through it)
+    if (this.downhill && (this.downhill.fall.active || this.downhill.thrown > 0)) return true;
 
     const abandon = this.emergencyEjectLandingPending && !this.isBailing;
     const steering = abandon ? THREE.MathUtils.clamp(TUNING.boardAbandonSteering / 100, 0, 1) : 1;
@@ -13214,6 +13215,12 @@ export class Player {
     this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
   }
 
+  /** The board carries him: rolling, on a rail or in the air off either. (What he last took off from stays noted after a
+   * wipeout, when he is on his feet again.) */
+  private get onRoadBoard(): boolean {
+    return this.freeSkate || this.state === 'grind' || this.state === 'air' && this.airFromSkate;
+  }
+
   /** The others on a downhill road. Going by close is a trick and being struck is a wipeout. A spin at the
    * right moment does to a cart what it does to anything else in his way. */
   private stepRoadTraffic(dt: number, level: Level): void {
@@ -13224,7 +13231,7 @@ export class Player {
     rider.v = this.speed * (this.axisF.x * Math.sin(h) - this.axisF.z * Math.cos(h));
     rider.lift = this.pos.y - run.road.height(s);
     // (behind the line nobody strikes him any more: they wait for him there as for anybody on foot)
-    const mounted = (this.freeSkate || this.airFromSkate) && !run.over;
+    const mounted = this.onRoadBoard && !run.over;
     rider.up = mounted && !this.isBailing && this.invulnTimer <= 0;
     rider.afoot = !mounted && !this.isBailing;
     rider.down = this.isBailing;
@@ -13245,7 +13252,7 @@ export class Player {
         this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
         this.strikeCart(event.cart);
       } else if (event.kind === 'hit') { this.struckByCart(event.cart, event.square, event.side); return; }
-      else if (event.kind === 'against') this.leanOnCart(event.cart);
+      else if (event.kind === 'against') this.leanOnCart(event.cart, dt);
       else if (event.kind === 'cone') { this.speed = Math.min(this.speed, Math.max(4, this.speed - 2.2)); sfx.play('crateBounce', .6, 1.5); }
       else if (event.kind === 'stone') {
         if (event.stone.r < ROAD_TRAFFIC.trip || rider.swinging) { this.speed = Math.min(this.speed, Math.max(4, this.speed - 1)); sfx.play('crateBounce', .4, .7); continue; }
@@ -13264,33 +13271,43 @@ export class Player {
     this.sound.hit('metal', 1);
   }
 
-  /** A cart is solid for whoever walks, rolls or slides up to it: he is set back out at its nearest side, and stops there. */
-  private leanOnCart(cart: RoadCart): void {
-    const { road, spot } = this.downhill!, { cart: size } = ROAD_TRAFFIC, body = this.isBailing ? ROAD_TRAFFIC.body : ROAD_TRAFFIC.rider, h = road.heading(spot.s);
+  /** A cart is solid for whoever walks, rolls or slides up to it: he is put back out at its nearest side. What takes him
+   * into it is gone, what takes him along it stays, and behind one that is slower he drops to its pace. */
+  private leanOnCart(cart: RoadCart, dt: number): void {
+    const { road, spot } = this.downhill!, { cart: size } = ROAD_TRAFFIC, down = this.isBailing, body = down ? ROAD_TRAFFIC.body : ROAD_TRAFFIC.rider, h = road.heading(spot.s);
     const ds = spot.s - cart.s, du = spot.u - cart.u, along = size.long / 2 + body - Math.abs(ds), across = size.wide / 2 + body - Math.abs(du);
     const end = along < across, side = (end ? ds : du) < 0 ? -1 : 1, out = end ? along : across;
     const x = (end ? Math.sin(h) : Math.cos(h)) * side, z = (end ? -Math.cos(h) : Math.sin(h)) * side;
-    // (a body is not snatched out from under a bumper, it is pushed)
-    const back = this.isBailing ? Math.min(out, .15) : out;
+    // Toward him, m/s: how it comes, and how he goes. Slower than it goes away from him he has nothing to lean on.
+    const f = this.axisF, walk = this.walkVelocity, facing = f.x * x + f.z * z, comes = end ? cart.v * side : 0, keeps = Math.min(0, comes);
+    const rolls = this.speed * facing, walks = walk.x * x + walk.z * z;
+    // (nobody is snatched to its side: whoever comes down into the middle of it, or lies there, is pushed)
+    const back = Math.min(out, .15 + (down ? 0 : Math.max(0, comes - Math.min(rolls, walks)) * dt));
     this.pos.x += x * back; this.pos.z += z * back;
-    if (this.isBailing) {
+    if (down) {
       if (this.resolveBailWallImpact(x, z)) return;
       if (this.ragActive && this.articulated?.active) this.articulated.body.stopAgainst(x, z);
     }
-    this.speed *= 1 + Math.min(0, this.axisF.x * x + this.axisF.z * z);
-    const walk = this.walkVelocity, into = walk.x * x + walk.z * z;
-    if (into < 0) { walk.x -= x * into; walk.z -= z * into; }
+    if (walks < keeps) { walk.x -= x * (walks - keeps); walk.z -= z * (walks - keeps); }
+    if (rolls >= keeps) return;
+    if (down || !this.onRoadBoard) { this.speed *= 1 + Math.min(0, facing); return; }
+    if (rolls - keeps < -1.5 && this.haltCd <= 0) { sfx.play('skateHalt', .35, 1.12); this.haltCd = .25; }
+    const vx = f.x * this.speed - x * (rolls - keeps), vz = f.z * this.speed - z * (rolls - keeps), left = Math.hypot(vx, vz), way = Math.sign(this.speed);
+    // Head on he stops where he faces, or rolls on behind it. At a slant he is turned along it.
+    if (Math.abs(facing) > .7 || left < .5) this.speed = Math.min(Math.abs(this.speed), keeps / Math.min(-.1, facing * way)) * way;
+    else { this.speed = left * way; f.set(vx / this.speed, 0, vz / this.speed); this.axisL.set(f.z, 0, -f.x); }
   }
 
-  /** Square on, one coming up the road takes him with it, and off the back of a slower one he drops where he struck it.
-   * Caught by its side, he is spun off it and on down the hill. */
+  /** Square on, one that comes at him takes him with it, and off the back of a slower one he drops where he struck it.
+   * Caught by its side, he is spun off it and on the way he was going. */
   private struckByCart(cart: RoadCart, square: boolean, side: 1 | -1): void {
-    const run = this.downhill!, h = run.road.heading(run.spot.s), speed = this.speed, up = cart.meeting.way === 'up';
-    const pace = cart.meeting.speed * (up ? -1 : 1);
-    const along = !square ? speed * .5 : up ? pace * .68 : -2.4, across = side * (square ? 2.2 : 6.4);
+    const run = this.downhill!, h = run.road.heading(run.spot.s), { v } = Player.ROAD_RIDER, way = cart.meeting.way === 'up' ? -1 : 1;
+    const pace = cart.meeting.speed * way, before = (run.spot.s - cart.s) * way > 0;
+    const along = !square ? v * .5 : before ? pace * .68 : -2.4 * way, across = side * (square ? 2.2 : 6.4);
     const x = Math.sin(h) * along + Math.cos(h) * across, z = -Math.cos(h) * along + Math.sin(h) * across;
     this.strikeCart(cart);
-    this.throwFromRoad(x, z, square ? 8.2 : 5, square ? 6 : 3.6, side * (square ? .8 : 4.5), 'trip', Math.abs(speed - pace));
+    this.throwFromRoad(x, z, square ? 8.2 : 5, square ? 6 : 3.6, side * (square ? .8 : 4.5), 'trip', Math.abs(v - pace));
+    run.thrown = .7;
   }
 
   /** The end of the riding surface on a downhill road. At speed the wheels catch there and he goes over them;
@@ -13324,7 +13341,7 @@ export class Player {
       this.onRoadLost();
       return;
     }
-    const mounted = this.freeSkate || this.airFromSkate, [pace, loses] = ROAD_FALL.dirt;
+    const mounted = this.onRoadBoard, [pace, loses] = ROAD_FALL.dirt;
     if (mounted && this.grounded && out > ROAD_FALL.past && !this.invincible) this.speed -= Math.max(0, this.speed - pace) * loses * dt;
     // The rail stops his board, and at this rate not him.
     if (mounted && this.softSkateImpactT > .3 && run.onceOnRoad && out > -.7 && run.drift * side > ROAD_FALL.rail[0] && this.speed > ROAD_FALL.from && !this.invincible) {

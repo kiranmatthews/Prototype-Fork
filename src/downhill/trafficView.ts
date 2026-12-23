@@ -4,7 +4,7 @@ import { sfx } from '../audio';
 import type { CartDriver } from '../golf-cart/model';
 import { clamp, mix } from './course';
 import type { DownhillRoad } from './road';
-import { ROAD_TRAFFIC, RoadTraffic, type RoadCart, type RoadCrate, type RoadEvent, type RoadMeeting, type RoadRider } from './traffic';
+import { ROAD_TRAFFIC, RoadTraffic, type RoadCart, type RoadEvent, type RoadMeeting, type RoadObstacle, type RoadRider } from './traffic';
 
 /** The height of the ground under a place, looking down from a little above `y`. Null where there is none. */
 type Ground = (x: number, y: number, z: number) => number | null;
@@ -144,9 +144,9 @@ export class RoadTrafficView {
   private near = -1;
   private disposed = false;
 
-  constructor(private readonly road: DownhillRoad, meetings: readonly RoadMeeting[], crates: readonly RoadCrate[], private readonly ground: Ground) {
+  constructor(private readonly road: DownhillRoad, meetings: readonly RoadMeeting[], obstacles: readonly RoadObstacle[], private readonly ground: Ground) {
     this.group.name = 'Road traffic';
-    this.rules = new RoadTraffic(meetings, road.length, road.halfWidth, crates);
+    this.rules = new RoadTraffic(meetings, road.length, road.halfWidth, obstacles);
     const stones = this.rules.stones.flatMap(fall => fall.stones), { cones } = this.rules;
     const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, name: string) => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);
