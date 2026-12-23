@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { kiteDramaElasticity } from './animation/elasticity';
-import type { KiteDrama } from './kiteDrama';
-import { KitePicture, KitePuppet, kiteStance, type KiteStance } from './kitePuppet';
+import type { KiteDrama, KiteFatal } from './kiteDrama';
+import { KitePicture, KitePuppet, KiteSpring, kiteStance, type KiteStance } from './kitePuppet';
 import type { KiteSwing } from './kiteRoute';
 import type { KiteTowVisual } from './kiteTowVisual';
 import { KiteWreck } from './kiteWreck';
 import type { BreakApartStyle } from './character/breakApart';
+import type { SurfaceKind } from './puffs';
+import type { WorldSolids } from './worldSolids';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
@@ -31,33 +33,23 @@ export interface KiteStageHost {
   readonly drama: KiteDrama; readonly swing: KiteSwing;
   rider(): THREE.Object3D | null;
   kite(): KiteTowVisual | null;
-  ground(x: number, z: number, from: number): { y: number; normal: THREE.Vector3 } | null;
+  ground(x: number, z: number, from: number): { y: number; normal: THREE.Vector3; mesh?: THREE.Object3D } | null;
+  /** Where he will be seen to end up if the course has nothing under him: a street, or the sea. */
+  below(at: THREE.Vector3): { y: number; wet: boolean } | null;
   wall(from: THREE.Vector3, to: THREE.Vector3, low: number, high: number): KiteContact | null;
   /** The press that has him under it. */
   press(at: THREE.Vector3): THREE.Box3 | null;
   sparks(count: number, colour: number, kick: number, at: THREE.Vector3): void;
-  puff(preset: string, at: THREE.Vector3, count: number, strength: number): void;
+  puff(preset: string, at: THREE.Vector3, count: number, strength: number, surface?: SurfaceKind): void;
   sound(name: string, volume: number, pitch: number): void;
+  /** What the game's ragdoll is made from, and what it falls against. */
+  joints(): readonly (THREE.Object3D | null)[];
+  homes(): ReadonlyMap<THREE.Object3D, THREE.Vector3>;
+  solids(): WorldSolids | null;
   throwBoard(velocity: THREE.Vector3, spin: THREE.Vector3): void;
   shatter(style: BreakApartStyle, velocity: THREE.Vector3, origin?: THREE.Vector3): void;
   /** The drawn gloves take their fingers from the rig's. */
   gloves(): void;
-}
-
-/** A sprung value that comes to a dead stop: at rest it is exactly nothing, so a finished recovery leaves no trace. */
-class Spring {
-  x = 0; v = 0;
-  constructor(private readonly rate: number, private readonly damping: number) {}
-  to(goal: number, dt: number): number {
-    for (let i = 0; i < 2; i++) {
-      const h = dt / 2;
-      this.v += (this.rate * this.rate * (goal - this.x) - 2 * this.damping * this.rate * this.v) * h;
-      this.x += this.v * h;
-    }
-    if (goal === 0 && Math.abs(this.x) < 4e-4 && Math.abs(this.v) < 6e-3) this.x = this.v = 0;
-    return this.x;
-  }
-  stop(): void { this.x = this.v = 0; }
 }
 
 /** Everything a near miss can do to him, as [rate, damping]. Each beat only says where these would like to be; the
@@ -102,7 +94,7 @@ export class KiteStage {
   puppet: KitePuppet | null = null;
   readonly wreck: KiteWreck;
   private readonly picture = new KitePicture();
-  private readonly s = Object.fromEntries(CHANNELS.map(c => [c, new Spring(SPRINGS[c][0], SPRINGS[c][1])])) as Record<Channel, Spring>;
+  private readonly s = Object.fromEntries(CHANNELS.map(c => [c, new KiteSpring(SPRINGS[c][0], SPRINGS[c][1])])) as Record<Channel, KiteSpring>;
   private readonly want = Object.fromEntries(CHANNELS.map(c => [c, 0])) as Record<Channel, number>;
   private wasGrounded = true; private fell = 0; private landAge = 9; private landForce = 0;
   private scrapeAge = 0; private edgeHeld = 0;
@@ -124,13 +116,17 @@ export class KiteStage {
   constructor(private readonly host: KiteStageHost) { this.wreck = new KiteWreck(host, this.picture); }
 
   reset(): void {
-    this.puppet?.restore();
+    this.restore();
     for (const c of CHANNELS) this.s[c].stop();
     this.wreck.reset(); this.picture.ready = false;
     this.wasGrounded = true; this.fell = this.landForce = this.scrapeAge = this.edgeHeld = 0;
     this.landAge = 9; this.flipAge = -1; this.boardDropAge = 0; this.flightAge = 0;
   }
-  restore(): void { this.puppet?.restore(); }
+  restore(): void { this.wreck.restore(); this.puppet?.restore(); }
+  /** The run is over. False if there is nothing of his to play it with. */
+  end(kind: KiteFatal, side: number, velocity: THREE.Vector3, origin?: THREE.Vector3): boolean {
+    return this.on && !!this.puppet && this.wreck.begin(this.puppet, kind, side, velocity, origin ?? null);
+  }
   /** Nothing left of any beat: he is drawn exactly as the game posed him. */
   get still(): boolean { return this.flipAge < 0 && !this.wreck.active && CHANNELS.every(c => this.s[c].x === 0 && this.s[c].v === 0); }
   get diagnostics() { return { still: this.still, wreck: this.wreck.diagnostics, ...Object.fromEntries(CHANNELS.map(c => [c, this.s[c].x])) }; }
@@ -146,7 +142,7 @@ export class KiteStage {
     const moving = this.settle(f);
     if (f.mode === 'foot') this.dismount(f, p);
     else if (moving) this.compose(f, p);
-    this.picture.take(p);
+    this.picture.take(p, f.forward, f.right);
   }
 
   // ------------------------------------------------------------------------------------- what has just happened
@@ -390,7 +386,7 @@ export class KiteStage {
     // on what the game can hit.
     const over = s.swing.x * fly, ahead = s.trail.x * fly;
     const hipsAt = this.a.copy(this.hips).addScaledVector(R, s.sway.x).addScaledVector(F, s.push.x);
-    hipsAt.y += s.rise.x + s.sink.x;
+    hipsAt.y = Math.max(hipsAt.y + s.rise.x, Math.min(hipsAt.y, this.deck.y + .56)) + s.sink.x;
     const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(this.turned(f, over, ahead, 0, this.t1));
     if (fly > 0) {
       const middle = this.b.copy(f.pos).addScaledVector(UP, 1.30);
@@ -410,7 +406,7 @@ export class KiteStage {
     deckAt.addScaledVector(R, rim).sub(this.c.copy(R).multiplyScalar(rim).applyQuaternion(this.t3.setFromAxisAngle(F, s.roll.x)));
     deckTurn.premultiply(wobble); deckAt.y += s.sink.x + Math.abs(Math.sin(s.nose.x)) * .20;
     if (fly > 0) {
-      const legOver = s.legSwing.x, legAhead = s.legTrail.x, long = .90 * (1 + .09 * s.legs.x) * (1 - .56 * tuck);
+      const legOver = s.legSwing.x, legAhead = s.legTrail.x, long = .88 * (1 + .09 * s.legs.x) * (1 - .56 * tuck);
       const down = this.c.set(0, -1, 0).applyQuaternion(this.turned(f, legOver, legAhead, 0, this.t1));
       const hung = hipsAt.clone().addScaledVector(down, long), under = new THREE.Quaternion().copy(this.deckTurn)
         .premultiply(this.turned(f, s.deckSwing.x + s.roll.x, legAhead * 1.15 + s.nose.x, s.slew.x, this.t1));
@@ -426,12 +422,24 @@ export class KiteStage {
       deckTurn.slerp(under, fly);
     }
     if (loose > 0) this.dropDeck(f, deckAt, deckTurn, loose); else this.boardDropAge = 0;
-    p.putBoard(deckAt, deckTurn);
     p.body.updateMatrixWorld(true);
 
-    // His soles stay where they stood on it.
+    // His soles stay where they stood on it. Legs only go so far: under the kite the deck is drawn up to them, and
+    // on the ground he gives at the hips.
     const back = this.deckTurn.clone().invert(), rear = this.ankle[0].dot(F) < this.ankle[1].dot(F) ? 0 : 1;
     const moved = new THREE.Vector3(), aim = new THREE.Vector3(), foot = new THREE.Quaternion(), hip = new THREE.Vector3();
+    if (loose === 0) for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 2; i++) {
+      if ((i === rear ? s.rear.x : s.front.x) > .02) continue;
+      moved.copy(this.ankle[i]).sub(this.deck).applyQuaternion(back).applyQuaternion(deckTurn).add(deckAt);
+      p.legs[i].root.getWorldPosition(hip).sub(moved);
+      const over = hip.length() - p.length(p.legs[i]) * .992;
+      if (over <= 0) continue;
+      hip.setLength(over);
+      deckAt.addScaledVector(hip, fly);
+      if (fly < 1) p.lift(hip.multiplyScalar(fly - 1));
+    }
+    p.putBoard(deckAt, deckTurn);
+    p.body.updateMatrixWorld(true);
     for (let i = 0; i < 2; i++) {
       const leg = p.legs[i], off = i === rear ? s.rear.x : s.front.x;
       moved.copy(this.ankle[i]).sub(this.deck).applyQuaternion(back).applyQuaternion(deckTurn).add(deckAt);
@@ -461,7 +469,7 @@ export class KiteStage {
     const barTurn = this.barTurn.clone().premultiply(this.t1.setFromAxisAngle(F, s.barRoll.x));
     if (fly > 0) {
       const above = new THREE.Vector3(0, 1, 0).applyQuaternion(this.turned(f, over + s.lean.x * .3, ahead * .5, 0, this.t1));
-      barAt.lerp(this.c.copy(now).addScaledVector(above, .70 + .07 * s.reach.x - .10 * Math.max(0, tuck)).addScaledVector(F, .20), fly);
+      barAt.lerp(this.c.copy(now).addScaledVector(above, .67 + .08 * s.reach.x - .12 * Math.max(0, tuck)).addScaledVector(F, .43), fly);
       barTurn.slerp(this.t2.copy(this.barTurn).premultiply(this.t1.setFromAxisAngle(F, over * .9)), fly);
     }
     const open: [number, number] = [THREE.MathUtils.clamp(s.open0.x, 0, 1), THREE.MathUtils.clamp(s.open1.x, 0, 1)];

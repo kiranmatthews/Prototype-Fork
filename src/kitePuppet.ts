@@ -7,10 +7,26 @@ import { applyResolvedStretchableBoneLength, directStretchableBones, stretchable
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** A sprung value that comes to a dead stop: at rest it is exactly nothing, so what is over leaves no trace. */
+export class KiteSpring {
+  x = 0; v = 0;
+  constructor(private readonly rate: number, private readonly damping: number) {}
+  to(goal: number, dt: number): number {
+    for (let i = 0; i < 2; i++) {
+      const h = dt / 2;
+      this.v += (this.rate * this.rate * (goal - this.x) - 2 * this.damping * this.rate * this.v) * h;
+      this.x += this.v * h;
+    }
+    if (goal === 0 && Math.abs(this.x) < 4e-4 && Math.abs(this.v) < 6e-3) this.x = this.v = 0;
+    return this.x;
+  }
+  stop(): void { this.x = this.v = 0; }
+}
+
 export interface KiteLimb { root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D; tip: THREE.Object3D }
 
-/** Joint angles (radians, XYZ) of a whole figure standing square, his front to +Z. `arms`, `legs` and the like are
- * given for his right side, with + outward, and mirrored; a named side overrides them. */
+/** Joint angles (radians) of a whole figure standing square, his front to +Z: forward, about its own length, out.
+ * `arms`, `legs` and the like are for his right side, with + outward, and mirrored; a named side overrides them. */
 export interface KiteFigure {
   torso?: Turn; spine?: Turn; chest?: Turn; neck?: Turn; head?: Turn;
   arms?: Turn; elbows?: Turn; wrists?: Turn; legs?: Turn; knees?: Turn; feet?: Turn;
@@ -19,7 +35,7 @@ export interface KiteFigure {
 }
 type Turn = readonly [number, number, number];
 
-const JOINTS = ['hips', 'torso-root', 'spine', 'chest', 'neck', 'head', 'clavicle-right', 'clavicle-left',
+export const KITE_JOINTS = ['hips', 'torso-root', 'spine', 'chest', 'neck', 'head', 'clavicle-right', 'clavicle-left',
   'shoulder-right', 'elbow-right', 'wrist-right', 'shoulder-left', 'elbow-left', 'wrist-left',
   'hip-right', 'knee-right', 'ankle-right', 'hip-left', 'knee-left', 'ankle-left'] as const;
 const PARTS: readonly (readonly [string, keyof KiteFigure, keyof KiteFigure | null, number])[] = [
@@ -29,17 +45,17 @@ const PARTS: readonly (readonly [string, keyof KiteFigure, keyof KiteFigure | nu
   ['hip-right', 'rLeg', 'legs', -1], ['knee-right', 'rKnee', 'knees', -1], ['ankle-right', 'rFoot', 'feet', -1],
   ['hip-left', 'lLeg', 'legs', 1], ['knee-left', 'lKnee', 'knees', 1], ['ankle-left', 'lFoot', 'feet', 1],
 ];
-/** A figure as the joints take it: one turn for each of JOINTS. */
+/** A figure as the joints take it: one turn for each of KITE_JOINTS. */
 export type KiteStance = readonly THREE.Quaternion[];
 export function kiteStance(figure: KiteFigure): KiteStance {
   const euler = new THREE.Euler();
-  return JOINTS.map(name => {
+  return KITE_JOINTS.map(name => {
     const part = PARTS.find(p => p[0] === name), out = new THREE.Quaternion();
     if (!part) return out;
     const own = figure[part[1]], pair = part[2] ? figure[part[2]] : undefined;
     // (outward is -Z at his right joints and +Z at his left ones)
     const turn: Turn = own ? [own[0], own[1], own[2]] : pair ? [pair[0], pair[1] * -part[3], pair[2] * part[3]] : [0, 0, 0];
-    return out.setFromEuler(euler.set(turn[0], turn[1], turn[2]));
+    return out.setFromEuler(euler.set(turn[0], turn[1], turn[2], part[2] ? 'XZY' : 'XYZ'));
   });
 }
 
@@ -63,6 +79,8 @@ export class KitePuppet {
   /** His right and his left, the order the kite's bar takes them in. */
   readonly arms: readonly [KiteLimb, KiteLimb];
   readonly legs: readonly [KiteLimb, KiteLimb];
+  /** Where the rider's root stands in his body with nothing done to him. */
+  readonly riderHome = new THREE.Vector3(0, -.185, -.29);
   private readonly slots: Slot[] = [];
   private count = 0;
   private saved = false;
@@ -78,7 +96,7 @@ export class KitePuppet {
       if (!node) throw new Error(`The rider has no ${name}`);
       return node;
     };
-    this.joints = JOINTS.map(get);
+    this.joints = KITE_JOINTS.map(get);
     this.rider = get('procedural-rider');
     this.hips = get('hips'); this.spine = get('spine'); this.chest = get('chest'); this.head = get('head');
     this.board = body.getObjectByName('board') ?? null;
@@ -194,6 +212,26 @@ export class KitePuppet {
     const morphs = (this.body.getObjectByName('meshy-torso-surface') as THREE.Mesh | undefined)?.morphTargetInfluences;
     if (morphs && morphs.length >= 2) for (const i of [0, 1]) morphs[i] = (1 + morphs[i]) / Math.sqrt(meshyTorsoLengthRatio(k)) - 1;
   }
+  /** Every joint of him at once: turned so, set where it is his own (`homes`), its segments this many times that
+   * length. Nothing is left of the pose the game drew. */
+  pose(turns: readonly THREE.Quaternion[], homes: readonly THREE.Vector3[], lengths: Readonly<Record<string, number>>): void {
+    // (his own lengths first, whatever they were drawn at, and then these)
+    const own: Record<string, number> = {};
+    for (const side of ['right', 'left'] as const) for (const [control, root] of [['arm.upper', 'shoulder'], ['arm.lower', 'elbow'], ['leg.upper', 'hip'], ['leg.lower', 'knee']]) {
+      const bone = directStretchableBones(this.joint(`${root}-${side}`))[0], id = `deform.${control}.${side}.length`;
+      own[id] = (lengths[id] ?? 1) / (bone ? stretchableBoneLengthScale(bone) : 1);
+    }
+    const chest = this.joint('chest').position.y, home = homes[3].y;
+    own['deform.torso.length'] = (lengths['deform.torso.length'] ?? 1) * (Math.abs(chest) > .02 ? home / chest : 1);
+    this.stretch(own);
+    this.joints.forEach((node, i) => { node.position.copy(homes[i]); node.quaternion.copy(turns[i]); });
+    const torso = THREE.MathUtils.clamp(lengths['deform.torso.length'] ?? 1, .55, 1.5);
+    for (const name of ['chest', 'neck', 'clavicle-right', 'clavicle-left']) this.joint(name).position.y *= torso;
+    for (const side of ['right', 'left'] as const) for (const [control, root, mid] of [['arm.upper', 'shoulder', 'elbow'], ['arm.lower', 'elbow', 'wrist'], ['leg.upper', 'hip', 'knee'], ['leg.lower', 'knee', 'ankle']]) {
+      const bone = directStretchableBones(this.joint(`${root}-${side}`))[0];
+      this.joint(`${mid}-${side}`).position.y *= bone ? stretchableBoneLengthScale(bone) : lengths[`deform.${control}.${side}.length`] ?? 1;
+    }
+  }
   /** Squash the skull alone: across, up and out of the face. */
   squashHead(x: number, y: number, z: number): void {
     this.body.getObjectByName('head-presentation')?.scale.multiply(this.v.set(x, y, z));
@@ -209,7 +247,7 @@ export class KitePuppet {
       }
   }
   joint(name: string): THREE.Object3D {
-    const i = (JOINTS as readonly string[]).indexOf(name);
+    const i = (KITE_JOINTS as readonly string[]).indexOf(name);
     return i >= 0 ? this.joints[i] : this.body.getObjectByName(name)!;
   }
 
@@ -234,10 +272,12 @@ export class KitePicture {
   readonly bodyAt = new THREE.Vector3(); readonly bodyTurn = new THREE.Quaternion();
   readonly boardAt = new THREE.Vector3(); readonly boardTurn = new THREE.Quaternion();
   readonly hipsAt = new THREE.Vector3();
-  readonly turns = JOINTS.map(() => new THREE.Quaternion());
-  readonly places = JOINTS.map(() => new THREE.Vector3());
+  readonly turns = KITE_JOINTS.map(() => new THREE.Quaternion());
+  readonly places = KITE_JOINTS.map(() => new THREE.Vector3());
   readonly riderAt = new THREE.Vector3(); readonly riderTurn = new THREE.Quaternion();
-  take(p: KitePuppet): void {
+  readonly forward = new THREE.Vector3(0, 0, -1); readonly right = new THREE.Vector3(1, 0, 0);
+  take(p: KitePuppet, forward: THREE.Vector3, right: THREE.Vector3): void {
+    this.forward.copy(forward); this.right.copy(right);
     this.bodyAt.setFromMatrixPosition(p.body.matrixWorld); p.turnOf(p.body, this.bodyTurn);
     this.hipsAt.setFromMatrixPosition(p.hips.matrixWorld);
     this.riderAt.copy(p.rider.position); this.riderTurn.copy(p.rider.quaternion);

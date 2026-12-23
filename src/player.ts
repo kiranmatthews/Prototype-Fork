@@ -7615,12 +7615,32 @@ export class Player {
     return {
       drama: this.kiteDrama, swing: this.kiteSwing, ground,
       rider: () => this.riderG ? this.bodyGroup : null, kite: () => this.kiteVisual,
+      below: at => {
+        const found: THREE.Intersection[] = [], reach = new THREE.Vector3();
+        ray.set(ray.ray.origin.copy(at), DOWN); ray.far = 45;
+        // (anything drawn that is big enough to be a street or the sea)
+        this.group.parent?.traverseVisible(node => {
+          const mesh = node as THREE.Mesh;
+          if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
+          if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+          if (mesh.geometry.boundingSphere!.radius * reach.setFromMatrixScale(mesh.matrixWorld).x > 6) mesh.raycast(ray, found);
+        });
+        found.sort((a, b) => a.distance - b.distance);
+        const hit = found.find(h => h.face && normal.copy(h.face.normal).transformDirection(h.object.matrixWorld).y > .6);
+        const skin = hit && (hit.object as THREE.Mesh).material, material = Array.isArray(skin) ? skin[0] : skin;
+        if (!hit || !material) return null;
+        const tone = { h: 0, s: 0, l: 0 };
+        (material as THREE.MeshStandardMaterial).color?.getHSL(tone);
+        // (water says so; the grey box's sea is only a blue sheet)
+        return { y: hit.point.y, wet: !!material.userData.waterSurface || tone.h > .5 && tone.h < .66 && tone.s > .35 };
+      },
       wall: (from, to, low, high) => this.runLevel?.worldSolids.cast(from, to, { low, high, radius: .04, ignoreGround: true }, contact) && contact.surface
         ? contact : this.wallBoxBetween(from, to, high, contact),
       press: at => this.runLevel?.crushers.find(c => Math.abs(c.x - at.x) < c.w / 2 + .7 && Math.abs(c.z - at.z) < c.d / 2 + .7)?.box ?? null,
       sparks: (count, colour, kick, at) => this.emitSparks(count, colour, kick, at),
-      puff: (preset, at, count, strength) => puffs.burst(preset, at.x, at.y, at.z, { count, strength, dir: PUFF_UP, groundY: at.y, surface: surfaceFromName(this.surfaceName) }),
-      sound: (name, volume, pitch) => { sfx.play(name, volume, pitch); },
+      puff: (preset, at, count, strength, surface) => puffs.burst(preset, at.x, at.y, at.z,
+        { count, strength, dir: PUFF_UP, groundY: at.y, surface: surface ?? surfaceFromName(this.surfaceName) }),
+      sound: (name, volume, pitch) => { if (name === 'plop') sfx.waterPlop(); else sfx.play(name, volume, pitch); },
       throwBoard: (velocity, spin) => {
         this.throwBoard(true);
         if (this.looseBoard) { this.flyBoardVel.copy(velocity); this.flyBoardAng.copy(spin); }
@@ -7632,6 +7652,7 @@ export class Player {
         this.breakApart.request('air', velocity, true, under && Math.abs(under.y - at.y) < 1.2 ? under : null, { style, origin });
       },
       gloves: () => this.syncRiggedCartoonHands(),
+      joints: () => this.ragdollPoseJoints(), homes: () => this.bailPivotHomes(), solids: () => this.runLevel?.worldSolids ?? null,
     };
   }
   /** Walls the level keeps only as boxes. */
@@ -29397,16 +29418,17 @@ export class Player {
   private stageKiteWreck(cause: WipeoutCause, origin?: THREE.Vector3): boolean {
     if (!this.runLevel?.kiteRoute) return false;
     const drama = this.kiteDrama;
+    // What hit him, if it was not said: whatever deadly thing he is standing in.
+    origin ??= this.runLevel.killBoxes.find(box => box.intersectsBox(this.playerBox))?.getCenter(new THREE.Vector3());
     if (!drama.fatalKind) {
       const lost = cause === 'pit' || !origin && this.groundHit?.lethal && this.pos.y < this.kiteFrame.y - 2;
       const side = origin ? Math.sign(_renderDelta.copy(this.pos).sub(origin).dot(this.axisL)) : 0;
       drama.fatal(lost ? 'fall' : cause === 'crush' ? 'crush' : cause === 'balance' ? 'balance' : 'hit', side || this.stance);
     }
-    if (!this.kiteStage?.on || !this.kiteVisual) return false;
     this.captureWipeoutVelocity(BAIL_TARGET);
     if (this.kiteSwing.active) BAIL_TARGET.addScaledVector(this.axisL, this.kiteSwing.vx);
     BAIL_TARGET.y = this.vVel;
-    return this.kiteStage.wreck.begin(drama.fatalKind!, drama.fatalSide, BAIL_TARGET, origin ?? null);
+    return !!this.kiteStage?.end(drama.fatalKind!, drama.fatalSide, BAIL_TARGET, origin);
   }
 
   private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
