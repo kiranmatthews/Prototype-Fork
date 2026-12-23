@@ -159,6 +159,10 @@ export class GorgonTrack {
   private barsDirty = true;
   /** The rail he is on, if he is on one. */
   ridden: Rail | null = null;
+  private riderS = 0;
+  /** What is to be torn out from under him. It goes as soon as he is off it, and not before: whoever finds `underFoot` true throws him off. */
+  private readonly owed: { line: RailLine; s0: number; s1: number }[] = [];
+  get underFoot(): boolean { return this.owed.length > 0; }
   /** What the wagon leaves of each tile; the encounter sets it round by round. */
   plan: (tile: number) => TileState = () => WHOLE;
   /** Told of a tile broken as her wagon passes. */
@@ -169,7 +173,9 @@ export class GorgonTrack {
     this.lanes = [0, 1, 2].map(lane => new RailLine(laneX(lane), RAIL_Y, 9, `Gorgon rail ${lane}`));
     this.edges = [-1, 1].map(side => new RailLine(side * LIP.x, LIP.y, 6, 'Lip of the trough'));
     // (where she leaves a lane bare he runs on along it: from as far off the line as the ties he sees reach, at his own run)
-    for (const line of this.lanes) for (const rail of line.rails) rail.runOn = { reach: 1, speed: TUNING.walkSpeed };
+    // On his board, a hop off it comes down on one of the three; where there is deck to come down on, wherever he likes.
+    const lines = this.lanes.flatMap(line => line.rails), none: Rail[] = [];
+    for (const rail of lines) { rail.runOn = { reach: 1, speed: TUNING.walkSpeed }; rail.hopsTo = ground => ground ? none : lines; }
     for (const line of this.edges) for (const rail of line.rails) { rail.coping = true; rail.walkable = false; }
     const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE), trough = standing(TILE), laid: THREE.Mesh[] = [];
     const unseen = new THREE.MeshBasicMaterial({ visible: false }); slab.computeBoundingBox();
@@ -232,6 +238,7 @@ export class GorgonTrack {
     this.origin = origin;
     for (const line of [...this.lanes, ...this.edges]) { line.clear(); line.origin = origin; }
     for (const piece of this.debris) piece.life = 0;
+    this.owed.length = 0; this.ridden = null; this.riderS = s;
     this.tileOf.fill(-999999); this.pale.fill(0); this.sidesTo = 1e9;
     const first = Math.floor(s / TILE) - BEHIND;
     for (let i = 0; i < SLOTS; i++) { this.state[i] = RAZED; this.sink(i); }
@@ -286,12 +293,18 @@ export class GorgonTrack {
       if (!quiet) this.crumble(s0, next.frame ? 'deck' : 'raze');
     }
     if (!quiet) for (let lane = 0; lane < LANES; lane++) if (was.rails[lane] && !next.rails[lane]) this.throwRail(lane, s0);
-    for (let lane = 0; lane < LANES; lane++) if (!next.rails[lane]) this.lanes[lane].cut(s0, s1);
-    if (!next.deck) for (const edge of this.edges) edge.cut(s0, s1);
+    for (let lane = 0; lane < LANES; lane++) if (!next.rails[lane]) this.cut(this.lanes[lane], s0, s1);
+    if (!next.deck) for (const edge of this.edges) this.cut(edge, s0, s1);
+  }
+
+  private cut(line: RailLine, s0: number, s1: number): void {
+    if (this.ridden && line.at(this.riderS)?.rail === this.ridden && this.riderS > s0 - .5 && this.riderS < s1) this.owed.push({ line, s0, s1 }); else line.cut(s0, s1);
   }
 
   /** One step: lay what the horizon needs, and let the wagon, its rear at `wagon`, leave its mark. */
   update(dt: number, rider: number, wagon: number): void {
+    this.riderS = rider;
+    for (let i = this.owed.length - 1; i >= 0; i--) { const { line, s0, s1 } = this.owed[i]; if (!line.owns(this.ridden)) { this.owed.splice(i, 1); line.cut(s0, s1); } }
     this.lay(Math.floor(rider / TILE) - BEHIND + SLOTS);
     const end = Math.floor(wagon / TILE) - 1;
     while (this.passed < end) { const tile = ++this.passed; this.leave(tile, this.plan(tile)); }
@@ -310,7 +323,7 @@ export class GorgonTrack {
       this.throwRail(lane, tile * TILE, stone);
       this.barsDirty = true;
     }
-    this.lanes[lane].cut(Math.floor(s0 / TILE) * TILE, Math.ceil(s1 / TILE) * TILE);
+    this.cut(this.lanes[lane], Math.floor(s0 / TILE) * TILE, Math.ceil(s1 / TILE) * TILE);
   }
 
   /** Something has been over the line, up to s, that nothing stands up to. (He is ahead of it: the lines he may be on are let be.) */

@@ -1146,6 +1146,9 @@ const _plantO = new THREE.Vector3();
 const _plantC = new THREE.Vector3();
 const _boardLine = new THREE.Vector3(); // Player.boardLine
 const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
+const _hopEnd = new THREE.Vector3(); // Player.lineAhead
+/** How much quicker across than a full side hop he may go to come down on another line (`Rail.hopsTo`): at a tap that reaches 4.3 m. */
+const HOP_REACH = 1.7;
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -1321,6 +1324,7 @@ const CRATE_UP = new THREE.Vector3(0, 1, 0);
 const CRATE_SKULL = new THREE.Box3();
 const CRATE_NORMAL = new THREE.Vector3(), CRATE_EDGE = new THREE.Vector3();
 const CRATE_CONTACT_SHIFT = new THREE.Vector3();
+const SHORE_PUSH = new THREE.Vector3();
 const NO_CRATE_CONTACTS: ReadonlySet<Crate> = new Set();
 // Procedural bail recovery: the physical ragdoll owns the impact/bounces, then
 // stable ground hands the final beat to a shoulder-roll and moving stand-up.
@@ -1560,6 +1564,7 @@ export class Player {
   private ledgeSourceSide = 0;
   private readonly ledgeHands = new LedgeHandMotion();
   private airLedge: AirLedge | null = null;
+  private shoreWalls: Level | null = null; // whose hidden shore walls an un-stick push may not cross
   private ledgeRestSeconds = 0;
   private ledgeReachLift = 0;
   /** The lift his arms needed as they were last solved: the reach lift settles to this, and no lower. */
@@ -6118,7 +6123,7 @@ export class Player {
       }
     }
     const speed = this.animationPlanarSpeed / Math.max(.001, TUNING.walkSpeed);
-    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9)) {
+    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9, this.bodyGroup.position.y)) {
       const hit = this.groundHit;
       const surface = this.supportSound(hit);
       const bridge=hit?.mesh?ropeBridgeContacts.get(hit.mesh):undefined;
@@ -9769,12 +9774,12 @@ export class Player {
     return Math.abs(this.speed) > .2 ? 'crawl' : 'crouch';
   }
   private stepEncounterHeight(dt: number): void {
-    const stance = this.encounterStance;
-    const want = this.isBailing ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
+    const stance = this.encounterStance, flat = this.slamFlatT > 0; // (flat on his face after a body slam)
+    const want = this.isBailing || flat ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
       : this.spinning && this.spinCrouched && stance !== 'stand' ? ENCOUNTER_HEIGHT.spin : ENCOUNTER_HEIGHT[stance];
     // Going down is his from the press; from a crouch, the crawl's flat back takes a stride to come down, and
     // any rise takes as long as the body does.
-    if (stance !== 'stand') this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
+    if (stance !== 'stand' || flat) this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
     const rate = (want < this.encounterHeight ? 3.6 : 3) * dt;
     this.encounterHeight += THREE.MathUtils.clamp(want - this.encounterHeight, -rate, rate);
   }
@@ -11188,7 +11193,14 @@ export class Player {
     this.recoveryCandidate.copy(this.pos);this.recoveryCandidateHeading.copy(this.axisF);
   }
 
-  private returnFromOutOfBounds(level:Level):void {
+  private returnFromOutOfBounds(level:Level,surface?:THREE.Object3D):void {
+    // A pool under a board leap can name the spot he comes back to. The last safe
+    // ground lies just before the lip, with too little road left for another try.
+    const spot=surface?.userData.returnSpot as {at:THREE.Vector3;yaw?:number}|undefined;
+    if(spot){
+      this.recoveryAnchor.copy(spot.at);
+      if(spot.yaw!==undefined){const yaw=THREE.MathUtils.degToRad(spot.yaw);this.recoveryHeading.set(Math.sin(yaw),0,-Math.cos(yaw));}
+    }
     // Out over a park's sea, he goes in with the game's own splash.
     const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
     if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
@@ -11607,7 +11619,7 @@ export class Player {
           this.groundHit = hit;
           this.surfaceName = hit.name;
           this.crateFloor = hit.crate ?? null;
-          if (hit.outOfBounds) { this.returnFromOutOfBounds(level); return; }
+          if (hit.outOfBounds) { this.returnFromOutOfBounds(level, hit.mesh); return; }
           if (hit.lethal) { this.die(); return; }
         } else if (carried) {
           this.state = 'air';
@@ -12961,7 +12973,7 @@ export class Player {
         walkableRiser(level.clamberSurfaces, this.pos.x, this.pos.z, stepFromX - this.pos.x, stepFromZ - this.pos.z, hit.y, this.pos.y)) {
       downWindow = STAIR_RISE;
     }
-    if(hit?.outOfBounds&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){this.returnFromOutOfBounds(level);return;}
+    if(hit?.outOfBounds&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){this.returnFromOutOfBounds(level,hit.mesh);return;}
     if(hit?.lethal&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){
       this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;
     }
@@ -13084,7 +13096,7 @@ export class Player {
       this.groundHit = hit;
       this.grounded = true;
       this.teeterPushT = 0;
-      if(hit.outOfBounds){this.returnFromOutOfBounds(level);return;}
+      if(hit.outOfBounds){this.returnFromOutOfBounds(level,hit.mesh);return;}
       if(hit.lethal){this.die();return;}
       this.surfaceName = hit.name;
       this.crateFloor = hit.crate ?? null;
@@ -14345,7 +14357,7 @@ export class Player {
     if (landNow) this.ledgeDropFall = false;
     let rollLanding = false;
     if (landNow && hit) {
-      if(hit.outOfBounds){this.returnFromOutOfBounds(level);return;}
+      if(hit.outOfBounds){this.returnFromOutOfBounds(level,hit.mesh);return;}
       if(hit.lethal){this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;}
       if (this.isBailing) {
         // A bail that existed BEFORE this surface contact owns it completely.
@@ -18888,11 +18900,48 @@ export class Player {
         transfer,
         true,
       );
+      if (rail.hopsTo) this.aimHop(rail, level);
       if (perfect) this.applyPerfectGrind();
       // grind exits are board airs: no somersault
       return true;
     }
     return false;
+  }
+
+  /** A hop off a line with a drop beside it (`Rail.hopsTo`), as he leaves it: the sideways pace that has him over one of its lines as he
+   * comes down to it. With the stick in the middle that is the one he left, for as long as it runs on under him. */
+  private aimHop(from: Rail, level: Level): void {
+    const { pos, axisF, axisL, speed } = this, dt = CONST.fixedStep, high: number[] = [];
+    // (how high he will be at each step of it: up, down again, and on down to a line that has fallen away)
+    for (let v = this.vVel, y = 0; high.length < 80; high.push(y)) { v = this.airFallSpeed(v - this.airGravityAt(v) * dt, dt); y += v * dt; }
+    const top = high.indexOf(Math.max(...high)), flat = (high.findIndex((y, n) => n > top && y <= 0) + 1) * dt, ahead = speed * flat, stick = this.grindAirLat * flat; // (m along the line, and across it)
+    const under = this.queryGround(level, axisF.x * ahead + axisL.x * stick, axisF.z * ahead + axisL.z * stick);
+    let best = Infinity;
+    for (const rail of from.hopsTo!(under !== null && pos.y - under.y < 4)) {
+      if (!rail.grindable || (stick === 0 && rail !== from)) continue;
+      // (it may bend, and climb to meet him or fall away)
+      for (let n = top; n < high.length; n++) {
+        const t = (n + 1) * dt, at = this.lineAhead(rail, speed * t);
+        if (!at) break; // (it does not run as far as that)
+        if (pos.y + high[n] > at.y + CONST.railRideHeight) continue;
+        const off = Math.abs(at.across - stick);
+        // (with the one he left he goes round its bends, however sharp; to another he can only hop)
+        if (n > top && off < best && (rail === from || Math.abs(at.across) < t * TUNING.grindTransferSpeed * HOP_REACH)) { best = off; this.grindAirLat = at.across / t; }
+        break;
+      }
+    }
+  }
+
+  /** Where a rail is, `ahead` metres on along the way he faces: how far to his side, and how high. */
+  private lineAhead(rail: Rail, ahead: number): { across: number; y: number } | null {
+    const { pos, axisF, axisL } = this, on = (p: THREE.Vector3): number => (p.x - pos.x) * axisF.x + (p.z - pos.z) * axisF.z - ahead;
+    for (let i = 1; i < rail.points.length; i++) {
+      const a = rail.points[i - 1], b = rail.points[i], from = on(a), to = on(b);
+      if (from * to > 0 || from === to) continue;
+      const { x, y, z } = _hopEnd.lerpVectors(a, b, from / (from - to));
+      return { across: (x - pos.x) * axisL.x + (z - pos.z) * axisL.z, y };
+    }
+    return null;
   }
 
   private stepFinished(dt: number, level: Level): void {
@@ -20488,6 +20537,7 @@ export class Player {
       }
     }
     const half = this.hitboxHalf;
+    this.shoreWalls = level;
     if (!ledgeOnly && this.state !== 'grind' && !this.wallriding) {
       const coastHit = level.resolveCoastBoundary(
         this.prevPos,
@@ -21584,6 +21634,15 @@ export class Player {
         if(!hitSide&&parkFace){
           const n=parkFace.normal,penetration=(this.pos.x-parkFace.x)*n.x+(this.pos.z-parkFace.z)*n.z;
           if(penetration<0){this.pos.addScaledVector(n,-penetration);ROCK_CONTACT.copy(n);hitSide=true;}
+        }
+        // The side of a body may not push him out through a hidden shore wall:
+        // off an edge grind he stays over the body, wedged between both he stops.
+        if(hitSide&&level.hasShoreWalls){
+          const half=this.hitboxHalf,held=level.resolveCoastBoundary(this.prevPos,this.pos,half.x,half.y,half.z);
+          if(held){
+            const free=!level.resolveCoastBoundary(this.prevPos,this.prevPos,half.x-.05,half.y,half.z-.05);
+            this.pos.x=free?this.prevPos.x:held.x;this.pos.z=free?this.prevPos.z:held.z;
+          }
         }
       }
       const sideHitX=ROCK_CONTACT.x,sideHitZ=ROCK_CONTACT.z; // the face met this step, for the lip above it
@@ -23769,6 +23828,15 @@ export class Player {
     return this.playerBox.intersectsBox(box)?this.pushOutOf(box):true;
   }
 
+  /** Would a push of (x, z) out of a solid lead through a hidden shore wall? */
+  private shoreWallCloses(x: number, z: number): boolean {
+    if (!this.shoreWalls) return false;
+    const half = this.hitboxHalf;
+    SHORE_PUSH.set(this.pos.x + x, this.pos.y, this.pos.z + z);
+    const hit = this.shoreWalls.resolveCoastBoundary(this.pos, SHORE_PUSH, half.x, half.y, half.z);
+    return !!hit && Math.hypot(hit.x - SHORE_PUSH.x, hit.z - SHORE_PUSH.z) > 0.02;
+  }
+
   private pushOutOf(box: THREE.Box3): boolean {
     if (this.passesTripObstacle(box)) return false;
     const hx = CONST.playerHalf.x + 0.02;
@@ -23782,14 +23850,21 @@ export class Player {
     const insideBefore = px > minX && px < maxX && pz > minZ && pz < maxZ;
 
     if (insideBefore) {
-      // Un-stick: shallowest way out, at most 0.5u per frame.
-      let pen = this.pos.x - minX, ax: 'x' | 'z' = 'x', dir = -1;
-      if (maxX - this.pos.x < pen) { pen = maxX - this.pos.x; dir = 1; }
-      if (this.pos.z - minZ < pen) { pen = this.pos.z - minZ; ax = 'z'; dir = -1; }
-      if (maxZ - this.pos.z < pen) { pen = maxZ - this.pos.z; ax = 'z'; dir = 1; }
-      const step = Math.min(pen + 0.01, 0.5) * dir;
-      const shiftX = ax === 'x' ? step : 0;
-      const shiftZ = ax === 'z' ? step : 0;
+      // Un-stick: shallowest way out (-x, +x, -z, +z), at most 0.5u per frame.
+      const out = [this.pos.x - minX, maxX - this.pos.x, this.pos.z - minZ, maxZ - this.pos.z];
+      let way = 0;
+      for (let i = 1; i < 4; i++) if (out[i] < out[way]) way = i;
+      // Both samples move together, so the sweep against a hidden shore wall
+      // never sees this shift. A way that leads through one is closed: he
+      // takes the next shallowest, along the lane.
+      const push = () => Math.min(out[way] + 0.01, 0.5) * (way % 2 ? 1 : -1);
+      for (let tries = 0; tries < 3 && this.shoreWallCloses(way < 2 ? push() : 0, way < 2 ? 0 : push()); tries++) {
+        out[way] = Infinity;
+        for (let i = 0; i < 4; i++) if (out[i] < out[way]) way = i;
+      }
+      const step = push();
+      const shiftX = way < 2 ? step : 0;
+      const shiftZ = way < 2 ? 0 : step;
       this.pos.x += shiftX;
       this.pos.z += shiftZ;
       // Positional repair is not authored travel. Move the previous sample

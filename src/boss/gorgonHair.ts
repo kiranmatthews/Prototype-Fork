@@ -62,6 +62,7 @@ export class Lock {
     this.snake.rail.slopeGravity = 0; this.snake.rail.drive = 14.5; this.snake.rail.drivePull = 11; steady(this.snake.rail, .3);
     // (and it is what he wants, when there is a plain rail under it)
     this.snake.rail.magnet = 1;
+    this.snake.rail.hopsTo = () => [this.snake.rail, ...this.uppers];
   }
 
   get rail() { return this.snake.rail; }
@@ -84,7 +85,7 @@ export class Lock {
   whip(s: number, v: number, height = 1): void { this.whips.push({ s, v, height, live: true, heat: 0 }); }
   /** Her own stare has it. `gaps` are the parts of its length (0 at its teeth) already missing; `uppers` are rails for what stands beyond each. */
   petrify(gaps: readonly (readonly [number, number])[], uppers: readonly Rail[], stands = 2.4): void {
-    this.set('stone'); this.whips.length = 0; this.gone = this.fell = 0; this.stands = stands; this.uppers = uppers;
+    this.set('stone'); this.whips.length = 0; this.gone = this.fell = 0; this.stands = stands; this.uppers = uppers; for (const rail of uppers) rail.hopsTo = this.snake.rail.hopsTo;
     const length = this.length; this.gaps.length = 0; for (const [a, b] of gaps) this.gaps.push({ from: a * length, to: b * length });
   }
   /** The shell breaks off what is left, and it is hair again. */
