@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailPitReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailPitReplay, legacyWallrideReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1188,6 +1188,8 @@ const WP_X = new THREE.Vector3(), WP_Y = new THREE.Vector3(), WP_Z = new THREE.V
 const WP_Q = new THREE.Quaternion(), WP_Q2 = new THREE.Quaternion(), WP_Q3 = new THREE.Quaternion();
 const WP_M = new THREE.Matrix4(), WP_INV = new THREE.Matrix4();
 /** Radians the heel is lifted off the face: the plant stands on the balls of the feet. */
+/** How far the face of a wallride may be from him, metres: half his width, one step at full speed, and the edge of a thin wall. */
+const WALLRIDE_REACH = 1.1;
 const WALL_PLANT_HEEL_LIFT = 0.3;
 /** A foot bone's own contact sockets. The bone knows which side it is on. */
 function soleSockets(ankle: THREE.Object3D | null) {
@@ -23883,6 +23885,11 @@ export class Player {
     return horizontal>1e-4 && -(facing.x*nx+facing.z*nz)/horizontal>Math.max(1e-4,Math.cos(TUNING.wallrideMaxAngle*Math.PI/180));
   }
 
+  /** In a side view he keeps to one line, and that runs along x: a ride on a face across it would lead out of the picture. */
+  private wallStandsAcrossLine(level: Level, nx: number, nz: number): boolean {
+    return Math.abs(nx) > Math.abs(nz) && !legacyWallrideReplay() && level.zoneAt(this.pos.x, this.pos.z)?.line === true;
+  }
+
   private tryWallride(w: THREE.Box3 | null, level: Level, meshFace?: ParkWallFace): boolean {
     if (
       level.gentle || // (a ride on the end of a long block starts on its side, metres away from where he met it)
@@ -23907,6 +23914,7 @@ export class Player {
       if(!this.wallrideFacesWall(normal.x,normal.z))return false;
       const tangentX=-normal.z,tangentZ=normal.x;
       const side=vx*tangentX+vz*tangentZ < 0 ? -1 : 1;
+      if(this.wallStandsAcrossLine(level,normal.x,normal.z))return false;
       this.wallPath=null;this.wallNormal.copy(normal);
       this.axisF.set(tangentX*side,0,tangentZ*side);
       this.pos.x=meshFace.x;this.pos.z=meshFace.z;
@@ -23931,6 +23939,7 @@ export class Player {
         return false;
       const alongVelocity = vx * contact.tx + vz * contact.tz;
       if (!this.wallrideFacesWall(contact.nx,contact.nz)) return false;
+      if (this.wallStandsAcrossLine(level, contact.nx, contact.nz)) return false;
       this.wallPath = wallPath;
       this.wallPathS = contact.s;
       this.wallPathDir = Math.abs(alongVelocity) > 0.01 ? Math.sign(alongVelocity) : 1;
@@ -23958,6 +23967,10 @@ export class Player {
       const nx = alongZ ? (this.pos.x >= (w.min.x + w.max.x) / 2 ? 1 : -1) : 0;
       const nz = alongZ ? 0 : this.pos.z >= (w.min.z + w.max.z) / 2 ? 1 : -1;
       if (!this.wallrideFacesWall(nx,nz)) return false;
+      if (this.wallStandsAcrossLine(level, nx, nz)) return false;
+      // He rides the face he has met. The long side of a thick block can be metres from the end he ran into.
+      const away = nx ? Math.abs((nx > 0 ? w.max.x : w.min.x) - this.pos.x) : Math.abs((nz > 0 ? w.max.z : w.min.z) - this.pos.z);
+      if (away > WALLRIDE_REACH && !legacyWallrideReplay()) return false;
       this.wallPath = null;
       if (alongZ) {
         this.wallNormal.set(nx, 0, 0);

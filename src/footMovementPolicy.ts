@@ -47,3 +47,5 @@ export function legacySlantedLipReplay(): boolean { return (geometry ?? 0) < 11;
 export function legacyRisingBankReplay(): boolean { return (geometry ?? 0) < 12; }
 // Earlier runs sank through the water of a pit in a crash, and died only at the floor of the world.
 export function legacyBailPitReplay(): boolean { return (geometry ?? 0) < 12; }
+// Earlier runs could start a wallride on the far side of a thick block, metres from where he met it, or across a side view's line.
+export function legacyWallrideReplay(): boolean { return (geometry ?? 0) < 12; }

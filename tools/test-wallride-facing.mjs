@@ -92,5 +92,24 @@ await withSkateRuntime(async({player:p,Level,THREE,CONST})=>{
     assert.ok(deepest>-.7+CONST.playerHalf.z-.09,`${containment?'a boundary':'the wall'} let him in to z ${deepest.toFixed(2)}`);
     lane.dispose();
   }
+  // He rides the face he has met. Run at the end of a block whose sides are nearer to each other than its ends, he used to be
+  // set down on its side, metres away. In a side view (its line runs along x) no face across the line is ridden at all.
+  for(const [what,size,line,rides] of [
+    ['the end of a thick block',[12,30,8],false,false],['the side of a thick block',[8,30,12],false,true],['the end of a thin wall',[12,30,1],false,true],
+    ['the side of a thick block across a side view',[8,30,12],true,false],['a wall along a side view',[12,30,1],true,true]]) {
+    const course=new Level(new THREE.Scene(),{id:'wall-met-test',name:'Met',data:{v:1,name:'Met',spawn:[0,4,-60],killY:-30,
+      components:[{t:'platform',p:[0,-.5,0],s:[1000,1,1000]},{t:'wall',p:[0,0,0],s:size},...(line?[{t:'zone',p:[0,0,0],s:[400,1,40],dir:'E',sideOn:true}]:[]),{t:'gate',p:[0,0,-450]}]}});
+    const box=course.walls.find(w=>w.max.y>20&&w.min.x<-1&&w.max.x>1),along=size[0]>size[2];
+    assert.ok(box,'the block has no collider');
+    p.respawn(course,true,true,{position:v(-size[0]/2-CONST.playerHalf.x+.2,9,-.3),heading:v(1,0,0)});
+    p.freeSkate=p.airFromSkate=true;p.state='air';p.grounded=false;p.skateMountT=-1;p.sidePose=p.deckPose=p.skatePose=1;p.stance=1;p.wallCoolT=0;p.wallrideLatched=p.vertAir=p.wallriding=false;
+    p.axisF.set(1,0,0);p.axisL.set(0,0,-1);p.speed=20;p.vVel=0;p.group.position.copy(p.pos);
+    // (his chest is turned to the face he would be put on)
+    const yaw=along?0:Math.PI/2;p.group.rotation.set(0,Math.PI,0);p.bodyGroup.rotation.set(0,yaw-Math.PI,0);p.riderG.rotation.set(0,0,0);p.rawInput=makeInput({grindHeld:true});
+    const from=p.pos.clone(),rode=p.tryWallride(box,course),moved=from.distanceTo(p.pos);
+    assert.equal(rode,rides,`${what} was ${rode?'':'not '}ridden`);
+    assert.ok(moved<1.2,`${what}: he was set down ${moved.toFixed(2)} m away`);
+    course.dispose();
+  }
   console.log(`PASS ${attempts} facing/direction cases, ${accepted} permitted entries and ${frames} native wallride frames; straight/curved walls, both sides/stances, head-on/reverse/vertical travel, back-facing rejection and continuation gate.`);
 });
