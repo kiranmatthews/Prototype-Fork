@@ -43,7 +43,7 @@ varying vec3 vTint;
 varying vec2 vLook;
 void main() {
   float a = atan(vUv.y, vUv.x), r = length(vUv);
-  float edge = .8 + .1 * sin(a * 5.0 + 1.3) + .06 * sin(a * 9.0 + 4.1);
+  float edge = .74 + .16 * abs(sin(a * 2.5 + 1.3)) + .06 * abs(sin(a * 4.5 + 4.1));
   float body = 1.0 - smoothstep(edge - .32 - vLook.y * .4, edge, r);
   if (body <= .003) discard;
   float light = .82 + .3 * smoothstep(-.7, .8, vUv.y + vUv.x * .3);

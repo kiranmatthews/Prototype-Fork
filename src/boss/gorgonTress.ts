@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { Rail } from '../rails';
-import { clamp, Dice, disposeTree, follow, Kit, lerp, smooth } from './gorgonKit';
+import { clamp, Dice, disposeTree, follow, Kit, lerp, smooth, steady } from './gorgonKit';
 import type { Motes } from './gorgonFx';
+import type { Whip } from './gorgonHair';
 import type { GorgonRig } from './gorgonRig';
-import { crestHeight, Snake, type SnakeKit } from './gorgonSnake';
+import { crestHeight, humpOf, Snake, type SnakeKit } from './gorgonSnake';
 import { gorgonVoice as voice } from './gorgonVoice';
 
 // HER HAIR, LET DOWN. The last three locks have their teeth in the end of the line, and when she runs they pay
@@ -41,7 +42,7 @@ export class Tress {
   taut = 0; hauled = false;
   /** Where it is making for, across the line. */
   aim = 0;
-  readonly whips: { s: number; v: number; height: number; live: boolean }[] = [];
+  readonly whips: Whip[] = [];
   /** A blow is coming to this one, 0..1. */
   alarm = 0;
   private alarmWant = 0;
@@ -52,12 +53,13 @@ export class Tress {
   private near = 0;
   private shake = 0;
   private fell = 0;
+  private limp = 0;
 
   constructor(kit: SnakeKit, parent: THREE.Object3D, n: number) {
     this.snake = new Snake(kit, { name: `Tress ${n}`, radius: RADIUS, nodes: NODES, rings: 100, root: .84, neck: .9, head: 1.02 });
     this.snake.shown = false; parent.add(this.snake.group);
     this.rail = new Rail(Array.from({ length: TAIL + 1 }, (_, i) => new THREE.Vector3(0, -900, -i)), false);
-    this.rail.grindable = false; this.rail.object.name = `Tress ${n} back`; this.rail.slopeGravity = .35; this.rail.drive = 13; this.rail.drivePull = 9; this.rail.settle = 1.6; this.rail.magnet = .5; this.rail.wobble = .6;
+    this.rail.grindable = this.rail.walkable = false; this.rail.object.name = `Tress ${n} back`; this.rail.slopeGravity = .35; this.rail.drive = 13; this.rail.drivePull = 9; this.rail.settle = 1.6; this.rail.magnet = .5; steady(this.rail, .25);
   }
 
   get alive(): boolean { return this.state === 'lies'; }
@@ -72,10 +74,11 @@ export class Tress {
 
   hide(): void { this.state = 'off'; this.snake.shown = false; this.rail.grindable = false; this.whips.length = 0; }
   threaten(fuse: number): void { this.alarmWant = Math.max(this.alarmWant, .35 + .65 * fuse); }
-  whip(s: number, v: number, height = .82): void { this.whips.push({ s, v, height, live: true }); }
+  whip(s: number, v: number, height = 1): void { this.whips.push({ s, v, height, live: true, heat: 0 }); }
   wear(metres: number): void { if (!this.last) this.worn += metres; }
   rest(): void { this.worn = Math.min(this.worn, TRESS_LIFE * .34); }
-  part(): void { this.state = 'dying'; this.t = 0; this.whips.length = 0; }
+  /** It lies limp for so many seconds, still there to be ridden, and then it drops. */
+  part(limp: number): void { this.state = 'dying'; this.t = 0; this.limp = limp; this.whips.length = 0; }
 
   /** Across the line, and up, where it lies at `s`. */
   xAt(s: number): number { const k = clamp((s - this.s0) / STEP, 0, this.xs.length - 1), i = Math.min(this.xs.length - 1, Math.floor(k)), j = Math.min(this.xs.length - 1, i + 1); return lerp(this.xs[i], this.xs[j], k - i); }
@@ -108,13 +111,13 @@ export class Tress {
     this.lies.set(origin + this.xs[n], this.ys[n], -end);
     if (this.state === 'dying') {
       // Limp for a moment, then gone from under him.
-      this.fell += dt * dt * 30 * (this.t > .5 ? 1 : 0);
-      if (this.t > .5) this.rail.grindable = false;
-      if (this.t > 1.9) { this.hide(); return; }
+      this.fell += dt * dt * 30 * (this.t > this.limp ? 1 : 0);
+      if (this.t > this.limp) this.rail.grindable = false;
+      if (this.t > this.limp + 1.4) { this.hide(); return; }
     }
-    this.layRail(origin, n, end);
+    this.layRail(origin, n);
     this.pose(origin, riderS, end, clock);
-    this.stepWhips(dt, end);
+    this.stepWhips(dt, riderS);
     this.alarm += (this.alarmWant - this.alarm) * follow(this.alarmWant > this.alarm ? 26 : 12, dt); this.alarmWant = 0;
     const left = this.lifeLeft, rough = this.state === 'dying' ? 1 : clamp((.36 - left) / .36, 0, 1);
     this.shake += (rough - this.shake) * follow(8, dt);
@@ -131,8 +134,8 @@ export class Tress {
     return out.set(this.lies.x * a + _c.x * b + _d.x * c + this.root.x * d, this.lies.y * a + _c.y * b + _d.y * c + this.root.y * d, this.lies.z * a + _c.z * b + _d.z * c + this.root.z * d);
   }
 
-  private layRail(origin: number, n: number, end: number): void {
-    const { points } = this.rail, want = n + 1 + TAIL, lift = crestHeight(RADIUS); void end;
+  private layRail(origin: number, n: number): void {
+    const { points } = this.rail, want = n + 1 + TAIL, lift = crestHeight(RADIUS);
     while (points.length < want) points.push(new THREE.Vector3());
     points.length = want;
     for (let i = 0; i <= n; i++) points[i].set(origin + this.xs[i], this.ys[i] + lift, -(this.s0 + i * STEP));
@@ -164,13 +167,12 @@ export class Tress {
 
   /** How many of its nodes stand between her and the piers: most of them, once it is a ramp. */
   private get up(): number { return Math.round(lerp(13, 34, smooth(this.taut))); }
-  private stepWhips(dt: number, end: number): void {
-    const humps = this.snake.humps, up = this.up / (NODES - 1), rootS = -this.root.z; humps.length = 0;
+  private stepWhips(dt: number, riderS: number): void {
+    const { humps } = this.snake; humps.length = 0;
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt;
       if (whip.s < this.near + 1) { this.whips.splice(i, 1); continue; }
-      const u = whip.s > end ? up * clamp((rootS - whip.s) / Math.max(1, rootS - end), 0, 1) : lerp(up, 1, (end - whip.s) / Math.max(1, end - this.near));
-      humps.push({ u, height: whip.height * clamp((rootS - whip.s) / 3, 0, 1), width: 1.25 / Math.max(8, rootS - this.near) });
+      humps.push(humpOf(whip, whip.height * clamp((-this.root.z - whip.s) / 3, 0, 1), 1.25, riderS, dt));
     }
   }
 

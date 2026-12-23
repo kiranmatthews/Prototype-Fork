@@ -30,7 +30,7 @@ export class UtuOrbit {
   private readonly arcs: THREE.Mesh[] = [];
   constructor(across: number) {
     const n = 44, long = Math.PI * 1.15, at: number[] = [], along: number[] = [], index: number[] = [];
-    for (let i = 0; i <= n; i++) { const a = i / n * long; for (const y of [-.14, 0, .14]) { at.push(Math.cos(a), y, -Math.sin(a)); along.push(i / n); } if (i < n) for (const k of [0, 1]) { const v = i * 3 + k; index.push(v, v + 3, v + 1, v + 1, v + 3, v + 4); } }
+    for (let i = 0; i <= n; i++) { const a = i / n * long; for (const y of [-.19, 0, .19]) { at.push(Math.cos(a), y, -Math.sin(a)); along.push(i / n); } if (i < n) for (const k of [0, 1]) { const v = i * 3 + k; index.push(v, v + 3, v + 1, v + 1, v + 3, v + 4); } }
     this.shape = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('along', new THREE.Float32BufferAttribute(along, 1)); this.shape.setIndex(index);
     for (const tilt of [.34, -.2]) { const lean = new THREE.Group(), arc = new THREE.Mesh(this.shape, this.material); lean.rotation.set(.36, 0, tilt); lean.position.y = tilt * .7; arc.renderOrder = 7; arc.name = 'Utu orbit'; lean.add(arc); this.group.add(lean); this.arcs.push(arc); }
     this.group.scale.setScalar(across / 2); this.show(0, 0);
@@ -94,6 +94,8 @@ export const TYRE_R = .74;
 /** A spare tyre with a cyan whitewall, and three marks on it, so its roll can be seen. */
 export class UtuTyre extends UtuProp {
   private readonly rings: UtuOrbit;
+  private readonly light: UtuHalo;
+  private readonly rubber: UtuMaterial;
   constructor() {
     super('Utu tyre');
     const k = new UtuKit(), r = TYRE_R; k.shade = .15; tyre(k, r, .27, 16);
@@ -103,10 +105,12 @@ export class UtuTyre extends UtuProp {
       k.turned([[r * .36, s * .1], [r * .56, s * .2], [r * .62, s * .22]], CHROME, 'chrome', [0, 0, 0], 26);
     }
     k.turned([[0, .16], [.12, .15], [.16, .04], [.34 * r, .05], [.4 * r, .12], [.4 * r, -.12], [.34 * r, -.05], [.16, -.04], [.12, -.15], [0, -.16]], STEEL, 'steel', [0, 0, 0], 20);
-    this.kit(k, this.coat({ side: THREE.DoubleSide })); this.halo(3.8).cold(.75); this.rings = this.orbit(2.5);
+    this.rubber = this.coat({ side: THREE.DoubleSide }); this.kit(k, this.rubber); this.light = this.halo(3.8); this.rings = this.orbit(2.5); this.spent(false);
   }
   /** On its way to be sent back, or not. */
   invite(k: number, time: number): void { this.rings.show(k, time); }
+  /** It has been sent back, and nobody need look at it any more: its lights are out. */
+  spent(out: boolean): void { this.light.cold(out ? 0 : .75); this.rubber.flash.set(.05, .05, .06, out ? .8 : 0); }
 }
 
 /** The nitro bottle slung under the Hog. */

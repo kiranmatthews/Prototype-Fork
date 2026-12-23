@@ -65,8 +65,9 @@ export const CHIEF_PLATE: BossPlate = {
   }),
 };
 
-/** The gorgon as she would have herself drawn: the glasses, the mouth, the hoops, and the hair very much alive. */
-export const GORGON_PLATE: BossPlate = {
+/** The gorgon as she would have herself drawn: the glasses, the mouth, the hoops, and the hair very much alive. And as she
+ * would not, once they are off her nose. */
+const gorgon = (glasses: boolean): BossPlate => ({
   name: 'Madame Petra Fye',
   rounds: [3, 3, 3, 1],
   paint: size => medallion(size, ['#e79ad2', '#7d3a86', '#2a1238'], c => {
@@ -93,17 +94,28 @@ export const GORGON_PLATE: BossPlate = {
     shape('#8fdcb4', () => { c.moveTo(27, 42); c.bezierCurveTo(27, 22, 73, 22, 73, 42); c.bezierCurveTo(74, 62, 64, 78, 50, 92); c.bezierCurveTo(36, 78, 26, 62, 27, 42); c.closePath(); });
     shape('rgba(240,138,168,.75)', () => { c.ellipse(34, 63, 5, 4, 0, 0, Math.PI * 2); c.ellipse(66, 63, 5, 4, 0, 0, Math.PI * 2); }, false);
     // Cat's-eye glasses.
-    for (const side of [-1, 1]) {
+    if (glasses) for (const side of [-1, 1]) {
       const at = (x: number, y: number): [number, number] => [50 + side * x, y];
       shape('#f5efe4', () => { c.moveTo(...at(3, 46)); c.quadraticCurveTo(...at(16, 38), ...at(30, 34)); c.quadraticCurveTo(...at(28, 58), ...at(14, 59)); c.quadraticCurveTo(...at(4, 58), ...at(3, 46)); c.closePath(); });
       shape('#120f22', () => { c.moveTo(...at(6, 47)); c.quadraticCurveTo(...at(16, 42), ...at(25, 39)); c.quadraticCurveTo(...at(24, 55), ...at(14, 56)); c.quadraticCurveTo(...at(7, 55), ...at(6, 47)); c.closePath(); }, false);
       c.beginPath(); c.moveTo(...at(11, 52)); c.lineTo(...at(17, 44)); c.lineWidth = 1.8; c.strokeStyle = '#9b8be0'; c.stroke(); c.lineWidth = 1.6; c.strokeStyle = '#15181b';
     }
-    shape('#f5efe4', () => c.roundRect(46.5, 46, 7, 3.4, 1.5));
+    if (glasses) shape('#f5efe4', () => c.roundRect(46.5, 46, 7, 3.4, 1.5));
+    // Or what they were for: a cat's own eyes, under a good deal of purple.
+    else for (const side of [-1, 1]) {
+      const at = (x: number, y: number): [number, number] => [50 + side * x, y];
+      shape('#8b45b8', () => { c.moveTo(...at(3.5, 51)); c.quadraticCurveTo(...at(12, 35), ...at(29, 40)); c.quadraticCurveTo(...at(24, 50), ...at(14, 54)); c.closePath(); });
+      shape('#fff3ae', () => { c.moveTo(...at(4.5, 52)); c.quadraticCurveTo(...at(13, 40.5), ...at(25.5, 46)); c.quadraticCurveTo(...at(18, 60), ...at(4.5, 52)); c.closePath(); });
+      shape('#17122b', () => c.ellipse(...at(14.6, 49.8), 1.7, 4.7, 0, 0, Math.PI * 2), false);
+      // (lashes, and a brow that has heard that one before)
+      c.beginPath(); c.moveTo(...at(4.5, 52)); c.quadraticCurveTo(...at(13, 40.5), ...at(25.5, 46)); c.lineTo(...at(30, 42.5)); c.lineWidth = 2.8; c.stroke();
+      c.beginPath(); c.moveTo(...at(5.5, 38.5)); c.quadraticCurveTo(...at(15, 26.5), ...at(28, 34)); c.lineWidth = 3; c.stroke(); c.lineWidth = 1.6;
+    }
     // The nose, the mouth, the beauty spot.
     c.beginPath(); c.moveTo(50, 52); c.quadraticCurveTo(53.5, 64, 47.5, 66); c.stroke();
     shape('#d01f6d', () => { c.moveTo(40, 74); c.quadraticCurveTo(46, 68.5, 50, 71.5); c.quadraticCurveTo(54, 68.5, 60, 74); c.quadraticCurveTo(50, 84, 40, 74); c.closePath(); });
     c.beginPath(); c.moveTo(42, 74); c.quadraticCurveTo(50, 77, 58, 74); c.stroke();
     shape('#17122b', () => c.arc(61, 69, 1.3, 0, Math.PI * 2), false);
   }),
-};
+});
+export const GORGON_PLATE = gorgon(true), GORGON_BARE_PLATE = gorgon(false);

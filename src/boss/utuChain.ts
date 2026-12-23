@@ -231,6 +231,14 @@ export class UtuChain {
     }
   }
 
+  /** A ringing string caught in the act: for this instant it is as near to height y, at x, as its swing takes it. */
+  arrest(x: number, y: number): void {
+    const swing = this.ring.amp * chordShape(this.ring.n, x);
+    if (Math.abs(swing) < .05) return;
+    this.ring.t = Math.asin(clamp((y - this.level) / swing, -1, 1)) / (Math.PI * 2 * this.ring.hz);
+    this.solve();
+  }
+
   /** The hottest steel (or, with `cold`, the coldest) that passed through this box of the play plane during the last
    * step, or null. */
   touch(x0: number, x1: number, y0: number, y1: number, cold = false): ChainTouch | null {
@@ -277,6 +285,24 @@ export function linkGeometry(length: number, width: number, bar: number): THREE.
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true, 'catmullrom', .5), 20, bar, 6, true);
 }
 
+/** Two turns of it round a fist that holds it, in that hand's own space (a hand runs down its own -Y). Always plain steel:
+ * what burns dies away before it gets there. */
+export function chainWrap(material: THREE.MeshStandardMaterial, hand: number): THREE.InstancedMesh {
+  const turns = 2, wide = hand * .8 + .06, deep = hand * .52 + .09, length = turns * Math.PI * (wide + deep), count = Math.round(length / .42);
+  const geometry = linkGeometry(.6, .4, .088), mesh = new THREE.InstancedMesh(geometry, material, count);
+  geometry.setAttribute('linkHeat', new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2));
+  for (let i = 0; i < count; i++) {
+    const u = (i + .5) / count, a = u * turns * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    _x1.set(-s * wide, -.32 / (turns * Math.PI * 2), c * deep).normalize(); // (along it)
+    _y1.set(c / wide, 0, s / deep).normalize(); _z1.crossVectors(_x1, _y1).normalize(); _y1.crossVectors(_z1, _x1);
+    _q.setFromRotationMatrix(_m.makeBasis(_x1, _y1, _z1)).multiply(_r.setFromAxisAngle(_x, (i % 2 ? 1 : -1) * Math.PI / 4));
+    mesh.setMatrixAt(i, _m.compose(_p.set(c * wide, -hand * .22 - .32 * u, s * deep), _q, _s.set(1, 1, 1)));
+  }
+  mesh.name = 'Utu wrap'; mesh.castShadow = true; mesh.frustumCulled = false; mesh.visible = false;
+  return mesh;
+}
+const _x1 = new THREE.Vector3(), _y1 = new THREE.Vector3(), _z1 = new THREE.Vector3();
+
 const ribbonVertex = /* glsl */`
 attribute float edge;
 attribute vec3 tint;
@@ -294,8 +320,10 @@ uniform float cover;
 uniform float lines;
 void main() {
   float k = pow(max(0.0, 1.0 - abs(vEdge)), power);
-  // (a string that swings too fast to see is a sheaf of strings)
-  k *= mix(1.0, 0.62 + 0.38 * cos(vEdge * 25.0), lines);
+  // (a string that swings too fast to see is a sheaf of strings, closest together at the ends of its swing, where it
+  // turns: there it has an edge)
+  float turns = 0.4 / sqrt(1.045 - vEdge * vEdge) * smoothstep(1.0, 0.965, abs(vEdge));
+  k = mix(k, turns * (0.66 + 0.34 * cos(vEdge * 25.0)), lines);
   gl_FragColor = vec4(vTint * k, 1.0);
   #include <colorspace_fragment>
   gl_FragColor.a = min(1.0, k * cover * max(vTint.r, max(vTint.g, vTint.b)));
@@ -491,7 +519,7 @@ export class UtuChainView {
   /** The whole sweep of a ringing chain, faint: where it will be a moment from now. The nodes stay dark and still. */
   private drawBlur(): void {
     const c = this.chain, n = SAMPLES - 1, amp = Math.max(c.ring.amp, this.foresee * c.ring.reach);
-    const show = Math.max(.62 * smooth(c.ring.amp / Math.max(.1, c.ring.reach) * 1.4), this.foresee * .3);
+    const show = Math.max(.62 * smooth(c.ring.amp / Math.max(.1, c.ring.reach) * 1.4), this.foresee * .45);
     this.blur.visible = show > .005;
     if (!this.blur.visible) return;
     const position = this.blur.geometry.getAttribute('position') as THREE.BufferAttribute, tint = this.blur.geometry.getAttribute('tint') as THREE.BufferAttribute;

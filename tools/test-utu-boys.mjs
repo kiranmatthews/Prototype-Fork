@@ -95,7 +95,22 @@ if (part('stage')) await runtime(async r => {
   assert.equal(boss.diagnostics.health, 2);
   for (let i = 0; i < 60 * 6 && !/^flail 1/.test(boss.diagnostics.beat); i++) { assert.doesNotMatch(boss.diagnostics.beat, /hog/); r.tick({}); }
   assert.equal(boss.diagnostics.beat, 'flail 1');
-  console.log('stage: the slot, an idle death, four stops, and a death in round three that does not cost him the first half of it');
+
+  // (the hammer throw: the end of the chain is in both his fists, and they get there without a jump)
+  p.warpCheckpoint(l, 1);
+  const thrower = makePilot();
+  for (let i = 0; i < 60 * 60 && boss.diagnostics.beat !== 'hammer'; i++) r.tick(thrower(p, boss.diagnostics));
+  assert.equal(boss.diagnostics.beat, 'hammer');
+  const fists = ['left', 'right'].map(side => p.animationRig.root.getObjectByName(`socket-grip-${side}`));
+  let off = 0;
+  for (let i = 0; i < 150; i++) {
+    if (i > 60) boss.whirl.rate = Math.min(10, 2 + (i - 60) * .1); // (up to the hardest it ever pulls)
+    r.tick({});
+    const at = fists.map(fist => fist.getWorldPosition(p.pos.clone()));
+    if (i > 20) off = Math.max(off, ...at.map(a => a.distanceTo(boss.handle)));
+  }
+  assert.ok(off < .2, `his fists are on the chain: ${off.toFixed(2)} m off it`);
+  console.log(`stage: the slot, an idle death, four stops, a death in round three that does not cost him the first half of it, and the chain in his fists (${off.toFixed(2)} m off)`);
 }, 120);
 
 // ---- part four -----------------------------------------------------------------------------------------------------------
@@ -247,8 +262,8 @@ if (part('fair')) await runtime(async r => {
     assert.ok(ms >= least, `${what}: ${ms.toFixed(0)} ms, and a person wants ${least}`);
   }
   for (const [what, k, press, passes, least] of [
-    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 19, tap, 1, 200],
-    ['the rope twice round, jumped twice', 9, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 21, [[-3, 0], [16, 19]], 2, 250],
+    ['the rope, first time round', 0, tap, 1, 250], ['the rope at its quickest', 21, tap, 1, 200],
+    ['the rope twice round, jumped twice', 11, [[-3, 0], [16, 19]], 2, 250], ['and again, near the end', 23, [[-3, 0], [16, 19]], 2, 250],
   ]) {
     const ms = ropeWindow(k, press, passes);
     console.log(`fair: ${what}: ${ms.toFixed(0)} ms`);
