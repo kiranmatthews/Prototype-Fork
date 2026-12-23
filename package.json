@@ -49,6 +49,7 @@
     "check:side-pipe": "node tools/test-halfpipe-contact.mjs && node tools/test-vert-rail-exit.mjs && node tools/test-side-pipe-lab.mjs && node tools/test-side-pipe-lab-forward.mjs && node tools/test-air-catches.mjs && node tools/test-shell-bounce-motion.mjs && node tools/test-vert-air-motion.mjs && node tools/test-spine-transfer-flip.mjs && node tools/test-vert-run-up.mjs",
     "check:side-platform": "node tools/test-side-loop.mjs && node tools/test-side-platform-lab.mjs",
     "check:pier-pressure": "node tools/test-pier-pressure.mjs",
+    "check:low-road": "node tools/test-low-road.mjs && node tools/test-low-road-pose.mjs && node tools/test-low-road-effects.mjs",
     "check:goo": "node tools/test-sticky-walk-animation.mjs",
     "check:spinbridge": "node tools/test-timed-spinbridge.mjs && node tools/test-spinbridge.mjs && node tools/test-waterfall-platform-contact.mjs",
     "check:vert-air": "node tools/test-vert-air-motion.mjs && node tools/test-spine-transfer-flip.mjs && node tools/test-authored-lip-contact.mjs && node tools/test-flat-transfer.mjs",

@@ -75,7 +75,7 @@ export class ResultsPresentation {
     const center = this.bounds.getCenter(new THREE.Vector3());
     const forward = this.stage.forward;
     const right = forward.clone().cross(new THREE.Vector3(0, 1, 0));
-    const look = forward.clone().add(new THREE.Vector3(0, -0.065, 0)).normalize();
+    const look = forward.clone().add(new THREE.Vector3(0, -0.065 - this.stage.rise, 0)).normalize();
     const up = right.clone().cross(look).normalize();
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const tanY = tan * Math.max(0.1, viewport.height / height);

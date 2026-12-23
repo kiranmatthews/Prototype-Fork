@@ -78,6 +78,8 @@ export class BailPatchMesh extends Trimesh {
   declare visitStamp: Uint32Array;
   declare stamp: number;
   declare triCount: number;
+  /** The ground of a hill road: solid under its upward faces, so what of him has gone through is brought back up. */
+  solidBelow = false;
 
   override updateEdges(): void {
     const edges = this.edges = new Int16Array(this.indices.length * 2);
@@ -281,8 +283,10 @@ export class BailPatchMesh extends Trimesh {
   }
 }
 
-function sceneryTrimesh(vertices: number[], indices: number[]): BailPatchMesh {
-  return scenery(new BailPatchMesh(vertices, indices));
+function sceneryTrimesh(vertices: number[], indices: number[], solidBelow = false): BailPatchMesh {
+  const mesh = scenery(new BailPatchMesh(vertices, indices));
+  mesh.solidBelow = solidBelow;
+  return mesh;
 }
 
 function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
@@ -301,7 +305,7 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
   const vertices = scratchVertices,
     indices = scratchIndices;
   vertices.length = indices.length = 0;
-  const sx = scale.x, sy = scale.y, sz = scale.z;
+  const sx = scale.x, sy = scale.y, sz = scale.z, solidBelow = g.userData.solidBelow === true;
   const emit = (a: Vector3, b: Vector3, c: Vector3) => {
     const i = vertices.length / 3;
     vertices.push(
@@ -312,7 +316,7 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
     indices.push(i, i + 1, i + 2);
     // Cannon stores triangle indices as signed 16-bit values.
     if (vertices.length >= 90000) {
-      body.addShape(sceneryTrimesh(vertices, indices));
+      body.addShape(sceneryTrimesh(vertices, indices, solidBelow));
       vertices.length = indices.length = 0;
     }
   };
@@ -342,7 +346,7 @@ function meshCollider(g: BufferGeometry, matrix: Matrix4, region: Box3): Patch {
     }
   }
   if (vertices.length) {
-    body.addShape(sceneryTrimesh(vertices, indices));
+    body.addShape(sceneryTrimesh(vertices, indices, solidBelow));
     vertices.length = indices.length = 0;
   }
   return { body, matrix: matrix.clone(), extent, geometry: g, cacheable: true };

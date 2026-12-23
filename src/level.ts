@@ -41,6 +41,8 @@ import { createIceMaterial } from './surfacePresentation';
 import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
+import { DownhillRoad, validDownhill, type DownhillData } from './downhill/road';
+import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
@@ -1355,6 +1357,9 @@ export interface CustomLevelData {
   shopifySet?: ShopifySetData;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
+  /** A road ridden downhill at speed: a forward stick tucks, the board's brakes slide, and past the edge the
+   * wheels catch (src/downhill). The road is the line through the level's ordered camera nodes. */
+  downhill?: DownhillData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
   /** Park-only objective: authored wumpa markers become exploration tokens. */
@@ -2904,7 +2909,7 @@ const MAX_LEVEL_LABEL_LENGTH = 120;
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
-  'encounter', 'kiteTow',
+  'encounter', 'kiteTow', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
@@ -3217,6 +3222,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.minefields!==undefined&&!validMinefields(source.minefields))return null;
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
+  if (source.downhill !== undefined && !validDownhill(source.downhill)) return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;
@@ -4800,6 +4806,17 @@ export class Level {
    * by the Shopify park camera: its chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
   get parkCamera(): boolean { return (this.skatepark || TUNING.chaseCam > 0.5) && this.boardRules && !this.boulder; }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
+  /** The road of a downhill course, read from its camera nodes. Null everywhere else. */
+  get downhillRoad(): DownhillRoad | null {
+    const data = this.builtFromData?.downhill;
+    if (!data || this.lanePts.length < 3) return null;
+    if (this.downhillLine?.nodes !== this.lanePts) this.downhillLine = { nodes: this.lanePts, road: new DownhillRoad(this.lanePts, data) };
+    return this.downhillLine.road;
+  }
+  private downhillLine: { nodes: object; road: DownhillRoad } | null = null;
+  /** Whatever else is on that road: carts, fallen stones, cones. */
+  roadTraffic: RoadTrafficView | null = null;
+  private readonly roadRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 60);
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
   // Presentation semantics are authored with data so edited/copied bonus
@@ -7176,6 +7193,8 @@ export class Level {
     if (c.vert !== undefined) mesh.userData.vert = c.vert;
     if (c.vert === true) mesh.userData.authoredVertMesh = true;
     if (c.smoothCollision && c.normals) mesh.userData.smoothCollision = true;
+    // A rider thrown off a hill road meets the bank at speed: what of him goes through it is brought back up.
+    if (c.smoothCollision && this.builtFromData?.downhill) geometry.userData.solidBelow = true;
     if (c.gravityTrack) mesh.userData.gravityTrack = true;
     if (c.lethal) mesh.userData.lethal = true;
     if (c.skateCamera) mesh.userData.skateCamera = true;
@@ -9514,6 +9533,13 @@ export class Level {
       const id=data.components[rail.object.userData.editorIdx]?.minefieldTrap;
       if(id!==undefined)this.minefields.trappedRails.push({rail,id});
     }
+    if (data.downhill?.traffic?.length && this.downhillRoad) {
+      this.roadTraffic = new RoadTrafficView(this.downhillRoad, data.downhill.traffic, (x, y, z) => {
+        this.roadRay.ray.origin.set(x, y, z);
+        return this.raycastGround(this.roadRay)[0]?.point.y ?? null;
+      });
+      this.root.add(this.roadTraffic.group);
+    }
     if(data.boulderChase){
       const spec=data.boulderChase,start=spec.path[0],stones:Stone[]=[];
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
@@ -9580,6 +9606,7 @@ export class Level {
     this.jungleAssets?.dispose();
     this.jungleAssets = null;
     this.carlisleCones?.dispose();this.carlisleCones=null;
+    this.roadTraffic?.dispose(); this.roadTraffic = null;
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
     this.shopifyPark?.dispose();this.shopifyPark=null;
     this.shopifySet?.dispose();this.shopifySet=null;
@@ -10692,6 +10719,7 @@ export class Level {
     this.rainWeather?.update(dt);
     this.minefields?.update(dt);
     this.carlisleCones?.update(dt,this.playerPos);
+    this.roadTraffic?.update(dt);
     this.carlisleShipyard?.update(dt,this.playerPos);
     this.shopifyPark?.update(dt);
     this.shopifySet?.update(dt);
@@ -12029,6 +12057,10 @@ export class Level {
   // everything and relights every checkpoint box.
   reset(hard: boolean): void {
     this.minefields?.reset();
+    if (this.roadTraffic) {
+      const from = hard ? this.spawnPos : this.currentSpawn;
+      this.roadTraffic.reset(this.downhillRoad!.locate(from.x, from.z, -1, { s: 0, u: 0 }).s);
+    }
     this.skateCollectathon?.reset(hard);
     this.spinBridges.forEach((bridge, index) => bridge.restore(
       !hard && this.activeCheckpoint ? this.activeCheckpoint.savedSpinBridges?.[index] ?? false : false));
@@ -17696,7 +17728,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,this.roadTraffic?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
 
@@ -19623,7 +19655,7 @@ export class Level {
 
   /** Hide only finish-pad art and find real support below the results skater. */
   prepareResultsBackdrop(fallback: THREE.Vector3): {
-    position: THREE.Vector3; forward: THREE.Vector3; restore: () => void;
+    position: THREE.Vector3; forward: THREE.Vector3; rise: number; restore: () => void;
   } {
     // The systemic finish switch sits directly between the lens and the rider.
     // This is a reversible art-only hide, never a crate break or inventory edit.
@@ -19648,8 +19680,10 @@ export class Level {
       const support = ray.intersectObjects(supports, false).find((hit) => Math.abs(hit.point.y - gate.y) <= 1.1);
       if (support) { position.copy(candidate); position.y = support.point.y; break; }
     }
+    // Down a hill road the ground behind the lens stands higher than he does: metres of it for each metre back.
+    const road = this.downhillRoad, rise = road ? Math.max(0, road.fall(road.locate(gate.x, gate.z, -1, { s: 0, u: 0 }).s)) : 0;
     return {
-      position, forward,
+      position, forward, rise,
       restore: () => hidden.forEach((object, i) => { object.visible = visibility[i]; }),
     };
   }

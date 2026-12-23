@@ -76,6 +76,11 @@ import { IceSkateMotion } from './iceSkateMotion';
 import { trickRepeatFactor, extendHeldTrick, type HeldTrickScore } from './trickScoring';
 import { liveCarveGripAtSpeed } from './carveGrip';
 import { solveSkateSteering } from './skateSteering';
+import { DOWNHILL } from './downhill/ride';
+import { DownhillRun } from './downhill/run';
+import type { DownhillPose } from './downhill/pose';
+import { ROAD_FALL, roadFallLaunch } from './downhill/fall';
+import { ROAD_TRAFFIC, shaveWorth, type RoadCart, type RoadRider } from './downhill/traffic';
 import { skateSurfaceDirection, skateSurfaceHeading } from './skateParkPhysics';
 import { SkateOverdrive } from './skateOverdrive';
 import { cameraSkateSpeed as resolveCameraSkateSpeed } from './cameraSpeedEffect';
@@ -1572,6 +1577,12 @@ export class Player {
     const t=THREE.MathUtils.clamp((this.speed-KITE_TOW.brakeFloor)/(TUNING.maxSpeed*KITE_TOW.speedScale-KITE_TOW.brakeFloor),0,1);
     return .10+.90*t*t*t;
   }
+  /** Riding a downhill road, or falling off the edge of one (src/downhill). Null on every other course. */
+  downhill: DownhillRun | null = null;
+  /** How that ride is drawn on him, and where its glove touches the road (src/downhill/pose.ts). Drawing only. */
+  roadPose: DownhillPose | null = null;
+  /** A fall off a downhill road that nobody climbs back from: the picture should go while he is still rolling. */
+  onRoadLost: () => void = () => {};
   get kiteReleased(): boolean { return this.kiteReleaseT >= 0; }
   get kiteBonusDocked(): boolean { return this.kiteDock !== null; }
   get kiteScraping(): boolean { return this.kiteTowing && !this.kiteDock && this.kiteScrape.active; }
@@ -2191,6 +2202,8 @@ export class Player {
   private static readonly RAG_IMPULSE = new THREE.Vector3();
   private static readonly RAG_TRAVEL = new THREE.Vector3();
   private static readonly RAG_WORLD_SPIN = new THREE.Vector3();
+  private static readonly ROAD_RIDER: RoadRider = { s: 0, u: 0, v: 0, lift: 0, up: false, swinging: false };
+  private static readonly ROAD_TOUCH = new THREE.Vector3();
   private static readonly RAG_LOCAL_NORMAL = new THREE.Vector3();
   private static readonly RAG_PIVOT_BASE = new THREE.Vector3();
   private static readonly RAG_QP = new THREE.Quaternion();
@@ -2352,14 +2365,15 @@ export class Player {
   /** The original ejection owns its flip/fall until the supported landing roll. */
   get boardAbandonActive(): boolean { return this.emergencyEjectLandingPending; }
   /** Special launches do not advance D's on-foot source clock. Keep their
-   * original airborne clips and outer pose, including an earned second jump. */
+   * original airborne clips and outer pose, including an earned second jump.
+   * (A coaster road may throw him off at any angle. A hill road only slopes: that jump is the ordinary one.) */
   get nativeAirPresentation(): boolean {
     // A crate keeps the mounted launch through its own kick. From the
     // catch on, the ordinary skate air can spot and prepare the landing.
     const boardDescent = this.boardCrateBounce && this.freeSkate && this.airFromSkate && this.vVel <= 0;
     return this.state==='air' && (this.boardAbandonActive || this.bounceJump && !boardDescent || this.trampolineAir ||
       this.grindExitAir || this.swimJumpAir || this.kiteTowing || this.kiteReleased ||
-      this.wallriding || this.wallridePose>.001 || this.gravityTrackAir ||
+      this.wallriding || this.wallridePose>.001 || this.gravityTrackAir && !this.downhill ||
       this.ropeReleaseDuration>0 && this.ropeReleaseElapsed<this.ropeReleaseDuration);
   }
   /** Mounted rider and deck share the same turn and rebound about the hips. */
@@ -4578,7 +4592,7 @@ export class Player {
   }
 
   get deathPresentationDelay(): number {
-    return this.bailing ? this.pitFall?.duration ?? CONST.deathWatchTime : 0;
+    return this.bailing && !this.downhill?.fall.lost ? this.pitFall?.duration ?? CONST.deathWatchTime : 0;
   }
 
   get bailRecoveryK(): number {
@@ -5923,10 +5937,11 @@ export class Player {
     const roll = live && this.skateSoundRolling;
     const grind = live && this.state === 'grind' && !this.isBailing ? this.railMaterial() : null;
     const speed = grind ? this.grindVel : this.sliding ? Math.abs(this.slideSpd) : this.animationPlanarSpeed;
-    const wind = live && this.state === 'air' && !this.wallriding && !roll ?
+    // (a hill road has a wind of its own, and its slides drown the roll of the wheels: src/downhill/sound.ts)
+    const wind = live && this.state === 'air' && !this.wallriding && !roll && (!this.downhill || this.downhill.fall.active) ?
       Math.min(1,Math.max(0,(Math.hypot(speed,this.vVel)-17)/31)) : 0;
     this.sound.mix({
-      material, speed, boardSpeed: this.speed, roll, grind, wind, braking:roll && ground && braking && Math.abs(this.speed)>.4,
+      material, speed, boardSpeed: this.speed * (1 - .85 * (this.downhill?.ride.depth ?? 0)), roll, grind, wind, braking:roll && ground && braking && Math.abs(this.speed)>.4,
       wall:live && this.wallriding ? this.wallMaterial : null,
       scrape:ground && (this.sliding || this.isBailing || this.slipping || (material==='ice' && !roll)),
       swim:live && this.swimming, kite:live && this.kiteScraping,
@@ -6667,6 +6682,7 @@ export class Player {
     this.rideRules?.release(level);
     this.kiteDock = null; this.kiteMotion.reset(); this.kiteVisual?.reset();
     this.kiteReleaseT = -1; this.kiteFinishJump = false;
+    if (level.downhillRoad) this.downhill?.reset(); else this.downhill = null;
     this.breakApart?.reset();
     this.competitionFinishT = -1;
     this.competitionParkedBoard?.removeFromParent();
@@ -7032,9 +7048,11 @@ export class Player {
     this.spinAngle = 0;
     // The park camera films him from behind his facing, on foot as on the board: with nothing else to face,
     // he starts a park facing the way its travel zone points him (his frame there is the camera's, not the zone's).
+    // A hill road is filmed the same way, and is hardly ever running down -Z where he is put back on it.
     this.visualYaw = facing && facing.lengthSq() > 1e-8
       ? wrapAngle(Math.atan2(facing.x, facing.z) - Math.PI)
-      : level.parkCamera ? travelYaw : 0;
+      : level.parkCamera ? travelYaw
+        : level.downhillRoad && lf0 ? wrapAngle(Math.atan2(lf0.x, lf0.z) - Math.PI) : 0;
     this.bodyGroup.rotation.y = this.visualYaw;
     this.flipTimer = 0;
     this.balance = 0;
@@ -8340,6 +8358,7 @@ export class Player {
         (railContact.distXZ < RAIL_BAR.body || (feedback?.perched && !lowRail));
       const canStartRecovery =
         this.bailRecoverT < 0 &&
+        !this.downhill?.fall.lost &&
         this.bailGroundT >= BAIL_STABLE_TIME &&
         !stillOnRail &&
         (articulated
@@ -8868,6 +8887,7 @@ export class Player {
           Math.max(1, Math.min(TUNING.fallGravity, TUNING.boardFallGravity, TUNING.rampFallGravity, TUNING.pipeAirGravity)),
           CONST.maxFallSpeed);
       if (!level.verticalLoop && (this.pos.y < level.killY || courseVoid)) this.die('pit');
+      if (this.downhill) { this.stepRoadEdge(dt, input); this.stepRoadTraffic(dt, level); }
     }
 
     // Like blast hazards, the encounter also advances while hanging or on a
@@ -9204,6 +9224,7 @@ export class Player {
       this.state === 'rope' || // hanging on the swing: airborne in spirit
       this.sliding ||
       this.manualing !== 0 || // balanced on two wheels: the combo connector
+      !!this.downhill?.lineHeld || // sliding or tucked down a hill road
       this.lipStallT > 0; // parked on the coping: same deal
     // World rewards (crates, fruit, enemies, pickups) always pay face value.
     // Actual TRICKS are subject to the two THPS score rules below.
@@ -10277,6 +10298,7 @@ export class Player {
       !this.grounded &&
       (this.isBailing || this.emergencyEjectLandingPending);
     if (!ownsAir) return false;
+    if (this.downhill?.fall.active) return true; // the bank has him: nothing he holds slows the roll
 
     const abandon = this.emergencyEjectLandingPending && !this.isBailing;
     const steering = abandon ? THREE.MathUtils.clamp(TUNING.boardAbandonSteering / 100, 0, 1) : 1;
@@ -11669,6 +11691,7 @@ export class Player {
       // canned: it ignores the stick entirely and keeps its momentum.
       let braking = false; // set by either brake, so the downhill boost yields to it
       let pipeBrake = 0; // a side-on pipe's brake (m/s²): it slows the swing without cancelling the walls' pull
+      let downhill = false; // a downhill road's own rules have already set this step's heading and speed
       const hill = this.ridingHill;
       let climbAsked = false;
       const onBelt = this.activeBeltVel.lengthSq() > 1e-6;
@@ -11729,6 +11752,8 @@ export class Player {
         }
       } else if (this.parkPushTime >= 0) {
         this.speed = Math.max(this.speed, parkPushSpeed(this.parkPushTime));
+      } else if (this.stepDownhill(dt, input, level)) {
+        downhill = true;
       } else if (this.freeSkate && input.grabHeld) {
         // O = BRAKE: held on the board it bleeds speed (ignoring the stick) and
         // rolls you to a FULL stop, then steps off at ~0. Two shaping curves:
@@ -12028,7 +12053,7 @@ export class Player {
           this.axisF.set(vx / this.speed, 0, vz / this.speed);
           this.axisL.set(this.axisF.z, 0, -this.axisF.x);
         }
-      } else if (Math.abs(ty) > 0.02 && !(braking && ty < 0)) {
+      } else if (Math.abs(ty) > 0.02 && !(braking && ty < 0) && !downhill) {
         this.speed += -TUNING.groundGravity * ty * dt;
       }
       // HALFPIPE CARVE: just HOLDING a direction on the transition works the wall
@@ -12117,11 +12142,11 @@ export class Player {
       // than a linear countdown. Transitions get their own, higher ceiling —
       // vert is where the big speed is supposed to live.
       const onTrans = this.onTransition;
-      const overdriveHeld = this.stepSkateOverdrive(dt, input, braking || pipeBrake > 0, ty);
+      const overdriveHeld = this.stepSkateOverdrive(dt, input, braking || pipeBrake > 0 || downhill, ty) || downhill;
       if(braking||pipeBrake>0)this.trickSpeedBoost=this.trickSpeedBoostHold=0;
       let hardCap = (onTrans ? TUNING.vertMax : TUNING.downhillMax)+this.trickSpeedBoost;
       hardCap = Math.max(hardCap, this.skateOverdriveCeiling);
-      if (this.groundHit?.gravityTrack) hardCap = Math.max(hardCap,Math.abs(this.speed));
+      if (this.groundHit?.gravityTrack || downhill) hardCap = Math.max(hardCap,Math.abs(this.speed));
       // A perfect grind pays out ABOVE the normal ceiling, so for a moment the
       // clamp has to let it through — otherwise the launch would be confiscated
       // on the very next frame and the reward would be invisible. heavyDrag is
@@ -12838,6 +12863,194 @@ export class Player {
   /** Native boosts keep their impulse and can immediately earn the extra band. */
   registerSkateBoost(): void {
     this.skateOverdrive.boost(Math.abs(this.speed), TUNING.maxSpeed);
+  }
+
+  /** On a downhill road at speed the road's own rules steer the board and set its pace (src/downhill/ride.ts).
+   * The controls keep their meaning: a stick held forward goes faster, by folding him into the tuck, and any of
+   * the board's brakes brakes, by throwing it sideways. Slower than that, off the road, in the air or on a rail
+   * he is on the ordinary board. True when this step was theirs. */
+  private stepDownhill(dt: number, input: Input, level: Level): boolean {
+    const road = level.downhillRoad;
+    if (!road) { this.downhill = null; return false; }
+    if (this.downhill?.road !== road) this.downhill = new DownhillRun(road);
+    const run = this.downhill!, { moveX, moveY } = this.rawInput, balancing = this.manualing !== 0;
+    run.locate(this.pos.x, this.pos.z);
+    const brake = !balancing && (input.grabHeld || moveY < -.45);
+    if (!this.freeSkate || !this.grounded || !this.groundHit || this.isBailing || this.softSkateImpactT > 0 ||
+        this.speed <= DOWNHILL.blend[0] || !run.onRoad || (brake && !run.ride.sliding && this.speed < DOWNHILL.slideFrom)) {
+      run.weight = 0;
+      return false;
+    }
+    const { axisF: f, rideNormal: n } = this;
+    run.read(this.speed, f.x, f.z, n.x, n.y, n.z);
+    run.controls.steer = moveX;
+    run.controls.tuck = balancing ? 0 : THREE.MathUtils.smoothstep(moveY, .3, .75);
+    run.controls.brake = brake;
+    const push = run.ride.step(dt, run.controls, run), w = run.weight;
+    let turn = push.turn * dt * w, gain = push.gain * w;
+    if (w < 1) {
+      // Coming up to speed: the ordinary board's steering and pull fade out as the road's fade in.
+      const ahead = this.boardInputBasis(level);
+      const carve = solveSkateSteering(f.x, f.z, ahead.x, ahead.z, moveX, Math.max(0, moveY), CONST.carveBrakeAngle);
+      const most = THREE.MathUtils.degToRad(liveCarveGripAtSpeed(this.speed, TUNING.maxSpeed, TUNING.carveGripLow, TUNING.carveGripHigh)) * dt;
+      if (carve.intent === 'carve') turn -= THREE.MathUtils.clamp(carve.angle, -most, most) * (1 - w);
+      gain += TUNING.groundGravity * run.slope / Math.hypot(1, run.slope) * (1 - w);
+    }
+    // X still pushes, and a held stick still finds the board's own cruise.
+    if (this.charging && this.speed < TUNING.maxSpeed + this.trickSpeedBoost) gain = Math.max(gain, 0) + TUNING.chargeBoost;
+    else if (!run.ride.sliding && this.speed < TUNING.cruiseSpeed && Math.hypot(moveX, moveY) > .35) gain = Math.max(gain, TUNING.chargeDecay);
+    this.speed = Math.max(0, this.speed + gain * dt);
+    const c = Math.cos(turn), s = Math.sin(turn);
+    f.set(f.x * c - f.z * s, 0, f.x * s + f.z * c);
+    this.axisL.set(f.z, 0, -f.x);
+    this.chaseBrakeAngle = null;
+    this.scoreRoadSlide(dt, run);
+    return true;
+  }
+
+  /** A slide held through a bend is a trick. What a manual is on the flat, the tuck is here: staying down in it
+   * carries the line from one slide, rail, ollie or close shave to the next, and it costs him his hold in the bends. */
+  private scoreRoadSlide(dt: number, run: DownhillRun): void {
+    if (this.comboTimer > 0 && run.lineHeld) this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
+    if (!run.ride.sliding || run.ride.depth < .5) {
+      if (!run.ride.sliding) { run.scored = false; run.paid = 0; }
+      return;
+    }
+    if (!run.scored) {
+      run.scored = true;
+      this.score(CONST.ptsManualBase, 'Powerslide', 'manual');
+      this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
+    }
+    run.paid += dt;
+    if (run.paid < .25) return;
+    run.paid -= .25;
+    const hard = THREE.MathUtils.smoothstep(run.speed * run.speed * Math.abs(run.bend(0)), 3, 8);
+    this.awardHeldScore('manual', .25, CONST.ptsManualTick * 4 * (.5 + 1.5 * hard) * THREE.MathUtils.clamp(run.speed / TUNING.maxSpeed, .4, 1.6));
+    this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
+  }
+
+  /** The others on a downhill road. Going by close is a trick and being struck is a wipeout. A spin at the
+   * right moment does to a cart what it does to anything else in his way. */
+  private stepRoadTraffic(dt: number, level: Level): void {
+    const run = this.downhill!, traffic = level.roadTraffic;
+    if (!traffic || this.state === 'dead' || this.state === 'gameover' || this.state === 'finished') return;
+    const { s, u } = run.locate(this.pos.x, this.pos.z), h = run.road.heading(s), rider = Player.ROAD_RIDER;
+    rider.s = s; rider.u = u;
+    rider.v = this.speed * (this.axisF.x * Math.sin(h) - this.axisF.z * Math.cos(h));
+    rider.lift = this.pos.y - run.road.height(s);
+    rider.up = (this.freeSkate || this.airFromSkate) && !this.isBailing && this.invulnTimer <= 0;
+    rider.swinging = this.spinning || this.invincible;
+    for (const event of traffic.step(dt, rider)) {
+      if (event.kind === 'close') {
+        const twice = this.runTime - run.shaved < .5;
+        run.shaved = this.runTime;
+        this.landingScoring = true;
+        this.score(shaveWorth(event.room, Math.abs(rider.v)) + (twice ? 150 : 0), twice ? 'Threaded' : 'Close Shave');
+        this.landingScoring = false;
+        this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
+        sfx.play('woosh2', .8, .82);
+      } else if (event.kind === 'swung') {
+        this.landingScoring = true;
+        this.score(CONST.ptsEnemy * 3, 'Fore!');
+        this.landingScoring = false;
+        this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
+        this.strikeCart(event.cart, 16);
+      } else if (event.kind === 'hit') { this.struckByCart(event.cart, event.square, event.side); return; }
+      else if (event.kind === 'cone') { this.speed = Math.max(4, this.speed - 2.2); sfx.play('crateBounce', .6, 1.5); }
+      else if (event.kind === 'stone') {
+        if (event.stone.r < ROAD_TRAFFIC.trip || rider.swinging) { this.speed = Math.max(4, this.speed - 1); sfx.play('crateBounce', .4, .7); continue; }
+        this.bail(this.speed, 'trip', Math.abs(this.speed));
+        return;
+      }
+    }
+  }
+
+  /** Sparks and a clang from where the two of them meet, at the height of its bumper. */
+  private strikeCart(cart: RoadCart, sparks: number): void {
+    const { road, spot } = this.downhill!, { clamp } = THREE.MathUtils, at = Player.ROAD_TOUCH;
+    road.place(spot.s + clamp(cart.s - spot.s, -.6, .6), spot.u + clamp(cart.u - spot.u, -.6, .6), at);
+    at.y += .6;
+    this.emitSparks(sparks, 0xffcc78, 3, at);
+    this.sound.hit('metal', 1);
+  }
+
+  /** Square on, the way the cart was going is the way he goes. Caught by its side, he is spun off it and on down the hill. */
+  private struckByCart(cart: RoadCart, square: boolean, side: 1 | -1): void {
+    const run = this.downhill!, h = run.road.heading(run.spot.s), speed = this.speed;
+    const pace = cart.meeting.speed * (cart.meeting.way === 'up' ? -1 : 1);
+    const along = square ? pace * .68 : speed * .5, across = side * (square ? 2.2 : 6.4);
+    const x = Math.sin(h) * along + Math.cos(h) * across, z = -Math.cos(h) * along + Math.sin(h) * across;
+    this.strikeCart(cart, 14);
+    this.throwFromRoad(x, z, square ? 8.2 : 5, square ? 6 : 3.6, side * (square ? .8 : 4.5), 'trip', Math.abs(speed - pace));
+  }
+
+  /** The end of the riding surface on a downhill road. At speed the wheels catch there and he goes over them;
+   * after that the bank has him, and past the point of climbing back the attempt is spent. */
+  private stepRoadEdge(dt: number, input: Input): void {
+    const run = this.downhill!, { fall, road } = run;
+    run.settle(dt);
+    if (fall.active) {
+      if (this.state === 'dead' || !this.isBailing && !fall.lost) { fall.end(); return; }
+      const { s, u } = run.locate(this.pos.x, this.pos.z), steep = (this.groundHit?.normal.y ?? 1) < ROAD_FALL.steep;
+      const pressed = input.jumpPressed || input.spinPressed || input.grabPressed || input.grindPressed;
+      const now = fall.step(dt, road.height(s) - this.pos.y, Math.abs(u) - road.halfWidth, steep, pressed, this.bailRecoverT >= 0);
+      if (now === 'losing') this.onRoadLost();
+      else if (now === 'gone') {
+        this.die('pit');
+        if ((this.state as MoveState) === 'dead') this.respawnTimer = CONST.respawnDelay;
+      }
+      return;
+    }
+    const { s, u } = run.locate(this.pos.x, this.pos.z), side = u > 0 ? 1 : -1, out = Math.abs(u) - road.halfWidth, below = road.height(s) - this.pos.y;
+    if (this.isBailing) {
+      // Any other wipeout that rolls on over the edge ends the same way.
+      if (out > 0 && below > 1) fall.begin(side);
+      return;
+    }
+    if (out > 0 && this.state !== 'dead' && (below > ROAD_FALL.astray[0] || out > ROAD_FALL.astray[1])) {
+      fall.lose(side);
+      this.onRoadLost();
+      return;
+    }
+    // (a jump over the edge is a jump until it comes down)
+    const rolling = this.state === 'ride' && this.grounded || this.state === 'air' && !this.boardOllieAir && this.vVel <= 0 && this.airborneT < .2;
+    if (!rolling || !(this.freeSkate || this.airFromSkate) || this.invincible || this.speed < ROAD_FALL.from) return;
+    if (s <= 0 || s >= road.length || out < ROAD_FALL.past) return;
+    this.fallOffRoad(side);
+  }
+
+  private fallOffRoad(side: 1 | -1): void {
+    const run = this.downhill!, launch = roadFallLaunch(this.speed), h = run.road.heading(run.spot.s), f = this.axisF;
+    const ox = Math.cos(h) * side, oz = Math.sin(h) * side; // straight off the road
+    // The wheels keep some of his speed, and what is left is turned outward.
+    const keep = this.speed * ROAD_FALL.keep, more = Math.max(0, launch.out - keep * (f.x * ox + f.z * oz));
+    const x = f.x * keep + ox * more, z = f.z * keep + oz * more;
+    f.set(f.x * (1 - ROAD_FALL.across) + ox * ROAD_FALL.across, 0, f.z * (1 - ROAD_FALL.across) + oz * ROAD_FALL.across);
+    run.fall.begin(side);
+    this.throwFromRoad(x, z, launch.up, launch.turn, side * .6, 'contact', this.speed);
+    if (!this.isBailing) run.fall.end();
+  }
+
+  /** A wipeout with a direction of its own: (x, z) and `up` m/s, pitching over at `turn` rad/s the way he faces
+   * and swinging round at `swing`. He falls as he does in any other air, so the ground comes up to meet him. */
+  private throwFromRoad(x: number, z: number, up: number, turn: number, swing: number, cause: WipeoutCause, impact: number): void {
+    const f = this.axisF, facing = Math.max(.001, Math.hypot(f.x, f.z)), slope = this.downhill!.slope;
+    const spin = Player.RAG_WORLD_SPIN.set(f.z, 0, -f.x).multiplyScalar(turn * TUNING.ragSpin / facing);
+    spin.y = swing;
+    this.speed = Math.max(.01, Math.hypot(x, z));
+    f.set(x / this.speed, 0, z / this.speed);
+    this.axisL.set(f.z, 0, -f.x);
+    // (the way he was going was down the hill: he comes off it still going down, only less)
+    const h = this.downhill!.road.heading(this.downhill!.spot.s);
+    this.vVel = up - (x * Math.sin(h) - z * Math.cos(h)) * slope;
+    if (this.manualing !== 0) this.endManual();
+    this.state = 'air'; this.grounded = false;
+    this.airFromSkate = this.freeSkate || this.airFromSkate;
+    this.airGrav = 'board'; this.airMomentum = true; this.floatAir = true;
+    this.clearCoyoteJumpWindow();
+    this.airborneT = 0; this.airPeakY = this.pos.y;
+    this.bail(this.speed, cause, impact, spin);
+    this.detachedJumpBail = false;
   }
 
   private stepSkateOverdrive(dt: number, input: Input, braking: boolean, slope: number): boolean {
@@ -13851,11 +14064,15 @@ export class Player {
           ? TUNING.landGive
           : 0.35;
     const landMaxVy = railRagdoll ? 0.25 : 0;
+    // Thrown off a hill road he comes down along a bank, and some of him is on it well before the point under his
+    // feet is. He lands then: carried on down to that point, he would be pushed half way through the bank and stuck.
+    const onBank = this.downhill?.fall.active && this.isBailing && this.articulated?.active &&
+      this.articulated.body.sense.supported ? ROAD_FALL.reach : 0;
     let landNow =
       hit !== null &&
       (pipeCatch !== null || transitionCatch !== null || // swept contacts already resolved the contact exactly
         (this.vVel <= landMaxVy &&
-          this.pos.y <= hit.y + 0.05 &&
+          this.pos.y <= hit.y + 0.05 + onBank &&
           (this.prevPos.y >= hit.y - 0.05 || this.pos.y >= hit.y - landGive)));
     if (!landNow && this.vVel <= landMaxVy) {
       // After a forward low-obstacle trip, the obstacle's standable top can
@@ -13897,8 +14114,11 @@ export class Player {
         // A bail that existed BEFORE this surface contact owns it completely.
         // Consume obsolete eject evidence only after the ragdoll response has
         // been resolved, and never let huge-drop/trampoline logic replace it.
+        const above = this.pos.y;
         const rebounded = this.resolveRagdollGroundBounce(hit);
         this.consumeEmergencyEjectLanding();
+        // (he bounces from where he is: put down on the bank first, his body would go down into it with the point)
+        if (rebounded && onBank) this.pos.y = Math.max(this.pos.y, above);
         if (rebounded) return;
       } else {
         rollLanding = this.consumeEmergencyEjectLanding() === true;
@@ -16291,11 +16511,13 @@ export class Player {
     {
       const my = this.rawInput.moveY;
       const win = TUNING.manualFlickWindow;
+      // Down a road at speed the same two beats are out of the tuck and into the slide.
+      const tucking = !!this.downhill?.weight;
       if (my > 0.6 && this.prevMoveY <= 0.6) {
-        if (this.flickDownT < win) this.tryManual(-1); // down-then-up: nose manual
+        if (this.flickDownT < win && !tucking) this.tryManual(-1); // down-then-up: nose manual
         this.flickUpT = 0;
       } else if (my < -0.6 && this.prevMoveY >= -0.6) {
-        if (this.flickUpT < win) this.tryManual(1); // up-then-down: manual
+        if (this.flickUpT < win && !tucking) this.tryManual(1); // up-then-down: manual
         this.flickDownT = 0;
       }
       this.prevMoveY = my;
@@ -19698,7 +19920,8 @@ export class Player {
     // accumulates enough distance to spawn anything.
     const onDeck = this.grounded && this.state !== 'dead' && this.state !== 'gameover';
     if (onDeck) {
-      const rolling = this.state === 'ride' && !this.sliding && Math.abs(this.speed) > 5;
+      // (a downhill road has its own dust: src/downhill/effects.ts)
+      const rolling = this.state === 'ride' && !this.sliding && !this.downhill && Math.abs(this.speed) > 5;
       puffs.trail('wheel', 'dustWheel', this.pos.x, this.pos.y + 0.05, this.pos.z, {
         emit: rolling,
         dir: PUFF_UP,

@@ -18,6 +18,7 @@ const PROFILES:Record<string,Amplitudes> = {
   idle:[.022,.012,.022,.008,.010], walk:[.040,.020,.035,.035,.048], run:[.070,.025,.050,.055,.080],
   'ice-skate':[.040,.020,.045,0,0], // independent upper-body rebound; feet retain deck contact
   'skate-spin':[.085,.13,.16,0,0],
+  'downhill':[.11,.10,.13,0,0], // folded, laid over a glove on the road and thrown up again; the deck keeps both leg lengths
   'skate-crate':[.14,.11,.16,.08,.105], // impact, extension and catch with both soles solved to the deck
   'skate-air':[.075,.09,.12,0,0], // open on the pop, fold into the tuck, keep both soles on the deck
   'vert-pump':[.055,.025,.045,0,0],
@@ -290,6 +291,20 @@ export function skateGroundSpinElasticity(m: GroundSpinMotion): Record<string, n
       ? -.65 * m.load + (m.dragHand ? -.65 : .68) * m.shape + .44 * m.rebound
       : reach * m.arms - .24 * m.load - .22 * m.rebound;
     values[target] = 1 + profile[part] * amount;
+  }
+  return values;
+}
+
+/** Down a hill road at speed (src/downhill/pose.ts), each part on its own: how far he is folded, how far he is laid
+ * into a slide, how far each arm works (reaching for the road or flung up), and the knock of the moment (+ long,
+ * - short). The deck owns both feet, so the legs keep their lengths. */
+export interface DownhillStretch { fold: number; slide: number; left: number; right: number; knock: number }
+export function downhillElasticity(m: DownhillStretch): Record<string, number> {
+  const profile = PROFILES['downhill'], values: Record<string, number> = {};
+  for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
+    if (!profile[part]) continue;
+    values[target] = 1 + profile[part] * (part === 0 ? -.8 * m.fold - .35 * m.slide + m.knock
+      : .8 * (target.includes('.left.') ? m.left : m.right) - .3 * m.fold + .4 * m.knock);
   }
   return values;
 }

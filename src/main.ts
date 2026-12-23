@@ -13,6 +13,9 @@ import './builtinLevels';
 import { SOUND_CHECK_ID } from './levels/sound-check';
 import { createSoundCheckHud } from './soundCheckHud';
 import {BoulderChaseCamera} from './boulderChase';
+import { DownhillCamera } from './downhill/camera';
+import { DownhillEffects } from './downhill/effects';
+import { DownhillSound } from './downhill/sound';
 import {CrackedDisplay} from './crackedDisplay';
 import {CarlisleSceneryCamera} from './carlisleSceneryCollision';
 import {LaunchCamera} from './launchCamera';
@@ -374,7 +377,7 @@ function updateSunShadow(focusX: number, focusY: number, focusZ: number): void {
   }else if(bossLighting){hemi.position.set(0,1,0);bossLighting=false;}
   const heatSun = competition && isCompetitionLevel(current.id) && !editorViewActive
     ? (current.id==='jungle-cup'?motuHeatLook(competition.runNumber):competition.heatLook).sunOffset : null;
-  if(desert||park){
+  if(desert||park||level.downhillRoad){
     desertShadowFocus.set(focusX,focusY,focusZ);
     snapDesertShadowFocus(desertShadowFocus,offset,sun.shadow.mapSize.x,shadowHalf);
     [focusX,focusY,focusZ]=desertShadowFocus.toArray();
@@ -1131,6 +1134,7 @@ function renderGameplayScene(dt = 0, prepareOcean = true, showHud = true): void 
   // His board is posed for this frame: the rail sparks are struck from where it rides.
   grindSparks.update(camera, dt, player.renderSnapVersion, gameplayAnimation?.skate.retarget.board ?? null,
     player.grindSparkRail);
+  downhillEffects.update(camera, dt, player, gameplayAnimation?.skate.retarget ?? null, sun, level.downhillRoad);
   if (renderer.getContext().isContextLost()) return;
   // Game-owned UI shares the world resolution on every device.
   const wantsPreCrtUi = coastPost?.active ?? false;
@@ -4118,6 +4122,8 @@ player.onDeath = () => {
   if(run){player.holdDeathPresentation(run.watchSeconds);crackedDisplay.begin(run,camera);return;}
   ui.deathFade(true,player.deathPresentationDelay);
 };
+// Off a downhill road and out of reach of it: the picture goes while he is still rolling.
+player.onRoadLost = () => ui.deathFade(true, 0);
 // Gameplay event hooks remain available for authored presentation. Do not
 // attach generic checkpoint, collectible or trick-instruction title popups.
 player.onFinish = () => {
@@ -4205,6 +4211,12 @@ player.onGameOver = () => {
 // (Declared ahead of the camera's own state: tools lift that block out whole to run the camera alone.)
 const grindSparks = new GrindSparks();
 scene.add(grindSparks.mesh);
+// The dust, the skid marks and the gravel of a ride down a road (src/downhill/effects.ts). Idle everywhere else.
+const downhillEffects = new DownhillEffects(scene);
+const downhillSound = new DownhillSound();
+
+// The shot of a road ridden downhill at speed (src/downhill/camera.ts), on the levels that have one.
+const downhillCamera = new DownhillCamera();
 
 // --- Crash-style corridor camera -------------------------------------------
 // Hard-locked to the course axis: it only translates, never yaws, so screen
@@ -4309,7 +4321,7 @@ function updateCamera(dt: number): void {
     const forward = cameraViewDirection(level.cameraViews, subject.x, subject.y, subject.z, camControlDir);
     camControlDir.set(forward.x, 0, forward.z);
   }
-  loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
+  loopCameraFraming.apply(camera, player.authoredSkateCamera || ringHold || level.downhillRoad ? null : player.loopPresentationFrame, subject, cameraRigFraming(level.cameraRig ?? TUNING), dt, framingSnap||player.authoredSkateCamera,ringHold ? null : player.loopFallPresentation);
   if(!player.authoredSkateCamera&&level.cameraAirLift===1&&player.vertAir&&loopCameraFraming.active)cameraOverlayHeroFraming.apply(camera,player.cameraPoseBounds,dt,framingSnap);
   else cameraOverlayHeroFraming.reset();
   // The skate surfaces a course level marks for a skate camera (a bowl, a waterslide's vert, Carlisle's
@@ -4363,6 +4375,16 @@ function updateBaseCamera(dt: number): void {
   if(level.boulder?.course){
     boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds);
     camControlDir.copy(boulderChaseCamera.control);prevPlayerPos.copy(subject);return;
+  }
+  if (level.downhillRoad) {
+    downhillCamera.update(camera, level.downhillRoad, player.downhill, { at: subject, speed: player.cameraSkateSpeed,
+      grounded: player.grounded, down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds }, dt, snapped, ray => level.raycastGround(ray));
+    cameraLook.step(input.lookX, input.lookY, dt);
+    cameraLook.apply(camera, downhillCamera.aim);
+    camControlDir.copy(downhillCamera.control);
+    camSpeedFovBoost = 0;
+    prevPlayerPos.copy(subject);
+    return;
   }
   if (oceanOverview && current.id === "beachfront") {
     // Frozen Unity d300 seaward golden-camera coordinates.
@@ -4716,7 +4738,9 @@ function allowRenderFrame(nowMs: number): boolean {
 function updateAudio(): void {
   const rain=level.atmosphere?.rain;
   sfx.setLoop('rooftop-rain','rooftopRain',!!rain&&rain.intensity>0,.3*(rain?.intensity??0));
-  player.updateMovementAudio(parkRiderPose?.brakeScraping === true);
+  // (a slide across the road has its own voice: the tail's scrape stays out of it)
+  const roadSlide = downhillSound.update(player, level.downhillRoad);
+  player.updateMovementAudio(parkRiderPose?.brakeScraping === true && !roadSlide);
   sfx.setLoop("uber", "uberMusic", player.invincible, 0.65, 1);
   // Boulder rumble: the grind loop pitched way down, louder as it closes in.
   const bo = level.boulder;
@@ -4736,7 +4760,7 @@ function currentHudState(): HudState {
   const comboPreview = player.comboHudPreview;
   return {
     competitionFinishing: competition?.phase === 'finishing',
-    scoreChallengeActive: !!level.skateCollectathon,
+    scoreChallengeActive: !!level.skateCollectathon || !!level.downhillRoad, // (a slide or a close shave is worth seeing the name and the worth of)
     parkGoal: level.skateCollectathon ? `${level.skateCollectathon.collected}/${level.skateCollectathon.tokens.length} ${level.skateCollectathon.exitReady ? 'EXIT OPEN' : level.skateCollectathon.noun}` : undefined,
     points: player.points,
     comboPoints: player.comboPoints,
@@ -5146,7 +5170,7 @@ function advanceFrame(nowMs: number): void {
       worldMapController.step(CONST.fixedStep, input);
     else {
       parkChaseCamera.beforeStep(player);
-      const deadBefore = player.state === "dead";
+      const deadBefore = player.state === "dead" || !!player.downhill?.fall.lost;
       player.step(CONST.fixedStep, input, level);
       if (recording && player.bailFeedback) recorder.recordBail(player.bailFeedback);
       parkChaseCamera.afterStep(player);
@@ -5189,6 +5213,7 @@ function advanceFrame(nowMs: number): void {
     player.applyRenderInterpolation(renderAlpha);
     level.discardedBoards.applyRenderInterpolation(renderAlpha);
     level.applyCartonRenderInterpolation(renderAlpha);
+    level.roadTraffic?.draw(renderAlpha);
 
     frameStats.frame++;
     frameStats.rawDt = rawDt;
@@ -5363,6 +5388,8 @@ requestAnimationFrame(frame);
   competitionAction: handleCompetitionAction,
   getLevel: () => level,
   grindSparks,
+  downhillEffects,
+  downhillSound,
   input,
   TUNING,
   switchLevel,

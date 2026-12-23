@@ -195,6 +195,16 @@ a clean ride takes it on the half beat. Direct link:
 [docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
 rides it with the real player and measures its rhythm.
 
+`Low Road` is an experiment in riding downhill at speed, on three roads: Coast,
+Canyon and Forest. Hold the stick forward to fold into a tuck, hold a brake to
+throw the board across the road with one glove on the asphalt, and stay on: past
+the edge the wheels catch, and over a drop that costs an attempt. The roads are
+those of another maker's game, so these levels stay out of the campaign and must
+be replaced before anything like them ships. Direct links:
+`?playtest&level=low-road-coast`, `low-road-canyon` and `low-road-forest`. See
+[docs/LOW_ROAD.md](docs/LOW_ROAD.md); `npm run check:low-road` rides all three
+with the real player.
+
 `Jungle Cliff` is an authorized clean-room layout reconstruction from
 Kraftpaper's NST Maker mod: a winding jungle climb, west-facing cliff traverse,
 upper temple corridor, and condensed portal-linked death route. It ships only
