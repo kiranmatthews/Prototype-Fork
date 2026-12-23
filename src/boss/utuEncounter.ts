@@ -359,6 +359,7 @@ export class UtuEncounter implements BossEncounter {
   // ---- the rider -------------------------------------------------------------------------------------------------
 
   interact(dt: number, rider: EncounterRider): void {
+    rider.frame(0, 0, dt); // (what he was thrown back with is spent once he lands: it does not wait for his next jump)
     const p = rider.position;
     if (this.riderFresh) { this.riderPos.copy(p); this.riderFresh = false; }
     this.riderY = this.riderPos.y;

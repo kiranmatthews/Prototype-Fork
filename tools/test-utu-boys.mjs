@@ -63,6 +63,14 @@ if (part('stage')) await runtime(async r => {
   }
   assert.deepEqual(stops, [[true, 2, false, 7], [true, 3, false, 4], [true, 3, true, 1], [false, 3, true, 1], [true, 3, false, 4], [true, 2, false, 7], [true, 1, false, 10], [false, 1, false, 10]], JSON.stringify(stops));
 
+  // (thrown back off the big one's face, he comes down, stops, and his next jump goes straight up)
+  boss.tasks.length = 0; boss.script = (function* () { for (;;) yield; })(); for (let i = 0; i < 30; i++) r.tick({});
+  const thrown = p.pos.x; p.encounterRider.rebound(-9, 6);
+  for (let i = 0; i < 90; i++) r.tick({});
+  assert.ok(p.pos.x < thrown - 1.5 && p.grounded, `thrown back: ${thrown.toFixed(1)} to ${p.pos.x.toFixed(1)}`);
+  const stood = p.pos.x; r.tick({ jumpHeld: true }); r.tick({ jumpHeld: true }); let rose = 0;
+  for (let i = 0; i < 70; i++) { r.tick({}); rose = Math.max(rose, p.pos.y); }
+  assert.ok(rose > 1 && Math.abs(p.pos.x - stood) < .3, `and jumps on the spot: ${rose.toFixed(1)} up, ${(p.pos.x - stood).toFixed(2)} along`);
   // (what he has beaten stays beaten: killed by the flail, he is back at the flail, and they have not got their health back)
   p.warpCheckpoint(l, 1); p.warpCheckpoint(l, 1);
   const pilot = makePilot();
