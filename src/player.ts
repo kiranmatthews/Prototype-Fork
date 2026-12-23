@@ -21387,7 +21387,7 @@ export class Player {
     // someone on the deck, so rolling past its shoulder still does nothing.
     const onPad = this.grounded && !!this.groundHit?.finishPad;
     if (this.kiteReleased && this.grounded && !onPad) this.kiteFinishJump = false;
-    const finishReady = !level.kiteTow || this.kiteReleased && this.kiteFinishJump;
+    const finishReady = !level.kiteTow || this.kiteReleased && (!!level.kiteRoute || this.kiteFinishJump);
     const touchingFinish = finishReady && (onPad || this.playerBox.intersectsBox(level.finishGlow));
     const parkGoalsComplete = !level.skateCollectathon || level.skateCollectathon.exitReady;
     if (touchingFinish && !parkGoalsComplete && !this.parkGoalHintShown) {
