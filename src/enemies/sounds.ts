@@ -32,9 +32,7 @@ interface SoundActor {
   group:{position:Point;visible:boolean;userData:Record<string,any>};
   visual:EnemyVisual;
 }
-/** Seconds after its leap began that a marlin comes through the top of its spout. */
-const BURST=.19;
-interface Memory {state:string;stateT:number;phase:number;feet:number;footWait:number;voiceWait:number;}
+interface Memory {state:string;clip:string|null;phase:number;feet:number;footWait:number;voiceWait:number;}
 const memories=new WeakMap<SoundActor,Memory>();
 export function resetEnemySounds(actor:SoundActor):void {memories.delete(actor);}
 
@@ -66,7 +64,7 @@ export function updateEnemySounds(actor:SoundActor,dt:number,speed:number,listen
   let memory=memories.get(actor);
   if(!memory){
     const p=actor.group.position;
-    memory={state:actor.state,stateT:actor.stateT,phase,feet,footWait:0,voiceWait:2.5+Math.abs(Math.sin(p.x*1.7+p.z*.63))*4};
+    memory={state:actor.state,clip:diag.activeClip,phase,feet,footWait:0,voiceWait:2.5+Math.abs(Math.sin(p.x*1.7+p.z*.63))*4};
     memories.set(actor,memory);
   }
   memory.footWait=Math.max(0,memory.footWait-dt);memory.voiceWait-=dt;
@@ -78,10 +76,8 @@ export function updateEnemySounds(actor:SoundActor,dt:number,speed:number,listen
         :actor.state==='crouch'&&memory.state==='leap'||actor.state==='under'&&(memory.state==='leap'||memory.state==='bonk')?'land':undefined;
       if(cue){playEnemySound(actor,cue,listener);memory.voiceWait=Math.max(memory.voiceWait,3);}
     }
-    if(actor.kind==='leaper'){
-      const before=actor.state===memory.state?memory.stateT:-1;
-      if(actor.state==='leap'&&actor.stateT>=BURST&&before<BURST||actor.state==='under'&&memory.state==='bonk')playEnemySound(actor,'burst',listener);
-    }
+    // (a marlin comes through the top of its spout a while after it leapt: the look says when)
+    if(actor.kind==='leaper'&&(memory.clip==='Spout'&&diag.activeClip==='Leap'||actor.state==='under'&&memory.state==='bonk'))playEnemySound(actor,'burst',listener);
     const contact=diag.plantedFeet?Boolean(feet&~memory.feet):Math.floor(phase*2)!==Math.floor(memory.phase*2);
     if(speed>.15&&contact&&memory.footWait===0){playEnemySound(actor,'step',listener);memory.footWait=.12;}
     if(memory.voiceWait<=0){
@@ -89,5 +85,5 @@ export function updateEnemySounds(actor:SoundActor,dt:number,speed:number,listen
       memory.voiceWait=5.5+Math.abs(Math.sin(actor.group.position.z*.7+phase*5))*3;
     }
   }
-  memory.state=actor.state;memory.stateT=actor.stateT;memory.phase=phase;memory.feet=feet;
+  memory.state=actor.state;memory.clip=diag.activeClip;memory.phase=phase;memory.feet=feet;
 }

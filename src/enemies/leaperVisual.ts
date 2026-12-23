@@ -58,14 +58,15 @@ const spring = (n: number, from: number, to: number): number => enemyElasticPuls
 
 /** The leap, in steps of 1/60 s (60 in all). `viewer` is the side of it he is seen from, -1 .. 1. */
 function leapPose(p: Pose, n: number, climb: number, viewer: number): void {
-  const rise = 1 - span(n, 15, 22), show = hold(n, 16, 20, 29, 34), over = hold(n, 28, 34, 47, 55), dive = span(n, 47, 55);
-  const snap = spring(n, 14, 31) * E.rebound, flick = spring(n, 22, 37) * E.anticipation, pat = spring(n, 30, 46) * E.landing;
-  p.pitch = leaperPitch(climb) * (1 - .3 * over) + .1 * show; p.up = .75 * over * Math.abs(Math.sin(leaperPitch(climb))); // (its back is where the rules let him land)
+  const rise = 1 - span(n, 16, 23), show = hold(n, 17, 21, 29, 34), over = hold(n, 28, 34, 47, 55), dive = span(n, 47, 55);
+  const snap = spring(n, 16, 32) * E.rebound, flick = spring(n, 22, 37) * E.anticipation, pat = spring(n, 30, 46) * E.landing;
+  p.pitch = leaperPitch(climb) * (1 - .3 * over) + .1 * show; p.pitch += (1.42 - p.pitch) * .92 * rise; // (straight up through the water, whatever its path)
+  p.up = .75 * over * Math.abs(Math.sin(leaperPitch(climb))); // (its back is where the rules let him land)
   p.long = 1 + .3 * rise + .12 * dive + .06 * show + .1 * snap - .05 * pat; p.thick = 1 - .15 * rise - .06 * dive - .08 * snap + .06 * pat; p.wide = p.thick;
   p.bend = -.42 * show + 1.35 * over + .12 * rise; p.tailBend = .6 * flick + .25 * over; p.nod = -.12 * show + .1 * over; p.wave = .5 * rise + .2 * show; p.tailSway = .3 * rise;
   p.roll = -viewer * (.16 * show + .3 * over); p.yaw = viewer * .1 * show; p.turn = viewer * (.42 * show + .12 * over);
-  p.puff = over; p.sail = .07 + 1.11 * hold(n, 14, 17, 26, 32) - .3 * snap * show; p.lean = .4 * rise + .9 * over; p.flutter = .25 * rise + .2 * over + .1 * show;
-  p.fork = 1.05 * (1 - span(n, 15, 20)) + .35 * dive; p.finBack = .85 * rise + .3 * over + .7 * dive; p.finUp = 1.15 * show - .1 * over; p.finBeat = show;
+  p.puff = over; p.sail = .07 + 1.11 * hold(n, 17, 20, 26, 32) - .3 * snap * show; p.lean = .4 * rise + .9 * over; p.flutter = .25 * rise + .2 * over + .1 * show;
+  p.fork = 1.05 * (1 - span(n, 18, 22)) + .35 * dive; p.finBack = .85 * rise + .3 * over + .7 * dive; p.finUp = 1.15 * show - .1 * over; p.finBeat = show;
   p.jaw = .55 * show; p.whip = -.2 * snap;
   p.lid = .25 + .8 * show; p.wink = -(viewer || 1) * hold(n, 23, 25, 31, 33); p.scowl = .3 * rise; p.ahead = -.12 * show; p.above = .1 * show + .5 * over; p.pupil = 1 + .15 * show;
 }
@@ -155,11 +156,12 @@ class Rig {
 // ---------------------------------------------------------------- the water it throws about
 /** The column's sides and rings (the last of them close its head; when it falls apart, so many make one lump), the drops there can
  * be, the rings that run outwards and the points they stand up in, the heads of foam on the column and round its foot; how fast
- * drops fall and which of them are drawn as round as foam; and for how many steps it still gets its shape when nobody sees it. */
-const ROUND = 16, RINGS = 60, DOME = 9, LUMP = 12, DROPS = 60, WAVES = 3, WAVE_ROUND = 42, WAVE_EDGE = 6, POINTS = 7, FOAM = 10, BOIL = 8, FALL = 34, HEAVY = .2, UNSEEN = 12;
+ * drops fall, which of them are drawn as round as foam, and how large the one is that leaves the tip of a splash; and for how many steps it still gets its shape when nobody sees it. */
+const ROUND = 16, RINGS = 60, DOME = 9, LUMP = 12, DROPS = 60, WAVES = 3, WAVE_ROUND = 42, WAVE_EDGE = 6, POINTS = 7, FOAM = 10, BOIL = 8, FALL = 34, HEAVY = .2, TIP = .4, UNSEEN = 12;
 const WHITE = [.9, .96, 1] as const, BLUE = [.3, .7, .92] as const, STREAKS = [2, 3, 4, 10, 11];
-/** How far under the top of its leap the spout stops: at about the deck he stands on, and clear of what stands above it. */
-export const SPOUT_SHORT = 3.4;
+/** How far under the top of its leap the spout stops. The levels put that top between a foot under the deck he leaps from and a metre
+ * over it: either way its head stands in the gap where he looks, and what stands over the gap is clear of it. */
+export const SPOUT_SHORT = 1.6;
 
 /** What every marlin's water shares: the paint, and the shapes of a drop and of a head of foam. */
 let kit: { users: number; paint: THREE.Material; drop: THREE.BufferGeometry; foam: THREE.BufferGeometry } | undefined;
@@ -208,7 +210,7 @@ class Water {
     this.column.onBeforeRender = () => { this.unseen = 0; };
     const many = (name: string, shape: THREE.BufferGeometry, most: number): THREE.InstancedMesh => {
       const mesh = new THREE.InstancedMesh(shape, this.shared.paint, most); mesh.name = name; mesh.count = 0; mesh.userData.castShadow = mesh.userData.receiveShadow = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3); mesh.boundingSphere = geometry.boundingSphere!.clone(); mesh.boundingBox = geometry.boundingBox!.clone(); return mesh; };
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(most * 3).fill(1), 3); mesh.boundingSphere = geometry.boundingSphere; mesh.boundingBox = geometry.boundingBox; return mesh; };
     this.drops = many('Drops', this.shared.drop, DROPS); this.foam = many('Foam', this.shared.foam, FOAM + BOIL);
     this.sea.name = 'Marlin water'; this.sea.visible = false; this.sea.add(this.column, this.drops, this.foam);
   }
@@ -240,7 +242,7 @@ class Water {
     const x = this.middleX(this.top), z = this.middleZ(this.top);
     // (a heavy drop leaves each point of the crown, the light ones fly up out of its middle)
     for (let i = 0; i < POINTS * 4; i++) { const heavy = i % 4 === 0, round = i / POINTS / 4 * Math.PI * 2 + (heavy ? 0 : this.between(-.1, .1)), r = heavy ? .6 : .4;
-      this.throwDrop(x + Math.cos(round) * r, this.top + (heavy ? 0 : this.between(.05, .45)), z + Math.sin(round) * r, heavy ? this.between(3, 4.2) : this.between(2, 5), heavy ? this.between(6.5, 9.5) : this.between(5.5, 13), heavy ? this.between(.21, .3) : this.between(.08, .17), heavy ? .6 : this.between(.4, .7), round); }
+      this.throwDrop(x + Math.cos(round) * r, this.top + (heavy ? 0 : this.between(.05, .45)), z + Math.sin(round) * r, heavy ? this.between(3.6, 5) : this.between(3, 6.5), heavy ? this.between(4.5, 6.5) : this.between(3.5, 8.5), heavy ? this.between(.21, .3) : this.between(.08, .17), heavy ? .6 : this.between(.4, .7), round); }
     this.runWave(x, this.top - .35, z, .55, 1.8, .17, .95, .45, 1.5); this.runWave(this.footX, .04, this.footZ, .9, 3, .2, .3, .7);
     this.mode = 'fall'; this.speed = this.fallen = 0; this.age = 0; this.reach = this.top;
   }
@@ -250,13 +252,13 @@ class Water {
     for (let i = 0; i < (hard ? 30 : 9); i++) this.throwDrop(x, .1, z, hard ? this.between(.8, 4.5) : this.between(.5, 2), hard ? this.between(10, 22) : this.between(3, 7), hard ? this.between(.1, .32) : this.between(.06, .13), hard ? this.between(.6, 1.1) : .5);
     this.runWave(x, .04, z, hard ? 1.1 : .3, hard ? 3.4 : 1.9, hard ? .26 : .13, hard ? 1.6 : .25, hard ? .8 : .55);
     if (!hard) return;
-    this.mode = 'plume'; this.age = 0; this.footX = x; this.footZ = z; this.asideX = this.asideZ = 0; this.top = .1; this.reach = 7;
+    this.mode = 'plume'; this.age = 0; this.footX = x; this.footZ = z; this.asideX = this.asideZ = this.fallen = 0; this.top = .1; this.reach = 7;
   }
 
   /** `surface`: the height of the water in the world, `over`: the fish's middle over it, `tip`: the end of its bill, `high`: its whole leap. */
   update(dt: number, group: THREE.Object3D, state: string, steps: number, surface: number, over: number, tip: number, high: number): void {
     this.clock += dt; this.age += dt; if (dt > 0) this.unseen++;
-    if (state === 'spout' && (this.mode !== 'spout' || Number.isNaN(this.origin.x))) this.stand(group, surface);
+    if (state === 'spout' && (this.mode !== 'spout' || Number.isNaN(this.origin.x))) this.stand(group, surface, high);
     else if (Number.isNaN(this.origin.x)) this.origin.set(group.position.x, surface, group.position.z);
     const reach = Math.max(1.5, high - SPOUT_SHORT), warn = LEAPER.warn * 60; this.bulge = -99;
     if (this.mode === 'spout') {
@@ -268,7 +270,9 @@ class Water {
         if (tip > this.top + .15) this.burst();
       } else { this.mode = 'fall'; this.speed = this.fallen = 0; this.age = 0; this.reach = this.top; }
     } else if (this.mode === 'fall') { this.speed += 42 * dt; this.fallen += this.speed * dt; this.top = this.reach - this.fallen * .8; this.stout = Math.max(0, 1 - (this.age / .8) ** 2); if (state === 'leap') this.bulge = over; }
-    else if (this.mode === 'plume') { const rise = .15; this.top = this.reach * (this.age < rise ? 1 - (1 - this.age / rise) ** 2 : 1) - 24 * Math.max(0, this.age - rise) ** 2; this.stout = Math.max(.4, 1.25 - this.age * 1.4); }
+    else if (this.mode === 'plume') { const rise = .15; if (this.age >= rise && this.fallen === 0) { // (the drop is the one that stood there: as large, and as white)
+        this.fallen = 1; if (this.nextDrop % 3 === 1) this.nextDrop++; const i = this.nextDrop; this.throwDrop(this.middleX(this.reach), this.reach - TIP, this.middleZ(this.reach), .6, 5, TIP, .8); this.drop.age[i] = .05; }
+      this.top = this.reach * (this.age < rise ? 1 - (1 - this.age / rise) ** 2 : 1) - 24 * Math.max(0, this.age - rise) ** 2; this.stout = Math.max(.4, 1.25 - this.age * 1.4); }
     if (this.mode === 'none' || this.mode !== 'spout' && (this.top < .25 || this.stout <= 0)) { this.mode = 'none'; this.top = 0; }
 
     const d = this.drop; let wet = this.mode !== 'none';
@@ -282,8 +286,8 @@ class Water {
     this.column.geometry.attributes.position.needsUpdate = this.column.geometry.attributes.normal.needsUpdate = true;
   }
   /** A new spout, here. (Drops still in the air stay where they are.) */
-  private stand(group: THREE.Object3D, surface: number): void {
-    const { x, y, z } = this.origin, d = this.drop; this.origin.set(group.position.x, surface, group.position.z);
+  private stand(group: THREE.Object3D, surface: number, high: number): void {
+    const { x, y, z } = this.origin, d = this.drop, { boundingSphere, boundingBox } = this.column.geometry; boundingSphere!.center.y = high / 2; boundingSphere!.radius = high / 2 + 7; boundingBox!.max.y = high + 4; this.origin.set(group.position.x, surface, group.position.z);
     if (!Number.isNaN(x)) { for (let i = 0; i < DROPS; i++) { d.x[i] += x - this.origin.x; d.y[i] += y - this.origin.y; d.z[i] += z - this.origin.z; } for (const wave of this.wave) { wave.x += x - this.origin.x; wave.y += y - this.origin.y; wave.z += z - this.origin.z; } }
     this.mode = 'spout'; this.age = this.owed = this.top = this.footX = this.footZ = this.asideX = this.asideZ = 0; this.asideAt = 1; this.runWave(0, .04, 0, .3, 1.6, .2, .5, .6);
   }
@@ -291,21 +295,23 @@ class Water {
 
   /** How thick it is at a height, where the fish is in it also (`now` is where that piece of it is by now), and round at its head. */
   private girth(y: number, now: number, high: number, headR: number, to: number): number {
-    if (this.mode === 'plume') return 1.05 * this.stout * Math.max(0, 1 - Math.max(0, y) / high) ** 1.15 * (1 + .1 * Math.sin(y * 3 - this.clock * 20)); // (a spike without a head: nobody is to take it for a new spout)
-    const body = .5 * this.stout + (this.mode === 'fall' ? 0 : .42 * Math.exp(-Math.max(0, y) / .5)), head = headR * Math.exp(-(((high - .6 - y) / .8) ** 2)), gulp = 1 + .11 * Math.sin(y * 2.5 - this.clock * 17) * ease(y / 1.5), fish = .84 * Math.exp(-(Math.abs((now - this.bulge + .45) / 1.8) ** 3));
+    if (this.mode === 'plume') { // a jet with one drop on its tip, and no foam: nobody is to take it for a new spout
+      const jet = 1.05 * this.stout * Math.max(0, 1 - Math.max(0, y) / high) ** 1.15 * (1 + .1 * Math.sin(y * 3 - this.clock * 20)); return this.fallen > 0 ? jet : Math.max(jet, TIP * Math.sqrt(Math.max(0, 1 - ((y - high) / TIP + 1) ** 2)));
+    }
+    const body = .5 * this.stout + (this.mode === 'fall' ? 0 : .42 * Math.exp(-Math.max(0, y) / .5)), head = headR * Math.exp(-(((high - .6 - y) / .8) ** 2)), gulp = 1 + .11 * Math.sin(y * 2.5 - this.clock * 17) * ease(y / 1.5), fish = .84 * Math.exp(-(Math.abs((now - this.bulge + .55) / 1.9) ** 3));
     return ((body ** 5 + head ** 5) * gulp ** 5 + fish ** 5) ** .2 * (y > to ? Math.sqrt(Math.max(0, 1 - ((y - to) / headR / .95) ** 2)) : 1);
   }
   private drawColumn(): void {
     const { place, facing, ringY, ringR, top, clock } = this;
     if (this.mode === 'none') { if (this.drawn) place.fill(0, 0, RINGS * ROUND * 6); this.drawn = false; return; }
     this.drawn = true;
-    const falls = this.mode === 'fall', torn = falls ? ease(this.age * 6) : 0, high = falls ? this.reach : top, headR = Math.min(.74 * this.stout, .2 + high * .25), straight = RINGS - DOME, from = -.3, to = Math.max(from + .1, high - headR);
+    const falls = this.mode === 'fall', round = this.mode === 'plume' ? 1 : .95, torn = falls ? ease(this.age * 6) : 0, high = falls ? this.reach : top, headR = Math.min(.74 * this.stout, .2 + high * .25), straight = RINGS - DOME, from = -.3, to = Math.max(from + .1, high - headR);
     for (let k = 0; k < RINGS; k++) {
       if (falls) { // as it stood, but in lumps that draw themselves together into drops with a tail, the lowest of them first and fastest
         const j = Math.floor(k / LUMP), t = (k % LUMP) / (LUMP - 1), pitch = (high - from) / (RINGS - 1), stood = from + pitch * k, middle = from + pitch * (j * LUMP + (LUMP - 1) / 2), long = 1 + Math.min(.3, this.speed * .025);
         const round = middle - Math.cos(Math.PI * t) * pitch * LUMP * .5 * (1 + (.85 * FAT[j] ** .6 * long - 1) * torn) * (.5 + .5 * this.stout), y = stood + (round - stood) * torn - this.fallen * (1 - .05 * j);
         ringY[k] = Math.max(from, y); ringR[k] = y < from ? 0 : this.girth(stood, y, high, headR, to) * (1 + (1.3 * FAT[j] / Math.sqrt(long) * Math.sin(Math.PI * (1 - (1 - t) ** (1 + .8 * torn))) ** .9 - 1) * torn);
-      } else { const a = k < straight ? 0 : (k - straight + 1) / DOME * Math.PI / 2, y = k < straight ? from + (to - from) * k / (straight - 1) : to + Math.sin(a) * headR * .95; ringY[k] = y; ringR[k] = this.girth(y, y, high, headR, to); }
+      } else { const a = k < straight ? 0 : (k - straight + 1) / DOME * Math.PI / 2, y = k < straight ? from + (to - from) * k / (straight - 1) : to + Math.sin(a) * headR * round; ringY[k] = y; ringR[k] = this.girth(y, y, high, headR, to); }
     }
     ringR[RINGS - 1] = 0;
     let i = 0;
@@ -421,8 +427,9 @@ export function createLeaperVisual(url?: string): EnemyVisual {
     update(dt: number, frame: EnemyAnimationFrame): void {
       if (disposed) return;
       clock += dt; diagnostics.animationTime += dt; diagnostics.state = frame.state;
-      diagnostics.activeClip = !frame.alive ? 'Flung' : frame.state === 'spout' ? 'Spout' : frame.state === 'leap' ? 'Leap' : frame.state === 'bonk' ? 'Bonk' : null;
       show(dt, frame);
+      // (its leap begins, for the ear also, when it is through the water)
+      diagnostics.activeClip = !frame.alive ? 'Flung' : frame.state === 'bonk' ? 'Bonk' : frame.state === 'spout' || frame.state === 'leap' && water.closed ? 'Spout' : frame.state === 'leap' ? 'Leap' : null;
     },
     reset(): void {
       body.visible = false; body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); water.reset(); Object.assign(pose, CALM); Object.assign(from, CALM);

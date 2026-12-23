@@ -5,7 +5,8 @@
 //
 // What is asserted:
 //   · THE FILE is small, complete and within the budget, together with all the water it throws about;
-//   · THE SPOUT can be seen from the deck long before the marlin is there: it climbs nearly to the top of the gap in its beat;
+//   · THE SPOUT can be seen from the deck long before the marlin is there: in its beat it climbs into the gap where he looks,
+//     whether the level has the marlin leap over his head or only to the edge of the deck, for him to land on;
 //   · THE LEAP: it stays hidden until its bill comes through and the column falls apart; it is stretched on the way up, its
 //     sail stands while he must not touch it, and is folded once he may land; then its back is where the rules let him land,
 //     and the air round it is clear;
@@ -22,7 +23,7 @@ import { createServer } from 'vite';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-const FILE = new URL('../public/enemies/marlin.glb', import.meta.url), STEP = 1 / 60, TOP = 3.75, DEPTH = 12.75, SEA = TOP - DEPTH;
+const FILE = new URL('../public/enemies/marlin.glb', import.meta.url), STEP = 1 / 60, SEA = -9, DECK = 1, TOP = DECK + 1.2, DEPTH = TOP - SEA;
 const harness = await readFile(new URL('./validate-editor-roundtrip.mjs', import.meta.url), 'utf8');
 runInThisContext(harness.slice(harness.indexOf('function installHeadlessDom()'), harness.indexOf('\nfunction round(')) + '\ninstallHeadlessDom();');
 globalThis.self ??= globalThis;
@@ -39,15 +40,15 @@ try {
   const { updateEnemySounds, playEnemySound } = await server.ssrLoadModule('/src/enemies/sounds.ts');
   const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a.toFixed(3)}, not ${b.toFixed(3)}`);
 
-  /** One marlin at a gap from x 0 to x 2, as the level keeps it. */
-  function marlin(url) {
-    const visual = createLeaperVisual(url), group = visual.group, scene = new THREE.Scene(); scene.add(group); group.position.set(0, TOP, 0);
-    const e = { kind: 'leaper', axis: 'x', dir: 1, x0: 0, x1: 2, cross: 0, group, visual, state: 'under', stateT: 0, vy: 0, alive: true, fish: newLeaper(TOP, DEPTH, LEAPER.cycle) };
+  /** One marlin in the middle of a gap, as the level keeps it: the top of its leap 1.2 m over the deck he leaps from. */
+  function marlin(url, high = TOP) {
+    const visual = createLeaperVisual(url), group = visual.group, scene = new THREE.Scene(); scene.add(group); group.position.set(0, high, 0);
+    const e = { kind: 'leaper', axis: 'x', dir: 1, x0: 0, x1: .4, cross: 0, group, visual, state: 'under', stateT: 0, vy: 0, alive: true, fish: newLeaper(high, high - SEA, LEAPER.cycle) };
     const root = new THREE.Matrix4(), frame = {}; let watched = true;
     const show = dt => {
       if (watched) for (const name of ['Marlin', 'Spout']) find(name)?.onBeforeRender(); // (as a picture of it does)
       group.updateMatrix(); root.copy(group.matrix);
-      Object.assign(frame, { kind: 'leaper', state: e.state, stateTime: e.stateT, time: 0, speed: 0, verticalVelocity: e.vy, grounded: false, alive: e.alive, flung: !e.alive, overWater: group.position.y - SEA, leapHeight: DEPTH });
+      Object.assign(frame, { kind: 'leaper', state: e.state, stateTime: e.stateT, time: 0, speed: 0, verticalVelocity: e.vy, grounded: false, alive: e.alive, flung: !e.alive, overWater: group.position.y - SEA, leapHeight: high - SEA });
       visual.update(dt, frame); group.updateMatrix(); assert.ok(root.equals(group.matrix), 'the root is the rules\' own');
     };
     const step = (n = 1, dt = STEP) => { for (let i = 0; i < n; i++) { if (e.alive) stepLeaper(e, dt); show(dt); } };
@@ -108,14 +109,16 @@ try {
   for (let n = 0; n < 28; n++) {
     assert.equal(s.e.state, 'spout'); assert.ok(!s.body.visible, 'the fish is still under water');
     if (n) { assert.ok(s.sea.visible); const water = points(s.column, [0]), top = highest(water) - SEA, foam = Math.max(...instances(s.foam).map(f => f.at.y + f.size)) - SEA; highWater = Math.max(highWater, top); marks[n] = top;
-      assert.ok(foam > top - .1 && foam < DEPTH - 2.5, 'foam boils on its head, under the top of the gap');
+      assert.ok(foam > top - .1 && foam < DEPTH - 1, 'foam boils on its head, under the top of the leap');
       if (n > 12) { const ring = water.filter(p => Math.abs(p.y - SEA - 6) < .15), left = Math.min(...ring.map(p => p.x)), right = Math.max(...ring.map(p => p.x)); assert.ok(right - left > .8 && right - left < 1.8, `the column is ${(right - left).toFixed(2)} m thick`); wander.push((left + right) / 2); } }
     s.step();
   }
   // (the side view's picture ends about 4.2 m over the sea)
   assert.ok(marks[7] > 4.2, 'it comes into the picture within a quarter of its beat'); assert.ok(marks[14] > highWater * .8, 'and has climbed most of the way in half of it');
-  near(highWater, DEPTH - 3.5, .4, 'it climbs nearly to the deck'); assert.ok(Math.max(...wander) - Math.min(...wander) > .15, 'it wobbles');
+  near(highWater, DEPTH - SPOUT_SHORT, .3, 'it climbs up to the deck'); assert.ok(Math.max(...wander) - Math.min(...wander) > .15, 'it wobbles');
   assert.ok(marks[27] < highWater - .2, 'and it holds its breath before the leap');
+  const heads = [1.2, -.3].map(over => { const x = marlin(undefined, DECK + over); let head = -Infinity; x.until('spout', 1); while (x.e.state === 'spout') { head = Math.max(head, ...instances(x.foam).map(f => f.at.y + f.size)); x.step(); } x.visual.dispose(); return head - DECK; });
+  for (const head of heads) assert.ok(head > -1.75 && head < .6, `its head stands in the gap where he looks (${head.toFixed(2)} m over the deck)`);
 
   const round = [];
   for (let n = 0; s.e.state === 'leap'; n++) {
@@ -123,9 +126,9 @@ try {
     if (seen >= 0) { const look = lies(s); look.box = leaperBox(s.e, v).y / 2; look.drops = instances(s.drops).filter(d => d.size > .03 && d.at.distanceTo(s.group.position) < 1.6).length; look.all = s.drops.count + s.foam.count; look.pieces = pieces(s); round[n] = look; }
     s.step();
   }
-  assert.ok(seen >= 9 && seen <= 14, `it bursts through ${seen} steps after it leapt`); assert.ok(Math.max(...round.slice(seen, seen + 4).filter(Boolean).map(r => r.all)) > 24, 'and the head of the column flies apart'); assert.equal(round[seen].pieces, 1); assert.ok(Math.max(...round.slice(22, 32).map(r => r.pieces)) >= 3, 'what is left of it comes down in lumps');
-  assert.ok(round[14].long > 1.2 * round[30].long, `stretched like an arrow on the way up (${round[14].long.toFixed(2)} and ${round[30].long.toFixed(2)} m)`);
-  const whole = Math.max(...round.filter(Boolean).map(r => r.sail)); for (let n = 17; n <= 25; n++) assert.ok(round[n].sail > .5 * whole, `its sail stands at step ${n} (${(round[n].sail / whole).toFixed(2)} of it)`);
+  assert.ok(seen >= 13 && seen <= 18, `it bursts through ${seen} steps after it leapt`); assert.ok(Math.max(...round.slice(seen, seen + 4).filter(Boolean).map(r => r.all)) > 24, 'and the head of the column flies apart'); assert.equal(round[seen].pieces, 1); assert.ok(Math.max(...round.slice(22, 32).map(r => r.pieces)) >= 3, 'what is left of it comes down in lumps');
+  assert.ok(round[seen].long > 1.2 * round[30].long, `stretched like an arrow on the way up (${round[seen].long.toFixed(2)} and ${round[30].long.toFixed(2)} m)`);
+  const whole = Math.max(...round.filter(Boolean).map(r => r.sail)); for (let n = 20; n <= 25; n++) assert.ok(round[n].sail > .5 * whole, `its sail stands at step ${n} (${(round[n].sail / whole).toFixed(2)} of it)`);
   assert.ok(Math.min(...round.slice(20, 28).map(r => r.arch)) < -.1, 'it bends backwards while it shows itself');
   for (let n = 33; n <= 46; n++) { assert.ok(round[n].sail < .3 * whole, `its sail is folded at step ${n} (${(round[n].sail / whole).toFixed(2)} of it)`); assert.ok(round[n].arch > .2, `its back is up at step ${n}`); assert.ok(round[n].drops <= 3, 'nothing flies about where he is to land'); }
   for (let n = 28; n <= 46; n++) near(round[n].back, round[n].box, .25, `he lands on its back at step ${n}`);
@@ -178,9 +181,9 @@ try {
     const states = run(), at = name => heard.find(h => h[1] === name)?.[0] ?? -1, seconds = async name => { const w = await readFile(new URL('../public/sfx/' + FILES[name], import.meta.url)); return w.readUInt32LE(w.indexOf('data') + 4) / w.readUInt32LE(28); };
     const warning = heard.filter(h => h[0] === states.indexOf('spout')), burst = heard.filter(h => h[0] > states.indexOf('leap') && h[0] < states.indexOf('under'));
     assert.ok(warning.length > 0 && warning.every(h => h[2] > .1), 'its spout is heard up on the deck'); for (const [, name, , rate] of warning) near(await seconds(name) / rate / STEP, 28, 3, `${name} swells for one beat`);
-    assert.ok(heard.some(h => h[0] === states.indexOf('leap')), 'a swish'); assert.ok(burst.length > 0 && burst.every(h => Math.abs(h[0] - states.indexOf('leap') - seen) <= 2), 'a burst when it comes through'); assert.equal(at('waterPlop'), states.indexOf('under'), 'and a plop');
+    assert.ok(heard.some(h => h[0] === states.indexOf('leap')), 'a swish'); assert.ok(burst.length > 0 && burst.every(h => Math.abs(h[0] - states.indexOf('leap') - seen) <= 1), 'a burst when it comes through'); assert.equal(at('waterPlop'), states.indexOf('under'), 'and a plop');
     for (const [, name] of heard) assert.ok(name === 'waterPlop' || FILES[name], `${name} is one of the game's sounds`);
     heard.length = 0; x.until('leap', 34); playEnemySound(x.e, 'recover', ear); assert.ok(heard.length > 0, 'and it squeaks when he lands on it'); Object.assign(sfx, { play: real.play, waterPlop: real.plop }); x.visual.dispose(); }
 
-  console.log(`Marlin look: ${(bytes / 1024).toFixed(0)} KB, ${triangles} triangles in ${meshes.length} meshes with every drop, ${out.ms.toFixed(3)} ms a step, spout ${highWater.toFixed(1)} m of ${DEPTH}, bursts at step ${seen}, back ${Math.max(...round.slice(28, 47).map(r => Math.abs(r.back - r.box))).toFixed(2)} m from where he lands, plume ${plume.toFixed(1)} m: all as it should be.`);
+  console.log(`Marlin look: ${(bytes / 1024).toFixed(0)} KB, ${triangles} triangles in ${meshes.length} meshes with every drop, ${out.ms.toFixed(3)} ms a step, spout ${highWater.toFixed(1)} m of ${DEPTH.toFixed(1)} (its head ${heads.map(h => h.toFixed(1)).join(' and ')} m over the deck), bursts at step ${seen}, back ${Math.max(...round.slice(28, 47).map(r => Math.abs(r.back - r.box))).toFixed(2)} m from where he lands, plume ${plume.toFixed(1)} m: all as it should be.`);
 } finally { await server.close(); }
