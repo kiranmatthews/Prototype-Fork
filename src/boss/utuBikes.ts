@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { emblemSheet, flagSheet, gangArt } from './utuInk';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial } from './utuPaint';
 
 // THE GANG'S MACHINES. Lash's long chopper, Torch's burner, and the Hog: four tractor wheels, a boar's face and a belly
@@ -12,7 +13,7 @@ export interface BikePlan { wheel: number; tyre: number; front: number; rear: nu
 export const BIKE_PLANS: Record<BikeKind, BikePlan> = {
   torch: { wheel: 1.35, tyre: .5, front: 2.9, rear: -2.5, seat: [-1.0, 2.2, 0], bars: [1.35, 3.3, .95], peg: [.3, .75, .8], track: 0, belly: .7 },
   lash: { wheel: 1.42, tyre: .4, front: 3.5, rear: -2.3, seat: [-1.05, 2.05, 0], bars: [1.5, 3.7, 1.0], peg: [1.1, .8, .7], track: 0, belly: .7 },
-  hog: { wheel: 2.35, tyre: 1.25, front: 3.9, rear: -3.9, seat: [-1.7, 5.3, 0], bars: [1.3, 7.4, 1.7], peg: [.6, 4.5, 1.7], track: 3.75, belly: 3.32 },
+  hog: { wheel: 2.35, tyre: 1.25, front: 3.9, rear: -3.9, seat: [-1.7, 5.3, 0], bars: [2.1, 8.75, 2.2], peg: [.6, 4.5, 1.7], track: 3.75, belly: 3.32 },
 };
 
 const CHROME = '#dfe4ea', STEEL = '#8d939d', IRON = '#3a383f', RUBBER = '#1d1b20', LEATHER = '#3a2520', GOLD = '#ffb629';
@@ -155,7 +156,8 @@ const FRAME: Record<BikeKind, () => UtuKit> = {
       for (const x of [3.9, -3.9]) k.add(new THREE.TorusGeometry(2.75, .3, 6, 20, 1.9), red, 'gloss', [x, 2.35, s * 3.6], [0, 0, .62], [1, 1, 3.2]).add(new THREE.TorusGeometry(2.86, .09, 5, 20, 1.9), CHROME, 'chrome', [x, 2.35, s * 4.5], [0, 0, .62]);
       // Four pipes a side, up and back, hot at the lip.
       for (let i = 0; i < 4; i++) { const x = 3.4 - i * .72; k.tube([[x, 5.6, s * .9], [x - .05, 5.5, s * 1.6], [x - .35, 6.2, s * 2.1], [x - 1.0, 7.5, s * 2.3]], .19, heated(x, x - 1.2), 'chrome', 9, 18).add(new THREE.TorusGeometry(.19, .045, 6, 12).rotateX(Math.PI / 2), '#ff7a2a', 'glow', [x - 1.0, 7.52, s * 2.3], [0, 0, .5]); }
-      k.tube([[1.7, 6.0, s * .4], [1.75, 7.2, s * .9], [1.6, 7.75, s * 1.5], [1.1, 7.35, s * 2.0]], .13, CHROME, 'chrome').rod([1.45, 7.62, s * 1.66], [1.0, 7.25, s * 2.1], .22, LEATHER, 'leather');
+      // Ape hangers: bars so tall that he hangs his arms from them.
+      k.tube([[2.5, 5.9, s * .35], [3.1, 7.2, s * .8], [3.35, 8.5, s * 1.35], [3.1, 9.1, s * 1.75], [2.5, 8.95, s * 2.1], [1.7, 8.6, s * 2.3]], .15, CHROME, 'chrome', 10, 30).rod([2.62, 8.99, s * 2.05], [1.6, 8.55, s * 2.32], .25, LEATHER, 'leather').rod([2.74, 9.03, s * 2.0], [2.62, 8.99, s * 2.05], .31, CHROME, 'chrome');
       k.rod([.6, 4.5, s * 1.5], [.6, 4.5, s * 2.3], .16, STEEL, 'steel');
     });
     // The engine: a V8 with a blower and three trumpets on it.
@@ -167,7 +169,7 @@ const FRAME: Record<BikeKind, () => UtuKit> = {
     k.add(new THREE.BoxGeometry(2.4, .5, 2.6), LEATHER, 'leather', [-1.7, 5.15, 0]).add(new THREE.CapsuleGeometry(.3, 2.0, 5, 12).rotateX(Math.PI / 2), LEATHER, 'leather', [-2.95, 5.7, 0], [0, 0, .2], [.9, 2.1, 1]);
     k.add(new THREE.BoxGeometry(2.6, .34, 3.4), IRON, 'steel', [-4.7, 5.25, 0]).add(new THREE.BoxGeometry(1.7, .3, 2.4), LEATHER, 'leather', [-4.7, 5.5, 0]);
     k.pair(s => k.add(new THREE.CapsuleGeometry(.3, .4, 5, 10), '#d8202f', 'glow', [-5.35, 4.6, s * 1.35], [0, 0, 0], [.4, .7, .8]));
-    k.rod([4.45, 4.6, -1.95], [4.2, 11.7, -1.95], .09, CHROME, 'chrome', .06).add(new THREE.SphereGeometry(.17, 10, 8), GOLD, 'chrome', [4.2, 11.8, -1.95]);
+    k.rod([-5.5, 4.6, -1.9], [-5.9, 13.3, -1.9], .11, CHROME, 'chrome', .07).add(new THREE.SphereGeometry(.2, 10, 8), GOLD, 'chrome', [-5.9, 13.45, -1.9]);
     // The boar: brow, snout, tusks, small mean eyes that are its lamps.
     k.add(new THREE.SphereGeometry(1, 20, 14), red, 'gloss', [5.0, 4.75, 0], [0, 0, -.1], [1.35, 1.05, 1.5]).add(new THREE.CylinderGeometry(.62, .92, 1.35, 18).rotateZ(-Math.PI / 2), red, 'gloss', [6.25, 4.45, 0], [0, 0, -.12]).add(new THREE.CylinderGeometry(.72, .72, .24, 18).rotateZ(-Math.PI / 2), CHROME, 'chrome', [6.95, 4.36, 0], [0, 0, -.12]).add(new THREE.CylinderGeometry(.6, .6, .1, 18).rotateZ(-Math.PI / 2), '#c98a84', 'skin', [7.08, 4.35, 0], [0, 0, -.12]);
     k.pair(s => {
@@ -181,21 +183,19 @@ const FRAME: Record<BikeKind, () => UtuKit> = {
   },
 };
 
-/** The gang's colours, streaming from the Hog's mast. (null with no page to draw on) */
-function warFlag(): THREE.Mesh | null {
+/** The gang's colours, streaming from the mast at the Hog's tail, where nobody can stand in front of them; and what they go
+ * by, on its flank. Both are dressed when the drawings are there. (null with no page to draw on) */
+const FLY = 5.6, HOIST = 3.74;
+function warFlag(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> | null {
   if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas'); c.width = 384; c.height = 256; const g = c.getContext('2d')!, W = 384, H = 256;
-  g.fillStyle = '#17141c'; g.beginPath(); g.moveTo(W, 0); g.lineTo(26, 8); for (let i = 0; i <= 10; i++) g.lineTo(i % 2 ? 34 + (i * 37) % 23 : 2 + (i * 53) % 17, 8 + i * 24); g.lineTo(W, H); g.fill();
-  g.fillStyle = '#b3202a'; g.fillRect(40, 18, W - 40, 9); g.fillRect(40, H - 27, W - 40, 9);
-  // A koala's skull over two crossed con rods.
-  const x = 205, y = 122, bone = '#efe6d2'; g.strokeStyle = bone; g.lineCap = 'round'; g.lineWidth = 17; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x - 88 * s, y + 74); g.lineTo(x + 88 * s, y - 34); g.stroke(); for (const e of [-1, 1]) { g.fillStyle = bone; g.beginPath(); g.arc(x + 90 * s * e, y + 20 - 55 * e, 17, 0, 7); g.fill(); g.fillStyle = '#17141c'; g.beginPath(); g.arc(x + 90 * s * e, y + 20 - 55 * e, 7, 0, 7); g.fill(); } }
-  const disc = (X: number, Y: number, a: number, b: number, color: string): void => { g.fillStyle = color; g.beginPath(); g.ellipse(X, Y, a, b, 0, 0, 7); g.fill(); };
-  for (const s of [-1, 1]) { disc(x + s * 62, y - 48, 34, 34, '#17141c'); disc(x + s * 62, y - 48, 29, 29, bone); disc(x + s * 62, y - 48, 15, 15, '#17141c'); } disc(x, y, 72, 62, '#17141c'); disc(x, y, 66, 57, bone); for (const s of [-1, 1]) disc(x + s * 29, y - 8, 17, 15, '#17141c'); disc(x, y + 14, 12, 21, '#17141c'); for (let i = -2; i <= 2; i++) { g.fillStyle = bone; g.fillRect(x + i * 15 - 6, y + 50, 12, 20); }
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.7, 16, 6).translate(-2.1, 0, 0), new THREE.MeshStandardMaterial({ map, alphaTest: .5, side: THREE.DoubleSide, roughness: .95 })); mesh.position.set(4.22, 10.2, -1.95); mesh.castShadow = true; mesh.name = 'Utu flag'; mesh.frustumCulled = false; return mesh;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(FLY, HOIST, 16, 6), new THREE.MeshStandardMaterial({ color: '#15121a', alphaTest: .5, side: THREE.DoubleSide, roughness: .95 })); mesh.position.set(-5.88, 11.3, -1.9); mesh.castShadow = true; mesh.name = 'Utu flag'; mesh.frustumCulled = false; mesh.visible = false; return mesh;
+}
+function flank(): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial> | null {
+  if (typeof document === 'undefined') return null;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); mesh.position.set(-3.45, 4.72, 2.03); mesh.rotation.set(-.12, 0, -.1); mesh.receiveShadow = true; mesh.name = 'Utu flank'; mesh.visible = false; return mesh;
 }
 function wave(g: THREE.BufferGeometry, t: number): void {
-  const a = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const col = i % 17, u = 1 - col / 16, y = (3 - Math.floor(i / 17)) * .45, w = Math.sin(t - u * 6.5 + y * .35); a.setXYZ(i, -u * 4.2 * (1 - .04 * w), y - u * u * .35 + u * .16 * Math.sin(t * .7 - u * 4), u * .55 * w); }
+  const a = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < a.count; i++) { const col = i % 17, u = 1 - col / 16, y = (3 - Math.floor(i / 17)) * HOIST / 6, w = Math.sin(t - u * 6.5 + y * .3); a.setXYZ(i, -u * FLY * (1 - .04 * w), y - u * u * .4 + u * .2 * Math.sin(t * .7 - u * 4), u * .6 * w); }
   a.needsUpdate = true; g.computeVertexNormals();
 }
 
@@ -214,7 +214,7 @@ export class UtuBike {
   private readonly faded: UtuMaterial | null = null;
   /** Every coat of paint on it. */
   get coats(): readonly UtuMaterial[] { return this.faded ? [this.material, this.faded] : [this.material]; }
-  private readonly flag: THREE.Mesh | null = null;
+  private readonly flag: ReturnType<typeof warFlag> = null; private readonly badge: ReturnType<typeof flank> = null;
   private readonly sill: HotSill | null = null;
   /** The Hog: how hot the pipe along the bottom of it is. */
   set sizzle(k: number) { if (this.sill) this.sill.heat = k; }
@@ -233,7 +233,8 @@ export class UtuBike {
     // ready to be seen through)
     if (p.track) this.faded = utuMaterial({ transparent: true });
     if (kind === 'hog') {
-      this.flag = warFlag(); if (this.flag) this.root.add(this.flag);
+      this.flag = warFlag(); this.badge = flank();
+      const { flag, badge } = this; if (flag && badge) { this.root.add(flag, badge); void gangArt().then(art => { if (!flag.parent) return; flag.material.map = flagSheet(art); flag.material.color.set('#ffffff'); badge.material.map = emblemSheet(art); const [, , w, h] = art.patch.boxes?.mascot ?? [0, 0, 1, 1]; badge.scale.set(1.12 * w / h, 1.12, 1); for (const m of [flag, badge]) { m.material.needsUpdate = true; m.visible = true; } }, () => {}); }
       this.root.add(utuMesh(legs(new UtuKit(), 1), this.faded!, 'hog legs'));
       this.sill = new HotSill(p.belly + .02, 5.05, 2.24); this.root.add(this.sill.group);
     }
@@ -283,7 +284,7 @@ export class UtuBike {
     this.sill?.present();
   }
 
-  dispose(): void { this.root.removeFromParent(); this.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.sill?.dispose(); if (this.flag) { const m = this.flag.material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } this.material.dispose(); this.faded?.dispose(); }
+  dispose(): void { this.root.removeFromParent(); this.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.sill?.dispose(); for (const m of [this.flag, this.badge]) if (m) { m.material.map?.dispose(); m.material.dispose(); } this.material.dispose(); this.faded?.dispose(); }
 }
 const _v = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4();

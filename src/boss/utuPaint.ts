@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { inkDeclared, inkLaid, type ArtUniforms } from './utuInk';
 
 // ONE COAT OF PAINT for the Utu Boys, their bikes, the slab and everything else on that road. The colour is in the
 // points: rgb the colour, with the light in the creases already in it; alpha says how the surface takes light. So each
@@ -40,21 +41,24 @@ export type UtuMaterial = THREE.MeshStandardMaterial & {
   dust: THREE.Vector3;
   /** How fur lies on this body at rest: past x, within z of the height y, it runs along the arm; w is the size of a tuft. */
   lie: THREE.Vector4;
+  /** The drawings laid on this body, if there are any (see utuInk.ts). */
+  art: ArtUniforms | null;
 };
 
-export function utuMaterial(options: THREE.MeshStandardMaterialParameters = {}): UtuMaterial {
+export function utuMaterial(options: THREE.MeshStandardMaterialParameters = {}, art: ArtUniforms | null = null): UtuMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMap: chromeSky(), envMapIntensity: 1, ...options }) as UtuMaterial;
   m.flash = new THREE.Vector4(1, 1, 1, 0);
   m.haze = new THREE.Vector4(1, 1, 1, 0);
   m.dust = new THREE.Vector3(0, -1.7, 5);
   m.lie = new THREE.Vector4(0, 0, 1e3, 1);
+  m.art = art; if (art) m.defines = { ...m.defines, UTU_ART: '' };
   m.onBeforeCompile = shader => {
-    shader.uniforms.utuRim = utuRim; shader.uniforms.utuFlash = { value: m.flash }; shader.uniforms.utuLie = { value: m.lie }; shader.uniforms.utuHaze = { value: m.haze }; shader.uniforms.utuDust = utuDust; shader.uniforms.utuLow = { value: m.dust };
+    shader.uniforms.utuRim = utuRim; shader.uniforms.utuFlash = { value: m.flash }; shader.uniforms.utuLie = { value: m.lie }; shader.uniforms.utuHaze = { value: m.haze }; shader.uniforms.utuDust = utuDust; shader.uniforms.utuLow = { value: m.dust }; if (m.art) Object.assign(shader.uniforms, m.art);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest; varying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvHigh = (modelMatrix * vec4(transformed, 1.)).y;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform vec3 utuRim; uniform vec4 utuFlash; uniform vec4 utuLie; uniform vec4 utuHaze; uniform vec3 utuDust; uniform vec3 utuLow; varying vec3 vRest; varying float vHigh;
+uniform vec3 utuRim; uniform vec4 utuFlash; uniform vec4 utuLie; uniform vec4 utuHaze; uniform vec3 utuDust; uniform vec3 utuLow; varying vec3 vRest; varying float vHigh;${inkDeclared}
 float utuHash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float utuNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
   return mix(mix(mix(utuHash(i), utuHash(i + vec3(1., 0., 0.)), f.x), mix(utuHash(i + vec3(0., 1., 0.)), utuHash(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(utuHash(i + vec3(0., 0., 1.)), utuHash(i + vec3(1., 0., 1.)), f.x), mix(utuHash(i + vec3(0., 1., 1.)), utuHash(i + vec3(1.)), f.x), f.y), f.z); }`)
@@ -64,7 +68,8 @@ diffuseColor.a = opacity;
 { vec3 q = vRest / utuLie.w; float g = 1.;
   if (vColor.a > .985) { bool out_ = abs(vRest.x) > utuLie.x && abs(vRest.y - utuLie.y) < utuLie.z; vec3 l = out_ ? vec3(q.x * 2.2, q.yz * 9.) : vec3(q.x * 9., q.y * 2.2, q.z * 9.); float a = utuNoise(l), b = utuNoise(l * 2.3 + 7.); g = .72 + .4 * a + .26 * b * b; }
   else if (vColor.a > .3 && vColor.a < .99) g = .88 + .24 * utuNoise(q * 7.) * (.6 + .4 * utuNoise(q * 23.));
-  diffuseColor.rgb *= g; }`)
+  diffuseColor.rgb *= g;${inkLaid}
+}`)
       .replace('#include <roughnessmap_fragment>', 'float utuGlow = 1. - step(.03, vColor.a), utuMetal = step(vColor.a, .3) * (1. - utuGlow); float roughnessFactor = utuMetal > .5 ? .1 + vColor.a * 1.4 : max(.12, (vColor.a - .3) / .7);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = utuMetal * .9;')
       .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined(USE_ENVMAP) && defined(STANDARD)\niblIrradiance = vec3(0.); radiance *= .1 + .9 * utuMetal;\n#endif')

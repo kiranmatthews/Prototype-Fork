@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { UTU_SLAB } from '../levels/utu-boys';
 import { UtuLight, type Chapter } from './utuLight';
 import { UtuRain } from './utuRain';
+import { draw, gangArt } from './utuInk';
 import { UtuKit, utuMaterial, utuMesh, type Paint, type UtuMaterial, type V3 } from './utuPaint';
 import { koalaOutline } from './utuProps';
 
@@ -224,7 +225,6 @@ function slabKit(): UtuKit {
 function slabTag(): THREE.Mesh | null {
   if (typeof document === 'undefined' || typeof Path2D === 'undefined') return null; // (a test has no paint)
   const W = 3456, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d')!; g.lineCap = g.lineJoin = 'round';
-  const blob = (x: number, y: number, r: number, color: string, a = 1): void => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r, r * .92, 0, 0, 7); g.fill(); g.globalAlpha = 1; };
   // Old colours underneath, half gone.
   for (let i = 0; i < 26; i++) { const x = hash(i, 71) * W, w = 90 + hash(i, 72) * 240; g.globalAlpha = .5; g.fillStyle = ['#5d3f94', '#3c6e58', '#8e3b57', '#b89a4a', '#46569a'][i % 5]; g.beginPath(); g.moveTo(x, H * .9); g.lineTo(x + 34, H * .1); g.lineTo(x + w, H * .1); g.lineTo(x + w - 34, H * .9); g.fill(); g.globalAlpha = 1; }
   // Fat letters, one stroke of the can each, on a 100-unit square.
@@ -235,10 +235,10 @@ function slabTag(): THREE.Mesh | null {
   };
   write('UTU BOYS', 1090, 24, 82, ['#fff3dc', '#ff6f9f']); write('UTU', 2790, 34, 66, ['#e8fbff', '#3fb8d8']); write('BOYS', 210, 38, 62, ['#fff0b8', '#f0862a']);
   for (let i = 0; i < 12; i++) { const x = 1100 + hash(i, 81) * 900; g.fillStyle = '#17131c'; g.fillRect(x, H * .8, 4, 6 + hash(i, 82) * 20); }
-  // A koala's face for a full stop.
-  const kx = 2150, ky = H * .53; for (const s of [-1, 1]) { blob(kx + s * 48, ky - 24, 27, '#17131c'); blob(kx + s * 48, ky - 24, 18, '#f1ead9'); blob(kx + s * 48, ky - 24, 9, '#e58aa8'); } blob(kx, ky, 53, '#17131c'); blob(kx, ky, 44, '#f1ead9'); for (const s of [-1, 1]) { g.strokeStyle = '#17131c'; g.lineWidth = 6; g.beginPath(); g.moveTo(kx + s * 28, ky - 20); g.lineTo(kx + s * 11, ky - 11); g.stroke(); blob(kx + s * 19, ky - 5, 6, '#17131c'); } g.fillStyle = '#17131c'; g.beginPath(); g.ellipse(kx, ky + 6, 10, 16, 0, 0, 7); g.fill();
-  // Knocked about by the road.
-  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 15; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); }
+  // Knocked about by the road; and what they go by, for a full stop, as soon as its drawing is there.
+  const knock = (from: number, to: number): void => { g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 900; i++) { const x = hash(i, 91) * W, y = hash(i, 92) ** .6 * H, r = 1 + hash(i, 93) ** 3 * 15; if (x < from || x > to) continue; g.globalAlpha = .75; g.beginPath(); g.ellipse(x, y, r * 1.7, r * .6, 0, 0, 7); g.fill(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; };
+  knock(0, W);
+  void gangArt().then(art => { const [x, y, w, h] = art.patch.boxes?.mascot ?? [0, 0, ...art.patch.view], k = H * .96 / h, at = 2140 - w * k / 2; draw(g, art.patch, at - x * k, H * .02 - y * k, art.patch.view[0] * k, art.patch.view[1] * k, 'mascot'); knock(at - 20, at + w * k + 20); map.needsUpdate = true; }, () => {});
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const geometry = new THREE.PlaneGeometry(S.half * 1.92, .86, 40, 1), mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ map, transparent: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false })); mesh.position.set(0, -.52, S.deep + .03); mesh.rotation.x = .12; mesh.name = 'Utu tag'; mesh.receiveShadow = true; return mesh;
 }
