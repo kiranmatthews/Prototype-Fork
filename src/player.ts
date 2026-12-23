@@ -28381,8 +28381,10 @@ export class Player {
     const chargeScale = this.charging && !on ? 0.55 : 1;
     const legacy = legacyTightropeReplay();
     const { deadZone, backSpeed, acceleration, braking } = RAIL_TIGHTROPE, walkSpeed = on?.speed ?? RAIL_TIGHTROPE.walkSpeed;
+    // (at a run, all of a stick that is held more along it than across it goes into going on: over to one side, ready to hop, he keeps his pace)
+    const push = on && along !== 0 ? stick.mag * Math.min(1, Math.abs(along / across)) : Math.abs(along);
     const effort = legacy ? (Math.abs(along) > 0.08 ? along : 0)
-      : Math.sign(along) * Math.max(0, Math.abs(along) - deadZone) / (1 - deadZone);
+      : Math.sign(along) * Math.max(0, push - deadZone) / (1 - deadZone);
     const requested = effort * (effort < 0 ? backSpeed : walkSpeed) * wobbleScale * chargeScale;
 
     // Slight slope feel: uphill is slightly steadier/slower, downhill a touch brisker.

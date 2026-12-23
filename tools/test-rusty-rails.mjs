@@ -62,7 +62,7 @@ class Pilot {
     if (on && this.t - this.landed < .13) return keep();
     if (p.state === 'dead' || p.isBailing) return { moveY: 1 };
     // (he ran off the deck with no Grind down and is walking the rail: on to his trucks)
-    if (p.tightropeWalking && !on) return { moveY: 1, grindHeld: this.tap(12) };
+    if (p.tightropeWalking && !on) return { moveX: 0, moveY: 1, grindHeld: this.tap(12) };
     if (d.finale) return this.last(d, d.finale, lane, on);
     if (d.mount) {
       const neck = d.stuck.find(one => one.index === d.mount.index), whip = Math.min(...(neck?.whips ?? []).filter(s => s > this.s - .5));
@@ -416,9 +416,9 @@ await withBlockworksRuntime(async r => {
     walk() {
       const whole = { deck: true, rails: [true, true, true], frame: true }, bare = { ...whole, deck: false }, forward = { moveY: 1 }, s = () => -p.pos.z, x = () => p.pos.x - boss.origin;
       const how = () => p.state === 'dead' ? cause : p.tightropeWalking ? 'walks' : p.state === 'ride' ? p.freeSkate ? 'rolls' : 'runs' : p.state;
-      // (twenty metres of deck before him; then three tiles bare, and two whole, over and over)
+      // (a run-up on the deck; then three tiles bare, and two whole, over and over)
       const start = (from, board, plan = tile => tile < 5 || (tile - 5) % 5 > 2 ? whole : bare) => {
-        at(1); boss.script = boss.idle(); boss.track.plan = plan; p.pos.x = p.prevPos.x = boss.origin + from; if (!board) p.pos.z = p.prevPos.z = -20;
+        at(1); boss.script = boss.idle(); boss.track.plan = plan; p.pos.x = p.prevPos.x = boss.origin + from; p.pos.z = p.prevPos.z = board ? -10 : -20;
         for (let i = 0; board && !(i > 60 && p.grounded) && i < 120; i++) step({ ...forward, jumpHeld: i < 42 });
       };
       const to = (line, sample = forward) => { for (let i = 0; i < 60 * 6 && s() < line && p.state !== 'dead'; i++) step(sample); };
@@ -437,12 +437,12 @@ await withBlockworksRuntime(async r => {
       // From the rail: on along it, over to the next, and on to his trucks from the air and from his feet.
       start(0); to(44); hop(); assert.equal(how(), 'walks', 'he comes down on the rail he hopped from'); assert.ok(Math.abs(x()) < .01 && p.speed > 8.9); for (let i = 0; i < 30; i++) step(forward); assert.equal(how(), 'walks', 'and goes on');
       step({ ...forward, grindHeld: true }); step({ ...forward, grindHeld: true }); assert.equal(how(), 'grind', 'Grind puts him on his trucks');
-      start(0); to(44); hop({ moveX: .5, moveY: .85 }); assert.equal(how(), 'walks', 'with the stick over it is the next rail'); to(s() + 4); assert.ok(Math.abs(x() - laneX(2)) < .01, `(${round(x())})`);
+      const over = { moveX: .6, moveY: .8 }; start(0); to(44); for (let i = 0; i < 20; i++) step(over); assert.ok(how() === 'walks' && p.speed > 8.9, 'with the stick over he keeps his pace'); hop(over); assert.equal(how(), 'walks', 'and a hop takes him to the next rail'); to(s() + 4); assert.ok(Math.abs(x() - laneX(2)) < .01, `(${round(x())})`);
       start(0); to(44); hop(forward, { ...forward, grindHeld: true }); assert.equal(how(), 'grind', 'and with Grind down he comes down grinding');
       // Nothing she does is only for a man on his trucks: her tail takes him up off his feet, and at a run he outruns her head.
       at(3); to(26); assert.equal(how(), 'walks'); boss.script = boss.finale.reach(); for (let i = 0; i < 60 * 8 && !d.finale.on; i++) step(forward); assert.ok(d.finale.on, `he runs up on to her tail (he ${how()})`);
       at(3); boss.script = boss.finale.play(false, true); let ran = 0; const dead = p.totalDeaths; run(new Runner(r), 30, () => { ran += how() === 'walks' ? dt : 0; return d.beat === 'curtain' || p.state === 'dead'; });
-      assert.equal(p.totalDeaths, dead, `on foot he gets away from her head (${cause} after ${round(ran)} s on the rails)`); assert.ok(ran > 3, `most of it on the rails (${round(ran)} s)`); report.ran = round(ran);
+      assert.equal(p.totalDeaths, dead, `on foot he gets away from her head (${cause} after ${round(ran)} s on the rails)`); assert.ok(ran > 3, `and runs her rails on the way (${round(ran)} s)`); report.ran = round(ran);
     },
   };
   for (const scene of Object.values(scenes)) scene();
