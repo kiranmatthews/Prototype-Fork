@@ -153,10 +153,10 @@ export class LaneMarks {
   }
 }
 
-/** A ring thrown out by a hit, facing the lens. */
+/** A ring thrown out by a hit, facing the lens: where that was, or going down the line at `along` m/s with whoever made it. */
 export class HitRing {
   private readonly mesh: THREE.Mesh;
-  private age = 1; private span = .4; private size = 6;
+  private age = 1; private span = .4; private size = 6; private along = 0;
   constructor(parent: THREE.Object3D) {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false,
       uniforms: { uAge: { value: 0 }, uColor: { value: new THREE.Color(1, .9, .6) } },
@@ -167,10 +167,10 @@ export class HitRing {
           gl_FragColor = vec4(uColor * (ring + ray * 0.8) * (1.0 - uAge) * step(r, 1.0), 1.0); }` }));
     this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.name = 'Hit ring'; parent.add(this.mesh);
   }
-  fire(x: number, y: number, z: number, size: number, span = .4, color: THREE.ColorRepresentation = 0xffe6a0): void {
-    this.mesh.position.set(x, y, z); this.size = size; this.span = span; this.age = 0; ((this.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color).set(color);
+  fire(x: number, y: number, z: number, size: number, span = .4, color: THREE.ColorRepresentation = 0xffe6a0, along = 0): void {
+    this.mesh.position.set(x, y, z); this.size = size; this.span = span; this.along = along; this.age = 0; ((this.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color).set(color);
   }
-  update(dt: number): void { this.age = Math.min(1, this.age + dt / this.span); }
+  update(dt: number): void { this.age = Math.min(1, this.age + dt / this.span); this.mesh.position.z -= this.along * dt; }
   present(): void {
     this.mesh.visible = this.age < 1; if (!this.mesh.visible) return;
     this.mesh.scale.setScalar(this.size); (this.mesh.material as THREE.ShaderMaterial).uniforms.uAge.value = 1 - (1 - this.age) ** 2;
@@ -192,12 +192,14 @@ export class RippleGlow {
   constructor(parent: THREE.Object3D) {
     const card = new THREE.PlaneGeometry(2, 2); card.setAttribute('heat', this.heat);
     this.mesh = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, fog: false, uniforms: { uHop: { value: HOP } },
-      // (drawn nearer than it is, and no bigger for it: a card in the middle of a thing is cut through by it, and shows it)
-      vertexShader: `attribute float heat; varying vec2 vAt; varying float vHeat;
+      // (drawn nearer than it is, and no bigger for it: a card in the middle of a thing is cut through by it, and shows it. And it goes out towards
+      // the ground it stands on: that would cut it off in a hard straight line)
+      vertexShader: `attribute float heat; varying vec2 vAt; varying float vHeat, vOver;
         void main(){ vAt = position.xy; vHeat = heat; vec4 c = modelViewMatrix * (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0));
-          c.xy += position.xy * instanceMatrix[0].x; c.xyz *= 1.0 + instanceMatrix[1].y / c.z; gl_Position = projectionMatrix * c; }`,
-      fragmentShader: `varying vec2 vAt; varying float vHeat; uniform vec3 uHop;
-        void main(){ float q = dot(vAt, vAt); if (q >= 1.0) discard; float a = (1.0 - q) * (1.0 - q) * vHeat * 0.75;
+          c.xy += position.xy * instanceMatrix[0].x; c.xyz *= 1.0 + instanceMatrix[1].y / c.z; gl_Position = projectionMatrix * c;
+          vOver = cameraPosition.y + dot(viewMatrix[1].xyz, c.xyz) - instanceMatrix[2].z; }`,
+      fragmentShader: `varying vec2 vAt; varying float vHeat, vOver; uniform vec3 uHop;
+        void main(){ float q = dot(vAt, vAt); if (q >= 1.0) discard; float a = (1.0 - q) * (1.0 - q) * vHeat * 0.75 * smoothstep(0.0, 1.1, vOver);
           gl_FragColor = vec4(uHop, 1.0);
           #include <colorspace_fragment>
           gl_FragColor = vec4(gl_FragColor.rgb * a, a * 0.8); }` }), GLOWS);
@@ -205,10 +207,11 @@ export class RippleGlow {
     parent.add(this.mesh); this.present();
   }
 
-  /** One at a point, `size` metres to its edge, `heat` 0..1, and `nearer` metres on this side of it, or behind it. Lit only while it is asked for every frame. */
-  at(point: THREE.Vector3, size: number, heat: number, nearer = 1): void {
+  /** One at a point, `size` metres to its edge, `heat` 0..1, and `nearer` metres on this side of it, or behind it; `ground`: how high what it stands on is,
+   * if it stands on anything. Lit only while it is asked for every frame. */
+  at(point: THREE.Vector3, size: number, heat: number, nearer = 1, ground = -1e3): void {
     if (heat < .02 || this.count >= GLOWS) return;
-    this.heat.setX(this.count, heat); this.mesh.setMatrixAt(this.count++, _m.makeScale(size, nearer, 1).setPosition(point));
+    this.heat.setX(this.count, heat); this.mesh.setMatrixAt(this.count++, _m.makeScale(size, nearer, ground).setPosition(point));
   }
 
   /** One for each ripple in a snake that has been presented: all of it on this side of the ripple, and never on this side of him. */

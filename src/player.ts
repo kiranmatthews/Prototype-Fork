@@ -1149,6 +1149,12 @@ const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
 const _hopEnd = new THREE.Vector3(); // Player.lineAhead
 /** How much quicker across than a full side hop he may go to come down on another line (`Rail.hopsTo`): at a tap that reaches 4.3 m. */
 const HOP_REACH = 1.7;
+/** How long after he has left a line that says where a hop comes down the stick still says which (s): what it takes to go from one side right over to the other. */
+const HOP_HEARD = .1;
+/** Where such a line runs out under him: how long the stick is the needle's yet, and turns nobody (s). He is down beyond it before he can have seen that it is over. */
+const LINE_OVER = .3;
+/** Off such a line a stick pushed forward and aside at once, or two keys, is as far over as one pushed aside alone: as they are read, the two share a whole push between them. */
+const cornered = (x: number, y: number): number => Math.hypot(x, y) / Math.max(Math.abs(x), Math.abs(y), 1e-6);
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
 /** The crawl was first paced at 3.5 m/s, and three of its rules were written as plain speeds against that:
  * 1.2 m/s for a held Circle to be wholly the crawl and no longer part crouch, 1.5 m/s of travel before the
@@ -3286,6 +3292,10 @@ export class Player {
   private grindAirTrickCompleted = false; // completed deck trick in this flight; landing owns its payout
   private grindAirLat = 0;
   private grindSpinInput = 0; // pre-held transfer direction must be released before it spins
+  /** Off a line that says where a hop comes down (`Rail.hopsTo`): how long yet the stick is heard (s), the height he left it at, and how long the hop is to last (s). */
+  private hopHeardT = 0; private hopFromY = 0; private hopSpan = 0;
+  /** ...and off the end of one, without a hop: how long yet it is the needle that the stick is for (s). */
+  private lineOverT = 0;
   private grindExitLine = 0; // side-on line: the travel sign of the rail just left (the stick that way never spins its exit air)
   private readonly grindJumpInput = new THREE.Vector2();
   private floatAir = false; // this air left the ground off a ramp/kicker/slope: fall at rampFallGravity (ballistic), not the flat-ollie snap
@@ -6686,6 +6696,8 @@ export class Player {
   }
   /** Behind the loading screen of a level whose first spin must not stutter. */
   warmSpin(on: boolean): void { this.spinEffects?.warm(on); }
+  /** The same for the first time he gets on his board, and for the mark of where he is to come down. */
+  warmBoard(on: boolean): void { if (this.boardG) this.boardG.visible = on || this.freeSkate; this.floorX.visible = on; }
 
   /** A frozen surface in the player's local metre frame for the Spin Lab. */
   captureSpinSmearSource(spinPose = true): THREE.Group {
@@ -14239,6 +14251,8 @@ export class Player {
       }
     }
 
+    if (this.hopHeardT > 0) this.hearHop(dt, level);
+    if (this.lineOverT > 0) this.lineOverT = this.grindExitAir ? this.lineOverT - dt : 0;
     const railTransferAir = !railRagdoll && this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
     if (!railRagdoll) {
       this.pos.addScaledVector(this.axisF, this.speed * travelDt);
@@ -18922,6 +18936,7 @@ export class Player {
       this.completeGrindosaurusRun(rail, level);
       const perfect = this.perfectGrindRun(rail, level);
       this.exitGrind(2.5, level);
+      if (rail.hopsTo) this.lineOverT = LINE_OVER;
       if (perfect) this.applyPerfectGrind();
       return;
     }
@@ -18980,7 +18995,11 @@ export class Player {
         transfer,
         true,
       );
-      if (rail.hopsTo) this.aimHop(rail, level);
+      if (rail.hopsTo) {
+        this.hopFromY = this.pos.y; this.hopSpan = 0;
+        const to = this.aimHop(rail, level, this.grindAirLat * cornered(this.rawInput.moveX, this.rawInput.moveY));
+        this.hopHeardT = to && to !== rail ? 0 : HOP_HEARD;
+      }
       if (perfect) this.applyPerfectGrind();
       // grind exits are board airs: no somersault
       return true;
@@ -18988,16 +19007,21 @@ export class Player {
     return false;
   }
 
-  /** A hop off a line with a drop beside it (`Rail.hopsTo`), as he leaves it: the sideways pace that has him over one of its lines as he
-   * comes down to it. With the stick in the middle that is the one he left, for as long as it runs on under him. */
-  private aimHop(from: Rail, level: Level): void {
+  /** A hop off a line with a drop beside it (`Rail.hopsTo`): the sideways pace that has him over one of its lines as he comes down to it, the nearest to where `lat` (m/s)
+   * would take him. With the stick in the middle that is the one he left, for as long as it runs on under him. Which it is; or null where none is named, and he goes as `lat` has it. */
+  private aimHop(from: Rail, level: Level, lat: number): Rail | null {
+    if (this.vVel <= 0) return from;
     const { pos, axisF, axisL, speed } = this, dt = CONST.fixedStep, high: number[] = [];
     // (how high he will be at each step of it: up, down again, and on down to a line that has fallen away)
     for (let v = this.vVel, y = 0; high.length < 80; high.push(y)) { v = this.airFallSpeed(v - this.airGravityAt(v) * dt, dt); y += v * dt; }
-    const top = high.indexOf(Math.max(...high)), flat = (high.findIndex((y, n) => n > top && y <= 0) + 1) * dt, ahead = speed * flat, stick = this.grindAirLat * flat; // (m along the line, and across it)
+    const top = high.indexOf(Math.max(...high)), left = (high.findIndex((y, n) => n > top && pos.y + y <= this.hopFromY) + 1) * dt;
+    this.hopSpan ||= left;
+    const ahead = speed * left, stick = lat * this.hopSpan; // (m along the line, and across it)
     const under = this.queryGround(level, axisF.x * ahead + axisL.x * stick, axisF.z * ahead + axisL.z * stick);
-    let best = Infinity;
-    for (const rail of from.hopsTo!(under !== null && pos.y - under.y < 4)) {
+    const lines = from.hopsTo!(under !== null && pos.y - under.y < 4);
+    if (!lines.length) { this.grindAirLat = lat; return null; }
+    let best = Infinity, to = from;
+    for (const rail of lines) {
       if (!rail.grindable || (stick === 0 && rail !== from)) continue;
       // (it may bend, and climb to meet him or fall away)
       for (let n = top; n < high.length; n++) {
@@ -19006,10 +19030,11 @@ export class Player {
         if (pos.y + high[n] > at.y + CONST.railRideHeight) continue;
         const off = Math.abs(at.across - stick);
         // (with the one he left he goes round its bends, however sharp; to another he can only hop)
-        if (n > top && off < best && (rail === from || Math.abs(at.across) < t * TUNING.grindTransferSpeed * HOP_REACH)) { best = off; this.grindAirLat = at.across / t; }
+        if (n > top && off < best && (rail === from || Math.abs(at.across) < t * TUNING.grindTransferSpeed * HOP_REACH)) { best = off; to = rail; this.grindAirLat = at.across / t; }
         break;
       }
     }
+    return to;
   }
 
   /** Where a rail is, `ahead` metres on along the way he faces: how far to his side, and how high. */
@@ -19022,6 +19047,18 @@ export class Player {
       return { across: (x - pos.x) * axisL.x + (z - pos.z) * axisL.z, y };
     }
     return null;
+  }
+
+  /** Just off such a line, and going straight up or not far aside: the stick may be on its way over yet. The thumb that is to send him across was righting the needle
+   * on the other side, and the one on Jump was quicker. (On every other rail a direction that comes with the release is the trick's, not the hop's.) */
+  private hearHop(dt: number, level: Level): void {
+    this.hopHeardT -= dt;
+    const from = this.grindExitAir ? this.lastRail : null, side = from?.hopsTo ? this.grindJumpSide(level, this.rawInput.moveX, this.rawInput.moveY, this.axisF) : 0;
+    if (!side) return;
+    const was = this.grindAirLat, lat = side * cornered(this.rawInput.moveX, this.rawInput.moveY) * TUNING.grindTransferSpeed * .8, to = this.aimHop(from!, level, lat);
+    if (to === from || (!to && Math.abs(lat) <= Math.abs(was))) { this.grindAirLat = was; return; }
+    if (to) this.hopHeardT = 0;
+    this.grindSpinInput = Math.sign(this.rawInput.moveX);
   }
 
   private stepFinished(dt: number, level: Level): void {
@@ -19582,8 +19619,7 @@ export class Player {
     this.grindCrate = best;
   }
 
-  private grindJumpSide(level: Level, x: number, y: number): number {
-    const t = this.grindRail!.tangentAt(this.grindT).multiplyScalar(this.grindDir);
+  private grindJumpSide(level: Level, x: number, y: number, t = this.grindRail!.tangentAt(this.grindT).multiplyScalar(this.grindDir)): number {
     const length = Math.hypot(t.x, t.z);
     if (length < 0.05) return 0;
     const camera = this.boardInputBasis(level);
@@ -20159,6 +20195,8 @@ export class Player {
       if (direction === turn || (pipe !== null && Math.abs(pipe.crossCoord(this.pos.x, this.pos.z) - pipe.cross) < pipe.lipX)) return 0;
       this.lipRollOff.turn = 0;
     }
+    // Nor does the stick that was on the needle turn him where a line of that kind runs out (`Rail.hopsTo`): it has to come back first.
+    if (this.grindExitAir && this.lineOverT > 0) { this.grindSpinInput = direction; return 0; }
     if (this.grindExitAir && this.grindSpinInput !== 0) {
       if (direction === this.grindSpinInput) return 0;
       this.grindSpinInput = 0;

@@ -360,6 +360,8 @@ export class GorgonTrack {
   /** The lane this rail is the line of, or -1. */
   laneOfRail(rail: Rail | null): number { return this.lanes.findIndex(line => line.owns(rail)); }
   isEdge(rail: Rail | null): boolean { return this.edges.some(line => line.owns(rail)); }
+  /** How fast the needle goes on all there is of it to grind, of an ordinary bar's pace. */
+  set needle(pace: number) { for (const line of [...this.lanes, ...this.edges]) for (const rail of line.rails) rail.needlePace = pace; }
 
   // ---------------------------------------------------------- the breaking --
 

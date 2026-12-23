@@ -13,10 +13,14 @@ export const follow = (rate: number, dt: number): number => 1 - Math.exp(-rate *
 export const backOut = (t: number): number => { const k = clamp(t, 0, 1) - 1; return 1 + k * k * (2.7 * k + 1.7); };
 export const wrap = (i: number, n: number): number => ((i % n) + n) % n;
 
+/** How fast the needle goes on a line of hers, of an ordinary bar's pace; and in the finale, where he has the most to look at and the least to put a foot on. Half a minute in, with no hands,
+ * it is over from a nudge in 3.3 s there, as it is on her hair; at half pace it was in 2.9. (Riders who look away from it a second and a half in four, or go the wrong way first three times
+ * in ten: of sixteen, one got through the finale at the first try at .5, six at this, and fourteen at .38. One who does nothing about it is in the sea every eleven seconds.) */
+export const NEEDLE = .5, LAST_NEEDLE = .44;
 /** A line of hers is ridden for a minute and more on end, and what is to be watched is her, not the needle. On all of them
  * it goes at half an ordinary bar's pace, and a hop's direction may be let go of late; `wobble` is how restless it still is.
  * (Measured with a thumb a fifth of a second late that pushes too long: without these it never got through a round.) */
-export function steady(rail: Rail, wobble: number): void { rail.wobble = wobble; rail.needlePace = .5; rail.catchEase = 1.2; }
+export function steady(rail: Rail, wobble: number): void { rail.wobble = wobble; rail.needlePace = NEEDLE; rail.catchEase = 1.2; }
 
 /** A small seeded random (xorshift): a fight replays the same from the same inputs. */
 export class Dice {
