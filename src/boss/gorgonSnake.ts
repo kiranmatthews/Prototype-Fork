@@ -322,7 +322,8 @@ export class Snake {
   mend(): void { for (let i = 0; i < this.beads; i++) { this.burst[i] = false; this.swell[i] = 1; } this.stone = this.drain = this.flash = 0; this.glow = 0; this.girth = 1; this.humps.length = 0; this.holes.length = 0; this.headless = false; this.alarm = this.hood = this.fire = 0; this.headYaw = this.headPitch = this.headRoll = 0; }
 
   step(dt: number): void {
-    for (let i = 0; i < this.beads; i++) if (this.burst[i] && this.swell[i] > 0) this.swell[i] = Math.max(0, this.swell[i] - dt * 9);
+    // (it swells for two steps, and is gone: shrinking to nothing, the last of a head was a pin's)
+    for (let i = 0; i < this.beads; i++) if (this.burst[i] && this.swell[i] > 0) this.swell[i] = this.swell[i] > 1.3 ? 0 : this.swell[i] + dt * 12;
     this.flash = Math.max(0, this.flash - dt * 5);
   }
 
@@ -387,7 +388,7 @@ export class Snake {
     if (this.headPitch) this.head.rotateX(-this.headPitch);
     if (this.headRoll) this.head.rotateZ(this.headRoll);
     const last = this.beads ? this.swell[this.beads - 1] : 1;
-    this.head.scale.setScalar(this.headScale * this.girth * (last < 1 ? last : 1)); this.head.visible = last > .02 && !this.headless;
+    this.head.scale.setScalar(this.headScale * this.girth * last); this.head.visible = last > 0 && !this.headless;
     this.jawPivot.rotation.x = this.gape * .95;
     const headStone = this.stone >= .98 ? 1 : 0;
     this.skin.living.uStone.value = headStone; this.skin.living.uFlash.value = this.flash * .7;
