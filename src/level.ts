@@ -123,6 +123,7 @@ import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
 import { ToonPark, toonParkTakes, validToonPaint, validToonPark, type ToonParkData } from "./toonPark";
+import { validCopies, type PartCopy } from "./parkKit/copies";
 import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -1141,6 +1142,7 @@ export interface CustomComponent {
   color?: string; // '#rrggbb' tint for surfaces, rocks, pits and procedural thorns
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
   paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
+  copies?: PartCopy[]; // a painted mesh of a level with a `toonPark`: where the same part stands again, seen and ridden like the first (parkKit/copies.ts)
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
   grp?: number; // innermost editor group id — groups wire '!' crates to their outlines
@@ -3005,7 +3007,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
-  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
+  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
   "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
@@ -3628,6 +3630,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       return null;
     if (component.paint !== undefined && (source.toonPark !== undefined ? component.t !== "mesh" || !validToonPaint(component.paint)
       : !wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
+    if (component.copies !== undefined && (source.toonPark === undefined || component.t !== "mesh" || component.paint === undefined || component.outOfBounds || component.lethal ||
+      !validCopies(component.copies))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
@@ -3714,8 +3718,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const triangles = (component.indices?.length ?? vertexCount) / 3;
       if (component.grindTopTriangles !== undefined && (!Number.isSafeInteger(component.grindTopTriangles) ||
           component.grindTopTriangles < 0 || component.grindTopTriangles > triangles)) return null;
-      meshVertices += vertexCount;
-      meshTriangles += triangles;
+      const times = 1 + (component.copies?.length ?? 0);
+      meshVertices += vertexCount * times;
+      meshTriangles += triangles * times;
       if (meshVertices > 400_000 || meshTriangles > 400_000) return null;
       // Explicit buffers have their own vertex/face cap. Procedural expansion
       // is still charged to MAX_GENERATED_SAMPLES below.

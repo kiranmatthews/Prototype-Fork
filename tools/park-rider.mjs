@@ -59,7 +59,7 @@ export function ride(park, { seconds = 5, control, stop, ...start }) {
     for (const k of Object.keys(held)) { const on = !!want[k]; input[`${k}Held`] = on; if (on && !held[k]) input[`${k}Pressed`] = true; if (!on && held[k] && k === 'jump') input.jumpReleased = true; held[k] = on; }
     p.rawInput = input; p.step(dt, input, level); level.update(dt); input.consumeEdges();
     chase.afterStep(p); chase.update(lens, dt, p.pos, p, level, input, 1); p.camDir.copy(chase.heading);
-    const row = { t: t + dt, x: p.pos.x, y: p.pos.y, z: p.pos.z, v: p.speed, vVel: p.vVel, grounded: p.grounded, foot: !p.freeSkate, vert: !!p.vertAir, manual: !!p.manualing, bail: !!p.isBailing, rail: p.grindRail ? level.rails.indexOf(p.grindRail) : -1, hx: p.axisF.x, hz: p.axisF.z, dead: (p.totalDeaths ?? 0) > deaths, ground: p.groundHit?.name ?? null };
+    const row = { t: t + dt, x: p.pos.x, y: p.pos.y, z: p.pos.z, v: p.speed, vVel: p.vVel, grounded: p.grounded, foot: !p.freeSkate, vert: !!p.vertAir, manual: !!p.manualing, bail: !!p.isBailing, rail: p.grindRail ? level.rails.indexOf(p.grindRail) : -1, hx: p.axisF.x, hz: p.axisF.z, dead: (p.totalDeaths ?? 0) > deaths, ground: p.groundHit ? p.groundHit.mesh?.name ?? p.groundHit.name : null };
     if (park.film) { row.eye = lens.position.toArray(); row.aim = lens.getWorldDirection(new THREE.Vector3()).toArray(); row.fov = lens.fov; }
     rows.push(row); const say = what => events.push({ t: row.t, what, x: row.x, y: row.y, z: row.z, v: row.v });
     if (row.bail && !was.bail) say('bail'); if (row.dead && !was.dead) say('death'); if (row.foot && was.foot === false) say('on foot'); if (row.rail >= 0 && !(was.rail >= 0)) say('grind'); was = row;

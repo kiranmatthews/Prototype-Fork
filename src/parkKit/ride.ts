@@ -90,14 +90,15 @@ function strips(corners: number[], faces: readonly number[]): number[] {
   return out;
 }
 
-export function packPark(components: readonly CustomComponent[], water: readonly PackedWater[] = [], land: readonly PackedBox[] = []): PackedPark {
+/** `madeOf` tells what a paint is made of. A body is what most of its floor is. */
+export function packPark(components: readonly CustomComponent[], water: readonly PackedWater[] = [], land: readonly PackedBox[] = [], madeOf?: (paint: string) => string): PackedPark {
   const S = RIDER_SCALE, floats: number[] = [], indices: number[] = [];
-  const bodies = new Map<string, { vert: boolean; rock: boolean; ids: Map<string, number>; corners: number[]; faces: number[]; walls: number[] }>(); // (`walls`: its faces that are drawn to be ridden up)
+  const bodies = new Map<string, { vert: boolean; rock: boolean; made: Map<string, number>; ids: Map<string, number>; corners: number[]; faces: number[]; walls: number[] }>(); // (`walls`: its faces that are drawn to be ridden up)
   components.forEach((c, index) => {
     if (!isParkGround(c)) return;
     const key = c.nm ? `${c.grp ?? 0}:${c.nm}` : `part ${index}`;
     let body = bodies.get(key);
-    if (!body) bodies.set(key, body = { vert: false, rock: false, ids: new Map(), corners: [], faces: [], walls: [] });
+    if (!body) bodies.set(key, body = { vert: false, rock: false, made: new Map(), ids: new Map(), corners: [], faces: [], walls: [] });
     if (c.vert) body.vert = true; else if (c.vert === false) body.rock = true;
     const { vertices: v = [], indices: f = Array.from({ length: v.length / 3 }, (_, i) => i) } = c, a = (c.yaw ?? 0) * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), s = c.s ?? [1, 1, 1], ids: number[] = [];
     for (let i = 0; i < v.length; i += 3) {
@@ -107,17 +108,21 @@ export function packPark(components: readonly CustomComponent[], water: readonly
       if (id === undefined) { body.ids.set(place, id = body.ids.size); body.corners.push(at[0] * S, at[1] * S, at[2] * S); }
       ids.push(id);
     }
+    let floor = .001;
     for (let i = 0; i + 2 < f.length; i += 3) {
       const [p, q, r] = [ids[f[i]], ids[f[i + 1]], ids[f[i + 2]]];
-      if (p !== q && q !== r && r !== p) (c.vert ? body.walls : body.faces).push(p, q, r);
+      if (p === q || q === r || r === p) continue;
+      (c.vert ? body.walls : body.faces).push(p, q, r);
+      const on = (corner: number, k: number): number => body.corners[corner * 3 + k] - body.corners[p * 3 + k]; floor += Math.max(0, on(q, 2) * on(r, 0) - on(q, 0) * on(r, 2));
     }
+    if (madeOf) { const what = madeOf(c.paint!); body.made.set(what, (body.made.get(what) ?? 0) + floor); }
   });
   const colliders = [...bodies].filter(([, body]) => body.faces.length + body.walls.length).map(([name, body]) => {
     // (a wall that is ridden up keeps its own ends: its curve is measured in them)
     const cut = body.vert ? [...body.walls, ...body.faces] : strips(body.corners, body.faces), from: [number, number] = [floats.length, body.corners.length], faces: [number, number] = [indices.length, cut.length];
     for (const n of body.corners) floats.push(n);
     for (const n of cut) indices.push(n);
-    return { name, mirrored: false, ramp: body.vert, ...(body.vert ? { walls: body.walls.length } : {}), ...(body.rock && !body.vert ? { rock: true } : {}), moving: false, position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number], vertices: from, indices: faces };
+    return { name, mirrored: false, ramp: body.vert, ...(body.vert ? { walls: body.walls.length } : {}), ...(body.rock && !body.vert ? { rock: true } : {}), ...(body.made.size ? { surface: [...body.made].reduce((a, b) => b[1] > a[1] ? b : a)[0] } : {}), moving: false, position: [0, 0, 0] as [number, number, number], rotation: [0, 0, 0, 1] as [number, number, number, number], vertices: from, indices: faces };
   });
   // The archive lists its lines with the opposite Z to its solids.
   const lines = components.filter(isParkLine).map(c => {
