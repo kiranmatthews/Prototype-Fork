@@ -27,7 +27,8 @@ Published packs use `{ "v": 2, "levels": [<entry>, ...] }`; each entry requires 
 
 A `wallpath` may set `containment: true` to act as a course boundary. Its contacts
 resolve together after ordinary collisions, including adjoining corner faces.
-Containment walls cannot be grabbed or acquired as wallrides. Use `closed: true`
+Containment walls cannot be grabbed or acquired as wallrides, and nobody who jumps
+up into a wide floor is drawn through one to the floor's far side. Use `closed: true`
 for a complete perimeter, and `invisible: true` to keep the collision shell out
 of gameplay rendering. The editor displays such a shell as a wireframe ghost;
 its **contain player** checkbox controls this field. The wall still uses the
@@ -37,6 +38,18 @@ A box `wall` may set `containment: true` too (**no wallrides** in the editor). I
 stays the ordinary collider it is, but no wallride takes hold of it. Use it for
 the unseen walls that hold a side view to its line: beside a plain `invisible`
 one, a rider who holds Grind and faces it rides along thin air.
+
+A wallride starts on the face he has met. Only a wall less than 2.2 m thick is
+ridden along its long side whichever part of it he meets. In a side view, a `zone`
+with `sideOn`, no face that stands across the line is ridden, since the ride would
+lead out of the picture.
+
+## Steep ground met at speed
+
+At 23 m/s he moves 0.38 m in one step, and a face of 55 degrees rises 0.55 m in that. The ordinary landing check can find him
+under it then, and he goes through. A solid `mesh` may set `sweptLanding: true`: each step of a flight is then swept against its
+slopes (10 to 78 degrees), and he comes down where he meets one, on his way up as well, and in the middle of a fall. Use it for
+carved banks, steep ramps and the ends of a pipe. A `vertramp` does this without being asked, unless it has `vert: false`.
 
 ## Side-on pipes
 
@@ -208,10 +221,10 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | --- | ---: |
 | Single file, UTF-8 bytes before parsing | 32 MiB |
 | Published pack / local store | 96 MiB |
-| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters |
+| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters. A library that does not fit is stored packed, which takes a tenth to a fifth of that |
 | Levels in a pack | 128 |
 | Components in one level | 10,000 |
-| Dynamic hazard/enemy/animated mechanism components combined | 1,024 |
+| Dynamic hazard/enemy/animated mechanism components combined, pieces with `cue` or `turning` included | 1,024 |
 | Crates / legacy outlines / metal crates combined | 2,048 |
 | Checkpoints | 128 |
 | Crate × checkpoint snapshots | 250,000 entries |
@@ -224,6 +237,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Polygon/rotated-slab collision scan estimate | 2,000,000 edge visits; also charged at 4 units per visit to the combined work budget |
 | Vertices / triangles on one native mesh component | 4,096 / 4,096 |
 | Native mesh vertices / triangles across the level | 400,000 / 400,000 |
+| Commas and colons in one file | 6,000,000 |
 | Terrain-support ray probes × component count | 2,000,000 |
 | Terrain-support coarse raw triangle candidates | 32,000,000 |
 | Terrain-support overlap estimate / cumulative actual BVH work | 2,000,000 |
@@ -298,6 +312,73 @@ Nightworks uses existing `platform`, `mover`, `phasepad`, `rail`, `ropeswing` an
 A `camnode` with `cameraView: true` is a fixed-view volume rather than a point in the camera spine. `p` is its centre; `s` gives local width/height/depth; `yaw` rotates the volume and view using Three.js Y rotation (0 looks toward -Z, -90 toward +X). `radius` is the boundary blend distance. Ordinary camnodes retain their existing meaning. View volumes do not create collision or travel-zone input remaps. Within levels using these volumes, continuously held directional input retains its camera frame through camera turns; releasing or deliberately changing direction adopts the current view. The editor exposes the volume's dimensions, view yaw and blend distance.
 
 A view volume may also author the shot: `cameraPosition` and `cameraTarget` give its eye line, `cameraFov` its lens (never wider than the rig's own), `cameraFollowDistance` how far the eye stands from the player and `cameraKeepDistance: true` holds that distance instead of letting the side-scroll rig pull in. The close rig stops at 18 m. `cameraTelephoto: true` (only accepted together with `cameraKeepDistance`) lifts that limit to 100 m, for a **long lens**: the same frame taken from far back through a narrow `cameraFov`, so depth behind the play plane barely changes scale and the picture reads flat. Side Pipe Lab frames its whole course this way (52 m through 18°, the frame an 18 m view has through 49°). The normaliser rejects the flag on a view that does not keep its distance.
+
+### Set pieces and directed chases
+
+Ripcord River (Grey Box) is the worked example: it uses all of this except `courseCamera` and the `delay` of a release. Points are
+`[x, y, z]` in world metres. A point that names a place on the road is projected onto `boulderChase.path`. Set pieces work in a level
+without a chase too, but there `quake` does nothing and only a loose `stone` counts as a boulder.
+
+**`cue`** makes a `mesh` move or break once. It is authored where it matters: where it lands (`from`) or where it
+stands until it goes (`to`, `burst`).
+
+| Field | Meaning |
+| --- | --- |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
+| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from` and for a stone |
+| `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
+| `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about an `axis` (three numbers from −1 to 1) through a world point |
+| `seconds`, `ease` | Length of the move (0.05–30, default 1.2); `"fall"` (default), `"slide"`, `"launch"` or `"linear"` |
+| `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder reaches it |
+| `hidden`, `gone` | Out of sight before the cue (a solid piece only if it arrives, with `from`); out of sight after the move (`gone` goes with `to`, not with `from`) |
+| `quake`, `dust` | Camera rumble (0–1); clouds of dust (0–12, default 1 for a solid piece) |
+
+A piece has exactly one of `from`, `to` and `burst`, except that `from` may add `burst`. A solid piece that arrives turns solid when
+it has landed; one that leaves stops being solid when it goes. The blocks of a `burst` fall to whatever ground is really below them.
+He runs, rides, lands, grinds and hangs on a solid piece as on any other, but he does not climb onto it from a stand, and his board
+does not come to rest on it: a jump gets him up.
+`cue` cannot be combined with `breakable`, `outline`, `invisible`, `loopRadius`, `cloudRoad`, `swimDepth` or `bridgeSpan`, and neither
+`cue` nor `turning` with the painted parts (`paint`) of a `toonPark`.
+
+A `stone` with `pts` (points on the floor) needs a `cue`, and a stone with a `cue` needs `pts`: it rolls that route once at `speed`.
+Its cue takes only `by`, `zone`, `delay`, `quake` and `dust`. It has a `radius` of 4 m unless it says otherwise.
+
+**`turning`** on a `mesh` with `solid: false` keeps it turning for ever: `{axis, speed}`, degrees a second (±1080) about an axis
+through `p`. A `mover` with `orbit` may turn the other way with a negative `speed`: that is how a wheel carries its buckets.
+
+**After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
+fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
+when he took his checkpoint stays.
+
+**In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning, scaling or copying it takes its zone,
+hinge and route along.
+
+**`boulderChase`** also takes:
+
+| Field | Meaning |
+| --- | --- |
+| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off, `delay` seconds later (0–10). `from` comes before `at` on the road. `at` lies between the exit of the shelter before this chase and the entry of the one after it, and `from` no further back than the entry of the one before. It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace, out of sight until then (its `drop` is 0 unless given) |
+| `paceKeys` | Up to 256 `{at, pace}` in the order of the road (2–35 m/s), eased from one to the next: the boulder hangs back where the road asks for most and closes up where he is fast. A chase without keys keeps its pace from `paces` |
+| `shots` | Up to 256 keyframes `{at, distance, height, fov, orbit, lead, lift}` for one continuous camera, eased from one to the next along the road. `orbit` is degrees anticlockwise seen from above: 0 is ahead of the rider looking back at him, 180 is behind him. `lead` and `lift` move the point it looks at, down the road and up |
+| `courseCamera` | Up to 16 stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |
+| `brink` | Where the last boulder rolls off an edge. The road may go on beyond it, out of danger |
+| `look` | Grey boxes only. `{color, band?}` as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls |
+
+A shot leaves out what is ordinary:
+
+| | `distance` | `height` | `fov` | `orbit` | `lead` | `lift` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Range | 3–90 m | −20–80 m | 20–85° | ±360° | −60–80 m | −30–60 m |
+| Default | 32 | 9.5 | 48 | 0 | 3.5 | 1.6 |
+
+`shots` replace the automatic framing of shelters and releases. A shelter may be 18 to 480 m long. The boulder breaks only the
+crates that its own body reaches.
+
+**A held stick keeps its meaning.** In a chase with `shots` the picture may swing round him while he rides. A direction held through a turn
+of about 70° or more goes on meaning what it meant until he lets go or pushes another way.
+
+`npm run check:levels` puts every grey box through the same check as the in-game editor (`tools/validate-greyboxes.mjs`) and names the
+parts it would refuse.
 
 ### Playable water
 

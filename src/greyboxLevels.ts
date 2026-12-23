@@ -70,9 +70,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
-  // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run.
+  // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run. Its layout was drawn
+  // again in December 2026, and only that one has a camera path of its own for the chase.
   { id: 'ripcord-river-greybox', name: 'Ripcord River (Grey Box)', parentKey: 'rumblewater-run',
     bonusName: 'Bonus: Sluicekeeper’s Cache (Grey Box)',
+    outdated: edit => !edit.boulderChase?.shots?.length,
     load: () => import('./levels/ripcord-river-greybox').then(module => (
       { level: module.RIPCORD_RIVER_GREYBOX_LEVEL, bonus: module.RIPCORD_RIVER_GREYBOX_BONUS })) },
   // Motu Beach Invitational's campaign entry keeps the progress key of its earlier name, Jungle Cup.

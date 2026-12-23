@@ -20,7 +20,7 @@ const levelAst=ts.createSourceFile('level.ts',levelSource,ts.ScriptTarget.Latest
 const cursor=levelAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name?.text==='newLaneCursor');
 assert.ok(cursor);
 const code=ts.transpileModule([
- cursor.getText(levelAst).replace(/^export /,''),...declarations.map(n=>n.getText(ast)),
+ cursor.getText(levelAst).replace(/^export /,''),...declarations.map(n=>n.getText(ast)),'let chaseFilms=false,cameraRigChanged=false;',
  functionText('updateBaseCamera'),
  '({step:updateBaseCamera})',
 ].join('\n'),{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;

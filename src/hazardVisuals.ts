@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {createRoundBoulderGeometry,createRoundBoulderMaterial} from './roundBoulder';
+import {createRoundBoulderGeometry,createRoundBoulderMaterial,roundBoulderSurface} from './roundBoulder';
+import type {BoulderLook} from './boulderChase';
 import {createJungleAssetScope, GREYBOX_SCENERY_COLOUR, type JungleAssetKind, type Template} from './jungleAssets';
 
 /** Cosmetic attachments only: the Level owns every motion curve and collider. */
@@ -73,13 +74,27 @@ export class HazardVisuals {
     });
   }
 
-  rollingBoulder(body:THREE.Mesh,radius:number):void {
+  /** A grey box may paint its stones: one flat colour, and a broad ring set askew so that every turn of the rock shows. */
+  private paintedStone(look:BoulderLook):THREE.BufferGeometry {
+    const geometry=createRoundBoulderGeometry(28),position=geometry.getAttribute('position'),colors=geometry.getAttribute('color');
+    const stone=new THREE.Color(look.color),band=new THREE.Color(look.band??look.color),axis=new THREE.Vector3(.42,.86,.29).normalize(),p=new THREE.Vector3(),c=new THREE.Color();
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i).normalize();
+      c.copy(Math.abs(p.dot(axis))<.17?band:stone).multiplyScalar(1-roundBoulderSurface(p).crack*.4);
+      colors.setXYZ(i,c.r,c.g,c.b);
+    }
+    return geometry;
+  }
+
+  rollingBoulder(body:THREE.Mesh,radius:number,look?:BoulderLook):void {
     body.userData.hazardAsset='round-custard-boulder';
     // Separate physical stones share one texture/material and the complete sphere geometry.
     this.roundTemplate??=(async()=>{
       if(this.greybox){
-        const geometry=createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
-        return{geometry,map:null,material:this.grey()};
+        const geometry=look?this.paintedStone(look):createRoundBoulderGeometry(28);this.ownedGeometries.add(geometry);
+        let material=this.grey();
+        if(look){material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});material.name='Painted greybox stone';this.materials.set('greybox-stone',material);}
+        return{geometry,map:null,material};
       }
       const map=await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL+'custard-creek/sandstone-albedo.webp');
       if(this.disposed){map.dispose();return null;}
