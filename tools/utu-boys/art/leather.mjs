@@ -5,7 +5,7 @@
 // along are his sides under the arms (his left, his right), and its two edges meet down his front, where the cut is open.
 import { clamp, lerp, smooth } from '../sdf.mjs';
 
-export const GANG = '#4cb944', GANG_DARK = '#1f6b31', BLACK = '#0d0b0e', STEEL = '#c9ced8', SHINE = '#f4f6fa', SHADE = '#5a5f6b', WORN = '#6b5a55', SEAM = '#4a4044';
+export const GANG = '#84d20f', GANG_DARK = '#336d10', BLACK = '#0d0b0e', STEEL = '#c9ced8', SHINE = '#f4f6fa', SHADE = '#5a5f6b', WORN = '#6b5a55', SEAM = '#4a4044';
 const n1 = v => Math.round(v * 10) / 10;
 const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 export const line = (pts, stroke, width, more = {}) => ({ d: 'M' + pts.map(p => `${n1(p[0])} ${n1(p[1])}`).join('L'), stroke, width: n1(width), ...more });

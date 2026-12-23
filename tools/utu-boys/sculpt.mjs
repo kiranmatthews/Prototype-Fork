@@ -25,7 +25,7 @@ const PAINT = {
   Brute: { fur: '#7d797c', dark: '#423d42', light: '#ebe0d0', inner: '#d99f92', vest: '#241d20', jeans: '#262027', boot: '#2f231e', hot: '#b3202a', hot2: '#8a4a22' },
 };
 /** The gang's own colour: the edge of the patch, the lacing of the cuts. */
-const GANG = rgb('#4cb944'), RAG = rgb('#3ba342');
+const GANG = rgb('#84d20f'), RAG = rgb('#4f9a1c');
 const IVORY = rgb('#fff1d0'), GOLD = rgb('#ffc23a'), STEEL = rgb('#c3c9d2'), DARK = rgb('#17131a'), RUBBER = rgb('#201d22'), MOUTH = rgb('#6d1a22');
 
 function koala(b) {
