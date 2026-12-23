@@ -8,9 +8,10 @@ import { mill } from './sections/mill.mjs';
 import { aqueduct } from './sections/aqueduct.mjs';
 import { sluice } from './sections/sluice.mjs';
 import { gorge } from './sections/gorge.mjs';
+import { brink } from './sections/brink.mjs';
 import { grove } from './sections/grove.mjs';
 
-export const SECTIONS = [throat, stair, keystone, spillway, mill, aqueduct, sluice, gorge, grove];
+export const SECTIONS = [throat, stair, keystone, spillway, mill, aqueduct, sluice, gorge, brink, grove];
 export const RADIUS = 8.2;
 
 export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key === 'grove' ? 0 : 90 } = {}) {
@@ -21,7 +22,7 @@ export function buildCourse(sections = SECTIONS, { tail = sections.at(-1)?.key =
   const c = new Course(plan, relief), ctx = { c, S, shots: [], shelters: [], releases: [null], paces: [21], courseCamera: [], bridges: [], trackEnd: plan.length, track: {}, line: [], acts: [], walks: [] };
   // The safe line: fruit shows it, and the test rider follows it.
   const between = (P, x) => { if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) return lerp(P[i - 1][1], P[i][1], smooth((x - P[i - 1][0]) / (P[i][0] - P[i - 1][0]))); return P[P.length - 1][1]; };
-  ctx.guide = (P, { fruit = true, step = 3.6, lift = .9, from = P[0][0], to = P[P.length - 1][0], skip = () => false } = {}) => { ctx.line.push(...P); if (fruit) c.fruit(range(from, to, step).filter(s => !skip(s)).map(s => c.p(s, between(P, s), typeof lift === 'function' ? lift(s) : lift))); return x => between(P, x); };
+  ctx.guide = (P, { fruit = true, step = 5.2, lift = .9, from = P[0][0], to = P[P.length - 1][0], skip = () => false } = {}) => { ctx.line.push(...P); if (fruit) c.fruit(range(from, to, step).filter(s => !skip(s)).map(s => c.p(s, between(P, s), typeof lift === 'function' ? lift(s) : lift))); return x => between(P, x); };
   ctx.act = (s, kind, o = {}) => ctx.acts.push({ s, kind, ...o });
   // What a walker does in profile, in order: { x: metres into the section, kind, … }.
   ctx.walk = (...steps) => { for (const k of steps) ctx.walks.push({ ...k, s: ctx.origin + k.x }); };

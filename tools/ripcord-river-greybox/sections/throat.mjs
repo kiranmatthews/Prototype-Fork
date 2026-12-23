@@ -1,5 +1,5 @@
 // 1. The throat: a tight adit, then the mouth of the river god. The god wakes, and the boulder comes out through his face.
-import { Body, PAL, loc, lbox, passage, propFrame, riverGod, cliff, gateZone, axisForward, axisRight, fruitLine, water } from '../parts.mjs';
+import { Body, PAL, loc, lbox, passage, propFrame, riverGod, cliff, gateZone, axisForward, axisRight, cascade, cord } from '../parts.mjs';
 import { shade, hash, range, lerp, smooth, n2, rad } from '../kit.mjs';
 
 export const SPAWN = 62, MOUTH = 134, CAVE = 92;
@@ -13,7 +13,7 @@ export const throat = {
     const floor = { w: 7.4, color: '#a3937a', depth: 2.4, cols: 2 };
     c.ground('Adit floor', 50, 118, floor); c.ground('Adit floor, lower', 118, MOUTH, { ...floor, edge: s => { const g = 3.7; return [-g, g]; } });
     passage(c, 'Adit', 52, CAVE, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 40 });
-    passage(c, 'Adit, the thin part', CAVE, MOUTH - 1.5, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', segment: 10.5, cue: () => ({ by: 'boulder', burst: 11, dust: 0 }) });
+    passage(c, 'Adit, the thin part', CAVE, MOUTH - 1.5, { half: 3.7, wall: 3, height: 5.3, color: '#7f725f', seed: 'Adit', segment: 10.5, cue: () => ({ by: 'boulder', burst: 11, dust: 0 }) });
     const back = new Body('Fallen end of the adit', { color: PAL.stoneDark });
     for (let i = 0; i < 12; i++) lbox(back, c, 53.4 + hash('b', i) * .8, [-3.4 + (i % 4) * 2.3, c.y(54) + Math.floor(i / 4) * 1.75 + .7, 0], [2.7, 2.1, 2.6], shade('#7f725f', (hash('bc', i) - .5) * .24), { yaw: hash('by', i) * 36 - 18 });
     c.put(back.emit({ solid: true }));
@@ -28,8 +28,9 @@ export const throat = {
     const hollow = new Body('Hollow in the mountain', { color: '#4b443b' }), y0 = c.y(MOUTH), H = (r, y, f) => loc(c, MOUTH, r, y0 + y, f), A = -CAVE;
     const cave = (a, b, tint) => { const f0 = a - MOUTH, f1 = b - MOUTH; const ring = [[-10.4, -1.2], [-10.4, 9], [-7, 16.5], [7, 16.5], [10.4, 9], [10.4, -1.2]]; for (let k = 0; k < 5; k++) hollow.quad(H(...ring[k], f0), H(...ring[k + 1], f0), H(...ring[k + 1], f1), H(...ring[k], f1), shade('#4b443b', tint + (hash(a, k) - .5) * .12)); };
     cave(CAVE + 1, 108, -.35); cave(108, 121, -.15); cave(121, MOUTH - 3, 0);
-    hollow.quad(H(-10.4, -1.2, CAVE + 1 - MOUTH), H(10.4, -1.2, CAVE + 1 - MOUTH), H(10.4, 16.5, CAVE + 1 - MOUTH), H(-10.4, 16.5, CAVE + 1 - MOUTH), '#1c1916');
     c.put(hollow.emit({ doubleSided: true }));
+    // Its dark end stands across the adit, so it waits until both the rider and the lens are through.
+    { const end = new Body('End of the hollow', { color: '#1c1916' }), f = CAVE + 1 - MOUTH; end.quad(H(-10.4, -1.2, f), H(10.4, -1.2, f), H(10.4, 16.5, f), H(-10.4, 16.5, f), '#1c1916'); c.put(end.emit({ doubleSided: true, castShadow: false, cue: { by: 'runner', zone: gateZone(c, CAVE + 9, 9, 9, 3, y0 + 4), seconds: .05, hidden: true, from: { move: [0, -20, 0] } } })); }
     for (const e of [-1, 1]) c.ground('Hollow floor', CAVE + 1, MOUTH - 3, { edge: () => e < 0 ? [-10.4, -3.8] : [3.8, 10.4], y: s => c.y(s) - .4, color: '#5a5145', depth: 2, caps: false, extra: { edgeGrinding: false } });
     // --- the god ---
     const god = riverGod(c, MOUTH, y0, { k: 1.18, doorway: 3.9, doorTop: 5.5 }), wake = gateZone(c, MOUTH + 7, 30, 30, 2), blow = [...loc(c, MOUTH, 0, y0 + 8, 3).map(n2), 26, 18, 8, c.yaw(MOUTH)];
@@ -37,6 +38,10 @@ export const throat = {
     c.put(god.lids.emit({ cue: { by: 'runner', zone: wake, delay: .1, seconds: .42, ease: 'slide', to: { move: [0, 3.6, 0] }, quake: .3 } }));
     c.put(god.eyes.emit({ emissive: '#34d6ea', cue: { by: 'boulder', zone: blow, delay: .1, seconds: 1.5, to: { move: [0, -26, 0] }, gone: true } }));
     c.put(god.brow.emit({ cue: { by: 'boulder', zone: blow, delay: .28, shake: .28, burst: 9, quake: .7, dust: 8 } }));
+    // The ripcord: a red line down the roof of the adit, across the mouth and up to his eyelids. Run through it and he wakes.
+    cord(c, 'Ripcord', MOUTH - .6, 3.6, {});
+    { const roof = new Body('Ripcord, along the roof', { color: PAL.cord }); for (const s of range(60, MOUTH - 6, 6).slice(0, -1)) { const a = c.p(s, .9), b = c.p(s + 6, .9), l = Math.hypot(b[0] - a[0], b[2] - a[2]); roof.box([(a[0] + b[0]) / 2, (c.y(s, .9) + c.y(s + 6, .9)) / 2 + 4.86, (a[2] + b[2]) / 2], [.14, .14, l + .1], Math.atan2(b[0] - a[0], b[2] - a[2]) * 180 / Math.PI); } c.put(roof.emit({ castShadow: false }));
+      const up = new Body('Ripcord, up to his eyelids', { color: PAL.cord }); for (const e of [-1, 1]) { lbox(up, c, MOUTH, [e * 5.2, y0 + 7.2, 5.7], [.2, 12.4, .2]); lbox(up, c, MOUTH, [e * 4.6, y0 + 1.1, 5.2], [1.6, .2, .2], PAL.cord, { yaw: e * 38 }); } c.put(up.emit({ castShadow: false, cue: { by: 'runner', zone: gateZone(c, MOUTH - 1.4, 8.2, 7, 1.6, y0 + 2.6), delay: .06, seconds: .4, ease: 'fall', gone: true, to: { move: [0, -14, 0] } } })); }
     // --- the mountain he is carved from ---
     const wall = (e, name) => cliff(c, name, MOUTH - 40, MOUTH + 3, e, { u: s => 18 + (MOUTH + 3 - s) * .1, y0: () => y0 - 34, h: s => 96 + 14 * Math.sin(s * .3), lean: .03, rows: 7, step: 9, color: '#a59b88', rough: 1.4 });
     wall(-1, 'Headwall, left'); wall(1, 'Headwall, right');
@@ -46,11 +51,13 @@ export const throat = {
     for (let j = 0; j < 5; j++) { const r = (j - 2) * 9.2; slab(r, 28 + 3 * (j % 2), 9.1, 26 + 9 * hash('ht', j), 1 - 2.5 * hash('hd', j), 26, .03); slab(r, 54 + 3 * (j % 2), 8.4, 14 + 10 * hash('hu', j), -4, 24, .1); }
     c.put(front.emit({}));
     // Two falls pour out of the rock beside him.
-    for (const e of [-1, 1]) { const f = new Body('Headwater fall', { color: PAL.foam }); for (let k = 0; k < 3; k++) lbox(f, c, MOUTH, [e * (18.2 + k * 1.5), y0 - 2 - k * .8, 3.2 + k * .3], [1.35, 62, .5], k === 1 ? PAL.foam : shade(PAL.water, .3 + k * .1)); c.put(f.emit({ castShadow: false })); }
+    for (const e of [-1, 1]) { const f = new Body('Headwater fall', { color: PAL.foam }); cascade(f, c, MOUTH, e > 0 ? 17.4 : -24.4, e > 0 ? 24.4 : -17.4, y0 + 40, y0 - 38, { f: 4.4, out: 5, step: 1.8, seed: `hw${e}` }); c.put(f.emit({ doubleSided: true, castShadow: false })); }
     // Light on the ledge: it opens out of the mouth.
     shelters.push({ entry: 56, exit: MOUTH - 6 });
     releases[1] = { from: 98, at: MOUTH + 5, drop: 0, rolling: true, quake: .2 };
     shots.push({ s: SPAWN - 2, distance: 6.2, height: 2.1, fov: 50, lead: .4, lift: 1.55 }, { s: 84, distance: 7, height: 2.5, fov: 50, lead: .4, lift: 1.5 }, { s: 118, distance: 7.6, height: 2.4, fov: 52, lead: 0, lift: 1.8 },
-      { s: MOUTH - 4, distance: 10, height: 2.2, fov: 56, lead: -2, lift: 3.2 }, { s: MOUTH + 12, distance: 19, height: 4.2, fov: 62, lead: -4, lift: 8.5 }, { s: MOUTH + 34, distance: 25, height: 6.5, fov: 62, lead: -2, lift: 8 }, { s: MOUTH + 62, distance: 30, height: 10.5, fov: 56, lead: 4, lift: 3 });
+      { s: MOUTH - 4, distance: 10, height: 2.2, fov: 56, lead: -2, lift: 3.2 }, { s: MOUTH + 11, distance: 18, height: 4, fov: 64, lead: -4, lift: 8.5 }, { s: MOUTH + 23, distance: 21, height: 5, fov: 64, lead: -3, lift: 7.6 },
+      // As the face bursts the lens backs away and closes in at once: he stays the same size and the stone swells behind him.
+      { s: MOUTH + 45, distance: 45, height: 11, fov: 34, lead: -2, lift: 5.2 }, { s: MOUTH + 64, distance: 34, height: 11, fov: 50, lead: 4, lift: 3 });
   },
 };

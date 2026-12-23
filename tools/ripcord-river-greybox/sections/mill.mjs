@@ -37,7 +37,7 @@ export const mill = {
     // ---- floors on foot ----
     deck(-1, 27, 0); mass(0, 27, -1.5); deck(29.4, 44, .9); mass(29.4, 44, -.6); deck(47.2, 60, 2.2); mass(47.2, 60, .7);
     c.ground('Settled floor', M + 60, M + 66, { edge: () => [BACK, FRONT], color: CREAM, depth: 3.2 }); c.ground('Settled floor', M + 66, M + 80, { edge: () => [BACK, FRONT], color: shade(CREAM, -.05), depth: 1.6, ds: .7 }); mass(60, 80, -1.4);
-    deck(83.8, 98, -1.2); c.ground('Lip up to the span', M + 98, M + 103.5, { edge: () => [BACK, FRONT], color: PAL.line, depth: 2.2 }); mass(83.8, 103.5, -2.7);
+    deck(83.8, 98, -1.2); c.ground('Lip up to the span', M + 98, M + 103.5, { edge: () => [BACK, FRONT], color: PAL.line, sideColor: shade(BRICK, -.1), depth: 2.2 }); mass(83.8, 103.5, -2.7);
     const zone = { t: 'zone', p: at((4.5 + 336) / 2, 0, 0), s: [331.5, 1, 12], dir: 'E', sideOn: true, nm: 'Mill: walked in profile' }; zone.p[1] = 0; c.put(zone);
     for (const e of [-1, 1]) { c.put({ t: 'wall', p: at((13 + 333) / 2, e * 1.13, 0), s: [320, 70, .6], invisible: true, nm: 'Mill line' }); const run = 8.4, side = 4.4 - .83, l = Math.hypot(run, side); c.put({ t: 'wall', p: at(4.6 + run / 2, e * ((4.4 + .83) / 2 + .3), 4), s: [n2(l + .5), 14, .6], yaw: n2(e * Math.atan2(side, run) * 180 / Math.PI), invisible: true, nm: 'Mill line funnel' }); }
     c.put({ t: 'checkpoint', p: at(15.5, 0, 0), yaw: -90, nm: 'Mill checkpoint' }); walk({ x: 13.2, kind: 'spin' });
@@ -88,6 +88,10 @@ export const mill = {
     { const a = new Body('Wheel bearings', { color: IRON }); for (const u of [-9, -7.4]) for (const e of [-1, 1]) lbox(a, c, M + WHEEL.x + e * 3.6, [u, Y + (WHEEL.y + LOW) / 2, 0], [.9, WHEEL.y - LOW, 1.2], shade(IRON, u < -8 ? -.2 : 0), { tilt: e * 17 }); c.put(a.emit({})); }
     c.fruit([170, 150, 130, 110, 90, 70, 55].map(a => at(WHEEL.x + Math.cos(rad(a)) * WHEEL.r, 0, WHEEL.y + Math.sin(rad(a)) * WHEEL.r + 1.4)));
     walk({ x: 226.6, kind: 'board', what: 'a bucket at the bank', deck: (l, p) => l.movers.find(m => { const x = m.mesh.position.x - X0, y = m.mesh.position.y + .3 - Y; return x < WHEEL.x && x - 2.1 < 229.3 && y > -12.4 && y < -11.4; }) }, { x: 231, kind: 'ride', until: (l, p) => p.pos.x - X0 > WHEEL.x + 5.6 });
+    // The crystal: stay on the bucket to the top, up and back to the hanging stone, then across above the wheel.
+    { const hang = new Body('Chains', { color: IRON }), stone = (x0, x1, y, h, nm) => { deck(x0, x1, y, { h, u0: -1.9, u1: 1.6, color: mix(CREAM, PAL.water, .22), nm }); for (const x of [x0 + .3, x1 - .3]) bx(hang, x - .13, x + .13, y - .1, 26, -1.75, -1.49, IRON); };
+      stone(231.2, 235.6, 5.2, .9, 'Hanging stone'); stone(240.3, 244.8, 6.9, .9, 'Crystal stone'); c.put(hang.emit({ castShadow: false }));
+      c.put({ t: 'crystal', p: at(WHEEL.x, 0, 7), nm: 'Crystal over the great wheel' }); c.fruit([[238.6, 4.2], [236.4, 6.4], [237.9, 8.6], [247.2, 9.4], [250, 7.8], [252.4, 4.4]].map(([x, y]) => at(x, 0, y))); }
     // the head race pours down behind it
     { const f = new Body('Head race', { color: PAL.foam }); for (let k = 0; k < 4; k++) bx(f, 249.2 + k * 1.7, 250.8 + k * 1.7, LOW, 16 + (k % 2) * .4, -9.6 + (k % 2) * .3, -9, k % 2 ? PAL.foam : shade(PAL.water, .35)); c.put(f.emit({ castShadow: false })); const ch = new Body('Head race trough', { color: BRICK }); bx(ch, 247.6, 257.6, 14.5, 16, -30, -8.6, shade(BRICK, .05)); c.put(ch.emit({})); }
 
@@ -110,7 +114,7 @@ export const mill = {
 
     // ---- the hall behind it all ----
     const HALL = '#c79c80', back = new Body('Mill back wall', { color: HALL }), BU = -33, bay = 25; for (let i = -1; i < 14; i++) { const x = 6 + i * bay, tone = (hash('bw', i) - .5) * .08; bx(back, x, x + bay - .1, LOW, 2, BU - 3, BU, shade(HALL, tone - .3)); bx(back, x - 5.4, x + 5.4, 2, 24, BU - 3, BU + .6, shade(HALL, tone)); bx(back, x, x + bay - .1, 24, 33, BU - 3, BU, shade(HALL, tone - .12)); for (let k = 0; k <= 6; k++) { const a = Math.PI * k / 6, r = 7.1; lbox(back, c, M + x + bay / 2 - Math.cos(a) * r, [BU + .5, Y + 16 + Math.sin(a) * r, 0], [2, 3.2, 3.1], shade(BRICK, k % 2 ? .08 : -.05), { tilt: 90 - k * 30 }); } bx(back, x + 4.8, x + bay - 4.8, .6, 2.4, BU, BU + 2, shade(CREAM, -.12)); } c.put(back.emit({}));
-    const race = new Body('Mill race', { color: PAL.deep }); { const p = at(LEN / 2, 6, LOW + 3); race.box(p, [LEN + 90, 1, 84]); } c.put(race.emit({ castShadow: false })); { const p = at(LEN / 2 - 4, 6, LOW + 5); c.put({ t: 'pit', p, s: [LEN - 14, 1, 70], invisible: true, nm: 'Mill race' }); }
+    const race = new Body('Mill race', { color: PAL.deep }); { const p = at((LEN - 54) / 2, 6, LOW + 3); race.box(p, [LEN + 36, 1, 84]); } c.put(race.emit({ castShadow: false })); { const p = at(LEN / 2 - 4, 6, LOW + 5); c.put({ t: 'pit', p, s: [LEN - 14, 1, 70], invisible: true, nm: 'Mill race' }); }
     c.put(pier.emit({}));
 
     shelters.push({ entry: M, exit: M + LEN }); releases[3] = { from: M + 306, at: M + LEN + 5, drop: 0, rolling: true, quake: 1 }; paces[3] = 23;

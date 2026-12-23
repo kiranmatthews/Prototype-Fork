@@ -5,7 +5,7 @@ import { Body, range, rad, clamp, lerp, smooth, hash, shade, mix, n2, strip } fr
 export const PAL = {
   sand: '#d8c9a6', sandDark: '#b7a37c', stone: '#b9b3a6', stoneDark: '#8f897d', slate: '#76808a', slateDark: '#4f5a66', teal: '#5f9d9a', tealDark: '#3f7376', tealPale: '#a9cdc8',
   brick: '#c07a55', brickDark: '#8c5238', cream: '#e9e1cf', ivory: '#f1ece0', wood: '#8a6a4c', woodDark: '#5f4731', water: '#4fa9cf', deep: '#2f7fa8', foam: '#e4f4f8',
-  moss: '#7ea35a', leaf: '#5d9a4c', leafDark: '#3c7340', leafPale: '#9cc163', soil: '#8b7a55', trunk: '#75573d', dark: '#24211e', lamp: '#ffb765', line: '#ff7a2f', warn: '#e4572e', safe: '#ffd23f', grind: '#f2c12e', white: '#fbf7ec',
+  moss: '#7ea35a', leaf: '#5d9a4c', leafDark: '#3c7340', leafPale: '#9cc163', soil: '#8b7a55', trunk: '#75573d', dark: '#24211e', lamp: '#ffb765', line: '#ff7a2f', warn: '#e4572e', safe: '#ffd23f', grind: '#f2c12e', white: '#fbf7ec', cord: '#cf1f2c',
 };
 
 /** A point in the frame of a station: r metres right, y absolute, f metres forward. */
@@ -75,7 +75,7 @@ export function avenue(c, name, stations, { u = 7.6, h = 9, r = .95, color = PAL
 
 /** The river god: a block face whose mouth is a doorway. Origin = the sill of the mouth, looking down-course.
  * k scales it; returns { face, brow, lids, eyes } bodies. */
-export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick, tooth = PAL.ivory, seed = 'god', mossy = 0, doorway = 3.9, doorTop = 5.6 } = {}) {
+export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick, tooth = PAL.ivory, seed = 'god', mossy = 0, asleep = false, doorway = 3.9, doorTop = 5.6 } = {}) {
   const face = new Body('River god: face', { color: stone }), brow = new Body('River god: brow', { color: stone }), lids = new Body('River god: eyelids', { color: shade(stone, -.1) }), eyes = new Body('River god: eyes', { color: '#6fe3f2' });
   const q = (b, r, yy, w, h, f, d, color, o) => lbox(b, c, s, [r * k, y + (yy + h / 2) * k, (f - d / 2) * k], [w * k - .05, h * k - .05, d * k], color ?? tone(r, yy), o);
   const tone = (r, yy) => { const base = shade(stone, (hash(seed, r, yy) - .5) * .13); return mossy && hash(seed, 'm', r, yy) < mossy ? mix(base, PAL.moss, .75) : base; };
@@ -91,11 +91,12 @@ export function riverGod(c, s, y, { k = 1, stone = PAL.stone, accent = PAL.brick
   q(face, 0, T + 2.1, 5.2, 2.6, 6.4, 7, shade(stone, .06)); q(face, 0, T + 4.7, 4, 2.6, 5.2, 6, shade(stone, .03)); q(face, 0, T + 7.3, 3.2, 3.4, 4, 5);
   for (const e of [-1, 1]) { q(face, e * 6.2, T + 2.1, 7.2, 3, 3.6, 6); q(face, e * 11.4, T + 1, 4, 5.5, 1.8, 5); }
   // eye sockets, eyes, lids
-  for (const e of [-1, 1]) { q(brow, e * 6.1, T + 5.1, 8.6, 5.2, .4, 3, PAL.dark); q(eyes, e * 5.9, T + 6, 4.4, 2.7, 1.7, 1.4, '#6fe3f2'); q(lids, e * 5.9, T + 5.7, 5.2, 3.4, 2.4, 1); q(brow, e * 11.8, T + 5, 3.4, 6.6, 2.2, 5); }
+  const shut = asleep ? [-1, 1].map(e => new Body(`River god: ${e < 0 ? 'right' : 'left'} eyelid`, { color: shade(stone, .04) })) : null;
+  for (const e of [-1, 1]) { q(brow, e * 6.1, T + 5.1, 8.6, 5.2, .4, 3, PAL.dark); q(eyes, e * 5.9, T + 6, 4.4, 2.7, 1.7, 1.4, '#6fe3f2'); if (shut) { const b = shut[(e + 1) / 2]; q(b, e * 6.05, T + 5.2, 8.7, 5.2, 2.6, 1.6, shade(stone, .04)); q(b, e * 6.05, T + 5, 8.8, .8, 3.1, 1.6, shade(stone, -.34)); } else q(lids, e * 5.9, T + 5.7, 5.2, 3.4, 2.4, 1); q(brow, e * 11.8, T + 5, 3.4, 6.6, 2.2, 5); }
   // brow, crown of river reeds
-  q(brow, 0, T + 10.4, 6.4, 3, 4.6, 6, shade(stone, .05)); for (const e of [-1, 1]) { q(brow, e * 6.7, T + 10.3, 7.4, 2.4, 4.4, 6, shade(stone, .09), { roll: e * 5 }); q(brow, e * 12.4, T + 10.4, 4.4, 4, 2.6, 5); }
+  q(brow, 0, T + 10.4, 6.4, 3, 4.6, 6, shade(stone, .05)); for (const e of [-1, 1]) { q(brow, e * 6.7, T + 10.3, 7.4, 2.4, 4.4, 6, shade(stone, .09), { roll: e * (asleep ? -5 : 5) }); q(brow, e * 12.4, T + 10.4, 4.4, 4, 2.6, 5); }
   for (let j = 0; j < 9; j++) { const r = (j - 4) * 3.5, h = 5 + 5.5 * Math.cos((j - 4) / 3.1); q(brow, r, T + 13, 3.3, h, 2.4 - Math.abs(j - 4) * .35, 5, j % 2 ? accent : shade(stone, -.04)); }
-  return { face, brow, lids, eyes };
+  return { face, brow, lids, eyes, shut };
 }
 
 /** A pipe laid along the course: two transitions with a flat between, its floor flush with the road. */
@@ -157,8 +158,9 @@ export const crates = (c, s, u, list, { kind = 'wood', y } = {}) => { for (const
 /** The measured ride up a wall at chase speed on a 5 % fall: metres from the turn-in, metres out, height over the pipe floor. */
 export const CARVE = [[0, .05, 0], [2.7, .34, 0], [4.8, .88, 0], [6.8, 1.67, 0], [8.7, 2.69, 0], [10.4, 3.91, 0], [12.1, 5.17, 0], [13.9, 6.4, .24], [15.6, 7.49, .75], [17.5, 8.32, 1.48], [19.3, 8.84, 2.19], [21.3, 9.18, 2.86], [23.4, 9.34, 3.37], [25.5, 9.43, 3.76], [27.7, 9.45, 4.03]];
 export const HANG = [[32.2, 4.75], [35.2, 6.45], [38.2, 7.6], [41.2, 8.21], [44.2, 8.26], [47.2, 7.76], [50.2, 6.7], [53.2, 5.1]];
-/** The box line of a pipe: a stripe that bends up the wall under boxes which only a hang reaches, fruit along it, and what waits on the coping after it. */
-export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, deckRow = [], half = 5, rise = 4.5 } = {}) {
+/** The box line of a pipe: a stripe that bends up the wall under boxes which only a hang reaches, fruit along it, and what waits on the coping after it.
+ * `pop` hangs them higher, where only a hang popped at the lip goes; yellow bars under the lip say when to let go of Jump. */
+export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds = [], lift = 7.55, color = PAL.line, bot = true, deckRow = [], pop = false, half = 5, rise = 4.5 } = {}) {
   const c = ctx.c, floor = s => c.y(s, 0), at = ([ds, u, h], k = 0) => { const [x, z] = c.plan.world(s0 + ds, side * u); return [x, floor(s0 + ds) + h + k, z]; };
   // Ribbon laid on floor and wall: each cross-section is square to the ride and lies in the surface.
   const b = new Body(name, { color }), pts = CARVE, normal = u => { const e = clamp((u - half) / rise, 0, .999), a = Math.asin(e); return u <= half ? [0, 1] : [-Math.sin(a), Math.cos(a)]; };
@@ -170,9 +172,28 @@ export function boxLine(ctx, name, s0, side, { boxes = [38.4, 41.4, 44.4], kinds
   // arrow head at the coping, right under the boxes
   { const y = 4.05, tip = 4.5; b.quad(at([26.6, 9.42, 3.3]), at([26.6, 9.42, 4.5]), at([30.6, 9.42, tip]), at([29.4, 9.42, y - .5]), color); }
   c.put(b.emit({ doubleSided: true, castShadow: false }));
+  if (pop) { const h = new Body(`${name}: pop here`, { color: PAL.safe }), wall = ds => pts.reduce((m, p) => Math.abs(p[0] - ds) < Math.abs(m[0] - ds) ? p : m); for (const ds of [21.4, 23.6, 25.8]) { const [, u, y] = wall(ds), n = normal(u), L = 1.15; h.quad(at([ds - .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), at([ds - .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, 9.44, Math.min(4.4, y + L)]), at([ds + .35, u - L * n[1] * .5 + n[0] * .07, y - L * .9]), PAL.safe); } c.put(h.emit({ doubleSided: true, castShadow: false }));
+    c.fruit([[29.6, 8], [31.4, 9.8], [33.4, 11], [47.4, 12], [50, 10.6]].map(([ds, y]) => at([ds, half + rise + .1, y]).map(n2))); }
   c.decal(`${name}: turn here`, [[[s0 - 9, -1.5], [s0 - 1.6, -1.5], [s0 - 1.6, 1.5], [s0 - 9, 1.5]].map(([s, u]) => [s, u * .55])], color);
   c.fruit(pts.filter((_, i) => i > 1 && i % 2 === 0).map(p => { const n = normal(p[1]); return at([p[0], p[1] + n[0] * .8, p[2] + n[1] * .8]).map(n2); }));
-  boxes.forEach((ds, i) => { const p = at([ds, half + rise + .05, lift]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
+  boxes.forEach((k, i) => { const [ds, up] = Array.isArray(k) ? k : [k, lift], p = at([ds, half + rise + .05, up]); c.put({ t: 'crate', p: p.map(n2), kind: kinds[i] ?? 'wood', nm: `${name}: hang box` }); });
   for (const [ds, kd] of deckRow) { const p = at([ds, half + rise + 1.35, rise]); c.put({ t: 'crate', p: p.map(n2), kind: kd ?? 'wood', nm: `${name}: coping box` }); }
-  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side }];
+  if (bot) ctx.pipes = [...(ctx.pipes ?? []), { s0, side, pop: pop && 26 }];
+}
+
+/** The red cord: strung across the way between two iron rings, and whipped aside by whoever runs through it. */
+export function cord(c, name, s, half, { y = 1.15, turn = 122 } = {}) {
+  const y0 = c.y(s), rings = new Body(`${name}: rings`, { color: PAL.dark });
+  for (const e of [-1, 1]) { const b = new Body(name, { color: PAL.cord }), n = 4; for (let i = 0; i < n; i++) lbox(b, c, s, [e * half * (1 - (i + .5) / n), y0 + y - .07 * (i + .5) ** 1.3, 0], [half / n + .05, .15, .15], shade(PAL.cord, i % 2 ? .06 : -.04)); lbox(rings, c, s, [e * (half + .1), y0 + y, 0], [.36, .5, .36]);
+    c.put(b.emit({ castShadow: false, cue: { by: 'runner', zone: gateZone(c, s - .8, half * 2 + 1, 7, 1.6, y0 + 2.6), seconds: .34, ease: 'launch', to: { turn: -e * turn, axis: [0, 1, 0], pivot: loc(c, s, e * half, y0 + y, 0).map(n2) } } })); }
+  c.put(rings.emit({ castShadow: false }));
+}
+
+/** Falling water: a faceted curtain that curls over its lip and stands out from the rock, with foam heaped at its foot. */
+export function cascade(body, c, s, r0, r1, y0, y1, { f = 0, out = 3.2, step = 2.4, seed = 'cascade', foam = true, water = PAL.water } = {}) {
+  const n = Math.max(2, Math.round((r1 - r0) / step)), H = y0 - y1, rows = [[0, 0], [.42, .035], [.72, .16], [.9, .5], [1, 1]];
+  const P = (i, k) => { const rib = (hash(seed, 'r', i) - .5) * 1.5; return loc(c, s, lerp(r0, r1, i / n), y0 - H * rows[k][1], f + out * rows[k][0] + (k ? rib * (.35 + rows[k][1] * .65) : 0)); };
+  for (let i = 0; i < n; i++) for (let k = 0; k < rows.length - 1; k++) body.quad(P(i, k), P(i, k + 1), P(i + 1, k + 1), P(i + 1, k), k === 0 ? shade(water, .3) : mix(shade(water, .42), PAL.foam, clamp(.35 + .75 * hash(seed, 'c', i) + (k - 2) * .16, 0, 1)));
+  if (foam) for (let i = 0; i < n * .75; i++) { const w = 2.2 + 2 * hash(seed, 'w', i); body.blob(loc(c, s, lerp(r0, r1, hash(seed, 'fr', i)), y1 + .2, f + out + 1.6 * hash(seed, 'ff', i)), [w, .9 + 1.5 * hash(seed, 'fh', i), w * .8], shade(PAL.foam, -.1 * hash(seed, 'fc', i)), `${seed}f${i}`, .2, true); }
+  return body;
 }
