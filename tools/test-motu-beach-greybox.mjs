@@ -38,7 +38,8 @@ if (!only) {
     check(!list.length, `${name}: ${JSON.stringify(list).slice(0, 400)}`);
   check(!traps.length, `places one cannot walk out of: ${JSON.stringify(traps).slice(0, 400)}`);
   check(!holes.length, `holes in the ground: ${JSON.stringify(holes).slice(0, 400)}`);
-  check(!floating.length, `pieces that stand on nothing: ${JSON.stringify(floating).slice(0, 400)}`);
+  const loose = floating.filter(q => !/\/Smoke/.test(q.name)); // (smoke is the one thing that may hang in the air)
+  check(!loose.length, `pieces that stand on nothing: ${JSON.stringify(loose).slice(0, 400)}`);
   void backs; void coplanar;
   console.log(`PARK ${parts.length} parts, ${(text.length / 1048576).toFixed(2)} MB`, JSON.stringify(numbers));
 }

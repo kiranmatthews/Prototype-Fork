@@ -79,7 +79,7 @@ export function rideLine(park, line) {
     const here = [p.pos.x, p.pos.z], v = Math.abs(p.speed), [now, off] = along(here, s), air = row && !row.grounded && row.rail < 0; if (now > s) s = now;
     if (off > log.far && !row?.vert) { log.far = off; log.farAt = here; } if (t > 1) log.slowest = Math.min(log.slowest, v); log.fastest = Math.max(log.fastest, v);
     if (v < 1.2 && t > 1.5 && !air) { log.stood += 1 / 60; log.stoodAt ??= here; }
-    for (const c of cues) if (!c.fired && s >= c.s - c.r) { c.fired = true; log.cues.push(`${c.do} at ${here.map(n => n.toFixed(0))} going ${v.toFixed(0)}`);
+    for (const c of cues) if (!c.fired && s >= c.s - c.r && (c.y === undefined || p.y >= c.y)) { c.fired = true; log.cues.push(`${c.do} at ${here.map(n => n.toFixed(0))} going ${v.toFixed(0)}`);
       if (c.do === 'pump') { hold.jump = t + (c.for ?? 60); until = c.until ?? null; } else if (c.do === 'pop') { hold.jump = 0; until = null; tap = t + .04; second = 0; }
       else if (c.do === 'grind') hold.grind = t + (c.for ?? 2.5); else if (c.do === 'brake') hold.brake = t + (c.for ?? .6); else if (c.do === 'cross') cross = true; else if (c.do === 'double') second = t + (c.wait ?? .3); }
     if (until && flat(here, until) < 3) { hold.jump = 0; until = null; }
