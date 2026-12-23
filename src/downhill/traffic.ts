@@ -38,8 +38,11 @@ export const ROAD_TRAFFIC = Object.freeze({
   /** The driver leans on the horn this many seconds before they meet, and gives him what room there is. */
   horn: 1.5,
   room: .45,
-  /** It stops this far short of somebody in its way, and follows him no closer. The shot of him is between the two. */
+  /** From this far off it brakes for somebody in its way, and stands about eight metres from him. The shot of him is
+   * between the two. It follows him no closer. */
   apart: 9,
+  /** Bumper to bumper, when one comes up behind another that waits. */
+  queue: 2,
   /** Seconds a stone rolls for, and how long it has been still when he gets there. */
   roll: 1.9,
   still: 1.3,
@@ -254,6 +257,16 @@ export class RoadTraffic {
       if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
       const most = this.halfWidth - size.wide / 2 + .1;
       aim = clamp(lane + Math.sign(cart.u - rider.u || lane) * ROAD_TRAFFIC.room, -most, most);
+    }
+    for (const other of this.carts) {
+      const off = (other.s - cart.s) * way;
+      if (other === cart || other.phase !== 'driving' && other.phase !== 'hit' || off <= 0 || off > 20 || Math.abs(other.u - cart.u) > size.wide) continue;
+      pace = way * Math.min(Math.abs(pace), Math.max(0, other.v * way + (off - size.long - ROAD_TRAFFIC.queue) * 1.2));
+    }
+    // (roadworks on its own side: it goes by on the open one)
+    for (const cone of this.cones) {
+      const off = (cone.s0 - cart.s) * way, open = -Math.sign(cone.u0), least = size.wide / 2 + .2 - Math.abs(cone.u0);
+      if (cone.flung < 0 && off > -size.long && off < 30 && aim * open < least) aim = open * least;
     }
     cart.v += clamp(pace - cart.v, -(cart.phase === 'hit' ? 22 : 11) * dt, (cart.phase === 'hit' ? 22 : 11) * dt);
     const sideways = clamp((aim - cart.u) * 3.2, -1.5, 1.5);

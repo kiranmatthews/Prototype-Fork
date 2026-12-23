@@ -6388,6 +6388,25 @@ export class Level {
         }) });
       }
     }
+    if (this.builtFromData?.downhill) this.joinRoadEdges(dynamic);
+  }
+
+  /** A hill road is laid in pieces, and the edge of its asphalt is one line all the way down: a grind along it runs on
+   * over every joint. */
+  private joinRoadEdges(moving: ReadonlyMap<THREE.Mesh, unknown>): void {
+    const key = (p: THREE.Vector3) => `${p.x},${p.y},${p.z}`, owner = (rail: Rail) => this.surfaceEdgeOwners.get(rail)!;
+    const still = this.surfaceEdgeRails.filter(rail => !moving.has(owner(rail))), laid = new Map<string, THREE.Mesh>();
+    for (const rail of still) for (const p of rail.points) laid.set(key(p), owner(rail));
+    const joined = joinSurfaceBoundaryEdges(still.flatMap(rail => rail.points.slice(1).map((p, i): SurfaceBoundaryEdge => [rail.points[i], p])));
+    const others = this.surfaceEdgeRails.filter(rail => moving.has(owner(rail)));
+    for (const rail of still) this.surfaceEdgeOwners.delete(rail);
+    this.surfaceEdgeRails.length = 0;
+    for (const points of joined) {
+      const rail = new Rail(points, false);
+      this.surfaceEdgeRails.push(rail);
+      this.surfaceEdgeOwners.set(rail, laid.get(key(points[0]))!);
+    }
+    this.surfaceEdgeRails.push(...others);
   }
 
   edgeSupport(rail: Rail): THREE.Mesh | undefined { return this.surfaceEdgeOwners.get(rail); }
@@ -21400,7 +21419,8 @@ export class Level {
     for (const m of pad.solids) {
       m.userData.vert = false; // masonry, never a transition
       m.userData.finishPad = true; // standing on THIS is what ends the run
-      this.groundMeshes.push(m);
+      // (the finish of a hill road is a line across it: there is no stone under the asphalt for him to ride up onto)
+      if (!this.builtFromData?.downhill) this.groundMeshes.push(m);
     }
     // No relic scoreboard here. The floating crystal/gem pair belonged to the
     // old checkered gate — they hung off its crossbar. The warp pad is the

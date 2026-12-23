@@ -378,7 +378,7 @@ function buildComponents(): CustomComponent[] {
   kit.checkpoint(349, 1.3, 'Past the first trees');
   kit.checkpoint(487, -1.5, 'Out of the gap');
   kit.checkpoint(649, 1.4, 'Past the horseshoe');
-  kit.checkpoint(856, 1.7, 'The long ledge');
+  kit.checkpoint(856, 0, 'The long ledge'); // (between the two lanes: a cart goes by it on its way to him)
   kit.add({ t: 'clock', p: kit.point(18, -2.4, .02), grp: 8, nm: 'Trial clock' });
   return kit.components;
 }

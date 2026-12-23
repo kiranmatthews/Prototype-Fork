@@ -164,7 +164,7 @@ export class EditorEnvironment {
           setAtmosphere(key, next);
         }, limits.step);
       };
-      numeric("fogNear"); numeric("fogFar"); color("fogColor"); numeric("drawDistance");
+      numeric("fogNear"); numeric("fogFar"); color("fogColor"); numeric("drawDistance"); numeric("hazeElevation");
       color("ambientSky"); color("ambientGround"); numeric("ambientIntensity");
       color("sunColor"); numeric("sunIntensity"); color("fillColor"); numeric("fillIntensity"); numeric("shadowStrength");
       heading("FALLBACK SKY");

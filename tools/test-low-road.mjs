@@ -8,12 +8,14 @@
 //     holds and a tuck lets go, and the shake that warns of it comes first; a tap is a short slide and a hold a long one;
 //   · THE FALL: up the bank he gets up, down the drop it is one attempt;
 //   · THE TRAFFIC: carts are met where the level puts them, with the horn first; what is close, what is struck and what a
-//     spin sends flying; a cart waits for whoever is down and keeps its distance; stones lie still in good time and leave
-//     a way through; the same run meets the same things;
+//     spin sends flying; a cart waits for whoever is down and keeps its distance, from him and from the next cart, and
+//     goes round roadworks; stones lie still in good time and leave a way through; the same run meets the same things;
 //   · EACH ROAD: the level survives the import normaliser; a careful rider and a fast one both reach the gate from where
 //     they start, on the controls alone and inside the edges, in the time a run should take; all the way down the game's
-//     own camera goes through no cart and has no cone between it and him; over the line he slides to a stand in his own lane;
-//     every checkpoint puts him back on the board facing down the road, and he gets away from it;
+//     own camera goes through no cart and has no cone between it and him; no cart drives through another or a crate; over
+//     the line he slides to a stand in his own lane, on the road and not over it, and nothing behind it takes the run from
+//     him; a grind along the broken edge runs on over every joint of the road; every checkpoint puts him back on the board
+//     facing down the road, and he gets away from it;
 //   · THE GAME AROUND IT: both kinds of fall, a combo carried from one slide to the next by a tuck, a cart struck and a
 //     cart batted away; and no other level is ridden by any of this.
 //
@@ -180,6 +182,22 @@ async function rules() {
   for (let t = 0; t < 9; t += DT) { other.step(); assert.ok(other.cart.s - other.him.s > 5, `nobody drives on past a man lying beside the road: ${(other.cart.s - other.him.s).toFixed(1)} m`); }
   Object.assign(other.him, { afoot: true }); for (let t = 0; t < 9; t += DT) other.step();
   assert.equal(other.cart.phase, 'gone', 'until he gets up');
+
+  // Three behind one another, and he stands in their lane: they wait one behind the other. Roadworks in its own lane a cart
+  // goes round, and is back in it when he meets it.
+  const size = m.ROAD_TRAFFIC.cart, coming = (at, speed = 14) => ({ kind: 'cart', at, way: 'up', speed });
+  const queue = new m.RoadTraffic([coming(200), coming(225), coming(250, 10)], 800, 3.75), stander = { s: 186, u: -1.95, v: 0, lift: 0, up: true, afoot: false, swinging: false };
+  queue.reset(0); let least = 99;
+  for (let t = 0; t < 30; t += DT) { queue.step(DT, stander); const [a, b, c] = queue.carts.map(cart => cart.phase === 'driving' ? cart.s : NaN); for (const gap of [b - a, c - b]) if (gap - size.long < least) least = gap - size.long; }
+  assert.ok(queue.carts.every(cart => cart.phase === 'driving' && Math.abs(cart.v) < .01) && least > 1, `they wait a length apart: ${queue.carts.map(cart => `${cart.phase} at ${cart.s.toFixed(1)}`)}, ${least.toFixed(1)} m between them`);
+  const works = new m.RoadTraffic([coming(260), { kind: 'cones', at: 296, side: -1, length: 42 }], 800, 3.75), driver = works.carts[0], comer = { ...stander, s: 40, u: 2.4, v: 26 };
+  works.reset(0); let round = -9, back = null;
+  for (let t = 0; t < 9; t += DT) {
+    comer.s += comer.v * DT; works.step(DT, comer); if (driver.phase !== 'driving') continue;
+    assert.ok(!works.cones.some(cone => cone.flung < 0 && Math.abs(cone.s0 - driver.s) < size.long / 2 && Math.abs(cone.u0 - driver.u) < size.wide / 2), `it drives through no cone: ${driver.s.toFixed(0)} m, ${driver.u.toFixed(1)} m across`);
+    round = Math.max(round, driver.u); if (back === null && driver.s <= comer.s + 6) back = driver.u;
+  }
+  assert.ok(round > .4 && back < -1.6, `round the roadworks and back into its own lane: ${round.toFixed(1)} and ${back?.toFixed(1)} m across`);
 }
 
 /** How far across the road he may be by the time he is there: what is coming, creeping or lying within sight of him. */
@@ -225,7 +243,7 @@ async function road(name) {
     const { Level, findLevel, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
     const { isCampaignLevel } = await server.ssrLoadModule('/src/campaign.ts');
     const { ROAD_FALL } = await server.ssrLoadModule('/src/downhill/fall.ts');
-    const { ROAD_TRAFFIC } = await server.ssrLoadModule('/src/downhill/traffic.ts');
+    const { ROAD_TRAFFIC, RoadTraffic } = await server.ssrLoadModule('/src/downhill/traffic.ts');
     const { DownhillCamera } = await server.ssrLoadModule('/src/downhill/camera.ts');
     const tuning = JSON.stringify(TUNING);
     for (let i = 0; i < 30; i++) { p.step(DT, makeInput({ moveY: 1 }), stock); stock.update(DT); }
@@ -251,6 +269,7 @@ async function road(name) {
     const line = level.downhillRoad, spot = { s: -1, u: 0 }, where = () => line.locate(p.pos.x, p.pos.z, spot.s, spot);
     const step = input => { p.step(DT, input, level); level.update(DT); input.consumeEdges(); };
     const pilot = makePilot({ road: line, player: p, spot, traffic: () => level.roadTraffic?.rules });
+    p.respawn(level, true); assert.equal(p.downhill?.road, line, 'the road has him from the first step, on foot too');
     /** Put on the road, rolling. */
     const place = (s, u, speed, turned = 0) => {
       const at = line.place(s, u, { x: 0, y: 0, z: 0 }), h = line.heading(s) + turned, heading = new THREE.Vector3(Math.sin(h), 0, -Math.cos(h));
@@ -302,11 +321,28 @@ async function road(name) {
     const quick = ride({ grip: 12.5, tucks: true }, { what: 'a fast rider', time: wants.fast }, () => place(60, .6, 20));
     assert.ok(quick.slides >= wants.slides && quick.tuck > 5 && quick.top > careful.top, `the fast one tucked for ${quick.tuck.toFixed(1)} s and slid ${quick.slides} times`);
 
-    const traffic = level.roadTraffic; level.roadTraffic = null;
+    const traffic = level.roadTraffic, [gate] = all('gate'), end = line.locate(gate.p[0], gate.p[2], -1, { s: 0, u: 0 }).s; level.roadTraffic = null;
+    // ---- who else is on it ----------------------------------------------------------
+    // Whatever his pace, no cart in sight of him drives through another, through a crate or through roadworks.
+    const crates = [...all('crate'), ...all('checkpoint')].map(c => line.locate(c.p[0], c.p[2], -1, { s: 0, u: 0 })), { long, wide } = ROAD_TRAFFIC.cart;
+    const within = (a, b, along, across) => Math.abs(a.s - b.s) < along && Math.abs(a.u - b.u) < across;
+    for (let v = 14; v <= 34; v += 2) {
+      const rules = new RoadTraffic(data.downhill.traffic, line.length, line.halfWidth), him = { s: 10, u: 0, v, lift: 9, up: true, afoot: false, swinging: false };
+      for (rules.reset(10); him.s < end; him.s += v * DT) {
+        rules.step(DT, him); const out = rules.carts.filter(cart => cart.phase === 'driving' && cart.s < him.s + 150);
+        for (const cart of out) {
+          const what = `the cart at ${cart.s.toFixed(0)} m, ${cart.u.toFixed(1)} m across, ${(cart.s - him.s).toFixed(0)} m before a rider at ${v} m/s, drives through`;
+          assert.ok(!crates.some(box => box.s > him.s && within(cart, box, long / 2 + .4, wide / 2 + .35)), `${what} a crate`);
+          assert.ok(!rules.cones.some(cone => within(cart, { s: cone.s0, u: cone.u0 }, long / 2, wide / 2)), `${what} a cone`);
+          assert.ok(!out.some(other => other !== cart && within(cart, other, long, wide)), `${what} another`);
+        }
+      }
+    }
+
     // ---- over the line ------------------------------------------------------------
     // The clock stops as he crosses it. A jump lands, a fall gets up, he slides to a stand in his own lane, and then the
     // game is told, once.
-    const [gate] = all('gate'), end = line.locate(gate.p[0], gate.p[2], -1, { s: 0, u: 0 }).s, { onFinish, onTTFinish } = p;
+    const { onFinish, onTTFinish } = p, high = () => p.grounded && !p.isBailing && Math.abs(where().u) < line.halfWidth ? Math.abs(p.pos.y - line.height(where().s)) : 0;
     for (const [lane, how, trial] of [[0, ''], [-2.4, '', true], [2.4, ''], [0, 'turned'], [0, 'in the air', true], [-1.5, 'tumbling', true]]) {
       const what = `over the line at ${lane} m across${how && ', '}${how}`, told = [];
       p.onFinish = () => told.push('run'); p.onTTFinish = time => told.push(time);
@@ -315,6 +351,7 @@ async function road(name) {
         const jump = how === 'in the air' && where().s > end - 9;
         if (how === 'tumbling' && where().s > end - 6 && !p.isBailing) p.bail(p.speed, 'trip', p.speed);
         was = p.speed; step(makeInput({ moveY: 1, jumpHeld: jump && !up, jumpPressed: jump && !up, jumpReleased: up })); up = jump;
+        assert.ok(high() < .1, `${what} nothing lifts him off the road: ${high().toFixed(2)} m over it, ${(where().s - end).toFixed(1)} m from the line`);
       }
       const from = where().u, clock = p.ttTime; let still = 0, slid = 0, t = 0;
       assert.ok(p.downhill.over && (how === 'tumbling' ? p.isBailing : p.speed > 24 && p.grounded === (how !== 'in the air')), `${what} he keeps his speed: ${p.state}, ${p.speed.toFixed(1)} m/s`);
@@ -324,6 +361,7 @@ async function road(name) {
         slid = Math.max(slid, p.downhill.ride.depth);
         if (how !== 'tumbling') assert.ok(Math.abs(where().u - from) < 1 && Math.abs(where().u) < line.halfWidth, `${what} he stays in his lane: ${from.toFixed(1)} to ${where().u.toFixed(1)} m across`);
         assert.ok(p.ttTime === clock && p.state !== 'dead', `${what} the clock stands`);
+        assert.ok(high() < .1, `${what} he stays down on the road: ${high().toFixed(2)} m over it`);
       }
       for (let i = 0; i < 30; i++) step(makeInput());
       assert.deepEqual(told, [trial ? clock : 'run'], `${what} the game is told once`);
@@ -333,7 +371,67 @@ async function road(name) {
       assert.ok(slid > .8 && t < 3, `${what} he slides to a stop: ${slid.toFixed(2)} across, ${t.toFixed(1)} s in all`);
       assert.ok(where().s > end + 8 && where().s < end + 45 && facing() > .97, `${what} he stops ${(where().s - end).toFixed(0)} m on, facing ${facing().toFixed(2)}`);
     }
-    Object.assign(p, { onFinish, onTTFinish }); p.ttActive = false;
+    p.ttActive = false;
+
+    // Nothing behind it takes the run from him: no drop, no edge he is grinding, no cart. Walking over it counts as well.
+    const ending = (begin, hands, watch = () => {}) => {
+      const told = [], ended = { lost: 0 }, { onRoadLost } = p; p.onFinish = () => told.push('run'); p.onRoadLost = () => { ended.lost++; };
+      begin(); p.lives = 4; let over = false;
+      for (let t = 0; t < 16 && !told.length && (over || t < 5); t += DT) { step(makeInput(hands(over, t))); over ||= p.downhill.over; watch(over); }
+      p.onRoadLost = onRoadLost;
+      return { ...ended, over, told: told.length, state: p.state, lives: p.lives, u: +where().u.toFixed(1), on: +(where().s - end).toFixed(1), high: +high().toFixed(2) };
+    };
+    const kept = (end, what) => assert.ok(end.told === 1 && end.state === 'finished' && end.lives === 4 && end.high < .1, `${what} the run is his: ${JSON.stringify(end)}`);
+    let gone = 0;
+    for (const side of [-1, 1]) for (const [from, v, turned] of [[4, 18, .9], [8, 18, .9], [8, 24, .6], [8, 30, .9]]) {
+      const what = `off the ${side < 0 ? 'left' : 'right'} edge at ${v} m/s, ${from} m before the line,`;
+      const end2 = ending(() => place(end - from, side * (line.halfWidth - 1.4), v, side * turned), () => ({ moveX: p.isBailing ? 0 : side }));
+      if (!end2.over) continue; // (down before he was there)
+      kept(end2, what); if (end2.lost) { gone++; assert.ok(Math.abs(end2.u) < line.halfWidth && end2.on > 0, `${what} he is put back on the road behind it: ${JSON.stringify(end2)}`); }
+    }
+    if (name !== 'coast') assert.ok(gone > 0, 'one of them went down the drop behind the line');
+    kept(ending(() => { place(end - 5, 0, 0); p.freeSkate = false; }, () => ({ moveY: 1 })), 'on foot too');
+    for (const [way, lane] of [['down', 1.95], ['up', -1.95]]) {
+      const rules = new RoadTraffic([{ kind: 'cart', at: end + (way === 'down' ? 6 : 12), way, speed: way === 'down' ? 7.5 : 14 }], line.length, line.halfWidth), [cart] = rules.carts;
+      level.roadTraffic = { rules, step: (dt, him) => rules.step(dt, him), update() {}, reset: s => rules.reset(s), dispose() {} };
+      kept(ending(() => { place(end - 26, lane, 28); rules.reset(end - 26); }, () => ({ moveY: 1 }), over => {
+        if (over && cart.phase === 'driving') assert.ok(!within(cart, where(), long / 2, wide / 2), `behind the line he slides into no cart going ${way}: he is at ${where().s.toFixed(1)}, it at ${cart.s.toFixed(1)}`);
+        assert.ok(!p.isBailing, `and none strikes him there: ${(where().s - end).toFixed(1)} m on, going ${way}`);
+      }), `with a cart going ${way} just behind it`);
+      const { s } = cart; for (let i = 0; i < 240; i++) step(makeInput());
+      assert.ok(cart.phase === 'gone' || Math.abs(cart.s - s) > 4 || Math.abs(cart.s - where().s) < 12, `it drives on, or waits for him: ${cart.phase}, ${s.toFixed(1)} to ${cart.s.toFixed(1)} m`);
+    }
+    level.roadTraffic = null;
+
+    // ---- the broken edge -----------------------------------------------------------
+    // The asphalt is laid in pieces of 84 m. Whoever grinds its edge notices nothing of that, and over the line the grind
+    // ends on the road.
+    const edges = level.surfaceEdgeRails.map(rail => rail.points.map(q => line.locate(q.x, q.z, -1, { s: 0, u: 0 }))).map(spots => ({ side: Math.sign(spots[0].u), from: Math.min(spots[0].s, spots.at(-1).s), to: Math.max(spots[0].s, spots.at(-1).s) }));
+    const onto = () => { // hands that hop onto it and keep their balance, a fifth of a second late
+      const sway = []; return t => {
+        sway.push([p.balance, p.balanceVel ?? 0]); const [b, v] = sway.at(-Math.min(13, sway.length));
+        return { jumpHeld: t < .1, jumpPressed: !t, jumpReleased: t >= .1 && t < .1 + DT, grindHeld: t > .1, grindPressed: t > .11 && t < .13, moveX: p.state === 'grind' ? Math.max(-1, Math.min(1, -b * 3 - v * .8)) : 0 };
+      };
+    };
+    const beside = (s, side) => place(s, side * (line.halfWidth - .7), 18, side * .1), named = side => side < 0 ? 'left' : 'right';
+    let crossed = 0;
+    for (let joint = 84; joint < end - 30; joint += 84) for (const side of [-1, 1]) {
+      if (!edges.some(edge => edge.side === side && edge.from < joint - 20 && edge.to > joint + 20)) continue;
+      beside(joint - 16, side); const hands = onto(); let before = false, after = false;
+      for (let t = 0; t < 2.6 && where().s < joint + 14; t += DT) {
+        step(makeInput(hands(t))); const at = where().s - joint;
+        assert.ok(!p.isBailing, `grinding the ${named(side)} edge he is not thrown at the joint at ${joint} m: ${at.toFixed(1)} m on`);
+        if (p.state === 'grind') { before ||= at < -2; after ||= at > 2; }
+      }
+      if (before) { crossed++; assert.ok(after, `the ${named(side)} edge runs on over the joint at ${joint} m`); }
+    }
+    assert.ok(crossed > 6, `he ground the edge over ${crossed} joints`);
+    for (const side of [-1, 1]) if (edges.some(edge => edge.side === side && edge.from < end - 30 && edge.to > end + 5)) {
+      const hands = onto(); let ground = false;
+      const over = ending(() => beside(end - 24, side), (_, t) => hands(t), done => { ground ||= !done && p.state === 'grind'; });
+      kept(over, `grinding the ${named(side)} edge over the line`); assert.ok(ground && Math.abs(over.u) < line.halfWidth, `he was on it, and ends on the road: ${JSON.stringify(over)}`);
+    }
+    Object.assign(p, { onFinish, onTTFinish });
 
     // ---- every checkpoint -------------------------------------------------------
     p.respawn(level, true);

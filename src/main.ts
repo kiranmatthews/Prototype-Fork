@@ -2759,7 +2759,8 @@ function renderWarpArrival(dt:number):void {
 function startBonusDeparture(kind:'enter'|'exit'|'level-exit',receipt?:BonusReceipt):Promise<void>{
   return new Promise(finish=>{
     player.collapseRenderInterpolation();
-    if(kind==='level-exit')updateCamera(1);
+    // (behind the line of a hill road the shot has come to rest on him already)
+    if(kind==='level-exit'&&!level.downhillRoad)updateCamera(1);
     document.body.classList.add('bonus-travel-active');
     const pad=level.bonusPlatformDiagnostics;
     // (behind the line of a hill road he is taken from where he came to a stand)

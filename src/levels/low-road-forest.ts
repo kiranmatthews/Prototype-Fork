@@ -308,7 +308,7 @@ function buildComponents(): CustomComponent[] {
   kit.spine();
   kit.finish(FOREST_FINISH);
   kit.checkpoint(452, 2.4, 'The first hollow');
-  kit.checkpoint(818, 2.4, 'The long straight');
+  kit.checkpoint(818, 0, 'The long straight'); // (between the two lanes: a cart goes by it on its way to him)
   kit.checkpoint(1166, -2.4, 'Below the great bend');
   kit.checkpoint(1540, 2.4, 'Out of the trees');
   kit.add({ t: 'clock', p: kit.point(23, 2.4, .02), grp: 8, nm: 'Trial clock' });

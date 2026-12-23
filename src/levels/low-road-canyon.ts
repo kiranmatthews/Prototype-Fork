@@ -339,8 +339,9 @@ function stock(kit: RoadKit): void {
   kit.add({ t: 'crystal', p: kit.point(634, 3.1, 4.2), grp: 8, nm: 'The crystal over the rail' });
 }
 
-/** Who else is on the road, and where he meets them: never on the way into a hard bend, where he has enough to do. The
- * two that meet on the last straight leave the way between them. */
+/** Who else is on the road, and where he meets them: placed for the straights, since in the hairpins he has enough to do.
+ * The stones lie where the gorge begins to turn, with the far side of the road free. The two that meet on the last
+ * straight leave the way between them, and the fruit shows it. */
 const TRAFFIC: RoadMeeting[] = [
   { kind: 'cart', at: 124, way: 'up', speed: 13 }, { kind: 'cart', at: 236, way: 'up', speed: 14 },
   { kind: 'cart', at: 508, way: 'up', speed: 10 },
