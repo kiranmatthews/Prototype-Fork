@@ -53,11 +53,13 @@ function lookOf(material: THREE.Material | THREE.Material[]): string | null {
 }
 
 /**
- * Presentation-only instancing for the plain blocks of a grey box.
+ * Presentation-only instancing for the plain blocks of a grey box that asks for it (`batchedBlocks`).
  *
  * A grey box is made of hundreds of flat-coloured boxes that differ only in
  * size, place and colour, and each of them costs a draw of its own. Here they
- * are drawn by the cell, as instances of one cube.
+ * are drawn by the cell, as instances of one cube. They come after everything
+ * that draws itself, and no longer in the order of the list: where two colours
+ * lie in exactly one plane, another one may win.
  *
  * Every block keeps its mesh and material, visible and in place: support, side
  * contact, grind edges, rays, the shoreline and shadow flags all read them. The
@@ -132,6 +134,7 @@ export class PlainBlockBatch {
 
   sync(): void {
     if (this.disposed) return;
+    this.root.visible = true; // leaving the editor hides all its ghosts, and these are marked as such
     for (const cell of this.cells) {
       let stale = false;
       for (const row of cell.rows) {
@@ -146,6 +149,7 @@ export class PlainBlockBatch {
           row.scale.equals(block.scale) && row.color.equals(material.color))) stale = true;
       }
       if (stale) this.write(cell);
+      cell.mesh.visible = cell.mesh.count > 0;
       // Follow the native flags after the app's shadow-policy pass.
       cell.mesh.castShadow = cell.rows[0].block.castShadow;
       cell.mesh.receiveShadow = cell.rows[0].block.receiveShadow;
@@ -166,10 +170,14 @@ export class PlainBlockBatch {
       mesh.setColorAt(count++, row.color);
     }
     mesh.count = count;
-    mesh.visible = count > 0;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     if (count) mesh.computeBoundingSphere();
+  }
+
+  /** One cell of each look, for the covered warm-up: every cell may lie outside the first view. */
+  get samples(): THREE.InstancedMesh[] {
+    return [...new Map(this.cells.map(({ mesh }) => [mesh.material, mesh])).values()];
   }
 
   get diagnostics(): { cells: number; capacity: number; visible: number } {

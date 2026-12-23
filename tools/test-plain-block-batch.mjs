@@ -1,12 +1,16 @@
-// The plain blocks of a grey box are drawn as instances of one cube. The blocks
-// stay in place, visible to rays and to every other reader, and are only culled
-// from the views. A block that changes in a way the cube cannot follow draws itself.
+// A level that sets `batchedBlocks` has its plain blocks drawn as instances of one
+// cube. The blocks stay in place, visible to rays and to every other reader, and are
+// only culled from the views. A block that changes in a way the cube cannot follow
+// draws itself.
 import assert from 'node:assert/strict';
-import * as THREE from 'three';
-import { createServer } from 'vite';
+import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
-const server = await createServer({ appType: 'custom', logLevel: 'silent', server: { middlewareMode: true } });
-try {
+const course = {
+  v: 1, name: 'Plain blocks', spawn: [0, .1, 0], killY: -20, keepPlayFog: true, batchedBlocks: true, components: [
+    { t: 'platform', p: [0, -.5, 0], s: [10, 1, 30], tex: 'solid', color: '#c8b07a' }, { t: 'wall', p: [8, 0, 0], s: [2, 6, 30], tex: 'solid', color: '#6e8068' },
+    { t: 'platform', p: [0, -.5, -40], s: [10, 1, 20], tex: 'solid', color: '#c8b07a', slip: true }, { t: 'gate', p: [0, 0, -10] }],
+};
+await withBlockworksRuntime(async ({ l, p, tick, server, THREE }) => {
   const { PlainBlockBatch } = await server.ssrLoadModule('/src/plainBlockBatch.ts');
   const scene = new THREE.Scene(), owner = new THREE.Group(), components = [];
   scene.add(owner);
@@ -75,8 +79,10 @@ try {
   assert.deepEqual(ray.intersectObject(scene, true).map(hit => hit.object), [plain[0], plain[0]], 'rays meet the block, never the batch');
   assert.equal(new THREE.Box3().setFromObject(plain[0]).max.y, 2, 'its bounds stay its own');
 
-  plain[0].position.y += 3; plain[1].material.color.set(0xff0000); plain[4].scale.set(1, 2, 1); plain[4].rotation.y = 1;
-  check(plain, 'moved, turned, stretched and recoloured');
+  plain[0].position.y += 3; check(plain, 'moved');
+  plain[1].material.color.set(0xff0000); check(plain, 'recoloured');
+  plain[4].rotation.y = 1; check(plain, 'turned');
+  plain[4].scale.set(1, 2, 1); check(plain, 'stretched');
   plain[2].visible = false; check(plain.filter(mesh => mesh !== plain[2]), 'hidden');
   plain[2].visible = true; check(plain, 'shown again');
   const own = plain[3].material; plain[3].material = new THREE.MeshPhongMaterial({ color: 0x123456 });
@@ -86,6 +92,12 @@ try {
   owner.add(plain[4]); check(plain, 'restored');
   plain[5].visible = plain[6].visible = false; check(plain.slice(0, 5), 'an empty cell');
   plain[5].visible = plain[6].visible = true;
+
+  // The in-game editor hides its ghosts when it closes. The batch carries their mark, but it has to stay.
+  for (const object of [batch.root, ...batch.root.children]) object.visible = false;
+  check(plain, 'after the editor');
+  assert.equal(batch.root.visible, true);
+  assert.deepEqual(batch.samples.map(cell => cell.material.emissive.getHex()).sort(), [0, 0x101010], 'one cell of each look to warm up');
 
   // The app's shadow pass marks the batch as a ghost; the next update takes the blocks' flags again.
   for (const cell of batch.root.children) cell.castShadow = cell.receiveShadow = false;
@@ -97,7 +109,15 @@ try {
   batch.dispose(); batch.dispose(); batch.sync();
   assert.equal(batch.root.parent, null);
   assert.ok([...plain, ...native].every(mesh => view.intersectsObject(mesh)), 'every block draws itself again');
-  console.log(JSON.stringify({ pass: true, cells: 3 }));
-} finally {
-  await server.close();
-}
+
+  // In a real level, which has to ask for it.
+  assert.deepEqual(l.plainBlockBatch?.diagnostics, { cells: 1, capacity: 2, visible: 2 }, 'the floor and the wall, but not the slippery deck');
+  for (let i = 0; i < 60; i++) tick({});
+  assert.ok(p.grounded && Math.abs(p.pos.y) < .1, 'he stands on a floor that the batch draws');
+  const { Level, normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
+  const { batchedBlocks, ...quiet } = course, other = new Level(new THREE.Scene(), { id: 'quiet', name: quiet.name, data: quiet });
+  assert.equal(other.plainBlockBatch, null, 'no other level is touched'); other.dispose();
+  assert.equal(normalizeCustomLevelData(course).batchedBlocks, batchedBlocks, 'the setting survives a save');
+  assert.equal(normalizeCustomLevelData({ ...course, batchedBlocks: 'yes' }), null);
+  console.log('PASS plain blocks are drawn by the cell, block for block, and stay in place for everything else');
+}, { source: () => course, levelId: 'plain-blocks', maxFrames: 600, trace: false });

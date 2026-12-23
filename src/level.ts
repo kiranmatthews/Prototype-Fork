@@ -1480,6 +1480,9 @@ export interface CustomLevelData {
   /** Scoped scenery materials; native Jungle rendering remains the default. 'greybox' draws every
    * scenery model in one flat untextured grey, for a development copy of a course. */
   jungleStyle?: 'painterly' | 'greybox';
+  /** Draw the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one: the same picture for far
+   * fewer draw calls. Only the order of drawing changes, so it asks for a level without two colours in exactly one plane. */
+  batchedBlocks?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -2990,7 +2993,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "batchedBlocks", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -3290,7 +3293,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -4827,6 +4830,8 @@ export class Level {
   /** Settles once the batch exists; covered warm-up waits for it. */
   private crateShellBatchReady: Promise<void> = Promise.resolve();
   private plainBlockBatch: PlainBlockBatch | null = null;
+  /** Batched blocks whose shader the covered warm-up has to prepare, in view or not. */
+  get plainBlockSamples(): THREE.Mesh[] { return this.plainBlockBatch?.samples ?? []; }
   rails: Rail[] = [];
   halfpipes: Halfpipe[] = []; // dedicated smooth transitions ridden by the pipe physics
   // Travel zones: rectangular regions where the course itself runs along X
@@ -6247,9 +6252,9 @@ export class Level {
         this.crateShellBatch = new CrateShellBatch(this.root, this.crates);
       });
     }
-    // A grey box is hundreds of flat-coloured blocks. Play builds draw them by
-    // the cell; the blocks themselves stay in place for everything that reads them.
-    if (!EDITOR_BUILD && this.jungleStyle === "greybox" && this.builtFromData)
+    // A large grey box is a thousand flat-coloured blocks. One that asks for it has
+    // them drawn by the cell; they stay in place for everything that reads them.
+    if (!EDITOR_BUILD && this.builtFromData?.batchedBlocks)
       this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components,
         (block) => this.ladderSightline?.covers(block) === true);
   }

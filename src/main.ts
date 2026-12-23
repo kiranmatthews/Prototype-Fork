@@ -1423,7 +1423,8 @@ async function warmDestinationPresentation(): Promise<void> {
       await warmPresentationScene(renderer,scene,camera,
         [...level.phasePads.map(pad=>({mesh:pad.mesh,material:pad.ghostMat})),
           // every ghost outline shares one line program: warming one is enough
-          ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat}))],
+          ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat})),
+          ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material}))],
         LITE_RENDER||!coastPost?.active?puffPreparation:[]);
     } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); if(level.boss?.warm){level.boss.warm(false);player.warmSpin(false);} }
   }

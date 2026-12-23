@@ -7,6 +7,7 @@
   "sky": "day",
   "jungleDepthFade": false,
   "jungleStyle": "greybox",
+  "batchedBlocks": true,
   "keepPlayFog": true,
   "cameraRig": {"camDist":9.6,"camHeight":5.3,"camPitch":15.5,"camFov":59},
   "cameraLookAhead": 8,
