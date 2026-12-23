@@ -531,6 +531,8 @@ export function phrases(b, course) {
         yield* all && i > 1 && i < 5 ? b.spinning(face(way, `face ${i + 1}`), half(way)) : face(way, `face ${i + 1}`);
         // (over the parapet, or just short of it: then he falls back against the face, and kicks again)
         if (way > 0 && p.pos.y > t.top) yield* b.until(() => p.grounded || p.pos.y < t.top, { x: way }, 90, 'the parapet');
+        // (slid off the near face on to the canopy over the way in: a jump from there, instead of a kick)
+        if (p.grounded && p.pos.y > t.top - 9.4 && p.pos.y < t.top - 8) { yield* b.jump(10); way = -1; continue; }
         if (p.grounded) break;
         yield* kick(way);
       }

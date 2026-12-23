@@ -901,6 +901,9 @@ const PARAPET = .5;
 const shaft = (x: number, foot: number, top: number, width: number, nm: string): void => {
   add({ t: 'wall', p: [r(x - .5), r(foot + 2.5), LINE], s: [1, r(top - foot + 1.5), DEPTH], tex: 'pavement', color: LILAC, paint: 'big-waves-plum|cream', grp: GR.climb, nm: `${nm}: near face` });
   add({ t: 'wall', p: [r(x + width + PARAPET / 2), r(foot), LINE], s: [PARAPET, r(top - foot), DEPTH], tex: 'pavement', color: LILAC, paint: 'big-waves-plum|cream', grp: GR.climb, nm: `${nm}: far face` });
+  // (the near one ends over the way in, a hand's breadth under his first kick at it. Who is late with that one slides off its lower edge: so
+  // there is a canopy over the door, which he comes to stand on, and jumps on from)
+  deck(x - .1, x + 1.1, foot + 2.72, `${nm}: the canopy over the way in`, CORAL, .22, 'coral|cream|free');
   // (the back of it, a band for every kick)
   for (let y = foot, k = 0; y < top - .1; y += 2.1, k++) { const tall = Math.min(2.1, top - y); beam(k % 2 ? 'lilac' : 'violet', x + width / 2, y + tall / 2, LINE - 3.2, width + 1, tall, .5); }
 };
