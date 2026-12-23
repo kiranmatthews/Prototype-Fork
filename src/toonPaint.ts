@@ -133,7 +133,7 @@ export class ToonPaints {
     if (material) return material;
     material = new THREE.ShaderMaterial({
       name: `Toon paint ${key}`, vertexShader: options.vertexShader ?? PARK_VERTEX, fragmentShader: options.fragmentShader ?? PARK_FRAGMENT, lights: true, fog: true,
-      defines: { ...options.defines }, side: options.double ? THREE.DoubleSide : THREE.FrontSide,
+      defines: { ...options.defines }, side: options.double ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide,
       uniforms: { ...THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), ...this.shared, ...options.uniforms },
     });
     if (options.decal) { material.transparent = true; material.depthWrite = false; material.polygonOffset = true; material.polygonOffsetFactor = -1; material.polygonOffsetUnits = -4; }

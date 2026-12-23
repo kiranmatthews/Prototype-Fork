@@ -7,7 +7,8 @@
 // which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>),
 // playable straight from the picker.
 // Motu Beach Invitational's slot holds no copy: it is a park of its own, drawn by code in the toon
-// look (docs/MOTU_BEACH_PARK.md).
+// look (docs/MOTU_BEACH_PARK.md). Jungle Ruins' course has since been laid out anew, in flat colours
+// (docs/JUNGLE_RUINS_GREYBOX.md); its bonus room is still the copy.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
@@ -65,18 +66,23 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/banana-bay-greybox').then(module => (
       { level: module.BANANA_BAY_GREYBOX_LEVEL, bonus: module.BANANA_BAY_GREYBOX_BONUS })) },
-  // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run.
+  // Ripcord River's campaign entry keeps the progress key of its earlier name, Rumblewater Run. Its layout was drawn
+  // again in December 2026, and only that one has a camera path of its own for the chase.
   { id: 'ripcord-river-greybox', name: 'Ripcord River (Grey Box)', parentKey: 'rumblewater-run',
     bonusName: 'Bonus: Sluicekeeper’s Cache (Grey Box)',
+    outdated: edit => !edit.boulderChase?.shots?.length,
     load: () => import('./levels/ripcord-river-greybox').then(module => (
       { level: module.RIPCORD_RIVER_GREYBOX_LEVEL, bonus: module.RIPCORD_RIVER_GREYBOX_BONUS })) },
   // Motu Beach Invitational's campaign entry keeps the progress key of its earlier name, Jungle Cup.
   { id: 'motu-beach-invitational-greybox', name: 'Motu Beach Invitational (Grey Box)', parentKey: 'jungle-cup',
-    outdated: edit => !edit.toonPark,
+    // (its first layouts had no town round them, and so no group named Coast)
+    outdated: edit => !edit.toonPark || !edit.groups?.some(group => group.nm === 'Coast'),
     load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
       { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
+  // Its layout was drawn again in December 2026. Its parts are named for their places ('Great Temple: ...').
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
     bonusName: 'Bonus: Fern Reliquary (Grey Box)',
+    outdated: edit => !edit.components.some(part => /^(Tide Gate|Pillar Ravine|Gate Shrine|Ruined Streets|Net Wall|Rampart|Great Temple|High Causeway|Sea Wall and Home Gate): /.test(part.nm ?? '')),
     load: () => import('./levels/jungle-ruins-greybox').then(module => (
       { level: module.JUNGLE_RUINS_GREYBOX_LEVEL, bonus: module.JUNGLE_RUINS_GREYBOX_BONUS })) },
   // Sunset Safari's campaign entry keeps the progress key of its data name, Custard Creek.

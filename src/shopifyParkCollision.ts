@@ -22,6 +22,8 @@ interface PackedCollider {
   name: string; mirrored: boolean; ramp: boolean; moving: boolean;
   /** Rock: whatever its shape, no transition is measured in it (src/parkKit/ride.ts). The archive has none. */
   rock?: boolean;
+  /** What it is made of, in the game's own words: the dust it throws and its sound (puffs.ts, playerSound.ts). The archive does not say. */
+  surface?: string;
   position: [number, number, number]; rotation: [number, number, number, number];
   vertices?: [number, number]; indices?: [number, number];
   halfExtents?: [number, number, number]; radius?: number; halfHeight?: number;
@@ -344,6 +346,7 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
     if (!geometry) continue;
     const mesh = parkColliderMesh(geometry, collider.name, collider.moving);
     if (collider.walls) mesh.userData.climbed = collider.walls;
+    if (collider.surface) mesh.userData.surfaceName = collider.surface;
     mesh.position.fromArray(collider.position); mesh.quaternion.fromArray(collider.rotation);
     mesh.updateMatrixWorld(true);
     entries.push({mesh, moving: collider.moving, parts: [mesh], ramp: collider.ramp, rock: collider.rock, facets: trimesh ? facetsOf(geometry) : null});

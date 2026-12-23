@@ -27,7 +27,8 @@ Published packs use `{ "v": 2, "levels": [<entry>, ...] }`; each entry requires 
 
 A `wallpath` may set `containment: true` to act as a course boundary. Its contacts
 resolve together after ordinary collisions, including adjoining corner faces.
-Containment walls cannot be grabbed or acquired as wallrides. Use `closed: true`
+Containment walls cannot be grabbed or acquired as wallrides, and nobody who jumps
+up into a wide floor is drawn through one to the floor's far side. Use `closed: true`
 for a complete perimeter, and `invisible: true` to keep the collision shell out
 of gameplay rendering. The editor displays such a shell as a wireframe ghost;
 its **contain player** checkbox controls this field. The wall still uses the
@@ -37,6 +38,18 @@ A box `wall` may set `containment: true` too (**no wallrides** in the editor). I
 stays the ordinary collider it is, but no wallride takes hold of it. Use it for
 the unseen walls that hold a side view to its line: beside a plain `invisible`
 one, a rider who holds Grind and faces it rides along thin air.
+
+A wallride starts on the face he has met. Only a wall less than 2.2 m thick is
+ridden along its long side whichever part of it he meets. In a side view, a `zone`
+with `sideOn`, no face that stands across the line is ridden, since the ride would
+lead out of the picture.
+
+## Steep ground met at speed
+
+At 23 m/s he moves 0.38 m in one step, and a face of 55 degrees rises 0.55 m in that. The ordinary landing check can find him
+under it then, and he goes through. A solid `mesh` may set `sweptLanding: true`: each step of a flight is then swept against its
+slopes (10 to 78 degrees), and he comes down where he meets one, on his way up as well, and in the middle of a fall. Use it for
+carved banks, steep ramps and the ends of a pipe. A `vertramp` does this without being asked, unless it has `vert: false`.
 
 ## Side-on pipes
 
@@ -65,7 +78,7 @@ Path points use `[dx, dz, radius?, dy?, bankDegrees?]` relative to `p`. Per-node
 
 An `enemy` names its kind in `foe` and patrols `range` metres to either side of `p` at `speed`. `wake` (more than 0 m), `phase` (0–60 s) and `cycle` (more than 0 s) say when its round begins and how long it is; `aloft: true` keeps it at its authored height. `carry` belongs to `foe: "carrier"` alone and is one of `wood`, `empty`, `multihit`, `life`, `bouncy`, `metalbounce`, `metal`, `tnt`: the box in its arms, which counts like any other. A `foe: "leaper"` takes `amp`, the height of its leap over the water. `wake`, `aloft` and `carry` on any other component are rejected. A `speedpad` may set `boards: true`: whoever runs onto it is put on his board and sent off like a rider, and whoever rolls back over it is turned round. A `checkpoint` may set it too: he comes back to that one on his board. On any other component `boards` is rejected.
 
-Optional level metadata includes atmosphere/sky, ocean, sand blocks and shoreline foam, medal targets, ledge assist, and HUD mode. Shoreline foam direction vectors must be approximately orthonormal. An ocean may retain its authored `shore` as 2–4,096 local `[x,z,normalX,normalZ]` samples with bounded nonzero normals; `extendTails` preserves source shoreline tails. The full shoreline, including 400 m tails at each end when enabled, shares the 20,000 m path limit. Runtime-authored `allBalanceCrates`, `perfectGrindBoost`, and `keepPlayFog` flags survive editing. `bonusplatform` describes a movable bonus-stage entrance with an optional `to` return point. `worldmap` owns a movable campaign map and its ocean; it cannot coexist with a separate level ocean. Its optional points correspond to the fixed campaign hub order, so files cannot introduce arbitrary navigation targets. Hub local X/Z coordinates are limited to ±256 and height to ±128, and hubs must remain at least 0.05 m apart. At most one bonus platform and one world map are accepted. `tumblezone` retains a movable roadside death/recovery volume; `coastwall` retains an editable coastal boundary using bounded swept-path data. Cars are retired: validated legacy `enemy` components with `foe: "car"` and legacy `trafficRoad` flags are removed during migration; their road geometry and other components remain. A bounded `mesh` stores native ground that cannot be represented exactly by other primitives: local XYZ `vertices`, optional triangle `indices`, and optional matching `normals`, `uvs`, and RGB `colors`. It uses existing materials and collision behavior; it cannot carry external asset references. `doubleSided` and `beachSand` preserve the corresponding surface flags. `solid: false` makes a mesh visual-only; it stays pickable in the editor but does not add support, wall or grind collision. `emissive` uses `#rrggbb` on implemented surface types: mesh, platform, ramp, wall, wallpath, rock, terrain, vertramp and crumble. Mesh-only `opacity` is finite 0–1, and `fog` is a boolean. Procedural `pine` scenery retains its native geometry through position/yaw/scale edits.
+Optional level metadata includes atmosphere/sky, ocean, sand blocks and shoreline foam, medal targets, ledge assist, and HUD mode. Shoreline foam direction vectors must be approximately orthonormal. An ocean may retain its authored `shore` as 2–4,096 local `[x,z,normalX,normalZ]` samples with bounded nonzero normals; `extendTails` preserves source shoreline tails. The full shoreline, including 400 m tails at each end when enabled, shares the 20,000 m path limit. Runtime-authored `allBalanceCrates`, `perfectGrindBoost`, and `keepPlayFog` flags survive editing. `batchedBlocks: true` draws the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one, for far fewer draw calls. It changes the order of drawing, which decides wherever depth cannot. So a level that sets it must not have two colours in one plane, nor anything less than 15 cm in front of a block that is seen from 300 m or more: there the other colour may show. `bonusplatform` describes a movable bonus-stage entrance with an optional `to` return point. `worldmap` owns a movable campaign map and its ocean; it cannot coexist with a separate level ocean. Its optional points correspond to the fixed campaign hub order, so files cannot introduce arbitrary navigation targets. Hub local X/Z coordinates are limited to ±256 and height to ±128, and hubs must remain at least 0.05 m apart. At most one bonus platform and one world map are accepted. `tumblezone` retains a movable roadside death/recovery volume; `coastwall` retains an editable coastal boundary using bounded swept-path data. Cars are retired: validated legacy `enemy` components with `foe: "car"` and legacy `trafficRoad` flags are removed during migration; their road geometry and other components remain. A bounded `mesh` stores native ground that cannot be represented exactly by other primitives: local XYZ `vertices`, optional triangle `indices`, and optional matching `normals`, `uvs`, and RGB `colors`. It uses existing materials and collision behavior; it cannot carry external asset references. `doubleSided` and `beachSand` preserve the corresponding surface flags. `solid: false` makes a mesh visual-only; it stays pickable in the editor but does not add support, wall or grind collision. `emissive` uses `#rrggbb` on implemented surface types: mesh, platform, ramp, wall, wallpath, rock, terrain, vertramp and crumble. Mesh-only `opacity` is finite 0–1, and `fog` is a boolean. Procedural `pine` scenery retains its native geometry through position/yaw/scale edits.
 
 `shopifyPark` builds a `skatepark` level from a park of the archived Shopify skate build. Its value is one
 of the built-in park names (`"beach"` or `"atlantis"`), never a path or URL, and a level without `skatepark: true` that
@@ -90,14 +103,20 @@ picked, moved, saved and exported like any others:
   is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
   measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
   only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it
-  does in any level.
+  does in any level. (With `outOfBounds` it is the land round a park: whoever touches it is taken back to where he last stood safely.)
+- **Copies.** A painted mesh may stand in many places: `copies` lists up to 1,000 of them as `[east, up, south, turn]` or
+  `[east, up, south, turn, size]`: metres from its own `p`, degrees added to its `yaw`, and how many times its own size it has there.
+  A copy is seen and ridden like the first, and outlined as a shape of its own. `copies` on any other part, or beside
+  `outOfBounds` or `lethal`, is rejected, and so is a level whose meshes, every copy counted, have more than 400,000 corners or
+  triangles. The editor moves, turns and scales the copies with their part, and makes parts of their own out of them on request.
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
   else shows).
 - A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
   flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
   moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)
-- A `decor` palm, fern, broadleaf or flowers is drawn as one of the look's own.
+- A `decor` palm, jungletree (a wide shade tree), pine (a Norfolk pine), tree (a small round one), fern, broadleaf or flowers is drawn
+  as one of the look's own. Riders pass through them.
 
 `platform`, `ramp` and `vertramp` are built as everywhere else and do not get the park rules: do not mix them into the
 lines of such a park. Its light, its fog and its missing backdrop come from the level's own `atmosphere`. Ground a skater
@@ -202,10 +221,10 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | --- | ---: |
 | Single file, UTF-8 bytes before parsing | 32 MiB |
 | Published pack / local store | 96 MiB |
-| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters |
+| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters. A library that does not fit is stored packed, which takes a tenth to a fifth of that |
 | Levels in a pack | 128 |
 | Components in one level | 10,000 |
-| Dynamic hazard/enemy/animated mechanism components combined | 1,024 |
+| Dynamic hazard/enemy/animated mechanism components combined, pieces with `cue` or `turning` included | 1,024 |
 | Crates / legacy outlines / metal crates combined | 2,048 |
 | Checkpoints | 128 |
 | Crate × checkpoint snapshots | 250,000 entries |
@@ -218,6 +237,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Polygon/rotated-slab collision scan estimate | 2,000,000 edge visits; also charged at 4 units per visit to the combined work budget |
 | Vertices / triangles on one native mesh component | 4,096 / 4,096 |
 | Native mesh vertices / triangles across the level | 400,000 / 400,000 |
+| Commas and colons in one file | 6,000,000 |
 | Terrain-support ray probes × component count | 2,000,000 |
 | Terrain-support coarse raw triangle candidates | 32,000,000 |
 | Terrain-support overlap estimate / cumulative actual BVH work | 2,000,000 |
@@ -270,17 +290,18 @@ Run `npm run check:editor-security`, `npm run check:editor-roundtrip`, and the f
 
 ## A first-steps course
 
-These fields came with [Shore Thing](SHORE_THING.md), the level a new game opens on. All are optional, and leaving one out changes nothing.
+These fields came with [Shore Thing](SHORE_THING.md), the first level anybody should play. All are optional, and leaving one out changes nothing.
 
 | Field | On | Meaning |
 | --- | --- | --- |
-| `gentle: true` | the level | No trial clock, and no life lost in either play mode. The board cannot be thrown away in the air and there are no wallrides. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm |
-| `lostBoard: [x, y, z]` | the level | Where his board lies waiting. He has none to ride until he touches it. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
-| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground: a held Jump is only a jump. A rider keeps his |
+| `gentle: true` | the level | No trial clock, no gem for the boxes, and no life lost in either play mode. An enemy knocks him back the way he came, and he has another go. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile; before he has a board he walks on with Jump held. A trick that is finished too late is a wobble and not a fall, and over a pool the board cannot be thrown away. There are no wallrides and no stalls on a pool's lip, and a board steered into a containment wall goes on beside it. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm. Whoever hangs from an edge climbs it with a push up or toward it, and is never moved along it |
+| `lostBoard: [x, y, z]` | the level | Where his board lies waiting, in a shaft of light. He has none to ride until he comes through that light, running or jumping. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
+| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground, and no board climbs up here: a held Jump is only a jump. Whoever rolls onto it keeps his |
 | `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
 | `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
 | `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
 | `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
+| `ribbonStep` | `ocean` with `ribbonFocus` | Outside that interval the rows of the sea are at most this far apart, 4 to 1000 metres. For a sea with waves all along a course |
 
 ## Floating rock terrain and flexible ropes
 
@@ -291,6 +312,75 @@ Nightworks uses existing `platform`, `mover`, `phasepad`, `rail`, `ropeswing` an
 A `camnode` with `cameraView: true` is a fixed-view volume rather than a point in the camera spine. `p` is its centre; `s` gives local width/height/depth; `yaw` rotates the volume and view using Three.js Y rotation (0 looks toward -Z, -90 toward +X). `radius` is the boundary blend distance. Ordinary camnodes retain their existing meaning. View volumes do not create collision or travel-zone input remaps. Within levels using these volumes, continuously held directional input retains its camera frame through camera turns; releasing or deliberately changing direction adopts the current view. The editor exposes the volume's dimensions, view yaw and blend distance.
 
 A view volume may also author the shot: `cameraPosition` and `cameraTarget` give its eye line, `cameraFov` its lens (never wider than the rig's own), `cameraFollowDistance` how far the eye stands from the player and `cameraKeepDistance: true` holds that distance instead of letting the side-scroll rig pull in. The close rig stops at 18 m. `cameraTelephoto: true` (only accepted together with `cameraKeepDistance`) lifts that limit to 100 m, for a **long lens**: the same frame taken from far back through a narrow `cameraFov`, so depth behind the play plane barely changes scale and the picture reads flat. Side Pipe Lab frames its whole course this way (52 m through 18°, the frame an 18 m view has through 49°). The normaliser rejects the flag on a view that does not keep its distance.
+
+### Set pieces and directed chases
+
+Ripcord River (Grey Box) is the worked example: it uses all of this except `courseCamera` and the `delay` of a release. Points are
+`[x, y, z]` in world metres. A point that names a place on the road is projected onto `boulderChase.path`. Set pieces work in a level
+without a chase too, but there `quake` does nothing and only a loose `stone` counts as a boulder.
+
+**`cue`** makes a `mesh` move or break once. It is authored where it matters: where it lands (`from`) or where it
+stands until it goes (`to`, `burst`).
+
+| Field | Meaning |
+| --- | --- |
+| `by` | `"runner"`: the rider enters `zone`. `"boulder"`: a boulder touches the piece, or enters `zone` |
+| `zone` | `[x, y, z, width, height, depth, yaw?]`, centred, each side at least 1 m. Required for the runner, for `from` and for a stone |
+| `delay`, `shake` | Seconds before it starts (0–30), and how many of them it trembles (never more than `delay`) |
+| `from` / `to` | `{move?, turn?, axis?, pivot?}`: a shift in metres (±400) and a turn in degrees (±3600) about an `axis` (three numbers from −1 to 1) through a world point |
+| `seconds`, `ease` | Length of the move (0.05–30, default 1.2); `"fall"` (default), `"slide"`, `"launch"` or `"linear"` |
+| `burst` | Breaks into the mesh's separate blocks, thrown at this speed (0–60 m/s). With `from`: whole once it has landed, until a boulder reaches it |
+| `hidden`, `gone` | Out of sight before the cue (a solid piece only if it arrives, with `from`); out of sight after the move (`gone` goes with `to`, not with `from`) |
+| `quake`, `dust` | Camera rumble (0–1); clouds of dust (0–12, default 1 for a solid piece) |
+
+A piece has exactly one of `from`, `to` and `burst`, except that `from` may add `burst`. A solid piece that arrives turns solid when
+it has landed; one that leaves stops being solid when it goes. The blocks of a `burst` fall to whatever ground is really below them.
+He runs, rides, lands, grinds and hangs on a solid piece as on any other, and lets go of it when it goes. But a step of more than
+about half a metre up onto it stops him on foot, and his board does not come to rest on it: a jump gets him up. Boxes on a piece that
+goes stay in the air. A solid block that lands on him takes him in unhurt, and he can walk out of it.
+`cue` cannot be combined with `breakable`, `outline`, `invisible`, `loopRadius`, `cloudRoad`, `swimDepth` or `bridgeSpan`, and neither
+`cue` nor `turning` with the painted parts (`paint`) of a `toonPark`.
+
+A `stone` with `pts` (points on the floor) needs a `cue`, and a stone with a `cue` needs `pts`: it rolls that route once at `speed`.
+Its cue takes only `by`, `zone`, `delay`, `quake` and `dust`. It has a `radius` of 4 m unless it says otherwise.
+
+**`turning`** on a `mesh` with `solid: false` keeps it turning for ever: `{axis, speed}`, degrees a second (±1080) about an axis
+through `p`. A `mover` with `orbit` may turn the other way with a negative `speed`: that is how a wheel carries its buckets.
+
+**After a death** the course looks as it did where he starts again. What the rider himself set off behind that place stays as it
+fell. Everything a boulder breaks is whole again from where the next boulder waits. In a level without a chase, whatever had happened
+when he took his checkpoint stays. L, the key that skips ahead, sets off what the rider would have passed; in a level without a chase
+it leaves the pieces as they are.
+
+**In the editor** a set piece stands where it is authored, whole and in sight. Moving, turning, scaling or copying it takes its zone,
+hinge and route along.
+
+**`boulderChase`** also takes:
+
+| Field | Meaning |
+| --- | --- |
+| `releases` | One per chase (shelters + 1), or `null` for the ordinary one. `{from, at, drop?, rolling?, delay?, quake?}`: the boulder waits at `from`, and the rider passing `at` sets it off, `delay` seconds later (0–10). `from` comes before `at` on the road. `at` lies between the exit of the shelter before this chase and the entry of the one after it, and `from` no further back than the entry of the one before and at least the boulder's radius and 0.75 m short of the entry of the one after. It falls from `drop` metres (0–90, default 13), or with `rolling` appears already at full pace, out of sight until then (its `drop` is 0 unless given) |
+| `paceKeys` | Up to 256 `{at, pace}` in the order of the road (2–35 m/s), eased from one to the next: the boulder hangs back where the road asks for most and closes up where he is fast. A chase without keys keeps its pace from `paces` |
+| `shots` | Up to 256 keyframes `{at, distance, height, fov, orbit, lead, lift}` for one continuous camera, eased from one to the next along the road. `orbit` is degrees anticlockwise seen from above: 0 is ahead of the rider looking back at him, 180 is behind him. `lead` and `lift` move the point it looks at, down the road and up |
+| `courseCamera` | Up to 16 stretches `{from, to}` filmed by the course's own cameras, such as a side-on `zone` |
+| `brink` | Where the last boulder rolls off an edge. The road may go on beyond it, out of danger |
+| `look` | Grey boxes only. `{color, band?}` as `#rrggbb`: the boulder's colour, and a ring round it that shows how it rolls |
+
+A shot leaves out what is ordinary:
+
+| | `distance` | `height` | `fov` | `orbit` | `lead` | `lift` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Range | 3–90 m | −20–80 m | 20–85° | ±360° | −60–80 m | −30–60 m |
+| Default | 32 | 9.5 | 48 | 0 | 3.5 | 1.6 |
+
+`shots` replace the automatic framing of shelters and releases. A shelter may be 18 to 480 m long. The boulder breaks only the
+crates that its own body reaches.
+
+**A held stick keeps its meaning.** In a chase with `shots` the picture may swing round him while he rides. A direction held through a turn
+of about 70° or more goes on meaning what it meant until he lets go or pushes another way.
+
+`npm run check:levels` puts every grey box through the same check as the in-game editor (`tools/validate-greyboxes.mjs`) and names the
+parts it would refuse.
 
 ### Playable water
 

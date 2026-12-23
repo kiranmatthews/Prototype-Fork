@@ -3,9 +3,11 @@ import type { Curve, Point } from '../../parkKit/curves';
 import * as P from '../../parkKit/parts';
 import type { Zone } from '../../parkKit/plan';
 import { stripe } from '../../parkKit/shore';
-import { pane } from '../../parkKit/surfaces';
+import { pane, surface } from '../../parkKit/surfaces';
 import { BRIDGE, EAST_COAST, EAST_ROAD, PARADE, SECOND, Y, bank, levee, pro, xz } from './lines';
-import { barrier, flag, lamp } from './props/town';
+import { coolBox, peakTent, tableWithBottles } from './props/contest';
+import { lawnBed, treePit } from './props/street';
+import { barrier, box, framed, type Place as Spot } from './props/town';
 import { level, type Site } from './site';
 
 // THE EAST STREET: a square at the height of the baths' bank, between the lowest terrace wall, the pool and the arena, and the
@@ -42,7 +44,7 @@ const SLOPE = [[0, .015], [.9, .13], [1.9, .4], [3.2, .8], [5.3, 1.6]] as const,
 function slope(z: Zone, name: string, s: number, from: number, to: number, tall: number, sides: { west?: number; east?: number; soft?: boolean; paint?: string }, way: 1 | -1 = 1): number {
   const k = SLOPE.findIndex(([, y]) => y >= tall - .01), [x0, y0] = SLOPE[k - 1], [x1, y1] = SLOPE[k], head = C.lerp(x0, x1, (tall - y0) / (y1 - y0)), end = head + HEAD, LOW = .45;
   const up = [...SLOPE.slice(0, k), [head, tall] as const, [end, tall] as const];
-  z.loft(name, 'granite', way > 0 ? line(G, [s, to], [s, from]) : line(G, [s, from], [s, to]), up.map(([x, y]): [number, number] => [x, y]), { closed: false, caps: false, crease: 14, rock: true });
+  z.loft(name, 'concrete-mid', way > 0 ? line(G, [s, to], [s, from]) : line(G, [s, from], [s, to]), up.map(([x, y]): [number, number] => [x, y]), { closed: false, caps: false, crease: 14, rock: true });
   for (const [r, out, low] of [[from, -1, sides.west], [to, 1, sides.east]] as const) {
     if (low === undefined) continue;
     const side = (drop: number): Point[] => { const top = up.map(([x, y]) => [x, y - drop] as const).filter(([, y]) => y >= low - .01 && y > 0); return top.length < 2 ? [] : [on([s + way * top[0][0], r], G + low), ...top.map(([x, y]) => on([s + way * x, r], G + y)), on([s + way * end, r], G + low)]; };
@@ -55,7 +57,7 @@ function slope(z: Zone, name: string, s: number, from: number, to: number, tall:
 /** `wall` is the foot of the terrace wall behind it. */
 export function street(site: Site, wall: Curve): void {
   const { plan } = site;
-  floor(site, plan.zone('East street'), wall); bridge(plan.zone('Bridge')); prow(plan.zone('Prow')); market(plan.zone('Market'));
+  floor(site, plan.zone('East street'), wall); bridge(site, plan.zone('Bridge')); prow(plan.zone('Prow')); market(plan.zone('Market')); court(site);
   // (the hubbas of the flight behind end in a nose each: whoever grinds home over the bridge along the Prow or the Market is in line with them)
   for (const r of [-4, 4]) slope(plan.zone('Market'), 'Flight 3 nose', 69.7, r - .5, r + .5, .5, { west: 0, east: 0, soft: true, paint: 'stone-pale' }, -1);
   quay(plan.zone('Quay')); undercroft(plan.zone('Undercroft'));
@@ -73,7 +75,7 @@ function floor(site: Site, z: Zone, wall: Curve): void {
 
 /** THE BRIDGE: eight metres wide and level, with nothing standing in the pool: it hangs in two arched girders. Its parapets are low and
  * broad, and are ground on from bank to bank. */
-function bridge(z: Zone): void {
+function bridge(site: Site, z: Zone): void {
   const { from, to, half } = BRIDGE, rail = 3.85, w = .35, way = (a: number, b: number, r: number, y: number, step: number): Curve => C.straight(on([a, r], y), on([b, r], y), step), bow = (q: number): number => C.lerp(-.6, 2.5, 1 - ((q - 100.3) / 10.2) ** 2);
   // (its deck comes up out of the paving on both banks: with an edge there, however low, one could get in under it)
   P.strip(z, 'Bridge', 'deck', C.curve([[-1, -.05], [-.4, 0], [.2, .05], [.8, .1]].flatMap(([q, y]) => [[from + q, y], [to - q, y]]).concat(Array.from({ length: 9 }, (_, i) => [C.lerp(from + 3, to - 3, i / 8), .1])).sort((m, n) => m[0] - n[0]).map(([q, y]) => on([q, 0], G + y))), half * 2, { thick: .5, side: 'timber' });
@@ -97,7 +99,7 @@ function bridge(z: Zone): void {
   for (const q of [91.6, 94, 96.6, 104, 106.6, 109]) z.loft('Bridge beam', 'timber', C.curve([on([q, -3.8], G - .39), on([q, 3.8], G - .39)]), [[.13, -.3], [.13, 0], [-.13, 0], [-.13, -.3]]);
   // (the middle beam reaches out on both sides and carries the lamps: on the banks they would stand where people fly into the pool)
   z.loft('Bridge beam', 'timber', C.curve([on([100.3, -5.6], G - .39), on([100.3, 5.6], G - .39)]), [[.22, -.34], [.22, 0], [-.22, 0], [-.22, -.34]]);
-  for (const k of [-1, 1]) lamp(z, 'Bridge lamp', [...on([100.3, k * 5.3], G - .39), PARADE + 90 * -k], { height: 4.6 });
+  site.town.stand('lamp', ...[-1, 1].map(k => [...on([100.3, k * 5.3], G - .39), PARADE - 90 * k] as const));
 }
 
 /** THE PROW: a wedge of planted ground whose point looks up at the hill. Its east side is a ledge along the Parade, its west side
@@ -112,7 +114,6 @@ function prow(z: Zone): void {
   z.rail(C.curve([on([71.4, -4.2], G + .08), on([S, -4.2], top), on([81, -4.2], top), on([84.5, -4.2], G + .08)]), { bare: true });
   z.ground('Prow', CAP, area(top - .012, [S, -4.4], [S + 1.16, -4.4], [S + 1.16, -7.2], [S, -6.7]), []); z.ground('Prow bed', 'grass', bed, [], { spacing: 1.4, relief: (_x, _z, y) => y + .3 });
   // (what grows and stands in it keeps a rider's width off the ledge along the Parade, and out of his camera's way)
-  flag(z, 'Prow flag', [...on([79.8, -9], top + .1), 193.3], 'flag-white'); z.palm(on([77.6, -7.3], top + .2), 8.6, 250);
   for (const [kind, s, r, size] of [['broadleaf', 79.4, -7.7, 1.2], ['broadleaf', 78.3, -8, 1.1], ['fern', 76.5, -6.9, 1], ['flowers', 79.6, -6.6, 1], ['flowers', 77.4, -6.5, .9], ['fern', 78.6, -6.8, .9], ['flowers', 75.8, -6.4, .8]] as const) z.plant(kind, on([s, r], top + .22), size, s * 77);
 }
 
@@ -140,6 +141,25 @@ function market(z: Zone): void {
   const folds = 6, wide = 5.8, n = folds + 1, across: [number, number][] = Array.from({ length: n }, (_, i) => [wide / 2 - wide * i / folds, i % 2 ? .95 : 0]);
   z.loft('Canopy', 'white', line(stage + 4.6, [S0 + 1.3, 14.2], [S2 + 1.2, 14.2]), [...across, ...across.map(([r, y]): [number, number] => [r, y - .12]).reverse()], { solid: false });
   for (const [q, r] of [[S0 + 1.7, 12.9], [S0 + 1.7, 15.9], [S2 - .5, 12.9], [S2 - .5, 15]] as const) z.turned('Canopy post', 'white', xz(on([q, r])), [[.11, 0], [.09, 4.9]], { y: stage, sides: 6 });
+  // (under it the fruit: what stands on the stage leaves the half of it free that lies behind the quarter's lip)
+  z.repeat([[35.15, stage, 7.5, 270]], (q, p) => fruit(q, 'Market table', p as Spot));
+}
+/** A market table 3.4 long: a cloth over it down to the ground, and on it six crates in two tiers, heaped with fruit. */
+function fruit(z: Zone, name: string, place: Spot): void {
+  const at = framed(place), cloth = surface(), top = surface(), SEEN = { solid: false } as const, crates = [0, 1].flatMap(tier => [-1, 0, 1].map(k => [...at([k * 1.08, tier ? 1.4 : 1.12, tier ? -.27 : .34]), place[3]!] as const));
+  box(cloth, at, [-1.7, 1.7], [.04, 1.04], [-.56, .62], [0, 1, 2, 3]); box(top, at, [-1.76, 1.76], [1.04, 1.12], [-.62, .68]); box(top, at, [-1.64, 1.64], [1.12, 1.4], [-.56, .02], [0, 1, 2, 3, 4]); z.put(name, 'canvas', cloth); z.put(`${name} top`, 'timber-pale', top, SEEN);
+  z.repeat(crates, (q, p) => q.put(`${name} crates`, 'timber', box(surface(), framed(p as Spot), [-.5, .5], [0, .26], [-.28, .28], [0, 1, 2, 3, 4]), SEEN));
+  ['yellow', 'lawn', 'coral'].forEach((paint, i) => z.repeat(crates.filter((_, k) => (k + (k > 2 ? 2 : 0)) % 3 === i), (q, p) => { const own = framed(p as Spot), heap = box(surface(), own, [-.46, .46], [.2, .36], [-.24, .24], [0, 1, 2, 3, 4]); q.put(`${name} fruit`, paint, box(heap, own, [-.3, .26], [.36, .48], [-.13, .13], [0, 1, 2, 3, 4]), SEEN); }));
+}
+
+/** THE LOWER COURT between the market and the arena's rim. Along the rim stand two white tents of the contest's, open all round, their counters to whoever watches there, and after them trees, and a seat that looks down into the
+ * arena. (North of the steps it stays free: there one rides to the forum, and sees the judges' pavilion) */
+function court(site: Site): void {
+  const z = site.plan.zone('Lower court'), tents: readonly Spot[] = [[39.3, G, 7.9, 87], [40.9, G, 12.5, 75]];
+  z.repeat(tents, (q, p) => { peakTent(q, 'Food tent', p as Spot, { size: 4.2 }); const at = framed(p as Spot), s = surface(), top = surface(); box(s, at, [-1.7, 1.7], [0, 1.16], [.6, 1.4], [0, 1, 2, 3]); box(top, at, [-1.78, 1.78], [1.16, 1.24], [.52, 1.5]); q.put('Food counter', 'white', s); q.put('Food counter top', 'ply', top, { solid: false }); });
+  tableWithBottles(z, 'Food table', [...framed(tents[0])([0, 0, -1.2]), 87]); coolBox(z, 'Food box', [...framed(tents[1])([-1, 0, -1.3]), 75]);
+  z.repeat([[43.6, G, 18.2, 150], [47.7, G, 22.2, 240]], (q, p) => treePit(q, 'Court tree', p as Spot, { tree: 'round', rise: 9.8, solid: false }));
+  site.town.stand('seat', [45.3, G, 20.5, 46]); site.town.stand('bin', [42.2, G, 15.7, 74]);
 }
 
 /** THE QUAY: the corridor under the terrace wall. A rail bent along the arena's rim, eight metres off it. */
@@ -154,7 +174,7 @@ function undercroft(z: Zone): void {
   const D = G + 2 * TIER, X = 74.2, LIP = 45.3, BANK = 46, road = C.offset(EAST_ROAD, 3.5, 'left'), kerb = C.nearest(road, 80.6, 48.4), south = C.between(road, C.nearest(road, 74.2, 59), C.nearest(road, 80.9, LIP + .2));
   const lip = C.straight([X, D, LIP], [80.95, D, LIP], 1.2);
   P.ramp(z, 'Undercroft quarter', { paint: 'concrete', bands: [[.34, 'tile']] }, lip, { down: 'left', to: G, foot: 1.5, side: 'stone', coping: { paint: 'white', radius: .11 }, open: ['first', 'last'] });
-  z.ground('Undercroft deck', 'granite', C.plot(C.straight([69.6, D, BANK], [X, D, BANK], 1e3), lip, C.lift(C.reverse(south), D), [69.3, D, 59.5]), [], { spacing: 6 });
+  z.ground('Undercroft deck', 'plaza', C.plot(C.straight([69.6, D, BANK], [X, D, BANK], 1e3), lip, C.lift(C.reverse(south), D), [69.3, D, 59.5]), [], { spacing: 6 });
   // the bank to the little arch: it runs into the terrace's wall on its one side and falls off into the quarter on its other
   const down = [...SLOPE].reverse().map(([x, y]) => [5.3 - x, y - 2 * TIER] as const);
   z.loft('Undercroft bank', 'concrete', C.straight([69.4, D, BANK], [X, D, BANK], 1e3), down.map(([x, y]): [number, number] => [-x, y]), { closed: false, caps: false, crease: 14, rock: true });
@@ -174,5 +194,18 @@ function undercroft(z: Zone): void {
   barrier(z, 'Barrier', C.straight([72.5, G, 36.6], [72.6, G, 29.6], 1e3), { height: .82 });
   // THE KEYHOLE: a pocket behind the little arch, a sunny quarter round its end under the road
   P.ramp(z, 'Keyhole wall', 'concrete', C.lift(C.offset(C.between(road, C.nearest(road, 68.6, 61.4), C.nearest(road, 76.7, 56.5)), .03, 'left'), D + 2 * TIER), { down: 'left', to: D, foot: 1.7, side: 'stone', coping: false, open: ['first'] });
-  z.palm([77.7, D, 54], 11, 30); for (const [kind, x, q, size] of [['broadleaf', 77.2, 54.9, 1.3], ['fern', 78.2, 53.2, 1.1], ['flowers', 76.9, 54.1, .9]] as const) z.plant(kind, [x, D, q], size, x * 77);
+  lawnBed(z, 'Keyhole bed', C.curve([[76.75, D, 53.3], [78.8, D, 52.45], [79.2, D, 52.75], [78.3, D, 54.9], [77.4, D, 55.45], [76.8, D, 54.7]], true), { kerb: .14, swell: .25, grass: 'grass' });
+  z.palm([77.8, D + .1, 53.9], 11, 30); for (const [kind, x, q, size] of [['broadleaf', 77.4, 54.7, 1.1], ['fern', 78.4, 53, 1.1], ['fern', 77.2, 53.7, .9]] as const) z.plant(kind, [x, D + .12, q], size, x * 77);
+  workshop(z, [77.505, D, 49.225, 67.4]);
+}
+/** THE WORKSHOP in the pier between the two arches: a timber front in the shade of the road, doors in its middle and boards hung on either side of them. (It lies flat on the stone, no higher than the vault begins: whoever
+ * comes up out of the quarter has all the deck before it) */
+function workshop(z: Zone, place: Spot): void {
+  const at = framed(place), wood = surface(), frame = surface(), glass = surface(), W = 2.9, H = 2.4, SEEN = { solid: false } as const, way = [Math.sin(place[3]! * Math.PI / 180), -Math.cos(place[3]! * Math.PI / 180)] as const;
+  box(wood, at, [-W, W], [0, H], [-.42, .1], [1, 2, 3]); box(frame, at, [-W - .12, W + .12], [H, H + .18], [-.42, .3], [1, 2, 3, 4, 5]); // (over its plinth the pier stands back)
+  for (const r of [-W + .08, -1.2, 0, 1.2, W - .08]) box(frame, at, [r - .08, r + .08], [0, H], [.1, .2], [1, 2, 3]);
+  for (const k of [-1, 1]) { box(frame, at, [k * .6 - .5, k * .6 + .5], [.1, 1.05], [.1, .14], [2, 4]); box(glass, at, [k * .6 - .5, k * .6 + .5], [1.05, H], [.1, .12], [2]); }
+  z.put('Workshop', 'timber', wood, SEEN); z.put('Workshop frame', 'timber-pale', frame, SEEN); z.put('Workshop glass', 'glass-dark', glass, SEEN);
+  const half = [[.07, 0], [.14, .06], [.17, .18], [.17, 1.14], [.14, 1.26], [.07, 1.32]] as const, outline = [...half, ...half.map(([r, u]) => [-r, u] as const).reverse()];
+  [['hull', -2.5, 1.62], ['teal', -2.05, 2.52], ['timber-pale', -1.6, 2.06]].forEach(([paint, ...own]) => z.repeat((own as number[]).map(r => [...at([r, .6, .12]), place[3]!] as const), (q, p) => q.put('Workshop boards', paint as string, pane(outline.map(([r, u]) => framed(p as Spot)([r, u, 0])), way), SEEN)));
 }

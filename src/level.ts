@@ -45,6 +45,7 @@ import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderCha
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
+import { SetPieces, validCue, validTurning, type RollingBody, type SetPieceCue, type Turning } from './setPieces';
 import { Trashcan } from './trashcan';
 import { kineticPose } from './kineticPlatforms';
 import { custardWaterfallMaterial } from './custardWaterfall';
@@ -123,6 +124,7 @@ import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
 import { ToonPark, toonParkTakes, validToonPaint, validToonPark, type ToonParkData } from "./toonPark";
+import { validCopies, type PartCopy } from "./parkKit/copies";
 import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -253,6 +255,8 @@ import {
 import { milkBlob, updateMilkMotion, MILK_SIZE } from "./milk";
 import { PickupVisualBatch } from "./pickupVisualBatch";
 import { CrateShellBatch } from "./crateShellBatch";
+import { PlainBlockBatch } from "./plainBlockBatch";
+import { isPackedLibrary, libraryText, packLibrary } from "./levelLibraryText";
 import { pressMilkCarton, renderMilkCarton, setCartonExpansion, updateMilkCarton, CARTON_TOP_HEIGHT, type MilkCarton } from "./milkCarton";
 /** What the on-foot box clamber asks of a level's fixed surfaces. */
 export type ClamberSurfaces = Pick<ParkSurfaceIndex, "nearby" | "blocksBody">;
@@ -883,6 +887,7 @@ export interface CheckpointSnapshot {
   savedHitsRemaining: (number | undefined)[]; // partial multi-hit progress
   savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
+  savedSetPieces?: boolean[]; // set pieces that had already happened
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
   savedPoints: number;
@@ -989,6 +994,7 @@ export interface CustomComponent {
   colors?: number[];
   doubleSided?: boolean;
   solidSides?: boolean; // mesh: swept player contact on vertical faces; native top support stays unchanged
+  sweptLanding?: boolean; // solid mesh: a flight into its slope lands where it meets it, however steep or fast
   breakable?: BreakableKind; // non-solid mesh: shatter on swept body contact
   breakGroup?: number; // positive ID joining separate visual meshes into one breakable object
   cloudRoad?: boolean; // platform or paired ribbon mesh/vertramp: cloud volume over separate smooth contact
@@ -1002,7 +1008,7 @@ export interface CustomComponent {
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
-  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump); a rider keeps his
+  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump) or climbs up here with it; a rider who rolls here keeps his
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -1133,6 +1139,8 @@ export interface CustomComponent {
   cameraTelephoto?: boolean; // cameraView: a long lens. The kept follow distance may pass the close rig's 18 m limit (up to 100 m), so a narrow cameraFov holds its framing from far back and the picture flattens. Needs cameraKeepDistance.
   cameraIntroDistance?: number; // legacy authoring value; gameplay starts in close follow
   radius?: number; // camnode: lane corner radius · stone: the boulder's radius
+  cue?: SetPieceCue; // mesh: one scripted move or burst, set off by the runner or a boulder · stone: rolls its `pts` (floor points) once at `speed`
+  turning?: Turning; // mesh with solid:false: machinery that turns for ever about an axis through `p`
   materialStyle?: "unity-sand" | "water" | "jungle-stream" | "crown-quartz"; // mesh only: registered material factory
   castShadow?: boolean; // mesh: visual overlays can receive light without casting onto their support
   emissive?: string; // bounded surface emission on EMISSIVE_COMPONENT_TYPES
@@ -1141,6 +1149,7 @@ export interface CustomComponent {
   color?: string; // '#rrggbb' tint for surfaces, rocks, pits and procedural thorns
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
   paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
+  copies?: PartCopy[]; // a painted mesh of a level with a `toonPark`: where the same part stands again, seen and ridden like the first (parkKit/copies.ts)
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
   grp?: number; // innermost editor group id — groups wire '!' crates to their outlines
@@ -1481,6 +1490,10 @@ export interface CustomLevelData {
   jungleStyle?: 'painterly' | 'greybox';
   /** A coloured grey box: scenery, boardwalks and cave bores that name a `color` are drawn flat in it. */
   greyboxColours?: boolean;
+  /** Draw the plain blocks (`platform` and `wall` with `tex: "solid"`) by the cell instead of one by one: the same picture for far
+   * fewer draw calls. Only the order of drawing changes, and that decides wherever depth cannot. So it asks for a level without two
+   * colours in one plane, and without anything less than 15 cm in front of a block that is seen from 300 m or more. */
+  batchedBlocks?: boolean;
   atmosphere?: CustomAtmosphereData; // bounded final fog/light/backdrop overrides
   /** Authored distant hot-air pockets; runtime restricted to Dusty Road and its bonus. */
   desertHeat?: DesertHeatPatch[];
@@ -1502,6 +1515,8 @@ export interface CustomOceanData {
   ribbonDirection?: [number, number];
   /** Detail interval projected onto ribbonDirection in local XZ coordinates. */
   ribbonFocus?: [number, number];
+  /** Outside that interval the rows drift apart: never further than this, in metres. (A sea with waves all along the course.) */
+  ribbonStep?: number;
   /** Optional playable water extent in world XZ: minX, minZ, maxX, maxZ. */
   swimBounds?: [number, number, number, number];
   /** Version 2 uses the editor's world Three positions and positive-Y yaw. */
@@ -2917,6 +2932,32 @@ export function isBuiltin(id: string): boolean {
 // One localStorage key holds the whole list, in menu order, data and all.
 const USER_KEY = "solProtoUserLevels";
 let USER_CACHE: LevelEntry[] | null = null;
+/** Packed libraries that came back below. Each key goes once the library that holds its levels is stored. */
+let returnedLibraries: string[] = [];
+/** A page from before libraries were packed (a rolled back release, a page out of the cache) cannot read one. With its
+ * first save it moves the text aside. The levels in it come back here; one that has been edited since comes back beside it. */
+function takeBackPackedLibraries(list: LevelEntry[]): void {
+  const keys = Array.from({ length: localStorage.length ?? 0 }, (_, i) => localStorage.key(i) ?? '').filter(key => key.startsWith(`${USER_KEY}Recovery.v1:`));
+  for (const key of keys) try {
+    const stored = localStorage.getItem(key) ?? ''; if (!isPackedLibrary(stored)) continue;
+    const text = libraryText(stored), raw: unknown = levelJsonTextWithinLimits(text, MAX_LEVEL_PACK_BYTES, 14) ? JSON.parse(text) : null;
+    const entries = Array.isArray(raw) ? raw.map(item => normalizeUserLevelEntries([item])?.[0]) : [];
+    const back: (LevelEntry | undefined)[] = [], taken = new Set([...list, ...entries].map(entry => entry?.id));
+    for (const entry of entries) {
+      const there = entry && list.find(other => other.id === entry.id);
+      if (!entry || !there) back.push(entry);
+      else if (JSON.stringify(there) !== JSON.stringify(entry)) {
+        let n = 1; while (taken.has(`u${n}`)) n++; taken.add(`u${n}`);
+        const name = cleanLevelName(`Recovered: ${entry.name}`);
+        back.push(normalizeUserLevelEntries([{ id: `u${n}`, name, data: { ...entry.data, name } }])?.[0]);
+      }
+    }
+    // (All of it or nothing: a text with a level that this page cannot read either stays where it is, whole.)
+    if (!entries.length || !back.every(entry => entry !== undefined) || list.length + back.length > MAX_USER_LEVELS) continue;
+    list.push(...back as LevelEntry[]); returnedLibraries.push(key);
+  } catch { /* not readable: it stays where it is */ }
+}
+
 let LAST_USER_WRITE_OK = true;
 let unreadUserLibrary: string | null = null;
 // Only entry trees cloned/validated and retained by this registry are trusted.
@@ -2991,7 +3032,7 @@ const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
   'encounter', 'kiteTow', 'kiteRoute',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
-  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "atmosphere", "desertHeat",
+  "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
@@ -2999,12 +3040,12 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "wake", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "wake", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
-  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
-  "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
+  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "copies", "dir", "gemColour",
+  "cue", "turning", "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
   Object.keys(value).every((key) => keys.has(key));
@@ -3291,7 +3332,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "batchedBlocks", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
       source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
@@ -3338,13 +3379,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (
       !ocean ||
       !hasOnlyKeys(ocean, new Set(["p", "length", "yaw", "seaward", "width", "overlap",
-        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "swell"])) ||
+        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "ribbonStep", "swell"])) ||
       (ocean.look !== undefined && ocean.look !== "pirate-harbour" && ocean.look !== 'sunny-beach' && ocean.look !== 'waterpark-island') ||
       (ocean.shoreGeometry !== undefined && ocean.shoreGeometry !== "ground") ||
       (ocean.horizonOffset !== undefined && (!Number.isFinite(ocean.horizonOffset) || ocean.horizonOffset < 0 || ocean.horizonOffset > MAX_ABS || ocean.horizonMode !== "shoreline")) ||
       (ocean.horizonMode !== undefined && ocean.horizonMode !== "surround" && ocean.horizonMode !== "shoreline") ||
       (ocean.ribbonDirection !== undefined && (!finiteTuple(ocean.ribbonDirection,2) || Math.hypot(...ocean.ribbonDirection)<1e-6 || ocean.ribbonDirection.some(n=>Math.abs(n)>MAX_ABS))) ||
       (ocean.ribbonFocus !== undefined && (!ocean.ribbonDirection || !finiteTuple(ocean.ribbonFocus,2) || ocean.ribbonFocus[0]>=ocean.ribbonFocus[1] || ocean.ribbonFocus.some(n=>Math.abs(n)>MAX_ABS))) ||
+      (ocean.ribbonStep !== undefined && (!ocean.ribbonFocus || !(ocean.ribbonStep >= 4 && ocean.ribbonStep <= 1000))) ||
       (ocean.swell !== undefined && (!finiteTuple(ocean.swell, 4) || ocean.swell.some(n => Math.abs(n) > MAX_ABS) ||
         ocean.swell[0] >= ocean.swell[1] || ocean.swell.slice(2).some(n => n < 0 || n > 4))) ||
       (ocean.swimBounds !== undefined && (!finiteTuple(ocean.swimBounds, 4) ||
@@ -3455,7 +3497,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
     "slip", "closed", "vert", "lit", "pickupLift", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
-    "scaffold", "supports", "rails", "terrainSupports", "aloft", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
+    "scaffold", "supports", "rails", "terrainSupports", "aloft", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
@@ -3625,6 +3667,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       return null;
     if (component.paint !== undefined && (source.toonPark !== undefined ? component.t !== "mesh" || !validToonPaint(component.paint)
       : !wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
+    if (component.copies !== undefined && (source.toonPark === undefined || component.t !== "mesh" || component.paint === undefined || component.outOfBounds || component.lethal ||
+      !validCopies(component.copies))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
@@ -3639,6 +3683,19 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const previous = breakGroups.get(component.breakGroup);
       if (previous && previous !== component.breakable) return null;
       breakGroups.set(component.breakGroup, component.breakable);
+    }
+    // A route belongs to a stone that waits for its cue; a patrolling stone has none.
+    if (component.t === 'stone' && (component.cue !== undefined) !== (component.pts !== undefined)) return null;
+    if (component.turning !== undefined && (component.t !== 'mesh' || component.solid !== false || !validTurning(component.turning) || component.breakable || component.outline ||
+      source.toonPark !== undefined && component.paint !== undefined)) return null;
+    if (component.cue !== undefined) {
+      if (component.t === 'stone') {
+        if (!validCue(component.cue, true) || component.pts!.some((point, i) => point.length !== 3 ||
+            i > 0 && Math.hypot(...point.map((value, k) => value - component.pts![i - 1][k])) < .01) || (component.speed ?? 20) <= 0) return null;
+      } else if (component.t !== 'mesh' || !validCue(component.cue) || component.breakable || component.outline || component.invisible ||
+        component.loopRadius !== undefined || component.cloudRoad || component.swimDepth !== undefined || component.bridgeSpan ||
+        source.toonPark !== undefined && component.paint !== undefined ||
+        component.cue.hidden && component.solid !== false && !component.cue.from) return null; // (a wall that nobody can see)
     }
     if (component.outOfBounds !== undefined && (component.t !== 'mesh' || component.solid === false || component.lethal === true)) return null;
     if (component.lethal !== undefined && (component.t !== 'mesh' || (component.solid === false&&
@@ -3711,8 +3768,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       const triangles = (component.indices?.length ?? vertexCount) / 3;
       if (component.grindTopTriangles !== undefined && (!Number.isSafeInteger(component.grindTopTriangles) ||
           component.grindTopTriangles < 0 || component.grindTopTriangles > triangles)) return null;
-      meshVertices += vertexCount;
-      meshTriangles += triangles;
+      const times = 1 + (component.copies?.length ?? 0);
+      meshVertices += vertexCount * times;
+      meshTriangles += triangles * times;
       if (meshVertices > 400_000 || meshTriangles > 400_000) return null;
       // Explicit buffers have their own vertex/face cap. Procedural expansion
       // is still charged to MAX_GENERATED_SAMPLES below.
@@ -3752,7 +3810,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       aggregateSamples+=Math.min(320,Math.ceil(length/.58))*Math.max(12,(component.indices?.length??(component.vertices?.length??0)/3)/3);
     }
     const dynamic = !!component.bridgeSpan || dynamicKinds.has(component.t) ||
-      (component.t === "rail" && (component.amp ?? 0) > 0);
+      (component.t === "rail" && (component.amp ?? 0) > 0) || component.cue !== undefined || component.turning !== undefined;
     if (dynamic && ++dynamicCount > 1024) return null;
     if (component.t === "checkpoint" && ++checkpointCount > 128) return null;
     if (["crate", "outline", "metal"].includes(component.t) && ++crateCount > 2048) return null;
@@ -3908,6 +3966,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if(component.cameraPresentationOnly!==undefined&&(component.t!=="camnode"||!component.cameraView))return null;
     if (component.cameraView && (component.t !== "camnode" || !component.s)) return null;
     if (component.solidSides !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
+    if (component.sweptLanding !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
     if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
@@ -3966,7 +4025,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         if(component.alertGroup!==undefined&&(!Number.isSafeInteger(component.alertGroup)||component.alertGroup<0||component.alertGroup>9999||!component.kookRole))return null;
         break;
       case "mover":
-        if ((component.amp ?? 4) < 0 || (component.speed ?? 0.6) < 0)
+        // On an ellipse a negative speed goes round the other way.
+        if ((component.amp ?? 4) < 0 || (component.speed ?? 0.6) < 0 && !component.orbit)
           return null;
         if (component.pickupLift && (component.axis !== "y" || component.orbit || component.spin ||
             component.bounce !== undefined || component.pts || component.dkind || component.lit ||
@@ -4263,7 +4323,7 @@ export function getUserLevels(): LevelEntry[] {
   let original: string | null = null;
   let incomplete = false;
   try {
-    const text = original = localStorage.getItem(USER_KEY) ?? "[]";
+    const text = libraryText(original = localStorage.getItem(USER_KEY) ?? "[]");
     if (levelJsonTextWithinLimits(text, MAX_LEVEL_PACK_BYTES, 14)) {
       const raw: unknown = JSON.parse(text);
       if (Array.isArray(raw) && raw.length <= MAX_USER_LEVELS) {
@@ -4284,6 +4344,7 @@ export function getUserLevels(): LevelEntry[] {
     incomplete = true;
   }
   if (incomplete && original !== null) unreadUserLibrary = original;
+  try { takeBackPackedLibraries(list); } catch { /* no storage: nothing was moved aside */ }
   USER_CACHE = list.map(retainUserLevelEntry);
   return [...USER_CACHE];
 }
@@ -4296,6 +4357,26 @@ export function setUserLevels(list: LevelEntry[]): boolean {
  * saves still retain an exportable session copy through setUserLevels. */
 export function restoreUserLevels(list: LevelEntry[]): boolean {
   return writeUserLevels(list, true);
+}
+
+function storeUserLibrary(json: string): void {
+  const store = () => {
+    try { localStorage.setItem(USER_KEY, json); }
+    catch {
+      // (More detail than getUserLevels accepts would be stored and never come back: no better than no room.)
+      if (!levelJsonTextWithinLimits(json, MAX_LEVEL_PACK_BYTES, 14)) throw new Error('Too much detail to be read back');
+      localStorage.setItem(USER_KEY, packLibrary(json));
+    }
+  };
+  const returned = returnedLibraries.map(key => [key, localStorage.getItem(key)] as const);
+  try { store(); }
+  catch (error) {
+    // Where the store has no room for both, the new text takes the place of the one whose levels it now holds.
+    if (!returned.length) throw error;
+    for (const [key] of returned) localStorage.removeItem(key);
+    try { store(); } catch { for (const [key, text] of returned) if (text !== null) localStorage.setItem(key, text); throw error; }
+  }
+  for (const key of returnedLibraries.splice(0)) localStorage.removeItem(key);
 }
 
 function writeUserLevels(list: LevelEntry[], requirePersistence: boolean): boolean {
@@ -4324,7 +4405,7 @@ function writeUserLevels(list: LevelEntry[], requirePersistence: boolean): boole
     // Frozen entries have stable serialization as well as stable validation.
     // Assemble the bounded pack without traversing every untouched scene.
     const json = `[${replacement.map(entry => CANONICAL_USER_ENTRIES.get(entry)!.json).join(",")}]`;
-    localStorage.setItem(USER_KEY, json);
+    storeUserLibrary(json);
     unreadUserLibrary = null;
     USER_CACHE = replacement;
     LAST_USER_WRITE_OK = true;
@@ -4827,6 +4908,9 @@ export class Level {
   private crateShellBatchWanted = false;
   /** Settles once the batch exists; covered warm-up waits for it. */
   private crateShellBatchReady: Promise<void> = Promise.resolve();
+  private plainBlockBatch: PlainBlockBatch | null = null;
+  /** Batched blocks whose shader the covered warm-up has to prepare, in view or not. */
+  get plainBlockSamples(): THREE.Mesh[] { return this.plainBlockBatch?.samples ?? []; }
   rails: Rail[] = [];
   halfpipes: Halfpipe[] = []; // dedicated smooth transitions ridden by the pipe physics
   // Travel zones: rectangular regions where the course itself runs along X
@@ -5118,6 +5202,28 @@ export class Level {
   readonly discardedBoards = new DiscardedBoards();
   readonly crateEffects = new CrateEffects();
   readonly breakableScenery = new BreakableScenery();
+  /** Scripted world changes: toppling, leaving and bursting bodies, and boulders that roll one route. */
+  readonly setPieces = new SetPieces({
+    solid: (mesh, solid) => {
+      const at = this.groundMeshes.indexOf(mesh);
+      if (solid && at < 0) this.groundMeshes.push(mesh); else if (!solid && at >= 0) this.groundMeshes.splice(at, 1);
+    },
+    road: block => {
+      const course = this.boulder?.course; if (!course) return undefined;
+      const road = course.sample(course.projectNear(block.position, block), this.setPieceRoad);
+      return Math.hypot(block.position.x - road.x, block.position.z - road.z) < 14 ? road.y : null;
+    },
+    ground: (point, above, below) => {
+      const ray = this.setPieceRay; ray.ray.origin.set(point.x, point.y + above, point.z); ray.far = above + below;
+      return this.raycastGround(ray)[0]?.point.y ?? null;
+    },
+    impact: (at, size, dust, quake, kind) => this.setPieceImpact(at, size, dust, quake, kind),
+  });
+  private readonly setPieceRoad = new THREE.Vector3();
+  private readonly setPieceRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  private cameraQuake = 0;
+  /** The strongest jolt since the last frame, 0 to 1, for the camera's rumble. */
+  takeCameraQuake(): number { const hit = this.cameraQuake; this.cameraQuake = 0; return hit; }
   readonly trashcans: Trashcan[] = [];
   /** One particle system for every 'greenecovent' decor in the level; main.ts updates it each rendered frame. */
   greenEco: GreenEcoFire | null = null;
@@ -6050,7 +6156,7 @@ export class Level {
     this.scene = scene;
     this.desertContacts=hasDesertContacts(entry.id)?new DesertContacts(this.worldSolids,entry.id==='bryce-canyon'):null;
     scene.add(this.root);
-    this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root);
+    this.root.add(this.discardedBoards.root, this.breakableScenery.root, this.crateEffects.root, this.setPieces.root);
     this.discardedBoards.onImpact = (broken, speed, floor) => {
       const volume = Math.min(broken ? .4 : .28, .07 + speed * .012);
       sfx.play(broken ? 'crateBreak1' : 'crateBounce', volume, broken ? 1.15 : 1.3);
@@ -6248,6 +6354,54 @@ export class Level {
         this.crateShellBatch = new CrateShellBatch(this.root, this.crates);
       });
     }
+    // A large grey box is a thousand flat-coloured blocks. One that asks for it has
+    // them drawn by the cell; they stay in place for everything that reads them.
+    if (!EDITOR_BUILD && this.builtFromData?.batchedBlocks)
+      this.plainBlockBatch = new PlainBlockBatch(this.root, this.builtFromData.components,
+        (block) => this.ladderSightline?.covers(block) === true);
+    // Every collider and grind edge was built in its authored place. Only now
+    // may the bodies that arrive later step out to where they wait.
+    this.resetSetPieces(true);
+  }
+
+  /** The boulders that can set off a cue: the pursuers, wherever their mass is moving or parked. */
+  private rollingBodies(parked = false): RollingBody[] {
+    const course = this.boulder?.course; if (!course) return [];
+    return course.actors.filter(a => parked ? a.phase === 'jammed' : ['chasing', 'dropping', 'retiring', 'falling'].includes(a.phase))
+      .map(a => ({ position: a.stone.mesh.position, radius: a.stone.r,
+        velocity: course.tangentBoulder(a.progress).multiplyScalar(a.speed || a.pace) }));
+  }
+  /** In the editor every piece stands where it is authored; back in play each waits for its cue again. */
+  stageSetPieces(editing: boolean): void {
+    if (!this.setPieces.active) return;
+    if (editing) this.setPieces.display(); else this.resetSetPieces(true);
+  }
+  resetSetPieces(hard: boolean, passed = false): void {
+    this.cameraQuake = 0;
+    if (!this.setPieces.active) return;
+    const course = this.boulder?.course, start = course && !hard ? course.project(this.currentSpawn) : null;
+    // The boulder waiting behind the rider rolls that stretch again, so what it smashes there is whole again too.
+    const next = course?.actors[course.stage], rolls = next?.phase === 'waiting' ? next.progress : Infinity;
+    // Without a chase there is no road to measure along: what had happened when he took his checkpoint stays.
+    const banked = this.activeCheckpoint?.savedSetPieces;
+    this.setPieces.reset(hard ? null : course && start !== null
+      ? (point, by) => course.project(point) < Math.min(start - 1, by === 'boulder' ? rolls : Infinity)
+      : (_point, _by, i) => banked?.[i] === true, this.rollingBodies(true), passed, banked);
+    this.syncSurfaceEdgeRails();
+  }
+  private setPieceImpact(at: THREE.Vector3, size: number, dust: number, quake: number, kind: 'leave' | 'land' | 'burst' | 'roll'): void {
+    this.cameraQuake = Math.max(this.cameraQuake, quake);
+    const near = THREE.MathUtils.clamp(1.15 - at.distanceTo(this.playerPos) / 130, .12, 1);
+    if (dust > 0 || quake > 0) {
+      if (kind === 'burst' && quake >= .5) sfx.play('tntBoom', .7 * near, .58);
+      sfx.play('crunch', near, kind === 'leave' ? .62 : size > 24 ? .4 : .5);
+    }
+    const clouds = Math.min(10, Math.round(dust * (kind === 'leave' ? 1 : 2)));
+    for (let i = 0; i < clouds; i++) {
+      const turn = i * 2.39996, reach = Math.min(12, size * .3) * Math.sqrt((i + .5) / clouds);
+      const x = at.x + Math.cos(turn) * reach, z = at.z + Math.sin(turn) * reach, y = at.y - (kind === 'land' ? Math.min(3, size * .12) : 0) + (kind === 'burst' ? (i % 3 - 1) * size * .1 : 0);
+      puffs.burst('dustLandHeavy', x, y, z, { strength: 5, count: 9, groundY: y - 1, surface: 'stone', tint: 0xb9b2a6, ambient: true });
+    }
   }
 
   private installGroundAcceleration(meshes: readonly THREE.Mesh[]): void {
@@ -6433,6 +6587,7 @@ export class Level {
     for (const pad of this.phasePads) dynamic.set(pad.mesh, () => pad.on);
     for (const bridge of this.spinBridges) dynamic.set(bridge.mesh, () => bridge.deployed);
     for (const surface of this.outlinedSurfaces) dynamic.set(surface.mesh, () => surface.active);
+    for (const body of this.setPieces.bodies) if (body.physical) dynamic.set(body.mesh, () => body.solid);
     const meshes = new Set<THREE.Mesh>([
       ...this.groundMeshes,
       ...this.obstacleEdgeMeshes,
@@ -7276,7 +7431,7 @@ export class Level {
     // Keep Carlisle's cone placeholders individually replaceable after their
     // animated skin loads; their separate contact volumes are unchanged.
     const coneRow=this.builtFromData?.name==='Carlisle Coast'&&isCarlisleConeRow(c);
-    if(!EDITOR_BUILD&&this.batchDecor&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
+    if(!EDITOR_BUILD&&this.batchDecor&&!c.cue&&!c.turning&&!c.bridgeSpan&&!coneRow&&!canvasCloth&&c.solid===false&&!c.invisible&&!c.breakable&&!c.materialStyle&&!standingWater&&
       !c.colors&&!c.depthBias&&!c.cameraCutaway&&!c.slip&&c.iceGrip===undefined&&c.castShadow===undefined&&(c.s??[1,1,1]).every(scale=>scale>0)&&
       c.vert===undefined&&(c.opacity??1)===1){
       const key=JSON.stringify([c.color??'#ffffff',c.emissive??'#000000',c.tex??'checker',!!c.doubleSided,!!c.flatShading,c.fog??null]);
@@ -7361,6 +7516,7 @@ export class Level {
     if (c.beachSand) mesh.userData.beachSandFriction = true;
     if (c.edgeGrinding === false) mesh.userData.edgeGrinding = false;
     if (c.solidSides) mesh.userData.solidSides = true;
+    if (c.sweptLanding) mesh.userData.sweptLanding = true;
     if (c.invisible || (c.paint !== undefined && this.builtFromData?.toonPark)) { // (toonPark.ts draws what is painted)
       mesh.visible = false;
       mesh.userData.editorGhost = true;
@@ -7394,6 +7550,8 @@ export class Level {
         active:false,opacity:material.opacity,color:material.color.clone(),bridge});
       material.wireframe=true;material.opacity=.22;material.transparent=true;material.depthWrite=false;material.color.set('#e8c86c');
     }else if (c.solid !== false) this.groundMeshes.push(mesh);
+    if(c.cue)this.setPieces.add(mesh,c.cue,c.solid!==false);
+    if(c.turning)this.setPieces.addTurning(mesh,c.turning);
   }
 
   captureData(): CustomLevelData {
@@ -8276,6 +8434,7 @@ export class Level {
         swell: spec.swell,
         ribbonDirection: spec.ribbonDirection && [spec.ribbonDirection[0]*cosine+spec.ribbonDirection[1]*sine,
           -spec.ribbonDirection[0]*sine+spec.ribbonDirection[1]*cosine],
+        ribbonStep: spec.ribbonStep,
         ribbonFocus: spec.ribbonFocus && spec.ribbonDirection && spec.ribbonFocus.map(n=>n+
           (spec.p[0]*(spec.ribbonDirection![0]*cosine+spec.ribbonDirection![1]*sine)+
            spec.p[2]*(-spec.ribbonDirection![0]*sine+spec.ribbonDirection![1]*cosine))/Math.hypot(...spec.ribbonDirection!)) as [number,number] | undefined,
@@ -9472,6 +9631,12 @@ export class Level {
               c.speed ?? 4,
               c.color,
             );
+          } else if (c.t === "stone" && c.cue && c.pts) {
+            const route = c.pts as [number, number, number][], [x, y, z] = route[0], radius = c.radius ?? 4;
+            this.stone(x, y, z, z, c.speed ?? 20, radius);
+            const st = this.stones[this.stones.length - 1]; st.mesh.name = c.nm ?? 'set piece boulder';
+            (this.hazardVisuals ??= new HazardVisuals(this.jungleStyle === 'greybox')).rollingBoulder(st.mesh, radius, data.boulderChase?.look);
+            this.setPieces.addStone(st, route, c.speed ?? 20, c.cue);
           } else if (c.t === "stone") {
             const half = Math.abs(c.range ?? 20);
             if (c.axis === "x")
@@ -9701,7 +9866,7 @@ export class Level {
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
         this.stone(start[0],start[1],start[2],start[2],spec.speed,spec.radius);
         const st=this.stones[this.stones.length-1];st.mesh.name=`Rumblewater pursuit boulder ${i+1}`;stones.push(st);
-        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius);
+        (this.hazardVisuals??=new HazardVisuals(this.jungleStyle==='greybox')).rollingBoulder(st.mesh,spec.radius,spec.look);
       }
       const course=new BoulderChase(spec,stones,this.spawnPos);
       this.chaseLightning=new BoulderLightning();this.root.add(this.chaseLightning.group);
@@ -9729,6 +9894,7 @@ export class Level {
     this.verticalLoopView?.dispose();this.verticalLoopView=null;
     this.pickupVisualBatch?.dispose();this.pickupVisualBatch=null;
     this.crateShellBatchWanted=false;this.crateShellBatch?.dispose();this.crateShellBatch=null;
+    this.plainBlockBatch?.dispose();this.plainBlockBatch=null;
     this.chaseLightning?.dispose();this.chaseLightning=undefined;
     for (const tiki of this.fireTikis) tiki.dispose();
     this.clockVisual?.dispose();
@@ -9737,6 +9903,7 @@ export class Level {
     this.carlisleScenery.dispose();
     this.worldSurfaceBinding?.dispose();this.worldSurfaceBinding=null;
     this.breakableScenery.dispose();
+    this.setPieces.dispose();
     for (const can of this.trashcans) can.stopSounds();
     this.trashcans.length = 0;
     this.boss?.dispose();
@@ -11100,7 +11267,10 @@ export class Level {
     if(b?.course){
       this.chaseLightning?.update(dt);
       const priorProgress=b.course.progress;
-      if(b.course.update(dt,this.playerPos))sfx.play('crunch',.9,.55);
+      if(b.course.update(dt,this.playerPos)){
+        const a=b.course.actors[b.course.stage];sfx.play('crunch',.9,.55);
+        if(b.course.burstsOut(a))this.cameraQuake=Math.max(this.cameraQuake,a.quake);
+      }
       b.st=b.course.stone;
       for(const event of b.course.events){
         const a=event.actor,floor=b.course.sampleBoulder(a.progress);
@@ -11109,6 +11279,7 @@ export class Level {
         }else{
           if(event.kind==='gate'){const tangent=b.course.tangentBoulder(a.progress);floor.addScaledVector(tangent,a.stone.r-.7);}
           sfx.play('crunch',1,event.kind==='gate'?.4:.5);
+          this.cameraQuake=Math.max(this.cameraQuake,a.quake*(event.kind==='gate'?.8:1));
           puffs.burst('dustLandHeavy',floor.x,floor.y+(event.kind==='gate'?5:.3),floor.z,{strength:5,count:18,groundY:floor.y,surface:'stone',tint:0xb79b75,ambient:true});
         }
       }
@@ -11131,7 +11302,7 @@ export class Level {
       // Use the full swept rock footprint, including its final rush into the gate.
       for(const actor of b.course.actors){
         if(actor.crushBox.isEmpty())continue;
-        for(const c of this.crates)if(c.alive&&!c.pending&&actor.crushBox.intersectsBox(c.box))this.crushCrate(c);
+        for(const c of this.crates)if(c.alive&&!c.pending&&b.course.crushes(actor,c.box))this.crushCrate(c);
         for(const enemy of this.enemies)if(enemy.alive&&actor.crushBox.intersectsBox(enemy.box))this.killEnemy(enemy);
         for(const stone of this.stones)if(!stone.chase&&!stone.crushed&&actor.crushBox.intersectsBox(stone.box)){
           this.smashChaseHazard(stone.mesh,stone.box);stone.crushed=true;
@@ -11207,6 +11378,8 @@ export class Level {
         if (p.y < this.killY - 20) b.falling = false;
       }
     }
+
+    this.setPieces.update(dt, this.playerPos, this.rollingBodies(), this.time);
 
     // Moving platforms: sine slide along one axis; the player reads lastDelta
     // at the top of their step so they ride along.
@@ -12230,6 +12403,7 @@ export class Level {
       savedHitsRemaining: this.crates.map(c => c.hitsRemaining),
       savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
+      savedSetPieces: this.setPieces.happened(),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
       savedPoints: points,
@@ -12527,6 +12701,7 @@ export class Level {
       b.st.mesh.visible = true;
       b.st.box.makeEmpty();
     }
+    this.resetSetPieces(hard);
     // Reset can run inside a catch-up fixed step, before any renderer pass.
     // Publish restored mover/crumble/phase transforms immediately so every
     // subsequent ground ray sees the reset world rather than stale matrices.
@@ -14426,6 +14601,21 @@ export class Level {
 
   wallPathSegmentForBox(box: THREE.Box3): number | undefined {
     return this.wallPathSegmentByBox.get(box);
+  }
+
+  /** Whether an unseen boundary of the course (a `wallpath` with `containment`) stands between two places, seen from above. */
+  boundaryBetween(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }): boolean {
+    const dx = to.x - from.x, dz = to.z - from.z, y = Math.max(from.y, to.y);
+    for (const box of this.containmentWalls) {
+      const path = this.wallPathForBox(box), segment = this.wallPathSegmentForBox(box);
+      if (!path || segment === undefined || y < box.min.y || y > box.max.y) continue;
+      const a = path.spine[segment], b = path.spine[(segment + 1) % path.spine.length];
+      const ex = b.x - a.x, ez = b.z - a.z, across = dx * ez - dz * ex;
+      if (Math.abs(across) < 1e-9) continue; // (side by side)
+      const way = ((a.x - from.x) * ez - (a.z - from.z) * ex) / across, along = ((a.x - from.x) * dz - (a.z - from.z) * dx) / across;
+      if (way > 0 && way < 1 && along >= 0 && along <= 1) return true;
+    }
+    return false;
   }
 
   private makeWallPathRuntime(
@@ -17928,6 +18118,7 @@ export class Level {
     }else this.heightFog?.disable();
     this.pickupVisualBatch?.sync();
     this.crateShellBatch?.sync();
+    this.plainBlockBatch?.sync();
     this.hollowwakeTunnels?.setView(camera.position);
     this.custardFinale?.update(camera);
     if(!clearInspectionView)this.tribalTrampolines?.view(camera,this.scene);

@@ -336,13 +336,13 @@ export function inside(c: Curve, x: number, z: number): boolean {
 /** How far a place is from a curve on the plan, and the height of the curve there. */
 export function reach(c: Curve, x: number, z: number): { distance: number; y: number; s: number } {
   const p = c.points, n = p.length, last = c.closed ? n : n - 1;
-  let best = Infinity, y = 0, s = 0, run = 0;
+  let best = Infinity, y = 0, s = 0, run = 0; // (`best` squared: this is asked hundreds of thousands of times while a park is built)
   for (let i = 0; i < last; i++) {
-    const a = p[i], b = p[(i + 1) % n], dx = b[0] - a[0], dz = b[2] - a[2], l2 = dx * dx + dz * dz;
-    const t = l2 > 1e-12 ? clamp(((x - a[0]) * dx + (z - a[2]) * dz) / l2, 0, 1) : 0;
-    const d = Math.hypot(x - a[0] - dx * t, z - a[2] - dz * t), l = Math.sqrt(l2);
+    const a = p[i], b = p[i + 1 < n ? i + 1 : 0], dx = b[0] - a[0], dz = b[2] - a[2], l2 = dx * dx + dz * dz, ex = x - a[0], ez = z - a[2];
+    let t = l2 > 1e-12 ? (ex * dx + ez * dz) / l2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ox = ex - dx * t, oz = ez - dz * t, d = ox * ox + oz * oz, l = Math.sqrt(l2);
     if (d < best) { best = d; y = lerp(a[1], b[1], t); s = run + l * t; }
     run += l;
   }
-  return { distance: best, y, s };
+  return { distance: Math.sqrt(best), y, s };
 }

@@ -97,6 +97,11 @@ export class LadderSightline {
     this.parts.push({ mesh, bounds, original, window: Array.isArray(original) ? original.map(copy) : copy(original) });
   }
 
+  /** Whether this mesh may be redrawn see-through, and so needs a draw of its own. */
+  covers(mesh: THREE.Mesh): boolean {
+    return this.parts.some(part => part.mesh === mesh);
+  }
+
   apply(eye: THREE.Vector3, feet: THREE.Vector3): void {
     if (!this.enabled) return;
     this.eye.copy(eye);
