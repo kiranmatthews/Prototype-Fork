@@ -122,7 +122,9 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
   // every face; on the board off an ollie, X a tenth of a second before each.
   const SHAFT = { x: 80, far: -40, near: -35.2 };
   let boardRun = 0;
-  const climb = (mode, kicks, { lens = [-1, 0, 0], stance = 1, tail = 0, watch } = {}) => {
+  // (`stick`: on the board, how far off the line to the next wall it is held, else it is left alone; `between`: what he
+  // presses on the way from wall to wall; `tail`: steps after the last plant, with `after` pressed in them)
+  const climb = (mode, kicks, { lens = [-1, 0, 0], stance = 1, tail = 0, watch, stick, between, after } = {}) => {
     const board = mode === 'board', r = { mode, plants: [], shapes: [], leaps: [], rows: [] }; let n = 0, chain = 0, held = false;
     const step = (sample = {}) => {
       tick(sample); n++;
@@ -140,16 +142,16 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
     if (board) { while (p.pos.z - SHAFT.far - .53 > .22 * p.speed) step({ moveY: 1, jumpHeld: true }); step(); }
     else { while (p.pos.z > SHAFT.far + 2.6) step(toward(0, -1)); for (let i = 0; i < 10; i++) step({ ...toward(0, -1), jumpHeld: true }); }
     for (let k = 1, way = -1; k <= kicks; k++, way = -way) {
-      const gap = () => (way < 0 ? p.pos.z - SHAFT.far : SHAFT.near - p.pos.z) - .53, along = () => board ? {} : toward(0, way);
+      const gap = () => (way < 0 ? p.pos.z - SHAFT.far : SHAFT.near - p.pos.z) - .53, along = () => !board ? toward(0, way) : stick === undefined ? {} : toward(stick, way);
       for (let i = 0, pressed = 0; p.wallPlantChain < k; i++) {
         assert.ok(i < 160 && !p.isBailing && !(p.grounded && i > 4), `the climb ${mode} ended before plant ${k}`);
         const press = pressed < 2 && (board ? gap() / Math.max(1, Math.abs(p.lastVelZ)) <= .1 : gap() < .09);
         if (press) pressed++;
-        step({ ...along(), jumpHeld: press });
+        step({ ...along(), jumpHeld: press, ...between?.(k) });
       }
-      step(board ? {} : toward(0, -way));
+      step(!board ? toward(0, -way) : stick === undefined ? {} : toward(stick, -way));
     }
-    for (let i = 0; i < tail; i++) step();
+    for (let i = 0; i < tail; i++) step(after?.() ?? {});
     return r;
   };
   // (the balls of his feet over the deck's wheels)
@@ -802,6 +804,13 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
         const r = climb(mode, 11, options);
         looks.push(assertDrawn(r, `${mode} ${JSON.stringify(options)}`));
       }
+      // ...and with the stick held toward the next wall, more or less: on the board that turns him, and the turn ends at
+      // the wall. He is drawn going for it all the same (a stick a little off the line took every leap from him, once).
+      for (const stick of [0, .5, -1]) {
+        const r = climb('board', 11, { stick });
+        looks.push(assertDrawn(r, `board, stick ${stick} off the line`));
+        assert.deepEqual([r.shapes, r.leaps], [board.shapes, board.leaps], `a stick ${stick} off the line changed the shapes`);
+      }
       report.push(`pinned in every shape: soles ${(Math.max(...looks.map(q => q.sole)) * 100).toFixed(1)} cm, palms ${(Math.max(...looks.map(q => q.palm)) * 100).toFixed(1)}, wheels ${(Math.max(...looks.map(q => q.deck)) * 100).toFixed(1)}`);
       report.push(`most a frame: hips ${Math.max(...looks.map(q => q.hips)).toFixed(2)} m, head ${Math.max(...looks.map(q => q.head)).toFixed(2)}, hands ${Math.max(...looks.map(q => q.hands)).toFixed(2)}, feet and deck ${Math.max(...looks.map(q => q.rest)).toFixed(2)}`);
 
@@ -848,7 +857,39 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       report.push('the drawing moves neither him nor his box, and comes off whole');
     }
 
-    // 24. A single plant off a fast run: well over what it was (1.47 m), and no moon jump.
+    // 24. Out of a plant into something else, and that smoothly too: a trick takes the pose and he turns into it; a wall he
+    // was already reaching for, and got no kick from, lets go of him again; and a plant catches him in the middle of a flip.
+    const leaving = (flipping = .5) => {
+      const off = (sample, steps) => { let left = steps; return () => p.wallPlantAge > .05 && left-- > 0 ? sample : {}; }, flip = { spinHeld: true, moveX: -1 }, grab = { grabHeld: true, moveX: 1 };
+      const flips = () => { let left = 0, wall = 1; return k => { if (k !== wall) { wall = k; left = 2; } return p.wallPlantAge > .03 && left-- > 0 ? { spinHeld: true, moveX: k % 2 ? 1 : -1 } : {}; }; };
+      const most = {};
+      for (const [what, limit, mode, kicks, options] of [
+        ...[1, -1].flatMap(stance => [
+          ['a flip', flipping, 'board', 1, { stance, tail: 50, after: off(flip, 2) }],
+          ['a grab', .65, 'board', 1, { stance, tail: 50, after: off(grab, 24) }],
+          ['a tapped grab', .78, 'board', 1, { stance, tail: 50, after: off(grab, 3) }]]),
+        ['a wall missed on foot', .4, 'foot', 2, { tail: 70 }],
+        ['a wall missed on the board', .5, 'board', 2, { tail: 70 }],
+        ['a wall missed with the stick held', .75, 'board', 7, { tail: 70, stick: -1 }],
+        ['a flip between every two walls', .8, 'board', 5, { between: flips() }]]) {
+        const { rows } = climb(mode, kicks, options); let worst = 0, where = '';
+        rows.forEach(({ at, chain, hold, d }, i) => {
+          const was = rows[i - 1]?.at; if (!was || chain === 1 && hold) return;
+          for (const key of ['hips', 'head', ...SIDES.flatMap(s => ['hand' + s, 'foot' + s, 'knee' + s, 'elbow' + s]), ...mode === 'board' ? ['nose', 'tail'] : []]) {
+            const moved = at[key].clone().sub(at.root).sub(was[key]).add(was.root).length();
+            if (moved > worst) { worst = moved; where = `${key}, step ${i} of ${rows.length}, ${hold ? `on the wall as ${d.shape}` : `after ${d.shape}`}`; }
+          }
+        });
+        if (process.env.WALL_PLANT_TABLE) console.log(`${what}: ${worst.toFixed(3)} m, ${where}`);
+        assert.ok(rows.length > 20, `${what}: the fixture came to an end at once`);
+        assert.ok(worst <= limit, `${what} after a plant ${mode} moves his ${where} ${worst.toFixed(2)} m in one frame`);
+        most[what] = Math.max(most[what] ?? 0, worst);
+      }
+      return Object.entries(most).map(([what, value]) => `${what} ${value.toFixed(2)} m`).join(', ');
+    };
+    leaving(.62); // (a flip before the game's own animation is in has him wider)
+
+    // 25. A single plant off a fast run: well over what it was (1.47 m), and no moon jump.
     {
       skateIn(-62, .1);
       assert.equal(p.wallPlantChain, 1);
@@ -859,7 +900,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       report.push(`lone wallplant +${(top - from).toFixed(2)} m, ${(air * dt).toFixed(2)} s in the air`);
     }
 
-    // 25. Deterministic: the same inputs make the same run.
+    // 26. Deterministic: the same inputs make the same run.
     const record = () => {
       place(1.3, -10);
       runJump(-1, 0);
@@ -873,12 +914,13 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
     };
     assert.equal(record(), record(), 'two identical runs diverged');
 
-    // 26. The same in the set-up every game page puts on him once its files are in: the gameplay animation, and the
+    // 27. The same in the set-up every game page puts on him once its files are in: the gameplay animation, and the
     // rider of the Shopify parks, who had a board plant of his own.
     {
       await dress(p, scene, server);
       for (const mode of ['foot', 'board']) assertDrawn(climb(mode, 7), `${mode} in the game's own set-up`);
-      report.push('the same in the live animation set-up');
+      assertDrawn(climb('board', 7, { stick: .5 }), `board in the game's own set-up, the stick off the line`);
+      report.push('the same in the live animation set-up', `leaving a plant, most a frame: ${leaving()}`);
     }
 
     console.log(`PASS wall plant: ${report.join('; ')}.`);

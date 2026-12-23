@@ -26667,9 +26667,9 @@ export class Player {
     const level = this.runLevel;
     if (!level || this.playerAnimationBridge.previewActive) { body.drop(); return; }
     const open = air && !this.wallriding && !this.vertAir && !this.pipeHang && !this.slamActive;
-    // A trick, a spin or a second jump has the pose. A plant ends all of them but a grab he goes on holding.
+    // A trick or a second jump has the pose. A plant ends all of them but a grab he goes on holding.
     const busy = this.grabbing || !planted && (this.grabPose > 0.05 || this.flipT > 0 || !!this.specialFlip || !!this.specialGrab ||
-      Math.abs(this.grabSpinAngle) > 0.08 || this.spinning || this.airSpinGlideActive || this.doubleJumpAir || this.somersaulting);
+      this.spinning || this.airSpinGlideActive || this.doubleJumpAir || this.somersaulting);
     const v = this.wallPlantTravel.copy(this.pos).sub(this.prevPos).divideScalar(CONST.fixedStep);
     const pressed = open && !planted && this.wallPlantBufferT > 0;
     const flight = open && !planted && this.wallPlantAge >= 0 ? this.wallPlantAge + CONST.fixedStep : -1;
@@ -26689,7 +26689,7 @@ export class Player {
     }
     const mesh = this.wallPlantMesh, n = this.wallPlantNormal;
     body.update({
-      pos: this.pos, open, busy, board: planted || flight >= 0 && !pressed ? this.wallPlantBoard : this.freeSkate,
+      pos: this.pos, open, busy, turn: planted ? 0 : this.grabSpinAngle, board: planted || flight >= 0 && !pressed ? this.wallPlantBoard : this.freeSkate,
       held: planted ? this.wallPlantStickTotal - this.wallPlantStickT : -1, hold: this.wallPlantStickTotal, flight,
       chain: this.wallPlantChain, normal: n, spot: this.wallPlantSpot,
       off: mesh ? (this.wallPlantSpot.x - mesh.point.x) * n.x + (this.wallPlantSpot.z - mesh.point.z) * n.z
