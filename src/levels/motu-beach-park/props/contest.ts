@@ -80,12 +80,17 @@ export interface TentOptions {
   weights?: boolean;
   solid?: boolean;
 }
-/** Closed sides hang down to just under the paving: where they ended on it, a line of sun would run along their foot. */
+/** Closed sides hang down to a little under the paving, which need not lie level to the centimetre. */
 const HEM = -.1;
 /** Where two closed sides meet, one laps so far over the other: the parts of a copy that is turned stand up to a centimetre apart, and what ended in one plane would show through. */
 const LAP = .015;
 /** What is closed beside a closed side: is the next one open at its one end, and at its other? */
 const beside = (side: TentSide, closed: readonly TentSide[]): { along: boolean; way: number; ends: readonly boolean[] } => ({ along: side === 'back' || side === 'front', way: side === 'back' || side === 'left' ? -1 : 1, ends: (side === 'back' || side === 'front' ? ['left', 'right'] as const : ['back', 'front'] as const).map(next => !closed.includes(next)) });
+/** What lets the shade of such a side begin at its foot. A shadow begins some .09 behind the face that throws it, and only faces turned from the sun throw one: close behind each of its two faces, in the thickness of the cloth where nobody sees it, lies one that looks the other way. */
+function shading(s: Surface, at: Frame, r: Span, u: Span, o: Span): Surface {
+  const along = r[1] - r[0] > o[1] - o[0], [a, b] = along ? r : o; (along ? o : r).forEach((w, k) => { const on = (l: number, h: number, q: number): Point => at(along ? [l, h, q] : [q, h, l]), q = w + (k ? -.005 : .005); facet(s, [on(a, u[0], q), on(b, u[0], q), on(b, u[1], q), on(a, u[1], q)], on(a, u[0], w + (k ? 9 : -9))); });
+  return s;
+}
 /** A white tent on four slim posts under a roof drawn up to a point: 4.8 square (5.3 with its weights), 3.5 clear, 6.5 to its point. Closed sides hang outside its posts. Posts, weights and closed sides are solid. */
 export function peakTent(z: Zone, name: string, place: Place, o: TentOptions = {}): void {
   const { size = 4.8, clear = 3.5, closed = [], weights = true, solid = true } = o, at = framed(place), h = size / 2, k = h - .06, edge = clear + .42, put: PutOptions = { solid };
@@ -96,7 +101,7 @@ export function peakTent(z: Zone, name: string, place: Place, o: TentOptions = {
     const s = surface(); for (const i of sides) rows.slice(1).forEach((up, n) => { const j = (i + 1) % 4; facet(s, n === rows.length - 2 ? [rows[n][i], rows[n][j], up[i]] : [rows[n][i], rows[n][j], up[j], up[i]], behind); }); z.put(name + what + which, CLOTH, s, SEEN);
   }
   again(z, [-k, k].flatMap(r => [-k, k].map(d => there(at, place, [r, 0, d]))), (q, p) => { const on = framed(p); q.put(`${name} posts`, STEEL, box(surface(), on, [-.06, .06], [0, clear + .2], [-.06, .06], [0, 1, 2, 3]), put); if (weights) q.put(`${name} weights`, WEIGHT, box(surface(), on, [-.29, .29], [0, .32], [-.29, .29], [0, 1, 2, 3, 4]), put); });
-  for (const side of closed) { const { along, way, ends } = beside(side, closed), w: Span = way < 0 ? [-k - .18, -k - .12] : [k + .12, k + .18], far = (open: boolean): number => k + (open ? .18 : along ? .15 : LAP + .18), long: Span = [-far(ends[0]), far(ends[1])]; z.put(`${name} ${along ? 'side' : 'side flanks'}`, CLOTH, box(surface(), at, along ? long : w, [HEM, clear], along ? w : long, along ? [0, 2, ...ends[0] ? [3] : [], ...ends[1] ? [1] : []] : [0, 1, 2, 3]), put); }
+  for (const side of closed) { const { along, way, ends } = beside(side, closed), w: Span = way < 0 ? [-k - .18, -k - .09] : [k + .09, k + .18], far = (open: boolean): number => k + (open ? .18 : along ? .15 : LAP + .18), long: Span = [-far(ends[0]), far(ends[1])], [r, d] = along ? [long, w] : [w, long]; z.put(`${name} ${along ? 'side' : 'side flanks'}`, CLOTH, shading(box(surface(), at, r, [HEM, clear], d, along ? [0, 2, ...ends[0] ? [3] : [], ...ends[1] ? [1] : []] : [0, 1, 2, 3]), at, r, [HEM, clear], d), put); }
 }
 
 export interface MarqueeOptions { bays?: number; bay?: number; deep?: number; clear?: number; closed?: readonly TentSide[]; solid?: boolean }
@@ -117,15 +122,16 @@ export function marquee(z: Zone, name: string, place: Place, o: MarqueeOptions =
   });
   // (its two ends: a gable over the open ones, one sheet from the ground to the ridge where they are closed)
   for (const [k, side] of [[-1, 'left'], [1, 'right']] as const) {
-    const shut = closed.includes(side), open = beside(side, closed).ends, q = [-1, 1].map((s, i) => s * (shut ? d + (open[i] ? .2 : LAP + .2) : e - .05)), mid = at([k * (w + .17), eave, 0]), edge = (x: number, o: number): Own[] => [[x, eave - .02, o], [x, clear, o], ...shut ? [[x, HEM, o] as const] : []], sheet = (x: number): Point[] => [[x, ridge - .04, 0] as const, ...edge(x, q[0]), ...edge(x, q[1]).reverse()].map(at);
-    for (const x of [w + .2, w + .14]) facet(shut ? end : gable, sheet(k * x), mid);
+    const shut = closed.includes(side), thick = shut ? .11 : .14, open = beside(side, closed).ends, q = [-1, 1].map((s, i) => s * (shut ? d + (open[i] ? .2 : LAP + .2) : e - .05)), mid = at([k * (w + .16), eave, 0]), edge = (x: number, o: number): Own[] => [[x, eave - .02, o], [x, clear, o], ...shut ? [[x, HEM, o] as const] : []], sheet = (x: number): Point[] => [[x, ridge - .04, 0] as const, ...edge(x, q[0]), ...edge(x, q[1]).reverse()].map(at);
+    for (const x of [w + .2, w + thick]) facet(shut ? end : gable, sheet(k * x), mid);
     // (their edges: under an open one, up both sides of a closed one)
-    const [a, b] = [k * (w + .14), k * (w + .2)], strip = ([u0, o0]: Span, [u1, o1]: Span): void => facet(shut ? end : gable, ([[a, u0, o0], [b, u0, o0], [b, u1, o1], [a, u1, o1]] as const).map(at), mid);
+    const [a, b] = [k * (w + thick), k * (w + .2)], strip = ([u0, o0]: Span, [u1, o1]: Span): void => facet(shut ? end : gable, ([[a, u0, o0], [b, u0, o0], [b, u1, o1], [a, u1, o1]] as const).map(at), mid);
     if (shut) for (const o of q) strip([HEM, o], [clear, o]); else strip([clear, q[0]], [clear, q[1]]);
+    if (shut) shading(end, at, k > 0 ? [a, b] : [b, a], [HEM, clear], [q[0], q[1]]);
     if (shut) for (const r of [-d / 3, d / 3]) box(frame, at, [k * w - .06, k * w + .06], [.02, eave - .3 + (ridge - eave - .06) * 2 / 3], [r - .06, r + .06], [0, 1, 2, 3]);
   }
   // (its long sides: a sheet to each bay, two names by turns, so there is a line at every post)
-  for (const side of closed) { const { along, way, ends } = beside(side, closed); if (along) for (let i = 0; i < bays; i++) { const [first, last] = [!i, i === bays - 1]; box(sheets[i % 2], at, [-w + i * bay - (first ? ends[0] ? .08 : .17 : 0), -w + (i + 1) * bay + (last ? ends[1] ? .08 : .17 : 0)], [HEM, clear], way < 0 ? [-d - .2, -d - .14] : [d + .14, d + .2], [0, 2, ...first && ends[0] ? [3] : [], ...last && ends[1] ? [1] : []]); } }
+  for (const side of closed) { const { along, way, ends } = beside(side, closed), q: Span = way < 0 ? [-d - .2, -d - .11] : [d + .11, d + .2], [a, b] = ends.map(open => open ? .08 : .17); if (!along) continue; for (let i = 0; i < bays; i++) { const [first, last] = [!i, i === bays - 1]; box(sheets[i % 2], at, [-w + i * bay - (first ? a : 0), -w + (i + 1) * bay + (last ? b : 0)], [HEM, clear], q, [0, 2, ...first && ends[0] ? [3] : [], ...last && ends[1] ? [1] : []]); } shading(sheets[0], at, [-w - a, w + b], [HEM, clear], q); }
   z.put(name, CLOTH, ceiling, LINING); z.put(`${name} frame`, STEEL, frame, SEEN); z.put(`${name} gable`, CLOTH, gable, SEEN); z.put(`${name} end`, CLOTH, end, put); z.put(`${name} side`, CLOTH, sheets[0], put); z.put(`${name} other side`, CLOTH, sheets[1], put);
 }
 

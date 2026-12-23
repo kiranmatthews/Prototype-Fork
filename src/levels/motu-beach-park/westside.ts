@@ -95,7 +95,7 @@ function beach(z: Zone): void {
   const shade = KIOSKS.flatMap(s => [-6.4, 6.4].map(d => lifted(at(s + d, 4.6), WALK)));
   for (const [canvas, from] of all) z.repeat(from < 50 ? places(from).concat(shade) : places(from), (q, p) => q.turned('Parasol', canvas, [p[0], p[2]], [[2.3, 3.2], [2.3, 3.5], [.06, 4.3]], { y: p[1], sides: 8, ...SEEN }));
   z.repeat(all.flatMap(([, from]) => places(from)), (q, p) => {
-    made(q, 'Lounger', p, ['', 'white', (s, on) => { for (const r of [-1.3, 1.3]) { box(s, on, [r - .46, r + .46], [.3, .52], [-.4, 2], OPEN); for (const o of [-.9, 1.5]) box(s, on, [r - .4, r + .4], [-.2, .31], [o, o + .14], WALLS); for (const o of [-.9, 1.5]) box(s, on, [r - .4, r + .4], [-.2, .31], [o, o + .14], WALLS); body(s, ([[-.46, .3, -1.35], [.46, .3, -1.35], [.46, .3, -.4], [-.46, .3, -.4], [-.46, 1.15, -1.35], [.46, 1.15, -1.35], [.46, .52, -.4], [-.46, .52, -.4]] as const).map(([a, u, o]) => on([a + r, u, o])), OPEN); } }]);
+    made(q, 'Lounger', p, ['', 'white', (s, on) => { for (const r of [-1.3, 1.3]) { box(s, on, [r - .46, r + .46], [.3, .52], [-.4, 2], OPEN); for (const o of [-.9, 1.5]) box(s, on, [r - .4, r + .4], [-.2, .31], [o, o + .14], WALLS); body(s, ([[-.46, .3, -1.35], [.46, .3, -1.35], [.46, .3, -.4], [-.46, .3, -.4], [-.46, 1.15, -1.35], [.46, 1.15, -1.35], [.46, .52, -.4], [-.46, .52, -.4]] as const).map(([a, u, o]) => on([a + r, u, o])), OPEN); } }]);
   });
   // the bathing cabins against the wall, the lifeguards' tower, boards for hire, boats drawn up
   z.repeat(Array.from({ length: 12 }, (_, i) => sand(226 + i * 3, 2.2)), (q, p) => made(q, 'Cabin', p,

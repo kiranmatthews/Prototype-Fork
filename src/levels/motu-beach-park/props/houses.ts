@@ -107,8 +107,8 @@ export class Works {
    * the terrace flies out as a slab on posts (`posts`: where along it), the pool hangs in it, and the front of the base under it is a lower floor with windows (`rooms`: from where to where). */
   stand([r, o]: readonly [Span, Span], [s, q]: readonly [Span, Span], floor: number, down: number, pools: readonly Hole[], posts: readonly number[], rooms: readonly Span[]): void {
     if (down <= SLOPE) { this.base(r, o, floor, down); this.base(s, q, floor, down, pools, BAR); return; }
-    // (all of it goes deeper than asked, so that nothing hangs in the air where the slope is steeper than it was taken for)
-    const foot = -down - 3; this.box('base', 'stone', [r[0] + .35, r[1] - .35], [foot, floor - .4], [o[0] + .35, o[1] - .35], [BACK, RIGHT, LEFT]); this.face('base', 'stone', [r[0] + .35, r[1] - .35], [foot, floor - .4], o[1] - .35, rooms.map(([a, b]): Hole => [a, b, floor - 3.6, floor - 1]));
+    // (all of it goes twice as deep as asked, so that nothing hangs in the air where the slope is steeper than it was taken for)
+    const foot = -2 * down - 1; this.box('base', 'stone', [r[0] + .35, r[1] - .35], [foot, floor - .4], [o[0] + .35, o[1] - .35], [BACK, RIGHT, LEFT]); this.face('base', 'stone', [r[0] + .35, r[1] - .35], [foot, floor - .4], o[1] - .35, rooms.map(([a, b]): Hole => [a, b, floor - 3.6, floor - 1]));
     this.box('terrace', 'trim', r, [floor - .4, floor], o, [...WALLS, UNDER]); this.box('terrace', 'trim', s, [floor - .4, floor], q, BAR); this.box('soffit', 'timber-pale', s, [floor - .4, floor], q, [UNDER]);
     this.view('flat').face('terrace', 'trim', r, o, floor, []); this.view('flat').face('terrace', 'trim', s, q, floor, pools.map(([a, b, c, d]): Hole => [a, b, c, d, 'water']), .2);
     for (const m of posts) this.box('edge', 'white', [m - .28, m + .28], [foot - down / 2, floor - .35], [q[1] - 1.4, q[1] - .84]); for (const [a, b, c, d] of pools) this.box('terrace', 'trim', [a - .4, b + .4], [floor - 2.1, floor - .35], [c - .4, d + .3], [...WALLS, UNDER]);
@@ -163,7 +163,7 @@ export function villa(z: Zone, name: string, place: Place, kind: VillaKind = 'lo
     for (const o1 of [-4.6, 1.4]) { b.posts([1.4, 9.4], [A, A + 3.5], o1); b.box('edge', 'white', [-1.5, 10.2], [A + 3.5, A + 3.8], [o1 - .12, o1 + .12], [BACK, RIGHT, FRONT, TOP, UNDER]); } for (const r of series(6, -.4, 9.4)) b.box('soffit', 'timber-pale', [r - .1, r + .1], [A + 3.72, A + 4.05], [-5.4, 2.2], [RIGHT, LEFT, TOP, UNDER]);
     b.rail([-14.2, -2], F, 5.2); right.rail([5.6, 8.8], F, 14.3, 1.6, 1); b.hedge([-1.2, 14.2], [F, F + 1.9], [-8.4, -7.6]);
   } else {
-    const A = F + 4.7, T = F + 9.3; b.base([-15, 15], [-9.4, 9.4], F, steep ? down + 3 : down, water([-11.6, .4, 3, 6.2])); if (steep) for (const v of [b, back]) for (const r of [[-12.6, -6], [-3.4, 3.2], [7.4, 13]] as const) v.box('glass', 'glass-dark', r, [F - 3.6, F - 1], [8.9, 9.21], [FRONT, RIGHT, LEFT, TOP, UNDER]);
+    const A = F + 4.7, T = F + 9.3; b.base([-15, 15], [-9.4, 9.4], F, steep ? 2 * down + 1 : down, water([-11.6, .4, 3, 6.2])); if (steep) for (const v of [b, back]) for (const r of [[-12.6, -6], [-3.4, 3.2], [7.4, 13]] as const) v.box('glass', 'glass-dark', r, [F - 3.6, F - 1], [8.9, 9.21], [FRONT, RIGHT, LEFT, TOP, UNDER]);
     b.box('', wall, [-14, -13.5], [F, A - .5], [-8.4, -.6], BAR); b.glass([-13.5, 6.6], [F, A - .5], -2.8, 5); b.roof([-15, 7.7], [-9.4, 1.2], A); b.posts(series(4, -13.8, 3.6), [F, A - .5], .6); b.solar([-11, .6], -2.6, A);
     back.face('', wall, [-14, 13.9], [F, A - .5], 8.4, [[-11, -7.6, F + 1, F + 3.2], [-1, 1.4, F, F + 3.5, 'timber'], [8, 12.6, F + 1, F + 3.2]]); back.face('', wall, [6.6, 14], [A - .5, T - .5], 8.4, [[8, 12.6, A + 1, A + 3]]);
     // (the wing to the street: a garage of stone, a white frame over it)
