@@ -580,7 +580,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   foe('carrier', X + 7.44, Y, 'Ropes: the robot with the crate', { carry: 'wood', ...legs(3, 1.3), phase: 1.167, wake: 9.9 });
   row(mid - 5.56, Y + .92, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Ropes: the row behind the rope');
   phrase('ropes', 'Rope, net, rope', X + 3, Y, { edge: r(edge), net: r(mid + wide / 2), y: Y });
-  rest(X + 1.5, Y, 'boxes'); // (behind the landing, so that the robot has nothing dark behind it)
+  rest(X + 1.9, Y, 'boxes'); // (behind the landing, so that the robot has nothing dark behind it)
   X = r(two + 4.8); Y = r(Y + 9.6);
 }
 // 17 · UPHILL. The refrain climbs: out over a wall higher than the one he came in by, onto a ladder, into the next pipe, onto another.
