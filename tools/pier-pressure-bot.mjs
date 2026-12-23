@@ -286,25 +286,64 @@ export function phrases(b, course) {
       yield* b.until(() => p.pos.y > t.top - 2.2, on, 400, 'the top of the ladder'); yield* b.leap(8); yield* b.land();
     },
     *balls() { const t = m.balls; yield* b.brink(t.edge); for (let i = 0; i < t.n; i++) { yield* b.caught(right, 90); yield* b.hold(on, 24); yield* b.leap(8); } yield* b.land(); },
-    *tower() {
-      const t = m.tower, net = i => t.mid + (i % 2 ? -t.side : t.side), over = i => () => ({ x: Math.max(-1, Math.min(1, (net(i) + (b.aside ?? 0) - p.pos.x) * 1.2)) });
-      yield* b.to(t.mid - 1.2); yield* b.jump(4);
-      for (let i = 0; i < t.n; i++) yield* b.bounce(over(i));
-      yield* b.land();
+    *tower(all = false) {
+      const t = m.tower, net = i => t.mid + (i % 2 ? -t.side : t.side), to = x => () => ({ x: Math.max(-1, Math.min(1, (x + (b.aside ?? 0) - p.pos.x) * 1.2)) }), over = i => to(net(i));
+      // What the bot holds comes to meet him, and throws him onto the first net: he jumps so that it is under him as he comes down.
+      // (If it is walking away, or about to, he waits until it has turned.)
+      const bot = level.enemies.find(e => e.bot && Math.abs(e.x1 - t.end) < .1), turns = () => bot.state === 'turn' ? (bot.bot.turn - bot.stateT) * 60 : 0;
+      const lid = n => bot.group.position.x - 1.16 - Math.max(0, n - turns()) * bot.speed / 60, comes = () => !bot.alive || ((bot.state === 'turn' ? bot.bot.next : bot.dir) < 0 && lid(31) > bot.x0 - 1);
+      yield* b.until(() => bot.alive ? comes() && p.pos.x + .15 * 31 > lid(31) - .1 : p.pos.x > net(0) - 4, () => ({ x: comes() || p.pos.x < t.wait ? 1 : 0 }), 600, 'the bot');
+      yield* b.jump(2);
+      const first = function* () { const last = p.trampolineLaunchId; while (p.trampolineLaunchId === last) { yield p.pos.x > net(0) - .5 ? over(0)() : right; if (p.grounded && Math.abs(p.pos.x - net(0)) < 3.4) yield* b.jump(2, over(0)); } };
+      yield* first();
+      if (all) {
+        // Every box: he stays on the first net until it has gone off under him, and spins at the top of every throw. Should he have
+        // come down on the bot's head, he goes back for the box it dropped; and what that is too far away for, a slam does.
+        const tnt = bot.cargo, bang = level.crates.find(c => c.bang && Math.abs(c.mesh.position.x - t.bang) < .1);
+        const down = function* (x, done, slam) {
+          while (!done()) {
+            const thrown = p.trampolineAir && (p.vVel > 0 || p.pos.y > t.low), way = to(thrown ? net(0) - 1.7 : x())();
+            if (p.grounded) yield* b.jump(8, way); else yield { ...way, grab: slam && !p.trampolineAir && p.vVel < 0 && Math.abs(p.pos.x - x()) < .6 };
+          }
+          yield* first(); yield* b.bounce(over(0));
+        };
+        if (tnt.alive && tnt.fuse === undefined) yield* down(() => tnt.mesh.position.x, () => tnt.fuse !== undefined, false);
+        while (tnt.alive) yield* b.bounce(over(0));
+        if (!bang.bangUsed) yield* b.bounce(over(0));
+        if (!bang.bangUsed) yield* down(() => t.bang, () => bang.bangUsed, true);
+      }
+      for (let i = 1; i < t.n; i++) yield* all ? b.spinning(b.bounce(over(i)), () => p.vVel < 3) : b.bounce(over(i));
+      yield* all ? b.spinning(b.land(), () => p.vVel < 0) : b.land();
     },
-    *shaft() {
+    *'tower*'() { yield* F.tower(true); },
+    *shaft(all = false) {
       const t = m.shaft;
-      yield* b.to(t.right - 2.6); yield* b.jump(10);
+      // Over the bot with the steel box: he goes when it comes, and will still be coming when they meet, and jumps so that he comes down
+      // behind it. (Where it has been beaten its box stands in the way.)
+      const bot = level.enemies.find(e => e.bot && e.x1 < t.left && e.x1 > t.left - 5), turns = () => bot.state === 'turn' ? (bot.bot.turn - bot.stateT) * 60 : 0;
+      const gap = () => (bot.alive ? bot.group : bot.cargo.mesh).position.x - p.pos.x, comes = () => !bot.alive || ((bot.state === 'turn' ? bot.bot.next : bot.dir) < 0 && bot.group.position.x - Math.max(0, gap() - 4.7) / 11 * bot.speed > bot.x0 + .3);
+      yield* b.until(() => comes() && gap() < 3.5 + (bot.alive ? Math.max(0, 36 - turns()) * bot.speed / 60 : 0), () => ({ x: comes() || p.pos.x < t.wait ? 1 : p.pos.x > t.wait + .4 ? -1 : 0 }), 900, 'the bot');
+      yield* b.calmly(b.jump(2)); yield* b.calmly(b.land());
+      yield* b.to(t.right - 2.8); yield* b.jump(10);
+      const face = (way, name) => b.until(() => p.grounded || (way > 0 ? p.pos.x > t.right - .62 : p.pos.x < t.left + .62), { x: way }, 120, name), kick = function* (way) { b.mark('kick'); yield* b.hold({ x: way, jump: true }, 2); yield { x: -way }; };
+      const half = way => () => (p.pos.x - (t.left + t.right) / 2) * way > 0;
       for (let i = 0, way = 1; i < 14; i++, way = -way) {
-        yield* b.until(() => p.grounded || (way > 0 ? p.pos.x > t.right - .62 : p.pos.x < t.left + .62), { x: way }, 120, `face ${i + 1}`);
+        yield* all && i > 1 && i < 5 ? b.spinning(face(way, `face ${i + 1}`), half(way)) : face(way, `face ${i + 1}`);
         // (over the parapet, or just short of it: then he falls back against the face, and kicks again)
         if (way > 0 && p.pos.y > t.top) yield* b.until(() => p.grounded || p.pos.y < t.top, { x: way }, 90, 'the parapet');
         if (p.grounded) break;
-        b.mark('kick'); yield* b.hold({ x: way, jump: true }, 2); yield { x: -way };
+        yield* kick(way);
       }
       yield* b.land();
       if (p.pos.y < t.top - .5) throw new Error(`still in the shaft: ${at(p)}`);
+      if (all) {
+        // Every box: back over the mouth of it from above, and a seventh kick.
+        const left = { x: -1 };
+        yield* b.to(t.right + 3); yield* b.until(() => p.pos.x < t.right + 1.8, left); yield* b.jump(10, left); yield* face(-1, 'the near face again'); yield* kick(-1);
+        yield* b.spinning(b.land(), () => p.pos.x > (t.left + t.right) / 2 - 1.2); if (p.pos.y < t.top - .5) throw new Error(`back in the shaft: ${at(p)}`);
+      }
     },
+    *'shaft*'() { yield* F.shaft(true); },
     *encore() {
       const t = m.encore;
       yield* b.enter(t.lip); yield* b.over(t.out, t.outY); yield* b.caught(); yield* b.climb(t.outY); yield* b.leap();

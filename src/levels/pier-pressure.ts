@@ -599,24 +599,35 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   X = r(first + 2 * dx + 3.4); Y = r(Y + 7);
 }
 // 19 · THE TOWER. Nets on alternate sides of a chimney: right, left, right, left, and out at the top. One more net's worth
-// of height each time, terrace and all, is two beats a throw.
+// of height each time, terrace and all, is two beats and a half a throw. Somebody lives at the foot of it, with TNT in its arms.
 {
   part('tower');
-  terrace(X, X + 20, Y, 'Tower: the terrace below');
+  // LIGHT IT, LEAD IT, RUN. What the bot holds comes to meet the hop he makes anyway, and throws him onto the first net. The bot
+  // runs after him, as far as its lane goes, and the TNT goes off over a grating with a '!' under it: six beats and a half later,
+  // as he comes down on the third net and sees it. Killed, it drops the box where that will do as well.
+  const g = switchFor('Tower: the boxes at the top of each throw'), grate = r(X + 12.5), lane = legs(5, 2.4), end = X + 12.95, side = 2.5, mid = X + 14.9, up = 5.6, n = 4, foot = Y + 1.4, high = foot + (n - 1) * up;
+  terrace(X, grate - BOX, Y, 'Tower: the terrace below');
+  terrace(grate + BOX, mid + side + 5, Y, 'Tower: the terrace under the nets');
   checkpoint(X + 3, Y, 'under the tower');
-  const mid = X + 12.4, side = 2.5, up = 5.4, n = 4, high = Y + .3 + (n - 1) * up;
+  for (const k of [-.5, .5]) crate(grate + k * BOX, Y - BOX, 'metal', 'Tower: the grating');
+  crate(grate, Y - 2 * BOX, 'bang', "Tower: the '!' under the grating", { grp: g });
+  foe('carrier', end - lane.range, Y, 'Tower: the bot with the TNT', { carry: 'tnt', ...lane, wake: 12.5, phase: .25 });
   for (let i = 0; i < n; i++) {
-    const x = mid + (i % 2 ? -side : side), y = Y + .3 + i * up;
+    const x = mid + (i % 2 ? -side : side), y = foot + i * up;
     add({ t: 'trampoline', p: [r(x), r(y), LINE], s: [4, .3, 4.4], bounce: 24, amp: 1.25, color: i % 2 ? BLUE : CORAL, grp: GR.movers, nm: `Tower: net ${i + 1}` });
-    // (each is held out from the chimney by two arms)
-    if (i) { beam('post', x, y - .5, LINE - 3.2, 4.4, .34, .34); for (const a of [-1.7, 1.7]) beam('timber', x + a, y - .5, LINE - 2.6, .26, .26, 1.9); }
+    // (the first stands on steel, the others are held out from the chimney by two arms)
+    if (!i) row(x - 1.5 * BOX, Y, ['metal', 'metal', 'metal'], 'Tower: what the first net stands on');
+    else { beam('post', x, y - .5, LINE - 3.2, 4.4, .34, .34); for (const a of [-1.7, 1.7]) beam('timber', x + a, y - .5, LINE - 2.6, .26, .26, 1.9); }
+    // (and has a box over it, where the throw before it is highest: behind his line, for a Spin)
+    if (i) crate(x, y + 2.5, 'wood', `Tower: at the top of throw ${i}`, { p: [r(x), r(y + 2.5), LINE - 1.4], grp: g, outline: true });
   }
   // The chimney: four posts and a cloth let down the back of it.
   for (const x of [mid - 5, mid + 5]) { column('timber', x, Y, LINE - 3.3, .4, high + 8 - Y, .3, 10); column('coral', x, high + 8, LINE - 3.3, .45, .5, .4, 10); }
   for (const y of [Y + 5.4, high + 1.2, high + 7.3]) beam('post', mid, y, LINE - 3.3, 10.6, .4, .4);
   banner('scurve', mid - 2.2, high + 7, LINE - 3.6, 4.4, high + 5.4 - Y);
-  phrase('tower', 'The tower', X + 3, Y, { mid: r(mid), side, up, n });
+  phrase('tower', 'The tower', X + 3, Y, { mid: r(mid), side, up, n, low: r(Y + 5.4), bang: grate, end: r(end), wait: r(X + 4) });
   X = r(mid + (n % 2 ? side : -side) + 6.6); Y = r(high + up);
+  crate(X + .4, Y + 2.2, 'wood', 'Tower: on the way out at the top', { p: [r(X + .4), r(Y + 2.2), LINE - 1.4], grp: g, outline: true });
 }
 // 20 · THE SHAFT. A kick on every beat, six of them.
 /**
@@ -633,11 +644,20 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
 {
   part('shaft');
   // (as high as this and no higher: a kick that comes late lifts him less, and one a few steps late, six times over, still has to clear the parapet)
-  const width = 4.8, x = X + 11, top = r(Y + 11.4);
+  const width = 4.8, x = X + 15.2, mid = r(x + width / 2), top = r(Y + 11.4), lane = legs(6, 2);
   terrace(X, x + width, Y, 'Shaft: the terrace below');
   checkpoint(X + 3, Y, 'under the shaft');
+  // OVER THE WALL THAT WALKS. A bot with a box of steel goes to and fro before the shaft, and at the foot of that stands a gunner, who
+  // wakes when somebody comes over the bot: his count is four beats, the way to him is one. Come through the doorway spinning. Who
+  // stands and looks is shot at every four beats, and has the steel to go back behind.
+  foe('carrier', X + 9.6, Y, 'Shaft: the bot with the steel box', { carry: 'metal', ...lane, wake: 13, phase: 1.67 });
+  foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { cycle: r(4 * 28 / 60), wake: 8 });
   shaft(x, Y, top, width, 'Shaft');
-  phrase('shaft', 'The shaft', X + 3, Y, { left: r(x), right: r(x + width), top });
+  // KICK, SPIN, KICK. Right, left, right: a box beside the face he is on the way to, a hand's breadth behind his line. Who only kicks passes them.
+  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.4] }); }
+  // THE SEVENTH KICK. One more hangs over the mouth: back over it from the terrace at the top, against the near face, and out again.
+  crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.4] });
+  phrase('shaft', 'The shaft', X + 3, Y, { wait: r(X + 4.5), left: r(x), right: r(x + width), top });
   rest(X + 6, Y, 'stand');
   X = r(x + width + PARAPET); Y = top;
 }
