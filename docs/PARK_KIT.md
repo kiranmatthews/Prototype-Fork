@@ -16,7 +16,7 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 | `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
 | `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
-| `wave.ts`, `mountain.ts` | The breaking wave, the volcano and its smoke |
+| `wave.ts`, `mountain.ts`, `arcade.ts` | The breaking wave, the volcano and its smoke, a road on arches |
 | `ride.ts` | Hands a level's painted meshes and rails to the park rules |
 
 The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea,
