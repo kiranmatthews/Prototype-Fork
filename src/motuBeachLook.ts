@@ -58,7 +58,7 @@ const paints: Record<string, ToonLook> = {
   water: { flat: '#4fbecb', water: true },
   coping: { metal: '#b9bdbb' }, steel: { steel: '#8fb0ad', uv: true }, rail: { flat: '#e3bd6c' }, 'rail-coral': { flat: '#ed7857' }, 'rail-teal': { flat: '#25b8b2' }, 'rail-navy': { flat: '#2b4a5e' }, 'rail-white': { flat: '#f4f1ea' }, lamp: { flat: '#ffe6ac', glow: '#ffd27a', power: 1.3 },
   // ---- ground that nobody laid
-  sand: { colour: '#ead4a8' }, 'wet-sand': { colour: '#cfb083' }, grass: { colour: '#8ab060' }, leaf: { colour: '#5a9d4b' }, 'leaf-dark': { colour: '#3f7f48' }, pine: { colour: '#4c8763' }, 'pine-dark': { colour: '#3c7156' },
+  sand: { colour: '#eccd94' }, 'wet-sand': { colour: '#cfa974' }, grass: { colour: '#8ab060' }, leaf: { colour: '#5a9d4b' }, 'leaf-dark': { colour: '#3f7f48' }, pine: { colour: '#4c8763' }, 'pine-dark': { colour: '#3c7156' },
   hill: { colour: '#7da35c', facets: true }, 'hill-pale': { colour: '#93b26a', facets: true }, cliff: { colour: '#8d877c', facets: true }, rock: { colour: '#a29b90', facets: true }, 'rock-dark': { colour: '#7d776e', facets: true },
   'far-blue': { colour: '#6fa9c6', grain: false }, 'far-haze': { colour: '#92c3d4', grain: false },
 };
