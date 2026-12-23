@@ -5140,7 +5140,7 @@ function advanceFrame(nowMs: number): void {
     // competition finish neither consumes playback nor extends the recording.
     const recording = gameplayStep && !replayer.active;
     if (recording) recorder.record(input, player.camDir);
-    // The board's wall kick as the Shopify park draws it, wherever its rules hold.
+    // The board's wall kick as the Shopify park draws it, wherever its rules hold (takes from before wallPlantBody.ts).
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
       worldMapController.step(CONST.fixedStep, input);

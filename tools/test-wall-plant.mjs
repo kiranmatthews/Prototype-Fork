@@ -1,6 +1,11 @@
 // Wall plant (wall kick on foot, wallplant on the board): the production
 // Player against a source-owned Level, driven only through device input.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
 const source = { v: 1, name: 'Wall plant fixture', spawn: [0, .05, 20], killY: -40, components: [
@@ -25,10 +30,13 @@ const source = { v: 1, name: 'Wall plant fixture', spawn: [0, .05, 20], killY: -
   // A corner: two faces at right angles.
   { t: 'wall', p: [-100.5, 0, -20], s: [1, 16, 20], nm: 'Corner west' },
   { t: 'wall', p: [-90, 0, -30.5], s: [20, 16, 1], nm: 'Corner south' },
+  // The shaft of Pier Pressure, 4.8 m across, and taller: he comes in under its near face, on foot or off an ollie.
+  { t: 'wall', p: [80, 0, -40.5], s: [8, 42.5, 1], nm: 'Rhythm shaft far' },
+  { t: 'wall', p: [80, 2.5, -34.7], s: [8, 40, 1], nm: 'Rhythm shaft near' },
   { t: 'gate', p: [110, 0, 110] },
 ] };
 
-await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Level, THREE, TUNING, CONST }) => {
+await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, scene, Level, TUNING, CONST }) => {
   const saved = { ...TUNING };
   // The course switch is level data: validated, built and captured like ledgeGrabs.
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
@@ -69,6 +77,104 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
   const tapX = stick => { tick({ ...stick, jumpHeld: true }); tick({ ...stick }); };
   const onFace = () => p.wallPlantContactT > 0;
   const report = [];
+
+  // ---- HE AS HE IS DRAWN ---------------------------------------------------
+  // Measured on the joints of the frame that is shown, not taken from what the drawing says of itself.
+  const joint = id => p.animationRig.jointsById.get(id).node, SIDES = ['Left', 'Right'];
+  const beneath = (top, name) => { let found = null; top.traverse(n => { if (!found && n.name.startsWith(name)) found = n; }); return found; };
+  const grip = Object.fromEntries(SIDES.map(s => [s, beneath(joint('wrist' + s), 'socket-grip-')])), ball = Object.fromEntries(SIDES.map(s => [s, beneath(joint('ankle' + s), 'socket-foot-')]));
+  const spot = (n, x = 0, y = 0, z = 0) => n.localToWorld(new THREE.Vector3(x, y, z));
+  const figure = () => {
+    p.applyRenderInterpolation(1); p.group.updateMatrixWorld(true);
+    const at = { root: spot(p.group), hips: spot(joint('hips')), head: spot(joint('head'), 0, .16, .02), nose: spot(p.boardG, 0, .19, .42), tail: spot(p.boardG, 0, .19, -.42) };
+    for (const s of SIDES) {
+      at['hand' + s] = spot(grip[s]); at['palm' + s] = spot(grip[s], 0, .02, -.104); at['foot' + s] = spot(ball[s]); at['toe' + s] = spot(joint('toe' + s));
+      at['knee' + s] = spot(joint('knee' + s)); at['elbow' + s] = spot(joint('elbow' + s));
+      at['onDeck' + s] = p.boardG.worldToLocal(at['foot' + s].clone());
+    }
+    at.wheels = [.2, -.2].map(z => spot(p.boardG, 0, 0, z)); at.ends = [.4, -.4].map(z => spot(p.boardG, 0, .1, z));
+    p.restoreRenderPose();
+    return at;
+  };
+  const { FOOT_PLANTS, FOOT_LEAPS, BOARD_PLANTS, BOARD_LEAPS } = await server.ssrLoadModule('/src/wallPlantShapes.ts');
+  /** How far each hand, foot and wheel the shape puts somewhere is from there; `out` is the way off the face, from a point on it. */
+  const contacts = (d, at, face, out) => {
+    const card = [...FOOT_PLANTS, ...BOARD_PLANTS].find(c => c.name === d.shape), off = v => v.clone().sub(face).dot(out), miss = { sole: 0, palm: 0, deck: 0, feet: 0 }, held = {};
+    const [lead, trail] = d.side < 0 ? SIDES : [...SIDES].reverse();
+    for (const [side, limb] of [[lead, card.lead], [trail, card.trail]]) {
+      if (limb.foot.wall) { // (flat it stands on the ball of the foot; with the heel up, on the end of the shoe)
+        const flat = off(at['foot' + side]) - SOLE, toe = off(at['toe' + side]) - TOE, on = flat < .05 ? 'foot' : 'toe';
+        miss.sole = Math.max(miss.sole, Math.abs(Math.min(flat, toe))); held['foot' + side] = at[on + side];
+      }
+      if (limb.foot.deck) miss.feet = Math.max(miss.feet, Math.abs(at['onDeck' + side].y - ON_DECK), Math.abs(at['onDeck' + side].x) - .1);
+      if (limb.hand.wall) { miss.palm = Math.max(miss.palm, Math.abs(off(at['palm' + side]))); held['palm' + side] = at['palm' + side]; }
+    }
+    if (card.deck && !card.deck.held) { const flat = card.deck.top[0] > .99, gaps = [...at.wheels, ...flat ? [] : at.ends].map(off); miss.deck = flat ? Math.max(...gaps.map(Math.abs)) : Math.abs(Math.min(...gaps)); held.nose = at.nose; }
+    return { ...miss, held };
+  };
+
+  // The shaft of Pier Pressure, up which he goes by device input alone: on foot as the route bot climbs it, a press at
+  // every face; on the board off an ollie, X a tenth of a second before each.
+  const SHAFT = { x: 80, far: -40, near: -35.2 };
+  let boardRun = 0;
+  const climb = (mode, kicks, { lens = [-1, 0, 0], stance = 1, tail = 0, watch } = {}) => {
+    const board = mode === 'board', r = { mode, plants: [], shapes: [], leaps: [], rows: [] }; let n = 0, chain = 0, held = false;
+    const step = (sample = {}) => {
+      tick(sample); n++;
+      const d = { ...p.wallPlantPoseDiagnostics }, hold = p.wallPlantStickT > 0;
+      if (p.wallPlantChain > chain) { r.plants.push({ y: p.pos.y, n }); r.shapes.push(d.shape); }
+      if (held && !hold) r.leaps.push(d.flight);
+      chain = p.wallPlantChain; held = hold;
+      if (chain) r.rows.push({ chain, hold, age: p.wallPlantAge, d, at: figure() });
+      watch?.();
+    };
+    if (board && !boardRun) { place(SHAFT.x, 120); while (!p.freeSkate || p.speed < 13) tick({ moveY: 1, jumpHeld: true }); boardRun = 120 - p.pos.z; }
+    place(SHAFT.x, board ? SHAFT.far + .53 + boardRun + .22 * 13 : SHAFT.near + 5);
+    p.camDir.set(...lens);
+    if (stance < 0) p.stance = -p.stance;
+    if (board) { while (p.pos.z - SHAFT.far - .53 > .22 * p.speed) step({ moveY: 1, jumpHeld: true }); step(); }
+    else { while (p.pos.z > SHAFT.far + 2.6) step(toward(0, -1)); for (let i = 0; i < 10; i++) step({ ...toward(0, -1), jumpHeld: true }); }
+    for (let k = 1, way = -1; k <= kicks; k++, way = -way) {
+      const gap = () => (way < 0 ? p.pos.z - SHAFT.far : SHAFT.near - p.pos.z) - .53, along = () => board ? {} : toward(0, way);
+      for (let i = 0, pressed = 0; p.wallPlantChain < k; i++) {
+        assert.ok(i < 160 && !p.isBailing && !(p.grounded && i > 4), `the climb ${mode} ended before plant ${k}`);
+        const press = pressed < 2 && (board ? gap() / Math.max(1, Math.abs(p.lastVelZ)) <= .1 : gap() < .09);
+        if (press) pressed++;
+        step({ ...along(), jumpHeld: press });
+      }
+      step(board ? {} : toward(0, -way));
+    }
+    for (let i = 0; i < tail; i++) step();
+    return r;
+  };
+  // (how far the joints of a shoe are from what it stands on, flat; and the balls of his feet over the deck's wheels)
+  const SOLE = .017, TOE = -.009, ON_DECK = .184;
+  /** Every shape of a climb on its marks, nothing of him in a wall, and nothing jumping from one frame to the next. */
+  const assertDrawn = (r, label) => {
+    const board = r.mode === 'board', most = { sole: 0, palm: 0, deck: 0, feet: 0, slip: 0, hips: 0, head: 0, hands: 0, rest: 0, hold: 0, push: 0 };
+    const mid = (SHAFT.far + SHAFT.near) / 2, put = (key, value, where) => { if (value > most[key]) { most[key] = value; most[key + 'At'] = where; } };
+    let last = null;
+    for (const [i, row] of r.rows.entries()) {
+      const { d, at } = row, far = at.root.z < mid, face = new THREE.Vector3(SHAFT.x, 0, far ? SHAFT.far : SHAFT.near), out = new THREE.Vector3(0, 0, far ? 1 : -1), where = `${row.hold ? d.shape.toUpperCase() : `${d.shape}>${d.flight}>${d.next}`} (plant ${row.chain})`;
+      if (row.chain > 1 && row.hold) {
+        const now = contacts(d, at, face, out);
+        for (const key of ['sole', 'palm', 'deck', 'feet']) put(key, now[key], where);
+        if (last) for (const key in now.held) put('slip', now.held[key].distanceTo(last[key]), `${where} ${key}`);
+        last = now.held;
+        for (const key of ['hips', 'head']) assert.ok(at[key].clone().sub(face).dot(out) > (key === 'head' ? .4 : .2), `${label}: his ${key} is in the wall in ${where}`);
+      } else last = null;
+      const was = r.rows[i - 1];
+      if (!was || row.chain === 1 && row.hold) continue; // (he comes into the first out of the game's own dive)
+      const phase = row.hold ? 'hold' : row.age + dt < .075 ? 'push' : 'air';
+      const moved = key => at[key].clone().sub(at.root).sub(was.at[key]).add(was.at.root).length();
+      for (const [part, keys] of Object.entries({ hips: ['hips'], head: ['head'], hands: ['handLeft', 'handRight'], rest: ['footLeft', 'footRight', 'kneeLeft', 'kneeRight', 'elbowLeft', 'elbowRight', ...board ? ['nose', 'tail'] : []] }))
+        for (const key of keys) put(phase === 'air' ? part : phase, moved(key), `${where} ${key}`);
+    }
+    const limit = { sole: .03, palm: .05, deck: .01, feet: .01, slip: .02, hips: .2, head: .3, hands: .46, rest: .42, hold: board ? .25 : .1, push: .45 };
+    if (process.env.WALL_PLANT_TABLE) console.log(label, Object.keys(limit).map(key => `${key} ${most[key].toFixed(3)} ${most[key + 'At'] ?? ''}`).join('\n  '));
+    for (const key in limit) assert.ok(most[key] <= limit[key], `${label}: ${key} ${most[key].toFixed(3)} m in ${most[key + 'At']}, over ${limit[key]}`);
+    return most;
+  };
 
   try {
     // ---- ON FOOT -----------------------------------------------------------
@@ -329,66 +435,46 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       return entry;
     };
     // 15. The wallplant: X just before the wall turns a wipeout into a trick.
+    const endWall = new THREE.Vector3(0, 0, -70), offWall = new THREE.Vector3(0, 0, 1);
     for (const lead of [.03, .1, .18]) {
       const entry = skateIn(-62, lead);
       assert.equal(p.isBailing, false, `a wallplant pressed ${lead}s early wiped out`);
       assert.equal(p.wallPlantChain, 1, `no wallplant ${lead}s before the wall`);
-      // The deck owns the feet on the board: no sole goes on the wall. The deck
-      // does, flat on the face under both feet, and the rider clings on it.
-      const pose = () => p.wallPlantPoseDiagnostics;
-      const noSoles = () => { const d = pose(); return d.seat === 0 && d.soles === 0; };
-      const drawn = () => {
-        // Where the deck and the trunk are in the frame that is drawn.
-        p.applyRenderInterpolation(1); p.group.updateMatrixWorld(true);
-        const q = p.boardG.getWorldQuaternion(new THREE.Quaternion());
-        const hips = p.legs.getWorldPosition(new THREE.Vector3());
-        const right = p.armL.getWorldPosition(new THREE.Vector3()), left = p.armR.getWorldPosition(new THREE.Vector3());
-        const spine = right.clone().add(left).multiplyScalar(.5).sub(hips);
-        const out = { at: p.boardG.getWorldPosition(new THREE.Vector3()), up: new THREE.Vector3(0, 1, 0).applyQuaternion(q),
-          nose: new THREE.Vector3(0, 0, 1).applyQuaternion(q), chest: spine.cross(right.sub(left)).normalize(), hips };
-        p.restoreRenderPose();
-        return out;
-      };
-      assert.ok(noSoles(), 'the on-foot crouch was drawn on a board wallplant');
-      for (let i = 0; i < 8 && p.wallPlantStickT > dt * 1.5; i++) { tick({}); assert.ok(noSoles(), 'the on-foot crouch was drawn during a board wallplant'); }
-      let d = pose();
-      const contact = () => p.boardG.userData.skateContact;
-      assert.ok(p.wallPlantStickT > 0 && d.deck > .99 && d.perch > .99 && d.palm > .99, `the perch is not fully drawn: ${JSON.stringify(d)}`);
-      assert.equal(contact().support, 'wall-wheels', 'the deck is not on the wall');
-      assert.ok(contact().footError < .01, `a foot is ${contact().footError} m off the deck on the wall`);
-      assert.ok(d.palmError > 0 && d.palmError < .05, `the palm is ${d.palmError} m off its mark beside the deck`);
-      const held = drawn();
-      assert.ok(held.up.z > .99, `the deck is not flat on the face, wheels to the wall: ${held.up.toArray()}`);
-      assert.ok(Math.abs(held.nose.x) > .85 && Math.abs(held.nose.y) > .2, `the deck does not lie along the wall with one end kicked up: ${held.nose.toArray()}`);
-      assert.ok(held.chest.z < -.6, `the rider is not chest in to the wall: ${held.chest.toArray()}`);
-      assert.ok(held.hips.z - held.at.z > .3 && held.hips.z - held.at.z < .7, `the hips are not sat back off the deck: ${held.hips.z - held.at.z}`);
-      // The legs fire against it: the deck is still on the wall while the hips drive away.
+      const pose = () => p.wallPlantPoseDiagnostics, isBoard = () => BOARD_PLANTS.some(c => c.name === pose().shape);
+      assert.ok(isBoard(), `a wallplant was drawn as the kick on foot: ${JSON.stringify(pose())}`);
+      for (let i = 0; i < 8 && p.wallPlantStickT > dt * 1.5; i++) { tick({}); assert.ok(isBoard()); }
+      let d = pose(), held = figure();
+      assert.ok(p.wallPlantStickT > 0 && d.cling > .9, `the plant is not fully drawn before the launch: ${JSON.stringify(d)}`);
+      const mark = contacts(d, held, endWall, offWall);
+      assert.ok(mark.sole < .05 && mark.palm < .08 && mark.deck < .03 && mark.feet < .02, `${d.shape} is off its marks on the wall: ${JSON.stringify({ ...mark, held: undefined })}`);
+      assert.ok(held.hips.z + 70 > .3 && held.head.z + 70 > .4, `his body is in the wall: ${JSON.stringify(held.hips)}`);
+      // The legs fire against it: what he stands on is still on the wall while the hips drive away.
       for (let i = 0; i < 4 && p.wallPlantStickT > 0; i++) tick({});
       assert.equal(p.lastJumpType, 'Wallplant');
       d = pose();
-      const fired = drawn();
-      assert.ok(noSoles() && d.deck > .99 && d.palm < 1, `the deck left the wall with the launch: ${JSON.stringify(d)}`);
-      assert.ok(fired.at.distanceTo(held.at) < .02, `the deck slid ${fired.at.distanceTo(held.at)} m as the legs fired`);
-      assert.ok(fired.hips.z > held.hips.z + .03, 'the hips did not drive off the deck');
-      assert.ok(p.wallPlantOwnsRide, 'the wallplant gave its pose away as it launched');
+      const fired = contacts(d, figure(), endWall, offWall);
+      assert.ok(isBoard() && d.palm < 1, `the hand did not let go first: ${JSON.stringify(d)}`);
+      for (const key in mark.held) if (key.startsWith('foot') || key === 'nose') assert.ok(fired.held[key].distanceTo(mark.held[key]) < .02, `${key} slid ${fired.held[key].distanceTo(mark.held[key])} m as the legs fired`);
+      assert.ok(figure().hips.z > held.hips.z + .03, 'the hips did not drive off the deck');
+      assert.ok(d.cling > .9, 'the wallplant gave its pose away as it launched');
       assert.ok(p.freeSkate && p.airFromSkate && !p.looseBoard, 'the wallplant lost the board');
       assert.ok(p.axisF.z > .99, `wallplant did not come straight back: ${p.axisF.toArray()}`);
       assert.ok(Math.abs(p.speed - entry * TUNING.wallPlantBoardKeep) < .6, `speed out ${p.speed.toFixed(2)} from ${entry.toFixed(2)} in`);
       assert.ok(p.comboLabels.includes('Wallplant'));
       assert.ok(p.comboMult >= 1, 'the wallplant did not count as a trick');
-      // Then the deck peels off and comes back under the feet, and the pose is handed back.
-      tick({});
-      assert.equal(pose().palm, 0, 'the palm did not shove off first');
+      // Then the deck comes off the wall and under the feet, and the pose is handed back.
       let peeled = 0;
-      for (let i = 0; i < 30 && !p.grounded; i++) { tick({}); assert.ok(noSoles()); if (!peeled && pose().deck === 0) peeled = p.wallPlantAge; }
-      assert.ok(peeled > .1 && peeled < .25, `the deck came off the wall after ${peeled} s`);
-      assert.equal(contact().support, 'wheels', 'the deck never came back under the feet');
-      assert.ok(contact().footError < .01, 'a foot came off the deck on the way out');
+      for (let i = 0; i < 30 && !p.grounded; i++) { tick({}); if (!peeled && pose().deck === 0) peeled = p.wallPlantAge; }
+      assert.ok(peeled > .05 && peeled < .25, `he came off the wall after ${peeled} s`);
       for (let i = 0; i < 240 && !p.grounded; i++) tick({});
-      assert.equal(p.wallPlantOwnsRide, false, 'the wallplant kept the pose after it was over');
+      for (let i = 0; i < 12; i++) tick({});
+      const after = figure();
+      assert.ok(pose().cling === 0 && !p.wallPlantBody.active, 'the wallplant kept the pose after it was over');
+      assert.ok(SIDES.every(s => Math.abs(after['onDeck' + s].y - ON_DECK) < .04), 'the deck never came back under the feet');
+      assert.ok(p.boardG.userData.skateContact.footError < .01, 'a foot came off the deck on the way out');
       assert.ok(p.grounded && p.freeSkate && !p.isBailing && p.speed > 15, 'the wallplant did not ride away');
     }
-    report.push('wallplant 0.03/0.10/0.18 s early, perched on the deck');
+    report.push('wallplant 0.03/0.10/0.18 s early, on its marks');
 
     // 15b. A glancing board approach is too soft to wipe out: the late press
     // counts there too, and the plant leaves on the mirrored line.
@@ -461,15 +547,31 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
     fly(toward(-1, 0), () => p.wallPlantChain === 1, 20, 'mashed early press');
     assert.equal(p.airJumpUsed, false);
 
-    // 19. A take recorded before the move replays without it, and new takes say they have it.
+    // 19. A take recorded before the move replays without it, one from before its new drawing keeps the picture it had,
+    // and new takes say they have both.
     {
       const { Recorder, Replayer, isReplayFile } = await server.ssrLoadModule('/src/replay.ts');
       const recorder = new Recorder(); recorder.start('wall-plant-fixture');
       const take = recorder.export();
-      assert.equal(take.wallPlantPolicy, 1);
-      assert.ok(isReplayFile(take));
-      assert.equal(isReplayFile({ ...take, wallPlantPolicy: 2 }), false);
+      const { legacyWallPlantPose } = await server.ssrLoadModule('/src/wallPlantPolicy.ts');
+      assert.equal(take.wallPlantPolicy, 2);
+      assert.ok(isReplayFile(take) && isReplayFile({ ...take, wallPlantPolicy: 1 }));
+      assert.equal(isReplayFile({ ...take, wallPlantPolicy: 3 }), false);
       const replayer = new Replayer();
+      // (the board's plant was slower and lower then: a take carries the numbers it was made with)
+      replayer.begin({ ...take, wallPlantPolicy: 1, tuning: { ...take.tuning, wallPlantBoardUp: 10, wallPlantBoardOutMin: 8 } });
+      try {
+        assert.equal(legacyWallPlantPose(), true, 'a take from before the new drawing was drawn the new way');
+        assert.deepEqual([TUNING.wallPlantBoardUp, TUNING.wallPlantBoardOutMin], [10, 8], 'a take did not bring its own board plant');
+        place(1.3, -10);
+        runJump(-1, 0);
+        fly(toward(-1, 0), onFace);
+        tick({ ...toward(-1, 0), jumpHeld: true });
+        const old = p.wallPlantPoseDiagnostics;
+        assert.ok(old.seat > .9 && old.shape === undefined, `an old take lost the crouch it was made with: ${JSON.stringify(old)}`);
+      } finally { replayer.end(); }
+      assert.equal(legacyWallPlantPose(), false, 'the old picture outlived its take');
+      assert.deepEqual([TUNING.wallPlantBoardUp, TUNING.wallPlantBoardOutMin], [saved.wallPlantBoardUp, saved.wallPlantBoardOutMin]);
       delete take.wallPlantPolicy;
       replayer.begin(take);
       try {
@@ -488,7 +590,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
     }
     report.push('mashed early press, legacy replays');
 
-    // Presentation contract: the body squashes into the wall, stretches off it
+    // The drawing of older takes: the body squashes into the wall, stretches off it
     // and ends exactly neutral; segments deform independently, and on the board
     // the deck keeps both leg lengths.
     {
@@ -514,7 +616,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
     }
     report.push('squash, stretch, rebound and neutral settle');
 
-    // The crouch on the wall, the push and the leap: their curves first.
+    // ...the curves of its crouch, its push and its leap.
     {
       const m = await server.ssrLoadModule('/src/wallPlantMotion.ts');
       const c = m.WALL_PLANT_CROUCH;
@@ -557,16 +659,15 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       assert.ok(Object.values(peaks).every(value => value > .9), `a part of the leap never arrives: ${JSON.stringify(peaks)}`);
     }
 
-    // The crouch as the rig actually ends up, on the production player.
+    // The plant as it ends up on the rig, on the production player.
     {
-      const m = await server.ssrLoadModule('/src/wallPlantMotion.ts');
       const pose = () => p.wallPlantPoseDiagnostics;
-      const off = () => { const d = pose(); return d.seat === 0 && d.soles === 0 && d.palm === 0; };
+      const off = () => { const d = pose(); return d.seat === 0 && d.soles === 0 && d.palm === 0 && d.deck === 0; };
       // A wall can offer a kick throughout an ordinary jump without taking
       // over the feet, hand, head or body tilt, even if we keep pushing in.
       const assertUnplanted = () => {
         const d = pose();
-        assert.ok(off() && d.cling === 0 && d.look === 0 && d.lean === 0 && d.leap === 0,
+        assert.ok(off() && d.cling === 0 && d.look === 0 && d.lean === 0 && d.leap === 0 && d.shape == null,
           `wall contact posed a jump without a plant press: ${JSON.stringify(d)}`);
       };
       place(1.3, -10);
@@ -579,7 +680,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       }
       assert.ok(p.grounded && p.wallPlantChain === 0, 'a passive wall touch should end in a normal landing');
 
-      // A late press still plants immediately, even without a preparatory crouch.
+      // A late press has no reach to come in by: it shows at once, and is whole before he launches.
       place(1.3, -10);
       runJump(-1, 0);
       assert.ok(off() && pose().cling === 0, 'the crouch was drawn in open air');
@@ -590,60 +691,52 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
       }
       assert.ok(onFace(), 'the late press window closed early');
       tick({ ...toward(-1, 0), jumpHeld: true });
-      const side = pose().side;
-      assert.ok(pose().seat > .9 && pose().look > 0, 'the accepted press did not start the plant');
-      tick({ jumpHeld: true });
-      tick({});
+      const side = pose().side, begun = pose().cling;
+      assert.ok(begun > .05 && begun < .5, `the accepted press ${begun > .4 ? 'threw him onto the wall in one frame' : 'did not start the plant'}: ${begun}`);
       let d = pose();
+      for (let i = 0; i < 6 && p.wallPlantStickT > dt * 1.5; i++) { const was = pose().cling; tick({ jumpHeld: i < 1 }); assert.ok(pose().cling > was, 'the plant did not keep coming'); }
+      d = pose();
       assert.ok(p.wallPlantStickT > 0, 'the fixture plant did not hold');
       assert.equal(d.side, side, 'the chest changed sides during the plant');
-      assert.ok(d.seat > .99 && d.soles > .99 && d.palm > .99, `the plant is not fully drawn: ${JSON.stringify(d)}`);
-      assert.ok(d.soleError > 0 && d.soleError < .03, `a sole is ${d.soleError} m off its mark on the wall`);
-      assert.ok(d.palmError > 0 && d.palmError < .05, `the palm is ${d.palmError} m off its mark on the wall`);
-      assert.ok(Math.abs(d.lean - m.WALL_PLANT_CROUCH.lean) < .03, `the trunk is not coiled: ${d.lean}`);
-      // The push: the palm lets go first, the hips leave their seat, the soles are still on the wall.
-      // As drawn, that is: the body is held back off the real one, which the camera stays with.
-      const drawnPush = () => {
-        p.applyRenderInterpolation(1); p.group.updateMatrixWorld(true);
-        const toe = ankle => ankle.getObjectByName('socket-foot-' + ankle.userData.anatomicalSide).getWorldPosition(new THREE.Vector3()).x + 2;
-        const out = { toes: Math.max(toe(p.ankleL), toe(p.ankleR)), body: p.group.position.x, camera: p.renderPosition.x };
-        p.restoreRenderPose();
-        return out;
-      };
+      assert.ok(d.cling > .8 && d.soles > .95 && d.palm > .85, `the plant is not fully drawn before the launch: ${JSON.stringify(d)}`);
+      const plantHips = figure().hips;
+      // The push: the palm lets go first, the hips drive out, the soles are still on the wall.
+      const toes = () => { const now = figure(); return Math.max(now.footLeft.x, now.footRight.x) + 2; };
       fly({}, () => p.wallKickAir, 6, 'plant hold');
       d = pose();
-      assert.ok(d.soles > .99 && d.soleError < .05, `the soles left the wall with the launch: ${JSON.stringify(d)}`);
-      assert.ok(d.seat < 1 && d.palm < 1, 'the push did not start');
-      let push = drawnPush();
-      assert.ok(push.toes < .04, `the soles are drawn ${push.toes} m off the wall as the legs fire`);
-      assert.ok(push.body < p.pos.x - .05, 'the drawn body was not held back through the push');
-      assert.ok(Math.abs(push.camera - p.pos.x) < 1e-6, 'the camera was held back with the drawn body');
+      assert.ok(d.soles > .9 && d.soleError < .03, `the soles left the wall with the launch: ${JSON.stringify(d)}`);
+      assert.ok(d.palm < 1, 'the palm did not let go first');
+      assert.ok(toes() < .04, `the soles are drawn ${toes()} m off the wall as the legs fire`);
+      p.applyRenderInterpolation(1);
+      const held = Math.max(p.renderPosition.distanceTo(p.pos), p.group.position.distanceTo(p.pos));
+      p.restoreRenderPose();
+      assert.ok(held < 1e-6, 'the camera or his root was held back with the drawing');
       tick({});
       d = pose();
-      assert.ok(d.palm === 0 && d.seat < .6 && d.soles > .99, `the palm did not shove off before the soles: ${JSON.stringify(d)}`);
-      assert.ok(d.lean > m.WALL_PLANT_CROUCH.lean, 'the trunk did not lean out into the push');
-      push = drawnPush();
-      assert.ok(push.toes < .04, `the soles are drawn ${push.toes} m off the wall in the push`);
+      assert.ok(d.soles > .9 && toes() < .04, `the soles are drawn ${toes()} m off the wall in the push`);
+      assert.ok(figure().hips.x > plantHips.x + .1, 'the hips did not drive off the wall while the feet pushed');
       // Then everything lets go, the leap plays, and nothing is left behind.
-      for (let i = 0; i < 3; i++) tick({});
-      assert.ok(off(), `a contact outlived the push: ${JSON.stringify(pose())}`);
-      assert.ok(pose().leap > .5, 'no leap followed the push');
+      let leap = 0;
+      for (let i = 0; i < 11; i++) { tick({}); leap = Math.max(leap, pose().leap); }
+      const clear = figure();
+      assert.ok(pose().seat === 0 && pose().palm === 0 && Math.min(clear.footLeft.x, clear.footRight.x) + 2 > .4, `a contact outlived the push: ${JSON.stringify(pose())}`);
+      assert.ok(leap > .5 && pose().flight, 'no leap followed the push');
+      assert.ok(pose().next, 'the leap did not turn into the reach for the wall across');
       const x = p.pos.x;
-      for (let i = 0; i < 40 && !p.grounded; i++) tick({});
+      for (let i = 0; i < 60 && !p.grounded; i++) tick({});
       assert.ok(p.pos.x > x, 'the fixture kick stopped');
-      assert.equal(pose().leap, 0, 'the leap never ended');
-      assert.ok(Math.abs(drawnPush().body - p.pos.x) < 1e-6, 'the drawn body never caught the real one up');
+      for (let i = 0; i < 12; i++) tick({});
+      assert.ok(pose().leap === 0 && pose().cling === 0 && !p.wallPlantBody.active, 'the leap never ended');
       // An early press reaches for the wall on the way in, the same side all the way.
       place(1.3, -10);
       runJump(-1, 0);
       fly(toward(-1, 0), () => p.pos.x < -.55, 60, 'approach');
       tick({ ...toward(-1, 0), jumpHeld: true });
       assert.ok(p.wallPlantBufferT > 0, 'the fixture early press was not taken');
-      const early = pose().side;
-      let reached = 0;
-      for (let i = 0; i < 14 && p.wallPlantChain === 0; i++) { tick(toward(-1, 0)); reached = Math.max(reached, pose().seat); }
+      let early = 0, reached = 0;
+      for (let i = 0; i < 14 && p.wallPlantChain === 0; i++) { tick(toward(-1, 0)); if (p.wallPlantChain) break; early = pose().side; reached = Math.max(reached, pose().cling); }
       assert.equal(p.wallPlantChain, 1, 'the fixture early press did not plant');
-      assert.ok(reached > .15 || pose().seat > .9, `no reach for the wall on the way in: ${reached}`);
+      assert.ok(reached > .3, `no reach for the wall on the way in: ${reached}`);
       assert.equal(pose().side, early, 'the chest changed sides between the reach and the plant');
       // A running jump's somersault keeps the trunk while it turns: part of
       // the crouch under a body going head over heels changes sides as it
@@ -658,21 +751,108 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
         fly(toward(1, 0), onFace, 60, 'somersault to the lone wall');
         for (let i = 0; i < 8; i++) {
           tick(toward(1, 0));
-          d = pose();
           assert.ok(onFace() && p.footStudyFlipProgress < 1, 'the fixture somersault was round before the window closed');
-          assert.ok(off() && d.cling === 0 && d.look === 0, `the wall was braced on under a somersault: ${JSON.stringify(d)}`);
+          assert.ok(off() && pose().cling === 0, `the wall was braced on under a somersault: ${JSON.stringify(pose())}`);
         }
         tick({ ...toward(1, 0), jumpHeld: true });
-        tick({ jumpHeld: true });
-        tick({});
+        for (let i = 0; i < 6 && p.wallPlantStickT > dt * 1.5; i++) tick({ jumpHeld: i < 1 });
         d = pose();
         assert.ok(p.wallPlantStickT > 0, 'the fixture plant out of a somersault did not hold');
-        assert.ok(d.seat > .99 && d.soles > .99 && d.palm > .99, `the plant out of a somersault is not fully drawn: ${JSON.stringify(d)}`);
+        assert.ok(d.cling > .8 && d.soles > .95, `the plant out of a somersault is not fully drawn: ${JSON.stringify(d)}`);
       } finally { p.onFootJumpStudy = null; }
     }
-    report.push('ordinary wall contact, late plant, pinned soles and palm, push, leap, reach, somersault');
+    report.push('ordinary wall contact, late plant, pinned soles, push, leap, reach, somersault');
 
-    // 20. Deterministic: the same inputs make the same run.
+    // ---- THE CHAIN ---------------------------------------------------------
+    // 20. In the shaft a level is built on (4.8 m, a kick on every beat of 28 steps), on foot and on the board.
+    {
+      const foot = climb('foot', 11), board = climb('board', 11);
+      const steady = r => r.plants.slice(3).map((q, i) => ({ gain: q.y - r.plants[i + 2].y, steps: q.n - r.plants[i + 2].n }));
+      const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+      const [kick, plant] = [foot, board].map(r => ({ gain: mean(steady(r).map(q => q.gain)), steps: mean(steady(r).map(q => q.steps)) }));
+      assert.ok(Math.abs(kick.gain - 2.23) < .03 && Math.abs(kick.steps - 28) < .2, `the kick on foot moved: ${kick.gain.toFixed(2)} m in ${kick.steps.toFixed(1)} steps`);
+      assert.ok(Math.abs(plant.gain / kick.gain - 1) < .1, `the board climbs ${plant.gain.toFixed(2)} m a plant, the kick ${kick.gain.toFixed(2)}`);
+      assert.ok(Math.abs(plant.steps - 28) < .5, `the board plants every ${plant.steps.toFixed(1)} steps, not on the beat`);
+      report.push(`4.8 m shaft: kick +${kick.gain.toFixed(2)} m / ${kick.steps.toFixed(0)} steps, board +${plant.gain.toFixed(2)} m / ${plant.steps.toFixed(0)}`);
+
+      // 21. No shape twice running, every one of them in a long climb, and the same climb twice is the same picture.
+      for (const [mode, r, plants, leaps] of [['foot', foot, FOOT_PLANTS, FOOT_LEAPS], ['board', board, BOARD_PLANTS, BOARD_LEAPS]]) {
+        assert.ok(plants.length >= 4 && leaps.length >= 4, `only ${plants.length} plants and ${leaps.length} leaps ${mode}`);
+        for (const [what, seen, cards] of [['plant', r.shapes, plants], ['leap', r.leaps, leaps]]) {
+          assert.ok(seen.every(Boolean), `a ${what} ${mode} had no shape: ${seen}`);
+          assert.ok(seen.every((name, i) => name !== seen[i - 1]), `the same ${what} twice running ${mode}: ${seen}`);
+          assert.deepEqual([...new Set(seen)].sort(), cards.map(c => c.name).sort(), `a long climb ${mode} never shows every ${what}: ${seen}`);
+          for (let i = 0; i + 4 <= seen.length; i++) assert.ok(new Set(seen.slice(i, i + 4)).size >= 3, `${what}s ${mode} go round in too small a circle: ${seen}`);
+        }
+        const again = climb(mode, 11);
+        assert.deepEqual([again.shapes, again.leaps], [r.shapes, r.leaps], `the same climb ${mode} was drawn otherwise the second time`);
+      }
+      report.push(`foot: ${foot.shapes.slice(0, 5).join(' ')} / ${foot.leaps.slice(0, 5).join(' ')}; board: ${board.shapes.slice(0, 5).join(' ')} / ${board.leaps.slice(0, 5).join(' ')}`);
+
+      // 22. Every shape on its marks, and nothing jumping from frame to frame. Each side of him to the lens, both stances.
+      const looks = [];
+      for (const [mode, options] of [['foot', {}], ['foot', { lens: [1, 0, 0] }], ['board', {}], ['board', { lens: [1, 0, 0] }], ['board', { stance: -1 }]]) {
+        const r = climb(mode, 11, options);
+        looks.push(assertDrawn(r, `${mode} ${JSON.stringify(options)}`));
+      }
+      report.push(`pinned in every shape: soles ${(Math.max(...looks.map(q => q.sole)) * 100).toFixed(1)} cm, palms ${(Math.max(...looks.map(q => q.palm)) * 100).toFixed(1)}, wheels ${(Math.max(...looks.map(q => q.deck)) * 100).toFixed(1)}`);
+      report.push(`most a frame: hips ${Math.max(...looks.map(q => q.hips)).toFixed(2)} m, head ${Math.max(...looks.map(q => q.head)).toFixed(2)}, hands ${Math.max(...looks.map(q => q.hands)).toFixed(2)}, feet and deck ${Math.max(...looks.map(q => q.rest)).toFixed(2)}`);
+
+      // 23. The drawing decides nothing: the same climb with it and without, step by step, in his path and in the box that
+      // takes fruit and breaks crates; and what is under it goes back exactly as it was before the next step begins.
+      const nodes = [], apart = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))); p.group.traverse(n => nodes.push(n));
+      const stand = () => nodes.flatMap(n => [n.position.x, n.position.y, n.position.z, n.quaternion.x, n.quaternion.y, n.quaternion.z, n.quaternion.w, n.scale.x, n.scale.y, n.scale.z, ...(n.morphTargetInfluences ?? [])]);
+      for (const mode of ['foot', 'board']) {
+        const told = () => ({ path: [...p.pos.toArray(), p.vVel, p.speed, p.state].join(','), box: [...p.characterBounds.min.toArray(), ...p.characterBounds.max.toArray()] });
+        const run = () => { const out = []; climb(mode, 5, { tail: 90, watch: () => out.push(told()) }); return out; };
+        const drawn = run();
+        p.drawWallPlant = () => {};
+        const bare = run();
+        delete p.drawWallPlant;
+        assert.equal(drawn.length, bare.length);
+        assert.deepEqual(drawn.map(q => q.path), bare.map(q => q.path), `the drawing ${mode} moved him`);
+        const box = Math.max(...drawn.map((q, i) => apart(q.box, bare[i].box)));
+        assert.ok(box < 1e-12, `the drawing ${mode} moved his box ${box} m`); // (nothing but rounding)
+        const draw = p.drawWallPlant, step = p.step; let below = null, worst = 0, count = 0;
+        p.drawWallPlant = seconds => { p.wallPlantBody?.restore(); below = stand(); draw.call(p, seconds); if (!p.wallPlantBody?.active) below = null; };
+        p.step = (...args) => {
+          if (below) { p.wallPlantBody.restore(); const now = stand(); for (let i = 0; i < now.length; i++) worst = Math.max(worst, Math.abs(now[i] - below[i])); count++; below = null; }
+          return step.apply(p, args);
+        };
+        try { climb(mode, 5, { tail: 90 }); } finally { delete p.drawWallPlant; delete p.step; }
+        assert.ok(count > 120 && worst < 1e-9, `the pose under the drawing did not come back ${mode}: ${worst} over ${count} steps`);
+        assert.ok(!p.wallPlantBody.active && p.wallPlantPoseDiagnostics.cling === 0, `something of the chain was still drawn ${mode} after the landing`);
+      }
+      // ...and a respawn in the middle of it leaves nothing: he stands as one who never planted (his legs came out
+      // shorter from every restart in a plant, once), and the shapes start again from the first.
+      const bones = () => { p.group.updateMatrixWorld(true); return SIDES.flatMap(side => [['hip', 'knee'], ['knee', 'ankle'], ['shoulder', 'elbow'], ['elbow', 'wrist']].map(([a, b]) => spot(joint(a + side)).distanceTo(spot(joint(b + side))))); };
+      const back = hard => { p.respawn(l, hard, false, { position: new THREE.Vector3(1.3, .05, -10), heading: new THREE.Vector3(0, 0, -1) }); for (let i = 0; i < 20; i++) tick({}); };
+      back(true); const whole = stand(); back(false); const long = bones();
+      for (const mode of ['foot', 'board']) for (const tail of [0, 3, 9, 16]) {
+        const first = climb(mode, 3, { tail });
+        assert.ok(p.wallPlantBody.active, `the fixture climb ${mode} was not cut in the middle`);
+        back(false);
+        assert.ok(!p.wallPlantBody.active && p.wallPlantPoseDiagnostics.shape == null, `a return to the checkpoint kept the plant ${mode}`);
+        assert.ok(apart(bones(), long) < 1e-3, `a return to the checkpoint ${tail} steps after a plant ${mode} left his bones ${(apart(bones(), long) * 100).toFixed(1)} cm out`);
+        assert.deepEqual(climb(mode, 3, { tail }).shapes, first.shapes, `a return to the checkpoint did not start the shapes ${mode} again`);
+        back(true);
+        assert.ok(apart(stand(), whole) < 1e-9, `a restart ${tail} steps after a plant ${mode} left him ${apart(stand(), whole)} out`);
+      }
+      report.push('the drawing moves neither him nor his box, and comes off whole');
+    }
+
+    // 24. A single plant off a fast run: well over what it was (1.47 m), and no moon jump.
+    {
+      skateIn(-62, .1);
+      assert.equal(p.wallPlantChain, 1);
+      const from = p.pos.y; let top = from, air = 0;
+      for (; air < 240 && !p.grounded; air++) { tick({}); top = Math.max(top, p.pos.y); }
+      assert.ok(top - from > 2.2 && top - from < 2.45, `a lone wallplant went up ${(top - from).toFixed(2)} m`);
+      assert.ok(p.freeSkate && !p.isBailing, 'the lone wallplant was not ridden away');
+      report.push(`lone wallplant +${(top - from).toFixed(2)} m, ${(air * dt).toFixed(2)} s in the air`);
+    }
+
+    // 25. Deterministic: the same inputs make the same run.
     const record = () => {
       place(1.3, -10);
       runJump(-1, 0);
@@ -686,7 +866,32 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, Le
     };
     assert.equal(record(), record(), 'two identical runs diverged');
 
+    // 26. The same in the set-up every game page puts on him once its files are in: the gameplay animation, and the
+    // rider of the Shopify parks, who had a board plant of his own.
+    {
+      await dress(p, scene, server);
+      for (const mode of ['foot', 'board']) assertDrawn(climb(mode, 7), `${mode} in the game's own set-up`);
+      report.push('the same in the live animation set-up');
+    }
+
     console.log(`PASS wall plant: ${report.join('; ')}.`);
     void velocity;
   } finally { Object.assign(TUNING, saved); }
 }, { source: () => source, levelId: 'wall-plant-fixture' });
+
+/** What every game page puts on the player once its files are in (src/main.ts): the gameplay animation, and the rider of
+ * the Shopify parks. */
+async function dress(p, scene, server) {
+  globalThis.self ??= globalThis; navigator.userAgent ??= 'Headless wall plant'; // (the glb loader asks)
+  const asset = path => readFile(new URL('../public/' + path, import.meta.url)), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const glb = async file => { const bytes = await asset('skate/assets/' + file); return loader.parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ''); };
+  const motion = async file => JSON.parse(gunzipSync(await asset('motion-study/' + file + '.json.gz')));
+  const [rider, bank, jak, skate] = await Promise.all([glb('rider-8hLA3rnq.glb'), glb('clips-Cp8eKOfk.glb'), motion('jak/motion'), motion('skate/gameplay')]);
+  const [a, { createCharacterAnimationRuntime }, { gameplayAnimationDocument, GameplayAnimationPresentation }, { ParkRiderPose }] =
+    await Promise.all(['animation/index', 'characterAnimationRuntime', 'gameplayAnimationScheme', 'shopifySkate/riderPose'].map(name => server.ssrLoadModule('/src/' + name + '.ts')));
+  const rig = a.RigBinding.fromSculptRuntime(p.animationRig.root).definition;
+  createCharacterAnimationRuntime(p, gameplayAnimationDocument(a.createPlayerStarterAnimationSuite(rig), rig, jak));
+  const presentation = new GameplayAnimationPresentation(p, scene, { jak, skate, ink: new THREE.Texture() });
+  new ParkRiderPose(p, presentation.skate.retarget.board, { root: rider.scene, clips: bank.animations }).install(presentation.skate);
+  p.shopifyBoardWallPlant = true;
+}

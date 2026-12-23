@@ -584,14 +584,24 @@ Jump into a wall and press Jump as you meet it. The press counts from 0.2 s befo
 (`wallPlantBuffer`) to 0.2 s after first touching it (`wallPlantWindow`). On foot it is a **Wall Kick**
 (60 points); on the board it is a **Wallplant** (150 points) that turns the rider around. The WALL PLANT tuning controls these values.
 
-**On foot.** The rider holds on the face for 0.08 s (`wallPlantStick`), in a three-point crouch, before
-the kick fires. The kick leaves the wall at 9.5 m/s out and 12.5 m/s up, and keeps whatever the approach was
-carrying along the wall. Between two facing walls, with nothing held but the timing of Jump:
+**On foot.** The rider holds on the face for 0.08 s (`wallPlantStick`) before the kick fires. The kick
+leaves the wall at 9.5 m/s out and 12.5 m/s up, and keeps whatever the approach was carrying along the
+wall.
 
-At 4 m between walls, each kick gains about 2.2 m in 0.38 s.
+**The climb between two facing walls**, with nothing held but the timing of Jump, once it has found its
+beat:
 
-Build kick shafts **3–5 m wide**; 4 m is the sweet spot and 6 m is the limit. A corridor wider than 6.5 m
-cannot be climbed this way.
+| Between the walls | Kick on foot | Wallplant on the board | From one to the next |
+| --- | --- | --- | --- |
+| 3.5 m | +2.1 m | +2.1 m | 0.33 s, 20 steps |
+| 4 m | +2.2 m | +2.2 m | 0.38 s, 23 steps |
+| 4.8 m | +2.2 m | +2.3 m | 0.47 s, 28 steps |
+| 5.5 m | +1.5 m | +2.1 m | 0.55 s, 33 steps |
+
+Build kick shafts **3–5 m wide**; 4 m is the sweet spot and 6 m is the limit on foot. A corridor wider than
+6.5 m cannot be climbed that way. The board still gains 1.8 m a plant at 6 m and 0.7 m at 7 m. A rider who
+enters faster than the kick's own 9.5 m/s crosses sooner, so his first plants gain less (1.7 m in 0.25 s
+from 24 m/s in a 4.8 m shaft), and each plant brings him nearer to the beat above.
 
 **What a kick is not.**
 
@@ -616,12 +626,27 @@ cannot be climbed this way.
 **On the board.** The plant must be pressed *before* a wall the rider would otherwise wipe out on (any
 airborne hit at more than about 8 m/s into the face; a face whose top is a ledge he goes up with the board,
 XV.3, is gone up instead unless the plant was pressed first); below that speed the 0.2 s after the touch
-counts too. For the same 0.08 s hold the deck is slapped flat on the face under both feet and the rider clings on
-it, chest to the wall. It returns 90 % of the speed carried into the wall (never less than 8 m/s) and pops at 10 m/s.
-From a full-charge ollie at 23.9 m/s: out at 21.4 m/s, apex 3.2 m, touchdown 14 m back from the wall,
-riding. A deck mid-flip is caught by the plant and the air after it is a fresh one for tricks, so
+counts too. The hold is the same 0.08 s. It returns 90 % of the speed carried into the wall (never less than
+9.5 m/s) and pops at 12.5 m/s, the kick's own push. A single plant goes 2.3 m up and 0.82 s through the air,
+and comes down riding:
+
+| Into the wall at | Out at | Apex above the floor | Down through 1 m | Touchdown |
+| --- | --- | --- | --- | --- |
+| 8 m/s | 9.5 m/s | 3.7 m | 7.2 m back | 7.7 m back |
+| 12 m/s | 11.0 m/s | 3.85 m | 8.4 m back | 9.0 m back |
+| 18 m/s | 16.4 m/s | 3.85 m | 12.3 m back | 13.1 m back |
+| 24 m/s | 21.6 m/s | 3.85 m | 16.0 m back | 17.1 m back |
+
+A deck mid-flip is caught by the plant and the air after it is a fresh one for tricks, so
 `Kickflip + Wallplant + Kickflip` or `Wallplant + 50-50` is one combo. A rail on the return line belongs
 7–30 m back from the face, within the 2.1 m snap radius of the approach line.
+
+**How it looks.** On foot and on the board there are five shapes on the wall and five leaps
+(`src/wallPlantShapes.ts`). What is happening picks them: how he arrives, the side he leads with, and which
+ones the climb has used. The same shape never comes twice running, and every leap ends as the reach for
+the next wall. A side view shows them best: stand the camera beside the shaft, not behind it. The drawing
+decides nothing. Position, reach and the box that takes fruit and breaks crates are those of the ordinary
+jump all the way up, so place fruit in a shaft by his flight and not by his pose.
 
 ### XV.16 A vert met on foot (measured)
 

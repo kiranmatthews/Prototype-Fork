@@ -39,7 +39,7 @@ try {
     crawlSpeed: 1.1,
     // Wall plant (timed wall kick on foot, wallplant on the board).
     wallPlantWindow:.2,wallPlantBuffer:.2,wallPlantMinSpeed:3,wallPlantStick:.08,wallPlantUp:12.5,wallPlantOut:9.5,
-    wallPlantSteer:22,wallPlantBoardUp:10,wallPlantBoardKeep:.9,wallPlantBoardOutMin:8,wallPlantLedgeYield:1,
+    wallPlantSteer:22,wallPlantBoardUp:12.5,wallPlantBoardKeep:.9,wallPlantBoardOutMin:9.5,wallPlantLedgeYield:1,
     // The board's double jump (one tap of X in an ollie's air) and Abandon Ship's rapid double tap.
     boardDoubleJumpVelocity:8.5,boardEjectDoubleTap:.3,
     // Mid-air spin glide (on foot only, off the skateboard).

@@ -22,7 +22,8 @@ import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
   WALL_PLANT_REACH_FOR, WALL_PLANT_REACH_FROM, WALL_PLANT_RELEASE_SECONDS } from './wallPlantMotion';
-import { legacyWallPlantReplay } from './wallPlantPolicy';
+import { WallPlantBody, type WallAhead } from './wallPlantBody';
+import { legacyWallPlantPose, legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
@@ -1346,6 +1347,8 @@ const MAX_CONTINUOUS_GRIND_CORNER_ANGLE = (50 * Math.PI) / 180;
 // Wall plant: seconds off a face before pressing into it again is a NEW impact
 // (and a new late window) rather than the same one continuing.
 const WALL_PLANT_REIMPACT = 0.1;
+/** Seconds of flight over which the drawing looks ahead for the next wall of a chain (a kick across the widest shaft that still climbs takes 0.45). */
+const WALL_PLANT_SIGHT = 0.62;
 // Wall plant camera ride (presentation): how fast the rig's full follow comes
 // in at a plant, and how long it is kept after the chain ends on support.
 const WALL_PLANT_LIFT_RATE = 30;
@@ -2862,10 +2865,20 @@ export class Player {
   private wallPlantLeapW = 0; // this frame: the arms hold the line of the leap
   private wallPlantSoleError = 0; // metres the worse sole ended off its mark, when fully pinned
   private wallPlantPalmError = 0; // ...and the palm off its own
+  // The plant as it is drawn now: shapes laid over the finished pose once his
+  // contact bounds are taken, and off it again before the next (wallPlantBody.ts).
+  private wallPlantBody: WallPlantBody | null = null;
+  private readonly wallPlantAheadSeen: WallAhead = { normal: new THREE.Vector3(), spot: new THREE.Vector3(), off: 0, seconds: 0, rise: 0 };
+  private readonly wallPlantTravel = new THREE.Vector3();
   /** Presentation diagnostics for the plant's pose: this frame's weights and
    * how far the pinned contacts ended from their marks on the wall. */
   get wallPlantPoseDiagnostics(): { cling: number; seat: number; soles: number; palm: number; deck: number; perch: number;
-    look: number; leap: number; side: number; lean: number; soleError: number; palmError: number } {
+    look: number; leap: number; side: number; lean: number; soleError: number; palmError: number; deckError?: number;
+    shape?: string | null; flight?: string | null; next?: string | null } {
+    const live = legacyWallPlantPose() ? null : this.wallPlantBody?.diagnostics;
+    if (live) return { cling: live.weight, seat: live.seat, soles: live.soles, palm: live.palm, deck: live.deck, perch: live.deck,
+      look: live.seat, leap: live.leap, side: live.side, lean: 0, soleError: live.soleError, palmError: live.palmError,
+      deckError: live.deckError, shape: live.shape, flight: live.flight, next: live.next };
     return { cling: this.wallPlantCling, seat: this.wallPlantSeatW, soles: this.wallPlantSoleW, palm: this.wallPlantPalmW,
       deck: this.wallPlantDeckW, perch: this.wallPlantPerchW,
       look: this.wallPlantLookW, leap: this.wallPlantLeapW, side: this.wallPlantDrawSide, lean: this.wallPlantPose,
@@ -2884,9 +2897,8 @@ export class Player {
   /** Presentation only: how fully the camera should rise with the rider while a
    * wall-kick chain climbs. The ground-anchored rig would let a third kick leave the frame. */
   get wallPlantCameraLift(): number { return this.wallPlantLift; }
-  /** Opt-in: when true (Shopify Skate), on-board wallplants are driven by Shopify's
-   * full-body Wallkick motion template instead of the native palm-on-wall spider perch.
-   * On-foot wall kicks remain untouched. */
+  /** Takes from before the plant's own drawing (wallPlantBody.ts) only: when true, their board plants are
+   * driven by Shopify's full-body Wallkick motion template and not by the palm-on-wall perch. */
   shopifyBoardWallPlant = false;
   /** The Shopify page wraps this player's step with its own copies of the board
    * rules, and reads the walker's stick frame itself, with its own camera. */
@@ -2914,7 +2926,8 @@ export class Player {
     const planted = air && this.wallPlantStickT > 0;
     const age = !planted && air && this.wallPlantBoard && this.wallPlantAge >= 0 ? this.wallPlantAge : -1;
     const reaching = !planted && age < 0 && air && this.wallPlantBufferT > 0;
-    const active = planted || reaching || (age >= 0 && age < 0.44);
+    // (only takes from before the shapes are drawn with this clip: see drawWallPlant)
+    const active = legacyWallPlantPose() && (planted || reaching || (age >= 0 && age < 0.44));
     const hasPlant = planted || age >= 0;
     return {
       active,
@@ -3518,6 +3531,7 @@ export class Player {
     this.characterProportionLayer = new CharacterProportionLayer(this.bodyGroup);
     this.proportionUnsubscribe = characterProportionSettings.subscribe(() => {
       if (this.detachedDisposed) return;
+      this.wallPlantBody?.restore();
       this.breakApart?.reset();
       this.syncCharacterHitboxDimensions();
       this.syncCharacterAppearance();
@@ -5263,6 +5277,8 @@ export class Player {
    */
   enterAnimationPreview(): PlayerAnimationRig {
     this.restoreRenderPose();
+    this.wallPlantBody?.restore();
+    this.wallPlantBody?.drop();
     this.fitRungGrips(0);
     this.breakApart?.reset();
     this.clearCharacterAppearance();
@@ -5432,6 +5448,7 @@ export class Player {
     // snapshots. Retire those before changing scale or they restore the old
     // menu scale on the first gameplay tick after leaving the map.
     this.restoreRenderPose();
+    this.wallPlantBody?.restore();
     this.clearCharacterAppearance();
     this.playerAnimationBridge.prepareLegacyPose();
     this.resetRenderInterpolation();
@@ -6331,6 +6348,8 @@ export class Player {
    */
   resetPresentationForTake(): void {
     this.restoreRenderPose();
+    this.wallPlantBody?.restore();
+    this.wallPlantBody?.reset();
     this.playerAnimationBridge.prepareLegacyPose();
     for (const restart of this.presentationRestartListeners) restart();
     this.articulated?.restore();
@@ -6662,6 +6681,7 @@ export class Player {
   // warp that skipped any of this would arrive still grinding a rail that is
   // now four hundred units behind you.
   private settle(level: Level, facing?: THREE.Vector3): void {
+    this.wallPlantBody?.restore(); // (its picture, lengths and all, comes off before anything else owns the pose)
     this.runLevel = level;
     this.endLensRun(); // (a debug stop's warp brings a flicked rider back without a respawn)
     this.rideRules?.release(level);
@@ -6944,6 +6964,7 @@ export class Player {
     this.wallPlantDeckW = this.wallPlantPerchW = this.wallPlantFreeW = this.wallPlantFired = 0;
     this.wallPlantDeckPose = false;
     this.wallPlantTilt.set(0, 0, 0);
+    this.wallPlantBody?.reset();
     this.ledgeT = 0;
     this.ledgeCoolT = 0;
     this.ledgeEaseT = 0;
@@ -7192,6 +7213,8 @@ export class Player {
   }
 
   step(dt: number, input: Input, level: Level): void {
+    // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)
+    this.wallPlantBody?.restore();
     // A collision can pose the incoming jump and the new grip in the same
     // tick. Keep the turn and stretch from the last frame actually shown.
     if (this.state !== 'hang' && this.state !== 'rope') {
@@ -7221,6 +7244,7 @@ export class Player {
       this.rideRules?.idle();
       this.stepBody(dt, input, level);
       this.stepClothWind(dt);
+      this.drawWallPlant(dt);
       return;
     }
     if (level.parkCamera) this.readParkWalkStick(input, dt);
@@ -7238,6 +7262,7 @@ export class Player {
       rules.end();
     }
     this.stepClothWind(dt);
+    this.drawWallPlant(dt);
   }
 
   /** His clothes take the wind of this step's travel; it blows from behind while he rolls switch. */
@@ -26545,6 +26570,134 @@ export class Player {
     return false;
   }
 
+  /**
+   * Drawing only: the wall his present flight brings him to that X would plant
+   * on, up to WALL_PLANT_SIGHT seconds away. In a chain the shape for the next
+   * wall is on its way long before the press for it can come. The tests are
+   * wallPlantAhead's, along the whole arc; nothing in the game is changed.
+   */
+  private wallPlantSeenAhead(level: Level, vx: number, vz: number): WallAhead | null {
+    if (Math.hypot(vx, vz) < Math.max(0.5, TUNING.wallPlantMinSpeed)) return null;
+    const seen = this.wallPlantAheadSeen, reach = WALL_PLANT_SIGHT;
+    const up = Math.max(1, this.airGravityAt(1)), down = Math.max(1, this.airGravityAt(-1)), top = Math.max(0, this.vVel / up);
+    const feetAt = (t: number) => t <= top ? this.pos.y + this.vVel * t - 0.5 * up * t * t
+      : this.pos.y + 0.5 * this.vVel * top + (this.vVel > 0 ? 0 : this.vVel * t) - 0.5 * down * (t - top) ** 2;
+    const riseAt = (t: number) => t <= top ? this.vVel - up * t : Math.min(0, this.vVel) - down * (t - top);
+    let met = Infinity, stopped = Infinity;
+    const take = (t: number, nx: number, nz: number, x: number, z: number, off: number) => {
+      if (t >= met) return;
+      met = t;
+      seen.normal.set(nx, 0, nz); seen.spot.set(x, feetAt(t), z); seen.off = off;
+      seen.seconds = t; seen.rise = riseAt(t);
+    };
+    const toX = this.pos.x + vx * reach, toZ = this.pos.z + vz * reach;
+    const hx = CONST.playerHalf.x + 0.03, hz = CONST.playerHalf.z + 0.03;
+    const loX = Math.min(this.pos.x, toX) - hx, hiX = Math.max(this.pos.x, toX) + hx;
+    const loZ = Math.min(this.pos.z, toZ) - hz, hiZ = Math.max(this.pos.z, toZ) + hz;
+    const face = Player.WALL_PLANT_FACE;
+    let path: WallPathRuntime | null = null;
+    for (const w of level.walls) {
+      if (w.max.x < loX || w.min.x > hiX || w.max.z < loZ || w.min.z > hiZ) continue;
+      const along = level.wallPathForBox(w);
+      if (along) { if (along === path) continue; path = along; }
+      if (!this.wallPlantFace(w, level, this.pos.x, this.pos.z, toX, toZ, face)) continue;
+      const t = face.t * reach, feetY = feetAt(t);
+      if (t >= met || t >= stopped || face.top <= feetY + 0.05 || face.bottom >= feetY + this.hitboxHalf.y * 2) continue;
+      // (a wall that takes no plant still ends the flight)
+      if (!level.wallPlantSurface(w) || -(vx * face.nx + vz * face.nz) < TUNING.wallPlantMinSpeed ||
+          this.wallPlantSameFace(face.nx, face.nz) || this.wallPlantClimbable(w, face.nx, face.nz, level)) stopped = t;
+      else if (this.wallPlantBand(feetY, face.bottom, face.top))
+        take(t, face.nx, face.nz, face.x, face.z, Math.abs(face.nx) * CONST.playerHalf.x + Math.abs(face.nz) * CONST.playerHalf.z + 0.03);
+    }
+    if (level.parkSurfaces) {
+      const from = WP_A.copy(this.pos), to = WP_B, slice = 1 / 30;
+      for (let t = 0; t < reach && t < met; t += slice) {
+        to.set(this.pos.x + vx * (t + slice), feetAt(t + slice), this.pos.z + vz * (t + slice));
+        const mesh = level.parkSurfaces.sweepWall(from, to, this.hitboxHalf);
+        if (mesh) {
+          const n = mesh.normal, at = t + mesh.t * slice;
+          if (at >= met) break;
+          if (-(vx * n.x + vz * n.z) < TUNING.wallPlantMinSpeed || this.wallPlantSameFace(n.x, n.z) ||
+              this.wallPlantClimbable(null, n.x, n.z, level, mesh)) stopped = Math.min(stopped, at);
+          else take(at, n.x, n.z, mesh.x, mesh.z, (mesh.x - mesh.point.x) * n.x + (mesh.z - mesh.point.z) * n.z);
+          break;
+        }
+        from.copy(to);
+      }
+    }
+    if (met > reach || stopped < met - 1e-3) return null;
+    // Coming down, he may land before he gets there.
+    if (seen.rise < -1) {
+      const ground = this.queryGround(level, seen.spot.x - this.pos.x, seen.spot.z - this.pos.z, seen.spot.y + 0.4);
+      if (ground && ground.y >= seen.spot.y) return null;
+    }
+    return seen;
+  }
+
+  /** The wall plant's picture over the pose this step has ended on: the shape on
+   * the wall, the leap, and the reach for the next wall (wallPlantBody.ts). The
+   * last thing in a step, and off again first thing in the next, so nothing in
+   * the game can read it: a plant moves, reaches and hits just as the ordinary
+   * jump under it does. Whatever else takes him over, it eases out of the way. */
+  private drawWallPlant(dt: number): void {
+    if (legacyWallPlantPose() || legacyWallPlantReplay()) return;
+    const air = this.state === 'air' && !this.grounded && !this.isBailing;
+    const planted = air && this.wallPlantStickT > 0;
+    if (!this.wallPlantBody && !air) return;
+    const body = this.wallPlantBody ??= new WallPlantBody({
+      group: this.group, body: this.bodyGroup, rider: this.riderG, joints: this.animationRig.jointsById, board: this.boardG,
+      fingerBones: [...this.gloveLeft?.bones ?? [], ...this.gloveRight?.bones ?? []],
+      lengths: () => this.playerAnimationBridge.currentDeformations,
+      stretch: factors => {
+        // (the box that takes fruit and breaks crates stays the one the step measured: a new length marks it as out of date)
+        const measured = this.measuredInteractionVersion === this.interactionVersion;
+        this.fitLadderReach(factors);
+        if (measured) this.measuredInteractionVersion = this.interactionVersion;
+      },
+      fingers: (wrist, open, grip) => {
+        const glove = wrist === this.wristR ? this.gloveLeft : this.gloveRight; // (named for their mirrored pivots)
+        if (glove) setCartoonGlovePose(glove, blendCartoonGlovePose(
+          blendCartoonGlovePose(CARTOON_GLOVE_POSES.relaxed, CARTOON_GLOVE_POSES.open, open), CARTOON_GLOVE_POSES.grab, grip));
+      },
+      settle: () => {
+        this.characterProportionLayer.refreshHeadPlacement();
+        this.syncRiggedCartoonHands();
+      },
+    });
+    const level = this.runLevel;
+    if (!level || this.playerAnimationBridge.previewActive) { body.drop(); return; }
+    const open = air && !this.wallriding && !this.vertAir && !this.pipeHang && !this.slamActive;
+    // A trick, a spin or a second jump has the pose. A plant ends all of them but a grab he goes on holding.
+    const busy = this.grabbing || !planted && (this.grabPose > 0.05 || this.flipT > 0 || !!this.specialFlip || !!this.specialGrab ||
+      Math.abs(this.grabSpinAngle) > 0.08 || this.spinning || this.airSpinGlideActive || this.doubleJumpAir || this.somersaulting);
+    const v = this.wallPlantTravel.copy(this.pos).sub(this.prevPos).divideScalar(CONST.fixedStep);
+    const pressed = open && !planted && this.wallPlantBufferT > 0;
+    const flight = open && !planted && this.wallPlantAge >= 0 ? this.wallPlantAge + CONST.fixedStep : -1;
+    let ahead: WallAhead | null = null;
+    if (open && !busy && !planted && (pressed || flight >= 0 && flight < WALL_PLANT_SIGHT && this.wallPlantChain > 0) && level.wallPlants) {
+      ahead = this.wallPlantSeenAhead(level, v.x, v.z);
+      if (!ahead && pressed && this.wallPlantLeanNormal.lengthSq() > 0.5) {
+        // The press has claimed a wall his arc is not seen to reach: he goes for the spot it was claimed at.
+        const seen = this.wallPlantAheadSeen, n = seen.normal.copy(this.wallPlantLeanNormal);
+        const gap = (this.pos.x - this.wallPlantAheadSpot.x) * n.x + (this.pos.z - this.wallPlantAheadSpot.z) * n.z;
+        seen.spot.copy(this.wallPlantAheadSpot);
+        seen.off = Math.abs(n.x) * CONST.playerHalf.x + Math.abs(n.z) * CONST.playerHalf.z + 0.03;
+        seen.seconds = Math.max(0, gap / Math.max(1, -(v.x * n.x + v.z * n.z)));
+        seen.rise = this.vVel;
+        ahead = seen;
+      }
+    }
+    const mesh = this.wallPlantMesh, n = this.wallPlantNormal;
+    body.update({
+      pos: this.pos, open, busy, board: planted || flight >= 0 && !pressed ? this.wallPlantBoard : this.freeSkate,
+      held: planted ? this.wallPlantStickTotal - this.wallPlantStickT : -1, hold: this.wallPlantStickTotal, flight,
+      chain: this.wallPlantChain, normal: n, spot: this.wallPlantSpot,
+      off: mesh ? (this.wallPlantSpot.x - mesh.point.x) * n.x + (this.wallPlantSpot.z - mesh.point.z) * n.z
+        : Math.abs(n.x) * CONST.playerHalf.x + Math.abs(n.z) * CONST.playerHalf.z + 0.03,
+      pressed, ahead, side: this.wallPlantSide, lens: this.camDir, velocity: v, incoming: this.wallPlantIncoming,
+    }, dt);
+  }
+
   /** Presentation: the side the chest opens to off a face with normal (nx, nz),
    * met at velocity (vx, vz). On the board, the side it already faces. On
    * foot, with the travel along the wall if there is any; else toward the
@@ -32696,6 +32849,7 @@ export class Player {
   }
 
   private syncVisual(input: Input, dt: number): void {
+    this.wallPlantBody?.restore();
     if (this.ladderSpot && (this.state !== 'air' || this.isBailing || this.slamActive || this.wallriding ||
         this.spinning || this.vertAir || this.grabbing || this.flipT > 0))
       this.ladderSpot = null;
@@ -32889,7 +33043,11 @@ export class Player {
     // with a push: the soles stay planted while the legs fire, then the drawn
     // body catches the real one up in one surge. Only a buffered press can
     // start the reach before the plant. The late input window is pose-free.
-    const wallAir = this.state === 'air' && !this.grounded && !this.isBailing;
+    //
+    // This is the plant as it was first drawn, and only takes recorded with it
+    // are drawn so: the pose was part of the silhouette that takes fruit. Live,
+    // the plant is laid over the finished pose instead (drawWallPlant).
+    const wallAir = legacyWallPlantPose() && this.state === 'air' && !this.grounded && !this.isBailing;
     const wallPlanted = wallAir && this.wallPlantStickT > 0;
     // The launch step has already flown: that step counts as time off the wall.
     const wallFlight = !wallPlanted && wallAir && this.wallPlantAge >= 0 ? this.wallPlantAge + CONST.fixedStep : -1;
@@ -33101,7 +33259,7 @@ export class Player {
       const { x: vx, z: vz } = bankRise ? this.bailVelocity : this.walkVelocity;
       if (vx * vx + vz * vz > RUN_ANIMATION_THRESHOLD ** 2)
         targetYaw = wrapAngle(Math.atan2(vx, vz) - Math.PI);
-    } else if (this.shopifyBoardWallPlant && this.freeSkate && this.state === 'air' && !this.grounded &&
+    } else if (this.shopifyBoardWallPlant && legacyWallPlantPose() && this.freeSkate && this.state === 'air' && !this.grounded &&
         (this.wallPlantStickT > 0 || this.wallPlantBufferT > 0) && this.wallPlantDrawNormal.lengthSq() > 0.5) {
       // Shopify Wallkick faces outward along the kick-off normal so approach -> stick -> launch has zero yaw snap.
       targetYaw = wrapAngle(Math.atan2(this.wallPlantDrawNormal.x, this.wallPlantDrawNormal.z) - Math.PI);
