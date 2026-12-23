@@ -6,6 +6,10 @@ export interface BossPlate {
   readonly name: string;
   /** The face, on a medallion, drawn once at this size. */
   paint(size: number): HTMLCanvasElement;
+  /** How wide the picture is, in its own heights (1, if it does not say). */
+  readonly wide?: number;
+  /** Changes whenever the picture does, and has it drawn again. */
+  readonly state?: string;
   /** Pips to a round, first round first. What is over goes with the last. */
   readonly rounds: readonly number[];
 }

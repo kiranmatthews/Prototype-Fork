@@ -165,6 +165,7 @@ import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
 import { SkateCollectathon } from './skateCollectathon';
 import type { BossEncounter } from './boss/encounter';
 import { TitanEncounter } from './boss/titanEncounter';
+import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -1340,9 +1341,10 @@ export interface CustomLevelData {
   verticalLoop?: VerticalLoopData;
   /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
    * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
-   * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). Either one's rounds start at the
-   * level's checkpoints, in order. */
-  encounter?: 'titan' | 'gorgon';
+   * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
+   * three bikers drag down a highway (src/boss/utuEncounter.ts). A boss's rounds start at the level's checkpoints,
+   * in order. */
+  encounter?: 'titan' | 'gorgon' | 'utu-boys';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -3190,7 +3192,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -4749,6 +4751,9 @@ export class Level {
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
+  /** A solid that an encounter puts in the rider's way and moves itself (a head that has come down on the stage). It stops
+   * him; there is nothing to kick off, and its top is no ledge. */
+  addEncounterWall(box: THREE.Box3): void { this.walls.push(box); this.invisibleWalls.add(box); this.unplantableWalls.add(box); }
   containmentWalls: THREE.Box3[] = []; // closed-course safety barriers; resolved together at corners
   vertBacks: THREE.Box3[] = []; // accepted analytic-pipe backing slabs
   vertBacksSkipped = 0; // exact swept-transition intersections rejected at build time
@@ -5968,6 +5973,7 @@ export class Level {
     else this.buildJungle(); // "jungle": the enclosed corridor course
     if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
+    else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
     // materializes the effective defaults before assigning a different ID.

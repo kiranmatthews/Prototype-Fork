@@ -403,7 +403,7 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'nightworks-after-hours': {name:'Guptus Eruptus'},
   nightworks: {name:'Torchlight Trouble'},
   'quagmire-race': {name:'Spaghetti Rails',levelId:'spaghetti-rails',placeholder:true,inactive:true,largeHub:true},
-  'quagmire-boss': {name:'Monster Final Boss',placeholder:true,boss:true},
+  'quagmire-boss': {name:'The Utu Boys',levelId:'utu-boys',previewKey:'utu-boys',boss:true,relicTime:240},
   'secret-1': {name:'Sky Bridge',levelId:'sky',previewKey:'sky-bridge',secretRequirement:'medals-5'},
   'secret-3': {name:'The Ancient Gates',levelId:'jungle-gate-run',previewKey:'jungle-gate',secretRequirement:'medals-10'},
   'secret-4': {name:'Rolling Bones',levelId:'rolling-bones',previewKey:'rolling-bones',relicTime:118,secretRequirement:'gems-15'},

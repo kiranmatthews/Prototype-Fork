@@ -19525,3 +19525,50 @@ Found while testing stepping stones and slanted pit edges for the Treehouse Trai
 - **Checks:** diagonal ledges, ledge recovery, hands and crates, board and trampoline ledges, the skate park guard, jump cancellation replays, bonus landings, replay bails and Shopify Beach pass, as do `npm run build` and `npm run check:release`.
 - **Browser:** at MAX/native, a jump short of a 25° bank and one short of a round stone both catch, hang and climb out, with no console errors.
 - **Still failing on `main`, untouched here:** `tools/test-level-ledge-policy.mjs`, `tools/validate-ledge-traversal.mjs` and `tools/test-locomotion-replays.mjs` stop at the same assertions with and without this change.
+
+## 2026-12-23 — The Utu Boys: three biker koalas, fought with jumps, crouches, crawls and spins
+
+**Prompt to a fight playable from start to finish took about 1 hour 29 minutes** (11:26–12:55 UTC on 22 December, with stand-in bodies). The release build followed about 16 hours after the brief, at 03:34 UTC on 23 December. The time between went on the koalas, readability and difficulty.
+
+- **Brief:** a later and harder boss than High Chief Uga Ha ku. Three biker koalas, one biggest and two sidekicks, who make jumping, crouching, crawling and spinning essential. Existing moves and controls only, and no text hints.
+- **Place:** the last slot of Quagmire Caverns (`quagmire-boss`), until now a planned boss. It is the campaign's final boss, so Secret Island can now be reached.
+- **Idea:** he stands on a slab the gang drags down a highway. Nearly everything that can hurt him is one length of chain, and each round they do something else with it.
+- **Round one, the chain on the floor:** hot waves run along it. He jumps the ones on the floor, slides or crouches under the ones that hang, and jumps twice for a tall one. A knot of cold chain can be spun back at whoever sent it.
+- **Round two, the chain pulled tight:** a string at head height that drops, tips like a see-saw and rings in loops with still points between them. Then the two of them turn it as a skipping rope. Each time it goes cold he can jump on it, and it throws him clear while it jerks them off their bikes.
+- **Round three, the big one alone:** he drives his truck over the slab, and the rider lies flat under it and spins the nitro bottle slung below. Then comes a flail made from the wreck of the two motorbikes, a tug of war along the hot chain, and a hammer throw, with the biggest of them on the end.
+- **What it says without words:** orange burns, and nothing harmless is orange. Cyan is his chance to hit back. Arcs of light round a thing mean spin it, and ripples on it mean jump on it. Plain steel is safe.
+- **After a death** he goes back to the start of the round, and the parts of it he has already beaten come back shortened or not at all.
+
+**Played by a scripted rider** on the real `Player` and `Level`, by input alone:
+
+- The fight is won without a death in 252 s, from the middle and from either end of the slab, and by a rider a third of a second late.
+- A rider who never jumps, never crouches, never crawls or never spins gets stuck in the round about that move.
+- Taken one at a time, every jump and spin leaves him at least a quarter of a second to press in.
+
+**Harder than the chief, by the same yardstick.** A simulated average player, with human delay, mistimed presses and wrong guesses, died 7.2 times on the way through; the same player died 1.8 times against the chief. Without the wrong guesses it was 2.9 against 1.1. This compares the two fights; it does not predict how often a person will die.
+
+**Read by fresh eyes.** A separate AI agent that had seen neither the code nor the plan was shown film strips of 23 moments and asked what it would do. It was right about 13 at first, and a second one about 21 after the warnings were redrawn. Two still misread: the rope that comes round twice, and the truck about to drive over him. Both are next. No person has tried it yet.
+
+- **Models:** Tripo and Meshy are not available in this environment, so the koalas are sculpted in code (`tools/utu-boys/sculpt.mjs`) on skinned skeletons, about 28,500 triangles each. Bikes, truck and props are built from simple solids.
+- **Shared code:** an encounter can bring its own light, hold its meter back until it has arrived, and move a solid. A meter picture may be wider than it is high and may change during the fight. `src/tuning.ts` is unchanged.
+- **Checks:** `npm run check:utu-boys`, `check:levels`, `check:campaign`, `check:level-select`, `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,163,672 bytes in 3,390 files). In headless Chromium on the production build at MAX/native (1920 × 1080), the fight was opened from Level Select, stepped through with `L` and `K`, and played by input from the first wave to the results screen, with no console errors.
+- **Still failing on `main`, untouched here:** `npm run check:sound-check` stops at the ladder, rope ladder and rigging parts, which have no entry in its audio plan yet, and `tools/test-footstep-audio.mjs` stops at a contact in the run (“run left”, frame 177).
+- **Not judged:** how it feels in a person's hands, and how it sounds. Nobody has listened to it yet.
+
+## 2026-12-23 — The Utu Boys: second round, the rig and what the danger looks like
+
+**About 1 hour 25 minutes** (04:10–05:35 UTC), started once the first version was live. Rig and gameplay only; the characters' design is unchanged.
+
+- **The truck about to drive over him:** the big one first draws up alongside, so that its glowing belly and the cyan bottle under it are seen side on. Before each pass he now noses into the picture, and both show about two seconds before he arrives. He keeps his distance from a rider who stands at that end.
+- **The rope that comes round twice:** the first time it comes cold and harmless, to be watched, with the same two claps.
+- **The cold string he can jump on:** ripples run out from it right next to him from the start. The tyre he sent back bounces along it three times, with its lights out, to show what the string does.
+- **Hits:** the chain stops for an eighth of a second where it caught him, still hot, and drops to the slab afterwards. A string rings too fast to follow, so it stands still where it touched him.
+- **Rig:** in the hammer throw both his fists are on the chain, and he leans back against the weight and steps round on the spot (`src/animation/heldLine.ts`; an encounter asks for it with `EncounterRider.hold`). Whoever holds the chain has it wound round his fist. After the throw it flies off behind the big one instead of lying on the slab.
+
+**Difficulty, by the same simulated player:** 7.7 deaths for the average one and 2.7 for a good one, wrong guesses included. It was 7.2 and 2.9 before, and 1.8 and 1.3 against the chief.
+
+**Read by fresh eyes again,** from stills, by a third AI agent. The truck, which the last one misread, was now read right, though it was only half sure. The hot rope that comes round twice was still answered with one jump. In play its two claps are heard and it has been shown cold first; stills carry neither. The tyre drew its eye away from the string he should jump on; the tyre's lights and the earlier ripples were changed after that and have not been read again.
+
+- **Checks:** `npm run check:utu-boys` (every part, run in three groups; now also that both fists are on the chain), `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,171,729 bytes in 3,390 files). The fight is won without a death in 256 s, in 259 s and 267 s from the slab's ends, and in 257 s by a rider a third of a second late. In headless Chromium on the production build it was played by input from the first wave to the end at MAX/native (1920 × 1080), and the results screen was checked in a second run, with no console errors.
+- **Found on the way:** with the truck nosing in, an exact rider near the slab's right end died under it every time. It now holds back from him, and exact riders from nine places on the slab come through.
+- **Not judged:** still no person has played it or listened to it.

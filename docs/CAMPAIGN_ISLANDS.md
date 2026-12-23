@@ -1,8 +1,8 @@
 # Six-island campaign
 
-Five main islands and one secret island share **37 map slots**. Of these, **30 are playable, three are inactive and four are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
+Five main islands and one secret island share **37 map slots**. Of these, **31 are playable, three are inactive and three are planned**. The roster in `src/campaign.ts` preserves the original slot numbers, saved progress keys and map coordinates.
 
-The playable courses offer 30 clears, 26 clear gems, 22 crystals, 26 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
+The playable courses offer 31 clears, 26 clear gems, 22 crystals, 26 time-trial medals, two cups and one coloured gem. These totals exclude all inactive and planned slots.
 
 ## Island roster
 
@@ -39,7 +39,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Guptus Eruptus | Nightworks: After Hours · `nightworks-after-hours` |
 | | Torchlight Trouble | The Nightworks · `dark` |
 | | Spaghetti Rails | Inactive |
-| | Monster Final Boss | Coming Soon |
+| | The Utu Boys — boss | The Utu Boys · `utu-boys` (three biker koalas tow a broken slab of skatepark down a desert road and play a chain along it: a side-on fight of jumps, crouches, crawls and spins over three rounds and a finale; the slot keeps its saved progress key `quagmire-boss`) |
 
 Factory Fuss (`warehouse`), which opened Quagmire Caverns, was deleted with its slot on 17 December 2026 (see below).
 
@@ -49,7 +49,7 @@ Dusty Road now opens Quagmire Caverns: clearing Powderkeg Peak opens it, and it 
 
 The five main islands form a winding archipelago. Secret Island floats at Y=125 above its centre. The camera orbits offshore and faces island centre; keyboard, controller and touch directions follow the resulting screen view.
 
-All **30 playable courses** have authored scenery at their entrances. All seven secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
+All **31 playable courses** have authored scenery at their entrances. The Utu Boys' roadside camp of tall hoodoos is placed from the existing kits. All seven secret entrances retain sanctuary scenery; unbuilt main-game slots retain reserved entrances. Each hub sits within its scene, with different footprints, foreground planting and inland landmarks. The original hand-built miniature props have been removed. Assignments, stable save IDs and unlock rules remain intact.
 
 `src/mapLandmarkLayouts.json` owns placements. `src/mapDioramas.ts` loads the full-detail geometry with no distance-based mesh replacement. The runtime manifest records 83 assets, including seven new Meshy landmarks. Original LOD0 triangles, UVs and full-resolution colour, normal and material atlases are preserved. Only redundant lower-detail versions and unused animation channels are omitted from static map copies. The source GLBs remain unchanged. Normalized source kits use their authored proportions at placement.
 
@@ -57,7 +57,7 @@ New landmarks cost **105 credits of the authorized 500**. Exact prompts and the 
 
 ## Secret Island
 
-The first four rows are playable. The fifth is inactive and has no unlock condition. The final two are planned. Reaching Secret Island requires **every main boss victory and at least one satisfied secret-course condition**. Each competition requires an overall win. The unfinished Quagmire boss still prevents normal saves from opening the island.
+The first four rows are playable. The fifth is inactive and has no unlock condition. The final two are planned. Reaching Secret Island requires **every main boss victory and at least one satisfied secret-course condition**. Each competition requires an overall win. The Quagmire boss was a planned slot until 22 December 2026, which kept every normal save out of the island; beating The Utu Boys now counts as that victory.
 
 | Row | Save key | Menu name | Requirement |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ The last two conditions count rewards from playable main courses and earlier pla
 - Ghost Train and Mayfield Mall were deleted on 17 December 2026. Both slots keep their pad, map landmark, legacy map point and save key. Mayfield Mall's is a planned slot: it reads Coming Soon on the Island Map and in Level Select, the debug level menu does not list it, and Hogsworth Harbour opens Cinder Sanctum. Saves keep the clears, gems, medals, times and crystals banked there, but those rewards no longer count toward totals or secret-course thresholds. A secret course that a save has already cleared stays open and playable even if its gem or medal count is no longer met; the two all-rewards finales keep their full rule.
 - Rusty Rails took the Ghost Train slot on 22 December 2026. Clearing Haunted Hassle opens the boss, and beating her opens Tunnelbore Tracks; a save that has already cleared Tunnelbore Tracks keeps everything it had opened. A boss win records which boss it was (`beaten`), so a clear of the deleted Ghost Train course banked under the same key does not count as beating her. The gem, medal and times banked with it stay in the save. Her level id is new, so a saved copy of Ghost Train never opens in her place.
 - Factory Fuss (`warehouse`) and Temple of Embers (`secret-2`, level `jungle-terraces`, with its Ember Reliquary bonus room `bonus-jungle-terraces`) were deleted with their slots on 17 December 2026. Neither has a pad, landmark, map route, Level Select row or debug-menu entry. Clearing Powderkeg Peak opens Dusty Road, and the Secret Island trail runs from Sky Bridge straight to The Ancient Gates. `CAMPAIGN_ISLAND_SLOTS` in `src/campaign.ts` freezes each island's slot list, so every other pad, route bend and island landform keeps its position. Both map point identities stay reserved in `CAMPAIGN_MAP_HUBS` (indices 37 and 42) as inactive stubs, so editor map captures keep their indices. Saves keep the records banked under `warehouse`, `secret-2` and `jungle-terraces` separately and unmerged, but those records count toward nothing. A saved map focus or last finish on `warehouse` moves to Dusty Road; one on `secret-2` or `jungle-terraces` moves to The Ancient Gates. Saved or editor copies under the deleted IDs, and the older `jungle-skyline` alias, cannot restore them.
-- The three inactive slots grant no rewards and impose no prerequisites. Clearing Carlisle Coast leads directly to Hogsworth Harbour, and Torchlight Trouble to the planned final boss. Secret Island travel skips the inactive Coconut Cart Rally slot.
+- The three inactive slots grant no rewards and impose no prerequisites. Clearing Carlisle Coast leads directly to Hogsworth Harbour, and Torchlight Trouble to the final boss, The Utu Boys. Secret Island travel skips the inactive Coconut Cart Rally slot.
 - Slipstream is an ordinary course again (16 December 2026), four days after its race was retired. Clearing Tunnelbore Tracks opens it, and clearing it opens Deadwater Cup. Awards banked under the `slipstream` key count again. Its level id is new, so a saved copy of a retired Slipstream (`slip`, `slipstream-2`, `astra-chimeworks`, `slipstream-continuous`, `slipstream-race`) never opens in its place.
 - Saves preserve old records under their original keys. An inactive entry cannot contribute to progress, unlocks or completion totals. Old map focus and save thumbnails fall back to active destinations.
 - Motu Motu places Ripcord River third and Jungle Ruins fourth. Existing medals, records and remembered completed courses retain their stable level keys; untouched older map captures adopt the new positions.

@@ -147,6 +147,12 @@ export class SpinEffectsPresentation {
     return this.sculpture.visible;
   }
 
+  /** Shown behind the loading screen, so that the first spin of a level has nothing left to make ready. */
+  warm(on: boolean): void {
+    this.sculpture.visible = on && this.assetReady;
+    this.characterRings.visible = on && this.ringsEnabled;
+  }
+
   get presentationRoute(): SpinPresentationRoute {
     return this.routeState.route;
   }
