@@ -132,7 +132,7 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       if (p.wallPlantChain > chain) { r.plants.push({ y: p.pos.y, n }); r.shapes.push(d.shape); }
       if (held && !hold) r.leaps.push(d.flight);
       chain = p.wallPlantChain; held = hold;
-      if (chain) r.rows.push({ chain, hold, age: p.wallPlantAge, d, at: figure() });
+      if (chain) r.rows.push({ chain, hold, age: p.wallPlantAge, d, at: figure(), seen: p.bodyGroup.visible });
       watch?.();
     };
     if (board && !boardRun) { place(SHAFT.x, 120); while (!p.freeSkate || p.speed < 13) tick({ moveY: 1, jumpHeld: true }); boardRun = 120 - p.pos.z; }
@@ -921,6 +921,25 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       for (const mode of ['foot', 'board']) assertDrawn(climb(mode, 7), `${mode} in the game's own set-up`);
       assertDrawn(climb('board', 7, { stick: .5 }), `board in the game's own set-up, the stick off the line`);
       report.push('the same in the live animation set-up', `leaving a plant, most a frame: ${leaving()}`);
+
+      // 28. A Spin after every kick, as boxes hung in a shaft ask for. The whirling model stands in for him meanwhile, and
+      // he comes out of it where the climb has got to: the same shapes on the same marks. (Only his trunk is longer, as a
+      // spin leaves it, and settles on the way to the wall.)
+      const spins = () => { let left = 0, wall = 1; return k => { if (k !== wall) { wall = k; left = 2; } return p.wallPlantAge > .03 && left-- > 0 ? { spinHeld: true } : {}; }; };
+      const plain = climb('foot', 7), spun = climb('foot', 7, { between: spins() }), whirl = spun.rows.filter(row => !row.seen).length;
+      assert.ok(whirl >= 6 * 15, `six spins hid him for ${whirl} steps only`);
+      assert.deepEqual([spun.shapes, spun.leaps, spun.rows.length], [plain.shapes, plain.leaps, plain.rows.length], 'a Spin after every kick changed the climb');
+      assertDrawn(spun, 'foot with a Spin after every kick');
+      let apart = 0, where = '';
+      spun.rows.forEach((row, i) => {
+        if (!row.seen) return;
+        for (const key of ['root', 'hips', 'head', ...SIDES.flatMap(s => ['hand' + s, 'foot' + s, 'knee' + s, 'elbow' + s])]) {
+          const off = row.at[key].distanceTo(plain.rows[i].at[key]); if (off > apart) { apart = off; where = `${key}, plant ${row.chain}, ${row.hold ? 'on the wall' : `${row.age.toFixed(2)} s after it`}`; }
+        }
+      });
+      if (process.env.WALL_PLANT_TABLE) console.log(`a Spin after every kick: ${apart.toFixed(3)} m apart, ${where}`);
+      assert.ok(apart < .2, `out of a Spin between two kicks he comes ${apart.toFixed(2)} m from where he belongs (${where})`);
+      report.push('a Spin after every kick leaves the climb as it is');
     }
 
     console.log(`PASS wall plant: ${report.join('; ')}.`);

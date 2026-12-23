@@ -26676,9 +26676,11 @@ export class Player {
     const level = this.runLevel;
     if (!level || this.playerAnimationBridge.previewActive) { body.drop(); return; }
     const open = air && !this.wallriding && !this.vertAir && !this.pipeHang && !this.slamActive;
-    // A trick or a second jump has the pose. A plant ends all of them but a grab he goes on holding.
+    // A trick or a second jump has the pose. A plant ends all of them but a grab he goes on holding. In a Spin on foot the
+    // whirling model stands in for him: the leap goes on under it, and he comes out of it reaching for the next wall.
+    const whirl = (this.spinning || this.airSpinGlideActive) && !this.spinEffects?.sculptureVisible;
     const busy = this.grabbing || !planted && (this.grabPose > 0.05 || this.flipT > 0 || !!this.specialFlip || !!this.specialGrab ||
-      this.spinning || this.airSpinGlideActive || this.doubleJumpAir || this.somersaulting);
+      whirl || this.doubleJumpAir || this.somersaulting);
     const v = this.wallPlantTravel.copy(this.pos).sub(this.prevPos).divideScalar(CONST.fixedStep);
     const pressed = open && !planted && this.wallPlantBufferT > 0;
     const flight = open && !planted && this.wallPlantAge >= 0 ? this.wallPlantAge + CONST.fixedStep : -1;
