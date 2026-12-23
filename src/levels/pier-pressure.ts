@@ -504,22 +504,29 @@ let S = 0; // how far along it the building has come
     for (const x of [-7, 6.9]) banner(PATTERNS[(i * 2 + (x > 0 ? 1 : 0)) % 4], BEND.x + x - (x < 0 ? 2.2 : -.6), anchor + .3, BEND.z - s, 1.7, 5.4);
   });
   // A rope is a safe place to look from, and to hit from: on it nothing hurts him, and his Spin reaches two metres. Beside the far
-  // end of the first hang two boxes, one for whoever has caught it low, one for whoever a net has thrown up to it, and both
-  // for whoever climbs. By the far end of the second a watcher comes down to look at him, once a swing: he has seen it do so
-  // from the first.
-  const boxes = [r(a.eastY + .92), r(a.eastY + 4.2)];
-  for (const y of boxes) crateOn(one + 1.5, -1.5, y, 'wood', 'Ropes: a box at the far end of the first swing');
+  // end of the first hangs a box, low: to be climbed down to. By the far end of the second a watcher comes down to look at him, once
+  // a swing (he has seen it do so from the first), and behind it, over its head, hangs what it watches: from the very end of the
+  // swing one Spin has them both.
+  const boxes = [r(a.eastY + .92), r(a.eastY + 5.2)];
+  crateOn(one + 1.5, -1.5, boxes[0], 'wood', 'Ropes: a box at the far end of the first swing');
+  crateOn(two + 2.1, side + 1.6, boxes[1], 'wood', 'Ropes: what the watcher watches');
   foeOn('floater', two + 1.2, side + 1.6, a.eastY + 2.5, 'Ropes: the watcher by the second rope', { yaw: 90, range: 0, speed: 0, aloft: true, wake: 10, phase: .6, cycle: 1.4 });
   gulf(a.east, land, a.eastY - 1, 'Ropes: open water');
-  lane('swings', 'Thrown at a rope', S - 6, low, { lip, out: a.east, land, side, low: boxes[0], high: boxes[1] });
+  lane('swings', 'Thrown at a rope', S - 6, low, { lip, out: a.east, land, side, low: boxes[0], high: boxes[1], behind: two + 2.1 });
   S = r(land); PY = r(a.eastY + 1);
 }
 // 11 · ZIG-ZAG. Four nets, left and right, each a step and a half up. A bounce every three beats.
 {
   part('zigzag');
-  pier(S, S + 9, PY, 'Zig-zag: the deck before');
-  checkpointAt(on(S + 3.2, 0, PY), 'before the nets');
-  const edge = S + 9, step = 8.4, up = 1.5, side = 2.2;
+  // THE ALLEY. From the rope he looks down on a deck like a bowling alley: a crab keeps it, and before the first net lie six boxes.
+  // Two beats after his landing they meet. Spun from straight behind, the crab is the ball and takes all six, and he runs on through
+  // where they were. Stepped on, it throws him onto them, and they throw him onto the net. Jumped over, it leaves them to him. And
+  // there is room to go round it all. (The checkpoint stands far enough off that nobody comes back into its way.)
+  const edge = S + 14.9, step = 8.4, up = 1.5, side = 2.2, crab = S + 8.3, pins = S + 13.45;
+  pier(S, edge, PY, 'Zig-zag: the alley');
+  checkpointAt(on(S + 4.2, 0, PY), 'before the nets');
+  foeOn('grunt', crab, 0, PY, 'Zig-zag: the crab in the alley', { range: .35, speed: .8, wake: 8 });
+  for (const row of [-.5, .5]) for (const dx of [-1, 0, 1]) crateOn(pins + row * G, dx * G, PY, 'wood', 'Zig-zag: six boxes at the end of the alley');
   for (let i = 0; i < 4; i++) {
     const s = edge + 4.4 + i * step, dx = i % 2 ? side : -side, y = PY + .3 + i * up;
     laneNet(s, dx, y, 4.6, 4.6, i % 2 ? BLUE : CORAL, `Zig-zag: net ${i + 1}`, 25);
@@ -529,11 +536,11 @@ let S = 0; // how far along it the building has come
   // nothing. Whoever wants that one too holds Jump for the net under it, comes down on its lid, and is thrown straight to the
   // deck; it goes when he is long there. (All three in one pattern: each is whole in the picture from the top of the throw before.)
   const tnt = r(edge + 2 * step + 9.6);
-  for (const i of [0, 1]) crateOn(edge + 9.6 + i * step, (i ? -1 : 1) * (side + 1.55), PY + 8.85 + i * up, 'wood', `Zig-zag: a box at the top of throw ${i + 1}`);
+  for (const i of [0, 1]) crateOn(edge + 9.6 + i * step, (i ? -1 : 1) * (side + 1.42), PY + 8.85 + i * up, 'wood', `Zig-zag: a box at the top of throw ${i + 1}`);
   crateOn(tnt, side + 1.3, PY + 8.85 + 2 * up, 'tnt', 'Zig-zag: not a box, at the top of throw 3');
   gulf(edge, edge + 4.4 + 3 * step + 3, PY, 'Zig-zag: open water');
-  flanks(S + 1.6, S + 7.4, PY);
-  lane('zigzag', 'Zig-zag', S + 3.2, PY, { edge, first: edge + 4.4, step, side, tnt });
+  flanks(S + 1.6, edge - 1, PY);
+  lane('zigzag', 'Zig-zag', S + 4.2, PY, { edge, first: edge + 4.4, step, side, tnt, crab, pins });
   S = r(edge + 4.4 + 3 * step + 3.4); PY = r(PY + 4 * up);
 }
 // 12 · THE WAVE. The count-in's hops again, and a ball swinging into every gap, from the left, from the right, from the
@@ -547,18 +554,26 @@ let S = 0; // how far along it the building has come
   checkpointAt(on(S + 9, 0, PY), 'before the wave'); // (where he runs on: the last net throws him over the first six metres of the deck)
   for (let i = 0; i < n; i++) {
     const s = edge + i * HOP, right = i % 2 === 1, dx = right ? side : -side;
-    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(4), phase: r((right ? 1 : -1) * Math.PI / 2 - (i - 1.75) * Math.PI / 2 + 3 * Math.PI / 8), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
+    add({ t: 'pendulum', p: on(s + 1.7, dx, PY + pivot), len, amp: .72, speed: swing(3), phase: r((right ? 1 : -1) * Math.PI / 2 - (i + 1.86) * Math.PI / 1.5), yaw: 0, grp: GR.movers, nm: `Wave: ball ${i + 1}, from the ${right ? 'right' : 'left'}` });
     for (const post of [dx - len - 1.2, dx + len + 1.2]) column('timber', BEND.x + post, BED, BEND.z - s - 1.7, .5, PY - .4 - BED, .42, 10); // (its gallows go on down to the sea)
-    if (i < n - 1) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
+    if (i < n - 2) { pier(s + 3.4, s + HOP, PY, `Wave: pad ${i + 1}`, 7, i % 2 ? CREAM : MINT); flanks(s + 4, s + HOP - .6, PY, HOP - 4.6, false, 3.5); }
   }
+  // The last pad is a bed of arrows: hop, hop, hop, and FLY. He comes down on it as on the two before it and is thrown over the last
+  // ball instead of having to jump past it; with Jump held as he lands the throw is one hop long to the step. (Without, it is a
+  // metre and a half shorter, so the deck behind it comes that much towards him. Who lands beside the bed stands on its frame, and
+  // hops up.)
+  const bed = edge + (n - 2) * HOP + 3.4;
+  pier(bed, bed + 5, PY - BOX, 'Wave: the frame of the bed', 7, MINT);
+  for (const dx of [-1, 0, 1]) rowOn(bed + .2, dx * G, PY - BOX, ['metalbounce', 'metalbounce', 'metalbounce', 'metalbounce'], 'Wave: a bed of arrows');
+  flanks(bed + .6, bed + 4.4, PY - BOX, HOP - 4.6, false, 3.5);
   // A GREEN WAVE. Where the deck runs out in a plank stand three whirlers, a beat apart, and out their blades take all of it.
   // Each begins its round as he comes within two beats of it: for him who keeps running it folds a beat before he is there, on
   // the beat, and the next one on the next. Hands still he runs past them all; a Spin a beat has all three. Whoever stops finds
   // them turning, a beat apart for good: when the first one shuts, the way is open to the end. (They stand left and right of the
   // middle by turns, or from behind they would look like one.)
-  const end = edge + (n - 1) * HOP + 3.4, first = end + 11.2, plank = r(first - 1.5), quay = r(first + HOP + 1.5), face = r(end + 30.3);
-  gulf(edge, end, PY, 'Wave: open water');
-  pier(end, plank, PY, 'Wave: the deck after');
+  const end = edge + (n - 1) * HOP + 3.4, first = end + 11.2, plank = r(first - 1.5), quay = r(first + HOP + 3), face = r(end + 30.3);
+  gulf(edge, end - 1.8, PY, 'Wave: open water');
+  pier(end - 1.8, plank, PY, 'Wave: the deck after');
   pier(plank, quay, PY, 'Wave: the plank', 2.6, MINT);
   gulf(plank, quay, PY, 'Wave: the water under the plank');
   for (let i = 0; i < 3; i++) foeOn('spinner', first + i * HOP / 2, i % 2 ? .35 : -.35, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 3.733, phase: 2.033, wake: HOP });
@@ -566,15 +581,16 @@ let S = 0; // how far along it the building has come
   // beside the plank, too low to touch from it. He jumps on the TNT and is thrown clear; six beats and a half later it goes, and
   // then they go, one every half beat, and the whirlers with them. He can stand back and watch, or run on over the plank and
   // have it all go off behind him.
-  const fuse = r(plank - .95), aside = -3, deep = r(PY - 1.3 - BOX / 2);
+  const fuse = r(plank - .95), aside = -2.65, deep = r(PY - 1.3 - BOX / 2);
   crateOn(fuse, aside, PY, 'tnt', 'Wave: the head of the fuse');
   for (let i = 1; i < 5; i++) {
     crateOn(fuse + i * 2.5, aside, deep, 'nitro', `Wave: link ${i} of the fuse`);
     column('timber', BEND.x + aside, BED, BEND.z - fuse - i * 2.5, .42, deep - BED, .42, 10);
   }
   pier(quay, face, PY, 'Wave: the quay');
+  checkpointAt(on(quay + 1.2, 0, PY), 'on the quay'); // (a beat after the last whirler; and the sentry sleeps until he goes on from there)
   flanks(S + 1, edge - .8, PY); flanks(end + 1, plank - .6, PY, 4.2, false); flanks(quay + .8, face - 6.4, PY, 5.6, false);
-  lane('wave', 'The wave', S + 9, PY, { edge, step: HOP, n, plank, quay, fuse, aside, first });
+  lane('wave', 'The wave', S + 9, PY, { edge, step: HOP, n, bed, plank, quay, fuse, aside, first });
   S = face;
 }
 const WALL = { s: 0, foot: 0, top: 0 };

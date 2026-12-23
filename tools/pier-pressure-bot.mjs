@@ -293,7 +293,8 @@ export function phrases(b, course) {
       yield* b.calmly(b.until(() => along() > 24, steer(0), 400, 'the low deck'));
       yield* b.calmly(b.until(() => bull.state === 'recover' && bull.group.position.distanceTo(p.pos) < 2.9, steer(0), 200, 'the bull, dizzy'));
       yield* b.spin(on); yield* b.until(() => along() > t.top - 5, steer(0), 400, 'the ramp'); yield* b.jump(3, on); yield* b.tapRail(() => on, 70, 'the line of boxes');
-      yield* b.balance(() => along() < t.end2 - .8 - 6 * p.speed / 60); yield* b.hold({ x: 1, y: 1, jump: true }, 4); yield { x: 1, y: 1 };
+      // (to the end of the row, for the last of its ten; late, he hops at its very last lid)
+      yield* b.balance(() => along() < t.end2 + 1.3 - 4 * p.speed / 60); yield* b.hold({ x: 1, y: 1, jump: true }, 4); yield { x: 1, y: 1 };
       yield* b.tapRail(k => ({ x: k < 14 ? 1 : 0, y: 1 }), 70, 'rail 4'); yield* b.balance(() => along() < t.end3 - .8 - 6 * p.speed / 60); yield* b.hold({ y: 1, jump: true }, 4); yield on;
       yield* b.land(on);
     },
@@ -318,34 +319,40 @@ export function phrases(b, course) {
         yield steer(along() > t.out + 7 && along() < t.out + 13.6 ? t.side : 0)();
       }
     },
-    /** A Spin at the far end of the first swing, once for the box he hangs beside and once, climbed or slid to, for the other; and one on the second as the watcher is down (or up, for whoever hangs high). */
+    /** A Spin at the far end of either swing, climbed or slid to where it reaches: on the first the box beside it, on the second the watcher and what it watches, both in one. */
     *'swings*'() {
-      const t = m.swings, foe = nearest('floater', t.land);
+      const t = m.swings, foe = nearest('floater', t.land), box = level.crates.filter(c => c.mesh.position.y > t.high - .1).sort((a, c) => Math.abs(m.bend.end - a.mesh.position.z - t.behind) - Math.abs(m.bend.end - c.mesh.position.z - t.behind))[0];
       yield* F.swings(function* (n) {
         yield* b.hold({}, 8);
-        if (n) { while (foe.alive) { yield* b.until(() => !foe.alive || foe.group.position.distanceTo(p.pos) < 2.2, {}, 400, 'the watcher'); yield* b.spin({}); yield* b.hold({}, 12); } return; }
-        const boxes = [t.low, t.high].map(y => y + .576 - .9).sort((a, c) => Math.abs(a - p.pos.y) - Math.abs(c - p.pos.y));
-        for (const y of boxes) { yield* b.until(() => b.far(n, .7) && Math.abs(p.pos.y - y) < .8, () => ({ y: Math.abs(p.pos.y - y) < .3 ? 0 : Math.sign(y - p.pos.y) }), 600, 'a box beside the rope'); yield* b.spin({}); }
+        const y = (n ? t.high : t.low) + .576 - .9, there = () => b.far(n, n ? .9 : .7) && Math.abs(p.pos.y - y) < .5;
+        do { yield* b.until(there, () => ({ y: Math.abs(p.pos.y - y) < .3 ? 0 : Math.sign(y - p.pos.y) }), 600, 'the end of the swing'); yield* b.spin({}); yield* b.hold({}, n ? 12 : 0); } while (n && (foe.alive || box.alive));
       });
     },
     /** Left, right, left, right; and two beats up, at the top, his thumb, for the two that are boxes. (`lid`: he holds Jump for the third net.) */
     *zigzag(lid = null) {
       const t = m.zigzag, over = i => steer(i % 2 ? t.side : -t.side);
-      yield* run(t.edge - 5.4, 0); yield* run(t.edge - 1, -t.side * .8); yield* b.jump(3, over(0)); yield* b.bounce(over(0));
+      yield* run(t.edge - 1, 0); yield* b.jump(3, over(0)); yield* b.bounce(over(0));
       for (let i = 1; i < 3; i++) { let k = 0; yield* b.spinning(b.bounce(k => ({ ...over(i)(), jump: !!lid && i === 2 && k > 62 })), () => ++k > 50); }
       yield* lid ? lid() : b.bounce(over(3)); yield* b.land(steer(0));
     },
     /** With Jump held the third net throws him over the TNT, and he comes down on its lid: that lights it, and throws him straight to the deck. */
     *'zigzag*'() {
       const t = m.zigzag, tnt = nearest_('tnt', t.tnt);
+      // (from the checkpoint, or late, the crab does not fly quite straight: what it leaves of the wall he takes himself)
+      const wall = level.crates.filter(c => c.alive && Math.abs(m.bend.end - c.mesh.position.z - t.pins) < 1.4);
+      yield* run(t.crab + 1, 0);
+      while (wall.some(c => c.alive)) { const c = wall.find(q => q.alive), dx = c.mesh.position.x - m.bend.turn; yield* b.until(() => !c.alive || c.mesh.position.distanceTo(p.pos) < 1.9, () => ({ x: steer(dx)().x, y: Math.sign(m.bend.end - c.mesh.position.z - along()) * .7 }), 200, 'the rest of the wall'); if (c.alive) yield* b.spin({}); yield* b.hold({}, 12); }
       yield* F.zigzag(() => b.until(() => tnt.fuse !== undefined, () => ({ x: steer(t.side + 1.3)().x, y: Math.max(-1, Math.min(1, (t.tnt - along()) * .45)) }), 140, 'the lid of the TNT'));
     },
     *wave(before = null) {
       const t = m.wave, q = level.pendulums[0];
       yield* run(t.edge - 6);
-      yield* b.until(() => Math.sin(q.speed * (level.time + 6 / 9 + .25) + q.phase) < -.95, {}, 600, 'the wave'); yield* b.hold({}, b.waveLate ?? 0);
-      for (let i = 0; i < t.n; i++) { yield* run(t.edge + i * t.step - 1); yield* b.jump(2, steer(0)); yield* b.land(steer(0)); }
-      if (before) yield* before(); yield* run(t.quay);
+      // (is the first ball far enough out as he passes it? then all are, and he runs on; else he stands until it is right out)
+      const out = () => -Math.sin(q.speed * (level.time + 6 / 9 + .25) + q.phase); if (out() < .5) yield* b.until(() => out() > .95, {}, 600, 'the wave'); yield* b.hold({}, b.waveLate ?? 0);
+      // (the last pad is a bed of arrows: he comes down on it with Jump held, and is thrown over the last gap)
+      for (let i = 0; i < t.n - 1; i++) { yield* run(t.edge + i * t.step - 1); yield* b.jump(2, steer(0)); if (i < t.n - 2) yield* b.land(steer(0)); }
+      let k = 0; yield* b.until(() => p.vVel > 15, () => ({ ...steer(0)(), jump: !b.noHold && ++k > 6 }), 90, 'the bed of arrows'); yield* b.hold({ ...on, jump: !b.noHold }, 4); yield* b.land(steer(0));
+      if (before) yield* before(); yield* run(t.quay + 1.5);
     },
     /** Before he goes over the plank he jumps on the TNT beside it, is thrown back to the deck, and waits for the last bang. */
     *'wave*'() {
