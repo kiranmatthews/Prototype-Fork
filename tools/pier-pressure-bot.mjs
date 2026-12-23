@@ -255,7 +255,7 @@ export function phrases(b, course) {
     /** Left, right, left, right; and two beats up, at the top, his thumb, for the two that are boxes. (`lid`: he holds Jump for the third net.) */
     *zigzag(lid = null) {
       const t = m.zigzag, over = i => steer(i % 2 ? t.side : -t.side);
-      yield* run(t.edge - 1, -t.side * .8); yield* b.jump(3, over(0)); yield* b.bounce(over(0));
+      yield* run(t.edge - 5.4, 0); yield* run(t.edge - 1, -t.side * .8); yield* b.jump(3, over(0)); yield* b.bounce(over(0));
       for (let i = 1; i < 3; i++) { let k = 0; yield* b.spinning(b.bounce(k => ({ ...over(i)(), jump: !!lid && i === 2 && k > 62 })), () => ++k > 50); }
       yield* lid ? lid() : b.bounce(over(3)); yield* b.land(steer(0));
     },
@@ -286,11 +286,11 @@ export function phrases(b, course) {
       for (let i = 1; i < leaps; i++) { yield* b.hold(on, 20); yield* b.leap(8, { x: side(i) }); yield* b.caught({ x: side(i), y: .3 }, 90); }
     },
     *wall() { yield* F.upTheWall(m.wall.n); yield* b.until(() => p.grounded, on, 600, 'the top of the wall'); },
-    /** Round to the sentry on the quay and a Spin at it, another for the boxes before it, and back to the foot of the first ladder. */
+    /** Round to the sentry on the quay and a Spin at it, another at the boxes it keeps, and to the foot of the first ladder. */
     *silence() {
       const t = m.wall, gun = nearest('sentry', t.gun), pull = q => Math.max(-1, Math.min(1, q * 1.2)), to = (s, dx) => () => ({ x: pull(m.bend.turn + dx - p.pos.x), y: pull(s - along()) });
       yield* run(t.gun - .6, -3.8); yield* b.until(() => !gun.alive || gun.group.position.distanceTo(p.pos) < 2.1, to(t.gun + .1, -9), 120, 'the sentry'); if (gun.alive) yield* b.spin({});
-      yield* b.hold(to(t.gun + .1, -6.3), 24); yield* b.spin({}); yield* b.hold({}, 8);
+      yield* b.calmly(b.until(k => along() > t.face - 1.3 || k > 60, to(t.face, -7.3), 90, 'its boxes')); yield* b.hold({}, 4); yield* b.spin({}); yield* b.hold({}, 8);
       yield* b.until(() => p.pos.x > m.bend.turn - 2.6, to(t.face - 3.4, -1.5), 120, 'the foot of the ladder');
     },
     *'wall*'() { yield* F.silence(); yield* F.wall(); },
@@ -400,6 +400,7 @@ export function makePierBot({ p, level, course, CONST, makeInput }) {
     level.reset(true);
     level.time = 0; // (the clock runs on through a reset, and everything that moves is a function of it)
     p.respawn(level, true);
+    if (hips) belt.copy(hips.position); // (as he was built: whoever drove him before may have left them anywhere)
     const b = hands(p, level), hand = phrases(b, course), mind = {};
     const list = ids ?? course.PHRASES.map(({ id }) => all && hand[`${id}*`] ? `${id}*` : id), first = course.PHRASES.find(q => q.id === phraseOf(list[0]));
     if (ids) { p.pos.set(first.from[0], first.from[1] + .05, first.from[2]); p.prevPos.copy(p.pos); }

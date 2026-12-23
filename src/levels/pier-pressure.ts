@@ -516,13 +516,14 @@ const WALL = { s: 0, foot: 0, top: 0 };
   add({ t: 'ropeladder', p: on(S - .12, -7.3, crown), len: 4.6, amp: .24, speed: swing(4), phase: 0, grp: GR.climb, nm: 'Wall: the ladder out to the crystal' });
   pier(S - 6, S + .3, PY, 'Wall: the quay under the last leap', 6.5, PALE, -7.75);
   add({ t: 'crystal', p: on(S + 3.2, -8.6, crown + .1), grp: GR.climb, nm: 'The crystal, on the shoulder of the harbour wall' });
-  // THE GUN. On that quay stands a sentry, four metres out from the wall, and it aims at where he is: its ball bursts on the
-  // stone two beats later, where he WAS. It wakes as he comes to the first ladder, and has a shot for each of the two on the
-  // right: in time he hangs one further on when it bursts, and has two beats to spare on any of them. (Out on the deck before
-  // the wall it lets him stand and look.) No good to whoever has to wait up there, as for the crystal: he silences it first.
-  const gun = { s: S - 4.4, dx: -7.6 };
+  // THE GUN. On that quay stands a sentry, four metres out from the wall, with three boxes at its back. It aims at where he is, and
+  // its ball gets there a beat and a half later, on the bare stone: it wakes as he comes to the first ladder, charges in plain
+  // sight of him while he hangs there, and fires as he leaves; and once more as he leaves the third. In time he hangs one further
+  // on when it bursts, and has a beat to spare on any of them. (Out on the deck before the wall it lets him stand and look.) No
+  // good to whoever wants the crystal, and has to wait up there until its ladder comes: he goes round and silences it first.
+  const gun = { s: S - 4.4, dx: -7.2 };
   foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.2, cycle: 1.967, phase: .4 });
-  for (let i = 0; i < 3; i++) crateOn(gun.s - 1, gun.dx + .2 + i * BOX, PY, 'wood', `Wall: before the sentry ${i + 1}`);
+  for (const i of [-1, 0, 1]) crateOn(S + .3 - BOX / 2, -7.3 + i * G, PY, 'wood', `Wall: what the sentry keeps ${i + 2}`);
   for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
   for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
   WALL.s = S; WALL.foot = PY; WALL.top = r(top);
