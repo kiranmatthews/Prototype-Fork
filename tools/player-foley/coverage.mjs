@@ -378,7 +378,8 @@ function scan(path) {
       if (idx !== undefined) {
         const arg = node.arguments?.[idx];
         if (arg && ts.isStringLiteralLike(arg)) {
-          const target = resolveSound(arg.text);
+          // (the plop of water is made in code, sfx.waterPlop, and enemies ask for it by that name: there is no file to it)
+          const target = arg.text === 'waterPlop' ? null : resolveSound(arg.text);
           assert.ok(
             target === null || Object.hasOwn(FILES, target),
             'unresolved literal ' + arg.text + ' in ' + path,
