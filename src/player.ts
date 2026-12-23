@@ -56,7 +56,7 @@ import {
 } from './swimming';
 import { LEGACY_PADDLEBOARD, PaddleboardMotion, PaddleboardPose } from './paddleboardMotion';
 import { CharacterInteractionBounds } from './character/interactionBounds';
-import { CameraInputFrame } from "./cameraViews";
+import { CameraInputFrame, TurnedInputFrame } from "./cameraViews";
 import type { EncounterRider } from './boss/encounter';
 import { softSkateRebound, sampleSoftSkateImpact, SOFT_SKATE_IMPACT_SECONDS } from './skateImpact';
 import { BONUS_FRUIT_FLIGHT_SECONDS } from './bonusPayout';
@@ -1551,6 +1551,8 @@ export class Player {
   readonly laneCursor: LaneCursor = newLaneCursor();
   private readonly laneSupportPoint = new THREE.Vector3();
   private viewInput = new CameraInputFrame();
+  /** A chase shot that ends up behind the runner turns the stick about; what is held through that turn keeps its meaning. */
+  private turnedInput = new TurnedInputFrame();
   speed = 0; // signed along-course velocity (+ = forward, - = toward camera)
   vVel = 0;
   state: MoveState = 'ride';
@@ -6395,7 +6397,7 @@ export class Player {
     // A respawn teleports you: the camera lane must forget where it thought
     // you were, or the continuity bias pins the frame to the stretch you just
     // left. -1 means "take the global best next query".
-    this.laneCursor.s = -1; this.viewInput.reset();
+    this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset();
     // any respawn drops a live trial or combo run: back to normal dress
     if (this.ttActive || level.timeTrial) {
       this.ttActive = false;
@@ -6480,7 +6482,7 @@ export class Player {
     this.comboGemEarned = state.comboGem;
     this.gemSpawned = state.gemSpawned;
     this.simSeed = state.simSeed;
-    this.laneCursor.s = -1; this.viewInput.reset();
+    this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset();
     this.pos.copy(position);
     level.playerPos.copy(this.pos);
     this.settle(level);
@@ -6609,7 +6611,7 @@ export class Player {
   resetPosition(level: Level, position: THREE.Vector3, facing: THREE.Vector3, onFoot = false): void {
     this.pos.copy(position);
     this.laneCursor.s = -1;
-    this.viewInput.reset();
+    this.viewInput.reset(); this.turnedInput.reset();
     this.settle(level, facing);
     this.axisF.copy(facing).setY(0).normalize();
     this.axisL.set(-this.axisF.z, 0, this.axisF.x);
@@ -7089,7 +7091,7 @@ export class Player {
     // A direct station or lane audition is a fresh take, including boxes,
     // breakable scenery and enemies. K/L retain their normal progression.
     if (lab) this.respawn(level, true);
-    this.laneCursor.s = -1; this.viewInput.reset(); // a teleport invalidates the lane's continuity bias
+    this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset(); // a teleport invalidates the lane's continuity bias
     this.pos.copy(stop.at);
     if (inLab) this.pos.x = lab?.x ?? 0;
     level.playerPos.copy(this.pos);
@@ -10195,7 +10197,8 @@ export class Player {
 
   private boardInputBasis(level: Level): { x: number; z: number } {
     const chase = (level.skatepark || TUNING.chaseCam > .5) && !level.boulder;
-    return this.courseInputDirection(level) ?? (chase ? this.camDir : SCREEN_UP);
+    const basis = this.courseInputDirection(level) ?? (chase ? this.camDir : SCREEN_UP);
+    return level.boulder?.course?.data.shots ? this.turnedInput.sample(this.rawInput?.moveX ?? 0, this.rawInput?.moveY ?? 0, basis) : basis;
   }
 
   private courseInputDirection(level:Level):{x:number;z:number}|null {
@@ -10777,7 +10780,7 @@ export class Player {
     const sea=level.parkRideSources?.sea?.(this.pos.x,this.pos.z)??null;
     if(sea!==null&&this.pos.y<sea+.5)sfx.waterPlop();
     this.loseCombo();this.grindBoostT=0;
-    this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();
+    this.pos.copy(this.recoveryAnchor);this.laneCursor.s=-1;this.viewInput.reset();this.turnedInput.reset();
     this.settle(level,this.recoveryHeading);
     this.axisF.copy(this.recoveryHeading);this.axisL.set(this.axisF.z,0,-this.axisF.x);
     this.groundHit=this.queryGround(level);this.grounded=!!this.groundHit;
@@ -19845,7 +19848,7 @@ export class Player {
         this.launchVy = this.vVel;
         this.airFromSkate = portalBoard;
         this.airMomentum = portalBoard;
-        this.laneCursor.s = -1; this.viewInput.reset();
+        this.laneCursor.s = -1; this.viewInput.reset(); this.turnedInput.reset();
         this.returnPortalCoolT = 0.35;
         this.emitSparks(12, 0x9f72ff, 2);
         sfx.play('portal', .85, 1.2);

@@ -52,6 +52,9 @@ export interface BoulderChaseData {
   openingDrop?:boolean;
   headStart:number;
   shelters?:{entry:Point;exit:Point}[];
+  /** Where the last run's stone rolls off the edge and falls. The path may go on beyond it for the runner,
+   * who is out of danger there; without it the stone falls at the end of the path. */
+  brink?:Point;
   /** One entry per run; null keeps that run's default release. */
   releases?:(BoulderRelease|null)[];
   /** Ordered keyframes. They replace the automatic refuge and release framing. */
@@ -80,7 +83,7 @@ const inRange=(value:unknown,low:number,high:number)=>typeof value==='number'&&N
 const onlyKeys=(value:object,keys:readonly string[])=>Object.keys(value).every(key=>keys.includes(key));
 const isObject=(value:unknown):value is object=>!!value&&typeof value==='object'&&!Array.isArray(value);
 /** Releases, shots and course-camera stretches all name stations on one valid path. */
-function validStaging(d:BoulderChaseData,length:number):boolean {
+function validStaging(d:BoulderChaseData,finish:number):boolean {
   const at=(p:Point)=>projection(d.path,{x:p[0],z:p[2]});
   const rooms=(d.shelters??[]).map(room=>({entry:at(room.entry),exit:at(room.exit)}));
   if(d.releases!==undefined){
@@ -90,7 +93,7 @@ function validStaging(d:BoulderChaseData,length:number):boolean {
       if(!isObject(release)||!onlyKeys(release,['from','at','drop','rolling','delay','quake'])||!validPoint(release.from)||!validPoint(release.at)||
         release.drop!==undefined&&!inRange(release.drop,0,90)||release.quake!==undefined&&!inRange(release.quake,0,1)||release.delay!==undefined&&!inRange(release.delay,0,10)||
         release.rolling!==undefined&&typeof release.rolling!=='boolean')return false;
-      const from=at(release.from),trigger=at(release.at),end=rooms[index]?.entry??length;
+      const from=at(release.from),trigger=at(release.at),end=rooms[index]?.entry??finish;
       if(from>=trigger||trigger>=end||from<(rooms[index-1]?.entry??-.001)||trigger<(rooms[index-1]?.exit??0))return false;
     }
   }
@@ -116,7 +119,7 @@ function validStaging(d:BoulderChaseData,length:number):boolean {
 export function validBoulderChase(value:unknown):value is BoulderChaseData {
   if(!value||typeof value!=='object'||Array.isArray(value))return false;
   const d=value as BoulderChaseData;
-  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera'].includes(k)))return false;
+  if(Object.keys(d).some(k=>!['path','radius','speed','headStart','shelters','brink','paces','openingDrop','forks','cameraMode','cameraPath','releases','shots','courseCamera'].includes(k)))return false;
   if(d.cameraMode!==undefined&&d.cameraMode!=='tunnel')return false;
   if(d.cameraPath!==undefined&&(!Array.isArray(d.cameraPath)||d.cameraPath.length<2||d.cameraPath.length>1024||!d.cameraPath.every(validPoint)||d.cameraPath.some((p,i)=>i>0&&Math.hypot(p[0]-d.cameraPath![i-1][0],p[2]-d.cameraPath![i-1][2])<.01)))return false;
   if(d.openingDrop!==undefined&&typeof d.openingDrop!=='boolean')return false;
@@ -128,6 +131,9 @@ export function validBoulderChase(value:unknown):value is BoulderChaseData {
     const a=d.path[i-1],b=d.path[i],span=Math.hypot(b[0]-a[0],b[2]-a[2]);if(span<.01)return false;length+=span;
   }
   if(length<=2*d.headStart||length>=10000)return false;
+  if(d.brink!==undefined&&!validPoint(d.brink))return false;
+  const finish=d.brink?projection(d.path,{x:d.brink[0],z:d.brink[2]}):length;
+  if(finish<=2*d.headStart||finish>length+.001)return false;
   if(d.paces!==undefined&&(!Array.isArray(d.paces)||d.paces.length!==(d.shelters?.length??0)+1||d.paces.some(n=>!Number.isFinite(n)||n<2||n>35)))return false;
   if(d.shelters!==undefined){
     if(!Array.isArray(d.shelters)||d.shelters.length>16)return false;
@@ -135,7 +141,7 @@ export function validBoulderChase(value:unknown):value is BoulderChaseData {
     for(const room of d.shelters){
       if(!room||typeof room!=='object'||Object.keys(room).some(k=>!['entry','exit'].includes(k))||!validPoint(room.entry)||!validPoint(room.exit))return false;
       const entry=projection(d.path,{x:room.entry[0],z:room.entry[2]}),exit=projection(d.path,{x:room.exit[0],z:room.exit[2]});
-      if(entry-previous<d.radius*3+30||exit-entry<18||exit-entry>MAX_REFUGE_LENGTH||exit>length-d.radius*3-20)return false;
+      if(entry-previous<d.radius*3+30||exit-entry<18||exit-entry>MAX_REFUGE_LENGTH||exit>finish-d.radius*3-20)return false;
       previous=exit;
     }
   }
@@ -161,7 +167,7 @@ export function validBoulderChase(value:unknown):value is BoulderChaseData {
           if(!matched)return false;
         }
       }
-      if(start<previous||end-start<8||end>length+.001)return false;
+      if(start<previous||end-start<8||end>finish+.001)return false;
       for(const room of d.shelters??[]){
         const entry=projection(d.path,{x:room.entry[0],z:room.entry[2]})-d.radius-.75;
         const exit=projection(d.path,{x:room.exit[0],z:room.exit[2]})+d.radius+2;
@@ -170,7 +176,7 @@ export function validBoulderChase(value:unknown):value is BoulderChaseData {
       previous=end;
     }
   }
-  return validStaging(d,length);
+  return validStaging(d,finish);
 }
 export type BoulderPhase='waiting'|'dropping'|'chasing'|'retiring'|'jammed'|'falling'|'gone'|'camera-run';
 export interface ChaseBoulder {
@@ -202,6 +208,8 @@ export class BoulderChase {
   private readonly cameraFloorPoint=new THREE.Vector3();
   readonly lengths=[0];
   readonly length:number;
+  /** Where the last stone leaves the ground. */
+  readonly finish:number;
   readonly shelters:{entry:number;exit:number}[];
   readonly actors:ChaseBoulder[];
   readonly events:ChaseEvent[]=[];
@@ -229,6 +237,7 @@ export class BoulderChase {
     for(let i=1;i<this.cameraPoints.length;i++)this.cameraLengths.push(this.cameraLengths[i-1]+Math.hypot(this.cameraPoints[i].x-this.cameraPoints[i-1].x,this.cameraPoints[i].z-this.cameraPoints[i-1].z));
     for(let i=1;i<this.points.length;i++)this.lengths.push(this.lengths[i-1]+Math.hypot(this.points[i].x-this.points[i-1].x,this.points[i].z-this.points[i-1].z));
     this.length=this.lengths[this.lengths.length-1];
+    this.finish=data.brink?this.project({x:data.brink[0],z:data.brink[2]}):this.length;
     this.shelters=(data.shelters??[]).map(room=>({entry:this.project({x:room.entry[0],z:room.entry[2]}),exit:this.project({x:room.exit[0],z:room.exit[2]})}));
     const pool=Array.isArray(stones)?stones:[stones];
     if(pool.length!==this.shelters.length+1)throw Error('A chase needs one independent boulder per run');
@@ -237,7 +246,7 @@ export class BoulderChase {
       const staged=data.releases?.[index]??null;
       const start=staged?this.project({x:staged.from[0],z:staged.from[2]}):index?this.shelters[index-1].exit+data.radius+2:data.openingDrop?Math.max(0,this.project(spawn)-data.headStart):0;
       const cue=staged?this.project({x:staged.at[0],z:staged.at[2]}):start+6,hang=staged?staged.drop??13:index||data.openingDrop?13:0,delay=staged?staged.delay??0:index?0:.65;
-      return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:cue,cue,hang,delay,quake:staged?.quake??0,rolling:staged?.rolling===true,end:index<this.shelters.length?this.shelters[index].entry-data.radius-.75:this.length,
+      return{stone,index,pace:data.paces?.[index]??data.speed,start,trigger:cue,cue,hang,delay,quake:staged?.quake??0,rolling:staged?.rolling===true,end:index<this.shelters.length?this.shelters[index].entry-data.radius-.75:this.finish,
         progress:start,speed:0,phase:'waiting',drop:hang,verticalSpeed:0,release:delay,settle:0,reveal:0,
         jamBox:new THREE.Box3(),jamRotation:new THREE.Quaternion(),crushBox:new THREE.Box3(),previousPosition:new THREE.Vector3()};
     });
@@ -395,7 +404,7 @@ export class BoulderChase {
       if(a.index<this.stage){a.progress=a.end;this.jam(a,false);}
       else if(a.index===this.stage&&!this.sheltered&&!(this.data.releases?.[a.index]&&this.playerProgress<a.cue)){
         a.progress=Math.min(a.end,Math.max(a.start,this.playerProgress-this.data.headStart));a.trigger=this.playerProgress+5;a.drop=!a.index&&this.data.openingDrop&&this.playerProgress<=a.start+this.data.headStart+1?13:0;a.release=.65;
-        if(this.playerProgress>this.length+1)a.phase='gone';
+        if(this.playerProgress>this.finish+1)a.phase='gone';
       }else a.trigger=a.cue;
       for(const fork of this.forks)if(a.progress>=fork.start&&a.progress<=fork.end)fork.locked=true;
       this.place(a);a.stone.mesh.visible=a.phase!=='gone'&&!this.concealed(a)&&Math.abs(a.progress-this.playerProgress)<160;
