@@ -1365,6 +1365,8 @@ const _wallHeading = new THREE.Vector3();
 
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
+/** Body heights over the feet, as drawn (m), that a boss's bars are measured against (EncounterRider.height). */
+const ENCOUNTER_HEIGHT = { stand: 2.55, board: 2.3, crouch: 1.97, crawl: 1.35, slide: 1.78, spin: 1.3, down: 1.2 } as const;
 // A board at rest on a boss's tilting stage: the pull (m/s²) along the floor that tips it off its rider's
 // planted foot, and the speed it starts rolling at (clear of the stopped-board rule).
 const PIPE_RIDER_WAKE_PULL = 3;
@@ -6496,6 +6498,8 @@ export class Player {
       this.kiteTowing ? this.kiteVisual?.prepare() : undefined]);
     await this.spinEffects?.prepare();
   }
+  /** Behind the loading screen of a level whose first spin must not stutter. */
+  warmSpin(on: boolean): void { this.spinEffects?.warm(on); }
 
   /** A frozen surface in the player's local metre frame for the Spin Lab. */
   captureSpinSmearSource(spinPose = true): THREE.Group {
@@ -9397,7 +9401,29 @@ export class Player {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
     if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
-    if (level.boss) level.boss.interact(dt, this.encounterRider);
+    if (level.boss) {
+      this.stepEncounterHeight(dt);
+      level.boss.interact(dt, this.encounterRider);
+    }
+  }
+
+  /** The rider's drawn height over his feet (m) and how he carries it, for a boss's bars (EncounterRider). */
+  private encounterHeight: number = ENCOUNTER_HEIGHT.stand;
+  private get encounterStance(): 'stand' | 'crouch' | 'crawl' | 'slide' {
+    if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.isBailing) return 'stand';
+    if (this.sliding) return 'slide';
+    if (!this.crawling) return 'stand';
+    return Math.abs(this.speed) > .2 ? 'crawl' : 'crouch';
+  }
+  private stepEncounterHeight(dt: number): void {
+    const stance = this.encounterStance;
+    const want = this.isBailing ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
+      : this.spinning && this.spinCrouched && stance !== 'stand' ? ENCOUNTER_HEIGHT.spin : ENCOUNTER_HEIGHT[stance];
+    // Going down is his from the press; from a crouch, the crawl's flat back takes a stride to come down, and
+    // any rise takes as long as the body does.
+    if (stance !== 'stand') this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
+    const rate = (want < this.encounterHeight ? 3.6 : 3) * dt;
+    this.encounterHeight += THREE.MathUtils.clamp(want - this.encounterHeight, -rate, rate);
   }
 
   // A boss's stage never moves in the level's own space: the encounter moves the world round it and
@@ -9426,6 +9452,7 @@ export class Player {
       get groundNormal() { return player.rideNormal; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },
       get railDistance() { return player.state === 'grind' ? player.grindT : 0; },
@@ -9450,6 +9477,10 @@ export class Player {
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),
+      face: (x, z) => {
+        if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
+        player.visualYaw = wrapAngle(Math.atan2(x, z) - Math.PI);
+      },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {

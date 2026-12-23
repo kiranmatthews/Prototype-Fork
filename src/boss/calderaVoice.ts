@@ -20,7 +20,7 @@ function noise(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
-interface Hiss {
+export interface Hiss {
   type: BiquadFilterType;
   /** Filter frequency at the start and the end, Hz. */
   from: number; to: number;
@@ -34,7 +34,7 @@ interface Hiss {
 }
 
 /** A band of noise with a swept filter and one envelope. */
-function hiss(ctx: AudioContext, out: AudioNode, now: number, h: Hiss): AudioParam {
+export function hiss(ctx: AudioContext, out: AudioNode, now: number, h: Hiss): AudioParam {
   const start = now + (h.at ?? 0), hold = h.hold ?? 0, end = start + h.attack + hold + h.decay;
   const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
   source.buffer = noise(ctx); source.loop = true;
@@ -52,7 +52,7 @@ function hiss(ctx: AudioContext, out: AudioNode, now: number, h: Hiss): AudioPar
   return gain.gain;
 }
 
-interface Tone {
+export interface Tone {
   type?: OscillatorType;
   from: number; to: number;
   gain: number;
@@ -63,7 +63,7 @@ interface Tone {
   glide?: number;
 }
 
-function tone(ctx: AudioContext, out: AudioNode, now: number, t: Tone): OscillatorNode {
+export function tone(ctx: AudioContext, out: AudioNode, now: number, t: Tone): OscillatorNode {
   const start = now + (t.at ?? 0), attack = t.attack ?? 0.006, end = start + attack + t.decay;
   const oscillator = ctx.createOscillator(), gain = ctx.createGain();
   oscillator.type = t.type ?? 'sine';
@@ -79,7 +79,7 @@ function tone(ctx: AudioContext, out: AudioNode, now: number, t: Tone): Oscillat
 }
 
 /** His throat: two sawtooths and a sub through a formant that opens and closes, shaken by a growl. */
-function throat(ctx: AudioContext, out: AudioNode, now: number, seconds: number, pitch: number, gain: number, fall: number): void {
+export function throat(ctx: AudioContext, out: AudioNode, now: number, seconds: number, pitch: number, gain: number, fall: number): void {
   const end = now + seconds;
   const body = ctx.createGain(), formant = ctx.createBiquadFilter(), lid = ctx.createBiquadFilter(), growl = ctx.createGain();
   formant.type = 'bandpass'; formant.Q.value = 1.6;
