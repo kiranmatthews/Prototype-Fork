@@ -203,6 +203,7 @@ import { inBoardLeap, ladderLeap, leapHandOpen, plantLeapGrip, type LadderLeap }
 import { LadderBoard, ladderBoardRelease } from './animation/ladderBoard';
 import { captureLadderPush, carryLadderTurn, ladderLaunchLengths, placeLadderLeap, releaseLadder, springOut, type LadderPush } from './animation/ladderLaunch';
 import { LADDER, LadderGrip, type Ladder } from './ladder';
+import { HeldLine } from './animation/heldLine';
 import { drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity } from './ropeGeometry';
 import { JAK_SLIDE, JAK_SLIDE_JUMP } from './animation/jakSlide';
 import { JAK_SKID } from './animation/jakSkid';
@@ -1368,6 +1369,8 @@ const _wallHeading = new THREE.Vector3();
 
 // scratch objects for the hang-time body tilt (no per-frame allocation)
 const BLAST_AT = new THREE.Vector3(); // scratch for the blast test
+/** Body heights over the feet, as drawn (m), that a boss's bars are measured against (EncounterRider.height). */
+const ENCOUNTER_HEIGHT = { stand: 2.55, board: 2.3, crouch: 1.97, crawl: 1.35, slide: 1.78, spin: 1.3, down: 1.2 } as const;
 // A board at rest on a boss's tilting stage: the pull (m/s²) along the floor that tips it off its rider's
 // planted foot, and the speed it starts rolling at (clear of the stopped-board rule).
 const PIPE_RIDER_WAKE_PULL = 3;
@@ -1886,6 +1889,7 @@ export class Player {
   private slideGraceHold = false; // preserve freshly refreshed grace through the first ordinary tick after an exact partial-step finish
   private slideAirLat = 0; // slide-jump: launch velocity component ACROSS the heading (keeps sideways slide-jumps sideways)
   private frameDriftX = 0; // a boss stage's sideways pull on this air, level +X (applyFrameForce)
+  private frameSlideX = 0; // how far a boss stage let him slide across the ground last step, level +X: his board points along it too
   private slideJumpAir = false; // in a committed slide-jump arc: no input air-steer (no diagonal drift)
   private slideRecoverT = 0; // dry-ground get-up beat after a slide: movement locked while the skater gets off the ground
   private skateBlockT = 0; // brief window after a slide-jump touchdown where the board CAN'T pop (a slide jump lands on foot, period — slope re-accel or a held direction mustn't flip it out)
@@ -3150,6 +3154,7 @@ export class Player {
   private tightropeDuration = 2.0; // random 1..3s steady window before losing balance
   private tightropeSlipSide = 1; // -1 left or +1 right across rail when slipping off
   private tightropeMove = 0; // signed normalized walk velocity (-1..+1) for animation
+  private tightropeRun = 0; // 0..1: how much of a run it is, along a rail that lets him (`Rail.runOn`)
   private tightropeStepPhase = 0; // inline heel-to-toe step phase (advances with walked distance)
   private tightropeStepSign = 1; // footstep audio edge detector
   private tightropeWobbleWarned = false; // one-shot slip-warning SFX flag
@@ -6515,6 +6520,8 @@ export class Player {
       this.kiteTowing ? this.kiteVisual?.prepare() : undefined]);
     await this.spinEffects?.prepare();
   }
+  /** Behind the loading screen of a level whose first spin must not stutter. */
+  warmSpin(on: boolean): void { this.spinEffects?.warm(on); }
 
   /** A frozen surface in the player's local metre frame for the Spin Lab. */
   captureSpinSmearSource(spinPose = true): THREE.Group {
@@ -6781,7 +6788,7 @@ export class Player {
     this.slideEndPending = false;
     this.slideGraceHold = false;
     this.slideAirLat = 0;
-    this.frameDriftX = 0;
+    this.frameDriftX = this.frameSlideX = 0;
     this.slideJumpAir = false;
     this.slideRecoverT = 0;
     this.skateBlockT = 0;
@@ -6880,6 +6887,7 @@ export class Player {
     this.manualArmT = 0;
     this.manualCoyoteT = 0;
     this.ropeObj = null;
+    this.heldLine.drop();
     this.ladderGrip = this.releasedLadder = null;
     this.fitRungGrips(0);
     this.ladderReach = null;
@@ -8510,8 +8518,10 @@ export class Player {
       const pinned = feedback?.pinned ?? false;
       // Sliding down a bank still needs to settle. A rider whose gameplay hull
       // and torso are pinned to the same place has already stopped travelling.
+      // (one whom a boss's stage has sliding down a slope of its own is at the foot of that, and all but still, before he gets up)
       const stableGround = footing && (pinned || this.bailRecoverT >= 0 ||
-        !this.onTransition || this.rideNormal.y >= .97 || Math.abs(this.speed) <= 3);
+        this.rideNormal.y >= .97 && Math.abs(this.frameSlideX) <= 2 * dt ||
+        this.frameSlideX === 0 && (!this.onTransition || Math.abs(this.speed) <= 3));
       this.bailGroundT = stableGround ? Math.min(BAIL_STABLE_TIME, this.bailGroundT + dt) : 0;
       if (feedback && this.bailRecoverT < 0) {
         const laidOut = 1 - THREE.MathUtils.smoothstep(feedback.upright, .1, .85);
@@ -8864,8 +8874,10 @@ export class Player {
             : undefined;
         const stallApproach = (wallPipe !== undefined && this.lipHeadOn(wallPipe)) ||
           (this.grounded && this.groundHit !== null && this.groundHit.normal.y < .9 && this.authoredLipContact(this.groundHit) !== null);
+        // (backing along a rail he ran on to, he still grinds the way he faces)
+        if (this.tightropeRail?.runOn && this.speed < 0 && this.grindRequested(input)) this.speed = 0;
         if (
-          !this.tightropeRail &&
+          (!this.tightropeRail || this.tightropeRail.runOn !== null) &&
           this.lipStallT <= 0 &&
           !this.loopRide &&
           !stallApproach &&
@@ -9597,13 +9609,38 @@ export class Player {
     if (level.isBossLevel || level.allowsCrystal === false) this.hasCrystal = false;
     // (a rail, a ledge or a stall takes over his velocity: no drift of the air before it outlives the hold)
     if (!level.boss || this.encounterRider.holding) this.frameDriftX = 0;
-    if (level.boss) level.boss.interact(dt, this.encounterRider);
+    this.frameSlideX = 0;
+    if (level.boss) {
+      this.stepEncounterHeight(dt);
+      level.boss.interact(dt, this.encounterRider);
+    }
+  }
+
+  /** The rider's drawn height over his feet (m) and how he carries it, for a boss's bars (EncounterRider). */
+  private encounterHeight: number = ENCOUNTER_HEIGHT.stand;
+  private get encounterStance(): 'stand' | 'crouch' | 'crawl' | 'slide' {
+    if (this.state !== 'ride' || !this.grounded || this.freeSkate || this.isBailing) return 'stand';
+    if (this.sliding) return 'slide';
+    if (!this.crawling) return 'stand';
+    return Math.abs(this.speed) > .2 ? 'crawl' : 'crouch';
+  }
+  private stepEncounterHeight(dt: number): void {
+    const stance = this.encounterStance;
+    const want = this.isBailing ? ENCOUNTER_HEIGHT.down : this.freeSkate ? ENCOUNTER_HEIGHT.board
+      : this.spinning && this.spinCrouched && stance !== 'stand' ? ENCOUNTER_HEIGHT.spin : ENCOUNTER_HEIGHT[stance];
+    // Going down is his from the press; from a crouch, the crawl's flat back takes a stride to come down, and
+    // any rise takes as long as the body does.
+    if (stance !== 'stand') this.encounterHeight = Math.min(this.encounterHeight, ENCOUNTER_HEIGHT.crouch);
+    const rate = (want < this.encounterHeight ? 3.6 : 3) * dt;
+    this.encounterHeight += THREE.MathUtils.clamp(want - this.encounterHeight, -rate, rate);
   }
 
   // A boss's stage never moves in the level's own space: the encounter moves the world round it and
   // reaches the rider through this port (src/boss/encounter.ts). Everything here acts on the ordinary
   // walk, ride, pipe and air states, so a rider on a tilting, heaving stage still stands on static ground.
   private encounterRiderPort: EncounterRider | null = null;
+  /** A line an encounter has put in his hands. */
+  private readonly heldLine = new HeldLine();
   /** Tricks landed from one rail onto another (or the same one again), counted for an encounter to watch. */
   private railTrickLandings = 0;
   /** The pull his own flight took off his vertical speed this step (m/s² over the step), 0 on a step that took
@@ -9626,9 +9663,11 @@ export class Player {
       get groundNormal() { return player.rideNormal; },
       get slamming() { return player.slamActive; },
       get spinning() { return player.spinning; },
+      get height() { return player.encounterHeight; },
       get jumpHeld() { return !!player.rawInput?.jumpHeld; },
       get rail() { return player.state === 'grind' ? player.grindRail : null; },
       get railDistance() { return player.state === 'grind' ? player.grindT : 0; },
+      get walking() { return player.tightropeRail?.runOn ? player.tightropeRail : null; },
       get speed() { return player.speed; },
       get verticalSpeed() { return player.vVel; },
       get trickLandings() { return player.railTrickLandings; },
@@ -9641,7 +9680,20 @@ export class Player {
       launch: speed => player.launchFromFrame(speed),
       throwOff: (up, forward) => player.throwOffRail(up, forward),
       carryOnto: rail => player.carryGrindOnto(rail),
+      unsettle: push => player.knockNeedle(push),
       shove: dx => { if (player.grounded) { player.pos.x += dx; player.prevPos.x += dx; } },
+      slide: by => {
+        if (!player.grounded) return;
+        const n = player.rideNormal, across = Math.hypot(n.x, n.y) || 1, dx = by * n.y / across, dy = -by * n.x / across;
+        player.pos.x += dx; player.prevPos.x += dx; player.pos.y += dy; player.prevPos.y += dy;
+        player.frameSlideX = dx;
+        if (player.freeSkate) player.speed = Math.sign(player.speed) * Math.sqrt(Math.max(0, player.speed ** 2 - 2 * TUNING.groundGravity * dy));
+      },
+      turn: (x, z, most) => {
+        if (!player.freeSkate || !(player.state === 'ride' ? player.grounded : player.state === 'air' && !player.isBailing && !player.vertAir)) return;
+        const f = player.axisF, by = THREE.MathUtils.clamp(Math.atan2(x * f.z - z * f.x, x * f.x + z * f.z), -most, most);
+        f.applyAxisAngle(THREE.Object3D.DEFAULT_UP, by); player.axisL.applyAxisAngle(THREE.Object3D.DEFAULT_UP, by);
+      },
       slow: keep => {
         if (!player.grounded) return;
         player.speed *= keep;
@@ -9650,6 +9702,13 @@ export class Player {
       rebound: (vx, vy) => player.reboundFromFrame(vx, vy),
       stomped: () => player.stompFromFrame(),
       tumble: spin => player.tumbleFromFrame(spin),
+      face: (x, z, most = Math.PI) => {
+        if (player.state !== 'ride' || !player.grounded || player.freeSkate || player.isBailing || Math.abs(player.speed) > .5 || x * x + z * z < 1e-6) return;
+        player.visualYaw = wrapAngle(player.visualYaw + THREE.MathUtils.clamp(wrapAngle(Math.atan2(x, z) - Math.PI - player.visualYaw), -most, most));
+      },
+      hold: (grip, along, strain) => {
+        if (player.state === 'ride' && player.grounded && !player.freeSkate && !player.isBailing) player.heldLine.take(grip, along, strain);
+      },
       takedown: stomp => player.score(CONST.ptsEnemy, stomp ? 'Bonk' : 'Takedown'),
       kill: (cause, origin) => player.die(cause, origin),
       bank: checkpoint => {
@@ -9782,6 +9841,7 @@ export class Player {
       return;
     }
     if (this.state !== 'ride' || !this.grounded) return;
+    if (this.tightropeRail?.runOn) this.clearTightropeState();
     if (this.manualing !== 0) this.endManual();
     this.cancelSlideTraversal(true);
     this.lipStallT = 0;
@@ -9798,12 +9858,15 @@ export class Player {
   }
 
   /** From the rail he is grinding straight on to one that lies along it (an encounter's living rails lie on the line):
-   * the same grind goes on, and the rise to the new rail is eased as a catch's is. */
+   * the same grind goes on, and the rise to the new rail is eased as a catch's is. A rider who walks the rail he is on is
+   * caught by the new one. */
   private carryGrindOnto(rail: Rail): boolean {
-    const from = this.grindRail;
-    if (this.state !== 'grind' || !from || from === rail || !rail.grindable || this.isBailing) return false;
-    const sample = rail.closest(this.pos), along = from.tangentAt(this.grindT);
+    const wire = this.tightropeRail?.runOn ? this.tightropeRail : null, from = wire ?? (this.state === 'grind' ? this.grindRail : null);
+    if (!from || from === rail || !rail.grindable || this.isBailing) return false;
+    const sample = rail.closest(this.pos);
     if (sample.distance > TUNING.railSnapDistance) return false;
+    if (wire) { this.speed = Math.max(0, this.speed); this.enterGrind(rail, sample, this.runLevel ?? undefined); return true; }
+    const along = from.tangentAt(this.grindT);
     this.lastRail = from; this.grindRail = rail; this.grindRun = null;
     this.grindDir = (along.x * sample.tangent.x + along.z * sample.tangent.z) * this.grindDir >= 0 ? 1 : -1;
     this.grindT = this.grindEntryT = sample.t;
@@ -9811,6 +9874,15 @@ export class Player {
     this.snapEase = 0; this.placeOnRail(rail);
     sfx.play('railLand', .6, 1.1);
     return true;
+  }
+
+  /** A knock to the needle of the grind he is in: flung `push` further over the way it leans. It is given as speed, which runs
+   * out there as any speed of the needle's does (stepBalanceCore), so it is seen to go, and can be met on its way. It stops short
+   * of the end, but only just: one who was more than half way there already is off, unless he was on his way back. */
+  private knockNeedle(push: number): void {
+    if (this.state !== 'grind') return;
+    const over = Math.sign(this.balance || this.balanceVel || 1) * Math.min(push, Math.max(0, .94 - Math.abs(this.balance)));
+    if (TUNING.balanceInertia > 0) this.balanceVel = over * this.needleResponse; else this.balance += over;
   }
 
   /** Off the rail he is grinding and into the air at this upward speed, going on along it at `forward` m/s: the
@@ -12881,6 +12953,8 @@ export class Player {
       this.teetering = false;
       this.teeterPushT = 0;
       // pos.y stays exactly where it was (the slide moved planar only)
+    } else if (this.runOntoRail(input, level)) {
+      return;
     } else if (
       // Slow onto a LETHAL edge: catch at the brink and teeter instead of
       // yeeting off. Only for genuine death drops (pit/void below, not a
@@ -13824,6 +13898,7 @@ export class Player {
     // laterally. Locked while holding a grab, slamming, or GLUED IN HANG TIME
     // (there the wall glue + vertDrift own all motion, so vertDrift is the sole
     // coping-drift control and nothing zeroes the parked speed).
+    let steering = false;
     if (
       !this.ledgeDropLatch &&
       !rescueAirControl &&
@@ -13844,6 +13919,7 @@ export class Player {
         (!this.airMomentum || this.airSpinGlideActive) && // grind/slide exits keep flying, even when slow; active foot spin glide restores 360° steering
         (this.airSpinGlideActive ||
           Math.abs(this.speed) <= (this.footJumpStudyFlight?.runSpeed ?? TUNING.walkSpeed) + 0.5);
+      steering = footAir;
       const study = footAir ? this.footJumpStudyFlight : null;
       const doubleScale = this.doubleJumpAir || this.boardCrateBounce && this.airJumpUsed ? TUNING.doubleJumpHorizontalScale : 1;
       const springAir = this.trampolineAir && this.bounceJump;
@@ -13919,6 +13995,7 @@ export class Player {
     const railTransferAir = !railRagdoll && this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
     if (!railRagdoll) {
       this.pos.addScaledVector(this.axisF, this.speed * travelDt);
+      if (steering) this.steerToRail(level, travelDt);
       // A side-hop is a launch impulse, independent of later spin/grab input.
       // Both campaign and park controls carry it through the complete flight.
       if (railTransferAir) this.pos.addScaledVector(this.axisL, this.grindAirLat * dt);
@@ -14403,7 +14480,8 @@ export class Player {
       }
       // A slow, obstructed hop can touch down sideways before the player
       // can realign. Charge a sketchy landing, keeping full trick penalties.
-      const recovery = !legacyGeometryReplay() && !this.vertAir && Math.abs(this.speed) < 4 &&
+      // (nor can one who met the side of a trough halfway through his turn)
+      const recovery = hit.mesh?.userData.trough === true && !flipLate || !legacyGeometryReplay() && !this.vertAir && Math.abs(this.speed) < 4 &&
         this.airPeakY - hit.y < 1.25 && Math.abs(this.grabSpinAngle) < Math.PI * 1.5 &&
         !flipLate && !this.airGrabShown && this.grabPhase === 'none';
       // The trucks can scrub the last two ticks of a vert rotation.
@@ -16729,14 +16807,17 @@ export class Player {
       this.balanceVel = force;
       this.balance += force * dt;
     } else {
-      const respRate =
-        CONST.balanceRespSnap +
-        (CONST.balanceRespFloat - CONST.balanceRespSnap) * TUNING.balanceInertia;
+      const respRate = this.needleResponse;
       const before = this.balanceVel;
       const follow = -Math.expm1(-respRate * dt);
       this.balanceVel += (force - before) * follow;
       this.balance += force * dt + (before - force) * follow / respRate;
     }
+  }
+
+  /** How fast the needle's speed takes after what pushes it (per second): what is carried on `v` runs on for v over this. */
+  private get needleResponse(): number {
+    return CONST.balanceRespSnap + (CONST.balanceRespFloat - CONST.balanceRespSnap) * TUNING.balanceInertia;
   }
 
   private balanceEntryEase(seconds: number): number {
@@ -16746,10 +16827,11 @@ export class Player {
   // Catch directions also select tricks. Ease their OUTWARD influence while
   // they are released; inward correction always has full authority. This is
   // not an end-of-meter grace or a reset of the carried needle.
-  private safeGain(t: number, control: number, runSign: number): number {
-    if (TUNING.balanceSafePeriod <= 0) return 1;
+  private safeGain(t: number, control: number, runSign: number, atLeast = 0): number {
+    const period = Math.max(TUNING.balanceSafePeriod, atLeast);
+    if (period <= 0) return 1;
     if (Math.sign(control) !== runSign) return 1;
-    return THREE.MathUtils.smoothstep(t, 0, TUNING.balanceSafePeriod);
+    return THREE.MathUtils.smoothstep(t, 0, period);
   }
 
   // --------------------------------------------------------------- lip stall --
@@ -18391,8 +18473,8 @@ export class Player {
       else this.sideOnBalanceLatch = 0;
     }
     let control = lean * TUNING.balanceControl;
-    control *= this.safeGain(this.balanceEntryAge, control, runSign);
-    this.stepBalanceCore(dt, runSign, instability * calm, control, ramp, calm);
+    control *= this.safeGain(this.balanceEntryAge, control, runSign, rail.catchEase);
+    this.stepBalanceCore(dt * rail.needlePace, runSign, instability * calm, control, ramp, calm);
     if (this.invincible || this.balanceBoostT > 0) {
       this.balance = 0;
       this.balanceVel = 0;
@@ -28303,8 +28385,9 @@ export class Player {
     for (const rail of level.rails) {
       if (rail === this.tightropeStepOffRail && this.tightropeStepOffGraceT > 0) continue;
       const s = rail.closestXZ(this.pos);
-      if (s.distXZ > RAIL_TIGHTROPE.catchRadius) continue;
+      if (!rail.walkable || s.distXZ > (slamming ? RAIL_TIGHTROPE.catchRadius : rail.runOn?.reach ?? RAIL_TIGHTROPE.catchRadius)) continue;
       if (!this.isTightropeRail(rail, level, s.point, s.tangent)) continue;
+      if (rail.runOn && this.groundUnderRail(level, s.point)) continue; // he lands on that
       const lenXZ = Math.hypot(s.tangent.x, s.tangent.z);
       const tx = s.tangent.x / lenXZ, tz = s.tangent.z / lenXZ;
       const ox = this.pos.x - s.point.x, oz = this.pos.z - s.point.z;
@@ -28341,6 +28424,60 @@ export class Player {
     return true;
   }
 
+  /** The ground a rail runs along, close under its line at this point: where there is any he stands on that. */
+  private groundUnderRail(level: Level, at: { x: number; y: number; z: number }): GroundHit | null {
+    const ground = this.queryGround(level, at.x - this.pos.x, at.z - this.pos.z);
+    return ground && at.y - ground.y < RAIL_TIGHTROPE.minClearance ? ground : null;
+  }
+
+  /** The ground has ended under him beside a rail that goes on (`runOn`): on foot he goes on along it as along a tightrope,
+   * on his board he drops into a grind. False where there is none within its reach: he falls. */
+  private runOntoRail(input: Input, level: Level): boolean {
+    // (a jump let go on this very step is off the end of the ground, as off any other)
+    if (this.isBailing || input.jumpReleased && this.charging) return false;
+    let to: { rail: Rail; at: ReturnType<Rail['closestXZ']> } | null = null;
+    for (const rail of level.rails) {
+      if (!rail.runOn || !rail.grindable) continue;
+      const at = rail.closestXZ(this.pos);
+      if (at.distXZ > rail.runOn.reach || to && at.distXZ >= to.at.distXZ || Math.abs(at.point.y - this.pos.y) > .5) continue;
+      // (nor one that ends here too)
+      const t = rail.closest(at.point).t, back = this.lastVelX * at.tangent.x + this.lastVelZ * at.tangent.z < 0;
+      if ((back ? t : rail.totalLength - t) > 1) to = { rail, at };
+    }
+    if (!to) return false;
+    if (this.freeSkate) this.enterGrind(to.rail, to.rail.closest(this.pos), level);
+    // (a slide that ran out over the end is done with: there is no getting up from it on a wire)
+    else { this.slideEndPending = false; this.enterTightrope(to.rail, to.at, level); }
+    return true;
+  }
+
+  /** On foot in the air, with a rail to run along (`runOn`) and no ground where he will come down: the stick picks the rail.
+   * Held over, it is the next on that side, if at his own run he can still get there; else the nearest. He comes down over it,
+   * and not past it. (On the same stick a hop out of a grind goes straight, or one rail over.) */
+  private steerToRail(level: Level, dt: number): void {
+    if (!level.rails.some(rail => rail.runOn)) return; // (anywhere else not so much as the stick is read)
+    const from = this.prevPos, stick = this.tightropeStickWorld(level), v = this.vVel, rise = this.airGravityAt(1), fall = this.airGravityAt(-1);
+    let to: { dx: number; dz: number; off: number; over: boolean; left: number; tangent: THREE.Vector3 } | null = null, across = false, there = false;
+    for (const rail of level.rails) {
+      if (!rail.runOn || !rail.grindable) continue;
+      const at = rail.closestXZ(from), { tangent } = at, height = from.y - at.point.y - this.tightropeRadius(rail, level);
+      if (height < 0) continue; // (he is under it already)
+      const left = v > 0 ? v / rise + Math.sqrt((2 * height + v * v / rise) / fall) : (v + Math.sqrt(v * v + 2 * fall * height)) / fall;
+      const t = rail.closest(at.point).t + ((this.pos.x - from.x) * tangent.x + (this.pos.z - from.z) * tangent.z) / dt * left;
+      if (t < 0 || t > rail.totalLength) continue; // (it does not reach to where he comes down)
+      if (this.groundUnderRail(level, rail.pointAt(t))) return;
+      const dx = at.point.x - from.x, dz = at.point.z - from.z, off = Math.hypot(dx, dz), over = off > .3 && (dx * stick.x + dz * stick.z) / off > .3;
+      across ||= Math.abs(stick.x * tangent.z - stick.z * tangent.x) > .3; there ||= over;
+      if (off - .3 > TUNING.walkSpeed * left) continue; // (too far, by now)
+      if (!to || (over === to.over ? off < to.off : over)) to = { dx, dz, off, over, left, tangent };
+    }
+    // (held over to where there is none, it takes him there, and that is his own doing)
+    if (!to || across && !there) return;
+    const { tangent } = to, along = (this.pos.x - from.x) * tangent.x + (this.pos.z - from.z) * tangent.z;
+    const k = Math.min(1, dt / Math.max(to.left, to.off / TUNING.walkSpeed, dt)); // (evenly, over what is left of the hop)
+    this.pos.x = from.x + tangent.x * along + to.dx * k; this.pos.z = from.z + tangent.z * along + to.dz * k;
+  }
+
   private enterTightrope(
     rail: Rail,
     sample: { point: THREE.Vector3; tangent: THREE.Vector3; distXZ: number },
@@ -28358,7 +28495,11 @@ export class Player {
     const facingZ = Math.hypot(this.walkVelocity.x, this.walkVelocity.z) > 0.4
       ? this.walkVelocity.z
       : -Math.cos(this.visualYaw);
-    const dir = facingX * tx + facingZ * tz < 0 ? -1 : 1;
+    // A rail to run on to takes him at the pace he comes at, and he always faces the way it was laid. One he runs on to off
+    // the ground leaves him the jump he is winding up.
+    const on = rail.runOn, ranOn = on !== null && this.grounded;
+    const pace = on ? THREE.MathUtils.clamp(this.walkVelocity.x * tx + this.walkVelocity.z * tz, -on.speed, on.speed) : 0;
+    const dir = !on && facingX * tx + facingZ * tz < 0 ? -1 : 1;
 
     if (this.waterRailApproach) this.dropPaddleboardOnRail(sample.point, tx, tz);
     this.endAirSpinGlide(false);
@@ -28379,9 +28520,8 @@ export class Player {
     this.bounceJump = false;
     this.trampolineAir = false;
     this.flipTimer = 0;
-    this.charging = false;
-    this.chargeTimer = 0;
-    this.jumpBufferT = 0;
+    if (!ranOn) { this.charging = false; this.chargeTimer = 0; }
+    if (!on) this.jumpBufferT = 0;
     this.crawling = false;
     this.teetering = false;
     this.freeSkate = false;
@@ -28401,14 +28541,16 @@ export class Player {
     this.tightropeT = closest.t;
     this.tightropeDir = dir;
     this.tightropeAge = 0;
-    this.tightropeDuration =
-      (RAIL_TIGHTROPE.minDuration +
+    this.tightropeDuration = on ? Infinity // (he keeps his feet)
+      : (RAIL_TIGHTROPE.minDuration +
         this.simRand() * (RAIL_TIGHTROPE.maxDuration - RAIL_TIGHTROPE.minDuration)) *
       durScale;
     this.tightropeSlipSide = this.simRand() < 0.5 ? -1 : 1;
-    this.tightropeMove = 0;
-    this.tightropeStepPhase = 0;
-    this.tightropeStepSign = 1;
+    this.tightropeMove = THREE.MathUtils.clamp(pace / RAIL_TIGHTROPE.walkSpeed, -1, 1);
+    this.tightropeRun = on ? THREE.MathUtils.clamp((pace - RAIL_TIGHTROPE.walkSpeed) / (on.speed - RAIL_TIGHTROPE.walkSpeed), 0, 1) : 0;
+    // (the leg he has out in front as he runs on is the one that comes down on it)
+    this.tightropeStepPhase = ranOn && this.legL && this.legR && this.legL.rotation.x > this.legR.rotation.x ? Math.PI : 0;
+    this.tightropeStepSign = this.tightropeStepPhase ? -1 : 1;
     this.tightropeWobbleWarned = false;
     this.tightropeWobble = 0;
     this.tightropeInstability = unstable
@@ -28421,14 +28563,16 @@ export class Player {
 
     const pt = rail.pointAt(this.tightropeT);
     const topOff = this.tightropeRadius(rail, level);
-    this.pos.set(pt.x, pt.y + topOff, pt.z);
+    // (taken up from as far off as its reach, he closes on the line over a few steps, as a grind's catch does)
+    if (on) { this.snapOffset.set(this.pos.x - pt.x, this.pos.y - pt.y - topOff, this.pos.z - pt.z); this.snapEase = 0; }
+    else this.pos.set(pt.x, pt.y + topOff, pt.z);
     this.axisF.set(tx * dir, 0, tz * dir);
     this.axisL.set(-this.axisF.z, 0, this.axisF.x);
-    this.speed = 0;
+    this.speed = pace;
     this.vVel = 0;
-    this.walkVelocity.set(0, 0, 0);
+    this.walkVelocity.copy(this.axisF).multiplyScalar(pace);
     this.walkIntent.set(0, 0, 0);
-    this.walkRamp = 0;
+    this.walkRamp = this.walkRampForSpeed(Math.abs(pace));
     this.surfaceName = ropeInfo.isRope ? 'rope' : 'skinny rail';
 
     sfx.play('footstep2', .55, ropeInfo.isRope ? 1.04 : 1.18);
@@ -28471,8 +28615,9 @@ export class Player {
   }
 
   private stepTightrope(dt: number, input: Input, level: Level): void {
-    const rail = this.tightropeRail;
-    if (!rail || !rail.grindable || this.isBailing) {
+    const rail = this.tightropeRail, on = rail?.runOn;
+    // (one he runs along may be cut short under him: he falls where he is)
+    if (!rail || !rail.grindable || this.isBailing || on && this.tightropeT > rail.totalLength + .01) {
       this.tightropeRail = null;
       this.tightropeWobble = 0;
       this.tightropePose = 0;
@@ -28482,6 +28627,7 @@ export class Player {
       this.state = 'air';
       this.grounded = false;
       this.airGrav = 'foot';
+      if (on) this.coyoteTimer = CONST.coyoteTime;
       return;
     }
 
@@ -28507,14 +28653,18 @@ export class Player {
 
     // Jump off the rail before falling! Charge-and-release matches normal
     // BoneMan foot jumps, and immediate release jumps crisply.
-    if (input.jumpPressed) {
+    // (on one he runs along it is the ground's own jump: held from before he came down it is winding up, and let go just before, it goes)
+    if (input.jumpPressed || on && input.jumpHeld && !this.charging) {
       this.charging = true;
       this.chargeTimer = 0;
     }
     if (this.charging && input.jumpHeld) {
       this.chargeTimer = Math.min(this.chargeTimer + dt, TUNING.jumpChargeTime);
     }
-    if (input.jumpReleased && this.charging) {
+    const early = !!on && this.jumpBufferT > 0 && !input.jumpHeld;
+    if (early) this.chargeTimer = this.jumpBufferCharge;
+    if (on) this.jumpBufferT = 0;
+    if (early || input.jumpReleased && this.charging) {
       this.jumpOffTightrope(rail, level, stick, isMovingRail);
       return;
     }
@@ -28545,11 +28695,13 @@ export class Player {
 
     // Careful forward or backward tightrope walking along the bar/rope.
     const wobbleScale = losing ? THREE.MathUtils.lerp(1, RAIL_TIGHTROPE.wobbleSpeedScale, this.tightropeWobble) : 1;
-    const chargeScale = this.charging ? 0.55 : 1;
+    const chargeScale = this.charging && !on ? 0.55 : 1;
     const legacy = legacyTightropeReplay();
-    const { deadZone, walkSpeed, backSpeed, acceleration, braking } = RAIL_TIGHTROPE;
+    const { deadZone, backSpeed, acceleration, braking } = RAIL_TIGHTROPE, walkSpeed = on?.speed ?? RAIL_TIGHTROPE.walkSpeed;
+    // (at a run, all of a stick that is held more along it than across it goes into going on: over to one side, ready to hop, he keeps his pace)
+    const push = on && along !== 0 ? stick.mag * Math.min(1, Math.abs(along / across)) : Math.abs(along);
     const effort = legacy ? (Math.abs(along) > 0.08 ? along : 0)
-      : Math.sign(along) * Math.max(0, Math.abs(along) - deadZone) / (1 - deadZone);
+      : Math.sign(along) * Math.max(0, push - deadZone) / (1 - deadZone);
     const requested = effort * (effort < 0 ? backSpeed : walkSpeed) * wobbleScale * chargeScale;
 
     // Slight slope feel: uphill is slightly steadier/slower, downhill a touch brisker.
@@ -28571,6 +28723,20 @@ export class Player {
       (!legacy || Math.abs(speed) > 0.05) &&
       ((nextT <= 0 && deltaT < 0) || (nextT >= rail.totalLength && deltaT > 0));
     const topOff = this.tightropeRadius(rail, level);
+    if (on) {
+      // Ground beside it again, or where it ends: he steps down on to that and runs on.
+      const ground = this.groundUnderRail(level, rail.pointAt(prevT).addScaledVector(tan, deltaT));
+      if (ground) {
+        this.stepRenderOffsetY = THREE.MathUtils.clamp(this.stepRenderOffsetY + this.pos.y - ground.y, -.95, .95);
+        this.pos.set(this.pos.x + railFx * speed * dt, ground.y, this.pos.z + railFz * speed * dt);
+        this.tightropeRail = null; this.tightropeInstability = 0;
+        this.restoreFootControlFrame(level);
+        this.groundHit = ground; this.surfaceName = ground.name;
+        this.walkVelocity.set(railFx * speed, 0, railFz * speed);
+        this.speed = this.walkVelocity.dot(this.axisF);
+        return;
+      }
+    }
     if (sharpCorner || walkedPastEnd) {
       // Walked cleanly off an end of the rail (forwards, backwards, left, right,
       // toward or away from camera): restore native steering frame and step off
@@ -28606,8 +28772,7 @@ export class Player {
       this.tightropePose = 0;
       this.tightropeMove = 0;
       this.tightropeInstability = 0;
-      this.charging = false;
-      this.chargeTimer = 0;
+      if (!on) { this.charging = false; this.chargeTimer = 0; }
       this.restoreFootControlFrame(level);
       this.state = 'air';
       this.grounded = false;
@@ -28659,18 +28824,24 @@ export class Player {
     this.axisF.set((nextTan.x / nextLenXZ) * this.tightropeDir, 0, (nextTan.z / nextLenXZ) * this.tightropeDir);
     this.axisL.set(-this.axisF.z, 0, this.axisF.x);
     this.pos.set(pt.x, pt.y + topOff, pt.z);
+    if (on) {
+      this.snapEase = Math.min(1, this.snapEase + dt / RAIL_TIGHTROPE.runOnEase);
+      this.pos.addScaledVector(this.snapOffset, (1 - this.snapEase) ** 2);
+      this.walkRamp = this.walkRampForSpeed(Math.abs(speed));
+    }
     this.speed = speed;
     this.vVel = 0;
     this.grounded = true;
     this.freeSkate = false;
     this.walkVelocity.copy(this.axisF).multiplyScalar(speed);
-    const pace = THREE.MathUtils.clamp(speed / walkSpeed, -1, 1);
+    const pace = THREE.MathUtils.clamp(speed / RAIL_TIGHTROPE.walkSpeed, -1, 1);
     this.tightropeMove += (pace - this.tightropeMove) * Math.min(1, 16 * dt);
+    if (on) this.tightropeRun = THREE.MathUtils.clamp((speed - RAIL_TIGHTROPE.walkSpeed) / (on.speed - RAIL_TIGHTROPE.walkSpeed), 0, 1);
 
     // Advance by signed distance on the rail, excluding any motion of the rail
     // itself. When stopped, finish setting the lifted foot down in place.
     if (speed !== 0) {
-      const stepLength = tightropeStepLength(this.tightropeMove) * this.bodyGroup.scale.z;
+      const stepLength = tightropeStepLength(this.tightropeMove, this.tightropeRun) * this.bodyGroup.scale.z;
       this.tightropeStepPhase += Math.PI * speed * dt / stepLength;
     } else {
       const rest = Math.round(this.tightropeStepPhase / Math.PI) * Math.PI;
@@ -28680,8 +28851,9 @@ export class Player {
     const contact = Math.cos(this.tightropeStepPhase);
     if (contact * this.tightropeStepSign < -0.96) {
       this.tightropeStepSign *= -1;
-      sfx.play('footstep2', .34, speed < 0 ? 1.08 : 1.24);
-      sfx.play('railLand', ropeInfo.isRope ? .06 : .11, ropeInfo.isRope ? 1.35 : 1.75);
+      const soft = 1 - .25 * this.tightropeRun; // (at a run there are twice as many, and all together they are as loud as his run on the ground)
+      sfx.play('footstep2', .34 * soft, speed < 0 ? 1.08 : 1.24);
+      sfx.play('railLand', (ropeInfo.isRope ? .06 : .11) * soft, ropeInfo.isRope ? 1.35 : 1.75);
     }
   }
 
@@ -28702,7 +28874,7 @@ export class Player {
     this.tightropeRail = null;
     this.tightropeWobble = 0;
     this.tightropeInstability = 0;
-    this.tightropeJumpRail = rail;
+    this.tightropeJumpRail = rail.runOn ? null : rail; // (coming down again on one he runs along is no accident)
     this.tightropeRelandGraceT = RAIL_TIGHTROPE.relandGrace;
     this.charging = false;
     this.chargeTimer = 0;
@@ -29694,7 +29866,9 @@ export class Player {
     this.raycaster.far = distance + 0.015;
     for (const hit of this.raycaster.intersectObjects(level.groundMeshes, false)) {
       if (!hit.face) continue;
-      const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true;
+      // (`trough`: the sides of an encounter's road, that curve up as steep as a vert's and are none)
+      const transition = (hit.object.userData.vertRampMesh || hit.object.userData.authoredVertMesh) && hit.object.userData.vert === true ||
+        hit.object.userData.trough === true;
       if (!transition && !(hit.object.userData.sideLoop === true && SideLoop.of(hit.object) !== null)) continue;
       const normal = meshContactNormal(hit);
       if (normal.y < 0 || normal.dot(VERT_RAY_D) >= -1e-4) continue;
@@ -30382,7 +30556,7 @@ export class Player {
       }
     }
     if (!Number.isFinite(clearance)) return;
-    _plantC.set(0, (0.005 - clearance) * w, 0);
+    _plantC.set(0, (0.005 + sample.rise * this.bodyGroup.scale.y - clearance) * w, 0);
     this.riderG.parent.updateWorldMatrix(true, false);
     _plantInv.copy(this.riderG.parent.matrixWorld).invert();
     _plantO.set(0, 0, 0).applyMatrix4(_plantInv);
@@ -33413,7 +33587,7 @@ export class Player {
       if (Math.hypot(hx, hz) > 1e-5)
         targetYaw = wrapAngle(Math.atan2(hx, hz) - Math.PI);
     } else {
-      let vx = this.pos.x - this.prevPos.x;
+      let vx = this.pos.x - this.prevPos.x + this.frameSlideX;
       let vz = this.pos.z - this.prevPos.z;
       // On a park's transition face his travel is read in the wall's own
       // frame, as it is made there. Its flat run is foreshortened down the
@@ -35130,6 +35304,7 @@ export class Player {
         this.tightropeAge,
         chargeRatio,
         this.tightropeInstability,
+        this.tightropeRun,
       );
       const w = this.tightropePose;
       if (this.spineG) {
@@ -35635,9 +35810,12 @@ export class Player {
       if (this.ladderSpot || this.reachRecovery.active)
         this.reachRecovery.follow(this.ladderSpot, this.animationRig, dt);
     } else this.reachRecovery.reset();
+    if (this.isBailing || this.state !== 'ride' || this.playerAnimationBridge.previewActive) this.heldLine.drop();
+    const lineHeld = this.heldLine.live;
+    if (lineHeld) this.heldLine.pose(this.animationRig, dt);
     // The last gaze change must carry the skull with the neck even
     // on ticks where every hold is in reach without a second IK pass.
-    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush)
+    if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush || lineHeld)
       this.characterProportionLayer.refreshHeadPlacement();
     if (!this.playerAnimationBridge.previewActive) {
       if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup);

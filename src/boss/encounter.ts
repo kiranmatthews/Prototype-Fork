@@ -30,11 +30,17 @@ export interface EncounterRider {
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
   readonly spinning: boolean;
+  /** The top of the body over the feet (m), as it is drawn: what a bar hung across the stage has to clear. A crouch
+   * counts from its press; the crawl's lower back comes down as it gets moving and rises again once it stops. */
+  readonly height: number;
   /** The jump button is down this step. */
   readonly jumpHeld: boolean;
   /** The rail he is grinding, and how far along it (m from its first point); null and 0 off the rails. */
   readonly rail: Rail | null;
   readonly railDistance: number;
+  /** The rail he is walking like a tightrope, having run on to it off the end of the ground (`Rail.runOn`); null
+   * otherwise. He is then neither `supported` nor `holding`: what lies under a man on a wire is asked of the wire. */
+  readonly walking: Rail | null;
   /** Speed along his heading (m/s; along the rail in a grind), and up. */
   readonly speed: number;
   readonly verticalSpeed: number;
@@ -60,10 +66,20 @@ export interface EncounterRider {
    * grind exit. Launches a rider who is not on one. */
   throwOff(up: number, forward: number): void;
   /** Carry the grind he is in straight on to a rail that lies along the one he is riding, rising to it as he would to
-   * any catch: the same grind, its speed and needle kept. False if he is not grinding, or it is out of reach. */
+   * any catch: the same grind, its speed and needle kept. One who is walking his rail is caught by it, on his board.
+   * False if he is on none, or it is out of reach. */
   carryOnto(rail: Rail): boolean;
+  /** Knock the needle of the grind he is in this much further over (the whole arc is 1), the way it already leans: it is
+   * flung there in about a fifth of a second, to .94 of the arc at the most, and is the thumb's to stop: one that was half
+   * over already throws him if he lets it. Nothing off the rails. */
+  unsettle(push: number): void;
   /** Lean on a rider who is on the ground: `dx` metres aside (level space). */
   shove(dx: number): void;
+  /** Let a rider who is on the ground go `by` metres across it, toward +x or away, up or down whatever slope is there: rolling,
+   * not pushed. A board points where that and its own speed take it between them, and has the height it gives up as speed. */
+  slide(by: number): void;
+  /** Bring the board he is rolling or flying on round toward (x, z), by no more than `most` radians: as the stick turns it, its speed kept. */
+  turn(x: number, z: number, most: number): void;
   /** Take the way off a rider who is on the ground: the share of his speed he keeps this step, 0 to stand him still. */
   slow(keep: number): void;
   /** Turn an air round against something hard: it leaves with this velocity (level space). */
@@ -73,6 +89,12 @@ export interface EncounterRider {
    * get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
    * hang, a rope or a wall ride (try again once he is off it). */
   tumble(spin: number): boolean;
+  /** Turn a rider who is standing still on his feet to look this way (level space), by no more than `most` radians in
+   * this step. */
+  face(x: number, z: number, most?: number): void;
+  /** For this step, a line in both the fists of a rider on his feet: where they are on it, the way it goes from there
+   * (level space), and how hard it pulls, 0..1. Only how he is drawn: it moves nobody. */
+  hold(grip: THREE.Vector3, along: THREE.Vector3, strain: number): void;
   /** An enemy of the encounter stomped from above: the ordinary stomp's bounce, as off any enemy (none
    * while a slam punches through, or on a pipe's vert air). */
   stomped(): void;
@@ -87,6 +109,14 @@ export interface EncounterRider {
 /** One frame of the camera, solved in the world. `anchor` is a point the shot travels with: the lens eases about it
  * instead of trailing it, for a chase whose rider never stops. */
 export interface EncounterShot { fov: number; response: number; anchor?: THREE.Vector3; }
+
+/** The light an encounter wants this frame, in place of the level's own: hemisphere, key and fill (with where each comes
+ * from, level space) and the fog, which is also what lies behind everything. */
+export interface EncounterMood {
+  readonly sky: THREE.Color; readonly ground: THREE.Color; readonly key: THREE.Color; readonly fill: THREE.Color; readonly fog: THREE.Color;
+  ambient: number; keyed: number; filled: number; near: number; far: number;
+  readonly keyFrom: THREE.Vector3; readonly fillFrom: THREE.Vector3;
+}
 
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
@@ -103,6 +133,10 @@ export interface BossEncounter {
   readonly canFinish: boolean;
   /** Lens trauma, 0..1. */
   readonly shake: number;
+  /** It has not come yet: its meter waits for it, and fills when it does. */
+  readonly arriving?: boolean;
+  /** Its own light, when it changes with the fight. */
+  readonly lighting?: EncounterMood;
   /** World from level, level from world, and the world-from-level rotation, for the frame being drawn. */
   readonly frameMatrix: THREE.Matrix4;
   readonly frameInverse: THREE.Matrix4;
@@ -114,6 +148,9 @@ export interface BossEncounter {
   /** Hit-stop: how much of this frame's time the simulation gets. */
   scaleTime(dt: number): number;
   present(alpha: number): void;
+  /** The loading screen is up: show whatever is kept hidden until the fight wants it (and then put it away again), so that
+   * none of it has to be made ready in the middle of play. */
+  warm?(on: boolean): void;
   setViewport(height: number): void;
   consumeCameraCut(): boolean;
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot;

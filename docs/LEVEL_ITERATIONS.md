@@ -19525,3 +19525,92 @@ Found while testing stepping stones and slanted pit edges for the Treehouse Trai
 - **Checks:** diagonal ledges, ledge recovery, hands and crates, board and trampoline ledges, the skate park guard, jump cancellation replays, bonus landings, replay bails and Shopify Beach pass, as do `npm run build` and `npm run check:release`.
 - **Browser:** at MAX/native, a jump short of a 25° bank and one short of a round stone both catch, hang and climb out, with no console errors.
 - **Still failing on `main`, untouched here:** `tools/test-level-ledge-policy.mjs`, `tools/validate-ledge-traversal.mjs` and `tools/test-locomotion-replays.mjs` stop at the same assertions with and without this change.
+
+## 2026-12-23 — The Utu Boys: three biker koalas, fought with jumps, crouches, crawls and spins
+
+**Prompt to a fight playable from start to finish took about 1 hour 29 minutes** (11:26–12:55 UTC on 22 December, with stand-in bodies). The release build followed about 16 hours after the brief, at 03:34 UTC on 23 December. The time between went on the koalas, readability and difficulty.
+
+- **Brief:** a later and harder boss than High Chief Uga Ha ku. Three biker koalas, one biggest and two sidekicks, who make jumping, crouching, crawling and spinning essential. Existing moves and controls only, and no text hints.
+- **Place:** the last slot of Quagmire Caverns (`quagmire-boss`), until now a planned boss. It is the campaign's final boss, so Secret Island can now be reached.
+- **Idea:** he stands on a slab the gang drags down a highway. Nearly everything that can hurt him is one length of chain, and each round they do something else with it.
+- **Round one, the chain on the floor:** hot waves run along it. He jumps the ones on the floor, slides or crouches under the ones that hang, and jumps twice for a tall one. A knot of cold chain can be spun back at whoever sent it.
+- **Round two, the chain pulled tight:** a string at head height that drops, tips like a see-saw and rings in loops with still points between them. Then the two of them turn it as a skipping rope. Each time it goes cold he can jump on it, and it throws him clear while it jerks them off their bikes.
+- **Round three, the big one alone:** he drives his truck over the slab, and the rider lies flat under it and spins the nitro bottle slung below. Then comes a flail made from the wreck of the two motorbikes, a tug of war along the hot chain, and a hammer throw, with the biggest of them on the end.
+- **What it says without words:** orange burns, and nothing harmless is orange. Cyan is his chance to hit back. Arcs of light round a thing mean spin it, and ripples on it mean jump on it. Plain steel is safe.
+- **After a death** he goes back to the start of the round, and the parts of it he has already beaten come back shortened or not at all.
+
+**Played by a scripted rider** on the real `Player` and `Level`, by input alone:
+
+- The fight is won without a death in 252 s, from the middle and from either end of the slab, and by a rider a third of a second late.
+- A rider who never jumps, never crouches, never crawls or never spins gets stuck in the round about that move.
+- Taken one at a time, every jump and spin leaves him at least a quarter of a second to press in.
+
+**Harder than the chief, by the same yardstick.** A simulated average player, with human delay, mistimed presses and wrong guesses, died 7.2 times on the way through; the same player died 1.8 times against the chief. Without the wrong guesses it was 2.9 against 1.1. This compares the two fights; it does not predict how often a person will die.
+
+**Read by fresh eyes.** A separate AI agent that had seen neither the code nor the plan was shown film strips of 23 moments and asked what it would do. It was right about 13 at first, and a second one about 21 after the warnings were redrawn. Two still misread: the rope that comes round twice, and the truck about to drive over him. Both are next. No person has tried it yet.
+
+- **Models:** Tripo and Meshy are not available in this environment, so the koalas are sculpted in code (`tools/utu-boys/sculpt.mjs`) on skinned skeletons, about 28,500 triangles each. Bikes, truck and props are built from simple solids.
+- **Shared code:** an encounter can bring its own light, hold its meter back until it has arrived, and move a solid. A meter picture may be wider than it is high and may change during the fight. `src/tuning.ts` is unchanged.
+- **Checks:** `npm run check:utu-boys`, `check:levels`, `check:campaign`, `check:level-select`, `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,163,672 bytes in 3,390 files). In headless Chromium on the production build at MAX/native (1920 × 1080), the fight was opened from Level Select, stepped through with `L` and `K`, and played by input from the first wave to the results screen, with no console errors.
+- **Still failing on `main`, untouched here:** `npm run check:sound-check` stops at the ladder, rope ladder and rigging parts, which have no entry in its audio plan yet, and `tools/test-footstep-audio.mjs` stops at a contact in the run (“run left”, frame 177).
+- **Not judged:** how it feels in a person's hands, and how it sounds. Nobody has listened to it yet.
+
+## 2026-12-23 — The Utu Boys: second round, the rig and what the danger looks like
+
+**About 1 hour 25 minutes** (04:10–05:35 UTC), started once the first version was live. Rig and gameplay only; the characters' design is unchanged.
+
+- **The truck about to drive over him:** the big one first draws up alongside, so that its glowing belly and the cyan bottle under it are seen side on. Before each pass he now noses into the picture, and both show about two seconds before he arrives. He keeps his distance from a rider who stands at that end.
+- **The rope that comes round twice:** the first time it comes cold and harmless, to be watched, with the same two claps.
+- **The cold string he can jump on:** ripples run out from it right next to him from the start. The tyre he sent back bounces along it three times, with its lights out, to show what the string does.
+- **Hits:** the chain stops for an eighth of a second where it caught him, still hot, and drops to the slab afterwards. A string rings too fast to follow, so it stands still where it touched him.
+- **Rig:** in the hammer throw both his fists are on the chain, and he leans back against the weight and steps round on the spot (`src/animation/heldLine.ts`; an encounter asks for it with `EncounterRider.hold`). Whoever holds the chain has it wound round his fist. After the throw it flies off behind the big one instead of lying on the slab.
+
+**Difficulty, by the same simulated player:** 7.7 deaths for the average one and 2.7 for a good one, wrong guesses included. It was 7.2 and 2.9 before, and 1.8 and 1.3 against the chief.
+
+**Read by fresh eyes again,** from stills, by a third AI agent. The truck, which the last one misread, was now read right, though it was only half sure. The hot rope that comes round twice was still answered with one jump. In play its two claps are heard and it has been shown cold first; stills carry neither. The tyre drew its eye away from the string he should jump on; the tyre's lights and the earlier ripples were changed after that and have not been read again.
+
+- **Checks:** `npm run check:utu-boys` (every part, run in three groups; now also that both fists are on the chain), `check:caldera`, `check:rusty-rails`, `npm run build` and `check:release` pass (958,171,729 bytes in 3,390 files). The fight is won without a death in 256 s, in 259 s and 267 s from the slab's ends, and in 257 s by a rider a third of a second late. In headless Chromium on the production build it was played by input from the first wave to the end at MAX/native (1920 × 1080), and the results screen was checked in a second run, with no console errors.
+- **Found on the way:** with the truck nosing in, an exact rider near the slab's right end died under it every time. It now holds back from him, and exact riders from nine places on the slab come through.
+- **Not judged:** still no person has played it or listened to it.
+
+## 2026-12-23 — Rusty Rails, second pass: six playtest notes
+
+**The six changes first ran together about 5½ hours after the brief** (20:13 UTC on 22 December to 01:38 UTC on 23 December). A second playtest, its fixes and the release took until 06:12 UTC.
+
+The owner played the level and sent six notes. Each is answered below with the change it led to. The three rounds, the finale and the way she is hurt are as they were.
+
+- **"Too easy to fall off the sides when on a board at the start … so I would pipe the sides."** Whole track is now a stone trough: its sides curve up to a coping 1.6 m above the deck and bring a board back down to the outer lane. Nothing the rider does on whole track takes them over the side, on the board or on foot. A rider who is knocked down on a side slides to the foot of it and gets up there. The coping can be ground. A side counts as the outer lane, so it is no refuge from a strike, and the pink mark reaches up it. Broken track is still bare rail over the sea. The sides are in `src/boss/gorgonSides.ts`, and a containment wall in the level data travels with the rider and stands only where there is whole track.
+- **"Snake ripples need to have a red glow around the ripple part."** Every ripple that has to be hopped is red, with a red light round it: in her locks, her tresses and her tail, and round the jars that roll down the last climb. Red now means "hop it" everywhere in the fight, next to gold for "ride it, or be here" and pink for "leave".
+- **"The snake minions should always be coming towards you, never away, attacking, heads grindable."** Every minion comes from the front, rears with a red mouth and lunges along the lane. Hop it and land on its back clean, or grind straight into it: the jaws clap on the trucks, the needle is knocked over, and the rider goes up over the snout and on. Only one who was already leaning well over comes off. Whoever stands in front of one is knocked down, not killed. The first brood is three snakes, one at a time; the second is five, laid so that the end of each leads to the head of the next.
+- **"The eyesight blast phase should just have pop-up barricades available to hide behind, no sunglasses."** The statues, the handcars and the figures are gone. Barricades of sleepers and iron spring up out of the track ahead, with a gold strip in the lane that leads to each. The first light has one in every lane, the next ones leave out the rider's own lane, and the last ones offer a single lane next to it. Her light is let go when the rider is in the shade, and the barricade drops flat before they reach it. Whoever is in the shade as her eyes open is safe from all of that light. Her glasses fly off as the last lock of round one is torn out, and she fights the rest of the level without them. Her portrait by the health bar loses them with her.
+- **"Make grind balance easier for the really long later phases."** On everything of hers the needle moves at half the pace of an ordinary rail, and a hop's direction can be let go of a little late without a wobble on landing.
+- **"When I run from full track to skinny track … if I'm dead centre I should be tightrope walking that skinny part."** Running off the end of a deck within 1 m of the middle of a lane, the rider runs on along the bare rail, arms out, at their own pace (9 m/s), for as long as they like. They can hop from it to the next rail, or press Grind and be on the board, and where the deck comes back they run on. On the board, lined up as well, they drop into a grind with nothing pressed. Further off the middle they fall, as before.
+
+**Shared code.** `Rail` (`src/rails.ts`) gains `needlePace`, `catchEase`, `runOn` and `walkable`, all without effect until a level sets them. The running gait of the tightrope is in `src/railTightropeMotion.ts`, and the boss's port to the rider (`src/boss/encounter.ts`) gains `walking`, `unsettle`, `slide` and `turn`. No other level sets any of them, and `src/tuning.ts` was not touched.
+
+**How it was built.** Five builders worked at the same time, each on one part and in a working copy of its own, on top of a shared base. The five parts were merged and played as a whole, with scripted riders that each have a human fault: one drifts, one stays on foot, one hops late, one brakes, one has only keys.
+
+**The second playtest** was done by five AI agents, each with one part of the fight, on scripted riders and in the browser at 1920 × 1080. Two more read the code. Four of the five had reported when this was published. Between them they led to these changes:
+
+- In round one, a rider who got on a strike she was about to pull back tore that one out, and the strike that was to stay lay across the line for good. From then on the fight could not be won, until the rider died or started again. The first published version has the fault too. Only the strike that stays can be ridden now.
+- In round three, a snake that came apart was gone from under the rider after half a second, and one who took that long to leave it died every time. It now lies there for a full second.
+- An ollie off the side of the trough hung in the air over the coping, held there by the wall nobody sees. It is now an air off a pipe: up, round, and back down on the stone. Of 116 airs from every height of the side, with the stick held every way, none is thrown.
+- A rider who stopped well short of a barricade, in its lane, was turned to stone all the same. The shade now runs straight down the lane, however far back they stand.
+- The rider's own back hid the breaks in the stone neck. Their edges are red while they still stand, and they come in other places.
+- From the second snake of the five on, a lunge could take .15 s from its first move to the bite. The next snake is now up sooner, and the lunge takes about .37 s.
+- A deadly blow on a bare rail throws the rider off it. They used to sink through it upright.
+- The opening shot keeps a rider who sets off at once in the picture.
+
+**Known, and left for the next pass.**
+
+- Round two: a bite looks grander than a clean landing on a snake's back, and the red light round a rearing mouth ends in a straight line at the deck. A rider who keeps dodging the brood is not told that it has to be ground.
+- Round three: with two snakes left, the one the rider lands on can be marked while the one they left is still pink. A ripple hopped too late there is always the sea. On the last climb the rider's head reaches the top of the picture, and they come down inside the dead snake.
+- Finale: the tail's sweep across all three lanes is marked pink, though it is to be hopped, which is red everywhere else. A rider on foot is not told that nothing lights unless they grind. Six effects are compiled in the frame it opens on, which may cost a slow machine a hitch.
+- On keys, the direction that rights the needle also makes a hop a full side hop, on every rail in the game. Most deaths of a scripted rider on keys in round three look like that.
+
+Checks:
+
+- `npm run check:rusty-rails` passes on the code as published, which has the Utu Boys in it. An idle rider is killed in 9.73 s. A rider on input alone wins in 185.5 s with no deaths, taking all eight snakes. New in it, a scene each: the sides of the trough and ollies off them, what is red and what is not, the snakes, the shade of the barricades for riders who stop, creep, stroll and back away, the needle on everything there is to grind, the walk along a bare rail, strikes she pulls back, and a rider who is slow to leave a snake that comes apart.
+- `npm run build` and `npm run check:release` pass on the same code (958,196,340 bytes in 3,390 files). `npm run check:levels`, `npm run check:utu-boys` (its seven parts in groups), `test-rail-tightrope` and `test-caldera-titan` passed on the merge, just before the last fixes to this boss alone.
+- In headless Chromium at MAX/native (1920 × 1080), the production build ran the whole fight, the ending and the results screen with no console errors.
+- The sounds of the snakes and the barricades were measured for level only; nobody has listened to them yet.
