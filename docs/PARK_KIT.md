@@ -14,7 +14,7 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 | `curves.ts` | Lines: splines, straights joined by arcs, circles, offsets, slices |
 | `fill.ts` | Ground between lines, cut into triangles |
 | `shore.ts` | One wall under a lip that goes on for hundreds of metres, with mouths; ground in several paints; stripes |
-| `pictures.ts` | A painted picture on the ground, on an upright face, on a curved wall |
+| `pictures.ts` | A painted picture on the ground, on an upright face, on a curved wall (cut out of that wall's own surface: hand it what the wall was drawn with) |
 | `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
 | `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
@@ -82,13 +82,19 @@ painted(z, 'River', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 
 ## How the board meets it
 
-`ride.ts` hands the painted meshes to the engine as the archived parks do, with two differences. Their own maps are untouched.
+`ride.ts` hands the painted meshes to the engine as the archived parks do, with these differences. Their own maps are untouched.
 
 - **Landings are swept.** A park of the kit says so in its header (`swept`). A rider who comes down on a slope is met on the way
   he flew during the step, so that nobody drops through a thin bank at speed. Walls to ride keep the engine's own rule.
 - **Upright sides come in strips.** The engine takes a wall to be as high along each of its triangles as that triangle's highest
   corner. The side of a bank or of a flight of steps runs down to nothing, so a flat upright face whose top climbs is cut into
   strips of 0.2 m of height. Then it stops a board only where it is as high as it looks.
+- **Walls to ride are told, not guessed.** The engine measures which faces climb like a quarter, and misses single triangles where
+  a lip rises or falls: there a wall was ground, and stopped a board. A body's ridden faces now come first in its collider, with
+  their number (`walls`).
+- **Four rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
+  theirs. The line of an edge ends where its ledge does. A bar met too flat to throw him glances him off at any speed. When he
+  hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed.
 
 An upright front of more than 0.25 m stops a board dead. Where people ride, give a block a sloping nose.
 
@@ -153,9 +159,9 @@ the shore: whoever gets under it is then taken back up. That is a net, not a flo
 node tools/check-toon-park.mjs
 ```
 
-It measures a park in seconds, without a browser: copings without a wall, trip wires, lips at a bad angle, cracks, holes, faces
-seen from behind, two surfaces in one plane, floating pieces, and places one cannot walk out of. Name a level id or a file to
-check another park.
+It measures a park in a minute, without a browser: copings without a wall, trip wires, lips at a bad angle, grind lines that run
+into a body, cracks, holes, gaps a rider falls through, faces seen from behind, two surfaces in one plane, floating pieces, and
+places one cannot walk out of. Name a level id or a file to check another park.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
 what he does on the way (`pump`, `pop`, `grind`, `cross`). A ride is clean when he reaches the end on his board without a fall or a
