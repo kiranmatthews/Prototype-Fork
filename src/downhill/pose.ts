@@ -643,8 +643,11 @@ export class DownhillPose {
     // (it is down when it is there, not when it is asked to be: his arm may still be too short for it)
     const down = touch * this.presence * (1 - smooth(.02, .07, gap));
     if (down >= this.glove.down) { this.glove.down = down; this.glove.side = side; this.glove.at.copy(floor); }
-    const full = mix(smooth(0, 1, weight), 1, touch);
+    // (thrown over into the other slide he has stopped reaching before the touch has run out: it goes with the reach)
+    const full = mix(smooth(0, 1, weight), 1, touch * smooth(0, .3, weight));
     if (full >= 1) return;
+    // (from where the hand has got to, not from where it was sent: out of its reach, it was sent metres under the road)
+    arm.end.getWorldPosition(wrist);
     nodes.forEach((n, i) => n.quaternion.copy(start[i])); arm.root.updateWorldMatrix(false, true);
     this.carry(arm, wrist, pole, hand, full);
   }

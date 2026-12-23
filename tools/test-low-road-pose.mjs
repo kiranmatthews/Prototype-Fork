@@ -104,10 +104,12 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
     assert.ok(worst < .003 && lowest > -.001 && highest < .034, `soles left the deck in the tuck: ${worst}, ${lowest}..${highest}`);
   }
 
-  // THE SLIDE: both ways, on the straight and in the bends that ask for it.
+  // THE SLIDE: both ways, on the straight and in the bends that ask for it, and with his other foot in front, as after
+  // half a turn in the air.
   const slides = [];
-  for (const [where, s, u, speed, side, stick] of [['straight', 170, -1.6, 24, 1, .5], ['straight', 170, 1.6, 24, -1, .5], ['right bend', 80, 0, 22, 1, 1], ['left bend', 405, 0, 24, -1, 1], ['right bend', 530, -1, 24, 1, 1]]) {
-    place(s, u, speed); ride(.3, { moveY: 1 });
+  for (const [where, s, u, speed, side, stick, foot = 1] of [['straight', 170, -1.6, 24, 1, .5], ['straight', 170, 1.6, 24, -1, .5], ['right bend', 80, 0, 22, 1, 1], ['left bend', 405, 0, 24, -1, 1], ['right bend', 530, -1, 24, 1, 1],
+    ['straight, the other foot in front', 170, -1.6, 24, 1, .5, -1], ['straight, the other foot in front', 170, 1.6, 24, -1, .5, -1]]) {
+    place(s, u, speed); p.stance *= foot; ride(.3, { moveY: 1 });
     const pace = strides(); let last = body(), dipped = 9, turned = 9, sole = 0, lowest = 1, highest = 0, glove = 0, wheels = 0, most = 0, least = 999, eyes = 0, hip = 9;
     const watch = () => { last = pace.look(); most = Math.max(most, Math.abs(yaw())); const { soles } = contacts(); lowest = Math.min(lowest, ...soles); highest = Math.max(highest, ...soles); };
     ride(1.4, { moveX: side * stick, grabHeld: true }, t => {
@@ -149,12 +151,16 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
   assert.ok(peak > 25 && peak < 75, `a tap threw the board ${peak} degrees`);
   smoothly(pace.most, 'a tap'); assert.ok(p.roadPose.slid < .02);
 
-  // One slide thrown straight over into the other goes through the middle.
-  place(170, 0, 25); ride(.7, { moveX: .5, grabHeld: true });
-  const over = strides(); ride(.12, {}, () => over.look());
-  let least = 0; ride(.9, { moveX: -.5, grabHeld: true }, () => { over.look(); least = Math.min(least, yaw()); });
-  note('over', JSON.stringify(over.most), fixed(least, 1), p.roadPose.glove.side);
-  smoothly(over.most, 'one slide into the other', .30, .20); assert.ok(least < -66 && p.roadPose.glove.side === -1 && p.roadPose.glove.down > .9);
+  // One slide thrown over into the other goes through the middle: straight over, and with the breath between two bends.
+  // (after that breath a glove was let go of in one step, from half a metre under where the arm wanted to be)
+  for (const foot of [1, -1]) for (const first of [1, -1]) for (const breath of [.12, .35]) {
+    const what = `${first > 0 ? 'the right slide into the left' : 'the left slide into the right'} after ${breath} s${foot < 0 ? ', the other foot in front' : ''}`;
+    place(170, 0, 25); p.stance *= foot; ride(.7, { moveX: .5 * first, grabHeld: true });
+    const over = strides(); ride(breath, {}, () => over.look());
+    let round = 0; ride(.9, { moveX: -.5 * first, grabHeld: true }, () => { over.look(); round = Math.max(round, -first * yaw()); });
+    note('over', what, JSON.stringify(over.most), fixed(round, 1), p.roadPose.glove.side);
+    smoothly(over.most, what, .35, .24); assert.ok(round > 66 && p.roadPose.glove.side === -first && p.roadPose.glove.down > .9, `${what}: he never got there`);
+  }
 
   // OFF THE ROAD out of either he goes up like a spring. The jump is the ordinary one, drawn out of the pose he was
   // riding in: handed to another owner of his body, he was stood up straight in one step. Measured level, the road
