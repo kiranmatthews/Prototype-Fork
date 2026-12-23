@@ -19606,7 +19606,7 @@ The owner played the level and sent six notes. Each is answered below with the c
 - Round two: a bite looks grander than a clean landing on a snake's back, and the red light round a rearing mouth ends in a straight line at the deck. A rider who keeps dodging the brood is not told that it has to be ground.
 - Round three: with two snakes left, the one the rider lands on can be marked while the one they left is still pink. A ripple hopped too late there is always the sea. On the last climb the rider's head reaches the top of the picture, and they come down inside the dead snake.
 - Finale: the tail's sweep across all three lanes is marked pink, though it is to be hopped, which is red everywhere else. A rider on foot is not told that nothing lights unless they grind. Six effects are compiled in the frame it opens on, which may cost a slow machine a hitch.
-- On keys, the direction that rights the needle also makes a hop a full side hop, on every rail in the game. Most deaths of a scripted rider on keys in round three look like that.
+- On keys, the direction that rights the needle also makes a hop a full side hop, on every rail in the game. Most deaths of a scripted rider on keys in round three look like that. (It turned out to be the same on a stick: see the known issues, below.)
 
 Checks:
 
@@ -19660,3 +19660,37 @@ The park's checker now knows these faults: grind lines that run into a body, gap
 - **Browser:** in headless Chromium at MAX/native on the production build: the start, the way down to the lagoon, the level editor (paint a part, reload the page, restore the original), over to the published park and back, with no console errors.
 - **Next:** eight builders are giving each part one more great rail and a last polish. That follows as an entry of its own.
 - **Not judged:** no person has skated it yet, so how it feels in the hands is open. Frame rates come from counting work, not from a real graphics card.
+
+## 2026-12-23 — Rusty Rails: known issues, first update
+
+**Brief at about 12:00 UTC on 23 December, playable at 13:33 UTC.** The last of the five testers of the second pass reported after it was published, with a serious fault, and the owner asked for it and the other known issues to be fixed. This is the fault and the cures the testers had already tried out. The rest of the list follows in a second update.
+
+**A hop made while righting the needle ended in the sea.** On a rail, the stick that rights the needle also says where a hop goes. A rider still pushing it as they hopped over a ripple flew one to two metres off her hair, the last climb or her tail, and there is nothing beside those to come down on. Every scripted rider so far had let go of the stick before each hop, as no person does, so no run had shown it.
+
+- A line can now name the lines a hop off it may come down on: `Rail.hopsTo` in `src/rails.ts`, null on every other rail in the game. The rider lands on whichever is nearest to where the stick would have taken them, the one they left among them. So a stick well over still goes across to the next line, and anything less comes straight back down.
+- It is set on her hair, her locks and her tail, and on the bare rails where there is no deck to land on. The flight is worked out with the game's own gravity, so it also holds on the bends of her tail: of 71 hops from one end of it to the other, with the stick each way, none is lost.
+- A hop never comes down on a snake she has marked pink while there is another to land on.
+- A hop in the last few metres of her tail counts as the leap that ends it.
+
+| Rider who keeps righting the needle | Before | Now |
+| --- | --- | --- |
+| ordinary thumb, round three | through 1 of 4 tries, 15 deaths | 4 of 4, none |
+| slow thumb, round three | 0 of 4, 17 deaths | 4 of 4, none |
+| ordinary thumb, finale | 2 of 3, 2 deaths | 3 of 3, none |
+| slow thumb, finale | 0 of 3, 9 deaths | 3 of 3, none |
+
+**Also in this update:**
+
+- Round three never marks two lanes at once. The second throw waits until the first has landed.
+- A ripple that goes through under a rider in round three, or on her tail, throws the needle over instead of the rider.
+- A snake that is nearly worn through keeps its gold line until it comes apart. It used to look dead, and riders left it.
+- The last of her hair falls clear of her bald head at once, and the rider can be seen as they land.
+- The camera stays with the rider through the hops of the last climb.
+- The low sweep of her tail in the finale is lit red, as everything that is to be hopped is, and it can be hopped as early or late as a ripple.
+- A rail torn up under a rider throws them off it. It used to take them with it to where unused rails are kept.
+
+Checks:
+
+- `npm run check:rusty-rails` passes on the newest main (189.72 s for a rider on input alone, with no deaths). New in it: hops off every line of hers with the stick each way, and a rider who leans on every hop over a ripple. It can now be run in parts, side by side (`node tools/test-rusty-rails.mjs fight`, or a scene by name). The game's own test of hops off a rail (`test-grind-ollie-intent`) passes as well, and so do `test-natural-grind-landings` and `test-grind-catch-buffer`.
+- `npm run build` and `npm run check:release` pass (963,370,568 bytes in 3,687 files).
+- In headless Chromium at MAX/native (1920 × 1080), the production build ran the whole fight, the ending and the results screen with no console errors.
