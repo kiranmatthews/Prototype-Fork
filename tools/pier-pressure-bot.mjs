@@ -125,9 +125,10 @@ export function hands(p, level) {
       yield* M.hold({ x: 1 }, 3); yield* M.hold({ x: 1, jump: true }, 4); yield { x: 1 };
     },
     /** The same where the far wall stands higher than the near one: he waits until he is over it. */
-    *over(lip, y, wait = 2) {
+    *over(lip, y, wait = 2, out = () => false) {
       M.left = null;
-      yield* M.until(() => p.vertAir && p.pos.x > lip - 6 && p.pos.y > y - .2 && p.vVel > 0, M.across, 700, `over the lip at ${y}`);
+      yield* M.until(() => out() || p.vertAir && p.pos.x > lip - 6 && p.pos.y > y - .2 && p.vVel > 0, M.across, 700, `over the lip at ${y}`);
+      if (out()) return; // (he has climbed out by hand)
       yield* M.hold({ x: 1 }, wait); yield* M.hold({ x: 1, jump: true }, 4); yield { x: 1 };
     },
     /** Out of a hang onto the rail over the lip, and along it. */
@@ -224,7 +225,9 @@ export function phrases(b, course) {
     *'net*'() {
       const t = m.net, up = { x: 1, jump: true };
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(up); yield* b.hold(up, 22); yield* b.spin(up); yield* b.land();
-      if (p.pos.x < t.out2) { yield* b.over(t.out2, 4); yield* b.land(); } // (the pipe swings him up higher than its near lip)
+      // (the pipe swings him up higher than its near lip; or, come down in it without his board, he climbs out)
+      const out = () => p.grounded && p.pos.x > t.out2 + .4;
+      if (!out()) { yield* b.over(t.out2, 4, 2, out); if (!out()) yield* b.land(); }
     },
     *ladder() {
       const t = m.ladder;
