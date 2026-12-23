@@ -655,10 +655,11 @@ A deck mid-flip is caught by the plant and the air after it is a fresh one for t
 (`src/wallPlantShapes.ts`). What is happening picks them: how he arrives, the side he leads with, and which
 ones the climb has used. The same shape never comes twice running, and every leap ends as the reach for
 the next wall. In a climb he stays on a wall he has met for as long as a late press counts, and slides down it
-on his hands and feet: while he does, the kick is still there to be had. On the board, a turn of the stick shows only while no wall is ahead, because the next plant
-ends it. A side view shows them best: stand the camera beside the shaft, not behind it. The drawing
-decides nothing. Position, reach and the box that takes fruit and breaks crates are those of the ordinary
-jump all the way up, so place fruit in a shaft by his flight and not by his pose.
+on his hands and feet: while he does, the kick is still there to be had. On the board, a turn of the stick
+shows only while no wall is ahead, because the next plant ends it. A side view shows them best: stand the
+camera beside the shaft, not behind it. The drawing decides nothing. Position, reach and the box that takes
+fruit and breaks crates are those of the ordinary jump all the way up, so place fruit in a shaft by his flight
+and not by his pose.
 
 ### XV.16 A vert met on foot (measured)
 

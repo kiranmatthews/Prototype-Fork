@@ -113,9 +113,9 @@ not change the flight path.
 Jump into a wall and press Jump as you meet it to plant and spring back off it.
 The press counts from 0.2 s before the wall to 0.2 s after first touching it. A
 late press costs time but no height: you push off harder to make up for the
-slide down the wall. On foot it is a Wall Kick: two facing walls up to about 6
-m apart can be climbed kick by kick, and one wall takes a single kick until you
-land. A wall whose top you can still reach (the jump you are in, an unspent
+slide down the wall. On foot it is a Wall Kick: two facing walls up to about
+6 m apart can be climbed kick by kick, and one wall takes a single kick until
+you land. A wall whose top you can still reach (the jump you are in, an unspent
 double jump, the ledge grab) is climbed instead, and Jump there keeps its usual
 meaning. On the board it is a Wallplant: it must be pressed just before a wall
 you would otherwise wipe out on, it sends you back out with 90% of your speed
