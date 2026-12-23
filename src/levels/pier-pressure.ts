@@ -281,15 +281,16 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   const n = [a.east + .7, a.east + 5.7], l = a.east + 7.2, m = [l + 1.6, l + 8]; // (the second as long as the longest leap off a ladder he has caught high)
   net(n[0], n[1], top - .4, 'Long chain: the first net');
   ropeLadder(l, top + 9.4, 5.6, .16, 5, Math.PI, 'Long chain: caught off the net');
+  components[components.length - 1].edgeGrinding = false; // (its spar is no rail: a Grind asked for as he leaps is meant for the line ahead)
   net(m[0], m[1], top + 1.4, 'Long chain: the second net');
-  const b = pipe('Long chain: the pipe after', l + 12.4, top + 1.5, 2, [4.5, 5], [1, 4], MINT);
-  water(a.east, b.west - 1, top - 1, 'Long chain: open water');
+  const b = pipe('Long chain: the pipe after', l + 12.4, top + 1.5, 2, [4.5, 5], [4, 2], MINT);
+  water(a.east, b.west - 4, top - 1, 'Long chain: open water');
   const over = switchFor('Chain: a line over the second net');
-  crate(l - 1.4, top + 8.7, 'bang', 'Chain: the ! at his shoulder', { grp: over });
-  row(l + 2.85, top + 8.8, ['wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
+  crate(l + .7, top + 8, 'bang', 'Chain: the ! on the mast', { p: [r(l + .7), r(top + 8), LINE - 1.3], grp: over });
+  row(l + 3.9, top + 8.6, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
   foe('floater', l + 10.15, top + 4.8, 'Chain: a watcher over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
   phrase('chain', 'The long chain', x + 2, top, { lip: a.west, out: a.east, ladder: r(l), net2: r((m[0] + m[1]) / 2), in: b.west, out2: b.east });
-  A2.x = b.end; A2.top = b.eastY;
+  A2.x = r(b.end + 2); A2.top = b.eastY;
 }
 // 8 · THE BEND. The way out of the last pipe is a rail over its bare lip. It runs on across the view, then
 // turns left into the screen. The camera needs no turn of its own: both views look the same way, so the long
@@ -298,7 +299,7 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
 {
   part('bend');
   const top = A2.top, x = A2.x;
-  deck(x - .05, x + RUN + .05, top, 'Bend: the approach');
+  deck(x - 2.05, x + RUN + .05, top, 'Bend: the approach');
   checkpoint(x + 3.2, top, 'before the bend');
   const a = pipe('Bend: the last pipe of the front', x + RUN + 4, top, 2, [3.5, 3.5], [4, 0], CREAM);
   const x0 = r(a.east - .25), y0 = r(a.eastY + 3.1), turn = 3 + BEND.run + BEND.radius, slope = .04;
@@ -306,11 +307,15 @@ const BEND = { radius: 14, run: 12, end: 16, x: 0, y: 0, z: 0 };
   const back = -.75, down = pipe('Bend: down to the boardwalk', a.east, top, .5, [2.7, 0], [0, 0], MINT);
   const arcAt = quarter(3 + BEND.run, back, -2.4 - slope * BEND.run, 1, 0, 0, -1, BEND.radius, slope), last = arcAt[arcAt.length - 1];
   rail([x0, y0, 0], [[0, -.62, 0], [.8, -.74, -.64], [3, back, -2.4], [3 + BEND.run, back, -2.4 - slope * BEND.run], ...arcAt, [turn, BEND.z, last[2] - slope * (BEND.end + back)]], BEND.y, 'Bend: the rail into the screen', .2);
-  row(r(down.end + 1.5), BEND.y, ['wood', 'wood', 'wood', 'wood', 'wood', 'wood'], 'Bend: a line of boxes under the rail');
+  // On the long rail he has nothing to do but ride, so the ride keeps time for him: a box a beat on beats four, five and six, through the turn.
+  const onRail = (angle: number, past = 0): [number, number, number] => [r(x0 + 3 + BEND.run + BEND.radius * Math.sin(angle)), r(y0 - 2.4 - slope * (BEND.run + BEND.radius * angle + past)), r(back - BEND.radius * (1 - Math.cos(angle)) - past)];
+  for (const p of [onRail(.96), onRail(1.54), onRail(Math.PI / 2, 7.9)]) crate(p[0], p[1], 'wood', 'Bend: a box a beat, on the rail', { p });
+  // Under it stands the second way up to it: straight through, and with a jump up to the rail before it turns away.
+  const low = row(r(down.end + .2), BEND.y, ['wood', 'wood', 'wood', 'wood'], 'Bend: boxes under the rail');
   // The slow way round: a boardwalk under the rail, for whoever comes over the lip without it.
   add({ t: 'platform', p: [r((down.end - .05 + BEND.x + 1.5) / 2), r(BEND.y - .4), 0], s: [r(BEND.x + 1.5 - down.end + .05), .8, 3], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, to the corner' });
   add({ t: 'platform', p: [BEND.x, r(BEND.y - .4), r((BEND.z - 1 - 1.45) / 2)], s: [3, .8, r(-BEND.z - 1 - 1.45 + 2.05)], tex: 'pavement', color: PALE, paint: 'planks|cream', grp: GR.deck, nm: 'Bend: the boardwalk, round the corner' });
-  phrase('bend', 'The bend', x + 3.2, top, { lip: a.west, out: a.east, turn: BEND.x, end: BEND.z });
+  phrase('bend', 'The bend', x + 3.2, top, { lip: a.west, out: a.east, low, turn: BEND.x, end: BEND.z });
 }
 /** The side view of the front ends where the rail starts to turn; from there on the lane runs into the screen. */
 const FRONT_END = r(BEND.x - BEND.radius);

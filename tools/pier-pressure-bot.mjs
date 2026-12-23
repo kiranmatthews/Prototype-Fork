@@ -177,6 +177,16 @@ export function phrases(b, course) {
   const alongNet = () => b.until(stuck, { x: 1, y: .45 }, 240, 'the far side of the net');
   /** On a rope he climbs, and lets go at the far end of it. */
   const swungOver = (i, part, least = 4, high = -Infinity) => b.until(k => k >= least && b.far(i, part) && p.pos.y >= high, on, 600, 'the far end of the rope');
+  /** Grind held along whatever comes, a rail or a line of boxes, one after the other and the needle kept in the middle, until `met`. */
+  const held = function* (met, most = 500) {
+    for (let i = 0, rides = 0; i < most; i++) {
+      if (met()) return;
+      const lean = p.balance + p.balanceVel * .12;
+      rides = p.state === 'grind' ? rides + 1 : 0;
+      yield { x: !rides ? 1 : rides < 4 || Math.abs(lean) < .05 ? 0 : -Math.sign(lean), grind: true };
+    }
+    throw new Error(`the end of the grind never came: ${at(p)}`);
+  };
   const F = {
     *count() { for (let i = 0; i < 4; i++) { yield* b.to(m.count[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); } },
     *refrain() { yield* b.enter(m.refrain.lip); yield* b.popOut(m.refrain.out - 3); yield* b.land(); },
@@ -187,13 +197,36 @@ export function phrases(b, course) {
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap(); yield* b.land();
       yield* b.popOut(t.out2 - 3); yield* b.land();
     },
-    *grind() { const t = m.grind; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
+    /** The rail over the low deck, and on along both lines of boxes: one Grind, held from the hang to the wall. */
+    *grind() {
+      const t = m.grind;
+      yield* b.enter(t.lip); yield* b.until(() => p.vertAir && p.pos.x > t.out - 3, right, 400, 'the hang under the rail'); yield* b.hold(right, 3);
+      yield* held(() => p.pos.x > t.in + 1); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
+    /** Every box of it: under the rail instead, through the cargo bot and the box it carries, and then the same two lines. */
+    *'grind*'() {
+      const t = m.grind;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.end + 1);
+      yield* held(() => p.pos.x > t.in + 1); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
     *chain() {
       const t = m.chain;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap();
       yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
+    /** A Spin at the '!' behind the ladder, and over the watcher along the line it fills in. */
+    *'chain*'() {
+      const t = m.chain;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 4); yield* b.spin({}); yield* b.hold(on, 8);
+      yield* b.leap(); yield* b.calmly(held(() => p.pos.x > t.ladder + 10)); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
     *bend() { const t = m.bend; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(on); yield* b.hold(on, 30); },
+    /** Under the rail: straight through the boxes on the boardwalk, and with a jump and a held Grind up to it before it turns away. */
+    *'bend*'() {
+      const t = m.bend;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low + (b.hopAt ?? .5)); yield* b.jump(b.hopHold ?? 16);
+      yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on); yield* b.hold(on, 30);
+    },
     // ---------------------------------------------------------------- the pier
     *slalom() {
       const t = m.slalom, side = i => t[`side${i}`];
