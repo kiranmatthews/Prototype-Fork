@@ -5,7 +5,9 @@ import type { BreakApartStyle } from './breakApart';
 export type WipeoutCause = 'balance' | 'wall' | 'trip' | 'rail' | 'landing' |
   'pvp' | 'contact' | 'pit' | 'water' | 'blast' | 'crush' | 'lightning' |
   // A boss's flick: the body is sent out of the play plane at the lens, whole.
-  'flick';
+  'flick' |
+  // Turned to stone where he stood: the encounter draws the statue, and he is not drawn himself.
+  'stone';
 
 export function selectWipeoutStyle(
   cause: WipeoutCause, _impact: number, fatal: boolean,

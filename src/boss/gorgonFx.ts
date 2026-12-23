@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+import { clamp, Dice } from './gorgonKit';
+import { LANE_GAP, laneX } from './gorgonLanes';
+
+// What the fight throws in the air and paints on the line: pooled sparks and scraps, the mark a blow
+// leaves on a lane before it lands, and the ring a hit sends out. Gold means ride it; this pink means leave.
+
+const COUNT = 420;
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _axis = new THREE.Vector3(), _c = new THREE.Color();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+export const DANGER = new THREE.Color(0xff2f7e), RIDE = new THREE.Color(0xffb02e);
+
+export interface Burst { count: number; speed: number; size?: number; up?: number; life?: number; color: THREE.ColorRepresentation; to?: THREE.ColorRepresentation;
+  gravity?: number; along?: number; spread?: number; }
+
+/** Sparks, scales, splinters: one instanced draw, each with a colour that dies into another. */
+export class Motes {
+  readonly mesh: THREE.InstancedMesh;
+  private readonly data = new Float32Array(COUNT * 14); // x y z px py pz vx vy vz life span size gravity spin
+  private readonly from = new Float32Array(COUNT * 3);
+  private readonly into = new Float32Array(COUNT * 3);
+  private next = 0;
+  private readonly dice = new Dice(0x51f15e);
+  /** How fast the lens goes down the line (m/s): a spark is drawn as long as it goes by it. */
+  viewer = 0;
+
+  constructor(parent: THREE.Object3D, private readonly solid = false) {
+    this.mesh = new THREE.InstancedMesh(solid ? new THREE.TetrahedronGeometry(1) : new THREE.OctahedronGeometry(1),
+      solid ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), COUNT);
+    this.mesh.name = solid ? 'Gorgon scraps' : 'Gorgon sparks'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 7;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < COUNT; i++) { this.mesh.setMatrixAt(i, ZERO); this.mesh.setColorAt(i, _c.set(0xffffff)); }
+    parent.add(this.mesh);
+  }
+
+  burst(x: number, y: number, z: number, o: Burst): void {
+    const d = this.data, dice = this.dice;
+    for (let n = 0; n < o.count; n++) {
+      const i = this.next; this.next = (i + 1) % COUNT;
+      const a = dice.next() * Math.PI * 2, b = dice.next() * 2 - 1, r = Math.sqrt(1 - b * b), v = o.speed * (.3 + .7 * dice.next()), k = i * 14, sp = o.spread ?? 0;
+      d[k] = d[k + 3] = x + (dice.next() - .5) * sp; d[k + 1] = d[k + 4] = y + (dice.next() - .5) * sp * .5; d[k + 2] = d[k + 5] = z + (dice.next() - .5) * sp;
+      d[k + 6] = Math.cos(a) * r * v; d[k + 7] = b * v * .7 + (o.up ?? 3) * (.4 + dice.next()); d[k + 8] = Math.sin(a) * r * v - (o.along ?? 0);
+      d[k + 9] = d[k + 10] = (o.life ?? .8) * (.5 + .7 * dice.next()); d[k + 11] = (o.size ?? .16) * (.55 + .9 * dice.next());
+      d[k + 12] = o.gravity ?? 16; d[k + 13] = dice.range(-14, 14);
+      _c.set(o.color).toArray(this.from, i * 3); _c.set(o.to ?? o.color).toArray(this.into, i * 3);
+    }
+  }
+
+  update(dt: number): void {
+    const d = this.data, drag = Math.exp(-dt * 1.2);
+    for (let i = 0; i < COUNT; i++) {
+      const k = i * 14; if (d[k + 9] <= 0) continue;
+      d[k + 3] = d[k]; d[k + 4] = d[k + 1]; d[k + 5] = d[k + 2]; d[k + 9] -= dt;
+      d[k + 6] *= drag; d[k + 7] = d[k + 7] * drag - d[k + 12] * dt; d[k + 8] *= drag;
+      d[k] += d[k + 6] * dt; d[k + 1] += d[k + 7] * dt; d[k + 2] += d[k + 8] * dt;
+    }
+  }
+
+  clear(): void { for (let i = 0; i < COUNT; i++) this.data[i * 14 + 9] = 0; }
+
+  present(alpha: number): void {
+    const d = this.data; let any = false;
+    for (let i = 0; i < COUNT; i++) {
+      const k = i * 14, left = d[k + 9];
+      if (left <= 0) { this.mesh.setMatrixAt(i, ZERO); continue; }
+      any = true;
+      const u = left / d[k + 10], size = d[k + 11] * Math.min(1, u * 2.5);
+      _p.set(d[k + 3] + (d[k] - d[k + 3]) * alpha, d[k + 4] + (d[k + 1] - d[k + 4]) * alpha, d[k + 5] + (d[k + 2] - d[k + 5]) * alpha);
+      if (this.solid) { _q.setFromAxisAngle(_axis.set(.6, .64, .48), d[k + 13] * left); _s.setScalar(size); }
+      else {
+        _axis.set(d[k + 6], d[k + 7], d[k + 8] + this.viewer); const v = _axis.length();
+        if (v > .01) _q.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, _axis.divideScalar(v)); const thin = size * .24; _s.set(thin, thin + Math.min(.42, v * .02) * Math.min(1, u * 2.5), thin);
+      }
+      this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
+      const f = i * 3;
+      this.mesh.setColorAt(i, _c.setRGB(this.into[f] + (this.from[f] - this.into[f]) * u, this.into[f + 1] + (this.from[f + 1] - this.into[f + 1]) * u, this.into[f + 2] + (this.from[f + 2] - this.into[f + 2]) * u));
+    }
+    this.mesh.visible = any; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;
+  }
+}
+
+const MARKS = 5;
+/** Where the next blow lands: a lane lit from its far end to its near one as the time runs out, all of it at the blow. */
+export class LaneMarks {
+  private readonly meshes: THREE.Mesh[] = [];
+  private readonly states: { x: number; y: number; s0: number; s1: number; fuse: number; heat: number; want: number; wide: number; ride: boolean }[] = [];
+  private readonly time = { value: 0 };
+  private readonly root = new THREE.Group();
+  origin = 0;
+
+  constructor(parent: THREE.Object3D) {
+    this.root.name = 'Lane marks'; parent.add(this.root);
+    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    for (let i = 0; i < MARKS; i++) {
+      const material = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uFuse: { value: 0 }, uHeat: { value: 0 }, uLength: { value: 1 }, uTime: this.time, uColor: { value: DANGER.clone() } },
+        vertexShader: 'varying vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `varying vec2 vAt; uniform float uFuse, uHeat, uLength, uTime; uniform vec3 uColor;
+          void main(){
+            float side = abs(vAt.x - 0.5) * 2.0, along = vAt.y;                 // 0 at the near end, 1 at the far one
+            float edge = smoothstep(0.80, 0.96, side), ends = smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.94, along);
+            float front = smoothstep(1.0 - uFuse - 0.03, 1.0 - uFuse + 0.03, along);
+            float arrow = fract(along * uLength / 2.6 + abs(vAt.x - 0.5) * 0.9 + uTime * 2.6);
+            arrow = smoothstep(0.42, 0.5, arrow) * smoothstep(0.98, 0.9, arrow);
+            float light = edge * 0.9 + front * (0.38 + 0.42 * arrow) + arrow * 0.10 + 0.05;
+            light *= ends * uHeat * (0.82 + 0.18 * sin(uTime * 26.0) * uFuse);
+            gl_FragColor = vec4(uColor * light * 1.5, 1.0);
+            #include <colorspace_fragment>
+          }` });
+      const mesh = new THREE.Mesh(geometry, material); mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 5;
+      this.meshes.push(mesh); this.states.push({ x: 0, y: .3, s0: 0, s1: 1, fuse: 0, heat: 0, want: 0, wide: LANE_GAP * .84, ride: false }); this.root.add(mesh);
+    }
+  }
+
+  /** Mark `lane` from s0 to s1, `fuse` of the way (0..1) to the blow. Lit only while it is asked for every step. */
+  set(i: number, lane: number, s0: number, s1: number, fuse: number): void { this.setAt(i, laneX(lane), .3, s0, s1, fuse); }
+  /** The same for a line that is not one of the lanes: `x` across, `y` up, `wide`; or, in gold, a place to be instead of to leave. */
+  setAt(i: number, x: number, y: number, s0: number, s1: number, fuse: number, wide = LANE_GAP * .84, ride = false): void { Object.assign(this.states[i], { x, y, s0, s1, fuse: clamp(fuse, 0, 1), want: 1, wide, ride }); }
+  clear(): void { for (const state of this.states) state.heat = state.want = 0; }
+
+  update(dt: number): void {
+    this.time.value += dt;
+    for (const state of this.states) { state.heat += (state.want - state.heat) * (1 - Math.exp(-dt * (state.want ? 30 : 16))); state.want = 0; }
+  }
+
+  present(): void {
+    this.states.forEach((state, i) => {
+      const mesh = this.meshes[i], uniforms = (mesh.material as THREE.ShaderMaterial).uniforms;
+      mesh.visible = state.heat > .02; if (!mesh.visible) return;
+      const length = Math.max(.5, state.s1 - state.s0);
+      mesh.position.set(this.origin + state.x, state.y, -(state.s0 + length / 2)); mesh.scale.set(state.wide, 1, length); (uniforms.uColor.value as THREE.Color).copy(state.ride ? RIDE : DANGER);
+      uniforms.uFuse.value = state.fuse; uniforms.uHeat.value = state.heat; uniforms.uLength.value = length;
+    });
+  }
+}
+
+/** A ring thrown out by a hit, facing the lens. */
+export class HitRing {
+  private readonly mesh: THREE.Mesh;
+  private age = 1; private span = .4; private size = 6;
+  constructor(parent: THREE.Object3D) {
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uAge: { value: 0 }, uColor: { value: new THREE.Color(1, .9, .6) } },
+      vertexShader: 'varying vec2 vAt; void main(){ vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec2 vAt; uniform float uAge; uniform vec3 uColor;
+        void main(){ float r = length(vAt), front = 0.15 + 0.8 * uAge, w = 0.16 * (1.0 - uAge) + 0.01, a = atan(vAt.y, vAt.x);
+          float ring = exp(-pow((r - front) / w, 2.0)), ray = pow(0.5 + 0.5 * cos(a * 11.0), 8.0) * smoothstep(front, 0.0, r) * (1.0 - uAge);
+          gl_FragColor = vec4(uColor * (ring + ray * 0.8) * (1.0 - uAge) * step(r, 1.0), 1.0); }` }));
+    this.mesh.visible = false; this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.mesh.name = 'Hit ring'; parent.add(this.mesh);
+  }
+  fire(x: number, y: number, z: number, size: number, span = .4, color: THREE.ColorRepresentation = 0xffe6a0): void {
+    this.mesh.position.set(x, y, z); this.size = size; this.span = span; this.age = 0; ((this.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color).set(color);
+  }
+  update(dt: number): void { this.age = Math.min(1, this.age + dt / this.span); }
+  present(): void {
+    this.mesh.visible = this.age < 1; if (!this.mesh.visible) return;
+    this.mesh.scale.setScalar(this.size); (this.mesh.material as THREE.ShaderMaterial).uniforms.uAge.value = 1 - (1 - this.age) ** 2;
+  }
+  clear(): void { this.age = 1; }
+}

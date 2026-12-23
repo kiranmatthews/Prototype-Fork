@@ -131,12 +131,61 @@ await withSkateRuntime(async ({ server, scene, level, Player, CONST, THREE }) =>
         if (alpha < 1) p.restoreRenderPose();
       }
     }
+    // Check the rendered fingers in the board's own frame. The generic
+    // riding socket is on the back of the glove and the ladder socket
+    // inside its curl, so a test of the socket alone can miss a handoff.
+    function holdsRail(wrist) {
+      toDeck.copy(board.matrixWorld).invert();
+      const local = new THREE.Matrix4();
+      const width = settings.deckHalfWidth * settings.overallScale;
+      let distance = Infinity;
+      wrist.traverseVisible(mesh => {
+        if (!mesh.isMesh) return;
+        local.multiplyMatrices(toDeck, mesh.matrixWorld);
+        for (let i = 0; i < mesh.geometry.attributes.position.count; ++i) {
+          mesh.getVertexPosition(i, at).applyMatrix4(local);
+          if (Math.abs(at.z) > .52 || Math.abs(at.z) < .14) continue;
+          distance = Math.min(distance, Math.hypot(Math.abs(at.x) - width, at.y - top));
+        }
+      });
+      return distance < .038;
+    }
     function climb(moveY, goalY) {
       tick({ moveY });
       assert.ok(p.ladderGrip?.board);
-      for (let n = 0; n < 240 && p.ladderGrip; n++) tick({ moveY });
+      const wrist = p.group.getObjectByName(p.ladderGrip.catchSide > 0 ? 'wrist-left' : 'wrist-right');
+      let catchFrames = 0;
+      for (let n = 0; n < 240 && p.ladderGrip; n++) {
+        tick({ moveY });
+        if (n < 5) {
+          const { overallScale, wheelRadius, frontTruckLocalZ, rearTruckLocalZ, wheelTrackHalfWidth } = settings;
+          for (const z of [frontTruckLocalZ, rearTruckLocalZ]) for (const x of [-wheelTrackHalfWidth, wheelTrackHalfWidth]) {
+            at.set(x, wheelRadius, z).multiplyScalar(overallScale).applyMatrix4(board.matrixWorld);
+            assert.ok(at.y - wheelRadius * overallScale >= p.pos.y - .01, 'both trucks clear the floor during the pop');
+          }
+        }
+        if (n === 0) {
+          toDeck.copy(board.matrixWorld).invert();
+          assert.ok(shoes.some(shoe => {
+            shoe.getWorldPosition(at).applyMatrix4(toDeck);
+            return Math.abs(at.x) < .16 && Math.abs(at.y - top) < .04;
+          }), 'one shoe drives the flick');
+        }
+        if (p.ladderGrip?.age > .186 && p.ladderGrip.age < .277 && holdsRail(wrist)) catchFrames++;
+      }
+      assert.ok(catchFrames >= 4, 'the free glove guides the deck up past the belt');
       assert.ok(p.freeSkate && p.grounded && Math.abs(p.pos.y - goalY) < .01);
-      for (let n = 0; n < 34; n++) tick();
+      for (let n = 0; n < 34; n++) {
+        if (n < 4) assert.ok(holdsRail(wrist), 'pull the deck off the shoulder before letting go');
+        tick();
+        if (n === 15) {
+          toDeck.copy(board.matrixWorld).invert();
+          assert.ok(shoes.every(shoe => {
+            shoe.getWorldPosition(at).applyMatrix4(toDeck);
+            return Math.abs(at.x) < .13 && Math.abs(at.y - top) < .043;
+          }), 'both feet meet the deck on the landing beat');
+        }
+      }
       assert.ok(!p.ladderBoardOwnsRide && p.freeSkate && p.skateMountT < 0);
       toDeck.copy(board.matrixWorld).invert();
       assert.ok(shoes.some(shoe => {
@@ -158,6 +207,13 @@ await withSkateRuntime(async ({ server, scene, level, Player, CONST, THREE }) =>
       const watched = ['hips', 'head'].map(id => p.animationRig.jointsById.get(id).node);
       const chest = p.animationRig.jointsById.get('chest').node;
       const lead = p.group.getObjectByName('socket-grip-' + (side > 0 ? 'right' : 'left'));
+      const wrist = p.group.getObjectByName(side > 0 ? 'wrist-left' : 'wrist-right');
+      const local = new THREE.Matrix4(), back = new THREE.Vector3();
+      const neck = p.animationRig.jointsById.get('neck').node;
+      const knee = p.group.getObjectByName(side > 0 ? 'knee-right' : 'knee-left');
+      const rear = p.group.getObjectByName(side > 0 ? 'knee-left' : 'knee-right');
+      const push = shoes[side > 0 ? 0 : 1];
+      const tread = push.getWorldPosition(at.clone());
       const last = watched.map(node => node.getWorldQuaternion(new THREE.Quaternion()).normalize());
       for (let n = 0; n < 52; ++n) {
         tick({ moveX: side, jumpReleased: n === 0 });
@@ -167,16 +223,40 @@ await withSkateRuntime(async ({ server, scene, level, Player, CONST, THREE }) =>
             'keep the board slung until the next grip');
           assert.ok(forward.setFromMatrixColumn(chest.matrixWorld, 2).normalize().z < -.65, 'face the rungs');
         }
+        if (n === 1) assert.ok(push.getWorldPosition(at).distanceTo(tread) < .07, 'push off the last tread');
         if (n === 14) {
+          assert.ok((watched[1].getWorldPosition(at).x - watched[0].getWorldPosition(forward).x) * side > .25,
+            'head and shoulders lead the belt in both stances');
+          assert.ok(knee.getWorldPosition(at).y - rear.getWorldPosition(forward).y > .17,
+            'drive a knee up as the trailing leg extends');
           assert.ok((lead.getWorldPosition(at).x - p.pos.x) * side > .73, 'reach out with the leading glove');
           assert.ok(shoes[1].getWorldPosition(at).x - shoes[0].getWorldPosition(forward).x > 1.15,
-            'push into split legs');
+            'cover the gap with a long stride');
         }
-        for (const alpha of [.5, 1]) {
+        for (const alpha of [.25, .5, .75, 1]) {
           p.applyRenderInterpolation(alpha);
           presentation?.skate.constrainRenderPose();
           p.group.updateMatrixWorld(true);
-          watched.forEach((node, i) => {
+          // At the instant riding changes to climbing the two local
+          // transforms can cancel at ticks but swing through the spine
+          // midway. The centre of the deck should stay on his back.
+          back.lerpVectors(watched[0].getWorldPosition(at), neck.getWorldPosition(forward), .35);
+          at.set(0, top, 0).applyMatrix4(board.matrixWorld).sub(back);
+          forward.setFromMatrixColumn(chest.matrixWorld, 2).normalize();
+          assert.ok(at.dot(forward) < -.19 && at.length() < .38, 'deck stays outside the ribs');
+          // The sweeping glove and high truck both change sides. Check
+          // the fingers in the board's own frame, including between ticks.
+          toDeck.copy(board.matrixWorld).invert();
+          wrist.traverseVisible(mesh => {
+            if (!mesh.isMesh) return;
+            local.multiplyMatrices(toDeck, mesh.matrixWorld);
+            for (let i = 0; i < mesh.geometry.attributes.position.count; ++i) {
+              mesh.getVertexPosition(i, at).applyMatrix4(local);
+              if (Math.abs(at.x) < .19 && Math.abs(at.z) < .74 && at.y > 0 && at.y < top + .006)
+                assert.fail(`rear glove through deck at ${n} + ${alpha} moving ${side} in stance ${stance}`);
+            }
+          });
+          if (alpha === .5 || alpha === 1) watched.forEach((node, i) => {
             node.getWorldQuaternion(turn).normalize();
             const angle = last[i].angleTo(turn);
             assert.ok(angle < .31, `${node.name} turned ${angle} radians in half a step at ${n} + ${alpha}`);

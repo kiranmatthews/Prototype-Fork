@@ -60,5 +60,12 @@ export function legacyContactReplay(): boolean { return legacyContact || legacyS
 // A missed ladder in an old take must stay a miss. Air catches, carrying
 // a board and moving sideways all change where the next input is read.
 let legacyLadders = false;
-export function setLegacyLadderReplay(value: boolean): void { legacyLadders = value; }
+let spinIntoLadders = false;
+export function setLegacyLadderReplay(value: boolean, spin = value): void {
+  legacyLadders = value;
+  spinIntoLadders = spin;
+}
 export function legacyLadderReplay(): boolean { return legacyLadders || legacyContactReplay(); }
+// First-generation air catches still allowed Up to start a bare board
+// spin. That changes the landing if the rider steers away from the bar.
+export function ladderReachEnabled(): boolean { return !spinIntoLadders && !legacyLadderReplay(); }

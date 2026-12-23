@@ -1,4 +1,4 @@
-import type { BossPlate } from './encounter';
+import type { BossPlate } from './plate';
 
 // THE GANG'S PLATE: three faces beside the meter. They take the beating the meter counts: a black eye, a swollen one, and
 // then out cold. Drawn, no picture file.
@@ -96,20 +96,24 @@ export interface GangHurt { l: Hurt; r: Hurt; b: Hurt; }
 
 /** The three of them, for the boss meter's end. */
 export class GangPlate implements BossPlate {
-  readonly levelId = 'utu-boys';
+  readonly name = 'The Utu Boys';
   readonly wide = 1.42;
   readonly rounds = [4, 3, 3];
   constructor(private readonly hurt: Readonly<GangHurt>) {}
   /** (the big one is beside himself once he is on his own) */
   private get raging(): boolean { return this.hurt.l === 3 && this.hurt.r === 3; }
   get state(): string { const { l, r, b } = this.hurt; return `${l}${r}${b}`; }
-  paint(c: CanvasRenderingContext2D, height: number): void {
-    const { l, r, b } = this.hurt;
-    c.save(); c.scale(height / 100, height / 100);
+  paint(size: number): HTMLCanvasElement {
+    const { l, r, b } = this.hurt, canvas = document.createElement('canvas');
+    canvas.width = Math.round(size * this.wide); canvas.height = size;
+    const c = canvas.getContext('2d');
+    if (!c) return canvas;
+    c.save(); c.scale(size / 100, size / 100);
     const disc = c.createRadialGradient(71, 40, 6, 71, 52, 50); disc.addColorStop(0, '#ffc06a'); disc.addColorStop(.55, '#b8413a'); disc.addColorStop(1, '#3a1526');
     c.beginPath(); c.arc(71, 51, 45, 0, Math.PI * 2); c.fillStyle = disc; c.fill(); c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); c.lineWidth = 3.4; c.strokeStyle = '#b9bec8'; c.stroke();
     head(c, 'brute', 71, 47, 30, b, this.raging && b < 3);
     head(c, 'lash', 27, 71, 19.5, l, false); head(c, 'torch', 115, 71, 19.5, r, false);
     c.restore();
+    return canvas;
   }
 }

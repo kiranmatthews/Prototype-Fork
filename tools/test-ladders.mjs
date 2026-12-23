@@ -62,10 +62,39 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
   assert.equal(front.count, 5);
   front.feet(0, p.pos);
   p.prevPos.copy(p.pos);
+  const world = key => p.group.getObjectByName(key).getWorldPosition(new THREE.Vector3());
   for (const direction of [1, -1]) {
     advance(0, direction);
     assert.equal(p.heldLadder, front);
-    for (let n = 0; n < 190 && p.heldLadder; n++) advance(0, direction);
+    const steps = new Set();
+    for (let n = 0; n < 190 && p.heldLadder; n++) {
+      advance(0, direction);
+      const grip = p.ladderGrip;
+      if (!grip) continue;
+      const { mount, pull, landing } = grip;
+      if (mount > .61 && mount < .76) {
+        assert.ok(Math.abs(world('socket-foot-right').y) < .012, 'one shoe still carrying weight on the floor');
+        assert.ok(world('socket-foot-left').y > .33, 'opposite knee lifting toward the odd first step');
+        steps.add('floor');
+      }
+      if (pull > .32 && pull < .38) {
+        const hold = front.at(front.len, new THREE.Vector3(), -.365);
+        assert.ok(world('socket-grip-left').distanceTo(hold) < .01, 'support fingers stay on the top bar');
+        assert.ok(world('wrist-left').y > hold.y + .12, 'palm turns over the bar to push down');
+        assert.ok(world('head').sub(world('hips')).dot(front.out) < -.38, 'shoulders lean over the support');
+        const last = front.at(front.len - front.pitch, new THREE.Vector3(), -.224);
+        assert.ok(world('socket-foot-left').distanceTo(last) < .105, 'push off the last foothold');
+        steps.add('press');
+      }
+      if (pull > .68 && pull < .73) {
+        const shoe = landing.clone().addScaledVector(front.right, .2);
+        assert.ok(world('socket-foot-right').distanceTo(shoe) < .012, 'one shoe planted on the deck');
+        assert.ok(world('socket-foot-left').y > landing.y + .11, 'other shoe still clearing the lip');
+        assert.ok(world('hips').y < landing.y + .88, 'bend over the planted knee');
+        steps.add('step');
+      }
+    }
+    assert.equal(steps.size, 3, 'support the body through all three transfers in both directions');
     assert.ok(p.grounded && Math.abs(p.pos.y - (direction === 1 ? 3.6 : 0)) < .02);
   }
 
@@ -73,13 +102,42 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
   // Start on the foot that touched down, then turn through the first step.
   const facing = p.bodyGroup.quaternion.clone();
   const startTurn = facing.clone(), exitZ = p.pos.z;
+  const toe = world('socket-toe-left');
   for (let n = 0; n < 24; ++n) {
     advance(0, -1);
+    if (n < 4) assert.ok(world('socket-toe-left').distanceTo(toe) < .045,
+      'pivot on the shoe which came down from the last rung');
+    if (n === 3) assert.ok(world('socket-foot-right').y > .09, 'lift the other foot into the turn');
     const delta = facing.angleTo(p.bodyGroup.quaternion);
     assert.ok(delta < .38, `rung to walk turned ${delta} rad on tick ${n}`);
     facing.copy(p.bodyGroup.quaternion);
   }
   assert.ok(facing.angleTo(startTurn) > 3 && p.pos.z > exitZ + .4, 'walk away without pausing');
+
+  // Test a slight bias which reverses the half-turn, then both diagonals.
+  // The last rung still chooses the supporting shoe as the player steers.
+  for (const steer of [-.05, -1, 1]) {
+    p.respawn(stock, true);
+    front.feet(0, p.pos);
+    p.prevPos.copy(p.pos);
+    for (let n = 0; n < 36; ++n) advance(0, 1);
+    assert.equal(p.heldLadder, front);
+    for (let n = 0; n < 76 && p.heldLadder; ++n) advance(0, -1);
+    assert.ok(!p.heldLadder && p.grounded);
+    const planted = world('socket-toe-left');
+    for (let n = 0; n < 3; ++n) {
+      advance(steer, -1);
+      assert.ok(world('socket-toe-left').distanceTo(planted) < .045, `pivot while steering ${steer}`);
+    }
+    assert.ok(world('socket-foot-right').y > .075, `step clear while steering ${steer}`);
+    // A raised heel can swing into the lowest bar as the run takes over.
+    for (let n = 3; n < 20; ++n) {
+      advance(steer, -1);
+      const shoe = world('socket-foot-left');
+      if (shoe.y > .31) assert.ok(shoe.sub(front.anchor).dot(front.out) > .10,
+        `lift the trailing shoe clear of the rung while steering ${steer}`);
+    }
+  }
 
   const entry = findLevel('side-pipe-lab');
   assert.ok(normalizeCustomLevelData(structuredClone(entry.data)));
@@ -107,8 +165,35 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
       assert.ok(Math.abs(ladder.pitch - .7) < 1e-6);
     }
     const socket = new THREE.Vector3(), point = new THREE.Vector3(), offset = new THREE.Matrix4();
+    const gripDepths = () => ['left', 'right'].map(side => p.group.getObjectByName('socket-grip-' + side).position.z);
+    const ordinary = gripDepths();
     const planted = new Set();
     const previous = new Map();
+    // A pinned sole socket can still put the toe through the bar on
+    // the return stroke. Check both actual shoes on the steel frame.
+    const shoes = ['left', 'right'].map(side => p.group.getObjectByName('ankle-' + side));
+    const tread = new THREE.Vector3();
+    let shoeChecks = 0;
+    function checkSoles(grip) {
+      for (const ankle of shoes) {
+        ankle.updateWorldMatrix(true, true);
+        ankle.traverseVisible(mesh => {
+          if (!mesh.isMesh || mesh.userData.characterRenderProxy) return;
+          const count = mesh.geometry.attributes.position.count;
+          for (let i = 0; i < count; ++i) {
+            mesh.getVertexPosition(i, tread).applyMatrix4(mesh.matrixWorld);
+            if (tread.y < LADDERS.floor - .006)
+              assert.fail(ankle.name + ' below the floor during mount ' + grip.mount);
+            tread.sub(fixed.anchor);
+            const row = Math.round(-tread.y / fixed.pitch);
+            if (row >= 0 && row < fixed.count && Math.abs(tread.y + row * fixed.pitch) < .055 &&
+                Math.abs(tread.dot(fixed.right)) < fixed.halfWidth && Math.abs(tread.dot(fixed.out)) < .075)
+              assert.fail(ankle.name + ' inside rung at stride ' + grip.stride);
+          }
+          shoeChecks += count;
+        });
+      }
+    }
     let worstDeck = 0, worst = 0, largestStep = 0;
     const tick = (moveX = 0, moveY = 0, button = {}) => {
       p.step(dt, makeInput({ moveX, moveY, ...button }), level);
@@ -117,6 +202,7 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
       p.commitRenderStep(level);
       assert.ok(Math.abs(p.pos.z) < .05 && p.state !== 'dead', 'stay on the play plane');
       const grip = p.ladderGrip;
+      if (grip?.ladder === fixed && grip.pull === 0 && !grip.spin && !grip.charge) checkSoles(grip);
       if (grip && grip.age > .28 && grip.mount === 1) {
         for (const key of ['hips', 'head', 'socket-foot-left', 'socket-foot-right', 'socket-grip-left', 'socket-grip-right']) {
           p.group.getObjectByName(key).getWorldPosition(socket);
@@ -130,6 +216,14 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
         }
         if (grip.pull === 0) checkContacts(grip.ladder);
       } else previous.clear();
+      if (grip?.exitSide && grip.pull > .32 && grip.pull < .45) {
+        const { ladder, exitSide } = grip;
+        const side = exitSide > 0 ? 'right' : 'left';
+        ladder.at(ladder.len, point, exitSide * ladder.halfWidth);
+        point.y += ladder.rope ? .073 : .41;
+        assert.ok(world(`socket-grip-${side}`).distanceTo(point) < .012, 'load the corner while stepping around it');
+        assert.ok(world(`wrist-${side}`).y > point.y + .12, 'corner supports the wrist');
+      }
       if (grip?.pull >= .74 && grip.age >= .23) {
         const side = grip.leadingSide === 1 ? 'right' : 'left';
         p.group.getObjectByName(`socket-foot-${side}`).getWorldPosition(socket);
@@ -170,7 +264,15 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
     until(() => held(fixed), 0, 1, 'catch the fixed ladder');
     until(() => p.ladderGrip.stride >= 1, 0, 1, 'take the first step');
     const first = p.ladderGrip.height;
-    for (let i = 0; i < 30; i++) tick(0, 1);
+    const bar = LADDERS.floor + (Math.floor(p.ladderGrip.stride) + 4) * fixed.pitch;
+    let hooks = 0;
+    for (let i = 0; i < 30; i++) {
+      tick(0, 1);
+      const glove = Math.max(world('socket-grip-left').y, world('socket-grip-right').y);
+      const shoe = Math.max(world('socket-foot-left').y, world('socket-foot-right').y);
+      if (glove > bar + .08 && shoe < bar - 2 * fixed.pitch - .12) hooks++;
+    }
+    assert.ok(hooks >= 2, 'hook over the next bar before the shoe finishes its step');
     assert.ok(Math.abs(p.ladderGrip.height - first - fixed.pitch) < 1e-6,
       'one rung per half second at full stick');
     for (let i = 0; i < 12; i++) tick(0, 1);
@@ -192,11 +294,36 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
       }
     }
     assert.ok(breath > .008 && breath < .04 && atRest.distanceTo(p.pos) < 1e-6);
+    assert.ok(shoeChecks > 0, 'visible shoes checked in motion');
+    const closed = gripDepths();
+    assert.ok(closed.every(z => z < 0), 'rung sits inside both curled gloves');
+    p.enterAnimationPreview();
+    assert.deepEqual(gripDepths(), ordinary, 'Studio owns the unmodified hand sockets');
+    p.resetAnimationPreview();
+    p.exitAnimationPreview();
+    assert.deepEqual(gripDepths(), closed, 'restore the grip on returning to the ladder');
     for (let i = 0; i < 22; i++) tick(0, -1);
     assert.ok(p.pos.y < atRest.y - .4);
     until(() => on(LADDERS.top), 0, 1, 'step onto the landing');
     until(() => held(fixed), 0, -1, 'take the fixed ladder back from the deck');
     until(() => on(LADDERS.floor), 0, -1, 'step down from the fixed ladder');
+    // Releasing immediately and reversing a tick later must not flash
+    // a fully extended pose between two grounded frames.
+    for (const ticks of [1, 2]) {
+      for (let i = 0; i < 16; i++) tick();
+      assert.deepEqual(gripDepths(), ordinary, 'the next grounded pose retains the ordinary hand sockets');
+      const center = () => world('socket-head-visual-center').sub(p.pos);
+      let previous = center();
+      for (const direction of [1, -1]) {
+        for (let i = 0; i < ticks; i++) {
+          tick(0, direction);
+          const now = center();
+          assert.ok(previous.distanceTo(now) < .16, 'a short tap carries the drawn pose through the reversal');
+          previous = now;
+        }
+        assert.ok(direction > 0 ? held(fixed) : on(LADDERS.floor), 'tap on and off the first rung');
+      }
+    }
     until(() => held(fixed), 0, 1, 'remount from the floor');
     until(() => p.ladderGrip.pull > .34, 0, 1, 'pull over the lip');
     until(() => p.ladderGrip.pull === 0, 0, -1, 'reverse the transfer without changing feet');
@@ -235,6 +362,43 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
     until(() => on(LADDERS.floor), 0, 0, 'land on the practice floor');
     p.respawn(level, true);
     assert.equal(p.heldLadder, null);
+    // Approach the same bar from opposite running strides. An older
+    // recording uses a different catch envelope but still needs the
+    // incoming palm and elbow, even on the very first climbing tick.
+    const { setLegacyLadderReplay } = await server.ssrLoadModule('/src/boardRulesPolicy.ts');
+    const arm = side => {
+      const wrist = world('wrist-' + side);
+      return {
+        wrist: wrist.clone().sub(p.pos), elbow: world('elbow-' + side).sub(p.pos),
+        glove: wrist.lerp(world('socket-grip-' + side), .55),
+      };
+    };
+    const hands = () => [arm('left'), arm('right')];
+    try {
+      for (const legacy of [false, true]) for (const sign of [-1, 1]) {
+        setLegacyLadderReplay(legacy);
+        const position = new THREE.Vector3(LADDERS.fixed - sign * 4, LADDERS.floor + .05, 0);
+        p.respawn(level, true, false, { position, heading: new THREE.Vector3(1, 0, 0) });
+        for (let n = 0; n < 19; ++n) tick();
+        for (let n = 0; n < 44; ++n) tick(sign);
+        for (let n = 0; n < 9; ++n) tick();
+        let before = hands();
+        for (let n = 0; n < 17; ++n) {
+          tick(0, 1);
+          assert.ok(held(fixed), 'running turn onto steel');
+          const after = hands();
+          const head = world('socket-head-visual-center');
+          assert.ok(after[0].glove.distanceTo(after[1].glove) > .52, 'keep both gloves apart through the turn');
+          for (let i = 0; i < 2; ++i) {
+            const tag = ' on mount tick ' + n + ' from ' + sign + (legacy ? ' in playback' : '');
+            assert.ok(after[i].wrist.distanceTo(before[i].wrist) < (n ? .30 : .065), 'carry the incoming wrist' + tag);
+            assert.ok(after[i].elbow.distanceTo(before[i].elbow) < (n ? .23 : .065), 'no elbow reversal' + tag);
+            assert.ok(after[i].glove.distanceTo(head) > .51, 'open the glove outside the skull' + tag);
+          }
+          before = after;
+        }
+      }
+    } finally { setLegacyLadderReplay(false); }
     // A 5.6 m recording must still reach the deck on tick 140. Otherwise
     // the stick meant to cross to the rope frame stops the ascent instead.
     const { LadderGrip } = await server.ssrLoadModule('/src/ladder.ts');
@@ -253,4 +417,4 @@ await withSkateRuntime(async ({ server, THREE, CONST, Level, scene, player: p, l
   } finally {
     level.dispose();
   }
-}, { animationScheme: 'D', levelEntry: practiceWall });
+}, { animationScheme: process.env.GAMEPLAY_ANIMATION_SCHEME ?? 'D', levelEntry: practiceWall });

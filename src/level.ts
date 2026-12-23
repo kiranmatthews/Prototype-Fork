@@ -115,6 +115,7 @@ import { Halfpipe } from "./halfpipe";
 import { ParkSurfaceIndex } from "./parkSurfaceIndex";
 import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
+import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
 import { legacyBoardRulesReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
@@ -165,6 +166,7 @@ import { SkateCollectathon } from './skateCollectathon';
 import type { BossEncounter } from './boss/encounter';
 import { TitanEncounter } from './boss/titanEncounter';
 import { UtuEncounter } from './boss/utuEncounter';
+import { GorgonEncounter } from './boss/gorgonEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
 import { JungleAssetKit, JUNGLE_ASSET_KINDS, JUNGLE_ASSET_LABELS, isJungleAsset, addJungleDapple, jungleAssetMatrix, GREYBOX_SCENERY_COLOUR } from "./jungleAssets";
@@ -1071,6 +1073,7 @@ export interface CustomComponent {
   fog?: boolean; // mesh: explicit material fog participation
   color?: string; // '#rrggbb' tint for surfaces, rocks, pits and procedural thorns
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
+  paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
   grp?: number; // innermost editor group id — groups wire '!' crates to their outlines
@@ -1337,10 +1340,11 @@ export interface CustomLevelData {
   /** Periodic vertical cell; authored collision stays clear of its seam. */
   verticalLoop?: VerticalLoopData;
   /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
-   * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'utu-boys': the side-on fight on a slab
+   * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
+   * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
    * three bikers drag down a highway (src/boss/utuEncounter.ts). A boss's rounds start at the level's checkpoints,
    * in order. */
-  encounter?: 'titan' | 'utu-boys';
+  encounter?: 'titan' | 'gorgon' | 'utu-boys';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -1348,6 +1352,9 @@ export interface CustomLevelData {
   /** A park of the archived Shopify skate build (shopifyParkLevel.ts): its own ground, rails, copings and
    * picture arrive after the level is built, and the components here only add to them. */
   shopifyPark?: string;
+  /** A course of its own drawn as one of those parks (shopifySet.ts): that park's picture stands beside it, its sky, sea,
+   * toon light and ink are the whole level's, and every component with a `paint` is clad in its surfaces. Picture only. */
+  shopifySet?: ShopifySetData;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
@@ -2902,7 +2909,7 @@ const LEVEL_DATA_KEYS = new Set([
   'encounter', 'kiteTow',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce", "legacyBounce",
@@ -2913,7 +2920,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
-  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "dir", "gemColour",
+  "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
   "layer", "grp", "lk", "nm", "trafficRoad", "materialStyle", "castShadow", "emissive", "opacity", "fog", "vertices", "indices", "normals", "uvs", "colors", "doubleSided", "smoothCollision", "breakable", "breakGroup", "beachSand", "loopRadius", "loopOffset", "loopKind", "loopSide", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "swimDepth",
 ]);
 const hasOnlyKeys = (value: object, keys: ReadonlySet<string>): boolean =>
@@ -3185,7 +3192,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'utu-boys') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -3198,6 +3205,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (source.skateReference !== undefined && (!source.skatepark || !validSkateReference(source.skateReference))) return null;
   if (source.shopifyPark !== undefined &&
       (typeof source.shopifyPark !== "string" || !SHOPIFY_PARKS.has(source.shopifyPark) || !source.skatepark)) return null;
+  // (a park and a set are two ways to wear the same picture: a level has one or the other)
+  if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
   for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
@@ -3517,6 +3526,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (!Number.isSafeInteger(component.layer) || component.layer < 0 || component.layer > MAX_EDITOR_ID)
     )
       return null;
+    if (component.paint !== undefined && (!wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
@@ -4673,6 +4683,10 @@ export class Level {
   parkRevision = 0;
   /** The Shopify park this level is built from, where its data names one. */
   shopifyPark: ShopifyParkLevel | null = null;
+  /** The Shopify park this course is dressed as, where its data asks for one. */
+  shopifySet: ShopifySet | null = null;
+  /** Whether the frame is drawn in the archived build's toon light and ink. */
+  get shopifyLook(): boolean { return !!this.shopifyPark || !!this.shopifySet; }
   /** The park's ground has not arrived yet: nothing may be stepped over the hole where it will be. */
   get parkPending(): boolean { return this.shopifyPark?.pending === true; }
   meshCopings: MeshCopings | null = null;
@@ -5958,6 +5972,7 @@ export class Level {
     else if (entry.id === "beachfront") this.buildUnityBeachfront();
     else this.buildJungle(); // "jungle": the enclosed corridor course
     if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
+    else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
@@ -5985,7 +6000,10 @@ export class Level {
     this.sealVertBacks(); // every pipe is placed by now, so shared ridges are known
     // Legacy native slabs add inset curbs before the whole course is known.
     // Apply the same travel test here once all zones and camera nodes exist.
-    this.rails = this.rails.filter(rail => !rail.object.userData.automaticCurb ||
+    // Terrain berm lips carry the automaticCurb tag too, but only so nobody
+    // tightrope-walks them. They are authored with their strip and run along
+    // it, so they stay grindable whichever way the strip is turned.
+    this.rails = this.rails.filter(rail => !rail.object.userData.automaticCurb || this.terrainRails.has(rail) ||
       this.edgeFollowsTravel(rail.points[0], rail.points[rail.points.length - 1]));
     this.buildSystemicSurfaceEdgeRails();
     for(const edge of this.ropeBridges.edges){this.surfaceEdgeRails.push(edge.rail);this.surfaceEdgeOwners.set(edge.rail,edge.owner);}
@@ -8215,6 +8233,7 @@ export class Level {
 
     this.buildCustomComponents(data);
     if (data.shopifyPark) this.shopifyPark = new ShopifyParkLevel(this, this.root, data.shopifyPark);
+    if (data.shopifySet) this.shopifySet = new ShopifySet(this.root, data, data.shopifySet);
     if (!EDITOR_BUILD) {
       this.carlisleCones=createCarlisleCones(this.root,data);
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
@@ -9569,6 +9588,7 @@ export class Level {
     this.carlisleCones?.dispose();this.carlisleCones=null;
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
     this.shopifyPark?.dispose();this.shopifyPark=null;
+    this.shopifySet?.dispose();this.shopifySet=null;
     this.tribalTrampolines?.dispose();this.tribalTrampolines=null;
     this.ropeTrampolines?.dispose();this.ropeTrampolines=null;
     this.shopifyTrampolines?.dispose();this.shopifyTrampolines=null;
@@ -10680,6 +10700,7 @@ export class Level {
     this.carlisleCones?.update(dt,this.playerPos);
     this.carlisleShipyard?.update(dt,this.playerPos);
     this.shopifyPark?.update(dt);
+    this.shopifySet?.update(dt);
     this.tribalTrampolines?.update(dt);
     this.ropeTrampolines?.update(dt);
     this.shopifyTrampolines?.update(dt);
@@ -17681,7 +17702,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
 
@@ -21274,6 +21295,15 @@ export class Level {
     this.startWarpPosition=new THREE.Vector3(spawn.x,floor+WARP_PAD_TOP,spawn.z);
     spawn.copy(this.startWarpPosition).y+=.12;
     this.currentSpawn.copy(spawn);
+  }
+
+  /** A chase ends wherever it got to: the finish, and the results' stage with it, are brought to that spot. Returns
+   * where it stood. */
+  moveFinish(x: number, y: number, z: number): { x: number; y: number; z: number } | null {
+    const gate = this.gateSpec; if (!gate) return null;
+    this.finishBox.translate(new THREE.Vector3(x - gate.x, y - gate.y, z - gate.z));
+    this.gateSpec = { x, y, z };
+    return gate;
   }
 
   private finishGate(deckY: number, z: number, cx = 0, yawDeg = 0): void {

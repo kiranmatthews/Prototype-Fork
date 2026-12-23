@@ -227,7 +227,7 @@ export class UtuEncounter implements BossEncounter {
   // ---- what the game reads ---------------------------------------------------------------------------------------
 
   get phase(): number { return this.round; }
-  get mood(): EncounterMood { return this.road.light.mood; }
+  get lighting(): EncounterMood { return this.road.light.mood; }
   get checkpointStop(): number { return this.finale ? 3 : this.round - 1; }
 
   scaleTime(dt: number): number {

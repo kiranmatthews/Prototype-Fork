@@ -7,7 +7,8 @@ import { trampolineSurfacePresentations } from './trampolineSurface';
 import type { CustomLevelData } from './level';
 
 /**
- * THE TOON TRAMPOLINE: every trampoline in a park of the archived Shopify skate build (a level with `shopifyPark`), in
+ * THE TOON TRAMPOLINE: every trampoline in a park of the archived Shopify skate build (a level with `shopifyPark`, or a
+ * course dressed as one: `shopifySet`), in
  * that park's own look instead of the rope trampoline's timber and knots.
  *
  * A fat round cushion in the pad's own colour (the component's `color`), a dark bed with a pale ring and spot to aim
@@ -157,7 +158,7 @@ class ShopifyTrampolines {
 
 /** Dress, in a Shopify park's toon look, every trampoline of the course that nothing else has dressed. */
 export function createShopifyTrampolines(data: CustomLevelData, ground: THREE.Object3D[]): ShopifyTrampolines | null {
-  if (!data.shopifyPark) return null;
+  if (!data.shopifyPark && !data.shopifySet) return null;
   const plain = ground.some(object => object.userData.trampolineBounce !== undefined && !trampolineSurfacePresentations.has(object)
     && plainSpring(data.components[object.userData.editorIdx]));
   return plain ? new ShopifyTrampolines(data, ground) : null;

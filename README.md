@@ -7,6 +7,7 @@ This is the Codex/sol fork of
 - [All labs, tuning panels & tools](https://kiranmatthews.github.io/Prototype-Fork/labs/)
 - [Original level-authoring experiment (archived)](docs/CODEX_LEVEL_EXPERIMENT.md)
 - [Iteration log](docs/LEVEL_ITERATIONS.md)
+- [Unreal handover for ladders, rigging and vert](docs/UNREAL_LADDER_HANDOVER.md) includes 14 reproducible climbs, contact measurements and two flat landings.
 - [Skater motion and interaction reference](docs/SKATER_MOTION.md) lists playable examples, contact rules and the source for each transition.
 - [Gameplay design bible](docs/GAMEPLAY_DESIGN_BIBLE.md) covers level-authoring decisions, component measurements and playable recipes. Agents consult its gap-design guidance only for an explicit request to create a new section or level from scratch. [Evidence and footnotes](docs/GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md)
 - [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.
@@ -181,6 +182,18 @@ Direct link: `?playtest&level=side-platform-lab`. See
 [docs/SIDE_PLATFORM_LAB.md](docs/SIDE_PLATFORM_LAB.md); `npm run
 check:side-platform` plays every station and the whole course with the real
 player.
+
+`Pier Pressure` strings what the two labs teach into one ride, all of it to one
+beat, dressed as the Shopify Beach. A side-scrolling front of halfpipes, where
+each jump out of a pipe is caught by something else (a net, a rope ladder, a
+rail, then three of them in a row), runs round a bend on a rail into a pier
+ridden with the camera behind. A second rail turns it side-on again for a climb
+of 95 m by whatever hangs: cargo nets, rope swings, swinging ladders, the chains
+of the pendulums, a tower of nets and a shaft to kick up. The fruit hangs where
+a clean ride takes it on the half beat. Direct link:
+`?playtest&level=pier-pressure`. See
+[docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
+rides it with the real player and measures its rhythm.
 
 `Jungle Cliff` is an authorized clean-room layout reconstruction from
 Kraftpaper's NST Maker mod: a winding jungle climb, west-facing cliff traverse,

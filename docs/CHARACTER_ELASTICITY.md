@@ -75,21 +75,24 @@ See [Skater motion](SKATER_MOTION.md) for timing and the port checklist.
 
 ## Rungs, wall contact and pit falls
 
-For a [ladder](../src/animation/ladderPose.ts), move the hips through the
-weight shift before solving the wrists and ankles. Lift the moving shoe
-out around each rung. Keep the opposite shoe and a hand on the moving
-frame until their next reach. The same grip sequence follows the sway
-of the rope version. At the top, push through the last planted foot as
-the hands release in sequence.
+On a [one-handed catch](../src/animation/ladderCatch.ts), let the hips swing
+past the first glove and drop before the second glove reaches. Limit the dip
+when a shoe can push off the floor. On a board, scoop the near rail with
+the free hand. Keep the deck rigid through the rebound.
 
-On [ship rigging](../src/animation/ladderTraverse.ts), lead across with the
-near hand, transfer the weight and then gather the trailing pair. Allow a
-settled breath at rest without sliding the holds. A last-glove catch extends
-one arm and drops the hips before the second glove reaches. A charged leap
-compresses against planted hands and feet. Keep the carried board rigid
-through those changes in length. A [ladder leap](../src/animation/ladderLeap.ts)
-toward a reachable neighbour opens the leading glove before contact. Keep the
-chest facing the climbing surface until the new hold can take the weight.
+During the [climb](../src/animation/ladderClimb.ts), shift weight through
+the planted leg before lifting the other shoe around its rung. Keep a hand
+and the opposite shoe on the moving frame. On [ship rigging](../src/animation/ladderRigging.ts),
+lead across with the near hand and make room for the foot beside the knot.
+Let the chest breathe at rest without sliding the holds.
+
+Load the [jump](../src/animation/ladderCharge.ts) against planted hands and
+feet. Carry that compression through the first push. On a [leap](../src/animation/ladderLaunch.ts)
+toward a reachable neighbour, keep the chest facing the climbing surface until
+the new hold takes the weight. At a [platform](../src/animation/ladderLandings.ts),
+push through the last planted foot as the hands release in sequence.
+See [climbing contacts](SKATER_MOTION.md#climbing-contacts-for-the-port)
+for the timing and order of the solves.
 
 On a [wallride](../src/skateWallrideMotion.ts), the wheels take the load.
 The waist follows, with the forearms 35 ms behind it. Ease through a

@@ -152,8 +152,8 @@ export interface ReplayFile {
   boardClimbPolicy?: 1;
   /** Crate outcomes, ladder and pit timing, slope recovery and fakie board ends. */
   contactMotionPolicy?: 1;
-  /** Mid-air ladder catches, rigging travel and retaining the equipped board. */
-  ladderPolicy?: 1;
+  /** 1 adds catching and rigging. 2 reserves Up for a reachable ladder during an ollie. */
+  ladderPolicy?: 1 | 2;
   /** Board double jumps, vert release timing and exits over gaps. */
   boardEjectPolicy?: BoardEjectPolicy;
   /** On-foot jumps keep stick magnitude, and walks respect steps and corners. */
@@ -220,7 +220,7 @@ export function isReplayFile(value: unknown): value is ReplayFile {
   if (value.sideSpinPolicy !== undefined && value.sideSpinPolicy !== 1) return false;
   if (value.boardClimbPolicy !== undefined && value.boardClimbPolicy !== 1) return false;
   if (value.contactMotionPolicy !== undefined && value.contactMotionPolicy !== 1) return false;
-  if (value.ladderPolicy !== undefined && value.ladderPolicy !== 1) return false;
+  if (value.ladderPolicy !== undefined && value.ladderPolicy !== 1 && value.ladderPolicy !== 2) return false;
   if (value.trampolinePolicy !== undefined &&
       (typeof value.trampolinePolicy !== 'number' || !Number.isInteger(value.trampolinePolicy) ||
        value.trampolinePolicy < 1 || value.trampolinePolicy > TRAMPOLINE_POLICY)) return false;
@@ -454,7 +454,7 @@ export class Recorder {
       sideSpinPolicy: 1,
       boardClimbPolicy: 1,
       contactMotionPolicy: 1,
-      ladderPolicy: 1,
+      ladderPolicy: 2,
       boardEjectPolicy: BOARD_EJECT_POLICY,
       footMovementPolicy: 1,
       footStridePolicy: 1,
@@ -527,7 +527,7 @@ export class Replayer {
     setLegacySideSpinReplay(data.sideSpinPolicy !== 1);
     setLegacyBoardClimbReplay(data.boardClimbPolicy !== 1);
     setLegacyContactReplay(data.contactMotionPolicy !== 1);
-    setLegacyLadderReplay(data.ladderPolicy !== 1);
+    setLegacyLadderReplay(data.ladderPolicy === undefined, data.ladderPolicy !== 2);
     setBoardEjectReplayPolicy(data.boardEjectPolicy ?? 0);
     setLegacyFootMovementReplay(data.footMovementPolicy !== 1);
     setLinearStrideReplay(data.footStridePolicy !== 1);

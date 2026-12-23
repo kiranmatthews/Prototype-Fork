@@ -19415,3 +19415,113 @@ For a frame comparison, use the deck origin as the height reference. In both fla
 The course bots finished both 832 m routes, taking 147.7 s in side view and 144.2 s going forward. Each completed seven flat exits and three spine transfers. Both animation rigs passed 5,094 ticks of [ladder actions](../tools/test-ladder-actions.mjs) each, with the return jump checked against the steel posts, caps and bolts between fixed steps.
 
 In the production build at MAX/native (1920 × 1080), both labs loaded from the menu with supported spawns. Both passed the climbing routes, F spin and regrip, Space charge and directional release, all 12 checkpoint warps, a one-life pit respawn at the active checkpoint and the finish gate. Neither browser run logged a console error. The return jump refinement brought the local release to 956,469,145 bytes.
+
+## 2026-12-22 — Weight, reach and recovery on ladders
+
+**The first local production build took 234 minutes** (06:20:04–10:13:43 UTC) and passed the release check at 956,536,704 bytes for 3,382 files.
+
+On foot, hold Up through a charged jump to reach higher on the same ladder. One knee drives up as the opposite hand opens. The first glove takes the load and the hips swing below it. On a low catch the shoe can push against the floor. A leap across the aisle leads with the near shoulder. Steer away to cancel the reach. A jump into open space keeps the flip.
+
+An ollie toward a ladder now gives Up to the reaching hand while the rung is in range. The free hand guides the rail around the hip. Start a spin or hold Jump during that sweep to see the wrist roll off the deck early. The [port notes](SKATER_MOTION.md#climbing-contacts-for-the-port) describe the sequence from the approach through the landing.
+
+On steel and rope the moving leg comes around the bar while the other supports the hips. The net adds sideways steps beside the knots. At a landing the shoe and hands use the edge of the actual platform. Climbing back down to the floor transfers weight onto the forefoot for the turn away.
+
+The [ladder controls](../tools/test-ladder-actions.mjs) passed 7,133 fixed ticks on each animation rig. The [mounted tests](../tools/test-ladder-board.mjs) passed 2,096 ticks per rig. The spin reached a 2.13 m span and the full charge lowered the hips 30 cm in the [pose test](../tools/test-ladder-pose.mjs).
+
+On a running mount the gloves turn toward the steel from the last stride. The trailing heel tucks clear of the bottom bar as the rider steps away. Near the top a double jump can reach around the post and catch the deck with both gloves. The [catch test](../tools/test-air-catches.mjs) checks clearance on the way up and the position of both hands on the lip.
+
+New takes use ladder policy 2. The original 20,029-tick Side Pipe Lab recording kept its positions, facing, speed, stances, supports and bails. As the rider caught the moving ladder at tick 5,869, head travel over one tick dropped from 73 cm before the replay work to 1.5 cm.
+
+The final build passed the release check at 11:23 UTC with 3,382 files and 956,539,780 bytes. In the production game at MAX/native (1920 × 1080), both labs opened from the menu with a supported spawn. Both passed the F spin and regrip, Space charge and directional release, all 12 checkpoint warps, pit respawn and finish gate with no console errors. The forward test also caught the steel frame twice in one jump sequence and crossed from steel to rope on the board. On the side route the rider crossed the net, stepped onto the deck and turned back to descend.
+
+## 2026-12-22 — Pier Pressure: a side view, a pier into the screen and a climb, all to one beat
+
+**Prompt to the first complete ride took 170 minutes** (11:22–14:12 UTC), to the first local production build 275 minutes (15:57 UTC) and to the final one 435 minutes (18:37 UTC). That one passed the release check at 956,590,393 bytes for 3,382 files.
+
+- **Brief:** a new level that begins as a side-scroller, curves into forward-camera platforming and ends as a side-scroller that climbs hard, with ladders, rope swings and swinging rope and grid ladders. Halfpipes and transfers at the core, everything strung together, the attention on rhythm, the art and shaders of the Shopify Beach.
+- **Level:** `pier-pressure` ([src/levels/pier-pressure.ts](../src/levels/pier-pressure.ts), [design notes](PIER_PRESSURE.md)), 22 phrases over about 1,015 m, 16 checkpoints, 95 m of climb, 139 s ridden clean. The front has one tune, out of a pipe over its far lip, and what catches him there changes every verse: a net, a rope ladder, a rail, then net, ladder and net in a row. A rail carries him round a bend into the screen for the pier (slalom rails, ropes, a zig-zag of nets, a wave of balls, a harbour wall climbed from ladder to ladder), and another one back out for the climb.
+- **Rhythm:** one beat is 28 steps, and every swing, gap, throw and kick is a multiple of it. A scripted player ([tools/pier-pressure-bot.mjs](../tools/pier-pressure-bot.mjs)) rides the course with the real physics and prints the beats between its accents, and the parts were moved until those came out as wholes and halves. The 231 fruit are read off its ride: each is touched on a half beat, 0.4 steps off on the average and 4 (67 ms) at the most.
+- **Forgiveness:** the same player then rode every phrase that swings from eight points of its round, and the whole course with every button 8 steps (0.13 s) late. That moved more parts than the clean ride had: the ladders between two pipes hang nearer the lip, the still ladder out of the climb's pipes is taller than the best swing throws him, the slalom's rails run on past the place to hop off them, two nets as wide as the pipe lie end to end under the ropes on the pier, and pipes across the pier are wider than its decks. With late hands he now gets to the gate in 154 s with all of the fruit. The swings were set again after that, so that a clean ride meets them on their way in; he is never still for a whole beat.
+- **Look:** any course can now be dressed as a Shopify park. `shopifySet` on a level stands that park's picture beside it and draws the whole frame in its toon light and ink; `paint` on a component clads it in the park's surfaces, its banner patterns among them ([src/shopifySet.ts](../src/shopifySet.ts)). It is picture only: contact, sound and collision stay the component's own.
+- **Browser:** in the production build at MAX/native (1920 × 1080) the level opened from the MENU after another one, with a supported spawn. L went through all 16 checkpoints and K back, and a fall off the pier cost one life and ended at the same checkpoint. The scripted player rode the page from the spawn to the gate with 231 of 231 fruit and all 8 boxes. The views came to 104–423 draw calls and 0.81–1.28 M triangles, with no console errors.
+- **Checks:** `npm run check:pier-pressure` (new, about 80 s) and `check:levels` passed on the final level. Passed before the last round of changes, which touched only the level, its scripted player and its test: `check:side-pipe`, `check:side-platform`, `check:rope`, `check:trampoline`, `check:camera-speed`, `check:shopify-beach`, `check:shopify-atlantis`, `check:shopify-toon`, `check:editor-roundtrip` and thirteen of the fourteen tests of `check:editor-security`. Two failures are as old as `main`: the terrain berm rail in `test-editor-ux.mjs` and `smashSpeed` in `test-factory-defaults.mjs` (`check:look`). Both fail the same way on a clean checkout of `0c188d41`.
+
+## 2026-12-22 — Rusty Rails: Madame Petra Fye, a gorgon who can only be reached by grinding
+
+**First playable took 137 minutes** (09:32–11:49 UTC: rounds one to three). The first local production build, with the finale, the campaign slot and the menus in place, came at 354 minutes. The review and further playtests took the rest of the day.
+
+The owner asked for a second boss, better and slightly harder than High Chief Uga Ha ku, that makes the grind essential, uses only the existing moves and keeps the forward camera. The Grindosaurus spine and the perfect-grind launch were left out at the owner's request, and grindable snake minions were added. High Chief Uga Ha ku is unchanged. `rusty-rails` ("Rusty Rails") takes the empty Ghost Train slot in Spooky Shores, between Haunted Hassle and Tunnelbore Tracks.
+
+**The stage.** A ruined three-track railway viaduct over the sea at night. The track is laid ahead of the rider in 8 m tiles and falls away behind. Madame Petra Fye, a gorgon of the stage, rides the last wagon of her train with her back to her dressing-room mirror. Her wagon leaves whole deck, planks, bare rails or nothing behind it, and that sets how much of each round is played on the grind. Nothing done on foot or in the air hurts her.
+
+**The fight** is three rounds of three hits, then a finale:
+
+1. *The strike.* A lock of her hair rears over the rider's lane and bites the track. Stuck by its teeth, it is a rail up to her scalp. She whips humps down it; hop them, and tear the lock out at the top.
+2. *The stare.* Her glasses come off. Hide behind the statues on the handcars. Her own hair is caught in the stare and turns to stone, and it has to be ridden before it crumbles.
+3. *Her hair down.* The deck goes and three tresses run beside the rails. Grind each one until it parts, over humps and thrown vanity cases, then climb.
+4. *The mirror.* Bald, she dives into the sea and rises behind the rider as a giant, seen only in the mirror ahead. Grinding makes the current that lights its 18 bulbs. Her stare comes down a lane from behind and her tail smashes the lane ahead. Her tail is the last rail left: ride it and launch, and she meets her own reflection and turns to stone. Her head then rolls after the rider to the end of the line.
+
+Two broods of snakes come between the rounds. Each snake is a rail: grind it from end to end and its beads burst one at a time.
+
+**Built from code.** She, her voice (synthesized), the train and the viaduct are made at load, like the chief. No Tripo or Meshy account was available to this session, so no model or recording was downloaded. The rail settings she needs (`src/rails.ts`) default to no effect, and `src/tuning.ts` was not touched.
+
+**Playtests** used scripted riders on the game's own input: one precise, one with human-like delay and error, one mashing buttons, and one standing still. They led to these changes, among others:
+
+- Round three's attacks were spaced out, and a stretch of planks gives the rider a breather between tresses.
+- Grinding along the main line catches more surely and settles faster, so a lane change does not decide the fight by luck.
+- A bottle that has been hopped falls aside instead of across the camera.
+- The camera keeps going through every hop instead of stopping for the slow motion.
+- Brood snakes wait short of her wagon. Before this, a rider who stood still for a minute had to roll for half a minute to find them again.
+
+**Code review.** Five faults were found and fixed:
+
+- A rail smashed ahead of her wagon was drawn whole again once the wagon passed, and riders fell through it. The test now compares every rail drawn ahead with the rail there is to ride.
+- Standing still for 14 seconds at her last reach could win the fight.
+- Two throws in the air at once shared one warning strip.
+- The two-lane stare could leave no safe lane.
+- Humps could knock down a rider still protected from the last fall.
+
+Checks:
+
+- The [fight test](../tools/test-rusty-rails.mjs) (`npm run check:rusty-rails`) passes. An idle rider is killed in 9.7 s. A rider on input alone wins in 192.6 s with no deaths, taking all six brood snakes.
+- `npm run check:levels`, the chief's own test, the rail tests and the campaign checks pass.
+- The release build is 956,846,179 bytes in 3,383 files. In headless Chromium at MAX/native (1920 × 1080), it ran the first brood, the finale, the getaway and the results screen ("BOSS DEFEATED") with no console errors. An earlier build of the same day was played from the first strike to the finish the same way.
+- The sounds were measured for level only; nobody has listened to them yet.
+
+## 2026-12-22 — Two stale checks on `main`: factory defaults and terrain berm rails
+
+**Both tests first passed about 11 minutes after the brief** (20:38–20:49 UTC). The full chains, the production build and the browser pass were done at 21:01 UTC.
+
+- **Brief:** `tools/test-factory-defaults.mjs` and `tools/test-editor-ux.mjs` failed on `main` from before Pier Pressure. Find out for each whether the game or the test was wrong, without retuning anything or dropping an assertion.
+- **Smash speeds:** the test was out of date. `c1876094` split `smashSpeed` on purpose: 8.5 m/s for wood, and the old 12.5 m/s for TNT under `tntSmashSpeed`. Both values are now listed with the test's other later additions. `src/tuning.ts` is unchanged.
+- **Storm's head:** with the smash speeds settled, the same test stopped at its head profiles. The browser capture is older than Storm (`5f5fd3d3`), so that head's authored profile is now listed there in full. The captured fixture is unchanged.
+- **Berm rails:** the game was wrong. `4526129d` (29 November) drops the edge curbs of native slabs that lie across the direction of travel, and picks them out by the tag `automaticCurb`. `391109c0` (9 December) gave berm lips the same tag so that nobody tightrope-walks them, which put them through that filter as well. The case passes on the commit before `391109c0` and fails on it. A terrain strip turned to within 15° of crosswise, in a level without camera nodes along it, lost both lips. The filter in `src/level.ts` now leaves rails that belong to their terrain strip alone, and the lips still cannot be tightrope-walked.
+- **Reach:** no published course had lost a lip. Jungle Ruins and its greybox copy keep all 12, with 167 grind rails before and after. The fault showed only in courses made in the editor.
+- **Checks:** `npm run check:look` and `npm run check:editor-security` both run through to the end, all fourteen scripts of the second included. `test-rail-tightrope`, `test-rail-bars`, `npm run build` and `npm run check:release` pass (956,896,824 bytes in 3,383 files).
+- **Browser:** in the production build at MAX/native (1280 × 800), a user level with a strip turned 90° had a supported spawn. The board caught and held the grind on both lips, a rider dropped onto a lip on foot did not start a tightrope walk, and there were no console errors. With the real physics outside the browser, all four turns tried (0°, 80°, 90° and 270°) grind in both directions, where `main` had no lip at all for the last three.
+- **Still failing on `main`, untouched here:** `node tools/test-course-edge-policy.mjs jungle` reports one physical edge that cannot be caught. It does so with and without this change.
+
+## 2026-12-23 — Banana Bay (Grey Box): the layout drawn again
+
+**Prompt to playable took about 1 hour 22 minutes.** That is from the brief at 01:36 UTC to the final production build in a browser.
+
+- **Brief:** redo the Banana Bay grey box around gameplay, collision and the shape of the whole level. The old draft was long and straight, with far too much of it in view. Wanted: curves, caves and obstacles that break up the sight lines, stretches over sand, high cliff and water, ladder climbs and rope swings, low-stakes boardwalk gaps, pipes without a string of transfers, and at least twice the length.
+- **Layout:** one loop round a bay in 23 scenes, 2.9 km against 1.4 km. The [layout note](BANANA_BAY_GREYBOX.md) lists each scene, the colour code and the rules it keeps. The bonus room is unchanged; its pad is now in Smugglers' Cave.
+- **References:** *Crash Bandicoot 4*'s beach, peak and pirate levels and the first game's N. Sanity Beach, from written guides and their screenshots. What came over: close the road after a few landings and keep long views for landmarks, one idea to a place, short forks that rejoin, and rides as a rest between stretches on foot.
+- **Sight lines:** from every tenth metre, the play camera has 66 m of road in the picture on average, against 339 m before. Half the time the farthest road in view is 56 m away or less, against 400 m or more. The long views left are of the wreck, Banana Rock and the course beyond the bay.
+- **Played through:** a scripted player on the real `Player` and `Level` runs spawn to gate in one go, 183 moves, about six and a half minutes with its waits. It passes on time and with every button 2 and 4 steps late. It also climbs the mast to the crystal's perch, and climbs back from the shelf under the catwalk. It takes the plain line, so the side routes and most boxes are untested by it.
+- **Changed on the way:** the cliff walls first faced inwards and let the camera see through them. Rafts and ferries drifted slantwise, because a mover only knows the world's axes; the headings there are now square. A sea stack stood in the camera's path after the wreck.
+- **Checks:** `npm run check:levels`, `npm run build` and `npm run check:release` pass. In headless Chromium on the production build at 1280 × 720 native, with software rendering: spawn, walking, falling in the gorge and coming back, the bonus room in and out, and finishing at the gate, with no console errors. The return from the bonus room was called by script. `L` and `K` step between checkpoints there with the debug controls showing, and the game's own warp code lands on solid ground at all 24.
+- **Not judged:** how it feels in a person's hands. The gaps, the raft timings and the pace of the ride down the flume are measured, not felt.
+
+## 2026-12-23 — Slanted and round lips catch a near miss as square ones do
+
+Found while testing stepping stones and slanted pit edges for the Treehouse Trail grey box redesign (its own entry follows with that course).
+
+- **The fault:** a jump that came up a hand's breadth short was caught and climbed at a square edge, and fell past the same edge cut at a slant (from 15°) or rounded. Pressed against a slanted face, his travel is turned along the face, and the ledge probe followed that travel: beside the lip, never over it. The nearest misses fell while clumsier jumps were caught.
+- **The fix, in `src/player.ts`:** when the first probe finds nothing and a wall was met in the same step, the probe runs once more, straight up the face he is pressed against. Reach, timing and heights are the ones used everywhere else; `src/tuning.ts` is unchanged. It applies on foot only, and not in skate parks.
+- **Recordings:** the geometry policy is now 11. Runs recorded under 10 or earlier replay with the old rule, so saved ghosts and times keep their paths.
+- **New check:** `node tools/test-slanted-lip-catch.mjs` (44 s, also part of `npm run check:ledge`) takes seven running jumps with the real player, each 15 cm further back, at square, 15°, 22° and 40° lips and at eight-sided and round tops. All 42 land or climb out. On the commit before this one the first jump at the 15° lip falls.
+- **Checks:** diagonal ledges, ledge recovery, hands and crates, board and trampoline ledges, the skate park guard, jump cancellation replays, bonus landings, replay bails and Shopify Beach pass, as do `npm run build` and `npm run check:release`.
+- **Browser:** at MAX/native, a jump short of a 25° bank and one short of a round stone both catch, hang and climb out, with no console errors.
+- **Still failing on `main`, untouched here:** `tools/test-level-ledge-policy.mjs`, `tools/validate-ledge-traversal.mjs` and `tools/test-locomotion-replays.mjs` stop at the same assertions with and without this change.
