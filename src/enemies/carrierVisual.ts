@@ -708,7 +708,8 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     }
     mix = Math.min(1, mix + step / (frame.alive ? frame.state === 'reel' ? .035 : .1 : .02));
     whirl *= Math.exp(-step * 14); if (Math.abs(whirl) < 1e-3) whirl = 0;
-    bare = holding || frame.state === 'reel' ? 0 : bare + step; down = frame.alive ? 0 : down + step;
+    // (if it has to turn round first, it has got over its empty hands by the time it has)
+    bare = holding || frame.state === 'reel' ? 0 : frame.state === 'turn' ? Math.max(1, bare) : bare + step; down = frame.alive ? 0 : down + step;
     const roll = frame.alive && (frame.state === 'patrol' || frame.state === 'chase' || frame.state === 'idle');
     moving += ((roll ? ease(speed / 1.2) : 0) - moving) * (1 - Math.exp(-step * 14)); if (moving < 1e-3) moving = 0;
     // It knows where it has to stop from the last time it was there, and brakes for it.
