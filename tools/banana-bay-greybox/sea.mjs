@@ -164,11 +164,11 @@ export function sister(k, s, u, { r = 10, h = 28, base = -6, color = COLOR.rock,
   for (let i = 0; i < trees; i++) { const a = i / trees * 2 * PI + 1 + turn, R = r * .5; k.palm(s + sin(a) * R, u + cos(a) * R, base + h * .95, { k: 1 + q(i, 5) * .6 }); k.model('mapbanana', s + sin(a + 1) * r * .66, u + cos(a + 1) * r * .66, base + h * .93, 1.1 + q(i, 6) * .7, { turn: q(i, 7) * 360, color: COLOR.bush, nm: 'broad leaves' }); }
   if (foam) ring(k, s, u, r * 2.16, r * 2.16, { wide: 2.6 });
 }
-/** Still water higher than the sea, which he can swim in. */
-export function pond(k, s0, s1, l, r, y, { deep = 3, floor = C.pale, ...more } = {}) {
-  lagoon(k, s0 - 1, s1 + 1, s => curve(l)(s) - 1, s => curve(r)(s) + 1, { y: y - deep, color: floor, ...more });
-  const L = curve(l), R = curve(r), n = max(1, ceil((s1 - s0) / 5)), o = k.p((s0 + s1) / 2, 0, y), v = [], ix = []; for (let i = 0; i <= n; i++) { const s = mix(s0, s1, i / n); for (const u of [L(s), R(s)]) { const q = k.p(s, u, y); v.push(r3(q[0] - o[0]), 0, r3(q[2] - o[2])); } }
-  for (let i = 0; i < n; i++) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, solid: false, materialStyle: 'water', tex: 'solid', color: COLOR.sea, swimDepth: 6, castShadow: false, edgeGrinding: false, nm: 'pool' });
+/** Still water higher than the sea, which he can swim in: pale floor, swimming water, and one sheet of bright water over it (without `swimDepth` of its own: the game cuts such water into small triangles, and then hairline cracks run across it). */
+export function pond(k, s0, s1, l, r, y, { deep = 3, floor = C.pale, color = '#93dde0', opacity = .8, ...more } = {}) {
+  lagoon(k, s0 - 1, s1 + 1, s => curve(l)(s) - 1, s => curve(r)(s) + 1, { y: y - deep, color: floor, ...more }); k.swim(s0, s1, l, r, { y, depth: 6, nm: 'pool' });
+  const L = curve(l), R = curve(r), n = max(1, ceil((s1 - s0) / 4)), o = k.p((s0 + s1) / 2, 0, y), v = [], ix = []; for (let i = 0; i <= n; i++) { const s = mix(s0, s1, i / n); for (const u of [L(s), R(s)]) { const q = k.p(s, u, y); v.push(r3(q[0] - o[0]), 0, r3(q[2] - o[2])); } }
+  for (let i = 0; i < n; i++) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, color, opacity, nm: 'pool water', ...flat });
 }
 /** A deck hung on four ropes from whatever is above it. */
 export function hung(k, s0, s1, y, { u = 0, w = 5, up = 9.4, ...o } = {}) { W(k, s0, s1, y, { u, w, posts: false, nm: 'hanging deck', ...o }); const Y = line(y); k.beams([s0 + .4, s1 - .4].flatMap(s => [-1, 1].map(q => [k.p(s, u + q * (w / 2 - .15), Y(s) - .2), k.p(s, u + q * (w / 2 + .5), Y(s) + up), .07])), { color: COLOR.rope, nm: 'hanging ropes' }); }

@@ -210,10 +210,15 @@ export class Coast {
   railing(s0, s1, y, at, { every = 2.2, high = 1.05, solid = true, color = COLOR.post, nm = 'rope rail' } = {}) {
     const U = curve(at), Y = line(y), n = Math.max(1, Math.round((s1 - s0) / every)), o = this.p((s0 + s1) / 2, 0, 0), v = [], ix = [];
     const tube = (pts, t) => { const m = v.length / 3; pts.forEach(p => { for (const [x, z] of [[-t, -t], [t, -t], [t, t], [-t, t]]) v.push(r3(p[0] - o[0] + x), r3(p[1] - o[1] + (pts.level ? z : 0)), r3(p[2] - o[2] + (pts.level ? x : z))); }); for (let k = 0; k + 1 < pts.length; k++) for (let i = 0; i < 4; i++) { const a = m + k * 4 + i, b = m + k * 4 + (i + 1) % 4; ix.push(a, b, a + 4, b, b + 4, a + 4); } };
-    for (let i = 0; i <= n; i++) { const s = mix(s0 + .15, s1 - .15, i / n), a = this.p(s, U(s), Y(s) - .5), b = this.p(s, U(s), Y(s) + high + .12); tube([a, b], .085); }
-    const rope = []; for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const t = (i + j / 4) / n, s = mix(s0 + .15, s1 - .15, t); rope.push(this.p(s, U(s), Y(s) + high - .16 * Math.sin(Math.PI * j / 4))); } rope.push(this.p(s1 - .15, U(s1), Y(s1) + high)); rope.level = true; tube(rope, .055);
+    // (where the line has corners there stands a post, and the wall he leans on turns there too)
+    const corners = Array.isArray(at) ? at.map(q => q[0]).filter(s => s > s0 + .3 && s < s1 - .3) : [], marks = [s0 + .15, ...corners, s1 - .15], stops = marks.slice(1).flatMap((b, i) => { const a = marks[i], m = Math.max(1, Math.round((b - a) / every)); return Array.from({ length: m }, (_, j) => mix(a, b, j / m)); }).concat(s1 - .15);
+    for (const s of stops) tube([this.p(s, U(s), Y(s) - .5), this.p(s, U(s), Y(s) + high + .12)], .085);
+    const rope = []; stops.slice(1).forEach((b, i) => { for (let j = 0; j < 4; j++) { const s = mix(stops[i], b, j / 4); rope.push(this.p(s, U(s), Y(s) + high - .16 * Math.sin(Math.PI * j / 4))); } }); rope.push(this.p(s1 - .15, U(s1), Y(s1) + high)); rope.level = true; tube(rope, .055);
     this.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color, flatShading: true, doubleSided: true, solid: false, edgeGrinding: false, nm });
-    if (solid) { const m = Math.max(1, Math.ceil((s1 - s0) / 4)), q = this.p(s0, U(s0), Y(s0)); this.add({ t: 'wallpath', p: q, w: .22, rise: high, invisible: true, curve: m > 1 ? 'spline' : undefined, pts: Array.from({ length: m + 1 }, (_, i) => { const s = mix(s0, s1, i / m), e = this.p(s, U(s), Y(s)); return [r3(e[0] - q[0]), r3(e[2] - q[2]), 0, r3(e[1] - q[1])]; }), nm: `${nm} (solid)` }); }
+    if (solid) for (const [a, b] of (corners.length ? [s0, ...corners] : [s0]).map((a, i, l) => [a, l[i + 1] ?? s1])) { // (one piece from corner to corner)
+      const m = corners.length && Math.abs(this.at(a).h - this.at(b).h) < .3 ? 1 : Math.max(1, Math.ceil((b - a) / 4)), q = this.p(a, U(a), Y(a));
+      this.add({ t: 'wallpath', p: q, w: .22, rise: high, invisible: true, curve: m > 1 ? 'spline' : undefined, pts: Array.from({ length: m + 1 }, (_, i) => { const s = mix(a, b, i / m), e = this.p(s, U(s), Y(s)); return [r3(e[0] - q[0]), r3(e[2] - q[2]), 0, r3(e[1] - q[1])]; }), nm: `${nm} (solid)` });
+    }
   }
   /** A hut, solid as a box as wide as its walls; `roof` puts a surface he can stand on at that height over y. */
   hut(s, u, y, { kind = 'treehousecrabshack', k = 1, turn = 0, roof, box = .72, color = COLOR.hut } = {}) {
@@ -225,7 +230,8 @@ export class Coast {
   ropebridge(s0, s1, y0, y1 = y0, { u = 0, w = 3.4, sag = 1, rails = true, color = COLOR.board2, nm = 'rope bridge', ...more } = {}) {
     const U = curve(u), Y = s => { const t = clamp((s - s0) / (s1 - s0), 0, 1); return mix(y0, y1, t) - sag * 4 * t * (1 - t); };
     const deck = this.walk(s0, s1, Y, { u, w, posts: false, color, nm, ...more });
-    if (rails) for (const q of [-1, 1]) this.railing(s0, s1, Y, s => U(s) + q * (w / 2 - .1), { every: 3, high: 1.15, nm: 'bridge rope' });
+    // (its ropes are for the eye only: who hangs at the edge of the boards climbs up between them, and nobody runs into their ends)
+    if (rails) for (const q of [-1, 1]) this.railing(s0, s1, Y, s => U(s) + q * (w / 2 - .1), { every: 3, high: 1.15, solid: false, nm: 'bridge rope' });
     this.beams([s0 + .3, s1 - .3].flatMap(s => [-1, 1].map(q => [this.p(s, U(s) + q * (w / 2 + .2), Y(s) - 1.4), this.p(s, U(s) + q * (w / 2 + .2), Y(s) + 2.1), .2])), { nm: 'bridge posts' });
     return deck;
   }
@@ -337,7 +343,8 @@ export class Coast {
   /** A row of fruit along the line he runs. */
   trail(s0, s1, y, { u = 0, gap = 2.4 } = {}) { const U = curve(u), Y = line(y), n = Math.max(1, Math.round((s1 - s0) / gap)); for (let i = 0; i <= n; i++) { const s = mix(s0, s1, i / n); this.fruit(s, U(s), Y(s)); } }
   /** Fruit in the arc of a jump. */
-  arc(s0, s1, y0, y1 = y0, { u = 0, u1 = u, up = 1.7, n = 3 } = {}) { for (let i = 0; i < n; i++) { const t = (i + 1) / (n + 1); this.fruit(mix(s0, s1, t), mix(u, u1, t), mix(y0, y1, t) + up * 4 * t * (1 - t)); } }
+  /** Fruit along a jump. Down a step (more than half a metre) it hangs on the path he flies, not on the line from edge to edge. */
+  arc(s0, s1, y0, y1 = y0, { u = 0, u1 = u, up = 1.7, n = 3 } = {}) { const fly = Math.max(s1 - s0, up > 2 ? 8 : s1 - s0 > 4.6 ? 5.8 : 4.9); for (let i = 0; i < n; i++) { const t = (i + 1) / (n + 1), q = (s1 - s0) * t / fly; this.fruit(mix(s0, s1, t), mix(u, u1, t), y1 < y0 - .5 ? y0 + up * 4 * q * (1 - q) : mix(y0, y1, t) + up * 4 * t * (1 - t)); } }
   checkpoint(s, u, y, nm) { return this.add({ t: 'checkpoint', p: this.p(s, u, y), nm: `Checkpoint: ${nm}` }); }
 
   // ----------------------------------------------------------------- moves --
@@ -354,7 +361,7 @@ export class Coast {
   /** Runs to `s`, `u` metres off the centreline. */
   run(s, u = 0, more = {}) { return this.do({ do: 'run', s, u, ...more }); }
   /** Jumps from the edge at `s` and lands at `to`, `y` high; `fruit` marks the arc. A jump too long for one press is doubled. */
-  hop(s, to, y, { u = 0, u1 = u, double = to - s > 6.6, fruit = true, from = y, ...more } = {}) { if (fruit) this.arc(s, to, from, y, { u, u1, up: double ? 2.6 : 1.6 }); return this.do({ do: 'hop', s, to, y, u, u1, double, ...more }); }
+  hop(s, to, y, { u = 0, u1 = u, double = to - s > 6.6, fruit = true, from = y, ...more } = {}) { if (fruit) this.arc(s, to, from, y, { u, u1, up: double ? 2.6 : 1.6, n: double ? 5 : to - s > 4.6 ? 3 : 1 }); return this.do({ do: 'hop', s, to, y, u, u1, double, ...more }); }
 
   /** Up the ladder, rope ladder or net at `s`, `u`, to the floor `y` at its top. */
   climb(s, u, y, { fruit = 0, ...more } = {}) { for (let i = 0; i < fruit; i++) this.fruit(s - 1.1, u, y - 1.9 - i * 1.3); return this.do({ do: 'up', s, u, y, ...more }); }
@@ -397,10 +404,12 @@ export class Coast {
 /** The sky, sun and sea every part of the coast shares. */
 export function levelOf(k, { spawn, name = 'Banana Bay (Grey Box)', bounds = 900 } = {}) {
   const xs = k.nodes.map(n => n.x), zs = k.nodes.map(n => n.z), cx = r3((Math.min(...xs) + Math.max(...xs)) / 2), cz = r3((Math.min(...zs) + Math.max(...zs)) / 2), w = r3(Math.max(...xs) - Math.min(...xs) + bounds * 2), d = r3(Math.max(...zs) - Math.min(...zs) + bounds * 2);
-  const sheet = (y, color, nm, more) => ({ t: 'mesh', p: [cx, y, cz], vertices: [-w / 2, 0, -d / 2, w / 2, 0, -d / 2, -w / 2, 0, d / 2, w / 2, 0, d / 2].map(r3), indices: [0, 2, 1, 1, 2, 3], solid: false, tex: 'solid', color, castShadow: false, edgeGrinding: false, nm, grp: 98, ...more });
+  const nx = Math.ceil(w / 150), nz = Math.ceil(d / 150), grid = Array.from({ length: nz + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => [r3((i / nx - .5) * w), 0, r3((j / nz - .5) * d)])).flat(2); // (in squares: over one huge sheet the foam a hand above it flickers)
+  const quads = Array.from({ length: nz }, (_, j) => Array.from({ length: nx }, (_, i) => { const a = j * (nx + 1) + i, b = a + nx + 1; return [a, b, a + 1, a + 1, b, b + 1]; })).flat(2);
+  const sheet = (y, color, nm, more) => ({ t: 'mesh', p: [cx, y, cz], vertices: grid, indices: quads, solid: false, tex: 'solid', color, castShadow: false, edgeGrinding: false, nm, grp: 98, ...more });
   return {
-    v: 1, crateLayoutRevision: 1, name, spawn, startWarpPad: false, killY: -14, sky: 'day', keepPlayFog: true, cameraLookAhead: 7, cameraRig: { camDist: 9.4, camHeight: 5.6, camPitch: 18, camFov: 59 }, jungleDepthFade: false, jungleStyle: 'greybox', greyboxColours: true,
-    atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#a9d8ee', fallbackBottom: '#e3f1f2', fallbackFog: '#d3e9ef', fogEnabled: true, fogNear: 120, fogFar: 560, fogColor: '#cfe8f0', ambientSky: '#e4f1fb', ambientGround: '#c9ae86', ambientIntensity: 1.25, sunDirection: [.5, .62, -.4], sunColor: '#fff3dc', sunIntensity: 1.9, fillColor: '#d4ecf7', fillIntensity: .4, shadowStrength: .6, drawDistance: 640 },
+    v: 1, crateLayoutRevision: 1, name, spawn, startWarpPad: false, killY: -14, sky: 'day', keepPlayFog: true, cameraAirLift: .5, medalTimes: { gold: 360, silver: 430, bronze: 520 }, cameraLookAhead: 7, cameraRig: { camDist: 9.4, camHeight: 5.6, camPitch: 18, camFov: 59 }, jungleDepthFade: false, jungleStyle: 'greybox', greyboxColours: true,
+    atmosphere: { backdrop: 'fog', fallbackRidges: false, fallbackTop: '#a9d8ee', fallbackBottom: '#e3f1f2', fallbackFog: '#d3e9ef', fogEnabled: true, fogNear: 110, fogFar: 460, fogColor: '#cfe8f0', ambientSky: '#e4f1fb', ambientGround: '#c9ae86', ambientIntensity: 1.25, sunDirection: [.5, .62, -.4], sunColor: '#fff3dc', sunIntensity: 1.9, fillColor: '#d4ecf7', fillIntensity: .4, shadowStrength: .6, drawDistance: 480 },
     groups: [...k.groups, { id: 98, nm: 'Sea', editorOnly: true }, { id: 99, nm: 'Camera lane', editorOnly: true }],
     components: [sheet(-7, COLOR.deep, 'Sea floor'), sheet(SEA, COLOR.sea, 'Sea', { opacity: .72 }), ...k.components, ...k.camnodes()],
   };
