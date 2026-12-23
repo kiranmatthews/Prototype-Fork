@@ -582,6 +582,10 @@ await withBlockworksRuntime(async r => {
       // Her stone neck: over the breaks of the worst of them goes who hops at the red edge, though Jump is up a moment after it and not before; and not who has Grind down and leaves it at that.
       const neck = who => { fresh(1, 'brood 1', 'stare'); boss.health = 5; settle(); let on = false; run(who, 30, () => { on ||= !!d.mount; return d.health < 5 || on && !d.mount && p.state === 'grind' && boss.track.laneOfRail(p.grindRail) >= 0 || p.state === 'dead'; }); assert.ok(on, 'never got on to it'); return d.health < 5; };
       const pilot = new Hands(r); assert.ok(neck({ sample: () => (d.mount || p.state === 'air' && boss.left ? { moveX: pilot.balance(), grindHeld: true } : pilot.sample(d)) }) === false, 'he went over the breaks without a hop'); assert.ok(neck(Object.assign(new Hands(r), { edge: .05 })), `off her stone neck at a break (${d.beat}, ${p.state})`);
+      // (the stick over with the needle till a third of a second after what he rides is at an end, or on to the other side in the middle of that)
+      const over = (stick, name, done, then = stick) => {
+        for (let i = 0, off = 0; i < 400 && !(off && done(off)); i++) { if (p.state === 'grind' && !off) p.balance = p.balanceVel = 0; else off++; step({ moveX: off > 18 ? 0 : off > 4 ? then : stick }); assert.ok(!p.isBailing && p.state !== 'dead', `he is flat on his face at ${name}, the stick at ${stick}${then !== stick ? ` and then at ${then}` : ''} (${d.beat}, ${p.state})`); }
+      };
       // Up her tail, which has two bends in it: the stick is still over with the needle at every hop, and wherever it goes to under him he comes down on it.
       for (const first of [1, -1]) {
         fresh(3); run(new Pilot(r), 60, () => d.finale?.on); assert.ok(d.finale?.on, 'never got on to her tail'); const { tail } = boss.finale; let stick = first, hops = 0;
@@ -590,7 +594,12 @@ await withBlockworksRuntime(async r => {
           for (let i = 0; i < 90 && (i < 8 || p.state === 'air'); i++) step({ moveX: i < 12 ? stick : 0, grindHeld: p.vVel < 3 && i > 6 });
           assert.ok(p.state === 'grind' && d.finale.on, `off her tail with the needle: from ${round(from)} m up it, the stick at ${stick} (${p.state}, ${round(tail.rail.closestXZ(p.pos).distXZ)} m beside it)`);
         }
-        assert.ok(hops > 4, `${hops} hops up her tail`);
+        assert.ok(hops > 4, `${hops} hops up her tail`); over(stick, 'the end of her tail', () => p.state !== 'air' && d.beat !== 'look');
+      }
+      // The line ends at a quay, and it is over before anybody can have let go of the stick: he comes down on his board there, and does not lie in front of her head when she is beaten.
+      for (const [stick, then] of [[1, 1], [-1, -1], [1, -1]]) {
+        fresh(3); boss.shown.add('stone'); boss.reset(false); settle(); const ends = () => { const s = d.rider.s, end = boss.track.railEnd(boss.laneNow, s); return p.state === 'grind' && end < s + 2 && boss.track.deckAt(end + 4); };
+        run(new Pilot(r), 30, ends); assert.ok(ends(), `never got to the quay (${d.beat}, ${p.state})`); over(stick, 'the end of the line', i => i > 60, then);
       }
       // And the last climb: one thing at a time, and none before he has his trucks down again after the last.
       fresh(2, 'brood 2'); rider = new Hands(r); fell = 0; const met = [], seen = new Set();

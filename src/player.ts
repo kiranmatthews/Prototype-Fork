@@ -1107,6 +1107,8 @@ const _tumbleSpin = new THREE.Vector3(); // Player.tumbleFromFrame
 const _hopEnd = new THREE.Vector3(); // Player.aimHop
 /** How long after he has left a line that says where a hop comes down the stick still says which (s): what it takes to go from one side right over to the other. */
 const HOP_HEARD = .1;
+/** Where such a line runs out under him: how long the stick is the needle's yet, and turns nobody (s). He is down beyond it before he can have seen that it is over. */
+const LINE_OVER = .3;
 /** Off such a line a stick pushed forward and aside at once, or two keys, is as far over as one pushed aside alone: as they are read, the two share a whole push between them. */
 const cornered = (x: number, y: number): number => Math.hypot(x, y) / Math.max(Math.abs(x), Math.abs(y), 1e-6);
 const _plantAngles = new THREE.Euler(0, 0, 0, 'ZXY');
@@ -3209,6 +3211,8 @@ export class Player {
   private grindSpinInput = 0; // pre-held transfer direction must be released before it spins
   /** Off a line that says where a hop comes down (`Rail.hopsTo`): how long yet the stick is heard (s), the height he left it at, and how long the hop is to last (s). */
   private hopHeardT = 0; private hopFromY = 0; private hopSpan = 0;
+  /** ...and off the end of one, without a hop: how long yet it is the needle that the stick is for (s). */
+  private lineOverT = 0;
   private grindExitLine = 0; // side-on line: the travel sign of the rail just left (the stick that way never spins its exit air)
   private readonly grindJumpInput = new THREE.Vector2();
   private floatAir = false; // this air left the ground off a ramp/kicker/slope: fall at rampFallGravity (ballistic), not the flat-ollie snap
@@ -14041,6 +14045,7 @@ export class Player {
     }
 
     if (this.hopHeardT > 0) this.hearHop(dt, level);
+    if (this.lineOverT > 0) this.lineOverT = this.grindExitAir ? this.lineOverT - dt : 0;
     const railTransferAir = !railRagdoll && this.grindExitAir && this.airFromSkate && !this.isBailing && this.grindAirLat !== 0;
     if (!railRagdoll) {
       this.pos.addScaledVector(this.axisF, this.speed * travelDt);
@@ -18583,6 +18588,7 @@ export class Player {
       this.completeGrindosaurusRun(rail, level);
       const perfect = this.perfectGrindRun(rail, level);
       this.exitGrind(2.5, level);
+      if (rail.hopsTo) this.lineOverT = LINE_OVER;
       if (perfect) this.applyPerfectGrind();
       return;
     }
@@ -19813,6 +19819,8 @@ export class Player {
     // A deliberate lateral rail hop consumes its launch direction until
     // release on either axis. Travel and pipe latches only apply to X.
     if (this.sideScrollSpin === null && this.grindExitAir && direction && direction === this.grindExitLine) return 0;
+    // Nor does the stick that was on the needle turn him where a line of that kind runs out (`Rail.hopsTo`): it has to come back first.
+    if (this.grindExitAir && this.lineOverT > 0) { this.grindSpinInput = direction; return 0; }
     if (this.grindExitAir && this.grindSpinInput !== 0) {
       if (direction === this.grindSpinInput) return 0;
       this.grindSpinInput = 0;
