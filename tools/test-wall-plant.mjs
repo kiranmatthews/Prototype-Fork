@@ -84,6 +84,10 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
   const beneath = (top, name) => { let found = null; top.traverse(n => { if (!found && n.name.startsWith(name)) found = n; }); return found; };
   const grip = Object.fromEntries(SIDES.map(s => [s, beneath(joint('wrist' + s), 'socket-grip-')])), ball = Object.fromEntries(SIDES.map(s => [s, beneath(joint('ankle' + s), 'socket-foot-')]));
   const spot = (n, x = 0, y = 0, z = 0) => n.localToWorld(new THREE.Vector3(x, y, z));
+  // (the outlines of a sole in its joint's space, and of the deck and its wheels in the board's, off the drawn meshes)
+  const SHOE = [[0, -.013, .201], [0, -.036, .198], ...[1, -1].flatMap(x => [[x * .045, -.036, .18], [x * .038, -.049, .135], [x * .072, -.026, .08], [x * .064, -.038, 0]]), [0, -.039, -.066], [0, -.013, -.071]];
+  const WHEELS = [1, -1].flatMap(x => [1, -1].flatMap(z => Array.from({ length: 8 }, (_, i) => [x * .187, .053 + .052 * Math.sin(i * Math.PI / 4), z * .476 + .052 * Math.cos(i * Math.PI / 4)])));
+  const DECK = [1, -1].flatMap(x => [1, -1].flatMap(z => [[0, .171, .733], [0, .189, .73], [.07, .167, .7], [.125, .16, .6], [.125, .188, .6], [.176, .151, .5], [.176, .201, .5]].map(q => [x * q[0], q[1], z * q[2]])));
   const figure = () => {
     p.applyRenderInterpolation(1); p.group.updateMatrixWorld(true);
     const at = { root: spot(p.group), hips: spot(joint('hips')), head: spot(joint('head'), 0, .16, .02), nose: spot(p.boardG, 0, .19, .42), tail: spot(p.boardG, 0, .19, -.42) };
@@ -91,8 +95,10 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       at['hand' + s] = spot(grip[s]); at['palm' + s] = spot(grip[s], 0, .02, -.104); at['foot' + s] = spot(ball[s]); at['toe' + s] = spot(joint('toe' + s));
       at['knee' + s] = spot(joint('knee' + s)); at['elbow' + s] = spot(joint('elbow' + s));
       at['onDeck' + s] = p.boardG.worldToLocal(at['foot' + s].clone());
+      at['shoe' + s] = SHOE.map(q => spot(joint('ankle' + s), ...q));
     }
-    at.wheels = [.2, -.2].map(z => spot(p.boardG, 0, 0, z)); at.ends = [.4, -.4].map(z => spot(p.boardG, 0, .1, z));
+    at.wheels = [.476, -.476].map(z => spot(p.boardG, 0, 0, z));
+    at.board = p.freeSkate ? [...WHEELS, ...DECK].map(q => spot(p.boardG, ...q)) : [];
     p.restoreRenderPose();
     return at;
   };
@@ -103,13 +109,12 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
     const [lead, trail] = d.side < 0 ? SIDES : [...SIDES].reverse();
     for (const [side, limb] of [[lead, card.lead], [trail, card.trail]]) {
       if (limb.foot.wall) { // (flat it stands on the ball of the foot; with the heel up, on the end of the shoe)
-        const flat = off(at['foot' + side]) - SOLE, toe = off(at['toe' + side]) - TOE, on = flat < .05 ? 'foot' : 'toe';
-        miss.sole = Math.max(miss.sole, Math.abs(Math.min(flat, toe))); held['foot' + side] = at[on + side];
+        miss.sole = Math.max(miss.sole, Math.abs(Math.min(...at['shoe' + side].map(off)))); held['foot' + side] = at[(off(at['foot' + side]) < .067 ? 'foot' : 'toe') + side];
       }
       if (limb.foot.deck) miss.feet = Math.max(miss.feet, Math.abs(at['onDeck' + side].y - ON_DECK), Math.abs(at['onDeck' + side].x) - .1);
       if (limb.hand.wall) { miss.palm = Math.max(miss.palm, Math.abs(off(at['palm' + side]))); held['palm' + side] = at['palm' + side]; }
     }
-    if (card.deck && !card.deck.held) { const flat = card.deck.top[0] > .99, gaps = [...at.wheels, ...flat ? [] : at.ends].map(off); miss.deck = flat ? Math.max(...gaps.map(Math.abs)) : Math.abs(Math.min(...gaps)); held.nose = at.nose; }
+    if (card.deck && !card.deck.held) { miss.deck = Math.abs(Math.min(...at.board.map(off))); if (card.deck.top[0] > .99) miss.deck = Math.max(miss.deck, Math.abs(off(at.wheels[0]) - off(at.wheels[1]))); held.nose = at.nose; }
     return { ...miss, held };
   };
 
@@ -147,11 +152,11 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
     for (let i = 0; i < tail; i++) step();
     return r;
   };
-  // (how far the joints of a shoe are from what it stands on, flat; and the balls of his feet over the deck's wheels)
-  const SOLE = .017, TOE = -.009, ON_DECK = .184;
+  // (the balls of his feet over the deck's wheels)
+  const ON_DECK = .184;
   /** Every shape of a climb on its marks, nothing of him in a wall, and nothing jumping from one frame to the next. */
   const assertDrawn = (r, label) => {
-    const board = r.mode === 'board', most = { sole: 0, palm: 0, deck: 0, feet: 0, slip: 0, hips: 0, head: 0, hands: 0, rest: 0, hold: 0, push: 0 };
+    const board = r.mode === 'board', most = { sole: 0, palm: 0, deck: 0, feet: 0, slip: 0, wall: 0, hips: 0, head: 0, hands: 0, rest: 0, hold: 0, push: 0 };
     const mid = (SHAFT.far + SHAFT.near) / 2, put = (key, value, where) => { if (value > most[key]) { most[key] = value; most[key + 'At'] = where; } };
     let last = null;
     for (const [i, row] of r.rows.entries()) {
@@ -165,12 +170,14 @@ await withBlockworksRuntime(async ({ p, l, tick, worldDirectionInput, server, sc
       } else last = null;
       const was = r.rows[i - 1];
       if (!was || row.chain === 1 && row.hold) continue; // (he comes into the first out of the game's own dive)
+      for (const [part, skin] of Object.entries({ shoes: [...at.shoeLeft, ...at.shoeRight], palms: [at.palmLeft, at.palmRight], board: at.board }))
+        for (const point of skin) if (at.root.y > 1) put('wall', Math.max(SHAFT.far - point.z, point.z - SHAFT.near), `${where} ${part}`);
       const phase = row.hold ? 'hold' : row.age + dt < .075 ? 'push' : 'air';
       const moved = key => at[key].clone().sub(at.root).sub(was.at[key]).add(was.at.root).length();
       for (const [part, keys] of Object.entries({ hips: ['hips'], head: ['head'], hands: ['handLeft', 'handRight'], rest: ['footLeft', 'footRight', 'kneeLeft', 'kneeRight', 'elbowLeft', 'elbowRight', ...board ? ['nose', 'tail'] : []] }))
         for (const key of keys) put(phase === 'air' ? part : phase, moved(key), `${where} ${key}`);
     }
-    const limit = { sole: .03, palm: .05, deck: .01, feet: .01, slip: .02, hips: .2, head: .3, hands: .46, rest: .42, hold: board ? .25 : .1, push: .45 };
+    const limit = { sole: .03, palm: .05, deck: .02, feet: .01, slip: .02, wall: .02, hips: .2, head: .3, hands: .46, rest: .42, hold: board ? .25 : .1, push: .45 };
     if (process.env.WALL_PLANT_TABLE) console.log(label, Object.keys(limit).map(key => `${key} ${most[key].toFixed(3)} ${most[key + 'At'] ?? ''}`).join('\n  '));
     for (const key in limit) assert.ok(most[key] <= limit[key], `${label}: ${key} ${most[key].toFixed(3)} m in ${most[key + 'At']}, over ${limit[key]}`);
     return most;

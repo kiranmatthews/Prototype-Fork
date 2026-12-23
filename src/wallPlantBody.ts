@@ -298,7 +298,6 @@ interface Limb {
   readonly tip: THREE.Object3D | null;
   /** The glove's grip or the shoe's ball, under the end joint. */
   readonly socket: THREE.Object3D | null;
-  readonly heel: THREE.Object3D | null;
   readonly clavicle: THREE.Object3D | null;
 }
 
@@ -352,7 +351,7 @@ export class WallPlantBody {
       const [root, mid, end] = (kind === 'arm' ? ['shoulder', 'elbow', 'wrist'] : ['hip', 'knee', 'ankle']).map(id => node(id + side));
       if (!root || !mid || !end) return null;
       return { left, root, mid, end, tip: kind === 'leg' ? node('toe' + side) : null,
-        socket: beneath(end, kind === 'arm' ? 'socket-grip-' : 'socket-foot-'), heel: beneath(end, 'socket-heel-'),
+        socket: beneath(end, kind === 'arm' ? 'socket-grip-' : 'socket-foot-'),
         clavicle: kind === 'arm' ? node('clavicle' + side) : null };
     };
     this.arms = [limb('arm', true), limb('arm', false)].filter((l): l is Limb => !!l);
@@ -776,6 +775,7 @@ export class WallPlantBody {
         this.deckP.lerp(work, 1 - deckOwn);
         this.deckQ.slerp(under.multiply(underDeckQ).premultiply(drawnTurn).normalize(), 1 - deckOwn);
       }
+      this.clearDeck();
     } else if (board) { this.deckP.copy(underDeckP); this.deckQ.copy(underDeckQ); }
 
     // 4. The legs. A deck in the air comes up to the legs; on the wall the hips come down to it.
@@ -793,6 +793,7 @@ export class WallPlantBody {
         work.multiply(this.bodyS).applyQuaternion(this.bodyQ);
         this.hipsAt.addScaledVector(work, deckHeld);
         this.deckP.addScaledVector(work, deckHeld - 1);
+        this.clearDeck();
         seatBody();
         this.legs.forEach((leg, i) => this.reachFor(i, leg, from, to, leap, line, gone, come, REACH[i]));
       }
@@ -946,6 +947,19 @@ export class WallPlantBody {
     return held;
   }
 
+  /** Neither end of the deck nor a wheel goes into a wall on the way to it or off it. */
+  private clearDeck(): void {
+    for (const link of [this.from, this.to]) {
+      if (!link || !this.near(link)) continue;
+      const { out, foot } = link.at, to = POINT.copy(out).negate().applyQuaternion(END_TURN.copy(this.deckQ).invert());
+      const across = Math.abs(to.x), along = Math.abs(to.z), { y, z, x, r } = WHEEL;
+      let reach = y * to.y + z * along + x * across + r * Math.hypot(to.y, to.z);
+      for (const edge of DECK_EDGE) reach = Math.max(reach, edge[0] * across + edge[1] * to.y + edge[2] * along);
+      const room = POINT.copy(this.deckP).sub(foot).dot(out);
+      if (reach > room) this.deckP.addScaledVector(out, reach - room);
+    }
+  }
+
   private writeDeck(board: THREE.Object3D): void {
     const mount = this.mount;
     if (mount && mount !== this.rig.body) { mount.position.set(0, 0, 0); mount.quaternion.identity(); mount.scale.set(1 / this.bodyS.x, 1 / this.bodyS.y, 1 / this.bodyS.z); }
@@ -1028,11 +1042,11 @@ export class WallPlantBody {
       return;
     }
     if ('wall' in hand) {
-      // Back of the hand off the wall, fingers up it and turned a little away from him.
-      bearing.mark(reach.mark, hand.wall[0], hand.wall[1], .006);
-      const splay = hand.fingers ?? (hand.wall[1] < 0 ? -.35 : .35);
-      const fingers = this.lineInBody(bearing.way(V[13], [0, Math.cos(splay), Math.sin(splay)]));
-      this.flatOn(reach.turn, this.faceInBody(V[14].copy(bearing.out)), fingers);
+      // Fingers up the wall and turned a little away from him, the wrist off it by what the cuff is thicker than the palm.
+      bearing.mark(reach.mark, hand.wall[0], hand.wall[1], .012);
+      const splay = hand.fingers ?? (hand.wall[1] < 0 ? -.35 : .35), up = Math.cos(splay), along = Math.sin(splay);
+      const back = this.faceInBody(bearing.way(V[14], [1, WRIST_OFF * up, WRIST_OFF * along]));
+      this.flatOn(reach.turn, back, this.lineInBody(bearing.way(V[13], [0, up, along])));
     } else {
       // Round the edge from outside it, fingers under.
       const [side, toLead] = hand.rail, toe = this.noseLeft ? -1 : 1, lead = this.noseTrails(link) ? -1 : 1;
@@ -1057,7 +1071,8 @@ export class WallPlantBody {
     let lift = 0;
     if ('wall' in foot) {
       lift = foot.heel ?? .14;
-      bearing.mark(reach.mark, foot.wall[0], foot.wall[1], .012);
+      // (stood up on its end, the round of the toe comes to the wall past that)
+      bearing.mark(reach.mark, foot.wall[0], foot.wall[1], .012 + .022 * smooth((lift - .35) / .4));
       const toes = foot.toes ?? (foot.wall[1] >= 0 ? .5 : -.45);
       this.soleOn(reach.turn, this.faceInBody(V[14].copy(bearing.out)), this.lineInBody(bearing.way(V[13], [0, Math.cos(toes), Math.sin(toes)])));
     } else {
@@ -1168,11 +1183,20 @@ export class WallPlantBody {
       MINE.to.copy(to); MINE.hinge.copy(reach.hinge);
       rolls[2] = swing(UNDER, MINE, weight, via, bend, rolls[2]);
       twist(end.quaternion, last.normalize(), weight, ways[2]).normalize();
-      this.solve(limb, UNDER.to, UNDER.hinge, fold, turn, folded, low);
+      offRoot.slerp(IDENTITY, weight); offMid.slerp(IDENTITY, weight);
       // (he may well have come at the wall with a hand or a foot in it)
-      if (this.drawBack(limb, joint, UNDER.to, Q[16].copy(low).multiply(end.quaternion), fold)) this.solve(limb, UNDER.to, UNDER.hinge, fold, turn, folded, low);
-      root.quaternion.copy(above).multiply(turn).multiply(offRoot.slerp(IDENTITY, weight)).normalize();
-      mid.quaternion.copy(folded).multiply(offMid.slerp(IDENTITY, weight)).normalize();
+      for (let pass = 0; pass < 4; pass++) {
+        this.solve(limb, UNDER.to, UNDER.hinge, fold, turn, folded, low);
+        root.quaternion.copy(above).multiply(turn).multiply(offRoot).normalize();
+        mid.quaternion.copy(folded).multiply(offMid).normalize();
+        this.place(end, END_AT, END_TURN);
+        let clear = true;
+        for (const link of [this.from, this.to]) {
+          const deep = link && this.near(link) ? this.sunk(limb, END_AT, END_TURN, fold, link) : 0;
+          if (deep > 1e-3) { this.outward(UNDER.to, link!, deep); clear = false; }
+        }
+        if (clear) break;
+      }
     }
     limb.tip?.quaternion.slerp(IDENTITY, weight);
   }
@@ -1182,22 +1206,36 @@ export class WallPlantBody {
   private drawBack(limb: Limb, joint: THREE.Vector3, to: THREE.Vector3, turn: THREE.Quaternion, fold: 1 | -1): boolean {
     let moved = false;
     for (const link of [this.from, this.to]) {
-      if (!link || link === this.from && link.flight > .2) continue;
-      const { out, foot } = link.at, most = this.length(limb) * .9995, far = to.length();
+      if (!link || !this.near(link)) continue;
+      const most = this.length(limb) * .9995, far = to.length();
       if (far > most) to.multiplyScalar(most / far);
-      let deep = 1e-3;
-      for (let i = 0; i < (fold > 0 ? 3 : 2); i++) {
-        const skin = V[14].set(0, 0, 0), socket = i === 2 ? limb.heel : limb.socket;
-        if (fold > 0 && i === 1 && limb.tip) skin.copy(limb.tip.position).multiply(limb.end.scale);
-        else if (socket) this.under(socket, limb.end, fold < 0 ? skin.copy(i ? FINGER_ENDS : PALM) : skin);
-        this.outOfBody(skin.applyQuaternion(turn).add(joint).add(to));
-        deep = Math.max(deep, (fold < 0 ? .006 : CLEAR[i]) - skin.sub(foot).dot(out));
-      }
+      const deep = this.sunk(limb, END_AT.copy(joint).add(to), turn, fold, link);
       if (deep <= 1e-3) continue;
-      to.add(V[14].copy(out).multiplyScalar(deep).applyQuaternion(this.bodyQInv).divide(this.bodyS));
+      this.outward(to, link, deep);
       moved = true;
     }
     return moved;
+  }
+
+  /** The wall he is coming to, or the one he has only just left. */
+  private near(link: Link): boolean { return link !== this.from || link.flight <= .2; }
+
+  /** How deep a shoe or a hand (its palm and finger ends) is in a wall, with the end joint `at` there in the body's
+   * space; metres. */
+  private sunk(limb: Limb, at: THREE.Vector3, turn: THREE.Quaternion, fold: 1 | -1, link: Link): number {
+    const { out, foot } = link.at;
+    let deep = 0;
+    const touch = (skin: THREE.Vector3, room: number) => {
+      deep = Math.max(deep, room - this.outOfBody(skin.applyQuaternion(turn).add(at)).sub(foot).dot(out));
+    };
+    if (fold > 0) for (const point of SOLE_EDGE) touch(POINT.fromArray(point).multiply(limb.end.scale), -SOLE_PRESS);
+    else if (limb.socket) for (const point of [PALM, FINGER_ENDS]) { this.under(limb.socket, limb.end, POINT.copy(point)); touch(POINT, .006); }
+    return deep;
+  }
+
+  /** Move a point of the body's space off a wall. */
+  private outward(point: THREE.Vector3, link: Link, by: number): void {
+    point.add(POINT.copy(link.at.out).multiplyScalar(by).applyQuaternion(this.bodyQInv).divide(this.bodyS));
   }
 
   /** The collarbone goes with the arm: up beside the head, forward across the chest. */
@@ -1220,10 +1258,19 @@ export class WallPlantBody {
 /** The skin of the palm, and of the roots of the fingers, from the glove's grip socket (which sits in the back of the hand). */
 const PALM = new THREE.Vector3(0, .02, -.104), FINGER_ROOTS = new THREE.Vector3(0, -.005, -.098), FINGER_ENDS = new THREE.Vector3(0, -.115, -.06);
 
-/** How near a wall the middle of a shoe's ball, toe and heel may come: as near as they are with the sole flat on it. */
-const CLEAR = [.012, -.018, .012] as const;
-/** ...and the middle of his skull, over the joint it turns on. */
+/** The outline of the deck, one corner of it, and its wheels: metres from its middle. */
+const DECK_EDGE: readonly WallVec[] = [[0, .171, .733], [0, .189, .73], [.07, .167, .7], [.07, .191, .7], [.125, .16, .6], [.125, .188, .6], [.176, .151, .5], [.176, .201, .5]];
+const WHEEL = { x: .187, y: .053, z: .476, r: .052 } as const;
+/** How far the back of a hand on a wall leans up it (a slope). */
+const WRIST_OFF = .26;
+/** The outline of a shoe's sole, in its joint's own space... */
+const SOLE_EDGE: readonly WallVec[] = [[0, -.013, .201], [0, -.036, .198], [.045, -.036, .18], [-.045, -.036, .18], [.038, -.049, .135], [-.038, -.049, .135],
+  [.072, -.026, .08], [-.072, -.026, .08], [.064, -.038, 0], [-.064, -.038, 0], [0, -.039, -.066], [0, -.013, -.071]];
+/** ...and how far that presses into a wall: what it does flat on it with the heel a little up. */
+const SOLE_PRESS = .012;
+/** How far the middle of his skull stays off a wall, */
 const HEAD_ROOM = .42;
+/** which is this far over the joint it turns on. */
 const SKULL = new THREE.Vector3(0, .16, .02);
 
 /** One limb's reach for the step: where it goes, how firmly it is held there, and the cards it came from. */
@@ -1241,6 +1288,7 @@ const REACH: Reached[] = Array.from({ length: 4 }, () => ({ reach: new Reach(), 
   weights: [0, 0], root: new THREE.Vector3(), steps: 0, hold: 0, deck: false, wall: false, on: false }));
 const UNDER = new Reach(), MINE = new Reach();
 const VIA = new THREE.Vector3(), BEND = new THREE.Vector3(), WAYS = { via: VIA, bend: BEND };
+const POINT = new THREE.Vector3(), END_AT = new THREE.Vector3(), END_TURN = new THREE.Quaternion();
 const V = Array.from({ length: 18 }, () => new THREE.Vector3());
 const Q = Array.from({ length: 18 }, () => new THREE.Quaternion());
 const DECK_AT = new THREE.Vector3();
