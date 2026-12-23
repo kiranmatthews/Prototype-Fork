@@ -100,7 +100,7 @@ export function west({ plan, town }: Site, { channel }: Channels): void {
   S.lawnBed(k, 'Palm bed', C.curve([[-86.35, .83, 23.5], [-83.7, 1.3, 25], [-84.7, 1.22, 27.6], [-85.5, .92, 29.2], [-86.75, .5, 31.2], [-87.75, .15, 33.2], [-89.1, .02, 36.2], [-89.5, .02, 35], [-89.1, .14, 33], [-88.6, .32, 31], [-88.1, .55, 29], [-87.6, .7, 27.2], [-87, .8, 25.4]], true), { swell: .12 });
   for (const [x, y, q, rise] of [[-85.5, 1.1, 25.9, 13], [-86.7, .8, 29.2, 14.5], [-88.1, .3, 32.5, 16]] as const) k.palm([x, y, q], rise);
 
-  town.stand('lamp', [-85.9, .95, 23.9, 315], [-80.7, 0, -7, 270]); town.stand('bin', [-106.1, PORCH.y, -1.5, 0]);
+  town.stand('lamp', [-80.7, 0, -7, 270]); town.stand('bin', [-106.1, PORCH.y, -1.5, 0]);
 
   beach(plan.zone('West beach'));
 }
@@ -187,7 +187,7 @@ function terrace(z: Zone): void {
   S.railing(z, 'Terrace railing', C.curve([[sea + .1, y, north + .12], [x + .12, y, north + .12], [x + .12, y, south - .12], [sea + .1, y, south - .12]]), { rails: 2 });
   z.repeat([-12.3, -7.8].map(q => [-108.3, y, q, 270] as const), (b, p) => S.cafeTable(b, 'Table', p as Place, { parasol: true }));
   // (the contest's first aid beside the lifeguards' doors)
-  const aid = z.plan.zone('First aid'); peakTent(aid, 'First aid', [-108.3, y, -17.1, 180], { size: 4, closed: ['back'] }); bench(aid, 'Couch', [-109.6, y, -17.1, 90]); coolBox(aid, 'Cool box', [-107, y, -18.4, 180], 'canvas-coral');
+  const aid = z.plan.zone('First aid'); peakTent(aid, 'First aid', [-107.9, y, -16.7, 180], { size: 4, closed: ['back'] }); bench(aid, 'Couch', [-109.9, y, -16.7, 90]); coolBox(aid, 'Cool box', [-107, y, -18, 180], 'canvas-coral');
   S.beachShower(z, 'Shower', [-108.9, y, -3, 180]); S.drinkingFountain(z, 'Fountain', [-107, y, -1.45, 0]);
 }
 
@@ -219,7 +219,7 @@ function beach(b: Zone): void {
   B.driftwood(b, 'Log', on(-103, -37.8, 95), { length: 4.4, grind: true, paint: 'driftwood' });
   // two rows of loungers before the wall, three palms behind them, and three where the beach is narrow, all at one distance; the lifeguards' boat, ready on its trailer
   const l = b.plan.zone('Lido');
-  l.repeat([-101, -106.2].flatMap(x => [-43.1, -47.7, -52.3].map(q => on(x, q, 270))), (r, p) => S.lounger(r, 'Lounger', p as Place));
+  l.repeat([[-101, -43.1], [-101, -47.7], [-101, -52.3], [-106.2, -43.1], [-106.2, -47.7]].map(([x, q]) => on(x, q, 270)), (r, p) => S.lounger(r, 'Lounger', p as Place)); // (no sixth: at -52.3 the front row's sand is already in the sea)
   for (const [x, q, rise] of [[-97.4, -45.4, 14], [-97.4, -50, 13], [-97.4, -54.6, 14.5], [-95.4, 12.9, 13.5], [-95.7, 17.5, 12.5], [-96, 22.1, 14.5]] as const) l.palm([x, sand(x, q) - .1, q], rise);
   const [x, q] = [-108.4, -34.6], y = sand(x, q); skiff(l, 'Rescue boat', [x, y + 1.05, q, 0]); trailer(l, 'Trailer', [x, y, q, 0]);
 }

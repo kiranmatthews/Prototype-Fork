@@ -73,7 +73,7 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
   houses, lamps and parked cars while the districts are laid, and builds each kind once at the end.
 - **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
   stood safely. Its corners are kept to the decimetre only, which is right for hills, lawns and roads round a park.
-- **Plants are the look's own**, all of them 20 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about
+- **Plants are the look's own**, all of them 130 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about
   280) and a round tree (about 170) are not: a wood is made of the last two. A palm of more than 13 m is slimmer than a low one. Riders pass through plants: where a trunk stands in
   their way, an unseen post stops them.
 
@@ -186,7 +186,7 @@ node tools/check-toon-park.mjs
 It measures a park in a minute, without a browser: copings without a wall, trip wires, lips at a bad angle, grind lines that run
 into a body, cracks, holes, gaps a rider falls through, faces seen from behind, two surfaces in one plane, floating pieces, and
 places one cannot walk out of. Name a level id or a file to check another park. Copies count wherever they stand, but only the first of
-them is examined; ground out of bounds is looked at for backs and flicker, not walked. `--only holes,traps` runs a part of the checks, `--box`
+them is examined; ground out of bounds is looked at for backs and flicker, not walked. `--only cracks,traps` runs a part of the checks (holes come with the traps), `--box`
 with four numbers (west, north, east, south) walks a part of the map.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and

@@ -3061,8 +3061,8 @@ export class Editor {
   }
 
   private trimHistory(): void {
-    // Strings occupy up to two bytes/code unit. Keep at least the nearest undo.
-    const maxChars = 16 * 1024 * 1024;
+    // Plain text occupies one byte a character. Keep at least the nearest undo.
+    const maxChars = 64 * 1024 * 1024;
     let chars = [...this.undoStack, ...this.redoStack].reduce((n, v) => n + v.length, 0);
     while (chars > maxChars && this.undoStack.length + this.redoStack.length > 1) {
       const stack = this.undoStack.length > 1 ? this.undoStack : this.redoStack;

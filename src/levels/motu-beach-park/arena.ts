@@ -59,13 +59,13 @@ function saturday(z: Zone): void {
   });
   // (their base plates lie under the floor)
   z.repeat([1, -10].map((k): Place => [ROW.x, ROW.y - .72, k * ROW.step, 270]), (q, p) => lightMast(Object.assign(Object.create(q) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('foot')) q.put(name, paint, s, { ...o, solid: false }); } }), 'Light mast', p as Place, { height: 14.4 }));
-  mediaTower(z, 'Media tower', [63.4, Y.second, 44.4, 0]);
+  mediaTower(z, 'Media tower', [62.1, Y.second, 44.9, 0]);
   speakerMast(z, 'Speaker mast', [88.2, Y.bank, 33.4, 310], { boxes: 4 });
   // THE RIDERS' TENT in the corner of the South Deck, between the podium and the arches: boards, a bench, cold drinks. Barriers behind it, along the drop to the sand.
-  const W = 279.5, T: Place = [89.35, Y.bank, 24.95, W], tent = framed(T), there = (r: number, o: number, turn = 0): Place => [...tent([r, 0, o]), W + turn];
+  const W = 279.5, T: Place = [88.95, Y.bank, 24.9, W], tent = framed(T), there = (r: number, o: number, turn = 0): Place => [...tent([r, 0, o]), W + turn];
   peakTent(z, 'Riders tent', T, { size: 3.6, solid: false }); boardStand(z, 'Riders boards', there(-.1, -1.2), { colours: ['navy', 'timber-pale'] }); bench(z, 'Riders bench', there(1.2, .1, -90), 2.4); coolBox(z, 'Riders cool box', there(-1.3, .2, 90));
   crowdFence(z, 'Riders barrier', C.straight([91.42, Y.bank, 21.9], [90.72, Y.bank, 28.1], 1e3));
-  tripodCamera(z, 'Crown camera', [78.4, hip(78.4, -18.6), -18.6, 285]);
+  tripodCamera(z, 'Crown camera', [78.4, hip(78.4, -18.6) - .2, -18.6, 285]);
 }
 
 /** Under the joint between the viaduct's edge, which is bent, and what is laid straight against it: stone shines through there, and not the sea. */

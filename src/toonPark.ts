@@ -56,7 +56,7 @@ export const toonPaintsFor = ({ look }: ToonParkData, parts: readonly CustomComp
 /** The parts a toon park builds for itself while it is played. (The level's editor builds the others in its own way.) */
 export const toonParkTakes = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && !isParkWard(c) || c.t === 'rail' && !c.amp || isPlant(c);
 const PLANTS: ReadonlySet<string> = new Set(['palm', 'jungletree', 'tree', 'pine', 'fern', 'broadleaf', 'flowers']);
-const isPlant = (c: CustomComponent): boolean => c.t === 'decor' && c.dkind !== undefined && PLANTS.has(c.dkind);
+export const isPlant = (c: CustomComponent): boolean => c.t === 'decor' && c.dkind !== undefined && PLANTS.has(c.dkind);
 
 /** A mesh part's surface where it stands in the level, its uv metres along and up it (over the map where it has none). */
 function placed(c: CustomComponent): ToonPart {
@@ -130,10 +130,10 @@ export class ToonPark {
     const { paints, look } = this, ids = new Map<string, SurfaceId>(), batches = new Map<string, ToonBatch>(), cloths: ToonCloth[] = [], plants = new Map<string, PlantPlace[]>();
     const drawn: { cell: string; part: ToonPart; paint: string; id: SurfaceId }[] = [], ponds: ToonPart[] = [], bodies = new Map<string, number[]>(); let ghost: THREE.Material | null = null;
     data.components.forEach((own, index) => standing(own).forEach((c, copy) => {
-      if (isPlant(c)) { // (in the editor the level builds its own of these)
-        if (loose) return;
-        const list = plants.get(c.dkind!) ?? []; plants.set(c.dkind!, list);
-        list.push({ at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.dkind === 'jungletree' ? (c.rise ?? 9) / 7.7 : c.w ?? 1 }); // (their sizes as the level reads them, and the editor sets them)
+      if (isPlant(c)) {
+        const place: PlantPlace = { at: c.p, yaw: c.yaw ?? index * 137.5, scale: c.dkind === 'palm' ? (c.rise ?? 4.8) / 9.9 : c.dkind === 'jungletree' ? (c.rise ?? 9) / 7.7 : c.w ?? 1 }; // (their sizes as the level reads them, and the editor sets them)
+        if (loose) { for (const plant of this.grown(c.dkind!, [place])) { plant.userData.visualOnly = false; plant.userData.editorIdx = index; this.show(plant); } return; } // (one by one, to be picked and moved)
+        const list = plants.get(c.dkind!) ?? []; plants.set(c.dkind!, list); list.push(place);
         return;
       }
       if (isParkLine(c) && !c.invisible && !loose) { // (one laid by hand in the editor: the kit hides its own, and lays a bar over each)
@@ -173,8 +173,16 @@ export class ToonPark {
     for (const [cell, batch] of batches) { this.triangles += batch.triangles; this.show(batch.mesh(`Toon park ${cell}`, cell.startsWith('casts'))); }
     this.show(toonPond(paints, ponds, { ...look.sea, horizon: this.sky.horizon }));
     this.show(toonCloths(paints, cloths));
-    for (const palms of toonPalms(paints, plants.get('palm') ?? [], look.palm)) this.show(palms);
-    for (const [kind, places] of plants) this.show(kind === 'palm' ? null : kind === 'jungletree' ? toonTrees(paints, places, 'shade', look.tree) : kind === 'pine' ? toonTrees(paints, places, 'pine', look.pine) : kind === 'tree' ? toonTrees(paints, places, 'round', look.round) : look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);
+    for (const [kind, places] of plants) for (const plant of this.grown(kind, places)) this.show(plant);
+  }
+
+  /** Plants of one kind, in the look's own shapes and paints. */
+  private grown(kind: string, places: readonly PlantPlace[]): THREE.InstancedMesh[] {
+    const { paints, look } = this;
+    if (kind === 'palm') return toonPalms(paints, places, look.palm);
+    const tree = kind === 'jungletree' ? toonTrees(paints, places, 'shade', look.tree) : kind === 'pine' ? toonTrees(paints, places, 'pine', look.pine) : kind === 'tree' ? toonTrees(paints, places, 'round', look.round) : null;
+    const made = tree ?? (look.plants[kind] ? toonClumps(paints, places, look.plants[kind], `Toon ${kind}`) : null);
+    return made ? [made] : [];
   }
 
   get diagnostics(): { colliders: number; faces: number; rails: number; copings: number; triangles: number; draws: number } | null {

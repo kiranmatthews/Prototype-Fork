@@ -58,9 +58,9 @@ function lifted(crest: Crest, x: number, z: number): number {
 // ---- where the land is
 const deep = (knots: readonly Knot[]): Curve => C.thinned(flat(knots, SEA - 3.4, 5), .9);
 const OUTER: readonly XZ[] = [[-396, -164], [-478, -112], [-522, -24], [-530, 90], [-494, 206], [-424, 296], [-326, 366], [-206, 412], [-78, 434], [46, 430], [162, 404], [268, 358], [362, 288], [426, 200], [458, 98], [460, -4], [432, -88], [382, -146]];
-/** The line the land's one ground is filled within: behind the boulevard and the quay's street, round the capes, and far behind the ridge. */
+/** How far along the sea wall and the quay the promenades go. */
 const WEST_END = C.lengthOf(BEACH_WALL) - 10, EAST_END = C.lengthOf(QUAY) - 10;
-/** (and where the promenades end it comes up through their last metres as the capes' rock) */
+/** (and where they end the land comes up through their last metres as the capes' rock) */
 const under = (line: Curve, s: number, off: number, side: 'left' | 'right', y: number): Point => { const p = C.pointAt(C.offset(line, off, side), s); return [p[0], y, p[2]]; };
 /** The height of the town's ground at a place. */
 export function land(x: number, z: number): number {
@@ -184,5 +184,5 @@ function terrain(z: Zone): void {
     return land(x, q);
   };
   const back = crest[0], town = C.offset(C.part(STREET, 30, C.lengthOf(STREET) - 30), WOODS, 'right'), spine = C.lengthOf(back), strip = (from: number, to: number): Curve => { const line = C.part(back, from, to); return C.curve([...C.offset(line, 24, 'left').points, ...C.offset(line, 24, 'right').points.slice().reverse()], true); };
-  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], on, { every: 17, seed: 3, dense: .74, size: [1,1.9], clear: (x, q) => on(x, q) < 7 });
+  woods(z, 'Woods', [C.curve([...town.points, ...C.offset(C.part(back, 190, spine - 190), 14, 'right').points.slice().reverse()], true), strip(24, 190), strip(spine - 190, spine - 24)], on, { every: 13.5, seed: 3, dense: .5, size: [1, 1.7], steep: true, clear: (x, q) => on(x, q) < 7 });
 }

@@ -115,7 +115,7 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   // (the wedge between the slabs and the flume's wall is one bed, and a row of trees stands in it before the wall)
   const G1 = plan.zone('Garden terrace'), along = (x: number): Point => { const p = shoreline.points, i = p.findIndex(q => q[0] > x), [a, b] = [p[i - 1], p[i]]; return [x, s1, C.lerp(a[2], b[2], (x - a[0]) / (b[0] - a[0]))]; };
   lawnBed(G1, 'Garden bed', C.curve([[29.9, s1, 82.05], [36.7, s1, 82.05], [40, s1, 84.7], [41, s1, 86.2], ...[41.1, 39.2, 37.7, 36, 34.1, 32, 29.7, 27.2].map(along)], true), { kerb: .14, swell: .3, grass: 'grass' });
-  for (const [x, q, rise, turn] of [[31.8, 82.85, 9.2, 20], [35.8, 84, 9.8, 140], [39.6, 85.6, 9.4, 260]] as const) G1.round([x, s1, q], rise, turn);
+  for (const [x, q, rise, turn] of [[31.8, 82.85, 5.6, 20], [35.8, 84, 5.4, 140], [39.6, 85.6, 5, 260]] as const) G1.round([x, s1, q], rise, turn);
   for (const [kind, x, q, size] of [['fern', 29.9, 82.55, .8], ['broadleaf', 33.8, 83.1, .8], ['fern', 34.8, 82.8, .9], ['broadleaf', 37.5, 84.2, .9], ['fern', 36.8, 83.1, .9], ['fern', 38.6, 84.4, .85], ['broadleaf', 40.2, 86.2, .8]] as const) G1.plant(kind, [x, s1 + .15, q], size, x * 77);
 
   // (and before the bed a wall to sit on, its back to the trees)
@@ -137,7 +137,7 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   // THE SECOND TERRACE, a square with a row of trees along its south side, between the way out of the spring and the way in from the sea, seats between them, and a bed in the corner under the wall
   const Q = plan.zone('Terrace square');
   Q.repeat([46, 51, 56].map((x, i) => [x, s2, 60.2, 90 * i] as const), (q, p) => treePit(q, 'Square tree', p as Place, { tree: 'round', rise: 10.6, solid: false }));
-  site.town.stand('seat', [48.5, s2, 60.5, 0], [53.5, s2, 60.5, 0]);
+  site.town.stand('seat', [53.5, s2, 60.5, 0]);
   lawnBed(Q, 'Corner bed', C.curve([[46.9, s2, 66.3], [50.6, s2, 65.3], [52.7, s2, 65.9], [51.5, s2, 69.6], [51.1, s2, 70.5], [50.4, s2, 70.2], [49.4, s2, 69.5], [48.7, s2, 68.8], [47.9, s2, 67.7]], true), { kerb: .14, swell: .3, grass: 'grass' });
   // (nothing taller than a fern in it: over it one flies down from the first terrace)
   for (const [kind, x, q, size] of [['broadleaf', 48.6, 67.1, 1], ['fern', 49.7, 66.4, .9], ['fern', 51.7, 66.6, .9], ['broadleaf', 51.1, 68.7, .9], ['fern', 50.1, 68.4, 1]] as const) Q.plant(kind, [x, s2 + .15, q], size, x * 77);

@@ -134,7 +134,7 @@ function shared({ positions, uvs, indices }: Surface, laid: boolean, fine: (v: n
   }
   return same;
 }
-/** One piece as mesh components. A wall that is ridden is kept to the millimetre, what lies out of bounds to the decimetre, everything else to the centimetre. */
+/** One piece as mesh components. A wall that is ridden and level ground are kept to the millimetre, what lies out of bounds to the decimetre, everything else to the centimetre. */
 function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomComponent[] {
   const { positions, uvs, indices } = piece.surface, out: CustomComponent[] = [], same = shared(piece.surface, laid, fine);
   let ids = new Map<number, number>(), tris: number[] = [], order: number[] = [];
@@ -249,14 +249,14 @@ export class Zone {
     this.plan.alone(this.id, name, paint, s, { solid: false, ...options });
   }
   /** A palm of the look's (`rise` metres tall), or another of its plants: 'fern', 'broadleaf', 'flowers' (at `size` 1 they are 2.4, 3.5 and 1.2 m across). */
-  palm(at: Point, rise = 10, yaw?: number): void { this.add({ t: 'decor', dkind: 'palm', p: [mm(at[0]), mm(at[1]), mm(at[2])], rise, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
+  palm(at: Point, rise = 10, yaw?: number): void { this.grow('palm', at, { rise }, yaw); }
   /** A wide shade tree, `rise` metres tall and a little wider than that; a Norfolk pine; a small round street tree. (Riders pass through every plant: an
    * unseen post stops them where a trunk stands in their way.) */
   tree(at: Point, rise = 11, yaw?: number): void { this.grow('jungletree', at, { rise }, yaw); }
   pine(at: Point, rise = 20, yaw?: number): void { this.grow('pine', at, { w: mm(rise / 17.6) }, yaw); }
   round(at: Point, rise = 7, yaw?: number): void { this.grow('tree', at, { w: mm(rise / 6.4) }, yaw); }
-  private grow(dkind: 'jungletree' | 'pine' | 'tree', at: Point, size: { rise?: number; w?: number }, yaw?: number): void { this.add({ t: 'decor', dkind, p: [mm(at[0]), mm(at[1]), mm(at[2])], ...size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
-  plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.add({ t: 'decor', dkind: kind, p: [mm(at[0]), mm(at[1]), mm(at[2])], w: size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
+  plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.grow(kind, at, { w: size }, yaw); }
+  private grow(dkind: CustomComponent['dkind'], at: Point, size: { rise?: number; w?: number }, yaw?: number): void { this.add({ t: 'decor', dkind, p: [mm(at[0]), mm(at[1]), mm(at[2])], ...size, ...(yaw === undefined ? {} : { yaw: dm(yaw - 360 * Math.floor(yaw / 360)) }), scenerySolid: false }); }
 
   /** A solid with a level or following top and upright sides: `outline` gives the top, `base` where its sides end. */
   block(name: string, paints: { top: string; side: string }, outline: Curve, base: Along, options: FillOptions & PutOptions & { crease?: number } = {}): void {

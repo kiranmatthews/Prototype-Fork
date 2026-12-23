@@ -98,7 +98,7 @@ export function toonPond(paints: ToonPaints, parts: readonly ToonPart[], colours
 }
 /** A sheet of sea to the horizon, pale and laced with foam along a coast of any shape. */
 export function toonSea(paints: ToonPaints, options: SeaOptions): THREE.Mesh {
-  const { y, coast, box: [x0, z0, x1, z1] } = options, size = 256, data = new Uint16Array(size * size);
+  const { y, coast, box: [x0, z0, x1, z1] } = options, size = 512, data = new Uint16Array(size * size);
   for (let j = 0, i = 0; j < size; j++) for (let k = 0; k < size; k++, i++) data[i] = THREE.DataUtils.toHalfFloat(coast(x0 + (k + .5) / size * (x1 - x0), z0 + (j + .5) / size * (z1 - z0)));
   const field = paints.own(new THREE.DataTexture(data, size, size, THREE.RedFormat, THREE.HalfFloatType));
   field.minFilter = field.magFilter = THREE.LinearFilter; field.needsUpdate = true;

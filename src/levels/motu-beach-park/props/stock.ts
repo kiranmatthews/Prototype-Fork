@@ -5,7 +5,7 @@ import { bin, seat, streetLight } from './street';
 import type { Place } from './town';
 
 // THE TOWN'S STOCK. What stands in more than one district is built once for all of them, and each district only says where it wants
-// it (`site.town.stand('long villa', [x, y, z, faces])`): the first of a kind costs the level up to twenty thousand characters, one more
+// it (`site.town.stand('long villa', [x, y, z, faces])`): the first of a kind costs the level up to twenty-eight thousand characters, one more
 // of it four hundred. A place is x, y, z, the bearing it faces and, if it is to be a little larger or smaller, its size.
 
 const at = (p: Stand): Place => p as unknown as Place;

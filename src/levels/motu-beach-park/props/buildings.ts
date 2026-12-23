@@ -74,7 +74,7 @@ export function pavilion(z: Zone, name: string, place: Place): void {
   b.put(z, {});
 }
 
-/** THE SCORE TOWER: a shaft of concrete with the town's clock at its head, and the board on the side that looks to the water. `base`: how
+/** THE SCORE TOWER: a shaft of concrete with the town's clock at its head, and the board on the side that looks to the water. `wide`: how
  * wide it is. Its place faces the way the board does. */
 export function scoreTower(z: Zone, name: string, place: Place, o: { wide?: number; high?: number; lines?: readonly string[] } = {}): void {
   const { wide = 2.7, high = 9.6, lines = ['FINALS', '0:45', '91.50'] } = o, at = framed(place), w = wide / 2, shaft = surface(), board = surface(), faces = place[3] ?? 180;
@@ -120,5 +120,5 @@ export function surfClub(z: Zone, name: string, place: Place): void {
   b.glass([-1.2, 5.3], [U - .5, U + 3.2], .6, 4); right.glass([-3.17, .57], [U - .5, U + 3.2], 5.3, 2); left.glass([-3.17, .57], [U - .5, U + 3.2], 1.2, 2); back.face('', 'white', [-1.17, 5.27], [U - .5, U + 3.2], 3.2, [[-.2, 4.4, U + 1.3, U + 2.4]], .25);
   for (const r of [-1.2, 5.3]) b.posts([r], [U - .5, U + 3.2], .6, .2); b.roof([-2.4, 6.4], [-4.3, 2.1], U + 3.7);
   b.put(z, {});
-  letters(z, `${name} letters`, name, at([-6.7, R + .1, 4.95]), place[3] ?? 180, { high: 1, deep: .16, paint: 'white', from: 'left' });
+  letters(z, `${name} letters`, name, at([-6.7, R + .1, 4.95]), place[3] ?? 180, { high: 1, deep: .16, paint: 'coral', from: 'left' });
 }

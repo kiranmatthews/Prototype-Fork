@@ -3,7 +3,7 @@ import { fill } from '../../../parkKit/fill';
 import type { PutOptions, Zone } from '../../../parkKit/plan';
 import { section, type Surface } from '../../../parkKit/surfaces';
 
-// THE SHORE: rock, planting, benches, driftwood, the lifeguard's tower and the boats.
+// THE SHORE: rock, planting, driftwood, the lifeguard's tower and the canoes.
 //
 // Each of these puts one thing down: `(z, name, place, options)`. A place is [x, y, z, bearing]: the ground it stands on
 // and the way it faces (0 north, 90 east; south, where the riders come from, unless it says). Things that stand apart may
@@ -231,14 +231,11 @@ export function seaStack(z: Zone, name: string, place: Place, o: StackOptions = 
 }
 /** A sea arch: a bridge of stone the waves have cut through, some `span` metres wide inside. Its place is the sea's level, midway between its feet. */
 export function seaArch(z: Zone, name: string, place: Place, o: StackOptions & { span?: number } = {}): void {
-  const { height: h = 15, span = 9, seed = 1, paint = STONE.paint, top = STONE.top, palms = 1 } = o, spot = new Spot(z, place), rand = chance(seed + 500), w = span / 2;
+  const { height: h = 15, span = 9, seed = 1, paint = STONE.paint, top = STONE.top } = o, spot = new Spot(z, place), rand = chance(seed + 500), w = span / 2;
   const line: V[] = [[-w - h * .26, -3, 0], [-w - h * .2, h * .16, .3], [-w - h * .11, h * .46, 0], [-w * .62, h * .74, -.3], [w * .1, h * .84, 0], [w * .82, h * .76, .3], [w + h * .1, h * .47, .2], [w + h * .14, h * .18, -.2], [w + h * .2, -3, 0]], thick = [.27, .2, .17, .16, .15, .165, .16, .18, .25];
   const rough = limb(line, i => thick[i] * h, 7, 14, {}), knots = new Map<string, V>(), key = (p: V): string => p.map(v => v.toFixed(3)).join();
   for (const p of rough.at) if (!knots.has(key(p))) knots.set(key(p), add(p, [(rand() - .5) * h * .07, (rand() - .5) * h * .06, (rand() - .5) * h * .08]));
   cutStone(spot, name, { ...rough, at: rough.at.map(p => knots.get(key(p))!) }, paint, top);
-  spot.put(`${name} turf`, 'grass', stood(stone([w * 1.7, h * .1, h * .3], seed + 31, { cuts: 9, sunk: h * .03, square: .4, foot: true }), [w * .05, h * .945, 0], 0, 0, -3), { crease: 8 });
-  for (let i = 0; i < palms; i++) z.palm(spot.at([w * (.3 - .7 * i), h * .99, .3]), h * .42, 40 + 120 * i);
-  z.plant('fern', spot.at([-w * .5, h * .98, 0]), h * .1);
   rock(z, `${name} b`, [...spot.at([-w - h * .3, -1.4, -h * .16]), place[3]] as unknown as Place, { size: h * .3, seed: seed + 3, paint, top }); rock(z, `${name} b`, [...spot.at([w + h * .24, -1.6, -h * .14]), place[3]] as unknown as Place, { size: h * .26, seed: seed + 5, paint, top, kind: 'flat' });
 }
 

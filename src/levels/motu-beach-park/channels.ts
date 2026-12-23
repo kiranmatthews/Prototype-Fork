@@ -17,6 +17,7 @@ export function channels(site: Site): Channels {
   const half = (q: number): number => C.lerp(5.6, 8, C.ramp(q, .15, 1));
   const spillway = P.trough(drains, 'Spillway', { paint: 'concrete', bands: [[.5, 'tile']] }, t, { half, left: q => 2.6 * C.ramp(q, .03, .3) * (1 - C.ramp(q, .76, .95)), foot: 2.6, floor: 'concrete-mid', coping: false, body: { base: () => -.6, rim: q => C.lerp(.05, 1, C.ramp(q, 0, .06)), rimPaint: 'trim', side: 'concrete-dark' } });
   site.keep(loop(level(C.offset(spillway.left, 1.1, 'left'), (_, i) => t.points[i][1]), level(C.offset(spillway.right, 1.1, 'right'), (_, i) => t.points[i][1])), { under: .8, slope: 2.4, ledge: .4 });
+  site.keep(C.plot([-5.4, 4.6, 52.4], [-2, 4.6, 52.4], [-3.6, 14.2, 62.6], [-6.4, 14.2, 62.6]), { under: .4, slope: 8, ledge: .1 }); // (under its rim, where that lies against the terraces' wall)
   // THE STORM CHANNEL: a hundred metres; the copings of its lips are the baths' own, that go on up it (baths.ts)
   const channel = P.trough(drains, 'Storm channel', { paint: 'concrete', bands: [[.6, 'tile']] }, s, { half: JOIN.half, left: W.outer, rightLip: W.inner, foot: (_, p, i) => Math.max(.5, (p[1] - s.points[i][1]) * .9), steepest: 78, floor: 'concrete-mid', coping: false, body: { base: () => BED - .5, rim: 1.2, rimPaint: 'trim', side: 'concrete-dark', open: ['last'] } });
   site.keep(loop(level(C.offset(channel.left, 1.3, 'left'), (_, i) => s.points[i][1]), level(C.offset(channel.right, 1.3, 'right'), (_, i) => s.points[i][1])), { under: .8, slope: 1.9, ledge: .5 });
@@ -41,7 +42,7 @@ export function channels(site: Site): Channels {
   z.ground('Shore', 'plaza', shore, [], { spacing: 4.4 }); site.keep(level(shore, -.2), { slope: 1.35, ledge: .3 });
   site.keep(level({ closed: true, points: BATHS.points }, BED - .3), { slope: 3, ledge: .3 });
 
-  // THE HIGH ROAD back up (the line of its sea side goes on over the high wall: rim.ts lays it)
+  // THE HIGH ROAD back up (the line of its sea side goes on over the high wall: lookout.ts lays it)
   arcade(z, 'High road', WEST_ROAD, { width: 7.4, ground: (x, q) => C.lerp(-2.2, -4, C.ramp(Math.hypot(x + 13, q - 60), 84, 96)), span: 10.5, nose: [3, 0], inset: [2.5, 10], covered: { right: [[-86.9, 19.6], [-32, 85]], left: [[-94.3, 51], [-81.4, 76.6]] } });
   site.keep(loop(C.offset(WEST_ROAD, 3.9, 'left'), C.offset(WEST_ROAD, 3.9, 'right')), { slope: 1.6, ledge: .6 });
   return { spillway, channel, flume };

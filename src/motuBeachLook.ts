@@ -30,7 +30,7 @@ export interface ToonParkLook {
 
 const paints: Record<string, ToonLook> = {
   // (the plants' first: a plant can only name a look among the first 256)
-  trunk: { colour: '#8a6a4c', slab: [10, .55], line: .1 }, frond: { colour: '#5a9a4e' }, 'frond-dark': { colour: '#437f4a' }, 'frond-pale': { colour: '#86ad58' },
+  trunk: { colour: '#8a6a4c', slab: [10, .55], line: .1 }, bark: { colour: '#8a6a4c' }, frond: { colour: '#5a9a4e' }, 'frond-dark': { colour: '#437f4a' }, 'frond-pale': { colour: '#86ad58' },
   petal: { colour: '#d8568a' }, 'petal-pale': { colour: '#f3ead8' },
   // ---- paving: large slabs with fine joints
   plaza: { colour: '#ece0cd', slab: [3.2, 3.2], dark: .2 }, terrace: { colour: '#e8dac4', slab: [2.4, 2.4], dark: .2 }, promenade: { colour: '#f3ead8', slab: [1.6, 3.2], dark: .18 },
@@ -85,9 +85,9 @@ export const MOTU_BEACH_LOOK: ToonParkLook = {
   sky: { horizon: '#c3e8e2', zenith: '#3aa5cd', sun: '#fff3d2', ring: CLOUDS },
   sea: { shallow: '#52d3cd', deep: '#1b86bd', foam: '#f2fdfb', depths: [2, 70] },
   palm: { trunk: 'trunk', leaves: ['frond', 'frond-dark', 'frond-pale'] },
-  tree: { trunk: 'trunk', leaves: ['leaf', 'leaf-dark', 'frond', 'leaf-dark', 'leaf'] },
-  pine: { trunk: 'trunk', leaves: ['pine', 'pine-dark'] },
-  round: { trunk: 'trunk', leaves: ['leaf', 'leaf-dark'] },
+  tree: { trunk: 'bark', leaves: ['leaf', 'leaf-dark', 'frond', 'leaf-dark', 'leaf'] },
+  pine: { trunk: 'bark', leaves: ['pine', 'pine-dark'] },
+  round: { trunk: 'bark', leaves: ['leaf', 'leaf-dark'] },
   plants: {
     fern: { leaves: 13, length: .95, width: .26, rise: .7, bow: .5, seed: 5, paints: ['frond', 'frond-dark', 'frond-pale'] },
     broadleaf: { leaves: 9, length: 1.5, width: .5, rise: .95, bow: .5, seed: 8, paints: ['frond-dark', 'frond', 'frond-pale'] },

@@ -260,9 +260,9 @@ function platform(z: Zone): void {
   // THE CURL: behind the lip the screen climbs on and leans over whoever grinds it, out of the wind: plywood on a thin shell of boards. (It stands well back
   // from the lip: the camera that follows him runs outside the circle he is on.)
   const long = C.lengthOf(CREST), curled = (d: number): number => C.ramp(d / long, .06, .42) * C.ramp(d / long, .96, .64);
-  const face = (k: number): Rib[] => { const over = C.ramp(k, .62, 1); return ([[.42, 0], [1.15, .32], [1.85, 1.1], [2.2, 2.15], [2.1, 3.2], [1.6, 4], [.75, 4.5], [-.35, 4.55]] as const).map(([r, u], i): Rib => [.42 + (r - .42) * (i < 5 ? k : k * over), .02 + u * k]); };
+  const face = (k: number): Rib[] => { const over = C.ramp(k, .62, 1); return ([[.42, 0], [1.15, .32], [1.85, 1.1], [2.2, 2.15], [2.1, 3.2], [1.6, 4]] as const).map(([r, u], i): Rib => [.42 + (r - .42) * (i < 5 ? k : k * over), .02 + u * k]); };
   const behind = (line: readonly Rib[], by: (i: number) => number): Rib[] => line.map(([r, u], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [r + (b[1] - a[1]) / l * by(i), u - (b[0] - a[0]) / l * by(i)]; });
-  z.loft('Finals curl', [...Array.from({ length: 7 }, () => 'ply'), 'timber-pale'], CREST, q => { const f = face(curled(q * long)); return [...f, ...behind(f, () => .14).reverse()]; }, { crease: 34, solid: false });
+  z.loft('Finals curl', [...Array.from({ length: 5 }, () => 'ply'), 'timber-pale'], CREST, q => { const f = face(curled(q * long)); return [...f, ...behind(f, () => .14).reverse()]; }, { crease: 34, solid: false });
   // (under its lip, whose underside is boards: white cloth down to the floor's own edge)
   z.loft('Finals edge', ['timber', 'timber', 'hull', 'timber'], CREST, (_, p) => [[-.1, y - .75 - p[1]], [.5, y - .75 - p[1]], [.5, y - p[1]], [.5, -.3], [1.15, -.3]], { closed: false, solid: false, faces: 'right' });
   // THE FRAME that holds it: a rib of white steel behind the sheets, deep at its foot and thin at its head, each with a strut down to the scaffold
@@ -270,7 +270,7 @@ function platform(z: Zone): void {
   const rib = (z: Zone, d: number): void => {
     const at = stand(d), lip = C.pointAt(CREST, d)[1], f = face(curled(d)), deep = [0, 1, .9, .8, .66, .5, .34, .2], near = behind(f, () => .08), far: Rib[] = behind(f, i => .14 + (deep[i] - .14) * Math.min(1, curled(d) * 1.5)), steel = surface(), T = .08; far[0] = [.44, low - lip];
     const on = ([r, u]: Rib, w: number): Point => at(r, lip + u, w), ahead = minus(at(0, 0, 1), at(0, 0)), out = minus(at(1, 0), at(0, 0));
-    for (let i = 0; i < 7; i++) { for (const e of [-1, 1]) plate(steel, [on(near[i], e * T), on(near[i + 1], e * T), on(far[i + 1], e * T), on(far[i], e * T)], [ahead[0] * e, 0, ahead[2] * e]); const [a, b] = [far[i], far[i + 1]]; plate(steel, [on(a, -T), on(a, T), on(b, T), on(b, -T)], [out[0] * (b[1] - a[1]), a[0] - b[0], out[2] * (b[1] - a[1])]); }
+    for (let i = 0; i < 5; i++) { for (const e of [-1, 1]) plate(steel, [on(near[i], e * T), on(near[i + 1], e * T), on(far[i + 1], e * T), on(far[i], e * T)], [ahead[0] * e, 0, ahead[2] * e]); const [a, b] = [far[i], far[i + 1]]; plate(steel, [on(a, -T), on(a, T), on(b, T), on(b, -T)], [out[0] * (b[1] - a[1]), a[0] - b[0], out[2] * (b[1] - a[1])]); }
     z.put('Finals ribs', 'white', steel, { solid: false });
     if (curled(d) > .5) z.tube('Finals struts', 'rail-white', C.curve([on(far[2], 0), at(-.55, low - 3)]), .07, { sides: 4, solid: false });
   };
@@ -343,10 +343,10 @@ function beach(z: Zone): void {
   canoe(z, 'Canoe', on(107.9, 50.2, 20, .12), { turned: true, colours: ['timber', 'white', 'trim'] }); driftwood(z, 'Log', on(93.3, 55.7, 300, .06), { length: 8, grind: true, seed: 3, paint: 'driftwood' });
   for (const [x, q, size, seed] of [[117.6, 13.4, 3.8, 3], [114.6, 9.6, 2.3, 8], [116.4, 7.4, 1.6, 5], [110.4, -21, 3.2, 6], [111.6, -25, 1.9, 2], [96.4, 76, 4.2, 9], [93.4, 80, 2.6, 4], [99.4, 71.6, 1.7, 7], [86.6, 66.6, 2.4, 11]] as const) rock(z, 'Rock', on(x, q, seed * 40, size * .12), { size, seed, rock: true });
   // the arch in the sea: a plain rock with a hole in it, no turf on it and no tree, and lower rocks at its feet
-  const bare = Object.assign(Object.create(z) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('turf')) z.put(name, paint, s, o); }, plant: () => undefined }); seaArch(bare, 'Sea arch', [133, SEA, 35, 262], { height: 15, span: 11, seed: 4, palms: 0 });
+  seaArch(z, 'Sea arch', [133, SEA, 35, 262], { height: 15, span: 11, seed: 4 });
   for (const [x, q, size, seed] of [[134.5, 19.5, 14, 6], [131.6, 48.5, 9, 9]] as const) rock(z, 'Sea arch foot', [x, SEA - size * .16, q, seed * 40], { size, seed });
-  // THE COVE: loungers to hire in one row above the water, palms between them (the boat beside them and the shower: see `fronts`)
-  z.repeat([[104.9, 40, 124], [107.5, 35.8, 112], [109.7, 31.3, 100]].map(([x, q, faces]): Place => [x, sandAt(x, q) + .02, q, faces]), (q, p) => lounger(laid(q, p as Place, .28), 'Cove lounger', p as Place));
+  // THE COVE: loungers to hire in one row above the water, palms between them (the boat beside them and the shower: see `fronts`; none before the first palm, where the way out of the breaker passes)
+  z.repeat([[107.5, 35.8, 112, .28], [109.7, 31.3, 100, 0]].map(([x, q, faces, down]): Place => [x, sandAt(x, q) + .02 - down, q, faces]), (q, p) => lounger(laid(q, p as Place, .28), 'Cove lounger', p as Place));
   // (the terraces' Sea loop goes round two of them: their crowns stay under its road)
   for (const [x, q, rise] of [[90.6, 66.2, 10.8], [92.2, 68.2, 7.6], [103.4, 42.2, 9.6], [106.4, 38, 10.4], [108.9, 33.6, 9.8], [107.9, 5.4, 21.6], [107.4, -6.2, 21], [106.9, -17.8, 21.8], [106.4, -30.8, 21.2]] as const) z.palm(on(x, q).slice(0, 3) as unknown as Point, rise, x > 100 ? 90 : undefined);
   for (const [kind, x, q, size] of [['broadleaf', 82, 65.6, 2.4], ['fern', 84.6, 64.6, 2], ['flowers', 80, 64.8, 1.6], ['fern', 81.3, 72.6, 1.9], ['fern', 88.8, 67.8, 1.7], ['fern', 87.4, 58.4, 1.6]] as const) z.plant(kind, on(x, q).slice(0, 3) as unknown as Point, size);

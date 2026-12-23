@@ -4,7 +4,7 @@ import * as P from '../../parkKit/parts';
 import { rectangle, type Zone } from '../../parkKit/plan';
 import { BRIDGE, FACE, FORUM_SHORE, PARADE, Y, facade, pro, xz, type XZ } from './lines';
 import { pavilion } from './props/buildings';
-import { bannerFlag, screen } from './props/contest';
+import { screen } from './props/contest';
 import { cafeTable, treePit } from './props/street';
 import { box, framed, type Place } from './props/town';
 import { section, surface, wall } from '../../parkKit/surfaces';
@@ -162,10 +162,8 @@ export function forum({ plan, town }: Site): void {
   z.repeat([-58.6, -54, -49.4].map(q => [42.1, Y.bank, q, 90]), (q, p) => cafeTable(q, 'Table', p as Place, { chairs: 3, parasol: true }));
   screen(z, 'Screen', [40.2, Y.bank, -40.4, 101], { wide: 9.6, tall: 5.4, clear: 2.8, lines: ['FINALS', '91.50', 'RUN 2'] });
   // The town's seats and lamps, at the edges
-  town.stand('seat', [...f(45.2, 14.4, 0), 45.9], [18.9, Y.bank, -33.5, 0]);
+  town.stand('seat', [...f(45.2, 14.4, 0), 45.9], [18.9, Y.bank, -35.3, 0]);
   town.stand('lamp', [...f(48.6, 14.6, 0), 45.9], [43, Y.bank, -62.8, 270]);
-  // White flags along the north edge
-  z.repeat([-6, 2, 10, 18, 26].map(x => [x, Y.bank, C.lerp(-67.8, -67.2, C.ramp(x, -6, 10)), 180]), (q, p) => bannerFlag(q, 'Flag', p as Place, 'flag-white', { foot: false }));
 }
 
 /** A low stage of plywood on white cloth under a slim white frame with its lamps: one looks through it at the baths. */

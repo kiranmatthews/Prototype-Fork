@@ -76,7 +76,7 @@ function head(z: Zone): void {
   z.repeat([[-101.3, TOWN.street + .06, HEAD.north, 0], [-106.3, TOWN.street + .06, HEAD.north, 0]], (q, p) => panel(q, p, 5));
   // a low groyne runs out from the sand into the bay, and on it stands the town's name for the whole park to read
   const root: Spot = [-127, TOWN.sand - .12, 66, 60]; made(z, 'Groyne', root, ['', 'concrete-mid', (s, on) => box(s, on, [-3, 58], [-4.5, 0], [-1.4, 2.3], OPEN)]);
-  letters(z, 'Letters', 'MOTU BEACH', [root[0] - 8.5, root[1] - .02, root[2] - 14.72], 60, { high: 4.3, deep: .9, gap: .15, paint: 'letter-white', from: 'left', flush: true, shadow: false });
+  letters(z, 'Letters', 'MOTU BEACH', [root[0] - 8.5, root[1] - .02, root[2] - 14.72], 60, { high: 4.3, deep: .9, gap: .15, paint: 'navy', from: 'left', flush: true, shadow: false });
 }
 
 /** A bicycle for the eye of someone thirty metres off, 2.8 long: two flat rings, five bars, a saddle and a handlebar. */

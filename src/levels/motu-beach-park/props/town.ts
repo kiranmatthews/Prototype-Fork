@@ -4,10 +4,8 @@ import { letters, lettersWide } from '../../../parkKit/letters';
 import type { PutOptions, Zone } from '../../../parkKit/plan';
 import { surface, type Surface } from '../../../parkKit/surfaces';
 
-// MOTU BEACH: what a town puts in its streets, and what a contest puts up for a week.
-//
-// The town's is slim and quiet: steel posts, concrete, stone, timber. The contest's is white: a gantry, tents, flags of one colour,
-// barriers. Each is a plain function that takes a zone, a name and a place, and leaves few corners behind.
+// MOTU BEACH: how a thing is put down (its place, its frame, a box in it), and the contest's gantry, flag and barrier: white, on slim steel.
+// Each is a plain function that takes a zone, a name and a place, and leaves few corners behind.
 
 /** A place: x, y, z, and the bearing its face looks to (0 north, 90 east, 180 south). */
 export type Place = readonly [x: number, y: number, z: number, faces?: number];
