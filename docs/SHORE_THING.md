@@ -161,7 +161,7 @@ node tools/test-shore-thing.mjs mistakes      one part: run, mistakes, stubborn,
 ```
 
 The test plays the level with the real player and the real friend: once without stopping, once as somebody who
-knows it all, once for each of the usual mistakes, once each for a player who only pushes the stick and one who
+comes back another day, once for each of the usual mistakes, once each for a player who only pushes the stick and one who
 hammers Jump, and four times as a newcomer who does what he says, a second late and clumsily, two of them to the letter. It
 fails if a request ends too late for somebody who never stops, if one line is said into another, if a mistake gets the wrong
 answer, if anybody does not reach the gate or loses a life, or if anybody can be squeezed out through the side.

@@ -28,7 +28,7 @@ export const GR = { ground: 1, boxes: 2, water: 3, play: 4, camera: 5, dressing:
 /** The one line that the side view is played on (z), and the level of its first decks. */
 export const LINE = -242, HIGH = 7.5;
 /** Into the screen: distances up the beach (-z). */
-export const BEACH = { rocks: [19, 37], boxes: 68, more: [76.5, 83.5, 90.5], crab: 114, gap: 2.3, log: 173, log2: 184, logY: .5, ledge: 193, ledgeY: 2, stop: 202, steps: [210, 217.5, 225], court: 225 } as const;
+export const BEACH = { rocks: [19, 37], boxes: 68, more: [76.5, 83.5, 90.5], crab: 116, gap: 2.3, log: 176, log2: 187, logY: .5, ledge: 198, ledgeY: 2, stop: 206.5, steps: [214, 221, 228], court: 228 } as const;
 /** From the side: x along the line. */
 export const SHORE = {
   turn: 14, narrow: 24, hop: 38,
@@ -166,7 +166,7 @@ row(S.ride[0] + 1, S.ride[1] - 1, 4, x => S.caveY + (S.pierY - S.caveY) * (x - S
 
 // ---------------------------------------------------------------- a step, and a trampoline to be thrown up by --
 deck(S.step, S.sail[1], S.stepY, 'A step up', { feetOnly: true });
-add({ t: 'trampoline', p: [mid(...S.sail), S.sailY, LINE], s: [r(S.sail[1] - S.sail[0]), .5, 6], bounce: 19.56, amp: 1.55, feetOnly: true, nm: 'Trampoline', grp: GR.play });
+add({ t: 'trampoline', p: [mid(...S.sail), S.sailY, LINE], s: [r(S.sail[1] - S.sail[0]), .5, 6], bounce: 19.56, amp: 1.55, feetOnly: true, edgeGrinding: false, nm: 'Trampoline', grp: GR.play });
 deck(S.sail[1], S.slow[0], S.topY, 'Up on the cliff', PAVED); slow(S.slow, S.topY, 'Moss over the paving'); stop(S.topStop, S.topY, LINE); stack(S.topPile, S.topY, 2, 'Boxes to ride through');
 for (let i = 0; i < 6; i++) fruit(mid(...S.sail), S.sailY + 1.4 + i * 1.6); fruit(S.sail[1] - .2, S.topY + 1.6); fruit(S.sail[1] + 1.8, S.topY + .9); row(S.topStop + 4, S.topPile - 4, 4, S.topY); row(S.topPile + 6, S.log[0] - 5, 14, x => S.topY + .5 - .5 * Math.cos((x - S.topPile - 6) * .5));
 

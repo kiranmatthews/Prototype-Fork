@@ -11,7 +11,7 @@
 //   · THE RUN: somebody who has played before runs, jumps and rides from the spawn to the gate in one go and without a fall. Every
 //     request is over before the place it is about, he is not told again what he has just done, and by the end he has done all of it:
 //     two taps, a slam, a ride, a jump off the board, a grind, a transfer, a flip and a grab. The ground that is drawn is never above
-//     his feet (what he walks on is another one);
+//     his feet (what he walks on is another one). Coming back another day he gets the story and the cheers, and no explanations;
 //   · MISTAKES: each of the usual ones is played, one at a time, and the first thing said to it is the one that helps;
 //   · THE STUBBORN: whoever only ever pushes the stick, and whoever only ever hammers Jump, gets to the gate all the same: the
 //     friend offers, presses the button for them, and shows it if that is not enough;
@@ -46,7 +46,7 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
   /** How far along the way something is: up the beach, along the shore (the way in from the cave on is twenty metres longer), down the garden. */
   const along = (x, y = HIGH, z = LINE) => C.place(new THREE.Vector3(x, y, z)).at, down = d => along(A.x, 0, LINE - d);
   const floor = d => A.y[d > A.last ? 5 : d > A.steps ? 4 : A.ramps.filter(end => d > end).length];
-  const clean = who => { assert.deepEqual(v.cut(), [], `${who}: he never says one thing into another`); assert.equal(p.totalDeaths, 0, `${who}: nobody loses a life`); };
+  const clean = (who, w = v) => { assert.deepEqual(w.cut(), [], `${who}: he never says one thing into another`); assert.equal(p.totalDeaths, 0, `${who}: nobody loses a life`); };
   await ({ run, mistakes, stubborn, newcomers, edges })[part]();
 
   async function run() {
@@ -87,8 +87,7 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
     /** Where what he asks for is wanted, and by how many seconds the words are over before that (from the side, before a wall, they may still be going). */
     const SPOTS = { 'spin.ask': [B.boxes - 2, .4], 'crab.ask': [B.crab - 3, .6], 'hop.ask': [B.log - 2.2, .5], 'double.ask': [along(S.fence - .5), -.8], 'grind.ask': [along(S.log[0], S.topY), .4], 'grind.more': [along(S.log2[0], S.midY), .4],
       'eject.ask': [along(S.high - 9, S.lowY), .8], 'flip.ask': [down(A.ramps[1] - 12), .3], 'grab.ask': [down(A.ramps[2] - 12), .5], 'steps.ask': [down(A.rails[0]), .5], 'pools.ask': [down(A.pools[0]), .1], 'last.ask': [down(A.last - 12), .3] };
-    // (somebody this quick is soon taken for one who knows it all, and told no more: that is the second run)
-    const { expert } = SCRIPT, passed = {}, hands = runner(C); SCRIPT.expert = () => false; v.fromStart();
+    const passed = {}, hands = runner(C); v.fromStart();
     const { beach, garden, land } = await server.ssrLoadModule('/src/levels/shore-thing-land.ts'), sunk = { by: 0 }; let slams = 0, slamming = false;
     const look = () => { const { x, y, z } = p.pos, d = LINE - z; if (x > S.lip - .5 && x < S.out + .5 || x > 846 && d > A.pools[0] - 1.5 && d < A.pools[2] + .7) return; // (nothing is drawn over the pools)
       const by = (x > 846 ? garden(x - A.x, d) : x > 14 ? land(x, -d) : beach(x, z)) - y; if (by > sunk.by) Object.assign(sunk, { by, x, y, z }); };
@@ -104,12 +103,12 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
     const story = ['hello', 'story.pool', 'view', 'spine.yes', 'top.ocean', 'pools.yes', 'cove.waves', 'cove.end'], told = v.lines.length; for (const id of [...story, 'crab.yes', 'eject.yes', 'trick.ways', 'last.yes']) assert.ok(v.said(id), `it is told: ${id}`);
     console.log(`  the run: ${seconds.toFixed(0)} s, ${v.lines.length} lines, ${Object.keys(SPOTS).map(id => `${id} ${spare(id).toFixed(1)}`).join(' · ')} s to spare (${took()})`);
 
-    SCRIPT.expert = expert; v.fromStart(); v.play(runner(C), 260);
-    assert.equal(p.state, 'finished', 'the same again'); clean('the same again'); assert.ok(v.said('expert'), 'he notices that somebody knows all this');
-    const after = v.lines.slice(v.lines.findIndex(l => l.id === 'expert') + 1).map(l => l.id), asks = SCRIPT.lessons.flatMap(l => Array.isArray(l.ask) ? l.ask : []);
-    assert.deepEqual(after.filter(id => asks.includes(id) || /nudge|\.ask$/.test(id)), [], '...and explains nothing more'); for (const id of ['view', 'spine.yes', 'top.ocean', 'cove.waves', 'cove.end']) assert.ok(v.said(id), `...but the story is still told: ${id}`);
-    assert.ok(v.lines.length < told, `...and he talks less (${v.lines.length} lines, not ${told})`);
-    console.log(`  the same for one who knows it all: ${v.lines.length} lines, after "expert" ${after.join(', ')} (${took()})`);
+    const w = visit(runtime, { done: true }); w.fromStart(); w.play(runner(C), 260);
+    assert.equal(p.state, 'finished', 'the same for somebody who comes back'); clean('the same for somebody who comes back', w);
+    const asks = SCRIPT.lessons.flatMap(l => Array.isArray(l.ask) ? l.ask : []), heard = w.lines.map(l => l.id);
+    assert.deepEqual(heard.filter(id => asks.includes(id) || /nudge|\.ask$/.test(id)), [], 'whoever has been here before is explained nothing'); for (const id of ['again', 'view', 'spine.yes', 'top.ocean', 'cove.waves', 'cove.end']) assert.ok(w.said(id), `...but the story is still told: ${id}`);
+    assert.ok(heard.length < told, `...and he talks less (${heard.length} lines, not ${told})`);
+    console.log(`  the same for somebody who comes back: ${heard.join(', ')} (${took()})`);
   }
 
   async function mistakes() {
@@ -194,13 +193,15 @@ await withSkateRuntime(async ({ THREE, server, scene, player: p, level: stock, C
   async function edges() {
     // Where a slanting rock leans on the edge there is a corner that whoever is pressed into it could be squeezed out of: up and to the right at the second rock once was a way into the sea.
     const [a, b] = B.rocks, WAYS = 12, gone = []; let tries = 0;
-    const BEACH = [[-7.6, a - 9], [7.6, a + 2], [7.6, b - 9], [-7.6, b + 2], [-7.6, B.boxes - 10], [7.6, B.boxes - 10], [-5, B.crab - 6], [5, B.crab - 6], [-5, B.crab + 6], [5, B.crab + 6], [-3.6, B.stop - 5], [3.6, B.stop - 5], [-3.6, B.ledge - 3], [3.6, B.ledge - 3], [-3.6, B.steps[0] - 3], [3.6, B.steps[2] - 3], [0, B.court + 8], [-1, B.court + 13]];
+    const BEACH = [[-7.6, a - 9], [7.6, a + 2], [7.6, b - 9], [-7.6, b + 2], [-7.6, B.boxes - 10], [7.6, B.boxes - 10], [-5, B.crab - 6], [5, B.crab - 6], [-5, B.crab + 6], [5, B.crab + 6], [-3.6, B.stop - 5], [3.6, B.stop - 5], [-3.6, B.ledge - 3], [3.6, B.ledge - 3], [-3.6, B.steps[0] - 3], [3.6, B.steps[2] - 3], [0, -LINE - 9], [-1, -LINE - 4]];
     const GARDEN = [[-4, 0], [0, 4], [4, 12], [-4, 24], [4, 24], ...A.ramps.flatMap(end => [[-4, end - 6], [4, end + 4]]), [-4, A.steps - 2], [4, A.rails[1] + 3], [-4, A.pools[0] + 4], [4, A.pools[1] + 4], [-4, A.last - 8], [4, A.sand[0] + 4], [-4, A.gate - 12], [4, A.gate - 12]];
     const step = z => (z > B.steps[2] ? 3 : z > B.steps[1] ? 2 : z > B.steps[0] ? 1 : 0) * course.STEP + (z > B.ledge ? B.ledgeY : 0), low = Math.min(-1, A.y[4] - A.wall - 1);
     const PLACES = [...BEACH.map(([x, z]) => ({ at: [x, step(z), -z], board: [false] })), ...GARDEN.map(([u, d]) => ({ at: [A.x + u, floor(d) + (A.ramps.some(end => d > end - A.ramp && d < end) || d > A.last - A.ramp && d < A.last ? A.up : 0), LINE - d], board: [false, true] }))];
+    // (at the top of the garden the fence on the left comes in aslant from the shore, and going back that way is allowed)
+    const out = () => { const u = p.pos.x - A.x, d = LINE - p.pos.z; return p.pos.y < low || p.pos.x > S.end && (u > A.half + 1.5 || u < -A.half - 1.5 - Math.max(0, 15 - d)); };
     for (const { at, board } of PLACES) for (const rides of board) for (let i = 0; i < WAYS; i++) {
       const way = i / WAYS * Math.PI * 2, stick = { moveX: Math.cos(way), moveY: Math.sin(way) };
-      v.from(...at, { board: rides, knows: ['mounts'] }); const out = () => p.pos.y < low || at[0] > S.end && p.pos.x > S.end && Math.abs(p.pos.x - A.x) > A.half + 1.5; v.play(() => ({ ...stick, jumpHeld: rides && !p.freeSkate }), 4, out); tries++;
+      v.from(...at, { board: rides, knows: ['mounts'] }); v.play(() => ({ ...stick, jumpHeld: rides && !p.freeSkate }), 4, out); tries++;
       if (out() || p.totalDeaths) gone.push(`from ${at.map(n => n.toFixed(1))}${rides ? ' on the board' : ''} with the stick at ${Math.round(way * 180 / Math.PI)} degrees: ${p.pos.toArray().map(n => n.toFixed(1))}`);
     }
     assert.deepEqual(gone, [], 'nobody gets out through the side');

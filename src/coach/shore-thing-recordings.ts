@@ -72,7 +72,6 @@ export const RECORDINGS: Readonly<Record<string, number>> = {
   'eject.nudge': 2.16,
   'eject.soon': 2.54,
   'eject.yes': 2.75,
-  'expert': 2.86,
   'fell': 2.43,
   'fell2': 2.15,
   'fell3': 2.07,

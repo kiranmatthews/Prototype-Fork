@@ -232,7 +232,6 @@ export const LINES: Readonly<Record<string, CoachLine>> = {
   'cove.waves': line('Waves! Look at those waves!', '[stoked]'),
   'cove.end': line('That was so fun. Come on, there’s lots more to see.', '[warm, happy]'),
   // ------------------------------------------------ anywhere
-  'expert': line('You already know this stuff. Let’s have fun!', '[happy]'),
   'offer': line('You keep going, and I’ll do the rest.', '[warm, relaxed]'),
   'offer2': line('I’ll help with this one. You keep going.', '[warm, relaxed]'),
   'offer3': line('I’ll help you out.', '[warm, relaxed]'),

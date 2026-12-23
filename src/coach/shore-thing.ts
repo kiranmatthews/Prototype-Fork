@@ -121,8 +121,8 @@ const FLIGHT = 24;
 const fly = launch('fly', OUT + S.out + 5, OUT + S.kick + 6, S.kick, { ask: ['home.fast'] });
 
 // ---------------------------------------------------------------- a wall that no board gets over --
-/** On the board, in the air with it or just off it: this is about that. Otherwise it is a wall like the first one. */
-const boarded = (n: Now): boolean => n.rider.onBoard || n.hands.air?.board === true || !n.hands.air && n.hands.lastAir?.ejected === true && n.hands.sinceAir < 1;
+/** On the board, in the air with it or just off it: this is about that. Otherwise it is a wall like the first one. (Whoever goes on tapping jumps again as soon as he is down.) */
+const boarded = (n: Now): boolean => n.rider.onBoard || n.hands.air?.board === true || n.hands.lastAir?.ejected === true && n.hands.sinceAir < 1;
 /** Three quick taps, and he jumps off his board in the air: on the way to the wall, or standing before it. */
 const eject: Lesson = { id: 'eject', from: OUT + S.slow3[0] + 4, to: OUT + S.high + 2, spot: OUT + S.high - 9, lead: .5, pace: 13, patience: 3, when: boarded, ask: ['eject.ask'], nudges: ['eject.nudge', 'eject.count'],
   doing: n => n.hands.air?.jumped === true && S.high - n.rider.position.x < 14,
@@ -191,9 +191,8 @@ const OFFS: readonly (readonly [number, number])[] = [[OUT + S.sand[0] - 2, OUT 
 export const SCRIPT: Script = {
   lessons: [run, weave, spin, crab, hop, hop2, ledge, saving, ...treads, turn, hop3, fence, bet, slam, fetch, mount, cruise, offBoard, climb, sail, mount2, cruise2, log, log2, spine, out, fly, wall, eject, turn2, mount3, cruise3, steer, ...ramps.slice(0, 3), steps, pools, ramps[3], remount],
   remarks,
-  expert: (n, results) => !said(n, 'slam.ask') && !said(n, 'mount.ask') && results.get('slam') === 'alone' && results.get('mount') === 'alone',
   any: {
-    died: ['died'], offer: ['offer', 'offer2', 'offer3', 'offer4'], take: ['take', 'take2'], back: ['back', 'back2'], yours: ['yours'], relief: ['relief', 'relief2'], expert: ['expert'],
+    died: ['died'], offer: ['offer', 'offer2', 'offer3', 'offer4'], take: ['take', 'take2'], back: ['back', 'back2'], yours: ['yours'], relief: ['relief', 'relief2'],
     wrong: (n, air) => {
       const { rider, hands, pad } = n, stick = Math.hypot(pad.moveX, pad.moveY);
       return air?.end === 'tumble' ? 'fell'

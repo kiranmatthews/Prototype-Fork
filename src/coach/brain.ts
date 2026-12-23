@@ -120,10 +120,8 @@ export interface Remark {
 export interface Script {
   lessons: readonly Lesson[];
   remarks: readonly Remark[];
-  /** Somebody who has done this and this without being told does not need him: he says so, and stops explaining. */
-  expert: (now: Now, results: ReadonlyMap<string, Result>) => boolean;
   /** What he says anywhere. */
-  any: { died: Pool; offer: Pool; take: Pool; back: Pool; yours: Pool; relief: Pool; expert: Pool; wrong: (now: Now, air: Air | null) => string | null; fixes: Readonly<Record<string, Pool>>;
+  any: { died: Pool; offer: Pool; take: Pool; back: Pool; yours: Pool; relief: Pool; wrong: (now: Now, air: Air | null) => string | null; fixes: Readonly<Record<string, Pool>>;
     /** What he has just landed, and how to cheer it: the first way to say it that he has not used yet, and none once he has used them all. */
     cheer?: (now: Now, air: Air) => Pool;
     /** Those of them that keep him from getting on. Told so this often, he is offered a hand, as with anything else. */
@@ -186,8 +184,6 @@ export class CoachBrain {
   /** Things he is about to say. */
   private soon: { at: number; say: () => void }[] = [];
   private load = 0;
-  /** The player knows all this. */
-  private expert = false;
   private asked = false;
   private spokeFirst = false;
   private nudged = 0;
@@ -261,7 +257,7 @@ export class CoachBrain {
     this.pace = this.entered = 0; this.lastPlace = NaN;
   }
 
-  private knowing(lesson: Lesson): boolean { return this.memory.done || this.expert || this.learned.has(lesson.id) || lesson.known?.(this.now) === true; }
+  private knowing(lesson: Lesson): boolean { return this.memory.done || this.learned.has(lesson.id) || lesson.known?.(this.now) === true; }
 
   private lessonAt(at: number): Lesson | null {
     let found: Lesson | null = null;
@@ -404,7 +400,6 @@ export class CoachBrain {
     this.results.set(lesson.id, played ? 'played' : tries ? 'helped' : 'alone');
     this.offered = false; this.soon = []; this.explaining = false; this.wanted = null;
     if (played) { this.tell(any.back, { priority: VOICE.fix, ttl: 1.5 }, true); return; } // (once in so many words; after that he just lets go)
-    if (!this.expert && !this.memory.done && this.script.expert(this.now, this.results)) { this.expert = true; this.soon.push({ at: this.clock + .8, say: () => void this.tell(any.expert, { priority: VOICE.teach, ttl: 2 }) }); return; }
     // The praise that belongs to it, or relief where it was hard work. Not every time: it would stop meaning anything.
     const relief = tries >= 2, own = (typeof lesson.praise === 'function' ? lesson.praise(this.now) : lesson.praise) ?? [];
     if (!relief && (!own.length || this.load > TALKATIVE && lesson.after === undefined)) return;

@@ -287,10 +287,6 @@
   "words": "[stoked] Yes! You jumped right off your board!",
   "seconds": 2.75
  },
- "expert": {
-  "words": "[happy] You already know this stuff. Let’s have fun!",
-  "seconds": 2.86
- },
  "fell": {
   "words": "[warm, relaxed] You’re okay. Happens to everybody.",
   "seconds": 2.43
