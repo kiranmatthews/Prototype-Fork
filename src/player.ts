@@ -26,7 +26,7 @@ import { WallPlantBody, type WallAhead } from './wallPlantBody';
 import { legacyWallPlantPose, legacyWallPlantReplay } from './wallPlantPolicy';
 import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
-import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
+import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
 import { legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
@@ -539,6 +539,7 @@ const MESH_DECK_TRAVEL = new THREE.Vector3();
 const ROPE_LEAP_ENTRY_FRAME = 3;
 /** ...and for this long it faces as it hung: the step it lets go in still carries the rope's own travel. */
 const ROPE_LEAP_FACING_HOLD = 0.12;
+const RIGGING_AGAIN = 1.2; // m along a cargo net from where he let go of it, and it takes him again
 /** A body in the air puts its arms out for a rope it will have hold of within this many seconds; they go out
  * over `ROPE_REACH_OUT` seconds, and come back over `ROPE_REACH_BACK` if it is missed. */
 const ROPE_REACH_LEAD = 0.24, ROPE_REACH_OUT = 0.16, ROPE_REACH_BACK = 0.22;
@@ -1250,7 +1251,8 @@ interface GroundHit {
   speedPadSpeed?: number;
   speedPadHold?: number;
   speedPadId?: number;
-  speedPadBoards?: boolean; // it puts a runner on his board
+  speedPadBoards?: boolean; // it puts a runner on his board, and sends everybody the way it points
+  speedPadYaw?: number;
   undersideThickness?: number;
 }
 
@@ -2588,6 +2590,7 @@ export class Player {
   private readonly reachRecovery = new ReachRecovery();
   private readonly rungTakeup = new RungTakeup();
   private releasedLadder: Ladder | null = null;
+  private readonly releasedAt = new THREE.Vector3(); // where he let go of it
   private ladderReach: LadderLeap | null = null;
   private ladderLaunch: LadderPush | null = null;
   private get ladderPush(): LadderPush | null {
@@ -3848,9 +3851,10 @@ export class Player {
     if (level.boss?.chase && !this.isBailing) return true;
     // A board catch below the takeoff point can interrupt a held pit shot.
     if (this.boardLedge) return true;
-    // The drawn feet can be below the spring even though the collision body
-    // is already climbing. That dip is never a fall through the platform.
-    if (this.trampolineContact && this.trampolineAir && this.bounceJump && this.vVel > 0) return true;
+    // Thrown up by a net or a box he is on his way up, however far below the
+    // last thing he stood or hung on: never a fall. (So is the dip into the
+    // spring, where the drawn feet are lower than the climbing body.)
+    if (this.bounceJump && this.vVel > 0) return true;
     return level.verticalLoop !== undefined || level.fallRecoveryDrop !== undefined;
   }
 
@@ -6245,6 +6249,15 @@ export class Player {
     }
     if (id === this.activeSpeedPadId) return;
     this.activeSpeedPadId = id;
+    if (hit?.speedPadBoards) {
+      // Rolling back over it (down again out of a loop he had not the speed for), he is turned round, not shot off backwards.
+      const wayX = -Math.sin(hit.speedPadYaw ?? 0), wayZ = -Math.cos(hit.speedPadYaw ?? 0);
+      if ((this.axisF.x * wayX + this.axisF.z * wayZ) * this.speed < 0) {
+        this.axisF.set(wayX, 0, wayZ);
+        this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+        this.speed = Math.abs(this.speed);
+      }
+    }
     const sign = Math.sign(this.speed || 1);
     this.speed = sign * Math.max(Math.abs(this.speed), (hit?.speedPadSpeed ?? 48)+(this.kiteTowing?this.kiteGrabBoost:0));
     this.grindBoostT = Math.max(this.grindBoostT, hit?.speedPadHold ?? 3.9);
@@ -6524,6 +6537,11 @@ export class Player {
     }
     if (endlessScore !== null) this.points = endlessScore;
     this.settle(level, placement?.heading);
+    if (!hard && !placement && level.activeCheckpoint?.boards) {
+      // (what comes next can only be ridden)
+      this.freeSkate = this.airFromSkate = this.keepBoardAtRest = true;
+      this.skatePose = this.sidePose = this.deckPose = 1;
+    }
     this.recoveryAnchor.copy(level.spawnPos);this.recoveryCandidate.copy(level.spawnPos);
     this.recoveryHeading.set(0,0,-1);
     // (a park's start faces the way its zone turns him, and so does a return to it)
@@ -7955,7 +7973,10 @@ export class Player {
       // A leap clears the old frame. It can reach a different ladder
       // immediately, or the same frame on the way down with a fresh Up.
       const above = this.releasedLadder && ladderReachEnabled() && this.releasedLadder.anchor.y - this.pos.y < .50;
-      if (this.grounded || (this.ropeCoolT <= 0 && !above &&
+      // (A cargo net is as wide as a room: whoever leaps along it from its near edge has it again as he comes down, with the stick alone.)
+      const net = this.releasedLadder?.rigging && !classic && !legacyNetCatchReplay() && this.vVel < 0 &&
+        Math.abs((this.pos.x - this.releasedAt.x) * this.releasedLadder.right.x + (this.pos.z - this.releasedAt.z) * this.releasedLadder.right.z) > RIGGING_AGAIN;
+      if (this.grounded || net || (this.ropeCoolT <= 0 && !above &&
           (classic ? Math.abs(input.moveY) < .25 : input.moveY > .35 && this.vVel < 0))) this.releasedLadder = null;
       const active = classic ? !this.freeSkate && Math.abs(input.moveY) > .35 :
         (Math.abs(input.moveY) > .35 || this.state === 'air' && !this.grabbing && this.flipT <= 0) &&
@@ -13933,6 +13954,7 @@ export class Player {
     const pipeCatch = this.wallriding ? null : this.pipeCrossHit(level);
     const transitionCatch = !this.wallriding && !pipeCatch ? this.sweepTransitionContact(level) : null;
     if (transitionCatch) hit = transitionCatch;
+    const rampCatch = !this.wallriding && !pipeCatch && !transitionCatch && hit !== null && this.overtakenByRamp(hit);
     if (pipeCatch) {
       const hp = pipeCatch.halfpipe!;
       if (hp.axis === 'z') this.pos.x = pipeCatch.pipeCross!;
@@ -13986,7 +14008,7 @@ export class Player {
     const landMaxVy = railRagdoll ? 0.25 : 0;
     let landNow =
       hit !== null &&
-      (pipeCatch !== null || transitionCatch !== null || // swept contacts already resolved the contact exactly
+      (pipeCatch !== null || transitionCatch !== null || rampCatch || // swept contacts already resolved the contact exactly
         (this.vVel <= landMaxVy &&
           this.pos.y <= hit.y + 0.05 &&
           (this.prevPos.y >= hit.y - 0.05 || this.pos.y >= hit.y - landGive)));
@@ -15579,6 +15601,7 @@ export class Player {
     } else {
       this.state = 'air';
       this.releasedLadder = grip.ladder;
+      this.releasedAt.copy(this.pos);
       this.ropeCoolT = CONST.ropeRegrabCool;
     }
     this.restoreFootControlFrame(level);
@@ -15737,6 +15760,7 @@ export class Player {
       const { ladder, height } = this.ladderGrip;
       flexibleRopeVelocity(ladder.line, ladder.len - height, ROPE_V);
       this.releasedLadder = ladder;
+      this.releasedAt.copy(this.pos);
       this.ladderGrip = null;
     }
     this.ropeBodyRope = rs;
@@ -29795,6 +29819,19 @@ export class Player {
     return this.findCrateFloor(level, x, z);
   }
 
+  /** A ramp that rises faster than the rider still does comes up through his
+   * feet while he is on his way up. That is a landing. Left until he fell, he
+   * was inside the wedge by then, and came out underneath it. (In the first
+   * tenth of a second only from clear of it: he may have left this very slope.
+   * After that the same .35 m under it are forgiven as to one who falls.) */
+  private overtakenByRamp(hit: GroundHit): boolean {
+    const n = hit.normal, over = this.pos.y - hit.y;
+    if (legacyRampCatchReplay() || !this.airFromSkate || this.isBailing || this.vVel <= 0 || over >= 0) return false;
+    if (hit.crate || hit.halfpipe || hit.vert || hit.trampolineBounce !== undefined || n.y < .7 || n.y > .999) return false;
+    const before = this.prevPos.y - hit.y - (n.x * (this.pos.x - this.prevPos.x) + n.z * (this.pos.z - this.prevPos.z)) / n.y;
+    return over < before && (before > .02 || this.airborneT >= .1 && (before >= -.05 || over > -.35));
+  }
+
   /** Sweep the completed flight segment against the actual transition
    * triangles. Catches steep angled landings before a down-ray can see the
    * foundation below; backside/under-shell approaches are never landings.
@@ -30024,6 +30061,7 @@ export class Player {
       speedPadHold: hit.object.userData.speedPadHold as number | undefined,
       speedPadId: hit.object.userData.speedPadId as number | undefined,
       speedPadBoards: hit.object.userData.speedPadBoards as boolean | undefined,
+      speedPadYaw: hit.object.userData.speedPadYaw as number | undefined,
       undersideThickness: hit.object.userData.undersideThickness as
         | number
         | undefined,

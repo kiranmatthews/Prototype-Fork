@@ -138,8 +138,10 @@ const marlin = (x: number, top: number, over: number, wide: number, nm: string, 
 /** How hard a net throws (m/s up). */
 const NET = 23;
 let checkpoints = 0;
-const checkpointAt = (p: [number, number, number], where: string): void => add({ t: 'checkpoint', p, grp: GR.deck, nm: `Checkpoint ${++checkpoints}: ${where}` });
-const checkpoint = (x: number, top: number, where: string): void => checkpointAt([r(x), r(top), LINE], where);
+/** (`ON_BOARD`: he comes back to it on his board, because what follows can only be ridden.) */
+const ON_BOARD: Partial<CustomComponent> = { boards: true };
+const checkpointAt = (p: [number, number, number], where: string, extra: Partial<CustomComponent> = {}): void => add({ t: 'checkpoint', p, grp: GR.deck, nm: `Checkpoint ${++checkpoints}: ${where}`, ...extra });
+const checkpoint = (x: number, top: number, where: string, extra: Partial<CustomComponent> = {}): void => checkpointAt([r(x), r(top), LINE], where, extra);
 
 export interface Pipe { name: string; west: number; east: number; cross: number; floor: number; westY: number; eastY: number; end: number }
 /** A pipe the course crosses, placed by its west lip: `lip` is that lip's height, `rise` its two walls, `decks` the flats behind them. */
@@ -452,7 +454,7 @@ let S = 0; // how far along it the building has come
 {
   part('slalom');
   pier(-1, 23, PY, 'Slalom: where the bend lets go');
-  checkpointAt(on(8.4, 0, PY), 'off the bend');
+  checkpointAt(on(8.4, 0, PY), 'off the bend', ON_BOARD);
   const first = 23.5, beat = 15, sides = [-1.6, 1.6, -1.6, 0], n = sides.length; // the last one lines him up for the pipe and the ropes
   const ends = sides.map((_, i) => r(31.7 + i * beat + (i < n - 1 ? 0 : .9))), over = r(ends[n - 1] + 8), way = PY - 1.4;
   // THE GALLERY. Under the first two rails lives a bull, in a pit three boxes deep, or its horns would be up among them. It sees
@@ -677,7 +679,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   part('cargo');
   const pad = X + 21, ring = pad + 8, lip = ring + 26, wide = 4.2;
   terrace(X, lip + 24, Y, 'Into the net: the long deck');
-  checkpoint(X + 12, Y, 'at the foot of the climb');
+  checkpoint(X + 12, Y, 'at the foot of the climb', ON_BOARD);
   add({ t: 'speedpad', p: [r(pad), r(Y + .06), LINE], s: [5, .12, 4], yaw: -90, speed: LOOP.pad, cycle: .6, boards: true, grp: GR.movers, nm: 'Into the net: the pad' });
   add({ t: 'mesh', p: [r(ring), r(Y + .02), r(LINE - LOOP.offset / 2)], yaw: -90, ...createLoopMeshData(LOOP.radius, LOOP.width, LOOP.offset, 128),
     loopRadius: LOOP.radius, loopOffset: LOOP.offset, loopSide: true, w: LOOP.width, tex: 'pavement', color: BLUE, paint: 'check-violet', doubleSided: true, edgeGrinding: false, grp: GR.pipes, nm: 'Into the net: the loop' });

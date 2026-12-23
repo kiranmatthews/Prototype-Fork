@@ -43,6 +43,10 @@ export function legacyLipRollReplay(): boolean { return legacyLipRoll; }
 export function legacyPipeCarveReplay(): boolean { return legacyLipRoll; }
 // ...and a TNT that was burning as he banked a checkpoint stood there whole again after his next fall.
 export function legacyCheckpointFuseReplay(): boolean { return legacyLipRoll; }
+// ...and a ramp that rose faster than he did let a rider through its face, into the wedge.
+export function legacyRampCatchReplay(): boolean { return legacyLipRoll; }
+// ...and a cargo net he had leapt off let him fly past all the rest of it.
+export function legacyNetCatchReplay(): boolean { return legacyLipRoll; }
 
 // A held direction on the first tick of an older park take rolled the board
 // before the controller had found the ground for a standing pivot or push.

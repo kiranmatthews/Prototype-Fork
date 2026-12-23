@@ -869,6 +869,7 @@ export interface CheckpointSnapshot {
 }
 
 export interface Checkpoint extends CheckpointSnapshot {
+  boards?: boolean; // he comes back to it on his board
   mesh: THREE.Mesh;
   art?: CrateArt;
   box: THREE.Box3;
@@ -1042,7 +1043,7 @@ export interface CustomComponent {
   foe?: EnemyKind; // enemy variant (including the wingless moa)
   wake?: number; // enemy: its round begins when the player comes this near to its post (metres), and not before
   aloft?: boolean; // enemy: stays at its authored height instead of being seated on the nearest floor
-  boards?: boolean; // speedpad: whoever runs onto it is put on his board and sent off like a rider (without it a pad does nothing for a runner)
+  boards?: boolean; // speedpad: whoever runs onto it is put on his board and sent off like a rider, and always the way its chevrons point (without it a pad does nothing for a runner, and sends a rider on the way he rolls); checkpoint: he comes back on his board
   carry?: CarriedKind; // cargo bot only: the box in its arms (a real one: counted, broken, bounced on; default wood)
   kookRole?: 'lookout' | 'gunner'; // Legacy import only; retired pig actors are removed during migration.
   alertGroup?: number; // Legacy pig encounter field, accepted only to migrate old saves.
@@ -3540,7 +3541,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.foe !== undefined && !foes.has(component.foe)) ||
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
       ((component.wake !== undefined || component.aloft !== undefined) && component.t !== "enemy") ||
-      (component.boards !== undefined && component.t !== "speedpad") ||
+      (component.boards !== undefined && component.t !== "speedpad" && component.t !== "checkpoint") ||
       (component.trick !== undefined && !tricks.has(component.trick)) ||
       (component.dir !== undefined && !directions.has(component.dir)) ||
       (component.structureStyle !== undefined &&
@@ -9282,6 +9283,7 @@ export class Level {
             });
           } else if (c.t === "checkpoint") {
             this.checkpoint(c.p[1], c.p[2], c.p[0], data.crateLayoutRevision === 1);
+            this.checkpoints[this.checkpoints.length - 1].boards = c.boards === true;
           } else if (c.t === "enemy") {
             if (c.kookRole !== undefined) return; // Also reject retired actors in direct source fixtures.
             const r = c.range ?? 5;
@@ -9522,6 +9524,7 @@ export class Level {
             pad.userData.speedPadHold = Math.max(0.05, c.cycle ?? 3.9);
             pad.userData.speedPadId = i + 1;
             pad.userData.speedPadBoards = c.boards === true;
+            pad.userData.speedPadYaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
           } else if (c.t === "trickgate") {
             this.buildTrickGate(c);
           } else if (c.t === "trickrail") {
