@@ -22,6 +22,7 @@ No existing joint key, speed or user-authored length track is replaced.
 | Skate / ollie | Contact-owned stance plus the recovered large elastic arc |
 | Grind / grab / rope / ledge | Modest elastic load; grip-sensitive arm channels protected |
 | Slide / slam / bail / spin | Action-sized compression and release |
+| Tuck / hand-down slide on a [downhill road](LOW_ROAD.md) | Trunk folds short, stretches on the breath before it and rings once as the wheels bite; the arm that works is long; the deck keeps both leg lengths |
 | Death / transitions | Finite load and settle, not a continuing bounce after the action ends |
 
 Catalogue 31 adds these layers to saved player clips without overwriting existing

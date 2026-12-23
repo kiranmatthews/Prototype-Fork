@@ -83,7 +83,7 @@ await withSkateRuntime(async ({ THREE, server, scene, Level, level, player: p, C
     return deg(Math.atan2(nose.dot(r), nose.dot(f)));
   };
 
-  // UP, then THE TUCK. At 16 m/s too: a stick held forward down there used to be a push, and one foot on the road.
+  // UP, then THE TUCK. At 16 m/s too, where a stick held forward could be taken for a push, with one foot on the road.
   for (const speed of [16, 25]) {
     place(170, 0, speed); ride(.5, {});
     const up = body(), head = up[2][2];

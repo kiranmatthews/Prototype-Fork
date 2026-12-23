@@ -11,11 +11,12 @@ export const DOWNHILL = Object.freeze({
   blend: [6, 10] as const,
   /** Metres a second gained each second on a road falling one metre per metre. */
   pull: 28.45,
-  /** The wind, times the square of his speed: up on the board, and tucked. */
+  /** Air resistance, for each (m/s)²: up on the board, and tucked. */
   wind: [.0068, .0028] as const,
-  /** How hard the wheels hold before he is carried outward: up, and tucked. */
+  /** Sideways grip: up, and tucked. A bend asking for more than this takes him wide. */
   hold: [9, 6.4] as const,
-  /** A tuck in a bend asking for more than the first lets go, and from the second on holds only the third. */
+  /** What is left of a tuck's grip in a hard bend: it begins to go at the first number, and at the second only the
+   * third remains. */
   letGo: [5, 9, 3.2] as const,
   /** Full lock: up, tucked, sliding. */
   lock: [9.4, 6.2, 9.5] as const,
@@ -26,6 +27,8 @@ export const DOWNHILL = Object.freeze({
   slideHold: 15,
   /** What a slide costs: so much a second, and so much more for every m/s. */
   scrub: [1.2, .30] as const,
+  /** And a second or two into one held on, at least this much a second, on any hill. */
+  stop: 4,
   /** Leaning hard costs a little. */
   leanCost: .5,
   /** A brake let go of sooner than this was a tap: the slide runs on to `flick` and pulls the line in. */
@@ -93,7 +96,7 @@ export class DownhillRide {
   side: 1 | -1 = 1;
   /** Seconds this slide has been held or has run on. 0 when there is none. */
   slideTime = 0;
-  /** How near the wheels are to letting go, 0..1. The only warning there is. */
+  /** 0 rolling easily .. 1 about to slip. The pose, the camera and the sound all show it. */
   strain = 0;
   /** The force across the board right now, m/s², + to the right: what he leans against. */
   across = 0;
@@ -137,8 +140,8 @@ export class DownhillRide {
     const { speed: v } = place, steer = clamp(controls.steer, -1, 1);
     if (Math.abs(steer) > .35) this.lastSteer = steer > 0 ? 1 : -1;
 
-    // THE BRAKE IS THE SLIDE. A tap throws the board out for a moment and pulls the line in; holding on is
-    // the long one that burns speed. Which of the two it was is known when the button comes up.
+    // THE BRAKE IS THE SLIDE. Let go within `tap` seconds it was a flick, which runs on by itself and turns him in.
+    // Held longer it takes the speed off.
     let slide = controls.brake && v > (this.sliding ? DOWNHILL.slideUntil : DOWNHILL.slideFrom);
     if (slide) {
       if (!this.sliding) {
@@ -162,10 +165,10 @@ export class DownhillRide {
       + steer * mix(mix(DOWNHILL.lock[0], DOWNHILL.lock[1], t), DOWNHILL.lock[2], d)
       - place.drift * mix(DOWNHILL.settle[0], DOWNHILL.settle[1], d);
     across = clamp(across, -grip, grip);
-    // the first moment of any slide pulls the line in
+    // a slide turns him in as it starts
     if (slide && this.slideTime < DOWNHILL.flick)
       across += this.side * DOWNHILL.tighten * smooth(0, .09, this.slideTime) * (1 - smooth(DOWNHILL.tap, DOWNHILL.flick, this.slideTime));
-    // near the edge the wheels bite harder for someone who is doing something about it. nobody else is saved
+    // help close to the edge, but only for a rider who slides or steers back
     const out = place.u < 0 ? -1 : 1, edge = Math.abs(place.u) - place.halfWidth + MEASURED_HALF;
     if (place.drift * out > -.4) {
       const carving = steer * out < -.2 ? mix(DOWNHILL.edgeBite[1], DOWNHILL.edgeBite[0] * place.forgiven, t) : 0;
@@ -173,7 +176,7 @@ export class DownhillRide {
     }
     this.across = across;
 
-    // The bend is felt six tenths of a second ahead, so whoever sees it can still get up or throw a slide.
+    // Read .6 s down the road, so that the shake comes while he can still do something.
     let ahead = 0;
     for (const later of [0, .3, .6]) ahead = Math.max(ahead, v * v * Math.abs(place.bend(v * later)));
     const up = .6 * smooth(DOWNHILL.hold[0] * .85, DOWNHILL.hold[0] * 1.25, ahead);

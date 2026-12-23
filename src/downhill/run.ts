@@ -4,7 +4,7 @@ import { DOWNHILL, DownhillRide, type DownhillControls, type DownhillPlace } fro
 import type { DownhillRoad, RoadSpot } from './road';
 
 /** Everything the player keeps of a downhill road: where he is on it, how he is riding it, and a fall off its
- * edge. The pose, the camera, the smoke and the sound read this and nothing else. */
+ * edge. What the pose, the camera, the smoke and the sound know of the ride they read here. */
 export class DownhillRun implements DownhillPlace {
   readonly ride = new DownhillRide();
   readonly fall = new RoadFall();
@@ -21,6 +21,9 @@ export class DownhillRun implements DownhillPlace {
   scored = false;
   /** When he last went close by somebody, on the run's clock. */
   shaved = -9;
+  /** He has been well on the asphalt since he last got on. Getting back on out in the dirt there is no edge to catch
+   * his wheels: only riding off the road throws him. */
+  onceOnRoad = false;
   private ridden = false;
 
   constructor(readonly road: DownhillRoad) {}
@@ -34,7 +37,7 @@ export class DownhillRun implements DownhillPlace {
     this.ride.reset(); this.fall.end();
     this.spot.s = -1; this.spot.u = 0;
     this.weight = this.speed = this.drift = this.slope = this.paid = 0;
-    this.ridden = this.scored = false;
+    this.ridden = this.scored = this.onceOnRoad = false;
     this.shaved = -9;
   }
 

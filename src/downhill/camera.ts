@@ -7,7 +7,7 @@ import type { DownhillRoad } from './road';
 /** How a downhill road is filmed. Close behind him and low enough that speed shows in the asphalt, turned toward
  * where the road goes rather than where the board points, so a bend opens before he is in it. In a tuck the shot
  * comes down with him; in a slide it drops and stands off, so the hand on the road and the board across it are
- * both in the picture. A fall is watched from the road.
+ * both in the picture. When he goes over the edge it stays behind on the asphalt.
  *
  * Triples are: up on the board, tucked, sliding. */
 export const DOWNHILL_SHOT = Object.freeze({
@@ -112,7 +112,7 @@ export class DownhillCamera {
     const toward = turned(Math.atan2(ahead.x - eye.x, eye.z - ahead.z) - h);
     this.turn = go(this.turn, clamp(toward * K.turn, -K.turnMost, K.turnMost), 3.4);
     this.pitch = go(this.pitch, Math.atan2(eye.y - .9 - ahead.y, Math.hypot(ahead.x - eye.x, ahead.z - eye.z)), 3.2);
-    // The road comes through to the lens, and wheels that are about to let go shake it.
+    // Speed is felt through the lens, and wheels about to slip shake it.
     const strain = run?.ride.strain ?? 0;
     this.jolt = go(this.jolt, strain * .9 + slide * .32 + .16 * smooth(16, 34, v), 7);
     const t = this.time, j = this.jolt * .0042;

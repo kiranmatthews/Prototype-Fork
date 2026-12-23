@@ -13,7 +13,7 @@ export const ROAD_FALL = Object.freeze({
   from: 8,
   /** What the catch leaves of his speed. */
   keep: .84,
-  /** He is thrown at least this fast outward, and so much more for each m/s he was doing. */
+  /** How fast he is thrown outward: this much at least, and a share of his speed on top. */
   out: [2.4, .07] as const,
   up: [2.3, .055] as const,
   /** How fast he goes over himself, rad/s, and the most. */

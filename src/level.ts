@@ -3222,7 +3222,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.minefields!==undefined&&!validMinefields(source.minefields))return null;
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
-  if (source.downhill !== undefined && !validDownhill(source.downhill)) return null;
+  if (source.downhill !== undefined && (!validDownhill(source.downhill) ||
+      source.components.filter(c => c?.t === 'camnode' && !c.cameraView).length < 3)) return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;

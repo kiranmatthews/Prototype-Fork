@@ -37,7 +37,7 @@ export function noise(x: number, y: number): number {
 /** Noise on noise: broad shapes with finer ones on them. */
 export function rough(x: number, y: number, octaves = 4): number {
   let sum = 0, size = .5;
-  for (let k = 0; k < octaves; k++) { sum += noise(x, y) * size; x = x * 2.03 + 17.1; y = y * 2.03 - 9.7; size *= .5; }
+  for (let k = 0; k < octaves; k++) { sum += noise(x, y) * size; [x, y] = [x * 1.94 - y * .38 + 41.3, x * .38 + y * 1.94 + 5.9]; size *= .5; }
   return sum;
 }
 /** The same numbers every build. */

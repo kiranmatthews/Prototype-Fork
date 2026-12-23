@@ -43,6 +43,8 @@ export const ROAD_TRAFFIC = Object.freeze({
   still: 1.3,
   /** Stones smaller than this only rattle the wheels. */
   trip: .3,
+  /** Slower than this against a cart, m/s, and it is only something to steer round. */
+  knock: 5,
 });
 
 /** The rider as the road sees him. */
@@ -55,6 +57,8 @@ export interface RoadRider {
   lift: number;
   /** On the board and able to be hit. A body on the ground is driven round, not over. */
   up: boolean;
+  /** On his own feet. */
+  afoot: boolean;
   /** Mid-spin, or not to be stopped by anything: whatever he meets is what goes flying. */
   swinging: boolean;
 }
@@ -112,6 +116,8 @@ export type RoadEvent =
   | { kind: 'close'; cart: RoadCart; room: number }
   /** Struck it: `square` across its front, or only its side. */
   | { kind: 'hit'; cart: RoadCart; square: boolean; side: 1 | -1 }
+  /** Up against it without a knock: it is in his way, and he has to go round. */
+  | { kind: 'against'; cart: RoadCart }
   | { kind: 'swung'; cart: RoadCart }
   | { kind: 'stone'; stone: RoadStone }
   | { kind: 'cone'; cone: RoadCone };
@@ -227,20 +233,24 @@ export class RoadTraffic {
       cart.u = lane;
       cart.gap = cart.s - rider.s;
     }
-    const before = cart.s - rider.s, closing = rider.v - cart.v, wide = size.wide / 2 + body;
+    const before = cart.s - rider.s, closing = rider.v - cart.v, wide = size.wide / 2 + body, room = Math.abs(rider.u - cart.u);
     cart.shaken = Math.max(0, cart.shaken - dt * .8);
+    // (whoever has hit somebody sits there for a moment, and then drives on)
+    if (cart.phase === 'hit' && !cart.shaken) cart.phase = 'driving';
 
-    let pace = cart.phase === 'hit' ? 0 : up ? -meeting.speed : meeting.speed, aim = lane;
-    // Somebody lying in the road, or walking on it, is waited for.
-    const nearing = up ? before > 0 : before < 0;
-    if (!rider.up && nearing && Math.abs(before) < 30 && Math.abs(rider.u - cart.u) < wide + .6) {
-      pace = Math.abs(before) < 6 ? 0 : pace * .35;
-      if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
+    const way = up ? -1 : 1, inFront = -before * way, his = rider.v * way;
+    let pace = cart.phase === 'hit' ? 0 : way * meeting.speed, aim = lane;
+    if (inFront > 0 && room < wide + .6) {
+      // Somebody lying in the road, walking on it or standing about is waited for, and nobody is run into from behind.
+      if (inFront < 30 && (!rider.up || Math.abs(rider.v) < 3)) {
+        pace *= inFront < 6 ? 0 : .35;
+        if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
+      } else if (inFront < 14 && his > 0) pace = way * Math.min(Math.abs(pace), Math.max(0, his - .5));
     }
-    if (cart.phase === 'driving' && rider.up && before > 0 && closing > 2 && before / closing < ROAD_TRAFFIC.horn && Math.abs(rider.u - cart.u) < wide + .7) {
+    if (cart.phase === 'driving' && rider.up && before * closing > 0 && Math.abs(closing) > 2 && before / closing < ROAD_TRAFFIC.horn && room < wide + .7) {
       if (!cart.honked) { cart.honked = true; this.events.push({ kind: 'horn', cart }); }
-      const room = this.halfWidth - size.wide / 2 + .1;
-      aim = clamp(lane + Math.sign(cart.u - rider.u || lane) * ROAD_TRAFFIC.room, -room, room);
+      const most = this.halfWidth - size.wide / 2 + .1;
+      aim = clamp(lane + Math.sign(cart.u - rider.u || lane) * ROAD_TRAFFIC.room, -most, most);
     }
     cart.v += clamp(pace - cart.v, -(cart.phase === 'hit' ? 22 : 11) * dt, (cart.phase === 'hit' ? 22 : 11) * dt);
     const sideways = clamp((aim - cart.u) * 3.2, -1.5, 1.5);
@@ -250,22 +260,27 @@ export class RoadTraffic {
     cart.driven += Math.abs(cart.v) * dt;
 
     const after = cart.s - rider.s, off = rider.u - cart.u;
-    if (cart.phase === 'driving' && rider.up && rider.lift < size.high && Math.abs(after) < size.long / 2 + body && Math.abs(off) < wide) {
-      cart.passed = true;
-      cart.shaken = 1;
-      if (rider.swinging) { cart.phase = 'flung'; this.events.push({ kind: 'swung', cart }); return; }
-      cart.phase = 'hit';
-      // (it stops for him as a wall would, only a wall with springs)
-      cart.v *= .35;
-      this.events.push({ kind: 'hit', cart, square: Math.abs(off) < size.wide / 2 - .3, side: off < 0 ? -1 : 1 });
-      return;
+    if ((rider.up || rider.afoot) && rider.lift < size.high && Math.abs(after) < size.long / 2 + body && Math.abs(off) < wide) {
+      if (rider.swinging) {
+        cart.passed = true; cart.shaken = 1; cart.phase = 'flung';
+        this.events.push({ kind: 'swung', cart });
+        return;
+      }
+      if (rider.up && cart.phase === 'driving' && Math.abs(rider.v - cart.v) > ROAD_TRAFFIC.knock) {
+        cart.passed = true; cart.shaken = 1; cart.phase = 'hit';
+        // (it stops for him as a wall would, only a wall with springs)
+        cart.v *= .35;
+        this.events.push({ kind: 'hit', cart, square: Math.abs(off) < size.wide / 2 - .3, side: off < 0 ? -1 : 1 });
+        return;
+      }
+      this.events.push({ kind: 'against', cart });
     }
     const was = cart.gap;
     cart.gap = after;
     if (!cart.passed && was > 0 && after <= 0) {
       cart.passed = true;
-      const room = Math.abs(off) - wide;
-      if (rider.up && room < ROAD_TRAFFIC.shave) this.events.push({ kind: 'close', cart, room: Math.max(0, room) });
+      const spare = Math.abs(off) - wide;
+      if (rider.up && spare < ROAD_TRAFFIC.shave) this.events.push({ kind: 'close', cart, room: Math.max(0, spare) });
     }
     if (cart.passed && after < -ROAD_TRAFFIC.behind || cart.s < 1 || cart.s > this.length - 1) cart.phase = 'gone';
   }

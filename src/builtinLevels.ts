@@ -101,8 +101,8 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'side-platform-lab', name: SIDE_PLATFORM_LAB_LEVEL.name, data: SIDE_PLATFORM_LAB_LEVEL }, // side-scrolling bench for every platforming object the pipe lab does not carry
   { id: 'pier-pressure', name: PIER_PRESSURE_LEVEL.name, data: PIER_PRESSURE_LEVEL }, // side view, then into the screen, then a side-view climb: pipes strung together by nets, ropes, rails and ladders
   { id: 'low-road-coast', name: LOW_ROAD_COAST_LEVEL.name, data: LOW_ROAD_COAST_LEVEL }, // experiment: downhill at speed, tucked or sliding, on a road above the sea
-  { id: 'low-road-canyon', name: LOW_ROAD_CANYON_LEVEL.name, data: LOW_ROAD_CANYON_LEVEL }, // the same experiment: a rim, three hairpins, then a gorge
-  { id: 'low-road-forest', name: LOW_ROAD_FOREST_LEVEL.name, data: LOW_ROAD_FOREST_LEVEL }, // the same experiment: bend after bend between old trees
+  { id: 'low-road-canyon', name: LOW_ROAD_CANYON_LEVEL.name, data: LOW_ROAD_CANYON_LEVEL }, // the same experiment, down through red rock
+  { id: 'low-road-forest', name: LOW_ROAD_FOREST_LEVEL.name, data: LOW_ROAD_FOREST_LEVEL }, // the same experiment, down through a wood
   {id:'ember-court',name:EMBER_COURT_LEVEL.name,data:EMBER_COURT_LEVEL},
   { id: 'waterfall-climb', name: WATERFALL_CLIMB_LEVEL.name, data: WATERFALL_CLIMB_LEVEL },
   { id: 'powderkeg-peak', name: POWDERKEG_PEAK_LEVEL.name, data: POWDERKEG_PEAK_LEVEL },

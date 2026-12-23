@@ -470,8 +470,8 @@ export class DownhillPose {
     if (Number.isFinite(clear)) this.put(board, board.getWorldPosition(new THREE.Vector3()).addScaledVector(N, .003 - clear));
   }
 
-  /** Which way a knee or an elbow bends, square to its limb. Thrown round to face up the hill a knee would snap across
-   * as the leg comes in line with where it points: it swings round, as a knee does. */
+  /** The way a joint points, square to its limb. Thrown round to face up the hill a knee would snap across as the leg
+   * comes in line with where it points, so it is swung round instead. */
   private swing(bend: Bend, pole: THREE.Vector3, limb: THREE.Vector3): void {
     const { T, R, N } = this.road, { at } = bend;
     pole.projectOnPlane(limb).normalize();

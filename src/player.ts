@@ -2202,7 +2202,7 @@ export class Player {
   private static readonly RAG_IMPULSE = new THREE.Vector3();
   private static readonly RAG_TRAVEL = new THREE.Vector3();
   private static readonly RAG_WORLD_SPIN = new THREE.Vector3();
-  private static readonly ROAD_RIDER: RoadRider = { s: 0, u: 0, v: 0, lift: 0, up: false, swinging: false };
+  private static readonly ROAD_RIDER: RoadRider = { s: 0, u: 0, v: 0, lift: 0, up: false, afoot: false, swinging: false };
   private static readonly ROAD_TOUCH = new THREE.Vector3();
   private static readonly RAG_LOCAL_NORMAL = new THREE.Vector3();
   private static readonly RAG_PIVOT_BASE = new THREE.Vector3();
@@ -7123,6 +7123,7 @@ export class Player {
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
     }
+    if (this.downhill) { this.downhill.reset(); level.roadTraffic?.reset(this.downhill.locate(this.pos.x, this.pos.z).s); }
     return true;
   }
 
@@ -12867,21 +12868,21 @@ export class Player {
 
   /** On a downhill road at speed the road's own rules steer the board and set its pace (src/downhill/ride.ts).
    * The controls keep their meaning: a stick held forward goes faster, by folding him into the tuck, and any of
-   * the board's brakes brakes, by throwing it sideways. Slower than that, off the road, in the air or on a rail
-   * he is on the ordinary board. True when this step was theirs. */
+   * the board's brakes brakes, by throwing it sideways. Slower than that, off the road, going up it, in the air or
+   * on a rail he is on the ordinary board. True when this step was theirs. */
   private stepDownhill(dt: number, input: Input, level: Level): boolean {
     const road = level.downhillRoad;
     if (!road) { this.downhill = null; return false; }
     if (this.downhill?.road !== road) this.downhill = new DownhillRun(road);
     const run = this.downhill!, { moveX, moveY } = this.rawInput, balancing = this.manualing !== 0;
-    run.locate(this.pos.x, this.pos.z);
+    const { axisF: f, rideNormal: n } = this, h = road.heading(run.locate(this.pos.x, this.pos.z).s);
     const brake = !balancing && (input.grabHeld || moveY < -.45);
     if (!this.freeSkate || !this.grounded || !this.groundHit || this.isBailing || this.softSkateImpactT > 0 ||
-        this.speed <= DOWNHILL.blend[0] || !run.onRoad || (brake && !run.ride.sliding && this.speed < DOWNHILL.slideFrom)) {
+        this.speed <= DOWNHILL.blend[0] || !run.onRoad || f.x * Math.sin(h) - f.z * Math.cos(h) < .2 ||
+        (brake && !run.ride.sliding && this.speed < DOWNHILL.slideFrom)) {
       run.weight = 0;
       return false;
     }
-    const { axisF: f, rideNormal: n } = this;
     run.read(this.speed, f.x, f.z, n.x, n.y, n.z);
     run.controls.steer = moveX;
     run.controls.tuck = balancing ? 0 : THREE.MathUtils.smoothstep(moveY, .3, .75);
@@ -12896,9 +12897,11 @@ export class Player {
       if (carve.intent === 'carve') turn -= THREE.MathUtils.clamp(carve.angle, -most, most) * (1 - w);
       gain += TUNING.groundGravity * run.slope / Math.hypot(1, run.slope) * (1 - w);
     }
-    // X still pushes, and a held stick still finds the board's own cruise.
-    if (this.charging && this.speed < TUNING.maxSpeed + this.trickSpeedBoost) gain = Math.max(gain, 0) + TUNING.chargeBoost;
-    else if (!run.ride.sliding && this.speed < TUNING.cruiseSpeed && Math.hypot(moveX, moveY) > .35) gain = Math.max(gain, TUNING.chargeDecay);
+    // A brake held on brings him to a stand, whatever the hill. Otherwise X still pushes, and a held stick still finds
+    // the board's own cruise.
+    if (brake || run.ride.sliding) gain = Math.min(gain, -DOWNHILL.stop * THREE.MathUtils.smoothstep(run.ride.slideTime, 1, 2.2));
+    else if (this.charging && this.speed < TUNING.maxSpeed + this.trickSpeedBoost) gain = Math.max(gain, 0) + TUNING.chargeBoost;
+    else if (this.speed < TUNING.cruiseSpeed && Math.hypot(moveX, moveY) > .35) gain = Math.max(gain, TUNING.chargeDecay);
     this.speed = Math.max(0, this.speed + gain * dt);
     const c = Math.cos(turn), s = Math.sin(turn);
     f.set(f.x * c - f.z * s, 0, f.x * s + f.z * c);
@@ -12938,7 +12941,9 @@ export class Player {
     rider.s = s; rider.u = u;
     rider.v = this.speed * (this.axisF.x * Math.sin(h) - this.axisF.z * Math.cos(h));
     rider.lift = this.pos.y - run.road.height(s);
-    rider.up = (this.freeSkate || this.airFromSkate) && !this.isBailing && this.invulnTimer <= 0;
+    const mounted = this.freeSkate || this.airFromSkate;
+    rider.up = mounted && !this.isBailing && this.invulnTimer <= 0;
+    rider.afoot = !mounted && !this.isBailing;
     rider.swinging = this.spinning || this.invincible;
     for (const event of traffic.step(dt, rider)) {
       if (event.kind === 'close') {
@@ -12956,9 +12961,10 @@ export class Player {
         this.comboTimer = Math.max(this.comboTimer, DOWNHILL.link);
         this.strikeCart(event.cart, 16);
       } else if (event.kind === 'hit') { this.struckByCart(event.cart, event.square, event.side); return; }
-      else if (event.kind === 'cone') { this.speed = Math.max(4, this.speed - 2.2); sfx.play('crateBounce', .6, 1.5); }
+      else if (event.kind === 'against') this.leanOnCart(event.cart, dt);
+      else if (event.kind === 'cone') { this.speed = Math.min(this.speed, Math.max(4, this.speed - 2.2)); sfx.play('crateBounce', .6, 1.5); }
       else if (event.kind === 'stone') {
-        if (event.stone.r < ROAD_TRAFFIC.trip || rider.swinging) { this.speed = Math.max(4, this.speed - 1); sfx.play('crateBounce', .4, .7); continue; }
+        if (event.stone.r < ROAD_TRAFFIC.trip || rider.swinging) { this.speed = Math.min(this.speed, Math.max(4, this.speed - 1)); sfx.play('crateBounce', .4, .7); continue; }
         this.bail(this.speed, 'trip', Math.abs(this.speed));
         return;
       }
@@ -12972,6 +12978,16 @@ export class Player {
     at.y += .6;
     this.emitSparks(sparks, 0xffcc78, 3, at);
     this.sound.hit('metal', 1);
+  }
+
+  /** A cart is solid for whoever walks or rolls up to it: he is set back out at its nearest side, and stops there. */
+  private leanOnCart(cart: RoadCart, dt: number): void {
+    const { road, spot } = this.downhill!, { cart: size, rider: body } = ROAD_TRAFFIC, h = road.heading(spot.s);
+    const ds = spot.s - cart.s, du = spot.u - cart.u, along = size.long / 2 + body - Math.abs(ds), across = size.wide / 2 + body - Math.abs(du);
+    const end = along < across, side = (end ? ds : du) < 0 ? -1 : 1, out = Math.min(end ? along : across, 8 * dt);
+    const x = (end ? Math.sin(h) : Math.cos(h)) * side, z = (end ? -Math.cos(h) : Math.sin(h)) * side;
+    this.pos.x += x * out; this.pos.z += z * out;
+    this.speed *= 1 + Math.min(0, this.axisF.x * x + this.axisF.z * z);
   }
 
   /** Square on, the way the cart was going is the way he goes. Caught by its side, he is spun off it and on down the hill. */
@@ -12989,11 +13005,14 @@ export class Player {
   private stepRoadEdge(dt: number, input: Input): void {
     const run = this.downhill!, { fall, road } = run;
     run.settle(dt);
+    const { s, u } = run.locate(this.pos.x, this.pos.z), side = u > 0 ? 1 : -1, out = Math.abs(u) - road.halfWidth, below = road.height(s) - this.pos.y;
+    if (this.isBailing || this.grounded && !this.freeSkate) run.onceOnRoad = false;
+    else if (this.grounded && out < -.5) run.onceOnRoad = true;
     if (fall.active) {
       if (this.state === 'dead' || !this.isBailing && !fall.lost) { fall.end(); return; }
-      const { s, u } = run.locate(this.pos.x, this.pos.z), steep = (this.groundHit?.normal.y ?? 1) < ROAD_FALL.steep;
+      const steep = (this.groundHit?.normal.y ?? 1) < ROAD_FALL.steep;
       const pressed = input.jumpPressed || input.spinPressed || input.grabPressed || input.grindPressed;
-      const now = fall.step(dt, road.height(s) - this.pos.y, Math.abs(u) - road.halfWidth, steep, pressed, this.bailRecoverT >= 0);
+      const now = fall.step(dt, below, out, steep, pressed, this.bailRecoverT >= 0);
       if (now === 'losing') this.onRoadLost();
       else if (now === 'gone') {
         this.die('pit');
@@ -13001,7 +13020,6 @@ export class Player {
       }
       return;
     }
-    const { s, u } = run.locate(this.pos.x, this.pos.z), side = u > 0 ? 1 : -1, out = Math.abs(u) - road.halfWidth, below = road.height(s) - this.pos.y;
     if (this.isBailing) {
       // Any other wipeout that rolls on over the edge ends the same way.
       if (out > 0 && below > 1) fall.begin(side);
@@ -13015,7 +13033,7 @@ export class Player {
     // (a jump over the edge is a jump until it comes down)
     const rolling = this.state === 'ride' && this.grounded || this.state === 'air' && !this.boardOllieAir && this.vVel <= 0 && this.airborneT < .2;
     if (!rolling || !(this.freeSkate || this.airFromSkate) || this.invincible || this.speed < ROAD_FALL.from) return;
-    if (s <= 0 || s >= road.length || out < ROAD_FALL.past) return;
+    if (!run.onceOnRoad || s <= 0 || s >= road.length || out < ROAD_FALL.past) return;
     this.fallOffRoad(side);
   }
 
@@ -18089,7 +18107,8 @@ export class Player {
       if (this.bailPhysics === 'active' && this.looseBoard) {
         const along = manualFailure ? -balanceSign : 0;
         const shove = manualFailure ? -along * (2 + Math.min(18,entryPlanar) * .17) : 0;
-        const caught = cause === 'trip' || cause === 'rail' || cause === 'wall';
+        // (the edge of a downhill road stops the wheels as a wall would, and he goes on without them)
+        const caught = cause === 'trip' || cause === 'rail' || cause === 'wall' || !!this.downhill?.fall.active;
         const carry = caught ? .18 : .91;
         this.flyBoardVel.set(entryX * carry + travelX * shove, entryVertical + (caught ? .25 : 0),
           entryZ * carry + travelZ * shove);
@@ -18536,6 +18555,7 @@ export class Player {
   }
 
   private stepFinished(dt: number, level: Level): void {
+    this.downhill?.settle(dt);
     this.speed = Math.max(0, this.speed - 40 * dt);
     // Coast on through along the course's travel axis — sideways levels (and
     // rotated gates) finish eastbound/westbound, not always -z.

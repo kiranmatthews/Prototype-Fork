@@ -115,7 +115,7 @@ export class RoadVoices {
     const scrub = filter('bandpass', 980, .8, voice('scrub', .018)); road.connect(scrub);
     const growl = voice('growl', .05), rough = gain(.6, growl);
     band('growlPitch', 'bandpass', 300, 1.5, road, rough);
-    // (it is torn: the wheels catch and let go forty times a second, and never quite evenly)
+    // (torn some forty times a second, never quite evenly, as the wheels stick and slip)
     const torn = tone('sawtooth', 41); torn.connect(gain(.42, rough.gain));
     const uneven = filter('lowpass', 9, .5, gain(150, torn.frequency)); road.connect(uneven);
     const bite = tone('sawtooth', 83), throat = filter('bandpass', 330, 1.1, gain(.11, rough));
