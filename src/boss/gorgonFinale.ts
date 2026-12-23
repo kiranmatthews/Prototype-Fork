@@ -5,7 +5,7 @@ import type { EncounterRider, EncounterShot } from './encounter';
 import { glowAhead, type HitRing, type LaneMarks, type Motes, type RippleGlow } from './gorgonFx';
 import { Beam, BRIDGE, Current, Giant, GIANT, riderFigure, Tail } from './gorgonGiant';
 import { LookingGlass } from './gorgonGlass';
-import { clamp, type Dice, disposeTree, follow, Kit, lerp, smooth, Dice as Seeded } from './gorgonKit';
+import { clamp, type Dice, disposeTree, follow, Kit, LAST_NEEDLE, lerp, NEEDLE, smooth, Dice as Seeded } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
 import { type GorgonRig, MIRROR } from './gorgonRig';
 import { LIP } from './gorgonSides';
@@ -103,7 +103,7 @@ export class Finale {
   /** Not the last act: the wagon as it was, she on it, and the mirror black. */
   clear(): void {
     const { rig } = this.show;
-    this.active = false; this.stone = false; this.settle(); this.glass.working = false; this.glass.uniforms.uLit.value = 0; this.giant.leave(); this.tail.hide(); this.boulder.clear(); this.terminus.hide();
+    this.active = false; this.stone = false; this.settle(); this.show.track.needle = NEEDLE; this.glass.working = false; this.glass.uniforms.uLit.value = 0; this.giant.leave(); this.tail.hide(); this.boulder.clear(); this.terminus.hide();
     rig.seat(); LookingGlass.release(rig.body); rig.stone = rig.glazed = 0; rig.flesh.living.uFront.value.w = -1e4;
   }
   private settle(): void {
@@ -127,7 +127,7 @@ export class Finale {
   /** `first`: straight out of the round before, she still in her seat. `stone`: she has been beaten already, and he was not quick enough getting away. */
   *play(first: boolean, stone: boolean): Script {
     const { show } = this;
-    this.settle(); this.active = true; this.stone = stone; this.glass.working = true;
+    this.settle(); this.active = true; this.stone = stone; show.track.needle = LAST_NEEDLE; this.glass.working = true;
     if (stone) { this.alight(); yield* this.escape(true); yield* this.curtain(); return; }
     if (first) yield* this.leap(); else { show.rig.body.visible = false; show.leaves = WHOLE; yield* this.wait(.5); }
     yield* this.rise();

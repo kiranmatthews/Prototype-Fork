@@ -518,13 +518,15 @@ await withBlockworksRuntime(async r => {
         least = Math.min(least, n * dt); p.balance = p.balanceVel = 0;
       } return round(least); };
       // (and on everything there is to grind)
-      const lines = { locks: boss.locks.map(one => one.rail), 'stone necks': boss.uppers, tresses: boss.tresses.rails, brood: boss.brood.rails, tail: [boss.finale.tail.rail], line: [...boss.track.lanes, ...boss.track.edges].flatMap(line => line.rails) };
+      at(0); const lines = { locks: boss.locks.map(one => one.rail), 'stone necks': boss.uppers, tresses: boss.tresses.rails, brood: boss.brood.rails, tail: [boss.finale.tail.rail], line: [...boss.track.lanes, ...boss.track.edges].flatMap(line => line.rails) };
       for (const [name, rails] of Object.entries(lines)) { assert.ok(rails.length, name); for (const rail of rails) assert.ok(rail.needlePace === .5 && rail.catchEase === 1.2 && rail.wobble <= .4, `the needle on her ${name} (${rail.needlePace}, ${rail.catchEase}, ${rail.wobble})`); }
       for (const [stop, on, name] of [[2, () => d.ride && d.beat === 'torment', 'her hair'], [3, () => d.finale && p.state === 'grind' && d.beat !== 'rise', 'the last line']]) {
         at(stop); boss.shown.add('brood 2'); run(new Pilot(r), 60, on); assert.ok(on(), `never got on to ${name}`);
         boss.script = boss.idle(); boss.finale.marked.length = 0; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0;
         const late = over(30); assert.ok(late > 1.8 && late < 6, `half a minute in, the needle is over in ${late} s on ${name}`); report[name] = late;
       }
+      // (where there is the most to look at it is no quicker than where there is the least)
+      assert.ok(report['the last line'] > report['her hair'] - .1, `the needle is over sooner on the last line (${report['the last line']} s) than on her hair (${report['her hair']} s)`);
     },
 
     /** [tress] One that comes apart under him lies there for a second yet: he sees it, takes .85 s over it, and hops to another. */
