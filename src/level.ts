@@ -346,7 +346,7 @@ export interface Enemy {
   asleep?: boolean; // still waiting for that
   headStart?: number; // seconds of its round that are already gone when it begins
   cycle?: number; // seconds: the length of its round, where that is a time (whirler, sentry, drone, marlin)
-  roundT?: number; // sentry with a cycle: seconds since its last shot
+  roundT?: number; // sentry with a cycle: seconds since its last shot, or since its round began
   // ---- the ones with something of their own to remember ----
   aloft?: boolean; // it was not seated on a floor
   cargo?: Crate; // cargo bot: the level's own box, held out in front of it
@@ -20526,7 +20526,7 @@ export class Level {
   /** Puts an enemy at the start of its round: asleep, if it waits for him, and otherwise as far into it as it was authored. */
   private startEnemyRound(e: Enemy): void {
     e.asleep = e.wake !== undefined;
-    e.roundT = undefined;
+    e.roundT = e.cycle && e.kind === "sentry" ? 0 : undefined; // (one that was given a round fires at the end of it, the first time too)
     if (e.bot) {
       e.bot = newCarrier(e.bot.floor);
       e.group.rotation.y = e.axis === "z" ? 0 : Math.PI / 2;

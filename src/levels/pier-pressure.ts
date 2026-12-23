@@ -635,13 +635,14 @@ const WALL = { s: 0, foot: 0, top: 0 };
   add({ t: 'ropeladder', p: on(S - .12, -7.3, crown), len: 4.6, amp: .24, speed: swing(4), phase: 0, grp: GR.climb, nm: 'Wall: the ladder out to the crystal' });
   pier(S - 6, S + .3, PY, 'Wall: the quay under the last leap', 6.5, PALE, -7.75);
   add({ t: 'crystal', p: on(S + 3.2, -8.6, crown + .1), grp: GR.climb, nm: 'The crystal, on the shoulder of the harbour wall' });
-  // THE GUN. On that quay stands a sentry, four metres out from the wall, with three boxes at its back. It aims at where he is, and
-  // its ball gets there a beat and a half later, on the bare stone: it wakes as he comes to the first ladder, charges in plain
-  // sight of him while he hangs there, and fires as he leaves; and once more as he leaves the third. In time he hangs one further
-  // on when it bursts, and has a beat to spare on any of them. (Out on the deck before the wall it lets him stand and look.) No
-  // good to whoever wants the crystal, and has to wait up there until its ladder comes: he goes round and silences it first.
+  // THE GUN. On that quay stands a sentry, four metres out from the wall, with three boxes at its back. It aims at where he is, and its
+  // ball gets there two beats later, on the bare stone. It wakes as he comes up to the first ladder, charges while he leaps to the
+  // second, and fires at him there; and again five beats and a half later, when he is on the last. In time he hangs one further on when
+  // it bursts. Nor does it catch him if he comes to the ladder running, or from a standstill at the checkpoint, or has to take hold of one
+  // of them twice: it is there for whoever stops. (Out on the deck before the wall it lets him stand and look.) No good to whoever wants
+  // the crystal, and has to wait up there until its ladder comes: he goes round and silences it first.
   const gun = { s: S - 4.4, dx: -7.2 };
-  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.2, cycle: 1.967, phase: .02 });
+  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 6.4, cycle: 2.567, phase: .4 });
   for (const i of [-1, 0, 1]) crateOn(S + .3 - BOX / 2, -7.3 + i * G, PY, 'wood', `Wall: what the sentry keeps ${i + 2}`);
   for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
   for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
@@ -745,7 +746,7 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   for (const z of [-2.4, 2.4]) for (const [x, tall] of [[lip - 2.6, .8], [lip + .2, kick - .3], [lip + 1.3, kick - .3]]) beam('timber', x, Y + tall / 2, LINE + z, .3, tall, .3);
   stack(lip + .85, Y + kick, tower, 'Into the net: the tower on the nose');
   const net0 = lip + 5 + wide / 2;
-  ropeLadder(net0, Y + 9.6, 6.3, .1, 5, 0, 'Into the net: the cargo net', wide);
+  ropeLadder(net0, Y + 9.6, 6.3, .1, 5, late(-1.15), 'Into the net: the cargo net', wide);
   const edge = net0 + wide / 2, tops = [Y + 10.6, Y + 12.5, Y + 14.4];
   tops.forEach((top, i) => ladder(edge + 3.4 + i * SKIP, top, 5.6, `Into the net: still ladder ${i + 1}`, Y));
   // Whoever is too slow to fly comes down short of the net, on a steel arrow, and it throws him in. (Whoever lets go of the net has it there as
@@ -765,8 +766,8 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   checkpoint(X + 3, Y, 'before the ropes');
   const edge = X + 11.8, one = edge + 4.4, wide = 4.2, mid = one + 9, two = mid + 8.8;
   // (`soon` starts all three where whoever comes straight from the spawn gets one swing out of each and waits for none: three beats, five, four.)
-  const soon = 7.5;
-  swingRope(one, Y + 9, 8.8, .36, late(-soon), 'Ropes: the first rope');
+  const soon = 10;
+  swingRope(one, Y + 9, 9.7, .36, late(-soon), 'Ropes: the first rope'); // (so long that whoever leaps with the rope right out at its far end still has the end of it in his hands)
   ropeLadder(mid, Y + 11.4, 7.7, .12, 5, late(1.2 - soon) + Math.PI, 'Ropes: the net between', wide);
   swingRope(two, Y + 15.4, 9, .44, late(.6 - soon), 'Ropes: the second rope');
   water(edge, two + 4.8, Y, 'Ropes: the drop');
@@ -948,7 +949,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   ropeLadder(mid, hem, 6.2, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   // (whoever holds Jump on the arrows would be thrown over the net, and past the rope as often as not: the yard over it sends him down on it)
   add({ t: 'platform', p: [r(spring + 3.4), r(perch + 8.05), LINE], s: [5, .5, 1.1], tex: 'pavement', color: BLUE, paint: 'blue|blue|free', edgeGrinding: false, grp: GR.climb, nm: 'Encore: the yard over the cargo net' }); beam('post', mid, perch + 7.6, LINE - 2.1, .3, 1.3, .3); beam('post', mid, perch + 8.05, LINE - 1.3, .26, .26, 1.6);
-  swingRope(rope, perch + 9.8, 9.4, .28, late(-3.5, 3), 'Encore: the rope', 3);
+  swingRope(rope, perch + 9.8, 9.4, .28, late(-1.15, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
   beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
   // THE RAIL IS TOO SHORT, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held. The boxes it makes real
