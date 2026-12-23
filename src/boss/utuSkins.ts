@@ -115,7 +115,8 @@ export class KoalaSkin {
 
   constructor(private readonly k: UtuKoala) {
     const b = k.build, art = artUniforms(b);
-    this.material = utuMaterial({}, art);
+    // (seen from the inside as well: where a bent arm parts from the shoulder of his cut, there is the lining of it and not the sky)
+    this.material = utuMaterial({ side: THREE.DoubleSide, shadowSide: THREE.BackSide }, art);
     this.material.lie.set(b.shoulders * 1.05, b.waist + b.chest + b.neck - b.drop, b.barrel, b.skull);
     // (his brows and lids are coats of the same paint, lit up and hazed with the rest of him, and nothing is drawn on them)
     const m = this.material, bare = this.bare = utuMaterial(); bare.flash = m.flash; bare.haze = m.haze; bare.dust = m.dust; bare.lie = m.lie;
