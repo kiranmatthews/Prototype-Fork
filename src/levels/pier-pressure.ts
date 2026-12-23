@@ -289,10 +289,10 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   water(a.east, b.west - 1, top - 1, 'Ladder: open water');
   phrase('ladder', 'Pipe, ladder, pipe', x + 3.2, top, { lip: a.west, out: a.east, ladder: r(a.east + 2.9), in: b.west, out2: b.east });
   // A marlin leaps as high over the decks here as anywhere: where he is caught it snaps at his heels and cannot reach him. The two boxes
-  // in the gap are a stair, up and out along the leap from the last rungs, and his leap from where he was caught passes over them. Whoever
-  // wants them lets it snap, climbs down into its reach and is off through them before it is back.
+  // in the gap stand in the way of the leap from the last rungs, as the ladder swings over, and his leap from where he was caught passes
+  // above them. Whoever wants them lets it snap, climbs down into its reach and is off through them before it is back.
   marlin(a.east + 2.8, top, 1.2, .4, 'Ladder: the marlin at his heels', { wake: 10 });
-  for (const i of [0, 1]) crate(a.east + 5.05 + i * G, top + 1 + i * BOX, 'wood', 'Ladder: the low way off');
+  stack(a.east + 5.35, top + 1, ['wood', 'wood'], 'Ladder: the low way off');
   A2.x = b.end; A2.top = b.eastY;
 }
 // 6 · PIPE, RAIL, PIPE. The way over is a rail above a low deck. Miss it and he tumbles on the deck, no worse.

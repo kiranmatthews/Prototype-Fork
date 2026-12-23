@@ -214,11 +214,12 @@ export function phrases(b, course) {
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap(); yield* b.land();
       yield* b.popOut(t.out2 - 3); yield* b.land();
     },
-    // (above its reach until the marlin has snapped, then down to the last rung, and off through the boxes)
+    // (above its reach until the marlin has snapped and the ladder is on its way over, then down to the last rung, and off through the boxes)
     *'ladder*'() {
       const t = m.ladder, fish = marlinAt(t.ladder), down = { y: -1 };
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.caught(); yield* b.until(() => p.pos.y < 6.2, down, 100, 'its reach');
-      yield* b.until(() => !fish.alive || fish.state === 'leap' && fish.vy < -6, {}, 300, 'the snap'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
+      let x = p.pos.x; const over = () => { const on = p.pos.x > x; x = p.pos.x; return on && x > t.ladder - .3; };
+      yield* b.until(() => over() && (!fish.alive || fish.state === 'leap' && fish.vy < -6), {}, 700, 'the snap'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
       yield* b.leap(); yield* b.land(); yield* b.enter(t.in); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
     *grind() { const t = m.grind; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
