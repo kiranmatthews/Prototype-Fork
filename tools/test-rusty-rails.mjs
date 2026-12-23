@@ -267,7 +267,10 @@ await withBlockworksRuntime(async r => {
       for (const stop of [1, 2, 3]) { at(stop); step({}); assert.ok(!glasses.visible, `and no glasses at stop ${stop}`); }
       // Behind one he is safe at any pace: at none, and flat out on his board.
       for (const [name, sample] of [['stands still', () => ({})], ['goes flat out', () => ({ moveY: 1, jumpHeld: p.freeSkate || r.frame % 60 < 42 })]]) {
-        at(1); boss.shown.add('brood 1'); let pace = null; run({ sample }, 20, () => { if (d.gaze.flare > 0) pace ??= d.rider.pace; assert.notEqual(p.state, 'dead', `a rider who ${name} is safe behind his`); return pace !== null && d.beat === 'breathe'; });
+        at(1); boss.shown.add('brood 1'); let pace = null; run({ sample }, 20, () => {
+          if (d.gaze.flare > 0) { pace ??= d.rider.pace; assert.ok(d.gaze.open < .5, `the shade is over a rider who ${name}`); }
+          assert.notEqual(p.state, 'dead', `a rider who ${name} is safe behind his`); return pace !== null && d.beat === 'breathe';
+        });
         assert.notEqual(pace, null, `no light for a rider who ${name}`); report[name] = pace;
       }
       // On foot he makes for the lane he is called to; and he is never called to one off a deck that would run out under him on the way.

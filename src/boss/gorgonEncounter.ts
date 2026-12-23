@@ -49,6 +49,8 @@ const STOP_HEALTH = [10, 7, 4, 1] as const;
 export const GORGON_STOP_X = [0, 400, 800, 1200] as const;
 /** How far ahead of him her wagon keeps (m). */
 const LEAD = 31;
+/** Off the neck and this near her wagon, a caught lock tears itself loose. */
+const LOOSE_GAP = 11;
 /** How low her head comes to look along the line at him: from here her eyes (5.8 m up) throw the shadow of a barricade 13 m back to him. */
 const STOOP = 5.85;
 /** How long her light lasts, and takes to be gone (s); and the least there may be from a barricade standing up to the light it is for. */
@@ -61,8 +63,6 @@ const HOP = .2;
 const RUN = 9;
 /** From being shown the next lane to being in it, on foot: a moment to see it, half a second across, and some to spare (s). */
 const CROSS = 1.2;
-/** Off the neck and this near her wagon, a caught lock tears itself loose. */
-const LOOSE_GAP = 11;
 
 /** How her train moves: keeping its lead, held back by a caught lock, or leaping away. */
 type Haul = 'lead' | 'drag' | 'bolt' | 'stand';
@@ -118,7 +118,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   private dragSpeed = 4;
   private wheelTick = 0;
   // The rider, as of the last step.
-  riderX = 0; riderY = 0; riderS = 0; pace = 0; private slide = 0;
+  riderX = 0; riderY = 0; riderS = 0; pace = 0;
   riderUp = false; riderHeld = false; private riderFresh = true; riderDown = false;
   laneNow = 1;
   /** The lock he is on the back of, and how much of it is left (m). */
@@ -143,6 +143,10 @@ export class GorgonEncounter implements BossEncounter, Show {
   /** Rails for the pieces of a broken stone neck beyond the first. */
   private readonly uppers: Rail[] = [];
   private litFor = 0;
+  /** He was behind a barricade as it was let go. */
+  private hid = false;
+  /** How fast he is crossing the line (m/s). */
+  private slide = 0;
   /** The lanes the barricades of this stare are for, how far along they stand (or are to), and, once they do, how much of the line before them is the place to be. */
   private shelter: { lanes: readonly number[]; s: number; deep: number } | null = null;
   /** Set by the blow that lands; the script waits on it. */
@@ -740,7 +744,7 @@ export class GorgonEncounter implements BossEncounter, Show {
   }
 
   private *letGo(): Script {
-    this.beat = 'flare'; this.setMood('flare'); this.moodT = 0; voice.flare(); this.gaze.power = 0; this.gaze.flare = FLARE; this.litFor = 0; this.shake = Math.max(this.shake, .45);
+    this.beat = 'flare'; this.setMood('flare'); this.moodT = 0; voice.flare(); this.gaze.power = 0; this.gaze.flare = FLARE; this.litFor = 0; this.hid = this.lit < .5; this.shake = Math.max(this.shake, .45);
     // (nothing painted on the line shows in it, so that the shade does)
     this.marks.clear();
     // (it is out before the first of them has to be down for him)
@@ -753,9 +757,9 @@ export class GorgonEncounter implements BossEncounter, Show {
   /** How much of her light falls on him, 0..1. (A hop behind a barricade is behind it, and half way up the side of the line is no way round one.) */
   private get lit(): number { return this.gaze.open(this.origin + clamp(this.riderX, -LANE_GAP - 1, LANE_GAP + 1), Math.min(this.riderY, .9) + .9, -this.riderS); }
 
-  /** In the light he is stone. */
+  /** In the light he is stone. (One who was behind something as it was let go is safe from all of it: it is over before he could do a thing about where he is.) */
   private meetGaze(dt: number, rider: EncounterRider): void {
-    if (this.gaze.flare <= 0 || rider.guarded || this.defeated || this.mount) return;
+    if (this.gaze.flare <= 0 || this.hid || rider.guarded || this.defeated || this.mount) return;
     this.litFor = this.lit > .5 ? this.litFor + dt : Math.max(0, this.litFor - dt);
     if (this.litFor > .075) this.petrify(rider);
   }
