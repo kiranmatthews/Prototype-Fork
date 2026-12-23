@@ -33,6 +33,11 @@ of gameplay rendering. The editor displays such a shell as a wireframe ghost;
 its **contain player** checkbox controls this field. The wall still uses the
 normal `pts`, `w`, `rise`, `collisionHeight` and `solid` fields.
 
+A box `wall` may set `containment: true` too (**no wallrides** in the editor). It
+stays the ordinary collider it is, but no wallride takes hold of it. Use it for
+the unseen walls that hold a side view to its line: beside a plain `invisible`
+one, a rider who holds Grind and faces it rides along thin air.
+
 ## Side-on pipes
 
 A straight, axis-aligned, 90-degree `vertramp` may set `sideOn: true` for a vert the course crosses
@@ -42,8 +47,8 @@ pressed on drops in), and Jump in the hang with the stick held
 out over a lip pops the air out across it (onto a deck, landing on the board, or into the next pipe
 over a shared ridge). A plain half takes the flag on either axis; a quarter (one wall), or any vert
 with a straight face above its curve (`lipRise`), takes it at `yaw` 0 or 180 only. Inside an
-east/west side-on `zone` such a vert rides this way without the flag. A rider who rolls up to a decked coping along the deck waits on it, drops straight in or
-flies off it by his speed (`docs/SIDE_ON_PIPES.md`). Such a pipe may give
+east/west side-on `zone` such a vert rides this way without the flag. A rider who rolls up to a decked coping along the deck waits on it or
+rolls off it with a little air, by his speed (`docs/SIDE_ON_PIPES.md`). Such a pipe may give
 each wall its own radius with `wallRise: [a, b]` (0–60; a non-zero radius is at least 0.5, and 0
 leaves that side open) and each coping its own deck depth with `wallDeck: [a, b]` (0–60). Both
 pairs are rejected on any other part. An east/west `zone` may also set `sideOn: true` to mark a
@@ -57,6 +62,8 @@ Coordinates use metres in Three.js's right-handed, Y-up world. The normal corrid
 Every component has an allowlisted `t` and a three-number `p`. Optional fields are validated with their declared types. Numbers must be finite; strings are not coerced into numbers, and booleans must be JSON `true`/`false`. Surface `color` is exactly `#rrggbb`; `tex`, `dkind`, crate/enemy/trick types, axes, curves, and directions use built-in enums. Palette fields are bounded identifiers for existing fitted-mesh selection, with no URL fetching or executable behavior.
 
 Path points use `[dx, dz, radius?, dy?, bankDegrees?]` relative to `p`. Per-node woodpath widths use `widths`; omitted widths inherit `w`. Polygon platforms, walls and pits require a simple, nonzero-area boundary. Crossing edges, repeated adjacent points, and collapsed polygons are rejected. A repeated final point closing the first point is accepted. Open and closed paths include their actual closing segment in the work budget.
+
+An `enemy` names its kind in `foe` and patrols `range` metres to either side of `p` at `speed`. `wake` (more than 0 m), `phase` (0–60 s) and `cycle` (more than 0 s) say when its round begins and how long it is; `aloft: true` keeps it at its authored height. `carry` belongs to `foe: "carrier"` alone and is one of `wood`, `empty`, `multihit`, `life`, `bouncy`, `metalbounce`, `metal`, `tnt`: the box in its arms, which counts like any other. A `foe: "leaper"` takes `amp`, the height of its leap over the water. `wake`, `aloft` and `carry` on any other component are rejected. A `speedpad` may set `boards: true`: whoever runs onto it is put on his board and sent off like a rider, and whoever rolls back over it is turned round. A `checkpoint` may set it too: he comes back to that one on his board. On any other component `boards` is rejected.
 
 Optional level metadata includes atmosphere/sky, ocean, sand blocks and shoreline foam, medal targets, ledge assist, and HUD mode. Shoreline foam direction vectors must be approximately orthonormal. An ocean may retain its authored `shore` as 2–4,096 local `[x,z,normalX,normalZ]` samples with bounded nonzero normals; `extendTails` preserves source shoreline tails. The full shoreline, including 400 m tails at each end when enabled, shares the 20,000 m path limit. Runtime-authored `allBalanceCrates`, `perfectGrindBoost`, and `keepPlayFog` flags survive editing. `bonusplatform` describes a movable bonus-stage entrance with an optional `to` return point. `worldmap` owns a movable campaign map and its ocean; it cannot coexist with a separate level ocean. Its optional points correspond to the fixed campaign hub order, so files cannot introduce arbitrary navigation targets. Hub local X/Z coordinates are limited to ±256 and height to ±128, and hubs must remain at least 0.05 m apart. At most one bonus platform and one world map are accepted. `tumblezone` retains a movable roadside death/recovery volume; `coastwall` retains an editable coastal boundary using bounded swept-path data. Cars are retired: validated legacy `enemy` components with `foe: "car"` and legacy `trafficRoad` flags are removed during migration; their road geometry and other components remain. A bounded `mesh` stores native ground that cannot be represented exactly by other primitives: local XYZ `vertices`, optional triangle `indices`, and optional matching `normals`, `uvs`, and RGB `colors`. It uses existing materials and collision behavior; it cannot carry external asset references. `doubleSided` and `beachSand` preserve the corresponding surface flags. `solid: false` makes a mesh visual-only; it stays pickable in the editor but does not add support, wall or grind collision. `emissive` uses `#rrggbb` on implemented surface types: mesh, platform, ramp, wall, wallpath, rock, terrain, vertramp and crumble. Mesh-only `opacity` is finite 0–1, and `fog` is a boolean. Procedural `pine` scenery retains its native geometry through position/yaw/scale edits.
 
@@ -290,3 +297,5 @@ A view volume may also author the shot: `cameraPosition` and `cameraTarget` give
 An `ocean` may opt into swimming with `swimBounds: [minX, minZ, maxX, maxZ]` in world Three XZ coordinates. The four finite values must be ordered and within the existing coordinate limits. The bounds describe playable water, independently of the longer visual horizon. Actual surface height uses the ocean wave sample. Omit this property to retain a presentation-only ocean. See [SWIMMING.md](SWIMMING.md).
 
 `cameraLookAhead` is an optional level-wide presentation distance in metres (0–30). A positive value keeps that point ahead on the ordered camera lane in view, using the same branch cursor through crossings. It changes the shot’s yaw and trailing position without changing local course input, replay heading, pitch, lens, or physics. Omitting it keeps the existing camera. Native capture, copies, imports and saved-level migrations retain it.
+
+`trampolineCamera: { weight, sideTilt }` is an optional level-wide setting of the trampoline camera (`src/launchCamera.ts`). Without it the shot comes in with the height of a launch: about a tenth of it under 12 m, all of it from 55 m, so a course of small nets hardly shows it. `weight` (0 to 1) is the least of it any trampoline of the level gets. `sideTilt` (0 to 60 degrees, optional) is for side views, which otherwise keep their angle: the shot is lifted over the rider by that much at full weight and looks down at him and his landing, still square to the line he is on, at the same distance and through the same lens. Input, physics and replays are untouched. Pier Pressure uses both.

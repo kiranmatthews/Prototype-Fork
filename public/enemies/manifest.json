@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "referenceGenerator": "OpenAI built-in image_gen",
   "modelGenerationCredits": 150,
-  "runtimeBytes": 7189068,
+  "runtimeBytes": 7285828,
   "enemies": [
     {
       "kind": "grunt",
@@ -182,6 +182,31 @@
         ],
         "chickenChanged": false
       }
+    },
+    {
+      "kind": "carrier",
+      "name": "Cargo Bot",
+      "provider": "Original procedural",
+      "source": "src/enemies/carrierVisual.ts",
+      "sha256": "fa1c0dab2942ac9cdca8351dfba2e184680c4bd4da6358bcff601a0b105b2f8c",
+      "bytes": 0,
+      "rig": "Built and moved in code: rigid parts, each stretched and squashed on its own, belts that roll with the ground",
+      "triangles": 8857,
+      "clips": []
+    },
+    {
+      "kind": "leaper",
+      "name": "Harbour Marlin",
+      "file": "marlin.glb",
+      "sha256": "b05d2d8b08656a5f1671016a08765a08f233d6453ae20e5e101af5e7b4036c46",
+      "bytes": 96760,
+      "provider": "Beach park marlin, reworked",
+      "source": "tools/enemies/extract_marlin.mjs",
+      "sourceModel": "skate/assets/beach-BNRVQRXQ.glb",
+      "sourceModelSha256": "002570bcfd3323fbd72e0f83dc8265775013241010a8ea7ec3542f64f96ecd68",
+      "rig": "Custom bones along the fish, laid on a curve in code",
+      "triangles": 7483,
+      "clips": []
     }
   ]
 }
