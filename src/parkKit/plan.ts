@@ -89,7 +89,7 @@ export class ParkPlan {
    * by a surface's own coordinates (all, unless it is given): the others go by the map, and theirs are left out. */
   components(laid: (paint: string) => boolean = () => true): CustomComponent[] {
     const body = (piece: Piece): string => `${piece.zone}|${piece.name}`, walls = new Set(this.pieces.filter(piece => piece.vert).map(body));
-    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) ? mm : cm)), ...this.repeated.flatMap(({ zone, places, own }) => stood(own.components(laid), places).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
+    return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.repeated.flatMap(({ zone, places, own }) => stood(own.components(laid), places).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
   }
   /** (for checks) How much there is of it. */
   get size(): { pieces: number; triangles: number; lines: number } {
@@ -168,6 +168,8 @@ function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomCo
   return out;
 }
 
+/** Level ground: it is laid up to walls that are kept to the millimetre, and a centimetre between the two is a light that shows. */
+const even = ({ positions }: Surface): boolean => { for (let i = 4; i < positions.length; i += 3) if (Math.abs(positions[i] - positions[1]) > .004) return false; return positions.length > 0; };
 const nodes = (c: Curve, p: Point): [number, number, number, number][] => c.points.map(q => [mm(q[0] - p[0]), mm(q[2] - p[2]), 0, mm(q[1] - p[1])]);
 
 export class Zone {
