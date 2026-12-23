@@ -211,6 +211,14 @@ const plans = [
   ],
   ['pendulum ropeswing rope', 'Compare fly-by, chain and rope catch, climbing, balance, slide and snap.'],
   [
+    'ladder',
+    'Side Pipe Lab, left of the start. Take the steel frame from the floor, out of a jump and on the board: the chain catch, louder and lower on a late save. Spin, leap off, step out onto the deck. Its rungs ask for the chain grip, planned and silent.',
+  ],
+  [
+    'ropeladder rigging',
+    'Same bay, further left. The rope catch in place of the chain, and a silent rope grip on every rung and every column across the net. No creak from the swing.',
+  ],
+  [
     'gate clock comboorb colouredgem wumpa crystal',
     'Compare finish, trial, combo, special gem and ordinary rewards. Keep campaign conditions.',
   ],

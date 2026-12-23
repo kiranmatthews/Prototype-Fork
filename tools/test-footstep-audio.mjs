@@ -26,6 +26,14 @@ try {
   for (let i = 0; i < 100; i++) assert.deepEqual(contacts.sample([.006 + (i % 2) * .001, .006]), [], 'planted jitter repeated a step');
   contacts.sample([.006, .25]); contacts.sample([.1, .15]); contacts.sample([.25, .08]);
   assert.deepEqual(contacts.sample([.3, .09]), ['right'], 'floating authored jog must fire at its downstroke minimum');
+  // One full-speed stride of the starter suite as it was drawn: left sole, right sole, the body's bounce. The bounce turns upward on the
+  // eighth frame, while the right leg is still swinging down. The sole brakes on the tenth, and goes on falling to its low on the twelfth.
+  const braked = new FootstepContacts(), calls = [];
+  for (const [frame, [left, right, bounce]] of [[.3594, .4577, .0745], [.3666, .4307, .0710], [.3803, .3879, .0641], [.4016, .3338, .0542],
+    [.4254, .2742, .0418], [.4410, .2124, .0274], [.4418, .1608, .0118], [.3993, .1134, .0044], [.3293, .0752, .0204], [.2638, .0682, .0355],
+    [.2296, .0565, .0488], [.2218, .0514, .0599], [.2409, .0583, .0682]].entries())
+    for (const side of braked.sample([left, right], false, true, bounce)) calls.push([frame, side]);
+  assert.deepEqual(calls, [[11, 'right']], 'the body bouncing up under a falling leg is not the end of its stroke');
   contacts.reset();
   assert.deepEqual(contacts.sample([.006, .006]), [], 'teleport replayed a pending foot');
   assert.deepEqual(contacts.sample([NaN, .006]), []);
@@ -84,6 +92,19 @@ try {
   const tick = input => { p.step(1 / 60, {moveX:0,moveY:0,...input}, level); level.update(1 / 60); p.commitRenderStep(level); frame++; };
   const reset = () => { p.respawn(level, true); runtime.restart(); frame = 0; events = []; rendered = []; };
   const results = [];
+  const judge = (name, steady) => {
+    for (const event of steady) {
+      const index = event.side === 'left' ? 0 : 1, i = rendered.findIndex(r => r.frame === event.frame);
+      const previous = rendered[i - 1].heights[index], before = rendered[i - 2].heights[index], now = event.heights[index];
+      const next = rendered[i + 1].heights[index];
+      // Judge independently against the shoe's observed minimum, including
+      // the frame AFTER playback. No rising-foot event beyond one frame.
+      const low = now <= previous + .0003 && now <= next + .0003;
+      const afterLow = previous <= before + .0003 && previous <= now + .0003;
+      assert.ok(now <= .012 || low || afterLow, JSON.stringify({ name, frame: event.frame, before, previous, now, next }));
+      assert.ok(now <= event.heights[1 - index] + .006, `${name}: airborne swing foot sounded`);
+    }
+  };
   for (const [name, x, y, amount, renderEvery] of [
     ['slow forward', 0, 1, .2, 1], ['walk backward', 0, -1, .333, 1],
     ['walk left', -1, 0, .333, 1], ['run left', -1, 0, 1, 1], ['run right', 1, 0, 1, 1],
@@ -99,17 +120,18 @@ try {
     assert.ok(steady.some(e => e.side === 'left') && steady.some(e => e.side === 'right'), `${name}: silent foot`);
     assert.ok(steady.every(e => e.surface === 'grass'), `${name}: wrong support material`);
     assert.ok(steady.every((e, i) => !i || e.side !== steady[i - 1].side), `${name}: repeated planted foot`);
-    for (const event of steady) {
-      const index = event.side === 'left' ? 0 : 1, i = rendered.findIndex(r => r.frame === event.frame);
-      const previous = rendered[i - 1].heights[index], before = rendered[i - 2].heights[index], now = event.heights[index];
-      const next = rendered[i + 1].heights[index];
-      // Judge independently against the shoe's observed minimum, including
-      // the frame AFTER playback. No rising-foot event beyond one frame.
-      const low = now <= previous + .0003 && now <= next + .0003;
-      const afterLow = previous <= before + .0003 && previous <= now + .0003;
-      assert.ok(now <= .012 || low || afterLow, JSON.stringify({ name, frame: event.frame, before, previous, now, next }));
-      assert.ok(now <= event.heights[1 - index] + .006, `${name}: airborne swing foot sounded`);
-    }
+    judge(name, steady);
+    results.push({ name, steps: steady.length, meanInterval: (steady.at(-1).frame - steady[0].frame) / (60 * (steady.length - 1)) });
+  }
+  // The starter suite's bounce keeps its own time, 13 radians a second at full pace, so every stride meets it somewhere else: 70 bounces and
+  // 29 strides, 1,015 frames, before they stand as they began. The runs above hear a few of those meetings. Hear them all.
+  for (const [name, x, y] of [['run left, every bounce', -1, 0], ['run right, every bounce', 1, 0], ['run forward, every bounce', 0, 1]]) {
+    reset();
+    for (let i = 0; i < 1140; i++) { tick({ moveX: x, moveY: y }); render(); }
+    const steady = events.filter(e => e.frame > 120 && e.frame <= 1135);
+    assert.ok(Math.abs(steady.length - 58) < 2, `${name}: ${steady.length} attacks in 29 strides`);
+    assert.ok(steady.every((e, i) => !i || e.side !== steady[i - 1].side), `${name}: repeated planted foot`);
+    judge(name, steady);
     results.push({ name, steps: steady.length, meanInterval: (steady.at(-1).frame - steady[0].frame) / (60 * (steady.length - 1)) });
   }
   for (const multiplier of [.5, 2]) {

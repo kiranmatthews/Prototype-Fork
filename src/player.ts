@@ -6047,7 +6047,7 @@ export class Player {
       }
     }
     const speed = this.animationPlanarSpeed / Math.max(.001, TUNING.walkSpeed);
-    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9)) {
+    for (const side of this.footstepAudio.contacts.sample(heights, strokes, speed > .9, this.bodyGroup.position.y)) {
       const hit = this.groundHit;
       const surface = this.supportSound(hit);
       const bridge=hit?.mesh?ropeBridgeContacts.get(hit.mesh):undefined;
