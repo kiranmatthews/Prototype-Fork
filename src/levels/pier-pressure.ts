@@ -327,7 +327,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   deck(down.end - .05, b.west + .05, low, 'Rail: the low deck', PALE);
   // What carries him up this wall is the drop behind him. Whoever has lost that on the way (off the robot's back, say) comes with 12 m/s, falls short and has no run-up here that
   // gives him more: the pad does, and whoever rolls back over it is turned round. Who has kept his speed flies over it, or does not notice.
-  add({ t: 'speedpad', p: [r(b.west - 1.7), r(low + .06), LINE], s: [5, .12, 3.4], yaw: -90, speed: 18, cycle: .6, boards: true, edgeGrinding: false, grp: GR.movers, nm: 'Rail: the pad before the wall' });
+  add({ t: 'speedpad', p: [r(b.west - 1.7), r(low + .06), LINE], s: [4, .12, 3.4], yaw: -90, speed: 18, cycle: .6, boards: true, edgeGrinding: false, grp: GR.movers, nm: 'Rail: the pad before the wall' });
   // It stays asleep while he is still in the pipe, and wakes with its box towards him: he rides through the box, never into its back. And he meets
   // that box before the rail over it takes hold of him: whoever has kept Grind down is taken up to its end, and goes on along both lines.
   foe('carrier', a.east + 6.3, low, 'Rail: a cargo bot under the rail', { ...legs(6, 1.8), wake: 6.2, phase: r(legs(6, 1.8).range / 1.8 + 28 / 60) });
