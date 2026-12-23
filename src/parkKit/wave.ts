@@ -86,12 +86,13 @@ export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve
       backNet.push(Array.from({ length: B + 1 }, (_, q) => { const w = q / B, x = start + reach * w, y = p[1] - fall * (w * w * (3 - 2 * w) * .55 + w * .45); return [p[0] - d[0] * x, y, p[2] - d[1] * x] as Point; }));
       under.push(backNet[i][B]); S.push(s);
     }
-    const flat = (rows: readonly (readonly Point[])[]) => { const run = rows.map(c => { const l = [0]; for (let r = 1; r < c.length; r++) l.push(l[r - 1] + Math.hypot(c[r][0] - c[r - 1][0], c[r][1] - c[r - 1][1], c[r][2] - c[r - 1][2])); return l; }); return (c: number, r: number): [number, number] => [S[c], run[c][r]]; };
+    // (its pattern counts up the inside to the tip, and over the outside to the tip again: what runs in it is thrown forward)
+    const flat = (rows: readonly (readonly Point[])[], back = false) => { const run = rows.map(c => { const l = [0]; for (let r = 1; r < c.length; r++) l.push(l[r - 1] + Math.hypot(c[r][0] - c[r - 1][0], c[r][1] - c[r - 1][1], c[r][2] - c[r - 1][2])); return l; }); return (c: number, r: number): [number, number] => [S[c], back ? run[c][run[c].length - 1] - run[c][r] : run[c][r]]; };
     // (inside looks at the land, outside and back at the sea)
     z.put(`${name} crest`, inside, net(insideNet, 1, flat(insideNet)));
     z.put(`${name} crest`, foam, net(insideFoam, 1, flat(insideFoam)));
-    z.put(`${name} crest`, foam, net(outsideFoam, 1, flat(outsideFoam)));
-    z.put(`${name} crest`, shell, net(outside, 1, flat(outside)));
+    z.put(`${name} crest`, foam, net(outsideFoam, 1, flat(outsideFoam, true)));
+    z.put(`${name} crest`, shell, net(outside, 1, flat(outside, true)));
     z.put(`${name} deck`, top, net(deckNet, 1, flat(deckNet)));
     z.put(`${name} back`, far, net(backNet, 1, flat(backNet)));
   };

@@ -64,14 +64,15 @@ function flame(z: Zone, from: XZ, way: number, long: number, wide: number): void
 function fall(z: Zone, top: Point, low: number, way: XZ, wide: number, off = .35): void {
   const at = (y: number, o: number): Point => [top[0] + way[0] * o, y, top[2] + way[1] * o], line: Curve = { closed: false, points: [at(top[1] + .12, -1.5), at(top[1] + .14, -.4), at(top[1] - .2, off * .8), at(top[1] - 1.4, off), at(C.lerp(top[1], low, .5), off * 1.1), at(low + .7, off * 1.3)] };
   const side: XZ = [-way[1], way[0]], sheet = (paint: string, w: number, o: number): void => z.put('Lava fall', paint, ribbon(line, w, side, way, o), { solid: false, shadow: false });
-  sheet('lava-glow', wide, 0); sheet('lava-hot', wide * .42, .07);
+  sheet('lava-glow', wide, 0); sheet('lava-fall', wide * .8, .07);
   const c: XZ = [top[0] + way[0] * 1.5, top[2] + way[1] * 1.5];
   z.turned('Lava basin', 'lava-stone', c, [[wide * .95, 0], [wide * .95, .75], [wide * .7, .75], [wide * .7, .5]], { y: low, sides: 9 }); z.turned('Lava basin glow', 'lava-hot', c, [[wide * .72, 0], [.01, .02]], { y: low + .55, sides: 9, solid: false, shadow: false });
 }
 /** A sheet along a line that hangs in an upright plane: `side` is the way of its width, `way` where it looks. */
 function ribbon(line: Curve, wide: number, side: XZ, way: XZ, out: number): Surface {
-  const s = surface(), at = C.distances(line);
-  line.points.forEach((p, i) => { for (const k of [-1, 1]) { const w = wide / 2 * (1 + .12 * Math.sin(i * 2.1 + k)); s.positions.push(p[0] + side[0] * w * k + way[0] * out, p[1] + out * .5, p[2] + side[1] * w * k + way[1] * out); s.normals.push(way[0], .2, way[1]); s.uvs.push(k * w, at[i]); } });
+  const s = surface(), at = [0]; // (metres down it: a plan's distances do not count height)
+  for (let i = 1; i < line.points.length; i++) { const [a, b] = [line.points[i - 1], line.points[i]]; at.push(at[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
+  line.points.forEach((p, i) => { for (const k of [-1, 1]) { const w = wide / 2 * (1 + .12 * Math.sin(i * 2.1 + k)); s.positions.push(p[0] + side[0] * w * k + way[0] * out, p[1] + out * .5, p[2] + side[1] * w * k + way[1] * out); s.normals.push(way[0], .2, way[1]); s.uvs.push(k * w, -at[i]); } });
   for (let i = 0; i < line.points.length - 1; i++) { const a = i * 2; s.indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   return faced(s);
 }

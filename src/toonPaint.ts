@@ -28,8 +28,9 @@ export interface ToonLook {
   /** Stripes a, b, c, b that rise `slope` for each metre away from u = 0, each this wide. */
   chevron?: { a: string; b: string; c?: string; stripe: number; slope: number };
   /** One of our own patterns (toonPatterns.ts): its figure `a` on its ground `b`, its accent `c` (`a` unless it says), its
-   * cells this wide (`squat`: how many of them stand in a cell's width up the surface, 1 unless they are flattened). */
-  pattern?: { kind: ToonPattern; a: string; b: string; c?: string; cell: number; squat?: number };
+   * cells this wide (`squat`: how many of them stand in a cell's width up the surface, 1 unless they are flattened).
+   * `flow`: so many metres a second it runs up the surface, or down it (below 0). `glow`: how much light of its own it has. */
+  pattern?: { kind: ToonPattern; a: string; b: string; c?: string; cell: number; squat?: number; flow?: number; glow?: number };
   wood?: 'planks' | 'plywood';
   /** One flat colour (with `glow`: light of its own, linear, above 1 to bloom). */
   flat?: string; glow?: string; power?: number;
@@ -64,8 +65,8 @@ function slotRow(look: ToonLook): Float32Array {
   row.set([base[0] / own[0], base[1] / own[1], base[2] / own[2], look.uv ? 2 : 0], 0);
   // 1: slab; picture (6 boards, 8 plywood); joints 1 + grain 2 + stains 4
   row.set([slab[0], slab[1], look.wood === 'planks' ? 6 : look.wood === 'plywood' ? 8 : 0, (look.slab ? 1 : 0) + (look.grain === false ? 0 : 2) + (look.stains === false ? 0 : 4)], 4);
-  // 2: a picture's place in the atlas (none); 3: a picture's size, the dots' spacing and shade
-  row.set([0, 0, 1, 1], 8);
+  // 2: a picture's place in the atlas (we have none): how a pattern runs and glows; 3: a picture's size, the dots' spacing and shade
+  row.set([look.pattern?.flow ?? 0, look.pattern?.glow ?? 0, 1, 1], 8);
   row.set(look.wood === 'planks' ? [5.04, 9.2] : look.wood === 'plywood' ? [2.44, -1.22] : [1, 1], 12);
   row.set([look.dots ?? .07, look.dotShade ?? 1], 14);
   // 4: joint width and darkness, slabs' tone, what is painted over it; 5 to 7: that paint
