@@ -180,7 +180,7 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   part('count');
   // The boxes count him in, a stack a beat: one, two, three. A breath, and where the fifth would be stands a crab (nearer than that,
   // whoever has hopped on to the second stack instead of spinning would be set down at its feet); a beat after it the pier ends.
-  const crab = 1.6, first = crab - 4 * HOP / 2, start = first - 3.1, back = start + 12; // (`back`: the head of the pier was built round a start at -12)
+  const crab = 1.6, first = crab - 4 * HOP / 2, start = first - 3.1;
   deck(start - 11.7, 6, 0, 'Start: the head of the pier');
   add({ t: 'clock', p: [r(start - 10.6), 0, LINE], grp: GR.deck, nm: 'Time-trial stopwatch, behind the start' });
   const at = phrase('count', 'Count-in', start, 0, { hop: HOP, first: 6, behind: r(start - 3.6) }), pads: number[] = [];
@@ -207,11 +207,12 @@ const HOP = 2 * 9 * BEAT; // 8.4 m from one take-off to the next at a run
   crate(32.6, 9.6, 'life', 'Count-in: the bait over the second marlin');
   // For whoever looks back: a box to bounce on five times.
   crate(at.marks.behind, 0, 'multihit', 'Count-in: behind the start, five hits');
-  // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands.
-  for (const post of [back - 18.4, back - 6.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
-  banner('scurve', back - 17.9, 7.1, -2.5, 11.2, 2.6);
-  prop('umbrella', back - 20, 0, -1.7); prop('beach_chair', back - 20.8, 0, -1.2, 200); prop('bench', back - 12.4, 0, -2.3, 0); prop('A_sign', back - .5, 0, -2.2, 20); // (what stands behind the line stands between the stacks)
-  potted(back + 4.7, -.1, -4.7, 1); potted(back - 23.6, -.2, -2.4, 1.15);
+  // The gate of the pier: two banded posts and the ride's first cloth, behind where he stands. (What stands behind the line here stands
+  // between what stands on it: a post, the sign and the pot each in a gap of the count.)
+  for (const post of [start - 7, start + 5.2]) { for (let k = 0; k < 5; k++) column(k % 2 ? 'cream' : 'red', post, k * 1.5, -2.5, .34, 1.5); column('gold', post, 7.5, -2.5, .5, .5, .2); }
+  banner('scurve', start - 6.5, 7.1, -2.5, 11.2, 2.6);
+  prop('umbrella', start - 8, 0, -1.7); prop('beach_chair', start - 8.8, 0, -1.2, 200); prop('bench', start - .4, 0, -2.3, 0); prop('A_sign', first + 6.3, 0, -2.2, 20);
+  potted(crab - 3.2, -.1, -4.7, 1); potted(start - 13.2, -.2, -2.4, 1.15);
 }
 // 2 · THE REFRAIN. One pipe, decks both sides: walk to the lip, drop in, jump in the far hang.
 const A2 = { x: 6 + 3 * HOP + 3.4, top: 2 };
