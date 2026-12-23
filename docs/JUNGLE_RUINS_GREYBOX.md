@@ -7,6 +7,12 @@ frames the temple. It is a level-4 course: easy to read, forgiving, with a few c
 The data is [`src/levels/jungle-ruins-greybox.json`](../src/levels/jungle-ruins-greybox.json). Edit that file, by hand or with
 the in-game editor. Each place is an editor group.
 
+An edit of the earlier copy that a browser still keeps moves aside as a level of its own, *Old Jungle Ruins*. It would hide this
+layout otherwise. An edit of this layout stays where it is.
+
+The level sets `batchedBlocks`, so the game draws its plain blocks by the cell. Two blocks of different colours must not lie in
+exactly one plane, or the wrong one may show; `audit.mjs` finds such places.
+
 ## Colours
 
 | Colour | Meaning |

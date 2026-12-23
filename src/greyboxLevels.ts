@@ -76,8 +76,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.toonPark,
     load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
       { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
+  // Its layout was drawn again in December 2026. Its parts are named for their places ('Great Temple: ...').
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
     bonusName: 'Bonus: Fern Reliquary (Grey Box)',
+    outdated: edit => !edit.components.some(part => /^(Tide Gate|Pillar Ravine|Gate Shrine|Ruined Streets|Net Wall|Rampart|Great Temple|High Causeway|Sea Wall and Home Gate): /.test(part.nm ?? '')),
     load: () => import('./levels/jungle-ruins-greybox').then(module => (
       { level: module.JUNGLE_RUINS_GREYBOX_LEVEL, bonus: module.JUNGLE_RUINS_GREYBOX_BONUS })) },
   // Sunset Safari's campaign entry keeps the progress key of its data name, Custard Creek.
