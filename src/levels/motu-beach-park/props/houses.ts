@@ -96,7 +96,7 @@ export class Works {
   }
   /** A rail along a terrace: panels of glass with a gap between them, under a white bar. */
   rail([r0, r1]: Span, foot: number, o: number, high = 1.6, n = Math.max(1, Math.round((r1 - r0) / 3.8))): void {
-    const w = (r1 - r0) / n; for (let i = 0; i < n; i++) this.box('rail', 'glass-pale', [r0 + w * i + .07, r0 + w * (i + 1) - .07], [foot + .14, foot + high - .12], [o - .1, o], [BACK, FRONT]); this.box('edge', 'white', [r0, r1], [foot + high - .12, foot + high], [o - .15, o + .05], [BACK, FRONT, TOP]);
+    const w = (r1 - r0) / n; for (let i = 0; i < n; i++) this.box('rail', 'glass-pale', [r0 + w * i + .07, r0 + w * (i + 1) - .07], [foot + .14, foot + high - .12], [o - .1, o], [BACK, FRONT]); this.box('edge', 'white', [r0, r1], [foot + high - .12, foot + high], [o - .15, o + .05], [BACK, FRONT, TOP, UNDER]);
   }
   /** What a house stands on: a base that goes down into the ground, and its terrace, a slab that stands a little out over it, with pools let into it. */
   base([r0, r1]: Span, [o0, o1]: Span, floor: number, down: number, pools: readonly Hole[] = [], sides: readonly number[] = WALLS): void {
@@ -110,11 +110,11 @@ export class Works {
     const foot = -down - 3; this.box('base', 'stone', [r[0] + .35, r[1] - .35], [foot, floor - .4], [o[0] + .35, o[1] - .35], [BACK, RIGHT, LEFT]); this.face('base', 'stone', [r[0] + .35, r[1] - .35], [foot, floor - .4], o[1] - .35, rooms.map(([a, b]): Hole => [a, b, floor - 3.6, floor - 1]));
     this.box('terrace', 'trim', r, [floor - .4, floor], o, [...WALLS, UNDER]); this.box('terrace', 'trim', s, [floor - .4, floor], q, BAR); this.box('soffit', 'timber-pale', s, [floor - .4, floor], q, [UNDER]);
     this.view('flat').face('terrace', 'trim', r, o, floor, []); this.view('flat').face('terrace', 'trim', s, q, floor, pools.map(([a, b, c, d]): Hole => [a, b, c, d, 'water']), .2);
-    for (const m of posts) this.box('edge', 'white', [m - .28, m + .28], [foot - down / 2, floor - .35], [q[1] - 1.4, q[1] - .84], BAR); for (const [a, b, c, d] of pools) this.box('terrace', 'trim', [a - .4, b + .4], [floor - 2.1, floor - .35], [c - .4, d + .3], [...WALLS, UNDER]);
+    for (const m of posts) this.box('edge', 'white', [m - .28, m + .28], [foot - down / 2, floor - .35], [q[1] - 1.4, q[1] - .84]); for (const [a, b, c, d] of pools) this.box('terrace', 'trim', [a - .4, b + .4], [floor - 2.1, floor - .35], [c - .4, d + .3], [...WALLS, UNDER]);
   }
   /** A clipped hedge; three rows of solar panels on a roof. */
   hedge(r: Span, u: Span, o: Span): void { this.box('hedge', 'hedge', r, u, o, BLOCK); }
-  solar(r: Span, o: number, roof: number): void { for (let i = 0; i < 3; i++) this.strip('panels', 'glass-dark', r, [[o - i * 2.1, roof + .1], [o - i * 2.1 - 1.5, roof + .75], [o - i * 2.1 - 1.5, roof]]); }
+  solar(r: Span, o: number, roof: number): void { for (let i = 0; i < 3; i++) this.strip('panels', 'glass-dark', r, [[o - i * 2.1, roof], [o - i * 2.1, roof + .1], [o - i * 2.1 - 1.5, roof + .75], [o - i * 2.1 - 1.5, roof]], { ends: true }); }
 }
 export const stood = (name: string, place: Place, mirror = false): Works => { const at = framed(place); return new Works(name, mirror ? ([r, u, o]) => at([-r, u, o]) : at); };
 
@@ -153,16 +153,16 @@ export function villa(z: Zone, name: string, place: Place, kind: VillaKind = 'lo
     // (above, far back: a room of glass between a white one and the stone)
     b.face('', wall, [-9, -4.4], [A, T - .5], -1.2, [[-8, -5.4, A + .9, A + 3.3]]); b.box('', wall, [-9, -4.4], [A, T - .5], [-8, -1.2], [LEFT, RIGHT]); b.glass([-4.4, 9.4], [A, T - .5], -2.8, 4); b.box('door', 'timber', [6.9, 9.4], [A, T - .5], [-2.8, -2.2], [FRONT, LEFT]);
     back.face('', wall, [-13.4, 9.4], [F, A - .2], 8, [[-11.6, -8, F + 1, F + 3.2], [3.4, 6, F, F + 3.5, 'timber']]); back.face('', wall, [-9, 9.4], [A, T - .5], 8, [[-7.6, -4.8, A + 1, A + 3.2], [1.6, 6, A + 1, A + 3.2]]);
-    b.roof([-10.4, 9.4], [-9, 2.2], T); b.posts([-9.8, -3.7, 2.4], [A, T - .5], 1.5); right.pane('glass', 'glass-dark', [-3.6, -2.4], [F + 1.4, T], 14.16); left.rail([5, 9.2], F, 12.5, 1.6, 1);
+    b.roof([-10.4, 9.4], [-9, 2.2], T); b.posts([-9.8, -3.7, 2.4], [A, T - .5], 1.5); right.box('glass', 'glass-dark', [-3.6, -2.4], [F + 1.4, T], [13.9, 14.16], [FRONT, RIGHT, LEFT, TOP, UNDER]); left.rail([5, 9.2], F, 12.5, 1.6, 1);
   } else if (kind === 'tall') {
     const A = F + 4.6, T = F + 9.4; b.stand([[-14.4, 14.4], [-8.6, 5.4]], [[-1.6, 14.4], [5.4, 9]], F, down, water([.4, 10.6, 5.9, 8]), [-1, 6.4, 13.8], [[-12.4, -3.2], [.6, 10.4]]);
     for (const r of [-13.4, -2]) b.box('', wall, [r, r + .5], [F, T - .5], [-7.6, 4.6], BAR); b.glass([-12.9, -2], [F, T - .5], 2.6, 3); b.box('edge', 'white', [-12.9, -2], [A - .4, A], [2.6, 2.9], [FRONT, TOP, UNDER]); back.face('', wall, [-13.4, -1.5], [F, T - .5], 7.6, [[-8.4, -6.6, F + 1, T - 1.6]]); b.roof([-14.4, -.6], [-8.6, 6.4], T);
     b.face('', wall, [-1.5, 7.4], [F, A - .5], 1.8, [[-.4, 1.2, F, F + 3.5, 'timber'], [2.6, 6.4, F, F + 3.5]], .8); b.box('stone', 'stone', [7.4, 13.2], [F, A - .5], [-6.8, 2.6]); back.face('', wall, [-1.5, 7.4], [F, A - .5], 6.6, [[1, 5.6, F + 1, F + 3.2]]);
     b.roof([-1.5, 14], [-7.4, 3.6], A, { cover: 'trim' }); b.rail([-1.5, 13.4], A, 3); right.rail([-6.8, 3], A, 13.5); back.rail([-1.5, 13.4], A, 6.9);
-    for (const o1 of [-4.6, 1.4]) { b.posts([1.4, 9.4], [A, A + 3.5], o1); b.box('edge', 'white', [-1.5, 10.2], [A + 3.5, A + 3.8], [o1 - .12, o1 + .12], [BACK, RIGHT, FRONT, TOP, UNDER]); } for (const r of series(6, -.4, 9.4)) b.box('soffit', 'timber-pale', [r - .1, r + .1], [A + 3.8, A + 4.05], [-5.4, 2.2], [RIGHT, LEFT, TOP, UNDER]);
+    for (const o1 of [-4.6, 1.4]) { b.posts([1.4, 9.4], [A, A + 3.5], o1); b.box('edge', 'white', [-1.5, 10.2], [A + 3.5, A + 3.8], [o1 - .12, o1 + .12], [BACK, RIGHT, FRONT, TOP, UNDER]); } for (const r of series(6, -.4, 9.4)) b.box('soffit', 'timber-pale', [r - .1, r + .1], [A + 3.77, A + 4.05], [-5.4, 2.2], [RIGHT, LEFT, TOP, UNDER]);
     b.rail([-14.2, -2], F, 5.2); right.rail([5.6, 8.8], F, 14.3, 1.6, 1); b.hedge([-1.2, 14.2], [F, F + 1.9], [-8.4, -7.6]);
   } else {
-    const A = F + 4.7, T = F + 9.3; b.base([-15, 15], [-9.4, 9.4], F, steep ? down + 3 : down, water([-11.6, .4, 3, 6.2])); if (steep) for (const v of [b, back]) for (const r of [[-12.6, -6], [-3.4, 3.2], [7.4, 13]] as const) v.pane('glass', 'glass-dark', r, [F - 3.6, F - 1], 9.21);
+    const A = F + 4.7, T = F + 9.3; b.base([-15, 15], [-9.4, 9.4], F, steep ? down + 3 : down, water([-11.6, .4, 3, 6.2])); if (steep) for (const v of [b, back]) for (const r of [[-12.6, -6], [-3.4, 3.2], [7.4, 13]] as const) v.box('glass', 'glass-dark', r, [F - 3.6, F - 1], [8.9, 9.21], [FRONT, RIGHT, LEFT, TOP, UNDER]);
     b.box('', wall, [-14, -13.5], [F, A - .5], [-8.4, -.6], BAR); b.glass([-13.5, 6.6], [F, A - .5], -2.8, 5); b.roof([-15, 6.6], [-9.4, 1.2], A); b.posts(series(4, -13.8, 3.6), [F, A - .5], .6); b.solar([-11, .6], -2.6, A);
     back.face('', wall, [-14, 13.9], [F, A - .5], 8.4, [[-11, -7.6, F + 1, F + 3.2], [-1, 1.4, F, F + 3.5, 'timber'], [8, 12.6, F + 1, F + 3.2]]); back.face('', wall, [6.6, 14], [A - .5, T - .5], 8.4, [[8, 12.6, A + 1, A + 3]]);
     // (the wing to the street: a garage of stone, a white frame over it)

@@ -208,9 +208,9 @@ function fronts(z: Zone): void {
     for (const [a, b] of [[-h, -W], [W, h]] as const) box(wood, at, [a, b], [0, .6], [-.1, .1], [2, 4]);
     box(wood, at, [-h, h], [spring - .16, spring + .16], [-.1, .2], [2, 4, 5]); box(wood, at, [-W, W], [H, H + .2], [-.1, .12], [2, 5]);
     for (const r of [-half * .68, -W, W, half * .68]) box(wood, at, [r - .09, r + .09], [0, rise(Math.abs(r) + .09)], [-.1, .12], [1, 2, 3]); box(wood, at, [-.09, .09], [spring, crown + .1], [-.1, .12], [1, 2, 3]);
-    // its open door: a room of pale timber, a counter, a line of light over it
+    // its open door: a room of pale timber, a counter, a line of light on the ceiling over it
     box(wood, at, [-W, W], [0, H], [-2.7, -2.6], [2]); for (const k of [-1, 1]) box(dark, at, k < 0 ? [-W - .1, -W] : [W, W + .1], [0, H], [-2.6, 0], [k < 0 ? 1 : 3]); box(dark, at, [-W, W], [H, H + .1], [-2.6, 0], [5]);
-    box(wood, at, [-W, W], [0, 1.7], [-1.7, -1], [2, 4]); q.put('Arch lights', 'lamp', box(surface(), at, [-W + .2, W - .2], [2.9, 3.02], [-1.5, -1.38], [1, 2, 3, 4, 5]), { solid: false, shadow: false });
+    box(wood, at, [-W, W], [0, 1.7], [-1.7, -1], [2, 4]); q.put('Arch lights', 'lamp', box(surface(), at, [-W + .2, W - .2], [H - .1, H + .02], [-1.5, -1.38], [1, 2, 3, 4, 5]), { solid: false, shadow: false });
     // the floor, and one step down to the sand: each a hand over a rider's knee, or it would catch his wheels
     box(stone, at, [-h, h], [-1.8, 0], [-3, 2.5], [2, 4]); box(stone, at, [-h - .6, h + .6], [-1.8, -.46], [2.5, 3.2], [1, 2, 3, 4]);
     q.put('Arch glass', 'glass-dark', glass, { solid: false }); q.put('Arch front', 'timber-pale', wood, { solid: false }); q.put('Arch room', 'white', dark, { solid: false }); q.put('Arch floor', 'terrace', stone);
