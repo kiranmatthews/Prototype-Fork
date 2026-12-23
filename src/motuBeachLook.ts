@@ -33,7 +33,7 @@ const paints: Record<string, ToonLook> = {
   plaza: { colour: '#e6d3b1', slab: [3.2, 3.2] }, terrace: { colour: '#dcc09a', slab: [2.4, 2.4] }, promenade: { colour: '#efdcbd', slab: [1.6, 3.2] },
   basalt: { colour: '#7b7486', slab: [1.6, 1.6], dark: .34, tint: .06 }, 'basalt-dark': { colour: '#544e5f', slab: [1.6, 1.6], dark: .3, tint: .06 },
   sand: { colour: '#e9cc95', stains: false }, 'wet-sand': { colour: '#cfa973', stains: false }, grass: { colour: '#86b35a', stains: false, dotShade: .9, dots: .16 },
-  deck: { wood: 'planks', colour: '#cda57e' }, 'deck-pale': { wood: 'planks', colour: '#e4d3b8' }, 'deck-grey': { wood: 'planks', colour: '#b8afa6' }, ply: { wood: 'plywood', uv: true },
+  deck: { wood: 'planks', colour: '#cda57e' }, 'deck-pale': { wood: 'planks', colour: '#e4d3b8' }, 'deck-grey': { wood: 'planks', colour: '#b8afa6' }, 'pier-deck': { wood: 'planks', colour: '#cda57e', uv: true }, 'pier-pale': { wood: 'planks', colour: '#e4d3b8', uv: true }, ply: { wood: 'plywood', uv: true },
   // ---- what a bowl, a bank or a wave is painted in
   lagoon: { colour: '#dac0a8', pattern: { kind: 'swell', a: '#2fb0ab', b: '#8ed9cd', c: CREAM, cell: 1.5 }, uv: true }, 'lagoon-floor': { colour: '#8fd6c8', uv: true }, 'lagoon-deep': { colour: '#2f9fa6' },
   reef: { colour: '#dac0a8', pattern: { kind: 'lozenge', a: '#e8795b', b: '#f3b295', c: CREAM, cell: .9 }, uv: true }, 'reef-floor': { colour: '#f0b295' },
