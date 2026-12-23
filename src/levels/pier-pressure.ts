@@ -830,10 +830,10 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { cycle: r(4 * 28 / 60), wake: 8 });
   shaft(x, Y, top, width, 'Shaft');
   // KICK, SPIN, KICK. Right, left, right: a box beside the face he is on the way to, a hand's breadth behind his line. Who only kicks passes them.
-  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.7] }); beam('timber', at, Y + y - .12, LINE - 2.1, BOX + .3, .2, 1.8); }
+  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.4] }); beam('timber', at, Y + y - .12, LINE - 1.8, BOX + .3, .2, 1.8); }
   // THE SEVENTH KICK. One more hangs over the mouth: back over it from the terrace at the top, against the near face, and out again.
-  crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.7] });
-  beam('timber', x - .5, top + 5.7, LINE - 1.7, .3, 3.4, .3); beam('timber', (x - .5 + mid) / 2, top + 5.5 + BOX, LINE - 1.7, mid - x + 1, .26, .26); beam('grey', mid, top + 5.2 + BOX, LINE - 1.7, .08, .5, .08);
+  crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.4] });
+  beam('timber', x - .5, top + 5.7, LINE - 1.4, .3, 3.4, .3); beam('timber', (x - .5 + mid) / 2, top + 5.5 + BOX, LINE - 1.4, mid - x + 1, .26, .26); beam('grey', mid, top + 5.2 + BOX, LINE - 1.4, .08, .5, .08);
   phrase('shaft', 'The shaft', X + 3, Y, { wait: r(X + 4.5), left: r(x), right: r(x + width), top });
   rest(X + 6, Y, 'stand');
   X = r(x + width + PARAPET); Y = top;
