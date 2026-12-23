@@ -1,11 +1,13 @@
 // Skull Rock: he runs in through the mouth of a giant's skull and comes out on its crown.
 // The beat: rest, the skull swings into view · S S LONG over the tide's channels · crab, crates, TNT · S S S up the dune · rest · S S LONG down its red tongue · lift · S S S up its backbone · ladder, out into the light · S S · crab, the pirates' heap.
 // The other way: two fallen teeth · net · S S S up the pirates' stages · in through the lit eye, where the crystal is · S S on boards wedged in the bone · the same ladder.
-import { COLOR, SEA, curve, mix, smooth, clamp, rand, r3 } from '../coast.mjs';
-import { C, TAU, frame, tube, lump, sheet, put, leanpalm, bank, disc, loft } from '../shapes.mjs';
-import { W, beam } from '../sea.mjs';
+import { COLOR, SEA, curve, line, mix, smooth, clamp, rand, r3 } from '../coast.mjs';
+import { C, TAU, frame, tube, lump, sheet, put, leanpalm, bank, loft } from '../shapes.mjs';
+import { W, beam, pond, reef } from '../sea.mjs';
 
 const SAND = '#f4efdf', CUT = '#dccfae', RED = '#d8604f', TOOTH = '#fbf6e8', BONE = '#d9ccb4', DARK = '#4d3d3b', TURF = '#a5bd72', BLACK = '#33323a', PALE = '#eafadf';
+/** The height of the sand he runs over: [metres from the start of the place, height]. */
+const WAY = [[0, 1.6], [1.6, 1.9], [10.6, 6.5], [12.4, 7.2], [13.2, 7.2], [15.2, 6.6], [16.4, 6.5], [20, 5.7], [24.6, 4.2], [26.4, 4.1], [30, 3.4], [35.8, 1.25], [38.3, 1.1], [43.6, 1.1], [46, 1.6], [60, 1.6], [66.4, .8]]; // (every step ends level, in a rim: whoever comes down it on his board takes off level too)
 const rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 /** A colour with others laid over it: [colour, how much of it]. */
 const tinted = (base, over) => over.reduce((c, [h, t]) => { const q = rgb(h), f = clamp(t, 0, 1); return c.map((v, i) => v + (q[i] - v) * f); }, rgb(base));
@@ -16,12 +18,12 @@ const bow = v => t => {
   return p + x * A + x * x * (3 * (q - p) - 2 * A - B) + x ** 3 * (A + B - 2 * (q - p));
 };
 
-/** Ground that breaks off in a face at both ends: its top, `y(s, u)` high, from line `l` to line `r`, and an upright face `deep` metres down all round, which stops him and gives his hands a lip where he sees it. The brinks are straight where he runs and ragged beside it. One part. */
-function terrace(k, s0, s1, l, r, y, { color = SAND, side = CUT, foot = side, deep = 3, tint = () => [], rag = .9, step = 2.6, cuts = 18, sand = true, ends = side, nm = 'white sand' } = {}) {
+/** Ground that breaks off in a face at both ends: its top, `y(s, u)` high, from line `l` to line `r`, and an upright face `deep` metres down all round, which stops him and gives his hands a lip where he sees it. The brinks are straight where he runs and ragged beside it (`brink(u, 0 or 1)`: metres they stand further on there). One part. */
+function terrace(k, s0, s1, l, r, y, { color = SAND, side = CUT, foot = side, deep = 3, tint = () => [], rag = .9, step = 2.6, cuts = 18, sand = true, ends = side, brink = () => 0, nm = 'white sand' } = {}) {
   const own = k.seed++, L = curve(l), R = curve(r), n = Math.max(2, Math.ceil((s1 - s0) / step)), o = k.p((s0 + s1) / 2, 0, 0), v = [], ix = [], cs = [];
   const wave = (u, q) => (Math.sin(u * .5 + own + q * 2) * .7 + Math.sin(u * 1.3 + own * 1.7 + q) * .3) * rag * smooth((Math.abs(u) - 5) / 4);
   const dot = (s, u, h, c) => { const p = k.p(s, u, h); v.push(r3(p[0] - o[0]), p[1], r3(p[2] - o[2])); cs.push(...c.map(r3)); return v.length / 3 - 1; };
-  const at = (i, j) => { const e = mix(s0, s1, i / n), u = mix(L(e), R(e), j / cuts), s = mix(s0 + wave(u, 0), s1 + wave(u, 1), i / n); return [s, u, y(s, u)]; };
+  const at = (i, j) => { const e = mix(s0, s1, i / n), u = mix(L(e), R(e), j / cuts), s = mix(s0 + wave(u, 0) + brink(u, 0), s1 + wave(u, 1) + brink(u, 1), i / n); return [s, u, y(s, u)]; };
   for (let i = 0; i <= n; i++) for (let j = 0; j <= cuts; j++) { const [s, u, h] = at(i, j); dot(s, u, h, tinted(color, tint(s, u, h))); }
   for (let i = 0; i < n; i++) for (let j = 0; j < cuts; j++) { const a = i * (cuts + 1) + j, b = a + cuts + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   const rim = []; for (let j = 0; j <= cuts; j++) rim.push([0, j, 1]); for (let i = 1; i <= n; i++) rim.push([i, cuts, 0]); for (let j = cuts - 1; j >= 0; j--) rim.push([n, j, 1]); for (let i = n - 1; i > 0; i--) rim.push([i, 0, 0]);
@@ -48,6 +50,12 @@ function stake(k, s, u, y, h, lean) {
 /** A tooth with a flat crown at `y`, `w` across and `d` along, its root `deep` metres down. */
 const tooth = (k, s, u, y, w, d, deep = 4) => { const F = frame(k, s, u, y), ring = (q, h) => Array.from({ length: 12 }, (_, i) => { const e = (i + .5) / 12 * TAU, sq = v => Math.sign(v) * Math.abs(v) ** .5; return F([sq(Math.cos(e)) * w / 2 * q, h, sq(Math.sin(e)) * d / 2 * q]); }); loft(k, [ring(.6, -deep), ring(.94, -deep * .4), ring(1.04, -.7), ring(1.02, -.24), ring(.9, 0)], { color: TOOTH, nm: 'tooth' }); };
 
+/** One of its molars, lying in the lagoon: a flat white crown `w` by `d` at `y` that he runs over, and in it a box, which stops him at the sides too (a platform with an outline of its own only has a top). */
+function molar(k, s, u, y, w, d) {
+  const n = 20, cap = q => Array.from({ length: n }, (_, i) => { const e = -(i + .5) / n * TAU, sq = v => Math.sign(v) * Math.abs(v) ** .42; return [sq(Math.cos(e)) * w / 2 * q, sq(Math.sin(e)) * d / 2 * q]; }), F = frame(k, s, u, y), ring = (q, h) => cap(q).map(([x, f]) => F([x, h, f]));
+  loft(k, [ring(.74, -y - 4), ring(.98, -y * .5 - 1), ring(1.12, -1), ring(1.11, -.34), ring(1.06, -.08), ring(1, 0)], { color: TOOTH, nm: 'tooth' });
+  k.add({ t: 'platform', p: k.p(s, u, y / 2 - 1.52), s: [w * .97, y + 3, d * .97].map(r3), yaw: k.yaw(s), invisible: true, edgeGrinding: false, nm: 'tooth (solid)' }); k.y(s - d / 2 + .2, y); k.y(s + d / 2 - .2, y);
+}
 /**
  * The skull itself, hollow, in a frame that stands on the sea in the middle of the head: a grid of rows (heights) by columns (round the head) with holes for
  * the eyes, the nose, the mouth and the broken back. The outer skin is bone, the inner one is dark, and the bone between them is what glows in the lit eye.
@@ -79,6 +87,15 @@ function skull(k, F) {
   k.add({ t: 'mesh', p: o, vertices: film, indices: Array.from({ length: n }, (_, i) => [0, 1 + i, 1 + (i + 1) % n]).flat(), color: C.lamp, emissive: '#ffa52e', opacity: .45, tex: 'solid', doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'light in the eye' });
   return face;
 }
+/** The seams of a skull, where its bones have grown together: fine dark zigzags along lines of places [s, u], a finger over the bone. One part. */
+function seams(k, y, lines) {
+  const own = k.seed++, v = [], ix = []; let o, n = 0;
+  for (const line of lines) for (let e = 0; e + 1 < line.length; e++) {
+    const [a, b] = [line[e], line[e + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), N = Math.max(2, Math.round(L / .34)), x = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], at = i => { const t = i / N, q = i % N ? (i % 2 ? 1 : -1) * (.12 + rand(own, n, i) * .2) : 0; return [mix(a[0], b[0], t) + x[0] * q, mix(a[1], b[1], t) + x[1] * q]; }; n++;
+    for (let i = 0; i < N; i++) { const p = at(i), q = at(i + 1), l = Math.hypot(q[0] - p[0], q[1] - p[1]), w = [(q[1] - p[1]) / l * .055, -(q[0] - p[0]) / l * .055], j = v.length / 3; for (const [c, f] of [[p, 1], [p, -1], [q, 1], [q, -1]]) { const z = k.p(c[0] + w[0] * f, c[1] + w[1] * f, y(c[0], c[1]) + .035); o ??= z; v.push(r3(z[0] - o[0]), r3(z[1] - o[1]), r3(z[2] - o[2])); } ix.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+  }
+  return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color: '#7d6c58', doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'seams of the skull' });
+}
 /** What stops him where the eye sees something solid: upright walls [a, b, from, to] between places [x, …, z] in the world and two heights. One unseen part. */
 function stops(k, list) { const o = [r3(list[0][0][0]), 0, r3(list[0][0].at(-1))], v = [], ix = []; for (const [a, b, y0, y1] of list) { const n = v.length / 3; for (const [q, y] of [[a, y0], [b, y0], [b, y1], [a, y1]]) v.push(r3(q[0] - o[0]), r3(y), r3(q.at(-1) - o[2])); ix.push(n, n + 1, n + 2, n, n + 2, n + 3); } return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color: C.chalk, doubleSided: true, invisible: true, solidSides: true, edgeGrinding: false, nm: 'bone and posts (solid)' }); }
 /** A step of the climb inside the head: a block of rock from `f0` back to the neck, its faces upright, its floor paler than they are so that he finds it in the dark. */
@@ -102,25 +119,29 @@ function vertebra(k, s0, s1, u, y, w) {
 
 export default { id: 'skull', name: 'Skull Rock', spine: [[62, 72], [114, 0], [30, -40]], land: [36, 17], parts(k, a, b) {
   const m = v => a + v, hard = [], post = (s, u, y0, y1, r = .26) => { const at = i => k.p(m(s) + Math.sin(i / 6 * TAU) * r, u + Math.cos(i / 6 * TAU) * r, 0); for (let i = 0; i < 6; i++) hard.push([at(i), at(i + 1), y0, y1]); }, box = (s0, s1, u0, u1, y0, y1, more) => k.add({ t: 'platform', p: k.p(m((s0 + s1) / 2), (u0 + u1) / 2, (y0 + y1) / 2), s: [u1 - u0, y1 - y0, s1 - s0].map(r3), yaw: k.yaw(m((s0 + s1) / 2)), tex: 'solid', edgeGrinding: false, ...more });
-  // ---- the white sand, cut by three channels of the tide
-  const wet = (s, u, y) => [[CUT, .8 * smooth((.5 - y) / .7)], [PALE, smooth((-.45 - y) / .5)]], shore = (s, u) => 1.6 + Math.sin(s * .13 + u * .2) * .07 + smooth((-u - 7) / 9) * 1.6 - smooth((u - 8) / 14) * 4.6;
-  for (const [s0, s1] of [[-18, 17], [20, 26.4], [29.6, 37.4], [42.8, 66]]) { terrace(k, m(s0), m(s1), -22, 22, shore, { tint: wet }); foam(k, [...(s0 > 0 ? [-9, -5, -1, 3, 7, 11, 13.5].map(u => [m(s0) - .15, u]) : []), ...Array.from({ length: Math.ceil((s1 - s0) / 2.4) }, (_, i) => [m(mix(s0 + .6, s1 - .6, i / Math.ceil((s1 - s0) / 2.4 - 1))), 14.6 + Math.sin(i * 1.7) * .4]), ...[13.5, 11, 7, 3, -1, -5, -9].map(u => [m(s1) + .15, u])]); }
-  k.pennants(m(37.1), 1.6, { w: 8 }); shallows(k, m(-16), m(170), -36, 44);
+  // ---- the white sand: up a dune, and from its brow, the whole skull before him, down to the beach over two pools and the tide
+  const wet = (s, u, y) => [[CUT, .8 * smooth((.5 - y) / .7)], [PALE, smooth((-.45 - y) / .5)]], way = line(WAY.map(([d, y]) => [m(d), y])), sand = (s, u) => way(s) + Math.sin(s * .13 + u * .2) * .07 * smooth((Math.abs(u) - 3) / 3) + smooth((-u - 7) / 9) * 1.6 - smooth((u - 11.5) / 10) * (way(s) + 3);
+  const shut = [0, -1.9, 1.9]; // (beside the way the brinks of a pool come together: it has a shore all round)
+  for (const [s0, s1, e0, e1] of [[-18, 16.4, 0, 2], [20, 26.4, 1, 2], [30, 38.3, 1, 0], [43.6, 67, 0, 0]]) terrace(k, m(s0), m(s1), -22, 22, sand, { tint: wet, deep: 5, step: 1.7, cuts: 22, rag: .4, brink: (u, q) => shut[q ? e1 : e0] * smooth((Math.abs(u) - 7.4) / 3.4) });
+  for (const [s0, s1, y] of [[16.4, 20, 5.4], [26.4, 30, 3.1]]) pond(k, m(s0 - .3), m(s1 + .3), -11.6, 11.6, y, { deep: 2 });
+  for (const s of [38.3, 43.6, 67]) foam(k, [-13, -9, -5, -1, 3, 7, 11, 13.5].map(u => [m(s) + (s === 43.6 ? -.15 : .15), u])); foam(k, Array.from({ length: 12 }, (_, i) => [m(mix(44, 66.6, i / 11)), 15.4 + Math.sin(i * 1.7) * .4]));
+  k.pennants(m(38), 1.1, { w: 8 }); shallows(k, m(-16), m(170), -36, 44);
   // teeth in the sea instead of a horizon, stakes that lead him round the bend, a few palms on the dune
-  { const G = frame(k, m(2), 0, -4); [[-20, 66, 30, 17], [0, 76, 36, 20], [18, 62, 25, 15], [34, 80, 33, 21], [53, 66, 24, 18]].forEach(([x, f, h, w], i) => put(k, i % 2 ? 'desertvista82' : 'coastspire', G([x, 0, f]), [w, h, w * .9], i * 70, i % 2 ? C.chalk2 : C.chalk, 'white tooth')); }
-  for (const [s, u, y, h, q] of [[13.4, -6.8, 1.7, 5, .5], [24, 7.4, 1.5, 5.4, -.7], [34.6, -7.4, 1.8, 4.8, .8], [46, 7.8, 1.4, 5.6, .5], [63, -6.6, 1.8, 5.2, -.6], [110.4, 6.2, 7.6, 4.8, .6]]) { stake(k, m(s), u, y, h, q); post(s, u, y - 1, y + h); }
+  { const G = frame(k, m(2), 0, -4); [[-20, 66, 30, 17], [0, 76, 36, 20], [18, 62, 25, 15], [34, 80, 33, 21], [53, 66, 24, 18]].forEach(([x, f, h, w], i) => put(k, i % 2 ? 'desertvista82' : 'coastspire', G([x, 0, f]), [w, h, w * .9], i * 70, i % 2 ? C.chalk2 : C.chalk, 'white tooth')); } for (const [s, u, w, h, kind, turn, color] of [[131, 28.5, 18, 26, 'desertvista82', 100, C.chalk], [114, 48, 17, 27, 'coastspire', 40, C.chalk2]]) k.model(kind, m(s), u, -4, [w, h, w * .95], { turn, color, nm: 'white tooth' }); // (the last two close the view to the bank he has yet to ride along)
+  for (const [s, u, y, h, q] of [[3.4, 7.4, 2.1, 5, -.6], [15, 8.5, 6.6, 5.4, .7], [34.4, 8.5, 1.9, 5, .8], [65.8, 6.8, 1.1, 5, .7], [110.2, 6.2, 7.6, 4.8, .6]]) { stake(k, m(s), u, y, h, q); post(s, u, y - 1, y + h); }
   k.model('desertvista78', m(156), -64, -5, [50, 36, 40], { turn: 40, color: COLOR.rock, nm: 'headland' }); // (closes the land side of the head)
-  leanpalm(k, m(9), -11.4, 3.4, { ds: 2, du: 3, h: 8.6, crown: 1.2 }); leanpalm(k, m(33), 11.6, .8, { ds: 2, du: 4, h: 8.4, crown: 1.2 }); leanpalm(k, m(63), 11.4, .8, { ds: 3, du: 3.6, h: 8, crown: 1.15 });
-  for (const [s, u, w, h, d] of [[24, 17.6, 6, 4, 6], [49, 18, 8, 5.6, 7], [150, 20.6, 13, 10, 9], [149, -21, 14, 12, 10]]) { k.boulder(m(s), u, -.8, [w, h, d], { color: s > 99 ? C.chalk2 : C.chalk, solid: false }); if (s < 99) post(s, u, -4, h - 1.6, w * .34); } post(33, 11.6, 0, 9, .6); post(63, 11.4, 0, 9, .6);
-  // ---- the dune: loose sand that climbs under the planks and breaks off at its crest
-  const climbs = s => { const t = s - a; return t < 72.5 ? mix(-2.6, 1.2, smooth((t - 66) / 6.5)) : mix(1.2, 4.9, (t - 72.5) / 26.5); };
-  terrace(k, m(66.4), m(100), -22, 24, (s, u) => { const y = climbs(s); return y + Math.sin(s * .4 + u * .3) * .08 + smooth((-u - 6) / 9) * 2 - smooth((u - 6) / 15) * (y + 3.2); }, { tint: wet, deep: 1.5, nm: 'dune' });
-  const crest = u => 7.7 + smooth((-u - 6) / 9) * 1.6 - .66 * (Math.max(0, u - 6) - 1.4 * (1 - Math.exp(-Math.max(0, u - 6) / 1.4))); // (no steeper than he can walk, down into the sea)
-  terrace(k, m(98.6), m(113), -22, 24, (s, u) => crest(u), { tint: (s, u, y) => [...wet(s, u, y), ['#fbf8ee', .8 * smooth((3 - Math.abs(s - m(99.4))) / 2) * smooth((y - 7) / .5)]], deep: 10.4, nm: 'crest of the dune' });
-  bank(k, m(-16), m(112), -1, { u0: s => 11 - smooth((s - m(62)) / 12) * 2, u1: 34, h: s => 4.4 + smooth((s - m(8)) / 40) * 3.4 + smooth((s - m(84)) / 20) * 3, y: 1.7, color: SAND, rough: .16 });
-  const deck = (s0, s1, y, more) => W(k, m(s0), m(s1), y, { w: 5.6, base: -2.6, ...more }); deck(69.2, 75.8, 3); deck(79, 85.6, 4.6, { base: 1.4 }); deck(88.8, 95.4, 6.2, { base: 2.6 });
+  leanpalm(k, m(3), -11.4, 3.6, { ds: 2, du: 3, h: 8.6, crown: 1.2 }); leanpalm(k, m(47), 12, 1.2, { ds: 2, du: 4, h: 8.4, crown: 1.2 }); leanpalm(k, m(63), 11.4, .8, { ds: 3, du: 3.6, h: 8, crown: 1.15 });
+  for (const [s, u, w, h, d] of [[24, 17.6, 6, 4, 6], [49, 18, 8, 5.6, 7], [150, 20.6, 13, 10, 9], [149, -21, 14, 12, 10]]) { k.boulder(m(s), u, -.8, [w, h, d], { color: s > 99 ? C.chalk2 : C.chalk, solid: false }); if (s < 99) post(s, u, -4, h - 1.6, w * .34); } post(47, 12, 0, 9, .6); post(63, 11.4, 0, 9, .6);
+  // ---- its lost teeth: they lie in the lagoon before it, one to the right, one to the left, each higher. Whoever falls in swims on and walks out where the foot of the dune runs down into the water
+  for (const [s, u, y] of [[72.8, 1.5, 2.3], [81, -2.5, 3.9], [89.2, 2.5, 5.5]]) molar(k, m(s), u, y, 4, 4.8); // (between the second and the third the middle is free: whoever never steers falls once and comes straight out)
+  const crest = (s, u) => 7.7 - .7 * (1 - smooth((s - m(94.9)) / 5)) + smooth((-u - 6) / 9) * 1.6 - .66 * (Math.max(0, u - 6) - 1.4 * (1 - Math.exp(-Math.max(0, u - 6) / 1.4))); // (no steeper than he can walk, down into the sea)
+  terrace(k, m(94.9), m(113), -22, 24, crest, { tint: (s, u, y) => [...wet(s, u, y), ['#fbf8ee', .8 * smooth((3 - Math.abs(s - m(96))) / 2) * smooth((y - 6.4) / .5)]], deep: 10.4, nm: 'crest of the dune' });
+  terrace(k, m(82), m(94.9), -22, 13, (s, u) => mix(-2.6, 3.85, (s - m(82)) / 12.9) + smooth((-u - 7) / 9) * 1.6 - 1.1 * Math.max(0, u - 5.4), { color: '#cfbd94', side: '#c4b187', tint: (s, u, y) => [[PALE, smooth((-.45 - y) / .5)]], deep: 7, rag: 0, step: 1.6, cuts: 14, nm: 'foot of the dune' }); // (no steeper than one in two: steeper, and who comes down on it from a leap falls through. From its top he leaps at the rim)
+  k.net(m(94.9), 0, 7, 3.5, 4.6); // (for whoever comes up the sand: he runs into it and climbs, on foot or on his board)
+  bank(k, m(-16), m(112), -1, { u0: s => 11 - smooth((s - m(62)) / 12) * 2, u1: 34, h: [[m(-16), 4.4], [m(1), 6], [m(13), 10.5], [m(24), 9.6], [m(40), 7], [m(66), 7.4], [m(84), 9], [m(100), 10.8]], y: [[m(58), 1.7], [m(70), -1.6], [m(92), -1.6], [m(100), 1.7]], color: SAND, rough: .16 });
+  const deck = (s0, s1, y, more) => W(k, m(s0), m(s1), y, { w: 5.6, base: -2.6, ...more });
   // ---- the red planks are its tongue
-  const red = { color: RED, w: 6, ends: [1, 0] }; deck(116, 122.4, [[m(116), 5.9], [m(122.4), 4.7]], red); deck(125.4, 132.5, 2.8, red); k.pennants(m(132.2), 2.8, { w: 6.2 }); deck(137.9, 152, 2.6, { ...red, w: 6.6 });
+  const red = { color: RED, w: 6, ends: [1, 0] }; deck(116, 122.4, [[m(116), 5.9], [m(122.4), 4.7]], red); deck(126, 132.5, 2.8, red); k.pennants(m(132.2), 2.8, { w: 6.2, color: C.red }); deck(138.65, 152, 2.6, { ...red, w: 6.6 }); // (red flags: press again in the air. A single full jump still hangs on the far edge)
   // ---- the far shore on the left: a low cliff, so that the land does not run out into the water like a ramp
   terrace(k, m(98), m(204), -52, s => -34.4 - Math.sin(s * .52) * .8 - Math.sin(s * .19 + 1) * 1.7, (s, u) => mix(-1.8, 5.4 + Math.sin(s * .11) * .9 + (-34 - u) * .2, smooth((s - m(99)) / 20)), { color: TURF, side: COLOR.rock, foot: COLOR.rock2, deep: 9, rag: .4, step: 2.2, cuts: 4, sand: false, nm: 'far shore' });
   // ---- the skull
@@ -133,7 +154,7 @@ export default { id: 'skull', name: 'Skull Rock', spine: [[62, 72], [114, 0], [3
   lifts = [-1, 1].map(q => k.raft(m(153.7), q * 3, 5.05, { way: 'up', w: 3, d: 3, amp: 2.7, speed: 1.5, phase: q > 0 ? 0 : Math.PI, nm: 'lift' }).p);
   vertebra(k, m(157.6), m(160), 2.1, 9.8, 3.2); vertebra(k, m(157.6), m(160), -2.1, 11.6, 3.2);
   for (const [y0, f] of [[8.35, 8.05], [13.75, 12.55]]) for (let i = 0; i < 6; i++) for (const [dy, w, h, d] of [[0, .92, .86, .56], [.12, 1.84, .32, .4]]) lump(k, F, [0, y0 + i * .9 + dy, f], [w, h, d], { color: '#c9bca4', pow: .7, n: 8, m: 4, rough: .02, nm: 'backbone' }); // (in the wall: the two steps are its wings, so that they do not hang in the air)
-  beam(k, m(150.4), -1.1, 2.7, 18.5, 2.1, 2.5, [.54, -.69]); disc(k, k.p(m(150.4), -1.1, 0), 2.1, 2.1, { y: 2.68, color: '#fff3cf', opacity: .34, wob: 0, nm: 'patch of sun' });
+  Object.assign(beam(k, m(150), 5.6, -.3, 18.4, 1, 1.25, [.096, -.572]), { opacity: .075 }); // (thin and faint, through the dark eye into the pool on the right: never before the lens)
   k.beams([-4.62, -1.5, 1.5, 4.62].flatMap(u => [[F([u, .2, 3.2]), F([u, 8.6, 3.2]), .06], [F([u, 7.4, 3.6]), F([u, 9.1, 3.6]), .16]]), { nm: 'lift ropes' });
   // ---- the way to the eye: two fallen teeth, a net, the pirates' stages, and on through the eye on boards wedged in the bone
   for (const [s, u, y, w] of [[129.6, -6.3, 2.2, 2.8], [133.4, -9.9, 2.4, 2.8]]) { tooth(k, m(s), u, y, w, w, 5); box(s - w * .42, s + w * .42, u - w * .42, u + w * .42, -3, y - .02, { invisible: true, nm: 'tooth (solid)' }); }
@@ -142,37 +163,40 @@ export default { id: 'skull', name: 'Skull Rock', spine: [[62, 72], [114, 0], [3
   k.add({ t: 'crystal', p: k.p(m(139.9), -7.2, 14.9) }); stage(k, m(146.8), m(150.2), -6.8, 14.5, 3); stage(k, m(153), m(156.4), -5.4, 14, 3);
   k.beams([[147.4, -13.5, -5.6, 14.2], [149.6, -13.6, -5.6, 14.2], [153.6, -13.6, -4.2, 13.7], [155.8, -13.3, -4.2, 13.7]].map(([s, u0, u1, y]) => [k.p(m(s), u0, y + .5), k.p(m(s), u1, y - .1), .22]), { nm: 'beams in the bone' });
   k.beams([[-12.4, 8, 137.7, 145], [-10, 8, 137.7, 144], [-7.8, 10.3, 136.7, 140.6], [-5.8, 10.3, 136.7, 140.6], [-12.7, 12.6, 136.3, 142], [-10.7, 12.6, 136.3, 141.6]].map(([u, y, s0, s1]) => [k.p(m(s0), u, y - .62), k.p(m(s1), u, y - .62), .2]), { nm: 'beams in the bone' });
-  // ---- the crown: first a narrow neck between the crossed bones, so that the ground ends where the lens (still inside the head) could not follow him
-  const crown = (s, u) => 18.6 + Math.sin(s * .3 + u * .4) * .06 * smooth((Math.abs(u) - 3) / 3) - smooth((Math.abs(u) - 9.4) / 3.6) * 2.6, path = (s, u, y) => [['#efe4c4', .95 * smooth((4.6 + Math.sin(s * .5) * .7 - Math.abs(u)) / 1.4)], [CUT, smooth((18.3 - y) / .8)]];
-  const edge = (q, ...at) => at.map(([s, w]) => [m(s), w * q]), rim = q => edge(q, [164.5, 9], [167.4, 6.6], [170.6, 5.8], [173.4, 6.6], [176, 6.4], [179, 6.6], [185.5, 13]);
-  for (const [s0, s1] of [[164.5, 176], [179, 185.5], [188.5, 212]]) { const near = s0 < 170; terrace(k, m(s0), m(s1), rim(-1), rim(1), crown, { color: TURF, side: C.chalk, foot: C.chalk2, ends: near ? '#b9a98f' : '#66523f', tint: path, deep: 22, rag: .6, step: near ? 1.5 : 2.6, sand: false, nm: 'crown of the head' }); }
-  terrace(k, m(175.2), m(189.4), ...[-1, 1].map(q => edge(q, [175.2, 6.2], [180, 6.6], [184.6, 12.6])), () => 16.3, { color: '#a08a70', side: C.chalk2, deep: 19.7, rag: .7, sand: false, nm: 'floor of the cracks' });
+  // ---- the crown: he stands on the giant's head. Bare bone with its seams and two dents, narrow, open sea on both sides and in the two cracks: the last thing that can cost him a life. Behind the second, longer one there is grass
+  const bare = s => 1 - smooth((s - m(192.2)) / 2.4), DENT = [[170.8, 3.5, 1.3], [182.2, -3.3, 1.5]], dent = (s, u) => Math.max(...DENT.map(([d, x, r]) => 1 - smooth(Math.hypot(s - m(d), u - x) / r)));
+  const crown = (s, u) => 18.6 - bare(s) * (.016 * u * u + .34 * dent(s, u)) + (1 - bare(s)) * Math.sin(s * .3 + u * .4) * .06 * smooth((Math.abs(u) - 3) / 3) - smooth((Math.abs(u) - 9.4) / 3.6) * 2.6;
+  const path = (s, u, y) => [['#efe4c4', .95 * smooth((4.6 + Math.sin(s * .5) * .7 - Math.abs(u)) / 1.4)], [CUT, smooth((18.3 - y) / .8)], [C.chalk, bare(s)], ['#b3a58c', bare(s) * (.75 * dent(s, u) + .35 * smooth((Math.abs(u) - 4.4) / 2))]];
+  const edge = (q, ...at) => at.map(([s, w]) => [m(s), w * q]), rim = q => edge(q, [164.5, 9], [167.4, 6.6], [170.6, 5.8], [174.6, 6.2], [185, 6.4], [190.5, 7.4], [197, 13]);
+  for (const [s0, s1] of [[164.5, 174.6], [177.8, 185], [190.5, 212]]) terrace(k, m(s0), m(s1), rim(-1), rim(1), crown, { color: TURF, side: C.chalk, foot: C.chalk2, ends: s0 < 170 ? '#b9a98f' : '#66523f', tint: path, deep: 22, rag: .6, step: s0 < 190 ? 1 : 2.4, sand: false, nm: 'crown of the head' });
+  seams(k, (s, u) => crown(s, u), [[[165.6, .2], [174.2, -.3]], [[169.6, -5.6], [168.2, .1], [169.8, 5.6]], [[178.2, .3], [184.6, 0]], [[180.4, -6], [181.6, .2], [180.2, 6]]].map(l => l.map(([s, u]) => [m(s), u])));
+  k.pennants(m(184.7), 18.45, { w: 8 }); k.surf(m(166), m(194), -30, 30); reef(k, m(174), m(188), 13, 22, { n: 1, h: 5, w: 7, color: BLACK }); reef(k, m(172), m(192), -26, -14, { n: 2, h: 5, w: 6, color: BLACK });
   for (const q of [-1, 1]) { tube(k, [0, .25, .5, .75, 1].map(t => F([mix(-24.6, 24.6, t) * q, mix(-3, 31, t), 18.6 + q * .9])), t => 1.15 + 1.1 * (2 * t - 1) ** 2, { sides: 8, color: C.chalk, nm: 'crossed bone' }); for (const [x, y] of [[24.2, 33], [26.6, 29.8]]) lump(k, F, [x * q, y, 18.6 + q * .9], [5.2, 5, 4.6], { color: C.chalk, n: 10, m: 7, nm: 'crossed bone' }); }
   post(203.6, -6.2, 18, 21, 1.5); post(206.6, -7.9, 18, 24, .25);
   k.model('crowntreasurehoard', m(203.6), -6.2, 18.5, [5.2, 3.6, 3.8], { turn: 160, color: '#e3ab3c', nm: 'the pirates\' heap' });
   { const T = frame(k, m(206.6), -7.9, 18); k.beams([[T([0, 0, 0]), T([-.5, 11, 0]), .2]], { nm: 'flag pole' }); sheet(k, Array.from({ length: 5 }, (_, i) => Array.from({ length: 5 }, (_, j) => T([-.5 + i * (i > 3 ? 1.04 + .2 * (j % 2) : 1), 10.7 - j * .72 - i * .14, Math.sin(i * 1.3 + j * .5) * .4]))), { color: BLACK, nm: 'black flag' }); }
-  for (const [s, u, ds, du, h] of [[184.4, -10.2, 1, -2.4, 7], [184, 10.2, 2, 2.6, 7.6], [194.6, -9.8, 1, 2.6, 8], [207.6, 9.2, 2, -2.4, 7.4]]) leanpalm(k, m(s), u, 18.2, { ds, du, h, crown: 1.1 });
+  for (const [s, u, ds, du, h] of [[196.4, 10.4, 1, 2.6, 7.6], [197.6, -9.8, 1, 2.6, 8], [207.6, 9.2, 2, -2.4, 7.4]]) leanpalm(k, m(s), u, 18.2, { ds, du, h, crown: 1.1 });
   // ---- what there is to break, to dodge and to pick up
-  for (const [s, u, y, kind] of [[58.4, -5.2, 1.7], [58.4, -4.24, 1.7], [58.4, -4.72, 2.66], [58.4, -2, 1.7, 'tnt'], [107.6, 4.4, 7.7], [107.6, 5.36, 7.7], [108.56, 4.88, 7.7], [157, -6, 8], [157, -6.96, 8], [161.6, 4.6, 13.4], [199.6, -4.4, 18.6], [199.6, -5.36, 18.6], [199.6, -4.88, 19.56], [205.6, -2.6, 18.6], [206.6, -2.6, 18.6], [201.8, -2.4, 18.6, 'tnt']]) k.crate(m(s), u, y, kind);
-  k.enemy('grunt', m(51.4), 0, 1.6, { range: 3, speed: 1.6 }); k.enemy('grunt', m(194.6), 0, 18.6, { range: 3, speed: 1.8 });
-  for (const [s, u, y] of [[129.6, -6.3, 2.2], [133.4, -9.9, 2.4], [136.4, -11.2, 3.2], [136.4, -11.2, 5], [138.9, -11.2, 8], [137.9, -6.8, 10.3], [137.5, -11.7, 12.6], [142.8, -7.2, 14.9], [148.5, -6.8, 14.5], [154.7, -5.4, 14]]) k.fruit(m(s), u, y);
+  for (const [s, u, y, kind] of [[58.4, -6, 1.7], [58.4, -5.04, 1.7], [58.4, -5.52, 2.66], [58.4, -3, 1.7, 'tnt'], [107.6, 4.4, 7.7], [107.6, 5.36, 7.7], [108.56, 4.88, 7.7], [157, -6, 8], [157, -6.96, 8], [161.6, 4.6, 13.4], [199.6, -4.4, 18.6], [199.6, -5.36, 18.6], [199.6, -4.88, 19.56], [205.6, -3.4, 18.6], [206.6, -3.4, 18.6], [202, -3.5, 18.6, 'tnt']]) k.crate(m(s), u, y, kind);
+  k.enemy('grunt', m(51.4), 0, 1.6, { range: 3, speed: 1.6 }); k.enemy('grunt', m(198.8), 0, 18.6, { range: 3, speed: 1.8 });
+  for (const [s, u, y] of [[129.6, -6.3, 2.2], [133.4, -9.9, 2.4], [136.4, -11.2, 3.6], [137.9, -6.8, 10.3], [137.5, -11.7, 12.6], [142.8, -7.2, 14.9], [148.5, -6.8, 14.5], [154.7, -5.4, 14]]) k.fruit(m(s), u, y);
   // ---- water, edges, places to begin again
-  k.swim(m(-16), m(70.6), -11, 27); k.swim(m(70.6), m(111.6), 4, 27); k.swim(m(111.6), m(155.4), -20, 27); k.fence(m(-17), m(142), 1, { u: s => 7.6 + 9.8 * smooth((s - m(2)) / 9) + 5 * smooth((s - m(70)) / 20) - 7.8 * smooth((s - m(127)) / 12), y: -4 }); k.fence(m(-17), m(113), -1, { u: s => 7.6 + 2.6 * smooth((s - m(2)) / 9), y: -4 }); k.fence(m(113), m(142), -1, { u: s => 19.6 - 5 * smooth((s - m(131)) / 8), y: -4 }); for (const q of [-1, 1]) k.fence(m(160.4), b + 8, q, { u: s => 4.6 + .6 * smooth((s - m(166)) / 3) + 3.6 * smooth((s - m(179.6)) / 3.6), y: 17 }); // (no wider than the neck, and than the hole in the bone)
+  k.swim(m(-16), m(111.6), -13, 27); k.swim(m(111.6), m(155.4), -20, 27); k.fence(m(-17), m(142), 1, { u: s => 7.6 + 1.2 * smooth((s - m(2)) / 9) + 8.6 * smooth((s - m(39)) / 9) + 5 * smooth((s - m(70)) / 20) - 7.8 * smooth((s - m(113)) / 11), y: -4 }); k.fence(m(-17), m(113), -1, { u: s => 7.6 + 2.6 * smooth((s - m(2)) / 9), y: -4 }); k.fence(m(113), m(142), -1, { u: s => 19.6 - 5 * smooth((s - m(131)) / 8), y: -4 }); for (const q of [-1, 1]) k.fence(m(160.4), b + 8, q, { u: s => 4.6 + .6 * smooth((s - m(166)) / 3) + 3.6 * smooth((s - m(192)) / 4), y: 17 }); // (no wider than the neck, and than the hole in the bone)
   const cheek = [-13.9, -12.4, -9.8, -7.2, -4.6, -2.4, 2.4, 7.4, 12.4, 13.9].map(x => [x, Math.min(face(x * .97, 12), face(x * .97, 14))]); // (across the face over the mouth, and higher up beside the eye he goes in by)
   const bone = [...cheek.slice(1).map((q, i) => [cheek[i], q, 9.4, i === 2 || i === 3 ? 13.8 : 27]), [[-9.4, -13.6], [-9.4, -11.4], 14, 24], [[-5, -13.6], [-5, -11.4], 14, 24]];
   [[-4.2, -13.5], [-4.2, -14.8], [-1.2, -15.1], [1.2, -15.1], [4.6, -14.8], [4.6, -13.4]].forEach((z, i, at) => { if (i) bone.push([at[i - 1], z, 9.1, 11.9]); }); // round the front teeth (nowhere so narrow that he could wedge)
   for (const q of [-1, 1]) { // (each line runs on without a hole, so that nobody comes to be between the bone and the dark; and a wall is flush with a lip he can hang from or 1.2 m away: nearer, and letting go would push him through it)
     const run = (y0, y1, ...at) => at.slice(1).forEach((z, i) => bone.push([[at[i][0] * q, at[i][1]], [z[0] * q, z[1]], y0, y1]));
-    run(-4, 27, [14.8, -11.6], [9.6, -11.6]); run(-4, 14, [9.6, -11.6], [8.7, -8.4], [9.6, -6.4]); // from the fence round the jaw into the mouth
+    run(-4, 1.8, [14.8, -14.5], [8.6, -14.5], [8.7, -8.4]); run(-4, 27, [14.8, -11.6], [9.6, -11.6]); run(-4, 14, [9.6, -11.6], [8.7, -8.4], [9.6, -6.4]); // from the fence round the jaw into the mouth
     run(13.9, 27, [9.6, -11.6], [9.6, -6.4]); run(-4, 27, [9.6, -6.4], [9.4, 3.4]); run(7.9, 27, [9.4, 3.2], [7.8, 8.2]); run(13.3, 27, [7.6, 7.2], [7.6, 8.7], [5.7, 10.2], [5.7, 12.9]); // the throat, its first ledge and its second
   }
   stops(k, [...bone.map(([p, q, y0, y1]) => [F([p[0], 0, p[1]]), F([q[0], 0, q[1]]), y0, y1]), ...hard]);
-  k.checkpoint(m(8), 0, 1.6, 'The white sand'); k.checkpoint(m(105), 0, 7.7, 'The tongue'); k.checkpoint(m(169), 0, 18.6, 'The crown');
+  k.checkpoint(m(-1.6), -2.2, 1.6, 'The white sand'); k.checkpoint(m(105), -2.2, 7.7, 'The tongue'); k.checkpoint(m(169), 2.2, 18.5, 'The crown'); // (this one on the right: the ladder lets him out on the left)
 }, route(k, a, b) {
-  const m = v => a + v; for (const [s, y] of [[-6, 1.7], [66, 1.6], [98.8, 7.7], [113, 7.7], [152.2, 2.6], [155.6, 8], [159.8, 8], [160.2, 13.4], [164.3, 13.4], [164.8, 18.6]]) k.y(m(s), y);
-  for (const [s, to, y, fruit = false] of [[17, 21.4, 1.6, true], [26.4, 31, 1.6], [37.4, 44.4, 1.6, true], [66, 70.6, 3], [75.8, 80.4, 4.6, true], [85.6, 90.2, 6.2], [95.4, 100, 7.7], [113, 117.4, 5.7, true], [122.4, 126.8, 2.8], [132.5, 139.4, 2.6, true]]) { k.run(m(s - .4)); k.hop(m(s), m(to), y, { fruit }); }
+  const m = v => a + v; for (const [s, y] of [[-6, 1.7], ...WAY, [95.1, 7], [100, 7.7], [113, 7.7], [152.2, 2.6], [155.6, 8], [159.8, 8], [160.2, 13.4], [164.3, 13.4], [164.8, 18.6]]) k.y(m(s), y);
+  for (const [s, to, y, u = 0, u1 = 0, more = {}] of [[16.4, 20.9, 5.3], [26.4, 30.9, 2.95, 0, 0, { fruit: false }], [38.3, 44.8, 1.2, 0, 0, { double: false }], [67, 71.5, 2.3, .4, 1.5], [75.2, 79.7, 3.9, .3, -1.8], [83.4, 88, 5.5, -1.3, 1.6], [91.6, 96, 7.1, 1.8, .9, { fruit: false }], [113, 117.4, 5.7], [122.4, 127, 2.8, 0, 0, { fruit: false }], [132.5, 140.2, 2.6, 0, 0, { double: true }]]) { k.run(m(s - .4), u); k.hop(m(s), m(to), y, { u, u1, ...more }); }
   const lift = q => ({ do: 'recipe', nm: 'the lift', s: m(152), to: m(156.6), u1: q * 2.6, y: 8, steps: [{ do: 'hoist', u: q * 3, ahead: 1.7, lift: lifts[q > 0 ? 1 : 0], to: 4.6, u1: q * 2.6, y: 8 }] }), bones = { do: 'recipe', nm: 'the vertebrae', s: m(160), to: m(161), u1: -2, y: 13.4, steps: [{ do: 'mount', back: 2.4, u: 2.1, y: 9.8 }, { do: 'sidehop', back: 1.2, u: .5, u1: -1.7, y: 11.6 }, { do: 'mount', u: -2.1, y: 13.4 }] };
-  k.run(m(149), 2); k.do(lift(1)); k.do(bones); k.climb(m(164.5), -2.1, 18.6); for (const s of [176, 185.5]) { k.run(m(s - .4)); k.hop(m(s), m(s + 4.4), 18.6, { fruit: s > 180 }); } k.run(b + 4.6);
+  k.run(m(149), 2); k.do(lift(1)); k.do(bones); k.climb(m(164.5), -2.1, 18.6); for (const [s, to, more] of [[174.6, 178.9, { fruit: false }], [185, 191.6, { double: false }]]) { k.run(m(s - .4)); k.hop(m(s), m(to), 18.6, more); } k.run(b + 4.6);
   const side = (s, u, u1, y) => ({ do: 'sidehop', s, back: 0, u, u1, y }), on = [{ do: 'walkto', s: 0, u: -1.6 }, side(.1, -3, -6.3, 2.2), { do: 'boards', s: 1.4, u: -6.3, spots: [], to: 4.2, u1: -9.9, y: 2.4 }], up = [{ do: 'grab', s: 8.1, u: -11.2 }, { do: 'up', s: 8.1, u: -11.2, y: 8 }, side(8.9, -9.6, -6.9, 10.3), side(8.3, -8.3, -11.5, 12.6), side(9, -10.4, -7.6, 14.9)], out = [{ do: 'walkto', s: 13, u: -7.2 }, { do: 'boards', s: 14.6, u: -7.2, spots: [[19, -6.8, 14.5, 3.4], [25.2, -5.4, 14, 3.4]], to: 31.8, u1: -3.6, y: 13.4 }], way = (nm, steps, to, u1, y) => ({ do: 'recipe', nm, s: m(129.4), to: m(to), u1, y, steps });
   k.side('Slipped off the stages', [m(137), -8.4, -.4], [{ do: 'out', s: m(133.4), u: -9.9, y: 2.4 }, way('Slipped off the stages', [...up, ...out], 161.2, -3.6, 13.4)]);
   k.side('Slipped off the boards in the dome', [m(151.6), -6.4, -.4], [{ do: 'out', s: m(154.5), u: 0, y: 1.4 }, { do: 'up', s: m(155.4), u: 0, y: 8 }, bones, { do: 'up', s: m(164.5), u: -2.1, y: 18.6 }]);

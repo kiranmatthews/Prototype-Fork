@@ -1,8 +1,16 @@
 // springboard · 25 m down through three rings of fruit · swim · S S S S (float, float, stone, stone) · rest on the beach
 import { COLOR, SEA, curve, line, mix, rand, smooth, r3 } from '../coast.mjs';
 import { C, W, ring, skin, stone, lathe, corals, bunting, rocks, wall, mouth, sin, cos, PI, abs, hypot, max } from '../sea.mjs';
-import { slab, sheet, leanpalm } from '../shapes.mjs';
+import { slab, sheet, tube, leanpalm } from '../shapes.mjs';
+import { skirts } from './10-strand.mjs';
 const RED = { color: '#cf8a63', color2: '#aa6a4c' };
+
+/** Bent poles, all in one part: [places [s, u, y], thick at the first, thick at the last] of each. */
+export function poles(k, list, { color = '#6f5d60', nm = 'roots', ...more } = {}) {
+  const v = [], ix = []; let o;
+  for (const [path, r0, r1] of list) tube({ add: c => { o ??= c.p; const m = v.length / 3; for (let i = 0; i < c.vertices.length; i++) v.push(r3(c.vertices[i] + c.p[i % 3] - o[i % 3])); ix.push(...c.indices.map(i => i + m)); } }, path.map(q => k.p(...q)), t => mix(r0, r1, t), { sides: 7 });
+  return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color, flatShading: true, doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm, ...more });
+}
 
 /** While he flies the camera looks down on him, `down` degrees, from `far` metres: from `s0` on, let go again before `s1`. The stick stays as it is. */
 function lookDown(k, s0, s1, y, { down = 57, far = 13, ease = 7, w = 80, h = 90 } = {}) {
@@ -43,7 +51,6 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
   // the cliff he comes over, and the board he goes off
   rocks(k, 'custardgorgecliff', [[a - 2, 0, -5, 44, 29, 17, 0, RED.color2], [a - 6, -21, -5, 30, 44, 20, 20, RED.color], [a - 4, 24, -5, 26, 34, 18, -14, RED.color]]); sheet(k, [-5, 21.6].map(h => [-21, 21].map(u => k.p(a - 1, u, h))), { color: '#6b3f2d', flat: true, doubleSided: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'rock behind the cracks' });
   slab(k, a - 9, a + 6.6, -8, 11, 24.2, { color: RED.color, side: RED.color2, deep: 3, rag: 1, note: false, nm: 'cliff top' });
-  k.fence(a - 9, a + 5, -1, { u: 7, y: 23, h: 14 }); k.fence(a - 9, a + 5, 1, { u: 10, y: 23, h: 14 });
   W(k, a - 1, a + 9, y, { posts: false, w: 5 });
   k.bounce(a + 12.3, 0, y - 1, { w: 2.6, d: 6, up: 8, color: C.yellow, nm: 'springboard' });
   k.beams([-1, 1].flatMap(q => [[k.p(a + 5, q * .9, y - 1.55), k.p(a + 14.4, q * .9, y - 1.36), .16], [k.p(a + 6, q * .9, y - 4.4), k.p(a + 11, q * .9, y - 1.6), .16]]), { nm: 'springboard brackets' });
@@ -51,20 +58,24 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
   lookDown(k, a + 5, a + 41, y - 6);
 
   // a red crater, a blue hole in the middle of its lagoon, sand all round and a beach before the gate
-  for (const side of [-1, 1]) { const o = { side, u: half, h: side < 0 ? [[a + 8, 40], [a + 30, 33], [b, 36]] : [[a + 8, 38], [a + 34, 33], [b, 36]], base: -5, green: .8, ...RED }; if (side > 0) wall(k, a + 10, b + 3, o); else { wall(k, a + 10, cove - 12, o); wall(k, cove + 12, b + 3, o); } }
-  const deep = (s, u) => 1 - smooth((hypot(s - hole, u) - R + 1.4) / 2.4), edge = (s, u) => u < 0 ? left(s) : shore(s), dry = (s, u) => u < 0 ? mix(3.6, 6.4, smooth((s - cove) / 7)) : 3.6, beach = curve([[a + 52, -3.3], [a + 65, .5], [b, 3.2]]);
-  skin(k, a + 4, b + 4, s => -left(s) - 4, s => shore(s) + 4, (s, u) => max(mix(-3.3, .85, smooth((abs(u) - edge(s, u) + dry(s, u) + 3.6) / 5.4)), beach(s) + .06 * sin(s * .8 + u)) - 3.4 * max(deep(s, u), smooth((a + 15 - s) / 9) * smooth((21 - abs(u)) / 5)) + .1 * sin(s + u) * (s < a + 60), {
+  // (on the right the sea has broken in: between the two halves of the wall stand only low rocks, and he sees the open sea over them)
+  for (const side of [-1, 1]) { const o = { side, u: half, h: side < 0 ? [[a + 8, 40], [a + 30, 33], [b, 36]] : [[a + 8, 38], [a + 34, 33], [b, 36]], base: -5, green: .8, ...RED }; if (side > 0) { wall(k, a + 10, a + 31, o); wall(k, a + 71, b + 3, o); } else { wall(k, a + 10, cove - 12, o); wall(k, cove + 12, b + 3, o); } }
+  const deep = (s, u) => 1 - smooth((hypot(s - hole, u) - R + 1.4) / 2.4), edge = (s, u) => u < 0 ? left(s) : shore(s), dry = (s, u) => u < 0 ? mix(3.6, 6.4, smooth((s - cove) / 7)) : 3.6, beach = curve([[a + 52, -3.3], [a + 65, .5], [a + 69, 2.5], [b - .8, 4.75], [b + 4, 4.75]]); // (it climbs beside the boards: whoever comes by the sand gets to the lip as well)
+  skin(k, a - 2, b + 4, s => -left(s) - 4 - 14 * smooth((s - cove - 9) / 6), s => shore(s) + 4, (s, u) => max(mix(-3.3, .85, smooth((abs(u) - edge(s, u) + dry(s, u) + 3.6) / 5.4)), beach(s) + .06 * sin(s * .8 + u) * (s < b - 4 ? 1 : 0)) - 3.4 * max(deep(s, u), smooth((a + 15 - s) / 9) * smooth((21 - abs(u)) / 5)) + .1 * sin(s + u) * (s < a + 60), {
     color: '#dcfbe6', cuts: 30, step: 2.2, nm: 'lagoon floor', emissive: '#2f6f6a', tint: (s, u, h) => [['#0f4f86', smooth((-3.6 - h) / 2.6)], [COLOR.sand, smooth((h - SEA + .5) / .6)]] });
-  k.fence(a + 7, b + 9, -1, { u: s => left(s) - .4, y: -3, h: 44 }); k.fence(a + 7, b + 9, 1, { u: s => shore(s) - .4, y: -3, h: 44 });
-  k.swim(a + 4, b - 6, s => -left(s), shore);
+  // the unseen edge, one wall on each side: along the cliff top, out along the foot of the cliff, round the lagoon to the gate; and one across under the cliff (nobody swims in under it: there is nothing behind)
+  const edgeWall = (list, y, h) => { const P = list.map(([s, u]) => k.p(s, u, 0)), o = P[0]; k.add({ t: 'coastwall', p: [o[0], y, o[2]], w: .6, rise: h, nm: 'edge of the course', pts: P.map(q => [r3(q[0] - o[0]), r3(q[2] - o[2])]) }); };
+  for (const [side, top, out] of [[-1, 7, left], [1, 10, shore]]) edgeWall([[a - 9, top], [a - 1, top], [a + 6.9, top], ...Array.from({ length: 20 }, (_, i) => { const s = mix(a + 6.9, b + 9, i / 19); return [s, out(s) - .4]; })].map(([s, u]) => [s, side * u]), -4, 45);
+  edgeWall([[a + 5.4, -7.4], [a + 5.4, 0], [a + 5.4, 10.4]], -7.5, 28.5);
+  k.swim(a - 2, b - 6, s => -left(s), shore);
   ring(k, hole, 0, 2 * R, 2 * R, { wide: .7 }); ring(k, hole, 0, 5, 5, { wide: .5 });
   corals(k, a + 32, a + 54, -14, 20, -3.1, 7);
 
   // the way through the water
   bananas(k, a + 36.6, -1.6, .35); bananas(k, a + 43.7, 1.6, .35);
   block(k, a + 50.8, -.6, .9); block(k, a + 57.6, .8, 1.5);
-  const rise = [[a + 62.6, 2], [a + 65, 2], [b, 3.4], [b + 9.7, 3.4]], up = line(rise); W(k, a + 62.6, b + 9.7, rise, { base: -3, w: 7 }); k.checkpoint(a + 66, -2.4, up(a + 66), 'The Blue Hole'); k.crates(a + 71, 2.4, up(a + 71), 2); k.crate(a + 72.3, 2.5, up(a + 72.3));
-  for (const [s, v] of [[a + 14, y - .5], [a + 19, y], [a + 23, 12], [a + 26, .4], [a + 36, .4], [a + 44, .4], [a + 51, .9], [a + 57.6, 1.5], [a + 65, 2], [b, 3.4]]) k.y(s, v);
+  const rise = [[a + 62.6, 2], [a + 64.4, 2], [b - .8, 4.77], [b + 4.9, 4.77]], up = line(rise); skirts(k, [W(k, a + 62.6, b + 4.9, rise, { base: -3, w: 7 })]); k.checkpoint(a + 66, -2.4, up(a + 66), 'The Blue Hole'); k.crates(a + 71, 1.6, up(a + 71), 2); k.crate(a + 72.4, 1.6, up(a + 72.4)); // (more than a metre from the edge: nearer to it they threw him off the boards)
+  for (const [s, v] of [[a + 14, y - .5], [a + 19, y], [a + 23, 12], [a + 26, .4], [a + 36, .4], [a + 44, .4], [a + 51, .9], [a + 57.6, 1.5], [a + 64.6, 2], [b, up(b)]]) k.y(s, v);
 
   // the second way: the island on the left, gold behind the white water, and the beach under the cliff
   k.islet(a + 34, -15, 1, 12, 11, { palm: 0 }); leanpalm(k, a + 30.6, -17.6, .6, { du: -2, ds: -5, h: 11, r: .75, crown: 1.9, nuts: true }); k.crates(a + 33.4, -13.6, .84, 2, 2); k.crate(a + 36, -14.6, .82);
@@ -74,7 +85,10 @@ export default { id: 'dive', name: 'The High Dive', spine: [[18, 0], [34, 0], [1
   k.enemy('grunt', a + 53, -left(a + 53) + 3.2, .85, { range: 1.6 });
   // the island on the right only holds the picture
   k.islet(a + 47, 17, .5, 9, 8, { palm: 1.3 });
-  mouth(k, b + 2, 3.2, { left: 40, right: 34, h: 36, gap: 15, clear: 11.5, lintel: 22, ...RED });
+  // the red gate, with bare roots over it
+  mouth(k, b + 2, 3.2, { left: 40, right: 34, h: 36, gap: 15, clear: 11.5, lintel: 22, green: 0, ...RED });
+  rocks(k, 'sunnycliff', [[b + 24, 12, 17, 62, 18.6, 9, 0, RED.color2]]); // (behind the rim: no daylight between the stones over the gate, none of them seems to float)
+  poles(k, [[-8.4, -7.2, 18.6, 3, 1, .34], [-5, -4.4, 19.4, 10, .6, .12], [-1.4, -2.2, 20, 13.2, .44, .1], [1.8, 1, 20, 12.6, .5, .1], [4.6, 5.4, 19.6, 9.2, .64, .12], [9, 7.6, 18.8, 2.8, 1.1, .36]].map(([u0, u1, y0, y1, r, r1], n) => [Array.from({ length: 12 }, (_, i) => { const q = i / 11, d = smooth(q * 3.4); return [b + 2.4 - 6.4 * d - .5 * sin(q * 5 + n), mix(u0, u1, q) + (.55 - .3 * q) * sin(q * 7 + n * 2), mix(y0, y1, max(0, q - .16) / .84) + 1.1 * sin(PI * smooth(q * 3))]; }), r, r1]), { nm: 'bare roots' });
 }, route(k, a, b) {
   for (const [q, h] of [[12, 28], [13.6, 30.4], [17, 34.4], [17.4, 36.4]]) k.fruit(a + q, 0, h - .9); // (the upper two are for whoever holds Jump on the board)
   for (const [q, h] of [[20.3, 22], [21.9, 14], [23.5, 6]]) for (let i = 0; i < 6; i++) { const t = i / 6 * 2 * PI; k.fruit(a + q + cos(t) * 1.4, sin(t) * 1.4, h - .9); }

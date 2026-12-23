@@ -1,47 +1,60 @@
-// S S S S · a rope · two ropes out of the nostrils · S · rest · loose loose loose · S · L over to the red cliff
-// The cliff is a giant's face. He runs along it twenty-four metres over the open sea, straight at the great nose, and swings past on what hangs out of it.
-import { COLOR } from '../coast.mjs';
+// S · S out to sea · S back to the rock · S · a rope · two ropes out of the nostrils and down to his mouth · up his cheek · rest · loose loose loose, from side to side · L L over to the red cliff
+// The cliff is a giant's face. He runs along it twenty-four metres over the open sea, straight at the great nose, swings past on what hangs out of it, lands beside the mouth and climbs up the cheek.
+import { COLOR, line } from '../coast.mjs';
 import { C, W, surf, reef, rocks, wall, sin, cos, PI, abs } from '../sea.mjs';
 import { frame, loft, lump } from '../shapes.mjs';
-const RED = { color: '#cf8a63', color2: '#aa6a4c' }, FACE = '#d8956c', DARK = '#4a2a24';
+import { BUILD } from '../recipes/climb.mjs';
+import { flags } from './13-sisters.mjs';
+const RED = { color: '#cf8a63', color2: '#aa6a4c' }, FACE = '#d8956c', DARK = '#4a2a24', LIP = '#b8604c';
+const Y = 24.2, TOP = 24.8, MOUTH = 19.6; // how high the decks hang, the last bar, and the deck beside his mouth
+/** The four swinging decks: [from where, how far to the right, how much higher]. Each one overlaps the one before it by a metre. */
+const DECKS = [[7, -2.1, 0], [16, 2.1, .5], [25, -2.1, -.6], [34, 0, 0]];
+/** The three loose boards: [middle, how far to the right, how high]. Two metres eighty of air, three metres eighty of board. */
+const LOOSE = [[96.7, -1.6, Y + .3], [103.3, 1.6, Y + .4], [109.9, -1.6, Y + .5]];
 
 /** A deck that hangs like a swing: a yard under its middle, and a rope at either end of the yard, up to the rock. */
-function hang(k, s0, s1, y, { w = 5, up = 20 } = {}) {
-  W(k, s0, s1, y, { w, posts: false, nm: 'hanging deck' }); const m = (s0 + s1) / 2, q = w / 2 + .35;
-  k.beams([[k.p(m, -q - .3, y - .62), k.p(m, q + .3, y - .62), .26], ...[-q, q].map(u => [k.p(m, u, y - .7), k.p(m, u * 1.5, y + up), .1])], { color: COLOR.rope, nm: 'hanging ropes' }); k.y(s0 + .4, y); k.y(s1 - .4, y);
+function hang(k, s0, s1, y, { u = 0, w = 5, up = 20, ends = [1, 1] } = {}) {
+  W(k, s0, s1, y, { u, w, posts: false, ends, nm: 'hanging deck' }); const m = (s0 + s1) / 2, q = w / 2 + .35;
+  k.beams([[k.p(m, u - q - .3, y - .62), k.p(m, u + q + .3, y - .62), .26], ...[-q, q].map(e => [k.p(m, u + e, y - .7), k.p(m, u + e * 2.3, y + up), .08])], { color: COLOR.rope, nm: 'hanging ropes' });
 }
-/** The giant's face, looking out to sea at `s`: head, lips, and a nose that stands out over his way with its underside at `y` and a nostril at four metres before and behind `s`. */
+/** The giant's face, looking out to sea at `s`: head, lips, a sleepy eye under a heavy brow, and a nose that stands out over his way with its underside at `y` and a nostril at two metres and a half before and behind `s`. */
 function face(k, s, y) {
   const F = frame(k, s, 0, y), seen = { color: FACE, castShadow: true }, part = (c, size, more) => lump(k, F, c, size, { rough: .015, n: 16, m: 10, ...seen, ...more });
   part([-19, -9, 1], [23, 62, 25], { pow: .9, rough: .02, color: RED.color, nm: 'the giant\'s head' });
-  const slices = [[0, 4.4, 5.6], [1.4, 6.4, 6], [3.4, 6.8, 5.2], [6, 5.4, 4], [9, 3, 3.5], [12, -1, 3.3], [15.5, -5.6, 3.6], [19, -10, 4.4]]; // [how high, how far out, half as wide]
+  const N = 1.9, slices = [[0, 4.4, 5.2], [1.4, 6.4, 5.6], [3.4, 6.8, 5], [6, 5.4, 4], [9, 3, 3.5], [12, -1, 3.3], [15.5, -5.6, 3.6], [19, -10, 4.4]].map(q => [q[0] + N, q[1], q[2]]); // [how high, how far out, half as wide] (N: so high that the lens stays below it when he flies off the second rope)
   loft(k, slices.map(([v, out, w]) => Array.from({ length: 16 }, (_, i) => { const e = i / 16 * 2 * PI, x = cos(e), z = sin(e); return F([-13 + (out + 13) * (x > 0 ? x ** .8 : -.1), v, w * Math.sign(z) * abs(z) ** .75]); })), { ...seen, nm: 'the giant\'s nose' });
-  for (const q of [-1, 1]) { part([-1.4, 2.4, q * 4.8], [9.4, 6, 6.6], { nm: 'the giant\'s nose' }); part([.3, .3, q * 4 - 1.5], [4.6, 2.7, 5.4], { color: DARK, castShadow: false, nm: 'nostril' }); }
-  part([-7.4, -10.4, 0], [8.6, 3.6, 15], { color: '#b8604c', nm: 'upper lip' }); part([-7.4, -14, .4], [9, 4, 12.5], { color: '#b8604c', nm: 'lower lip' }); part([-9.6, -23, 0], [13, 11, 13], { nm: 'the giant\'s chin' });
+  for (const q of [-1, 1]) { part([-1.4, 2.4 + N, q * 3.9], [9.4, 6, 6.2], { nm: 'the giant\'s nose' }); part([.3, .3 + N, q * 2.7 - 1.2], [4.6, 2.7, 4.6], { color: DARK, castShadow: false, nm: 'nostril' }); }
+  part([-7.4, -10.4, 2], [8.6, 3.6, 17], { color: LIP, nm: 'upper lip' }); part([-7.4, -14, 2.4], [9, 4, 14.5], { color: LIP, nm: 'lower lip' }); part([-9.6, -23, 0], [13, 11, 13], { nm: 'the giant\'s chin' });
+  // the eye on the side he comes from: half shut, and it looks at him
+  part([-10.6, 2.4, -10.4], [7, 5.4, 6.4], { color: C.white, castShadow: false, nm: 'the giant\'s eye' }); part([-9.7, 1.5, -13.1], [2.6, 2.8, 2], { color: '#1f3a3d', castShadow: false, nm: 'the giant\'s eye' });
+  part([-10.4, 4.1, -10.4], [8.4, 4.2, 8], { nm: 'eyelid' }); part([-9.6, 7.4, -9.6], [10.5, 3.2, 12], { color: RED.color2, rough: .05, nm: 'heavy brow' });
 }
 
 export default { id: 'nose', name: 'The Nose', spine: [[20, 0], [86, 88], [34, 0]], parts(k, a, b) {
-  const y = 24.2, top = 24.8;
+  const y = Y, top = TOP;
   wall(k, a + 1, b - 5, { u: [[a, 11], [a + 8, 14], [a + 58, 16], [a + 74, 10], [a + 84, 7.6], [b - 24, 7.6], [b, 11]], h: [[a, 44], [a + 40, 50], [a + 90, 50], [b, 42]], base: -6, green: .1, ...RED }); k.fence(a + 2, b - 9, -1, { u: [[a + 2, 9], [a + 44, 9], [a + 56, 7], [b, 7.2]], y: 14, h: 34 });
-  face(k, a + 63, y + 7.4); rocks(k, 'custardgorgecliff', [[a + 12, -8, 42, 26, 12, 18, -90, RED.color2], [a + 33, -8, 42, 26, 12, 18, -90, RED.color], [a + 78, -8, 42, 26, 12, 18, -90, RED.color2]]); // (what the decks hang from)
+  face(k, a + 61.6, y + 9.4); rocks(k, 'custardgorgecliff', [[a + 12, -8, 42, 26, 12, 18, -90, RED.color2], [a + 33, -8, 42, 26, 12, 18, -90, RED.color], [a + 78, -8, 42, 26, 12, 18, -90, RED.color2]]); // (what the decks hang from)
 
-  // four decks, all alike; a rope; two ropes; one deck more
-  for (const s of [7, 16, 25, 34]) hang(k, a + s, a + s + 6, y); k.swing(a + 43, 0, y, { frame: 'none' }); k.beams([[k.p(a + 43, -1.6, y + 7.7), k.p(a + 43, 1.6, y + 7.7), .24], ...[-1.4, 1.4].map(u => [k.p(a + 43, u, y + 7.7), k.p(a + 43, u * 1.8, y + 20), .1])], { color: COLOR.rope, nm: 'hanging yard' }); hang(k, a + 49, a + 56, y); k.swing(a + 59, 0, y, { frame: 'none' }); k.swing(a + 67, 0, y, { frame: 'none', phase: PI }); hang(k, a + 73, a + 79, y);
-  // rest, with his back to the rock
-  W(k, a + 82, a + 92, y, { posts: false, w: 7 }); k.struts(a + 82, a + 92, y, { w: 7 }); k.railing(a + 83, a + 91.4, y, 3.4); k.checkpoint(a + 87, -2.2, y, 'The Nose'); k.crates(a + 89, 1.6, y, 2, 2); k.y(a + 82.5, y); k.y(a + 91.5, y);
-  k.model('coastspire', a + 88, -9.4, y - 7, [15, 7.6, 9], { turn: 90, color: RED.color2, nm: 'ledge' });
+  // four decks, from side to side; a rope; a rest; two ropes out of the nostrils, and down
+  for (const [s, u, up] of DECKS) hang(k, a + s, a + s + 6, y + up, { u, w: 5.2 }); k.swing(a + 43, 0, y, { frame: 'none' }); k.beams([[k.p(a + 43, -1.6, y + 7.7), k.p(a + 43, 1.6, y + 7.7), .24], ...[-1.4, 1.4].map(u => [k.p(a + 43, u, y + 7.7), k.p(a + 43, u * 1.8, y + 20), .1])], { color: COLOR.rope, nm: 'hanging yard' });
+  hang(k, a + 49, a + 56, y); k.checkpoint(a + 51.5, -1.9, y, 'Under the giant\'s nose'); k.swing(a + 59, 0, y, { frame: 'none' }); k.swing(a + 64.2, 0, y, { frame: 'none', phase: -PI / 2 }); k.beams([59, 64.2].map(s => [k.p(a + s, 0, y + 7.4), k.p(a + s, 0, y + 12.4), .09]), { color: COLOR.rope, nm: 'rope out of the nostril' });
+  hang(k, a + 69.2, a + 81.96, MOUTH, { w: 5.2, up: 25, ends: [1, 0] });
+  // his cheek, a net over it, and on top of it a rest with his back to the rock
+  lump(k, frame(k, a + 87.1, 0, 18.4), [-4.6, 0, 0], [17, 10.6, 10.2], { pow: .3, rough: .03, n: 20, m: 12, color: FACE, castShadow: true, nm: 'the giant\'s cheek' }); k.face(a + 82, 1, y, { w: 7, foot: MOUTH - 1.2, deep: 4, seen: false }); BUILD.bluff(k, a + 82.4, MOUTH + 4, y - .3, { u: 0, left: 11, right: 3.4, deep: 9.4, invisible: true, edgeGrinding: false }); k.net(a + 82, 0, y, 4.5, 4);
+  W(k, a + 82, a + 92, y, { posts: false, w: 7, ends: [0, 1] }); k.checkpoint(a + 87, -2.2, y, 'The Nose'); k.crates(a + 85.4, 1.3, y, 1, 2); k.crates(a + 90.2, -2, y, 2, 1);
   // three boards laid on two ropes, then the last bar
-  for (const [i, s] of [95.7, 100.8, 105.9].entries()) { k.plank(a + s, i % 2 ? .7 : -.5, y + .3 + i * .1, { w: 3.6, d: 2.8 }); k.y(a + s, y + .4 + i * .1); }
-  k.beams([-1.1, 1.1].flatMap(u => Array.from({ length: 6 }, (_, i) => { const at = j => k.p(a + 91.8 + j * 3, u, y + .1 + j * .08 - .35 * sin(j / 6 * PI)); return [at(i), at(i + 1), .07]; })), { color: COLOR.rope, nm: 'ropes under the boards' });
-  for (const [s0, s1] of [[109.7, 115.3], [118.3, 125.3]]) { W(k, a + s0, a + s1, top, { posts: false, w: 5.6 }); k.struts(a + s0, a + s1, top, { w: 5.6 }); k.y(a + s0 + .4, top); k.y(a + s1 - .4, top); }
-  k.pennants(a + 125, top, { w: 5.4 }); W(k, a + 130.9, b - 1, [[a + 130.9, 24.3], [a + 136, top], [b - 1, top]], { posts: false, w: 5.6, ends: [1, 0] }); k.y(a + 131.4, 24.5); k.y(a + 136, top);
+  for (const [s, u, h] of LOOSE) { k.plank(a + s, u, h, { w: 4.2, d: 3.8, shake: .9 }); k.y(a + s, h + .1); }
+  const mid = line([[a + 91.8, 0], ...LOOSE.map(([s, u]) => [a + s, u]), [a + 114.8, 0]]); k.beams([-1.3, 1.3].flatMap(u => Array.from({ length: 8 }, (_, i) => { const at = j => { const s = a + 91.8 + j * 23 / 8; return k.p(s, mid(s) + u, y + .1 + j * .06 - .35 * sin(j / 8 * PI)); }; return [at(i), at(i + 1), .07]; })), { color: COLOR.rope, nm: 'ropes under the boards' });
+  W(k, a + 114.6, a + 124.8, top, { posts: false, w: 5.6 }); k.struts(a + 114.6, a + 124.8, top, { w: 5.6 });
+  flags(k, a + 124.5, top, 5.4); W(k, a + 131.9, b - 1, [[a + 131.9, 24.3], [a + 136, top], [b - 1, top]], { posts: false, w: 5.6, ends: [1, 0] });
+  BUILD.bluff(k, a + 131.02, 8, 24.16, { u: 0, left: 8, right: 8, deep: 6, invisible: true }); // (the rock under the landing is as solid as it looks: who falls short slides down its front)
 
   // nothing under him but the sea
-  k.surf(a - 1, b - 8, -24, 60); reef(k, a + 4, b - 20, 3, 26, { n: 16, h: 3.6, w: 8 }); surf(k, a + 4, b - 22, 2, { wide: 4.4 }); rocks(k, 'bayrock', [[a + 30, 24, -3, 24, 13, 18, 30, C.wet], [a + 78, 26, -3, 22, 12, 16, 120, C.wet2]]);
+  k.surf(a - 1, b - 8, -24, 60); reef(k, a + 4, b - 11, 3, 26, { n: 18, h: 3.6, w: 8 }); surf(k, a + 4, b - 9, 2, { wide: 4.4 }); rocks(k, 'bayrock', [[a + 30, 24, -3, 24, 13, 18, 30, C.wet], [a + 78, 26, -3, 22, 12, 16, 120, C.wet2]]);
   k.model('crowncrashexteriorship', a + 70, 150, -4.5, [21, 29, 60], { turn: 130, color: COLOR.hull, nm: 'ship at sea' });
 }, route(k, a, b) {
-  const y = 24.2, top = 24.8; k.run(a + 3.4); k.hop(a + 4, a + 8.6, y);
-  for (const s of [13, 22, 31]) { k.run(a + s - .4); k.hop(a + s, a + s + 4.6, y); }
-  k.run(a + 39); k.ropes(a + 40, [a + 43], a + 51, y); k.run(a + 54); k.ropes(a + 56, [a + 59, a + 67], a + 75, y); k.run(a + 78.6); k.hop(a + 79, a + 83.6, y); k.run(a + 91);
-  k.boards(a + 92, [[a + 95.7, -.5, y + .5, 2.8], [a + 100.8, .7, y + .6, 2.8], [a + 105.9, -.5, y + .7, 2.8]], a + 111.2, top); k.run(a + 114.9); k.hop(a + 115.3, a + 119.9, top); k.run(a + 124.8); k.hop(a + 125.3, a + 132.4, 24.5); k.run(b + 3);
+  const y = Y, top = TOP; k.run(a + 3.4); let from = [4, 0];
+  for (const [s, u, up] of DECKS) { const u1 = u * .65; k.hop(a + from[0], a + s + 1.6, y + up, { u: from[1], u1 }); k.run(a + s + 5.6, u * .25); from = [s + 6, u * .25]; }
+  k.run(a + 39); k.ropes(a + 40, [a + 43], a + 51, y); k.run(a + 54); k.ropes(a + 56, [a + 59, a + 64.2], a + 72.2, MOUTH); k.run(a + 80.4); k.climb(a + 82, 0, y); k.run(a + 91);
+  k.boards(a + 92, LOOSE.map(([s, u, h]) => [a + s, u, h + .2, 3.8]), a + 116.2, top); k.run(a + 124.3); k.hop(a + 124.8, a + 132.5, 24.5, { double: true }); k.run(b + 3);
 } };
