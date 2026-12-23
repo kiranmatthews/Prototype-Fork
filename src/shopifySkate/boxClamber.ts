@@ -106,7 +106,7 @@ export class BoxClambers {
 
   /** An upright or modestly slanted/overhanging face, not a transition (that is the engine's own run-up; a slope is walked), square enough to `d`. */
   private climbable(hit: THREE.Intersection | null, d: THREE.Vector3, normal: THREE.Vector3): boolean {
-    if (!hit?.face || hit.object.userData.vert) return false;
+    if (!hit?.face || hit.object.userData.vert || hit.object.userData.trough) return false;
     normal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
     if (normal.y < -.48 || normal.y > .30) return false;
     const hLen = Math.hypot(normal.x, normal.z);
