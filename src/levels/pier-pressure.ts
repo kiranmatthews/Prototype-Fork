@@ -654,9 +654,9 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { cycle: r(4 * 28 / 60), wake: 8 });
   shaft(x, Y, top, width, 'Shaft');
   // KICK, SPIN, KICK. Right, left, right: a box beside the face he is on the way to, a hand's breadth behind his line. Who only kicks passes them.
-  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.4] }); }
+  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.7] }); }
   // THE SEVENTH KICK. One more hangs over the mouth: back over it from the terrace at the top, against the near face, and out again.
-  crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.4] });
+  crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.7] });
   phrase('shaft', 'The shaft', X + 3, Y, { wait: r(X + 4.5), left: r(x), right: r(x + width), top });
   rest(X + 6, Y, 'stand');
   X = r(x + width + PARAPET); Y = top;
@@ -682,7 +682,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.8;
   ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
-  crate(rope + 1.4, perch + 5.8, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1.4), r(perch + 5.8), LINE - 1.4] });
+  crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.4] });
   // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
   const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10, fall = 1.6, bang = 6.2, g = switchFor('Encore: the rest of the rail');
   rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
@@ -702,17 +702,17 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up), x: r(X + 8.4), y: Y });
   // THE HIGH STRIKER. He is the puck. A box on every half beat of the way up, two to a Spin, and with the second Spin, at the very top,
   // he rings the bell: a green '!'. Whoever misses it goes back over the edge of the gallery and is thrown again.
-  const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.5;
+  const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.2;
   X = r(X + 8.4); Y = r(Y + up);
   const yard = (x: number, y: number, z: number): void => { // (what hangs there, from the pole)
     beam('post', (x + post) / 2, y + BOX + .36, back + .3, Math.abs(post - x) + .5, .24, .24); beam('post', x, y + BOX + .2, (back + z) / 2, .2, .22, Math.abs(back - z) + .5); };
   for (const [i, [dx, dy]] of [[-3.4, -4.1], [-2.2, 1.5], [-1, 5.2]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
-  crate(X + .7, Y + 7.2, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 7.2), hung] }); yard(X + .7, Y + 7.2, hung);
+  crate(X + .7, Y + 6.6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6.6), hung] }); yard(X + .7, Y + 6.6, hung);
   // (and for whoever holds Jump on the net, a life at the very end of the pole)
-  crate(post, Y + 9.9, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.9), hung] }); yard(post, Y + 9.9, hung);
-  column('timber', post, BED, back, .42, Y + 11.6 - BED, .24, 12); column('gold', post, Y + 11.6, back, .42, .5, .2, 12);
+  crate(post, Y + 9.6, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.6), hung] }); yard(post, Y + 9.6, hung);
+  column('timber', post, BED, back, .42, Y + 11.4 - BED, .24, 12); column('gold', post, Y + 11.4, back, .42, .5, .2, 12);
   // What it sets off hangs across the gallery: a garland of crackers, a half beat from each to the next, and the last one goes over the gate.
-  const string: [number, number][] = [[-.45, 6.7], [2, 6], [4.45, 5.5], [6.92, 5.3], [9.38, 5.5]], rope: [number, number][] = [[-.45, 8.5], [.95, 8.2], [2, 7.5], [4.45, 7], [6.92, 6.9], [9.38, 7.1], [11.7, 7.7]];
+  const string: [number, number][] = [[-.45, 6.2], [2, 5.7], [4.45, 5.3], [6.92, 5.2], [9.38, 5.4]], rope: [number, number][] = [[-.45, 8], [.95, 7.8], [2, 7.3], [4.45, 6.8], [6.92, 6.7], [9.38, 6.9], [11.7, 7.5]];
   for (const [i, [dx, dy]] of string.entries()) {
     crate(X + dx, Y + dy, i ? 'tnt' : 'nitro', `The last bounce: ${i ? `cracker ${i}` : 'the first of the string'}`, { p: [r(X + dx), r(Y + dy), LINE - 3.6] });
     const hook = rope.find(([x]) => x === dx)![1]; beam('coral', X + dx, Y + (dy + BOX + hook) / 2, LINE - 3.6, .07, hook - dy - BOX, .07);

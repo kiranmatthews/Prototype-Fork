@@ -349,7 +349,7 @@ export function phrases(b, course) {
       yield* b.enter(t.lip); yield* b.over(t.out, t.outY); yield* b.caught(); yield* b.climb(t.outY); yield* b.leap();
       yield* spun(b.bounce(), () => p.vVel < 4); yield* b.caught(right, 120); yield* b.hold(on, 24); yield* b.leap(8); yield* b.land();
       yield* b.brink(t.p1, 6); yield* b.caught(right, 90); b.mark('net'); yield* alongNet(); yield* b.leap(); yield* b.caught(right, 120);
-      yield* spun(swungOver(4, .85, 6), () => b.far(4, .5)); yield* b.leap();
+      yield* spun(all ? b.until(k => k >= 6 && b.far(4, .85), () => ({ y: p.pos.y < t.perch + 5.4 ? 1 : 0 }), 600, 'the far end of the rope') : swungOver(4, .85, 6), () => level.crates.some(c => c.alive && c.mesh.position.x - p.pos.x < .95 && c.mesh.position.x > p.pos.x && Math.abs(c.mesh.position.y - p.pos.y - 1) < 1.4)); yield* b.leap();
       yield* b.tapRail(() => right, 120, 'the last rail'); yield* b.balance();
       // (Grind is simply held on to, over the end of the rail)
       yield* b.until(() => p.state === 'grind', { x: 1, grind: true }, 60, 'the rest of the rail'); yield* b.balance(); yield* b.land(); yield* b.over(t.out2, t.outY2, 3);
@@ -361,7 +361,7 @@ export function phrases(b, course) {
       // Every box: Jump held on the net throws him past the bell to the end of the pole, and two Spins take all of it on the way. Then
       // he steers, so as to come down short of the gate.
       yield* b.bounce(() => ({ x: 1, jump: p.vVel < 0 && p.pos.y < t.y + 2.5 }));
-      for (const [steps, spin] of [[4, false], [6, true], [22, false], [6, true]]) yield* b.hold({ x: 1, jump: true, spin }, steps);
+      for (const [steps, spin] of [[6, false], [6, true], [22, false], [6, true]]) yield* b.hold({ x: 1, jump: true, spin }, steps);
       yield {}; yield* b.land(() => ({ x: p.pos.x > t.x + 5 ? -1 : p.pos.x < t.x + 3 ? 1 : 0 })); yield* b.hold({}, 12); yield* b.hold(right, 120);
     },
     *'last*'() { yield* F.last(true); },
