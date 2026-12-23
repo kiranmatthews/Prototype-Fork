@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { Rail } from '../rails';
-import { clamp, follow, glowTexture, Kit, lerp, smooth, Dice } from './gorgonKit';
+import { clamp, follow, glowTexture, Kit, lerp, smooth, steady, Dice } from './gorgonKit';
 import { LookingGlass } from './gorgonGlass';
 import { LANE_GAP } from './gorgonLanes';
 import type { GorgonRig } from './gorgonRig';
-import { livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
+import { humpOf, livingMaterial, Snake, type SnakeKit } from './gorgonSnake';
 
 // WHAT SHE WAS BEFORE THE STAGE: the same woman eleven times the size, out of the sea behind him, a serpent from
 // the waist down. He never sees her straight, only in her own mirror, until the one moment she sees herself. Her
@@ -56,7 +56,6 @@ export class Giant {
   root(s = this.at.z): void { this.rooted = s; this.at.z = this.was.z = s; }
   /** Where along the line the middle of her head comes down. */
   get headS(): number { return this.at.z + Math.sin(this.topple) * 9.1 * GIANT; }
-  sink(): void { this.wantRisen = 0; }
   private get height(): number { return lerp(-46, -12.2, this.risen); }
 
   step(dt: number, riderX: number, riderS: number, clock: number): void {
@@ -91,7 +90,7 @@ const NODES = 46, RINGS = 104;
 export type TailPose = 'rest' | 'cock' | 'slam' | 'cross' | 'bridge' | 'gone';
 /** The bridge she makes of herself: how long it is, and what it does on the way. */
 export const BRIDGE = 74;
-const LAUNCH = 9;
+export const LAUNCH = 9;
 const BENDS = [19, 55] as const, WHIP = 9.5;
 
 export class Tail {
@@ -105,7 +104,9 @@ export class Tail {
   t = 0;
   /** Where it lands: the lane's x, and from where to where along the line. */
   x = 0; s0 = 0; s1 = 0;
-  readonly whips: { s: number; v: number; live: boolean; t: number }[] = [];
+  /** How high the sides stand where it is to cross: it hangs from the lip of one to the lip of the other. */
+  slung = 0;
+  readonly whips: { s: number; v: number; live: boolean; t: number; heat: number }[] = [];
   private span = 1; private lag = 0;
   private readonly from: THREE.Vector3[] = Array.from({ length: NODES }, () => new THREE.Vector3());
   private readonly twin: THREE.Mesh;
@@ -114,7 +115,8 @@ export class Tail {
     this.snake = new Snake(kit, { name: 'Her tail', radius: 1.05, nodes: NODES, rings: RINGS, taper: { from: .42, to: .2 } }); this.snake.headless = true; this.snake.shown = false; parent.add(this.snake.group);
     this.twin = new THREE.Mesh(this.snake.hide.geometry, glass.seen(livingMaterial(true, kit.skin.map))); this.twin.frustumCulled = false; this.twin.name = 'Her tail (in the mirror)'; glass.hold(this.twin);
     this.rail = new Rail(Array.from({ length: 48 }, (_, i) => new THREE.Vector3(0, -900, -i)), false);
-    this.rail.grindable = false; this.rail.object.name = 'Her tail'; this.rail.slopeGravity = .12; this.rail.drive = 15; this.rail.drivePull = 9; this.rail.wobble = .55;
+    this.rail.grindable = this.rail.walkable = false; this.rail.object.name = 'Her tail'; this.rail.slopeGravity = .12; this.rail.drive = 15; this.rail.drivePull = 9; steady(this.rail, .22);
+    this.rail.hopsTo = () => [this.rail];
   }
 
   /** Make for a pose, there in `span` seconds, the tip `lag` seconds behind the root. */
@@ -149,8 +151,9 @@ export class Tail {
       if (u < .56) bezier([[k * 9, -16, -2], [k * 10, 15, 3], [this.x + k * 2, 15, a - 9], [this.x, .85, a]], u / .56, out);
       else out.set(this.x, .8 - (u - .56) * .5, lerp(a, b, (u - .56) / .44));
     } else if (this.pose === 'cross') {
-      if (u < .55) bezier([[k * 9, -16, -2], [k * 13, -5, a * .45], [k * 11.5, 1.2, a - 3], [k * 7.4, .72, a]], u / .55, out);
-      else out.set(lerp(k * 7.4, -k * 6.6, (u - .55) / .45), .72 - (u - .55) * .3, a + Math.sin((u - .55) * 7) * .35);
+      const up = this.slung;
+      if (u < .55) bezier([[k * 9, -16, -2], [k * 13, -5, a * .45], [k * 11.5, 1.2 + up * 1.4, a - 3], [k * 7.4, .72 + up, a]], u / .55, out);
+      else { const x = lerp(7.4, -6.6, (u - .55) / .45); out.set(k * x, .72 - (u - .55) * .3 + up * smooth((Math.abs(x) - 3.9) / 3), a + Math.sin((u - .55) * 7) * .35); }
     } else {
       // Down off the side and round in under the line, and then away over the sea.
       const lead = .16;
@@ -159,7 +162,7 @@ export class Tail {
     }
   }
 
-  step(dt: number, origin: number, giant: Giant, clock: number): void {
+  step(dt: number, origin: number, giant: Giant, clock: number, riderS: number): void {
     if (this.pose === 'gone') return;
     this.t += dt; this.base = giant.at.z; const { snake } = this; snake.remember();
     for (let i = 0; i < NODES; i++) {
@@ -171,7 +174,7 @@ export class Tail {
     const lies = this.pose === 'bridge' && this.t > this.span;
     if (lies) this.layRail(origin); else this.rail.grindable = false;
     snake.glow += ((this.pose === 'bridge' ? 1 : 0) - snake.glow) * follow(8, dt);
-    this.stepWhips(dt);
+    this.stepWhips(dt, riderS);
   }
 
   private layRail(origin: number): void {
@@ -185,12 +188,12 @@ export class Tail {
   private girthAt(q: number): number { return this.snake.radiusAt(Math.min(.97, .16 + q * .84)) * 1.14 - .06; }
 
   /** A hump, to meet a rider at `s` who does `v` where the bridge is `at` metres on. */
-  whip(at: number, s: number, v: number): void { const to = this.s0 + at; this.whips.push({ s: to + Math.max(4, (to - s) / Math.max(8, v) * WHIP), v: WHIP, live: true, t: 0 }); }
-  private stepWhips(dt: number): void {
+  whip(at: number, s: number, v: number): void { const to = this.s0 + at; this.whips.push({ s: to + Math.max(4, (to - s) / Math.max(8, v) * WHIP), v: WHIP, live: true, t: 0, heat: 0 }); }
+  private stepWhips(dt: number, riderS: number): void {
     const { humps } = this.snake; humps.length = 0;
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt; whip.t += dt; if (whip.s < this.s0 + 2) { this.whips.splice(i, 1); continue; }
-      const q = (whip.s - this.s0) / BRIDGE; humps.push({ u: .16 + q * .84, height: .95 * smooth(whip.t / .22), width: 1.6 / (BRIDGE * 1.2) });
+      humps.push(humpOf(whip, .95 * smooth(whip.t / .22), 1.6, riderS, dt));
     }
   }
 
@@ -221,7 +224,6 @@ export class Current {
     Object.assign(bead, { x, y, s, v, bulb, t: -1, live: true }); bead.at.set(0, -900, 0); bead.was.copy(bead.at);
   }
   clear(): void { for (const bead of this.beads) bead.live = false; }
-  get coming(): number { return this.beads.reduce((n, bead) => n + (bead.live && bead.bulb >= 0 ? 1 : 0), 0); }
   step(dt: number, origin: number, wagonS: number, rail: (s: number, bead: { x: number; y: number }) => void, bulbAt: (i: number, out: THREE.Vector3) => THREE.Vector3, onBulb: (i: number) => void): void {
     for (const bead of this.beads) {
       if (!bead.live) continue;

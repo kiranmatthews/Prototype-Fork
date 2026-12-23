@@ -37,6 +37,7 @@ import { SHOPIFY_BEACH_LEVEL } from './levels/shopify-beach';
 import { SHOPIFY_ATLANTIS_LEVEL } from './levels/shopify-atlantis';
 import { PUZZLE_LEVELS } from './levels/puzzle-trilogy';
 import { CALDERA_VERT_LEVEL } from './levels/caldera-vert';
+import { UTU_BOYS_LEVEL } from './levels/utu-boys';
 import { RUSTY_RAILS_LEVEL } from './levels/rusty-rails';
 import { WATERPARK_LEVEL, WATERPARK_ISLAND_OCEAN_LOOK } from "./levels/waterpark";
 import { WATERPARK_CUP_LEVEL } from './levels/waterpark-cup';
@@ -48,6 +49,7 @@ import { EMBER_COURT_LEVEL } from './levels/ember-court';
 import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
 import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
 import { PIER_PRESSURE_LEVEL } from './levels/pier-pressure';
+import { SHORE_THING_LEVEL } from './levels/shore-thing';
 import { BEACHFRONT_RUN_LEVEL } from "./levels/beachfront-run";
 import { SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z } from './levels/sunny-beach';
 import { bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH } from './levels/banana-bay-water';
@@ -87,6 +89,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'drowned-crown', name: PIRATE_WRECK_LEVEL.name, data: PIRATE_WRECK_LEVEL },
   ...BONUS_LEVEL_ENTRIES,
   { id: 'caldera-vert', name: CALDERA_VERT_LEVEL.name, data: CALDERA_VERT_LEVEL },
+  { id: 'utu-boys', name: UTU_BOYS_LEVEL.name, data: UTU_BOYS_LEVEL },
   { id: 'rusty-rails', name: RUSTY_RAILS_LEVEL.name, data: RUSTY_RAILS_LEVEL },
   {
     id: "codex-lab",
@@ -97,6 +100,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'side-pipe-lab-forward', name: SIDE_PIPE_LAB_FORWARD_LEVEL.name, data: SIDE_PIPE_LAB_FORWARD_LEVEL }, // the same course met head-on, the camera behind the rider
   { id: 'side-platform-lab', name: SIDE_PLATFORM_LAB_LEVEL.name, data: SIDE_PLATFORM_LAB_LEVEL }, // side-scrolling bench for every platforming object the pipe lab does not carry
   { id: 'pier-pressure', name: PIER_PRESSURE_LEVEL.name, data: PIER_PRESSURE_LEVEL }, // side view, then into the screen, then a side-view climb: pipes strung together by nets, ropes, rails and ladders
+  { id: 'shore-thing', name: SHORE_THING_LEVEL.name, data: SHORE_THING_LEVEL }, // the first level anybody should play: up a beach, then along the shore from the side, with a friend talking you through it (src/coach/)
   {id:'ember-court',name:EMBER_COURT_LEVEL.name,data:EMBER_COURT_LEVEL},
   { id: 'waterfall-climb', name: WATERFALL_CLIMB_LEVEL.name, data: WATERFALL_CLIMB_LEVEL },
   { id: 'powderkeg-peak', name: POWDERKEG_PEAK_LEVEL.name, data: POWDERKEG_PEAK_LEVEL },

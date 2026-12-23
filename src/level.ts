@@ -9,6 +9,7 @@ import { createCloudPlatform } from './cloudPlatform';
 import { isSideLoopShape, sampleLoop } from './loopRide';
 import { dressSideLoop } from './sideLoopVisual';
 import { roundCorners } from './pathNodes';
+import type { AuthoredLaunchCamera } from './launchCamera';
 export { roundCorners } from './pathNodes';
 import {createRallyDirt,createRallyCloth,createRallySponsorMaterial} from './rallyMaterials';
 import { authoredMovingGeometry } from './authoredMovingSurface';
@@ -63,6 +64,8 @@ import { CityAssetKit, CITY_ASSETS, CITY_ASSET_KINDS, CITY_ASSET_LABELS, isCityA
 import { updateExplosiveBundle, disposeExplosiveBundle, type ExplosiveBundle } from "./explosiveBundle";
 import { setWoodCrateState, disposeWoodCrate, woodCrateTexture, type WoodCrate } from "./woodCrate";
 import {attachBonusStone,BonusJumpGate,BONUS_PLATFORM_HEIGHT,BONUS_PLATFORM_RADIUS,BONUS_LANDING_RADIUS} from './bonusPlatform';
+import {KiteRoute,validKiteRoute,type KiteRouteData} from './kiteRoute';
+import {KiteSetPieces} from './kiteSetPieces';
 import {KITE_BONUS_TILT,kiteBonusFrame,type KiteBonusFrame} from './kiteBonus';
 import { DECK_TRICKS, deckTrickInfo, type DeckTrickKind } from './skateTricks';
 import { createJungleCupTrophy } from "./competition/trophy";
@@ -86,6 +89,8 @@ import { TempleFireTiki } from "./templeFireTiki";
 import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
 import {playEnemySound,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { stepMoa, updateMoaAttack } from "./enemies/moaBehavior";
+import { CARRIER, type CarrierState, carryBox, dropBox, newCarrier, stepCarrier } from "./enemies/carrier";
+import { LEAPER, type LeaperState, awaitLeaper, bonkLeaper, endLeaper, leaperBox, newLeaper, stepLeaper } from "./enemies/leaper";
 import {BlockworksSurfaces,BLOCKWORKS_SURFACE_KINDS,BLOCKWORKS_SURFACE_LABELS,isBlockworksSurface} from './blockworksSurfaces';
 import { BlockworksAssetKit, BLOCKWORKS_ASSET_KINDS, BLOCKWORKS_ASSET_LABELS, isBlockworksAsset } from './blockworksAssets';
 import { BlockworksMattes, BLOCKWORKS_MATTE_KINDS, BLOCKWORKS_MATTE_LABELS } from './blockworksMattes';
@@ -103,6 +108,7 @@ import { createTimeMedal, timeMedalGeometry } from "./timeMedalModel";
 import { trackPresentationImage } from "./presentationLoading";
 import { Rail, batchRailVisuals } from "./rails";
 import { DiscardedBoards } from "./skateboard/discarded";
+import { LostBoard } from "./lostBoard";
 import {
   PROP_SCALE,
   PropFamily,
@@ -116,7 +122,8 @@ import { ParkSurfaceIndex } from "./parkSurfaceIndex";
 import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
-import { legacyBoardRulesReplay } from "./boardRulesPolicy";
+import { ToonPark, toonParkTakes, validToonPaint, validToonPark, type ToonParkData } from "./toonPark";
+import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
 import { VerticalLoopView, validVerticalLoop, type VerticalLoopData } from "./verticalLoop";
 import {
@@ -165,6 +172,7 @@ import { TRIBAL_RUN_TEXTURES } from './levels/tribal-run-textures';
 import { SkateCollectathon } from './skateCollectathon';
 import type { BossEncounter } from './boss/encounter';
 import { TitanEncounter } from './boss/titanEncounter';
+import { UtuEncounter } from './boss/utuEncounter';
 import { GorgonEncounter } from './boss/gorgonEncounter';
 import { EmberCourtPresentation } from './fire-lab/game-court';
 import { TropicalPlantKit, TROPICAL_PLANT_KINDS, TROPICAL_PLANT_LABELS } from "./tropicalPlants";
@@ -263,6 +271,7 @@ export interface Crate {
   bouncy?: boolean; // WOOD arrow crate: stomp = super bounce; spin/slam breaks it
   metalBounce?: boolean; // METAL arrow crate: same bounce, never breaks, uncounted
   metal?: boolean; // plain METAL box: never breaks, uncounted, LETHAL if it lands on you
+  strapped?: boolean; // WOOD box in iron straps: steel to everything (`metal` is on) except to a body slam, which takes every box strapped beside it too
   tnt?: boolean; // red TNT: solid box; stomp lights the 3-2-1 fuse, spin/slam detonates
   fuse?: number; // seconds left on a lit TNT
   life?: boolean; // extra-life crate: breaking it grants one life
@@ -290,9 +299,24 @@ export interface Crate {
   // Its last break was a Nitro's or a TNT's blast: it counts toward the box total, but whatever was in it went up
   // with it (no fruit or life). Set by the blast; every break clears it first (breakCrate).
   lostToBlast?: boolean;
+  cargo?: boolean; // authored in the arms of a cargo bot (part of the enemy's own component, never saved as a crate)
+  held?: boolean; // it is in those arms now: it goes where they go, and does not fall
 }
 
 const NO_BROKEN_CRATES: Crate[] = [];
+
+/** Two iron bands each way round a wooden box. Slabs through it: only their rims stand proud. */
+let strapParts: { flat: THREE.BoxGeometry; upright: THREE.BoxGeometry; iron: THREE.MeshStandardMaterial } | null = null;
+function crateStraps(size: number): THREE.Group {
+  strapParts ??= { flat: new THREE.BoxGeometry(1.035, .1, 1.035), upright: new THREE.BoxGeometry(.1, 1.03, 1.03),
+    iron: new THREE.MeshStandardMaterial({ color: 0x59616d, roughness: .5, metalness: .55 }) };
+  const straps = new THREE.Group(); straps.name = 'crate-straps'; straps.scale.setScalar(size);
+  for (const at of [-.27, .27]) for (const upright of [false, true]) {
+    const band = new THREE.Mesh(upright ? strapParts.upright : strapParts.flat, strapParts.iron);
+    band.position.set(upright ? at : 0, upright ? 0 : at, 0); band.castShadow = band.receiveShadow = true; straps.add(band);
+  }
+  return straps;
+}
 
 // Functionally distinct foes. Defeat rules and movement differ per kind —
 // the level's update owns each FSM and publishes per-frame combat flags
@@ -335,7 +359,34 @@ export interface Enemy {
   meleeKill: boolean; // slide / uber / slam defeats it now
   touchHurt: boolean; // plain body contact hurts the player now
   spinRecoil: boolean; // spinning into it (when !spinKill) is SAFE + knocks it back
+  // ---- when its round begins, and how long it is ----
+  wake?: number; // metres: until the player has come this near to its post, its round has not begun
+  asleep?: boolean; // still waiting for that
+  headStart?: number; // seconds of its round that are already gone when it begins
+  cycle?: number; // seconds: the length of its round, where that is a time (whirler, sentry, drone, marlin)
+  roundT?: number; // sentry with a cycle: seconds since its last shot, or since its round began
+  // ---- the ones with something of their own to remember ----
+  aloft?: boolean; // it was not seated on a floor
+  cargo?: Crate; // cargo bot: the level's own box, held out in front of it
+  bot?: CarrierState;
+  fish?: LeaperState;
 }
+/** What the authored data may say about an enemy besides its patrol. */
+interface EnemyOptions {
+  terrainSupports?: boolean;
+  tribal?: boolean;
+  aloft?: boolean; // stays at its authored height: no floor is looked for
+  wake?: number;
+  phase?: number;
+  cycle?: number;
+  leap?: number; // marlin: how high over the water its leap goes
+  carry?: CarriedKind;
+}
+/** What a cargo bot can hold. */
+export const CARRIED_KINDS = ["wood", "empty", "multihit", "life", "bouncy", "metalbounce", "metal", "tnt"] as const;
+export type CarriedKind = typeof CARRIED_KINDS[number];
+const carriedKind = (c: Crate): CarriedKind => c.tnt ? "tnt" : c.metal ? "metal" : c.metalBounce ? "metalbounce" : c.bouncy ? "bouncy"
+  : c.life ? "life" : c.multiHit ? "multihit" : c.empty ? "empty" : "wood";
 
 // A slow orb lobbed by a sentry. Straight-line flight; hitting the player
 // is lethal, same as any touch hazard.
@@ -816,12 +867,20 @@ export interface Pickup {
   magnetOwner?: object;
 }
 
+/** What of a cargo bot meets a wall, and a look ahead of it for the side of a higher floor (Level.stopsCarrier). */
+const CARRIER_BODY = { box: new THREE.Box3(), size: new THREE.Vector3(CARRIER.width - .04, 1, CARRIER.width - .04), ahead: new THREE.Raycaster() };
+
+/** How far (m) a TNT has to be from a checkpoint to go on burning over a respawn there: well out of its blast. */
+const CHECKPOINT_FUSE_CLEAR = 7;
+
 export interface CheckpointSnapshot {
+  boards?: boolean; // he comes back to it on his board
   spawnPos: THREE.Vector3;
   savedAlive: boolean[]; // crate alive-states captured when this was broken
   savedPending: boolean[]; // outline-ghost states captured alongside
   savedBangUsed: boolean[]; // '!' switch states captured alongside
   savedHitsRemaining: (number | undefined)[]; // partial multi-hit progress
+  savedFuse?: (number | undefined)[]; // seconds left on a TNT that was burning just then
   savedSpinBridges: boolean[]; // banked one-shot timber bridge latches
   savedCratesBroken: number; // crate counter captured when this was broken
   savedFruit: number; // wumpa counter captured when this was broken
@@ -942,6 +1001,7 @@ export interface CustomComponent {
   lethal?: boolean; // solid surface or authored water: contact causes a death instead of a safe landing
   swimDepth?: number; // non-solid authored water: bounded swimming volume below the surface
   groundSpeedLimit?: number; // solid mesh/platform: deep soft ground pace in m/s; absent preserves normal movement. With tex 'goo' it is a sticky floor: the same pace, the peeling walk, and strands off whatever leaves it
+  feetOnly?: boolean; // solid ground, trampoline: nobody calls his board here (a held Jump is only a jump); a rider keeps his
   beachSand?: boolean;
   len?: number;
   rise?: number;
@@ -965,7 +1025,7 @@ export interface CustomComponent {
   curve?: "corner" | "spline"; // path primitive: filleted/linear corners or Catmull-Rom; terrain uses linear or spline
   vert?: boolean; // vertramp: carry the vert surface flag (default true; false = an ordinary banked road)
   hangLock?: boolean; // swept vertramp: retain airborne coping-plane contact around bends (default: on in skateparks, off elsewhere; false opts a park vert out)
-  // SIDE-ON PIPE: a straight, axis-aligned 90° vert that the course CROSSES, in over one lip and out over the other (a side-scrolling stretch looks across it; a forward one meets it head-on). It keeps the analytic pipe ride and adds what crossing it needs: the ride is locked to the cross axis (the stick pumps, it never steers along the pipe), a walker who reaches a decked coping along its deck is put on his board there and waits to be told (Jump or the stick pressed on drops in, the stick pressed back steps him off again; a rider who rolls up to it waits on it too, drops straight in or flies off it, by his speed), Jump in the hang with the stick held out over a lip pops the air out across it (onto that wall's deck, where he lands on the board like any other air, or into the pipe mouth beyond a shared ridge), and the open ends show a filled section to the camera. `deck` then reads as the depth of the deck behind each coping.
+  // SIDE-ON PIPE: a straight, axis-aligned 90° vert that the course CROSSES, in over one lip and out over the other (a side-scrolling stretch looks across it; a forward one meets it head-on). It keeps the analytic pipe ride and adds what crossing it needs: the ride is locked to the cross axis (the stick pumps; seen from behind, left and right carve along the pipe beside the swing), a walker who reaches a decked coping along its deck is put on his board there and waits to be told (Jump or the stick pressed on drops in, the stick pressed back steps him off again; a rider who rolls up to it slowly waits on it too, and from a medium roll up leaves the edge with a little air), Jump in the hang with the stick held out over a lip pops the air out across it (onto that wall's deck, where he lands on the board like any other air, or into the pipe mouth beyond a shared ridge), and the open ends show a filled section to the camera. `deck` then reads as the depth of the deck behind each coping.
   // In a side-on zone a vert does not need the flag to be one: ANY straight vertramp standing in it with its section along the line (yaw 0 or 180, arc 90, no outerBank) is seen across its section and rides the same analytic profile, a quarter (one wall, the flat open on the other side) as much as a half, with its `lipRise` and its `deck`. Outside such a zone the flag is what says so, on the same shapes; and it is what lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
   // SIDE-ON ZONE (east/west `zone`): the stretch is played on ONE line. A board there cannot carve a U-turn in depth, so its heading stays on the travel axis and the stick held against travel is the pull-back brake.
   sideOn?: boolean;
@@ -997,14 +1057,19 @@ export interface CustomComponent {
   berms?: boolean; // terrain: kerbs + grindable lips down both edges
   n?: number; // decor: strand/piece count (hanging vines)
   outline?: boolean; // crate/solid mesh starts as a pass-through ghost; a grouped '!' makes it real
+  strapped?: boolean; // wood crate: held shut by iron straps, so that only a body slam breaks it (and the ones strapped beside it)
   range?: number;
   speed?: number;
   foe?: EnemyKind; // enemy variant (including the wingless moa)
+  wake?: number; // enemy: its round begins when the player comes this near to its post (metres), and not before
+  aloft?: boolean; // enemy: stays at its authored height instead of being seated on the nearest floor
+  boards?: boolean; // speedpad: whoever runs onto it is put on his board and sent off like a rider, and always the way its chevrons point (without it a pad does nothing for a runner, and sends a rider on the way he rolls); checkpoint: he comes back on his board
+  carry?: CarriedKind; // cargo bot only: the box in its arms (a real one: counted, broken, bounced on; default wood)
   kookRole?: 'lookout' | 'gunner'; // Legacy import only; retired pig actors are removed during migration.
   alertGroup?: number; // Legacy pig encounter field, accepted only to migrate old saves.
   artProxy?: boolean; // keep native collision/camera geometry while Meshy modules own its rendering
   invisible?: boolean; // wall/pit/ramp: collider only; nitro crate: concealed at its exact authored burial height
-  containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed
+  containment?: boolean; // wallpath: course boundary resolved after ordinary contacts; cannot be ridden or grabbed. wall: an ordinary box, but no wallride takes hold of it
   scenerySolid?: boolean; // explicit hard/soft override for rendered scenery; native gameplay support remains authored
   solid?: boolean; // wallpath: false makes a visual-only scenery sweep (earth banks/backdrops)
   cycle?: number;
@@ -1035,6 +1100,7 @@ export interface CustomComponent {
   scaffold?: boolean; // woodpath: bamboo posts/braces/handrails beneath and beside the deck
   supports?: boolean; // woodpath: generate terrain-reaching/fixed-depth support posts (default follows scaffold)
   coping?: boolean; // rail: flush lip, not a freestanding street barrier
+  wobble?: number; // rail: how restless the balance needle is on it, 0..1 (default 1, a bare bar). A fat log is steadier
   trip?: boolean; // rail: a bar set as a trip hazard. It is never clambered over: it catches a skater's trucks as a rail always did
   rails?: boolean; // woodpath: handrails; vertramp: automatic coping rails (default true)
   spacing?: number; // woodpath: decorative plank spacing
@@ -1060,6 +1126,7 @@ export interface CustomComponent {
   cameraFov?: number; // cameraView: optional vertical field of view in degrees
   cameraAspect?: number; // cameraView: keep the authored horizontal composition in narrower viewports
   cameraFollowTargetHeight?: number; // cameraView: follow look-target height above the subject, 0..8m
+  cameraFollowLead?: number; // cameraView: look-ahead. The subject stands this share of half the picture's width left of centre, 0..0.7
   cameraFollowDistance?: number; // cameraView: follow subject at this distance, preserving authored direction
   cameraKeepDistance?: boolean; // cameraView: retain the authored distance through side-scrolling turns
   cameraTelephoto?: boolean; // cameraView: a long lens. The kept follow distance may pass the close rig's 18 m limit (up to 100 m), so a narrow cameraFov holds its framing from far back and the picture flattens. Needs cameraKeepDistance.
@@ -1072,7 +1139,7 @@ export interface CustomComponent {
   fog?: boolean; // mesh: explicit material fog participation
   color?: string; // '#rrggbb' tint for surfaces, rocks, pits and procedural thorns
   tex?: string; // surface texture kind (see TEX_KINDS) for paintable surfaces — tinted by color
-  paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s
+  paint?: string; // in a level with a `shopifySet`: what a platform, ramp, wall, vertramp or loop mesh is clad in, `ride|face|deck|edge` by the names in shopifySet.ts. Picture only: sound, grip and collision stay `tex`'s. In a level with a `toonPark`: the paint of one of its meshes, by the names in its look
   dir?: "E" | "W" | "N" | "S"; // zone: travel direction — E/W turn the course sideways (side-scroll), N runs it INTO the camera, S = the normal corridor (still overrides a camera lane)
   layer?: number; // LEGACY editor layer id (folded into lk by migration)
   grp?: number; // innermost editor group id — groups wire '!' crates to their outlines
@@ -1340,9 +1407,10 @@ export interface CustomLevelData {
   verticalLoop?: VerticalLoopData;
   /** Source-authored boss, retained by editor copy/export/import. 'titan': the side-on fight on a stage
    * that the titan tilts, lifts and throws (src/boss/titanEncounter.ts). 'gorgon': the chase down a railway
-   * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). Either one's rounds start at the
-   * level's checkpoints, in order. */
-  encounter?: 'titan' | 'gorgon';
+   * after a gorgon's wagon, all of it ground (src/boss/gorgonEncounter.ts). 'utu-boys': the side-on fight on a slab
+   * three bikers drag down a highway (src/boss/utuEncounter.ts). A boss's rounds start at the level's checkpoints,
+   * in order. */
+  encounter?: 'titan' | 'gorgon' | 'utu-boys';
   /** Continuous park with chase-camera framing and its own pickup and mounting rules. */
   skatepark?: boolean;
   /** Parks default to mounted skating; false enables normal walking, mounting and dismounting. */
@@ -1353,10 +1421,20 @@ export interface CustomLevelData {
   /** A course of its own drawn as one of those parks (shopifySet.ts): that park's picture stands beside it, its sky, sea,
    * toon light and ink are the whole level's, and every component with a `paint` is clad in its surfaces. Picture only. */
   shopifySet?: ShopifySetData;
+  /** A skatepark of our own, ridden by the rules of those parks and drawn in their toon light and ink, in paints of its own
+   * (toonPark.ts). Its ground is this level's painted `mesh` parts and its lines are its `rail`s: both stay ordinary parts. */
+  toonPark?: ToonParkData;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
+  /** With kiteTow: the kite follows this path through bends, flights and set pieces, then lets go for a
+   * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. */
+  kiteRoute?: KiteRouteData;
   /** Fire exhibition art; geometry and movement use the ordinary level pipeline. */
   emberCourt?: boolean;
+  /** A first-steps course: no trial clock, a death costs nothing in either play mode, and a few rules are easier (docs/LEVEL_FILE_FORMAT.md). */
+  gentle?: boolean;
+  /** Where his board lies waiting: until he reaches it he has none to ride (src/lostBoard.ts). */
+  lostBoard?: [number, number, number];
   /** Park-only objective: authored wumpa markers become exploration tokens. */
   skateCollectathon?: boolean;
   /** Independent crystals in one practice park; archive keeps the exit open. */
@@ -1378,6 +1456,8 @@ export interface CustomLevelData {
   cameraLookAhead?: number;
   /** One persistent native follow rig; avoids composing a course from fixed shots. */
   cameraRig?: { camDist:number; camHeight:number; camPitch:number; camFov:number };
+  /** The trampoline camera on this course's own terms: how much of it at the least (0..1), and how far a side view is lifted (degrees). */
+  trampolineCamera?: AuthoredLaunchCamera;
   /** 0..1 level-authored widening of ledge reach/timing; absent keeps global feel. */
   ledgeAssist?: number;
   /** False disables automatic wall/mesh ledge catches in this course. */
@@ -1439,6 +1519,8 @@ export interface CustomOceanData {
   /** Local Three-space shoreline positions and outward XZ normals. */
   shore?: [number, number, number, number][];
   extendTails?: boolean;
+  /** [x0, x1, before, after]: a sea with waves `before` times as high seen from world X up to x0, and `after` times from x1 on. */
+  swell?: [number, number, number, number];
 }
 
 export interface CustomUnitySandData {
@@ -2906,18 +2988,18 @@ const MAX_LEVEL_LABEL_LENGTH = 120;
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
-  'encounter', 'kiteTow',
+  'encounter', 'kiteTow', 'kiteRoute',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "atmosphere", "desertHeat",
-  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "emberCourt", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "boulderChase",
+  "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
 ]);
 const COMPONENT_DATA_KEYS = new Set([
   "orbit", "spin", "bounce", "legacyBounce",
-  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "containment",
-  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
+  "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
+  "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "berms", "n", "outline", "range", "speed", "foe", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
-  "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "spacing",
+  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "wake", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
   "trick", "exitYaw", "airOnly", "coverage", "radius", "color", "tex", "paint", "dir", "gemColour",
@@ -3184,15 +3266,15 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const numericKeys: (keyof CustomComponent)[] = [
     "spin", "bounce", "legacyBounce",
     "minefieldTrap", "loopRadius", "loopOffset",
-    "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range",
-    "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing",
+    "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake",
+    "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
-    "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
+    "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
   ];
   if (source.sky !== undefined && !SKY_PRESETS.includes(source.sky)) return null;
   if (source.edgeGrindingRevision !== undefined && source.edgeGrindingRevision !== 1) return null;
   if (source.crateLayoutRevision !== undefined && source.crateLayoutRevision !== 1) return null;
-  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon') return null;
+  if (source.encounter !== undefined && source.encounter !== 'titan' && source.encounter !== 'gorgon' && source.encounter !== 'utu-boys') return null;
   if (source.atmosphere !== undefined && !validAtmosphere(source.atmosphere)) return null;
   if (source.desertHeat !== undefined && !validDesertHeat(source.desertHeat)) return null;
   if (source.jungleAtmosphere !== undefined && typeof source.jungleAtmosphere !== "boolean")
@@ -3207,8 +3289,11 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (typeof source.shopifyPark !== "string" || !SHOPIFY_PARKS.has(source.shopifyPark) || !source.skatepark)) return null;
   // (a park and a set are two ways to wear the same picture: a level has one or the other)
   if (source.shopifySet !== undefined && (source.shopifyPark !== undefined || !validShopifySet(source.shopifySet))) return null;
-  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
+  if (source.toonPark !== undefined && (source.shopifyPark !== undefined || source.shopifySet !== undefined || !source.skatepark || !validToonPark(source.toonPark))) return null;
+  for (const key of ["kiteTow", "allBalanceCrates", "perfectGrindBoost", "hugeDropBail", "keepPlayFog", "skatepark", "alwaysSkate", "emberCourt", "gentle", "skateCollectathon", "secretComboGem", "jungleDepthFade", "greyboxColours", "startWarpPad", "ledgeGrabs", "wallPlants"] as const)
     if (source[key] !== undefined && typeof source[key] !== "boolean") return null;
+  if (source.lostBoard !== undefined && (!Array.isArray(source.lostBoard) || source.lostBoard.length !== 3 ||
+      source.lostBoard.some(value => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > MAX_ABS))) return null;
   if (source.skateCollectathon && (!source.skatepark || !source.components.some(c => c?.t === 'wumpa'))) return null;
   if (source.crystalTrials !== undefined &&
       (source.crystalTrials !== 'challenge' && source.crystalTrials !== 'archive' ||
@@ -3219,6 +3304,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.minefields!==undefined&&!validMinefields(source.minefields))return null;
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
+  if(source.kiteRoute!==undefined&&(source.kiteTow!==true||!validKiteRoute(source.kiteRoute)))return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
     const rig=source.cameraRig;
@@ -3226,6 +3312,11 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       ![rig.camDist,rig.camHeight,rig.camPitch,rig.camFov].every(n=>typeof n==='number'&&Number.isFinite(n))||
       rig.camDist<2||rig.camDist>18||rig.camHeight<.5||rig.camHeight>12||
       rig.camPitch<-10||rig.camPitch>45||rig.camFov<35||rig.camFov>75)return null;
+  }
+  if (source.trampolineCamera !== undefined) {
+    const shot = source.trampolineCamera;
+    if (!shot || !hasOnlyKeys(shot, new Set(['weight', 'sideTilt'])) || !Number.isFinite(shot.weight) || shot.weight < 0 || shot.weight > 1 ||
+      shot.sideTilt !== undefined && (!Number.isFinite(shot.sideTilt) || shot.sideTilt < 0 || shot.sideTilt > 60)) return null;
   }
   if (source.cameraAirLift !== undefined && (typeof source.cameraAirLift !== "number" ||
       !Number.isFinite(source.cameraAirLift) || source.cameraAirLift < 0 || source.cameraAirLift > 1)) return null;
@@ -3246,13 +3337,15 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (
       !ocean ||
       !hasOnlyKeys(ocean, new Set(["p", "length", "yaw", "seaward", "width", "overlap",
-        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus"])) ||
+        "longitudinalSegments", "lateralSegments", "sourceCoordinates", "shore", "extendTails", "geometryVersion", "swimBounds", "horizonMode", "look", "shoreGeometry", "horizonOffset", "ribbonDirection", "ribbonFocus", "swell"])) ||
       (ocean.look !== undefined && ocean.look !== "pirate-harbour" && ocean.look !== 'sunny-beach' && ocean.look !== 'waterpark-island') ||
       (ocean.shoreGeometry !== undefined && ocean.shoreGeometry !== "ground") ||
       (ocean.horizonOffset !== undefined && (!Number.isFinite(ocean.horizonOffset) || ocean.horizonOffset < 0 || ocean.horizonOffset > MAX_ABS || ocean.horizonMode !== "shoreline")) ||
       (ocean.horizonMode !== undefined && ocean.horizonMode !== "surround" && ocean.horizonMode !== "shoreline") ||
       (ocean.ribbonDirection !== undefined && (!finiteTuple(ocean.ribbonDirection,2) || Math.hypot(...ocean.ribbonDirection)<1e-6 || ocean.ribbonDirection.some(n=>Math.abs(n)>MAX_ABS))) ||
       (ocean.ribbonFocus !== undefined && (!ocean.ribbonDirection || !finiteTuple(ocean.ribbonFocus,2) || ocean.ribbonFocus[0]>=ocean.ribbonFocus[1] || ocean.ribbonFocus.some(n=>Math.abs(n)>MAX_ABS))) ||
+      (ocean.swell !== undefined && (!finiteTuple(ocean.swell, 4) || ocean.swell.some(n => Math.abs(n) > MAX_ABS) ||
+        ocean.swell[0] >= ocean.swell[1] || ocean.swell.slice(2).some(n => n < 0 || n > 4))) ||
       (ocean.swimBounds !== undefined && (!finiteTuple(ocean.swimBounds, 4) ||
         ocean.swimBounds.some((n) => Math.abs(n) > MAX_ABS) ||
         ocean.swimBounds[0] >= ocean.swimBounds[2] || ocean.swimBounds[1] >= ocean.swimBounds[3])) ||
@@ -3349,7 +3442,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if (migrate) for (const kind of ['meshycourtyard', ...RETIRED_GHOST_KINDS, ...RETIRED_WAREHOUSE_KINDS]) decorKinds.add(kind); // import only, removed below
   const foes = new Set<string>([
     "grunt", "spiker", "turtle", "charger", "hopper", "floater", "sentry",
-    "spinner", "moa", ...(migrate ? ["car"] : []), // accepted only for legacy removal
+    "spinner", "moa", "carrier", "leaper", ...(migrate ? ["car"] : []), // accepted only for legacy removal
   ]);
   const tricks = new Set<DeckTrickKind>(DECK_TRICKS.map((entry) => entry.kind));
   const directions = new Set(["E", "W", "N", "S"]);
@@ -3360,8 +3453,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   ]);
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
-    "slip", "closed", "vert", "lit", "pickupLift", "berms", "outline", "invisible", "containment",
-    "scaffold", "supports", "rails", "terrainSupports", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
+    "slip", "closed", "vert", "lit", "pickupLift", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
+    "scaffold", "supports", "rails", "terrainSupports", "aloft", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
@@ -3488,6 +3581,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.kind !== undefined && !kinds.has(component.kind)) ||
       (component.dkind !== undefined && !decorKinds.has(component.dkind)) ||
       (component.foe !== undefined && !foes.has(component.foe)) ||
+      (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
+      ((component.wake !== undefined || component.aloft !== undefined) && component.t !== "enemy") ||
+      (component.boards !== undefined && component.t !== "speedpad" && component.t !== "checkpoint") ||
       (component.trick !== undefined && !tricks.has(component.trick)) ||
       (component.dir !== undefined && !directions.has(component.dir)) ||
       (component.structureStyle !== undefined &&
@@ -3526,13 +3622,13 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (!Number.isSafeInteger(component.layer) || component.layer < 0 || component.layer > MAX_EDITOR_ID)
     )
       return null;
-    if (component.paint !== undefined && (!wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
+    if (component.paint !== undefined && (source.toonPark !== undefined ? component.t !== "mesh" || !validToonPaint(component.paint)
+      : !wearsShopifyPaint(component.t) || !validShopifyPaint(component.paint))) return null;
     if (component.gravityTrack !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false || component.loopRadius !== undefined)) return null;
     if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.trip !== undefined && (component.t !== 'rail' || typeof component.trip !== 'boolean')) return null;
     if (component.smoothCollision !== undefined && (component.t !== 'mesh' || !component.normals)) return null;
     if (component.skateCamera !== undefined && (!['mesh','vertramp'].includes(component.t) || component.solid === false)) return null;
-    if (component.coping !== undefined && (component.t !== 'rail' || typeof component.coping !== 'boolean')) return null;
     if (component.breakable !== undefined) {
       if (component.t !== 'mesh' || component.solid !== false || component.invisible || component.outline ||
           component.materialStyle || !['glass', 'sign'].includes(component.breakable) || ++breakableCount > 128) return null;
@@ -3813,13 +3909,14 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (component.solidSides !== undefined && (component.t !== "mesh" || component.solid === false)) return null;
     if (component.arcSteps !== undefined && (component.t !== "vertramp" ||
         !Number.isInteger(component.arcSteps) || component.arcSteps < 8 || component.arcSteps > 48)) return null;
-    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined) {
+    if (component.cameraPosition !== undefined || component.cameraTarget !== undefined || component.cameraFov !== undefined || component.cameraAspect !== undefined || component.cameraFollowDistance !== undefined || component.cameraKeepDistance !== undefined || component.cameraTelephoto !== undefined || component.cameraIntroDistance !== undefined || component.cameraFollowTargetHeight !== undefined || component.cameraFollowLead !== undefined) {
       if (component.t !== "camnode" || !component.cameraView || !component.s) return null;
       if (!!component.cameraPosition !== !!component.cameraTarget) return null;
       if (component.cameraFollowDistance !== undefined && (!component.cameraPosition || component.cameraFollowDistance < 2 || component.cameraFollowDistance > 100)) return null;
       if (component.cameraKeepDistance && component.cameraFollowDistance === undefined) return null;
       if (component.cameraTelephoto && !component.cameraKeepDistance) return null;
       if (component.cameraFollowTargetHeight !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowTargetHeight < 0 || component.cameraFollowTargetHeight > 8)) return null;
+      if (component.cameraFollowLead !== undefined && (component.cameraFollowDistance === undefined || component.cameraFollowLead < 0 || component.cameraFollowLead > .7)) return null;
       if (component.cameraIntroDistance !== undefined && (component.cameraFollowDistance === undefined || component.cameraIntroDistance < 0 || component.cameraIntroDistance > 100)) return null;
       if (component.cameraPosition && component.cameraTarget &&
           Math.hypot(...component.cameraPosition.map((v, i) => v - component.cameraTarget![i])) < 0.01) return null;
@@ -3859,7 +3956,9 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
           return null;
         break;
       case "enemy":
-        if ((component.range ?? 5) < 0 || (component.speed ?? 3) < 0)
+        if ((component.range ?? 5) < 0 || (component.speed ?? 3) < 0 ||
+            (component.wake ?? 1) <= 0 || (component.cycle ?? 1) <= 0 || (component.amp ?? 1) <= 0 ||
+            (component.phase ?? 0) < 0 || (component.phase ?? 0) > 60)
           return null;
         if(component.kookRole!==undefined&&(!['lookout','gunner'].includes(component.kookRole)||
           component.foe!==(component.kookRole==='lookout'?'grunt':'sentry')))return null;
@@ -3905,7 +4004,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         if (
           (!component.pts && (component.len ?? 12) < 1) ||
           (component.amp ?? 0) < 0 ||
-          (component.speed ?? 0.6) < 0
+          (component.speed ?? 0.6) < 0 ||
+          (component.wobble ?? 1) < 0 || (component.wobble ?? 1) > 1
         )
           return null;
         break;
@@ -4400,7 +4500,7 @@ export function cleanLevelName(name: string): string {
   const t = String(name ?? "")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 28);
+    .slice(0, 48); // (the longest of the game's own has 43)
   return t || "Untitled";
 }
 
@@ -4685,8 +4785,10 @@ export class Level {
   shopifyPark: ShopifyParkLevel | null = null;
   /** The Shopify park this course is dressed as, where its data asks for one. */
   shopifySet: ShopifySet | null = null;
+  /** The skatepark of our own this level is, where its data says so. */
+  toonPark: ToonPark | null = null;
   /** Whether the frame is drawn in the archived build's toon light and ink. */
-  get shopifyLook(): boolean { return !!this.shopifyPark || !!this.shopifySet; }
+  get shopifyLook(): boolean { return !!this.shopifyPark || !!this.shopifySet || !!this.toonPark; }
   /** The park's ground has not arrived yet: nothing may be stepped over the hole where it will be. */
   get parkPending(): boolean { return this.shopifyPark?.pending === true; }
   meshCopings: MeshCopings | null = null;
@@ -4707,6 +4809,8 @@ export class Level {
   private terrainSupportTriangleTests = 0;
   private terrainSupportRayWork = 0;
   crates: Crate[] = [];
+  /** The ones a body slam alone gets through: the player drops their `metal` while he is in one. */
+  readonly strappedCrates: Crate[] = [];
   readonly spinBridges: SpinBridge[] = [];
   private speedPadLook?: SpeedPadLook;
   private readonly spinBridgeMeshes=new WeakMap<THREE.Object3D,SpinBridge>();
@@ -4751,6 +4855,9 @@ export class Level {
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
+  /** A solid that an encounter puts in the rider's way and moves itself (a head that has come down on the stage). It stops
+   * him; there is nothing to kick off, and its top is no ledge. */
+  addEncounterWall(box: THREE.Box3): void { this.walls.push(box); this.invisibleWalls.add(box); this.unplantableWalls.add(box); }
   containmentWalls: THREE.Box3[] = []; // closed-course safety barriers; resolved together at corners
   vertBacks: THREE.Box3[] = []; // accepted analytic-pipe backing slabs
   vertBacksSkipped = 0; // exact swept-transition intersections rejected at build time
@@ -4783,8 +4890,13 @@ export class Level {
   private readonly unplantableWalls = new WeakSet<THREE.Box3>();
   /** May a timed wall plant push off this collider? */
   wallPlantSurface(box: THREE.Box3): boolean { return !this.unplantableWalls.has(box); }
+  // Box walls that only hold a course together (`containment`), such as the unseen ones along a side view's line.
+  private readonly boundaryWalls = new WeakSet<THREE.Box3>();
+  /** May a wallride take hold of this collider? */
+  wallRideSurface(box: THREE.Box3): boolean { return !this.boundaryWalls.has(box); }
   cameraLookAhead: number | undefined; // presentation only; lane/input direction stays local
   cameraRig: CustomLevelData["cameraRig"];
+  trampolineCamera: CustomLevelData["trampolineCamera"];
   cameraAirLift: number | undefined; // presentation only; does not change lane/input frames
   skatepark = false;
   /** Shopify skate's board rules (boardRulesPolicy): a stopped board stays
@@ -4792,6 +4904,11 @@ export class Level {
    * off it. A Shopify park always has them; a take recorded before the main
    * game took them replays without. */
   get boardRules(): boolean { return this.parkSurfaces !== undefined || !legacyBoardRulesReplay(); }
+  /** A first-steps course (CustomLevelData.gentle): no trial clock, and deaths are free. */
+  get gentle(): boolean { return this.builtFromData?.gentle === true; }
+  /** A park of our own, laid with parkKit/. Its many cut ledges, and its stairs with rails, showed where the board's
+   * contacts were too coarse; they are finer here (player.ts). Every level built before it is ridden as it was. */
+  get kitPark(): boolean { return this.toonPark !== null; }
   /** A course that holds its rider on the board. Parks let him off it now, so
    * this reads true only in a take recorded before they did. */
   get alwaysSkate(): boolean { return this.mountedStart && !this.boardRules; }
@@ -4801,6 +4918,19 @@ export class Level {
   /** Park and competition levels (and any non-boulder level while Chase Camera is enabled) are filmed
    * by the Shopify park camera: its chase arm on the flat and on foot, BoneMan's wall frame on banks and vert. */
   get parkCamera(): boolean { return (this.skatepark || TUNING.chaseCam > 0.5) && this.boardRules && !this.boulder; }
+  /** Built with the level from its kiteRoute data. */
+  kiteRoute: KiteRoute | null = null;
+  kiteSetPieces: KiteSetPieces | null = null;
+  /** The rider's place along the route, published by the player each step. */
+  kiteDistance = 0;
+  /** A kite route is finished on foot, so its bonus stone is the ordinary one: landed on, not docked with. */
+  get kiteDocksBonus(): boolean { return this.kiteTow && !this.kiteRoute; }
+  syncKiteRoute(at: THREE.Vector3): number {
+    if (!this.kiteRoute) return -1;
+    this.kiteDistance = this.kiteRoute.project(at.x, at.z).d;
+    this.kiteSetPieces?.reset(this.kiteDistance);
+    return this.kiteDistance;
+  }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
@@ -5971,6 +6101,7 @@ export class Level {
     else this.buildJungle(); // "jungle": the enclosed corridor course
     if (this.builtFromData?.encounter === 'titan') this.boss = new TitanEncounter(this, this.root, this.builtFromData);
     else if (this.builtFromData?.encounter === 'gorgon') this.boss = new GorgonEncounter(this, this.root, this.builtFromData);
+    else if (this.builtFromData?.encounter === 'utu-boys') this.boss = new UtuEncounter(this, this.root);
     // Older published Sky Bridge data inherits the native sightline defaults.
     // Explicit atmosphere/material-fog fields can override them; copy/export
     // materializes the effective defaults before assigning a different ID.
@@ -6009,7 +6140,7 @@ export class Level {
     if (this.skateCollectathon && this.gateSpec)
       this.skateCollectathon.entrance(this.root, new THREE.Vector3(this.gateSpec.x, this.gateSpec.y, this.gateSpec.z));
     if (this.hudMode !== "bonus" && this.hudMode !== "hub" && !this.skatepark && !this.boss && !isCompetitionLevel(entry.id)) {
-      if(!this.builtFromData?.emberCourt)this.placeClock(); // exhibition remains free exploration
+      if(!this.builtFromData?.emberCourt&&!this.gentle)this.placeClock(); // exhibition remains free exploration
       this.placeComboOrb(); // optional, explicitly authored secret challenge
     }
     if((isCampaignLevel(entry.id)||entry.id==='codex-lab')&&this.hudMode!=='bonus'&&this.hudMode!=='hub'&&!this.isBossLevel&&!this.skatepark)
@@ -6018,6 +6149,7 @@ export class Level {
     this.jungleAssets?.flush();
     this.cityAssets?.flush();
     if(this.builtFromData?.emberCourt)this.emberCourt=new EmberCourtPresentation(this.root);
+    if(this.builtFromData?.lostBoard)this.lostBoard=new LostBoard(this.root,this.builtFromData.lostBoard);
     if(this.builtFromData?.components.some(c=>c.nm==='Motu / continuous concrete apron'))
       this.motuBeach=new MotuBeachPresentation(this.root,this.builtFromData.components);
     if (this.jungleAtmosphere) {
@@ -6434,7 +6566,7 @@ export class Level {
     // player's crate loop). Metal and '!' switches are in for the opposite
     // reason: they read as a ledge and simply refuse to break.
     const live: Crate[] = [];
-    for (const c of this.crates) if (c.alive && !c.pending) live.push(c);
+    for (const c of this.crates) if (c.alive && !c.pending && !c.held) live.push(c);
     const stableOrder = new Map<Crate, number>();
     for (let i = 0; i < this.crates.length; i++) stableOrder.set(this.crates[i], i);
 
@@ -6621,6 +6753,8 @@ export class Level {
       e.cross = e.axis === "z" ? e.group.position.x : e.group.position.z;
       e.homeX = e.group.position.x;
       e.homeZ = e.group.position.z;
+      if (e.bot) e.bot.floor = this.laneFloor(e);
+      if (e.headStart) this.startEnemyRound(e);
     }
   }
 
@@ -6634,6 +6768,7 @@ export class Level {
    */
   private reconcileCrateColumnGrounds(): void {
     for (const c of this.crates) {
+      if (c.cargo) continue; // (in somebody's arms)
       let bottom = c;
       const visited = new Set<Crate>();
       for (;;) {
@@ -6643,7 +6778,7 @@ export class Level {
         let supportTop = -Infinity;
         const base = bottom.box.min.y;
         for (const candidate of this.crates) {
-          if (candidate === bottom || visited.has(candidate)) continue;
+          if (candidate === bottom || candidate.cargo || visited.has(candidate)) continue;
           const p = bottom.mesh.position;
           const q = candidate.mesh.position;
           if (Math.abs(q.x - p.x) > CRATE_SIZE * .625 || Math.abs(q.z - p.z) > CRATE_SIZE * .625)
@@ -6803,6 +6938,8 @@ export class Level {
   // comes through correct by construction. Authored geometry, scenery and
   // motion retain their component identities so an edit rebuilds their logic.
   private builtFromData: CustomLevelData | null = null;
+  /** His board, while a course has it lying in wait (CustomLevelData.lostBoard). */
+  lostBoard: LostBoard | null = null;
   get desertHeat():readonly DesertHeatPatch[]|undefined {return this.builtFromData?.desertHeat;}
   treehouseStairPath: TreehouseStairPath | null = null;
   private capturedSceneryMeshes: THREE.Mesh[] = [];
@@ -6873,6 +7010,7 @@ export class Level {
         ...(material.side === THREE.DoubleSide ? { doubleSided: true } : {}),
         ...(m.userData.beachSandFriction ? { beachSand: true } : {}),
         ...(m.userData.groundSpeedLimit !== undefined ? { groundSpeedLimit: m.userData.groundSpeedLimit as number } : {}),
+        ...(m.userData.feetOnly ? { feetOnly: true } : {}),
         ...(material.userData.unitySandTileMetres === UNITY_SAND_TILE_METRES ? { materialStyle: "unity-sand", tex: material.userData.texKind ?? "sand" } : {}),
         ...(material.userData.crownQuartz ? { materialStyle: "crown-quartz", tex: "solid" } : {}),
         ...(material.userData.waterSurface ? { materialStyle: material.userData.jungleStream ? "jungle-stream" : "water", tex: ["custard-pool", "waterslide-shallows"].includes(material.userData.texKind) ? material.userData.texKind : "solid", solid: false } : {}),
@@ -7219,7 +7357,7 @@ export class Level {
     if (c.beachSand) mesh.userData.beachSandFriction = true;
     if (c.edgeGrinding === false) mesh.userData.edgeGrinding = false;
     if (c.solidSides) mesh.userData.solidSides = true;
-    if (c.invisible) {
+    if (c.invisible || (c.paint !== undefined && this.builtFromData?.toonPark)) { // (toonPark.ts draws what is painted)
       mesh.visible = false;
       mesh.userData.editorGhost = true;
     }
@@ -7412,6 +7550,7 @@ export class Level {
             iceGrip: m.userData.iceGrip as number | undefined,
             slipGravity: m.userData.slipGravity as number | undefined,
             groundSpeedLimit: m.userData.groundSpeedLimit as number | undefined,
+            feetOnly: m.userData.feetOnly === true ? true : undefined,
             ...edgeInfo(m),
           });
         }
@@ -7665,7 +7804,7 @@ export class Level {
       // This switch is a gameplay invariant derived from the Nitro set and
       // finish gate. Capturing it would freeze an old gate-relative position
       // into a hand-built level copy, then leave stale duplicates after edits.
-      if (cr.systemicEndNitroBang) continue;
+      if (cr.systemicEndNitroBang || cr.cargo) continue; // (a cargo bot's box is part of the bot)
       const kind = cr.empty ? "empty" : cr.nitroBang
         ? "nitrobang"
         : cr.nitro
@@ -7674,7 +7813,7 @@ export class Level {
             ? "bouncy"
             : cr.metalBounce
               ? "metalbounce"
-              : cr.metal
+              : cr.metal && !cr.strapped
                 ? "metal"
                 : cr.tnt
                   ? "tnt"
@@ -7701,6 +7840,7 @@ export class Level {
         ],
         kind: kind === "wood" ? "wood" : (kind as CustomComponent["kind"]),
         outline: cr.wasOutline || undefined,
+        strapped: cr.strapped || undefined,
         invisible: cr.concealed || undefined,
         grp: gids[0],
       });
@@ -7708,6 +7848,11 @@ export class Level {
     for (const e of this.enemies) {
       const range = r2(Math.abs((e.x1 - e.x0) / 2));
       const foe = e.kind !== "grunt" ? e.kind : undefined;
+      const round = {
+        wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined,
+        carry: e.cargo ? carriedKind(e.cargo) : undefined,
+        amp: e.fish ? r2(e.fish.top - e.fish.water) : undefined,
+      };
       C.push(
         e.axis === "z"
           ? {
@@ -7722,6 +7867,7 @@ export class Level {
               terrainSupports: e.terrainSupports || undefined,
               foe,
               yaw: 90,
+              ...round,
             }
           : {
               t: "enemy",
@@ -7734,6 +7880,7 @@ export class Level {
               speed: r2(e.speed),
               terrainSupports: e.terrainSupports || undefined,
               foe,
+              ...round,
             },
       );
     }
@@ -7991,6 +8138,7 @@ export class Level {
       ...(view.cameraKeepDistance !== undefined ? { cameraKeepDistance: view.cameraKeepDistance } : {}),
       ...(view.cameraTelephoto ? { cameraTelephoto: true } : {}),
       ...(view.cameraFollowTargetHeight !== undefined ? { cameraFollowTargetHeight: view.cameraFollowTargetHeight } : {}),
+      ...(view.cameraFollowLead !== undefined ? { cameraFollowLead: view.cameraFollowLead } : {}),
       ...(view.cameraIntroDistance !== undefined ? { cameraIntroDistance: view.cameraIntroDistance } : {}),
     });
     // CAMERA LANE. The rig and the control frame ease along this spine, so a
@@ -8035,6 +8183,7 @@ export class Level {
       cameraAirLift: this.cameraAirLift,
       cameraLookAhead: this.cameraLookAhead,
       ...(this.cameraRig ? {cameraRig:{...this.cameraRig}} : {}),
+      ...(this.trampolineCamera ? {trampolineCamera:{...this.trampolineCamera}} : {}),
       ...(this.capturedOceanSpec ? { ocean: JSON.parse(JSON.stringify(this.capturedOceanSpec)) as CustomOceanData } : {}),
       ...(this.capturedShoreFoam ? {shoreFoam:structuredClone(this.capturedShoreFoam)} : {}),
       ledgeAssist: this.ledgeAssist > 0 ? r2(this.ledgeAssist) : undefined,
@@ -8120,6 +8269,7 @@ export class Level {
         extendUnityTails: spec.extendTails,
         horizonMode: spec.horizonMode,
         horizonOffset: spec.horizonOffset,
+        swell: spec.swell,
         ribbonDirection: spec.ribbonDirection && [spec.ribbonDirection[0]*cosine+spec.ribbonDirection[1]*sine,
           -spec.ribbonDirection[0]*sine+spec.ribbonDirection[1]*cosine],
         ribbonFocus: spec.ribbonFocus && spec.ribbonDirection && spec.ribbonFocus.map(n=>n+
@@ -8210,6 +8360,10 @@ export class Level {
     this.cameraAirLift = data.cameraAirLift;
     this.cameraLookAhead = data.cameraLookAhead;
     this.cameraRig = data.cameraRig ? {...data.cameraRig} : undefined;
+    this.trampolineCamera = data.trampolineCamera ? {...data.trampolineCamera} : undefined;
+    this.kiteRoute = data.kiteTow && data.kiteRoute ? new KiteRoute(data.kiteRoute) : null;
+    this.kiteSetPieces = null;
+    this.kiteDistance = this.kiteRoute?.project(data.spawn[0], data.spawn[2]).d ?? 0;
     this.minefields = data.minefields?.length ? new Minefields(data.minefields) : null;
     this.killY = data.killY;
     this.fallRecoveryDrop = data.fallRecoveryDrop;
@@ -8233,6 +8387,7 @@ export class Level {
     this.buildCustomComponents(data);
     if (data.shopifyPark) this.shopifyPark = new ShopifyParkLevel(this, this.root, data.shopifyPark);
     if (data.shopifySet) this.shopifySet = new ShopifySet(this.root, data, data.shopifySet);
+    if (data.toonPark) this.toonPark = new ToonPark(this, this.root, data, data.toonPark, EDITOR_BUILD);
     if (!EDITOR_BUILD) {
       this.carlisleCones=createCarlisleCones(this.root,data);
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
@@ -8279,6 +8434,7 @@ export class Level {
           });
         }
       }
+      if (surface.feetOnly) for (let g=groundBefore;g<this.groundMeshes.length;g++) this.groundMeshes[g].userData.feetOnly=true;
       if (surface.groundSpeedLimit !== undefined) for (let g=groundBefore;g<this.groundMeshes.length;g++) {
         this.groundMeshes[g].userData.groundSpeedLimit=surface.groundSpeedLimit;
         // Slow ground painted as goo is STICKY: the same pace, and it holds on to what leaves it (stickyGoo.ts).
@@ -8286,6 +8442,7 @@ export class Level {
       }
       if(!surface.invisible)for(let w=wallBefore;w<this.walls.length;w++)this.worldWallSources.set(this.walls[w],surface);
       else for(let w=wallBefore;w<this.walls.length;w++)this.unplantableWalls.add(this.walls[w]);
+      if(surface.containment)for(let w=wallBefore;w<this.walls.length;w++)this.boundaryWalls.add(this.walls[w]);
       if(surface.t==='decor'&&surface.scenerySolid===false){this.groundMeshes.splice(groundBefore);this.walls.splice(wallBefore);}
       if (surface.tex === 'waterslide-fiberglass' && ['platform','crumble','mover'].includes(surface.t) && !surface.pts && !surface.dkind) {
         for (let g=groundBefore;g<this.groundMeshes.length;g++) {
@@ -8423,6 +8580,7 @@ export class Level {
         if (!belongs) return;
         buildTagged(i, () => {
           if (!EDITOR_BUILD && isCarlisleShipyard(data) && isCarlisleMassing(c)) return;
+          if (data.toonPark && (EDITOR_BUILD ? c.t === "mesh" && c.paint !== undefined : toonParkTakes(c))) return; // (toonPark.ts builds these)
           const tinted = (
             fallback: THREE.MeshLambertMaterial,
           ): THREE.MeshLambertMaterial =>
@@ -9034,6 +9192,7 @@ export class Level {
             }
             this.rails[this.rails.length-1].coping = c.coping === true;
             this.rails[this.rails.length-1].trip = c.trip === true;
+            if (c.wobble !== undefined) this.rails[this.rails.length-1].wobble = c.wobble;
             this.rails[this.rails.length-1].object.userData.sourceName = c.nm;
             if(c.dkind === "citydeck" || c.dkind === "cityutilitypole"){const rail=this.rails[this.rails.length-1];rail.object.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh){mesh.geometry.dispose();}});rail.object.clear();rail.object.userData.cityRail=true;rail.object.add(cityRailVisual(rail.points,c.dkind === "cityutilitypole"));}
             if (c.dkind === "nightrockridge") {
@@ -9194,6 +9353,7 @@ export class Level {
                 concealed: c.kind === "nitro" && c.invisible === true,
                 currentLayout: data.crateLayoutRevision === 1,
                 noAuto: true, // the data already carries the fruit crate
+                strapped: c.strapped && (c.kind ?? 'wood') === 'wood',
               },
             );
             if(c.dkind==='bw-steel-block'&&c.kind==='metal'){
@@ -9213,6 +9373,7 @@ export class Level {
             });
           } else if (c.t === "checkpoint") {
             this.checkpoint(c.p[1], c.p[2], c.p[0], data.crateLayoutRevision === 1);
+            this.checkpoints[this.checkpoints.length - 1].boards = c.boards === true;
           } else if (c.t === "enemy") {
             if (c.kookRole !== undefined) return; // Also reject retired actors in direct source fixtures.
             const r = c.range ?? 5;
@@ -9220,6 +9381,10 @@ export class Level {
             // yaw 90/270 turns the patrol onto the Z axis (the walk is
             // axis-bound; the editor exposes it as a patrol-direction toggle)
             const eYaw = (((c.yaw ?? 0) % 360) + 360) % 360;
+            const options: EnemyOptions = {
+              terrainSupports: c.terrainSupports, tribal: c.tex === "tribal-weave", aloft: c.aloft,
+              wake: c.wake, phase: c.phase, cycle: c.cycle, leap: c.amp, carry: c.carry,
+            };
             if (eYaw % 180 >= 45 && eYaw % 180 < 135) {
               this.enemy(
                 c.p[2] - r,
@@ -9229,7 +9394,7 @@ export class Level {
                 c.speed ?? 3,
                 "z",
                 foe,
-                c.terrainSupports,c.tex==='tribal-weave',
+                options,
               );
             } else {
               this.enemy(
@@ -9240,7 +9405,7 @@ export class Level {
                 c.speed ?? 3,
                 "x",
                 foe,
-                c.terrainSupports,c.tex==='tribal-weave',
+                options,
               );
             }
           } else if (c.t === "grindosaurus") {
@@ -9408,6 +9573,7 @@ export class Level {
               ...(c.cameraKeepDistance !== undefined ? {cameraKeepDistance:c.cameraKeepDistance} : {}),
               ...(c.cameraTelephoto ? {cameraTelephoto:true} : {}),
               ...(c.cameraFollowTargetHeight !== undefined ? {cameraFollowTargetHeight:c.cameraFollowTargetHeight} : {}),
+              ...(c.cameraFollowLead !== undefined ? {cameraFollowLead:c.cameraFollowLead} : {}),
               ...(c.cameraIntroDistance !== undefined ? {cameraIntroDistance:c.cameraIntroDistance} : {})});
             const marker=new THREE.Mesh(new THREE.BoxGeometry(...c.s),new THREE.MeshBasicMaterial({color:0x52d7ed,wireframe:true,transparent:true,opacity:.3}));
             marker.position.fromArray(c.p);marker.rotation.y=THREE.MathUtils.degToRad(c.yaw??0);
@@ -9448,6 +9614,8 @@ export class Level {
             pad.userData.speedPadSpeed = Math.max(0.1, c.speed ?? 48);
             pad.userData.speedPadHold = Math.max(0.05, c.cycle ?? 3.9);
             pad.userData.speedPadId = i + 1;
+            pad.userData.speedPadBoards = c.boards === true;
+            pad.userData.speedPadYaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
           } else if (c.t === "trickgate") {
             this.buildTrickGate(c);
           } else if (c.t === "trickrail") {
@@ -9519,6 +9687,11 @@ export class Level {
       const id=data.components[rail.object.userData.editorIdx]?.minefieldTrap;
       if(id!==undefined)this.minefields.trappedRails.push({rail,id});
     }
+    if(data.kiteRoute?.setPieces?.length&&!EDITOR_BUILD){
+      this.kiteSetPieces=new KiteSetPieces(this.root,data.kiteRoute.setPieces,
+        object=>data.components[object.userData.editorIdx as number]?.grp,()=>!this.root.parent);
+      this.kiteSetPieces.reset(this.kiteDistance);
+    }
     if(data.boulderChase){
       const spec=data.boulderChase,start=spec.path[0],stones:Stone[]=[];
       for(let i=0;i<1+(spec.shelters?.length??0);i++){
@@ -9588,6 +9761,7 @@ export class Level {
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
     this.shopifyPark?.dispose();this.shopifyPark=null;
     this.shopifySet?.dispose();this.shopifySet=null;
+    this.toonPark?.dispose();this.toonPark=null;
     this.tribalTrampolines?.dispose();this.tribalTrampolines=null;
     this.ropeTrampolines?.dispose();this.ropeTrampolines=null;
     this.shopifyTrampolines?.dispose();this.shopifyTrampolines=null;
@@ -9609,6 +9783,7 @@ export class Level {
     this.blockworksSurfaces?.dispose();this.blockworksSurfaces=null;
     this.blockworksAssets?.dispose();this.blockworksAssets=null;
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
+    this.lostBoard = null;
     this.emberCourt?.dispose();this.emberCourt=null;
     const preservedGeometry = new Set<THREE.BufferGeometry>();
     const preservedMaterials = new Set<THREE.Material>();
@@ -9752,7 +9927,7 @@ export class Level {
     // checkpoints are its rounds' starts, banked by the encounter and never
     // broken, so they stay out of it as well.
     const boxes = this.crates.filter(
-      (c) => !c.bang && !c.nitroBang && !c.metalBounce && !c.metal,
+      (c) => !c.bang && !c.nitroBang && !c.metalBounce && (!c.metal || c.strapped),
     ).length;
     return boxes + (this.runMode ? 0 : (this.boss ? 0 : this.checkpoints.length) + this.bonusCrateTotal);
   }
@@ -9956,7 +10131,7 @@ export class Level {
 
   consumeBonusLanding(position:THREE.Vector3,state:{enabled:boolean;grounded:boolean;jump:boolean;rising:boolean}):boolean {
     const platform=this.bonusPlatform;if(!platform)return false;
-    if(this.kiteTow){
+    if(this.kiteDocksBonus){
       const enter=this.kiteBonusEntry&&state.enabled&&!this.timeTrial&&!platform.locked&&platform.group.visible;
       this.kiteBonusEntry=false;return enter;
     }
@@ -9970,7 +10145,7 @@ export class Level {
 
   get kiteBonusPad():KiteBonusFrame|null {
     const p=this.bonusPlatform;
-    return this.kiteTow&&p&&!p.locked&&!this.timeTrial&&p.group.visible?kiteBonusFrame(p.group):null;
+    return this.kiteDocksBonus&&p&&!p.locked&&!this.timeTrial&&p.group.visible?kiteBonusFrame(p.group):null;
   }
   catchKiteBonus(previous:THREE.Vector3,position:THREE.Vector3):KiteBonusFrame|null {
     const pad=this.kiteBonusPad,p=this.bonusPlatform;if(!pad||!p)return null;
@@ -9984,7 +10159,7 @@ export class Level {
   /** Steep circular sides block running without adding square invisible corners. */
   resolveBonusPlatformContact(previous:THREE.Vector3,position:THREE.Vector3,half:{x:number;y:number;z:number},normal:THREE.Vector3):boolean {
     const p=this.bonusPlatform;if(!p||this.timeTrial||!p.group.visible)return false;
-    if(this.kiteTow)return false; // automatic front contact is owned by the dock
+    if(this.kiteDocksBonus)return false; // automatic front contact is owned by the dock
     const center=p.group.position,top=center.y+BONUS_PLATFORM_HEIGHT;
     if(position.y>=top-.025||position.y+half.y*2<center.y)return false;
     let dx=position.x-center.x,dz=position.z-center.z,d=Math.hypot(dx,dz);
@@ -9997,7 +10172,7 @@ export class Level {
   bonusReturnPoint(completed = true): THREE.Vector3 {
     // Forward-only kite travel needs a new approach after a failed bonus.
     // Align with the pad, with room to start the tow or steer around it again.
-    if (!completed && this.kiteTow && this.bonusPlatform)
+    if (!completed && this.kiteDocksBonus && this.bonusPlatform)
       return this.bonusPlatform.basePoint.clone().add(new THREE.Vector3(0, .1, 16));
     return this.bonusPlatform?.returnPoint.clone() ?? this.spawnPos.clone();
   }
@@ -10694,12 +10869,15 @@ export class Level {
 
   update(dt: number): void {
     this.motuBeach?.update(this.standingWaterClock.value);
+    this.lostBoard?.update(dt, this.playerPos);
     this.rainWeather?.update(dt);
     this.minefields?.update(dt);
+    this.kiteSetPieces?.update(dt,this.kiteDistance);
     this.carlisleCones?.update(dt,this.playerPos);
     this.carlisleShipyard?.update(dt,this.playerPos);
     this.shopifyPark?.update(dt);
     this.shopifySet?.update(dt);
+    this.toonPark?.update(dt);
     this.tribalTrampolines?.update(dt);
     this.ropeTrampolines?.update(dt);
     this.shopifyTrampolines?.update(dt);
@@ -11499,7 +11677,7 @@ export class Level {
     // way down. A level with a few hundred crates would otherwise pay for the
     // whole n^2 sweep every frame to discover that nothing moved.
     let live = 0;
-    for (const c of this.crates) if (c.alive && !c.pending) live++;
+    for (const c of this.crates) if (c.alive && !c.pending && !c.held) live++;
     const changed = live !== this.settleLiveCrates;
     this.settleLiveCrates = live;
     if (!changed && this.settleFalling === 0) return;
@@ -11515,7 +11693,7 @@ export class Level {
       base: crate.box.min.y,
       top: crate.box.max.y,
       fallVel: crate.fallVel,
-      solid: crate.alive && !crate.pending,
+      solid: crate.alive && !crate.pending && !crate.held,
     }));
     const plans: {
       crate: Crate;
@@ -11833,8 +12011,23 @@ export class Level {
 
   killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp", stompView?: THREE.Vector3): boolean {
     if(!enemy.alive)return false;
+    // A landing on a marlin's back only sends it home.
+    if (cause === "stomp" && enemy.fish) {
+      playEnemySound(enemy, "recover", this.playerPos);
+      return bonkLeaper(enemy);
+    }
     enemy.alive = false;
     enemy.attackBox?.makeEmpty();
+    const held = dropBox(enemy);
+    if (held) {
+      // What it held falls from where it is; over nothing it falls where the bot stood, so that nobody loses it. Dropped, a TNT burns.
+      const at = held.mesh.position, under = this.nearbyFloorY(at.x, at.z, enemy.baseY);
+      if (under === null || Math.abs(under - enemy.baseY) > .3) {
+        at.x = enemy.group.position.x; at.z = enemy.group.position.z;
+        held.box.setFromCenterAndSize(at, new THREE.Vector3(CRATE_SIZE, CRATE_SIZE, CRATE_SIZE));
+      }
+      this.settleLiveCrates = -1; this.lightFuse(held);
+    }
     // A defeated turret is no longer a visible/legible source. Its already-
     // fired orange orbs must not keep attacking from nowhere for 3.4 seconds.
     this.clearProjectilesFrom(enemy);
@@ -11886,6 +12079,7 @@ export class Level {
       return true;
     }
     if(isTribalGuardian(enemy)){enemy.state='defeated';enemy.stateT=0;}
+    const pays = !enemy.fish || endLeaper(enemy);
     if (fling) {
       // ping away instead of popping; update() flies it into whatever lines up
       enemy.flungVel = fling.clone();
@@ -11900,7 +12094,7 @@ export class Level {
       enemy.defeatedT = 0;
       playEnemySound(enemy, "defeat", this.playerPos);
     }
-    return true;
+    return pays;
   }
 
   /** The stomped crab keeps its X-eye model throughout the ordinary tumble. */
@@ -11976,6 +12170,7 @@ export class Level {
       savedPending: this.crates.map(c => !!c.pending),
       savedBangUsed: this.crates.map(c => !!c.bangUsed),
       savedHitsRemaining: this.crates.map(c => c.hitsRemaining),
+      savedFuse: legacyCheckpointFuseReplay() ? undefined : this.crates.map(c => c.fuse),
       savedSpinBridges: this.spinBridges.map(bridge => bridge.activated),
       savedCratesBroken: cratesBroken,
       savedFruit: fruit,
@@ -12044,6 +12239,7 @@ export class Level {
     this.crateEffects.clear();
     this.breakableScenery.reset(hard);
     if (hard) for (const can of this.trashcans) can.reset();
+    if (hard) this.lostBoard?.reset();
     // Hard reset restores the committed crystal baseline and clears any
     // materialized run-local gem; a soft death keeps current-run pickups.
     if (hard) {
@@ -12098,6 +12294,9 @@ export class Level {
           ? (cpSnap.savedHitsRemaining?.[i] ?? 5)
           : undefined;
         this.restoreCrateHome(c);
+        // A TNT he had lit before he banked goes on burning, and takes what it would have taken: it was his already.
+        // (Not one beside the place he comes back to, nor one that is in a robot's arms again.)
+        if (c.alive && !c.cargo && c.mesh.position.distanceTo(cpSnap.spawnPos) > CHECKPOINT_FUSE_CLEAR) c.fuse = cpSnap.savedFuse?.[i];
         this.restoreTntFace(c);
         this.restoreMultiHitFace(c);
         this.setCratePending(c, cpSnap.savedPending?.[i] ?? !!c.pending);
@@ -12920,7 +13119,7 @@ export class Level {
     const group = new THREE.Group();
     group.name = "bonus platform";
     group.position.set(x, deckY, z);
-    if(this.kiteTow){group.position.y+=1.8;group.rotation.x=KITE_BONUS_TILT;}
+    if(this.kiteDocksBonus){group.position.y+=1.8;group.rotation.x=KITE_BONUS_TILT;}
     const baseMaterial = new THREE.MeshLambertMaterial({visible:false});
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(1.52,1.52,.12,32),
@@ -12930,7 +13129,7 @@ export class Level {
     base.name = "bonus platform deck";
     base.userData.edgeGrinding = false;
     group.add(base);
-    if(!this.kiteTow)this.groundMeshes.push(base);
+    if(!this.kiteDocksBonus)this.groundMeshes.push(base);
     this.root.add(group);
     this.bonusPlatform = {
       basePoint:new THREE.Vector3(x,deckY,z),
@@ -17702,7 +17901,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
 
@@ -18747,7 +18946,7 @@ export class Level {
       | "empty"
       | "bang"
       | "nitrobang",
-    opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean },
+    opts?: { outline?: boolean; groupIds?: number[]; noAuto?: boolean; concealed?: boolean; currentLayout?: boolean; strapped?: boolean },
   ): void {
     const concealed = kind === "nitro" && opts?.concealed === true;
     const size = CRATE_SIZE;
@@ -18818,6 +19017,7 @@ export class Level {
     let stackGround: number | undefined; // column floor, inherited from below
     const columnReach = (opts?.currentLayout ? CRATE_SIZE : LEGACY_CRATE_SIZE) * .625;
     for (const other of this.crates) {
+      if (other.cargo) continue;
       const p = other.mesh.position;
       if (Math.abs(p.x - x) < columnReach && Math.abs(p.z - z) < columnReach) {
         const top = other.box.max.y - (other.mesh.userData.crateLayoutRevision === 1 ? 0 : CRATE_SIZE - LEGACY_CRATE_SIZE);
@@ -18898,6 +19098,11 @@ export class Level {
       nitroBang: kind === "nitrobang",
       groupIds: opts?.groupIds,
     };
+    if (opts?.strapped) {
+      entry.strapped = entry.metal = true;
+      mesh.add(crateStraps(size));
+      this.strappedCrates.push(entry);
+    }
     mesh.visible = !concealed || EDITOR_BUILD;
     // OUTLINE state: keep the true face stashed and show a pass-through ghost
     // shell. A grouped '!' switch swaps the real thing in; resets re-ghost it.
@@ -19688,6 +19893,13 @@ export class Level {
     this.glimmerBurst(c.group.position, 0xc83af0);
   }
 
+  /** He has his board back. */
+  takeLostBoard(): void {
+    if (!this.lostBoard?.waiting) return;
+    this.glimmerBurst(this.lostBoard.position.clone().setY(this.lostBoard.position.y + .9), 0xffd76a);
+    this.lostBoard.take();
+  }
+
   /**
    * Project durable campaign ownership into this live Level without pickup
    * VFX, sound, or score. Main calls this after hard run setup; reset() then
@@ -19951,7 +20163,7 @@ export class Level {
       if (on && index >= 0) {
         bonus.groundIndex = index;
         this.groundMeshes.splice(index, 1);
-      } else if (!on && index < 0 && !this.kiteTow) {
+      } else if (!on && index < 0 && !this.kiteDocksBonus) {
         this.groundMeshes.splice(Math.min(bonus.groundIndex, this.groundMeshes.length), 0, bonus.ground);
       }
     }
@@ -20312,22 +20524,24 @@ export class Level {
     speed: number,
     axis: "x" | "z" = "x",
     kind: EnemyKind = "grunt",
-    terrainSupports=false,tribal=false,
+    options: EnemyOptions = {},
   ): void {
+    const { terrainSupports = false, tribal = false } = options;
     const visual = this.enemyGroup(kind,tribal);
     const { group, body } = visual;
     // snap to real ground (wavy jungle floors), then remember it for resets
     const mid = (a0 + a1) / 2;
     const gx = axis === "z" ? cross : mid;
     const gz = axis === "z" ? mid : cross;
-    const gy = this.enemyRestSurface(gx, gz, deckY);
+    const aloft = options.aloft === true || kind === "leaper"; // (a marlin has the sea under it, and nothing else)
+    const gy = aloft ? deckY : this.enemyRestSurface(gx, gz, deckY);
     group.position.set(gx, gy, gz);
     group.userData.baseY = gy;
     // sentry/spinner are stationary — collapse the patrol span so they hold post
     if (kind === "sentry" || kind === "spinner") {
       a0 = a1 = mid;
     }
-    this.enemies.push({
+    const enemy: Enemy = {
       group,
       box: new THREE.Box3(),
       alive: true,
@@ -20350,7 +20564,45 @@ export class Level {
       meleeKill: true,
       touchHurt: true,
       spinRecoil: false,
-    });
+      wake: options.wake,
+      asleep: options.wake !== undefined,
+      headStart: options.phase,
+      cycle: options.cycle,
+      aloft: options.aloft,
+    };
+    this.enemies.push(enemy);
+    if (kind === "leaper") enemy.fish = newLeaper(deckY, options.leap ?? LEAPER.depth, options.cycle ?? LEAPER.cycle);
+    if (kind === "carrier") {
+      enemy.bot = newCarrier([a0, a1]);
+      const carry = options.carry ?? "wood";
+      this.crate(gx, gy + CARRIER.lift, gz, carry === "wood" ? undefined : carry, { noAuto: true, currentLayout: true });
+      enemy.cargo = this.crates[this.crates.length - 1];
+      enemy.cargo.cargo = enemy.cargo.held = true;
+      enemy.group.rotation.y = axis === "z" ? 0 : Math.PI / 2;
+      carryBox(enemy, true);
+    }
+  }
+
+  /** Shoved back, a cargo bot goes no further than the next wall, box or step up. */
+  private stopsCarrier(e: Enemy): boolean {
+    const {box, size, ahead} = CARRIER_BODY, middle = ahead.ray.origin.copy(e.group.position).setY(e.baseY + .9);
+    box.setFromCenterAndSize(middle, size);
+    if (this.walls.some(wall => wall.intersectsBox(box))) return true;
+    if (this.crates.some(c => c.alive && !c.pending && !c.held && c.box.intersectsBox(box))) return true;
+    ahead.ray.direction.set(0, 0, 0)[e.axis === "z" ? "z" : "x"] = Math.sign(e.bot!.away) || 1;
+    ahead.far = size.x / 2 + .03;
+    return ahead.intersectObjects(this.groundMeshes, false).length > 0;
+  }
+  /** How far a cargo bot could be shoved along its lane before the floor ends (m, along its axis). */
+  private laneFloor(e: Enemy): [number, number] {
+    const key = e.axis === "z" ? "z" : "x", at = e.group.position.clone(), ends: [number, number] = [e.x0, e.x1];
+    for (const side of [0, 1]) for (let far = .25; far <= 12; far += .25) {
+      at[key] = ends[side] + (side ? .25 : -.25);
+      const floor = this.nearbyFloorY(at.x, at.z, e.baseY);
+      if (floor === null || Math.abs(floor - e.baseY) > .3) break;
+      ends[side] = at[key];
+    }
+    return ends;
   }
 
   private enemyStartState(kind: EnemyKind): string {
@@ -20359,6 +20611,7 @@ export class Level {
     if (kind === "floater") return "hover";
     if (kind === "sentry") return "track";
     if (kind === "spinner") return "out";
+    if (kind === "leaper") return "under";
     return "patrol";
   }
 
@@ -20382,7 +20635,28 @@ export class Level {
     resetEnemySounds(e);
     e.spinKill = e.stompKill = e.meleeKill = e.touchHurt = true;
     e.spinRecoil = false;
+    this.startEnemyRound(e);
+  }
 
+  /** Puts an enemy at the start of its round: asleep, if it waits for him, and otherwise as far into it as it was authored. */
+  private startEnemyRound(e: Enemy): void {
+    e.asleep = e.wake !== undefined;
+    e.roundT = e.cycle && e.kind === "sentry" ? 0 : undefined; // (one that was given a round fires at the end of it, the first time too)
+    if (e.bot) {
+      e.bot = newCarrier(e.bot.floor);
+      e.group.rotation.y = e.axis === "z" ? 0 : Math.PI / 2;
+      if (e.cargo) { e.cargo.held = true; e.bot.had = e.cargo.alive; }
+      carryBox(e, true);
+    }
+    if (e.fish) e.fish = newLeaper(e.fish.top, e.fish.top - e.fish.water, e.fish.cycle);
+    if (e.headStart) {
+      // What it has behind it when the round begins it did with nobody near: so it begins alike wherever he has fallen.
+      const he = this.playerPos.clone();
+      this.playerPos.set(e.group.position.x, e.group.position.y + 1000, e.group.position.z);
+      for (let n = Math.round(e.headStart / CONST.fixedStep); n > 0; n--) this.stepEnemy(e, CONST.fixedStep);
+      this.playerPos.copy(he);
+    }
+    carryBox(e, true);
   }
 
   // Facing yaw for an axis-bound walker given travel direction.
@@ -20432,6 +20706,7 @@ export class Level {
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
       const beforeX = e.group.position.x, beforeZ = e.group.position.z;
+      if (!e.alive && e.fish && awaitLeaper(e, dt)) this.nextLeaper(e);
       if (!e.alive) {
         if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
         if (isTribalGuardian(e) || e.roast || e.shell || e.crabCarcass || e.state === "shell-flung" || e.state === "crab-carcass-flung") e.stateT += dt;
@@ -20444,60 +20719,10 @@ export class Level {
         continue;
       }
       const beforeAlong = this.enemyAlong(e);
-      // grunt defaults — each kind tweaks what differs
-      e.spinKill = true;
-      e.stompKill = true;
-      e.meleeKill = true;
-      e.touchHurt = true;
-      e.spinRecoil = false;
-      let boxW = 1.3,
-        boxH = 1.1,
-        cy = 0.55;
-      switch (e.kind) {
-        case "moa":
-          stepMoa(e, dt, this.playerPos);
-          boxW = 1.65; boxH = 2.95; cy = 1.475;
-          break;
-        case "grunt":
-          if(isTribalGuardian(e)){
-            stepTribalGuardian(e,dt);boxW=TRIBAL_GUARDIAN.width;boxH=TRIBAL_GUARDIAN.height;cy=boxH/2;
-          }else this.patrolStep(e, dt);
-          break;
-        case "spiker":
-          this.patrolStep(e, dt);
-          e.stompKill = false; // land on the spikes = you take the hit
-          break;
-        case "turtle":
-          this.patrolStep(e, dt, 0.7);
-          boxH = 0.9;
-          cy = 0.42;
-          break;
-        case "charger":
-          this.chargerStep(e, dt);
-          boxW = 1.45 * BULL.sizeMultiplier;
-          boxH *= BULL.sizeMultiplier;
-          cy *= BULL.sizeMultiplier;
-          break;
-        case "hopper":
-          this.hopperStep(e, dt);
-          break;
-        case "floater":
-          this.floaterStep(e, dt);
-          e.stompKill = false; // it flies above your feet — spin it down
-          cy = 0.05;
-          break;
-        case "sentry":
-          this.sentryStep(e, dt);
-          boxW = 1.05;
-          boxH = 1.15;
-          cy = 0.6;
-          break;
-        case "spinner":
-          this.spinnerStep(e, dt);
-          boxW = e.state === "out" ? 2.1 : 0.8;
-          cy = 0.55;
-          break;
-      }
+      if (e.asleep && e.homePosition!.distanceToSquared(this.playerPos) < e.wake! ** 2) e.asleep = false;
+      const { state, stateT, dir } = e;
+      const [boxW, boxH, cy] = this.stepEnemy(e, e.asleep ? 0 : dt);
+      if (e.asleep) { e.state = state; e.stateT = stateT; e.dir = dir; } // (some change their minds at the sight of him, and need no time for it)
       if(e.terrainSupports&&(beforeX!==e.group.position.x||beforeZ!==e.group.position.z)){
         // Keep the existing hop/hover arc relative to the measured floor.
         // At unsupported patrol ends turn back instead of walking over a gap.
@@ -20516,9 +20741,96 @@ export class Level {
           e.group.position.y + cy,
           e.group.position.z,
         ),
-        new THREE.Vector3(boxW, boxH, boxW),
+        e.fish ? leaperBox(e, new THREE.Vector3()) : new THREE.Vector3(boxW, boxH, boxW),
       );
+      // Shoved out over the edge with its last strength, a cargo bot goes overboard.
+      if (e.state === "overboard") {
+        const over = new THREE.Vector3(0, 2.5, 0);
+        over[e.axis === "z" ? "z" : "x"] = e.bot!.away * 5;
+        this.killEnemy(e, over);
+      }
     }
+  }
+
+  /** Another marlin takes the place of the one he has beaten, in the same round. */
+  private nextLeaper(e: Enemy): void {
+    const round = e.fish!;
+    e.alive = e.group.visible = true;
+    e.flungT = undefined; e.flungVel = undefined;
+    if (e.homePosition) e.group.position.copy(e.homePosition);
+    this.resetEnemyVisual(e);
+    e.fish = round; e.asleep = false; e.state = "under";
+  }
+
+  /** One step of an enemy's own round. Returns the width, height and middle (over its foot) of its box. */
+  private stepEnemy(e: Enemy, dt: number): [number, number, number] {
+    // grunt defaults — each kind tweaks what differs
+    e.spinKill = true;
+    e.stompKill = true;
+    e.meleeKill = true;
+    e.touchHurt = true;
+    e.spinRecoil = false;
+    let boxW = 1.3,
+      boxH = 1.1,
+      cy = 0.55;
+    switch (e.kind) {
+      case "moa":
+        stepMoa(e, dt, this.playerPos);
+        boxW = 1.65; boxH = 2.95; cy = 1.475;
+        break;
+      case "grunt":
+        if(isTribalGuardian(e)){
+          stepTribalGuardian(e,dt);boxW=TRIBAL_GUARDIAN.width;boxH=TRIBAL_GUARDIAN.height;cy=boxH/2;
+        }else this.patrolStep(e, dt);
+        break;
+      case "spiker":
+        this.patrolStep(e, dt);
+        e.stompKill = false; // land on the spikes = you take the hit
+        break;
+      case "turtle":
+        this.patrolStep(e, dt, 0.7);
+        boxH = 0.9;
+        cy = 0.42;
+        break;
+      case "charger":
+        this.chargerStep(e, dt);
+        boxW = 1.45 * BULL.sizeMultiplier;
+        boxH *= BULL.sizeMultiplier;
+        cy *= BULL.sizeMultiplier;
+        break;
+      case "hopper":
+        this.hopperStep(e, dt);
+        break;
+      case "floater":
+        this.floaterStep(e, dt);
+        e.stompKill = false; // it flies above your feet — spin it down
+        cy = 0.05;
+        break;
+      case "sentry":
+        this.sentryStep(e, dt);
+        boxW = 1.05;
+        boxH = 1.15;
+        cy = 0.6;
+        break;
+      case "spinner":
+        this.spinnerStep(e, dt);
+        boxW = e.state === "out" ? 2.1 : 0.8;
+        cy = 0.55;
+        break;
+      case "carrier": {
+        const key = e.axis === "z" ? "z" : "x", was = e.group.position[key];
+        stepCarrier(e, dt, this.playerPos);
+        if (e.state === "reel" && e.group.position[key] !== was && this.stopsCarrier(e)) e.group.position[key] = was;
+        carryBox(e);
+      }
+        boxW = CARRIER.width; boxH = CARRIER.height; cy = boxH / 2;
+        break;
+      case "leaper":
+        stepLeaper(e, dt);
+        cy = 0;
+        break;
+    }
+    return [boxW, boxH, cy];
   }
 
   private updateEnemyVisual(e: Enemy, dt: number, speed: number): void {
@@ -20529,6 +20841,10 @@ export class Level {
       alive: e.alive, flung: e.flungT !== undefined,
       shellBounceTime: e.shell?.bounceT,
       crabCarcassYaw: e.crabCarcassYaw,
+      holding: e.cargo ? e.cargo.alive && e.cargo.held === true : undefined,
+      burning: e.cargo ? e.cargo.fuse !== undefined : undefined,
+      overWater: e.fish ? e.group.position.y - e.fish.water : undefined,
+      leapHeight: e.fish ? e.fish.top - e.fish.water : undefined,
       alert: e.kind === "moa" ? undefined : Math.max(0, 1 - e.group.position.distanceTo(this.playerPos) / 7),
     });
     updateEnemySounds(e, dt, speed, this.playerPos);
@@ -20629,7 +20945,7 @@ export class Level {
       const near =
         Math.abs(this.playerAlong(e) - this.enemyAlong(e)) < 12 &&
         Math.abs(this.playerCross(e) - e.cross) < 6;
-      if (e.stateT > 2.6 && near) {
+      if (e.stateT > (e.cycle ? e.cycle - 48.5 * CONST.fixedStep : 2.6) && near) {
         e.state = "swoop";
         e.stateT = 0;
       }
@@ -20648,6 +20964,7 @@ export class Level {
   // cycle. The body itself dies to anything — the danger is the shot.
   private sentryStep(e: Enemy, dt: number): void {
     e.stateT += dt;
+    if (e.roundT !== undefined) e.roundT += dt;
     const head = e.body;
     const dx = this.playerPos.x - e.group.position.x;
     const dz = this.playerPos.z - e.group.position.z;
@@ -20677,7 +20994,7 @@ export class Level {
       verticalGap < 10;
     if (e.state === "track") {
       if (
-        e.stateT > 1.3 &&
+        (e.cycle && e.roundT !== undefined ? e.roundT > e.cycle - 34.5 / 60 : e.stateT > 1.3) &&
         inRange &&
         !this.projectilePathBlocked(muzzle, target)
       ) {
@@ -20689,6 +21006,7 @@ export class Level {
         if (inRange && !this.projectilePathBlocked(muzzle, target)) {
           e.state = "fire";
           e.stateT = 0;
+          e.roundT = 0;
           this.spawnProjectile(e, muzzle, target);
         } else {
           e.state = "track";
@@ -20712,18 +21030,20 @@ export class Level {
   // (retracted, dead-still window where any attack finishes it). Pure timing.
   private spinnerStep(e: Enemy, dt: number): void {
     e.stateT += dt;
+    // Its blades are out for three fifths of its round. A round it was given it keeps to the step.
+    const steps = e.cycle ? Math.round(e.cycle / CONST.fixedStep) : 0, open = Math.round(steps * .62);
     if (e.state === "out") {
       e.spinKill = false;
       e.stompKill = false;
       e.meleeKill = false;
       e.touchHurt = true;
-      if (e.stateT > 2.2) {
+      if (e.stateT > (steps ? (open - .5) * CONST.fixedStep : 2.2)) {
         e.state = "in";
         e.stateT = 0;
       }
     } else {
       e.touchHurt = false; // retracted: safe to brush, wide open to any hit
-      if (e.stateT > 1.35) {
+      if (e.stateT > (steps ? (steps - open - .5) * CONST.fixedStep : 1.35)) {
         e.state = "out";
         e.stateT = 0;
       }

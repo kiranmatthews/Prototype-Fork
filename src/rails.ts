@@ -72,8 +72,23 @@ export class Rail {
   magnet = 0;
   /** How restless the balance needle is on this rail. 1 is every ordinary bar; something broader underfoot is steadier. */
   wobble = 1;
+  /** How fast the needle goes on this rail: its drift, its wander and what the stick does to it alike. 1 is every ordinary
+   * bar; at less, a thumb has longer to see where it is off to, and pushes it less far past the middle. */
+  needlePace = 1;
+  /** A stick still held the way he hopped pushes the needle over only by degrees for at least this long after a catch (s). */
+  catchEase = 0;
   /** Sunk in the deck it runs along, as a tramline is: rolled across, and landed on, like the deck itself. */
   flush = false;
+  /** Where the ground beside this rail ends, a rider who goes on along it within `reach` metres of the line does not fall: on
+   * foot he walks it like a tightrope, at up to `speed` m/s, and on the board he drops into a grind. null, as on every
+   * ordinary rail: he falls. */
+  runOn: { reach: number; speed: number } | null = null;
+  /** There is only a drop beside this line. A hop off it comes down on whichever of these is nearest to where the stick would have
+   * taken him, this one among them if it is named: a thumb that is busy with the needle does not throw him off the line.
+   * `ground`: there is something there to come down on. null, as on every ordinary rail, or none named: he goes where the stick takes him. */
+  hopsTo: ((ground: boolean) => readonly Rail[]) | null = null;
+  /** False for a thing nobody could stand on, a live one say: coming down on it on foot is never a tightrope walk. */
+  walkable = true;
   private hasVisual = true;
   /** A BAR: a rail that draws its own tube and stands free on its posts. A body does not pass
    * through one. Met across his travel it is clambered over; met along it, it is run into.

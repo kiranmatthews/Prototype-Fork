@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import type { Level } from '../level';
 import { Rail } from '../rails';
 import { puffs } from '../puffs';
+import { TUNING } from '../tuning';
 import { litByGaze, type GazeLight } from './gorgonGaze';
 import type { LookingGlass } from './gorgonGlass';
-import { Dice, disposeTree, glowTexture, Kit, wrap } from './gorgonKit';
+import { Dice, disposeTree, glowTexture, Kit, steady, wrap } from './gorgonKit';
 import { LANE_GAP, LANES, laneX } from './gorgonLanes';
+import { FLAT, LIP, OUTSIDE, sidesGeometry, sillGeometry, standing } from './gorgonSides';
 
 // THE LINE: a ruined sea viaduct with three rails on it, made for as long as the chase lasts. Tiles of it
 // are laid far ahead of the wagon, always whole. Her wagon runs over them some thirty metres ahead of the
@@ -37,6 +39,8 @@ export const RAZED: TileState = { deck: false, rails: [false, false, false], fra
 const STONE = 0x7f879f, STONE_DARK = 0x565d78, SLATE = 0x434a62, TIMBER = 0x54384a, STEEL = 0x3a4763;
 const PALE = new THREE.Color(0xc9cfd6), WHITE = new THREE.Color(1, 1, 1);
 const DOWN_SEA = -27;
+/** The lamp posts stand this far out, and the lamp hangs this far in from the post. */
+const POST_X = OUTSIDE + .5, LAMP_IN = .35, LAMP_Y = 3.05;
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -55,7 +59,7 @@ class RailLine {
     for (let i = 0; i < count; i++) {
       // (drawn by the tiles: the rail itself is only the line to ride)
       const rail = new Rail([new THREE.Vector3(x, GONE_Y, 0), new THREE.Vector3(x, GONE_Y, -1)], false);
-      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.settle = 1.6; rail.wobble = .75; rail.flush = true;
+      rail.grindable = false; rail.object.name = name; rail.drive = PACE; rail.settle = 1.6; steady(rail, .3); rail.flush = true;
       this.rails.push(rail); this.free.push(rail);
     }
   }
@@ -104,9 +108,12 @@ class RailLine {
     }
   }
 
-  /** Let go of the stretches wholly behind `s`. */
-  drop(s: number): void {
+  /** Nothing of the line is left behind `s`. (The stretch he is riding is cut to there when he is off it: his place on it is
+   * measured from its near end.) */
+  drop(s: number, ridden: Rail | null): void {
     while (this.spans.length && this.spans[0].s1 < s) this.retire(this.spans.shift()!);
+    const first = this.spans[0];
+    if (first && first.s0 < s && first.rail !== ridden) { first.s0 = s; this.place(first); }
   }
 
   at(s: number): Span | null { return this.spans.find(span => s >= span.s0 && s <= span.s1) ?? null; }
@@ -124,13 +131,19 @@ export class GorgonTrack {
   private readonly lanes: RailLine[];
   private readonly edges: RailLine[];
   private readonly floors: THREE.Mesh[] = [];
+  private readonly walls: THREE.Mesh[] = [];
   private readonly state: TileState[] = [];
   private readonly tileOf = new Int32Array(SLOTS).fill(-999999);
   private readonly pale = new Float32Array(SLOTS * LANES);
   private nextTile = 0;
   /** The last tile her wagon has been over. */
   private passed = -1;
+  /** There are no sides from here on: a quay is not a trough. */
+  private sidesTo = 1e9;
   private readonly decks: THREE.InstancedMesh[];
+  private readonly sides: THREE.InstancedMesh[];
+  /** Across the line behind him where it starts, and where along it that is. */
+  private readonly sill: THREE.Mesh; private sillS = 0;
   private readonly beams: THREE.InstancedMesh;
   private readonly bars: THREE.InstancedMesh;
   private readonly frames: THREE.InstancedMesh;
@@ -144,6 +157,12 @@ export class GorgonTrack {
   private readonly dice = new Dice(0x1b873593);
   private dirty = true;
   private barsDirty = true;
+  /** The rail he is on, if he is on one. */
+  ridden: Rail | null = null;
+  private riderS = 0;
+  /** What is to be torn out from under him. It goes as soon as he is off it, and not before: whoever finds `underFoot` true throws him off. */
+  private readonly owed: { line: RailLine; s0: number; s1: number }[] = [];
+  get underFoot(): boolean { return this.owed.length > 0; }
   /** What the wagon leaves of each tile; the encounter sets it round by round. */
   plan: (tile: number) => TileState = () => WHOLE;
   /** Told of a tile broken as her wagon passes. */
@@ -152,18 +171,27 @@ export class GorgonTrack {
   constructor(level: Level, parent: THREE.Object3D, light: GazeLight) {
     this.root.name = 'Gorgon line'; parent.add(this.root);
     this.lanes = [0, 1, 2].map(lane => new RailLine(laneX(lane), RAIL_Y, 9, `Gorgon rail ${lane}`));
-    this.edges = [-1, 1].map(side => new RailLine(side * (DECK_HALF - .2), .02, 6, 'Viaduct kerb'));
-    const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE);
-    const unseen = new THREE.MeshBasicMaterial({ visible: false });
+    this.edges = [-1, 1].map(side => new RailLine(side * LIP.x, LIP.y, 6, 'Lip of the trough'));
+    // (where she leaves a lane bare he runs on along it: from as far off the line as the ties he sees reach, at his own run)
+    // On his board, a hop off it comes down on one of the three; where there is deck to come down on, wherever he likes.
+    const lines = this.lanes.flatMap(line => line.rails), none: Rail[] = [];
+    for (const rail of lines) { rail.runOn = { reach: 1, speed: TUNING.walkSpeed }; rail.hopsTo = ground => ground ? none : lines; }
+    for (const line of this.edges) for (const rail of line.rails) { rail.coping = true; rail.walkable = false; }
+    const slab = new THREE.BoxGeometry(DECK_HALF * 2, 1.2, TILE), trough = standing(TILE), laid: THREE.Mesh[] = [];
+    const unseen = new THREE.MeshBasicMaterial({ visible: false }); slab.computeBoundingBox();
     for (let i = 0; i < SLOTS; i++) {
-      const floor = new THREE.Mesh(slab, unseen); floor.name = 'Viaduct deck'; floor.visible = false;
-      // (ground, and nothing but: a tile that is carried to the horizon must not sweep up whoever is in between)
-      Object.assign(floor.userData, { smoothCollision: true, vert: false,
-        edgeGrinding: false, ledgeGrab: false, authoredGround: true, noCameraBlock: true });
-      floor.position.y = GONE_Y; floor.updateMatrixWorld(true);
-      this.floors.push(floor); this.state.push(RAZED);
+      for (const [list, geometry, name] of [[this.floors, slab, 'Viaduct deck'], [this.walls, trough, 'Sides of the trough']] as const) {
+        const mesh = new THREE.Mesh(geometry, unseen); mesh.name = name; mesh.visible = false;
+        // (ground, and nothing but: a tile that is carried to the horizon must not sweep up whoever is in between)
+        Object.assign(mesh.userData, { smoothCollision: true, vert: false,
+          edgeGrinding: false, ledgeGrab: false, authoredGround: true, noCameraBlock: true });
+        // (steep enough to be flown into, and no box to climb on to; and whoever is knocked flat lies on all of it that is under him)
+        Object.assign(mesh.userData, { trough: geometry === trough, laid: () => laid });
+        mesh.position.y = GONE_Y; mesh.updateMatrixWorld(true); list.push(mesh); laid.push(mesh);
+      }
+      this.state.push(RAZED);
     }
-    level.addCollisionSurfaces(this.floors, [...this.lanes, ...this.edges].flatMap(line => line.rails));
+    level.addCollisionSurfaces(laid, [...this.lanes, ...this.edges].flatMap(line => line.rails));
 
     const lit = litByGaze(new THREE.MeshLambertMaterial({ vertexColors: true }), light, 'masonry');
     const gold = litByGaze(railMaterial(), light, 'rail');
@@ -175,6 +203,8 @@ export class GorgonTrack {
       return mesh;
     };
     this.decks = [0, 1].map(v => instanced(deckGeometry(v), lit, SLOTS, `Viaduct deck ${v}`, false));
+    this.sides = [0, 1].map(v => instanced(sidesGeometry(v, TILE), lit, SLOTS, `Sides of the trough ${v}`, false));
+    this.sill = new THREE.Mesh(sillGeometry(), lit); this.sill.name = 'Head of the trough'; this.sill.receiveShadow = true; this.root.add(this.sill);
     this.beams = instanced(beamGeometry(), lit, SLOTS * LANES, 'Rail girders');
     this.bars = instanced(barGeometry(), gold, SLOTS * LANES, 'Rails');
     this.frames = instanced(frameGeometry(), lit, SLOTS, 'Girder bracing', false);
@@ -197,7 +227,7 @@ export class GorgonTrack {
   /** What stands behind the rider stands in her mirror too. */
   reflect(glass: LookingGlass): void {
     const lit = glass.seen(new THREE.MeshLambertMaterial({ vertexColors: true })), gold = glass.seen(railMaterial());
-    for (const mesh of [...this.decks, this.beams, this.frames, this.piers, this.posts]) glass.twin(mesh, lit);
+    for (const mesh of [...this.decks, ...this.sides, this.beams, this.frames, this.piers, this.posts]) glass.twin(mesh, lit);
     glass.twin(this.bars, gold); glass.twin(this.lamps, glass.seen(new THREE.MeshBasicMaterial({ color: 0xffd98a })));
   }
 
@@ -208,10 +238,12 @@ export class GorgonTrack {
     this.origin = origin;
     for (const line of [...this.lanes, ...this.edges]) { line.clear(); line.origin = origin; }
     for (const piece of this.debris) piece.life = 0;
-    this.tileOf.fill(-999999); this.pale.fill(0);
+    this.owed.length = 0; this.ridden = null; this.riderS = s;
+    this.tileOf.fill(-999999); this.pale.fill(0); this.sidesTo = 1e9;
     const first = Math.floor(s / TILE) - BEHIND;
-    for (let i = 0; i < SLOTS; i++) { this.state[i] = RAZED; this.sinkFloor(i); }
-    this.nextTile = first;
+    for (let i = 0; i < SLOTS; i++) { this.state[i] = RAZED; this.sink(i); }
+    // (far enough in that the lens, behind him, still has the trough under it)
+    this.nextTile = first; this.sillS = (first + 2) * TILE; this.sill.position.set(origin, 0, -this.sillS);
     this.passed = first - 1;
     this.lay(first + SLOTS);
     const end = Math.floor(wagon / TILE) - 1;
@@ -227,16 +259,25 @@ export class GorgonTrack {
       const tile = this.nextTile++, slot = this.slot(tile);
       this.tileOf[slot] = tile; this.state[slot] = WHOLE;
       for (let lane = 0; lane < LANES; lane++) { this.pale[slot * LANES + lane] = 0; this.lanes[lane].extend(tile * TILE, (tile + 1) * TILE); }
-      for (const edge of this.edges) edge.extend(tile * TILE, (tile + 1) * TILE);
-      const floor = this.floors[slot];
+      const floor = this.floors[slot], wall = this.walls[slot];
       floor.position.set(this.origin, -.6, -(tile + .5) * TILE); floor.updateMatrixWorld(true);
+      if (tile * TILE < this.sidesTo) {
+        for (const edge of this.edges) edge.extend(tile * TILE, (tile + 1) * TILE);
+        wall.position.set(this.origin, 0, floor.position.z); wall.updateMatrixWorld(true);
+      }
       this.dirty = this.barsDirty = true;
     }
   }
 
-  private sinkFloor(slot: number): void {
-    const floor = this.floors[slot];
-    floor.position.y = GONE_Y; floor.updateMatrixWorld(true);
+  private sink(slot: number, whole = true): void {
+    for (const mesh of whole ? [this.floors[slot], this.walls[slot]] : [this.walls[slot]]) { mesh.position.y = GONE_Y; mesh.updateMatrixWorld(true); }
+  }
+
+  /** From `s` (the start of a tile) on, the deck has no sides to it. */
+  open(s: number): void {
+    this.sidesTo = s; this.dirty = true;
+    for (const edge of this.edges) edge.cut(s, 1e9);
+    for (let slot = 0; slot < SLOTS; slot++) if (this.tileOf[slot] * TILE >= s) this.sink(slot, false);
   }
 
   /** Her wagon has been over this tile, and leaves it so. */
@@ -248,22 +289,26 @@ export class GorgonTrack {
     this.state[slot] = next;
     this.dirty = this.barsDirty = true;
     if (was.deck && !next.deck) {
-      this.sinkFloor(slot);
+      this.sink(slot);
       if (!quiet) this.crumble(s0, next.frame ? 'deck' : 'raze');
     }
     if (!quiet) for (let lane = 0; lane < LANES; lane++) if (was.rails[lane] && !next.rails[lane]) this.throwRail(lane, s0);
-    for (let lane = 0; lane < LANES; lane++) if (!next.rails[lane]) this.lanes[lane].cut(s0, s1);
-    if (!next.deck) for (const edge of this.edges) edge.cut(s0, s1);
+    for (let lane = 0; lane < LANES; lane++) if (!next.rails[lane]) this.cut(this.lanes[lane], s0, s1);
+    if (!next.deck) for (const edge of this.edges) this.cut(edge, s0, s1);
+  }
+
+  private cut(line: RailLine, s0: number, s1: number): void {
+    if (this.ridden && line.at(this.riderS)?.rail === this.ridden && this.riderS > s0 - .5 && this.riderS < s1) this.owed.push({ line, s0, s1 }); else line.cut(s0, s1);
   }
 
   /** One step: lay what the horizon needs, and let the wagon, its rear at `wagon`, leave its mark. */
   update(dt: number, rider: number, wagon: number): void {
+    this.riderS = rider;
+    for (let i = this.owed.length - 1; i >= 0; i--) { const { line, s0, s1 } = this.owed[i]; if (!line.owns(this.ridden)) { this.owed.splice(i, 1); line.cut(s0, s1); } }
     this.lay(Math.floor(rider / TILE) - BEHIND + SLOTS);
     const end = Math.floor(wagon / TILE) - 1;
     while (this.passed < end) { const tile = ++this.passed; this.leave(tile, this.plan(tile)); }
-    const behind = rider - (BEHIND - 1) * TILE;
-    for (const line of this.lanes) line.drop(behind);
-    for (const line of this.edges) line.drop(behind);
+    for (const line of [...this.lanes, ...this.edges]) line.drop(this.tail, this.ridden);
     this.stepDebris(dt);
   }
 
@@ -278,14 +323,14 @@ export class GorgonTrack {
       this.throwRail(lane, tile * TILE, stone);
       this.barsDirty = true;
     }
-    this.lanes[lane].cut(Math.floor(s0 / TILE) * TILE, Math.ceil(s1 / TILE) * TILE);
+    this.cut(this.lanes[lane], Math.floor(s0 / TILE) * TILE, Math.ceil(s1 / TILE) * TILE);
   }
 
   /** Something has been over the line, up to s, that nothing stands up to. (He is ahead of it: the lines he may be on are let be.) */
   wreck(s: number): void {
     for (let slot = 0; slot < SLOTS; slot++) {
       const tile = this.tileOf[slot], state = this.state[slot]; if (tile <= -999999 || (tile + 1) * TILE > s || (!state.deck && !state.frame)) continue;
-      const deck = state.deck; this.state[slot] = RAZED; this.sinkFloor(slot); this.dirty = this.barsDirty = true;
+      const deck = state.deck; this.state[slot] = RAZED; this.sink(slot); this.dirty = this.barsDirty = true;
       if (deck) this.crumble(tile * TILE, 'raze'); else for (let lane = 0; lane < LANES; lane++) if (state.rails[lane]) this.throwRail(lane, tile * TILE);
     }
   }
@@ -298,13 +343,23 @@ export class GorgonTrack {
   }
 
   deckAt(s: number): boolean { const tile = Math.floor(s / TILE); return this.holds(tile) && this.state[this.slot(tile)].deck; }
-  railAt(lane: number, s: number): boolean { return this.lanes[lane].at(s) !== null; }
+  /** Wherever the deck stands its sides stand, but for the quay's. */
+  sidesAt(s: number): boolean { return s < this.sidesTo && this.deckAt(s); }
+  /** The first stretch of the line from s0 to s1 that has sides: from and to, the same if there is none. */
+  sidesAlong(s0: number, s1: number): [number, number] {
+    let a = s0; while (a < s1 && !this.sidesAt(a)) a = (Math.floor(a / TILE) + 1) * TILE;
+    let b = a; while (b < s1 && this.sidesAt(b)) b = (Math.floor(b / TILE) + 1) * TILE;
+    return [Math.min(a, s1), Math.min(b, s1)];
+  }
+  /** How far back he can go: to the sill, or to where what is left of the line behind him ends. */
+  get tail(): number { return Math.max(this.sillS, (this.nextTile - SLOTS) * TILE); }
+  railAt(lane: number, s: number): boolean { return this.laneRail(lane, s) !== null; }
+  laneRail(lane: number, s: number): Rail | null { return this.lanes[lane].at(s)?.rail ?? null; }
   /** How far a lane's rail stands on from s; s itself if it does not. */
   railEnd(lane: number, s: number): number { return this.lanes[lane].at(s)?.s1 ?? s; }
   /** The lane this rail is the line of, or -1. */
   laneOfRail(rail: Rail | null): number { return this.lanes.findIndex(line => line.owns(rail)); }
   isEdge(rail: Rail | null): boolean { return this.edges.some(line => line.owns(rail)); }
-  get railEndAhead(): number { return (this.passed + 1) * TILE; }
 
   // ---------------------------------------------------------- the breaking --
 
@@ -325,6 +380,12 @@ export class GorgonTrack {
       const x = -4 + i * 2.7 + dice.range(-.4, .4), z = s0 + 1.3 + j * 2.7;
       _c.set(dice.next() < .3 ? TIMBER : STONE_DARK).multiplyScalar(dice.range(.8, 1.25));
       this.piece(x0 + x, -.4, -z, x * dice.range(.1, .5), dice.range(0, 5), -dice.range(0, 7), dice.range(1.6, 2.6), dice.range(.35, .7), dice.range(1.6, 2.6), _c);
+    }
+    // (and its sides go over outward)
+    if (s0 < this.sidesTo) for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const up = dice.next();
+      _c.set(STONE).multiplyScalar(dice.range(.8, 1.2));
+      this.piece(x0 + side * (5.2 + up * 1.8), .1 + up * 1.4, -(s0 + .8 + i * 1.6), side * dice.range(1, 6), dice.range(0, 6), -dice.range(0, 7), dice.range(.6, 1.2), dice.range(.35, .6), dice.range(1.1, 2), _c);
     }
     for (const x of [-4, 0, 4]) puffs.burst('dustLandHeavy', x0 + x, -.2, -(s0 + 4), { strength: 1.1, count: 3, surface: 'stone', ambient: true });
     this.onBreak?.(s0 + TILE / 2, kind);
@@ -374,19 +435,20 @@ export class GorgonTrack {
       const tile = this.tileOf[slot], state = this.state[slot], z = -(tile + .5) * TILE;
       const variant = wrap(tile * 7 + (tile >> 2), 2), turned = wrap(tile, 3) === 0;
       _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turned ? Math.PI : 0);
-      for (let v = 0; v < 2; v++)
+      for (let v = 0; v < 2; v++) {
         this.decks[v].setMatrixAt(slot, state.deck && v === variant ? _m.compose(_p.set(this.origin, 0, z), _q, _s.set(1, 1, 1)) : ZERO);
+        this.sides[v].setMatrixAt(slot, state.deck && tile * TILE < this.sidesTo && v === variant ? _m.makeTranslation(this.origin, 0, z) : ZERO);
+      }
       this.frames.setMatrixAt(slot, state.frame ? _m.makeTranslation(this.origin, 0, z) : ZERO);
-      const post = wrap(tile, 3) === 1, side = wrap(tile, 6) === 1 ? -1 : 1;
-      const stands = post && tile > -999999;
-      this.posts.setMatrixAt(slot, stands ? _m.compose(_p.set(this.origin + side * (DECK_HALF + .75), 0, z), _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, side < 0 ? 0 : Math.PI), _s.set(1, 1, 1)) : ZERO);
-      this.lamps.setMatrixAt(slot, stands ? _m.makeTranslation(this.origin + side * (DECK_HALF + .4), 3.05, z) : ZERO);
-      this.halos.setMatrixAt(slot, stands ? _m.makeTranslation(this.origin + side * (DECK_HALF + .4), 3.05, z + .3) : ZERO);
-      if (tile > -999999 && wrap(tile, PIER_EVERY) === 0 && pier < this.piers.count)
-        this.piers.setMatrixAt(pier++, _m.makeTranslation(this.origin, 0, -tile * TILE));
+      const stands = tile > -999999 && wrap(tile, PIER_EVERY) === 0, at = -tile * TILE, side = wrap(tile, PIER_EVERY * 2) ? -1 : 1, lamp = this.origin + side * (POST_X - LAMP_IN);
+      this.posts.setMatrixAt(slot, stands ? _m.compose(_p.set(this.origin + side * POST_X, 0, at), _q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, side < 0 ? 0 : Math.PI), _s.set(1, 1, 1)) : ZERO);
+      this.lamps.setMatrixAt(slot, stands ? _m.makeTranslation(lamp, LAMP_Y, at) : ZERO);
+      this.halos.setMatrixAt(slot, stands ? _m.makeTranslation(lamp, LAMP_Y, at + .3) : ZERO);
+      if (stands && pier < this.piers.count) this.piers.setMatrixAt(pier++, _m.makeTranslation(this.origin, 0, at));
     }
     while (pier < this.piers.count) this.piers.setMatrixAt(pier++, ZERO);
-    for (const mesh of [...this.decks, this.frames, this.posts, this.lamps, this.halos, this.piers]) mesh.instanceMatrix.needsUpdate = true;
+    this.sill.visible = this.deckAt(this.sillS);
+    for (const mesh of [...this.decks, ...this.sides, this.frames, this.posts, this.lamps, this.halos, this.piers]) mesh.instanceMatrix.needsUpdate = true;
   }
 
   private placeBars(): void {
@@ -405,7 +467,7 @@ export class GorgonTrack {
     for (const mesh of [this.bars, this.beams]) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
   }
 
-  dispose(): void { this.root.removeFromParent(); disposeTree(this.root); for (const floor of this.floors) floor.removeFromParent(); }
+  dispose(): void { this.root.removeFromParent(); disposeTree(this.root); for (const mesh of [...this.floors, ...this.walls]) mesh.removeFromParent(); }
 
   get diagnostics() {
     return { tiles: [this.nextTile - SLOTS, this.nextTile], passed: this.passed,
@@ -420,18 +482,13 @@ const _s2 = new THREE.Color(2.6, 2.6, 2.4);
 function deckGeometry(variant: number): THREE.BufferGeometry {
   const dice = new Dice(0x9e3779b9 + variant * 7717), kit = new Kit(dice), w = DECK_HALF * 2;
   kit.box(w - .3, .7, TILE, SLATE, { y: -.43 });
-  // Ballast: a scatter of stones half sunk in the bed, clear of the rails.
+  // Ballast: a scatter of stones half sunk in the bed, clear of the rails and of the sides.
   for (let i = 0; i < 46; i++) {
-    const x = dice.range(-DECK_HALF + .8, DECK_HALF - .8), z = dice.range(-TILE / 2 + .2, TILE / 2 - .2), k = dice.range(.18, .42);
+    const x = dice.range(-FLAT + .3, FLAT - .3), z = dice.range(-TILE / 2 + .2, TILE / 2 - .2), k = dice.range(.18, .42);
     kit.block(k, .2, k * dice.range(.7, 1.2), .05, 0x4d556e, { x, y: -.1, z, ry: dice.range(0, 3) }, .22);
   }
-  for (let i = 0; i < 5; i++) kit.block(9.3 + dice.range(-.25, .15), .16, .56, .04, TIMBER, { x: dice.range(-.1, .1), y: -.075, z: -3.2 + i * 1.6, ry: dice.range(-.012, .012) }, .16);
-  // The kerbs: worn blocks, some sunk, one or two gone.
-  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-    if (dice.next() < .1) continue;
-    kit.block(.72, .62, 1.94, .09, STONE, { x: side * (DECK_HALF - .3), y: -.24 + dice.range(-.06, .05), z: -3 + i * 2, rz: dice.range(-.03, .03) }, .14);
-  }
-  // Under them, the cornice and its brackets.
+  for (let i = 0; i < 5; i++) kit.block(FLAT * 2 - .1 + dice.range(-.25, 0), .16, .56, .04, TIMBER, { x: dice.range(-.1, .1), y: -.075, z: -3.2 + i * 1.6, ry: dice.range(-.012, .012) }, .16);
+  // Along its sides, the cornice and its brackets.
   for (const side of [-1, 1]) {
     kit.block(.5, .4, TILE, .1, STONE_DARK, { x: side * (DECK_HALF - .15), y: -.75 }, .08);
     for (const z of [-2, 2]) kit.block(.45, .8, .7, .12, STONE_DARK, { x: side * (DECK_HALF - .2), y: -1.2, z }, .1);
@@ -493,12 +550,13 @@ function pierGeometry(): THREE.BufferGeometry {
   return kit.build();
 }
 
-/** A lamp on an iron crook, on a bracket off the viaduct's side: it stands clear of whatever happens to the deck. */
+/** A lamp on an iron crook, on a bracket off the pier's head: it stands clear of the trough, and of whatever happens to that. */
 function postGeometry(): THREE.BufferGeometry {
-  const kit = new Kit(new Dice(12)), iron = 0x2a3147;
-  kit.block(1.7, .3, .5, .06, iron, { x: .1, y: -.95 }).tube(.09, .14, 4.4, 7, iron, { y: 1.2 }).ball(.17, iron, { y: 3.45 }, [8, 6]);
+  const kit = new Kit(new Dice(12)), iron = 0x2a3147, reach = POST_X - 5.4;
+  kit.block(reach + .3, .3, .5, .06, iron, { x: reach / 2, y: -1.2 }).box(reach * 1.05, .14, .2, iron, { x: reach / 2, y: -1.75, rz: -.42 });
+  kit.tube(.09, .14, 4.7, 7, iron, { y: 1.05 }).ball(.17, iron, { y: 3.45 }, [8, 6]);
   kit.tube(.05, .05, .5, 6, iron, { x: .22, y: 3.4, rz: Math.PI / 2 });
-  for (const [x, z] of [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]]) kit.box(.035, .5, .035, iron, { x: .35 + x, y: 3.05, z });
-  kit.tube(.03, .27, .2, 4, iron, { x: .35, y: 3.4, ry: Math.PI / 4 }).box(.36, .06, .36, iron, { x: .35, y: 2.79 });
+  for (const [x, z] of [[-.14, -.14], [.14, -.14], [-.14, .14], [.14, .14]]) kit.box(.035, .5, .035, iron, { x: LAMP_IN + x, y: LAMP_Y, z });
+  kit.tube(.03, .27, .2, 4, iron, { x: LAMP_IN, y: 3.4, ry: Math.PI / 4 }).box(.36, .06, .36, iron, { x: LAMP_IN, y: 2.79 });
   return kit.build();
 }

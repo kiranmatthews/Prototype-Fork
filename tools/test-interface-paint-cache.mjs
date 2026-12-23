@@ -19,7 +19,7 @@ class Element {
     if (selector === '.game-hud-layer.precrt-composited') return this.className === 'game-hud-layer precrt-composited';
     return false;
   }
-  closest(selector) { return selector === '.competition-host' && this.excluded ? this : null; }
+  closest(selector) { return selector.includes('.competition-host') && this.excluded ? this : null; }
   querySelectorAll() { return []; }
   querySelector() { return null; }
 }

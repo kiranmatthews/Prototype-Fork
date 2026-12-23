@@ -13,6 +13,7 @@ This is the Codex/sol fork of
 - [BONE MAN crystal placement rules](docs/CRYSTAL_DESIGN_BIBLE.md) cover the landmark, approach, camera, retries and pickup.
 - [Unity-backport level primitives](docs/UNITY_BACKPORT_PRIMITIVES.md)
 - [Level-editor round-trip contract](docs/EDITOR_ROUNDTRIP.md)
+- [Park kit](docs/PARK_KIT.md): sculpted skateparks from code, in a toon look of their own. The grey box of the [Motu Beach Invitational](docs/MOTU_BEACH_PARK.md) is built with it.
 - [Universal ground-query acceleration](docs/GROUND_QUERY_ACCELERATION.md)
 - [Unity Surf Cruiser skateboard + shape lab port](docs/UNITY_SKATEBOARD_WEB_PORT.md)
 - [Unity spin effects + orbital-ring lab port](docs/UNITY_SPIN_EFFECTS_WEB_PORT.md)
@@ -110,16 +111,20 @@ and press it again.
 Jump charge and stick deflection control transfer distance; R2 and grabs do
 not change the flight path.
 
-Jump into a wall and press Jump as you meet it to plant and spring back off
-it. The press counts from 0.2 s before the wall to 0.2 s after first touching
-it. On foot it is a Wall Kick: two facing walls up to about 6 m apart can be
-climbed kick by kick, and one wall takes a single kick until you land. A wall
-whose top you can still reach (the jump you are in, an unspent double jump, the
-ledge grab) is climbed instead, and Jump there keeps its usual meaning. On the
-board it is a Wallplant: it must be pressed just before a wall you would
-otherwise wipe out on, it sends you back out with 90% of your speed, and it
-scores as a trick that keeps the combo alive. `Wall Plant Lab` is the practice
-course, and the WALL PLANT tuning section holds every number.
+Jump into a wall and press Jump as you meet it to plant and spring back off it.
+The press counts from 0.2 s before the wall to 0.2 s after first touching it. A
+late press costs time but no height: you push off harder to make up for the
+slide down the wall. On foot it is a Wall Kick: two facing walls up to about
+6 m apart can be climbed kick by kick, and one wall takes a single kick until
+you land. A wall whose top you can still reach (the jump you are in, an unspent
+double jump, the ledge grab) is climbed instead, and Jump there keeps its usual
+meaning. On the board it is a Wallplant: it must be pressed just before a wall
+you would otherwise wipe out on, it sends you back out with 90% of your speed
+and about 2.3 m up, and it scores as a trick that keeps the combo alive. The
+board climbs two facing walls as well as you do on foot: the same height for
+each plant, at the same beat. In a climb, each plant and each leap takes a
+different shape from the one before. `Wall Plant Lab` is the practice course,
+and the WALL PLANT tuning section holds every number.
 
 During an ordinary board ollie, tap Jump a second time for the board's double
 jump: the deck pops again and stays under you, once per air, inside the same
@@ -144,6 +149,17 @@ Death respawns automatically. Plug in a controller and press any button on it â€
 the detected name shows in the debug panel.
 
 ## The courses
+
+`Shore Thing` is the first level anybody should play: a beach, then a jungle shore seen
+from the side. A friend sits beside you and talks you through it, by voice and in
+captions with your own controller's buttons: moving, spinning, jumping, the double
+jump, the body slam, getting on and off the board, grinding and the spine transfer.
+He speaks as you get to each place, answers each mistake with what to change, and
+offers a hand where it stays hard. Nothing in it can kill, and its gate leads to the
+island map. It is made to open a first New Game, which is switched off for now
+(`OPENS_NEW_GAME` in [src/firstSteps.ts](src/firstSteps.ts)). Direct link:
+`?playtest&level=shore-thing`. See [docs/SHORE_THING.md](docs/SHORE_THING.md);
+`npm run check:shore-thing` plays it with the real player and the real friend.
 
 `Side Pipe Lab` is a side-scrolling test course whose path runs through
 halfpipes seen across their section: walking up to a coping puts you on the
@@ -190,7 +206,9 @@ rail, then three of them in a row), runs round a bend on a rail into a pier
 ridden with the camera behind. A second rail turns it side-on again for a climb
 of 95 m by whatever hangs: cargo nets, rope swings, swinging ladders, the chains
 of the pendulums, a tower of nets and a shaft to kick up. The fruit hangs where
-a clean ride takes it on the half beat. Direct link:
+a clean ride takes it on the half beat. Boxes and enemies stand where a beat
+falls: a crab to bowl with, a robot that carries TNT to meet him, lines of boxes
+that go on where a rail ends. 63 of its 174 boxes are off that ride. Direct link:
 `?playtest&level=pier-pressure`. See
 [docs/PIER_PRESSURE.md](docs/PIER_PRESSURE.md); `npm run check:pier-pressure`
 rides it with the real player and measures its rhythm.

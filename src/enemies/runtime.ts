@@ -5,6 +5,8 @@ import { sampleFrogHop } from './frogHop';
 import { createFrogKick } from './frogRig';
 import { BULL } from './bull';
 import { createMoaVisual } from './moa';
+import {createCarrierVisual} from './carrierVisual';
+import {createLeaperVisual} from './leaperVisual';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -190,6 +192,8 @@ function inPlaceClip(clip:THREE.AnimationClip,model:THREE.Object3D,nodes:BoundNo
  * its own explicit code-authored model and animation adapter. */
 export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):EnemyVisual {
   if(kind==='moa')return createMoaVisual(options.url);
+  if(kind==='carrier')return createCarrierVisual(options.url);
+  if(kind==='leaper')return createLeaperVisual(options.url);
   const motionKind=kind;
   const tribal=kind==='grunt'&&options.appearance==='tribal';
   const bull=kind==='charger';

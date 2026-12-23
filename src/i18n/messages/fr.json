@@ -157,7 +157,7 @@
   "Guptus Eruptus": "Guptus Eruptus",
   "Torchlight Trouble": "Torches en péril",
   "Spaghetti Rails": "Rails spaghetti",
-  "Monster Final Boss": "Monstre final",
+  "The Utu Boys": "Les Utu Boys",
   "Sky Bridge": "Pont céleste",
   "The Ancient Gates": "Portes antiques",
   "Rolling Bones": "Os en cavale",
@@ -358,5 +358,10 @@
   "Menu": "Menu",
   "View": "Affichage",
   "Plus": "Plus",
-  "Minus": "Moins"
+  "Minus": "Moins",
+  "Tap": "Appuyez",
+  "Hold": "Maintenez",
+  "Drag": "Glissez",
+  "Let go!": "Lâchez !",
+  "Space": "Espace"
 }

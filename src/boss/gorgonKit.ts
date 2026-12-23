@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Rail } from '../rails';
 
 // Small tools the gorgon's parts are built with: a merger that turns simple solids into one
 // vertex-coloured geometry (a tile of track, a wagon, a face), a seeded random, and easings.
@@ -8,11 +9,14 @@ export const lerp = THREE.MathUtils.lerp;
 export const smooth = (t: number): number => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
 /** How far a follower at `rate` per second closes in dt. */
 export const follow = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
-export const easeOut = (t: number): number => 1 - (1 - clamp(t, 0, 1)) ** 3;
-export const easeIn = (t: number): number => clamp(t, 0, 1) ** 3;
 /** Past its mark and back: a pop. */
 export const backOut = (t: number): number => { const k = clamp(t, 0, 1) - 1; return 1 + k * k * (2.7 * k + 1.7); };
 export const wrap = (i: number, n: number): number => ((i % n) + n) % n;
+
+/** A line of hers is ridden for a minute and more on end, and what is to be watched is her, not the needle. On all of them
+ * it goes at half an ordinary bar's pace, and a hop's direction may be let go of late; `wobble` is how restless it still is.
+ * (Measured with a thumb a fifth of a second late that pushes too long: without these it never got through a round.) */
+export function steady(rail: Rail, wobble: number): void { rail.wobble = wobble; rail.needlePace = .5; rail.catchEase = 1.2; }
 
 /** A small seeded random (xorshift): a fight replays the same from the same inputs. */
 export class Dice {

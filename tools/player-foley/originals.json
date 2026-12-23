@@ -389,6 +389,18 @@
       "id": "enemyDown",
       "sha256": "a0c4e82fc78b98deb5b9e4660024eaaf2d3a119c6d610b49b87e53851895e37f"
     },
+    "utu-boys/drag.wav": {
+      "id": "utuDrag",
+      "sha256": "eabf083d5e8f8c8761e0aa6803c816d66f471613e4060ffc44634858f6ed3c63"
+    },
+    "utu-boys/eight.wav": {
+      "id": "utuEight",
+      "sha256": "06a61b459093c742567dd0037b02cb7ca0057bb032aa33c616aea65adf76c9d6"
+    },
+    "utu-boys/twin.wav": {
+      "id": "utuTwin",
+      "sha256": "cdd2b9c2cdc589c5f3389d574d17866b21f1d1d1481851fd01e7de1f0f3f1240"
+    },
     "weather/rooftop-rain.wav": {
       "id": "rooftopRain",
       "sha256": "e16c25f5f6c65452fe543f84543173b41fc7cd126876a1d323161b4ea6116eed"

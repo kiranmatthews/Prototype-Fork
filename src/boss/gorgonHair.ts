@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Rail } from '../rails';
-import { clamp, follow, lerp, smooth } from './gorgonKit';
+import { clamp, follow, lerp, smooth, steady } from './gorgonKit';
 import { LOCKS, type GorgonRig } from './gorgonRig';
-import { Snake, type SnakeKit } from './gorgonSnake';
+import { humpOf, Snake, type SnakeKit } from './gorgonSnake';
 import { laneX } from './gorgonLanes';
 
 // A LOCK OF HER HAIR: a great snake with its root in her scalp. At rest it curls and watches. Roused, it
@@ -13,10 +13,10 @@ import { laneX } from './gorgonLanes';
 // One caught in her own stare goes to stone in mid-strike. It is still a rail, but a rotten one: pieces are
 // out of it already, and it falls away from its near end while he makes up his mind.
 
-export type LockMode = 'hair' | 'rear' | 'strike' | 'stuck' | 'stone' | 'back' | 'held' | 'torn' | 'gone';
+export type LockMode = 'hair' | 'rear' | 'strike' | 'stuck' | 'stone' | 'back' | 'torn' | 'gone';
 
-/** A hump travelling down a taut neck from her end to its teeth. */
-export interface Whip { s: number; v: number; height: number; live: boolean; }
+/** A hump travelling down a taut neck from her end to its teeth, and how red it is. */
+export interface Whip { s: number; v: number; height: number; live: boolean; heat: number; }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
 const HAIR_GIRTH = .7;
@@ -59,13 +59,13 @@ export class Lock {
   constructor(kit: SnakeKit, readonly index: number) {
     this.snake = new Snake(kit, { name: `Lock ${index}`, radius: LOCK_RADIUS, nodes: 30, rings: 54, root: .82, neck: .74, head: 1.02 });
     // (it hauls him up to her: a climb costs nothing, and a slow start is not a slow ride)
-    this.snake.rail.slopeGravity = 0; this.snake.rail.drive = 14.5; this.snake.rail.drivePull = 11; this.snake.rail.wobble = .6;
+    this.snake.rail.slopeGravity = 0; this.snake.rail.drive = 14.5; this.snake.rail.drivePull = 11; steady(this.snake.rail, .3);
     // (and it is what he wants, when there is a plain rail under it)
     this.snake.rail.magnet = 1;
+    this.snake.rail.hopsTo = () => [this.snake.rail, ...this.uppers];
   }
 
   get rail() { return this.snake.rail; }
-  get out(): boolean { return this.mode !== 'hair' && this.mode !== 'torn' && this.mode !== 'gone'; }
 
   private set(mode: LockMode): void { this.mode = mode; this.t = 0; this.from.copy(this.head); this.fromDir.copy(this.headDir); }
 
@@ -74,16 +74,18 @@ export class Lock {
   rear(lane: number, reach = 9, high = 8.4): void { this.lane = lane; this.reach = reach; this.high = high; this.set('rear'); }
   /** Down on `lane` at `s`, there in `seconds`. */
   strike(lane: number, s: number, seconds = .24): void { this.lane = lane; this.headS = s; this.strikeFor = seconds; this.set('strike'); }
-  /** Teeth in the sleepers. */
-  stick(): void { this.set('stuck'); this.whips.length = 0; }
+  /** Teeth in the sleepers. It is not there to be ridden until it is `caught`: a feint is out again at once, and whoever got on one would tear it out
+   * from under the strike that was to stay, which then would stay for good. */
+  stick(): void { this.set('stuck'); this.whips.length = 0; this.caught = false; }
+  caught = false;
   /** Its place is taken by a tress (gorgonTress): nothing of it to draw, but no bald patch either. */
   lend(): void { this.free(); this.mode = 'gone'; this.snake.shown = false; this.snake.rail.grindable = false; }
   /** Let go, and home. */
   recoil(): void { this.whips.length = 0; this.set('back'); }
-  whip(s: number, v: number, height = .8): void { this.whips.push({ s, v, height, live: true }); }
+  whip(s: number, v: number, height = 1): void { this.whips.push({ s, v, height, live: true, heat: 0 }); }
   /** Her own stare has it. `gaps` are the parts of its length (0 at its teeth) already missing; `uppers` are rails for what stands beyond each. */
   petrify(gaps: readonly (readonly [number, number])[], uppers: readonly Rail[], stands = 2.4): void {
-    this.set('stone'); this.whips.length = 0; this.gone = this.fell = 0; this.stands = stands; this.uppers = uppers;
+    this.set('stone'); this.whips.length = 0; this.gone = this.fell = 0; this.stands = stands; this.uppers = uppers; for (const rail of uppers) rail.hopsTo = this.snake.rail.hopsTo;
     const length = this.length; this.gaps.length = 0; for (const [a, b] of gaps) this.gaps.push({ from: a * length, to: b * length });
   }
   /** The shell breaks off what is left, and it is hair again. */
@@ -114,7 +116,7 @@ export class Lock {
 
   /** Pulled out by the root: it falls where it lies. */
   tear(dt: number, vx: number, vy: number, vz: number): void {
-    this.free(); this.whips.length = 0; this.snake.slacken(dt, vx, vy, vz); this.limpFor = 0; this.set('torn');
+    this.free(); this.whips.length = this.snake.humps.length = 0; this.snake.slacken(dt, vx, vy, vz); this.limpFor = 0; this.set('torn');
   }
   /** Gone all at once: a stone one breaks to pieces where it stands. */
   shatter(each: (at: THREE.Vector3) => void): void {
@@ -126,14 +128,14 @@ export class Lock {
   settle(rig: GorgonRig, there: boolean): void {
     this.free(); this.snake.mend(); this.whips.length = 0; this.set(there ? 'hair' : 'gone'); this.snake.shown = there;
     this.snake.rail.grindable = false; this.fresh = true; this.girth = HAIR_GIRTH;
-    if (there) { this.step(0, rig, 0, 0, () => -900); this.snake.snap(); }
+    if (there) { this.step(0, rig, 0, 0, () => -900, 0); this.snake.snap(); }
     rig.bald(this.index, !there);
   }
 
   // ------------------------------------------------------------ the step --
 
   /** `moved` is how far the wagon has come this step; her frame is the rig's. */
-  step(dt: number, rig: GorgonRig, moved: number, clock: number, floor: (x: number, z: number) => number): void {
+  step(dt: number, rig: GorgonRig, moved: number, clock: number, floor: (x: number, z: number) => number, riderS: number): void {
     if (this.mode === 'gone') return;
     this.t += dt; this.snake.step(dt); this.snake.remember();
     if (this.mode === 'torn') {
@@ -144,7 +146,7 @@ export class Lock {
       return;
     }
     rig.socket(this.index, this.root, this.rootDir);
-    const stone = this.mode === 'stone', stuck = this.mode === 'stuck' || this.mode === 'held' || stone;
+    const stone = this.mode === 'stone', stuck = this.mode === 'stuck' || stone;
     if (!stuck) { this.head.z -= moved; this.from.z -= moved; }
     // (stone does not stretch: its teeth plough along the line after the train)
     if (stone) this.headS += moved;
@@ -205,10 +207,10 @@ export class Lock {
     if (this.mode === 'hair') this.snake.sway(.22, .16, 1.1, clock * 1.7 + this.index);
     else if (this.mode === 'rear') this.snake.sway(.5, .4, 1.4, clock * 3 + this.index);
     else if (this.mode === 'stuck' && this.t < .4) this.snake.sway(0, Math.exp(-this.t * 9) * 1.1, 1.5, this.t * 40);
-    this.stepWhips(dt, stuck);
+    this.stepWhips(dt, stuck, riderS);
     if (stone) { this.stepStone(dt); return; }
-    if (stuck) this.snake.bakeRail(true, .9, .5);
-    this.snake.rail.grindable = stuck && this.t > .1;
+    if (stuck) this.snake.bakeRail(.9, .5);
+    this.snake.rail.grindable = stuck && this.caught && this.t > .1;
   }
 
   /** Stone: the light runs down it, and after a while it starts to go from the near end. `ridden` holds the line under him still. */
@@ -242,15 +244,15 @@ export class Lock {
   /** Where each standing piece began when he got on (m from its teeth). */
   private readonly near: number[] = [];
 
-  private stepWhips(dt: number, stuck: boolean): void {
+  private stepWhips(dt: number, stuck: boolean, riderS: number): void {
     const humps = this.snake.humps; humps.length = 0;
     if (!stuck) { this.whips.length = 0; return; }
-    const rootS = -this.root.z, length = Math.max(1, rootS - this.headS);
+    // (where a stone neck breaks off he has to hop as well: the edge he leaves is red, for as long as it is there, and what he comes down on is gold)
+    if (this.mode === 'stone') { this.gapsAlong().forEach(([edge], i) => { if (this.gaps[i].from > this.gone) humps.push({ s: edge - .3, was: edge - .3, height: 0, width: .5, heat: this.snake.stone }); }); return; }
     for (let i = this.whips.length - 1; i >= 0; i--) {
       const whip = this.whips[i]; whip.s -= whip.v * dt;
       if (whip.s < this.headS + 1.4) { this.whips.splice(i, 1); this.snake.flash = .25; continue; }
-      const u = (rootS - whip.s) / length, rise = clamp(u / .1, 0, 1);
-      humps.push({ u, height: whip.height * rise, width: 1.25 / length });
+      humps.push(humpOf(whip, whip.height * clamp((-this.root.z - whip.s) / 2.5, 0, 1), 1.25, riderS, dt));
     }
   }
 

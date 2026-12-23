@@ -44,11 +44,30 @@ export const RAIL_TIGHTROPE = {
   relandGrace: 0.12,
   /** Brief grace after walking off an open rail end so the bar tip never snags. */
   stepOffGrace: 0.28,
+  /** Time (s) to close on the line of a rail he ran on to (`Rail.runOn`), from as far off as its reach. */
+  runOnEase: 0.25,
 } as const;
 
+/** At a run (`Rail.runOn`) a step is longer than his legs are. A foot comes down as far ahead as it reaches from a hip this much
+ * lower, is down for this much of the step, and both are off the line between: at 9 m/s that is 6.7 footfalls a second, where the
+ * walk's own steps would be 14 and a flicker. He gives a little over the foot he is on; and `ball` is how far in front of the ankle
+ * a foot turns as its heel comes up, tuned until the hips keep their height (six centimetres of bob; the run on the deck has seven).
+ * Rig metres, on a leg of .683; the toe in radians. */
+const RUN = { reach: 0.40, down: 0.70, drop: 0.035, give: 0.02, lift: 0.21, rise: 0.02, toe: 0.6, ball: 0.24 } as const;
+
+const ease = (from: number, to: number, x: number): number => { const k = Math.max(0, Math.min(1, (x - from) / (to - from))); return k * k * (3 - 2 * k); };
+
+/** How far ahead of him and behind him a foot is on the line, and for how much of a step it stays there. `run` is how much of a
+ * run it is: 0 is the careful walk, never off the line. */
+function tightropeGait(speedRatio: number, run: number): { reach: number; down: number } {
+  const walk = (0.40 + 0.14 * Math.min(1, Math.abs(speedRatio))) * 0.5;
+  return { reach: walk + (RUN.reach - walk) * run, down: 1 + (RUN.down - 1) * run };
+}
+
 /** Distance between ankle plants in rig space. Even a slow shuffle clears the other shoe. */
-export function tightropeStepLength(speedRatio: number): number {
-  return 0.40 + 0.14 * Math.min(1, Math.abs(speedRatio));
+export function tightropeStepLength(speedRatio: number, run = 0): number {
+  const { reach, down } = tightropeGait(speedRatio, run);
+  return (2 * reach) / down;
 }
 
 export interface TightropeArmPose {
@@ -63,6 +82,8 @@ export interface TightropeLegTarget {
   ahead: number;
   /** Vertical lift above the rail top (m). */
   lift: number;
+  /** As much of that lift as takes the sole off the rail; the rest is the heel coming up over the toe (only at a run). */
+  clear: number;
   /** Lateral offset across the rail (m); narrow inline during walk, slips outward on wobble. */
   aside: number;
   /** Ankle/toe pitch (rad). */
@@ -72,6 +93,8 @@ export interface TightropeLegTarget {
 }
 
 export interface TightropeMotionSample {
+  /** How far the lower sole is off the line (m): only between the steps of a run. */
+  rise: number;
   hipDrop: number;
   hipAside: number;
   spinePitch: number;
@@ -104,6 +127,7 @@ export function sampleTightropeMotion(
   landAge: number,
   charge: number,
   instability = 0,
+  run = 0,
 ): TightropeMotionSample {
   const w = Math.max(0, Math.min(1, weight));
   const wb = Math.max(0, Math.min(1, wobble));
@@ -125,10 +149,16 @@ export function sampleTightropeMotion(
   const swayCycle = time * Math.PI * 2 * 0.78 + 0.4 * Math.sin(stepPhase) * moveMag;
   const panicFast = time * Math.PI * 2 * 3.45;
   const panicWhip = time * Math.PI * 2 * 5.25;
-  const swayAmp = 1 + 0.55 * inst;
+  const swayAmp = 1 + 0.55 * inst + 0.35 * run;
+  // At a run each foot that comes down on the line tips him a little the other way as well, and presses him together; the push lets
+  // him out again (1 as he leaves the line, -1 just after he is down; his hands come after).
+  const tip = run * Math.sin(stepPhase);
+  const stride = stepPhase / Math.PI - Math.floor(stepPhase / Math.PI);
+  const spring = (late: number): number => -run * Math.cos((stride - 0.2) * Math.PI * 2 - late);
   const sway =
     Math.sin(swayCycle) * swayAmp * (1 - wb * 0.45) +
-    (Math.sin(panicFast) * 1.15 + Math.sin(panicWhip + 0.9) * 0.65) * wb;
+    (Math.sin(panicFast) * 1.15 + Math.sin(panicWhip + 0.9) * 0.65) * wb +
+    0.55 * tip;
 
   // Arms: wide circus tightrope counterbalance while steady; wild, asymmetrical,
   // out-of-control overhead windmilling and elbow whipping when losing balance!
@@ -139,7 +169,7 @@ export function sampleTightropeMotion(
     const phaseB = panicWhip + (isRight ? 0.65 : 2.85);
     const windmill = wb * (Math.sin(phaseA) * 1.15 + Math.cos(phaseB) * 0.65);
     const overheadFlail = wb * (0.62 * Math.sin(phaseA * 0.85 + 0.4) + 0.42 * Math.sin(phaseB));
-    const spreadBase = 1.24 + 0.14 * landGive + 0.08 * inst - 0.16 * charge;
+    const spreadBase = 1.24 + 0.14 * landGive + 0.08 * inst - 0.16 * charge - 0.08 * spring(0.6);
     const seesaw = armSign * sway * (0.28 + 0.14 * inst + 0.45 * wb);
     // Counter-arm whips high upward trying to grab thin air; fall-side arm reaches & flails out wildly.
     const panicSpreadBias = wb * (isFallArm ? 0.18 + 0.45 * Math.cos(phaseB) : 0.62 + 0.52 * Math.sin(phaseA));
@@ -168,17 +198,18 @@ export function sampleTightropeMotion(
 
   // Inline heel-to-toe tightrope steps while steady; panicked slipping, churning
   // counter-foot kick, and ankle roll toward the actual fall side during wobble!
-  const reach = tightropeStepLength(move) * 0.5;
-  const liftPeak = 0.072 + 0.038 * moveMag + 0.025 * inst;
+  const { reach, down } = tightropeGait(move, run);
+  const liftPeak = 0.072 + 0.038 * moveMag + 0.025 * inst + RUN.lift * run;
   const legs: [TightropeLegTarget, TightropeLegTarget] = [0, 1].map((idx) => {
     const legSign = idx === 0 ? -1 : 1; // 0 = left (-X local), 1 = right (+X local)
     // One half-cycle per step. The planted ankle goes back exactly as far as
     // the hips travel. Reversing retraces the same arc with the same foot up.
     const step = stepPhase / Math.PI + idx;
     const cycle = step - 2 * Math.floor(step / 2);
-    const swinging = cycle > 1;
-    const swingUp = swinging ? Math.sin(cycle * Math.PI) ** 2 : 0;
-    const travel = swinging ? Math.cos(cycle * Math.PI) : 1 - 2 * cycle;
+    const swinging = cycle > down;
+    const turn = swinging ? 1 + (cycle - down) / (2 - down) : cycle / down;
+    const swingUp = swinging ? Math.sin(turn * Math.PI) ** 2 : 0;
+    const travel = swinging ? Math.cos(turn * Math.PI) : 1 - 2 * turn;
     const isFallFoot = legSign === side;
     // As balance completely gives way, the off-side foot kicks wildly off the bar
     // while the fall-side foot slips/rolls outward off the round edge!
@@ -187,7 +218,6 @@ export function sampleTightropeMotion(
       : 0;
     const panicAhead = wb * (isFallFoot ? 0.08 : -0.14) * Math.sin(panicFast * 0.8 + idx * 2.1);
     const ahead = (travel * reach * (1 - 0.55 * wb) + panicAhead) * w;
-    const lift = (swingUp * liftPeak + panicStepKick) * w;
     const slipLeg = isFallFoot ? 1 : 0.45;
     // The shoes are wider than the tube. Swing around the planted heel
     // and bring the sole back over the centreline before putting weight on it.
@@ -197,14 +227,23 @@ export function sampleTightropeMotion(
         side * wb2 * 0.17 * slipLeg +
         (!isFallFoot ? -side * wb2 * 0.09 * Math.abs(Math.sin(panicFast)) : 0)) *
       w;
+    // At a run he goes off the ball of the foot, trails it, and has it level again to come down with. The heel comes up by as much as
+    // the toe goes down, so that it is his legs that work, and not his head.
+    const toe = RUN.toe * run * (swinging ? 1 - ease(0, 0.75, turn - 1) : ease(0.5, 1, turn));
+    const clear = (swingUp * liftPeak + panicStepKick) * w, lift = clear + RUN.ball * Math.sin(toe) * w;
     const toePitch =
       ((0.08 - 0.18 * backing) * swingUp +
+        toe +
         (isFallFoot ? 0.28 : -0.35) * wb +
         0.16 * wb * Math.sin(panicWhip + idx)) *
       w;
     const footRoll = -side * wb2 * 0.78 * slipLeg * w;
-    return { ahead, lift, aside, toePitch, footRoll };
+    return { ahead, lift, aside, toePitch, footRoll, clear };
   }) as [TightropeLegTarget, TightropeLegTarget];
+
+  // Between two steps of a run he is in the air: both feet up, and he a little higher than either would have him.
+  const rise = run > 0 && stride > down
+    ? Math.min(legs[0].clear, legs[1].clear) + RUN.rise * run * Math.sin(((stride - down) / (1 - down)) * Math.PI) * w : 0;
 
   // Pelvis crouches for stability, lurching noticeably toward `side` as footing gives way.
   const hipDrop =
@@ -212,6 +251,7 @@ export function sampleTightropeMotion(
       0.10 * landGive -
       0.03 * landRebound +
       0.035 * inst +
+      RUN.drop * run + RUN.give * run * Math.sin(Math.min(1, stride / down) * Math.PI) +
       0.13 * charge +
       0.11 * wb2 +
       0.035 * wb * Math.sin(panicFast)) *
@@ -226,6 +266,7 @@ export function sampleTightropeMotion(
   // (negative Z rotation leans local +Y torso toward local +X!).
   const spinePitch =
     (0.14 +
+      0.12 * run +
       0.14 * backing +
       0.18 * landGive +
       0.22 * charge +
@@ -245,7 +286,8 @@ export function sampleTightropeMotion(
 
   // Head whips wildly trying to fight the tip before losing control.
   const headPitch =
-    (0.24 +
+    (0.24 -
+      0.16 * run +
       0.34 * wb +
       0.24 * wb * Math.cos(panicFast) -
       0.08 * landRebound) *
@@ -271,10 +313,12 @@ export function sampleTightropeMotion(
         ? -1.15 * landGive +
           0.55 * landRebound -
           0.75 * charge +
+          0.55 * spring(0) +
           0.45 * swayAmp * Math.sin(swayCycle) +
           1.25 * wb * Math.sin(panicFast) +
           0.55 * wb * Math.cos(panicWhip)
         : 0.45 * landGive +
+          0.5 * spring(lag) +
           0.55 * swayAmp * Math.sin(swayCycle - lag + opposite) +
           1.45 * wb * Math.sin(panicFast - lag + opposite) +
           0.65 * wb * Math.cos(panicWhip - lag);
@@ -282,6 +326,7 @@ export function sampleTightropeMotion(
   }
 
   return {
+    rise,
     hipDrop,
     hipAside,
     spinePitch,

@@ -4,6 +4,8 @@
 
 **Hold production release of the current audio.** The current inventory covers 158 audio files under `public/`, including the opt-in study and four unused takes. A mute, hidden menu or unused ID still leaves a downloadable file. The audit does not change playback or approve a replacement.
 
+The 295 spoken lines of [Shore Thing](SHORE_THING.md) were added on 23 December 2026 and come on top of these numbers. They have their own rows in `current.csv` and are blocked on the same evidence as the Storm dialogue. [How they are recorded](#the-friends-voice-in-shore-thing).
+
 ## What to open
 
 | Question | Authoritative table | What a row means |
@@ -73,6 +75,22 @@ The [routing map](../src/soundRoutes.ts) has 201 aliases. **131** reuse sounds a
 | Buy only after the pilot | Seek a multitrack skate library for missing grind beds, long coasts, wallrides and transitions. If live water or specialty materials remain weak, license a dedicated foley session. [A Sound Effect](https://www.asoundeffect.com/) and [Pro Sound Effects](https://www.prosoundeffects.com/) are procurement leads. Confirm availability, price and terms directly. | Require commercial interactive, trailer and platform rights. Check whether raw files may live in a public repository or be served as loose web assets. If restricted, keep masters private and agree on an allowed distribution method before purchase. |
 
 Record dry 48 kHz / 24-bit WAV where feasible, with room tone and headroom. Capture a close mic and a more distant perspective separately. Map takes to the actual actions and surfaces. Use a DAW for cuts and seams, or a specialist tool such as [ElevenLabs Sound Effects](https://elevenlabs.io/sound-effects) for genuinely new performances. Check the [applicable terms](https://elevenlabs.io/terms-of-use) and generation plan at the time. Do not upload franchise samples as prompts. Filtering, changing playback speed or re-pitching the same file cannot supply another surface. No candidate in this pass was generated from a game sample.
+
+## The friend's voice in Shore Thing
+
+| | |
+| --- | --- |
+| Voice | ElevenLabs “Jerry B - California Surfer Dude”, voice ID `rHWSYoq8UlV0YIBKMryp`, model Eleven v4 |
+| Words | [`src/coach/shore-thing-lines.ts`](../src/coach/shore-thing-lines.ts). A line that names a button is recorded once for each kind of controls |
+| Files | `public/voice/shore-thing/`, mono AAC, each line brought to −16 LUFS |
+| Origin | [NOTICE.txt](../public/voice/shore-thing/NOTICE.txt) |
+
+1. Change the line, then run `node tools/coach-voice.mjs --script`. It prints what has to be recorded, as names and the words the voice is given.
+2. Generate each of them in ElevenLabs and save it as `<name>.mp3` in a folder outside the repository. The words in square brackets at the start direct the performance: `[relaxed, upbeat]` for what to do, `[happy, excited]` for a cheer, `[warm, encouraging]` for a correction.
+3. Listen for the button names. The button A is written `“A”`, or it is read as an article. Take a line again if it sounds sarcastic or bored: he means what he says.
+4. Run `node tools/coach-voice.mjs --take <folder>`. It trims, levels and encodes the takes, writes their lengths for the captions and updates the register.
+
+`npm run check:shore-thing` fails if a line has no recording of its present words. He speaks English everywhere. The captions of the other languages are in `src/coach/captions/shore-thing/` and change with the line.
 
 ## Evidence and maintenance
 
