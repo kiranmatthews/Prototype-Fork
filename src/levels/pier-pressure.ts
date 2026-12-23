@@ -853,7 +853,7 @@ const sideView = (x0: number, x1: number, y: number, tall: number, feather: numb
     cameraFov: LENS.fov, cameraAspect: r(16 / 9), radius: feather, grp: GR.camera, nm: `${nm}: the long lens` });
 };
 LINE = 0;
-sideView(-30, FRONT_END, 0, 40, 26, 'The front');
+sideView(r(PHRASES[0].from[0] - 18), FRONT_END, 0, 40, 26, 'The front'); // (two thirds of the way in where he starts)
 LINE = CLIMB.z;
 // The lane of the pier. It starts at the bend already pointing into the screen.
 for (const z of [12, -30, BEND.z - S - 60]) add({ t: 'camnode', p: [BEND.x, BEND.y, r(z)], radius: 0, grp: GR.camera });
