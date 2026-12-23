@@ -71,6 +71,8 @@ export interface CoastWaterOpts {
   ribbonDirection?: readonly [number, number];
   /** Fixed projected-XZ interval retaining 2m cells; outer cells grow offshore. */
   ribbonFocus?: readonly [number, number];
+  /** The most that its rows drift apart outside the focus, in metres. */
+  ribbonStep?: number;
   /** [x0, x1, before, after]: waves and surf are `before` times as high seen from world X x0 or less, `after` times from x1 on. */
   swell?: readonly [number, number, number, number];
 }
@@ -1153,7 +1155,7 @@ function makeRibbonGeometry(
  * the beach. Only its clipped boundary moves; interior cells remain aligned. */
 function makeParallelRibbonGeometry(
   shore: DenseShoreSample[], seaLevel: number, direction: readonly number[],
-  focus: readonly number[], oceanWidth: number, spacing: number, tangentW: number,
+  focus: readonly number[], oceanWidth: number, spacing: number, tangentW: number, widest = Infinity,
 ): THREE.BufferGeometry {
   const [sx,sz]=direction;
   const lateral=shore.map(p=>p.x*sx+p.z*sz);
@@ -1161,10 +1163,10 @@ function makeParallelRibbonGeometry(
   const focusMin=THREE.MathUtils.clamp(focus[0],min,max),focusMax=THREE.MathUtils.clamp(focus[1],min,max);
   const columns:number[]=[];
   let step=spacing;
-  for(let x=focusMin-step;x>min;x-=step){columns.unshift(x);step*=1.35;}
+  for(let x=focusMin-step;x>min;x-=step){columns.unshift(x);step=Math.min(widest,step*1.35);}
   for(let x=focusMin;x<=focusMax&&x<max;x+=spacing)columns.push(x);
   step=spacing;
-  for(let x=focusMax+step;x<max;x+=step){columns.push(x);step*=1.35;}
+  for(let x=focusMax+step;x<max;x+=step){columns.push(x);step=Math.min(widest,step*1.35);}
   columns.push(max);
   const positions:number[]=[],distances:number[]=[],along:number[]=[],tangents:number[]=[],indices:number[]=[];
   let previous:{x:number;index:number}[]=[];
@@ -1519,7 +1521,7 @@ export class UnityOcean {
       direction && opts.ribbonFocus ? makeParallelRibbonGeometry(
         geometryShore, this.seaLevel, direction, opts.ribbonFocus,
         Math.max(1,opts.oceanWidth??OCEAN_WIDTH),
-        Math.max(lite?4:2,(opts.ribbonFocus[1]-opts.ribbonFocus[0])/ribbonLateralSegments),ribbonTangentW,
+        Math.max(lite?4:2,(opts.ribbonFocus[1]-opts.ribbonFocus[0])/ribbonLateralSegments),ribbonTangentW,opts.ribbonStep,
       ) : makeRibbonGeometry(
         geometryShore,
         this.seaLevel,

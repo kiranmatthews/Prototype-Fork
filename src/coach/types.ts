@@ -22,8 +22,8 @@ export type Caption = string | { text: string; keys?: string; touch?: string };
 
 export interface CueKey {
   action: InputAction;
-  /** tap: press and let go. hold: keep it down. lean: push the stick, and keep it there. */
-  how: 'tap' | 'hold' | 'lean';
+  /** tap: press and let go. hold: keep it down. off: let go of it, and leave it alone. lean: push the stick, and keep it there. */
+  how: 'tap' | 'hold' | 'off' | 'lean';
 }
 
 /** What the thumbs should do right now, drawn beside him. The coach keeps `fill` and `close` moving while it is up. */
@@ -41,7 +41,7 @@ export interface Cue {
   now?: number;
 }
 
-/** How much a line matters. A higher one cuts in; an equal or lower one waits its turn. */
+/** How much a line matters. Nothing cuts in on what is being said: where several wait, the one that matters most goes first. */
 export const VOICE = { chat: 0, praise: 1, nudge: 2, fix: 3, teach: 4, live: 5 } as const;
 
 export interface SayOptions {
@@ -50,13 +50,8 @@ export interface SayOptions {
   ttl?: number;
   /** Seconds before this very line may be said again. */
   cooldown?: number;
-  /** Asked just before speaking, and all the while it speaks: is this still worth saying? A person stops talking
-   * the moment you have done what they were explaining. */
+  /** Asked for as long as it waits, and just before he says it: is this still worth saying? What he has begun he says to the end. */
   still?: () => boolean;
-  /** Finish the sentence even when `still` turns false. */
-  whole?: boolean;
-  /** Survives a tumble or a trip back to the last checkpoint. */
-  keep?: boolean;
   done?: (how: 'finished' | 'cut' | 'dropped') => void;
 }
 
@@ -67,7 +62,10 @@ export interface Mouth {
   readonly speaking: string | null;
   /** Seconds of silence so far. */
   readonly quietFor: number;
+  /** Seconds until he could begin something new: what he is saying and what waits, with a breath after each. */
+  readonly left: number;
   /** Seconds it would take to say this. */
   takes(id: string): number;
-  hush(everything?: boolean): void;
+  /** These may be wanted soon, and at once. */
+  warm(ids: readonly string[]): void;
 }

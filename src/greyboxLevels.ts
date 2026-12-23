@@ -7,7 +7,9 @@
 // which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>),
 // playable straight from the picker.
 // Motu Beach Invitational's slot holds no copy: it is a park of its own, drawn by code in the toon
-// look (docs/MOTU_BEACH_PARK.md). What it held first is kept beside it (`archive`).
+// look (docs/MOTU_BEACH_PARK.md). What it held first is kept beside it (`archive`). Jungle Ruins' course
+// has since been laid out anew, in flat colours (docs/JUNGLE_RUINS_GREYBOX.md); its bonus room is still
+// the copy.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
@@ -82,8 +84,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
   // The same park as it was first published, a painted volcano: kept until what is wanted of it has been picked out.
   { id: 'motu-beach-volcano-greybox', name: 'Motu Beach Invitational (Volcano, archived)', parentKey: 'jungle-cup', archive: true,
     load: () => import('./levels/motu-beach-volcano').then(module => ({ level: module.MOTU_BEACH_VOLCANO_LEVEL })) },
+  // Its layout was drawn again in December 2026. Its parts are named for their places ('Great Temple: ...').
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
     bonusName: 'Bonus: Fern Reliquary (Grey Box)',
+    outdated: edit => !edit.components.some(part => /^(Tide Gate|Pillar Ravine|Gate Shrine|Ruined Streets|Net Wall|Rampart|Great Temple|High Causeway|Sea Wall and Home Gate): /.test(part.nm ?? '')),
     load: () => import('./levels/jungle-ruins-greybox').then(module => (
       { level: module.JUNGLE_RUINS_GREYBOX_LEVEL, bonus: module.JUNGLE_RUINS_GREYBOX_BONUS })) },
   // Sunset Safari's campaign entry keeps the progress key of its data name, Custard Creek.

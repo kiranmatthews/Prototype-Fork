@@ -3,7 +3,7 @@ import { GameHudSurface } from '../gameHudSurface';
 import { label, onLanguageChange } from '../i18n';
 import type { InputAction } from '../inputBindings';
 import { createInputGlyph, paintInputPrompts, sampleInputPrompts } from '../inputPromptUI';
-import { inputPrompts } from '../inputPrompts';
+import { inputPrompts, STICK_WAYS, type StickWay } from '../inputPrompts';
 import { presentationCssViewport } from '../presentationCssViewport';
 import { paintSilverSecondaryText } from '../secondaryText';
 import type { Cue } from './types';
@@ -16,15 +16,17 @@ import './screen.css';
 type Size = { width: number; height: number };
 /** A face button's own element among the on-screen controls (touch.ts names them by shape). */
 const TOUCH_BUTTON: Partial<Record<InputAction, string>> = { jump: 'x', grab: 'o', spin: 'sq', grind: 'tri' };
-const GOLD = '#ffd278', PALE = '#fff8e6', DARK = '#10191c';
+const GOLD = '#ffd278', PALE = '#fff8e6', DARK = '#10191c', RED = '#f0563f';
 const CAPTION_TAIL = .55;
 /** What belongs to the button before it: the end of a sentence (with the space some languages put there), or a Japanese particle. */
 const STOP = /^(?:[\u00a0\u202f]?[.,:;!?…。、，！？：；]+|[をでがはにのもと](?=\S))/;
 /** Pixels the button may trail behind him. */
 const LAG = 12;
+/** Which way is that, on the screen, and how far an arrow is turned from pointing right. */
+const WAYS: Readonly<Record<StickWay, readonly [x: number, y: number, turn: number]>> = { right: [1, 0, 0], left: [-1, 0, Math.PI], up: [0, -1, -Math.PI / 2] };
 
 const el = (tag: string, name: string): HTMLElement => { const node = document.createElement(tag); node.className = name; return node; };
-const clamp = THREE.MathUtils.clamp;
+const clamp = THREE.MathUtils.clamp, snug = (pixels: number): number => Math.ceil(pixels / 32) * 32;
 /** A press, as a thumb does it: down quickly, up again a little slower. 1 is all the way down. */
 const press = (t: number): number => t < 0 || t > .34 ? 0 : t < .09 ? t / .09 : 1 - (t - .09) / .25;
 
@@ -45,7 +47,8 @@ class Plate {
     if (full !== this.key) {
       this.key = full;
       this.surface.draw(raster, {
-        rasterBounds: { x: (box.x - view.left - pad) * sx, y: (box.y - view.top - pad) * sy, width: (box.width + 2 * pad) * sx, height: (box.height + 2 * pad) * sy },
+        // (in steps, or a hint that swells by a pixel would be given a new texture each time)
+        rasterBounds: { x: (box.x - view.left - pad) * sx, y: (box.y - view.top - pad) * sy, width: snug((box.width + 2 * pad) * sx), height: snug((box.height + 2 * pad) * sy) },
         drawExtra: ctx => { ctx.scale(sx, sy); ctx.translate(-view.left, -view.top); paint(ctx); },
       });
     }
@@ -185,6 +188,7 @@ export class CoachScreen {
       this.plates.cue.draw(renderer, size, target, box, `${this.cueAge.toFixed(3)}:${this.cueBox.style.opacity}:${sampled.inputs.length}`, ctx => {
         ctx.save(); ctx.globalAlpha = Number(this.cueBox.style.opacity); this.paintKeys(ctx); ctx.restore();
         paintInputPrompts(ctx, this.cueBox, undefined, sampled); // carries the box's opacity itself
+        for (const box of this.cueBox.querySelectorAll<HTMLElement>('.coach-key[data-how="off"]')) { ctx.save(); ctx.globalAlpha = Number(this.cueBox.style.opacity); paintBar(ctx, box.getBoundingClientRect()); ctx.restore(); }
       });
     }
     if (!this.thumb.hidden) {
@@ -210,9 +214,10 @@ export class CoachScreen {
     if (cue.word) { const word = el('span', 'coach-word'); word.textContent = label(cue.word); parts.push(word); }
     cue.keys.forEach((wanted, i) => {
       if (i && cue.join) { const join = el('span', 'coach-word coach-join'); join.textContent = cue.join === '+' ? '+' : '›'; parts.push(join); }
-      const box = el('span', 'coach-key'); box.dataset.how = wanted.how;
-      const touch = wanted.action === 'move' || wanted.action === 'moveSide' ? label('DRAG') : label(wanted.action.toUpperCase());
-      box.append(createInputGlyph(wanted.action, touch)); parts.push(box);
+      const box = el('span', 'coach-key'), way = STICK_WAYS[wanted.action]; box.dataset.how = wanted.how;
+      box.append(createInputGlyph(wanted.action, way ? label('DRAG') : label(wanted.action.toUpperCase())));
+      if (way) { box.dataset.way = way; const arrow = el('span', 'coach-arrow'); arrow.dataset.way = way; box.append(arrow); }
+      parts.push(box);
     });
     this.cueBox.replaceChildren(...parts);
   }
@@ -225,15 +230,17 @@ export class CoachScreen {
     let nth = 0;
     boxes.forEach((box, i) => {
       const wanted = cue.keys[i]; if (!wanted) return;
-      const waiting = cue.now !== undefined && cue.now !== i;
+      const waiting = cue.now !== undefined && cue.now !== i, fill = waiting ? 0 : cue.fill ?? 0; // (where two are held one after the other, the ring is the first one's)
       let down = 0;
-      if (wanted.how === 'hold') down = (cue.fill ?? 0) > 0 ? 1 : this.cueAge % 1.9 < 1.25 ? Math.min(1, (this.cueAge % 1.9) / .12) : 0;
+      if (wanted.how === 'hold') down = fill > 0 ? 1 : this.cueAge % 1.9 < 1.25 ? Math.min(1, (this.cueAge % 1.9) / .12) : 0;
       else if (wanted.how === 'tap') { down = cue.close !== undefined ? (cue.close <= .02 ? 1 : 0) : press(t - .15 - .32 * nth); nth++; }
       if (this.calm && cue.fill === undefined && cue.close === undefined) down = 0;
-      // (a stick is nudged the way it is to be pushed)
-      const nudge = wanted.how === 'lean' && !this.calm ? Math.max(0, Math.sin(this.cueAge * 5)) * 6 : 0, up = wanted.action === 'move';
-      box.style.transform = `translate(${(up ? 0 : nudge).toFixed(1)}px,${(down * 3 - (up ? nudge : 0)).toFixed(1)}px) scale(${(1 - .1 * down).toFixed(3)})`;
-      box.style.setProperty('--fill', String(wanted.how === 'hold' ? clamp(cue.fill ?? 0, 0, 1) : 0));
+      // (a stick is nudged the way it is to be pushed, and the arrow beside it goes ahead)
+      const push = this.calm ? 0 : Math.max(0, Math.sin(this.cueAge * 5)), way = STICK_WAYS[wanted.action], [x, y] = way ? WAYS[way] : [0, 0];
+      box.style.transform = `translate(${(x * push * 5).toFixed(1)}px,${(down * 3 + y * push * 5).toFixed(1)}px) scale(${(1 - .1 * down).toFixed(3)})`;
+      const arrow = way ? box.querySelector<HTMLElement>('.coach-arrow') : null;
+      if (arrow) arrow.style.transform = `translate(${(x * push * 9).toFixed(1)}px,${(y * push * 9).toFixed(1)}px)`;
+      box.style.setProperty('--fill', String(wanted.how === 'hold' ? clamp(fill, 0, 1) : 0));
       box.style.opacity = waiting ? '.5' : '1';
     });
   }
@@ -248,10 +255,12 @@ export class CoachScreen {
       ctx.beginPath(); ctx.roundRect(r.x, r.y, r.width, r.height, wide || touch ? r.height * .3 : r.height / 2);
       ctx.fillStyle = touch ? DARK : PALE; ctx.fill(); ctx.shadowColor = 'transparent';
       if (how === 'hold') {
-        const fill = clamp(cue?.fill ?? 0, 0, 1), cx = r.x + r.width / 2, cy = r.y + r.height / 2, radius = Math.max(r.width, r.height) / 2 + 6;
+        const fill = Number(box.style.getPropertyValue('--fill')) || 0, cx = r.x + r.width / 2, cy = r.y + r.height / 2, radius = Math.max(r.width, r.height) / 2 + 6;
         ctx.lineCap = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = '#0008'; ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
         if (fill > 0) { ctx.lineWidth = 5; ctx.strokeStyle = GOLD; ctx.beginPath(); ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2); ctx.stroke(); }
       }
+      const arrow = box.querySelector<HTMLElement>('.coach-arrow');
+      if (arrow) paintArrow(ctx, arrow.getBoundingClientRect(), arrow.dataset.way as StickWay);
       if (cue?.close !== undefined && (cue.now ?? 0) === i) {
         const close = clamp(cue.close, 0, 1), cx = r.x + r.width / 2, cy = r.y + r.height / 2, base = Math.max(r.width, r.height) / 2 + 3;
         ctx.lineWidth = close <= .02 ? 6 : 4; ctx.strokeStyle = close <= .02 ? GOLD : '#fff'; ctx.globalAlpha *= 1 - close * .55;
@@ -267,12 +276,13 @@ export class CoachScreen {
 
   /** Touch has the real button in view, so that is the one that glows. For the stick, a thumb print where one goes. */
   private touch(veil: number): void {
-    const cue = this.cue, wanted = cue?.keys[cue.now ?? 0] ?? cue?.keys[0];
+    // (what he is to let go of does not glow: that would ask for it)
+    const cue = this.cue, wanted = cue?.keys.find((k, i) => i >= (cue.now ?? 0) && k.how !== 'off') ?? cue?.keys[0];
     let rect: DOMRect | null = null, lean = 'no';
     if (inputPrompts.family === 'touch' && wanted && this.cueShown > 0) {
       const key = TOUCH_BUTTON[wanted.action];
-      if (key) rect = document.querySelector(`.tc-btn[data-touch-button="${key}"]`)?.getBoundingClientRect() ?? null;
-      else if (wanted.how === 'lean') { lean = wanted.action === 'move' ? 'up' : 'right'; const h = window.innerHeight, w = window.innerWidth, s = 92; rect = new DOMRect(Math.min(w * .2, 150) - s / 2, h - Math.min(h * .26, 150) - s / 2, s, s); }
+      if (key) rect = wanted.how === 'off' ? null : document.querySelector(`.tc-btn[data-touch-button="${key}"]`)?.getBoundingClientRect() ?? null;
+      else if (wanted.how === 'lean') { lean = STICK_WAYS[wanted.action] ?? 'right'; const h = window.innerHeight, w = window.innerWidth, s = 92; rect = new DOMRect(Math.min(w * .2, 150) - s / 2, h - Math.min(h * .26, 150) - s / 2, s, s); }
     }
     this.thumb.hidden = !rect || rect.width < 1;
     if (!rect) return;
@@ -295,12 +305,28 @@ function paintShade(ctx: CanvasRenderingContext2D, r: DOMRect): void {
   ctx.fillStyle = shade; ctx.beginPath(); ctx.roundRect(x, r.y - 3, w, r.height + 8, 14); ctx.fill();
 }
 
+/** A fat arrow, gold with a dark edge, for the way a stick is pushed: nobody should have to look twice. */
+function paintArrow(ctx: CanvasRenderingContext2D, r: DOMRect, way: StickWay): void {
+  const s = Math.max(r.width, r.height) / 2;
+  ctx.save(); ctx.translate(r.x + r.width / 2, r.y + r.height / 2); ctx.rotate(WAYS[way][2]);
+  ctx.beginPath(); for (const [x, y] of [[-.9, -.34], [.02, -.34], [.02, -.92], [.98, 0], [.02, .92], [.02, .34], [-.9, .34]]) ctx.lineTo(x * s, y * s); ctx.closePath();
+  ctx.lineJoin = 'round'; ctx.lineWidth = s * .42; ctx.strokeStyle = DARK; ctx.stroke(); ctx.lineWidth = s * .12; ctx.strokeStyle = GOLD; ctx.stroke(); ctx.fillStyle = GOLD; ctx.fill();
+  ctx.restore();
+}
+/** Struck out: let go of this one. */
+function paintBar(ctx: CanvasRenderingContext2D, r: DOMRect): void {
+  const s = r.height * .56, x = r.x + r.width / 2, y = r.y + r.height / 2;
+  ctx.lineCap = 'round';
+  for (const [width, color] of [[.2, DARK], [.12, RED]] as const) { ctx.lineWidth = r.height * width; ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(x - s, y + s); ctx.lineTo(x + s, y - s); ctx.stroke(); }
+}
+
 function paintThumb(ctx: CanvasRenderingContext2D, r: DOMRect, lean: string | undefined, age: number, fill?: number): void {
   const cx = r.x + r.width / 2, cy = r.y + r.height / 2, beat = (age % 1.1) / 1.1;
-  if (lean === 'up' || lean === 'right') {
-    const slide = 26 * Math.sin(Math.min(1, beat * 1.4) * Math.PI / 2), [x, y] = lean === 'up' ? [0, -slide] : [slide, 0];
+  if (lean && lean in WAYS) {
+    const slide = Math.sin(Math.min(1, beat * 1.4) * Math.PI / 2), [x, y] = WAYS[lean as StickWay], far = 64 + 7 * slide, s = 34;
     ctx.lineWidth = 3; ctx.strokeStyle = '#ffffffb0'; ctx.beginPath(); ctx.arc(cx, cy, 40, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#fff8e6e0'; ctx.beginPath(); ctx.arc(cx + x, cy + y, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff8e6e0'; ctx.beginPath(); ctx.arc(cx + x * slide * 26, cy + y * slide * 26, 17, 0, Math.PI * 2); ctx.fill();
+    paintArrow(ctx, new DOMRect(cx + x * far - s / 2, cy + y * far - s / 2, s, s), lean as StickWay);
     return;
   }
   const radius = Math.max(r.width, r.height) / 2;
