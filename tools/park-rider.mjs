@@ -13,7 +13,7 @@
 //   { at, do: 'grind', for: seconds }  holds the grind button, and lets it go where the rail ends
 //   { at, do: 'cross' }   taps X at the top of his next hang with the stick over the lip: over a spine, or out onto a deck
 //   { at, do: 'brake', for: seconds }
-// `pump: true` holds X all the way but at his pops. `calm: true` lets the stick go while he is in the air. `on: 'River'` names
+// `pump: true` holds X all the way but at his pops. `calm: true` lets the stick go while he is in the air. `on: 'Baths'` names
 // the zone he must have under him from where he first comes to it.
 // `frames(ride)` are the chase camera's views along it, for pictures.
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';

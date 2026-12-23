@@ -14,15 +14,15 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 | `curves.ts` | Lines: splines, straights joined by arcs, circles, offsets, slices |
 | `fill.ts` | Ground between lines, cut into triangles |
 | `shore.ts` | One wall under a lip that goes on for hundreds of metres, with mouths; ground in several paints; stripes |
-| `pictures.ts` | A painted picture on the ground, on an upright face, on a curved wall (cut out of that wall's own surface: hand it what the wall was drawn with) |
 | `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
 | `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
-| `wave.ts`, `arcade.ts` | The crest of a breaking wave, a road on arches |
+| `wave.ts`, `arcade.ts` | A shell that stands on a lip and curls over like a wave, a road on arches |
+| `letters.ts` | Letters as solid bodies, for signs |
 | `ride.ts` | Hands a level's painted meshes and rails to the park rules |
 
-The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea,
-`src/motuBeachPictures.ts` draws its signs and murals.
+The look: `src/toonPark.ts` builds the picture, `src/motuBeachLook.ts` names its paints, cloths, sky and sea. A paint is one colour,
+with joints or boards where it has any. There are no pictures: what is to be read is built from letters.
 
 ## Frame
 
@@ -30,9 +30,9 @@ Level metres. X is east, Y up, Z south, so north is −Z. A bearing is 0 north, 
 travels a curve seen from above, `in` or `out` for a closed one. The rider is 2.72 m tall.
 
 ```ts
-const plan = new ParkPlan(), z = plan.zone('Lagoon');
+const plan = new ParkPlan(), z = plan.zone('Pool');
 const lip = C.spline([[-40, -10], [-34, -26], [0, -30], [10, -14], [6, 6], [-14, 14]], { closed: true, step: 1.6, y: 0 });
-P.bowl(z, 'Lagoon', { paint: 'lagoon', bands: [[.6, 'band']] }, lip, { to: -3.2, foot: 2.9, mouths: [{ at: [-14, 14], width: 10 }] });
+P.bowl(z, 'Pool', { paint: 'pool', bands: [[.6, 'tile']] }, lip, { to: -3.2, foot: 2.9, mouths: [{ at: [-14, 14], width: 10 }] });
 z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
 ```
 
@@ -47,7 +47,7 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
   one ended.
 - **A section that stands says where it faces.** `z.loft` turns an open section up; one that stands upright takes
   `faces: 'left' | 'right'`. A closed section faces out.
-- **Paint on the ground lies low.** A stripe, a stream or a mark is a sheet with `solid: false`. Two coats lie two centimetres
+- **Paint on the ground lies low.** A stripe or a floor in another colour is a sheet with `solid: false`. Two coats lie two centimetres
   apart, for places are kept to the centimetre and closer ones flicker. The top one stays under ten: a wheel is ten high and
   would look sunk in it.
 - **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
@@ -65,13 +65,13 @@ A river, a bay or a chain of bowls is one lip and one `shore`: one body to the b
 the way. `shore` puts copings where the wall stands up and leaves them away where it lies back.
 
 ```ts
-const made = shore(z, 'River', LIP, {
+const made = shore(z, 'Baths', LIP, {
   down: 'right', to: (_, p) => bed(p[0], p[2]), foot: (_, p) => depth(p) * .9,       // the lip's own heights make the wall high or low
   mouths: [{ at: [58, 23], width: 9, steepest: 38, foot: 5, crown: 3.2 }],            // here one rides in and out
   gaps: [{ at: [23, -9], width: 9 }],                                                 // here a bridge lands: no coping
-  paint: (p) => p[0] > 42 ? ['band-coral', 'sun'] : ['band', 'lagoon'],
+  paint: (p) => p[0] > 42 ? ['tile', 'concrete'] : ['tile', 'pool'],
 });
-painted(z, 'River', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => x > 44 ? 'wave-deep' : 'lagoon-floor');
+painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => x > 44 ? 'pool-deep' : 'pool-floor');
 ```
 
 - `lead` and `tail` join its first and last coping to those of a gully that runs into it.
@@ -150,8 +150,8 @@ bowls.
 Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
 A park's ground is a skin, hollow underneath. List where it is hollow over the water as `toonPark.land`, a few metres inside
 the shore: whoever gets under it is then taken back up. That is a net, not a floor: close every gap all the same
-(`tools/check-toon-park.mjs` names them). Lava and the like: a painted sheet that is only seen, and an unseen one with
-`outOfBounds: true` just under it.
+(`tools/check-toon-park.mjs` names them). A pond nobody may swim in is a sheet in the look's `water`, which is only seen, and an
+unseen one with `outOfBounds: true` just under it.
 
 ## Checking
 
@@ -166,7 +166,7 @@ places one cannot walk out of. Name a level id or a file to check another park.
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
 what he does on the way (`pump`, `pop`, `grind`, `cross`). A ride is clean when he reaches the end on his board without a fall or a
 stop, and everything he was told to do came off: a grind that never caught or a crossing that never came counts against it. A line
-may say what he must have under him (`on: 'River'`). With `park.film = true` before the ride, `frames(ride)` are the chase
+may say what he must have under him (`on: 'Baths'`). With `park.film = true` before the ride, `frames(ride)` are the chase
 camera's views along it, so that a line can be judged by what the player sees.
 
 A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` for the

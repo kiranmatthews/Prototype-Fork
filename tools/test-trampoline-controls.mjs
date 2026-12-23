@@ -213,7 +213,10 @@ await withSkateRuntime(async({player:p,level,CONST,TUNING,THREE,server})=>{
   assert.ok(low<-.35&&low>=-.451&&bottom>=0&&bottom<=2,'missed or prolonged compression');
   assert.ok(rise[4]>0&&rise[5]>rise[4],'slow rebound from the web');
   assert.ok(Math.abs(rise.at(-1)-(p.pos.y-first.y))<.001,'net offset outlasted release');
-  assert.equal(p.cameraCanRecoverFall(level),false,'bounce kept overriding ordinary fall checks');
+  // Thrown up he is never falling, however far below the last ledge. An ordinary jump has no such exception.
+  assert.ok(p.vVel>0&&p.bounceJump,'still on his way up');
+  assert.equal(p.cameraCanRecoverFall(level),true,'camera took the way up for a fall');
+  p.bounceJump=false;assert.equal(p.cameraCanRecoverFall(level),false,'bounce kept overriding ordinary fall checks');p.bounceJump=true;
   measured=releaseFrames;
  }
  // Follow several hands-off bounces through the real web dip. The side

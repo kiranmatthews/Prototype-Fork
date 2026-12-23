@@ -158,6 +158,26 @@ try {
     const turned = editorFor(original);
     turned.rotateSelection(90); assert.deepEqual(turned.data.components[0].to, [-1, 2, 11]);
   });
+  check("a cargo bot's box is chosen there, and goes with it when it is made another enemy", () => {
+    const pick = (editor, has) => elements(editor.propsEl).find(e => e.tagName?.toLowerCase() === "select" && e.children.some(o => o.value === has));
+    const editor = editorFor({ t: "enemy", foe: "carrier", p: [0, 0, 0], range: 3, speed: 3 }); editor.renderProps();
+    const box = pick(editor, "tnt"); box.value = "tnt"; box.dispatch("change"); assert.equal(editor.data.components[0].carry, "tnt"); assert.ok(normalizeCustomLevelData(editor.data));
+    const others = pick(editor, "carrier").children.map(o => o.value).filter(kind => kind !== "carrier"); assert.ok(others.includes("leaper") && others.length > 8);
+    for (const kind of others) {
+      const one = editorFor({ t: "enemy", foe: "carrier", carry: "tnt", p: [0, 0, 0], range: 3, speed: 3 }); one.renderProps();
+      const foe = pick(one, "carrier"); foe.value = kind; foe.dispatch("change");
+      assert.equal(one.data.components[0].foe, kind); assert.equal(one.data.components[0].carry, undefined); assert.ok(normalizeCustomLevelData(one.data), `${kind} is refused`);
+    }
+  });
+  check("a checkpoint says there whether he comes back on his board, and a speed pad whether it puts him on it", () => {
+    for (const c of [{ t: "checkpoint", p: [0, 0, 0] }, { t: "speedpad", p: [0, 0, 0], s: [3, .2, 4], speed: 20, cycle: .6 }]) {
+      const editor = editorFor(c); editor.renderProps();
+      const row = elements(editor.propsEl).find(e => /board/.test(e.children[0]?.textContent ?? "")), tick = elements(row).find(e => e.type === "checkbox");
+      tick.checked = true; tick.dispatch("change"); assert.equal(editor.data.components[0].boards, true, c.t); assert.ok(normalizeCustomLevelData(editor.data));
+      editor.renderProps(); const again = elements(elements(editor.propsEl).find(e => /board/.test(e.children[0]?.textContent ?? ""))).find(e => e.type === "checkbox");
+      assert.equal(again.checked, true); again.checked = false; again.dispatch("change"); assert.equal(editor.data.components[0].boards, undefined, c.t);
+    }
+  });
   if (normalizeCustomLevelData(fixture([{ t: "mesh", p: [0, 0, 0], vertices: [0, 0, 0, 3, 0, 0, 0, 0, -3], solid: false, materialStyle: "jungle-stream" }])))
   check("jungle stream inspector shows its actual omitted material defaults without mutating data", () => {
     const editor = editorFor({ t: "mesh", p: [0, 0, 0], vertices: [0, 0, 0, 3, 0, 0, 0, 0, -3], solid: false, materialStyle: "jungle-stream" });

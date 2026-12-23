@@ -21,5 +21,5 @@ try{
   assert.equal(thumb.modelSha256,model.sha256,'thumbnail source model changed; regenerate icons');
   assert.equal(thumb.pngSha256,createHash('sha256').update(png).digest('hex'));
  }
- console.log('PASS all nine editor/review names and rendered thumbnails match the shipped model manifest.');
+ console.log(`PASS all ${ENEMY_KINDS.length} editor/review names and rendered thumbnails match the shipped model manifest.`);
 }finally{await server.close();}

@@ -193,7 +193,7 @@ if (want('backs') || want('coplanar')) {
   let s = 7; const rand = () => { s = Math.imul(s ^ s >>> 15, 1 | s) + 0x6D2B79F5 | 0; return ((s ^ s >>> 14) >>> 0) / 4294967296; }, backs = [], flat = [];
   tris.forEach((t, i) => {
     if (!t.seen || AREA[i] < .002) return; const n = [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], count = Math.min(40, Math.max(1, Math.round(AREA[i] / .8))), a = p(t.a), b = p(t.b), c = p(t.c);
-    if (t.part.solid === false && /flag|net|pennant/.test(t.part.paint)) return;
+    if (t.part.solid === false && /flag|net|pennant|far-/.test(t.part.paint)) return; // (cloths are drawn from both sides, and nobody gets behind an island on the horizon)
     for (let k = 0; k < count; k++) {
       let u = count === 1 ? 1 / 3 : rand(), v = count === 1 ? 1 / 3 : rand(); if (u + v > 1) { u = 1 - u; v = 1 - v; } u = .04 + u * .88; v = .04 + v * .88; if (u + v > .96) continue;
       const q = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u + (c[j] - a[j]) * v), size = AREA[i] / count; if (!inBox(q[0], q[2])) continue;
@@ -237,14 +237,17 @@ if (want('traps')) {
   const G = .75, OX = .3719, OZ = .4133; let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; tris.forEach((t, i) => { if (!t.solid || N[i * 3 + 1] < .3) return; for (const c of [t.a, t.b, t.c]) { if (P[c * 3 + 1] < sea - 1) continue; x0 = Math.min(x0, P[c * 3]); x1 = Math.max(x1, P[c * 3]); z0 = Math.min(z0, P[c * 3 + 2]); z1 = Math.max(z1, P[c * 3 + 2]); } });
   x0 -= 3; z0 -= 3; x1 += 3; z1 += 3; if (box) [x0, z0, x1, z1] = box; const nx = Math.ceil((x1 - x0) / G) + 1, nz = Math.ceil((z1 - z0) / G) + 1, cells = Array.from({ length: nx * nz }, () => null), any = new Uint8Array(nx * nz); let nodes = [];
   for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) {
-    const x = x0 + (i + OX) * G, z = z0 + (k + OZ) * G, h = hits(solid, [x, 400, z], [0, -1, 0]), floors = []; any[k * nx + i] = h.length ? 1 : 0;
+    const x = x0 + (i + OX) * G, z = z0 + (k + OZ) * G, floors = []; let h = hits(solid, [x, 400, z], [0, -1, 0]);
+    // (a ray can slip through the seam of two bodies: what a second or a third one beside it finds higher up is the ground)
+    for (const [a, b] of [[.06, .03], [-.04, .06]]) { const other = hits(solid, [x + a, 400, z + b], [0, -1, 0]); if (other.length && (!h.length || other[0].y > h[0].y + .5)) h = other; }
+    any[k * nx + i] = h.length ? 1 : 0;
     for (let q = 0; q < h.length; q++) if (h[q].front && N[h[q].i * 3 + 1] > .3 && (q === 0 || h[q - 1].front || h[q - 1].y - h[q].y > 1.9) && !(q && h[q - 1].y - h[q].y < 1.9)) { const wet = h[q].y < sea - .02, home = tris[h[q].i].part.outOfBounds === true || wet && land(x, z); floors.push({ n: nodes.length, x, y: wet ? sea : h[q].y, z, wet, home, roof: q ? h[q - 1].y : Infinity, up: N[h[q].i * 3 + 1], tri: h[q].i }); nodes.push(floors.at(-1)); if (wet || home) break; }
     if (!h.length && sea > -Infinity) { floors.push({ n: nodes.length, x, y: sea, z, wet: true, home: land(x, z), roof: Infinity, up: 0, tri: -1 }); nodes.push(floors[0]); } // (open sea: he swims, and gets out where a beach lets him)
     cells[k * nx + i] = floors;
   }
   // (from one floor to its neighbour at the same height the way is taken to be free, but not into what lies under another roof: a wall may stand there)
   // from a to b on foot: walk or jump up to 2.4 m (from ground he can stand on), drop any height; not through walls, nor through what lies over it; 40 degrees and more only downhill
-  const go = (a, b, two) => { const up = b.y - a.y, stand = a.up > .62; if (up > 2.4 || up > .5 && !stand) return false; if (up > .9 && b.up < .5 || b.roof < a.y + 1.9) return false; if (!two && Math.abs(up) < .5 && Math.abs((Number.isFinite(a.roof) ? a.roof : 1e3) - (Number.isFinite(b.roof) ? b.roof : 1e3)) < .6) return true; const y = Math.max(a.y, b.y) + (up > .5 ? .35 : 1), d = [b.x - a.x, 0, b.z - a.z], l = Math.hypot(d[0], d[2]); const w = first(solid, [a.x, y, a.z], [d[0] / l, 0, d[2] / l], l); return !w; };
+  const go = (a, b, two) => { const up = b.y - a.y, stand = a.up > .62; if (up > 2.4 || up > .5 && !stand) return false; if (up > .9 && b.up < .5 || b.roof < a.y + 1.9) return false; if (!two && Math.abs(up) < .5 && Math.abs((Number.isFinite(a.roof) ? a.roof : 1e3) - (Number.isFinite(b.roof) ? b.roof : 1e3)) < .6) return true; const y = Math.max(a.y, b.y) + (up > .5 ? .35 : 1), d = [b.x - a.x, 0, b.z - a.z], l = Math.hypot(d[0], d[2]); return ![[0, 0], [.05, .11]].some(([k, up]) => first(solid, [a.x - d[2] / l * k, y + up, a.z + d[0] / l * k], [d[0] / l, 0, d[2] / l], l)); }; // (two rays, for one can slip through a seam)
   const flood = (starts, back) => { const seenN = new Uint8Array(nodes.length), stack = [...starts]; for (const n of starts) seenN[n] = 1; while (stack.length) { const a = nodes[stack.pop()]; if (a.home && !back) continue; const i = Math.round((a.x - x0) / G - OX), k = Math.round((a.z - z0) / G - OZ); for (const [di, dk] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const u = i + di, v = k + dk; if (u < 0 || v < 0 || u >= nx || v >= nz) continue; for (const b of cells[v * nx + u]) if (!seenN[b.n] && (back ? go(b, a, di * di + dk * dk > 1) : go(a, b, di * di + dk * dk > 1))) { seenN[b.n] = 1; stack.push(b.n); } } } return seenN; };
   const [sx, sy, sz] = data.spawn; let start = null, bestD = Infinity; for (const n of nodes) { const d = Math.hypot(n.x - sx, (n.y - sy) * 2, n.z - sz); if (d < bestD) { bestD = d; start = n; } }
   const reach = flood([start.n], false), back = flood([start.n, ...nodes.filter(n => n.home).map(n => n.n)], true), left = new Uint8Array(nodes.length), traps = [], shut = [];

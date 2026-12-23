@@ -8,7 +8,18 @@ export const LAUNCH_CAMERA = {
   height: 10.5, distance: 4.6, aimHeight: 1.25, lookAhead: 1.4,
   descentDeadband: 3.2, descentCatchRate: 2.4, maxExtraHeight: 9,
   orbitRadiansPerSecond: 1.05, orbitDeadzone: .16,
+  craneRate: 6.4, // 1/s of the critically damped lift a side view makes: all but there in .7 s
 } as const;
+
+/** What a course asks of this camera on its own trampolines (`trampolineCamera` in the level data). Absent, the
+ * shot comes in with the height of the launch: a tenth of it under 12 m, all of it from 55 m. */
+export interface AuthoredLaunchCamera {
+  /** 0…1: at least this much of the shot, however low the net throws. */
+  weight: number;
+  /** Degrees a side view is lifted over him by, at full weight. It looks down at him and his landing from there,
+   * still square to the line he is on, so left and right are where they were. Absent, a side view keeps its angle. */
+  sideTilt?: number;
+}
 
 /** Restores the underlying camera before its next update. It never writes the
  * input heading, character transform, physics state or field of view. */
@@ -21,6 +32,8 @@ export class LaunchCamera {
   private sideRelease=0;
   private sideReleaseFrom=0;
   private sideOffset=0;
+  private tilt=0;
+  private tiltSpeed=0;
   private yaw=0;
   private height=0;
   private saved=false;
@@ -32,6 +45,7 @@ export class LaunchCamera {
   private readonly aim=new THREE.Vector3();
   private readonly matrix=new THREE.Matrix4();
   private readonly up=new THREE.Vector3(0,1,0);
+  private readonly crane=new THREE.Quaternion();
   private sideAnchor = 0;
   private sideDeck = NaN;
   private eyeY = NaN;
@@ -77,7 +91,7 @@ export class LaunchCamera {
     camera.position.y += this.bounceOffset * THREE.MathUtils.smoothstep(amount, 0, 1);
   }
 
-  get diagnostics(){return {side:this.side,sideOffset:this.sideOffset,weight:this.weight,launchId:this.launchId,height:this.height,yaw:this.yaw,position:this.shotPosition.toArray()};}
+  get diagnostics(){return {side:this.side,sideOffset:this.sideOffset,tilt:this.tilt,weight:this.weight,launchId:this.launchId,height:this.height,yaw:this.yaw,position:this.shotPosition.toArray()};}
   /** The periodic world rebases the subject and every persistent camera anchor together. */
   shiftY(offset:number):void {
     this.sideOrigin+=offset;this.sideHigh+=offset;
@@ -134,9 +148,22 @@ export class LaunchCamera {
     this.height=this.shotPosition.y;
     camera.position.copy(this.shotPosition);
   }
-  apply(camera:THREE.PerspectiveCamera,subject:THREE.Vector3,launch:LaunchPresentation|null,dt:number,snap:boolean,lookX=0,sideView=false):void {
+  /** Lift a side view round him, about the line he is on: he stays where he is in the picture, at the same distance. */
+  private craneSide(camera:THREE.PerspectiveCamera,subject:THREE.Vector3,degrees:number,dt:number):void {
+    const target=THREE.MathUtils.degToRad(degrees),rate=LAUNCH_CAMERA.craneRate;
+    const error=this.tilt-target,step=(this.tiltSpeed+rate*error)*dt,decay=Math.exp(-rate*dt);
+    this.tilt=target+(error+step)*decay;
+    this.tiltSpeed=(this.tiltSpeed-rate*step)*decay;
+    if(target===0&&Math.abs(this.tilt)<1e-4&&Math.abs(this.tiltSpeed)<1e-3)this.tilt=this.tiltSpeed=0;
+    if(this.tilt===0)return;
+    const across=this.aim.set(1,0,0).applyQuaternion(camera.quaternion);
+    this.crane.setFromAxisAngle(across,-this.tilt);
+    camera.position.sub(subject).applyQuaternion(this.crane).add(subject);
+    camera.quaternion.premultiply(this.crane);
+  }
+  apply(camera:THREE.PerspectiveCamera,subject:THREE.Vector3,launch:LaunchPresentation|null,dt:number,snap:boolean,lookX=0,sideView=false,authored?:AuthoredLaunchCamera):void {
     const t=Math.max(0,Math.min(.1,dt));
-    if(snap){this.weight=0;this.launchId=-1;this.activeLastFrame=false;this.side=false;this.sideOffset=0;}
+    if(snap){this.weight=0;this.launchId=-1;this.activeLastFrame=false;this.side=false;this.sideOffset=this.tilt=this.tiltSpeed=0;}
     const active=!!launch;
     const soft = launch?.regular?.rounding ?? 0;
     if(launch && launch.id!==this.launchId){
@@ -158,13 +185,13 @@ export class LaunchCamera {
         this.height=subject.y+LAUNCH_CAMERA.height;
       }
       this.side=sideView;
-      if(!this.side)this.sideOffset=0;
+      if(!this.side)this.sideOffset=this.tilt=this.tiltSpeed=0;
       this.launchId=launch.id;
     }
-    const target=launch?.strength??0;
+    const target=launch?Math.max(launch.strength,authored?.weight??0):0;
     const duration=target>this.weight?LAUNCH_CAMERA.enterSeconds:LAUNCH_CAMERA.exitSeconds;
     this.weight=THREE.MathUtils.damp(this.weight,target,4.6/duration,t);
-    if(!active&&this.weight<.001&&!this.follow&&(!this.side||this.sideRelease>=LAUNCH_CAMERA.exitSeconds)){
+    if(!active&&this.weight<.001&&!this.follow&&this.tilt===0&&(!this.side||this.sideRelease>=LAUNCH_CAMERA.exitSeconds)){
       this.softenBounce(camera,subject,undefined,0,t,snap);
       this.weight=0;this.activeLastFrame=false;this.side=false;this.sideOffset=0;return;
     }
@@ -173,6 +200,7 @@ export class LaunchCamera {
       this.frameSide(camera,subject,active,t,!!launch?.regular);
       this.sideAnchor = subject.y + this.sideOffset;
       this.softenBounce(camera,subject,launch?.regular?.deckY,soft,t,snap);
+      this.craneSide(camera,subject,active?(authored?.sideTilt??0)*target:0,t);
       camera.updateMatrixWorld();
       this.activeLastFrame=active;
       return;
