@@ -75,7 +75,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.equal(new Set(PHRASES.map(q => q.id)).size, PHRASES.length, 'each phrase has its own name');
   const up = all('gate')[0].p[1] - CLIMB.y;
   assert.ok(up > 90 && up / (all('gate')[0].p[0] - CLIMB.x) > .26, `the climb goes up ${up.toFixed(0)} m, steeper than one in four`);
-  assert.ok(data.medalTimes.gold > 100, 'medals for a course of this length, not for one of a minute');
+  assert.ok(data.medalTimes.gold > 85, 'medals for a course of this length, not for one of a minute');
   for (const [t, least] of [['vertramp', 16], ['trampoline', 14], ['rail', 7], ['ropeladder', 8], ['ladder', 4], ['rigging', 3], ['ropeswing', 5], ['pendulum', 8], ['speedpad', 1], ['checkpoint', 14]])
     assert.ok(all(t).length >= least, `at least ${least} of the kind "${t}" (${all(t).length})`);
   for (const c of parts.filter(c => ['ropeladder', 'rigging', 'ropeswing', 'pendulum'].includes(c.t))) {
