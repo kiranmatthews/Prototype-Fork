@@ -773,24 +773,35 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   X = r(first + 2 * dx + 3.4); Y = r(Y + 7);
 }
 // 19 · THE TOWER. Nets on alternate sides of a chimney: right, left, right, left, and out at the top. One more net's worth
-// of height each time, terrace and all, is two beats a throw.
+// of height each time, terrace and all, is two beats and a half a throw. Somebody lives at the foot of it, with TNT in its arms.
 {
   part('tower');
-  terrace(X, X + 20, Y, 'Tower: the terrace below');
+  // LIGHT IT, LEAD IT, RUN. What the bot holds comes to meet the hop he makes anyway, and throws him onto the first net. The bot
+  // runs after him, as far as its lane goes, and the TNT goes off over a grating with a '!' under it: six beats and a half later,
+  // as he comes down on the third net and sees it. Killed, it drops the box where that will do as well.
+  const g = switchFor('Tower: the boxes at the top of each throw'), grate = r(X + 12.5), lane = legs(5, 2.4), end = X + 12.95, side = 2.5, mid = X + 14.9, up = 5.6, n = 4, foot = Y + 1.4, high = foot + (n - 1) * up;
+  terrace(X, grate - BOX, Y, 'Tower: the terrace below');
+  terrace(grate + BOX, mid + side + 5, Y, 'Tower: the terrace under the nets');
   checkpoint(X + 3, Y, 'under the tower');
-  const mid = X + 12.4, side = 2.5, up = 5.4, n = 4, high = Y + .3 + (n - 1) * up;
+  for (const k of [-.5, .5]) crate(grate + k * BOX, Y - BOX, 'metal', 'Tower: the grating');
+  crate(grate, Y - 2 * BOX, 'bang', "Tower: the '!' under the grating", { grp: g });
+  foe('carrier', end - lane.range, Y, 'Tower: the bot with the TNT', { carry: 'tnt', ...lane, wake: 12.5, phase: .25 });
   for (let i = 0; i < n; i++) {
-    const x = mid + (i % 2 ? -side : side), y = Y + .3 + i * up;
+    const x = mid + (i % 2 ? -side : side), y = foot + i * up;
     add({ t: 'trampoline', p: [r(x), r(y), LINE], s: [4, .3, 4.4], bounce: 24, amp: 1.25, color: i % 2 ? BLUE : CORAL, grp: GR.movers, nm: `Tower: net ${i + 1}` });
-    // (each is held out from the chimney by two arms)
-    if (i) { beam('post', x, y - .5, LINE - 3.2, 4.4, .34, .34); for (const a of [-1.7, 1.7]) beam('timber', x + a, y - .5, LINE - 2.6, .26, .26, 1.9); }
+    // (the first stands on steel, the others are held out from the chimney by two arms)
+    if (!i) row(x - 1.5 * BOX, Y, ['metal', 'metal', 'metal'], 'Tower: what the first net stands on');
+    else { beam('post', x, y - .5, LINE - 3.2, 4.4, .34, .34); for (const a of [-1.7, 1.7]) beam('timber', x + a, y - .5, LINE - 2.6, .26, .26, 1.9); }
+    // (and has a box over it, where the throw before it is highest: behind his line, for a Spin)
+    if (i) crate(x, y + 2.5, 'wood', `Tower: at the top of throw ${i}`, { p: [r(x), r(y + 2.5), LINE - 1.4], grp: g, outline: true });
   }
   // The chimney: four posts and a cloth let down the back of it.
   for (const x of [mid - 5, mid + 5]) { column('timber', x, Y, LINE - 3.3, .4, high + 8 - Y, .3, 10); column('coral', x, high + 8, LINE - 3.3, .45, .5, .4, 10); }
   for (const y of [Y + 5.4, high + 1.2, high + 7.3]) beam('post', mid, y, LINE - 3.3, 10.6, .4, .4);
   banner('scurve', mid - 2.2, high + 7, LINE - 3.6, 4.4, high + 5.4 - Y);
-  phrase('tower', 'The tower', X + 3, Y, { mid: r(mid), side, up, n });
+  phrase('tower', 'The tower', X + 3, Y, { mid: r(mid), side, up, n, low: r(Y + 5.4), bang: grate, end: r(end), wait: r(X + 4) });
   X = r(mid + (n % 2 ? side : -side) + 6.6); Y = r(high + up);
+  crate(X + .4, Y + 2.2, 'wood', 'Tower: on the way out at the top', { p: [r(X + .4), r(Y + 2.2), LINE - 1.4], grp: g, outline: true });
 }
 // 20 · THE SHAFT. A kick on every beat, six of them.
 /**
@@ -807,11 +818,21 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
 {
   part('shaft');
   // (as high as this and no higher: a kick that comes late lifts him less, and one a few steps late, six times over, still has to clear the parapet)
-  const width = 4.8, x = X + 11, top = r(Y + 11.4);
+  const width = 4.8, x = X + 15.2, mid = r(x + width / 2), top = r(Y + 11.4), lane = legs(6, 2);
   terrace(X, x + width, Y, 'Shaft: the terrace below');
   checkpoint(X + 3, Y, 'under the shaft');
+  // OVER THE WALL THAT WALKS. A bot with a box of steel goes to and fro before the shaft, and at the foot of that stands a gunner, who
+  // wakes when somebody comes over the bot: his count is four beats, the way to him is one. Come through the doorway spinning. Who
+  // stands and looks is shot at every four beats, and has the steel to go back behind.
+  foe('carrier', X + 9.6, Y, 'Shaft: the bot with the steel box', { carry: 'metal', ...lane, wake: 13, phase: 1.67 });
+  foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { cycle: r(4 * 28 / 60), wake: 8 });
   shaft(x, Y, top, width, 'Shaft');
-  phrase('shaft', 'The shaft', X + 3, Y, { left: r(x), right: r(x + width), top });
+  // KICK, SPIN, KICK. Right, left, right: a box beside the face he is on the way to, a hand's breadth behind his line. Who only kicks passes them.
+  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.7] }); beam('timber', at, Y + y - .12, LINE - 2.1, BOX + .3, .2, 1.8); }
+  // THE SEVENTH KICK. One more hangs over the mouth: back over it from the terrace at the top, against the near face, and out again.
+  crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.7] });
+  beam('timber', x - .5, top + 5.7, LINE - 1.7, .3, 3.4, .3); beam('timber', (x - .5 + mid) / 2, top + 5.5 + BOX, LINE - 1.7, mid - x + 1, .26, .26); beam('grey', mid, top + 5.2 + BOX, LINE - 1.7, .08, .5, .08);
+  phrase('shaft', 'The shaft', X + 3, Y, { wait: r(X + 4.5), left: r(x), right: r(x + width), top });
   rest(X + 6, Y, 'stand');
   X = r(x + width + PARAPET); Y = top;
 }
@@ -824,6 +845,9 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   ropeLadder(a.east + 2.3, top + 5.4, 7, .14, 5, 0, 'Encore: the ladder');
   const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
   net(n0, n1, up, 'Encore: the net', 28);
+  // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, a watcher on the way up from a net, a box to hit from a rope.
+  crate(n0 + .5, up + 3.3, 'wood', 'Encore: at the top of the leap', { p: [r(n0 + .5), r(up + 3.3), LINE - 1.55] }); beam('post', n0 - .9, up + 3.6 + BOX, LINE - 1.9, 3.4, .24, .24);
+  foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
   const p0 = r(ball + 3.4), perch = r(pivot - 3.6), p1 = r(p0 + 8.4);
@@ -833,23 +857,46 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const wide = 4.2, mid = p1 + 3 + wide / 2, rope = mid + 5.8;
   ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
-  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10;
-  const b = pipe('Encore: the last pipe', s0 + run + 3.4, r(perch + 1), 2, [4.5, 5], [1, 0], MINT);
-  rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -1.6]], BED, 'Encore: the rail', .3);
-  water(p1, b.west - 1, perch - 1, 'Encore: the second drop');
-  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, net: r(mid + wide / 2), rail: s0, out2: b.east, outY2: b.eastY });
+  crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.25] });
+  beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.25, .08, 3.9 - BOX, .08);
+  // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
+  const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10, fall = 1.6, bang = 6.2, g = switchFor('Encore: the rest of the rail');
+  rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
+  crate(s0 + bang, y0 - fall * bang / run, 'bang', "Encore: the '!' on the rail", { grp: g });
+  const lid = r(y0 - fall - 2.8), end = row(s0 + run + 5, lid - BOX, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Encore: the rest of the rail', { grp: g, outline: true });
+  const b = pipe('Encore: the last pipe', end + 4.6, lid, 2, [4.5, 5], [4.5, 0], MINT);
+  water(p1, b.west - 4.5, perch - 1, 'Encore: the second drop');
+  phrase('encore', 'Encore', X + 3, Y, { lip: a.west, out: a.east, outY: a.eastY, p1, perch, net: r(mid + wide / 2), rail: s0, end, out2: b.east, outY2: b.eastY });
   X = b.east; Y = b.eastY;
 }
 // 22 · THE LAST BOUNCE. Out of the last pipe onto the biggest net of the course, and up the side of the lighthouse.
 {
   part('last');
-  const n0 = X + .7, n1 = X + 7.2, up = 13.8;
+  const n0 = X + .7, n1 = X + 8.2, up = 13.8; // (the net reaches under the gallery's edge: who rolls off it is thrown again)
   net(n0, n1, Y - .4, 'The last bounce', 36, 'red');
   water(X, X + 8.4, Y - 1, 'The last bounce: the drop');
-  phrase('last', 'The last bounce', X - 11, Y, { net: r((n0 + n1) / 2), gallery: r(Y + up) });
+  phrase('last', 'The last bounce', X - 11, Y, { net: r(X + 3.95), gallery: r(Y + up), x: r(X + 8.4), y: Y });
+  // THE HIGH STRIKER. He is the puck. A box on every half beat of the way up, two to a Spin, and with the second Spin, at the very top,
+  // he rings the bell: a green '!'. Whoever misses it goes back over the edge of the gallery and is thrown again.
+  const post = r(X + 9.35), back = LINE - 3.3, hung = LINE - 1.1, rung = LINE - 1.2;
   X = r(X + 8.4); Y = r(Y + up);
+  const yard = (x: number, y: number, z: number): void => { // (what hangs there, from the pole)
+    beam('post', (x + post) / 2, y + BOX + .36, back + .3, Math.abs(post - x) + .5, .24, .24); beam('post', x, y + BOX + .2, (back + z) / 2, .2, .22, Math.abs(back - z) + .5); };
+  for (const [i, [dx, dy]] of [[-3.4, -4.1], [-2.2, 1.5], [-1, 5.2]].entries()) { crate(X + dx, Y + dy, 'wood', `The last bounce: note ${i + 1}`, { p: [r(X + dx), r(Y + dy), hung] }); yard(X + dx, Y + dy, hung); }
+  crate(X + .7, Y + 6.6, 'nitrobang', 'The last bounce: the bell', { p: [r(X + .7), r(Y + 6.6), rung] }); yard(X + .7, Y + 6.6, rung);
+  // (and for whoever holds Jump on the net, a life at the very end of the pole)
+  crate(post, Y + 9.6, 'life', 'The last bounce: at the end of the pole', { p: [post, r(Y + 9.6), hung] }); yard(post, Y + 9.6, hung);
+  column('timber', post, BED, back, .42, Y + 11.4 - BED, .24, 12); column('gold', post, Y + 11.4, back, .42, .5, .2, 12);
+  // What it sets off hangs across the gallery: a garland of crackers, a half beat from each to the next, and the last one goes over the gate.
+  const string: [number, number][] = [[-.45, 6.2], [2, 5.7], [4.45, 5.3], [6.92, 5.2], [9.38, 5.4]], rope: [number, number][] = [[-.45, 8], [.95, 7.8], [2, 7.3], [4.45, 6.8], [6.92, 6.7], [9.38, 6.9], [11.7, 7.5]];
+  for (const [i, [dx, dy]] of string.entries()) {
+    crate(X + dx, Y + dy, i ? 'tnt' : 'nitro', `The last bounce: ${i ? `cracker ${i}` : 'the first of the string'}`, { p: [r(X + dx), r(Y + dy), LINE - 3.6] });
+    const hook = rope.find(([x]) => x === dx)![1]; beam('coral', X + dx, Y + (dy + BOX + hook) / 2, LINE - 3.6, .07, hook - dy - BOX, .07);
+  }
+  for (let i = 1; i < rope.length; i++) { const [[x0, y0], [x1, y1]] = [rope[i - 1], rope[i]]; beam('coral', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, LINE - 3.6, Math.hypot(x1 - x0, y1 - y0) + .04, .09, .09, 0, Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI); }
+  mast(X + 11.7, Y + 5.6, LINE - 2.1);
 }
-deck(X, X + 16, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
+deck(X, X + 23, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); deck(X + 23, X + 24.2, Y + 1.5, 'The lighthouse gallery: the end of it', CREAM, 2.9, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
 {
   // The lighthouse, out of the sea to over his head: bands of ten metres, the lamp and its cap.
   const x = X + 8, z = LINE - 7.6, bands = 12, foot = BED, tall = (Y - 1.4 - foot) / bands, wide = (k: number): number => 5.2 - 1.3 * k / bands;
