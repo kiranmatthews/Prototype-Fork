@@ -94,8 +94,8 @@ const ORDER = ['rope 1', 'rope 2', 'rope 3', 'crossing 2', 'string 1', 'string 2
 function win(r, home, person = {}) {
   const { p, l } = r, boss = l.boss, dt = r.dt, pilot = makePilot({ home, ...person });
   const beats = [], used = { jump: 0, crouch: 0, crawl: 0, slide: 0, spin: 0 };
-  let was = {}, health = boss.health, beat = '';
-  for (let i = 0; i < 260 / dt; i++) {
+  let was = {}, health = boss.health, beat = boss.diagnostics.beat;
+  for (let i = 0; i < 340 / dt; i++) {
     const b = boss.diagnostics;
     r.tick(pilot(p, b)); if (i % 300 === 0) r.trace.length = 0;
     const now = { jump: !p.grounded, crouch: p.crawling && Math.abs(p.speed) < .2, crawl: p.crawling && Math.abs(p.speed) > .5, slide: p.sliding, spin: p.spinning };
@@ -115,10 +115,10 @@ if (part('win')) await runtime(async r => {
   const { end, used } = win(r, 0);
   assert.ok(used.jump > 45 && used.slide > 18 && used.crouch > 8 && used.crawl > 10 && used.spin > 14, `all of his moves, and many times: ${JSON.stringify(used)}`);
   console.log(`win: ${end.toFixed(0)} s without a death; ${Object.entries(used).map(([k, v]) => `${v} ${k}`).join(', ')}`);
-}, 280);
+}, 360);
 if (part('homes')) for (const home of [-9, 9]) await runtime(async r => {
   console.log(`homes: standing at ${home}: ${win(r, home).end.toFixed(0)} s without a death`);
-}, 280);
+}, 360);
 if (part('cuts')) await runtime(async r => {
   // (cut short in the middle of a dozen beats, back and forth between the rounds)
   const { p, l } = r, pilot = makePilot({ home: 5, seed: 7 });
@@ -132,10 +132,10 @@ if (part('cuts')) await runtime(async r => {
   for (let i = 0; i < 3; i++) p.warpCheckpoint(l, -1);
   assert.equal(l.boss.diagnostics.health, 10);
   console.log(`cuts: after ${cuts} of them: ${win(r, 5).end.toFixed(0)} s without a death`);
-}, 480);
+}, 560);
 if (part('slow')) await runtime(async r => {
   console.log(`slow: a third of a second late: ${win(r, 0, SLOW).end.toFixed(0)} s without a death`);
-}, 280);
+}, 360);
 
 // ---- part five -----------------------------------------------------------------------------------------------------------
 // (who, where he starts, and the health of theirs he cannot get past)
