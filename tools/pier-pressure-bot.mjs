@@ -271,12 +271,13 @@ export function phrases(b, course) {
       for (let i = 0; i < t.n; i++) { yield* run(t.edge + i * t.step - 1); yield* b.jump(2, steer(0)); yield* b.land(steer(0)); }
       if (before) yield* before(); yield* run(t.quay);
     },
-    /** Before he goes over the plank he goes down to the TNT beside it, is back on the deck with one bounce, and waits for the last bang. */
+    /** Before he goes over the plank he jumps on the TNT beside it, is thrown back to the deck, and waits for the last bang. */
     *'wave*'() {
       const t = m.wave, tnt = nearest_('tnt', t.fuse), last = nearest_('nitro', t.quay);
       yield* F.wave(function* () {
-        yield* run(t.plank - 1, t.aside); yield* b.jump(2, steer(t.aside)); yield* b.until(() => tnt.fuse !== undefined, steer(t.aside, .4), 120, 'the lid of the TNT');
-        yield* b.until(() => p.grounded, steer(t.aside + 1.5, -1), 120, 'the deck again'); yield* b.until(() => along() < t.plank - 2.5, { y: -1 }, 60, 'a safe place'); yield* b.until(() => !last.alive, {}, 400, 'the last bang'); yield* b.hold({}, 20);
+        const over = () => ({ x: steer(t.aside)().x, y: Math.max(-1, Math.min(1, (t.fuse - along()) * .6)) });
+        yield* b.calmly(run(t.fuse - 4, t.aside)); yield* b.calmly(b.jump(4, steer(t.aside))); yield* b.calmly(b.until(() => tnt.fuse !== undefined, over, 120, 'the lid of the TNT'));
+        yield* b.until(() => p.grounded, steer(t.aside + 1.5, -1), 120, 'the deck again'); yield* b.calmly(b.until(() => along() < t.fuse - 4, { y: -1 }, 90, 'a safe place')); yield* b.until(() => !last.alive, {}, 400, 'the last bang'); yield* b.hold({}, 20);
       });
     },
     *upTheWall(leaps) {

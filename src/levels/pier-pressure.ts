@@ -482,15 +482,15 @@ let S = 0; // how far along it the building has come
   pier(plank, quay, PY, 'Wave: the plank', 2.6, MINT);
   gulf(plank, quay, PY, 'Wave: the water under the plank');
   for (let i = 0; i < 3; i++) foeOn('spinner', first + i * HOP / 2, 0, PY, `Wave: whirler ${i + 1}, a beat after the last`, { cycle: 2.8, phase: 1.45, wake: HOP });
-  // THE FUSE. Or he blows them away. On a landing stage at the corner of the deck, a hop below it, stands a TNT, and from there
-  // a row of Nitros runs along beside the plank, too low to touch from it. A jump on the TNT throws him back up to where he came
-  // from; six beats and a half later it goes, and then they go, one every half beat, and the whirlers with them. He can stand
-  // back and watch, or run on over the plank and have it all go off behind him.
-  const fuse = r(plank + 1.2), aside = -3, deep = r(PY - 1.3 - BOX / 2);
-  pier(plank + .05, plank + 2.45, deep, 'Wave: the landing stage', 2.4, CORAL, aside);
-  for (let i = 0; i < 5; i++) {
-    crateOn(fuse + i * 2.5, aside, deep, i ? 'nitro' : 'tnt', i ? `Wave: link ${i} of the fuse` : 'Wave: the head of the fuse');
-    if (i) column('timber', BEND.x + aside, BED, BEND.z - fuse - i * 2.5, .42, deep - BED, .42, 10);
+  // THE FUSE. Or he blows them away. At the left corner of the deck stands a TNT, and from there a row of Nitros runs along
+  // beside the plank, too low to touch from it. He jumps on the TNT and is thrown clear; six beats and a half later it goes, and
+  // then they go, one every half beat, and the whirlers with them. He can stand back and watch, or run on over the plank and
+  // have it all go off behind him.
+  const fuse = r(plank - .95), aside = -3, deep = r(PY - 1.3 - BOX / 2);
+  crateOn(fuse, aside, PY, 'tnt', 'Wave: the head of the fuse');
+  for (let i = 1; i < 5; i++) {
+    crateOn(fuse + i * 2.5, aside, deep, 'nitro', `Wave: link ${i} of the fuse`);
+    column('timber', BEND.x + aside, BED, BEND.z - fuse - i * 2.5, .42, deep - BED, .42, 10);
   }
   pier(quay, face, PY, 'Wave: the quay');
   flanks(S + 1, edge - .8, PY); flanks(end + 1, plank - .6, PY, 4.2, false); flanks(quay + .8, face - 6.4, PY, 5.6, false);
@@ -521,7 +521,7 @@ const WALL = { s: 0, foot: 0, top: 0 };
   // right: in time he hangs one further on when it bursts, and has two beats to spare on any of them. (Out on the deck before
   // the wall it lets him stand and look.) No good to whoever has to wait up there, as for the crystal: he silences it first.
   const gun = { s: S - 4.4, dx: -7.6 };
-  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 6.5, cycle: 1.967, phase: 0 });
+  foeOn('sentry', gun.s, gun.dx, PY, 'Wall: the sentry on the quay', { yaw: 90, range: 0, speed: 0, wake: 7.2, cycle: 1.967, phase: .4 });
   for (let i = 0; i < 3; i++) crateOn(gun.s - 1, gun.dx + .2 + i * BOX, PY, 'wood', `Wall: before the sentry ${i + 1}`);
   for (const dx of [-15.6, 15.6]) palm(BEND.x + dx, PY + 4.5, BEND.z - S - 6.2, .9);
   for (const dx of [-11, 10.6]) palm(BEND.x + dx, crown, BEND.z - S - 7, .75);
