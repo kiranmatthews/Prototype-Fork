@@ -593,8 +593,9 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   ropeLadder(a.east + 2.3, a.eastY + 5.4, 7, .14, 5, 0, 'Uphill: the ladder between');
   const b = pipe('Uphill: the second pipe', a.east + 7, a.eastY, 2, [4.5, 5], [1, 0], MINT);
   water(a.east, b.west - 1, a.eastY - 1, 'Uphill: the drop between');
-  // A frog in the first pipe: from the lip he sees it go up and come down, two beats and a half a round. In as it goes up he is under it; and a
-  // Spin will do at any time. It begins as he comes to the lip, so that who drops in at once is in time.
+  // A frog in the first pipe: from the lip he sees it go up and come down, two beats and a half a round. In as it lands: by the time he is there
+  // it is up again, and he rides under it; and a Spin will do at any time. It begins as he comes to the lip, so that who drops in at once is in
+  // time.
   foe('hopper', a.cross, a.floor, 'Uphill: the frog in the pipe', { range: 0, speed: 0, yaw: 90, wake: 6.6 });
   // Two boxes draw a second, higher way across: a leap off the ladder's top rung goes through both, half a beat apart. The plain leap passes
   // under. (Neither hangs on the near side of the arc: a box met on the way up stops him.)
@@ -620,7 +621,8 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   // Off the way: from the ladder he sees two floors of one height. The way goes on to the right. To the left, over the pipe he came out of, a
   // robot carries an arrow to and fro under three boxes, and the arrow drives on while it throws him: on at the end of its walk with Jump held,
   // and as he comes down it has turned and is on its way under the next box. Beaten, it lets the arrow fall, and there that stays: no way to
-  // spoil it. Back over the ladder; and at either end of the balcony he falls into the pipe, whose ladder brings him up again.
+  // spoil it. Back to the ladder: who runs off this end with the stick held has it even without a jump. Off the other end he falls into the pipe,
+  // whose ladder brings him up again.
   const quay = X - 6.6, walk = legs(6, 2), post = quay - 1.84 - walk.range;
   deck(post - walk.range - 1.84, quay, Y, 'Balls: the balcony', MINT, .6, 'planks|coral|free');
   foe('carrier', post, Y, 'Balls: the robot with the arrow', { carry: 'metalbounce', ...walk, phase: 4.67, wake: 11.5 });
