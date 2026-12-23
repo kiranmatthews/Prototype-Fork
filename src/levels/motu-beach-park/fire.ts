@@ -45,7 +45,7 @@ export function fire(site: Site): Lava {
 
   // THE HEARTH: the ground between the cliff and the lagoon, and the ridge between the snake and the Kettle
   const south = bank([-1, 36], RIVER_ENDS.south), inside = C.part(C.offset(snake.right, .7, 'right'), 17, 1e3), ridge = C.lift(inside, (_, p) => Math.min(p[1] - .02, p[0] > -50 ? 0 : Math.max(0, C.reach(RIVER, p[0], p[2]).y)));
-  const hearth = C.plot(south, C.reverse(ridge), [-30, 0, 51.5], [-19, 0, 49], [-17.4, 0, 42.9], [-.4, 0, 42.3]);
+  const hearth = C.plot(south, C.reverse(ridge), [-30, 0, 51.5], [-19, 0, 49], [-17.4, 0, 42.9], [-.4, 0, 44.4]); // (its corner lies under the tongue's end)
   z.ground('Hearth', 'plaza', hearth, [], { spacing: 4.4 }); site.keep(level(hearth, -.2), { slope: 1.35, ledge: .3 });
   site.keep(level({ closed: true, points: RIVER.points }, BED - .3), { slope: 3, ledge: .3 });
 

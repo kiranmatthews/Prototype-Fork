@@ -112,6 +112,10 @@ owner's other edits; one that does not can still be exported. Floors need few tr
 bowls.
 
 Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
+A park's ground is a skin, hollow underneath. List where it is hollow over the water as `toonPark.land`, a few metres inside
+the shore: whoever gets under it is then taken back up. That is a net, not a floor: close every gap all the same
+(`tools/check-toon-park.mjs` names them). Lava and the like: a painted sheet that is only seen, and an unseen one with
+`outOfBounds: true` just under it.
 
 ## Checking
 

@@ -29,12 +29,15 @@ interface PackedCollider {
 interface PackedLine { name: string; loop: boolean; moving: boolean; rope: boolean; points: number[]; rights?: number[] }
 /** A sheet of water, as the archive keeps one: a box on the map and its height (its colliders' own x and z, unlike
  * its rails and its start, whose z runs the other way). */
-export interface PackedWater { minX: number; maxX: number; minZ: number; maxZ: number; y: number }
+export interface PackedBox { minX: number; maxX: number; minZ: number; maxZ: number }
+export interface PackedWater extends PackedBox { y: number }
 interface PackedHeader {
   version: number; map: string;
   marker: {foot: [number, number, number]; forward: [number, number, number]} | null;
   colliders: PackedCollider[]; rails: PackedLine[]; copings: PackedLine[];
   water?: PackedWater[];
+  /** Where the land stands over the park's water: it is not swum there. */
+  land?: PackedBox[];
   modelSolids?: {name: string; vertices: number[]; indices: number[]}[];
   floats: number; indices: number;
   /** How many bytes its faces are packed into. */
@@ -145,6 +148,24 @@ const CREASE = Math.cos(THREE.MathUtils.degToRad(50));
 const SEA_SWIM_DEPTH = 8;
 /** ...and runs on this far past the sheet the archive draws, so no swimmer ever swims off its edge (metres). */
 const SEA_SWIM_MARGIN = 1000;
+/** A sheet of water, its margin with it, that leaves out the boxes the land stands in (in the level's own metres). */
+function sheetRound(box: THREE.Box2, land: readonly THREE.Box2[]): THREE.BufferGeometry {
+  const {min, max} = box.clone().expandByScalar(SEA_SWIM_MARGIN), positions: number[] = [], indices: number[] = [];
+  const rows = [...new Set([min.y, max.y, ...land.flatMap(b => [b.min.y, b.max.y])])].filter(z => z >= min.y && z <= max.y).sort((a, b) => a - b);
+  const quad = (x0: number, z0: number, x1: number, z1: number): void => {
+    if (x1 - x0 < 1e-6) return;
+    const i = positions.length / 3; positions.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x1, 0, z0); indices.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  };
+  for (let r = 1; r < rows.length; r++) {
+    const middle = (rows[r - 1] + rows[r]) / 2;
+    let x = min.x;
+    for (const b of land.filter(b => b.min.y < middle && b.max.y > middle).sort((a, b) => a.min.x - b.min.x)) { quad(x, rows[r - 1], Math.max(x, b.min.x), rows[r]); x = Math.max(x, b.max.x); }
+    quad(x, rows[r - 1], max.x, rows[r]);
+  }
+  const plane = new THREE.BufferGeometry();
+  plane.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); plane.setIndex(indices); plane.computeVertexNormals();
+  return plane;
+}
 
 /** Every corner of a trimesh collider that meets at one place, with its face's normal and weight. */
 interface Facets { group: Uint32Array; normals: Float32Array[]; }
@@ -376,15 +397,16 @@ export function adoptPackedPark(level: Level, park: PackedPark): AdoptedPark {
   const marker = header.marker;
   const sheets = water.map(sheet => ({y: sheet.y * PARK_SCALE, box: new THREE.Box2(
     new THREE.Vector2(sheet.minX * PARK_SCALE, sheet.minZ * PARK_SCALE), new THREE.Vector2(sheet.maxX * PARK_SCALE, sheet.maxZ * PARK_SCALE))}));
+  const land = (header.land ?? []).map(b => new THREE.Box2(new THREE.Vector2(b.minX * PARK_SCALE, b.minZ * PARK_SCALE), new THREE.Vector2(b.maxX * PARK_SCALE, b.maxZ * PARK_SCALE)));
   // The sea is swum, as the main game's water is (the archive handed its rider back to dry ground instead): he
   // falls in, swims, and walks out up the beach. Its surface is an unseen sheet; the park's picture draws the sea.
   for (const sheet of sheets) {
     const size = new THREE.Vector2(), centre = new THREE.Vector2();
     sheet.box.getSize(size); sheet.box.getCenter(centre);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size.x + 2 * SEA_SWIM_MARGIN, size.y + 2 * SEA_SWIM_MARGIN).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({visible: false}));
+    const plane = land.length ? sheetRound(sheet.box, land) : new THREE.PlaneGeometry(size.x + 2 * SEA_SWIM_MARGIN, size.y + 2 * SEA_SWIM_MARGIN).rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({visible: false}));
     mesh.name = 'Shopify sea';
-    mesh.position.set(centre.x, sheet.y, centre.y);
+    mesh.position.set(land.length ? 0 : centre.x, sheet.y, land.length ? 0 : centre.y);
     level.addSwimmingWater(mesh, SEA_SWIM_DEPTH);
     solids.push(mesh);
   }

@@ -7230,7 +7230,7 @@ export class Level {
     if (c.beachSand) mesh.userData.beachSandFriction = true;
     if (c.edgeGrinding === false) mesh.userData.edgeGrinding = false;
     if (c.solidSides) mesh.userData.solidSides = true;
-    if (c.invisible) {
+    if (c.invisible || (c.paint !== undefined && this.toonPark)) { // (toonPark.ts draws what is painted)
       mesh.visible = false;
       mesh.userData.editorGhost = true;
     }

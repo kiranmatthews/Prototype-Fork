@@ -172,3 +172,9 @@ export const EAST_COAST = C.flow([[76.5, -63, 3.2], [86, -60, 3.2], [94.5, -52, 
 // ---- THE CURRENT: the two rings as they are ridden, drawn on the river's bed: round the turtle, and round the temple
 export const ORBIT = C.flow([[-29, 36], [-20, 35.5], [-11, 33], [-4.5, 26], [-1.4, 18], [-.6, 10], [-1.4, 3], [-4, -4], [-6, -11], [-10, -20], [-17, -25.5], [-26, -24.5], [-34, -23.6], [-42, -23.6], [-50, -20.6], [-56, -15], [-60, -8], [-63, 0], [-65.6, 8], [-66, 16], [-62.6, 24.4], [-55, 31], [-45, 35], [-36, 35.8]], { closed: true, y: BED, most: 3 });
 export const TEMPLE = C.flow([[-8, -22], [-14, -28.4], [-21, -37], [-30, -45.6], [-39.6, -54], [-47.4, -63.6], [-49.4, -74], [-42.4, -84], [-29, -86.6], [-14, -84.4], [-2, -84.8], [10, -88], [22, -91.4], [33, -93.6], [43, -93.8], [50.2, -90.6], [56, -84.8], [60.6, -77], [63.4, -69], [65.6, -58], [66, -48], [63.6, -36], [57, -27], [47, -21.6], [36, -20.4], [26, -21], [14, -22.4], [3, -22.6]], { closed: true, y: BED, most: 3 });
+
+/** Where the land is hollow over the sea, in strips from north to south: [north, south, west, east], all of it well inside the shores.
+ * Nobody swims there, and whoever gets under the land is taken back up (toonPark.ts `land`). */
+const STRIPS = [[-111, -105, 14, 54], [-105, -96, 0, 56], [-101, -96, -54, -24], [-96, -78, -66, 56], [-78, -66, -88, 64], [-66, -54, -92, 94], [-54, -45, -98, 103], [-45, 36, -100, 105],
+  [36, 45, -93, 108], [45, 66, -90, 94], [66, 76, -89, 87], [76, 86, -90, 69], [86, 111, -88, 56], [111, 126, -86, 53], [126, 141, -70, 41], [141, 152, -52, 17]] as const;
+export const LAND = STRIPS.map(([minZ, maxZ, minX, maxX]) => ({ minX, maxX, minZ, maxZ }));

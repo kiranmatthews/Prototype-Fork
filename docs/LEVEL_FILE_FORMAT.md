@@ -70,17 +70,20 @@ level also takes the board rules that only a Shopify park's meshes need (`docs/S
 is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 `toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
-with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }] }`. `look`
-names a built-in set of paints, cloths, pictures, sky and sea (`src/motuBeachLook.ts`); `water` lists up to 16 sheets that
-are swum, of which the first is drawn, to the horizon, at its `y`. A level that carries it without `skatepark: true`, or
-beside `shopifyPark` or `shopifySet`, is rejected. Its parts stay ordinary components, picked, moved, saved and exported
-like any others:
+with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
+"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, pictures, sky and sea (`src/motuBeachLook.ts`);
+`water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
+boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
+from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
+`toonPark` without `skatepark: true`, or beside `shopifyPark` or `shopifySet`, is rejected. Its parts stay ordinary components,
+picked, moved, saved and exported like any others:
 
 - **Ground** is every `mesh` with a `paint` (lower-case letters, digits and hyphens: a name of the look's; an unknown one
   is drawn magenta). What shares a group and a name is one body to the board, whatever its paints; what shares all three
   is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
   measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
-  only felt.
+  only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it
+  does in any level.
 - **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
   that its wall lies to the right of its direction.
 - A paint may be a **cloth** or a **picture** of the look's. A mesh of four corners with a cloth's paint moves in the

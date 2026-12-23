@@ -1,5 +1,5 @@
 import type { CustomComponent } from '../level';
-import type { PackedPark, PackedWater } from '../shopifyParkCollision';
+import type { PackedBox, PackedPark, PackedWater } from '../shopifyParkCollision';
 import { RIDER_SCALE } from '../shopifySkate/riderScale';
 import { roundCorners } from '../pathNodes';
 
@@ -12,8 +12,10 @@ import { roundCorners } from '../pathNodes';
 
 type Corner = readonly [number, number, number];
 
-/** The parts of a sculpted park that are its ground, and its lines. */
-export const isParkGround = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && c.solid !== false;
+/** The parts of a sculpted park that are its ground, and its lines. (What takes whoever touches it back to safe ground, or ends his
+ * run, is no ground: the park draws it where it is to be seen, and the level makes its body as it does everywhere.) */
+export const isParkWard = (c: CustomComponent): boolean => c.t === 'mesh' && c.solid !== false && (c.outOfBounds === true || c.lethal === true);
+export const isParkGround = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && c.solid !== false && !isParkWard(c);
 export const isParkLine = (c: CustomComponent): boolean => c.t === 'rail' && !c.amp;
 
 /** A rail's line in the level: its nodes, with its corners rounded as the level rounds them. */
@@ -33,7 +35,7 @@ function inward(line: readonly Corner[], closed: boolean): [number, number][] {
   });
 }
 
-export function packPark(components: readonly CustomComponent[], water: readonly PackedWater[] = []): PackedPark {
+export function packPark(components: readonly CustomComponent[], water: readonly PackedWater[] = [], land: readonly PackedBox[] = []): PackedPark {
   const S = RIDER_SCALE, floats: number[] = [], indices: number[] = [];
   const bodies = new Map<string, { vert: boolean; rock: boolean; ids: Map<string, number>; corners: number[]; faces: number[] }>();
   components.forEach((c, index) => {
@@ -70,6 +72,7 @@ export function packPark(components: readonly CustomComponent[], water: readonly
   return {
     header: { version: 2, map: 'park kit', marker: null, colliders, rails: lines.filter(l => !l.coping).map(l => l.line), copings: lines.filter(l => l.coping).map(l => l.line),
       water: water.map(w => ({ minX: w.minX * S, maxX: w.maxX * S, minZ: w.minZ * S, maxZ: w.maxZ * S, y: w.y * S })),
+      ...(land.length ? { land: land.map(b => ({ minX: b.minX * S, maxX: b.maxX * S, minZ: b.minZ * S, maxZ: b.maxZ * S })) } : {}),
       floats: floats.length, indices: indices.length, indexBytes: indices.length * 4 },
     floats: Float32Array.from(floats), indices: Uint32Array.from(indices),
   };

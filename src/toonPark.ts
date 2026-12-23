@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { CustomComponent, CustomLevelData, Level } from './level';
 import { MOTU_BEACH_LOOK, type ToonParkLook } from './motuBeachLook';
-import { isParkGround, packPark } from './parkKit/ride';
-import { adoptPackedPark, type AdoptedPark, type PackedWater } from './shopifyParkCollision';
+import { isParkGround, isParkWard, packPark } from './parkKit/ride';
+import { adoptPackedPark, type AdoptedPark, type PackedBox, type PackedWater } from './shopifyParkCollision';
 import { bodyNormals } from './toonNormals';
 import { picture, ToonBatch, ToonPaints, type SurfaceId, type ToonPart } from './toonPaint';
 import { toonClumps, toonCloths, toonPalms, toonPictures, toonSea, toonSky, type PlantPlace, type ToonCloth, type ToonPicturePart } from './toonScenery';
@@ -25,22 +25,28 @@ export interface ToonParkData {
   look: string;
   /** Its sheets of water: a box on the map and its height (level metres). They are swum; the first is drawn, to the horizon. */
   water?: PackedWater[];
+  /** Boxes on the map in which the land is hollow over that water. It is not swum there, and whoever comes in under the land,
+   * through a gap or from the open sea, is taken back to where he last stood safely. */
+  land?: PackedBox[];
 }
+/** (that deep under the water: a swimmer beside the land never touches it) */
+const UNDER_LAND = 3;
 
 const LOOKS: Readonly<Record<string, ToonParkLook>> = { 'motu-beach': MOTU_BEACH_LOOK };
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e5;
 export function validToonPark(value: unknown): value is ToonParkData {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const park = value as Record<string, unknown>;
-  return Object.keys(park).every(key => key === 'look' || key === 'water') && typeof park.look === 'string' && Object.keys(LOOKS).includes(park.look) &&
-    (park.water === undefined || Array.isArray(park.water) && park.water.length <= 16 && park.water.every(w => !!w && typeof w === 'object' &&
-      Object.keys(w).length === 5 && ['minX', 'maxX', 'minZ', 'maxZ', 'y'].every(key => finite((w as Record<string, unknown>)[key]))));
+  const boxes = (list: unknown, keys: readonly string[]): boolean => list === undefined || Array.isArray(list) && list.length <= 16 && list.every(w => !!w && typeof w === 'object' &&
+    Object.keys(w).length === keys.length && keys.every(key => finite((w as Record<string, unknown>)[key])));
+  return Object.keys(park).every(key => key === 'look' || key === 'water' || key === 'land') && typeof park.look === 'string' && Object.keys(LOOKS).includes(park.look) &&
+    boxes(park.water, ['minX', 'maxX', 'minZ', 'maxZ', 'y']) && boxes(park.land, ['minX', 'maxX', 'minZ', 'maxZ']);
 }
 /** Whether a part of a toon park may wear this paint. */
 export const validToonPaint = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(value);
 
 /** The parts a toon park builds for itself while it is played. (The level's editor builds the others in its own way.) */
-export const toonParkTakes = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined || c.t === 'rail' && !c.amp || isPlant(c);
+export const toonParkTakes = (c: CustomComponent): boolean => c.t === 'mesh' && c.paint !== undefined && !isParkWard(c) || c.t === 'rail' && !c.amp || isPlant(c);
 const PLANTS: ReadonlySet<string> = new Set(['palm', 'fern', 'broadleaf', 'flowers']);
 const isPlant = (c: CustomComponent): boolean => c.t === 'decor' && c.dkind !== undefined && PLANTS.has(c.dkind);
 
@@ -83,9 +89,10 @@ export class ToonPark {
   constructor(level: Level, private readonly root: THREE.Object3D, readonly data: CustomLevelData, park: ToonParkData, loose: boolean) {
     const look = this.look = LOOKS[park.look], sun = new THREE.Vector3(...(data.atmosphere?.sunDirection ?? [-.4005, .4067, .8211])).normalize();
     if (!loose) {
-      const adopted = this.adopted = adoptPackedPark(level, packPark(data.components, park.water));
+      const adopted = this.adopted = adoptPackedPark(level, packPark(data.components, park.water, park.land));
       level.parkRideSources = { copings: adopted.copings, sea: adopted.sea };
       level.parkRevision++;
+      if (park.land?.length && park.water?.length) this.under(level, park.land, Math.min(...park.water.map(w => w.y)) - UNDER_LAND);
     }
     this.paints = new ToonPaints(look.paints, sun);
     this.sky = toonSky(sun, look.sky, () => { this.paints.time.value = performance.now() / 1000; });
@@ -93,6 +100,15 @@ export class ToonPark {
     this.draw(data, level, loose);
     const sea = park.water?.[0];
     if (sea) this.show(toonSea(this.paints, { ...look.sea, y: sea.y, ...shoreOf(data.components.filter(isParkGround).map(placed), sea), horizon: this.sky.horizon }));
+  }
+
+  /** The unseen floor under the land that hands a rider back. */
+  private under(level: Level, land: readonly PackedBox[], y: number): void {
+    const positions = land.flatMap(b => [b.minX, y, b.minZ, b.minX, y, b.maxZ, b.maxX, y, b.maxZ, b.maxX, y, b.minZ]), geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); geometry.setIndex(land.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map(k => i * 4 + k))); geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ visible: false })); mesh.name = 'Under the land';
+    Object.assign(mesh.userData, { outOfBounds: true, edgeGrinding: false }); level.hasOutOfBoundsSurfaces = true;
+    level.groundMeshes.push(mesh); this.show(mesh);
   }
 
   private show(object: THREE.Object3D | null): void { if (object) { this.root.add(object); this.made.push(object); } }

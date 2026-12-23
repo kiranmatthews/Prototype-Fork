@@ -65,6 +65,11 @@ if (!args.includes('--data')) await withPark(data, park => {
     const { end } = ride(park, { pos: from, onFoot: true, seconds: 9, stop: ({ row }) => row.grounded && row.y > -2.5, control: ({ t, p }) => ({ world: [to[0] - p.pos.x, to[1] - p.pos.z], jump: t % 1.2 < .12 }) });
     check(end.grounded && end.y > -2.5, `he does not get out of the sea at the ${side} beach: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
   }
+  // ---- whoever gets under the land, or into the crater's fire, is taken back up
+  if (!only || only.includes('swim')) for (const [name, pos] of [['under the terraces', [40, -1, 60]], ['under the court', [10, -3.6, -55]], ['in the fire', [-8, 24, 91]]]) {
+    ride(park, { pos: [-13, 22.5, 78.2], speed: 0, seconds: .5 });
+    const { end } = ride(park, { pos, air: true, seconds: 3 }); check(end.grounded && end.y > -3.5 && Math.hypot(end.x - pos[0], end.z - pos[2]) > 5, `${name} he is not taken back: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
+  }
 }, ID);
 
 if (problems.length) { console.error(problems.map(p => `  - ${p}`).join('\n')); assert.fail(`${problems.length} problem${problems.length > 1 ? 's' : ''} in the park`); }
