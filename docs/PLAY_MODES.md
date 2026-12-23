@@ -15,6 +15,9 @@ save slots; a fresh browser defaults to Classic.
   earn another life. In regular play, Game Over only happens if you die
   while already at 0. The game checks the count at death, before the fade.
 
+A death on a first-steps course ([`gentle`](LEVEL_FILE_FORMAT.md#a-first-steps-course),
+so far only Shore Thing) costs no life in Classic and is not counted in Modern.
+
 Switching modes preserves position, inventory and campaign progress.
 The pause menu hides this option during a course. The runtime also rejects
 mid-course changes through the player menu. Debug playtests retain their

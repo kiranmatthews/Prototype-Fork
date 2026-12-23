@@ -1,7 +1,7 @@
 import type { CoachRider } from './watch';
 
 /** The buttons this may take away for a moment. */
-export interface RollPad { moveX: number; jumpHeld: boolean; jumpPressed: boolean; jumpReleased: boolean; jumpCancelled?: boolean }
+export interface RollPad { moveX: number; moveY: number; jumpHeld: boolean; jumpPressed: boolean; jumpReleased: boolean; jumpCancelled?: boolean }
 
 /** A board that has rolled to a stop the other way pays no heed to a stick that is already down, for as long as it stays
  *  down: a rule nobody finds out by himself. So his thumb is let go for him, for a moment, and off the board goes. */
@@ -10,20 +10,24 @@ export class RollOn {
   private stood = 0;
   private left = 0;
   private way = 0;
-  private x = NaN;
+  private last = NaN;
+  /** The part of the stick that pushes along: right and left from the side, up and down where the way leads into the screen. */
+  private stick: 'moveX' | 'moveY' = 'moveX';
 
-  reset(): void { this.stood = this.left = this.way = 0; this.x = NaN; }
+  reset(): void { this.stood = this.left = this.way = 0; this.last = NaN; }
 
   /** Each fixed step, once he has moved. */
-  watch(rider: CoachRider): void {
-    const dx = rider.position.x - this.x; this.x = rider.position.x;
-    if (Math.abs(dx) > .02 && Math.abs(dx) < 2) this.way = Math.sign(dx);
+  watch(rider: CoachRider, sideways: boolean): void {
+    const stick = sideways ? 'moveX' : 'moveY', at = sideways ? rider.position.x : -rider.position.z, moved = at - this.last;
+    this.last = at;
+    if (stick !== this.stick) { this.stick = stick; this.stood = this.left = this.way = 0; } else if (Math.abs(moved) > .02 && Math.abs(moved) < 2) this.way = Math.sign(moved);
   }
 
   /** Each fixed step, before he moves. */
   help(pad: RollPad, rider: CoachRider): void {
-    if (this.left > 0) { this.left--; pad.jumpHeld = pad.jumpPressed = pad.jumpReleased = false; if (this.left < 2) pad.moveX = 0; return; }
-    const still = rider.onBoard && rider.grounded && !rider.perched && Math.abs(rider.speed) < .15 && Math.abs(pad.moveX) > .5 && this.way * pad.moveX < 0;
+    const push = pad[this.stick];
+    if (this.left > 0) { this.left--; pad.jumpHeld = pad.jumpPressed = pad.jumpReleased = false; if (this.left < 2) pad[this.stick] = 0; return; }
+    const still = rider.onBoard && rider.grounded && !rider.perched && Math.abs(rider.speed) < .15 && Math.abs(push) > .5 && this.way * push < 0;
     this.stood = still ? this.stood + 1 : 0;
     if (this.stood <= 12) return;
     this.stood = 0; this.left = 36;

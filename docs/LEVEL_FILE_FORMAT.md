@@ -276,17 +276,18 @@ Run `npm run check:editor-security`, `npm run check:editor-roundtrip`, and the f
 
 ## A first-steps course
 
-These fields came with [Shore Thing](SHORE_THING.md), the level a new game opens on. All are optional, and leaving one out changes nothing.
+These fields came with [Shore Thing](SHORE_THING.md), the first level anybody should play. All are optional, and leaving one out changes nothing.
 
 | Field | On | Meaning |
 | --- | --- | --- |
-| `gentle: true` | the level | No trial clock, and no life lost in either play mode. The board cannot be thrown away in the air and there are no wallrides. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm |
-| `lostBoard: [x, y, z]` | the level | Where his board lies waiting. He has none to ride until he touches it. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
-| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground: a held Jump is only a jump. A rider keeps his |
+| `gentle: true` | the level | No trial clock, no gem for the boxes, and no life lost in either play mode. An enemy knocks him back the way he came, and he has another go. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile; before he has a board he walks on with Jump held. A trick that is finished too late is a wobble and not a fall, and over a pool the board cannot be thrown away. There are no wallrides and no stalls on a pool's lip, and a board steered into a containment wall goes on beside it. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm. Whoever hangs from an edge climbs it with a push up or toward it, and is never moved along it |
+| `lostBoard: [x, y, z]` | the level | Where his board lies waiting, in a shaft of light. He has none to ride until he comes through that light, running or jumping. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
+| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground, and no board climbs up here: a held Jump is only a jump. Whoever rolls onto it keeps his |
 | `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
 | `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
 | `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
 | `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
+| `ribbonStep` | `ocean` with `ribbonFocus` | Outside that interval the rows of the sea are at most this far apart, 4 to 1000 metres. For a sea with waves all along a course |
 
 ## Floating rock terrain and flexible ropes
 

@@ -128,5 +128,3 @@ export function campfire([x, y, z]: P, k = 1): CustomComponent[] {
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; out.push(prop('treehousemossrock', [x + Math.cos(a) * 1.05 * k, y - .12, z + Math.sin(a) * 1.05 * k], [.62 * k, .4 * k, .5 * k], i * 77, { color: '#b9b3a1' })); }
   return out;
 }
-/** A paper lantern: small and warm, with no light of its own. */
-export const lantern = (p: P, s = .34): CustomComponent => shape(new THREE.BoxGeometry(s, s * 1.25, s), p, 'solid', '#efb45c', { emissive: '#cc6c15', nm: 'Lantern' });

@@ -32,6 +32,7 @@ function reason(c,id){
   if(c.groundSpeedLimit!==undefined)return 'authored soft ground: loose sand has no hard grindable coping';
   if(c.loopRadius!==undefined)return 'vertical loop owns its track';
   if(c.outOfBounds||c.lethal)return 'hazard / out-of-bounds surface';
+  if(c.t==='trampoline'&&c.feetOnly===true)return 'a net for feet only: nobody gets here on his board';
   if(c.shoreProfile)return 'continuous beach/seabed shelf';
   if(c.t==='vertramp')return 'transition owns its explicit coping policy';
   if(c.t==='wall'||c.t==='wallpath')return 'architectural enclosure / containment';
@@ -40,6 +41,8 @@ function reason(c,id){
   if(c.t==='platform'&&c.artProxy===true&&
     c.nm===checkpointTripThresholds.get(id+':'+c.grp)&&c.s?.join(',')===(id==='rumblewater-run'?'13.65,0.22,0.9':'10.5,0.22,0.9'))
     return 'mandatory checkpoint board-ejection ridge; the six entrance thresholds intentionally cannot be ground';
+  if(id==='shore-thing'&&c.t==='mesh'&&/sand$/.test(c.tex)&&['Sand into the water','Floor of the cave','Little beach','Sand by the water','Foot of the bank','The other beach'].includes(c.nm))
+    return 'loose sand running out into the water or up against a rock: it has no hard edge';
   if(id==='descent'&&c.nm==='oil slick')return 'traction/paint overlay on the road, not a separate lip';
   if(id==='codex-lab'&&c.nm==='Continuous ground stratum')return 'under the ground-floor reset volume';
   if(id==='hollowwake-descent'&&c.t==='mesh'&&c.invisible&&c.vert&&c.solidSides&&
