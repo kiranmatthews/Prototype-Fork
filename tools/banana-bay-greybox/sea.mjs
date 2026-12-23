@@ -64,10 +64,24 @@ export function lathe(k, s, u, y, prof, { n = 10, color = C.foam, wob = 0, lean 
   for (let j = 0; j + 1 < prof.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; ix.push(a, a + n, b, b, a + n, b + n); }
   return k.add({ t: 'mesh', p: k.p(s, u, y), vertices: v, indices: ix, color, ...flat, ...more });
 }
+/**
+ * White water that shoots up: a column `tall` metres high, round puffs on its head. The upper half of every puff is wound inside out: the eye then
+ * sees the far side of it instead of the near one, white in white, the outline is the same (an upright collar on the lower half hides the slit between the two) - and no face
+ * looks up, so nothing ever stands on it: he flies through.
+ */
+export function plume(own, tall, z, deep) {
+  const v = [], ix = [], colors = [], A = rgb('#86cbe2'), B = rgb('#ffffff'), R = (...q) => rand(own, ...q);
+  const ring = (n, rows) => { const o = v.length / 3; rows.forEach(([r, h, white, x = 0, y = 0], j) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, q = r * (1 + (R(i, Math.round(x * 9), Math.round(y * 9)) - .5) * .2); v.push(r3(x + cos(a) * q), r3(h), r3(y + sin(a) * q)); colors.push(...blend(A, B, clamp(white, 0, 1)).map(r3)); } });
+    for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) { const p = o + j * n + i, q = o + j * n + (i + 1) % n; if (rows[j + 1][0] >= rows[j][0] - .01) ix.push(p, p + n, q, q, p + n, q + n); else ix.push(p, q, p + n, q, q + n, p + n); } };
+  const puff = (x, h, y, r, n = 9) => { for (const half of [[[.02, -.95, .3], [.6, -.8, .45], [.92, -.4, .7], [1, 0, .9], [1.01, .56, 1]], [[1, -.02, .9], [.97, .5, 1], [.78, .82, 1], [.42, 1, 1], [.02, 1.05, 1]]]) ring(n, half.map(([q, up, white]) => [q * r, h + up * r, white * clamp(.35 + h / tall, 0, 1), x, y])); };
+  ring(10, [[.62 * z, -deep, .1], [.64 * z, tall * .2, .35], [.7 * z, tall * .46, .7], [.95 * z, tall * .74, .85]]); puff(0, tall * .98, 0, 1.12 * z, 11);
+  for (let i = 0; i < 5; i++) { const a = i * 1.257 + R(i, 1) * .7; puff(cos(a) * .92 * z, tall * (.72 + R(i, 2) * .16), sin(a) * .92 * z, (.62 + R(i, 3) * .28) * z); }
+  return { vertices: v, indices: ix, normals: v.map((_, i) => i % 3 === 1 ? 1 : 0), colors, tex: 'solid', color: '#ffffff' };
+}
 /** A blowhole: the sea breathes out under him and throws him up about `up` metres. */
-export function blowhole(k, s, u, y, { up = 5, w = 4.2, d = w, tall = up * .8, rock = true } = {}) {
+export function blowhole(k, s, u, y, { up = 5, w = 4.2, d = w, tall = up * .6, rock = true } = {}) {
   if (rock) for (let i = 0; i < 6; i++) { const a = i / 6 * 2 * PI + .3, q = w * .62; k.model('treehousemossrock', s + sin(a) * q, u + cos(a) * q, SEA - 1.6, [2, 1.9 + rand('b', s, i) * .5, 1.7], { turn: rand('bt', s, i) * 360, color: C.wet2, nm: 'blowhole rim' }); }
-  const f = clamp(tall / 4, .42, 1); ring(k, s, u, w * 1.2, d * 1.2, { wide: 1.6 }); lathe(k, s, u, y - .3, [[.95 * f, 0], [.6 * f, tall * .22], [.5 * f, tall * .6], [f, tall * .86], [1.7 * f, tall], [2.1 * f, tall * .8], [2 * f, tall * .62]], { wob: .3, opacity: .72, nm: 'spout' });
+  ring(k, s, u, w * 1.2, d * 1.2, { wide: 1.6 }); k.add({ t: 'mover', p: k.p(s, u, y), s: [2, .1, 2], yaw: 0, axis: 'y', amp: r3(tall * .2), speed: 2.1, phase: r3(rand(s, u) * 6), ...plume(k.seed++, tall, clamp(w / 4.6, .8, 1.3), tall * .2 + .7), nm: 'jet of sea' });
   k.add({ t: 'platform', p: k.p(s, u, y - .42 - 1.7), s: [w - .3, 3.4, d - .3], yaw: k.yaw(s), tex: 'solid', color: C.wet, edgeGrinding: false, nm: 'blowhole rock' }); // nobody gets under it
   return k.bounce(s, u, y, { w, d, up, color: C.foam, nm: 'blowhole' });
 }

@@ -7,7 +7,7 @@ export const COLOR = {
   trunk: '#a98659', leaf: '#6fa858', vine: '#86b560', bush: '#7eb060', hut: '#c79c69', hull: '#8a6446', cloth: '#ef7d57', pipe: '#e59a63', stone: '#bfa78c', iron: '#6d6f78',
 };
 export const SEA = -.36, G = .96;
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180, ORANGE = '#f08a2e';
 export const r3 = v => { const r = Math.round(v * 1000) / 1000; return r === 0 ? 0 : r; };
 export const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 /** The same number every time for the same place. */
@@ -158,6 +158,8 @@ export class Coast {
   walk(s0, s1, y, { u = 0, w = 6.4, rails = false, base = -2.6, color = COLOR.board, bay = 4.4, posts = true, ends = [1, 1], nm = 'boardwalk', ...more } = {}) {
     const U = curve(u), Y = line(y), n = Math.max(1, Math.ceil((s1 - s0) / 3.2)), o = this.p(s0, U(s0), Y(s0)), bend = Math.abs(this.at(s1).h - this.at(s0).h) > .2 || typeof u !== 'number' || typeof y !== 'number';
     const at = bend ? Array.from({ length: n + 1 }, (_, i) => mix(s0, s1, i / n)) : [s0, s1];
+    // (the game lays a slab under each edge of a boardwalk, piece by piece and .4 of the deck's thickness lower: under thin boards that rise it stands up out of them and stops whoever runs near the edge)
+    if (at.slice(1).some((s, i) => Math.abs(Y(s) - Y(at[i])) > .08 * (s - at[i]))) more = { s: [w, .65, r3(s1 - s0)], ...more };
     const deck = this.add({ t: 'woodpath', p: o, pts: at.map(s => { const q = this.p(s, U(s), Y(s)); return [r3(q[0] - o[0]), r3(q[2] - o[2]), 0, r3(q[1] - o[1])]; }), w, widths: at.map(() => w), curve: at.length > 2 ? 'spline' : undefined, structureStyle: 'beach', rails, supports: posts, scaffold: posts || rails, terrainSupports: false, supportBaseY: base, supportDepth: 5, spacing: .72, baySpacing: bay, tex: 'plank', color, nm, ...more });
     if (ends[0]) this.face(s0, 1, Y, { u: U(s0), w }); if (ends[1]) this.face(s1, -1, Y, { u: U(s1), w });
     return deck;
@@ -271,8 +273,8 @@ export class Coast {
   /** A raft or hanging stage that travels `amp` metres each way about its place, along the course ('on'), across it ('over') or up and down ('up'). */
   raft(s, u, y, { w = 4, d = 4, way = 'over', amp = 2.4, speed = .8, phase = 0, color = COLOR.board, nm = 'raft', ...more } = {}) {
     const h = ((Math.round(this.at(s).h / 90) % 4) + 4) % 4, axis = way === 'up' ? 'y' : (way === 'on') === (h % 2 === 0) ? 'z' : 'x';
-    const low = SEA - .8, top = y - .05; // (a thin raft snaps a swimmer up through itself, so one that floats has an unseen hull)
-    if (way !== 'up' && y < SEA + 1.6) this.add({ t: 'mover', p: this.p(s, u, (top + low) / 2), s: [w - .1, r3(top - low), d - .1], yaw: this.yaw(s), axis, amp, speed, phase, invisible: true, nm: `${nm} hull` });
+    const low = SEA - .8, top = y - .05; // (a thin raft snaps a swimmer up through itself, so one that floats has a hull)
+    if (way !== 'up' && y < SEA + 1.6) this.add({ t: 'mover', p: this.p(s, u, (top + low) / 2), s: [w - .1, r3(top - low), d - .1], yaw: this.yaw(s), axis, amp, speed, phase, tex: 'solid', color: COLOR.post, nm: `${nm} hull` });
     return this.add({ t: 'mover', p: this.p(s, u, y), s: [w, .5, d], yaw: this.yaw(s), axis, amp, speed, phase, tex: 'solid', color, flatShading: true, ...this.planked(w, d), nm, ...more });
   }
   /** A board that shakes under him and drops, and comes back. */
@@ -388,11 +390,20 @@ export class Coast {
       if (ix.length) this.add({ t: 'mesh', p: o, vertices: v, indices: ix, colors: col, tex: 'solid', color: '#ffffff', solid: false, castShadow: false, edgeGrinding: false, nm });
     }
   }
-  /** Two orange pennants at a brink. All along the coast they say the same thing: the long one comes now. */
-  pennants(s, y, { u = 0, w = 5, up = 3.4, color = '#f08a2e' } = {}) {
-    const P = [-1, 1].map(q => this.p(s, u + q * (w / 2 - .25), y)); this.beams(P.map(p => [p, [p[0], p[1] + up, p[2]], .07]), { nm: 'pennant pole' });
-    const h = this.at(s).h * DEG, o = P[0], v = [], ix = []; P.forEach((p, i) => { const q = i ? 1 : -1, tip = [Math.cos(h) * q * 1.5 + Math.sin(h) * .3, -Math.sin(h) * q * 1.5 + Math.cos(h) * .3], b = v.length / 3; v.push(...[p[0] - o[0], p[1] + up - o[1], p[2] - o[2], p[0] - o[0], p[1] + up - .95 - o[1], p[2] - o[2], p[0] - o[0] + tip[0], p[1] + up - .6 - o[1], p[2] - o[2] + tip[1]].map(r3)); ix.push(b, b + 1, b + 2); });
-    this.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color, doubleSided: true, flatShading: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'pennant' });
+  /** Pennants at a brink. All along the coast they say the same: one orange pennant on each pole, a long jump; two red ones on each pole
+   *  (any `color` but the orange), a jump that needs two presses. The red ones have a pale edge, so they show before red rock as well. */
+  pennants(s, y, { u = 0, w = 5, up = 3.4, color = ORANGE } = {}) {
+    const twice = color !== ORANGE, P = [-1, 1].map(q => this.p(s, u + q * (w / 2 - .25), y)), h = this.at(s).h * DEG, o = P[0];
+    this.beams(P.map(p => [p, [p[0], p[1] + up, p[2]], .07]), { nm: 'pennant pole' });
+    const sheet = (paint, edge, on) => { // `edge`: how far it stands out round the pennant, `on`: how far behind it
+      const v = [], ix = [];
+      for (const top of twice ? [0, 1.12] : [0]) P.forEach((p, i) => {
+        const q = i ? 1 : -1; for (const [out, down, back] of [[-edge * .6, -edge, 0], [-edge * .6, .95 + edge, 0], [1.5 + edge * 2.6, .6, .3]]) v.push(...[p[0] - o[0] + Math.cos(h) * q * out + Math.sin(h) * (back - on), p[1] + up - top - down - o[1], p[2] - o[2] - Math.sin(h) * q * out + Math.cos(h) * (back - on)].map(r3));
+        ix.push(v.length / 3 - 3, v.length / 3 - 2, v.length / 3 - 1);
+      });
+      this.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color: paint, doubleSided: true, flatShading: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'pennant' });
+    };
+    sheet(twice ? '#e2382a' : color, 0, 0); if (twice) sheet('#fff4dc', .14, .06);
   }
   camnodes() {
     this.base = 0; const knots = [...this.lane].sort((a, b) => a[0] - b[0]), Y = this.laneY = line(knots), out = [];

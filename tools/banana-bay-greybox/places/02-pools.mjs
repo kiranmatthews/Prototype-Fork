@@ -1,26 +1,12 @@
 // arch · a hole that breathes, off to the right · S S over the first pool · urchin · S S S climbing · BLOW up to the terrace: view · a step down, crab · BLOW BLOW · rest · left, right, middle over the last pool · L to the cave
 import { COLOR, SEA, curve, smooth, clamp, mix, rand, r3 } from '../coast.mjs';
-import { C, reef, rocks, mouth, sin, cos, max, min, abs, hypot, PI } from '../sea.mjs';
+import { C, reef, rocks, mouth, plume, sin, cos, max, min, abs, hypot, PI } from '../sea.mjs';
 import { frame, loft, lump, tube } from '../shapes.mjs';
 import { land, rows, tide, rgb, over, short, boards, block, stars } from './01-landing.mjs';
 
 const WET = '#857363', WET2 = '#74645a', TOP = '#e4cda2';
 /** White water that moves cannot glow in this game: so it takes the light everywhere as if it faced the sky, and is a little blue at its foot (`tall` metres to where it is white). */
 const WHITE = (v, tall = 0) => ({ tex: 'solid', color: '#ffffff', normals: v.map((_, i) => i % 3 === 1 ? 1 : 0), colors: v.flatMap((_, i) => i % 3 ? [] : over(rgb('#8fd0e4'), rgb('#ffffff'), tall ? v[i + 1] / tall : 1).map(r3)) });
-/**
- * White water that shoots up: a column `tall` metres high, round puffs on its head. The upper half of every puff is wound inside out: the eye then
- * sees the far side of it instead of the near one, white in white, the outline is the same (an upright collar on the lower half hides the slit between the two) - and no face
- * looks up, so nothing ever stands on it: he flies through.
- */
-function plume(own, tall, z, deep) {
-  const v = [], ix = [], colors = [], A = rgb('#86cbe2'), B = rgb('#ffffff'), R = (...q) => rand(own, ...q);
-  const ring = (n, rows) => { const o = v.length / 3; rows.forEach(([r, h, white, x = 0, y = 0], j) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, q = r * (1 + (R(i, Math.round(x * 9), Math.round(y * 9)) - .5) * .2); v.push(r3(x + cos(a) * q), r3(h), r3(y + sin(a) * q)); colors.push(...over(A, B, white).map(r3)); } });
-    for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < n; i++) { const p = o + j * n + i, q = o + j * n + (i + 1) % n; if (rows[j + 1][0] >= rows[j][0] - .01) ix.push(p, p + n, q, q, p + n, q + n); else ix.push(p, q, p + n, q, q + n, p + n); } };
-  const puff = (x, h, y, r, n = 9) => { for (const half of [[[.02, -.95, .3], [.6, -.8, .45], [.92, -.4, .7], [1, 0, .9], [1.01, .56, 1]], [[1, -.02, .9], [.97, .5, 1], [.78, .82, 1], [.42, 1, 1], [.02, 1.05, 1]]]) ring(n, half.map(([q, up, white]) => [q * r, h + up * r, white * clamp(.35 + h / tall, 0, 1), x, y])); };
-  ring(10, [[.62 * z, -deep, .1], [.64 * z, tall * .2, .35], [.7 * z, tall * .46, .7], [.95 * z, tall * .74, .85]]); puff(0, tall * .98, 0, 1.12 * z, 11);
-  for (let i = 0; i < 5; i++) { const a = i * 1.257 + R(i, 1) * .7; puff(cos(a) * .92 * z, tall * (.72 + R(i, 2) * .16), sin(a) * .92 * z, (.62 + R(i, 3) * .28) * z); }
-  return { vertices: v, indices: ix, normals: v.map((_, i) => i % 3 === 1 ? 1 : 0), colors, tex: 'solid', color: '#ffffff' };
-}
 /** A soft band of foam about something that stands in the water, `w` by `d` metres. */
 export function froth(k, s, u, w, d = w, { wide = .7, y = SEA + .07, turn = 0, round = 1 } = {}) {
   const own = k.seed++, F = frame(k, s, u, y, { turn }), n = 32, sq = v => Math.sign(v) * abs(v) ** round; // (`round`: 1 a ring, .55 one with corners)

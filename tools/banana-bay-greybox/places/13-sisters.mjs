@@ -39,8 +39,8 @@ function rough(k, near, far) {
 
 /** Black teeth of rock, each in its own ring of foam: [s, u, how wide]. Where they stand a fall is the end. */
 function teeth(k, list) { rocks(k, 'bayrock', list.map(([s, u, w], i) => [s, u, -1.2, w, w * .3 + 1.6, w * .8, 50 * i + 20, i % 2 ? C.wet2 : C.wet])); for (const [s, u, w] of list) ring(k, s, u, w * 1.1, w * .9, { wide: 1.1 }); }
-/** The red pennants of a jump that wants a second press, each on a larger white one: before red rock a red pennant alone is not seen. */
-export function flags(k, s, y, w) { k.pennants(s, y, { w, color: C.red }); const h = k.at(s + .08).h * PI / 180, o = k.p(s + .08, -w / 2 + .25, y + 3.4), v = [], ix = []; for (const q of [-1, 1]) { const p = k.p(s + .08, q * (w / 2 - .25), y + 3.4), n = v.length / 3; for (const [out, up] of [[-.12, .28], [-.12, -1.23], [2, -.52]]) v.push(p[0] - o[0] + cos(h) * q * out, up, p[2] - o[2] - sin(h) * q * out); ix.push(n, n + 1, n + 2); } k.add({ t: 'mesh', p: o, vertices: v.map(e => Math.round(e * 1000) / 1000), indices: ix, tex: 'solid', color: C.white, doubleSided: true, flatShading: true, solid: false, castShadow: false, edgeGrinding: false, nm: 'pennant' }); }
+/** The red pennants of a jump that wants a second press. */
+export const flags = (k, s, y, w) => k.pennants(s, y, { w, color: C.red });
 /** The loose boards in the cleft: [middle, how far to the right, how high]. */
 const LOOSE = [[123.7, -1.2, 11.12], [130.3, 1.2, 11.3], [136.9, -1.2, 11.48]];
 
