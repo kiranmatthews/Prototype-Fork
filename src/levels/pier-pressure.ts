@@ -654,9 +654,10 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   foe('sentry', x + 1.7, Y, 'Shaft: the gunner at the foot of it', { cycle: r(4 * 28 / 60), wake: 8 });
   shaft(x, Y, top, width, 'Shaft');
   // KICK, SPIN, KICK. Right, left, right: a box beside the face he is on the way to, a hand's breadth behind his line. Who only kicks passes them.
-  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.7] }); }
+  for (const [i, y] of [4.4, 6.6, 8.8].entries()) { const at = r(i % 2 ? x + .7 : x + width - .7); crate(at, Y + y, 'wood', `Shaft: between kicks ${i + 2} and ${i + 3}`, { p: [at, r(Y + y), LINE - 1.7] }); beam('timber', at, Y + y - .12, LINE - 2.1, BOX + .3, .2, 1.8); }
   // THE SEVENTH KICK. One more hangs over the mouth: back over it from the terrace at the top, against the near face, and out again.
   crate(mid, top + 5, 'wood', 'Shaft: the seventh kick', { p: [mid, r(top + 5), LINE - 1.7] });
+  beam('timber', x - .5, top + 5.7, LINE - 1.7, .3, 3.4, .3); beam('timber', (x - .5 + mid) / 2, top + 5.5 + BOX, LINE - 1.7, mid - x + 1, .26, .26); beam('grey', mid, top + 5.2 + BOX, LINE - 1.7, .08, .5, .08);
   phrase('shaft', 'The shaft', X + 3, Y, { wait: r(X + 4.5), left: r(x), right: r(x + width), top });
   rest(X + 6, Y, 'stand');
   X = r(x + width + PARAPET); Y = top;
@@ -671,7 +672,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
   net(n0, n1, up, 'Encore: the net', 28);
   // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, a watcher on the way up from a net, a box to hit from a rope.
-  crate(n0 + .5, up + 3.3, 'wood', 'Encore: at the top of the leap', { p: [r(n0 + .5), r(up + 3.3), LINE - 1.55] });
+  crate(n0 + .5, up + 3.3, 'wood', 'Encore: at the top of the leap', { p: [r(n0 + .5), r(up + 3.3), LINE - 1.55] }); beam('post', n0 - .9, up + 3.6 + BOX, LINE - 1.9, 3.4, .24, .24);
   foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
@@ -683,6 +684,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   ropeLadder(mid, perch + 5.6, 5.6, .12, 3, late(-1.75, 3), 'Encore: the cargo net', wide);
   swingRope(rope, perch + 9.8, 9.4, .28, late(-1.75, 3), 'Encore: the rope', 3);
   crate(rope + 1, perch + 6.2, 'wood', 'Encore: at the end of the rope', { p: [r(rope + 1), r(perch + 6.2), LINE - 1.4] });
+  beam('post', rope + .5, perch + 10.14, LINE - 1.5, 1.6, .24, .24); beam('grey', rope + 1, perch + (6.2 + BOX + 10.1) / 2, LINE - 1.4, .08, 3.9 - BOX, .08);
   // THE RAIL ENDS IN NOTHING, but a '!' stands on it, and what he has to do to get there goes on being enough: Grind, held.
   const s0 = r(rope + 5.4), y0 = r(perch + 3.2), run = 10, fall = 1.6, bang = 6.2, g = switchFor('Encore: the rest of the rail');
   rail([s0, y0, LINE], [[0, 0, 0], [run, 0, -fall]], BED, 'Encore: the rail', .3);
@@ -720,7 +722,7 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   for (let i = 1; i < rope.length; i++) { const [[x0, y0], [x1, y1]] = [rope[i - 1], rope[i]]; beam('coral', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, LINE - 3.6, Math.hypot(x1 - x0, y1 - y0) + .04, .09, .09, 0, Math.atan2(y1 - y0, x1 - x0) * 180 / Math.PI); }
   mast(X + 11.7, Y + 5.6, LINE - 2.1);
 }
-deck(X, X + 24, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
+deck(X, X + 23, Y, 'The lighthouse gallery', CREAM, 1.4, 'planks|red|free'); deck(X + 23, X + 24.2, Y + 1.5, 'The lighthouse gallery: the end of it', CREAM, 2.9, 'planks|red|free'); // (still the last phrase's: what stands on it is counted with it)
 {
   // The lighthouse, out of the sea to over his head: bands of ten metres, the lamp and its cap.
   const x = X + 8, z = LINE - 7.6, bands = 12, foot = BED, tall = (Y - 1.4 - foot) / bands, wide = (k: number): number => 5.2 - 1.3 * k / bands;
