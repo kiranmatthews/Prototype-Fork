@@ -163,10 +163,10 @@ function closeRockSkin(surface:THREE.BufferGeometry,thickness:number):THREE.Buff
 export class HollowwakeTunnels{
  readonly root=new THREE.Group();private scope=createJungleAssetScope();private bores:Bore[]=[];private lamps:Lamp[]=[];
  private lights=Array.from({length:4},()=>new THREE.PointLight(0,0,30,2));private shafts=Array.from({length:2},()=>new THREE.SpotLight(0,0,80,.56,.7,2));private material?:THREE.MeshStandardMaterial;private floorMaterial?:THREE.MeshStandardMaterial;
- private pending?:Promise<void>;private disposed=false;private failures:string[]=[];
+ private tints=new Map<string,THREE.MeshStandardMaterial>();private pending?:Promise<void>;private disposed=false;private failures:string[]=[];
  /** Grey box levels keep the fitted bore silhouette but draw it in the one flat
   * grey scenery material, with no painted rock atlas and no tunnel lamps. */
- constructor(private readonly greybox=false){this.root.name='Hollowwake generated tunnel interiors';for(const l of this.lights)this.root.add(l);for(const [i,l]of this.shafts.entries()){l.castShadow=i===0;l.shadow.mapSize.set(1024,1024);l.shadow.camera.near=.5;l.shadow.bias=-.00015;l.shadow.normalBias=.04;this.root.add(l,l.target);}}
+ constructor(private readonly greybox=false,private readonly colours=false){this.root.name='Hollowwake generated tunnel interiors';for(const l of this.lights)this.root.add(l);for(const [i,l]of this.shafts.entries()){l.castShadow=i===0;l.shadow.mapSize.set(1024,1024);l.shadow.camera.near=.5;l.shadow.bias=-.00015;l.shadow.normalBias=.04;this.root.add(l,l.target);}}
  add(c:CustomComponent):void{
   const path=nodes(c);if(path.length<2)return;const group=new THREE.Group();group.name=c.nm??'Fitted Meshy bore';group.userData.hollowwakeBore=true;
   const box=new THREE.Box3().setFromPoints(path.map(n=>n.p)).expandByScalar(Math.max(...path.map(n=>n.r))*2);
@@ -183,11 +183,13 @@ export class HollowwakeTunnels{
    const joined:Node[]=[];
    for(const node of neighbours.flatMap(o=>o.nodes).sort((a,z)=>z.p.z-a.p.z))if(!joined.length||joined[joined.length-1].p.distanceToSquared(node.p)>1e-8)joined.push(node);
    const others=joined.length>1?[{...neighbours[0],nodes:joined}]:[];
-   b.near=new THREE.Mesh(closeRockSkin(fit(near,b,others),2.2),this.material);
+   b.near=new THREE.Mesh(closeRockSkin(fit(near,b,others),2.2),this.tint(b.c.color)??this.material);
    b.near.receiveShadow=true;b.near.userData.hollowwakeBore=true;b.group.add(b.near);
    if(!b.c.openFloor){b.floor=new THREE.Mesh(closeRockSkin(fit(floor,b,others,true),2.4),this.floorMaterial);b.floor.receiveShadow=true;b.floor.userData.hollowwakeBore=true;b.group.add(b.floor);}
   }
  }).catch(error=>{if(this.disposed)return;this.failures.push(String(error));console.error('Hollowwake tunnel asset failed',error);});}
+ /** Coloured grey boxes: one flat material per bore colour. */
+ private tint(colour?:string){if(!this.greybox||!this.colours||!colour)return undefined;let m=this.tints.get(colour);if(!m){m=new THREE.MeshStandardMaterial({color:colour,roughness:.96,metalness:0,side:THREE.DoubleSide});this.tints.set(colour,m);}return m;}
  private makeMaterial(t:Template){const m=new THREE.MeshStandardMaterial({map:t.map,normalMap:t.normalMap,normalScale:new THREE.Vector2(.12,.12),roughness:.96,metalness:0,color:'#b8c3d2',side:THREE.DoubleSide});m.name='Hollowwake original painted rock atlas';m.userData.jungleAsset=true;return m;}
  setView(p:THREE.Vector3,far=145):void{
   for(const b of this.bores){const distance=b.box.distanceToPoint(p);b.group.visible=distance<far;}
@@ -196,5 +198,5 @@ export class HollowwakeTunnels{
   this.lights.forEach((l,i)=>{const a=nearest[i];if(a){l.position.copy(a.p);l.color.copy(a.color);l.intensity=a.power;l.distance=a.range;}else l.intensity=0;});
  }
  get diagnostics(){return{bores:this.bores.length,ready:this.bores.filter(b=>!!b.near).length,visible:this.bores.filter(b=>b.group.visible).length,lamps:this.lamps.length,failures:this.failures};}
- dispose():void{this.disposed=true;this.root.removeFromParent();for(const b of this.bores){b.near?.geometry.dispose();b.floor?.geometry.dispose();}this.material?.dispose();this.floorMaterial?.dispose();for(const light of this.shafts)light.shadow.dispose();this.scope.dispose();}
+ dispose():void{this.disposed=true;this.root.removeFromParent();for(const b of this.bores){b.near?.geometry.dispose();b.floor?.geometry.dispose();}this.material?.dispose();this.floorMaterial?.dispose();for(const m of this.tints.values())m.dispose();for(const light of this.shafts)light.shadow.dispose();this.scope.dispose();}
 }

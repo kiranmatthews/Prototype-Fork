@@ -57,6 +57,7 @@
     "check:vert-run-up": "node tools/test-vert-run-up.mjs",
     "check:teeter": "node tools/test-teeter.mjs",
     "check:shore-walls": "node tools/test-coast-wall-crates.mjs && node tools/test-coast-wall-joints.mjs && node tools/test-coast-wall-sides.mjs && node tools/test-return-spot.mjs",
+    "check:greybox-edits": "node tools/test-greybox-edits.mjs",
     "check:ledge": "node tools/validate-ledge-traversal.mjs && node tools/test-diagonal-ledges.mjs && node tools/test-slanted-lip-catch.mjs",
     "check:ledge-crates": "node tools/test-ledge-crates.mjs",
     "check:rope": "node tools/test-rope-board-transfer.mjs && node tools/test-rope-limb-mapping.mjs && node tools/test-rope-release-motion.mjs && node tools/test-chain-climb.mjs && node tools/test-ladders.mjs && node tools/test-rigging.mjs && node tools/test-ladder-sightline.mjs && node tools/test-ladder-actions.mjs && node tools/test-ladder-pose.mjs && node tools/test-ladder-board.mjs && node tools/test-ladder-spin.mjs",
