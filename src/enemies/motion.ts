@@ -12,6 +12,8 @@ export const ENEMY_MOTION = {
   floater: {walkHz:0,    runHz:0,    breathHz:.27, head:.04, tail:0},
   sentry:  {walkHz:0,    runHz:0,    breathHz:.25, head:0,   tail:0},
   spinner: {walkHz:0,    runHz:0,    breathHz:.25, head:0,   tail:0},
+  carrier: {walkHz:0,    runHz:0,    breathHz:.42, head:.05, tail:0},
+  leaper:  {walkHz:0,    runHz:0,    breathHz:.5,  head:0,   tail:.3},
 } as const satisfies Record<Exclude<EnemyKind,'moa'>,unknown>;
 
 export function enemyWalkRate(kind:Exclude<EnemyKind,'moa'>,speed:number,sourceSpeed:number,

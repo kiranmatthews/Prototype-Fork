@@ -12,9 +12,10 @@ import type { CustomComponent, CustomLevelData } from "../level";
  *  C  a board lane into an end wall: the plant turns the wipeout around, and
  *     the rails on the way back turn it into a line.
  *
- * Measured in this engine (tools/test-wall-plant.mjs): a kick gains about
- * 2.3 m per wall across a 4 m shaft, and a wall whose top is still within
- * reach of the jump, the double jump or the ledge grab is climbed, not kicked.
+ * Measured in this engine (tools/test-wall-plant.mjs): a kick on foot and a
+ * plant on the board each gain about 2.2 m per wall across a 4 m shaft, and a
+ * wall whose top is still within reach of the jump, the double jump or the
+ * ledge grab is climbed, not kicked.
  */
 const FLOOR = "#7f8d92", WALL = "#a7b0b8", BLOCK = "#8a96a2", TRIM = "#d5a850", LANE = "#75828c";
 

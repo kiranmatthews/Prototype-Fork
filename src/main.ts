@@ -4408,14 +4408,16 @@ function updateCamera(dt: number): void {
   // (the stick keeps the side-on course frame published above: a stage that tilts in the lens never turns it)
   bossCamera.apply(camera,level.boss,subject,dt,framingSnap);
   // Bonus framing already holds the ground and tracks tall arcs. Keep side
-  // shots parallel to the play plane, including authored side-view volumes.
+  // shots parallel to the play plane, including authored side-view volumes:
+  // a course that asks for more of this camera (trampolineCamera) has them
+  // lifted over him about that line, never turned off it.
   const launch = level.hudMode==='bonus' || (level.verticalLoop&&!level.verticalLoop.launchCamera)
     ? null : player.launchCameraPresentation;
   const sideZone = zoneDirection==='E' || zoneDirection==='W';
   const sideShot = !!viewMatch && viewMatch.weight>.5 && cameraSideWeight(viewMatch.view,viewTravel)>.5;
   const sideLaunch = sideZone || (!!launch && sideShot);
   if (level.ladderSightline) level.ladderSightline.enabled = !sideZone && !sideShot && level.hudMode !== 'bonus';
-  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch);
+  launchCamera.apply(camera,subject,launch,dt,framingSnap,input.lookX,sideLaunch,level.trampolineCamera);
   // The chase already includes scenery in its pitch and distance solve.
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
@@ -5257,7 +5259,7 @@ function advanceFrame(nowMs: number): void {
     // competition finish neither consumes playback nor extends the recording.
     const recording = gameplayStep && !replayer.active;
     if (recording) { coach?.lend(input); recorder.record(input, player.camDir); }
-    // The board's wall kick as the Shopify park draws it, wherever its rules hold.
+    // The board's wall kick as the Shopify park draws it, wherever its rules hold (takes from before wallPlantBody.ts).
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
     if ((current.id === "warproom" || level.isCampaignMap) && worldMapController?.active)
       worldMapController.step(CONST.fixedStep, input);
