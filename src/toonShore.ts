@@ -6,7 +6,7 @@ import type { ToonPart } from './toonPaint';
 // The sea's colour and its foam follow how far a point is from the shore. The shore is wherever the level's own ground
 // comes up through the water: beach, rock, a pile or a wall. So it is measured from those surfaces, and moves with them.
 
-const SIZE = 256;
+const SIZE = 512;
 /** How far out from the shore each point is (less than nothing on land), over a box round the land; for `toonSea`. */
 export function shoreOf(parts: readonly ToonPart[], sea: PackedWater): { coast: (x: number, z: number) => number; box: readonly [number, number, number, number] } {
   const y = sea.y + 1e-3, lines: number[] = [], wet: ToonPart[] = [];

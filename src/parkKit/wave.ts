@@ -47,7 +47,7 @@ export function crest(z: Zone, name: string, lip: Curve, o: CrestOptions): Curve
   const over = (s: number): number => { if (!curl) return 0; const e = curl.ease ?? 9; return Math.min(smooth((s - curl.from) / e), smooth((curl.to - s) / e)); };
   const stretch = (from: number, till: number, breaks: boolean): void => {
     if (till - from < .1) return;
-    const ARC = breaks ? 10 : 4, B = breaks ? 6 : 5, count = 2 * Math.ceil((till - from) / STEP * (breaks ? 1.5 : 1));
+    const ARC = breaks ? 10 : 4, B = 5, count = 2 * Math.ceil((till - from) / STEP * (breaks ? 1.5 : 1));
     const insideNet: Point[][] = [], edgeNet: Point[][] = [], outside: Point[][] = [], deckNet: Point[][] = [], backNet: Point[][] = [], S: number[] = [], wide: number[] = [];
     for (let i = 0; i <= count; i++) {
       const s = from + (till - from) * i / count, { p, d } = station(s), k = over(s), high = p[1] - to, end = smooth(s / fade) * smooth((long - s) / fade), small = Math.min(1, high / 3) * Math.max(.04, end), t = s / long;

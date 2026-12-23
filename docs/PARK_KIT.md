@@ -15,7 +15,8 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 | `fill.ts` | Ground between lines, cut into triangles |
 | `shore.ts` | One wall under a lip that goes on for hundreds of metres, with mouths; ground in several paints; stripes |
 | `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
-| `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
+| `plan.ts` | `ParkPlan` and its zones: names, paints, groups, plants, things that stand in many places; writes the components |
+| `copies.ts` | A part and the other places it stands in |
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
 | `wave.ts`, `arcade.ts` | A shell that stands on a lip and curls over like a wave, a road on arches |
 | `letters.ts` | Letters as solid bodies, for signs |
@@ -48,12 +49,33 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
 - **A section that stands says where it faces.** `z.loft` turns an open section up; one that stands upright takes
   `faces: 'left' | 'right'`. A closed section faces out.
 - **Paint on the ground lies low.** A stripe or a floor in another colour is a sheet with `solid: false`. Two coats lie two centimetres
-  apart, for places are kept to the centimetre and closer ones flicker. The top one stays under ten: a wheel is ten high and
-  would look sunk in it.
+  apart: closer ones flicker. The top one stays under ten: a wheel is ten high and would look sunk in it. (Level ground and
+  whatever belongs to a ridden wall is kept to the millimetre, everything else to the centimetre.)
 - **A grind ends with its rail.** The board does not pass from one rail to the next, so what is meant as one grind is one line.
 - **A road on arches keeps its parapets free.** Where a wall or a deck lies over a parapet, `arcade` takes
   `covered: { right: [[x, z], [x, z]] }` and lays no grind line there.
   Where its end stands free, `nose: [3, 0]` lets them climb out of the ground over three metres: a blunt end stops a board.
+
+## Round the ridden ground
+
+```ts
+z.repeat([[4, .6, 0, 90], [4, .6, 9, 90], [4, .6, 18, 90, 1.2]], z => lamp(z, [4, .6, 0]));   // built once, kept as one part and its places
+z.ground('Hill', 'hill', outline, [], { spacing: 11, ward: true });
+z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tree([-6, .6, 20], 16);
+```
+
+- **`repeat` is for whatever stands more than once.** `make` builds the thing at the first place; a place is x, y, z, the bearing it
+  faces (south, if left out) and how many times its size it has. The level keeps the thing once and each other place in some 30
+  characters for each paint the thing has. Its rails and plants are written out for every place. A repeat within a repeat keeps its
+  copies too (posts of a fence that stands in six places are one post and its places); one part stands in at most 1,001 places. A copy
+  costs the graphics card what the first one does: count the triangles of all of them.
+- **What several districts share is asked for, not built.** A class like `props/stock.ts` of the Motu Beach park collects the places of its
+  houses, lamps and parked cars while the districts are laid, and builds each kind once at the end.
+- **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
+  stood safely. Its corners are kept to the decimetre only, which is right for hills, lawns and roads round a park.
+- **Plants are the look's own**, all of them 20 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about
+  280) and a round tree (about 170) are not: a wood is made of the last two. A palm of more than 13 m is slimmer than a low one. Riders pass through plants: where a trunk stands in
+  their way, an unseen post stops them.
 
 The kit stops with a message where a shape cannot be right: a lip or a foot that folds over itself because its bend is tighter
 than its wall is deep, the two walls of a gully that meet, two lines of an outline that cross, an upright section that does not
@@ -95,6 +117,8 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 - **Four rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
   theirs. The line of an edge ends where its ledge does. A bar met too flat to throw him glances him off at any speed. When he
   hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed.
+- **A body says what it is made of.** The look lists its paints by material (`made` in `src/motuBeachLook.ts`), and a body is what
+  most of its floor is. So sand throws sand, a deck throws splinters, and a sound for each material has a place to go.
 
 An upright front of more than 0.25 m stops a board dead. Where people ride, give a block a sloping nose.
 
@@ -161,7 +185,9 @@ node tools/check-toon-park.mjs
 
 It measures a park in a minute, without a browser: copings without a wall, trip wires, lips at a bad angle, grind lines that run
 into a body, cracks, holes, gaps a rider falls through, faces seen from behind, two surfaces in one plane, floating pieces, and
-places one cannot walk out of. Name a level id or a file to check another park.
+places one cannot walk out of. Name a level id or a file to check another park. Copies count wherever they stand, but only the first of
+them is examined; ground out of bounds is looked at for backs and flicker, not walked. `--only holes,traps` runs a part of the checks, `--box`
+with four numbers (west, north, east, south) walks a part of the map.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
 what he does on the way (`pump`, `pop`, `grind`, `cross`). A ride is clean when he reaches the end on his board without a fall or a

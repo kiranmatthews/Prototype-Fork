@@ -46,7 +46,8 @@ if (whole) {
   const deep = traps.filter(q => q.area > 1.5); check(!deep.length, `places one cannot walk out of: ${JSON.stringify(deep).slice(0, 400)}`);
   check(!holes.length, `holes in the ground: ${JSON.stringify(holes).slice(0, 400)}`);
   check(!floating.length, `pieces that stand on nothing: ${JSON.stringify(floating).slice(0, 400)}`);
-  const wide = (list, least) => list.filter(q => q.area > least).map(q => `${q.name} ${q.area.toFixed(1)} m2 at (${q.at.map(v => v.toFixed(1)).join(', ')})`);
+  // (in the town a fault counts by how large it looks from the nearest rail: twice as far off it may be four times as large)
+  const wide = (list, least) => list.filter(q => q.area > least * Math.max(1, q.off / 60) ** 2).map(q => `${q.name} ${q.area.toFixed(1)} m2 at (${q.at.map(v => v.toFixed(1)).join(', ')})`);
   check(!wide(coplanar, 1).length, `two surfaces in one plane (they flicker): ${wide(coplanar, 1).slice(0, 8).join('; ')}`);
   check(!wide(backs, 4).length, `surfaces seen from behind (nothing is drawn there): ${wide(backs, 4).slice(0, 8).join('; ')}`);
   console.log(`PARK ${parts.length} parts, ${(text.length / 1e6).toFixed(2)} MB`, JSON.stringify(numbers));
@@ -98,6 +99,7 @@ if (!args.includes('--data')) await withPark(data, async park => {
       z.put('Rock', 'rock', { positions: [x, 0, -6, x + 9, 0, -6, x + 9, 9, -6 - 9 * back, x, 9, -6 - 9 * back], normals: [...n, ...n, ...n, ...n], uvs: [0, 0, 9, 0, 9, 9, 0, 9], indices: [0, 1, 2, 0, 2, 3] }, { rock: true });
     }
     const yard = new park.Level(park.scene, { id: 'yard', name: 'Yard', data: { v: 1, name: 'Yard', spawn: [0, .1, 30], killY: -30, skatepark: true, atmosphere: data.atmosphere, toonPark: { look: 'motu-beach', water: data.toonPark.water.map(w => ({ ...w, y: -8 })) }, components: plan.components(), groups: plan.groups } });
+    check(yard.groundMeshes.some(mesh => mesh.name.endsWith(':Floor') && mesh.userData.surfaceName === 'stone'), 'the ground does not say what it is made of: it throws the wrong dust');
     for (const speed of [6, 12, 20]) {
       const { rows, end } = ride({ ...park, level: yard }, { pos: [-17, 3, -2.6], heading: [1, -.25], speed, seconds: 1.6, control: () => ({ world: [1, -.25] }) }), slowest = Math.min(...rows.map(q => q.v));
       check(end.x > -11 && end.y < .1 && slowest > 3, `rolling off the side of a bank at ${speed} m/s he is held: he is at (${end.x.toFixed(1)}, ${end.y.toFixed(1)}, ${end.z.toFixed(1)}), slowest ${slowest.toFixed(1)} m/s`);

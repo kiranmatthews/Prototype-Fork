@@ -11,6 +11,8 @@ try {
     check(outdated(plain), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(data) && !outdated(half), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
+  const motu = await loadGreyboxLevel('motu-beach-invitational-greybox'), before = { ...motu.entry.data, groups: motu.entry.data.groups.filter(group => group.nm !== 'Coast') };
+  check(motu.outdated(before), `${motu.entry.name}: an edit of the park from before the town stood round it moves aside`);
   const { entry, outdated } = await loadGreyboxLevel('ripcord-river-greybox');
   check(!outdated(plain) && !outdated(entry.data), `${entry.name}: its layout was never replaced, so every edit stays`);
 } finally { await server.close(); }
