@@ -20,8 +20,12 @@ import { withBlockworksRuntime } from './blockworks-runner.mjs';
 // Part five takes what a rider may count on a scene at a time: the sides of the trough hold him; what is to be
 // hopped is red; every snake comes at him, attacks him and is ground from the head; wherever he is in the gold he
 // has a barricade between him and her light; the needle leaves him time however long he grinds; and off the end of
-// the deck in the middle of a lane he walks the rail.
+// the deck in the middle of a lane he walks the rail; and however busy his thumb is with the needle, a hop off a line
+// of hers comes down on a line of hers.
+//
+// node tools/test-rusty-rails.mjs [part,part...] runs only those: `fight` (parts one to four), or a scene by its name.
 const ID = 'rusty-rails', SLOT = 'ghost-train';
+const only = process.argv[2]?.split(',') ?? null, part = name => !only || only.includes(name);
 const LINES = [0, 400, 800, 1200], HEALTH = [10, 7, 4, 1];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), laneX = lane => (lane - 1) * 3.2, round = v => +v.toFixed(2);
 
@@ -140,6 +144,21 @@ class Pilot {
   }
 }
 
+/** The same rider with a thumb that is still busy with the needle as he hops: over what comes at him he goes with the stick held against the way it leans, and lets go in the air. */
+class Thumb extends Pilot {
+  leant = 0;
+  *hop(to, charge = 2, at = 3) {
+    if (!this.on || Math.abs(to - this.x) >= .6) { yield* super.hop(to, charge, at); return; }
+    const held = -Math.sign(this.p.balance || this.p.balanceVel || 1) * .8; this.leant++;
+    for (let i = 0; i < charge; i++) yield { moveX: held, jumpHeld: true, grindHeld: true };
+    yield { moveX: held };
+    for (const from = this.t; this.t - from < 1.6;) {
+      if (this.t - from > .06 && (this.p.state === 'grind' || this.p.grounded && this.p.state !== 'air')) return;
+      yield { moveX: this.t - from < .2 ? held : Math.abs(this.x - to) < .5 ? 0 : Math.sign(to - this.x), grindHeld: this.p.vVel < at && this.t - from > .1 };
+    }
+  }
+}
+
 /** The same rider with no Grind button, and the stick held on forward: he runs her rails, and hops from one to the next. */
 class Runner extends Pilot { get on() { return super.on || this.p.tightropeWalking; } sample(d) { return { ...super.sample(d), moveY: 1, grindHeld: false }; } }
 
@@ -193,47 +212,50 @@ await withBlockworksRuntime(async r => {
   };
   const settle = () => { d = boss.diagnostics; Object.assign(last, { health: d.health, stop: d.stop, state: p.state }); };
 
-  // Part one. Nobody at the controls.
-  for (let i = 0; i < 60 * 40 && p.state !== 'dead'; i++) step({});
-  assert.equal(p.state, 'dead', 'a rider who never moves is killed'); assert.equal(d.health, 10, 'and has not scratched her');
-  assert.ok(p.pos.y > -3, 'by a blow, not a fall'); const killer = events.at(-1);
-  for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
-  assert.notEqual(p.state, 'dead', 'the rider is stood back up'); assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn'); assert.equal(p.totalDeaths, 1);
-
-  // Part two. The debug stops, there and back.
-  const stops = [];
-  for (const dir of [1, 1, 1, 1, -1, -1, -1, -1]) {
-    const moved = p.warpCheckpoint(l, dir); settle(); step({});
-    stops.push([moved, d.stop, d.health]); assert.ok(Math.abs(p.pos.x - LINES[d.stop]) < 1 && p.grounded, `stop ${d.stop} has its own line, and ground (${p.pos.toArray().map(round)})`);
-  }
-  assert.deepEqual(stops, [1, 2, 3, 3, 2, 1, 0, 0].map((stop, i) => [i !== 3 && i !== 7, stop, HEALTH[stop]]));
-
-  // Part three. The fight, by device input alone.
   const run = (pilot, limit, done) => { for (let i = 0; i < 60 * limit && !done(); i++) step(pilot.sample(d)); };
-  boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
-  const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
-  run(pilot, 300, () => { if (won === null && d.defeated) won = time(); return p.state === 'finished'; });
-  const report = { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events };
-  await writeFile(process.env.RUSTY_REPORT ?? join(tmpdir(), 'rusty-rails.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
-  assert.equal(p.state, 'finished', `the end of the line finishes the level (${d.beat}, stop ${d.stop}, ${d.health} left)`);
-  assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.stop, 3);
-  assert.ok(report.deaths <= 2, `a rider who reads her survives (${report.deaths} deaths)`);
-  assert.ok(report.seconds > 120 && report.seconds < 240, `between two and four minutes (${report.seconds} s)`);
-  // (a death gives a round's points back, and they are taken again)
-  const lows = events.filter(e => 'hit' in e).filter((e, i, all) => all.slice(0, i).every(was => was.hit > e.hit));
-  assert.deepEqual(lows.map(e => [e.hit, e.by]), [...[9, 8, 7, 6, 5, 4].map(n => [n, 'lock']), ...[3, 2, 1].map(n => [n, 'tress']), [0, 'mirror']]);
-  assert.deepEqual(last.brood, [0, 3, 5, 0], 'both broods, every one of them ground to pieces');
-  assert.ok(report.getaway > 8, 'she is stone, and there is still her head to outrun');
-  assert.ok(Math.abs(l.gateSpec.z - p.pos.z) < 6, 'the results stand him where the ride ended');
+  const report = {};
+  if (part('fight')) {
+    // Part one. Nobody at the controls.
+    for (let i = 0; i < 60 * 40 && p.state !== 'dead'; i++) step({});
+    assert.equal(p.state, 'dead', 'a rider who never moves is killed'); assert.equal(d.health, 10, 'and has not scratched her');
+    assert.ok(p.pos.y > -3, 'by a blow, not a fall'); const killer = events.at(-1);
+    for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
+    assert.notEqual(p.state, 'dead', 'the rider is stood back up'); assert.ok(p.pos.distanceTo(spawn) < 1.5, 'at the spawn'); assert.equal(p.totalDeaths, 1);
 
-  // Part four. A death on the way out: the getaway again, and only that.
-  p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); settle();
-  for (let i = 0; i < 3; i++) p.warpCheckpoint(l, 1); settle();
-  run(new Pilot(r), 60, () => d.beat === 'escape' && d.defeated); assert.equal(d.defeated, true, `beaten again (${d.beat})`);
-  for (let i = 0; i < 90; i++) step({ moveY: 1 });
-  p.die('pit'); step({}); assert.equal(p.state, 'dead'); for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
-  assert.equal(d.defeated, true, 'she stays beaten'); assert.equal(d.health, 0); assert.equal(boss.canFinish, false);
-  run(new Pilot(r), 40, () => p.state === 'finished'); assert.equal(p.state, 'finished', `and away (${d.beat})`);
+    // Part two. The debug stops, there and back.
+    const stops = [];
+    for (const dir of [1, 1, 1, 1, -1, -1, -1, -1]) {
+      const moved = p.warpCheckpoint(l, dir); settle(); step({});
+      stops.push([moved, d.stop, d.health]); assert.ok(Math.abs(p.pos.x - LINES[d.stop]) < 1 && p.grounded, `stop ${d.stop} has its own line, and ground (${p.pos.toArray().map(round)})`);
+    }
+    assert.deepEqual(stops, [1, 2, 3, 3, 2, 1, 0, 0].map((stop, i) => [i !== 3 && i !== 7, stop, HEALTH[stop]]));
+
+    // Part three. The fight, by device input alone.
+    boss.reset(true); p.respawn(l, true, false); settle(); events.length = 0; last.brood.fill(0);
+    const from = r.frame, deaths = p.totalDeaths, pilot = new Pilot(r); let won = null;
+    run(pilot, 300, () => { if (won === null && d.defeated) won = time(); return p.state === 'finished'; });
+    Object.assign(report, { killer, seconds: round((r.frame - from) * dt), deaths: p.totalDeaths - deaths, state: p.state, health: d.health, brood: last.brood, getaway: won === null ? null : round(time() - won), events });
+    await writeFile(process.env.RUSTY_REPORT ?? join(tmpdir(), 'rusty-rails.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
+    assert.equal(p.state, 'finished', `the end of the line finishes the level (${d.beat}, stop ${d.stop}, ${d.health} left)`);
+    assert.equal(d.defeated, true); assert.equal(d.health, 0); assert.equal(d.stop, 3);
+    assert.ok(report.deaths <= 2, `a rider who reads her survives (${report.deaths} deaths)`);
+    assert.ok(report.seconds > 120 && report.seconds < 240, `between two and four minutes (${report.seconds} s)`);
+    // (a death gives a round's points back, and they are taken again)
+    const lows = events.filter(e => 'hit' in e).filter((e, i, all) => all.slice(0, i).every(was => was.hit > e.hit));
+    assert.deepEqual(lows.map(e => [e.hit, e.by]), [...[9, 8, 7, 6, 5, 4].map(n => [n, 'lock']), ...[3, 2, 1].map(n => [n, 'tress']), [0, 'mirror']]);
+    assert.deepEqual(last.brood, [0, 3, 5, 0], 'both broods, every one of them ground to pieces');
+    assert.ok(report.getaway > 8, 'she is stone, and there is still her head to outrun');
+    assert.ok(Math.abs(l.gateSpec.z - p.pos.z) < 6, 'the results stand him where the ride ended');
+
+    // Part four. A death on the way out: the getaway again, and only that.
+    p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); settle();
+    for (let i = 0; i < 3; i++) p.warpCheckpoint(l, 1); settle();
+    run(new Pilot(r), 60, () => d.beat === 'escape' && d.defeated); assert.equal(d.defeated, true, `beaten again (${d.beat})`);
+    for (let i = 0; i < 90; i++) step({ moveY: 1 });
+    p.die('pit'); step({}); assert.equal(p.state, 'dead'); for (let i = 0; i < 60 * 12 && p.state === 'dead'; i++) step({});
+    assert.equal(d.defeated, true, 'she stays beaten'); assert.equal(d.health, 0); assert.equal(boss.canFinish, false);
+    run(new Pilot(r), 40, () => p.state === 'finished'); assert.equal(p.state, 'finished', `and away (${d.beat})`);
+  }
 
   // Part five. What a rider may count on, a scene for each.
   const at = stop => { p.enterLevel(ID); p.endlessDeaths = true; boss.reset(true); p.respawn(l, true, false); for (let i = 0; i < stop; i++) p.warpCheckpoint(l, 1); settle(); assert.equal(d.stop, stop); };
@@ -473,6 +495,46 @@ await withBlockworksRuntime(async r => {
       assert.equal(d.health, health - 1, 'it came apart'); run(pilot, 5, () => p.state === 'dead'); assert.notEqual(p.state, 'dead', `and then he dies (${cause})`);
     },
 
+    /** [hop] Over the sea, a hop off a line of hers comes down on a line of hers, wherever the stick was: across only when it was well over and there is one on that side. */
+    hop() {
+      const lean = (stick, name, want) => {
+        p.invulnTimer = 9; for (let i = 0; i < 24; i++) { Object.assign(p, { balance: 0, balanceVel: 0 }); step({ grindHeld: true }); } // (caught from the side, he takes a moment to be over it)
+        const x = d.rider.x, way = typeof want === 'function' ? want(stick) : want;
+        for (let i = 0; i < 3; i++) step({ moveX: stick, jumpHeld: true, grindHeld: true }); step({ moveX: stick });
+        for (let n = 0; n < 90 && (n < 8 || p.state === 'air'); n++) step({ moveX: n < 12 ? stick : 0, grindHeld: p.vVel < 3 && n > 6 });
+        assert.equal(p.state, 'grind', `${name}, the stick at ${stick}: he is off it (${p.state}, x ${round(x)} to ${d.rider.x}, y ${d.rider.y})`);
+        const went = d.rider.x - x; if (way !== null) assert.equal(Math.abs(went) < .9 ? 0 : Math.sign(went), way, `${name}, the stick at ${stick}: from ${round(x)} to ${d.rider.x}`); p.balance = p.balanceVel = 0;
+      };
+      const still = () => { boss.script = boss.idle(); boss.marks.clear(); boss.warnings.length = 0; boss.blow = null; for (const one of [...boss.locks, ...boss.tresses.all]) one.whips.length = 0; };
+      const fresh = () => { for (const one of boss.tresses.all) one.worn = 0; };
+      // Round three: three of them, then two, then the one she hauls him in by.
+      at(2); boss.shown.add('brood 2'); let on = () => d.ride && d.beat === 'torment' && !boss.track.deckAt(d.rider.s + 12); run(new Pilot(r), 60, on); assert.ok(on(), 'never got on to her hair'); still();
+      const over = stick => Math.abs(stick) > .6 && boss.tresses.left.some(one => (one.xAt(d.rider.s) - d.rider.x) * Math.sign(stick) > 1) ? Math.sign(stick) : 0;
+      for (const stick of [-.35, .35, -.55, .55, 1, 1, .7, -1, -1, -.7, 1]) { fresh(); lean(stick, 'three left', over); }
+      // (and never on the one she has marked: off it with next to nothing, and past it with the stick hard over)
+      const middle = boss.tresses.nearest(0, d.rider.s); let marked = null; boss.script = (function* () { for (;;) { marked?.threaten(.9); yield; } })();
+      while (boss.ride !== middle) lean(-Math.sign(d.rider.x), 'to the middle', null); marked = middle; for (let i = 0; i < 12; i++) step({ grindHeld: true }); lean(.35, 'the one she has marked', 1); lean(-1, 'the marked one beside him', 0); marked = null; for (let i = 0; i < 40; i++) step({ grindHeld: true, moveX: new Pilot(r).balance() }); boss.script = boss.idle();
+      boss.ride.worn = 999; step({ grindHeld: true }); assert.equal(boss.ride.state, 'dying'); boss.tresses.gather(); lean(.4, 'one that comes apart', null); assert.equal(boss.ride?.state, 'lies', 'on to one that is whole');
+      for (let i = 0; i < 90; i++) { fresh(); step({ grindHeld: true, moveX: new Pilot(r).balance() }); p.balance = 0; }
+      for (const stick of [-.4, .4, 1, 1, -1, -1]) { fresh(); lean(stick, 'two left', over); }
+      // Her tail, from one end to the other: it bends, and climbs. In the last of it a hop is the leap, begun early.
+      at(3); on = () => d.finale?.on; run(new Pilot(r), 60, on); assert.ok(on(), 'never got on to her tail'); still(); boss.finale.tail.whips.length = 0;
+      for (const [i, stick] of [-1, .5, 0, 1, -.4, .4, -1, 0, 1, -.5].entries()) { p.grindT = 3 + i * 5; lean(stick, `her tail, ${9 + i * 5} m up it`, null); assert.ok(on(), `off her tail, ${9 + i * 5} m up it, the stick at ${stick} (${p.state})`); }
+      p.grindT = 66; for (let i = 0; i < 4; i++) step({ jumpHeld: i < 3, grindHeld: true }); assert.ok(boss.finale.launched && p.vVel > 12, 'and he leaps');
+      // A lock of hers, which runs slantwise up to her head; and the bare line she leaves.
+      at(0); boss.shown.add('overture'); settle(); on = () => !!d.mount; run(new Pilot(r), 40, on); assert.ok(on(), 'never got on to a lock'); still(); for (const stick of [-1, .5]) { lean(stick, 'a lock', null); assert.ok(on(), 'back on the lock'); }
+      at(1); boss.script = boss.idle(); boss.track.plan = tile => ({ deck: tile < 5, rails: [true, true, true], frame: true }); p.pos.x = p.prevPos.x = boss.origin - 3.2; run({ sample: () => ({ moveY: 1, grindHeld: r.frame % 20 < 3 }) }, 12, () => p.state === 'grind' && d.rider.s > 44);
+      for (const stick of [-1, -.4, .4, 1, 1, 1]) lean(stick, 'a bare lane', stick => stick < .6 || d.rider.x > 2 ? 0 : 1);
+    },
+
+    /** ...so whoever is still righting the needle as he hops gets through her worst: her hair, the climb and her tail. */
+    thumb() {
+      for (const [stop, end] of [[2, () => d.stop === 3], [3, () => d.defeated]]) {
+        at(stop); boss.shown.add('brood 2'); const pilot = new Thumb(r), fell = p.totalDeaths; run(pilot, 200, end);
+        assert.ok(end(), `never through stop ${stop}`); (report.thumb ??= []).push([pilot.leant, p.totalDeaths - fell]); assert.ok(pilot.leant > 1); assert.ok(p.totalDeaths - fell < 2, `${p.totalDeaths - fell} deaths at stop ${stop} (${cause})`);
+      }
+    },
+
     /** Off the end of the deck in the middle of a lane he walks the rail, at a run and for as long as he likes; well off it he falls. */
     walk() {
       const whole = { deck: true, rails: [true, true, true], frame: true }, bare = { ...whole, deck: false }, forward = { moveY: 1 }, s = () => -p.pos.z, x = () => p.pos.x - boss.origin;
@@ -508,8 +570,10 @@ await withBlockworksRuntime(async r => {
       assert.equal(p.totalDeaths, dead, `on foot he gets away from her head (${cause} after ${round(ran)} s on the rails)`); assert.ok(ran > 3, `and runs her rails on the way (${round(ran)} s)`); report.ran = round(ran);
     },
   };
-  for (const scene of Object.values(scenes)) scene();
+  for (const [name, scene] of Object.entries(scenes)) if (part(name)) scene();
+  for (const name of only ?? []) assert.ok(name === 'fight' || name in scenes, `there is no part "${name}": fight, ${Object.keys(scenes).join(', ')}`);
   console.log(JSON.stringify(report));
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
-  console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, and the walk along a bare rail.');
-}, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 60000 });
+  if (only) console.log(`PASS Rusty Rails, in part: ${only.join(', ')}.`);
+  else console.log('PASS Rusty Rails: the boss slot, a strike for an idle rider, the round and finale stops, an input-only win in which only grinding hurts her, both broods, a death in the getaway that leaves her beaten; and the sides of the trough, the red of what is to be hopped, her snakes, the shade of the barricades, the needle, the walk along a bare rail, strikes she pulls back, a snake that comes apart, and every hop off a line of hers.');
+}, { modulePath: '/src/levels/rusty-rails.ts', source: m => m.RUSTY_RAILS_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 90000 });

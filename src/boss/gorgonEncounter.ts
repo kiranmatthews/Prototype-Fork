@@ -68,6 +68,8 @@ const FLARE = .3, FADE = .07, FAIR = 1.15;
 const refuge = (pace: number): number => Math.max(5, CLEAR + .6 + pace * (FLARE + FADE + FALL));
 /** ...but one who is on his way in is waited for so long (s): most of what is left of a hop that was begun in time. */
 const HOP = .2;
+/** How far a ripple in her hair throws the needle of whoever lets it go through under him. */
+const JAR = .5;
 /** The pace of a rider on foot at a run (m/s). */
 const RUN = 9;
 /** From being shown the next lane to being in it, on foot: a moment to see it, half a second across, and some to spare (s). */
@@ -332,6 +334,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     const sides = this.track.sidesAt(s); this.across = sides ? clamp(this.riderX, -LANE_GAP - 1, LANE_GAP + 1) : this.riderX; this.above = p.y - (sides ? stoneAt(this.riderX) : 0);
     // (on a rail he is on a rail, whether on his trucks or his feet)
     this.riderUp = rider.supported; this.riderHeld = rider.holding || !!rider.walking; this.track.ridden = rider.rail ?? rider.walking;
+    // (torn up under him: he goes on through the air from where he is)
+    if (this.track.underFoot && this.track.ridden) { rider.throwOff(1.5, rider.speed); this.track.ridden = null; }
     this.laneNow = laneOf(this.riderX);
     if (this.bankDue) { rider.bank(this.stop === 0 ? null : this.checkpoints[this.stop - 1] ?? null); this.bankDue = false; }
     if (!rider.alive) { this.fallen(); return; }
@@ -476,7 +480,8 @@ export class GorgonEncounter implements BossEncounter, Show {
     for (const whip of on.whips) if (whip.live && Math.abs(whip.s - this.riderS) < .62) {
       // (a hump that meets him as his trucks come down goes by under them)
       whip.live = false; if (this.rideT < .22 || rider.guarded) { voice.squeal(.6); continue; }
-      voice.boing(); this.shake = Math.max(this.shake, .4); rider.tumble(-4); this.ride = null; return;
+      // It throws his needle over, and him only if he was far gone already: there is nothing under him here but the sea.
+      voice.boing(); this.jar(rider); break;
     }
     for (const roll of this.props.rolls) if (roll.live && Math.abs(roll.s - this.riderS) < .8 && !rider.guarded) {
       this.props.burst(roll); this.shake = Math.max(this.shake, .6); this.fell(rider, _v.copy(roll.at)); return;
@@ -490,6 +495,12 @@ export class GorgonEncounter implements BossEncounter, Show {
       if (k > .3) voice.fray(k);
     }
     if (on.lifeLeft <= 0) this.wornThrough(on, rider);
+  }
+
+  /** A ripple has gone through under his trucks. */
+  jar(rider: EncounterRider): void {
+    rider.unsettle(JAR); this.hitStop = Math.max(this.hitStop, .05); this.shake = Math.max(this.shake, .55);
+    this.sparks.burst(this.origin + this.riderX, this.riderY, -this.riderS, { count: 18, speed: 8, size: .16, up: 5, color: 0xffd2c4, to: 0xff2a12, life: .45, along: rider.speed * .8 });
   }
 
   private wornThrough(tress: Tress, rider: EncounterRider): void {
@@ -511,7 +522,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.rig.socket(tress.index, _w); this.ring.fire(_w.x, _w.y, _w.z + 1, 10, .5);
     this.sparks.burst(_w.x, _w.y, _w.z, { count: 60, speed: 17, size: .28, up: 8, color: 0xfff6c8, to: 0xff5aa8, life: 1 });
     this.scraps.burst(_w.x, _w.y, _w.z, { count: 40, speed: 11, size: .26, up: 8, color: GREEN, to: 0x127a55, life: 1.6 });
-    tress.part(.5); this.rig.bald(tress.index, true); this.rig.jolt = 1; this.props.clear();
+    tress.part(0); this.rig.bald(tress.index, true); this.rig.jolt = 1; this.props.clear();
     voice.tear(); voice.part(); voice.shriek(6);
     this.haul = 'bolt'; this.lead = LEAD; this.setMood('reel');
   }
@@ -542,7 +553,7 @@ export class GorgonEncounter implements BossEncounter, Show {
     this.brood.update(dt, this.origin, this.pace, this.wagonS, this.riderDown);
     this.world.update(dt, this.riderS);
     this.sparks.update(dt); this.scraps.update(dt); this.marks.update(dt); this.ring.update(dt);
-    const climbing = !!this.mount || !!this.ride?.hauled;
+    const climbing = !!this.mount || !!this.ride?.hauled || this.beat === 'climb'; // (a hop is still the climb)
     this.close += ((climbing ? 1 : 0) - this.close) * follow(climbing ? 3.2 : 2.4, dt);
     for (const cp of this.checkpoints) { if (cp.art) cp.art.root.visible = false; if (!cp.box.isEmpty()) cp.box.makeEmpty(); }
   }
@@ -887,9 +898,9 @@ export class GorgonEncounter implements BossEncounter, Show {
     yield* this.letDown();
     const two = (): boolean => this.tresses.left.length < 3, one = (): boolean => this.tresses.left.length < 2;
     yield* this.until(() => !!this.ride, 4);
-    yield* this.unless(two, this.torment([.9, 'whip', 1.1, 'hurl', 1.0, 'whip', 1.05, 'hurl', .6, 'hurl', 1.1]));
+    yield* this.unless(two, this.torment([.9, 'whip', 1.1, 'hurl', 1.0, 'whip', 1.05, 'hurl', 1.15, 'hurl', 1.1]));
     yield* this.parted();
-    yield* this.unless(one, this.torment([.4, 'hurl', .55, 'hurl', .9, 'whip', 1.05, 'hurl', .4, 'whip', 1.1]));
+    yield* this.unless(one, this.torment([.4, 'hurl', 1.15, 'hurl', .9, 'whip', 1.05, 'hurl', .4, 'whip', 1.1]));
     yield* this.parted();
     yield* this.lastOfIt();
   }
@@ -909,7 +920,8 @@ export class GorgonEncounter implements BossEncounter, Show {
   }
 
   /** A run of what she does to shake him: pauses (s), and blows. Round again until something gives. A hump takes 1.4 s to
-   * come down to him, and nothing is marked until it is under him: he is never asked to be in the air and off it at once. */
+   * come down to him, and nothing is marked until it is under him: he is never asked to be in the air and off it at once. A mark burns
+   * for 1.15 s after her arm is down, and the next is not drawn before that is over: there is always one to be on. */
   private *torment(moves: readonly (number | 'whip' | 'hurl')[]): Script {
     for (let i = 0; ; i = (i + 1) % moves.length) {
       const move = moves[i];
