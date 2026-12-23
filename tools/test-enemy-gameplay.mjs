@@ -41,7 +41,7 @@ const near = (actual, expected, label, epsilon = 1e-7) =>
   assert.ok(Math.abs(actual - expected) < epsilon, `${label}: ${actual} != ${expected}`);
 const flags = enemy => [enemy.spinKill, enemy.stompKill, enemy.meleeKill, enemy.touchHurt, enemy.spinRecoil];
 const starts = { grunt: 'patrol', spiker: 'patrol', turtle: 'patrol', charger: 'patrol',
-  hopper: 'crouch', floater: 'hover', sentry: 'track', spinner: 'out', moa: 'patrol' };
+  hopper: 'crouch', floater: 'hover', sentry: 'track', spinner: 'out', moa: 'patrol', carrier: 'patrol', leaper: 'under' };
 
 try {
   const { Level } = await server.ssrLoadModule('/src/level.ts');
@@ -61,6 +61,7 @@ try {
   levels.push(level);
   await level.prepareJungleAssets();
   for (const enemy of level.enemies) {
+    if (enemy.kind === 'carrier' || enemy.kind === 'leaper') continue; // (dressed by carrierVisual.ts and leaperVisual.ts, with their own checks)
     assert.equal(enemy.visual.diagnostics.status, availableKinds.has(enemy.kind) ? 'ready' : 'error',
       `${enemy.kind}: level readiness must include its real or deliberately missing model`);
     if (availableKinds.has(enemy.kind)) assert.ok(enemy.visual.diagnostics.meshes > 0, `${enemy.kind} model did not attach`);
@@ -195,6 +196,8 @@ try {
   for (const kind of ENEMY_KINDS) {
     reset(); const enemy = byKind[kind];
     if (kind === 'spinner') { enemy.state = 'in'; enemy.stateT = .2; }
+    if (kind === 'leaper') { enemy.fish.t = .6; } // (out of the water: under it there is nothing to hit)
+    if (kind === 'carrier') level.playerPos.copy(enemy.group.position).x -= 2; // (he comes from behind it, where it has no box to hold up)
     tick(0);
     player.pos.copy(enemy.group.position).add(new THREE.Vector3(-.7, 0, 0));
     player.prevPos.copy(player.pos); player.spinTimer = .3; player.invulnTimer = 10;
@@ -274,7 +277,7 @@ try {
     assert.equal(enemy.visual.diagnostics.status, 'disposed', 'Level did not release visual ownership');
     assert.equal(enemy.group.parent, null, 'disposed enemy remained in Level traversal');
   }
-  console.log(`PASS enemy gameplay: all nine combat identities, patrol/FSM/projectile transitions, real Player spin/shell bounces, collision extents, death/fling, reset and disposal. ${realAssets ? `Real models loaded: ${[...availableKinds].sort().join(', ')}; source muzzle aligned.` : 'Assets deliberately unavailable; rendering not tested.'}`);
+  console.log(`PASS enemy gameplay: all eleven combat identities, patrol/FSM/projectile transitions, real Player spin/shell bounces, collision extents, death/fling, reset and disposal. ${realAssets ? `Real models loaded: ${[...availableKinds].sort().join(', ')}; source muzzle aligned.` : 'Assets deliberately unavailable; rendering not tested.'}`);
 } finally {
   for (const level of levels) level.dispose();
   await server.close();

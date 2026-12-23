@@ -5,7 +5,7 @@ const stored=new Map();
 globalThis.localStorage={getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)};
 const server=await createServer({appType:'custom',logLevel:'silent',server:{middlewareMode:true}});
 try {
- const {InputPromptSystem,detectControllerFamily,CONTROLLER_FAMILIES,controllerGlyph,keyboardGlyph}=await server.ssrLoadModule('/src/inputPrompts.ts');
+ const {InputPromptSystem,detectControllerFamily,CONTROLLER_FAMILIES,controllerGlyph,movementGlyph,keyboardGlyph}=await server.ssrLoadModule('/src/inputPrompts.ts');
  const {INPUT_BINDINGS,actionButtonDown}=await server.ssrLoadModule('/src/inputBindings.ts');
  const cases=[['Xbox Wireless Controller','xbox'],['Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)','ps4'],['DualSense Wireless Controller','ps5'],['054c-0ce6-Wireless Controller','ps5'],['DualSense Edge','ps5'],['Nintendo Switch Pro Controller','switch'],['Joy-Con (L+R)','switch'],['Steam Deck Controller','steamdeck'],['Valve Neptune','steamdeck'],['Generic standard gamepad','xbox']];
  for(const [id,family] of cases)assert.equal(detectControllerFamily(id),family);
@@ -39,11 +39,15 @@ try {
  model.update(null,false);assert.equal(model.family,'keyboard','controller override leaked into keyboard-only play');
  assert.equal(model.controllerModel,null,'a saved prompt style cannot attach hardware');
  model.update(null,true);assert.equal(model.family,'touch');assert.equal(model.controllerModel,null);assert.equal(model.resolve('mapOptions'),null);
+ // A connected pad keeps its prompts while somebody types, but not where the buttons are named aloud: there the keyboard used last
+ // wins over a pad that only lies on the desk, and over a screen that could be touched.
+ model.setControllerOverride(null);model.update(pad('DualSense'),true,true);assert.equal(model.family,'ps5');model.followHands(true);assert.equal(model.family,'keyboard');assert.equal(model.resolve('jump').family,'keyboard');assert.ok(model.gamepad,'the pad itself stays connected');model.update(pad('DualSense'),true);assert.equal(model.family,'ps5');model.update(pad('DualSense'),true,true);model.followHands(false);assert.equal(model.family,'ps5');
  model.setControllerOverride(null);model.update(pad('Unknown raw device',''),false);assert.equal(model.resolve('jump').label,'Button 1');assert.ok(model.resolve('jump').fallback);
  model.setHostFamily('ps5');model.update(null,false);assert.equal(model.family,'ps5');model.setHostFamily(null);assert.equal(model.family,'keyboard');
  assert.throws(()=>model.setHostFamily('bad'));assert.throws(()=>model.setControllerOverride('bad'));
  const all=[];
  for(const family of CONTROLLER_FAMILIES)for(let index=0;index<16;index++)all.push(controllerGlyph(family,index));
+ for(const family of [...CONTROLLER_FAMILIES,'keyboard'])for(const side of [false,true])all.push(movementGlyph(family,side));
  for(const key of [...Object.values(INPUT_BINDINGS).map(b=>b.key),'MouseLeft','MouseRight','MouseMiddle','Digit4','KeyZ'])all.push(keyboardGlyph(key));
  for(const glyph of all){assert.doesNotMatch(glyph.label,/[\u{1f000}-\u{1ffff}]/u);if(!glyph.url.startsWith('data:'))await access(new URL('../public'+glyph.url,import.meta.url));}
  const p=pad('Xbox');for(const action of Object.keys(INPUT_BINDINGS)){p.buttons.forEach(b=>b.pressed=false);p.buttons[INPUT_BINDINGS[action].button].pressed=true;assert.equal(actionButtonDown(p,action),true);}

@@ -45,7 +45,7 @@
       html[data-home-screen] :is(
         #app, #game-startup, .game-loading-motion, .game-transition-curtain,
         .game-shell, .world-map-ui, .competition-host, .storm-dialogue-ui,
-        .tc-zone, .tc-look, .tc-pause, .game-hud-layer, .storm-replay-ui
+        .tc-zone, .tc-look, .tc-pause, .game-hud-layer, .storm-replay-ui, .coach
       ) { position: absolute; }
       html[data-home-screen] #app { top: 0; left: 0; }
       /* Give the menus, map and HUD the same centre as the camera while
@@ -53,7 +53,7 @@
       #app, .game-loading-motion, .game-transition-curtain,
       html[data-home-screen] :is(
         #game-startup, .game-shell, .world-map-ui, .game-hud-layer,
-        .competition-host, .storm-dialogue-ui
+        .competition-host, .storm-dialogue-ui, .coach
       ) {
         width: var(--vw, 100%); height: var(--vh, 100%);
       }

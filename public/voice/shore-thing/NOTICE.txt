@@ -1,0 +1,14 @@
+Shore Thing, the friend's voice
+
+Every recording in this folder was generated on 23 December 2026 with the
+ElevenLabs "Jerry B - California Surfer Dude" voice (Eleven v4), in the project
+owner's own ElevenLabs account and at the owner's request. It is the voice that
+the owner supplied for Storm in "Rusty Rails".
+
+The words are original to this project (src/coach/shore-thing-lines.ts). Each
+take was trimmed to its first and last sound, brought to one loudness and
+encoded as mono AAC by tools/coach-voice.mjs. Nothing else was mixed in.
+
+These recordings are not relicensed with the project's code. Keep the dated
+plan and voice terms that permit commercial game distribution before a
+production release, or record the lines again under suitable terms.

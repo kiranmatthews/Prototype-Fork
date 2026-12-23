@@ -26,6 +26,7 @@ import { createLoopMeshData } from "./loopRide";
 import { withPortableAtmosphere } from "./levelAtmosphere";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TUNING } from "./tuning";
+import { LEAPER } from "./enemies/leaper";
 import { CAMPAIGN_MAP_HUBS, resolveMedalTimes, editMedalTime, TIME_MEDALS, type TimeMedal, MAX_RELIC_TIME_SECONDS } from "./campaign";
 import {
   Level,
@@ -39,6 +40,8 @@ import {
   starterCustomLevel,
   migrateCustomLevel,
   normalizeCustomLevelData,
+  CARRIED_KINDS,
+  type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
   PreparedUserLevelChange,
@@ -69,6 +72,7 @@ import {
   setEditorBuild,
   worldMapComponentPoints,
 } from "./level";
+import { toonPaintsFor } from "./toonPark";
 import {
   PROP_FAMILIES,
   PROP_TINTS,
@@ -1563,8 +1567,8 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: `${ENEMY_NAMES[kind]} (${kind})`,
         thumbnail: enemyThumbnail(kind),
         make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:kind,
-          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3}[kind],
-          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45}[kind],
+          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3,carrier:4,leaper:3}[kind],
+          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45,carrier:2,leaper:0}[kind],
         }),
       })),
       {
@@ -1905,6 +1909,8 @@ const FOE_KINDS: { k: EnemyKind; label: string }[] = [
   { k: "sentry", label: "sentry — turret, fires orbs" },
   { k: "spinner", label: "spinner — hit it when blades retract" },
   { k: "moa", label: "moa — dodge the peck, spin or stomp" },
+  { k: "carrier", label: "cargo bot — break its box first, or come from behind or above" },
+  { k: "leaper", label: "marlin — leaps out of the water in time; land on its back, or spin it" },
 ];
 
 // components that grow draggable resize handles on double-click
@@ -2956,7 +2962,7 @@ export class Editor {
   }
 
   /** Reset/delete read differently on a built-in than on a level you made. */
-  private syncFileButtons(): void {
+  syncFileButtons(): void {
     const builtin = isBuiltin(this.targetId);
     if (this.resetBtn) {
       this.resetBtn.dataset.label = builtin ? "restore original" : "start over";
@@ -3435,6 +3441,7 @@ export class Editor {
     }
     const copies = this.clipboard.map((c) => {
       const copy = deepClone(c);
+      if (!this.data.toonPark) delete copy.paint; // (only a toon park has paints: the format refuses them anywhere else)
       setComponentPosition(copy, [copy.p[0] + dx, copy.p[1], copy.p[2] + dz]);
       return copy;
     });
@@ -6728,7 +6735,7 @@ export class Editor {
       if (!f) return;
       const request = ++this.importSerial;
       if (f.size > MAX_LEVEL_FILE_BYTES) {
-        this.showMessage("FILE TOO LARGE", "level files must be 5 MB or smaller");
+        this.showMessage("FILE TOO LARGE", "level files must be 32 MB or smaller");
         return;
       }
       this.showMessage("READING LEVEL…", f.name);
@@ -7249,6 +7256,15 @@ export class Editor {
     row.appendChild(lab);
     row.appendChild(sel);
     return row;
+  }
+
+  /** Whether a part's look is its `paint` (toonPark.ts): a level's colour, texture, glow, fog and opacity do nothing to it then. */
+  private painted(c: CustomComponent): boolean { return this.data.toonPark !== undefined && c.t === "mesh" && c.paint !== undefined; }
+
+  /** What parts of a park with paints of its own are painted in. */
+  private paintRow(parts: readonly CustomComponent[]): HTMLElement {
+    return this.pickRow("paint", toonPaintsFor(this.data.toonPark!, parts).map((name): [string, string] => [name, name]), () => parts[0].paint ?? "",
+      (value) => { for (const c of parts) if (value) c.paint = value; else delete c.paint; }, "none (built as in any level)");
   }
 
   private appendTrickPicker(c: CustomComponent): void {
@@ -7858,7 +7874,8 @@ export class Editor {
         "spinbridge",
         "rock",
       ]);
-      if (all.every((cc) => colorable.has(cc.t))) {
+      if (this.data.toonPark && all.every((cc) => cc.t === "mesh")) this.propsEl.appendChild(this.paintRow(all));
+      if (all.every((cc) => colorable.has(cc.t) && !this.painted(cc))) {
         const row = document.createElement("div");
         row.className = "ed-row";
         const lab = document.createElement("label");
@@ -7959,6 +7976,10 @@ export class Editor {
       row.append(label, checkbox);
       this.propsEl.appendChild(row);
     };
+    const boundaryRow = (): void => boolRow("no wallrides", () => c.containment === true, (value) => {
+      if (value) c.containment = true;
+      else delete c.containment;
+    });
     const colorRow = (): void => {
       const row = document.createElement("div");
       row.className = "ed-row";
@@ -7984,7 +8005,9 @@ export class Editor {
         ),
       );
     };
-    if ((c.t === 'mesh' || c.t === 'platform') && c.solid !== false && !c.slip) {
+    // (the board rides a painted part by its park's own rules, and its paint is its whole look: rows it has no use for stay away)
+    const painted = this.painted(c);
+    if ((c.t === 'mesh' || c.t === 'platform') && c.solid !== false && !c.slip && !painted) {
       boolRow('deep soft ground', () => c.groundSpeedLimit !== undefined, value => {
         if(value)c.groundSpeedLimit=2.4;else delete c.groundSpeedLimit;
         this.renderProps();
@@ -7992,7 +8015,7 @@ export class Editor {
       if(c.groundSpeedLimit!==undefined)
         num('soft ground pace (m/s)',()=>c.groundSpeedLimit!,value=>{c.groundSpeedLimit=Math.min(12,Math.max(.25,value));},.1);
     }
-    if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle) {
+    if (SLIPPERY_COMPONENT_TYPES.includes(c.t) && c.solid !== false && !c.materialStyle && !painted) {
       boolRow("slippery surface", () => c.slip === true, value => {
         if (value) { c.slip = true; delete c.groundSpeedLimit; }
         else { delete c.slip; delete c.iceGrip; delete c.slipGravity; }
@@ -8009,11 +8032,11 @@ export class Editor {
       }
     }
     if ((c.t === "mesh" || c.t === "vertramp") && c.solid !== false) {
-      if (c.loopRadius === undefined)
+      if (c.loopRadius === undefined && !painted)
         boolRow("retain gravity speed", () => c.gravityTrack === true, value => {
           if (value) c.gravityTrack = true; else delete c.gravityTrack;
         });
-      boolRow("skate surface camera", () => c.skateCamera === true, value => {
+      if (!painted) boolRow("skate surface camera", () => c.skateCamera === true, value => {
         if (value) c.skateCamera = true; else delete c.skateCamera;
       });
       if (c.t === "mesh") {
@@ -8180,10 +8203,10 @@ export class Editor {
         this.propsEl.appendChild(remove);
       }
     };
-    if(c.t==="decor"||c.t==="wall"||c.t==="mesh")boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
+    if(c.t==="decor"||c.t==="wall"||(c.t==="mesh"&&!painted))boolRow("hide in side view",()=>c.cameraCutaway===true,value=>{if(value)c.cameraCutaway=true;else delete c.cameraCutaway;});
     if (
       c.t === "platform" ||
-      c.t === "mesh" ||
+      (c.t === "mesh" && !painted) ||
       c.t === "ramp" ||
       c.t === "wall" ||
       c.t === "terrain" ||
@@ -8222,7 +8245,7 @@ export class Editor {
         if (value) c.travelSign = -1;
         else delete c.travelSign;
       });
-    if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible)) {
+    if (EMISSIVE_COMPONENT_TYPES.includes(c.t) && !(c.t === "wall" && c.invisible) && !painted) {
       const emissionRow = document.createElement("label"); emissionRow.className = "ed-row";
       const emissionLabel = document.createElement("span"); emissionLabel.textContent = "surface glow";
       const emission = document.createElement("input"); emission.type = "color"; emission.value = c.emissive ?? "#000000";
@@ -8270,7 +8293,8 @@ export class Editor {
         if(c.materialStyle!=='water'&&c.materialStyle!=='jungle-stream')delete c.swimDepth;
         clearLoop();
       };
-      this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
+      if (this.data.toonPark) this.propsEl.appendChild(this.paintRow([c]));
+      if (!painted) this.propsEl.appendChild(this.pickRow("material style", [["unity-sand", "Unity shoreline sand"], ["water", "Still water"], ["jungle-stream", "Clear jungle stream"], ["crown-quartz", "Faceted quartz"]],
         () => c.materialStyle ?? "", value => {
           if (value === "unity-sand") { c.materialStyle = value; c.tex = "sand"; delete c.swimDepth; }
           else if (value === "crown-quartz") {c.materialStyle=value;c.tex="solid";delete c.swimDepth;}
@@ -8283,14 +8307,14 @@ export class Editor {
         else makeScenery();
         this.renderProps();
       });
-      boolRow("starts as !-switch outline", () => c.outline === true, value => {
+      if (!painted) boolRow("starts as !-switch outline", () => c.outline === true, value => {
         c.outline = value;
         if (value) { c.solid = true; delete c.swimDepth; clearLoop(); if (c.materialStyle === 'water' || String(c.materialStyle) === 'jungle-stream') delete c.materialStyle; }
         this.renderProps();
       });
-      boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
+      if (!painted) boolRow("material fog", () => c.fog ?? true, value => { c.fog = value; });
       if(c.materialStyle!=='jungle-stream')boolRow("cast sun shadow",()=>c.castShadow??true,value=>{c.castShadow=value;});
-      num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
+      if (!painted) num("opacity", () => c.opacity ?? (String(c.materialStyle) === "jungle-stream" ? 0.48 : 1), value => { c.opacity = Math.max(0, Math.min(1, value)); }, .05);
       const count = Math.floor((c.vertices?.length ?? 0) / 3);
       const note = document.createElement("div");
       note.className = "ed-dim";
@@ -8317,10 +8341,10 @@ export class Editor {
             scale[axis] = Math.max(0.001, value); c.s = scale;
           }, 0.1);
       num("yaw °", () => c.yaw ?? 0, value => { c.yaw = value; }, 15);
-      boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
-      boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
+      if (!painted) boolRow("beach sand friction", () => c.beachSand === true, value => { c.beachSand = value; });
+      if (!painted) boolRow("double-sided surface", () => c.doubleSided ?? (String(c.materialStyle) === "jungle-stream" || c.materialStyle === "water"), value => { c.doubleSided = value; });
       boolRow("invisible in play", () => c.invisible === true, value => { c.invisible = value; });
-      colorRow();
+      if (!painted) colorRow();
       if (count > 0 && c.loopRadius === undefined) {
         this.meshVertexIndex = Math.min(count - 1, Math.max(0, this.meshVertexIndex || 0));
         const row = document.createElement("div"); row.className = "ed-row";
@@ -8658,6 +8682,7 @@ export class Editor {
             if (value) c.invisible = true;
             else delete c.invisible;
           });
+          boundaryRow();
         }
         if (!(c.t === "wall" && c.invisible)) colorRow();
       }
@@ -8678,11 +8703,13 @@ export class Editor {
         (v) => (c.yaw = v),
         15,
       ); // platforms AND walls spin freely now
-      if (c.t === "wall")
+      if (c.t === "wall") {
         boolRow("invisible in play", () => c.invisible === true, (value) => {
           if (value) c.invisible = true;
           else delete c.invisible;
         });
+        boundaryRow();
+      }
       if (c.t === "wall" && c.invisible) {
         const note = document.createElement("div");
         note.className = "ed-dim";
@@ -8800,6 +8827,11 @@ export class Editor {
           if (value) c.invisible = true;
           else delete c.invisible;
         });
+      if (c.t === "rail" && this.data.toonPark)
+        boolRow("coping (its wall on its right)", () => c.coping === true, (value) => {
+          if (value) c.coping = true;
+          else delete c.coping;
+        });
       if (c.t === "trickrail") {
         this.appendTrickPicker(c);
       }
@@ -8814,7 +8846,10 @@ export class Editor {
       } else {
         num("boost speed", () => c.speed ?? 48, (v) => (c.speed = Math.max(0.1, v)), 1);
         num("hold seconds", () => c.cycle ?? 3.9, (v) => (c.cycle = Math.max(0.05, v)), 0.1);
+        boolRow("puts a runner on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
       }
+    } else if (c.t === "checkpoint") {
+      boolRow("he comes back on his board", () => c.boards === true, (v) => { if (v) c.boards = true; else delete c.boards; });
     } else if (c.t === "trickgate") {
       sizeRow(0, "barrier width");
       sizeRow(1, "barrier height");
@@ -9452,26 +9487,49 @@ export class Editor {
       }
       sel.addEventListener("change", () => {
         c.foe = sel.value as EnemyKind;
+        if (c.foe !== "carrier") delete c.carry; // (nobody else has arms for it, and a level that says so is refused)
         this.commit();
         this.renderProps();
       });
       this.propsEl.appendChild(sel);
+      const fish = c.foe === "leaper";
       const stationary = c.foe === "sentry" || c.foe === "spinner";
       const alongZ =
         (((c.yaw ?? 0) % 180) + 180) % 180 >= 45 &&
         (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
       if (!stationary) {
         num(
-          alongZ ? "patrol ±z" : "patrol ±x",
+          fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? 5,
           (v) => (c.range = Math.max(0, v)),
         );
-        num(
+        if (!fish) num(
           "speed",
           () => c.speed ?? 3,
           (v) => (c.speed = Math.max(0.5, v)),
         );
       }
+      if (fish) num("leap height", () => c.amp ?? LEAPER.depth, (v) => (c.amp = Math.max(1, v)));
+      if (c.foe === "carrier") {
+        const box = document.createElement("select");
+        box.className = "ed-select";
+        for (const kind of CARRIED_KINDS) {
+          const o = document.createElement("option");
+          o.value = kind;
+          o.textContent = `carries: ${kind}`;
+          o.selected = (c.carry ?? "wood") === kind;
+          box.appendChild(o);
+        }
+        box.addEventListener("change", () => { c.carry = box.value as CarriedKind; this.commit(); });
+        this.propsEl.appendChild(box);
+      }
+      // (0 stands for "not given": the round is the kind's own, and begins with the level)
+      const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
+        num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+      given("wakes within m", "wake", 1, 200);
+      given("round begun s", "phase", 0.1, 60);
+      if (["sentry", "spinner", "floater", "leaper"].includes(c.foe ?? "")) given("round s", "cycle", 0.1, 60);
+      if (!fish) boolRow("keeps its height", () => c.aloft === true, (v) => { if (v) c.aloft = true; else delete c.aloft; });
       if (!stationary) {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";

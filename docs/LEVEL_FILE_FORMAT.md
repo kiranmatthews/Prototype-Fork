@@ -33,6 +33,11 @@ of gameplay rendering. The editor displays such a shell as a wireframe ghost;
 its **contain player** checkbox controls this field. The wall still uses the
 normal `pts`, `w`, `rise`, `collisionHeight` and `solid` fields.
 
+A box `wall` may set `containment: true` too (**no wallrides** in the editor). It
+stays the ordinary collider it is, but no wallride takes hold of it. Use it for
+the unseen walls that hold a side view to its line: beside a plain `invisible`
+one, a rider who holds Grind and faces it rides along thin air.
+
 ## Side-on pipes
 
 A straight, axis-aligned, 90-degree `vertramp` may set `sideOn: true` for a vert the course crosses
@@ -42,8 +47,8 @@ pressed on drops in), and Jump in the hang with the stick held
 out over a lip pops the air out across it (onto a deck, landing on the board, or into the next pipe
 over a shared ridge). A plain half takes the flag on either axis; a quarter (one wall), or any vert
 with a straight face above its curve (`lipRise`), takes it at `yaw` 0 or 180 only. Inside an
-east/west side-on `zone` such a vert rides this way without the flag. A rider who rolls up to a decked coping along the deck waits on it, drops straight in or
-flies off it by his speed (`docs/SIDE_ON_PIPES.md`). Such a pipe may give
+east/west side-on `zone` such a vert rides this way without the flag. A rider who rolls up to a decked coping along the deck waits on it or
+rolls off it with a little air, by his speed (`docs/SIDE_ON_PIPES.md`). Such a pipe may give
 each wall its own radius with `wallRise: [a, b]` (0–60; a non-zero radius is at least 0.5, and 0
 leaves that side open) and each coping its own deck depth with `wallDeck: [a, b]` (0–60). Both
 pairs are rejected on any other part. An east/west `zone` may also set `sideOn: true` to mark a
@@ -58,6 +63,8 @@ Every component has an allowlisted `t` and a three-number `p`. Optional fields a
 
 Path points use `[dx, dz, radius?, dy?, bankDegrees?]` relative to `p`. Per-node woodpath widths use `widths`; omitted widths inherit `w`. Polygon platforms, walls and pits require a simple, nonzero-area boundary. Crossing edges, repeated adjacent points, and collapsed polygons are rejected. A repeated final point closing the first point is accepted. Open and closed paths include their actual closing segment in the work budget.
 
+An `enemy` names its kind in `foe` and patrols `range` metres to either side of `p` at `speed`. `wake` (more than 0 m), `phase` (0–60 s) and `cycle` (more than 0 s) say when its round begins and how long it is; `aloft: true` keeps it at its authored height. `carry` belongs to `foe: "carrier"` alone and is one of `wood`, `empty`, `multihit`, `life`, `bouncy`, `metalbounce`, `metal`, `tnt`: the box in its arms, which counts like any other. A `foe: "leaper"` takes `amp`, the height of its leap over the water. `wake`, `aloft` and `carry` on any other component are rejected. A `speedpad` may set `boards: true`: whoever runs onto it is put on his board and sent off like a rider, and whoever rolls back over it is turned round. A `checkpoint` may set it too: he comes back to that one on his board. On any other component `boards` is rejected.
+
 Optional level metadata includes atmosphere/sky, ocean, sand blocks and shoreline foam, medal targets, ledge assist, and HUD mode. Shoreline foam direction vectors must be approximately orthonormal. An ocean may retain its authored `shore` as 2–4,096 local `[x,z,normalX,normalZ]` samples with bounded nonzero normals; `extendTails` preserves source shoreline tails. The full shoreline, including 400 m tails at each end when enabled, shares the 20,000 m path limit. Runtime-authored `allBalanceCrates`, `perfectGrindBoost`, and `keepPlayFog` flags survive editing. `bonusplatform` describes a movable bonus-stage entrance with an optional `to` return point. `worldmap` owns a movable campaign map and its ocean; it cannot coexist with a separate level ocean. Its optional points correspond to the fixed campaign hub order, so files cannot introduce arbitrary navigation targets. Hub local X/Z coordinates are limited to ±256 and height to ±128, and hubs must remain at least 0.05 m apart. At most one bonus platform and one world map are accepted. `tumblezone` retains a movable roadside death/recovery volume; `coastwall` retains an editable coastal boundary using bounded swept-path data. Cars are retired: validated legacy `enemy` components with `foe: "car"` and legacy `trafficRoad` flags are removed during migration; their road geometry and other components remain. A bounded `mesh` stores native ground that cannot be represented exactly by other primitives: local XYZ `vertices`, optional triangle `indices`, and optional matching `normals`, `uvs`, and RGB `colors`. It uses existing materials and collision behavior; it cannot carry external asset references. `doubleSided` and `beachSand` preserve the corresponding surface flags. `solid: false` makes a mesh visual-only; it stays pickable in the editor but does not add support, wall or grind collision. `emissive` uses `#rrggbb` on implemented surface types: mesh, platform, ramp, wall, wallpath, rock, terrain, vertramp and crumble. Mesh-only `opacity` is finite 0–1, and `fog` is a boolean. Procedural `pine` scenery retains its native geometry through position/yaw/scale edits.
 
 `shopifyPark` builds a `skatepark` level from a park of the archived Shopify skate build. Its value is one
@@ -68,6 +75,35 @@ built, and the rider is held where he stands until they have. The file's own com
 its spawn and a `zone` for the way he faces at the start. Like any `skatepark` it needs no `gate`. Such a
 level also takes the board rules that only a Shopify park's meshes need (`docs/SKATE_PARK_TUNING.md`), and
 is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
+
+`toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
+with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
+"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`);
+`water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
+boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
+from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
+`toonPark` without `skatepark: true`, or beside `shopifyPark` or `shopifySet`, is rejected. Its parts stay ordinary components,
+picked, moved, saved and exported like any others:
+
+- **Ground** is every `mesh` with a `paint` (lower-case letters, digits and hyphens: a name of the look's; an unknown one
+  is drawn magenta). What shares a group and a name is one body to the board, whatever its paints; what shares all three
+  is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
+  measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
+  only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it
+  does in any level.
+- **Lines** are its `rail`s. Nothing else is ground on: a mesh has no edges of its own. A `coping: true` rail is listed so
+  that its wall lies to the right of its direction. A rail is drawn as a pipe unless it is `invisible` (an edge that something
+  else shows).
+- A paint may be a **cloth** of the look's: a mesh of four corners in it moves in the wind, in the shape its corners give it (lying
+  flat, with one corner given twice, it is a three-cornered sail). Or it may be **water**: a level sheet of it is drawn like the sea,
+  moving, for a pond above the sea's own height. (It is only seen: put an unseen sheet with `outOfBounds` under one nobody may enter.)
+- A `decor` palm, fern, broadleaf or flowers is drawn as one of the look's own.
+
+`platform`, `ramp` and `vertramp` are built as everywhere else and do not get the park rules: do not mix them into the
+lines of such a park. Its light, its fog and its missing backdrop come from the level's own `atmosphere`. Ground a skater
+rides must lie above the first sheet of water: the sea is drawn at its height under the whole park, and a floor 1.4 m or
+more below it is swum. `src/parkKit/` sculpts such parks from code (`docs/PARK_KIT.md`), and
+`tools/check-toon-park.mjs` measures one: limits, copings without a wall, trip wires, holes, traps.
 
 
 `materialStyle: "unity-sand"` on a mesh selects the built-in MatrixRex shoreline
@@ -157,8 +193,9 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 
 | Input | Limit |
 | --- | ---: |
-| Single file, UTF-8 bytes before parsing | 5 MiB |
-| Published pack / local store | 16 MiB |
+| Single file, UTF-8 bytes before parsing | 32 MiB |
+| Published pack / local store | 96 MiB |
+| What a browser keeps for the whole site (every edited level is in there whole) | about 5.2 million characters |
 | Levels in a pack | 128 |
 | Components in one level | 10,000 |
 | Dynamic hazard/enemy/animated mechanism components combined | 1,024 |
@@ -173,7 +210,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Masonry assembly layout work across the level | 12,000 units |
 | Polygon/rotated-slab collision scan estimate | 2,000,000 edge visits; also charged at 4 units per visit to the combined work budget |
 | Vertices / triangles on one native mesh component | 4,096 / 4,096 |
-| Native mesh vertices / triangles across the level | 100,000 / 100,000 |
+| Native mesh vertices / triangles across the level | 400,000 / 400,000 |
 | Terrain-support ray probes × component count | 2,000,000 |
 | Terrain-support coarse raw triangle candidates | 32,000,000 |
 | Terrain-support overlap estimate / cumulative actual BVH work | 2,000,000 |
@@ -190,7 +227,7 @@ These are upper ceilings; combined work limits can reject a file below an indivi
 | Unity sand texture maps across all styled meshes and sand blocks | 3 per Level |
 | Vine strands per component | 64 |
 
-Additional primitive-specific minima prevent invalid geometry and zero/negative timing periods. Spline estimates allow for overshoot; fallback paths, both terrain berms, scaffold planks/supports/rails, wall collision subdivisions and ocean vertex products contribute to the combined budget. A lexical preflight rejects nesting deeper than 12 (14 for packs), more than 100,000 containers or 800,000 separators, and raw string bodies beyond 1,536 characters before parser allocation. Braces and escaped quotes inside strings do not affect nesting counts. The plain-data copier separately bounds depth (12), visited values (400,000), object fields (128), and estimated memory (16 MiB), followed by an exact serialized 5 MiB limit. Names in the menu are trimmed and limited to 28 characters after validation.
+Additional primitive-specific minima prevent invalid geometry and zero/negative timing periods. Spline estimates allow for overshoot; fallback paths, both terrain berms, scaffold planks/supports/rails, wall collision subdivisions and ocean vertex products contribute to the combined budget. A lexical preflight rejects nesting deeper than 12 (14 for packs), more than 100,000 containers or 6,000,000 separators (600,000 and 18,000,000 for packs), and raw string bodies beyond 1,536 characters before parser allocation. Braces and escaped quotes inside strings do not affect nesting counts. The plain-data copier separately bounds depth (12), visited values (6,000,000), object fields (128), and estimated memory (256 MiB), followed by an exact serialized 32 MiB limit. Names in the menu are trimmed and limited to 28 characters after validation.
 
 The dynamic cap also includes crumbling platforms, sagging ropes, moving rails, trick gates, return portals and thorn clusters because these have per-frame runtime updates. Stationary rails retain their ordinary path budget.
 
@@ -224,6 +261,20 @@ The audit adds gameplay-preserving representations for campaign maps, bonus entr
 
 Run `npm run check:editor-security`, `npm run check:editor-roundtrip`, and the full `npm run build` before publishing. `tools/test-level-security.mjs` exercises malicious keys, schema/type errors, numerical extremes, geometric work amplification, self-intersecting polygons, executable object hooks, malformed wrappers, pack replacement atomicity, streamed remote size/UTF-8/version failures, quota recovery, and compatibility with all source-authored and published level data. The editor roundtrip suite builds accepted data and compares gameplay/capture contracts in both lite and full modes. Finish with a real-browser editor/import smoke test and a console-error check.
 
+## A first-steps course
+
+These fields came with [Shore Thing](SHORE_THING.md), the level a new game opens on. All are optional, and leaving one out changes nothing.
+
+| Field | On | Meaning |
+| --- | --- | --- |
+| `gentle: true` | the level | No trial clock, and no life lost in either play mode. The board cannot be thrown away in the air and there are no wallrides. Holding Jump with the stick gets him on the board at any pace, also where he has run into something meanwhile. On a rail seen from the side only a push against the tip counts, so that a thumb already on the stick does no harm |
+| `lostBoard: [x, y, z]` | the level | Where his board lies waiting. He has none to ride until he touches it. Restarting the level puts it back; skipping to a checkpoint beyond it gives it to him |
+| `feetOnly: true` | `platform`, `trampoline` | No board is called on this ground: a held Jump is only a jump. A rider keeps his |
+| `strapped: true` | `crate` (wood) | Iron straps: only a body slam breaks it, and every strapped box beside it with it |
+| `wobble` | `rail` | How restless the balance needle is on it, 0 to 1. The default is 1, a bare bar |
+| `cameraFollowLead` | `camnode` with `cameraFollowDistance` | He stands this share of half the picture's width left of the centre, 0 to 0.7, so that more of what is coming is in view |
+| `swell: [x0, x1, before, after]` | `ocean` | Waves `before` times as high seen from world X up to `x0`, and `after` times from `x1` on |
+
 ## Floating rock terrain and flexible ropes
 
 Nightworks uses existing `platform`, `mover`, `phasepad`, `rail`, `ropeswing` and `decor` components. The built-in `dkind` values `nightplateau`, `nightlongisland`, `nightsteppingrock`, `nightphaserock` and `nightrockridge` select fitted rock surfaces. Platforms retain centre-based `p`; mover and phase-pad `p` remains the top. Their `s` gives width, hanging depth and length. Collision and visible geometry share the fitted mesh, including the irregular planar rim. A `rail` with `nightrockridge` has a physical moving rock body along its grind path. `nightanchorrock` and `nightdistantarch` are decorative assets.
@@ -239,3 +290,5 @@ A view volume may also author the shot: `cameraPosition` and `cameraTarget` give
 An `ocean` may opt into swimming with `swimBounds: [minX, minZ, maxX, maxZ]` in world Three XZ coordinates. The four finite values must be ordered and within the existing coordinate limits. The bounds describe playable water, independently of the longer visual horizon. Actual surface height uses the ocean wave sample. Omit this property to retain a presentation-only ocean. See [SWIMMING.md](SWIMMING.md).
 
 `cameraLookAhead` is an optional level-wide presentation distance in metres (0–30). A positive value keeps that point ahead on the ordered camera lane in view, using the same branch cursor through crossings. It changes the shot’s yaw and trailing position without changing local course input, replay heading, pitch, lens, or physics. Omitting it keeps the existing camera. Native capture, copies, imports and saved-level migrations retain it.
+
+`trampolineCamera: { weight, sideTilt }` is an optional level-wide setting of the trampoline camera (`src/launchCamera.ts`). Without it the shot comes in with the height of a launch: about a tenth of it under 12 m, all of it from 55 m, so a course of small nets hardly shows it. `weight` (0 to 1) is the least of it any trampoline of the level gets. `sideTilt` (0 to 60 degrees, optional) is for side views, which otherwise keep their angle: the shot is lifted over the rider by that much at full weight and looks down at him and his landing, still square to the line he is on, at the same distance and through the same lens. Input, physics and replays are untouched. Pier Pressure uses both.

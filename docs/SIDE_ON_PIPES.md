@@ -74,11 +74,10 @@ lets a half carry a per-wall shape (`wallRise`, `wallDeck`).
 |---|---|
 | Reaching a decked coping along its deck **on foot**, walking or running | **He gets on his board at the lip, and waits.** A run is slowed over the last 2 m of the deck, by where he is on it (20 m/s²), so the coping is arrived at and not run off: he is at a walk (under 2.2 m/s) when he reaches it, whatever he was holding. There the board is under him with its tail set on the coping, and he is in the wait of the next row for as long as he likes; the picture is handed from his run to that stance over 0.26 s. **Jump, or the stick pressed on afresh**, drops him in as below: the 0.16 s lean, then the drawn curve onto the wall under the lip, at 4 m/s. The direction he ran up holding is the run that brought him there, and asks for nothing until it has been let go. **The stick pressed back** steps him off the board, onto his feet on the deck where he stood. A jump thrown before the lip is a jump: he goes out over the pipe on foot. |
 | Rolling up to it **already on the board**, slowly (under 8 m/s as the set-up begins) | **He sets his tail on the coping and waits.** Over the last of the deck (0.45 to 2.2 m, as long as a 15 m/s² stop takes) he is slowed by where he is on it, his knees bend and the deck rocks back on its trailing wheels; at the lip those wheels go over the edge, the tail comes down on the deck behind it and he is at rest, nose up over the drop, over his back foot. He stands there the way a skater waits at the top of a ramp: back foot on the tail, front foot a little past the middle of the deck and not out on the nose (his ankles 0.77 m apart, as they are when he rides), nearly upright on soft knees (his hips 9 cm lower than he rides), his arms let down, his head turned 65° to look down the drop. There is no clock, no needle and no points. **Jump, or the stick pressed on into the pipe**, drops him in: a 0.16 s lean (his weight forward, the nose down) and then the ordinary drawn curve onto the wall under the lip, from rest, at 4 m/s. **The stick pressed back** rolls him off the lip onto the deck tail first at 2.6 m/s (the stance changes, so the body does not turn). The direction he arrived holding is the roll that brought him there: it asks for nothing until it has been let go. |
-| ...at a roll (8 to 17 m/s; the board's own cruise is 12) | **He drops straight in.** Over the last 1.2 to 2.8 m (about 0.2 s) he is slowed, eased on and eased off, to 55 % of his speed, crouching, with the nose lifted a little and put down again, and goes over the coping at that speed onto the wall (4.5 to 9.5 m/s into it). Nothing pauses it, and once that set-up has begun nothing he presses stops it short of leaving the deck (an ollie popped in it is an ollie: the set-up and its stance end as his wheels leave). |
-| ...flat out (17 m/s and up) | **He does not drop in.** He rolls off the edge into a plain board air, level, with all of his speed, and clears the curve: 17 m/s is 4.5 m of travel before he has fallen a 2.5 m wall. Left and right still control travel throughout the air. A staircase of verts is therefore one drop-in and then airs: a 5 m wall hands him 23 m/s at its foot. |
+| ...at a roll or faster (8 m/s and up; the board's own cruise is 12) | **He rolls off the edge, with a little air.** The board tips over the edge: half of his roll is a drop from the first of it (`LIP_ROLL_OFF` in `src/player.ts`), its nose dips 25° and comes up again to the landing, and nothing on the wall pulls him onto it. He is about a metre clear of the curve and lands low on it: 0.2 s later off a 2.5 m wall, 0.23 s off 3.5 m and 0.3 s off 5 m (2.8 m out from a 3.5 m lip at a cruise, 4.1 m at 20 m/s, where he meets the flat just past its foot). What he fell goes into his roll as he lands, as it does for a rider the wall carried down, so the far wall is as high for him as for one who dropped in. The stick turns nothing until his wheels are down: there is no time in it for half a turn, and a nudge would have landed him sideways. (Off the lip of an authored park it is an air like any other: the stick he was steering with spins nothing until it is let go, and a direction pressed afresh is a spin.) It holds for every vert wall with a lip: a pipe crossed side-on, a swept `vertramp`, an authored park's quarters; one he has no way of stopping on (a park's bowl, a wall met along its lip) he rolls off from 3 m/s. A staircase of verts is a row of short airs: a 5 m wall hands him 22 m/s at its foot. |
 | On the pipe's surface on foot (jumped in, got up from a spill) | **On his feet**, like anywhere else: a pipe's surface does not put a board under a walker. Running at its wall is the vert run-up (`docs/VERT_RUN_UP.md`): climbed out of, caught, or come up short on, by the lip's height; a ridge shared with another pipe has no ledge and is always come up short on. X held with a direction is the ordinary push-off. |
 | On foot in the air at a lip (jumped to it, fell past it) | An ordinary **ledge catch**, hung from lying along the curve under it (`docs/VERT_RUN_UP.md`). |
-| Riding | The heading is locked to the cross axis, and the stick never turns the board. Any held direction **carves** the walls for speed, and X held on a wall **pumps**. **The stick pressed against the travel brakes** (35 m/s², easing off near rest), and nothing carves or pumps while it does. Heading down a wall it takes at most 60% of the wall's pull, so the board still runs down. Heading up one, the swing turns round lower. On the floor the board stops, the held stick turns the rider round, and a fresh press or Jump pushes off. A direction held as the board turns round, or as it arrives on the pipe, is stale: it carves until it is let go or turned, so one held throughout carves every wall. Circle is still the brake. The swing reverses wherever it dies, low on the transition included. |
+| Riding | The heading is locked to the cross axis, and the stick never turns the board out of the crossing (met head-on, left and right carve along the pipe beside it: The forward lab, below). Any held direction **carves** the walls for speed, and X held on a wall **pumps**. **The stick pressed against the travel brakes** (35 m/s², easing off near rest), and nothing carves or pumps while it does. Heading down a wall it takes at most 60% of the wall's pull, so the board still runs down. Heading up one, the swing turns round lower. On the floor the board stops, the held stick turns the rider round, and a fresh press or Jump pushes off. A direction held as the board turns round, or as it arrives on the pipe, is stale: it carves until it is let go or turned, so one held throughout carves every wall. Circle is still the brake. The swing reverses wherever it dies, low on the transition included. |
 | Reaching a lip | The ordinary coping launch: a vertical hang. |
 | **Tap Jump with the stick held out** over the lip during the hang | A pipe across the ridge takes priority for a **spine transfer**. Otherwise the board drifts out at `vertDrift` (4.5 m/s), even over open space or a death gap. Hold the direction until the board clears the lip or any raised landing. A deck or rail can guide the timing. The rider can miss, fall or land normally. |
 | Landing that pop-out | **On the board, like any other air**, rolling out at about 4.5 m/s, whatever the stick is doing. Leaving a pipe does not take the board away: he gets off it there the way he gets off it anywhere, with the brake button (Circle), which stops the board and steps him off it. The stick pulled back against the roll stops the board too, but held on it turns him round on it, and a board let roll to a stop leaves him stood on it. A spine transfer and a rail keep it the same way. |
@@ -177,8 +176,8 @@ expanded course was laid out with.
 The run starts on top of it: the spawn is on the deck behind its highest coping, and the course goes on
 down it. Four quarters of the same 2.5 m curve stand on each other's decks, each with more straight wall
 above the curve than the last, and nothing else changes between them. Walked east from the spawn, he is on
-his board at the highest coping, waiting, and Jump drops him in. Let run, the board is flat out after one
-drop-in and airs the rest (a staircase of verts, above). The route bot brakes all the way down: on each
+his board at the highest coping, waiting, and Jump drops him in. Let run, the board
+airs every wall after the first (a staircase of verts, above). The route bot brakes all the way down: on each
 wall the stick against the travel (the pipe brake, pressed a few frames after he is on the wall, since a
 direction held as he arrives on a pipe is a carve), on each deck Circle. It airs the two middle lips,
 spinning through the floating wood on the second descent before it catches his head. He waits on the
@@ -193,7 +192,7 @@ They are not a kind of their own. They are plain `vertramp` quarters with `lipRi
 in the course's side-on zone, so they are pipes: ridden at on the board from the east, a wall throws the
 rider into the air over its coping, and the stick over the lip with Jump carries that air out onto its
 deck; rolled up to from above, each lip is whatever his speed makes it: waited on with the tail set on the
-coping, dropped straight into, or flown off.
+coping, or rolled off with a little air.
 
 ## Ladders beside the start
 
@@ -387,15 +386,24 @@ it, and every input that names a direction is read against the camera:
 | Jump in the near hang, stick held left: out over the near lip | ...stick held **back** |
 | rolled up to a lip on the board, slowly: he waits; right or Jump goes, left rolls him back off it | **forward** or Jump goes, **back** rolls him back off it |
 | left/right on a rail: the balance | left/right on a rail: the balance |
-| Up and down spin in a hang. Left and right aim an exit. | Left and right spin in a hang. Forward and back aim an exit. |
+| Up and down spin in a hang. Left and right aim an exit. | Left and right spin in a hang, pressed afresh in it. Forward and back aim an exit. |
+| (the line across the pipe is all there is) | left/right on the pipe's surface: he **carves along the pipe** |
 
-What a forward player has to know that a side-scrolling one does not: **in a pipe the stick does not
-steer along it** (the ride is locked to the line across it, exactly as in the side view), so he leaves a
-pipe as far off the centre line as he entered it. Both rails and the `!` over the switch pipe hang on the
-centre line: line up on the deck before the lip.
+What a forward player has that a side-scrolling one does not is the **width of the pipe**. Left and right
+on the stick carve him along it, up to 6.5 m/s beside the swing (`PIPE_CARVE` in `src/player.ts`), with
+the board drawn along the way he goes. It adds nothing to the swing and takes nothing from it: a crossing
+takes the time it takes wherever in the pipe it is ridden, so what hangs over a lip on a beat stays on it.
+It takes hold at the lip, in the short air off it as much as with his wheels down. Let go, he straightens
+within a quarter of a second. Held into a hang the same stick goes on carrying him along the lip (up to 5
+m/s) and spins nothing; let go and pressed afresh there, it is a spin. At the ends of the pipe he is eased
+to a stop, 0.6 m short of the edge. Dropped in at an angle, what of his roll ran along the pipe goes on as
+a carve that dies away. In a side view none of this exists.
 
-Measured by `tools/test-side-pipe-lab-forward.mjs`: the route bot finishes in 144.2 s (140.6 s on the
-side-scrolling lab), never more than a centimetre off the centre line with nothing holding it there, with
+So a rail or a box over a lip no longer has to hang on the line he dropped in on; it has to hang within reach
+of it. At a crossing's pace (about a second from lip to hang) that is 4.5 m to either hand.
+
+Measured by `tools/test-side-pipe-lab-forward.mjs`: the route bot finishes in 144.3 s (147.8 s on the
+side-scrolling lab), never more than a centimetre off the centre line while the stick is only held forward, with
 the same 7 pop-outs, 3 spine transfers and 2 rails; the frame looks east from the spawn on, and a runner
 pulling back at the walls from their foot takes the first three and fails at the fourth.
 

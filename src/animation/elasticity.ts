@@ -73,6 +73,12 @@ const PROFILES:Record<string,Amplitudes> = {
   'wall-plant':[.16,.07,.12,.20,.26], 'wall-plant-board':[.12,.07,.12,0,0],
   grind:[.024,.020,.040,.015,.025], grab:[.030,0,0,.018,.020],
   'kite-grab':[.045,.035,.055,.018,.020],
+  // Knocks and catches on a kite route: the pull goes down his arms and through his trunk. The deck owns both soles.
+  'kite-jolt':[.13,.12,.17,.05,.07],
+  // Hung from the bar: long through the arms and the back at the ends of the swing, short in the tuck.
+  'kite-flight':[.12,.11,.15,.07,.09],
+  // What ends a run there: flattened, dragged out or pressed flat, each part by its own share.
+  'kite-wreck':[.34,.26,.34,.24,.32],
   hang:[0,0,0,.035,.050], climb:[0,0,0,.030,.050],
   rope:[.025,0,0,.035,.050], 'rope-climb':[.025,0,0,.040,.050],
   // Live hang: arms and torso give as the weight comes onto a caught rope, then rebound; the grip solve runs afterward.
@@ -303,5 +309,17 @@ export function skateRevertElasticity(motion:ReturnType<typeof sampleSkateRevert
   };
   for(const leg of ['left','right'])for(const part of ['upper','lower'])
     values[`deform.leg.${part}.${leg}.length`]=1-(part==='upper'?.10:.08)*motion.compression+.06*motion.rebound;
+  return values;
+}
+
+/** How long each part of him is through a kite route's knocks, swings and wrecks: +1 is as long as `profile` lets it
+ * go and -1 as short. Arms and legs are given right then left, so a limb that is caught can stretch by itself. */
+export function kiteDramaElasticity(profile:'kite-jolt'|'kite-flight'|'kite-wreck',torso:number,
+  arms:readonly [number,number],legs:readonly [number,number]):Record<string,number>{
+  const values:Record<string,number>={},parts=PROFILES[profile];
+  for(const [target,part] of ELASTIC_LENGTH_CONTROLS){
+    const side=target.includes('.left.')?1:0;
+    values[target]=1+parts[part]*(part===0?torso:part<3?arms[side]:legs[side]);
+  }
   return values;
 }

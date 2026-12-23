@@ -11,6 +11,10 @@ Button shapes and original colours come from the supplied pack, never emoji.
   even when keyboard/mouse input occurs. P2 activity never changes P1 prompts.
 - Without a controller, desktop uses Dark keyboard/mouse symbols. Touch keeps
   direct map actions without controller hints; inline prompts use action text.
+- The first level is the exception to both rules: the friend who talks the
+  player through it (`src/coach/`) names the buttons aloud, so there the
+  keyboard used last wins over a pad that only lies on the desk and over a
+  screen that could be touched (`inputPrompts.followHands`).
 - Known names and Sony product IDs distinguish Xbox, PS4, PS5, Switch and Deck.
   An unknown standard-mapped pad defaults to Xbox. Unknown raw mappings use
   numbered buttons instead of falsely naming a physical button.
@@ -35,6 +39,9 @@ import { createInputGlyph, setPromptText } from './inputPromptUI';
 button.prepend(createInputGlyph('mapEnter'));
 setPromptText(subtitle, 'Hold {left} + {spin} while airborne');
 ```
+
+Movement is an axis, not a button. `move` and `moveSide` exist for prompts only:
+they draw the left stick with its arrows, or the arrow keys with the way on lit.
 
 Unknown template tokens remain literal text. Glyphs keep accessible names,
 reserve their layout size, and fall back to labelled shapes if an image fails.
