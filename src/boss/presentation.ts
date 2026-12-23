@@ -10,8 +10,10 @@ export class BossPresentation {
   readonly root = document.createElement('section');
   private readonly bar = document.createElement('div');
   private readonly name = document.createElement('div');
-  private readonly faces = new Map<BossPlate, HTMLCanvasElement>();
+  private readonly faces = new WeakMap<BossPlate, HTMLCanvasElement>();
   private plate: BossPlate | null = null;
+  /** The state its picture was drawn in. */
+  private painted = '';
   private surface: GameHudSurface | null = null;
   private boss: BossEncounter | null = null;
   private key = '';
@@ -34,12 +36,17 @@ export class BossPresentation {
 
   /** The bar is made out to whoever this fight is with. */
   private bill(plate: BossPlate, boss: BossEncounter): void {
-    if (this.plate === plate) return;
-    if (this.plate) this.faces.get(this.plate)?.remove();
-    this.plate = plate; this.key = ''; this.shownHealth = boss.health; this.flash = 0;
+    const state = plate.state ?? '';
+    if (this.plate === plate && this.painted === state) return;
+    if (this.plate !== plate) {
+      if (this.plate) this.faces.get(this.plate)?.remove();
+      this.plate = plate; this.shownHealth = boss.health; this.flash = 0; this.bar.replaceChildren();
+      this.root.style.setProperty('--wide', String(plate.wide ?? 1));
+    }
+    this.key = ''; this.painted = state;
     let face = this.faces.get(plate);
-    if (!face) { face = plate.paint(192); face.className = 'boss-portrait'; this.faces.set(plate, face); }
-    this.root.prepend(face); this.bar.replaceChildren();
+    if (!face || plate.state !== undefined) { face?.remove(); face = plate.paint(192); face.className = 'boss-portrait'; this.faces.set(plate, face); }
+    this.root.prepend(face);
   }
 
   /** The round a pip belongs to: they stand a little apart. */
@@ -50,7 +57,9 @@ export class BossPresentation {
   }
 
   render(boss: BossEncounter | null, suppressed: boolean): void {
-    this.boss = suppressed ? null : boss; this.root.hidden = !this.boss;
+    this.boss = suppressed || boss?.arriving ? null : boss; this.root.hidden = !this.boss;
+    // (one that makes an entrance has its meter filled as it is announced)
+    if (boss?.arriving) { this.bill(boss.plate ?? CHIEF_PLATE, boss); this.shownHealth = 0; }
     // While the plate is up, the HUD's top-left counters open below it (presentation.css).
     if (document.body.classList.contains('boss-hud-on') !== !!this.boss) document.body.classList.toggle('boss-hud-on', !!this.boss);
     if (!this.boss) { this.key = ''; return; }
@@ -114,7 +123,7 @@ export class BossPresentation {
     const x = touch ? Math.max(72, inset.left + 64) : (small ? 10 : 22) + inset.left;
     const y = Math.max(small ? 10 : 18, inset.top), face = small ? 60 : 84;
     const barWidth = small ? Math.min(210, width - x - 110) : 300, barHeight = small ? 16 : 20;
-    const left = x + face * 0.82, top = y + face * 0.5;
+    const wide = plate.wide ?? 1, left = x + face * (wide - 0.18), top = y + face * 0.5;
     const key = [raster.width, raster.height, width, window.innerHeight, x, y, boss.maxHealth, boss.phase, veil,
       this.shownHealth.toFixed(2), this.flash.toFixed(2), title].join(':');
     if (key !== this.key) {
@@ -145,7 +154,9 @@ export class BossPresentation {
             ctx.fillStyle = `rgba(255,255,255,${(this.flash * 0.85).toFixed(3)})`; ctx.fillRect(px, top, pipWidth, barHeight);
           }
         }
-        ctx.drawImage(this.faces.get(plate)!, x, y, face, face);
+        // (faces that have just been hit ring with it)
+        const ring = plate.state === undefined ? 0 : Math.sin(this.flash * 42) * this.flash * face * .05;
+        ctx.drawImage(this.faces.get(plate)!, x + ring, y, face * wide, face);
       } });
       this.key = key;
     }

@@ -3672,5 +3672,21 @@
       {"asset":"boulder","p":[-8,0,6],"extent":4,"yaw":20},
       {"asset":"log","p":[4,0,6],"extent":5,"yaw":30}
     ]
+  },
+  "quagmire-boss": {
+    "theme": "The Utu Boys \u00b7 tall hoodoos over the gang's camp by the road",
+    "footprint": [47, 40],
+    "pieces": [
+      {"asset":"../desert-canyon/hoodoo-spire","p":[-9,0,-17],"size":[8,19,7.6],"extent":1,"yaw":18},
+      {"asset":"../desert-canyon/hoodoo-cap","p":[4,0,-20],"size":[13,17,11],"extent":1,"yaw":-24},
+      {"asset":"../desert-canyon/hoodoo-spire","p":[15,0,-13.5],"size":[6,14,5.6],"extent":1,"yaw":120},
+      {"asset":"../desert-canyon/hoodoo-low","p":[-15.5,0,-7],"size":[9,3.8,6.6],"extent":1,"yaw":40},
+      {"asset":"../desert-canyon/plants/saguaro","p":[10,0,-7],"extent":7.5,"yaw":-20},
+      {"asset":"../desert-canyon/plants/prickly-pear","p":[-7.5,0,-9],"extent":4.5,"yaw":24},
+      {"asset":"dumpster","p":[13,0,4],"extent":5.5,"yaw":-24},
+      {"asset":"cargo","p":[-13,0,3.5],"extent":4.8,"yaw":25},
+      {"asset":"brazier","p":[-6.8,0,6.5],"extent":3.8,"yaw":0},
+      {"asset":"../desert-canyon/plants/dry-bunchgrass","p":[7.5,0,7.5],"extent":1.8,"yaw":55}
+    ]
   }
 }

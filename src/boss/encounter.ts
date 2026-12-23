@@ -30,6 +30,9 @@ export interface EncounterRider {
   /** A body slam is falling, or a spin attack is out. */
   readonly slamming: boolean;
   readonly spinning: boolean;
+  /** The top of the body over the feet (m), as it is drawn: what a bar hung across the stage has to clear. A crouch
+   * counts from its press; the crawl's lower back comes down as it gets moving and rises again once it stops. */
+  readonly height: number;
   /** The jump button is down this step. */
   readonly jumpHeld: boolean;
   /** The rail he is grinding, and how far along it (m from its first point); null and 0 off the rails. */
@@ -73,6 +76,8 @@ export interface EncounterRider {
    * get-up and grace after it; true if he went down. Nothing while he is already down, dead or immune, or held by a
    * hang, a rope or a wall ride (try again once he is off it). */
   tumble(spin: number): boolean;
+  /** Turn a rider who is standing still on his feet to look this way (level space). */
+  face(x: number, z: number): void;
   /** An enemy of the encounter stomped from above: the ordinary stomp's bounce, as off any enemy (none
    * while a slam punches through, or on a pipe's vert air). */
   stomped(): void;
@@ -87,6 +92,14 @@ export interface EncounterRider {
 /** One frame of the camera, solved in the world. `anchor` is a point the shot travels with: the lens eases about it
  * instead of trailing it, for a chase whose rider never stops. */
 export interface EncounterShot { fov: number; response: number; anchor?: THREE.Vector3; }
+
+/** The light an encounter wants this frame, in place of the level's own: hemisphere, key and fill (with where each comes
+ * from, level space) and the fog, which is also what lies behind everything. */
+export interface EncounterMood {
+  readonly sky: THREE.Color; readonly ground: THREE.Color; readonly key: THREE.Color; readonly fill: THREE.Color; readonly fog: THREE.Color;
+  ambient: number; keyed: number; filled: number; near: number; far: number;
+  readonly keyFrom: THREE.Vector3; readonly fillFrom: THREE.Vector3;
+}
 
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
@@ -103,6 +116,10 @@ export interface BossEncounter {
   readonly canFinish: boolean;
   /** Lens trauma, 0..1. */
   readonly shake: number;
+  /** It has not come yet: its meter waits for it, and fills when it does. */
+  readonly arriving?: boolean;
+  /** Its own light, when it changes with the fight. */
+  readonly lighting?: EncounterMood;
   /** World from level, level from world, and the world-from-level rotation, for the frame being drawn. */
   readonly frameMatrix: THREE.Matrix4;
   readonly frameInverse: THREE.Matrix4;
@@ -114,6 +131,9 @@ export interface BossEncounter {
   /** Hit-stop: how much of this frame's time the simulation gets. */
   scaleTime(dt: number): number;
   present(alpha: number): void;
+  /** The loading screen is up: show whatever is kept hidden until the fight wants it (and then put it away again), so that
+   * none of it has to be made ready in the middle of play. */
+  warm?(on: boolean): void;
   setViewport(height: number): void;
   consumeCameraCut(): boolean;
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot;
