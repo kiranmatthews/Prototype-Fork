@@ -269,7 +269,7 @@ class Water {
         const push = ease((tip - reach + 3) / 3); this.top = reach * (1 - .06 * (1 - push)) + .3 * push; this.stout = 1.16 - .2 * push; this.bulge = over; this.lean(group, over);
         if (tip > this.top + .15) this.burst();
       } else { this.mode = 'fall'; this.speed = this.fallen = 0; this.age = 0; this.reach = this.top; }
-    } else if (this.mode === 'fall') { this.speed += 42 * dt; this.fallen += this.speed * dt; this.top = this.reach - this.fallen * .8; this.stout = Math.max(0, 1 - (this.age / .8) ** 2); if (state === 'leap') this.bulge = over; }
+    } else if (this.mode === 'fall') { this.speed += 42 * dt; this.fallen += this.speed * dt; this.top = this.reach - this.fallen * .8; this.stout = Math.max(0, 1 - (this.age / .8) ** 2); if (state === 'leap' && this.age < .3) this.bulge = over; } // (it is on its way out; when it comes down again it is beside it)
     else if (this.mode === 'plume') { const rise = .15; if (this.age >= rise && this.fallen === 0) { // (the drop is the one that stood there: as large, and as white)
         this.fallen = 1; if (this.nextDrop % 3 === 1) this.nextDrop++; const i = this.nextDrop; this.throwDrop(this.middleX(this.reach), this.reach - TIP, this.middleZ(this.reach), .6, 5, TIP, .8); this.drop.age[i] = .05; }
       this.top = this.reach * (this.age < rise ? 1 - (1 - this.age / rise) ** 2 : 1) - 24 * Math.max(0, this.age - rise) ** 2; this.stout = Math.max(.4, 1.25 - this.age * 1.4); }
