@@ -3,14 +3,15 @@
 //   npm run check:motu-greybox                      everything (about a minute)
 //   node tools/test-motu-beach-greybox.mjs --data    only what is measured
 //   node tools/test-motu-beach-greybox.mjs --lines Fire,River --tell    these lines, and where he went
+//   ... --lines Fire --film /tmp/film.json 1.5      and what the chase camera saw every 1.5 seconds: [{ name, eye, target, fov }]
 //
 // The lines are named in tools/motu-beach-lines.mjs. They are ridden by a scripted player on the real Player and Level: a
 // line passes when he keeps to it from end to end, stays on his board and does not fall.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { checkToonPark, levelData } from './check-toon-park.mjs';
 import { LINES } from './motu-beach-lines.mjs';
-import { rideLine, tell, withPark } from './park-rider.mjs';
+import { frames, rideLine, tell, withPark } from './park-rider.mjs';
 
 const ID = 'motu-beach-invitational-greybox', args = process.argv.slice(2), only = args.includes('--lines') ? args[args.indexOf('--lines') + 1].split(',') : null;
 const data = await levelData(ID), text = JSON.stringify(data), parts = data.components, problems = [];
@@ -42,17 +43,19 @@ if (!only) {
   console.log(`PARK ${parts.length} parts, ${(text.length / 1048576).toFixed(2)} MB`, JSON.stringify(numbers));
 }
 
+const film = args.includes('--film') ? args.slice(args.indexOf('--film') + 1) : null, seen = [];
 if (!args.includes('--data')) await withPark(data, park => {
-  const { level, player } = park;
+  const { level, player } = park; park.film = !!film;
   // ---- where he starts: on the ground, on his board, at rest
   check(player.grounded && player.freeSkate, 'he starts on the ground and on his board');
   check(!!level.parkSurfaces && !!level.parkRideSources && !!level.meshCopings, 'the board has the park\'s rules: its ground, its copings and its water');
   for (const line of LINES) {
     if (only && !only.some(name => line.name.toLowerCase().includes(name.toLowerCase()))) continue;
-    const ride = rideLine(park, line);
+    const ride = rideLine(park, line); if (film) seen.push(...frames(ride, Number(film[1]) || 1.5));
     if (args.includes('--tell') || !ride.clean) console.log(tell(ride)); else console.log(`LINE ${line.name}: clean, ${ride.log?.metres ?? '?'} m`);
     check(ride.clean, `the line "${line.name}" is not clean`);
   }
+  if (film) writeFileSync(film[0], JSON.stringify(seen));
 }, ID);
 
 if (problems.length) { console.error(problems.map(p => `  - ${p}`).join('\n')); assert.fail(`${problems.length} problem${problems.length > 1 ? 's' : ''} in the park`); }

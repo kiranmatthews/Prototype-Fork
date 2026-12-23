@@ -14,6 +14,7 @@
 //   { at, do: 'cross' }   taps X at the top of his next hang with the stick over the lip: over a spine, or out onto a deck
 //   { at, do: 'brake', for: seconds }
 // `pump: true` holds X all the way but at his pops.
+// `frames(ride)` are the chase camera's views along it, for pictures.
 import { makeInput, withSkateRuntime } from './jungle-cup-harness.mjs';
 
 const EMPTY = { v: 1, name: 'Nothing', spawn: [0, .2, 0], killY: -40, sky: 'day', skatepark: true, components: [{ t: 'platform', p: [0, -.5, 0], s: [20, 1, 20] }] };
@@ -53,11 +54,12 @@ export function ride(park, { seconds = 5, control, stop, ...start }) {
     const t = i * dt, want = control?.({ t, p, last: rows.at(-1), rows }) ?? {}; p.balanceBoostT = 10; // (balance is the player's skill, not the park's)
     chase.beforeStep(p); let mx = want.x ?? 0, my = want.y ?? 0;
     if (want.world) { const [x, z] = want.world, n = Math.hypot(x, z) || 1, c = p.camDir; my = (x * c.x + z * c.z) / n; mx = (-x * c.z + z * c.x) / n; }
-    const input = makeInput({ moveX: mx, moveY: my, brakeHeld: false });
+    const input = makeInput({ moveX: mx, moveY: my, brakeHeld: false, lookX: 0, lookY: 0 });
     for (const k of Object.keys(held)) { const on = !!want[k]; input[`${k}Held`] = on; if (on && !held[k]) input[`${k}Pressed`] = true; if (!on && held[k] && k === 'jump') input.jumpReleased = true; held[k] = on; }
     p.rawInput = input; p.step(dt, input, level); level.update(dt); input.consumeEdges();
     chase.afterStep(p); chase.update(lens, dt, p.pos, p, level, input, 1); p.camDir.copy(chase.heading);
     const row = { t: t + dt, x: p.pos.x, y: p.pos.y, z: p.pos.z, v: p.speed, vVel: p.vVel, grounded: p.grounded, foot: !p.freeSkate, vert: !!p.vertAir, manual: !!p.manualing, bail: !!p.isBailing, rail: p.grindRail ? level.rails.indexOf(p.grindRail) : -1, hx: p.axisF.x, hz: p.axisF.z, dead: (p.totalDeaths ?? 0) > deaths, ground: p.groundHit?.name ?? null };
+    if (park.film) { row.eye = lens.position.toArray(); row.aim = lens.getWorldDirection(new THREE.Vector3()).toArray(); row.fov = lens.fov; }
     rows.push(row); const say = what => events.push({ t: row.t, what, x: row.x, y: row.y, z: row.z, v: row.v });
     if (row.bail && !was.bail) say('bail'); if (row.dead && !was.dead) say('death'); if (row.foot && was.foot === false) say('on foot'); if (row.rail >= 0 && !(was.rail >= 0)) say('grind'); was = row;
     if (stop?.({ t, p, row, rows })) break;
@@ -98,4 +100,9 @@ export function tell({ name, clean, log: l, rows }, every = 30) {
   return `${clean ? 'clean' : 'LOOK '}  ${name}: ${(l.reached * 100).toFixed(0)}% of ${l.total.toFixed(0)} m in ${l.seconds.toFixed(1)} s, ${l.slowest.toFixed(0)} to ${l.fastest.toFixed(0)} m/s`
     + (clean ? '' : `, up to ${l.far.toFixed(1)} m off the line${l.farAt ? ` at ${spot(l.farAt)}` : ''}${l.stood > .3 ? `, stood ${l.stood.toFixed(1)} s at ${spot(l.stoodAt)}` : ''}${l.missed ? `, ${l.missed} cues missed` : ''}${l.bails.map(b => `, bailed at (${b.x.toFixed(0)}, ${b.y.toFixed(1)}, ${b.z.toFixed(0)}) going ${b.v.toFixed(0)}`).join('')}${l.deaths.length ? ', died' : ''}\n  ${l.cues.join('; ')}\n  `
       + rows.filter((_, i) => i % every === 0).map(q => `(${q.x.toFixed(0)},${q.y.toFixed(1)},${q.z.toFixed(0)})${q.v.toFixed(0)}${q.vert ? 'v' : ''}${q.rail >= 0 ? 'g' : ''}${q.bail ? '!' : ''}${q.foot ? 'f' : ''}`).join(' '));
+}
+/** What the chase camera saw every `every` seconds of a ride: [{ name, eye, target, fov, rider }]. (Set `park.film = true` before it.) */
+export function frames({ name, rows }, every = 1.5) {
+  const short = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), step = Math.max(1, Math.round(every * 60)), r2 = n => Math.round(n * 100) / 100;
+  return rows.filter((q, i) => q.eye && i % step === 0).map((q, i) => ({ name: `${short}-${String(i).padStart(2, '0')}`, eye: q.eye.map(r2), target: q.eye.map((n, k) => r2(n + q.aim[k] * 20)), fov: r2(q.fov), rider: [q.x, q.y, q.z, q.v].map(r2) }));
 }

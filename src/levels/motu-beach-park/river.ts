@@ -55,7 +55,7 @@ export function river({ plan }: Site, { snake }: Lava): void {
   // THE CURRENT, drawn on it: two rings that cross under the turtle's nose, and an eddy wherever one turns
   const c = plan.zone('Current'), draw = (line: Curve, wide: number, side = 0): void => stripe(c, 'Current', 'foam', C.lift(side ? C.offset(line, side, 'right') : line, (_, p) => bed(p[0], p[2])), wide, .06);
   for (const ring of [ORBIT, TEMPLE].map(line => roomy(line, [outer.foot, turtle.foot, isle.foot, canoe.foot], 1.5))) { draw(ring, .5); draw(ring, .2, 1.05); draw(ring, .2, -1.05); }
-  for (const [x, q, r, from] of [[KETTLE.at[0] + .9, KETTLE.at[1] - .6, 4.4, 40], [-62, -77, 3.6, 0]] as const) draw({ closed: false, points: Array.from({ length: 34 }, (_, i) => { const k = i / 33, t = from * Math.PI / 180 + k * Math.PI * 5; return [x + Math.cos(t) * r * k ** .8, BED, q + Math.sin(t) * r * k ** .8] as Point; }) }, .32);
+  for (const [x, q, r, from] of [[KETTLE.at[0] + .9, KETTLE.at[1] - .6, 4.4, 40], [-62, -77, 3.6, 0]] as const) draw({ closed: false, points: Array.from({ length: 72 }, (_, i) => { const k = i / 71, t = from * Math.PI / 180 + k * Math.PI * 5; return [x + Math.cos(t) * r * k ** .8, BED, q + Math.sin(t) * r * k ** .8] as Point; }) }, .32);
   // the crests of the Rapids, from wall to wall
   for (let k = 0; k < RAPIDS.count; k++) {
     const x = RAPIDS.from + (k + .5) * RAPIDS.long, near = (line: Curve, ok: (q: number) => boolean): number[] => line.points.filter(p => Math.abs(p[0] - x) < 2.4 && ok(p[2])).map(p => p[2]);

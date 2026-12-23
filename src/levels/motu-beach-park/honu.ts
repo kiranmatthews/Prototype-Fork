@@ -2,7 +2,7 @@ import { spline, type Curve, type Point } from '../../parkKit/curves';
 import { bearing, type Mouth } from '../../parkKit/parts';
 import type { Zone } from '../../parkKit/plan';
 
-// THE GREAT HONU: a turtle as long as a tennis court is deep, asleep in the lagoon at the middle of the park.
+// THE GREAT HONU: a turtle fifty metres long, asleep in the lagoon in the middle of the park.
 //
 // All of it is ridden. Its edge is a coping over the river, that runs round four flippers and into the coves between them; its
 // front flippers lift like kickers towards the shore, its tail and hind flippers lie down into the river as ramps, its shell

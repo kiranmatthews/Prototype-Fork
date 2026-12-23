@@ -13,6 +13,8 @@ archived Shopify parks and drawn in their toon light and ink, with paints, sky, 
 |---|---|
 | `curves.ts` | Lines: splines, straights joined by arcs, circles, offsets, slices |
 | `fill.ts` | Ground between lines, cut into triangles |
+| `shore.ts` | One wall under a lip that goes on for hundreds of metres, with mouths; ground in several paints; stripes |
+| `pictures.ts` | A painted picture on the ground, on an upright face, on a curved wall |
 | `surfaces.ts` | Walls under a lip, sections carried along a line, faces, tubes, turned posts |
 | `plan.ts` | `ParkPlan` and its zones: names, paints, groups; writes the components |
 | `parts.ts` | Bowl, trough, ramp, spine, mound, stairs, ledge, pad, kicker, handrail, hubba, strip |
@@ -38,6 +40,29 @@ z.ground('Plaza', 'plaza', outline, [lip], { spacing: 6 });
   the ink, with one outline. Give a bowl's wall, bands and floor one name (the parts do).
 - **Two surfaces that meet share the same curve.** The lip above is also the hole in the plaza, so there is no crack.
 - **Every line that can be ground is a rail or a coping.** A mesh has no edges of its own.
+- **`C.plot(...)` closes an outline** from lines and single corners. Each line is turned by itself to go on from where the last
+  one ended.
+
+## Long shores
+
+A river, a bay or a chain of bowls is one lip and one `shore`: one body to the board, whose height, steepness and paint change on
+the way. `shore` puts copings where the wall stands up and leaves them away where it lies back.
+
+```ts
+const made = shore(z, 'River', LIP, {
+  down: 'right', to: (_, p) => bed(p[0], p[2]), foot: (_, p) => depth(p) * .9,       // the lip's own heights make the wall high or low
+  mouths: [{ at: [58, 23], width: 9, steepest: 38, foot: 5, crown: 3.2 }],            // here one rides in and out
+  gaps: [{ at: [23, -9], width: 9 }],                                                 // here a bridge lands: no coping
+  paint: (p) => p[0] > 42 ? ['band-coral', 'sun'] : ['band', 'lagoon'],
+});
+painted(z, 'River', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => x > 44 ? 'wave-deep' : 'lagoon-floor');
+```
+
+- `lead` and `tail` join its first and last coping to those of a gully that runs into it.
+- `crest` (`wave.ts`) stands a wave's back behind a stretch of the lip and throws it over where it breaks.
+- `stripe` paints a line on the ground. `roomy` moves such a line to where it keeps clear of the walls.
+- `C.reach(LIP, x, z)` gives the distance to a lip and its height there: ground that rises towards a high lip is
+  `relief: (x, q) => C.lerp(e.y, level, C.ramp(e.distance, flat, flat + long))`.
 
 ## What rides
 
@@ -79,8 +104,9 @@ to 22 m is landed. Turning right round takes 7 m of width at 12, 11 at 16, 17 at
 ## Limits
 
 One mesh holds 4,096 corners and 4,096 triangles; the plan cuts larger ones by itself. A triangle costs about 33 characters of
-level data, and a level edited in the browser has to fit the browser's storage with the owner's other edits. Aim for 100,000
-triangles. Floors need few: `spacing` 5 to 8 on the flat, 2 to 3 in bowls.
+level data. The Motu Beach park is the largest so far. A level edited in the browser has to fit the browser's storage with the
+owner's other edits; one that does not can still be exported. Floors need few triangles: `spacing` 5 to 8 on the flat, 2 to 3 in
+bowls.
 
 Keep every ridden floor above the sea. The sea is drawn at its height under the whole park, bowls included.
 
@@ -95,4 +121,8 @@ seen from behind, two surfaces in one plane, floating pieces, and places one can
 check another park.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and
-what he does on the way (`pump`, `pop`, `grind`, `cross`).
+what he does on the way (`pump`, `pop`, `grind`, `cross`). `frames(ride)` are the chase camera's views along the ride, so that a
+line can be judged by what the player sees.
+
+A park's named lines are kept in a file and ridden by its test. For the Motu Beach grey box: `tools/motu-beach-lines.mjs` and
+`npm run check:motu-greybox`.
