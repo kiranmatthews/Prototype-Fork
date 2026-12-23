@@ -185,6 +185,16 @@ export function phrases(b, course) {
   const spouting = (x, steps) => { const e = marlinAt(x); return b.until(() => e.state === 'spout' && Math.round(e.stateT * 60) >= steps - 1, {}, 400, `the spout at ${x}`); };
   /** Up the wall of a pipe and back into it: the stick held, and no Jump in the hang. */
   const swung = function* (there) { yield* b.until(() => p.vertAir && there(p.pos.x), right, 300, 'the hang'); yield* b.until(() => p.grounded, right, 200, 'the wall again'); };
+  /** Grind held along whatever comes, a rail or a line of boxes, one after the other and the needle kept in the middle, until `met`. */
+  const held = function* (met, most = 500) {
+    for (let i = 0, rides = 0; i < most; i++) {
+      if (met()) return;
+      const lean = p.balance + p.balanceVel * .12;
+      rides = p.state === 'grind' ? rides + 1 : 0;
+      yield { x: !rides ? 1 : rides < 4 || Math.abs(lean) < .05 ? 0 : -Math.sign(lean), grind: true };
+    }
+    throw new Error(`the end of the grind never came: ${at(p)}`);
+  };
   const F = {
     // (a Spin on the last pad, half a beat after the landing: at the pin the ball does not reach)
     *count() { for (let i = 0; i < 4; i++) { const edge = m.count[`edge${i}`]; if (i === 3) { yield* b.to(edge - 2.3); yield* b.spin(); } yield* b.to(edge - 1); yield* b.jump(2); yield* b.land(); } },
@@ -225,13 +235,36 @@ export function phrases(b, course) {
       yield* b.until(() => over() && (!fish.alive || fish.state === 'leap' && fish.vy < -6), {}, 700, 'the snap'); yield* b.until(() => p.pos.y < 4.62, down, 200, 'the last rung');
       yield* b.leap(); yield* b.land(); yield* b.enter(t.in); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
-    *grind() { const t = m.grind; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land(); },
+    /** The rail over the low deck, and on along both lines of boxes: one Grind, held from the hang to the wall. */
+    *grind() {
+      const t = m.grind;
+      yield* b.enter(t.lip); yield* b.until(() => p.vertAir && p.pos.x > t.out - 3, right, 400, 'the hang under the rail'); yield* b.hold(right, 3);
+      yield* held(() => p.pos.x > t.in + 1); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
+    /** Every box of it: under the rail instead, through the cargo bot and the box it carries, and then the same two lines. */
+    *'grind*'() {
+      const t = m.grind;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.end + 1);
+      yield* held(() => p.pos.x > t.in + 1); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
     *chain() {
       const t = m.chain;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap();
       yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
+    /** A Spin at the '!' behind the ladder, and over the watcher along the line it fills in. */
+    *'chain*'() {
+      const t = m.chain;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 4); yield* b.spin({}); yield* b.hold(on, 8);
+      yield* b.leap(); yield* b.calmly(held(() => p.pos.x > t.ladder + 10)); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
+    },
     *bend() { const t = m.bend; yield* b.enter(t.lip); yield* b.rail(t.out - 3); yield* b.land(on); yield* b.hold(on, 30); },
+    /** Under the rail: straight through the boxes on the boardwalk, and with a jump and a held Grind up to it before it turns away. */
+    *'bend*'() {
+      const t = m.bend;
+      yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low - 2.2); yield* b.jump(14);
+      yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on); yield* b.hold(on, 30);
+    },
     // ---------------------------------------------------------------- the pier
     *slalom() {
       const t = m.slalom, side = i => t[`side${i}`];
