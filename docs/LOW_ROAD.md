@@ -120,7 +120,7 @@ course moved in the editor is ridden where it now lies.
 | [`ride.ts`](../src/downhill/ride.ts) | Tuck, slide, hold, wind and the shake. All the numbers of the feel are at its top |
 | [`run.ts`](../src/downhill/run.ts) | One rider on one road. What the pose, the camera, the effects and the sound know of the ride they read here |
 | [`fall.ts`](../src/downhill/fall.ts) | Leaving the edge: the launch, and when there is no coming back |
-| [`camera.ts`](../src/downhill/camera.ts) | Low and close behind, turned toward the bend. It keeps a cart coming in his lane in the picture beside him, steps aside for the carts and cones he has passed, and watches a fall from the road |
+| [`camera.ts`](../src/downhill/camera.ts) | Low and close behind, turned toward the bend. It keeps a cart coming in his lane in the picture beside him, steps aside for the carts and cones he has passed, stands a step farther back while he grinds, goes up and down with him in a high jump so that his head stays in the frame, and watches a fall from the road |
 | [`pose.ts`](../src/downhill/pose.ts) | The tuck, the slide on either hand, and what lies between |
 | [`effects.ts`](../src/downhill/effects.ts), [`skid.ts`](../src/downhill/skid.ts), [`sound.ts`](../src/downhill/sound.ts) | Smoke, marks on the asphalt, the glove's sparks, wind, wheels and the slide's hiss |
 | [`traffic.ts`](../src/downhill/traffic.ts), [`trafficView.ts`](../src/downhill/trafficView.ts) | Carts, stones and cones: their rules, and how they are drawn |

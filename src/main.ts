@@ -4457,7 +4457,8 @@ function updateBaseCamera(dt: number): void {
   }
   if (level.downhillRoad) {
     downhillCamera.update(camera, level.downhillRoad, player.downhill, { at: subject, speed: player.cameraSkateSpeed,
-      grounded: player.grounded, down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds, traffic: level.roadTraffic?.rules ?? null },
+      grounded: player.grounded, rail: player.state === 'grind', down: player.bailTimeLeft > 0, bounds: player.cameraPoseBounds,
+      traffic: level.roadTraffic?.rules ?? null },
       dt, snapped, ray => level.raycastGround(ray));
     cameraLook.step(input.lookX, input.lookY, dt);
     cameraLook.apply(camera, downhillCamera.aim);

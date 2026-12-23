@@ -18,6 +18,8 @@ export const DOWNHILL_SHOT = Object.freeze({
   /** Metres behind him, and more the faster he goes. */
   back: [4.7, 4.15, 3.65] as const,
   stretch: .024,
+  /** And while he grinds: off a rail he jumps higher than off the road. */
+  rail: 1.3,
   /** Metres above the road he is on. */
   up: [1.95, 1.42, 1.08] as const,
   /** To the right of him: up on the board, and folded down on the straight. In a slide the shot goes to the side his
@@ -37,6 +39,9 @@ export const DOWNHILL_SHOT = Object.freeze({
   /** How much of the way to that place it turns, and the most, in radians. */
   turn: .6,
   turnMost: .42,
+  /** A jump rises through the picture: the first of these metres are his alone, and from the second on it goes up and
+   * comes down with him, so that his head is never out of the frame. */
+  jump: [.5, 1.7] as const,
   /** How far the horizon leans into a bend at the most the wheels can hold, in radians. */
   lean: .06,
   /** The air between it and the side of a cart or a cone, and how long before it is beside a cart it begins to move
@@ -65,6 +70,8 @@ export interface DownhillSubject {
   /** Along his heading, m/s. */
   readonly speed: number;
   readonly grounded: boolean;
+  /** On a guardrail. */
+  readonly rail: boolean;
   /** Rolling down the bank, or lying on it. */
   readonly down: boolean;
   /** What of him is in the picture. */
@@ -80,7 +87,7 @@ export class DownhillCamera {
   readonly aim = new THREE.Vector3();
   private readonly spot: RoadSpot = { s: -1, u: 0 };
   private readonly far: RoadSpot = { s: -1, u: 0 };
-  private back = 0; private up = 0; private aside = 0; private u = 0; private above = 0;
+  private back = 0; private up = 0; private aside = 0; private u = 0; private above = 0; private stood = 0;
   /** The slide it has come round to: how much of it, + to his right. */
   private slid = 0;
   private turn = 0; private pitch = 0; private lens = 0; private roll = 0; private jolt = 0; private time = 0;
@@ -151,7 +158,7 @@ export class DownhillCamera {
     const three = (k: readonly [number, number, number]) => mix(mix(k[0], k[1], tuck), k[2], slide);
 
     // THE RIDE. It stands on the road behind him, so in a bend it comes round with the road and not across it.
-    this.back = go(this.back, three(K.back) + K.stretch * Math.max(0, v - 12), 2.6);
+    this.back = go(this.back, three(K.back) + K.stretch * Math.max(0, v - 12) + (rider.rail ? K.rail : 0), 2.6);
     this.up = go(this.up, three(K.up), 2.4);
     const asks = v * v * Math.max(Math.abs(road.bend(s)), Math.abs(road.bend(s + v * .9)));
     const within = (out: number) => out < 0 ? Math.max(out, Math.min(0, .2 - road.halfWidth - u)) : Math.min(out, Math.max(0, road.halfWidth - .2 - u));
@@ -163,9 +170,12 @@ export class DownhillCamera {
     const stands = mix(mix(within(out), within(-Math.sign(this.slid) * K.aside[2]), Math.abs(this.slid)), within(this.keeps < 0 ? -K.coming[0] : Math.max(out, K.coming[0])), this.met);
     this.aside = go(this.aside, stands, met || slide > .05 ? 2.6 : 1.5);
     this.u = go(this.u, u, mix(5, 9, smooth(4, 14, v)));
-    // (a jump rises through the picture; standing somewhere above or below the road, it stands there with him)
-    const above = at.y - road.height(clamp(s, 0, road.length));
-    this.above = go(this.above, rider.grounded || rider.down ? above : Math.max(this.above, above - 1.6), rider.grounded ? 9 : 5);
+    // (standing somewhere above or below the road, it stands there with him)
+    const above = at.y - road.height(clamp(s, 0, road.length)), footing = rider.grounded || rider.down;
+    if (footing || snap) this.stood = above;
+    const [his, both] = K.jump, rise = Math.max(0, above - this.stood - his), soft = both - his;
+    const lift = footing ? 0 : rise < soft ? rise * rise / (2 * soft) : rise - soft / 2;
+    this.above = go(this.above, this.stood + lift, footing ? 9 : 24);
     const behind = s - this.back, eye = road.place(behind, this.u + this.aside, this.chaseEye) as THREE.Vector3;
     if (behind < 0) { const b = road.heading(0); eye.x += Math.sin(b) * behind; eye.z -= Math.cos(b) * behind; eye.y -= road.fall(0) * behind; }
     eye.y += this.above + this.up;

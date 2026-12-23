@@ -14,8 +14,9 @@
 //     of it; stones lie still in good time and leave a way through; the same run meets the same things;
 //   · EACH ROAD: the level survives the import normaliser; a careful rider and a fast one both reach the gate from
 //     where they start, on the controls alone and inside the edges, in the time a run should take; all the way down the
-//     game's own camera goes through no cart and has no cone between it and him; no cart drives through another, a
-//     crate or a rail; over the line he slides to a stand in his own lane, on the road and not over it, and nothing
+//     game's own camera goes through no cart, has no cone between it and him and keeps his head in the picture, in a
+//     jump off a rail as well; no cart drives through another, a crate or a rail; over the line he slides to a stand in
+//     his own lane, on the road and not over it, and nothing
 //     behind it takes the run from him; a grind along the broken edge runs on over every joint of the road; every
 //     checkpoint puts him back on the board facing down the road, and he gets away from it;
 //   · THE GAME AROUND IT: both kinds of fall, a combo carried from one slide to the next by a tuck, a cart struck and
@@ -353,11 +354,11 @@ async function road(name) {
     const facing = () => { const { s } = where(), h = line.heading(s); return p.axisF.x * Math.sin(h) - p.axisF.z * Math.cos(h); };
 
     // ---- the camera -------------------------------------------------------------
-    const shot = new DownhillCamera(), lens = new THREE.PerspectiveCamera(55, 16 / 9, .1, 2000), eye = { s: -1, u: 0 };
+    const shot = new DownhillCamera(), lens = new THREE.PerspectiveCamera(55, 16 / 9, .1, 2000), eye = { s: -1, u: 0 }, crown = new THREE.Vector3();
     /** Films this step as the game does, and looks at what the lens is near. */
     const film = snap => {
       const rules = level.roadTraffic?.rules ?? null; if (snap) eye.s = -1;
-      shot.update(lens, line, p.downhill, { at: p.pos, speed: p.cameraSkateSpeed, grounded: p.grounded, down: p.bailTimeLeft > 0, bounds: null, traffic: rules }, DT, snap, ray => level.raycastGround(ray));
+      shot.update(lens, line, p.downhill, { at: p.pos, speed: p.cameraSkateSpeed, grounded: p.grounded, rail: p.state === 'grind', down: p.bailTimeLeft > 0, bounds: null, traffic: rules }, DT, snap, ray => level.raycastGround(ray));
       line.locate(lens.position.x, lens.position.z, eye.s, eye);
       const { s, u } = where(), { long, wide } = ROAD_TRAFFIC.cart, what = `at ${s.toFixed(0)} m, ${u.toFixed(1)} m across, filmed from ${eye.s.toFixed(0)} m, ${eye.u.toFixed(1)} m across`;
       for (const cart of rules?.carts ?? []) if (cart.phase === 'driving' || cart.phase === 'hit')
@@ -365,6 +366,8 @@ async function road(name) {
       if (!p.isBailing) for (const cone of rules?.cones ?? []) if (cone.flung < 0 && cone.s0 > eye.s + .4 && cone.s0 < s)
         assert.ok(Math.abs(eye.u + (u - eye.u) * (cone.s0 - eye.s) / (s - eye.s) - cone.u0) > .3, `a cone stands between the camera and him ${what}`);
       assert.ok(p.isBailing || Math.abs(eye.u) < line.halfWidth + .1, `the camera leaves the road ${what}`);
+      p.animationRig.jointsById.get('head').node.getWorldPosition(crown).y += .42; lens.updateMatrixWorld(true); crown.project(lens);
+      assert.ok(p.isBailing || Math.max(Math.abs(crown.x), Math.abs(crown.y)) < 1, `his head is out of the picture ${what}, ${(p.pos.y - line.height(s)).toFixed(1)} m up: ${crown.x.toFixed(2)}, ${crown.y.toFixed(2)}`);
     };
 
     // ---- from the top to the gate ---------------------------------------------
@@ -684,14 +687,14 @@ async function road(name) {
       const into = (v, turned) => { place(526, -1.6, v, turned); let over = 0; for (let i = 0; i < 100; i++) { step(makeInput()); over = Math.max(over, -where().u - line.halfWidth); if (p.isBailing && over > 1.5) return 'over'; } return p.isBailing ? 'inside' : 'on'; };
       assert.equal(into(28, -.36), 'over', 'thrown hard at the guardrail he goes over it');
       assert.equal(into(20, -.16), 'on', 'leaned against it he is turned along it');
-      for (const pop of [20, 44]) { // metres along it before he jumps
-        place(84, -2.6, 16, -.16); let grind = 0, hop = null, down = null, was = {}; const sway = [];
+      for (const [pop, long] of [[20, .1], [44, .1], [44, .3]]) { // metres along it before he jumps, and how long he holds that
+        place(84, -2.6, 16, -.16); film(true); let grind = 0, hop = null, down = null, was = {}; const sway = [];
         for (let t = 0; t < 5 && down === null && !p.isBailing; t += DT) {
           const on = p.state === 'grind'; sway.push([p.balance, p.balanceVel ?? 0]); const [b, v] = sway.at(-Math.min(13, sway.length));
           if (on) { grind++; if (where().s > 84 + pop) hop ??= t; } else if (hop !== null && t > hop + .2 && p.grounded) down = where().u;
-          const keys = { jumpHeld: t < .15 || hop !== null && t < hop + .1, grindHeld: t > .16 && hop === null };
+          const keys = { jumpHeld: t < .15 || hop !== null && t < hop + long, grindHeld: t > .16 && hop === null };
           step(makeInput({ ...keys, moveX: on && hop === null ? Math.max(-1, Math.min(1, -b * 3 - v * .8)) : 0, jumpPressed: keys.jumpHeld && !was.jumpHeld, jumpReleased: !keys.jumpHeld && !!was.jumpHeld, grindPressed: keys.grindHeld && !was.grindHeld }));
-          was = keys;
+          film(false); was = keys;
         }
         assert.ok(grind > 20 && down !== null && Math.abs(down) < line.halfWidth - .8 && !p.isBailing, `an ollie off the guardrail comes down on the road: ${grind} steps on it, ${down?.toFixed(1)} m across, bailing ${p.isBailing}`);
       }
