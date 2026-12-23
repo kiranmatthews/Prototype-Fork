@@ -132,9 +132,9 @@ This table identifies candidate fixtures by their source components. Some cues d
 | side-pipe-lab-forward | 416 | 3 | box, checkpoint, clock, conveyor, crumble, crusher, enemy, fuse/switch, gate, ladder, mover, phasepad, pit, rail, rigging, ropeladder, slotstep, trampoline, vertramp |
 | side-platform-lab | 399 | 10 | angryball, bonusplatform, box, checkpoint, clock, colouredgem, crumble, crystal, enemy, firetiki, fuse/switch, gate, glass, grindosaurus, hanging bridge, metal, mover, pendulum, pit, rail, returnportal, rope, ropeswing, sign, speedpad, spinbridge, stone, swim, terrain, thorn, torch, trampoline, trickgate, trickrail, tumblezone, vertramp, water, woodpath |
 | pier-pressure | 440 | 2 | box, checkpoint, clock, crystal, gate, ladder, pendulum, pit, rail, rigging, ropeladder, ropeswing, speedpad, trampoline, vertramp |
-| low-road-coast | 517 | 3 | box, checkpoint, clock, crystal, gate, rail, water |
+| low-road-coast | 518 | 3 | box, checkpoint, clock, crystal, gate, rail, water |
 | low-road-canyon | 638 | 4 | box, checkpoint, clock, crystal, gate, rail, water |
-| low-road-forest | 853 | 4 | box, checkpoint, clock, crystal, gate, rail |
+| low-road-forest | 856 | 4 | box, checkpoint, clock, crystal, gate, rail |
 | shore-thing | 1566 | 7 | box, checkpoint, clock, gate, rail, trampoline, vertramp, water |
 | ember-court | 52 | 1 | checkpoint, gate |
 | waterfall-climb | 957 | 6 | bonusplatform, box, checkpoint, clock, crumble, crystal, enemy, gate, mover, pit, rail, spinbridge, trampoline, water |
