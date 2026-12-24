@@ -151,6 +151,9 @@ export interface BossEncounter {
   /** The loading screen is up: show whatever is kept hidden until the fight wants it (and then put it away again), so that
    * none of it has to be made ready in the middle of play. */
   warm?(on: boolean): void;
+  /** Its level is drawn straight to the screen, and is made ready for that: the usual warm-up draws into a target, and programs made
+   * for one are not the ones the screen needs. (Where the picture is worked on afterwards, for the look of a tube, it is made ready as any other.) */
+  readonly straight?: boolean;
   setViewport(height: number): void;
   consumeCameraCut(): boolean;
   shot(rider: THREE.Vector3, eye: THREE.Vector3, target: THREE.Vector3, aspect: number): EncounterShot;

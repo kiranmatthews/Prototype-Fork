@@ -16,6 +16,7 @@ import {BoulderChaseCamera} from './boulderChase';
 import { DownhillCamera } from './downhill/camera';
 import { DownhillEffects } from './downhill/effects';
 import { DownhillSound } from './downhill/sound';
+import {CameraHandOver,CameraQuake} from './cameraHandOver';
 import {CrackedDisplay} from './crackedDisplay';
 import {CarlisleSceneryCamera} from './carlisleSceneryCollision';
 import {LaunchCamera} from './launchCamera';
@@ -1394,6 +1395,13 @@ async function prepareLoadingVortexPresentation(): Promise<void> {
   renderVortexWithGameFlow(0, performance.now(), context);
 }
 
+/** What a fight hides until it wants it, and what he has not used yet, shown while the curtain is down; and put away again. */
+function showHidden(on: boolean): void {
+  if(!level.boss?.warm)return;
+  level.boss.warm(on);player.warmSpin(on);
+  if(level.boss.straight){player.warmBoard(on);grindSparks.mesh.visible=on;}
+}
+
 /** Warm costly destination resources while the animated loading scene stays visible. */
 async function warmDestinationPresentation(): Promise<void> {
   await graphicsRecovery.ready();
@@ -1419,7 +1427,7 @@ async function warmDestinationPresentation(): Promise<void> {
     else updateSunShadow(player.pos.x, player.pos.y - 1, player.pos.z);
     ui.setHUD(currentHudState(), 0);
     recordPresentationStage('destination:texture-upload');
-    if(level.boss?.warm){level.boss.warm(true);player.warmSpin(true);}
+    showHidden(true);
     await warmPresentationTextures(renderer,scene);
     recordPresentationStage('destination:scene-warmup');
     const puffPreparation = (['alpha','add'] as const).map(style=>puffs.createPresentationProxy(style));
@@ -1430,8 +1438,8 @@ async function warmDestinationPresentation(): Promise<void> {
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat})),
           ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material}))],
-        LITE_RENDER||!coastPost?.active?puffPreparation:[]);
-    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); if(level.boss?.warm){level.boss.warm(false);player.warmSpin(false);} }
+        !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':puffPreparation);
+    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); showHidden(false); }
   }
 }
 
@@ -4346,11 +4354,26 @@ const cameraHeroFraming = new CameraHeroFraming();
 const loopCameraFraming = new LoopCameraFraming();
 const cameraOverlayHeroFraming = new CameraHeroFraming();
 const boulderChaseCamera=new BoulderChaseCamera();
+// A chase course may lend stretches to the course's own cameras. The swing
+// between the two rigs is the last picture layer but one; the rumble is the last.
+const cameraHandOver=new CameraHandOver();
+const cameraQuake=new CameraQuake();
+const CHASE_HAND_OVER_SECONDS=1.5;
+let chaseFilms=false;
+let chaseFilmsLevel:Level|null=null;
+let cameraRigChanged=false;
 const periodicSightline=new CameraSightline();
 let cameraVerticalLoopOffset=0;
 function updateCamera(dt: number): void {
   if (cameraFallHold.shouldHold(player, level.killY, () => player.cameraLandingAhead(level), () => player.cameraCanRecoverFall(level))) return;
-  const framingSnap = cameraRenderSnapVersion !== player.renderSnapVersion;
+  const relocated = cameraRenderSnapVersion !== player.renderSnapVersion;
+  const course = level.boulder?.course, films = !!course && !course.courseFilms(course.project(player.renderPosition));
+  cameraRigChanged = chaseFilmsLevel === level && films !== chaseFilms;
+  if (cameraRigChanged && !relocated) cameraHandOver.begin(CHASE_HAND_OVER_SECONDS);
+  chaseFilms = films; chaseFilmsLevel = level;
+  const framingSnap = relocated || cameraRigChanged;
+  cameraQuake.restore(camera);
+  cameraHandOver.restore(camera);
   periodicSightline.restore(camera);
   carlisleSceneryCamera.restore(camera);
   launchCamera.restore(camera);
@@ -4427,6 +4450,10 @@ function updateCamera(dt: number): void {
   carlisleSceneryCamera.apply(camera,level.hudMode==='bonus'||parkChaseCamera.ready ? null : level.carlisleScenery,
     subject,dt,framingSnap,zoneDirection==='E'||zoneDirection==='W');
   periodicSightline.apply(camera,level.verticalLoop?player.cameraPoseBounds:null,level,dt,framingSnap);
+  if(course){
+    cameraHandOver.apply(camera,rider,dt,relocated);
+    cameraQuake.apply(camera,level.takeCameraQuake(),camera.position.distanceTo(rider),dt,relocated);
+  }else cameraHandOver.cancel();
 }
 
 const CAMERA_UP = new THREE.Vector3(0, 1, 0);
@@ -4451,14 +4478,14 @@ function updateBaseCamera(dt: number): void {
     prevPlayerPos.copy(subject);
     return;
   }
-  const snapped = cameraRenderSnapVersion !== player.renderSnapVersion;
+  const snapped = cameraRenderSnapVersion !== player.renderSnapVersion || cameraRigChanged;
   if (snapped) {
     cameraRenderSnapVersion = player.renderSnapVersion;
     prevPlayerPos.copy(subject);
     cameraLaneCursor.s = -1;
     cameraLook.reset();
   }
-  if(level.boulder?.course){
+  if(level.boulder?.course&&chaseFilms){
     boulderChaseCamera.update(camera,level.boulder.course,subject,player.cameraSkateSpeed,dt,snapped,player.cameraPoseBounds);
     camControlDir.copy(boulderChaseCamera.control);prevPlayerPos.copy(subject);return;
   }
@@ -4542,13 +4569,14 @@ function updateBaseCamera(dt: number): void {
   // look point aims well down-course (+Z, where you're heading) which floats the
   // hero HIGH up the screen, well off centre, with all the lead room below him
   // for the crates/gaps rushing up.
+  const corridorChase = !!level.boulder && !level.boulder.course;
   boulderF +=
-    ((level.boulder ? 1 : 0) - boulderF) *
+    ((corridorChase ? 1 : 0) - boulderF) *
     (snapped ? 1 : Math.min(1, 3 * dt));
   const cameraSkateSpeed = player.cameraSkateSpeed;
   const speedFovGoal = speedSkateFovTarget(
     cameraSkateSpeed,
-    cameraSkateSpeed > 0 && !level.boulder,
+    cameraSkateSpeed > 0 && !corridorChase,
     TUNING.cruiseSpeed,
     TUNING.maxSpeed,
     TUNING.camSpeedFovBoost,

@@ -2,6 +2,7 @@
 //
 //   npm run check:motu-greybox                      everything (about a minute)
 //   node tools/test-motu-beach-greybox.mjs --data    only what is measured
+//   node tools/test-motu-beach-greybox.mjs --board   only the rules the board has in a park of the kit, in a yard of their own
 //   node tools/test-motu-beach-greybox.mjs --lines spillway,turtle --tell   these lines, and where he went
 //   node tools/test-motu-beach-greybox.mjs --district pier            the lines of one district (or `all`: some minutes)
 //   ... --lines Spillway --film /tmp/film.json 1.5      and what the chase camera saw every 1.5 seconds: [{ name, eye, target, fov }]
@@ -16,7 +17,7 @@ import { LINES } from './motu-beach-lines.mjs';
 import { frames, ride, rideLine, tell, withPark } from './park-rider.mjs';
 
 const ID = 'motu-beach-invitational-greybox', args = process.argv.slice(2), value = name => args.includes(name) ? args[args.indexOf(name) + 1] : null, only = value('--lines')?.split(','), district = value('--district');
-const ridden = district ? Object.entries(DISTRICTS).filter(([zone]) => district === 'all' || zone === district).flatMap(([zone, list]) => list.map(line => ({ ...line, name: `${zone}: ${line.name}` }))) : LINES, whole = !only && !district;
+const ridden = district ? Object.entries(DISTRICTS).filter(([zone]) => district === 'all' || zone === district).flatMap(([zone, list]) => list.map(line => ({ ...line, name: `${zone}: ${line.name}` }))) : LINES, board = args.includes('--board'), whole = !only && !district && !board;
 const data = await levelData(ID), text = JSON.stringify(data), parts = data.components, problems = [];
 const check = (ok, message) => { if (!ok) problems.push(message); };
 
@@ -71,7 +72,7 @@ if (!args.includes('--data')) await withPark(data, async park => {
   check(!taken.size, `bodies the board takes for a ride wall that are none (put them down with \`rock: true\`): ${[...taken].join(', ')}`);
   for (const name of only ?? []) check([...ridden.map(line => line.name), 'swim'].some(called => called.toLowerCase().includes(name.toLowerCase())), `no line is called "${name}"`);
   if (!ridden.length) check(false, `no district is called "${district}"`);
-  for (const line of ridden) {
+  for (const line of board ? [] : ridden) {
     if (only && !only.some(name => line.name.toLowerCase().includes(name.toLowerCase()))) continue;
     const run = rideLine(park, line); if (film) seen.push(...frames(run, Number(film[1]) || 1.5));
     if (args.includes('--tell') || !run.clean) console.log(tell(run)); else console.log(`LINE ${line.name}: clean, ${run.log?.metres ?? '?'} m`);
@@ -89,8 +90,10 @@ if (!args.includes('--data')) await withPark(data, async park => {
     const { end } = ride(park, { pos, air: true, seconds: 3 }); check(end.grounded && end.y > -3.5 && Math.hypot(end.x - pos[0], end.z - pos[2]) > 5, `${name} he is not taken back: he is at (${[end.x, end.y, end.z].map(v => v.toFixed(1)).join(', ')})`);
   }
   // ---- a bank's side lets go of whoever rolls off over it (parkKit/ride.ts hands it to the board in strips as high as they look),
-  // and nobody flies through a slope between two steps (`swept` in shopifyParkCollision.ts)
-  if (whole) {
+  // nobody flies through a slope between two steps (`swept` in shopifyParkCollision.ts), whoever rolls along the seam of two floors,
+  // or of a floor and a wall's lip, does not fall through it (SEAM in player.ts), a wall ride ends in front of the wall across its end, whoever falls between two
+  // walls closer together than he is wide does fall, and ground that is out of bounds has no edges to grind on
+  if (whole || board) {
     const [C, P, { ParkPlan }] = await Promise.all(['curves', 'parts', 'plan'].map(file => server.ssrLoadModule(`/src/parkKit/${file}.ts`))), plan = new ParkPlan(), z = plan.zone('Yard');
     z.ground('Floor', 'terrace', C.plot([-60, 0, -60], [60, 0, -60], [60, 0, 60], [-60, 0, 60]), [], { spacing: 20 });
     P.ramp(z, 'Bank', 'trim', C.curve([[-26, 2.4, -6], [-14, 2.4, -6]]), { down: 'right', to: 0, steepest: 28, foot: 2, crown: 2, deck: 8 });
@@ -98,6 +101,12 @@ if (!args.includes('--data')) await withPark(data, async park => {
       const n = [0, back, 1].map(v => v / Math.hypot(back, 1));
       z.put('Rock', 'rock', { positions: [x, 0, -6, x + 9, 0, -6, x + 9, 9, -6 - 9 * back, x, 9, -6 - 9 * back], normals: [...n, ...n, ...n, ...n], uvs: [0, 0, 9, 0, 9, 9, 0, 9], indices: [0, 1, 2, 0, 2, 3] }, { rock: true });
     }
+    for (const [name, from, to] of [['Slab west', -48, -40.003], ['Slab east', -39.997, -32]]) z.ground(name, 'terrace', C.plot([from, 3, 20], [to, 3, 20], [to, 3, 50], [from, 3, 50]), []); // (a seam open by 6 mm)
+    // (and one between a floor and the lip of a wall, with nothing under it)
+    z.ground('Lip floor', 'terrace', C.plot([70, 3, 20], [80, 3, 20], [80, 3, 50], [70, 3, 50]), []); z.wall('Lip wall', 'poured', C.curve([[80.006, 3, 50], [80.006, 3, 20]]), { down: 'right', to: 0, foot: 2.6 });
+    z.box('Long wall', { top: 'trim', side: 'stone' }, [30, 41], [20, 1], 6, 0); z.box('End wall', { top: 'trim', side: 'stone' }, [40.5, 36], [1, 9], 6, 0);
+    for (const q of [-30.86, -29.14]) z.box('Slot', { top: 'trim', side: 'stone' }, [-20, q], [6, 1], 16, 3);
+    z.ground('Beyond', 'hill', C.plot([0, 1, 20], [8, 1, 20], [8, 1, 40], [0, 1, 40]), [], { ward: true });
     const yard = new park.Level(park.scene, { id: 'yard', name: 'Yard', data: { v: 1, name: 'Yard', spawn: [0, .1, 30], killY: -30, skatepark: true, atmosphere: data.atmosphere, toonPark: { look: 'motu-beach', water: data.toonPark.water.map(w => ({ ...w, y: -8 })) }, components: plan.components(), groups: plan.groups } });
     check(yard.groundMeshes.some(mesh => mesh.name.endsWith(':Floor') && mesh.userData.surfaceName === 'stone'), 'the ground does not say what it is made of: it throws the wrong dust');
     for (const speed of [6, 12, 20]) {
@@ -108,6 +117,20 @@ if (!args.includes('--data')) await withPark(data, async park => {
       const { rows } = ride({ ...park, level: yard }, { pos: [x + 4.5, 5, from], heading: [0, -1], speed: 28, air: true, seconds: 1, control: () => ({ world: [0, -1] }) }), deep = Math.max(...rows.map(q => (-6 - q.y * back - q.z) / Math.hypot(back, 1)));
       check(deep < .3, `he flies into a slope at 28 m/s and is ${deep.toFixed(1)} m inside it`);
     }
+    for (const [x, where] of [[-40, 'between two floors'], [80.003, "at a wall's lip"]]) for (const speed of [3, 6, 11]) {
+      const { rows } = ride({ ...park, level: yard }, { pos: [x, 3.04, 48], heading: [0, -1], speed, seconds: 1.8, control: () => ({ world: [0, -1] }) }), low = Math.min(...rows.map(q => q.y));
+      check(low > 2.9, `rolling along a seam ${where} at ${speed} m/s he falls through it, to ${low.toFixed(1)} m`);
+      const down = ride({ ...park, level: yard }, { pos: [x, 5, 48], heading: [0, -1], speed, air: true, seconds: 1.8, control: () => ({ world: [0, -1] }) }), deep = Math.min(...down.rows.map(q => q.y));
+      check(deep > 2.9 && down.end.grounded, `coming down on a seam ${where} at ${speed} m/s he falls through it, to ${deep.toFixed(1)} m`);
+    }
+    let rode = 0;
+    const { rows: along } = ride({ ...park, level: yard }, { pos: [30, .1, 38.9], heading: [.766, .643], speed: 12, seconds: 3, camera: 'park', control: ({ t, p }) => { if (p.wallriding) rode++; return { world: [1, 0], jump: t < .1, grind: t > .12 }; } }), far = Math.max(...along.map(q => q.x));
+    check(rode > 10, 'the ride along the wall is no wall ride: the test shows nothing'); check(far < 39.9, `a wall ride goes into the wall across its end, to x ${far.toFixed(1)}`);
+    for (const speed of [0, 2]) {
+      const { end } = ride({ ...park, level: yard }, { pos: [-20, 7, -30], heading: [1, 0], speed, air: true, seconds: 2, control: () => ({}) });
+      check(end.grounded && end.y < .1, `between two walls closer together than he is wide he hangs in the air at ${end.y.toFixed(1)} m`);
+    }
+    check(!yard.surfaceEdgeRails.length, 'ground that is out of bounds has edges to grind on');
     yard.dispose();
   }
 }, ID);

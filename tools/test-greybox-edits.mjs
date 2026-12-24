@@ -1,19 +1,26 @@
 // An edit of a grey box kept in a browser wins over the level's own data. Where a slot's layout has been replaced, an edit of
 // the one before has to move aside (`outdated` in src/greyboxLevels.ts), and an edit of the present one must never do so.
+// The game asks about what comes back out of the browser's store, so that is what is asked about here.
 import { createServer } from 'vite';
+const store = new Map();
+globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => { store.set(key, String(value)); }, removeItem: key => { store.delete(key); }, key: i => [...store.keys()][i] ?? null, get length() { return store.size; } };
+globalThis.window = { location: { search: '?lite' }, addEventListener() {} };
 const server = await createServer({ server: { middlewareMode: true, watch: null, ws: false }, appType: 'custom', logLevel: 'error' });
 let wrong = 0; const check = (ok, what) => { if (!ok) wrong++; console.log(ok ? 'PASS' : 'FAIL', what); };
 try {
   const { loadGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
+  let loads = 0; const page = () => server.ssrLoadModule(`/src/level.ts?page=${loads++}`);
+  /** `data` as an edit of this level, saved, and read by the page when it is opened again. */
+  const kept = async (entry, data) => { store.clear(); (await page()).saveUserLevel({ id: entry.id, name: entry.name, data }); const back = (await page()).getUserLevels().find(level => level.id === entry.id)?.data; if (!back) throw Error(`${entry.name}: the edit was not kept`); return back; };
   const plain = { v: 1, name: 'An edit', spawn: [0, .1, 0], killY: -9, components: [{ t: 'platform', p: [0, -.5, 0], s: [6, 1, 6] }] };
-  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'motu-beach-invitational-greybox']) {
+  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'motu-beach-invitational-greybox']) {
     const { entry, outdated } = await loadGreyboxLevel(id), data = entry.data, half = { ...data, components: data.components.slice(data.components.length >> 1) };
-    check(outdated(plain), `${entry.name}: an edit of the layout before it moves aside`);
-    check(!outdated(data) && !outdated(half), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
+    check(outdated(await kept(entry, plain)), `${entry.name}: an edit of the layout before it moves aside`);
+    check(!outdated(await kept(entry, data)) && !outdated(await kept(entry, half)), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
   const motu = await loadGreyboxLevel('motu-beach-invitational-greybox'), before = { ...motu.entry.data, groups: motu.entry.data.groups.filter(group => group.nm !== 'Coast') };
-  check(motu.outdated(before), `${motu.entry.name}: an edit of the park from before the town stood round it moves aside`);
-  const { entry, outdated } = await loadGreyboxLevel('ripcord-river-greybox');
-  check(!outdated(plain) && !outdated(entry.data), `${entry.name}: its layout was never replaced, so every edit stays`);
+  check(motu.outdated(await kept(motu.entry, before)), `${motu.entry.name}: an edit of the park from before the town stood round it moves aside`);
+  const { entry, outdated } = await loadGreyboxLevel('waterfall-climb-greybox');
+  check(!outdated(await kept(entry, plain)) && !outdated(await kept(entry, entry.data)), `${entry.name}: its layout was never replaced, so every edit stays`);
 } finally { await server.close(); }
 process.exit(wrong ? 1 : 0);

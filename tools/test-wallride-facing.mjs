@@ -92,5 +92,45 @@ await withSkateRuntime(async({player:p,Level,THREE,CONST})=>{
     assert.ok(deepest>-.7+CONST.playerHalf.z-.09,`${containment?'a boundary':'the wall'} let him in to z ${deepest.toFixed(2)}`);
     lane.dispose();
   }
+  // He rides the face he has met. Run at the end of a block whose sides are nearer to each other than its ends, he used to be
+  // set down on its side, metres away. In a side view (its line runs along x) no face across the line is ridden at all.
+  for(const [what,size,line,rides,face='x',z=-.3] of [
+    ['the end of a thick block',[12,30,8],false,true],['the side of a thick block',[8,30,12],false,true],['the end of a thick block, a hand from its corner',[12,30,8],false,true,'x',-3.9],
+    ['the end of a thin wall',[12,30,1],false,true,'z'],['the end of a thick block across a side view',[12,30,8],true,false],['the side of a thick block across a side view',[8,30,12],true,false],
+    ['a wall along a side view',[12,30,1],true,true,'z']]) {
+    const course=new Level(new THREE.Scene(),{id:'wall-met-test',name:'Met',data:{v:1,name:'Met',spawn:[0,4,-60],killY:-30,
+      components:[{t:'platform',p:[0,-.5,0],s:[1000,1,1000]},{t:'wall',p:[0,0,0],s:size},...(line?[{t:'zone',p:[0,0,0],s:[400,1,40],dir:'E',sideOn:true}]:[]),{t:'gate',p:[0,0,-450]}]}});
+    const box=course.walls.find(w=>w.max.y>20&&w.min.x<-1&&w.max.x>1);
+    assert.ok(box,'the block has no collider');
+    p.respawn(course,true,true,{position:v(-size[0]/2-CONST.playerHalf.x+.2,9,z),heading:v(1,0,0)});
+    p.freeSkate=p.airFromSkate=true;p.state='air';p.grounded=false;p.skateMountT=-1;p.sidePose=p.deckPose=p.skatePose=1;p.stance=1;p.wallCoolT=0;p.wallrideLatched=p.vertAir=p.wallriding=false;
+    p.axisF.set(1,0,0);p.axisL.set(0,0,-1);p.speed=20;p.vVel=0;p.group.position.copy(p.pos);
+    // (his chest is turned to the face he would be put on)
+    const yaw=face==='z'?0:Math.PI/2;p.group.rotation.set(0,Math.PI,0);p.bodyGroup.rotation.set(0,yaw-Math.PI,0);p.riderG.rotation.set(0,0,0);p.rawInput=makeInput({grindHeld:true});
+    const from=p.pos.clone(),rode=p.tryWallride(box,course),moved=from.distanceTo(p.pos);
+    assert.equal(rode,rides,`${what} was ${rode?'':'not '}ridden`);
+    assert.ok(moved<1.2,`${what}: he was set down ${moved.toFixed(2)} m away`);
+    if(rode)assert.ok(Math.abs(p.wallNormal[face])>.99,`${what}: he rides another face`);
+    course.dispose();
+  }
+  // A long wall made of a row of blocks, each deeper than it is long: wherever he flies at it he rides along the wall, and is never set into the next block.
+  {
+    const row=new Level(new THREE.Scene(),{id:'wall-row-test',name:'Row',data:{v:1,name:'Row',spawn:[6,.1,30],killY:-40,
+      components:[{t:'platform',p:[0,-.5,0],s:[60,1,120]},...[0,1,2,3,4,5].map(i=>({t:'platform',p:[-4,5,-i*4.1],s:[8,10,4.1]})),{t:'gate',p:[6,0,-50]}]}});
+    let flights=0,ridden=0;
+    for(let z=-2;z>=-20;z-=.5)for(const way of [-1,1]){
+      const heading=v(-Math.sin(.6),0,way*Math.cos(.6)),from=v(CONST.playerHalf.x+.9,2,z);let rode=false;flights++;
+      p.respawn(row,true,true,{position:from.clone(),heading});
+      p.freeSkate=p.airFromSkate=true;p.state='air';p.grounded=false;p.skateMountT=-1;p.sidePose=p.deckPose=p.skatePose=1;p.stance=1;p.wallCoolT=0;p.wallrideLatched=p.vertAir=p.wallriding=false;
+      p.axisF.copy(heading);p.axisL.set(heading.z,0,-heading.x);p.speed=16;p.vVel=3;p.pos.copy(from);p.prevPos.copy(from);p.group.position.copy(from);
+      for(let frame=0;frame<40;frame++){
+        p.step(1/60,makeInput({grindHeld:true,grindPressed:frame===0}),row);
+        if(p.wallriding){rode=true;assert.ok(Math.abs(p.wallNormal.x)>.99,`met at z ${z} he rides the seam between two blocks`);}
+        assert.ok(p.pos.x>-.05||p.pos.z>2.05||p.pos.z<-22.55,`met at z ${z} he is set ${(-p.pos.x).toFixed(1)} m into the wall`);
+      }
+      ridden+=rode;
+    }
+    assert.ok(ridden>20,`only ${ridden} of ${flights} flights at the row of blocks became a ride`);row.dispose();
+  }
   console.log(`PASS ${attempts} facing/direction cases, ${accepted} permitted entries and ${frames} native wallride frames; straight/curved walls, both sides/stances, head-on/reverse/vertical travel, back-facing rejection and continuation gate.`);
 });

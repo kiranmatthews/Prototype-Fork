@@ -316,7 +316,10 @@ try {
         if (!node.isMesh) return;
         if (node.isSkinnedMesh) node.skeleton.update();
         for (let i = 0; i < node.geometry.attributes.position.count; i++) {
-          node.getVertexPosition(i, point).applyMatrix4(node.matrixWorld);
+          node.getVertexPosition(i, point);
+          // A creature goes undrawn when this sphere is out of sight, so every pose has to fit inside it.
+          if (node.isSkinnedMesh && node.frustumCulled) assert.ok(node.boundingSphere?.containsPoint(point), 'pose reaches outside its culling sphere');
+          point.applyMatrix4(node.matrixWorld);
           assert.ok(point.toArray().every(Number.isFinite), 'non-finite deformed source vertex');
           bounds.expandByPoint(point); vertices++;
         }

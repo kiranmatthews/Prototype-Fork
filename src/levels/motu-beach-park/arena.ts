@@ -7,7 +7,7 @@ import { surface, type Surface } from '../../parkKit/surfaces';
 import { painted, stripe } from '../../parkKit/shore';
 import { EAST_COAST, FINALS, BATHS, SEA, STANDS, Y, bank } from './lines';
 import { podium, scoreTower, stand } from './props/buildings';
-import { bench, boardStand, coolBox, crowdFence, lightMast, mediaTower, peakTent, speakerMast, tripodCamera } from './props/contest';
+import { boardStand, lightMast, mediaTower, speakerMast, tripodCamera } from './props/contest';
 import { box, flag, framed, type Place } from './props/town';
 import { STEPS, type Site } from './site';
 
@@ -59,13 +59,11 @@ function saturday(z: Zone): void {
   });
   // (their base plates lie under the floor)
   z.repeat([1, -10].map((k): Place => [ROW.x, ROW.y - .72, k * ROW.step, 270]), (q, p) => lightMast(Object.assign(Object.create(q) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('foot')) q.put(name, paint, s, { ...o, solid: false }); } }), 'Light mast', p as Place, { height: 14.4 }));
-  mediaTower(z, 'Media tower', [63.4, Y.second, 44.4, 0]);
+  mediaTower(z, 'Media tower', [62.1, Y.second, 44.9, 0]);
   speakerMast(z, 'Speaker mast', [88.2, Y.bank, 33.4, 310], { boxes: 4 });
-  // THE RIDERS' TENT in the corner of the South Deck, between the podium and the arches: boards, a bench, cold drinks. Barriers behind it, along the drop to the sand.
-  const W = 279.5, T: Place = [89.35, Y.bank, 24.95, W], tent = framed(T), there = (r: number, o: number, turn = 0): Place => [...tent([r, 0, o]), W + turn];
-  peakTent(z, 'Riders tent', T, { size: 3.6, solid: false }); boardStand(z, 'Riders boards', there(-.1, -1.2), { colours: ['navy', 'timber-pale'] }); bench(z, 'Riders bench', there(1.2, .1, -90), 2.4); coolBox(z, 'Riders cool box', there(-1.3, .2, 90));
-  crowdFence(z, 'Riders barrier', C.straight([91.42, Y.bank, 21.9], [90.72, Y.bank, 28.1], 1e3));
-  tripodCamera(z, 'Crown camera', [78.4, hip(78.4, -18.6), -18.6, 285]);
+  // THE RIDERS' BOARDS, flat against the pier between the two ways to the beach: nobody comes through there.
+  boardStand(z, 'Riders boards', [92.4, Y.bank, 23.42, 284], { boards: 4, colours: ['navy', 'timber-pale'] });
+  tripodCamera(z, 'Crown camera', [78.4, hip(78.4, -18.6) - .2, -18.6, 285]);
 }
 
 /** Under the joint between the viaduct's edge, which is bent, and what is laid straight against it: stone shines through there, and not the sea. */
@@ -87,16 +85,22 @@ function deck(z: Zone): void {
   z.face('East sea wall', 'stone', coast, SEA - 1.5, 'left');
   // (and round its northern corner to the lip, where the flank of the wave stands against it)
   z.face('East sea wall', 'stone', C.curve([lip.points[0], coast.points[0]]), SEA - 1.5, 'left');
+  // (between the two ways to the beach it goes on to the viaduct's pier: a slot there would take whoever rolls into it)
+  const [a0, a1, a2, a3]: Point[] = [[91.76, Y.bank, 21.5], [93.35, Y.bank, 21.76], [92.55, Y.bank, 24.61], [91.3, Y.bank, 24.256]], seat = C.curve([a3, C.corner(coast, [91.4, 23.5]), a0]);
+  z.ground('Finals deck', 'promenade', C.curve([a0, a1, a2, ...seat.points.slice(0, 2)], true), [], { rock: true }); stripe(z, 'Finals deck joint', 'promenade', seat, .2, -.03);
+  z.face('East sea wall', 'stone', C.curve([a3, a2]), SEA - 1.5, 'right'); z.face('East sea wall', 'stone', C.curve([a0, a1]), Y.bank - .6, 'left');
 }
 
 /** THE ROAD THROUGH THE STANDS: down from the crest of the viaduct's wave between them, under a white portal with the contest's name. */
 function standRoad(z: Zone): void {
   const line = (s: number, n: number): Curve => north(WEST, HEAD, s, n); joint(z, AXIS, 2 * CUT, HEAD);
-  P.ramp(z, 'Stand road', 'concrete', line(AXIS + CUT, AXIS - CUT), { down: 'left', to: Y.bank, steepest: 38, foot: 5, crown: 3.2, coping: false, side: 'stone-pale' });
+  P.ramp(z, 'Stand road', 'poured', line(AXIS + CUT, AXIS - CUT), { down: 'left', to: Y.bank, steepest: 38, foot: 5, crown: 3.2, coping: false, side: 'stone-pale' });
   z.face('Stand road back', 'stone-pale', line(AXIS + CUT, AXIS - CUT), Y.bank, 'right');
   for (const k of [-1, 1]) {
     const q = AXIS + k * 5.3;
     z.box('Portal foot', { top: 'trim', side: 'stone-pale' }, [94.12, q], [1.12, 1.56], Y.second + .8, Y.bank);
+    // (a ride along the stand's wall ends in it, and it has no door: whoever gets in is taken back)
+    z.box('Portal foot floor', { top: 'stone', side: 'stone' }, [94.12, q], [1, 1.44], Y.bank + .1, Y.bank - .1, { visible: false, shadow: false, ward: true });
     z.box('Portal', { top: 'white', side: 'white' }, [94.12, q], [.36, .5], 14.9, Y.second + .78);
   }
   slab(z, 'Portal', 'white', [93.8, 94.4], [AXIS - 5.9, AXIS + 5.9], 16.3, 14.8);
@@ -185,7 +189,9 @@ function overpass(z: Zone): void {
 function southDeck(z: Zone): void {
   // (it ends short of x 86: whoever comes down East road 2 rolls out past it)
   const wide = 2.55, [x, q, half] = [93.72 - 1.5 * wide - .02, 15.2, 1.66], at = (h: number): number => Y.bank + h, E = x + wide / 2, W = x - wide / 2;
-  podium(z, 'Podium', [x, Y.bank, q, 180], wide);
+  // (its third place goes on into the viaduct's pier, and the deck is closed before it as far as the beach ramp: whoever fell between them hung there and never came out)
+  podium(z, 'Podium', [x, Y.bank, q, 180], wide, 1.38);
+  z.ground('Deck end', 'stone', { closed: true, points: [[91.9, 3.14, 16.8], [91.9, 3.14, 16.95], [94.42, 2.8, 17.37], [94.42, 2.8, 16.8]] }, [], { spacing: 1e3 });
   for (const [from, to, low, name] of [[E + 1.25, E, .55, 'Podium step 3'], [W - .7, W, .85, 'Podium step 2']] as const)
     z.loft(name, 'white', C.curve([[from, at(low) + .005, q], [to, at(1.2), q]]), (_, p) => [[half, at(low) - p[1]], [half, 0], [-half, 0], [-half, at(low) - p[1]]], { capPaint: 'white' });
   z.rail(C.curve([[E + 1.6, at(.55), q + half], [E + 1.25, at(.55), q + half], [E, at(1.2), q + half], [W, at(1.2), q + half], [W - .7, at(.85), q + half], [W - wide - .02, at(.85), q + half]]), { bare: true });

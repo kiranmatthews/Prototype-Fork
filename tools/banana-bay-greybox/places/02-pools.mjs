@@ -1,16 +1,16 @@
-// arch · a hole that breathes, off to the right · S S over the first pool · urchin · S S S climbing · BLOW up to the terrace: crab, view · BLOW BLOW · rest · S S L to the cave
+// arch · a hole that breathes, off to the right · S S over the first pool · urchin · S S S climbing · BLOW up to the terrace: view · a step down, crab · BLOW BLOW · rest · left, right, middle over the last pool · L to the cave
 import { COLOR, SEA, curve, smooth, clamp, mix, rand, r3 } from '../coast.mjs';
-import { C, reef, rocks, mouth, sin, cos, max, min, abs, hypot, PI } from '../sea.mjs';
+import { C, reef, rocks, mouth, plume, sin, cos, max, min, abs, hypot, PI } from '../sea.mjs';
 import { frame, loft, lump, tube } from '../shapes.mjs';
-import { land, rows, tide, rgb, over, short, boards } from './01-landing.mjs';
+import { land, rows, tide, rgb, over, short, boards, block, stars } from './01-landing.mjs';
 
 const WET = '#857363', WET2 = '#74645a', TOP = '#e4cda2';
 /** White water that moves cannot glow in this game: so it takes the light everywhere as if it faced the sky, and is a little blue at its foot (`tall` metres to where it is white). */
 const WHITE = (v, tall = 0) => ({ tex: 'solid', color: '#ffffff', normals: v.map((_, i) => i % 3 === 1 ? 1 : 0), colors: v.flatMap((_, i) => i % 3 ? [] : over(rgb('#8fd0e4'), rgb('#ffffff'), tall ? v[i + 1] / tall : 1).map(r3)) });
 /** A soft band of foam about something that stands in the water, `w` by `d` metres. */
-export function froth(k, s, u, w, d = w, { wide = .7, y = SEA + .07, turn = 0 } = {}) {
-  const own = k.seed++, F = frame(k, s, u, y, { turn }), n = 32;
-  loft(k, Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * PI, q = 1 + .03 * sin(3 * a + own) + .02 * sin(5 * a + own * 2), z = wide * (.8 + .3 * sin(4 * a + own * 3) + .2 * sin(7 * a + own)); return [F([cos(a) * w / 2 * q, 0, sin(a) * d / 2 * q]), F([cos(a) * (w / 2 * q + z), 0, sin(a) * (d / 2 * q + z)])]; }), { closed: false, caps: false, color: C.foam, castShadow: false, nm: 'foam' });
+export function froth(k, s, u, w, d = w, { wide = .7, y = SEA + .07, turn = 0, round = 1 } = {}) {
+  const own = k.seed++, F = frame(k, s, u, y, { turn }), n = 32, sq = v => Math.sign(v) * abs(v) ** round; // (`round`: 1 a ring, .55 one with corners)
+  loft(k, Array.from({ length: n + 1 }, (_, i) => { const a = i / n * 2 * PI, q = 1 + .03 * sin(3 * a + own) + .02 * sin(5 * a + own * 2), z = wide * (.8 + .3 * sin(4 * a + own * 3) + .2 * sin(7 * a + own)); return [F([sq(cos(a)) * w / 2 * q, 0, sq(sin(a)) * d / 2 * q]), F([sq(cos(a)) * (w / 2 * q + z), 0, sq(sin(a)) * (d / 2 * q + z)])]; }), { closed: false, caps: false, color: C.foam, castShadow: false, nm: 'foam' });
 }
 /** The dress of a stone or a terrace: a light rounded lip, and under it dark layers. `at(i, r, y)`: corner i of its outline, r times as far out. */
 function strata(k, at, n, y, bottom, body, { lip = .12, step = .75, flare = .16 } = {}) {
@@ -18,13 +18,6 @@ function strata(k, at, n, y, bottom, body, { lip = .12, step = .75, flare = .16 
   for (let j = 0; j < m; j++) { const t = (j + .6) / m, h = mix(y - .3, bottom, t), out = 1 + lip * .4 + t * flare + (j % 2 ? -.05 : .045); rings.push([out - .01, h + step * .16, j], [out + .01, h - step * .16, j]); }
   loft(k, [[1 + lip * .2, y - .24, 0], ...rings].map(([r, h, j]) => Array.from({ length: n }, (_, i) => at(n - 1 - i, r + (rand(own, i, j) - .5) * .06, h))), { caps: false, color: body, nm: 'wet rock' });
   loft(k, [[1 - lip * 1.6, y + .012], [1 - lip * .5, y - .03], [1 + lip * .35, y - .17], [1 + lip * .42, y - .36]].map(([r, h]) => Array.from({ length: n }, (_, i) => at(n - 1 - i, r * wide(n - 1 - i), h))), { caps: false, flat: false, color: TOP, nm: 'rounded edge' });
-}
-/** What he stands on and runs into: a flat top with upright sides down to `low`, all round the outline `pts` ([x, z] about (s, u)). (An outlined `platform` is only a floor: he would walk and swim into it.) */
-function block(k, s, u, y, pts, { low = -1.9, color = TOP, nm = 'stone' } = {}) {
-  const n = pts.length, v = [0, y, 0], ix = [], put = (x, h, z) => v.push(r3(x), r3(h), r3(z)); for (const [x, z] of pts) put(x, y, z); for (const [x, z] of pts) put(x * .99, y - .01, z * .99); for (const [x, z] of pts) put(x * .99, low, z * .99);
-  const area = pts.reduce((q, [x, z], i) => { const [x1, z1] = pts[(i + 1) % n]; return q + x * z1 - x1 * z; }, 0), tri = area < 0 ? (a, b, c) => ix.push(a, b, c) : (a, b, c) => ix.push(a, c, b);
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(0, 1 + i, 1 + j); tri(1 + n + i, 1 + 2 * n + i, 1 + n + j); tri(1 + n + j, 1 + 2 * n + i, 1 + 2 * n + j); }
-  const o = k.p(s, u, 0); return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color, flatShading: true, solidSides: true, edgeGrinding: false, nm });
 }
 /** A stone in the water: he lands on its flat light top. Solid down to the bottom. */
 export function step(k, s, u, y, w = 3.7, d = w, { body = WET, top = TOP, deep = 1.8, foam = true, nm = 'stepping stone' } = {}) {
@@ -35,13 +28,12 @@ export function step(k, s, u, y, w = 3.7, d = w, { body = WET, top = TOP, deep =
 /**
  * A hole the sea breathes through: the white water in it rises and sinks, and throws him up about `up` metres. It throws only who falls onto it, and off common ground
  * he is let down as much as 1.4 m without falling: so the rim he comes over must have solid sides (then .3 m are enough), and whoever just runs on is thrown too.
- * The jet moves as a stage does, but it is made of open cups with no face that looks up: nothing ever stands on it, he flies through. `vent`: a cone of rock round
+ * The jet (see plume) moves as a stage does, but nothing ever stands on it. `vent`: a cone of rock round
  * it, higher on the side he comes from.
  */
 export function breath(k, s, u, y, { up = 5, w = 4.6, tall = up * .6, amp = tall * .24, speed = 2.1, phase = 0, vent = true } = {}) {
-  const own = k.seed++, F = frame(k, s, u, 0), n = 14, v = [], ix = [], cup = (list, jag) => { const o = v.length / 3; list.forEach(([r, h], j) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, q = r * (1 + (rand(own, i, j) - .5) * .12), z = j === list.length - 1 ? (rand(own, i, jag) - .5) * jag : 0; v.push(r3(cos(a) * q), r3(h + z), r3(sin(a) * q)); } }); for (let j = 0; j + 1 < list.length; j++) for (let i = 0; i < n; i++) { const p = o + j * n + i, q = o + j * n + (i + 1) % n; ix.push(p, p + n, q, q, p + n, q + n); } };
-  cup([[.6, -amp - .7], [.64, tall * .4], [.9, tall * .66], [1.5, tall * .84], [2.1, tall * .9]], .5); cup([[.5, tall * .6], [.95, tall * .86], [1.45, tall * 1.02]], .55); cup([[.3, tall * .8], [.75, tall * 1.18]], .6);
-  k.add({ t: 'mover', p: k.p(s, u, y), s: [2, .1, 2], yaw: 0, axis: 'y', amp: r3(amp), speed, phase, vertices: v, indices: ix, ...WHITE(v, tall * .8), nm: 'jet of sea' });
+  const own = k.seed++, F = frame(k, s, u, 0), n = 14;
+  k.add({ t: 'mover', p: k.p(s, u, y), s: [2, .1, 2], yaw: 0, axis: 'y', amp: r3(amp), speed, phase, ...plume(own, tall, clamp(w / 5.2, .9, 1.3), amp + .7), nm: 'jet of sea' });
   const P = [0, -.02, 0], T = [], R = [[.34, .16], [.62, .02], [.86, .1], [1.02, -.2], [1.05, -.8]]; R.forEach(([r, h], j) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI; P.push(r3(cos(a) * r * w / 2), r3(h + (j < 3 ? (rand(own, i, j, 5) - .5) * .16 : 0)), r3(sin(a) * r * w / 2)); } });
   for (let i = 0; i < n; i++) T.push(0, 1 + (i + 1) % n, 1 + i); for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < n; i++) { const p = 1 + j * n + i, q = 1 + j * n + (i + 1) % n; T.push(p, q, p + n, q, q + n, p + n); }
   if (vent) { loft(k, [[.5, y - .6, 0], [.5, y - .02, .5], [.6, y + .02, .5], [.76, y - .32, .34], [1.06, -2.2, 0]].map(([r, h, lip], j) => Array.from({ length: 16 }, (_, i) => { const a = -i / 16 * 2 * PI, q = 1 + (rand(own, i, 7) - .5) * (j < 2 ? .04 : .14); return F([cos(a) * w * r * q, h + lip * smooth((.5 - sin(a)) / 1.1), sin(a) * w * r * q]); })), { caps: false, solid: true, solidSides: true, flat: false, color: WET, nm: 'vent' }); froth(k, s, u, w * 1.4, w * 1.4, { wide: 1.1 }); }
@@ -50,11 +42,9 @@ export function breath(k, s, u, y, { up = 5, w = 4.6, tall = up * .6, amp = tall
 }
 /** Sea anemones, coral heads: soft bright lumps in a pool's shallow edge, [s, u, y, size] each. All of one colour are one part. */
 export function anemones(k, list, color) { for (const [s, u, y, z] of list) for (let i = 0; i < 3; i++) { const a = i * 2.4 + s, r = i ? .62 * z : 0, q = z * [1, .7, .55][i]; lump(k, frame(k, s, u, y), [cos(a) * r, .12 * q, sin(a) * r], [1.1 * q, .95 * q, 1.1 * q], { color, rough: .05, n: 8, m: 4, seed: i, nm: 'anemones' }); } }
-/** Starfish on the rock, [s, u, y, size] each: one part. */
-export function stars(k, list, color = '#ef7a3a') { for (const [s, u, y, z] of list) { const F = frame(k, s, u, y, { turn: s * 40 }), P = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 2 * PI, r = z * (i % 2 ? .34 : 1); return [cos(a) * r, i % 2 ? .1 * z : .03, sin(a) * r]; }); loft(k, [P.map(q => F([q[0], -.1, q[2]])), P.map(q => F(q)), P.map(() => F([0, .26 * z, 0]))], { caps: false, flat: true, color, nm: 'starfish' }); } }
 /** The rim and bank of a pool, laid round over the rock: `at(e, angle)` gives the place `e` metres outside its edge, `rock(s, u)` the height there. `steep`: a hole with upright walls that he falls into, not a pool he walks out of. */
 function pool(k, at, rock, deep, r, steep) {
-  const n = max(18, Math.round(r * 4.4)), list = [[1.5, .03, 0], [.75, .07, .25], [.12, .1, 1], [-.35, -.12, .8], ...(steep ? [[-.35, .5, 0], [-.35, 1, 0]] : [[-1, .42, 0], [-1.9, .8, 0], [-3, 1, 0]])], v = [], ix = [], cs = [], C0 = rgb('#8c7866'), C1 = rgb('#e9d8b8'), C2 = rgb(C.pale), o = at(0, 0), O = k.p(o[0], o[1], 0);
+  const n = max(18, Math.round(r * 4.4)), list = [[1.6, .02, 0], [.8, .13, .25], [.12, .15, 1], [-.35, -.12, .8], ...(steep ? [[-.35, .5, 0], [-.35, 1, 0]] : [[-1, .42, 0], [-1.9, .8, 0], [-3, 1, 0]])], v = [], ix = [], cs = [], C0 = rgb('#8c7866'), C1 = rgb('#e9d8b8'), C2 = rgb(C.pale), o = at(0, 0), O = k.p(o[0], o[1], 0);
   list.forEach(([e, down, light], j) => { for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, near = .5 - .5 * cos(a), E = e < 0 && !steep ? max(e * mix(1, .42, near), -r * .8) : e, [s, u] = at(E, a), top = rock(s, u), y = j < 3 ? top + down : j === 3 ? top - .14 : mix(top - .1, SEA - deep, down), p = k.p(s, u, y); v.push(r3(p[0] - O[0]), p[1], r3(p[2] - O[2])); cs.push(...(y < SEA - .15 ? over(C0, C2, (SEA - .1 - y) / .5) : over(C0, C1, light)).map(r3)); } });
   for (let j = 0; j + 1 < list.length; j++) for (let i = 0; i < n; i++) { const p = j * n + i, q = j * n + (i + 1) % n; ix.push(p, p + n, q, q, p + n, q + n); }
   return k.add({ t: 'mesh', p: O, vertices: v, indices: ix, colors: cs, tex: 'solid', color: '#ffffff', edgeGrinding: false, ...(steep ? { solidSides: true } : {}), nm: 'pool' });
@@ -67,8 +57,7 @@ function whale(k, s, u, turn, z) {
   for (const q of [-1, 1]) loft(k, [[0, 1.5, 1], [2.6, 2.9, .8], [5.4, 2.5, .55], [8, .5, .2]].map(([x, w, h]) => Array.from({ length: 8 }, (_, i) => { const a = i / 8 * 2 * PI; return F([(21.4 + Math.cos(a) * w + x * .22) * z, (8.6 + Math.sin(a) * h + x * .3) * z, q * x * z]); })), o);
   froth(k, s, u, 42 * z, 18 * z, { wide: 1.6, y: .06, turn });
   for (let i = 0; i < 15; i++) { const q = j => rand('ba', i, j), x = mix(-17, 9, q(1)), a = mix(.25, .8, q(2)) * PI, [w, h] = [curve(prof.map(r => [r[0], r[1]]))(x), curve(prof.map(r => [r[0], r[2]]))(x)], r = .5 + q(3) * .9; lump(k, F, [x * z, (Math.sin(a) * h - .85) * z, Math.cos(a) * w * z], [r * 1.5, r, r * 1.5], { color: '#cdbfa6', rough: .16, n: 7, m: 4, seed: i, nm: 'barnacles' }); }
-  const p = F([-12 * z, 6.6 * z, 0]), m = 14, v = [], ix = [], list = [[.8, -5], [.9, 0], [1.2, 4], [2, 6.6], [3.6, 8]]; list.forEach(([r, h], j) => { for (let i = 0; i < m; i++) { const a = i / m * 2 * PI; v.push(r3(cos(a) * r), r3(h + (j === 4 ? rand('wb', i) * 1.2 - .6 : 0)), r3(sin(a) * r)); } }); for (let j = 0; j + 1 < list.length; j++) for (let i = 0; i < m; i++) { const g = j * m + i, q = j * m + (i + 1) % m; ix.push(g, g + m, q, q, g + m, q + m); }
-  k.add({ t: 'mover', p: p.map(r3), s: [2, .1, 2], yaw: 0, axis: 'y', amp: 3.4, speed: 1.2, vertices: v, indices: ix, ...WHITE(v, 5), nm: 'the whale breathes' }); // (up out of its head, and back)
+  k.add({ t: 'mover', p: F([-12 * z, 6.6 * z, 0]).map(r3), s: [2, .1, 2], yaw: 0, axis: 'y', amp: 3.2, speed: 1.2, ...plume(k.seed++, 6.6, 1.9, 4.6), nm: 'the whale breathes' }); // (up out of its head, and back)
 }
 
 /** The same stone, only great: it lies across the way from s0 to s1 and reaches `half` metres to either side. */
@@ -81,16 +70,16 @@ function terrace(k, s0, s1, y, half) {
 export default { id: 'pools', name: 'The Breathing Rocks', spine: [[22, 22], [58, 56], [30, 0], [26, 34], [24, -22]], parts(k, a, b) {
   mouth(k, a - 2, 1.4, { left: 40, right: 30, h: 26, gap: 12.5, clear: 10.5, deep: 10, lintel: 11 });
   // the rock the waves have cut flat, and the pools in it: [where, across, radius, depth, how wide]
-  const STAIRS = [[64, -6.2, 2], [69.4, -8.2, 3.3], [75, -9.8, 4.6]], SIDE = [a + 11, 9, 2.7, 1.4, 1], ONE = [a + 21, -.4, 7.6, 1.2, 1.1], TWO = [a + 48.6, 0, 9.4, 1.4, 1.05], HOLE = [a + 70, 0, 3, 1.5, 1.15], TWIN = [a + 103.4, 0, 13.4, 1.5, .84], POOLS = [SIDE, ONE, TWO, HOLE, TWIN, [a + 35.4, 9.6, 2.4, .8, 1], [a + 61.6, 9, 2.6, .8, 1.1]];
-  const rim = s => 13.8 + 1.6 * sin(s * .19) + 1.1 * sin(s * .43 + 1), cracks = [a + 121.3, a + 130.1, a + 141];
+  const STAIRS = [[64, -6.2, 2], [69.4, -8.2, 3.3], [75, -9.8, 4.6]], SIDE = [a + 11, 9, 2.7, 1.4, 1], ONE = [a + 21, -.4, 7.6, 1.2, 1.1], TWO = [a + 48.6, 0, 9.4, 1.4, 1.05], HOLE = [a + 71.4, 0, 4, 1.5, 1.14], TWIN = [a + 103.4, 0, 13.4, 1.5, .84], LAST = [a + 133.4, .2, 14, 1.4, .54], POOLS = [SIDE, ONE, TWO, HOLE, TWIN, LAST, [a + 35.4, 9.6, 2.4, .8, 1], [a + 61.6, 9, 2.6, .8, 1.1]];
+  const rim = s => 13.8 + 1.6 * sin(s * .19) + 1.1 * sin(s * .43 + 1);
   const bulge = (s0, e) => 1 + .05 * sin(e * 3 + s0) + .035 * sin(e * 5 + s0 * 2), edge = ([s0, u0, r, , wide], e, angle) => { const q = r * bulge(s0, angle) + e; return [s0 + cos(angle) * q, u0 + sin(angle) * q * wide]; };
   const from = ([s0, u0, r, , wide], s, u) => { const x = s - s0, y = (u - u0) / wide; return hypot(x, y) - r * bulge(s0, Math.atan2(y, x)); }, near = (s, u) => POOLS.reduce((q, p) => min(q, from(p, s, u)), 99); // (metres outside a pool's edge)
-  const rock = (s, u) => .78 + .1 * sin(s * .5 + u * .4) + .08 * sin(u * .9 - s * .3) + max(0, -u - 7.2) * .3 - max(0, u - rim(s)) * 1 - .24 * (1 - smooth((s - a - .4 - 1.1 * sin(u * .7) - .5 * sin(u * 1.9)) / 2.6)); // (it rises from a column of the mesh on: else the pools' rims go under there; at the arch it comes up out of the sand)
-  const Y = (s, u) => { let y = rock(s, u); for (const p of POOLS) y = mix(y, SEA - p[3] - .5, smooth((.74 - from(p, s, u)) / 1.1)); for (const c of cracks) { const x = abs(s - c - .2 * u) / (c > a + 137 ? 3.2 : 2.3); y = mix(y, min(y, -.9), (1 - smooth((x - .42) / .95)) * smooth((u + 9) / 5)); } return mix(y, -3, smooth((s - b + 6 + 1.4 * sin(u * .55)) / 7) * (1 - smooth((abs(u) - 9) / 4))); }; // (at the cave it goes down under the water, but only as wide as the cave)
+  const rock = (s, u) => .78 + .1 * sin(s * .5 + u * .4) + .08 * sin(u * .9 - s * .3) + max(0, -u - 7.2) * .3 - max(0, u - rim(s)) * 1 - .3 * (1 - smooth((s - a + .4) / 2.2)); // (it rises from a column of the mesh on: else the pools' rims go under there; at the arch it comes up out of the sand)
+  const Y = (s, u) => { let y = rock(s, u); for (const p of POOLS) y = mix(y, SEA - p[3] - .5, smooth((.74 - from(p, s, u)) / 1.1)); return mix(y, -3, smooth((s - b + 6 + 1.4 * sin(u * .55)) / 7) * (1 - smooth((abs(u) - 9) / 4))); }; // (at the cave it goes down under the water, but only as wide as the cave)
   const grid = 1.7, U = [-19, -16, -13.2, -10.6, ...Array.from({ length: 12 }, (_, i) => -8.9 + i * grid), s => rim(s) - 2.4, s => rim(s) - .9, rim, s => rim(s) + 1.4, s => rim(s) + 5, s => rim(s) + 14];
-  land(k, rows(a - 1, b + 4, [a, ...POOLS.map(p => p[0]), a + 38, a + 92, a + 114, ...cracks, b], { fine: grid, wide: 2.8, reach: 9 }).flatMap((s, i, all) => cracks.some(c => abs(c - s) < 4.4) && all[i + 1] ? [s, (s + all[i + 1]) / 2] : [s]), U, Y, { color: '#ab9580', nm: 'wave-cut rock',
+  land(k, [...rows(a - 1, a + 6.4, [a + 3], { fine: .55 }), ...rows(a + 6.4, b + 4, [a, ...POOLS.map(p => p[0]), a + 38, a + 92, a + 114, a + 122, a + 145, b], { fine: grid, wide: 2.8, reach: 9 }).slice(1)], U, Y, { color: '#ab9580', nm: 'wave-cut rock',
     move: (s, u) => { for (const p of POOLS) { const e = from(p, s, u) - .8; if (abs(e) < grid * .55) return edge(p, .8, Math.atan2((u - p[1]) / p[4], s - p[0])); } return [s, u]; },
-    tint: (s, u, y) => [['#8c7866', .9 * (1 - smooth((near(s, u) - .8) / 2.6))], ['#8c7866', smooth((.45 - y) / .5)], [C.pale, smooth((SEA - .1 - y) / .5)], [COLOR.deep, smooth((-3.4 - y) / 3)], ['#d6c3a4', .6 * smooth((y - 1.1) / 1.2)], [COLOR.sand, 1 - smooth((s - a - 1.2 - 1.3 * sin(u * .7) - .6 * sin(u * 1.9)) / 3.4)]] });
+    tint: (s, u, y) => [['#8c7866', .9 * (1 - smooth((near(s, u) - .8) / 2.6))], ['#8c7866', smooth((.45 - y) / .5)], [C.pale, smooth((SEA - .1 - y) / .5)], [COLOR.deep, smooth((-3.4 - y) / 3)], ['#d6c3a4', .6 * smooth((y - 1.1) / 1.2)], [COLOR.sand, 1 - smooth((s - a - 3 - .9 * sin(u * .42 + .6)) / 1.5)]] });
   for (const p of POOLS) { const [s0, u0, r, deep, wide] = p, q = r * 1.09 + .4; pool(k, (e, angle) => edge(p, e, angle), rock, deep, r, p === SIDE || p === HOLE); k.swim(s0 - q, s0 + q, u0 - q * wide, u0 + q * wide); }
   tide(k, a, b - 8, s => rim(s) + 1.5, { wide: 1.6, second: 3 });
 
@@ -99,15 +88,16 @@ export default { id: 'pools', name: 'The Breathing Rocks', spine: [[22, 22], [58
   // two: stones, short and short; three: stones that climb
   step(k, a + 17.8, -.8, 1.1); step(k, a + 24.2, 1.1, 1.35); k.y(a + 18, 1.1); k.y(a + 25, 1.3); k.y(a + 29, .8); k.y(a + 39, .8);
   step(k, a + 43.6, -.9, 1.3); step(k, a + 49.4, 1.5, 2); step(k, a + 55.2, -.5, 2.7); k.y(a + 43, 1.2); k.y(a + 55.4, 2.6); k.y(a + 59.4, .9); k.y(a + 66, .9);
-  // four: the sea lifts him over the wall; whoever does not trust it climbs the stones on the left
-  breath(k, a + 70, 0, -.2, { up: 7.6, w: 6.4, phase: 2, vent: false }); for (const [s, u, y] of STAIRS) step(k, a + s, u, y, 3.5, 3.5, { foam: false });
-  terrace(k, a + 73.6, a + 90.6, 6, 7.4); k.y(a + 70, 1.6); k.y(a + 74, 6); k.y(a + 90, 6); k.checkpoint(a + 77, -2.4, 6, 'The Breathing Rocks');
-  rocks(k, 'sunnycliff', [[a + 81.6, -15.8, -1, 14, 18, 8, 78, COLOR.rock], [a + 79, 12.2, -2, 14, 14, 9, -84, COLOR.rock], [a + 88, 12.6, -2, 12, 10, 9, -74, COLOR.rock2]]); k.palm(a + 85.4, -5.8, 5.9, { k: 1.15, turn: 30, trunk: true }); k.palm(a + 80, 13.6, 11.6, { k: 1.2, turn: 200 });
+  // four: the sea lifts him over the wall (the hole reaches to the foot of it, as wide as the way: else he stands on its far rim and runs against the wall); whoever does not trust it climbs the stones on the left. The terrace has a lower step in front: from the upper one he sees the two holes
+  breath(k, a + 71.4, 0, -.2, { up: 7.6, w: 8.8, tall: 4.4, phase: 2, vent: false }); for (const [s, u, y] of STAIRS) step(k, a + s, u, y, 3.5, 3.5, { foam: false });
+  terrace(k, a + 73.4, a + 83.2, 6, 7.4); terrace(k, a + 81.4, a + 90.6, 3.4, 6.9); k.y(a + 70, 1.6); k.y(a + 74, 6); k.y(a + 83, 6); k.y(a + 85.4, 3.4); k.y(a + 90, 3.4); k.checkpoint(a + 77, -2.4, 6, 'The Breathing Rocks');
+  rocks(k, 'sunnycliff', [[a + 81.6, -15.8, -1, 14, 18, 8, 78, COLOR.rock], [a + 79, 12.2, -2, 14, 14, 9, -84, COLOR.rock], [a + 88, 12.6, -2, 12, 10, 9, -74, COLOR.rock2]]); k.palm(a + 85.4, -5.2, 3.3, { k: 1.3, turn: 30, trunk: true }); k.palm(a + 80, 13.6, 11.6, { k: 1.2, turn: 200 });
   // five: twice in a row
   breath(k, a + 96.8, 0, -.2, { up: 5.4, phase: 1 }); breath(k, a + 104, 0, -.2, { up: 5.9, phase: 3 }); for (const [s, u, y] of [[93.8, -7.8, 3.2], [99.4, -8.8, 2], [105, -7.8, 2]]) step(k, a + s, u, y, 3.9); k.y(a + 94, 3); k.y(a + 106, 2.8);
-  terrace(k, a + 108.4, a + 119.8, 2.6, 5.4); k.y(a + 110, 2.6); k.y(a + 119.6, 2.6);
-  // and boards to the cave: short, short, long
-  boards(k, a + 122.8, a + 128.6, 2.4, { base: -1.4, low: true }); boards(k, a + 131.6, a + 138.6, 2.4, { base: -1.4, low: true }); k.pennants(a + 138.3, 2.4, { w: 6.4 }); boards(k, a + 143.8, b + 13, [[a + 143.8, 2.4], [b - 6, 2.4], [b + 4, 1.9]], { base: -3, low: b - 6 });
+  terrace(k, a + 106.2, a + 118.8, 2.6, 5.4); k.y(a + 109, 2.6); k.y(a + 118.6, 2.6);
+  // and to the cave: left, right, middle (the first time he has to steer: over bright water), then the long one onto the boards
+  step(k, a + 123.7, -1.9, 2.4, 3.4); step(k, a + 129.7, 1.9, 2.4, 3.8, 3.6); terrace(k, a + 134.6, a + 139.6, 2.4, 2.4); froth(k, a + 137.1, 0, 5.8, 6, { wide: .5, round: .6 }); k.pennants(a + 138.8, 2.4, { w: 4.4 }); k.y(a + 123, 2.4); k.y(a + 139, 2.4);
+  boards(k, a + 144.8, b + 13, [[a + 144.8, 2.4], [b - 6, 2.4], [b + 4, 1.9]], { base: -3, low: b - 6, wet: true });
 
   // the cliff comes forward: round this corner he sees the cave
   rocks(k, 'sunnycliff', [[a + 122.6, -10, -1.4, 10, 12.4, 9.4, 86, COLOR.rock], [a + 119.6, -14.6, -1.4, 13, 16, 9, 24, COLOR.rock2]]);
@@ -120,18 +110,18 @@ export default { id: 'pools', name: 'The Breathing Rocks', spine: [[22, 22], [58
   const grow = list => list.map(([p, angle, z]) => [...edge(p, -.95, angle), SEA + .08, z]), lie = list => list.map(([p, angle, z]) => { const [s, u] = edge(p, 1.3, angle); return [s, u, rock(s, u) + .06, z]; });
   anemones(k, grow([[ONE, 1.2, 1.1], [ONE, -2, .9], [ONE, -.9, 1], [TWO, .8, 1.2], [TWO, -1.4, 1.2], [TWO, 2.2, 1], [TWIN, 1, 1.4], [TWIN, 1.9, 1.2], [TWIN, -.6, 1]]), C.coral); anemones(k, grow([[ONE, 1.6, .8], [ONE, -1.5, 1.1], [TWO, 1.2, .9], [TWO, -.9, .8], [TWO, -2.1, 1], [TWIN, 1.35, 1], [TWIN, 2.3, .9], [TWIN, -1.1, .9]]), '#a77cc0');
   stars(k, lie([[ONE, 2.2, .55], [ONE, -.5, .6], [TWO, 2.6, .6], [TWO, .5, .5], [TWO, -2.5, .5], [HOLE, 2, .6], [SIDE, -2, .5], [TWIN, .7, .6]]));
-  // (thrown up, he lands between 203 and 212 however he presses: the crab waits behind that)
+  // (thrown up, he lands between 203 and 212 however he presses: the crab waits behind that, a step lower and beside the way, else its back fills the picture)
   // what he meets: an urchin and a crab on open rock, crates at the foot of the stairs, on the terraces and on the way back from the first hole
-  k.enemy('spiker', a + 35, -1.6, .8, { range: 2 }); k.enemy('grunt', a + 85.6, .8, 6, { range: 2 }); k.crate(a + 81.6, -3.2, 6, 'multihit'); k.crate(a + 80.6, 3.4, 6); k.crate(a + 81.8, 3.4, 6);
+  k.enemy('spiker', a + 35, -1.6, .8, { range: 2 }); k.enemy('grunt', a + 87, 3.9, 3.4, { range: 1.4 }); k.crate(a + 80.4, -3.2, 6, 'multihit'); k.crate(a + 79.6, 3.4, 6); k.crate(a + 80.8, 3.4, 6);
   k.crate(a + 17.6, 12.2, 4.6); k.crate(a + 18.4, 11.4, 4.6); k.crate(a + 62.4, 3.8, rock(a + 62.4, 3.8) + .05); k.crate(a + 63.6, 3.8, rock(a + 63.6, 3.8) + .05); k.crate(a + 114, 2.4, 2.6); k.crate(a + 115.2, 2.4, 2.6); k.crate(a + 149.4, 2.2, 2.4); k.crate(a + 150.6, 2.2, 2.4);
-  for (const [s, u, y] of [...STAIRS, [93.8, -7.8, 3.2], [99.4, -8.8, 2], [105, -7.8, 2], [24.8, 11.2, 3]]) k.fruit(a + s, u, y);
+  for (const [s, u, y] of [...STAIRS, [93.8, -7.8, 3.2], [99.4, -8.8, 2], [24.8, 11.2, 3]]) k.fruit(a + s, u, y);
   k.side('the hole beside the way', [a + 3, 3, .9], [{ do: 'springs', s: a + 7.4, u: 8.4, jump: true, pads: [[a + 11, 9]], to: a + 17.2, u1: 11.4, y: 4.6 }, { do: 'hop', s: a + 19.6, u: 11.4, to: a + 24.6, u1: 11.2, y: 3 }, { do: 'hop', s: a + 26.4, u: 11, to: a + 30, u1: 6, y: .8 }, { do: 'run', s: a + 34, u: 3 }]);
   k.side('the stairs beside the great hole', [a + 58.8, 4, .9], [{ do: 'run', s: a + 60, u: -1 }, { do: 'hop', s: a + 61.6, u: -3.6, to: a + 63.4, u1: -6, y: 2 }, { do: 'hop', s: a + 65.8, u: -6.9, to: a + 68.8, u1: -8.1, y: 3.3 }, { do: 'hop', s: a + 71.2, u: -8.8, to: a + 74.4, u1: -9.6, y: 4.6 }, { do: 'hop', s: a + 76.4, u: -8.8, to: a + 79.4, u1: -5.2, y: 6 }]);
-  k.side('the stairs beside the two holes', [a + 83.6, -3.2, 6], [{ do: 'hop', s: a + 89.6, u: -5, to: a + 93.2, u1: -7.6, y: 3.2 }, { do: 'hop', s: a + 95.5, u: -8, to: a + 98.7, u1: -8.7, y: 2 }, { do: 'hop', s: a + 101.1, u: -8.6, to: a + 104.3, u1: -7.9, y: 2 }, { do: 'hop', s: a + 106.7, u: -7.3, to: a + 110.6, u1: -3.4, y: 2.6 }]);
+  k.side('the stairs beside the two holes', [a + 85.4, -2.4, 3.4], [{ do: 'hop', s: a + 89.6, u: -5, to: a + 93.2, u1: -7.6, y: 3.2 }, { do: 'hop', s: a + 95.5, u: -8, to: a + 98.7, u1: -8.7, y: 2 }, { do: 'hop', s: a + 101.1, u: -8.6, to: a + 104.3, u1: -7.9, y: 2 }, { do: 'hop', s: a + 106.7, u: -7.3, to: a + 110.2, u1: -3.6, y: 2.6 }]);
 }, route(k, a, b) {
   k.run(a + 13); short(k, a + 13.2, a + 17.4, 1.1, { u1: -.8 }); short(k, a + 19.4, a + 24, 1.35, { u: -.8, u1: 1.1 }); short(k, a + 25.9, a + 30, .8, { u: 1.1, u1: 0 }); k.run(a + 39);
   short(k, a + 39.2, a + 43.2, 1.3, { u1: -.9 }); short(k, a + 45.2, a + 49.2, 2, { u: -.9, u1: 1.5 }); short(k, a + 51, a + 55, 2.7, { u: 1.5, u1: -.5 }); short(k, a + 56.8, a + 61, .8, { u: -.5, u1: 0 });
-  k.run(a + 65); k.springs(a + 65.4, [[a + 70, 0]], a + 76, 6, { fruit: 0 }); k.run(a + 90); k.springs(a + 90.6, [[a + 96.8, 0], [a + 104, 0]], a + 111, 2.6, { fruit: 0 }); k.run(a + 119.8);
-  short(k, a + 119.8, a + 124.4, 2.4); k.run(a + 128.6); short(k, a + 128.6, a + 133.2, 2.4); k.run(a + 138.6); k.hop(a + 138.6, a + 144.6, 2.4); k.run(a + 172);
+  k.run(a + 65); k.springs(a + 65.4, [[a + 70, 0]], a + 76, 6, { fruit: 0 }); k.run(a + 90); k.springs(a + 90.6, [[a + 96.8, 0], [a + 104, 0]], a + 111, 2.6, { fruit: 0 }); k.run(a + 118.6, -1.4);
+  short(k, a + 118.8, a + 123.7, 2.4, { u: -1.5, u1: -1.9 }); short(k, a + 125.2, a + 129.7, 2.4, { u: -1.4, u1: 1.8 }); short(k, a + 131.2, a + 136, 2.4, { u: 1.5, u1: .2 }); k.run(a + 139.4); k.hop(a + 139.5, a + 145.6, 2.4); k.run(a + 172);
   for (const [s, u, y] of [[11, 9, 4.9], [70, 0, 5.4], [96.8, 0, 3.9], [104, 0, 3.9]]) for (const h of [0, 1.3]) k.fruit(a + s, u, y + h); // (over a hole the fruit says: up)
 } };

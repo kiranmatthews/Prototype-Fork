@@ -1,6 +1,6 @@
 import * as C from '../../parkKit/curves';
 import type { Stand, Zone } from '../../parkKit/plan';
-import { BEND, STREET, TOWN, beside, land } from './coast';
+import { BEND, STREET, TOWN, beside, ground } from './coast';
 import { woods } from './props/green';
 import { parking } from './props/harbour';
 import { library, townHall } from './props/houses';
@@ -34,21 +34,22 @@ function hall(z: Zone): void {
 /** The street round the hill, as far as it is seen from the park: trees and lamps along its pavements, parked cars, and what stands behind them. */
 function street(site: Site, z: Zone): void {
   const side = (from: number, to: number, every: number, off: number, k: 'left' | 'right', use: (p: Stand) => void): void => { const n = Math.round((to - from) / every); for (let i = 0; i <= n; i++) use(beside(STREET, from + (to - from) * i / n, off, k)); };
-  const planted = (k: 'left' | 'right', from: number, to: number): void => { side(from, to, 12, 7.4, k, ([x, y, q]) => z.round([x, y, q], 9, x * 13)); side(from + 6, to - 6, 24, 5.2, k, p => site.town.stand('lamp', p)); };
-  planted('right', 324, 408); planted('left', BEND.west + 6, 408); planted('right', 512, 588); planted('left', 512, BEND.east - 4);
-  for (const [from, to, k] of [[338, 404, 'right'], [BEND.west + 8, 408, 'left'], [516, 586, 'right']] as const) site.town.park(...parking(C.lift(C.offset(C.part(STREET, from, to), 4.2, k), TOWN.street - .1), k === 'left' ? 'right' : 'left', { full: .7, seed: Math.round(from) }));
+  // (trees on the town's side only: on the other the hill comes down over the pavement, and there is no room for one before the library's steps)
+  for (const [from, to] of [[324, 408], [512, 524.7], [550, 588]] as const) side(from, to, 12, 7.4, 'right', ([x, y, q]) => z.round([x, y, q], 9, x * 13));
+  for (const [from, to, k] of [[330, 402, 'right'], [518, 582, 'right'], [518, BEND.east - 10, 'left']] as const) side(from, to, 24, 5.2, k, p => site.town.stand('lamp', p));
+  for (const [from, to, k] of [[338, 404, 'right'], [BEND.west + 8, 398, 'left'], [516, 586, 'right']] as const) site.town.park(...parking(C.lift(C.offset(C.part(STREET, from, to), 4.2, k), TOWN.street - .1), k === 'left' ? 'right' : 'left', { full: .7, seed: Math.round(from) }));
   library(z, 'Library', [77, TOWN.street, 152, 2], { bays: 6 });
 }
 
 /** The houses up the valley and on the first slope under the woods, where they are seen between and over what stands before them: [which, x, z, which way it looks]. */
 const FLATS = [['slab flats', -101, 207, 16], ['small flats', -68, 197, 30], ['small flats', 50, 172, 330], ['small flats', 58, 206, 345], ['slab flats', 90, 199, 355]] as const;
-const UPHILL = [['tall villa', -72, 236, 14], ['crossed villa', -38, 236, 356], ['long villa', 34, 226, 12], ['stepped villa', 66, 230, 350]] as const;
+const UPHILL = [['tall villa', -72, 236, 14], ['crossed villa', -38, 236, 356], ['long villa', 34, 226, 12], ['stepped villa', 68, 230, 350]] as const;
 function valley(site: Site, z: Zone): void {
-  const on = (x: number, q: number): number => Math.max(TOWN.street - .1, land(x, q));
+  const on = (x: number, q: number): number => Math.max(TOWN.street - .1, ground(x, q));
   for (const [kind, x, q, faces] of FLATS) site.town.stand(kind, [x, .5, q, faces]);
   // (a terrace lies four and a half metres over the slope eight metres before it)
   for (const [kind, x, q, faces] of UPHILL) { const f = faces * Math.PI / 180; site.town.stand(kind, [x, on(x + Math.sin(f) * 8, q - Math.cos(f) * 8) + 4.5, q, faces]); }
-  for (const [x, q, rise] of [[-122, 196, 11], [-126, 204, 9], [-98, 226, 12], [-76, 210, 10], [-60, 212, 9], [-94, 192, 9], [70, 186, 11], [66, 192, 9], [74, 214, 12], [84, 222, 10], [44, 196, 9]] as const) z.round([x, on(x, q) - .2, q], rise, x * 7);
+  for (const [x, q, rise] of [[-124.5, 196, 11], [-126, 204, 9], [-98, 226, 12], [-76, 210, 10], [-60, 212, 9], [-94, 192, 9], [70, 186, 11], [66, 192, 9], [74, 214, 12], [84, 222, 10], [44, 196, 9]] as const) z.round([x, on(x, q) - .2, q], rise, x * 7);
   woods(z, 'Valley trees', C.curve([[-116, 0, 238], [-60, 0, 246], [0, 0, 236], [60, 0, 242], [92, 0, 228], [106, 0, 248], [60, 0, 270], [0, 0, 284], [-60, 0, 274], [-112, 0, 264]], true), (x, q) => on(x, q) - .5,
     { every: 15, dense: .62, seed: 8, size: [.7, 1.2], clear: (x, q) => UPHILL.some(([, px, pz]) => Math.hypot(x - px, q - pz) < 21) });
 }

@@ -20,6 +20,45 @@ export function merge(into: Surface, from: Surface): Surface {
   return into;
 }
 
+/** Some of a surface's triangles as a surface of their own. */
+export function some(s: Surface, triangles: readonly number[]): Surface {
+  const out = surface(), ids = new Map<number, number>();
+  for (const i of triangles) {
+    let id = ids.get(i);
+    if (id === undefined) {
+      ids.set(i, id = ids.size);
+      out.positions.push(...s.positions.slice(i * 3, i * 3 + 3)); out.normals.push(...s.normals.slice(i * 3, i * 3 + 3)); out.uvs.push(...s.uvs.slice(i * 2, i * 2 + 2));
+    }
+    out.indices.push(id);
+  }
+  return out;
+}
+/** What of a sheet's triangles stands clear of a `lid` that lies over it: all of one, nothing of it, or the pieces that are left where the sheet
+ * goes in under the lid. (The line they are cut along gets corners of its own, which the triangles on both sides of an edge share.) */
+export function above(s: Surface, lid: (at: Point) => number | null): (...corners: [number, number, number]) => [number, number, number][] {
+  const P = s.positions, spot = (k: number): Point => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]], lies = ([x, y, q]: readonly number[]): boolean => { const h = lid([x, y, q]); return h !== null && y < h; };
+  const deep = Array.from({ length: P.length / 3 }, (_, k) => lies(spot(k))), cuts = new Map<string, number>();
+  const cut = (up: number, down: number): number => {
+    const known = cuts.get(`${up} ${down}`); if (known !== undefined) return known;
+    const a = spot(up), b = spot(down), long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), mix = (list: readonly number[], n: number, t: number): number[] => Array.from({ length: n }, (_, j) => list[up * n + j] + (list[down * n + j] - list[up * n + j]) * t);
+    let t = 0, end = 1; for (let n = 0; n < 16; n++) { const half = (t + end) / 2; if (lies(mix(P, 3, half))) end = half; else t = half; }
+    let k = P.length / 3; // (a centimetre from a corner it is that corner)
+    if (t * long < .01) k = up; else if ((1 - t) * long < .01) k = down; else { const own = [mix(P, 3, t), mix(s.normals, 3, t), mix(s.uvs, 2, t)]; P.push(...own[0]); s.normals.push(...own[1]); s.uvs.push(...own[2]); }
+    cuts.set(`${up} ${down}`, k); return k;
+  };
+  return (...corners) => {
+    const low = corners.filter(k => deep[k]).length; if (!low) return [corners]; if (low === 3) return [];
+    const first = corners.findIndex(k => deep[k] === (low === 1)), [p, q, r] = [0, 1, 2].map(j => corners[(first + j) % 3]); // (the one that is alone on its side)
+    const left: [number, number, number][] = low === 1 ? [[cut(q, p), q, r], [cut(q, p), r, cut(r, p)]] : [[p, cut(p, q), cut(p, r)]];
+    return left.filter(([a, b, c]) => a !== b && b !== c && a !== c);
+  };
+}
+/** A sheet without what of it goes in under a `lid`. */
+export function standing(s: Surface, lid: (at: Point) => number | null): Surface {
+  const over = above(s, lid), left: number[] = []; for (let k = 0; k < s.indices.length; k += 3) for (const t of over(s.indices[k], s.indices[k + 1], s.indices[k + 2])) left.push(...t);
+  return some(s, left);
+}
+
 type V3 = [number, number, number];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -87,6 +126,8 @@ export interface WallOptions {
   steepest?: Along;
   /** Painted bands from the lip down, in metres of wall, before the rest of it. */
   bands?: readonly number[];
+  /** Where something lies over the wall, a floor or another wall: how high it is there, or null. The wall ends in it: on a ridden wall the board feels that wall alone, and would roll on through the floor, or in under it. */
+  lid?: (at: Point) => number | null;
   name?: string;
 }
 export interface Wall {

@@ -274,8 +274,17 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     group.traverse(object=>{
       const mesh=object as THREE.SkinnedMesh;if(!mesh.isMesh)return;
       diagnostic.meshes++;mesh.castShadow=true;mesh.receiveShadow=true;
-      // Rest-pose bounds of imported skins otherwise cull raised feet/head.
-      if(mesh.isSkinnedMesh){diagnostic.skinnedMeshes++;instanceSkeletons.add(mesh.skeleton);mesh.frustumCulled=false;}
+      // Rest-pose bounds of imported skins would cull raised feet/head: four times the rest pose holds every
+      // pose (the frog's leap fills three), so a creature goes undrawn only when it is out of sight altogether.
+      if(mesh.isSkinnedMesh){
+        diagnostic.skinnedMeshes++;instanceSkeletons.add(mesh.skeleton);
+        let reach=mesh.geometry.userData.poseReach as THREE.Sphere|undefined;
+        if(!reach){
+          group.updateMatrixWorld(true);mesh.computeBoundingSphere();
+          reach=mesh.boundingSphere!.clone();reach.radius*=4;mesh.geometry.userData.poseReach=reach;
+        }
+        mesh.boundingSphere=reach.clone();mesh.frustumCulled=reach.radius>0;
+      }
       const copy=(source:THREE.Material):THREE.Material=>{
         let result=materialCopies.get(source);if(result)return result;
         result=source.clone();result.userData.shared=false;

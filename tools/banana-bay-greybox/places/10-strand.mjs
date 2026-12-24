@@ -1,7 +1,7 @@
-// The Strand. pop (no button) · ollie · rail or rolling boards · ollie · crates in a row · S S LONG · sand
+// The Strand. pop (no button) · ollie · rail or rolling boards · ollie · crates in a row · the rope over the channel (off the board) · S to the left · S to the right · LONG · sand
 import { CatmullRomCurve3, LineCurve3, Vector3 } from 'three';
 import { COLOR, SEA, mix, curve, smooth } from '../coast.mjs';
-import { DEG, TAU, frame } from '../shapes.mjs';
+import { DEG, TAU, frame, leanpalm } from '../shapes.mjs';
 import { C, W, stream, reef, rocks, palms, wall, pop } from '../sea.mjs';
 import { wedge } from '../recipes/board.mjs';
 
@@ -32,12 +32,13 @@ export function sands(k, S, U, Y, { nm = 'beach', foam = true } = {}) {
  * Unseen solid sides under `decks` over water (what `walk` gives back), all in one part. Without them a swimmer who holds the middle of the way gets in under
  * the boards, where the faces at both ends keep him; with them his hands catch at the sides as well, and one tap of Jump lifts him out anywhere. The top must
  * lie within a hand of the boards all along (they are a curve through their points): under a wave of the deck he would hang there and not get up. They stop him
- * from outside only: whoever steps off the boards is not pushed in under them.
+ * from outside only: whoever steps off the boards is not pushed in under them. `under`: how far below each deck its sides end; more under a wavy one, whose
+ * boards follow the curve only roughly (where the sides came up through them they stopped him dead).
  */
-export function skirts(k, decks, { foot = -2.7, nm = 'deck sides (solid)' } = {}) {
-  const o = decks[0].p, v = [], ix = []; for (const { p, pts, w } of decks) {
+export function skirts(k, decks, { foot = -2.7, under = [], nm = 'deck sides (solid)' } = {}) {
+  const o = decks[0].p, v = [], ix = []; for (const [i, { p, pts, w }] of decks.entries()) { const low = under[i] ?? .04;
     const P = pts.map(q => new Vector3(q[0] + p[0], (q[3] ?? 0) + p[1], q[1] + p[2])), c = P.length > 2 ? new CatmullRomCurve3(P, false, 'centripetal', .5) : new LineCurve3(...P), n = max(1, round(c.getLength() / 1.6)), m = v.length / 3, quad = (...q) => { const [a, b, d, e] = q.map(i => m + i); ix.push(a, b, d, a, d, e); };
-    for (let i = 0; i <= n; i++) { const q = c.getPointAt(i / n), t = c.getTangentAt(i / n), l = hypot(t.x, t.z), x = -t.z / l * (w / 2 - .05), z = t.x / l * (w / 2 - .05); for (const [e, h] of [[-1, q.y - .04], [1, q.y - .04], [1, foot], [-1, foot]]) v.push(...[q.x + e * x - o[0], h - o[1], q.z + e * z - o[2]].map(r => round(r * 1000) / 1000)); }
+    for (let j = 0; j <= n; j++) { const q = c.getPointAt(j / n), t = c.getTangentAt(j / n), l = hypot(t.x, t.z), x = -t.z / l * (w / 2 - .05), z = t.x / l * (w / 2 - .05); for (const [e, h] of [[-1, q.y - low], [1, q.y - low], [1, foot], [-1, foot]]) v.push(...[q.x + e * x - o[0], h - o[1], q.z + e * z - o[2]].map(r => round(r * 1000) / 1000)); }
     for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) quad(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j); quad(0, 3, 2, 1); quad(n * 4, n * 4 + 1, n * 4 + 2, n * 4 + 3); }
   return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color: COLOR.post, invisible: true, solidSides: true, edgeGrinding: false, nm });
 }
@@ -65,6 +66,11 @@ function cheeks(k, lip, y, { rise = 3, arc = 60, half = 1.5, deck = 1.5, len = 9
     for (let i = 0; i + 1 < n; i++) for (let j = 0; j < 4; j++) quad(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j); quad(3, 2, 1, 0); quad(n * 4 - 4, n * 4 - 3, n * 4 - 2, n * 4 - 1); }
   return k.add({ t: 'mesh', p: o, vertices: v, indices: ix, tex: 'solid', color: COLOR.board2, solidSides: true, edgeGrinding: false, nm: 'cheeks of the pop pipe' });
 }
+/** A kicker that looks like one: the wedge of the recipes with a cheek on each side and a dark lip. `u`: how far beside the way. */
+function kicker(k, s, y, { u = 0, w = 5.6, rise = .7, len = 3 } = {}) {
+  const at = Object.assign(Object.create(k), { p: (q, v, h) => k.p(q, v + u, h) }); wedge(at, s, y, { w, rise, len, color: COLOR.pipe });
+  k.beams([...[-1, 1].map(q => [at.p(s - len - .1, q * (w / 2 + .06), y + .02), at.p(s + .08, q * (w / 2 + .06), y + rise + .04), .15]), [at.p(s - .02, -w / 2, y + rise - .08), at.p(s - .02, w / 2, y + rise - .08), .11]], { color: '#4f3a2c', nm: 'cheeks and lip of the kicker' });
+}
 /** Lines for such a grid: from p to q in steps of about d. */
 export const lines = (...spans) => spans.flatMap(([p, q, d], i) => { const n = max(1, round((q - p) / d)); return Array.from({ length: n + (i === spans.length - 1 ? 1 : 0) }, (_, j) => p + (q - p) * j / n); });
 
@@ -82,30 +88,34 @@ export default { id: 'strand', name: 'The Strand', spine: [[52, 0], [40, -60], [
     return y - 1.8 * between(s, a + 21.2, a + 33.9, 1.7) * smooth((8.4 - abs(u)) / 3.2);
   };
   sands(k, lines([a - 10, a + 20, 3], [a + 20, a + 45, 1.6], [a + 45, a + 96, 3], [a + 96, a + 110, 3.5]), s => [-62, -50, -42, -36, -30, -25, -21, -17.5, -14.5, -12, -10, -8.4, -7.2, -5.6, -3, 0, 3, 5.6, 7.2, 8.4, 10, 12, 14.5].concat([18, 23, 29, 36, 46].map(u => 14.5 + (u - 14.5) * slack(s))), ground);
-  k.swim(a + 30, a + 108, -40, 28); k.fence(a - 3, a + 108, 1, { u: [[a - 3, 8], [a + 4, 14], [a + 34, 14.5], [a + 38, 10.6], [a + 51, 10.4], [a + 58, 8.9], [a + 70, 9.4], [a + 79, 10.6], [a + 93, 10.6], [a + 100, 13.5]] }); k.fence(a - 3, a + 108, -1, { u: [[a - 3, 8], [a + 4, 13], [a + 92, 14.5], [a + 102, 22]] });
+  k.swim(a + 30, a + 108, -40, 28); k.fence(a - 3, a + 108, 1, { u: [[a - 3, 8], [a + 4, 14], [a + 34, 14.5], [a + 38, 10.6], [a + 48, 9.6], [a + 55, 7.6], [a + 70, 7.4], [a + 77, 8.2], [a + 81, 6.6], [a + 90, 6.8], [a + 94.5, 10.4], [a + 100, 13.5]] }); k.fence(a - 3, a + 108, -1, { u: [[a - 3, 8], [a + 4, 13], [a + 92, 14.5], [a + 102, 22]] });
   wall(k, a - 4, b + 26, { u: [[a, 14], [a + 22, 40], [a + 90, 56], [b, 64]], h: [[a, 20], [a + 30, 24], [b, 26]], back: true, green: .5 });
   stream(k, a - 3.8, a + 5.8, (s, u) => ground(s, u), { l: [[a - 3.8, -2.6], [a - 1.6, -3.3], [a + .4, -2.4], [a + 2.2, 1], [a + 3.6, 6], [a + 4.8, 11.5], [a + 5.8, 16.7]], r: [[a - 3.8, 3], [a - 1.6, 5.4], [a + .6, 9], [a + 2.6, 13], [a + 4.2, 15.6], [a + 5.8, 16.8]], cuts: 14, step: .6, color: '#a9e3e2' }); // the flume's water runs out over the sand and off to the sea
   // the ride: boards, the pipe that throws him by itself, boards, and then a rail or a rolling deck through the bend
-  k.y(a - 3.6, 1.86); W(k, a + 5, a + 21.9, [[a + 5, 1.84], [a + 21.9, 2]], { w: 8, base: -.6, ends: [0, 1] }); pop(k, a + 23.4, 2, { len: 10 }); cheeks(k, a + 23.4, 2, { len: 10 }); const decks = [W(k, a + 33.1, a + 46, 2, { w: 8, base: -1 })]; wedge(k, a + 46, 2.02, { w: 6.4, rise: .7, color: COLOR.pipe });
-  decks.push(W(k, a + 50.4, a + 67, [[a + 50.4, 1.8], [a + 53, 1.8], [a + 56.4, 2.8], [a + 59.6, 2.1], [a + 62.4, 2.7], [a + 65, 2.2], [a + 67, 2.2]], { u: -.6, w: 6.4, base: -2.6 })); wedge(k, a + 67, 2.2, { w: 5.2, rise: .7, color: COLOR.pipe });
+  // (`s`: the rolling deck is .65 thick. The game sets a slab under each edge of it, .4 of that lower, and in a thinner one it stood up out of the rising boards and stopped him)
+  k.y(a - 3.6, 1.86); W(k, a + 5, a + 21.9, [[a + 5, 1.84], [a + 21.9, 2]], { w: 8, base: -.6, ends: [0, 1] }); pop(k, a + 23.4, 2, { len: 10 }); cheeks(k, a + 23.4, 2, { len: 10 }); const decks = [W(k, a + 33.1, a + 46, 2, { w: 8, base: -1 })]; kicker(k, a + 46, 2.02, { w: 6.4 });
+  decks.push(W(k, a + 50.4, a + 67, [[a + 50.4, 1.8], [a + 53.4, 2.05], [a + 56.8, 2.7], [a + 60, 2.15], [a + 63, 2.6], [a + 65.4, 2.2], [a + 67, 2.2]], { u: -.6, w: 6.4, base: -2.6, s: [6.4, .65, 16.6] })); kicker(k, a + 67, 2.2, { u: -.6, w: 5.2 });
   const R = rail(a), bar = curve(R); k.rail(R[0][0], R.at(-1)[0], R, { u: 3.5, color: COLOR.pipe }); k.beams([41.5, 48.2, 53.8, 59.4, 65, 69.8].map(q => [k.p(a + q, 3.5, -2.8), k.p(a + q, 3.5, bar(a + q) - .08), .13]), { nm: 'rail post' });
+  kicker(k, a + 40.9, 2.02, { u: 3.5, len: 3.4, rise: .78, w: .9 }); // (a kicker up to the rail: it shows the way, and whoever runs along the edge of the boards does not trip over the bare end)
   // the spit: boards over the sand, a row of crates to ride through
   decks.push(W(k, a + 71.4, a + 94, 2, { w: 8.4, base: -.4 })); for (const [q, u] of [[78, -.3], [80, .3], [82, -.3], [84, .3]]) k.crate(a + q, u, 2); k.checkpoint(a + 88.5, -2.4, 2, 'The Strand');
-  // over the channel to the bones
-  decks.push(W(k, a + 96.8, a + 104.4, 2.1, { w: 5.6, base: -2.6 }), W(k, a + 107.2, a + 115, 2.3, { w: 5.6, base: -2.6 })); k.pennants(a + 114.9, 2.3, { w: 5.6 }); skirts(k, decks);
+  // Over the channel to the bones: a rope first, because it takes him off his board (a ladder or a net does not), and nobody gets through the bones on wheels; then a deck to the left, one to the right
+  k.swing(a + 97.1, 0, 2, { wide: 6.2 });
+  decks.push(W(k, a + 102.4, a + 107.2, 2.1, { u: -1.4, w: 5.6, base: -2.6 }), W(k, a + 110, a + 115, 2.3, { u: 3, w: 5.2, base: -2.6 })); k.pennants(a + 114.9, 2.3, { u: 3, w: 5.2 }); skirts(k, decks, { under: [, .12] });
   // big things: the rock he rides round, a ship at anchor behind it, huts and palms on the land side
-  rocks(k, 'bayrock', [[a + 65, 19, -2.6, 27, 15, 18, 60, COLOR.rock2], [a + 79, 24, -3, 20, 12, 15, 150, COLOR.rock], [a + 58, 40, -3, 30, 26, 24, 100, COLOR.rock2], [a + 25, 34, -3, 29, 22, 22, 40, COLOR.rock2]]); palms(k, 12, [[a + 62, 18, 1.4, 200], [a + 68, 20, 1.1, 100]]); palms(k, 21, [[a + 58, 40, 1.5, 160]]); palms(k, 17.6, [[a + 25, 34, 1.4, 200]]);
+  rocks(k, 'bayrock', [[a + 85.6, 10.6, -1.6, 10, 9.4, 8, 75, COLOR.rock], [a + 64, 17.4, -2.6, 27, 15, 18, 60, COLOR.rock2], [a + 79, 24, -3, 20, 12, 15, 150, COLOR.rock], [a + 58, 40, -3, 30, 26, 24, 100, COLOR.rock2], [a + 25, 34, -3, 29, 22, 22, 40, COLOR.rock2]]); palms(k, 12, [[a + 62, 18, 1.4, 200], [a + 68, 20, 1.1, 100]]); palms(k, 21, [[a + 58, 40, 1.5, 160]]); palms(k, 17.6, [[a + 25, 34, 1.4, 200]]);
+  leanpalm(k, a + 16.4, -8.8, ground(a + 16.4, -8.8), { ds: 2, du: 3.8, h: 8.6, crown: 1.35, r: .68, bend: .75 }); leanpalm(k, a + 32, 13.4, ground(a + 32, 13.4), { ds: 5.6, du: -3.6, h: 5.2, crown: 1.3, r: .62, bend: .8 }); // (one over the first boards, one out over the lagoon: what comes after the pipe shows piece by piece)
   k.model('crowncargolighter', a + 41, 15.6, -.7, [7.4, 12.4, 18.6], { turn: 100, color: COLOR.hull });
   palms(k, ground, [[a + 7, -15.6, 1.6, 10], [a + 15, 16.4, 1.3, 190], [a + 27, -15.6, 1.4, 20], [a + 44, -16.6, 1.7, 0], [a + 55, -17, 1.5, 20], [a + 72, -16.4, 1.6, 20], [a + 84, -17, 1.8, 10], [a + 88, 13, 1.4, 190]]);
   k.hut(a + 60, -21, ground(a + 60, -21) - .3, { kind: 'trialsv2crabshack', k: 1.5, turn: 30 }); k.hut(a + 78, -23, ground(a + 78, -23) - .3, { kind: 'treehousecrabshack', k: 1.35, turn: 40 });
-  k.model('kookterrace', a + 20, -11, ground(a + 20, -11), 1, { turn: 30, color: C.yellow }); k.model('kookterrace', a + 12, 9.8, ground(a + 12, 9.8), 1, { turn: -50, color: C.teal }); k.model('kookterrace', a + 83, 8.4, ground(a + 83, 8.4), 1, { turn: -40, color: C.red }); k.greens(a, a + 92, -28, -15, ground, { n: 20 });
-  reef(k, a + 98, b + 2, 12, 26, { n: 6, h: 2.6 });
+  k.model('kookterrace', a + 20, -11, ground(a + 20, -11), 1, { turn: 30, color: C.yellow }); k.model('kookterrace', a + 12, 9.8, ground(a + 12, 9.8), 1, { turn: -50, color: C.teal }); k.model('kookterrace', a + 75, -10.4, ground(a + 75, -10.4), 1, { turn: 40, color: C.red }); k.greens(a, a + 92, -28, -15, ground, { n: 16 });
+  reef(k, a + 98, b + 2, 12, 26, { n: 5, h: 2.6 });
   // crabs on the sand beside the way, each with something behind it
   k.enemy('grunt', a + 28.5, -10, ground(a + 28.5, -10), { range: 2 }); k.crates(a + 32.6, -10.2, ground(a + 32.6, -10.2), 2, 1); k.crate(a + 34, -10.4, ground(a + 34, -10.4));
   k.enemy('grunt', a + 84, -8.6, ground(a + 84, -8.6), { range: 2.4 }); k.crates(a + 88.4, -8.8, ground(a + 88.4, -8.8), 2, 2);
 }, route(k, a) {
   k.do({ do: 'cruise', s: a + 2, to: a + 21, how: 'up', board: true }); k.do({ do: 'pop', lip: a + 23.4, out: a + 31.6, board: true }); k.arc(a + 46, a + 50.4, 2.1, 1.8, { u1: -.5 }); k.do({ do: 'leap', s: a + 46, to: a + 50.4, y: 1.8, how: 'tap', board: true });
   k.do({ do: 'cruise', s: a + 51, to: a + 63, how: 'up', board: true }); k.arc(a + 67, a + 71.4, 2.4, 2); k.do({ do: 'leap', s: a + 67, to: a + 71.4, y: 2, how: 'tap', board: true }); k.trail(a + 47, a + 68, s => curve(rail(a))(s) - .2, { u: 3.5, gap: 3 });
-  k.run(a + 84); k.hop(a + 94, a + 98, 2.1); k.run(a + 104); k.hop(a + 104.4, a + 108.4, 2.3); k.run(a + 114.6); k.hop(a + 115, a + 122.4, .6, { double: true });
-  k.side('the rail over the lagoon', [a + 34.5, 1, 2], [{ do: 'grind', s: a + 41, to: a + 70.4, u: 3.5, board: true }, { do: 'run', s: a + 84 }]);
+  k.run(a + 84); k.ropes(a + 94, [a + 97.1], a + 104, 2.1, { u1: -.4 }); k.run(a + 106.4, .6); k.hop(a + 107.2, a + 111.4, 2.3, { u: .8, u1: 2 }); k.run(a + 114.6, 2.4); k.hop(a + 115, a + 122.2, .2, { u: 2.4, u1: 1, double: false });
+  k.side('the rail over the lagoon', [a + 34.5, 1, 2], [{ do: 'grind', s: a + 41, to: a + 70.4, u: 3.5, board: true }, { do: 'run', s: a + 84, u: 0 }]);
 } };
