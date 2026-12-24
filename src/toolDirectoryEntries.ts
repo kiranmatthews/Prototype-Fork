@@ -63,6 +63,7 @@ for (const [id, name, description] of [
   ['flats', 'Flats & Pipes', 'Skate transitions, quarter pipes, rails and vert traversal.'],
   ['jungle-cup', 'Jungle Cup', 'Competition skating, balance, tricks and park camera tuning.'],
   ['waterpark', 'Waterpark', 'Loops, pipes, transfers and water hazards.'],
+  ['low-road-coast', 'Low Road', 'Experiment: downhill at speed on three roads (Coast, then Canyon and Forest in the MENU). Tuck, slide, and stay on.'],
 ]) entries.push({ name, description, category: 'Playable labs & test courses', path: `?playtest&level=${id}`, source: 'src/level.ts' });
 entries.push(
   { name: 'Golf Cart Garage', description: 'Five modular low-poly carts, interchangeable drivers, colour palettes, drifting, collisions and damage.', category: 'Labs & studios', path: 'golf-cart-lab.html', source: 'src/golf-cart/lab.ts' },

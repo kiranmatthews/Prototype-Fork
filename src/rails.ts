@@ -188,23 +188,20 @@ export class Rail {
     return Math.sqrt(x*x+y*y+z*z);
   }
 
-  // Closest point on the polyline to `pos`, as arc length + tangent.
+  // Closest point on the polyline to `pos`, as arc length + tangent. Only the
+  // place found becomes objects: a road's edge has a thousand segments.
   closest(pos: THREE.Vector3): RailSample {
-    let best: RailSample | null = null;
-    const tmp = new THREE.Vector3();
+    let nearest = 0, along = 0, distance = Infinity;
     for (let i = 0; i < this.segLengths.length; i++) {
-      const a = this.points[i];
-      const dir = this.segDirs[i];
-      const len = this.segLengths[i];
-      tmp.copy(pos).sub(a);
-      const along = THREE.MathUtils.clamp(tmp.dot(dir), 0, len);
-      const point = a.clone().addScaledVector(dir, along);
-      const distance = point.distanceTo(pos);
-      if (!best || distance < best.distance) {
-        best = { t: this.cumLengths[i] + along, point, tangent: dir.clone(), distance };
-      }
+      const a = this.points[i], d = this.segDirs[i];
+      const on = THREE.MathUtils.clamp((pos.x-a.x)*d.x + (pos.y-a.y)*d.y + (pos.z-a.z)*d.z, 0, this.segLengths[i]);
+      const x = a.x + d.x*on - pos.x, y = a.y + d.y*on - pos.y, z = a.z + d.z*on - pos.z;
+      const far = Math.sqrt(x*x+y*y+z*z);
+      if (i > 0 && !(far < distance)) continue;
+      nearest = i; along = on; distance = far;
     }
-    return best!;
+    const tangent = this.segDirs[nearest].clone();
+    return { t: this.cumLengths[nearest] + along, point: this.points[nearest].clone().addScaledVector(tangent, along), tangent, distance };
   }
 
   /** Same baked-segment distance as closest(), without allocating a sample

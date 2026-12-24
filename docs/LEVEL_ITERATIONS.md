@@ -19964,3 +19964,88 @@ The second step of the same brief. The first complete version stood on `main` fr
 - **The guide** ([layout](BANANA_BAY_GREYBOX.md)) has the new rules, the places, and what is worth knowing before one moves something.
 - **Failing on `main` in the same way without this work, and left alone:** `tools/test-crab-carcass.mjs`.
 - **Not judged:** nobody has played it by hand yet.
+
+## 2026-12-23 — Low Road: riding downhill at speed, an experiment on three borrowed roads
+
+**First playable took 62 minutes** (00:39–01:41 UTC: the Coast road as a greybox, with the ride, the slide, the fall and the camera). Scenery, the other two roads, the poses, traffic, sound and eight rounds of review took it to about fifteen and a half hours.
+
+- **Brief:** the owner likes *Low Sun*, a browser game by another maker, and asked to see its levels and its riding ported into this game and hybridised: our rider, controls and rules, with its tuck, its hand-down slides and the way a rider is thrown when he leaves the edge. An experiment; roads of our own would be drawn before any of it ships.
+- **Levels:** `low-road-coast`, `low-road-canyon` and `low-road-forest`, off-campaign. Coast's bends, grades and ground come from the other game's own figures. For Canyon and Forest only its start-screen drawing was at hand; bends and grades were worked out from that, and everything beside those two roads is ours. [docs/LOW_ROAD.md](LOW_ROAD.md) says what has to be replaced.
+- **Riding:** no new button. The stick forward is the tuck, any brake at speed is the slide, a tap tightens the line. It is a mode of the level (`downhill` in the level data) with constants of its own in [`src/downhill/ride.ts`](../src/downhill/ride.ts). `src/tuning.ts` is untouched and no other level reads any of it.
+- **Hybrid:** slides, close shaves and a spun golf cart are tricks in the ordinary combo, and staying in the tuck carries it from one to the next, as a manual does on the flat. Over a drop costs one attempt and returns him to the checkpoint, already rolling; beside the road he tumbles and gets up. Fruit, crates, checkpoints, the trial clock, a crystal, grindable guardrails and the gate are the game's own.
+
+**What testing changed.**
+
+- The first slides never let go of the bend, so one was as good as ten. Now each bend pays once.
+- A rider thrown at a guardrail was bounced back onto the road. He is now carried over it.
+- A scripted rider who holds the stick forward and never brakes was thrown in the first hairpin of Coast and of Canyon, and nothing there told a player that a brake helps. SLOW is painted on the asphalt before the bends that want one: whoever brakes for it finds out what a brake does.
+- He stopped dead on the finish line from full speed. Now the clock stops there and he slides to a stand behind it before the game takes him away. Nothing behind the line can take the run from him.
+- The gate's warp pad was invisible here and still solid, so whoever crossed the middle of the line rode up over half a metre of nothing.
+- The camera went through carts that had just gone by, and a cart coming in his own lane was hidden behind him half the time. The lens now steps aside.
+- The broken edge of the asphalt could be ground for one piece of the road, 84 m, and threw him at the joint. It is one line now.
+- Carts drove into one another when he stood in their lane, through roadworks, crates and the ends of the guardrails, and over him when he lay in front of one. They now go round what stands in the road, one at a time where only one can get by, keep two metres apart, and stop for him however he comes to be in their way.
+- After most falls the road went on taking him for a rider, so the next cart ran him over on his own feet. Leaning on the side of a cart threw him, rolling up behind one stopped him dead, and after being struck the stick drew his body back through it. A cart now only throws whoever really hits it.
+- From one slide into the other, as in an S-bend, the glove he had on the road was let go of in one step, 0.38 m from where it was: out of reach of his arm it had been sent up to 13 m under the road. The pose test had ridden one order of the two slides, with one pause between them and one foot in front. It rides all of them now.
+- An ollie off the guardrail took his head out of the picture for a third of a second, just as he reached Canyon's crystal. The camera goes up and down with him now, and the road tests hold his head in the frame.
+
+**Played by scripted riders** on the real `Player` and `Level`, with human delay and noise:
+
+| Rider | Gets down | Falls | Takes on Coast, in Canyon, in Forest |
+|---|---|---|---|
+| A good one, five rides a road | always | one, in three of the fifteen rides | 46 to 52 s, 64 to 69 s, 66 to 72 s |
+| A careful one, five rides a road | always | none to two | 65 to 69 s, 88 to 97 s, 97 to 106 s |
+| One who finds the brake late, four rides a road | always | one to six | 56 to 64 s, 74 to 80 s, 75 to 100 s |
+| One who never brakes, four rides a road | never in Canyon, once on Coast, always in Forest | seven to ten in Forest | |
+
+**Shared code.** Every other level is meant to stay as it was. Three things found late show how easily that slips:
+
+- Where he meets a wall, `softSkateImpact` had been given its own default limit as an explicit argument. `parkImpacts.ts` tells an argument from none, so walls no longer let him glance off, in any level. No Low Road check could see it; `npm run check:motu-greybox` did, after merging `main`. The call is `main`'s again.
+- A new haze height (`atmosphere.hazeElevation`) was written into every atmosphere the editor makes custom, and then no longer followed the sky. It is written now only where somebody sets it.
+- From a ride straight into the editor of another level, the wind of the road went on and its dust stayed in the picture.
+
+After that three readers went through every changed line of the shared files, and 52 other levels were ridden the same way on `main` and on this branch: 3,998 steps each, with jumps, grabs, spins and sixteen fast rolls into whatever was in the way. He and every joint of him are in the same place at every step. (Beach Street's wind is random, so there even two rides on `main` differ. Given the same random numbers it is the same too.) After the later merges 25 of them were ridden once more, with the same result.
+
+`Rail.closest` (`src/rails.ts`) makes one sample a call instead of one for every segment, with the same answers bit for bit. A body thrown down a hillside lies on it instead of sinking in (`src/character/bailScenery.ts`, `fastRagdollNarrowphase.ts`), only on the smooth ground of a level with a `downhill` road.
+
+Checks:
+
+- **Automatic.** `npm run check:low-road` (six parts), `check:levels`, `check:motu-greybox`, `check:shore-walls` and `npm run build` pass on the newest `main`. Before its last two merges `check:editor-roundtrip` and 73 of 74 older checks of the shared code and of the parks passed as well (the 74th is `test-shore-thing`, below). `npm run check:release`: 964,708,608 bytes in 3,693 files.
+- **Browser.** The production build in headless Chromium at 1920 × 1080, opened through the menu: all three roads from the start to the results, with Retry, Continue and the pause screen, a run on Coast's clock to its time and medal, a Game Over answered with yes and with no, and from the middle of a slide into the editor of another level, which is silent and shows no dust. No console errors. Both stances of the tuck and of the slides were looked at in pictures.
+- **Not judged.** Nobody has ridden it by hand, and nobody has listened to it: the sounds are measured, not heard. The new trick names are in English only. The river in Canyon stands still.
+- **Failing on `main` as well.** `test-gameplay-animation-lifecycle`, `test-footstep-audio`, `test-course-edge-policy bryce-canyon`, `test-blockworks-edge-grinding`, `test-shore-thing`, `test-bonus-departure`, `test-motu-beach` (thrown on the ordinary way over the volcano) and `test-rusty-rails` (a hit on her that was no grind, in the scene `thumb`). `test-stock-level-preservation` and `test-school-default-transfers` want more than the 12 GB this machine gives them, on `main` too.
+
+## 2026-12-23 — Low Road: BONE MAN was too large for the road
+
+**Prompt to playable: about ten minutes** (19:56 to 20:06 UTC: all three roads wider, with everything on them). Fitting the camera, the traffic and the tests to it and checking the three roads again took it to about two and a half hours.
+
+- **Brief:** "Bone man is too large relative to the road, hopefully that is a minor fix."
+- **Cause:** the roads were as wide as in *Low Sun*, 7.5 m, where the rider stands 1.8 m tall. BONE MAN stands 2.6 m with his spikes on. The camera sat so close behind him that he filled half the height of the picture as well.
+- **The roads are 10.5 m wide now**, along the same line, with the same bends, slopes and speeds. He has the same share of his lane as the rider there. He, the crates, the fruit and the golf carts keep their size, and so does his ollie. It is one number, `ROAD_HALF` in [`low-road-kit.ts`](../src/levels/low-road-kit.ts), and everything placed across the road follows it.
+- **Camera:** about a quarter farther back and a little farther to the side, and as low as before. At 20 m/s he fills 42 percent of the height of the picture standing (it was 53) and 30 in the tuck (it was 38), and his head stays in it in a jump.
+- **Traffic:** a cart keeps to the middle of its wider lane and has to leave it far less often. The two that meet him side by side drive closer to the middle of the road, or nobody could be threaded between them. A close shave counts up to 1.4 m from the side of a cart instead of 1.15.
+
+**What checking it turned up.** A wider road is not only more of the same: distances that had been measured from the middle, or written as plain metres, meant something else on it.
+
+- Clipped by the outer side of a cart he was thrown off the road, in 45 of 70 hits, and ten of those cost the attempt. The rule that sends him back over its bonnet only applied with less than 1.4 m of road beside the cart. It is 3 m now, and nobody leaves the road that way.
+- The slow cart on Coast stood before a checkpoint for up to six seconds and then went round it through the middle. The checkpoint stands between the lanes now, and a cart that gets by in its own lane waits for nobody.
+- The slant of the roadworks had gaps he could slip through. It has two cones more on a road this wide.
+- The camera had been raised as well at first. The asphalt then ran through the picture 16 percent more slowly in the tuck, so it went back down.
+- How near a cart has to come before the camera steps aside for it had been a plain 1.7 m. His own back hid an oncoming cart for a second and a half before they met. That goes with the width of the road now, and it is a quarter of a second.
+- Cones of sand stood before the rock in Canyon's first hairpin: the wide grid of the land came up through the ground beside the road. They were there before, half as many. Within seven metres of the asphalt there are none now.
+
+Each of these but the height of the camera has a test, and the rules of the carts are now tried on roads of both widths. The same scripted riders as before, on the wider roads:
+
+| Rider | Gets down | Falls | Takes on Coast, in Canyon, in Forest |
+|---|---|---|---|
+| A good one, five rides a road | always | one, in one of the fifteen rides | 46 s, 63 to 69 s, 66 s |
+| A careful one, five rides a road | always | two, both in one of the fifteen | 65 s, 88 to 96 s, 97 to 98 s |
+| One who finds the brake late, four rides a road | always | none to two | 50 to 57 s, 73 to 75 s, 75 to 82 s |
+| One who never brakes, four rides a road | never on Coast or in Canyon, always in Forest | six or seven in Forest | |
+
+Whoever does nothing about the bends with SLOW before them is still thrown there, only a little later than before.
+
+Checks:
+
+- **Automatic.** `npm run check:low-road` (six parts), `check:levels`, `check:motu-greybox`, `check:shore-walls` and `npm run build` pass on the newest `main`. `npm run check:release`: 974,848,043 bytes in 3,830 files.
+- **Browser.** The production build in headless Chromium at 1920 × 1080: all three roads from the menu to the results, with Retry, Continue and the pause screen. On Coast that was a run on the clock with a fall beside the guardrail in it, after which he got back on his board and rode on. No console errors.
+- **Not judged.** Nobody has ridden the wider roads by hand yet.

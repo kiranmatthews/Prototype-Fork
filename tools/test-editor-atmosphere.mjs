@@ -71,6 +71,28 @@ try{
     } finally {desert.dispose();plain.dispose();}
   }
   {
+    const data={...dataFor('ordinary','bryce-golden-hour'),atmosphere:{backdrop:'painted sky',hazeElevation:.2}},hazy=build(data,'hazy'),plain=build(dataFor(),'ordinary');
+    try {
+      check('Sky haze height is authored, survives a copy and clears on level change',()=>{
+        const heights=[];
+        render(hazy,{id:'hazy'},{onHazeElevation:height=>heights.push(height),transitionTo:{level:plain,entry:{id:'ordinary'}}},THREE,atmosphere);
+        assert.deepEqual(heights,[.2,.26]);
+        assert.equal(hazy.captureData().atmosphere.hazeElevation,.2);
+        assert.ok(api.normalizeCustomLevelData({...data,atmosphere:{hazeElevation:.02}}),'the lowest height is refused');
+        assert.equal(api.normalizeCustomLevelData({...data,atmosphere:{hazeElevation:0}}),null,'a height below the limit was let through');
+      });
+      check('A haze height nobody has set is the sky\'s own, also after its other values were made custom',()=>{
+        const custom={...dataFor('ordinary','sunset')};custom.atmosphere={...atmosphere.resolveDataAtmosphere(custom),backdrop:'painted sky'};
+        const heights=['bryce-golden-hour','day'].map(sky=>{
+          const level=build({...custom,sky},'custom');let height;
+          try{render(level,{id:'custom'},{onHazeElevation:value=>{height=value;}},THREE,atmosphere);return height;}finally{level.dispose();}
+        });
+        assert.deepEqual(heights,[.065,.26]);
+        assert.ok(!('hazeElevation' in custom.atmosphere),'an ordinary level is given a haze height');
+      });
+    } finally {hazy.dispose();plain.dispose();}
+  }
+  {
     const data={...dataFor('ordinary','pirate'),atmosphere:{profile:'drowned-crown',ambientIntensity:.9,sunIntensity:2.8,fillIntensity:.5,fogNear:85,fogFar:400}};
     const entry={id:'drowned-crown',name:data.name,data},profiled=build(data,entry.id),plainData={...data,atmosphere:{...data.atmosphere}};
     delete plainData.atmosphere.profile;const plain=build(plainData,'plain-pirate');

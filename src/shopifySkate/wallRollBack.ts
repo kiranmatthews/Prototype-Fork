@@ -94,6 +94,7 @@ export class WallRollBack {
     const stale = this.stale;
     if (!stale) return;
     const p = this.player as any, x = input.moveX, y = input.moveY, held = Math.hypot(x, y);
+    if (p.downhill?.onRoad) { this.stale = null; return; } // (on a hill road the stick held back is his brake)
     stale.t += CONST.fixedStep;
     const turned = held > STICK ? Math.abs(wrap(Math.atan2(x, y) - Math.atan2(stale.x, stale.y))) : Math.PI;
     if (turned > TURNED || stale.t > STALE || !p.freeSkate || p.isBailing || this.acrossPipe()) { this.stale = null; return; }

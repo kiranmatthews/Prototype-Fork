@@ -42,6 +42,9 @@ import { createIceMaterial } from './surfacePresentation';
 import { addMasonryLook, isMasonryTexture } from './masonryMaterial';
 import {BoulderLightning} from './boulderLightning';
 import {BoulderChase,validBoulderChase,type BoulderChaseData} from './boulderChase';
+import { DownhillRoad, validDownhill, type DownhillData } from './downhill/road';
+import { obstaclesOn } from './downhill/traffic';
+import { RoadTrafficView } from './downhill/trafficView';
 import {HollowwakeTunnels} from './hollowwakeTunnels';
 import { validSkateReference, type SkateReferenceData } from './skateReferenceData';
 import { BreakableScenery, type BreakableKind } from './breakableScenery';
@@ -1436,6 +1439,9 @@ export interface CustomLevelData {
   toonPark?: ToonParkData;
   /** Beach Street: a forward-pulling kite, steering and floating jumps. */
   kiteTow?: boolean;
+  /** A road ridden downhill at speed: a forward stick tucks, the board's brakes slide, and past the edge the
+   * wheels catch (src/downhill). The road is the line through the level's ordered camera nodes. */
+  downhill?: DownhillData;
   /** With kiteTow: the kite follows this path through bends, flights and set pieces, then lets go for a
    * finish on foot (kiteRoute.ts). Absent keeps the straight -Z tow. */
   kiteRoute?: KiteRouteData;
@@ -3030,7 +3036,7 @@ const MAX_LEVEL_LABEL_LENGTH = 120;
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const LEVEL_DATA_KEYS = new Set([
   'crystalTrials',
-  'encounter', 'kiteTow', 'kiteRoute',
+  'encounter', 'kiteTow', 'kiteRoute', 'downhill',
   "minefields", "v", "railNavigation", "edgeGrindingRevision", "crateLayoutRevision", "name", "spawn", "startWarpPad", "killY", "fallRecoveryDrop", "verticalLoop", "hudMode", "ledgeAssist", "ledgeGrabs", "wallPlants", "relicTime",
   "medalTimes", "ocean", "unitySand", "shoreFoam", "sky", "jungleAtmosphere", "jungleDepthFade", "jungleStyle", "greyboxColours", "batchedBlocks", "atmosphere", "desertHeat",
   "components", "layers", "groups", "allBalanceCrates", "perfectGrindBoost", "keepPlayFog", "skatepark", "skateReference", "hugeDropBail", "alwaysSkate", "shopifyPark", "shopifySet", "toonPark", "emberCourt", "gentle", "lostBoard", "skateCollectathon", "cameraAirLift", "secretComboGem", "cameraLookAhead", "cameraRig", "trampolineCamera", "boulderChase",
@@ -3346,6 +3352,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   if(source.minefields!==undefined&&!validMinefields(source.minefields))return null;
   if(source.railNavigation!==undefined&&!validRailNavigation(source.railNavigation))return null;
   if(source.verticalLoop!==undefined&&!validVerticalLoop(source.verticalLoop))return null;
+  if (source.downhill !== undefined && (!validDownhill(source.downhill) ||
+      source.components.filter(c => c?.t === 'camnode' && !c.cameraView).length < 3)) return null;
   if(source.kiteRoute!==undefined&&(source.kiteTow!==true||!validKiteRoute(source.kiteRoute)))return null;
   if(source.boulderChase!==undefined&&!validBoulderChase(source.boulderChase))return null;
   if(source.cameraRig!==undefined){
@@ -5017,6 +5025,21 @@ export class Level {
     return this.kiteDistance;
   }
   get kiteTow(): boolean { return this.builtFromData?.kiteTow === true; }
+  /** The road of a downhill course, read from its camera nodes. Null everywhere else. */
+  get downhillRoad(): DownhillRoad | null {
+    const data = this.builtFromData?.downhill;
+    if (!data || this.lanePts.length < 3) return null;
+    if (this.downhillLine?.nodes !== this.lanePts) {
+      const road = new DownhillRoad(this.lanePts, data), gate = this.builtFromData!.components.find(c => c.t === 'gate');
+      if (gate) road.finish = road.locate(gate.p[0], gate.p[2], -1, { s: 0, u: 0 }).s;
+      this.downhillLine = { nodes: this.lanePts, road };
+    }
+    return this.downhillLine.road;
+  }
+  private downhillLine: { nodes: object; road: DownhillRoad } | null = null;
+  /** Whatever else is on that road: carts, fallen stones, cones. */
+  roadTraffic: RoadTrafficView | null = null;
+  private readonly roadRay = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 60);
   skateCollectathon: SkateCollectathon | null = null;
   skateReference: SkateReferenceData | undefined;
   // Presentation semantics are authored with data so edited/copied bonus
@@ -6540,6 +6563,16 @@ export class Level {
     return Math.abs(along) > length * (CROSSWISE_EDGE_DOT + 1e-8);
   }
 
+  /** Down a hill road a guardrail stands over the edge of the asphalt, and the rail is what he means to catch there. */
+  private edgeUnderGuardrail(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    if (!this.builtFromData?.downhill) return false;
+    const middle = a.clone().add(b).multiplyScalar(.5);
+    return this.rails.some(rail => {
+      const { distXZ, point } = rail.closestXZ(middle);
+      return distXZ < .5 && point.y > middle.y + .4 && point.y < middle.y + 1.4;
+    });
+  }
+
   private systemicEdgeAlreadyAuthored(
     start: THREE.Vector3,
     end: THREE.Vector3,
@@ -6607,7 +6640,7 @@ export class Level {
       if (!this.componentEdgeGrinding(component)) continue;
       const boundaries = surfaceBoundaryEdges(mesh);
       const ridges = component?.ridgeGrinding ? surfaceRidgeEdges(mesh) : [];
-      const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b));
+      const eligible = boundaries.map(([a, b]) => this.edgeFollowsTravel(a, b) && !this.edgeUnderGuardrail(a, b));
       const edges: SurfaceBoundaryEdge[] = [];
       for (const [rawStart, rawEnd] of [...boundaries.filter((_, i) => eligible[i]), ...ridges]) {
         const start = rawStart.clone();
@@ -6641,6 +6674,25 @@ export class Level {
         }) });
       }
     }
+    if (this.builtFromData?.downhill) this.joinRoadEdges(dynamic);
+  }
+
+  /** A hill road is laid in pieces, and the edge of its asphalt is one line all the way down: a grind along it runs on
+   * over every joint. */
+  private joinRoadEdges(moving: ReadonlyMap<THREE.Mesh, unknown>): void {
+    const key = (p: THREE.Vector3) => `${p.x},${p.y},${p.z}`, owner = (rail: Rail) => this.surfaceEdgeOwners.get(rail)!;
+    const still = this.surfaceEdgeRails.filter(rail => !moving.has(owner(rail))), laid = new Map<string, THREE.Mesh>();
+    for (const rail of still) for (const p of rail.points) laid.set(key(p), owner(rail));
+    const joined = joinSurfaceBoundaryEdges(still.flatMap(rail => rail.points.slice(1).map((p, i): SurfaceBoundaryEdge => [rail.points[i], p])));
+    const others = this.surfaceEdgeRails.filter(rail => moving.has(owner(rail)));
+    for (const rail of still) this.surfaceEdgeOwners.delete(rail);
+    this.surfaceEdgeRails.length = 0;
+    for (const points of joined) {
+      const rail = new Rail(points, false);
+      this.surfaceEdgeRails.push(rail);
+      this.surfaceEdgeOwners.set(rail, laid.get(key(points[0]))!);
+    }
+    this.surfaceEdgeRails.push(...others);
   }
 
   edgeSupport(rail: Rail): THREE.Mesh | undefined { return this.surfaceEdgeOwners.get(rail); }
@@ -7473,6 +7525,8 @@ export class Level {
     if (c.vert !== undefined) mesh.userData.vert = c.vert;
     if (c.vert === true) mesh.userData.authoredVertMesh = true;
     if (c.smoothCollision && c.normals) mesh.userData.smoothCollision = true;
+    // A rider thrown off a hill road meets the bank at speed: what of him goes through it is brought back up.
+    if (c.smoothCollision && this.builtFromData?.downhill) geometry.userData.solidBelow = true;
     if (c.gravityTrack) mesh.userData.gravityTrack = true;
     if (c.lethal) mesh.userData.lethal = true;
     if (c.skateCamera) mesh.userData.skateCamera = true;
@@ -9856,6 +9910,13 @@ export class Level {
       const id=data.components[rail.object.userData.editorIdx]?.minefieldTrap;
       if(id!==undefined)this.minefields.trappedRails.push({rail,id});
     }
+    if (data.downhill?.traffic?.length && this.downhillRoad) {
+      this.roadTraffic = new RoadTrafficView(this.downhillRoad, data.downhill.traffic, obstaclesOn(this.downhillRoad, data.components), (x, y, z) => {
+        this.roadRay.ray.origin.set(x, y, z);
+        return this.raycastGround(this.roadRay)[0]?.point.y ?? null;
+      });
+      this.root.add(this.roadTraffic.group);
+    }
     if(data.kiteRoute?.setPieces?.length&&!EDITOR_BUILD){
       this.kiteSetPieces=new KiteSetPieces(this.root,data.kiteRoute.setPieces,
         object=>data.components[object.userData.editorIdx as number]?.grp,()=>!this.root.parent);
@@ -9929,6 +9990,7 @@ export class Level {
     this.jungleAssets?.dispose();
     this.jungleAssets = null;
     this.carlisleCones?.dispose();this.carlisleCones=null;
+    this.roadTraffic?.dispose(); this.roadTraffic = null;
     this.carlisleShipyard?.dispose();this.carlisleShipyard=null;
     this.shopifyPark?.dispose();this.shopifyPark=null;
     this.shopifySet?.dispose();this.shopifySet=null;
@@ -11099,6 +11161,7 @@ export class Level {
     this.minefields?.update(dt);
     this.kiteSetPieces?.update(dt,this.kiteDistance);
     this.carlisleCones?.update(dt,this.playerPos);
+    this.roadTraffic?.update(dt);
     this.carlisleShipyard?.update(dt,this.playerPos);
     this.shopifyPark?.update(dt);
     this.shopifySet?.update(dt);
@@ -12461,6 +12524,10 @@ export class Level {
   // everything and relights every checkpoint box.
   reset(hard: boolean): void {
     this.minefields?.reset();
+    if (this.roadTraffic) {
+      const from = hard ? this.spawnPos : this.currentSpawn;
+      this.roadTraffic.reset(this.downhillRoad!.locate(from.x, from.z, -1, { s: 0, u: 0 }).s);
+    }
     this.skateCollectathon?.reset(hard);
     this.spinBridges.forEach((bridge, index) => bridge.restore(
       !hard && this.activeCheckpoint ? this.activeCheckpoint.savedSpinBridges?.[index] ?? false : false));
@@ -18150,7 +18217,7 @@ export class Level {
     }
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
-  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
+  async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.emberCourt?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,this.roadTraffic?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
 
@@ -20083,7 +20150,7 @@ export class Level {
 
   /** Hide only finish-pad art and find real support below the results skater. */
   prepareResultsBackdrop(fallback: THREE.Vector3): {
-    position: THREE.Vector3; forward: THREE.Vector3; restore: () => void;
+    position: THREE.Vector3; forward: THREE.Vector3; rise: number; restore: () => void;
   } {
     // The systemic finish switch sits directly between the lens and the rider.
     // This is a reversible art-only hide, never a crate break or inventory edit.
@@ -20108,8 +20175,10 @@ export class Level {
       const support = ray.intersectObjects(supports, false).find((hit) => Math.abs(hit.point.y - gate.y) <= 1.1);
       if (support) { position.copy(candidate); position.y = support.point.y; break; }
     }
+    // Down a hill road the ground behind the lens stands higher than he does: metres of it for each metre back.
+    const road = this.downhillRoad, rise = road ? Math.max(0, road.fall(road.locate(gate.x, gate.z, -1, { s: 0, u: 0 }).s)) : 0;
     return {
-      position, forward,
+      position, forward, rise,
       restore: () => hidden.forEach((object, i) => { object.visible = visibility[i]; }),
     };
   }
@@ -21920,7 +21989,8 @@ export class Level {
     for (const m of pad.solids) {
       m.userData.vert = false; // masonry, never a transition
       m.userData.finishPad = true; // standing on THIS is what ends the run
-      this.groundMeshes.push(m);
+      // (the finish of a hill road is a line across it: there is no stone under the asphalt for him to ride up onto)
+      if (!this.builtFromData?.downhill) this.groundMeshes.push(m);
     }
     // No relic scoreboard here. The floating crystal/gem pair belonged to the
     // old checkered gate — they hung off its crossbar. The warp pad is the

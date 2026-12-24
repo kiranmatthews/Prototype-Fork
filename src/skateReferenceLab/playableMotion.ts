@@ -18,6 +18,7 @@ import {flatTransferLengths, poseFlatTransfer, type FlatTransferPose} from '../f
 import {DEFAULT_SKATE_STANCE} from '../skateMount';
 import {legacySkateMotionReplay} from '../boardRulesPolicy';
 import {stepFacingYaw} from '../runFacing';
+import {DownhillPose} from '../downhill/pose';
 
 type Pose = {p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3}[];
 type FootContact = {side:'Left'|'Right';p:THREE.Vector3;q:THREE.Quaternion};
@@ -333,6 +334,7 @@ export class PlayableSkateMotion {
     if (active === Boolean(this.stop)) return;
     if (!active) {
       this.stop?.(); this.stop=null; this.reset();
+      this.p.roadPose=null;
       this.stopRestart?.(); this.stopRestart=null;
       // The bridge restore boundary also contains the foot animation document.
       // Resolve that still-running document at dt=0 for a paused A/B switch.
@@ -353,6 +355,7 @@ export class PlayableSkateMotion {
       const previousBasePose = this.lastBasePose;
       this.update(context);
       this.lastBasePose = this.lastPose;
+      const roadPose = this.stepRoadPose(context, this.lastPose !== previousPose);
       const groundActive = this.enabled && this.nativeOwner === null &&
         this.p.freeSkate && this.p.grounded && this.phase !== 'dismount';
       const groundFrame=groundActive&&this.lastPose&&this.lastPose!==previousPose;
@@ -370,18 +373,7 @@ export class PlayableSkateMotion {
           // Keep lastBasePose clean for in-park transitions while folding park
           // contact edits (board, hips, leg IK) into a separate lastPose used
           // when leaving park footwork (put-away, ollie, native handover).
-          const delta = new THREE.Quaternion();
-          this.lastPose = this.nodes.map((node, i) => {
-            const base = this.lastBasePose![i], before = synced[i];
-            const p = base.p.clone();
-            if (node.position.distanceToSquared(before.p) > 1e-12) p.add(node.position).sub(before.p);
-            const q = base.q.clone();
-            if (1 - Math.abs(node.quaternion.dot(before.q)) > 1e-12) {
-              delta.copy(before.q).invert().multiply(node.quaternion);
-              q.multiply(delta).normalize();
-            }
-            return {p, q, s: base.s.clone()};
-          });
+          this.lastPose = this.withEdits(this.lastPose!, synced);
         } else {
           this.groundPose(context.deltaSeconds, false, this.phase);
         }
@@ -390,6 +382,12 @@ export class PlayableSkateMotion {
       // Keep transition poses for air, tricks and handoffs independent of
       // the small pavement correction on the last rolling frame.
       if(groundFrame&&(this.phase==='ride'||this.phase==='charge')&&!this.iceBlend)this.fitEquipmentSoles();
+      if (roadPose) {
+        const before = this.capture();
+        roadPose.draw(this.p, this.p.handMeasure);
+        this.p.characterProportionLayer.refreshHeadPlacement();
+        if (this.lastPose !== previousPose) this.lastPose = this.withEdits(this.lastPose!, before);
+      }
       if (this.enabled && this.nativeOwner === null && this.p.freeSkate && !this.p.grounded) {
         this.wallPlantPose?.(context.deltaSeconds);
       } else {
@@ -448,7 +446,8 @@ export class PlayableSkateMotion {
     // ladder. A second blend here would turn the rider twice on a catch.
     if(p.ladderBoardOwnsRide)return LADDER_BOARD_OWNER;
     if(p.state==='dead' && p.animationClipHint===PIT_FALL_CLIP_ID)return PIT_FALL_CLIP_ID;
-    if(!['ride','air'].includes(p.state))return p.state;
+    // (over the line of a hill road he is still riding: he slides to a stop)
+    if(!['ride','air'].includes(p.state)&&!(p.state==='finished'&&p.downhill?.over&&p.freeSkate))return p.state;
     // The last rebound plays over the first free strides. Once control
     // returns, let those strides prepare and commit a real board mount.
     if(p.isBailing||p.bailing||p.ragActive||p.ragBlend>.001||
@@ -584,6 +583,7 @@ export class PlayableSkateMotion {
     if (rewindClocks) this.idleClock = this.life.clock = 0;
     this.boardScribble.reset();
     this.nativeOwner=null;
+    this.p.roadPose?.reset();
     this.grindFrame=null;
     this.iceBlend=this.iceFootError=0;
     this.boardGroundLift=0;
@@ -607,6 +607,38 @@ export class PlayableSkateMotion {
     this.wasMounted = false; this.wasGrounded = true; this.standDismountActive = false; this.standDismount?.cancel(); this.opacity(1);
   }
   private capture(): Pose {return this.nodes.map(n => ({p:n.position.clone(),q:n.quaternion.clone(),s:n.scale.clone()}));}
+  /** A stored pose with what has been done to the displayed joints since `before` was captured from them. */
+  private withEdits(base: Pose, before: Pose): Pose {
+    const delta = new THREE.Quaternion();
+    return this.nodes.map((node, i) => {
+      const p = base[i].p.clone(), q = base[i].q.clone(), was = before[i];
+      if (node.position.distanceToSquared(was.p) > 1e-12) p.add(node.position).sub(was.p);
+      if (1 - Math.abs(node.quaternion.dot(was.q)) > 1e-12) {
+        delta.copy(was.q).invert().multiply(node.quaternion);
+        q.multiply(delta).normalize();
+      }
+      return {p, q, s: base[i].s.clone()};
+    });
+  }
+  /** Down a hill road the tuck, the slide and the lean between them are drawn over whatever he is riding in
+   * (src/downhill/pose.ts). They go into the stored pose too, so a jump, a rail or any other owner takes him
+   * from where he is seen. The lengths of his segments come first: the park contacts then move joints that the
+   * proportions could no longer be taken off. */
+  private stepRoadPose({deltaSeconds, applyDeformations}: PlayerAnimationOverlayContext, fresh: boolean): DownhillPose | null {
+    const p = this.p;
+    if (!p.downhill) {p.roadPose?.reset(); return null;}
+    const pose: DownhillPose = p.roadPose ??= new DownhillPose(this.retarget.rig.jointsById, this.body, this.retarget.board);
+    const riding = this.enabled && this.nativeOwner === null && p.freeSkate && this.lastPose !== null && !this.iceBlend &&
+      !this.standDismountActive && this.phase !== 'foot' && this.phase !== 'mount' && this.phase !== 'dismount';
+    if (!pose.step(deltaSeconds, p, riding, this.phase.startsWith('push'))) return null;
+    const before = this.capture(), lengths = {...p.playerAnimationBridge.currentDeformations};
+    for (const [control, factor] of Object.entries(pose.lengths())) lengths[control] = (lengths[control] ?? 1) * factor;
+    p.clearCharacterAppearance();
+    applyDeformations(lengths);
+    p.syncCharacterAppearance({upperArmRestAngleWeight: 0});
+    if (fresh) this.lastPose = this.withEdits(this.lastPose!, before);
+    return pose;
+  }
   private blend(from: Pose, weight: number): void {
     this.nodes.forEach((n,i) => {
       n.position.lerp(from[i].p, 1-weight);
@@ -968,8 +1000,11 @@ export class PlayableSkateMotion {
     this.popYaw = pop ? this.poseYaw : null;
     this.transitionDuration = pop ? .135 : next==='land' ? LAND_BLEND_SECONDS : .18;
     this.transitionDecay = leavingAction || pop || next==='land' ? .5 * CONST.fixedStep : this.transitionDuration * .25;
-    const outgoing = keepGroundPose ? (this.lastBasePose ?? this.lastPose) : this.lastPose;
-    const prev = keepGroundPose ? (this.previousBasePose ?? this.previousPose) : this.previousPose;
+    // The ride down a hill road goes on being drawn over the board airs and the landings. Handed on as well, it
+    // would be there twice, and the board of a slide turned round twice as far as he jumps.
+    const under = keepGroundPose || Boolean(this.p.roadPose?.active) && (next==='air' || next==='land');
+    const outgoing = under ? (this.lastBasePose ?? this.lastPose) : this.lastPose;
+    const prev = under ? (this.previousBasePose ?? this.previousPose) : this.previousPose;
     this.fromPose = outgoing ?? this.capture(); this.fade = 0;
     this.fromPreviousPose=prev;this.transitionDt=this.previousDt;this.transitionAge=0;
   }
@@ -1374,7 +1409,8 @@ export class PlayableSkateMotion {
       }
     } else if (mounted) {
       if (this.phase === 'foot' || this.phase === 'air') this.ride();
-      const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25);
+      // (down a hill road at speed a stick held forward folds him into the tuck: only X still pushes)
+      const pushing = !parkHeld && !input.grabHeld && (this.speedRecoveryPush || !charge && input.moveY > .25 && !p.downhill?.weight);
       const pushSpeedAllowed = this.speedRecoveryPush || Math.abs(p.speed)<19;
       // Riding and charging are one body on the same springs: going from one
       // to the other is not a cut, so nothing is faded.

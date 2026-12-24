@@ -29,6 +29,9 @@ export interface CustomAtmosphereData {
   fillIntensity?: number;
   shadowStrength?: number;
   drawDistance?: number;
+  /** How high the haze over the horizon of a painted sky reaches: the sine of the angle where the painting is clear.
+   * Left out it is the sky's own, and stays out of the resolved values: it goes with the sky when that is changed. */
+  hazeElevation?: number;
   backdrop?: "sky" | "painted sky" | "fog";
   fallbackTop?: AtmosphereColor;
   fallbackBottom?: AtmosphereColor;
@@ -40,7 +43,7 @@ export interface CustomAtmosphereData {
   fallbackSunU?: number;
   fallbackSunV?: number;
 }
-export type ResolvedAtmosphere = Required<Omit<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'>> & Pick<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'>;
+export type ResolvedAtmosphere = Required<Omit<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'|'hazeElevation'>> & Pick<CustomAtmosphereData,'sunDirection'|'profile'|'heightFog'|'rain'|'hazeElevation'>;
 
 export const ATMOSPHERE_NUMBERS = {
   fogNear: { label: "fog start", min: 0, max: 4999.99, step: 1 },
@@ -50,6 +53,7 @@ export const ATMOSPHERE_NUMBERS = {
   fillIntensity: { label: "fill intensity", min: 0, max: 8, step: 0.05 },
   shadowStrength: { label: "shadow strength", min: 0, max: 1, step: 0.05 },
   drawDistance: { label: "draw distance", min: 25, max: 2000, step: 10 },
+  hazeElevation: { label: "sky haze height", min: 0.02, max: 1, step: 0.01 },
   fallbackSunU: { label: "fallback sun horizontal", min: 0, max: 1, step: 0.01 },
   fallbackSunV: { label: "fallback sun vertical", min: 0, max: 1, step: 0.01 },
 } as const;

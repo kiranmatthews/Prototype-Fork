@@ -26,7 +26,7 @@ export function atmosphereRenderer(mainSource, atmosphereModule, lightingClass, 
     const sky=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
     const skyMist=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
     const skyHazeColor={value:new THREE.Color()},skyHazeStrength={value:0},skyOpaqueBackdrop={value:0};
-    const skyProjection={setHazeElevation(){},setStormGlow(){},setDustHaze(){},setCloudRoadSky(){},
+    const skyProjection={setHazeElevation(height){settings.onHazeElevation?.(height);},setStormGlow(){},setDustHaze(){},setCloudRoadSky(){},
       setDesertSun(direction){settings.onDesertSun?.(direction);}};
     const setBananaBaySkySun=()=>{},bananaBaySun={visible:false};
     const stormSquall={stop(){}};

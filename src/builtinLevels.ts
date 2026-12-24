@@ -49,6 +49,9 @@ import { EMBER_COURT_LEVEL } from './levels/ember-court';
 import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
 import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
 import { PIER_PRESSURE_LEVEL } from './levels/pier-pressure';
+import { LOW_ROAD_COAST_LEVEL } from './levels/low-road-coast';
+import { LOW_ROAD_CANYON_LEVEL } from './levels/low-road-canyon';
+import { LOW_ROAD_FOREST_LEVEL } from './levels/low-road-forest';
 import { SHORE_THING_LEVEL } from './levels/shore-thing';
 import { BEACHFRONT_RUN_LEVEL } from "./levels/beachfront-run";
 import { SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z } from './levels/sunny-beach';
@@ -100,6 +103,9 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: 'side-pipe-lab-forward', name: SIDE_PIPE_LAB_FORWARD_LEVEL.name, data: SIDE_PIPE_LAB_FORWARD_LEVEL }, // the same course met head-on, the camera behind the rider
   { id: 'side-platform-lab', name: SIDE_PLATFORM_LAB_LEVEL.name, data: SIDE_PLATFORM_LAB_LEVEL }, // side-scrolling bench for every platforming object the pipe lab does not carry
   { id: 'pier-pressure', name: PIER_PRESSURE_LEVEL.name, data: PIER_PRESSURE_LEVEL }, // side view, then into the screen, then a side-view climb: pipes strung together by nets, ropes, rails and ladders
+  { id: 'low-road-coast', name: LOW_ROAD_COAST_LEVEL.name, data: LOW_ROAD_COAST_LEVEL }, // experiment: downhill at speed, tucked or sliding, on a road above the sea
+  { id: 'low-road-canyon', name: LOW_ROAD_CANYON_LEVEL.name, data: LOW_ROAD_CANYON_LEVEL }, // the same experiment, down through red rock
+  { id: 'low-road-forest', name: LOW_ROAD_FOREST_LEVEL.name, data: LOW_ROAD_FOREST_LEVEL }, // the same experiment, down through a wood
   { id: 'shore-thing', name: SHORE_THING_LEVEL.name, data: SHORE_THING_LEVEL }, // the first level anybody should play: up a beach, then along the shore from the side, with a friend talking you through it (src/coach/)
   {id:'ember-court',name:EMBER_COURT_LEVEL.name,data:EMBER_COURT_LEVEL},
   { id: 'waterfall-climb', name: WATERFALL_CLIMB_LEVEL.name, data: WATERFALL_CLIMB_LEVEL },

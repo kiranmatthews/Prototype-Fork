@@ -40,6 +40,8 @@ The board rules BoneMan plays under in the Shopify skate park (`src/boardRideRul
 - A board air is lined up with its flight and its landing. The chase rig that films a `skateCamera` surface outside a park, and the tuner's chase camera, are not pitched with it: through such an air they stand on the lie the engine's own easing draws, which comes level from the ground he left. An unspun vert air of 0.3 s or more comes round to ride out forwards, except on a pipe that a side-scrolling stretch looks across and during a spine transfer.
 - A press in a board air reaches for a wall from 0.6 s out.
 
+- **A road ridden downhill has rules of its own at speed.** A level with a `downhill` field ([Low Road](LOW_ROAD.md)) keeps all of the above up to 6 m/s. From 10 m/s the grade, the wind, the tuck and the slide in [`src/downhill/ride.ts`](../src/downhill/ride.ts) pace and steer the board instead. Their numbers are their own. Only X's push and the pull of a held stick still come from the tuner, and nothing in it is changed. They let go in the air, on a rail, on foot and when he turns up the hill.
+
 - **Box clambering and slow-entry rail slide-back work in every level.** On foot, pushing into a box or ledge too high to step onto and too low to hang from clambers up it. Catching a sloped rail slower than `grindSlideBackEntry` (2.5 m/s) can stall and slide back down it fakie, while catching at ordinary speed still keeps the engine's grind floor (3.5 m/s) so rail climbs on courses stay climbs.
 
 Shopify Beach and Shopify Atlantis (`shopifyPark` in level data) support crossings and exits over their copings and treat freestanding rails as bars.

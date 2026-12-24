@@ -15,6 +15,9 @@ import { BAIL_RAIL_BODIES } from './skaterRagdoll';
 const TYPE_SPHERE = Shape.types.SPHERE;
 const TYPE_BOX = Shape.types.BOX;
 const TYPE_TRIMESH = Shape.types.TRIMESH;
+/** Ground that is solid below (BailPatchMesh.solidBelow): how deep under it a part is still found, how much of that
+ * is made up at once (all of it in one step would shoot him out), and how far up a face must look to be ground. */
+const UNDER = { deep: 0.45, sink: 0.05, up: 0.2 } as const;
 
 interface CachedBodySpheres {
   stamp: number;
@@ -195,6 +198,13 @@ function closestPointOnTriangle(
   cpX = ax + abx * v + acx * w;
   cpY = ay + aby * v + acy * w;
   cpZ = az + abz * v + acz * w;
+}
+
+/** Whether a place on the map lies inside a triangle seen from above. */
+function straightBelow(x: number, z: number, pts: ArrayLike<number>, a: number, b: number, c: number): boolean {
+  const ax = pts[a] - x, az = pts[a + 2] - z, bx = pts[b] - x, bz = pts[b + 2] - z, cx = pts[c] - x, cz = pts[c + 2] - z;
+  const p = ax * bz - az * bx, q = bx * cz - bz * cx, r = cx * az - cz * ax;
+  return p >= 0 && q >= 0 && r >= 0 || p <= 0 && q <= 0 && r <= 0;
 }
 
 /**
@@ -563,6 +573,7 @@ export function installFastRagdollNarrowphase(world: World): void {
     const minX = sj.gridMinX, minY = sj.gridMinY, minZ = sj.gridMinZ;
     const invX = sj.gridInvX, invY = sj.gridInvY, invZ = sj.gridInvZ;
     const triCount = sj.triCount;
+    const under = sj.solidBelow ? UNDER.deep : 0;
 
     const shapesI = bi.shapes;
     const centersI = ci.centers;
@@ -589,7 +600,7 @@ export function installFastRagdollNarrowphase(world: World): void {
       }
 
       const sLoX = lx - R, sHiX = lx + R;
-      const sLoY = ly - R, sHiY = ly + R;
+      const sLoY = ly - R, sHiY = ly + R + under;
       const sLoZ = lz - R, sHiZ = lz + R;
       if (
         sLoX > aHiX || sHiX < aLoX ||
@@ -600,6 +611,7 @@ export function installFastRagdollNarrowphase(world: World): void {
       const rSq = R * R;
       let mcCount = 0;
       let hitJustTest = false;
+      let beneath = false;
 
       const testTriangle = (t: number): boolean => {
         const b6 = t * 6;
@@ -610,6 +622,22 @@ export function installFastRagdollNarrowphase(world: World): void {
         ) return false;
         const t3 = t * 3;
         const i0 = idx[t3] * 3, i1 = idx[t3 + 1] * 3, i2 = idx[t3 + 2] * 3;
+        if (beneath) return false;
+        if (under > 0 && !justTest && normals[t3 + 1] > UNDER.up) {
+          const nx = normals[t3], ny = normals[t3 + 1], nz = normals[t3 + 2];
+          const over = (lx - pts[i0]) * nx + (ly - pts[i0 + 1]) * ny + (lz - pts[i0 + 2]) * nz;
+          if (over < 0 && over > -under && straightBelow(lx, lz, pts, i0, i1, i2)) {
+            // The middle of this part is in the ground. It goes out by the way it came in, and nothing else of the
+            // ground touches it meanwhile.
+            const sunk = Math.min(-over, UNDER.sink);
+            beneath = true;
+            mcCount = 1;
+            mcNx[0] = -nx; mcNy[0] = -ny; mcNz[0] = -nz;
+            mcCx[0] = lx + nx * sunk; mcCy[0] = ly + ny * sunk; mcCz[0] = lz + nz * sunk;
+            mcDepth[0] = R + sunk;
+            return false;
+          }
+        }
         closestPointOnTriangle(
           lx, ly, lz,
           pts[i0], pts[i0 + 1], pts[i0 + 2],
