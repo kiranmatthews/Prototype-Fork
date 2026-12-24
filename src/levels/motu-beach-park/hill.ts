@@ -104,6 +104,8 @@ function pile(z: Zone, site: Site): Rock {
   // its paints: grass, stone where it was cut too steep for that, sand where it runs out under a beach (not where the street goes round it)
   // (out of bounds is whatever lies beyond the garden wall with all of its corners)
   const away = points.map(p => C.inside(GARDENS, p[0], p[2]) || C.inside(BANK, p[0], p[2]) || C.reach(GARDEN_WALL, p[0], p[2]).distance < .1);
+  // (what lies out of bounds is kept to the decimetre, so its corners are set by that for the faces beside it too: the sky showed through a crack between them)
+  away.forEach((out, i) => { if (out) points[i] = points[i].map(v => Math.round(v * 10) / 10) as unknown as Point; });
   const coats = new Map<string, { s: Surface; ids: Map<number, number> }>(), grid = new Map<string, [number, number, number][]>();
   for (const f of seen) {
     if (many.get(top(f[0]))! < 8) continue;

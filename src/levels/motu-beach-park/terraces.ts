@@ -7,9 +7,11 @@ import { shore, stripe } from '../../parkKit/shore';
 import { section, surface, tube } from '../../parkKit/surfaces';
 import type { Channels } from './channels';
 import { EAST_ROAD, FIRST, VIADUCT, PARADE, RIM, SECOND, Y, pro, xz, type XZ } from './lines';
+import { creeper } from './props/beach';
 import { bikeRack, cafeTable, drinkingFountain, lawnBed, parasol, railing, seatWall, treePit } from './props/street';
 import { box, framed, type Place } from './props/town';
 import { PALE, STEPS_DARK, level, loop, type Site } from './site';
+import { yard } from './street';
 
 // THE TERRACES: the hillside from the lookout down to the street, in three walls one over the other. On the first ledge lies THE GARDEN
 // TERRACE, slabs of stone among planting, with THE DIVING STONE, which stands out over the wall; on the second THE SPRING, an old
@@ -50,11 +52,13 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   const tops = [C.part(RIM, by(RIM, 0), C.lengthOf(RIM)), C.part(FIRST, by(FIRST, 26), C.lengthOf(FIRST)), C.part(SECOND, by(SECOND, 52), end3)] as const, lows = [s1, s2, Y.bank] as const, flights = [0, 26, 52] as const, fall = dive(24.3);
   const walls = tops.map((lip, k) => shore(z, `Terrace wall ${k + 1}`, lip, {
     down: 'left', foot: 5.8, to: lows[k],
+    // (the undercroft's bank and its deck lie over the foot of the lowest wall)
+    lid: ([x, , q]) => k === 2 ? yard(x, q) : null,
     mouths: [{ at: xz(pro(flights[k], 8)), width: 7.4, ease: 4.5, steepest: 33, foot: 5.4, crown: 3.4, paint: 'concrete-mid' }, ...(k === 2 ? [{ at: [58.6, 40.5] as XZ, width: 9, ease: 5, steepest: 33, foot: 6, crown: 3.6, paint: 'concrete-mid' }] : k === 1 ? [{ at: [58.8, 78] as XZ, width: 8.4, ease: 2.8, steepest: 34, foot: 5.4, crown: 3.4, paint: 'concrete-mid' }] : [])],
     gaps: [...(k === 2 ? [{ at: xz(VIADUCT.points[0]), width: 8.4 }] : k === 1 ? [{ at: xz(fall), width: 7 }] : [])],
-    divide: null, paint: () => ['tile', 'concrete'],
+    divide: null, paint: () => ['tile', 'poured'],
   })), feet = walls.map(w => w.foot);
-  const corner = shore(z, 'Terrace wall 1 west', C.part(RIM, 0, by(RIM, 0, -4)), { down: 'left', foot: 5.8, to: s1, coping: false, divide: null, paint: () => ['tile', 'concrete'] }).foot; z.coping(C.part(RIM, 0, by(RIM, 0, -4) - 2), 'left'); // (it stops before the hubba of the first flight: a line that runs into a body takes him in with it)
+  const corner = shore(z, 'Terrace wall 1 west', C.part(RIM, 0, by(RIM, 0, -4)), { down: 'left', foot: 5.8, to: s1, coping: false, divide: null, paint: () => ['tile', 'poured'] }).foot; z.coping(C.part(RIM, 0, by(RIM, 0, -4) - 2), 'left'); // (it stops before the hubba of the first flight: a line that runs into a body takes him in with it)
   cheek(z, walls[0].made.ends[1], s1, 'left', { deck: 0 }); cheek(z, walls[1].made.ends[1], s2, 'left', { deck: 0 });
   // (over the first cheek, on to the flume's body: one looked under the rim there)
   z.face('Terrace side', 'stone', C.curve([[23.6, Y.rim, 83.8], [25.58, Y.rim, 82.91]]), s1 - 2.5, 'left');
@@ -115,14 +119,17 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   // (the wedge between the slabs and the flume's wall is one bed, and a row of trees stands in it before the wall)
   const G1 = plan.zone('Garden terrace'), along = (x: number): Point => { const p = shoreline.points, i = p.findIndex(q => q[0] > x), [a, b] = [p[i - 1], p[i]]; return [x, s1, C.lerp(a[2], b[2], (x - a[0]) / (b[0] - a[0]))]; };
   lawnBed(G1, 'Garden bed', C.curve([[29.9, s1, 82.05], [36.7, s1, 82.05], [40, s1, 84.7], [41, s1, 86.2], ...[41.1, 39.2, 37.7, 36, 34.1, 32, 29.7, 27.2].map(along)], true), { kerb: .14, swell: .3, grass: 'grass' });
-  for (const [x, q, rise, turn] of [[31.8, 82.85, 9.2, 20], [35.8, 84, 9.8, 140], [39.6, 85.6, 9.4, 260]] as const) G1.round([x, s1, q], rise, turn);
+  for (const [x, q, rise, turn] of [[31.8, 82.85, 5.6, 20], [35.8, 84, 5.4, 140], [39.6, 85.6, 5, 260]] as const) G1.round([x, s1, q], rise, turn);
   for (const [kind, x, q, size] of [['fern', 29.9, 82.55, .8], ['broadleaf', 33.8, 83.1, .8], ['fern', 34.8, 82.8, .9], ['broadleaf', 37.5, 84.2, .9], ['fern', 36.8, 83.1, .9], ['fern', 38.6, 84.4, .85], ['broadleaf', 40.2, 86.2, .8]] as const) G1.plant(kind, [x, s1 + .15, q], size, x * 77);
 
+  // (the flume's wall behind them is plain stone, and never in the sun: creepers hang over its edge)
+  const brow = C.offset(flume.left, .92, 'left'), sAt = (x: number, q: number): number => C.reach(brow, x, q).s;
+  creeper(G1, 'Garden creeper', C.part(brow, sAt(26.6, 82.5), sAt(41.5, 86.6)), 'left', t => C.lerp(1.9, 1.1, t) * (1 + .3 * Math.sin(t * 13)), { seed: 3, fine: .55 });
   // (and before the bed a wall to sit on, its back to the trees)
   seatWall(G1, 'Garden seat', C.straight([37.1, s1, 81.75], [39.95, s1, 84.05], 20));
 
   // ---- THE SPRING
-  const bottom = shore(z, 'Spring', SPRING, { down: 'in', to: s2 - DEEP, foot: 2.4, paint: () => ['tile', 'concrete'], mouthPaint: 'concrete-mid', divide: null, mouths: [{ at: xz(spring(.1, 4.95)), width: 6.4, ease: 3.6, steepest: 36, foot: 3.6, crown: 2 }] }).foot;
+  const bottom = shore(z, 'Spring', SPRING, { down: 'in', to: s2 - DEEP, foot: 2.4, paint: () => ['tile', 'poured'], mouthPaint: 'concrete-mid', divide: null, mouths: [{ at: xz(spring(.1, 4.95)), width: 6.4, ease: 3.6, steepest: 36, foot: 3.6, crown: 2 }] }).foot;
   z.ground('Spring', 'pool-floor', bottom, [], { spacing: 2.4 });
   // (the view's frame: one line of stone for whoever comes out of the gallery, high at first and then low)
   for (const [from, to, high] of [[-5.2, 2.6, .45], [2.6, 9.6, .87]] as const) P.ledge(z, 'Spring ledge', PALE, C.lift(C.straight(spring(from, -7.6), spring(to, -7.6), 20), s2 + high), { width: 1.2, base: s2 });
@@ -133,11 +140,11 @@ export function terraces(site: Site, { spillway, flume }: Channels): Curve {
   const west1 = C.offset(w1, .4, 'right'), W = plan.zone('West edge');
   railing(W, 'Terrace railing', C.curve([...C.part(west1, 1.6, C.lengthOf(west1)).points, [.12, s1, 49.98], pro(25.55, -7.7, s1)]));
   W.repeat([-3.5, -2.5].map(k => [...pro(nth(k), -8.75, s1), PARADE + 270] as const), (q, p) => { cafeTable(q, 'West table', p as Place, { chairs: 3, solid: false }); parasol(q, 'West parasol', p as Place, { wide: 3.4 }); });
-  drinkingFountain(W, 'Terrace fountain', [...pro(9.2, -8.75, s1), PARADE + 90]); // (at the foot of the great stair, its back to the railing)
+  drinkingFountain(W, 'Terrace fountain', [...pro(9.2, -8.75, s1), PARADE + 90], { solid: false }); // (at the foot of the great stair, its back to the railing. Who drops in off the lookout beside the gantry lands here: it stops nobody)
   // THE SECOND TERRACE, a square with a row of trees along its south side, between the way out of the spring and the way in from the sea, seats between them, and a bed in the corner under the wall
   const Q = plan.zone('Terrace square');
   Q.repeat([46, 51, 56].map((x, i) => [x, s2, 60.2, 90 * i] as const), (q, p) => treePit(q, 'Square tree', p as Place, { tree: 'round', rise: 10.6, solid: false }));
-  site.town.stand('seat', [48.5, s2, 60.5, 0], [53.5, s2, 60.5, 0]);
+  site.town.stand('seat', [53.5, s2, 60.5, 0]);
   lawnBed(Q, 'Corner bed', C.curve([[46.9, s2, 66.3], [50.6, s2, 65.3], [52.7, s2, 65.9], [51.5, s2, 69.6], [51.1, s2, 70.5], [50.4, s2, 70.2], [49.4, s2, 69.5], [48.7, s2, 68.8], [47.9, s2, 67.7]], true), { kerb: .14, swell: .3, grass: 'grass' });
   // (nothing taller than a fern in it: over it one flies down from the first terrace)
   for (const [kind, x, q, size] of [['broadleaf', 48.6, 67.1, 1], ['fern', 49.7, 66.4, .9], ['fern', 51.7, 66.6, .9], ['broadleaf', 51.1, 68.7, .9], ['fern', 50.1, 68.4, 1]] as const) Q.plant(kind, [x, s2 + .15, q], size, x * 77);
@@ -186,7 +193,7 @@ function row(z: Zone): void {
   for (let i = 0; i < 13; i++) { const s = nth(-1) - MEASURE / 6 + i * MEASURE / 3, k = bed.findIndex(b => b[0] > s), [a, b] = [bed[k - 1], bed[k]]; z.plant('fern', pro(s, -7.9, C.lerp(a[2], b[2], (s - a[0]) / (b[0] - a[0])) - .05), .95 + .12 * (i % 3), i * 67); }
   const pit = (s: number, y: (s: number, r: number) => number): void => { const ring = (h: number): Curve => C.curve(([[-h, -h], [h, -h], [h, h], [-h, h]] as const).map(([a, b]) => pro(s + a, R + b, y(s + a, R + b) + .04)), true), o = { solid: false, shadow: false, spacing: 1e3 } as const; z.ground('Palm pit', 'dark', ring(1), [ring(.88)], o); z.ground('Palm pit earth', 'soil', ring(.88), [], o); };
   const street = (s: number, r: number): number => { const k = C.clamp((s - 59.7) / 6.5, 0, 1), side = (r + 9.5) / 2.2; return s < 67.3 ? C.lerp(C.lerp(2.73, 2.95, side), 3.1, k) : Y.bank; };
-  for (const [k, y, rise] of [[0, .6, 21], [1, .97, 20.6], [2, 1.55, 19.9], [3, 2.6, 18.7], [4, 2.85, 18], [5, 3.1, 17.4], [6, 3.2, 17], [7, 4.3, 15.7]] as const) {
+  for (const [k, y, rise] of [[0, .6, 21], [1, .97, 20.6], [2, 1.55, 19.9], [3, 2.6, 18.7], [4, 2.85, 18], [5, 3.1, 17.4], [6, 3.2, 17], [7, 4, 15.7]] as const) {
     z.palm(pro(nth(k), k > 6 ? -7.4 : R, y - .15), rise, 166.7 + [8, -14, 4, 18, -9, 12, -4][(k + 3) % 7]); if (k > 3 && k < 7) pit(nth(k), street);
   }
 }

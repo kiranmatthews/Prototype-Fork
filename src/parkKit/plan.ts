@@ -2,7 +2,7 @@ import type { CustomComponent, CustomGroup } from '../level';
 import type { PartCopy } from './copies';
 import { curve, distances, path, sideways, type Along, type Curve, type Point, type Side } from './curves';
 import type { FillOptions } from './fill';
-import { face, ground, loft, merge, surface, tube, turned, wall, type LoftOptions, type Rib, type Surface, type Wall, type WallOptions } from './surfaces';
+import { face, ground, loft, merge, standing, surface, tube, turned, wall, type LoftOptions, type Rib, type Surface, type Wall, type WallOptions } from './surfaces';
 
 // PARK KIT: the plan.
 //
@@ -24,7 +24,7 @@ export interface PutOptions {
   /** It is rock: ground and wall as it lies, and never a transition, however it bends. (Whatever climbs in a hollow curve is
    * measured as one otherwise, and offers its edges to stop on and to hang from, also to a board on what covers them.) */
   rock?: boolean;
-  /** Out of bounds: it is seen like any ground, and whoever touches it is taken back to where he last stood safely. */
+  /** Out of bounds: it is seen like any ground, and whoever touches it is taken back to where he last stood safely. It has no edges to grind on. */
   ward?: boolean;
 }
 interface Piece { zone: number; name: string; paint: string; solid: boolean; visible: boolean; shadow: boolean; vert: boolean; rock: boolean; ward: boolean; surface: Surface; alone?: boolean }
@@ -87,7 +87,7 @@ export class ParkPlan {
 
   /** The plan as level components: its surfaces, its grind lines, then everything else. `laid` says which paints are laid out
    * by a surface's own coordinates (all, unless it is given): the others go by the map, and theirs are left out. */
-  components(laid: (paint: string) => boolean = () => true): CustomComponent[] {
+  components(laid: (paint: string) => Laid = () => true): CustomComponent[] {
     const body = (piece: Piece): string => `${piece.zone}|${piece.name}`, walls = new Set(this.pieces.filter(piece => piece.vert).map(body));
     return [...this.pieces.flatMap(piece => cut(piece, laid(piece.paint), piece.ward ? dm : walls.has(body(piece)) || even(piece.surface) ? mm : cm)), ...this.repeated.flatMap(({ zone, places, own }) => stood(own.components(laid), places).map(c => ({ ...c, grp: zone }))), ...this.lines, ...this.others];
   }
@@ -119,23 +119,27 @@ function stood(parts: readonly CustomComponent[], places: readonly Stand[]): Cus
   });
 }
 
+/** What a level keeps of a surface's own coordinates: nothing (it is painted by where it lies), all, or all of them only `roughly`, to the decimetre: that is enough for joints far apart. */
+type Laid = boolean | 'roughly';
+const kept = (laid: Laid, uvs: readonly number[], i: number): [number, number] => { const fine = laid === 'roughly' ? dm : cm; return [fine(uvs[i * 2]), fine(uvs[i * 2 + 1])]; };
+
 /** Which corner of a surface stands for each: the first at its place (as finely as the level keeps it) with the same
  * coordinates whose faces look the same way. Panels laid side by side then share their corners, and a crease stays one. */
-function shared({ positions, uvs, indices }: Surface, laid: boolean, fine: (v: number) => number): Int32Array {
+function shared({ positions, uvs, indices }: Surface, laid: Laid, fine: (v: number) => number): Int32Array {
   const facing = new Float64Array(positions.length), same = new Int32Array(positions.length / 3), at = new Map<string, number[]>();
   for (let t = 0; t < indices.length; t += 3) {
     const a = indices[t] * 3, b = indices[t + 1] * 3, c = indices[t + 2] * 3, ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2], vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2];
     const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const i of [a, b, c]) { facing[i] += x; facing[i + 1] += y; facing[i + 2] += z; }
   }
   for (let i = 0; i < same.length; i++) {
-    const k = i * 3, x = facing[k], y = facing[k + 1], z = facing[k + 2], l = Math.sqrt(x * x + y * y + z * z), place = `${fine(positions[k])},${fine(positions[k + 1])},${fine(positions[k + 2])}`, key = laid ? `${place},${cm(uvs[i * 2])},${cm(uvs[i * 2 + 1])}` : place, list = at.get(key) ?? [];
+    const k = i * 3, x = facing[k], y = facing[k + 1], z = facing[k + 2], l = Math.sqrt(x * x + y * y + z * z), place = `${fine(positions[k])},${fine(positions[k + 1])},${fine(positions[k + 2])}`, key = laid ? `${place},${kept(laid, uvs, i)}` : place, list = at.get(key) ?? [];
     const twin = list.find(j => { const [a, b, c] = [facing[j * 3], facing[j * 3 + 1], facing[j * 3 + 2]]; return a * x + b * y + c * z > .99 * l * Math.sqrt(a * a + b * b + c * c); });
     same[i] = twin ?? i; if (twin === undefined) { list.push(i); at.set(key, list); }
   }
   return same;
 }
-/** One piece as mesh components. A wall that is ridden is kept to the millimetre, what lies out of bounds to the decimetre, everything else to the centimetre. */
-function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomComponent[] {
+/** One piece as mesh components. A wall that is ridden and level ground are kept to the millimetre, what lies out of bounds to the decimetre, everything else to the centimetre. */
+function cut(piece: Piece, laid: Laid, fine: (v: number) => number): CustomComponent[] {
   const { positions, uvs, indices } = piece.surface, out: CustomComponent[] = [], same = shared(piece.surface, laid, fine);
   let ids = new Map<number, number>(), tris: number[] = [], order: number[] = [];
   const close = (): void => {
@@ -148,9 +152,9 @@ function cut(piece: Piece, laid: boolean, fine: (v: number) => number): CustomCo
       vertices: order.flatMap(i => [fine(positions[i * 3] - p[0]), fine(positions[i * 3 + 1] - p[1]), fine(positions[i * 3 + 2] - p[2])]),
       // (its light is worked out from its faces, and ground is painted by where it lies: neither is kept in the level)
       ...(!laid || order.every(i => Math.abs(uvs[i * 2] - positions[i * 3]) < .02 && Math.abs(uvs[i * 2 + 1] - positions[i * 3 + 2]) < .02) ? {}
-        : { uvs: order.flatMap(i => [cm(uvs[i * 2]), cm(uvs[i * 2 + 1])]) }),
+        : { uvs: order.flatMap(i => kept(laid, uvs, i)) }),
       indices: tris,
-      ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : piece.rock ? { vert: false } : {}), ...(piece.ward ? { outOfBounds: true } : {}),
+      ...(piece.solid ? {} : { solid: false }), ...(piece.visible ? {} : { invisible: true }), ...(piece.shadow ? {} : { castShadow: false }), ...(piece.vert ? { vert: true } : piece.rock ? { vert: false } : {}), ...(piece.ward ? { outOfBounds: true, edgeGrinding: false } : {}),
     });
     ids = new Map(); tris = []; order = [];
   };
@@ -202,7 +206,7 @@ export class Zone {
     const made = wall(lip, { name, ...options, bands: bands.map(b => b[0]) });
     // (a wall that stands up is a transition from its first centimetres; a bank is ground)
     const vert = options.vert ?? (typeof steepest === 'number' ? steepest : Math.max(...lip.points.map((p, i) => steepest(i / Math.max(1, lip.points.length - 1), p, i)))) >= 60;
-    made.surfaces.forEach((s, i) => this.put(name, i < bands.length ? bands[i][1] : main, s, { ...options, vert }));
+    made.surfaces.forEach((s, i) => this.put(name, i < bands.length ? bands[i][1] : main, options.lid ? standing(s, options.lid) : s, { ...options, vert }));
     return made;
   }
 
@@ -249,14 +253,15 @@ export class Zone {
     this.plan.alone(this.id, name, paint, s, { solid: false, ...options });
   }
   /** A palm of the look's (`rise` metres tall), or another of its plants: 'fern', 'broadleaf', 'flowers' (at `size` 1 they are 2.4, 3.5 and 1.2 m across). */
-  palm(at: Point, rise = 10, yaw?: number): void { this.add({ t: 'decor', dkind: 'palm', p: [mm(at[0]), mm(at[1]), mm(at[2])], rise, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
+  palm(at: Point, rise = 10, yaw?: number): void { this.grow('palm', at, { rise }, yaw); }
   /** A wide shade tree, `rise` metres tall and a little wider than that; a Norfolk pine; a small round street tree. (Riders pass through every plant: an
    * unseen post stops them where a trunk stands in their way.) */
   tree(at: Point, rise = 11, yaw?: number): void { this.grow('jungletree', at, { rise }, yaw); }
   pine(at: Point, rise = 20, yaw?: number): void { this.grow('pine', at, { w: mm(rise / 17.6) }, yaw); }
   round(at: Point, rise = 7, yaw?: number): void { this.grow('tree', at, { w: mm(rise / 6.4) }, yaw); }
-  private grow(dkind: 'jungletree' | 'pine' | 'tree', at: Point, size: { rise?: number; w?: number }, yaw?: number): void { this.add({ t: 'decor', dkind, p: [mm(at[0]), mm(at[1]), mm(at[2])], ...size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
-  plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.add({ t: 'decor', dkind: kind, p: [mm(at[0]), mm(at[1]), mm(at[2])], w: size, ...(yaw === undefined ? {} : { yaw }), solid: false }); }
+  plant(kind: 'fern' | 'broadleaf' | 'flowers', at: Point, size = 1, yaw?: number): void { this.grow(kind, at, { w: size }, yaw); }
+  /** (One that is given no bearing takes it from its place. Left out, it would come from its number in the level, and all of them would turn whenever something is added or removed before them.) */
+  private grow(dkind: CustomComponent['dkind'], at: Point, size: { rise?: number; w?: number }, yaw = Math.round(at[0] * 31 + at[2] * 17) * 137.5): void { this.add({ t: 'decor', dkind, p: [mm(at[0]), mm(at[1]), mm(at[2])], ...size, yaw: dm(yaw - 360 * Math.floor(yaw / 360)), scenerySolid: false }); }
 
   /** A solid with a level or following top and upright sides: `outline` gives the top, `base` where its sides end. */
   block(name: string, paints: { top: string; side: string }, outline: Curve, base: Along, options: FillOptions & PutOptions & { crease?: number } = {}): void {

@@ -1,11 +1,12 @@
 import type { Stand, Zone } from '../../../parkKit/plan';
+import { bushes } from './green';
 import { cars } from './harbour';
 import { apartments, carport, pool, shopRow, villa } from './houses';
 import { bin, seat, streetLight } from './street';
 import type { Place } from './town';
 
 // THE TOWN'S STOCK. What stands in more than one district is built once for all of them, and each district only says where it wants
-// it (`site.town.stand('long villa', [x, y, z, faces])`): the first of a kind costs the level up to twenty thousand characters, one more
+// it (`site.town.stand('long villa', [x, y, z, faces])`): the first of a kind costs the level up to twenty-eight thousand characters, one more
 // of it four hundred. A place is x, y, z, the bearing it faces and, if it is to be a little larger or smaller, its size.
 
 const at = (p: Stand): Place => p as unknown as Place;
@@ -26,6 +27,9 @@ const STOCK = {
   carport: (z: Zone, p: Stand) => carport(z, 'Carport', at(p)),
   garage: (z: Zone, p: Stand) => carport(z, 'Garage', at(p), { shut: true }),
   pool: (z: Zone, p: Stand) => pool(z, 'Garden pool', at(p), { down: 4 }),
+  // what grows between them
+  bushes: (z: Zone, p: Stand) => bushes(z, 'Bushes', p),
+  'dark bushes': (z: Zone, p: Stand) => bushes(z, 'Dark bushes', p, true),
   // the street: its lamp with one arm and with two, its bench, its litter bin
   lamp: (z: Zone, p: Stand) => streetLight(z, 'Lamp', at(p)),
   'double lamp': (z: Zone, p: Stand) => streetLight(z, 'Double lamp', at(p), { arms: 2 }),

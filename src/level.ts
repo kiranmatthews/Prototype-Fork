@@ -123,7 +123,7 @@ import { ParkSurfaceIndex } from "./parkSurfaceIndex";
 import type { ParkRideSources } from "./boardRideRules";
 import { ShopifyParkLevel, SHOPIFY_PARKS } from "./shopifyParkLevel";
 import { ShopifySet, validShopifyPaint, validShopifySet, wearsShopifyPaint, type ShopifySetData } from "./shopifySet";
-import { ToonPark, toonParkTakes, validToonPaint, validToonPark, type ToonParkData } from "./toonPark";
+import { isPlant, toonParkTakes, validToonPaint, validToonPark, wearToonPark, type ToonParkData, type WornPark } from "./toonPark";
 import { validCopies, type PartCopy } from "./parkKit/copies";
 import { legacyBoardRulesReplay, legacyCheckpointFuseReplay } from "./boardRulesPolicy";
 import type { MeshCopings } from "./meshCopings";
@@ -4868,7 +4868,7 @@ export class Level {
   /** The Shopify park this course is dressed as, where its data asks for one. */
   shopifySet: ShopifySet | null = null;
   /** The skatepark of our own this level is, where its data says so. */
-  toonPark: ToonPark | null = null;
+  toonPark: WornPark | null = null;
   /** Whether the frame is drawn in the archived build's toon light and ink. */
   get shopifyLook(): boolean { return !!this.shopifyPark || !!this.shopifySet || !!this.toonPark; }
   /** The park's ground has not arrived yet: nothing may be stepped over the hole where it will be. */
@@ -8550,7 +8550,7 @@ export class Level {
     this.buildCustomComponents(data);
     if (data.shopifyPark) this.shopifyPark = new ShopifyParkLevel(this, this.root, data.shopifyPark);
     if (data.shopifySet) this.shopifySet = new ShopifySet(this.root, data, data.shopifySet);
-    if (data.toonPark) this.toonPark = new ToonPark(this, this.root, data, data.toonPark, EDITOR_BUILD);
+    if (data.toonPark) this.toonPark = wearToonPark(this, this.root, data, data.toonPark, EDITOR_BUILD);
     if (!EDITOR_BUILD) {
       this.carlisleCones=createCarlisleCones(this.root,data);
       this.carlisleShipyard=createCarlisleShipyard(this.root,data,this.groundMeshes);
@@ -8743,7 +8743,7 @@ export class Level {
         if (!belongs) return;
         buildTagged(i, () => {
           if (!EDITOR_BUILD && isCarlisleShipyard(data) && isCarlisleMassing(c)) return;
-          if (data.toonPark && (EDITOR_BUILD ? c.t === "mesh" && c.paint !== undefined : toonParkTakes(c))) return; // (toonPark.ts builds these)
+          if (data.toonPark && (EDITOR_BUILD ? c.t === "mesh" && c.paint !== undefined || isPlant(c) : toonParkTakes(c))) return; // (toonPark.ts builds these)
           const tinted = (
             fallback: THREE.MeshLambertMaterial,
           ): THREE.MeshLambertMaterial =>

@@ -215,6 +215,15 @@ export const gorgonVoice = {
       return .5;
     }, .75);
   },
+  /** Down on its back, and not a tooth in him: the chord that the run of its beads is to set out from. */
+  chord(run = 0): void {
+    const up = [0, 2, 4, 5, 7][run % 5];
+    sfx.synth('gorgonChord', (ctx, out, now) => {
+      note(ctx, out, now, { from: 170, to: 62, gain: .8, decay: .14 }); air(ctx, out, now, { type: 'bandpass', from: 1500, to: 600, q: 1.2, gain: .5, attack: .001, decay: .06 });
+      for (const [i, s] of [0, 4, 7, 12].entries()) { note(ctx, out, now, { type: 'triangle', from: semis(s + up), gain: .3 - i * .03, decay: .5, at: .01 + i * .02 }); note(ctx, out, now, { from: semis(s + up + 12), gain: .1, decay: .7, at: .01 + i * .02 }); }
+      return .8;
+    }, .7);
+  },
   /** The last of it goes off like a cork. */
   cork(): void {
     sfx.synth('gorgonCork', (ctx, out, now) => {

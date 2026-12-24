@@ -1390,6 +1390,13 @@ async function prepareLoadingVortexPresentation(): Promise<void> {
   renderVortexWithGameFlow(0, performance.now(), context);
 }
 
+/** What a fight hides until it wants it, and what he has not used yet, shown while the curtain is down; and put away again. */
+function showHidden(on: boolean): void {
+  if(!level.boss?.warm)return;
+  level.boss.warm(on);player.warmSpin(on);
+  if(level.boss.straight){player.warmBoard(on);grindSparks.mesh.visible=on;}
+}
+
 /** Warm costly destination resources while the animated loading scene stays visible. */
 async function warmDestinationPresentation(): Promise<void> {
   await graphicsRecovery.ready();
@@ -1415,7 +1422,7 @@ async function warmDestinationPresentation(): Promise<void> {
     else updateSunShadow(player.pos.x, player.pos.y - 1, player.pos.z);
     ui.setHUD(currentHudState(), 0);
     recordPresentationStage('destination:texture-upload');
-    if(level.boss?.warm){level.boss.warm(true);player.warmSpin(true);}
+    showHidden(true);
     await warmPresentationTextures(renderer,scene);
     recordPresentationStage('destination:scene-warmup');
     const puffPreparation = (['alpha','add'] as const).map(style=>puffs.createPresentationProxy(style));
@@ -1426,8 +1433,8 @@ async function warmDestinationPresentation(): Promise<void> {
           // every ghost outline shares one line program: warming one is enough
           ...level.phasePads.slice(0,1).map(pad=>({mesh:pad.outline as unknown as THREE.Mesh,material:pad.outlineMat})),
           ...level.plainBlockSamples.map(mesh=>({mesh,material:mesh.material as THREE.Material}))],
-        LITE_RENDER||!coastPost?.active?puffPreparation:[]);
-    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); if(level.boss?.warm){level.boss.warm(false);player.warmSpin(false);} }
+        !LITE_RENDER&&coastPost?.active?[]:level.boss?.straight?'all':puffPreparation);
+    } finally { for(const proxy of puffPreparation)proxy.removeFromParent(); showHidden(false); }
   }
 }
 

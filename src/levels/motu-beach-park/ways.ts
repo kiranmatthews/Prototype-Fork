@@ -5,8 +5,9 @@ import { merge, surface, tube } from '../../parkKit/surfaces';
 import { Y, pro } from './lines';
 import type { Site } from './site';
 
-// WHAT JOINS THE DISTRICTS: the dark granite of the Parade, laid through everything that is pale, from the lookout's edge to the forum's
-// steps, and the Crossing's bar over the water. (Paving laid over paving lies three centimetres higher: a wheel does not feel it.)
+// WHAT JOINS THE DISTRICTS: the Parade's granite where it comes off the bridge before the forum's steps (the rest of it lies with the
+// lookout and the terraces), and the Crossing's bar over the water. (Paving laid over paving lies three centimetres higher: a wheel
+// does not feel it.)
 
 /** THE CROSSING: one bar from the west bank to the forum. It begins on the broad back of the cape, keeps to its crest out to the point,
  * and leaps from there over the meeting of the two basins down to the low court: beach and forum in one line, both ways. A bowed timber
