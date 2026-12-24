@@ -19924,3 +19924,18 @@ The second step of the same brief: "this is meant to plausibly be a skate compet
 - **Failing the same way on `main` without this work:** `test-boulder-chase`, `test-round-boulder`, `test-level-ledge-policy`, `test-course-edge-policy` and `validate-ledge-traversal`.
 - **Not judged:** no person has played it yet, so how it feels in the hands, how it sounds and how fast it runs on a real graphics card are open.
 - **Known:** after a checkpoint return he always faces north, in every level. On the stretches of this course that run another way he has to be turned round first. A fully charged board with a second press of Jump at the right moment can fly over the ravine without the great tree (5 of 24 tries).
+
+## 2026-12-23 — Banana Bay (Grey Box): reviewed, mended, and looked at once more
+
+The second step of the same brief. The first complete version stood on `main` from 15:33 UTC. Eight reviewers took it apart, eight people mended it, and five fresh ones went over it a last time. **Prompt to this version: about 20.5 hours** (03:31 to about 00:10 UTC).
+
+- **What the review found:** good to look at, and too much the same to play. The jumps never grew, five places ended with the same bar, he never had to steer, and the camera stood in rock at four places.
+- **The play now changes with the places.** He steers for his landings (stones left and right, a zigzag in the grotto, a barge that swings, a keel, loose boards, teeth in the water). Five jumps need the second press, and two red pennants on each pole say so. One leap of 20 m can only be made on the board. The way down to Skull Rock, its crown and the castle's yard are new.
+- **The last look** was cut short: its changes are in and play, but its five authors were stopped before they wrote down what they had changed, and before their last own runs.
+- **Length:** 3,114 m in 21 places (the old course was 1,381 m), 4,740 parts, about half of it on boards.
+- **Sight,** measured before the last look: the road is seen in one piece for 42 to 54 m at the median of each third of the course, 90 m or less at nine spots in ten, and at most 132 m. In the old course the median was 210 m.
+- **Played by script,** on the tree merged with `main` at 23:50 UTC: spawn to gate in 315 moves and 416 s without a failed one, the same four frames late, and all 182 moves of the side ways. Before the last look, a second player that knows nothing of the course (it steers for the next landing it sees and jumps where the floor ends) got through without losing a life, and lost four when always six frames late.
+- **In the engine:** a boardwalk or shelf that ends in one line with the next no longer counts as an open edge (`coastBoundaryCloses` in `src/level.ts`; test in `check:shore-walls`). Creatures with a skeleton are drawn only when they can be in the picture (`src/enemies/runtime.ts`). The bonus room is in the bay's colours.
+- **The guide** ([layout](BANANA_BAY_GREYBOX.md)) has the new rules, the places, and what is worth knowing before one moves something.
+- **Failing on `main` in the same way without this work, and left alone:** `tools/test-crab-carcass.mjs`.
+- **Not judged:** nobody has played it by hand yet.

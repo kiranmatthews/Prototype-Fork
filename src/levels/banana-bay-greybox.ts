@@ -6,7 +6,7 @@
 // along X, played on the z = 0 plane.
 //
 // Both began in December 2026 as one-time copies of the published course and room. The room is still
-// that copy. The course is not: later that month it was drawn again as a 3 km run along one coast,
+// that copy, in the bay's colours. The course is not: later that month it was drawn again as a 3 km run along one coast,
 // sea on the right and cliffs on the left, in 21 places. docs/BANANA_BAY_GREYBOX.md has the places,
 // the rules a player can rely on, and the tools.
 //
