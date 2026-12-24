@@ -24,9 +24,11 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
   // A grey box copy and its own bonus room are listed before their data is downloaded (main.ts
   // downloads the copy when either is picked).
   const appendCopy = (copy: GreyboxMenuEntry): void => {
-    if (shown.has(copy.id)) return;
-    shown.add(copy.id);
-    rows.push({ ...(byId.get(copy.id) ?? { id: copy.id }), name: copy.name });
+    for (const { id, name } of [copy, ...copy.archives]) {
+      if (shown.has(id)) continue;
+      shown.add(id);
+      rows.push({ ...(byId.get(id) ?? { id }), name });
+    }
   };
   const appendCopyRoom = (copy: GreyboxMenuEntry): void => {
     const room = copy.bonus;
@@ -34,8 +36,8 @@ export function debugLevelMenu(entries: readonly LevelEntry[]): DebugLevelMenuEn
     shown.add(room.id);
     rows.push({ ...(byId.get(room.id) ?? { id: room.id }), name: `${copy.name} Bonus`, parentId: copy.id });
   };
-  // Each grey box row sits right below its original: the course, its copy, the course's bonus room,
-  // then the copy's bonus room.
+  // Each grey box row sits right below its original: the course, its copy (and what that slot held
+  // before), the course's bonus room, then the copy's bonus room.
   const append = (entry: LevelEntry, name = campaignLevelById(entry.id)?.name ?? entry.name, number?: number,
     copy: GreyboxMenuEntry | null = null): void => {
     if (shown.has(entry.id)) return;

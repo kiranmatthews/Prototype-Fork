@@ -91,7 +91,7 @@ is drawn the archive's way while it is played (`docs/SKATE_ARCHIVE.md`).
 
 `toonPark` makes a `skatepark` level of our own ride by those same park rules and wear the same toon light and ink,
 with none of the archive's art: `{ "look": "motu-beach", "water": [{ "minX", "maxX", "minZ", "maxZ", "y" }], "land": [{ "minX",
-"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`);
+"maxX", "minZ", "maxZ" }] }`. `look` names a built-in set of paints, cloths, sky and sea (`src/motuBeachLook.ts`; an archived park's look, `motu-volcano`, comes with its level);
 `water` lists up to 16 sheets that are swum, of which the first is drawn, to the horizon, at its `y`; `land` lists up to 16
 boxes in which the ground is hollow over that water: nobody swims there, and whoever comes in under the ground, through a gap or
 from the sea, is taken back to where he last stood safely. (Keep them a few metres inside the shore.) A level that carries
@@ -99,7 +99,7 @@ from the sea, is taken back to where he last stood safely. (Keep them a few metr
 picked, moved, saved and exported like any others:
 
 - **Ground** is every `mesh` with a `paint` (lower-case letters, digits and hyphens: a name of the look's; an unknown one
-  is drawn magenta). What shares a group and a name is one body to the board, whatever its paints; what shares all three
+  is drawn as plain stone). What shares a group and a name is one body to the board, whatever its paints; what shares all three
   is one shape to the ink, with a line round it. `vert: true` marks a transition; `vert: false` marks rock, in which none is ever
   measured (whatever climbs in a hollow curve is taken for one otherwise). `solid: false` is only seen, `invisible: true`
   only felt. A mesh with `outOfBounds` or `lethal` is no ground: it is drawn if it is to be seen, and does to a rider what it

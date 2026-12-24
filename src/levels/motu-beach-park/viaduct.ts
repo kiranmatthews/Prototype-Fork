@@ -89,10 +89,10 @@ function beam(z: Zone, name: string, paint: string, [x0, y0, z0]: Point, [x1, y1
 // ---- its arches -------------------------------------------------------------------------------------------------------
 
 type Floor = (x: number, z: number) => number;
-interface Bay { from: number; to: number; /** Its opening. */ a: number; b: number; crown: number; spring: number; /** How full its shoulders are: 2 is round. */ full?: number; /** It leans out so much for each metre down. */ batter?: number; proud?: number; ends?: boolean }
+interface Bay { from: number; to: number; /** Its opening. */ a: number; b: number; crown: number; spring: number; /** How full its shoulders are: 2 is round. */ full?: number; /** It leans out so much for each metre down. */ batter?: number; proud?: number; ends?: boolean; /** The paint of its vault. */ vault?: string }
 /** A length of its body with an opening in it: two faces and a barrel that follow the road's bend, a ring of pale stones, a keystone. */
 function bay(z: Zone, floor: Floor, o: Bay): void {
-  const { from, to, a, b, crown, spring, full = 2, batter = 0, proud = 0, ends = false } = o, mid = (a + b) / 2, c = (b - a) / 2, rise = crown - spring, N = c > 6 ? 16 : c > 3.5 ? 12 : 8, top = (s: number): number => road(s) - .66;
+  const { from, to, a, b, crown, spring, full = 2, batter = 0, proud = 0, ends = false, vault = 'stone-pale' } = o, mid = (a + b) / 2, c = (b - a) / 2, rise = crown - spring, N = c > 6 ? 16 : c > 3.5 ? 12 : 8, top = (s: number): number => road(s) - .66;
   const wide = (s: number, k: number, y: number): number => k * ((k > 0 ? inner(s) + .2 : HALF) + proud + batter * (top(s) - y)), foot = (s: number, k: number): number => { const p = spot(s, wide(s, k, 0), 0); return floor(p[0], p[2]) - 1; };
   const bow = (k: number, more = 0): readonly [s: number, y: number, ds: number, dy: number] => { const e = Math.PI * k / N, co = Math.cos(e), u = Math.sign(co) * Math.abs(co) ** (2 / full), v = Math.abs(Math.sin(e)) ** (2 / full); return [mid - (c + more) * u, spring + (rise + more) * v, Math.sign(co) * Math.abs(u) ** (full - 1) / c, -(v ** (full - 1)) / rise]; };
   const arch = Array.from({ length: N + 1 }, (_, k) => bow(k)), barrel = surface(), rings = surface(), keys = surface();
@@ -115,7 +115,7 @@ function bay(z: Zone, floor: Floor, o: Bay): void {
   // (its jambs go on up behind the barrel to where the faces' edges end: with a corner on the way up, a leaning edge would show dots of light)
   const shut = (s: number, j: number): void => { const [, x, q] = way(s), y = top(s), p = (e: number, h: number): Point => spot(s, wide(s, e, h), h); plate(barrel, [p(-1, foot(s, -1)), p(1, foot(s, 1)), p(1, y), p(-1, y)], [x * j, 0, q * j]); };
   shut(a, 1); shut(b, -1); if (ends) { shut(from, -1); shut(to, 1); }
-  z.put('Viaduct arches', 'stone-pale', barrel); z.put('Viaduct rings', 'trim', rings, { solid: false }); z.put('Viaduct keystones', 'trim', keys, { solid: false });
+  z.put('Viaduct arches', vault, barrel); z.put('Viaduct rings', 'trim', rings, { solid: false }); z.put('Viaduct keystones', 'trim', keys, { solid: false });
 }
 /** A pier: a plinth, a shaft that leans in, a moulding where the arches spring, and from there a pilaster up to the road (narrower
  * than the masonry between two arches: their jambs turn with the road, a pier does not, and at one width the two would flicker). */
@@ -153,7 +153,7 @@ const under: Floor = (x, z) => z > 38 && x < 88.5 || C.reach(EAST_COAST, x, z).d
 // -------------------------------------------------------------------------------------------------------------------------
 
 export function viaduct({ plan }: Site): void {
-  roadway(plan.zone('Viaduct')); lamps(plan.zone('Viaduct lamps')); fronts(plan.zone('Arches')); platform(plan.zone('Finals platform')); beach(plan.zone('East beach'));
+  roadway(plan.zone('Viaduct')); const lit = plan.zone('Viaduct lamps'); lamps(lit); vaultLights(lit); fronts(plan.zone('Arches')); platform(plan.zone('Finals platform')); beach(plan.zone('East beach'));
 }
 
 function roadway(z: Zone): void {
@@ -162,7 +162,7 @@ function roadway(z: Zone): void {
   const right = STOPS.map(s => spot(s, inner(s) - .04, road(s)));
   for (const { from, to } of WALLS) {
     const a = ix(from), b = ix(to), h = (i: number): number => high(STOPS[a + i]);
-    z.wall('Viaduct', { paint: 'concrete', bands: [[.6, 'tile']] }, cut(lip, a, b), { down: 'left', to: (_, p, i) => p[1] - h(i), foot: (_t, _p, i) => curl(h(i)), steepest: 90, vert: true }).points.forEach((p, i) => { right[a + i] = p; });
+    z.wall('Viaduct', { paint: 'poured', bands: [[.6, 'tile']] }, cut(lip, a, b), { down: 'left', to: (_, p, i) => p[1] - h(i), foot: (_t, _p, i) => curl(h(i)), steepest: 90, vert: true }).points.forEach((p, i) => { right[a + i] = p; });
   }
   const foot: Curve = { closed: false, points: right }, left = edge(at(-LANE), s => side(s, .7)), rim = edge(at(-LANE - KERB), s => side(s, 1)), stone = 'stone-pale';
   // the road, its cornices and its parapets
@@ -182,10 +182,10 @@ function roadway(z: Zone): void {
   jamb(0, 1, -1, () => road(0), high(0)); z.put('Viaduct', stone, ends);
   z.rail(C.join(C.part(lip, 1.4, 1e3), CREST, HUBBA), { bare: true, name: 'The long line' });
   // its body: the arch over the terrace's wall, the great arch over the street, the arch of the Strand, the gate tower, the door's arch, the Set
-  bay(z, under, { from: .9, to: PIERS[0], a: 4.3, b: 9, crown: 8.7, spring: 5.9 });
+  bay(z, under, { from: .9, to: PIERS[0], a: 4.3, b: 9, crown: 8.7, spring: 5.9, vault: 'white' });
   // (a pane inside the abutment, before the terrace wall's lip: without it the board takes the road's beginning for a deck to drop in from)
   const inside = surface(), [, ix2, iz2] = way(2.6); plate(inside, [spot(2.6, -3.6, 8.2), spot(2.6, 3.6, 8.2), spot(2.6, 3.6, Y.second - .1), spot(2.6, -3.6, Y.second - .1)], [ix2, 0, iz2]); z.put('Viaduct arches', stone, inside);
-  bay(z, under, { from: PIERS[0], to: PIERS[1], a: GATE.a, b: GATE.b, crown: 9.5, spring: 6.4, full: 2.7 });
+  bay(z, under, { from: PIERS[0], to: PIERS[1], a: GATE.a, b: GATE.b, crown: 9.5, spring: 6.4, full: 2.7, vault: 'white' });
   bay(z, under, { from: PIERS[1], to: TOWER.from + .1, a: 31, b: 42.1, crown: 8.55, spring: 3.1 });
   bay(z, under, { ...TOWER, crown: 8.1, spring: 5.5, batter: .06, proud: .3, ends: true });
   bay(z, under, { from: TOWER.to - .1, to: PIERS[2], a: 54.1, b: 61.6, crown: 8.5, spring: 4.75 });
@@ -198,6 +198,13 @@ function roadway(z: Zone): void {
 /** Its lamps: every 23.2 metres on the outer edge of the sea-side parapet, whose inner edge is one line to grind. (Nobody is stopped by them.) */
 function lamps(z: Zone): void {
   z.repeat([16.2, 39.4, 62.6, 85.8, 109].map((s): Place => { const [, x, q] = way(s), p = spot(s, inner(s) + KERB + .04, road(s) + high(s) - .5); return [...p, Math.atan2(-q, -x) * 180 / Math.PI + 180]; }), (q, p) => streetLight(q, 'Viaduct lamp', p as Place, { solid: false, height: 9 }));
+}
+/** And under the arches over the Undercroft flat lights on their vault, for they lie in the shade all day: three along the great one, two across the little one. */
+function vaultLights(z: Zone): void {
+  const under = (s: number, r: number, y: number, turn = 0): Place => { const [, x, q] = way(s), p = spot(s, r, y); return [...p, Math.atan2(x, -q) * 180 / Math.PI + turn]; };
+  z.repeat([under(20, .4, 9.5), under(14.6, .2, 9.13), under(25.4, .9, 9.13), under(6.65, -1.6, 8.68, 90), under(6.65, 1.8, 8.68, 90)], (q, p) => {
+    const at = framed(p as Place); q.put('Vault light', 'dark', box(surface(), at, [-1.1, 1.1], [-.2, .05], [-.32, .32], [0, 1, 2, 3, 5]), { solid: false }); q.put('Vault light lamp', 'lamp', box(surface(), at, [-.95, .95], [-.23, -.2], [-.2, .2], [0, 1, 2, 3, 5]), { solid: false, shadow: false });
+  });
 }
 /** Three arches beside the cove, which nobody rides through: a front of glass and timber two metres back in each, one stone floor before it, lights on inside. A cafe, boats for hire, a workshop for surfboards. */
 function fronts(z: Zone): void {
@@ -220,7 +227,7 @@ function fronts(z: Zone): void {
   z.repeat([[X, F, -.4, 90], [X, F, -12, 90]], (q, p) => front(q, p as Place, 4.8, 4.1, 8.86));
   front(z, [X, HIGH, 10.13, 90], 3.75, 4.15, 7.86);
   // before the first two tables, by the other doors boards that lean on the glass, and a shower at the floor's end; boats to hire lie under the fourth arch
-  z.repeat([-3.6, 2.8].map((q): Place => [X + .8, F, q, 0]), (q, p) => cafeTable(q, 'Arch cafe', p as Place, { chairs: 2, parasol: false }));
+  z.repeat([-3.1, 2.3].map((q): Place => [X + .8, F, q, 0]), (q, p) => cafeTable(q, 'Arch cafe', p as Place, { chairs: 2, parasol: false }));
   for (const [paint, places] of [['hull', [-14.25, -15.95, 7.9]], ['hull-sea', [-15.1, 7]]] as const) z.repeat(places.map((q): Place => [X + .75, q > 0 ? HIGH : F, q, 90]), (q, p) => {
     const at = framed(p as Place), s = surface(), half = [[0, .15], [.1, .3], [.32, .41], [.6, .42], [.84, .32], [.96, .16], [1, .04]] as const, rim = [...half, ...half.map(([t, w]) => [t, -w] as const).reverse()].map(([t, w]) => [0, .1].map(o => at([w, t * 3.85, o - t * .62]))), out = minus(at([0, .16, 1]), at([0, 0, 0]));
     for (let i = 0; i < 6; i++) plate(s, [rim[i][1], rim[i + 1][1], rim[12 - i][1], rim[13 - i][1]], out); rim.forEach((a, i) => { const b = rim[(i + 1) % 14]; plate(s, [a[0], b[0], b[1], a[1]], minus(a[0], at([0, 1.9, -.3]))); }); q.put('Arch boards', paint, s, { solid: false });
@@ -260,9 +267,9 @@ function platform(z: Zone): void {
   // THE CURL: behind the lip the screen climbs on and leans over whoever grinds it, out of the wind: plywood on a thin shell of boards. (It stands well back
   // from the lip: the camera that follows him runs outside the circle he is on.)
   const long = C.lengthOf(CREST), curled = (d: number): number => C.ramp(d / long, .06, .42) * C.ramp(d / long, .96, .64);
-  const face = (k: number): Rib[] => { const over = C.ramp(k, .62, 1); return ([[.42, 0], [1.15, .32], [1.85, 1.1], [2.2, 2.15], [2.1, 3.2], [1.6, 4], [.75, 4.5], [-.35, 4.55]] as const).map(([r, u], i): Rib => [.42 + (r - .42) * (i < 5 ? k : k * over), .02 + u * k]); };
+  const face = (k: number): Rib[] => { const over = C.ramp(k, .62, 1); return ([[.42, 0], [1.15, .32], [1.85, 1.1], [2.2, 2.15], [2.1, 3.2], [1.6, 4]] as const).map(([r, u], i): Rib => [.42 + (r - .42) * (i < 5 ? k : k * over), .02 + u * k]); };
   const behind = (line: readonly Rib[], by: (i: number) => number): Rib[] => line.map(([r, u], i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [r + (b[1] - a[1]) / l * by(i), u - (b[0] - a[0]) / l * by(i)]; });
-  z.loft('Finals curl', [...Array.from({ length: 7 }, () => 'ply'), 'timber-pale'], CREST, q => { const f = face(curled(q * long)); return [...f, ...behind(f, () => .14).reverse()]; }, { crease: 34, solid: false });
+  z.loft('Finals curl', [...Array.from({ length: 5 }, () => 'ply'), 'timber-pale'], CREST, q => { const f = face(curled(q * long)); return [...f, ...behind(f, () => .14).reverse()]; }, { crease: 34, solid: false });
   // (under its lip, whose underside is boards: white cloth down to the floor's own edge)
   z.loft('Finals edge', ['timber', 'timber', 'hull', 'timber'], CREST, (_, p) => [[-.1, y - .75 - p[1]], [.5, y - .75 - p[1]], [.5, y - p[1]], [.5, -.3], [1.15, -.3]], { closed: false, solid: false, faces: 'right' });
   // THE FRAME that holds it: a rib of white steel behind the sheets, deep at its foot and thin at its head, each with a strut down to the scaffold
@@ -270,7 +277,7 @@ function platform(z: Zone): void {
   const rib = (z: Zone, d: number): void => {
     const at = stand(d), lip = C.pointAt(CREST, d)[1], f = face(curled(d)), deep = [0, 1, .9, .8, .66, .5, .34, .2], near = behind(f, () => .08), far: Rib[] = behind(f, i => .14 + (deep[i] - .14) * Math.min(1, curled(d) * 1.5)), steel = surface(), T = .08; far[0] = [.44, low - lip];
     const on = ([r, u]: Rib, w: number): Point => at(r, lip + u, w), ahead = minus(at(0, 0, 1), at(0, 0)), out = minus(at(1, 0), at(0, 0));
-    for (let i = 0; i < 7; i++) { for (const e of [-1, 1]) plate(steel, [on(near[i], e * T), on(near[i + 1], e * T), on(far[i + 1], e * T), on(far[i], e * T)], [ahead[0] * e, 0, ahead[2] * e]); const [a, b] = [far[i], far[i + 1]]; plate(steel, [on(a, -T), on(a, T), on(b, T), on(b, -T)], [out[0] * (b[1] - a[1]), a[0] - b[0], out[2] * (b[1] - a[1])]); }
+    for (let i = 0; i < 5; i++) { for (const e of [-1, 1]) plate(steel, [on(near[i], e * T), on(near[i + 1], e * T), on(far[i + 1], e * T), on(far[i], e * T)], [ahead[0] * e, 0, ahead[2] * e]); const [a, b] = [far[i], far[i + 1]]; plate(steel, [on(a, -T), on(a, T), on(b, T), on(b, -T)], [out[0] * (b[1] - a[1]), a[0] - b[0], out[2] * (b[1] - a[1])]); }
     z.put('Finals ribs', 'white', steel, { solid: false });
     if (curled(d) > .5) z.tube('Finals struts', 'rail-white', C.curve([on(far[2], 0), at(-.55, low - 3)]), .07, { sides: 4, solid: false });
   };
@@ -307,7 +314,7 @@ const BREAK = ((): Curve => {
 })();
 function shoreBreak(z: Zone): void {
   const name = 'Shore break', inner = C.offset(BREAK, 3, 'left'), floor = (i: number): number => Math.min(BREAK.points[i][1] - .05, sandAt(inner.points[i][0], inner.points[i][2])), high = (i: number): number => BREAK.points[i][1] - floor(i);
-  z.wall(name, { paint: 'concrete', bands: [[.4, 'tile']] }, BREAK, { down: 'left', to: (_t, _p, i) => floor(i), foot: (_t, _p, i) => Math.max(.3, curl(high(i))), steepest: 90, vert: true }); z.coping(C.part(BREAK, 7, C.lengthOf(BREAK) - 7), 'left');
+  z.wall(name, { paint: 'poured', bands: [[.4, 'tile']] }, BREAK, { down: 'left', to: (_t, _p, i) => floor(i), foot: (_t, _p, i) => Math.max(.3, curl(high(i))), steepest: 90, vert: true }); z.coping(C.part(BREAK, 7, C.lengthOf(BREAK) - 7), 'left');
   // (at both ends, where it is lower than a knee, sand is washed up against its back)
   const low = BREAK.points.map((_, i) => i).filter(i => high(i) < .42), split = low.findIndex((i, k) => k > 0 && i > low[k - 1] + 1);
   for (const end of [low.slice(0, split), low.slice(split)]) z.loft(`${name} bank`, 'sand', { closed: false, points: end.map(i => BREAK.points[i]) }, (_t, _p, k) => [[-.004, -.012], [1.7 * high(end[k]) + .1, -high(end[k]) - .25]], { closed: false, rock: true });
@@ -343,11 +350,11 @@ function beach(z: Zone): void {
   canoe(z, 'Canoe', on(107.9, 50.2, 20, .12), { turned: true, colours: ['timber', 'white', 'trim'] }); driftwood(z, 'Log', on(93.3, 55.7, 300, .06), { length: 8, grind: true, seed: 3, paint: 'driftwood' });
   for (const [x, q, size, seed] of [[117.6, 13.4, 3.8, 3], [114.6, 9.6, 2.3, 8], [116.4, 7.4, 1.6, 5], [110.4, -21, 3.2, 6], [111.6, -25, 1.9, 2], [96.4, 76, 4.2, 9], [93.4, 80, 2.6, 4], [99.4, 71.6, 1.7, 7], [86.6, 66.6, 2.4, 11]] as const) rock(z, 'Rock', on(x, q, seed * 40, size * .12), { size, seed, rock: true });
   // the arch in the sea: a plain rock with a hole in it, no turf on it and no tree, and lower rocks at its feet
-  const bare = Object.assign(Object.create(z) as Zone, { put: (name: string, paint: string, s: Surface, o?: PutOptions) => { if (!name.endsWith('turf')) z.put(name, paint, s, o); }, plant: () => undefined }); seaArch(bare, 'Sea arch', [133, SEA, 35, 262], { height: 15, span: 11, seed: 4, palms: 0 });
+  seaArch(z, 'Sea arch', [133, SEA, 35, 262], { height: 15, span: 11, seed: 4 });
   for (const [x, q, size, seed] of [[134.5, 19.5, 14, 6], [131.6, 48.5, 9, 9]] as const) rock(z, 'Sea arch foot', [x, SEA - size * .16, q, seed * 40], { size, seed });
-  // THE COVE: loungers to hire in one row above the water, palms between them (the boat beside them and the shower: see `fronts`)
-  z.repeat([[104.9, 40, 124], [107.5, 35.8, 112], [109.7, 31.3, 100]].map(([x, q, faces]): Place => [x, sandAt(x, q) + .02, q, faces]), (q, p) => lounger(laid(q, p as Place, .28), 'Cove lounger', p as Place));
+  // THE COVE: loungers to hire in one row above the water, palms between them (the boat beside them and the shower: see `fronts`; none before the first palm, where the way out of the breaker passes)
+  z.repeat([[107.5, 35.8, 112, .28], [109.7, 31.3, 100, 0]].map(([x, q, faces, down]): Place => [x, sandAt(x, q) + .02 - down, q, faces]), (q, p) => lounger(laid(q, p as Place, .28), 'Cove lounger', p as Place));
   // (the terraces' Sea loop goes round two of them: their crowns stay under its road)
   for (const [x, q, rise] of [[90.6, 66.2, 10.8], [92.2, 68.2, 7.6], [103.4, 42.2, 9.6], [106.4, 38, 10.4], [108.9, 33.6, 9.8], [107.9, 5.4, 21.6], [107.4, -6.2, 21], [106.9, -17.8, 21.8], [106.4, -30.8, 21.2]] as const) z.palm(on(x, q).slice(0, 3) as unknown as Point, rise, x > 100 ? 90 : undefined);
-  for (const [kind, x, q, size] of [['broadleaf', 82, 65.6, 2.4], ['fern', 84.6, 64.6, 2], ['flowers', 80, 64.8, 1.6], ['fern', 81.3, 72.6, 1.9], ['fern', 88.8, 67.8, 1.7], ['fern', 87.4, 58.4, 1.6]] as const) z.plant(kind, on(x, q).slice(0, 3) as unknown as Point, size);
+  for (const [kind, x, q, size] of [['broadleaf', 82, 65.6, 2.4], ['fern', 84.6, 64.6, 2], ['flowers', 82.4, 63.6, 1.6], ['fern', 81.3, 72.6, 1.9], ['fern', 88.8, 67.8, 1.7], ['fern', 87.4, 58.4, 1.6]] as const) z.plant(kind, on(x, q).slice(0, 3) as unknown as Point, size);
 }

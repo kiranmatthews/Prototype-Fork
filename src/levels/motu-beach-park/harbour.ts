@@ -1,12 +1,13 @@
 import * as C from '../../parkKit/curves';
 import type { Curve, Point } from '../../parkKit/curves';
 import type { PutOptions, Stand, Zone } from '../../parkKit/plan';
-import { surface, turned, type Surface } from '../../parkKit/surfaces';
-import { beside, land, MOLE, QUAY, ribbon, TOWN } from './coast';
+import { surface, type Surface } from '../../parkKit/surfaces';
+import { beside, ground, MOLE, QUAY, ribbon, TOWN } from './coast';
 import { SEA } from './lines';
 import type { Site } from './site';
 import { rock } from './props/beach';
 import { eventFence } from './props/contest';
+import { scattered } from './props/green';
 import * as H from './props/harbour';
 import { terraceHouses } from './props/houses';
 import { bollard, treePit } from './props/street';
@@ -29,7 +30,7 @@ const afloat = (s: number, off: number, turn = 0): Place => at(s, off, turn, SEA
 /** A house whose middle lies `deep` metres behind that front, `a` metres along it. */
 const house = (a: number, deep: number): Stand => beside(FRONT, a, deep, 'right');
 /** A house on its own ground. */
-const on = (x: number, q: number, faces: number, over = 0): Stand => [x, land(x, q) + over, q, faces];
+const on = (x: number, q: number, faces: number, over = 0): Stand => [x, ground(x, q) + over, q, faces];
 const own = (p: Stand): Place => p as unknown as Place;
 /** The same place in short numbers: a hand's breadth is enough for a house or a boat, and every part of every copy writes its place down. */
 const brief = ([x, y, z, faces = 180, size = 1]: Stand): Stand => [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(z * 10) / 10, Math.round(faces), size];
@@ -56,9 +57,9 @@ function marina({ plan }: Site): void {
   // who lies where: sailing yachts large and small, motor yachts between them, here and there nobody (no berths before the office's pier, nor in the corner where the quay turns towards the second pontoon, nor where the large ones have to pass)
   const sail: Stand[] = [], motor: Stand[] = [], free = feet.flatMap(([x, , q]) => berths.map(([a, y, b, faces]): Stand => [a + x - feet[0][0], y, b + q - feet[0][2], faces])).filter(([x, , q]) => x < 172 ? q < 90 : x < 226 || q < 78 && q > 54), order = 'LsMLL.sLM.LLsM.LsL.MsL.sML';
   free.forEach((b, i) => { const k = order[i % order.length], [long, size] = k === 'L' ? [17.5, 1] : k === 's' ? [14.2, .8] : [16.8, 1]; if (k === '.') return; const [x, y, q, faces] = H.berthed(b, long, i % 5 === 3 ? 'in' : 'out'); (k === 'M' ? motor : sail).push([x, y, q, faces, size]); });
-  // along the quay lie the large ones, their sterns to it; behind the mole, on their own anchors, those who stay a night
+  // along the quay lie the large ones, their sterns to it; behind the mole, on their own anchors, those who stay a night, and three more in the bay before the hotel, outside the bathers' buoys
   motor.push(...([[275, 13.6, 1.45], [285, 12.6, 1.35]] as const).map(([s, off, size]): Stand => [...afloat(s, -off), size] as unknown as Stand));
-  sail.push(...([[197, 20, 1], [214, 14, .9], [232, 13, 1.1]] as const).map(([x, q, size]): Stand => [x, SEA, q, WIND, size]));
+  sail.push(...([[197, 20, 1], [214, 14, .9], [232, 13, 1.1], [-196, -14, 1], [-222, -34, .9], [-178, -46, .8]] as const).map(([x, q, size]): Stand => [x, SEA, q, WIND, size]));
   z.repeat(sail.map(brief), (q, p) => H.sailBoat(q, 'Sailing yacht', own(p))); z.repeat(motor.map(brief), (q, p) => H.motorYacht(q, 'Motor yacht', own(p)));
   z.repeat([[172, SEA, 39.4, 90], ...[149, 168].map(s => brief(afloat(s, -3.6, 90) as unknown as Stand))], (q, p) => H.fishingBoat(q, 'Fishing boat', own(p)));
   ferry(z, afloat(334, -5.6, 90));
@@ -86,10 +87,10 @@ function waterside(site: Site): void {
   for (const [from, to] of [[0, 154], [157, 356]] as const) z.loft('Quay wall cap', 'trim', C.thinned(C.lift(C.offset(C.part(QUAY, from, to), 6.2, 'right'), TOWN.street), .3), [[-.3, -.2], [-.3, .5], [.35, .5], [.35, 0]], { closed: false, ...FAR });
   // (it is open where the ramp goes down along the wall to the pontoons)
   const way = C.part(QUAY, 128.5, 155.5), y = (t: number): number => C.lerp(TOWN.quay, TOWN.street + .03, Math.min(1, t * 1.07)); ribbon(z, 'Quay ramp', 'terrace', way, 'right', 3.9, 6.2, y, y, { ...FAR, ward: false }); z.face('Quay ramp side', 'stone-pale', C.lift(C.offset(way, 3.9, 'right'), y), TOWN.quay - .1, 'left', FAR);
-  z.repeat(row(C.lift(C.offset(QUAY, .7, 'right'), TOWN.quay), 26, 354, every), (q, p) => bollard(q, 'Bollard', own(p), { solid: false }));
+  z.repeat(row(C.lift(C.offset(QUAY, .7, 'right'), TOWN.quay), 26, 354, every).filter(([x]) => Math.abs(x - 121) > 16), (q, p) => bollard(q, 'Bollard', own(p), { solid: false }));
   // out over the water: the restaurant on its piles, the harbour office on a pier of its own at the first pontoon's foot
   const table: Place = [121, TOWN.quay, 101.8, 0]; H.restaurant(z, 'Restaurant', table, { canvas: 'canvas-navy', piles: 2.8 }); z.put('Planted roof', 'lawn', box(surface(), framed(table), [-14.3, 14.3], [5.8, 5.94], [-10.5, 3.7], [0, 1, 2, 3, 4]), SEEN); // (its roof is what one sees of it from the loop)
-  const office: Place = [157.5, TOWN.quay, 104.3, 0]; z.put('Office pier', 'concrete', box(surface(), framed(office), [-9.4, 9.4], [-2.6, .02], [-5.7, 6.6], [0, 1, 2, 3, 4]), SEEN); H.harbourOffice(z, 'Harbour office', office);
+  const office: Place = [149, TOWN.quay, 104.3, 0]; z.put('Office pier', 'concrete', box(surface(), framed(office), [-9.4, 9.4], [-2.6, .02], [-5.7, 6.6], [0, 1, 2, 3, 4]), SEEN); H.harbourOffice(z, 'Harbour office', office);
   // the street: cars along its houses (none before the lane)
   const kerb = C.lift(C.offset(QUAY, 23.1, 'right'), TOWN.street - .1); site.town.park(...H.parking(C.part(kerb, 46, 150), 'left', { full: .45, seed: 2 }), ...H.parking(C.part(kerb, 200, 392), 'left', { full: .18, seed: 8 }));
 }
@@ -114,7 +115,7 @@ function oldTown(site: Site): void {
   }
   for (const k of Object.keys(places)) z.repeat(places[k].map(brief), (q, p) => terraceHouses(q, `Old house ${k}`, own(p), 1, { first: OLD[k][0], down: 3 }));
   ribbon(z, 'Lane', 'terrace', lane, 'right', -half, half, (_, p) => p[1], (_, p) => p[1], { ...FAR, ward: false }); for (const side of ['left', 'right'] as const) z.face('Lane wall', 'stone-pale', C.offset(lane, half, side), TOWN.street - .4, side, FAR);
-  for (const q of [166, 178, 190]) for (const x of [LANE - 6.6, LANE + 6.6]) z.round([x, land(x, q), q], 9.5 + (q + x) % 3 * .6, q * 7 % 360);
+  for (const q of [166, 178, 190]) for (const x of [LANE - 6.6, LANE + 6.6]) z.round([x, Math.round(ground(x, q) * 10) / 10 - .3, q], 9.5 + (q + x) % 3 * .6, q * 7 % 360);
   // the market hall closes the row; the quay leaves it here, and what lies between is its square
   const TOP = TOWN.street + .5, edge = C.lift(C.offset(C.part(FRONT, C.reach(FRONT, 208, 137).s, C.reach(FRONT, 262, 112).s), .3, 'left'), TOP), end = edge.points[edge.points.length - 1];
   z.ground('Market square', 'terrace', C.plot(edge, [end[0], TOP, Z - 1], [252, TOP, Z + 2], [208, TOP, Z + 2]), [], { spacing: 1e3, ...FAR }); z.face('Market step', 'stone-pale', edge, TOWN.street, 'left', FAR);
@@ -128,30 +129,20 @@ function eastTown(site: Site): void {
   z.repeat([20, 8.4, -3.2, -14.8].map((q): Stand => [309, TOWN.street, q, 270]), (q, p) => H.boatShed(q, 'Boat shed', own(p), { count: 1, open: [], down: .6 }));
   const [north, south] = [26, -21].map(q => C.reach(FRONT, 296, q).s).sort((a, b) => a - b), yard = TOWN.street + .03; z.ground('Shed yard', 'terrace', C.plot(C.lift(C.part(FRONT, north, south), yard), [302, yard, -21], [302, yard, 26]), [], { spacing: 1e3, ...FAR });
   // up the slope: villas in two rows
-  const villas: readonly (readonly [Stocked, number, number])[] = [['court villa', 210, 66], ['long villa', 234, 52], ['tall villa', 272, 50], ['court villa', 312, 76], ['stepped villa', 326, 50], ['long villa', 340, 80], ['court villa', 372, 50], ['crossed villa', 388, 78], ['tall villa', 414, 50]];
+  const villas: readonly (readonly [Stocked, number, number])[] = [['court villa', 210, 66], ['long villa', 234, 52], ['tall villa', 272, 50], ['court villa', 312, 76], ['stepped villa', 326, 50], ['long villa', 340, 80], ['court villa', 372, 50], ['crossed villa', 388, 78]];
   for (const [what, a, deep] of villas) town.stand(what, house(a, deep));
   // the cape: three villas that look over the marina
-  town.stand('stepped villa', on(268, -118, 232)); town.stand('long villa', on(294, -104, 238)); town.stand('crossed villa', on(316, -84, 246));
+  const cape = [['stepped villa', on(261, -119, 230)], ['long villa', on(294, -104, 236)], ['crossed villa', on(320, -80, 246)]] as const; for (const [what, p] of cape) town.stand(what, p);
   // the street ends in a turning place round one great tree
   const end: Point = [274, TOWN.street + .06, -66], ring = C.circle(end[0], end[2], 12, { y: end[1], pieces: 16 }), island = C.circle(end[0], end[2], 4.4, { y: end[1], pieces: 8 });
   z.ground('Turning place', 'road', ring, [island], { spacing: 1e3, ...FAR }); z.ground('Turning island', 'lawn', island, [], { spacing: 1e3, ...FAR });
-  z.tree([end[0], end[1] + .2, end[2]], 15, 40);
+  z.tree(end, 15, 40);
   // round trees where the flats leave room along the pavement; green between the houses, up the slope and over the cape
-  for (const [a, deep, rise] of [[277, 9, 10.5], [279, 17, 9], [322, 8, 10], [323, 17, 11.5], [381, 9, 10], [386, 17, 11.5]] as const) { const [x, y, q] = house(a, deep); z.round([x, y, q], rise, a * 50); }
+  for (const [a, deep, rise] of [[278, 9, 9], [278, 17, 8], [322, 8, 10], [323, 17, 11.5], [381, 9, 10], [386, 17, 11.5]] as const) { const [x, y, q] = house(a, deep); z.round([x, y - .3, q], rise, a * 50); }
   const behind = (a0: number, a1: number, near: number, far: number): Curve => { const way = C.part(FRONT, a0, a1); return C.curve([...C.offset(way, near, 'right').points, ...C.offset(way, far, 'right').points.slice().reverse()], true); };
-  gardens(z, [C.curve([[212, 0, -166], [214, 0, -150], [236, 0, -128], [252, 0, -112], [262, 0, -96], [300, 0, -78], [322, 0, -62], [340, 0, -84], [330, 0, -108], [300, 0, -128], [270, 0, -146], [230, 0, -170]], true), behind(204, 421, 38, 100), C.curve([[88, 0, 240], [122, 0, 238], [132, 0, 254], [192, 0, 232], [194, 0, 180], [222, 0, 170], [214, 0, 214], [196, 0, 250], [130, 0, 268], [88, 0, 262]], true), C.curve([[112, 0, 174], [123, 0, 174], [123, 0, 208], [112, 0, 212]], true), C.curve([[140, 0, 172], [182, 0, 166], [184, 0, 182], [140, 0, 202]], true), C.curve([[208, 0, 196], [224, 0, 180], [250, 0, 190], [276, 0, 204], [270, 0, 236], [240, 0, 250], [204, 0, 244]], true)],
-    [...villas.map(([, a, deep]) => house(a, deep)), on(268, -118, 0), on(294, -104, 0), on(316, -84, 0), house(255, 13), house(300, 14)]);
-}
-
-/** Bushes and low trees between the houses: rounds of leaves, light ones and dark ones, scattered over these grounds, clear of what is built there. */
-function gardens(z: Zone, grounds: readonly Curve[], built: readonly Stand[]): void {
-  const light: Stand[] = [], dark: Stand[] = [], hash = (n: number): number => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5; return v - Math.floor(v); }; let n = 0;
-  for (const area of grounds) { const xs = area.points.map(p => p[0]), qs = area.points.map(p => p[2]); for (let q = Math.min(...qs); q < Math.max(...qs); q += 13) for (let x = Math.min(...xs); x < Math.max(...xs); x += 14) {
-    const px = Math.round(x + hash(n) * 9), pq = Math.round(q + hash(n + .3) * 8), lit = hash(n + .6), size = Math.round(6 + hash(n + .8) * 5) / 10; n++; if (lit < .36 || !C.inside(area, px, pq) || built.some(b => Math.hypot(b[0] - px, b[2] - pq) < 18)) continue;
-    (lit < .68 ? dark : light).push([px, Math.round((Math.min(...[-4, 0, 4].flatMap(d => [land(px + d, pq), land(px, pq + d)])) - .4) * 10) / 10, pq, Math.round(lit * 36) * 10, size]);
-  } }
-  const dome = (x: number, q: number, r: number, high: number, y: number): Surface => turned(x, q, [[r, y], [r * .76, y + high * .68], [0, y + high]], { sides: 7 });
-  for (const [places, name, paint, k] of [[light, 'Garden', 'leaf', 1], [dark, 'Garden shade', 'leaf-dark', -1]] as const) z.repeat(places, (own1, [x, y, q]) => own1.put(name, paint, [dome(x, q, 5.6, 6.6, y), dome(x + 5.4 * k, q + 2.2, 4.2, 4.6, y), dome(x - 2.6 * k, q + 4.8, 3.8, 3.8, y)], SEEN));
+  const built = [...villas.map(([, a, deep]) => house(a, deep)), ...cape.map(([, p]) => p), house(255, 13), house(300, 14)];
+  const { light, dark } = scattered([C.curve([[212, 0, -166], [214, 0, -150], [236, 0, -128], [252, 0, -112], [262, 0, -96], [300, 0, -78], [322, 0, -62], [340, 0, -84], [330, 0, -108], [300, 0, -128], [270, 0, -146], [230, 0, -170]], true), behind(204, 421, 38, 100), C.curve([[88, 0, 240], [122, 0, 238], [132, 0, 254], [192, 0, 232], [194, 0, 180], [222, 0, 170], [214, 0, 214], [196, 0, 250], [130, 0, 268], [88, 0, 262]], true), C.curve([[112, 0, 174], [123, 0, 174], [123, 0, 208], [112, 0, 212]], true), C.curve([[140, 0, 172], [182, 0, 166], [184, 0, 182], [140, 0, 202]], true), C.curve([[208, 0, 196], [224, 0, 180], [250, 0, 190], [276, 0, 204], [270, 0, 236], [240, 0, 250], [204, 0, 244]], true)], ground, built);
+  town.stand('bushes', ...light); town.stand('dark bushes', ...dark);
 }
 
 function mole({ plan, town }: Site): void {
@@ -166,8 +157,8 @@ function mole({ plan, town }: Site): void {
 
 /** The contest's yard on the quay square: two closed vans with their masts up behind a fence. */
 function yard({ plan }: Site): void {
-  const z = plan.zone('Contest yard'), vans = [at(20, 11.2, 90), at(33, 11.2, 90)];
+  const z = plan.zone('Contest yard'), vans = [at(34, 11.2, 90), at(47, 11.2, 90)];
   z.repeat([[196, TOWN.street - .1, 127.6, 90], ...vans], (q, p) => H.van(q, 'White van', own(p), { closed: true })); // (and one that unloads before the market)
   z.repeat(vans.map((v): Stand => { const [x, y, q] = framed(v)([0, 0, -1]); return brief([x, y, q, 0]); }), (q, p) => { const mast = surface(); box(mast, framed(own(p)), [-.08, .08], [3.5, 12], [-.08, .08], [0, 1, 2, 3, 4]); box(mast, framed(own(p)), [-.3, .3], [11.4, 11.9], [-.1, .3]); q.put('Mast', 'rail-white', mast, SEEN); });
-  eventFence(z, 'Yard fence', C.lift(C.offset(C.part(QUAY, 13, 38), 13.9, 'right'), TOWN.street), { solid: false });
+  eventFence(z, 'Yard fence', C.lift(C.offset(C.part(QUAY, 27, 52), 13.9, 'right'), TOWN.street), { solid: false });
 }

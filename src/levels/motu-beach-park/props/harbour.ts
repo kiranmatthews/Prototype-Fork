@@ -125,24 +125,6 @@ function yacht(z: Zone, name: string, place: Place, { size = 'large', hull: side
   if (only !== 'coat') put(z, name, [['deck', 'white', deck], ['timber', 'deck', wood], ['cabin', 'white', cabin], ['glass', 'glass-dark', glass], ['mast', 'rail-white', spar]]);
 }
 
-/** A sailing catamaran, 18.7 long, 10.9 wide, her mast 28 high: two slim hulls with steps down to the water at their sterns, a glazed cabin on the deck
- * between them whose roof reaches out over the cockpit, a net before it. */
-export function catamaran(z: Zone, name: string, place: Place, o: { hull?: string; cover?: string } = {}): void {
-  const { hull: sides = 'hull', cover = 'canvas-navy' } = o, at = framed(place), side = surface(), foot = surface(), deck = surface(), wood = surface(), cabin = surface(), glass = surface(), cloth = surface(), spar = surface(), net = surface(), W = 4.2, D = 2.3;
-  for (const k of [-W, W]) {
-    const on: Frame = ([r, u, q]) => at([r + k, u, q]), rim = hull(on, [[-9.1, -9.4, .75, 1.05, .95], [-6.2, -6.2, D - .06, 1.22, 1], [0, 0, D, 1.25, 1.05], [5.4, 5.3, D + .06, 1.05, .62], [9.3, 9, D + .12, 0, 0]], side, foot); deckOf(on, rim.slice(1), deck);
-    // (three steps at each stern, down to the water between her sides)
-    for (let i = 0; i < 3; i++) { const [p, q] = [i / 3, (i + 1) / 3].map(t => [0, 1, 2].map(v => rim[1][v] + (rim[0][v] - rim[1][v]) * t) as unknown as Own), c: Own = [p[0] - .16, q[1], p[2]]; panel(wood, on, [c, q, flip(q), flip(c)], UNDER); panel(deck, on, [p, c, flip(c), flip(p)], [0, q[1], 9]); for (const v of [1, -1]) panel(deck, on, [p, q, c].map(x => mirror(x, v)), [1e4 * v, 0, 0]); }
-  }
-  // (the deck between them, the cockpit at its back, the net at its front and the beam that holds it)
-  box(deck, at, [-3.1, 3.1], [1.05, D - .02], [-6.2, 4.2], [0, 1, 2, 3]); panel(deck, at, [[3.2, D - .02, -2.8], [3.2, D - .02, 4.2], [-3.2, D - .02, 4.2], [-3.2, D - .02, -2.8]], UNDER); panel(wood, at, [[3.1, D - .02, -6.2], [3.1, D - .02, -2.8], [-3.1, D - .02, -2.8], [-3.1, D - .02, -6.2]], UNDER); for (const b of [-1e4, 1e4]) panel(net, at, [[3.2, D - .06, 4.2], [3.4, D, 8.1], [-3.4, D, 8.1], [-3.2, D - .06, 4.2]], [0, b, 0]); bar(spar, at, [-W, D, 8.2], [W, D, 8.2], .13);
-  box(cabin, at, [-2.9, 2.9], [D - .02, D + .74], [-6.1, -5.4], [0, 1, 2, 3, 4]);
-  const low = both([[4.15, -3], [4.15, 1.4], [2.5, 4.5]]), up = both([[3.85, -3], [3.85, .9], [2.2, 3.3]]), mid = low.map(([r, q], i) => [r + (up[i][0] - r) * .2, q + (up[i][1] - q) * .2] as const);
-  block(cabin, at, low, [D - .04, D + .62], { upper: mid, top: false }); block(glass, at, mid, [D + .62, 5.35], { upper: up, top: false }); block(cabin, at, both([[4.1, -6.9], [4.2, .8], [2.5, 3.5]]), [5.3, 5.54], { foot: true }); for (const k of [-3.9, 3.9]) bar(cabin, at, [k, D, -6.3], [k, 5.35, -6.5], .1);
-  rig(at, spar, { mast: 1.5, from: 5.5, top: 28, chain: [5.2, D], reach: 1.7, bow: [0, D, 8.2], thick: .15 }); furled(cloth, at, 6.7, 1.3, -6.9, 1.15);
-  put(z, name, [['', sides, side], ['foot', sides === 'hull' ? 'hull-navy' : 'hull', foot], ['deck', 'white', deck], ['timber', 'deck', wood], ['cabin', 'white', cabin], ['glass', 'glass-dark', glass], ['cover', cover, cloth], ['mast', 'rail-white', spar], ['net', 'rubber', net]]);
-}
-
 /** A motor yacht. 'small': an open cruiser with a hard roof, 17.1 long, 5.5 wide, 4.4 high. 'large': 26.6 long, 7.9 wide, 9.4 high, with a saloon, an
  * upper steering deck and a roof over that. */
 export function motorYacht(z: Zone, name: string, place: Place, o: { size?: 'small' | 'large'; hull?: string } = {}): void {
@@ -186,24 +168,6 @@ export function fishingBoat(z: Zone, name: string, place: Place, o: { hull?: str
   bar(drum, at, [-1.25, F + .55, -5.3], [1.25, F + .55, -5.3], .56, .56, 6); for (const k of [1, -1]) panel(drum, at, Array.from({ length: 6 }, (_, i): Own => { const a = (i + .5) / 3 * Math.PI, r = .56 / Math.cos(Math.PI / 6); return [1.25 * k, F + .55 + Math.sin(a) * r, -5.3 + Math.cos(a) * r]; }), [0, F, -5.3]);
   box(house, at, [-.9, .9], [F, F + .5], [-2.6, -.9], [0, 1, 2, 3, 4]);
   put(z, name, [['', sides, side], ['foot', sides === 'hull-navy' ? 'hull' : 'hull-navy', foot], ['deck', 'white', deck], ['floor', 'deck-grey', floor], ['cabin', 'hull', house], ['glass', 'glass-dark', glass], ['gear', 'timber', gear], ['net', net, drum]]);
-}
-
-/** The town's small ferry, 35.8 long, 9.6 wide, 14.4 high (her mast 18): two decks of windows under far-reaching white slabs, the upper one open at its back, and
- * the wheelhouse over them. Her wide doors look back over her stern deck; one colour stands along her foot. */
-export function ferry(z: Zone, name: string, place: Place, o: { band?: string } = {}): void {
-  const { band = 'hull-sea' } = o, at = framed(place), side = surface(), foot = surface(), slab = surface(), house = surface(), glass = surface(), wood = surface(), seat = surface(), D = 2.9, M = 7.3, U = 11.4, W = 14.4;
-  const rim = hull(at, [[-17.4, -17.4, D, 4.1, 4], [-11.5, -11.5, D, 4.72, 4.62], [0, 0, D + .05, 4.8, 4.7], [9, 8.8, D + .4, 4.3, 3.5], [14.4, 13.3, D + .95, 2.6, 1.2], [18.4, 16.2, D + 1.6, 0, 0]], side, foot, 1.2); deckOf(at, rim, slab);
-  const deckhouse = (plan: Plan, u: Span, t: Span, n: number): void => {
-    const walls = block(house, at, plan, u, { top: false }), core: Own = [0, u[0], 0]; pane(glass, at, walls[2], [.08, .92], t, core, .14); pane(glass, at, walls[5], [.3, .7], [.02, t[1]], core, .14); for (const k of [1, 3]) pane(glass, at, walls[k], [.1, .9], t, core, .14);
-    for (const k of [0, 4]) for (let i = 0; i < n; i++) pane(glass, at, walls[k], [(i + .13) / n, (i + .87) / n], t, core, .14);
-  };
-  deckhouse(both([[4.2, -14.6], [4.2, 7.4], [2.5, 11.4]]), [D, M + .05], [.36, .8], 8); block(slab, at, both([[4.65, -16.8], [4.75, 7.8], [2.75, 12.3]]), [M, M + .26], { foot: true });
-  deckhouse(both([[3.6, -6], [3.6, 6.4], [2.3, 9]]), [M + .2, U + .05], [.33, .8], 5); block(slab, at, both([[4, -14.8], [4.1, 6.8], [2.55, 10]]), [U, U + .24], { foot: true });
-  for (const k of [1, -1]) { box(house, at, k > 0 ? [4.3, 4.45] : [-4.45, -4.3], [M + .26, M + 1.8], [-16.4, -6]); for (const q of [-14.2, -10.2]) bar(house, at, [3.7 * k, M, q], [3.7 * k, U + .05, q], .1); } box(house, at, [-4.45, 4.45], [M + .26, M + 1.8], [-16.55, -16.4]);
-  panel(wood, at, [[4.3, M + .4, -16.4], [4.3, M + .4, -6], [-4.3, M + .4, -6], [-4.3, M + .4, -16.4]], UNDER); for (const q of [-14.6, -12.2, -9.8]) box(seat, at, [-2.9, 2.9], [M + .28, M + 1], [q, q + .7], [0, 1, 2, 3, 4]);
-  const low = both([[2.2, 2.6], [2.2, 5.6], [1.5, 7.4]]), mid = both([[2.2, 2.6], [2.25, 5.75], [1.55, 7.6]]); block(house, at, low, [U + .2, U + 1.5], { upper: mid, top: false }); block(glass, at, mid, [U + 1.5, W - .15], { upper: both([[2.2, 2.6], [2.3, 5.95], [1.6, 7.9]]), top: false }); block(slab, at, both([[2.6, 2], [2.65, 6.2], [1.8, 8.4]]), [W - .2, W], { foot: true });
-  block(foot, at, both([[.8, -4], [.7, -1.9]]), [U + .2, U + 2.7], { upper: both([[.7, -4.3], [.6, -2.5]]) }); bar(house, at, [0, W, 3.4], [0, W + 3.6, 3], .11, .07); bar(house, at, [-1.1, W + 1.9, 3.2], [1.1, W + 1.9, 3.2], .06);
-  put(z, name, [['', 'hull', side], ['band', band, foot], ['deck', 'white', slab], ['house', 'white', house], ['glass', 'glass-dark', glass], ['timber', 'deck', wood], ['seat', 'timber', seat]]);
 }
 
 /** An open boat with an outboard engine, 8.7 long with it, 2.8 wide, for a jetty, a mooring or the beach (her keel lies .35 under her place). */
@@ -252,18 +216,6 @@ export function pontoon(z: Zone, name: string, line: Curve, o: PontoonOptions = 
 }
 /** A berth of a pontoon for a boat that is so long, her stern to the walkway or her bow. */
 export const berthed = ([x, y, q, faces = 180]: Stand, long: number, bow: 'out' | 'in' = 'out'): Stand => { const a = faces * Math.PI / 180, d = (long - 17.5) / 2; return [x + Math.sin(a) * d, y, q - Math.cos(a) * d, bow === 'out' ? faces : faces + 180]; };
-
-/** A marina's boats on these berths: sailing yachts of two sizes and small motor yachts, white and navy, here and there an empty place. Each kind is
- * built once, so give it the berths of all pontoons together. `full`: how many of the berths are taken (.88). */
-export function moored(z: Zone, name: string, berths: readonly Stand[], o: { full?: number; seed?: number } = {}): void {
-  const { full = .88, seed = 1 } = o, rand = chance(seed * 7919), kinds: readonly { share: number; long: number; like?: SailOptions }[] = [
-    { share: 5, long: 17.5, like: {} }, { share: 3, long: 17.5, like: { hull: 'hull-navy', cover: 'canvas' } }, { share: 4, long: 14.2, like: { size: 'small', cover: 'canvas' } }, { share: 2, long: 14.2, like: { size: 'small', hull: 'hull-sea' } }, { share: 4, long: 16.8 },
-  ], places: Stand[][] = kinds.map(() => []), all = kinds.reduce((n, k) => n + k.share, 0); let last = -1;
-  for (const b of berths) { const empty = rand() > full, bow = rand() < .62 ? 'out' : 'in'; let t = rand() * all, k = 0; while (k < kinds.length - 1 && t >= kinds[k].share) t -= kinds[k++].share; if (empty) { last = -1; continue; } if (k === last) k = (k + 1 + Math.floor(rand() * 3)) % kinds.length; last = k; places[k].push(berthed(b, kinds[k].long, bow)); }
-  // (two yachts of one size differ in their coats only: what is alike on both is built once)
-  kinds.forEach(({ like }, i) => z.repeat(places[i], (q, p) => like ? yacht(q, `${name} ${'ABCD'[i]}`, p as unknown as Place, like, 'coat') : motorYacht(q, `${name} E`, p as unknown as Place)));
-  for (const [size, i] of [['large', 0], ['small', 2]] as const) z.repeat([...places[i], ...places[i + 1]], (q, p) => yacht(q, `${name} ${size}`, p as unknown as Place, { size }, 'rest'));
-}
 
 // ---- cars
 /** What a car's body is drawn by: the line of its shoulder and the line its windows stand on, from its tail to its nose on its right side; its sill;
@@ -322,31 +274,6 @@ function carOf(at: Frame, { shoulder: S, belt: B, sill, axles, wheel, glass: [g0
 const WHEELS = (m: Made): [string, string, Surface][] => [['glass', 'glass-dark', m.glass], ['wheels', 'rubber', m.tyre], ['hubs', 'coping', m.hub], ['lamps', 'glass-pale', m.light], ['rear lamps', 'hull-coral', m.tail]];
 /** Its unseen body for whoever rides into it: a plain closed box. */
 function felt(z: Zone, name: string, at: Frame, w: number, u: number, o: Span): void { z.put(`${name} body`, 'hull', box(surface(), at, [-w, w], [0, u], o, [0, 1, 2, 3, 4]), { visible: false }); }
-
-export interface CarOptions { kind?: CarKind; paint?: string; solid?: boolean }
-/** A parked car. Its place is the middle of it on the road; its nose points to where it faces. `kind`: 'hatch' (6.5 long, 2.9 wide, 2.4 high), 'saloon' (7.3,
- * 2.9, 2.3) or 'suv' (6.9, 3, 2.7). `paint`: 'hull' (white), 'hull-sand', 'hull-sea', 'hull-navy' or 'hull-coral'. `solid`: a rider runs into it (he does
- * not, unless it says so). */
-export function car(z: Zone, name: string, place: Place, o: CarOptions = {}): void {
-  const { kind = 'hatch', paint = 'hull', solid = false } = o, at = framed(place), shape = SHAPES[kind], m = carOf(at, shape); put(z, name, [['', paint, m.body], ...WHEELS(m)]);
-  if (solid) felt(z, name, at, 1.45, shape.roof.high + shape.roof.thick, [shape.shoulder[0][2], shape.shoulder[shape.shoulder.length - 1][2]]);
-}
-
-/** A surfboard on its back: its middle, the way its nose points and how much it climbs there, 4.4 long. */
-function board(s: Surface, at: Frame, [r, u, o]: Own, turn: number, climb: number, long = 4.4): void {
-  const c = Math.cos(turn), n = Math.sin(turn), half: Plan = [[.2, -.5], [.4, -.36], [.45, -.05], [.34, .28], [.12, .46]], ring = both(half).map(([x, y]) => [x, y * long] as const), on = ([x, y]: readonly [number, number], h: number): Own => [r + x * c + y * n, u + y * climb + h, o - x * n + y * c], a = ring.map(p => on(p, 0)), b = ring.map(p => on(p, .13));
-  a.forEach((p, i) => panel(s, at, [p, a[(i + 1) % a.length], b[(i + 1) % a.length], b[i]], [r, u, o])); panel(s, at, b, UNDER); panel(s, at, a, [r, u + 9, o]);
-}
-/** A pickup, 8.3 long (9.3 with what reaches out over its tail), 3 wide, 2.8 high, with two surfboards on its open bed (`boards`: their paints; none for an empty one). */
-export function pickup(z: Zone, name: string, place: Place, o: { paint?: string; boards?: readonly string[]; solid?: boolean } = {}): void {
-  const { paint = 'hull-sea', boards = ['white', 'canvas-coral'], solid = false } = o, at = framed(place), B: readonly Own[] = [[1.1, 1.7, -4.16], [1.4, 1.76, -3.86], [1.43, 1.76, -.8], [1.43, 1.72, 2.1], [1.34, 1.5, 3.5], [1, 1.3, 3.94]];
-  const m = carOf(at, { shoulder: [[1.14, 1.3, -4.24], [1.46, 1.4, -3.94], [1.5, 1.4, -.8], [1.5, 1.38, 2.1], [1.44, 1.22, 3.6], [1.08, 1.02, 4.1]], belt: B, sill: .56, axles: [-2.6, 2.64], wheel: .6, glass: [2, 3], roof: { back: -.6, front: 1, wide: 1.14, high: 2.62, thick: .15 }, pillar: .06 }, 2);
-  // (its bed: the rim round it, its sides and its floor)
-  const w = 1.2, [q0, q1] = [-3.86, -.86], F = 1.25, y = 1.76; for (const k of RIGHT_LEFT) { panel(m.body, at, [B[1], B[2], [w, y, q1], [w, y, q0]].map(p => mirror(p as Own, k)), UNDER); panel(m.body, at, [[w * k, F, q0], [w * k, F, q1], [w * k, y, q1], [w * k, y, q0]], [9 * k, 1, 0]); }
-  panel(m.body, at, [B[0], B[1], flip(B[1]), flip(B[0])], UNDER); for (const [q, b] of [[q0, -99], [q1, 99]]) panel(m.body, at, [[w, F, q], [w, y, q], [-w, y, q], [-w, F, q]], [0, 1, b]); panel(m.body, at, [B[2], [w, y, q1], [-w, y, q1], flip(B[2])], UNDER); panel(m.tyre, at, [[w, F, q0], [w, F, q1], [-w, F, q1], [-w, F, q0]], UNDER);
-  put(z, name, [['', paint, m.body], ...WHEELS(m)]); boards.forEach((b, i) => { const s = surface(); board(s, at, [(i - (boards.length - 1) / 2) * 1.04, 1.61, -3], .03 - i * .06, -.145); z.put(`${name} board ${i + 1}`, b, s, SEEN); });
-  if (solid) felt(z, name, at, 1.5, 2.77, [-4.24, 4.1]);
-}
 /** A van, 8.5 long, 3.1 wide, 3.6 high, with windows along its sides, or (`closed`) a plain one for goods. */
 export function van(z: Zone, name: string, place: Place, o: { paint?: string; closed?: boolean; solid?: boolean } = {}): void {
   const { paint = 'hull', closed = false, solid = false } = o, at = framed(place), m = made(), S: readonly Own[] = [[1.28, 1.42, -4.24], [1.52, 1.46, -4], [1.56, 1.42, 2.8], [1.46, 1.24, 3.8], [1.06, 1.06, 4.24]], B: readonly Own[] = [[1.26, 1.9, -4.22], [1.49, 1.94, -3.98], [1.52, 1.9, 2.8], [1.38, 1.64, 3.64], [1, 1.46, 4.06]], core: Own = [0, 1.4, 0];
@@ -355,32 +282,6 @@ export function van(z: Zone, name: string, place: Place, o: { paint?: string; cl
   const walls = block(m.body, at, both([[1.27, -4.23], [1.5, -3.98], [1.53, 2.86]]), [1.88, 3.3], { upper: both([[1.16, -4.12], [1.36, -3.88], [1.36, 1.72]]), top: false, sides: k => k === 2 ? m.glass : m.body }); block(m.body, at, both([[1.18, -4.14], [1.38, -3.9], [1.38, 1.76]]), [3.28, 3.58], { upper: both([[.9, -3.86], [1.08, -3.62], [1.08, 1.2]]) });
   for (const k of [1, 3]) for (const [a, b] of closed ? [[.76, .955]] : [[.05, .37], [.4, .72], [.76, .955]]) pane(m.glass, at, walls[k], k === 1 ? [a, b] : [1 - b, 1 - a], [.1, .82], core); if (!closed) pane(m.glass, at, walls[5], [.1, .9], [.1, .82], core);
   put(z, name, [['', paint, m.body], ...WHEELS(m)]); if (solid) felt(z, name, at, 1.56, 3.58, [-4.24, 4.2]);
-}
-/** A town bus, 19 long, 4.1 wide, 4.9 high (5.2 at the box on its roof): white over one colour, a band of dark glass, and on its driver's right two doors
- * down to its sill, one ahead of the front wheel and a double one in its middle. `solid`: a rider runs into it. */
-export function bus(z: Zone, name: string, place: Place, o: { band?: string; solid?: boolean } = {}): void {
-  const { band = 'hull-sea', solid = false } = o, at = framed(place), m = made(), white = surface(), S: readonly Own[] = [[1.66, 1.7, -9.5], [1.96, 1.7, -9.2], [2, 1.7, 8.7], [1.72, 1.7, 9.46]], T: readonly Own[] = S.map(([r, , q]) => [r, 2.05, q]), core: Own = [0, 2, 0];
-  undercarriage(m, at, S, .55, [-5.3, 5.9], .8); for (const k of RIGHT_LEFT) for (let i = 0; i < 3; i++) panel(m.body, at, [S[i], S[i + 1], T[i + 1], T[i]].map(p => mirror(p, k)), core); for (const i of [0, 3]) panel(m.body, at, [S[i], T[i], flip(T[i]), flip(S[i])], core);
-  const low = both(T.map(([r, , q]) => [r, q] as const)), high = both([[1.6, -9.46], [1.9, -9.14], [1.92, 8.6], [1.62, 9.2]]), walls = block(m.glass, at, low, [2.05, 4.1], { upper: high, top: false, sides: k => k === 0 || k > 5 ? white : m.glass }); block(white, at, high, [4.1, 4.5], { top: false }); block(white, at, high, [4.5, 4.86], { upper: both([[1.3, -9], [1.5, -8.8], [1.5, 8.2], [1.3, 8.7]]) }); box(white, at, [-1.1, 1.1], [4.86, 5.2], [-6.4, -2.6], [0, 1, 2, 3, 4]);
-  // (slim posts in its band of windows; on its driver's right two doors between posts that go down to its sill, one of them ahead of the front wheel)
-  const t = (q: number): number => (q + 9.2) / 17.9, sill = [flip(S[1]), flip(S[2]), flip(T[2]), flip(T[1])].map((p, i) => i < 2 ? [p[0], .62, p[2]] : p) as unknown as Wall, strip = (s: Surface, a: number, b: number, down = false): void => { pane(s, at, walls[5], [1 - t(b), 1 - t(a)], [0, 1], core, .08); if (down) pane(s, at, sill, [t(a), t(b)], [0, 1], core, .08); };
-  for (const q of [-6.17, -3.22, -.27, 2.68, 5.63, 8.58]) pane(white, at, walls[1], [t(q - .08), t(q + .08)], [0, 1], core, .08); for (const q of [-6.5, -3.9, 4]) strip(white, q - .08, q + .08);
-  for (const [a, b] of [[-1.34, -1.2], [-.08, 0], [1.12, 1.26], [6.89, 7.03], [8.54, 8.68]]) strip(white, a, b, true); for (const [a, b] of [[-1.2, -.08], [0, 1.12], [7.03, 8.54]]) strip(m.glass, a, b, true);
-  pane(m.glass, at, walls[7], [.06, .94], [.3, .94], core); // (its rear window; then the edges of the front post and of the front door, which one sees from behind it)
-  panel(white, at, [[2, 2.05, 8.5], [2.08, 2.05, 8.5], [2, 4.1, 8.4], [1.92, 4.1, 8.4]], [2, 3, 99]); panel(white, at, [[-2, .62, 6.89], [-2.08, .62, 6.89], [-2.08, 2.05, 6.89], [-2, 4.1, 6.81], [-1.92, 4.1, 6.81], [-2, 2.05, 6.89]], [-2, 2, 99]);
-  for (const k of RIGHT_LEFT) { panel(m.light, at, [[1.6 * k, 1.2, 9.5], [1 * k, 1.2, 9.5], [1 * k, 1.5, 9.5], [1.6 * k, 1.5, 9.5]], core); panel(m.tail, at, [[1.54 * k, 1.1, -9.56], [1.2 * k, 1.1, -9.56], [1.2 * k, 1.75, -9.56], [1.54 * k, 1.75, -9.56]], core); }
-  put(z, name, [['', band, m.body], ['roof', 'hull', white], ...WHEELS(m).filter(([, , s]) => s.indices.length)]); if (solid) felt(z, name, at, 2, 4.86, [-9.5, 9.5]);
-}
-
-/** A motor scooter on its stand, 2.8 long, 1.8 high at its handlebar, which is 1 wide. */
-export function scooter(z: Zone, name: string, place: Place, o: { paint?: string } = {}): void {
-  const { paint = 'hull-sea' } = o, at = framed(place), body = surface(), dark = surface(), light = surface(), R = .36;
-  // (its body from the side: the rear with its seat, the low floor, the shield in front)
-  const slab = (s: Surface, line: readonly (readonly [out: number, up: number])[], w: number, v = w): void => { const side = (k: number): Own[] => line.map(([q, u], i) => [k * (i < line.length / 2 ? w : v), u, q]), [a, b] = [side(1), side(-1)], c = middle([...a, ...b]); panel(s, at, a, c); panel(s, at, b, c); a.forEach((p, i) => panel(s, at, [p, a[(i + 1) % a.length], b[(i + 1) % a.length], b[i]], c)); };
-  slab(body, [[-1.35, .72], [-.2, .42], [-.05, .98], [-1.4, 1.06]], .3); slab(body, [[-.25, .4], [.62, .4], [.62, .54], [-.25, .54]], .3); slab(body, [[.56, .42], [.74, .42], [.62, 1.5], [.46, 1.5]], .36, .3); slab(dark, [[-1.42, 1.06], [-.08, .98], [-.1, 1.14], [-1.4, 1.2]], .24);
-  for (const x of [-.98, 1]) { const ring = (h: number): Own[] => Array.from({ length: 8 }, (_, i) => { const a = (i + .5) / 4 * Math.PI; return [h, R + Math.sin(a) * R * 1.08, x + Math.cos(a) * R * 1.08]; }), [a, b] = [ring(.09), ring(-.09)]; panel(dark, at, a, [0, R, x]); panel(dark, at, b, [0, R, x]); a.forEach((p, i) => { if (i !== 5) panel(dark, at, [p, a[(i + 1) % 8], b[(i + 1) % 8], b[i]], [0, R, x]); }); }
-  bar(dark, at, [0, .4, 1], [0, 1.7, .52], .07); bar(dark, at, [-.52, 1.74, .42], [.52, 1.74, .42], .05); for (const r of [-.52, .52]) panel(dark, at, [[r, 1.69, .37], [r, 1.79, .37], [r, 1.79, .47], [r, 1.69, .47]], [0, 1.74, .42]); slab(body, [[.42, 1.5], [.72, 1.5], [.66, 1.82], [.44, 1.82]], .16); panel(light, at, [[.11, 1.57, .725], [-.11, 1.57, .725], [-.1, 1.75, .69], [.1, 1.75, .69]], [0, 1.6, 0]);
-  put(z, name, [['', paint, body], ['dark', 'rubber', dark], ['lamp', 'glass-pale', light]]);
 }
 
 export interface ParkedOptions { square?: boolean; full?: number; seed?: number; solid?: boolean }
@@ -400,9 +301,6 @@ export function cars(z: Zone, name: string, places: readonly Stand[], o: { seed?
   for (const p of places) { const kind = KINDS[Math.min(2, Math.floor(rand() * 2.8))], paint = colours[kind][Math.floor(rand() * colours[kind].length)]; add(kind, p); add(`${kind} ${paint}`, p); }
   for (const [key, list] of lists) z.repeat(list, (q, p) => { const [kind, paint] = key.split(' ') as [CarKind, string | undefined], shape = SHAPES[kind], at = framed(p as unknown as Place), m = carOf(at, shape), n = `${name} ${kind}`; if (paint) q.put(n, paint, m.body, SEEN); else { put(q, n, WHEELS(m)); if (solid) felt(q, n, at, 1.45, shape.roof.high + shape.roof.thick, [shape.shoulder[0][2], shape.shoulder[shape.shoulder.length - 1][2]]); } });
 }
-/** A row of parked cars along the kerb `line`, on its `side`: true gaps, a few places empty (see `parking`). `solid`: a rider runs into them. (For several
- * streets: `cars` with the `parking` of each.) */
-export function parked(z: Zone, name: string, line: Curve, side: Side, o: ParkedOptions = {}): void { cars(z, name, parking(line, side, { full: .8, ...o }), o); }
 
 // ---- the quay front
 /** A roof as thin as a leaf over a rectangle, its lower face at `u`: its edge is a hand's breadth high, and its underside runs in under it to where
@@ -500,39 +398,8 @@ export function harbourOffice(z: Zone, name: string, place: Place, o: { down?: n
 const round = (n: number, r: number, u: number): Own[] => Array.from({ length: n + 1 }, (_, i) => { const a = (i + .5) / n * 2 * Math.PI; return [Math.cos(a) * r, u, Math.sin(a) * r]; });
 /** A round thing from the rings of its outline, foot first, with a lid on its last ring if it asks for one. */
 function turned(s: Surface, at: Frame, n: number, line: readonly (readonly [radius: number, up: number])[], lid = false): Own[][] { const rings = line.map(([r, u]) => round(n, r, u)); skin(at, rings, s); if (lid) panel(s, at, rings[rings.length - 1].slice(0, n), UNDER); return rings; }
-/** The lighthouse, 26 high from its foot: a plain white tower on a round base, a gallery round its glazed lantern, and the keeper's small house beside it (to its right as
- * one looks at its door, 13 by 8.5; none with `house: false`). `down`: how far its base goes into the rock. */
-export function lighthouse(z: Zone, name: string, place: Place, o: { house?: boolean; down?: number } = {}): void {
-  const { house = true, down = 1 } = o, at = framed(place), base = surface(), tower = surface(), top = surface(), glass = surface(), dark = surface(), wood = surface(), R = (u: number): number => 3.3 - 1.15 * ((u - 1) / 18) ** .8;
-  turned(base, at, 12, [[4.9, -down], [4.7, 1]], true); for (const i of [1, 2]) box(base, at, [-1.4, 1.4], [-down, 1 - i / 3], [4.2, 4.6 + .55 * i], [1, 2, 3, 4]); turned(tower, at, 12, [[R(1), 1], [R(7), 7], [R(19), 19]]);
-  turned(top, at, 8, [[2.1, 18.4], [3.6, 19.5], [3.6, 19.85]], true); turned(top, at, 8, [[1.98, 19.85], [1.98, 20.9]], true); turned(glass, at, 8, [[1.74, 20.9], [1.74, 23.4]]);
-  turned(top, at, 8, [[1.7, 23.3], [2.3, 23.4], [2.26, 23.64], [1.2, 24.7], [.13, 25.2]]); bar(top, at, [0, 25.1, 0], [0, 26, 0], .1, .06);
-  // (one side of the gallery's rail and one rib of the lantern, eight times round)
-  z.repeat(Array.from({ length: 8 }, (_, i): Stand => [place[0], place[1], place[2], (place[3] ?? 180) + 45 * i]), (own, p) => { const to = framed(p as unknown as Place), rail = surface(), [a, b] = round(8, 3.42, 21.4); for (const d of [0, .75]) bar(rail, to, [a[0], 21.4 - d, a[2]], [b[0], 21.4 - d, b[2]], .05, .05, 3); bar(rail, to, [a[0], 19.8, a[2]], a, .05, .05, 3);
-    const lamp = round(8, 1.74, 0), [o] = round(8, 1.87, 0); for (const e of [lamp[1], lamp[7]]) { const [r, q] = [0, 2].map(k => lamp[0][k] + (e[k] - lamp[0][k]) * .13); panel(rail, to, [[r, 20.9, q], [o[0], 20.9, o[2]], [o[0], 23.4, o[2]], [r, 23.4, q]], [0, 22, 0]); } own.put(`${name} rail`, 'rail-white', rail, SEEN); });
-  // (its door, and three small windows over it)
-  const face = (s: Surface, u: number, w: number, h: number): void => { const q = (v: number): number => R(v) * Math.cos(Math.PI / 12) + .16; panel(s, at, [[-w, u, q(u)], [w, u, q(u)], [w, u + h, q(u + h)], [-w, u + h, q(u + h)]], [0, u, 0]); for (const r of [-w, w]) panel(s, at, [[r, u, q(u)], [r, u + h, q(u + h)], [r, u + h, q(u + h) - .3], [r, u, q(u) - .3]], [0, u, 0]); panel(s, at, [[-w, u + h, q(u + h)], [w, u + h, q(u + h)], [w, u + h, q(u + h) - .3], [-w, u + h, q(u + h) - .3]], UNDER); }; face(wood, 1, .85, 3.3); for (const u of [6.4, 10.6, 14.8]) face(dark, u, .42, 1.5);
-  const wall = surface(), tiles = surface(), edge = surface(); if (house) {
-    const [r0, r1] = [5.6, 18.6], d = 4.25, m = -.6, E = 4.7, P = 7; box(base, at, [r0 - .5, r1 + .5], [-down, .3], [m - d - .5, m + d + .5], [0, 1, 2, 3, 4]); for (const r of [r0, r1]) panel(wall, at, [[r, .3, m - d], [r, .3, m + d], [r, E, m + d], [r, P, m], [r, E, m - d]], [12, 2, m]); box(wall, at, [r0, r1], [.3, E], [m - d, m + d], [0, 2]);
-    for (const k of RIGHT_LEFT) { const q = (r: number, v: number): Own[] => [[r, P + v, m], [r, E - .36 + v, m + (d + .65) * k]]; panel(tiles, at, [...q(r0 - .5, .24), ...q(r1 + .5, .24).reverse()], UNDER); panel(edge, at, [...q(r0 - .5, 0), ...q(r1 + .5, 0).reverse()], [12, 99, m]); for (const r of [r0 - .5, r1 + .5]) panel(edge, at, [...q(r, 0), ...q(r, .24).reverse()], [12, 5, m]); panel(edge, at, [q(r0 - .5, 0)[1], q(r0 - .5, .24)[1], q(r1 + .5, .24)[1], q(r1 + .5, 0)[1]], [12, 5, m]); }
-    box(wall, at, [15.4, 16.5], [E, P + 1.1], [m - 1.6, m - .5], [0, 1, 2, 3, 4]); flat(wood, at, [11.3, 12.8], [.3, 3.6], m + d); for (const r of [7.4, 9.3, 14.2, 16.1]) flat(dark, at, [r - .6, r + .6], [1.6, 3.5], m + d); for (const r of [8.2, 12, 15.8]) flat(dark, at, [r - .8, r + .8], [1.6, 3.5], m - d);
-  }
-  put(z, name, [['base', 'stone-pale', base], ['', 'white', tower], ['gallery', 'white', top], ['glass', 'glass-pale', glass], ['window', 'glass-dark', dark], ['door', 'timber', wood], ...(house ? [['house', 'white', wall], ['roof', 'roof-clay', tiles], ['edge', 'white', edge]] as const : [])]);
-}
 /** The light at the end of a mole: a white post 7 high on a round concrete foot 3 wide. `down`: how far the foot goes below its place. */
 export function moleLight(z: Zone, name: string, place: Place, o: { down?: number } = {}): void {
   const { down = .3 } = o, at = framed(place), foot = surface(), post = surface(), light = surface(); turned(foot, at, 8, [[1.5, -down], [1.4, .9]], true); turned(post, at, 8, [[.55, .9], [.36, 5], [.95, 5.25], [.95, 5.4]], true); turned(light, at, 8, [[.34, 5.4], [.34, 6.3]]); turned(post, at, 8, [[.34, 6.25], [.58, 6.35], [0, 7]]);
   put(z, name, [['foot', 'concrete-dark', foot], ['', 'white', post]]); z.put(`${name} light`, 'lamp', light, { ...SEEN, shadow: false });
-}
-/** The fuel berth: a wide float, 18 by 6.6, with a white hut, two pumps and a thin roof over them, 5.9 high over the water. Its place is on the water; boats
- * lie along the side it faces. */
-export function fuelDock(z: Zone, name: string, place: Place): void {
-  const at = framed(place), boards = surface(), float = surface(), white = surface(), glass = surface(), pumps = surface(), soft = surface(), piles = surface(), F = .8;
-  box(boards, at, [-9, 9], [F - .1, F], [-3.3, 3.3], [0, 1, 2, 3, 4]); box(float, at, [-8.94, 8.94], [-.3, F - .06], [-3.24, 3.24], [0, 1, 2, 3]); box(soft, at, [-8.6, 8.6], [F - .5, F + .12], [3.3, 3.5], [0, 1, 2, 3, 4]);
-  leaf(white, at, [-6.6, 6.2], [-3.4, 3.1], F + 4.7, .18, .26, 1.4); posts(white, at, [-.6, F, -.9], [5, F, -.9], 1, 4.8, .15);
-  // (the hut carries the roof's left end: a glass door and a window to the pumps, wide windows to the water and to the other side)
-  const walls = block(white, at, [[-2.4, -2.7], [-2.4, .9], [-6, .9], [-6, -2.7]], [F, F + 4.85], { top: false }), core: Own = [-4.2, 2, -.9]; for (const [k, a, b, foot] of [[0, .08, .46, 0], [0, .54, .92, .3], [1, .1, .9, .3], [2, .12, .88, .3]]) pane(glass, at, walls[k], [a, b], [foot, .7], core);
-  for (const r of [1.1, 3.4]) { box(pumps, at, [r - .5, r + .5], [F, F + 2.3], [-.3, .4], [0, 1, 2, 3, 4]); flat(glass, at, [r - .34, r + .34], [F + 1.4, F + 2], .4, true, .085); }
-  for (const r of [-8.4, 8.4]) { const on: Frame = ([a, u, b]) => at([a + r, u, b - 3.8]); turned(piles, on, 6, [[.32, -.4], [.32, 3.6]], true); }
-  put(z, name, [['', 'deck-grey', boards], ['float', 'concrete-dark', float], ['fender', 'rubber', soft], ['roof', 'white', white], ['glass', 'glass-dark', glass], ['pumps', 'hull-coral', pumps], ['piles', 'concrete-dark', piles]]);
 }

@@ -179,15 +179,6 @@ export function bikeRack(z: Zone, name: string, place: Place | readonly Place[],
   if (solid) again(z, taken, (q, p) => q.put(`${name} bicycle body`, 'white', box(surface(), framed(p), [-.1, .1], [0, 1.5], [-1.3, 1.3], OPEN), FELT));
 }
 
-/** THE SIGNPOST where paths meet: a slim square post of dark steel, and at its head three plain pale blades, one to its right, one to its left, one to its front. No word on them. 4 high; the blades reach 1.4 out
- * and hang clear above a rider's head. Its post is solid. It is turned so that its blades lie along the paths. */
-export function signpost(z: Zone, name: string, place: Place, o: { height?: number; paint?: string; field?: string; solid?: boolean } = {}): void {
-  const { height: H = 4, paint = 'dark', field = 'white', solid = true } = o, at = framed(place), blades = surface(), thick: Span = [-.035, .035], long: Span = [.07, 1.4];
-  box(blades, at, long, [H - .38, H - .12], thick, [0, 1, 2, 4, 5]); box(blades, at, [-1.4, -.07], [H - .7, H - .44], thick, [0, 2, 3, 4, 5]);
-  z.put(name, paint, box(surface(), at, [-.07, .07], [0, H], [-.07, .07], OPEN), { solid }); z.put(`${name} blade`, field, blades, SEEN);
-  z.put(`${name} front blade`, field, box(surface(), at, thick, [H - 1.02, H - .76], long, [1, 2, 3, 4, 5]), SEEN); // (a name of its own: a line parts it from the others where it is seen before them)
-}
-
 /** A drinking fountain: a slab of limestone that stands up, a shallow steel basin that reaches out of it, a short spout over the water. .7 wide, 1.06 deep, 1.9 high, its basin at 1.36; solid as one box. */
 export function drinkingFountain(z: Zone, name: string, place: Place, o: { solid?: boolean } = {}): void {
   const { solid = true } = o, at = framed(place), stone = surface(), steel = surface(), wet = surface();
@@ -217,19 +208,6 @@ export function treePit(z: Zone, name: string, place: Place, o: { size?: number;
   inlay(z, at, size / 2, .1, kerb, [name, paint], [`${name} earth`, 'soil']); if (!tree) return;
   if (tree === 'round') z.round(foot, rise, place[3]); else if (tree === 'shade') z.tree(foot, rise, place[3]); else if (tree === 'palm') z.palm(foot, rise, place[3]); else z.pine(foot, rise, place[3]);
   if (solid) { const t = rise * TRUNK[tree]; z.put(`${name} trunk`, 'white', box(surface(), at, [-t, t], [0, 3.6], [-t, t], OPEN), FELT); }
-}
-
-/** A long trough of pale concrete along a line on the ground, walled at its ends too, 1.3 wide and .95 high, and in it a clipped hedge that stands `green` over its rim (.75), or soft `grasses`, or bare earth. Its concrete and its earth
- * are solid. */
-export function trough(z: Zone, name: string, path: Curve, o: { wide?: number; height?: number; with?: 'hedge' | 'grasses' | 'earth'; green?: number; down?: number; paint?: string; solid?: boolean } = {}): void {
-  const { wide = 1.3, height: H = .95, with: grows = 'hedge', green = .75, down = 0, paint = 'concrete', solid = true } = o, line = C.thinned(path, .03), long = C.lengthOf(line), t = .13, v = wide / 2 - t;
-  const [right, left] = (['right', 'left'] as const).map(side => C.offset(line, wide / 2, side)), within = (d: number): Curve => line.closed ? line : C.part(line, d, long - d);
-  // (its wall is one rim carried round the whole outline; a ring has two, and its earth lies to the left of the right one)
-  for (const [rim, k] of line.closed ? [[right, -t], [left, t]] as const : [[C.curve([...right.points, ...[...left.points].reverse()], true), -t]] as const) carry(z, name, paint, rim, [[0, -down], [0, H], [k, H], [k, H - .15]], { closed: false, faces: 'up', solid });
-  // (under grasses it is heaped up to the rim along its middle: their leaves then hang over the rim, and none goes through the concrete)
-  z.loft(`${name} earth`, 'soil', within(t), [[v, H - .1], ...(grows === 'grasses' ? [[0, H - .01] as Rib] : []), [-v, H - .1]], { closed: false, solid, shadow: false });
-  if (grows === 'hedge') run(z, `${name} hedge`, 'hedge', within(.2), [[v - .04, H - .12], [v - .02, H + green - .12], [v - .14, H + green], [-v + .14, H + green], [-v + .02, H + green - .12], [-v + .04, H - .12]], SEEN);
-  else if (grows === 'grasses') along(within(.2), 1.15, .4).forEach(([x, y, q, a = 0], i) => z.plant('fern', [x, y + H, q], .62 + .1 * (i % 3), a + i * 67));
 }
 
 /** A lawn within a closed outline on the ground (the outer edge of its kerb): a kerb of pale stone .2 wide, and grass that lies just under its top or swells by `swell` metres in its middle. All of it is solid, and a board rolls
@@ -308,29 +286,6 @@ export function kiosk(z: Zone, name: string, place: Place, o: { open?: boolean; 
   if (solid) z.put(`${name} body`, 'white', box(surface(), at, [-W, W], [F, 4.46], [B, D + .4], OPEN), FELT);
 }
 
-/** THE BUS STOP: a thin white roof on a wall of limestone at one end and two steel posts; at its back a low wall of the same stone with a top of timber, open to the view above it; a timber bench hung before it. It looks out over the
- * kerb, its place 2 behind that. 6.4 x 2.6 (1.4 of it before its place), 4 high. Its end, its low wall (1.4 high) and its bench are solid as plain boxes. (No glass: a pane is a plain colour in this light, and a pane so large would be a blue board.) */
-export function busStop(z: Zone, name: string, place: Place, o: { solid?: boolean } = {}): void {
-  const { solid = true } = o, at = framed(place), stone = surface(), steel = surface(), wood = surface(), roof = surface(), felt = surface();
-  box(stone, at, [-2.96, -2.66], [0, 3.86], [-1, .7], WALLS); box(stone, at, [-2.96, -2.93], [0, 3.86], [-.95, .65], [1]); box(stone, at, [-2.66, 2.9], [0, 1.3], [-1, -.76], [0, 1, 2]); box(wood, at, [-2.66, 2.94], [1.3, 1.4], [-1.04, -.7], [0, 1, 2, 4, 5]);
-  for (const r of [0, 2.7]) box(steel, at, [r - .06, r + .06], [1.4, 3.72], [-.94, -.82], WALLS); box(steel, at, [-2.66, 2.76], [3.72, 3.86], [-.96, -.8], [0, 1, 2, 5]);
-  for (const d of [-.62, -.3]) box(wood, at, [-2.3, 2.3], [.62, .72], [d, d + .28]); for (const r of [-1.8, 0, 1.8]) box(steel, at, [r - .05, r + .05], [.5, .62], [-.76, -.08], [1, 2, 3, 5]);
-  flatRoof(roof, at, [-3.2, 3.2], [3.86, 4.02], [-1.2, 1.4]); // (its end wall has a hidden face too, for the corner behind it)
-  z.put(`${name} wall`, 'stone-pale', stone, SEEN); z.put(`${name} steel`, 'dark', steel, SEEN); z.put(`${name} bench`, 'timber', wood, SEEN); z.put(name, 'white', roof, SEEN);
-  if (solid) { box(felt, at, [-2.96, -2.66], [0, 3.86], [-1.04, .7], OPEN); box(felt, at, [-2.66, 2.94], [0, 1.4], [-1.04, -.7], OPEN); box(felt, at, [-2.3, 2.3], [0, .72], [-.7, -.02], OPEN); z.put(`${name} body`, 'white', felt, FELT); }
-}
-
-/** BATHING CABINS: `n` of them in a row (8) on a low timber deck, white timber between thin walls, a door each in one or two quiet colours, set back under one flat roof. 2.6 wide each, 4 deep with the deck, 4.08 high. Solid: the
- * deck (.3 high) and one plain body. Their back is blank: they stand before a wall, their place 2.1 from it. */
-export function cabins(z: Zone, name: string, place: Place, o: { n?: number; doors?: string | readonly string[]; down?: number; wall?: string; solid?: boolean } = {}): void {
-  const { n = 8, doors = ['shutter', 'plaster-sea'], down = .1, wall = 'white', solid = true } = o, tints = typeof doors === 'string' ? [doors] : doors, at = framed(place), w = 2.6, h = n * w / 2, F = .3, deck = surface(), walls = surface(), leaves = tints.map(() => surface());
-  box(deck, at, [-h - .2, h + .2], [-down, F], [-2, 2], OPEN); box(walls, at, [-h, h], [F, 3.92], [-1.8, .3], WALLS);
-  for (let i = 0; i <= n; i++) { const r = i === 0 ? -h : i === n ? h - .12 : -h + i * w - .06; box(walls, at, [r, r + .12], [F, 3.92], [.3, .85], [1, 2, 3]); }
-  for (let i = 0; i < n; i++) box(leaves[i % tints.length], at, [-h + (i + .5) * w - .72, -h + (i + .5) * w + .72], [F, 3.5], [.3, .45], [1, 2, 3, 4]);
-  z.put(`${name} deck`, 'deck-pale', deck, { solid }); z.put(name, wall, walls, SEEN); tints.forEach((t, i) => z.put(`${name} door`, t, leaves[i], SEEN)); z.put(`${name} roof`, 'roof-pale', flatRoof(surface(), at, [-h - .35, h + .35], [3.9, 4.08], [-2, 1.35]), SEEN);
-  if (solid) z.put(`${name} body`, 'white', box(surface(), at, [-h, h], [F, 4.08], [-1.8, .85], OPEN), FELT);
-}
-
 /** SURFBOARDS IN A RACK: `n` of them (6) stand side by side in a timber frame and lean back on it, plain colours by turn. 1.02 wide each and .4 over, 1.45 deep, 4.05 high; solid as a plain box 2.3 high. */
 export function boardRack(z: Zone, name: string, place: Place, o: { n?: number; paints?: readonly string[]; solid?: boolean } = {}): void {
   const { n = 6, paints = ['hull', 'hull-sand', 'hull', 'hull-sea'], solid = true } = o, at = framed(place), e = 1.02, h = n * e / 2, wood = surface(), lean = .16;
@@ -374,26 +329,6 @@ export function railing(z: Zone, name: string, line: Curve, o: { height?: number
     q.put(name, paint, crisp(tube(C.raise(l, H - .055), .055, 6), .3), SEEN); for (let k = 0; k < rails; k++) q.put(name, paint, crisp(tube(C.raise(l, .28 + (H - .5) * k / Math.max(1, rails - .4)), .025, 4, false), .3), SEEN);
   });
   if (solid) felt(z, name, line, H);
-}
-
-/** A railing of glass for terraces: a pale pane from post to post, clear of the ground, under a flat white handrail. Along any line on the ground. 1.65 high; solid like the railing.
- * (Glass is a plain colour here: pale where the sun stands on it, a deep blue on a north or an east side. It is for short edges; along a promenade the open `railing` is right.) */
-export function glassRailing(z: Zone, name: string, line: Curve, o: { height?: number; every?: number; paint?: string; solid?: boolean } = {}): void {
-  const { height: H = 1.65, every = 2.4, paint = 'white', solid = true } = o;
-  fence(z, line, every, (q, p) => q.put(`${name} post`, paint, box(surface(), framed(p), [-.035, .035], [0, H - .08], [-.06, .06], WALLS), SEEN), (q, l) => carry(q, name, paint, l, [[.08, H - .08], [.08, H], [-.08, H], [-.08, H - .08]], SEEN),
-    (q, p, wide, rise) => { const h = wide / 2 - .03, k = rise / wide * h, u0 = .16, u1 = H - .2; q.put(`${name} glass`, 'glass-pale', body(surface(), set(framed(p), [-h, u0 - k, -.02], [h, u0 + k, -.02], [h, u0 + k, .02], [-h, u0 - k, .02], [-h, u1 - k, -.02], [h, u1 + k, -.02], [h, u1 + k, .02], [-h, u1 - k, .02])), SEEN); });
-  if (solid) felt(z, name, line, H);
-}
-
-/** A PERGOLA over a walk or a terrace: white concrete posts and beams, timber slats across them. Along a line on the ground (its middle), straight or bent; a rectangle is a straight line and its `wide`. 5.6 wide over its slats, 3.9 between
- * its posts, 4.64 high, clear to 3.95. Its posts are solid. */
-export function pergola(z: Zone, name: string, line: Curve, o: { wide?: number; height?: number; every?: number; slats?: number; down?: number; wood?: string; paint?: string; solid?: boolean } = {}): void {
-  const { wide = 5.6, height: H = 4.4, every = 5, slats = .8, down = 0, wood = 'timber', paint = 'white', solid = true } = o, w = wide / 2 - .7, sides = [C.offset(line, w, 'left'), C.offset(line, w, 'right')], b = .17;
-  for (const [k, l] of sides.entries()) {
-    carry(z, name, paint, l, [[b, H - .45], [b, H], [-b, H], [-b, H - .45]], SEEN);
-    again(z, along(line, every, .7).map(([x, y, q, a = 0]) => { const p = framed([x, y, q, a])([0, 0, k ? w : -w]); return [...p, a]; }), (q, p) => q.put(`${name} post`, paint, box(surface(), framed(p), [-.17, .17], [-down, H - .45], [-.17, .17], WALLS), { solid }));
-  }
-  again(z, along(line, slats, .25), (q, p) => q.put(`${name} slat`, wood, box(surface(), framed(p), [-.06, .06], [H - .02, H + .24], [-wide / 2, wide / 2]), SEEN));
 }
 
 /** STEPS FROM THE SEA WALL TO THE SAND, for the far town (nobody walks there, nothing is solid): concrete, between two low walls, a steel rail down their middle. Its place is the middle of its top edge, at the height of the wall's top; it

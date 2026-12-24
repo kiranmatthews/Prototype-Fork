@@ -1,9 +1,9 @@
-import { clamp, curve, distances, inside, lengthOf, lerp, lift, offset, pointAt, sideways, turning, type Curve, type Point } from '../../../parkKit/curves';
+import { clamp, curve, distances, inside, lengthOf, lerp, lift, offset, pointAt, turning, type Curve, type Point } from '../../../parkKit/curves';
 import { fill } from '../../../parkKit/fill';
 import type { PutOptions, Zone } from '../../../parkKit/plan';
 import { section, type Surface } from '../../../parkKit/surfaces';
 
-// THE SHORE: rock, planting, benches, driftwood, the lifeguard's tower and the boats.
+// THE SHORE: rock, planting, driftwood, the lifeguard's tower and the canoes.
 //
 // Each of these puts one thing down: `(z, name, place, options)`. A place is [x, y, z, bearing]: the ground it stands on
 // and the way it faces (0 north, 90 east; south, where the riders come from, unless it says). Things that stand apart may
@@ -111,8 +111,6 @@ function limb(line: readonly V[], thick: number | ((i: number) => number), sides
     return count(sides, k => { const a = (k / sides * 360 + roll) * RAD; return add(add(p, own, Math.cos(a) * r), other, Math.sin(a) * r); });
   }), o);
 }
-/** A post: a limb that stands up, thinner at its top. */
-const post = (x: number, z: number, y0: number, y1: number, r: number, top = r * .86, sides = 8, lean: Flat = [0, 0]): Shape => limb([[x, y0, z], [x + lean[0], y1, z + lean[1]]], i => i ? top : r, sides, 180 / sides);
 /** A shape turned on a wheel: [radius, height] from its foot up. */
 const wheel = (outline: readonly Flat[], sides = 10, turn = 0): Shape => skin(outline.map(([r, y]) => count(sides, k => { const a = (k / sides * 360 + turn) * RAD; return [Math.cos(a) * r, y, Math.sin(a) * r] as V; })), { ends: outline[0][0] < 1e-6 ? outline[outline.length - 1][0] < 1e-6 ? 'none' : 'last' : outline[outline.length - 1][0] < 1e-6 ? 'first' : 'both' });
 /** A wheel's shape laid so that its top looks out in front. */
@@ -121,8 +119,6 @@ const faced = (s: Shape): Shape => ({ ...s, at: s.at.map(([x, y, z]) => [x, z, -
 const plate = (outline: readonly Flat[], z0: number, z1: number): Shape => skin([z0, z1].map(z => outline.map(([x, y]) => [x, y, z] as V)));
 /** One that is seen from its side: (z, y), from x to x. */
 const fin = (outline: readonly Flat[], x0: number, x1: number): Shape => skin([x0, x1].map(x => outline.map(([z, y]) => [x, y, z] as V)));
-/** A rope from a to b that sags by so much. */
-const rope = (a: V, b: V, sag = 0, thick = .035, pieces = sag ? 6 : 1): Shape => limb(count(pieces + 1, i => { const t = i / pieces; return add(mix(a, b, t), UP, -4 * sag * t * (1 - t)); }), thick, 3);
 
 /** A thing being made on its spot. */
 class Spot {
@@ -205,40 +201,14 @@ export function rock(z: Zone, name: string, place: Place, o: RockOptions = {}): 
   cutStone(spot, name, kind === 'tall' ? { ...shape, at: shape.at.map(p => [p[0] * (1.12 - .5 * p[1] / (s * h)) + p[1] * .16, p[1], p[2] * (1.1 - .42 * p[1] / (s * h))]) } : shape, paint, top, rest);
 }
 
-export interface RocksOptions { size?: number; count?: number; seed?: number; paint?: string; top?: string; /** Fern and flowers in its lee. */ plants?: boolean }
-/** Rocks that have lain together for a long time: a big one, one that leans on it, a flat one to step on, small ones in front. */
-export function rocks(z: Zone, name: string, place: Place, o: RocksOptions = {}): void {
-  const { size: s = 3, count: many = 6, seed = 1, paint = STONE.paint, top = STONE.top, plants = false } = o, spot = new Spot(z, place), rand = chance(seed + 90);
-  const lie: readonly (readonly [number, number, number, RockKind])[] = [[0, 0, 1, 'boulder'], [.74, .1, .62, 'tall'], [-.74, -.3, .7, 'flat'], [.28, -.72, .36, 'boulder'], [-.2, -.74, .22, 'pebble'], [1.12, -.42, .26, 'pebble'], [-1.2, .14, .3, 'boulder'], [.72, -.86, .15, 'pebble']];
-  lie.slice(0, many).forEach(([x, zz, k, kind], i) => {
-    const p = spot.at([(x + (rand() - .5) * .12) * s, 0, (zz + (rand() - .5) * .12) * s]);
-    rock(z, `${name}${['', ' b', ' c'][i % 3]}`, [p[0], p[1], p[2], place[3]], { size: s * k, seed: seed * 7 + i, kind, paint, top });
-  });
-  if (plants) { z.plant('fern', spot.at([-.3 * s, 0, -.6 * s]), s * .28); z.plant('broadleaf', spot.at([.66 * s, 0, .56 * s]), s * .3); z.plant('flowers', spot.at([-.95 * s, 0, -.66 * s]), s * .24); }
-}
-
 export interface StackOptions { height?: number; seed?: number; paint?: string; top?: string; palms?: number }
-/** A sea stack: what the waves have left of a headland, three great blocks one on another with green on top. Its place is the sea's level. */
-export function seaStack(z: Zone, name: string, place: Place, o: StackOptions = {}): void {
-  const { height: h = 15, seed = 1, paint = STONE.paint, top = STONE.top, palms = 2 } = o, spot = new Spot(z, place), rand = chance(seed + 400);
-  const block = (part: string, s: V, at: V, k: number, flat = false, turn = rand() * 360): void => cutStone(spot, `${name}${part}`, stood(stone(s, seed * 11 + k, { flat, cuts: 12, sunk: .2, square: .55, foot: at[1] > 0 }), at, turn, (rand() - .5) * 7, (rand() - .5) * 7), paint, top);
-  block('', [h * .7, h * .42, h * .58], [0, -2.4, 0], 1); block(' b', [h * .5, h * .42, h * .44], [h * .03, h * .17, -h * .02], 2); block('', [h * .56, h * .36, h * .48], [-h * .03, h * .5, h * .02], 3, true);
-  block(' c', [h * .24, h * .62, h * .22], [h * .33, -2.4, -h * .1], 4); block(' b', [h * .26, h * .2, h * .22], [-h * .34, -2, -h * .16], 5, true); block(' c', [h * .15, h * .12, h * .14], [h * .12, -1.2, -h * .4], 6);
-  // (its cap of turf hangs over the edge a little)
-  const cap = h * .86; spot.put(`${name} turf`, 'grass', stood(stone([h * .5, h * .09, h * .42], seed + 77, { cuts: 9, sunk: h * .02, square: .3, foot: true }), [-h * .03, cap - h * .03, h * .02], 30), { crease: 8 });
-  for (let i = 0; i < palms; i++) z.palm(spot.at([-h * .03 + (i ? -.11 : .07) * h, cap + h * .03, (i ? .05 : -.04) * h]), h * (i ? .42 : .56), rand() * 360);
-  z.plant('broadleaf', spot.at([h * .1, cap + h * .02, h * .06]), h * .1); z.plant('fern', spot.at([-h * .16, cap + h * .02, -h * .08]), h * .1);
-}
 /** A sea arch: a bridge of stone the waves have cut through, some `span` metres wide inside. Its place is the sea's level, midway between its feet. */
 export function seaArch(z: Zone, name: string, place: Place, o: StackOptions & { span?: number } = {}): void {
-  const { height: h = 15, span = 9, seed = 1, paint = STONE.paint, top = STONE.top, palms = 1 } = o, spot = new Spot(z, place), rand = chance(seed + 500), w = span / 2;
+  const { height: h = 15, span = 9, seed = 1, paint = STONE.paint, top = STONE.top } = o, spot = new Spot(z, place), rand = chance(seed + 500), w = span / 2;
   const line: V[] = [[-w - h * .26, -3, 0], [-w - h * .2, h * .16, .3], [-w - h * .11, h * .46, 0], [-w * .62, h * .74, -.3], [w * .1, h * .84, 0], [w * .82, h * .76, .3], [w + h * .1, h * .47, .2], [w + h * .14, h * .18, -.2], [w + h * .2, -3, 0]], thick = [.27, .2, .17, .16, .15, .165, .16, .18, .25];
   const rough = limb(line, i => thick[i] * h, 7, 14, {}), knots = new Map<string, V>(), key = (p: V): string => p.map(v => v.toFixed(3)).join();
   for (const p of rough.at) if (!knots.has(key(p))) knots.set(key(p), add(p, [(rand() - .5) * h * .07, (rand() - .5) * h * .06, (rand() - .5) * h * .08]));
   cutStone(spot, name, { ...rough, at: rough.at.map(p => knots.get(key(p))!) }, paint, top);
-  spot.put(`${name} turf`, 'grass', stood(stone([w * 1.7, h * .1, h * .3], seed + 31, { cuts: 9, sunk: h * .03, square: .4, foot: true }), [w * .05, h * .945, 0], 0, 0, -3), { crease: 8 });
-  for (let i = 0; i < palms; i++) z.palm(spot.at([w * (.3 - .7 * i), h * .99, .3]), h * .42, 40 + 120 * i);
-  z.plant('fern', spot.at([-w * .5, h * .98, 0]), h * .1);
   rock(z, `${name} b`, [...spot.at([-w - h * .3, -1.4, -h * .16]), place[3]] as unknown as Place, { size: h * .3, seed: seed + 3, paint, top }); rock(z, `${name} b`, [...spot.at([w + h * .24, -1.6, -h * .14]), place[3]] as unknown as Place, { size: h * .26, seed: seed + 5, paint, top, kind: 'flat' });
 }
 
@@ -262,14 +232,17 @@ export function plantBed(z: Zone, area: Curve, o: PlantOptions = {}): void {
   for (let i = 0; i < many(4.5); i++) { const p = spot(1.6 * scale, .35); if (p) z.plant('fern', [p[0], ground - .04, p[1]], scale * (.8 + rand() * .35), rand() * 360); }
   if (flowers) for (let i = 0; i < many(5); i++) { const p = spot(1 * scale, .2, .9); if (p) z.plant('flowers', [p[0], ground, p[1]], scale * (.8 + rand() * .3), rand() * 360); }
 }
-/** Plants in groups along a line (the ground), as they grow at the foot of a wall or behind a beach: a palm with its undergrowth, a gap, some ferns, flowers... */
-export function plantLine(z: Zone, line: Curve, o: PlantOptions & { /** Metres from group to group, and how far they stray from the line. */ every?: number; wide?: number } = {}): void {
-  const { seed = 1, palms = Infinity, rise = 10, scale = 1, every = 7, wide = 2, flowers = true } = o, rand = chance(seed + 800), total = lengthOf(line), n = Math.max(1, Math.round(total / every)), at = distances(line), away = sideways(line, 'left'); let stood = 0;
-  for (let i = 0; i < n; i++) {
-    const s = total * (i + .5 + (rand() - .5) * .4) / n, put = (ds: number, dw: number): Point => { const p = pointAt(line, clamp(s + ds, 0, total), at), k = Math.min(away.length - 1, Math.round((s + ds) / total * (away.length - 1))), [ax, az] = away[Math.max(0, k)]; return [p[0] + ax * dw * wide * .5, p[1] - .05, p[2] + az * dw * wide * .5]; }, turn = rand() * 360;
-    if (i % 2 === 0 && stood < palms) { stood++; z.palm(put(0, .1), rise * (.75 + rand() * .4), turn); if (rand() < .45) z.palm(put(1.5, -.5), rise * (.55 + rand() * .2), turn + 150); z.plant('broadleaf', put(-1.3, .5), scale * (1 + rand() * .3), turn); z.plant('fern', put(1.2, .6), scale, turn + 90); }
-    else { z.plant('fern', put(-.9, -.3), scale * (.9 + rand() * .3), turn); z.plant(rand() < .6 ? 'broadleaf' : 'fern', put(.8, .5), scale * (.7 + rand() * .3), turn + 60); }
-    if (flowers) z.plant('flowers', put(-2.2 + rand() * .6, -.7), scale * (.8 + rand() * .3), turn + 30);
+
+/** CREEPERS over the edge of a wall: a mass of leaves that hangs from `edge` on its `side`, so far down as `drop` says (metres, by how far along it is, 0 to 1), in tongues of unequal length (`fine`: how
+ * broad they are), and on it the fresh growth, lighter and half as long. Nobody feels them. */
+export function creeper(z: Zone, name: string, edge: Curve, side: 'left' | 'right', drop: (t: number) => number, { seed = 1, fine = 1 } = {}): void {
+  const long = lengthOf(edge), at = distances(edge), k = side === 'right' ? 1 : -1, rand = chance(seed + 900);
+  for (const [paint, far, thick, step, ribs] of [['leaf-dark', 1, .42, 1.3, [[1, .3], [.75, .75]]], ['leaf', .55, .6, 1.9, [[1, .42]]]] as const) {
+    const n = Math.max(4, Math.round(long / step / fine)), grown = count(n + 1, i => [(i % 2 ? .6 : 1) * (.7 + .3 * rand()), .75 + .5 * rand()] as const);
+    z.loft(`${name} ${paint}`, paint, curve(count(n + 1, i => pointAt(edge, long * i / n, at))), (t, _p, i) => {
+      const end = clamp(Math.min(i, n - i) / 3, .2, 1), d = drop(t) * far * grown[i][0] * end, w = thick * grown[i][1] * Math.max(.4, end);
+      return ([[-.06, -.07 * far], ...ribs.map(([out, down]) => [w * out, -.08 - d * down] as const), [.02, -.1 - d]] as const).map(([x, y]) => [x * k, y] as const);
+    }, { closed: false, faces: side, crease: 70, solid: false });
   }
 }
 
@@ -290,14 +263,14 @@ function leaves(at: V, wide: number, high: number, seed: number): Shape {
   const rand = chance(seed), lump = rand() * 6.28, sides = Math.max(9, Math.round(wide * 1.7)), ring = (r: number, y: number, tooth = 0): V[] => count(sides * 2, k => { const a = k / sides * Math.PI, own = r * (1 + .08 * Math.sin(a * 3 + lump) + .05 * Math.sin(a * 5 - lump)) * (1 + (k % 2 ? tooth : -tooth * .4)); return [at[0] + Math.cos(a) * own * wide / 2, at[1] + y * high, at[2] + Math.sin(a) * own * wide / 2]; });
   return skin([ring(0, 1), ring(.5, .88), ring(.88, .46), ring(1, -.08, .1).map((p, k): V => [p[0], p[1] - (k % 2 ? .35 + rand() * .3 : 0), p[2]]), ring(.74, 0)], { ends: 'last' });
 }
-export interface TreeOptions { height?: number; /** How far its leaves reach from its trunk. */ spread?: number; seed?: number; /** How many of its hanging roots have reached the ground. */ props?: number; bark?: string }
+export interface TreeOptions { height?: number; /** How far its roots run out from its middle at most. */ roots?: number; /** How far its leaves reach from its trunk. */ spread?: number; seed?: number; /** How many of its hanging roots have reached the ground. */ props?: number; bark?: string }
 /** A great old tree: many stems grown into one, limbs that reach far out, roots let down from them to the ground like posts, and a roof of leaves in clouds. */
 export function greatTree(z: Zone, name: string, place: Place, o: TreeOptions = {}): void {
-  const { height = 14, spread = 10.5, seed = 1, props = 7, bark = 'timber' } = o, spot = new Spot(z, place), rand = chance(seed + 60), h = height / 14, w = spread / 10, turn = rand() * 360;
+  const { height = 14, spread = 10.5, seed = 1, props = 7, bark = 'timber', roots = 9 } = o, spot = new Spot(z, place), rand = chance(seed + 60), h = height / 14, w = spread / 10, turn = rand() * 360;
   const at = (deg: number, r: number, y: number): V => [Math.cos((deg + turn) * RAD) * r * w, y * h, Math.sin((deg + turn) * RAD) * r * w], stems: Shape[][] = [[], []];
   for (let i = 0; i < 6; i++) { const a = i * 60 + rand() * 24; stems[i % 2].push(limb([[1.7, -.3], [1.25, 1], [.86, 2.6], [.66, 4.2], [.5, 5.4]].map(([r, y], k) => at(a + k * 16, r, y)), k => [.72, .58, .52, .5, .3][k] * w, 6)); }
   // Its roots run out over the ground from between its stems.
-  for (let i = 0; i < 7; i++) { const a = i * 51.4 + 24 + rand() * 16, far = 3.4 + rand() * 1.5; stems[i % 2].push(limb([at(a, .9, 1.5), at(a + 5, 1.9, .62), at(a + 8, far * .75, .14), at(a + 16 - rand() * 20, far, -.16)], k => [.5, .4, .27, .1][k] * w, 6)); }
+  for (let i = 0; i < 7; i++) { const a = i * 51.4 + 24 + rand() * 16, far = Math.min(3.4 + rand() * 1.5, roots / w); stems[i % 2].push(limb([at(a, .9, 1.5), at(a + 5, 1.9, .62), at(a + 8, far * .75, .14), at(a + 16 - rand() * 20, far, -.16)], k => [.5, .4, .27, .1][k] * w, 6)); }
   // Its lower limbs and what each carries, a big cloud and a small one beside it; its upper limbs; its crown.
   const clouds: [V, number, number, number][] = [], arms: V[][] = [];
   for (let i = 0; i < 7; i++) {
@@ -317,9 +290,6 @@ export function greatTree(z: Zone, name: string, place: Place, o: TreeOptions = 
 }
 
 // ---- timber ----------------------------------------------------------------------------------------------------------
-
-/** The level's own ground: for what follows a line on it. */
-const GROUND: Place = [0, 0, 0, 0];
 const flatWay = (a: V, b: V): V => unit([b[0] - a[0], 0, b[2] - a[2]]);
 /** A squared timber along a line of points, mitred at each of them: the middle of its top follows the line. */
 function run(line: readonly V[], wide: number, high: number, closed = false): Shape {
@@ -328,30 +298,6 @@ function run(line: readonly V[], wide: number, high: number, closed = false): Sh
     const a = closed || i ? flatWay(line[(i + n - 1) % n], p) : null, b = closed || i < n - 1 ? flatWay(p, line[(i + 1) % n]) : null, d = unit(add(a ?? b!, b ?? a!)), k = 1 / Math.max(.5, Math.sqrt((1 + dot(a ?? b!, b ?? a!)) / 2)) * wide / 2;
     return ([[-1, 0], [1, 0], [1, 1], [-1, 1]] as const).map(([s, u]): V => [p[0] - d[2] * k * s, p[1] - u * high, p[2] + d[0] * k * s]);
   }), { loop: closed });
-}
-/** Places along a line about `every` metres apart, its two ends included: the place, the way on, and how far along it is (0 to 1). */
-function stations(line: Curve, every: number, inset = 0): { p: V; way: V; t: number }[] {
-  const at = distances(line), total = at[at.length - 1], long = line.closed ? total : total - 2 * inset, n = Math.max(1, Math.round(long / every));
-  return count(n + (line.closed ? 0 : 1), i => { const s = (line.closed ? 0 : inset) + long * i / n, a = pointAt(line, line.closed ? s - .2 : Math.max(0, s - .2), at), b = pointAt(line, line.closed ? s + .2 : Math.min(total, s + .2), at); return { p: pointAt(line, s, at), way: flatWay(a, b), t: s / total }; });
-}
-
-export interface FenceOptions { height?: number; every?: number; /** Ropes that sag from post to post, a net knotted in between them, or a pole along the posts' heads: that one is ground on. */ kind?: 'rope' | 'net' | 'rail'; paint?: string; rope?: string; seed?: number }
-/** A fence along a line on the ground. Its posts do not stand quite straight, and no two are of one height. */
-export function fence(z: Zone, name: string, line: Curve, o: FenceOptions = {}): void {
-  const { kind = 'rope', height = kind === 'rail' ? .66 : 1.5, every = kind === 'rail' ? 2.8 : 3, paint = 'timber', rope: cord = 'cream', seed = 1 } = o, spot = new Spot(z, GROUND), rand = chance(seed + 20), posts = stations(line, every, kind === 'rail' ? .5 : .15), wood: Shape[] = [], ties: Shape[] = [], ropes: Shape[] = [], tops: V[] = [], n = posts.length;
-  for (const { p } of posts) {
-    const h = height * (kind === 'rail' ? 1 : .95 + rand() * .16) - (kind === 'rail' ? .1 : 0), lean: Flat = kind === 'rail' ? [0, 0] : [(rand() - .5) * .16, (rand() - .5) * .16], r = .13 + rand() * .03; tops.push([p[0] + lean[0], p[1] + h, p[2] + lean[1]]);
-    wood.push(post(p[0], p[2], p[1] - .25, p[1] + h, r, r * .9, 6, lean)); if (kind !== 'rail') ties.push(stood(wheel([[r * 1.22, -.07], [r * 1.22, .07]], 6, 30), mix(p as V, tops[tops.length - 1], .86)));
-  }
-  if (kind === 'rail') { const top = lift(line, (_, p) => p[1] + height - .1); spot.put(`${name} pole`, 'timber-pale', limb(top.points, .1, 6, 0, { loop: line.closed })); z.rail(lift(line, (_, p) => p[1] + height - .005), { bare: true }); }
-  else for (let i = 0; i + (line.closed ? 0 : 1) < n; i++) {
-    const a = posts[i].p, b = posts[(i + 1) % n].p, ta = tops[i], tb = tops[(i + 1) % n], long = size(sub(b, a)), sag = long * (.05 + rand() * .03), up = (t: number, k: number): V => add(mix(mix(a, b, t), mix(ta, tb, t), k), UP, -4 * sag * t * (1 - t) * (k > .5 ? 1 : .5));
-    ropes.push(rope(mix(a, ta, .86), mix(b, tb, .86), sag, .042), rope(mix(a, ta, kind === 'net' ? .08 : .45), mix(b, tb, kind === 'net' ? .08 : .45), sag * (kind === 'net' ? .3 : 1), .042));
-    if (kind === 'net') { const across = height * .78 / long, knots = Math.max(4, Math.round(long / .5)); for (const way of [1, -1]) for (let k = -Math.ceil(across * knots); k < knots; k++) { // (each strand runs from the lower rope to the upper one, or to a post)
-      const [u0, u1] = way > 0 ? [k / knots, k / knots + across] : [k / knots + across, k / knots], cut = (u: number): number => (u - u0) / (u1 - u0), [v0, v1] = [cut(0), cut(1)].sort((x, y) => x - y), from = Math.max(0, v0), to = Math.min(1, v1); if (to - from < .08) continue;
-      ropes.push(limb([from, to].map(v => up(lerp(u0, u1, v), .08 + .76 * v)), .022, 3, 0, { ends: 'none' })); } }
-  }
-  spot.put(name, paint, wood); spot.put(`${name} rope`, cord, [...ties, ...ropes], LOOSE);
 }
 
 /** A ladder from a jetty down into the water: its place is the edge of the deck, and it faces out over the water. `down` is how far it goes. */
@@ -375,15 +321,6 @@ export function driftwood(z: Zone, name: string, place: Place, o: { length?: num
   spot.put(`${name} splits`, 'riser-dark', count(7, k => { const i = k % (n - 1), t = .1 + rand() * .3, long = .5 + rand() * .5, a = (-115 + (k * 47 + rand() * 30) % 160) * RAD, at = (u: number, da: number): V => { const v = Math.min(n - .01, i + t + u * long), j = Math.floor(v), r = thick * (grind ? 1 - .02 * v : 1.12 - .62 * v / n) + .012; return add(mix(spine[j], spine[j + 1], v - j), [Math.sin(a + da) * r, Math.cos(a + da) * r, 0]); }; return skin([[at(0, 0), at(.5, .07)], [at(.5, -.07), at(1, 0)]], { sheet: [Math.sin(a), Math.cos(a), 0] }); }), LOOSE);
   if (grind) spot.edge([[0, thick * 1.82, -length / 2], [0, thick * 1.82, length / 2]], `${name} edge`);
 }
-
-export interface BenchOptions { length?: number; paint?: string; /** Its long edges are ground on (they are). */ edge?: boolean }
-/** A bench: planks on two blocks of concrete, .62 metres high and made to be ground on: its long edges carry a line. It faces across its length. */
-export function bench(z: Zone, name: string, place: Place, o: BenchOptions = {}): void {
-  const { length = 4.6, paint = 'deck-pale', edge = true } = o, spot = new Spot(z, place), h = .62, l = length / 2;
-  spot.put(`${name} blocks`, 'concrete-dark', both(skin([oblong([l * .5, l * .74], [-.36, .36], -.05), oblong([l * .5, l * .74], [-.36, .36], h - .2), oblong([l * .47, l * .77], [-.42, .42], h - .14)], { ends: 'both' })), { crease: 8 });
-  spot.put(name, paint, [box([-l, l], [h - .14, h], [-.48, -.03]), box([-l, l], [h - .14, h], [.03, .48])]); spot.put(`${name} straps`, 'dark', both(box([l * .55, l * .69], [h - .18, h - .04], [-.5, .5])), LOOSE);
-  if (edge) for (const w of [-.47, .47]) spot.edge([[-l, h, w], [l, h, w]]);
-}
 /** A ring to throw to a swimmer, in white with four bands, its middle at a point, looking out in front. */
 function lifeRing(spot: Spot, name: string, at: V, r = .42, band = 'coral'): void {
   const part = (from: number, to: number, thick: number): Shape => stood(faced(limb(count(3, i => { const a = lerp(from, to, i / 2) * RAD; return [Math.cos(a) * r, 0, Math.sin(a) * r] as V; }), thick, 5)), at);
@@ -405,16 +342,17 @@ export function lifeguardTower(z: Zone, name: string, place: Place, o: TowerOpti
   const back = 3.7, leg = (i: number, y: number): V => { const t = y / H, [x, zz] = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)[i]; return [x * lerp(2.5, 1.95, t), y, zz < 0 ? lerp(-2.4, -1.9, t) : lerp(3.4, 2.9, t)]; };
   put('legs', 'timber', count(4, i => beam(leg(i, -.3), leg(i, H - .16), .28, .28))); const aft: V = [0, 0, .06];
   put('braces', 'timber', ([[0, 1], [1, 2], [3, 0]] as const).flatMap(([a, b]) => [beam(leg(a, .5), leg(b, H - .6), .09, .18), beam(add(leg(b, .5), aft), add(leg(a, H - .6), aft), .09, .18)]));
-  put('deck', 'deck', { at: oblong([-2.4, 2.4], [-2.4, back], H), tri: [0, 2, 1, 0, 3, 2] }); put('edge', 'trim', skin([oblong([-2.36, 2.36], [-2.36, back], H - .2), oblong([-2.4, 2.4], [-2.4, back], H - .2), oblong([-2.4, 2.4], [-2.4, back], H - .001)], { ends: 'first' })); put('joists', 'timber', [-1.7, .2, 1.9].map(zz => beam([-2.5, H - .3, zz], [2.5, H - .3, zz], .2, .2)));
+  // (its deck goes round the hut a body's width and more inside the railing, or whoever comes down beside the hut stands wedged there)
+  const [out, front] = [2.68, -2.74]; put('deck', 'deck', { at: oblong([-out, out], [front, back], H), tri: [0, 2, 1, 0, 3, 2] }); put('edge', 'trim', skin([oblong([.04 - out, out - .04], [front + .04, back], H - .2), oblong([-out, out], [front, back], H - .2), oblong([-out, out], [front, back], H - .001)], { ends: 'first' })); put('joists', 'timber', [-1.7, .2, 1.9].map(zz => beam([-.1 - out, H - .3, zz], [out + .1, H - .3, zz], .2, .2)));
   // The hut: a wide window over the water and one to each side, and a flat roof that reaches out over them.
   const [w, z0, z1] = [1.45, -1.55, 1.1], mid = (z0 + z1) / 2; put('hut', wall, box([-w, w], [H - .02, H + 2.8], [z0, z1]));
   put('roof', 'white', box([-w - .85, w + .85], [H + 2.78, H + 2.98], [z0 - 1.05, z1 + .8]));
   const middle = new Spot(z, [...spot.at([0, 0, mid]), place[3] ?? 180] as unknown as Place); shutter(spot, name, [0, H + 1.85, z0], 2, 1.05, blind); shutter(middle, name, [0, H + 1.85, -w], 1.3, 1.05, blind, 90); shutter(middle, name, [0, H + 1.85, -w], 1.3, 1.05, blind, -90);
   put('door', blind, box([-.55, .55], [H, H + 2.3], [z1 - .1, z1 + .08]), LOOSE); put('door b', 'trim', [...both(box([.55, .67], [H, H + 2.42], [z1 - .1, z1 + .11])), box([-.55, .55], [H + 2.3, H + 2.42], [z1 - .1, z1 + .11])], LOOSE);
   // Its railing: open at the back where the ramp comes in. (What is felt of it is a plain fence.)
-  const gap = wide ? wide / 2 + .06 : .7, e = back - .1, line: V[] = [[-gap, H, e], [-2.3, H, e], [-2.3, H, -2.3], [2.3, H, -2.3], [2.3, H, e], [gap, H, e]], posts: V[] = [...line, [-2.3, H, .7], [2.3, H, .7], [-.8, H, -2.3], [.8, H, -2.3]], fence = (y: number): V[] => [[-2.34, y, e], [-2.28, y, e], [-2.28, y, -2.34], [2.28, y, -2.34], [2.28, y, e], [2.34, y, e], [2.34, y, -2.4], [-2.34, y, -2.4]];
+  const gap = wide ? wide / 2 + .06 : .7, e = back - .1, [r, q] = [out - .1, front + .1], line: V[] = [[-gap, H, e], [-r, H, e], [-r, H, q], [r, H, q], [r, H, e], [gap, H, e]], posts: V[] = [...line, [-r, H, .7], [r, H, .7], [-.8, H, q], [.8, H, q]], fence = (y: number): V[] => [[-r - .04, y, e], [.02 - r, y, e], [.02 - r, y, q - .04], [r - .02, y, q - .04], [r - .02, y, e], [r + .04, y, e], [r + .04, y, q - .1], [-r - .04, y, q - .1]];
   put('rails', 'white', [...[1.12, .6].map(y => limb(line.map(p => add(p, UP, y)), .05, 5)), ...posts.map(p => limb([add(p, UP, -.1), add(p, UP, 1.16)], .055, 5))], LOOSE); put('fence', 'white', skin([fence(H + .02), fence(H + 1.14)]), { visible: false });
-  lifeRing(spot, `${name} ring`, [1.1, H + .72, -2.44], .4);
+  lifeRing(spot, `${name} ring`, [1.1, H + .72, q - .14], .4);
   put('mast', 'white', limb([[-1.75, H - .1, 1.7], [-1.75, H + 6.2, 1.7]], .06, 6), LOOSE); spot.sheet(`${name} flag`, flag, [[-1.8, H + 4.7, 1.7], [-4.4, H + 4.7, 1.7], [-4.4, H + 6.05, 1.7], [-1.8, H + 6.05, 1.7]]);
   if (!wide) return jettyLadder(z, `${name} ladder`, [...spot.at([0, H, back]), (place[3] ?? 180) + 180] as unknown as Place, { down: H });
   // The ramp: it rounds over from the platform, runs down at 24 degrees and rounds out on the ground.

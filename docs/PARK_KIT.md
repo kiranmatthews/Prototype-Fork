@@ -73,7 +73,7 @@ z.palm([4, .6, 12], 14); z.round([9, .6, 12], 8); z.pine([20, .6, 30], 34); z.tr
   houses, lamps and parked cars while the districts are laid, and builds each kind once at the end.
 - **`ward: true` is ground nobody skates on.** It looks like any ground, and whoever comes down on it is taken back to where he last
   stood safely. Its corners are kept to the decimetre only, which is right for hills, lawns and roads round a park.
-- **Plants are the look's own**, all of them 20 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about
+- **Plants are the look's own**, all of them 130 to 600 triangles. A palm (about 600) and a shade tree (about 500) are dear, a pine (about
   280) and a round tree (about 170) are not: a wood is made of the last two. A palm of more than 13 m is slimmer than a low one. Riders pass through plants: where a trunk stands in
   their way, an unseen post stops them.
 
@@ -99,6 +99,10 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 - `lead` and `tail` join its first and last coping to those of a gully that runs into it.
 - `crest` (`wave.ts`) stands a wave's back behind a stretch of the lip and throws it over where it breaks.
 - `stripe` paints a line on the ground. `roomy` moves such a line to where it keeps clear of the walls.
+- `lid` says where something lies over the wall, a floor or another wall, and how high (`ramp` and `z.wall` take it too). What is
+  under it is cut away, and the wall ends in it. On a ridden wall the board feels that wall alone: one that runs on underneath takes
+  him through the floor, or in behind the other wall, where he falls under the land. Say two centimetres less than its height and
+  let it reach in under the wall: then the edge is hidden.
 - `C.reach(LIP, x, z)` gives the distance to a lip and its height there: ground that rises towards a high lip is
   `relief: (x, q) => C.lerp(e.y, level, C.ramp(e.distance, flat, flat + long))`.
 
@@ -114,9 +118,12 @@ painted(z, 'Baths', made.foot, islands, { spacing: 3, lines: [cut] }, (x, q) => 
 - **Walls to ride are told, not guessed.** The engine measures which faces climb like a quarter, and misses single triangles where
   a lip rises or falls: there a wall was ground, and stopped a board. A body's ridden faces now come first in its collider, with
   their number (`walls`).
-- **Four rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
+- **Seven rules of the board hold in a park of the kit only** (`level.kitPark`), so that other levels and recorded rides keep
   theirs. The line of an edge ends where its ledge does. A bar met too flat to throw him glances him off at any speed. When he
-  hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed.
+  hops over a handrail, the treads under it are ground. A leaning side that he is already leaving does not take his speed. A seam
+  between two floors, or between a floor and the lip of a wall, carries him, though it stands open by a few millimetres (`SEAM` in
+  `src/player.ts`). A ride along a wall ends in front of the wall that stands across its end. Between two walls that stand closer
+  together than he is wide he falls to the ground, instead of hanging there.
 - **A body says what it is made of.** The look lists its paints by material (`made` in `src/motuBeachLook.ts`), and a body is what
   most of its floor is. So sand throws sand, a deck throws splinters, and a sound for each material has a place to go.
 
@@ -145,6 +152,8 @@ Measured on the real `Player` and `Level`.
 | Upright wall ahead | Met at more than 50° he falls from about 22 m/s |
 | Deck across a lip | Less than 0.6 m over the coping it takes a slow rider through: stand an unseen plank before the lip |
 | Roof over a line | The height of his jump and 2.5 m more |
+| Gap between two bodies | A metre or more, or none. Narrower ones hold whoever falls in |
+| Hollow body one can get into | An unseen floor in it with `ward: true`: it takes him back |
 
 | Wall | Speed at its foot that coasts to its lip | Pumped from 12: metres over the lip | From 19 |
 |---|---:|---:|---:|
@@ -186,7 +195,7 @@ node tools/check-toon-park.mjs
 It measures a park in a minute, without a browser: copings without a wall, trip wires, lips at a bad angle, grind lines that run
 into a body, cracks, holes, gaps a rider falls through, faces seen from behind, two surfaces in one plane, floating pieces, and
 places one cannot walk out of. Name a level id or a file to check another park. Copies count wherever they stand, but only the first of
-them is examined; ground out of bounds is looked at for backs and flicker, not walked. `--only holes,traps` runs a part of the checks, `--box`
+them is examined; ground out of bounds is looked at for backs and flicker, not walked. `--only cracks,traps` runs a part of the checks (holes come with the traps), `--box`
 with four numbers (west, north, east, south) walks a part of the map.
 
 `tools/park-rider.mjs` rides a line through a park with the real player: `withPark`, then `rideLine` with waypoints and

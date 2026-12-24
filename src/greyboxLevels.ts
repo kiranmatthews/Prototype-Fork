@@ -7,8 +7,9 @@
 // which its own bonus pad then opens. That room is a level of its own too (bonus-<copy id>),
 // playable straight from the picker.
 // Motu Beach Invitational's slot holds no copy: it is a park of its own, drawn by code in the toon
-// look (docs/MOTU_BEACH_PARK.md). Jungle Ruins' course has since been laid out anew, in flat colours
-// (docs/JUNGLE_RUINS_GREYBOX.md); its bonus room is still the copy.
+// look (docs/MOTU_BEACH_PARK.md). What it held first is kept beside it (`archive`). Jungle Ruins' course
+// has since been laid out anew, in flat colours (docs/JUNGLE_RUINS_GREYBOX.md); its bonus room is still
+// the copy.
 //
 // - It is opened from the Island Map with the GREY BOX action beside PLAY on its parent course, or
 //   by address with ?playtest&level=<id>.
@@ -36,6 +37,9 @@ interface GreyboxLevel {
   parentKey: string;
   /** The name in its bonus room's data, for the level picker; only a copy with a room has one. */
   bonusName?: string;
+  /** A layout this course's slot held before, kept to be looked at. The level picker lists it below the slot's own; the
+   *  Island Map does not open it, and the editor changes nothing in it: things are copied out of it. */
+  archive?: true;
   /** For a slot whose layout has been replaced since: whether an edit kept in a browser is of the layout
    *  it held before. Such an edit would hide the new one (downloadGreyboxLevel in main.ts). */
   outdated?: (edit: CustomLevelData) => boolean;
@@ -79,6 +83,9 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.toonPark || !edit.groups?.some(group => group.nm === 'Coast'),
     load: () => import('./levels/motu-beach-invitational-greybox').then(module => (
       { level: module.MOTU_BEACH_INVITATIONAL_GREYBOX_LEVEL })) },
+  // The same park as it was first published, a painted volcano: kept until what is wanted of it has been picked out.
+  { id: 'motu-beach-volcano-greybox', name: 'Motu Beach Invitational (Volcano, archived)', parentKey: 'jungle-cup', archive: true,
+    load: () => import('./levels/motu-beach-volcano').then(module => ({ level: module.MOTU_BEACH_VOLCANO_LEVEL })) },
   // Its layout was drawn again in December 2026. Its parts are named for their places ('Great Temple: ...').
   { id: 'jungle-ruins-greybox', name: 'Jungle Ruins (Grey Box)', parentKey: 'jungle',
     bonusName: 'Bonus: Fern Reliquary (Grey Box)',
@@ -181,21 +188,27 @@ function copyFor(id: string): GreyboxLevel | undefined {
 
 /** The id of the greybox copy opened from this campaign course, if it has one. */
 export function greyboxLevelFor(parentKey: string): string | null {
-  return GREYBOX_LEVELS.find(level => level.parentKey === parentKey)?.id ?? null;
+  return GREYBOX_LEVELS.find(level => level.parentKey === parentKey && !level.archive)?.id ?? null;
 }
 
-/** The copy opened from this campaign course, and its bonus room, as the level picker lists them. */
+/** The copy opened from this campaign course, its bonus room, and what the slot held before, as the level picker lists them. */
 export function greyboxMenuEntry(parentKey: string):
-  { id: string; name: string; bonus: { id: string; name: string } | null } | null {
-  const level = GREYBOX_LEVELS.find(candidate => candidate.parentKey === parentKey);
+  { id: string; name: string; bonus: { id: string; name: string } | null; archives: { id: string; name: string }[] } | null {
+  const level = GREYBOX_LEVELS.find(candidate => candidate.parentKey === parentKey && !candidate.archive);
   if (!level) return null;
   const bonus = level.bonusName ? { id: greyboxBonusId(level.id), name: level.bonusName } : null;
-  return { id: level.id, name: level.name, bonus };
+  const archives = GREYBOX_LEVELS.filter(candidate => candidate.parentKey === parentKey && candidate.archive).map(({ id, name }) => ({ id, name }));
+  return { id: level.id, name: level.name, bonus, archives };
 }
 
 /** A greybox copy or a copy's bonus room. */
 export function isGreyboxLevel(id: string): boolean {
   return copyFor(id) !== undefined;
+}
+
+/** A layout kept as it was: the editor changes nothing in it. */
+export function isArchivedLevel(id: string): boolean {
+  return GREYBOX_LEVELS.some(level => level.id === id && level.archive === true);
 }
 
 /** The campaign course a greybox copy (or its room) is opened from: where the Island Map returns to. */
