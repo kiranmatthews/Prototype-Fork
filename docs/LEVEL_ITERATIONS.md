@@ -20061,3 +20061,25 @@ Press M and choose **MENU → Gouraud Vortex** at the bottom of the level list. 
 The original 361 vertices and 696 triangles travel with the rider. The two colour layers share one draw, and the collision tree refits in place. A local Node benchmark of 11 warmed batches of 800 updates measured median CPU time of 0.17 ms per menu update and 0.26 ms per tunnel update including the refit. These timings exclude drawing and player simulation.
 
 [The focused check](../tools/test-gouraud-vortex.mjs) compares the starting colours and triangle indices with the menu, then verifies contact height and normal against the visible mesh throughout a run, a kilometre on the board, an ollie, a bank carve and a restart. The shared movement tuning stays unchanged.
+
+## 2026-12-26 — Bone Man title flight over Motu Motu
+
+**About 25 minutes from prompt to playable.** The first interactive version
+with the island in view was running by 06:14 UTC.
+
+The title camera passes the beach, climbs above the ridge and circles back
+through the palms in 108 seconds. It uses the campaign island's terrain,
+sand shelf, planting and landmarks. Routes and riders stay on the map.
+The painted BONEMAN letters turn out of a burst of light in a black shell.
+The actions stay below the mark and remain usable as the island arrives.
+
+In Chromium at native resolution, New Game reached the map. Save & Quit
+returned to a four-action title. Continue and Load Game both reopened slot
+one. The checks covered Options, empty slots, CRT, reduced motion, portrait,
+short touch screens, and access to the menu with the models held back.
+
+The [artist and Unreal handoff](TITLE_SCREEN.md) includes a replaceable
+front face, Curve Tables and a Material Editor Custom node. The HLSL compiled
+with DXC. Comparisons against the WebGL logo shader covered 12 poses at each
+of three sizes, with the largest frame mean difference below 0.05 per colour
+channel on a 0–255 scale. The comparison ran outside Unreal Editor.

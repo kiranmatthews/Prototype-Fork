@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "anchor": "island-1",
+  "logo": {
+    "texture": "boneman-distance.png",
+    "shell": 0.068,
+    "depth": 0.32,
+    "bevel": 0.013,
+    "revealSeconds": 2.35,
+    "shineStart": 1.12,
+    "shinePeriod": 7.4,
+    "shineSeconds": 1.48,
+    "glints": [[-0.427, 0.466], [-0.033, 0.39], [0.311, 0.363]]
+  },
+  "camera": {
+    "loopSeconds": 108,
+    "approachSeconds": 4.6,
+    "fadeSeconds": 1.8,
+    "keys": [
+      { "seconds": 0,  "azimuth": -52, "radius": 128, "height": 23, "pitch": 2.0, "pan":  2, "fov": 46 },
+      { "seconds": 12, "azimuth": -17, "radius": 110, "height": 15, "pitch": 0.7, "pan": 10, "fov": 47 },
+      { "seconds": 25, "azimuth":  25, "radius":  84, "height": 10, "pitch": -1.7,"pan": -10,"fov": 50 },
+      { "seconds": 38, "azimuth":  72, "radius": 121, "height": 35, "pitch": 8.0, "pan": -7, "fov": 48 },
+      { "seconds": 51, "azimuth": 116, "radius": 143, "height": 58, "pitch": 16.8,"pan":  8, "fov": 49 },
+      { "seconds": 66, "azimuth": 170, "radius": 123, "height": 32, "pitch": 5.0, "pan": 12, "fov": 47 },
+      { "seconds": 79, "azimuth": 213, "radius":  96, "height": 13, "pitch": 1.0, "pan": -2, "fov": 49 },
+      { "seconds": 91, "azimuth": 255, "radius":  74, "height":  9, "pitch": -2.0,"pan": -13,"fov": 51 },
+      { "seconds": 99, "azimuth": 282, "radius": 104, "height": 18, "pitch": 1.5, "pan": -3, "fov": 48 }
+    ]
+  }
+}

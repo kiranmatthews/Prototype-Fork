@@ -10233,6 +10233,8 @@ export class Level {
     return this.campaignWorldMap !== null;
   }
 
+  get titleIsland() { return this.campaignWorldMap?.titleIsland; }
+
   campaignMapHas(progressKey: string): boolean {
     return this.campaignWorldMap?.has(progressKey) ?? false;
   }

@@ -111,6 +111,22 @@ export class MapScenery {
     // Observe rejection immediately; ready() remains the loading barrier.
     job.catch(()=>{});this.pending.push(job);return job;
   }
+  /** A preview can omit a missing prop, but must still wait for its siblings. */
+  async previewReady(): Promise<void> {
+    await Promise.allSettled(this.pending);
+  }
+  /** Keep the bounded decode queue free for the opening view. Anyone asking
+   * for the full map immediately still waits for every deferred piece. */
+  addAfter(first: Promise<unknown>, populate: () => void): void {
+    const job = first.then(async () => {
+      if (this.disposed) return;
+      const offset = this.pending.length;
+      populate();
+      await Promise.all(this.pending.slice(offset));
+    });
+    job.catch(() => {});
+    this.pending.push(job);
+  }
   ready():Promise<void>{return Promise.all(this.pending).then(()=>{});}
   dispose():void{this.disposed=true;this.root.removeFromParent();this.root.clear();this.scope.dispose();}
 }

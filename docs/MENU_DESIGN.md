@@ -70,10 +70,12 @@ At 1280×720, the shared CSS scale is approximately 56 px for titles, 42 px for 
 
 `src/menuTheme.ts` owns the deep teal panel palette, brass edges and backdrop used by both Canvas painters. Its exported CSS variables keep native DOM fallback artwork in step with the pre-CRT pass. Unboxed Level Select, Progress and Trick Guide screens use an opaque dark backdrop. `src/game-menu-layout.css` owns the common type scale; `src/competition/menu.css` consumes it. Jungle Cup uses the same Roo headings, action lettering, orange/white PNG focus, secondary body text and input hints. Final standings place the podium alongside all six skaters on landscape screens. The competition guide returns through a footer Back action or a touch close button.
 
-Home is intentionally exempt from the shared backdrop: show the authored vortex
-without a dark-blue overlay or backdrop blur in either Canvas or DOM. Keep its
-current type, layout and controls; replacement legibility artwork will be authored
-separately. Other menu backdrops retain their current treatment.
+Home opens on a live camera flight around Motu Motu. The painted BONEMAN
+mark settles out of a backlight above the interactive menu. Keep the shell,
+moving light and scenery below CRT. Use the dark ink around each action and
+the local shade behind the list to keep the beach visible. The [title
+screen guide](TITLE_SCREEN.md) covers the replacement logo and Unreal export.
+Home subpages and loading retain their existing vortex.
 
 Home actions form one vertical column at every aspect ratio, including short
 touch landscape. Overflow stays inside the bounded action list. Home has no
@@ -114,7 +116,7 @@ menu ink is published. A missing shimmer image reuses the neutral PNG; a missing
 neutral resolution tries the other shipped sizes, and reconnecting retries a
 degraded atlas. The existing PNG geometry, painter and focus phases are retained.
 
-Startup keeps the original title/loading vortex and input lock until the actual
+Startup keeps the original loading vortex and input lock until the actual
 title or direct-playtest frame is ready. The large gold `LOADING` title reuses
 the Roo PNG atlas, with a gentle staggered squash, hop and settle. Its seven
 quads share one texture/material and the vortex scene; only 28 vertices change
@@ -238,7 +240,7 @@ lettering remain authoritative. The runtime adds painted midnight-blue panels,
 small brass corner caps, cyan bevels, engraved dividers, recessed sockets and
 soft reward wells. Pause uses the common title size. Level Stats keeps its
 unboxed heading, preview/list and rewards/records split; Save / Load retains
-its four fixed bays. Home keeps its authored vortex.
+its four fixed bays. Home keeps its unboxed actions over the island.
 
 `menuTheme.ts` loads two shared WebP material assets through presentation
 readiness. Its nine-slice panel painter keeps corner details square across

@@ -14,6 +14,7 @@ import type { ResultsViewport } from "./resultsPresentation";
 import { runLoadingTransition, type LoadingTransitionPhase } from "./presentationLoading";
 import { rooReady } from "./roofont";
 import { installRooMenuText, waitForRooMenuText } from './roo-type/menu';
+import { presentationCssViewport } from './presentationCssViewport';
 import { subscribeRooLight } from './roo-type/settings';
 import { inputPrompts, CONTROLLER_FAMILIES, PROMPT_FAMILY_NAMES } from "./inputPrompts";
 import { actionButtonDown, INPUT_BINDINGS } from "./inputBindings";
@@ -181,6 +182,7 @@ export class GameFlowUI {
   private transitionCurtain = element("div", "game-transition-curtain");
   private cursor = element("div", "game-cartoon-cursor");
   private screen: GameScreen | null = null;
+  private titleArt = false;
   private previousScreen: GameScreen | null = null;
   private trickGuidePage = 0;
   private trickGuide: TrickGuidePagination | null = null;
@@ -245,6 +247,7 @@ export class GameFlowUI {
           thumbnail: this.thumbnail,
           thumbnailCaptured: this.thumbnailCaptured,
           maskReady: this.maskReady,
+          titleArt: this.titleArt,
         }),
       () => {
         if (
@@ -364,6 +367,29 @@ export class GameFlowUI {
 
   get currentScreen(): GameScreen | null {
     return this.screen;
+  }
+
+  /** The real heading reserves the logo's space. Measure against the game
+   * canvas, including on a home-screen phone wider than its CSS page. */
+  titleLayout(hasArt: boolean) {
+    const heading = this.panel.querySelector('.game-logo');
+    const actions = this.panel.querySelector('.game-launch-card > .game-menu-list');
+    if (!heading || !actions) return null;
+    if (hasArt !== this.titleArt) {
+      this.titleArt = hasArt;
+      this.invalidatePreCrt();
+    }
+    const display = presentationCssViewport();
+    const measure = (node: Element) => {
+      const box = node.getBoundingClientRect();
+      return {
+        x: (box.left - display.left + box.width / 2) / display.width,
+        y: 1 - (box.top - display.top + box.height / 2) / display.height,
+        width: box.width / display.width,
+        height: box.height / display.height,
+      };
+    };
+    return { logo: measure(heading), actions: measure(actions) };
   }
 
   refreshCampaignAvailability(): void {
@@ -519,6 +545,7 @@ export class GameFlowUI {
   }
 
   showLaunch(): void {
+    this.titleArt = false;
     this.mapDirect = false;
     this.previousScreen = null;
     this.slotOrigin = "launch";

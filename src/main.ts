@@ -120,6 +120,7 @@ import { BossPresentation } from './boss/presentation';
 import { ColossusCamera } from './boss/colossusCamera';
 import { ResultsPresentation } from "./resultsPresentation";
 import { GameFlowVortexHost } from "./gameFlowVortex";
+import { TitleScreen } from "./title/titleScreen";
 import {
   CampaignStore,
   CAMPAIGN_LEVELS,
@@ -236,8 +237,13 @@ configureBlockworksAssetRenderer(renderer);
 configureCityAssetRenderer(renderer);
 configureWarehouseAssetRenderer(renderer);
 // A zero-resource host. The actual Gouraud scene/render target exists only
-// while title/loading/Game Over owns the framebuffer.
+// while the menu subpages, loading or Game Over own the framebuffer.
 const gameFlowVortex = new GameFlowVortexHost();
+let titleScreen: TitleScreen | null = null;
+function releaseTitleScreen(): void {
+  titleScreen?.dispose();
+  titleScreen = null;
+}
 const loadingVortex = new LoadingVortexPresentation(() => {
   const fixed = fixedResolutionActive();
   const crt = !LITE_RENDER && !new URLSearchParams(location.search).has('nocrt') && crtGuestSettings.enabled;
@@ -1276,7 +1282,7 @@ function renderGameplayWithGameFlow(dt: number): void {
 /**
  * Title/loading/Game Over use one dedicated LOOK-free source target while the
  * gameplay composer is collapsed. The existing CRT and Output owners present
- * the Gouraud stage, 3D mask and cached menu surface in that order.
+ * the scenic title or Gouraud stage, then the cached menu surface.
  */
 function renderVortexWithGameFlow(
   dt: number,
@@ -1284,16 +1290,22 @@ function renderVortexWithGameFlow(
   context: NonNullable<GameFlowUI["vortexContext"]>,
 ): void {
   if(renderer.getContext().isContextLost())return;
+  const island = context === 'menu' && gameFlow.currentScreen === 'launch' && !gameFlow.loadingArtworkVisible
+    ? level.titleIsland : undefined;
+  const title = island ? (titleScreen ??= new TitleScreen(island)) : null;
+  if (title?.deferWhileStreaming(dt, nowMs)) return;
+  if (title) gameFlowVortex.deactivate();
   const postRequested =
     !LITE_RENDER && (fixedResolutionActive() || crtGuestSettings.enabled);
   if (postRequested) configureCoastPost(false);
   const composited = coastPost?.gameFlowPostActive ?? false;
-  gameFlow.setPreCrtComposited(composited);
+  gameFlow.setPreCrtComposited(composited || !!title);
   if (composited && coastPost) {
     const path = coastPost.renderGameFlow(
       dt,
       (overlay) => {
-        gameFlowVortex.render(
+        if (title) title.render(overlay.renderer, overlay.target, gameFlow, sky.material.map, dt);
+        else gameFlowVortex.render(
           overlay.renderer,
           dt,
           nowMs,
@@ -1303,7 +1315,7 @@ function renderVortexWithGameFlow(
         );
         drawGameFlowPreCrt(overlay);
       },
-      context,
+      title ? 'title' : context,
     );
     if (path === "post") {
       presentStartupFrame();
@@ -1311,10 +1323,13 @@ function renderVortexWithGameFlow(
     }
   }
 
-  gameFlow.setPreCrtComposited(false);
-  gameInterface.setComposited(false);
-  if (!gameFlowVortex.resident) releaseGameplayPostForGameFlow();
-  gameFlowVortex.render(renderer, dt, nowMs, context, null, gameFlow.loadingArtworkVisible);
+  if (title) title.render(renderer, null, gameFlow, sky.material.map, dt);
+  else {
+    gameFlow.setPreCrtComposited(false);
+    gameInterface.setComposited(false);
+    if (!gameFlowVortex.resident) releaseGameplayPostForGameFlow();
+    gameFlowVortex.render(renderer, dt, nowMs, context, null, gameFlow.loadingArtworkVisible);
+  }
   gameFlow.setPreCrtComposited(true);
   const size = renderer.getSize(new THREE.Vector2());
   gameFlow.drawPreCrt(renderer,{width:size.x,height:size.y},null);
@@ -1380,6 +1395,7 @@ function resize(): void {
 
 /** Compile and paint the actual loading path while the curtain is opaque. */
 async function prepareLoadingVortexPresentation(): Promise<void> {
+  releaseTitleScreen();
   await graphicsRecovery.ready();
   if (await loadingVortex.prepare()) {
     gameFlowVortex.deactivate();
@@ -1669,8 +1685,8 @@ const startupGreyboxId = (() => {
 })();
 let level: Level;
 const initialSceneChildren = new Set(scene.children);
-// A launch that opens on the title draws none of this level behind it. Its
-// scenery downloads wait until the title is on screen (sceneryLoadHold.ts).
+// Show the menu over open water first. The island streams into the shot
+// without blocking New Game or Continue (sceneryLoadHold.ts).
 if (!shellBypass) holdSceneryLoads();
 try {
   level = new Level(scene, current);
@@ -2174,6 +2190,7 @@ function switchLevel(
   flameHeat.release();
   shopifyToon.release();
   parkChaseCamera.reset();
+  releaseTitleScreen();
   level.dispose(candidate);
   puffs.clear(); // no cloud from the level you just left hanging over the new one
   swirls.clear();
@@ -4823,6 +4840,7 @@ const graphicsRecovery = new GraphicsRecovery(renderer.domElement, () => {
   flameHeat.release();
 }, () => {
   recordPresentationStage('graphics-restored');
+  titleScreen?.invalidate();
   installSceneryShadowPass(renderer, () => level);
   acc=0;resetRenderFrameLimiter();input.consumeEdges(true);
   player.snapRenderInterpolation();
@@ -5501,6 +5519,7 @@ requestAnimationFrame(frame);
   swirls,
   fieldSwirls,
   getGameFlowVortexDiagnostics: () => gameFlowVortex.diagnostics,
+  getTitleDiagnostics: () => titleScreen?.diagnostics ?? null,
   getGameFlowSurfaceDiagnostics: () => gameFlow.gameFlowSurfaceDiagnostics,
   getInterfaceSurfaceDiagnostics: () => gameInterface.diagnostics,
   getBossDiagnostics: () => level.boss?.diagnostics ?? null,
@@ -5640,9 +5659,8 @@ level.updateSceneryView(camera);
 // from the map. Never freeze a partially loaded park into the intro snapshot.
 async function prepareStartupPresentation(): Promise<void> {
   await prepareLoadingVortexPresentation();
-  // A title-first launch waits for the title's own ink only. The level behind
-  // it is not drawn; starting or loading a game waits for that level under the
-  // loading vortex, as every level entry does.
+  // A title-first launch waits only for its ink and panorama. The live island
+  // streams in afterwards. Game entry still waits for the complete level.
   await Promise.all(sceneryLoadsHeld() ? [menuAssetsReady]
     : [menuAssetsReady, level.prepareJungleAssets(), level.prepareSurfaceImages(),
       player.preparePresentationAssets(), worldMapController?.preparePresentation(),
@@ -5660,6 +5678,9 @@ async function prepareStartupPresentation(): Promise<void> {
     else renderGameplayWithGameFlow(0);
     await waitForPresentationGpu(renderer);
     await presentationAssets.waitUntilSettled();
+    // The title has all its ink now. Use the final covered draw and the
+    // loading fade for the first island decodes, without awaiting them.
+    if (titleScreen) releaseSceneryLoads();
     if(gameFlow.vortexContext)renderVortexWithGameFlow(0,performance.now(),gameFlow.vortexContext);
     else renderGameplayWithGameFlow(0);
     await waitForPresentationGpu(renderer);

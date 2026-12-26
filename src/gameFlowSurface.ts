@@ -112,6 +112,7 @@ export interface GameFlowSurfaceThumbnail {
 export interface GameFlowSurfaceRenderState {
   visible: boolean;
   screen: GameFlowSurfaceScreen | null;
+  titleArt?: boolean;
   sourceWidth: number;
   sourceHeight: number;
   cards: readonly GameFlowSurfaceRect[];
@@ -138,6 +139,7 @@ export interface GameFlowSurfaceDomSource {
   thumbnail: HTMLCanvasElement | null;
   thumbnailCaptured: boolean;
   maskReady: boolean;
+  titleArt?: boolean;
 }
 
 export interface GameFlowSurfaceDiagnostics {
@@ -354,6 +356,7 @@ export function snapshotGameFlowSurface(
     // box. Keep the menu logo aligned with its CSS layout after rasterisation.
     const launchEyebrow = node.matches(".game-launch-card .game-eyebrow");
     const logoRow = node.matches(".game-logo > span, .game-logo > strong");
+    if (logoRow && source.titleArt) continue;
     let rect = measuredRect && (launchEyebrow || logoRow)
       ? Object.freeze({
           ...measuredRect,
@@ -527,6 +530,7 @@ export function snapshotGameFlowSurface(
     visible: true,
     controllerImage: diagram && diagramRect ? {rect:diagramRect, source:diagram} : undefined,
     screen: source.screen,
+    titleArt: source.screen === "launch" && source.titleArt,
     sourceWidth,
     sourceHeight,
     sockets: [...source.panel.querySelectorAll<HTMLElement>('.game-reward-slot[data-earned="false"]')].map(host => ({rect:rectFrom(host,origin),kind:host.dataset.reward!})).filter((item): item is {rect:GameFlowSurfaceRect;kind:string} => !!item.rect),
@@ -639,7 +643,9 @@ export class GameFlowSurface {
 
     const resources = this.ensureResources();
     const resized = this.ensureSize(resources, raster.width, raster.height);
-    const phase=Math.round(rooLightPosition()*64);
+    // The home logo has its own light. Its buttons only change on focus,
+    // so a passing glint shouldn't upload a fullscreen menu every frame.
+    const phase = state.titleArt ? 0 : Math.round(rooLightPosition() * 64);
     if (this.dirty || resized || phase!==this.lightPhase) {this.paint(resources, state, raster.width, raster.height);this.lightPhase=phase;}
     if (!this.hasPixels) return false;
     return this.composite(
@@ -769,7 +775,7 @@ export class GameFlowSurface {
       ctx.drawImage(source, rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2, w, h);
       this.primitiveCount++;
     });
-    for (const button of state.buttons) clipped(button.rect, () => this.paintButton(ctx, button));
+    for (const button of state.buttons) clipped(button.rect, () => this.paintButton(ctx, button, state.titleArt));
     for (const socket of state.sockets ?? []) clipped(socket.rect, () => this.paintSocket(ctx, socket.rect, socket.kind));
     if (state.progress) this.paintProgress(ctx, state.progress);
     for (const preview of state.slotPreviews ?? []) clipped(preview.rect, () => this.paintThumbnail(ctx, preview));
@@ -796,7 +802,7 @@ export class GameFlowSurface {
     width: number,
     height: number,
   ): void {
-    // Home shows the authored vortex directly; legibility artwork is separate.
+    // Leave the animated title scene clear, including its backlight.
     if (screen === "launch") return;
     ctx.save();
     if (screen === "results") {
@@ -829,9 +835,23 @@ export class GameFlowSurface {
   private paintButton(
     ctx: CanvasRenderingContext2D,
     button: GameFlowSurfaceButton,
+    outline = false,
   ): void {
     const { rect } = button;
     const png=(text:string,x:number,y:number,style:RooAtlasStyle)=>{
+      if (outline) {
+        // A single dark silhouette under each painted word keeps the ink
+        // readable when bright sand and sea foam pass behind the list.
+        ctx.save();
+        ctx.filter = 'brightness(0)';
+        const radius = Math.max(1.5, style.size * .066);
+        const ink = { ...style, language: button.language, lightPosition: 0 };
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6;
+          this.rooAtlas.draw(ctx, text, x + radius * Math.cos(a), y + radius * (.4 + Math.sin(a)), ink);
+        }
+        ctx.restore();
+      }
       ctx.save();ctx.filter=button.pngFilter??'none';
       const drawn=this.rooAtlas.draw(ctx,text,x,y,{...style,language:button.language,lightPosition:button.pngFilter?0:style.lightPosition});
       if (!drawn && !layoutRooAtlas(ROO_ATLAS_METRICS[style.palette ?? 'counter'], text)) {

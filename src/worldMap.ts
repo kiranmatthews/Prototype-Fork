@@ -28,7 +28,8 @@ import { sceneryTerrainSupports, sceneryWorldPoint, MAP_SCENERY_LAYOUTS, MapScen
 import { MapSkySanctuary, shapeCloudIslandCore } from './mapSkySanctuary';
 import { MAP_LANDSCAPES, mapReliefHeight } from "./mapTopography";
 import { accelerateGroundMeshes, disposeGroundAcceleration, type GroundAcceleration } from "./groundAcceleration";
-import { loadSceneryTexture } from "./sceneryLoadHold";
+import { loadSceneryTexture, sceneryLoadsHeld } from "./sceneryLoadHold";
+import { TITLE } from "./title/sequence";
 
 export interface CampaignMapPose {
   position: THREE.Vector3;
@@ -493,6 +494,16 @@ function pathRibbonGeometry(
   return geometry;
 }
 
+/** Actual map artwork available to a presentation camera, without route
+ * markers, locked islands or riders. The map retains all material leases. */
+export interface TitleIsland {
+  centre: readonly [number, number, number];
+  seaLevel: number;
+  roots: readonly THREE.Object3D[];
+  planting: JungleAssetKit;
+  ready: Promise<unknown>;
+}
+
 export class CampaignWorldMapRuntime {
   private elapsed = 0;
   private readonly nodeByKey = new Map<string, MapNodeVisual>();
@@ -509,6 +520,7 @@ export class CampaignWorldMapRuntime {
     readonly levelScenery:MapScenery,
     readonly skySanctuary:MapSkySanctuary,
     private readonly landAcceleration:GroundAcceleration,
+    readonly titleIsland: TitleIsland,
     private readonly frame?: THREE.Group,
     private readonly surfaceReady:Promise<void>=Promise.resolve(),
   ) {
@@ -762,6 +774,7 @@ export function createCampaignWorldMap(
   };
   const groundMeshes: THREE.Mesh[] = [];
   const landMeshes: THREE.Mesh[] = [];
+  const titleRoots: THREE.Object3D[] = [];
   const seabedMeshes:THREE.Mesh[]=[];
   const propFootprints=levels.flatMap(level=>(MAP_SCENERY_LAYOUTS[level.progressKey]?.pieces??[]).map(piece=>({
     centre:sceneryWorldPoint(level,piece.p),radius:Math.min(8,(piece.size?Math.max(piece.size[0],piece.size[2]):piece.extent)*.28),
@@ -875,6 +888,7 @@ export function createCampaignWorldMap(
     shelf.receiveShadow = true;
     root.add(shelf);
     seabedMeshes.push(shelf);
+    if (spec.campaignIslandId === TITLE.anchor) titleRoots.push(shelf);
     }
     const geometry = islandGeometry(spec.rx, spec.rz, spec.seed, spec.scenic ? [] :
       terrainSupports.filter(point=>Math.abs(point.y-spec.y)<45&&Math.abs(point.x-spec.x)<spec.rx*1.2&&Math.abs(point.z-spec.z)<spec.rz*1.2).map((point) => point.clone().sub(new THREE.Vector3(spec.x, spec.y, spec.z))),
@@ -893,6 +907,7 @@ export function createCampaignWorldMap(
     mesh.castShadow = true;
     root.add(mesh);
     landMeshes.push(mesh);
+    if (spec.campaignIslandId === TITLE.anchor) titleRoots.push(mesh);
   }
 
   const shoreSpecs=islandSpecs.filter(spec=>spec.y===0);
@@ -948,9 +963,11 @@ export function createCampaignWorldMap(
     return landRay.intersectObjects(landMeshes, false)[0]?.point.y ?? elevation;
   };
   const levelScenery=new MapScenery();root.add(levelScenery.root);
-  for(const island of CAMPAIGN_ISLANDS)levelScenery.addIsland(island);
-  for(const definition of levels)levelScenery.add(definition);
-  const skySanctuary=new MapSkySanctuary(levelScenery);root.add(skySanctuary.root);
+  // Request the opening island first. Its camera can start before the other
+  // islands have arrived. The map's own readiness still includes every job.
+  const opening = CAMPAIGN_ISLANDS.find(island => island.id === TITLE.anchor)!;
+  levelScenery.addIsland(opening);
+  for (const definition of levels) if (definition.islandId === opening.id) levelScenery.add(definition);
   const routeSamples = [...edgeCurves].filter(([edge]) => byKey(edge.from)?.islandId === byKey(edge.to)?.islandId)
     .flatMap(([,curve]) => curve.getSpacedPoints(45));
   const clearsRoute = (x: number, z: number, clearance: number): boolean =>
@@ -1011,6 +1028,15 @@ export function createCampaignWorldMap(
     }
   }
   scenery.flush();
+  titleRoots.push(...levelScenery.root.children, lake);
+  const titleReady = Promise.allSettled([levelScenery.previewReady(), scenery.ready(), islandSurface.ready]);
+  const addRemaining = () => {
+    for (const island of CAMPAIGN_ISLANDS) if (island !== opening) levelScenery.addIsland(island);
+    for (const definition of levels) if (definition.islandId !== opening.id) levelScenery.add(definition);
+  };
+  if (sceneryLoadsHeld()) levelScenery.addAfter(titleReady, addRemaining);
+  else addRemaining();
+  const skySanctuary=new MapSkySanctuary(levelScenery);root.add(skySanctuary.root);
 
   const edgeVisuals: MapEdgeVisual[] = [];
   for (const route of CAMPAIGN_MAP_ROUTES) for (const definition of route.segments) {
@@ -1297,6 +1323,8 @@ export function createCampaignWorldMap(
       levelScenery,
       skySanctuary,
       landAcceleration,
+      { centre: opening.centre, seaLevel: MAP_SEA_LEVEL, roots: titleRoots,
+        planting: scenery, ready: titleReady },
       frame,
       Promise.all([islandSurface.ready,skySurface.ready]).then(()=>{}),
     ),

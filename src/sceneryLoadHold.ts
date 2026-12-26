@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 
-// A title-first launch. The title screen draws none of the level behind it, so
-// a level's scenery downloads wait here until the title is on screen and then
-// run behind it. Anything that needs the scenery (starting or loading a game,
-// the level menu) already waits for it under the loading vortex.
+// A title-first launch shows its panorama, logo and controls before streaming
+// the opening island. Starting or loading a game and the level menu still wait
+// for all their scenery under the loading vortex.
 //
 // Only scenery owners opt in: the shared asset cache and load queue, and the
 // few direct texture loads a held level makes. The title's own assets never
