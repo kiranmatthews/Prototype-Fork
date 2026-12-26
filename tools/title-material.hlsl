@@ -4,10 +4,9 @@ struct FBoneManTitle {
   Texture2D uMark;
   SamplerState uSampler;
   float2 vUv, uExtent;
-  float3 uLogo;
-  float4 uActions;
-  float2 uGlints[4];
-  float uHeight, uAspect, uSeconds, uBeam, uFace, uShine, uStrength, uWorld;
+  float4 uBox, uActions, uPose;
+  float3 uSkyTime;
+  float uHeight, uAspect, uBeam, uSweep, uShine, uStrength, uWorld, uMenu;
 
   float4 artwork(float2 p, float mip) {
     float2 uv = .5 + p / uExtent;
@@ -24,19 +23,19 @@ ink.uSampler = MarkSampler;
 uint texWidth, texHeight;
 Mark.GetDimensions(texWidth, texHeight);
 ink.uHeight = float(texHeight);
-ink.uExtent = float2(float(texWidth) / float(texHeight), 1.);
+ink.uExtent = 1.125 * float2(float(texWidth) / float(texHeight), 1.);
 ink.uAspect = ViewSize.x / ViewSize.y;
 ink.vUv = float2(ScreenUV.x, 1. - ScreenUV.y);
-ink.uSeconds = TitleTime;
 ink.uWorld = WorldReveal;
-ink.uBeam = Lighting.y;
-ink.uFace = Lighting.x;
+ink.uPose = Pose;
+ink.uBeam = Lighting.x;
+ink.uSweep = Lighting.y;
 ink.uShine = Lighting.z;
 ink.uStrength = Lighting.w;
-// @art-settings
+ink.uMenu = MenuProgress;
+ink.uSkyTime = SkyTime;
 
 // Both boxes use centre X, centre Y, width, height in top-left viewport UV.
-float h = min(LogoBox.w, LogoBox.z * ink.uAspect / ink.uExtent.x);
-ink.uLogo = float3(LogoBox.x, lerp(.5, 1. - LogoBox.y, Pose.y), h * Pose.x);
+ink.uBox = float4(LogoBox.x, 1. - LogoBox.y, LogoBox.zw);
 ink.uActions = float4(ActionBox.x, 1. - ActionBox.y, min(.56, .34 / ink.uAspect), .81 * ActionBox.w);
 return ink.titleColour(Background);

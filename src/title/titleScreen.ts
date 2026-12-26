@@ -41,10 +41,11 @@ export class TitleScreen {
     uClip: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector3() },
     uRayMatrix: { value: new THREE.Matrix3() }, uLens: { value: 1 }, uAspect: { value: 1 },
     uSeconds: { value: 0 }, uWorld: { value: 0 }, uMark: { value: this.mark },
-    uExtent: { value: new THREE.Vector2() }, uLogo: { value: new THREE.Vector3() },
-    uActions: { value: new THREE.Vector4() },
-    uGlints: { value: TITLE.logo.glints.map(([x, y]) => new THREE.Vector2(x, y)) },
-    uFace: { value: 0 }, uBeam: { value: 0 }, uShine: { value: 0 }, uStrength: { value: 0 },
+    uExtent: { value: new THREE.Vector2() }, uPose: { value: new THREE.Vector4() },
+    uBox: { value: new THREE.Vector4() }, uActions: { value: new THREE.Vector4() },
+    uBeam: { value: 0 }, uSweep: { value: 0 }, uStrength: { value: 0 },
+    uShine: { value: 0 }, uMenu: { value: 0 },
+    uSkyTime: { value: new THREE.Vector3() },
   };
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     name: 'Title.CoastAndLogo', uniforms: this.uniforms, depthWrite: false, depthTest: false, toneMapped: false,
@@ -80,15 +81,15 @@ export class TitleScreen {
     return { seconds: this.seconds, flight: this.flight, reducedMotion: this.motion.matches,
       artwork: !!this.mark.image, island: this.view.ready, meshes: this.view.meshes, frames: this.view.frames,
       camera: this.view.camera.position.toArray(), fov: this.view.camera.fov,
-      face: this.uniforms.uFace.value, beam: this.uniforms.uBeam.value, world: this.uniforms.uWorld.value,
-      menu: titleLighting(this.seconds, this.motion.matches).menu,
+      face: Number(this.uniforms.uPose.value.x > 0), beam: this.uniforms.uBeam.value, world: this.uniforms.uWorld.value,
+      menu: this.uniforms.uMenu.value,
       size: this.size.toArray() };
   }
 
   invalidate() { this.view.invalidate(); }
 
   private finishIntro() {
-    this.seconds = Math.max(this.seconds, TITLE.logo.shineStart + TITLE.logo.shineSeconds);
+    this.seconds = Math.max(this.seconds, TITLE.logo.revealSeconds);
     this.skipApproach = true;
   }
 
@@ -113,8 +114,7 @@ export class TitleScreen {
     this.elapsed = 0;
     const before = this.seconds;
     this.seconds += delta;
-    // Keep the entire coast black until the mark has caught the light AND
-    // Motu is present. Slow streaming never holds the menu or skips the flight.
+    // Slow streaming delays the flight, never the actions or the skip.
     if (this.view.ready) this.flight += Math.max(0, this.seconds - Math.max(before, TITLE.camera.revealStart));
     if (flow.consumeTitleSkip() || (still && !this.skipApproach)) {
       this.finishIntro();
@@ -127,7 +127,7 @@ export class TitleScreen {
     const light = titleLighting(this.seconds, still);
     const previous = renderer.getRenderTarget(), autoClear = renderer.autoClear;
     try {
-      // Warm the first capture under black, then hold it until the dissolve.
+      // Warm the first capture under black, then hold it until the punch through.
       this.view.render(renderer, size, pose, pose.visibility > 0 ? delta : 0);
       const { camera, ready } = this.view;
       const u = this.uniforms;
@@ -142,20 +142,22 @@ export class TitleScreen {
       u.uDepth.value = ready ? this.view.target.depthTexture : null;
       u.uWorld.value = ready ? pose.visibility : 0;
       u.uSeconds.value = this.seconds;
+      u.uSkyTime.value.set(pose.dusk,pose.night,pose.dawn);
       const layout = flow.titleLayout(!!this.mark.image, light.menu);
-      u.uLogo.value.z = 0;
+      u.uPose.value.set(0,0,0,0);
       u.uBeam.value = 0;
+      u.uMenu.value = light.menu;
+      u.uShine.value = light.shine;
       if (layout) {
         const { logo, actions } = layout;
+        u.uBox.value.set(logo.x, logo.y, logo.width, logo.height);
         u.uActions.value.set(actions.x, actions.y, Math.min(.56,.34 / aspect), actions.height * .81);
         if (this.mark.image) {
-          const extent = u.uExtent.value.set(this.mark.image.width / this.mark.image.height, 1);
-          const height = Math.min(logo.height, logo.width * aspect / extent.x);
-          u.uLogo.value.set(logo.x, .5 + (logo.y - .5) * light.rise, height * light.scale);
+          u.uExtent.value.set(1.125 * this.mark.image.width / this.mark.image.height, 1.125);
+          u.uPose.value.set(light.scale,light.centreY,light.yaw,light.roll);
           u.uBeam.value = light.beam;
-          u.uFace.value = light.face;
-          u.uShine.value = light.shine;
-          u.uStrength.value = appearance.shimmer ? appearance.lightStrength * light.strength : 0;
+          u.uSweep.value = light.sweep;
+          u.uStrength.value = appearance.shimmer ? appearance.lightStrength : 0;
         }
       }
       renderer.setRenderTarget(target);

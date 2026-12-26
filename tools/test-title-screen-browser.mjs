@@ -99,7 +99,7 @@ try {
     const sample = () => {
       const t = window.__game?.getTitleDiagnostics();
       if (t) window.opening.push([t.seconds, t.beam, t.face, t.world, t.menu]);
-      if (!t || t.seconds < 3) requestAnimationFrame(sample);
+      if (!t || t.seconds < 7.25) requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
   });
@@ -115,10 +115,12 @@ try {
   const a = await title();
   assert.ok(a.meshes > 10 && a.face === 1 && a.beam === 0);
   const opening = await page.evaluate(() => window.opening);
-  assert.ok(opening.some(([time, ...light]) => time <= .22 && light.every(v => v === 0)));
+  assert.ok(opening.some(([time, ...light]) => time <= 1.827 && light.every(v => v === 0)));
   assert.ok(opening.some(([, beam, , world, menu]) => beam > .95 && !world && !menu));
   assert.ok(opening.some(([, , face, world, menu]) => face === 1 && !world && !menu));
   assert.ok(opening.every(([, , face, world, menu]) => face === 1 || (!world && !menu)));
+  assert.ok(opening.some(([time, , ,world, menu]) => time >= 5.55 && time < 6.35 && world > 0 && !menu));
+  assert.equal(await page.locator('.game-logo').textContent(),'BONEMAN');
   await frames(3);
   assert.notDeepEqual((await title()).camera, a.camera);
   assert.equal(await page.evaluate(() => window.__game.player.runTime), initial);

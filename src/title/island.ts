@@ -68,7 +68,7 @@ export class IslandShot {
     camera.aspect = size.x / size.y;
     camera.fov = pose.fov;
     camera.position.set(pose.x, pose.y, pose.z).add(this.centre);
-    camera.rotation.set(-pose.pitch * Math.PI / 180, pose.yaw * Math.PI / 180, 0, 'YXZ');
+    camera.rotation.set(-pose.pitch * Math.PI / 180, pose.yaw * Math.PI / 180, -pose.roll * Math.PI / 180, 'YXZ');
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     if (!this.ready) return;
