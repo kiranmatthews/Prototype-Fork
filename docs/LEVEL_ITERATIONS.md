@@ -20109,3 +20109,13 @@ Over 40 seconds of travel, the median edges near the rider grew from 1.7 to 3.8 
 Both invisible side barriers are gone. A ray from the axis finds the same moving face under the wheels all the way up the wall. Above vertical, momentum around the tube determines when Boneman comes free. Releasing Space on a steep bank sends him out from the face and carries his climb into the ollie. The shared board tuning and Boneman's size stay unchanged.
 
 The [ride check](../tools/test-gouraud-vortex.mjs) covers both walls, a wall ollie and a turn back towards the camera in landscape and portrait. The lens holds its distance on the return so the board stays in shot through a deep trough. Across 11 warmed batches of 800 updates, the median CPU time was 0.24 ms for the tunnel including the collision refit and 0.17 ms for the menu field. These measurements exclude drawing and player simulation.
+
+## 2026-12-26 — Balancing at the edge on foot
+
+**About 36 minutes from prompt to playable** (05:53 to 06:29 UTC, first full-game check at MAX/native).
+
+In **MENU → Flats & Pipes**, stand just inside the right edge of the starting platform. He looks down, bends his knees and rises onto both toes. One hand swings up as the other comes across. A longer wait brings a smaller second glance. A slow step over a dangerous drop gets a quicker save. Release to stay, turn back or hold outwards for a quarter of a second to step off. The airborne reach can still turn into a late jump or a two-handed ledge catch.
+
+[The audit](FOOT_TEETER.md) covers the trigger, ground contacts and animation handoffs. The [gameplay test](../tools/teeter-gameplay.mjs) measures both soles on slopes and corners, both gloves on a moving lip, the 15-tick stop, wrist and head travel during interruptions, and a frame-by-frame replay. Earlier recordings retain their original movement rules. The mounted pose and tuning stay intact.
+
+The MAX/native Chromium run checked spawn and wall collision, a side approach, a jump from tiptoe, a parallel run, a save, a sidestep and a retreat, a deliberate walk-off and a late jump. L, L and K selected the checkpoints. A fall cost one reserve and returned the player to the selected checkpoint. The finish gate cleared the course with the balance pose off and no console errors.
