@@ -171,19 +171,21 @@ export function sampleBoardTeeterMotion(time: number, weight: number, forward: n
   };
 }
 
+/** Refine a known change of support along a unit direction. */
+export function teeterExtent(x: number, z: number, hi: number, supported: Support) {
+  let lo = 0;
+  for (let i = 0; i < 9; i++) {
+    const mid = (lo + hi) / 2;
+    if (supported(x * mid, z * mid)) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
 /** How much standing room is there between this lip and another
  * behind the rider? A normal platform only needs one extra sample. */
 export function teeterDepth({ x, z }: { x: number; z: number }, span: number, supported: Support) {
   if (supported(-x * span, -z * span)) return Infinity;
-  const extent = (direction: number) => {
-    let lo = 0, hi = span;
-    for (let i = 0; i < 9; i++) {
-      const mid = (lo + hi) / 2;
-      if (supported(direction * x * mid, direction * z * mid)) lo = mid; else hi = mid;
-    }
-    return lo;
-  };
-  return extent(-1) + extent(1);
+  return teeterExtent(-x, -z, span, supported) + teeterExtent(x, z, span, supported);
 }
 
 /** Fit the front of a pair of shoes in the local frame of the lip.

@@ -332,6 +332,27 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       assert.equal(p.teeterPose,1);
       contacts();
     }
+    // The incoming walk can spend most of a short sidestep on the tip
+    // of the supporting shoe. Check the actual pitch and ground contact
+    // through the turn, the walk and the first step back into a look.
+    for (const moveX of [-1,1]) {
+      place(0,-4.91);play(92);
+      let last = joint('hips').add(p.pos);
+      play(65,i=>i<20?{moveX}:{},i=>{
+        const pair = inside();
+        const support = pair[0].minimum < pair[1].minimum ? pair[0] : pair[1];
+        assert.ok(Math.abs(support.minimum-.006)<.003,`unsupported sidestep at ${i}`);
+        const socket = name => p.group.getObjectByName('socket-'+name+'-'+support.side).getWorldPosition(vec());
+        const sole = socket('heel').sub(socket('toe')).normalize();
+        assert.ok(Math.abs(sole.dot(p.groundHit.normal))<.19,`sidestep on tiptoe at ${i}`);
+        const hip=joint('hips').add(p.pos);
+        assert.ok(hip.distanceTo(last)<.082,`hip snapped on the sidestep at ${i}`);
+        last=hip;
+        if([8,19,27].includes(i)) repeatDrawing(i<20?{moveX}:{});
+      });
+      assert.ok(p.pos.x*moveX>.3);
+      assert.equal(p.teeterPose,1);
+    }
 
     // A slow departure into a void actually stops. Only the component
     // of the stick pointing over the brink banks time toward walking off.

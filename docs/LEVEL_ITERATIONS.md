@@ -20278,7 +20278,9 @@ respawn and finish checks without console or WebGL errors.
 
 A look starts with the eyes. On a side or rear approach Bone Man turns in two steps, keeping a foot under him. As he checks a dangerous step, the knees compress before the chest dips and the raised arm finishes its sweep. A second push transfers his weight over the same footprints. He can turn back, charge a jump there or carry the stride into a fall. Movement and the quarter-second decision to walk off keep their existing timing.
 
-In the [60 Hz comparison](FOOT_TEETER.md#poses-and-transitions), the largest one-frame hip movement during the save fell from 12.7 to 2.2 cm. The lead toe moved at most 1 mm from its contact mark. The [gameplay check](../tools/teeter-gameplay.mjs) now covers 6,131 ticks including repeated taps, reversals, a sidestep and an interruption on the first frame.
+In the [60 Hz comparison](FOOT_TEETER.md#poses-and-transitions), the largest one-frame hip movement during the save fell from 12.7 to 2.2 cm. The lead toe moved at most 1 mm from its contact mark. The [gameplay check](../tools/teeter-gameplay.mjs) now covers 6,445 ticks including repeated taps, reversals, sidesteps in both directions and an interruption on the first frame.
+
+An uncut view of the return to walking caught a high heel on the supporting shoe. Bone Man now rolls across the sole and lowers his hips while turning. At MAX/native in Flats & Pipes, the supporting shoe stayed within 7.1° of the floor through both short sidesteps and the return to the look.
 
 The focused checks, build and release size passed. In Chromium at MAX/native, Flats & Pipes loaded through MENU with the Codex/sol fork stamp. The run covered wall collision, the look and brace, a charged jump, the sidestep, a jump just after stepping off, both checkpoints, a pit respawn and the finish gate. The browser logged no errors.
 

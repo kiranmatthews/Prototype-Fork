@@ -58,14 +58,17 @@ The eyes lead the quiet look. On a save, the knees compress at about 180 ms, the
 
 The last stride shortens when a walk is about to reach a dangerous drop. The visual check uses the gait curve, current stick and the same floor, water and pit rules as the stop. It does not start the 15-tick pressure timer. On retreat, the gaze turns first and the lead foot pivots while the other steps around. Walking off continues the stride into the air. The trailing knee bends, then the fall takes over both legs. A short drop can land during the reach. Its landing controls the hips and feet on contact, while the spine and arms finish moving together.
 
-The measurements below compare the previous flat-footed pose with this revision. Both use the default gameplay rig at 60 Hz on the ten-metre test platform. For the save, start 8 cm inside the lip and walk straight out. Measure ticks 10–24, including the change into the first contacted frame. For the sidestep, release after tick 16 and press right on tick 64. Measure the next 14 ticks.
+A short sidestep used to leave Bone Man balancing on the toe of his supporting shoe as the walk took over. The ankle now rolls a little as he pushes off. The hips lower to keep the sole in contact. The regular stride returns as he picks up speed or moves away from the edge.
+
+The measurements below compare the previous flat-footed pose with this revision. Both use the default gameplay rig at 60 Hz on the ten-metre test platform. For the save, start 8 cm inside the lip and walk straight out. Measure ticks 10–24, including the change into the first contacted frame. For the sidestep, release after tick 16 and press right on tick 64. Measure the next 14 ticks. On each tick, select the lowest sole and measure the angle from its toe to its heel above the floor.
 
 | Measurement | Previous | Revised |
 | --- | ---: | ---: |
 | Largest hip movement in one frame of the save | 12.7 cm | 2.2 cm |
 | Greatest distance of the lead toe from its first contact mark during the save | 15.4 cm | 0.1 cm |
 | Largest wrist movement in one frame of the save | 17.8 cm | 8.3 cm |
-| Largest hip movement in one frame of the sidestep | 12.0 cm | 3.9 cm |
+| Largest hip movement in one frame of the sidestep | 12.0 cm | 4.0 cm |
+| Steepest supporting shoe angle in the sidestep | 74.8° | 5.6° |
 
 ## What changed in the audit
 
