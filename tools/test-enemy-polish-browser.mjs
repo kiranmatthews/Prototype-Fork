@@ -30,7 +30,8 @@ try {
   const context=await browser.newContext({viewport,deviceScaleFactor:1,
     ...(process.argv.includes('--video')?{recordVideo:{dir:output,size:viewport}}:{})});
   const page=await context.newPage();
-  page.setDefaultTimeout(480000);
+  // Software WebGL also compiles the complete Jungle Ruins scene at native resolution.
+  page.setDefaultTimeout(process.env.SOFTWARE_GL?1200000:480000);
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('sfx: failed to load enemies/'))errors.push(m.text());});
   const go=route=>page.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
@@ -184,6 +185,7 @@ try {
   }
   if(!process.argv.includes('--studio-only')){
     for(const id of ['enemy-lab','jungle']){
+      console.log('Opening '+id+' at native resolution.');
       await go('?playtest&level='+id);
       await page.waitForFunction(id=>{
         const g=window.__game,l=g?.getLevel();
