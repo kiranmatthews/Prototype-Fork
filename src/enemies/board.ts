@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { Rail } from '../rails';
 import { sfx } from '../audio';
 import { acquireEnemyModel, createEnemyVisual } from './runtime';
-import { enemySoundGain, resetEnemySounds, updateEnemySounds } from './sounds';
+import { enemySoundGain, finishSound, resetEnemySounds, updateEnemySounds } from './sounds';
+import {TAKEDOWNS} from './deaths';
 import { ease } from './motion';
 import { enemyElasticPulse } from './elasticity';
 
@@ -33,6 +34,7 @@ export class Grindosaurus {
   state: 'patrol' | 'turn' = 'patrol';
   stateT = 0;
   private turnFrom = 0;
+  private railRestY=0;
 
   constructor(readonly home: THREE.Vector3, readonly axis: THREE.Vector3,
               range:number, readonly speed:number, coverage:number, url?:string) {
@@ -47,10 +49,12 @@ export class Grindosaurus {
     this.group.name = 'grindosaurus';
     this.rail = new Rail([-2.1,2.1].map(d=>home.clone().addScaledVector(axis,d).addScaledVector(UP,2.15)),true,false,{inset:1.45,height:.72});
     this.rail.walkable = false;
+    this.railRestY=this.rail.object.position.y;
     this.reset();
   }
 
   reset(): void {
+    this.rail.object.position.y=this.railRestY;
     this.moveTo(0);
     this.alive = this.group.visible = this.rail.grindable = this.rail.object.visible = true;
     this.direction = 1;
@@ -70,8 +74,30 @@ export class Grindosaurus {
     this.group.position.copy(this.position);
   }
 
+  defeat():void {
+    if(!this.alive)return;
+    this.alive=this.rail.grindable=false;
+    this.body.makeEmpty();
+    this.stateT=0;
+    this.railRestY=this.rail.object.position.y;
+    this.step(0,0,this.position,false);
+  }
+
   step(dt:number, time:number, player:THREE.Vector3, audible=true):void {
-    if (!this.alive) return;
+    if (!this.alive) {
+      if(!this.group.visible)return;
+      this.stateT+=dt;
+      // The last board contact releases the metal rail. Keep its path
+      // fixed while only its unrideable artwork pops free of the shell.
+      if(audible)finishSound('grindosaurus',this.stateT,dt,this.position,player);
+      const release=clamp(this.stateT/.21,0,1);
+      this.rail.object.position.y=this.railRestY+.24*4*release*(1-release)-.49*release*release;
+      this.rail.object.visible=release<1;
+      this.visual.update(dt,{state:'defeated',stateTime:this.stateT,time,speed:0,alive:false,flung:false,
+        grounded:true,verticalVelocity:0});
+      this.group.visible=this.stateT<TAKEDOWNS.grindosaurus.seconds;
+      return;
+    }
     this.stateT += dt;
     const moving = this.speed > 0 && this.maximum > 0;
     if (moving && this.state !== 'turn' && dt > 0) {
@@ -133,6 +159,9 @@ export class AngryBall {
   private readonly lip:number;
   private disposed = false;
   private spin = 0;
+  private readonly struck=new THREE.Vector3();
+  private readonly entry=new THREE.Quaternion();
+  private skinPitch=0;
   private pivot = 0;
   private chargeDirection = 0;
   state:'sleep' | 'wake' | 'roll' | 'brake' | 'wait' = 'sleep';
@@ -170,7 +199,7 @@ export class AngryBall {
       });
       this.skin.add(model);
       this.mesh.userData.assetReady=true;
-      this.pose();
+      if(this.alive)this.pose();else this.ricochet();
     }).catch(error=>{
       if(this.disposed)return;
       this.mesh.userData.assetError=true;
@@ -208,6 +237,7 @@ export class AngryBall {
     this.mesh.quaternion.setFromAxisAngle(this.rollAxis,this.spin+dip*.31*this.chargeDirection);
     this.skin.rotation.y=this.pivot;
     this.skin.rotation.x=dip*.18;
+    this.skin.rotation.z=0;
     for(const m of this.surfaces)m.emissiveIntensity=wake?.08+tell*.78:this.active?.13:0;
   }
 
@@ -220,8 +250,41 @@ export class AngryBall {
     return u-Math.sign(u)*Math.max(0,Math.abs(u)-this.flatHalf)*this.ballRadius/this.pipeRadius;
   }
 
-  step(dt:number, player:THREE.Vector3, audible=true):void {
+  defeat():void{
     if(!this.alive)return;
+    this.alive=this.active=false;
+    this.stateT=0;
+    this.struck.copy(this.mesh.position);
+    this.entry.copy(this.mesh.quaternion);
+    this.skinPitch=this.skin.rotation.x;
+    this.previousBox.makeEmpty();this.box.makeEmpty();
+    this.ricochet();
+  }
+
+  private ricochet():void {
+    // Both rebounds follow the actual halfpipe normal, including contacts
+    // high up the wall. Radius and rigid shell proportions never change.
+    const t=clamp(this.stateT/TAKEDOWNS.angryball.seconds,0,1);
+    const first=clamp(t/.55,0,1),second=clamp((t-.55)/.28,0,1);
+    const up=4*first*(1-first)+.29*4*second*(1-second);
+    const ring=enemyElasticPulse(t-.5,.41);
+    const spin=(this.chargeDirection||1)*(5.21*(1-(1-first)**2)+1.4*second+.28*ring);
+    this.mesh.quaternion.setFromAxisAngle(this.rollAxis,spin).multiply(this.entry);
+    this.mesh.position.copy(this.struck).addScaledVector(this.normal,.95*this.ballRadius*up);
+    this.skin.rotation.x=this.skinPitch*(1-first)-.42*up+.14*ring;
+    this.skin.rotation.z=1.14*ease((t-.33)/.65)+.24*ring;
+    for(const m of this.surfaces)m.emissiveIntensity=.75*(1-first)+.51*Math.max(0,-ring);
+    this.mesh.visible=t<1;
+  }
+
+  step(dt:number, player:THREE.Vector3, audible=true):void {
+    if(!this.alive){
+      if(this.mesh.visible){
+        this.stateT+=dt;this.ricochet();
+        if(audible)finishSound('angryball',this.stateT,dt,this.struck,player);
+      }
+      return;
+    }
     this.previousBox.copy(this.box);
     this.stateT+=dt;
     const distance=this.mesh.position.distanceTo(player);

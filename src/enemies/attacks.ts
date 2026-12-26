@@ -10,7 +10,7 @@ const arc = new THREE.Quaternion(), start = new THREE.Quaternion();
 /** Swing a joint along an actor-space vector. Compute the shortest arc
  * from the actual animated segment, retaining roll, length and bind axes.
  * The provider's Mixamo and arthropod armatures use different joint frames. */
-function direct(root: THREE.Group, joint: THREE.Object3D | undefined, end: THREE.Object3D | undefined,
+export function direct(root: THREE.Group, joint: THREE.Object3D | undefined, end: THREE.Object3D | undefined,
                 weight: number, x: number, y: number, z: number): void {
   if (!weight || !joint?.parent || !end) return;
   joint.parent.updateWorldMatrix(true, false);

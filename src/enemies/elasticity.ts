@@ -39,6 +39,10 @@ export const ENEMY_ELASTICITY_PROFILES: Record<EnemyKind,EnemyElasticityProfile>
   shade:   {idle:.55,walk:0,anticipation:.75,rebound:1.3,landing:.9,defeat:.85},
   keeper:  {idle:.35,walk:0,anticipation:1.25,rebound:1.2,landing:1.1,defeat:.8},
 };
+const LANDINGS: Partial<Record<EnemyKind,number>> = {
+  grunt:.2, snapper:.29, spiker:.25, charger:.46, hopper:.23, pouncer:.35,
+  floater:.34, shade:.43, diver:.33, hunter:.55, keeper:.50, burrower:.17,
+};
 /** The guardian's arm/leg segments share the editable character curves. */
 export const TRIBAL_GUARDIAN_ELASTICITY_PROFILE: EnemyElasticityProfile = {
   idle:1.15,walk:1.4,anticipation:1,rebound:1.3,landing:1.2,defeat:1.35,defeatDuration:.65,
@@ -88,6 +92,13 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
     // Complete the settle even while gameplay flies the defeated actor away.
     transient=enemyElasticPulse(defeatTime,profile.defeatDuration??(frame.flung?.45:.12))*profile.defeat;
 
+    if(!frame.flung){
+      // A late compression at ground contact, after the initial blow.
+      // Persistent shell bounces have their own, independently retriggered pulse.
+      const impact=LANDINGS[kind];
+      if(impact!==undefined && frame.state==='defeated')transient+=
+        .64*enemyElasticPulse(defeatTime-impact,.23)*profile.defeat;
+    }
     torso=1+SHARED.death[0]*transient*3;
   }else if(kind==='moa'&&frame.state==='windup'){
     transient=-smooth(frame.stateTime/.62)*profile.anticipation;

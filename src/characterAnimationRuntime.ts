@@ -19,6 +19,7 @@ import { RAIL_VAULT_CLIP_ID } from './animation/railVault';
 import { BOX_CLAMBER_CLIP_ID } from './animation/boxClamber';
 import { BOARD_CLAMBER_CLIP_ID, BOARD_LEDGE_GRAB_CLIP_ID, isBoardLedgeClip } from './animation/boardLedge';
 import { PIT_FALL_CLIP_ID, PIT_FALL_ENTRY_SECONDS } from './animation/pitFall';
+import { sampleEnemyDeath } from './animation/enemyDeath';
 import { RUN_STOP_CLIP_ID, RUN_MOVE_INTENT_INPUT, RUN_STOP_COAST_FRACTION } from './animation/runStop';
 import { jakSkidSize } from './animation/jakSkid';
 import {
@@ -1118,7 +1119,10 @@ export class CharacterAnimationRuntime {
       )
       : null;
     this.authoredPlaybackSpeed = clip.playbackSpeed;
-    let pose = this.samplePoseAt(clip, this.timelineTime, motion, this.manualClipId === null);
+    // Sample on the fatal clock, before the ordinary entry crossfade.
+    // Studio overrides and non-enemy falls keep their authored source clip.
+    const impact=this.manualClipId===null && clip.id==='player.death' ? this.player.enemyDeath : null;
+    let pose = impact ? sampleEnemyDeath(impact) : this.samplePoseAt(clip, this.timelineTime, motion, this.manualClipId === null);
     if (this.stickyMirrored) pose = mirrorPose(pose, this.binding.definition);
     if (this.manualClipId === null && clip.id === STICKY_ENTER_CLIP_ID && clip.playbackSpeed > 0) {
       // Run the actual walk through the last part of the rebound. The

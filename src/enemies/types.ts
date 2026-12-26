@@ -51,6 +51,8 @@ export interface EnemyAnimationFrame {
   grounded: boolean;
   alive: boolean;
   flung: boolean;
+  /** Ground below the model's pivot when the hit landed, in world metres. */
+  defeatAboveFloor?: number;
   /** Time since the most recent landing on an overturned turtle. */
   shellBounceTime?: number;
   /** Fixed local heading of the stomped face, captured at impact; never billboards. */

@@ -205,7 +205,10 @@ try {
   poseAngles().forEach(value => near(value, 0, 'defeat retained a fading source pose'));
   assert.equal(fadeVisual.diagnostics.activeClip, null);
   fadeVisual.update(1, { ...stopped, alive: false, flung: true });
-  poseAngles().forEach(value => near(value, 0, 'defeat did not settle after cancelling fade'));
+  const folded=poseAngles();
+  assert.ok(folded.every(a=>Math.abs(a)>.15),'horns and knees should keep a final pose');
+  fadeVisual.update(.5, { ...stopped, alive: false, flung: true });
+  poseAngles().forEach((value,i) => near(value, folded[i], 'defeat did not settle after cancelling fade'));
   fadeVisual.dispose();
 
   // Both defeat modes must deform, stop their mixer and settle completely.
@@ -394,8 +397,12 @@ try {
         visual.update(0, assetFrame('defeat', 0, { alive: false, flung }));
         visual.update(1, assetFrame('defeat', 1, { alive: false, flung }));
         const settled = measure(visual.group);
-        near(settled.min.distanceTo(rest.min), 0, `${kind} defeated minimum never settled`);
-        near(settled.max.distanceTo(rest.max), 0, `${kind} defeated maximum never settled`);
+        assert.ok(settled.min.distanceTo(rest.min)+settled.max.distanceTo(rest.max)>.04,kind+' returned to idle on defeat');
+        if(!flung)assert.ok(settled.min.y>-.055,kind+' buried defeat '+settled.min.y);
+        visual.update(1, assetFrame('defeat', 2, { alive: false, flung }));
+        const held=measure(visual.group);
+        near(settled.min.distanceTo(held.min), 0, `${kind} defeated minimum never settled`);
+        near(settled.max.distanceTo(held.max), 0, `${kind} defeated maximum never settled`);
       }
       report[kind] = { maxSize: max.toArray().map(v => Number(v.toFixed(4))), minimumWorldY: Number(low.value.toFixed(4)) };
       visual.dispose();

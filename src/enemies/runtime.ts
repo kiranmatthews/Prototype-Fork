@@ -7,6 +7,8 @@ import { BULL } from './bull';
 import { ENEMY_ROSTER } from './catalog';
 import { IDOL, SHADE } from './specialists';
 import { lightIdol, markEnemy, paintedPart, paintEnemy } from './livery';
+import { performDefeat } from './defeatMotion';
+import { CharacterInteractionBounds } from '../character/interactionBounds';
 import { hunterArms, snapperArms } from './attacks';
 import { BEATS, bladeTravel, shellTuck } from './tactics';
 import { createMoaVisual } from './moa';
@@ -244,6 +246,10 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   const delta=new THREE.Vector3(),position=new THREE.Vector3(),rotation=new THREE.Quaternion();
   const inverse=new THREE.Matrix4();
   const guardianFallBounds=tribal?new THREE.Box3():null;
+  const opponent=riding?'grindosaurus':tribal&&kind!=='hunter'?'guardian':kind;
+  const restBody=body.position.clone(), pivot=new THREE.Vector3(), offset=new THREE.Vector3();
+  let floorContact:CharacterInteractionBounds|undefined, height:number|null=null, lastAim=0;
+  let impactPose:NodePose[]|undefined;
   const lease=assets.acquire(url);
   const carcassUrl=kind==='grunt'&&!tribal&&options.stompCarcassUrl!==false
     ?options.stompCarcassUrl??url.slice(0,url.lastIndexOf('/')+1)+'crab-stomped.glb':null;
@@ -288,6 +294,13 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       const bearing=nodes.torso?.node??nodes.head?.node;
       if(bearing){bearing.getWorldPosition(position);body.position.set(position.x,0,position.z);
         modelMount.position.set(-position.x,0,-position.z);}
+    }
+    restBody.copy(body.position);
+    if(rig!=='sentry' && !tribal){
+      model.updateMatrixWorld(true);
+      // Rotate around mass, never around a point on the deck. Keep the
+      // original offsets of centred, raised and backwards-facing exports.
+      new THREE.Box3().setFromObject(model,true).getCenter(pivot).add(modelMount.position);
     }
     modelMount.add(model);
     muzzle=nodes.barrel?barrelTip(nodes.barrel.node):null;
@@ -431,7 +444,8 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     const t=frame.stateTime;
     // Warning, lateral gaze, shutter / impact, throat inflation.
     gesture.set(frame.alive?frame.warning??0:0,0,0,0);
-    if(kind==='keeper'){
+    height=null;
+    if(kind==='keeper' && frame.alive){
       // The stone casting rocks about its base. Clear the deck under the
       // leading edge and leave the world-space collision transform alone.
       const profile=ENEMY_ELASTICITY_PROFILES.keeper;
@@ -439,8 +453,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       const load=frame.state==='charge'?ease(t/IDOL.windup):fire?1-ease(t/.075):0;
       const hit=stunned?enemyElasticPulse(t,.63)*profile.landing:fire?enemyElasticPulse(t,IDOL.recoil)*profile.rebound:0;
       const ring=stunned?ease(t/.11)*(1-ease((t-IDOL.stun+.36)/.36)):0;
-      const pitch=frame.alive?.095*load*profile.anticipation-.17*hit+.132*ring:
-        .32*enemyElasticPulse(deathTime,frame.flung?.45:.12)*profile.defeat;
+      const pitch=.095*load*profile.anticipation-.17*hit+.132*ring;
       const roll=frame.alive?.085*ring*Math.sin(t*9)+.046*enemyElasticPulse(.25-(frame.guardRecoil??0),.25):0;
       body.rotation.set(pitch,0,roll);
       body.position.y=.36*Math.abs(Math.sin(pitch))+.315*Math.abs(Math.sin(roll));
@@ -449,48 +462,35 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       return;
     }
     if(!frame.alive){
-      if(tribal)return; // The imported fall owns the articulated defeat pose.
+      if(tribal && kind!=='hunter')return; // Guardian keeps its imported shoulder fall.
+      if(kind==='keeper'){
+        const ember=1-ease(deathTime/.32);
+        flame.set(ember,ember*.9,frame.time);
+      }
       if(rig==='turtle'&&(frame.state==='shell'||frame.state==='shell-flung')){
         const turn=ease(t/.36), bounce=sampleTurtleShellBounce(frame.shellBounceTime);
-        const angle=Math.PI*turn+bounce.wiggle*TURTLE_SHELL_BOUNCE.rock*turn;
+        const rattle=kind==='ironback'?enemyElasticPulse(t-.29,.42):0;
+        const angle=Math.PI*turn+(bounce.wiggle*TURTLE_SHELL_BOUNCE.rock+.11*rattle)*turn;
         // Rock around the shell's measured support, without moving gameplay.
         body.rotation.z=angle;
         body.position.y=turtleCenterY*(1-Math.cos(angle))+
           (turtleHalfWidth+.10)*Math.abs(Math.sin(angle));
-        rotate(nodes.head,.12*turn-bounce.pulse*TURTLE_SHELL_BOUNCE.head);
+        if(kind==='ironback'&&nodes.head)nodes.head.node.position.z-=.1*turn+.06*rattle;
+        rotate(nodes.head,.12*turn-bounce.pulse*TURTLE_SHELL_BOUNCE.head-.33*rattle);
         rotate(nodes.head,bounce.wiggle*.16,'z');
         for(const leg of ENEMY_LEGS){const [upper,lower,foot]=legRoles(leg);
           const diagonal=leg==='frontLeft'||leg==='hindRight'?1:-1;
-          const kick=bounce.pulse*TURTLE_SHELL_BOUNCE.flail+diagonal*bounce.wiggle*.26;
+          const kick=bounce.pulse*TURTLE_SHELL_BOUNCE.flail+diagonal*(bounce.wiggle*.26+rattle*.45);
           rotate(nodes[upper],(.32+kick)*turn);rotate(nodes[lower],(-.48-kick*1.1)*turn);
           rotate(nodes[foot],-kick*.55);rotate(nodes[upper],diagonal*bounce.wiggle*.18,'z');}
         return;
       }
-      const duration=frame.flung?.45:.12;
-      const pulse=enemyElasticPulse(deathTime,duration);
-      if(rig==='spinner'||rig==='floater'){
-        gesture.z=1;
-        // Coast forward to a whole revolution, then leave a neutral rest
-        // pose. A killed rotor must never reverse or tick forever in a fling.
-        const u=ease(deathTime/duration);
-        const phase=rig==='spinner'?bladeAngle:rotorAngle;
-        rotate(nodes.rotor,THREE.MathUtils.lerp(phase,Math.PI*2,u),'y');
-        rotate(nodes.head,pulse*.42,'z');
-        for(const role of ['blade0','blade1','blade2','blade3'] as const){
-          const blade=nodes[role]?.node;
-          if(blade){
-            const start=.2+.8*(frame.blades??1);
-            blade.scale.x*=THREE.MathUtils.lerp(start,1,u)*(1-.55*pulse);
-            blade.rotateZ(.38*pulse);
-          }
-        }
+      if(rig==='spinner'||rig==='floater')gesture.z=1;
+      height=performDefeat(opponent,group,body,nodes,frame,deathTime,rig==='spinner'?bladeAngle:rotorAngle,lastAim);
+      if(height!==null){
+        offset.copy(pivot).applyQuaternion(body.quaternion);
+        body.position.add(pivot).sub(offset);
       }
-      if(rig==='sentry'){
-        rotate(nodes.head,pulse*.33);
-        if(nodes.barrel)nodes.barrel.node.position.z-=.14*pulse;
-      }
-      rotate(nodes.head,-pulse*.22);rotate(nodes.jaw,-pulse*.12);
-      for(const leg of ENEMY_LEGS){const [upper,lower]=legRoles(leg);rotate(nodes[upper],pulse*.25);rotate(nodes[lower],-pulse*.4);}
       return;
     }
     const profile=ENEMY_MOTION[motionKind],moving=rig!=='hopper'&&frame.speed>.05&&frame.grounded;
@@ -695,7 +695,18 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     if(disposed)return;
     frame=lastFrame={...frame,kind};
     const step=Number.isFinite(dt)?Math.max(0,dt):0;
-    if(frame.alive){deathTime=0;}else{deathTime=wasAlive?0:deathTime+step;}wasAlive=frame.alive;
+    if(frame.alive){
+      deathTime=0;
+      lastAim=body.rotation.y;
+      impactPose=undefined;
+    }else if(wasAlive){
+      deathTime=0;
+      lastAim=body.rotation.y;
+      // Carry real attack poses into the impact for four frames. The
+      // source mixer stops immediately. Its tracks never resume on a corpse.
+      if(model && !tribal && !frame.flung && frame.state==='defeated')impactPose=capturePose(model);
+    }else deathTime+=step;
+    wasAlive=frame.alive;
     diagnostic.state=frame.state;
     turtleEyes?.setDefeated(!frame.alive&&(frame.state==='shell'||frame.state==='shell-flung'));
     const crushed=!frame.alive&&(frame.state==='crab-carcass'||frame.state==='crab-carcass-flung');
@@ -718,6 +729,9 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     carcassModel?.removeFromParent();
     if(!model)return;
     if(tribal)modelMount.position.y=0;
+    if(!frame.alive || rig!=='sentry'){
+      body.position.copy(restBody);body.rotation.set(0,0,0);
+    }
     // PropertyMixer deliberately skips unchanged key values. Restore its last
     // clean authored sample, not bind TRS, before updating; otherwise a dt=0
     // sample or constant track gets erased underneath an otherwise valid fade.
@@ -774,8 +788,27 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     for(const leg of ENEMY_LEGS){const [upper,lower]=legRoles(leg);
       stretchSegment(nodes[upper],1+(elastic.legs[leg].upper-1)*(1-release));
       stretchSegment(nodes[lower],1+(elastic.legs[leg].lower-1)*(1-release));}
+    if(impactPose){
+      const remaining=1-ease(deathTime/.078);
+      if(remaining>0)for(const p of impactPose){
+        if(!p.node.matrixAutoUpdate) continue;
+        p.node.position.lerp(p.position,remaining);
+        p.node.quaternion.slerp(p.quaternion,remaining);
+        p.node.scale.lerp(p.scale,remaining);
+      }else impactPose=undefined;
+    }
     plantFeet(release>0?release:1);group.updateMatrixWorld(true);
     for(const skeleton of instanceSkeletons)skeleton.update();
+    if(height!==null&&!frame.flung){
+      // Fit the lowest point of the *moving*, deformed skin. The combat
+      // root stays in place. Only the short post-hit interval pays for this.
+      floorContact??=new CharacterInteractionBounds();
+      const low=floorContact.sampledPlaneDistance(model,AXES.y,group.getWorldPosition(position));
+      if(Number.isFinite(low)){
+        body.position.y+=(height+.013-low)/artwork.scale.y;
+        group.updateMatrixWorld(true);for(const skeleton of instanceSkeletons)skeleton.update();
+      }
+    }
     if(guardianFallBounds&&!frame.alive&&!frame.flung){
       // Joint crossfades and the finite rebound can lower a shoulder slightly
       // below either source clip. Fit only defeated artwork to its support;
@@ -836,7 +869,9 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       mixer?.stopAllAction();currentAction=null;fadingActions.clear();restorePose(poses);rememberPose(animationPoses);
       for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
       turtleEyes?.setDefeated(false);body.visible=true;carcassModel?.removeFromParent();
-      body.rotation.set(0,0,0);if(rig==='turtle'||kind==='keeper')body.position.y=0;phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
+      body.rotation.set(0,0,0);body.position.copy(restBody);if(tribal)modelMount.position.y=0;
+      height=null;lastAim=0;impactPose=undefined;
+      phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
       diagnostic.activeClip=null;diagnostic.animationTime=diagnostic.gaitPhase=0;
       diagnostic.gaitHz=diagnostic.playbackRate=0;diagnostic.plantedFeet=undefined;
       lastFrame={kind,state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:rig!=='floater',alive:true,flung:false};

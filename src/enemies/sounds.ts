@@ -1,3 +1,4 @@
+import {type OpponentKey} from './deaths';
 import {sfx} from '../audio';
 import {CARRIER} from './carrier';
 import {ENEMY_ROSTER} from './catalog';
@@ -41,18 +42,58 @@ const BANK:Record<Exclude<EnemyKind,'moa'>,Partial<Record<Cue,Sound>>>={
     guard:sound('enemyShellTuck',.45,1.52),recover:sound('enemySentryCool',.22,.74),defeat:sound('enemyMachineDown',.53,1.32)},
   keeper:{windup:sound('enemyClockwork',.57,.64),attack:sound('enemyLob',.74,.64),
     guard:sound('enemyArmour',.57,.68),burst:sound('enemyBurst',.65,.82),recover:sound('enemyBullBrake',.46,.62),
-    defeat:sound('enemyMachineDown',.6,.55,sound('enemyGroundPound',.48,1.1))},
+    defeat:sound('enemyMachineDown',.6,.55)},
   // Its spout gurgles and swells for one beat exactly: the ear's warning. A swish as it leaps, and it bursts through; then it plops in.
   leaper:{windup:sound('enemyBubbles',.65),attack:sound('woosh',.62,.9),
     burst:sound('enemyBreach',.58),land:sound('waterPlop',.8),
     recover:sound('bouncyBounce',.5,1.5,sound('enemyFrogHop',.5,1.7)),defeat:sound('enemyOrganicDown',.5,1.15)},
 };
 
+// A second, softer sound belongs to the moment the moving part stops.
+// One crossing of this time, even when a long frame spans the contact.
+const FOLLOW:Partial<Record<OpponentKey,readonly [number,Sound]>>={
+  grunt:[.24,sound('enemyCrabClack',.23,.72)],
+  guardian:[.54,sound('enemyFrogLand',.29,.72)],
+  charger:[.53,sound('enemyBullStep',.47,.68)],
+  spiker:[.29,sound('enemyQuills',.22,.78)],
+  snapper:[.27,sound('enemyClawRattle',.39,.8)],
+  hopper:[.28,sound('enemyFrogLand',.27,1.35)],
+  pouncer:[.37,sound('enemyFrogLand',.48,.71)],
+  diver:[.4,sound('enemyBullBrake',.27,1.6)],
+  floater:[.41,sound('enemySpinnerClose',.19,1.1)],
+  shade:[.44,sound('enemySentryCool',.31,.68)],
+  spinner:[.29,sound('enemySpinnerClose',.35,.85)],
+  sweeper:[.39,sound('enemySpinnerClose',.27,1.31)],
+  burrower:[.27,sound('enemySand',.3,.73)],
+  keeper:[.56,sound('enemyGroundPound',.46,.86)],
+  sentry:[.31,sound('enemySentryCool',.22,1.38)],
+  mortar:[.4,sound('enemySentryCool',.28,.62)],
+  turtle:[.36,sound('enemyTurtleStep',.26,.87)],
+  ironback:[.36,sound('enemyArmour',.31,.66)],
+  hunter:[.52,sound('enemyFrogLand',.32,.91)],
+  carrier:[.36,sound('enemySpinnerClose',.33,1.21)],
+  skimmer:[.28,sound('waterPlop',.37)],
+  leaper:[.49,sound('waterPlop',.53)],
+  grindosaurus:[.55,sound('enemyTurtleStep',.45,.69)],
+  angryball:[.457,sound('crateBounce',.31,.67)],
+};
+export function finishSound(key:OpponentKey, now:number, dt:number, at:Point, listener:Point):void{
+  const part=FOLLOW[key];
+  if(!part || dt<=0 || now<part[0] || now-dt>=part[0])return;
+  const {name,volume,rate}=part[1];
+  const level=volume*enemySoundGain(Math.hypot(listener.x-at.x,listener.y-at.y,listener.z-at.z),19);
+  if(level<=.006)return;
+  if(name==='waterPlop')sfx.withGain(level,()=>sfx.waterPlop());
+  else sfx.play(name,level,rate,.025);
+}
+
 /** Only request deferred clips used by this particular roster. */
 export function prepareEnemySounds(actors: readonly {kind:EnemyKind}[]): Promise<void> {
   const names = new Set<string>();
   for (const kind of new Set(actors.map(actor=>actor.kind))) {
     if (kind === 'moa') continue;
+    const landing=FOLLOW[kind];
+    if(landing)names.add(landing[1].name);
     for (const cue of Object.values(BANK[kind])) {
       for (let part: Sound | undefined = cue; part; part = part.and) names.add(part.name);
     }

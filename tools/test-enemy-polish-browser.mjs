@@ -133,6 +133,54 @@ try {
     }));
     assert.equal(audio.state,'running');assert.ok(audio.decoded.length>=39);
     rows.push({phase:'studio audio',...audio});
+    await page.evaluate(()=>{
+      const r=window.__enemyReview;
+      r.setPlaying(false);r.setKind('charger');r.setMotion('player-hit');r.seekFrame(21);
+    });
+    await page.waitForFunction(()=>window.__enemyReview.getDiagnostics().playerDeath?.ready);
+    const reactions=await page.evaluate(roster=>{
+      const r=window.__enemyReview, start=window.__enemyAudio.length, samples=[];
+      r.setCamera('quarter');
+      const reverse=document.querySelector('#reverse-hit'), overlay=document.querySelector('#show-skeleton');
+      for(const kind of roster){
+        r.setKind(kind);
+        const list=Array.from(document.querySelector('#enemy-state').options,o=>o.value);
+        const death=list.includes('shell')?'shell':list.includes('roast')?'roast':'defeat';
+        if(!list.includes(death)||!list.includes('player-hit'))throw Error('Missing defeat on '+kind);
+        r.setMotion(death);r.seekFrame(22);
+        const ko=r.getDiagnostics().assets[0];
+        if(ko.alive||!ko.rootPosition.every(Number.isFinite))throw Error('Bad knockout on '+kind);
+        for(const state of list.filter(v=>v.startsWith('player-'))){
+          r.setMotion(state);r.seekFrame(18);
+          const first=r.getDiagnostics().playerDeath;
+          const peak={...first};
+          if(!first.ready||first.joints<15||!Number.isFinite(first.top)||first.top<.65)throw Error('Bad body on '+kind);
+          reverse.click();overlay.click();
+          const second=r.getDiagnostics().playerDeath;
+          if(second.bearing!==-peak.bearing)throw Error('Mirrored strike is wrong for '+kind);
+          if(r.actors.some(a=>a.group.visible||a.signal?.mesh.visible)||r.boards.some(b=>b.root.visible))throw Error('Actor leak on '+kind);
+          r.seekFrame(92);
+          const end={...r.getDiagnostics().playerDeath};
+          if(!(end.bottom>-.01&&end.bottom<.09&&end.top>.27))throw Error('Not on the ground '+kind);
+          overlay.click();reverse.click();r.seekFrame(18);
+          if(Math.abs(r.getDiagnostics().playerDeath.top-peak.top)>.005)throw Error('Replay drift on '+kind);
+          samples.push({kind,state,hit:peak.hit,top:peak.top,final:end.top});
+        }
+      }
+      r.setMotion('cycle');r.setKind('all');
+      if(r.getDiagnostics().playerDeath||r.scene.getObjectByName('Enemy reaction study').visible)throw Error('Player remained on stage');
+      return {samples,extraSounds:window.__enemyAudio.length-start};
+    },roster);
+    assert.equal(new Set(reactions.samples.map(r=>r.hit)).size,34);
+    assert.equal(reactions.extraSounds,0,'scrubbing is silent');
+    rows.push({phase:'fatal reactions',...reactions});
+    for(const [kind,frame] of [['charger',21],['hunter',20],['grunt',61],['pouncer',21]]){
+      await page.evaluate(({kind,frame})=>{
+        const r=window.__enemyReview;
+        r.setKind(kind);r.setMotion('player-hit');r.setCamera('quarter');r.seekFrame(frame);
+      },{kind,frame});
+      await page.screenshot({path:join(output,kind+'-reaction.png')});
+    }
   }
   if(!process.argv.includes('--studio-only')){
     for(const id of ['enemy-lab','jungle']){

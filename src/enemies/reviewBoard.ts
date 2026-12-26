@@ -80,19 +80,22 @@ export class BoardPreview {
     this.root.visible=active;
     this.label.hidden=solo;
     if(!active)return;
+    const defeat=motion==='defeat';
     const index=motion==='cycle'?frame%this.length:motion==='idle'||!solo?0:(this.starts[motion]??0)+frame;
-    if(frame===0||index<this.frame){
+    if(frame===0||index<this.frame||defeat===this.actor.alive){
       this.actor.reset();
+      if(defeat)this.actor.defeat();
       this.frame=-1;
     }
     while(this.frame<index)this.step(++this.frame,audible&&this.frame===index);
+    if(defeat)this.body.visible=true; // Keep the terminal pose for inspection.
     if(solo)this.root.position.set(0,0,0);else this.root.position.copy(this.home);
     this.root.position.x-=this.body.position.x;
     this.root.position.z-=this.body.position.z;
   }
 
   bounds(boxes:boolean,bones:boolean):void{
-    this.contact.visible=boxes;
+    this.contact.visible=boxes&&this.actor.alive;
     if(this.skeleton)this.skeleton.visible=this.root.visible&&bones;
   }
 
@@ -102,7 +105,7 @@ export class BoardPreview {
 
   diagnostics(){
     return {...this.shell?.visual.diagnostics,kind:this.id,status:this.assetStatus,url:this.url,
-      state:this.actor.state,stateTime:this.actor.stateT,grounded:true,alive:this.actor.alive,
+      state:this.actor.alive?this.actor.state:'defeated',stateTime:this.actor.stateT,grounded:true,alive:this.actor.alive,
       rootPosition:this.body.position.toArray(),rootScale:this.body.scale.toArray(),
       railLength:this.shell?.rail.totalLength,arc:this.skull?.u,ballRadius:this.skull?.ballRadius};
   }

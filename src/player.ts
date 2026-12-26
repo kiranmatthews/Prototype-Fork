@@ -340,6 +340,7 @@ import { FieldSnapshot } from './fieldSnapshot';
 import { CARRIER } from './enemies/carrier';
 import { crossesEnemyTop, crossesMovingTop, enemyAttackHits } from './enemies/combat';
 import { deflectSpin } from './enemies/tactics';
+import { bodyOrWeapon, projectileHit, deathSupportWeight, REACTION_ACCENTS, type EnemyImpact, type FatalHit } from './enemies/deaths';
 import { playEnemySound } from './enemies/sounds';
 import { LEAPER } from './enemies/leaper';
 
@@ -2197,6 +2198,13 @@ export class Player {
     arms: ReadonlyArray<{ readonly side: number; readonly shoulder: THREE.Object3D; readonly elbow: THREE.Object3D;
       readonly wrist: THREE.Object3D; readonly mount: THREE.Object3D }> } | false | null = null;
   private deathElapsed = 0;
+  private enemyImpact: (EnemyImpact & {water?: {surface:number; entry:number}}) | null = null;
+  get enemyDeath(): Readonly<EnemyImpact> | null {
+    const impact=this.enemyImpact;
+    if (!impact || this.state!=='dead' || this.drowningY!==null || this.breakApart?.active) return null;
+    impact.elapsed=this.deathElapsed;
+    return impact;
+  }
   private deathRagdoll = false;
   private breakApart: CharacterBreakApart | null = null;
   private deathPoseFrozen = false;
@@ -4571,6 +4579,7 @@ export class Player {
 
   get deathPresentationDiagnostics() {
     return { elapsed: this.deathElapsed, floor: this.deathSupport?.y ?? null,
+      enemy:this.enemyImpact?.hit??null, bearing:this.enemyImpact?.bearing??null,
       settled: this.state === 'dead' && this.grounded, rotatingRagdoll: this.ragActive,
       mode: this.pitFall ? 'pit' : this.deathRagdoll ? 'ragdoll' : this.grounded ? 'canned' : 'falling', frozen: this.deathPoseFrozen, supportSamples: this.interactionMeasure.supportSamples };
   }
@@ -7171,6 +7180,7 @@ export class Player {
     this.deathElapsed = 0;
     this.deathRagdoll = this.deathPoseFrozen = this.turnedToStone = false;
     this.pitFall = null;
+    this.enemyImpact = null;
     this.lastAirDrawY = -Infinity;
     this.deathSupport = null;
     this.bodyGroup.rotation.x = 0;
@@ -22053,11 +22063,7 @@ export class Player {
           // slide through empty space. Only the core accepts a counter.
           if (this.invincible || this.invulnTimer > 0) continue;
           if (level.gentle) { this.bumpedBack(e.group.position); return; }
-          // Only a descending hopper arriving above the torso is a crush.
-          // Side contact keeps the ordinary intact defeat animation.
-          const crushed = (e.kind === 'hopper' || e.kind === 'pouncer' || e.kind === 'diver') && e.vy < -1 &&
-            e.box.min.y > this.pos.y + this.hitboxHalf.y;
-          this.die(crushed ? 'crush' : 'contact', e.group.position);
+          this.fatalEnemyStrike(e,this.playerBox,torsoHeight);
           return;
         }
       }
@@ -22073,7 +22079,9 @@ export class Player {
         this.grindRail === value.rail
       )
         continue;
-      this.die();
+      if (this.invulnTimer > 0 || this.invincible) continue;
+      if (level.gentle) {this.bumpedBack(value.position);return;}
+      this.die('contact', value.position, 'grindosaurus');
       return;
     }
 
@@ -22108,7 +22116,8 @@ export class Player {
         continue;
       }
       if (this.invulnTimer > 0) continue;
-      this.die();
+      if (level.gentle) {this.bumpedBack(value.mesh.position);return;}
+      this.die('contact', value.mesh.position, 'angryball');
       return;
     }
 
@@ -22122,7 +22131,7 @@ export class Player {
       level.popProjectile(i);
       if (this.invincible || this.invulnTimer > 0) continue;
       if (level.gentle) { this.bumpedBack(pr.mesh.position); return; }
-      this.die('contact', pr.mesh.position);
+      this.die('contact', pr.mesh.position, projectileHit(pr.owner?.kind));
       return;
     }
 
@@ -27623,6 +27632,20 @@ export class Player {
     sfx.play('woosh', 0.4, 1.1);
   }
 
+  /** Walking, skating, hanging and swimming all identify the fatal
+   * contact before the attacker can change state or leave the scene. */
+  private fatalEnemyStrike(e: Enemy, hull:THREE.Box3, torsoHeight:number):void {
+    // A blow from above keeps the crush performance. A side hit from
+    // the very same attacker gets its own intact reaction.
+    const crushed = (e.kind === 'hopper' || e.kind === 'pouncer' || e.kind === 'diver') && e.vy < -1 &&
+      e.box.min.y > this.pos.y + this.hitboxHalf.y;
+    const source = e.kind==='grunt' && e.visual?.diagnostics.appearance==='tribal' ? 'guardian' : e.kind;
+    // The actual striking claw can be on the far side of the attacker's
+    // centre, particularly when it connects above the ordinary short hull.
+    const weapon=enemyAttackHits(e,hull,torsoHeight,BLAST_AT);
+    this.die(crushed?'crush':'contact',weapon?BLAST_AT:e.group.position,bodyOrWeapon(source,e.state,weapon));
+  }
+
   // The hang must not be a damage shelter: the boulder, blasts, crushers,
   // foes, and sentry orbs still connect while you dangle (pits/killY cannot
   // reach a hang). Return true if the hit ended the hang.
@@ -27648,11 +27671,15 @@ export class Player {
       hit = true; cause = 'crush'; origin = cr.box.getCenter(BLAST_AT); break;
     }
     if (!hit) for (const e of level.enemies) if (e.alive && ((e.touchHurt && e.mind.contactBox.intersectsBox(HANG_BOX)) || enemyAttackHits(e, HANG_BOX))) {
-      hit = true; origin = e.group.position;
-      if (e.kind === 'hopper' && e.vy < -1 && e.box.min.y > cy) cause = 'crush';
-      break;
+      if(this.invincible || this.invulnTimer>0)return false;
+      this.fatalEnemyStrike(e,HANG_BOX,0);
+      return true;
     }
-    if (!hit) for (const pr of level.projectiles) if (!pr.reflected && pr.box.intersectsBox(HANG_BOX)) { hit = true; break; }
+    if (!hit) for (const pr of level.projectiles) if (!pr.reflected && pr.box.intersectsBox(HANG_BOX)) {
+      if(this.invincible || this.invulnTimer>0)return false;
+      this.die('contact',pr.mesh.position,projectileHit(pr.owner?.kind));
+      return true;
+    }
     if (!hit) for (const tiki of level.fireTikis) {
       if (!tiki.boxes.some(box => box.intersectsBox(HANG_BOX))) continue;
       hit = true; origin = tiki.group.position; break;
@@ -30865,7 +30892,18 @@ export class Player {
   }
 
   private advanceDeath(dt: number, level: Level): void {
-    if (this.bailing) this.stepDeathFall(dt, level);
+    if (this.bailing) {
+      const before=this.deathElapsed;
+      this.stepDeathFall(dt, level);
+      const impact=this.enemyDeath;
+      const accent=impact && !impact.overWater && REACTION_ACCENTS[impact.hit];
+      if (accent && before<accent[0] && this.deathElapsed>=accent[0]) {
+        const [,preset,height,tint]=accent;
+        const dust=preset==='groundPound' || preset==='dustLand';
+        if (!dust || this.grounded) puffs.burst(preset, this.pos.x, this.pos.y+height, this.pos.z,
+          {count:preset==='groundPound'?1:5, tint, strength:.78, groundY:dust?this.pos.y:undefined});
+      }
+    }
     this.respawnTimer -= dt;
     if (this.respawnTimer <= 0) {
       if (this.ttDied || this.comboDied) {
@@ -30934,6 +30972,17 @@ export class Player {
       this.speed=this.vVel=0;this.grounded=false;return;
     }
     this.deathElapsed += dt;
+    const water=this.enemyImpact?.water;
+    if (water && !this.breakApart?.active) {
+      // Let the sculling hands break the surface before the undertow.
+      // Hold the real entry height on the hit frame, including a plunge.
+      const {surface,entry}=water;
+      const rise=THREE.MathUtils.smoothstep(this.deathElapsed,0,.32);
+      const sink=THREE.MathUtils.smoothstep(this.deathElapsed,.54,1.32);
+      this.pos.y=entry+(surface-.91-entry)*rise-1.38*sink;
+      this.grounded=false;this.deathSupport=null;this.vVel=this.speed=0;
+      return;
+    }
     if (this.grounded && this.deathGroundPresent(level)) {
       // Supported deaths are just the canned collapse on a cached plane.
       this.speed = this.vVel = 0;
@@ -30948,7 +30997,7 @@ export class Player {
     // the existing tumble, with no recovery/second damage or life charge.
     if (!this.deathRagdoll && this.deathElapsed >= 1.2) {
       this.deathRagdoll = true;
-      // Keep Death01's finished joints while the existing bail tumble owns
+      // Keep the current performance's finished joints while the existing bail tumble owns
       // outer motion; selecting a fresh bail clip would stand the corpse up.
       this.ragBlend = 1;
       this.startRagdoll('air', 0, this.bodyGroup, true);
@@ -31048,7 +31097,7 @@ export class Player {
     this.sound.reaction(false);
   }
 
-  private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
+  private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3, hit?: FatalHit): void {
     if (this.state === 'dead' || this.state === 'gameover') return;
     if (this.hubMode) {
       this.speed = 0;
@@ -31058,6 +31107,31 @@ export class Player {
     if (this.downhill?.over && this.state !== 'finished' && this.runLevel?.downhillRoad) { this.backOnRoad(this.runLevel); return; }
     if(this.runLevel?.boulder?.course)this.runLevel.boulder.course.recordDeath(this.runLevel.currentSpawn);
     const kiteDeath = this.kiteTowing && cause !== 'water';
+    // Capture a direction once, before clearing the ride and swimming states.
+    // The projectile or enemy can already be gone on the next visual tick.
+    this.enemyImpact=null;
+    if (hit && origin && !kiteDeath) {
+      const x=origin.x-this.pos.x,z=origin.z-this.pos.z;
+      const yaw=this.bodyGroup.rotation.y+Math.PI;
+      const bearing=x*x+z*z>.001?wrapAngle(Math.atan2(x,z)-yaw):0;
+      const surface=this.swimming?this.runLevel?.swimmingSurfaceAt(this.pos.x,this.pos.z,this.pos.y):null;
+      const water=surface!=null && surface-this.pos.y<2.65 ? {surface,entry:this.pos.y} : undefined;
+      this.enemyImpact={hit,bearing,overWater:!!water,water,elapsed:0};
+      if (water) {
+        this.swimEffects?.reset();
+        this.swimEffects?.step(1/60,this.runLevel!.swimmingWater,this.pos,0,true,true);
+        sfx.waterPlop();
+      }
+      if ((this.freeSkate || this.airFromSkate) && !this.looseBoard) {
+        this.throwBoard(true);
+        if (this.looseBoard) {
+          const side=Math.sin(bearing)<0?1:-1;
+          this.flyBoardVel.multiplyScalar(.38).addScaledVector(this.axisL,side*2.1);
+          this.flyBoardVel.y=Math.max(1.75,this.flyBoardVel.y+2.9);
+          this.flyBoardAng.z=side*8;
+        }
+      }
+    }
     // Only the existing fatal decision can start this one-shot. Touching a
     // pit while supported or already tumbling keeps the ordinary response.
     if (cause === 'pit' && this.canPlayPitFall) {
@@ -34580,11 +34654,13 @@ export class Player {
     if (this.state !== 'dead' || !this.bailing || !this.deathSupport || !this.bodyGroup.parent) return;
     const support = this.deathSupport, n = support.normal;
     if (n.y < .3 || !this.riderG) return;
-    const settle = this.grounded ? THREE.MathUtils.smoothstep(this.deathElapsed, .3, .85) : 0;
+    const enemy=this.enemyDeath;
+    const settle = !this.grounded ? 0 : enemy ? deathSupportWeight(enemy.hit,this.deathElapsed)
+      : THREE.MathUtils.smoothstep(this.deathElapsed,.3,.85);
     // Sparse cached surface probes keep the canned pose near its support.
     // These are kinematic pose offsets, not a full-mesh collision solver.
     const foot = this.ankleR ?? this.kneeR;
-    if (settle > 0 && !this.deathRagdoll && this.headM && foot) {
+    if (settle > 0 && !enemy && !this.deathRagdoll && this.headM && foot) {
       const planePoint = REACH_C.set(this.pos.x, support.y, this.pos.z);
       const headY = this.interactionMeasure.sampledPlaneDistance(this.headM, n, planePoint, this.deathHeadContact);
       const footY = this.interactionMeasure.sampledPlaneDistance(foot, n, planePoint, this.deathFootContact);

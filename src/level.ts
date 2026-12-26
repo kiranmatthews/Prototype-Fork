@@ -94,7 +94,7 @@ import { AngryBall, Grindosaurus } from "./enemies/board";
 import { TempleFireTiki } from "./templeFireTiki";
 import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
 import {IDOL, idolMouth, stepKeeper, stepShade, stepSkimmer, syncKeeperGuard} from "./enemies/specialists";
-import {playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
+import {finishSound,playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { stepMoa, updateMoaAttack } from "./enemies/moaBehavior";
 import { CARRIER, type CarrierState, carryBox, dropBox, newCarrier, stepCarrier } from "./enemies/carrier";
 import { LEAPER, type LeaperState, awaitLeaper, bonkLeaper, endLeaper, newLeaper, stepLeaper } from "./enemies/leaper";
@@ -177,7 +177,8 @@ import { PickupLift } from "./pickupLift";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
-import { TRIBAL_GUARDIAN, isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
+import { TAKEDOWNS } from './enemies/deaths';
+import { isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
 import { migrateDrownedCamera } from "./levels/pirate-camera";
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
@@ -11215,8 +11216,10 @@ export class Level {
       e.flungT += dt;
       e.flungVel.y -= 30 * dt;
       e.group.position.addScaledVector(e.flungVel, dt);
-      e.group.rotation.x += 9 * dt;
-      e.group.rotation.y += 5 * dt;
+      const spin=TAKEDOWNS[isTribalGuardian(e)?"guardian":e.kind].tumble;
+      e.group.rotation.x += spin[0]*dt;
+      e.group.rotation.y += spin[1]*dt;
+      e.group.rotation.z += spin[2]*dt;
       if (bowlEnemy(this, e, FLUNG_PREVIOUS)) this.bowlingHits++;
       for (const c of this.crates) {
         if (
@@ -12268,6 +12271,11 @@ export class Level {
       return bonkLeaper(enemy);
     }
     enemy.alive = false;
+    enemy.touchHurt=enemy.spinRecoil=enemy.spinKill=enemy.meleeKill=enemy.stompKill=false;
+    enemy.box.makeEmpty();
+    enemy.mind.targetBox.makeEmpty();
+    enemy.mind.previousBox.makeEmpty();
+    enemy.mind.contactBox.makeEmpty();
     enemy.attackBox?.makeEmpty();
     enemy.mind.otherClaw.makeEmpty();
     enemy.signal?.hide();
@@ -12331,7 +12339,7 @@ export class Level {
       sfx.play("enemyDown", .7, .9);
       return true;
     }
-    if (isTribalGuardian(enemy) || enemy.kind === "hunter") enter(enemy, "defeated");
+    if (enemy.state !== "overboard") enter(enemy, "defeated");
     const pays = !enemy.fish || endLeaper(enemy);
     if (fling) {
       // ping away instead of popping; update() flies it into whatever lines up
@@ -12340,14 +12348,13 @@ export class Level {
       enemy.flungT = 0;
       sfx.play("fruitSpun", 0.8); // the "spun away" zing
     } else {
-      // The squash pop gets a little cartoon poof where the body was — the
-      // stomp (and the slide/uber plough-through) reads as a puff of dust
-      // rather than a mesh blinking out.
+      // Keep the hit readable. The exit puff belongs to the final frame.
       const ep = enemy.group.position;
-      puffs.burst("enemyPoof", ep.x, ep.y + 0.35, ep.z, {});
+      puffs.burst("spark", ep.x, ep.y + .57, ep.z, {count:4,strength:.72});
       enemy.defeatedT = 0;
       playEnemySound(enemy, "defeat", this.playerPos);
     }
+    this.updateEnemyVisual(enemy,0,0);
     return pays;
   }
 
@@ -15452,34 +15459,16 @@ export class Level {
 
   defeatGrindosaurus(value: Grindosaurus): void {
     if (!value.alive) return;
-    value.alive = false;
-    value.group.visible = false;
-    value.rail.grindable = false;
-    value.rail.object.visible = false;
-    value.body.makeEmpty();
-    puffs.burst(
-      "enemyPoof",
-      value.position.x,
-      value.position.y + 1.2,
-      value.position.z,
-      {},
-    );
+    value.defeat();
+    puffs.burst("spark",value.position.x,value.position.y+2.14,value.position.z,{count:10,strength:1.1});
     sfx.play("enemyDown", 0.8, 0.75);
   }
 
   defeatAngryBall(value: AngryBall): void {
     if (!value.alive) return;
-    value.alive = false;
-    value.active = false;
-    value.mesh.visible = false;
-    value.box.makeEmpty();
-    puffs.burst(
-      "enemyPoof",
-      value.mesh.position.x,
-      value.mesh.position.y,
-      value.mesh.position.z,
-      {},
-    );
+    value.defeat();
+    const {x,y,z}=value.mesh.position;
+    puffs.burst("spark",x,y,z,{count:7,strength:.9,tint:0xffb45b});
     sfx.play("enemyDown", 0.7, 1.3);
   }
 
@@ -20860,12 +20849,23 @@ export class Level {
       if (!e.alive && e.fish && awaitLeaper(e, dt)) this.nextLeaper(e);
       if (!e.alive) {
         if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
-        if (isTribalGuardian(e) || e.kind === "hunter" || e.roast || e.shell || e.crabCarcass || e.state === "shell-flung" || e.state === "crab-carcass-flung") e.stateT += dt;
+        e.stateT += dt;
         if (e.shell?.bounceT !== undefined) e.shell.bounceT += dt;
+        if(e.defeatedT!==undefined||e.shell)
+          finishSound(isTribalGuardian(e)?"guardian":e.kind,e.stateT,dt,e.group.position,this.playerPos);
         this.updateEnemyVisual(e, dt, 0);
         if (e.defeatedT !== undefined) {
           e.defeatedT += dt;
-          if (e.defeatedT >= (isTribalGuardian(e) || e.kind === "hunter" ? TRIBAL_GUARDIAN.defeatSeconds : .12)) e.group.visible = false;
+          if (e.defeatedT >= TAKEDOWNS[isTribalGuardian(e)?"guardian":e.kind].seconds) {
+            e.group.visible = false;
+            const {x,z}=e.group.position;
+            if(!e.fish){
+              const wet=e.kind==="skimmer", sand=e.kind==="burrower";
+              const y=e.baseY+(wet||sand?.07:.35);
+              puffs.burst(wet?"steam":sand?"dustLand":"enemyPoof",x,y,z,
+                {count:wet?4:8,strength:wet?.48:.89,tint:wet?0xb9faff:sand?0xdcb378:undefined});
+            }
+          }
         }
         continue;
       }
@@ -21009,6 +21009,7 @@ export class Level {
       guardRecoil: e.mind.recoil,
       lookYaw: Math.atan2(this.playerPos.x - e.group.position.x, this.playerPos.z - e.group.position.z) - e.group.rotation.y,
       alive: e.alive, flung: e.flungT !== undefined,
+      defeatAboveFloor: e.group.position.y-e.baseY,
       shellBounceTime: e.shell?.bounceT,
       crabCarcassYaw: e.crabCarcassYaw,
       holding: e.cargo ? e.cargo.alive && e.cargo.held === true : undefined,

@@ -129,7 +129,7 @@ const upright = new THREE.Box3();
 
 /** A thin annulus leaves safe space behind a travelling shock front.
  * A spinning rotor cannot hit someone in a corner of its enclosing square. */
-export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0): boolean {
+export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0, origin?:THREE.Vector3): boolean {
   // The ordinary collision hull is deliberately short for platforming.
   // Only raised weapons can catch the visible torso above that hull.
   if (torsoHeight > 0 && (e.kind === 'sweeper' && e.state === 'high' ||
@@ -137,9 +137,13 @@ export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0): 
     player = upright.copy(player);
     player.max.y = Math.max(player.max.y, player.min.y + torsoHeight);
   }
-  if (e.mind?.otherClaw.intersectsBox(player)) return true;
+  if (e.mind?.otherClaw.intersectsBox(player)) {
+    if(origin)e.mind.otherClaw.getCenter(origin);
+    return true;
+  }
   const box = e.attackBox;
   if (!box || !box.intersectsBox(player)) return false;
+  if(origin)box.getCenter(origin);
   const radius = e.mind.radius;
   if (radius <= 0) return true;
   box.getCenter(centre);

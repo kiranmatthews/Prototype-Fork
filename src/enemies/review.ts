@@ -5,6 +5,7 @@ import { sfx } from '../audio';
 import {ENEMY_KINDS, type EnemyAnimationFrame} from './types';
 import {BOARD_OPPONENTS, ENEMY_ROSTER, TRIBAL_VARIANT} from './catalog';
 import {CARGO_BOT_FILE} from './carrierVisual';
+import {HIT_NAMES, TAKEDOWNS, type FatalHit} from './deaths';
 import {BoardPreview} from './reviewBoard';
 import {TRIBAL_GUARDIAN} from './tribalGuardian';
 import {updateCombatBoxes, type CombatActor} from './combat';
@@ -14,7 +15,7 @@ import {EnemySignal} from './signals';
 import {updateMoaAttack} from './moaBehavior';
 import {newLeaper} from './leaper';
 import {ease} from './motion';
-import {prepareEnemySounds,resetEnemySounds,updateEnemySounds} from './sounds';
+import {finishSound,playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from './sounds';
 import {BULL} from './bull';
 import {ENEMY_REVIEW_CYCLES, type ReviewKey} from './reviewCycles';
 
@@ -64,6 +65,37 @@ interface Actor extends CombatActor {
 const actors:Actor[]=[], boards:BoardPreview[]=[];
 kindInput.options[0].textContent=`Full roster · ${ROSTER.length} enemies`;
 const siteRoot=new URL('../../',location.href);
+// The studio is two directories below the game. The shared player rig
+// resolves its authored textures using the game's relative production base.
+if(import.meta.env.PROD){
+  for(const link of document.querySelectorAll<HTMLAnchorElement>('a[href]'))link.href=link.href;
+  const base=document.createElement('base');base.href=siteRoot.href;document.head.prepend(base);
+}
+let preview:Awaited<ReturnType<typeof import('./reviewPlayer').preparePlayerPreview>>|undefined;
+let preparing=false,previewError='';
+const reverse=required<HTMLInputElement>('reverse-hit');
+reverse.checked=query.get('side')==='right';
+function playerHit():FatalHit|null {
+  if(review.kind==='all')return null;
+  if(review.motion==='player-contact')return review.kind;
+  return review.motion==='player-hit'?TAKEDOWNS[review.kind].attack??review.kind:null;
+}
+function previewPlayer(hit:FatalHit,frame:number):void{
+  if(preview){preview.sample(hit,frame/FPS,reverse.checked,review.showSkeleton);return;}
+  if(preparing||previewError)return;
+  preparing=true;
+  void import('./reviewPlayer').then(m=>m.preparePlayerPreview(scene)).then(value=>{
+    if(disposed){value.dispose();return;}
+    preview=value;
+    const selection=playerHit();
+    if(selection)previewPlayer(selection,review.frame);
+    updateDiagnostics();
+  }).catch(error=>{
+    previewError=String(error);
+    console.error('Player preview failed',error);
+    updateDiagnostics();
+  });
+}
 // Put tall silhouettes behind short ones, including the marlin's apex.
 const lineup:ReviewKey[][]=[
   ['leaper','diver','moa','charger','grindosaurus','pouncer','floater'],
@@ -107,7 +139,8 @@ for(const [index,id] of ordered.entries()){
 
 function cycleFrames(kind:ReviewKey):number{return CYCLES[kind].reduce((sum,part)=>sum+part.frames,0);}
 function durationFrames():number {
-  if(review.motion==='defeat')return review.kind==='hunter'||review.kind==='guardian'?86:60;
+  if(playerHit())return 96;
+  if(review.motion==='defeat')return review.kind==='all'?86:Math.ceil(TAKEDOWNS[review.kind].seconds*FPS)+18;
   if(review.motion==='flung'||review.motion==='shell-flung'||review.motion==='crab-carcass-flung')return 96;
   if(review.motion==='idle')return 180;
   if(review.motion==='shell')return 108;
@@ -135,6 +168,7 @@ function sampleActor(actor:Actor,frame:number):EnemyAnimationFrame {
   const alive=!flung&&!['defeat','shell','roast','crab-carcass'].includes(review.motion);
   // Use the game's persistent model handoffs, including in the ensemble.
   let {state,time:t}=part;
+  if(review.motion==='defeat'||review.motion==='flung')state='defeated';
   if(kind==='turtle'||kind==='ironback'){
     if(!alive)state=flung?'shell-flung':'shell';
     if(flung)t+=.46;
@@ -206,12 +240,20 @@ function layoutActor(actor:Actor):void {
     else if(state==='bank')p.y=1.65+THREE.MathUtils.lerp(.18*Math.sin(CYCLES.floater[0].frames*3/FPS),.2,mind.warning);
     else p.y=1.65+Math.sin(t*3)*.18;
   }
-  if(frame.flung&&kind!=='moa'){
-    p.y=tumbleHeight(actor.id);
-    visual.group.rotation.x=frame.time*9;
-    visual.group.rotation.y=frame.time*5;
+  if(!frame.alive){
+    if(kind==='floater')p.y=1.65;
+    if(kind==='diver')p.y=2.97;
+    if(kind==='sweeper')p.y=.49;
+    if(kind==='shade')p.y=1.1;
+    if(kind==='skimmer')p.y=1.21;
+    frame.defeatAboveFloor=p.y;
+    if(frame.flung&&kind!=='moa'){
+      p.y=tumbleHeight(actor.id);
+      const [x,y,z]=TAKEDOWNS[actor.id].tumble;
+      visual.group.rotation.set(frame.time*x,frame.time*y,frame.time*z);
+    }
   }
-  if(kind==='sentry'||kind==='mortar')visual.body.rotation.y=review.trackTarget?Math.sin(frame.time*1.1)*.75:0;
+  if(frame.alive&&(kind==='sentry'||kind==='mortar'))visual.body.rotation.y=review.trackTarget?Math.sin(frame.time*1.1)*.75:0;
 }
 function showBounds(actor:Actor):void {
   for(const [i,helper] of actor.helpers.entries()){
@@ -220,6 +262,18 @@ function showBounds(actor:Actor):void {
   }
 }
 function applyFrame(dt:number,frame:number,audible=false):void {
+  const hit=playerHit();
+  if(hit){
+    for(const actor of actors){
+      actor.group.visible=false;actor.label.hidden=true;actor.signal?.hide();
+      if(actor.skeleton)actor.skeleton.visible=false;
+      for(const box of actor.helpers)box.visible=false;
+    }
+    for(const board of boards){board.sample(false,true,0,'',false);board.bounds(false,false);}
+    previewPlayer(hit,frame);
+    return;
+  }
+  preview?.hide();
   for(const board of boards){
     board.sample(review.kind==='all'||review.kind===board.id,review.kind!=='all',frame,review.motion,audible&&review.sound);
     board.bounds(review.showBounds,review.showSkeleton);
@@ -231,8 +285,10 @@ function applyFrame(dt:number,frame:number,audible=false):void {
     actor.state=actor.frame.state;actor.stateT=actor.frame.stateTime;actor.alive=actor.frame.alive;
     actor.vy=actor.frame.verticalVelocity;
     actor.visual.update(dt,actor.frame);
-    updateCombatBoxes(actor);
-    if(actor.kind==='moa')updateMoaAttack(actor);
+    if(actor.alive){
+      updateCombatBoxes(actor);
+      if(actor.kind==='moa')updateMoaAttack(actor);
+    }else for(const box of actor.helpers)box.box.makeEmpty();
     if(actor.fish&&actor.state==='leap'){
       const lift=4*4.6*actor.stateT*(1-actor.stateT);
       for(const volume of [actor.box,actor.mind.contactBox,actor.mind.targetBox]){
@@ -241,7 +297,13 @@ function applyFrame(dt:number,frame:number,audible=false):void {
     }
     showBounds(actor);
     actor.signal?.update(actor);
-    if(audible&&review.sound)updateEnemySounds(actor,dt,actor.frame.speed,camera.position);
+    if(audible&&review.sound){
+      if(actor.alive)updateEnemySounds(actor,dt,actor.frame.speed,camera.position);
+      else if(!actor.frame.flung){
+        if(frame===1)playEnemySound(actor,'defeat',camera.position);
+        if(!review.motion.includes('carcass'))finishSound(actor.id,actor.stateT,dt,actor.group.position,camera.position);
+      }
+    }
   }
 }
 function updateTransport():void {
@@ -255,6 +317,11 @@ function updateTransport():void {
 }
 function seekFrame(frame:number):void {
   review.frame=THREE.MathUtils.clamp(Math.round(Number.isFinite(frame)?frame:0),0,durationFrames()-1);
+  if(playerHit()){
+    applyFrame(0,review.frame);
+    updateTransport();updateDiagnostics();
+    return;
+  }
   // Replaying the adapter owns mixer time and state transitions. Setting the
   // frame metadata alone would leave imported AnimationActions at stale times.
   for(const actor of actors){actor.visual.reset();resetEnemySounds(actor);}
@@ -266,17 +333,28 @@ function refreshStateOptions():void {
   const states=review.kind==='all'?[]:[...new Set(CYCLES[review.kind].map(part=>part.state))].filter(s=>s!=='idle');
   const board=review.kind==='angryball'||review.kind==='grindosaurus';
   const shell=review.kind==='turtle'||review.kind==='ironback';
-  const fall=review.kind==='hunter'||review.kind==='guardian';
-  const endings=board?[]:shell?[['shell','Flip and rebound'],['shell-flung','Shell · airborne tumble']]:
-    review.kind==='moa'?[['roast','Defeat · steaming roast']]:
-    [['defeat',fall?'Defeat · fall':'Defeat · compression'],['flung','Defeat · airborne tumble']];
+  const finish=review.kind!=='all'?TAKEDOWNS[review.kind]:null;
+  const label=finish?'Defeat · '+finish.name:'Defeat';
+  const endings=board?[['defeat',label]]:shell?[['shell',label],['shell-flung','Shell · airborne tumble']]:
+    review.kind==='moa'?[['roast',label]]:
+    [['defeat',label],['flung','Defeat · airborne tumble']];
   if(review.kind==='grunt')endings.push(['crab-carcass','Stomped crab · X eyes'],['crab-carcass-flung','Stomped crab · flung']);
+  if(review.kind!=='all'){
+    endings.push(['player-hit','Player death · '+HIT_NAMES[finish?.attack??review.kind]]);
+    if(finish?.attack)endings.push(['player-contact','Player death · '+HIT_NAMES[review.kind]]);
+  }
   const options=[['cycle','Combat cycle'],...(board?[]:[['idle','Idle / settle']]),
     ...states.map(value=>[value,value[0].toUpperCase()+value.slice(1)]),...endings];
   if(!options.some(([value])=>value===review.motion))review.motion='cycle';
   stateInput.replaceChildren(...options.map(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;return option;}));
   stateInput.value=review.motion;
-  required('motion-hint').textContent=review.kind!=='all'&&review.motion==='cycle'?entries[review.kind].counter:
+  const hit=playerHit();
+  required('reverse-label').style.display=hit?'flex':'none';
+  required<HTMLInputElement>('show-bounds').disabled=!!hit;
+  required<HTMLInputElement>('track-target').disabled=!!hit;
+  required('motion-hint').textContent=hit?
+    HIT_NAMES[hit]+' · '+(hit==='skimmer'?'The motion is isolated here. In water the rider sinks after the second stroke.':'Inspect the impact, rebound and final pose. Mirror the hit to compare the other side.'):
+    review.kind!=='all'&&review.motion==='cycle'?entries[review.kind].counter:
     review.motion==='cycle'?'Cycle through each enemy’s combat states and vulnerable windows.'
     :review.motion==='shell'?'The first landing flips the shell. A second landing at 0.65 s compresses the belly and starts a rebound.'
     :review.motion==='roast'?'The defeated Moa settles into a harmless roast. A fresh spin clears it without awarding points.'
@@ -303,6 +381,29 @@ function framing(view:View) {
   const shot=(targetY:number,halfWidth:number,halfHeight:number,targetZ=0,targetX=0)=>
     ({target:new THREE.Vector3(targetX,targetY,targetZ),halfWidth,halfHeight});
   if(kind==='all')return shot(1.47,15.8,10.1);
+  const hit=playerHit();
+  if(hit){
+    const high=['charger','skimmer','spiker','eruption','pouncer','return-fire','lob','hook'].includes(hit);
+    const forward=['turtle','ironback','grindosaurus','spinner','diver'].includes(hit);
+    if(forward)return shot(1.36,2.5,top?2.96:2.48,.23);
+    return high?shot(1.78,2.5,top?2.91:2.69):shot(1.5,2.37,top?2.68:2.24,-.1);
+  }
+  if(motion==='shell')return shot(1.34,2.44,2.17);
+  if(motion==='defeat'){
+    if(kind==='diver')return shot(2.4,2.7,3.02);
+    if(kind==='floater')return shot(1.79,2.48,2.42);
+    if(kind==='charger')return shot(2.08,4.07,top?3.98:3.64);
+    if(kind==='carrier')return shot(1.52,2.46,2.17);
+    if(kind==='grunt')return shot(1.54,2.81,2.51);
+    if(kind==='keeper'||kind==='shade')return shot(1.42,2.54,2.08);
+    if(kind==='snapper')return shot(1.27,2.94,2.32);
+    if(kind==='spiker')return shot(1.25,2.35,2);
+    if(kind==='burrower')return shot(1,2.54,2.17);
+    if(kind==='leaper'||kind==='skimmer')return shot(.82,2.79,2.21);
+    if(kind==='grindosaurus')return shot(1.51,3.23,top?2.96:2.42);
+    if(kind==='hopper'||kind==='pouncer')return shot(1.41,2.87,2.31);
+    if(kind==='angryball')return shot(1.13,2.04,1.67);
+  }
   if(motion==='flung'||motion.endsWith('-flung')){
     const size=tumbleHeight(kind);
     return shot(size,size*1.24,size*1.16);
@@ -338,7 +439,7 @@ function framing(view:View) {
 function setCamera(view:Exclude<View,'orbit'>):void {
   review.camera=view;
   const solo=review.kind!=='all';
-  const closeToGround=review.motion==='crab-carcass'||review.motion==='roast';
+  const closeToGround=!!playerHit()||['defeat','crab-carcass','roast'].includes(review.motion);
   const {target,halfWidth,halfHeight}=framing(view);
   const direction=view==='front'?new THREE.Vector3(0,solo?.045:1.12,1):view==='side'?new THREE.Vector3(1,solo?.045:.9,0)
     :view==='back'?new THREE.Vector3(0,solo?.045:.9,-1):view==='top'?new THREE.Vector3(0,1,.001):new THREE.Vector3(.643,closeToGround?.55:solo?.18:.8,.766);
@@ -355,6 +456,7 @@ function diagnostics():Record<string,unknown> {
   return {kind:review.kind,motion:review.motion,frame:review.frame,time:review.frame/FPS,totalFrames:durationFrames(),playing:review.playing,
     playbackSpeed:review.speed,camera:review.camera,cameraPosition:camera.position.toArray(),
     loaded:count('ready'),
+    playerDeath:playerHit()?preview?.diagnostics??{ready:false,error:previewError}:null,
     assets:all.filter(actor=>review.kind==='all'||actor.id===review.kind).map(actor=>actor instanceof BoardPreview?actor.diagnostics():({
       ...actor.visual.diagnostics,kind:actor.id,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
       alive:actor.frame.alive,rootPosition:actor.visual.group.position.toArray(),rootScale:actor.visual.group.scale.toArray(),
@@ -365,6 +467,7 @@ function updateDiagnostics():void {
   required('asset-status').textContent=`${ready} / ${ROSTER.length} models ready${failed?` · ${failed} missing`:''}`;
   required('loading-message').textContent=failed?`${failed} asset${failed===1?' is':'s are'} unavailable. Place the baked GLBs in public/enemies/ and reload assets.`
     :ready<ROSTER.length?'Loading generated enemy models…':'';
+  if(playerHit()&&!preview)required('loading-message').textContent=previewError?'Player unavailable. Reload assets to retry.':'Preparing player rig…';
   for(const actor of all){
     const {status,error}=info(actor);
     actor.status.textContent=status==='ready'?'Ready':status==='error'?'Missing / failed':'Loading…';
@@ -397,6 +500,7 @@ function positionLabels():void {
     actor.label.style.visibility=projected.z<1&&projected.z>-1?'visible':'hidden';
   }
 }
+reverse.addEventListener('change',()=>seekFrame(review.frame));
 kindInput.addEventListener('change',()=>setKind(kindInput.value as ReviewKey|'all'));
 stateInput.addEventListener('change',()=>setMotion(stateInput.value));speedInput.addEventListener('change',()=>setSpeed(Number(speedInput.value)));
 playButton.addEventListener('click',()=>setPlaying(!review.playing));
@@ -417,7 +521,7 @@ frameInput.addEventListener('input',applyFrameEdit);
 frameInput.addEventListener('change',applyFrameEdit);
 frameInput.addEventListener('blur',()=>{applyFrameEdit();frameInput.value=String(review.frame);});
 required<HTMLInputElement>('show-bounds').addEventListener('change',event=>{review.showBounds=(event.target as HTMLInputElement).checked;actors.forEach(showBounds);for(const board of boards)board.bounds(review.showBounds,review.showSkeleton);});
-required<HTMLInputElement>('show-skeleton').addEventListener('change',event=>{review.showSkeleton=(event.target as HTMLInputElement).checked;for(const actor of actors)if(actor.skeleton)actor.skeleton.visible=actor.group.visible&&review.showSkeleton;for(const board of boards)board.bounds(review.showBounds,review.showSkeleton);});
+required<HTMLInputElement>('show-skeleton').addEventListener('change',event=>{review.showSkeleton=(event.target as HTMLInputElement).checked;if(playerHit())seekFrame(review.frame);for(const actor of actors)if(actor.skeleton)actor.skeleton.visible=actor.group.visible&&review.showSkeleton;for(const board of boards)board.bounds(review.showBounds,review.showSkeleton);});
 required<HTMLInputElement>('track-target').addEventListener('change',event=>{review.trackTarget=(event.target as HTMLInputElement).checked;seekFrame(review.frame);});
 required<HTMLInputElement>('play-sounds').addEventListener('change',event=>{review.sound=(event.target as HTMLInputElement).checked;if(review.sound)void prepareEnemySounds(actors);for(const actor of actors)resetEnemySounds(actor);});
 required('reload-assets').addEventListener('click',()=>location.reload());
@@ -434,7 +538,7 @@ let disposed=false,animationHandle=0,lastNow=performance.now(),accumulator=0,las
 function render(now:number):void {
   if(disposed)return;
   const elapsed=Math.min(.1,Math.max(0,(now-lastNow)/1000));lastNow=now;
-  if(review.playing){
+  if(review.playing&&(!playerHit()||preview)){
     accumulator+=elapsed*review.speed;
     while(accumulator>=1/FPS){
       accumulator-=1/FPS;
@@ -465,6 +569,7 @@ window.addEventListener('beforeunload',()=>{
   disposed=true;cancelAnimationFrame(animationHandle);resize.disconnect();controls.dispose();
   for(const actor of actors){actor.visual.dispose();actor.signal?.dispose();}
   for(const board of boards)board.dispose();
+  preview?.dispose();
   const geometry=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();
   scene.traverse(object=>{const mesh=object as THREE.Mesh;if(mesh.geometry)geometry.add(mesh.geometry);
     if(mesh.material)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material])materials.add(material);});

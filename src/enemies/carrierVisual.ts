@@ -718,10 +718,13 @@ export function createCarrierVisual(url?: string): EnemyVisual {
     // Wheels: with the ground when it rolls, against each other when it turns, and stuck when it is shoved.
     if (roll) { phase += step * (1.05 + .52 * speed) * Math.min(1, speed / .6); treadL += speed * step; treadR += speed * step; }
     else if (frame.alive && frame.state === 'turn') { treadL -= rate * TRACK.x * step; treadR += rate * TRACK.x * step; }
-    else if (!frame.alive && frame.flung) { treadL += 5 * step; treadR += 6 * step; }
-    keyed = (keyed + step * (!frame.alive ? 16 : frame.state === 'reel' ? -26 * (1 - ease(frame.stateTime / CARRIER.reel)) : burning ? 17 : frame.state === 'turn' ? 2.5 : .5 + 1.5 * speed)) % TAU;
+    // The wheels coast while airborne. Even the winding key comes to
+    // a stop before the terminal pose, including during a studio hold.
+    const coast=1-ease((down-.12)/(frame.flung?.93:.55));
+    if (!frame.alive && frame.flung) { treadL += 5 * step * coast; treadR += 6 * step * coast; }
+    keyed = (keyed + step * (!frame.alive ? 16*coast : frame.state === 'reel' ? -26 * (1 - ease(frame.stateTime / CARRIER.reel)) : burning ? 17 : frame.state === 'turn' ? 2.5 : .5 + 1.5 * speed)) % TAU;
     // Whoever watches: from straight behind it, it is not aware of them.
-    if (watched) {
+    if (watched && frame.alive) {
       const at = Math.atan2(eye.x - group.position.x, eye.z - group.position.z) - group.rotation.y - whirl, side = Math.atan2(Math.sin(at), Math.cos(at)), soon = fresh ? 1 : 1 - Math.exp(-step * (frame.state === 'turn' ? 40 : 10));
       cheat += (clamp(side, -GLANCE, GLANCE) * (1 - ease((Math.abs(side) - 1.95) / .7)) - cheat) * soon; ahead += (1 - ease((Math.abs(side) - .3) / .7) - ahead) * soon;
     }

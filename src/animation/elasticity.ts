@@ -90,6 +90,7 @@ const PROFILES:Record<string,Amplitudes> = {
   slam:[.065,.030,.050,.045,.060], 'pancake-slam':[.28,.12,.18,.18,.25],
   'pancake-slam-impact':[0,.28,.40,.30,.40], // limbs spread longer at contact; never shorten into the floor
   bail:[.045,.045,.060,.060,.080],
+  'enemy-death':[.19,.14,.205,.128,.176],
   death:[.040,.020,.030,.025,.035], spin:[.045,.030,.045,.025,.040],
   'pit-fall':[.48,.37,.49,.36,.48],
 };

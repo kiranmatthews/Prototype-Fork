@@ -20,6 +20,7 @@ interface ReviewPlayer {
   pos:THREE.Vector3;prevPos:THREE.Vector3;axisF:THREE.Vector3;axisL:THREE.Vector3;
   state:string;grounded:boolean;crawling:boolean;sliding:boolean;vVel:number;speed:number;surfaceName:string;
   lives:number;totalDeaths:number;points:number;spinTimer:number;
+  readonly deathPresentationDiagnostics:{enemy:string|null};
   laneCursor:{s:number};viewInput:{reset():void};
   settle(level:Level,facing?:THREE.Vector3):void;
   snapRenderInterpolation():void;prepareStartPresentation(level:Level):void;
@@ -68,7 +69,7 @@ function snapshot():Record<string,unknown> {
   if(!game)return {ready:false};
   const p=game.player,l=game.getLevel(),e=findEnemy(l,selected);
   return {level:game.getCurrentLevel().id,blocked:game.gameFlow.blocksGameplay,screen:game.gameFlow.currentScreen,
-    player:{state:p.state,position:position(p.pos),grounded:p.grounded,crawling:p.crawling,sliding:p.sliding,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,points:p.points,spinning:p.spinTimer>0},
+    player:{state:p.state,position:position(p.pos),grounded:p.grounded,crawling:p.crawling,sliding:p.sliding,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,reaction:p.deathPresentationDiagnostics.enemy,points:p.points,spinning:p.spinTimer>0},
     checkpoint:l.activeCheckpoint?l.checkpoints.findIndex(cp=>cp===l.activeCheckpoint):null,currentSpawn:position(l.currentSpawn),
     selected,enemy:e?details(e):null,...count(l),
     camera:position(game.camera.position),events:eventId};

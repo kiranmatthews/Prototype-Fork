@@ -34,7 +34,7 @@ try{
   near(joint.rotation.x,0,'defeat does not inherit looping motion');
 
   const {sfx,FILES}=await server.ssrLoadModule('/src/audio.ts');
-  const {playEnemySound,prepareEnemySounds,updateEnemySounds,resetEnemySounds,enemySoundGain}=await server.ssrLoadModule('/src/enemies/sounds.ts');
+  const {finishSound,playEnemySound,prepareEnemySounds,updateEnemySounds,resetEnemySounds,enemySoundGain}=await server.ssrLoadModule('/src/enemies/sounds.ts');
   const events=[];sfx.play=(...args)=>events.push(args);
   const player=new THREE.Vector3(),actor={kind:'sentry',state:'track',stateT:0,alive:true,
     group:new THREE.Group(),visual:{diagnostics:{gaitPhase:0}}};
@@ -60,6 +60,11 @@ try{
   near(enemySoundGain(0),1,'near gain');near(enemySoundGain(28),0,'cull range');
   assert.ok(enemySoundGain(5)>enemySoundGain(15));
 
+  events.length=0;
+  for(let i=1;i<80;i++)finishSound('keeper',i/60,1/60,player,player);
+  finishSound('keeper',.56,0,player,player);
+  finishSound('keeper',.575,.02,{x:25,y:0,z:0},player);
+  assert.deepEqual(events.map(e=>e[0]),['enemyGroundPound'],'one nearby impact and no paused/distant duplicates');
   const actions=Object.entries(FILES).filter(([,file])=>file.startsWith('enemies/actions/'));
   assert.equal(actions.length,17);
   const requested=new Set(),prepare=sfx.prepare;

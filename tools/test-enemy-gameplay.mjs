@@ -47,6 +47,7 @@ const starts = { grunt: 'patrol', spiker: 'patrol', turtle: 'patrol', charger: '
   diver: 'perch', sweeper: 'low', pouncer: 'watch', skimmer: 'swim', shade: 'roost', keeper: 'watch' };
 
 try {
+  const { TAKEDOWNS } = await server.ssrLoadModule('/src/enemies/deaths.ts');
   const { Level } = await server.ssrLoadModule('/src/level.ts');
   const { Player } = await server.ssrLoadModule('/src/player.ts');
   const { ENEMY_KINDS } = await server.ssrLoadModule('/src/enemies/types.ts');
@@ -285,8 +286,10 @@ try {
       level.reset(true);assert.equal(enemy.alive,true);assert.equal(enemy.state,'patrol');assert.equal(enemy.roast,undefined);continue;
     }
     level.killEnemy(enemy); assert.equal(enemy.alive, false); assert.equal(enemy.group.visible, true);
-    tick(.06); assert.equal(enemy.group.visible, true);
-    tick(kind==='hunter'?1:.061); assert.equal(enemy.group.visible, false);
+    assert.ok(enemy.box.isEmpty() && enemy.mind.contactBox.isEmpty() && enemy.mind.targetBox.isEmpty());
+    assert.ok(!enemy.touchHurt && !enemy.spinKill && !enemy.stompKill && !enemy.meleeKill);
+    tick(TAKEDOWNS[kind].seconds-.005); assert.equal(enemy.group.visible, true,kind+' ends too early');
+    tick(.006); assert.equal(enemy.group.visible, false,kind+' did not retire');
     level.reset(false); assert.equal(enemy.alive, true); assert.equal(enemy.group.visible, true);
     assert.equal(enemy.defeatedT, undefined); assert.ok(enemy.group.position.distanceTo(home) < 1e-9);
     level.killEnemy(enemy, new THREE.Vector3(6, 10, 3));
@@ -303,6 +306,58 @@ try {
     assert.equal(enemy.vy, 0); assert.equal(enemy.flungVel, undefined); assert.equal(enemy.defeatedT, undefined);
     assert.deepEqual(enemy.group.scale.toArray(), [1, 1, 1]);
   }
+  // Hit each real body in its dangerous state, then route selected weapons
+  // through the full collision loop. Include a protected pass first.
+  const setupImpact=()=>{
+    reset();player.respawn(level,true);player.lives=3;
+    player.state='ride';player.grounded=true;player.vVel=0;
+    player.spinTimer=player.slideTimer=player.invulnTimer=player.uberTimer=0;
+    player.endlessDeaths=player.competitionMode=false;
+    player.rawInput = { moveX:0, moveY:0, consumeEdges() {} };
+  };
+  const contact=(at,hit)=>{
+    player.pos.copy(at);player.pos.y-=.32;
+    player.prevPos.copy(player.pos);
+    player.playerBox.setFromCenterAndSize(at,new THREE.Vector3(.36,.66,.36));
+    player.invulnTimer=1;player.collide(level);
+    assert.ok(player.state!=='dead'&&!player.enemyDeath,hit+' bypassed protection');
+    player.invulnTimer=0;
+    player.collide(level);
+    assert.equal(player.enemyDeath?.hit,hit,hit+' routed to the wrong reaction');
+    assert.equal(player.lives,2,hit+' should charge one life');
+  };
+  for(const kind of ENEMY_KINDS){
+    setupImpact();
+    const e=byKind[kind];
+    if(kind==='leaper')e.fish.t=.96;
+    if(kind==='shade'){ e.state='follow';level.playerPos.copy(e.group.position).z+=2; }
+    if(kind==='burrower'){e.state='exposed';e.stateT=.08;}
+    if(kind==='sweeper'){e.state='low';e.stateT=.5;e.mind.blades=1;}
+    tick(0);
+    if(kind==='sweeper'||kind==='shade'){
+      // Isolate the dangerous portion of the cycle from the gaze and
+      // phase controls. Those transitions are exercised in the tactics run.
+      e.state=kind==='shade'?'follow':'low';e.touchHurt=true;
+    }
+    assert.ok(!e.mind.contactBox.isEmpty(),kind+' missing body');
+    contact(e.mind.contactBox.getCenter(new THREE.Vector3()),kind);
+  }
+  console.log('PASS every regular body selects its own fatal reaction, blocked by temporary protection.');
+  for(const [kind,hit] of [['keeper','return-fire'],['sentry','ember'],['mortar','lob']]){
+    for(const hanging of [false,true]){
+      setupImpact();
+      const at=new THREE.Vector3(21,1,5);
+      player.pos.copy(at).y-=.46;player.prevPos.copy(player.pos);
+      player.playerBox.setFromCenterAndSize(at,new THREE.Vector3(1,.92,1));
+      level.spawnProjectile(byKind[kind],at,at.clone().setZ(-8),kind==='mortar'?1:undefined);
+      level.updateProjectiles(0);
+      if(hanging){player.state='hang';assert.ok(player.hangHazards(level));}
+      else player.collide(level);
+      assert.equal(player.enemyDeath?.hit,hit,hit+' lost projectile owner on '+(hanging?'ledge':'floor'));
+      assert.equal(player.lives,2);
+    }
+  }
+  console.log('PASS fatal projectiles retain their attack identity on the ground and while hanging.');
   level.dispose(); levels.splice(levels.indexOf(level), 1);
   for (const enemy of level.enemies) {
     assert.equal(enemy.visual.diagnostics.status, 'disposed', 'Level did not release visual ownership');

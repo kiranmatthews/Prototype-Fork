@@ -406,9 +406,23 @@ export function createSkimmerVisual(url?: string): EnemyVisual {
       diagnostics.activeClip = state === 'return' || state === 'recover' ? 'Turn' : state[0].toUpperCase() + state.slice(1);
       Object.assign(pose, CALM);
       if (!frame.alive) {
-        if (frame.flung) flungPose(pose, Math.min(27, since * 60));
-        else bonkPose(pose, since * 60, -Math.sin(group.rotation.y), .32);
-        beat = Math.min(since, frame.flung ? .45 : .12);
+        // The smaller fin throws its tail against the surface before
+        // rolling belly-up. Delay the fork behind the seven spine joints.
+        const slap=Math.sin(21*since)*(1-ease((since-.16)/.32));
+        const roll=ease((since-.07)/.35), drift=ease((since-.31)/.31);
+        const hit=enemyElasticPulse(since,.38)*profile.defeat;
+        pose.tailBend=-.85*slap;
+        pose.tailSway=1.17*slap;
+        pose.bend=.52*slap;pose.nod=-.37*slap;
+        pose.pitch=-.17*slap-.33*drift;
+        pose.roll=(frame.flung?-1:1)*roll*2.67+.17*slap;
+        pose.up=.19*Math.sin(roll*Math.PI)-(frame.flung?0:.71*drift);
+        pose.long=1+.125*hit;pose.thick=1-.15*hit;pose.wide=pose.thick;
+        pose.finUp=1.25*roll;pose.finBack=.84*drift;
+        pose.fork=.57*slap;pose.sail=.5*(1-roll);
+        pose.jaw=.61+.22*slap;pose.tongue=roll;pose.eye=1.32;pose.lid=1.4;pose.pupil=.49;
+        beat=Math.min(since,.53);
+        diagnostics.activeClip='Tail slap';
       } else {
         const rush = state === 'rush', rest = state === 'recover';
         const up = state === 'flare' ? ease(t / FIN.warning) : rush ? 1 - ease(t / .19) : 0;
@@ -480,7 +494,19 @@ export function createLeaperVisual(url?: string): EnemyVisual {
     since += dt; if (dead >= 0) dead += dt;
     const viewer = -Math.sin(group.rotation.y); // (the game looks at its levels from +Z)
     Object.assign(pose, CALM);
-    if (now === 'gone') { if (frame.flung) flungPose(pose, dead * 60); else bonkPose(pose, dead * 60, viewer, feet); }
+    if (now === 'gone') {
+      if (frame.flung) flungPose(pose,Math.min(dead,.72)*60);
+      else {
+        bonkPose(pose, dead*60, viewer, feet);
+        // A takedown away from the sea has no physics fall of its own.
+        // Let the bill and dorsal fin trail the drop back to the water.
+        const drop=ease((dead-.11)/.48);
+        pose.up-=Math.max(0,over+.29)*drop;
+        pose.pitch+=.64*drop;
+        pose.roll+=1.25*drop;
+        if(dead>=.49 && dead-dt<.49)water.splash(v.copy(group.position).setY(surface),false);
+      }
+    }
     else if (now === 'bonk') bonkPose(pose, steps, viewer, feet);
     else if (now === 'leap') { const lies = leaperPitch(climb); feet = (LEAPER.length * Math.abs(Math.sin(lies)) + LEAPER.girth * Math.cos(lies)) / 2; leapPose(pose, steps, climb, viewer); }
     else if (sinking >= 0) Object.assign(pose, from);
@@ -493,7 +519,7 @@ export function createLeaperVisual(url?: string): EnemyVisual {
     const seen = body.visible; body.visible = now === 'gone' || now === 'bonk' || sinking >= 0 || now === 'leap' && !water.closed && over > -1.5; if (body.visible && !seen) water.unseen = 0;
     body.position.set(0, pose.up + (dry ? lift : 0), 0); body.rotation.set(-pose.pitch, pose.yaw, pose.roll);
     if (sinking >= 0) { q.copy(group.quaternion).invert(); body.position.copy(lastAt).sub(group.position); body.position.y += pose.up; body.position.applyQuaternion(q); body.quaternion.premultiply(r.copy(q).multiply(lastWay)); }
-    if (body.visible && rig && water.unseen <= UNSEEN) rig.pose(pose, clock);
+    if (body.visible && rig && water.unseen <= UNSEEN) rig.pose(pose, clock-Math.max(0,dead-(frame.flung?.72:.57)));
   };
 
   const lease = models.acquire(file);
@@ -516,7 +542,7 @@ export function createLeaperVisual(url?: string): EnemyVisual {
       clock += dt; diagnostics.animationTime += dt; diagnostics.state = frame.state;
       show(dt, frame);
       // (its leap begins, for the ear also, when it is through the water)
-      diagnostics.activeClip = !frame.alive ? 'Flung' : frame.state === 'bonk' ? 'Bonk' : frame.state === 'spout' || frame.state === 'leap' && water.closed ? 'Spout' : frame.state === 'leap' ? 'Leap' : null;
+      diagnostics.activeClip = !frame.alive ? frame.flung?'Flung':'Belly flop' : frame.state === 'bonk' ? 'Bonk' : frame.state === 'spout' || frame.state === 'leap' && water.closed ? 'Spout' : frame.state === 'leap' ? 'Leap' : null;
     },
     reset(): void {
       body.visible = false; body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); water.reset(); Object.assign(pose, CALM); Object.assign(from, CALM);

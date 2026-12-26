@@ -76,7 +76,10 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
       rush||=fish.state==='rush';
     }
     assert.ok(water&&rush,'swimming player and live rush');
-    if(mode==='contact')assert.ok(p.state==='dead'&&fish.alive,'head-on swim into the rush');
+    if(mode==='contact'){
+      assert.ok(p.state==='dead'&&fish.alive,'head-on swim into the rush');
+      assert.ok(p.enemyDeath?.hit==='skimmer'&&p.enemyDeath.overWater,'fatal swimming contact');
+    }
     else assert.ok(p.grounded&&distance()>=588&&fish.alive===(mode==='evade'),'swim '+mode);
     console.log('PASS swimming '+mode+'.');
   }

@@ -49,6 +49,7 @@
         <div class="control"><label for="enemy-kind">Character</label><select id="enemy-kind"><option value="all">Full roster</option></select></div>
         <div class="control"><label for="enemy-state">Animation state</label><select id="enemy-state"></select></div>
         <div class="control"><label for="playback-speed">Playback speed</label><select id="playback-speed"><option value="0.25">0.25× · quarter speed</option><option value="0.5">0.5× · half speed</option><option value="1" selected>1× · gameplay speed</option><option value="2">2× · double speed</option></select></div>
+        <label id="reverse-label" class="check" style="display:none"><input id="reverse-hit" type="checkbox">Mirror the hit</label>
         <p id="motion-hint" class="hint">Cycle through each enemy’s authored combat states.</p>
       </section>
       <section>
@@ -59,7 +60,7 @@
         <label class="check"><input id="show-skeleton" type="checkbox">Show skeleton</label>
         <label class="check"><input id="track-target" type="checkbox" checked>Sentry tracks a target</label>
         <label class="check"><input id="play-sounds" type="checkbox"> Play enemy sounds</label>
-        <p class="hint">Select one enemy for a close view. Defeated models stay visible so their final pose can be checked.</p>
+        <p class="hint">Select an enemy to inspect its defeat or the player’s reaction to a fatal hit. The studio holds the final pose.</p>
       </section>
       <section>
         <h2>Asset readiness</h2>

@@ -199,6 +199,7 @@ try {
     assert.ok(reel.touchHurt&&reel.mind.radius>1.4);
     atFeet(reel,0,1.2);p.crawling=true;p.collide(level);assert.equal(p.state,'ride','duck clears high pass');
     p.crawling=false;p.collide(level);assert.equal(p.state,'dead','standing in the same place catches the blade');
+    assert.equal(p.enemyDeath?.hit,'high-cut');
 
     reset();
     const toad=actor('pouncer');
@@ -382,12 +383,29 @@ try {
     close(saur.rail.pointAt(saur.rail.totalLength/2).setY(0).distanceTo(saur.position),0,'ride follows shell');
     level.defeatGrindosaurus(saur);
     assert.ok(!saur.rail.grindable&&!saur.touches(diagonal));
+    const railHome=saur.rail.object.position.y;
+    assert.ok(saur.group.visible&&saur.rail.object.visible&&saur.body.isEmpty());
+    for(let i=0;i<5;i++)saur.step(dt,i*dt,p.pos);
+    assert.ok(saur.rail.object.position.y>railHome && !saur.rail.grindable,'free of the shell and no longer rideable');
+    for(let i=0;i<28;i++)saur.step(dt,i*dt,p.pos);
+    assert.ok(saur.group.visible&&!saur.rail.object.visible&&Math.abs(saur.visual.body.rotation.z)>.42);
+    for(let i=0;i<25;i++)saur.step(dt,i*dt,p.pos);
+    assert.ok(!saur.group.visible);
     const side=new T.Vector3(5,0,-22);
     ball.step(dt,side);assert.equal(ball.state,'wake');
     for(let i=0;i<17;i++)ball.step(dt,side);
     assert.equal(ball.u,0,'readable windup before the first roll');
     for(let i=0;i<47;i++)ball.step(dt,side);
     assert.ok(ball.mesh.position.y>ball.ballRadius,'rolls up the wall');
+    const wall=ball.mesh.position.clone(), top=ball.normal.clone();
+    level.defeatAngryBall(ball);
+    assert.ok(ball.mesh.visible&&!ball.alive&&ball.box.isEmpty()&&ball.previousBox.isEmpty());
+    for(let i=0;i<13;i++)ball.step(dt,side);
+    const flight=ball.mesh.position.clone().sub(wall);
+    assert.ok(flight.length()>.65*ball.ballRadius && flight.normalize().dot(top)>.99,'ricochet follows quarter-pipe normal');
+    for(let i=0;i<39;i++)ball.step(dt,side);
+    assert.ok(!ball.mesh.visible);
+    ball.reset();for(let i=0;i<65;i++)ball.step(dt,side);
     side.x=-3;
     const stopped=ball.u;
     ball.step(dt,side);assert.equal(ball.state,'brake');
@@ -430,6 +448,8 @@ try {
       level.reset(hard);
       assert.equal(level.projectiles.length,0);
       assert.ok(saur.alive&&saur.rail.grindable&&saur.rail.points[0].distanceTo(railStart)<1e-8);
+      close(saur.rail.object.position.y,railHome,'rail returned to its spine');
+      assert.ok(saur.rail.object.visible&&saur.visual.body.rotation.z===0);
       assert.ok(ball.alive&&ball.mesh.visible&&ball.state==='sleep'&&ball.u===ball.spawnU);
       for(const e of list){
         assert.ok(e.alive&&e.group.visible);
@@ -438,6 +458,23 @@ try {
         assert.ok(!e.signal?.mesh.visible);
       }
     }
+    // Preserve which claw, and which contact, actually caused the death.
+    const startFatal=()=>{p.respawn(level,true);reset();};
+    const touch=(at,name)=>{
+      p.pos.copy(at).y-=.46;p.prevPos.copy(p.pos);p.playerBox.copy(box(at.x,at.y,at.z,.1,.15));
+      p.collide(level);assert.equal(p.enemyDeath?.hit,name,'fatal source for '+name);
+    };
+    startFatal();at(crab,0,3);until(crab,'snap');tick(8);
+    const rightClaw=crab.mind.otherClaw.getCenter(new T.Vector3());
+    const raised=box(rightClaw.x,rightClaw.y-.77,rightClaw.z);
+    const origin=new T.Vector3();
+    assert.ok(enemyAttackHits(crab,raised,1.5,origin) && origin.distanceTo(rightClaw)<1e-5,
+      'upper torso contact must keep the near claw as origin');
+    touch(rightClaw,'pinch');
+    startFatal();touch(list.at(-1).mind.contactBox.getCenter(centre),'guardian');
+    startFatal();touch(saur.body.getCenter(centre),'grindosaurus');
+    startFatal();touch(ball.mesh.position.clone(),'angryball');
+    console.log('PASS paired claw, elevated blade, guardian and mounted enemy reaction routing.');
     console.log('PASS enemy tactics, real attack joints, cover, locks, airborne paths, counters, radial contact, reset and lab import.');
   },{levelEntry:{id:'enemy-tactics',name:data.name,data}});
 } finally {GLTFLoader.prototype.loadAsync=original;}
