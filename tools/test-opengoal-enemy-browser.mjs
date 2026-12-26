@@ -64,7 +64,9 @@ try{
  await page.evaluate(()=>window.__enemyReferences.choose('oracle'));assert.ok((await page.evaluate(()=>window.__enemyReferences.getDiagnostics())).sourceTriangles>1000);await page.getByRole('button',{name:'Play',exact:true}).isDisabled().then(value=>assert.ok(value));
  await page.evaluate(()=>window.__enemyReferences.choose('keira'));await page.getByLabel('Rig',{exact:true}).check();await page.screenshot({path:`${output}/skeleton-native.png`});
  const native=await page.evaluate(()=>window.__enemyReferences.getDiagnostics());assert.ok(native.resolution[0]>1800);rows.push({phase:'native',...native});
- await page.getByRole('link',{name:'Our enemy lab'}).click();await page.waitForFunction(()=>window.__enemyReview?.getDiagnostics().loaded===9,null,{timeout:60000});rows.push({phase:'existing-roster',loaded:9});
+ await page.getByRole('link',{name:'Our enemy lab'}).click();await page.waitForFunction(()=>{const report=window.__enemyReview?.getDiagnostics();return report?.kind==='all'&&report.loaded>0&&report.loaded===report.assets.length;},null,{timeout:120000});
+ const loaded=await page.evaluate(()=>window.__enemyReview.getDiagnostics().loaded);
+ rows.push({phase:'existing-roster',loaded});
  await page.getByRole('link',{name:'Jak 1 characters'}).click();await page.waitForFunction(()=>window.__enemyReferences?.getDiagnostics().status==='ready');
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:`${output}/mobile.png`,fullPage:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  assert.deepEqual(issues,[]);await writeFile(`${output}/report.json`,JSON.stringify({base,mode:uiOnly?'ui-only':'all-characters',rows,issues,summary:audit.summary},null,2));

@@ -22,6 +22,9 @@ export const ENEMY_MOTION = {
   diver:   {walkHz:0,    runHz:0,    breathHz:.31, head:.08, tail:0},
   sweeper: {walkHz:0,    runHz:0,    breathHz:.16, head:0,   tail:0},
   pouncer: {walkHz:0,    runHz:0,    breathHz:.29, head:.08, tail:0},
+  skimmer: {walkHz:0, runHz:0, breathHz:.62, head:.09, tail:.42},
+  shade:   {walkHz:0, runHz:0, breathHz:.2, head:.12, tail:0},
+  keeper:  {walkHz:0, runHz:0, breathHz:.18, head:0, tail:0},
 } as const satisfies Record<Exclude<EnemyKind,'moa'>,unknown>;
 
 export function enemyWalkRate(kind:Exclude<EnemyKind,'moa'>,speed:number,sourceSpeed:number,

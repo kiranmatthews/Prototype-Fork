@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Enemy, Level } from '../level';
-import { guardsWithClaws } from './tactics';
+import { guardsWithClaws, shellTuck } from './tactics';
 import { BULL } from './bull';
 import { CARRIER } from './carrier';
 import { leaperBox } from './leaper';
@@ -19,6 +19,7 @@ const cores: Record<EnemyKind, Size> = {
   snapper: [1.66, 1.45, .725], ironback: [1.52, 1.35, .675], burrower: [1.38, 1.68, .84],
   hunter: [1.16, 2.38, 1.19], mortar: [1.42, 1.62, .81], diver: [1.42, 1.45, .4],
   sweeper: [1.28, 1.36, .68], pouncer: [1.65, 1.80, .90],
+  skimmer: [.98, .88, 0], shade: [1.36, 1.3, .38], keeper: [1.91, 2.06, 1.03],
 };
 const guardian: Size = [TRIBAL_GUARDIAN.width, TRIBAL_GUARDIAN.height, TRIBAL_GUARDIAN.height / 2];
 const folded: Size = [.8, 1.1, .55];
@@ -38,6 +39,7 @@ const reach: Partial<Record<EnemyKind, readonly [width:number, depth:number, top
   sentry: [1.5, 1.5, 1.58], spinner: [1.22, 1.22, 1.52], moa: [1.75, 2, 3.25],
   snapper: [2.04, 1.98, 1.74], ironback: [1.56, 2.02, 1.42], hunter: [1.24, 1.22, 2.45],
   mortar: [1.62, 1.62, 1.8], diver: [1.65, 1.65, 1.2], pouncer: [1.91, 2.05, 1.9],
+  skimmer: [1.32, 2.18, .68], shade: [1.6, 1.64, 1.12], keeper: [2.08, 2.05, 2.1],
 };
 
 export type CombatActor = Pick<Enemy,'kind'|'state'|'stateT'|'group'|'visual'|'mind'|'box'|'fish'|'vy'|'baseY'|'axis'|'touchHurt'|'attackBox'>;
@@ -56,12 +58,20 @@ export function updateCombatBoxes(e: CombatActor): void {
   m.targetBox.copy(e.box);
   const shape = !tribal && reach[e.kind];
   if (shape) {
-    const [w, d, top] = shape;
+    const [w, depth, top] = shape;
+    const d = e.kind === 'ironback' ? depth - .46 * shellTuck(e.state, e.stateT) : depth;
     // Project the local oblong footprint onto the current heading.
     const sin = Math.sin(e.group.rotation.y), cos = Math.cos(e.group.rotation.y);
     const x = Math.hypot(w * cos, d * sin) / 2, z = Math.hypot(w * sin, d * cos) / 2;
     m.targetBox.min.set(p.x - x, e.box.min.y, p.z - z);
     m.targetBox.max.set(p.x + x, p.y + top, p.z + z);
+  }
+  if (e.kind === 'skimmer') {
+    const d = e.state === 'rush' ? 1.86 : 1.52;
+    const sin = Math.sin(e.group.rotation.y), cos = Math.cos(e.group.rotation.y);
+    // Keep the tail and decorative bill out of the narrow contact core.
+    m.contactBox.setFromCenterAndSize(centre.copy(p).setY(p.y - .23),
+      size.set(Math.hypot(.7*cos, d*sin), 1.18, Math.hypot(.7*sin, d*cos)));
   }
   if (e.kind === 'moa') return; // The bill owns its own swept sample.
   e.attackBox?.makeEmpty();
@@ -182,14 +192,25 @@ export function bowlEnemy(world: Pick<Level, 'projectilePathBlocked' | 'enemies'
 /** Work in relative motion so a fast descent can cross even a rising lid.
  * A side graze, upward pass, respawn or dive onto spikes is never a stomp. */
 export function crossesEnemyTop(e: Enemy, before: THREE.Vector3, after: THREE.Vector3, margin: number): boolean {
-  const lid = e.box;
+  return crossesMovingTop(e.box, e.mind?.previousBox, before, after, margin);
+}
+
+export function crossesMovingTop(lid: THREE.Box3, previous: THREE.Box3 | undefined,
+    before: THREE.Vector3, after: THREE.Vector3, margin = 0, radius?: number): boolean {
   if (lid.isEmpty() || after.y >= before.y) return false;
-  const old = !e.mind || e.mind.previousBox.isEmpty() ? lid : e.mind.previousBox;
+  const old = !previous || previous.isEmpty() ? lid : previous;
   const start = before.y - old.max.y, end = after.y - lid.max.y;
   if (start < -.05 || end > .05 || end >= start) return false;
   const t = THREE.MathUtils.clamp(start / (start - end), 0, 1);
   const lerp = THREE.MathUtils.lerp;
   const x = lerp(before.x, after.x, t), z = lerp(before.z, after.z, t);
+  if (radius !== undefined) {
+    // Angry Ball's broad phase is square. Its landing cap is round, and
+    // must be centred where the skull was when the feet crossed the lid.
+    const cx=lerp(old.min.x+old.max.x,lid.min.x+lid.max.x,t)*.5;
+    const cz=lerp(old.min.z+old.max.z,lid.min.z+lid.max.z,t)*.5;
+    return (x-cx)**2+(z-cz)**2 <= (radius+margin)**2;
+  }
   return x >= lerp(old.min.x, lid.min.x, t) - margin && x <= lerp(old.max.x, lid.max.x, t) + margin &&
     z >= lerp(old.min.z, lid.min.z, t) - margin && z <= lerp(old.max.z, lid.max.z, t) + margin;
 }

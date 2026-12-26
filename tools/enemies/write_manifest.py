@@ -40,6 +40,11 @@ for kind in ('moa', 'carrier', 'leaper'):
     path = ROOT / ('public/enemies/' + entry['file'] if 'file' in entry else entry['source'])
     if hashlib.sha256(path.read_bytes()).hexdigest() != entry['sha256']:
         raise ValueError(f'{kind}: refresh its dedicated record before updating shared roles')
+    if 'base' in entry:
+        base = entry['base']
+        data = (ROOT / 'public' / base['file']).read_bytes()
+        if len(data) != base['bytes'] or hashlib.sha256(data).hexdigest() != base['sha256']:
+            raise ValueError(f'{kind}: the shared base model has changed')
     records.append(entry)
 
 guardian = json.loads((ROOT / 'tools/tribal-guardian/tripo-web.json').read_text())
@@ -55,17 +60,29 @@ sources['tribal-guardian'] = dict(file='tribal-guardian.glb', bytes=len(data),
     triangles=triangles, clips=[clip['name'] for clip in gltf['animations']],
     rig=f"{guardian['mode']}, {guardian['joints']}-joint {guardian['rigPreset']}",
     source='tools/tribal-guardian/tripo-web.json')
+idol = json.loads((ROOT / 'public/temple-night/tiki-head-manifest.json').read_text())
+data = (ROOT / 'public/temple-night/tiki-head.glb').read_bytes()
+if hashlib.sha256(data).hexdigest() != idol['sha256'] or idol['triangles'] > 30_000:
+    raise ValueError('Meshy stone idol differs from the approved carving')
+sources['../temple-night/tiki-head'] = dict(file='../temple-night/tiki-head.glb',
+    bytes=len(data), sha256=idol['sha256'], provider=idol['provider'],
+    generationTaskId=idol['taskId'], triangles=idol['triangles'],
+    rig='Rigid carved stone with a grounded rocking pivot', clips=[])
 for role, name, source in (
     ('snapper', 'Reef Snapper', 'grunt'), ('ironback', 'Ironback', 'turtle'),
     ('burrower', 'Sandspine', 'spiker'), ('hunter', 'Trail Hunter', 'tribal-guardian'),
     ('mortar', 'Cinder Mortar', 'sentry'), ('diver', 'Plummet', 'floater'),
     ('sweeper', 'Razor Reel', 'spinner'), ('pouncer', 'Thunder Toad', 'hopper'),
+    ('skimmer', 'Ripplefin', 'leaper'), ('shade', 'Hushwing', 'floater'),
+    ('keeper', 'Ember Idol', '../temple-night/tiki-head'),
 ):
     original = sources[source]
     records.append(dict(kind=role, name=name, sharedWith=source,
                         **{k: original[k] for k in ('file', 'sha256', 'bytes', 'provider',
-                           'generationTaskId', 'triangles', 'rig', 'clips')}))
+                           'generationTaskId', 'triangles', 'rig', 'clips') if k in original}))
 manifest['enemies'] = records
-manifest['runtimeBytes'] = sum({row.get('file'): row['bytes'] for row in records}.values())
+files = {row['file']: row['bytes'] for row in records if 'file' in row}
+files.update({row['base']['file']: row['base']['bytes'] for row in records if 'base' in row})
+manifest['runtimeBytes'] = sum(files.values())
 inventory.write_text(json.dumps(manifest, indent=2) + '\n')
 print(f'{len(records)} enemies, {manifest["runtimeBytes"] / 1048576:.2f} MiB')

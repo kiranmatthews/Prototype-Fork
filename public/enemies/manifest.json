@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "referenceGenerator": "OpenAI built-in image_gen",
   "modelGenerationCredits": 150,
-  "runtimeBytes": 11174256,
+  "runtimeBytes": 13085608,
   "enemies": [
     {
       "kind": "grunt",
@@ -188,11 +188,16 @@
       "name": "Cargo Bot",
       "provider": "Original procedural",
       "source": "src/enemies/carrierVisual.ts",
-      "sha256": "fa1c0dab2942ac9cdca8351dfba2e184680c4bd4da6358bcff601a0b105b2f8c",
+      "sha256": "c04b62abdb615af3bf5d8d5250a2f4dc4b352b55600f5ad47688e6e45ed4676a",
       "bytes": 0,
-      "rig": "Built and moved in code: rigid parts, each stretched and squashed on its own, belts that roll with the ground",
+      "rig": "Beach park robot shells with 87 independently posed bones, rolling treads, hand constraints and separate segment deformation.",
       "triangles": 8857,
-      "clips": []
+      "clips": [],
+      "base": {
+        "file": "skate/assets/GroundCargoBot-DSmrdwhB.glb",
+        "bytes": 93676,
+        "sha256": "a7d837a7e7c7ee01f37bdead2cadf698644d8f573d9831e8ef228c92b0ca37a4"
+      }
     },
     {
       "kind": "leaper",
@@ -320,6 +325,44 @@
       "generationTaskId": "01a14bab-977b-77e5-84e9-5fe39543babc",
       "triangles": 11068,
       "rig": "Custom model-specific skin",
+      "clips": []
+    },
+    {
+      "kind": "skimmer",
+      "name": "Ripplefin",
+      "sharedWith": "leaper",
+      "file": "marlin.glb",
+      "sha256": "b05d2d8b08656a5f1671016a08765a08f233d6453ae20e5e101af5e7b4036c46",
+      "bytes": 96760,
+      "provider": "Beach park marlin, reworked",
+      "triangles": 7483,
+      "rig": "Custom bones along the fish, laid on a curve in code",
+      "clips": []
+    },
+    {
+      "kind": "shade",
+      "name": "Hushwing",
+      "sharedWith": "floater",
+      "file": "floater.glb",
+      "sha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
+      "bytes": 606532,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e2-5bb0-7737-b3e9-4457489a1c9f",
+      "triangles": 7077,
+      "rig": "Articulated rigid parts",
+      "clips": []
+    },
+    {
+      "kind": "keeper",
+      "name": "Ember Idol",
+      "sharedWith": "../temple-night/tiki-head",
+      "file": "../temple-night/tiki-head.glb",
+      "sha256": "f238a82f3ce7ad794420fc62fa0c8fa614c0aa1915e63d3fd54c5e4c2be8b9a8",
+      "bytes": 1817676,
+      "provider": "Meshy",
+      "generationTaskId": "01a1332a-aca0-75aa-803b-31669bae593e",
+      "triangles": 6024,
+      "rig": "Rigid carved stone with a grounded rocking pivot",
       "clips": []
     }
   ]

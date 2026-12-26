@@ -1,6 +1,9 @@
 import type {EnemyKind} from './types';
 import {BULL} from './bull';
+import {FIN, SHADE, IDOL} from './specialists';
 import {BEATS} from './tactics';
+import {TRIBAL_GUARDIAN} from './tribalGuardian';
+import {SPINE_TURN,BALL_WAKE,BALL_BRAKE} from './board';
 
 function segment(state:string,seconds:number,speed=0):Segment {
   return {state,frames:Math.round(seconds*60),speed};
@@ -9,7 +12,13 @@ const {snapper,ironback,burrower,hunter,mortar,diver,sweeper,pouncer}=BEATS;
 
 /** Shared inspection fixtures; these are not gameplay AI. */
 export interface Segment {state:string;frames:number;speed:number;}
-export const ENEMY_REVIEW_CYCLES:Record<EnemyKind,readonly Segment[]>={
+export type BoardKey='angryball'|'grindosaurus';
+export type ReviewKey=EnemyKind|'guardian'|BoardKey;
+export const ENEMY_REVIEW_CYCLES:Record<ReviewKey,readonly Segment[]>={
+  guardian:[segment('patrol',2,2.4),segment('turn',TRIBAL_GUARDIAN.turnSeconds)],
+  grindosaurus:[segment('patrol',1,1.5),segment('turn',SPINE_TURN),segment('patrol',2,1.5),segment('turn',SPINE_TURN)],
+  angryball:[segment('sleep',.6),segment('wake',BALL_WAKE),segment('roll',.6,7),segment('brake',BALL_BRAKE),
+    {state:'roll',frames:35,speed:7},segment('wait',.58)],
   grunt:[segment('patrol',2.45,2.4),segment('clack',BEATS.clack,2.4)],
   spiker:[segment('patrol',2.33,2.2),segment('bristle',BEATS.bristle,2.2)],
   turtle:[segment('patrol',2.18,1.5),segment('peek',BEATS.peek,1.5)],
@@ -33,5 +42,9 @@ export const ENEMY_REVIEW_CYCLES:Record<EnemyKind,readonly Segment[]>={
     segment('high',sweeper.cycle*.32,2.1),segment('lower',sweeper.cycle*.18)],
   pouncer:[segment('watch',1),segment('crouch',pouncer.gather),segment('leap',pouncer.air,7.5),
     segment('impact',pouncer.impact),segment('recover',pouncer.rest)],
+  skimmer:[segment('swim',1.8,2.5),segment('flare',FIN.warning),segment('rush',FIN.rush,7.1),segment('recover',FIN.recovery),segment('return',1.55,2.5)],
+  shade:[segment('roost',1),segment('stir',SHADE.stir),segment('follow',1.56,5.5),segment('frozen',1.72),segment('return',.88,3.5)],
+  keeper:[segment('watch',IDOL.acquire),segment('charge',IDOL.windup),segment('fire',IDOL.recoil),
+    segment('flight',1.24),segment('stunned',IDOL.stun),segment('recover',IDOL.rest)],
   moa:[{state:'patrol',frames:180,speed:1.45},{state:'idle',frames:36,speed:0},{state:'squawk',frames:99,speed:0},{state:'windup',frames:38,speed:0},{state:'peck',frames:22,speed:0},{state:'recover',frames:54,speed:0}],
 };

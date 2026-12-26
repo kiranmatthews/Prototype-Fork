@@ -11,8 +11,8 @@ function enemyLab(): CustomLevelData {
     { id: 70, nm: 'Training wharf', editorOnly: true },
     { id: 80, nm: 'Lagoon and landmarks', editorOnly: true },
   ];
-  const end = 476;
-  const deck = bayBoardwalk([[0,0,9],[0,0,-end]], 12, 'The training wharf', 70);
+  const end = 652;
+  const deck = bayBoardwalk([[0,0,9],[0,0,-557]], 12, 'The training wharf', 70);
   components.push({...deck, seed: 898, rails:false, supportBaseY:-4.5, baySpacing:5.6});
   components.push({ t:'pit', p:[0,-3.35,-end/2], s:[65,.7,end+50], invisible:true, nm:'Below the pier', grp:70 });
 
@@ -91,26 +91,61 @@ function enemyLab(): CustomLevelData {
   // Both ends of the leap lie beyond the gunwales. The back just clears
   // the planks at the apex, and the spout is in open water at either end.
   enemy('leaper',456,0,{p:[0,1.32,-456],range:8.6,amp:4.42,cycle:2.7});
-  components.push({t:'gate',p:[0,0,-469],grp,nm:'End of the wharf'});
+  station(472,'Ride and roll');
+  // Stay on the planks to pass either lesson. The ramp gives a short
+  // run-up to the moving spine for players practising a grind catch.
+  // Leave the two grindable approach edges outside the centre catch.
+  components.push({t:'ramp',p:[0,0,-481],w:5.5,len:5,rise:1.1,tex:'plank',grp,nm:'Spine approach'});
+  components.push({t:'platform',p:[0,.55,-484.6],s:[5.5,1.1,2.4],tex:'plank',grp,nm:'Jump onto the spine'});
+  components.push({t:'grindosaurus',p:[0,0,-491],yaw:90,range:2.35,speed:1.5,coverage:.65,grp,nm:'Grindosaurus'});
+  for(const d of [488,490,492,494])components.push({t:'wumpa',p:[0,3.17,-d],grp,nm:'Spine line'});
+  components.push({t:'vertramp',p:[0,.04,-521],vkind:'half',len:23,w:3.25,rise:2.75,
+    tex:'pavement',color:'#78c5cf',grp,nm:'Rolling lane'});
+  components.push({t:'angryball',p:[0,.04,-521],w:3.25,rise:2.75,amp:2.85,radius:.8,
+    range:12,speed:7,grp,nm:'Angry Ball'});
+  station(543,'Still waters');
+  // The ramps keep the swimming lane continuous at both ends. Outside
+  // walkways let players watch a complete circuit before taking the plunge.
+  for (const side of [-1,1]) {
+    const x=side*4.95;
+    components.push({...bayBoardwalk([[x,0,-557],[x,0,-582]],2.1,'Poolside',70),
+      rails:false,seed:903,supportBaseY:-4.5,baySpacing:5});
+  }
+  components.push({t:'platform',p:[0,-3.3,-569.5],s:[7.8,1,25],tex:'pavement',grp,nm:'Pool floor'});
+  for(const side of [-1,1]) components.push({t:'ramp',p:[0,-2.8,-569.5+side*9.5],
+    yaw:side===1?180:0,w:7.8,len:6,rise:2.8,tex:'pavement',grp,nm:'Pool ramp'});
+  components.push({t:'mesh',p:[0,-.24,-569.5],vertices:[-3.9,0,-12.1,3.9,0,-12.1,3.9,0,12.1,-3.9,0,12.1],
+    indices:[0,2,1,0,3,2],solid:false,vert:false,materialStyle:'water',swimDepth:3,
+    opacity:.65,tex:'solid',color:'#2babc7',grp,nm:'Training pool'});
+  enemy('skimmer',569.5,0,{p:[0,-.24,-569.5],range:2.82,speed:2.7,aloft:true});
+  trail(569.5,0,1.35);
+  components.push({...bayBoardwalk([[0,0,-582],[0,0,-end]],12,'Last pier',70),
+    rails:false,seed:899,supportBaseY:-4.5,baySpacing:5.6});
+
+  station(590,'Look back and return fire');
+  enemy('shade',604,-1,{range:9,speed:6.75});
+  enemy('keeper',630);
+  trail(625,-2.65);
+  components.push({t:'gate',p:[0,0,-645],grp,nm:'End of the wharf'});
 
   // Offset headlands leave open water beside the marlin and keep every
   // player approach clear. These are existing full-resolution scenery assets.
-  for(let i=0;i<17;i++){
+  for(let i=0;i<25;i++){
     const side=i%2?1:-1, x=side*(14+i%3*2.6), z=5-i*27, height=5.3+i%4*.83;
     components.push(bayProp('sunnycliff',[x,-4.6,z],[14,height,17],i*39,'Sandstone islet'));
     components.push(...bayPalm([x,.7*height-4.15,z],.95+i%4*.12,side<0?15:160));
     components.push(bayProp('sunnyhibiscus',[x-side*3,.72*height-4.35,z+1.5],[4.6,3.8,4.4],i*27,'Flowering ledge'));
     if(i%3===0)components.push(bayProp('sunnycliff',[-side*32,-6,z-8],[19,20+i%5,21],i*51,'Distant sea stack'));
   }
-  components.push(bayProp('baytownmatte',[0,-6,-549],[220,72,.02],0,'Town beyond the finish'));
+  components.push(bayProp('baytownmatte',[0,-26,-end-73],[220,72,.02],0,'Town beyond the finish'));
   return {
     v:1, name:'Enemy Lab', spawn:[0,.12,0], killY:-12, components, groups,
     sky:'coast', jungleStyle:'painterly', jungleDepthFade:false, keepPlayFog:true,
     atmosphere:{...BAY_ATMOSPHERE,fogNear:53,fogFar:156,drawDistance:185},
     cameraRig:{camHeight:5.1,camDist:7.65,camPitch:22.5,camFov:58}, cameraLookAhead:5,
-    ocean:{look:'sunny-beach',geometryVersion:2,p:[-85,-3.1,-233],length:650,seaward:1,width:210,overlap:8,
+    ocean:{look:'sunny-beach',geometryVersion:2,p:[-85,-3.1,-298],length:760,seaward:1,width:210,overlap:8,
       longitudinalSegments:120,lateralSegments:72,sourceCoordinates:'three',shoreGeometry:'ground',
-      shore:[[0,325,1,0],[0,160,1,0],[0,0,1,0],[0,-160,1,0],[0,-325,1,0]],extendTails:true},
+      shore:[[0,380,1,0],[0,190,1,0],[0,0,1,0],[0,-190,1,0],[0,-380,1,0]],extendTails:true},
   };
 }
 export const ENEMY_LAB_LEVEL=enemyLab();

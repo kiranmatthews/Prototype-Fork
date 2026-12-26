@@ -41,6 +41,9 @@ export class EnemyMind {
   pitch = 0;
   blades = 0;
   radius = 0;
+  pathPhase = 0;
+  pathDirection = 1;
+  hoverFrom = 1.1;
   blockedSpin?: object;
   bowling = false;
   noticed = false;
@@ -82,7 +85,7 @@ export function sees(e: Enemy, world: World, range: number, height = 2.4, eye = 
     !world.projectilePathBlocked(from.copy(p).setY(p.y + eye), to.copy(player).setY(player.y + .7));
 }
 
-function withinPost(e: Enemy, point: THREE.Vector3, radius = (e.x1 - e.x0) * .5): void {
+export function withinPost(e: Enemy, point: THREE.Vector3, radius = (e.x1 - e.x0) * .5): void {
   const home = e.homePosition!, d = distanceXZ(point, home);
   if (d > radius) {
     point.x = lerp(home.x, point.x, radius / d);
@@ -135,6 +138,10 @@ export function deflectSpin(e: Enemy, token: object): boolean {
     e.touchHurt = false;
   }
   return true;
+}
+
+export function shellTuck(state: string, time: number): number {
+  return state === 'tuck' ? ease(time / .13) * (1 - ease((time - .59) / (BEATS.ironback.tuck - .59))) : 0;
 }
 
 export function stepIronback(e: Enemy, dt: number): void {
@@ -280,9 +287,9 @@ export function stepHunter(e: Enemy, world: World, dt: number): void {
   e.touchHurt = e.state !== 'recover' && e.state !== 'return';
 }
 
-export function diveHeight(state: string, time: number): number {
+export function diveHeight(state: string, time: number, from: number = BEATS.diver.height): number {
   const t = BEATS.diver;
-  if (state === 'lock') return t.height + .34 * ease(time / t.lock);
+  if (state === 'lock') return lerp(from, t.height + .34, ease(time / t.lock));
   if (state === 'drop') return lerp(t.height + .34, .36, clamp(time / t.drop, 0, 1) ** 2);
   if (state === 'impact') return .36;
   if (state === 'lift') return lerp(.36, t.height, ease(time / t.lift));
@@ -321,17 +328,33 @@ export function stepDiver(e: Enemy, world: World, dt: number): void {
   const old = p.y;
   const landing = e.state === 'impact' ? 1 : e.state === 'drop' ? clamp(e.stateT / t.drop, 0, 1) ** 2 :
     e.state === 'lift' ? 1 - ease(e.stateT / t.lift) : 0;
-  p.y = lerp(e.baseY, m.target.y, landing) + diveHeight(e.state, e.stateT);
+  p.y = lerp(e.baseY, m.target.y, landing) + diveHeight(e.state, e.stateT, m.origin.y-e.baseY);
   e.vy = dt && e.state === 'drop' ? (p.y - old) / dt : 0;
   e.stompKill = e.state === 'impact';
   e.spinKill = e.meleeKill = e.state !== 'drop';
   e.touchHurt = e.state !== 'impact' && e.state !== 'lift';
 }
 
+/** The chest-height sight line can pass cleanly under a low ceiling.
+ * Trace the crown along the arc before showing a landing mark. Four
+ * chords miss the parabola by at most 14 cm, added back as clearance. */
+function clearJump(e: Enemy, world: World): boolean {
+  const {origin, target} = e.mind;
+  const crown = 1.90;
+  from.copy(origin).y += crown;
+  for (let step = 1; step <= 4; step++) {
+    const u = step / 4;
+    to.lerpVectors(origin, target, u).y += crown + .14 + 9 * u * (1 - u);
+    if (world.projectilePathBlocked(from, to)) return false;
+    from.copy(to);
+  }
+  return true;
+}
+
 export function stepPouncer(e: Enemy, world: World, dt: number): void {
   const t = BEATS.pouncer, m = e.mind, p = e.group.position;
   e.stateT += dt;
-  if (e.state === 'watch' && dt && e.stateT > .38 && sees(e, world, 9)) {
+  if (e.state === 'watch' && dt && !m.cooldown && e.stateT > .38 && sees(e, world, 9)) {
     m.origin.copy(p);
     m.target.copy(world.playerPos).addScaledVector(m.playerVelocity, .24).setY(e.baseY);
     withinPost(e, m.target);
@@ -339,7 +362,8 @@ export function stepPouncer(e: Enemy, world: World, dt: number): void {
     // Shorten a bad landing along the same bearing instead of snapping home.
     while (distanceXZ(p, m.target) > .2 && !openGround(e, world, m.target, .36)) m.target.lerp(p, .22);
     if (distanceXZ(p, m.target) <= .2) m.target.copy(p);
-    enter(e, 'crouch');
+    if (clearJump(e, world)) enter(e, 'crouch');
+    else m.cooldown = .22;
   } else if (e.state === 'crouch') {
     face(e, m.target, dt);
     m.warning = ease(e.stateT / t.gather);

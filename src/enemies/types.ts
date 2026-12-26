@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 export const ENEMY_KINDS = [
   'grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa', 'carrier', 'leaper',
   'snapper', 'ironback', 'burrower', 'hunter', 'mortar', 'diver', 'sweeper', 'pouncer',
+  'skimmer', 'shade', 'keeper',
 ] as const;
 export type EnemyKind = typeof ENEMY_KINDS[number];
 export const ENEMY_LEGS = ['frontLeft','frontRight','hindLeft','hindRight'] as const;
@@ -27,7 +28,7 @@ export interface EnemyNodeBinding {
 export type EnemyNodeMap = Partial<Record<EnemyNodeRole,string | EnemyNodeBinding>>;
 export interface EnemyVisualOptions {
   /** Costume/theme only; gameplay kind and takedown rules stay independent. */
-  appearance?: "tribal";
+  appearance?: "tribal" | "grindosaurus";
   /** Files are baked to metres, Y-up, forward +Z before runtime loading. */
   url?: string;
   /** Optional alternate carcass path; false for custom non-crab art/fixtures. */
@@ -70,8 +71,6 @@ export interface EnemyAnimationFrame {
   aimPitch?: number;
   /** Normalized blade travel, shared with the live collision disc. */
   blades?: number;
-  /** Locked world-space aim, also used by the moving landing markers. */
-  attackTarget?: THREE.Vector3;
   /** Optional cycle [0,1); otherwise the active walk clip supplies the phase. */
   gaitPhase?: number;
   /** Current animated contacts are preserved through procedural deformation. */
@@ -81,7 +80,7 @@ export interface EnemyVisualDiagnostics {
   kind: EnemyKind;
   status: 'loading' | 'ready' | 'error' | 'disposed';
   url: string;
-  appearance?: "tribal";
+  appearance?: "tribal" | "grindosaurus";
   carcass?: { url: string; status: "loading" | "ready" | "error" | "disposed"; error?: string };
   error?: string;
   clips: string[];

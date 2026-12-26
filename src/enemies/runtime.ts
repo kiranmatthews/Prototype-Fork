@@ -5,18 +5,19 @@ import { sampleFrogHop } from './frogHop';
 import { createFrogKick } from './frogRig';
 import { BULL } from './bull';
 import { ENEMY_ROSTER } from './catalog';
-import { paintEnemy } from './livery';
+import { IDOL, SHADE } from './specialists';
+import { lightIdol, markEnemy, paintedPart, paintEnemy } from './livery';
 import { hunterArms, snapperArms } from './attacks';
-import { BEATS, bladeTravel } from './tactics';
+import { BEATS, bladeTravel, shellTuck } from './tactics';
 import { createMoaVisual } from './moa';
 import {createCarrierVisual} from './carrierVisual';
-import {createLeaperVisual} from './leaperVisual';
+import {createLeaperVisual, createSkimmerVisual} from './leaperVisual';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { AssetCache, disposeTextures } from '../assetLifetime';
 import { sceneryLoads } from '../assetLoadQueue';
-import { sampleEnemyElasticity, enemyElasticPulse, sampleTurtleShellBounce, TURTLE_SHELL_BOUNCE, TRIBAL_GUARDIAN_ELASTICITY_PROFILE } from './elasticity';
+import { ENEMY_ELASTICITY_PROFILES, sampleEnemyElasticity, enemyElasticPulse, sampleTurtleShellBounce, TURTLE_SHELL_BOUNCE, TRIBAL_GUARDIAN_ELASTICITY_PROFILE } from './elasticity';
 import {ENEMY_MOTION,enemyWalkRate,enemyGlance,ease,createEnemyPoseBlend} from './motion';
 import { ENEMY_LEGS, type EnemyAnimationFrame, type EnemyKind, type EnemyLeg,
   type EnemyNodeBinding, type EnemyNodeMap, type EnemyNodeRole, type EnemyVisual,
@@ -95,6 +96,12 @@ const assets=new AssetCache<string,EnemyAsset>(async (url,_dependency,wanted)=>{
   markShared(gltf.scene);
   return {scene:gltf.scene,animations:gltf.animations};
 },disposeAsset);
+
+/** Rigid actors use the same model cache, render queue and release policy. */
+export function acquireEnemyModel(url:string) {
+  const lease=assets.acquire(url);
+  return { ready:lease.promise.then(asset=>asset.scene), release:lease.release };
+}
 
 function resolveNodes(model:THREE.Object3D,mapping:EnemyNodeMap):BoundNodes {
   const result:BoundNodes={};
@@ -198,18 +205,22 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   if(kind==='moa')return createMoaVisual(options.url);
   if(kind==='carrier')return createCarrierVisual(options.url);
   if(kind==='leaper')return createLeaperVisual(options.url);
+  if(kind==='skimmer')return createSkimmerVisual(options.url);
   const motionKind=kind;
   const tribal=kind==='hunter'||kind==='grunt'&&options.appearance==='tribal';
-  const bull=kind==='charger';
+  const bull=kind==='charger', riding=options.appearance==='grindosaurus';
   const {rig,start:startState}=ENEMY_ROSTER[kind];
   const group=new THREE.Group();group.name=`Enemy_${kind}`;
   // Static artwork sizing stays outside animation bindings and gameplay resets.
   const artwork=new THREE.Group();artwork.name=`Enemy_${kind}_Artwork`;
-  artwork.scale.setScalar(tribal ? TRIBAL_GUARDIAN.artworkScale : bull ? 2*BULL.sizeMultiplier :
+  artwork.scale.setScalar(kind==='keeper' ? 2.42 : riding ? 2.77 : tribal ? TRIBAL_GUARDIAN.artworkScale : bull ? 2*BULL.sizeMultiplier :
     kind==='sweeper' ? 1.64 : kind==='burrower' ? 1.8 : kind==='snapper' ? 2.24 : 2);
   group.add(artwork);
   const body=new THREE.Group();body.name=`Enemy_${kind}_Aim`;artwork.add(body);
   const modelMount=new THREE.Group();modelMount.name=`Enemy_${kind}_ModelMount`;body.add(modelMount);
+  const flame = new THREE.Vector3(), gesture = new THREE.Vector4();
+  const livery = riding?'grindosaurus':kind;
+  if(kind==='keeper')modelMount.position.y=.454;
   const url=options.url??`${import.meta.env.BASE_URL}enemies/${tribal?'tribal-guardian':rig}.glb`;
   const diagnostic:EnemyVisualDiagnostics={kind,status:'loading',url,appearance:options.appearance,clips:[],activeClip:null,
     mappedNodes:{},skinnedMeshes:0,meshes:0,animationTime:0,gaitPhase:0,state:startState};
@@ -281,6 +292,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     modelMount.add(model);
     muzzle=nodes.barrel?barrelTip(nodes.barrel.node):null;
     const materialCopies=new Map<THREE.Material,THREE.Material>();
+    const markedCopies=new Map<THREE.Material,THREE.Material>();
     group.traverse(object=>{
       const mesh=object as THREE.SkinnedMesh;if(!mesh.isMesh)return;
       diagnostic.meshes++;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -296,10 +308,14 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
         mesh.boundingSphere=reach.clone();mesh.frustumCulled=reach.radius>0;
       }
       const copy=(source:THREE.Material):THREE.Material=>{
-        let result=materialCopies.get(source);if(result)return result;
+        const marked=paintedPart(livery,mesh.name);
+        const copies=marked?markedCopies:materialCopies;
+        let result=copies.get(source);if(result)return result;
         result=source.clone();result.userData.shared=false;
-        paintEnemy(result,kind);
-        materialCopies.set(source,result);instanceMaterials.add(result);
+        if(kind==='keeper')lightIdol(result,flame);
+        else paintEnemy(result,livery);
+        if(marked)markEnemy(result,livery,gesture);
+        copies.set(source,result);instanceMaterials.add(result);
         const emissive=result as THREE.MeshStandardMaterial;
         if(emissive.emissive)materialRest.set(result,{emissive:emissive.emissive.clone(),intensity:emissive.emissiveIntensity??1});
         return result;
@@ -413,6 +429,25 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   }
   function customPose(frame:EnemyAnimationFrame,dt:number):void {
     const t=frame.stateTime;
+    // Warning, lateral gaze, shutter / impact, throat inflation.
+    gesture.set(frame.alive?frame.warning??0:0,0,0,0);
+    if(kind==='keeper'){
+      // The stone casting rocks about its base. Clear the deck under the
+      // leading edge and leave the world-space collision transform alone.
+      const profile=ENEMY_ELASTICITY_PROFILES.keeper;
+      const stunned=frame.state==='stunned', fire=frame.state==='fire';
+      const load=frame.state==='charge'?ease(t/IDOL.windup):fire?1-ease(t/.075):0;
+      const hit=stunned?enemyElasticPulse(t,.63)*profile.landing:fire?enemyElasticPulse(t,IDOL.recoil)*profile.rebound:0;
+      const ring=stunned?ease(t/.11)*(1-ease((t-IDOL.stun+.36)/.36)):0;
+      const pitch=frame.alive?.095*load*profile.anticipation-.17*hit+.132*ring:
+        .32*enemyElasticPulse(deathTime,frame.flung?.45:.12)*profile.defeat;
+      const roll=frame.alive?.085*ring*Math.sin(t*9)+.046*enemyElasticPulse(.25-(frame.guardRecoil??0),.25):0;
+      body.rotation.set(pitch,0,roll);
+      body.position.y=.36*Math.abs(Math.sin(pitch))+.315*Math.abs(Math.sin(roll));
+      const awake=!frame.alive||stunned?0:frame.state==='recover'?.36+.64*ease(t/IDOL.rest):1;
+      flame.set(awake*(.98+1.45*load),awake*(.095+2.85*load*load),frame.time);
+      return;
+    }
     if(!frame.alive){
       if(tribal)return; // The imported fall owns the articulated defeat pose.
       if(rig==='turtle'&&(frame.state==='shell'||frame.state==='shell-flung')){
@@ -434,6 +469,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       const duration=frame.flung?.45:.12;
       const pulse=enemyElasticPulse(deathTime,duration);
       if(rig==='spinner'||rig==='floater'){
+        gesture.z=1;
         // Coast forward to a whole revolution, then leave a neutral rest
         // pose. A killed rotor must never reverse or tick forever in a fling.
         const u=ease(deathTime/duration);
@@ -521,10 +557,25 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
         nodes.head.node.position.z-=.115*peek;
         rotate(nodes.head,.17*peek);rotate(nodes.head,.24*peek*gaze,'y');
       }
+      if(riding){
+        // The rider's line stays level. The neck leads the pivot while
+        // the walking clip and the planted-foot solver keep their phase.
+        const turn=frame.state==='turn'?Math.sin(Math.PI*ease(t/.46)):0;
+        rotate(nodes.head,.47*turn,'y');rotate(nodes.head,-.23*turn);
+        rotate(nodes.tail,-.54*turn,'y');rotate(nodes.torso,.075*turn,'z');
+        if(nodes.head)nodes.head.node.position.z+=.045*turn;
+      }
       if(kind==='ironback'){
-        const tucked=frame.state==='tuck'?ease(t/.13)*(1-ease((t-.59)/.26)):0;
-        if(nodes.head)nodes.head.node.position.z-=.19*tucked+.033;
-        rotate(nodes.head,.22*tucked);
+        const tucked=shellTuck(frame.state,t);
+        gesture.z=ease((frame.guardRecoil??0)/BEATS.parry);
+        if(nodes.head)nodes.head.node.position.z-=.285*tucked+.033;
+        if(nodes.torso)nodes.torso.node.position.y-=.067*tucked;
+        rotate(nodes.head,.38*tucked);
+        for(const leg of ['frontLeft','frontRight'] as const){
+          const [upper,lower]=legRoles(leg);
+          rotate(nodes[upper],-.17*tucked);
+          rotate(nodes[lower],.23*tucked);
+        }
         rotate(nodes.torso,.065+.085*tucked);
         rotate(nodes.torso,.1*tucked*Math.sin(t*26)*(1-ease(t/.55)),'z');
       }
@@ -551,7 +602,12 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       const heavy=kind==='pouncer'?1.35:1;
       const pitch=(.10*load-.14*kick+.045*tuck+.09*reach+.065*land)*heavy;
       if(kind==='pouncer'){
-        rotate(nodes.jaw,.26*load+.39*land);
+        const inhale=frame.state==='crouch'?ease(t/BEATS.pouncer.gather):
+          frame.state==='leap'?1-ease(t/.18):0;
+        gesture.x=inhale;
+        gesture.w=inhale-.21*land+.08*breath;
+        rotate(nodes.head,-.19*inhale+.12*land);
+        if(nodes.head)nodes.head.node.position.y+=.025*inhale-.04*land;
         if(nodes.torso)nodes.torso.node.position.y-=.045*load+.045*land;
       }
       // Move the pelvis inside the rig. Contact correction below keeps all
@@ -570,13 +626,27 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       // Counter-rotate the face; the eyes lead the arc while the torso pitches.
       rotate(nodes.head,-pitch*.65-.045*load+.035*tuck-.035*land);
     }else if(rig==='floater'){
-      const speed=frame.state==='impact'?0:frame.state==='drop'?29:frame.state==='lock'?19:
+      const locked=frame.state==='frozen';
+      const shut=locked||frame.state==='impact';
+      const blink=Math.max(0,1-Math.abs((frame.time+.5)%3.39-2.12)/.083);
+      const striking=frame.state==='follow'||frame.state==='drop'||frame.state==='swoop';
+      gesture.set(striking?1:frame.warning??0,gaze,shut?ease(t/.125):striking?0:blink,0);
+      const speed=locked?0:frame.state==='follow'?18:frame.state==='stir'?13:
+        frame.state==='impact'?0:frame.state==='drop'?29:frame.state==='lock'?19:
         frame.state==='swoop'?14:frame.state==='bank'?16:8;
-      rotorSpeed+=(speed-rotorSpeed)*(1-Math.exp(-dt*8));
+      rotorSpeed+=(speed-rotorSpeed)*(1-Math.exp(-dt*(locked?34:8)));
       rotorAngle=(rotorAngle+dt*rotorSpeed)%(Math.PI*2);
       rotate(nodes.rotor,rotorAngle,'y');
-      rotate(nodes.torso,Math.sin(frame.time*1.6)*.045,'z');
-      if(frame.state==='swoop'){
+      if(kind!=='shade')rotate(nodes.torso,Math.sin(frame.time*1.6)*.045,'z');
+      if(kind==='shade'){
+        const wake=frame.state==='stir'?ease(t/SHADE.stir):0;
+        const lunge=frame.state==='follow'?ease(t/.34):0, freeze=locked?ease(t/.14):0;
+        const snap=locked?enemyElasticPulse(t,.35):0;
+        rotate(nodes.torso,.28*lunge-.17*wake-.27*freeze+.28*snap);
+        rotate(nodes.torso,.14*freeze+.08*Math.sin(frame.time*6)*(1-freeze),'z');
+        rotate(nodes.head,.41*freeze-.29*lunge-.24*snap);
+        rotate(nodes.head,(1-freeze)*gaze*.62+.3*wake*Math.sin(t*20),'y');
+      }else if(frame.state==='swoop'){
         const dive=Math.sin(Math.PI*Math.min(1,t/.8));
         rotate(nodes.torso,dive*.10);rotate(nodes.head,dive*.18);
       }else {
@@ -590,6 +660,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     }else if(rig==='sentry'){
       if(kind==='mortar')rotate(nodes.head,-(frame.aimPitch??.64));
       const charge=frame.state==='charge'?ease(t/(kind==='mortar'?.82:.55)):0;
+      gesture.x=charge;
       glow(charge);
       if(nodes.charge)nodes.charge.node.scale.multiplyScalar(1+charge*.10);
       if(nodes.barrel){
@@ -607,6 +678,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       rotorSpeed=active?3+6*ease(t/.28):9*(1-ease(t/.24));
       bladeAngle=(bladeAngle+dt*rotorSpeed)%(Math.PI*2);
       const extension=.2+.8*(frame.blades??bladeTravel(active,t));
+      gesture.x=extension;
       rotate(nodes.rotor??nodes.torso,bladeAngle,'y');
       for(const role of ['blade0','blade1','blade2','blade3'] as const){
         const blade=nodes[role];if(!blade)continue;
@@ -755,6 +827,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       return true;
     },
     getMuzzlePosition(target){
+      if(!disposed&&kind==='keeper'&&model){modelMount.localToWorld(target.set(0,-.142,.47));return true;}
       if(disposed||!muzzle||!nodes.barrel)return false;
       nodes.barrel.node.updateWorldMatrix(true,false);target.copy(muzzle).applyMatrix4(nodes.barrel.node.matrixWorld);return true;
     },
@@ -763,7 +836,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       mixer?.stopAllAction();currentAction=null;fadingActions.clear();restorePose(poses);rememberPose(animationPoses);
       for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
       turtleEyes?.setDefeated(false);body.visible=true;carcassModel?.removeFromParent();
-      body.rotation.set(0,0,0);if(rig==='turtle')body.position.y=0;phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
+      body.rotation.set(0,0,0);if(rig==='turtle'||kind==='keeper')body.position.y=0;phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
       diagnostic.activeClip=null;diagnostic.animationTime=diagnostic.gaitPhase=0;
       diagnostic.gaitHz=diagnostic.playbackRate=0;diagnostic.plantedFeet=undefined;
       lastFrame={kind,state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:rig!=='floater',alive:true,flung:false};

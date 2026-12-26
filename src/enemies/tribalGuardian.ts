@@ -10,9 +10,11 @@ export const isTribalGuardian = (enemy: Pick<Enemy, "kind" | "visual">): boolean
 export function stepTribalGuardian(enemy: Enemy, dt: number): void {
   enemy.stateT += dt;
   const along = enemy.axis === 'z' ? 'z' : 'x';
-  if (enemy.state !== 'turn') {
+  if (enemy.x0 === enemy.x1) {
+    enemy.group.position[along] = enemy.x0;
+  } else if (enemy.state !== 'turn') {
     enemy.group.position[along] += enemy.dir * enemy.speed * dt;
-    if (enemy.x1 > enemy.x0 && (enemy.group.position[along] >= enemy.x1 || enemy.group.position[along] <= enemy.x0)) {
+    if (enemy.group.position[along] >= enemy.x1 || enemy.group.position[along] <= enemy.x0) {
       enemy.group.position[along] = THREE.MathUtils.clamp(enemy.group.position[along], enemy.x0, enemy.x1);
       enemy.dir = enemy.group.position[along] >= enemy.x1 ? -1 : 1;
       enemy.state = 'turn'; enemy.stateT = 0;

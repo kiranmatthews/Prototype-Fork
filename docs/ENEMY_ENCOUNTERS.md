@@ -1,6 +1,8 @@
 # Enemy encounters
 
-Open **M → MENU → Enemy Lab** for the training wharf. There are 19 selectable enemy types and a Tribal Guardian variant. K and L move between checkpoints. With debug controls visible, the lower-left card shows the next enemy, its current state and the counter. M hides both the card and the debug tabs. The wharf is a practice level outside the campaign. You can finish it with every enemy still alive.
+Open **M → MENU → Enemy Lab** for the training wharf. The editor offers 25 opponents. There are 22 enemy types, the Tribal Guardian variant and two skating encounters. K and L move between checkpoints. With debug controls visible, the lower-left card shows the next enemy, its current state and the counter. M hides both the card and the debug tabs. The wharf is a practice level outside the campaign. You can finish it with every enemy still alive.
+
+The default controls are **Space** to jump, **F** to spin, **Q** to crouch or slide while running, and **E** to grind. Hit a checkpoint box to activate it. A crate can break an enemy’s line of sight. Moving behind a crate after a mortar locks its target will still leave you in the blast if you stay inside its ring.
 
 ## What a player learns
 
@@ -13,6 +15,9 @@ Open **M → MENU → Enemy Lab** for the training wharf. There are 19 selectabl
 | 306 m | Read weapon height and extension separately | Wait for Brass Whirler to fold. Jump Razor Reel’s low pass, crouch on its high pass, or spin the folded hub between passes. |
 | 353 m | Use cover and anticipate where a shot will land | Line up the two left-hand crabs and spin the nearer one. Keep a box between you and Ember Sentry. Leave Cinder Mortar’s marked circle even if a box is in the way. |
 | 426 m | Watch what the enemy is carrying and what it will leave behind | Break Cargo Bot’s box and attack again, or approach from the flank. Read Harbour Marlin’s spout, then use the back near the apex. |
+| 472 m | Treat the body and its moving rail differently | Jump from the raised planks and hold Grind over the spine. Stay on to the end. Spin Angry Ball, land on its crown or dodge when it brakes. |
+| 543 m | Read a swimming attack from above the waterline | Watch Ripplefin from either dry walkway. When the sail stands up, leave the broken ring or jump out of the water and spin. |
+| 590 m | Use facing, then turn a shot against the shooter | Face Hushwing to stop it. Turn away to draw it closer. Spin the idol’s ringed ember back, then hit the dark-eyed idol with a fresh attack. |
 
 The [design bible](GAMEPLAY_DESIGN_BIBLE.md#xv10-enemy-vocabulary-from-srclevelts-and-srcenemies) lists engine names, timings and contact sizes. Counter hints also appear beside the enemy selector in the editor and in the [motion studio](../tools/enemies/motion-review.html).
 
@@ -28,10 +33,26 @@ The reference set is the project’s [developer evidence](crate-bible/DEVELOPER_
 | Crash 3, [Tomb Wader](crate-bible/data/c3-20-tomb-wader.json) and [Future Frenzy](crate-bible/data/c3-19-future-frenzy.json) | Shields limit attack direction. An active machine can temporarily deny a lane. | Cargo Bot’s shield is the crate it carries. Snapper guards its front with both claws. Both whirling machines physically retract their blades. |
 | Crash 4, [Rude Awakening](crate-bible/data/c4-1-1-rude-awakening.json) and [Snow Way Out](crate-bible/data/c4-6-1-snow-way-out.json) | Lined-up enemies, timed drops, guarded tops and crossing fire change where a player wants to stand. | The wharf offers an optional bowling line. Plummet marks a drop, Ironback invites a stomp and Sentry aims through a clear lane. |
 | Crash 4, [Draggin’ On](crate-bible/data/c4-4-2-draggin-on.json) and [Paul Yan on converting hazards](https://press-start.com.au/features/2020/06/23/crash-4-interview-retro-mode-doctor-neo-cortex-quantum-masks/) | A propagating wave asks for timing, while a converted enemy can open a route. | The toad’s ring has a safe wake after the front passes. A defeated shell can be kept for height or spent as a projectile. |
+| Crash 2, [The Eel Deal](crate-bible/data/c2-10-the-eel-deal.json) and Crash 3, [Makin’ Waves](crate-bible/data/c3-05-makin-waves.json) | A looping hazard crosses the line at a different angle on each pass. Water limits the moves that can answer it. | Ripplefin traces a figure eight. The sail and mark give a swimmer time to jump. An air spin can turn that escape into a takedown. |
+| Crash 4, [Crash Compactor](crate-bible/data/c4-2-2-crash-compactor.json) and [Jetboard Jetty](crate-bible/data/c4-3-3-jetboard-jetty.json) | A helmet changes the safe side of an attack. A large enemy can turn the surrounding threats into part of its counter. | Bristleback punishes a stomp, Ironback rewards it. The idol’s own shot opens its armour. One return and a second, deliberate hit finish the encounter. |
+
+The [archetype tally](crate-bible/GEOMETRY_STATS.md#archetype) gives useful coverage targets. The number in parentheses counts observations in that sample. Use the table to pick a different decision for the next encounter.
+
+| Design question | Observed categories | First options to try |
+| --- | --- | --- |
+| Where will the lane be open? | Static (88), one-axis patrol (83), loop (7) | Moa, Coral Crab, Ripplefin |
+| Which side or moment is safe? | Shielded or armoured (66), ambusher (34) | Cargo Bot, Reef Snapper, Ironback, Sandspine |
+| Do I go high, low or around? | Flier (61), hopper (12), swimmer (5) | Violet Watcher, Plummet, Razor Reel, Spring Frog, Harbour Marlin |
+| Can I shake it or bait a miss? | Chaser (16), pursuer (5), charger (3) | Trail Hunter, Hushwing, Angry Ball, Russet Bull |
+| Can I use cover or return an attack? | Projectile (34), mini-boss (2) | Ember Sentry, Cinder Mortar, Ember Idol |
+
+Other platformers offer useful checks on how those choices feel. Super Mario’s shell interactions reward lining up the next target. Its gaze-sensitive pursuers put the player’s facing under direct control of the encounter. Donkey Kong Country’s timed patrols show why a short, repeatable route is useful on a fast approach. Sonic’s mechanical enemies show the value of an obvious exposed side at speed. Here the turn, guard, open blade, raised sail and dark eye sockets carry information even with audio muted.
 
 ## Placing and testing one encounter
 
-Use `t: 'enemy'` with a `foe` from [the roster](../src/enemies/catalog.ts). The editor uses the same defaults as the level loader. A lane uses `range` on either side of the post. A 90° yaw puts it along Z. For Hunter and Thunder Toad, `range` is the radius around the original post. The editor preserves this post on export even after a pursuit or jump. Stationary attacks use their own sight and reach.
+Use `t: 'enemy'` with a `foe` from [the roster](../src/enemies/catalog.ts). The editor uses the same defaults as the level loader. A lane uses `range` on either side of the post. A 90° yaw puts it along Z. For Trail Hunter, Hushwing and Thunder Toad, `range` is the radius around the original post. Place Ripplefin at the waterline with space for a loop of radius `range` along the patrol axis and 43% of that radius crosswise. The editor preserves this post on export even after a pursuit or jump. Stationary attacks use their own sight and reach.
+
+The two board opponents have their own component types. Give `grindosaurus` a straight approach to its moving rail and an exit past both patrol extremes. Match `angryball` to a halfpipe with the same width, rise, floor and orientation. Its `amp` sets its starting offset along that curved surface. Both have their own buttons under FOES.
 
 1. Place one actor with a visible approach and a safe way to practise the response. For a board line, test it at actual riding speed. Check the first sightline again after a checkpoint restart.
 2. Establish the tell, the commitment and the recovery. Step across a marked line late. The attack should finish where it committed. Break sight before a chase and during one. Try fleeing beyond the leash.
@@ -41,9 +62,9 @@ Use `t: 'enemy'` with a `foe` from [the roster](../src/enemies/catalog.ts). The 
 
 ## Implementation map
 
-- [Tactics](../src/enemies/tactics.ts) owns perception, lead estimates, committed targets and the new state machines. [Level](../src/level.ts) advances them on the simulation clock and owns world collisions and rewards.
+- [Tactics](../src/enemies/tactics.ts) owns perception, lead estimates, committed targets and the new state machines. [Pool, pursuit and return-fire behaviours](../src/enemies/specialists.ts) and [board opponents](../src/enemies/board.ts) handle their special movement. [Level](../src/level.ts) advances them on the simulation clock and owns world collisions and rewards.
 - [Combat](../src/enemies/combat.ts) separates harmful contact, the stomp surface, the attackable silhouette and active weapons. The hand, paired claws, bill and lowered bull muzzle follow the posed joints. [Player](../src/player.ts) decides the counter and gives priority to a genuine downward landing.
 - [Signals](../src/enemies/signals.ts) draws the warning and impact at the simulation target. Changing radius, breaks in the ring, pose and sound carry timing in addition to colour.
-- [Runtime](../src/enemies/runtime.ts), [attack poses](../src/enemies/attacks.ts) and [elasticity](../src/enemies/elasticity.ts) adapt the original full-detail Meshy and Tripo assets. Each instance owns its skeleton, poses and materials. [Variant colours](../src/enemies/livery.ts) preserve the painted values and texture detail. The variants reuse provider models and require no extra model downloads for the same source file.
+- [Runtime](../src/enemies/runtime.ts), [attack poses](../src/enemies/attacks.ts) and [elasticity](../src/enemies/elasticity.ts) adapt the original full-detail Meshy and Tripo assets. Skinned actors have independent skeletons and poses. Each variant has its own materials. [Variant colours](../src/enemies/livery.ts) preserve the painted values and texture detail. The stone and rolling skull use existing scenery meshes. Ripplefin shares the complete Harbour Marlin rig. Shared downloads are cached.
 - [Sound cues](../src/enemies/sounds.ts) follow simulated state changes and foot plants. The 17 original [Sound effects](../public/sfx/enemies/actions) are mono PCM at 24 kHz, trimmed and mixed for the specific gestures. The sound loader requests only the additional clips used on the course. The marlin’s bubbling warning lasts 28 frames. The mortar blast is heard from the landing point.
-- [Enemy Lab](../src/levels/enemy-lab.ts) is the playable fixture. `npm run check:enemies` covers the asset catalogue, actual rigs, timing, attacks, counterplay, equipment, rewards and resets. The [gameplay harness](../tools/enemies/gameplay-review.html) runs on the local QA origin at port 5291.
+- [Enemy Lab](../src/levels/enemy-lab.ts) is the playable fixture. `npm run check:enemies` covers the asset catalogue, actual rigs, timing, attacks, counterplay, equipment, rewards and resets. The [gameplay harness](../tools/enemies/gameplay-review.html) runs on the local QA origin at port 5291. It stages the same 25 choices on a supported approach. The [wharf run](../tools/test-enemy-wharf.mjs) uses real player inputs to check all nine stations, six launch timings for the moving spine, three swimming responses, the gaze and return-fire counters and an exit without any takedowns. Run it with `node tools/test-enemy-wharf.mjs`.

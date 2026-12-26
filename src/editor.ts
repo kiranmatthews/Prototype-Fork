@@ -1569,7 +1569,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       ...ENEMY_KINDS.map((kind):PalItem=>({
         label: `${ENEMY_NAMES[kind]} (${kind})`,
         thumbnail: enemyThumbnail(kind),
-        make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:kind,
+        make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'?0:.5),at.z],foe:kind,
           range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
         }),
       })),
@@ -1581,16 +1581,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       },
       {
         label: "Grindosaurus",
-        icon: (x) => {
-          x.fillStyle = "#4f9a56";
-          x.fillRect(2, 6, 14, 8);
-          x.strokeStyle = "#d8dde2";
-          x.lineWidth = 2;
-          x.beginPath();
-          x.moveTo(2, 5);
-          x.lineTo(16, 5);
-          x.stroke();
-        },
+        thumbnail: enemyThumbnail('grindosaurus'),
         make: (at) => ({
           t: "grindosaurus",
           p: [at.x, at.y, at.z],
@@ -1602,13 +1593,7 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
       },
       {
         label: "Angry Ball",
-        icon: (x) => {
-          x.fillStyle = "#d83d2a";
-          x.beginPath();
-          x.arc(9, 9, 6, 0, 7);
-          x.fill();
-          glyph(x, "•", "#fff099");
-        },
+        thumbnail: enemyThumbnail('angryball'),
         make: (at) => ({
           t: "angryball",
           p: [at.x, at.y, at.z],
@@ -9585,14 +9570,14 @@ export class Editor {
         (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
       if (!stationary) {
         num(
-          radial ? "chase radius" : fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
+          role.movement === "pool" ? "swim radius" : radial ? "chase radius" : fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
           (v) => (c.range = Math.max(0, v)),
         );
         if (!fish) num(
           "speed",
           () => c.speed ?? role.speed,
-          (v) => (c.speed = Math.max(0.5, v)),
+          (v) => (c.speed = Math.max(0, v)),
         );
       }
       if (fish) num("leap height", () => c.amp ?? LEAPER.depth, (v) => (c.amp = Math.max(1, v)));

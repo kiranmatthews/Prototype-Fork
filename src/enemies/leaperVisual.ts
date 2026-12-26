@@ -7,6 +7,8 @@ import { sceneryLoads } from '../assetLoadQueue';
 import { ENEMY_ELASTICITY_PROFILES, enemyElasticPulse } from './elasticity';
 import { LEAPER, leaperPitch } from './leaper';
 import { ease } from './motion';
+import { FIN } from './specialists';
+import { paintEnemy } from './livery';
 import type { EnemyAnimationFrame, EnemyVisual, EnemyVisualDiagnostics } from './types';
 
 /**
@@ -362,6 +364,91 @@ const FIRST = [0], LAST = [1], BOTH = [0, 1], FAT = [.8, 1.05, .72, .95, 1.15];
 
 /** How high it leaps where nobody says so. */
 const DRY = 4.6;
+
+/** The same harbour rig drives a different performance at the waterline.
+ * The dorsal fan opens before launch, then trails the accelerating body. */
+export function createSkimmerVisual(url?: string): EnemyVisual {
+  const file = (url ?? `${import.meta.env.BASE_URL}enemies/marlin.glb`).replace(/skimmer\.glb$/, 'marlin.glb');
+  const group = new THREE.Group(), body = new THREE.Group();
+  group.name = 'Enemy_skimmer'; body.name = 'Ripplefin'; group.add(body);
+  const diagnostics: EnemyVisualDiagnostics = {
+    kind: 'skimmer', status: 'loading', url: file, clips: ['Swim', 'Flare', 'Rush', 'Turn', 'Bonk', 'Flung'],
+    activeClip: null, mappedNodes: {}, skinnedMeshes: 0, meshes: 0, animationTime: 0, gaitPhase: 0, state: 'swim',
+  };
+  group.userData.enemyVisual = diagnostics;
+  const ink = painted('Ripplefin'), pose = {...CALM}, from = {...CALM};
+  paintEnemy(ink, 'skimmer');
+  const lease = models.acquire(file), profile = ENEMY_ELASTICITY_PROFILES.skimmer;
+  let rig: Rig | undefined, disposed = false, beat = 0, state = 'swim', since = 1;
+  const ready = lease.promise.then(model => {
+    if (disposed) return;
+    rig = new Rig(model);
+    rig.mesh.material = ink;
+    rig.addTo(body);
+    rig.pose(pose, beat);
+    diagnostics.status = 'ready';
+    diagnostics.skinnedMeshes = diagnostics.meshes = 1;
+    diagnostics.mappedNodes = { torso: 'chest', head: 'head', jaw: 'jaw', tail: 'tail' };
+  }).catch(error => {
+    if (disposed) return;
+    diagnostics.status = 'error'; diagnostics.error = String(error);
+    group.userData.assetError = true;
+  });
+  return {
+    group, body, ready, diagnostics, getMuzzlePosition: () => false,
+    update(dt, frame) {
+      if (disposed) return;
+      const next = frame.alive ? frame.state : frame.flung ? 'flung' : 'bonk';
+      if (next !== state) { state = next; since = 0; Object.assign(from, pose); }
+      since += dt;
+      const t = frame.stateTime;
+      diagnostics.state = frame.state; diagnostics.animationTime += dt;
+      diagnostics.activeClip = state === 'return' || state === 'recover' ? 'Turn' : state[0].toUpperCase() + state.slice(1);
+      Object.assign(pose, CALM);
+      if (!frame.alive) {
+        if (frame.flung) flungPose(pose, Math.min(27, since * 60));
+        else bonkPose(pose, since * 60, -Math.sin(group.rotation.y), .32);
+        beat = Math.min(since, frame.flung ? .45 : .12);
+      } else {
+        const rush = state === 'rush', rest = state === 'recover';
+        const up = state === 'flare' ? ease(t / FIN.warning) : rush ? 1 - ease(t / .19) : 0;
+        const dash = rush ? Math.sin(Math.PI * Math.min(1,t / FIN.rush)) : 0;
+        const turn = rest ? Math.sin(Math.PI * Math.min(1,t / FIN.recovery)) : 0;
+        const give = rush ? enemyElasticPulse(t,.4)*profile.rebound : rest ? -enemyElasticPulse(t,.52)*profile.landing : 0;
+        const stretch = -.105 * profile.anticipation * up + .095 * give;
+        beat += dt * (.43 + .6 * dash + up * .27);
+        pose.sway = .33 * Math.sin(beat * 17) + .7 * turn;
+        pose.tailSway = .55 + .26 * dash + .35 * up;
+        pose.tailBend = .32 * turn + .11 * up;
+        pose.roll = .08 * Math.sin(beat * 13) - .48 * turn;
+        pose.turn = .09 * Math.sin(frame.lookYaw ?? 0) * (1 - dash);
+        pose.sail = .36 + .81 * up - .22 * dash;
+        pose.lean = .14 + .65 * dash; pose.flutter = .19 + .17 * dash;
+        pose.finUp = .18 + .78 * up; pose.finBack = .85 * dash; pose.finBeat = .44;
+        pose.pitch = .14 * up - .19 * turn; pose.nod = .29 * turn;
+        pose.jaw = .1 + .51 * up + .25 * dash; pose.lid = .67 + .48 * up - .55 * turn;
+        pose.eye = 1 + .23 * up; pose.pupil = 1 - .31 * up; pose.scowl = .53 * dash;
+        pose.long = 1 + stretch; pose.wide = 1 - stretch * .52; pose.thick = 1 - stretch * .82;
+      }
+      const mix = ease(since / (frame.alive ? .093 : .04));
+      if (mix < 1) for (const key of KEYS) pose[key] = from[key] + (pose[key] - from[key]) * mix;
+      body.position.y = pose.up;
+      body.rotation.set(-pose.pitch, pose.yaw, pose.roll);
+      rig?.pose(pose, beat);
+    },
+    reset() {
+      Object.assign(pose, CALM); Object.assign(from, CALM);
+      body.position.set(0,0,0); body.rotation.set(0,0,0);
+      beat = diagnostics.animationTime = 0; state = diagnostics.state = 'swim'; since = 1;
+      diagnostics.activeClip = null;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true; group.removeFromParent(); body.clear(); group.clear();
+      rig?.skeleton.dispose(); rig = undefined; ink.dispose(); lease.release(); diagnostics.status = 'disposed';
+    },
+  };
+}
 
 export function createLeaperVisual(url?: string): EnemyVisual {
   // (the roster's own pages ask for a file by the kind's name)

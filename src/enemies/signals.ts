@@ -5,6 +5,7 @@ import { ease } from './motion';
 
 const HOT = new THREE.Color(0xff6331), GOLD = new THREE.Color(0xffc332), LIGHT = new THREE.Color(0xfff6ba);
 const SAND = new THREE.Color(0xda8c46), INK = new THREE.Color(0x552132);
+const FOAM = new THREE.Color(0xb8fffa);
 const TAU = Math.PI * 2;
 
 /** One world-space draw, only for the duration of a tell or ground strike.
@@ -54,7 +55,20 @@ export class EnemySignal {
     const { kind, state, stateT: t, mind: m } = e;
     const p = this.mesh.position;
     p.copy(e.group.position).setY(e.baseY);
-    if (kind === 'burrower' && (state === 'buried' || state === 'tremor' || state === 'erupt' || state === 'sink')) {
+    if (kind === 'skimmer') {
+      const flare = state === 'flare';
+      if (flare) {
+        p.copy(m.target);
+        const r = .68 + .46 * (1 - m.warning);
+        this.band(r - .1, r, GOLD, .97, -t * 3, true, .07);
+        this.band(.67, .72, LIGHT, .86);
+      } else {
+        const u = (t * (state === 'rush' ? 3 : 1.45)) % 1;
+        const r = .49 + .67 * u;
+        this.band(r - .062, r, FOAM, .9 * (1 - u), t, true, .03);
+        this.band(.38, .44, FOAM, .6, -t * 2, true, .055);
+      }
+    } else if (kind === 'burrower' && (state === 'buried' || state === 'tremor' || state === 'erupt' || state === 'sink')) {
       const erupts = state === 'erupt', strength = m.warning;
       const r = erupts ? .85 + t * 2 : .76 + strength * .22;
       const alpha = erupts ? 1 - ease(t / BEATS.burrower.erupt) : 1;

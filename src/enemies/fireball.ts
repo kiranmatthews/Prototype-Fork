@@ -28,9 +28,11 @@ export class SentryFireball extends THREE.Mesh<THREE.IcosahedronGeometry, THREE.
   private readonly rest: Float32Array;
   private readonly tail: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly halo: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly rings: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private returning = false;
   private age = 0;
 
-  constructor(direction: THREE.Vector3, private readonly phase = 0) {
+  constructor(direction: THREE.Vector3, private readonly phase = 0, ringed = false) {
     const geometry = new THREE.IcosahedronGeometry(0.36, 1);
     (geometry.getAttribute('position') as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(
@@ -82,13 +84,41 @@ export class SentryFireball extends THREE.Mesh<THREE.IcosahedronGeometry, THREE.
       this.halo.updateMatrixWorld();
     };
     this.add(this.halo);
+    if (ringed) {
+      this.name = 'Returnable ember';
+      for (const sign of [-1, 1]) {
+        const geometry = new THREE.RingGeometry(.46, .54, 24);
+        const indices = Array.from(geometry.getIndex()!.array);
+        geometry.setIndex(indices.filter((_, i) => Math.floor(i / 6) % 6 !== 0));
+        const ring = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+          color: 0xffeb79, side: THREE.DoubleSide, toneMapped: false,
+        }));
+        ring.rotation.x = sign * .54;
+        ring.position.z = sign * .1;
+        this.add(ring);
+        this.rings.push(ring);
+      }
+    }
     attachFlameHeat(this,emit=>emit(0,.15,-.35,.75,.8,1.4,this.phase),[this,this.tail,this.halo]);
+    this.update(0);
+  }
+
+  reflect(direction: THREE.Vector3): void {
+    this.returning = true;
+    this.age = 0;
+    this.quaternion.setFromUnitVectors(FORWARD, direction.clone().normalize());
+    for (const ring of this.rings) ring.material.color.setHex(0x95fff9);
+    // Exchange red and blue across the whole glow and the trailing flame.
+    const halo = this.halo.geometry.getAttribute('color');
+    for (let i = 0; i < halo.count; i++) halo.setXYZ(i, GOLD.b, GOLD.g, GOLD.r);
+    halo.needsUpdate = true;
     this.update(0);
   }
 
   update(dt: number): void {
     this.age += dt;
     const t = this.age, wave = t * 9 + this.phase;
+    for (const ring of this.rings) ring.rotation.z = wave * Math.sign(ring.position.z);
     const positions = this.geometry.getAttribute('position');
     const colors = this.geometry.getAttribute('color');
     for (let i = 0; i < positions.count; i++) {
@@ -99,6 +129,7 @@ export class SentryFireball extends THREE.Mesh<THREE.IcosahedronGeometry, THREE.
       const heat = THREE.MathUtils.clamp(0.5 + y * 0.6 + z * 0.6 + ripple * 0.18, 0, 1);
       if (heat < 0.5) COLOR.copy(ORANGE).lerp(GOLD, heat * 2);
       else COLOR.copy(GOLD).lerp(HOT, (heat - 0.5) * 2);
+      if (this.returning) COLOR.setRGB(COLOR.b, COLOR.g, COLOR.r);
       colors.setXYZ(i, COLOR.r, COLOR.g, COLOR.b);
     }
     positions.needsUpdate = colors.needsUpdate = true;
@@ -118,6 +149,7 @@ export class SentryFireball extends THREE.Mesh<THREE.IcosahedronGeometry, THREE.
       tailPositions.setXYZ(i, Math.cos(angle) * radius + bend, Math.sin(angle) * radius + u * u * 0.1, z);
       if (u < 0.4) COLOR.copy(GOLD).lerp(ORANGE, u / 0.4);
       else COLOR.copy(ORANGE).lerp(RED, (u - 0.4) / 0.6);
+      if (this.returning) COLOR.setRGB(COLOR.b, COLOR.g, COLOR.r);
       tailColors.setXYZW(i, COLOR.r, COLOR.g, COLOR.b, (1 - u) * 0.88 * growth);
     }
     for (let e = 0; e < EMBERS; e++) {
@@ -127,6 +159,7 @@ export class SentryFireball extends THREE.Mesh<THREE.IcosahedronGeometry, THREE.
       const size = (1 - u) * 0.045;
       const x = Math.cos(angle) * spread, y = Math.sin(angle) * spread + u * u * 0.16;
       COLOR.copy(GOLD).lerp(ORANGE, u);
+      if (this.returning) COLOR.setRGB(COLOR.b, COLOR.g, COLOR.r);
       for (let v = 0; v < 6; v++) {
         const i = RINGS * SEGMENTS + e * 6 + v, p = EMBER_VERTICES[v];
         tailPositions.setXYZ(i, x + p[0] * size, y + p[1] * size, -growth * (0.4 + u * 1.3) + p[2] * size * 2);
@@ -139,7 +172,7 @@ export class SentryFireball extends THREE.Mesh<THREE.IcosahedronGeometry, THREE.
 
   dispose(): void {
     this.removeFromParent();
-    for (const mesh of [this, this.tail, this.halo]) {
+    for (const mesh of [this, this.tail, this.halo, ...this.rings]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }

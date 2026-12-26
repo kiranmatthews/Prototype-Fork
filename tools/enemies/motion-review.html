@@ -15,17 +15,26 @@
     @media(max-width:900px){main{grid-template-columns:minmax(0,1fr) 280px}aside{padding:17px}.stage{height:520px}header{padding:16px 20px}.status a{display:none}}@media(max-width:680px){header{height:auto;align-items:flex-start;gap:10px}header p{max-width:230px}.status{flex-direction:column;align-items:flex-end;gap:5px}main{display:block}.stage{height:440px;min-height:350px}aside{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:22px}aside details{grid-column:1/-1;margin:0}.transport{padding:14px 16px}.stage-note{left:16px}.transport-top{gap:5px}.transport-top button{padding:8px}.primary{min-width:65px}.time{font-size:11px}.hint{font-size:11px}}
     .primary[aria-pressed=true]{color:#132a21}
     @media(min-width:681px){html,body{height:100%;overflow:hidden}body{height:100vh;height:100dvh;display:flex;flex-direction:column}header{flex:0 0 83px}main{flex:1;min-height:0;overflow:hidden}.preview{min-height:0;overflow:hidden}.stage{flex:1;min-height:0;height:auto}.transport{flex:0 0 auto}aside{min-height:0;overflow:auto;overscroll-behavior:contain}aside>section,aside>details{flex-shrink:0}}
+    .stage.numbered .actor-label{font-size:0;padding:0;min-width:25px;height:23px;border-radius:12px;transform:translate(-50%,-50%);background:#10212ffa}
+    .stage.numbered .actor-label::before{content:attr(data-number);font-size:11px;line-height:20px;font-weight:600;font-variant-numeric:tabular-nums}
+    .actor-label:hover,.actor-label:focus-visible{background:#315141;color:#dcffe3;border-color:var(--mint)}
+    @media(max-width:520px){
+      .transport{padding:12px}.transport-top{flex-wrap:wrap}.time{font-size:10px}
+      aside{grid-template-columns:minmax(0,1fr);gap:17px;padding:16px}
+      .stage{height:clamp(340px,95vw,418px);min-height:340px}
+      .views{grid-template-columns:repeat(3,1fr)}
+    }
   </style>
 </head>
 <body>
   <header>
-    <div><div class="eyebrow">Internal character review</div><h1>Enemy roster</h1><p>Inspect the generated surfaces, rigs and combat animations.</p></div>
+    <div><div class="eyebrow">Internal character review</div><h1>Enemy roster</h1><p>Choose an enemy to inspect its rig, attacks and counters.</p></div>
     <div class="status"><strong id="asset-status" role="status">Loading models…</strong><a href="reference-review.html">Jak 1 characters ↗</a><a data-design-reference href="design-review.html">Design references ↗</a><a href="../../?playtest&amp;level=enemy-lab">Play Enemy Lab ↗</a></div>
   </header>
   <main>
     <section class="preview" aria-label="3D enemy preview">
       <div id="review-stage" class="stage">
-        <div class="stage-note"><strong id="view-title">Full roster</strong><span>Drag to orbit · scroll to zoom · ground grid = 1 metre</span></div>
+        <div class="stage-note"><strong id="view-title">Full roster</strong><span>Drag to orbit · scroll to zoom · each grid square is 1 metre</span></div>
         <div id="loading-message" class="loading" role="status">Loading generated enemy models…</div>
       </div>
       <div class="transport">

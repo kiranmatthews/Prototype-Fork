@@ -1,26 +1,34 @@
-import type { Enemy } from '../level';
-import { enemyThumbnail, ENEMY_ROSTER, TRIBAL_VARIANT } from './catalog';
+import type { AngryBall, Enemy, Grindosaurus, Level } from '../level';
+import { BOARD_OPPONENTS, enemyThumbnail, ENEMY_ROSTER, TRIBAL_VARIANT } from './catalog';
 import { isTribalGuardian } from './tribalGuardian';
+import { ENEMY_KINDS } from './types';
 
+type Opponent = Enemy | Grindosaurus | AngryBall;
 /** The wharf runs down -Z. Keep the approaching lesson in focus until
  * the player passes it, including attacks that started a few steps behind. */
-export function wharfOpponent(enemies: readonly Enemy[], z: number): Enemy | undefined {
-  let best = 34, opponent: Enemy | undefined;
-  for (const enemy of enemies) {
-    if (!enemy.alive) continue;
-    const distance = z - (enemy.fish ? enemy.homePosition!.z : enemy.group.position.z);
-    const attacking = enemy.state === 'chase' || enemy.state === 'swipe' ||
-      enemy.state === 'dash' || enemy.state === 'impact' || enemy.state === 'flight';
-    if (distance < (attacking ? -6 : -2.8) || Math.abs(distance) >= best) continue;
+export function wharfOpponent(level: Pick<Level,'enemies'|'grindosauri'|'angryBalls'>, z:number): Opponent | undefined {
+  let best = 34, opponent: Opponent | undefined;
+  function consider(enemy:Opponent, at:number, reach:number):void {
+    if (!enemy.alive) return;
+    const distance = z - at;
+    if (distance < -reach || Math.abs(distance) >= best) return;
     best = Math.abs(distance);
     opponent = enemy;
   }
+  for (const e of level.enemies) {
+    const attacking = e.state === 'chase' || e.state === 'swipe' ||
+      e.state === 'follow' || e.state === 'rush' || e.state === 'dash' || e.state === 'impact' || e.state === 'flight';
+    consider(e, e.fish ? e.homePosition!.z : e.group.position.z, attacking ? 6 : 2.8);
+  }
+  for (const e of level.grindosauri) consider(e,e.position.z,4);
+  for (const e of level.angryBalls) consider(e,e.mesh.position.z,2.8);
   return opponent;
 }
 
 const labels: Record<string, string> = {
+  swim:'Circling', flare:'Sail up', rush:'Rushing', stir:'Waking up', follow:'Pursuing', frozen:'Frozen', stunned:'Stunned',
   out:'Open', in:'Folded', turn:'Turning', track:'Tracking', bank:'Banking', high:'High pass', low:'Low pass',
-  raise:'Guard', gather:'Windup', buried:'Hidden', tremor:'Warning', expose:'Exposed', tuck:'Tucked',
+  raise:'Guard', gather:'Windup', buried:'Hidden', tremor:'Warning', exposed:'Exposed', brake:'Braking', wake:'Waking up', roll:'Rolling', tuck:'Tucked',
   perch:'Watching', under:'Underwater', flight:'In flight', recover:'Recovering', return:'Returning',
 };
 
@@ -40,25 +48,29 @@ export class EnemyLabHud {
     this.canvas.setAttribute('role', 'img');
     this.canvas.style.cssText = 'display:none;position:fixed;pointer-events:none;left:2.2vw;bottom:4vh;width:min(50vw,48vh,428px)';
     layer.append(this.canvas);
+    // Only the open debug lab requests the portraits. The next approach
+    // or a checkpoint warp can then paint its lesson on the first frame.
+    for (const file of [...ENEMY_KINDS.map(kind=>enemyThumbnail(kind)),enemyThumbnail('grunt',true),
+      enemyThumbnail('grindosaurus'),enemyThumbnail('angryball')]) {
+      const image=new Image();
+      image.src=file;
+      this.portraits.set(file,image);
+    }
   }
 
-  update(enemy?: Enemy): void {
+  update(enemy?: Opponent): void {
     if (!enemy) {
       if (this.active) this.canvas.style.display = 'none';
       this.active = false;
       return;
     }
-    const guardian = isTribalGuardian(enemy);
-    const role = guardian ? TRIBAL_VARIANT : ENEMY_ROSTER[enemy.kind];
-    const file = enemyThumbnail(enemy.kind, guardian);
-    let portrait = this.portraits.get(file);
-    if (!portrait) {
-      portrait = new Image();
-      portrait.src = file;
-      this.portraits.set(file, portrait);
-    }
-    const action = enemy.asleep ? 'Waiting' : labels[enemy.state] ?? enemy.state;
-    const warning = enemy.mind.warning > 0 || !!enemy.attackBox && !enemy.attackBox.isEmpty();
+    const board = enemy.kind==='grindosaurus' || enemy.kind==='angryball';
+    const guardian = !board && isTribalGuardian(enemy);
+    const role = board ? BOARD_OPPONENTS[enemy.kind] : guardian ? TRIBAL_VARIANT : ENEMY_ROSTER[enemy.kind];
+    const portrait = this.portraits.get(enemyThumbnail(enemy.kind, guardian))!;
+    const action = !board && enemy.asleep ? 'Waiting' : labels[enemy.state] ?? enemy.state;
+    const warning = board ? enemy.state==='wake' || enemy.state==='roll'
+      : enemy.mind.warning > 0 || !!enemy.attackBox && !enemy.attackBox.isEmpty();
     const name = role.name, hint = role.counter;
     const text = name + ' · ' + action + ' · ' + hint;
     const key = text + warning + portrait.naturalWidth;
@@ -79,6 +91,11 @@ export class EnemyLabHud {
     c.fillStyle = '#375268'; c.fill();
     c.strokeStyle = '#7eaaaf'; c.lineWidth = 1.5; c.stroke();
     if (portrait.naturalWidth) c.drawImage(portrait, 6, 9, 96, 96);
+    else {
+      c.fillStyle = '#cdf7e9'; c.font = '900 23px system-ui'; c.textAlign = 'center';
+      c.fillText(name.split(' ').map(word=>word[0]).join(''),54,65);
+      c.textAlign = 'left';
+    }
     c.font = '900 13px system-ui'; c.fillStyle = warning ? '#ffbb63' : '#9ceecc';
     c.fillText(action.toUpperCase(), 108, 25);
     c.fillStyle = '#fff7dc'; c.font = '900 21px system-ui';

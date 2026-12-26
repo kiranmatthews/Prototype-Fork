@@ -2,17 +2,21 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { createEnemyVisual } from './runtime';
 import { sfx } from '../audio';
-import { ENEMY_KINDS, type EnemyKind, type EnemyAnimationFrame } from './types';
-import {ENEMY_NAMES, ENEMY_ROSTER} from './catalog';
+import {ENEMY_KINDS, type EnemyAnimationFrame} from './types';
+import {BOARD_OPPONENTS, ENEMY_ROSTER, TRIBAL_VARIANT} from './catalog';
+import {CARGO_BOT_FILE} from './carrierVisual';
+import {BoardPreview} from './reviewBoard';
+import {TRIBAL_GUARDIAN} from './tribalGuardian';
 import {updateCombatBoxes, type CombatActor} from './combat';
 import {EnemyMind, BEATS, bladeTravel, burrowHeight, diveHeight, sweepHeight} from './tactics';
+import {FIN, IDOL, SHADE, finLift, shadeLift} from './specialists';
 import {EnemySignal} from './signals';
 import {updateMoaAttack} from './moaBehavior';
 import {newLeaper} from './leaper';
 import {ease} from './motion';
 import {prepareEnemySounds,resetEnemySounds,updateEnemySounds} from './sounds';
 import {BULL} from './bull';
-import {ENEMY_REVIEW_CYCLES} from './reviewCycles';
+import {ENEMY_REVIEW_CYCLES, type ReviewKey} from './reviewCycles';
 
 const required=<T extends HTMLElement>(id:string):T=>{
   const element=document.getElementById(id);if(!element)throw new Error(`Enemy review element missing: ${id}`);
@@ -26,12 +30,12 @@ const diagnosticsElement=required<HTMLPreElement>('review-diagnostics');
 const query=new URLSearchParams(location.search);
 if(import.meta.env.PROD)document.querySelector('[data-design-reference]')?.remove();
 const FPS=60;
-const ROSTER:readonly EnemyKind[]=ENEMY_KINDS;
-const NAMES=ENEMY_NAMES;
+const ROSTER:readonly ReviewKey[]=[...ENEMY_KINDS,'guardian','grindosaurus','angryball'];
+const entries={...ENEMY_ROSTER,guardian:TRIBAL_VARIANT,...BOARD_OPPONENTS};
 const CYCLES=ENEMY_REVIEW_CYCLES;
 type View='front'|'quarter'|'side'|'back'|'top'|'orbit';
 const initialKind=query.get('kind');
-const review={kind:ROSTER.includes(initialKind as EnemyKind)?initialKind as EnemyKind:'all' as EnemyKind|'all',
+const review={kind:ROSTER.includes(initialKind as ReviewKey)?initialKind as ReviewKey:'all' as ReviewKey|'all',
   motion:query.get('state')??'cycle',frame:0,playing:query.get('paused')!=='1',speed:1,
   camera:(['front','quarter','side','back','top'].includes(query.get('view')??'')?query.get('view'):'front') as View,
   showBounds:false,showSkeleton:false,trackTarget:true,sound:false};
@@ -43,7 +47,7 @@ renderer.domElement.setAttribute('aria-label','Generated enemy models and animat
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0f1b23);
 const camera=new THREE.PerspectiveCamera(35,1,.03,160);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
-controls.dampingFactor=.12;controls.minDistance=1.1;controls.maxDistance=68;controls.maxPolarAngle=Math.PI*.49;
+controls.dampingFactor=.12;controls.minDistance=1.1;controls.maxDistance=132;controls.maxPolarAngle=Math.PI*.49;
 const hemi=new THREE.HemisphereLight(0xe9f5ff,0x7a7970,1.5);scene.add(hemi);
 const key=new THREE.DirectionalLight(0xfff4dd,2.5);key.position.set(-5,9,7);key.castShadow=true;
 key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=key.shadow.camera.bottom=-18;
@@ -53,50 +57,68 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(50,50),new THREE.MeshStandard
 floor.rotation.x=-Math.PI/2;floor.position.y=-.04;floor.receiveShadow=true;scene.add(floor);
 const grid=new THREE.GridHelper(40,40,0x48636b,0x2b4049);grid.position.y=-.035;scene.add(grid);
 interface Actor extends CombatActor {
-  home:THREE.Vector3;label:HTMLButtonElement;status:HTMLTableCellElement;
+  id:ReviewKey;home:THREE.Vector3;label:HTMLButtonElement;status:HTMLTableCellElement;
   alive:boolean; signal?:EnemySignal; helpers:THREE.Box3Helper[];
   skeleton:THREE.SkeletonHelper|null;frame:EnemyAnimationFrame;
 }
-const actors:Actor[]=[];
+const actors:Actor[]=[], boards:BoardPreview[]=[];
 kindInput.options[0].textContent=`Full roster · ${ROSTER.length} enemies`;
 const siteRoot=new URL('../../',location.href);
 // Put tall silhouettes behind short ones, including the marlin's apex.
-const lineup:EnemyKind[]=['leaper','diver','moa','charger','pouncer','floater','hunter','sweeper','hopper','burrower',
-  'sentry','mortar','spinner','carrier','spiker','grunt','snapper','ironback','turtle'];
-for(const kind of ROSTER){
-  const index=lineup.indexOf(kind);
-  const option=document.createElement('option');option.value=kind;option.textContent=`${NAMES[kind]} · ${kind}`;kindInput.append(option);
-  const visual=createEnemyVisual(kind,{url:new URL(`enemies/${ENEMY_ROSTER[kind].rig}.glb`,siteRoot).href});
-  scene.add(visual.group);
-  const label=document.createElement('button');label.className='actor-label';label.textContent=NAMES[kind];
-  label.addEventListener('click',()=>setKind(kind));stage.append(label);
+const lineup:ReviewKey[][]=[
+  ['leaper','diver','moa','charger','grindosaurus','pouncer','floater'],
+  ['guardian','hunter','keeper','shade','hopper','burrower'],
+  ['sentry','mortar','spinner','carrier','sweeper','skimmer'],
+  ['grunt','snapper','spiker','ironback','turtle','angryball'],
+];
+const ordered=lineup.flat();
+for(const [index,id] of ordered.entries()){
+  const rowIndex=lineup.findIndex(row=>row.includes(id)), slots=lineup[rowIndex];
+  const home=new THREE.Vector3((slots.indexOf(id)-(slots.length-1)/2)*4.34,0,(rowIndex-1.5)*5.05);
+  const number=String(index+1).padStart(2,'0');
+  const option=document.createElement('option');
+  option.value=id;option.textContent=`${number} · ${entries[id].name} · ${id}`;kindInput.append(option);
+  const label=document.createElement('button');label.className='actor-label';
+  label.textContent=entries[id].name;label.dataset.number=number;
+  label.setAttribute('aria-label',`Inspect ${entries[id].name}`);
+  label.addEventListener('click',()=>setKind(id));stage.append(label);
   const row=document.createElement('tr'),name=document.createElement('td'),status=document.createElement('td');
-  name.textContent=kind;status.textContent='Loading…';row.append(name,status);required('roster-status').append(row);
+  name.textContent=id;status.textContent='Loading…';row.append(name,status);required('roster-status').append(row);
+  if(id==='angryball'||id==='grindosaurus'){
+    const board=new BoardPreview(id,siteRoot,scene,label,status);
+    board.home.copy(home);scene.add(board.root);boards.push(board);
+    continue;
+  }
+  const kind=id==='guardian'?'grunt':id;
+  const file=kind==='carrier'?CARGO_BOT_FILE:`enemies/${entries[id].rig}.glb`;
+  const visual=createEnemyVisual(kind,{url:new URL(file,siteRoot).href,appearance:id==='guardian'?'tribal':undefined});
+  scene.add(visual.group);
   const mind=new EnemyMind(),box=new THREE.Box3(),attackBox=new THREE.Box3();
   const helpers=[new THREE.Box3Helper(box,0xefba74),new THREE.Box3Helper(mind.targetBox,0x78fff1),
     new THREE.Box3Helper(mind.contactBox,0xff635e),new THREE.Box3Helper(attackBox,0xff4061),
     new THREE.Box3Helper(mind.otherClaw,0xff4061)];
   for(const helper of helpers){helper.visible=false;scene.add(helper);}
-  const signal=['burrower','mortar','diver','pouncer'].includes(kind)?new EnemySignal(scene):undefined;
-  const home=new THREE.Vector3((index%5-2+(index>=15?.5:0))*4.42,0,(Math.floor(index/5)-1.5)*5);
-  actors.push({kind,visual,group:visual.group,state:ENEMY_ROSTER[kind].start,stateT:0,alive:true,home,label,status,helpers,
+  const signal=['burrower','mortar','diver','pouncer','skimmer'].includes(kind)?new EnemySignal(scene):undefined;
+  actors.push({id,kind,visual,group:visual.group,state:entries[id].start,stateT:0,alive:true,home,label,status,helpers,
     box,mind,attackBox,signal,vy:0,baseY:0,touchHurt:true,
     fish:kind==='leaper'?newLeaper(4.6,4.6,2):undefined,axis:'z',skeleton:null,
-    frame:{state:CYCLES[kind][0].state,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:kind!=='floater',alive:true,flung:false}});
+    frame:{state:CYCLES[id][0].state,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:kind!=='floater',alive:true,flung:false}});
 }
 
-function cycleFrames(kind:EnemyKind):number{return CYCLES[kind].reduce((sum,part)=>sum+part.frames,0);}
+function cycleFrames(kind:ReviewKey):number{return CYCLES[kind].reduce((sum,part)=>sum+part.frames,0);}
 function durationFrames():number {
-  if(review.motion==='defeat')return 60;if(review.motion==='flung')return 96;if(review.motion==='idle')return 180;
+  if(review.motion==='defeat')return review.kind==='hunter'||review.kind==='guardian'?86:60;
+  if(review.motion==='flung'||review.motion==='shell-flung'||review.motion==='crab-carcass-flung')return 96;
+  if(review.motion==='idle')return 180;
+  if(review.motion==='shell')return 108;
   if(review.motion==='cycle')return review.kind==='all'?Math.max(...ROSTER.map(cycleFrames)):cycleFrames(review.kind);
   if(review.kind==='all')return 180;
   return CYCLES[review.kind].find(part=>part.state===review.motion)?.frames??180;
 }
-function selectedSegment(kind:EnemyKind,frame:number):{state:string;speed:number;time:number} {
-  if(review.motion==='idle'||review.motion==='defeat'||review.motion==='flung'||review.motion==='crab-carcass'||review.motion==='crab-carcass-flung')return {state:review.motion,speed:0,time:frame/FPS};
+function selectedSegment(kind:ReviewKey,frame:number):{state:string;speed:number;time:number} {
   if(review.motion!=='cycle'){
-    const part=CYCLES[kind].find(value=>value.state===review.motion)??CYCLES[kind][0];
-    return {state:part.state,speed:part.speed,time:frame/FPS};
+    const part=CYCLES[kind].find(value=>value.state===review.motion);
+    return {state:review.motion,speed:part?.speed??0,time:frame/FPS};
   }
   // In the ensemble, start on each silhouette, including the marlin at
   // the top of its arc. The solo scrubber starts on frame zero of the round.
@@ -107,22 +129,37 @@ function selectedSegment(kind:EnemyKind,frame:number):{state:string;speed:number
   return {state:CYCLES[kind][0].state,speed:CYCLES[kind][0].speed,time:0};
 }
 function sampleActor(actor:Actor,frame:number):EnemyAnimationFrame {
-  const part=selectedSegment(actor.kind,frame),time=frame/FPS;
-  const flung=review.motion==='flung'||review.motion==='crab-carcass-flung';
-  const alive=review.motion!=='defeat'&&review.motion!=='crab-carcass'&&!flung;
-  const {kind}=actor, {state,time:t}=part;
+  const part=selectedSegment(actor.id,frame),time=frame/FPS;
+  const {kind}=actor;
+  const flung=review.motion==='flung'||review.motion.endsWith('-flung');
+  const alive=!flung&&!['defeat','shell','roast','crab-carcass'].includes(review.motion);
+  // Use the game's persistent model handoffs, including in the ensemble.
+  let {state,time:t}=part;
+  if(kind==='turtle'||kind==='ironback'){
+    if(!alive)state=flung?'shell-flung':'shell';
+    if(flung)t+=.46;
+  }else if(kind==='moa'&&!alive){state='roast';}
+  const shellBounceTime=state==='shell'&&t>=.65?t-.65:undefined;
   const leap=state==='leap', up=1-2*t/BEATS.pouncer.air;
   const verticalVelocity=!leap?0:kind==='leaper'?48*(1-2*t):kind==='pouncer'?9*up/BEATS.pouncer.air:8.6-24*t;
-  const blades=bladeTravel(state==='out'||state==='low'||state==='high',t);
-  const charge=state==='charge'?ease(t/BEATS.mortar.charge):['fire','flight','burst'].includes(state)?1:0;
-  const warning=state==='tremor'?ease(t/BEATS.burrower.tremor):state==='lock'?ease(t/BEATS.diver.lock):
+  const firstPass=kind==='spinner'&&review.motion==='cycle'&&frame<CYCLES.spinner[0].frames;
+  const blades=firstPass?1:bladeTravel(state==='out'||state==='low'||state==='high',t);
+  const charge=state==='charge'?ease(t/(kind==='keeper'?IDOL.windup:BEATS.mortar.charge)):['fire','flight','burst'].includes(state)?1:0;
+  const warning=state==='stir'?ease(t/SHADE.stir):state==='bank'?ease(t/.42):state==='flare'?ease(t/FIN.warning):state==='tremor'?ease(t/BEATS.burrower.tremor):state==='lock'?ease(t/BEATS.diver.lock):
     state==='crouch'?ease(t/BEATS.pouncer.gather):state==='gather'?ease(t/BEATS.hunter.gather):
     state==='raise'?ease(t/BEATS.snapper.raise):charge;
-  return {kind,state,stateTime:t,time,speed:part.speed,verticalVelocity,
-    grounded:kind!=='floater'&&kind!=='diver'&&!leap,alive,flung,warning,blades,aimPitch:.5+.46*charge};
+  return {kind,state,stateTime:t,time,speed:part.speed,verticalVelocity,shellBounceTime,
+    grounded:kind!=='floater'&&kind!=='diver'&&kind!=='skimmer'&&kind!=='shade'&&!leap,alive,flung,warning,blades,aimPitch:.5+.46*charge};
 }
+function tumbleHeight(id:ReviewKey):number{
+  if(id==='charger')return 4.85;
+  if(id==='hunter'||id==='guardian'||id==='hopper'||id==='pouncer')return 3.35;
+  if(id==='grunt')return 2.3;
+  return 2.64;
+}
+
 function layoutActor(actor:Actor):void {
-  const {visual,kind,frame,mind}=actor, solo=review.kind!=='all',shown=!solo||review.kind===kind;
+  const {visual,kind,frame,mind}=actor, solo=review.kind!=='all',shown=!solo||review.kind===actor.id;
   visual.group.visible=shown;
   actor.label.hidden=solo;
   if(actor.skeleton)actor.skeleton.visible=review.showSkeleton&&shown;
@@ -134,6 +171,9 @@ function layoutActor(actor:Actor):void {
   const p=visual.group.position, {state,stateTime:t}=frame;
   if(solo)p.set(0,0,0);else p.copy(actor.home);
   visual.group.rotation.set(0,0,0);
+  if(actor.id==='guardian'){
+    if(state==='turn')visual.group.rotation.y=Math.PI*THREE.MathUtils.clamp(t/TRIBAL_GUARDIAN.turnSeconds,0,1);
+  }
   mind.target.copy(p);
   if(kind==='mortar')mind.target.z+=solo?1.65:1.2;
   mind.blades=frame.blades??0;
@@ -142,14 +182,35 @@ function layoutActor(actor:Actor):void {
     state==='burst'?BEATS.mortar.radius*ease(t/.08):0;
   actor.touchHurt=kind==='burrower'?state==='exposed'||state==='erupt'&&t>=.13:
     kind==='spinner'||kind==='sweeper'?['out','low','high'].includes(state)&&mind.blades>=.45:
-    kind==='leaper'?state==='leap':!['impact','recover','tuck','return','reel','lift'].includes(state);
+    kind==='moa'?['patrol','peck','windup'].includes(state):
+    kind==='shade'?state==='follow':kind==='leaper'?state==='leap':!['stunned','impact','recover','tuck','return','reel','lift'].includes(state);
   if(kind==='hopper'&&state==='leap')p.y=Math.max(0,8.6*t-12*t**2);
   if(kind==='pouncer'&&state==='leap')p.y=9*(t/BEATS.pouncer.air)*(1-t/BEATS.pouncer.air);
   if(kind==='burrower'&&frame.alive&&state!=='idle')p.y=burrowHeight(state,t);
-  if(kind==='diver')p.y=diveHeight(state,t);
+  if(kind==='diver')p.y=frame.alive?diveHeight(state,t):.36;
+  if(kind==='shade'||kind==='skimmer'){
+    const y=kind==='skimmer'?.71:0;
+    if(review.motion==='cycle'){
+      if(frame.time===0)mind.hoverFrom=kind==='skimmer'?-.12:1.1;
+      else if(state!==actor.state)mind.hoverFrom=actor.baseY;
+    }
+    const from=review.motion==='cycle'?mind.hoverFrom:undefined;
+    actor.baseY=kind==='shade'?shadeLift(state,t,from):finLift(state,t,from);
+    p.y=y+actor.baseY;
+    if(kind==='skimmer')mind.target.z+=1.23;
+  }
   if(kind==='sweeper')p.y=sweepHeight(state,t);
-  if(kind==='floater')p.y=state==='swoop'?1.65-Math.sin(Math.min(1,t/.8)*Math.PI)*1.3:1.65+Math.sin(frame.time*3)*.18;
-  if(frame.flung){p.y+=.65;visual.group.rotation.x=t*9;visual.group.rotation.y=t*5;}
+  if(kind==='floater'){
+    const u=Math.min(1,t/.8);
+    if(state==='swoop')p.y=1.65-Math.sin(u*Math.PI)*1.3+.2*(1-ease(2*u));
+    else if(state==='bank')p.y=1.65+THREE.MathUtils.lerp(.18*Math.sin(CYCLES.floater[0].frames*3/FPS),.2,mind.warning);
+    else p.y=1.65+Math.sin(t*3)*.18;
+  }
+  if(frame.flung&&kind!=='moa'){
+    p.y=tumbleHeight(actor.id);
+    visual.group.rotation.x=frame.time*9;
+    visual.group.rotation.y=frame.time*5;
+  }
   if(kind==='sentry'||kind==='mortar')visual.body.rotation.y=review.trackTarget?Math.sin(frame.time*1.1)*.75:0;
 }
 function showBounds(actor:Actor):void {
@@ -159,8 +220,12 @@ function showBounds(actor:Actor):void {
   }
 }
 function applyFrame(dt:number,frame:number,audible=false):void {
+  for(const board of boards){
+    board.sample(review.kind==='all'||review.kind===board.id,review.kind!=='all',frame,review.motion,audible&&review.sound);
+    board.bounds(review.showBounds,review.showSkeleton);
+  }
   for(const actor of actors){
-    actor.frame=sampleActor(actor,frame);
+    if(review.kind==='all'||review.kind===actor.id)actor.frame=sampleActor(actor,frame);
     layoutActor(actor);
     if(!actor.group.visible)continue;
     actor.state=actor.frame.state;actor.stateT=actor.frame.stateTime;actor.alive=actor.frame.alive;
@@ -199,20 +264,29 @@ function seekFrame(frame:number):void {
 }
 function refreshStateOptions():void {
   const states=review.kind==='all'?[]:[...new Set(CYCLES[review.kind].map(part=>part.state))].filter(s=>s!=='idle');
-  const carcass=review.kind==='grunt'?[["crab-carcass","Stomped crab · X eyes"],["crab-carcass-flung","Stomped crab · flung"]]:[];
-  const options=[['cycle','Combat cycle'],['idle','Idle / settle'],...states.map(value=>[value,value[0].toUpperCase()+value.slice(1)]),['defeat','Defeat · compression'],['flung','Defeat · airborne tumble'],...carcass];
+  const board=review.kind==='angryball'||review.kind==='grindosaurus';
+  const shell=review.kind==='turtle'||review.kind==='ironback';
+  const fall=review.kind==='hunter'||review.kind==='guardian';
+  const endings=board?[]:shell?[['shell','Flip and rebound'],['shell-flung','Shell · airborne tumble']]:
+    review.kind==='moa'?[['roast','Defeat · steaming roast']]:
+    [['defeat',fall?'Defeat · fall':'Defeat · compression'],['flung','Defeat · airborne tumble']];
+  if(review.kind==='grunt')endings.push(['crab-carcass','Stomped crab · X eyes'],['crab-carcass-flung','Stomped crab · flung']);
+  const options=[['cycle','Combat cycle'],...(board?[]:[['idle','Idle / settle']]),
+    ...states.map(value=>[value,value[0].toUpperCase()+value.slice(1)]),...endings];
   if(!options.some(([value])=>value===review.motion))review.motion='cycle';
   stateInput.replaceChildren(...options.map(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;return option;}));
   stateInput.value=review.motion;
-  required('motion-hint').textContent=review.kind!=='all'&&review.motion==='cycle'?ENEMY_ROSTER[review.kind].counter:
+  required('motion-hint').textContent=review.kind!=='all'&&review.motion==='cycle'?entries[review.kind].counter:
     review.motion==='cycle'?'Cycle through each enemy’s combat states and vulnerable windows.'
+    :review.motion==='shell'?'The first landing flips the shell. A second landing at 0.65 s compresses the belly and starts a rebound.'
+    :review.motion==='roast'?'The defeated Moa settles into a harmless roast. A fresh spin clears it without awarding points.'
     :review.motion==='defeat'||review.motion==='flung'?'The model stays visible after defeat to reveal any animation that fails to settle.'
     :`Inspect ${review.motion} throughout its full motion, including compression and rebound.`;
 }
-function setKind(kind:EnemyKind|'all'):void {
-  if(kind!=='all'&&!ENEMY_KINDS.includes(kind))return;
+function setKind(kind:ReviewKey|'all'):void {
+  if(kind!=='all'&&!ROSTER.includes(kind))return;
   review.kind=kind;kindInput.value=kind;refreshStateOptions();seekFrame(0);setCamera(review.camera==='orbit'?'quarter':review.camera);
-  required('view-title').textContent=kind==='all'?'Full roster':`${NAMES[kind]} · ${kind}`;
+  required('view-title').textContent=kind==='all'?'Full roster':`${entries[kind].name} · ${kind}`;
 }
 function setMotion(motion:string):void {
   review.motion=motion;refreshStateOptions();seekFrame(0);
@@ -220,55 +294,110 @@ function setMotion(motion:string):void {
 }
 function setPlaying(playing:boolean):void {review.playing=playing;updateTransport();updateDiagnostics();}
 function setSpeed(speed:number):void {review.speed=THREE.MathUtils.clamp(speed,.1,3);speedInput.value=String(review.speed);updateDiagnostics();}
+/** Size the frame for the complete action, not just its first pose.
+ * Cases with moving silhouettes reserve room for landing, recovery or
+ * an outstretched limb. Fixed targets avoid camera motion while scrubbing. */
+function framing(view:View) {
+  const {kind,motion}=review;
+  const top=view==='top';
+  const shot=(targetY:number,halfWidth:number,halfHeight:number,targetZ=0,targetX=0)=>
+    ({target:new THREE.Vector3(targetX,targetY,targetZ),halfWidth,halfHeight});
+  if(kind==='all')return shot(1.47,15.8,10.1);
+  if(motion==='flung'||motion.endsWith('-flung')){
+    const size=tumbleHeight(kind);
+    return shot(size,size*1.24,size*1.16);
+  }
+  if(motion==='defeat'&&(kind==='hunter'||kind==='guardian'))return shot(1.25,2.85,2.36,0,.95);
+  if(motion==='roast')return shot(.56,1.76,1.21);
+  if(motion==='crab-carcass')return shot(.43,2.35,1.82);
+  const jump=motion==='cycle'||motion==='leap';
+  switch(kind){
+    case 'hunter':case 'guardian':return shot(1.32,2.35,1.85);
+    case 'grindosaurus':return shot(1.33,3.2,2.7);
+    case 'mortar':return shot(.88,2.75,top?2.95:2.12,.7);
+    case 'pouncer':
+      if(motion==='cycle'||motion==='impact')return shot(jump?1.75:1.05,4.55,top?4.65:jump?3.5:2.55);
+      if(jump)return shot(2.1,3.4,2.9);
+      break;
+    case 'hopper':if(jump)return shot(2.1,3.4,2.9);break;
+    case 'moa':return shot(2.05,3,3.1);
+    case 'diver':
+      if(motion==='impact')return shot(1.02,2.35,1.76);
+      if(motion==='perch')return shot(4.05,2.35,1.9);
+      return shot(2.62,3.1,3.59);
+    case 'leaper':return shot(2.85,3.1,3.56);
+    case 'sweeper':return shot(1.3,2.35,1.82);
+    case 'charger':return shot(1.3*BULL.sizeMultiplier,2*BULL.sizeMultiplier,1.8*BULL.sizeMultiplier);
+    case 'shade':return shot(1.47,2.35,1.82);
+    case 'floater':return motion==='cycle'||motion==='swoop'?shot(1.45,2.35,2.15):shot(2,2.35,1.82);
+    case 'spinner':case 'snapper':return shot(1.05,3,top?2.55:1.82);
+  }
+  return shot(1.05,2.35,1.82);
+}
+
 function setCamera(view:Exclude<View,'orbit'>):void {
   review.camera=view;
-  const solo=review.kind!=='all',jumpingHopper=(review.kind==='hopper'||review.kind==='pouncer')&&(review.motion==='cycle'||review.motion==='leap');
-  const swoopingFloater=review.kind==='floater'&&(review.motion==='cycle'||review.motion==='swoop');
-  const stompedCrab=review.kind==='grunt'&&review.motion.startsWith('crab-carcass');
-  const high=review.kind==='leaper'||review.kind==='diver';
-  const targetY=high?2.85:review.kind==='sweeper'?1.3:review.kind==='hunter'?1.32:stompedCrab?.43:review.kind==='moa'?2.05:swoopingFloater?1.45:review.kind==='floater'?2.0:jumpingHopper?2.1:review.kind==='charger'?1.3*BULL.sizeMultiplier:1.05;
-  const target=new THREE.Vector3(0,solo?targetY:1.47,jumpingHopper?(view==='side'?-1.8:view==='quarter'?-1.1:0):0);
+  const solo=review.kind!=='all';
+  const closeToGround=review.motion==='crab-carcass'||review.motion==='roast';
+  const {target,halfWidth,halfHeight}=framing(view);
   const direction=view==='front'?new THREE.Vector3(0,solo?.045:1.12,1):view==='side'?new THREE.Vector3(1,solo?.045:.9,0)
-    :view==='back'?new THREE.Vector3(0,solo?.045:.9,-1):view==='top'?new THREE.Vector3(0,1,.001):new THREE.Vector3(.643,stompedCrab?.55:solo?.18:.8,.766);
-  const halfWidth=solo?(high?3.1:jumpingHopper?(view==='front'||view==='back'?2.1:3.4):review.kind==='charger'?2*BULL.sizeMultiplier:review.kind==='moa'||review.kind==='spinner'||review.kind==='snapper'?3:2.35):14.5,
-    halfHeight=solo?(high?3.56:review.kind==='moa'?3.1:jumpingHopper?2.9:review.kind==='charger'?1.8*BULL.sizeMultiplier:swoopingFloater?2.15:1.82):9.6;
+    :view==='back'?new THREE.Vector3(0,solo?.045:.9,-1):view==='top'?new THREE.Vector3(0,1,.001):new THREE.Vector3(.643,closeToGround?.55:solo?.18:.8,.766);
   const distance=Math.max(halfHeight,halfWidth/Math.max(.4,camera.aspect))/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
   controls.target.copy(target);camera.position.copy(target).addScaledVector(direction.normalize(),distance);controls.update();
   document.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.camera===view)));
 }
+const all=[...actors,...boards];
+function info(actor:Actor|BoardPreview){
+  return actor instanceof BoardPreview?{status:actor.assetStatus,error:undefined}:actor.visual.diagnostics;
+}
+function count(status:string){return all.filter(actor=>info(actor).status===status).length;}
 function diagnostics():Record<string,unknown> {
   return {kind:review.kind,motion:review.motion,frame:review.frame,time:review.frame/FPS,totalFrames:durationFrames(),playing:review.playing,
     playbackSpeed:review.speed,camera:review.camera,cameraPosition:camera.position.toArray(),
-    loaded:actors.filter(actor=>actor.visual.diagnostics.status==='ready').length,
-    assets:actors.filter(actor=>review.kind==='all'||actor.kind===review.kind).map(actor=>({
-      ...actor.visual.diagnostics,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
+    loaded:count('ready'),
+    assets:all.filter(actor=>review.kind==='all'||actor.id===review.kind).map(actor=>actor instanceof BoardPreview?actor.diagnostics():({
+      ...actor.visual.diagnostics,kind:actor.id,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
       alive:actor.frame.alive,rootPosition:actor.visual.group.position.toArray(),rootScale:actor.visual.group.scale.toArray(),
     }))};
 }
 function updateDiagnostics():void {
-  const ready=actors.filter(actor=>actor.visual.diagnostics.status==='ready').length;
-  const failed=actors.filter(actor=>actor.visual.diagnostics.status==='error').length;
+  const ready=count('ready'), failed=count('error');
   required('asset-status').textContent=`${ready} / ${ROSTER.length} models ready${failed?` · ${failed} missing`:''}`;
   required('loading-message').textContent=failed?`${failed} asset${failed===1?' is':'s are'} unavailable. Place the baked GLBs in public/enemies/ and reload assets.`
     :ready<ROSTER.length?'Loading generated enemy models…':'';
-  for(const actor of actors){const info=actor.visual.diagnostics;actor.status.textContent=info.status==='ready'?'Ready':info.status==='error'?'Missing / failed':'Loading…';
-    actor.label.dataset.status=info.status;actor.label.title=`${actor.kind} · ${info.status}${info.error?` · ${info.error}`:''}`;}
+  for(const actor of all){
+    const {status,error}=info(actor);
+    actor.status.textContent=status==='ready'?'Ready':status==='error'?'Missing / failed':'Loading…';
+    actor.label.dataset.status=status;
+    actor.label.title=`${entries[actor.id].name} · ${actor.id} · ${status}${error?` · ${error}`:''}`;
+  }
   diagnosticsElement.textContent=JSON.stringify(diagnostics(),null,2);
   document.body.dataset.readyCount=String(ready);document.body.dataset.reviewKind=review.kind;
 }
 const projected=new THREE.Vector3();
 function positionLabels():void {
-  for(const actor of actors){
+  if(review.kind!=='all')return;
+  const width=stage.clientWidth,height=stage.clientHeight;
+  const small=width<900||height<536||review.camera!=='front';
+  stage.classList.toggle('numbered',small);
+  for(const actor of all){
     if(actor.label.hidden)continue;
     projected.copy(actor.home);
-    projected.z+=actor.kind==='charger'?2.42:1.78;
+    if(small)projected.y-=.36;
+    // Project from each actor's feet towards the viewer, including in
+    // the rear and side views. This keeps the button below its owner.
+    const front=actor.id==='charger'||actor.id==='grindosaurus'?2.42:1.78;
+    const offset=small?1.94:front;
+    const azimuth=controls.getAzimuthalAngle();
+    projected.x+=Math.sin(azimuth)*offset;
+    projected.z+=Math.cos(azimuth)*offset;
     projected.project(camera);
-    actor.label.style.left=`${(projected.x*.5+.5)*stage.clientWidth}px`;
-    actor.label.style.top=`${(-projected.y*.5+.5)*stage.clientHeight}px`;
+    actor.label.style.left=`${(projected.x*.5+.5)*width}px`;
+    actor.label.style.top=`${(-projected.y*.5+.5)*height}px`;
     actor.label.style.visibility=projected.z<1&&projected.z>-1?'visible':'hidden';
   }
 }
-kindInput.addEventListener('change',()=>setKind(kindInput.value as EnemyKind|'all'));
+kindInput.addEventListener('change',()=>setKind(kindInput.value as ReviewKey|'all'));
 stateInput.addEventListener('change',()=>setMotion(stateInput.value));speedInput.addEventListener('change',()=>setSpeed(Number(speedInput.value)));
 playButton.addEventListener('click',()=>setPlaying(!review.playing));
 required('previous-frame').addEventListener('click',()=>{setPlaying(false);seekFrame(review.frame-1);});
@@ -287,8 +416,8 @@ function applyFrameEdit():void {
 frameInput.addEventListener('input',applyFrameEdit);
 frameInput.addEventListener('change',applyFrameEdit);
 frameInput.addEventListener('blur',()=>{applyFrameEdit();frameInput.value=String(review.frame);});
-required<HTMLInputElement>('show-bounds').addEventListener('change',event=>{review.showBounds=(event.target as HTMLInputElement).checked;actors.forEach(showBounds);});
-required<HTMLInputElement>('show-skeleton').addEventListener('change',event=>{review.showSkeleton=(event.target as HTMLInputElement).checked;for(const actor of actors)if(actor.skeleton)actor.skeleton.visible=actor.group.visible&&review.showSkeleton;});
+required<HTMLInputElement>('show-bounds').addEventListener('change',event=>{review.showBounds=(event.target as HTMLInputElement).checked;actors.forEach(showBounds);for(const board of boards)board.bounds(review.showBounds,review.showSkeleton);});
+required<HTMLInputElement>('show-skeleton').addEventListener('change',event=>{review.showSkeleton=(event.target as HTMLInputElement).checked;for(const actor of actors)if(actor.skeleton)actor.skeleton.visible=actor.group.visible&&review.showSkeleton;for(const board of boards)board.bounds(review.showBounds,review.showSkeleton);});
 required<HTMLInputElement>('track-target').addEventListener('change',event=>{review.trackTarget=(event.target as HTMLInputElement).checked;seekFrame(review.frame);});
 required<HTMLInputElement>('play-sounds').addEventListener('change',event=>{review.sound=(event.target as HTMLInputElement).checked;if(review.sound)void prepareEnemySounds(actors);for(const actor of actors)resetEnemySounds(actor);});
 required('reload-assets').addEventListener('click',()=>location.reload());
@@ -321,17 +450,21 @@ setKind(review.kind);seekFrame(Number(query.get('frame')??0));
 for(const actor of actors)void actor.visual.ready.then(()=>{
   if(disposed)return;
   if(actor.visual.diagnostics.status==='ready'){
-    actor.skeleton=new THREE.SkeletonHelper(actor.visual.group);actor.skeleton.visible=review.showSkeleton;scene.add(actor.skeleton);
+    actor.skeleton=new THREE.SkeletonHelper(actor.visual.group);actor.skeleton.visible=review.showSkeleton&&actor.group.visible;scene.add(actor.skeleton);
     const material=actor.skeleton.material as THREE.LineBasicMaterial;material.depthTest=false;actor.skeleton.renderOrder=10;
   }
-  if(review.kind==='all'||review.kind===actor.kind)seekFrame(review.frame);
+  if(review.kind==='all'||review.kind===actor.id)seekFrame(review.frame);
 });
-(window as unknown as {__enemyReview:Record<string,unknown>}).__enemyReview={review,actors,scene,camera,renderer,sfx,
+for(const board of boards)void board.ready.then(()=>{
+  if(!disposed&&(review.kind==='all'||review.kind===board.id))seekFrame(review.frame);
+});
+(window as unknown as {__enemyReview:Record<string,unknown>}).__enemyReview={review,actors,boards,scene,camera,renderer,sfx,
   setKind,setMotion,seekFrame,setCamera,setPlaying,setSpeed,getDiagnostics:diagnostics};
 animationHandle=requestAnimationFrame(render);
 window.addEventListener('beforeunload',()=>{
   disposed=true;cancelAnimationFrame(animationHandle);resize.disconnect();controls.dispose();
   for(const actor of actors){actor.visual.dispose();actor.signal?.dispose();}
+  for(const board of boards)board.dispose();
   const geometry=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();
   scene.traverse(object=>{const mesh=object as THREE.Mesh;if(mesh.geometry)geometry.add(mesh.geometry);
     if(mesh.material)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material])materials.add(material);});

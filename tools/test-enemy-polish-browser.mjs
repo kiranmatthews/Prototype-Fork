@@ -10,6 +10,7 @@ const output=process.env.ENEMY_POLISH_OUTPUT || join(tmpdir(),'enemy-polish-revi
 await mkdir(output,{recursive:true});
 const manifest=JSON.parse(await readFile(new URL('../public/enemies/manifest.json',import.meta.url)));
 const kinds=manifest.enemies.map(e=>e.kind);
+const roster=[...kinds,'guardian','grindosaurus','angryball'];
 const viewport={width:1600,height:900};
 const browser=await chromium.launch({
   headless:true,executablePath:process.env.CHROMIUM_PATH,
@@ -22,19 +23,21 @@ const peak={
   floater:['swoop',23],sentry:['charge',30],spinner:['out',26],moa:['peck',10],carrier:['chase',27],
   leaper:['leap',30],snapper:['snap',9],ironback:['tuck',19],burrower:['erupt',15],hunter:['swipe',8],
   mortar:['charge',40],diver:['drop',16],sweeper:['high',24],pouncer:['leap',21],
+  skimmer:['flare',32],shade:['stir',23],keeper:['charge',41],
+  guardian:['turn',9],grindosaurus:['turn',10],angryball:['wake',16],
 };
 try {
   const context=await browser.newContext({viewport,deviceScaleFactor:1,
     ...(process.argv.includes('--video')?{recordVideo:{dir:output,size:viewport}}:{})});
   const page=await context.newPage();
-  page.setDefaultTimeout(240000);
+  page.setDefaultTimeout(480000);
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('console',m=>{if(m.type()==='error'||m.text().includes('sfx: failed to load enemies/'))errors.push(m.text());});
   const go=route=>page.goto(new URL(route,base).href,{waitUntil:'domcontentloaded'});
   if(!process.argv.includes('--game-only')){
     await go('tools/enemies/motion-review.html?paused=1');
     await page.waitForFunction(()=>window.__enemyReview?.getDiagnostics().assets.every(a=>a.status!=='loading'));
-    assert.equal(await page.evaluate(()=>window.__enemyReview.getDiagnostics().loaded),kinds.length);
+    assert.equal(await page.evaluate(()=>window.__enemyReview.getDiagnostics().loaded),roster.length);
     await page.locator('#play-sounds').check();
     await page.evaluate(async()=>{
       const {sfx}=window.__enemyReview;
@@ -43,7 +46,7 @@ try {
       sfx.onSound=e=>window.__enemyAudio.push(e);
     });
     await page.screenshot({path:join(output,'roster.png')});
-    for(const kind of kinds){
+    for(const kind of roster){
       const [state,at]=peak[kind];
       // Seek replays every intermediate simulation sample, including clip
       // transitions. Also check actual playback below, with sound enabled.
@@ -57,6 +60,7 @@ try {
         r.setMotion(state);r.seekFrame(at);
         return {length,cycle,action:r.getDiagnostics().assets[0]};
       },{kind,state,at});
+      assert.equal(cycle.action.kind,kind);
       assert.equal(cycle.action.state,state);
       assert.equal(cycle.action.status,'ready');
       assert.deepEqual(cycle.action.rootScale,[1,1,1]);
@@ -74,6 +78,47 @@ try {
       }
       console.log('Reviewed '+kind+' from three angles, '+cycle.length+' frames.');
     }
+    // Persistent forms can be entered directly, then scrubbed back to a
+    // living patrol. Check both handoffs rather than only the first pose.
+    for(const [kind,motion,at,state] of [
+      ['turtle','shell',49,'shell'],['ironback','shell-flung',19,'shell-flung'],
+      ['moa','roast',47,'roast'],['guardian','defeat',50],['hunter','defeat',50],
+      ['grunt','crab-carcass',32],['grunt','crab-carcass-flung',13],
+    ]){
+      const {after,before,restored}=await page.evaluate(({kind,motion,at})=>{
+        const r=window.__enemyReview;
+        r.setKind(kind);r.setMotion(motion);r.seekFrame(at);
+        const after=r.getDiagnostics();
+        r.setMotion('cycle');r.seekFrame(0);
+        const before=r.getDiagnostics().assets[0];
+        r.setMotion(motion);r.seekFrame(at);
+        const restored=r.getDiagnostics().assets[0];
+        return {after,before,restored};
+      },{kind,motion,at});
+      assert.equal(after.motion,motion);assert.equal(after.frame,at);
+      assert.equal(before.alive,true);
+      assert.equal(restored.alive,false);
+      if(state)assert.equal(restored.state,state);
+      assert.deepEqual(restored.rootScale,[1,1,1]);
+      assert.deepEqual(restored.rootPosition,after.assets[0].rootPosition);
+      rows.push({phase:'defeat',kind,motion,at,state:restored.state});
+    }
+    const board=await page.evaluate(()=>{
+      const r=window.__enemyReview;
+      r.review.showBounds=true;r.review.showSkeleton=true;
+      r.setKind('grindosaurus');r.setMotion('turn');r.seekFrame(14);
+      r.scene.updateMatrixWorld(true);
+      const shell=r.boards.find(v=>v.id==='grindosaurus');
+      const aligned=shell.skeleton.visible&&shell.contact.visible&&shell.skeleton.matrixWorld.equals(shell.body.matrixWorld);
+      r.setKind('angryball');r.setMotion('brake');r.seekFrame(7);
+      const stopped=r.getDiagnostics().assets[0];
+      const oneAtATime=!shell.skeleton.visible;
+      r.review.showBounds=false;r.review.showSkeleton=false;
+      return {aligned,oneAtATime,stopped};
+    });
+    assert.ok(board.aligned&&board.oneAtATime);
+    assert.equal(board.stopped.state,'brake');assert.ok(board.stopped.arc>0);
+    rows.push({phase:'board overlays',...board});
     for(const [kind,sound] of [['sentry','enemySentryFire'],['mortar','enemyLob'],['pouncer','enemyGroundPound']]){
       await page.evaluate(kind=>{
         const r=window.__enemyReview;
@@ -102,13 +147,16 @@ try {
         return {id:g.getCurrentLevel().id,stamp:document.querySelector('.hud-build')?.textContent,
           native:!g.renderQualitySettings.enabled,gl:g.renderer.getContext().getError(),
           actors:g.getLevel().enemies.map(e=>({kind:e.kind,status:e.visual.diagnostics.status})),
-          checkpoints:g.getLevel().checkpoints.length};
+          checkpoints:g.getLevel().checkpoints.length,
+          spines:g.getLevel().grindosauri.map(e=>e.visual.diagnostics.status),
+          balls:g.getLevel().angryBalls.map(e=>e.mesh.userData.assetReady)};
       });
       assert.equal(game.native,true);assert.equal(game.gl,0);assert.match(game.stamp,/Codex\/sol fork/);
       assert.ok(game.actors.every(a=>a.status==='ready'));
       if(id==='enemy-lab'){
         assert.deepEqual(new Set(game.actors.map(a=>a.kind)),new Set(kinds));
-        assert.equal(game.checkpoints,6);
+        assert.equal(game.checkpoints,9);
+        assert.deepEqual(game.spines,['ready']);assert.deepEqual(game.balls,[true]);
       }
       await page.screenshot({path:join(output,id+'.png')});
       rows.push({phase:'game',...game});

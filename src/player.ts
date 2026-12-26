@@ -338,7 +338,7 @@ import {
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 import { FieldSnapshot } from './fieldSnapshot';
 import { CARRIER } from './enemies/carrier';
-import { crossesEnemyTop, enemyAttackHits } from './enemies/combat';
+import { crossesEnemyTop, crossesMovingTop, enemyAttackHits } from './enemies/combat';
 import { deflectSpin } from './enemies/tactics';
 import { playEnemySound } from './enemies/sounds';
 import { LEAPER } from './enemies/leaper';
@@ -1059,6 +1059,7 @@ const LEDGE_FRAME_DIRECTIONS = [
   [Math.SQRT1_2, -Math.SQRT1_2],
 ] as const;
 const HANG_BOX = new THREE.Box3();
+const SWIM_CONTACT = new THREE.Box3();
 const ROPE_P = new THREE.Vector3();
 const ROCK_CONTACT = new THREE.Vector3();
 const ROPE_V = new THREE.Vector3();
@@ -6674,6 +6675,7 @@ export class Player {
     level.reset(hard);
     this.pos.copy(placement?.position ?? (hard ? level.spawnPos : level.currentSpawn));
     level.playerPos.copy(this.pos); // keep the boulder trigger honest across respawns
+    level.playerFacing?.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     if (hard) this.runTime = 0;
     // Box and score state follows the checkpoint. Wumpa is global campaign
     // inventory: a normal death cannot roll it back, while a hard new run may
@@ -8125,6 +8127,7 @@ export class Player {
       this.prevConveyorVel.set(0, 0, 0);
     }
     level.playerPos.copy(this.pos); // the boulder chase reads this
+    level.playerFacing?.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     // A foot jump keeps the slippery descent's on-foot ownership. Clearing
     // this in the air lets the landing's carried speed mount a board without
     // the hold-X + direction gesture. Other traversal and bails still retire it.
@@ -21978,14 +21981,26 @@ export class Player {
           continue;
         }
         if (e.spinRecoil) {
-          if (deflectSpin(e, this.debrisSpinToken)) playEnemySound(e, 'guard', this.pos);
+          if (deflectSpin(e, this.debrisSpinToken)) {
+            playEnemySound(e, 'guard', this.pos);
+            target.clampPoint(this.spinBox.getCenter(PUFF_C), PUFF_C);
+            puffs.burst('spark', PUFF_C.x, PUFF_C.y, PUFF_C.z, {count: 6, strength: .85});
+          }
           continue;
         }
         // else: spinning does NOT protect (active blades, a charging bull) —
         // fall through and take the hit below.
       }
       const meleeHit = (this.invincible || this.sliding) && e.meleeKill && this.playerBox.intersectsBox(target);
-      const bodyHit = e.touchHurt && this.playerBox.intersectsBox(e.mind?.contactBox ?? e.box);
+      // The swimmer's feet are 1.53–1.65 m underwater. Reach the shoulders
+      // for surface fish without expanding the hull used on land or while
+      // diving below the fish. A water jump immediately uses the air hull.
+      let body = this.playerBox;
+      if (e.kind === 'skimmer' && this.swimming && !this.paddleboarding) {
+        body = SWIM_CONTACT.copy(body);
+        body.max.y = body.min.y + this.swimImmersion + .12;
+      }
+      const bodyHit = e.touchHurt && body.intersectsBox(e.mind?.contactBox ?? e.box);
       const torsoHeight = this.crawling || this.sliding || this.isBailing ? 0 :
         (this.freeSkate ? 2 : 2.25) * this.hitboxHalf.y / CONST.playerHalf.y;
       if (validStomp || meleeHit || bodyHit || enemyAttackHits(e, this.playerBox, torsoHeight)) {
@@ -22049,10 +22064,7 @@ export class Player {
     }
 
     for (const value of level.grindosauri) {
-      const contact =
-        this.playerBox.intersectsBox(value.body) ||
-        (this.spinning && this.spinBox.intersectsBox(value.body));
-      if (!value.alive || !contact) continue;
+      if (!value.touches(this.playerBox) && !(this.spinning && value.touches(this.spinBox))) continue;
       // Its spine has exactly one safe interaction: an upright, top-side
       // grind on that same moving rail. Every body attack remains lethal; the
       // creature is retired only by riding enough of the spine off an endpoint.
@@ -22067,19 +22079,21 @@ export class Player {
 
     for (const value of level.angryBalls) {
       if (!value.alive) continue;
-      const bodyContact = this.playerBox.intersectsBox(value.box);
-      const spinContact = this.spinning && this.spinBox.intersectsBox(value.box);
-      if (!bodyContact && !spinContact) continue;
+      const spinContact = this.spinning && value.touches(this.spinBox);
+      const stomp = this.state === 'air' && this.vVel < 0 &&
+        crossesMovingTop(value.box, value.previousBox, this.prevPos, this.pos, 0, value.ballRadius);
+      if (!stomp && !spinContact && !value.touches(this.playerBox)) continue;
       if (spinContact) {
         level.defeatAngryBall(value);
         this.score(CONST.ptsEnemy, 'Angry Ball');
         continue;
       }
-      if (this.isStomping(value.box)) {
+      if (stomp) {
+        const top = value.box.max.y; // Defeat immediately clears the contact volume.
         level.defeatAngryBall(value);
         this.score(CONST.ptsEnemy, 'Angry Ball');
         if (!this.slamActive) {
-          this.pos.y = value.box.max.y + CRATE_STAND_LIFT;
+          this.pos.y = top + CRATE_STAND_LIFT;
           this.vVel = TUNING.crateBounce;
           this.state = 'air';
           this.grounded = false;
@@ -22101,6 +22115,9 @@ export class Player {
     // Sentry orbs: contact hurts (temporary protection blocks it); the orb pops.
     for (let i = level.projectiles.length - 1; i >= 0; i--) {
       const pr = level.projectiles[i];
+      if (pr.reflected) continue;
+      if (this.spinning && pr.owner?.kind === 'keeper' && this.spinBox.distanceToPoint(pr.mesh.position) <= .34 &&
+          level.reflectKeeperShot(i, this.debrisSpinToken)) continue;
       if (!this.playerBox.intersectsBox(pr.box) || this.playerBox.distanceToPoint(pr.mesh.position) > .32) continue;
       level.popProjectile(i);
       if (this.invincible || this.invulnTimer > 0) continue;
@@ -27635,7 +27652,7 @@ export class Player {
       if (e.kind === 'hopper' && e.vy < -1 && e.box.min.y > cy) cause = 'crush';
       break;
     }
-    if (!hit) for (const pr of level.projectiles) if (pr.box.intersectsBox(HANG_BOX)) { hit = true; break; }
+    if (!hit) for (const pr of level.projectiles) if (!pr.reflected && pr.box.intersectsBox(HANG_BOX)) { hit = true; break; }
     if (!hit) for (const tiki of level.fireTikis) {
       if (!tiki.boxes.some(box => box.intersectsBox(HANG_BOX))) continue;
       hit = true; origin = tiki.group.position; break;

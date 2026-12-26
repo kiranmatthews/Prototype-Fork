@@ -1,8 +1,8 @@
 import { ENEMY_KINDS, type EnemyKind } from './types';
 
-type Movement = 'lane' | 'post' | 'radius' | 'leap';
+type Movement = 'lane' | 'post' | 'radius' | 'leap' | 'pool';
 type Rig = 'grunt' | 'spiker' | 'turtle' | 'charger' | 'hopper' | 'floater' | 'sentry' | 'spinner'
-  | 'moa-clean' | 'carrier' | 'marlin' | 'tribal-guardian';
+  | 'moa-clean' | 'carrier' | 'marlin' | 'tribal-guardian' | '../temple-night/tiki-head';
 
 function foe(name:string, rig:Rig, start:string, movement:Movement, range:number, speed:number, counter:string, timed=false) {
   return { name, rig, start, movement, range, speed, counter, timed };
@@ -49,6 +49,12 @@ export const ENEMY_ROSTER = {
     'Jump the low sweep, duck the high sweep, or attack the folded hub.', true),
   pouncer: foe('Thunder Toad', 'hopper', 'watch', 'radius', 6, 7.5,
     'Dodge its landing and jump the shock ring. Spin in flight or stomp it at rest.'),
+  skimmer: foe('Ripplefin', 'marlin', 'swim', 'pool', 3.3, 2.65,
+    'Watch the raised sail. Jump the rush, or spin in the air as it passes.'),
+  shade: foe('Hushwing', 'floater', 'roost', 'radius', 9, 5.5,
+    'It follows when your back is turned. Face it to freeze it, then spin.'),
+  keeper: foe('Ember Idol', '../temple-night/tiki-head', 'watch', 'post', 0, 0,
+    'Spin the ringed shot back. Hit the idol while its eyes go dark.'),
 } as const satisfies Record<EnemyKind, ReturnType<typeof foe>>;
 
 export const ENEMY_NAMES = Object.fromEntries(ENEMY_KINDS.map(kind => [kind, ENEMY_ROSTER[kind].name])) as Readonly<Record<EnemyKind,string>>;
@@ -56,6 +62,10 @@ export const ENEMY_NAMES = Object.fromEntries(ENEMY_KINDS.map(kind => [kind, ENE
 /** Authored as a grunt skin for compatibility with Tribal Run. */
 export const TRIBAL_VARIANT = foe('Tribal Guardian', 'tribal-guardian', 'patrol', 'lane', 2, 2.4,
   'Spin, slide or stomp. Watch the planted turn at each end.');
-export function enemyThumbnail(kind:EnemyKind, guardian=false):string {
+export const BOARD_OPPONENTS = {
+  grindosaurus: {name:'Grindosaurus', counter:'Grind from one end of its spine to the other. Stay off the shell.'},
+  angryball: {name:'Angry Ball', counter:'It brakes before turning. Spin, slide or jump onto its crown.'},
+} as const;
+export function enemyThumbnail(kind:EnemyKind | keyof typeof BOARD_OPPONENTS, guardian=false):string {
   return `${import.meta.env.BASE_URL}enemies/icons/${guardian?'guardian':kind==='moa'?'moa-clean':kind}.png`;
 }

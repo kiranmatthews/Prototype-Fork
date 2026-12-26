@@ -23,7 +23,7 @@ import type { EnemyAnimationFrame, EnemyVisual, EnemyVisualDiagnostics } from '.
  *   the next they are blended first and the arms are solved after that: while it holds its box, its palms lie on the box
  *   in every step, whatever the rest of it does.
  */
-const FILE = 'skate/assets/GroundCargoBot-DSmrdwhB.glb';
+export const CARGO_BOT_FILE = 'skate/assets/GroundCargoBot-DSmrdwhB.glb';
 /** Its lamp and its screen flash so often in a second while its box burns, and its alarm sounds with them. More than three is hard on the eyes. */
 export const CARGO_ALARM_HZ = 3;
 
@@ -393,7 +393,7 @@ export function createCarrierVisual(url?: string): EnemyVisual {
   const group = new THREE.Group(); group.name = 'Enemy_carrier';
   const body = new THREE.Group(); body.name = 'Enemy_carrier_Aim'; group.add(body);
   // (the roster page asks for every kind under its own name; this one's file is the park's)
-  const source = url && !/enemies\/carrier\.glb$/.test(url) ? url : `${import.meta.env.BASE_URL}${FILE}`;
+  const source = url && !/enemies\/carrier\.glb$/.test(url) ? url : `${import.meta.env.BASE_URL}${CARGO_BOT_FILE}`;
   const diagnostics: EnemyVisualDiagnostics = { kind: 'carrier', status: 'loading', url: source, clips: [...CLIPS], activeClip: null, mappedNodes: {}, skinnedMeshes: 0, meshes: 0, animationTime: 0, gaitPhase: 0, state: 'patrol' };
   group.userData.enemyVisual = diagnostics;
   const bones = Array.from({ length: BONES }, (_, i) => { const bone = new THREE.Bone(); bone.name = NAMES[i] ?? `lug${i - B.lug0}`; bone.matrixAutoUpdate = bone.matrixWorldAutoUpdate = false; return bone; });

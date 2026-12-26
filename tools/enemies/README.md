@@ -62,18 +62,29 @@ must record their actual provenance separately from API model generation.
 
 ## Current roster workflow
 
-The [encounter guide](../../docs/ENEMY_ENCOUNTERS.md) maps the 19 editor choices to
-the playable wharf. The role and the provider file are separate identifiers.
+The [encounter guide](../../docs/ENEMY_ENCOUNTERS.md) maps 22 kinds, the Tribal Guardian and both
+board opponents to the playable wharf. The role and the provider file are separate identifiers.
 Use `ENEMY_ROSTER[kind].rig` when resolving an asset. Cargo Bot uses its own
 asset loader. The Tribal Guardian stays a `grunt` with `tex: 'tribal-weave'`.
-Eight additional performances use existing approved full-resolution rigs with
-independent attack poses, timing, colours and movement. The inventory counts
+The eleven additional enemy roles use existing full-detail artwork with
+independent attack poses, timing, colours and movement. Ripplefin shares the
+Harbour Marlin skeleton. Ember Idol uses the Meshy carving from Temple Night.
+Grindosaurus rides on the enlarged Mossback rig. Angry Ball uses the original
+Moonbone skull. The inventory counts
 shared files once in the runtime byte total.
 
-Use the motion studio to inspect close-ups and the full **MENU → Enemy Lab**
-course for real collisions. On a local Vite server at port 5291, the
-[gameplay review](gameplay-review.html) can stage the player on a supported
-approach and send ordinary game inputs. Reset the run before repeating a kill.
+The [motion studio](motion-review.html) displays all 25 choices. Use the state
+selector to scrub a single attack or a persistent defeat such as an overturned
+shell, a flattened crab or a roast. Turn on the rig and combat boxes to check
+joint alignment. The board previews step the live rail and rolling actors
+against a scripted player approach.
+
+For real collisions use **M → MENU → Enemy Lab**. On a local Vite server at
+port 5291, the [gameplay review](gameplay-review.html) stages the player on
+dry ground beside the pool, in front of the launch ramp or near the chosen
+opponent. It sends ordinary game inputs. Reset the run before repeating a kill.
+Run `node tools/test-enemy-wharf.mjs` for a complete crossing, the spine ride,
+the water encounters and the final two counters.
 
 The final quadrupeds use model-specific skins authored by `bake_assets.py` and
 `glb_rig.py`, with actual Meshy Walking motion extracted from an existing

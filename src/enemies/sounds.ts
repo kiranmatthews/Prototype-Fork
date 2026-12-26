@@ -35,6 +35,13 @@ const BANK:Record<Exclude<EnemyKind,'moa'>,Partial<Record<Cue,Sound>>>={
   spinner:{attack:sound('enemySpinnerOpen',.40),recover:sound('enemySpinnerClose',.34),defeat:sound('enemyMachineDown',.55,.8)},
   carrier:{step:sound('enemyCrabStep',.13,.78),turn:sound('enemySpinnerOpen',.15,.75),lost:sound('enemyFrogHop',.36,1.25),dizzy:sound('enemyDroneHover',.22,1.35),
     alarm:sound('enemySentryCharge',.15,2.2),overboard:sound('enemyFrogHop',.36,.7),defeat:sound('enemyMachineDown',.5,1.1)},
+  skimmer:{windup:sound('enemyBubbles',.56,1.12),attack:sound('enemyBreach',.5,1.25),
+    recover:sound('waterPlop',.38),defeat:sound('enemyOrganicDown',.47,1.38)},
+  shade:{windup:sound('enemyDroneHover',.32,1.26),attack:sound('enemyDroneSwoop',.4,.77),
+    guard:sound('enemyShellTuck',.45,1.52),recover:sound('enemySentryCool',.22,.74),defeat:sound('enemyMachineDown',.53,1.32)},
+  keeper:{windup:sound('enemyClockwork',.57,.64),attack:sound('enemyLob',.74,.64),
+    guard:sound('enemyArmour',.57,.68),burst:sound('enemyBurst',.65,.82),recover:sound('enemyBullBrake',.46,.62),
+    defeat:sound('enemyMachineDown',.6,.55,sound('enemyGroundPound',.48,1.1))},
   // Its spout gurgles and swells for one beat exactly: the ear's warning. A swish as it leaps, and it bursts through; then it plops in.
   leaper:{windup:sound('enemyBubbles',.65),attack:sound('woosh',.62,.9),
     burst:sound('enemyBreach',.58),land:sound('waterPlop',.8),
@@ -97,6 +104,7 @@ function cargoBotCue(state:string,before:string,t:number,dt:number):Cue|undefine
 }
 
 const transitions: Partial<Record<string,Cue>> = {
+  flare:'windup', rush:'attack', stir:'windup', follow:'attack', frozen:'guard', stunned:'burst',
   clack:'notice', bristle:'notice', peek:'notice',
   telegraph:'windup', charge:'windup', spout:'windup', raise:'windup', tremor:'windup', bank:'windup',
   gather:'windup', lock:'windup', notice:'alarm', impact:'land', burst:'burst',

@@ -410,7 +410,9 @@ Choose a counter in the [encounter guide](ENEMY_ENCOUNTERS.md), then place an
 supplies defaults for each kind. A patrol uses `range` either side of `p` on X,
 or Z with `yaw` 90 or 270. A terrain patrol turns back at an unsupported end
 when `terrainSupports` is true. A hunter or pouncer uses `range` as a radius and
-checks the floor before moving. Fixed posts have no patrol.
+checks the floor before moving. Hushwing flies within its radius. Ripplefin's
+figure eight uses `range` along its axis and 0.43 × `range` across it. Fixed posts
+have no patrol.
 
 Sizes below give the landing core in metres, width × height. The harmful
 body is slightly inset. The attackable silhouette, extended weapons, discs
@@ -422,7 +424,7 @@ crossing of a stompable back earns a bounce. A rising pass cannot earn one.
 | `grunt` (Coral Crab) | 1-D patrol at `speed` | spin, stomp, slide or slam | — | a stomped carcass you can spin into crates as a projectile; the stomp bounces 2.7 m above its back (3.8 m above the floor) | 1.3 × 1.1 m |
 | `spiker` (Bristleback) | 1-D patrol | spin, slide, or a slam that lands beside it | **stomp** (the spikes hurt), a slam on top of it | — | 1.3 × 1.1 m |
 | `turtle` (Mossback) | patrol at 0.7 × `speed` | any attack | — | a **shell trampoline** with a 1.40 m belly: stomping the live turtle or landing on the shell bounces to 5.2 m above the floor (7.3 m with Jump held; 6.9 / 9.1 m with a double jump); a spin flings it | 1.3 × 0.9 m |
-| `charger` (Russet Bull) | patrols at 0.25 × `speed`; when you are within 3.6 m of its lane and 2.5–26 m along it, it plants for a **0.70 s windup**, dashes at 3.4 × `speed` for up to 1.3 s or to its patrol end, then is **dizzy for 1.1 s** | anything during the windup, patrol or dizzy spell | anything during the dash (untouchable, lethal) | — | 2.6 × 2.0 m (bull ×1.8) |
+| `charger` (Russet Bull) | patrols at 0.25 × `speed`; when you are within 3.6 m of its lane and 2.5–26 m along it, it plants for a **0.70 s windup**, dashes at 3.4 × `speed` for up to 1.3 s or to its patrol end, then recovers for **1.1 s** including a safe 0.24 s skid. Cover and a missing floor stop a charge | anything during the windup, patrol or dizzy spell | anything during the dash (untouchable, lethal) | — | 2.6 × 2.0 m (bull ×1.8) |
 | `hopper` (Spring Frog) | crouches 0.45 s, then leaps (8.6 m/s up: ≈ 1.5 m high, ≈ 0.7 s in the air) moving forward at `speed` | stomp **only while grounded**, spin | stomp in the air (your feet pass under it) | — | 1.3 × 1.1 m |
 | `floater` (Violet Watcher) | hovers at 1.65 m, banks for 0.42 s, then sweeps to 0.35 m during a 0.8 s pass. An explicit phase or cycle keeps the authored cadence | jump-spin or strike low | stomp | — | 1.3 × 1.1 m |
 | `sentry` (Ember Sentry) | rooted, tracks ≥ 1.3 s, charges for 0.55 s and locks after 0.32 s. Fires at 10.5 m/s up to 32 m with a clear line. The shot lasts up to 3.4 s | any hit to the body, or use solid cover to block the shot | staying in the shot line | — | 1.05 × 1.15 m |
@@ -439,6 +441,9 @@ crossing of a stompable back earns a bounce. A rising pass cannot earn one.
 | `diver` (Plummet) | marks its dive for 0.68 s, drops for 0.37 s, stays down for 0.91 s and lifts over 0.76 s | sidestep and strike it on the floor | attacking during the drop | — | 1.42 × 1.45 m |
 | `sweeper` (Razor Reel) | 5.2 s cycle of low pass, rise, high pass, lower. Each transfer folds the blades | attack while folded, jump low or duck high | walking into an extended blade | — | 1.28 × 1.36 m |
 | `pouncer` (Thunder Toad) | marks a landing for 0.75 s and leaps for 0.70 s. A low shock ring travels 3.85 m over 0.68 s | jump the ring, spin in flight or stomp at rest | standing on the moving front | — | 1.65 × 1.80 m |
+| `skimmer` (Ripplefin) | swims a figure eight, fans out its sail for 0.71 s, rushes to the mark for 0.60 s, then recovers and swims back | jump out and spin, stomp outside a rush | swimming into its head or stomping the rush | — | 0.98 × 0.88 m |
+| `shade` (Hushwing) | freezes in the player's gaze, stirs for 0.54 s and pursues when unseen. Loses sight behind cover | face it, then spin or stomp the frozen machine | turning away and letting it catch up | — | 1.36 × 1.30 m |
+| `keeper` (Ember Idol) | tracks within 17 m, locks 0.52 s into a 0.88 s windup and spits one ringed shot. The return opens it for 2.65 s | spin the ember back and use a fresh attack during the stun | attacking the lit stone or letting the shot hit cover | — | 1.91 × 2.06 m |
 
 **When its round begins.** Every enemy starts its patrol or its cycle when the level does, and again after each death. Four optional fields put it in
 time with the player: `wake` (metres: it waits at its post, asleep, until the player is that near), `phase` (seconds of its round that are then
@@ -467,8 +472,8 @@ Check the counter first in **Enemy Lab**. On a straight line, a spun body, shell
 | travelling `rail` | `amp`/`speed`/`axis` move the whole line on a cycle | sinusoidal like a mover |
 | `rope` | sagging grindable rope: `amp` sag (1.2 m); **snaps** after `shake` seconds of grinding (3 s) | — |
 | `pit` (+ `thorn` visual) | death volume; pair a `thorn` cluster with a slightly smaller pit for a readable spike pit | — |
-| `grindosaurus` | patrolling lethal body with a moving grindable spine: `range` (4), `speed` (1.5), `coverage` = fraction you must ride | — |
-| `angryball` | proximity-activated ball that chases across its own halfpipe profile: `range` (12), `speed` (7), `radius` (0.8) | — |
+| `grindosaurus` | Lethal shell with a moving grindable spine. `range` (4), `speed` (1.5), `coverage` (0.65) gives the fraction to ride before exiting off an end. | 0.46 s stationary turn |
+| `angryball` | A rolling skull chases across a matching halfpipe. `range` (12), `speed` (7), `radius` (0.8). Spin, slide or stomp it. | 0.38 s wake, 0.18 s brake |
 | `trickgate` / `trickrail` | circular lock or rail that opens only for its required deck trick | — |
 
 **Level-data systems** (keys on the level object, not components):

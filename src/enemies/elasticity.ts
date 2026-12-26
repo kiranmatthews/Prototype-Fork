@@ -35,6 +35,9 @@ export const ENEMY_ELASTICITY_PROFILES: Record<EnemyKind,EnemyElasticityProfile>
   diver:   {idle:.6,walk:0,anticipation:.75,rebound:1.1,landing:1.4,defeat:.9},
   sweeper: {idle:.2,walk:0,anticipation:.45,rebound:.65,landing:0,defeat:.5},
   pouncer: {idle:1.1,walk:0,anticipation:1.9,rebound:1.8,landing:1.85,defeat:1.4},
+  skimmer: {idle:1,walk:0,anticipation:1.2,rebound:1.6,landing:1,defeat:1.2},
+  shade:   {idle:.55,walk:0,anticipation:.75,rebound:1.3,landing:.9,defeat:.85},
+  keeper:  {idle:.35,walk:0,anticipation:1.25,rebound:1.2,landing:1.1,defeat:.8},
 };
 /** The guardian's arm/leg segments share the editable character curves. */
 export const TRIBAL_GUARDIAN_ELASTICITY_PROFILE: EnemyElasticityProfile = {

@@ -39,7 +39,7 @@
     {
       "kind": "floater",
       "modelSha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
-      "pngSha256": "cf7b3626e3ed5d230b4e154e74f0bb6b05a0370528b7f3f71ac7cad3787e0ddd",
+      "pngSha256": "0cae845a9784826c6ce9cca21d1709d3847d804b8b30b817adf63bafcd2dc373",
       "width": 256,
       "height": 256
     },
@@ -67,7 +67,7 @@
     },
     {
       "kind": "carrier",
-      "modelSha256": "fa1c0dab2942ac9cdca8351dfba2e184680c4bd4da6358bcff601a0b105b2f8c",
+      "modelSha256": "c04b62abdb615af3bf5d8d5250a2f4dc4b352b55600f5ad47688e6e45ed4676a",
       "pngSha256": "479794ae829eabcabdfdfedebbabbda2df27a174c6a6a4a42c9ec23e33d7f684",
       "width": 256,
       "height": 256
@@ -82,21 +82,21 @@
     {
       "kind": "snapper",
       "modelSha256": "ccd19b258119470fcd2f9a113812cecbd8249079fc503e631cc9590652bbf100",
-      "pngSha256": "6071e5fa51abee07fe3079d560c568bb4c77ca870c918be0a2145906fe5a0ec5",
+      "pngSha256": "a100ef48242ea62276cb69931afef3f6f9debb52e4727b60316a4d20cfb26948",
       "width": 256,
       "height": 256
     },
     {
       "kind": "ironback",
       "modelSha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
-      "pngSha256": "9a48d5d0c89cdb3aea0d9009c5a7c820e9afbdc2e5a3a9858858c7109f6a8222",
+      "pngSha256": "56dc318af8312d63bb3d955289d7181bf9d3b60a1641429762a3061a099bf2d3",
       "width": 256,
       "height": 256
     },
     {
       "kind": "burrower",
       "modelSha256": "1db4a9b0b85373f86da6d96b4e5ccaaa59ba9f4a4a27244349978d637cc0538d",
-      "pngSha256": "690901e64132f25969fab671df178b59b0c4ecc5e974555214b007fc224c2e00",
+      "pngSha256": "cfbd9094213c482accb8ad3bf6e20b1eb48c9eef8e97298ca168c7aaae2c2208",
       "width": 256,
       "height": 256
     },
@@ -117,21 +117,42 @@
     {
       "kind": "diver",
       "modelSha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
-      "pngSha256": "81775d11220c4360f9f6d0100d29f0d8d60f10965fdad2dbaf9871b84ddc7bde",
+      "pngSha256": "6c6385dd07d7d2d1ea124b22385cab1352228d55677a3c6d619c2d3a0547e184",
       "width": 256,
       "height": 256
     },
     {
       "kind": "sweeper",
       "modelSha256": "8cbb5cfb22efd4cecd3f1d595322e5ea4f66dc79693cbd5dd478ecfc961afcb3",
-      "pngSha256": "f643ad3c66e4cbfe32b0b656e03e8bebd9d14872a45acc5b7f4cdb2020395420",
+      "pngSha256": "7d475091d2a3511a5a3d00505c8a22849d3450030430c756c357c0f020ed227c",
       "width": 256,
       "height": 256
     },
     {
       "kind": "pouncer",
       "modelSha256": "cfa901997daf7948d5abb368c1925797be6746b70dd3e7d23b2a0e658abc0865",
-      "pngSha256": "06b67b6a4549b12f965ca3d391950936976304d42a46ed6c024841eb3cb11bd1",
+      "pngSha256": "02c7a0b7ffa3ab2a7e0dab9d1c68277a719daf23165d1093b851398bd36f8cd9",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "skimmer",
+      "modelSha256": "b05d2d8b08656a5f1671016a08765a08f233d6453ae20e5e101af5e7b4036c46",
+      "pngSha256": "d73e12929f5716cfb8577a039b7ce22d445592a7457cc3062e1a6806c56a46f4",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "shade",
+      "modelSha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
+      "pngSha256": "d3b0bfcbf4664a35fbf3434ab08e91290907499678648fb96b98296d21cfcc9a",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "keeper",
+      "modelSha256": "f238a82f3ce7ad794420fc62fa0c8fa614c0aa1915e63d3fd54c5e4c2be8b9a8",
+      "pngSha256": "655bd4bd072ba29f0b9d61d3595223819bbd1026e40b07b543ed42fe117b2180",
       "width": 256,
       "height": 256
     }
@@ -141,6 +162,20 @@
       "kind": "guardian",
       "modelSha256": "f823d43cf959e5afc563b66723ecfa140aa2a862ad92f05563417ea2cc013759",
       "pngSha256": "267f844f72629349f7190f5f880f93f0ba6fd055b86915b8346ade1604d829d3",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "angryball",
+      "modelSha256": "108ad8fe4e4d135203db86fe3616342dd9c55399fa03be09d3ad985b7ba5b45b",
+      "pngSha256": "7b8a51d11d2c185ae361533f3906f1b99ce25353e29c40735afa5f3d6eb11b87",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "grindosaurus",
+      "modelSha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
+      "pngSha256": "fffb6c6274f469b60eb20ac1baa0607e0c6df0bdd85f13703c6c9923e57bd5e9",
       "width": 256,
       "height": 256
     }

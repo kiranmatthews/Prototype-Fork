@@ -19,9 +19,10 @@ const realAssets = process.argv.includes('--assets');
 const availableKinds = new Set(realAssets ? (await readdir(new URL('../public/enemies/', import.meta.url)))
   .filter(name => name.endsWith('.glb')).map(name => name.slice(0, -4)) : []);
 if (realAssets) {
+  availableKinds.add('../temple-night/tiki-head');
   for (const kind of ['hopper', 'floater', 'sentry', 'spinner']) assert.ok(availableKinds.has(kind), `missing actual ${kind} fixture`);
   GLTFLoader.prototype.loadAsync = async function (url, ...args) {
-    const kind = String(url).match(/(?:^|\/)enemies\/([a-z-]+)\.glb(?:\?.*)?$/)?.[1];
+    const kind = String(url).match(/(?:^|\/)enemies\/([a-z-]+|\.\.\/temple-night\/tiki-head)\.glb(?:\?.*)?$/)?.[1];
     if (!kind || !availableKinds.has(kind)) return originalLoadAsync.call(this, url, ...args);
     const path = fileURLToPath(new URL(`../public/enemies/${kind}.glb`, import.meta.url));
     const bytes = await readFile(path);
@@ -43,7 +44,7 @@ const flags = enemy => [enemy.spinKill, enemy.stompKill, enemy.meleeKill, enemy.
 const starts = { grunt: 'patrol', spiker: 'patrol', turtle: 'patrol', charger: 'patrol',
   hopper: 'crouch', floater: 'hover', sentry: 'track', spinner: 'out', moa: 'patrol', carrier: 'patrol', leaper: 'under',
   snapper: 'watch', ironback: 'patrol', burrower: 'buried', hunter: 'watch', mortar: 'track',
-  diver: 'perch', sweeper: 'low', pouncer: 'watch' };
+  diver: 'perch', sweeper: 'low', pouncer: 'watch', skimmer: 'swim', shade: 'roost', keeper: 'watch' };
 
 try {
   const { Level } = await server.ssrLoadModule('/src/level.ts');
@@ -55,7 +56,7 @@ try {
   const level = new Level(scene, { id: 'enemy-gameplay', name: 'Enemy gameplay', data: {
     v: 1, name: 'Enemy gameplay', spawn: [0, 1, 8], killY: -30,
     components: [
-      { t: 'platform', p: [0, -.5, -110], s: [100, 1, 270] },
+      { t: 'platform', p: [0, -.5, -135], s: [100, 1, 320] },
       ...ENEMY_KINDS.map((foe, i) => ({ t: 'enemy', foe, p: [0, 0, -i * 12], range: 15, speed: 4 })),
       { t: 'enemy', foe: 'grunt', p: [30, 0, -30], range: 10, speed: 4, yaw: 90 },
       { t: 'gate', p: [0, 0, -100] },
@@ -86,6 +87,9 @@ try {
     hunter: [true, true, true, true, false], mortar: [true, true, true, true, false],
     diver: [true, false, true, true, false], sweeper: [true, true, true, false, false],
     pouncer: [true, true, true, true, false],
+    skimmer: [true, true, true, true, false],
+    shade: [true, false, true, false, false],
+    keeper: [false, false, false, true, true],
   })) assert.deepEqual(flags(byKind[kind]), expected, `${kind} initial attack identity`);
 
   // Root movement, patrol endpoints and gameplay boxes do not depend on artwork.
@@ -207,6 +211,7 @@ try {
   player.rawInput = { moveX: 0, moveY: 0, consumeEdges() {} };
   for (const kind of ENEMY_KINDS) {
     reset(); const enemy = byKind[kind];
+    if (kind === 'keeper') { enemy.state = 'stunned'; enemy.stateT = .3; }
     if (kind === 'snapper') { enemy.state = 'recover'; enemy.stateT = .3; }
     if (kind === 'burrower') { enemy.state = 'exposed'; enemy.stateT = .3; }
     if (kind === 'spinner') { enemy.state = 'in'; enemy.stateT = .2; }

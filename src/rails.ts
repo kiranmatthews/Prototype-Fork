@@ -107,7 +107,8 @@ export class Rail {
   private queryBoundsOrigin = new THREE.Vector3();
   private queryBoundsDirty = true;
 
-  constructor(points: THREE.Vector3[], visual = true, readonly closed = false) {
+  constructor(points: THREE.Vector3[], visual = true, readonly closed = false,
+    supports?: { inset: number; height: number }) {
     if (points.length < 2) throw new Error('rail needs at least 2 points');
     if (closed && points[0].distanceToSquared(points[points.length - 1]) > 1e-10)
       points = [...points, points[0].clone()];
@@ -125,7 +126,7 @@ export class Rail {
     }
     this.totalLength = total;
 
-    this.object = this.hasVisual ? this.buildVisual() : new THREE.Group();
+    this.object = this.hasVisual ? this.buildVisual(supports) : new THREE.Group();
   }
 
   // RE-BAKE after moving the nodes.
@@ -321,7 +322,7 @@ export class Rail {
     return 0;
   }
 
-  private buildVisual(): THREE.Group {
+  private buildVisual(supports?: { inset: number; height: number }): THREE.Group {
     const group = new THREE.Group();
     const mat = new THREE.MeshLambertMaterial({ color: 0xc8d8e8, emissive: 0x223344 });
     const up = new THREE.Vector3(0, 1, 0);
@@ -332,11 +333,16 @@ export class Rail {
       mesh.quaternion.setFromUnitVectors(up, this.segDirs[i]);
       group.add(mesh);
     }
-    // Support posts under the first and last points.
+    // On a moving shell both posts stand on the carapace. The tube
+    // still reaches the two original catch points.
     const postMat = new THREE.MeshLambertMaterial({ color: 0x55606d });
-    for (const p of [this.points[0], this.points[this.points.length - 1]]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.2, 0.15), postMat);
-      post.position.set(p.x, p.y - 0.6, p.z);
+    const height = supports?.height ?? 1.2;
+    const inset = THREE.MathUtils.clamp(supports?.inset ?? 0, 0, this.totalLength / 2);
+    const ends = inset > 0 ? [this.pointAt(inset), this.pointAt(this.totalLength - inset)]
+      : [this.points[0], this.points[this.points.length - 1]];
+    for (const p of ends) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.15, height, 0.15), postMat);
+      post.position.set(p.x, p.y - height / 2, p.z);
       group.add(post);
     }
     return group;

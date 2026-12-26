@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import type { Level, Enemy } from '../level';
+import type { Level, Enemy, Grindosaurus, AngryBall } from '../level';
 import { ENEMY_KINDS } from './types';
-import { ENEMY_ROSTER, TRIBAL_VARIANT } from './catalog';
+import { BOARD_OPPONENTS, ENEMY_ROSTER, TRIBAL_VARIANT } from './catalog';
 
-const choices = [...ENEMY_KINDS, 'guardian'] as const;
+const choices = [...ENEMY_KINDS, 'guardian','grindosaurus','angryball'] as const;
+const entries={...ENEMY_ROSTER,guardian:TRIBAL_VARIANT,...BOARD_OPPONENTS};
+type Opponent=Enemy|Grindosaurus|AngryBall;
 type Choice = typeof choices[number];
-const label = (kind:Choice) => kind==='guardian'?TRIBAL_VARIANT.name:ENEMY_ROSTER[kind].name;
+const label = (kind:Choice) => entries[kind].name;
 function matches(e:Enemy, kind:Choice):boolean {
   const tribal=e.kind==='grunt'&&e.visual.diagnostics.appearance==='tribal';
   return kind==='guardian'?tribal:kind===e.kind&&!tribal;
@@ -38,17 +40,37 @@ const round=(n:number)=>Math.round(n*1000)/1000;
 const position=(point:THREE.Vector3)=>point.toArray().map(round);
 function child():GameWindow {return iframe.contentWindow as GameWindow;}
 function liveGame():Game {if(!game)throw new Error('Game hooks are not ready.');return game;}
-function enemy():Enemy {const value=liveGame().getLevel().enemies.find(value=>matches(value,selected));if(!value)throw new Error(`${selected} is absent from this level.`);return value;}
+function findEnemy(l:Level,choice:Choice):Opponent|undefined{
+  if(choice==='grindosaurus')return l.grindosauri[0];
+  if(choice==='angryball')return l.angryBalls[0];
+  return l.enemies.find(value=>matches(value,choice));
+}
+function enemy():Opponent{
+  const value=findEnemy(liveGame().getLevel(),selected);
+  if(!value)throw new Error(`${selected} is absent from this level.`);
+  return value;
+}
+function at(e:Opponent):THREE.Vector3{return e.kind==='angryball'?e.mesh.position:e.group.position;}
+function count(l:Level){
+  const actors=[...l.enemies,...l.grindosauri,...l.angryBalls];
+  return {totalEnemies:actors.length,readyModels:actors.filter(e=>e.kind==='angryball'?
+    e.mesh.userData.assetReady:e.visual.diagnostics.status==='ready').length};
+}
+function details(e:Opponent){
+  const stats={name:label(selected),alive:e.alive,state:e.state,seconds:round(e.stateT),position:position(at(e))};
+  if(e.kind==='grindosaurus')return {...stats,rail:e.rail.points.map(position),grindable:e.rail.grindable,
+    coverage:e.requiredCoverage,model:structuredClone(e.visual.diagnostics)};
+  if(e.kind==='angryball')return {...stats,radius:e.ballRadius,offset:round(e.u),awake:e.active,loaded:!!e.mesh.userData.assetReady};
+  return {...stats,warning:round(e.mind.warning),locked:e.mind.locked,attackActive:!!e.attackBox&&!e.attackBox.isEmpty(),
+    flags:{spin:e.spinKill,stomp:e.stompKill,melee:e.meleeKill,touchHurt:e.touchHurt},model:structuredClone(e.visual.diagnostics)};
+}
 function snapshot():Record<string,unknown> {
   if(!game)return {ready:false};
-  const p=game.player,l=game.getLevel(),e=l.enemies.find(value=>matches(value,selected));
+  const p=game.player,l=game.getLevel(),e=findEnemy(l,selected);
   return {level:game.getCurrentLevel().id,blocked:game.gameFlow.blocksGameplay,screen:game.gameFlow.currentScreen,
     player:{state:p.state,position:position(p.pos),grounded:p.grounded,crawling:p.crawling,sliding:p.sliding,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,points:p.points,spinning:p.spinTimer>0},
     checkpoint:l.activeCheckpoint?l.checkpoints.findIndex(cp=>cp===l.activeCheckpoint):null,currentSpawn:position(l.currentSpawn),
-    selected,enemy:e?{name:label(selected),alive:e.alive,state:e.state,seconds:round(e.stateT),position:position(e.group.position),
-      warning:round(e.mind.warning),locked:e.mind.locked,attackActive:!!e.attackBox&&!e.attackBox.isEmpty(),
-      flags:{spin:e.spinKill,stomp:e.stompKill,melee:e.meleeKill,touchHurt:e.touchHurt},model:structuredClone(e.visual.diagnostics)}:null,
-    readyModels:l.enemies.filter(value=>value.visual.diagnostics.status==='ready').length,totalEnemies:l.enemies.length,
+    selected,enemy:e?details(e):null,...count(l),
     camera:position(game.camera.position),events:eventId};
 }
 function setKeys(codes:string[]):void {
@@ -74,21 +96,28 @@ function place(point:THREE.Vector3,air=false,heading?:THREE.Vector3):void {
 }
 function stageEnemy(distance=4):void {
   const e=enemy();if(!e.alive)throw new Error('This enemy is defeated. Reset the live run to restore it.');
-  const candidates=[[0,distance],[distance,0],[-distance,0],[0,-distance]];
+  // Stand on the pool edge, the approach to the spine or the pipe floor.
+  // A moving enemy's current crossing may be unsupported or under water.
+  const centre=e.kind==='grindosaurus'?e.home:e.kind==='angryball'?e.bottom:
+    (e.fish||e.kind==='skimmer')&&e.homePosition?e.homePosition:e.group.position;
+  const y0=e.kind==='grindosaurus'||e.kind==='angryball'?centre.y:e.baseY;
+  const candidates=e.kind==='grindosaurus'?[[0,17.6],[0,7.3]]:
+    e.kind==='angryball'?[[0,6],[0,-6]]:
+    e.kind==='skimmer'?[[4.85,4],[-4.85,4]]:[];
+  candidates.push([0,distance],[distance,0],[-distance,0],[0,-distance]);
   for(const [dx,dz] of candidates){
-    const centre=e.fish&&e.homePosition?e.homePosition:e.group.position;
-    const x=centre.x+dx,z=centre.z+dz,y=floorAt(x,z,e.baseY);
-    if(y===null||Math.abs(y-e.baseY)>2)continue;
+    const x=centre.x+dx,z=centre.z+dz,y=floorAt(x,z,y0);
+    if(y===null||Math.abs(y-y0)>2)continue;
     const at=new THREE.Vector3(x,y+.04,z),heading=centre.clone().sub(at).setY(0).normalize();
     place(at,false,heading);return;
   }
-  throw new Error('No supported staging point found within the four reviewed offsets.');
+  throw new Error('No supported staging point found near this enemy.');
 }
 async function approach(attack:'run'|'spin'|'slide',duration=900):Promise<void> {
   const until=performance.now()+duration,token=generation;
   while(performance.now()<until&&token===generation){
     const p=liveGame().player,e=enemy();if(!e.alive||p.state==='dead'||p.state==='gameover')break;
-    const delta=e.group.position.clone().sub(p.pos).setY(0),distance=delta.length();delta.normalize();
+    const delta=at(e).clone().sub(p.pos).setY(0),distance=delta.length();delta.normalize();
     const x=delta.dot(p.axisL),y=delta.dot(p.axisF),codes:string[]=[];
     if(distance>.8){if(x>.3)codes.push('KeyD');else if(x<-.3)codes.push('KeyA');if(y>.3)codes.push('KeyW');else if(y<-.3)codes.push('KeyS');}
     if(attack==='spin'&&distance<2.4)codes.push('KeyF');
@@ -116,7 +145,7 @@ const encounterChanged=(before:Record<string,unknown>,after:Record<string,unknow
   list.some(event=>event.type==='onDeath');
 function inspect(kind:Choice):void {
   if(busy)return;
-  const counter=kind==='guardian'?TRIBAL_VARIANT.counter:ENEMY_ROSTER[kind].counter;
+  const counter=entries[kind].counter;
   selected=kind;required('selected').textContent=`${label(kind)} · ${counter}`;
   void probe(`Inspect ${label(kind)}`,()=>stageEnemy(),650,(_before,after)=>Boolean((after.player as {grounded:boolean})?.grounded));refresh();
 }
@@ -130,8 +159,9 @@ const actions:Record<string,()=>void>={
   'jump-spin':()=>void probe('Jump and spin',async()=>{await pulse(['Space'],180);await pause(100);await pulse(['KeyF'],220);},500,encounterChanged),
   stomp:()=>void probe('Falling stomp',()=>{
     const e=enemy();
+    if(e.kind==='grindosaurus')throw new Error('Jump from the ramp and hold Grind (E) to ride the spine.');
     if(!e.alive||e.box.isEmpty())throw new Error('No exposed body. Wait until it surfaces or reset a defeated enemy.');
-    place(e.group.position.clone().setY(e.box.max.y+1.5),true);
+    place(at(e).clone().setY(e.box.max.y+1.5),true);
   },1400,encounterChanged),
   pit:()=>void probe('Kill-plane drop',()=>{const p=liveGame().player,l=liveGame().getLevel();place(p.pos.clone().setY(l.killY-2),true);},2600,hasEvent('onDeath')),
   respawn:()=>void probe('Space respawn',()=>pulse(['Space'],200),1600,hasEvent('onRespawn')),
@@ -152,9 +182,10 @@ function attach(next:Game):void {
 }
 function refresh():void {
   const ready=!!game;
-  required('connection-status').textContent=game?`${game.getCurrentLevel().id} · ${game.getLevel().enemies.filter(e=>e.visual.diagnostics.status==='ready').length}/${game.getLevel().enemies.length} enemy models ready`:'Loading real game…';
+  const stats=game&&count(game.getLevel());
+  required('connection-status').textContent=game&&stats?`${game.getCurrentLevel().id} · ${stats.readyModels}/${stats.totalEnemies} enemy models ready`:'Loading real game…';
   document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=!ready||(busy&&button.dataset.action!=='stop'));
-  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(button=>{button.disabled=!ready||busy||!game?.getLevel().enemies.some(e=>matches(e,button.dataset.kind as Choice));button.classList.toggle('selected',button.dataset.kind===selected);});
+  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(button=>{button.disabled=!ready||busy||!game||!findEnemy(game.getLevel(),button.dataset.kind as Choice);button.classList.toggle('selected',button.dataset.kind===selected);});
   required('live').textContent=JSON.stringify(snapshot(),null,2);required('events').textContent=JSON.stringify(events,null,2);
 }
 function load():void {

@@ -14,7 +14,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
   ...(process.env.SOFTWARE_GL?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}
     :process.env.CHROMIUM_PATH?{}:{channel:'chrome'})});
 const rows=[],errors=[];
-const assetFor=actor=>actor.tribal?'tribal-guardian.glb':enemies.find(entry=>entry.kind===actor.kind)?.file??'GroundCargoBot-DSmrdwhB.glb';
+const assetFor=actor=>actor.tribal?'tribal-guardian.glb':enemies.find(entry=>entry.kind===actor.kind)?.file?.split('/').pop()??'GroundCargoBot-DSmrdwhB.glb';
 function checkAssets(actors){
   for(const actor of actors){
     assert.equal(actor.status,'ready',actor.kind);
@@ -23,7 +23,7 @@ function checkAssets(actors){
 }
 try{
   const page=await browser.newPage({viewport:{width:1600,height:900},deviceScaleFactor:1});
-  page.setDefaultTimeout(240000);
+  page.setDefaultTimeout(480000);
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.goto(new URL('?playtest&level=enemy-lab',base).href,{waitUntil:'domcontentloaded'});
@@ -82,8 +82,7 @@ try{
     const g=window.__game, editor=g.editor;
     editor.setPop('add');
     const buttons=[...document.querySelectorAll('button.ed-palbtn')];
-    for(const [index,entry] of roster.entries()){
-      const label=entry.name+' ('+entry.kind+')';
+    async function place(label,x,z){
       const button=buttons.find(b=>b.textContent===label);
       if(!button)throw new Error('Missing ADD button for '+label);
       const image=button.querySelector('img');
@@ -91,10 +90,16 @@ try{
       button.scrollIntoView({block:'center'});
       await image.decode();
       if(image.naturalWidth!==256)throw new Error('Thumbnail size for '+label+' = '+image.naturalWidth);
-      editor.controls.target.set((index-(roster.length-1)/2)*4.5,0,-12);
+      editor.controls.target.set(x,0,z);
       button.click();
+    }
+    for(const [index,entry] of roster.entries()){
+      const label=entry.name+' ('+entry.kind+')';
+      await place(label,(index-(roster.length-1)/2)*4.5,-12);
       if(editor.getLevel().enemies.length!==index+1)throw new Error('Placement failed for '+label);
     }
+    await place('Grindosaurus',-8,-26);
+    await place('Angry Ball',8,-26);
     await editor.getLevel().prepareJungleAssets();
   },roster);
   await page.screenshot({path:join(output,'editor-roster.png')});
@@ -102,10 +107,18 @@ try{
     const g=window.__game,preview=g.editor.getLevel();
     const read=async level=>{
       await level.prepareJungleAssets();
-      return level.enemies.map(e=>({
+      const [saur]=level.grindosauri,[ball]=level.angryBalls;
+      if(level.grindosauri.length!==1||saur.visual.diagnostics.status!=='ready'||
+         level.angryBalls.length!==1||ball.mesh.userData.assetReady!==true)throw new Error('Board actor failed to load');
+      const board=[
+        {kind:saur.kind,post:saur.home.toArray(),speed:saur.speed,range:saur.maximum,coverage:saur.requiredCoverage},
+        {kind:ball.kind,post:ball.bottom.toArray(),speed:ball.speed,range:ball.activationRadius,offset:ball.spawnU},
+      ];
+      const actors=level.enemies.map(e=>({
         kind:e.kind,status:e.visual.diagnostics.status,tribal:e.visual.diagnostics.appearance==='tribal',
         url:e.visual.diagnostics.url.split('/').pop(),post:e.homePosition.toArray(),speed:e.speed,range:(e.x1-e.x0)/2,
       }));
+      return {actors,board};
     };
     const editor=await read(preview);
     const data=JSON.parse(JSON.stringify(preview.captureData()));
@@ -117,15 +130,15 @@ try{
     return {editor,play,copy,glError:g.renderer.getContext().getError()};
   });
   assert.equal(glError,0);
-  assert.deepEqual(editor.map(e=>e.kind),roster.map(e=>e.kind));
-  assert.equal(editor.filter(e=>e.tribal).length,1);
-  assert.ok(editor.at(-1).tribal);
-  checkAssets(editor);
+  assert.deepEqual(editor.actors.map(e=>e.kind),roster.map(e=>e.kind));
+  assert.equal(editor.actors.filter(e=>e.tribal).length,1);
+  assert.ok(editor.actors.at(-1).tribal);
+  checkAssets(editor.actors);
   assert.deepEqual(play,editor,'editor commit changed an actor');
   assert.deepEqual(copy,editor,'import changed an actor');
-  rows.push({route:'palette, commit and import',actors:editor});
+  rows.push({route:'palette, commit and import',...editor});
   assert.deepEqual(errors,[]);
-  console.log('PASS native Enemy Lab and '+roster.length+' palette entries through placement, commit and import.');
+  console.log('PASS native Enemy Lab and '+(roster.length+2)+' palette entries through placement, commit and import.');
 }finally{
   await writeFile(join(output,'results.json'),JSON.stringify({base,rows,errors},null,2));
   await browser.close();

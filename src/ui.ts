@@ -920,7 +920,7 @@ export class UI {
       return;
     }
     this.enemyLabHud ??= new EnemyLabHud(this.gameHudLayer);
-    this.enemyLabHud.update(wharfOpponent(level.enemies, z));
+    this.enemyLabHud.update(wharfOpponent(level, z));
   }
 
   /** Draw the complete gameplay HUD into the current pre-CRT colour target. */
