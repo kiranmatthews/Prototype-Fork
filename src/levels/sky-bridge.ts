@@ -8,10 +8,10 @@ export const SKY_BRIDGE_ISLANDS = [
   {z:3,d:12,w:13.2,name:'Cloudhead temple',group:1,arch:true},
   {z:-40,d:8,w:8.2,name:'Keeper’s landing',group:1,arch:false},
   {z:-69,d:12,w:12.8,name:'First anchor sanctuary',group:2,arch:false},
-  {z:-81,d:7,w:8.2,name:'Watcher’s rock',group:2,arch:false},
+  {z:-81,d:7,w:8.2,name:'Aerial crossing’s rock',group:2,arch:false},
   {z:-109,d:6,w:8.2,name:'Frost shrine',group:3,arch:false},
   {z:-138,d:12,w:13.2,name:'Cloudtop sanctuary',group:3,arch:true},
-  {z:-175,d:8,w:8.8,name:'Bristleback’s lookout',group:4,arch:false},
+  {z:-175,d:8,w:8.8,name:'Spin-only walker’s lookout',group:4,arch:false},
   {z:-204,d:11,w:12.8,name:'Last anchor sanctuary',group:5,arch:false},
   {z:-236,d:12,w:13.2,name:'Cloud observatory',group:5,arch:true},
 ] as const;
@@ -81,9 +81,9 @@ add({t:'bonusplatform',p:[5.2,0,-138],to:[1.9,.05,-134],grp:3});
 // Readable encounters alternate with recovery space. Explosives sit away
 // from checkpoint respawns; the fruit line teaches the safe ice approach.
 add({t:'enemy',p:[-.65,0,-41.5],range:.75,speed:1.8,foe:'grunt',axis:'x',grp:1,nm:'Crab at the first refuge'});
-add({t:'enemy',p:[0,0,-81],range:1.3,speed:2.6,foe:'floater',axis:'x',grp:2,nm:'Watcher over the anchor rock'});
-add({t:'enemy',p:[.5,0,-175.5],range:1.35,speed:2.1,foe:'spiker',axis:'x',grp:4,nm:'Bristleback lookout patrol'});
-add({t:'enemy',p:[2.2,0,-232.3],range:.65,speed:1.4,foe:'turtle',axis:'x',grp:5,nm:'Mossback guarding the observatory cache'});
+add({t:'enemy',p:[0,0,-81],range:1.3,speed:2.6,foe:'airlane',axis:'x',grp:2,nm:'Aerial crossing over the anchor rock'});
+add({t:'enemy',p:[.5,0,-175.5],range:1.35,speed:2.1,foe:'spiker',axis:'x',grp:4,nm:'Spin-only walker lookout patrol'});
+add({t:'enemy',p:[2.2,0,-232.3],range:.65,speed:1.4,foe:'turtle',axis:'x',grp:5,nm:'Mobile spring guarding the observatory cache'});
 for(const z of [-7,-15,-39,-49,-58,-90,-100,-149,-157,-166,-215,-224])fruit(z);
 for(const z of [-23,-28,-32])fruit(z,-.95);
 for(const z of [-117,-122,-127])fruit(z,.95);

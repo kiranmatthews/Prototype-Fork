@@ -51,7 +51,7 @@ function mover(name:string,p:P,w:number,d:number,axis:'x'|'y'|'z',amp:number,spe
 function drum(name:string,p:P,to:P,bounce:number){
  add({t:'trampoline',p,s:[4,.8,4],bounce,legacyBounce:34,amp:1.15,color:'#dfb55e',tex:'waterfall-timber',grp:section,nm:name});act('bounce',name,to,{from:p,target:name});
 }
-function foe(name:string,p:P,kind:'hopper'|'turtle'|'spiker'='hopper',range=1.5){
+function foe(name:string,p:P,kind:'grunt'|'turtle'|'spiker'='grunt',range=1.5){
  add({t:'enemy',p,foe:kind,range,speed:1.1,grp:section,nm:name});act('enemy',name,p,{target:name});
 }
 
@@ -66,7 +66,7 @@ pad('Reed shelter',[-3,1.2,-73],9,12);
 mover('Drifting lily',[1,.9,-61],7,9,'x',2.5,.65,0,[1,.9,-53.5],[-3,1.2,-67.8]);
 cache('Reed shelter parcel',[-4,1.2,-75]);
 pad('Cedar root bank',[-3,1.2,-91],15,16);jump('Reach the cedar roots',[-3,1.2,-78],[-3,1.2,-84]);
-foe('Cedar root hopper',[-2,1.2,-91]);cp('Cedar roots checkpoint',[-6,1.2,-94]);
+foe('Cedar root walker',[-2,1.2,-91]);cp('Cedar roots checkpoint',[-6,1.2,-94]);
 
 chapter(11,'The fallen cedar',[-3,1.2,-98],[0,7,-363],'curved timber ride and exposed grind crossing');
 walk([-3,1.2,-97],'Line up with the fallen trunk');
@@ -103,7 +103,7 @@ pad('Pool one stone',[-4,9.6,-799],7,12);jump('Jump toward the left cascade',[-3
 pad('Pool two stone',[-1,10.8,-813],8,14);jump('Rise above the whitewater',[-3,9.6,-803],[-2,10.8,-806.8]);
 pad('Pool three log',[3,10.8,-830],4.8,16,'timber');jump('Find the narrow dry log',[1,10.8,-819],[2,10.8,-823]);
 pad('Upper pool bank',[3,12,-849],14,14);jump('Reach the lock keeper',[3,10.8,-837],[3,12,-843]);
-foe('Upper pool hopper',[5,12,-849]);cache('Upper pool cache',[0,12,-849]);
+foe('Upper pool walker',[5,12,-849]);cache('Upper pool cache',[0,12,-849]);
 bridge('Thunder pool sluice',[3,12,-855.5],9.9,90,5.4);
 pad('Thunder sluice receiver',[3,12,-872],10,10);jump('Spin across the last river lock',[3,12,-854.7],[3,12,-868],'Thunder pool sluice');
 pad('Gorge root foot',[0,12,-886],15,12);jump('Waterfall root-bank arrival',[3,12,-876],[0,12,-881]);

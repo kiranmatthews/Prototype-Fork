@@ -96,8 +96,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.deepEqual(inside, [], 'no box stands in another');
   assert.ok(new Set(foes.map(c => c.foe)).size >= 6, 'enemies of six kinds at least');
   for (const c of foes) {
-    // (a watcher that has its round behind it swoops as soon as he is within its twelve metres, and needs no waking)
-    assert.ok(c.wake > 0 || (c.foe === 'floater' && c.phase >= 2.6), `${c.nm}: its round begins when he comes near`);
+    // The elevated fixed crossing is already on its route at level start.
+    assert.ok(c.wake > 0 || (c.foe === 'airlane' && c.phase >= 2.6), `${c.nm}: its round begins when he comes near`);
     const turn = (c.yaw ?? 0) * Math.PI / 180, way = [Math.cos(turn), -Math.sin(turn)], range = c.range ?? 0;
     for (const q of stops) {
       const off = [q.p[0] - c.p[0], q.p[2] - c.p[2]], on = Math.max(-range, Math.min(range, off[0] * way[0] + off[1] * way[1]));

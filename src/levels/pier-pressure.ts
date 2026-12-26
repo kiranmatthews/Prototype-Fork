@@ -268,14 +268,14 @@ const RUN = 6;
   const b = pipe('Net: the pipe after', a.east + 7.4, top, 2.5, [2.5, 4], [1, 4], MINT);
   water(a.east, b.west - 1, top - 1, 'Net: open water');
   phrase('net', 'Pipe, net, pipe', x + 2, top, { lip: a.west, out: a.east, net: r((n0 + n1) / 2), in: b.west, out2: b.east });
-  // Two ways up from the net. Just behind the top of the throw hangs a watcher, an arm's length out of his way: whoever only rides on falls
+  // Two ways up from the net. Just behind the top of the throw hangs a aerial crossing, an arm's length out of his way: whoever only rides on falls
   // past under its nose. One Spin at the top (from a little before it to a little after), and it is a ball as the crab was, and takes the
   // box over the pipe with it. With Jump held he goes over it, half as high again, through a box at the very top, but comes down flat and
   // has to swing the pipe once more. Jump held and a Spin on the way past: all of it.
   // (It dives once as he comes up the pipe, and is back at its height before he is in the air. It hangs a hand's breadth behind the line, so
   // that it flies out to sea: straight on it would clear the boxes at the ladder, forty metres away, where nobody sees it.)
-  add({ t: 'enemy', foe: 'floater', p: [r(b.west + 1.25), r(top + 6.5), LINE - .12], range: 0, speed: 0, aloft: true, phase: 2.6, wake: 21, grp: GR.foes, nm: 'Net: the watcher beside the top of the throw' });
-  crate(b.west + 5.3, top + 7.5, 'empty', 'Net: the pin for the watcher');
+  add({ t: 'enemy', foe: 'airlane', p: [r(b.west + 1.25), r(top + 6.5), LINE - .12], range: 0, speed: 0, aloft: true, phase: 2.6, wake: 21, grp: GR.foes, nm: 'Net: the aerial crossing beside the top of the throw' });
+  crate(b.west + 5.3, top + 7.5, 'empty', 'Net: the pin for the aerial crossing');
   crate(b.west + 2.3, r(top - .4 + 13.6), 'wood', 'Net: the top of the high throw');
   // (That box is above the picture until he is up there. Two fruit over the top of the plain throw point to it, and ring on the beat of that.)
   for (const [dx, over] of [[1, 9.5], [1.7, 11.2]]) add({ t: 'wumpa', p: [r(b.west + dx), r(top + over), LINE], grp: GR.crates, nm: 'Net: up there' });
@@ -335,7 +335,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   A2.x = r(b.end + 2); A2.top = b.eastY;
 }
 // 7 · THE LONG CHAIN. Net, ladder, net: four links between two pipes, each higher than the last. Over the second net hovers a
-// watcher, and the ladder is the one place from which he can look before he leaps: a Spin on the way up from the net, or a Spin at the
+// aerial crossing, and the ladder is the one place from which he can look before he leaps: a Spin on the way up from the net, or a Spin at the
 // '!' behind the ladder first, and over its head along the line that fills in.
 {
   part('chain');
@@ -357,7 +357,7 @@ const ropeLadder = (x: number, top: number, len: number, amp: number, beats: num
   beam('post', l + .65, top + 7.91, LINE - 1.32, 1.8, .18, 1.3);
   // It begins where the leap begins to fall: off a ladder a held Grind takes hold of nothing for the first half second, and by then his feet must be level with the lids.
   row(l + 3.9, top + 8.6, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Chain: a line for whoever asks for it', { grp: over, outline: true });
-  foe('floater', l + 9.25, top + 4.8, 'Chain: a watcher over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
+  foe('airlane', l + 9.25, top + 4.8, 'Chain: a aerial crossing over the second net', { aloft: true, wake: 12, range: .2, speed: .4, cycle: r(8 * 28 / 60) });
   phrase('chain', 'The long chain', x + 2, top, { lip: a.west, out: a.east, ladder: r(l), net2: r((m[0] + m[1]) / 2), in: b.west, out2: b.east });
   A2.x = r(b.end + 2); A2.top = b.eastY;
 }
@@ -472,18 +472,16 @@ let S = 0; // how far along it the building has come
   checkpointAt(on(8.4, 0, PY), 'off the bend', ON_BOARD);
   const first = 23.5, beat = 15, sides = [-1.6, 1.6, -1.6, 0], n = sides.length; // the last one lines him up for the pipe and the ropes
   const ends = sides.map((_, i) => r(31.7 + i * beat + (i < n - 1 ? 0 : .9))), over = r(ends[n - 1] + 8), way = PY - 1.4;
-  // THE GALLERY. Under the first two rails lives a bull, in a pit three boxes deep, or its horns would be up among them. It sees
-  // him a beat before the first rail, is at the end of its ground when he is over it, and dizzy there. Whoever goes straight on
-  // instead, down to it, can Spin it then, and it flies the way he goes: at a pyramid of boxes, like the tins at a fair. The
-  // ramp behind them has him in reach of the rails again.
-  const low = r(PY + .55 - 3 * BOX), bull = 37.8, tins = 45.3, foot = 47, top = 52.2;
-  pier(23, bull - 5, low, 'Slalom: the pit', 9, PALE);
-  pier(bull - 5, bull + 5, low, "Slalom: the bull's ground", 9, MINT);
-  pier(bull + 5, foot, low, 'Slalom: the pit, behind the bull', 9, PALE);
+  // The upper rails bypass the pursuer. On the lower route, sidestep its strike
+  // or spin it into the pyramid of crates. The ramp rejoins the rails.
+  const low = r(PY + .55 - 3 * BOX), pursuer = 37.8, tins = 45.3, foot = 47, top = 52.2;
+  pier(23, pursuer - 5, low, 'Slalom: the pit', 9, PALE);
+  pier(pursuer - 5, pursuer + 5, low, "Slalom: the pursuer's ground", 9, MINT);
+  pier(pursuer + 5, foot, low, 'Slalom: the pit, behind the pursuer', 9, PALE);
   add({ t: 'ramp', p: on((foot + top) / 2, 0, low), len: r(top - foot), rise: r(way - low), w: 9, yaw: 0, tex: 'pavement', color: CORAL, paint: 'chevrons|ply', grp: GR.deck, nm: 'Slalom: up out of the pit' });
   pier(top, over, way, 'Slalom: the low deck', 9, PALE);
-  foeOn('charger', bull, 0, low, 'Slalom: the bull under the rails', { yaw: 90, range: 3, speed: 4, wake: 24 });
-  for (const [dx, storey] of [[-1, 0], [0, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]]) crateOn(tins, dx * G, low + storey * G, 'wood', 'Slalom: a pyramid for the bull');
+  foeOn('hunter', pursuer, 0, low, 'Slalom: the pursuer under the rails', { yaw: 90, range: 3, speed: 4, wake: 24 });
+  for (const [dx, storey] of [[-1, 0], [0, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]]) crateOn(tins, dx * G, low + storey * G, 'wood', 'Slalom: a pyramid for the pursuer');
   for (let i = 0; i < n; i++) {
     // (The first one's near end is bent down to the deck: jumped for late, he comes up over it and not against it. And each
     // but the last runs on past where the beat has him leave it, so that a late hop is a hop too.)
@@ -493,7 +491,7 @@ let S = 0; // how far along it the building has come
     const x0 = s0 + .8, x1 = rowOn(x0, sides[i], PY + .55 - BOX, Array<Box>(10).fill('wood'), 'Slalom: rail 3, a line of boxes');
     for (const s of [x0 + .6, (x0 + x1) / 2, x1 - .6]) column('grey', BEND.x + sides[i], way, BEND.z - s, .1, PY + .55 - BOX - way, .1, 8);
   }
-  lane('slalom', 'Slalom', 8.4, PY, { first, n, side0: sides[0], side1: sides[1], side2: sides[2], side3: sides[3], end0: ends[0], end1: ends[1], end2: ends[2], end3: ends[3], bull, tins, top });
+  lane('slalom', 'Slalom', 8.4, PY, { first, n, side0: sides[0], side1: sides[1], side2: sides[2], side3: sides[3], end0: ends[0], end1: ends[1], end2: ends[2], end3: ends[3], pursuer, tins, top });
   flanks(4.2, 15.5, PY); flanks(24.4, foot - .2, low); flanks(top + .2, over - 4, way);
   S = over;
 }
@@ -525,13 +523,13 @@ const swung = (beats: number): number => (beats + PIER_LATE) * Math.PI / 3; // (
     for (const x of [-7, 6.9]) banner(PATTERNS[(i * 2 + (x > 0 ? 1 : 0)) % 4], BEND.x + x - (x < 0 ? 2.2 : -.6), anchor + .3, BEND.z - s, 1.7, 5.4);
   });
   // A rope is a safe place to look from, and to hit from: on it nothing hurts him, and his Spin reaches two metres. Beside the far
-  // end of the first hangs a box, low: to be climbed down to. By the far end of the second a watcher comes down to look at him, once
+  // end of the first hangs a box, low: to be climbed down to. By the far end of the second a aerial crossing comes down to look at him, once
   // a swing (he has seen it do so from the first), and behind it, over its head, hangs what it watches: from the very end of the
   // swing one Spin has them both.
   const boxes = [r(a.eastY + .92), r(a.eastY + 5.2)];
   crateOn(one + 1.5, -1.5, boxes[0], 'wood', 'Ropes: a box at the far end of the first swing');
-  crateOn(two + 2.1, side + 1.6, boxes[1], 'wood', 'Ropes: what the watcher watches');
-  foeOn('floater', two + 1.2, side + 1.6, a.eastY + 2.5, 'Ropes: the watcher by the second rope', { yaw: 90, range: 0, speed: 0, aloft: true, wake: 10, phase: .6, cycle: 1.4 });
+  crateOn(two + 2.1, side + 1.6, boxes[1], 'wood', 'Ropes: what the aerial crossing watches');
+  foeOn('airlane', two + 1.2, side + 1.6, a.eastY + 2.5, 'Ropes: the aerial crossing by the second rope', { yaw: 90, range: 0, speed: 0, aloft: true, wake: 10, phase: .6, cycle: 1.4 });
   gulf(a.east, land, a.eastY - 1, 'Ropes: open water');
   lane('swings', 'Thrown at a rope', S - 6, low, { lip, out: a.east, land, side, low: boxes[0], high: boxes[1], behind: two + 2.1 });
   S = r(land); PY = r(a.eastY + 1);
@@ -802,10 +800,10 @@ const LOOP = { radius: 4, width: 2, offset: 3.2, pad: 36, x: 0 };
   ropeLadder(a.east + 2.3, a.eastY + 5.4, 7, .14, 5, 0, 'Uphill: the ladder between');
   const b = pipe('Uphill: the second pipe', a.east + 7, a.eastY, 2, [4.5, 5], [1, 0], MINT);
   water(a.east, b.west - 1, a.eastY - 1, 'Uphill: the drop between');
-  // A frog in the first pipe: from the lip he sees it go up and come down, two beats and a half a round. In as it lands: by the time he is there
+  // A walker in the first pipe: from the lip he sees it go up and come down, two beats and a half a round. In as it lands: by the time he is there
   // it is up again, and he rides under it; and a Spin will do at any time. It begins as he comes to the lip, so that who drops in at once is in
   // time.
-  foe('hopper', a.cross, a.floor, 'Uphill: the frog in the pipe', { range: 0, speed: 0, yaw: 90, wake: 6.6 });
+  foe('grunt', a.cross, a.floor, 'Uphill: the walker in the pipe', { range: 0, speed: 0, yaw: 90, wake: 6.6 });
   // Two boxes draw a second, higher way across: a leap off the ladder's top rung goes through both, half a beat apart. The plain leap passes
   // under. (Neither hangs on the near side of the arc: a box met on the way up stops him.)
   crate(b.west - 1.2, a.eastY + 8.1, 'wood', 'Uphill: the first box of the high arc'); crate(b.west + 1.05, a.eastY + 6.4, 'wood', 'Uphill: the second box of the high arc');
@@ -937,9 +935,9 @@ const shaft = (x: number, foot: number, top: number, width: number, nm: string):
   ropeLadder(a.east + 2.3, top + 5.4, 7, .14, 5, late(-4.6), 'Encore: the ladder');
   const n0 = a.east + 4.6, n1 = n0 + 5, up = top + .6;
   net(n0, n1, up, 'Encore: the net', 28);
-  // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, a watcher on the way up from a net, a box to hit from a rope.
+  // ONE OF EVERYTHING, where it has been met before: a box at the top of a leap, a aerial crossing on the way up from a net, a box to hit from a rope.
   crate(n0 + .5, up + 3.3, 'wood', 'Encore: at the top of the leap', { p: [r(n0 + .5), r(up + 3.3), LINE - 1.55] }); beam('post', n0 - .9, up + 3.6 + BOX, LINE - 1.9, 3.4, .24, .24);
-  foe('floater', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the watcher over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
+  foe('airlane', (n0 + n1) / 2 + 1.2, up + 6.5, 'Encore: the aerial crossing over the net', { aloft: true, range: 0, speed: 0, phase: 2.6 });
   const ball = (n0 + n1) / 2 + 5.4, pivot = up + 12;
   add({ t: 'pendulum', p: [r(ball), r(pivot), LINE], len: 8, amp: .7, speed: swing(4), phase: 0, yaw: 100, grp: GR.movers, nm: 'Encore: the ball' });
   const p0 = r(ball + 3.4), perch = r(pivot - 3.6), spring = r(p0 + 9), p1 = r(spring + 3.2);

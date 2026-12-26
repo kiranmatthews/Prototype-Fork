@@ -537,15 +537,15 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
 
 // ============================================================== ENEMIES ==
 
-{ // ---- THE BULL: it charges the length of its floor and then stands dizzy
-  const { a, t, mark } = begin('bull', 'The bull', STONE);
-  floor(a, a + 14, t, 'Bull: a place to watch from');
-  crate(a + 7, t, 'wood', 'A crate before the bull');
-  floor(a + 14, a + 34, t, 'Bull: its floor', { color: PEN });
-  foe('charger', a + 24, t, 9, 2.4, 'Russet Bull: struck while it winds up or while it is dizzy');
-  floor(a + 34, a + 46, t, 'Bull: way off');
-  pyramid(a + 38, t, 'wood', 'Boxes behind the bull');
-  mark('pen', a + 14); mark('bull', a + 24); mark('penEnd', a + 34);
+{ // ---- Pursuer with room to chase, miss and recover
+  const { a, t, mark } = begin('pursuer', 'The pursuer', STONE);
+  floor(a, a + 14, t, 'Pursuer: a place to watch from');
+  crate(a + 7, t, 'wood', 'A crate before the pursuer');
+  floor(a + 14, a + 34, t, 'Pursuer: its floor', { color: PEN });
+  foe('hunter', a + 24, t, 9, 2.4, 'Pursuer — strike during windup or recovery');
+  floor(a + 34, a + 46, t, 'Pursuer: way off');
+  pyramid(a + 38, t, 'wood', 'Boxes behind the pursuer');
+  mark('pen', a + 14); mark('pursuer', a + 24); mark('penEnd', a + 34);
   end(a + 46, t);
 }
 
@@ -575,9 +575,9 @@ const tiki = (x: number, top: number, phase: number, amp: number, nm: string): v
 { // ---- THE BIRD: tall, slow to strike, harmless after it has
   const { a, t, mark } = begin('bird', 'The bird', STONE);
   floor(a, a + 34, t, 'Bird: ground');
-  foe('moa', a + 18, t, 2.2, 1.5, 'Moa: it pecks, then stands recovering');
+  foe('striker', a + 18, t, 2.2, 1.5, 'Striker: it punches, then stands recovering');
   pyramid(a + 26, t, 'life', 'What the bird guards');
-  mark('moa', a + 18);
+  mark('striker', a + 18);
   end(a + 34, t);
 }
 
@@ -685,15 +685,15 @@ const ring = (x: number, top: number, radius: number, nm: string): void => {
   end(a + 44, t);
 }
 
-{ // ---- THE BALL: a pipe with something in it that rolls at you
-  const { a, t, mark } = begin('ball', 'The ball', SLATE);
+{ // ---- Practice a shove inside the pipe
+  const { a, t, mark } = begin('ball', 'Shove pipe', SLATE);
   const RISE = 3.5, FLAT = 3, WEST_DECK = 8, EAST_DECK = 10;
   const westLip = a + WEST_DECK, cross = westLip + RISE + FLAT, eastLip = cross + FLAT + RISE, floorY = r(t - RISE);
   add({ t: 'platform', p: [r((a + eastLip + EAST_DECK) / 2), r((floorY - 0.06 + BASE) / 2), 0], s: [r(eastLip + EAST_DECK - a), r(floorY - 0.06 - BASE), DEPTH],
-    tex: 'stone', color: STONE_DARK, grp: GR.floor, nm: 'Ball pipe: footing' });
+    tex: 'stone', color: STONE_DARK, grp: GR.floor, nm: 'Shove pipe: footing' });
   add({ t: 'vertramp', vkind: 'half', sideOn: true, p: [r(cross), floorY, 0], len: DEPTH, yaw: 0, w: FLAT, rise: RISE, wallRise: [RISE, RISE],
-    wallDeck: [WEST_DECK, EAST_DECK], tex: 'pavement', color: PIPE, grp: GR.board, nm: 'Ball pipe' });
-  add({ t: 'angryball', p: [r(cross), floorY, 0], w: FLAT, rise: RISE, radius: 0.8, range: 12, speed: 7, yaw: 0, grp: GR.board, nm: 'Angry ball: spun, stomped or slid through' });
+    wallDeck: [WEST_DECK, EAST_DECK], tex: 'pavement', color: PIPE, grp: GR.board, nm: 'Shove pipe' });
+  foe('shover', cross, floorY, 0, 0, 'Push out of the pipe');
   mark('westLip', westLip); mark('cross', cross); mark('eastLip', eastLip); mark('floorY', floorY);
   end(eastLip + EAST_DECK, t);
 }

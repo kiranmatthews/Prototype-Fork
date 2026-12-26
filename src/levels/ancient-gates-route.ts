@@ -8,7 +8,7 @@ export const ANCIENT_GATES_LENGTH=1396;
 export const ANCIENT_GATES_SECTIONS=[
  {name:'Root Steps',a:-24,b:112,y:0,skill:'variable gaps and opposing enemy rules'},
  {name:'Split Gate',a:112,b:230,y:3,skill:'spin bridge, arrow ascent and falling steps'},
- {name:'Mossback Stair',a:230,b:350,y:5,skill:'rising landings and aerial encounters'},
+ {name:'Mobile spring Stair',a:230,b:350,y:5,skill:'rising landings and aerial encounters'},
  {name:'Counterweight Court',a:350,b:464,y:7,skill:'horizontal ferry into a vertical lift'},
  {name:'Hammer Gallery',a:464,b:598,y:14,skill:'crusher windows separated by broken floor'},
  {name:'Broken Aqueduct',a:598,b:711,y:9,skill:'committed skate jump into a descending grind'},
@@ -50,7 +50,7 @@ deck(-24,6,0,'Gatehouse arrival');box(-6,0,'wood','Gatehouse guardian supplies')
 deck(10,18,1,'Low root tooth');deck(23,29,2.6,'High root tooth');deck(35,42,1.2,'Dropped root tooth');
 deck(49,62,3,'Crab watch ledge');deck(68,87,3,'Bristle approach');
 bridge(87,3,8,'First split timber gate');deck(95,112,3,'Root Steps refuge');
-foe(56,3,'grunt',2.2,'Crab on the long landing',1.7);foe(77,3,'spiker',2.4,'Bristleback demands a spin',1.6);
+foe(56,3,'grunt',2.2,'Crab on the long landing',1.7);foe(77,3,'spiker',2.4,'Spin-only walker demands a spin',1.6);
 box(15,1,'wood','First root offering');box(39,1.2,'wood','Low root offering');
 for(const [a,b,y] of [[6,10,0],[18,23,1],[29,35,1.8],[42,49,2],[62,68,3]]){pit(a,b,'Root ravine');fruit(a-.8,b+1,y);}
 pit(87,95,'Timber gate ravine');
@@ -64,12 +64,12 @@ box(171,10,'life','Parapet reward');pit(131,139,'Split timber opening');pit(155,
 fruit(151,163,6,3.4);fruit(179,183,9.7);fruit(184.5,192,8.5);fruit(194,200,7.3);
 
 // 3: individual patrol islands keep landing silhouettes and attack tells visible.
-group=3;deck(230,246,5,'Mossback approach');deck(252,264,6.2,'Mossback lower stair');deck(270,282,8,'Spring Frog stair');
-deck(289,300,9.4,'Mossback crown stair');deck(308,325,8.2,'Watcher descent');deck(331,350,7,'Mossback refuge');
-foe(258,6.2,'turtle',1.5,'Lower Mossback',1.5);foe(276,8,'hopper',1.8,'Stair spring frog',1.6);
-foe(295,9.4,'turtle',1.4,'Upper Mossback',1.7);foe(317,8.2,'floater',2,'Parapet watcher',1.3);
-box(239,5,'wood','Mossback stair supplies');box(338,7,'wood','Watcher landing reward');
-for(const [a,b,y] of [[246,252,5.8],[264,270,7.1],[282,289,8.7],[300,308,8.8],[325,331,7.8]]){pit(a,b,'Mossback stair gap');fruit(a,b,y);}
+group=3;deck(230,246,5,'Mobile spring approach');deck(252,264,6.2,'Mobile spring lower stair');deck(270,282,8,'Walker stair');
+deck(289,300,9.4,'Mobile spring crown stair');deck(308,325,8.2,'Aerial crossing descent');deck(331,350,7,'Mobile spring refuge');
+foe(258,6.2,'turtle',1.5,'Lower Mobile spring',1.5);foe(276,8,'grunt',1.8,'Stair walker',1.6);
+foe(295,9.4,'turtle',1.4,'Upper Mobile spring',1.7);foe(317,8.2,'airlane',2,'Parapet aerial crossing',1.3);
+box(239,5,'wood','Mobile spring stair supplies');box(338,7,'wood','Aerial crossing landing reward');
+for(const [a,b,y] of [[246,252,5.8],[264,270,7.1],[282,289,8.7],[300,308,8.8],[325,331,7.8]]){pit(a,b,'Mobile spring stair gap');fruit(a,b,y);}
 
 // 4: a long ferry followed by a lift. Neither chasm is a foot-jump shortcut.
 group=4;deck(350,374,7,'Counterweight observation court');foe(362,7,'spinner',0,'Retracting court whirler',0);
@@ -94,12 +94,12 @@ deck(651,667,10.3,'Aqueduct receiving arch');deck(691,711,8,'Aqueduct rail recei
 add({t:'rail',p:[664,10.65,0],pts:[[0,0,0,0],[8,0,0,-.15],[17,0,0,-1.3],[30,0,0,-2.3]],nm:'Descending aqueduct grind',grp:group});
 pit(634,651,'Committed aqueduct jump');pit(667,691,'Aqueduct missing arch');fruit(632,653,10.2,3.6);box(659,10.3,'wood','Aqueduct landing cache');
 
-// 7: five enemy rules on different islands, ending in a long bull arena/refuge.
-group=7;deck(711,734,8,'Bristle orchard wall');deck(740,754,9.2,'Frog branch');deck(760,774,7.5,'Watcher branch');
-deck(780,794,8.5,'Shell branch');deck(801,844,6,'Bull orchard and refuge');
-foe(723,8,'spiker',3,'Orchard Bristleback',2.1);foe(747,9.2,'hopper',2,'Orchard Spring Frog',2);
-foe(768,7.5,'floater',2.1,'Orchard Violet Watcher',1.5);foe(787,8.5,'turtle',2,'Orchard Mossback',2.2);
-foe(816,6,'charger',9,'Orchard Russet Bull',2.4);box(830,6,'wood','Bull refuge offering');
+// 7: five enemy rules on different islands, ending in a long pursuer arena/refuge.
+group=7;deck(711,734,8,'Bristle orchard wall');deck(740,754,9.2,'Walker branch');deck(760,774,7.5,'Aerial crossing branch');
+deck(780,794,8.5,'Shell branch');deck(801,844,6,'Pursuer orchard and refuge');
+foe(723,8,'spiker',3,'Orchard Spin-only walker',2.1);foe(747,9.2,'grunt',2,'Orchard Walker',2);
+foe(768,7.5,'airlane',2.1,'Orchard Aerial crossing',1.5);foe(787,8.5,'turtle',2,'Orchard Mobile spring',2.2);
+foe(816,6,'hunter',9,'Orchard Pursuer',2.4);box(830,6,'wood','Pursuer refuge offering');
 for(const [a,b,y] of [[734,740,8.6],[754,760,8.3],[774,780,8],[794,801,7.2]]){pit(a,b,'Orchard branch opening');fruit(a,b,y);}
 
 // 8: a fire mouth leads to three disappearing steps that light in turn up
@@ -115,7 +115,7 @@ pit(870,876,'Fire court break');pit(887,930,'Lantern staircase abyss');fruit(869
 group=9;deck(950,972,10,'Wind bell approach');bell(963,10,1.2,0,'Low wind bell');
 deck(978,985,11,'First bell tooth');deck(991,999,12,'Second bell tooth');bell(995,12,1.05,1.8,'High wind bell');
 deck(1005,1012,13,'Third bell tooth');deck(1018,1026,14,'Fourth bell tooth');bell(1022,14,1.38,.4,'Crown wind bell');
-deck(1033,1064,13,'Wind Bells refuge');foe(1043,13,'moa',2.2,'Bell keeper Moa',1.5);
+deck(1033,1064,13,'Wind Bells refuge');foe(1043,13,'striker',2.2,'Bell keeper Striker',1.5);
 for(const [a,b,y] of [[972,978,10.5],[985,991,11.5],[999,1005,12.5],[1012,1018,13.5],[1026,1033,13.5]]){pit(a,b,'Wind bell ravine');fruit(a,b,y);}
 
 // 10: the local switch restores permanent masonry, independent of bonus circuits.
@@ -130,10 +130,10 @@ add({t:'bonusplatform',p:[1128,8,-4.2],to:[1137,8.12,0],nm:'The Gatekeeper’s H
 add({t:'mover',p:[1155,8,0],s:[6,.85,6.4],axis:'x',amp:8,speed:.8,phase:0,nm:'Sunken cross-current ferry',grp:group});
 deck(1170,1190,8,'Sunken Switchyard refuge');box(1175,8,'wood','Crown guardian supplies');pit(1083,1115,'Unrestored staircase chasm');pit(1142,1170,'Sunken ferry crossing');fruit(1109,1117,8);
 
-// 11: the two steel arrows survive retries. The watcher is beyond the landing.
+// 11: the two steel arrows survive retries. The aerial crossing is beyond the landing.
 group=11;deck(1190,1203,8,'Crown first launcher');box(1198,8,'metalbounce','Lower crown arrow');
 deck(1207,1222,15,'Crown middle parapet');box(1217,15,'metalbounce','Upper crown arrow');
-deck(1227,1242,22,'Crown watcher parapet');foe(1236,22,'floater',1.5,'Crown Violet Watcher',1.6);
+deck(1227,1242,22,'Crown aerial crossing parapet');foe(1236,22,'airlane',1.5,'Crown Aerial crossing',1.6);
 deck(1248,1255,23.5,'Crown narrow tooth');deck(1261,1271,25,'Crown highest tooth');deck(1278,1294,24,'Last Gate checkpoint');box(1266,25,'life','Crown summit offering');
 pit(1203,1207,'Lower crown ascent opening');pit(1222,1227,'Upper crown ascent opening');
 risingFruit(1198,10,1210,16.1);risingFruit(1217,17,1230,23.1);

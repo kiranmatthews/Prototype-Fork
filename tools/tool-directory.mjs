@@ -18,7 +18,7 @@ const descriptions = {
   'spin-lab.html': ['Spin smear lab', 'Character spin smears, orbital rings, colours, mesh shape and animation preview.', 'Labs & studios'],
   'milk-review.html': ['Fruit / milk pickup lab', 'Pickup model, appearance and motion review.', 'Labs & studios'],
   'tools/enemies/reference-review.html': ['Enemy lab · Jak 1 characters', 'Browse 72 Jak 1 enemies, bystanders and wildlife, with 111 model variants and their original action clips.', 'Labs & studios'],
-  'tools/enemies/motion-review.html': ['Enemy lab · current roster', 'Inspect our enemy models, skeletons, combat cycles and defeat states; browse Jak 1 character references.', 'Labs & studios'],
+  'tools/enemies/motion-review.html': ['Enemy lab · current roster', 'Move a test player, inspect attack volumes and export procedural skeletons for skinning.', 'Labs & studios'],
   'jak-lab.html': ['Jak & Daxter effects lab', 'Browse the effects preview by category, including particle, HUD and disappearance effects.', 'Labs & studios'],
   'jak-particle-study.html': ['Jak particle / HUD study', 'Recovered progress-menu particles: six layouts, original transitions, source icon animation and Original / Gouraud comparison.', 'Labs & studios'],
   'fire-sprite-lab.html': ['Fire Sprite Lab', 'Explore eight procedural fires in Ember Court as Bone Man. Walk around the flames to see the heat distortion, coloured lighting and depth from every side.', 'Labs & studios'],

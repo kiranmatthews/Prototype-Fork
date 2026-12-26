@@ -32,11 +32,11 @@ try{await withBlockworksRuntime(async r=>{
    ray.set(e.group.position.clone().setY(e.baseY+2),down);ray.far=4;
    const hit=ray.intersectObjects(r.l.groundMeshes,false).find(h=>h.face?.normal.y>.15);assert.ok(hit,'live patrol stays supported');
    const error=Math.abs(hit.point.y-e.baseY);report.maxFloorError=Math.max(report.maxFloorError,error);report.supportSamples++;assert.ok(error<.015,'live feet track curved floor');
-   assert.ok(e.group.position.y>=e.baseY-.001,'hop never sinks into floor');
-   if(e.kind!=='hopper')assert.ok(Math.abs(e.group.position.y-e.baseY)<.001,'walker stays on ground');
+   assert.ok(e.group.position.y>=e.baseY-.001,'patrol never sinks into floor');
+   assert.ok(Math.abs(e.group.position.y-e.baseY)<.001,'walker stays on ground');
   }
  }
- for(const e of r.l.enemies)if(e.kind==='hopper')assert.deepEqual([...cycles.get(e)].sort(),['crouch','leap']);
+ for(const e of r.l.enemies)assert.deepEqual([...cycles.get(e)],['patrol']);
  const captured=r.l.captureData().components.filter(c=>c.t==='enemy');assert.equal(captured.length,defs.length);
  assert.deepEqual(captured,m.HOLLOWWAKE_LEVEL.components.filter(c=>c.t==='enemy'),'editor save keeps authored patrols rather than their moving pose');
  for(const full of [false,true]){

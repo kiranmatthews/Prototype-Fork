@@ -14,6 +14,6 @@ Use the provider named in the brief. When the brief leaves the choice open, use 
 
 For Tripo CLI work, `tools/tripo-character/tripo_character.py` composes the official CLI. It owns the local workflow manifest and supports a dry run and resuming a recorded generation. [Tripo adapter commands](../tools/tripo-character/README.md)
 
-For Meshy, use the Meshy workflow supplied with the asset. The enemy asset tools show how this project records geometry, rigging and motion tasks and prepares their GLBs. [Meshy enemy asset workflow](../tools/enemies/README.md)
+For Meshy, use the workflow supplied with the asset. The procedural enemies use their own [bind-pose and skinning workflow](../tools/enemies/README.md).
 
 Keep credentials, local account profiles, signed download URLs and private working exports out of the browser bundle, screenshots, logs and commits. Download provider outputs before their URLs expire.

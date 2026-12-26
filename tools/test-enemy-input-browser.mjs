@@ -7,69 +7,68 @@ const browser=await chromium.launch({
   ...(process.env.SOFTWARE_GL?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']}
     :process.env.CHROMIUM_PATH?{}:{channel:'chrome'}),
 });
+const page=await browser.newPage({viewport:{width:1600,height:900}});
 const errors=[];
+page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,180));}});
+page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
+page.setDefaultTimeout(720000);
+const progress=setInterval(async()=>{
+  try{console.log('Loading',await page.evaluate(()=>{
+    const g=window.__game;
+    return [g?.getCurrentLevel().id,g?.gameFlow.blocksGameplay,g?.player.state,g?.player.grounded,g?.player.pos.z,g?.gameFlow.developerChromeVisible];
+  }));}catch{}
+},40000);
 try {
-  const page=await browser.newPage({viewport:{width:1600,height:900},deviceScaleFactor:1});
-  page.setDefaultTimeout(process.env.SOFTWARE_GL?1200000:420000);
-  page.on('pageerror',error=>{errors.push(String(error));console.error(error.message);});
-  page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
-  await page.goto('http://127.0.0.1:5291/tools/enemies/gameplay-review.html',{waitUntil:'domcontentloaded'});
+  await page.goto(new URL('?playtest&level=enemy-lab',process.env.BASE_URL??'http://127.0.0.1:5291/').href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>{
-    const g=document.querySelector('#game').contentWindow.__game;
-    return g?.getCurrentLevel().id==='enemy-lab'&&!g.gameFlow.blocksGameplay&&g.player.grounded&&
-      document.querySelector('#connection-status').textContent.includes('27/27');
+    const g=window.__game;
+    return g?.getCurrentLevel().id==='enemy-lab' && !g.gameFlow.blocksGameplay && g.player.grounded;
   });
+  const initial=await page.evaluate(()=>{
+    const g=window.__game,l=g.getLevel();
+    return {native:!g.renderQualitySettings.enabled,gl:g.renderer.getContext().getError(),
+      stamp:document.querySelector('.hud-build')?.textContent,
+      kinds:[...new Set(l.enemies.map(e=>e.kind))],rigs:l.enemies.every(e=>e.visual.skeleton.bones.length>2),
+      z:g.player.pos.z};
+  });
+  console.log('Loaded',initial);
+  assert.ok(initial.native && initial.rigs);
+  assert.equal(initial.gl,0);assert.equal(initial.kinds.length,21);assert.match(initial.stamp,/Codex\/sol fork/);
+  if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE});
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(z=>window.__game.player.pos.z<z-.12,initial.z);
+  await page.keyboard.up('ArrowUp');
+  const result=await page.evaluate(()=>{
+    const g=window.__game,l=g.getLevel(),p=g.player;
+    const e=l.enemies.find(e=>e.kind==='grunt');
+    p.pos.copy(e.group.position);p.prevPos.copy(p.pos);p.playerBox.copy(e.mind.contactBox);
+    p.invulnTimer=1;p.uberTimer=0;p.collide(l);
+    const safe=p.state!=='dead';
+    p.invulnTimer=0;p.collide(l);
+    return {safe,dead:p.state==='dead'};
+  });
+  assert.deepEqual(result,{safe:true,dead:true});
+  console.log('Contact protection and damage passed');
+  await page.waitForFunction(()=>{const p=window.__game.player;return p.state==='ride' && p.grounded && p.pos.z>-1;});
+  if(!await page.evaluate(()=>window.__game.gameFlow.developerChromeVisible))
+    await page.keyboard.press('KeyM');
+  await page.waitForFunction(()=>window.__game.gameFlow.developerChromeVisible);
+  await page.keyboard.press('KeyL');
+  await page.waitForFunction(()=>window.__game.player.pos.z < -50);
+  await page.waitForFunction(()=>window.__game.player.grounded);
+  console.log('Checkpoint reached');
   await page.evaluate(()=>{
-    const w=document.querySelector('#game').contentWindow;
-    if(w.__game.renderQualitySettings.enabled)throw Error('Expected native resolution');
-    window.keys=[];
-    for(const type of ['keydown','keyup'])w.addEventListener(type,event=>{
-      window.keys.push([event.code,type,event.target instanceof w.HTMLElement,w.__game.frameStats.totalFixedSteps]);
-    });
+    const g=window.__game,p=g.player;
+    p.pos.y=g.getLevel().killY-2;p.prevPos.copy(p.pos);p.grounded=false;p.vVel=-6;
   });
-  const run=async selector=>{
-    const button=page.locator(selector);
-    await page.waitForFunction(selector=>!document.querySelector(selector).disabled,selector);
-    await button.click();
-    await page.waitForFunction(selector=>!document.querySelector(selector).disabled&&
-      JSON.parse(document.getElementById('result').textContent).status!=='running',selector);
-    const result=await page.evaluate(()=>JSON.parse(document.getElementById('result').textContent));
-    assert.equal(result.status,'observed',result.error||JSON.stringify(result.after?.player));
-    console.log('PASS',result.probe,result.after.player.state,result.after.player.reaction||'');
-    return result;
-  };
-  // Cancel during takeoff. A callback remaining from this sequence must not
-  // press Spin, release a newer key or overwrite a later result.
+  await page.waitForFunction(()=>window.__game.player.state==='dead');
+  await page.waitForFunction(()=>{const p=window.__game.player;return p.state==='ride' && p.grounded && p.pos.z<-50;});
+  console.log('Pit respawned at checkpoint');
   await page.evaluate(()=>{
-    document.querySelector('[data-action="jump-spin"]').click();
-    document.querySelector('[data-action="stop"]').click();
+    const g=window.__game,p=g.player,b=g.getLevel().finishGlow;
+    b.getCenter(p.pos);p.prevPos.copy(p.pos);p.grounded=false;p.vVel=-1;
   });
-  const first=await run('[data-action="reset"]');
-  await page.waitForFunction(()=>document.querySelector('#game').contentWindow.__game.player.grounded);
-  const jump=await run('[data-action="jump"]');
-  assert.ok(!jump.after.player.grounded&&jump.after.player.verticalVelocity!==0);
-  const keys=await page.evaluate(()=>window.keys);
-  assert.deepEqual(keys.map(e=>e.slice(0,3)),[
-    ['Space','keydown',true],['Space','keyup',true],['Space','keydown',true],['Space','keyup',true],
-  ]);
-  assert.ok(keys[3][3]-keys[2][3]>=11,'jump must be held for at least 180 ms of simulation');
-  await page.waitForFunction(()=>document.querySelector('#game').contentWindow.__game.player.grounded);
-  await run('[data-kind="grunt"]');
-  const contact=await run('[data-action="approach"]');
-  const death=contact.events.find(e=>e.type==='onDeath');
-  assert.equal(death?.reaction,'grunt');
-  assert.equal(contact.after.player.lives,first.after.player.lives-1);
-  const href=await page.locator('#last-hit:visible').getAttribute('href');
-  const replay=new URL(href,page.url());
-  assert.equal(replay.pathname,'/tools/enemies/motion-review.html');
-  assert.equal(replay.searchParams.get('state'),'compare');
-  assert.equal(replay.searchParams.get('kind'),'grunt');
-  await page.waitForFunction(()=>{
-    const g=document.querySelector('#game').contentWindow.__game;
-    return g.player.grounded&&g.player.state==='ride'&&!g.player.enemyDeath&&g.player.pos.z>-1;
-  });
-  assert.equal(await page.locator('#last-hit:visible').getAttribute('href'),href);
-  assert.equal(await page.evaluate(()=>document.querySelector('#game').contentWindow.__game.renderer.getContext().getError()),0);
+  await page.waitForFunction(()=>window.__game.player.state==='finished');
   assert.deepEqual(errors,[]);
-  console.log('PASS keyboard targets, fixed-step hold, cancelled input, real contact, checkpoint and persistent replay link.');
-} finally {await browser.close();}
+  console.log('PASS native gameplay, movement, collision, respawn, checkpoint, pit and finish');
+}finally{clearInterval(progress);await browser.close();}

@@ -9,7 +9,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
   stock.dispose();
   const {findLevel}=await server.ssrLoadModule('/src/level.ts');
   const level=new Level(scene,findLevel('enemy-lab')), dt=CONST.fixedStep;
-  const [spine]=level.grindosauri,[ball]=level.angryBalls;
+  const [spine]=level.grindosauri;
   const enemy=kind=>level.enemies.find(e=>e.kind===kind);
   const tick=(options={})=>{
     const input=makeInput(options);
@@ -36,14 +36,16 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     spawn();
     let j=-99,s=-99;
     for(let k=0;k<82/dt&&p.state!=='finished';k++){
-      const d=distance(),goal=d<498?4.75:d<537?2.65:d<638?4.75:0;
+      // The final reach patrol can intercept a straight sprint up the right.
+      // Pass the burst on that side, then change lanes behind its muzzle.
+      const d=distance(),goal=d<498?4.75:d<537?2.65:d<610?4.75:d<636?-4.75:0;
       if(d>168.5&&d<172&&s<0)s=k;
       if([254,385,412,453,521.1].some(a=>d>a-3.2&&d<a-2.6)&&k-j>50)j=k;
       act(k-j,k-s,{moveX:Math.max(-1,Math.min(1,(goal-p.pos.x)*.65))});
       assert.notEqual(p.state,'dead','bypass at '+d);
     }
     assert.equal(p.state,'finished');
-    assert.ok(spine.alive&&ball.alive&&level.enemies.every(e=>e.alive),'finish with every foe alive');
+    assert.ok(spine.alive&&level.enemies.every(e=>e.alive),'finish with every foe alive');
     console.log('PASS full wharf with zero takedowns.');
   }
   function grind(warm){
@@ -52,16 +54,14 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     for(let k=0;k<16/dt&&distance()<541;k++){
       const d=distance();
       if(d>484.5&&j<0)j=k;
-      if(d>500&&s<0&&Math.hypot(ball.mesh.position.x-p.pos.x,
-          ball.mesh.position.y-p.pos.y-.55,ball.mesh.position.z-p.pos.z)<2.6)s=k;
       const grind=d>485.15&&d<497&&spine.alive;
       act(k-j,k-s,{grindHeld:grind,grindPressed:grind&&!held});
       held=grind;
       rode||=p.state==='grind'&&p.grindRail===spine.rail;
       assert.notEqual(p.state,'dead','grind run '+warm+' s at '+d);
     }
-    assert.ok(rode&&!spine.alive&&!ball.alive&&distance()>=541,'ride and roll '+warm+' s');
-    console.log('PASS moving spine catch, exit, then rolling skull at '+warm+' s.');
+    assert.ok(rode&&!spine.alive&&distance()>=541,'ride and roll '+warm+' s');
+    console.log('PASS moving spine catch, exit, then pipe exit at '+warm+' s.');
   }
   function swim(mode){
     const fish=enemy('skimmer');
@@ -78,42 +78,9 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.ok(water&&rush,'swimming player and live rush');
     if(mode==='contact'){
       assert.ok(p.state==='dead'&&fish.alive,'head-on swim into the rush');
-      assert.ok(p.enemyDeath?.hit==='skimmer'&&p.enemyDeath.overWater,'fatal swimming contact');
     }
     else assert.ok(p.grounded&&distance()>=588&&fish.alive===(mode==='evade'),'swim '+mode);
     console.log('PASS swimming '+mode+'.');
-  }
-  function face(){
-    const shade=enemy('shade');
-    spawn(599,-1);
-    assert.equal(shade.state,'frozen');
-    for(let i=0;i<65;i++)tick({moveY:-1});
-    assert.equal(shade.state,'follow','turning away releases the pursuer');
-    for(let i=0;i<24;i++)tick({moveY:1});
-    assert.equal(shade.state,'frozen');
-    for(let i=0;i<120&&shade.alive;i++){
-      const close=Math.abs(shade.group.position.z-p.pos.z)<2.15;
-      tick({moveY:1,spinPressed:close&&!p.spinning,spinHeld:close});
-    }
-    assert.ok(!shade.alive&&p.state!=='dead','stop then spin');
-    console.log('PASS facing, pursuit, freeze and spin.');
-  }
-  function idol(){
-    const idol=enemy('keeper');
-    spawn(620);
-    let shot=false,returned=false,stunned=false;
-    for(let k=0;k<320&&idol.alive&&p.state!=='dead';k++){
-      const ember=level.projectiles.find(pr=>pr.owner===idol);
-      shot||=!!ember;
-      returned||=!!ember?.reflected;
-      stunned||=idol.state==='stunned';
-      const spin=(!returned&&ember&&Math.abs(ember.mesh.position.z-p.pos.z)<1.8) ||
-        (stunned&&distance()>627.6);
-      tick({moveY:stunned?1:0,spinPressed:!!spin&&!p.spinning,spinHeld:!!spin});
-    }
-    assert.ok(shot&&returned&&stunned&&!idol.alive&&p.state!=='dead','return and follow-up');
-    assert.equal(level.projectiles.length,0);
-    console.log('PASS spin-returned ember followed by a fresh attack.');
   }
   try{
     scene.updateMatrixWorld(true);
@@ -122,7 +89,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.equal(level.checkpoints.length,9);
     const only=process.argv.slice(2);
     for(const [name,test] of Object.entries({
-      face,idol,swim:()=>['contact','attack','evade'].forEach(swim),
+      swim:()=>['contact','attack','evade'].forEach(swim),
       grind:()=>[0,1,2,3,4,5].forEach(grind),bypass,
     }))if(!only.length||only.includes(name))test();
   }finally{level.dispose();}

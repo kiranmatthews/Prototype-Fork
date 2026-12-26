@@ -116,7 +116,6 @@ function extract(level,data,entry) {
   });
   level.crushers.forEach((c,i)=>addBox(c.box,serial('CR',i),'enemy','Crusher footprint',sourceFor(c.mesh)));
   level.stones.forEach((s,i)=>{addBox(s.box,serial('ST',i),'enemy','Rolling stone',sourceFor(s.mesh));const points=s.axis==='x'?[[s.x0,s.mesh.position.y,s.z],[s.x1,s.mesh.position.y,s.z]]:[[s.x,s.mesh.position.y,s.z0],[s.x,s.mesh.position.y,s.z1]];objects.push({id:serial('ST-TRAVEL',i),kind:'motion',name:'Rolling stone patrol centre',points,bounds:pointsBox(points)});});
-  level.angryBalls.forEach((a,i)=>addBox(a.box,serial('AB',i),'enemy','Chasing ball',sourceFor(a.mesh)));
   level.grindosauri.forEach((a,i)=>addBox(a.body,serial('GD',i),'enemy','Grindosaurus body',sourceFor(a.group)));
   level.trickGates.forEach((g,i)=>addPoint(g.center,serial('TG',i),'special',`${g.trick} trick gate`,sourceFor(g.ring)));
   level.returnPortals.forEach((p,i)=>{addBox(p.box,serial('PORTAL',i),'special','Portal entrance',sourceFor(p.visual));const points=[vec(p.center),vec(p.destination)];objects.push({id:serial('TELEPORT',i),kind:'motion',name:'Portal destination (teleport, not walkable)',points,bounds:pointsBox(points)});});

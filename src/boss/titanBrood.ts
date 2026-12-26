@@ -221,7 +221,7 @@ export class TitanBrood {
         // (up or down a coping too: a rider stood at one is in reach of an imp in the pipe below it)
         if (Math.abs(dx) < this.pace.reach && Math.abs(this.riderY - imp.y) < 3.4) {
           imp.state = 'crouch'; imp.t = 0; imp.face = Math.sign(dx) || imp.face;
-          this.play('enemyFrogHop', .35, 1.9);
+          this.play('broodLaunch', .35, 1.9);
           return;
         }
         if (Math.abs(dx) > .3) imp.face = Math.sign(dx);
@@ -256,7 +256,7 @@ export class TitanBrood {
         this.fly(imp, imp.x, imp.y, 0, tx, ty, 0, .42 + .05 * Math.abs(rise), 1.25 + Math.max(0, rise) * .6);
         imp.state = 'air'; imp.lunging = true;
         imp.squash = .7; imp.squashRate += 16;
-        this.play('enemyFrogHop', .45, 1.45);
+        this.play('broodLaunch', .45, 1.45);
         return;
       }
       case 'air': {
@@ -304,7 +304,7 @@ export class TitanBrood {
     this.fly(imp, imp.x, imp.y, 0, tx, ty, 0, this.pace.air + .07 * Math.abs(rise), .5 + Math.max(0, rise) * .62 + Math.max(0, -rise) * .1);
     imp.state = 'air'; imp.lunging = false;
     imp.squashRate += 9; // off the ground: stretch
-    this.play('enemyFrogHop', .22, 1.75);
+    this.play('broodLaunch', .22, 1.75);
   }
 
   /** A hop away from the rider, `dx` off (rider less imp); false when there is no room to go. */
@@ -331,7 +331,7 @@ export class TitanBrood {
   private land(imp: Imp, squash: number): void {
     imp.squash = squash; imp.squashRate = 0;
     imp.tilt = this.slope(imp.x);
-    this.play('enemyFrogLand', .22, 1.6);
+    this.play('broodLanding', .22, 1.6);
   }
 
   /** The surface's roll under level x (the pipe's walls lean an imp standing on them). */

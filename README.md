@@ -52,13 +52,11 @@ transitions. Open **MENU** to pick a level. If you select several destinations
 while the game is loading, the last selection opens when the current load ends.
 An early M press takes effect as soon as the controls are ready.
 
-Pick **Enemy Lab** for a practice wharf with the entire roster, nine checkpoint
-shortcuts and a finish gate. Use **K** and **L** to move between stations. The
-[encounter guide](docs/ENEMY_ENCOUNTERS.md) covers each counter and the
-[motion studio](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html)
-shows the attack poses and collision volumes frame by frame. Select an enemy
-and switch between **Defeat** and **Player death** to inspect both outcomes.
-Compare [the bull buckling and the rider’s horn toss](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=charger&state=compare&view=quarter) on the same clock.
+Pick **Enemy Lab** for the practice wharf. Press **M** to show the debug controls
+and **K** or **L** to move between checkpoints. The [encounter guide](docs/ENEMY_ENCOUNTERS.md)
+covers all 21 behaviours and the moving grind rail. In the [movement lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover)
+you can move a test player, add cover, step through an attack, inspect the
+skeleton and combat volumes, or [export a bind pose for skinning](tools/enemies/README.md).
 
 Bookmark **[the full tools directory](https://kiranmatthews.github.io/Prototype-Fork/labs/)**
 (`labs/` on the development server). It lists every project-owned HTML review,

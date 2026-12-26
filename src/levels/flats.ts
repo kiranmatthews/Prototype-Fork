@@ -2909,7 +2909,7 @@ export const FLATS_LEVEL:CustomLevelData={
       ],
       "range": 9,
       "speed": 3.5,
-      "foe": "floater"
+      "foe": "airlane"
     },
     {
       "t": "enemy",

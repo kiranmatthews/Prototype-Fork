@@ -20281,3 +20281,13 @@ A look starts with the eyes. On a side or rear approach Bone Man turns in two st
 In the [60 Hz comparison](FOOT_TEETER.md#poses-and-transitions), the largest one-frame hip movement during the save fell from 12.7 to 2.2 cm. The lead toe moved at most 1 mm from its contact mark. The [gameplay check](../tools/teeter-gameplay.mjs) now covers 6,131 ticks including repeated taps, reversals, a sidestep and an interruption on the first frame.
 
 The focused checks, build and release size passed. In Chromium at MAX/native, Flats & Pipes loaded through MENU with the Codex/sol fork stamp. The run covered wall collision, the look and brace, a charged jump, the sidestep, a jump just after stepping off, both checkpoints, a pit respawn and the finish gate. The browser logged no errors.
+
+## 2026-12-26 — Procedural enemy behaviours and skinning rigs
+
+**About 35 minutes from the revised brief to the first playable wharf** at MAX/native. This was a direct rework of the enemy system. No new modelling service jobs or imported walk cycles were used.
+
+The [encounter guide](ENEMY_ENCOUNTERS.md) describes 21 roles, the moving grind rail, timing, counter windows and sample combinations. The [movement lab](../tools/enemies/README.md) uses the game simulation and exports clean weighted GLB bind poses. The roster uses seven procedural skeleton families. Hand contacts, aiming, the shape of the travelling wave and the difference between a spin, stomp, slide and slam have separate checks.
+
+Removed the bull, frogs, watchers, tribal guardian skins, enemy idol variant, ball, imported roster rigs and last pass of defeat and fatal-hit animations. The original fire scenery, bosses, player movement, greybox source files and frozen level pack remain separate. Older saves discard retired posts and preserve supported placements.
+
+The wharf has nine checkpoints. Focused tests cover full-speed approaches, cover, missed strikes, armour, a one-shot shove with no damage, a moving spring, cargo, water and six start phases for the moving rail. Reloaded all 22 bind exports and checked their named joints and planted feet.

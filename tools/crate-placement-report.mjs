@@ -318,7 +318,6 @@ function measureLevel(THREE, level, target, ctx) {
     hazards.push({ kind: 'boulder', box: b });
   }
   for (const t of level.fireTikis) hazards.push({ kind: 'firetiki', box: new THREE.Box3().setFromCenterAndSize(t.group.position.clone().add(V(0, 1, 0)), V(1.6, 2, 1.6)) });
-  for (const a of level.angryBalls) hazards.push({ kind: 'angryball', box: a.box.clone() });
   for (const g of level.grindosauri) hazards.push({ kind: 'grindosaurus', box: g.body.clone() });
   const pads = [], trampolines = [], vertBoxes = level.groundMeshes.filter(m => m.userData.vert).map(meshBox);
   level.root.traverse(o => {
@@ -1003,7 +1002,7 @@ function renderReport(out) {
     `- **Explosives and switches.** The blast reach is radius + 0.6 m centre-to-centre (TNT ${C.tntRadius} m, Nitro ${C.nitroRadius} m), as in \`Level.update\`. Arrow and outline crates are immune. ! wiring follows \`Level.activateOutlines\`: shared group ids, or both ungrouped.`,
     '- **Arrows and multi-hit crates.** For each one, the report lists what is above it: crates within its bounce reach (2 m horizontally), fruit, or a surface out of double-jump reach from its floor within 5 m. *gapAnchor* marks arrows over a void or at a drop edge.',
     `- **Skating.** Crate rails are \`level.crateRails\` grouped by run, as derived by "CRATE RUNS ARE RAILS". A second derivation is also counted with every outline materialised. *On rail* means a crate centre within 1 m of an authored rail line (within 2.5 m: near). *Downhill* means route grade ≥ ${T.downhill * 100}% over ±10 m. *After pad* means within ${T.padRunout} m after a speed pad. Plain crates on such stretches are where a neutral coast can reach smash speed (≥ ${C.smashSpeed} m/s). A steered board also breaks plain wood on slower lines.`,
-    `- **Enemies and hazards.** Horizontal distance to an enemy patrol segment ≤ ${T.near} m (vertically within 3 m), and box-to-box distance ≤ ${T.near} m to a crusher, pendulum (swing envelope), mover (travel envelope), crumble, phase pad, boulder lane, fire tiki or angry ball body.`, '');
+    `- **Enemies and hazards.** Horizontal distance to an enemy patrol segment ≤ ${T.near} m (vertically within 3 m), and box-to-box distance ≤ ${T.near} m to a crusher, pendulum (swing envelope), mover (travel envelope), crumble, phase pad, boulder lane, fire tiki or  body.`, '');
 
   lines.push('## Per-level tables', '', '### Inventory, density and checkpoint sections', '',
     mdTable(['Level', 'Course', 'Route m', 'Crates', 'Counted', 'CPs', 'Counted /100 m', 'CP gap median / max', 'Kinds', 'Counted crates per section (start → gate)'],

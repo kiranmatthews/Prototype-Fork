@@ -18,7 +18,7 @@ import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksS
 import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAssets';
 import * as THREE from "three";
 import {ENEMY_KINDS} from './enemies/types';
-import {ENEMY_NAMES,ENEMY_ROSTER,TRIBAL_VARIANT,enemyThumbnail} from './enemies/catalog';
+import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
@@ -1567,41 +1567,19 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     title: "FOES",
     items: [
       ...ENEMY_KINDS.map((kind):PalItem=>({
-        label: `${ENEMY_NAMES[kind]} (${kind})`,
-        thumbnail: enemyThumbnail(kind),
+        label: ENEMY_NAMES[kind],
         make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'?0:.5),at.z],foe:kind,
           range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
         }),
       })),
       {
-        label: "Tribal Guardian (grunt)",
-        thumbnail: enemyThumbnail('grunt',true),
-        make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:'grunt',tex:'tribal-weave',
-          range:TRIBAL_VARIANT.range,speed:TRIBAL_VARIANT.speed}),
-      },
-      {
-        label: "Grindosaurus",
-        thumbnail: enemyThumbnail('grindosaurus'),
+        label: "Moving grind rail",
         make: (at) => ({
           t: "grindosaurus",
           p: [at.x, at.y, at.z],
           range: 4,
           speed: 1.5,
           coverage: 0.65,
-          yaw: 0,
-        }),
-      },
-      {
-        label: "Angry Ball",
-        thumbnail: enemyThumbnail('angryball'),
-        make: (at) => ({
-          t: "angryball",
-          p: [at.x, at.y, at.z],
-          w: 3,
-          rise: 4.6,
-          radius: 0.8,
-          range: 12,
-          speed: 7,
           yaw: 0,
         }),
       },
@@ -4053,16 +4031,6 @@ export class Editor {
       case "grindosaurus":
         if (c.range != null) c.range = Math.max(0, c.range * sLocX);
         break;
-      case "angryball": {
-        const profile = (sLocX + sy) / 2;
-        if (c.w != null) c.w = Math.max(0, c.w * sLocX);
-        if (c.rise != null) c.rise = Math.max(0.5, c.rise * profile);
-        if (c.radius != null)
-          c.radius = Math.max(0.25, c.radius * ((sLocX + sy + sLocZ) / 3));
-        if (c.range != null) c.range = Math.max(1, c.range * horizontal);
-        if (c.amp != null) c.amp *= profile;
-        break;
-      }
       case "mover":
         if (c.amp != null) {
           const travelScale =
@@ -4726,12 +4694,7 @@ export class Editor {
         c.supportDepth = c.supportDepth ?? c.rise ?? 3.5;
     } else if (c.t === "trickgate") c.radius = c.radius ?? 2.2;
     else if (c.t === "grindosaurus") c.range = c.range ?? 4;
-    else if (c.t === "angryball") {
-      c.w = c.w ?? 3;
-      c.rise = c.rise ?? 4.6;
-      c.radius = c.radius ?? 0.8;
-      c.range = c.range ?? 12;
-    } else if (c.t === "stone") {
+    else if (c.t === "stone") {
       c.range = c.range ?? 20;
       c.radius = c.radius ?? (c.cue ? 4 : 0.9); // (one that rolls a route is a boulder)
     } else if (c.t === "mover") c.amp = c.amp ?? 4;
@@ -6996,7 +6959,7 @@ export class Editor {
     if (c.pts && c.pts.length >= 3) return `${c.t} · drawn`;
     if (c.t === "crate")
       return `crate · ${c.kind ?? "wood"}${c.outline ? " (outline)" : ""}`;
-    if (c.t === "enemy") return `foe · ${c.tex==='tribal-weave'&&(!c.foe||c.foe==='grunt') ? TRIBAL_VARIANT.name : ENEMY_NAMES[c.foe ?? "grunt"]}`;
+    if (c.t === "enemy") return "foe · " + ENEMY_NAMES[c.foe ?? "grunt"];
     if (c.t === "terrain") return `ground · ${c.pts?.length ?? 0} nodes`;
     if (c.t === "woodpath") return `wood path · ${c.pts?.length ?? 0} nodes`;
     if (c.t === "trickgate")
@@ -7007,7 +6970,6 @@ export class Editor {
     if (c.t === "trampoline") return "trampoline pad";
     if (c.t === "speedpad") return "speed pad";
     if (c.t === "grindosaurus") return "Grindosaurus";
-    if (c.t === "angryball") return "Angry Ball";
     if (c.t === "decor")
       return DECOR_LABELS[(c.dkind ?? "fern") as DecorKind] ?? "decor";
     if (c.t === "wall" && c.invisible) return "invis wall";
@@ -7381,7 +7343,6 @@ export class Editor {
       "trickgate",
       "returnportal",
       "grindosaurus",
-      "angryball",
       "decor",
     ]);
     for (const c of comps) {
@@ -7829,7 +7790,6 @@ export class Editor {
         "trickgate",
         "returnportal",
         "grindosaurus",
-        "angryball",
         "decor",
       ]);
       if (all.every((cc) => yawable.has(cc.t) && !cc.pts)) {
@@ -9508,51 +9468,29 @@ export class Editor {
       note.textContent =
         "fatal patrol body — catch its moving spine rail and ride the required fraction to defeat it";
       this.propsEl.appendChild(note);
-    } else if (c.t === "angryball") {
-      num("flat half", () => c.w ?? 3, (v) => (c.w = Math.max(0, v)), 0.25);
-      num("pipe radius", () => c.rise ?? 4.6, (v) => (c.rise = Math.max(0.5, v)), 0.25);
-      num("ball radius", () => c.radius ?? 0.8, (v) => (c.radius = Math.max(0.25, v)), 0.1);
-      num("activation", () => c.range ?? 12, (v) => (c.range = Math.max(1, v)), 1);
-      num("chase speed", () => c.speed ?? 7, (v) => (c.speed = Math.max(0, v)), 0.5);
-      num("spawn arc offset", () => c.amp ?? 0, (v) => (c.amp = v), 0.5);
-      num("cross yaw °", () => c.yaw ?? 0, (v) => (c.yaw = v), 15);
-      const note = document.createElement("div");
-      note.className = "ed-dim";
-      note.textContent =
-        "wakes when you approach and chases at constant arc speed across its analytic flat + quarter-pipe profile";
-      this.propsEl.appendChild(note);
     } else if (c.t === "enemy") {
       const sel = document.createElement("select");
       sel.className = "ed-select";
-      const guardian = c.tex==='tribal-weave'&&(!c.foe||c.foe==='grunt');
-      const role = guardian ? TRIBAL_VARIANT : ENEMY_ROSTER[c.foe ?? "grunt"];
+      const role = ENEMY_ROSTER[c.foe ?? "grunt"];
       for (const kind of ENEMY_KINDS) {
         const o = document.createElement("option");
         o.value = kind;
-        o.textContent = `${ENEMY_NAMES[kind]} · ${kind}`;
+        o.textContent = ENEMY_NAMES[kind];
         o.title = ENEMY_ROSTER[kind].counter;
         if ((c.foe ?? "grunt") === kind) o.selected = true;
         sel.appendChild(o);
       }
-      const variant = document.createElement("option");
-      variant.value = 'guardian';
-      variant.textContent = TRIBAL_VARIANT.name + ' · grunt';
-      variant.title = TRIBAL_VARIANT.counter;
-      variant.selected = guardian;
-      sel.appendChild(variant);
       sel.addEventListener("change", () => {
-        const tribal = sel.value === 'guardian';
-        c.foe = tribal ? 'grunt' : sel.value as EnemyKind;
-        if (tribal) c.tex = 'tribal-weave';
-        else if (guardian) delete c.tex;
-        const next = tribal ? TRIBAL_VARIANT : ENEMY_ROSTER[c.foe];
+        c.foe = sel.value as EnemyKind;
+        const next = ENEMY_ROSTER[c.foe];
         if (next.movement !== role.movement) {
           c.range = next.range;
           c.speed = next.speed;
         }
+        delete c.windup;
+        delete c.recovery;
         if (c.foe !== "carrier") delete c.carry;
         if (c.foe !== "leaper") delete c.amp;
-        if (c.foe !== "grunt" && c.tex === "tribal-weave") delete c.tex;
         if (!next.timed) delete c.cycle;
         this.commit();
         this.renderProps();
@@ -9597,6 +9535,14 @@ export class Editor {
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
+      if (c.foe && ['guard','striker','shover','hunter'].includes(c.foe)) {
+        for (const key of ['windup','recovery'] as const) {
+          num(key + ' s (0 = default)', () => c[key] ?? 0, v => {
+            if (v <= 0) delete c[key];
+            else c[key] = Math.max(.25,Math.min(v,key==='windup' ? 5 : 8));
+          },.05);
+        }
+      }
       given("wakes within m", "wake", 1, 200);
       given("round begun s", "phase", 0.1, 60);
       if (role.timed) given("round s", "cycle", 0.1, 60);
@@ -9890,7 +9836,7 @@ export class Editor {
       "platform", "thorn", "ramp", "rail", "trickrail", "wall", "pit", "crumble", "spinbridge",
       "rock", "pendulum", "ropeswing", "ladder", "ropeladder", "rigging", "enemy", "gate", "vertramp", "rope",
       "trampoline", "speedpad", "trickgate", "returnportal", "grindosaurus",
-      "angryball", "decor", "crusher", "mover", "phasepad", "slotstep", "zone", "stone",
+      "decor", "crusher", "mover", "phasepad", "slotstep", "zone", "stone",
       "terrain", "woodpath", "wallpath", "worldmap", "bonusplatform", "tumblezone", "coastwall", "mesh",
     ]);
     if (rotatable.has(c.t)) {

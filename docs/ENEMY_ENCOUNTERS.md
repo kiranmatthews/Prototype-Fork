@@ -1,115 +1,105 @@
 # Enemy encounters
 
-Open **M → MENU → Enemy Lab** for the training wharf. The editor offers 25 opponents. There are 22 enemy types, the Tribal Guardian variant and two skating encounters. K and L move between checkpoints. With debug controls visible, the lower-left card shows the next enemy, its current state and the counter. M hides both the card and the debug tabs. The wharf is a practice level outside the campaign. You can finish it with every enemy still alive.
+**Pick the decision first.** At the same point on a straight walkway, a walker asks *when do I cross?* A spiked walker asks *can I reach its side?* A guard asks *can I make it face the wrong way?* A shove asks *where will I land?* A change of art or patrol speed alone leaves the answer unchanged.
 
-The default controls are **Space** to jump, **F** to spin, **Q** to crouch or slide while running, and **E** to grind. Hit a checkpoint box to activate it. A crate can break an enemy’s line of sight. Moving behind a crate after a mortar locks its target will still leave you in the blast if you stay inside its ring.
+[Play the wharf](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab) or select **Enemy Lab** from **MENU**. Press **M** for debug controls and the live counter card. **K** and **L** move between checkpoints. The default inputs are **Space** to jump, **F** to spin, **Q** to crouch or slide at speed and **E** to grind. All 21 types are present. The moving grind rail is a separate board encounter. There is a continuous way through without defeating any of them.
 
-## What a player learns
+[Inspect a single type](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=hunter) to move a test player, add cover, watch the moment an attack locks, step a frame and [export the skeleton](../tools/enemies/README.md). The bodies mark contacts and facing. Final skins can change independently of decisions, movement and attack windows.
 
-| From spawn | Read the action | Try it on the wharf |
-| --- | --- | --- |
-| 0 m | A moving target, a dangerous back and a useful back | Spin the Coral Crab into the box or flatten it first. Approach Bristleback at ground level. Overturn Mossback, then hold Jump as you land on the shell. |
-| 61 m | A rejected attack can create an opening | Spin Ironback to halt its patrol, then stomp. Bait Reef Snapper into closing its claws and slip behind it. Wait out Sandspine’s eruption and slide through the exposed body. |
-| 125 m | Distinguish a turn, a peck, a chase and a rush | Watch the Tribal Guardian look into the turn. Leave the Moa’s line after its neck draws back. Lose Trail Hunter behind the boxes or sidestep its windup. Pass the Russet Bull during its skid. |
-| 222 m | Read a landing before jumping | Spring Frog keeps its line. Thunder Toad chooses a landing and sends a low ring across the floor. Move off Plummet’s mark. Catch the Violet Watcher at the bottom of its banking dive. |
-| 306 m | Read weapon height and extension separately | Wait for Brass Whirler to fold. Jump Razor Reel’s low pass, crouch on its high pass, or spin the folded hub between passes. |
-| 353 m | Use cover and anticipate where a shot will land | Line up the two left-hand crabs and spin the nearer one. Keep a box between you and Ember Sentry. Leave Cinder Mortar’s marked circle even if a box is in the way. |
-| 426 m | Watch what the enemy is carrying and what it will leave behind | Break Cargo Bot’s box and attack again, or approach from the flank. Read Harbour Marlin’s spout, then use the back near the apex. |
-| 472 m | Treat the body and its moving rail differently | Jump from the raised planks and hold Grind over the spine. Stay on to the end. Spin Angry Ball, land on its crown or dodge when it brakes. |
-| 543 m | Read a swimming attack from above the waterline | Watch Ripplefin from either dry walkway. When the sail stands up, leave the broken ring or jump out of the water and spin. |
-| 590 m | Use facing, then turn a shot against the shooter | Face Hushwing to stop it. Turn away to draw it closer. Spin the idol’s ringed ember back, then hit the dark-eyed idol with a fresh attack. |
+## What the player reads
 
-The [design bible](GAMEPLAY_DESIGN_BIBLE.md#xv10-enemy-vocabulary-from-srclevelts-and-srcenemies) lists engine names, timings and contact sizes. Counter hints also appear beside the enemy selector in the editor and in the [motion studio](../tools/enemies/motion-review.html).
+The following defaults use metres and seconds. The code key in each row is for level authors. A counter describes the ordinary player without invulnerability. **Open** means the core accepts a spin, a descending stomp, a running slide or a slam. An outstretched fist, projectile or blade is a separate threat. Hitting empty air beside one does not hit the core.
+
+### Movement and attack choice
+
+| Type | Motion and commitment | Counter and consequence | First use |
+|---|---|---|---|
+| Walker · `grunt` | Patrols between fixed endpoints, looks towards an approaching player and keeps its beat. | Open. Stomping gives height and refreshes the air jump. Spinning can send it into a second target. | A clear runway, followed by an optional line of boxes. |
+| Walker, spin only · `spiker` | A low, steady patrol with raised spikes. It never ducks to become safe on top. | Spin from the side. A falling spin onto the crown, a slide and a bare landing are dangerous. | Put the approach on the same floor. Give a jumping player room to land beyond it. |
+| Walker, stomp only · `stompOnly` | Armour covers the sides. A glancing spin stops the patrol and makes body contact safe for 0.85 s. | Land on the top pad to defeat it. The spin buys position. A slam cannot substitute for the stomp. | Place a visible reward above the bounce. Check that a second approach is possible. |
+| Walker, slide only · `slider` | High armour crosses the lane above exposed legs. | A running slide through the feet wins. A spin leaves the armour intact. Jump over the whole body to bypass it. | A flat run-in and an unobstructed slide exit. |
+| Mobile spring · `turtle` | Slow patrol. The first successful hit changes the encounter into a stationary spring. | Bounce repeatedly, hold jump for more lift, or spend the spring with a fresh spin or slam. The converting hit cannot also spend it. | Put a high optional pickup within reach and a clear route past it. |
+| Aerial crossing · `airlane` | Traverses at constant altitude, normally 1.55 m above its placement surface. | Stay on the ground, jump-spin into its side, or descend onto the top to extend a jump. | Cross a playable lane with visible space below. Test the return pass too. |
+
+### Position, pursuit and melee
+
+| Type | Trigger and commitment | Counter and consequence | First use |
+|---|---|---|---|
+| Directional guard · `guard` | Tracks a visible approach. Of a 0.68 s brace, only the first 0.32 s can turn. Both hands thrust along that bearing. | The front rejects spin, slide and slam. Stomp, move behind the front arc after lock, or punish the 1.22 s recovery. | A post with room on each flank. A head-on test should show the shield deflecting before the thrust. |
+| Shove · `shover` | Uses a 0.60 s brace with 0.28 s of turning. Two short hand contacts share one push. | Interrupt, sidestep, or let it displace you. The push consumes no life or protection and grants no damage immunity. The landing still obeys normal floor and hazard rules. | Start with safe ground behind the player. Later use it to displace the player from a preferred lane. |
+| Reach patrol · `striker` | Stops its patrol to throw a high punch. Tracks for 0.16 s of a 0.48 s windup. Its torso does no contact damage. | Duck, back away from the fist or interrupt the open body. It takes 0.84 s to recover. | Put it alongside a straight run. Test crouching at the fist before adding an overhead obstacle. |
+| Pursue and strike · `hunter` | Notices within 9 m, turns for 0.36 s, accelerates towards the observed path and checks support ahead. It remembers a lost sighting for 0.65 s. The 0.52 s gather commits the lunge. | Break sight, leave the home area, interrupt or sidestep the committed fist. After a miss it recovers for 0.92 s, then returns. The chase itself expires after 4.2 s. | Give it a wide floor and one object to break sight. Verify that it stops at the edge and does not follow around a blind corner indefinitely. |
+| Crate carrier · `carrier` | The carried box is a real crate. It covers the forward arc as the carrier turns and falls free when the carrier is beaten. | Hit the exposed back or land on top. Break a wood shield and follow up after recoil. Ride a spring crate. A lit TNT crate makes the carrier pursue while the fuse burns. | Begin with wood. Reuse the route with different cargo only when the box properties have already been taught. |
+
+A runner moving at 9 m/s covers 5.4 m during the default shove windup. A post that waits for the player to enter arm’s reach would always swing late. The melee trigger projects the approach briefly, caps the lead and still requires sight. A parallel pass outside the lane should not trigger the same response. Once the turn locks, a reversal or sidestep **must** make the attack miss. The hands can connect from 0.055 through 0.26 s into the strike. Each hand is checked against cover.
+
+### Space and timing
+
+| Type | Trigger and commitment | Counter and consequence | First use |
+|---|---|---|---|
+| Ground ambush · `burrower` | A fixed spot trembles for 0.65 s. The body rises over 0.36 s and remains exposed for 1.15 s. | Wait outside the mark, then slide through the exposed base. The buried body has no target. The emerging crown becomes dangerous before the slide opening. | A visible patch ahead of a long, flat approach. |
+| Vertical trap · `dropper` | Approaching its footprint triggers a 0.50 s warning and a 0.32 s fall from 3.45 m. The footprint stays put. | Reverse or move sideways. The falling block hurts. Its grounded core opens for 1.18 s before it retracts. | Give the player a clear view of the floor mark even with the block above the camera. |
+| Timed denial · `spinner` | A post holds a radial hazard out for 2.20 s and folds for 1.35 s. The last 0.36 s of the folded interval warns of reopening. | Wait for retraction and hit the hub. A player outside the circular reach is safe even inside a corner of its enclosing box. | Let the player watch one complete cycle from a safe spot. |
+| Alternating sweep · `sweeper` | Crosses low, folds and rises 1.06 m, crosses high, then folds and lowers. The default period is 5.2 s. | Jump the low pass. Crouch under the raised pass. The hub opens during transfer. | Place the transfer in view. Leave space for the player to stop between passes. |
+| Ground wave · `pulse` | Senses within 6.5 m, compresses for 0.78 s and releases a low ring travelling at 6 m/s for 0.84 s. | Jump the front and land in the cleared centre. A lingering disc would punish a correct jump. The core reopens after the wave. | A flat area where the radius, safe centre and takeoff point are easy to see. |
+
+### Line of fire
+
+| Type | Trigger and commitment | Counter and consequence | First use |
+|---|---|---|---|
+| Direct fire · `sentry` | Requires a clear path from the muzzle within 32 m. Tracks for the first 0.32 s of a 0.55 s charge. Shoots once at 10.5 m/s. | Move across the line after lock, take cover, or reach the core during the 0.70 s cooldown. Destroying the source clears its shots. | A long view with a crate off the direct line. Break that crate and test the changed sightline. |
+| Burst fire · `burst` | Commits to the same line for three shots, spaced 0.24 s apart. The barrel recoils on each shot. Cover is checked again. | Stay off the line through the third shot, then use the longer 1.22 s cooldown. | Make the safe side wide enough to wait. Crossing back immediately after shot one is the deliberate mistake. |
+| Indirect fire · `mortar` | Within 3–22 m it leads the player by 0.35 s and marks supported ground. The mark freezes 0.35 s into a 0.82 s charge. The lob takes 0.84–1.36 s. | Leave the mark, change direction after lock or close inside the minimum range before it starts. The blast radius is 1.55 m and lasts 0.22 s. Low cover may protect against a direct shot while leaving the floor exposed. | Show the first mark on an open floor. Keep at least one way out visible. |
+
+### Water and board movement
+
+| Type | Trigger and commitment | Counter and consequence | First use |
+|---|---|---|---|
+| Timed breach · `leaper` | A spout gives 28/60 s warning. A one-second arc crosses the path and alternates direction. The body angle and landing box follow the rise and fall. | Spin in flight or use the back as the arc turns over. A stomp and a spin suppress later passes for different lengths of time. Only the first successful encounter pays. | Keep both launch points visible above the water, off the dry route. |
+| Surface intercept · `skimmer` | Swims a figure eight, leading a visible target before a 0.71 s rise. Rushes for 0.60 s along a fixed water path, recovers for 0.73 s and returns to the departure point. | Swim aside, jump clear or jump-spin to defeat it. Shoulder contact matters at the surface. Recovery and return are harmless. Banks clip the rush. | A pool with an exit on either side of the attack line. Test a head-on swim, an evasive jump and a jump-spin. |
+| Moving grind rail · `grindosaurus` | A separate board component with an oriented body below a moving rail. The body turns beneath the rail at each end. | Grind the required fraction of the rail in either direction. A body collision below the rail is dangerous. | Check takeoff and exit at both extremes of the patrol and during a turn. |
+
+## How to combine them
+
+1. **Teach the landing, then change the approach.** Start with a walker on open ground. Follow with a stomp-only pad under a pickup. Put a spin-only walker beyond the landing area so the next choice changes from height to approach angle. Test a held spin on the descent.
+2. **Separate timing from damage.** Teach the shove on a wide floor first. Let it push the player out of a line of rewards later. Add a guard only if the player can sidestep a shove without being forced into an active thrust.
+3. **Give cover a cost.** Block one direct shot with a destructible crate. Put a second target on a line that rewards breaking that crate with a spin. On a later pass, place a mortar where its mark makes staying behind cover a temporary choice.
+4. **Give pursuit a boundary.** Put a pursuer beyond a bend, show its notice, then give the player a way to break sight. Compare sprinting, doubling back and approaching slowly. Reject a placement if the pursuer can strike from behind a wall or walk off its floor.
+5. **Preserve a low route.** A fixed-height aerial crossing and a high sweep both invite staying low. A low sweep reverses that decision. Offset their timing so the first jump has a safe landing. Check both approach directions and repeat after a checkpoint restart.
+
+## Practice route
+
+| Distance along the wharf | What to try |
+|---|---|
+| 0 m | Spin a walker, approach spikes from the side and convert a moving spring. |
+| 61 m | Use the stomp pad, circle the guard and slide into a fully extended ambush. |
+| 125 m | Take a harmless push, duck a punch, break pursuit behind the crates and slide under armour. |
+| 222 m | Run under a crossing, bait a drop and jump through a wave. |
+| 306 m | Enter a folded rotor and compare the two heights of the moving sweep. |
+| 353 m | Spin a walker down the line of boxes, use cover and leave the mortar mark. |
+| 426 m | Break the carried shield and time a crossing between breaches. |
+| 472 m | Grind the moving rail and pass the raised crossing. |
+| 543 m | Swim across the rush or turn a water jump into an attack. |
+| 590 m | Wait out a burst and pick a side past the guard and reach patrol. The gate is at 645 m. |
 
 ## What informed the roster
 
-The reference set is the project’s [developer evidence](crate-bible/DEVELOPER_EVIDENCE.md#4-enemies), [enemy placement notes](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md#note-xiii) and [level observations](crate-bible/data). The 36 Crash 2–4 stage files contain 416 `enemiesDetailed` entries, including groups and environmental threats. The counts are 176 in 15 Crash 2 stages, 162 in 12 Crash 3 stages and 78 in nine Crash 4 stages. These are observations with individual confidence ratings. Timings, distances and counters in this game are local design choices.
+The project’s [developer evidence](crate-bible/DEVELOPER_EVIDENCE.md#4-enemies), [placement notes](GAMEPLAY_DESIGN_BIBLE_FOOTNOTES.md#note-xiii) and [stage observations](crate-bible/data) cover the original corridor games and later sequels. The [archetype sample](crate-bible/GEOMETRY_STATS.md#archetype) counts 416 observations across 36 Crash 2–4 stages, including groups and environmental threats. Fixed posts (88), one-axis patrols (83), armour (66), aerial threats (61), ambushes (34) and projectiles (34) are common. Counters overlap. Spin appears 248 times, avoidance 147, stomp 103 and slide 79. These counts explain why several simple walkers can earn separate places. The times and distances above are local tuning choices.
 
-| Reference | Decision worth preserving | Application here |
-| --- | --- | --- |
-| Crash 1, [Andy Gavin on the early levels](https://all-things-andy-gavin.com/2011/02/05/making-crash-bandicoot-part-4/) | A back-and-forth patrol asks for an immediate jump or hit. A fixed striker can be teased into committing. | The three small walkers keep their authored beat even when they notice you. The Moa and Snapper turn early, commit to a direction and leave a recovery window. |
-| Crash 2, [Turtle Woods](crate-bible/data/c2-01-turtle-woods.json) and [Snow Biz](crate-bible/data/c2-06-snow-biz.json) | An enemy can become a springboard or a projectile. Facing and spacing reward a deliberate approach. | Shells remain useful after defeat. A thrown body can catch the next vulnerable enemy on its line. |
-| Crash 2, [Diggin’ It](crate-bible/data/c2-17-diggin-it.json) | A pursuer, a low counter and a shot over cover ask for different decisions. | Hunter remembers its last sighting, Sandspine exposes a slide window and the mortar predicts a landing point. |
-| Crash 3, [Tomb Wader](crate-bible/data/c3-20-tomb-wader.json) and [Future Frenzy](crate-bible/data/c3-19-future-frenzy.json) | Shields limit attack direction. An active machine can temporarily deny a lane. | Cargo Bot’s shield is the crate it carries. Snapper guards its front with both claws. Both whirling machines physically retract their blades. |
-| Crash 4, [Rude Awakening](crate-bible/data/c4-1-1-rude-awakening.json) and [Snow Way Out](crate-bible/data/c4-6-1-snow-way-out.json) | Lined-up enemies, timed drops, guarded tops and crossing fire change where a player wants to stand. | The wharf offers an optional bowling line. Plummet marks a drop, Ironback invites a stomp and Sentry aims through a clear lane. |
-| Crash 4, [Draggin’ On](crate-bible/data/c4-4-2-draggin-on.json) and [Paul Yan on converting hazards](https://press-start.com.au/features/2020/06/23/crash-4-interview-retro-mode-doctor-neo-cortex-quantum-masks/) | A propagating wave asks for timing, while a converted enemy can open a route. | The toad’s ring has a safe wake after the front passes. A defeated shell can be kept for height or spent as a projectile. |
-| Crash 2, [The Eel Deal](crate-bible/data/c2-10-the-eel-deal.json) and Crash 3, [Makin’ Waves](crate-bible/data/c3-05-makin-waves.json) | A looping hazard crosses the line at a different angle on each pass. Water limits the moves that can answer it. | Ripplefin traces a figure eight. The sail and mark give a swimmer time to jump. An air spin can turn that escape into a takedown. |
-| Crash 4, [Crash Compactor](crate-bible/data/c4-2-2-crash-compactor.json) and [Jetboard Jetty](crate-bible/data/c4-3-3-jetboard-jetty.json) | A helmet changes the safe side of an attack. A large enemy can turn the surrounding threats into part of its counter. | Bristleback punishes a stomp, Ironback rewards it. The idol’s own shot opens its armour. One return and a second, deliberate hit finish the encounter. |
+| Reference | Design lesson used here |
+|---|---|
+| Crash 1 · [early level design](https://all-things-andy-gavin.com/2011/02/05/making-crash-bandicoot-part-4/) | A predictable crossing can demand an immediate choice. A stationary striker rewards deliberately drawing a miss. |
+| Crash 2 · [Turtle Woods](crate-bible/data/c2-01-turtle-woods.json), [Snow Biz](crate-bible/data/c2-06-snow-biz.json), [Diggin’ It](crate-bible/data/c2-17-diggin-it.json) | Use enemies as springboards or projectiles. A low counter, pursuit and fire over cover ask for different approaches even on the same strip of ground. |
+| Crash 3 · [Tomb Wader](crate-bible/data/c3-20-tomb-wader.json), [Future Frenzy](crate-bible/data/c3-19-future-frenzy.json), [Makin’ Waves](crate-bible/data/c3-05-makin-waves.json) | Distinguish a defended direction from a timed opening. Give a crossing hazard a repeatable route when the player is committed to a vehicle. |
+| Crash 4 · [Rude Awakening](crate-bible/data/c4-1-1-rude-awakening.json), [Crash Compactor](crate-bible/data/c4-2-2-crash-compactor.json), [Snow Way Out](crate-bible/data/c4-6-1-snow-way-out.json) | Top and side protection change the useful attack. A marked drop and crossing fire alter where it is safe to stand. |
+| Crash 4 · [Draggin’ On](crate-bible/data/c4-4-2-draggin-on.json), [Jetboard Jetty](crate-bible/data/c4-3-3-jetboard-jetty.json), [Paul Yan on hazard interactions](https://press-start.com.au/features/2020/06/23/crash-4-interview-retro-mode-doctor-neo-cortex-quantum-masks/) | Moving fronts need an escape through the space they have cleared. An encounter can also provide transportation or height. |
 
-The [archetype tally](crate-bible/GEOMETRY_STATS.md#archetype) gives useful coverage targets. The number in parentheses counts observations in that sample. Use the table to pick a different decision for the next encounter.
+Other useful conventions include the chain reactions of Super Mario shell play, the repeatable patrol timing of Donkey Kong Country and the exposed mechanical weak points that remain readable at speed in Sonic. Here the equivalent tests are whether a player can line up a second hit, predict the next crossing and recognise the open side with the sound off.
 
-| Design question | Observed categories | First options to try |
-| --- | --- | --- |
-| Where will the lane be open? | Static (88), one-axis patrol (83), loop (7) | Moa, Coral Crab, Ripplefin |
-| Which side or moment is safe? | Shielded or armoured (66), ambusher (34) | Cargo Bot, Reef Snapper, Ironback, Sandspine |
-| Do I go high, low or around? | Flier (61), hopper (12), swimmer (5) | Violet Watcher, Plummet, Razor Reel, Spring Frog, Harbour Marlin |
-| Can I shake it or bait a miss? | Chaser (16), pursuer (5), charger (3) | Trail Hunter, Hushwing, Angry Ball, Russet Bull |
-| Can I use cover or return an attack? | Projectile (34), mini-boss (2) | Ember Sentry, Cinder Mortar, Ember Idol |
+## Authoring and verification
 
-Other platformers offer useful checks on how those choices feel. Super Mario’s shell interactions reward lining up the next target. Its gaze-sensitive pursuers put the player’s facing under direct control of the encounter. Donkey Kong Country’s timed patrols show why a short, repeatable route is useful on a fast approach. Sonic’s mechanical enemies show the value of an obvious exposed side at speed. Here the turn, guard, open blade, raised sail and dark eye sockets carry information even with audio muted.
+Choose a `foe` from the [catalogue](../src/enemies/catalog.ts). For example, `{t:'enemy', foe:'shover', p:[0,0,-20], windup:.75, recovery:1.3}` makes a slow, interruptible push. The timing fields apply to the guard, shove, reach patrol and pursuit. The editor accepts 0.25–5 s for windup and 0.25–8 s for recovery. Enter zero to restore the default. A lane uses `range` on either side of `p`. A yaw of 90° runs along Z. The pursuer uses that range as a radius. `wake` defers movement, `phase` advances a cycle, `cycle` overrides the period on timed types and `aloft` preserves an authored height. Use `carry` for a carrier’s crate and `amp` for breach height.
 
-## Defeats and fatal hits
+The [combat implementation](../src/enemies/combat.ts) separates a generous attack target, a smaller dangerous core and active weapons. Stomps compare both previous and current top surfaces while the player descends. The same spin cannot break a guard and then score when it turns. A spun body can strike one vulnerable enemy on its initial flight. Defeat clears target, contact, hands, signals and owned projectiles. The spring and timed breach have explicit gameplay states after a hit. Ordinary defeat has no bespoke death sequence.
 
-Try the [bull’s horn toss](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=charger&state=player-hit&view=quarter) in the motion studio. Select **Defeat** to see the bull buckle instead. With a single opponent selected, the **Player death** options show what happens to the rider. Compare the two cuts on Razor Reel or the difference between walking into the Moa and getting pecked. Pause and use the left and right arrows for single frames at 60 Hz. **Mirror the hit** changes the side the blow comes from. The scrubber is silent.
-
-| Opponent | Enemy defeat | Rider on contact | Rider on a special attack |
-| --- | --- | --- | --- |
-| Coral Crab | Pincers up | Pinched ankle | — |
-| Bristleback | Quill recoil | Quill hop | — |
-| Mossback | Belly spring | Shell trip | — |
-| Russet Bull | Knees buckle | Horn toss | — |
-| Spring Frog | Splayed landing | Frog kick | — |
-| Violet Watcher | Corkscrew stall | Rotor gust | — |
-| Ember Sentry | Misfire | Hot barrel | Hot shot |
-| Brass Whirler | Jammed rotor | Whirlwind | — |
-| Moa | Steaming roast | Neck check | Peck on the head |
-| Cargo Bot | Spring collapse | Dropped load | — |
-| Harbour Marlin | Belly flop | Bill launch | — |
-| Reef Snapper | Crossed claws | Claw block | Pincer squeeze |
-| Ironback | Armour rattle | Shin check | — |
-| Sandspine | Back underground | Prickle feet | Up through the sand |
-| Trail Hunter | Missed catch | Shoulder barge | Hook to the chin |
-| Cinder Mortar | Pressure release | Barrel bump | Mortar blast |
-| Plummet | Nose plant | Downstroke | — |
-| Razor Reel | Blade wobble | Low sweep | High sweep |
-| Thunder Toad | Last little hop | Heavy landing | Shockwave |
-| Ripplefin | Tail slap | Undertow | — |
-| Hushwing | Lights out | Cold shiver | — |
-| Ember Idol | Falling idol | Stone stare | Ring of fire |
-| Tribal Guardian | Shoulder fall | Hip check | — |
-| Grindosaurus | Spine release | Spine spill | — |
-| Angry Ball | Last ricochet | Rolling strike | — |
-
-The collision decides the performance. A closing claw and the body of a Reef Snapper cause different hits. The rider remembers which weapon struck even after the projectile disappears. Defeating a sentry clears its remaining shots. The rider turns and recoils from the point of contact, loses the board on a mounted hit and sinks after the struggle in water. A direct overhead landing can crush the rider. Spring Frog leaves a tight heap, Thunder Toad scatters the parts outwards and Plummet sweeps them sideways with its rotor. The studio isolates the body motion from water, scenery and loose equipment.
-
-An ordinary knockout ends body damage immediately. Look for the second bounce of Thunder Toad, the final missed grab of Trail Hunter and the lights dying on Hushwing. A spin can send the defeated enemy tumbling along a playable line. A stomped crab, an overturned turtle and a roast have their own follow-up rules. Sandspine twists underground, leaving a closing hole and a shower of sand. Launching it into the air skips the burrow. The Moa recoils from its current peck, call or stride and folds its knees before the roast drops through the smoke. The studio holds the last pose for inspection after the game would have retired a short-lived actor.
-
-For an enemy death, the curtain and the rider share the same clock. The first 1.5 seconds stay visible. The fade takes the next 0.4 seconds. Pausing or a slow frame cannot skip the end of the performance. Respawning restores the usual checkpoint reveal.
-
-Select **Compare both defeats** for [two views on the same clock](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=charger&state=compare&view=quarter). Both poses start at the instant of contact. Drag to orbit both views or check **Show skeleton** to compare where the joints are on a particular frame. Jump between the views without losing the frame. To compare the other attack, choose its **Compare** entry in the animation list. On phones the rider appears below the enemy.
-
-**Play motion sounds** follows the rider in a comparison. Listen for the rush of air as the bull throws the rider and the footfall as they land. The two brushes of the ground in a shockwave hit are distinct. Falling off a platform removes the landing cue. In the water, the second stroke makes bubbles. Scrubbing, mirroring and stepping by hand are silent.
-
-For a repeatable shot, append `&paused=1&frame=18&side=right` to the studio link. Use `state=player-hit` for the special attack where available, `player-contact` for its direct contact counterpart and `defeat` for the enemy. Use `compare` and `compare-contact` for the paired versions. The turtles use `shell`, the Moa uses `roast` and Coral Crab also offers `crab-carcass`. Compare `flung`, `shell-flung` and `crab-carcass-flung` for launched enemies.
-
-## Placing and testing one encounter
-
-Use `t: 'enemy'` with a `foe` from [the roster](../src/enemies/catalog.ts). The editor uses the same defaults as the level loader. A lane uses `range` on either side of the post. A 90° yaw puts it along Z. For Trail Hunter, Hushwing and Thunder Toad, `range` is the radius around the original post. Place Ripplefin at the waterline with space for a loop of radius `range` along the patrol axis and 43% of that radius crosswise. The editor preserves this post on export even after a pursuit or jump. Stationary attacks use their own sight and reach.
-
-The two board opponents have their own component types. Give `grindosaurus` a straight approach to its moving rail and an exit past both patrol extremes. Match `angryball` to a halfpipe with the same width, rise, floor and orientation. Its `amp` sets its starting offset along that curved surface. Both have their own buttons under FOES.
-
-1. Place one actor with a visible approach and a safe way to practise the response. For a board line, test it at actual riding speed. Check the first sightline again after a checkpoint restart.
-2. Establish the tell, the commitment and the recovery. Step across a marked line late. The attack should finish where it committed. Break sight before a chase and during one. Try fleeing beyond the leash.
-3. In the motion studio, select a state, turn on bounds and scrub from front, side and quarter views. Gold shows the landing core, cyan the area a player can attack, red body contact and pink active weapons. The swept ring and rotor use radial tests inside their enclosing boxes. Verify the visible edge in play.
-4. In the full game, try a rising graze, a falling stomp, a slide and a spin. A player-launched enemy has one follow-up hit in its first 0.2 s. Cover, a blocked counter or a hit ends that opportunity. Its ordinary crate interaction continues. Environmental throws give no bowling reward.
-5. Reset while a warning, shell, projectile or defeat is active. Confirm a clean restart. Check that losing a useful shell or skipping a fight cannot lock the exit.
-
-## Implementation map
-
-- [Tactics](../src/enemies/tactics.ts) owns perception, lead estimates, committed targets and the new state machines. [Pool, pursuit and return-fire behaviours](../src/enemies/specialists.ts) and [board opponents](../src/enemies/board.ts) handle their special movement. [Level](../src/level.ts) advances them on the simulation clock and owns world collisions and rewards.
-- [Combat](../src/enemies/combat.ts) separates harmful contact, the stomp surface, the attackable silhouette and active weapons. The hand, paired claws, bill and lowered bull muzzle follow the posed joints. [Player](../src/player.ts) decides the counter and gives priority to a genuine downward landing.
-- [Signals](../src/enemies/signals.ts) draws the warning and impact at the simulation target. Changing radius, breaks in the ring, pose and sound carry timing in addition to colour.
-- [Runtime](../src/enemies/runtime.ts), [attack poses](../src/enemies/attacks.ts) and [elasticity](../src/enemies/elasticity.ts) adapt the original full-detail Meshy and Tripo assets. Skinned actors have independent skeletons and poses. Each variant has its own materials. [Variant colours](../src/enemies/livery.ts) preserve the painted values and texture detail. The stone and rolling skull use existing scenery meshes. Ripplefin shares the complete Harbour Marlin rig. Shared downloads are cached.
-- [Death catalogue](../src/enemies/deaths.ts) maps contact and weapon hits to unique performances, flight windows and impact cues. [Defeat motion](../src/enemies/defeatMotion.ts) poses the enemy rigs. [Rider motion](../src/animation/enemyDeath.ts) drives the segmented character. [Death checks](../tools/test-enemy-deaths.mjs) exercise both sides of the impact, the supporting plane and the final hold.
-- [Sound cues](../src/enemies/sounds.ts) follow simulated state changes and foot plants. The 17 original [Sound effects](../public/sfx/enemies/actions) are mono PCM at 24 kHz, trimmed and mixed for the specific gestures. The sound loader requests only the additional clips used on the course. The marlin’s bubbling warning lasts 28 frames. The mortar blast is heard from the landing point.
-- [Enemy Lab](../src/levels/enemy-lab.ts) is the playable fixture. `npm run check:enemies` covers the asset catalogue, actual rigs, timing, attacks, counterplay, equipment, rewards and resets. The [gameplay harness](../tools/enemies/gameplay-review.html) runs on the local QA origin at port 5291. It stages the same 25 choices on a supported approach. The [wharf run](../tools/test-enemy-wharf.mjs) uses real player inputs to check all nine stations, six launch timings for the moving spine, three swimming responses, the gaze and return-fire counters and an exit without any takedowns. Run it with `node tools/test-enemy-wharf.mjs`.
+Run `npm run check:enemies` for fixed-step decisions, rig contacts, player counters, persistence and cargo. Run `node tools/test-enemy-wharf.mjs` for the continuous route, water outcomes and six rail start phases. The [rig guide](../tools/enemies/README.md) covers browser inspection and bind export.

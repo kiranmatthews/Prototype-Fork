@@ -198,15 +198,6 @@ for (const [levelIndex, level] of (payload.levels ?? []).entries()) {
           (component.coverage < 0.1 || component.coverage > 1)))
     )
       errors.push(`${path} Grindosaurus range/speed/coverage are out of range`);
-    if (
-      component.t === "angryball" &&
-      ((component.w !== undefined && component.w < 0) ||
-        (component.rise !== undefined && component.rise < 0.5) ||
-        (component.radius !== undefined && component.radius < 0.25) ||
-        (component.range !== undefined && component.range < 1) ||
-        (component.speed !== undefined && component.speed < 0))
-    )
-      errors.push(`${path} Angry Ball profile fields are out of range`);
     for (const key of [
       "scaffold",
       "supports",

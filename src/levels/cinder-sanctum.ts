@@ -418,8 +418,8 @@ export function buildCinderSanctum(): TempleRoute {
   stack(L2 + 58, 8.5, 8, 'wood', 'wood', 'Count trap in the court corner behind the fallen block');
   add({ t: 'decor', dkind: 'fracturedstoneblock', p: pt(L2 + 56.6, 8, 9), s: [2.2, 1.1, 1.1], yaw: 40 + yawAt(L2 + 56), solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Fallen block of the court' });
   checkpoint(L2 + 61, -4, 8, 'Landing court checkpoint');
-  // The mossback debuts on the open court, no lethal edge within reach: stomp it for a springboard, or walk round it.
-  patrol(L2 + 65, 5, 8, 'turtle', 1.5, 1.3, 'mossback debut on the open court: stomp it for a springboard onto the TNT');
+  // The mobile spring debuts on the open court, no lethal edge within reach: stomp it for a springboard, or walk round it.
+  patrol(L2 + 65, 5, 8, 'turtle', 1.5, 1.3, 'mobile spring debut on the open court: stomp it for a springboard onto the TNT');
   // R4 · TNT clearer, four metres past the turtle: stomp the stack and retreat 3.5 m. The '?' beside it is inside the
   // blast: break it first, or the blast counts it and what was in it is lost (a blast pays nothing: bible V.1).
   stack(L2 + 70, 4, 8, 'tnt', 'tnt', 'TNT clearer: stomp it, then retreat', 'fuse');
@@ -479,11 +479,11 @@ export function buildCinderSanctum(): TempleRoute {
   for (const [q, x] of [[L3 + 45, -8.6], [L3 + 74, -8.6], [L3 + 45, 8.6]] as const) torch(q, x, 16, 'Court brazier', 1.8, 1.1);
   // =========================================================================
   // LEG 4 · THE BROKEN STAIR (311 → 406, east, 16 → 24). A SIDE-SCROLL stretch
-  // (Cold Hard Crash, Snow Go): a walled stair with three breaks, a mossback
+  // (Cold Hard Crash, Snow Go): a walled stair with three breaks, a mobile spring
   // on the middle flight and a stone slab stamping the top flight; then the
-  // stair top, where the bristleback debuts and the board is taken back up.
+  // stair top, where the spin-only walker debuts and the board is taken back up.
   // =========================================================================
-  rooms.push({ name: 'Broken stair', a: L4, b: L5, mode: 'foot', lesson: 'side view: three breaks in the stair, the mossback on the line, the slab over the top flight; the bristleback debuts on the stair top' });
+  rooms.push({ name: 'Broken stair', a: L4, b: L5, mode: 'foot', lesson: 'side view: three breaks in the stair, the mobile spring on the line, the slab over the top flight; the spin-only walker debuts on the stair top' });
   add({ t: 'zone', p: pt(L4 + 31.5, 20, 0), s: [63, 8, 20], dir: 'E', grp: G.camera, nm: 'Broken stair · side-scroll camera' });
   masonry(L4, L4 + 2, -8, 8, 16, 'Stair foot apron', { lip: false });
   const stairY = (s: number) => 16 + 8 * (s - L4 - 2) / 54;
@@ -495,17 +495,17 @@ export function buildCinderSanctum(): TempleRoute {
   pit(L4 + 2, L4 + 56, -12, -3.4, 16, 'Drop beside the stair, north'); pit(L4 + 2, L4 + 56, 3.4, 12, 16, 'Drop beside the stair, south');
   // Railed edges where depth is read from the side (IX.5): stepped parapets along both edges of every flight.
   for (const [a, b] of [[L4 + 2, L4 + 18], [L4 + 20.5, L4 + 36], [L4 + 38.5, L4 + 56]] as const) for (let s = a; s < b - .1; s += 5.5) { const e = Math.min(b, s + 5.5); for (const side of [-1, 1]) parapet(s, e, side * 3.5, stairY((s + e) / 2) - .3, 'Stair parapet'); }
-  patrol(L4 + 28, 0, stairY(L4 + 28), 'turtle', 1.2, 1.2, 'mossback on the second flight: stomp it or wait for its turn');
-  stack(L4 + 33, 1.2, stairY(L4 + 33), 'wood', 'wood', 'One stack in the safe window between the mossback and the slab');
+  patrol(L4 + 28, 0, stairY(L4 + 28), 'turtle', 1.2, 1.2, 'mobile spring on the second flight: stomp it or wait for its turn');
+  stack(L4 + 33, 1.2, stairY(L4 + 33), 'wood', 'wood', 'One stack in the safe window between the mobile spring and the slab');
   // A stone slab stamps the top flight (the bible's crusher on the far bank, Snow Go / Snow Biz): its rise and fall are read
   // against the steps in the side view. It fills the stair between the parapets, so the only way past is to wait as it rests and
   // go as it rises; the hanging block clears a standing player by three metres.
   add({ t: 'crusher', p: pt(L4 + 46, stairY(L4 + 46), 0), s: [3, 3, 6.2], dkind: 'treehousemossrock', cycle: 3.6, phase: 0, grp: G.hazards, nm: 'Stone slab over the top flight: wait while it rests, go as it rises' });
   for (let s = L4 + 6; s <= L4 + 54; s += 6) if (!(s > L4 + 16 && s < L4 + 22) && !(s > L4 + 34 && s < L4 + 40) && !(s > L4 + 43 && s < L4 + 49)) fruit(s, 0, stairY(s));
   arc(L4 + 18, L4 + 20.5, 0, stairY(L4 + 19), .7, 'Fruit over the first break'); arc(L4 + 36, L4 + 38.5, 0, stairY(L4 + 37), .7, 'Fruit over the second break');
-  // Stair top: a 39 × 16 m rest where the bristleback debuts alone, a payout sandwich (R1), a stack, and the drop-in.
+  // Stair top: a 39 × 16 m rest where the spin-only walker debuts alone, a payout sandwich (R1), a stack, and the drop-in.
   masonry(L4 + 56, L5, -8, 8, 24, 'Stair top: the sluice head terrace');
-  patrol(L4 + 61, 0, 24, 'spiker', 3, 1.2, 'bristleback debut on the open stair top: spin it, never stomp it');
+  patrol(L4 + 61, 0, 24, 'spiker', 3, 1.2, 'spin-only walker debut on the open stair top: spin it, never stomp it');
   rowAcross(L4 + 67, -5.96, 24, ['wood', 'multihit', 'wood'], 'Sandwich base row: the striped crate is the springboard');
   crate(L4 + 67, -5, 24 + 3.15, 'multihit', 'Sandwich lid: a plain jump from the base bonks it', 'suspended');
   tower(L4 + 67, 5, 24, ['wood', 'wood', 'wood'], 'Stair top stack');
@@ -582,11 +582,11 @@ export function buildCinderSanctum(): TempleRoute {
   parapet(L5 + 50, L5 + 216, colX + colHalf + .7, 16, 'Colonnade parapet toward the channel');
   rowAcross(L5 + 68, -12.48, 16, ['wood', 'wood'], 'Colonnade block, front row'); rowAcross(L5 + 68.96, -12.48, 16, ['wood', 'wood'], 'Colonnade block, back row');
   rowAlong(L5 + 124, colX, 16, ['wood', 'wood', 'wood'], 'Colonnade row: a grind line between the fallen floors');
-  patrol(L5 + 136, colX, 16, 'hopper', 1.2, 1.1, 'spring frog on the colonnade, its second rung: between the fallen floors');
+  patrol(L5 + 136, colX, 16, 'grunt', 1.2, 1.1, 'walker on the colonnade, its second rung: between the fallen floors');
   stack(L5 + 166, colX, 16, 'wood', 'wood', 'Colonnade stack after the third fallen floor');
-  // The aqueduct head joins the channel bank to the colonnade: the walkers' way, and the frog's debut on 6 × 12 m with no lethal edge in reach.
+  // The aqueduct head joins the channel bank to the colonnade: the walkers' way, and the walker's debut on 6 × 12 m with no lethal edge in reach.
   masonry(L5 + 50, L5 + 62, colX + colHalf, -3.4, 16, 'Aqueduct head: the walkers\' way onto the colonnade', { lip: false });
-  patrol(L5 + 54, -7, 16, 'hopper', 1, 1.1, 'spring frog debut on the aqueduct head: spin only while it is grounded');
+  patrol(L5 + 54, -7, 16, 'grunt', 1, 1.1, 'walker debut on the aqueduct head: spin only while it is grounded');
   tower(L5 + 60, -7.2, 16, ['wood', 'wood', 'wood'], 'Aqueduct head stack');
   // The abutment court above the spawn ledge: channel and colonnade meet, the pair flanks the way in (rung 4: combine).
   masonry(L5 + 216, L6, -8, 8, 16, 'Abutment court');
@@ -660,7 +660,7 @@ export function buildCinderSanctum(): TempleRoute {
 
   // =========================================================================
   // LEG 7 · THE SANCTUARY STEPS AND THE TERRACE (728 → 860, north, 19.5 → 30).
-  // Four ledges rising 2.25 m over the drain with the bristleback on the second;
+  // Four ledges rising 2.25 m over the drain with the spin-only walker on the second;
   // then the release: the lane group, a wall with a '?', two heads phased as a
   // green wave, the bank onto the brazier dais, Nitro rows either side of the
   // drop off its back with a third head half a cycle off, the one-shot height
@@ -670,7 +670,7 @@ export function buildCinderSanctum(): TempleRoute {
   const sanctuarySteps: [number, number, number][] = [[L7 + 4, -2, GALLERY + 2.25], [L7 + 12, 2, GALLERY + 4.5], [L7 + 20, -2, GALLERY + 6.75], [L7 + 28, 2, GALLERY + 9]];
   for (const [i, [q, x, y]] of sanctuarySteps.entries()) ledge(q, i === 0 ? -1 : x, y, i === 0 ? 7 : 5, 5, `Sanctuary step ${i + 1}`);
   pit(L7, L7 + 32, -12, 12, GALLERY, 'The drain below the sanctuary steps');
-  patrol(L7 + 12, 2, GALLERY + 4.5, 'spiker', 1.2, 1.2, 'bristleback on the second step: spin only');
+  patrol(L7 + 12, 2, GALLERY + 4.5, 'spiker', 1.2, 1.2, 'spin-only walker on the second step: spin only');
   for (let i = 0; i < 3; i++) arc(sanctuarySteps[i][0] + 2.5, sanctuarySteps[i + 1][0] - 2.5, (sanctuarySteps[i][1] + sanctuarySteps[i + 1][1]) / 2, sanctuarySteps[i][2] + 1.5, 1, 'Fruit between the sanctuary steps');
   ravine(L7, L7 + 32, () => 12, q => GALLERY + (30 - GALLERY) * (q - L7) / 32, 14);
   const T = L7 + 30.5;
@@ -695,7 +695,7 @@ export function buildCinderSanctum(): TempleRoute {
   crate(T + 63.5, 8.46, 33.5, 'life', 'Life over the Nitro row: jump from beside it and bonk it; a stomp lands on Nitro', 'suspended');
   sentinel(T + 17.5, -6, 30, 1, 7.8, 28, 0, 'Terrace sentinel, first of the wave'); sentinel(T + 25.5, 6, 30, -1, 7.8, 28, 7.13, 'Terrace sentinel, second of the wave');
   sentinel(T + 68.5, -6, 30, 1, 7.8, 28, 7.53, 'Terrace sentinel beyond the dais: the wave\'s break');
-  patrol(T + 37.5, 18.2, 30, 'charger', 18, 2.4, 'russet bull running the right side of the terrace: read the windup, keep left, strike while it is dizzy', true);
+  patrol(T + 37.5, 18.2, 30, 'hunter', 18, 2.4, 'pursuer running the right side of the terrace: read the windup, keep left, strike during recovery', true);
   tower(T + 74.5, 3, 30, ['wood', 'wood', 'wood'], 'Height budget stack: stomp the top once, then double jump');
   crate(T + 74.5, 3, 38.4, 'wood', 'Target 8.4 m up: reached only from the intact stack', 'suspended');
   crate(T + 78.5, -4, 30, 'nitrobang', 'Green switch, the last thing before the gate: it counts both Nitro rows');
@@ -716,7 +716,7 @@ export function buildCinderSanctum(): TempleRoute {
   const endWall = (s: number, y: number, nm: string) => { for (const x of [-5.6, 0, 5.6]) add({ t: 'decor', dkind: 'templewall', p: pt(s, y, x), s: [5.62, 5.2, 1.2], yaw: yawAt(s), seed: (Math.round(s) * 3 + Math.round(x) + 64) & 0xffff, solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm }); };
   endWall(L2 - .2, 0, 'Corner court end wall'); endWall(L3 - .2, 8, 'Landing court end wall'); endWall(L7 - .2, GALLERY, 'Gallery end wall');
   // The side view needs something to be seen against: a carved wall behind the far parapet, rising with the flights, and
-  // braziers along its foot so the breaks, the mossback and the slab are lit from behind the action.
+  // braziers along its foot so the breaks, the mobile spring and the slab are lit from behind the action.
   for (let q = L4 + 2; q < L4 + 56; q += 6) add({ t: 'decor', dkind: 'templewall', p: pt(q + 3, stairY(q + 3) - 2.4, -5.5), s: [6.06, 8.6, 1.4], yaw: yawAt(q + 3) + 90, seed: Math.round(q) & 0xffff, solid: false, scenerySolid: false, castShadow: false, grp: G.masonry, nm: 'Stair backdrop wall' });
   for (const q of [L4 + 7, L4 + 15, L4 + 25, L4 + 33, L4 + 42, L4 + 53]) torch(q, -2.7, stairY(q), 'Stair brazier', 1.9, 1.05);
   // Light at every place the route asks for a decision.

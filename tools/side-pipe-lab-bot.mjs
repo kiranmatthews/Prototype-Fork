@@ -243,10 +243,10 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       grindAge = p.state === 'grind' ? grindAge + 1 : 0;
       if (balance === 'neutral' && grindAge > 0) moveX = 0;
       else if (balance && grindAge > 0) { const lead = p.balance + p.balanceVel * 0.12; moveX = grindAge < 4 || Math.abs(lead) < 0.05 ? 0 : -Math.sign(lead); }
-      // a Watcher hovers over a walker's head: a jump-spin takes it
-      const watcher = spin && level.enemies.find(e => e.alive && e.kind === 'floater' && e.group.position.x - x < 2.4 && e.group.position.x - x > 1.2 &&
+      // an aerial crossing passes over a walker's head: a jump-spin takes it
+      const crossing = spin && level.enemies.find(e => e.alive && e.kind === 'airlane' && e.group.position.x - x < 2.4 && e.group.position.x - x > 1.2 &&
         Math.abs(e.group.position.y - y) < 2.5);
-      if (watcher && walking && jump === 0) startJump(3);
+      if (crossing && walking && jump === 0) startJump(3);
       // Ease off over the intended landing. Holding right through the
       // longer flight grabs the perch on the low line or overshoots it high.
       if (p.trampolineAir && p.state === 'air' && x >= (heldBounce ? lab.PERCH.x0 + .9 : lab.LEDGE_A.x0 + .55)) moveX = 0;
@@ -269,10 +269,8 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       if (hang >= 3 && hang < 7) held = true;
       if (go === 'jump' && perched >= 6 && perched < 9) held = true;
       input.jumpHeld = held; input.jumpPressed = held && !heldWas; input.jumpReleased = !held && heldWas; heldWas = held;
-      // Wait until the Spring Frog is in arm's reach. An early attack
-      // passes underneath it and ends before the frog lands.
       const foe = spin && level.enemies.find(e => e.alive && e.kind !== 'turtle' && (e.kind !== 'spinner' || e.state === 'in') &&
-        Math.abs(e.group.position.x - x) < (p.freeSkate ? 5.5 : e.kind === 'hopper' ? 1.3 : 2.6) && Math.abs(e.group.position.y - y) < 2.5);
+        Math.abs(e.group.position.x - x) < (p.freeSkate ? 5.5 : 2.6) && Math.abs(e.group.position.y - y) < 2.5);
       // A checkpoint is spun once it is level with him. The spin reaches out to the sides, never below his feet,
       // so one thrown while he drops onto a checkpoint from above cannot touch it — and on foot in the air it is
       // the mid-air spin glide, which catches the fall and carries him over the box he meant to break.

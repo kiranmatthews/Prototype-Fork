@@ -21,7 +21,7 @@ export async function runTempleJourney(r, { startStation = null } = {}) {
   const autoSpin = sample => {
     if (!p.grounded || p.state === 'grind' || 'spinHeld' in sample) return sample;
     const cp = l.checkpoints.some(c => !c.active && c.box.distanceToPoint(p.pos) < 3.2);
-    const foe = l.enemies.some(e => e.alive && e.spinKill && (e.kind !== 'charger' || e.state === 'recover' || e.state === 'patrol') && e.box.distanceToPoint(p.pos) < 3);
+    const foe = l.enemies.some(e => e.alive && e.spinKill && e.box.distanceToPoint(p.pos) < 3);
     const plain = l.crates.some(c => c.alive && !c.pending && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang && !c.bouncy && !c.tnt && !c.nitro && c.box.distanceToPoint(p.pos) < 2.6);
     const explosive = l.crates.some(c => c.alive && !c.pending && (c.tnt || c.nitro) && c.box.distanceToPoint(p.pos) < 3.6);
     if (cp || ((plain || foe) && !explosive)) { const held = p.spinning || !lastSpin; lastSpin = held; return { ...sample, spinHeld: held }; }

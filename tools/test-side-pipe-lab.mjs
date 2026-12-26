@@ -115,7 +115,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   assert.deepEqual([count('slotstep'), count('crumble'), count('trampoline'), count('mover'), count('phasepad'), count('crusher'), count('rail'), count('checkpoint')],
     [4, 4, 1, 3, 3, 2, 2, 12], 'the hazard vocabulary: 4 slot steps, 4 falling slabs, a trampoline, 2 lifts and a ferry, 3 timed pads, 2 crushers, 2 rails, 12 checkpoints');
   const foes = parts.filter(c => c.t === 'enemy').map(c => c.foe).sort();
-  assert.deepEqual(foes, ['floater', 'floater', 'grunt', 'grunt', 'grunt', 'hopper', 'spiker', 'spiker', 'spinner', 'turtle'],
+  assert.deepEqual(foes, ['airlane', 'airlane', 'grunt', 'grunt', 'grunt', 'grunt', 'spiker', 'spiker', 'spinner', 'turtle'],
     'six enemy kinds, ten enemies');
   assert.ok(VALLEY_BRINK.top - BASIN.top >= 16 && SPINE_LANDING.top - BASIN.top >= 11 && LONG_RAIL.y0 - LONG_RAIL.y1 >= 16,
     'the height graph: 11 m down to the basin, 16 m back up to the valley brink, 16 m down the last rail');
@@ -438,14 +438,14 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   // The climb.
   assert.ok(run.bounces.length === 1 && Math.abs(run.bounces[0].vV - TRAMPOLINE.bounce) < 0.6,
     `trampoline: one bounce at its plain launch speed (${run.bounces.map(b => f1(b.vV))})`);
-  assert.ok(killed('floater').length === 2, 'climb: both Watchers fall to a jump-spin');
+  assert.ok(killed('airlane').length === 2, 'climb: both aerial crossings fall to a jump-spin');
   const rides = [LIFT1, LIFT2, FERRY].map(m => run.rides.find(r => r.x > m.x0 - 0.5 && r.x < m.x1 + 0.5));
   assert.ok(rides.every(Boolean), `climb: both lifts and the ferry are ridden (${run.rides.map(r => f1(r.x))})`);
   assert.ok(rides[1].y < LIFT2.low + 0.15 && rides[1].y > LIFT2.low - LIFT2.dip - 0.05,
     `climb: the lift over the drop is boarded as its deck passes the bank (deck at ${rides[1].y.toFixed(2)}, bank ${LIFT2.low})`);
   assert.equal(run.pads.size, 3, `climb: all three timed pads are stepped on while lit (${[...run.pads]})`);
-  assert.ok(killed('hopper').length === 1 && killed('spiker').some(k => k.x > FERRY.x1 - 4) && killed('grunt').some(k => !k.onBoard && k.x > GALLERY.x0),
-    'climb: the frog, the Bristleback at the ferry landing and the crab behind the crushers are all spun');
+  assert.ok(killed('grunt').length === 4 && killed('spiker').some(k => k.x > FERRY.x1 - 4) && killed('grunt').some(k => !k.onBoard && k.x > GALLERY.x0),
+    'climb: the walker, the spin-only walker at the ferry landing and the crab behind the crushers are all spun');
   // P3: the valley.
   assert.ok(run.topSpeed.get(VALLEY.name) > 12.5 && cratesAt(VALLEY_STACK.x).every(c => !c.alive),
     `P3: the drop brings smashing speed to the stack on the line (${f1(run.topSpeed.get(VALLEY.name))} m/s)`);

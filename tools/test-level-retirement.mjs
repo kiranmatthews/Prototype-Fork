@@ -29,7 +29,7 @@ try {
       { t: 'decor', dkind: 'ghostarch', p: [2, 0, 2], s: [12, 9, 1.6], yaw: 0 },
       { t: 'mover', dkind: 'ghostcart', p: [0, 2, -2], s: [3.2, .35, 6.2], axis: 'z', amp: 4.5, speed: .62, yaw: 90 },
       { t: 'pendulum', dkind: 'ghostaxe', p: [3, 6, -3], len: 5 },
-      { t: 'enemy', foe: 'charger', dkind: 'ghostknight', p: [-3, 0, -3], range: 2, s: [1, 3.05, 1], vr: 1 },
+      { t: 'enemy', foe: 'hunter', dkind: 'ghostknight', p: [-3, 0, -3], range: 2, s: [1, 3.05, 1], vr: 1 },
       { t: 'wall', p: [4, 0, 4], s: [1, 2, 1], tex: 'castle-stone' },
       { t: 'platform', p: [0, -.5, 6], s: [2, 1, 2], tex: 'mall-83418a6a' },
       // Factory Fuss props in an old editor copy (deleted with its slot, 17 December 2026).
@@ -61,7 +61,7 @@ try {
   assert.deepEqual([mover.s, mover.axis, mover.yaw], [[3.2, .35, 6.2], 'z', 90]);
   assert.equal(copy.components.find(c => c.t === 'pendulum').len, 5);
   const foe = copy.components.find(c => c.t === 'enemy');
-  assert.deepEqual([foe.foe, foe.s, foe.vr], ['charger', undefined, undefined]);
+  assert.deepEqual([foe.foe, foe.s, foe.vr], ['hunter', undefined, undefined]);
   assert.equal(copy.components.find(c => c.t === 'wall').tex, 'solid');
   assert.equal(copy.components.find(c => c.t === 'platform' && c.p[2] === 6).tex, 'solid');
   const normalized = api.normalizeCustomLevelData(copy);

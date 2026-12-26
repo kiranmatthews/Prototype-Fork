@@ -96,15 +96,17 @@ const KINDS = ['wood', 'empty', 'life', 'multihit', 'bouncy', 'metalbounce', 'me
 const kindOf = c => c.nitroBang ? 'nitrobang' : c.bang ? 'bang' : c.nitro ? 'nitro' : c.tnt ? 'tnt'
   : c.metalBounce ? 'metalbounce' : c.bouncy ? 'bouncy' : c.metal ? 'metal' : c.multiHit ? 'multihit'
   : c.life ? 'life' : c.empty ? 'empty' : 'wood';
-const enemyCatalog = JSON.parse(await readFile(new URL('../public/enemies/manifest.json', import.meta.url), 'utf8')).enemies;
-const ENEMY_KINDS = enemyCatalog.map(row => row.kind);
-const ENEMY_NAMES = Object.fromEntries(enemyCatalog.map(row => [row.kind, row.name]));
-const HAZARD_KINDS = ['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'angryball', 'minefield', 'mover',
+const [{ text: catalogSource }] = (await import('esbuild')).buildSync({
+  entryPoints:[path.join(ROOT,'src/enemies/catalog.ts')], bundle:true, platform:'node', format:'esm', write:false,
+}).outputFiles;
+const { ENEMY_NAMES } = await import('data:text/javascript;base64,'+Buffer.from(catalogSource).toString('base64'));
+const ENEMY_KINDS = Object.keys(ENEMY_NAMES);
+const HAZARD_KINDS = ['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'minefield', 'mover',
   'phasepad', 'crumble', 'ropeswing', 'spinbridge', 'snaprope', 'movingrail', 'thorn', 'tumblezone'];
 const TIMED = new Set(['crusher', 'pendulum', 'boulder', 'firetiki', 'grindosaurus', 'mover', 'phasepad', 'ropeswing', 'movingrail']);
 // Hazards that can kill or knock the player down by themselves (the rest are platforms or traversal aids with timing).
-const DANGER = new Set(['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'angryball', 'minefield']);
-const BEAT_HAZARDS = new Set(['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'angryball', 'minefield',
+const DANGER = new Set(['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'minefield']);
+const BEAT_HAZARDS = new Set(['crusher', 'pendulum', 'boulder', 'boulder-chase', 'firetiki', 'grindosaurus', 'minefield',
   'mover', 'phasepad', 'crumble', 'ropeswing', 'spinbridge', 'snaprope']);
 
 // ---------------------------------------------------------------------------
@@ -748,10 +750,7 @@ function measureLevel(THREE, level, target, ctx) {
     const box = g.body.clone().union(new THREE.Box3().setFromPoints([a, b]).expandByScalar(1.5));
     addHazard('grindosaurus', g.home.toArray(), [a.toArray(), g.home.toArray(), b.toArray()], box, { src: g.group, orient: orient(g.axis.x, g.axis.z, q.fx, q.fz), timing: { speed: r2(g.speed), period: g.speed > 0 ? r2(2 * Math.abs(g.maximum - g.minimum) / g.speed) : null }, size: [r2(Math.abs(g.maximum - g.minimum))] });
   }
-  for (const a of level.angryBalls) {
-    const half = a.flatHalf + a.pipeRadius, p0 = a.bottom.clone().addScaledVector(a.cross, -half), p1 = a.bottom.clone().addScaledVector(a.cross, half), q = rel(a.bottom.toArray());
-    addHazard('angryball', a.bottom.toArray(), [p0.toArray(), p1.toArray()], a.box.clone().union(new THREE.Box3().setFromPoints([p0, p1])), { src: a.mesh, orient: orient(a.cross.x, a.cross.z, q.fx, q.fz), timing: { speed: r2(a.speed), trigger: r2(a.activationRadius) }, size: [r2(2 * half)] });
-  }
+
   for (const fd of level.minefields?.fields ?? []) {
     const d = fd.data, box = new THREE.Box3(V(d.p[0] - d.s[0] / 2, d.p[1] - 1, d.p[2] - d.s[1] / 2), V(d.p[0] + d.s[0] / 2, d.p[1] + 2, d.p[2] + d.s[1] / 2));
     addHazard('minefield', d.p, boxPts(box, d.p[1]), box, { size: d.s.map(r2), mines: fd.mines.length, safeSpots: (d.spots?.length ?? 0) + (d.rectangles?.length ?? 0) });
@@ -1154,7 +1153,7 @@ function notableExamples(levels, C) {
   const trusted = trusted0.length ? trusted0 : camp;
   const pick = (f, list) => { const a = f(list.filter(l => trusted.includes(l))); return a ?? f(list); };
   const PLACE = { across: 'across the route', flank: 'beside the route', off: 'off the route' };
-  const VERB = { pendulum: 'swinging', boulder: 'rolling', 'boulder-chase': 'rolling', mover: 'travelling', firetiki: 'breathing', grindosaurus: 'patrolling', angryball: 'rolling', ropeswing: 'swinging', spinbridge: 'opening', movingrail: 'travelling' };
+  const VERB = { pendulum: 'swinging', boulder: 'rolling', 'boulder-chase': 'rolling', mover: 'travelling', firetiki: 'breathing', grindosaurus: 'patrolling', ropeswing: 'swinging', spinbridge: 'opening', movingrail: 'travelling' };
   const orientText = h => h.or && h.or !== 'vertical' ? `, ${VERB[h.k] ?? 'oriented'} ${h.or === 'orbit' ? 'in an orbit' : `${h.or} it`}` : '';
   const dhText = dh => Math.abs(dh) < .05 ? 'level landing' : `landing ${dh > 0 ? '+' : ''}${dh} m`;
   const gapsOf = ls => ls.flatMap(l => l.gaps.map(g => ({ l, g })));
@@ -1286,7 +1285,7 @@ function renderReport(out) {
     `- Lethal gaps end in ${topOf(A.lethalKinds, 5)}. Landing pads after gaps: median ${A.landDepthMedian} m deep along travel and ${A.landWidthMedian} m wide across it.`,
     `- Longest gapless stretch per course: median ${A.gapless.median} m, longest ${A.gapless.max} m. Besides gaps the walk records ${A.drops} step-downs of ≥ ${T.contDown} m, ${A.climbs} step-ups of ≥ ${T.contUp} m (${A.climbsOverJump} above the ${M.apex.foot} m jump apex) and ${A.walls} walls.`,
     `- Walkable surfaces: ${topOf(A.surfaceShare, 5, v => `${Math.round(100 * v)}%`)} of the walked length; ${Math.round(100 * A.narrowShare)}% of the sampled walk is narrower than ${T.narrow} m across travel.`,
-    `- Hazards: ${sum(Object.values(A.hazards))} hazard and timed-platform objects (${topOf(A.hazards, 8)}). ${A.dangerOnRoute} danger hazards (crusher, pendulum, boulder, fire tiki, grindosaurus, angry ball, minefield) lie across or beside the route in ${A.levelsWithDanger} course(s) (${A.dangerPer100m} per 100 m).`,
+    `- Hazards: ${sum(Object.values(A.hazards))} hazard and timed-platform objects (${topOf(A.hazards, 8)}). ${A.dangerOnRoute} danger hazards (crusher, pendulum, boulder, fire tiki, grindosaurus, minefield) lie across or beside the route in ${A.levelsWithDanger} course(s) (${A.dangerPer100m} per 100 m).`,
     `- Enemies: ${A.enemies} (${A.enemiesOnRoute} on or beside the route; ${A.enemiesPer100m} per 100 m): ${topOf(A.enemyKinds, 9)}. Median patrol length ${A.patrolMedian} m. ${A.levelsWithoutEnemies.length} courses have no enemy on the route. ` +
       `${A.firstAloneSafe} of ${A.firsts} first appearances (per course and kind) are alone on safe ground.`,
     `- Rhythm: ${A.beatsPer100m} beats per 100 m (per course median ${A.beatsPer100mLevels.median}, range ${A.beatsPer100mLevels.min}–${A.beatsPer100mLevels.max}); by kind per 100 m: ${Object.entries(A.beatsPer100mByKind).map(([k, v]) => `${BEAT_NAMES[k]} ${v}`).join(', ')}. Longest stretch without a beat: median ${A.quiet.median} m per course, longest ${A.quiet.max} m.`, '');
@@ -1316,7 +1315,7 @@ function renderReport(out) {
     '- **Aids** listed per gap or void: a mover travel envelope, deployed spin-bridge deck, grind rail / sagging rope / moving rail running across it (within the corridor, at −2…+4 m of take-off height), a rope swing within reach, a trampoline within 8 m before take-off, a speed pad within 40 m before it, a *kicker* (take-off from a ramp component, a ramp- or kicker-named surface up to 60 m long or a vert ramp up to 40 m long, or a floor rising ≥ 0.5 m over the last 3 m), solid / steel / arrow / explosive / outline crates or an enemy patrol inside the gap, or an inactive outline surface. ' +
       '*Side* gives the lateral distance to ground at take-off height beside the gap at its 25/50/75 % points (≤ 6 m counts as avoidable).',
     `- **Platforms.** Every walker sample records the surface stood on, typed from its component (\`platform\`, \`mesh\`, \`terrain\`, \`woodpath\`, \`ramp\`, \`vertramp\`, \`crumble\`, \`phasepad\`, \`trampoline\`, \`decor\` …) or, for the native builders, from its runtime tags and name. Footprints come from the component size where authored, otherwise the world bounding box. Every ${T.widthEvery} m the supported width across travel is probed outward to 6 m each side; *narrow* is < ${T.narrow} m, *very narrow* < ${T.veryNarrow} m. *Landing depth* runs from a landing edge to the next break of any kind (gap, drop, wall, void, or step-up ≥ ${T.contUp} m).`,
-    `- **Hazards and timed platforms.** From the runtime arrays: crushers, pendulums (swing envelope), rolling boulders (patrol lane; chase boulders separately), fire tikis (breath sector, firing 23% of each cycle), grindosauri, angry balls, minefields, movers, phase pads, crumbles, rope swings, spin bridges, snapping ropes, moving rails, thorn clusters and tumble zones. ` +
+    `- **Hazards and timed platforms.** From the runtime arrays: crushers, pendulums (swing envelope), rolling boulders (patrol lane; chase boulders separately), fire tikis (breath sector, firing 23% of each cycle), grindosauri, minefields, movers, phase pads, crumbles, rope swings, spin bridges, snapping ropes, moving rails, thorn clusters and tumble zones. ` +
       `*Placement* compares the swept area with the walked line: within ${T.onPath} m (or straddling it within ${T.flank} m) is *across*, within ${T.flank} m *flank*, beyond — or more than 5 m behind the spawn or past the gate — *off*. *Orientation* compares swing, roll, travel or patrol direction with the route direction (along > 30° … across < 60° off perpendicular). ` +
       `Relations: *at a gap* means within ${T.edgeGuard} m before a take-off edge, after a landing edge, or over the gap; *near crates* means a solid crate within ${T.near} m (box to box); checkpoint distances are along the route.`,
     `- **Enemies.** Patrol segments from \`Level.enemies\` (sentries and spinners are stationary). *On route* means the patrol comes within ${T.enemyOnPath} m of the walked line, *flank* within ${T.flank} m (patrols more than 5 m behind the spawn or past the gate are off-route). *Edge* means a pit, lethal water, void or a fall of more than 3 m within 2 m of the patrol line. ` +

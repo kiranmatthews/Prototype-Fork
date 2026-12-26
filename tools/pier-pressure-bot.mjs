@@ -266,7 +266,7 @@ export function phrases(b, course) {
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 10); yield* b.leap();
       yield* b.bounce(); yield* b.land(); yield* b.popOut(t.out2 - 3); yield* b.land();
     },
-    /** A Spin at the '!' behind the ladder, and over the watcher along the line it fills in. */
+    /** A Spin at the '!' behind the ladder, and over the aerial crossing along the line it fills in. */
     *'chain*'() {
       const t = m.chain;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.bounce(); yield* b.caught(); yield* b.hold(on, 4); yield* b.spin({}); yield* b.hold(on, 8);
@@ -278,7 +278,7 @@ export function phrases(b, course) {
       const t = m.bend;
       yield* b.enter(t.lip); yield* b.popOut(t.out - 3); yield* b.land(); yield* b.to(t.low - 2.2); yield* b.jump(14);
       yield* b.until(() => p.state === 'grind', { grind: true }, 60, 'the rail'); yield* b.balance(); yield* b.land(on);
-      // (by this way he comes off the rail at twenty metres a second, and would meet the bull before it is dizzy: so he brakes)
+      // (by this way he comes off the rail at twenty metres a second, and would meet the pursuer before its windup: so he brakes)
       for (let i = 0; i < 24; i++) yield p.speed > 13 ? { y: -1 } : {};
     },
     // ---------------------------------------------------------------- the pier
@@ -294,12 +294,12 @@ export function phrases(b, course) {
       }
       yield* b.land(on);
     },
-    /** Straight on instead of up onto the first rail: down to the bull, which is dizzy then and flies at the boxes behind it; what it leaves is taken in passing; and from below up to the third rail. */
+    /** Straight on instead of up onto the first rail: down to the pursuer, which can be spun into the boxes behind it; what it leaves is taken in passing; and from below up to the third rail. */
     *'slalom*'() {
-      const t = m.slalom, bull = nearest('charger', t.bull);
+      const t = m.slalom, pursuer = nearest('hunter', t.pursuer);
       if (!p.freeSkate) { yield* b.hold({}, 6); yield* b.hold({ y: 1, jump: true }, 40); yield* b.hold(on, 4); yield* b.land(on); }
       yield* b.calmly(b.until(() => along() > 24, steer(0), 400, 'the low deck'));
-      yield* b.calmly(b.until(() => bull.state === 'recover' && bull.group.position.distanceTo(p.pos) < 2.9, steer(0), 200, 'the bull, dizzy'));
+      yield* b.calmly(b.until(() => pursuer.spinKill && pursuer.group.position.distanceTo(p.pos) < 2.35, steer(0), 200, 'the pursuer within reach'));
       yield* b.spin(on); yield* b.until(() => along() > t.top - 5, steer(0), 400, 'the ramp'); yield* b.jump(3, on); yield* b.tapRail(() => on, 70, 'the line of boxes');
       // (to the end of the row, for the last of its ten; late, he hops at its very last lid)
       yield* b.balance(() => along() < t.end2 + 1.3 - 4 * p.speed / 60); yield* b.hold({ x: 1, y: 1, jump: true }, 4); yield { x: 1, y: 1 };
@@ -327,9 +327,9 @@ export function phrases(b, course) {
         yield steer(along() > t.out + 7 && along() < t.out + 13.6 ? t.side : 0)();
       }
     },
-    /** A Spin at the far end of either swing, climbed or slid to where it reaches: on the first the box beside it, on the second the watcher and what it watches, both in one. */
+    /** A Spin at the far end of either swing, climbed or slid to where it reaches: on the first the box beside it, on the second the aerial crossing and what it watches, both in one. */
     *'swings*'() {
-      const t = m.swings, foe = nearest('floater', t.land), box = level.crates.filter(c => c.mesh.position.y > t.high - .1).sort((a, c) => Math.abs(m.bend.end - a.mesh.position.z - t.behind) - Math.abs(m.bend.end - c.mesh.position.z - t.behind))[0];
+      const t = m.swings, foe = nearest('airlane', t.land), box = level.crates.filter(c => c.mesh.position.y > t.high - .1).sort((a, c) => Math.abs(m.bend.end - a.mesh.position.z - t.behind) - Math.abs(m.bend.end - c.mesh.position.z - t.behind))[0];
       yield* F.swings(function* (n) {
         yield* b.hold({}, 8);
         const y = (n ? t.high : t.low) + .576 - .9, there = () => b.far(n, n ? .9 : .7) && Math.abs(p.pos.y - y) < .5;

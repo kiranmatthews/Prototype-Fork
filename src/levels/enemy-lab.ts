@@ -47,28 +47,28 @@ function enemyLab(): CustomLevelData {
   trail(48,0,2.55);
 
   station(61,'Armour and angles');
-  enemy('ironback',76,0,{range:2.1});
+  enemy('stompOnly',76,0,{range:2.1});
   trail(76,0,2.2);
-  enemy('snapper',94);
+  enemy('guard',94);
   trail(94,2.4);
   enemy('burrower',111);
   trail(111,-2.4);
 
   station(125,'Read the windup');
-  enemy('grunt',139,0,{tex:'tribal-weave',range:3.3,speed:2.4,nm:'Tribal guardian'});
-  enemy('moa',156);
+  enemy('shover',139);
+  enemy('striker',156);
   enemy('hunter',176,0,{range:5.5});
   // A breakable flank to cut sight, with room on either side.
   box(171,2.75);
   box(171,3.902);
-  enemy('charger',201,0,{range:7,yaw:90,wake:21});
+  enemy('slider',201,0,{range:2.8});
   trail(201,-3.3);
 
-  station(222,'In the air');
-  enemy('hopper',236,0,{range:3.6});
-  enemy('pouncer',255,0,{range:5.3});
-  enemy('floater',275,0,{range:3.2,wake:16});
-  enemy('diver',292,0,{range:3.2});
+  station(222,'Change height');
+  enemy('airlane',236,0,{range:3.6});
+  enemy('dropper',255);
+  enemy('pulse',275);
+  enemy('shover',292,-1.8);
   trail(292,3.25);
 
   station(306,'Fold and pass');
@@ -77,7 +77,7 @@ function enemyLab(): CustomLevelData {
   trail(338,-3.9);
 
   station(353,'Watch the muzzle');
-  // On the left, bowl the first crab through the second into cover.
+  // On the left, bowl the first walker through the second into cover.
   // A straight approach to the sentry is still clear down the centre.
   for(const d of [363,367]) enemy('grunt',d,-3.652,{range:0,speed:0,yaw:90});
   box(371,-2.5);
@@ -97,12 +97,11 @@ function enemyLab(): CustomLevelData {
   // Leave the two grindable approach edges outside the centre catch.
   components.push({t:'ramp',p:[0,0,-481],w:5.5,len:5,rise:1.1,tex:'plank',grp,nm:'Spine approach'});
   components.push({t:'platform',p:[0,.55,-484.6],s:[5.5,1.1,2.4],tex:'plank',grp,nm:'Jump onto the spine'});
-  components.push({t:'grindosaurus',p:[0,0,-491],yaw:90,range:2.35,speed:1.5,coverage:.65,grp,nm:'Grindosaurus'});
+  components.push({t:'grindosaurus',p:[0,0,-491],yaw:90,range:2.35,speed:1.5,coverage:.65,grp,nm:'Moving grind rail'});
   for(const d of [488,490,492,494])components.push({t:'wumpa',p:[0,3.17,-d],grp,nm:'Spine line'});
   components.push({t:'vertramp',p:[0,.04,-521],vkind:'half',len:23,w:3.25,rise:2.75,
     tex:'pavement',color:'#78c5cf',grp,nm:'Rolling lane'});
-  components.push({t:'angryball',p:[0,.04,-521],w:3.25,rise:2.75,amp:2.85,radius:.8,
-    range:12,speed:7,grp,nm:'Angry Ball'});
+  enemy('airlane',521,0,{range:2.6,aloft:true,p:[0,1.86,-521]});
   station(543,'Still waters');
   // The ramps keep the swimming lane continuous at both ends. Outside
   // walkways let players watch a complete circuit before taking the plunge.
@@ -122,13 +121,15 @@ function enemyLab(): CustomLevelData {
   components.push({...bayBoardwalk([[0,0,-582],[0,0,-end]],12,'Last pier',70),
     rails:false,seed:899,supportBaseY:-4.5,baySpacing:5.6});
 
-  station(590,'Look back and return fire');
-  enemy('shade',604,-1,{range:9,speed:6.75});
-  enemy('keeper',630);
+  station(590,'Crossfire and cover');
+  enemy('burst',608,1.7,{wake:16});
+  box(601,1.7);
+  enemy('guard',630,-1);
+  enemy('striker',633,2.8,{range:1.35});
   trail(625,-2.65);
   components.push({t:'gate',p:[0,0,-645],grp,nm:'End of the wharf'});
 
-  // Offset headlands leave open water beside the marlin and keep every
+  // Offset headlands leave open water beside the breach and keep every
   // player approach clear. These are existing full-resolution scenery assets.
   for(let i=0;i<25;i++){
     const side=i%2?1:-1, x=side*(14+i%3*2.6), z=5-i*27, height=5.3+i%4*.83;

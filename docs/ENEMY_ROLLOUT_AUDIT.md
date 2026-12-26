@@ -1,5 +1,7 @@
 # Enemy rollout audit — 23 September 2026
 
+> Historical record. See the [current encounter guide](ENEMY_ENCOUNTERS.md) for the playable roster.
+
 The reported device still showed the old cube enemies in Jungle Ruins after a
 deployment. Fresh-build testing had not covered how an installed older copy
 received the release.

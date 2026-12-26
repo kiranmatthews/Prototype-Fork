@@ -1,123 +1,26 @@
-# Enemy asset authoring
+# Enemy movement and rigging
 
-`meshy_assets.py` composes the official Meshy CLI 0.3.1 on Node 24+. It uses the
-existing local OAuth profile or `MESHY_API_KEY` environment variable. Credentials
-never enter level data, public files, or this directory. Set `ENEMY_MESHY_CLI` to
-the installed CLI's `dist/index.js` and `ENEMY_NODE` if Node is not on PATH.
+Use [Enemy Lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover) to test a type before drawing a character around it. The [encounter guide](../../docs/ENEMY_ENCOUNTERS.md) lists the decisions and counters.
 
-The generated design reference for each enemy lives in `references/<kind>.png`.
-The initial roster is grunt, spiker, hopper, charger, turtle, floater, sentry and
-spinner. Each image is submitted as one Meshy T2 Smart Topology textured model,
-with 7,500 target triangles and a 2k PBR texture by default. Runtime packing is a
-separate step; authoring GLBs are not the final shipping payload.
+## Inspect a pose
 
-```sh
-python3 tools/enemies/meshy_assets.py doctor
-python3 tools/enemies/meshy_assets.py balance
-python3 tools/enemies/meshy_assets.py create grunt --triangles 7500 --dry-run
-python3 tools/enemies/meshy_assets.py create grunt --triangles 7500
-python3 tools/enemies/meshy_assets.py status grunt
-python3 tools/enemies/meshy_assets.py wait grunt --seconds 50
-python3 tools/enemies/meshy_assets.py download grunt
-```
+1. Select a behaviour. Move the blue player with the sliders or use **Approach**, **Sidestep** and **Retreat**. Add the wall at 3 m to break sight. The simulation runs the same level and state updates as the game. The blue player is a probe. Use the wharf for actual player collision, damage, jumping and riding.
+2. Enable **Combat volumes** and **Show skeleton**. Cyan is the target for player attacks. Yellow is dangerous contact. Red bounds a weapon, wave or impact. Both hands are independent. Circular and ring attacks perform a second radial test inside the red bounds.
+3. Pause when the bearing locks. Move the probe across the attack, then **Step** one physics tick at a time. Compare both hands with the active red boxes and check the recovery from behind. Drag to orbit and scroll to zoom.
+4. **Bind pose** displays a fresh unanimated skeleton. **Export bind pose · GLB** writes that skeleton and its weighted proxy even if the simulation is in mid-strike.
 
-`tasks.json` records a reservation and stable operation ID **before** calling the
-billable create command. The official CLI also journals the operation locally.
-Re-running a named job never submits a second request, including if its first
-response was uncertain. Reconcile an uncertain submission against the official
-CLI's operation journal and provider task listing before updating its ledger
-record. A wait timeout does not cancel, delete, or restart the provider task.
+## Skinning handoff
 
-Raw responses with expiring asset URLs live under ignored
-`<local-authoring-cache>/enemies/<kind>/`. Downloads have SHA-256 hashes recorded in the
-ledger. The model is also copied to `<local-authoring-cache>/enemies/<kind>.glb` for the
-packing stage. The task ledger records the user-authorized account budget (1,691 credits at
-submission). Each model cost 15 credits; all eight consumed 120 credits total.
-Actual provider consumption is recorded by `status`.
+- Work in metres, Y up, facing local +Z. +X is the character's left. The floor origin is centred between the feet for ground rigs. Swimmers pivot around the body. For the glider, height is added by the level.
+- The outer group owns translation and facing. `Bearing` owns weapon aim. `Root` is the skeleton root. `Proxy` is a single skinned mesh with vertex colours, a shared bind matrix and one rigid weight per vertex. Each GLB contains a bind pose only. Motion is computed live.
+- Import the GLB with its existing bone orientations. Preserve names, hierarchy, local axes and inverse bind transforms. Parent your replacement surface to the armature and paint smooth weights where needed. Remove only the proxy surface after checking the new skin. Do not bake travel into the root.
+- Bipeds start with open arms and level soles. `Pelvis → Spine → Chest → Neck → Head` supports compression and counter-rotation. `Left` and `Right` prefix `Hip → Knee → Ankle → Toe` and `Shoulder → Elbow → Wrist → Hand`. Leave the two hand centres fixed relative to the palms. They locate the strikes. Quadruped legs add `Front` or `Hind` before the side. Keep the `Back` surface readable in a top view.
+- Turrets use `Turntable`, `Trunnion`, `Barrel` and `Muzzle`. Keep the socket at the barrel exit. The four rotor arms retract independently of the hub. The piston shaft compresses with an inversely compensated cap. The glider and swimmer use paired fins, with two extra tail joints on the swimmer.
+- Test soles through starts, reversals and recovery. Look along a locked strike and check clearance at shoulder, elbow and wrist. Check muzzle clearance from both sides with the wall enabled. Inspect the fully compressed spine or shaft. A skin change does not adjust the target, contact or movement rules.
+- The moving grind rail uses a separate quadruped with the board contact owned by the live rail. The mobile spring changes into a level-owned bounce surface. Carried crates use the actual crate collision and art.
 
-## Rigging and animation
+## Where to work
 
-The [documented Rigging API](https://docs.meshy.ai/en/api/rigging) currently
-supports clearly structured textured humanoids, not quadrupeds. Do not submit
-the four-legged enemies to that API as though they were humanoids. The
-[official Auto Rigging help](https://help.meshy.ai/en/articles/16231707-how-to-create-3d-animation-with-auto-rigging)
-documents a web-app Quadruped rig with walking as its only supported clip. Smart
-Rig results cannot use the preset animation library. The official CLI has no
-quadruped selection flag at version 0.3.1.
+`src/enemies/rig.ts` builds the rest geometry and hierarchy. `runtime.ts` solves the joints and samples sockets. `elasticity.ts` shares the character profiles. `catalog.ts` defines defaults. `tactics.ts`, `specialists.ts` and `src/level.ts` own state and motion. `combat.ts` computes the volumes used by `src/player.ts`. No motion files or network downloads are involved.
 
-`rig` and `animate` commands wrap the supported API for any suitable humanoid
-asset; they are not an implicit quadruped fallback:
-
-```sh
-python3 tools/enemies/meshy_assets.py rig humanoid-rig --source humanoid --height 1.5 --dry-run
-python3 tools/enemies/meshy_assets.py animate humanoid-walk --source humanoid-rig --action 123 --dry-run
-```
-
-Choose real action IDs from the current official `meshy animation-catalog list`
-output. The arbitrary `123` above is an example placeholder, not a chosen clip.
-The API routes are `POST /openapi/v1/image-to-3d`,
-`POST /openapi/v1/rigging`, and `POST /openapi/v1/animations`, with matching
-`GET <route>/<task_id>` retrieval. Quadruped UI rigging and custom segment rigs
-must record their actual provenance separately from API model generation.
-
-## Current roster workflow
-
-The [encounter guide](../../docs/ENEMY_ENCOUNTERS.md) maps 22 kinds, the Tribal Guardian and both
-board opponents to the playable wharf. The role and the provider file are separate identifiers.
-Use `ENEMY_ROSTER[kind].rig` when resolving an asset. Cargo Bot uses its own
-asset loader. The Tribal Guardian stays a `grunt` with `tex: 'tribal-weave'`.
-The eleven additional enemy roles use existing full-detail artwork with
-independent attack poses, timing, colours and movement. Ripplefin shares the
-Harbour Marlin skeleton. Ember Idol uses the Meshy carving from Temple Night.
-Grindosaurus rides on the enlarged Mossback rig. Angry Ball uses the original
-Moonbone skull. The inventory counts
-shared files once in the runtime byte total.
-
-The [motion studio](motion-review.html) displays all 25 choices. Use the state
-selector to scrub a single attack or a persistent defeat such as an overturned
-shell, a flattened crab or a roast. Turn on the rig and combat boxes to check
-joint alignment. The board previews step the live rail and rolling actors
-against a scripted player approach.
-
-For real collisions use **M → MENU → Enemy Lab**. On a local Vite server at
-port 5291, the [gameplay review](gameplay-review.html) stages the player on
-dry ground beside the pool, in front of the launch ramp or near the chosen
-opponent. It sends ordinary game inputs and times them in simulation steps.
-**Release inputs** cancels pending moves. After a fatal hit, use the replay
-link under **Observed result** to compare the actual source and hit side
-in the motion studio. It stays available after respawn. Physical breakups
-remain in the game. Reset the run before repeating a kill.
-
-With that server running, use `node tools/test-enemy-input-browser.mjs`
-to check cancellation, jumping, a real hit and the replay link after respawn.
-Run `node tools/test-enemy-wharf.mjs` for a complete crossing, the spine ride,
-the water encounters and the final two counters.
-
-The final quadrupeds use model-specific skins authored by `bake_assets.py` and
-`glb_rig.py`, with actual Meshy Walking motion extracted from an existing
-user-owned export. `motion-sources.json` records archive and FBX hashes.
-`extract_meshy_motion.py` samples the original motion; `retarget_meshy_walk.py`
-fits its foot trajectories to each new rig with IK, source contact timing,
-flat stance feet and measured stride speed. No generic sine gait is used as
-an authored walking clip. See `BAKING.md` for anatomical specs and cleanup.
-
-The frog, drone, sentry and spinner use custom state poses in
-`src/enemies/runtime.ts`. All variants share editable segment elasticity
-profiles. Run `npm run check:enemies` for shipping-file, runtime and gameplay
-checks. The separate `test-meshy-walk-retarget.mjs` authoring test additionally
-needs local sampled-motion reports and compares 61 actual skin poses against
-source-driven IK targets.
-
-Open `/tools/enemies/motion-review.html` on the Vite development server for
-multi-angle, full-cycle browser review. `write_manifest.py` refreshes the
-public inventory only when all final files match their rig-spec hashes.
-
-### Review a defeat
-
-Choose one actor in the studio to see its own finish and the rider’s response.
-For example, open `?kind=hunter&state=player-hit&view=quarter&paused=1&frame=16`,
-step the hook with the arrow keys and switch to `player-contact` for a shoulder
-barge. Compare both sides of the impact. The [shot list](../../docs/ENEMY_ENCOUNTERS.md#defeats-and-fatal-hits)
-includes persistent forms and launched enemies. Run `node tools/test-enemy-deaths.mjs`
-after changing a key pose, then run `node tools/test-enemy-polish-browser.mjs http://127.0.0.1:5291/ --studio-only`
-against the development server to check the actual models and the playback controls.
+Run `npm run check:enemies` for the combat and rig checks. With a Vite server running, use `BASE_URL=http://127.0.0.1:5291/ node tools/test-enemy-coverage-browser.mjs` to exercise the controls, download all editor rigs and reload the exported skeletons. Set `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` when using an external Playwright installation.

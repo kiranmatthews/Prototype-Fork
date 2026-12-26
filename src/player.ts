@@ -338,10 +338,9 @@ import {
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 import { FieldSnapshot } from './fieldSnapshot';
 import { CARRIER } from './enemies/carrier';
-import { crossesEnemyTop, crossesMovingTop, enemyAttackHits } from './enemies/combat';
+import { crossesEnemyTop, enemyAttackHits } from './enemies/combat';
 import { deflectSpin } from './enemies/tactics';
-import { bodyOrWeapon, projectileHit, deathSupportWeight, REACTION_ACCENTS, type EnemyImpact, type FatalHit } from './enemies/deaths';
-import { playEnemySound, playReactionSounds } from './enemies/sounds';
+import { playEnemySound } from './enemies/sounds';
 import { LEAPER } from './enemies/leaper';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
@@ -2199,13 +2198,6 @@ export class Player {
     arms: ReadonlyArray<{ readonly side: number; readonly shoulder: THREE.Object3D; readonly elbow: THREE.Object3D;
       readonly wrist: THREE.Object3D; readonly mount: THREE.Object3D }> } | false | null = null;
   private deathElapsed = 0;
-  private enemyImpact: (EnemyImpact & {water?: {surface:number; entry:number}}) | null = null;
-  get enemyDeath(): Readonly<EnemyImpact> | null {
-    const impact=this.enemyImpact;
-    if (!impact || this.state!=='dead' || this.drowningY!==null || this.breakApart?.active) return null;
-    impact.elapsed=this.deathElapsed;
-    return impact;
-  }
   private deathRagdoll = false;
   private breakApart: CharacterBreakApart | null = null;
   private deathPoseFrozen = false;
@@ -4557,7 +4549,7 @@ export class Player {
       get bumps() { return player.bumps; },
       get launches() { return player.trampolineLaunchId; },
       get beaten() { return player.runLevel?.enemies.reduce((n, e) => n + (e.alive ? 0 : 1), 0) ?? 0; },
-      get squashed() { return player.runLevel?.enemies.some(e => !e.alive && !!e.crabCarcass) ?? false; },
+      get squashed() { return player.runLevel?.enemies.some(e => !e.alive && e.state === 'stomped') ?? false; }
     };
   }
   /** What he has done in the air so far: tricks finished in time, tricks that were not, turns landed, and how far the last one went. */
@@ -4584,7 +4576,6 @@ export class Player {
 
   get deathPresentationDiagnostics() {
     return { elapsed: this.deathElapsed, floor: this.deathSupport?.y ?? null,
-      enemy:this.enemyImpact?.hit??null, bearing:this.enemyImpact?.bearing??null,
       settled: this.state === 'dead' && this.grounded, rotatingRagdoll: this.ragActive,
       mode: this.pitFall ? 'pit' : this.deathRagdoll ? 'ragdoll' : this.grounded ? 'canned' : 'falling', frozen: this.deathPoseFrozen, supportSamples: this.interactionMeasure.supportSamples };
   }
@@ -4801,14 +4792,6 @@ export class Player {
   holdDeathPresentation(watchSeconds: number): void {
     if (this.state === 'dead' && Number.isFinite(watchSeconds))
       this.respawnTimer = Math.max(this.respawnTimer, watchSeconds + CONST.respawnDelay);
-  }
-
-  /** Keep the full fatal performance on screen at slow render rates, and
-   * freeze the curtain along with the rest of the encounter on pause. */
-  get enemyDeathFade(): number | null {
-    if (!this.enemyImpact || this.state !== 'dead' || !this.bailing || this.lensRun) return null;
-    const start = this.deathPresentationDelay;
-    return THREE.MathUtils.smoothstep(this.deathElapsed, start, start + .4);
   }
 
   get deathPresentationDelay(): number {
@@ -6697,7 +6680,6 @@ export class Player {
     level.reset(hard);
     this.pos.copy(placement?.position ?? (hard ? level.spawnPos : level.currentSpawn));
     level.playerPos.copy(this.pos); // keep the boulder trigger honest across respawns
-    level.playerFacing?.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     if (hard) this.runTime = 0;
     // Box and score state follows the checkpoint. Wumpa is global campaign
     // inventory: a normal death cannot roll it back, while a hard new run may
@@ -7194,7 +7176,6 @@ export class Player {
     this.deathElapsed = 0;
     this.deathRagdoll = this.deathPoseFrozen = this.turnedToStone = false;
     this.pitFall = null;
-    this.enemyImpact = null;
     this.lastAirDrawY = -Infinity;
     this.deathSupport = null;
     this.bodyGroup.rotation.x = 0;
@@ -8151,7 +8132,6 @@ export class Player {
       this.prevConveyorVel.set(0, 0, 0);
     }
     level.playerPos.copy(this.pos); // the boulder chase reads this
-    level.playerFacing?.set(-Math.sin(this.visualYaw), 0, -Math.cos(this.visualYaw));
     // A foot jump keeps the slippery descent's on-foot ownership. Clearing
     // this in the air lets the landing's carried speed mount a board without
     // the hold-X + direction gesture. Other traversal and bails still retire it.
@@ -15867,13 +15847,6 @@ export class Player {
     return true;
   }
 
-  private flingCrabCarcass(level: Level, enemy: Enemy): void {
-    const velocity = enemy.group.position.clone().sub(this.pos).setY(0);
-    if (velocity.lengthSq() < .01) velocity.copy(this.axisF).multiplyScalar(Math.sign(this.speed || 1));
-    velocity.normalize().multiplyScalar(42); velocity.y = 10;
-    level.flingCrabCarcass(enemy, velocity);
-  }
-
   private flingTurtleShell(level: Level, enemy: Enemy): void {
     const velocity = enemy.group.position.clone().sub(this.pos).setY(0);
     if (velocity.lengthSq() < .01) velocity.copy(this.axisF).multiplyScalar(Math.sign(this.speed || 1));
@@ -15912,7 +15885,7 @@ export class Player {
       if (e.group.position.distanceTo(this.pos) >= TUNING.slamRadius + 0.6) continue;
       if (e.shell && e.shell.lastSlam !== this.debrisSlamToken) {
         this.flingTurtleShell(level, e);
-      } else if (e.alive && e.meleeKill && e.kind !== 'burrower') {
+      } else if (e.alive && e.slamKill) {
         if (level.killEnemy(e, undefined, this.debrisSpinToken, this.debrisSlamToken))
           this.score(CONST.ptsEnemy, 'Flattened');
       }
@@ -16847,20 +16820,9 @@ export class Player {
       else this.smashCrate(level, c);
     }
     for (const e of level.enemies) {
-      if (e.crabCarcass) {
-        if (e.crabCarcass.lastSpin !== this.debrisSpinToken &&
-            e.crabCarcass.box.distanceToPoint(this.pos) < reach + .4) this.flingCrabCarcass(level, e);
-        continue;
-      }
       if (e.shell) {
         if (e.shell.lastSpin !== this.debrisSpinToken &&
             e.shell.box.distanceToPoint(this.pos) < reach + .4) this.flingTurtleShell(level, e);
-        continue;
-      }
-      if (e.roast) {
-        e.roast.lastSpin ??= this.debrisSpinToken;
-        if (e.stateT > .12 && e.roast.lastSpin !== this.debrisSpinToken &&
-            e.roast.box.distanceToPoint(this.pos) < reach + .4) level.clearMoaRoast(e);
         continue;
       }
       if (e.alive && e.spinKill && e.mind?.blockedSpin !== this.debrisSpinToken && e.group.position.distanceTo(this.pos) < reach + 0.4) {
@@ -21965,8 +21927,6 @@ export class Player {
     // so each kind's "which attack works" is data, not a special case here.
     for (const e of level.enemies) {
       if (!e.alive) {
-        if (e.crabCarcass && this.spinning && e.crabCarcass.lastSpin !== this.debrisSpinToken &&
-            this.spinBox.intersectsBox(e.crabCarcass.box)) this.flingCrabCarcass(level, e);
         if (e.shell) {
           const shell = e.shell, box = shell.box;
           const stomp = this.isStomping(box) && this.pos.y <= box.max.y + .05;
@@ -21985,21 +21945,17 @@ export class Player {
             this.pushOutOfCrate(box);
           }
         }
-        if (e.roast) {
-          // The killing stroke cannot immediately erase the new chicken.
-          e.roast.lastSpin ??= this.debrisSpinToken;
-          if (this.spinning && e.stateT > .12 && e.roast.lastSpin !== this.debrisSpinToken &&
-              this.spinBox.intersectsBox(e.roast.box)) level.clearMoaRoast(e);
-        }
         continue;
       }
-      const crab = e.kind === 'grunt' && e.visual.diagnostics.appearance !== 'tribal';
-      const edge = crab ? .25 : e.fish ? LEAPER.beside : e.bot ? CARRIER.head : 0;
-      const validStomp = e.stompKill && this.state === 'air' && this.vVel < 0 &&
-        crossesEnemyTop(e, this.prevPos, this.pos, edge);
-      // A feet-first landing takes priority over a guarding shell or claw
-      // and earns the crab's squash even on the last frame of a spin.
-      const feetFirst = validStomp && (crab || e.spinRecoil || e.kind === 'snapper');
+      const edge = e.fish ? LEAPER.beside : e.bot ? CARRIER.head : .14;
+      const falling = this.state === 'air' && this.vVel < 0;
+      const landing = falling && crossesEnemyTop(e, this.prevPos, this.pos, edge);
+      const validStomp = landing && (this.slamActive ? e.slamKill : e.stompKill);
+      // The crown wins a vertical approach. A spin reaching sideways stays safe.
+      const deadlyTop = e.kind === 'spiker' && falling && (landing ||
+        (this.prevPos.y >= e.box.max.y - .04 && this.pos.y > e.box.max.y - .19 &&
+         Math.abs(this.pos.x-e.group.position.x) < .74 && Math.abs(this.pos.z-e.group.position.z) < .74));
+      const feetFirst = validStomp || deadlyTop;
       const target = e.mind?.targetBox ?? e.box;
       if (!feetFirst && this.spinning && this.spinBox.intersectsBox(target)) {
         if (e.spinKill && e.mind?.blockedSpin !== this.debrisSpinToken) {
@@ -22018,12 +21974,11 @@ export class Player {
             target.clampPoint(this.spinBox.getCenter(PUFF_C), PUFF_C);
             puffs.burst('spark', PUFF_C.x, PUFF_C.y, PUFF_C.z, {count: 6, strength: .85});
           }
-          continue;
+          if (!e.mind.sweeping) continue;
         }
-        // else: spinning does NOT protect (active blades, a charging bull) —
-        // fall through and take the hit below.
+        // An extended weapon can still hit a spinning player.
       }
-      const meleeHit = (this.invincible || this.sliding) && e.meleeKill && this.playerBox.intersectsBox(target);
+      const meleeHit = (this.invincible || (this.sliding && e.meleeKill)) && this.playerBox.intersectsBox(target);
       // The swimmer's feet are 1.53–1.65 m underwater. Reach the shoulders
       // for surface fish without expanding the hull used on land or while
       // diving below the fish. A water jump immediately uses the air hull.
@@ -22032,7 +21987,7 @@ export class Player {
         body = SWIM_CONTACT.copy(body);
         body.max.y = body.min.y + this.swimImmersion + .12;
       }
-      const bodyHit = e.touchHurt && body.intersectsBox(e.mind?.contactBox ?? e.box);
+      const bodyHit = e.touchHurt && (body.intersectsBox(e.mind.contactBox) || (deadlyTop && landing));
       const torsoHeight = this.crawling || this.sliding || this.isBailing ? 0 :
         (this.freeSkate ? 2 : 2.25) * this.hitboxHalf.y / CONST.playerHalf.y;
       if (validStomp || meleeHit || bodyHit || enemyAttackHits(e, this.playerBox, torsoHeight)) {
@@ -22040,11 +21995,8 @@ export class Player {
           validStomp &&
           (this.isBailing || this.emergencyEjectLandingPending);
         if (rescueStomp) {
-          // As with a crate, only a swept top-face stomp can rescue the fall.
-          // Spikes, airborne hoppers/floaters and other non-stompable states
-          // keep their published combat identity through validStomp above.
           const top = e.box.max.y;
-          if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp", this.camDir))
+          if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp"))
             this.score(CONST.ptsEnemy, 'Bonk');
           this.pos.y = (e.shell?.box.max.y ?? top) + 0.02;
           this.vVel = TUNING.crateBounce;
@@ -22061,13 +22013,12 @@ export class Player {
         } else if (validStomp) {
           // Crash rules: jumping on an enemy squashes it and bounces you
           // (slams punch straight through instead).
-          if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp", this.camDir))
+          if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp"))
             this.score(CONST.ptsEnemy, 'Bonk');
           if (!this.slamActive) {
             // The overturned turtle is taller than its live combat box. Start
             // above its new belly so the rising bounce cannot side-eject.
             if (e.shell) this.pos.y = e.shell.box.max.y + .02;
-            else if (e.crabCarcass) this.pos.y = e.crabCarcass.box.max.y + .02;
             this.vVel = TUNING.crateBounce;
             sfx.play('crateBounce', 0.7);
             this.state = 'air';
@@ -22084,8 +22035,14 @@ export class Player {
           // A travelling wave or extended weapon cannot be defeated by a
           // slide through empty space. Only the core accepts a counter.
           if (this.invincible || this.invulnTimer > 0) continue;
+          if (e.kind === 'shover') {
+            if (e.mind.spent) continue;
+            e.mind.spent = true;
+            this.bumpedBack(e.group.position, true);
+            return;
+          }
           if (level.gentle) { this.bumpedBack(e.group.position); return; }
-          this.fatalEnemyStrike(e,this.playerBox,torsoHeight);
+          this.die('contact', e.group.position);
           return;
         }
       }
@@ -22103,57 +22060,19 @@ export class Player {
         continue;
       if (this.invulnTimer > 0 || this.invincible) continue;
       if (level.gentle) {this.bumpedBack(value.position);return;}
-      this.die('contact', value.position, 'grindosaurus');
+      this.die('contact', value.position);
       return;
     }
 
-    for (const value of level.angryBalls) {
-      if (!value.alive) continue;
-      const spinContact = this.spinning && value.touches(this.spinBox);
-      const stomp = this.state === 'air' && this.vVel < 0 &&
-        crossesMovingTop(value.box, value.previousBox, this.prevPos, this.pos, 0, value.ballRadius);
-      if (!stomp && !spinContact && !value.touches(this.playerBox)) continue;
-      if (spinContact) {
-        level.defeatAngryBall(value);
-        this.score(CONST.ptsEnemy, 'Angry Ball');
-        continue;
-      }
-      if (stomp) {
-        const top = value.box.max.y; // Defeat immediately clears the contact volume.
-        level.defeatAngryBall(value);
-        this.score(CONST.ptsEnemy, 'Angry Ball');
-        if (!this.slamActive) {
-          this.pos.y = top + CRATE_STAND_LIFT;
-          this.vVel = TUNING.crateBounce;
-          this.state = 'air';
-          this.grounded = false;
-          this.bounceRefresh();
-          sfx.play('crateBounce', 0.7);
-        }
-        continue;
-      }
-      if (this.invincible || this.sliding) {
-        level.defeatAngryBall(value);
-        this.score(CONST.ptsEnemy, 'Angry Ball');
-        continue;
-      }
-      if (this.invulnTimer > 0) continue;
-      if (level.gentle) {this.bumpedBack(value.mesh.position);return;}
-      this.die('contact', value.mesh.position, 'angryball');
-      return;
-    }
 
     // Sentry orbs: contact hurts (temporary protection blocks it); the orb pops.
     for (let i = level.projectiles.length - 1; i >= 0; i--) {
       const pr = level.projectiles[i];
-      if (pr.reflected) continue;
-      if (this.spinning && pr.owner?.kind === 'keeper' && this.spinBox.distanceToPoint(pr.mesh.position) <= .34 &&
-          level.reflectKeeperShot(i, this.debrisSpinToken)) continue;
       if (!this.playerBox.intersectsBox(pr.box) || this.playerBox.distanceToPoint(pr.mesh.position) > .32) continue;
       level.popProjectile(i);
       if (this.invincible || this.invulnTimer > 0) continue;
       if (level.gentle) { this.bumpedBack(pr.mesh.position); return; }
-      this.die('contact', pr.mesh.position, projectileHit(pr.owner?.kind));
+      this.die('contact', pr.mesh.position);
       return;
     }
 
@@ -27657,20 +27576,6 @@ export class Player {
     sfx.play('woosh', 0.4, 1.1);
   }
 
-  /** Walking, skating, hanging and swimming all identify the fatal
-   * contact before the attacker can change state or leave the scene. */
-  private fatalEnemyStrike(e: Enemy, hull:THREE.Box3, torsoHeight:number):void {
-    // A blow from above keeps the crush performance. A side hit from
-    // the very same attacker gets its own intact reaction.
-    const crushed = (e.kind === 'hopper' || e.kind === 'pouncer' || e.kind === 'diver') && e.vy < -1 &&
-      e.box.min.y > this.pos.y + this.hitboxHalf.y;
-    const source = e.kind==='grunt' && e.visual?.diagnostics.appearance==='tribal' ? 'guardian' : e.kind;
-    // The actual striking claw can be on the far side of the attacker's
-    // centre, particularly when it connects above the ordinary short hull.
-    const weapon=enemyAttackHits(e,hull,torsoHeight,BLAST_AT);
-    this.die(crushed?'crush':'contact',weapon?BLAST_AT:e.group.position,bodyOrWeapon(source,e.state,weapon));
-  }
-
   // The hang must not be a damage shelter: the boulder, blasts, crushers,
   // foes, and sentry orbs still connect while you dangle (pits/killY cannot
   // reach a hang). Return true if the hit ended the hang.
@@ -27695,15 +27600,13 @@ export class Player {
       if(level.boulder?.course){this.die('crush',cr.box.getCenter(BLAST_AT));return true;}
       hit = true; cause = 'crush'; origin = cr.box.getCenter(BLAST_AT); break;
     }
-    if (!hit) for (const e of level.enemies) if (e.alive && ((e.touchHurt && e.mind.contactBox.intersectsBox(HANG_BOX)) || enemyAttackHits(e, HANG_BOX))) {
-      if(this.invincible || this.invulnTimer>0)return false;
-      this.fatalEnemyStrike(e,HANG_BOX,0);
-      return true;
+    if (!hit) for (const e of level.enemies) {
+      if (e.alive && e.kind !== 'shover' && ((e.touchHurt && e.mind.contactBox.intersectsBox(HANG_BOX)) || enemyAttackHits(e, HANG_BOX))) {
+        hit = true; origin = e.group.position; break;
+      }
     }
-    if (!hit) for (const pr of level.projectiles) if (!pr.reflected && pr.box.intersectsBox(HANG_BOX)) {
-      if(this.invincible || this.invulnTimer>0)return false;
-      this.die('contact',pr.mesh.position,projectileHit(pr.owner?.kind));
-      return true;
+    if (!hit) for (const pr of level.projectiles) if (pr.box.intersectsBox(HANG_BOX)) {
+      hit = true; origin = pr.mesh.position; break;
     }
     if (!hit) for (const tiki of level.fireTikis) {
       if (!tiki.boxes.some(box => box.intersectsBox(HANG_BOX))) continue;
@@ -30917,20 +30820,7 @@ export class Player {
   }
 
   private advanceDeath(dt: number, level: Level): void {
-    if (this.bailing) {
-      const before=this.deathElapsed;
-      this.stepDeathFall(dt, level);
-      const impact=this.enemyDeath;
-      if(impact && !this.deathRagdoll)
-        playReactionSounds(impact.hit,before,this.deathElapsed,this.grounded && !impact.overWater);
-      const accent=impact && !impact.overWater && REACTION_ACCENTS[impact.hit];
-      if (accent && before<accent[0] && this.deathElapsed>=accent[0]) {
-        const [,preset,height,tint]=accent;
-        const dust=preset==='groundPound' || preset==='dustLand';
-        if (!dust || this.grounded) puffs.burst(preset, this.pos.x, this.pos.y+height, this.pos.z,
-          {count:preset==='groundPound'?1:5, tint, strength:.78, groundY:dust?this.pos.y:undefined});
-      }
-    }
+    if (this.bailing) this.stepDeathFall(dt, level);
     this.respawnTimer -= dt;
     if (this.respawnTimer <= 0) {
       if (this.ttDied || this.comboDied) {
@@ -30999,17 +30889,6 @@ export class Player {
       this.speed=this.vVel=0;this.grounded=false;return;
     }
     this.deathElapsed += dt;
-    const water=this.enemyImpact?.water;
-    if (water && !this.breakApart?.active) {
-      // Let the sculling hands break the surface before the undertow.
-      // Hold the real entry height on the hit frame, including a plunge.
-      const {surface,entry}=water;
-      const rise=THREE.MathUtils.smoothstep(this.deathElapsed,0,.32);
-      const sink=THREE.MathUtils.smoothstep(this.deathElapsed,.54,1.32);
-      this.pos.y=entry+(surface-.91-entry)*rise-1.38*sink;
-      this.grounded=false;this.deathSupport=null;this.vVel=this.speed=0;
-      return;
-    }
     if (this.grounded && this.deathGroundPresent(level)) {
       // Supported deaths are just the canned collapse on a cached plane.
       this.speed = this.vVel = 0;
@@ -31024,7 +30903,7 @@ export class Player {
     // the existing tumble, with no recovery/second damage or life charge.
     if (!this.deathRagdoll && this.deathElapsed >= 1.2) {
       this.deathRagdoll = true;
-      // Keep the current performance's finished joints while the existing bail tumble owns
+      // Keep Death01's finished joints while the existing bail tumble owns
       // outer motion; selecting a fresh bail clip would stand the corpse up.
       this.ragBlend = 1;
       this.startRagdoll('air', 0, this.bodyGroup, true);
@@ -31104,7 +30983,7 @@ export class Player {
 
   /** On a first-steps course an enemy takes no try from him. It knocks him back the way he came, on his feet, and he can have
    * another go. */
-  private bumpedBack(from: THREE.Vector3): void {
+  private bumpedBack(from: THREE.Vector3, shove = false): void {
     const away = this.enemyBump.subVectors(this.pos, from).setY(0);
     if (away.lengthSq() < .01) away.copy(this.axisF).multiplyScalar(-Math.sign(this.speed || 1));
     away.setLength(7);
@@ -31117,14 +30996,13 @@ export class Player {
     this.vVel = 6; this.state = 'air'; this.grounded = false;
     this.airGrav = 'foot'; this.airMomentum = true; // (nothing he holds shortens it)
     this.clearCoyoteJumpWindow();
-    this.airJumpUsed = true;
-    this.invulnTimer = .9;
+    if (!shove) { this.airJumpUsed = true; this.invulnTimer = .9; }
     this.bumps++;
     sfx.play('crateBounce', .6, .8);
     this.sound.reaction(false);
   }
 
-  private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3, hit?: FatalHit): void {
+  private die(cause: WipeoutCause = 'contact', origin?: THREE.Vector3): void {
     if (this.state === 'dead' || this.state === 'gameover') return;
     if (this.hubMode) {
       this.speed = 0;
@@ -31134,31 +31012,6 @@ export class Player {
     if (this.downhill?.over && this.state !== 'finished' && this.runLevel?.downhillRoad) { this.backOnRoad(this.runLevel); return; }
     if(this.runLevel?.boulder?.course)this.runLevel.boulder.course.recordDeath(this.runLevel.currentSpawn);
     const kiteDeath = this.kiteTowing && cause !== 'water';
-    // Capture a direction once, before clearing the ride and swimming states.
-    // The projectile or enemy can already be gone on the next visual tick.
-    this.enemyImpact=null;
-    if (hit && origin && !kiteDeath) {
-      const x=origin.x-this.pos.x,z=origin.z-this.pos.z;
-      const yaw=this.bodyGroup.rotation.y+Math.PI;
-      const bearing=x*x+z*z>.001?wrapAngle(Math.atan2(x,z)-yaw):0;
-      const surface=this.swimming?this.runLevel?.swimmingSurfaceAt(this.pos.x,this.pos.z,this.pos.y):null;
-      const water=surface!=null && surface-this.pos.y<2.65 ? {surface,entry:this.pos.y} : undefined;
-      this.enemyImpact={hit,bearing,overWater:!!water,water,elapsed:0};
-      if (water) {
-        this.swimEffects?.reset();
-        this.swimEffects?.step(1/60,this.runLevel!.swimmingWater,this.pos,0,true,true);
-        sfx.waterPlop();
-      }
-      if ((this.freeSkate || this.airFromSkate) && !this.looseBoard) {
-        this.throwBoard(true);
-        if (this.looseBoard) {
-          const side=Math.sin(bearing)<0?1:-1;
-          this.flyBoardVel.multiplyScalar(.38).addScaledVector(this.axisL,side*2.1);
-          this.flyBoardVel.y=Math.max(1.75,this.flyBoardVel.y+2.9);
-          this.flyBoardAng.z=side*8;
-        }
-      }
-    }
     // Only the existing fatal decision can start this one-shot. Touching a
     // pit while supported or already tumbling keeps the ordinary response.
     if (cause === 'pit' && this.canPlayPitFall) {
@@ -31191,23 +31044,7 @@ export class Player {
         ? this.groundHit : null;
       // A new lethal source may escalate an existing spill. A pit after a
       // hard crash keeps the already loose pieces and never recalls a corpse.
-      // An overhead landing still owns the crush. The frog leaves a tight
-      // heap, the heavy toad drives the parts out radially and the diving
-      // rotor sweeps them sideways, tangent to the point of contact.
-      const crush=style==='crush' ? hit : undefined;
-      const strength=crush==='hopper'?.64:crush==='pouncer'?1.45:crush==='diver'?.92:undefined;
-      let impulse:THREE.Vector3|undefined;
-      if(crush==='diver'){
-        const angle=(this.enemyImpact?.bearing??0)+this.bodyGroup.rotation.y+Math.PI;
-        impulse=new THREE.Vector3(2.5*Math.cos(angle),-.4,-2.5*Math.sin(angle));
-      }
-      this.breakApart.request('air', BAIL_TARGET, true, support, style ? { style, origin, strength, impulse } : undefined);
-      if(strength!==undefined && !this.enemyImpact?.overWater && support){
-        const rotor=crush==='diver', heavy=crush==='pouncer';
-        puffs.burst(rotor?'spark':heavy?'groundPound':'dustLand',
-          this.pos.x,this.pos.y+(rotor?.48:.08),this.pos.z,
-          {count:rotor?7:heavy?1:5, strength, tint:rotor?0xa1dcff:heavy?0xffac64:0xd5ec80,groundY:support.y});
-      }
+      this.breakApart.request('air', BAIL_TARGET, true, support, style ? { style, origin } : undefined);
       if (kiteDeath && this.kiteVisual) {
         this.kiteVisual.beginFlyaway();
         const pieces = this.kiteVisual.hangingHand!==null
@@ -34870,13 +34707,11 @@ export class Player {
     if (this.state !== 'dead' || !this.bailing || !this.deathSupport || !this.bodyGroup.parent) return;
     const support = this.deathSupport, n = support.normal;
     if (n.y < .3 || !this.riderG) return;
-    const enemy=this.enemyDeath;
-    const settle = !this.grounded ? 0 : enemy ? deathSupportWeight(enemy.hit,this.deathElapsed)
-      : THREE.MathUtils.smoothstep(this.deathElapsed,.3,.85);
+    const settle = this.grounded ? THREE.MathUtils.smoothstep(this.deathElapsed, .3, .85) : 0;
     // Sparse cached surface probes keep the canned pose near its support.
     // These are kinematic pose offsets, not a full-mesh collision solver.
     const foot = this.ankleR ?? this.kneeR;
-    if (settle > 0 && !enemy && !this.deathRagdoll && this.headM && foot) {
+    if (settle > 0 && !this.deathRagdoll && this.headM && foot) {
       const planePoint = REACH_C.set(this.pos.x, support.y, this.pos.z);
       const headY = this.interactionMeasure.sampledPlaneDistance(this.headM, n, planePoint, this.deathHeadContact);
       const footY = this.interactionMeasure.sampledPlaneDistance(foot, n, planePoint, this.deathFootContact);

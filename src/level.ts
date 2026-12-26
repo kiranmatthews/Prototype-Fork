@@ -89,13 +89,11 @@ import * as THREE from "three";
 import { createTreehouseStairPath, type TreehouseStairPath } from './treehouseStairGuide';
 import { attachTrialClockModel, type TrialClockVisual } from "./trialClockModel";
 import { createEnemyVisual } from "./enemies/runtime";
-import { BULL } from "./enemies/bull";
-import { AngryBall, Grindosaurus } from "./enemies/board";
+import { Grindosaurus } from "./enemies/board";
 import { TempleFireTiki } from "./templeFireTiki";
 import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
-import {IDOL, idolMouth, stepKeeper, stepShade, stepSkimmer, syncKeeperGuard} from "./enemies/specialists";
-import {finishSound,playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
-import { stepMoa, updateMoaAttack } from "./enemies/moaBehavior";
+import { stepSkimmer } from "./enemies/specialists";
+import {playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { CARRIER, type CarrierState, carryBox, dropBox, newCarrier, stepCarrier } from "./enemies/carrier";
 import { LEAPER, type LeaperState, awaitLeaper, bonkLeaper, endLeaper, newLeaper, stepLeaper } from "./enemies/leaper";
 import {BlockworksSurfaces,BLOCKWORKS_SURFACE_KINDS,BLOCKWORKS_SURFACE_LABELS,isBlockworksSurface} from './blockworksSurfaces';
@@ -108,8 +106,8 @@ import { ENEMY_KINDS, type EnemyKind, type EnemyVisual } from "./enemies/types";
 import { ENEMY_ROSTER } from "./enemies/catalog";
 import { bowlEnemy, clipMeleeToCover, updateCombatBoxes } from "./enemies/combat";
 import { EnemySignal } from "./enemies/signals";
-import { EnemyMind, LOB_GRAVITY, aimLob, bladeTravel, enter, faceYaw, lobDuration, sees,
-  stepBurrower, stepDiver, stepHunter, stepIronback, stepMortar, stepPatrolReaction, stepPouncer, stepSnapper, stepSweeper } from "./enemies/tactics";
+import { EnemyMind, BEATS, LOB_GRAVITY, aimLob, bladeTravel, enter, faceYaw, lobDuration,
+  stepBurrower, stepHunter, stepMortar, stepPulse, stepReach, stepTrap, stepSweeper } from "./enemies/tactics";
 export type { EnemyKind } from "./enemies/types";
 import { resolveLevelAtmosphere, validAtmosphere, CUSTOM_LEVEL_THEME, JUNGLE_THEME_OVERRIDES, NIGHTWORKS_THEME_OVERRIDES,
   SKY_BRIDGE_FOG_NEAR, SKY_BRIDGE_FOG_FAR, type CustomAtmosphereData } from "./levelAtmosphere";
@@ -177,8 +175,6 @@ import { PickupLift } from "./pickupLift";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
-import { MOA_ROAST_AT, TAKEDOWNS } from './enemies/deaths';
-import { isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
 import { migrateDrownedCamera } from "./levels/pirate-camera";
 import { CROWN_TEXTURE_KINDS, isCrownTexture, crownTextureFile, createCrownSurface, createCrownQuartz, isCrownWater, crownWaterReflectionFile, createCrownWater, createDrownedHarbourOceanLook } from './drownedCrownAssets';
@@ -344,9 +340,6 @@ export interface Enemy {
   attackBox?: THREE.Box3; // live weapon or ground strike, empty between attacks
   mind: EnemyMind;
   signal?: EnemySignal;
-  roast?: { box: THREE.Box3; lastSpin?: object }; // harmless cooked moa; a new spin clears it
-  crabCarcass?: { box: THREE.Box3; lastSpin?: object }; // harmless stomped Coral Crab
-  crabCarcassYaw?: number; // fixed local face heading, retained while flung
   shell?: { box: THREE.Box3; lastSpin?: object; lastSlam?: object; bounceT?: number };
   alive: boolean;
   x0: number; // patrol bounds — x for corridor levels, z for side-scroll levels
@@ -369,19 +362,21 @@ export interface Enemy {
   cross: number; // fixed cross-axis coordinate (facing / aim reference)
   body: THREE.Object3D; // stable aiming pivot; presentation owns segment deformation
   visual: EnemyVisual;
-  defeatedT?: number;
-  vy: number; // hopper vertical velocity
+  vy: number; // vertical velocity
   // per-frame combat flags the player's collision reads (set each update):
   spinKill: boolean; // a spin attack defeats it now
   stompKill: boolean; // a jump-stomp defeats it now
-  meleeKill: boolean; // slide / uber / slam defeats it now
+  meleeKill: boolean; // slide through the body
+  slamKill: boolean; // slam or its ground shock
   touchHurt: boolean; // plain body contact hurts the player now
   spinRecoil: boolean; // spinning into it (when !spinKill) is SAFE + knocks it back
   // ---- when its round begins, and how long it is ----
+  windup?: number; // seconds before a committed melee strike
+  recovery?: number; // seconds exposed after the strike
   wake?: number; // metres: until the player has come this near to its post, its round has not begun
   asleep?: boolean; // still waiting for that
   headStart?: number; // seconds of its round that are already gone when it begins
-  cycle?: number; // seconds: the length of its round, where that is a time (whirler, sentry, drone, marlin)
+  cycle?: number; // seconds: the length of its round, where that is a time (rotor, turret, breach)
   roundT?: number; // sentry with a cycle: seconds since its last shot, or since its round began
   // ---- the ones with something of their own to remember ----
   aloft?: boolean; // it was not seated on a floor
@@ -392,8 +387,9 @@ export interface Enemy {
 /** What the authored data may say about an enemy besides its patrol. */
 interface EnemyOptions {
   terrainSupports?: boolean;
-  tribal?: boolean;
   aloft?: boolean; // stays at its authored height: no floor is looked for
+  windup?: number; // seconds before a committed melee strike
+  recovery?: number; // seconds exposed after the strike
   wake?: number;
   phase?: number;
   cycle?: number;
@@ -421,7 +417,6 @@ interface Projectile {
   box: THREE.Box3;
   owner: Enemy;
   lob?: boolean;
-  reflected?: boolean;
 }
 
 const MILK_IDLE_VELOCITY = new THREE.Vector3();
@@ -432,8 +427,7 @@ const PROJECTILE_PREVIOUS = new THREE.Vector3();
 const FLUNG_PREVIOUS = new THREE.Vector3();
 const PROJECTILE_PATH_RAY = new THREE.Ray();
 const PROJECTILE_PATH_RAYCASTER = new THREE.Raycaster();
-const SENTRY_MUZZLE = new THREE.Vector3();
-const RUSH_FROM = new THREE.Vector3(), RUSH_TO = new THREE.Vector3();
+const SENTRY_MUZZLE = new THREE.Vector3(), SENTRY_ORIGIN = new THREE.Vector3();
 const SHOT_FORWARD = new THREE.Vector3(0, 0, 1);
 const SHOT_DIRECTION = new THREE.Vector3();
 const SHOT_SIZE = new THREE.Vector3().setScalar(.7);
@@ -848,7 +842,7 @@ export interface ReturnPortal {
   visual: THREE.Object3D;
 }
 
-export type { Grindosaurus, AngryBall } from "./enemies/board";
+export type { Grindosaurus } from "./enemies/board";
 
 // Floating wumpa, Crash-style: touch to collect (side-scroll levels).
 export interface Pickup {
@@ -951,7 +945,6 @@ export interface CustomComponent {
     | "trickrail" // grind path locked until its required deck trick starts; straight or pts like rail
     | "returnportal" // one-way in-level portal: p/s = entrance volume, to = destination feet point, exitYaw = outgoing heading, airOnly optionally requires air
     | "grindosaurus" // patrolling lethal body with a moving grindable spine; range/speed patrol, coverage is required ride fraction
-    | "angryball" // proximity-activated ball that chases across its own analytic halfpipe profile
     | "thorn" // visual-only pulsing procedural thorn cluster; pair with a deliberately smaller pit for lethal collision
     | "decor" // scenery prop: p = base point, dkind picks it, w = scale, rise = height/length, amp = lean, yaw. Visual only, except the idol and the log, which are solid.
     | "wumpa"
@@ -1056,7 +1049,9 @@ export interface CustomComponent {
   strapped?: boolean; // wood crate: held shut by iron straps, so that only a body slam breaks it (and the ones strapped beside it)
   range?: number;
   speed?: number;
-  foe?: EnemyKind; // enemy variant (including the wingless moa)
+  foe?: EnemyKind; // behaviour type
+  windup?: number; // seconds before a committed melee strike
+  recovery?: number; // seconds exposed after the strike
   wake?: number; // enemy: its round begins when the player comes this near to its post (metres), and not before
   aloft?: boolean; // enemy: stays at its authored height instead of being seated on the nearest floor
   boards?: boolean; // speedpad: whoever runs onto it is put on his board and sent off like a rider, and always the way its chevrons point (without it a pad does nothing for a runner, and sends a rider on the way he rolls); checkpoint: he comes back on his board
@@ -1614,14 +1609,22 @@ function migrateRetiredCrate(c: CustomComponent): void {
     c.kind = 'wood';
 }
 
+const REMOVED_FOES = ['car','charger','hopper','floater','diver','pouncer','shade','keeper'];
+const RENAMED_FOES = new Map<string,EnemyKind>([['moa','striker'],['snapper','guard'],['ironback','stompOnly']]);
+
 export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = {}): CustomLevelData {
   migrateDrownedCamera(d);
   // Bonus attempts restart from the entrance; saved rooms cannot add checkpoints.
   if (d.hudMode === 'bonus')
     d.components = d.components.filter(component => component.t !== 'checkpoint');
-  // Retired vehicles must not return through saved libraries or shared files.
-  // Leave the road geometry, groups and other enemies available for editing.
-  d.components = d.components.filter(c => c.t !== "enemy" || (c as { foe?: string }).foe !== "car");
+  // Keep old saves loadable without spawning a replacement at a deleted post.
+  d.components = d.components.filter(c => {
+    if ((c.t as string) === 'angryball') return false;
+    if (c.t !== 'enemy') return true;
+    if (c.tex === 'tribal-weave') delete c.tex;
+    if (c.foe && RENAMED_FOES.has(c.foe)) c.foe = RENAMED_FOES.get(c.foe);
+    return !REMOVED_FOES.includes(c.foe ?? '');
+  });
   // Retire pig actors from old editor/offline saves without discarding their levels.
   d.components = d.components.filter(c => c.t !== "enemy" || c.kookRole === undefined);
   // Old courtyard visuals carried no collision. The separate ride hulls stay editable.
@@ -2996,7 +2999,7 @@ export const CUSTOM_COMPONENT_TYPES = new Set<CustomComponent["t"]>([
   "enemy", "crusher", "mover", "conveyor", "spinbridge", "firetiki", "torch", "phasepad", "slotstep", "stone", "pendulum",
   "ladder", "ropeladder", "rigging", "ropeswing", "gate", "clock", "comboorb", "colouredgem", "zone", "rope", "terrain",
   "woodpath", "trampoline", "speedpad", "trickgate", "trickrail",
-  "returnportal", "grindosaurus", "angryball", "thorn", "decor", "wumpa", "crystal",
+  "returnportal", "grindosaurus", "thorn", "decor", "wumpa", "crystal",
   "bonusplatform", "worldmap", "tumblezone", "coastwall", "mesh",
 ]);
 const VALID_CRATE_KINDS = new Set<NonNullable<CustomComponent["kind"]>>([
@@ -3032,7 +3035,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "wake", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3300,7 +3303,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const numericKeys: (keyof CustomComponent)[] = [
     "spin", "bounce", "legacyBounce",
     "minefieldTrap", "loopRadius", "loopOffset",
-    "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake",
+    "len", "rise", "w", "yaw", "arc", "arcSteps", "deck", "lipRise", "outerBank", "depthBias", "bank", "shake", "range", "wake", "windup", "recovery",
     "speed", "cycle", "beats", "beat", "slide", "hold", "phase", "travelPhase", "amp", "seed", "n", "vr", "tn", "spacing", "wobble",
     "baySpacing", "supportDepth", "exitYaw", "coverage", "radius",
     "collisionHeight", "supportBaseY", "shoreSeaLevel", "shorePhase", "cameraFollowDistance", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "iceGrip", "slipGravity", "groundSpeedLimit",
@@ -3478,7 +3481,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const decorKinds = new Set<string>(DECOR_KINDS);
   if (migrate) for (const kind of ['meshycourtyard', ...RETIRED_GHOST_KINDS, ...RETIRED_WAREHOUSE_KINDS]) decorKinds.add(kind); // import only, removed below
   const foes = new Set<string>([
-    ...ENEMY_KINDS, ...(migrate ? ["car"] : []), // accepted only for legacy removal
+    ...ENEMY_KINDS, ...(migrate ? [...REMOVED_FOES,...RENAMED_FOES.keys()] : []),
   ]);
   const tricks = new Set<DeckTrickKind>(DECK_TRICKS.map((entry) => entry.kind));
   const directions = new Set(["E", "W", "N", "S"]);
@@ -3517,7 +3520,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const breakGroups = new Map<number, BreakableKind>();
   let breakableCount = 0;
   const dynamicKinds = new Set(["enemy", "crusher", "mover", "conveyor", "firetiki", "torch", "phasepad", "slotstep",
-    "stone", "pendulum", "ladder", "ropeladder", "rigging", "ropeswing", "grindosaurus", "angryball", "crumble",
+    "stone", "pendulum", "ladder", "ropeladder", "rigging", "ropeswing", "grindosaurus", "crumble",
     "rope", "trickgate", "returnportal", "thorn", "spinbridge"]);
   for (const component of source.components) {
     // Keep ordinary meshes in older editor copies of the loose box stacks.
@@ -3532,7 +3535,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
     if (
       !component ||
       !hasOnlyKeys(component, COMPONENT_DATA_KEYS) ||
-      !CUSTOM_COMPONENT_TYPES.has(component.t) ||
+      (!CUSTOM_COMPONENT_TYPES.has(component.t) && !(migrate && (component.t as string) === "angryball")) ||
       !finiteTuple(component.p, 3) ||
       (component.s !== undefined && !finiteTuple(component.s, 3)) ||
       (component.to !== undefined && !finiteTuple(component.to, 3)) ||
@@ -3618,7 +3621,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.dkind !== undefined && !decorKinds.has(component.dkind)) ||
       (component.foe !== undefined && !foes.has(component.foe)) ||
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
-      ((component.wake !== undefined || component.aloft !== undefined) && component.t !== "enemy") ||
+      ((component.wake !== undefined || component.aloft !== undefined || component.windup !== undefined || component.recovery !== undefined) && component.t !== "enemy") ||
       (component.boards !== undefined && component.t !== "speedpad" && component.t !== "checkpoint") ||
       (component.trick !== undefined && !tricks.has(component.trick)) ||
       (component.dir !== undefined && !directions.has(component.dir)) ||
@@ -4010,6 +4013,8 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         break;
       case "enemy":
         if ((component.range ?? 5) < 0 || (component.speed ?? 3) < 0 ||
+            (component.windup ?? 1) < .25 || (component.windup ?? 1) > 5 ||
+            (component.recovery ?? 1) < .25 || (component.recovery ?? 1) > 8 ||
             (component.wake ?? 1) <= 0 || (component.cycle ?? 1) <= 0 || (component.amp ?? 1) <= 0 ||
             (component.phase ?? 0) < 0 || (component.phase ?? 0) > 60)
           return null;
@@ -4156,16 +4161,6 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
         break;
       case "grindosaurus":
         if ((component.range ?? 4) < 0 || (component.speed ?? 1.5) < 0)
-          return null;
-        break;
-      case "angryball":
-        if (
-          (component.w ?? 3) < 0 ||
-          (component.rise ?? 4.6) < 0.5 ||
-          (component.radius ?? 0.8) < 0.25 ||
-          (component.range ?? 12) < 1 ||
-          (component.speed ?? 7) < 0
-        )
           return null;
         break;
       case "camnode":
@@ -5036,7 +5031,6 @@ export class Level {
   // Boulder-chase machinery (Boulder Dash). player.step reports its position
   // here each step so the chase can trigger, rubber-band, and reset fairly.
   playerPos = new THREE.Vector3(0, 0, -1e9);
-  playerFacing = new THREE.Vector3(0, 0, -1);
   chaseCam = false; // high, pulled-back framing: the player runs AT the lens
   boulder: {
     course?: BoulderChase;
@@ -5083,7 +5077,6 @@ export class Level {
   returnPortals: ReturnPortal[] = [];
   hasOutOfBoundsSurfaces = false;
   grindosauri: Grindosaurus[] = [];
-  angryBalls: AngryBall[] = [];
   private grindosaurusByRail = new Map<Rail, Grindosaurus>();
   // Point lights are EXPENSIVE here: every world material is Lambert/Phong
   // forward-lit, so each light multiplies shader cost across the whole scene
@@ -8066,9 +8059,8 @@ export class Level {
       const range = r2(Math.abs((e.x1 - e.x0) / 2));
       const foe = e.kind !== "grunt" ? e.kind : undefined;
       const round = {
-        wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined,
+        windup: e.windup, recovery: e.recovery, wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined,
         carry: e.cargo ? carriedKind(e.cargo) : undefined,
-        tex: isTribalGuardian(e) ? "tribal-weave" as const : undefined,
         amp: e.fish ? r2(e.fish.top - e.fish.water) : undefined,
       };
       C.push(
@@ -8760,7 +8752,6 @@ export class Level {
       "trampoline",
       "speedpad",
       "grindosaurus",
-      "angryball",
       "worldmap",
       "bonusplatform",
       "coastwall",
@@ -9595,14 +9586,15 @@ export class Level {
             this.checkpoints[this.checkpoints.length - 1].boards = c.boards === true;
           } else if (c.t === "enemy") {
             if (c.kookRole !== undefined) return; // Also reject retired actors in direct source fixtures.
-            const foe = (c.foe ?? "grunt") as EnemyKind;
+            const foe = RENAMED_FOES.get(c.foe ?? '') ?? c.foe ?? "grunt";
+            if (REMOVED_FOES.includes(foe)) return;
             const r = c.range ?? ENEMY_ROSTER[foe].range;
             // yaw 90/270 turns the patrol onto the Z axis (the walk is
             // axis-bound; the editor exposes it as a patrol-direction toggle)
             const eYaw = (((c.yaw ?? 0) % 360) + 360) % 360;
             const options: EnemyOptions = {
-              terrainSupports: c.terrainSupports, tribal: c.tex === "tribal-weave", aloft: c.aloft,
-              wake: c.wake, phase: c.phase, cycle: c.cycle, leap: c.amp, carry: c.carry,
+              terrainSupports: c.terrainSupports, aloft: c.aloft,
+              windup: c.windup, recovery: c.recovery, wake: c.wake, phase: c.phase, cycle: c.cycle, leap: c.amp, carry: c.carry,
             };
             if (eYaw % 180 >= 45 && eYaw % 180 < 135) {
               this.enemy(
@@ -9629,8 +9621,6 @@ export class Level {
             }
           } else if (c.t === "grindosaurus") {
             this.buildGrindosaurus(c);
-          } else if (c.t === "angryball") {
-            this.buildAngryBall(c);
           } else if (c.t === "mover") {
             const s = c.s ?? [6, 0.8, 6];
             this.mover(
@@ -10017,7 +10007,6 @@ export class Level {
     this.clearProjectiles();
     for (const enemy of this.enemies) { enemy.signal?.dispose(); enemy.visual.dispose(); }
     for (const saur of this.grindosauri) saur.visual.dispose();
-    for (const ball of this.angryBalls) ball.dispose();
     this.blockworksSurfaces?.dispose();this.blockworksSurfaces=null;
     this.blockworksAssets?.dispose();this.blockworksAssets=null;
     this.blockworksMattes?.dispose();this.blockworksMattes=null;
@@ -11204,22 +11193,17 @@ export class Level {
       portal.visual.rotation.z += dt * 0.7;
     }
     for (const value of this.grindosauri) value.step(dt, this.time, this.playerPos);
-    for (const value of this.angryBalls) value.step(dt, this.playerPos);
     // Re-derive the crate grind lines only when the boxes actually changed —
     // one broke, one finished settling somewhere new, or a respawn put them
     // all back. Nothing recomputes this per frame.
     if (this.crateRailsDirty) this.rebuildCrateRails();
-    // Spun-away enemies: ballistic tumble; anything they hit, breaks.
+    // Spun-away enemies: ballistic movement; anything they hit, breaks.
     for (const e of this.enemies) {
       if (e.flungT === undefined || !e.flungVel) continue;
       FLUNG_PREVIOUS.copy(e.group.position);
       e.flungT += dt;
       e.flungVel.y -= 30 * dt;
       e.group.position.addScaledVector(e.flungVel, dt);
-      const spin=TAKEDOWNS[isTribalGuardian(e)?"guardian":e.kind].tumble;
-      e.group.rotation.x += spin[0]*dt;
-      e.group.rotation.y += spin[1]*dt;
-      e.group.rotation.z += spin[2]*dt;
       if (bowlEnemy(this, e, FLUNG_PREVIOUS)) this.bowlingHits++;
       for (const c of this.crates) {
         if (
@@ -12263,7 +12247,7 @@ export class Level {
     return b;
   }
 
-  killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp", stompView?: THREE.Vector3): boolean {
+  killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp"): boolean {
     if(!enemy.alive)return false;
     // A landing on a marlin's back only sends it home.
     if (cause === "stomp" && enemy.fish) {
@@ -12271,13 +12255,13 @@ export class Level {
       return bonkLeaper(enemy);
     }
     enemy.alive = false;
-    enemy.touchHurt=enemy.spinRecoil=enemy.spinKill=enemy.meleeKill=enemy.stompKill=false;
+    enemy.touchHurt=enemy.spinRecoil=enemy.slamKill=enemy.spinKill=enemy.meleeKill=enemy.stompKill=false;
     enemy.box.makeEmpty();
     enemy.mind.targetBox.makeEmpty();
     enemy.mind.previousBox.makeEmpty();
     enemy.mind.contactBox.makeEmpty();
     enemy.attackBox?.makeEmpty();
-    enemy.mind.otherClaw.makeEmpty();
+    enemy.mind.otherHand.makeEmpty();
     enemy.signal?.hide();
     const held = dropBox(enemy);
     if (held) {
@@ -12292,81 +12276,29 @@ export class Level {
     // A defeated turret is no longer a visible/legible source. Its already-
     // fired orange orbs must not keep attacking from nowhere for 3.4 seconds.
     this.clearProjectilesFrom(enemy);
-    // Only an actual top-face stomp creates this body; slides, shockwaves,
-    // spun enemies and other skins retain their original defeat presentation.
-    if (cause === "stomp" && enemy.kind === "grunt" && !isTribalGuardian(enemy)) {
-      enemy.state = "crab-carcass"; enemy.stateT = 0;
-      enemy.crabCarcassYaw = stompView && stompView.x * stompView.x + stompView.z * stompView.z > 1e-8
-        ? Math.atan2(-stompView.x, -stompView.z) - enemy.group.rotation.y : 0;
-      enemy.defeatedT = enemy.flungT = undefined; enemy.flungVel = undefined;
-      enemy.spinKill = enemy.stompKill = enemy.meleeKill = enemy.touchHurt = false;
+    playEnemySound(enemy, "defeat", this.playerPos);
+    if (enemy.kind === "turtle") {
+      // The spring is a reusable gameplay surface with a fixed landing plane.
+      enter(enemy,"shell");
       const box = new THREE.Box3().setFromCenterAndSize(
-        new THREE.Vector3(0, .45, 0), new THREE.Vector3(2.8, .9, 2.8));
+        new THREE.Vector3(0,.7,0), new THREE.Vector3(1.65,1.4,2));
       box.applyMatrix4(new THREE.Matrix4().makeRotationY(enemy.group.rotation.y).setPosition(enemy.group.position));
-      enemy.crabCarcass = { box, lastSpin: spinToken };
-      enemy.box.makeEmpty();
-      this.updateEnemyVisual(enemy, 0, 0);
-      playEnemySound(enemy, "defeat", this.playerPos);
+      enemy.shell = {box,lastSpin:spinToken,lastSlam:slamToken};
+      this.updateEnemyVisual(enemy,0,0);
       return true;
     }
-    // Both overturned shells remain in the world as trampolines.
-    if (enemy.kind === "turtle" || enemy.kind === "ironback") {
-      enemy.state = "shell"; enemy.stateT = 0;
-      enemy.defeatedT = enemy.flungT = undefined; enemy.flungVel = undefined;
-      enemy.spinKill = enemy.stompKill = enemy.meleeKill = enemy.touchHurt = false;
-      const ep = enemy.group.position;
-      // The doubled artwork's inverted belly sits 1.40 m above the shell's
-      // ground contact. Exclude the outstretched head/tail from its footprint.
-      const shellBox = new THREE.Box3().setFromCenterAndSize(
-        new THREE.Vector3(0, .7, 0), new THREE.Vector3(1.65, 1.4, 2));
-      shellBox.applyMatrix4(new THREE.Matrix4().makeRotationY(enemy.group.rotation.y).setPosition(ep));
-      enemy.shell = { box: shellBox, lastSpin: spinToken, lastSlam: slamToken };
-      enemy.box.makeEmpty();
-      this.updateEnemyVisual(enemy, 0, 0);
-      playEnemySound(enemy, "defeat", this.playerPos);
-      return true;
-    }
-    if (enemy.kind === "moa") {
-      enemy.state = "roast"; enemy.stateT = 0;
-      enemy.defeatedT = enemy.flungT = undefined; enemy.flungVel = undefined;
-      enemy.touchHurt = false; enemy.box.makeEmpty();
-      enemy.group.rotation.x = enemy.group.rotation.z = 0;
-      const ep = enemy.group.position;
-      enemy.roast = { box: new THREE.Box3().setFromCenterAndSize(
-        new THREE.Vector3(ep.x, ep.y + .46, ep.z), new THREE.Vector3(1.55, .94, 1.6)), lastSpin: spinToken };
-      this.updateEnemyVisual(enemy, 0, 0);
-      sfx.play("enemyDown", .7, .9);
-      return true;
-    }
-    if (enemy.state !== "overboard") enter(enemy, "defeated");
+    enter(enemy, cause === "stomp" ? "stomped" : "removed");
     const pays = !enemy.fish || endLeaper(enemy);
+    // Only a live secondary projectile stays in the world after the hit.
+    enemy.group.visible = !!fling;
     if (fling) {
-      // ping away instead of popping; update() flies it into whatever lines up
       enemy.mind.bowling = spinToken !== undefined;
       enemy.flungVel = fling.clone();
       enemy.flungT = 0;
-      sfx.play("fruitSpun", 0.8); // the "spun away" zing
-    } else {
-      // Keep the hit readable. The exit puff belongs to the final frame.
-      const ep = enemy.group.position;
-      puffs.burst("spark", ep.x, ep.y + .57, ep.z, {count:4,strength:.72});
-      enemy.defeatedT = 0;
-      playEnemySound(enemy, "defeat", this.playerPos);
+      sfx.play("fruitSpun", .8);
     }
-    this.updateEnemyVisual(enemy,0,0);
     return pays;
   }
-
-  /** The stomped crab keeps its X-eye model throughout the ordinary tumble. */
-  flingCrabCarcass(enemy: Enemy, velocity: THREE.Vector3): void {
-    if (enemy.alive || !enemy.crabCarcass) return;
-    enemy.crabCarcass = undefined;
-    enemy.state = "crab-carcass-flung";
-    enemy.mind.bowling = true;
-    enemy.flungVel = velocity.clone(); enemy.flungT = 0;
-    sfx.play("fruitSpun", .8);
-  }
-
   /** A fresh attack removes the trampoline and reuses ordinary enemy debris. */
   flingTurtleShell(enemy: Enemy, velocity: THREE.Vector3): void {
     if (enemy.alive || !enemy.shell) return;
@@ -12377,14 +12309,6 @@ export class Level {
     sfx.play("fruitSpun", .8);
   }
 
-  /** The roast is presentation-only loot: no damage, auto-collection or second score. */
-  clearMoaRoast(enemy: Enemy): void {
-    if (enemy.alive || !enemy.roast || enemy.stateT<MOA_ROAST_AT) return;
-    enemy.roast = undefined; enemy.state = "removed"; enemy.group.visible = false;
-    const ep = enemy.group.position;
-    puffs.burst("enemyPoof", ep.x, ep.y + .4, ep.z, {});
-    sfx.play("fruitSpun", .6, 1.15);
-  }
 
   // Broken (spun/stomped) like a normal box; banks the respawn point and a
   // snapshot of exactly which crates are broken + the counter at this moment.
@@ -12632,7 +12556,6 @@ export class Level {
       st.dir = 1;
     }
     for (const value of this.grindosauri) value.reset();
-    for (const value of this.angryBalls) value.reset();
 
     // Floating wumpa always comes back (the fruit counter reverts with the
     // checkpoint snapshot, so it stays collectable).
@@ -14181,11 +14104,11 @@ export class Level {
     cargo(-414,-3.4,4,'REST / temple terrace harvest',11.5);
     this.fruitRow(-394,-424,12.8,7,0);
     cargo(-428,3.4,3,'PREPARE / long-peck lesson refuge',11.5);
-    this.enemy(-2.2,2.2,11.5,-439,1.45,'x','moa'); // broad debut before the descent
+    this.enemy(-2.2,2.2,11.5,-439,1.45,'x','striker'); // broad debut before the descent
     // The descent and rail stay clear of the former stationary blade enemy.
     this.crate(2.4,gy(-500),-500);this.crates[this.crates.length-1].mesh.name='LANDING / far-bank marker';
     for(let i=0;i<5;i++)fruitAt(-508-i*2.6,0,1.5);
-    this.enemy(.5,2.9,gy(-512),-512,1.45,'x','moa'); // peck reprise after a generous receiving bank
+    this.enemy(.5,2.9,gy(-512),-512,1.45,'x','striker'); // reach reprise after a generous receiving bank
     cargo(-546,-2.4,2,'TEST / guarded last straight harvest');
     this.enemy(-3.4,-1.4,gy(-548),-548,2,'x','grunt');
     for(let i=0;i<5;i++)fruitAt(-565-i*2.4,0,1.6);
@@ -14287,7 +14210,7 @@ export class Level {
       : null;
   }
 
-  // Enemies are grounded actors (floaters add their hover above this base).
+  // Enemies are grounded actors (aerial lanes add their height above this base).
   // Unlike ordinary hand-authored placement, stale editor captures can be an
   // entire relocated section away from their support: Test Course shipped an
   // old +22 Y offset. Choose the vertically nearest real floor at this X/Z so
@@ -15439,14 +15362,6 @@ export class Level {
     this.grindosaurusByRail.set(value.rail, value);
   }
 
-  private buildAngryBall(c: CustomComponent): void {
-    const yaw = THREE.MathUtils.degToRad(c.yaw ?? 0);
-    const value = new AngryBall(new THREE.Vector3(...c.p), new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)),
-      Math.max(0, c.w ?? 3), Math.max(.5, c.rise ?? 4.6), Math.max(.25, c.radius ?? .8),
-      Math.max(1, c.range ?? 12), Math.max(0, c.speed ?? 7), c.amp ?? 0);
-    this.root.add(value.mesh);
-    this.angryBalls.push(value);
-  }
 
   grindosaurusFor(rail: Rail): Grindosaurus | null {
     return this.grindosaurusByRail.get(rail) ?? null;
@@ -15461,14 +15376,6 @@ export class Level {
     value.defeat();
     puffs.burst("spark",value.position.x,value.position.y+2.14,value.position.z,{count:10,strength:1.1});
     sfx.play("enemyDown", 0.8, 0.75);
-  }
-
-  defeatAngryBall(value: AngryBall): void {
-    if (!value.alive) return;
-    value.defeat();
-    const {x,y,z}=value.mesh.position;
-    puffs.burst("spark",x,y,z,{count:7,strength:.9,tint:0xffb45b});
-    sfx.play("enemyDown", 0.7, 1.3);
   }
 
   syncTrickPrimitives(
@@ -18038,7 +17945,7 @@ export class Level {
     this.nightworksFog?.update(camera.position,fogLimited?visibilityFar:Infinity);
   }
   async prepareJungleAssets(): Promise<void> { await Promise.all([this.shopifyPark?.ready,this.shopifySet?.ready,this.toonPark?.ready,this.tribalTrampolines?.ready,this.carlisleShipyard?.ready,this.carlisleCones?.ready,this.roadTraffic?.ready,...this.warpPads.map(pad=>pad.ready),this.hollowwakeTunnels?.ready(),...this.fireTikis.map(tiki=>tiki.ready),this.blockworksSurfaces?.ready(),this.blockworksAssets?.ready(),this.blockworksMattes?.ready(),...this.carlisleBridgeVisuals.map(bridge=>bridge.ready),this.clockVisual?.ready,this.jungleAssets?.ready(),this.hazardVisuals?.ready(),this.ancientMechanisms?.ready(),this.jungleStreamReflections?.ready(),this.cityAssets?.ready(),this.nightworksRocks?.ready(),this.campaignWorldMap?.prepareAssets(), ...this.crates.flatMap(crate => [crate.woodCrate?.ready,crate.explosiveBundle?.ready,crate.art?.ready]), this.crateShellBatchReady, ...this.checkpoints.map(cp => cp.art?.ready), ...this.enemies.map(enemy => enemy.visual.ready),
-    ...this.grindosauri.map(saur => saur.visual.ready), ...this.angryBalls.map(ball => ball.ready)]); }
+    ...this.grindosauri.map(saur => saur.visual.ready)]); }
   get blockworksArtDiagnostics(){return {surfaces:this.blockworksSurfaces?.diagnostics??null,scenery:this.blockworksAssets?.diagnostics??null,mattes:this.blockworksMattes?.diagnostics??null};}
   private emberCourt:EmberCourtPresentation|null=null;
 
@@ -20645,9 +20552,8 @@ export class Level {
     }
   }
 
-  /** Imported enemy artwork; gameplay roots and collision remain level-owned. */
-  private enemyGroup(kind: EnemyKind, tribal=false): EnemyVisual {
-    const visual = createEnemyVisual(kind, { appearance: tribal ? "tribal" : undefined });
+  private enemyGroup(kind: EnemyKind): EnemyVisual {
+    const visual = createEnemyVisual(kind);
     this.root.add(visual.group);
     return visual;
   }
@@ -20665,8 +20571,8 @@ export class Level {
     kind: EnemyKind = "grunt",
     options: EnemyOptions = {},
   ): void {
-    const { terrainSupports = false, tribal = false } = options;
-    const visual = this.enemyGroup(kind,tribal);
+    const { terrainSupports = false } = options;
+    const visual = this.enemyGroup(kind);
     const { group, body } = visual;
     // snap to real ground (wavy jungle floors), then remember it for resets
     const mid = (a0 + a1) / 2;
@@ -20691,7 +20597,8 @@ export class Level {
       axis,
       kind,
       mind: new EnemyMind(),
-      signal: ["mortar", "pouncer", "burrower", "diver", "skimmer"].includes(kind) ? new EnemySignal(this.root) : undefined,
+      signal: ["mortar","pulse","dropper","burrower","skimmer","leaper"].includes(kind) ? new EnemySignal(this.root) : undefined,
+      slamKill: true,
       state: ENEMY_ROSTER[kind].start,
       stateT: 0,
       baseY: gy,
@@ -20705,6 +20612,7 @@ export class Level {
       meleeKill: true,
       touchHurt: true,
       spinRecoil: false,
+      windup: options.windup, recovery: options.recovery,
       wake: options.wake,
       asleep: options.wake !== undefined,
       headStart: options.phase,
@@ -20760,10 +20668,6 @@ export class Level {
     e.group.position.y = e.baseY;
     e.group.rotation.set(0, 0, 0);
     e.group.scale.setScalar(1);
-    e.defeatedT = undefined;
-    e.roast = undefined;
-    e.crabCarcass = undefined;
-    e.crabCarcassYaw = undefined;
     e.shell = undefined;
     e.attackBox?.makeEmpty();
     e.visual.reset();
@@ -20776,7 +20680,8 @@ export class Level {
   /** Puts an enemy at the start of its round: asleep, if it waits for him, and otherwise as far into it as it was authored. */
   private startEnemyRound(e: Enemy): void {
     e.asleep = e.wake !== undefined;
-    e.roundT = e.cycle && e.kind === "sentry" ? 0 : undefined; // (one that was given a round fires at the end of it, the first time too)
+    if (ENEMY_ROSTER[e.kind].movement === 'lane') this.faceDir(e,1);
+    e.roundT = e.cycle && (e.kind === "sentry" || e.kind === "burst") ? 0 : undefined;
     if (e.bot) {
       e.bot = newCarrier(e.bot.floor);
       e.group.rotation.y = e.axis === "z" ? 0 : Math.PI / 2;
@@ -20792,6 +20697,10 @@ export class Level {
       this.playerPos.copy(he);
     }
     carryBox(e, true);
+    this.stepEnemy(e,0);
+    this.updateEnemyVisual(e,0,0);
+    updateCombatBoxes(e);
+    e.signal?.update(e);
   }
 
   // Facing yaw for an axis-bound walker given travel direction.
@@ -20806,11 +20715,9 @@ export class Level {
           : -Math.PI / 2;
   }
 
-  // Back-and-forth patrol between x0/x1 along the enemy's axis (speedMul lets a
-  // charger amble at half pace, etc). Returns true on a bound bounce.
-  private patrolStep(e: Enemy, dt: number, speedMul = 1): boolean {
+  private patrolStep(e: Enemy, dt: number): boolean {
     const key = e.axis === "z" ? "z" : "x";
-    e.group.position[key] += e.dir * e.speed * speedMul * dt;
+    e.group.position[key] += e.dir * e.speed * dt;
     let bounced = false;
     if (e.group.position[key] > e.x1) {
       e.group.position[key] = e.x1;
@@ -20825,105 +20732,41 @@ export class Level {
     // Facing eases independently of travel. A patrol still returns on the
     // authored step and keeps its exact period on either axis.
     const yaw = key === "z" ? (e.dir > 0 ? 0 : Math.PI) : e.dir * Math.PI / 2;
-    if (dt) faceYaw(e, yaw, dt, e.kind === "turtle" || e.kind === "ironback" ? 8 : 14);
+    if (dt) faceYaw(e, yaw, dt, e.kind === "turtle" || e.kind === "stompOnly" ? 8 : 14);
     return bounced;
   }
 
-  // player position resolved onto the enemy's own along/cross axes
-  private playerAlong(e: Enemy): number {
-    return e.axis === "z" ? this.playerPos.z : this.playerPos.x;
-  }
-  private playerCross(e: Enemy): number {
-    return e.axis === "z" ? this.playerPos.x : this.playerPos.z;
-  }
-  private enemyAlong(e: Enemy): number {
-    return e.axis === "z" ? e.group.position.z : e.group.position.x;
-  }
-
-  // Drive every foe's FSM + movement, and publish the per-frame combat flags
-  // (spinKill/stompKill/meleeKill/touchHurt/spinRecoil) the player reads.
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
-      const beforeX = e.group.position.x, beforeZ = e.group.position.z;
-      if (!e.alive && e.fish && awaitLeaper(e, dt)) this.nextLeaper(e);
+      if (!e.alive && e.fish && awaitLeaper(e,dt)) this.nextLeaper(e);
       if (!e.alive) {
-        if (!e.group.visible) {
-          // The last grains fall after the body has gone. The rig stays retired.
-          if (e.kind === "burrower" && e.signal?.visible) {
-            e.stateT += dt;
-            e.signal.closeBurrow(e);
-          }
-          continue;
-        }
-        e.stateT += dt;
-        if (e.shell?.bounceT !== undefined) e.shell.bounceT += dt;
-        if(e.roast && e.stateT>=MOA_ROAST_AT && e.stateT-dt<MOA_ROAST_AT){
-          const ep=e.group.position;
-          puffs.burst("enemyPoof",ep.x,ep.y+1.2,ep.z,{count:12,strength:1.08});
-        }
-        if(e.defeatedT!==undefined||e.shell||(e.roast&&e.stateT-dt<MOA_ROAST_AT+.2))
-          finishSound(isTribalGuardian(e)?"guardian":e.kind,e.stateT,dt,e.group.position,this.playerPos);
-        this.updateEnemyVisual(e, dt, 0);
-        if (e.defeatedT !== undefined) {
-          e.defeatedT += dt;
-          if (e.kind === "burrower") e.signal?.closeBurrow(e);
-          if (e.defeatedT >= TAKEDOWNS[isTribalGuardian(e)?"guardian":e.kind].seconds) {
-            e.group.visible = false;
-            const {x,z}=e.group.position;
-            if(!e.fish){
-              const wet=e.kind==="skimmer", sand=e.kind==="burrower";
-              const y=e.baseY+(wet||sand?.07:.35);
-              puffs.burst(wet?"steam":sand?"dustLand":"enemyPoof",x,y,z,
-                {count:wet?4:8,strength:wet?.48:.89,tint:wet?0xb9faff:sand?0xdcb378:undefined});
-            }
-          }
+        if (e.shell?.bounceT !== undefined) {
+          e.shell.bounceT += dt;
+          this.updateEnemyVisual(e,dt,0);
+          if (e.shell.bounceT >= .45) e.shell.bounceT = undefined;
         }
         continue;
       }
-      if (e.asleep && e.homePosition!.distanceToSquared(this.playerPos) < e.wake! ** 2) e.asleep = false;
-      const { state, stateT, dir } = e;
-      this.stepEnemy(e, e.asleep ? 0 : dt);
-      if (e.asleep) { e.state = state; e.stateT = stateT; e.dir = dir; } // (some change their minds at the sight of him, and need no time for it)
-      if (e.terrainSupports && e.kind !== "diver" && ENEMY_ROSTER[e.kind].movement === "lane" &&
-          (beforeX !== e.group.position.x || beforeZ !== e.group.position.z)) {
-        // Keep the existing hop/hover arc relative to the measured floor.
-        // At unsupported patrol ends turn back instead of walking over a gap.
-        const lift=e.group.position.y-e.baseY;
-        const floor=this.nearbyFloorY(e.group.position.x,e.group.position.z,e.baseY);
-        if (floor === null) {
-          const p = e.group.position;
-          p.x = beforeX; p.z = beforeZ;
-          if (e.kind === "charger" && e.state === "dash") this.brakeBull(e);
-          else if (e.kind === "charger" && e.state === "recover") e.mind.target.copy(p);
-          else if (e.kind === "hopper" && e.state === "leap" || e.kind === "floater" && e.state === "swoop") {
-            // Truncate the committed path once, retaining the launch heading.
-            const key = e.axis ?? "x";
-            e.mind.origin[key] = e.mind.target[key] = p[key];
-          } else {
-            e.dir *= -1;
-            if (isTribalGuardian(e)) enter(e, "turn");
-            else this.faceDir(e, e.dir);
-          }
+      if (e.asleep) {
+        if (e.homePosition!.distanceToSquared(this.playerPos) >= e.wake! ** 2) continue;
+        e.asleep = false;
+      }
+      const p = e.group.position, beforeX = p.x, beforeZ = p.z;
+      this.stepEnemy(e,dt);
+      if (e.terrainSupports && !e.aloft && ENEMY_ROSTER[e.kind].movement === "lane" &&
+          (beforeX !== p.x || beforeZ !== p.z)) {
+        const lift=p.y-e.baseY;
+        const floor=this.nearbyFloorY(p.x,p.z,e.baseY);
+        if (floor === null || Math.abs(floor-e.baseY)>.48) {
+          p.x=beforeX; p.z=beforeZ; e.dir *= -1;
         } else e.baseY=floor;
-        e.group.position.y=e.baseY+lift;
+        p.y=e.baseY+lift;
+        if(e.bot)carryBox(e);
       }
-      if (dt && !e.asleep && state !== e.state && e.group.position.distanceToSquared(this.playerPos) < 22 ** 2) {
-        const {x, z} = e.group.position, y = e.baseY;
-        if (e.kind === "charger" && e.state === "recover") {
-          puffs.burst("dustFootSkid", x, y + .08, z, {count: 7, strength: 1.55, groundY: y, ambient: true});
-        } else if (e.kind === "burrower" && e.state === "erupt") {
-          puffs.burst("dustLand", x, y + .09, z, {count: 8, strength: 1.5, tint: 0xe4ae71, groundY: y, ambient: true});
-        } else if (e.kind === "pouncer" && e.state === "impact") {
-          puffs.burst("dustLandHeavy", x, y + .1, z, {count: 10, strength: 1.7, groundY: y, ambient: true});
-        } else if (e.kind === "diver" && e.state === "impact") {
-          puffs.burst("spark", x, e.mind.target.y + .15, z, {count: 9, groundY: e.mind.target.y, ambient: true});
-        }
-      }
-      const speed = dt > 0 ? Math.hypot(e.group.position.x - beforeX, e.group.position.z - beforeZ) / dt : 0;
-      this.updateEnemyVisual(e, dt, speed);
+      const speed = dt > 0 ? Math.hypot(p.x-beforeX,p.z-beforeZ)/dt : 0;
+      this.updateEnemyVisual(e,dt,speed);
       updateCombatBoxes(e);
-      if (e.kind === "moa") updateMoaAttack(e);
-      clipMeleeToCover(e, this);
+      clipMeleeToCover(e,this);
       e.signal?.update(e);
       // Shoved out over the edge with its last strength, a cargo bot goes overboard.
       if (e.state === "overboard") {
@@ -20947,29 +20790,30 @@ export class Level {
   /** The final state on this step owns the flags, including the very first
    * frame of an attack or recovery. Combat shapes follow the resulting pose. */
   private stepEnemy(e: Enemy, dt: number): void {
-    e.spinKill = e.stompKill = e.meleeKill = e.touchHurt = true;
+    const attacks = ENEMY_ROSTER[e.kind].attacks;
+    e.spinKill = attacks.includes('spin');
+    e.stompKill = attacks.includes('stomp');
+    e.meleeKill = attacks.includes('slide');
+    e.touchHurt = true;
     e.spinRecoil = false;
-    e.mind.observe(this.playerPos, dt);
+    e.mind.observe(this.playerPos,dt);
     switch (e.kind) {
-      case "moa": stepMoa(e, dt, this.playerPos, this); break;
-      case "grunt":
-        if (isTribalGuardian(e)) stepTribalGuardian(e, dt);
-        else { this.patrolStep(e, dt); stepPatrolReaction(e, this, dt); }
+      case 'grunt': case 'turtle': case 'spiker': case 'slider': case 'stompOnly': case 'airlane':
+        e.stateT+=dt;
+        if (e.state==='tuck' && e.stateT>=BEATS.tuck) enter(e,'patrol');
+        if (e.state==='patrol') this.patrolStep(e,dt);
+        if (e.kind==='airlane') e.group.position.y=e.baseY+(e.aloft?0:1.55);
+        e.touchHurt=e.state!=='tuck';
+        e.spinRecoil=e.kind==='stompOnly';
         break;
-      case "spiker":
-      case "turtle":
-        this.patrolStep(e, dt, e.kind === "turtle" ? .7 : 1);
-        stepPatrolReaction(e, this, dt);
-        e.stompKill = e.kind !== "spiker";
+      case 'striker': case 'guard': case 'shover':
+        if(e.state==='patrol') this.patrolStep(e,dt);
+        stepReach(e,this,dt);
         break;
-      case "charger": this.chargerStep(e, dt); break;
-      case "hopper": this.hopperStep(e, dt); break;
-      case "floater":
-        this.floaterStep(e, dt);
-        e.stompKill = false;
-        break;
-      case "sentry": this.sentryStep(e, dt); break;
-      case "spinner": this.spinnerStep(e, dt); break;
+      case 'dropper': stepTrap(e,this,dt); break;
+      case 'pulse': stepPulse(e,this,dt); break;
+      case 'sentry': case 'burst': this.sentryStep(e,dt); break;
+      case 'spinner': this.spinnerStep(e,dt); break;
       case "carrier": {
         const key = e.axis === "z" ? "z" : "x", was = e.group.position[key];
         stepCarrier(e, dt, this.playerPos);
@@ -20978,26 +20822,9 @@ export class Level {
         break;
       }
       case "leaper": stepLeaper(e, dt); break;
-      case "snapper": stepSnapper(e, this, dt); break;
-      case "ironback":
-        if (e.state === "patrol") this.patrolStep(e, dt, .72);
-        stepIronback(e, dt);
-        break;
       case "burrower": stepBurrower(e, this, dt); break;
       case "hunter": stepHunter(e, this, dt); break;
-      case "diver": stepDiver(e, this, dt); break;
-      case "pouncer": stepPouncer(e, this, dt); break;
       case "skimmer": stepSkimmer(e, this, dt); break;
-      case "shade": stepShade(e, this, dt); break;
-      case "keeper": {
-        if (stepKeeper(e, this, dt)) {
-          const muzzle = idolMouth(e, RUSH_TO);
-          RUSH_FROM.copy(e.group.position).y += IDOL.mouth;
-          if (!this.projectilePathBlocked(RUSH_FROM, muzzle)) this.spawnProjectile(e, muzzle, e.mind.target);
-          else { enter(e, "recover"); syncKeeperGuard(e); }
-        }
-        break;
-      }
       case "sweeper":
         if (e.state === "high" || e.state === "low") this.patrolStep(e, dt);
         stepSweeper(e, dt);
@@ -21008,168 +20835,20 @@ export class Level {
         break;
       }
     }
+    e.slamKill = e.meleeKill && attacks.includes('slam');
   }
 
   private updateEnemyVisual(e: Enemy, dt: number, speed: number): void {
-    e.visual.update(dt, {
-      kind: e.kind, state: e.state, stateTime: e.stateT, time: this.time,
-      speed, verticalVelocity: e.vy,
-      grounded: e.kind !== "floater" && e.kind !== "diver" && e.kind !== "skimmer" && e.kind !== "shade" &&
-        e.group.position.y <= e.baseY + 0.06,
-      warning: e.mind.warning, aimPitch: e.mind.pitch, blades: e.mind.blades,
-      guardRecoil: e.mind.recoil,
-      lookYaw: Math.atan2(this.playerPos.x - e.group.position.x, this.playerPos.z - e.group.position.z) - e.group.rotation.y,
-      alive: e.alive, flung: e.flungT !== undefined,
-      defeatAboveFloor: e.group.position.y-e.baseY,
-      shellBounceTime: e.shell?.bounceT,
-      crabCarcassYaw: e.crabCarcassYaw,
-      holding: e.cargo ? e.cargo.alive && e.cargo.held === true : undefined,
-      burning: e.cargo ? e.cargo.fuse !== undefined : undefined,
-      overWater: e.fish ? e.group.position.y - e.fish.water : undefined,
-      leapHeight: e.fish ? e.fish.top - e.fish.water : undefined,
-      alert: e.asleep ? 0 : Math.max(0, 1 - e.group.position.distanceTo(this.playerPos) / 7),
+    const m=e.mind;
+    e.visual.update(dt,{
+      state:e.state,stateTime:e.shell?.bounceT ?? (e.shell ? 1 : e.stateT),time:this.time,
+      speed,verticalVelocity:e.vy,warning:m.warning,aimPitch:m.pitch,blades:m.blades,
+      guardRecoil:m.recoil,holding:e.cargo?.held && e.cargo.alive,
+      lookYaw:Math.atan2(this.playerPos.x-e.group.position.x,this.playerPos.z-e.group.position.z)-e.group.rotation.y,
+      alert:e.asleep ? 0 : Math.max(0,1-e.group.position.distanceTo(this.playerPos)/7),
     });
-    updateEnemySounds(e, dt, speed, this.playerPos);
+    updateEnemySounds(e,dt,speed,this.playerPos);
   }
-
-  private brakeBull(e: Enemy, stop = e.group.position[e.axis ?? "x"]): void {
-    const key = e.axis ?? "x";
-    e.mind.origin.copy(e.group.position);
-    e.mind.target.copy(e.group.position)[key] = stop;
-    enter(e, "recover");
-    e.dir *= -1;
-    e.spinKill = e.stompKill = e.meleeKill = true;
-    e.touchHurt = false;
-  }
-
-  private blockedRush(e: Enemy, next: number, direction: number): boolean {
-    const p = e.group.position, key = e.axis ?? "x";
-    RUSH_FROM.copy(p).y += .78;
-    RUSH_TO.copy(RUSH_FROM)[key] = next + direction * 2.12;
-    return this.projectilePathBlocked(RUSH_FROM, RUSH_TO);
-  }
-
-  // Commit to the lane he was in when the horns went down. Even an
-  // interrupted charge gives the full safe recovery at the patrol end.
-  private chargerStep(e: Enemy, dt: number): void {
-    e.stateT += dt;
-    const key = e.axis ?? "x", p = e.group.position;
-    if (e.state === "patrol") {
-      this.patrolStep(e, dt, BULL.patrolSpeedMultiplier);
-      const gap = this.playerAlong(e) - p[key];
-      if (dt && e.speed && Math.abs(this.playerCross(e) - e.cross) < 3.6 && Math.abs(gap) > 2.5 &&
-          Math.abs(gap) < 26 && (gap > 0 ? e.x1 - p[key] : p[key] - e.x0) > .45 && sees(e, this, 26.3, 2.6, 1.45)) {
-        e.dir = Math.sign(gap);
-        enter(e, "telegraph");
-      }
-    } else if (e.state === "telegraph") {
-      const yaw = key === "z" ? (e.dir > 0 ? 0 : Math.PI) : e.dir * Math.PI / 2;
-      faceYaw(e, yaw, dt, 11);
-      if (e.stateT >= BULL.windupSeconds) enter(e, "dash");
-    } else if (e.state === "dash") {
-      const next = THREE.MathUtils.clamp(p[key] + e.dir * e.speed * 3.4 * dt, e.x0, e.x1);
-      const end = e.dir > 0 ? e.x1 : e.x0;
-      // Allow room for the lowered horns inside the authored charge.
-      // On a short rush the skid can only take the last quarter of the lane.
-      const braking = Math.min(BULL.brakeDistance, (e.x1 - e.x0) * .25);
-      if (dt && this.blockedRush(e, next, e.dir)) this.brakeBull(e);
-      else {
-        p[key] = next;
-        if (Math.abs(end-next) <= braking) this.brakeBull(e, end);
-        else if (e.stateT >= 1.3) this.brakeBull(e);
-      }
-    } else if (e.state === "recover") {
-      const m = e.mind, u = Math.min(1, e.stateT / BULL.skidSeconds);
-      if (p[key] !== m.target[key]) {
-        const next = THREE.MathUtils.lerp(m.origin[key],m.target[key],1-(1-u)**2);
-        if (this.blockedRush(e,next,-e.dir)) m.target.copy(p);
-        else p[key] = next;
-      }
-      if (e.stateT >= BULL.recoverySeconds) enter(e, "patrol");
-    }
-    e.spinKill = e.stompKill = e.meleeKill = e.state !== "dash";
-    e.touchHurt = e.state !== "recover";
-  }
-
-  // The frog picks a landing during compression and stays committed. A
-  // short patrol produces a short hop, never a mid-air 180 degree reversal.
-  private hopperStep(e: Enemy, dt: number): void {
-    e.stateT += dt;
-    const key = e.axis ?? "x", p = e.group.position, m = e.mind;
-    if (e.state === "crouch") {
-      const travel = e.speed * .7;
-      if (!m.locked) {
-        if (e.x1 > e.x0 && (e.dir > 0 ? e.x1 - p[key] : p[key] - e.x0) < travel * .35) e.dir *= -1;
-        m.target.copy(p);
-        m.target[key] = THREE.MathUtils.clamp(p[key] + e.dir * travel, e.x0, e.x1);
-        m.locked = true;
-      }
-      const yaw = key === "z" ? (e.dir > 0 ? 0 : Math.PI) : e.dir * Math.PI / 2;
-      faceYaw(e, yaw, dt, 12);
-      if (e.stateT > .45) {
-        m.origin.copy(p);
-        enter(e, "leap");
-        e.vy = 8.6;
-      }
-    } else {
-      e.vy -= 24 * dt;
-      p.y += e.vy * dt;
-      p[key] = THREE.MathUtils.lerp(m.origin[key], m.target[key], Math.min(1, e.stateT / .7));
-      if (p.y <= e.baseY && e.vy < 0) {
-        p.y = e.baseY;
-        e.vy = 0;
-        m.locked = false;
-        enter(e, "crouch");
-      }
-    }
-    e.stompKill = e.state === "crouch";
-  }
-
-  // A watcher that has been waiting offscreen still gives a visible windup.
-  // When a course sets an explicit phase or cycle its authored beat wins.
-  private floaterStep(e: Enemy, dt: number): void {
-    e.stateT += dt;
-    const hover = 1.65, m = e.mind, p = e.group.position;
-    const timed = e.cycle !== undefined || e.headStart !== undefined;
-    const wait = e.cycle ? Math.max(.3, e.cycle - 48.5 * CONST.fixedStep) : 2.6;
-    if (e.state === "hover") {
-      this.patrolStep(e, dt);
-      p.y = e.baseY + hover + Math.sin(e.stateT * 3 + e.cross) * .18;
-      if (dt && e.stateT > wait - (timed ? 0 : .42) &&
-          Math.abs(this.playerAlong(e) - this.enemyAlong(e)) < 12 &&
-          Math.abs(this.playerCross(e) - e.cross) < 6 && sees(e, this, 13.5, 7, 0)) {
-        if (timed) enter(e, "swoop");
-        else {
-          m.target.copy(this.playerPos);
-          enter(e, "bank");
-        }
-        m.origin.copy(p);
-      }
-    } else if (e.state === "bank") {
-      m.warning = THREE.MathUtils.smoothstep(e.stateT, 0, .42);
-      p.y = THREE.MathUtils.lerp(m.origin.y, e.baseY + hover + .2, m.warning);
-      const key = e.axis ?? "x";
-      if (Math.abs(m.target[key] - p[key]) > .15) e.dir = Math.sign(m.target[key] - p[key]);
-      faceYaw(e, Math.atan2(m.target.x - p.x, m.target.z - p.z), dt);
-      if (e.stateT >= .42 - 1e-6) {
-        m.origin.copy(p);
-        enter(e, "swoop");
-      }
-    } else {
-      const u = Math.min(1, e.stateT / .8);
-      if (timed) this.patrolStep(e, dt);
-      else {
-        const key = e.axis ?? "x";
-        const distance = THREE.MathUtils.clamp(m.target[key] - m.origin[key], -e.speed * .8, e.speed * .8);
-        p[key] = THREE.MathUtils.clamp(m.origin[key] + distance * Math.sin(u * Math.PI * .65), e.x0, e.x1);
-      }
-      p.y = e.baseY + hover - Math.sin(u * Math.PI) * (hover - .35)
-        + (m.origin.y - e.baseY - hover) * (1 - THREE.MathUtils.smoothstep(u, 0, .5))
-        + Math.sin(e.cross) * .18 * THREE.MathUtils.smoothstep(u, .5, 1);
-      if (e.stateT > .8) enter(e, "hover");
-    }
-  }
-
   private enemyMuzzle(e: Enemy): THREE.Vector3 {
     this.updateEnemyVisual(e, 0, 0);
     const muzzle = SENTRY_MUZZLE;
@@ -21186,15 +20865,27 @@ export class Level {
     if (e.roundT !== undefined) e.roundT += dt;
     const m = e.mind, head = e.body, p = e.group.position;
     if (e.state === "fire") {
-      if (e.stateT > .15) enter(e, "cooldown");
+      if (e.kind === 'burst' && m.volley < 3) {
+        if (e.stateT >= .24) {
+          const muzzle=this.enemyMuzzle(e);
+          if (!this.projectilePathBlocked(SENTRY_ORIGIN.copy(p).setY(muzzle.y),muzzle) &&
+              !this.projectilePathBlocked(muzzle,m.target)) this.spawnProjectile(e,muzzle,m.target);
+          m.volley++;
+          e.stateT=0;
+        }
+      } else if (e.stateT > .15) enter(e, "cooldown");
       return;
     }
     if (e.state === "cooldown") {
-      if (e.stateT > .7) { enter(e, "track"); m.locked = false; }
+      if (e.stateT > (e.kind === "burst" ? 1.22 : .7)) { enter(e, "track"); m.locked = false; }
       return;
     }
-    if (e.state === "charge" && e.stateT >= .32) m.locked = true;
+    if (e.state === "charge") {
+      m.warning=THREE.MathUtils.smoothstep(e.stateT,0,.55);
+      if(e.stateT>=.32) m.locked=true;
+    }
     if (!m.locked) m.target.copy(this.playerPos).y += .7;
+    m.pitch = Math.atan2(m.target.y-p.y-ENEMY_ROSTER[e.kind].size[1]*.61,Math.max(.1,Math.hypot(m.target.x-p.x,m.target.z-p.z)));
     const dy = Math.atan2(m.target.x - p.x, m.target.z - p.z) - head.rotation.y;
     head.rotation.y += Math.atan2(Math.sin(dy), Math.cos(dy)) * Math.min(1, dt * 9);
     const ready = e.cycle && e.roundT !== undefined ? e.roundT > e.cycle - 34.5 / 60 : e.stateT > 1.3;
@@ -21203,11 +20894,13 @@ export class Level {
     const muzzle = this.enemyMuzzle(e);
     const target = m.target;
     const inRange = muzzle.distanceTo(target) < SENTRY_ATTACK_RANGE && Math.abs(target.y - muzzle.y) < 10;
-    const clear = inRange && !this.projectilePathBlocked(muzzle, target);
+    const clear = inRange && !this.projectilePathBlocked(muzzle, target) &&
+      !this.projectilePathBlocked(SENTRY_ORIGIN.copy(p).setY(muzzle.y),muzzle);
     if (e.state === "track") {
       if (clear) enter(e, "charge");
     } else if (clear) {
       enter(e, "fire");
+      m.volley = 1;
       e.roundT = 0;
       this.spawnProjectile(e, muzzle, target);
     } else {
@@ -21282,8 +20975,8 @@ export class Level {
     const dir = target.clone().sub(from);
     if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
     if (lobTime) aimLob(dir, from, target, lobTime);
-    else dir.normalize().multiplyScalar(owner.kind === "keeper" ? IDOL.outbound : SENTRY_FIREBALL_SPEED);
-    const mesh = new SentryFireball(dir, this.time * 3.7, owner.kind === "keeper");
+    else dir.normalize().multiplyScalar(SENTRY_FIREBALL_SPEED);
+    const mesh = new SentryFireball(dir, this.time * 3.7);
     mesh.position.copy(from);
     this.root.add(mesh);
     this.projectiles.push({
@@ -21293,24 +20986,6 @@ export class Level {
       box: new THREE.Box3(),
       owner,
     });
-  }
-
-  /** Return only a ringed ember, to its own stationary idol. The travel time
-   * is exact, so a return still tests its last segment for solid cover. */
-  reflectKeeperShot(index: number, spin: object): boolean {
-    const shot = this.projectiles[index];
-    if (!shot || shot.reflected || shot.owner.kind !== "keeper" || !shot.owner.alive) return false;
-    const idol = shot.owner;
-    shot.reflected = true;
-    idol.mind.blockedSpin = spin;
-    const at = shot.mesh.position;
-    shot.vel.set(0, IDOL.eye, .83).applyQuaternion(idol.group.quaternion).add(idol.group.position).sub(at);
-    shot.life = shot.vel.length() / IDOL.inbound;
-    shot.vel.setLength(IDOL.inbound);
-    shot.mesh.reflect(shot.vel);
-    playEnemySound(idol, "guard", this.playerPos);
-    puffs.burst("spark", at.x, at.y, at.z, {count: 9, strength: .9});
-    return true;
   }
 
   private updateProjectiles(dt: number): void {
@@ -21330,13 +21005,6 @@ export class Level {
       const blocked = pr.mesh.position.y < this.killY - 4 ||
         this.projectilePathBlocked(PROJECTILE_PREVIOUS, pr.mesh.position);
       if (blocked || pr.life <= 1e-6) {
-        if (pr.reflected && !blocked && pr.owner.alive) {
-          const idol = pr.owner;
-          enter(idol, "stunned");
-          syncKeeperGuard(idol);
-          const at = pr.mesh.position;
-          puffs.burst("spark", at.x, at.y, at.z, {count: 16, strength: 1.25});
-        }
         if (pr.lob && !blocked && pr.owner.alive) {
           enter(pr.owner, "burst");
           const at = pr.mesh.position;
@@ -21363,7 +21031,6 @@ export class Level {
     if (!pr) return;
     if (pr.owner.alive && (pr.owner.state === "flight" || pr.owner.state === "fire")) {
       if (pr.lob) enter(pr.owner, "cooldown");
-      else if (pr.owner.kind === "keeper") { enter(pr.owner, "recover"); syncKeeperGuard(pr.owner); }
     }
     pr.mesh.dispose();
     this.projectiles.splice(index, 1);
@@ -21695,7 +21362,6 @@ export class Level {
 
     // --- a few foes on the SIDE flats, clear of the pipe runs (|x| < 18) ------
     this.enemy(26, 44, baseY, -10 + dz, 4, "x", "grunt"); // patrols the east flat
-    this.enemy(-44, -26, baseY, -30 + dz, 3.5, "x", "floater"); // drifts the west flat
     this.enemy(38, 38, baseY, -47 + dz, 0, "x", "spinner"); // blades parked off the ridge
 
     // --- THE POOL: the same vert part, drawn as one spine round a rounded

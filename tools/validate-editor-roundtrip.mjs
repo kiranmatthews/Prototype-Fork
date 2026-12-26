@@ -378,7 +378,6 @@ const GAMEPLAY_COLLECTIONS = [
   "trickRails",
   "returnPortals",
   "grindosauri",
-  "angryBalls",
   "thornClusters",
   "cameraViews",
 ];
@@ -521,7 +520,6 @@ const NEW_PRIMITIVE_FIXTURE = {
     { t: "trickrail", p: [-4, 1, 10] },
     { t: "returnportal", p: [10, 0, 10] }, // intentionally no `to`
     { t: "grindosaurus", p: [24, 0, 10] },
-    { t: "angryball", p: [38, 0, 10] },
 
     // Explicit path, bank, support, size and yaw variants cover the alternate
     // build branches the defaults above do not enter.
@@ -637,17 +635,6 @@ const NEW_PRIMITIVE_FIXTURE = {
       range: 7,
       speed: 2.25,
       coverage: 0.8,
-    },
-    {
-      t: "angryball",
-      p: [44, 0, -10],
-      yaw: -55,
-      w: 4,
-      rise: 6,
-      radius: 1.1,
-      range: 17,
-      speed: 9,
-      amp: 2,
     },
     { t: "camnode", p: [-8, 4, 15], radius: 0 },
     { t: "camnode", p: [0, 5, 0], radius: 4 },
@@ -987,12 +974,6 @@ function assertPrimitiveFixture(canonical, level) {
   assert.equal(level.grindosauri[0].maximum, 4);
   assert.equal(level.grindosauri[0].speed, 1.5);
   assert.equal(level.grindosauri[0].requiredCoverage, 0.65);
-  assert.equal(level.angryBalls.length, 2);
-  assert.equal(level.angryBalls[0].flatHalf, 3);
-  assert.equal(level.angryBalls[0].pipeRadius, 4.6);
-  assert.equal(level.angryBalls[0].ballRadius, 0.8);
-  assert.equal(level.angryBalls[0].activationRadius, 12);
-  assert.equal(level.angryBalls[0].speed, 7);
   assert.ok(level.lanePts.length >= 3, "camera path was not rebuilt");
 }
 

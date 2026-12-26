@@ -153,7 +153,7 @@ export function* runSwitchyardJourney(r) {
   yield* c.walk([145, 2.8, 0], 'used second key obstacle approach');
   yield* c.hop([150, 2.8, 0], 'hop over used outward switch');
   yield* c.walk([170, 2.8, 0], 'newly materialized second bridge');
-  yield* c.enemy(foeAt(177), 'charger telegraph and recovery');
+  yield* c.enemy(foeAt(177), 'pursuer windup and recovery');
   yield* c.hit(at(184, 2.8), 'clear later Nitro field');
   yield* c.until(() => !l.crates.some(crate => crate.alive && crate.nitro), {},
     { label: 'Nitro cleanup resolved', limit: 90 });

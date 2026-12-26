@@ -126,13 +126,13 @@ for(const [a,b] of [[270,390],[416,520]])ribbon(a,b,5.6,offset(1),'Outer millrac
 ribbon(520,560,s=>mix(15,12,smooth((s-520)/40)),0,'Millrace reunion shelf');
 gap(340,350.8,-6,8,'Inner bank hop one');gap(427,437.8,-6,8,'Inner bank hop two');gap(390,416,6,8,'Outer collapsing plank span');
 for(let s=392;s<=416;s+=4){add({t:'crumble',p:custardPoint(s,custardHeight(s),6),s:[5.6,1,4.12],yaw:custardYaw(s),shake:.65,speed:30,grp:21,nm:'Millrace falling timber'});}
-rewardLine(280,330,-6);rewardLine(364,421,-6);rewardLine(285,378,6,12);rewardLine(430,490,6);crate(481,5,'life');enemy(460,-6,'spiker');enemy(370,6,'hopper');
+rewardLine(280,330,-6);rewardLine(364,421,-6);rewardLine(285,378,6,12);rewardLine(430,490,6);crate(481,5,'life');enemy(460,-6,'spiker');enemy(370,6,'grunt');
 rail(278,326,-8.1,.8,'Outside bank coping');cp(548,2.5);
 // 3. Climb around the mill crown, cross a long broken aqueduct on a single
 // curved rail, then sweep onto the highest terrace. No straight rail ladder.
 ribbon(560,660,12,0,'Ascending mill crown');gap(660,720,0,28,'Broken crown aqueduct');ribbon(720,850,13,0,'Upper mill terrace');
 rail(642,738,s=>1.5*Math.sin((s-642)*Math.PI/96),.72,'Crown aqueduct crossing');
-rewardLine(575,628,s=>-3*Math.sin((s-575)/35));enemy(618,3,'charger',2,1.2);rewardLine(755,821,3);crate(786,-3,'bouncy');crate(786,-3,'wood',.96);cp(752,-3.5);cp(841,4);
+rewardLine(575,628,s=>-3*Math.sin((s-575)/35));enemy(618,3,'hunter',2,1.2);rewardLine(755,821,3);crate(786,-3,'bouncy');crate(786,-3,'wood',.96);cp(752,-3.5);cp(841,4);
 // An optional elevator leads to a compact mill roof reward, beside the
 // continuous main ascent. Its silhouette gives the crown a vertical centre.
 pad(791,9,16,-18,custardHeight(791)+5,'Mill reward roof');const liftP=custardPoint(791,custardHeight(791)+2.5,-11);add({t:'mover',p:liftP,s:[5,.8,6],axis:'y',amp:2.5,speed:.65,phase:-Math.PI/2,grp:22,nm:'Optional mill roof lift'});crate(791,-18,'life',5);
@@ -149,7 +149,7 @@ ribbon(1160,1210,14,0,'Spillway runout');rewardLine(876,1128,s=>2.7*Math.sin((s-
 ribbon(1210,1240,13);gap(1240,1251.2,0,26,'First sluice jump');ribbon(1251.2,1336,9,s=>2.5*Math.sin((s-1251)/32),'Offset sluice island');
 gap(1336,1347.2,0,26,'Second sluice jump');ribbon(1347.2,1440,10,s=>-2*Math.sin((s-1347)/32),'Returning sluice island');gap(1440,1480,0,24,'Falling sluice crescent');
 for(let s=1442;s<1480;s+=4.8)add({t:'crumble',p:custardPoint(s,custardHeight(s),1.2*Math.sin((s-1440)/12)),s:[7,1,4.92],yaw:custardYaw(s),shake:.6,speed:30,grp:24,nm:'Sluice collapsing crescent'});
-ribbon(1480,1510,12);rewardLine(1270,1317,2);rewardLine(1368,1428,-2);enemy(1298,-1,'hopper');enemy(1390,2,'sentry');cp(1324,-1);cp(1498,3);
+ribbon(1480,1510,12);rewardLine(1270,1317,2);rewardLine(1368,1428,-2);enemy(1298,-1,'grunt');enemy(1390,2,'sentry');cp(1324,-1);cp(1498,3);
 // 6. A moving ferry occupies the missing centre span. Approach and receiver
 // are generous islands, but there is no static floor or rail below the ferry.
 ribbon(1510,1622,14,0,'Reedbed ferry approach');gap(1622,1662,0,30,'Moving ferry channel');ribbon(1662,1740,16,0,'Ferry receiver island');
@@ -161,7 +161,7 @@ rail(1726,1812,5,.8,'Reedbank fast rail');rewardLine(1750,1800,-5);crate(1792,-5
 // boulders sweep across flat supported courts, while crate arcs pull wide.
 ribbon(1820,2100,s=>18+4*Math.max(...[1862,1950,2030].map(c=>1-smooth((Math.abs(s-c)-11)/8))),0,'Boulder-run carving bank');
 for(const s of [1862,1950,2030]){const p=custardPoint(s),d=custardTangent(s),axis=Math.abs(d[0])>Math.abs(d[2])?'z':'x';add({t:'stone',p,axis,range:7,speed:5.2,radius:1.15,grp:26,nm:'Cross-run rolling stone'});}
-rewardLine(1840,2076,s=>5*Math.sin((s-1840)/38),12);enemy(1898,-4,'charger',2,1.2);enemy(1988,4,'spiker');enemy(2068,-3,'grunt',1.3,1);rail(1920,2012,7,.8,'Quarry outside carve rail');cp(2092,4.5);
+rewardLine(1840,2076,s=>5*Math.sin((s-1840)/38),12);enemy(1898,-4,'hunter',2,1.2);enemy(1988,4,'spiker');enemy(2068,-3,'grunt',1.3,1);rail(1920,2012,7,.8,'Quarry outside carve rail');cp(2092,4.5);
 // 8. Last reversal: pendulums guard the rising approach, then one exposed
 // rail carries the final crescent to the finish island. It ends on high stone.
 ribbon(2100,2288,14,0,'Backwater crown approach');

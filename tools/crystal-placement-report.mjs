@@ -1020,7 +1020,7 @@ function measureLevel(THREE, level, target, ctx) {
     if (reaches && access && d <= REACH.trampolineRadius) addMethod('launch-aid', `trampoline bounce (deck ${r2(top - py)} m relative to the crystal, ${r2(d)} m away; apex ${r2(apex)} m, ${r2(apexHeld)} m with Jump held)`, { evidence: `trampoline reached by ${basicName(access.rank)}` });
   }
   for (const e of level.enemies) {
-    if (!['grunt', 'turtle', 'hopper'].includes(e.kind)) continue;
+    if (!['grunt', 'turtle', 'stompOnly'].includes(e.kind)) continue;
     const seg = e.axis === 'z' ? [e.cross, e.x0, e.cross, e.x1] : [e.x0, e.cross, e.x1, e.cross], y0 = e.baseY ?? e.group.position.y;
     let d = Infinity; for (let t = 0; t <= 1.0001; t += .1) d = Math.min(d, dQ(seg[0] + (seg[2] - seg[0]) * t, seg[1] + (seg[3] - seg[1]) * t));
     if (d > T.enemyNear) continue;

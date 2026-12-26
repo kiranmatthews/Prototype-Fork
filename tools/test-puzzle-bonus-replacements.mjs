@@ -58,7 +58,7 @@ for(const [key,donorId] of replacements.filter(([key])=>!process.argv.includes('
       patrolLevel.update(r.dt);
       if(frame%15)continue;
       for(const foe of patrolLevel.enemies){
-        if(['hopper','floater'].includes(foe.kind))continue;
+        if(foe.kind==='airlane')continue;
         ray.set(foe.group.position.clone().setY(foe.baseY+2),down);ray.far=4;
         const hit=ray.intersectObjects(patrolLevel.groundMeshes,false)[0];
         assert.ok(hit&&Math.abs(hit.point.y-foe.baseY)<.1,`${donorId}: unsupported ${foe.kind}`);

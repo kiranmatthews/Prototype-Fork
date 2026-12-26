@@ -25,12 +25,8 @@ await withBlockworksRuntime(async r=>{
    const nearest=m.TRIBAL_RUN_CROSSINGS.reduce((d,g)=>Math.min(d,Math.abs(m.tribalProgress(new r.THREE.Vector3(...c.p))-g.a),Math.abs(m.tribalProgress(new r.THREE.Vector3(...c.p))-g.b)),Infinity);
    assert.ok(nearest>7,'landing approaches remain clear of patrol centres');
   }
-  const {dressTribalCrab}=await r.server.ssrLoadModule('/src/enemies/tribalCrabDress.ts');
-  const nodes=[new r.THREE.Group(),new r.THREE.Group(),new r.THREE.Group()],dress=dressTribalCrab(...nodes);
-  assert.ok(dress.triangles<500,'manually assembled simple costume stays small');
-  assert.ok(nodes.every(n=>n.children.length===1));dress.dispose();assert.ok(nodes.every(n=>n.children.length===0));
-  r.report.costumeTriangles=dress.triangles;
-  console.log(JSON.stringify({event:'geometry passed',probes:r.report.geometry.supportProbes,gaps:r.report.geometry.openGaps,costumeTriangles:dress.triangles}));
+  assert.ok(l.enemies.every(e=>e.visual.joints.LeftKnee && e.visual.joints.RightKnee));
+  console.log(JSON.stringify({event:'geometry passed',probes:r.report.geometry.supportProbes,gaps:r.report.geometry.openGaps}));
  }
  if(process.argv.includes('--audit-only')){await writeFile(`${out}/geometry.json`,JSON.stringify(r.report,null,2)+'\n');return;}
  console.log(JSON.stringify({event:'loaded',...r.report.counts}));

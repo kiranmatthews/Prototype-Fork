@@ -371,50 +371,6 @@
       "sourceSha256": "7ea466f3d6d5dbb36cd3eb39582fbbefa5cce2a6994731bdb74627af3ec8902b",
       "sourceBytes": 2804256
     },
-    "enemies/charger.glb": {
-      "sourceSha256": "db3e62a7bbd7a54c3351278dc9a8d3aa41099a28eccfd9a9a023629a1ae22c54",
-      "sourceBytes": 607888
-    },
-    "enemies/floater.glb": {
-      "sourceSha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
-      "sourceBytes": 606532
-    },
-    "enemies/grunt.glb": {
-      "sourceSha256": "ccd19b258119470fcd2f9a113812cecbd8249079fc503e631cc9590652bbf100",
-      "sourceBytes": 799804
-    },
-    "enemies/hopper.glb": {
-      "sourceSha256": "4db06975d5ad7268a7bcae3a248a7b2347962f689056c734009b94d05f08440d",
-      "sourceBytes": 708892
-    },
-    "enemies/moa-clean.glb": {
-      "sourceSha256": "816b2af4c6be51a2052c44c7d833a36f66ba3521b4f2093584c04d38dcc64df8",
-      "sourceBytes": 1794572
-    },
-    "enemies/moa-roast-chicken.glb": {
-      "sourceSha256": "fba2151c740e179152af76345fe8d06ca77ab05195d61950011173b38261fcad",
-      "sourceBytes": 123548
-    },
-    "enemies/moa.glb": {
-      "sourceSha256": "21845ce25abf8223730c86fe28a836d3d16620392ac6d5cba313feb7227b4ffe",
-      "sourceBytes": 596276
-    },
-    "enemies/sentry.glb": {
-      "sourceSha256": "6144057f83442d884c7234b4491145bd702dc8a39a20101ab8369b2c3d9db541",
-      "sourceBytes": 576060
-    },
-    "enemies/spiker.glb": {
-      "sourceSha256": "1db4a9b0b85373f86da6d96b4e5ccaaa59ba9f4a4a27244349978d637cc0538d",
-      "sourceBytes": 707764
-    },
-    "enemies/spinner.glb": {
-      "sourceSha256": "8cbb5cfb22efd4cecd3f1d595322e5ea4f66dc79693cbd5dd478ecfc961afcb3",
-      "sourceBytes": 605072
-    },
-    "enemies/turtle.glb": {
-      "sourceSha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
-      "sourceBytes": 695900
-    },
     "hazards/iron-link.glb": {
       "sourceSha256": "93ef5544172597f5867db73a2a0ce007fb6a0ed5c8aa7e020c77a345576e1d93",
       "sourceBytes": 761180
@@ -1761,33 +1717,6 @@
       "savedBytes": 3522472
     },
     {
-      "sourceSha256": "1a8d26fa4a35c1ddb8a214f55d4ad6be9f3b38e338e290837b57ae559628cb67",
-      "sourceBytes": 151318,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/grunt.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "0a907a5560d0a3dfefe11ba3a57966a84aa5d7578ffcd759e9a382ed3e8a0a99",
-        "encodedBytes": 169928,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.622775395711263,
-        "p99": 7.0,
-        "max": 26,
-        "psnr": 41.05661989020427
-      }
-    },
-    {
       "sourceSha256": "1cb954c3189988fdd6982e153cd179c565ac74b56bd29d7c31f8d33f0455567c",
       "sourceBytes": 1155263,
       "mimeType": "image/jpeg",
@@ -2310,33 +2239,6 @@
       "savedBytes": 15341
     },
     {
-      "sourceSha256": "30f86bdde87f733c78d0e93a4df922ffcdc30de69f59de379831cc4097563594",
-      "sourceBytes": 78250,
-      "mimeType": "image/jpeg",
-      "width": 768,
-      "height": 768,
-      "uses": [
-        {
-          "file": "enemies/moa.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "c20b3bdf55aaeb4b6d6ca2586901471f9e1111dd5dd37e9f715f9bbec07ea549",
-        "encodedBytes": 91436,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.4618937174479167,
-        "p99": 6.0,
-        "max": 18,
-        "psnr": 42.019429257076496
-      }
-    },
-    {
       "sourceSha256": "31c7bea8306963b342c9a8eb8700608e6d3934df2b153864477752edad5ca214",
       "sourceBytes": 343753,
       "mimeType": "image/jpeg",
@@ -2669,31 +2571,6 @@
       "savedBytes": 52005
     },
     {
-      "sourceSha256": "4035afca03e52560f8d0be28295e3bc8680c78dbf06a0b9ad9b36860ef45b73d",
-      "sourceBytes": 127003,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/hopper.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "b78a3e5183becff1938aa94ea85b77d3f45abac7050017e425c949dd1a32538c",
-      "encodedBytes": 104984,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.777971585591634,
-      "p99": 8.0,
-      "max": 26,
-      "psnr": 40.097407211027715,
-      "savedBytes": 22019
-    },
-    {
       "sourceSha256": "4280b2f279c20168e45c38be6bb5eaa5d52f45d8390bf7c636af3e8c66dd12a6",
       "sourceBytes": 1239034,
       "mimeType": "image/png",
@@ -2873,33 +2750,6 @@
       "max": 20,
       "psnr": 42.374312299779184,
       "savedBytes": 163285
-    },
-    {
-      "sourceSha256": "46fc944379c8c43e2b847c23a19bcda946cc1153871b59cb2dbf23c648914731",
-      "sourceBytes": 38119,
-      "mimeType": "image/jpeg",
-      "width": 512,
-      "height": 512,
-      "uses": [
-        {
-          "file": "enemies/moa-roast-chicken.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "cecfc934abe44d47d540edb966e3983f41053ddf4650628b3c8310e47db8e504",
-        "encodedBytes": 42512,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.6164588928222656,
-        "p99": 7.0,
-        "max": 18,
-        "psnr": 41.18911299864927
-      }
     },
     {
       "sourceSha256": "47402ce07a8cdca5361a7ac917c98b967223f0d44fc2866cd3fe3d601c4d6cde",
@@ -4486,60 +4336,6 @@
         "p99": 10.0,
         "max": 38,
         "psnr": 39.31985997517816
-      }
-    },
-    {
-      "sourceSha256": "71bc112e187e646e671aab9c4d7cef6e1a6f2b026ac8b85add9ba90e05ee0555",
-      "sourceBytes": 148385,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/turtle.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "76fd4aa312ad3f21dc939d36db335d9b8fa3a72ddf6b53108a807b3aaa4a44aa",
-        "encodedBytes": 170616,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.4730901718139648,
-        "p99": 6.0,
-        "max": 16,
-        "psnr": 42.0362789897326
-      }
-    },
-    {
-      "sourceSha256": "72398595cd107a7216ae65e380bc30d1003dfe22b69b5fcb98e8b084cf2971f3",
-      "sourceBytes": 135393,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/sentry.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "de3e594f745a98a2e1c16abab4fec754cde3d8fd1d3d81dc8efee75260e34876",
-        "encodedBytes": 158862,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.4070781071980794,
-        "p99": 6.0,
-        "max": 22,
-        "psnr": 42.09997147304061
       }
     },
     {
@@ -6238,31 +6034,6 @@
       }
     },
     {
-      "sourceSha256": "aaa3c754a060d531fd39569e9a5c4acacb2d268b4948aa4b614ae66c9cbc2076",
-      "sourceBytes": 109822,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/charger.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "encodedSha256": "40b76bd9e7fa0acaf18dda8257bf6ad6aa2132febeb9c2ffa88537d7326abf8b",
-      "encodedBytes": 89122,
-      "quality": 85,
-      "lossless": false,
-      "meanAbs": 1.645734469095866,
-      "p99": 8.0,
-      "max": 25,
-      "psnr": 40.57532381154813,
-      "savedBytes": 20700
-    },
-    {
       "sourceSha256": "b4e7f2c3fc0f1c305b9693826d5926e5d3d30cfd76da62cb8ed17eb2a34bb683",
       "sourceBytes": 285214,
       "mimeType": "image/jpeg",
@@ -6998,33 +6769,6 @@
       "savedBytes": 207975
     },
     {
-      "sourceSha256": "d389d7dd5f119d9fdea36ecf64f878f4cd963cf77cd04aa0758caefd73886b62",
-      "sourceBytes": 196291,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/floater.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "00b2617a1235450cd41d698b974f1a958d10b65cb97c48eb6618416e90009989",
-        "encodedBytes": 320182,
-        "quality": 95,
-        "lossless": false,
-        "meanAbs": 1.4284950892130535,
-        "p99": 7.0,
-        "max": 25,
-        "psnr": 41.935165415477904
-      }
-    },
-    {
       "sourceSha256": "d5d8c121043465d57ec0bc279d9bba2d51e96c3211e516ecd8a779ee76de019f",
       "sourceBytes": 1402020,
       "mimeType": "image/jpeg",
@@ -7339,31 +7083,6 @@
       "savedBytes": 191027
     },
     {
-      "sourceSha256": "e5cbf61337ae8a2f95d5b0d104e28bd0d6d45edbf5e585a5b0ef9a916ec2d574",
-      "sourceBytes": 1108842,
-      "mimeType": "image/png",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/moa-clean.glb",
-          "image": 0,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "image metadata or unsupported precision",
-      "metadata": [
-        "srgb",
-        "gamma",
-        "chromaticity",
-        "exif",
-        "dpi"
-      ],
-      "imageMode": "RGB"
-    },
-    {
       "sourceSha256": "e62134210d913c945edf7814115263341487425184347c2914d19902b5fbfbcb",
       "sourceBytes": 352428,
       "mimeType": "image/jpeg",
@@ -7497,33 +7216,6 @@
         "p99": 7.0,
         "max": 24,
         "psnr": 41.62528668241909
-      }
-    },
-    {
-      "sourceSha256": "e9191d259daf9537801469499d243d070306b5009c147c3d291a10c43a315401",
-      "sourceBytes": 130462,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/spiker.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "cbeffe78980429182f7dd580a566278d20605be5534a952afaad5243eeb883fb",
-        "encodedBytes": 138154,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.4332930246988933,
-        "p99": 7.0,
-        "max": 25,
-        "psnr": 41.837489137952446
       }
     },
     {
@@ -8084,33 +7776,6 @@
       "max": 32,
       "psnr": 41.96052606329659,
       "savedBytes": 12039
-    },
-    {
-      "sourceSha256": "f9d509b976c85651e9ab9c098a33407f125309339f595f934c2a381e280e9c52",
-      "sourceBytes": 169482,
-      "mimeType": "image/jpeg",
-      "width": 1024,
-      "height": 1024,
-      "uses": [
-        {
-          "file": "enemies/spinner.glb",
-          "image": 1,
-          "roles": [
-            "baseColorTexture"
-          ]
-        }
-      ],
-      "skip": "less than three percent saving",
-      "best": {
-        "encodedSha256": "85da833fa1c8d670ff6ff863157e0c42c31e6ccb05caf1426b08530123fb527d",
-        "encodedBytes": 192406,
-        "quality": 90,
-        "lossless": false,
-        "meanAbs": 1.6658153533935547,
-        "p99": 8.0,
-        "max": 32,
-        "psnr": 40.393371559153906
-      }
     },
     {
       "sourceSha256": "faae06568d5da15215c006345550af929d654e7bc8755d9d1ff382393257f318",

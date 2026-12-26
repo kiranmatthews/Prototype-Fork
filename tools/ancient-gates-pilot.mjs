@@ -40,7 +40,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
  const fight=function*(x,name){
   const e=l.enemies.find(e=>Math.abs((e.x0+e.x1)/2-x)<.1);
   c.check(e,`${name} exists`);
-  if(e.kind==='floater'){
+  if(e.kind==='airlane'){
    yield* walk(e.x0-2,e.baseY,`${name} takeoff`);yield* c.charge();yield* c.tick({jumpReleased:true});
    let lastSpin=false;
    yield* c.until(()=>!e.alive,()=>{
@@ -53,9 +53,9 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* c.until(()=>p.grounded,()=>c.steer([e.x1+2,e.baseY,0]),{label:`land after ${name}`,limit:180});
    r.report.evidence.push({action:name,kind:e.kind,alive:e.alive});
   }else{
-   // A Moa at the near end of its patrol pecks whoever walks up to it. Approach while it is in the far half,
+   // A reach patrol at the near end of its lane strikes whoever walks up to it. Approach while it is in the far half,
    // whatever moment the route reaches it (the timed steps before it decide that).
-   if(e.kind==='moa')yield* c.until(()=>e.group.position.x>(e.x0+e.x1)/2,{},{label:`${name} turns away`,limit:600});
+   if(e.kind==='striker')yield* c.until(()=>e.group.position.x>(e.x0+e.x1)/2,{},{label:`${name} turns away`,limit:600});
    yield* c.enemy(e,name);
   }
  };
@@ -97,7 +97,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* hit('First root offering');yield* walk(17.2,1);yield* hop(24.4,2.6,'rising root tooth');
    yield* walk(28.2,2.6);yield* hop(36.5,1.2,'falling root tooth');yield* hit('Low root offering');
    yield* walk(41.2,1.2);yield* hop(50.5,3,'long rising root gap');yield* fight(56,'read the first crab');
-   yield* walk(61.1,3);yield* hop(69.5,3,'Bristle landing');yield* fight(77,'spin the Bristleback');
+   yield* walk(61.1,3);yield* hop(69.5,3,'Bristle landing');yield* fight(77,'spin the spin-only walker');
    yield* bridge(87,'first split timber gate');yield* checkpoint(105);
   }else if(section===1){
    yield* walk(120.4,3,'read the nitro');yield* hop(127.5,3,'clear the nitro without spinning');
@@ -107,12 +107,12 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* hop(192,8,'second falling lintel');yield* hop(200,6.5,'third falling lintel');yield* hop(207,5,'falling lintel exit');
    yield* checkpoint(221);
   }else if(section===2){
-   yield* hit('Mossback stair supplies');yield* walk(245,5);yield* hop(253.2,6.2,'lower Mossback stair');
-   yield* fight(258,'lower Mossback stomp');yield* walk(263,6.2);yield* hop(271.4,8,'frog stair arrival');
-   yield* fight(276,'read the Spring Frog');yield* walk(281,8);yield* hop(290.5,9.4,'upper Mossback stair');
-   yield* fight(295,'upper Mossback stomp');yield* walk(299,9.4);yield* hop(309.5,8.2,'Watcher stair descent');
-   yield* fight(317,'spin the Watcher');yield* walk(324,8.2);yield* hop(332.5,7,'Mossback refuge');
-   yield* hit('Watcher landing reward');yield* checkpoint(343);
+   yield* hit('Mobile spring stair supplies');yield* walk(245,5);yield* hop(253.2,6.2,'lower Mobile spring stair');
+   yield* fight(258,'lower Mobile spring stomp');yield* walk(263,6.2);yield* hop(271.4,8,'walker stair arrival');
+   yield* fight(276,'read the walker');yield* walk(281,8);yield* hop(290.5,9.4,'upper Mobile spring stair');
+   yield* fight(295,'upper Mobile spring stomp');yield* walk(299,9.4);yield* hop(309.5,8.2,'Aerial crossing stair descent');
+   yield* fight(317,'spin the Aerial crossing');yield* walk(324,8.2);yield* hop(332.5,7,'Mobile spring refuge');
+   yield* hit('Aerial crossing landing reward');yield* checkpoint(343);
   }else if(section===3){
    yield* fight(362,'read the counterweight whirler');yield* walk(372.6,7,'ferry takeoff');const ferry=l.movers[0],lift=l.movers[1];
    yield* c.until(()=>ferry.mesh.position.x<379.5&&ferry.lastDelta.x>=0,{}, {label:'wait for returning counterweight ferry',limit:1000});
@@ -147,11 +147,11 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* c.until(()=>!p.freeSkate&&Math.abs(p.speed)<.08,{grabHeld:true},{label:'brake beyond the descending rail',limit:240});
    yield* c.stepFor(18);yield* checkpoint(709);
   }else if(section===6){
-   yield* fight(723,'orchard Bristleback');yield* walk(733,8);yield* hop(741.4,9.2,'orchard frog branch');
-   yield* fight(747,'orchard Spring Frog');yield* walk(753,9.2);yield* hop(761.5,7.5,'orchard watcher branch');
-   yield* fight(768,'orchard Violet Watcher');yield* walk(773,7.5);yield* hop(781.5,8.5,'orchard shell branch');
-   yield* fight(787,'orchard Mossback');yield* walk(793,8.5);yield* hop(802.6,6,'bull arena arrival');
-   yield* fight(816,'bait the Russet Bull and punish recovery');yield* hit('Bull refuge offering');yield* checkpoint(835);
+   yield* fight(723,'orchard spin-only walker');yield* walk(733,8);yield* hop(741.4,9.2,'orchard walker branch');
+   yield* fight(747,'orchard walker');yield* walk(753,9.2);yield* hop(761.5,7.5,'orchard crossing branch');
+   yield* fight(768,'orchard Aerial crossing');yield* walk(773,7.5);yield* hop(781.5,8.5,'orchard shell branch');
+   yield* fight(787,'orchard Mobile spring');yield* walk(793,8.5);yield* hop(802.6,6,'pursuit arrival');
+   yield* fight(816,'bait the pursuer and punish recovery');yield* hit('Pursuer refuge offering');yield* checkpoint(835);
   }else if(section===7){
    yield* walk(856,6,'read the lantern fire mouth');
    yield* c.until(()=>{const q=(l.time+.15)%4.5;return q<.3;},{},{label:'fresh cool fire-mouth window',limit:600});
@@ -175,7 +175,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* windBell(963,10);yield* walk(971,10);yield* hop(979.2,11,'first wind-bell tooth');
    yield* walk(984,11);yield* hop(991.9,12,'second wind-bell tooth');yield* windBell(995,12,1.8);
    yield* walk(998,12);yield* hop(1006.3,13,'third wind-bell tooth');yield* walk(1011,13);yield* hop(1018.9,14,'crown wind-bell tooth');
-   yield* windBell(1022,14,1.8);yield* walk(1025,14);yield* hop(1034.3,13,'wind-bell refuge');yield* fight(1043,'bell keeper Moa');yield* checkpoint(1055);
+   yield* windBell(1022,14,1.8);yield* walk(1025,14);yield* hop(1034.3,13,'wind-bell refuge');yield* fight(1043,'bell keeper reach patrol');yield* checkpoint(1055);
   }else if(section===9){
    if(!resumeAfterBonus){
    yield* walk(1062.7,13,'sunken court descent');yield* hop(1068,10,'drop into the sunken court',{double:false});yield* hit('Sunken masonry seal');
@@ -192,7 +192,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* hop(1171.3,8,'sunken ferry receiver');yield* hit('Crown guardian supplies');yield* checkpoint(1181);
   }else if(section===10){
    yield* c.bounce(c.crateNamed('Lower crown arrow'),[1210,15,0],'lower crown ascent',{double:true});
-   yield* c.bounce(c.crateNamed('Upper crown arrow'),[1230,22,0],'upper crown ascent',{double:true});yield* fight(1236,'crown Violet Watcher');
+   yield* c.bounce(c.crateNamed('Upper crown arrow'),[1230,22,0],'upper crown ascent',{double:true});yield* fight(1236,'crown Aerial crossing');
    yield* walk(1241,22);yield* hop(1249,23.5,'narrow crown tooth');yield* walk(1254,23.5);yield* hop(1262,25,'highest crown tooth');
    yield* hit('Crown summit offering');yield* walk(1270,25);yield* hop(1279.3,24,'last gate refuge');yield* checkpoint(1286);
   }else if(section===11){

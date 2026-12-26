@@ -21,7 +21,7 @@ export function arrangeHauntedCrates(data:CustomLevelData):void {
   for(let tier=0;tier<count;tier++)data.components.push({t:'crate',p:[p[0],p[1]+tier*1.152,p[2]],kind:tier?'wood':kind,
    grp:9500+section,nm:`HAUNTED / ${jobs[section]} / ${cluster+1}${tier?` · upper ${tier}`:''}`});
  }
- for(const c of data.components)if(c.t==='enemy'&&(c.foe==='moa'||c.foe==='spiker')){c.foe='grunt';c.nm='Castle guardian · spin or pass outside';}
+ for(const c of data.components)if(c.t==='enemy'&&(c.foe==='striker'||c.foe==='spiker')){c.foe='grunt';c.nm='Castle guardian · spin or pass outside';}
  data.groups=[...(data.groups??[]),...jobs.map((nm,i)=>({id:9500+i,nm:'Haunted cargo · '+nm}))];
  data.crateLayoutRevision=1;
 }

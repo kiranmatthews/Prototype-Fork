@@ -63,7 +63,8 @@ export function stepLeaper(e: Enemy, dt: number): void {
   }
   e.group.rotation.y = e.axis === 'z' ? (e.dir > 0 ? 0 : Math.PI) : e.dir * Math.PI / 2;
   const out = e.state === 'leap';
-  e.spinKill = e.meleeKill = out;
+  e.spinKill = out;
+  e.meleeKill = false;
   e.stompKill = out && e.vy < LEAPER.back;
   e.touchHurt = out;
 }

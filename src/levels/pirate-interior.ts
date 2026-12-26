@@ -113,7 +113,7 @@ block('stern port battlement', [-4,14.4,-330], 6.5,7.5,5,grey,chamfer(6.5,7.5,.9
 enemy('stern crab beyond touchdown', [-4,14.4,-332.2], 'grunt',1.3,1.3);
 block('stern cross-deck', [2.5,15.2,-340.7], 7.4,7.4,5.5,grey,
   [[-3.7,3.7],[1.7,3.7],[3.7,1.7],[3.7,-3.7],[-3.7,-3.7]]);
-enemy('stern hopper on the far right', [4.1,15.2,-342.3], 'hopper',.55,1.1);
+enemy('stern walker on the far right', [4.1,15.2,-342.3], 'grunt',.55,1.1);
 block('high keystone', [-2,16,-351.1], 5.8,6.5,6,grey,chamfer(5.8,6.5,1));
 block('midships muster', [0,16,-362.6], 12,12,6,rest,chamfer(12,12,1));
 fruit([-2,13.4,-321],[-4.7,14.4,-328],4,1.1);
@@ -160,7 +160,7 @@ block('starboard shelf',[5,21.2,-481],5.5,7,6,raised,chamfer(5.5,7,.7));
 crate([-5.7,21.2,-482.2],'wood');
 enemy('turtle on the alternate high shelf',[5.5,21.2,-482],'turtle',.45,.7);
 block('high cargo diamond',[0,22,-492],7.5,8,8,grey,chamfer(7.5,8,1.6));
-enemy('hopper beyond the diamond landing',[1.8,22,-493.6],'hopper',.45,1);
+enemy('walker beyond the diamond landing',[1.8,22,-493.6],'grunt',.45,1);
 block('descending starboard shelf',[4,20.8,-503.5],6,8.5,7,grey,chamfer(6,8.5,.8));
 block('balance works refuge',[0,19.4,-516.5],10,10,7,rest,chamfer(10,10,1));
 checkpoint([2.7,19.4,-516.5],'09 · balancing cargo');
@@ -212,7 +212,7 @@ checkpoint([46,19.6,-616.5],'12 · broadside hoist');
 add({t:'mover',p:[58,19.6,-618],s:[6,.8,6],axis:'y',amp:2.5,speed:.65,phase:.7,
   tex:'checker',color:'#879fb1',grp:5,nm:'Wreck broadside · rising cargo lift'});
 block('broadside high landing',[70,21,-618],9.5,7,8,raised,chamfer(9.5,7,1));
-enemy('broadside hopper guards the far ledge',[72.3,21,-618.7],'hopper',.45,1);
+enemy('broadside walker guards the far ledge',[72.3,21,-618.7],'grunt',.45,1);
 for(const [i,x,y,w] of [[0,82,20.3,6],[1,92,19.5,6]])
   add({t:'crumble',p:[x,y,-618],s:[w,.8,6],shake:1.5,speed:24,
     tex:'checker',color:'#c1afa0',grp:5,nm:`Wreck broadside · dropping stair ${i+1}`});

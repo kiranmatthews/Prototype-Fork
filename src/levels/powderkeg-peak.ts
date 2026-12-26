@@ -106,7 +106,7 @@ const TERRACES: Terrace[] = [
   { a: 105, b: 113.4, y: 5, ice: true, nm: 'Ice shelf above the second crevasse' },
   { a: 113.4, b: 116, y: 5, nm: 'Snow lip of the ice shelf: firm footing for the take-off' },
   { a: 119, b: 131, y: 5, nm: 'Powder landing' },
-  { a: 137, b: 151, y: 7, nm: 'Bristleback shelf' },
+  { a: 137, b: 151, y: 7, nm: 'Spin-only walker shelf' },
   { a: 153.8, b: 157.3, y: 7.5, x: 0, w: 5, nm: 'First pillar' },
   { a: 160.3, b: 163.8, y: 8, x: 0, w: 5, nm: 'Second pillar' },
   { a: 167, b: 171, y: 8.5, x: 0, w: 6, nm: 'Third pillar' },
@@ -115,7 +115,7 @@ const TERRACES: Terrace[] = [
 const RAMPS: { a: number; b: number; y0: number; y1: number; w: number; nm: string }[] = [
   { a: 14, b: 20, y0: 0, y1: 1.6, w: 12, nm: 'Yard ramp' },
   { a: 99, b: 105, y0: 2.5, y1: 5, w: 8, nm: 'Drift ramp to the ice shelf' },
-  { a: 131, b: 137, y0: 5, y1: 7, w: 8, nm: 'Drift ramp to the bristleback shelf' },
+  { a: 131, b: 137, y0: 5, y1: 7, w: 8, nm: 'Drift ramp to the spin-only walker shelf' },
   { a: 184, b: 189, y0: 9.4, y1: CREST_Y, w: 8, nm: 'Last rise to the crest' },
 ];
 /** Open ground in the gully: [from, to, floor it interrupts]. Each gets a kill sheet and a blue-black floor. */
@@ -198,7 +198,7 @@ stack(3.8, 2.5, -95, ['wood', 'wood', 'wood'], 'Stack on the first landing (mark
 fruitLine([0, 2.5, -99.6], [0, 5, -105], 4); fruitLine([0, 5, -107], [0, 5, -113], 4); fruitLine([0, 5, -115.6], [0, 5, -119.4], 5, 1.7);
 rowOf(3.6, 5, -127, ['tnt', 'wood'], 'TNT with one box beside it on the powder landing (debut: the whole west half is the refuge)');
 fruitLine([0, 5, -131.6], [0, 7, -137], 4);
-foe('spiker', 0, 7, -141.5, 3, 2.5, 'Bristleback, alone on a wide shelf (debut: do not stomp; seven clear metres between its beat and the pillar field)');
+foe('spiker', 0, 7, -141.5, 3, 2.5, 'Spin-only walker, alone on a wide shelf (debut: do not stomp; seven clear metres between its beat and the pillar field)');
 stack(-4.2, 7, -148.6, ['wood', 'wood'], 'Stack before the pillar field');
 fruitLine([0, 7, -150.6], [0, 7.5, -154.4], 4, 1.4); fruitLine([0, 7.5, -157], [0, 8, -160.8], 4, 1.4); fruitLine([0, 8, -163.5], [0, 8.5, -167.4], 4, 1.4);
 foe('grunt', 0, 8.5, -169.2, 1.5, 1.6, 'Snow crab on the third pillar (occupied landing: spin as you land)');
@@ -398,7 +398,7 @@ runFruit(RUN1, 538, 554, 0, 0, 3);
 runFruit(RUN2, 6, 30, 0, 0, 5);
 runRail(RUN2, 52, 84, 3.2, .6, 'Ridge fence rail');
 runFruit(RUN2, 54, 82, 3.2, 3.2, 6);
-foe('floater', on(RUN2, 68, 3.2)[0], on(RUN2, 68, 3.2)[1], on(RUN2, 68, 3.2)[2], 8, 3, 'Watcher over the ridge rail (spin from the grind)');
+foe('airlane', on(RUN2, 68, 3.2)[0], on(RUN2, 68, 3.2)[1], on(RUN2, 68, 3.2)[2], 8, 3, 'Aerial crossing over the ridge rail (spin from the grind)');
 runFruit(RUN2, 92, 104, 3.2, 3.2, 3);
 runStack(RUN2, 110, 3.2, ['wood', 'wood', 'wood'], 'Tall stack beyond the ridge rail, where the face has given the board its speed');
 runFruit(RUN2, 117, 136, 3.2, -2.4, 4);
@@ -427,7 +427,7 @@ stack(FINISH[0] - 4.6, FINISH[1], FINISH[2] + 8, ['wood', 'wood'], 'Works yard s
 // ───────────────────────────── The tarn and the hoist ─────────────────────────────
 add({ t: 'platform', p: [0, TARN_Y - .13, -582], s: [34, .3, 22], pts: [[-17, -11, 9], [17, -11, 9], [17, 11, 9], [-17, 11, 9]], tex: 'ice', color: ICE, slip: true, edgeGrinding: false, grp: G.ground, nm: 'Tarn ice' });
 for (const dx of [0, CR]) rowOf(-.48 + dx, TARN_Y + .17, -581.5, ['wood', 'wood'], 'Block in the middle of the tarn ice (slide and spin)', true);
-foe('floater', 5.5, TARN_Y, -596.5, 3.5, 2, 'Watcher over the north shore by the hoist (debut on foot, on firm snow with room: spin, never stomp)');
+foe('airlane', 5.5, TARN_Y, -596.5, 3.5, 2, 'Aerial crossing over the north shore by the hoist (debut on foot, on firm snow with room: spin, never stomp)');
 const ROW_A = -606, ROW_B = -614, A0_Y = 6;
 block(-6, -.4, ROW_A - 2, ROW_A + 3.6, TARN_Y - .62, 1.2, 'Hoist pit floor: nothing to fall into under a risen deck', { tex: 'plank', color: '#8d6c46', edgeGrinding: false });
 // East of the shaft, south of the landing's column, there is no ground at all: the tower is boarded up on that side, top to bottom.
@@ -440,7 +440,7 @@ add({ t: 'mover', p: [-3, r3((TARN_Y + A0_Y) / 2), ROW_A + 1], s: [4, .6, 4], ax
 interface Ledge { x0: number; x1: number; y: number; ice?: boolean; crumble?: boolean; /** A shelf pinned to the wall rather than a column from the floor. */ shelf?: boolean; nm: string; }
 const ROW_A_LEDGES: Ledge[] = [
   { x0: -1, x1: 26, y: 6, nm: 'Hoist landing and the first stamper' },
-  { x0: 28.6, x1: 38, y: 7, nm: 'Bristleback ledge' },
+  { x0: 28.6, x1: 38, y: 7, nm: 'Spin-only walker ledge' },
   { x0: 41, x1: 44.5, y: 8, nm: 'Lone pillar' },
   { x0: 47.7, x1: 66, y: 9, nm: 'Stamper gallery' },
   { x0: 66, x1: 69, y: 9, crumble: true, nm: 'Rotten ice plank (debut: level with both banks)' },
@@ -453,7 +453,7 @@ const ROW_A_LEDGES: Ledge[] = [
 const B0_Y = 19;
 const ROW_B_LEDGES: Ledge[] = [
   { x0: 66.6, x1: 80, y: B0_Y, ice: true, nm: 'Glazed gallery under the stamper' },
-  { x0: 57.6, x1: 64, y: 19.8, nm: 'Bristleback pillar: its near four metres are clear to land on' },
+  { x0: 57.6, x1: 64, y: 19.8, nm: 'Spin-only walker pillar: its near four metres are clear to land on' },
   { x0: 53.3, x1: 56.3, y: 20.2, crumble: true, nm: 'Rotten shelf one' },
   { x0: 48.8, x1: 51.8, y: 20.7, crumble: true, nm: 'Rotten shelf two' },
   { x0: 44.3, x1: 47.3, y: 21.2, crumble: true, nm: 'Rotten shelf three' },
@@ -558,7 +558,7 @@ groups.push({ id: SWITCH, nm: 'Switch bridge over the long gap: outlines until t
 rowOf(8, 6, ROW_A, ['wood', 'wood'], 'Pair on the hoist landing (open the row)'); crate(8.96, 6 + CR, ROW_A, 'wood', 'On the hoist landing pair');
 stamper(17, 6, ROW_A, 0, 'Ice stamper over solid ledge (debut: eleven metres of floor to watch a full cycle from)');
 fruitLine([25.6, 6, ROW_A], [29, 7, ROW_A], 3, 1.2);
-foe('spiker', 35.2, 7, ROW_A, 1.8, 2, 'Bristleback patrolling the take-off (the landing end of its ledge stays clear)');
+foe('spiker', 35.2, 7, ROW_A, 1.8, 2, 'Spin-only walker patrolling the take-off (the landing end of its ledge stays clear)');
 fruitLine([37.6, 7, ROW_A], [41.4, 8, ROW_A], 3, 1.3);
 crate(42.75, 8 + 2.3, ROW_A, 'wood', 'Over the lone pillar (marks the landing; a jump collects it)');
 fruitLine([44.2, 8, ROW_A], [48.1, 9, ROW_A], 3, 1.3);
@@ -574,9 +574,9 @@ stack(100.2, 14.6, ROW_A, ['wood', 'wood'], 'At the dead end of the second buttr
 fruitLine([88.6, B0_Y, ROW_A - .6], [88.6, B0_Y, ROW_A - 2.6], 2); fruitLine([87.4, B0_Y, ROW_A - 5.6], [85.6, B0_Y, ROW_B + 1], 2); fruitLine([83.6, B0_Y, ROW_B + .4], [81, B0_Y, ROW_B], 2);
 stamper(75.5, B0_Y, ROW_B, 2, 'Stamper over glazed ice (invert: you cannot stop under it, so wait on the dry landing and run)', { cycle: 4 });
 rowOf(67.9, B0_Y, ROW_B - 1.4, ['wood', 'wood'], 'On the ice by the far lip, against the wall (bait: the slide carries you at the gap)');
-// A full running jump off the ice comes down at x 62.2; the bristleback keeps to the last metre and a half of the pillar,
+// A full running jump off the ice comes down at x 62.2; the spin-only walker keeps to the last metre and a half of the pillar,
 // 2.6 m further on, so even that landing has room to stop or spin in. (It used to land a hand's width from its spines.)
-foe('spiker', 58.3, 19.8, ROW_B, .15, 1.2, 'Bristleback at the far end of the landing pillar: any jump off the ice lands clear of it');
+foe('spiker', 58.3, 19.8, ROW_B, .15, 1.2, 'Spin-only walker at the far end of the landing pillar: any jump off the ice lands clear of it');
 stack(23.8, 22.6, ROW_B - 1.4, ['wood', 'wood'], 'Stack at the end of the bridge, before the twin stampers');
 rowOf(34.55, 21.8, ROW_B - 1.4, ['nitro', 'life', 'nitro'], 'Life framed by Nitro against the wall, six metres past the landing: only from above');
 crate(30.2, 21.8, ROW_B - 1.4, 'bang', 'Switch by the lip, against the wall, three clear metres from the Nitro: it builds the crate bridge', { grp: SWITCH });
@@ -612,7 +612,7 @@ const ADIT: Shelf[] = [
   { x0: 26.2, x1: 29.2, y: 1.6, crumble: true, nm: 'Rotten shelf, first' },
   { x0: 31, x1: 34, y: 2.2, crumble: true, nm: 'Rotten shelf, second' },
   { x0: 35.8, x1: 54.6, y: 2.8, nm: 'Quick stamper gallery: sound floor to read it from, and a run-up beyond it' },
-  { x0: 58.6, x1: 63.6, y: 3.6, nm: 'Bristleback pillar past the wide gap' },
+  { x0: 58.6, x1: 63.6, y: 3.6, nm: 'Spin-only walker pillar past the wide gap' },
   { x0: 66.6, x1: 74.2, y: 4.4, nm: 'Arrow floor' },
   { x0: 74.7, x1: 86, y: GEM_Y, nm: 'Gem shelf' },
 ];
@@ -670,7 +670,7 @@ stamper(CAVE_X + 41.3, 2.8, CAVE_Z, 0, 'Quick stamper, first: four metres of sou
 // Against the wall: in the lane it left less than a body's width to either stamper, and standing beside it was fatal.
 crate(CAVE_X + 44.3, 2.8, CAVE_Z - 1.4, 'wood', 'In the pocket between the quick stampers, against the wall (the pocket itself stays three clear metres)');
 stamper(CAVE_X + 47.3, 2.8, CAVE_Z, 1.3, 'Quick stamper, second: half a cycle off, with six metres of floor beyond it for the run-up', { cycle: 2.6 });
-foe('spiker', CAVE_X + 62.6, 3.6, CAVE_Z, .35, 1.4, 'Bristleback on the far two metres of the pillar past the wide gap (the near three are the landing: arrive spinning)');
+foe('spiker', CAVE_X + 62.6, 3.6, CAVE_Z, .35, 1.4, 'Spin-only walker on the far two metres of the pillar past the wide gap (the near three are the landing: arrive spinning)');
 rowOf(CAVE_X + 67.6, 4.4, CAVE_Z - 1.4, ['wood', 'wood'], 'Pair on the arrow floor, against the wall (rest before the climb)');
 crate(CAVE_X + 73.2, 4.4, CAVE_Z, 'metalbounce', 'Steel arrow to the gem shelf (it cannot be spent, and no box stands near enough to stand in for it)');
 stack(CAVE_X + 81, GEM_Y, CAVE_Z - 1.4, ['wood', 'wood', 'life'], 'Tower on the gem shelf: the life on top');

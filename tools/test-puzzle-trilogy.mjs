@@ -43,7 +43,7 @@ export async function runTrilogyChecks({journey=true}={}) {
         r.l.update(r.dt);
         if(frame%15)continue;
         for(const enemy of r.l.enemies) {
-          if(['hopper','floater'].includes(enemy.kind))continue;
+          if(enemy.kind==='airlane')continue;
           probe.set(enemy.group.position.clone().setY(enemy.baseY+2),down);probe.far=4;
           const hit=probe.intersectObjects(r.l.groundMeshes,false)[0];
           assert.ok(hit&&Math.abs(hit.point.y-enemy.baseY)<.1,`${id} ${enemy.kind} patrol is unsupported`);probes++;

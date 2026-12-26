@@ -199,7 +199,7 @@ const plans = [
   ],
   [
     'enemy',
-    'Nine base kinds in 29–31. Test the guardian substitution in its original level.',
+    'Use the action stations and the training wharf.',
   ],
   [
     'crusher stone firetiki thorn torch',
@@ -229,7 +229,7 @@ const plans = [
   ],
   ['returnportal', 'Cross the ring. Check the teleport and verify only one portal request.'],
   [
-    'angryball grindosaurus',
+    'grindosaurus',
     'Use Side Platform Lab for moving hazards and spine rail contacts. No dedicated creature voice.',
   ],
 ];

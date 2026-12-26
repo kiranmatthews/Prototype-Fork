@@ -1443,19 +1443,6 @@
       "sourceSha256": "1a477e45a895b956e4a888f5e37ac360b5d69a4398db0453356e0f0f9b8988a0"
     },
     {
-      "width": 1024,
-      "height": 1024,
-      "lossless": false,
-      "quality": 85,
-      "psnr": 40.57532381154813,
-      "p99": 8,
-      "max": 25,
-      "meanAbs": 1.645734469095866,
-      "sha256": "40b76bd9e7fa0acaf18dda8257bf6ad6aa2132febeb9c2ffa88537d7326abf8b",
-      "bytes": 89122,
-      "sourceSha256": "aaa3c754a060d531fd39569e9a5c4acacb2d268b4948aa4b614ae66c9cbc2076"
-    },
-    {
       "width": 256,
       "height": 256,
       "lossless": true,
@@ -2899,19 +2886,6 @@
       "sha256": "924a1c9504c1f823defaeec887bcd29cadffca3c78b40f44b5d82b6dace49e50",
       "bytes": 343292,
       "sourceSha256": "f68d97d6cd8109a1bef1f01f358633174ed32f8248ffe6a10c54592ad9395997"
-    },
-    {
-      "width": 2048,
-      "height": 2048,
-      "lossless": false,
-      "quality": 90,
-      "psnr": 40.617264062552785,
-      "p99": 8.0,
-      "max": 25,
-      "meanAbs": 1.694014549255371,
-      "sha256": "929d54fab95cbf7775a301a0a5c3a5445a51eaea2876b2bf138565f6e0519acc",
-      "bytes": 643990,
-      "sourceSha256": "076ca9f2c2684216e0215b6d47d94a770adb7b412a12ab1268a1f3c0cf147b81"
     },
     {
       "width": 512,
@@ -7473,28 +7447,6 @@
           "index": 2,
           "sourceSha256": "1559bfecab5a60e119c3ed543368d1742e70a964a9d3039347c0d3b9257731a6",
           "sha256": "04f5b97c49106267324c89fe0b94260a452d2b5eb613264e19d7469a0ebe3ee3"
-        }
-      ]
-    },
-    {
-      "file": "enemies/charger.glb",
-      "sourceSha256": "db3e62a7bbd7a54c3351278dc9a8d3aa41099a28eccfd9a9a023629a1ae22c54",
-      "images": [
-        {
-          "index": 1,
-          "sourceSha256": "aaa3c754a060d531fd39569e9a5c4acacb2d268b4948aa4b614ae66c9cbc2076",
-          "sha256": "40b76bd9e7fa0acaf18dda8257bf6ad6aa2132febeb9c2ffa88537d7326abf8b"
-        }
-      ]
-    },
-    {
-      "file": "enemies/crab-stomped.glb",
-      "sourceSha256": "ae351242f672788e7ba14e9febcb3e42f61c504c4af2fc9385c6ba1ccdcd619f",
-      "images": [
-        {
-          "index": 0,
-          "sourceSha256": "076ca9f2c2684216e0215b6d47d94a770adb7b412a12ab1268a1f3c0cf147b81",
-          "sha256": "929d54fab95cbf7775a301a0a5c3a5445a51eaea2876b2bf138565f6e0519acc"
         }
       ]
     },

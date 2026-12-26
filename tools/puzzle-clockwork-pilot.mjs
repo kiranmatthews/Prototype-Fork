@@ -110,7 +110,7 @@ export function* runClockworkJourney(r) {
   yield* phaseCross(0,[103.3,1.6,0],107,[112,1.6,0],'first phase relay');
   yield* phaseCross(1,[115.25,1.6,0],119,[123,2.8,0],'offset phase relay');
   yield* c.checkpoint(126,'bank both timed relays');
-  yield* c.enemy(l.enemies[3],'charger bait and recovery opening');
+  yield* c.enemy(l.enemies[3],'pursuit bait and recovery opening');
   yield* c.walk([144.3,2.8,0],'vertical lift takeoff');
   const lift=l.movers[0];
   yield* c.until(()=>lift.mesh.position.y<3.4,{}, {label:'wait for a low lift receiver',limit:900});
@@ -135,13 +135,13 @@ export function* runClockworkJourney(r) {
   yield* c.hop([173,4,0],'clear the second spent solid switch');
   yield* c.walk([192.5,4,0],'cross second independently wired bridge');
   yield* c.checkpoint(195,'bank before the two-destination launcher');
-  const floater=l.enemies[5];
-  yield* c.walk([floater.x0-2,4,0],'floater jump-spin safe approach');
+  const crossing=l.enemies[5];
+  yield* c.walk([crossing.x0-2,4,0],'crossing jump-spin safe approach');
   yield* c.charge();yield* c.tick({jumpReleased:true});
-  yield* c.until(()=>!floater.alive,()=>({...c.steer([floater.group.position.x,4,0]),
-    spinHeld:c.distance([floater.group.position.x,4,0])<2.2&&p.pos.y>floater.group.position.y-.9}),
+  yield* c.until(()=>!crossing.alive,()=>({...c.steer([crossing.group.position.x,4,0]),
+    spinHeld:c.distance([crossing.group.position.x,4,0])<2.2&&p.pos.y>crossing.group.position.y-.9}),
     {label:'defeat the hovering foe with an airborne spin',limit:150});
-  yield* c.until(()=>p.grounded,()=>c.steer([211,4,0]),{label:'land beyond the defeated floater',limit:180});
+  yield* c.until(()=>p.grounded,()=>c.steer([211,4,0]),{label:'land beyond the defeated crossing',limit:180});
 
   const finalArrow=at(216,4);
   const clearHigh=r.source.components.find(component=>component.nm==='High Nitro clearing perch').p[1]+.3;

@@ -1,71 +1,62 @@
 import { ENEMY_KINDS, type EnemyKind } from './types';
 
 type Movement = 'lane' | 'post' | 'radius' | 'leap' | 'pool';
-type Rig = 'grunt' | 'spiker' | 'turtle' | 'charger' | 'hopper' | 'floater' | 'sentry' | 'spinner'
-  | 'moa-clean' | 'carrier' | 'marlin' | 'tribal-guardian' | '../temple-night/tiki-head';
-
-function foe(name:string, rig:Rig, start:string, movement:Movement, range:number, speed:number, counter:string, timed=false) {
-  return { name, rig, start, movement, range, speed, counter, timed };
+type Rig = 'biped' | 'quadruped' | 'turret' | 'rotor' | 'piston' | 'swimmer' | 'glider';
+export type Attack = 'spin' | 'stomp' | 'slide' | 'slam';
+const all: Attack[] = ['spin','stomp','slide','slam'];
+function role(name:string, rig:Rig, size:[width:number,height:number], start:string,
+    movement:Movement, range:number, speed:number, attacks:Attack[], counter:string, timed=false) {
+  return {name,rig,size,start,movement,range,speed,attacks,counter,timed};
 }
 
-/** One vocabulary for the level loader, placement palette, inspector and motion lab.
- * A role can use a different performance on the same full-resolution provider rig. */
+// Dimensions are metres from the floor to the landing surface. The same values
+// drive the procedural bind mesh, placement presets and gameplay volumes.
+// Attacks describe the default opening. State and facing can close it.
 export const ENEMY_ROSTER = {
-  grunt: foe('Coral Crab', 'grunt', 'patrol', 'lane', 5, 3,
-    'Any attack. Stomp, then spin the flattened crab into a crate.'),
-  spiker: foe('Bristleback', 'spiker', 'patrol', 'lane', 5, 3,
-    'Spin or slide into its flank. The quills punish a stomp.'),
-  turtle: foe('Mossback', 'turtle', 'patrol', 'lane', 4, 2.4,
-    'Any attack flips it. Bounce on the belly or spin the shell away.'),
-  charger: foe('Russet Bull', 'charger', 'patrol', 'lane', 9, 4.5,
-    'Strike before the rush, or step aside and punish the skid.'),
-  hopper: foe('Spring Frog', 'hopper', 'crouch', 'lane', 5, 3.4,
-    'Spin through a hop or land on its back while it crouches.'),
-  floater: foe('Violet Watcher', 'floater', 'hover', 'lane', 5, 3,
-    'Jump-spin the eye or catch it at the bottom of its dive.', true),
-  sentry: foe('Ember Sentry', 'sentry', 'track', 'post', 0, 0,
-    'Move after the lens locks. Crates block the shot. Any hit breaks the turret.', true),
-  spinner: foe('Brass Whirler', 'spinner', 'out', 'post', 0, 0,
-    'Wait for the blades to fold, then hit the hub.', true),
-  moa: foe('Moa', 'moa-clean', 'patrol', 'lane', 3, 1.45,
-    'Dodge the peck. Spin or stomp it while it recovers.'),
-  carrier: foe('Cargo Bot', 'carrier', 'patrol', 'lane', 4, 2,
-    'Break its box first or attack from behind or above. Watch for a lit fuse.'),
-  leaper: foe('Harbour Marlin', 'marlin', 'under', 'leap', 3, 0,
-    'Watch the spout. Spin the fish or land on its back as it turns over.', true),
-  snapper: foe('Reef Snapper', 'grunt', 'watch', 'post', 0, 0,
-    'Raised claws guard the front. Stomp, flank it, or bait the snap and spin.'),
-  ironback: foe('Ironback', 'turtle', 'patrol', 'lane', 3.5, 2.1,
-    'Stomp the shell. A spin makes it tuck in and stop for an easier landing.'),
-  burrower: foe('Sandspine', 'spiker', 'buried', 'post', 0, 0,
-    'Keep off the trembling sand. Slide under the quills after it pops up.'),
-  hunter: foe('Trail Hunter', 'tribal-guardian', 'watch', 'radius', 7, 3.6,
-    'Break sight or bait the committed swipe. Spin, slide or stomp.'),
-  mortar: foe('Cinder Mortar', 'sentry', 'track', 'post', 0, 0,
-    'Leave the marked landing spot. Its lob clears low cover. Hit the gun.', true),
-  diver: foe('Plummet', 'floater', 'perch', 'lane', 4, 2.8,
-    'Sidestep the diving rotor. Stomp or spin the grounded machine.'),
-  sweeper: foe('Razor Reel', 'spinner', 'low', 'lane', 3, 2.1,
-    'Jump the low sweep, duck the high sweep, or attack the folded hub.', true),
-  pouncer: foe('Thunder Toad', 'hopper', 'watch', 'radius', 6, 7.5,
-    'Dodge its landing and jump the shock ring. Spin in flight or stomp it at rest.'),
-  skimmer: foe('Ripplefin', 'marlin', 'swim', 'pool', 3.3, 2.65,
-    'Watch the raised sail. Jump the rush, or spin in the air as it passes.'),
-  shade: foe('Hushwing', 'floater', 'roost', 'radius', 9, 5.5,
-    'It follows when your back is turned. Face it to freeze it, then spin.'),
-  keeper: foe('Ember Idol', '../temple-night/tiki-head', 'watch', 'post', 0, 0,
-    'Spin the ringed shot back. Hit the idol while its eyes go dark.'),
-} as const satisfies Record<EnemyKind, ReturnType<typeof foe>>;
-
-export const ENEMY_NAMES = Object.fromEntries(ENEMY_KINDS.map(kind => [kind, ENEMY_ROSTER[kind].name])) as Readonly<Record<EnemyKind,string>>;
-
-/** Authored as a grunt skin for compatibility with Tribal Run. */
-export const TRIBAL_VARIANT = foe('Tribal Guardian', 'tribal-guardian', 'patrol', 'lane', 2, 2.4,
-  'Spin, slide or stomp. Watch the planted turn at each end.');
+  grunt:role('Walker','biped',[1.22,1.1],'patrol','lane',5,3,all,
+    'Crosses a fixed lane. Any attack works. Stomp for height or spin into the next target.'),
+  spiker:role('Walker · spin only','quadruped',[1.24,1.12],'patrol','lane',4,2.6,['spin'],
+    'Spin from the side. The spikes punish landings, even during a spin. Sliding into the feet hurts.'),
+  stompOnly:role('Walker · stomp only','quadruped',[1.36,1.18],'patrol','lane',3.5,2.1,['stomp'],
+    'Spin to stop it briefly, then land on the pad. Side hits and ground shock do no damage.'),
+  slider:role('Walker · slide only','biped',[1.1,1.8],'patrol','lane',3,1.8,['slide'],
+    'Slide through the exposed legs. The upper armour rejects spins and punishes landings.'),
+  turtle:role('Mobile spring','quadruped',[1.3,.9],'patrol','lane',4,2.4,all,
+    'Any hit leaves a spring. Bounce repeatedly or launch the spring with another spin.'),
+  airlane:role('Aerial crossing','glider',[1.18,.68],'patrol','lane',4,3.1,['spin','stomp'],
+    'Crosses at a fixed height. Run below, jump-spin, or use the top to chain a second jump.'),
+  guard:role('Directional guard','biped',[1.36,1.65],'watch','post',0,0,all,
+    'Bait the shield thrust. Flank after the turn locks, stomp from above or hit during recovery.'),
+  shover:role('Shove · no damage','biped',[1.2,1.67],'watch','post',0,0,all,
+    'Plants both feet and pushes once. Dodge sideways or interrupt. Only the landing can cost a life.'),
+  striker:role('Reach patrol','biped',[1.22,2.06],'patrol','lane',3,1.65,all,
+    'Patrols until approached. Back out of the long punch, duck the fist or attack the open body.'),
+  hunter:role('Pursue and strike','biped',[1.14,1.86],'watch','radius',7,3.6,all,
+    'Follows within its leash. Break sight to shake it or sidestep its committed lunge. The fist is dangerous.'),
+  burrower:role('Ground ambush','piston',[1.28,1.58],'buried','post',0,0,['slide'],
+    'Clear the shaking floor. Slide through the base once fully extended, before it sinks.'),
+  dropper:role('Vertical trap','piston',[1.44,1.35],'raised','post',0,0,all,
+    'Cross its fixed footprint to trigger a drop. Reverse out, then hit the grounded block before it retracts.'),
+  sentry:role('Direct fire','turret',[1.12,1.22],'track','post',0,0,all,
+    'Tracks a visible target, then freezes its aim. Break sight behind cover or change direction after lock.',true),
+  burst:role('Burst fire','turret',[1.24,1.36],'track','post',0,0,all,
+    'Fires three shots down one locked line. Stay out of that line until the last shot, then close in.',true),
+  mortar:role('Indirect fire','turret',[1.4,1.52],'track','post',0,0,all,
+    'Leads your movement and lobs over low cover. Leave the marked impact or rush inside its minimum range.',true),
+  pulse:role('Ground wave','piston',[1.18,1.21],'idle','post',0,0,all,
+    'The piston compresses before a low ring expands. Jump across the front into the safe centre. Strike between waves.',true),
+  spinner:role('Timed denial','rotor',[1.06,1.16],'out','post',0,0,all,
+    'Wait for the arms to retract, then hit the hub. The extension tell marks the end of the opening.',true),
+  sweeper:role('Alternating sweep','rotor',[.92,.96],'low','lane',3,2.1,all,
+    'Jump the low pass, crouch under the high pass. Hit the folded hub as it changes height.',true),
+  carrier:role('Crate carrier','biped',[1,1.48],'patrol','lane',4,2,all,
+    'Attack the rear or top. Breaking the shield pushes it back. Ride spring cargo or bait a lit fuse.'),
+  leaper:role('Timed breach','swimmer',[.85,.85],'under','leap',3,0,['spin','stomp'],
+    'The spout warns of a vertical crossing. Spin in flight or land on the back as it turns down.',true),
+  skimmer:role('Surface intercept','swimmer',[.98,.88],'swim','pool',3.3,2.65,['spin'],
+    'Circles a pool. When it rises, move off the locked rush line or jump-spin its back.'),
+} satisfies Record<EnemyKind,ReturnType<typeof role>>;
+export const ENEMY_NAMES = Object.fromEntries(ENEMY_KINDS.map(k=>[k,ENEMY_ROSTER[k].name])) as Record<EnemyKind,string>;
 export const BOARD_OPPONENTS = {
-  grindosaurus: {name:'Grindosaurus', counter:'Grind from one end of its spine to the other. Stay off the shell.'},
-  angryball: {name:'Angry Ball', counter:'It brakes before turning. Spin, slide or jump onto its crown.'},
+  grindosaurus:{name:'Moving grind rail',counter:'Grind the full length. Stay clear of the body below the rail.'},
 } as const;
-export function enemyThumbnail(kind:EnemyKind | keyof typeof BOARD_OPPONENTS, guardian=false):string {
-  return `${import.meta.env.BASE_URL}enemies/icons/${guardian?'guardian':kind==='moa'?'moa-clean':kind}.png`;
-}

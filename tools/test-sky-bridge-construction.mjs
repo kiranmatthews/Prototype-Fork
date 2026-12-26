@@ -47,7 +47,7 @@ await withBlockworksRuntime(async r=>{
  assert.equal(deep.filter(c=>c.p[1]<=-100).length,13);
  assert.equal(source.components.filter(c=>c.dkind==='coastarch').length,4);
  assert.equal(l.enemies.length,4);assert.equal(new Set(l.enemies.map(e=>e.kind)).size,4);
- for(const e of l.enemies)if(e.kind!=='floater')for(let i=0;i<=24;i++){
+ for(const e of l.enemies)if(e.kind!=='airlane')for(let i=0;i<=24;i++){
   const x=e.x0+(e.x1-e.x0)*i/24,z=e.group.position.z;
   ray.set(new THREE.Vector3(x,3,z),down);const hit=ray.intersectObjects(l.groundMeshes,false)[0];
   assert.ok(hit&&Math.abs(hit.point.y-e.baseY)<.1,'enemy patrol has unsupported feet');

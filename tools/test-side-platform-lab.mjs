@@ -18,7 +18,7 @@
 //     for was DONE there: the pool swum, the steel arrow's held bounce taken, the TNT's four
 //     neighbours gone and every nitro cleared by the green !, both leaves spun down, both rotten
 //     boards shaken, four ropes swung on, the wheel ridden under, the springboard's bounce
-//     taken, the bull and the bird beaten, orbs fired and the turret beaten, both
+//     taken, the pursuer and the bird beaten, orbs fired and the turret beaten, both
 //     ropes ground, the pad's 22 m/s reached and the wall of boxes ridden through, the ferrying
 //     rail ground, the kickflip opening the gate and the heelflip making the rail real, the
 //     spine's back ground, the ball beaten, three panes broken and the board taken away, and in
@@ -29,7 +29,7 @@
 //     clock run on by other amounts, so that each is met at other points of its round;
 //   · THE HAZARDS ARE HAZARDS: a player who only holds right dies at the kicker's gap, the lethal
 //     water, a nitro, the second rope swing's pit, the wheel's pit, a pendulum, the rolling stone,
-//     the fire, the first thorns and in the turret's corridor; stood on the bull's floor he is
+//     the fire, the first thorns and in the turret's corridor; stood on the pursuer's floor he is
 //     run down; and the turret fires at a body in the open of its corridor, but not at one behind
 //     the steel, in a hole, or at the next station's checkpoint;
 //   · THE WHOLE COURSE, spawn to gate, is finished in one run without a death, visiting the
@@ -112,9 +112,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   for (const kind of ['wood', 'bouncy', 'metalbounce', 'metal', 'nitro', 'tnt', 'life', 'multihit', 'bang', 'nitrobang', 'empty'])
     assert.ok(crateKinds.has(kind), `the crate kind "${kind}" is in one of the two labs`);
   const foeKinds = new Set([...kindsOf(parts, 'enemy', 'foe'), ...kindsOf(pipeParts, 'enemy', 'foe')]);
-  for (const foe of ['grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa'])
+  for (const foe of ['grunt', 'spiker', 'turtle', 'hunter', 'shover', 'airlane', 'sentry', 'spinner', 'striker'])
     assert.ok(foeKinds.has(foe), `the enemy "${foe}" is in one of the two labs`);
-  assert.deepEqual([...kindsOf(parts, 'enemy', 'foe')].sort(), ['charger', 'moa', 'sentry'], 'this lab has the three enemies the other lacks');
+  assert.deepEqual([...kindsOf(parts, 'enemy', 'foe')].sort(), ['hunter', 'sentry', 'shover', 'striker'], 'this lab has the four enemies the other lacks');
   // what makes an object a different object is often a field, not a type: each of these is on this course
   const has = (label, test) => assert.ok(parts.some(test), `this lab carries ${label}`);
   has('a ramp that rises east and one that falls east', c => c.t === 'ramp' && c.yaw === -90);
@@ -160,7 +160,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   has('a trick gate', c => c.t === 'trickgate');
   has('a trick rail', c => c.t === 'trickrail');
   has('a grindosaurus', c => c.t === 'grindosaurus');
-  has('an angry ball in a side-on pipe', c => c.t === 'angryball');
+  has('a shove in a side-on pipe', c => c.foe === 'shover');
   has('glass', c => c.t === 'mesh' && c.breakable === 'glass');
   has('a breakable sign', c => c.t === 'mesh' && c.breakable === 'sign');
   has('a portal', c => c.t === 'returnportal' && !c.airOnly);
@@ -177,9 +177,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   p.competitionMode = false; p.endlessDeaths = true;
   assert.ok(level.allowsBonus && level.bonusPlatformDiagnostics, 'the bonus stone is built');
   assert.deepEqual([level.ropeSwings.length, level.pendulums.length, level.stones.length, level.fireTikis.length, level.spinBridges.length, level.movers.length,
-    level.movingRails.length, level.trickGates.length, level.trickRails.length, level.grindosauri.length, level.angryBalls.length, level.returnPortals.length,
+    level.movingRails.length, level.trickGates.length, level.trickRails.length, level.grindosauri.length, level.returnPortals.length,
     level.halfpipes.length, level.enemies.length, level.breakableScenery.objects.length, level.colouredGemPickups.length, level.crumbles.length],
-    [4, 5, 2, 3, 2, 5, 1, 1, 1, 1, 1, 3, 1, 3, 3, 1, 2], 'every object the stations are written for is built');
+    [4, 5, 2, 3, 2, 5, 1, 1, 1, 1, 3, 1, 4, 3, 1, 2], 'every object the stations are written for is built');
   assert.equal(level.checkpoints.length, count('checkpoint'), 'every checkpoint is built');
   assert.ok(level.chainGrabs.length === level.pendulums.length && level.chainGrabs.every(chain => !level.ropeSwings.includes(chain)),
     'every pendulum\'s chain can be held, and none of them is counted as a rope swing');
@@ -228,7 +228,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       assert.ok(log.maxZ < 0.05, `holding a chain that swings across the line, he stays on the line (${log.maxZ} m off it)`); },
     stones: () => {}, fire: () => {},
     thorns: log => assert.equal(log.bails, 0, 'the three patches are jumped without a fall'),
-    bull: (log, e) => assert.equal(e.foes, 1, 'the bull is beaten'),
+    pursuer: (log, e) => assert.equal(e.foes, 1, 'the pursuer is beaten'),
     turret: (log, e) => { assert.ok(log.facts.orbsFired >= 1, 'the turret fires'); assert.ok(log.facts.orbsDucked >= 1, 'an orb is let pass over a hole'); assert.ok(log.facts.sentryDown && e.foes === 1, 'the turret is beaten'); },
     bird: (log, e) => assert.equal(e.foes, 1, 'the bird is beaten'),
     rope: (log, e) => assert.equal(e.grinds, 2, 'both ropes are ground'),
@@ -241,7 +241,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     ferry: (log, e) => assert.equal(e.grinds, 1, 'the travelling rail is ground'),
     tricks: (log, e) => { assert.ok(log.facts.gateOpen, 'the kickflip opens the gate'); assert.ok(log.facts.railReal && e.grinds === 1, 'the heelflip makes the rail real, and it is ground'); assert.equal(log.bails, 0, 'without a fall'); },
     spine: (log, e) => assert.ok(log.facts.spineBeaten && e.grinds === 1, "the spine's back is ground and it is beaten"),
-    ball: log => assert.ok(log.facts.ballDown, 'the ball is beaten'),
+    ball: log => assert.ok(log.facts.shoverDown, 'the shover is beaten'),
     glass: log => { assert.equal(log.facts.panesBroken, 3, 'three panes are broken'); assert.equal(log.facts.boardTrips, 1, 'the plane takes his board'); },
     finale: (log, e) => { assert.equal(e.doors, 3, 'the portal, the door in the air and the portal back are gone through');
       assert.ok(log.facts.cloud && log.facts.gem && log.facts.bonusStone && log.facts.crystal && log.finished, 'the cloud, the gem, the bonus stone, the crystal and the gate'); },
@@ -296,7 +296,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   // ---- whatever the clock says ---------------------------------------------------------
   for (const [id, warms] of [['swings', [1.3, 2.9, 7]], ['decks', [2.3, 4.7]], ['pendulums', [1.7, 2.6]], ['stones', [3.4]], ['fire', [3.4]], ['turret', [3.4]],
-    ['bird', [5.1]], ['ferry', [1.7, 5.1]], ['spine', [5.1]], ['bull', [3.4]]]) {
+    ['bird', [5.1]], ['ferry', [1.7, 5.1]], ['spine', [5.1]], ['pursuer', [3.4]]]) {
     for (const warm of warms) {
       const log = bot.play({ station: id, warm });
       assert.ok(log.ok, `${id}: crossed with the clock run on ${warm} s (${told(log)})`);
@@ -340,12 +340,12 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     assert.ok(holed.fired === 0 && !holed.died, 'stood in a hole, against the wall nearest it, he is not fired at');
     const next = stand(S.bird.checkpoints[0][0] + 1.3, S.bird.top, 6);
     assert.ok(sentry.alive && next.fired === 0 && !next.died, "stood at the next station's checkpoint, behind the turret, he is not fired at");
-    // (the bull is harmless while it stands dizzy, so a runner may pass it by luck: stood on its floor, he is run down)
+    // A stationary target inside the leash must draw a committed, lethal strike.
     const under = stand(S.pendulums.marks.along, S.pendulums.top, 6);
     assert.ok(under.died, 'stood under the pendulum that swings along the line, he is struck');
-    const penned = stand(S.bull.marks.pen + 5, S.bull.top, 10);
-    assert.ok(penned.died, "stood on the bull's floor, he is run down");
-    const watching = stand(S.bull.marks.pen - 3, S.bull.top, 10);
+    const penned = stand(S.pursuer.marks.pen + 5, S.pursuer.top, 10);
+    assert.ok(penned.died, "stood on the pursuer's floor, he is run down");
+    const watching = stand(S.pursuer.marks.pen - 3, S.pursuer.top, 10);
     assert.ok(!watching.died, '...and stood off it, he is left alone');
   }
   console.log('  hazards kill a player who only holds right; the turret sees its corridor and no further');

@@ -45,22 +45,22 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
   {
     const level = build([
       { t: 'enemy', foe: 'grunt', p: [0, 0, -40], range: 3, speed: 3, yaw: 90, wake: 12 },
-      { t: 'enemy', foe: 'charger', p: [14, 0, -40], range: 9, speed: 3, yaw: 90, wake: 20 },
+      { t: 'enemy', foe: 'spiker', p: [14, 0, -40], range: 9, speed: 3, yaw: 90, wake: 20 },
       { t: 'enemy', foe: 'spinner', p: [-14, 0, -40], wake: 20, phase: 1, cycle: 4 * BEAT / 60 },
       { t: 'enemy', foe: 'grunt', p: [8, 0, -90], range: 3, speed: 3, yaw: 90, phase: .5 },
-      { t: 'enemy', foe: 'floater', p: [-8, 6, -90], range: 0, speed: 0, aloft: true },
+      { t: 'enemy', foe: 'airlane', p: [-8, 6, -90], range: 0, speed: 0, aloft: true },
       { t: 'enemy', foe: 'grunt', p: [-8, 6, -100], range: 0, speed: 0 },
-    ]), [crab, bull, whirler, ahead, high, seated] = level.enemies;
+    ]), [crab, patrol, whirler, ahead, high, seated] = level.enemies;
     near(ahead.group.position.z, -88.5, 1e-6, 'half a second of its round is gone before it begins');
-    near(high.baseY, 6, 1e-6, 'a watcher that is aloft stays there'); near(seated.baseY, 0, 1e-6, '...and what is not is seated on the floor');
+    near(high.baseY, 6, 1e-6, 'an aerial crossing that is aloft stays there'); near(seated.baseY, 0, 1e-6, '...and what is not is seated on the floor');
     const arrivals = [];
     for (const wait of [0, 37, 90]) {
       start(level, 0, { run: false });
       for (let i = 0; i < wait; i++) step(level);
-      near(crab.group.position.z, -40, 1e-6, 'a crab he has not come near to stands at its post'); assert.equal(bull.state, 'patrol', '...and a bull has not seen him');
+      near(crab.group.position.z, -40, 1e-6, 'a crab he has not come near to stands at its post'); assert.equal(patrol.state, 'patrol', '...and a patrol has not seen him');
       let woke = 0;
       for (let n = 1; p.pos.z > -41 && n < 500 && !dead(); n++) { step(level, { y: 1, x: p.pos.z < -20 && p.pos.x < 3.4 ? .5 : 0 }); if (!woke && !crab.asleep) woke = n; }
-      assert.ok(!dead() && woke > 0, 'it wakes'); arrivals.push([crab.group.position.z, bull.state, bull.group.position.z, whirler.state, whirler.stateT].map(v => typeof v === 'number' ? v.toFixed(3) : v).join(' '));
+      assert.ok(!dead() && woke > 0, 'it wakes'); arrivals.push([crab.group.position.z, patrol.state, patrol.group.position.z, whirler.state, whirler.stateT].map(v => typeof v === 'number' ? v.toFixed(3) : v).join(' '));
     }
     assert.equal(new Set(arrivals).size, 1, `whenever he comes, they are where they were the last time: ${arrivals.join(' | ')}`);
     start(level, 30, { run: false });
@@ -132,7 +132,7 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
   }
   {
     // Whatever part of its round is over when it begins, it begins alike wherever he has fallen before.
-    const level = build([{ t: 'enemy', foe: 'charger', p: [0, 0, -40], range: 8, speed: 4, phase: 3 }, { t: 'enemy', foe: 'sentry', p: [6, 0, -40], phase: 2, cycle: 3 }]), marks = [];
+    const level = build([{ t: 'enemy', foe: 'spiker', p: [0, 0, -40], range: 8, speed: 4, phase: 3 }, { t: 'enemy', foe: 'sentry', p: [6, 0, -40], phase: 2, cycle: 3 }]), marks = [];
     for (const z of [0, -34, -46]) { start(level, 0, { run: false }); p.pos.set(0, 0, z); level.playerPos.copy(p.pos); level.reset(false); marks.push(level.enemies.map(e => `${e.state} ${e.stateT.toFixed(3)} ${e.group.position.z.toFixed(3)} ${e.dir}`).join(' | ')); }
     assert.equal(new Set(marks).size, 1, `a head start does not depend on where he fell: ${marks.join('  //  ')}`);
   }

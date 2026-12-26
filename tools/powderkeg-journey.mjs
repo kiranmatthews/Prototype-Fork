@@ -133,7 +133,7 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
   /**
    * Ride a path to station `to`: steer at the lane a few metres ahead, hold X to push when `push`, brake above `cap`,
    * ollie at `pops`, and for each of `grinds` ({ pop, end }) ollie at `pop` holding Grind to catch the rail in that lane
-   * and ride it to `end`, spinning any watcher that swoops while on it.
+   * and ride it to `end`, spinning an aerial crossing while on it.
    */
   const ride = (path, to, { lane = () => 0, cap = 60, push = false, pops = [], grinds = [], label = 'ride', look = 9 } = {}) => {
     const popped = new Set(); let braking = false;
@@ -143,8 +143,8 @@ export async function runPowderkegJourney(r, { from = null, log = console.log, c
       const dodge = rail ? null : boulderLane(path, s, q.lat);
       const target = path.w(Math.min(path.length + 20, s + look), dodge ?? (typeof lane === 'function' ? lane(s) : lane));
       if (p.state === 'grind') {
-        const c = clamp(-p.balance * 5 - p.balanceVel * .7, -1, 1), watcher = l.enemies.some(e => e.alive && e.kind === 'floater' && e.box.distanceToPoint(p.pos) < 4.5);
-        return { moveY: 1, moveX: c, grindHeld: true, ...(watcher ? { spinHeld: true } : {}) };
+        const c = clamp(-p.balance * 5 - p.balanceVel * .7, -1, 1), crossing = l.enemies.some(e => e.alive && e.kind === 'airlane' && e.box.distanceToPoint(p.pos) < 4.5);
+        return { moveY: 1, moveX: c, grindHeld: true, ...(crossing ? { spinHeld: true } : {}) };
       }
       const steer = p.grounded || !p.airFromSkate ? toward(target[0], target[2], 1) : {};
       if (rail) {

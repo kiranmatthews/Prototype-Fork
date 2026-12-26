@@ -1,5 +1,7 @@
 # Enemy roster replacement
 
+> Historical record. See the [current encounter guide](ENEMY_ENCOUNTERS.md) for the playable roster.
+
 The complete eight-kind roster now uses new Meshy surfaces generated from
 original built-in imagegen designs. The existing enemy identities, patrol
 speeds, attack windows, collision boxes, checkpoints and movement tuning remain

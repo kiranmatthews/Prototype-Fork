@@ -274,10 +274,10 @@ add({ t: "enemy", foe: "grunt", p: [16, 0, 3], range: 1.1, speed: 1.1,
   nm: "TEACH · clearing crab with room to pass", grp: GROUP.practice });
 add({ t: "enemy", foe: "grunt", p: [X - 3.1, -14, -119], range: 1.0, speed: 1.3,
   nm: "REPEAT · crab beside the fern harvest wall", grp: GROUP.practice });
-add({ t: "enemy", foe: "moa", p: [X - 3.0, -14, -150], range: .9, speed: 1.15,
-  nm: "TEACH · moa guards the optional striped stack", grp: GROUP.practice });
-add({ t: "enemy", foe: "moa", p: [X + 1.8, -14, -264], range: 1.1, speed: 1.45,
-  nm: "TEST · moa before the climb with a clear left lane", grp: GROUP.practice });
+add({ t: "enemy", foe: "striker", p: [X - 3.0, -14, -150], range: .9, speed: 1.15,
+  nm: "TEACH · striker guards the optional striped stack", grp: GROUP.practice });
+add({ t: "enemy", foe: "striker", p: [X + 1.8, -14, -264], range: 1.1, speed: 1.45,
+  nm: "TEST · striker before the climb with a clear left lane", grp: GROUP.practice });
 
 // Reuse the complete source-owned opening, omitting the old rear matte that
 // would otherwise cut through the extended route at -185m.

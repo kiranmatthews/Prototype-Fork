@@ -28,8 +28,8 @@ export function dressBananaBayBonus(data:CustomLevelData):void {
   const firstPatrol=data.components.find(c=>c.t==='enemy'&&c.p[0]===26);
   if(firstPatrol){firstPatrol.p[0]=28;firstPatrol.range=.7;firstPatrol.speed=1.2;
     firstPatrol.nm='TEACH / spiker after four clear metres of supported balcony';}
-  const charger=data.components.find(c=>c.t==='enemy'&&c.p[0]===177);
-  if(charger){charger.range=2;charger.speed=1.4;charger.nm='TEACH / charger windup on the wide recovery apron';}
+  const pursuer=data.components.find(c=>c.t==='enemy'&&c.p[0]===177);
+  if(pursuer){pursuer.range=2;pursuer.speed=1.4;pursuer.nm='TEACH / pursuer windup on the wide recovery apron';}
   const art:CustomComponent[]=[];
   const gameplay=data.components.filter(c=>c.grp!==90);
   data.components=gameplay.map(c=>{

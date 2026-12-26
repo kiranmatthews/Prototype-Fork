@@ -266,17 +266,18 @@ await withSkateRuntime(async ({ THREE, server, Player, Level, CONST }) => {
     level.crushers.push({ crushing: true, box: new THREE.Box3(new THREE.Vector3(-1, .4, -1), new THREE.Vector3(1, 2, 1)) });
     p.collide(level); level.crushers.length = 0; tick();
     assert.equal(p.state, 'dead'); assert.equal(p.breakApartDiagnostics.style, 'crush');
-    for (const [height, vy, expected] of [[.5, -6, 'crush'], [0, -6, null], [.5, 6, null]]) {
-      reset();
-      const group = new THREE.Group(); group.position.set(0, height, 0);
-      level.enemies.push({ group, box: new THREE.Box3(new THREE.Vector3(-.8, height, -.8),
-        new THREE.Vector3(.8, height + 1, .8)), alive: true, kind: 'hopper', vy,
-        touchHurt: true, spinKill: false, stompKill: false, meleeKill: false, spinRecoil: false });
-      p.collide(level); level.enemies.length = 0; tick();
-      assert.equal(p.state, 'dead', `hopper ${height}/${vy} did not connect: ${JSON.stringify({pos:p.pos.toArray(), box:p.playerBox, half:p.hitboxHalf, invuln:p.invulnTimer, uber:p.uberTimer})}`);
-      assert.equal(active() ? p.breakApartDiagnostics.style : null, expected,
-        'only a descending overhead enemy should crush');
-    }
+    // A falling enemy uses ordinary contact. Only the environmental
+    // crusher above requests a crush presentation.
+    reset();
+    const {EnemyMind}=await server.ssrLoadModule('/src/enemies/tactics.ts');
+    const group=new THREE.Group(), mind=new EnemyMind();
+    group.position.set(0,.5,0);
+    const box=new THREE.Box3(new THREE.Vector3(-.8,.5,-.8),new THREE.Vector3(.8,1.85,.8));
+    mind.contactBox.copy(box);mind.targetBox.copy(box);
+    level.enemies.push({group,box,mind,alive:true,kind:'dropper',state:'drop',touchHurt:true});
+    p.collide(level);level.enemies.length=0;tick();
+    assert.equal(p.state,'dead','dropping block must hit');
+    assert.equal(active(),false,'ordinary enemy contact must not select a custom breakup');
     // Intact bail can turn fatal; the existing fatal breakup still works.
     reset(); p.speed = 24; p.freeSkate = true; p.bail(24, 'wall'); tick();
     assert.equal(active(), false);

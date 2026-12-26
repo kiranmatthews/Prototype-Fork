@@ -18,8 +18,8 @@ export const SOUND_ACTIONS = [
   { id: 'tricks', label: 'Tricks & portal', left: 'Kickflip gate', right: 'Enter portal' },
   { id: 'traps', label: 'Hazards', left: 'Crusher & stone', right: 'Fire & pit' },
   { id: 'patrol', label: 'Patrols', left: 'Grunt & spiker', right: 'Turtle & spinner' },
-  { id: 'attack', label: 'Attacks', left: 'Charger & hopper', right: 'Floater & sentry' },
-  { id: 'moa', label: 'Moa', left: 'Approach & evade', right: 'Spin or jump' },
+  { id: 'attack', label: 'Attacks', left: 'Pursuit & walking', right: 'Crossing & aim' },
+  { id: 'striker', label: 'Striker', left: 'Approach & evade', right: 'Spin or jump' },
 ] as const;
 
 type Part = CustomComponent;
@@ -160,10 +160,10 @@ export function addActionBays(components: Part[], first: number, length: number)
         enemy(-1,14,'grunt'); enemy(-1,28,'spiker'); enemy(1,14,'turtle'); enemy(1,28,'spinner');
         break;
       case 'attack':
-        enemy(-1,14,'charger'); enemy(-1,28,'hopper'); enemy(1,14,'floater'); enemy(1,28,'sentry');
+        enemy(-1,14,'hunter'); enemy(-1,28,'grunt'); enemy(1,14,'airlane'); enemy(1,28,'sentry');
         break;
-      case 'moa':
-        enemy(-1,20,'moa'); enemy(1,20,'moa');
+      case 'striker':
+        enemy(-1,20,'striker'); enemy(1,20,'striker');
         break;
     }
   }

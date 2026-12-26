@@ -38,10 +38,10 @@ import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
  *                leave by: everything the drop gathers is one big air. Then
  *                on foot down a stair of slabs that fall away.
  *   3  BASIN     the low point, 11 m under the brink: the crab, the
- *                Bristleback and the Mossback, each met alone on a wide floor.
+ *                Spin-only walker and the Mobile spring, each met alone on a wide floor.
  *   4  CLIMB     16 m up on foot. A trampoline, a lift over solid ground,
- *                timed pads, a lift over a drop, a frog, a ferry with a
- *                Bristleback at its landing, two crushers with a crab behind
+ *                timed pads, a lift over a drop, a walker, a ferry with a
+ *                Spin-only walker at its landing, two crushers with a crab behind
  *                them. Each tool is met alone first, then with a partner.
  *   5  VALLEY    P3, a 7 m drop into a 28 m flat with a stack to smash and a
  *                crab to spin on the riding line.
@@ -443,7 +443,7 @@ for (const pad of CRUMBLE_STAIRS) {
 // ============================================================= 3 · BASIN ==
 // The low point, and the roomiest floor on the course. Each enemy kind is
 // met here alone with space behind you: the crab (any attack), the
-// Bristleback (spin it, never land on it) and the Mossback, whose shell is a
+// Spin-only walker (spin it, never land on it) and the Mobile spring, whose shell is a
 // spring — the one row in the basin hangs a shell bounce up.
 export const BASIN = { x0: STAIRS_X0 + 27, x1: STAIRS_X0 + 87, top: r(DOWN.top - 6) };
 pit(STAIRS_X0, BASIN.x0, BASIN.top, 'Plunge: the drop under the falling stairs');
@@ -453,11 +453,11 @@ floor(BASIN.x0, TRAMPOLINE.x0, BASIN.top, 'Basin floor');
 checkpoint(BASIN.x0 + 3, BASIN.top, 'Checkpoint 4: the bottom of the plunge');
 pyramid(BASIN.x0 + 6.5, BASIN.top, 'wood', 'Basin: stack after the checkpoint');
 foe('grunt', BASIN.x0 + 16, BASIN.top, 2.5, 2.4, 'Crab: first met on foot, on roomy ground');
-foe('spiker', BASIN.x0 + 29, BASIN.top, 2.5, 2.4, 'Bristleback: first met alone. Spin it; never land on it');
-foe('turtle', BASIN.x0 + 41, BASIN.top, 1.5, 2, 'Mossback: land on it and its shell is a spring');
+foe('spiker', BASIN.x0 + 29, BASIN.top, 2.5, 2.4, 'Spin-only walker: first met alone. Spin it; never land on it');
+foe('turtle', BASIN.x0 + 41, BASIN.top, 1.5, 2, 'Mobile spring: land on it and its shell is a spring');
 // A shell bounce heads 6.1 m; a double jump off the floor heads 5.5.
 (['wood', 'wood', 'wood'] as const).forEach((kind, i) =>
-  crate(BASIN.x0 + 40 + i * G, BASIN.top + 5.7, kind, 'Basin: the row over the Mossback, one shell bounce up'));
+  crate(BASIN.x0 + 40 + i * G, BASIN.top + 5.7, kind, 'Basin: the row over the Mobile spring, one shell bounce up'));
 
 // ============================================================= 4 · CLIMB ==
 actStone = SAND;
@@ -474,7 +474,7 @@ floor(LEDGE_A.x0, LEDGE_A.x1, LEDGE_A.top, 'Climb: first ledge');
 export const PERCH = { x0: LEDGE_A.x0 + 1.5, x1: LEDGE_A.x0 + 7.5, top: r(LEDGE_A.top + 3.8) };
 slab(PERCH.x0, PERCH.x1, PERCH.top, 'Climb: hold Jump for a clean landing on the perch');
 pyramid(PERCH.x0 + 3, PERCH.top, 'wood', 'Climb: stack on the perch');
-foe('floater', LEDGE_A.x0 + 12, LEDGE_A.top, 2, 2, 'Watcher: first met on roomy ground. Spin it as it swoops');
+foe('airlane', LEDGE_A.x0 + 12, LEDGE_A.top, 2, 2, 'Aerial crossing: first met on roomy ground. Jump and spin as it crosses');
 // A lift, met with solid ground under it: its deck rests flush in a recess
 // of the ledge, and a walker who arrives while it is up is simply collected.
 export const LIFT1 = { x0: LEDGE_A.x1, x1: LEDGE_A.x1 + 4, low: LEDGE_A.top, high: r(LEDGE_A.top + 5), speed: 0.9 };
@@ -511,7 +511,7 @@ for (const pad of [PHASE_DEBUT, ...PHASE_PAIR])
 // The lift again, now over a drop: wait on the bank for the deck, ride it up.
 const BANK_X1 = BANK_X0 + 14;
 floor(BANK_X0, BANK_X1, LEDGE_B.top, 'Climb: the bank of the second lift');
-foe('floater', BANK_X0 + 4, LEDGE_B.top, 1.5, 2, 'Watcher: over the bank where you wait for the lift');
+foe('airlane', BANK_X0 + 4, LEDGE_B.top, 1.5, 2, 'Aerial crossing: over the bank where you wait for the lift');
 // (Its deck dips 0.4 m under the bank at the bottom of its travel, so there is
 // a second and more in which stepping on is stepping DOWN.)
 export const LIFT2 = { x0: BANK_X1, x1: BANK_X1 + 4, low: LEDGE_B.top, high: r(LEDGE_B.top + 5), dip: 0.4, speed: 0.9 };
@@ -522,10 +522,10 @@ add({ t: 'mover', p: [(LIFT2.x0 + LIFT2.x1) / 2, r((LIFT2.low - LIFT2.dip + LIFT
 export const LEDGE_C = { x0: LIFT2.x1, x1: LIFT2.x1 + 20, top: LIFT2.high };
 floor(LEDGE_C.x0, LEDGE_C.x1, LEDGE_C.top, 'Climb: third ledge');
 checkpoint(LEDGE_C.x0 + 3, LEDGE_C.top, 'Checkpoint 6: the top of the second lift');
-pyramid(LEDGE_C.x0 + 6, LEDGE_C.top, 'wood', 'Climb: a crate before the frog, the ferry and the gallery');
+pyramid(LEDGE_C.x0 + 6, LEDGE_C.top, 'wood', 'Climb: a crate before the walker, the ferry and the gallery');
 overhead(LEDGE_C.x0 + 8.6, LEDGE_C.top, ['wood', 'wood', 'wood'], 'Climb: overhead row on the third ledge');
-foe('hopper', LEDGE_C.x0 + 14, LEDGE_C.top, 2, 2.4, 'Spring frog: first met on roomy ground');
-// A ferry over a 16 m drop, and the Bristleback from the basin waiting where
+foe('grunt', LEDGE_C.x0 + 14, LEDGE_C.top, 2, 2.4, 'Walker: first met on roomy ground');
+// A ferry over a 16 m drop, and the Spin-only walker from the basin waiting where
 // it lands: the spin you learned on open ground, now at the end of a ride.
 export const FERRY = { x0: LEDGE_C.x1, x1: LEDGE_C.x1 + 16, top: LEDGE_C.top, width: 4, amp: 5.9, speed: 0.8 };
 pit(FERRY.x0, FERRY.x1, FERRY.top, 'Climb: the drop the ferry crosses');
@@ -533,7 +533,7 @@ add({ t: 'mover', p: [(FERRY.x0 + FERRY.x1) / 2, FERRY.top, 0], s: [FERRY.width,
   axis: 'x', amp: FERRY.amp, speed: FERRY.speed, phase: 1.57, grp: GR.hazards, nm: 'Ferry: rests a moment at each bank' });
 export const GALLERY = { x0: FERRY.x1, x1: FERRY.x1 + 36, top: FERRY.top };
 floor(GALLERY.x0, GALLERY.x1, GALLERY.top, 'Climb: the crusher gallery');
-foe('spiker', GALLERY.x0 + 5, GALLERY.top, 2, 2.4, 'Bristleback: waiting where the ferry lands');
+foe('spiker', GALLERY.x0 + 5, GALLERY.top, 2, 2.4, 'Spin-only walker: waiting where the ferry lands');
 checkpoint(GALLERY.x0 + 10, GALLERY.top, 'Checkpoint 7: the far bank, before the crushers');
 // Two crushers half a cycle apart (hang 1.2 s, slam, rest 0.8 s as a wall,
 // rise 1 s), six metres of fixed floor before the first, and a crab on the

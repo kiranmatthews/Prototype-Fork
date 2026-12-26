@@ -389,15 +389,10 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       // (a running tap leaves the ground 0.9 m after the press and lands 4.95 m after that: pressed 3.4 m short of a patch's middle)
       thorns: s => { const M = s.marks; api.plan([tap(M.thorn1 - 3.4), tap(M.thorn2 - 3.4), tap(M.thorn3 - 3.4)]); return run(); },
 
-      // off its floor until it has charged and stands dizzy; then in, and spin
-      bull: s => {
-        const bull = enemyNear(s.marks.bull, 'charger');
-        if (!bull || !bull.alive) return run();
-        const gap = bull.group.position.x - p.pos.x;
-        if (bull.state === 'recover') { if (gap < 2.3 && gap > -1) api.spin(); return run(); }
-        if (p.pos.x < s.marks.pen - 1.6) return run();
-        if (!m.seenDash && bull.state === 'dash') { m.seenDash = true; api.note('the bull charged'); }
-        return standAt(s.marks.pen - 1.5);
+      pursuer: s => {
+        const actor = enemyNear(s.marks.pursuer, 'hunter');
+        if (actor?.alive && Math.abs(actor.group.position.x-p.pos.x)<2.3) api.spin();
+        return run();
       },
 
       // over the steel; into each hole while an orb is in flight, and out when it has passed overhead; in the
@@ -435,8 +430,8 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       },
 
       bird: s => {
-        const moa = enemyNear(s.marks.moa, 'moa');
-        if (moa && moa.alive && Math.abs(moa.group.position.x - p.pos.x) < 2.4) api.spin();
+        const striker = enemyNear(s.marks.striker, 'striker');
+        if (striker && striker.alive && Math.abs(striker.group.position.x - p.pos.x) < 2.4) api.spin();
         return run();
       },
 
@@ -537,11 +532,11 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
 
       // Jump at the lip he waits on; Spin when the ball is on him; Jump in the east hang with the stick held out
       ball: s => {
-        const M = s.marks, ball = level.angryBalls[0];
-        if (ball && !ball.alive) api.fact('ballDown', true);
+        const M = s.marks, shover = enemyNear(s.marks.cross,'shover');
+        if (shover && !shover.alive) api.fact('shoverDown', true);
         if (p.dropInPerch && p.dropInTipT < 0) { m.wait = (m.wait ?? 0) + 1; if (m.wait > 6) api.jump(3); return run(); }
         m.wait = 0;
-        if (ball?.alive && ball.active) { const gap = Math.hypot(ball.mesh.position.x - p.pos.x, ball.mesh.position.y - (p.pos.y + 0.5)); if (gap < 2.6) api.spin(3); }
+        if (shover?.alive && Math.abs(shover.group.position.x - p.pos.x) < 2.6) api.spin(3);
         const hang = p.vertAir && !p.grounded && p.pos.x > M.cross; m.hang = hang ? (m.hang ?? 0) + 1 : 0;
         if (hang && m.hang >= 3 && m.hang < 7) jumpUntil = k + 1;
         return run();
