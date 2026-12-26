@@ -1,7 +1,7 @@
 import type {SpriteFireSpec} from '../spriteFire';
 
-// The game and the archived source viewer share the exhibit order and colours.
-// Only the viewer uses the old family and hue settings.
+// The game and the archived source viewer share exhibit order, colours and
+// hue shifts. Only the viewer uses the sprite family.
 export const EXHIBITS=[
   {arrangement:'torch',family:'narrow',hue:0,name:'Golden torch',tag:'THE ORIGINAL',colour:'#ffbb61',description:'A steady hot foot feeds thin orange sheets. The upper material rises, tears and fades into red.'},
   {arrangement:'bonfire',family:'basin',hue:0,name:'Basin flame',tag:'ONE BURNING BED',colour:'#ff7655',description:'A broad bed of coals feeds a cluster of flames that join, split and curl over the basin.'},

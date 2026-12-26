@@ -20176,3 +20176,57 @@ At MAX/native the lab opened from the menu and the editor placed and reloaded th
 **About 38 minutes from request to playable** (09:58 to 10:36 UTC, first browser review of the rider on the actual rig). Open the [motion studio](../tools/enemies/motion-review.html), choose one opponent and switch between its defeat and the rider’s fatal hits. Pause and step with the arrow keys. Mirror the hit to check the response on the other side.
 
 The [shot list](ENEMY_ENCOUNTERS.md#defeats-and-fatal-hits) covers 25 opponent finishes and 34 rider performances. A peck, a high blade, a hook and a projectile each carry their own identity through contact. A defeated enemy loses its damage immediately. The shell, stomped crab and roast retain their follow-up interactions. [Rider checks](../tools/test-enemy-deaths.mjs) cover paired impacts, planted poses, board loss, water, airborne handoff, the zero-reserve attempt and a clean respawn.
+
+## 2026-12-26 — Ember Court, buoyant flame motion
+
+**About 41 minutes from the follow-up brief to the first playable court**
+(09:57:45 to 10:38:36 UTC). Further comparisons with the archived V5
+cycles shaped the motion, emission and lighting.
+
+The [Fire Lab](fire-sprite-lab/README.md) now tracks 5,016 moving parcels
+of gas. Buoyant lift and shed vortices roll up the flame edges. A steadier
+stream of fuel feeds the bright foot of each wick. Eleven staggered inlets
+feed the basin. The shader integrates the gas through its depth and allows
+logs, rims and characters to cover part of a flame. The light in the coals
+and on nearby surfaces changes with heat release.
+
+In matching views the average visible area was within 1% of V5 for the
+torch, a single broad altar flame and the basin. At the source frame rates,
+13.0% of the torch silhouette changed between frames against 13.5% in V5.
+The broad flame changed by 10.8% against 11.5% and the basin by 24.8%
+against 23.9%.
+
+The [comparison tool](../tools/fire-sprite-lab/measure-flow.mjs) also
+tracks the rise of bright features. This exposed how much of the basin
+was moving upwards together. Incoming air now turns back towards the
+coals while the merged tips speed up. The apparent rise through the
+middle of the flame is 0.47 burner lengths per second against 0.49 in
+V5. The torch's bright region still varies more in size than the original.
+
+The heat checks passed. Replaying the same time at 30, 60 and 144 Hz gave
+identical gas and lighting data. In a separate numerical check, the
+renderer’s column density, emission and two depth moments agreed with
+direct integration through the gas on 480 rays across five burner types.
+
+The glowing cracks use the same vertex projection as the coal surface.
+A camera sweep reproduced missing pixels in 53 of 64 views before that
+change and none after it. Separate tests across all eight exhibits
+checked screen blending in the native and HDR buffers and found no
+clipped flames in 48 views. Another 2,268 frames from five horizontal
+directions and later points in time confirmed upward motion. From the
+side, the basin looks narrower and brighter as the inlets overlap.
+
+In the production build, the same frozen pose was drawn twice by the
+torch, the rose hearth and the basin. Each pair matched pixel for pixel.
+Switching off the lights changed the colour on Bone Man and the scenery.
+Switching off refraction changed the background in all three views while
+leaving the interior of the character unchanged. Nine pixels along the
+outline in the torch view also picked up the background change.
+
+The build and release size checks passed. The release omits the
+flame sheets. The lab link and debug level picker both opened the court
+at MAX/native with the Codex/sol fork stamp. The browser checks covered
+walking, jumping, basin collision, pausing and resuming, CRT with vertex
+lighting, respawning at the checkpoint after a fall and reaching the
+finish. Neither route requested flame sheets or logged console or WebGL
+errors.

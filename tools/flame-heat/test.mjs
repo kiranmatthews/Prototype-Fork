@@ -24,11 +24,56 @@ try{
   }
   let cold=0;writeTorchHeat(()=>cold++,1,2,1,0,7);assert.equal(cold,0,'extinguished torches have no ripples');
   const {ProceduralFire}=await server.ssrLoadModule('/src/fire-lab/procedural-fire.ts');
+  const {Plume,PARCELS,GROUP}=await server.ssrLoadModule('/src/fire-lab/plume.ts');
+  const {coalGlow}=await server.ssrLoadModule('/src/fire-lab/coal-glow.ts');
   const {EXHIBITS}=await server.ssrLoadModule('/src/fire-lab/exhibits.ts');
+  // Compare the exact data sent to the GPU, including culling bounds. Seeking
+  // through a pause or a frame hitch must not change a parcel's trajectory.
+  for(const kind of ['torch','bonfire','wall','jet','vortex']){
+    const plume=new Plume(19,kind);
+    const snapshot=()=>({
+      packets:plume.packed.slice(),bounds:plume.bounds.slice(),light:plume.light,
+      lower:plume.lower.slice(),upper:plume.upper.slice(),coals:plume.contact?.slice(),
+    });
+    const end=3.0125;
+    plume.update(end);
+    const expected=snapshot();
+    assert.ok(plume.light>.8&&plume.light<1.2);
+    assert.equal(plume.packed.length,4*PARCELS);
+    assert.equal(plume.bounds.length,4*PARCELS/GROUP);
+    assert.ok(plume.bounds.every(Number.isFinite));
+    assert.ok(plume.upper.every((x,i)=>x>plume.lower[i]));
+    if(kind==='bonfire')assert.ok(plume.contact.some((x,i)=>i%4===3&&x>0),'the gas heats the coals');
+    for(const hz of [30,60,144]){
+      for(let i=0;i<hz*end;i++)plume.update(i/hz);
+      plume.update(end);
+      assert.deepEqual(snapshot(),expected,`${kind} replay at ${hz} Hz`);
+    }
+    plume.update(end+1/60);
+    assert.notDeepEqual(plume.packed,expected.packets,kind+' transports gas');
+    assert.notEqual(plume.light,expected.light,kind+' moving heat drives its light');
+    plume.update(3600.1);
+    plume.update(end);
+    assert.deepEqual(snapshot(),expected,kind+' seek');
+  }
   for(const [i,{arrangement}] of EXHIBITS.entries()){
     const fire=new ProceduralFire(arrangement,i+1);
     fire.update(1.25);
-    const initial=samples(fire),pressure=fire.lightScale;
+    const initial=samples(fire),light=fire.lightScale;
+    const phases=()=>fire.children[0].material.uniforms.phases.value.slice();
+    const waves=phases();
+    const coals=fire.coals?.slice();
+    assert.equal(!!coals,['bonfire','wall','embers','vortex'].includes(arrangement));
+    if(coals){
+      const bed=new THREE.Mesh(new THREE.CylinderGeometry());
+      const material=coalGlow(bed,fire.coals,fire.lengthScale,0);
+      assert.equal(bed.children[0].geometry,bed.geometry);
+      assert.equal(material.uniforms.sources.value,fire.coals);
+      assert.equal(material.defines.SOURCE_COUNT,coals.length/4);
+      assert.ok(coals.every((v,i)=>Number.isFinite(v)&&(i%4!==3||v>0)));
+      assert.doesNotMatch(material.fragmentShader,/sampler\w*/);
+      material.dispose();bed.geometry.dispose();bed.material.dispose();
+    }
     assert.ok(initial.length>0&&initial.every(p=>p.every(Number.isFinite)),arrangement+' heat');
     assert.deepEqual(getFlameHeatSource(fire).sprites,fire.children,'all luminous draws follow refraction');
     if(arrangement==='jet')assert.ok(initial.every(([x,y])=>x> -1.9&&y>.5&&y<1.8),'heat follows the horizontal jet');
@@ -41,13 +86,21 @@ try{
       assert.equal(material.uniforms.time.value,1.25);
     }
     fire.update(1.42);assert.notDeepEqual(samples(fire),initial);
+    if(coals)assert.notDeepEqual(fire.coals,coals,'coal heat follows the moving gas');
+    fire.update(24*3600);
+    const late=phases();
+    assert.ok(late.every(v=>Math.abs(v)<=2*Math.PI));
+    fire.update(24*3600+1/144);
+    assert.notDeepEqual(phases(),late,'small eddies still move after 24 hours');
     fire.update(1.25);assert.deepEqual(samples(fire),initial,'clock replay reproduces the same heat');
-    assert.equal(fire.lightScale,pressure,'cast light follows the same clock');
-    let disposed=0;
-    for(const {geometry,material} of fire.children)for(const resource of [geometry,material]){
-      resource.addEventListener('dispose',()=>disposed++);
-    }
-    fire.dispose();assert.equal(disposed,fire.children.length*2);
+    assert.deepEqual(phases(),waves,'eddy phase follows the level clock');
+    assert.deepEqual(fire.coals,coals,'fuel surface follows the level clock');
+    assert.equal(fire.lightScale,light,'cast light follows the same clock');
+    const resources=fire.children.flatMap(mesh=>mesh.isInstancedMesh
+      ? [mesh,mesh.geometry,mesh.material] : [mesh.geometry,mesh.material]);
+    const disposed=new Set();
+    for(const resource of resources)resource.addEventListener('dispose',()=>disposed.add(resource));
+    fire.dispose();assert.equal(disposed.size,resources.length);
   }
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,16/9,.1,500);
   camera.updateMatrixWorld();scene.background=new THREE.Color('#334455');

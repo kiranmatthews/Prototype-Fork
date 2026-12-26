@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type {FireArrangement} from './exhibits';
 
 type Point=[number,number,number];
 import {COURT_SPAWN,COURT_SOLIDS,COURT_FIRES,COURT_EXTRA_TORCHES} from './court-layout';
@@ -8,6 +9,7 @@ export class FireCourtyard extends THREE.Group {
   readonly colliders:THREE.Box3[]=[];
   readonly surfaces:THREE.Box3[]=[];
   readonly torchLights:THREE.PointLight[]=[];
+  readonly coalBeds:Partial<Record<FireArrangement,THREE.Mesh>>={};
   readonly spawn=new THREE.Vector3(...COURT_SPAWN);
   private readonly geometries=new Set<THREE.BufferGeometry>();
   private readonly materials=new Set<THREE.Material>();
@@ -46,7 +48,7 @@ export class FireCourtyard extends THREE.Group {
     this.arch(0,1.15,-24.4,5.8,gameCamera?8.8:5.8,stone,bronze);
     if(!gameCamera)this.plaque('THE EMBER COURT',0,5.45,10.48,5.2);
     this.plaque('TEMPLE OF THE LIVING FLAME',0,gameCamera?9.7:6.7,-23.9,5.2);
-    this.basin(0,0,-5,1.75,stone,bronze,coal);
+    this.coalBeds.bonfire=this.basin(0,0,-5,1.75,stone,bronze,coal);
     this.solid(0,.65,-5,3.3,1.3,3.3);
     this.torch(-5,0,7,wood,bronze);
     for(const [x,y,z] of COURT_EXTRA_TORCHES){
@@ -62,7 +64,7 @@ export class FireCourtyard extends THREE.Group {
     this.plaque('THE LIVING FLAME',0,3.1,-31.86,1.7);this.solid(0,2.4,-32.5,2.8,2.5,1.8);
     for(const x of includeLights?[-2.6,2.6]:[]){const l=new THREE.PointLight('#ffbb61',10,7,2);l.position.set(x,3.85,-30);this.add(l);this.torchLights.push(l);}
     // Tall back altar: a broad connected bed in a recessed stone channel.
-    this.box([8,.55,2.5],0,1.43,-20,stone);this.box([7.2,.12,1.6],0,1.76,-20,coal);
+    this.box([8,.55,2.5],0,1.43,-20,stone);this.coalBeds.wall=this.box([7.2,.12,1.6],0,1.76,-20,coal);
     for(const z of [-21,-19])this.box([8,.32,.28],0,1.84,z,bronze);
     this.solid(0,1.6,-20,8,.9,2.5);
     // Circle with individual socket cups; all source positions remain at floor level.
@@ -74,13 +76,13 @@ export class FireCourtyard extends THREE.Group {
     for(const z of [-8.4,-7.6])this.box([.3,.9,.18],9.12,1.5,z,bronze);
     this.box([5.6,.12,1.8],11.2,.06,-8,dark);this.solid(8.35,1.4,-8,1.4,2.8,1.8);
     for(const x of [9.2,13.8])this.box([.15,.18,1.95],x,.15,-8,bronze);
-    this.basin(-9,1.15,-19,1.2,stone,bronze,coal);this.solid(-9,1.8,-19,2.3,1.3,2.3);
+    this.coalBeds.vortex=this.basin(-9,1.15,-19,1.2,stone,bronze,coal);this.solid(-9,1.8,-19,2.3,1.3,2.3);
     // Open lantern keeps the flame visible from every side.
     this.cylinder(.7,.95,1.35,6,-10,.65,3,stone);this.cylinder(.82,.6,.2,8,-10,1.45,3,bronze);
     for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;this.cylinder(.055,.055,2,6,-10+Math.cos(a)*.68,2.35,3+Math.sin(a)*.68,bronze);}
     this.cylinder(0,.98,.6,6,-10,3.5,3,stone);this.solid(-10,1.6,3,1.8,3.2,1.8);
     // Camp hearth: ash, split logs and a loose octagonal ring of stones.
-    this.cylinder(1.6,1.6,.12,32,9,.04,4,coal);
+    this.coalBeds.embers=this.cylinder(1.6,1.6,.12,32,9,.04,4,coal);
     for(let i=0;i<12;i++){const a=i*Math.PI/6;const rock=this.mesh(new THREE.DodecahedronGeometry(.35,0),stone,9+Math.cos(a)*1.7,.23,4+Math.sin(a)*1.7);rock.scale.set(1.4,.75,1);rock.rotation.y=a;}
     for(let i=0;i<3;i++){const log=this.cylinder(.16,.22,2.5,7,9,.23+i*.08,4,wood);log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/3;}
     // A seating nook and stacked supplies give scale without competing with the fire.
@@ -104,7 +106,8 @@ export class FireCourtyard extends THREE.Group {
   private basin(x:number,y:number,z:number,r:number,stone:THREE.Material,bronze:THREE.Material,coal:THREE.Material){
     this.cylinder(r*.7,r*.8,.25,8,x,y+.125,z,stone);
     const profile=[[0,.2],[r*.55,.2],[r*.62,.5],[r,1.2],[r,1.3],[r*.85,1.3],[r*.7,.8],[0,.8]].map(([a,b])=>new THREE.Vector2(a,b));
-    this.mesh(new THREE.LatheGeometry(profile,10),stone,x,y,z);this.ring(r*.94,.055,x,y+1.3,z,bronze);this.cylinder(r*.75,r*.75,.05,16,x,y+1.08,z,coal);
+    this.mesh(new THREE.LatheGeometry(profile,10),stone,x,y,z);this.ring(r*.94,.055,x,y+1.3,z,bronze);
+    return this.cylinder(r*.75,r*.75,.05,16,x,y+1.08,z,coal);
   }
   private torch(x:number,y:number,z:number,wood:THREE.Material,bronze:THREE.Material){this.cylinder(.12,.18,1.65,7,x,y+.85,z,wood);this.cylinder(.36,.18,.35,8,x,y+1.85,z,bronze);this.ring(.34,.04,x,y+2.03,z,bronze);this.cylinder(.5,.62,.18,8,x,y+.04,z,bronze);this.solid(x,y+1,z,.5,2,.5);}
   private arch(x:number,y:number,z:number,w:number,h:number,stone:THREE.Material,bronze:THREE.Material){

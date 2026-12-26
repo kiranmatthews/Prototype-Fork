@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {ProceduralFire} from './procedural-fire';
 import {FireCourtyard} from './courtyard';
+import {coalGlow} from './coal-glow';
 import {COURT_FIRES,COURT_EXTRA_TORCHES} from './court-layout';
 import {EXHIBITS} from './exhibits';
 
@@ -10,6 +11,7 @@ export class EmberCourtPresentation {
   readonly group=new THREE.Group();
   private readonly court=new FireCourtyard({drawSolids:false,includeLights:false,gameCamera:true});
   private readonly fires:ProceduralFire[]=[];
+  private readonly coals:THREE.ShaderMaterial[]=[];
   private readonly fixed:{light:THREE.PointLight;fire:ProceduralFire;intensity:number}[]=[];
   private readonly nearby:{fire:ProceduralFire;colour:THREE.Color;distance:number}[]=[];
   private readonly pool=[new THREE.PointLight(0,0,8),new THREE.PointLight(0,0,8)];
@@ -19,6 +21,8 @@ export class EmberCourtPresentation {
     EXHIBITS.forEach((spec,i)=>{
       const placement=COURT_FIRES[i],fire=new ProceduralFire(spec.arrangement,i+1);
       fire.position.set(...placement.p);fire.scale.setScalar(placement.scale);this.fires.push(fire);this.group.add(fire);
+      const bed=this.court.coalBeds[spec.arrangement];
+      if(bed&&fire.coals)this.coals.push(coalGlow(bed,fire.coals,fire.lengthScale,spec.hue));
       if(spec.arrangement==='wisp'||spec.arrangement==='embers'){
         this.nearby.push({fire,colour:new THREE.Color(spec.colour),distance:0});
       }else{
@@ -59,6 +63,7 @@ export class EmberCourtPresentation {
   dispose(){
     this.group.removeFromParent();this.court.dispose();
     this.fires.forEach(fire=>fire.dispose());
+    this.coals.forEach(material=>material.dispose());
     this.fixed.forEach(({light})=>light.dispose());
     this.pool.forEach(light=>light.dispose());
   }

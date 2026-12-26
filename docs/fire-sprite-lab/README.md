@@ -10,17 +10,69 @@ Press **M** to show/hide the ordinary debug tabs. **LOOK** controls Unity bloom/
 
 [Ember Court](../../src/levels/ember-court.ts) owns the gameplay geometry. [The court presentation](../../src/fire-lab/game-court.ts) places the eight studies and seven extra torches. Each fire starts immediately and needs no video, flame textures or network requests.
 
-[The burner profiles](../../src/fire-lab/procedural-fire.ts) set the size, colour range, flow speed and scale of the eddies. [The shaders](../../src/fire-lab/flame-shader.ts) evaluate an evolving 3D field in each burner's local space. Larger currents carry finer folds upward. The jet turns this flow sideways at the outlet. A continuous bed feeds the basin and hearth. The ring uses ten fixed sockets and the violet column twists around five strands.
+[The burners](../../src/fire-lab/procedural-fire.ts) run 38 plumes. The basin has one shared volume with eleven inlets. Each of the ten cups in the ring has its own wick. The altar and rose hearth use wider, steadier flames. The jet expands as it leaves the nozzle and curves up under buoyancy. Five rising strands twist around the offering bowl.
 
-Each viewing ray is divided into three sections. The shader samples each section eleven times and tests its depth at the centre of the emitted light. This lets the rim of a bowl, logs and the player interrupt the fire. Screen blending combines the light from overlapping sections. The existing heat pass refracts the scenery before drawing the gas and sparks.
+### Gas motion and emission
 
-The level clock drives the moving gas, rising sparks and gentle variations in light. The six original lights keep their colours and ranges. Two additional lights serve the nearest sources among the lantern, hearth and extra torches. They fade out before switching positions.
+[The solver](../../src/fire-lab/plume.ts) tracks 132 parcels of gas per plume. The units are local burner lengths and seconds. Every 50 ms a wick releases a fuel-rich centre and five samples of the surrounding shear layer. In the basin, the eleven coal inlets fire on staggered ticks, with shorter burn times at the outer coals.
+
+- The buoyant part of the rising speed follows `u² = u₀² + 2ay`. Ambient air is drawn inward in proportion to the resulting velocity gradient. Two scales of vortices travel up the boundary. Each contributes a regularised Biot–Savart velocity with a spreading core. Faster gas overtakes these rolls and folds over.
+- Near the coals, fine eddies turn back towards the inlets. Above the point where the basin flames merge, the tips pull apart faster. The model adds `(10 max(0, y − 0.292))²` to the squared speed up to extinction. The transition height and strain rate are fitted to motion at different heights in the source, in local burner units.
+- A wick's central stream initially feels about a quarter of the turbulent velocity. Higher up, the rolls penetrate to the centre. Fuel fluctuations balance out over three releases. This keeps the bright foot anchored when the outer sheets tear away.
+- A second-order Adams–Bashforth step advances positions at 60 Hz. The renderer evaluates the fractional step at the requested level time. Releases and vortices are keyed by index. A seek or restart only needs the last 1.1 seconds of motion, or 0.6 seconds for the basin.
+- Each parcel heats up and cools down with the impulse response of successive mixing, burning and cooling stages. For age divided by time to peak, `s`, the normalised response is `(s exp(1 − s))²`. Gas from solid coals has an extra heating stage. Fuel exhaustion and entrainment thin the tips.
+
+This is a reduced model for animation. The burner prescribes the flow, including vortex shedding. It does not solve pressure, detailed combustion chemistry or airflow around the player.
+
+### Drawing the volume
+
+Each parcel stretches along its trajectory while conserving volume. [The shader](../../src/fire-lab/flame-shader.ts) integrates these ellipsoids along the viewing ray. A compact radial kernel `max(0, 1 − r²)^(5/2)` has a closed-form line integral. This gives a continuous projected density, energy, mean depth and depth variance without fixed slices. Four bands of fine eddies wrinkle the gas below the parcel scale. Only current parcel parameters, bounds, phases and colours go to the GPU.
+
+At closest approach in the ellipsoid's coordinates, let `w = max(0, 1 − distance²)`. Integrating the kernel gives a column proportional to `w³` times the stretch along the ray. The variance about the chord centre is the squared half-length of the chord divided by eight. The shader adds these contributions before shading, so overlapping parcels form continuous tongues. For optical depth `τ`, the mean transmission of a uniformly emitting column is `(1 − exp(−τ)) / τ`. This limits the brightness of thick folds.
+
+Two depth tests per ray, at the mean plus and minus one standard deviation, let a bowl rim, log or character pass through the fire. The depths approximate the distribution of gas. Each contributes `1 − sqrt(1 − C)` for premultiplied colour `C`, so screen blending the two gives the original colour. The six swatches and hue shifts follow the archived material.
+
+The existing heat pass refracts the scenery before the gas and sparks are drawn. Integrated emission modulates the six permanent lights and two nearby lights. The latter fade out before switching between the lantern, hearth and perimeter torches. Heat at the base of the flames lights the [cracks in the coals](../../src/fire-lab/coal-glow.ts) in both bowls, the altar and the hearth. The cracks stay anchored to the underlying geometry as the gas moves.
 
 ### Checking a change
 
 Run `npm run check:flame-heat` for the shader material, alignment, replay and refraction checks. Run `npm run build` and `npm run check:release`. With the build running under `npm run preview`, run `node tools/test-ember-court-browser.mjs http://127.0.0.1:4173/` with Playwright and Chromium available. This test enters from the debug level picker and checks motion, native heat, input and the absence of flame sheet requests.
 
 For a visual check, walk around the basin to see the changing overlap of the flames with the bowl. Look across the jet at the masonry for heat shimmer. Stand beside the rose hearth to see the light on the character and logs. Pause and resume to check continuity.
+
+### Comparing motion with the source material
+
+With `npm run dev` running, use `node tools/fire-sprite-lab/measure-flow.mjs http://127.0.0.1:5173/`. This optional Chromium check is the only step here that loads the archived sheets. It renders both materials at the same scale and playback cadence, with no lighting or post effects. For the broad source, it isolates the middle burner of the altar and removes its hue shift. It also draws an opaque wall behind, through and in front of the simulated gas. Three views of the bare hearth check for flicker where the glowing cracks meet the coal surface.
+
+One burner length is 256 pixels at the fuel source. Area is in squared burner lengths. Height is the median position of the highest row at least four pixels wide. In 8-bit sRGB over black, the silhouette includes pixels with red above 115. The hot region and core are the fractions of the silhouette with green above 148 and 218 respectively.
+
+Turnover is the total number of pixels changing silhouette membership divided by the total union across consecutive frame pairs. Variation measures the standard deviation of the hot pixel count. Flicker measures the root mean square of its frame-to-frame change. Both are expressed as fractions of the mean hot pixel count. These checks help separate a slow change in the size of a bright patch from the quick movement of its edge.
+
+**Rise** tracks the apparent upward motion of bright features in burner lengths per second. The test sums `0.4R + 0.6G` across groups of four adjacent columns and subtracts each location’s average over time. Between 15% and 55% of the burner length it finds the vertical shift that best aligns these fluctuations across consecutive frames, interpolating the peak to subpixel precision. **Coherence** is the normalised correlation at that peak. A value near one means the pattern is carried almost intact to the next frame. Both measures describe the rendered light. The individual gas parcels have a range of velocities.
+
+The check flags downward or absent motion and substantial differences in area (8%), typical height (10%), hot fraction or turnover (three percentage points each). Review the rise, coherence and flicker values alongside the animated result. An outline can move quickly while the bright centre barely moves.
+
+The December 26 comparison sampled the middle of each frame for one complete V5 cycle per source and at least four seconds of live motion. Values are rounded from Chromium with software WebGL2. The samples measure appearance and motion, independent of rendering throughput.
+
+| Burner | Source | Frames | Hz | Area | Height | Hot region | Core |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Torch | V5 | 64 | 48 | 0.1619 | 0.7305 | 25.68% | 16.01% |
+| Torch | Simulation | 192 | 48 | 0.1626 | 0.7188 | 25.79% | 15.83% |
+| Broad | V5 | 64 | 48 | 0.2076 | 0.8438 | 22.02% | 14.48% |
+| Broad | Simulation | 192 | 48 | 0.2062 | 0.8672 | 22.14% | 14.41% |
+| Basin | V5 | 200 | 30 | 0.1122 | 0.4961 | 21.47% | 0.44% |
+| Basin | Simulation | 200 | 30 | 0.1124 | 0.5000 | 21.46% | 0.61% |
+
+| Burner | Source | Turnover | Variation | Flicker | Rise | Coherence |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Torch | V5 | 13.53% | 5.49% | 2.50% | 0.7741 | 0.9679 |
+| Torch | Simulation | 12.97% | 9.83% | 2.63% | 0.8522 | 0.9778 |
+| Broad | V5 | 11.53% | 10.96% | 4.00% | 0.9037 | 0.9714 |
+| Broad | Simulation | 10.81% | 8.38% | 2.17% | 0.9094 | 0.9827 |
+| Basin | V5 | 23.89% | 13.85% | 9.20% | 0.4938 | 0.5457 |
+| Basin | Simulation | 24.81% | 14.62% | 8.22% | 0.4735 | 0.6181 |
+
+In these samples the mean flame areas differ from V5 by less than 1%. The torch’s bright area swells and contracts more, the broad flame flickers less and the basin holds its shape a little longer as it rises. This is a single viewing angle and the live sequences keep changing beyond the sample. Check the motion from several angles in the court before tuning further.
 
 ## Archived V5 source comparison
 

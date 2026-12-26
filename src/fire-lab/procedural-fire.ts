@@ -1,32 +1,39 @@
 import * as THREE from 'three';
 import {attachFlameHeat} from '../flameHeatSource';
 import {writeTorchHeat} from '../torchHeat';
-import type {FireArrangement} from './exhibits';
-import {flameVertex,flameFragment,INTERVALS,sparkVertex,sparkFragment} from './flame-shader';
+import {EXHIBITS,type FireArrangement} from './exhibits';
+import {flameVertex,flameFragment,sparkVertex,sparkFragment,updatePhases} from './flame-shader';
+import {Plume} from './plume';
 
 interface Burner {
-  // Half widths of the volume and length along the flow, before level scaling.
-  size:[number,number,number];
-  foot:number;
+  height:number;
   rate:number;
-  rolls:[number,number];
-  spectrum:[number,number,number];
-  // Wider sources feed two existing heat streams on opposite sides.
+  aspect:number;
   heatOffset?:number;
   sparks?:number;
 }
 
-const gold:[number,number,number]=[0xfa2207,0xff8508,0xfff8a4];
+interface Volume {
+  mesh:THREE.InstancedMesh<THREE.BoxGeometry,THREE.ShaderMaterial>;
+  plume:Plume;
+  offset:number;
+  phases:Float32Array;
+}
+
 const burners:Record<FireArrangement,Burner>={
-  torch:{size:[1.15,3.95,1.15],foot:-.27,rate:1.22,rolls:[.82,.82],spectrum:gold,sparks:8},
-  bonfire:{size:[2.28,4.68,2.28],foot:-.25,rate:.89,rolls:[1.65,1.65],spectrum:gold,sparks:35},
-  wall:{size:[2.48,2.48,.78],foot:-.25,rate:1.03,rolls:[3.45,.72],spectrum:[0xff5303,0xffb411,0xffffa4],heatOffset:1.26,sparks:24},
-  ring:{size:[.47,1.81,.47],foot:-.09,rate:1.32,rolls:[.82,.82],spectrum:[0x33b908,0x8fff1e,0xffffb5],heatOffset:1.5},
-  jet:{size:[1.04,4.45,1.04],foot:0,rate:1.94,rolls:[.81,.81],spectrum:[0x105aff,0x11dfff,0xcfeeff],heatOffset:.08},
-  wisp:{size:[1.17,4.36,1.17],foot:-.29,rate:.74,rolls:[.8,.8],spectrum:[0x008dc9,0x0fffb9,0xb7ffff]},
-  vortex:{size:[1.57,3.95,1.57],foot:-.31,rate:1.05,rolls:[1.2,1.2],spectrum:[0x6910ff,0xcd32ff,0xffc1fa],heatOffset:.5},
-  embers:{size:[1.61,2.14,1.17],foot:-.22,rate:1.07,rolls:[1.93,1.58],spectrum:[0xad0bc7,0xff1681,0xffcfde],heatOffset:.5,sparks:24},
+  torch:{height:3.7,rate:1,aspect:1},
+  bonfire:{height:4.5,rate:.765,aspect:1,sparks:6},
+  wall:{height:2.15,rate:.998,aspect:1.118,heatOffset:1.26,sparks:8},
+  ring:{height:2.04,rate:1.04,aspect:.88,heatOffset:1.5},
+  jet:{height:4.43,rate:1.22,aspect:.865,heatOffset:.08},
+  wisp:{height:3.93,rate:.76,aspect:.85},
+  vortex:{height:3.72,rate:1.08,aspect:.61,heatOffset:.5},
+  embers:{height:1.58,rate:.845,aspect:1.12,heatOffset:.5,sparks:15},
 };
+
+// The six original sRGB swatches. THREE.Color converts them to linear light.
+const palette=[0xe64723,0xf14d22,0xf86321,0xfca727,0xfcef65,0xfdf9ae];
+
 const nozzleX=-1.9,nozzleY=1.05;
 const screenBlend:THREE.ShaderMaterialParameters={
   transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
@@ -34,63 +41,93 @@ const screenBlend:THREE.ShaderMaterialParameters={
   depthTest:true,depthWrite:false,toneMapped:false,
 };
 
-/** A volume for each fuel source. Repeated instances in a single draw cover
- * successive sections of the view ray and, for the ring, all ten sockets. */
 export class ProceduralFire extends THREE.Group {
-  readonly mesh:THREE.InstancedMesh<THREE.BoxGeometry,THREE.ShaderMaterial>;
+  private readonly volumes:Volume[]=[];
   private readonly sparks?:THREE.Mesh<THREE.InstancedBufferGeometry,THREE.ShaderMaterial>;
+  private luminosity=1;
+  readonly coals?:Float32Array;
   readonly uniforms;
 
   constructor(readonly arrangement:FireArrangement,seed:number){
     super();
     this.name='Procedural fire · '+arrangement;
-    const burner=burners[arrangement],[fringe,body,core]=burner.spectrum;
-    const jet=arrangement==='jet',ring=arrangement==='ring';
-    const scale=new THREE.Vector3(...burner.size);
-    this.uniforms={
-      time:{value:0},phase:{value:seed*1.27},speed:{value:burner.rate},pressure:{value:1},
-      extent:{value:scale},eddies:{value:new THREE.Vector2(...burner.rolls)},
-      fringe:{value:new THREE.Color(fringe)},body:{value:new THREE.Color(body)},core:{value:new THREE.Color(core)},
-      strip:{value:Number(arrangement==='wall')},spiral:{value:Number(arrangement==='vortex')},
-      jet:{value:Number(jet)},bed:{value:Number(arrangement==='bonfire'||arrangement==='embers')},
-    };
-    const material=new THREE.ShaderMaterial({
-      ...screenBlend,name:this.name,uniforms:this.uniforms,vertexShader:flameVertex,fragmentShader:flameFragment,
-      side:THREE.BackSide,
+    const burner=burners[arrangement],jet=arrangement==='jet',ring=arrangement==='ring';
+    const bed=arrangement==='bonfire',wall=arrangement==='wall',spiral=arrangement==='vortex',hearth=arrangement==='embers';
+    const {hue}=EXHIBITS.find(spec=>spec.arrangement===arrangement)!;
+    const inks=palette.map(rgb=>{
+      const color=new THREE.Color(rgb);
+      const {h,s,l}=color.getHSL({h:0,s:0,l:0});
+      return color.setHSL(h+hue,s,l);
     });
-    const count=ring?10:1;
-    this.mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2,1,2).translate(0,.5,0),material,count*INTERVALS);
-    const matrix=new THREE.Matrix4();
+    this.uniforms={
+      time:{value:0},phase:{value:seed*1.27},speed:{value:burner.rate},
+      inks:{value:inks},
+    };
+    const count=ring ? 10 : wall ? 7 : spiral||hearth ? 5 : 1;
+    const defines=bed ? {BASIN:1} : wall||hearth ? {BROAD:1} : jet ? {JET:1} : {};
     for(let i=0;i<count;i++){
       const angle=i*2*Math.PI/count;
-      matrix.makeRotationZ(jet?-Math.PI/2:0).scale(scale);
-      if(jet)matrix.setPosition(nozzleX,nozzleY,0);
-      else if(ring)matrix.setPosition(Math.cos(angle)*1.5,burner.foot,Math.sin(angle)*1.5);
-      else matrix.setPosition(0,burner.foot,0);
-      for(let j=0;j<INTERVALS;j++)this.mesh.setMatrixAt(i*INTERVALS+j,matrix);
+      const plume=new Plume(seed*13+i,arrangement);
+      const offset=this.uniforms.phase.value+i*2.421;
+      const phases=new Float32Array(bed ? 24 : 12);
+      const material=new THREE.ShaderMaterial({
+        ...screenBlend,name:this.name,defines,side:THREE.BackSide,
+        vertexShader:flameVertex,fragmentShader:flameFragment,
+        uniforms:{
+          ...this.uniforms,phases:{value:phases},packets:{value:plume.packed},
+          bounds:{value:plume.bounds},lower:{value:plume.lower},upper:{value:plume.upper},
+        },
+      });
+      // A conservative frustum bound. The vertex shader fits both layers
+      // to the active gas each frame using the eight signs of the corners.
+      const width=spiral||jet ? 1.5 : 1.1;
+      const box=new THREE.BoxGeometry(width,1.6,width).translate(0,.45,0);
+      const mesh=new THREE.InstancedMesh(box,material,2);
+      const variation=count>1 ? (spiral ? .18 : .073)*Math.sin(i*23.1+seed) : 0;
+      const length=burner.height*(1+variation);
+      const span=burner.aspect*(spiral ? burner.height : length);
+      mesh.scale.set(span,length,span);
+      if(jet){
+        mesh.rotation.z=-Math.PI/2;
+        mesh.position.set(nozzleX,nozzleY,0);
+      }else if(ring){
+        mesh.position.set(Math.cos(angle)*1.5,0,Math.sin(angle)*1.5);
+      }else if(wall||hearth){
+        mesh.position.set((i-(count-1)/2)*(wall ? .485 : .37),wall ? -.157 : -.028,(i%2)*.08);
+      }else if(spiral){
+        mesh.rotation.y=angle;
+        mesh.position.y=-.13;
+      }else mesh.position.y=bed ? -.274 : -.07;
+      this.add(mesh);
+      this.volumes.push({mesh,plume,offset,phases});
     }
-    this.add(this.mesh);
+    if(bed)this.coals=this.volumes[0].plume.contact;
+    else if(wall||hearth||spiral)this.coals=new Float32Array(count*4);
+    this.update(0);
 
     if(burner.sparks){
+      const scale=bed ? new THREE.Vector3(2.2,4.68,2.2)
+        : wall ? new THREE.Vector3(2.48,2.48,.78) : new THREE.Vector3(1.38,2.14,1.14);
       const geometry=new THREE.InstancedBufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0],3));
       geometry.setIndex([0,1,2,0,2,3]);
       geometry.instanceCount=burner.sparks;
       geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.7*scale.y,0),scale.length());
       this.sparks=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
-        ...screenBlend,name:'Rising embers',uniforms:this.uniforms,vertexShader:sparkVertex,fragmentShader:sparkFragment,
+        ...screenBlend,name:'Rising embers',vertexShader:sparkVertex,fragmentShader:sparkFragment,
+        uniforms:{...this.uniforms,extent:{value:scale},body:{value:inks[3]},core:{value:inks[5]},strip:{value:Number(wall)}},
       }));
       this.add(this.sparks);
     }
 
-    // Both draws belong after the frozen-world refraction pass. Only the
+    // All emitters belong after the frozen-world refraction pass. Only the
     // burning gas contributes heat, in the same local axes as the volume.
-    const size=Math.min(2.3,scale.y*.52),offset=burner.heatOffset??0;
+    const size=Math.min(2.3,burner.height*.55),offset=burner.heatOffset??0;
     attachFlameHeat(this,emit=>{
       for(let i=0;i<(offset?2:1);i++){
         const side=i?offset:-offset;
         writeTorchHeat((x,y,z,w,h,heat,phase)=>{
-          if(jet)emit(nozzleX+y,nozzleY-x+.43*scale.x*(y/scale.y)**2,z+side,w,h,heat,phase);
+          if(jet)emit(nozzleX+y,nozzleY-x+.41*(y/burner.height)**2,z+side,w,h,heat,phase);
           else emit(x+side,y,z,w,h,heat,phase);
         },this.uniforms.time.value,-.25*size,size,1,i+seed*7);
       }
@@ -98,19 +135,39 @@ export class ProceduralFire extends THREE.Group {
   }
 
   update(time:number){
-    this.uniforms.time.value=time;
-    // Drive the flame and its cast light from the same gentle fluctuations.
-    const t=time*this.uniforms.speed.value+this.uniforms.phase.value;
-    this.uniforms.pressure.value=1+.053*Math.sin(t*5.4)+.034*Math.sin(t*9.1)+.022*Math.sin(t*15.7);
+    if(!Number.isFinite(time))return;
+    const u=this.uniforms;
+    u.time.value=time;
+    const clock=time*u.speed.value;
+    let light=0;
+    if(this.arrangement==='vortex')this.rotation.y=-.8*time;
+    for(let i=0;i<this.volumes.length;i++){
+      const {plume,phases,offset,mesh}=this.volumes[i];
+      plume.update(clock);
+      updatePhases(phases,clock+offset,this.arrangement==='bonfire');
+      light+=plume.light;
+      // The clinker stays put as the flames move. Transform the heat
+      // centroid into the coal bed's coordinates, in burner lengths.
+      const foot=plume.footprint;
+      if(foot&&this.coals){
+        const angle=this.rotation.y+mesh.rotation.y,c=Math.cos(angle),s=Math.sin(angle);
+        const length=burners[this.arrangement].height;
+        const x=foot.x*mesh.scale.x,z=foot.z*mesh.scale.z;
+        this.coals[i*4]=(mesh.position.x+c*x+s*z)/length;
+        this.coals[i*4+1]=(mesh.position.z-s*x+c*z)/length;
+        this.coals[i*4+2]=this.arrangement==='vortex' ? 84 : 48;
+        this.coals[i*4+3]=foot.power*14;
+      }
+    }
+    this.luminosity=light/this.volumes.length;
   }
 
-  get lightScale(){return this.uniforms.pressure.value;}
+  get lengthScale(){return burners[this.arrangement].height*this.scale.y;}
+  get lightScale(){return this.luminosity;}
 
   dispose(){
     this.removeFromParent();
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
-    this.mesh.dispose();
+    for(const {mesh} of this.volumes){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}
     this.sparks?.geometry.dispose();
     this.sparks?.material.dispose();
   }
