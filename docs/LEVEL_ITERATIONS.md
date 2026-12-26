@@ -20154,3 +20154,11 @@ DXC compiled the material. Across 57 pairs of browser and Vulkan frames
 at three viewport sizes, the mean absolute colour difference for each
 frame stayed below 0.04 on a 0–255 scale. This comparison ran outside
 Unreal Editor.
+
+## 2026-12-26 — A planted stance at the edge
+
+**About 11 minutes from the follow-up to the first playable revision** (10:07 to 10:18 UTC). The contact checks and review of the transitions followed that first pass.
+
+The [motion study](FOOT_TEETER.md#what-the-motion-studies-changed) covers 25 Carnegie Mellon captures. The high reach was the motion that called for lifted heels. In a forward reach the weight moved over the feet. Bone Man now looks down, takes a short step back and settles with both soles flat. A checked stride gets a deeper bend and a wider step. The front shoe stays by the lip while the arms and shoulders finish correcting.
+
+The [corner sweep](../tools/test-teeter.mjs) caught 78 missed warnings where the two sides of a corner looked like one narrow gap. The [gameplay check](../tools/teeter-gameplay.mjs) follows both shoes on the top and side of a ramp, through a charge on an offset corner, and into a crouch during a save. The jump charge keeps the stagger from the look or the save. On an uphill lip the hips drop to keep the lower shoe planted. The check covers a charge before the rear foot lands, changes to leg length and shoe size, and a second draw of the same frame during takeoff. The quarter-second walk-off, late jump, mounted stance and movement settings remain as before.

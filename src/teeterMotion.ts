@@ -3,78 +3,88 @@ import { curve } from './animation/pancakeSlam';
 
 export type FootTeeter = 'peek' | 'catch' | 'reach';
 
-// Seconds, radians and fractions of the live leg length. The knees fold
-// before the heels come up. The head looks down first, then the hips go
-// too far forward, the arms sweep back and the knees catch the weight.
-const dip = curve([[0, 0], [.105, .12], [.29, .018], [.49, .083], [.71, .027], [.98, .056], [1.3, .04]]);
-const toes = curve([[0, 0], [.09, .11], [.295, .79], [.52, .48], [.78, .69], [1.18, .59]]);
-const lean = curve([[0, .08], [.12, .22], [.32, .53], [.55, .13], [.81, .41], [1.08, .25], [1.42, .32]]);
-const rock = curve([[0, 0], [.15, -.07], [.33, .135], [.56, -.105], [.82, .065], [1.13, -.036], [1.4, 0]]);
-const glance = curve([[0, .14], [.13, .53], [.35, .28], [.5, .36], [.76, .4], [1.18, .38]]);
-const chest = curve([[0, 0], [.11, -1], [.28, .95], [.495, -.64], [.74, .34], [1, -.17], [1.26, 0]]);
-// Each arm describes its own arc. Lead with the outside hand on a turn.
-// Wrists and forearms finish each sweep after the shoulder changes course.
-const sweep = curve([[0, 0], [.12, -.85], [.32, .9], [.57, -.47], [.87, .6], [1.25, .1]]);
-const spread = curve([[0, .4], [.15, 1.07], [.27, 1.92], [.455, 1.24], [.68, 1.69], [1.04, 1.17], [1.34, 1.31]]);
-const elbow = curve([[0, -.43], [.12, -.94], [.32, -.14], [.49, -.58], [.72, -.24], [1.2, -.38]]);
-const stretch = curve([[0, 0], [.095, -.7], [.265, 1], [.48, -.58], [.68, .48], [.93, -.18], [1.3, 0]]);
+// Grounded balance, in seconds, radians and fractions of leg length.
+// A glance starts with the head. A checked stride starts with a knee and
+// the hands follow the shoulders. Both settle without repeating the save.
+const look = {
+  pitch: curve([[0, .015], [.16, .115], [.43, .43], [.75, .23], [1.18, .337], [1.55, .29]]),
+  gaze: curve([[0, 0], [.15, .45], [.39, .38], [.68, .43], [1.24, .32]]),
+  drop: curve([[0, .03], [.19, .066], [.33, .046], [.54, .082], [.85, .042], [1.26, .055]]),
+  hips: curve([[0, .01], [.2, .104], [.46, .012], [.73, .083], [1.22, .064]]),
+  load: curve([[0, 0], [.145, .072], [.44, -.018], [.74, .04], [1.16, .022]]),
+  open: curve([[0, .02], [.19, .29], [.385, .85], [.66, .36], [1.05, .57], [1.46, .40]]),
+  sweep: curve([[0, 0], [.17, -.22], [.415, .42], [.72, .02], [1.23, .16]]),
+  recoil: curve([[0, 0], [.15, -.38], [.33, .44], [.55, -.36], [.82, .17], [1.21, 0]]),
+};
+const save = {
+  pitch: curve([[0, .12], [.17, .635], [.385, .115], [.64, .42], [.905, .22], [1.24, .31]]),
+  gaze: curve([[0, .13], [.12, .365], [.245, .185], [.46, .4], [.86, .335]]),
+  drop: curve([[0, .056], [.12, .145], [.27, .071], [.46, .106], [.74, .054], [1.15, .071]]),
+  hips: curve([[0, .09], [.105, .151], [.31, -.015], [.53, .104], [.87, .043], [1.19, .079]]),
+  load: curve([[0, 0], [.11, .09], [.315, -.064], [.52, .033], [.84, -.018], [1.2, .022]]),
+  open: curve([[0, .22], [.143, 1.27], [.34, .66], [.54, .98], [.86, .44], [1.28, .58]]),
+  sweep: curve([[0, -.18], [.185, .73], [.395, -.42], [.67, .37], [1.15, .135]]),
+  recoil: curve([[0, 0], [.11, -.82], [.245, .91], [.45, -.56], [.685, .33], [1.05, 0]]),
+};
 const smooth = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
 };
 
-/** The slow look over the lip, its faster last-step save, and a short
- * airborne reach. Only a grounded pose asks for toe contacts. The entry
- * plays once. A long hold has small corrections and an occasional second
- * look, with no reseeding on a new triangle or a zero-time redraw. */
+/** Original curves informed by the CMU lean, stop, ledge and stumble
+ * studies in docs/FOOT_TEETER.md. Lead is the planted leg. The opposite
+ * arm reaches out. Small adjustments move the hips over fixed footprints. */
 export function sampleTeeterMotion(time: number, weight: number, forward: number, side: number,
   kind: FootTeeter = 'peek', lead = 1) {
-  const w = smooth(weight);
-  const reach = kind === 'reach';
-  const save = kind === 'catch' ? 1 : 0;
-  const t = Math.max(0, time) * (1 + .42 * save);
-  const hold = smooth((t - .78) / .55);
-  const breath = Math.sin(3.7 * time), sway = Math.sin(4.6 * time + .3);
-  const check = hold * Math.pow(.5 + .5 * Math.cos(1.83 * time + 1.34), 8);
-  const accent = save * (1 - smooth((t - .35) / .7));
-  const pitch = reach ? .14 : lean(t) + .12 * accent + .044 * breath * hold + .116 * check;
-  const roll = lead * (reach ? .075 : rock(t) * (1 + .42 * accent) + .063 * sway * hold);
+  const w = smooth(weight), t = Math.max(0, time);
+  const reach = kind === 'reach', catchStep = kind === 'catch';
+  const pose = catchStep ? save : look;
+  const hold = reach ? 0 : smooth((t - .85) / .6);
+  const breath = hold * Math.sin(2.85 * t), sway = hold * Math.sin(3.9 * t + .3);
+  const check = hold * Math.pow(.5 + .5 * Math.cos(1.54 * t + 1.47), 10);
+  const pitch = reach ? .14 : pose.pitch(t) + .029 * breath + .14 * check;
+  const load = pose.load(t) + .023 * sway + .015 * check;
+  const roll = lead * (reach ? .075 : -.96 * load + .032 * hold);
+  const step = smooth(catchStep ? (t - .012) / .15 : (t - .045) / .235);
   const amplitudes = characterElasticityAmplitudes('teeter');
   const deformations: Record<string, number> = {};
   for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
     if (!amplitudes[part]) continue;
     const sign = target.includes('.right.') ? -1 : 1;
-    const lag = (sign === lead ? 0 : .073) + (part === 2 ? .054 : 0);
-    const pulse = reach ? Math.sin(time * 12 - part * .4)
-      : part === 0 ? chest(t) + hold * .24 * breath - .34 * check
-      : stretch(t - lag) + hold * .3 * Math.sin(5.8 * (time - lag) + sign) + .42 * check;
-    deformations[target] = 1 + amplitudes[part] * w * pulse * (.86 + .28 * accent);
+    const lag = part === 0 ? 0 : (sign === lead ? .075 : 0) + (part === 2 ? .054 : 0);
+    const pulse = reach ? Math.sin(t * 12 - part * .4)
+      : pose.recoil(t - lag) + (part === 0 ? .18 * breath - .22 * check
+        : .11 * hold * Math.sin(4.3 * (t - lag) + sign) + .21 * check);
+    deformations[target] = 1 + amplitudes[part] * w * pulse;
   }
   return {
     weight: w,
     chestPitch: forward * pitch * w,
     chestRoll: (roll - side * pitch) * w,
-    chestTurn: (-1.16 * roll + .22 * side) * w,
-    headPitch: (reach ? .1 : glance(t) + .048 * check - .038 * hold * breath) * w,
-    headTurn: (.95 * roll + .42 * side - .18 * lead * check) * w,
-    headRoll: (side * pitch * .4 - .65 * roll) * w,
-    dip: dip(t) * (1 + .36 * accent) + .015 * hold * breath + .024 * check,
-    toePitch: toes(t) + .065 * accent + .041 * hold * Math.sin(3.7 * time - .6) + .075 * check,
-    shift: .18 * (pitch - .25) + .024 * check,
-    // Absolute joint targets. Slerp off the live pose so idle and gait
-    // shoulder offsets cannot fold a circling hand through the skull.
+    chestTurn: (lead * (.08 + .18 * pose.sweep(t)) + .21 * side) * w,
+    headPitch: (reach ? .115 : pose.gaze(t) + .07 * check - .023 * breath) * w,
+    headTurn: (-lead * (.073 + .16 * check) + .42 * side + .85 * roll) * w,
+    headRoll: (side * pitch * .4 - .6 * roll) * w,
+    drop: pose.drop(t) + .005 * breath + .017 * check,
+    hipForward: pose.hips(t) - .013 * breath - .034 * check,
+    hipAside: lead * load,
+    stagger: (catchStep ? .37 : .285) * (.28 + .72 * step),
+    rearLift: (catchStep ? .083 : .058) * 4 * step * (1 - step),
+    // The trailing arm checks the turn. The elbow softens after the
+    // shoulder and the wrist settles last. There is no windmill loop.
     arms: [-1, 1].map(sign => {
-      const first = sign === lead;
-      const a = t - (first ? 0 : .085);
-      const cycle = 5.8 * time + (first ? 0 : 2.35);
-      const arc = sweep(a) * (first ? 1 : -.8);
+      const back = sign === lead;
+      const a = t - (back ? .073 : 0);
+      const arc = pose.sweep(a);
+      const float = hold * Math.sin(3.42 * t + (back ? .2 : 2.15));
       return {
-        swing: reach ? (first ? -.96 : -.32) : arc * (1 + .22 * accent) + .42 * hold * Math.sin(cycle) + .35 * check,
-        spread: sign * (reach ? (first ? 1.05 : 1.48) :
-          spread(a) + .18 * accent + .24 * hold * Math.cos(cycle) + .23 * check),
-        elbow: reach ? -.26 : elbow(a - .025) + .135 * hold * Math.sin(cycle - .6),
-        wrist: reach ? .16 : -.38 * sweep(a - .075) + .28 * hold * Math.sin(cycle - .95),
-        twist: sign * (.29 + .23 * arc),
+        swing: reach ? (back ? .28 : -1.07)
+          : (back ? .095 + .83 * arc : -.485 - .81 * arc) + .095 * float - .14 * check,
+        spread: sign * (reach ? (back ? 1.36 : .93)
+          : (back ? .41 : .31) + pose.open(a) * (back ? 1 : .76) + .083 * float + .12 * check),
+        elbow: reach ? -.28 : (back ? -.49 : -.73) + .29 * pose.open(a - .04) + .063 * float,
+        wrist: reach ? .1 : -.28 * pose.sweep(a - .09) + .124 * float,
+        twist: sign * ((back ? .22 : -.12) + .28 * arc),
       };
     }),
     deformations,
@@ -114,6 +124,38 @@ export function sampleBoardTeeterMotion(time: number, weight: number, forward: n
     }),
     deformations,
   };
+}
+
+/** Fit the front of a pair of shoes in the local frame of the lip.
+ * At an offset corner the nearest edge can point straight ahead with a
+ * second face just outside the first probe ring. Sliding away from that
+ * face keeps both feet on top without changing the direction of input. */
+export function teeterFooting(edge: { x: number; z: number }, halfWidth: number, supported: Support) {
+  const { x, z } = edge;
+  const floor = (ahead: number, side: number) => supported(x * ahead + z * side, z * ahead - x * side);
+  // Leave 15 mm beside the actual widest part of the pair. A 45°
+  // corner can use the full half-width behind the contact point.
+  const width = halfWidth + .015;
+  let lo = -width, hi = .35, side = 0;
+  const plus = floor(lo, width), minus = floor(lo, -width);
+  if (plus !== minus) {
+    const sign = plus ? 1 : -1;
+    let a = 0, b = width;
+    for (let i = 0; i < 7; i++) {
+      const mid = (a + b) / 2;
+      if (floor(lo, sign * (mid - width))) b = mid; else a = mid;
+    }
+    side = sign * (b + .005);
+  }
+  // On a very small or narrow top the full rectangle may not fit.
+  // Keep the pair centred and the lead shoe over the point of support.
+  if (!plus && !minus) return { ahead: -.025, side: 0 };
+  for (let i = 0; i < 8; i++) {
+    const mid = (lo + hi) / 2;
+    if (floor(mid, side - width) && floor(mid, side + width)) lo = mid;
+    else hi = mid;
+  }
+  return { ahead: lo - .025, side };
 }
 
 /** Fit the two ends of each exposed arc, including one around angle zero. */
@@ -189,7 +231,12 @@ export function probeTeeterEdge(distance: number, supported: Support, crack = 0)
           const depth = radius * Math.cos(width / 2);
           const error = radius * sector / (2 << refinements) + 1e-5;
           const near = Math.max(0, depth - error), far = depth + crack + error;
-          if (!supported(nx * near, nz * near) || supported(nx * far, nz * far)) continue;
+          if (!supported(nx * near, nz * near)) continue;
+          // At an offset corner one arc can span two faces. Its chord
+          // cuts across solid ground, leaving even "far" on the top.
+          // If the actual gap starts later, check across it from d.
+          if (supported(nx * far, nz * far) &&
+              (far >= d || supported(nx * (d + crack), nz * (d + crack)))) continue;
         }
         x += nx * width; z += nz * width; total += width;
       }

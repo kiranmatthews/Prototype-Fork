@@ -61,23 +61,45 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       check?.(i);
     }
   };
+  const soles = () => p.proceduralFootwear.map(({side}) =>
+    p.group.getObjectByName('socket-toe-'+side).getWorldPosition(vec()).sub(p.pos));
+  const drift = before => Math.max(...soles().map((foot,i)=>foot.distanceTo(before[i])));
+  const repeatDrawing = (input={}) => {
+    const pose=draw(), offset=p.brinkOffset.clone(), phase=p.teeterPhase, feet=soles();
+    p.syncVisual(makeInput(input),0);
+    assert.equal(p.teeterPhase,phase);
+    assert.ok(p.brinkOffset.distanceTo(offset)<1e-5,'support advanced on a redraw');
+    assert.ok(Math.max(...deltas(pose))<1e-4,'zero-time redraw advanced the handoff');
+    assert.ok(drift(feet)<1e-4,'zero-time redraw advanced a leg');
+  };
   const clear = () => {
     assert.equal(p.teeterPose,0,`${runtime.activeClipId} retained teeter at tick ${ticks}`);
     assert.equal(p.teeterPhase,0);
     assert.equal(p.teetering,false);
   };
-  const contacts = () => p.proceduralFootwear.map(({sole}) => {
+  // Use the actual outer edges of each shoe as well as the lowest point.
+  // The ramp and flat test tops are both ten metres wide and ten deep.
+  const shoes = (cx=0) => p.proceduralFootwear.map(({sole,side}) => {
     sole.updateWorldMatrix(true,false);
     const points=sole.geometry.getAttribute('position'), normal=p.groundHit.normal;
     const point=vec(), contact=vec();
-    let minimum=Infinity;
+    let minimum=Infinity, over=-Infinity;
     for(let i=0;i<points.count;i++) {
-      point.fromBufferAttribute(points,i).applyMatrix4(sole.matrixWorld).sub(p.pos);
-      const h=point.dot(normal)/normal.y;
+      point.fromBufferAttribute(points,i).applyMatrix4(sole.matrixWorld);
+      over=Math.max(over,Math.abs(point.x-cx)-5,Math.abs(point.z)-5);
+      const h=point.sub(p.pos).dot(normal)/normal.y;
       if(h<minimum){minimum=h;contact.copy(point);}
     }
+    return { side, minimum, over, point:contact.add(p.pos) };
+  });
+  const inside = (cx=0) => {
+    const pair=shoes(cx);
+    for(const {side,over} of pair)assert.ok(over<-.004,`${side} shoe overhang ${over} at tick ${ticks}`);
+    return pair;
+  };
+  const contacts = () => shoes().map(({minimum,point}) => {
     assert.ok(Math.abs(minimum-.006)<.009,`outsole at ${minimum} on tick ${ticks}`);
-    return contact.add(p.pos);
+    return point;
   });
   const outward = {moveY:1}, away = {moveY:-1};
   try {
@@ -94,19 +116,60 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       place(x,z); step();
       assert.equal(p.teetering,warning,why);
     }
-    // Confirm the two contacts on a corner, and on a sloping support.
-    for(const [x,z,y] of [[4.975,-4.975,0],[124.94,0,1.5]]) {
+    // At an offset corner the second edge is outside the first probe
+    // ring. A ramp's slanted end cap is not part of the standing deck.
+    for(const [x,z,y] of [[4.975,-4.975,0],[4.799,-4.97,0],[124.94,0,1.5],[120,-4.99,2.997]]) {
       place(x,z,y); play(60);
-      const start=p.pos.clone();
+      const start=p.pos.clone(), cx=x>100?120:0;
       play(90,{},()=>{
         assert.equal(p.teeterPose,1);
         assert.ok(p.pos.distanceTo(start)<1e-5);
-        for(const toe of contacts()) {
-          const floor=p.queryGround(level,toe.x-p.pos.x,toe.z-p.pos.z);
-          assert.ok(floor && Math.abs(floor.y-toe.y)<.02,'toe off actual supporting surface');
+        for(const {side,minimum,point} of inside(cx)) {
+          assert.ok(Math.abs(minimum-.006)<.003,'outsole missed the support plane');
+          const floor=p.queryGround(level,point.x-p.pos.x,point.z-p.pos.z);
+          assert.ok(floor && Math.abs(floor.y-point.y)<.02,'shoe off actual supporting surface');
+          const socket=part=>p.group.getObjectByName('socket-'+part+'-'+side).getWorldPosition(vec());
+          assert.ok(Math.abs(socket('toe').sub(socket('heel')).dot(floor.normal))<.004,'sole is not flat on the slope');
         }
       });
+      const marks=soles();
+      play(27,i=>({jumpPressed:i===0,jumpHeld:true}),()=>{
+        clear();
+        for (const sole of inside(cx)) {
+          assert.ok(Math.abs(sole.minimum-.006)<.016,'charge lost support on the bank');
+        }
+        assert.ok(drift(marks)<.023,'charge dragged a foot across the bank');
+        assert.equal(runtime.activeClipId,'player.jump-charge');
+        assert.ok(p.pos.distanceTo(start)<1e-5,'charge moved the physical support');
+      });
+      contacts();
+      assert.ok(drift(marks)<.015,'charge slid back to a neutral stance');
     }
+    // The final appearance pass must preserve the hip span that the
+    // contact solver measured. Check the actual shoes on both extremes.
+    const proportions={...p.characterProportions};
+    try {
+      for (const changes of [
+        {bodyWidth:1.25,bodyDepth:1.15,hipWidth:1.5,footSize:1.62},
+        {height:1.3,bodyWidth:1.15,bodyDepth:.95,thighLength:1.48,shinLength:1.54},
+        {overallScale:.72,hipWidth:.84,bodyWidth:.83,footSize:1.1,thighLength:.74,shinLength:.89},
+      ]) {
+        p.setCharacterProportions({...proportions,...changes});
+        place(4.785,-4.97); play(54);
+        const pair=inside();
+        assert.ok(pair.every(sole=>Math.abs(sole.minimum-.006)<.004));
+        assert.ok(Math.max(...pair.map(sole=>sole.over))>-.05,'stood too far from the lip');
+        const marks=soles();
+        play(23,i=>({jumpPressed:i===0,jumpHeld:true}));
+        inside(); contacts();
+        assert.ok(drift(marks)<.022,'size change lost the stagger during charge');
+        for (const {side} of pair) {
+          const socket=part=>p.group.getObjectByName('socket-'+part+'-'+side).getWorldPosition(vec());
+          assert.ok(Math.abs(socket('heel').y-socket('toe').y)<.005,'charge lifted a heel');
+        }
+      }
+    } finally { p.setCharacterProportions(proportions); }
+
     // Neither side-running nor crossing the lip at full lateral speed is a standing save.
     place(4.86,3); play(50,outward,clear);
     place(4.98,0); p.walkVelocity.set(9,0,0); p.walkRamp=1;
@@ -165,6 +228,11 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       'light outward pressure built up to a walk-off'));
     play(45,{},()=>assert.ok(p.pos.distanceTo(caught)<1e-5,'drifted through save'));
     assert.equal(p.teeterPushT,0); contacts();
+    const toes=['left','right'].map(side=>p.group.getObjectByName('socket-toe-'+side).getWorldPosition(vec()));
+    const lead=p.teeterLead===1?0:1;
+    const stride=toes[lead].clone().sub(toes[1-lead]).dot(p.teeterDirection);
+    assert.ok(stride>.28 && stride<.38,'checked step needs a wider, staggered brace');
+    inside();
     play(10,outward); assert.ok(p.teeterPushT>0);
     step({moveX:1}); assert.equal(p.teeterPushT,0,'side step counted towards walk-off');
     play(18,away); clear(); assert.ok(p.pos.z>caught.z+.1);
@@ -250,26 +318,61 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     assert.ok(Math.max(...deltas(before).slice(1))<.3,'reach popped at touchdown');
     assert.match(runtime.activeClipId,/land/);
 
-    // An entire charge from a teeter-only spawn. Never save the pitched
-    // stance as the idle stance, even if two seconds are spent here.
+    // An entire charge from a teeter-only spawn. Keep the idle marks
+    // independent of the stagger, even if two seconds are spent here.
     place(); play(120); contacts();
     assert.equal(p.teeterVariant,'peek');
     assert.ok(p.idleStanceValid);
     for(const mark of p.idleStance)assert.ok(Math.abs(mark.heel.y-mark.foot.y)<.05,'cached high heel');
-    play(27,i=>({jumpHeld:true,jumpPressed:i===0}),()=>{
-      clear(); assert.equal(runtime.activeClipId,'player.jump-charge');
+    play(27,i=>({jumpHeld:true,jumpPressed:i===0}),i=>{
+      clear(); inside(); assert.equal(runtime.activeClipId,'player.jump-charge');
+      if(i<9)repeatDrawing({jumpHeld:true});
     });
     contacts(); before=draw(); step({jumpReleased:true}); clear();
     assert.equal(p.state,'air');
-    assert.ok(deltas(before)[0]<.1,'head popped from the brink to takeoff');
+    assert.ok(deltas(before)[0]<.06,'head popped from the brink to takeoff');
+    play(16,{},()=>repeatDrawing());
+    assert.equal(p.brinkOffset.lengthSq(),0,'visual support lingered in the air');
+
+    // Interrupt before the rear foot lands as well as after it settles.
+    // A crouch can begin with one crawl tick at the last supported point.
+    for(const [ticksIn,action] of [[11,'grab'],[11,'jump'],[42,'jump']]) {
+      place(0,-4.92); play(Math.min(14,ticksIn),outward);
+      if(ticksIn>14)play(ticksIn-14);
+      assert.ok(p.teeterCaught || p.teetering);
+      play(24,i=>({[action+'Pressed']:i===0,[action+'Held']:true}),i=>{
+        clear();
+        if(i>=8 || ticksIn>14)inside();
+      });
+      if(action==='jump')contacts();
+      assert.ok(p.brinkOffset.length()>(ticksIn===11 && action==='jump' ? .1 : .25));
+      p.respawn(level,false);
+      assert.equal(p.brinkBraced,false);
+      assert.equal(p.brinkSupported,false);
+      assert.equal(p.brinkOffset.lengthSq(),0,'respawn retained the last edge');
+    }
 
     // Crouch, spin, manual playback and keyed recovery all own their beats.
     for(const action of ['spin','grab']) {
       place(); play(55);
-      play(10,i=>({[action+'Pressed']:i===0,[action+'Held']:true}),clear);
+      play(10,i=>({[action+'Pressed']:i===0,[action+'Held']:true}),i=>{
+        clear();
+        if(i===3)repeatDrawing({[action+'Held']:true});
+      });
       assert.equal(runtime.activeClipId,action==='spin'?'player.spin':'player.crouch');
       play(90,{},()=>{if(runtime.transient)clear();});
       assert.ok(p.teetering && p.teeterPose===1,'lost balance cue after recovery');
+    }
+    // A bank can lift a toe through the sole during a turn, even if the
+    // starting and ending poses both clear. Check the intermediate poses.
+    for (const action of ['grab','spin']) {
+      place(120,-4.99,2.997); play(45);
+      let previous=draw();
+      play(20,i=>({[action+'Pressed']:i===0,[action+'Held']:true}),()=>{
+        for(const sole of inside(120))assert.ok(sole.minimum>.001,'shoe cut through the bank');
+        assert.ok(deltas(previous)[0]<.22,'head snapped across the bank');
+        previous=draw();
+      });
     }
     place(); play(25); runtime.setManualClipOverride('player.idle');
     step(); clear(); runtime.setManualClipOverride(null); play(24); assert.ok(p.teetering);
@@ -288,10 +391,7 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     // Late collision redraws, map and results screens, and immediate
     // interruption by a wipeout must not advance or leak the pose.
     place(); play(90);
-    const pose=draw(), phase=p.teeterPhase;
-    for(let i=0;i<12;i++)p.syncVisual(makeInput(),0);
-    assert.equal(p.teeterPhase,phase);
-    assert.ok(Math.max(...deltas(pose))<1e-4,'zero-time redraw drifted');
+    for(let i=0;i<12;i++)repeatDrawing();
     p.prepareResultsPose(level,p.pos.clone(),p.axisF.clone(),true); clear(); p.endResultsPose();
     place(); play(25); p.setWorldMapPresentationScale(2);
     p.stepWorldMapPresentation(p.pos.clone(),p.axisF.clone(),dt,'idle'); clear();
@@ -411,7 +511,7 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     // exact stop and intentional walk-off, including the launch frame.
     const recording=new Recorder(), trace=[];
     place(0,-4.92); recording.start(footTeeterLevel.id);
-    const snapshot=()=>[...p.pos.toArray(),p.state,p.teeterVariant,p.teeterPose,p.teeterPushT];
+    const snapshot=()=>[...p.pos.toArray(),p.state,p.teeterVariant,p.teeterLead,p.teeterPose,p.teeterPushT,...p.brinkOffset.toArray()];
     play(27,()=>{
       recording.record(makeInput(outward), p.camDir);
       return outward;
