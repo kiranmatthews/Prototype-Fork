@@ -20097,3 +20097,15 @@ At MAX/native in Chromium, the spawn view had 15 sources and 360 heat pockets wi
 The production menu and the direct lab link both opened Ember Court with the Codex/sol fork stamp. Browser checks covered a supported start, walking, jumping, basin collision, pausing and resuming the flame and light together, CRT with vertex lighting, returning to the checkpoint after a fall and crossing the finish gate. Both runs finished without console or WebGL errors.
 
 The shared heat checks and release asset checks passed. The combined production build came to 972,846,294 bytes in 3,816 files. It excludes 10,430,798 bytes of archived flame sheets and metadata.
+
+## 2026-12-26 — Gouraud Vortex, deeper facets and open walls
+
+**About seven minutes from prompt to playable** (08:51:44 to 08:59 UTC, first native browser ride).
+
+The [tunnel](../src/levels/gouraud-vortex.ts) now spans 28 m across its centre. The camera pulls back and banks a little as Boneman climbs. Light from the core picks out each face and leaves the troughs dark. The menu grid still draws in one pass with 361 vertices and 696 triangles.
+
+Over 40 seconds of travel, the median edges near the rider grew from 1.7 to 3.8 m across and from 3.2 to 6.8 m along the tube. Measured radially to exclude the curve of the tube, neighbouring vertices differed by 1.0 m at the median and up to 3.8 m, previously 0.15 m and 0.5 m.
+
+Both invisible side barriers are gone. A ray from the axis finds the same moving face under the wheels all the way up the wall. Above vertical, momentum around the tube determines when Boneman comes free. Releasing Space on a steep bank sends him out from the face and carries his climb into the ollie. The shared board tuning and Boneman's size stay unchanged.
+
+The [ride check](../tools/test-gouraud-vortex.mjs) covers both walls, a wall ollie and a turn back towards the camera in landscape and portrait. The lens holds its distance on the return so the board stays in shot through a deep trough. Across 11 warmed batches of 800 updates, the median CPU time was 0.24 ms for the tunnel including the collision refit and 0.17 ms for the menu field. These measurements exclude drawing and player simulation.

@@ -236,7 +236,7 @@ export interface FieldSwirlOpts {
 // A world-space surface can lift the same sliding grid into depth. Both
 // colour passes and the ground ray then share these positions and diagonals.
 export type FieldProjection = (positions: Float32Array, vertex: number, angle: number,
-  linearRadius: number, radius: number, displacement: number) => void;
+  linearRadius: number, radius: number, displacement: number, patternRadius: number) => void;
 
 export class FieldSwirl {
   group = new THREE.Group();
@@ -520,7 +520,7 @@ export class FieldSwirl {
         k === 0 || crin === 0
           ? 0
           : crin * r * r * Math.sin(th * 3 + t * (wobR * 1.3) + u * 31);
-      if (project) project(pa, k, th, rl, r, crinkle + warpVal);
+      if (project) project(pa, k, th, rl, r, crinkle + warpVal, u);
       else {
         const rr = (r + crinkle + warpVal) * R;
         pa[k * 3] = Math.cos(th) * rr;

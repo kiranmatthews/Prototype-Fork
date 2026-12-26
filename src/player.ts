@@ -2567,7 +2567,7 @@ export class Player {
    * step's skateSurfaceDirection), and his facing reads that travel there. */
   get facesInWallFrame(): boolean {
     return this.grounded && this.freeSkate && this.state === 'ride' && this.rideNormal.y < .995 &&
-      (!!this.runLevel?.parkSurfaces && this.groundHit?.mesh?.userData.pipeTransition === true ||
+      (!!this.runLevel?.vortex || !!this.runLevel?.parkSurfaces && this.groundHit?.mesh?.userData.pipeTransition === true ||
         this.pipeCarve !== 0 && this.groundHit?.halfpipe?.sideOn === true);
   }
   private readonly surfaceVelocity = new THREE.Vector3();
@@ -7486,6 +7486,10 @@ export class Player {
       if (brake) this.releaseBoardBrake(input, brake);
       rules.end();
     }
+    // Rollback shortens the last part of a climb after ground follow. The
+    // wall has moved since the old position it interpolated back towards.
+    if (level.vortex && this.grounded && this.groundHit && this.pos.y !== this.groundHit.y)
+      this.groundHit = level.vortex.contact(this.pos) ?? this.groundHit;
     this.stepClothWind(dt);
     this.drawWallPlant(dt);
   }
@@ -10239,6 +10243,21 @@ export class Player {
       this.jumpReleaseRearmRequired || heldVertPress;
   }
 
+  // On a closed tube the wheels leave along their actual wall tangent.
+  // Carrying the flat steering heading instead would fire an ollie straight
+  // through the bank. Only the pop points away from the surface.
+  private leaveVortexWall(pop: number, normal: THREE.Vector3): void {
+    const v = skateSurfaceDirection(this.gravityRideDirection, this.axisF, this.rideNormal)
+      .multiplyScalar(this.speed);
+    v.addScaledVector(normal, pop - v.dot(normal));
+    this.vVel = THREE.MathUtils.clamp(v.y, -CONST.maxFallSpeed, CONST.maxFallSpeed);
+    this.speed = Math.hypot(v.x, v.z);
+    if (this.speed > .001) {
+      this.axisF.set(v.x / this.speed, 0, v.z / this.speed);
+      this.axisL.set(this.axisF.z, 0, -this.axisF.x);
+    }
+  }
+
   // Release-triggered charged jump: tap = jumpMinVelocity, full hold =
   // jumpVelocity. The jump's IDENTITY is decided here, at release, from the
   // state and speed you're carrying — not from how X was pressed.
@@ -10431,6 +10450,8 @@ export class Player {
         rampClimb + Math.max(pop * 0.45, pop + descent * TUNING.ollieDownCouple),
         CONST.maxFallSpeed,
       );
+      if (this.runLevel?.vortex && this.grounded && this.groundHit && this.groundHit.normal.y < TUNING.steepStand)
+        this.leaveVortexWall(pop, this.groundHit.normal);
       this.lastJumpType = 'Board Ollie';
       this.boardOllieAir = true;
       this.airGrav = 'board'; // the one branch that is unambiguously a skate air
@@ -11823,6 +11844,8 @@ export class Player {
     // face (which is exactly what the old asymmetric ramp physics did).
     const meshWall = this.groundHit?.mesh?.userData.pipeTransition === true && this.rideNormal.y < .995;
     const onPipe = this.groundHit?.name.startsWith('halfpipe') || meshWall;
+    const wallFrame = level.vortex || (this.groundHit?.gravityTrack && this.onTransition) ||
+      (level.parkSurfaces && meshWall);
     if (onPipe) this.pipeRideT = 0.2; // any vert launch off this becomes a pipeHang (no phantom spin)
     // A SIDE-ON pipe is a board section of the path, the way a rail is a grind
     // section: crossing its lip from the deck drops a walker in on his board
@@ -12524,7 +12547,7 @@ export class Player {
       let ty = 0;
       if (hill) {
         ty = this.hillDirection(this.gravityRideDirection).y;
-      } else if ((this.groundHit?.gravityTrack && this.onTransition) || (level.parkSurfaces && meshWall)) {
+      } else if (wallFrame) {
         ty=skateSurfaceDirection(this.gravityRideDirection,this.axisF,this.rideNormal).y;
       } else if (this.groundHit) {
         const n = this.rideNormal;
@@ -12796,7 +12819,7 @@ export class Player {
       this.pos.addScaledVector(this.slideVec, slideStepDistance);
     } else if (this.ridingHill) {
       this.pos.addScaledVector(this.hillDirection(this.gravityRideDirection), this.speed * dt);
-    } else if(this.freeSkate&&this.grounded&&((this.groundHit?.gravityTrack&&this.onTransition)||(level.parkSurfaces&&meshWall))){
+    } else if (this.freeSkate && this.grounded && wallFrame) {
       // Preserve an angled approach as the wall stands upright. Projecting a
       // flat heading foreshortens the climb and turns it into a sideways skid.
       this.pos.addScaledVector(skateSurfaceDirection(this.gravityRideDirection,this.axisF,this.rideNormal),this.speed*dt);
@@ -12889,7 +12912,7 @@ export class Player {
     // normal are exact every frame: seamless from flat to coping. The attach
     // hands back to the normal path past the coping (the launch logic) or off
     // the pipe's ends.
-    let hit: GroundHit | null = null;
+    let hit: GroundHit | null = level.vortex?.contact(this.pos) ?? null;
     const ridingPipe = this.grounded && this.groundHit ? this.groundHit.halfpipe : undefined;
     // LIP STALL CATCH: climbed SQUARE to the wall (within lipAngle of head-on),
     // holding Triangle, and actually REACHED the coping — park on the lip, at
@@ -13081,6 +13104,9 @@ export class Player {
     if(hit?.lethal&&hit.y>=this.pos.y-downWindow&&hit.y<=this.pos.y+upWindow){
       this.pos.y=hit.y;this.groundHit=hit;this.grounded=true;this.die();return;
     }
+    const departure = level.vortex && hit && !level.vortex.carries(
+      hit.y, this.freeSkate ? this.axisF.x * this.speed : 0, TUNING.groundGravity) ? hit.normal : null;
+    if (departure) hit = null;
     // Cresting a vert lip: the board was climbing a near-vertical face; now the
     // surface ahead has gone flat (the coping's backside). Convert the climb
     // straight into UP-air — the vertical launch IS the climb rate you earned.
@@ -13243,7 +13269,7 @@ export class Player {
       // (that's a launch) or mid-slide (slides carry over gaps on their own).
       // On foot, measure true planar walk speed (not just course-axis Z) and
       // let a deliberate sustained push walk off after 0.25 s.
-      TUNING.teeterCatchSpeed > 0 &&
+      !departure && TUNING.teeterCatchSpeed > 0 &&
       (this.freeSkate ? Math.abs(this.speed) : Math.max(Math.abs(this.speed), this.walkVelocity.length())) < TUNING.teeterCatchSpeed &&
       this.teeterPushT < 0.25 &&
       this.slideTimer <= 0 &&
@@ -13290,6 +13316,8 @@ export class Player {
         this.speed > 0 && liftTy > 0.05
           ? Math.min(liftTy * this.speed, CONST.maxFallSpeed)
           : 0;
+      // Match the small separation impulse used when a loop lets go.
+      if (departure && this.freeSkate) this.leaveVortexWall(3.5, departure);
       // A near-vertical lip (halfpipe coping) is hang time; releasing X launches.
       // Same head-on-OR-vert-wall test as the grounded crest (angled entries too).
       if (
@@ -14815,7 +14843,7 @@ export class Player {
       // A park's transition faces are ridden in the wall's own frame (see the
       // step's skateSurfaceDirection), so a landing on one reads its heading
       // there too, and where he faces is judged against it there.
-      const parkWall = !!level.parkSurfaces && hit.mesh?.userData.pipeTransition === true;
+      const parkWall = !!level.vortex || !!level.parkSurfaces && hit.mesh?.userData.pipeTransition === true;
       let wallHeading = false;
       if (railTransferAir) {
         // Carry the complete side-hop into the roll-out, just as park
@@ -31000,6 +31028,7 @@ export class Player {
    * asks for it (`sweptLanding`) so is every other slope: a fast flight is
    * a metre into a hillside after one step, too deep to be a landing. */
   private sweepTransitionContact(level: Level): GroundHit | null {
+    if (level.vortex) return level.vortex.contact(this.pos, true);
     VERT_RAY_O.copy(this.prevPos).addScaledVector(VERT_UP, 0.025);
     VERT_RAY_D.subVectors(this.pos, VERT_RAY_O);
     const distance = VERT_RAY_D.length();
@@ -34279,7 +34308,7 @@ export class Player {
       // Ice and other slick ground lay the whole rig on the slope, however gentle, as a park's ground does.
       // Under a rider there the ride is the native ice-skate layer's, which draws the deck level with the
       // root: on a 14 degree chute it stood 14 degrees off the ice it was rolling down.
-      alignTarget = (this.runLevel?.skatepark || this.groundHit.gravityTrack || this.groundHit.slippy) && this.freeSkate ? 1 : t * t * (3 - 2 * t);
+      alignTarget = (this.runLevel?.skatepark || this.runLevel?.vortex || this.groundHit.gravityTrack || this.groundHit.slippy) && this.freeSkate ? 1 : t * t * (3 - 2 * t);
       targetNormal = this.rideNormal;
     }
     this.lieTarget = alignTarget; this.lieTargetNormal = targetNormal; this.lieEase = 12;

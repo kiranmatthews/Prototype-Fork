@@ -6230,7 +6230,8 @@ export class Level {
       const vortex = this.vortex = new GouraudVortex();
       this.root.add(vortex.mesh);
       this.groundMeshes.push(vortex.mesh);
-      for (const bank of vortex.banks) this.buildBendyWall(bank);
+      vortex.contact(this.spawnPos);
+      this.spawnPos.y += .1;
       this.finishZ = this.endWallZ = -1e9;
       this.killY = -12;
       this.cameraRig = vortex.cameraRig;

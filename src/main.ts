@@ -4614,6 +4614,14 @@ function updateBaseCamera(dt: number): void {
     camera.fov = targetFov;
     camera.updateProjectionMatrix();
   }
+  if (level.vortex) {
+    const aim = level.vortex.frameCamera(camera, subject, dt, snapped);
+    camControlDir.set(0, 0, -1);
+    cameraLook.step(input.lookX, input.lookY, dt);
+    cameraLook.apply(camera, aim);
+    prevPlayerPos.copy(subject);
+    return;
+  }
 
   // Course cameras retain their authored lane; the skate rig returned above.
   // Actual lower-road contact releases the old branch preference. Yaw keeps
