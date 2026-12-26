@@ -79,6 +79,26 @@ await withSkateRuntime(async({player:p,level,server,THREE:T,CONST})=>{
  }
  assert.equal(new Set(poses.values()).size,all.length,'the live pose owner must use the per-hit curves');
  console.log('PASS live player skin, support, distinct acting, one reserve and no post-reset pose in all '+all.length+' reactions.');
+ // Hit the live standing rig partway through a balance warning. A shot
+ // retires at contact, so the rider must retain the pose independently.
+ reset();
+ p.pos.z=-19.8;p.prevPos.copy(p.pos);
+ p.grounded=true;p.groundHit=p.queryGround(level);
+ for(let i=0;i<28;i++)step();
+ assert.ok(p.teetering&&p.teeterPose>.5,'need an active balance pose');
+ const at=p.pos.clone().add(new T.Vector3(.15,.6,0));
+ level.spawnProjectile({kind:'sentry'},at,p.pos);
+ const orb=level.projectiles.at(-1);
+ orb.box.setFromCenterAndSize(at,new T.Vector3(.48,.48,.48));
+ p.collide(level);
+ assert.equal(level.projectiles.length,0);
+ assert.equal(p.enemyDeath?.hit,'ember');
+ assert.equal(p.teeterPose,0);assert.equal(p.teetering,false);
+ for(let i=0;i<84;i++)step();
+ assert.equal(p.animationRuntime.activeClipId,'player.death');
+ assert.ok(p.deathPresentationDiagnostics.frozen&&p.enemyDeath.hit==='ember');
+ assert.equal(p.lives,2);
+ console.log('PASS an orb interrupts a balance warning and the fatal pose survives projectile removal.');
  reset();p.lives=1;
  p.die('contact',left,'spiker');assert.equal(p.lives,0);
  for(let i=0;i<120;i++){
