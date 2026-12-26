@@ -22,7 +22,7 @@ export class BoardPreview {
   private readonly body;
   private frame=-1;
 
-  constructor(readonly id:BoardKey, siteRoot:URL, scene:THREE.Scene,
+  constructor(readonly id:BoardKey, siteRoot:URL, scene:THREE.Object3D,
               readonly label:HTMLButtonElement, readonly status:HTMLTableCellElement){
     let index=0;
     for(const part of CYCLES[id]){

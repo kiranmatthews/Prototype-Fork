@@ -34,7 +34,7 @@ try{
   near(joint.rotation.x,0,'defeat does not inherit looping motion');
 
   const {sfx,FILES}=await server.ssrLoadModule('/src/audio.ts');
-  const {finishSound,playEnemySound,prepareEnemySounds,updateEnemySounds,resetEnemySounds,enemySoundGain}=await server.ssrLoadModule('/src/enemies/sounds.ts');
+  const {finishSound,playEnemySound,playReactionSounds,prepareEnemySounds,updateEnemySounds,resetEnemySounds,enemySoundGain}=await server.ssrLoadModule('/src/enemies/sounds.ts');
   const events=[];sfx.play=(...args)=>events.push(args);
   const player=new THREE.Vector3(),actor={kind:'sentry',state:'track',stateT:0,alive:true,
     group:new THREE.Group(),visual:{diagnostics:{gaitPhase:0}}};
@@ -65,6 +65,29 @@ try{
   finishSound('keeper',.56,0,player,player);
   finishSound('keeper',.575,.02,{x:25,y:0,z:0},player);
   assert.deepEqual(events.map(e=>e[0]),['enemyGroundPound'],'one nearby impact and no paused/distant duplicates');
+  const {HIT_NAMES}=await server.ssrLoadModule('/src/enemies/deaths.ts');
+  const tracks=new Set();
+  for(const hit of Object.keys(HIT_NAMES)){
+    events.length=0;
+    for(let f=1;f<=96;f++)playReactionSounds(hit,(f-1)/60,f/60,true);
+    const played=events.slice();
+    assert.ok(played.length>=2 && played.length<=3,'two or three pose accents for '+hit);
+    for(const [file,gain,pitch] of played){
+      assert.ok(FILES[file] && gain>0 && gain<=.4 && pitch>0 && pitch<2,hit+' has valid, restrained effects');
+    }
+    tracks.add(JSON.stringify(played));
+    events.length=0;
+    playReactionSounds(hit,0,1.6,true);playReactionSounds(hit,1.6,1.6,true);
+    playReactionSounds(hit,1.6,0,true);
+    assert.deepEqual(events,played,'coarse simulation keeps every accent exactly once for '+hit);
+  }
+  assert.equal(tracks.size,Object.keys(HIT_NAMES).length);
+  events.length=0;
+  playReactionSounds('charger',.5,1.2,false);
+  assert.equal(events.length,0,'no thud when the ground has gone away');
+  playReactionSounds('skimmer',0,1.2,false);
+  assert.deepEqual(events.map(e=>e[0]),['enemyBreach','enemyBubbles']);
+  console.log('PASS distinct fatal contact and landing audio for '+tracks.size+' reactions, no midair thuds.');
   const actions=Object.entries(FILES).filter(([,file])=>file.startsWith('enemies/actions/'));
   assert.equal(actions.length,17);
   const requested=new Set(),prepare=sfx.prepare;

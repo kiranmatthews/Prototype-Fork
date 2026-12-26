@@ -15,7 +15,7 @@ import {EnemySignal} from './signals';
 import {updateMoaAttack} from './moaBehavior';
 import {newLeaper} from './leaper';
 import {ease} from './motion';
-import {finishSound,playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from './sounds';
+import {finishSound,playEnemySound,playReactionSounds,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from './sounds';
 import {BULL} from './bull';
 import {ENEMY_REVIEW_CYCLES, type ReviewKey} from './reviewCycles';
 
@@ -46,7 +46,17 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.domElement.setAttribute('aria-label','Generated enemy models and animation states');stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x0f1b23);
+// Both passes share the lights, floor and WebGL context. These parents
+// only switch visibility. Pose and contact coordinates stay in metres.
+const enemyStage=new THREE.Group(),riderStage=new THREE.Group();
+scene.add(enemyStage,riderStage);
 const camera=new THREE.PerspectiveCamera(35,1,.03,160);
+const partner=camera.clone();
+const homeTarget=new THREE.Vector3(),partnerTarget=new THREE.Vector3();
+let heightRatio=1;
+function comparing():boolean{return review.motion==='compare'||review.motion==='compare-contact';}
+function stacked():boolean{return window.matchMedia('(max-width:680px)').matches||stage.clientWidth<stage.clientHeight*1.05;}
+function enemyMotion():string{return comparing()?'defeat':review.motion;}
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
 controls.dampingFactor=.12;controls.minDistance=1.1;controls.maxDistance=132;controls.maxPolarAngle=Math.PI*.49;
 const hemi=new THREE.HemisphereLight(0xe9f5ff,0x7a7970,1.5);scene.add(hemi);
@@ -74,17 +84,18 @@ if(import.meta.env.PROD){
 let preview:Awaited<ReturnType<typeof import('./reviewPlayer').preparePlayerPreview>>|undefined;
 let preparing=false,previewError='';
 const reverse=required<HTMLInputElement>('reverse-hit');
+const compareButton=required<HTMLButtonElement>('compare-outcomes');
 reverse.checked=query.get('side')==='right';
 function playerHit():FatalHit|null {
   if(review.kind==='all')return null;
-  if(review.motion==='player-contact')return review.kind;
-  return review.motion==='player-hit'?TAKEDOWNS[review.kind].attack??review.kind:null;
+  if(review.motion==='player-contact'||review.motion==='compare-contact')return review.kind;
+  return review.motion==='player-hit'||review.motion==='compare'?TAKEDOWNS[review.kind].attack??review.kind:null;
 }
 function previewPlayer(hit:FatalHit,frame:number):void{
   if(preview){preview.sample(hit,frame/FPS,reverse.checked,review.showSkeleton);return;}
   if(preparing||previewError)return;
   preparing=true;
-  void import('./reviewPlayer').then(m=>m.preparePlayerPreview(scene)).then(value=>{
+  void import('./reviewPlayer').then(m=>m.preparePlayerPreview(riderStage)).then(value=>{
     if(disposed){value.dispose();return;}
     preview=value;
     const selection=playerHit();
@@ -117,20 +128,20 @@ for(const [index,id] of ordered.entries()){
   const row=document.createElement('tr'),name=document.createElement('td'),status=document.createElement('td');
   name.textContent=id;status.textContent='Loading…';row.append(name,status);required('roster-status').append(row);
   if(id==='angryball'||id==='grindosaurus'){
-    const board=new BoardPreview(id,siteRoot,scene,label,status);
-    board.home.copy(home);scene.add(board.root);boards.push(board);
+    const board=new BoardPreview(id,siteRoot,enemyStage,label,status);
+    board.home.copy(home);enemyStage.add(board.root);boards.push(board);
     continue;
   }
   const kind=id==='guardian'?'grunt':id;
   const file=kind==='carrier'?CARGO_BOT_FILE:`enemies/${entries[id].rig}.glb`;
   const visual=createEnemyVisual(kind,{url:new URL(file,siteRoot).href,appearance:id==='guardian'?'tribal':undefined});
-  scene.add(visual.group);
+  enemyStage.add(visual.group);
   const mind=new EnemyMind(),box=new THREE.Box3(),attackBox=new THREE.Box3();
   const helpers=[new THREE.Box3Helper(box,0xefba74),new THREE.Box3Helper(mind.targetBox,0x78fff1),
     new THREE.Box3Helper(mind.contactBox,0xff635e),new THREE.Box3Helper(attackBox,0xff4061),
     new THREE.Box3Helper(mind.otherClaw,0xff4061)];
-  for(const helper of helpers){helper.visible=false;scene.add(helper);}
-  const signal=['burrower','mortar','diver','pouncer','skimmer'].includes(kind)?new EnemySignal(scene):undefined;
+  for(const helper of helpers){helper.visible=false;enemyStage.add(helper);}
+  const signal=['burrower','mortar','diver','pouncer','skimmer'].includes(kind)?new EnemySignal(enemyStage):undefined;
   actors.push({id,kind,visual,group:visual.group,state:entries[id].start,stateT:0,alive:true,home,label,status,helpers,
     box,mind,attackBox,signal,vy:0,baseY:0,touchHurt:true,
     fish:kind==='leaper'?newLeaper(4.6,4.6,2):undefined,axis:'z',skeleton:null,
@@ -166,10 +177,10 @@ function sampleActor(actor:Actor,frame:number):EnemyAnimationFrame {
   const part=selectedSegment(actor.id,frame),time=frame/FPS;
   const {kind}=actor;
   const flung=review.motion==='flung'||review.motion.endsWith('-flung');
-  const alive=!flung&&!['defeat','shell','roast','crab-carcass'].includes(review.motion);
+  const alive=!flung&&!['defeat','shell','roast','crab-carcass'].includes(enemyMotion());
   // Use the game's persistent model handoffs, including in the ensemble.
   let {state,time:t}=part;
-  if(review.motion==='defeat'||review.motion==='flung')state='defeated';
+  if(enemyMotion()==='defeat'||review.motion==='flung')state='defeated';
   if(kind==='turtle'||kind==='ironback'){
     if(!alive)state=flung?'shell-flung':'shell';
     if(flung)t+=.46;
@@ -264,19 +275,27 @@ function showBounds(actor:Actor):void {
 }
 function applyFrame(dt:number,frame:number,audible=false):void {
   const hit=playerHit();
-  if(hit){
+  if(hit&&!comparing()){
     for(const actor of actors){
       actor.group.visible=false;actor.label.hidden=true;actor.signal?.hide();
       if(actor.skeleton)actor.skeleton.visible=false;
       for(const box of actor.helpers)box.visible=false;
     }
     for(const board of boards){board.sample(false,true,0,'',false);board.bounds(false,false);}
-    previewPlayer(hit,frame);
-    return;
   }
-  preview?.hide();
+  if(hit){
+    previewPlayer(hit,frame);
+    if(audible&&review.sound&&preview){
+      if(frame===1)sfx.play('death',.9);
+      playReactionSounds(hit,(frame-1)/FPS,frame/FPS,hit!=='skimmer');
+    }
+    if(!comparing())return;
+    // Keep one sound perspective in a comparison. The live rider supplies
+    // the attack, impact and landing, while the two poses share a timeline.
+    audible=false;
+  }else preview?.hide();
   for(const board of boards){
-    board.sample(review.kind==='all'||review.kind===board.id,review.kind!=='all',frame,review.motion,audible&&review.sound);
+    board.sample(review.kind==='all'||review.kind===board.id,review.kind!=='all',frame,enemyMotion(),audible&&review.sound);
     board.bounds(review.showBounds,review.showSkeleton);
   }
   for(const actor of actors){
@@ -301,7 +320,10 @@ function applyFrame(dt:number,frame:number,audible=false):void {
     if(audible&&review.sound){
       if(actor.alive)updateEnemySounds(actor,dt,actor.frame.speed,camera.position);
       else if(!actor.frame.flung){
-        if(frame===1)playEnemySound(actor,'defeat',camera.position);
+        if(frame===1){
+          if(actor.kind==='moa')sfx.play('enemyDown',.7,.9);
+          else playEnemySound(actor,'defeat',camera.position);
+        }
         if(!review.motion.includes('carcass'))finishSound(actor.id,actor.stateT,dt,actor.group.position,camera.position);
       }
     }
@@ -318,14 +340,16 @@ function updateTransport():void {
 }
 function seekFrame(frame:number):void {
   review.frame=THREE.MathUtils.clamp(Math.round(Number.isFinite(frame)?frame:0),0,durationFrames()-1);
-  if(playerHit()){
+  if(playerHit()&&!comparing()){
     applyFrame(0,review.frame);
     updateTransport();updateDiagnostics();
     return;
   }
   // Replaying the adapter owns mixer time and state transitions. Setting the
   // frame metadata alone would leave imported AnimationActions at stale times.
-  for(const actor of actors){actor.visual.reset();resetEnemySounds(actor);}
+  for(const actor of actors){
+    if(review.kind==='all'||review.kind===actor.id){actor.visual.reset();resetEnemySounds(actor);}
+  }
   applyFrame(0,0);
   for(let index=1;index<=review.frame;index++)applyFrame(1/FPS,index);
   updateTransport();updateDiagnostics();
@@ -343,17 +367,30 @@ function refreshStateOptions():void {
   if(review.kind!=='all'){
     endings.push(['player-hit','Player death · '+HIT_NAMES[finish?.attack??review.kind]]);
     if(finish?.attack)endings.push(['player-contact','Player death · '+HIT_NAMES[review.kind]]);
+    endings.push(['compare','Compare · '+HIT_NAMES[finish?.attack??review.kind]]);
+    if(finish?.attack)endings.push(['compare-contact','Compare · '+HIT_NAMES[review.kind]]);
   }
   const options=[['cycle','Combat cycle'],...(board?[]:[['idle','Idle / settle']]),
     ...states.map(value=>[value,value[0].toUpperCase()+value.slice(1)]),...endings];
+  // Browsing the roster in comparison mode keeps the nearest equivalent.
+  if(!finish?.attack&&review.motion==='compare-contact')review.motion='compare';
+  if(!finish?.attack&&review.motion==='player-contact')review.motion='player-hit';
   if(!options.some(([value])=>value===review.motion))review.motion='cycle';
   stateInput.replaceChildren(...options.map(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;return option;}));
   stateInput.value=review.motion;
   const hit=playerHit();
+  compareButton.hidden=review.kind==='all';
+  compareButton.textContent=comparing()?'Show rider only':'Compare both defeats';
+  stage.classList.toggle('comparison',comparing());
+  if(finish&&hit&&comparing()){
+    required('enemy-outcome').textContent=finish.name;
+    required('rider-outcome').textContent=HIT_NAMES[hit];
+  }
   required('reverse-label').style.display=hit?'flex':'none';
   required<HTMLInputElement>('show-bounds').disabled=!!hit;
   required<HTMLInputElement>('track-target').disabled=!!hit;
-  required('motion-hint').textContent=hit?
+  required('motion-hint').textContent=comparing()?
+    'Both outcomes start at impact. Drag either view to orbit both. Sound follows the rider.':hit?
     HIT_NAMES[hit]+' · '+(hit==='skimmer'?'The motion is isolated here. In water the rider sinks after the second stroke.':'Inspect the impact, rebound and final pose. Mirror the hit to compare the other side.'):
     review.kind!=='all'&&review.motion==='cycle'?entries[review.kind].counter:
     review.motion==='cycle'?'Cycle through each enemy’s combat states and vulnerable windows.'
@@ -369,20 +406,21 @@ function setKind(kind:ReviewKey|'all'):void {
 }
 function setMotion(motion:string):void {
   review.motion=motion;refreshStateOptions();seekFrame(0);
-  if(review.camera!=='orbit')setCamera(review.camera);
+  setCamera(review.camera==='orbit'?'quarter':review.camera);
 }
 function setPlaying(playing:boolean):void {review.playing=playing;updateTransport();updateDiagnostics();}
 function setSpeed(speed:number):void {review.speed=THREE.MathUtils.clamp(speed,.1,3);speedInput.value=String(review.speed);updateDiagnostics();}
 /** Size the frame for the complete action, not just its first pose.
  * Cases with moving silhouettes reserve room for landing, recovery or
  * an outstretched limb. Fixed targets avoid camera motion while scrubbing. */
-function framing(view:View) {
-  const {kind,motion}=review;
+function framing(view:View,enemy=false) {
+  const kind=review.kind;
+  const motion=enemy&&comparing()?(kind==='turtle'||kind==='ironback'?'shell':kind==='moa'?'roast':'defeat'):review.motion;
   const top=view==='top';
   const shot=(targetY:number,halfWidth:number,halfHeight:number,targetZ=0,targetX=0)=>
     ({target:new THREE.Vector3(targetX,targetY,targetZ),halfWidth,halfHeight});
   if(kind==='all')return shot(1.47,15.8,10.1);
-  const hit=playerHit();
+  const hit=enemy?null:playerHit();
   if(hit){
     const high=['charger','skimmer','spiker','eruption','pouncer','return-fire','lob','hook'].includes(hit);
     const forward=['turtle','ironback','grindosaurus','spinner','diver'].includes(hit);
@@ -441,10 +479,22 @@ function setCamera(view:Exclude<View,'orbit'>):void {
   review.camera=view;
   const solo=review.kind!=='all';
   const closeToGround=!!playerHit()||['defeat','crab-carcass','roast'].includes(review.motion);
-  const {target,halfWidth,halfHeight}=framing(view);
+  const {target,halfWidth,halfHeight}=framing(view,comparing());
+  const split=comparing();
+  stage.classList.toggle('stacked',stacked());
+  const width=stage.clientWidth,height=stage.clientHeight;
+  const aspect=width/Math.max(1,height)*(split?(stacked()?2:.5):1);
+  camera.aspect=partner.aspect=aspect;
+  camera.updateProjectionMatrix();partner.updateProjectionMatrix();
   const direction=view==='front'?new THREE.Vector3(0,solo?.045:1.12,1):view==='side'?new THREE.Vector3(1,solo?.045:.9,0)
     :view==='back'?new THREE.Vector3(0,solo?.045:.9,-1):view==='top'?new THREE.Vector3(0,1,.001):new THREE.Vector3(.643,closeToGround?.55:solo?.18:.8,.766);
   const distance=Math.max(halfHeight,halfWidth/Math.max(.4,camera.aspect))/Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  if(split){
+    const other=framing(view);
+    heightRatio=Math.max(other.halfHeight,other.halfWidth/Math.max(.4,aspect))/
+      Math.max(halfHeight,halfWidth/Math.max(.4,aspect));
+    homeTarget.copy(target);partnerTarget.copy(other.target);
+  }
   controls.target.copy(target);camera.position.copy(target).addScaledVector(direction.normalize(),distance);controls.update();
   document.querySelectorAll<HTMLButtonElement>('[data-camera]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.camera===view)));
 }
@@ -458,7 +508,7 @@ function diagnostics():Record<string,unknown> {
     playbackSpeed:review.speed,camera:review.camera,cameraPosition:camera.position.toArray(),
     loaded:count('ready'),
     playerDeath:playerHit()?preview?.diagnostics??{ready:false,error:previewError}:null,
-    assets:playerHit()?[]:all.filter(actor=>review.kind==='all'||actor.id===review.kind).map(actor=>actor instanceof BoardPreview?actor.diagnostics():({
+    comparison:comparing(),assets:playerHit()&&!comparing()?[]:all.filter(actor=>review.kind==='all'||actor.id===review.kind).map(actor=>actor instanceof BoardPreview?actor.diagnostics():({
       ...actor.visual.diagnostics,kind:actor.id,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
       alive:actor.frame.alive,rootPosition:actor.visual.group.position.toArray(),rootScale:actor.visual.group.scale.toArray(),
     }))};
@@ -501,6 +551,12 @@ function positionLabels():void {
     actor.label.style.visibility=projected.z<1&&projected.z>-1?'visible':'hidden';
   }
 }
+compareButton.addEventListener('click',()=>{
+  const contact=review.motion==='player-contact'||review.motion==='compare-contact';
+  const frame=playerHit()||['defeat','shell','roast'].includes(review.motion)?review.frame:0;
+  setMotion(comparing()?(contact?'player-contact':'player-hit'):(contact?'compare-contact':'compare'));
+  if(frame)seekFrame(frame);
+});
 reverse.addEventListener('change',()=>seekFrame(review.frame));
 kindInput.addEventListener('change',()=>setKind(kindInput.value as ReviewKey|'all'));
 stateInput.addEventListener('change',()=>setMotion(stateInput.value));speedInput.addEventListener('change',()=>setSpeed(Number(speedInput.value)));
@@ -533,8 +589,38 @@ window.addEventListener('keydown',event=>{
   if(event.code==='Space'){event.preventDefault();setPlaying(!review.playing);}
   if(event.code==='ArrowRight'||event.code==='ArrowLeft'){event.preventDefault();setPlaying(false);seekFrame(review.frame+(event.code==='ArrowRight'?1:-1));}
 });
-const resize=new ResizeObserver(()=>{renderer.setSize(stage.clientWidth,stage.clientHeight,false);camera.aspect=stage.clientWidth/Math.max(1,stage.clientHeight);camera.updateProjectionMatrix();
-  if(review.camera!=='orbit')setCamera(review.camera);});resize.observe(stage);
+const resize=new ResizeObserver(()=>{
+  renderer.setSize(stage.clientWidth,stage.clientHeight,false);
+  if(review.camera!=='orbit')setCamera(review.camera);
+  else if(comparing())setCamera('quarter');
+  else{camera.aspect=stage.clientWidth/Math.max(1,stage.clientHeight);camera.updateProjectionMatrix();}
+});resize.observe(stage);
+const canvasSize=new THREE.Vector2();
+function drawReview():void {
+  if(!comparing()){renderer.render(scene,camera);return;}
+  renderer.getSize(canvasSize);
+  const {x:w,y:h}=canvasSize, vertical=stacked();
+  const split=Math.floor((vertical?h:w)*.5);
+  // Copy the orbit, zoom and pan expressed in each framing's own units.
+  partner.quaternion.copy(camera.quaternion);
+  partner.position.subVectors(camera.position,homeTarget).multiplyScalar(heightRatio).add(partnerTarget);
+  renderer.setScissorTest(true);
+  try{
+    riderStage.visible=false;
+    const a=vertical?0:split,b=vertical?split:0;
+    renderer.setScissor(0,b,vertical?w:a,h-b);
+    renderer.setViewport(0,b,vertical?w:a,h-b);
+    renderer.render(scene,camera);
+    enemyStage.visible=false;riderStage.visible=true;
+    renderer.setScissor(a,0,w-a,vertical?b:h);
+    renderer.setViewport(a,0,w-a,vertical?b:h);
+    renderer.render(scene,partner);
+  }finally{
+    enemyStage.visible=riderStage.visible=true;
+    renderer.setScissorTest(false);
+    renderer.setViewport(0,0,w,h);
+  }
+}
 let disposed=false,animationHandle=0,lastNow=performance.now(),accumulator=0,lastDiagnostics=0;
 function render(now:number):void {
   if(disposed)return;
@@ -547,7 +633,7 @@ function render(now:number):void {
     }
     updateTransport();
   }else accumulator=0;
-  controls.update();renderer.render(scene,camera);positionLabels();
+  controls.update();drawReview();positionLabels();
   if(now-lastDiagnostics>200){updateDiagnostics();lastDiagnostics=now;}
   animationHandle=requestAnimationFrame(render);
 }
@@ -555,7 +641,7 @@ setKind(review.kind);seekFrame(Number(query.get('frame')??0));
 for(const actor of actors)void actor.visual.ready.then(()=>{
   if(disposed)return;
   if(actor.visual.diagnostics.status==='ready'){
-    actor.skeleton=new THREE.SkeletonHelper(actor.visual.group);actor.skeleton.visible=review.showSkeleton&&actor.group.visible;scene.add(actor.skeleton);
+    actor.skeleton=new THREE.SkeletonHelper(actor.visual.group);actor.skeleton.visible=review.showSkeleton&&actor.group.visible;enemyStage.add(actor.skeleton);
     const material=actor.skeleton.material as THREE.LineBasicMaterial;material.depthTest=false;actor.skeleton.renderOrder=10;
   }
   if(review.kind==='all'||review.kind===actor.id)seekFrame(review.frame);
@@ -564,7 +650,7 @@ for(const board of boards)void board.ready.then(()=>{
   if(!disposed&&(review.kind==='all'||review.kind===board.id))seekFrame(review.frame);
 });
 (window as unknown as {__enemyReview:Record<string,unknown>}).__enemyReview={review,actors,boards,scene,camera,renderer,sfx,
-  setKind,setMotion,seekFrame,setCamera,setPlaying,setSpeed,getDiagnostics:diagnostics};
+  setKind,setMotion,seekFrame,setCamera,setPlaying,setSpeed,drawReview,getDiagnostics:diagnostics};
 animationHandle=requestAnimationFrame(render);
 window.addEventListener('beforeunload',()=>{
   disposed=true;cancelAnimationFrame(animationHandle);resize.disconnect();controls.dispose();

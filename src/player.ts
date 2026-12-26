@@ -341,7 +341,7 @@ import { CARRIER } from './enemies/carrier';
 import { crossesEnemyTop, crossesMovingTop, enemyAttackHits } from './enemies/combat';
 import { deflectSpin } from './enemies/tactics';
 import { bodyOrWeapon, projectileHit, deathSupportWeight, REACTION_ACCENTS, type EnemyImpact, type FatalHit } from './enemies/deaths';
-import { playEnemySound } from './enemies/sounds';
+import { playEnemySound, playReactionSounds } from './enemies/sounds';
 import { LEAPER } from './enemies/leaper';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
@@ -30904,6 +30904,8 @@ export class Player {
       const before=this.deathElapsed;
       this.stepDeathFall(dt, level);
       const impact=this.enemyDeath;
+      if(impact && !this.deathRagdoll)
+        playReactionSounds(impact.hit,before,this.deathElapsed,this.grounded && !impact.overWater);
       const accent=impact && !impact.overWater && REACTION_ACCENTS[impact.hit];
       if (accent && before<accent[0] && this.deathElapsed>=accent[0]) {
         const [,preset,height,tint]=accent;

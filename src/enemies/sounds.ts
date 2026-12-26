@@ -1,4 +1,4 @@
-import {MOA_ROAST_AT,type OpponentKey} from './deaths';
+import {MOA_ROAST_AT,TAKEDOWNS,type OpponentKey,type FatalHit} from './deaths';
 import {sfx} from '../audio';
 import {CARRIER} from './carrier';
 import {ENEMY_ROSTER} from './catalog';
@@ -88,10 +88,63 @@ export function finishSound(key:OpponentKey, now:number, dt:number, at:Point, li
   else sfx.play(name,level,rate,.025);
 }
 
+// Two short accents follow the pose, even when the attacking limb or
+// projectile has already gone. Skip an unsupported landing, and never
+// schedule across a pause or respawn. Times are in simulation seconds.
+type Beat = readonly [time:number, file:string, pitch:number, volume:number, needsFloor?:boolean];
+const hit=(time:number,file:string,pitch=1,volume=.25):Beat=>[time,file,pitch,volume];
+const land=(time:number,pitch=1,file='enemyFrogLand',volume=.23):Beat=>[time,file,pitch,volume,true];
+const CONTACT:Record<FatalHit,readonly Beat[]> = {
+  grunt:       [hit(.09,'enemyCrabClack',1.27),land(.71,1.12)],
+  spiker:      [hit(.12,'enemyQuills',1.27),land(.43,1.23,'footstep3'),land(.78,.82)],
+  turtle:      [hit(.18,'enemyShellTuck',.95),land(.61,.78,'footstep2')],
+  charger:     [hit(.16,'woosh',.72),land(.84,.72,'enemyBullStep',.37),land(1.07,.85,'footstep2',.14)],
+  hopper:      [hit(.09,'enemyFrogHop',1.26),land(.65,1.12)],
+  floater:     [hit(.14,'enemyDroneSwoop',1.36,.19),land(.59,.91,'footstep2')],
+  sentry:      [hit(.22,'enemySentryCool',1.31),land(.7,1.23)],
+  spinner:     [hit(.1,'enemySpinnerOpen',1.31),land(.47,1.33,'footstep2'),land(.77,.97)],
+  moa:         [hit(.12,'woosh2',.88),land(.47,.95,'footstep3')],
+  carrier:     [hit(.38,'crateBounce',.79),land(.59,.67)],
+  leaper:      [hit(.12,'enemyBreach',1.31),land(.73,.81,'footstep2')],
+  snapper:     [hit(.08,'enemyArmour',1.43),land(.76,.85)],
+  ironback:    [hit(.08,'enemyArmour',.84),land(.69,.86,'footstep3')],
+  burrower:    [hit(.09,'enemyQuills',.91),land(.23,1.2,'footstep2'),land(.64,1.24)],
+  hunter:      [hit(.14,'enemyBrace',.88),land(.63,.93,'footstep3')],
+  mortar:      [hit(.13,'enemyClockwork',1.57,.21),land(.72,.7)],
+  diver:       [hit(.09,'enemyDive',1.29),land(.59,.84,'footstep3')],
+  sweeper:     [hit(.07,'enemySpinnerClose',.87),land(.38,.83),land(.65,.99,'footstep3',.14)],
+  pouncer:     [hit(.12,'enemyHeavyCroak',1.32,.21),land(.6,.69,'enemyBullStep',.32)],
+  skimmer:     [hit(.14,'enemyBreach',1.31),hit(.63,'enemyBubbles',.82)],
+  shade:       [hit(.08,'enemyDroneHover',1.61,.17),hit(.35,'enemySentryCool',.71),land(.88,.93)],
+  keeper:      [hit(.12,'enemyArmour',.65),land(.88,.74,'enemyBullStep',.32)],
+  guardian:    [hit(.13,'woosh2',1.26),land(.57,.82,'footstep3')],
+  grindosaurus:[hit(.16,'skateHalt',1.18,.2),land(.76,.86,'railLand')],
+  angryball:   [hit(.07,'crateBounce',.69),land(.56,.8,'enemyBullStep'),land(.85,.91)],
+  wave:        [hit(.12,'woosh3',.7),land(.5,.77,'enemyBullStep',.35),land(.81,.93)],
+  lob:         [hit(.1,'enemyBurst',.81,.29),land(.85,.76,'footstep3')],
+  ember:       [hit(.12,'enemySentryFire',.76),hit(.36,'enemySentryCool',1.15),land(.7,1.14)],
+  'return-fire':[hit(.12,'enemyBurst',.68),hit(.4,'woosh3',1.17),land(.74,.68)],
+  'high-cut':  [hit(.085,'enemyOpenBlades',1.23),land(.79,.84,'footstep3')],
+  peck:        [hit(.09,'enemyCrabStep',.81,.3),hit(.34,'enemyCrabStep',1.14,.13),land(.78,.72)],
+  pinch:       [hit(.08,'enemyClawRattle',1.36),hit(.29,'enemyCrabClack',.84),land(.73,.83)],
+  hook:        [hit(.14,'enemySwipe',.88),land(.76,.77,'footstep2')],
+  eruption:    [hit(.1,'enemySand',1.43),land(.71,.85,'footstep3')],
+};
+
+export function playReactionSounds(key:FatalHit,before:number,now:number,supported:boolean):void {
+  if(now<=before)return;
+  for(const [time,file,rate,gain,floor] of CONTACT[key]){
+    if(before<time&&time<=now&&(!floor||supported))sfx.play(file,gain,rate,0);
+  }
+}
+
 /** Only request deferred clips used by this particular roster. */
 export function prepareEnemySounds(actors: readonly {kind:EnemyKind}[]): Promise<void> {
   const names = new Set<string>();
   for (const kind of new Set(actors.map(actor=>actor.kind))) {
+    const special = TAKEDOWNS[kind].attack;
+    for(const beat of CONTACT[kind]) names.add(beat[1]);
+    if(special)for(const beat of CONTACT[special]) names.add(beat[1]);
     if (kind === 'moa') continue;
     const landing=FOLLOW[kind];
     if(landing)names.add(landing[1].name);

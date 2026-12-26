@@ -7,7 +7,7 @@ import {deathSupportWeight,type FatalHit} from './deaths';
 
 /** One isolated, unmounted actor for the studio. No world, collectibles,
  * active game save or controller is required to run a performance. */
-export async function preparePlayerPreview(scene:THREE.Scene) {
+export async function preparePlayerPreview(scene:THREE.Object3D) {
   const player=new Player(new THREE.Scene());
   player.setDetachedHeadStyle('skull');
   const group=player.group;

@@ -175,6 +175,54 @@ try {
     assert.equal(new Set(reactions.samples.map(r=>r.hit)).size,34);
     assert.equal(reactions.extraSounds,0,'scrubbing is silent');
     rows.push({phase:'fatal reactions',...reactions});
+    // Cover normal, persistent, mounted, and paired special vs body outcomes.
+    const paired=await page.evaluate(roster=>{
+      const r=window.__enemyReview, button=document.querySelector('#compare-outcomes');
+      const start=window.__enemyAudio.length,entries=[];
+      for(const id of roster){
+        r.setKind(id);
+        for(const motion of Array.from(document.querySelector('#enemy-state').options,o=>o.value).filter(m=>m.startsWith('compare'))){
+          r.setMotion(motion);r.seekFrame(24);
+          const d=r.getDiagnostics(), enemy=d.assets[0], rider=d.playerDeath;
+          if(!d.comparison||enemy?.kind!==id||enemy.alive||!rider?.ready||Math.abs(rider.elapsed-.4)>1e-5)
+            throw Error('Wrong comparison frame on '+id);
+          if(id==='moa'&&enemy.state!=='roast'||['ironback','turtle'].includes(id)&&enemy.state!=='shell')
+            throw Error('Lost persistent form on '+id);
+          entries.push([id,rider.hit]);
+        }
+      }
+      r.setKind('hunter');r.setMotion('player-contact');r.seekFrame(25);
+      button.click();
+      const paired=r.getDiagnostics();
+      if(!paired.comparison||paired.frame!==25||paired.playerDeath.hit!=='hunter')throw Error('Lost contact on compare');
+      r.drawReview();
+      if(r.renderer.getScissorTest()||r.renderer.getContext().getError())throw Error('Comparison did not restore the viewport');
+      button.click();
+      const solo=r.getDiagnostics();
+      if(solo.comparison||solo.frame!==25||solo.motion!=='player-contact'||solo.assets.length)throw Error('Lost rider on compare exit');
+      if(window.__enemyAudio.length!==start)throw Error('Comparison seek must be silent');
+      return entries;
+    },roster);
+    assert.equal(new Set(paired.map(a=>a[1])).size,34);
+    rows.push({phase:'paired finishes',paired});
+    console.log('PASS paired views of all '+paired.length+' reactions and contact toggles.');
+    const start=await page.evaluate(()=>{
+      const r=window.__enemyReview;
+      r.setKind('charger');r.setMotion('player-hit');r.setSpeed(1);r.setPlaying(true);
+      return window.__enemyAudio.length;
+    });
+    await page.waitForFunction(start=>window.__enemyAudio.slice(start).some(e=>e.sound==='enemyBullStep'&&e.status==='play'),start,{timeout:90000});
+    const sounds=await page.evaluate(start=>{
+      window.__enemyReview.setPlaying(false);
+      return window.__enemyAudio.slice(start).filter(e=>e.status==='play').map(e=>e.sound);
+    },start);
+    assert.deepEqual(sounds.slice(0,3),['death','woosh','enemyBullStep']);
+    rows.push({phase:'fatal playback',sounds});
+    await page.evaluate(()=>{
+      const r=window.__enemyReview;
+      r.setMotion('compare');r.seekFrame(21);r.setCamera('quarter');
+    });
+    await page.screenshot({path:join(output,'paired-defeats.png')});
     for(const [kind,frame] of [['charger',21],['hunter',20],['grunt',61],['pouncer',21]]){
       await page.evaluate(({kind,frame})=>{
         const r=window.__enemyReview;

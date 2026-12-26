@@ -86,7 +86,11 @@ An ordinary knockout ends body damage immediately. Look for the second bounce of
 
 For an enemy death, the curtain and the rider share the same clock. The first 1.5 seconds stay visible. The fade takes the next 0.4 seconds. Pausing or a slow frame cannot skip the end of the performance. Respawning restores the usual checkpoint reveal.
 
-For a repeatable shot, append `&paused=1&frame=18&side=right` to the studio link. Use `state=player-hit` for the special attack where available, `player-contact` for its direct contact counterpart and `defeat` for the enemy. The turtles use `shell`, the Moa uses `roast` and Coral Crab also offers `crab-carcass`. Compare `flung`, `shell-flung` and `crab-carcass-flung` for launched enemies.
+Select **Compare both defeats** for [two views on the same clock](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=charger&state=compare&view=quarter). Both poses start at the instant of contact. Drag to orbit both views or check **Show skeleton** to compare where the joints are on a particular frame. Jump between the views without losing the frame. To compare the other attack, choose its **Compare** entry in the animation list. On phones the rider appears below the enemy.
+
+**Play motion sounds** follows the rider in a comparison. Listen for the rush of air as the bull throws the rider and the footfall as they land. The two brushes of the ground in a shockwave hit are distinct. Falling off a platform removes the landing cue. In the water, the second stroke makes bubbles. Scrubbing, mirroring and stepping by hand are silent.
+
+For a repeatable shot, append `&paused=1&frame=18&side=right` to the studio link. Use `state=player-hit` for the special attack where available, `player-contact` for its direct contact counterpart and `defeat` for the enemy. Use `compare` and `compare-contact` for the paired versions. The turtles use `shell`, the Moa uses `roast` and Coral Crab also offers `crab-carcass`. Compare `flung`, `shell-flung` and `crab-carcass-flung` for launched enemies.
 
 ## Placing and testing one encounter
 

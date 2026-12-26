@@ -24,6 +24,24 @@
       .stage{height:clamp(340px,95vw,418px);min-height:340px}
       .views{grid-template-columns:repeat(3,1fr)}
     }
+    .outcomes{display:none;position:absolute;inset:0;pointer-events:none;grid-template-columns:1fr 1fr;color:#fff8e9}
+    .comparison .stage-note{display:none}
+    .comparison .outcomes{display:grid}
+    .comparison.stacked .outcomes{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+    .outcomes div{padding:16px 20px;line-height:1.45;font-weight:650;font-size:15px;text-shadow:0 1px 4px #0a1b27;min-width:0}
+    .outcomes div+div{border-left:2px solid #11202beb}
+    .stacked .outcomes div+div{border-left:0;border-top:2px solid #11202beb}
+    .outcomes small{display:block;color:#ffc86b;font-size:10px;text-transform:uppercase;letter-spacing:1.55px;font-weight:700}
+    .outcomes div+div small{color:#84eed8}
+    #compare-outcomes{width:100%;margin-bottom:12px}
+    #compare-outcomes[hidden]{display:none}
+    @media(max-width:960px),(max-height:600px){
+      .outcomes div{padding:8px 12px;font-size:12px}
+      .outcomes small{font-size:9px;letter-spacing:1px}
+    }
+    @media(max-width:680px){
+      .stage.comparison.stacked{height:clamp(540px,126vw,730px)}
+    }
   </style>
 </head>
 <body>
@@ -35,6 +53,10 @@
     <section class="preview" aria-label="3D enemy preview">
       <div id="review-stage" class="stage">
         <div class="stage-note"><strong id="view-title">Full roster</strong><span>Drag to orbit · scroll to zoom · each grid square is 1 metre</span></div>
+        <div class="outcomes">
+          <div><small>Enemy defeat</small><span id="enemy-outcome"></span></div>
+          <div><small>Rider defeat</small><span id="rider-outcome"></span></div>
+        </div>
         <div id="loading-message" class="loading" role="status">Loading generated enemy models…</div>
       </div>
       <div class="transport">
@@ -48,6 +70,7 @@
         <h2>Character & motion</h2>
         <div class="control"><label for="enemy-kind">Character</label><select id="enemy-kind"><option value="all">Full roster</option></select></div>
         <div class="control"><label for="enemy-state">Animation state</label><select id="enemy-state"></select></div>
+        <button id="compare-outcomes" hidden>Compare both defeats</button>
         <div class="control"><label for="playback-speed">Playback speed</label><select id="playback-speed"><option value="0.25">0.25× · quarter speed</option><option value="0.5">0.5× · half speed</option><option value="1" selected>1× · gameplay speed</option><option value="2">2× · double speed</option></select></div>
         <label id="reverse-label" class="check" style="display:none"><input id="reverse-hit" type="checkbox">Mirror the hit</label>
         <p id="motion-hint" class="hint">Cycle through each enemy’s authored combat states.</p>
@@ -59,8 +82,8 @@
         <p class="hint">Gold outlines the stomp box, mint the attack target and red the contact or weapon. Round attacks use the inscribed disc.</p>
         <label class="check"><input id="show-skeleton" type="checkbox">Show skeleton</label>
         <label class="check"><input id="track-target" type="checkbox" checked>Sentry tracks a target</label>
-        <label class="check"><input id="play-sounds" type="checkbox"> Play enemy sounds</label>
-        <p class="hint">Select an enemy to inspect its defeat or the player’s reaction to a fatal hit. The studio holds the final pose.</p>
+        <label class="check"><input id="play-sounds" type="checkbox"> Play motion sounds</label>
+        <p class="hint">Select an enemy to compare both outcomes. Pause to inspect the final pose.</p>
       </section>
       <section>
         <h2>Asset readiness</h2>
