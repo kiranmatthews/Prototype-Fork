@@ -21,6 +21,8 @@ export const footTeeterLevel = {
     top(270), top(270,{p:[270,-130.5,0],s:[22,1,22]}),
     top(300,{p:[300,-1.5,0],s:[10,3,10]}),
     top(300,{t:'mover',p:[300,-.3,-11.55],s:[10,3,10],axis:'x',amp:1.5,speed:.7}),
+    top(340,{yaw:27}),
+    {t:'conveyor',p:[360,0,0],s:[10,1,10],axis:'z',speed:-2},
     {t:'gate',p:[40,-3,-10]},
   ]},
 };
@@ -145,6 +147,13 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     try {
       place(0,-4.92); play(12,outward); assert.equal(p.state,'air','blocked a swimmable exit');
     } finally { level.swimmingSurfaceAt=swim; }
+    const hazard=level.lethalWaterSurfaceAt;
+    try {
+      level.lethalWaterSurfaceAt=()=>-2;
+      place(30,-4.92); play(12,outward); assert.ok(p.teeterCaught,'missed water above the landing');
+      level.lethalWaterSurfaceAt=()=>-2.94;
+      place(30,-4.92); play(12,outward); assert.equal(p.state,'air','blocked a shallow wet landing');
+    } finally { level.lethalWaterSurfaceAt=hazard; }
 
     // A slow departure into a void actually stops. Only the component
     // of the stick pointing over the brink banks time toward walking off.
@@ -152,6 +161,8 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     assert.ok(p.teeterCaught && p.teeterPushT>0);
     assert.equal(p.teeterVariant,'catch'); assert.equal(p.walkVelocity.length(),0);
     const caught=p.pos.clone();
+    play(50,{moveY:.3},()=>assert.ok(p.grounded && p.teeterPushT===0 && !p.walkVelocity.lengthSq(),
+      'light outward pressure built up to a walk-off'));
     play(45,{},()=>assert.ok(p.pos.distanceTo(caught)<1e-5,'drifted through save'));
     assert.equal(p.teeterPushT,0); contacts();
     play(10,outward); assert.ok(p.teeterPushT>0);
@@ -178,13 +189,39 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       });
       step(outward); assert.equal(p.state,'air');
     }
-    place(0,-4.92); play(12,outward);
+    place(-4,-4.92); play(12,outward);
     play(70,{moveX:.94,moveY:.25},()=>{
       assert.ok(p.grounded && p.teeterPushT===0,'shallow stick drift walked off');
     });
     const x=p.pos.x;
+    assert.ok(x>1 && p.teeterPose===0,'outward drift pinned a sidestep');
     play(15,{moveX:1});
     assert.ok(p.pos.x>x+.1 && !p.teetering,'could not move along the lip');
+
+    // Follow the same rotated face in both directions, with enough
+    // speed to run off an actual corner. Tiny outward input sometimes
+    // leaves a tick of ordinary support between two contacts.
+    const yaw=27*Math.PI/180, c=Math.cos(yaw), s=Math.sin(yaw);
+    const steer=(side,out)=>({moveX:side*c-out*s,moveY:side*s+out*c});
+    for(const [side,drift] of [[1,.25],[-1,.005],[1,.001],[-1,.001]]) {
+      place(340-4*side*c-4.92*s,4*side*s-4.92*c);
+      play(12,steer(0,1));
+      assert.ok(p.teeterCaught);
+      const shallow=steer(.94*side,drift);
+      play(70,shallow,i=>{
+        assert.ok(p.grounded && p.teeterPushT===0 && (i<15 || p.teeterPose===0),'rotated sidestep');
+      });
+      const along=()=>side*((p.pos.x-340)*c-p.pos.z*s);
+      const normal=()=>-(p.pos.x-340)*s-p.pos.z*c;
+      assert.ok(along()>1 && Math.abs(normal()-5)<.003,'lost the rotated lip');
+      if(drift===.25) {
+        for(let i=0;i<40&&p.grounded;i++)step(shallow);
+        assert.ok(!p.grounded && along()>5,'edging kept running over a corner');
+      } else {
+        play(90,{},()=>assert.ok(p.grounded,'coasted off a rotated lip'));
+        assert.ok(along()>2.8 && p.teetering,'sidestep did not coast into the warning');
+      }
+    }
 
     // A normal skid can finish next to the edge. A skid that would
     // actually go over it is interrupted by the stronger save.
@@ -274,6 +311,20 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     place(); play(25); p.die(); clear();
     place(); play(25); p.freeSkate=true; p.skateMountT=0; p.syncVisual(makeInput(),dt); clear();
 
+    // The belt supplies travel, never outward stick pressure. It can
+    // carry the player to the end and a real press can still step off.
+    place(360,-4.65);
+    play(60);
+    assert.ok(p.grounded && p.teeterCaught && p.teeterPushT===0 && Math.abs(p.pos.z+5)<.001);
+    play(45,away,()=>assert.ok(p.grounded && p.pos.z>=-5.001,'belt backed him onto air'));
+    assert.ok(p.pos.z>-4.5 && !p.teetering,'could not outrun the belt');
+    place(360,-4.65); play(30); play(35,{moveX:1});
+    assert.ok(p.grounded && p.pos.x>360.8 && !p.teetering,'belt pinned a sidestep');
+    place(360,-4.65); play(30);
+    play(70,{moveY:-.4},()=>assert.ok(p.grounded && p.teeterPushT===0 && Math.abs(p.pos.z+5)<.001));
+    play(hold,outward,()=>assert.ok(p.grounded));
+    step(outward); assert.equal(p.state,'air');
+
     // The probe follows a real turning platform at the same fixed tick.
     const mover=level.movers[0];
     place(220,0); level.update(0);
@@ -350,7 +401,9 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       return outward;
     },()=>trace.push(snapshot()));
     const take=recording.export();
-    assert.equal(take.geometryPolicy,13);
+    const {GEOMETRY_POLICY}=await server.ssrLoadModule('/src/footMovementPolicy.ts');
+    assert.equal(take.geometryPolicy,GEOMETRY_POLICY);
+    assert.ok(take.geometryPolicy>=13);
     const replay=()=>{
       const input=makeInput();
       assert.ok(playback.feed(input,p.camDir));

@@ -6,6 +6,7 @@ import {withSkateRuntime,makeInput} from './jungle-cup-harness.mjs';
 const bank=async(name,file='motion')=>JSON.parse(gunzipSync(await readFile(new URL(`../public/motion-study/${name}/${file}.json.gz`,import.meta.url))));
 const [jak,skate]=await Promise.all([bank('jak'),bank('skate','gameplay')]);
 await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
+  const {setLegacySkateMotionReplay}=await server.ssrLoadModule('/src/boardRulesPolicy.ts');
   const {GameplayAnimationPresentation,gameplayAnimationDocument}=await server.ssrLoadModule('/src/gameplayAnimationScheme.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
   const {RigBinding,createPlayerStarterAnimationSuite}=await server.ssrLoadModule('/src/animation/index.ts');
@@ -43,14 +44,14 @@ await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
   const cases=[
     ['grind',p=>p.state='grind'],['rope',p=>p.state='rope'],['hang',p=>p.state='hang'],
     ['dead',p=>p.state='dead'],['gameover',p=>p.state='gameover'],['finished',p=>p.state='finished'],
-    ['ragdoll',p=>p.ragActive=true],['recovery',p=>p.bailRiseAge=.2],
+    ['ragdoll',p=>p.ragActive=true],['recovery',p=>{p.bailDownT=.2;p.bailRecoverT=.1;}],
     ['spin',p=>p.spinTimer=.2],['deck trick',p=>p.flipT=.2],['grab release',p=>p.grabPose=.2],
     ['manual',p=>p.manualing=1],['revert',p=>p.revertPoseT=.2],
     ['wallride',p=>p.wallridePose=.5],['wallplant',p=>p.wallPlantDeckPose=true],['lip stall',p=>p.lipStallT=.2],
     ['vert',p=>p.vertAir=true],['pipe hang',p=>p.pipeHang=true],
     ['special launch',p=>{p.state='air';p.bounceJump=true;}],['kite',p=>p.kiteDock={}],
     ['slide',p=>p.slidePose=.4],['crawl',p=>p.crawlPose=.4],['slam',p=>p.slamFlatT=.3],
-    ['split jump',p=>p.starPose=.4],['teeter',p=>p.teeterPose=.4],['sketchy landing',p=>p.sketchyT=.2],
+    ['split jump',p=>p.starPose=.4],['teeter',p=>p.teeterPose=.4],['active save',p=>{p.teetering=p.teeterCaught=true;}],['sketchy landing',p=>p.sketchyT=.2],
     ['competition finish',p=>p.competitionFinishT=.2],['results',p=>p.resultsPose='rest'],
     ['world map',p=>p.worldMapBaseScale=new THREE.Vector3(1,1,1)],
     ['swim',p=>p.state='swim'],
@@ -62,6 +63,31 @@ await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
     const after=pose();assert.ok(Math.max(...after.map((v,i)=>Math.abs(v-before[i])))<1e-8,`${name} was overwritten by Skate`);
     assert.equal(motion.boardScribble.active,false,`${name} invented equipment ink`);
     for(const key of assigned)p[key]=saved[key];
+  }
+  // The last rebound overlaps normal strides. It owns the entire pose
+  // only in older recordings. A step onto the deck can take over a fading
+  // balance pose, while a live save must keep both hands and feet.
+  {
+    reset();
+    const owner=()=>{
+      motion.update({deltaSeconds:1/60,applyDeformations:v=>p.playerAnimationBridge.applyDeformations(v)});
+      return motion.diagnostics.nativeOwner;
+    };
+    p.bailRiseAge=.2;
+    assert.equal(owner(),null);
+    const before=pose();
+    setLegacySkateMotionReplay(true);
+    try {
+      assert.equal(owner(),'bail recovery');
+      assert.deepEqual(pose(),before);
+    } finally {setLegacySkateMotionReplay(false);}
+    p.bailRiseAge=-1;
+    p.teeterPose=.4;
+    assert.equal(owner(),'surface balance');
+    p.freeSkate=true;p.skateMountT=0;
+    assert.equal(owner(),null,'the last balance pose blocked the mount');
+    p.teetering=true;
+    assert.equal(owner(),'surface balance','lost active contacts');
   }
   // A wallplant is the one native action reached for on the way in. From a
   // library pose it is not cut to: that pose is carried into it over a few

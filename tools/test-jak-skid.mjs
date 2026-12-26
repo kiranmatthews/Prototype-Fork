@@ -18,10 +18,11 @@ const JOINTS=['hips','chest','neck','head','shoulderLeft','shoulderRight','wrist
 const KINK=11,CUT={rerun:13,turn:13,jump:16,crouch:9};
 // An arm's own motion, hand about shoulder: the fastest it goes (m/s) and how far it travels (m) in one stop.
 const ARM={speed:7.5,path:3};
-await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
+await withSkateRuntime(async({server,scene,level,Player,THREE,TUNING})=>{
   const {RigBinding,createPlayerStarterAnimationSuite}=await server.ssrLoadModule('/src/animation/index.ts');
   const {createJakDirectSuite,JAK_DIRECT_PHYSICS}=await server.ssrLoadModule('/tools/jak-direct-motion.ts');
   const {createCharacterAnimationRuntime}=await server.ssrLoadModule('/src/characterAnimationRuntime.ts');
+  const {gaitForGroundSpeed}=await server.ssrLoadModule('/src/animation/locomotionBlend.ts');
   const {JAK_SKID,jakSkidSize,JAK_SKID_SIZES}=await server.ssrLoadModule('/src/animation/jakSkid.ts');
   const {puffs,PUFF_PRESETS}=await server.ssrLoadModule('/src/puffs.ts');
   // Dust laid by a skidding sole, counted as it is spawned.
@@ -141,10 +142,19 @@ await withSkateRuntime(async({server,scene,level,Player,THREE})=>{
   }
 
   // Sized to the pace, and at every pace the soles slide and lay dust.
+  // Stick deflection maps to a gait. These two inputs used to be fast
+  // enough for a skid. A slow release now has to leave the pose free.
+  for(const y of [.5,.65]){
+    const {frames,first}=play('stick '+y,[[1.6,{y}],[2,{}]]);
+    const speed=Math.max(...frames.map(fr=>fr.speed))/TUNING.walkSpeed;
+    check(speed>.25&&speed<.45&&first<0,`stick ${y}: expected a coast at ${speed}`);
+  }
   const paces=[];
   for(const y of [.5,.65,.8,1]){
-    const {frames,kink,first,slide}=play(`pace ${y}`,[[1.6,{y}],[2,{}]]);
-    check(first>0,`pace ${y}: nobody skidded`);if(first<0)continue;
+    const {frames,kink,first,slide}=play(`pace ${y}`,[[1.6,{y:gaitForGroundSpeed(y)}],[2,{}]]);
+    check(first>0,`pace ${y}: nobody skidded`);if(first<=0)continue;
+    const measured=frames[first-1].speed/TUNING.walkSpeed;
+    check(Math.abs(measured-y)<.001,`pace ${y}: reached ${measured} before braking`);
     const skid=frames.filter(fr=>fr.clip==='player.run-stop'),worst=kink(first-1,first+skid.length+20);
     check(worst.worst<KINK,`pace ${y}: ${worst.at} changed speed by ${worst.worst.toFixed(1)} m/s in a frame (limit ${KINK})`);
     check(!!slide&&slide.dust>0&&slide.back>-.012&&slide.spare<.02,`pace ${y}: the soles do not slide to their marks (${JSON.stringify(slide)})`);
