@@ -240,6 +240,99 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
       place(30,-4.92); play(12,outward); assert.equal(p.state,'air','blocked a shallow wet landing');
     } finally { level.lethalWaterSurfaceAt=hazard; }
 
+    // The two beats of a turn must alternate, never lift both feet
+    // together or leave the rear shoe turning under the held stance.
+    for (const [x,z] of [[4.94,0],[-4.94,0],[0,4.96]]) {
+      place(x,z);
+      const steps=[];
+      play(46,{},i=>{
+        const pair=shoes();
+        const high=pair.find(f=>f.minimum>.043)?.side;
+        if(high && steps.at(-1)!==high)steps.push(high);
+        assert.ok(Math.abs(Math.min(...pair.map(f=>f.minimum))-.006)<.003,'no pivot foot');
+        if(i>=30){inside();contacts();}
+      });
+      const near=p.teeterLead===1?'left':'right';
+      assert.deepEqual(steps,[near,near==='left'?'right':'left'],'turn should change supporting feet once');
+    }
+    // A slow walk still has nine ordinary movement ticks. The last
+    // stride shortens visually so the first contact can take the load.
+    for (const leave of [away,{moveX:1}]) {
+      place(0,-4.92);
+      let last, plant;
+      play(60,i=>i<16?outward:{},i=>{
+        const hip=joint('hips').add(p.pos);
+        if(last)assert.ok(hip.distanceTo(last)<(i<9?.075:.048),'hip snapped into the save');
+        last=hip;
+        if(i<9) {
+          clear();
+          assert.equal(p.teeterPushT,0);
+          if(i===6)repeatDrawing(outward);
+          return;
+        }
+        inside();
+        const side=p.teeterLead===1?'left':'right';
+        const toe=p.group.getObjectByName('socket-toe-'+side).getWorldPosition(vec());
+        plant??=toe;
+        assert.ok(toe.distanceTo(plant)<.012,'support foot slid through the catch');
+        if(i===10)repeatDrawing(outward);
+      });
+      play(18,leave,i=>{
+        const hip=joint('hips').add(p.pos);
+        assert.ok(hip.distanceTo(last)<.07,'hip snapped out of the save');
+        last=hip;
+        inside();
+        if(i===5)repeatDrawing(leave);
+      });
+      clear();
+    }
+    for (const action of ['jump','grab']) {
+      place(0,-4.995);step();
+      const hip=joint('hips');
+      step({[action+'Pressed']:true,[action+'Held']:true});
+      assert.ok(joint('hips').distanceTo(hip)<.035,'first-tick interruption skipped the blend');
+      play(10,{[action+'Held']:true});
+      inside();
+    }
+    // These runs cross the limit on opposite sides of the drop. The
+    // faster one should continue its stride directly into the air.
+    for (const [distance,save] of [[.73,true],[1.38,true],[1.9,false]]) {
+      place(0,-5+distance);
+      for(let i=0;i<50 && p.grounded && !p.teeterCaught;i++){
+        step(outward);
+        if(!save)assert.equal(p.brinkStep,null,'premature brace during a run-off');
+      }
+      assert.equal(p.teeterCaught,save);
+      assert.equal(p.grounded,save);
+      if(save){inside();play(18,{},()=>inside());}
+    }
+    place(0,-4.92); play(6,outward);
+    const from=draw();
+    step(away);
+    assert.ok(Math.max(...deltas(from))<.2,'reversing the approach whipped the hands round');
+    play(15,away);clear();assert.equal(p.brinkStep,null);
+
+    // Walk out from a fully posed look, tap forward, back out halfway,
+    // or release a sidestep. Re-enter from the visible weight transfer.
+    for (const [distance,sequence] of [
+      [.32,[[22,outward],[40,{}]]],
+      [.05,[[2,outward],[6,{}],[3,outward],[4,{}],[4,outward],[6,{}],[5,outward],[20,{}]]],
+      [.02,[[7,away],[6,{}],[5,away],[5,{}],[6,away],[20,{}]]],
+      [.09,[[20,{moveX:1}],[45,{}]]],
+    ]) {
+      place(0,-5+distance);play(92);
+      let previous=joint('hips').add(p.pos);
+      for(const [length,buttons] of sequence)play(length,buttons,i=>{
+        const hips=joint('hips').add(p.pos);
+        assert.ok(hips.distanceTo(previous)<.082,'jump in hip position on repeated input');
+        previous=hips;
+        inside();
+        if(i===1)repeatDrawing(buttons);
+      });
+      assert.equal(p.teeterPose,1);
+      contacts();
+    }
+
     // A slow departure into a void actually stops. Only the component
     // of the stick pointing over the brink banks time toward walking off.
     place(0,-4.92); play(14,outward);

@@ -50,6 +50,23 @@ Crouch and spin take control immediately. The rider keeps enough room for both s
 
 The [animation runtime](../src/characterAnimationRuntime.ts) reports when an authored one-shot or manual preview still owns the character. The standing pose waits for active contacts and recoveries, including slide, slam, roll, hang, rail, wall plant, mount, grab and bail. A restart clears the balance phase and outward pressure.
 
+### Poses and transitions
+
+Watch the shoes first. Turning to a drop at the side or behind takes two steps. The near shoe opens into the turn while the other leg carries the weight. When it lands, the far foot can step back. A look straight ahead only needs that second step. A short push towards the edge from this stance transfers weight onto the forward leg. Releasing the stick lets him settle over the same footprints.
+
+The eyes lead the quiet look. On a save, the knees compress at about 180 ms, the chest reaches its deepest lean at 210 ms and the high counterbalancing arm crests at 275 ms. The other arm takes over as he rocks back. The hands open with the effort and relax as the elbows come in. A quieter look follows about three seconds later. The pose uses absolute rotations through the torso, neck and shoulders so the underlying stride cannot twist the hands back down.
+
+The last stride shortens when a walk is about to reach a dangerous drop. The visual check uses the gait curve, current stick and the same floor, water and pit rules as the stop. It does not start the 15-tick pressure timer. On retreat, the gaze turns first and the lead foot pivots while the other steps around. Walking off continues the stride into the air. The trailing knee bends, then the fall takes over both legs. A short drop can land during the reach. Its landing controls the hips and feet on contact, while the spine and arms finish moving together.
+
+The measurements below compare the previous flat-footed pose with this revision. Both use the default gameplay rig at 60 Hz on the ten-metre test platform. For the save, start 8 cm inside the lip and walk straight out. Measure ticks 10–24, including the change into the first contacted frame. For the sidestep, release after tick 16 and press right on tick 64. Measure the next 14 ticks.
+
+| Measurement | Previous | Revised |
+| --- | ---: | ---: |
+| Largest hip movement in one frame of the save | 12.7 cm | 2.2 cm |
+| Greatest distance of the lead toe from its first contact mark during the save | 15.4 cm | 0.1 cm |
+| Largest wrist movement in one frame of the save | 17.8 cm | 8.3 cm |
+| Largest hip movement in one frame of the sidestep | 12.0 cm | 3.9 cm |
+
 ## What changed in the audit
 
 The comparison used the same starting points and inputs at 60 Hz.
@@ -62,7 +79,7 @@ The comparison used the same starting points and inputs at 60 Hz.
 | Jump before the initial idle settles | The charge could leave a shoe about 7 cm above the ground. | The charge uses the places where the feet braced, even without a recorded idle. |
 | Redraw an interrupted look in the same simulation tick | The hands could advance one frame during a collision redraw. | The handoff clock stays on the frame being drawn. |
 | Charge a jump from a long hold | The teeter stayed at full strength during the charge and restarted during the landing. | The charge takes over on the first press. The landing finishes before another warning. |
-| Walk out from 8 cm inside the lip | The warning played over the first stride. Walking speed kept building while the feet were stopped. | The first nine ticks are ordinary walking. The save holds ticks 10 through 24. Tick 25 starts the reach. |
+| Walk out from 8 cm inside the lip | The warning played over the first stride. Walking speed kept building while the feet were stopped. | The last walking stride shortens over nine ticks. The save holds ticks 10 through 24. Tick 25 starts the reach. |
 | Release while sliding to a stop at the edge | The warning could hide the skid. | A skid that stays on top finishes. A skid that crosses the lip can turn into a save. |
 | Stand on a conveyor over a void | The support check looked beyond the end of the belt. | The belt carries the player to its last supported point. Without outward input the player stays there. |
 
@@ -72,6 +89,8 @@ Run `npm run check:teeter`. The [probe and pose checks](../tools/test-teeter.mjs
 
 The [gameplay checks](../tools/teeter-gameplay.mjs) play the default animation set at the fixed simulation rate. They cover these cases together.
 
+- Side and rear entries must put the feet down in order. The checked stride limits the distance the hips can move per frame and the drift of the leading toe through the catch. Approaches from 73 cm and 1.38 m check the last step before a save. From 1.9 m the rider reaches running speed and leaves without bracing.
+- From a settled look, tap forward repeatedly, break off a retreat, release a sidestep or keep pressing out. Check both shoe outlines, the hip path and zero-time redraws. Interrupting even the first frame with a jump charge or crouch must carry the last visible pose into the action.
 - A save lasts 15 ticks at 60 Hz across four approach speeds. A light outward press cannot build running speed against the lip. Steering sideways for 70 ticks moves along it. The same checks on a platform turned 27° cover both directions, a release and running past the next corner.
 - A rotating support carries the player for two seconds, through a save and a hold. Four more starting angles test a stop on the triangle boundary. Removing the support starts a fall. A separate walk-off catches a moving ledge and measures both glove sockets against its motion.
 - The compact stance checks cover strips 25, 32, 48 and 60 cm across. They measure the whole outline of both shoes during a look or a save, then during charge. A separate check leaves the player free to walk along the centre of a beam.

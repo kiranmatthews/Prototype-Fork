@@ -3,49 +3,78 @@ import { curve } from './animation/pancakeSlam';
 
 export type FootTeeter = 'peek' | 'catch' | 'reach';
 
-// Grounded balance, in seconds, radians and fractions of leg length.
-// A glance starts with the head. A checked stride starts with a knee and
-// the hands follow the shoulders. Both settle without repeating the save.
+// Seconds, radians and fractions of leg length. The gaze finds the drop
+// first. Only then does the chest follow. A checked step compresses into
+// the front knee, checks back over the heels and settles into a lower guard.
 const look = {
-  pitch: curve([[0, .015], [.16, .115], [.43, .43], [.75, .23], [1.18, .337], [1.55, .29]]),
-  gaze: curve([[0, 0], [.15, .45], [.39, .38], [.68, .43], [1.24, .32]]),
-  drop: curve([[0, .03], [.19, .066], [.33, .046], [.54, .082], [.85, .042], [1.26, .055]]),
-  hips: curve([[0, .01], [.2, .104], [.46, .012], [.73, .083], [1.22, .064]]),
-  load: curve([[0, 0], [.145, .072], [.44, -.018], [.74, .04], [1.16, .022]]),
-  open: curve([[0, .02], [.19, .29], [.385, .85], [.66, .36], [1.05, .57], [1.46, .40]]),
-  sweep: curve([[0, 0], [.17, -.22], [.415, .42], [.72, .02], [1.23, .16]]),
-  recoil: curve([[0, 0], [.15, -.38], [.33, .44], [.55, -.36], [.82, .17], [1.21, 0]]),
+  pitch: curve([[0, .04], [.18, .13], [.54, .54], [.71, .51], [1.06, .28], [1.54, .4], [1.96, .365]]),
+  gaze: curve([[0, .08], [.17, .56], [.51, .35], [.76, .37], [1.04, .44], [1.66, .37]]),
+  drop: curve([[0, .033], [.15, .083], [.32, .058], [.58, .12], [.96, .055], [1.52, .085]]),
+  hips: curve([[0, .04], [.21, .124], [.57, .035], [.97, .11], [1.55, .078]]),
+  load: curve([[0, .01], [.155, .091], [.34, .052], [.6, -.025], [1.02, .058], [1.61, .036]]),
+  turn: curve([[0, .03], [.22, .21], [.58, .4], [1.04, .14], [1.56, .29]]),
+  // Shoulder heights and sweep are independent. Carry a bent near arm
+  // out over the edge and leave a clear silhouette behind the ribcage.
+  reach: curve([[0, .42], [.17, .63], [.42, 1.12], [.62, 1.03], [1.09, .61], [1.59, .69]]),
+  counter: curve([[0, .35], [.19, .45], [.6, 1.44], [.74, 1.42], [1.16, .91], [1.68, 1.02]]),
+  sweep: curve([[0, .04], [.25, -.15], [.59, .61], [1.07, -.24], [1.68, .12]]),
+  recoil: curve([[0, 0], [.15, -.41], [.33, .4], [.57, -.47], [.91, .22], [1.54, 0]]),
 };
 const save = {
-  pitch: curve([[0, .12], [.17, .635], [.385, .115], [.64, .42], [.905, .22], [1.24, .31]]),
-  gaze: curve([[0, .13], [.12, .365], [.245, .185], [.46, .4], [.86, .335]]),
-  drop: curve([[0, .056], [.12, .145], [.27, .071], [.46, .106], [.74, .054], [1.15, .071]]),
-  hips: curve([[0, .09], [.105, .151], [.31, -.015], [.53, .104], [.87, .043], [1.19, .079]]),
-  load: curve([[0, 0], [.11, .09], [.315, -.064], [.52, .033], [.84, -.018], [1.2, .022]]),
-  open: curve([[0, .22], [.143, 1.27], [.34, .66], [.54, .98], [.86, .44], [1.28, .58]]),
-  sweep: curve([[0, -.18], [.185, .73], [.395, -.42], [.67, .37], [1.15, .135]]),
-  recoil: curve([[0, 0], [.11, -.82], [.245, .91], [.45, -.56], [.685, .33], [1.05, 0]]),
+  pitch: curve([[0, .14], [.21, .71], [.285, .675], [.56, .105], [.86, .465], [1.19, .295], [1.68, .389]]),
+  gaze: curve([[0, .14], [.117, .443], [.26, .186], [.53, .51], [.88, .364], [1.45, .419]]),
+  drop: curve([[0, .05], [.18, .19], [.39, .064], [.565, .107], [.82, .073], [1.27, .107], [1.63, .092]]),
+  hips: curve([[0, .069], [.18, .19], [.445, -.049], [.72, .125], [1.13, .034], [1.52, .082]]),
+  load: curve([[0, .038], [.17, .128], [.44, -.102], [.69, .072], [1.08, -.016], [1.56, .045]]),
+  turn: curve([[0, .14], [.24, .52], [.565, -.155], [.89, .338], [1.38, .2], [1.72, .29]]),
+  reach: curve([[0, .63], [.175, 1.44], [.3, 1.19], [.51, 1.62], [.8, .816], [1.12, 1.092], [1.58, .93]]),
+  counter: curve([[0, .44], [.105, .81], [.275, 1.93], [.37, 1.79], [.62, .96], [.905, 1.54], [1.45, 1.19]]),
+  sweep: curve([[0, -.125], [.27, .98], [.55, -.68], [.945, .55], [1.46, .16]]),
+  recoil: curve([[0, 0], [.17, -.92], [.365, .88], [.57, -.55], [.8, .37], [1.25, 0]]),
 };
 const smooth = (x: number) => {
   const t = Math.min(1, Math.max(0, x));
   return t * t * (3 - 2 * t);
 };
 
-/** Original curves informed by the CMU lean, stop, ledge and stumble
- * studies in docs/FOOT_TEETER.md. Lead is the planted leg. The opposite
- * arm reaches out. Small adjustments move the hips over fixed footprints. */
+function openingTurn(entry: number) {
+  const amount = smooth((Math.abs(entry) - .32) / 1.13);
+  return { amount, delay: amount * (.067 + .036 * Math.abs(entry)) };
+}
+
+/** The fingers spread just behind the shoulder, then soften again. */
+export function teeterHandOpen(time: number, weight: number, kind: FootTeeter, back: boolean, entry: number) {
+  if (kind === 'reach') return smooth(weight);
+  const pose = kind === 'catch' ? save : look;
+  const swing = back ? pose.counter : pose.reach;
+  const t = time - (kind === 'peek' ? openingTurn(entry).delay : 0);
+  return smooth(weight) * smooth((swing(t - .06) - .59) / 1.05);
+}
+
+/** Absolute joint targets and one blend weight. Lead is the planted leg.
+ * See docs/FOOT_TEETER.md for the balance and stop studies. */
 export function sampleTeeterMotion(time: number, weight: number, forward: number, side: number,
-  kind: FootTeeter = 'peek', lead = 1) {
-  const w = smooth(weight), t = Math.max(0, time);
+  kind: FootTeeter = 'peek', lead = 1, entryTurn = 0) {
+  const w = smooth(weight);
+  // A side or rear approach needs a separate footfall to face the lip.
+  // The near foot opens first. Delay the check step until it can take
+  // the weight. Leave the balance clock itself running across the turn.
+  const { amount: turnIn, delay } = openingTurn(kind === 'peek' ? entryTurn : 0);
+  const open = smooth(time / (.037 + delay));
+  const t = Math.max(0, time - delay);
   const reach = kind === 'reach', catchStep = kind === 'catch';
   const pose = catchStep ? save : look;
-  const hold = reach ? 0 : smooth((t - .85) / .6);
-  const breath = hold * Math.sin(2.85 * t), sway = hold * Math.sin(3.9 * t + .3);
-  const check = hold * Math.pow(.5 + .5 * Math.cos(1.54 * t + 1.47), 10);
-  const pitch = reach ? .14 : pose.pitch(t) + .029 * breath + .14 * check;
-  const load = pose.load(t) + .023 * sway + .015 * check;
-  const roll = lead * (reach ? .075 : -.96 * load + .032 * hold);
-  const step = smooth(catchStep ? (t - .012) / .15 : (t - .045) / .235);
+  const hold = reach ? 0 : smooth((t - 1.28) / .7);
+  const breath = hold * Math.sin(2.85 * t), sway = hold * Math.sin(3.47 * t + .3);
+  // On the second look, spot a point below, follow it with the sternum,
+  // then draw the head back. Leave a quiet interval between looks.
+  const glance = (lag: number) => hold * Math.pow(.5 + .5 * Math.cos(1.36 * (t - 3.1 - lag)), 12);
+  const check = glance(.18);
+  const flight = smooth((t - .038) / .133);
+  const pitch = reach ? .36 - .21 * flight : pose.pitch(t) + .022 * breath + .146 * check;
+  const load = pose.load(t) + .02 * sway - .043 * check;
+  const roll = lead * (reach ? .09 : .105 - .84 * load + .09 * pose.sweep(t));
+  const step = smooth(catchStep ? (t - .015) / .202 : (t - .037) / .242);
   const amplitudes = characterElasticityAmplitudes('teeter');
   const deformations: Record<string, number> = {};
   for (const [target, part] of ELASTIC_LENGTH_CONTROLS) {
@@ -57,34 +86,50 @@ export function sampleTeeterMotion(time: number, weight: number, forward: number
         : .11 * hold * Math.sin(4.3 * (t - lag) + sign) + .21 * check);
     deformations[target] = 1 + amplitudes[part] * w * pulse;
   }
+  const turn = lead * (reach ? .18 : pose.turn(t) + .07 * check);
   return {
     weight: w,
-    chestPitch: forward * pitch * w,
-    chestRoll: (roll - side * pitch) * w,
-    chestTurn: (lead * (.08 + .18 * pose.sweep(t)) + .21 * side) * w,
-    headPitch: (reach ? .115 : pose.gaze(t) + .07 * check - .023 * breath) * w,
-    headTurn: (-lead * (.073 + .16 * check) + .42 * side + .85 * roll) * w,
-    headRoll: (side * pitch * .4 - .6 * roll) * w,
-    drop: pose.drop(t) + .005 * breath + .017 * check,
-    hipForward: pose.hips(t) - .013 * breath - .034 * check,
-    hipAside: lead * load,
-    stagger: (catchStep ? .37 : .285) * (.28 + .72 * step),
-    rearLift: (catchStep ? .083 : .058) * 4 * step * (1 - step),
-    // The trailing arm checks the turn. The elbow softens after the
-    // shoulder and the wrist settles last. There is no windmill loop.
+    frontLift: turnIn * .14 * 4 * open * (1 - open),
+    point: Math.sign(entryTurn) * turnIn * .59 * 4 * open * (1 - open),
+    chestPitch: Math.max(0, forward) * pitch,
+    chestRoll: roll - side * pitch * .48,
+    chestTurn: turn + .26 * side,
+    headPitch: reach ? .27 - .1 * flight : pose.gaze(t) + .125 * glance(0) - .035 * check - .022 * breath,
+    headTurn: -turn + lead * (.066 - .237 * glance(-.035)) + .49 * side +
+      .47 * Math.sign(entryTurn) * turnIn * (1 - open),
+    headRoll: side * pitch * .24 - .82 * roll,
+    drop: pose.drop(t) + .005 * breath + .028 * check + .07 * turnIn * 4 * open * (1 - open),
+    hipForward: pose.hips(t) - .012 * breath - .033 * check,
+    hipAside: lead * (load - .079 * turnIn * 4 * open * (1 - open)),
+    stagger: (catchStep ? .37 : .285) * (.36 + .64 * step),
+    rearLift: (catchStep ? .082 : .064) * 4 * step * (1 - step),
+    // A missed step keeps the leading leg out. Fold the trailing
+    // knee, then release both legs back to the authored fall.
+    airStep: reach ? {
+      weight: w * (1 - smooth((t - .12) / .11)),
+      legs: [-1, 1].map(sign => sign === lead
+        ? { hip: -.79 + .34 * flight, knee: .81 - .4 * flight, ankle: .11 + .08 * flight }
+        : { hip: -.21 + .29 * flight, knee: .91 - .19 * flight, ankle: -.49 + .13 * flight }),
+    } : null,
+    // Elevation from the hanging arm, azimuth from straight ahead.
+    // Roll the upper arm so the elbow can fold in a different plane on
+    // each side. The palm levels a fraction after the elbow extends.
     arms: [-1, 1].map(sign => {
       const back = sign === lead;
-      const a = t - (back ? .073 : 0);
-      const arc = pose.sweep(a);
+      const height = back ? pose.counter : pose.reach;
+      const arc = pose.sweep(t - (back ? .032 : 0));
       const float = hold * Math.sin(3.42 * t + (back ? .2 : 2.15));
+      const extension = height(t - .062);
+      const lag = height(t - .106) - height(t - .032);
       return {
-        swing: reach ? (back ? .28 : -1.07)
-          : (back ? .095 + .83 * arc : -.485 - .81 * arc) + .095 * float - .14 * check,
-        spread: sign * (reach ? (back ? 1.36 : .93)
-          : (back ? .41 : .31) + pose.open(a) * (back ? 1 : .76) + .083 * float + .12 * check),
-        elbow: reach ? -.28 : (back ? -.49 : -.73) + .29 * pose.open(a - .04) + .063 * float,
-        wrist: reach ? .1 : -.28 * pose.sweep(a - .09) + .124 * float,
-        twist: sign * ((back ? .22 : -.12) + .28 * arc),
+        swing: reach ? (back ? 1.89 - .43 * flight : 1.22 + .44 * flight) : height(t) + .059 * float + (back ? .27 : .16) * glance(.28),
+        spread: sign * (reach ? (back ? 2.37 - .42 * flight : .73 - .24 * flight)
+          : (back ? 2.33 + .105 * arc : 1.2 - .38 * arc) + .037 * float),
+        roll: -sign * (back ? .83 : .84 + .23 * arc),
+        elbow: reach ? -.59 + .22 * flight : (back ? -.98 + .35 * extension : -1.42 + .54 * extension) - .044 * float,
+        wrist: reach ? .23 : .12 + .34 * lag + .07 * float,
+        twist: -sign * (back ? .63 : .67),
+        bank: sign * (reach ? .2 : (back ? -.255 : -.17) - .27 * lag + .19 * arc),
       };
     }),
     deformations,

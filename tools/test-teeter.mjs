@@ -6,7 +6,7 @@ await withSkateRuntime(async context => {
   const { server, THREE, Level, TUNING } = context;
   // Test both a bare player with the starter overlay and the live game rig.
   const { Player } = await server.ssrLoadModule('/src/player.ts');
-  const { sampleTeeterMotion, probeTeeterEdge, teeterFooting } = await server.ssrLoadModule('/src/teeterMotion.ts');
+  const { sampleTeeterMotion, teeterHandOpen, probeTeeterEdge, teeterFooting } = await server.ssrLoadModule('/src/teeterMotion.ts');
   const { TUNING_RANGES, TUNING_SECTIONS } = await server.ssrLoadModule('/src/tuning.ts');
   assert.ok(TUNING_SECTIONS.some(s => s.keys.includes('teeterEdgeDistance')));
   assert.ok(TUNING_RANGES.teeterEdgeDistance.min > 0);
@@ -160,13 +160,22 @@ await withSkateRuntime(async context => {
     assert.equal(p.state,'air');assert.equal(p.teeterPose,0,'jump retained teeter');
     runtime.dispose();
     const neutral=sampleTeeterMotion(1,0,1,1);
-    assert.ok(neutral.chestPitch === 0);
+    assert.equal(neutral.weight,0);
     for(const v of Object.values(neutral.deformations))assert.equal(v,1);
     const look=sampleTeeterMotion(.15,1,1,0);
     const save=sampleTeeterMotion(.15,1,1,0,'catch');
     assert.ok(look.headPitch>look.chestPitch*2,'quiet look should start with the head');
     assert.ok(save.chestPitch>look.chestPitch+.3 && save.drop>look.drop,'save should load the legs and lean further');
     assert.ok(save.stagger>look.stagger && look.rearLift>.04,'missing bracing step');
+    const check=sampleTeeterMotion(.275,1,1,0,'catch');
+    const recoil=sampleTeeterMotion(.56,1,1,0,'catch');
+    assert.ok(check.arms[1].swing>check.arms[0].swing+.6,'no high counterbalancing arm');
+    assert.ok(recoil.arms[0].swing>recoil.arms[1].swing+.3,'arms did not trade height on recovery');
+    assert.ok(teeterHandOpen(.33,1,'catch',true,0)>.95 && teeterHandOpen(2,1,'catch',true,0)<.65,
+      'fingers should open on the save, then soften');
+    const step=sampleTeeterMotion(.09,1,1,0,'reach').airStep;
+    assert.ok(step && step.legs[1].hip<step.legs[0].hip-.45,'lost the stride on departure');
+    assert.equal(sampleTeeterMotion(.24,1,1,0,'reach').airStep.weight,0,'fall never got its legs back');
     for(const variant of ['peek','catch','reach'])for(let i=0;i<600;i++){
       const m=sampleTeeterMotion(i/60,1,1,0,variant);
       const mirror=sampleTeeterMotion(i/60,1,1,0,variant,-1);
@@ -175,6 +184,9 @@ await withSkateRuntime(async context => {
       assert.ok(m.rearLift>=0 && m.rearLift<=.084 && (i<17 || m.rearLift===0),'step repeated after planting');
       assert.equal(m.arms[1].swing,mirror.arms[0].swing,'lead side did not mirror hands');
       assert.equal(m.arms[1].spread,-mirror.arms[0].spread,'lead side did not mirror spread');
+      assert.equal(m.arms[1].roll,-mirror.arms[0].roll,'elbow planes failed to mirror');
+      assert.equal(m.arms[1].bank,-mirror.arms[0].bank,'palms failed to mirror');
+      assert.ok(m.arms.every(a=>a.elbow<-.24 && a.elbow>-1.5),'elbow locked or folded');
       for(const [key,value] of Object.entries(m.deformations)){
         assert.ok(!key.includes('.leg.'),'teeter deformed planted legs');
         assert.ok(Number.isFinite(value)&&value>.85&&value<1.15,'unsafe segment scale');
