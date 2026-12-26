@@ -20293,3 +20293,22 @@ The [encounter guide](ENEMY_ENCOUNTERS.md) describes 21 roles, the moving grind 
 Removed the bull, frogs, watchers, tribal guardian skins, enemy idol variant, ball, imported roster rigs and last pass of defeat and fatal-hit animations. The original fire scenery, bosses, player movement, greybox source files and frozen level pack remain separate. Older saves discard retired posts and preserve supported placements.
 
 The wharf has nine checkpoints. Focused tests cover full-speed approaches, cover, missed strikes, armour, a one-shot shove with no damage, a moving spring, cargo, water and six start phases for the moving rail. Reloaded all 22 bind exports and checked their named joints and planted feet.
+
+## 2026-12-26 — Bone Man title, backlight and island reveal
+
+**About 58 minutes from the clip brief to the revised playable opening**
+(21:07 to 22:05 UTC, including the second lighting and motion pass).
+
+I measured the opening against the supplied 59.94 fps clip. After 1.83 seconds
+of black, the original one-line BONEMAN lettering jumps forward. Blue-white
+rays catch the tips from right to left. At 5.5 seconds the logo rushes past
+the camera and the black backing breaks open over Motu Motu. The logo
+rocks back into place. New Game, Load Game and Options appear automatically
+beneath it by 7.24 seconds, joined by Continue when a save exists.
+
+The 36-second camera loop passes the treehouse at sunset, banks over the
+water at night and returns through the palms at dawn. I reviewed the
+sweep, breakaway and flight at MAX/native with the real island and menu.
+The [title screen guide](TITLE_SCREEN.md) covers replacing the artwork
+and exporting the camera, lighting and menu curves for Unreal. DXC
+compiled the exported material outside the engine.

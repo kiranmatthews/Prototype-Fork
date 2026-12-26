@@ -21,52 +21,52 @@ for (const aspect of [16/9, 4/3, 390/844, 844/390, 32/9]) {
   // Check position and velocity on both sides of every knot, including
   // the periodic join. A 360-degree jump in an exported yaw would fail too.
   for (const { seconds } of [...keys, { seconds: loopSeconds }]) {
-    const h = .0001, [a, b, c] = [-h, 0, h].map(t => titleCamera(seconds + t, aspect));
+    const h = .000005, [a, b, c] = [-h, 0, h].map(t => titleCamera(seconds + t, aspect));
     for (const k of Object.keys(b)) near((b[k] - a[k]) / h, (c[k] - b[k]) / h, .001);
   }
   for (let t = 0; t <= loopSeconds; t += .1) {
     const a = titleCamera(t, aspect), b = titleCamera(t + loopSeconds, aspect);
-    for (const k of Object.keys(a)) near(a[k] + (k === 'yaw' ? 360 : 0), b[k]);
-    assert.ok(a.y > 5 && Math.hypot(a.x, a.z) > 65 && a.fov > 35 && a.fov < 75);
+    for (const k of Object.keys(a)) near(a[k] + (k === 'yaw' ? -360 : 0), b[k]);
+    assert.ok(a.y > 5 && Math.hypot(a.x, a.z) > 39 && a.fov > 35 && a.fov < 75);
   }
 }
-const { blackSeconds, menuStart, faceStart, faceSeconds, glints } = TITLE.logo;
-const { revealStart, fadeSeconds } = TITLE.camera;
-assert.ok(blackSeconds > 0 && faceStart + faceSeconds <= revealStart && revealStart < menuStart);
-near(revealStart + fadeSeconds, revealSeconds);
-for (const t of [0, blackSeconds / 2, blackSeconds]) {
-  const l = titleLighting(t, false);
-  assert.deepEqual([l.beam, l.face, l.menu, l.shine], [0, 0, 0, -1]);
+const { blackSeconds, lightStart, lightEnd } = TITLE.logo;
+const at = t => titleLighting(t, false);
+for (const t of [0,blackSeconds / 2,blackSeconds]) {
+  const l = at(t);
+  assert.deepEqual([l.beam, l.scale, l.menu], [0,0,0]);
 }
-assert.ok(titleLighting(.8, false).beam > .99);
-assert.equal(titleLighting(revealStart, false).face, 1);
-assert.equal(titleLighting(menuStart, false).rise, 1);
-assert.equal(titleLighting(menuStart, false).menu, 0);
-assert.equal(titleLighting(revealSeconds, false).menu, 1);
-assert.equal(titleLighting(revealSeconds, false).face, 1);
-assert.equal(titleLighting(revealSeconds, false).beam, 0);
-assert.deepEqual(titleLighting(0, true), titleLighting(55, true));
-assert.deepEqual([titleLighting(0, true).face, titleLighting(0, true).shine], [1, -1]);
-const { shineStart, shineSeconds, shinePeriod, returnStrength } = TITLE.logo;
-const forward = titleLighting(shineStart + shineSeconds / 2, false);
-const returning = titleLighting(shineStart + (shinePeriod + shineSeconds) / 2, false);
-near(forward.shine, .5);
-near(returning.shine, .5);
-assert.equal(forward.strength, 1);
-assert.ok(returnStrength > 0 && returnStrength < 1);
-near(returning.strength, returnStrength);
-for (const t of [0, shineStart, shineStart + shineSeconds, shineStart + shinePeriod])
-  near(titleLighting(t, false).strength, 0);
-for (const t of [revealSeconds, 4, 9, 17]) {
-  const a = titleLighting(t, false), b = titleLighting(t + LOGO_LOOP_SECONDS, false);
-  for (const k of Object.keys(a)) near(a[k], b[k]);
+assert.ok(blackSeconds > 1.82 && blackSeconds < 1.84);
+assert.equal(at(1.88).beam,0);
+assert.ok(at(1.88).scale > .75 && at(1.96).beam > .99);
+assert.ok(at(2.03).scale > at(2.07).scale);
+assert.equal(at(2.5).scale,at(5.4).scale);
+assert.ok(at(2.5).sweep < at(3.5).sweep && at(3.5).sweep < at(4.5).sweep);
+assert.ok(lightStart > blackSeconds && lightEnd <= TITLE.camera.revealStart);
+assert.equal(at(5.54).beam,0);
+assert.ok(at(5.54).scale > 2 && at(5.65).yaw > 20 && at(6).yaw < 0);
+assert.ok(at(6.82).scale < .72 && at(6.82).centreY > .6);
+assert.equal(at(6.35).menu,0);
+assert.ok(at(6.9).menu > .5 && at(6.9).menu < 1);
+assert.equal(at(revealSeconds).menu,1);
+assert.equal(at(8.3).menu,1);
+assert.equal(at(32).menu,1);
+for (const t of [revealSeconds,8.5,9.13,18.5]) {
+  const a = at(t), b = at(t + LOGO_LOOP_SECONDS);
+  for (const k of Object.keys(a)) near(a[k],b[k]);
 }
+assert.deepEqual(titleLighting(0,true),titleLighting(55,true));
+assert.equal(titleLighting(0,true).menu,1);
+assert.equal(titleCamera(7.3,16/9).dusk,1);
+assert.equal(titleCamera(12,16/9).night,1);
+near(titleCamera(18.1,16/9).dawn,1);
+assert.equal(titleCamera(25,16/9).night,0);
 
 const out = await mkdtemp(join(tmpdir(), 'boneman-title-'));
 const run = (name, ...args) => execFileSync(process.execPath, ['tools/' + name + '.mjs', ...args]);
 try {
   // A tall replacement with empty borders and a counter checks cropping,
-  // exact painted coverage, including the faintest antialiased pixels.
+  // paint, interior, exterior and antialiased distances.
   const art = new PNG({ width: 80, height: 100 });
   for (let y=10; y<90; y++) for (let x=16; x<64; x++) {
     if (x > 31 && x < 48 && y > 40 && y < 60) continue;
@@ -78,16 +78,14 @@ try {
   await writeFile(source, PNG.sync.write(art));
   run('bake-title-logo', source, packed);
   const mark = PNG.sync.read(await readFile(packed));
-  assert.deepEqual([mark.width, mark.height], [48, 81]);
+  assert.deepEqual([mark.width, mark.height], [60, 93]);
   const sample = (x,y) => Array.from(mark.data.subarray(4*(y*mark.width+x), 4*(y*mark.width+x)+4));
-  assert.deepEqual(sample(0,0), [255,240,116,1]);
-  assert.deepEqual(sample(0,1), [255,228,112,71]);
-  assert.deepEqual(sample(3,4), [251,129,17,255]);
-  assert.deepEqual(sample(16,41), [251,129,17,0]);
-  for (let y = 0; y < mark.height; y++) for (let x = 0; x < mark.width; x++) {
-    const i = 4 * ((y + 9) * art.width + (x + 16));
-    assert.equal(sample(x,y)[3], art.data[i + 3]);
-  }
+  assert.deepEqual(sample(8,9).slice(0,3), [251,129,17]);
+  assert.ok(sample(6,6)[3] > 0 && sample(6,6)[3] < 128);
+  assert.ok(sample(7,7)[3] > 128 && sample(5,6)[3] < 128);
+  assert.equal(sample(14,14)[3],255);
+  assert.equal(sample(28,45)[3],0);
+  assert.equal(sample(0,0)[3],0);
 
   run('export-title-screen', out);
   const { stillCamera } = JSON.parse(await readFile(join(out, 'sequence.json'), 'utf8'));
@@ -96,8 +94,7 @@ try {
   assert.equal(stillCamera.WorldReveal, 1);
   assert.deepEqual(await readFile(join(out, texture)), await readFile('src/title/' + texture));
   const node = await readFile(join(out, 'BoneManTitle.hlsl'), 'utf8');
-  assert.equal(glints.length, 4);
-  assert.ok(node.includes('float3 titleColour(') && node.includes('ink.uGlints[3] = float2('));
+  assert.ok(node.includes('float3 titleColour(') && node.includes('float3 shafts('));
   assert.doesNotMatch(node, /@shared-math|@art-settings|\b(?:vec[234]|mix|dFdx|dFdy|textureLod)\b/);
   // If installed, compile the Custom node inside a material-style pixel
   // shader with the same texture/sampler pair and dynamic inputs as Unreal.
@@ -107,16 +104,16 @@ try {
       Texture2D Art;
       SamplerState ArtSampler;
       float4 Heading, Actions, Transform, Light;
-      float Time;
+      float3 Sky;
       float2 Size;
       float3 Material(Texture2D Mark, SamplerState MarkSampler, float2 ScreenUV,
-        float2 ViewSize, float4 LogoBox, float4 ActionBox, float2 Pose,
-        float4 Lighting, float TitleTime, float WorldReveal, float3 Background) {
+        float2 ViewSize, float4 LogoBox, float4 ActionBox, float4 Pose,
+        float4 Lighting, float3 SkyTime, float MenuProgress, float WorldReveal, float3 Background) {
         ${node}
       }
       float4 main(float2 uv : TEXCOORD0, float3 colour : COLOR0) : SV_Target {
         return float4(Material(Art, ArtSampler, uv, Size, Heading, Actions,
-          Transform.xy, Light, Time, Transform.z, colour), 1.);
+          Transform, Light, Sky, Light.w, Sky.x, colour), 1.);
       }`);
     execFileSync(process.env.DXC, ['-WX', '-T', 'ps_6_0', '-E', 'main', shader, '-Fo', join(out, 'proof.dxil')]);
     console.log('PASS exported title material compiled with DXC.');
@@ -137,7 +134,7 @@ try {
     near(loop.Name.at(-1), period);
     for (const k of Object.keys(entry).filter(k => k !== 'Name')) {
       near(entry[k].at(-1), loop[k][0]);
-      near(loop[k][0] - (track === 'Camera' && k === 'Yaw' ? 360 : 0), loop[k].at(-1));
+      near(loop[k][0] - (track === 'Camera' && k === 'Yaw' ? -360 : 0), loop[k].at(-1));
     }
     if (track === 'Camera') {
       assert.equal(entry.WorldReveal[0], 0);
@@ -147,13 +144,15 @@ try {
       near(loop.Yaw[0], -c.yaw); near(loop.Pitch[0], -c.pitch);
       near(Math.tan(loop.HorizontalFOV[0] * Math.PI/360), (16/9) * Math.tan(c.fov * Math.PI/360));
     } else {
-      assert.deepEqual([entry.Face[0], entry.Beam[0], entry.MenuOpacity[0]], [0, 0, 0]);
-      assert.ok(entry.Name.includes(blackSeconds));
-      for (const [i, time] of entry.Name.entries()) {
-        if (time <= blackSeconds) assert.deepEqual([entry.Face[i],entry.Beam[i],entry.SweepStrength[i]], [0,0,0]);
-        if (time <= menuStart) assert.equal(entry.MenuOpacity[i], 0);
+      assert.deepEqual([entry.Height[0], entry.Beam[0], entry.MenuOpacity[0]], [0, 0, 0]);
+      for (const { seconds } of TITLE.logo.keys) assert.ok(entry.Name.includes(seconds));
+      for (const [i,time] of entry.Name.entries()) {
+        if (time <= blackSeconds) assert.deepEqual([entry.Height[i],entry.Beam[i]], [0,0]);
+        if (time <= TITLE.logo.menuStart) assert.equal(entry.MenuOpacity[i],0);
       }
-      assert.deepEqual([loop.Face[0], loop.Beam[0], loop.MenuOpacity[0], loop.Rise[0]], [1, 0, 1, 1]);
+      assert.ok(loop.MenuOpacity.every(v => v === 1) && loop.Shine.includes(1));
+      assert.ok(loop.Height.every(h => h === loop.Height[0]));
+      assert.ok(loop.Beam.every(beam => beam === 0));
     }
   }
 } finally { await rm(out, { recursive: true, force: true }); }

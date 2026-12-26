@@ -1,140 +1,142 @@
 # Bone Man title screen
 
-The title camera flies around Motu Motu, the opening campaign island. The
-world map supplies the models, terrain, sand shelf, materials and wind. The
-title owns its camera, transforms, sun and shadows. Map routes, riders and
-markers stay out of frame. Campaign time stays paused.
+The title camera flies through the opening campaign island, Motu Motu. The
+world map supplies the terrain, shore, models, materials and wind. The title
+owns its camera, lighting, transforms and shadows. The shot runs in real
+time while the campaign clock stays paused. Loading, options and other
+subpages keep their own presentations.
 
 ## Opening
 
-The first visit plays this sequence after the loading screen has cleared.
+Time zero is the first uncovered frame after startup. The authored keys in
+`src/title/sequence.json` use seconds. They follow the supplied 59.94 fps
+title clip. The artwork and island are Bone Man's.
 
-| Seconds | What the player sees |
+| Seconds | Picture |
 | --- | --- |
-| 0–0.22 | Black across the entire screen, including the footer |
-| 0.22–0.61 | A stripe of backlight opens into rays through the gaps in the lettering |
-| 0.61–1.47 | Light travels across the painted face. The title starts to rise at 1.18 |
-| 1.58–2.92 | The sky, sea and island appear together as the camera approaches |
-| 2.26–2.92 | The real menu and its button hints fade in below the settled mark |
+| 0–1.827 | Full black, including the footer |
+| 1.827–2.36 | The original one-line BONEMAN mark leaps forward, recoils and holds |
+| 1.902–5.514 | A blue-white light crosses behind the mark from right to left |
+| 5.485–5.905 | The logo lunges through the frame. The black backing breaks apart over the island |
+| 5.905–6.82 | The logo rocks back, overshoots and settles in the top part of the frame |
+| 6.35–7.24 | The launch actions and footer fade in below the logo automatically |
+| 10–31 | The camera passes the treehouse, banks out over the sea at dusk and returns through the palms at dawn |
 
-The first reflection starts at 1.64 seconds. The bright pass lasts 1.92
-seconds. A softer reflection travels back over the original painted highlights
-for the rest of the 6.6 second cycle.
+The lamps project from the rim of the actual lettering. The camera-facing
+material uses a perspective transform, a black extruded shell, a warm front
+bevel and specular glints. The idle reflection travels along the painted
+face and back over 7.2 seconds. The 36-second flight continues around the
+far coast and joins the opening position at the same velocity.
 
-The island clock waits for the scenery to load. On a slow connection the
-title and menu still appear on black. During the opening a tap or menu
-input brings up the choices without activating one. Returning to Home skips
-the opening. Options and Load Game pause the camera while they cover it.
-Reduced motion holds a lit logo and still scene. Continue requires a saved
-game. Update Game requires a newer release.
+The scenery clock starts at 5.515 seconds or when Motu Motu finishes
+streaming, whichever comes later. On a slow connection the menu still
+opens on black and the shot begins once the island is ready. A menu input
+or tap during the intro skips to the list and consumes that input.
+Continue appears only with an occupied save. New Game, Load Game, Options
+and the optional Update Game keep their original layout and actions.
+Reduced motion and later visits go straight to the choices. Pause the
+clocks while a submenu covers the shot.
 
-## Replace the logo
+## Replace the artwork
 
-Supply a transparent PNG of the painted logo. Include only the lettering
-and details you want to see in the finished image. The material uses the
-alpha directly and adds light. There is no generated outline, extrusion
-or drop shadow.
-
-From the repository root after `npm ci`, run
+Use a transparent PNG containing just the painted face. Keep transparent
+holes between strokes. The material builds the dark shell and moving light
+from that silhouette. Run from the repository root after `npm ci`.
 
 ```sh
-node tools/bake-title-logo.mjs /path/to/transparent-logo.png
+node tools/bake-title-logo.mjs /path/to/painted-face.png
 ```
 
-The tool trims empty rows and columns and writes `src/title/boneman.png`.
-Keep the cropped width and height within 4096 pixels. To prevent dark
-mipmap fringes it extends colour into transparent pixels. All visible
-pixels and alpha values are preserved. A second path writes a proof.
-Omit both paths to restore the original BONEMAN mark from the game's
-painted Roo atlas. Rebuild to publish the new texture.
-
-In `src/title/sequence.json`, position the four glints on bright details.
-The origin is the centre of the trimmed image. X increases to the right
-in image widths and Y increases upward in image heights. The top left
-corner is `[-0.5, 0.5]`. Set an unused point to `[2, 2]`.
-The heading reserves space for the final logo. Animation leaves the
-button hit areas fixed. Check both a fresh profile and a saved game.
+Omit the argument to rebuild the default one-line composition from the
+existing Roo counter glyphs. The baker trims the input, pads each edge by
+one sixteenth of its height and writes `src/title/boneman.png`. The padded
+image must fit within 4096 pixels per axis. RGB is sRGB paint. Alpha stores
+a linear signed distance with the front edge at 0.5. Keep the original
+transparent master for future edits. Check both the full-height reveal and
+the smaller menu heading after replacing the texture. For a very different
+silhouette, retune the slit and glint coordinates in `mark.glsl`. They use
+X as a fraction of half the face width and Y in face heights above centre.
+The shell and backlight coverage update from the replacement alpha.
 
 ## Unreal handoff
 
-Generate the version 2 reference package for a chosen viewport with
+Export the version 3 package for the target aspect ratio.
 
 ```sh
 node tools/export-title-screen.mjs ../BoneMan-Title 1920 1080
 ```
 
-The package contains the active RGBA texture, timings, camera and logo curves,
-a Material Editor Custom expression, and the browser shaders for reference.
-Replace the earlier distance texture and material together. Version 2 uses
-ordinary alpha coverage and a different pin layout.
+Use the texture, four Curve Tables, pin layout and Custom expression from
+the same version. The package also includes the source tracks and browser
+shaders for reference. It assumes the campaign island and UI are present
+in the Unreal project.
 
-### Camera and playback
+### Camera and clocks
 
-Import the four CSVs as **Curve Tables** with linear interpolation. The
-column headings are seconds. Each row is a scalar curve. Play each entry
-table once, then sample the corresponding loop table from time zero. Pause
-both clocks while a submenu covers the shot.
+Import the CSVs as **Curve Tables** with linear interpolation. Column
+headings give time in seconds. Each row is a scalar curve. Play each entry
+once, then restart the matching loop table from zero at its end.
 
 | Clock | Entry | Loop | Start |
 | --- | --- | --- | --- |
-| Title | LogoEntry | LogoLoop | The first visible frame after loading |
-| Scenery | CameraEntry | CameraLoop | Title time reaches camera.revealStart and the island is ready |
+| Title | LogoEntry | LogoLoop | The first uncovered frame |
+| Scenery | CameraEntry | CameraLoop | The island is ready and the title clock has reached camera.revealStart |
 
-Place a Cine Camera or Camera Actor relative to the island centre. Positions
-convert metres to Unreal centimetres as `(-Z, X, Y) × 100`. Yaw and Pitch are
-Unreal degrees. Use zero roll. Set the evaluated rotation directly so the
-unwrapped yaw completes a full turn. HorizontalFOV uses the exported aspect
-ratio. Re-export for a different aspect. The browser's continuous camera path
-and portrait framing are in `sequence.ts`.
+Use a Camera Actor relative to the island centre. The exporter converts
+metres into centimetres as `(-Z, X, Y) × 100`. Apply Yaw, Pitch and Roll in
+Unreal degrees. Evaluate the unwrapped rotation directly. Set HorizontalFOV
+from the curve. Re-export for other aspect ratios. The browser's source
+path and portrait framing are in `sequence.ts`.
 
-Render the island with the game environment, including sky and water. A
-streamed sublevel or data layer can provide the scenery without enabling
-map gameplay. The full-screen material below fades that whole scene from
-black. Hold WorldReveal at zero until the scenery clock starts. Use
-`coast.glsl` as a visual reference for shallows and surf. Reconstruct world
-position with Unreal's depth functions and convert centimetres to metres.
+Use the game level's lighting, sky and sea. Dusk, Night and Dawn are weights
+in [0, 1]. Blend in that order from the daytime rig. The browser uses a
+single cached directional shadow map and changes the sky, ambient colour,
+water, stars and title illumination throughout the flight. `coast.glsl`
+shows the gradients and depth-based waterline. Use the target engine's
+scene depth and convert centimetres to metres for the shallows.
 
 ### Material Editor and UMG
 
-Import `boneman.png` as UI2D (RGBA), sRGB on, alpha retained, mipmaps enabled
-and addressing clamped. Use a full-screen unlit material with the rendered
-scene colour in linear light. Paste `BoneManTitle.hlsl` into a Custom
-expression with a Float3 output. It shares the browser's lighting and
-compositing functions. Use these input names exactly.
+Import `boneman.png` as UI2D (RGBA) with sRGB on, alpha retained, mipmaps
+enabled and addressing clamped. Use an unlit full-screen material with
+linear scene colour. Paste `BoneManTitle.hlsl` into a Custom expression
+with a Float3 output. The exporter generates the lighting, projection,
+black silhouette and reveal from the same functions the browser runs.
 
 | Input | Type | Connection |
 | --- | --- | --- |
-| `Mark` | Texture Object | Imported logo. Unreal generates MarkSampler |
-| `Background` | Float3 | Rendered sky, island and water before the UI |
+| `Mark` | Texture Object | Packed logo. Unreal generates MarkSampler |
+| `Background` | Float3 | Rendered sky, island and water before UI |
 | `ScreenUV` | Float2 | Top-left viewport UV from (0, 0) to (1, 1) |
 | `ViewSize` | Float2 | Viewport width and height in pixels |
-| `LogoBox` | Float4 | Heading centre X, centre Y, width and height in viewport UV |
-| `ActionBox` | Float4 | Visible list region in the same units, including the scroll clip |
-| `Pose` | Float2 | Scale, Rise from the logo table |
-| `Lighting` | Float4 | Face, Beam, Sweep, SweepStrength from the logo table |
-| `WorldReveal` | Float | WorldReveal from the camera table |
-| `TitleTime` | Float | Elapsed title seconds, paused in submenus |
+| `LogoBox` | Float4 | Menu heading centre X, centre Y, width and height in viewport UV |
+| `ActionBox` | Float4 | Visible list region in the same units, including its scroll clip |
+| `Pose` | Float4 | Height, CentreY, Yaw and Roll from the logo table. CentreY is measured up from the bottom |
+| `Lighting` | Float4 | Beam, Sweep and Shine from the logo table, then the player’s shimmer strength from zero to one |
+| `SkyTime` | Float3 | Dusk, Night and Dawn from the camera table |
+| `WorldReveal` | Float | WorldReveal from the camera table. Hold at zero until the scenery clock starts |
+| `MenuProgress` | Float | MenuOpacity from the logo table |
 
-At 16∶9 with four actions, start with LogoBox `(0.5, 0.26, 0.579, 0.26)`
-and ActionBox `(0.5, 0.606, 0.4275, 0.38)`. Bind both to the actual UMG
-rectangles in the final layout. The shader handles the UV conversion and
-fits the PNG proportionally. Use the original image font. Drive the
-actions and input hints together with MenuOpacity on their UMG parent.
-Place them above the material and below the final CRT pass. Consume the
-first menu input while MenuOpacity is below 0.25 to skip the intro.
+Measure LogoBox and ActionBox from the UMG layout. On a 16∶9 display
+reserve 66.4% of the viewport width and 26% of its height for the final
+heading. Place the real action list beneath it. Use MenuOpacity for the
+list and footer, and composite both above the material before the final
+CRT pass. Block action selection while MenuOpacity is below 0.25. On an
+early skip, jump to the end of LogoEntry, set MenuProgress to one and
+reveal the scenery as soon as it is ready.
 
-Multiply SweepStrength by the player shimmer setting. For reduced motion
-use `stillCamera` from the exported JSON, hold Pose at `(1, 1)` and Lighting
-at `(1, 0, 0, 0)`, and set MenuOpacity to one. Stop the water, camera and
-foliage clocks. Show the scene at full strength once the island is ready.
+For reduced motion use `stillCamera` from the exported JSON. Hold Pose
+at (0.68, 0.62, 0, 0), Lighting at (0, 1, 0, 0), SkyTime at (0, 0, 0) and
+MenuProgress at one. Stop the water, camera and foliage clocks. Set
+WorldReveal to one when the island is ready.
 
 ## Verification
 
-Run `node tools/test-title-screen.mjs` for the artwork, sequence and exported
-tables. Set `DXC` to the DirectX Shader Compiler executable to compile the
-Custom expression in a test pixel shader. This check runs outside Unreal.
-Verify the texture import, exposure and UMG layout in the target project
-during the port.
+Run `node tools/test-title-screen.mjs` to check the timing, camera joins,
+replacement artwork and exported tables. Set `DXC` to the DirectX Shader
+Compiler executable to compile the Custom expression in a test pixel shader.
+This check runs outside Unreal. Verify texture import, exposure, scene
+alignment and UMG layout in the target project during the port.
 
 Run `node tools/test-title-screen-browser.mjs http://127.0.0.1:5173/` against
 the running game. Use a local Playwright installation or set

@@ -20,17 +20,17 @@ const { TITLE, LOGO_LOOP_SECONDS, titleCamera, titleLighting } = await server
 function camera(t, approach = t) {
   const c = titleCamera(t, aspect, approach);
   return {
-    X: -100 * c.z, Y: 100 * c.x, Z: 100 * c.y, Yaw: -c.yaw, Pitch: -c.pitch,
+    X: -100 * c.z, Y: 100 * c.x, Z: 100 * c.y, Yaw: -c.yaw, Pitch: -c.pitch, Roll: c.roll,
     HorizontalFOV: 360 / Math.PI * Math.atan(aspect * Math.tan(c.fov * Math.PI / 360)),
-    WorldReveal: c.visibility,
+    WorldReveal: c.visibility, Dusk: c.dusk, Night: c.night, Dawn: c.dawn,
   };
 }
 
 function logo(t) {
   const l = titleLighting(t, false);
   return {
-    Beam: l.beam, Face: l.face, Scale: l.scale, Rise: l.rise, MenuOpacity: l.menu,
-    Sweep: Math.max(0, l.shine), SweepStrength: l.strength,
+    Height: l.scale, CentreY: l.centreY, Yaw: l.yaw, Roll: l.roll,
+    Beam: l.beam, Sweep: l.sweep, MenuOpacity: l.menu, Shine: l.shine,
   };
 }
 
@@ -41,14 +41,12 @@ const number = n => Number(n.toFixed(6)).toString();
 async function material() {
   const template = await readFile('tools/title-material.hlsl', 'utf8');
   const source = await readFile('src/title/mark.glsl', 'utf8');
-  const shared = source.match(/^float lightTrack\([\s\S]+/m)?.[0];
+  const shared = source.match(/^float inkDistance\([\s\S]+/m)?.[0];
   if (!shared) throw Error('Missing shared title material functions');
   const hlsl = { vec2: 'float2', vec3: 'float3', vec4: 'float4',
-    mix: 'lerp', atan: 'atan2', dFdx: 'ddx', dFdy: 'ddy' };
+    mix: 'lerp', atan: 'atan2', fract: 'frac', dFdx: 'ddx', dFdy: '-ddy' };
   const functions = shared.trimEnd().replace(/\b\w+\b/g, word => Object.hasOwn(hlsl, word) ? hlsl[word] : word);
-  const settings = TITLE.logo.glints.map((p,i) => `ink.uGlints[${i}] = float2(${p.map(number).join(', ')});`);
-  return template.replace('  // @shared-math', functions.replace(/^./gm, '  $&'))
-    .replace('// @art-settings', settings.join('\n'));
+  return template.replace('  // @shared-math', functions.replace(/^./gm, '  $&'));
 }
 
 async function table(file, sample, start, duration, fps, stops = []) {
@@ -67,12 +65,12 @@ async function table(file, sample, start, duration, fps, stops = []) {
 
 await mkdir(output, { recursive: true });
 const { approachSeconds, loopSeconds } = TITLE.camera;
-const { revealSeconds, texture, blackSeconds, faceStart, faceSeconds, riseStart, riseSeconds, menuStart } = TITLE.logo;
-await table('CameraEntry', camera, 0, approachSeconds, 30, [TITLE.camera.fadeSeconds]);
+const { revealSeconds, texture, lightStart, lightEnd, menuStart, keys } = TITLE.logo;
+await table('CameraEntry', camera, 0, approachSeconds, 60);
 await table('CameraLoop', camera, approachSeconds, loopSeconds, 30);
 await table('LogoEntry', logo, 0, revealSeconds, 60,
-  [blackSeconds, faceStart, faceStart + faceSeconds, riseStart, riseStart + riseSeconds, menuStart]);
-await table('LogoLoop', logo, revealSeconds, LOGO_LOOP_SECONDS, 60);
+  [...keys.map(k=>k.seconds),lightStart,lightEnd,menuStart]);
+await table('LogoLoop', logo, revealSeconds, LOGO_LOOP_SECONDS, 60, [2.35]);
 await writeFile(join(output, 'BoneManTitle.hlsl'), await material());
 await writeFile(join(output, 'sequence.json'), JSON.stringify({
   ...TITLE, viewport: [Number(width), Number(height)], logoLoopSeconds: LOGO_LOOP_SECONDS,

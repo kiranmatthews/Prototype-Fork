@@ -37,20 +37,58 @@ float flock(float longitude, float altitude, float pixel) {
   return min(ink,1.);
 }
 
+// Twilight, night and morning share angular coordinates with the live
+// horizon. Clouds scroll slowly in world space as the camera banks.
 vec3 skyColour(vec3 dir) {
   float longitude = atan(dir.z, -dir.x) / 3.14159265;
-  // Frame the map's sea panorama with a distant mountain band and plenty of sky.
   float altitude = max(0., dir.y);
   vec2 uv = vec2(longitude + .25, .006 + .89 * (1. - exp(-3.35 * altitude)));
   vec2 dx = dFdx(uv), dy = dFdy(uv);
   dx.x -= 2. * round(dx.x * .5);
   dy.x -= 2. * round(dy.x * .5);
   vec3 painting = textureGrad(uSky, uv, dx, dy).rgb;
-  vec3 blue = mix(vec3(.24,.63,1.), vec3(.015,.12,.90), smoothstep(.005,.46,altitude));
-  vec3 cloud = mix(painting, blue, .78 * smoothstep(.01,.25,altitude));
-  vec3 sky = mix(vec3(.38,.68,.94), cloud, .51 + .49 * smoothstep(.0,.16,altitude));
-  sky = mix(vec3(.21,.53,.74),sky,smoothstep(0.,.009,altitude));
+  vec2 cloudUV = vec2(longitude + uSeconds * .00048, .12 * log(.11 + altitude));
+  float bands = textureLod(uNoise, cloudUV, 2.4).r + .42 * textureLod(uNoise,cloudUV*2.,1.8).r;
+  float a = smoothstep(.01,.43,altitude);
+  float low = exp(-altitude * 13.);
+  float haze = clamp(.58 + .71 * (bands-.7),.08,1.);
+  vec3 day = mix(vec3(.057,.36,1.),vec3(.007,.079,.98),a);
+  day += vec3(.49,.44,.20) * low + vec3(.071,.13,.19) * haze;
+  vec3 dusk = mix(vec3(.64,.45,.94),vec3(.115,.095,.62),a);
+  dusk = mix(dusk, vec3(1.,.68,.31),low);
+  vec3 moon = mix(vec3(.032,.06,.21),vec3(.002,.005,.034),a);
+  moon += vec3(.17,.044,.12) * low;
+  vec3 dawn = mix(vec3(.045,.26,.34),vec3(.021,.093,.24),a) + vec3(.13,.38,.15) * low;
+  vec3 sky = mix(day,dusk,uSkyTime.x);
+  sky = mix(sky,moon,uSkyTime.y);
+  sky = mix(sky,dawn,uSkyTime.z);
+  float firstSun = smoothstep(.0,.32,uSkyTime.z) * (1. - smoothstep(.33,.87,uSkyTime.z)) * (1. - uSkyTime.y);
+  sky = mix(sky,vec3(.37,.24,.88) + .36 * low,firstSun * .69);
+  sky *= .69 + .54 * haze;
+  sky += painting * .14 * (1. - uSkyTime.y);
+  // Low layered ridges stay on the horizon through the full turn.
+  float ridge = .012 + .045 * textureLod(uNoise,vec2(longitude * 4.,.7),1.).r
+    + .011 * textureLod(uNoise,vec2(longitude * 16.,.4),0.).r;
+  vec3 ridges = mix(vec3(.21,.36,.62),vec3(.018,.024,.063),uSkyTime.y);
+  ridges += .15 * uSkyTime.x * vec3(1.,.27,.14);
+  sky = mix(ridges * (.70 + 4. * altitude),sky,smoothstep(ridge,ridge+.003,altitude));
+  vec2 star = vec2(longitude * 153., altitude * 51.);
+  float bright = textureLod(uNoise,(floor(star)+.5)/128.,0.).r;
+  vec2 point = fract(star) - .5 - .25 * sin(bright * vec2(863.,211.));
+  float radius = length(point);
+  float stars = smoothstep(.959,.995,bright) * exp(-radius*radius*164.) * smoothstep(.06,.15,altitude);
+  sky += vec3(.56,.73,.94) * stars * (uSkyTime.y + .71 * uSkyTime.z);
   return mix(sky,vec3(.003,.012,.029),flock(longitude,dir.y,length(fwidth(dir)) * .49));
+}
+
+vec3 environmentLight(vec3 colour) {
+  vec3 sunset = vec3(1.05,.73,.66);
+  vec3 moon = vec3(.10,.123,.34);
+  vec3 morning = vec3(.24,.57,.53);
+  vec3 light = mix(vec3(1.),sunset,uSkyTime.x);
+  light = mix(light,moon,uSkyTime.y);
+  light = mix(light,morning,uSkyTime.z);
+  return colour * light;
 }
 
 float swell(vec2 p) {
@@ -68,6 +106,7 @@ vec3 coast() {
   float light = dot(land, vec3(.2126, .7152, .0722));
   land = max(vec3(0.), mix(vec3(light), land, 1.19)) * vec3(1.07,1.08,1.11);
   land += vec3(.008,.014,.04) * (1. - smoothstep(.0,.19,light));
+  land = environmentLight(land);
   if (dir.y >= 0.) return mix(sky,land,coverage);
   if (coverage == 1. && ground > .5) return land;
 
@@ -81,21 +120,23 @@ vec3 coast() {
   float small = swell(p.yx * vec2(3.6,2.1) - drift * 2.5 + water);
   float waves = .33 * broad + .42 * water + .25 * small;
   float grazing = 1. - smoothstep(.0,.32,-dir.y);
-  vec3 sea = mix(vec3(.005,.125,.28),vec3(.009,.42,.52),waves);
-  sea = mix(sea, vec3(.026,.245,.46), .74 * grazing);
-  sea = mix(sea,vec3(.21,.53,.74),1. - smoothstep(0.,.058,-dir.y));
+  vec3 sea = mix(vec3(.006,.119,.185),vec3(.014,.33,.39),waves);
+  sea = mix(sea, vec3(.013,.16,.26), .74 * grazing);
+  sea = mix(sea,vec3(.07,.21,.37),1. - smoothstep(0.,.058,-dir.y));
 
+  sea = environmentLight(sea);
+  sea += vec3(.009,.011,.072) * uSkyTime.y;
   float bed = -ground - .21 * (water-.5) - .105 * sin(broad * 9. + t * 1.7);
   float shallows = 1. - smoothstep(.15,4.8,bed);
-  vec3 reef = mix(sea, mix(vec3(.007,.48,.59), vec3(.034,.86,.78), waves), shallows);
+  vec3 reef = mix(sea, environmentLight(mix(vec3(.008,.22,.32), vec3(.024,.53,.55), waves)), shallows);
   reef = mix(reef,land * vec3(.70,.97,.93),.60 * (1. - smoothstep(0.,1.26,bed)));
   float breaker = 1. - smoothstep(.0,.21,abs(bed - .07 - small * .09));
   float lace = 1. - smoothstep(.02,.13,abs(bed - .58 + .17 * sin(broad * 15. + t * 1.5)));
   float foam = (breaker + .53 * lace) * smoothstep(.16,.7,small + .18 * water);
-  reef = mix(reef,vec3(.85,1.,1.),foam);
+  reef = mix(reef,environmentLight(vec3(.85,1.,1.)),foam * .53);
   vec3 wet = mix(land,reef,smoothstep(-.13,.015,bed));
   float glitter = smoothstep(.735,.875,waves) * smoothstep(.0,.08,-dir.y);
-  vec3 ocean = mix(sea,wet,coverage) + vec3(1.05,1.08,.95) * glitter *
+  vec3 ocean = mix(sea,wet,coverage) + environmentLight(vec3(.78,.85,.89)) * glitter *
     mix(1., smoothstep(.0,.25,bed),coverage);
   return mix(ocean, mix(sky,land,coverage), smoothstep(-.002,0.,dir.y));
 }
