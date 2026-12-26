@@ -6,6 +6,7 @@ import { AssetCache, disposeTextures } from '../assetLifetime';
 import { sceneryLoads } from '../assetLoadQueue';
 import { Emitter, puffs } from '../puffs';
 import { enemyElasticPulse } from './elasticity';
+import { MOA_ROAST_AT } from './deaths';
 import type { EnemyAnimationFrame, EnemyVisualDiagnostics } from './types';
 
 const assets=new AssetCache<string,THREE.Group>(async(url,_dependency,wanted)=>{
@@ -37,17 +38,27 @@ export function mountMoaSkin(body:THREE.Group,poses:()=>Record<string,THREE.Matr
   diagnostic.status='loading';diagnostic.url=url;diagnostic.meshes=0;diagnostic.skinnedMeshes=0;
   function update(dt:number,frame:EnemyAnimationFrame){
     if(disposed)return;last=frame;
-    const cooking=frame.state==='roast';live.visible=!cooking&&frame.state!=='removed';roast.visible=cooking;
+    const cooking=frame.state==='roast'&&frame.stateTime>=MOA_ROAST_AT;
+    live.visible=!cooking&&frame.state!=='removed';roast.visible=cooking;
+    if(frame.state==='roast')diagnostic.activeClip='Startled fold';
     if(live.visible){
       const controls=poses();for(const [name,bone]of bones){bone.matrix.copy(controls[name]);bone.matrixWorldNeedsUpdate=true;}
       live.updateMatrixWorld(true);for(const s of skeletons)s.update();
     }
     if(cooking){
-      const pulse=enemyElasticPulse(frame.stateTime,.5);
-      roast.position.y=Math.sin(Math.PI*Math.min(1,frame.stateTime/.42))*.18;
+      const t=frame.stateTime-MOA_ROAST_AT;
+      const drop=Math.min(1,t/.19),bounce=THREE.MathUtils.clamp((t-.19)/.205,0,1);
+      const pulse=enemyElasticPulse(t-.19,.275);
+      // The separate cooked prop falls the last half metre in the smoke.
+      // It turns once on contact and stays put for the next spin.
+      roast.position.y=.58*(1-drop*drop)+.12*4*bounce*(1-bounce);
+      roast.rotation.y=-.86*(1-drop)**2+.12*pulse;
       roast.scale.set(1-pulse*.07,1+pulse*.14,1-pulse*.07);roast.updateWorldMatrix(true,true);
       roast.getWorldPosition(steam.pos);steam.pos.y+=.72;steam.update(dt);
       diagnostic.activeClip='Steaming roast';
+    }else if(roast.position.y || roast.rotation.y || roast.scale.y!==1){
+      roast.position.y=roast.rotation.y=0;
+      roast.scale.setScalar(1);
     }
   }
   const ready=Promise.all([birdLease.promise,chickenLease.promise]).then(([bird,chicken])=>{

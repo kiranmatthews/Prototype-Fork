@@ -1,5 +1,6 @@
 import { characterElasticityAmplitudes } from '../animation/elasticity';
 import { ENEMY_ELASTICITY_PROFILES, enemyElasticPulse } from './elasticity';
+import { MOA_ROAST_AT } from './deaths';
 import type { EnemyAnimationFrame } from './types';
 
 /** Artist-facing strengths on the shared creature elasticity profiles. The
@@ -24,6 +25,24 @@ const WALK=characterElasticityAmplitudes('walk')[0],JUMP=characterElasticityAmpl
 export function sampleMoaBounce(frame:EnemyAnimationFrame,phase:number,moveWeight:number,baseTorso:number,
   timing:{windup:number;peck:number;recover:number;squawk:number}) {
   const result={torso:baseTorso,forward:1,bodyY:0,bodyZ:0,bodyPitch:0,headY:0,headZ:0,headPitch:0,headScale:1,neckWidth:1,tail:0};
+  if(frame.state==='roast'){
+    // A startled extension travels up the neck before the hips give way.
+    // Keep a bend between the collar and skull even at full compression.
+    const t=frame.stateTime, up=hump(t,0,.176), down=smooth((t-.108)/(MOA_ROAST_AT-.108));
+    const late=smooth((t-.157)/(MOA_ROAST_AT-.157));
+    const flex=JUMP*ENEMY_ELASTICITY_PROFILES.moa.defeat;
+    result.bodyY=.17*up-1.06*down;
+    result.bodyZ=-.135*up+.17*down;
+    result.bodyPitch=-.18*up+.38*down;
+    result.headY=.36*up-2.17*late;
+    result.headZ=-.65*up+.35*down;
+    result.headPitch=-.26*up+.35*late;
+    result.torso=1+flex*(.94*up-1.78*down);
+    result.headScale=1+flex*(.63*up-.8*late);
+    result.neckWidth=1+flex*(1.3*down-.42*up);
+    result.tail=.53*down-.2*up;
+    return result;
+  }
   if(!frame.alive)return result;
   const profile=ENEMY_ELASTICITY_PROFILES.moa,t=frame.stateTime,beat=(phase*2)%1;
   const walking=keyed(beat,STEP),follow=keyed((beat+.9)%1,STEP);

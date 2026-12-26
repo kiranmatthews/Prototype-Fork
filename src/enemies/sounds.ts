@@ -1,4 +1,4 @@
-import {type OpponentKey} from './deaths';
+import {MOA_ROAST_AT,type OpponentKey} from './deaths';
 import {sfx} from '../audio';
 import {CARRIER} from './carrier';
 import {ENEMY_ROSTER} from './catalog';
@@ -53,6 +53,7 @@ const BANK:Record<Exclude<EnemyKind,'moa'>,Partial<Record<Cue,Sound>>>={
 // One crossing of this time, even when a long frame spans the contact.
 const FOLLOW:Partial<Record<OpponentKey,readonly [number,Sound]>>={
   grunt:[.24,sound('enemyCrabClack',.23,.72)],
+  moa:[MOA_ROAST_AT+.19,sound('enemyDown',.28,1.62)],
   guardian:[.54,sound('enemyFrogLand',.29,.72)],
   charger:[.53,sound('enemyBullStep',.47,.68)],
   spiker:[.29,sound('enemyQuills',.22,.78)],

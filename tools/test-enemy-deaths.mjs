@@ -72,6 +72,7 @@ await withSkateRuntime(async({player:p,level,server,THREE:T,CONST})=>{
    }
   }
   assert.ok(p.deathPresentationDiagnostics.frozen);
+  assert.equal(p.enemyDeathFade,0,hit+' concealed the final pose');
   assert.equal(p.lives,2);
   poses.set(hit,JSON.stringify(history));
   assert.equal(p.enemyDeath.hit,hit);
@@ -80,12 +81,19 @@ await withSkateRuntime(async({player:p,level,server,THREE:T,CONST})=>{
  console.log('PASS live player skin, support, distinct acting, one reserve and no post-reset pose in all '+all.length+' reactions.');
  reset();p.lives=1;
  p.die('contact',left,'spiker');assert.equal(p.lives,0);
+ for(let i=0;i<120;i++){
+  step();
+  if(i<90)assert.equal(p.enemyDeathFade,0);
+  if(i===101)assert.ok(Math.abs(p.enemyDeathFade-.5)<1e-5);
+  if(i>=114)assert.equal(p.enemyDeathFade,1);
+ }
  for(let i=0;i<210&&p.state==='dead';i++)step();
  assert.equal(p.state,'ride');assert.equal(p.enemyDeath,null);
+ assert.equal(p.enemyDeathFade,null,'respawn must return the curtain to the HUD');
  p.die('contact',left,'grunt');assert.equal(p.lives,0);
  for(let i=0;i<210&&p.state==='dead';i++)step();
  assert.equal(p.state,'gameover');
- reset();p.die('contact');assert.equal(p.enemyDeath,null);
+ reset();p.die('contact');assert.equal(p.enemyDeath,null);assert.equal(p.enemyDeathFade,null);
  const spreads=[];
  for(const kind of ['hopper','diver','pouncer']){
   reset();p.die('crush',left,kind);step();

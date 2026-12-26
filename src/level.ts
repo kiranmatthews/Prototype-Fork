@@ -177,7 +177,7 @@ import { PickupLift } from "./pickupLift";
 import { BraidedRope, ropeLocalPoint, drawnRopeLocalPoint, flexibleRopePoint, flexibleRopeVelocity, closestRopeDistance, type FlexibleRopeState } from "./ropeGeometry";
 import {RopeBridges,type RopeBridgeSpan,type BridgeAnchors} from './ropeBridges';
 import { NightworksRocks, nightworksGeometry, isNightworksSurface } from "./nightworksRocks";
-import { TAKEDOWNS } from './enemies/deaths';
+import { MOA_ROAST_AT, TAKEDOWNS } from './enemies/deaths';
 import { isTribalGuardian, stepTribalGuardian } from './enemies/tribalGuardian';
 import { nightworksArt, NIGHTWORKS_TEXTURE_KINDS } from './levels/nightworks-bonus';
 import { migrateDrownedCamera } from "./levels/pirate-camera";
@@ -12335,7 +12335,6 @@ export class Level {
       enemy.roast = { box: new THREE.Box3().setFromCenterAndSize(
         new THREE.Vector3(ep.x, ep.y + .46, ep.z), new THREE.Vector3(1.55, .94, 1.6)), lastSpin: spinToken };
       this.updateEnemyVisual(enemy, 0, 0);
-      puffs.burst("enemyPoof", ep.x, ep.y + .5, ep.z, {});
       sfx.play("enemyDown", .7, .9);
       return true;
     }
@@ -12380,7 +12379,7 @@ export class Level {
 
   /** The roast is presentation-only loot: no damage, auto-collection or second score. */
   clearMoaRoast(enemy: Enemy): void {
-    if (enemy.alive || !enemy.roast) return;
+    if (enemy.alive || !enemy.roast || enemy.stateT<MOA_ROAST_AT) return;
     enemy.roast = undefined; enemy.state = "removed"; enemy.group.visible = false;
     const ep = enemy.group.position;
     puffs.burst("enemyPoof", ep.x, ep.y + .4, ep.z, {});
@@ -20851,7 +20850,11 @@ export class Level {
         if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
         e.stateT += dt;
         if (e.shell?.bounceT !== undefined) e.shell.bounceT += dt;
-        if(e.defeatedT!==undefined||e.shell)
+        if(e.roast && e.stateT>=MOA_ROAST_AT && e.stateT-dt<MOA_ROAST_AT){
+          const ep=e.group.position;
+          puffs.burst("enemyPoof",ep.x,ep.y+1.2,ep.z,{count:12,strength:1.08});
+        }
+        if(e.defeatedT!==undefined||e.shell||(e.roast&&e.stateT-dt<MOA_ROAST_AT+.2))
           finishSound(isTribalGuardian(e)?"guardian":e.kind,e.stateT,dt,e.group.position,this.playerPos);
         this.updateEnemyVisual(e, dt, 0);
         if (e.defeatedT !== undefined) {

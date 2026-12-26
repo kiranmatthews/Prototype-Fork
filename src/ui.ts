@@ -2114,6 +2114,19 @@ export class UI {
     this.ttResultsEl.style.display = "none";
   }
 
+  /** Enemy poses and the curtain use the same fixed-step clock. Cancel a
+   * queued reveal if a second encounter begins on a fresh checkpoint. */
+  setEnemyDeathFade(alpha: number): void {
+    if (this.fadeTimer !== null) {
+      clearTimeout(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    const style = this.fadeEl.style;
+    if (style.transitionProperty !== 'none') style.transition = 'none';
+    const target = String(alpha);
+    if (style.opacity !== target) style.opacity = target;
+  }
+
   // Death curtain: fade to black on the way out; on respawn hold the black a
   // beat (the world teleports behind it), then reveal the checkpoint.
   deathFade(out: boolean, delay = 0): void {

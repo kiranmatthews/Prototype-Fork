@@ -1,6 +1,9 @@
 import type {EnemyKind} from './types';
 import {TRIBAL_GUARDIAN} from './tribalGuardian';
 
+/** 17 frames to double over before the separate roast prop takes over. */
+export const MOA_ROAST_AT = 17/60;
+
 export type OpponentKey = EnemyKind | 'guardian' | 'grindosaurus' | 'angryball';
 /** Contact, travelling weapons and area attacks do not necessarily hit the same body part. */
 export type FatalHit = OpponentKey | 'wave' | 'lob' | 'ember' | 'return-fire' | 'high-cut' | 'peck' | 'pinch' | 'hook' | 'eruption';

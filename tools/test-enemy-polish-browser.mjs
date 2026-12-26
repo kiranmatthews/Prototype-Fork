@@ -137,7 +137,7 @@ try {
       const r=window.__enemyReview;
       r.setPlaying(false);r.setKind('charger');r.setMotion('player-hit');r.seekFrame(21);
     });
-    await page.waitForFunction(()=>window.__enemyReview.getDiagnostics().playerDeath?.ready);
+    await page.waitForFunction(()=>window.__enemyReview?.getDiagnostics().playerDeath?.ready);
     const reactions=await page.evaluate(roster=>{
       const r=window.__enemyReview, start=window.__enemyAudio.length, samples=[];
       r.setCamera('quarter');
@@ -208,6 +208,7 @@ try {
       }
       await page.screenshot({path:join(output,id+'.png')});
       rows.push({phase:'game',...game});
+      console.log('Ready '+id+' at native resolution with '+game.actors.length+' regular actors and build '+game.stamp);
       if(id==='enemy-lab'){
         // Use a real body on the wharf. The approach is staged to remove
         // differences in browser frame rate and the crab's patrol phase.
@@ -227,16 +228,20 @@ try {
         await page.waitForFunction(()=>window.__game.player.enemyDeath?.elapsed>.29);
         const result=await page.evaluate(()=>{
           const p=window.__game.player;
-          return {...p.deathPresentationDiagnostics,hit:p.enemyDeath?.hit};
+          return {...p.deathPresentationDiagnostics,hit:p.enemyDeath?.hit,
+            fade:Number(getComputedStyle(document.querySelector('.hud-fade')).opacity)};
         });
         assert.equal(result.hit,'grunt');
+        assert.equal(result.fade,0,'a slow GPU cannot hide the impact early');
         await page.screenshot({path:join(output,'pinched-ankle.png')});
         await page.waitForFunction(()=>{
           const p=window.__game.player;
           return !p.enemyDeath&&p.state==='ride'&&p.grounded&&p.pos.z>-1;
         });
         assert.equal(await page.evaluate(()=>window.__game.player.deathPresentationDiagnostics.enemy),null);
+        await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.hud-fade')).opacity)<.001);
         rows.push({phase:'crab impact and reset',...result});
+        console.log('PASS visible Pinched ankle and checkpoint respawn.');
       }
     }
   }

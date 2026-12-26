@@ -4228,7 +4228,9 @@ player.onDeath = () => {
   const view=camera.getWorldDirection(new THREE.Vector3());
   const run=level.boulder?.course?.beginCameraRun(player.fatalChaseBoulder,camera.position,view)??player.beginLensRun(camera.position,view);
   if(run){player.holdDeathPresentation(run.watchSeconds);crackedDisplay.begin(run,camera);return;}
-  ui.deathFade(true,player.deathPresentationDelay);
+  const enemyFade = player.enemyDeathFade;
+  if(enemyFade !== null)ui.setEnemyDeathFade(enemyFade);
+  else ui.deathFade(true,player.deathPresentationDelay);
 };
 // Off a downhill road and out of reach of it: the picture goes while he is still rolling.
 player.onRoadLost = () => ui.deathFade(true, 0);
@@ -5334,6 +5336,8 @@ function advanceFrame(nowMs: number): void {
       parkChaseCamera.beforeStep(player);
       const deadBefore = player.state === "dead" || !!player.downhill?.fall.lost;
       player.step(CONST.fixedStep, input, level);
+      const enemyFade = player.enemyDeathFade;
+      if (enemyFade !== null) ui.setEnemyDeathFade(enemyFade);
       if (recording && player.bailFeedback) recorder.recordBail(player.bailFeedback);
       parkChaseCamera.afterStep(player);
       if (player.warpedThisStep && current.id !== SOUND_CHECK_ID)

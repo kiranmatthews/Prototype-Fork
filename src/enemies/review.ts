@@ -144,6 +144,7 @@ function durationFrames():number {
   if(review.motion==='flung'||review.motion==='shell-flung'||review.motion==='crab-carcass-flung')return 96;
   if(review.motion==='idle')return 180;
   if(review.motion==='shell')return 108;
+  if(review.motion==='roast')return Math.ceil(TAKEDOWNS.moa.seconds*FPS)+34;
   if(review.motion==='cycle')return review.kind==='all'?Math.max(...ROSTER.map(cycleFrames)):cycleFrames(review.kind);
   if(review.kind==='all')return 180;
   return CYCLES[review.kind].find(part=>part.state===review.motion)?.frames??180;
@@ -409,7 +410,7 @@ function framing(view:View) {
     return shot(size,size*1.24,size*1.16);
   }
   if(motion==='defeat'&&(kind==='hunter'||kind==='guardian'))return shot(1.25,2.85,2.36,0,.95);
-  if(motion==='roast')return shot(.56,1.76,1.21);
+  if(motion==='roast')return shot(2.04,2.62,2.9,.35);
   if(motion==='crab-carcass')return shot(.43,2.35,1.82);
   const jump=motion==='cycle'||motion==='leap';
   switch(kind){

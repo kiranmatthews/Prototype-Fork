@@ -4798,6 +4798,14 @@ export class Player {
       this.respawnTimer = Math.max(this.respawnTimer, watchSeconds + CONST.respawnDelay);
   }
 
+  /** Keep the full fatal performance on screen at slow render rates, and
+   * freeze the curtain along with the rest of the encounter on pause. */
+  get enemyDeathFade(): number | null {
+    if (!this.enemyImpact || this.state !== 'dead' || !this.bailing || this.lensRun) return null;
+    const start = this.deathPresentationDelay;
+    return THREE.MathUtils.smoothstep(this.deathElapsed, start, start + .4);
+  }
+
   get deathPresentationDelay(): number {
     return this.bailing && !this.downhill?.fall.lost ? this.pitFall?.duration ?? CONST.deathWatchTime : 0;
   }

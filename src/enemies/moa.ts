@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { moaPoseBindings } from './moaPoseBindings';
 import { mountMoaSkin } from './moaSkin';
 import { sampleMoaBounce } from './moaBounce';
+import { MOA_ROAST_AT } from './deaths';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { enemyElasticPulse, sampleEnemyElasticity } from './elasticity';
 import type { EnemyAnimationFrame, EnemyVisual, EnemyVisualDiagnostics } from './types';
@@ -98,6 +99,7 @@ export function createMoaVisual(sourceUrl?:string):EnemyVisual {
   const attackTip=new THREE.Object3D();attackTip.name='Moa_BeakTip';attackTip.position.set(0,-.08,.83);head.add(attackTip);
   let phase=0,moveWeight=0,stepWeight=0,deathTime=0,disposed=false;
   let surface:ReturnType<typeof mountMoaSkin>|undefined;
+  let lastLive:EnemyAnimationFrame|undefined,lastWeight=0;
   const diagnostic:EnemyVisualDiagnostics={kind:'moa',status:'ready',url:'code:moa',clips:['High step','Peck','Idle squawk'],activeClip:'High step',mappedNodes:{torso:torso.name,head:head.name,jaw:jaw.name,frontFootLeft:legs[0].foot.name,frontFootRight:legs[1].foot.name},skinnedMeshes:0,meshes:0,animationTime:0,gaitPhase:0,state:'patrol'};
   group.userData.enemyVisual=diagnostic;
   group.traverse(o=>{if((o as THREE.Mesh).isMesh)diagnostic.meshes++;});
@@ -108,21 +110,39 @@ export function createMoaVisual(sourceUrl?:string):EnemyVisual {
   }
   function update(dt:number,f:EnemyAnimationFrame){
     if(disposed)return;
+    if(f.alive){
+      // Control callers can reuse the same frame object on the following step.
+      if(lastLive)Object.assign(lastLive,f,{alert:f.alert,lookYaw:f.lookYaw});
+      else lastLive={...f};
+    }
+    // The real attack pose may be nearly horizontal. Retain that exact
+    // sample at impact, then bring the neck back through the recoil arc.
+    const roast=f.state==='roast', release=roast?1-smooth(f.stateTime/.142):0;
+    const source=roast&&lastLive?lastLive:f;
+    const carry=roast?release:1;
     const moving=f.alive&&f.speed>.03&&f.grounded;
-    moveWeight=f.alive?THREE.MathUtils.damp(moveWeight,moving?1:0,12,dt):0;
+    moveWeight=f.alive?THREE.MathUtils.damp(moveWeight,moving?1:0,12,dt):lastWeight*release;
     if(!moving&&moveWeight<.001)moveWeight=0;
+    if(f.alive)lastWeight=moveWeight;
     if(moving){phase=(phase+f.speed*dt/MOA.stride)%1;stepWeight=moveWeight;}
     if(f.gaitPhase!==undefined)phase=f.gaitPhase;
     if(!f.alive)deathTime+=dt;else deathTime=0;
-    const p=f.stateTime;
-    const wind=f.state==='windup'?smooth(p/MOA.windup):f.state==='peck'?1-smooth(p/.12):0;
-    const strike=f.state==='peck'?smooth(p/.12)*(1-smooth((p-.2)/.16)):0;
-    const recoil=f.state==='recover'?enemyElasticPulse(p,MOA.recover):0;
-    const call=f.state==='squawk'?(hump(p,.22,.8)+.7*hump(p,.86,1.3)):0;
-    const inhale=f.state==='squawk'?hump(p,0,.42):0;
+    const p=source.stateTime;
+    const wind=carry*(source.state==='windup'?smooth(p/MOA.windup):source.state==='peck'?1-smooth(p/.12):0);
+    const strike=source.state==='peck'?carry*smooth(p/.12)*(1-smooth((p-.2)/.16)):0;
+    const recoil=source.state==='recover'?carry*enemyElasticPulse(p,MOA.recover):0;
+    const call=source.state==='squawk'?carry*(hump(p,.22,.8)+.7*hump(p,.86,1.3)):0;
+    const inhale=source.state==='squawk'?carry*hump(p,0,.42):0;
     const planted={frontLeft:!moving||phase<MOA.stance,frontRight:!moving||(phase+.5)%1<MOA.stance};
     const elastic=sampleEnemyElasticity('moa',f,phase,planted,deathTime);
     const bounce=sampleMoaBounce(f,phase,moveWeight,elastic.torso,MOA);
+    if(roast&&release>0&&lastLive){
+      const active=sampleEnemyElasticity('moa',lastLive,phase,planted);
+      const previous=sampleMoaBounce(lastLive,phase,lastWeight,active.torso,MOA);
+      for(const k of Object.keys(previous) as (keyof typeof previous)[])
+        bounce[k]+=(previous[k]-(k==='torso'||k==='forward'||k==='headScale'||k==='neckWidth'?1:0))*release;
+    }
+    const fold=roast?smooth((f.stateTime-.108)/(MOA_ROAST_AT-.108)):0;
     const sway=Math.sin(phase*TAU)*moveWeight;
     const bob=(1-Math.cos(phase*TAU*2))*.065*moveWeight;
     torso.position.set(sway*.11,2.23+bob-wind*.18-strike*.23+bounce.bodyY,bounce.bodyZ);
@@ -133,11 +153,11 @@ export function createMoaVisual(sourceUrl?:string):EnemyVisual {
     const headAt=v(-sway*.1,3.96+bob+wind*.11-strike*2.68+call*.2-inhale*.16, .96-wind*.48+strike*1.52);
     headAt.y+=bounce.headY;headAt.z+=bounce.headZ;
     head.scale.set(1/Math.sqrt(bounce.headScale),bounce.headScale,1/Math.sqrt(bounce.headScale));
-    const gaze = f.alive && (f.state === 'patrol' || f.state === 'idle')
-      ? Math.sin(f.lookYaw ?? 0) * (f.alert ?? 0) * .48 : 0;
-    head.position.copy(headAt);head.rotation.set(-wind*.26+strike*.53-call*.63+bounce.headPitch,f.alive?Math.sin(f.time*1.1)*.07*(1-strike)+gaze:0,sway*.08+call*.1*Math.sin(p*43));
-    const neckPoints=[neckBase,v(sway*.08,3.19+bob-wind*.28-strike*.61+bounce.bodyY*.55,.28+strike*.76+bounce.bodyZ*.65),
-      v(-sway*.06,3.63+bob-wind*.08-strike*1.87+bounce.headY*.6,.51+strike*1.3+bounce.headZ*.6),headAt];
+    const gaze = source.alive && (source.state === 'patrol' || source.state === 'idle')
+      ? Math.sin(source.lookYaw ?? 0) * (source.alert ?? 0) * .48 : 0;
+    head.position.copy(headAt);head.rotation.set(-wind*.26+strike*.53-call*.63+bounce.headPitch,source.alive?carry*(Math.sin(source.time*1.1)*.07*(1-strike)+gaze):0,sway*.08+call*.1*Math.sin(p*43));
+    const neckPoints=[neckBase,v(sway*.08,3.19+bob-wind*.28-strike*.61+bounce.bodyY*.55,.28+strike*.76+bounce.bodyZ*.65-.38*fold),
+      v(-sway*.06,3.63+bob-wind*.08-strike*1.87+bounce.headY*.6,.51+strike*1.3+bounce.headZ*.6+.38*fold),headAt];
     const curve=new THREE.CatmullRomCurve3(neckPoints),centre=new THREE.Vector3(),tangent=new THREE.Vector3(),side=new THREE.Vector3(),normal=new THREE.Vector3();
     for(let j=0;j<=rings;j++){
       const u=j/rings;curve.getPoint(u,centre);curve.getTangent(u,tangent);
@@ -166,13 +186,19 @@ export function createMoaVisual(sourceUrl?:string):EnemyVisual {
       const ankle=leg.foot.position.clone().add(v(0,.18,0));
       const hip=v(leg.side*.46+sway*.11,1.94+bob-wind*.18-strike*.16+bounce.bodyY,-.12+bounce.bodyZ*.45);
       // Knee swings forward; the slender hock folds back, leaving the long toes planted.
-      const knee=hip.clone().lerp(ankle,.46).add(v(0,.05,.35+.24*Math.sin(Math.PI*t)*(stance?0:moveWeight)));
+      const knee=hip.clone().lerp(ankle,.46).add(v(leg.side*.22*fold,.05,.35+.54*fold+.24*Math.sin(Math.PI*t)*(stance?0:moveWeight)));
       const ratio=elastic.legs[leg.side<0?'frontLeft':'frontRight'];
       link(leg.upper,hip,knee,.245,ratio.upper);link(leg.lower,knee,ankle,.087,ratio.lower);leg.hock.position.copy(knee);
     }
     if(!f.alive){
       const settle=enemyElasticPulse(deathTime,f.flung?.45:.12);
-      torso.rotation.z=settle*.25;head.rotation.z=-settle*.32;jaw.rotation.x=Math.abs(settle)*.5;
+      if(roast){
+        torso.rotation.z+=settle*.12;
+        head.rotation.z+=.21*hump(f.stateTime,.03,MOA_ROAST_AT)-.42*fold;
+        jaw.rotation.x+=.72*hump(f.stateTime,0,.23);
+      }else{
+        torso.rotation.z=settle*.25;head.rotation.z=-settle*.32;jaw.rotation.x=Math.abs(settle)*.5;
+      }
     }
     diagnostic.animationTime+=dt;diagnostic.gaitPhase=phase;diagnostic.state=f.state;
     diagnostic.activeClip=f.state==='squawk'?'Idle squawk':['windup','peck','recover'].includes(f.state)?'Peck':moving?'High step':'Idle';

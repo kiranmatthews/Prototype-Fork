@@ -75,6 +75,44 @@ try{
  moa.update(1/60,{...frame,state:'peck',stateTime:.14,speed:0});moa.getAttackPosition(tip);
  assert.ok(tip.z>2.8&&tip.y<1.2&&standing.y-tip.y>2.5,'bill visibly reaches skater height');
  moa.update(1/60,{...frame,state:'squawk',stateTime:.5,speed:0});assert.ok(moa.group.getObjectByName('Moa_Jaw').rotation.x>.65,'open beak squawk');
+ const live=moa.group.getObjectByName('Moa_MeshySkin'),chicken=moa.group.getObjectByName('Moa_RoastChicken');
+ const {MOA_ROAST_AT}=await server.ssrLoadModule('/src/enemies/deaths.ts');
+ for(const state of ['patrol','peck','squawk']){
+   moa.reset();
+   for(let i=0;i<=10;i++)moa.update(1/60,{...frame,state,stateTime:i/60,time:i/60,speed:state==='patrol'?1.45:0});
+   const last=head.getWorldPosition(new THREE.Vector3());
+   const planted=foot.getWorldPosition(new THREE.Vector3());
+   const dead={...frame,state:'roast',alive:false,speed:0};
+   moa.update(0,dead);
+   near(head.getWorldPosition(new THREE.Vector3()).distanceTo(last),0,state+' should freeze the actual head at impact',.001);
+   const start=new THREE.Vector3();
+   let max=0;
+   for(let i=0;i<56;i++){
+     const t=i/60;
+     moa.update(i?1/60:0,{...dead,stateTime:t});
+     assert.equal(live.visible,t<MOA_ROAST_AT);
+     assert.equal(chicken.visible,!live.visible);
+     assert.deepEqual(moa.body.scale.toArray(),[1,1,1]);
+     if(live.visible){
+       const at=head.getWorldPosition(new THREE.Vector3());
+       if(state!=='patrol')near(foot.getWorldPosition(start).distanceTo(planted),0,'folded knees must retain contact',.001);
+       if(i)max=Math.max(max,at.distanceTo(last));
+       last.copy(at);
+       if(i===7)assert.ok(at.y>3.92,state+' missed the raised head');
+       const box=new THREE.Box3().setFromObject(live,true);
+       assert.ok(box.min.y>-.09&&box.max.y<5.25,state+' bad fold at '+i+' '+box.min.y+' to '+box.max.y);
+     }else{
+       if(i===17)near(chicken.position.y,.58,'roast starts in the puff');
+       assert.ok(chicken.position.y>=0);
+     }
+   }
+   assert.ok(max<.79&&last.y<2,state+' discontinuous neck '+max+' '+last.y);
+   near(chicken.position.y,0,'landed roast');
+   near(chicken.rotation.y,0,'settled roast');
+   assert.deepEqual(chicken.scale.toArray(),[1,1,1]);
+   moa.reset();assert.ok(live.visible&&!chicken.visible);
+ }
+ console.log('PASS Moa strike, head recoil, planted fold, prop handoff, bounce and settle.');
  const poses=()=>{const rows=[];moa.group.traverse(n=>rows.push([...n.position.toArray(),...n.quaternion.toArray(),...n.scale.toArray()]));return rows;};
  moa.update(1,{...frame,alive:false,flung:true,speed:0,time:9});const settled=poses();
  moa.update(1,{...frame,alive:false,flung:true,speed:0,time:10});assert.deepEqual(poses(),settled,'finite defeat settle');
