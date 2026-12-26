@@ -23,6 +23,32 @@ try{
     assert.notDeepEqual(frames[0],frames[1],'ripples travel instead of a stationary whole-flame warp');
   }
   let cold=0;writeTorchHeat(()=>cold++,1,2,1,0,7);assert.equal(cold,0,'extinguished torches have no ripples');
+  const {ProceduralFire}=await server.ssrLoadModule('/src/fire-lab/procedural-fire.ts');
+  const {EXHIBITS}=await server.ssrLoadModule('/src/fire-lab/exhibits.ts');
+  for(const [i,{arrangement}] of EXHIBITS.entries()){
+    const fire=new ProceduralFire(arrangement,i+1);
+    fire.update(1.25);
+    const initial=samples(fire),pressure=fire.lightScale;
+    assert.ok(initial.length>0&&initial.every(p=>p.every(Number.isFinite)),arrangement+' heat');
+    assert.deepEqual(getFlameHeatSource(fire).sprites,fire.children,'all luminous draws follow refraction');
+    if(arrangement==='jet')assert.ok(initial.every(([x,y])=>x> -1.9&&y>.5&&y<1.8),'heat follows the horizontal jet');
+    for(const {material} of fire.children){
+      assert.equal(material.blending,THREE.CustomBlending);
+      assert.equal(material.blendSrc,THREE.OneFactor);
+      assert.equal(material.blendDst,THREE.OneMinusSrcColorFactor);
+      assert.ok(material.depthTest&&!material.depthWrite);
+      assert.doesNotMatch(material.vertexShader+material.fragmentShader,/sampler\w*/,'flame emission is texture-free');
+      assert.equal(material.uniforms.time.value,1.25);
+    }
+    fire.update(1.42);assert.notDeepEqual(samples(fire),initial);
+    fire.update(1.25);assert.deepEqual(samples(fire),initial,'clock replay reproduces the same heat');
+    assert.equal(fire.lightScale,pressure,'cast light follows the same clock');
+    let disposed=0;
+    for(const {geometry,material} of fire.children)for(const resource of [geometry,material]){
+      resource.addEventListener('dispose',()=>disposed++);
+    }
+    fire.dispose();assert.equal(disposed,fire.children.length*2);
+  }
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,16/9,.1,500);
   camera.updateMatrixWorld();scene.background=new THREE.Color('#334455');
   const owner=new THREE.Group(),flame=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());

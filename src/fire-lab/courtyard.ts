@@ -75,7 +75,7 @@ export class FireCourtyard extends THREE.Group {
     this.box([5.6,.12,1.8],11.2,.06,-8,dark);this.solid(8.35,1.4,-8,1.4,2.8,1.8);
     for(const x of [9.2,13.8])this.box([.15,.18,1.95],x,.15,-8,bronze);
     this.basin(-9,1.15,-19,1.2,stone,bronze,coal);this.solid(-9,1.8,-19,2.3,1.3,2.3);
-    // Open lantern lets the billboard remain visible from every side.
+    // Open lantern keeps the flame visible from every side.
     this.cylinder(.7,.95,1.35,6,-10,.65,3,stone);this.cylinder(.82,.6,.2,8,-10,1.45,3,bronze);
     for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;this.cylinder(.055,.055,2,6,-10+Math.cos(a)*.68,2.35,3+Math.sin(a)*.68,bronze);}
     this.cylinder(0,.98,.6,6,-10,3.5,3,stone);this.solid(-10,1.6,3,1.8,3.2,1.8);

@@ -20083,3 +20083,17 @@ front face, Curve Tables and a Material Editor Custom node. The HLSL compiled
 with DXC. Comparisons against the WebGL logo shader covered 12 poses at each
 of three sizes, with the largest frame mean difference below 0.05 per colour
 channel on a 0–255 scale. The comparison ran outside Unreal Editor.
+
+## 2026-12-26 — Ember Court, procedural fire
+
+**About nine minutes from prompt to the first playable version** (06:15 to 06:24 UTC). Further passes refined the motion, depth, colours and lighting.
+
+[The Fire Lab](fire-sprite-lab/README.md) now generates all eight studies and seven extra torches from moving 3D fields. The broad fires share a bed of fuel, the jet stays at its outlet, and five strands twist around the offering bowl. Sparks follow the updraft and fade as they cool. The former flame sheets remain in the source archive and stay out of the published build.
+
+The renderer preserves screen blending and the existing heat pass. The original six point lights vary gently with the flames. Two more light the nearest hearth, lantern or additional torches. The level geometry and movement are unchanged.
+
+At MAX/native in Chromium, the spawn view had 15 sources and 360 heat pockets with none dropped. Frozen-time comparisons showed the heat bending the background behind the basin while protecting the foreground character. Removing the lights for comparison showed the cast colour on Bone Man, the logs and nearby stone.
+
+The production menu and the direct lab link both opened Ember Court with the Codex/sol fork stamp. Browser checks covered a supported start, walking, jumping, basin collision, pausing and resuming the flame and light together, CRT with vertex lighting, returning to the checkpoint after a fall and crossing the finish gate. Both runs finished without console or WebGL errors.
+
+The shared heat checks and release asset checks passed. The combined production build came to 972,846,294 bytes in 3,816 files. It excludes 10,430,798 bytes of archived flame sheets and metadata.

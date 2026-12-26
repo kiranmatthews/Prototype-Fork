@@ -52,7 +52,7 @@ export async function prepareReviewCatalog({root,outDir}){
 export const LOCAL_REVIEW_DIRECTORIES = [
  'drowned-crown/storyboard', 'coastal-town/storyboard',
  'custard-creek/storyboard', 'sunny-beach/gallery', 'carlisle-bonus/review',
- 'provenance/level-atlas',
+ 'provenance/level-atlas', 'fire-sprites',
 ];
 export const LOCAL_REVIEW_FILES = [
  'carlisle-bonus/storyboard.html',
