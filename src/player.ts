@@ -11760,6 +11760,9 @@ export class Player {
           lo = mid; support = test;
         } else hi = mid;
       }
+      // An exact bisection can put the feet on the triangle boundary.
+      // Stay a micron inside so a rotating carry cannot round it into air.
+      lo = Math.max(0, lo - .000001 / span);
       const endY = this.pos.y;
       this.pos.set(fromX + dx * lo, support.y, fromZ + dz * lo);
       const edge = this.footEdge(level, support, TUNING.teeterEdgeDistance);

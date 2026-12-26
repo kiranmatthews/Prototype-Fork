@@ -360,6 +360,22 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     try { step(); assert.equal(p.state,'air'); clear(); }
     finally { level.groundMeshes.splice(index,0,mover.mesh); }
 
+    // At some phases the final step lands exactly on the triangle
+    // boundary. The next rotating carry must still find that support.
+    for (const phase of [0,6,17,33]) {
+      place(220,0);
+      level.time=phase;
+      level.update(0); level.update(0); // start on this pose with no pending carry
+      p.pos.copy(local).applyMatrix4(mover.mesh.matrixWorld); p.prevPos.copy(p.pos);
+      p.groundHit=p.queryGround(level);
+      for(let i=0;i<25&&!p.teeterCaught;i++)step(offDeck());
+      assert.ok(p.teeterCaught);
+      play(35,{},()=>{
+        const at=p.pos.clone().applyMatrix4(mover.carry).applyMatrix4(mover.mesh.matrixWorld.clone().invert());
+        assert.ok(at.z>-5 && at.z<-4.999 && p.grounded && p.teetering,'rounded off a turning lip');
+      });
+    }
+
     // Walk through the save and actually catch a passing ledge during
     // the airborne reach. The new grip takes the weight of both hands.
     place(300,-4.92);
