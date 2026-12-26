@@ -48,9 +48,60 @@ export class EnemySignal {
   }
 
   hide(): void { this.mesh.visible = false; }
+  get visible(): boolean { return this.mesh.visible; }
   dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 
+  /** As the last quills twist into the ground, throw two fans of sand
+   * and let the crater close in on itself. Unlike the live warning this
+   * leaves no teeth, pulsing border or damage. Sample in either direction. */
+  closeBurrow(e: Pick<Enemy,'baseY'|'group'|'stateT'>): void {
+    const t = e.stateT - .21;
+    if (t <= 0 || t >= 1.07) { this.hide(); return; }
+    this.count = 0;
+    const opening = ease(t / .21), fill = ease((t - .34) / .61);
+    const radius = .94 * opening * (1 - fill);
+    const alpha = 1 - ease((t - .67) / .4);
+    // Flat centre, shadowed lip, then the loose earth on the far side.
+    if (radius > .01) {
+      this.band(0, radius, INK, .79 * alpha, 0, false, .015);
+      this.band(radius * .85, radius * 1.06, SAND, .84 * alpha, 0, false, .12 * opening * (1 - fill), .24);
+      this.band(radius * 1.35, radius * 1.06, SAND, .86 * alpha, 0, false, .12 * opening * (1 - fill), 0);
+    }
+    // Vary release, mass and azimuth independently without consuming any
+    // gameplay randomness. Each grain rolls outward after its first bounce.
+    for (let i = 0; i < 32; i++) {
+      const size = (i * 17 % 31) / 31;
+      const age = t - .07 - (i * 7 % 29) * .009;
+      if (age <= 0) continue;
+      const angle = 2.4 * i + .43 * age;
+      const q = age / (.24 + .26 * size);
+      const hop = q < 1 ? 4 * q * (1 - q) : q < 1.4 ? 4 * (q - 1) * (1.4 - q) : 0;
+      const height = (.3 + .63 * size) * hop;
+      const reach = .35 + .42 * (i * 11 % 23) / 23;
+      const r = .44 + .24 * size + reach * Math.min(q, 1.5);
+      const w = (.04 + size * .07) * (1 - ease((t - .61) / (.25 + size * .21)));
+      if (!w) continue;
+      const a = w / r, h = height + w * .55;
+      this.point(angle - a, r, h, SAND, alpha);
+      this.point(angle, r + w, height, INK, alpha);
+      this.point(angle + a, r, h, SAND, alpha);
+      this.point(angle - a, r, h, SAND, alpha);
+      this.point(angle + a, r, h, SAND, alpha);
+      this.point(angle, r - w, height + w * 1.55, LIGHT, alpha);
+    }
+    this.show(e.group.position, e.baseY);
+  }
+
+  private show(at: THREE.Vector3, y: number): void {
+    this.mesh.visible = this.count > 0;
+    if (!this.mesh.visible) return;
+    this.mesh.position.copy(at).setY(y + .036);
+    this.mesh.geometry.setDrawRange(0, this.count);
+    this.positions.needsUpdate = this.colours.needsUpdate = true;
+  }
+
   update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'alive'|'asleep'>): void {
+    if (!e.alive || e.asleep) { this.hide(); return; }
     this.count = 0;
     const { kind, state, stateT: t, mind: m } = e;
     const p = this.mesh.position;
@@ -103,10 +154,6 @@ export class EnemySignal {
         this.band(inside - .035, inside + .035, LIGHT, .85, -t, true);
       }
     }
-    this.mesh.visible = this.count > 0 && e.alive && !e.asleep;
-    if (!this.mesh.visible) return;
-    p.y += .036;
-    this.mesh.geometry.setDrawRange(0, this.count);
-    this.positions.needsUpdate = this.colours.needsUpdate = true;
+    this.show(p, p.y);
   }
 }

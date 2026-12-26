@@ -20847,7 +20847,14 @@ export class Level {
       const beforeX = e.group.position.x, beforeZ = e.group.position.z;
       if (!e.alive && e.fish && awaitLeaper(e, dt)) this.nextLeaper(e);
       if (!e.alive) {
-        if (!e.group.visible) continue; // finite defeat has finished; no hidden rig work
+        if (!e.group.visible) {
+          // The last grains fall after the body has gone. The rig stays retired.
+          if (e.kind === "burrower" && e.signal?.visible) {
+            e.stateT += dt;
+            e.signal.closeBurrow(e);
+          }
+          continue;
+        }
         e.stateT += dt;
         if (e.shell?.bounceT !== undefined) e.shell.bounceT += dt;
         if(e.roast && e.stateT>=MOA_ROAST_AT && e.stateT-dt<MOA_ROAST_AT){
@@ -20859,6 +20866,7 @@ export class Level {
         this.updateEnemyVisual(e, dt, 0);
         if (e.defeatedT !== undefined) {
           e.defeatedT += dt;
+          if (e.kind === "burrower") e.signal?.closeBurrow(e);
           if (e.defeatedT >= TAKEDOWNS[isTribalGuardian(e)?"guardian":e.kind].seconds) {
             e.group.visible = false;
             const {x,z}=e.group.position;

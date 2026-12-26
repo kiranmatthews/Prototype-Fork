@@ -151,7 +151,7 @@ for(const [index,id] of ordered.entries()){
 function cycleFrames(kind:ReviewKey):number{return CYCLES[kind].reduce((sum,part)=>sum+part.frames,0);}
 function durationFrames():number {
   if(playerHit())return 96;
-  if(review.motion==='defeat')return review.kind==='all'?86:Math.ceil(TAKEDOWNS[review.kind].seconds*FPS)+18;
+  if(review.motion==='defeat')return review.kind==='all'||review.kind==='burrower'?86:Math.ceil(TAKEDOWNS[review.kind].seconds*FPS)+18;
   if(review.motion==='flung'||review.motion==='shell-flung'||review.motion==='crab-carcass-flung')return 96;
   if(review.motion==='idle')return 180;
   if(review.motion==='shell')return 108;
@@ -316,7 +316,8 @@ function applyFrame(dt:number,frame:number,audible=false):void {
       }
     }
     showBounds(actor);
-    actor.signal?.update(actor);
+    if(actor.kind==='burrower'&&!actor.alive&&!actor.frame.flung)actor.signal?.closeBurrow(actor);
+    else actor.signal?.update(actor);
     if(audible&&review.sound){
       if(actor.alive)updateEnemySounds(actor,dt,actor.frame.speed,camera.position);
       else if(!actor.frame.flung){

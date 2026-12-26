@@ -83,13 +83,25 @@ try {
     // living patrol. Check both handoffs rather than only the first pose.
     for(const [kind,motion,at,state] of [
       ['turtle','shell',49,'shell'],['ironback','shell-flung',19,'shell-flung'],
-      ['moa','roast',47,'roast'],['guardian','defeat',50],['hunter','defeat',50],
+      ['moa','roast',47,'roast'],['guardian','defeat',50],['hunter','defeat',50],['burrower','defeat',49],
       ['grunt','crab-carcass',32],['grunt','crab-carcass-flung',13],
     ]){
       const {after,before,restored}=await page.evaluate(({kind,motion,at})=>{
         const r=window.__enemyReview;
         r.setKind(kind);r.setMotion(motion);r.seekFrame(at);
         const after=r.getDiagnostics();
+        if(kind==='burrower'){
+          const sand=r.actors.find(a=>a.kind===kind).signal;
+          if(!sand.visible)throw Error('Missing closing burrow');
+          const geometry=sand.mesh.geometry;
+          const count=geometry.drawRange.count;
+          const start=geometry.attributes.position.array.slice(0,count*3);
+          r.seekFrame(82);
+          if(sand.visible)throw Error('The burrow never closed');
+          r.seekFrame(at);
+          if(!sand.visible||geometry.drawRange.count!==count||
+            !start.every((v,i)=>v===geometry.attributes.position.array[i]))throw Error('Grains changed on scrub');
+        }
         r.setMotion('cycle');r.seekFrame(0);
         const before=r.getDiagnostics().assets[0];
         r.setMotion(motion);r.seekFrame(at);

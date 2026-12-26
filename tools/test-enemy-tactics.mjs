@@ -129,6 +129,26 @@ try {
     tick(6);assert.ok(sand.touchHurt&&!sand.meleeKill&&!sand.spinKill&&!sand.stompKill);
     until(sand,'exposed');assert.ok(sand.meleeKill&&!sand.spinKill&&!sand.stompKill);
     until(sand,'buried');tick(30);assert.equal(sand.state,'buried','cannot instantly re-trigger');
+    until(sand,'exposed');
+    level.killEnemy(sand);
+    assert.ok(!sand.signal.visible && !exposed(sand));
+    tick(24);
+    const sandMesh=sand.signal.mesh;
+    assert.ok(sand.signal.visible && !exposed(sand) && !sand.touchHurt);
+    assert.ok(sandMesh.geometry.drawRange.count<=sandMesh.geometry.attributes.position.count);
+    assert.ok(sandMesh.geometry.attributes.position.array.every(Number.isFinite));
+    tick(21);
+    assert.ok(!sand.group.visible && sand.signal.visible,'the last grains settle after the quills are gone');
+    const retired=sand.visual.diagnostics.animationTime;
+    tick(42);
+    assert.ok(!sand.signal.visible && sand.visual.diagnostics.animationTime===retired,'the sand clears without ticking an invisible rig');
+    reset();at(sand,0,3);until(sand,'exposed');
+    level.killEnemy(sand);tick(24);
+    level.reset(false);
+    assert.ok(!sand.signal.visible,'a checkpoint restart clears the dust immediately');
+    at(sand,0,3);until(sand,'exposed');
+    level.killEnemy(sand,new T.Vector3(6,10,3));tick(24);
+    assert.ok(!sand.signal.visible,'an airborne defeat leaves no burrow');
 
     reset();
     const hunter=actor('hunter');
