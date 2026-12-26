@@ -48,6 +48,44 @@ The [archetype tally](crate-bible/GEOMETRY_STATS.md#archetype) gives useful cove
 
 Other platformers offer useful checks on how those choices feel. Super Mario’s shell interactions reward lining up the next target. Its gaze-sensitive pursuers put the player’s facing under direct control of the encounter. Donkey Kong Country’s timed patrols show why a short, repeatable route is useful on a fast approach. Sonic’s mechanical enemies show the value of an obvious exposed side at speed. Here the turn, guard, open blade, raised sail and dark eye sockets carry information even with audio muted.
 
+## Defeats and fatal hits
+
+Try the [bull’s horn toss](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=charger&state=player-hit&view=quarter) in the motion studio. Select **Defeat** to see the bull buckle instead. With a single opponent selected, the **Player death** options show what happens to the rider. Compare the two cuts on Razor Reel or the difference between walking into the Moa and getting pecked. Pause and use the left and right arrows for single frames at 60 Hz. **Mirror the hit** changes the side the blow comes from. The scrubber is silent.
+
+| Opponent | Enemy defeat | Rider on contact | Rider on a special attack |
+| --- | --- | --- | --- |
+| Coral Crab | Pincers up | Pinched ankle | — |
+| Bristleback | Quill recoil | Quill hop | — |
+| Mossback | Belly spring | Shell trip | — |
+| Russet Bull | Knees buckle | Horn toss | — |
+| Spring Frog | Splayed landing | Frog kick | — |
+| Violet Watcher | Corkscrew stall | Rotor gust | — |
+| Ember Sentry | Misfire | Hot barrel | Hot shot |
+| Brass Whirler | Jammed rotor | Whirlwind | — |
+| Moa | Steaming roast | Neck check | Peck on the head |
+| Cargo Bot | Spring collapse | Dropped load | — |
+| Harbour Marlin | Belly flop | Bill launch | — |
+| Reef Snapper | Crossed claws | Claw block | Pincer squeeze |
+| Ironback | Armour rattle | Shin check | — |
+| Sandspine | Back underground | Prickle feet | Up through the sand |
+| Trail Hunter | Missed catch | Shoulder barge | Hook to the chin |
+| Cinder Mortar | Pressure release | Barrel bump | Mortar blast |
+| Plummet | Nose plant | Downstroke | — |
+| Razor Reel | Blade wobble | Low sweep | High sweep |
+| Thunder Toad | Last little hop | Heavy landing | Shockwave |
+| Ripplefin | Tail slap | Undertow | — |
+| Hushwing | Lights out | Cold shiver | — |
+| Ember Idol | Falling idol | Stone stare | Ring of fire |
+| Tribal Guardian | Shoulder fall | Hip check | — |
+| Grindosaurus | Spine release | Spine spill | — |
+| Angry Ball | Last ricochet | Rolling strike | — |
+
+The collision decides the performance. A passing claw and the middle of the crab can produce different hits. A launched shot remembers its source even after the shooter falls. The rider turns and recoils from the point of contact, loses the board on a mounted hit and sinks after the struggle in water. A direct overhead landing can crush the rider. Spring Frog leaves a tight heap, Thunder Toad scatters the parts outwards and Plummet sweeps them sideways with its rotor. The studio isolates the body motion from water, scenery and loose equipment.
+
+An ordinary knockout ends body damage immediately. Look for the second bounce of Thunder Toad, the final missed grab of Trail Hunter and the lights dying on Hushwing. A spin can send the defeated enemy tumbling along a playable line. A stomped crab, an overturned turtle and a roast have their own follow-up rules. The studio holds the last pose for inspection after the game would have retired a short-lived actor.
+
+For a repeatable shot, append `&paused=1&frame=18&side=right` to the studio link. Use `state=player-hit` for the special attack where available, `player-contact` for its direct contact counterpart and `defeat` for the enemy. The turtles use `shell`, the Moa uses `roast` and Coral Crab also offers `crab-carcass`. Compare `flung`, `shell-flung` and `crab-carcass-flung` for launched enemies.
+
 ## Placing and testing one encounter
 
 Use `t: 'enemy'` with a `foe` from [the roster](../src/enemies/catalog.ts). The editor uses the same defaults as the level loader. A lane uses `range` on either side of the post. A 90° yaw puts it along Z. For Trail Hunter, Hushwing and Thunder Toad, `range` is the radius around the original post. Place Ripplefin at the waterline with space for a loop of radius `range` along the patrol axis and 43% of that radius crosswise. The editor preserves this post on export even after a pursuit or jump. Stationary attacks use their own sight and reach.
@@ -66,5 +104,6 @@ The two board opponents have their own component types. Give `grindosaurus` a st
 - [Combat](../src/enemies/combat.ts) separates harmful contact, the stomp surface, the attackable silhouette and active weapons. The hand, paired claws, bill and lowered bull muzzle follow the posed joints. [Player](../src/player.ts) decides the counter and gives priority to a genuine downward landing.
 - [Signals](../src/enemies/signals.ts) draws the warning and impact at the simulation target. Changing radius, breaks in the ring, pose and sound carry timing in addition to colour.
 - [Runtime](../src/enemies/runtime.ts), [attack poses](../src/enemies/attacks.ts) and [elasticity](../src/enemies/elasticity.ts) adapt the original full-detail Meshy and Tripo assets. Skinned actors have independent skeletons and poses. Each variant has its own materials. [Variant colours](../src/enemies/livery.ts) preserve the painted values and texture detail. The stone and rolling skull use existing scenery meshes. Ripplefin shares the complete Harbour Marlin rig. Shared downloads are cached.
+- [Death catalogue](../src/enemies/deaths.ts) maps contact and weapon hits to unique performances, flight windows and impact cues. [Defeat motion](../src/enemies/defeatMotion.ts) poses the enemy rigs. [Rider motion](../src/animation/enemyDeath.ts) drives the segmented character. [Death checks](../tools/test-enemy-deaths.mjs) exercise both sides of the impact, the supporting plane and the final hold.
 - [Sound cues](../src/enemies/sounds.ts) follow simulated state changes and foot plants. The 17 original [Sound effects](../public/sfx/enemies/actions) are mono PCM at 24 kHz, trimmed and mixed for the specific gestures. The sound loader requests only the additional clips used on the course. The marlin’s bubbling warning lasts 28 frames. The mortar blast is heard from the landing point.
 - [Enemy Lab](../src/levels/enemy-lab.ts) is the playable fixture. `npm run check:enemies` covers the asset catalogue, actual rigs, timing, attacks, counterplay, equipment, rewards and resets. The [gameplay harness](../tools/enemies/gameplay-review.html) runs on the local QA origin at port 5291. It stages the same 25 choices on a supported approach. The [wharf run](../tools/test-enemy-wharf.mjs) uses real player inputs to check all nine stations, six launch timings for the moving spine, three swimming responses, the gaze and return-fire counters and an exit without any takedowns. Run it with `node tools/test-enemy-wharf.mjs`.

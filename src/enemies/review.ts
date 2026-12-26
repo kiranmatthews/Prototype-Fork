@@ -335,7 +335,7 @@ function refreshStateOptions():void {
   const shell=review.kind==='turtle'||review.kind==='ironback';
   const finish=review.kind!=='all'?TAKEDOWNS[review.kind]:null;
   const label=finish?'Defeat · '+finish.name:'Defeat';
-  const endings=board?[['defeat',label]]:shell?[['shell',label],['shell-flung','Shell · airborne tumble']]:
+  const endings=board||review.kind==='all'?[['defeat',label]]:shell?[['shell',label],['shell-flung','Shell · airborne tumble']]:
     review.kind==='moa'?[['roast',label]]:
     [['defeat',label],['flung','Defeat · airborne tumble']];
   if(review.kind==='grunt')endings.push(['crab-carcass','Stomped crab · X eyes'],['crab-carcass-flung','Stomped crab · flung']);
@@ -457,7 +457,7 @@ function diagnostics():Record<string,unknown> {
     playbackSpeed:review.speed,camera:review.camera,cameraPosition:camera.position.toArray(),
     loaded:count('ready'),
     playerDeath:playerHit()?preview?.diagnostics??{ready:false,error:previewError}:null,
-    assets:all.filter(actor=>review.kind==='all'||actor.id===review.kind).map(actor=>actor instanceof BoardPreview?actor.diagnostics():({
+    assets:playerHit()?[]:all.filter(actor=>review.kind==='all'||actor.id===review.kind).map(actor=>actor instanceof BoardPreview?actor.diagnostics():({
       ...actor.visual.diagnostics,kind:actor.id,state:actor.frame.state,stateTime:actor.frame.stateTime,grounded:actor.frame.grounded,
       alive:actor.frame.alive,rootPosition:actor.visual.group.position.toArray(),rootScale:actor.visual.group.scale.toArray(),
     }))};

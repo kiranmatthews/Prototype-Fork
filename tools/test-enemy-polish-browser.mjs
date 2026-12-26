@@ -208,6 +208,36 @@ try {
       }
       await page.screenshot({path:join(output,id+'.png')});
       rows.push({phase:'game',...game});
+      if(id==='enemy-lab'){
+        // Use a real body on the wharf. The approach is staged to remove
+        // differences in browser frame rate and the crab's patrol phase.
+        const collision=await page.evaluate(()=>{
+          const g=window.__game,p=g.player,l=g.getLevel(),crab=l.enemies.find(e=>e.kind==='grunt');
+          const at=crab.mind.contactBox.getCenter(crab.group.position.clone());
+          p.pos.copy(at);p.pos.y=crab.baseY;p.prevPos.copy(p.pos);
+          p.playerBox.copy(crab.mind.contactBox);
+          p.invulnTimer=1;p.uberTimer=0;
+          p.collide(l);
+          const protectedHit=p.state!=='dead'&&!p.enemyDeath;
+          p.invulnTimer=0;
+          p.collide(l);
+          return {protectedHit,state:p.state,hit:p.enemyDeath?.hit};
+        });
+        assert.deepEqual(collision,{protectedHit:true,state:'dead',hit:'grunt'});
+        await page.waitForFunction(()=>window.__game.player.enemyDeath?.elapsed>.29);
+        const result=await page.evaluate(()=>{
+          const p=window.__game.player;
+          return {...p.deathPresentationDiagnostics,hit:p.enemyDeath?.hit};
+        });
+        assert.equal(result.hit,'grunt');
+        await page.screenshot({path:join(output,'pinched-ankle.png')});
+        await page.waitForFunction(()=>{
+          const p=window.__game.player;
+          return !p.enemyDeath&&p.state==='ride'&&p.grounded&&p.pos.z>-1;
+        });
+        assert.equal(await page.evaluate(()=>window.__game.player.deathPresentationDiagnostics.enemy),null);
+        rows.push({phase:'crab impact and reset',...result});
+      }
     }
   }
   await context.close();assert.deepEqual(errors,[]);

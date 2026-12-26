@@ -379,7 +379,7 @@ export function createSkimmerVisual(url?: string): EnemyVisual {
   const ink = painted('Ripplefin'), pose = {...CALM}, from = {...CALM};
   paintEnemy(ink, 'skimmer');
   const lease = models.acquire(file), profile = ENEMY_ELASTICITY_PROFILES.skimmer;
-  let rig: Rig | undefined, disposed = false, beat = 0, state = 'swim', since = 1;
+  let rig: Rig | undefined, disposed = false, beat = 0, strokeAtHit = 0, state = 'swim', since = 1;
   const ready = lease.promise.then(model => {
     if (disposed) return;
     rig = new Rig(model);
@@ -399,7 +399,10 @@ export function createSkimmerVisual(url?: string): EnemyVisual {
     update(dt, frame) {
       if (disposed) return;
       const next = frame.alive ? frame.state : frame.flung ? 'flung' : 'bonk';
-      if (next !== state) { state = next; since = 0; Object.assign(from, pose); }
+      if (next !== state) {
+        if(!frame.alive)strokeAtHit=beat;
+        state = next; since = 0; Object.assign(from, pose);
+      }
       since += dt;
       const t = frame.stateTime;
       diagnostics.state = frame.state; diagnostics.animationTime += dt;
@@ -421,7 +424,10 @@ export function createSkimmerVisual(url?: string): EnemyVisual {
         pose.finUp=1.25*roll;pose.finBack=.84*drift;
         pose.fork=.57*slap;pose.sail=.5*(1-roll);
         pose.jaw=.61+.22*slap;pose.tongue=roll;pose.eye=1.32;pose.lid=1.4;pose.pupil=.49;
-        beat=Math.min(since,.53);
+        // The swimming vertebrae also depend on stroke phase. A blend of
+        // angles alone would snap the tail sideways at the instant of impact.
+        const coast=Math.min(since,.53);
+        beat=strokeAtHit+coast*(1-coast/1.06);
         diagnostics.activeClip='Tail slap';
       } else {
         const rush = state === 'rush', rest = state === 'recover';
@@ -453,7 +459,7 @@ export function createSkimmerVisual(url?: string): EnemyVisual {
     reset() {
       Object.assign(pose, CALM); Object.assign(from, CALM);
       body.position.set(0,0,0); body.rotation.set(0,0,0);
-      beat = diagnostics.animationTime = 0; state = diagnostics.state = 'swim'; since = 1;
+      strokeAtHit = beat = diagnostics.animationTime = 0; state = diagnostics.state = 'swim'; since = 1;
       diagnostics.activeClip = null;
     },
     dispose() {

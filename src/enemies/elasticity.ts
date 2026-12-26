@@ -34,7 +34,7 @@ export const ENEMY_ELASTICITY_PROFILES: Record<EnemyKind,EnemyElasticityProfile>
   mortar:  {idle:.3,walk:0,anticipation:.65,rebound:1.1,landing:0,defeat:.55},
   diver:   {idle:.6,walk:0,anticipation:.75,rebound:1.1,landing:1.4,defeat:.9},
   sweeper: {idle:.2,walk:0,anticipation:.45,rebound:.65,landing:0,defeat:.5},
-  pouncer: {idle:1.1,walk:0,anticipation:1.9,rebound:1.8,landing:1.85,defeat:1.4},
+  pouncer: {idle:1.1,walk:0,anticipation:1.9,rebound:1.8,landing:1.85,defeat:1.4,defeatDuration:.215},
   skimmer: {idle:1,walk:0,anticipation:1.2,rebound:1.6,landing:1,defeat:1.2},
   shade:   {idle:.55,walk:0,anticipation:.75,rebound:1.3,landing:.9,defeat:.85},
   keeper:  {idle:.35,walk:0,anticipation:1.25,rebound:1.2,landing:1.1,defeat:.8},
@@ -90,7 +90,8 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
   let transient=0;
   if(!frame.alive){
     // Complete the settle even while gameplay flies the defeated actor away.
-    transient=enemyElasticPulse(defeatTime,profile.defeatDuration??(frame.flung?.45:.12))*profile.defeat;
+    const duration=profile.defeatDuration??.12;
+    transient=enemyElasticPulse(defeatTime,frame.flung?Math.max(.45,duration):duration)*profile.defeat;
 
     if(!frame.flung){
       // A late compression at ground contact, after the initial blow.

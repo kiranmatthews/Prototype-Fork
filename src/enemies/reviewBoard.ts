@@ -81,7 +81,7 @@ export class BoardPreview {
     this.label.hidden=solo;
     if(!active)return;
     const defeat=motion==='defeat';
-    const index=motion==='cycle'?frame%this.length:motion==='idle'||!solo?0:(this.starts[motion]??0)+frame;
+    const index=defeat?frame:motion==='cycle'?frame%this.length:motion==='idle'||!solo?0:(this.starts[motion]??0)+frame;
     if(frame===0||index<this.frame||defeat===this.actor.alive){
       this.actor.reset();
       if(defeat)this.actor.defeat();

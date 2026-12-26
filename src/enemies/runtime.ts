@@ -250,6 +250,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   const restBody=body.position.clone(), pivot=new THREE.Vector3(), offset=new THREE.Vector3();
   let floorContact:CharacterInteractionBounds|undefined, height:number|null=null, lastAim=0;
   let impactPose:NodePose[]|undefined;
+  let impactLow=0;
   const lease=assets.acquire(url);
   const carcassUrl=kind==='grunt'&&!tribal&&options.stompCarcassUrl!==false
     ?options.stompCarcassUrl??url.slice(0,url.lastIndexOf('/')+1)+'crab-stomped.glb':null;
@@ -486,7 +487,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
         return;
       }
       if(rig==='spinner'||rig==='floater')gesture.z=1;
-      height=performDefeat(opponent,group,body,nodes,frame,deathTime,rig==='spinner'?bladeAngle:rotorAngle,lastAim);
+      height=performDefeat(opponent,group,body,nodes,frame,deathTime,rig==='spinner'?bladeAngle:rotorAngle,lastAim,impactLow);
       if(height!==null){
         offset.copy(pivot).applyQuaternion(body.quaternion);
         body.position.add(pivot).sub(offset);
@@ -698,13 +699,22 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     if(frame.alive){
       deathTime=0;
       lastAim=body.rotation.y;
-      impactPose=undefined;
+      impactPose=undefined;impactLow=0;
     }else if(wasAlive){
       deathTime=0;
       lastAim=body.rotation.y;
-      // Carry real attack poses into the impact for four frames. The
+      // Carry real attack poses into the first few hit frames. The
       // source mixer stops immediately. Its tracks never resume on a corpse.
-      if(model && !tribal && !frame.flung && frame.state==='defeated')impactPose=capturePose(model);
+      if(model && !tribal && frame.state==='defeated'){
+        impactPose=capturePose(model);
+        if(rig==='floater'&&!frame.flung){
+          group.updateWorldMatrix(true,true);
+          for(const skeleton of instanceSkeletons)skeleton.update();
+          floorContact??=new CharacterInteractionBounds();
+          const low=floorContact.sampledPlaneDistance(model,AXES.y,group.getWorldPosition(position));
+          if(Number.isFinite(low))impactLow=low-.013;
+        }
+      }
     }else deathTime+=step;
     wasAlive=frame.alive;
     diagnostic.state=frame.state;
@@ -789,9 +799,18 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       stretchSegment(nodes[upper],1+(elastic.legs[leg].upper-1)*(1-release));
       stretchSegment(nodes[lower],1+(elastic.legs[leg].lower-1)*(1-release));}
     if(impactPose){
-      const remaining=1-ease(deathTime/.078);
+      const remaining=1-ease(deathTime/(rig==='hopper'?.112:.078));
       if(remaining>0)for(const p of impactPose){
-        if(!p.node.matrixAutoUpdate) continue;
+        if(!p.node.matrixAutoUpdate || !p.matrixAutoUpdate){
+          // A stretched frog limb or a planted ankle can contain shear.
+          // A TRS round trip would move the toe on the first hit frame.
+          if(p.node.matrixAutoUpdate)p.node.updateMatrix();
+          const elements=p.node.matrix.elements;
+          for(let i=0;i<16;i++)elements[i]+=(p.matrix.elements[i]-elements[i])*remaining;
+          p.node.matrixAutoUpdate=false;
+          p.node.matrixWorldNeedsUpdate=true;
+          continue;
+        }
         p.node.position.lerp(p.position,remaining);
         p.node.quaternion.slerp(p.quaternion,remaining);
         p.node.scale.lerp(p.scale,remaining);
@@ -870,7 +889,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
       turtleEyes?.setDefeated(false);body.visible=true;carcassModel?.removeFromParent();
       body.rotation.set(0,0,0);body.position.copy(restBody);if(tribal)modelMount.position.y=0;
-      height=null;lastAim=0;impactPose=undefined;
+      height=null;lastAim=impactLow=0;impactPose=undefined;
       phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
       diagnostic.activeClip=null;diagnostic.animationTime=diagnostic.gaitPhase=0;
       diagnostic.gaitHz=diagnostic.playbackRate=0;diagnostic.plantedFeet=undefined;

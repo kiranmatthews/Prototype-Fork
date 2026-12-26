@@ -28,7 +28,7 @@ function turn(part:Joints[EnemyNodeRole],angle:number,axis?:keyof typeof AXIS){
  * Return the signed distance above the floor to use for the lowest point.
  * A null return leaves support to a fixed pedestal or an imported clip. */
 export function performDefeat(key:OpponentKey, root:THREE.Group, body:THREE.Group,
-  joints:Joints, f:EnemyAnimationFrame, age:number, rotor:number, aim:number):number|null {
+  joints:Joints, f:EnemyAnimationFrame, age:number, rotor:number, aim:number, impactLow:number):number|null {
   const u=clamp(age/TAKEDOWNS[key].seconds,0,1);
   const fold=phase(u,0,.35), fall=phase(u,.18,.71), relax=phase(u,.54,.94);
   const twitch=Math.sin(28*u)*phase(u,0,.08)*(1-phase(u,.3,.92));
@@ -80,7 +80,7 @@ export function performDefeat(key:OpponentKey, root:THREE.Group, body:THREE.Grou
       }
       // Sandspine actually buries its quills. Only this exit travels
       // below the support. Its gameplay box is already gone.
-      lift=sand?.31*hop(u,0,.4)-1.57*retreat:.29*hop(u,0,.5)+.085*hop(u,.5,.77);
+      lift=sand?.31*hop(u,0,.4)-2.17*retreat:.29*hop(u,0,.5)+.085*hop(u,.5,.77);
       break;
     }
     case 'charger': {
@@ -213,5 +213,7 @@ export function performDefeat(key:OpponentKey, root:THREE.Group, body:THREE.Grou
   const height=f.defeatAboveFloor??0;
   const drop=key==='shade'?.35*phase(u,0,.29)+.65*phase(u,.39,.79):
     key==='diver'?clamp((u/.59)**2,0,1):phase(u,.02,.6);
-  return lift-height*drop;
+  // Flight is anchored at the ring's centre. Start with the actual lowest
+  // point at contact and exhaust this offset exactly as the fall lands.
+  return lift+impactLow*(1-drop)-height*drop;
 }

@@ -86,7 +86,20 @@ await withSkateRuntime(async({player:p,level,server,THREE:T,CONST})=>{
  for(let i=0;i<210&&p.state==='dead';i++)step();
  assert.equal(p.state,'gameover');
  reset();p.die('contact');assert.equal(p.enemyDeath,null);
- reset();p.die('crush',left,'hopper');step();assert.equal(p.breakApartDiagnostics.style,'crush');
+ const spreads=[];
+ for(const kind of ['hopper','diver','pouncer']){
+  reset();p.die('crush',left,kind);step();
+  assert.equal(p.breakApartDiagnostics.style,'crush');
+  assert.equal(p.enemyDeath,null,'intact rig must yield to the crush');
+  assert.equal(p.deathPresentationDiagnostics.enemy,kind);
+  assert.equal(p.lives,2);
+  assert.equal(p.breakApart.impulse.length()>1,kind==='diver',kind+' rotor direction');
+  spreads.push(p.breakApart.strength);
+ }
+ assert.ok(spreads[0]<spreads[1]&&spreads[1]<spreads[2],'landing weight must drive the crush');
+ reset();p.die('crush',left);step();
+ assert.equal(p.breakApart.strength,1);
+ assert.equal(p.breakApart.impulse.length(),0,'no residual rotor kick on scenery');
  reset();p.pos.y=120;p.grounded=false;p.die('contact',left,'hook');
  for(let i=0;i<76;i++)step();
  assert.equal(p.enemyDeath?.hit,'hook');assert.equal(p.deathPresentationDiagnostics.mode,'ragdoll');

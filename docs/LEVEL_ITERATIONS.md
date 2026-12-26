@@ -20162,3 +20162,17 @@ Unreal Editor.
 The [motion study](FOOT_TEETER.md#what-the-motion-studies-changed) covers 25 Carnegie Mellon captures. The high reach was the motion that called for lifted heels. In a forward reach the weight moved over the feet. Bone Man now looks down, takes a short step back and settles with both soles flat. A checked stride gets a deeper bend and a wider step. The front shoe stays by the lip while the arms and shoulders finish correcting.
 
 The [corner sweep](../tools/test-teeter.mjs) caught 78 missed warnings where the two sides of a corner looked like one narrow gap. The [gameplay check](../tools/teeter-gameplay.mjs) follows both shoes on the top and side of a ramp, through a charge on an offset corner, and into a crouch during a save. The jump charge keeps the stagger from the look or the save. On an uphill lip the hips drop to keep the lower shoe planted. The check covers a charge before the rear foot lands, changes to leg length and shoe size, and a second draw of the same frame during takeoff. On strips from 25 to 60 cm wide, he shortens the step or turns along the beam to keep both soles on top. The quarter-second walk-off, late jump, mounted stance and movement settings remain as before.
+
+## 2026-12-26 — Enemy roster and training wharf
+
+**About 36 minutes from prompt to first playable** (05:37 to 06:13 UTC, first group of new opponents in the MAX/native game). The final [Enemy Lab](../src/levels/enemy-lab.ts) runs for 645 metres with nine checkpoints. Use **M → MENU → Enemy Lab** and **K** or **L** to practise one family. The [encounter guide](ENEMY_ENCOUNTERS.md) records the reference observations, roles and counters.
+
+Added eleven roles and reworked the returning opponents. The 25 choices in the editor include the Tribal Guardian, Grindosaurus and Angry Ball. They use the existing full-detail provider rigs and game assets. The articulated weapons, shell bounce, attack locks, sight lines, swimming and skating encounters run on the simulation clock. Campaign layouts and movement tuning are unchanged.
+
+At MAX/native the lab opened from the menu and the editor placed and reloaded the roster. Checked a protected spawn, contact death and respawn, bowling, a pit after a checkpoint and the exit after returning the idol’s shot. The [wharf run](../tools/test-enemy-wharf.mjs) covers the moving grind, three responses to Ripplefin, watching Hushwing, the return shot and a traversal with every opponent alive.
+
+## 2026-12-26 — Enemy-specific death animations
+
+**About 38 minutes from request to playable** (09:58 to 10:36 UTC, first browser review of the rider on the actual rig). Open the [motion studio](../tools/enemies/motion-review.html), choose one opponent and switch between its defeat and the rider’s fatal hits. Pause and step with the arrow keys. Mirror the hit to check the response on the other side.
+
+The [shot list](ENEMY_ENCOUNTERS.md#defeats-and-fatal-hits) covers 25 opponent finishes and 34 rider performances. A peck, a high blade, a hook and a projectile each carry their own identity through contact. A defeated enemy loses its damage immediately. The shell, stomped crab and roast retain their follow-up interactions. [Rider checks](../tools/test-enemy-deaths.mjs) cover paired impacts, planted poses, board loss, water, airborne handoff, the zero-reserve attempt and a clean respawn.

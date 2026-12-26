@@ -245,6 +245,43 @@ try {
     }
   }
 
+  // Pin the onset to the *current* flight or swim pose. The hovering ring's
+  // centre is above its belly. The tail is partway through a stroke, and can
+  // be almost a metre away from the first frame of a reset oscillator.
+  if(realAssets)for(const kind of ['floater','diver','shade','skimmer']){
+    reset();
+    const e=byKind[kind];
+    const bounds=()=>{
+      const result=new THREE.Box3();
+      e.visual.group.updateWorldMatrix(true,true);
+      e.visual.group.traverseVisible(part=>{
+        // The rotor machines articulate individual rigid meshes. Ripplefin
+        // uses a continuous weighted skin over its seven spine segments.
+        if(part.isMesh)result.union(new THREE.Box3().setFromObject(part,true));
+      });
+      assert.ok(!result.isEmpty(),kind+' missing animated surface');
+      return result;
+    };
+    for(let i=0;i<10;i++)tick();
+    const start=bounds();
+    level.killEnemy(e);
+    const first=bounds();tick(0);
+    assert.ok(first.min.distanceTo(start.min)<.04&&first.max.distanceTo(start.max)<.04,
+      kind+' jumps on impact');
+    assert.ok(first.min.distanceTo(bounds().min)<1e-5,kind+' drifts while paused');
+    const count=Math.ceil(TAKEDOWNS[kind].seconds*60)-1;
+    for(let i=0;i<count;i++){
+      tick();
+      const box=bounds();
+      assert.ok(Number.isFinite(box.min.length()+box.max.length()),kind+' nonfinite on frame '+i);
+      if(kind!=='skimmer'){
+        const gap=box.min.y-e.baseY;
+        assert.ok(gap>-.035,kind+' passes through the floor on frame '+i);
+        if(i===count-1)assert.ok(gap<.04,kind+' still hovering when removed');
+      }
+    }
+  }
+
   // Normal takedown and spin fling retain separate visibility/lifetime paths;
   // both soft/hard resets restore the complete home and clear all transient state.
   for (const kind of ENEMY_KINDS) {

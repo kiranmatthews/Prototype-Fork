@@ -31164,7 +31164,23 @@ export class Player {
         ? this.groundHit : null;
       // A new lethal source may escalate an existing spill. A pit after a
       // hard crash keeps the already loose pieces and never recalls a corpse.
-      this.breakApart.request('air', BAIL_TARGET, true, support, style ? { style, origin } : undefined);
+      // An overhead landing still owns the crush. The frog leaves a tight
+      // heap, the heavy toad drives the parts out radially and the diving
+      // rotor sweeps them sideways, tangent to the point of contact.
+      const crush=style==='crush' ? hit : undefined;
+      const strength=crush==='hopper'?.64:crush==='pouncer'?1.45:crush==='diver'?.92:undefined;
+      let impulse:THREE.Vector3|undefined;
+      if(crush==='diver'){
+        const angle=(this.enemyImpact?.bearing??0)+this.bodyGroup.rotation.y+Math.PI;
+        impulse=new THREE.Vector3(2.5*Math.cos(angle),-.4,-2.5*Math.sin(angle));
+      }
+      this.breakApart.request('air', BAIL_TARGET, true, support, style ? { style, origin, strength, impulse } : undefined);
+      if(strength!==undefined && !this.enemyImpact?.overWater && support){
+        const rotor=crush==='diver', heavy=crush==='pouncer';
+        puffs.burst(rotor?'spark':heavy?'groundPound':'dustLand',
+          this.pos.x,this.pos.y+(rotor?.48:.08),this.pos.z,
+          {count:rotor?7:heavy?1:5, strength, tint:rotor?0xa1dcff:heavy?0xffac64:0xd5ec80,groundY:support.y});
+      }
       if (kiteDeath && this.kiteVisual) {
         this.kiteVisual.beginFlyaway();
         const pieces = this.kiteVisual.hangingHand!==null

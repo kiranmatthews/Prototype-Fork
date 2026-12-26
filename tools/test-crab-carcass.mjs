@@ -41,7 +41,8 @@ GLTFLoader.prototype.loadAsync=async function(url,...args){
   .parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'');
 };
 try{
- await withSkateRuntime(async({THREE,level,player:p,step,TUNING,CONST})=>{
+ await withSkateRuntime(async({THREE,level,player:p,step,TUNING,CONST,server})=>{
+  const {TAKEDOWNS}=await server.ssrLoadModule('/src/enemies/deaths.ts');
   const e=level.enemies[0],reports=[];await e.visual.ready;
   assert.equal(e.visual.diagnostics.status,'ready',JSON.stringify(e.visual.diagnostics));assert.equal(e.visual.diagnostics.carcass.status,'ready');
   const reset=()=>{
@@ -101,8 +102,13 @@ try{
   reset();step(makeInput({spinPressed:true,spinHeld:true}));
   assert.equal(e.alive,false);assert.equal(e.crabCarcass,undefined);assert.ok(e.flungVel);
   assert.equal(e.body.visible,true);assert.equal(e.group.getObjectByName('CoralCrab_Stomped'),undefined);
-  reset();level.killEnemy(e);assert.equal(e.crabCarcass,undefined);wait(10);assert.equal(e.group.visible,false);
-  reports.push('spin/direct non-stomp deaths keep their original artwork and lifetime');
+  reset();level.killEnemy(e);assert.equal(e.crabCarcass,undefined);
+  wait(10);assert.equal(e.group.visible,true,'pincers-up needs time for its second bounce');
+  assert.ok(e.body.visible&&!e.touchHurt&&e.box.isEmpty()&&!e.flungVel);
+  wait(Math.ceil(TAKEDOWNS.grunt.seconds*60)-11);
+  assert.equal(e.group.visible,true,'retired before its last frame');
+  wait(1);assert.equal(e.group.visible,false,'body remained after pincers-up');
+  reports.push('ordinary spin tumble, direct pincers-up finish, stomp-only carcass');
 
   reset();stomp();wait(40);p.pos.set(-.7,0,0);p.prevPos.copy(p.pos);p.speed=0;p.vVel=0;
   p.state='ride';p.grounded=true; // native attack identity guards even overlapping frames

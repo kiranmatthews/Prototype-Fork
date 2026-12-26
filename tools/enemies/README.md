@@ -104,3 +104,13 @@ source-driven IK targets.
 Open `/tools/enemies/motion-review.html` on the Vite development server for
 multi-angle, full-cycle browser review. `write_manifest.py` refreshes the
 public inventory only when all final files match their rig-spec hashes.
+
+### Review a defeat
+
+Choose one actor in the studio to see its own finish and the rider’s response.
+For example, open `?kind=hunter&state=player-hit&view=quarter&paused=1&frame=16`,
+step the hook with the arrow keys and switch to `player-contact` for a shoulder
+barge. Compare both sides of the impact. The [shot list](../../docs/ENEMY_ENCOUNTERS.md#defeats-and-fatal-hits)
+includes persistent forms and launched enemies. Run `node tools/test-enemy-deaths.mjs`
+after changing a key pose, then run `node tools/test-enemy-polish-browser.mjs http://127.0.0.1:5291/ --studio-only`
+against the development server to check the actual models and the playback controls.
