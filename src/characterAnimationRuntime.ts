@@ -455,7 +455,8 @@ export class CharacterAnimationRuntime {
     );
     this.removeOverlay = player.setAuthoredPoseOverlay((context) => {
       this.applyFrame(context.deltaSeconds, context.applyDeformations);
-    });
+    }, catching => this.runtimeEnabled && (this.manualClipId !== null ||
+      !!this.transient && !(catching && this.transient.kind === 'run-stop')));
     this.removePresentationRestart = player.onPresentationRestart(() => this.restartForTake());
   }
 
@@ -661,7 +662,7 @@ export class CharacterAnimationRuntime {
 
     if (this.manualClipId === null && presentation === 'gameplay') {
       const canSkid = grounded && (hint === 'player.run' || hint === 'player.idle') &&
-        (intent.motion.inputs?.charge ?? 0) < .01;
+        (intent.motion.inputs?.charge ?? 0) < .01 && !intent.motion.inputs?.teeterCatch;
       if (this.transient?.kind === 'run-stop' && (!canSkid || moveIntent > .05)) this.cancelTransient();
       // Enter/exit are presentation one-shots. A jump, slide, bail, or renewed
       // crouch interrupts them immediately; they never delay gameplay input.

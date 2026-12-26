@@ -17,7 +17,7 @@ import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
-import { sampleTeeterMotion, probeTeeterEdge } from './teeterMotion';
+import { sampleTeeterMotion, sampleBoardTeeterMotion, probeTeeterEdge, probeBoardTeeterEdge, type FootTeeter } from './teeterMotion';
 import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyTeeterReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1089,6 +1089,13 @@ const CRAWL_AXIS_Y = new THREE.Vector3();
 const CRAWL_AXIS_Z = new THREE.Vector3();
 /** A seam narrower than this (m) is a crack, stepped over: no foot or board fits down it. */
 const CRACK = .2;
+const TEETER_PUSH_SECONDS = .25;
+const TEETER_WALL: SolidQuery = { low: .52, high: 1.35, radius: .055, ignoreGround: true, lateral: true };
+const TEETER_CONTACT = solidContact();
+const TEETER_BOUND = new THREE.Sphere();
+const TEETER_TO = new THREE.Vector3();
+const TEETER_ANGLE = new THREE.Euler();
+const TEETER_TURN = new THREE.Quaternion();
 /** Where two floors of a kit park meet, this far to either side of him still belongs to the seam (m). */
 const SEAM = .008;
 const VERT_RAY_O = new THREE.Vector3();
@@ -1542,7 +1549,7 @@ const TAKE_START_FIELDS: readonly string[] = [
   // eased poses and pose clocks
   'hangPose', 'dropPose', 'skatePose', 'sidePose', 'slidePose', 'crawlPose', 'jumpPose', 'starTimer',
   'starPose', 'walkPhase', 'walkAmp', 'runStepSign', 'iceGaitPose', 'stickyLagDrawn', 'stickyPitch', 'stickyTorso',
-  'manualPitch', 'teeterPhase', 'teeterPose', 'grindPoseX', 'grindPoseZ', 'grindYawPose', 'grindCrossPose', 'grindArmPose',
+  'manualPitch', 'teeterPhase', 'teeterPose', 'teeterVariant', 'teeterLead', 'grindPoseX', 'grindPoseZ', 'grindYawPose', 'grindCrossPose', 'grindArmPose',
   'tightropePose', 'tightropePhase', 'rollPalmPlanted', 'rollFootPlanted', 'softSkateImpactSide',
   // how the drawn root lies on the ground
   'lieTarget', 'lieTargetNormal', 'lieEase', 'lieEngineNormal', 'lieUp', 'lieWeight', 'lieSurface', 'rootSurfaceAlignment',
@@ -3468,7 +3475,12 @@ export class Player {
   private soleL: THREE.Vector3[] | null = null;
   private readonly footstepAudio = new FootstepAudio();
   private cartonFootPlantT = 0; // brief visual sole seating through a carton impact
-  private teetering = false; // stopped on a ledge lip, Crash-style wobble
+  private teetering = false;
+  private teeterCaught = false;
+  private teeterVariant: FootTeeter = 'peek';
+  private teeterLead = 1;
+  private teeterInset = 0;
+  private readonly teeterSurfaces: THREE.Mesh[] = [];
   private teeterPhase = 0;
   private teeterPose = 0;
   private readonly teeterDirection = new THREE.Vector3(0, 0, -1);
@@ -4381,6 +4393,7 @@ export class Player {
           slamLead: this.slamLead(),
           swimSlamAge: this.swimming ? this.swimSlamAge : -1,
           airAge: this.airborneT,
+          teeterCatch: this.teeterCaught ? 1 : 0,
           ropeHop: this.tightropeJumpRail && this.state === 'air' ? 1 : 0,
           starAge: this.starTimer > 0 && !this.slideJumpAir ? .6 - this.starTimer : -1,
           pancakeSlamTail:this.slamTailT,
@@ -5500,18 +5513,23 @@ export class Player {
    * returned disposer only removes the overlay it installed, so replacing a
    * session cannot let an older cleanup tear down the newer one.
    */
-  setAuthoredPoseOverlay(overlay: PlayerAnimationOverlay | null): () => void {
+  setAuthoredPoseOverlay(overlay: PlayerAnimationOverlay | null, actionActive?: (catching?: boolean) => boolean): () => void {
     this.clearCharacterAppearance();
+    this.authoredActionActive = actionActive;
     const dispose = this.playerAnimationBridge.setOverlay(overlay);
     this.syncCharacterAppearance();
     this.resetRenderInterpolation();
     return () => {
       this.clearCharacterAppearance();
       dispose();
+      if (this.authoredActionActive === actionActive) this.authoredActionActive = undefined;
       this.syncCharacterAppearance();
       this.resetRenderInterpolation();
     };
   }
+
+  // A landing, skid or one-shot can still be playing over an idle hint.
+  private authoredActionActive?: (catching?: boolean) => boolean;
 
   /** Presentation after native actions and deck contacts have resolved. */
   setFinalPoseOverlay(overlay: PlayerAnimationOverlay | null): () => void {
@@ -6763,7 +6781,8 @@ export class Player {
       airborneT:this.airborneT,launchVy:this.launchVy,airFromSkate:this.airFromSkate,
       boardOllieAir:this.boardOllieAir,doubleJumpAir:this.doubleJumpAir,
       slideJumpAir:this.slideJumpAir,flipTimer:this.flipTimer,speed:this.speed,
-      teetering:this.teetering,coyoteTimer:this.coyoteTimer,lastPlanar:this.lastPlanar,
+      teetering:this.teetering,teeterCaught:this.teeterCaught,teeterPose:this.teeterPose,teeterPhase:this.teeterPhase,
+      coyoteTimer:this.coyoteTimer,lastPlanar:this.lastPlanar,
       spinTimer:this.spinTimer,flipT:this.flipT};
     const walking=this.walkVelocity.clone();
     try{
@@ -6771,7 +6790,8 @@ export class Player {
       this.vVel=hop.verticalVelocity;this.airborneT=hop.airborneSeconds;this.launchVy=hop.launchVelocity;
       this.airFromSkate=skating;this.boardOllieAir=skating&&hop.airborne;
       this.doubleJumpAir=false;this.slideJumpAir=false;this.flipTimer=0;
-      this.teetering=false;this.coyoteTimer=0;this.lastPlanar=0;this.spinTimer=0;this.flipT=0;
+      this.teetering=this.teeterCaught=false;this.teeterPose=this.teeterPhase=0;
+      this.coyoteTimer=0;this.lastPlanar=0;this.spinTimer=0;this.flipT=0;
       this.speed=0;this.walkVelocity.set(0,0,0);
       this.prepareStartPresentation(level,dt);
     }finally{
@@ -6884,6 +6904,7 @@ export class Player {
   // warp that skipped any of this would arrive still grinding a rail that is
   // now four hundred units behind you.
   private settle(level: Level, facing?: THREE.Vector3): void {
+    this.resetTeeter();
     this.wallPlantBody?.restore(); // (its picture, lengths and all, comes off before anything else owns the pose)
     this.runLevel = level;
     this.endLensRun(); // (a debug stop's warp brings a flicked rider back without a respawn)
@@ -7441,7 +7462,8 @@ export class Player {
     // tick. Keep the turn and stretch from the last frame actually shown.
     if (this.state !== 'hang' && this.state !== 'rope') {
       this.catchLengths = null;
-      if (this.state === 'air' && !this.airFromSkate && this.handoverWas === 'free' && !this.playerAnimationBridge.previewActive) {
+      if (this.state === 'air' && !this.airFromSkate && (this.handoverWas === 'free' || this.handoverWas === 'reach' && !legacyTeeterReplay()) &&
+          !this.playerAnimationBridge.previewActive) {
         this.catchTurn.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion);
         this.catchLengths = this.playerAnimationBridge.currentDeformations;
       }
@@ -8931,7 +8953,10 @@ export class Player {
       this.lastPlanar = Math.min(this.lastPlanar, TUNING.walkSpeed);
       this.slipClamp = false;
     }
-    this.teetering = false; // stepRide re-detects it each tick
+    if (!this.freeSkate && !legacyTeeterReplay() && (this.state !== 'ride' || !this.grounded))
+      this.teeterPushT = 0;
+    const atBrink = this.teetering;
+    this.teetering = this.teeterCaught = false; // stepRide re-detects them each tick
     if (this.rollLandingT >= 0) {
       this.rollLandingT += dt;
       if (!this.playingLandingRoll || this.rollLandingT >= this.rollLandingDuration) this.rollLandingT = -1;
@@ -9116,7 +9141,7 @@ export class Player {
         ) {
           // snapped straight onto the rail this tick
         } else {
-          this.stepRide(dt, input, level);
+          this.stepRide(dt, input, level, atBrink);
         }
         // Resolve the normal jump/grind input first. Walking can use the net
         // as ordinary support; wheels that remain on it catch in the ropes.
@@ -11589,7 +11614,148 @@ export class Player {
     this.axisL.set(this.axisF.z, 0, -this.axisF.x);
   }
 
-  private stepRide(dt: number, input: Input, level: Level): void {
+  private resetTeeter(): void {
+    this.teetering = this.teeterCaught = false;
+    this.teeterPushT = this.teeterPose = this.teeterPhase = this.teeterInset = 0;
+    this.teeterDirection.set(0, 0, -1);
+    this.teeterVariant = 'peek';
+    this.teeterLead = 1;
+  }
+
+  /** A warning is for standing, or the last bit of a coast into the drop.
+   * Allow a little extra distance on the way out to avoid retriggering
+   * the first beat at the threshold on a moving or rotating support. */
+  private footBrink(level: Level, hit: GroundHit, input: Input, atBrink: boolean): void {
+    const speed = this.walkVelocity.length();
+    if (Math.hypot(input.moveX, input.moveY) > .08 || speed >= CONST.teeterSpeed ||
+        this.walkTurnaround || this.charging || this.slipping || this.spinning ||
+        hit.slippy && (speed > .005 || this.slipperySlopeFootMotion) ||
+        hit.sticky && speed > RUN_ANIMATION_THRESHOLD) return;
+    const distance = TUNING.teeterEdgeDistance + (atBrink ? .04 : 0);
+    const edge = this.footEdge(level, hit, distance);
+    if (!edge || speed > RUN_ANIMATION_THRESHOLD &&
+        this.walkVelocity.x * edge.x + this.walkVelocity.z * edge.z < .55 * speed) return;
+    // A drop behind a railing or a wall is not an exposed standing edge.
+    TEETER_TO.set(this.pos.x + edge.x * distance, hit.y, this.pos.z + edge.z * distance);
+    if (level.worldSolids.cast(this.pos, TEETER_TO, TEETER_WALL, TEETER_CONTACT, false) ||
+        this.ledgeBodyBlocked(TEETER_TO, hit.y, level, { x: .065, y: .7, z: .065 })) return;
+    this.teeterDirection.set(edge.x, 0, edge.z);
+    this.teetering = true;
+  }
+
+  /** Only a walkable surface at foot height continues this floor. Ignore
+   * a ceiling above the lip, and look across the same seams as stepRide. */
+  private footEdge(level: Level, hit: GroundHit, distance: number) {
+    // The probes all share one disc. Reject distant meshes once for the
+    // whole group, retaining live transforms, hit order and crate support.
+    const radius = Math.max(.3, distance * Math.SQRT2 + CRACK);
+    const surfaces = this.teeterSurfaces;
+    surfaces.length = 0;
+    for (const mesh of level.groundMeshes) {
+      const local = mesh.geometry.boundingSphere;
+      if (local && !(mesh as THREE.InstancedMesh).isInstancedMesh && !(mesh as THREE.BatchedMesh).isBatchedMesh) {
+        const { center, radius: size } = TEETER_BOUND.copy(local).applyMatrix4(mesh.matrixWorld);
+        const dx = center.x - this.pos.x, dz = center.z - this.pos.z;
+        if (dx * dx + dz * dz > (radius + size * 1.000001 + .001) ** 2) continue;
+      }
+      surfaces.push(mesh);
+    }
+    const supported = (x: number, z: number) => {
+      if (x === 0 && z === 0) return true;
+      const step = this.groundOnRay(level, x, z, hit.y + STAIR_RISE, hit.y, surfaces);
+      return !!step && !step.lethal && !step.outOfBounds && step.y >= hit.y - STAIR_RISE;
+    };
+    const edge = probeTeeterEdge(distance, supported, CRACK);
+    if (edge) {
+      // At a convex corner a toe on either side of a supported centre
+      // can be over air. Leave room for the pair along the bisector.
+      const sideX = .16 * edge.z, sideZ = -.16 * edge.x;
+      const fits = (back: number) => supported(sideX - edge.x * back, sideZ - edge.z * back) &&
+        supported(-sideX - edge.x * back, -sideZ - edge.z * back);
+      this.teeterInset = fits(0) ? 0 : fits(.085) ? .085 : .17;
+    }
+    surfaces.length = 0;
+    return edge;
+  }
+
+  /** A slow step into a death drop is a stop, separate from the warning
+   * radius. Leave the mounted and recorded contact decisions intact. */
+  private catchBrink(level: Level, input: Input, dt: number,
+    fromX: number, fromY: number, fromZ: number): boolean {
+    const foot = !this.freeSkate && !legacyTeeterReplay();
+    const speed = this.freeSkate ? Math.abs(this.speed) : Math.max(Math.abs(this.speed), this.walkVelocity.length());
+    const pressingOut = () => input.moveY * this.teeterDirection.dot(this.axisF) +
+      input.moveX * this.teeterDirection.dot(this.axisL) > .35;
+    const committed = foot ? this.teeterPushT + 1e-8 >= TEETER_PUSH_SECONDS && pressingOut()
+      : this.teeterPushT >= TEETER_PUSH_SECONDS;
+    if (TUNING.teeterCatchSpeed <= 0 || speed >= TUNING.teeterCatchSpeed ||
+        this.lastTy >= TUNING.vertLip || committed ||
+        foot && (this.isBailing || !this.grounded)) return false;
+    if (foot) {
+      const terrain = this.terrainBelow(level, 'foot');
+      const { x, y, z } = this.pos;
+      const pool = level.swimmingSurfaceAt(x, z, y);
+      const water = level.lethalWaterSurfaceAt(x, z);
+      const floor = Math.max(terrain?.point.y ?? -Infinity, level.killY);
+      if (pool !== null && pool > floor && (water === null || pool > water) && !this.pitAboveGround(level, pool)) return false;
+      if (floor > level.killY && !terrain?.object.userData.lethal && !terrain?.object.userData.outOfBounds &&
+          (water === null || water < floor) && !this.pitAboveGround(level, floor)) return false;
+    } else {
+      const belowY = this.queryShadowGround(level, false);
+      if (belowY !== null && belowY > level.killY) return false;
+    }
+
+    // Moving planks carry him before he steps. Roll back the step in that
+    // frame. The belt of a fixed conveyor moves him across its surface.
+    if (!foot || this.groundHit?.conveyorId !== undefined) {
+      fromX = this.prevPos.x; fromY = this.prevPos.y; fromZ = this.prevPos.z;
+    }
+    const dx = this.pos.x - fromX, dz = this.pos.z - fromZ;
+    const back = this.queryGround(level, -dx, -dz, foot ? fromY + STAIR_RISE : Infinity);
+    // A vanished floor has no lip to stand on.
+    if (!back || Math.abs(back.y - fromY) >= 1) return false;
+    if (!foot) {
+      if (this.pos.distanceToSquared(this.prevPos) > 1e-8)
+        this.teeterDirection.subVectors(this.pos, this.prevPos).setY(0).normalize();
+      this.pos.copy(this.prevPos);
+      this.teetering = true;
+      this.teeterPushT = Math.hypot(this.rawInput.moveX, this.rawInput.moveY) > .35 ? this.teeterPushT + dt : 0;
+    } else {
+      if (back.lethal || back.outOfBounds || dx * dx + dz * dz < 1e-12) return false;
+      // Come to rest on the last supported point. A fresh, slower step
+      // must still reach this brink after the walking velocity is zeroed.
+      const span = Math.max(Math.abs(dx), Math.abs(dz));
+      let lo = 0, hi = 1, support = back;
+      for (let i = 0; i < 10 && (hi - lo) * span > .0001; i++) {
+        const mid = (hi + lo) / 2;
+        const test = this.queryGround(level, dx * (mid - 1), dz * (mid - 1), fromY + STAIR_RISE);
+        if (test && !test.lethal && !test.outOfBounds && test.y >= fromY - STAIR_RISE) {
+          lo = mid; support = test;
+        } else hi = mid;
+      }
+      this.pos.set(fromX + dx * lo, support.y, fromZ + dz * lo);
+      this.groundHit = support;
+      this.crateFloor = support.crate ?? null;
+      this.surfaceName = support.name;
+      const edge = this.footEdge(level, support, TUNING.teeterEdgeDistance);
+      if (edge) this.teeterDirection.set(edge.x, 0, edge.z);
+      else { this.teeterDirection.set(dx, 0, dz).normalize(); this.teeterInset = 0; }
+      this.teeterPushT = pressingOut() ? this.teeterPushT + dt : 0;
+      // A stopped walk cannot build running speed against the brink.
+      // Otherwise even light outward drift can defeat the save next tick.
+      this.walkRamp = 0;
+      this.walkVelocity.set(0, 0, 0);
+      this.walkIntent.set(0, 0, 0);
+      this.walkTurnaround = false;
+      this.teeterCaught = true;
+      this.teetering = !this.crawling && !this.charging && !this.spinning && !this.slipping;
+    }
+    this.grounded = true;
+    this.speed = this.vVel = 0;
+    return true;
+  }
+
+  private stepRide(dt: number, input: Input, level: Level, atBrink = false): void {
     this.parkBraking = false;
     this.pushClimbing = false;
     if (this.stepLoopRide(dt, input, level)) return;
@@ -12808,7 +12974,7 @@ export class Player {
     const previousGroundHit = this.groundHit;
     const previousNormalY = this.rideNormal.y;
     this.stepDropInSetup(input, level);
-    const stepFromX = this.pos.x, stepFromZ = this.pos.z;
+    const stepFromX = this.pos.x, stepFromY = this.pos.y, stepFromZ = this.pos.z;
 
     // Ride the SURFACE, not the map. On a slope the heading projects onto the
     // ride plane, splitting speed honestly between planar travel and climb —
@@ -13242,13 +13408,16 @@ export class Player {
       // (slowing to set his tail on a coping, or rolling back off one, he is not caught out at a brink)
       if (Math.abs(this.speed) < CONST.teeterSpeed && !steepHit && this.dropInSetup === null && !(this.freeSkate && this.lipCoolT > 0) &&
           !this.crawling && this.slideTimer <= 0 && !this.isBailing) {
-        const edge = probeTeeterEdge(TUNING.teeterEdgeDistance, (ox, oz) => {
-          const support = this.queryGround(level, ox, oz);
-          return support !== null && support.y >= hit.y - .8;
-        });
-        this.teetering = edge !== null;
-        if (edge && edge.x * edge.x + edge.z * edge.z > 1e-6)
-          this.teeterDirection.set(edge.x, 0, edge.z).normalize();
+        if (!this.freeSkate && !legacyTeeterReplay()) this.footBrink(level, hit, input, atBrink);
+        else {
+          const edge = probeBoardTeeterEdge(TUNING.teeterEdgeDistance, (ox, oz) => {
+            const support = this.queryGround(level, ox, oz);
+            return support !== null && support.y >= hit.y - .8;
+          });
+          this.teetering = edge !== null;
+          if (edge && edge.x * edge.x + edge.z * edge.z > 1e-6)
+            this.teeterDirection.set(edge.x, 0, edge.z).normalize();
+        }
       }
     } else if (this.slideTimer > 0) {
       // CARTOON SLIDE: a canned slide carries you straight over a gap at a
@@ -13262,40 +13431,10 @@ export class Player {
       // pos.y stays exactly where it was (the slide moved planar only)
     } else if (this.runOntoRail(input, level)) {
       return;
-    } else if (
-      // Slow onto a LETHAL edge: catch at the brink and teeter instead of
-      // yeeting off. Only for genuine death drops (pit/void below, not a
-      // survivable step-down), only below teeterCatchSpeed, never off a lip
-      // (that's a launch) or mid-slide (slides carry over gaps on their own).
-      // On foot, measure true planar walk speed (not just course-axis Z) and
-      // let a deliberate sustained push walk off after 0.25 s.
-      !departure && TUNING.teeterCatchSpeed > 0 &&
-      (this.freeSkate ? Math.abs(this.speed) : Math.max(Math.abs(this.speed), this.walkVelocity.length())) < TUNING.teeterCatchSpeed &&
-      this.teeterPushT < 0.25 &&
-      this.slideTimer <= 0 &&
-      this.lastTy < TUNING.vertLip &&
-      (() => {
-        const belowY = this.queryShadowGround(level, false);
-        return belowY === null || belowY <= level.killY;
-      })() &&
-      (() => {
-        // Only teeter if there's an actual LEDGE to step back onto. If the plank
-        // under you just broke away (nothing at prevPos either), there's nothing
-        // to catch — you fall, not hover in mid-air.
-        const back = this.queryGround(level, this.prevPos.x - this.pos.x, this.prevPos.z - this.pos.z);
-        return back !== null && Math.abs(back.y - this.prevPos.y) < 1.0;
-      })()
-    ) {
-      if (this.pos.distanceToSquared(this.prevPos) > 1e-8)
-        this.teeterDirection.subVectors(this.pos, this.prevPos).setY(0).normalize();
-      this.pos.copy(this.prevPos); // step back onto the ledge
-      this.grounded = true;
-      this.speed = 0;
-      this.vVel = 0;
-      this.teetering = true;
-      if (Math.hypot(this.rawInput.moveX, this.rawInput.moveY) > 0.35) this.teeterPushT += dt;
-      else this.teeterPushT = 0;
-    } else {
+    } else if (departure || !this.catchBrink(level, input, dt, stepFromX, stepFromY, stepFromZ)) {
+      if (!this.freeSkate && !legacyTeeterReplay()) {
+        this.teeterDirection.set(this.pos.x - stepFromX, 0, this.pos.z - stepFromZ).normalize();
+      }
       this.teeterPushT = 0;
       this.state = 'air';
       this.grounded = false;
@@ -13342,7 +13481,7 @@ export class Player {
         this.coyoteReleaseOpenThisStep = false;
       }
 
-      }
+    }
 
     // Crash slide-jump: a charge held from BEFORE the slide was dropped at
     // slide start, so releasing it mid-slide does nothing — but a FRESH X
@@ -18631,7 +18770,7 @@ export class Player {
     this.slamHangT = 0;
     this.slamFlatT = 0;
     this.slamTailT = -1;
-    this.teetering = false;
+    this.resetTeeter();
     this.ropeObj = null;
     this.ladderGrip = this.releasedLadder = null;
     this.ledgeT = 0;
@@ -25953,6 +26092,8 @@ export class Player {
   private handoverKeepsFeet = false;
   /** His pelvis is where what draws him has it from the first frame: only his joints are eased across (going up a ledge with the board). */
   private handoverKeepsHips = false;
+  private handoverArmsOnly = false;
+  private handoverFromBrink = false;
   private readonly handoverReach: MountHands = {};
   private readonly handoverSoles = [new THREE.Vector3(), new THREE.Vector3()];
   private readonly handoverAnkles = [new THREE.Quaternion(), new THREE.Quaternion()];
@@ -25969,7 +26110,7 @@ export class Player {
   private drawnPelvisX = 0;
   private drawnPelvisZ = 0;
 
-  private handOverPlacedPose(dt: number, carriedCharge: boolean): void {
+  private handOverPlacedPose(dt: number, carriedCharge: boolean, leavingBrink: boolean): void {
     const hips = this.animationRig.jointsById.get('hips')?.node, parent = this.bodyGroup.parent;
     if (!hips || !parent) { this.handoverT = -1; this.handoverWas = ''; return; }
     // What is drawing him now: a placed run-up (and how it was entered), a hang, or nothing special.
@@ -25985,6 +26126,9 @@ export class Player {
       : this.state === 'air' && this.kiteReleased && this.kiteFinishJump ? 'kite-jump' : 'free';
     const was = this.handoverWas;
     const fromLadder = was === 'ladder' || was === 'ladder-leap';
+    const fromReach = was === 'reach' && !legacyTeeterReplay();
+    const landReach = fromReach && now === 'free' && this.state === 'ride' && this.grounded &&
+      !this.freeSkate && !this.tightropeRail && !this.slamActive && !this.railVault;
     // Legacy grips predate lane-aware controls. Read the starting lane
     // for the pictured turn only, leaving their landing search unchanged.
     const mounting = now === 'ladder' && this.ladderGrip && this.ladderGrip.mount < 1 ? this.ladderGrip : null;
@@ -25995,10 +26139,13 @@ export class Player {
     if (this.ladderPush) carryLadderTurn(this.ladderPush, this.airborneT, this.bodyGroup);
     const jumpClimb = now === 'run' && this.catchLengths && run?.plan.outcome === 'climb' && !run.plan.boxLow;
     this.handoverWas = now;
-    if (now !== was && this.drawnPose.size > 0 && was !== '' && was !== 'out' && now !== 'out') {
+    const fromBrink = leavingBrink && was === 'free' && (now === 'free' || now === 'reach') &&
+      !this.playerAnimationBridge.previewActive && this.worldMapBaseScale === null && !this.resultsPose &&
+      (this.state === 'ride' || this.state === 'air') && !this.railVault && !this.tightropeRail;
+    if ((now !== was || fromBrink) && this.drawnPose.size > 0 && was !== '' && was !== 'out' && now !== 'out') {
       // A run-up on foot already matches the stride. A short hop caught
       // against a tall step has both feet in the air when the climb begins.
-      const catchLedge = now === 'hang' && was === 'free' && this.catchLengths && this.ledgePhase === 'grip';
+      const catchLedge = now === 'hang' && (was === 'free' || fromReach) && this.catchLengths && this.ledgePhase === 'grip';
       this.catchTurning = !!catchLedge && this.catchTurn.angleTo(VERT_HANDOVER_Q.copy(this.group.quaternion).multiply(this.bodyGroup.quaternion)) > Math.PI / 2;
       const seconds = now === 'run-air' ? 0.16                         // flown into a wall, or dropped onto one
         : catchLedge ? (this.catchTurning ? .19 : .15)
@@ -26024,7 +26171,9 @@ export class Player {
         : was === 'free' && now === 'ledge' ? (this.boardLedge?.grounded ? .146 : .118)
         : was === 'ledge' && now === 'free' ? .195
         : now === 'glide' || was === 'glide' && this.state === 'air' && !this.airFromSkate && !this.slamActive ? .115
-        : now === 'star' && was === 'free' && !carriedCharge ? .07
+        : now === 'star' && (was === 'free' || fromReach) && !carriedCharge ? .07
+        : landReach ? .12
+        : fromBrink ? (now === 'reach' ? .09 : .13)
         : was === 'reach' && now === 'free' && this.state === 'air' && !this.slamActive ? .095
         : now === 'kite-dock' ? .145                                 // release the riding stance before the soles meet the pad
         : now === 'kite-jump' && was === 'free' ? .11
@@ -26055,6 +26204,11 @@ export class Player {
         // carried there from over a controller point that is already on its way up the face, and stays on it as
         // his joints are eased across)
         this.handoverKeepsHips = now === 'ledge';
+        // A short drop can land before coyote time runs out. Give the
+        // landing its own pelvis and feet immediately. Only the reach of
+        // the hands needs to finish over those first few frames.
+        this.handoverArmsOnly = landReach;
+        this.handoverFromBrink = fromBrink;
       } else { this.handoverT = -1; this.handoverFalling = false; this.handoverKeepsDeck = this.handoverKeepsFeet = this.handoverKeepsHips = false; }
     }
     if (now === 'out') { this.handoverT = -1; this.handoverFalling = false; this.handoverKeepsDeck = this.handoverKeepsFeet = this.handoverKeepsHips = false; }
@@ -26091,7 +26245,7 @@ export class Player {
       const board = this.handoverKeepsDeck && this.boardG?.parent ? this.boardG : null;
       if (board) { this.bodyGroup.updateWorldMatrix(true, true); board.getWorldPosition(HANDOVER_DECK); worldTurn(board, HANDOVER_DECK_Q); }
       // (...and his pelvis, where what draws him has put it on its own path: easing his joints across tips it off that, and it is put back)
-      const placed = this.handoverKeepsHips || now === 'hang' ? hips.getWorldPosition(HANDOVER_HIPS) : null;
+      const placed = this.handoverArmsOnly || this.handoverKeepsHips || now === 'hang' ? hips.getWorldPosition(HANDOVER_HIPS) : null;
       const catching = now === 'ladder' && !this.catchingLeap && this.ladderGrip?.airborneCatch &&
         !this.ladderGrip.board ? this.ladderGrip : null;
       const takeup = catching ? this.rungTakeup.drop(catching, hips.getWorldPosition(HANDOVER_HIPS).y) : null;
@@ -26109,7 +26263,11 @@ export class Player {
       }
       const skating = now === 'ladder' ? this.ladderGrip?.board : (now === 'free' || now === 'ladder-leap') && this.ladderBoard.active;
       if (skating) this.ladderBoard.turnTo(hips, w);
-      if (w < 1) for (const [node, from] of this.handoverPose) node.quaternion.copy(VERT_HANDOVER_Q.copy(from).slerp(node.quaternion, w));
+      if (w < 1) for (const [node, from] of this.handoverPose) {
+        if (this.handoverArmsOnly && node !== this.armL && node !== this.armR && node !== this.elbowL &&
+            node !== this.elbowR && node !== this.wristL && node !== this.wristR) continue;
+        node.quaternion.copy(VERT_HANDOVER_Q.copy(from).slerp(node.quaternion, w));
+      }
       if (skating) this.ladderBoard.seatTurn(hips);
       this.bodyGroup.updateWorldMatrix(true, true);
       hips.getWorldPosition(VERT_RUN_AT);
@@ -29747,7 +29905,10 @@ export class Player {
       this.state = 'air';
       this.grounded = false;
       this.airGrav = 'foot';
-      if (on) this.coyoteTimer = CONST.coyoteTime;
+      if (on) {
+        this.coyoteTimer = CONST.coyoteTime;
+        if (!legacyTeeterReplay()) this.teeterDirection.set(0, 0, 0);
+      }
       return;
     }
 
@@ -29903,6 +30064,7 @@ export class Player {
       this.airMomentum = false;
       this.vVel = 0;
       this.coyoteTimer = CONST.coyoteTime;
+      if (!legacyTeeterReplay()) this.teeterDirection.set(exitDirX, 0, exitDirZ).normalize();
       this.walkVelocity.set(exitVx, 0, exitVz);
       this.speed = this.walkVelocity.dot(this.axisF);
       return;
@@ -31088,7 +31250,8 @@ export class Player {
     return under;
   }
 
-  private groundOnRay(level: Level, ox: number, oz: number, maximumSurfaceY: number, probeY: number): GroundHit | null {
+  private groundOnRay(level: Level, ox: number, oz: number, maximumSurfaceY: number, probeY: number,
+    surfaces = level.groundMeshes): GroundHit | null {
     const cx = this.pos.x + ox;
     const cz = this.pos.z + oz;
     let crateContact = this.crateFloorAt(level, cx, cz);
@@ -31117,7 +31280,7 @@ export class Player {
       crateContact = null;
     this.raycaster.set(new THREE.Vector3(cx, probeY + 2.5, cz), DOWN);
     this.raycaster.far = 12;
-    const hits = this.raycaster.intersectObjects(level.groundMeshes, false);
+    const hits = this.raycaster.intersectObjects(surfaces, false);
     // A box standing on nothing (a level with no floor under it) is still a
     // floor: answer with the lid rather than falling through it.
     if (hits.length === 0) {
@@ -31335,20 +31498,20 @@ export class Player {
     if (this.shadowGroundY !== null) this.lastGroundY = this.shadowGroundY;
   }
 
-  // Long-range terrain probe. Teeter's lethal-drop decision retains its
-  // original mesh-only result; camera/shadow presentation explicitly includes
-  // live crate lids without making crates ordinary locomotion ground.
-  private queryShadowGround(level: Level, includeCrates = false): number | null {
+  /** A death-drop probe uses terrain only. The on-foot probe needs the
+   * surface flags as well as its height, even below the short foot ray. */
+  private terrainBelow(level: Level, mode: 'foot' | 'rolling' | 'marker'): THREE.Intersection | null {
     this.raycaster.ray.origin.copy(this.pos).y += 2.5;
     this.raycaster.ray.direction.copy(DOWN);
-    // Let the marker see deep drops without changing the camera or teeter range.
-    this.raycaster.far = includeCrates ? Math.max(120, this.raycaster.ray.origin.y - level.killY) : 120;
+    this.raycaster.far = mode === 'rolling' ? 120 : Math.max(120, this.raycaster.ray.origin.y - level.killY);
     this.shadowHits.length = 0;
     const hits = this.raycaster.intersectObjects(level.groundMeshes, false, this.shadowHits);
-    let groundY: number | null = null;
-    let fatal = false;
     for (const hit of hits) {
-      if (hit.distance > 120) break;
+      if (mode === 'foot') {
+        if (hit.point.y > this.pos.y + STAIR_RISE) continue;
+        const crumble = level.crumbles[hit.object.userData.crumbleId];
+        if (crumble && (crumble.state === 'fall' || crumble.state === 'gone')) continue;
+      } else if (hit.distance > 120) break;
       const pipe = hit.object.userData.halfpipe as Halfpipe | undefined;
       if (
         pipe &&
@@ -31358,11 +31521,16 @@ export class Player {
         )
       )
         continue;
-      groundY = hit.point.y;
-      fatal = hit.object.userData.lethal === true || hit.object.userData.outOfBounds === true;
-      break;
+      return hit;
     }
+    return null;
+  }
+
+  private queryShadowGround(level: Level, includeCrates = false): number | null {
+    const hit = this.terrainBelow(level, includeCrates ? 'marker' : 'rolling');
+    let groundY = hit?.point.y ?? null;
     if (!includeCrates) return groundY;
+    let fatal = hit?.object.userData.lethal === true || hit?.object.userData.outOfBounds === true;
     for (const crate of level.crates) {
       if (!crate.alive || crate.pending || crate.nitro) continue;
       const top = crate.box.max.y;
@@ -31374,16 +31542,19 @@ export class Player {
       groundY = top;
       fatal = false; // a live crate lid above the hazardous floor can catch us
     }
-    this.shadowGroundIsFatal = fatal;
-    if (groundY !== null && !fatal) for (const pit of level.pitBoxes) {
+    this.shadowGroundIsFatal = fatal || groundY !== null && this.pitAboveGround(level, groundY);
+    return groundY;
+  }
+
+  private pitAboveGround(level: Level, groundY: number): boolean {
+    for (const pit of level.pitBoxes) {
       if (pit.max.y < groundY || pit.min.y > this.pos.y ||
           this.pos.x < pit.min.x || this.pos.x > pit.max.x ||
           this.pos.z < pit.min.z || this.pos.z > pit.max.z ||
           level.pitMissesPoly(pit, this.pos.x, this.pos.z)) continue;
-      this.shadowGroundIsFatal = true;
-      break;
+      return true;
     }
-    return groundY;
+    return false;
   }
 
   /**
@@ -31620,7 +31791,7 @@ export class Player {
   /** Both toe tips share a row, with the heels lifted. This final contact
    * layer replaces the idle stride and the mounted foot split without moving
    * the physics point. Actual sole geometry supplies the toe contact height. */
-  private plantTeeterToes(weight: number): void {
+  private plantTeeterToes(weight: number, motion?: ReturnType<typeof sampleTeeterMotion>): void {
     if (!this.legs || !this.riderG?.parent || !this.legR || !this.legL ||
         !this.kneeR || !this.kneeL || !this.ankleR || !this.ankleL ||
         this.proceduralFootwear.length !== 2) return;
@@ -31631,16 +31802,28 @@ export class Player {
     this.legs.rotation.set(this.legs.rotation.x * (1-w),
       this.legs.rotation.y * (1-w), this.legs.rotation.z * (1-w));
     if (!this.freeSkate) this.bodyGroup.rotation.x *= 1-w;
-    const down = Math.min(
+    const length = Math.min(
       Math.abs(this.kneeR.position.y) + Math.abs(this.ankleR.position.y),
-      Math.abs(this.kneeL.position.y) + Math.abs(this.ankleL.position.y)) * .99;
+      Math.abs(this.kneeL.position.y) + Math.abs(this.ankleL.position.y));
+    const normal = this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
+    // Resolve the remaining cross-slope in pelvis space, after the existing
+    // surface alignment. Fold the uphill knee further, never stretch a leg.
+    let cross = 0;
+    if (motion) {
+      this.legs.updateWorldMatrix(true, false);
+      const m = this.legs.matrixWorld.elements;
+      cross = (normal.x*m[0] + normal.y*m[1] + normal.z*m[2]) /
+        Math.max(.1, normal.x*m[4] + normal.y*m[5] + normal.z*m[6]);
+    }
+    const down = length * (1 - (motion?.dip ?? .01)) -
+      Math.max(cross * this.hipBaseR.x, cross * this.hipBaseL.x);
     const hipY = (this.legR.position.y + this.legL.position.y) / 2;
-    const toePitch = .67 + .025 * Math.sin(this.teeterPhase * Math.PI * 1.8);
+    const toePitch = motion?.toePitch ?? .67 + .025 * Math.sin(this.teeterPhase * Math.PI * 1.8);
     for (const [leg, knee, ankle, base] of [
       [this.legR, this.kneeR, this.ankleR, this.hipBaseR],
       [this.legL, this.kneeL, this.ankleL, this.hipBaseL],
     ] as const) {
-      const pose = solveSagittalLegTarget(down, 0, toePitch,
+      const pose = solveSagittalLegTarget(down + cross * base.x, -length * (motion?.shift ?? 0), toePitch,
         Math.abs(knee.position.y), Math.abs(ankle.position.y));
       leg.position.set(blend(leg.position.x, base.x), blend(leg.position.y, hipY), blend(leg.position.z, 0));
       leg.rotation.set(blend(leg.rotation.x, pose.hipPitch), leg.rotation.y*(1-w), leg.rotation.z*(1-w));
@@ -31651,22 +31834,30 @@ export class Player {
     // position/rotation; only the rider translates onto the grip plane.
     const deck = this.freeSkate && this.boardG?.visible ? this.boardG : null;
     if (deck) { deck.updateWorldMatrix(true, false); _plantInv.copy(deck.matrixWorld).invert(); }
-    const normal = this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
-    let clearance = Infinity, toeAdvance = -Infinity;
+    let clearance = Infinity, toeAdvance = -Infinity, lowSide = Infinity, highSide = -Infinity;
     for (const { sole } of this.proceduralFootwear) {
       sole.updateWorldMatrix(true, false);
       const points = sole.geometry.getAttribute('position');
       for (let i=0; i<points.count; i++) {
         _plantV.fromBufferAttribute(points, i).applyMatrix4(sole.matrixWorld);
-        if (!deck) toeAdvance = Math.max(toeAdvance,
-          (_plantV.x-this.pos.x)*this.teeterDirection.x + (_plantV.z-this.pos.z)*this.teeterDirection.z);
+        if (!deck) {
+          const dx = _plantV.x - this.pos.x, dz = _plantV.z - this.pos.z;
+          const { x, z } = this.teeterDirection;
+          toeAdvance = Math.max(toeAdvance, dx*x + dz*z);
+          const side = dx*z - dz*x;
+          lowSide = Math.min(lowSide, side); highSide = Math.max(highSide, side);
+        }
         const height = deck ? _plantV.applyMatrix4(_plantInv).y - Number(deck.userData.gripTop ?? PLANT_DECK_TOP)
           : _plantV.sub(this.pos).dot(normal) / Math.max(.1, normal.y);
         clearance = Math.min(clearance, height);
       }
     }
     if (!Number.isFinite(clearance)) return;
-    _plantC.set(0, (.006-clearance)*w, 0);
+    // The incoming leg blend is nonlinear. Seat its actual lowest point,
+    // including halfway through the knee bend. Let the departing stride
+    // lift away but keep the soles from sinking through the floor.
+    const seat = motion && (this.teetering || clearance < .006) ? 1 : w;
+    _plantC.set(0, (.006-clearance)*seat, 0);
     if (deck) {
       _plantO.set(0,0,0).applyMatrix4(deck.matrixWorld);
       _plantC.applyMatrix4(deck.matrixWorld).sub(_plantO);
@@ -31674,8 +31865,10 @@ export class Player {
     if (!deck && Number.isFinite(toeAdvance)) {
       // Put the toe row at the supported physics point. Pitching a flat shoe
       // must not leave its new toe-only contact suspended beyond the lip.
-      _plantC.x -= this.teeterDirection.x * toeAdvance * w;
-      _plantC.z -= this.teeterDirection.z * toeAdvance * w;
+      const advance = toeAdvance + (motion ? this.teeterInset : 0);
+      const centre = motion ? .5 * (lowSide + highSide) : 0;
+      _plantC.x -= (this.teeterDirection.x * advance + this.teeterDirection.z * centre) * w;
+      _plantC.z -= (this.teeterDirection.z * advance - this.teeterDirection.x * centre) * w;
       _plantC.y -= (normal.x*_plantC.x + normal.z*_plantC.z) / Math.max(.1, normal.y);
     }
     this.riderG.parent.updateWorldMatrix(true,false);
@@ -31855,6 +32048,7 @@ export class Player {
   private rememberIdleStance(dt:number):void {
     const hit=this.groundHit;
     const settled=this.animationClipHint==='player.idle'&&this.grounded&&!this.freeSkate&&!this.isBailing&&
+      (legacyTeeterReplay() || !this.authoredActionActive?.()) &&
       this.slamFlatT<=0&&!!hit&&hit.normal.y>.95&&this.walkVelocity.lengthSq()<1e-4;
     if(!settled){this.idleStanceT=0;this.idleStanceNext=IDLE_STANCE_SETTLE;return;}
     this.idleStanceT+=dt;
@@ -34356,6 +34550,26 @@ export class Player {
     }
   }
 
+  private footTeeterAvailable(air: boolean): boolean {
+    // Clip hints can already be back to idle while a native release,
+    // recovery or contact solver is finishing its last frames.
+    if (this.charging || this.slipping || this.bailStagger.active || this.bailRiseAge >= 0 || this.playingLandingRoll ||
+        this.skateMountT >= 0 || this.skatePose > .01 || this.deckPose > .01 ||
+        this.grabPhase !== 'none' || this.grabPose > .001 || Math.abs(this.manualPitch) > .001 ||
+        this.wallridePose > .001 || this.revertPoseT > 0 || this.sketchyT > 0 || this.kiteTowing ||
+        this.tightropePose > .01 || this.railVault || this.wallPlantStickT > 0 ||
+        this.wallPlantSeatW > 0 || this.wallPlantSoleW > 0 || this.wallPlantPerchW > 0 ||
+        this.ledgePose > .01 || this.ledgeClimbRecovery >= 0 || this.ladderSpot || this.ladderReach ||
+        this.slamTailT >= 0 || this.slideRiseT >= 0 || this.slideJumpLandT >= 0 || this.slideRecoverT > 0 ||
+        this.crawlPose > .01 || this.slidePose > .01 || this.lowFeetBusy || this.starPose > .01 ||
+        this.airSpinGlideActive || this.competitionFinishT >= 0 || this.authoredActionActive?.(this.teeterCaught)) return false;
+    if (air) return this.teeterDirection.lengthSq() > .5 && this.animationClipHint === 'player.fall';
+    if (!this.grounded || !this.groundHit || this.teeterVariant === 'reach' && this.teeterPose > 0) return false;
+    if (!this.teetering && (this.groundHit.slippy || this.groundHit.sticky)) return false;
+    const hint = this.animationClipHint;
+    return hint === 'player.idle' || hint === 'player.run';
+  }
+
   private syncVisual(input: Input, dt: number): void {
     this.wallPlantBody?.restore();
     if (this.ladderSpot && (this.state !== 'air' || this.isBailing || this.slamActive || this.wallriding ||
@@ -34468,18 +34682,41 @@ export class Player {
     // The last truck can roll off a short top during the catch. A
     // coyote reach here would put both shoes up on tiptoe at touchdown
     // after the deck has already planted them and bent the knees.
+    const onFootTeeter = !legacyTeeterReplay() && !this.freeSkate && !(this.state === 'air' && this.airFromSkate);
+    if (this.freeSkate && this.skateMountT >= 0 && !legacyTeeterReplay()) {
+      // The mounting step already places both shoes on the deck.
+      this.teetering = false;
+      this.teeterPose = this.teeterPhase = 0;
+    }
     const teeterAllowed = !this.boardLedgeOwnsRide && !this.isBailing && !this.slamActive && !this.grabbing &&
       !this.spinning && !this.manualing && !this.wallriding && this.lipStallT <= 0 &&
       !this.crawling && this.slideTimer <= 0 && !this.resultsPose &&
       !this.tightropeRail &&
       !this.playerAnimationBridge.previewActive && this.worldMapBaseScale === null &&
-      (this.state === 'ride' || edgeGrace);
+      (this.state === 'ride' || edgeGrace) &&
+      (!onFootTeeter || (this.teetering || this.teeterPose > 0 || edgeGrace) && this.footTeeterAvailable(edgeGrace));
     const teeterActive = teeterAllowed && (this.teetering || edgeGrace);
-    // Keep phase moving through the exit; resetting it early snaps the arms.
-    // Stepping back settles in 0.24 s; action poses take ownership immediately.
-    this.teeterPose = teeterActive ? Math.min(1, this.teeterPose + dt / .12)
-      : Math.max(0, this.teeterPose - dt / .24);
-    if (!teeterAllowed) this.teeterPose = 0;
+    const previousTeeter = this.teeterPose;
+    const startingCatch = this.teeterCaught && this.teeterVariant === 'peek';
+    const leavingBrink = onFootTeeter && previousTeeter > .1 && this.teeterVariant !== 'reach' &&
+      (!teeterAllowed || edgeGrace || startingCatch);
+    if (onFootTeeter && !teeterAllowed) this.teetering = false;
+    if (onFootTeeter && teeterActive && (previousTeeter === 0 ||
+        edgeGrace && this.teeterVariant !== 'reach' || startingCatch)) {
+      // Keep one lead hand through the save and the long hold. An oblique
+      // approach leads with the outside arm, even after he squares up.
+      const across = this.teeterDirection.x * Math.cos(this.visualYaw) - this.teeterDirection.z * Math.sin(this.visualYaw);
+      this.teeterLead = across < -.01 ? -1 : 1;
+      this.teeterVariant = edgeGrace ? 'reach' : this.teeterCaught ? 'catch' : 'peek';
+      this.teeterPhase = 0;
+      if (edgeGrace || startingCatch) this.teeterPose = 0;
+    }
+    // Keep phase through a normal exit. Let the new owner sample immediately
+    // on interruption and ease from the last drawn pose below.
+    const enter = !onFootTeeter ? .12 : edgeGrace ? .075 : this.teeterVariant === 'catch' ? .09 : .16;
+    const exit = !onFootTeeter ? .24 : this.walkVelocity.lengthSq() > .01 ? .16 : .22;
+    this.teeterPose = !teeterAllowed ? 0 : teeterActive ? Math.min(1, this.teeterPose + dt / enter)
+      : Math.max(0, this.teeterPose - dt / exit);
     this.teeterPhase = this.teeterPose > 0 ? this.teeterPhase + dt : 0;
     const tightropeAllowed = !this.isBailing && !this.slamActive && !this.grabbing &&
       !this.spinning && !this.resultsPose && !this.playerAnimationBridge.previewActive &&
@@ -34864,7 +35101,11 @@ export class Player {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, rate * dt);
     } else if (this.tightropeRail !== null) {
       this.visualYaw += wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 24 * dt);
-    } else if (risingOnFoot || (boardTurn && boardTurn.progress < 1)) {
+    } else if (risingOnFoot || (boardTurn && boardTurn.progress < 1) ||
+        onFootTeeter && this.state === 'ride' &&
+        (teeterActive || previousTeeter > 0 || this.handoverFromBrink && this.handoverT >= 0)) {
+      // A sticky or icy stride can take over on the first tick of a
+      // retreat. Keep the turn bounded until the hands finish coming down.
       const turn = wrapAngle(targetYaw - this.visualYaw) * Math.min(1, 14 * dt);
       this.visualYaw += THREE.MathUtils.clamp(turn, -4 * Math.PI * dt, 4 * Math.PI * dt);
     } else {
@@ -36340,6 +36581,11 @@ export class Player {
     const batchBailDeformations = (this.isBailing || this.bailRiseAge >= 0) && !this.playerAnimationBridge.previewActive;
     this.advanceJakSlide(dt);
     this.playerAnimationBridge.applyOverlay(dt, batchBailDeformations);
+    // A release can start a keyed skid inside this very overlay call.
+    if (onFootTeeter && this.teeterPose > 0 && this.authoredActionActive?.()) {
+      this.teetering = false;
+      this.teeterPose = this.teeterPhase = 0;
+    }
     this.fitRungGrips(this.playerAnimationBridge.previewActive ? 0 : this.rungGripWeight);
     if (batchBailDeformations) this.playerAnimationBridge.beginDeformationBatch();
     if (!this.articulated?.active && this.isBailing && !this.bailStagger.active && this.state !== 'dead' && !this.playerAnimationBridge.previewActive)
@@ -36455,26 +36701,39 @@ export class Player {
     else if (this.bailStandingLengthsReady && this.bailRecoverT >= 0 && !this.playerAnimationBridge.previewActive)
       this.playerAnimationBridge.modulateDeformations(this.bailStandingLengths);
     this.playerAnimationBridge.finishDeformationBatch();
+    let footTeeter: ReturnType<typeof sampleTeeterMotion> | null = null;
     if (this.teeterPose > 0 && teeterAllowed) {
       // Convert the drop direction to the model's local frame, so a side/back
       // edge gets the same readable counterbalance without moving the soles.
       const yaw = this.bodyGroup.rotation.y;
       const forward = -(this.teeterDirection.x * Math.sin(yaw) + this.teeterDirection.z * Math.cos(yaw));
       const side = -(this.teeterDirection.x * Math.cos(yaw) - this.teeterDirection.z * Math.sin(yaw));
-      const teeter = sampleTeeterMotion(this.teeterPhase, this.teeterPose, forward, side);
+      if (onFootTeeter) footTeeter = sampleTeeterMotion(this.teeterPhase, this.teeterPose, forward, side,
+        this.teeterVariant, this.teeterLead);
+      const teeter = footTeeter ?? sampleBoardTeeterMotion(this.teeterPhase, this.teeterPose, forward, side);
       if (this.spineG) {
         this.spineG.rotation.x += teeter.chestPitch;
+        if (footTeeter) this.spineG.rotation.y += footTeeter.chestTurn;
         this.spineG.rotation.z += teeter.chestRoll;
       }
       if (this.headM) {
         this.headM.rotation.x += teeter.headPitch;
-        this.headM.rotation.y *= 1 - this.teeterPose;
+        this.headM.rotation.y *= 1 - (footTeeter?.weight ?? this.teeterPose);
+        if (footTeeter) this.headM.rotation.y += footTeeter.headTurn;
         this.headM.rotation.z += teeter.headRoll;
       }
       for (const [i, arm, elbow, wrist] of [
         [0, this.armL, this.elbowL, this.wristL],
         [1, this.armR, this.elbowR, this.wristR],
       ] as const) {
+        if (footTeeter) {
+          const { swing, spread, elbow: bend, wrist: flick, twist } = footTeeter.arms[i];
+          const w = footTeeter.weight;
+          arm?.quaternion.slerp(TEETER_TURN.setFromEuler(TEETER_ANGLE.set(swing, 0, spread, 'YZX')), w);
+          elbow?.quaternion.slerp(TEETER_TURN.setFromEuler(TEETER_ANGLE.set(bend, 0, 0, 'XYZ')), w);
+          wrist?.quaternion.slerp(TEETER_TURN.setFromEuler(TEETER_ANGLE.set(flick, twist, 0, 'XYZ')), w);
+          continue;
+        }
         const motion = teeter.arms[i];
         if (arm) { arm.rotation.x += motion.swing; arm.rotation.z += motion.spread; }
         if (elbow) elbow.rotation.x += motion.elbow;
@@ -36895,7 +37154,7 @@ export class Player {
       this.boardG.rotateX(deckTrickPose.pitch);
     }
     if(this.specialFlip&&this.flipT>0)this.applyBackflipPose(1-this.flipT/this.flipDuration);
-    if (this.teeterPose > 0 && teeterAllowed && this.grounded)
+    if (!footTeeter && this.teeterPose > 0 && teeterAllowed && this.grounded)
       this.plantTeeterToes(this.teeterPose);
     if (tightropeSample && this.tightropePose > 0 && this.grounded)
       this.plantTightropeFeet(this.tightropePose, tightropeSample);
@@ -36916,7 +37175,10 @@ export class Player {
     this.plantKeyedSoles(dt);
     this.poseWallPlantContacts();
     this.advancePancakeTail(dt);
+    // Save the underlying flat idle before the heels are lifted. A charge
+    // or a crouch can start here without ever seeing a flat idle elsewhere.
     this.rememberIdleStance(dt);
+    if (footTeeter && this.grounded) this.plantTeeterToes(this.teeterPose, footTeeter);
     this.rememberLowFeet(dt);
     if (this.airSpinGlideActive && !this.playerAnimationBridge.previewActive) {
       const phase = 12 * this.airSpinGlideAge;
@@ -36934,7 +37196,7 @@ export class Player {
         this.kneeR.rotation.set(.6 - .31 * scissor, 0, 0);
       }
     }
-    this.handOverPlacedPose(dt, carriedCharge);
+    this.handOverPlacedPose(dt, carriedCharge, leavingBrink);
     if (launchTurn && launchTurn.angle > 0 && launchTurn.angle !== 2 * Math.PI) {
       if (boardTurn) this.rotateAttachedBodyAbout(this.trampolineSomersaultAxis, launchTurn.angle);
       else this.rotateAttachedBodyAtHips(launchTurn.angle, -this.stance * Math.PI / 2 * this.sidePose);

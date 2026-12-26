@@ -820,15 +820,15 @@ try {
   );
   assert.ok(-climbDelta.dot(normal) > 0.85, "climb target did not clear the lip");
 
-  // Hang/climb state rides the same lastDelta channel as grounded mover
-  // contact; otherwise the platform walks away while grounded=false.
+  // Hang and climb consume the mover's carry transform while off the
+  // ground. A translating deck has a delta and no rotation matrix.
   const moverDelta = new THREE.Vector3(0.3, 0.2, -0.1);
   const moverRun = await runReplay(
     structuredClone(fixture),
     (frame, player, level) => {
       if (frame !== 4352) return;
       player.ledgeMoverId = 999;
-      level.moverDelta = () => moverDelta;
+      level.moverCarryTransform = () => ({ matrix: null, delta: moverDelta, yawDelta: 0 });
     },
     4352,
   );
