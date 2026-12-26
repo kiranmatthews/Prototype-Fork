@@ -20230,3 +20230,11 @@ walking, jumping, basin collision, pausing and resuming, CRT with vertex
 lighting, respawning at the checkpoint after a fall and reaching the
 finish. Neither route requested flame sheets or logged console or WebGL
 errors.
+
+## 2026-12-26 — Gouraud Vortex, original colours on the deeper terrain
+
+**About two minutes from prompt to playable** (21:10:57 to 21:12:51 UTC, first successful ride check).
+
+The [tunnel](../src/levels/gouraud-vortex.ts) uses the original unlit Gouraud material again. The moving colour bands and glow run across the ridges without extra highlights or shading from the slope. Boneman keeps his small contact shadow. The deeper facets, open walls, camera and movement are unchanged.
+
+In Chromium, a constant test colour stayed uniform across 864,000 sampled pixels on the floor and both walls. The [ride check](../tools/test-gouraud-vortex.mjs) passed a kilometre on the board, both wall climbs, ollies and restart.

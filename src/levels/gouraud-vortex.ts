@@ -41,16 +41,15 @@ const project: FieldProjection = (positions, k, angle, linear, r, warp, u) => {
 // position. A soft contact shadow follows the actual triangles underfoot.
 function tunnelMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { rider: { value: new THREE.Vector3() }, rim: { value: preset.rim }, radius: { value: RADIUS } },
+    uniforms: { rider: { value: new THREE.Vector3() }, rim: { value: preset.rim } },
     vertexShader: `
       attribute vec4 color, glow;
       uniform vec3 rider;
       varying vec4 body, light;
-      varying vec3 contact, lens, local;
+      varying vec3 contact, lens;
       void main() {
         body = color;
         light = glow;
-        local = position;
         // Keep the vertices local even many kilometres into a ride.
         contact = (position + (modelMatrix[3].xyz - rider)) * vec3(1.17, 0.85, 0.89);
         vec4 eye = modelViewMatrix * vec4(position, 1.0);
@@ -58,21 +57,12 @@ function tunnelMaterial(): THREE.ShaderMaterial {
         gl_Position = projectionMatrix * eye;
       }`,
     fragmentShader: `
-      uniform float rim, radius;
+      uniform float rim;
       varying vec4 body, light;
-      varying vec3 contact, lens, local;
+      varying vec3 contact, lens;
       void main() {
         // Match the two menu passes in either a linear target or the sRGB framebuffer.
         vec3 field = linearToOutputTexel(body).rgb * body.a + linearToOutputTexel(light).rgb * light.a;
-        // Light the same flat triangles the wheels touch. The core rakes
-        // across their faces and the outer hollows fall into indigo.
-        vec3 n = normalize(cross(dFdx(local), dFdy(local)));
-        float height = radius - length(local.xy - vec2(0.0, radius));
-        float key = dot(n, vec3(-0.32, 0.22, -0.92));
-        float shade = smoothstep(-0.54, 0.62, key + 0.13 * height);
-        vec3 lit = field * mix(vec3(0.29, 0.12, 0.52), vec3(1.24, 1.15, 1.1), shade);
-        lit += vec3(0.15, 0.25, 0.35) * smoothstep(0.28, 0.87, key);
-        field = mix(lit, field, smoothstep(38.0, 140.0, lens.z));
         vec3 backdrop = linearToOutputTexel(vec4(0.0006, 0.0009, 0.003, 1.0)).rgb;
         float fade = clamp((1.0 - length(lens.xy) / lens.z) / (1.0 - rim), 0.0, 1.0);
         float shadow = max(0.0, 1.0 - dot(contact, contact));
