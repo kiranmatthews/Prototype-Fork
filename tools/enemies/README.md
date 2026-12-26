@@ -82,7 +82,14 @@ against a scripted player approach.
 For real collisions use **M → MENU → Enemy Lab**. On a local Vite server at
 port 5291, the [gameplay review](gameplay-review.html) stages the player on
 dry ground beside the pool, in front of the launch ramp or near the chosen
-opponent. It sends ordinary game inputs. Reset the run before repeating a kill.
+opponent. It sends ordinary game inputs and times them in simulation steps.
+**Release inputs** cancels pending moves. After a fatal hit, use the replay
+link under **Observed result** to compare the actual source and hit side
+in the motion studio. It stays available after respawn. Physical breakups
+remain in the game. Reset the run before repeating a kill.
+
+With that server running, use `node tools/test-enemy-input-browser.mjs`
+to check cancellation, jumping, a real hit and the replay link after respawn.
 Run `node tools/test-enemy-wharf.mjs` for a complete crossing, the spine ride,
 the water encounters and the final two counters.
 

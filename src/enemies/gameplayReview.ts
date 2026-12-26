@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import type { Level, Enemy, Grindosaurus, AngryBall } from '../level';
 import { ENEMY_KINDS } from './types';
 import { BOARD_OPPONENTS, ENEMY_ROSTER, TRIBAL_VARIANT } from './catalog';
+import { HIT_NAMES, TAKEDOWNS, type FatalHit } from './deaths';
+import { CONST } from '../tuning';
 
 const choices = [...ENEMY_KINDS, 'guardian','grindosaurus','angryball'] as const;
 const entries={...ENEMY_ROSTER,guardian:TRIBAL_VARIANT,...BOARD_OPPONENTS};
@@ -20,7 +22,8 @@ interface ReviewPlayer {
   pos:THREE.Vector3;prevPos:THREE.Vector3;axisF:THREE.Vector3;axisL:THREE.Vector3;
   state:string;grounded:boolean;crawling:boolean;sliding:boolean;vVel:number;speed:number;surfaceName:string;
   lives:number;totalDeaths:number;points:number;spinTimer:number;
-  readonly deathPresentationDiagnostics:{enemy:string|null};
+  readonly deathPresentationDiagnostics:{enemy:FatalHit|null;bearing:number|null};
+  readonly breakApartDiagnostics:{active:boolean}|null;
   laneCursor:{s:number};viewInput:{reset():void};
   settle(level:Level,facing?:THREE.Vector3):void;
   snapRenderInterpolation():void;prepareStartPresentation(level:Level):void;
@@ -29,14 +32,43 @@ interface ReviewPlayer {
   onCheckpoint:(...args:unknown[])=>unknown;onFinish:(...args:unknown[])=>unknown;
 }
 interface Game {player:ReviewPlayer;getLevel():Level;camera:THREE.Camera;getCurrentLevel():{id:string};
+  frameStats:{totalFixedSteps:number};
   gameFlow:{blocksGameplay:boolean;currentScreen:string|null};getLoadingDiagnostics():unknown;}
 type GameWindow=Window&{__game?:Game;KeyboardEvent:typeof KeyboardEvent};
 let game:Game|null=null,selected:Choice='grunt',busy=false,generation=0,navigationPending=true;
-const held=new Set<string>(),events:{id:number;type:string;state:string;position:number[]}[]=[];
+const held=new Set<string>(),events:{id:number;type:string;state:string;position:number[];reaction?:FatalHit}[]=[];
 let eventId=0;
 const originalHooks=new Map<Hook,ReviewPlayer[Hook]>();
 const rootUrl=new URL('../../',location.href),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
-const pause=(ms:number)=>new Promise<void>(resolve=>window.setTimeout(resolve,ms));
+const lastHit=required<HTMLAnchorElement>('last-hit');
+/** Follow the actual contact, even if another opponent fired from cover.
+ * Keep this link through respawn. The studio isolates intact performances. */
+function rememberHit(player:ReviewPlayer):FatalHit|undefined {
+  const {enemy:hit,bearing}=player.deathPresentationDiagnostics;
+  lastHit.hidden=true;
+  if(!hit)return;
+  if(player.breakApartDiagnostics?.active)return hit;
+  const kind=choices.find(key=>key===hit||TAKEDOWNS[key].attack===hit);
+  if(!kind)return hit;
+  const params=new URLSearchParams({kind,view:'quarter',state:hit===kind&&TAKEDOWNS[kind].attack?'compare-contact':'compare'});
+  if(Math.sin(bearing??0)<-.03)params.set('side','right');
+  lastHit.href='motion-review.html?'+params;
+  lastHit.textContent=`Replay ${label(kind)} · ${HIT_NAMES[hit]} ↗`;
+  lastHit.hidden=false;
+  return hit;
+}
+const nextFrame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+const ticks=(ms:number)=>Math.ceil(ms/(1000*CONST.fixedStep));
+/** A slow render can outlast a complete tap. Keep inputs down for game
+ * steps and let the stop button cancel even a multi-part jump and spin. */
+async function pause(ms:number):Promise<void>{
+  const g=liveGame(),token=generation,end=g.frameStats.totalFixedSteps+ticks(ms);
+  while(g.frameStats.totalFixedSteps<end){
+    if(g.gameFlow.blocksGameplay)return;
+    await nextFrame();
+    if(token!==generation)throw new Error('Probe cancelled');
+  }
+}
 const round=(n:number)=>Math.round(n*1000)/1000;
 const position=(point:THREE.Vector3)=>point.toArray().map(round);
 function child():GameWindow {return iframe.contentWindow as GameWindow;}
@@ -76,8 +108,12 @@ function snapshot():Record<string,unknown> {
 }
 function setKeys(codes:string[]):void {
   const wanted=new Set(codes),w=child();
-  for(const code of held)if(!wanted.has(code)){w.dispatchEvent(new w.KeyboardEvent('keyup',{code,bubbles:true}));held.delete(code);}
-  for(const code of wanted)if(!held.has(code)){w.dispatchEvent(new w.KeyboardEvent('keydown',{code,bubbles:true}));held.add(code);}
+  // Keyboard events normally bubble from a DOM element. The game's input
+  // and menu listeners both check the target to exclude editable controls.
+  const send=(type:'keydown'|'keyup',code:string)=>w.document.body.dispatchEvent(
+    new w.KeyboardEvent(type,{code,key:code==='Space'?' ':code.slice(3).toLowerCase(),bubbles:true,cancelable:true}));
+  for(const code of held)if(!wanted.has(code)){send('keyup',code);held.delete(code);}
+  for(const code of wanted)if(!held.has(code)){send('keydown',code);held.add(code);}
 }
 async function pulse(codes:string[],duration=180):Promise<void> {setKeys(codes);await pause(duration);setKeys([]);}
 function floorAt(x:number,z:number,hint:number,finishOnly=false):number|null {
@@ -115,8 +151,8 @@ function stageEnemy(distance=4):void {
   throw new Error('No supported staging point found near this enemy.');
 }
 async function approach(attack:'run'|'spin'|'slide',duration=900):Promise<void> {
-  const until=performance.now()+duration,token=generation;
-  while(performance.now()<until&&token===generation){
+  const g=liveGame(),until=g.frameStats.totalFixedSteps+ticks(duration);
+  while(g.frameStats.totalFixedSteps<until&&!g.gameFlow.blocksGameplay){
     const p=liveGame().player,e=enemy();if(!e.alive||p.state==='dead'||p.state==='gameover')break;
     const delta=at(e).clone().sub(p.pos).setY(0),distance=delta.length();delta.normalize();
     const x=delta.dot(p.axisL),y=delta.dot(p.axisF),codes:string[]=[];
@@ -132,11 +168,14 @@ async function probe(label:string,action:()=>void|Promise<void>,waitMs:number,ob
   required('probe-status').textContent=`Running: ${label}`;
   required('result').textContent=JSON.stringify({probe:label,status:'running',before},null,2);
   try{
-    await action();await pause(waitMs);if(token!==generation)return;
+    await action();if(token!==generation)return;
+    await pause(waitMs);if(token!==generation)return;
     const after=snapshot(),newEvents=events.filter(event=>event.id>startEvent),detected=observed(before,after,newEvents);
     required('probe-status').textContent=detected?`${label}: expected engine result observed.`:`${label}: no expected engine result observed in this window.`;
     required('result').textContent=JSON.stringify({probe:label,status:detected?'observed':'not-observed',before,after,events:newEvents},null,2);
-  }catch(error){required('probe-status').textContent=error instanceof Error?error.message:String(error);
+  }catch(error){
+    if(token!==generation)return;
+    required('probe-status').textContent=error instanceof Error?error.message:String(error);
     required('result').textContent=JSON.stringify({probe:label,status:'error',before,error:String(error)},null,2);
   }finally{if(token===generation){setKeys([]);busy=false;}refresh();}
 }
@@ -177,19 +216,25 @@ function attach(next:Game):void {
   game=next;originalHooks.clear();
   for(const hook of ['onDeath','onRespawn','onCheckpoint','onFinish'] as Hook[]){
     const original=next.player[hook];originalHooks.set(hook,original);
-    next.player[hook]=(...args:unknown[])=>{events.push({id:++eventId,type:hook,state:next.player.state,position:position(next.player.pos)});if(events.length>30)events.shift();return original.apply(next.player,args);};
+    next.player[hook]=(...args:unknown[])=>{
+      const reaction=hook==='onDeath'?rememberHit(next.player):undefined;
+      events.push({id:++eventId,type:hook,state:next.player.state,position:position(next.player.pos),reaction});
+      if(events.length>30)events.shift();
+      return original.apply(next.player,args);
+    };
   }
   required('probe-status').textContent='Connected. Select an enemy to stage an encounter.';refresh();
 }
 function refresh():void {
-  const ready=!!game;
+  const ready=!!game&&!game.gameFlow.blocksGameplay;
   const stats=game&&count(game.getLevel());
   required('connection-status').textContent=game&&stats?`${game.getCurrentLevel().id} · ${stats.readyModels}/${stats.totalEnemies} enemy models ready`:'Loading real game…';
-  document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=!ready||(busy&&button.dataset.action!=='stop'));
+  document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=button.dataset.action==='stop'?!game:!ready||busy);
   document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(button=>{button.disabled=!ready||busy||!game||!findEnemy(game.getLevel(),button.dataset.kind as Choice);button.classList.toggle('selected',button.dataset.kind===selected);});
   required('live').textContent=JSON.stringify(snapshot(),null,2);required('events').textContent=JSON.stringify(events,null,2);
 }
 function load():void {
+  lastHit.hidden=true;
   generation++;busy=false;if(game)setKeys([]);game=null;navigationPending=true;held.clear();events.length=0;eventId=0;
   if(location.port!=='5291'){
     required('probe-status').textContent='Open this internal harness on the isolated QA origin at port 5291.';
