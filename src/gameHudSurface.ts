@@ -302,6 +302,7 @@ export function formatLifeHudValue(value: string | number, deathsMode: boolean):
 export class GameHudSurface {
   private readonly canvas: HTMLCanvasElement;
   get displayCanvas():HTMLCanvasElement { return this.canvas; }
+  set opacity(value: number) { this.material.opacity = value; }
   private readonly context: CanvasRenderingContext2D;
   private readonly texture: THREE.CanvasTexture;
   private readonly material: THREE.MeshBasicMaterial;

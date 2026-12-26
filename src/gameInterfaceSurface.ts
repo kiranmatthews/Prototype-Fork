@@ -67,14 +67,15 @@ export class GameInterfaceSurface {
     this.coach?.setComposited(value);
   }
   get diagnostics() { return { composited: this.composited, cursorDrawn: this.cursorDrawn, competition: this.competition?.diagnostics ?? null, surface: this.surface?.diagnostics ?? null }; }
-  draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null): void {
+  draw(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null, opacity = 1): void {
     this.boss?.draw(renderer, size, target);
     this.coach?.draw(renderer, size, target);
-    this.drawShared(renderer,size,target);
+    this.drawShared(renderer,size,target,opacity);
     this.competition?.draw(renderer,size,target);
   }
-  private drawShared(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null): void {
+  private drawShared(renderer: THREE.WebGLRenderer, size: { width: number; height: number }, target: THREE.WebGLRenderTarget | null, opacity: number): void {
     this.cursorDrawn = false;
+    if (opacity === 0) return;
     this.measurements.clear();
     // Retire the cached menu/map/touch ink while the loading scene owns the
     // framebuffer. Reopening it must sample a fresh destination frame.
@@ -94,6 +95,7 @@ export class GameInterfaceSurface {
     const visible=[...document.querySelectorAll(INK)].filter(element=>!element.closest(OWN_SURFACE)&&this.visible(element));
     if(!visible.length){this.paintInputs=null;return;}
     this.surface ??= new GameHudSurface();
+    this.surface.opacity = opacity;
     // A null render target is expressed in CSS pixels by Three.js, while its
     // drawing buffer is physical pixels. Match GameFlowSurface's direct-path
     // contract so prompt icons do not become the menu's lone 1x layer on a

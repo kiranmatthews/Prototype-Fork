@@ -20119,3 +20119,38 @@ In **MENU → Flats & Pipes**, stand just inside the right edge of the starting 
 [The audit](FOOT_TEETER.md) covers the trigger, ground contacts and animation handoffs. The [gameplay test](../tools/teeter-gameplay.mjs) measures both soles on slopes and corners, both gloves on a moving lip, the 15-tick stop, wrist and head travel during interruptions, and a frame-by-frame replay. Earlier recordings retain their original movement rules. The mounted pose and tuning stay intact.
 
 The MAX/native Chromium run checked spawn and wall collision, a side approach, a jump from tiptoe, a parallel run, a save, a sidestep and a retreat, a deliberate walk-off and a late jump. L, L and K selected the checkpoints. A fall cost one reserve and returned the player to the selected checkpoint. The finish gate cleared the course with the balance pose off and no console errors.
+
+## 2026-12-26 — Bone Man title reveal from black
+
+**About 12 minutes from prompt to playable** (10:06 to 10:18 UTC, first complete
+black opening and live menu at MAX/native).
+
+The first 0.22 seconds hold black across the whole screen. A fan of light
+shines through the painted letters and the gold face fills from left to
+right. The title rises and the live Motu Motu flight appears behind it.
+The sky, water and island arrive together. Four glints catch existing
+highlights, followed by a quieter reflection.
+
+The original PNGs supply the title and action lettering. The generated shell,
+brown extrusion, added strokes and text shadows are gone. The menu and its
+prompt icons share a fade. A tap, confirm or navigation input during the
+opening reveals the choices without activating one.
+
+At 1280×720 and 390×844 the initial capture contained zero lit pixels. All
+591,253 visible pixels in the BONEMAN texture matched the source. Square,
+tall and wide test marks preserved the painted colours and all transparent
+spaces. With the scenery held back, the menu worked on black and the full
+scene appeared once its assets arrived.
+
+The [browser check](../tools/test-title-screen-browser.mjs) covered the
+live flight, CRT, reduced motion, Options, New Game, Save & Quit, Continue
+and Load Game at MAX/native. The save reopened on desktop and by touch.
+The console and WebGL checks passed. Keyboard, touch and a simulated
+DualSense could skip the opening safely.
+
+The [Unreal handoff](TITLE_SCREEN.md) includes the alpha texture, both
+animation clocks, camera curves and a material for the new lighting.
+DXC compiled the material. Across 57 pairs of browser and Vulkan frames
+at three viewport sizes, the mean absolute colour difference for each
+frame stayed below 0.04 on a 0–255 scale. This comparison ran outside
+Unreal Editor.

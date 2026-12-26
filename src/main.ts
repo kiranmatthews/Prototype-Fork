@@ -240,6 +240,7 @@ configureWarehouseAssetRenderer(renderer);
 // while the menu subpages, loading or Game Over own the framebuffer.
 const gameFlowVortex = new GameFlowVortexHost();
 let titleScreen: TitleScreen | null = null;
+let titleIntroPlayed = false;
 function releaseTitleScreen(): void {
   titleScreen?.dispose();
   titleScreen = null;
@@ -1246,7 +1247,7 @@ function drawGameFlowPreCrt(context: Parameters<CoastPostPreCrtOverlay>[0]): voi
   );
   menuRewards.draw(context.renderer, { width: context.inputWidth, height: context.inputHeight }, context.target);
   gameInterface.setComposited(true);
-  gameInterface.draw(context.renderer, { width: context.inputWidth, height: context.inputHeight }, context.target);
+  gameInterface.draw(context.renderer, { width: context.inputWidth, height: context.inputHeight }, context.target, gameFlow.menuOpacity);
 }
 
 /**
@@ -1292,7 +1293,11 @@ function renderVortexWithGameFlow(
   if(renderer.getContext().isContextLost())return;
   const island = context === 'menu' && gameFlow.currentScreen === 'launch' && !gameFlow.loadingArtworkVisible
     ? level.titleIsland : undefined;
-  const title = island ? (titleScreen ??= new TitleScreen(island)) : null;
+  if (island && !titleScreen) {
+    titleScreen = new TitleScreen(island, !titleIntroPlayed);
+    titleIntroPlayed = true;
+  }
+  const title = island ? titleScreen : null;
   if (title?.deferWhileStreaming(dt, nowMs)) return;
   if (title) gameFlowVortex.deactivate();
   const postRequested =
@@ -1334,7 +1339,7 @@ function renderVortexWithGameFlow(
   const size = renderer.getSize(new THREE.Vector2());
   gameFlow.drawPreCrt(renderer,{width:size.x,height:size.y},null);
   menuRewards.draw(renderer,{width:size.x,height:size.y},null);
-  gameInterface.setComposited(true);gameInterface.draw(renderer,{width:size.x,height:size.y},null);
+  gameInterface.setComposited(true);gameInterface.draw(renderer,{width:size.x,height:size.y},null,gameFlow.menuOpacity);
   presentStartupFrame();
 }
 

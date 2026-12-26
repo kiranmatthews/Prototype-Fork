@@ -67,7 +67,9 @@ async function checkTouch(storageState) {
     await page.goto(url, {waitUntil:'domcontentloaded'});
     await wait('launch');
     await checkLayout(['CONTINUE', 'NEW GAME', 'LOAD GAME', 'OPTIONS']);
-    assert.ok(held && !(await title()).island);
+    const waiting = await title();
+    assert.ok(held && !waiting.island);
+    assert.deepEqual([waiting.world, waiting.face, waiting.menu], [0, 1, 1]);
     await action('OPTIONS').tap();
     await wait('options');
     await page.locator('.game-map-close').tap();
@@ -93,10 +95,10 @@ try {
     localStorage.setItem('solProtoRenderQuality.v1', JSON.stringify({
       version: 3, enabled: false, baseHeight: 1080, outputMultiplier: 2, fixed60: true,
     }));
-    window.peakBeam = 0;
+    window.opening = [];
     const sample = () => {
       const t = window.__game?.getTitleDiagnostics();
-      if (t) window.peakBeam = Math.max(window.peakBeam, t.beam);
+      if (t) window.opening.push([t.seconds, t.beam, t.face, t.world, t.menu]);
       if (!t || t.seconds < 3) requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -108,11 +110,15 @@ try {
   await checkLayout(fresh);
   await page.waitForFunction(() => {
     const t = window.__game.getTitleDiagnostics();
-    return t?.artwork && t.island && t.frames >= 2 && t.seconds > 2.4;
+    return t?.artwork && t.island && t.frames >= 2 && t.world === 1 && t.menu === 1;
   });
   const a = await title();
   assert.ok(a.meshes > 10 && a.face === 1 && a.beam === 0);
-  assert.ok(await page.evaluate(() => window.peakBeam > .95));
+  const opening = await page.evaluate(() => window.opening);
+  assert.ok(opening.some(([time, ...light]) => time <= .22 && light.every(v => v === 0)));
+  assert.ok(opening.some(([, beam, , world, menu]) => beam > .95 && !world && !menu));
+  assert.ok(opening.some(([, , face, world, menu]) => face === 1 && !world && !menu));
+  assert.ok(opening.every(([, , face, world, menu]) => face === 1 || (!world && !menu)));
   await frames(3);
   assert.notDeepEqual((await title()).camera, a.camera);
   assert.equal(await page.evaluate(() => window.__game.player.runTime), initial);

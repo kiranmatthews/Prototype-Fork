@@ -183,6 +183,8 @@ export class GameFlowUI {
   private cursor = element("div", "game-cartoon-cursor");
   private screen: GameScreen | null = null;
   private titleArt = false;
+  private titleOpacity = 1;
+  private titleSkipRequested = false;
   private previousScreen: GameScreen | null = null;
   private trickGuidePage = 0;
   private trickGuide: TrickGuidePagination | null = null;
@@ -287,7 +289,7 @@ export class GameFlowUI {
       this.pointerClientY = event.clientY;
       if (
         event.pointerType === "touch" ||
-        !this.screen ||
+        !this.screen || (this.screen === 'launch' && this.titleOpacity < .25) ||
         this.transitionActive ||
         this.isDeveloperChromeTarget(event.target)
       ) {
@@ -310,6 +312,14 @@ export class GameFlowUI {
       }
     });
     window.addEventListener("keydown", (event) => this.onKey(event));
+    // A tap during the reveal should show the choices, even if it lands
+    // directly over a still-invisible New Game or Continue button.
+    window.addEventListener('click', event => {
+      if (this.screen !== 'launch' || this.isLoading || this.isDeveloperChromeTarget(event.target)) return;
+      if (!this.skipTitleIntro()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
     window.addEventListener(GAME_UPDATE_EVENT, () => {
       if (this.screen === 'launch' && gameUpdateAvailable() && !this.panel.querySelector('[data-game-update-action]'))
         this.render();
@@ -371,7 +381,8 @@ export class GameFlowUI {
 
   /** The real heading reserves the logo's space. Measure against the game
    * canvas, including on a home-screen phone wider than its CSS page. */
-  titleLayout(hasArt: boolean) {
+  titleLayout(hasArt: boolean, opacity: number) {
+    this.titleOpacity = opacity;
     const heading = this.panel.querySelector('.game-logo');
     const actions = this.panel.querySelector('.game-launch-card > .game-menu-list');
     if (!heading || !actions) return null;
@@ -390,6 +401,23 @@ export class GameFlowUI {
       };
     };
     return { logo: measure(heading), actions: measure(actions) };
+  }
+
+  private skipTitleIntro(): boolean {
+    if (this.screen !== 'launch' || this.titleOpacity >= .25) return false;
+    this.titleSkipRequested = true;
+    return true;
+  }
+
+  consumeTitleSkip(): boolean {
+    const skip = this.titleSkipRequested;
+    this.titleSkipRequested = false;
+    return skip;
+  }
+
+  /** Menu text and the separate prompt glyph pass share the same fade. */
+  get menuOpacity() {
+    return this.screen === 'launch' ? this.titleOpacity : 1;
   }
 
   refreshCampaignAvailability(): void {
@@ -521,7 +549,7 @@ export class GameFlowUI {
     target: THREE.WebGLRenderTarget | null = renderer.getRenderTarget(),
   ): boolean {
     if (!this.preCrtComposited && !this.preCrtHandoffPending) return false;
-    const drawn = this.gameFlowSurface.drawPreCrt(renderer, inputSize, target);
+    const drawn = this.gameFlowSurface.drawPreCrt(renderer, inputSize, target, this.menuOpacity);
     if (drawn && this.preCrtHandoffPending) {
       this.preCrtHandoffPending = false;
       this.preCrtComposited = true;
@@ -546,6 +574,8 @@ export class GameFlowUI {
 
   showLaunch(): void {
     this.titleArt = false;
+    this.titleOpacity = 1;
+    this.titleSkipRequested = false;
     this.mapDirect = false;
     this.previousScreen = null;
     this.slotOrigin = "launch";
@@ -739,7 +769,10 @@ export class GameFlowUI {
       }
     }
     const { up, down, left, right, accept, back } = this.readGamepad();
-    if (this.transitionActive || this.startupLoading) {
+    const edge = (accept && !this.previousPad.accept) || (back && !this.previousPad.back) ||
+      (up && !this.previousPad.up) || (down && !this.previousPad.down) ||
+      (left && !this.previousPad.left) || (right && !this.previousPad.right);
+    if (this.transitionActive || this.startupLoading || (edge && this.skipTitleIntro())) {
       Object.assign(this.previousPad, { up, down, left, right, accept, back });
       return;
     }
@@ -1977,6 +2010,11 @@ export class GameFlowUI {
     // With developer chrome exposed, let native Tab leave the roving GameFlow
     // buttons and reach those real controls. Arrows/gamepad still own the menu.
     if (this.debugVisible && event.code === "Tab") return;
+    if (['Enter','Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyD','KeyW','KeyS','KeyQ']
+      .includes(event.code) && this.skipTitleIntro()) {
+      event.preventDefault();
+      return;
+    }
     // Gameplay Input deliberately ignores native form controls. Retain the
     // usual Back/pause shortcuts while one of our sliders owns DOM focus.
     if (target?.matches('.game-volume-input') && (event.code === INPUT_BINDINGS.back.key || event.code === INPUT_BINDINGS.pause.key)) {
@@ -2319,9 +2357,9 @@ export class GameFlowUI {
       .timber-card::after { right: 10px; bottom: 9px; }
       .game-eyebrow { color: #703315; font: 400 clamp(14px, 1.6vw, 21px)/1 Roo, Impact, sans-serif; letter-spacing: .12em; text-align: center; }
       .game-launch-card { width: min(520px, 90vw); padding: clamp(24px, 5vh, 48px) clamp(25px, 6vw, 64px) 24px; }
-      .game-logo { margin: 5px 0 24px; display: grid; text-align: center; line-height: .72; filter: drop-shadow(0 6px 0 #68200e); }
-      .game-logo span { font-size: clamp(36px, 8vw, 72px); color: var(--game-yellow); -webkit-text-stroke: 4px #b83a13; paint-order: stroke fill; }
-      .game-logo strong { font-size: clamp(52px, 9vw, 90px); color: #ef4b2c; -webkit-text-stroke: 3px #651d12; paint-order: stroke fill; }
+      .game-logo { margin: 5px 0 24px; display: grid; text-align: center; line-height: .72; }
+      .game-logo span { font-size: clamp(36px, 8vw, 72px); color: var(--game-yellow); }
+      .game-logo strong { font-size: clamp(52px, 9vw, 90px); color: #ef4b2c; }
       .game-menu-list { display: flex; flex-direction: column; align-items: stretch; gap: 7px; }
       .game-menu-button { position: relative; min-height: 48px; border: 0; background: transparent; color: #63230e; font: 400 clamp(24px, 3.5vw, 38px)/1 Roo, Impact, sans-serif; letter-spacing: .035em; text-shadow: 0 2px 0 rgba(255,235,151,.6); cursor: none; pointer-events: auto; transition: none; transform: none; }
       .game-menu-button::before { content: ''; position: absolute; left: 2px; top: 50%; width: 0; height: 0; opacity: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent; border-left: 17px solid #218d3c; transform: translate(0, -50%); filter: drop-shadow(1px 1px 0 #103514); transition: none; }
@@ -2331,8 +2369,8 @@ export class GameFlowUI {
       .game-menu-button:focus-visible { outline: none; }
       .game-menu-button.danger { color: #9a281b; }
       .game-menu-button:disabled { color: #462416; opacity: .34; filter: none; }
-      .game-launch-card .game-menu-button { color: #fff4d6; text-shadow: 0 2px 3px #172536; }
-      .game-launch-card .game-menu-button.selected { color: #ffe786; filter: drop-shadow(0 2px 0 #68200e); background: transparent; box-shadow: none; }
+      .game-launch-card .game-menu-button { color: #fff4d6; text-shadow: none; }
+      .game-launch-card .game-menu-button.selected { color: #ffe786; filter: none; background: transparent; box-shadow: none; }
       .game-input-hint { margin: 20px 0 0; text-align: center; color: #6e3a20; font: 700 12px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .06em; }
       .game-slot-card { width: min(700px, 92vw); padding: 30px clamp(22px, 5vw, 54px); }
       .game-panel-title { margin: 0; text-align: center; color: #f05a20; font: 400 clamp(40px, 7vw, 70px)/1 Roo, Impact, sans-serif; -webkit-text-stroke: 2px #6c2512; paint-order: stroke fill; }

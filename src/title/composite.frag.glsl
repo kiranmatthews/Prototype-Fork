@@ -1,10 +1,12 @@
 varying vec2 vUv;
-uniform float uSeconds, uAspect;
+uniform float uSeconds, uAspect, uWorld;
 uniform vec4 uActions;
 #include <coast>
 #include <mark>
 
 void main() {
-  gl_FragColor = vec4(titleColour(coast()), 1.);
+  vec3 background = vec3(0.);
+  if (uWorld > 0.) background = coast();
+  gl_FragColor = vec4(titleColour(background), 1.);
   #include <colorspace_fragment>
 }

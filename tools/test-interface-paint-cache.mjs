@@ -44,10 +44,10 @@ class Image {
   addEventListener() {}
 }
 const inputPrompts = { family: 'keyboard', resolve: () => ({ url: 'jump.png', label: 'SPACE' }), subscribe() {} };
-let paints = 0, composites = 0, cssReads = 0;
+let paints = 0, composites = 0, cssReads = 0, compositeOpacity;
 class GameHudSurface {
   draw(_size, frame) { paints++; frame.drawExtra(canvas, _size); return true; }
-  composite() { composites++; return true; }
+  composite() { composites++; compositeOpacity = this.opacity; return true; }
 }
 const calls = [];
 const canvas = new Proxy({}, { get(target, key) { return target[key] ?? ((...args) => calls.push([key, ...args])); }, set(target, key, value) { target[key] = value; return true; } });
@@ -64,6 +64,16 @@ const size = { width: 800, height: 600 }, target = {};
 const draw = () => surface.draw(renderer, size, target);
 const expectRepaint = mutate => { const before = paints; mutate(); draw(); assert.equal(paints, before + 1); draw(); assert.equal(paints, before + 1, 'unchanged ink must reuse the uploaded texture'); };
 draw(); draw(); assert.equal(paints, 1); assert.equal(composites, 2);
+// The prompt icon lives on a different quad from the menu lettering.
+// It must stay off black frames and fade without uploading more artwork.
+surface.draw(renderer, size, target, 0);
+assert.equal(composites, 2);
+surface.draw(renderer, size, target, .4);
+assert.equal(compositeOpacity, .4);
+assert.equal(composites, 3);
+draw();
+assert.equal(compositeOpacity, 1);
+assert.equal(paints, 1);
 expectRepaint(() => { root.rect.x += .125; });
 expectRepaint(() => { root.style.opacity = '.51'; });
 expectRepaint(() => { root.style.opacity = '.52'; }); // Intermediate fade frames cannot freeze.

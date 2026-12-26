@@ -70,11 +70,12 @@ At 1280×720, the shared CSS scale is approximately 56 px for titles, 42 px for 
 
 `src/menuTheme.ts` owns the deep teal panel palette, brass edges and backdrop used by both Canvas painters. Its exported CSS variables keep native DOM fallback artwork in step with the pre-CRT pass. Unboxed Level Select, Progress and Trick Guide screens use an opaque dark backdrop. `src/game-menu-layout.css` owns the common type scale; `src/competition/menu.css` consumes it. Jungle Cup uses the same Roo headings, action lettering, orange/white PNG focus, secondary body text and input hints. Final standings place the podium alongside all six skaters on landscape screens. The competition guide returns through a footer Back action or a touch close button.
 
-Home opens on a live camera flight around Motu Motu. The painted BONEMAN
-mark settles out of a backlight above the interactive menu. Keep the shell,
-moving light and scenery below CRT. Use the dark ink around each action and
-the local shade behind the list to keep the beach visible. The [title
-screen guide](TITLE_SCREEN.md) covers the replacement logo and Unreal export.
+Home opens on black. Light shines through the painted BONEMAN mark before
+the sky, sea and live Motu Motu flight appear together. The actions and their
+input hints fade up below the mark. Keep the title and actions in the original
+PNG lettering, free of extra outlines, extrusion or shadows. Adjust the exposure
+of the scene behind the list for contrast. Keep all layers below CRT. The
+[title screen guide](TITLE_SCREEN.md) covers the replacement logo and Unreal export.
 Home subpages and loading retain their existing vortex.
 
 Home actions form one vertical column at every aspect ratio, including short

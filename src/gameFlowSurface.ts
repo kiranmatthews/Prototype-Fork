@@ -622,6 +622,7 @@ export class GameFlowSurface {
     renderer: THREE.WebGLRenderer,
     inputSize: Readonly<GameFlowSurfaceSize>,
     target: THREE.WebGLRenderTarget | null = renderer.getRenderTarget(),
+    opacity = 1,
   ): boolean {
     if (this.disposed) return false;
     const targetWidth = finiteDimension(inputSize.width);
@@ -648,6 +649,8 @@ export class GameFlowSurface {
     const phase = state.titleArt ? 0 : Math.round(rooLightPosition() * 64);
     if (this.dirty || resized || phase!==this.lightPhase) {this.paint(resources, state, raster.width, raster.height);this.lightPhase=phase;}
     if (!this.hasPixels) return false;
+    // The fade changes only the cached quad, without repainting the PNGs.
+    resources.material.opacity = opacity;
     return this.composite(
       resources,
       renderer,
@@ -775,7 +778,7 @@ export class GameFlowSurface {
       ctx.drawImage(source, rect.x + (rect.width - w) / 2, rect.y + (rect.height - h) / 2, w, h);
       this.primitiveCount++;
     });
-    for (const button of state.buttons) clipped(button.rect, () => this.paintButton(ctx, button, state.titleArt));
+    for (const button of state.buttons) clipped(button.rect, () => this.paintButton(ctx, button));
     for (const socket of state.sockets ?? []) clipped(socket.rect, () => this.paintSocket(ctx, socket.rect, socket.kind));
     if (state.progress) this.paintProgress(ctx, state.progress);
     for (const preview of state.slotPreviews ?? []) clipped(preview.rect, () => this.paintThumbnail(ctx, preview));
@@ -835,23 +838,9 @@ export class GameFlowSurface {
   private paintButton(
     ctx: CanvasRenderingContext2D,
     button: GameFlowSurfaceButton,
-    outline = false,
   ): void {
     const { rect } = button;
     const png=(text:string,x:number,y:number,style:RooAtlasStyle)=>{
-      if (outline) {
-        // A single dark silhouette under each painted word keeps the ink
-        // readable when bright sand and sea foam pass behind the list.
-        ctx.save();
-        ctx.filter = 'brightness(0)';
-        const radius = Math.max(1.5, style.size * .066);
-        const ink = { ...style, language: button.language, lightPosition: 0 };
-        for (let i = 0; i < 12; i++) {
-          const a = i * Math.PI / 6;
-          this.rooAtlas.draw(ctx, text, x + radius * Math.cos(a), y + radius * (.4 + Math.sin(a)), ink);
-        }
-        ctx.restore();
-      }
       ctx.save();ctx.filter=button.pngFilter??'none';
       const drawn=this.rooAtlas.draw(ctx,text,x,y,{...style,language:button.language,lightPosition:button.pngFilter?0:style.lightPosition});
       if (!drawn && !layoutRooAtlas(ROO_ATLAS_METRICS[style.palette ?? 'counter'], text)) {
@@ -915,8 +904,10 @@ export class GameFlowSurface {
     if (button.kind !== "slot") {
       ctx.font = `${button.fontWeight} ${button.fontSize}px ${button.fontFamily}`;
       ctx.textBaseline = "middle";
-      ctx.shadowColor = button.launch ? "#172536" : "rgba(255,235,151,.6)";
-      ctx.shadowOffsetY = 2;
+      if (!button.launch) {
+        ctx.shadowColor = "rgba(255,235,151,.6)";
+        ctx.shadowOffsetY = 2;
+      }
       if (button.kind === "toggle" && button.stacked) {
         const size = button.fontSize * .882;
         ctx.textAlign = 'center'; ctx.fillStyle = button.color;

@@ -5,7 +5,6 @@ uniform highp sampler2D uLand, uDepth;
 uniform sampler2D uSky, uNoise;
 uniform vec3 uEye;
 uniform vec2 uClip;
-uniform float uIsland;
 varying vec3 vRay;
 
 // Distant silhouettes in angular sky coordinates. Each wing beats from its
@@ -47,8 +46,8 @@ vec3 skyColour(vec3 dir) {
   dx.x -= 2. * round(dx.x * .5);
   dy.x -= 2. * round(dy.x * .5);
   vec3 painting = textureGrad(uSky, uv, dx, dy).rgb;
-  vec3 blue = mix(vec3(.31,.72,1.), vec3(.017,.14,.79), smoothstep(.04,.52,altitude));
-  vec3 cloud = mix(painting, blue, .36 * smoothstep(.02,.42,altitude));
+  vec3 blue = mix(vec3(.24,.63,1.), vec3(.015,.12,.90), smoothstep(.005,.46,altitude));
+  vec3 cloud = mix(painting, blue, .78 * smoothstep(.01,.25,altitude));
   vec3 sky = mix(vec3(.38,.68,.94), cloud, .51 + .49 * smoothstep(.0,.16,altitude));
   sky = mix(vec3(.21,.53,.74),sky,smoothstep(0.,.009,altitude));
   return mix(sky,vec3(.003,.012,.029),flock(longitude,dir.y,length(fwidth(dir)) * .49));
@@ -65,7 +64,7 @@ vec3 coast() {
   float distanceZ = uClip.x * uClip.y / (uClip.y - z * (uClip.y - uClip.x));
   float ground = uEye.y + distanceZ * vRay.y;
   vec3 land = texture2D(uLand, vUv).rgb;
-  float coverage = z < .999999 ? uIsland : 0.;
+  float coverage = z < .999999 ? 1. : 0.;
   float light = dot(land, vec3(.2126, .7152, .0722));
   land = max(vec3(0.), mix(vec3(light), land, 1.19)) * vec3(1.07,1.08,1.11);
   land += vec3(.008,.014,.04) * (1. - smoothstep(.0,.19,light));
@@ -82,13 +81,13 @@ vec3 coast() {
   float small = swell(p.yx * vec2(3.6,2.1) - drift * 2.5 + water);
   float waves = .33 * broad + .42 * water + .25 * small;
   float grazing = 1. - smoothstep(.0,.32,-dir.y);
-  vec3 sea = mix(vec3(.005,.16,.40),vec3(.006,.53,.60),waves);
-  sea = mix(sea, vec3(.038,.31,.58), .74 * grazing);
+  vec3 sea = mix(vec3(.005,.125,.28),vec3(.009,.42,.52),waves);
+  sea = mix(sea, vec3(.026,.245,.46), .74 * grazing);
   sea = mix(sea,vec3(.21,.53,.74),1. - smoothstep(0.,.058,-dir.y));
 
   float bed = -ground - .21 * (water-.5) - .105 * sin(broad * 9. + t * 1.7);
   float shallows = 1. - smoothstep(.15,4.8,bed);
-  vec3 reef = mix(sea, mix(vec3(.009,.59,.64), vec3(.055,.99,.78), waves), shallows);
+  vec3 reef = mix(sea, mix(vec3(.007,.48,.59), vec3(.034,.86,.78), waves), shallows);
   reef = mix(reef,land * vec3(.70,.97,.93),.60 * (1. - smoothstep(0.,1.26,bed)));
   float breaker = 1. - smoothstep(.0,.21,abs(bed - .07 - small * .09));
   float lace = 1. - smoothstep(.02,.13,abs(bed - .58 + .17 * sin(broad * 15. + t * 1.5)));
