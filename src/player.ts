@@ -7433,6 +7433,8 @@ export class Player {
   }
 
   step(dt: number, input: Input, level: Level): void {
+    // Deform the rideable grid before contact so feet and pixels use the same facets.
+    level.vortex?.update(dt, this.pos.z, this.renderPosition);
     // (the wall plant's picture is on him only between steps: the game reads and moves the pose under it)
     this.wallPlantBody?.restore();
     // A collision can pose the incoming jump and the new grip in the same

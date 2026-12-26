@@ -12,6 +12,7 @@
 // imported these sources itself.
 import './level';
 import { SOUND_CHECK_ID, SOUND_CHECK_LEVEL } from './levels/sound-check';
+import { GOURAUD_VORTEX, GouraudVortex } from './levels/gouraud-vortex';
 import type { LevelEntry } from './level';
 import { attachLevelSources } from './levelSources';
 import { SKY_BRIDGE_LEVEL } from './levels/sky-bridge';
@@ -125,12 +126,14 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   { id: "wallplant-lab", name: WALLPLANT_LAB_LEVEL.name, data: WALLPLANT_LAB_LEVEL }, // wall kick / wallplant practice stations
   { id: "spin-glide-lab", name: SPIN_GLIDE_LAB_LEVEL.name, data: SPIN_GLIDE_LAB_LEVEL }, // on-foot mid-air spin glide practice & showcase stations
   { id: SOUND_CHECK_ID, name: SOUND_CHECK_LEVEL.name, data: SOUND_CHECK_LEVEL },
+  GOURAUD_VORTEX,
 ];
 
 // What the toolkit and the presentation modules read once this is attached.
 const sources = {
   BUILTIN_LEVELS,
   // src/level.ts
+  GouraudVortex,
   PUZZLE_LEVELS, RUMBLEWATER_RUN_LEVEL, SKY_BRIDGE_LEVEL, NIGHTWORKS_LEVEL, bonusCrateCount,
   BEACHFRONT_RUN_LEVEL, SUNNY_BEACH_LEVEL, SUNNY_BEACH_OCEAN_LOOK, SUNNY_BEACH_END_Z, WATERPARK_ISLAND_OCEAN_LOOK,
   bananaBayWaterShore, extendBananaBayBeachSand, BANANA_BAY_OCEAN_WIDTH,

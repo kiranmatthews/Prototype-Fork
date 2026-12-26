@@ -233,6 +233,11 @@ export interface FieldSwirlOpts {
   scale?: number;
 }
 
+// A world-space surface can lift the same sliding grid into depth. Both
+// colour passes and the ground ray then share these positions and diagonals.
+export type FieldProjection = (positions: Float32Array, vertex: number, angle: number,
+  linearRadius: number, radius: number, displacement: number) => void;
+
 export class FieldSwirl {
   group = new THREE.Group();
   // TWO passes over the same grid: the BODY (ground + mottle + rim, usually
@@ -246,6 +251,7 @@ export class FieldSwirl {
   private brightGeo: THREE.BufferGeometry;
   private brightMat: THREE.MeshBasicMaterial;
   private preset: FieldSwirlPreset = {};
+  private readonly startTime: number;
   private t: number;
   private rings = 0;
   private segs = 0;
@@ -258,7 +264,7 @@ export class FieldSwirl {
 
   constructor(preset: FieldSwirlPreset, opts: FieldSwirlOpts = {}) {
     this.rng = makeRng((opts.seed ?? 1) * 2654435761);
-    this.t = this.rng() * 100; // each swirl starts somewhere else in the cycle
+    this.t = this.startTime = this.rng() * 100; // each swirl starts somewhere else in the cycle
     const mkMat = (): THREE.MeshBasicMaterial => {
       const m = new THREE.MeshBasicMaterial({
         vertexColors: true,
@@ -378,12 +384,28 @@ export class FieldSwirl {
   }
 
   update(dt: number, camera: THREE.Camera): void {
-    const p = this.preset;
-    this.t += dt;
-    const t = this.t;
     // Spin is baked into the field's theta below, so billboarding and spinning
     // never fight over the same rotation.
-    if (p.billboard ?? true) this.group.quaternion.copy(camera.quaternion);
+    if (this.preset.billboard ?? true) this.group.quaternion.copy(camera.quaternion);
+    this.t += dt;
+    this.updateGrid(this.t);
+  }
+
+  /** Single-pass view of a fixed preset's two colour layers, sharing the original grid. */
+  projectedGeometry(): THREE.BufferGeometry {
+    return new THREE.BufferGeometry()
+      .setIndex(this.bodyGeo.index)
+      .setAttribute('position', this.bodyGeo.getAttribute('position'))
+      .setAttribute('color', this.bodyGeo.getAttribute('color'))
+      .setAttribute('glow', this.brightGeo.getAttribute('color'));
+  }
+
+  project(elapsed: number, travel: number, projection: FieldProjection): void {
+    this.updateGrid(this.startTime + elapsed, travel, projection);
+  }
+
+  private updateGrid(t: number, travel = 0, project?: FieldProjection): void {
+    const p = this.preset;
 
     // Palette this frame: six colours, A breathed toward B down the short hue
     // arc, then (optionally) the whole set walked round the wheel.
@@ -462,7 +484,7 @@ export class FieldSwirl {
     // same machine outward. `current` scrolls only the colour field, the
     // pulse-without-motion effect kept from v2.
     const cell = 1 / this.rings;
-    const scroll = t * flow;
+    const scroll = t * flow + travel;
     const flr = Math.floor(scroll / cell);
     const f = scroll - flr * cell; // [0, cell)
     const uShift = flr * cell;
@@ -498,10 +520,13 @@ export class FieldSwirl {
         k === 0 || crin === 0
           ? 0
           : crin * r * r * Math.sin(th * 3 + t * (wobR * 1.3) + u * 31);
-      const rr = (r + crinkle + warpVal) * R;
-      pa[k * 3] = Math.cos(th) * rr;
-      pa[k * 3 + 1] = Math.sin(th) * rr;
-      pa[k * 3 + 2] = 0;
+      if (project) project(pa, k, th, rl, r, crinkle + warpVal);
+      else {
+        const rr = (r + crinkle + warpVal) * R;
+        pa[k * 3] = Math.cos(th) * rr;
+        pa[k * 3 + 1] = Math.sin(th) * rr;
+        pa[k * 3 + 2] = 0;
+      }
 
       // -- the field --
       // Two-sine wobble bends the spiral phase so the filament goes wispy.

@@ -34,6 +34,7 @@ import { NightworksPlume } from './nightworksPlume';
 import { NightworksFogVisibility } from './nightworksFog';
 import { addNightworksStoneLook, createNightworksMagma, NIGHTWORKS_VOLCANO_TEXTURES } from './nightworksMagma';
 import { levelSources, onLevelSources } from './levelSources';
+import type { GouraudVortex } from './levels/gouraud-vortex';
 // Node (Vite's SSR loader, which every tool uses) attaches the built-in level
 // sources here; in a browser this resolves to ./levelSources and does nothing.
 import '#level-sources';
@@ -4826,6 +4827,7 @@ export function adoptLegacyLevels(): number {
 }
 
 export class Level {
+  vortex: GouraudVortex | null = null;
   minefields: Minefields | null = null;
   readonly isBossLevel: boolean;
   readonly allowsCrystal: boolean;
@@ -6223,6 +6225,17 @@ export class Level {
           JSON.parse(JSON.stringify(entry.data)) as CustomLevelData,
         ),
       );
+    else if (entry.id === "gouraud-vortex") {
+      const { GouraudVortex } = levelSources();
+      const vortex = this.vortex = new GouraudVortex();
+      this.root.add(vortex.mesh);
+      this.groundMeshes.push(vortex.mesh);
+      for (const bank of vortex.banks) this.buildBendyWall(bank);
+      this.finishZ = this.endWallZ = -1e9;
+      this.killY = -12;
+      this.cameraRig = vortex.cameraRig;
+      this.atmosphere = vortex.atmosphere;
+    }
     else if (entry.id === "flats") this.buildFlats();
     else if (entry.id === "sky") this.buildSkyBridge();
     else if (entry.id === "dark") this.buildNightworks();
@@ -12523,6 +12536,7 @@ export class Level {
   // back; banked checkpoints stay consumed. Hard reset (R / new run) revives
   // everything and relights every checkpoint box.
   reset(hard: boolean): void {
+    this.vortex?.reset();
     this.minefields?.reset();
     if (this.roadTraffic) {
       const from = hard ? this.spawnPos : this.currentSpawn;

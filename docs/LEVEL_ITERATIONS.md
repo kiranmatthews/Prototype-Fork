@@ -20049,3 +20049,15 @@ Checks:
 - **Automatic.** `npm run check:low-road` (six parts), `check:levels`, `check:motu-greybox`, `check:shore-walls` and `npm run build` pass on the newest `main`. `npm run check:release`: 974,848,043 bytes in 3,830 files.
 - **Browser.** The production build in headless Chromium at 1920 × 1080: all three roads from the menu to the results, with Retry, Continue and the pause screen. On Coast that was a run on the clock with a fall beside the guardrail in it, after which he got back on his board and rode on. No console errors.
 - **Not judged.** Nobody has ridden the wider roads by hand yet.
+
+## 2026-12-26 — Gouraud Vortex, an endless ride through the menu
+
+**About seven minutes from prompt to playable** (06:03 to 06:10 UTC, first ride through the debug picker).
+
+Press M and choose **MENU → Gouraud Vortex** at the bottom of the level list. Run with W, hold Space while running to mount and release it to ollie. The ride has no start pad, gate, boxes, crystal or campaign entry. Press R with debug controls visible to return to the same starting wave.
+
+[The tunnel](../src/levels/gouraud-vortex.ts) projects the title field into depth. The floor and banks use the moving triangles themselves for support and board tilt. The lower banks turn back towards the centre before the walls become vertical. The chase camera looks into the white core. The debug picker leaves out the edit pencil because a static capture would only preserve a single frame.
+
+The original 361 vertices and 696 triangles travel with the rider. The two colour layers share one draw, and the collision tree refits in place. A local Node benchmark of 11 warmed batches of 800 updates measured median CPU time of 0.17 ms per menu update and 0.26 ms per tunnel update including the refit. These timings exclude drawing and player simulation.
+
+[The focused check](../tools/test-gouraud-vortex.mjs) compares the starting colours and triangle indices with the menu, then verifies contact height and normal against the visible mesh throughout a run, a kilometre on the board, an ollie, a bank carve and a restart. The shared movement tuning stays unchanged.

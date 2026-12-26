@@ -1798,7 +1798,8 @@ export class UI {
         edit.blur();
       });
       item.appendChild(play);
-      item.appendChild(edit);
+      // Capturing this procedural tunnel would freeze one moving frame into a finite course.
+      if (entry.id !== "gouraud-vortex" || entry.data) item.appendChild(edit);
       this.levelRowEl.appendChild(item);
       this.levelRows.set(entry.id, play);
     });
