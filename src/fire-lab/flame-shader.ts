@@ -16,6 +16,21 @@ export function updatePhases(out:Float32Array,time:number,basin:boolean){
   }
 }
 
+// Translate the colour field upwards in travel time. These are the Y
+// coefficients after the axis permutations and rotations in fold(). Reduce
+// each phase on the CPU so a long play session retains sub-frame precision.
+const lift=2.06;
+const foldDrift=[
+  .8*5.3*lift+.91,-.36*5.3*lift-.27,.48*5.3*lift+.52,
+  .6*9.37*lift+.58,.48*9.37*lift+.58,-.64*9.37*lift+.58,
+  19.1*lift,0,0,
+  .8*39.1*lift,-.36*39.1*lift,.48*39.1*lift,
+  0,-79*lift,0,
+];
+export function updateFolds(out:Float32Array,time:number){
+  for(let i=0;i<foldDrift.length;i++)out[i]=(foldDrift[i]*time)%(2*Math.PI);
+}
+
 // Screen compositing uses premultiplied emission in the destination colour
 // space. This applies equally to the native back buffer and the LOOK target.
 const output=/* glsl */`
@@ -49,19 +64,13 @@ export const flameFragment=/* glsl */`
   #endif
   uniform highp uvec4 packets[${PARCELS}];
   uniform vec4 bounds[${PARCELS/GROUP}];
-  uniform vec3 inks[6];
+  uniform vec3 inks[3];
+  uniform vec2 grade;
+  uniform vec3 folds[5];
   flat varying vec3 eye;
   varying vec3 ray;
   varying float exitDepth;
   flat varying float layer;
-
-  vec3 paint(float temperature){
-    float a=clamp(temperature,0.,5.);
-    a=floor(a)+smoothstep(.32,.68,fract(a));
-    vec3 color=mix(inks[0],inks[1],clamp(a,0.,1.));
-    for(int i=1;i<5;i++)color=mix(color,inks[i+1],clamp(a-float(i),0.,1.));
-    return color;
-  }
 
   // Transverse modes at successively smaller scales. Each velocity
   // component is independent of its own coordinate in that band's basis.
@@ -87,19 +96,22 @@ export const flameFragment=/* glsl */`
   float travel(float y,float u0,float a){
     return 2.*y/(u0+sqrt(max(.08,u0*u0+2.*a*y)));
   }
-  vec3 currents(vec3 point,out float air){
-    float y=point.y;
+  float travelTime(float y){
     #ifdef BASIN
-    float tau=travel(y,.27,3.22);
+    return travel(y,.27,3.22);
+    #elif defined(BROAD)
+    return travel(y,.53,.86);
+    #elif defined(JET)
+    return travel(y,.69,.23);
+    #else
+    return travel(y,.53,.717);
+    #endif
+  }
+  vec3 currents(vec3 point,out float air){
+    float y=point.y,tau=travelTime(y);
+    #ifdef BASIN
     vec3 p=vec3(point.x,1.67*tau*.59,point.z)*1.23;
     #else
-    #ifdef BROAD
-    float tau=travel(y,.53,.86);
-    #elif defined(JET)
-    float tau=travel(y,.69,.23);
-    #else
-    float tau=travel(y,.53,.717);
-    #endif
     vec3 p=vec3(point.x,tau*.76,point.z);
     #endif
     vec3 delta=stir(p,0,air);
@@ -114,6 +126,66 @@ export const flameFragment=/* glsl */`
     #else
     return delta*(.086+.8*smoothstep(-.012,.137,y)+.35*smoothstep(.0,.27,y)+.505*smoothstep(.24,.62,y));
     #endif
+  }
+
+  // The five warped bands from the first procedural fire. They modulate
+  // emission inside the gas. Only the plume determines coverage and depth.
+  float fold(vec3 p,float scale){
+    vec3 q=vec3(scale*p.x,${lift}*travelTime(p.y),scale*p.z);
+    const mat3 spin=mat3(.0,.8,.6, -.8,.36,-.48, -.6,-.48,.64);
+    vec3 a=sin(spin*q*5.3+folds[0]);
+    vec3 b=sin(spin*(q.zxy*9.37+a.yzx*1.65)+folds[1]).yzx;
+    vec3 c=sin((spin*spin)*(q.yzx*19.1+a.zxy*3.22+b.zxy*1.62)+folds[2]).zxy;
+    vec3 d=sin(spin*(q*39.1+6.7*a+3.4*b+1.14*c)+folds[3]);
+    vec3 e=sin(q*79.+13.*a+6.*b+2.6*c+1.5*d+folds[4]);
+    float curl=.56*a.y+.64*b.y+.42*c.y+.219*d.y+.097*e.y;
+    float crease=abs(.63*a.x+.51*b.x+.29*c.z+.23*d.z);
+    return curl+.37*b.z+.53*c.x+.25*d.y-.83*(crease-.51);
+  }
+
+  vec3 paint(vec3 p,vec3 dir,float depth,float deviation,float density,float heat,float foot){
+    // Column thickness controls the warm body. Local heat can push it
+    // into the core. The basin has thinner tongues, while the jet keeps
+    // a bright streak in the thick gas well beyond the nozzle.
+    #ifdef BASIN
+    const float scale=3.5;
+    const float absorption=.66;
+    float column=1.-exp(-1.42*max(0.,density-.35));
+    float base=.021+(.49-.301*smoothstep(.10,.33,foot))*column+.334*(1.-exp(-1.40*heat));
+    #elif defined(JET)
+    const float scale=4.05;
+    const float absorption=.21;
+    float column=1.-exp(-.55*max(0.,density-.56));
+    float base=.042+(.61-.12*smoothstep(.42,.73,foot))*column+.148*(1.-exp(-1.05*heat));
+    #else
+    const float scale=2.78;
+    const float absorption=.34;
+    float column=1.-exp(-.40*max(0.,density-.41));
+    float base=.066+(.54-.19*smoothstep(-.035,.18,foot))*column+.318*(1.-exp(-.78*heat));
+    #endif
+
+    // Keep three sample sites anchored about closest approach. Weight
+    // them with a Gaussian fitted to the gas depth moments. Moving a
+    // single site with mean depth streaks when two sheets cross.
+    const float stepSize=.075;
+    vec3 wave=vec3(fold(p-dir*stepSize,scale),fold(p,scale),fold(p+dir*stepSize,scale));
+    vec3 r=(vec3(-stepSize,0.,stepSize)-clamp(.68*depth,-.09,.09))/clamp(deviation,.05,.09);
+    vec3 w=exp(-.5*r*r);
+    w/=dot(w,vec3(1.));
+    wave=mix(wave,vec3(dot(w,wave)),.31);
+
+    // Apply the first pass's continuous fringe, body and core ramps at
+    // each site before averaging in linear light. A thin layer of cooler
+    // gas tints the core most where it shows through the orange body.
+    vec3 t=grade.x*(base+(.12+.06*column)*wave);
+    vec3 body=smoothstep(.12,.46,t);
+    vec3 core=smoothstep(.406,.835,t);
+    w*=grade.y*(.49+.51*smoothstep(-.13,.51,t));
+    vec3 outer=w*(1.-core);
+    float hot=dot(w,core);
+    vec3 tint=clamp(4.5*inks[1],0.,1.);
+    vec3 glow=inks[2]*mix(vec3(1.),tint,absorption*(1.-hot));
+    return dot(outer,1.-body)*inks[0]+dot(outer,body)*inks[1]+hot*glow;
   }
 
   void main(){
@@ -166,8 +238,10 @@ export const flameFragment=/* glsl */`
     float dilution=smoothstep(.715,1.662,air);
     float loss=.754*dilution;
     density*=1.-loss;
-    energy*=max(0.,1.-.348*air)*(1.-loss);
-    energy*=smoothstep(-.032,.069,foot)*max(.1,1.+7.2*flow.y+3.6*flow.x);
+    // The returning air sculpts the outline. Let the rising parcels carry
+    // most of the light so the bright folds keep moving up through it.
+    float eddy=max(0.,1.-.348*air)*(1.-loss)*max(.1,1.+7.2*flow.y+3.6*flow.x);
+    energy*=smoothstep(-.032,.069,foot)*mix(eddy,1.,.84);
     float alpha=smoothstep(.191,.478,density)*smoothstep(-.008,.039,foot);
     #else
     float age=smoothstep(.05,.55,foot);
@@ -191,19 +265,16 @@ export const flameFragment=/* glsl */`
     gl_FragDepth=.5*(1.-projectionMatrix[2][2]+projectionMatrix[3][2]/eyeZ);
     // Uniform source approximation along the ray. Average the Beer
     // transmittance exp(-s) from zero to the column's optical depth.
-    // alpha already rejects empty columns. The inks set the exposure.
+    // alpha already rejects empty columns.
     #ifdef BASIN
     float opticalDepth=.118*density;
     #else
     float opticalDepth=.092*density;
     #endif
     energy*=1.18*(1.-exp(-opticalDepth))/opticalDepth;
-    #ifdef BASIN
-    float temperature=.36+1.66*smoothstep(.185,.68,density)+1.524*pow(energy/3.20,.792);
-    #else
-    float temperature=1.44*(1.-exp(-.486*max(0.,density-.71)))+3.99*pow(energy/3.03,.91);
-    #endif
-    gl_FragColor=vec4(paint(temperature),alpha);
+    // Only a fraction of the fine displacement reaches the interior.
+    vec3 site=point-.88*flow;
+    gl_FragColor=vec4(paint(site,dir,centreDepth,deviation,density,energy,foot),alpha);
     ${output}
     #ifdef JET
     // Match the two bright overlapping tongues at the outlet.
@@ -214,6 +285,7 @@ export const flameFragment=/* glsl */`
     gl_FragColor=1.-sqrt(max(vec4(0.),1.-gl_FragColor));
   }
 `;
+
 // A few incandescent flecks ride the updraft from the solid fuels. Each
 // lifetime has a new path, with zero emission at both ends. No particle
 // history is needed when the level clock is paused, reset or replayed.

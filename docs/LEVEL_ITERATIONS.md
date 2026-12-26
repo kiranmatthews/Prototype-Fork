@@ -20238,3 +20238,36 @@ errors.
 The [tunnel](../src/levels/gouraud-vortex.ts) uses the original unlit Gouraud material again. The moving colour bands and glow run across the ridges without extra highlights or shading from the slope. Boneman keeps his small contact shadow. The deeper facets, open walls, camera and movement are unchanged.
 
 In Chromium, a constant test colour stayed uniform across 864,000 sampled pixels on the floor and both walls. The [ride check](../tools/test-gouraud-vortex.mjs) passed a kilometre on the board, both wall climbs, ollies and restart.
+
+## 2026-12-26 — Ember Court, colour inside the flame
+
+**8 minutes 29 seconds from the follow-up brief to the first playable
+version** (20:43:25 to 20:51:54 UTC). Further work matched the first
+pass’s colours at different depths and viewing angles.
+
+The [Fire Lab](fire-sprite-lab/README.md#colour-inside-the-flames) keeps
+the buoyant simulation from `546f6a895`. The shader now paints the gas
+with the continuous colour ramps and warped waves from `b904b63e3`.
+The folds rise with the gas and stretch as it accelerates. When flames
+cross, their depth and thickness determine how much of each fold shows.
+
+Over 192 torch frames and 200 basin frames, the hot area and bright core
+both came within 1.1 percentage points of the first pass. The
+[comparison tool](../tools/fire-sprite-lab/measure-flow.mjs) checks those
+colours, banding and silhouette motion separately. The mean visible area
+of all three measured burners stayed within 2% of the archived V5 motion
+reference.
+
+Across 192 views of the eight studies, every pixel’s alpha matched the
+previous simulation, including views with a solid plane cutting through
+the gas. At each sample the parcel data, eddy phases, coal heat and cast
+light also matched. The heat checks and 32 blending checks in the native
+and HDR buffers passed.
+
+The production build and release size checks passed. At MAX/native,
+switching off the lights changed both Bone Man and his surroundings at
+the torch, hearth and basin. Switching off refraction changed the view
+behind the flames. The interior of the character stayed clear in all
+three poses. The game opened from the lab link and passed walking,
+jumping, basin collision, pause, CRT with vertex lighting, checkpoint
+respawn and finish checks without console or WebGL errors.

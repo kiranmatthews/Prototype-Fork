@@ -30,7 +30,15 @@ Each parcel stretches along its trajectory while conserving volume. [The shader]
 
 At closest approach in the ellipsoid's coordinates, let `w = max(0, 1 − distance²)`. Integrating the kernel gives a column proportional to `w³` times the stretch along the ray. The variance about the chord centre is the squared half-length of the chord divided by eight. The shader adds these contributions before shading, so overlapping parcels form continuous tongues. For optical depth `τ`, the mean transmission of a uniformly emitting column is `(1 − exp(−τ)) / τ`. This limits the brightness of thick folds.
 
-Two depth tests per ray, at the mean plus and minus one standard deviation, let a bowl rim, log or character pass through the fire. The depths approximate the distribution of gas. Each contributes `1 − sqrt(1 − C)` for premultiplied colour `C`, so screen blending the two gives the original colour. The six swatches and hue shifts follow the archived material.
+Two depth tests per ray, at the mean plus and minus one standard deviation, let a bowl rim, log or character pass through the fire. The depths approximate the distribution of gas. Each contributes `1 − sqrt(1 − C)` for premultiplied colour `C`, so screen blending the two gives the original colour.
+
+### Colour inside the flames
+
+The plume sets coverage and depth before the shader paints the gas. Each burner uses the fringe, body and core colours of the first procedural study. For the torch and basin these are red, orange and ivory. The colours blend continuously in linear light. The burner’s `grade` controls the temperature range and brightness of this paint independently of the heat and light cast into the court.
+
+Five bands of warped waves fold the colours together. Their vertical coordinate measures travel time in the local flow, including along the horizontal jet. The same change in travel time covers more distance higher up the plume, so the folds stretch as the gas accelerates. The CPU wraps each wave phase before sending it to the GPU to preserve fine motion after long play sessions.
+
+Where two tongues cross, a colour sample at the mean depth alone can jump between them, drawing thin stripes. Instead, the shader evaluates the folds at three fixed offsets along the ray around its closest approach to the plume. The mean and spread of gas depth control the weights of those samples. Column density and heat set the underlying colour at each point. A cooler layer tints the brightest folds towards the body colour. This takes place in the existing draw, with no extra texture or render target.
 
 The existing heat pass refracts the scenery before the gas and sparks are drawn. Integrated emission modulates the six permanent lights and two nearby lights. The latter fade out before switching between the lantern, hearth and perimeter torches. Heat at the base of the flames lights the [cracks in the coals](../../src/fire-lab/coal-glow.ts) in both bowls, the altar and the hearth. The cracks stay anchored to the underlying geometry as the gas moves.
 
@@ -42,7 +50,7 @@ For a visual check, walk around the basin to see the changing overlap of the fla
 
 ### Comparing motion with the source material
 
-With `npm run dev` running, use `node tools/fire-sprite-lab/measure-flow.mjs http://127.0.0.1:5173/`. This optional Chromium check is the only step here that loads the archived sheets. It renders both materials at the same scale and playback cadence, with no lighting or post effects. For the broad source, it isolates the middle burner of the altar and removes its hue shift. It also draws an opaque wall behind, through and in front of the simulated gas. Three views of the bare hearth check for flicker where the glowing cracks meet the coal surface.
+With `npm run dev` running, use `node tools/fire-sprite-lab/measure-flow.mjs http://127.0.0.1:5173/`. This optional Chromium check is the only step here that loads the archived sheets. It renders both materials at the same scale and playback cadence, with no lighting or post effects. For the broad source, it isolates the middle burner of the altar and applies the torch's spectrum and grade. It also checks that turning gas brightness down to zero preserves the alpha channel pixel for pixel, then draws an opaque wall behind, through and in front of the simulated gas. Three views of the bare hearth check for flicker where the glowing cracks meet the coal surface.
 
 One burner length is 256 pixels at the fuel source. Area is in squared burner lengths. Height is the median position of the highest row at least four pixels wide. In 8-bit sRGB over black, the silhouette includes pixels with red above 115. The hot region and core are the fractions of the silhouette with green above 148 and 218 respectively.
 
@@ -50,29 +58,31 @@ Turnover is the total number of pixels changing silhouette membership divided by
 
 **Rise** tracks the apparent upward motion of bright features in burner lengths per second. The test sums `0.4R + 0.6G` across groups of four adjacent columns and subtracts each location’s average over time. Between 15% and 55% of the burner length it finds the vertical shift that best aligns these fluctuations across consecutive frames, interpolating the peak to subpixel precision. **Coherence** is the normalised correlation at that peak. A value near one means the pattern is carried almost intact to the next frame. Both measures describe the rendered light. The individual gas parcels have a range of velocities.
 
-The check flags downward or absent motion and substantial differences in area (8%), typical height (10%), hot fraction or turnover (three percentage points each). Review the rise, coherence and flicker values alongside the animated result. An outline can move quickly while the bright centre barely moves.
+The motion check flags downward or absent motion and compares area, typical height and turnover with V5. The respective tolerances are 8%, 10% and three percentage points. Review the rise, coherence and flicker values alongside the animated result. An outline can move quickly while the bright centre barely moves.
+
+The colour targets come from the first procedural pass (`b904b63e3`) sampled at the same times. Its hot region and core covered 31.6% and 11.2% of the torch, and 33.9% and 9.4% of the basin. Allow three percentage points for the hot region and 2.5 for the core. The isolated broad inlet uses the torch targets. To catch banding, `peakShade` measures the share of the silhouette at the most common green value. It should stay under 5%.
 
 The December 26 comparison sampled the middle of each frame for one complete V5 cycle per source and at least four seconds of live motion. Values are rounded from Chromium with software WebGL2. The samples measure appearance and motion, independent of rendering throughput.
 
 | Burner | Source | Frames | Hz | Area | Height | Hot region | Core |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Torch | V5 | 64 | 48 | 0.1619 | 0.7305 | 25.68% | 16.01% |
-| Torch | Simulation | 192 | 48 | 0.1626 | 0.7188 | 25.79% | 15.83% |
+| Torch | Simulation | 192 | 48 | 0.1611 | 0.7188 | 31.85% | 10.88% |
 | Broad | V5 | 64 | 48 | 0.2076 | 0.8438 | 22.02% | 14.48% |
-| Broad | Simulation | 192 | 48 | 0.2062 | 0.8672 | 22.14% | 14.41% |
+| Broad | Simulation | 192 | 48 | 0.2039 | 0.8633 | 29.31% | 11.52% |
 | Basin | V5 | 200 | 30 | 0.1122 | 0.4961 | 21.47% | 0.44% |
-| Basin | Simulation | 200 | 30 | 0.1124 | 0.5000 | 21.46% | 0.61% |
+| Basin | Simulation | 200 | 30 | 0.1101 | 0.4961 | 32.88% | 10.38% |
 
 | Burner | Source | Turnover | Variation | Flicker | Rise | Coherence |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Torch | V5 | 13.53% | 5.49% | 2.50% | 0.7741 | 0.9679 |
-| Torch | Simulation | 12.97% | 9.83% | 2.63% | 0.8522 | 0.9778 |
+| Torch | Simulation | 13.00% | 16.33% | 2.81% | 0.8620 | 0.9860 |
 | Broad | V5 | 11.53% | 10.96% | 4.00% | 0.9037 | 0.9714 |
-| Broad | Simulation | 10.81% | 8.38% | 2.17% | 0.9094 | 0.9827 |
+| Broad | Simulation | 10.87% | 18.19% | 2.30% | 0.9321 | 0.9896 |
 | Basin | V5 | 23.89% | 13.85% | 9.20% | 0.4938 | 0.5457 |
-| Basin | Simulation | 24.81% | 14.62% | 8.22% | 0.4735 | 0.6181 |
+| Basin | Simulation | 25.07% | 16.55% | 6.36% | 0.4376 | 0.6681 |
 
-In these samples the mean flame areas differ from V5 by less than 1%. The torch’s bright area swells and contracts more, the broad flame flickers less and the basin holds its shape a little longer as it rises. This is a single viewing angle and the live sequences keep changing beyond the sample. Check the motion from several angles in the court before tuning further.
+In these samples the mean flame areas differ from V5 by less than 2%. The torch and basin are within 1.1 percentage points of the first procedural pass for both the hot region and the core. The torch’s bright area swells and contracts more than in V5. The broad flame flickers less and the basin holds its shape a little longer as it rises. These measurements use a single viewing angle. The red threshold is sensitive to shading, so use the alpha channel to check for actual changes to the outline.
 
 ## Archived V5 source comparison
 

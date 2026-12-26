@@ -60,8 +60,10 @@ try{
     const fire=new ProceduralFire(arrangement,i+1);
     fire.update(1.25);
     const initial=samples(fire),light=fire.lightScale;
-    const phases=()=>fire.children[0].material.uniforms.phases.value.slice();
-    const waves=phases();
+    const phases=key=>fire.children.filter(mesh=>mesh.isInstancedMesh)
+      .map(mesh=>mesh.material.uniforms[key].value.slice());
+    const waves=phases('phases'),folds=phases('folds');
+    if(folds.length>1)assert.notDeepEqual(folds[0],folds[1],'adjacent plumes have distinct folds');
     const coals=fire.coals?.slice();
     assert.equal(!!coals,['bonfire','wall','embers','vortex'].includes(arrangement));
     if(coals){
@@ -88,12 +90,14 @@ try{
     fire.update(1.42);assert.notDeepEqual(samples(fire),initial);
     if(coals)assert.notDeepEqual(fire.coals,coals,'coal heat follows the moving gas');
     fire.update(24*3600);
-    const late=phases();
-    assert.ok(late.every(v=>Math.abs(v)<=2*Math.PI));
+    const late=phases('phases'),lateFolds=phases('folds');
+    for(const band of [...late,...lateFolds])assert.ok(band.every(v=>Math.abs(v)<=2*Math.PI));
     fire.update(24*3600+1/144);
-    assert.notDeepEqual(phases(),late,'small eddies still move after 24 hours');
+    assert.notDeepEqual(phases('phases'),late,'small eddies still move after 24 hours');
+    assert.notDeepEqual(phases('folds'),lateFolds,'colour still moves after 24 hours');
     fire.update(1.25);assert.deepEqual(samples(fire),initial,'clock replay reproduces the same heat');
-    assert.deepEqual(phases(),waves,'eddy phase follows the level clock');
+    assert.deepEqual(phases('phases'),waves,'eddy phase follows the level clock');
+    assert.deepEqual(phases('folds'),folds,'colour folds follow the level clock');
     assert.deepEqual(fire.coals,coals,'fuel surface follows the level clock');
     assert.equal(fire.lightScale,light,'cast light follows the same clock');
     const resources=fire.children.flatMap(mesh=>mesh.isInstancedMesh

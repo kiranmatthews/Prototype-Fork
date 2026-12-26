@@ -27,7 +27,7 @@ try {
     const { EXHIBITS } = await import('/src/fire-lab/exhibits.ts');
     const base = '/fire-sprites/v5/';
     const cycles = await (await fetch(base + 'cycles.json')).json();
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     const gl = renderer.getContext();
     const rows = [];
     // The outline can change at the right rate even if nothing rises.
@@ -79,8 +79,8 @@ try {
       const camera = new THREE.PerspectiveCamera(2 * Math.atan(h / (14 * scale)) * 180 / Math.PI, w / h, .025, 140);
       for (const archive of [true, false]) {
         const scene = new THREE.Scene();
-        // Isolate one broad inlet. Compare it at the same size and hue as a
-        // single source drawing, free of overlap from the rest of the altar.
+        // Isolate one broad inlet and give it the torch's spectrum. This
+        // compares the burners without the altar's yellow tint or overlap.
         const single = broad ? { ...spec, arrangement: 'torch', hue: 0 } : spec;
         const fire = archive ? new SpriteFire({ ...cycle, textures }, single) : new ProceduralFire(spec.arrangement, index + 1);
         let baseY = fire.children[0].position.y;
@@ -89,7 +89,10 @@ try {
           for (const child of fire.children) child.visible = child === centre;
           centre.position.set(0, 0, 0);
           centre.scale.multiplyScalar(length / centre.scale.y);
-          for (const ink of fire.uniforms.inks.value) ink.offsetHSL(-spec.hue, 0, 0);
+          const torch = new ProceduralFire('torch', 1);
+          fire.uniforms.inks.value = torch.uniforms.inks.value;
+          fire.uniforms.grade.value.copy(torch.uniforms.grade.value);
+          torch.dispose();
           baseY = 0;
         }
         scene.add(fire);
@@ -103,6 +106,7 @@ try {
         // least four seconds to sample successive independent releases.
         const frames = archive ? cycle.frameCount : Math.max(cycle.frameCount, cycle.fps * 4);
         const heights = [], hotCounts = [], light = [], last = new Uint8Array(w * h);
+        const shades = new Uint32Array(256);
         let area = 0, hot = 0, core = 0, union = 0, changes = 0;
         for (let i = 0; i < frames; i++) {
           // Sample inside each frame. At the exact boundary, floor(t * fps)
@@ -121,8 +125,10 @@ try {
               const on = Number(pixels[4 * j] > 115);
               if (on) {
                 count++;
-                hot += Number(pixels[4 * j + 1] > 148);
-                core += Number(pixels[4 * j + 1] > 218);
+                const green = pixels[4 * j + 1];
+                shades[green]++;
+                hot += Number(green > 148);
+                core += Number(green > 218);
               }
               if (i) {
                 union += on | last[j];
@@ -145,11 +151,21 @@ try {
         rows.push({
           fire: broad ? 'broad' : spec.arrangement, source: archive ? 'V5' : 'live', fps: cycle.fps, frames,
           area: area / frames / scale ** 2, height: heights[Math.floor(frames / 2)],
-          hot: hot / area, core: core / area, turnover: changes / union,
+          hot: hot / area, core: core / area, peakShade: Math.max(...shades) / area, turnover: changes / union,
           variation: Math.sqrt(variance) / mean, flicker: Math.sqrt(steps / (frames - 1)) / mean,
           ...track(light, w / 4, scale, cycle.fps),
         });
         if (!archive) {
+          // A colour change must never carve holes in the plume. Turn off
+          // the gas emission at the same instant and read the actual alpha.
+          const lit = pixels.slice();
+          const grade = fire.uniforms.grade.value, brightness = grade.y;
+          grade.y = 0;
+          draw();
+          grade.y = brightness;
+          if (!lit.some((v, i) => i % 4 === 3 && v > 0 && v < 255)) throw Error('Missing partial coverage');
+          if (!lit.some((v, i) => i % 4 === 0 && v > 115 && !pixels[i])) throw Error('Gas did not dim');
+          if (lit.some((v, i) => i % 4 === 3 && v !== pixels[i])) throw Error(spec.name + ' shading changed coverage');
           // A solid wall through the volume must leave some gas in front.
           const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ color: 0 }));
           scene.add(wall);
@@ -212,8 +228,13 @@ try {
       const ref = results.find(item => item.fire === row.fire && item.source === 'V5');
       assert.ok(Math.abs(row.area / ref.area - 1) < .08, row.fire + ' visible area');
       assert.ok(Math.abs(row.height / ref.height - 1) < .10, row.fire + ' typical height');
-      assert.ok(Math.abs(row.hot - ref.hot) < .03, row.fire + ' hot fraction');
       assert.ok(Math.abs(row.turnover - ref.turnover) < .03, row.fire + ' contour motion');
+      // The motion reference is V5. For the shading reference use the
+      // first procedural pass (b904b63e3) at these same sample times.
+      const [hot, core] = row.fire === 'bonfire' ? [.339, .094] : [.316, .112];
+      assert.ok(Math.abs(row.hot - hot) < .03, row.fire + ' hot fraction');
+      assert.ok(Math.abs(row.core - core) < .025, row.fire + ' luminous core');
+      assert.ok(row.peakShade < .05, row.fire + ' continuous shading');
     }
   }
 } finally {
