@@ -12,6 +12,7 @@ Walk slowly over a dangerous edge. The nearer shoe braces, the trailing foot tak
 | Moving along the lip, backing away, turning around or gliding on ice | Keep the locomotion animation. A grounded warning can ease out while the next stride starts. |
 | Steering sideways after a save | A sideways input above 0.35 with at most 0.35 outwards keeps the part of the step along the lip. Running out of floor at the next corner ends that support. |
 | A step within 80 cm, a seam up to 20 cm across, a wall in front of the drop, or equal exposure on opposite sides of a beam | Skip the standing warning. An overhead slab beyond the lip cannot hide the drop. |
+| Narrow strip with one edge closer | Shorten the backward step. When the strip is shorter across than a shoe, turn both feet along its length. Let the shoulders turn while the eyes follow the drop. |
 | Convex corner or slope | Make room for the outer edges of both shoes, including when one foot reaches a second edge first. Match the soles to the support plane and solve the uphill leg separately. The slanted end of a ramp is outside its standing surface. |
 | Slow step over a void, pit, lethal water or hazardous floor | Stop below the catch speed, normally 6 m/s. Count only the stick component pointing over the lip, above 0.35. Releasing or turning cancels the count. |
 | Ordinary lower landing, wet floor within the 12 cm water tolerance, or swimmable pool | Allow the descent, even when the lower floor is beyond the normal ground ray. |
@@ -56,6 +57,7 @@ The comparison used the same starting points and inputs at 60 Hz.
 | Test | Before | After |
 | --- | --- | --- |
 | Look down at rest | Both heels stayed high and the feet stood in one row. | The nearer foot braces while the rear shoe steps back and turns out. Both soles settle against the floor. |
+| Catch on a 48 cm strip | The back of the trailing shoe could sit 33 cm beyond the other edge. | The turned shoes have about 2 cm of space at both ends on the default character. |
 | Charge a jump at a corner | The neutral stance could place a shoe over the adjacent edge. | Both shoes keep their places, including at a corner where the second face is outside the first probe ring. |
 | Jump before the initial idle settles | The charge could leave a shoe about 7 cm above the ground. | The charge uses the places where the feet braced, even without a recorded idle. |
 | Redraw an interrupted look in the same simulation tick | The hands could advance one frame during a collision redraw. | The handoff clock stays on the frame being drawn. |
@@ -72,6 +74,7 @@ The [gameplay checks](../tools/teeter-gameplay.mjs) play the default animation s
 
 - A save lasts 15 ticks at 60 Hz across four approach speeds. A light outward press cannot build running speed against the lip. Steering sideways for 70 ticks moves along it. The same checks on a platform turned 27° cover both directions, a release and running past the next corner.
 - A rotating support carries the player for two seconds, through a save and a hold. Four more starting angles test a stop on the triangle boundary. Removing the support starts a fall. A separate walk-off catches a moving ledge and measures both glove sockets against its motion.
+- The compact stance checks cover strips 25, 32, 48 and 60 cm across. They measure the whole outline of both shoes during a look or a save, then during charge. A separate check leaves the player free to walk along the centre of a beam.
 - On a slope, a ramp crest, a square corner and an offset corner, both heels stay down and every sole vertex stays inside the platform during a settled look. The charge checks measure toe travel and sole height, including on the ramp crest. Wider hips, longer legs, larger shoes and a smaller body test the fit on an offset corner. Other checks interrupt a save with a charge or a crouch before the rear foot lands and redraw the charge, takeoff, crouch and spin with zero elapsed time. The landing controls both feet on contact. Crouch, spin, skid, grab release, recovery, preview, results, map, death and respawn clear or defer the pose.
 - An input recording reproduces position, state, variant, blend weight and pressure frame by frame. The same inputs with geometry policy 12 retain the old sliding velocity.
 

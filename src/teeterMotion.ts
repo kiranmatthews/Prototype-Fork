@@ -126,17 +126,34 @@ export function sampleBoardTeeterMotion(time: number, weight: number, forward: n
   };
 }
 
+/** How much standing room is there between this lip and another
+ * behind the rider? A normal platform only needs one extra sample. */
+export function teeterDepth({ x, z }: { x: number; z: number }, span: number, supported: Support) {
+  if (supported(-x * span, -z * span)) return Infinity;
+  const extent = (direction: number) => {
+    let lo = 0, hi = span;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      if (supported(direction * x * mid, direction * z * mid)) lo = mid; else hi = mid;
+    }
+    return lo;
+  };
+  return extent(-1) + extent(1);
+}
+
 /** Fit the front of a pair of shoes in the local frame of the lip.
  * At an offset corner the nearest edge can point straight ahead with a
  * second face just outside the first probe ring. Sliding away from that
  * face keeps both feet on top without changing the direction of input. */
-export function teeterFooting(edge: { x: number; z: number }, halfWidth: number, supported: Support) {
+export function teeterFooting(edge: { x: number; z: number }, halfWidth: number, supported: Support, shoeDepth = 0) {
   const { x, z } = edge;
   const floor = (ahead: number, side: number) => supported(x * ahead + z * side, z * ahead - x * side);
   // Leave 15 mm beside the actual widest part of the pair. A 45°
   // corner can use the full half-width behind the contact point.
   const width = halfWidth + .015;
   let lo = -width, hi = .35, side = 0;
+  // On a beam the far side can be closer than one shoe span.
+  if (!floor(lo, 0)) lo = 0;
   const plus = floor(lo, width), minus = floor(lo, -width);
   if (plus !== minus) {
     const sign = plus ? 1 : -1;
@@ -155,7 +172,18 @@ export function teeterFooting(edge: { x: number; z: number }, halfWidth: number,
     if (floor(mid, side - width) && floor(mid, side + width)) lo = mid;
     else hi = mid;
   }
-  return { ahead: lo - .025, side };
+  let inset = .025;
+  if (shoeDepth > 0 && !floor(lo - shoeDepth - inset, side)) {
+    // On a strip barely wider than a turned shoe share the remaining
+    // space between the heels and toes, even if only a few mm remain.
+    let a = 0, b = shoeDepth + inset;
+    for (let i = 0; i < 8; i++) {
+      const mid = (a + b) / 2;
+      if (floor(lo - mid, side)) a = mid; else b = mid;
+    }
+    inset = (a - shoeDepth) / 2;
+  }
+  return { ahead: lo - inset, side };
 }
 
 /** Fit the two ends of each exposed arc, including one around angle zero. */

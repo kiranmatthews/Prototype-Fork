@@ -17,7 +17,7 @@ import { SPEED_PAD_GREEN } from './speedPadVisual';
 import type { LoopCameraFrame, LoopFallCameraFrame } from './loopCamera';
 import { LOOP_TURN, loopAngleAt, loopContactPressure, sampleLoop, stepLoopMotion, type LoopForces, type LoopShape } from './loopRide';
 import { SIDE_LOOP_LANES, SideLoop, sideLoopsOf, type SideLane } from './sideLoop';
-import { sampleTeeterMotion, sampleBoardTeeterMotion, probeTeeterEdge, probeBoardTeeterEdge, teeterFooting, type FootTeeter } from './teeterMotion';
+import { sampleTeeterMotion, sampleBoardTeeterMotion, probeTeeterEdge, probeBoardTeeterEdge, teeterFooting, teeterDepth, type FootTeeter } from './teeterMotion';
 import { LandingIndicator } from './landingIndicator';
 import { sampleWallPlantMotion, sampleWallPlantLeap, wallPlantPushLag, wallPlantPushProgress, WALL_PLANT_CROUCH,
   WALL_PLANT_LEAN, WALL_PLANT_LEAP_SECONDS, WALL_PLANT_PEEL_FROM, WALL_PLANT_PEEL_SECONDS, WALL_PLANT_PERCH, WALL_PLANT_PUSH_SECONDS,
@@ -328,6 +328,7 @@ import {
 } from './character/meshyShorts';
 import { ClothWind } from './character/clothWind';
 import {
+  PROCEDURAL_FOOTWEAR_CONTACT,
   PROCEDURAL_FOOTWEAR_SCHEMA_VERSION,
   PROCEDURAL_FOOTWEAR_STYLE_ID,
   createProceduralFootwear,
@@ -11666,9 +11667,9 @@ export class Player {
 
   /** Use the real sole span of this pose, including any authored changes
    * to the rider's proportions. This offset only affects presentation. */
-  private fitBrinkFeet(level: Level, hit: GroundHit, edge: { x: number; z: number }, halfWidth: number) {
-    return this.sampleBrinkFloor(level, hit, Math.max(.8, 2.3 * (halfWidth + .02)),
-      supported => teeterFooting(edge, halfWidth, supported));
+  private fitBrinkFeet(level: Level, hit: GroundHit, edge: { x: number; z: number }, halfWidth: number, shoeDepth: number) {
+    return this.sampleBrinkFloor(level, hit, Math.max(.8, 2.3 * (halfWidth + .02), shoeDepth + halfWidth + .06),
+      supported => teeterFooting(edge, halfWidth, supported, shoeDepth));
   }
 
   private sampleBrinkFloor<T>(level: Level, hit: GroundHit, radius: number,
@@ -31899,7 +31900,7 @@ export class Player {
   /** The front shoe stays at the lip. The other steps back and turns out
    * once. Move the pelvis over these marks, solving both legs in the
    * unscaled rig, so swaying or taking a breath cannot slide a shoe. */
-  private plantBrinkStance(motion: ReturnType<typeof sampleTeeterMotion>): void {
+  private plantBrinkStance(motion: ReturnType<typeof sampleTeeterMotion>, supported: (x: number, z: number) => boolean): void {
     if (!this.legs || !this.riderG?.parent || !this.legR || !this.legL ||
         !this.kneeR || !this.kneeL || !this.ankleR || !this.ankleL ||
         !this.groundHit || this.proceduralFootwear.length !== 2) return;
@@ -31915,6 +31916,24 @@ export class Player {
     const length = Math.min(
       Math.abs(this.kneeR.position.y) + Math.abs(this.ankleR.position.y),
       Math.abs(this.kneeL.position.y) + Math.abs(this.ankleL.position.y));
+    // Shorten the step where a second edge lies behind the heels.
+    // Both the rounded ends and the shaft of a sole span half its
+    // length. Turn both shoes along a beam until the projected length
+    // fits, spreading the ankles so the two shoes stay apart.
+    const scale = _plantO.setFromMatrixColumn(this.legs.matrixWorld, 2).length() || 1;
+    const sole = (PROCEDURAL_FOOTWEAR_CONTACT.toeZ - PROCEDURAL_FOOTWEAR_CONTACT.heelZ) * this.ankleR.scale.z;
+    const span = (sole + .37 * length) * scale + .05;
+    const depth = teeterDepth(this.teeterDirection, span, supported);
+    const room = (depth - .04) / scale;
+    const stagger = Math.min(length * motion.stagger, Math.max(0, room - sole));
+    const narrow = 1 - THREE.MathUtils.smoothstep(room / sole, 1, 1.23);
+    const pivot = Math.acos(THREE.MathUtils.clamp(2 * room / sole - 1, 0, 1));
+    const minSpread = .54 * sole * Math.sin(pivot);
+    const yaw = Math.max(.16, pivot) * this.teeterLead;
+    // Let the shoulders follow the turn while the eyes stay on the drop.
+    const twist = .25 * pivot * this.teeterLead * w;
+    if (this.spineG) this.spineG.rotation.y += twist;
+    if (this.headM) this.headM.rotation.y -= twist;
     const hipY = (this.legR.position.y + this.legL.position.y) / 2;
     const legs = [
       [this.legL, this.kneeL, this.ankleL, this.hipBaseL, -1],
@@ -31927,18 +31946,20 @@ export class Player {
       const front = sign === this.teeterLead;
       // The appearance layer already set the hip span. Solve from those
       // joints without rewriting their positions or reapplying hip width.
-      const x = base.x * this.characterProportions.hipWidth + length * (.046 * sign - motion.hipAside);
-      const z = length * ((front ? .5 : -.5) * motion.stagger - motion.hipForward);
-      const lift = front ? 0 : length * motion.rearLift;
+      const spread = Math.abs(base.x) * this.characterProportions.hipWidth + length * .046;
+      const x = sign * Math.max(spread, minSpread) - length * motion.hipAside;
+      const z = (front ? .5 : -.5) * stagger - length * motion.hipForward;
+      const lift = front ? 0 : length * motion.rearLift * (1 - .6 * narrow);
       const offset = (x * up.x + z * up.z) / Math.max(.25, up.y) - lift + leg.position.y - hipY;
       const dx = x - leg.position.x, dz = z - leg.position.z;
       const reach = .984 * (Math.abs(knee.position.y) + Math.abs(ankle.position.y));
       height = Math.min(height, Math.sqrt(Math.max(0, reach * reach - dx * dx - dz * dz)) - offset);
       // Bend the knee towards its own toes, then roll the entire chain
       // sideways about the hip. The ankle undoes both turns at the sole.
-      const turn = sign * (front ? .07 : .29);
+      const turnout = THREE.MathUtils.lerp(sign * (front ? .07 : .29), yaw, narrow);
+      const turn = THREE.MathUtils.clamp(turnout, -.86, .86);
       const c = Math.cos(turn), s = Math.sin(turn);
-      return { turn, offset, across: dx * c - dz * s, ahead: dx * s + dz * c };
+      return { turn, turnout, offset, across: dx * c - dz * s, ahead: dx * s + dz * c };
     });
     this.brinkBraced = this.teetering;
     for (const [i, [leg, knee, ankle]] of legs.entries()) {
@@ -31949,7 +31970,7 @@ export class Player {
       const bend = _soleTo.setFromEuler(TEETER_ANGLE.set(pose.kneeFlex, 0, 0));
       leg.quaternion.slerp(hip, w);
       knee.quaternion.slerp(bend, w);
-      const turnout = _lowStep.setFromAxisAngle(_soleUp, turn);
+      const turnout = _lowStep.setFromAxisAngle(_soleUp, marks[i].turnout);
       TEETER_TURN.multiplyQuaternions(hip, bend).invert().multiply(flat).multiply(turnout);
       ankle.quaternion.slerp(TEETER_TURN, w);
 
@@ -31965,7 +31986,7 @@ export class Player {
         this.bodyTurn(this.legs, mark.turn).multiply(flat).multiply(turnout);
       }
     }
-    this.seatTeeter(w, true);
+    this.seatTeeter(w, supported);
   }
 
   /** A charge, crouch or turn owns its clip, but the new stance can
@@ -31991,9 +32012,10 @@ export class Player {
     if (edge && hit && this.runLevel && edge.x * this.teeterDirection.x + edge.z * this.teeterDirection.z > .5) {
       // During a spin use the swept radius, avoiding a bob twice a turn.
       const walking = hint === 'player.run' || hint === 'player.crawl', turn = hint === 'player.spin';
-      const { toeAdvance, middle, halfWidth, radius } = this.teeterContacts(edge, null);
-      const room = this.fitBrinkFeet(this.runLevel, hit, edge, turn ? radius : halfWidth);
-      const shift = Math.max(0, (turn ? radius : toeAdvance) - room.ahead);
+      const { toeAdvance, middle, halfWidth, radius, shoeDepth } = this.teeterContacts(edge, null);
+      const room = this.fitBrinkFeet(this.runLevel, hit, edge, turn ? radius : halfWidth, turn ? 2 * radius : shoeDepth);
+      const excess = (turn ? radius : toeAdvance) - room.ahead;
+      const shift = this.brinkBraced ? excess : Math.max(0, excess);
       const side = room.side - (walking || turn ? 0 : middle);
       const target = _plantV.set(-edge.x * shift + edge.z * side, 0, -edge.z * shift - edge.x * side);
       // A reversal can interrupt the very first frame of a look. Avoid
@@ -32044,14 +32066,14 @@ export class Player {
       knee.rotation.set(blend(knee.rotation.x, pose.kneeFlex), knee.rotation.y*(1-w), knee.rotation.z*(1-w));
       ankle.rotation.set(blend(ankle.rotation.x, pose.anklePitch), ankle.rotation.y*(1-w), ankle.rotation.z*(1-w));
     }
-    this.seatTeeter(w, false);
+    this.seatTeeter(w);
   }
 
   /** Measure the actual sole meshes relative to the floor or the grip plane. */
   private teeterContacts({ x, z }: { x: number; z: number }, deck: THREE.Object3D | null) {
     const normal = this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
     if (deck) { deck.updateWorldMatrix(true, false); _plantInv.copy(deck.matrixWorld).invert(); }
-    let clearance = Infinity, toeAdvance = -Infinity, lowSide = Infinity, highSide = -Infinity, radiusSq = 0;
+    let clearance = Infinity, toeAdvance = -Infinity, rear = Infinity, lowSide = Infinity, highSide = -Infinity, radiusSq = 0;
     for (const { sole } of this.proceduralFootwear) {
       sole.updateWorldMatrix(true, false);
       const points = sole.geometry.getAttribute('position');
@@ -32060,7 +32082,8 @@ export class Player {
         if (!deck) {
           const dx = _plantV.x - this.pos.x, dz = _plantV.z - this.pos.z;
           radiusSq = Math.max(radiusSq, dx*dx + dz*dz);
-          toeAdvance = Math.max(toeAdvance, dx*x + dz*z);
+          const ahead = dx*x + dz*z;
+          toeAdvance = Math.max(toeAdvance, ahead); rear = Math.min(rear, ahead);
           const side = dx*z - dz*x;
           lowSide = Math.min(lowSide, side); highSide = Math.max(highSide, side);
         }
@@ -32069,14 +32092,15 @@ export class Player {
         clearance = Math.min(clearance, height);
       }
     }
-    return { clearance, toeAdvance, radius: Math.sqrt(radiusSq),
+    return { clearance, toeAdvance, shoeDepth: deck ? 0 : toeAdvance - rear, radius: Math.sqrt(radiusSq),
       middle: deck ? 0 : .5 * (lowSide + highSide), halfWidth: deck ? 0 : .5 * (highSide - lowSide) };
   }
 
-  private seatTeeter(w: number, onFoot: boolean): void {
+  private seatTeeter(w: number, supported?: (x: number, z: number) => boolean): void {
+    const onFoot = !!supported;
     const normal = this.groundHit?.normal ?? THREE.Object3D.DEFAULT_UP;
     const deck = this.freeSkate && this.boardG?.visible ? this.boardG : null;
-    const { clearance, toeAdvance, middle, halfWidth } = this.teeterContacts(this.teeterDirection, deck);
+    const { clearance, toeAdvance, middle, halfWidth, shoeDepth } = this.teeterContacts(this.teeterDirection, deck);
     if (!Number.isFinite(clearance)) return;
     // The incoming leg blend is nonlinear. Seat its actual lowest point,
     // including halfway through the knee bend. Let the departing stride
@@ -32090,9 +32114,7 @@ export class Player {
     if (!deck && Number.isFinite(toeAdvance)) {
       // Locate the actual front of the shoe, including its outward turn.
       // On foot the measured room can be negative at a convex corner.
-      if (onFoot && this.teetering && this.runLevel && this.groundHit) {
-        this.teeterRoom = this.fitBrinkFeet(this.runLevel, this.groundHit, this.teeterDirection, halfWidth);
-      }
+      if (supported && this.teetering) this.teeterRoom = teeterFooting(this.teeterDirection, halfWidth, supported, shoeDepth);
       const advance = toeAdvance - (onFoot ? this.teeterRoom.ahead : 0);
       const centre = onFoot ? middle - this.teeterRoom.side : 0;
       _plantC.x -= (this.teeterDirection.x * advance + this.teeterDirection.z * centre) * w;
@@ -33324,7 +33346,9 @@ export class Player {
       // has no shortest way back to flat, so it is left alone until the pose
       // has brought it most of the way round.
       this.bodyTurn(end, _lowNow);
-      const weight = holds[i] * (1 - THREE.MathUtils.smoothstep(_lowNow.angleTo(stance[i].turn), 1.5, 2.3));
+      // A sideways brace may be a quarter-turn away from idle. The
+      // incoming pose, unlike a crawl, has both legs right side up.
+      const weight = braced ? 1 : holds[i] * (1 - THREE.MathUtils.smoothstep(_lowNow.angleTo(stance[i].turn), 1.5, 2.3));
       if (weight <= 1e-3) continue;
       // The mark itself moves between where the pose has the sole and where
       // it belongs, so the leg is never solved for somewhere it is not going.
@@ -37446,7 +37470,12 @@ export class Player {
     // Measure the neutral stance before adding the edge pose. A brace
     // has its own marks even if the character spawned at this edge.
     this.rememberIdleStance(dt);
-    if (footTeeter && this.grounded) this.plantBrinkStance(footTeeter);
+    if (footTeeter && this.grounded && this.runLevel && this.groundHit) {
+      // Share one set of nearby meshes across the depth and width
+      // checks, leaving room for the full stance of a scaled rider.
+      this.sampleBrinkFloor(this.runLevel, this.groundHit, 2.5,
+        supported => this.plantBrinkStance(footTeeter, supported));
+    }
     this.rememberLowFeet(dt);
     if (this.airSpinGlideActive && !this.playerAnimationBridge.previewActive) {
       const phase = 12 * this.airSpinGlideAge;

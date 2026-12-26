@@ -22,6 +22,7 @@ export const footTeeterLevel = {
     top(300,{p:[300,-1.5,0],s:[10,3,10]}),
     top(300,{t:'mover',p:[300,-.3,-11.55],s:[10,3,10],axis:'x',amp:1.5,speed:.7}),
     top(340,{yaw:27}),
+    top(390,{s:[.25,1,10]}), top(400,{s:[.32,1,10]}), top(410,{s:[.6,1,10]}),
     {t:'conveyor',p:[360,0,0],s:[10,1,10],axis:'z',speed:-2},
     {t:'gate',p:[40,-3,-10]},
   ]},
@@ -79,14 +80,14 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
   };
   // Use the actual outer edges of each shoe as well as the lowest point.
   // The ramp and flat test tops are both ten metres wide and ten deep.
-  const shoes = (cx=0) => p.proceduralFootwear.map(({sole,side}) => {
+  const shoes = (cx=0, halfWidth=5) => p.proceduralFootwear.map(({sole,side}) => {
     sole.updateWorldMatrix(true,false);
     const points=sole.geometry.getAttribute('position'), normal=p.groundHit.normal;
     const point=vec(), contact=vec();
     let minimum=Infinity, over=-Infinity;
     for(let i=0;i<points.count;i++) {
       point.fromBufferAttribute(points,i).applyMatrix4(sole.matrixWorld);
-      over=Math.max(over,Math.abs(point.x-cx)-5,Math.abs(point.z)-5);
+      over=Math.max(over,Math.abs(point.x-cx)-halfWidth,Math.abs(point.z)-5);
       const h=point.sub(p.pos).dot(normal)/normal.y;
       if(h<minimum){minimum=h;contact.copy(point);}
     }
@@ -115,6 +116,27 @@ export async function checkFootTeeter({ server, THREE, level, player:p, CONST, T
     ]) {
       place(x,z); step();
       assert.equal(p.teetering,warning,why);
+    }
+    // A shoe can fit at the near lip while the other heel hangs
+    // completely off the back. Check the turned stance on both sides.
+    for (const [cx,width,dir,save] of [[60,.48,1,true],[390,.25,-1,false],[400,.32,1,false],[410,.6,-1,true]]) {
+      const checkStrip=()=>{
+        for(const sole of shoes(cx,width / 2)) {
+          assert.ok(sole.over<-.002,`${width} m strip, ${sole.side} overhang ${sole.over} on tick ${ticks}`);
+          assert.ok(Math.abs(sole.minimum-.006)<.01,'lifted a foot on a narrow top');
+        }
+      };
+      place(cx+dir*(width/2-.08),0);
+      if(save)play(14,{moveX:dir});
+      play(58);
+      assert.equal(p.teeterVariant,save?'catch':'peek');
+      assert.equal(p.teeterPose,1);
+      checkStrip(); repeatDrawing();
+      const marks=soles();
+      play(23,i=>({jumpHeld:true,jumpPressed:i===0}),i=>{
+        if(i>=8)checkStrip();
+      });
+      assert.ok(drift(marks)<.012,'ankle untwisted during the narrow charge');
     }
     // At an offset corner the second edge is outside the first probe
     // ring. A ramp's slanted end cap is not part of the standing deck.
