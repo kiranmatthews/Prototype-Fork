@@ -405,11 +405,17 @@ Two consequences follow from the measured forgiveness:
 
 ### XV.10 Enemy vocabulary (from `src/level.ts` and `src/enemies/`)
 
-Enemies are `{t:'enemy', foe, p, range, speed}` and patrol back and forth along one axis around `p`
-(X by default, which is along a side-scrolling line; `yaw` 90 or 270 turns the patrol onto Z) over
-`range` each way (default 5 m) at `speed` (default 3 m/s).
-Enemies on terrain (`terrainSupports: true`) turn back at an unsupported patrol end; every other one walks its
-whole range, floor or no floor. Timings below are the defaults in the code; sizes are the hit box (width × height).
+Choose a counter in the [encounter guide](ENEMY_ENCOUNTERS.md), then place an
+`{t:'enemy', foe, p, range, speed}` component. [The roster](../src/enemies/catalog.ts)
+supplies defaults for each kind. A patrol uses `range` either side of `p` on X,
+or Z with `yaw` 90 or 270. A terrain patrol turns back at an unsupported end
+when `terrainSupports` is true. A hunter or pouncer uses `range` as a radius and
+checks the floor before moving. Fixed posts have no patrol.
+
+Sizes below give the landing core in metres, width × height. The harmful
+body is slightly inset. The attackable silhouette, extended weapons, discs
+and waves have their own [contact tests](../src/enemies/combat.ts). A downward
+crossing of a stompable back earns a bounce. A rising pass cannot earn one.
 
 | Engine kind (skin) | Behaviour and timing | Defeated by | What fails | Leaves | Box |
 | --- | --- | --- | --- | --- | --- |
@@ -418,20 +424,29 @@ whole range, floor or no floor. Timings below are the defaults in the code; size
 | `turtle` (Mossback) | patrol at 0.7 × `speed` | any attack | — | a **shell trampoline** with a 1.40 m belly: stomping the live turtle or landing on the shell bounces to 5.2 m above the floor (7.3 m with Jump held; 6.9 / 9.1 m with a double jump); a spin flings it | 1.3 × 0.9 m |
 | `charger` (Russet Bull) | patrols at 0.25 × `speed`; when you are within 3.6 m of its lane and 2.5–26 m along it, it plants for a **0.70 s windup**, dashes at 3.4 × `speed` for up to 1.3 s or to its patrol end, then is **dizzy for 1.1 s** | anything during the windup, patrol or dizzy spell | anything during the dash (untouchable, lethal) | — | 2.6 × 2.0 m (bull ×1.8) |
 | `hopper` (Spring Frog) | crouches 0.45 s, then leaps (8.6 m/s up: ≈ 1.5 m high, ≈ 0.7 s in the air) moving forward at `speed` | stomp **only while grounded**, spin | stomp in the air (your feet pass under it) | — | 1.3 × 1.1 m |
-| `floater` (Violet Watcher) | hovers 1.65 m up; if you are within 12 m along and 6 m across, swoops, dipping to 0.35 m over 0.8 s, and hovers for 2.6 s before it can again: one that has hovered that long swoops the moment you are in range | spin (a jump-spin while it hovers, or any spin during the swoop) | **stomp** | — | 1.3 × 1.1 m |
-| `sentry` (Ember Sentry) | rooted; tracks ≥ 1.3 s, charges 0.55 s, fires a 10.5 m/s orb (range 32 m, life 3.4 s), cools 0.85 s: one shot per ≈ 2.7 s. **Fires only with a clear line**: walls, live crates and ground block it | any hit to the body | standing in the shot line | — | 1.05 × 1.15 m |
-| `spinner` (Brass Whirler) | blades **out 2.2 s** (lethal, untouchable, 2.1 m wide), **in 1.35 s** (harmless, open, 0.8 m wide) | any hit while retracted | any contact while extended | — | 2.1 or 0.8 × 1.1 m |
+| `floater` (Violet Watcher) | hovers at 1.65 m, banks for 0.42 s, then sweeps to 0.35 m during a 0.8 s pass. An explicit phase or cycle keeps the authored cadence | jump-spin or strike low | stomp | — | 1.3 × 1.1 m |
+| `sentry` (Ember Sentry) | rooted, tracks ≥ 1.3 s, charges for 0.55 s and locks after 0.32 s. Fires at 10.5 m/s up to 32 m with a clear line. The shot lasts up to 3.4 s | any hit to the body, or use solid cover to block the shot | staying in the shot line | — | 1.05 × 1.15 m |
+| `spinner` (Brass Whirler) | 2.2 s open, 1.35 s closed. Its dangerous disc grows with the blades to a 1.88 m radius | hit the folded hub | attacking open blades | — | 2.1 or 0.8 × 1.1 m |
 | `moa` | patrols and idles; within 3.8 m (and 1.8 m of its height) for ≥ 0.8 s it winds up 0.62 s (aim locks after 0.32 s), pecks 0.36 s (beak live 0.08–0.25 s), then **recovers 0.9 s** with a harmless body | spin, stomp or any ordinary attack | the peck | a harmless roast | 1.65 × 2.95 m |
 | `carrier` (Cargo Bot) | patrols at `speed`, turning on the spot in 0.47 s, with a **real level box** held out in front of it (`carry`: any box but `!` and Nitro; default wood), 1.16 m ahead and 0.34 m up. Without it, 1.35 × `speed`. Its TNT lit, it comes after you at 2.4 × until that goes off | from behind, from above, or while it turns: any attack. From the front the Spin that breaks its box shoves it back (harmless for 0.7 s) and a second one a beat later beats it. Shoved over the end of its floor, it falls | the front of the bot or of its box, while it holds one | its box, where it was held (a TNT it drops is burning) | 1.0 × 1.5 m, its box beside it |
 | `leaper` (Harbour Marlin) | leaps out of water every `cycle` (default 1.87 s = four beats of 28 steps): **0.47 s of spout** where it will come, then **1 s in the air** from one end of `range` to the other, the next time back again. `p` is its middle at the top, `amp` how high that is over the water | a Spin at any moment (three rounds later another one comes up in its time). Landing on its back once it is all but at the top throws you like a stomp and only sends it home for a round | its side, its bill on the way up | — | 2.3 m long, 0.85 m thick, along its path |
+| `grunt` with `tex: 'tribal-weave'` (Tribal Guardian) | biped with a 0.38 s planted turn and a finite fall | spin, stomp or slide | body contact | — | 1.15 × 2.43 m |
+| `snapper` (Reef Snapper) | claws rise for 0.72 s, lock after 0.35 s, snap for 0.32 s, then rest for 1.15 s | stomp, flank or punish the recovery | spinning the guard from the front | — | 1.66 × 1.45 m |
+| `ironback` (Ironback) | walks at 0.72 × speed. A blocked spin makes it tuck for 0.85 s | stomp | spin or slide alone | shell trampoline | 1.52 × 1.35 m |
+| `burrower` (Sandspine) | trembles for 0.65 s, erupts for 0.36 s, exposes its side for 1.15 s, then sinks | slide while exposed | spin, stomp or early slide | — | 1.38 × 1.68 m exposed |
+| `hunter` (Trail Hunter) | notices for 0.36 s and pursues inside its radius. Keeps a sighting for 0.65 s. Plants for 0.52 s before a committed swipe, then rests for 0.92 s | spin, stomp or slide. Break sight to escape | remaining in reach of its hand | — | 1.16 × 2.38 m |
+| `mortar` (Cinder Mortar) | predicts a point on the floor 3–22 m away. Locks after 0.35 s of a 0.82 s charge. The splash reaches 1.55 m | leave the mark or attack the gun | relying on low cover | — | 1.42 × 1.62 m |
+| `diver` (Plummet) | marks its dive for 0.68 s, drops for 0.37 s, stays down for 0.91 s and lifts over 0.76 s | sidestep and strike it on the floor | attacking during the drop | — | 1.42 × 1.45 m |
+| `sweeper` (Razor Reel) | 5.2 s cycle of low pass, rise, high pass, lower. Each transfer folds the blades | attack while folded, jump low or duck high | walking into an extended blade | — | 1.28 × 1.36 m |
+| `pouncer` (Thunder Toad) | marks a landing for 0.75 s and leaps for 0.70 s. A low shock ring travels 3.85 m over 0.68 s | jump the ring, spin in flight or stomp at rest | standing on the moving front | — | 1.65 × 1.80 m |
 
 **When its round begins.** Every enemy starts its patrol or its cycle when the level does, and again after each death. Four optional fields put it in
 time with the player: `wake` (metres: it waits at its post, asleep, until the player is that near), `phase` (seconds of its round that are then
-already gone), `cycle` (the length of the round of a whirler, a sentry, a watcher or a marlin), and `aloft: true` (it stays at its authored height
-instead of being seated on the nearest floor). A sentry with a `cycle` fires at the end of each round, the first one too: `cycle` less `phase` after it wakes. A one-way course meets an enemy with `wake` in the same moment on every run; without it, only
+already gone), `cycle` (the round for a whirler, reel, sentry, watcher or marlin, or the nominal firing interval for a mortar), and `aloft: true` (it stays at its authored height
+instead of being seated on the nearest floor). A sentry with a clear shot and a `cycle` fires at the end of each round, the first one too: `cycle` less `phase` after it wakes. A one-way course meets an enemy with `wake` in the same moment on every run; without it, only
 from the checkpoint before it. A patrol keeps time if `range` = `speed` × (2N − 1) / 240 for N steps of 1/60 s from turn to turn.
 
-Check that a required enemy counter is available in this roster. A spinner on a short patrol can provide a timed gate. A platform or hazard can supply a movement challenge the roster does not support.
+Check the counter first in **Enemy Lab**. On a straight line, a spun body, shell or flattened crab can defeat one more vulnerable target in the first 0.2 s of flight. A wall, shield or other solid cover stops that follow-up. The body still follows its ordinary crate-breaking arc.
 
 ### XV.11 Hazard vocabulary and timing (component contract in `src/level.ts`)
 
@@ -957,7 +972,7 @@ Three engine facts drive every pattern here:
 ### XVII.11 Hurdle enemy — the frog and the low swing
 
 - **Engine.** A `hopper` crouches 0.45 s and leaps ≈ 1.5 m high for ≈ 0.7 s; it can be stomped only
-  on the ground. A `spinner` is out 2.2 s and in 1.35 s, 2.1 m wide when out. A board ollie at
+  on the ground. A `spinner` is out 2.2 s and in 1.35 s, up to 3.76 m across with open blades. A board ollie at
   cruise peaks at 1.78 m and covers 9.4 m.
 - **Recipe.** A hopper on a board line is a timed hurdle: ollie over it while it crouches, or spin
   it in the air. A spinner on a 6–8 m wide lane is a gate: pass beside it while it is in, or spin

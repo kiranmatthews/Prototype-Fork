@@ -129,6 +129,12 @@ try{
  // The reported Jungle Ruins run lands on a sideways-patrolling crab. Check
  // its real input/contact path and the visible face, beyond model readiness.
  const replay=JSON.parse(await readFile(new URL('tools/fixtures/crab-stomp-jungle-replay.json',base)));
+ // The Oct 23 recording followed a winding spine. The straightened debut
+ // now stops that approach 6.2 m short and patrols the left half at 1.8 m/s.
+ // Re-aim the walk only. Keep all recorded buttons, jump, yaw and frame
+ // numbers, and run the full physics on the current, unmodified course.
+ replay.mx.fill(-.18,710,770);
+ replay.my.fill(1,770,812);
  await withSkateRuntime(async({THREE,server,level,player:p,step})=>{
   const {Replayer}=await server.ssrLoadModule('/src/replay.ts');
   const e=level.enemies[0];await e.visual.ready;
@@ -139,15 +145,16 @@ try{
    for(let frame=0;frame<1000;frame++){
     replayer.feed(input,p.camDir);const wasAlive=e.alive,patrolYaw=e.group.rotation.y;
     step(input);p.flushLevelCrateRewards(level);p.commitRenderStep(level);
-    if(wasAlive&&!e.alive)impact={frame,view:p.camDir.clone().negate(),patrolYaw};
+    if(wasAlive&&!e.alive)impact={frame,view:p.camDir.clone().negate(),patrolYaw,bounce:p.vVel};
    }
    assert.ok(impact,'supplied recording must actually stomp the crab');
-   assert.equal(impact.frame,858);assert.ok(e.crabCarcass&&e.group.visible);
+   assert.equal(impact.frame,858);assert.ok(impact.bounce>0,'the stomp launches a real bounce');
+   assert.ok(e.crabCarcass&&e.group.visible);
    const carcass=e.group.getObjectByName('CoralCrab_Stomped');assert.ok(carcass);assert.equal(e.body.visible,false);
    assert.ok(carcass.getWorldDirection(new THREE.Vector3()).dot(impact.view)>.999,'both X eyes face the recorded gameplay view');
    assert.equal(e.group.rotation.y,impact.patrolYaw,'presentation cannot change the gameplay root');
    assert.equal(p.lives,4);assert.equal(p.totalDeaths,0);
-   console.log('Reported Jungle replay: frame 859 stomp, persistent X-eyed face toward impact view, unchanged root and no deaths.');
+   console.log('Jungle replay with current approach: frame 859 stomp and bounce, persistent X-eyed face toward impact view, unchanged root and no deaths.');
   }finally{replayer.end();}
  },{levelEntry:{id:'jungle',name:'Jungle Ruins'}});
 }finally{GLTFLoader.prototype.loadAsync=original;}

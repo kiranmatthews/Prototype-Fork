@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 const harness = await readFile(new URL('./validate-editor-roundtrip.mjs', import.meta.url), 'utf8');
 runInThisContext(harness.slice(harness.indexOf('function installHeadlessDom()'),
   harness.indexOf('\nfunction round(')) + '\ninstallHeadlessDom();');
-const server = await createServer({ logLevel: 'silent', appType: 'custom', server: { middlewareMode: true } });
+const server = await createServer({ logLevel: 'silent', appType: 'custom', server: { middlewareMode: true, watch: null } });
 const levels = [];
 const originalLoadAsync = GLTFLoader.prototype.loadAsync;
 const realAssets = process.argv.includes('--assets');
@@ -41,18 +41,21 @@ const near = (actual, expected, label, epsilon = 1e-7) =>
   assert.ok(Math.abs(actual - expected) < epsilon, `${label}: ${actual} != ${expected}`);
 const flags = enemy => [enemy.spinKill, enemy.stompKill, enemy.meleeKill, enemy.touchHurt, enemy.spinRecoil];
 const starts = { grunt: 'patrol', spiker: 'patrol', turtle: 'patrol', charger: 'patrol',
-  hopper: 'crouch', floater: 'hover', sentry: 'track', spinner: 'out', moa: 'patrol', carrier: 'patrol', leaper: 'under' };
+  hopper: 'crouch', floater: 'hover', sentry: 'track', spinner: 'out', moa: 'patrol', carrier: 'patrol', leaper: 'under',
+  snapper: 'watch', ironback: 'patrol', burrower: 'buried', hunter: 'watch', mortar: 'track',
+  diver: 'perch', sweeper: 'low', pouncer: 'watch' };
 
 try {
   const { Level } = await server.ssrLoadModule('/src/level.ts');
   const { Player } = await server.ssrLoadModule('/src/player.ts');
   const { ENEMY_KINDS } = await server.ssrLoadModule('/src/enemies/types.ts');
+  const { ENEMY_ROSTER } = await server.ssrLoadModule('/src/enemies/catalog.ts');
   assert.deepEqual([...ENEMY_KINDS].sort(), Object.keys(starts).sort(), 'complete enemy fixture');
   const scene = new THREE.Scene();
   const level = new Level(scene, { id: 'enemy-gameplay', name: 'Enemy gameplay', data: {
     v: 1, name: 'Enemy gameplay', spawn: [0, 1, 8], killY: -30,
     components: [
-      { t: 'platform', p: [0, -.5, -45], s: [100, 1, 140] },
+      { t: 'platform', p: [0, -.5, -110], s: [100, 1, 270] },
       ...ENEMY_KINDS.map((foe, i) => ({ t: 'enemy', foe, p: [0, 0, -i * 12], range: 15, speed: 4 })),
       { t: 'enemy', foe: 'grunt', p: [30, 0, -30], range: 10, speed: 4, yaw: 90 },
       { t: 'gate', p: [0, 0, -100] },
@@ -62,9 +65,10 @@ try {
   await level.prepareJungleAssets();
   for (const enemy of level.enemies) {
     if (enemy.kind === 'carrier' || enemy.kind === 'leaper') continue; // (dressed by carrierVisual.ts and leaperVisual.ts, with their own checks)
-    assert.equal(enemy.visual.diagnostics.status, availableKinds.has(enemy.kind) ? 'ready' : 'error',
+    const rig=ENEMY_ROSTER[enemy.kind].rig;
+    assert.equal(enemy.visual.diagnostics.status, availableKinds.has(rig) ? 'ready' : 'error',
       `${enemy.kind}: level readiness must include its real or deliberately missing model`);
-    if (availableKinds.has(enemy.kind)) assert.ok(enemy.visual.diagnostics.meshes > 0, `${enemy.kind} model did not attach`);
+    if (availableKinds.has(rig)) assert.ok(enemy.visual.diagnostics.meshes > 0, `${enemy.kind} model did not attach`);
   }
   const byKind = Object.fromEntries(level.enemies.slice(0, ENEMY_KINDS.length).map(e => [e.kind, e]));
   const tick = (dt = 1 / 60) => { level.time += dt; level.updateEnemies(dt); };
@@ -76,6 +80,12 @@ try {
     turtle: [true, true, true, true, false], charger: [true, true, true, true, false],
     hopper: [true, true, true, true, false], floater: [true, false, true, true, false],
     sentry: [true, true, true, true, false], spinner: [false, false, false, true, false],
+    moa: [true, true, true, true, false], carrier: [true, true, true, true, false],
+    leaper: [false, false, false, false, false], snapper: [false, true, false, true, true],
+    ironback: [false, true, false, true, true], burrower: [false, false, false, false, false],
+    hunter: [true, true, true, true, false], mortar: [true, true, true, true, false],
+    diver: [true, false, true, true, false], sweeper: [true, true, true, false, false],
+    pouncer: [true, true, true, true, false],
   })) assert.deepEqual(flags(byKind[kind]), expected, `${kind} initial attack identity`);
 
   // Root movement, patrol endpoints and gameplay boxes do not depend on artwork.
@@ -143,7 +153,9 @@ try {
   assert.deepEqual(flags(spinner), [true, true, true, false, false], 'retracted blades safe/vulnerable');
   near(spinner.box.getSize(new THREE.Vector3()).x, .8, 'retracted collision width');
   tick(1.36); assert.equal(spinner.state, 'out'); tick(0);
-  assert.deepEqual(flags(spinner), [false, false, false, true, false]);
+  assert.deepEqual(flags(spinner), [true, true, true, false, false], 'still fully folded on the opening frame');
+  tick(.14);
+  assert.deepEqual(flags(spinner), [false, false, false, true, false], 'blades are active once visibly deployed');
 
   reset();
   const sentry = byKind.sentry;
@@ -195,6 +207,8 @@ try {
   player.rawInput = { moveX: 0, moveY: 0, consumeEdges() {} };
   for (const kind of ENEMY_KINDS) {
     reset(); const enemy = byKind[kind];
+    if (kind === 'snapper') { enemy.state = 'recover'; enemy.stateT = .3; }
+    if (kind === 'burrower') { enemy.state = 'exposed'; enemy.stateT = .3; }
     if (kind === 'spinner') { enemy.state = 'in'; enemy.stateT = .2; }
     if (kind === 'leaper') { enemy.fish.t = .6; } // (out of the water: under it there is nothing to hit)
     if (kind === 'carrier') level.playerPos.copy(enemy.group.position).x -= 2; // (he comes from behind it, where it has no box to hold up)
@@ -203,7 +217,18 @@ try {
     player.prevPos.copy(player.pos); player.spinTimer = .3; player.invulnTimer = 10;
     player.spinBox.copy(enemy.box); player.playerBox.copy(enemy.box); player.state = 'ride';
     player.collide(level);
-    if (kind === 'turtle') {
+    if (kind === 'ironback' || kind === 'burrower') {
+      assert.ok(enemy.alive, `${kind} resists a spin`);
+      player.spinTimer=0;
+      if (kind === 'ironback') {
+        assert.equal(enemy.state,'tuck');
+        player.state='air';player.vVel=-8;player.prevPos.y=enemy.box.max.y+.1;player.pos.y=enemy.box.max.y-.01;
+      } else { player.grounded=true;player.slideTimer=.25; }
+      player.collide(level);
+      assert.equal(enemy.alive,false,`${kind} correct counter`);
+      if(kind==='ironback')assert.ok(enemy.shell,'armoured turtle also leaves a bounce shell');
+      player.slideTimer=0;
+    } else if (kind === 'turtle') {
       assert.equal(enemy.alive, false, 'turtle dies to spin');
       assert.ok(enemy.shell, 'first spin preserves a bounce shell');
       assert.equal(enemy.flungT, undefined, 'killing spin cannot fling the shell');
@@ -218,7 +243,7 @@ try {
   // both soft/hard resets restore the complete home and clear all transient state.
   for (const kind of ENEMY_KINDS) {
     reset(); const enemy = byKind[kind], home = enemy.homePosition.clone();
-    if(kind==='turtle'){
+    if(kind==='turtle'||kind==='ironback'){
       level.killEnemy(enemy);
       if(realAssets)for(let frame=0;frame<24;frame++){
         tick(1/60);
@@ -255,7 +280,8 @@ try {
       level.reset(true);assert.equal(enemy.alive,true);assert.equal(enemy.state,'patrol');assert.equal(enemy.roast,undefined);continue;
     }
     level.killEnemy(enemy); assert.equal(enemy.alive, false); assert.equal(enemy.group.visible, true);
-    tick(.06); assert.equal(enemy.group.visible, true); tick(.061); assert.equal(enemy.group.visible, false);
+    tick(.06); assert.equal(enemy.group.visible, true);
+    tick(kind==='hunter'?1:.061); assert.equal(enemy.group.visible, false);
     level.reset(false); assert.equal(enemy.alive, true); assert.equal(enemy.group.visible, true);
     assert.equal(enemy.defeatedT, undefined); assert.ok(enemy.group.position.distanceTo(home) < 1e-9);
     level.killEnemy(enemy, new THREE.Vector3(6, 10, 3));
@@ -277,7 +303,7 @@ try {
     assert.equal(enemy.visual.diagnostics.status, 'disposed', 'Level did not release visual ownership');
     assert.equal(enemy.group.parent, null, 'disposed enemy remained in Level traversal');
   }
-  console.log(`PASS enemy gameplay: all eleven combat identities, patrol/FSM/projectile transitions, real Player spin/shell bounces, collision extents, death/fling, reset and disposal. ${realAssets ? `Real models loaded: ${[...availableKinds].sort().join(', ')}; source muzzle aligned.` : 'Assets deliberately unavailable; rendering not tested.'}`);
+  console.log(`PASS enemy gameplay: all ${ENEMY_KINDS.length} combat identities, patrol/FSM/projectile transitions, real Player spin/shell bounces, collision extents, death/fling, reset and disposal. ${realAssets ? `Real models loaded: ${[...availableKinds].sort().join(', ')}; source muzzle aligned.` : 'Assets deliberately unavailable; rendering not tested.'}`);
 } finally {
   for (const level of levels) level.dispose();
   await server.close();

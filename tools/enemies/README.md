@@ -62,6 +62,19 @@ must record their actual provenance separately from API model generation.
 
 ## Current roster workflow
 
+The [encounter guide](../../docs/ENEMY_ENCOUNTERS.md) maps the 19 editor choices to
+the playable wharf. The role and the provider file are separate identifiers.
+Use `ENEMY_ROSTER[kind].rig` when resolving an asset. Cargo Bot uses its own
+asset loader. The Tribal Guardian stays a `grunt` with `tex: 'tribal-weave'`.
+Eight additional performances use existing approved full-resolution rigs with
+independent attack poses, timing, colours and movement. The inventory counts
+shared files once in the runtime byte total.
+
+Use the motion studio to inspect close-ups and the full **MENU → Enemy Lab**
+course for real collisions. On a local Vite server at port 5291, the
+[gameplay review](gameplay-review.html) can stage the player on a supported
+approach and send ordinary game inputs. Reset the run before repeating a kill.
+
 The final quadrupeds use model-specific skins authored by `bake_assets.py` and
 `glb_rig.py`, with actual Meshy Walking motion extracted from an existing
 user-owned export. `motion-sources.json` records archive and FBX hashes.

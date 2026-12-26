@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "referenceGenerator": "OpenAI built-in image_gen",
   "modelGenerationCredits": 150,
-  "runtimeBytes": 7285828,
+  "runtimeBytes": 11174256,
   "enemies": [
     {
       "kind": "grunt",
@@ -206,6 +206,120 @@
       "sourceModelSha256": "002570bcfd3323fbd72e0f83dc8265775013241010a8ea7ec3542f64f96ecd68",
       "rig": "Custom bones along the fish, laid on a curve in code",
       "triangles": 7483,
+      "clips": []
+    },
+    {
+      "kind": "snapper",
+      "name": "Reef Snapper",
+      "sharedWith": "grunt",
+      "file": "grunt.glb",
+      "sha256": "ccd19b258119470fcd2f9a113812cecbd8249079fc503e631cc9590652bbf100",
+      "bytes": 799804,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e0-08bc-708d-8006-04d3f8af75c8",
+      "triangles": 9248,
+      "rig": "Custom model-specific skin",
+      "clips": [
+        "Meshy Quadruped Walk"
+      ]
+    },
+    {
+      "kind": "ironback",
+      "name": "Ironback",
+      "sharedWith": "turtle",
+      "file": "turtle.glb",
+      "sha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
+      "bytes": 695900,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e2-8e8e-74bc-8041-39e5d1627696",
+      "triangles": 8241,
+      "rig": "Custom model-specific skin",
+      "clips": [
+        "Meshy Quadruped Walk"
+      ]
+    },
+    {
+      "kind": "burrower",
+      "name": "Sandspine",
+      "sharedWith": "spiker",
+      "file": "spiker.glb",
+      "sha256": "1db4a9b0b85373f86da6d96b4e5ccaaa59ba9f4a4a27244349978d637cc0538d",
+      "bytes": 707764,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e2-7e30-731d-baaa-6dc5e48f3777",
+      "triangles": 8817,
+      "rig": "Custom model-specific skin",
+      "clips": [
+        "Meshy Quadruped Walk"
+      ]
+    },
+    {
+      "kind": "hunter",
+      "name": "Trail Hunter",
+      "sharedWith": "tribal-guardian",
+      "file": "tribal-guardian.glb",
+      "sha256": "f823d43cf959e5afc563b66723ecfa140aa2a862ad92f05563417ea2cc013759",
+      "bytes": 3888428,
+      "provider": "Tripo",
+      "generationTaskId": "76caae3a-d78c-41f5-ae02-baa31743b900",
+      "triangles": 16132,
+      "rig": "Smart Mesh, 65-joint Mixamo",
+      "clips": [
+        "walk",
+        "idle",
+        "fall"
+      ]
+    },
+    {
+      "kind": "mortar",
+      "name": "Cinder Mortar",
+      "sharedWith": "sentry",
+      "file": "sentry.glb",
+      "sha256": "6144057f83442d884c7234b4491145bd702dc8a39a20101ab8369b2c3d9db541",
+      "bytes": 576060,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e2-3fbd-740f-acfc-7aba6165ac6b",
+      "triangles": 8671,
+      "rig": "Articulated rigid parts",
+      "clips": []
+    },
+    {
+      "kind": "diver",
+      "name": "Plummet",
+      "sharedWith": "floater",
+      "file": "floater.glb",
+      "sha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
+      "bytes": 606532,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e2-5bb0-7737-b3e9-4457489a1c9f",
+      "triangles": 7077,
+      "rig": "Articulated rigid parts",
+      "clips": []
+    },
+    {
+      "kind": "sweeper",
+      "name": "Razor Reel",
+      "sharedWith": "spinner",
+      "file": "spinner.glb",
+      "sha256": "8cbb5cfb22efd4cecd3f1d595322e5ea4f66dc79693cbd5dd478ecfc961afcb3",
+      "bytes": 605072,
+      "provider": "Meshy",
+      "generationTaskId": "01a0c8e2-4d44-7275-b80a-0b8ef9939684",
+      "triangles": 8154,
+      "rig": "Articulated rigid parts",
+      "clips": []
+    },
+    {
+      "kind": "pouncer",
+      "name": "Thunder Toad",
+      "sharedWith": "hopper",
+      "file": "hopper.glb",
+      "sha256": "cfa901997daf7948d5abb368c1925797be6746b70dd3e7d23b2a0e658abc0865",
+      "bytes": 795476,
+      "provider": "Meshy",
+      "generationTaskId": "01a14bab-977b-77e5-84e9-5fe39543babc",
+      "triangles": 11068,
+      "rig": "Custom model-specific skin",
       "clips": []
     }
   ]

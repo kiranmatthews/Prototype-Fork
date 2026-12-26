@@ -7,12 +7,12 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const base=process.argv[2]||'http://127.0.0.1:5197/';
 const output=new URL('../public/enemies/icons/',import.meta.url);await mkdir(output,{recursive:true});
 const manifest=JSON.parse(await readFile(new URL('../public/enemies/manifest.json',import.meta.url),'utf8'));
-const browser=await chromium.launch({headless:true,...(process.env.SOFTWARE_GL?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{channel:'chrome'})}),errors=[];
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,...(process.env.SOFTWARE_GL?{args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}:{channel:'chrome'})}),errors=[];
 try{
   const page=await browser.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/__enemy-icons',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Enemy model thumbnails</title>'}));
   await page.goto(new URL('__enemy-icons',base).href);
-  const only=process.argv.find(a=>a.startsWith('--kind='))?.slice(7);
+  const only=process.argv.find(a=>a.startsWith('--kind='))?.slice(7).split(',');
   const images=await page.evaluate(async only=>{
     const THREE=await import('/node_modules/three/build/three.module.js');
     const {createEnemyVisual}=await import('/src/enemies/runtime.ts');
@@ -24,10 +24,17 @@ try{
     const sun=new THREE.DirectionalLight(0xffe4ae,1.55);sun.position.set(-3,5,4);scene.add(sun);
     const fill=new THREE.DirectionalLight(0xbfd4ff,.6);fill.position.set(3,2,-2);scene.add(fill);
     const images=[];
-    for(const kind of ENEMY_KINDS.filter(kind=>!only||kind===only)){
-      const visual=createEnemyVisual(kind);await visual.ready;
+    for(const kind of [...ENEMY_KINDS,'guardian'].filter(kind=>!only||only.includes(kind))){
+      const visual=kind==='guardian'?createEnemyVisual('grunt',{appearance:'tribal'}):createEnemyVisual(kind);await visual.ready;
       if(visual.diagnostics.status!=='ready')throw Error(JSON.stringify(visual.diagnostics));
       scene.add(visual.group);
+      const feature={snapper:['raise',.48],ironback:['patrol',.41],burrower:['exposed',.4],hunter:['gather',.36],
+        mortar:['charge',.48],diver:['lock',.39],sweeper:['high',.64],pouncer:['crouch',.39]}[kind];
+      if(feature){
+        const [state,t]=feature;
+        for(let now=0;now<t;now+=1/60)visual.update(1/60,{state,stateTime:now,time:now,speed:0,
+          verticalVelocity:0,grounded:kind!=='diver',alive:true,flung:false,aimPitch:.69,warning:now/t,alert:.85});
+      }
       // (A marlin is out of sight until it leaps: this is it on its way up, sail out, turned to the camera and without its water.
       // It has to be drawn all along, since one that nobody sees is not posed either.)
       if(kind==='leaper'){
@@ -48,15 +55,18 @@ try{
   },only);
   assert.deepEqual(errors,[]);
   const old=JSON.parse(await readFile(new URL('manifest.json',output),'utf8'));
-  const rows=only?old.icons.filter(row=>row.kind!==only):[];
+  const rows=only?old.icons.filter(row=>!only.includes(row.kind)):[];
+  const variants=only?(old.variants??[]).filter(row=>!only.includes(row.kind)):[];
   for(const image of images){
     const bytes=Buffer.from(image.png.split(',')[1],'base64');
     assert.ok(bytes.length>3000,'model thumbnail must contain rendered artwork');
     await writeFile(new URL(`${image.kind==='moa'?'moa-clean':image.kind}.png`,output),bytes);
-    rows.push({kind:image.kind,...(image.kind==='moa'?{file:'moa-clean.png'}:{}),modelSha256:manifest.enemies.find(e=>e.kind===image.kind).sha256,
+    const guardian=image.kind==='guardian';
+    const model=manifest.enemies.find(e=>guardian?e.file==='tribal-guardian.glb':e.kind===image.kind);
+    (guardian?variants:rows).push({kind:image.kind,...(image.kind==='moa'?{file:'moa-clean.png'}:{}),modelSha256:model.sha256,
       pngSha256:createHash('sha256').update(bytes).digest('hex'),width:256,height:256});
   }
   rows.sort((a,b)=>manifest.enemies.findIndex(e=>e.kind===a.kind)-manifest.enemies.findIndex(e=>e.kind===b.kind));
-  await writeFile(new URL('manifest.json',output),JSON.stringify({source:'Shipped enemy models rendered with Three.js',icons:rows},null,2)+'\n');
+  await writeFile(new URL('manifest.json',output),JSON.stringify({source:'Shipped enemy models rendered with Three.js',icons:rows,variants},null,2)+'\n');
   console.log('Rendered shipped enemy model thumbnails.');
 }finally{await browser.close();}

@@ -23,12 +23,14 @@ const LAND:Keys=[[0,0],[.05,1],[.12,-.32],[.18,.06],[.22,0]];
 
 export function sampleFrogHop(frame:EnemyAnimationFrame) {
   const crouch=frame.alive&&frame.state==='crouch',leap=frame.alive&&frame.state==='leap';
-  const t=Math.max(0,frame.stateTime);
+  const toad=frame.kind==='pouncer';
+  // The toad has its own longer crouch and a separate, heavy impact beat.
+  const t=Math.max(0,frame.stateTime)*(toad&&crouch?.45/.75:1);
   return {
     load:crouch?sample(LOAD,t):leap?sample(RELEASE,t):0,
     kick:leap?sample(KICK,t):0,
     tuck:leap?sample(TUCK,t):0,
     reach:leap?sample(REACH,t):0,
-    land:crouch?sample(LAND,t):0,
+    land:toad?(frame.alive&&frame.state==='impact'?sample(LAND,t*.75):0):crouch?sample(LAND,t):0,
   };
 }

@@ -4,6 +4,10 @@ import { TRIBAL_GUARDIAN } from './tribalGuardian';
 import { sampleFrogHop } from './frogHop';
 import { createFrogKick } from './frogRig';
 import { BULL } from './bull';
+import { ENEMY_ROSTER } from './catalog';
+import { paintEnemy } from './livery';
+import { hunterArms, snapperArms } from './attacks';
+import { BEATS, bladeTravel } from './tactics';
 import { createMoaVisual } from './moa';
 import {createCarrierVisual} from './carrierVisual';
 import {createLeaperVisual} from './leaperVisual';
@@ -195,15 +199,18 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   if(kind==='carrier')return createCarrierVisual(options.url);
   if(kind==='leaper')return createLeaperVisual(options.url);
   const motionKind=kind;
-  const tribal=kind==='grunt'&&options.appearance==='tribal';
+  const tribal=kind==='hunter'||kind==='grunt'&&options.appearance==='tribal';
   const bull=kind==='charger';
-  const startState=kind==='hopper'?'crouch':kind==='floater'?'hover':kind==='sentry'?'track':kind==='spinner'?'out':'patrol';
+  const {rig,start:startState}=ENEMY_ROSTER[kind];
   const group=new THREE.Group();group.name=`Enemy_${kind}`;
   // Static artwork sizing stays outside animation bindings and gameplay resets.
-  const artwork=new THREE.Group();artwork.name=`Enemy_${kind}_Artwork`;artwork.scale.setScalar(tribal?TRIBAL_GUARDIAN.artworkScale:2*(bull?BULL.sizeMultiplier:1));group.add(artwork);
+  const artwork=new THREE.Group();artwork.name=`Enemy_${kind}_Artwork`;
+  artwork.scale.setScalar(tribal ? TRIBAL_GUARDIAN.artworkScale : bull ? 2*BULL.sizeMultiplier :
+    kind==='sweeper' ? 1.64 : kind==='burrower' ? 1.8 : kind==='snapper' ? 2.24 : 2);
+  group.add(artwork);
   const body=new THREE.Group();body.name=`Enemy_${kind}_Aim`;artwork.add(body);
   const modelMount=new THREE.Group();modelMount.name=`Enemy_${kind}_ModelMount`;body.add(modelMount);
-  const url=options.url??`${import.meta.env.BASE_URL}enemies/${tribal?'tribal-guardian':kind}.glb`;
+  const url=options.url??`${import.meta.env.BASE_URL}enemies/${tribal?'tribal-guardian':rig}.glb`;
   const diagnostic:EnemyVisualDiagnostics={kind,status:'loading',url,appearance:options.appearance,clips:[],activeClip:null,
     mappedNodes:{},skinnedMeshes:0,meshes:0,animationTime:0,gaitPhase:0,state:startState};
   group.userData.enemyVisual=diagnostic;
@@ -219,10 +226,10 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
   let turtleEyes:ReturnType<typeof createTurtleShellEyes>;
   let poseBlend:ReturnType<typeof createEnemyPoseBlend>|undefined;
   let frogKick:ReturnType<typeof createFrogKick>;
-  let lastFrame:EnemyAnimationFrame={state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:kind!=='floater',alive:true,flung:false};
+  let lastFrame:EnemyAnimationFrame={state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:rig!=='floater',alive:true,flung:false};
   const instanceMaterials=new Set<THREE.Material>(),instanceSkeletons=new Set<THREE.Skeleton>();
   const materialRest=new Map<THREE.Material,{emissive:THREE.Color;intensity:number}>();
-  const footTargets=new Map<EnemyLeg,{position:THREE.Vector3;matrix:THREE.Matrix4}>();
+  const footTargets=new Map<EnemyLeg,{position:THREE.Vector3;matrix:THREE.Matrix4;active:boolean}>();
   const delta=new THREE.Vector3(),position=new THREE.Vector3(),rotation=new THREE.Quaternion();
   const inverse=new THREE.Matrix4();
   const guardianFallBounds=tribal?new THREE.Box3():null;
@@ -238,8 +245,8 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     model=cloneSkeleton(asset.scene) as THREE.Group;
     // The drone straddles its origin: grow upward from its original lower edge
     // so the larger ring retains ground clearance at the bottom of a swoop.
-    if(kind==='floater')artwork.position.y=-new THREE.Box3().setFromObject(model,true).min.y;
-    if(kind==='turtle'){
+    if(rig==='floater')artwork.position.y=-new THREE.Box3().setFromObject(model,true).min.y;
+    if(rig==='turtle'){
       const bounds=new THREE.Box3().setFromObject(model,true);
       turtleCenterY=(bounds.min.y+bounds.max.y)/2;
       turtleHalfWidth=(bounds.max.x-bounds.min.x)/2;
@@ -249,17 +256,20 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     walkSpeed=options.walkSpeed??metadata.walkSpeed??2.4;
     walkContacts=options.walkContacts??metadata.walkContacts;
     nodes=resolveNodes(model,{...metadata.mapping,...options.mapping});
-    if(kind==='turtle'&&nodes.torso){
+    if(rig==='turtle'&&nodes.torso){
       model.updateWorldMatrix(true,true);
       turtleStretchHeight-=model.worldToLocal(nodes.torso.node.getWorldPosition(position)).y;
     }
-    if(kind==='hopper')frogKick=createFrogKick(model);
-    poseBlend=createEnemyPoseBlend([...Object.values(nodes).map(part=>part.node),...(frogKick?.nodes??[])]);
+    if(rig==='hopper')frogKick=createFrogKick(model);
+    // Spinning parts keep their angular phase through state changes. A blade
+    // crossfade would reopen the rotor after collision has already folded.
+    const blends=Object.entries(nodes).filter(([role])=>!role.startsWith('blade')&&role!=='rotor');
+    poseBlend=createEnemyPoseBlend([...blends.map(([,part])=>part.node),...(frogKick?.nodes??[])]);
     // A fixed sentry base must not follow the gameplay-owned aiming pivot.
-    const base=kind==='sentry'?nodes.base?.node:null;
+    const base=rig==='sentry'?nodes.base?.node:null;
     if(base){model.updateMatrixWorld(true);base.matrixWorld.decompose(position,rotation,delta);
       base.removeFromParent();base.position.copy(position);base.quaternion.copy(rotation);base.scale.copy(delta);artwork.add(base);}
-    if(kind==='sentry'){
+    if(rig==='sentry'){
       // Generated housings need not be centred at X/Z zero. Turn around the
       // authored bearing while the inverse mount preserves the exact rest pose.
       // Keep that correction outside the imported model's animation bindings.
@@ -288,6 +298,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       const copy=(source:THREE.Material):THREE.Material=>{
         let result=materialCopies.get(source);if(result)return result;
         result=source.clone();result.userData.shared=false;
+        paintEnemy(result,kind);
         materialCopies.set(source,result);instanceMaterials.add(result);
         const emissive=result as THREE.MeshStandardMaterial;
         if(emissive.emissive)materialRest.set(result,{emissive:emissive.emissive.clone(),intensity:emissive.emissiveIntensity??1});
@@ -295,7 +306,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       };
       mesh.material=Array.isArray(mesh.material)?mesh.material.map(copy):copy(mesh.material);
     });
-    if(kind==='turtle'){
+    if(rig==='turtle'){
       turtleEyes=createTurtleShellEyes(model);
     }
     poses=[...capturePose(model),...(base?capturePose(base):[])];
@@ -328,7 +339,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
         ?phase>=start&&phase<=end:phase>=start||phase<=end)
         :Math.sin(Math.PI*2*(phase+(diagonal?0:.5)))>=0;
       result[leg]=frame.plantedFeet?.[leg]??(frame.grounded&&frame.alive&&
-        (kind==='hopper'||frame.speed<.05||contact));
+        (rig==='hopper'||frame.speed<.05||contact));
     }
     return result;
   }
@@ -336,20 +347,30 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     return frogKick&&leg.startsWith('hind')?frogKick.contact(leg.endsWith('Left')?'Left':'Right'):nodes[legRoles(leg)[2]]?.node;
   }
   function rememberFeet(planted:Partial<Record<EnemyLeg,boolean>>):void {
-    footTargets.clear();group.updateMatrixWorld(true);
+    // Reuse the same four contact samples for the life of the actor.
+    // getWorldPosition updates just the ancestor path for the requested foot.
     for(const leg of ENEMY_LEGS){
-      const [upper]=legRoles(leg),node=contactNode(leg);
-      if(planted[leg]&&node&&nodes[upper])footTargets.set(leg,{
-        position:node.getWorldPosition(new THREE.Vector3()),matrix:node.matrixWorld.clone(),
-      });
+      let target=footTargets.get(leg);
+      if(target)target.active=false;
+      if(!planted[leg]||!nodes[legRoles(leg)[0]])continue;
+      const node=contactNode(leg);
+      if(!node)continue;
+      if(!target){
+        target={position:new THREE.Vector3(),matrix:new THREE.Matrix4(),active:false};
+        footTargets.set(leg,target);
+      }
+      node.getWorldPosition(target.position);
+      target.matrix.copy(node.matrixWorld);
+      target.active=true;
     }
   }
   function plantFeet(weight=1):void {
     // Correct only the articulated shoulder/hip origin, never the gameplay root.
     for(const [leg,target] of footTargets){
+      if(!target.active)continue;
       const [upper]=legRoles(leg),origin=nodes[upper]!.node,end=contactNode(leg)!;
       if(!origin.parent)continue;
-      group.updateMatrixWorld(true);end.getWorldPosition(position);
+      end.getWorldPosition(position);
       inverse.copy(origin.parent.matrixWorld).invert();
       delta.copy(target.position).applyMatrix4(inverse).sub(position.applyMatrix4(inverse));
       origin.position.addScaledVector(delta,weight);
@@ -372,7 +393,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     }
   }
   function customGait(frame:EnemyAnimationFrame):void {
-    if(kind==='hopper'||walk||frame.speed<=.05||!frame.grounded||!frame.alive)return;
+    if(rig==='hopper'||walk||frame.speed<=.05||!frame.grounded||!frame.alive)return;
     for(const leg of ENEMY_LEGS){
       const [upper,lower]=legRoles(leg),diagonal=leg==='frontLeft'||leg==='hindRight';
       const theta=Math.PI*2*(phase+(diagonal?0:.5));
@@ -394,7 +415,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     const t=frame.stateTime;
     if(!frame.alive){
       if(tribal)return; // The imported fall owns the articulated defeat pose.
-      if(kind==='turtle'&&(frame.state==='shell'||frame.state==='shell-flung')){
+      if(rig==='turtle'&&(frame.state==='shell'||frame.state==='shell-flung')){
         const turn=ease(t/.36), bounce=sampleTurtleShellBounce(frame.shellBounceTime);
         const angle=Math.PI*turn+bounce.wiggle*TURTLE_SHELL_BOUNCE.rock*turn;
         // Rock around the shell's measured support, without moving gameplay.
@@ -410,36 +431,103 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
           rotate(nodes[foot],-kick*.55);rotate(nodes[upper],diagonal*bounce.wiggle*.18,'z');}
         return;
       }
-      const pulse=enemyElasticPulse(deathTime,frame.flung?.45:.12);
+      const duration=frame.flung?.45:.12;
+      const pulse=enemyElasticPulse(deathTime,duration);
+      if(rig==='spinner'||rig==='floater'){
+        // Coast forward to a whole revolution, then leave a neutral rest
+        // pose. A killed rotor must never reverse or tick forever in a fling.
+        const u=ease(deathTime/duration);
+        const phase=rig==='spinner'?bladeAngle:rotorAngle;
+        rotate(nodes.rotor,THREE.MathUtils.lerp(phase,Math.PI*2,u),'y');
+        rotate(nodes.head,pulse*.42,'z');
+        for(const role of ['blade0','blade1','blade2','blade3'] as const){
+          const blade=nodes[role]?.node;
+          if(blade){
+            const start=.2+.8*(frame.blades??1);
+            blade.scale.x*=THREE.MathUtils.lerp(start,1,u)*(1-.55*pulse);
+            blade.rotateZ(.38*pulse);
+          }
+        }
+      }
+      if(rig==='sentry'){
+        rotate(nodes.head,pulse*.33);
+        if(nodes.barrel)nodes.barrel.node.position.z-=.14*pulse;
+      }
       rotate(nodes.head,-pulse*.22);rotate(nodes.jaw,-pulse*.12);
       for(const leg of ENEMY_LEGS){const [upper,lower]=legRoles(leg);rotate(nodes[upper],pulse*.25);rotate(nodes[lower],-pulse*.4);}
       return;
     }
-    const profile=ENEMY_MOTION[motionKind],moving=kind!=='hopper'&&frame.speed>.05&&frame.grounded;
+    const profile=ENEMY_MOTION[motionKind],moving=rig!=='hopper'&&frame.speed>.05&&frame.grounded;
     const breath=Math.sin(frame.time*profile.breathHz*Math.PI*2),gait=Math.sin(phase*Math.PI*2);
-    const organic=kind!=='sentry'&&kind!=='spinner'&&kind!=='floater';
+    const organic=rig!=='sentry'&&rig!=='spinner'&&rig!=='floater';
     if(organic){
       rotate(nodes.head,breath*.018*(moving?.4:1),'z');
       rotate(nodes.head,enemyGlance(frame.time)*profile.head*(moving?.35:1)*(bull?1-alert*.85:1),'y');
       rotate(nodes.tail,(Math.sin(frame.time*1.45)*.55+gait*(moving?.45:0))*profile.tail*(bull?.5:1),'y');
     }
-    if(kind==='grunt'){
+    const gaze=Math.sin(frame.lookYaw??0)*alert;
+    if(organic&&!bull)rotate(nodes.head,.22*gaze,'y');
+    if(kind==='hunter'){
+      const notice=frame.state==='notice'?Math.sin(Math.PI*ease(t/.36)):0;
+      const load=frame.state==='gather'?ease(t/.42):0;
+      const strike=frame.state==='swipe'?Math.sin(Math.PI*ease(t/.32)):0;
+      const rest=frame.state==='recover'?1-ease(t/.92):0;
+      rotate(nodes.torso,(frame.state==='chase'?.17:0)-notice*.12+strike*.29+rest*.23);
+      rotate(nodes.torso,-.51*load+.63*strike,'y');
+      rotate(nodes.head,-.24*strike+.17*rest-.16*notice);
+      rotate(nodes.head,.38*load-.48*strike,'y');
+      hunterArms(group,nodes,frame);
+    }else if(tribal){
+      // Lead the planted turn with a glance and the chest.
+      const turn=frame.state==='turn'?Math.sin(Math.PI*ease(t/TRIBAL_GUARDIAN.turnSeconds)):0;
+      rotate(nodes.head,.38*turn,'y');
+      rotate(nodes.torso,.14*turn,'y');
+    }else if(kind==='snapper'){
+      snapperArms(group,nodes,frame);
+    }else if(kind==='grunt'){
+      const clack=frame.state==='clack'?Math.sin(Math.PI*2*ease(t/BEATS.clack))**2:0;
       rotate(nodes.torso,(moving?gait*.018:0),'z');
+      rotate(nodes.head,-.1*clack);
       for(const side of ['Left','Right'] as const){const sign=side==='Left'?1:-1;
         const gesture=Math.sin(frame.time*1.35+sign*.85)*.5+.5;
-        rotate(nodes[`pincerUpper${side}`],-.12*gesture-alert*.22);
+        rotate(nodes[`pincerUpper${side}`],-.12*gesture-alert*.22-.23*clack);
         rotate(nodes[`pincerUpper${side}`],sign*(.025+alert*.10),'z');
-        rotate(nodes[`pincerLower${side}`],.09*gesture+alert*.18);
-        rotate(nodes[`pincer${side}`],sign*(.055*gesture+alert*.09),'y');
+        rotate(nodes[`pincerLower${side}`],.09*gesture+alert*.18+.26*clack);
+        rotate(nodes[`pincer${side}`],sign*(.055*gesture+alert*.09-.26*clack),'y');
       }
-    }else if(kind==='spiker'){
+    }else if(rig==='spiker'){
       rotate(nodes.head,alert*.10+breath*.018);
       rotate(nodes.torso,alert*.035);
       rotate(nodes.tail,alert*Math.sin(frame.time*5)*.05,'z');
-    }else if(kind==='turtle'){
+      if(frame.state==='bristle'){
+        const brace=Math.sin(Math.PI*ease(t/BEATS.bristle));
+        rotate(nodes.head,.26*brace);rotate(nodes.torso,-.095*brace);
+        rotate(nodes.tail,.47*brace);rotate(nodes.tail,.19*brace*Math.sin(31*t),'y');
+      }
+      if(kind==='burrower'){
+        const tremor=frame.state==='tremor'?Math.sin(t*42):0;
+        const thrust=frame.state==='erupt'?Math.sin(Math.PI*ease(t/.36)):0;
+        const tired=frame.state==='exposed'?1-ease(t/.64):0;
+        rotate(nodes.torso,tremor*.08-.26*thrust+.13*tired);
+        rotate(nodes.head,-.28*thrust+.1*tired);
+        rotate(nodes.tail,.52*thrust+.27*tired);
+      }
+    }else if(rig==='turtle'){
       if(nodes.head)nodes.head.node.position.z+=breath*.012-alert*.065;
       rotate(nodes.head,-breath*.025+alert*.08);
       rotate(nodes.torso,moving?gait*.016:0,'z');
+      if(frame.state==='peek'&&nodes.head){
+        const peek=ease(t/.19)*(1-ease((t-.34)/(BEATS.peek-.34)));
+        nodes.head.node.position.z-=.115*peek;
+        rotate(nodes.head,.17*peek);rotate(nodes.head,.24*peek*gaze,'y');
+      }
+      if(kind==='ironback'){
+        const tucked=frame.state==='tuck'?ease(t/.13)*(1-ease((t-.59)/.26)):0;
+        if(nodes.head)nodes.head.node.position.z-=.19*tucked+.033;
+        rotate(nodes.head,.22*tucked);
+        rotate(nodes.torso,.065+.085*tucked);
+        rotate(nodes.torso,.1*tucked*Math.sin(t*26)*(1-ease(t/.55)),'z');
+      }
     }else if(kind==='charger'){
       if(frame.state==='patrol'){
         // Watch the approaching player under lowered horns; keep the walk's
@@ -458,9 +546,14 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
         rotate(nodes.head,.16*settle);rotate(nodes.jaw,.07*settle);
         rotate(nodes.torso,Math.sin(t*9)*.045*settle,'z');
       }
-    }else if(kind==='hopper'){
+    }else if(rig==='hopper'){
       const {load,kick,tuck,reach,land}=sampleFrogHop(frame);
-      const pitch=.10*load-.14*kick+.045*tuck+.09*reach+.065*land;
+      const heavy=kind==='pouncer'?1.35:1;
+      const pitch=(.10*load-.14*kick+.045*tuck+.09*reach+.065*land)*heavy;
+      if(kind==='pouncer'){
+        rotate(nodes.jaw,.26*load+.39*land);
+        if(nodes.torso)nodes.torso.node.position.y-=.045*load+.045*land;
+      }
       // Move the pelvis inside the rig. Contact correction below keeps all
       // four soles on the deck while the body loads and absorbs the landing.
       if(nodes.torso)nodes.torso.node.position.y+=-.07*load+.035*kick+.025*tuck-.06*land;
@@ -476,17 +569,27 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       frogKick?.pose(frame);
       // Counter-rotate the face; the eyes lead the arc while the torso pitches.
       rotate(nodes.head,-pitch*.65-.045*load+.035*tuck-.035*land);
-    }else if(kind==='floater'){
-      rotorSpeed+=((frame.state==='swoop'?14:8)-rotorSpeed)*(1-Math.exp(-dt*8));
+    }else if(rig==='floater'){
+      const speed=frame.state==='impact'?0:frame.state==='drop'?29:frame.state==='lock'?19:
+        frame.state==='swoop'?14:frame.state==='bank'?16:8;
+      rotorSpeed+=(speed-rotorSpeed)*(1-Math.exp(-dt*8));
       rotorAngle=(rotorAngle+dt*rotorSpeed)%(Math.PI*2);
       rotate(nodes.rotor,rotorAngle,'y');
       rotate(nodes.torso,Math.sin(frame.time*1.6)*.045,'z');
       if(frame.state==='swoop'){
         const dive=Math.sin(Math.PI*Math.min(1,t/.8));
         rotate(nodes.torso,dive*.10);rotate(nodes.head,dive*.18);
-      }else rotate(nodes.head,enemyGlance(frame.time)*.08,'y');
-    }else if(kind==='sentry'){
-      const charge=frame.state==='charge'?ease(t/.55):0;
+      }else {
+        const tilt=frame.state==='bank'?-.24*ease(t/.39):frame.state==='lock'?.38*ease(t/.58):
+          frame.state==='drop'?.44:frame.state==='impact'?.31*enemyElasticPulse(t,.64):0;
+        rotate(nodes.head,enemyGlance(frame.time)*.08+gaze*.39,'y');
+        rotate(nodes.head,tilt);
+        rotate(nodes.torso,tilt*.44);
+        if(frame.state==='impact')rotate(nodes.head,.36*(1-ease(t/.89)),'z');
+      }
+    }else if(rig==='sentry'){
+      if(kind==='mortar')rotate(nodes.head,-(frame.aimPitch??.64));
+      const charge=frame.state==='charge'?ease(t/(kind==='mortar'?.82:.55)):0;
       glow(charge);
       if(nodes.charge)nodes.charge.node.scale.multiplyScalar(1+charge*.10);
       if(nodes.barrel){
@@ -499,11 +602,11 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
         rotate(nodes.head,-recoil*.055);
         rotate(nodes.barrel,charge*(1-charge)*Math.sin(t*38)*.006);
       }
-    }else if(kind==='spinner'){
-      const active=frame.state==='out';
+    }else if(rig==='spinner'){
+      const active=frame.state==='out'||frame.state==='low'||frame.state==='high';
       rotorSpeed=active?3+6*ease(t/.28):9*(1-ease(t/.24));
       bladeAngle=(bladeAngle+dt*rotorSpeed)%(Math.PI*2);
-      const extension=active?.2+.8*ease(t/.24):1-.8*ease(t/.22);
+      const extension=.2+.8*(frame.blades??bladeTravel(active,t));
       rotate(nodes.rotor??nodes.torso,bladeAngle,'y');
       for(const role of ['blade0','blade1','blade2','blade3'] as const){
         const blade=nodes[role];if(!blade)continue;
@@ -517,7 +620,8 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     }
   }
   function update(dt:number,frame:EnemyAnimationFrame):void {
-    lastFrame={...frame};if(disposed)return;
+    if(disposed)return;
+    frame=lastFrame={...frame,kind};
     const step=Number.isFinite(dt)?Math.max(0,dt):0;
     if(frame.alive){deathTime=0;}else{deathTime=wasAlive?0:deathTime+step;}wasAlive=frame.alive;
     diagnostic.state=frame.state;
@@ -547,7 +651,7 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     // sample or constant track gets erased underneath an otherwise valid fade.
     restorePose(mixer&&(frame.alive||tribal)?animationPoses:poses);
     for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
-    const walking=frame.alive&&frame.grounded&&frame.speed>.05&&kind!=='hopper'&&kind!=='sentry'&&kind!=='spinner'&&kind!=='floater';
+    const walking=frame.alive&&frame.grounded&&frame.speed>.05&&rig!=='hopper'&&rig!=='sentry'&&rig!=='spinner'&&rig!=='floater';
     const next=frame.alive?(walking?walk:idle):tribal?defeat:null;
     if(!frame.alive&&!tribal){
       // Defeat owns a finite pose from this tick. Neither an active clip nor
@@ -580,20 +684,20 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     const planted=contacts(frame);
     // Ease out the crouch's contact correction after takeoff. Dropping it in
     // one frame exposes the bent legs' uncorrected pose beneath the floor.
-    const release=kind==='hopper'&&frame.alive&&frame.state==='leap'?sampleFrogHop(frame).load:0;
+    const release=rig==='hopper'&&frame.alive&&frame.state==='leap'?sampleFrogHop(frame).load:0;
     // The guardian's oversized toes have clearance authored into every frame.
     // Preserve that ankle trajectory during swing too; contacts still control
     // the independent thigh/calf stretch and the footfall timing below.
     rememberFeet(tribal?{hindLeft:true,hindRight:true}:release>0?{frontLeft:true,frontRight:true,hindLeft:true,hindRight:true}:planted);
     alert+=(THREE.MathUtils.clamp(frame.alert??0,0,1)-alert)*(1-Math.exp(-step*5));
-    poseBlend?.begin(step,{...frame,kind});
+    poseBlend?.begin(step,frame);
     customPose(frame,step);
     poseBlend?.end();
     const elastic=sampleEnemyElasticity(kind,frame,tribal?phase*2:phase,planted,deathTime,
-      tribal?TRIBAL_GUARDIAN_ELASTICITY_PROFILE:undefined);
+      tribal&&kind!=='hunter'?TRIBAL_GUARDIAN_ELASTICITY_PROFILE:undefined);
     const stretchSegment=frogKick||tribal?orientedSegment:segment;
-    if(kind!=='sentry'&&kind!=='spinner')stretchSegment(nodes.torso,elastic.torso);
-    if(kind==='turtle'&&!frame.alive&&(frame.state==='shell'||frame.state==='shell-flung'))
+    if(rig!=='sentry'&&rig!=='spinner')stretchSegment(nodes.torso,elastic.torso);
+    if(rig==='turtle'&&!frame.alive&&(frame.state==='shell'||frame.state==='shell-flung'))
       body.position.y+=turtleStretchHeight*(elastic.torso-1)*ease(frame.stateTime/.36);
     for(const leg of ENEMY_LEGS){const [upper,lower]=legRoles(leg);
       stretchSegment(nodes[upper],1+(elastic.legs[leg].upper-1)*(1-release));
@@ -643,6 +747,13 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
     }
   });
   return {group,body,ready,diagnostics:diagnostic,update,
+    getAttackPosition(target,side='Right'){
+      const joint=kind==='snapper'?nodes[`pincer${side}`]?.node:kind==='hunter'?nodes.frontFootRight?.node:
+        kind==='charger'?nodes.jaw?.node:undefined;
+      if(disposed||!joint)return false;
+      joint.getWorldPosition(target);
+      return true;
+    },
     getMuzzlePosition(target){
       if(disposed||!muzzle||!nodes.barrel)return false;
       nodes.barrel.node.updateWorldMatrix(true,false);target.copy(muzzle).applyMatrix4(nodes.barrel.node.matrixWorld);return true;
@@ -652,10 +763,10 @@ export function createEnemyVisual(kind:EnemyKind,options:EnemyVisualOptions={}):
       mixer?.stopAllAction();currentAction=null;fadingActions.clear();restorePose(poses);rememberPose(animationPoses);
       for(const [material,rest] of materialRest){const value=material as THREE.MeshStandardMaterial;value.emissive.copy(rest.emissive);value.emissiveIntensity=rest.intensity;}
       turtleEyes?.setDefeated(false);body.visible=true;carcassModel?.removeFromParent();
-      body.rotation.set(0,0,0);if(kind==='turtle')body.position.y=0;phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
+      body.rotation.set(0,0,0);if(rig==='turtle')body.position.y=0;phase=deathTime=rotorAngle=bladeAngle=rotorSpeed=alert=0;wasAlive=true;poseBlend?.reset();
       diagnostic.activeClip=null;diagnostic.animationTime=diagnostic.gaitPhase=0;
       diagnostic.gaitHz=diagnostic.playbackRate=0;diagnostic.plantedFeet=undefined;
-      lastFrame={...lastFrame,state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:kind!=='floater',alive:true,flung:false};
+      lastFrame={kind,state:startState,stateTime:0,time:0,speed:0,verticalVelocity:0,grounded:rig!=='floater',alive:true,flung:false};
       diagnostic.state=startState;
     },
     dispose(){

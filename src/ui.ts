@@ -12,6 +12,7 @@ import { LIFE_PORTRAITS, lifePortraitUrl, setLifePortraitStyle } from './lifePor
 import { BonusPayout } from "./bonusPayout";
 import { BonusTitleAnimation } from "./bonusTitle";
 import {BonusTransferHud} from './bonusTransferHud';
+import { EnemyLabHud, wharfOpponent } from './enemies/labHud';
 import type {BonusTransferFrame} from './bonusTransfer';
 import {loadBalanceMeterAssets,paintBalanceElement} from './balanceMeter';
 import { sfx } from "./audio";
@@ -215,6 +216,7 @@ export class UI {
   private rooBonusTitle!: RooLabel;
   private bonusTitleAnimation!: BonusTitleAnimation;
   private bonusTransferHud!: BonusTransferHud;
+  private enemyLabHud?: EnemyLabHud;
   private bonusTransferFrame: BonusTransferFrame|null=null;
   private bonusRevealStartedAt=-Infinity;
   private scoreLabelEl!: HTMLElement;
@@ -912,6 +914,15 @@ export class UI {
     this.gameHudLayer.toggleAttribute("data-precrt-composited", composited);
   }
 
+  setEnemyLab(level?: Level, z = 0): void {
+    if (!level || !this.debugMessagesEnabled) {
+      this.enemyLabHud?.update();
+      return;
+    }
+    this.enemyLabHud ??= new EnemyLabHud(this.gameHudLayer);
+    this.enemyLabHud.update(wharfOpponent(level.enemies, z));
+  }
+
   /** Draw the complete gameplay HUD into the current pre-CRT colour target. */
   drawGameHud(
     renderer: THREE.WebGLRenderer,
@@ -921,6 +932,12 @@ export class UI {
   ): boolean {
     const frame:GameHudFrameState={debugMessages:this.debugMessagesEnabled,boost:this.boostFrame,special:this.specialFrame,drawBeforeFade,
       ...(this.bonusTransferHud.active?{drawExtra:(ctx:CanvasRenderingContext2D,size:{width:number;height:number})=>this.bonusTransferHud.paint(ctx,size.width,size.height)}:{})};
+    if (this.enemyLabHud?.active) {
+      frame.drawBeforeFade = (ctx, size) => {
+        this.enemyLabHud!.paint(ctx, size);
+        drawBeforeFade?.(ctx, size);
+      };
+    }
     if(target===null){
       const ratio=renderer.getPixelRatio();
       return this.gameHudSurface.draw({width:targetSize.width*ratio,height:targetSize.height*ratio},frame)
@@ -1863,6 +1880,7 @@ export class UI {
     if (this.debugMessagesEnabled && !enabled) this.messageGeneration++;
     this.debugMessagesEnabled = enabled;
     if (!enabled) {
+      this.enemyLabHud?.update();
       this.hideMessage();
       this.showDeathScreen(false);
     }

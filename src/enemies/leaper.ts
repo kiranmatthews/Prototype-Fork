@@ -42,7 +42,6 @@ export function stepLeaper(e: Enemy, dt: number): void {
   const fish = e.fish!, key = e.axis === 'z' ? 'z' : 'x', at = e.group.position;
   const enter = (state: string): void => { if (e.state !== state) { e.state = state; e.stateT = 0; } };
   e.stateT += dt;
-  e.group.rotation.y = e.axis === 'z' ? (e.dir > 0 ? 0 : Math.PI) : e.dir * Math.PI / 2;
   // (its round goes on while it falls and while it rests: whenever it is back, it is back in time)
   fish.t += dt;
   if (fish.t > fish.cycle - 1e-6) { fish.t -= fish.cycle; if (fish.rest > 0) fish.rest--; }
@@ -62,6 +61,7 @@ export function stepLeaper(e: Enemy, dt: number): void {
     at.y = fish.water + (e.state === 'leap' ? 4 * high * u * (1 - u) : -2);
     e.vy = e.state === 'leap' ? 4 * high * (1 - 2 * u) / LEAPER.air : 0;
   }
+  e.group.rotation.y = e.axis === 'z' ? (e.dir > 0 ? 0 : Math.PI) : e.dir * Math.PI / 2;
   const out = e.state === 'leap';
   e.spinKill = e.meleeKill = out;
   e.stompKill = out && e.vy < LEAPER.back;
@@ -92,7 +92,7 @@ export function awaitLeaper(e: Enemy, dt: number): boolean {
 /** How steeply it goes (radians, bill up): its body lies along its path. */
 export const leaperPitch = (verticalSpeed: number): number => Math.atan2(verticalSpeed, LEAPER.carry);
 /** The size of the upright box around it, along its path, up, and across. */
-export function leaperBox(e: Enemy, size: THREE.Vector3): THREE.Vector3 {
+export function leaperBox(e: Pick<Enemy, "vy" | "axis">, size: THREE.Vector3): THREE.Vector3 {
   const a = leaperPitch(e.vy), s = Math.abs(Math.sin(a)), c = Math.abs(Math.cos(a));
   const along = LEAPER.length * c + LEAPER.girth * s, up = LEAPER.length * s + LEAPER.girth * c;
   return e.axis === 'z' ? size.set(LEAPER.girth, up, along) : size.set(along, up, LEAPER.girth);

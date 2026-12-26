@@ -80,7 +80,11 @@ try{
     if(kind==='stomp'){assert.ok(player.vVel>0,'stomp bounces player');tick(.2);assert.equal(guardian.group.visible,true,'fall remains readable');tick(1);assert.equal(guardian.group.visible,false);}
   }
   level.reset(true);tick(0);assert.ok(guardian.alive&&guardian.group.visible);level.killEnemy(crab,undefined,{},undefined,'stomp');assert.ok(crab.crabCarcass,'ordinary crab retains stomped model');
-  const {TRIBAL_RUN_LEVEL}=await server.ssrLoadModule('/src/levels/tribal-run.ts');const enemies=TRIBAL_RUN_LEVEL.components.filter(c=>c.t==='enemy');assert.equal(enemies.length,35);assert.ok(enemies.every(c=>c.tex==='tribal-weave'));
+  const {TRIBAL_RUN_LEVEL}=await server.ssrLoadModule('/src/levels/tribal-run.ts');
+  const enemies=TRIBAL_RUN_LEVEL.components.filter(c=>c.t==='enemy');
+  // The rebuilt course keeps these on dry shoulders outside restart and slide lanes.
+  assert.equal(enemies.length,21);
+  assert.ok(enemies.every(c=>c.foe==='grunt'&&c.tex==='tribal-weave'&&c.terrainSupports));
   console.log(JSON.stringify({pass:true,triangles:16132,joints:65,lowestWalkPoint:lowest,lowestFallPoint:fallLowest,plantedAnkleError:contactError,torsoScaleRange:[stretchMin,stretchMax],maximumTurnRadiansPerFrame:maxYaw,tribalEnemies:enemies.length,spinAndStomp:true,ordinaryCrabPreserved:true}));
 }finally{
   if(profile&&saved)Object.assign(profile,saved);for(const level of levels)level.dispose();for(const visual of visuals)visual.dispose();await server.close();GLTFLoader.prototype.loadAsync=oldLoad;console.warn=oldWarn;

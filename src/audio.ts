@@ -78,6 +78,24 @@ export const FILES: Record<string, string> = {
   enemySpinnerClose: 'enemies/spinner-close.wav',
   enemyOrganicDown: 'enemies/organic-down.wav',
   enemyMachineDown: 'enemies/machine-down.wav',
+  // Original Sound effects for the roster, requested by the owners in a level.
+  enemyClawRattle: 'enemies/actions/claw-rattle.wav',
+  enemyQuills: 'enemies/actions/quills.wav',
+  enemyShellTuck: 'enemies/actions/shell-tuck.wav',
+  enemyBullBreath: 'enemies/actions/bull-breath.wav',
+  enemyArmour: 'enemies/actions/armour.wav',
+  enemyHeavyCroak: 'enemies/actions/heavy-croak.wav',
+  enemyBubbles: 'enemies/actions/bubbles.wav',
+  enemyBreach: 'enemies/actions/breach.wav',
+  enemyBrace: 'enemies/actions/brace.wav',
+  enemySwipe: 'enemies/actions/swipe.wav',
+  enemyClockwork: 'enemies/actions/clockwork.wav',
+  enemyDive: 'enemies/actions/dive.wav',
+  enemyOpenBlades: 'enemies/actions/open-blades.wav',
+  enemySand: 'enemies/actions/sand.wav',
+  enemyLob: 'enemies/actions/lob.wav',
+  enemyBurst: 'enemies/actions/burst.wav',
+  enemyGroundPound: 'enemies/actions/ground-pound.wav',
   fruitSpun: 'spin-away.wav', // spun a wumpa away instead of collecting it
   uberMusic: 'uber-music.mp3', // invincibility theme
   specialTrick: 'special-trick.mp3', // supplied SPECIAL-trick sting
@@ -103,7 +121,8 @@ export function boardTake(kind: keyof typeof BOARD_TAKES): string {
 
 // Long environment beds are requested by their owning scenery, rather than
 // adding several megabytes to every level's initial sound bank.
-const DEFERRED = new Set([...TRASHCAN_SOUNDS, 'hedgeRustle', 'carlisleWater', 'carlisleWind', 'utuTwin', 'utuEight', 'utuDrag', 'bridgeStepLeft','bridgeStepRight','bridgeLand']);
+const ENEMY_ACTIONS = Object.keys(FILES).filter(name => FILES[name].startsWith('enemies/actions/'));
+const DEFERRED = new Set([...ENEMY_ACTIONS, ...TRASHCAN_SOUNDS, 'hedgeRustle', 'carlisleWater', 'carlisleWind', 'utuTwin', 'utuEight', 'utuDrag', 'bridgeStepLeft','bridgeStepRight','bridgeLand']);
 
 interface LoopChannel {
   src: AudioBufferSourceNode;

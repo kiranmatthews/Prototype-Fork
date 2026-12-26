@@ -27,6 +27,14 @@ export const ENEMY_ELASTICITY_PROFILES: Record<EnemyKind,EnemyElasticityProfile>
   spinner: {idle:.2,walk:0,anticipation:.35,rebound:.5,landing:0,defeat:.4},
   carrier: {idle:.7,walk:.9,anticipation:1,rebound:1.4,landing:1,defeat:1},
   leaper:  {idle:1,walk:1,anticipation:1.3,rebound:1.5,landing:1.2,defeat:1.2},
+  snapper: {idle:1,walk:0,anticipation:1.6,rebound:1.5,landing:.8,defeat:1.35},
+  ironback:{idle:.35,walk:.55,anticipation:.85,rebound:.9,landing:.6,defeat:.85},
+  burrower:{idle:.9,walk:0,anticipation:1.2,rebound:1.6,landing:1.25,defeat:1},
+  hunter:  {idle:1,walk:1.15,anticipation:1.45,rebound:1.3,landing:1,defeat:1.35,defeatDuration:.65},
+  mortar:  {idle:.3,walk:0,anticipation:.65,rebound:1.1,landing:0,defeat:.55},
+  diver:   {idle:.6,walk:0,anticipation:.75,rebound:1.1,landing:1.4,defeat:.9},
+  sweeper: {idle:.2,walk:0,anticipation:.45,rebound:.65,landing:0,defeat:.5},
+  pouncer: {idle:1.1,walk:0,anticipation:1.9,rebound:1.8,landing:1.85,defeat:1.4},
 };
 /** The guardian's arm/leg segments share the editable character curves. */
 export const TRIBAL_GUARDIAN_ELASTICITY_PROFILE: EnemyElasticityProfile = {
@@ -66,7 +74,7 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
   profile=ENEMY_ELASTICITY_PROFILES[kind]):EnemyElasticitySample {
   // Landing still reports the last airborne horizontal displacement. A frog
   // never walks: that one frame must retain its idle/landing deformation.
-  const moving=frame.speed>.05&&frame.grounded&&frame.alive&&kind!=='hopper';
+  const moving=frame.speed>.05&&frame.grounded&&frame.alive&&kind!=='hopper'&&kind!=='pouncer';
   const amplitudes=moving?SHARED.walk:SHARED.idle;
   const strength=moving?profile.walk:profile.idle;
   const idleHz=kind==='moa'?.9:ENEMY_MOTION[kind].breathHz;
@@ -88,17 +96,25 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
     transient=-smooth(frame.stateTime/BULL.windupSeconds)*profile.anticipation;
   }else if(kind==='charger'&&frame.state==='recover'){
     transient=enemyElasticPulse(frame.stateTime,.75)*profile.rebound;
-  }else if(kind==='hopper'){
+  }else if(kind==='hopper'||kind==='pouncer'){
     const hop=sampleFrogHop(frame);
     transient=-hop.load*profile.anticipation+.65*hop.kick*profile.rebound
       -.18*hop.tuck*profile.anticipation-hop.land*profile.landing;
-  }else if(kind==='sentry'&&frame.state==='fire'){
+  }else if((kind==='sentry'||kind==='mortar')&&frame.state==='fire'){
     transient=enemyElasticPulse(frame.stateTime,.15)*profile.rebound;
   }else if(kind==='floater'&&frame.state==='swoop'){
     transient=enemyElasticPulse(frame.stateTime,.8)*profile.rebound;
+  }else if(frame.state==='snap'||frame.state==='swipe'||frame.state==='erupt'){
+    transient=-enemyElasticPulse(frame.stateTime,.32)*profile.rebound;
+  }else if(frame.state==='impact'||frame.state==='tuck'){
+    transient=enemyElasticPulse(frame.stateTime,.42)*profile.landing;
+  }else if(frame.state==='recover'){
+    transient=enemyElasticPulse(frame.stateTime,.48)*profile.rebound;
+  }else if(frame.warning){
+    transient=-frame.warning*profile.anticipation;
   }
   if(frame.alive)torso+=SHARED.jump[0]*transient;
-  const shellPulse=kind==='turtle'&&!frame.alive&&frame.state==='shell'
+  const shellPulse=(kind==='turtle'||kind==='ironback')&&!frame.alive&&frame.state==='shell'
     ?sampleTurtleShellBounce(frame.shellBounceTime).pulse:0;
   torso+=SHARED.jump[0]*TURTLE_SHELL_BOUNCE.squash*shellPulse;
   const legs={} as EnemyElasticitySample['legs'];
@@ -108,7 +124,7 @@ export function sampleEnemyElasticity(kind:EnemyKind,frame:EnemyAnimationFrame,
     if(planted[leg]){legs[leg]={upper:1,lower:1};continue;}
     const front=leg.startsWith('front'),diagonal=leg==='frontLeft'||leg==='hindRight';
     const legWave=-Math.sin(Math.PI*2*(phase+(diagonal?0:.5)));
-    const limbWave=kind==='hopper'&&frame.state==='leap'?0:moving?legWave:wave;
+    const limbWave=(kind==='hopper'||kind==='pouncer')&&frame.state==='leap'?0:moving?legWave:wave;
     const upper=amplitudes[front?1:3],lower=amplitudes[front?2:4];
     legs[leg]={upper:1+upper*strength*limbWave+transient*.05,
       lower:1+lower*strength*limbWave+transient*.075};

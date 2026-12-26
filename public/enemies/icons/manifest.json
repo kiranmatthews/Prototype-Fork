@@ -78,6 +78,71 @@
       "pngSha256": "01b81848466bc74b3dd26271a49f43215781b204794a0642bdf07c2523a295fe",
       "width": 256,
       "height": 256
+    },
+    {
+      "kind": "snapper",
+      "modelSha256": "ccd19b258119470fcd2f9a113812cecbd8249079fc503e631cc9590652bbf100",
+      "pngSha256": "6071e5fa51abee07fe3079d560c568bb4c77ca870c918be0a2145906fe5a0ec5",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "ironback",
+      "modelSha256": "2c691af26d06ad2b6d53b89ef2fc37c06165b439511b3cc66323a277021e5963",
+      "pngSha256": "9a48d5d0c89cdb3aea0d9009c5a7c820e9afbdc2e5a3a9858858c7109f6a8222",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "burrower",
+      "modelSha256": "1db4a9b0b85373f86da6d96b4e5ccaaa59ba9f4a4a27244349978d637cc0538d",
+      "pngSha256": "690901e64132f25969fab671df178b59b0c4ecc5e974555214b007fc224c2e00",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "hunter",
+      "modelSha256": "f823d43cf959e5afc563b66723ecfa140aa2a862ad92f05563417ea2cc013759",
+      "pngSha256": "0bf1091509c4b2d64f12e033b494aca6d53e338cd4829014438e77a7a69599fc",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "mortar",
+      "modelSha256": "6144057f83442d884c7234b4491145bd702dc8a39a20101ab8369b2c3d9db541",
+      "pngSha256": "52f9dee18b6a0f7a61485717050fe6facaa5b567727e69b4e595e08f16b9e7ed",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "diver",
+      "modelSha256": "5d43d84c6caccb13b7d1af89b2fbcfacbba40425af470c184cb632708535757f",
+      "pngSha256": "81775d11220c4360f9f6d0100d29f0d8d60f10965fdad2dbaf9871b84ddc7bde",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "sweeper",
+      "modelSha256": "8cbb5cfb22efd4cecd3f1d595322e5ea4f66dc79693cbd5dd478ecfc961afcb3",
+      "pngSha256": "f643ad3c66e4cbfe32b0b656e03e8bebd9d14872a45acc5b7f4cdb2020395420",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "kind": "pouncer",
+      "modelSha256": "cfa901997daf7948d5abb368c1925797be6746b70dd3e7d23b2a0e658abc0865",
+      "pngSha256": "06b67b6a4549b12f965ca3d391950936976304d42a46ed6c024841eb3cb11bd1",
+      "width": 256,
+      "height": 256
+    }
+  ],
+  "variants": [
+    {
+      "kind": "guardian",
+      "modelSha256": "f823d43cf959e5afc563b66723ecfa140aa2a862ad92f05563417ea2cc013759",
+      "pngSha256": "267f844f72629349f7190f5f880f93f0ba6fd055b86915b8346ade1604d829d3",
+      "width": 256,
+      "height": 256
     }
   ]
 }

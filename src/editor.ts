@@ -18,7 +18,7 @@ import {BLOCKWORKS_SURFACE_KINDS,type BlockworksSurfaceKind} from './blockworksS
 import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAssets';
 import * as THREE from "three";
 import {ENEMY_KINDS} from './enemies/types';
-import {ENEMY_NAMES,enemyThumbnail} from './enemies/catalog';
+import {ENEMY_NAMES,ENEMY_ROSTER,TRIBAL_VARIANT,enemyThumbnail} from './enemies/catalog';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
@@ -1570,10 +1570,15 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
         label: `${ENEMY_NAMES[kind]} (${kind})`,
         thumbnail: enemyThumbnail(kind),
         make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:kind,
-          range: {grunt:5,spiker:5,turtle:4,charger:9,hopper:5,floater:5,sentry:0,spinner:0,moa:3,carrier:4,leaper:3}[kind],
-          speed: {grunt:3,spiker:3,turtle:2.4,charger:4.5,hopper:3.4,floater:3,sentry:0,spinner:0,moa:1.45,carrier:2,leaper:0}[kind],
+          range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
         }),
       })),
+      {
+        label: "Tribal Guardian (grunt)",
+        thumbnail: enemyThumbnail('grunt',true),
+        make: at=>({t:'enemy',p:[at.x,at.y+.5,at.z],foe:'grunt',tex:'tribal-weave',
+          range:TRIBAL_VARIANT.range,speed:TRIBAL_VARIANT.speed}),
+      },
       {
         label: "Grindosaurus",
         icon: (x) => {
@@ -1900,21 +1905,6 @@ const CRATE_KINDS = [
   "bang",
   "nitrobang",
 ] as const;
-
-// enemy variants + a one-line hint on how each is beaten, shown in the dropdown
-const FOE_KINDS: { k: EnemyKind; label: string }[] = [
-  { k: "grunt", label: "grunt — any attack" },
-  { k: "spiker", label: "spiker — SPIN only (spikes)" },
-  { k: "turtle", label: "turtle — STOMP only (shell)" },
-  { k: "charger", label: "charger — bull, invincible mid-dash" },
-  { k: "hopper", label: "hopper — leaps; stomp when grounded" },
-  { k: "floater", label: "floater — flies; SPIN it down" },
-  { k: "sentry", label: "sentry — turret, fires orbs" },
-  { k: "spinner", label: "spinner — hit it when blades retract" },
-  { k: "moa", label: "moa — dodge the peck, spin or stomp" },
-  { k: "carrier", label: "cargo bot — break its box first, or come from behind or above" },
-  { k: "leaper", label: "marlin — leaps out of the water in time; land on its back, or spin it" },
-];
 
 // components that grow draggable resize handles on double-click
 const RESIZABLE = new Set([
@@ -7021,7 +7011,7 @@ export class Editor {
     if (c.pts && c.pts.length >= 3) return `${c.t} · drawn`;
     if (c.t === "crate")
       return `crate · ${c.kind ?? "wood"}${c.outline ? " (outline)" : ""}`;
-    if (c.t === "enemy") return `foe · ${ENEMY_NAMES[c.foe ?? "grunt"]}`;
+    if (c.t === "enemy") return `foe · ${c.tex==='tribal-weave'&&(!c.foe||c.foe==='grunt') ? TRIBAL_VARIANT.name : ENEMY_NAMES[c.foe ?? "grunt"]}`;
     if (c.t === "terrain") return `ground · ${c.pts?.length ?? 0} nodes`;
     if (c.t === "woodpath") return `wood path · ${c.pts?.length ?? 0} nodes`;
     if (c.t === "trickgate")
@@ -9549,34 +9539,59 @@ export class Editor {
     } else if (c.t === "enemy") {
       const sel = document.createElement("select");
       sel.className = "ed-select";
-      for (const f of FOE_KINDS) {
+      const guardian = c.tex==='tribal-weave'&&(!c.foe||c.foe==='grunt');
+      const role = guardian ? TRIBAL_VARIANT : ENEMY_ROSTER[c.foe ?? "grunt"];
+      for (const kind of ENEMY_KINDS) {
         const o = document.createElement("option");
-        o.value = f.k;
-        o.textContent = `${ENEMY_NAMES[f.k]} · ${f.label}`;
-        if ((c.foe ?? "grunt") === f.k) o.selected = true;
+        o.value = kind;
+        o.textContent = `${ENEMY_NAMES[kind]} · ${kind}`;
+        o.title = ENEMY_ROSTER[kind].counter;
+        if ((c.foe ?? "grunt") === kind) o.selected = true;
         sel.appendChild(o);
       }
+      const variant = document.createElement("option");
+      variant.value = 'guardian';
+      variant.textContent = TRIBAL_VARIANT.name + ' · grunt';
+      variant.title = TRIBAL_VARIANT.counter;
+      variant.selected = guardian;
+      sel.appendChild(variant);
       sel.addEventListener("change", () => {
-        c.foe = sel.value as EnemyKind;
-        if (c.foe !== "carrier") delete c.carry; // (nobody else has arms for it, and a level that says so is refused)
+        const tribal = sel.value === 'guardian';
+        c.foe = tribal ? 'grunt' : sel.value as EnemyKind;
+        if (tribal) c.tex = 'tribal-weave';
+        else if (guardian) delete c.tex;
+        const next = tribal ? TRIBAL_VARIANT : ENEMY_ROSTER[c.foe];
+        if (next.movement !== role.movement) {
+          c.range = next.range;
+          c.speed = next.speed;
+        }
+        if (c.foe !== "carrier") delete c.carry;
+        if (c.foe !== "leaper") delete c.amp;
+        if (c.foe !== "grunt" && c.tex === "tribal-weave") delete c.tex;
+        if (!next.timed) delete c.cycle;
         this.commit();
         this.renderProps();
       });
       this.propsEl.appendChild(sel);
-      const fish = c.foe === "leaper";
-      const stationary = c.foe === "sentry" || c.foe === "spinner";
+      const hint = document.createElement("div");
+      hint.className = "ed-dim";
+      hint.textContent = role.counter;
+      this.propsEl.appendChild(hint);
+      const fish = role.movement === "leap";
+      const stationary = role.movement === "post";
+      const radial = role.movement === "radius";
       const alongZ =
         (((c.yaw ?? 0) % 180) + 180) % 180 >= 45 &&
         (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
       if (!stationary) {
         num(
-          fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
-          () => c.range ?? 5,
+          radial ? "chase radius" : fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
+          () => c.range ?? role.range,
           (v) => (c.range = Math.max(0, v)),
         );
         if (!fish) num(
           "speed",
-          () => c.speed ?? 3,
+          () => c.speed ?? role.speed,
           (v) => (c.speed = Math.max(0.5, v)),
         );
       }
@@ -9599,9 +9614,9 @@ export class Editor {
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
       given("wakes within m", "wake", 1, 200);
       given("round begun s", "phase", 0.1, 60);
-      if (["sentry", "spinner", "floater", "leaper"].includes(c.foe ?? "")) given("round s", "cycle", 0.1, 60);
+      if (role.timed) given("round s", "cycle", 0.1, 60);
       if (!fish) boolRow("keeps its height", () => c.aloft === true, (v) => { if (v) c.aloft = true; else delete c.aloft; });
-      if (!stationary) {
+      if (!stationary && !radial) {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
         axisBtn.textContent = `patrol: along ${alongZ ? "Z" : "X"}`;

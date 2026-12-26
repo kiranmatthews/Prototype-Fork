@@ -133,7 +133,9 @@ export function createMoaVisual(sourceUrl?:string):EnemyVisual {
     const headAt=v(-sway*.1,3.96+bob+wind*.11-strike*2.68+call*.2-inhale*.16, .96-wind*.48+strike*1.52);
     headAt.y+=bounce.headY;headAt.z+=bounce.headZ;
     head.scale.set(1/Math.sqrt(bounce.headScale),bounce.headScale,1/Math.sqrt(bounce.headScale));
-    head.position.copy(headAt);head.rotation.set(-wind*.26+strike*.53-call*.63+bounce.headPitch,f.alive?Math.sin(f.time*1.1)*.07*(1-strike):0,sway*.08+call*.1*Math.sin(p*43));
+    const gaze = f.alive && (f.state === 'patrol' || f.state === 'idle')
+      ? Math.sin(f.lookYaw ?? 0) * (f.alert ?? 0) * .48 : 0;
+    head.position.copy(headAt);head.rotation.set(-wind*.26+strike*.53-call*.63+bounce.headPitch,f.alive?Math.sin(f.time*1.1)*.07*(1-strike)+gaze:0,sway*.08+call*.1*Math.sin(p*43));
     const neckPoints=[neckBase,v(sway*.08,3.19+bob-wind*.28-strike*.61+bounce.bodyY*.55,.28+strike*.76+bounce.bodyZ*.65),
       v(-sway*.06,3.63+bob-wind*.08-strike*1.87+bounce.headY*.6,.51+strike*1.3+bounce.headZ*.6),headAt];
     const curve=new THREE.CatmullRomCurve3(neckPoints),centre=new THREE.Vector3(),tangent=new THREE.Vector3(),side=new THREE.Vector3(),normal=new THREE.Vector3();
@@ -151,7 +153,8 @@ export function createMoaVisual(sourceUrl?:string):EnemyVisual {
     neckGeometry.attributes.position.needsUpdate=true;neckGeometry.computeVertexNormals();neckGeometry.computeBoundingSphere();
     collar.position.copy(neckBase);collar.rotation.x=strike*.4;
     jaw.rotation.x=call*.82+strike*.2+wind*.09;
-    lids.forEach((lid,i)=>{lid.position.y=.16+call*.045;lid.rotation.z=(i===0?-1:1)*(.16+wind*.13);});
+    const blink=f.alive && !strike && !wind ? Math.max(0,1-Math.abs(f.time%3.35-2.41)/.086) : 0;
+    lids.forEach((lid,i)=>{lid.position.y=.16+call*.045-blink*.118;lid.rotation.z=(i===0?-1:1)*(.16+wind*.13);});
     for(const leg of legs){
       const cycle=(phase+(leg.side<0?0:.5))%1,stance=cycle<MOA.stance;
       const t=stance?cycle/MOA.stance:(cycle-MOA.stance)/(1-MOA.stance);

@@ -52,6 +52,12 @@ transitions. Open **MENU** to pick a level. If you select several destinations
 while the game is loading, the last selection opens when the current load ends.
 An early M press takes effect as soon as the controls are ready.
 
+Pick **Enemy Lab** for a practice wharf with the entire roster, six checkpoint
+shortcuts and a finish gate. Use **K** and **L** to move between stations. The
+[encounter guide](docs/ENEMY_ENCOUNTERS.md) covers each counter and the
+[motion studio](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html)
+shows the attack poses and collision volumes frame by frame.
+
 Bookmark **[the full tools directory](https://kiranmatthews.github.io/Prototype-Fork/labs/)**
 (`labs/` on the development server). It lists every project-owned HTML review,
 embedded studio, graphics/configuration panel, movement-tuning section, editor

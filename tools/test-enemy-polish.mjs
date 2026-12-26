@@ -33,8 +33,8 @@ try{
   joint.quaternion.identity();blend.begin(.01,{...f,state:'dead',alive:false});blend.end();
   near(joint.rotation.x,0,'defeat does not inherit looping motion');
 
-  const {sfx}=await server.ssrLoadModule('/src/audio.ts');
-  const {playEnemySound,updateEnemySounds,resetEnemySounds,enemySoundGain}=await server.ssrLoadModule('/src/enemies/sounds.ts');
+  const {sfx,FILES}=await server.ssrLoadModule('/src/audio.ts');
+  const {playEnemySound,prepareEnemySounds,updateEnemySounds,resetEnemySounds,enemySoundGain}=await server.ssrLoadModule('/src/enemies/sounds.ts');
   const events=[];sfx.play=(...args)=>events.push(args);
   const player=new THREE.Vector3(),actor={kind:'sentry',state:'track',stateT:0,alive:true,
     group:new THREE.Group(),visual:{diagnostics:{gaitPhase:0}}};
@@ -60,6 +60,33 @@ try{
   near(enemySoundGain(0),1,'near gain');near(enemySoundGain(28),0,'cull range');
   assert.ok(enemySoundGain(5)>enemySoundGain(15));
 
+  const actions=Object.entries(FILES).filter(([,file])=>file.startsWith('enemies/actions/'));
+  assert.equal(actions.length,17);
+  const requested=new Set(),prepare=sfx.prepare;
+  sfx.prepare=async names=>names.forEach(name=>requested.add(name));
+  try{
+    await prepareEnemySounds([{kind:'mortar'}]);
+    assert.ok(requested.has('enemyClockwork')&&requested.has('enemyLob')&&requested.has('enemyBurst'));
+    assert.ok(!requested.has('enemySand'),'no unrelated deferred clips');
+    requested.clear();
+    await prepareEnemySounds(Object.keys(ENEMY_MOTION).map(kind=>({kind})));
+  }finally{sfx.prepare=prepare;}
+  let actionBytes=0;
+  for(const [name,file] of actions){
+    assert.ok(requested.has(name),'unused enemy cue '+name);
+    const bytes=await readFile(new URL('../public/sfx/'+file,import.meta.url));
+    actionBytes+=bytes.length;
+    assert.equal(bytes.toString('ascii',0,4),'RIFF');
+    assert.equal(bytes.readUInt32LE(24),24000);assert.equal(bytes.readUInt16LE(22),1);
+    assert.equal(bytes.readUInt16LE(34),16);
+    const samples=new Int16Array(bytes.buffer,bytes.byteOffset+44,(bytes.length-44)/2);
+    assert.equal(samples[0],0);assert.equal(samples.at(-1),0);
+    const peak=samples.reduce((a,s)=>Math.max(a,Math.abs(s)),0)/32768;
+    const rms=Math.sqrt(samples.reduce((a,s)=>a+(s/32768)**2,0)/samples.length);
+    assert.ok(peak<.85&&rms>.04&&rms<.16,'controlled levels '+name);
+    if(name==='enemyBubbles')near(samples.length/24000,28/60,'spout lead-in matches 28 frames');
+  }
+  assert.ok(actionBytes<450000);
   const manifest=JSON.parse(await readFile(new URL('../public/sfx/enemies/manifest.json',import.meta.url)));
   assert.equal(manifest.sounds.length,22);
   let total=0;
@@ -70,5 +97,5 @@ try{
     assert.ok(entry.rms>.025&&entry.peak<.9,'audible, unclipped foley');
   }
   assert.ok(total<500000,'bounded sound-bank size');
-  console.log('PASS size-aware species cadence, smooth additive transitions, contact/state-timed distance-limited SFX, reset/death/moa isolation and 22 valid PCM assets.');
+  console.log('PASS size-aware species cadence, smooth additive transitions, contact/state-timed distance-limited SFX, reset/death/moa isolation, 22 base and 17 on-demand PCM effects.');
 }finally{await server.close();}

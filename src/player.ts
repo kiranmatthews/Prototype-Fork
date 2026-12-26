@@ -338,6 +338,9 @@ import {
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 import { FieldSnapshot } from './fieldSnapshot';
 import { CARRIER } from './enemies/carrier';
+import { crossesEnemyTop, enemyAttackHits } from './enemies/combat';
+import { deflectSpin } from './enemies/tactics';
+import { playEnemySound } from './enemies/sounds';
 import { LEAPER } from './enemies/leaper';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
@@ -3594,7 +3597,6 @@ export class Player {
   private playerBox = new THREE.Box3();
   private feetBox = new THREE.Box3(); // body box WITHOUT the grind reach-down (pit checks)
   private spinBox = new THREE.Box3();
-  private enemyTouch = new THREE.Box3(); // scratch: shrunken enemy touch box
   private sparks: { mesh: THREE.Mesh; vel: THREE.Vector3; life: number; maxLife: number; dust?: boolean }[] = [];
   // PS1 puff bookkeeping. The landing burst needs the descent speed from the
   // step BEFORE touchdown — by the time `grounded` flips, vVel has been zeroed
@@ -15875,7 +15877,7 @@ export class Player {
       if (e.group.position.distanceTo(this.pos) >= TUNING.slamRadius + 0.6) continue;
       if (e.shell && e.shell.lastSlam !== this.debrisSlamToken) {
         this.flingTurtleShell(level, e);
-      } else if (e.alive && e.meleeKill) {
+      } else if (e.alive && e.meleeKill && e.kind !== 'burrower') {
         if (level.killEnemy(e, undefined, this.debrisSpinToken, this.debrisSlamToken))
           this.score(CONST.ptsEnemy, 'Flattened');
       }
@@ -16826,7 +16828,7 @@ export class Player {
             e.roast.box.distanceToPoint(this.pos) < reach + .4) level.clearMoaRoast(e);
         continue;
       }
-      if (e.alive && e.meleeKill && e.group.position.distanceTo(this.pos) < reach + 0.4) {
+      if (e.alive && e.spinKill && e.mind?.blockedSpin !== this.debrisSpinToken && e.group.position.distanceTo(this.pos) < reach + 0.4) {
         if (level.killEnemy(e, undefined, this.debrisSpinToken))
           this.score(CONST.ptsEnemy, 'Takedown');
       }
@@ -21956,12 +21958,16 @@ export class Player {
         }
         continue;
       }
-      const crabStomp = e.kind === 'grunt' && e.visual.diagnostics.appearance !== 'tribal' &&
-        e.stompKill && this.isCrabStomping(e.box);
-      // A feet-first landing owns the stomped model even when a spin overlaps
-      // on this tick. Side spins retain the ordinary pinball fling.
-      if (!crabStomp && this.spinning && this.spinBox.intersectsBox(e.box)) {
-        if (e.spinKill) {
+      const crab = e.kind === 'grunt' && e.visual.diagnostics.appearance !== 'tribal';
+      const edge = crab ? .25 : e.fish ? LEAPER.beside : e.bot ? CARRIER.head : 0;
+      const validStomp = e.stompKill && this.state === 'air' && this.vVel < 0 &&
+        crossesEnemyTop(e, this.prevPos, this.pos, edge);
+      // A feet-first landing takes priority over a guarding shell or claw
+      // and earns the crab's squash even on the last frame of a spin.
+      const feetFirst = validStomp && (crab || e.spinRecoil || e.kind === 'snapper');
+      const target = e.mind?.targetBox ?? e.box;
+      if (!feetFirst && this.spinning && this.spinBox.intersectsBox(target)) {
+        if (e.spinKill && e.mind?.blockedSpin !== this.debrisSpinToken) {
           // Spin PINGS the enemy away — it can smash crates it happens to hit.
           const fling = e.group.position.clone().sub(this.pos).setY(0);
           if (fling.lengthSq() < 0.01) fling.copy(this.axisF).multiplyScalar(Math.sign(this.speed || 1));
@@ -21972,22 +21978,17 @@ export class Player {
           continue;
         }
         if (e.spinRecoil) {
-          // armored shell: the spin just knocks it back — safe, but no kill
-          const key = e.axis === 'z' ? 'z' : 'x';
-          const away = Math.sign(e.group.position[key] - this.pos[key]) || 1;
-          e.group.position[key] += away * 0.8;
-          e.dir = away;
-          sfx.play('crateBounce', 0.5, 0.7);
+          if (deflectSpin(e, this.debrisSpinToken)) playEnemySound(e, 'guard', this.pos);
           continue;
         }
         // else: spinning does NOT protect (active blades, a charging bull) —
         // fall through and take the hit below.
       }
-      const bodyContact = this.playerBox.intersectsBox(e.box);
-      if (crabStomp || bodyContact || e.attackBox?.intersectsBox(this.playerBox)) {
-        // (a marlin comes up to meet him)
-        const validStomp = crabStomp || (bodyContact && e.stompKill &&
-          (e.fish ? this.isStomping(e.box, LEAPER.beside, Math.max(0, e.vy) * CONST.fixedStep) : this.isStomping(e.box, e.bot ? CARRIER.head : 0)));
+      const meleeHit = (this.invincible || this.sliding) && e.meleeKill && this.playerBox.intersectsBox(target);
+      const bodyHit = e.touchHurt && this.playerBox.intersectsBox(e.mind?.contactBox ?? e.box);
+      const torsoHeight = this.crawling || this.sliding || this.isBailing ? 0 :
+        (this.freeSkate ? 2 : 2.25) * this.hitboxHalf.y / CONST.playerHalf.y;
+      if (validStomp || meleeHit || bodyHit || enemyAttackHits(e, this.playerBox, torsoHeight)) {
         const rescueStomp =
           validStomp &&
           (this.isBailing || this.emergencyEjectLandingPending);
@@ -22006,7 +22007,7 @@ export class Player {
           sfx.play('crateBounce', 0.7);
           continue;
         }
-        if (!crabStomp && (this.invincible || this.sliding) && e.meleeKill) {
+        if (!feetFirst && meleeHit) {
           // Uber plows through; Crash 3 rules: the slide takes out enemies too.
           if (level.killEnemy(e, undefined, this.debrisSpinToken))
             this.score(CONST.ptsEnemy, 'Takedown');
@@ -22033,18 +22034,13 @@ export class Player {
             this.chargeTimer = 0;
           }
         } else {
-          // Not a valid attack for this foe. If it's dangerous right now it
-          // hurts (spikes, active blades, a dashing bull, a bad-timed stomp on
-          // a leaping frog); if it's in a safe window (retracted blades, a
-          // dizzy bull) you just bump it.
-          if (!e.touchHurt) continue;
+          // A travelling wave or extended weapon cannot be defeated by a
+          // slide through empty space. Only the core accepts a counter.
           if (this.invincible || this.invulnTimer > 0) continue;
-          this.enemyTouch.copy(bodyContact ? e.box : e.attackBox!).expandByScalar(-0.15);
-          if (!this.playerBox.intersectsBox(this.enemyTouch)) continue;
           if (level.gentle) { this.bumpedBack(e.group.position); return; }
           // Only a descending hopper arriving above the torso is a crush.
           // Side contact keeps the ordinary intact defeat animation.
-          const crushed = e.kind === 'hopper' && e.vy < -1 &&
+          const crushed = (e.kind === 'hopper' || e.kind === 'pouncer' || e.kind === 'diver') && e.vy < -1 &&
             e.box.min.y > this.pos.y + this.hitboxHalf.y;
           this.die(crushed ? 'crush' : 'contact', e.group.position);
           return;
@@ -22105,10 +22101,11 @@ export class Player {
     // Sentry orbs: contact hurts (temporary protection blocks it); the orb pops.
     for (let i = level.projectiles.length - 1; i >= 0; i--) {
       const pr = level.projectiles[i];
-      if (!this.playerBox.intersectsBox(pr.box)) continue;
+      if (!this.playerBox.intersectsBox(pr.box) || this.playerBox.distanceToPoint(pr.mesh.position) > .32) continue;
       level.popProjectile(i);
       if (this.invincible || this.invulnTimer > 0) continue;
-      this.die();
+      if (level.gentle) { this.bumpedBack(pr.mesh.position); return; }
+      this.die('contact', pr.mesh.position);
       return;
     }
 
@@ -23102,6 +23099,7 @@ export class Player {
   }
 
   flushLevelCrateRewards(level: Level): void {
+    for (let hits = level.consumeBowlingHits(); hits > 0; hits--) this.score(CONST.ptsEnemy, 'Takedown');
     for (const crate of level.consumeBlastBroken()) {
       this.cratesBroken++;
       this.score(CONST.ptsCrate, 'Box');
@@ -23625,20 +23623,6 @@ export class Player {
     renderer.clearDepth();
     renderer.render(layer, cam);
     renderer.autoClear = true;
-  }
-
-  /** Crab landings use a swept sole crossing with 25 cm of edge overlap.
-   * Keep the smaller damage box unchanged; rising/side contacts remain unsafe.
-   * The sweep also catches a fast descent that skips the final body overlap. */
-  private isCrabStomping(box: THREE.Box3): boolean {
-    const top = box.max.y;
-    if (this.state !== 'air' || this.vVel >= 0 || this.pos.y > top + .05 ||
-        this.prevPos.y < top - .05 || this.pos.y >= this.prevPos.y) return false;
-    const t = THREE.MathUtils.clamp((this.prevPos.y - top) / (this.prevPos.y - this.pos.y), 0, 1);
-    const x = THREE.MathUtils.lerp(this.prevPos.x, this.pos.x, t);
-    const z = THREE.MathUtils.lerp(this.prevPos.z, this.pos.z, t);
-    return x >= box.min.x - .25 && x <= box.max.x + .25 &&
-      z >= box.min.z - .25 && z <= box.max.z + .25;
   }
 
   // Falling and our feet are near the target's top face = a stomp. The window
@@ -27646,7 +27630,7 @@ export class Player {
       if(level.boulder?.course){this.die('crush',cr.box.getCenter(BLAST_AT));return true;}
       hit = true; cause = 'crush'; origin = cr.box.getCenter(BLAST_AT); break;
     }
-    if (!hit) for (const e of level.enemies) if (e.alive && e.touchHurt && (e.box.intersectsBox(HANG_BOX) || e.attackBox?.intersectsBox(HANG_BOX))) {
+    if (!hit) for (const e of level.enemies) if (e.alive && ((e.touchHurt && e.mind.contactBox.intersectsBox(HANG_BOX)) || enemyAttackHits(e, HANG_BOX))) {
       hit = true; origin = e.group.position;
       if (e.kind === 'hopper' && e.vy < -1 && e.box.min.y > cy) cause = 'crush';
       break;

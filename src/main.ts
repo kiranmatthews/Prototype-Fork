@@ -5105,6 +5105,8 @@ function advanceFrame(nowMs: number): void {
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
+  ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&
+    player.state !== 'dead' && player.state !== 'finished' ? level : undefined, player.pos.z);
   const inSoundLab = current.id === SOUND_CHECK_ID;
   if ((inSoundLab || soundTraceEnabled) && !gameFlow.blocksGameplay && !editor.active && !paused) {
     if (soundCheckHud && soundCheckHud.inLab !== inSoundLab) {

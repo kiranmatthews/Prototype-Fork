@@ -1,6 +1,9 @@
 import type * as THREE from 'three';
 
-export const ENEMY_KINDS = ['grunt','spiker','turtle','charger','hopper','floater','sentry','spinner','moa','carrier','leaper'] as const;
+export const ENEMY_KINDS = [
+  'grunt', 'spiker', 'turtle', 'charger', 'hopper', 'floater', 'sentry', 'spinner', 'moa', 'carrier', 'leaper',
+  'snapper', 'ironback', 'burrower', 'hunter', 'mortar', 'diver', 'sweeper', 'pouncer',
+] as const;
 export type EnemyKind = typeof ENEMY_KINDS[number];
 export const ENEMY_LEGS = ['frontLeft','frontRight','hindLeft','hindRight'] as const;
 export type EnemyLeg = typeof ENEMY_LEGS[number];
@@ -59,7 +62,15 @@ export interface EnemyAnimationFrame {
   leapHeight?: number;
   /** Nearby-player presentation only; never changes hitboxes or attack rules. */
   alert?: number;
-  /** Locked world-space aim for articulated rooftop attacks. */
+  /** Local gaze and windup. Gameplay owns both the lock and the timing. */
+  lookYaw?: number;
+  warning?: number;
+  /** Time remaining on a deflected spin. */
+  guardRecoil?: number;
+  aimPitch?: number;
+  /** Normalized blade travel, shared with the live collision disc. */
+  blades?: number;
+  /** Locked world-space aim, also used by the moving landing markers. */
   attackTarget?: THREE.Vector3;
   /** Optional cycle [0,1); otherwise the active walk clip supplies the phase. */
   gaitPhase?: number;
@@ -96,7 +107,7 @@ export interface EnemyVisual {
   /** Actual +Z barrel tip including aim/recoil; false until a barrel is loaded. */
   getMuzzlePosition(target:THREE.Vector3):boolean;
   /** Articulated melee tip, sampled after animation. */
-  getAttackPosition?(target:THREE.Vector3):boolean;
+  getAttackPosition?(target:THREE.Vector3, side?:'Left'|'Right'):boolean;
   update(dt: number, frame: EnemyAnimationFrame): void;
   reset(): void;
   /** Detaches all borrowed render resources before releasing the asset lease. */

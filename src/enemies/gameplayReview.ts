@@ -1,13 +1,22 @@
 import * as THREE from 'three';
 import type { Level, Enemy } from '../level';
-import { ENEMY_KINDS, type EnemyKind } from './types';
+import { ENEMY_KINDS } from './types';
+import { ENEMY_ROSTER, TRIBAL_VARIANT } from './catalog';
+
+const choices = [...ENEMY_KINDS, 'guardian'] as const;
+type Choice = typeof choices[number];
+const label = (kind:Choice) => kind==='guardian'?TRIBAL_VARIANT.name:ENEMY_ROSTER[kind].name;
+function matches(e:Enemy, kind:Choice):boolean {
+  const tribal=e.kind==='grunt'&&e.visual.diagnostics.appearance==='tribal';
+  return kind==='guardian'?tribal:kind===e.kind&&!tribal;
+}
 
 const required=<T extends HTMLElement>(id:string):T=>document.getElementById(id) as T;
 const iframe=required<HTMLIFrameElement>('game'),lite=required<HTMLInputElement>('lite'),levelSelect=required<HTMLSelectElement>('level');
 type Hook='onDeath'|'onRespawn'|'onCheckpoint'|'onFinish';
 interface ReviewPlayer {
   pos:THREE.Vector3;prevPos:THREE.Vector3;axisF:THREE.Vector3;axisL:THREE.Vector3;
-  state:string;grounded:boolean;vVel:number;speed:number;surfaceName:string;
+  state:string;grounded:boolean;crawling:boolean;sliding:boolean;vVel:number;speed:number;surfaceName:string;
   lives:number;totalDeaths:number;points:number;spinTimer:number;
   laneCursor:{s:number};viewInput:{reset():void};
   settle(level:Level,facing?:THREE.Vector3):void;
@@ -19,7 +28,7 @@ interface ReviewPlayer {
 interface Game {player:ReviewPlayer;getLevel():Level;camera:THREE.Camera;getCurrentLevel():{id:string};
   gameFlow:{blocksGameplay:boolean;currentScreen:string|null};getLoadingDiagnostics():unknown;}
 type GameWindow=Window&{__game?:Game;KeyboardEvent:typeof KeyboardEvent};
-let game:Game|null=null,selected:EnemyKind='grunt',busy=false,generation=0,navigationPending=true;
+let game:Game|null=null,selected:Choice='grunt',busy=false,generation=0,navigationPending=true;
 const held=new Set<string>(),events:{id:number;type:string;state:string;position:number[]}[]=[];
 let eventId=0;
 const originalHooks=new Map<Hook,ReviewPlayer[Hook]>();
@@ -29,14 +38,16 @@ const round=(n:number)=>Math.round(n*1000)/1000;
 const position=(point:THREE.Vector3)=>point.toArray().map(round);
 function child():GameWindow {return iframe.contentWindow as GameWindow;}
 function liveGame():Game {if(!game)throw new Error('Game hooks are not ready.');return game;}
-function enemy():Enemy {const value=liveGame().getLevel().enemies.find(value=>value.kind===selected);if(!value)throw new Error(`${selected} is absent from this level.`);return value;}
+function enemy():Enemy {const value=liveGame().getLevel().enemies.find(value=>matches(value,selected));if(!value)throw new Error(`${selected} is absent from this level.`);return value;}
 function snapshot():Record<string,unknown> {
   if(!game)return {ready:false};
-  const p=game.player,l=game.getLevel(),e=l.enemies.find(value=>value.kind===selected);
+  const p=game.player,l=game.getLevel(),e=l.enemies.find(value=>matches(value,selected));
   return {level:game.getCurrentLevel().id,blocked:game.gameFlow.blocksGameplay,screen:game.gameFlow.currentScreen,
-    player:{state:p.state,position:position(p.pos),grounded:p.grounded,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,points:p.points,spinning:p.spinTimer>0},
+    player:{state:p.state,position:position(p.pos),grounded:p.grounded,crawling:p.crawling,sliding:p.sliding,surface:p.surfaceName,speed:round(p.speed),verticalVelocity:round(p.vVel),lives:p.lives,deaths:p.totalDeaths,points:p.points,spinning:p.spinTimer>0},
     checkpoint:l.activeCheckpoint?l.checkpoints.findIndex(cp=>cp===l.activeCheckpoint):null,currentSpawn:position(l.currentSpawn),
-    selected:selected,enemy:e?{alive:e.alive,state:e.state,position:position(e.group.position),flags:{spin:e.spinKill,stomp:e.stompKill,melee:e.meleeKill,touchHurt:e.touchHurt},model:structuredClone(e.visual.diagnostics)}:null,
+    selected,enemy:e?{name:label(selected),alive:e.alive,state:e.state,seconds:round(e.stateT),position:position(e.group.position),
+      warning:round(e.mind.warning),locked:e.mind.locked,attackActive:!!e.attackBox&&!e.attackBox.isEmpty(),
+      flags:{spin:e.spinKill,stomp:e.stompKill,melee:e.meleeKill,touchHurt:e.touchHurt},model:structuredClone(e.visual.diagnostics)}:null,
     readyModels:l.enemies.filter(value=>value.visual.diagnostics.status==='ready').length,totalEnemies:l.enemies.length,
     camera:position(game.camera.position),events:eventId};
 }
@@ -65,21 +76,24 @@ function stageEnemy(distance=4):void {
   const e=enemy();if(!e.alive)throw new Error('This enemy is defeated. Reset the live run to restore it.');
   const candidates=[[0,distance],[distance,0],[-distance,0],[0,-distance]];
   for(const [dx,dz] of candidates){
-    const x=e.group.position.x+dx,z=e.group.position.z+dz,y=floorAt(x,z,e.baseY);
+    const centre=e.fish&&e.homePosition?e.homePosition:e.group.position;
+    const x=centre.x+dx,z=centre.z+dz,y=floorAt(x,z,e.baseY);
     if(y===null||Math.abs(y-e.baseY)>2)continue;
-    const at=new THREE.Vector3(x,y+.04,z),heading=e.group.position.clone().sub(at).setY(0).normalize();
+    const at=new THREE.Vector3(x,y+.04,z),heading=centre.clone().sub(at).setY(0).normalize();
     place(at,false,heading);return;
   }
   throw new Error('No supported staging point found within the four reviewed offsets.');
 }
-async function approach(spin=false,duration=900):Promise<void> {
+async function approach(attack:'run'|'spin'|'slide',duration=900):Promise<void> {
   const until=performance.now()+duration,token=generation;
   while(performance.now()<until&&token===generation){
     const p=liveGame().player,e=enemy();if(!e.alive||p.state==='dead'||p.state==='gameover')break;
     const delta=e.group.position.clone().sub(p.pos).setY(0),distance=delta.length();delta.normalize();
     const x=delta.dot(p.axisL),y=delta.dot(p.axisF),codes:string[]=[];
     if(distance>.8){if(x>.3)codes.push('KeyD');else if(x<-.3)codes.push('KeyA');if(y>.3)codes.push('KeyW');else if(y<-.3)codes.push('KeyS');}
-    if(spin&&distance<2.4)codes.push('KeyF');setKeys(codes);await pause(50);
+    if(attack==='spin'&&distance<2.4)codes.push('KeyF');
+    if(attack==='slide'&&distance<2.9)codes.push('KeyQ');
+    setKeys(codes);await pause(50);
   }
   setKeys([]);
 }
@@ -100,18 +114,25 @@ const hasEvent=(type:string)=>(_a:unknown,_b:unknown,list:typeof events)=>list.s
 const encounterChanged=(before:Record<string,unknown>,after:Record<string,unknown>,list:typeof events):boolean=>
   Boolean((before.enemy as {alive:boolean})?.alive&&!(after.enemy as {alive:boolean})?.alive)||
   list.some(event=>event.type==='onDeath');
-function inspect(kind:EnemyKind):void {
+function inspect(kind:Choice):void {
   if(busy)return;
-  selected=kind;required('selected').textContent=`${kind} selected · setup leaves the enemy alive and its AI running.`;
-  void probe(`Inspect ${kind}`,()=>stageEnemy(),650,(_before,after)=>Boolean((after.player as {grounded:boolean})?.grounded));refresh();
+  const counter=kind==='guardian'?TRIBAL_VARIANT.counter:ENEMY_ROSTER[kind].counter;
+  selected=kind;required('selected').textContent=`${label(kind)} · ${counter}`;
+  void probe(`Inspect ${label(kind)}`,()=>stageEnemy(),650,(_before,after)=>Boolean((after.player as {grounded:boolean})?.grounded));refresh();
 }
 const actions:Record<string,()=>void>={
-  approach:()=>void probe('Approach',()=>approach(false),250,(before,after)=>{const a=(before.player as {position:number[]}).position,b=(after.player as {position:number[]}).position;return Math.hypot(b[0]-a[0],b[2]-a[2])>.05;}),
+  approach:()=>void probe('Approach',()=>approach('run'),250,(before,after)=>{const a=(before.player as {position:number[]}).position,b=(after.player as {position:number[]}).position;return Math.hypot(b[0]-a[0],b[2]-a[2])>.05;}),
   spin:()=>void probe('Spin',()=>pulse(['KeyF'],250),650,encounterChanged),
-  'approach-spin':()=>void probe('Approach and spin',()=>approach(true,1400),650,encounterChanged),
+  'approach-spin':()=>void probe('Approach and spin',()=>approach('spin',1400),650,encounterChanged),
+  slide:()=>void probe('Approach and slide',()=>approach('slide',1400),650,encounterChanged),
+  duck:()=>void probe('Duck',()=>setKeys(['KeyQ']),700,(_before,after)=>Boolean((after.player as {crawling:boolean}).crawling)),
   jump:()=>void probe('Jump',()=>pulse(['Space'],180),180,(before,after)=>Boolean((before.player as {grounded:boolean})?.grounded&&!(after.player as {grounded:boolean})?.grounded)),
   'jump-spin':()=>void probe('Jump and spin',async()=>{await pulse(['Space'],180);await pause(100);await pulse(['KeyF'],220);},500,encounterChanged),
-  stomp:()=>void probe('Falling stomp',()=>{const e=enemy();place(e.group.position.clone().setY(e.box.max.y+1.5),true);},1400,encounterChanged),
+  stomp:()=>void probe('Falling stomp',()=>{
+    const e=enemy();
+    if(!e.alive||e.box.isEmpty())throw new Error('No exposed body. Wait until it surfaces or reset a defeated enemy.');
+    place(e.group.position.clone().setY(e.box.max.y+1.5),true);
+  },1400,encounterChanged),
   pit:()=>void probe('Kill-plane drop',()=>{const p=liveGame().player,l=liveGame().getLevel();place(p.pos.clone().setY(l.killY-2),true);},2600,hasEvent('onDeath')),
   respawn:()=>void probe('Space respawn',()=>pulse(['Space'],200),1600,hasEvent('onRespawn')),
   checkpoint:()=>void probe('Checkpoint stomp',()=>{const l=liveGame().getLevel(),cp=l.checkpoints.find(value=>!value.active);if(!cp)throw new Error('No inactive checkpoint remains. Reset the live run first.');const c=cp.box.getCenter(new THREE.Vector3());place(c.setY(cp.box.max.y+1.4),true);},1600,hasEvent('onCheckpoint')),
@@ -119,7 +140,7 @@ const actions:Record<string,()=>void>={
   reset:()=>void probe('Reset live run',()=>{if(liveGame().gameFlow.blocksGameplay)throw new Error('Reload the game to leave its menu/results screen.');liveGame().player.respawn(liveGame().getLevel(),true,true);},500,hasEvent('onRespawn')),
   stop:()=>{generation++;busy=false;setKeys([]);required('probe-status').textContent='Inputs released; no probe result inferred.';refresh();},
 };
-for(const kind of ENEMY_KINDS){const button=document.createElement('button');button.textContent=kind;button.dataset.kind=kind;button.addEventListener('click',()=>inspect(kind));required('roster').append(button);}
+for(const kind of choices){const button=document.createElement('button');button.textContent=label(kind);button.dataset.kind=kind;button.addEventListener('click',()=>inspect(kind));required('roster').append(button);}
 document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.addEventListener('click',()=>actions[button.dataset.action!]?.()));
 function attach(next:Game):void {
   game=next;originalHooks.clear();
@@ -133,7 +154,7 @@ function refresh():void {
   const ready=!!game;
   required('connection-status').textContent=game?`${game.getCurrentLevel().id} · ${game.getLevel().enemies.filter(e=>e.visual.diagnostics.status==='ready').length}/${game.getLevel().enemies.length} enemy models ready`:'Loading real game…';
   document.querySelectorAll<HTMLButtonElement>('[data-action]').forEach(button=>button.disabled=!ready||(busy&&button.dataset.action!=='stop'));
-  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(button=>{button.disabled=!ready||busy||!game?.getLevel().enemies.some(e=>e.kind===button.dataset.kind);button.classList.toggle('selected',button.dataset.kind===selected);});
+  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach(button=>{button.disabled=!ready||busy||!game?.getLevel().enemies.some(e=>matches(e,button.dataset.kind as Choice));button.classList.toggle('selected',button.dataset.kind===selected);});
   required('live').textContent=JSON.stringify(snapshot(),null,2);required('events').textContent=JSON.stringify(events,null,2);
 }
 function load():void {

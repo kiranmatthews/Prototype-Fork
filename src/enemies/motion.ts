@@ -14,13 +14,21 @@ export const ENEMY_MOTION = {
   spinner: {walkHz:0,    runHz:0,    breathHz:.25, head:0,   tail:0},
   carrier: {walkHz:0,    runHz:0,    breathHz:.42, head:.05, tail:0},
   leaper:  {walkHz:0,    runHz:0,    breathHz:.5,  head:0,   tail:.3},
+  snapper: {walkHz:0,    runHz:0,    breathHz:.42, head:.08, tail:0},
+  ironback:{walkHz:1.05, runHz:1.05, breathHz:.18, head:.05, tail:.04},
+  burrower:{walkHz:0,    runHz:0,    breathHz:.53, head:.09, tail:.22},
+  hunter:  {walkHz:1.45, runHz:2.3,  breathHz:.36, head:.10, tail:0},
+  mortar:  {walkHz:0,    runHz:0,    breathHz:.19, head:0,   tail:0},
+  diver:   {walkHz:0,    runHz:0,    breathHz:.31, head:.08, tail:0},
+  sweeper: {walkHz:0,    runHz:0,    breathHz:.16, head:0,   tail:0},
+  pouncer: {walkHz:0,    runHz:0,    breathHz:.29, head:.08, tail:0},
 } as const satisfies Record<Exclude<EnemyKind,'moa'>,unknown>;
 
 export function enemyWalkRate(kind:Exclude<EnemyKind,'moa'>,speed:number,sourceSpeed:number,
   duration:number,displayScale:number,state:string):number {
   if(!Number.isFinite(speed)||speed<=.05)return 0;
   const profile=ENEMY_MOTION[kind];
-  const maxHz=state==='dash'?profile.runHz:profile.walkHz;
+  const maxHz=state==='dash'||state==='chase'?profile.runHz:profile.walkHz;
   const authored= Math.max(.1,sourceSpeed)*Math.max(.01,displayScale);
   return Math.min(maxHz*Math.max(.001,duration),Math.abs(speed)/authored);
 }
@@ -50,7 +58,8 @@ export function createEnemyPoseBlend(objects:readonly THREE.Object3D[]) {
   return {
     begin(dt:number,frame:EnemyAnimationFrame){
       if(state!==frame.state&&state&&alive&&frame.alive){
-        elapsed=0;duration=frame.kind==='sentry'||frame.kind==='hopper'?.035:.14;
+        elapsed=0;duration=frame.kind==='sentry'||frame.kind==='mortar'||frame.kind==='hopper'||frame.kind==='pouncer'?.035:
+          frame.state==='snap'||frame.state==='swipe'||frame.state==='impact'?.045:.14;
         for(const r of rows){r.fromP.copy(r.lastP);r.fromQ.copy(r.lastQ);r.fromS.copy(r.lastS);}
       }
       state=frame.state;alive=frame.alive;elapsed+=dt;

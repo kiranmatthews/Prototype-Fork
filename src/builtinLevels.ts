@@ -48,6 +48,7 @@ import { WALLPLANT_LAB_LEVEL } from "./levels/wallplant-lab";
 import { SPIN_GLIDE_LAB_LEVEL } from "./levels/spin-glide-lab";
 import { EMBER_COURT_LEVEL } from './levels/ember-court';
 import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
+import { ENEMY_LAB_LEVEL } from './levels/enemy-lab';
 import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
 import { PIER_PRESSURE_LEVEL } from './levels/pier-pressure';
 import { LOW_ROAD_COAST_LEVEL } from './levels/low-road-coast';
@@ -102,6 +103,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
   }, // source-owned long course for fast, isolated geometry iterations
   { id: 'side-pipe-lab', name: SIDE_PIPE_LAB_LEVEL.name, data: SIDE_PIPE_LAB_LEVEL }, // side-scrolling course through halfpipes seen across their section
   { id: 'side-pipe-lab-forward', name: SIDE_PIPE_LAB_FORWARD_LEVEL.name, data: SIDE_PIPE_LAB_FORWARD_LEVEL }, // the same course met head-on, the camera behind the rider
+  { id: 'enemy-lab', name: ENEMY_LAB_LEVEL.name, data: ENEMY_LAB_LEVEL },
   { id: 'side-platform-lab', name: SIDE_PLATFORM_LAB_LEVEL.name, data: SIDE_PLATFORM_LAB_LEVEL }, // side-scrolling bench for every platforming object the pipe lab does not carry
   { id: 'pier-pressure', name: PIER_PRESSURE_LEVEL.name, data: PIER_PRESSURE_LEVEL }, // side view, then into the screen, then a side-view climb: pipes strung together by nets, ropes, rails and ladders
   { id: 'low-road-coast', name: LOW_ROAD_COAST_LEVEL.name, data: LOW_ROAD_COAST_LEVEL }, // experiment: downhill at speed, tucked or sliding, on a road above the sea

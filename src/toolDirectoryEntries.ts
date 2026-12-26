@@ -57,6 +57,7 @@ for (const [name, section, description] of [
 for (const [id, name, description] of [
   ['codex-lab', 'Haunted Hassle', 'A haunted castle and abandoned tropical theme park, with a matching castle bonus course.'],
   ['wallplant-lab', 'Wall Plant Lab', 'Wall kick and wallplant practice: one wall, a kick shaft, and a board lane into an end wall.'],
+  ['enemy-lab', 'Enemy Lab', 'Try every enemy on the training wharf. Use K and L to move between encounters.'],
   ['spin-glide-lab', 'Spin Glide Lab', 'On-foot mid-air spin glide showcase: forward chasms, lateral wall wraps, out-and-back switches, sky drop weave, and bounce-chain glides.'],
   ['sound-check', 'Sound Check', 'Compare 14 surfaces and test bridges, ropes, ledges, crates and more. Trace events and audition original recordings.'],
   ['bone-yard', 'Bone Yard · Wipeout Playground', 'Crash, trip, breakup, recovery and fatal-pit testing.'],
