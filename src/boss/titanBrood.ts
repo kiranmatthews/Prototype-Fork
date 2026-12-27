@@ -78,7 +78,7 @@ export class TitanBrood {
   constructor(private readonly surface: (x: number) => number, private readonly embers: TitanEmbers,
     private readonly bounds: BroodBounds) {
     this.group.name = 'Titan brood';
-    const crustMaterial = new THREE.MeshStandardMaterial({ color: 0x3d3532, roughness: .72, metalness: 0, emissive: 0x220802 });
+    const crustMaterial = basalt();
     const glowMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
     this.crust = new THREE.InstancedMesh(impCrust(), crustMaterial, MAX_IMPS);
     this.glow = new THREE.InstancedMesh(impGlow(), glowMaterial, MAX_IMPS);
@@ -441,14 +441,65 @@ export class TitanBrood {
   }
 }
 
+/** The imps are often only twenty pixels high. Give the existing horns
+ * a hot tip, with a cool edge where the dark shell crosses the copper fur. */
+function basalt(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    toneMapped: false,
+    vertexShader: /* glsl */`
+      attribute float part;
+      varying float horn;
+      varying vec3 p, face;
+      void main() {
+        #include <beginnormal_vertex>
+        #include <defaultnormal_vertex>
+        face = transformedNormal;
+        p = position;
+        horn = part;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position,1.);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying float horn;
+      varying vec3 p, face;
+      void main() {
+        vec3 n = normalize(face);
+        float lit = dot(n,vec3(-.64,.66,.38));
+        float rim = pow(1.-abs(n.z),2.);
+        float glare = pow(max(0.,dot(n,normalize(vec3(-.42,.52,.74)))),12.);
+        vec3 col = mix(vec3(.009,.002,.012),vec3(.115,.064,.103),smoothstep(-.48,1.,lit));
+        col += vec3(.34,.23,.17)*glare;
+        col += mix(vec3(.14,.41,.68),vec3(.96,.34,.05),smoothstep(-.54,.56,lit))*rim;
+        vec3 q = vec3(abs(p.x),p.yz);
+        float socket = length(q - vec3(.18,.66,.406));
+        col *= .36+.64*smoothstep(.12,.28,socket);
+        col += vec3(.55,.052,.006)*(1.-smoothstep(.086,.207,socket));
+        if (horn>.5) {
+          col = mix(vec3(.42,.019,.001),vec3(1.7,.76,.16),smoothstep(.938,1.16,p.y));
+          col *= .76 + .47*max(0.,lit);
+        }
+        gl_FragColor = vec4(col,1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
 /** The crust: a squat round body, two horns and two feet. Its feet are at y 0, its face toward +Z. */
 function impCrust(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const body = new THREE.SphereGeometry(.5, 18, 12);
   body.scale(1.05, 1, .95); body.translate(0, .52, 0);
   parts.push(body);
-  const brow = new THREE.SphereGeometry(.36, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  brow.scale(1.25, .5, 1); brow.translate(0, .8, .1);
+  const brow = new THREE.SphereGeometry(.36, 20, 10);
+  brow.scale(1.25, .235, .75); brow.translate(0, .856, .197);
+  const arch = brow.attributes.position;
+  for (let i = 0; i < arch.count; i++) {
+    const x = Math.abs(arch.getX(i));
+    arch.setY(i, arch.getY(i) - .09*Math.exp(-45*x*x) - .49*x*x + .135*x);
+    arch.setZ(i, arch.getZ(i) - .38*x*x);
+  }
+  brow.computeVertexNormals();
   parts.push(brow);
   for (const sx of [-1, 1]) {
     const horn = new THREE.ConeGeometry(.085, .34, 7);
@@ -461,9 +512,13 @@ function impCrust(): THREE.BufferGeometry {
     arm.scale(.8, 1.3, .8); arm.translate(sx * .5, .42, .08);
     parts.push(arm);
   }
-  const merged = mergeGeometries(parts.map(part => part.toNonIndexed()), false)!;
+  for (const part of parts) {
+    const horn = part.type === 'ConeGeometry';
+    const labels = new Float32Array(part.attributes.position.count).fill(horn ? 1 : 0);
+    part.setAttribute('part', new THREE.BufferAttribute(labels,1));
+  }
+  const merged = mergeGeometries(parts, false)!;
   for (const part of parts) part.dispose();
-  merged.computeVertexNormals();
   return merged;
 }
 
@@ -472,13 +527,20 @@ function impGlow(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const sx of [-1, 1]) {
     const eye = new THREE.SphereGeometry(.13, 12, 8);
-    eye.scale(1, 1.15, .7); eye.translate(sx * .18, .66, .4);
+    eye.scale(.935, 1.15, .7); eye.rotateZ(-sx*.216); eye.translate(sx * .18, .636, 0);
     parts.push(eye);
   }
   const grin = new THREE.TorusGeometry(.17, .04, 6, 12, Math.PI);
-  grin.rotateZ(Math.PI); grin.translate(0, .44, .46);
+  grin.rotateZ(Math.PI); grin.translate(0, .44, 0);
   parts.push(grin);
-  const merged = mergeGeometries(parts.map(part => part.toNonIndexed()), false)!;
+  // Set the glowing marks into the shell, even in three-quarter view.
+  const merged = mergeGeometries(parts,false)!;
+  const p = merged.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i)/.525, y = (p.getY(i)-.52)/.5;
+    p.setZ(i,.475*Math.sqrt(Math.max(0,1-x*x-y*y)) + p.getZ(i)*.594);
+  }
+  merged.computeVertexNormals();
   for (const part of parts) part.dispose();
   return merged;
 }

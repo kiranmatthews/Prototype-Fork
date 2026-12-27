@@ -1,11 +1,11 @@
 import type { CustomComponent, CustomGroup, CustomLevelData } from '../level';
 
 /**
- * CALDERA VERT · UGA HA KU — a side-on boss fight on one stage, in grey box.
+ * MONKEY LUKE — a side-on boss fight on a single moving temple platform.
  *
  * The stage is a side-on halfpipe with a deck either side (docs/SIDE_ON_PIPES.md): it is walked,
  * mounted at a coping, dropped into, ridden, popped out of and braked off like any pipe of Side Pipe
- * Lab. Behind it a titan stands in the caldera (src/boss/titanEncounter.ts). He knocks the stage
+ * Lab. Behind it Luke stands in the lagoon (src/boss/titanEncounter.ts). He knocks the stage
  * about on its pillar, tears it off and tilts it in one hand, then throws and catches it. None of
  * that moves anything here: these components are the stage's own frame, and the encounter moves the
  * world, the titan and the lens round them and hands the rider the pull the motion would have given
@@ -76,13 +76,15 @@ const groups: CustomGroup[] = [
 ];
 
 export const CALDERA_VERT_LEVEL: CustomLevelData = {
-  v: 1, name: 'Caldera Vert · Uga Ha ku', encounter: 'titan',
+  v: 1, name: 'Monkey Luke', encounter: 'titan',
   spawn: [r(-TITAN_END_X + 3.5), r(TITAN_DECK_Y + 0.12), 0], startWarpPad: false, killY: -40,
   hugeDropBail: false, keepPlayFog: true,
-  atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#8d969e', fogNear: 160, fogFar: 760, drawDistance: 1400,
-    ambientSky: '#c9d2da', ambientGround: '#6b6259', ambientIntensity: 1.1,
-    sunColor: '#fff4e6', sunIntensity: 1.55, sunDirection: [-.4, .85, .45],
-    fillColor: '#ffb26b', fillIntensity: .35, shadowStrength: .65 },
+  // A portrait lens can back out to 361 m to see the whole pipe. Keep
+  // the skater clear of the haze and the far shore inside the frustum.
+  atmosphere: { backdrop: 'fog', fogEnabled: true, fogColor: '#a5e0e8', fogNear: 382, fogFar: 720, drawDistance: 1530,
+    ambientSky: '#fff4de', ambientGround: '#b48580', ambientIntensity: 2.21,
+    sunColor: '#fff1d3', sunIntensity: 3.14, sunDirection: [-.67, .86, .55],
+    fillColor: '#c6eaff', fillIntensity: .76, shadowStrength: .69 },
   components,
   groups,
 };

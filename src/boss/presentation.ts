@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GameHudSurface } from '../gameHudSurface';
 import { label } from '../i18n';
 import type { BossEncounter } from './encounter';
-import { CHIEF_PLATE, type BossPlate } from './plate';
+import { LUKE_PLATE, type BossPlate } from './plate';
 import './presentation.css';
 
 /** Name and health, painted through the shared pre-CRT surface. */
@@ -59,11 +59,11 @@ export class BossPresentation {
   render(boss: BossEncounter | null, suppressed: boolean): void {
     this.boss = suppressed || boss?.arriving ? null : boss; this.root.hidden = !this.boss;
     // (one that makes an entrance has its meter filled as it is announced)
-    if (boss?.arriving) { this.bill(boss.plate ?? CHIEF_PLATE, boss); this.shownHealth = 0; }
+    if (boss?.arriving) { this.bill(boss.plate ?? LUKE_PLATE, boss); this.shownHealth = 0; }
     // While the plate is up, the HUD's top-left counters open below it (presentation.css).
     if (document.body.classList.contains('boss-hud-on') !== !!this.boss) document.body.classList.toggle('boss-hud-on', !!this.boss);
     if (!this.boss) { this.key = ''; return; }
-    const plate = this.boss.plate ?? CHIEF_PLATE; this.bill(plate, this.boss);
+    const plate = this.boss.plate ?? LUKE_PLATE; this.bill(plate, this.boss);
     const name = label(plate.name), title = label(plate.name.toUpperCase());
     if (this.name.textContent !== title) this.name.textContent = title;
     // (the meter's own value says how much is left: the name is all it needs to be called)

@@ -20580,3 +20580,27 @@ including slow and diagonal walks. In MAX/native Chromium, holding the
 stick kept the rider at 1.5 m/s walking and 9 m/s running through touchdown.
 Spawn, checkpoint, pit respawn and finish passed with no console errors.
 The production build and release size check passed.
+
+## 2026-12-27 — Monkey Luke, the sun temple
+
+The first playable MAX/native browser pass was ready 49 min 04 s after
+the brief. The Uga Isles boss keeps the `crab-chief` campaign slot and
+`caldera-vert` level key, so existing clears and checkpoints still work.
+
+Luke's grin follows the jaw hinge. The cheek folds when he recoils, the
+knuckles close around the moving stone and the fur gives under his chin.
+The [ten fitted pieces](../public/enemies/monkey-luke/README.md) share
+the original 56 joints. The rider's displayed tilt now follows the curve
+under the wheels on short hops, and the body settles against the pipe
+when the board comes loose.
+
+The temple sits across a channel between two cliff gardens. A seeded
+pass places the plants on the rock surfaces. The water follows the
+actual shoreline, mirrors the island and breaks around Luke as he falls.
+The stone coping follows the existing riding arc.
+
+A fixed-input comparison against the previous fight matched all 9,364
+steps, including joint poses, stretch, gaze, jaw, rider movement and
+fight events. The winning run stomped eight hands and returned three
+rocks. Frame checks covered the low hops, hand strikes, bite, catch,
+recovery and splashdown.

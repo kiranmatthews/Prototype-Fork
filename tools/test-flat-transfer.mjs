@@ -1,4 +1,4 @@
-// Drive the real release off both lips of High Chief's stage and out
+// Drive the real release off both lips of Monkey Luke's stage and out
 // onto the next platform in Side Pipe Lab. Measure the displayed rig,
 // including the last D + Park overlay and the half-tick render pose.
 import assert from 'node:assert/strict';

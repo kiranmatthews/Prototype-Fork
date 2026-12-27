@@ -236,6 +236,15 @@ and control isolation are recorded in
 owner-supplied Meshy attribution: **model created with
 [Meshy](https://www.meshy.ai/) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).**
 
+## Monkey Luke
+
+The ape and his portrait adapt four owner-supplied models created with
+[Meshy](https://www.meshy.ai/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Crowned Inferno Skull, Skeleton Tank Top, Ivory Rattle and Midnight Chain Denim
+were reshaped, repainted and weighted to the original Titan skeleton.
+The [character notes](public/enemies/monkey-luke/README.md) link to the
+source credits and describe the changes to each model.
+
 ## Owner-supplied Meshy footwear
 
 The owner's generated Meshy shoe-and-sock model remains an attributed

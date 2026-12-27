@@ -31,36 +31,26 @@ function medallion(size: number, colours: readonly [string, string, string], dra
   return canvas;
 }
 
-/** The titan's face, drawn once in the greybox's own greys: a block skull, a brow shelf over two
- * amber eyes, a jaw with tusks. No image file. */
-export const CHIEF_PLATE: BossPlate = {
-  get name() { return campaignLevelById('caldera-vert')?.name ?? 'High Chief Uga Ha ku'; },
+/** A transparent portrait from the same skinned head and regalia used by the fight. */
+let portrait: HTMLImageElement | undefined;
+export async function prepareLukePortrait(): Promise<void> {
+  if (typeof WebGL2RenderingContext === 'undefined' || portrait) return;
+  const image = new Image();
+  image.src = `${import.meta.env.BASE_URL}enemies/monkey-luke/portrait.webp`;
+  await image.decode();
+  portrait = image;
+}
+
+export const LUKE_PLATE: BossPlate = {
+  get name() { return campaignLevelById('caldera-vert')?.name ?? 'Monkey Luke'; },
+  get state() { return portrait ? 'ready' : 'loading'; },
   rounds: [3, 3, 3],
-  paint: size => medallion(size, ['#c9d2da', '#79838c', '#2b3036'], c => {
-    const block = (x: number, y: number, w: number, h: number, fill: string): void => {
-      c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 3); c.fill(); c.stroke();
-    };
-    // Crown, temples and skull.
-    block(31, 10, 38, 14, '#4b545c');
-    block(13, 32, 10, 26, '#4b545c'); block(77, 32, 10, 26, '#4b545c');
-    block(20, 18, 60, 50, '#5f6973');
-    // The face: a flat mask under a heavy brow.
-    block(24, 46, 52, 22, '#6e7882');
-    block(17, 36, 66, 11, '#3c444b');
-    block(45, 44, 10, 16, '#4b545c');
-    // Eyes in the hollow under the brow.
-    for (const side of [-1, 1]) {
-      const ex = 50 + side * 14, ey = 51;
-      const eye = c.createRadialGradient(ex, ey, 0.5, ex, ey, 8);
-      eye.addColorStop(0, '#fff6d8'); eye.addColorStop(0.45, '#ffb04a'); eye.addColorStop(1, 'rgba(255,120,40,0)');
-      c.fillStyle = eye; c.beginPath(); c.ellipse(ex, ey, 8, 5.6, 0, 0, Math.PI * 2); c.fill();
-    }
-    // Jaw, teeth and tusks.
-    block(27, 68, 46, 22, '#525b64');
-    c.fillStyle = '#d3d7db';
-    for (let i = 0; i < 4; i++) { c.beginPath(); c.roundRect(34 + i * 8.4, 66, 5.4, 6, 1.2); c.fill(); c.stroke(); }
-    for (const side of [-1, 1]) {
-      c.beginPath(); c.moveTo(50 + side * 21, 74); c.lineTo(50 + side * 27, 60); c.lineTo(50 + side * 17, 70); c.closePath(); c.fill(); c.stroke();
+  paint: size => medallion(size, ['#96fff0', '#188f85', '#05212b'], c => {
+    c.strokeStyle = '#ffbb54'; c.lineWidth = 6;
+    c.beginPath(); c.arc(50, 50, 45, 0, Math.PI * 2); c.stroke();
+    if (portrait) {
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(portrait, 1, -4, 98, 98);
     }
   }),
 };

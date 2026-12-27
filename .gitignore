@@ -39,3 +39,7 @@ __pycache__/
 .skate-playtest-build/
 .skate-playtest-cache/
 .motion-playtest-cache/
+
+# Rendered from tools/monkey-luke on the first game build.
+/public/enemies/monkey-luke/*.glb
+/public/enemies/monkey-luke/*.webp

@@ -1279,97 +1279,67 @@
     ]
   },
   "crab-chief": {
-    "theme": "Caldera Vert: a smouldering crater cone between basalt crags",
+    "theme": "Monkey Luke’s sun temple and twin island guardians",
     "pieces": [
       {
-        "asset": "volcano",
+        "asset": "sky-tiki-sanctuary",
         "p": [
           0.5,
           0,
           -17
         ],
-        "extent": 22,
-        "yaw": 10,
-        "size": [
-          22.0,
-          11.0,
-          19.4118
-        ]
+        "extent": 20,
+        "yaw": 0
       },
       {
-        "asset": "basalt",
+        "asset": "sky-spirit-totem",
         "p": [
           -12.5,
           0,
           -10.5
         ],
-        "extent": 12,
-        "yaw": 25,
-        "size": [
-          8.8,
-          12,
-          7.2
-        ]
+        "extent": 15.11,
+        "yaw": 24
       },
       {
-        "asset": "basalt",
+        "asset": "sky-spirit-totem",
         "p": [
           13,
           0,
           -9.5
         ],
-        "extent": 10.5,
-        "yaw": -35,
-        "size": [
-          7.7,
-          10.5,
-          6.3
-        ]
+        "extent": 14,
+        "yaw": -22
       },
       {
-        "asset": "basalt",
+        "asset": "thicket",
         "p": [
           -7.5,
           0,
           -9
         ],
-        "extent": 6.5,
-        "yaw": 70,
-        "size": [
-          4.77,
-          6.5,
-          3.9
-        ]
+        "extent": 6.1,
+        "yaw": 15
       },
       {
-        "asset": "basalt",
+        "asset": "fern",
         "p": [
           8.5,
           0,
           6
         ],
-        "extent": 4,
-        "yaw": -40,
-        "size": [
-          2.93,
-          4,
-          2.4
-        ]
+        "extent": 5.88,
+        "yaw": 17
       },
       {
-        "asset": "basalt",
+        "asset": "redfern",
         "p": [
           -8.5,
           0,
           6.5
         ],
-        "extent": 3.2,
-        "yaw": 150,
-        "size": [
-          2.35,
-          3.2,
-          1.92
-        ]
+        "extent": 5.61,
+        "yaw": -25
       },
       {
         "asset": "palm",

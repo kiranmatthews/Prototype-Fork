@@ -8,7 +8,48 @@ const EMBER_COUNT = 224;
 const EMBER_GRAVITY = 15;
 const HOT = new THREE.Color(1, .9, .45), WARM = new THREE.Color(1, .42, .08), COLD = new THREE.Color(.38, .06, .02);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
-const _e = new THREE.Euler(), _c = new THREE.Color();
+const _axis = new THREE.Vector3(0, 1, 0), _velocity = new THREE.Vector3(), _c = new THREE.Color();
+
+// Keep each cinder in the same ballistic arc. Its long axis projects the
+// instantaneous velocity, so a spark foreshortens as it flies at the camera.
+function emberPaint(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    toneMapped: false, transparent: true, depthWrite: false, premultipliedAlpha: true,
+    vertexShader: /* glsl */`
+      varying vec2 spark;
+      varying vec3 heat;
+      void main() {
+        heat = instanceColor;
+        vec4 center = modelViewMatrix * instanceMatrix[3];
+        vec3 along = mat3(modelViewMatrix) * instanceMatrix[1].xyz;
+        float radius = length(instanceMatrix[0].xyz);
+        float span = length(along.xy);
+        vec2 dir = span > .00001 ? along.xy / span : vec2(0.,1.);
+        float tail = max(0., span - radius);
+        spark = position.xy * 2.6;
+        center.xy += vec2(dir.y, -dir.x) * spark.x * radius
+          + dir * (spark.y * (radius + tail*.66) - tail*.43);
+        gl_Position = projectionMatrix * center;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec2 spark;
+      varying vec3 heat;
+      void main() {
+        vec2 p = spark;
+        p.x *= 1.27 - .32*clamp(p.y, -1., 1.);
+        float d = length(p);
+        float aa = clamp(fwidth(d)*.5,.064,.68);
+        float body = (1. - smoothstep(.53-aa, .53+aa, d)) * min(1.,heat.r*1.35);
+        float glow = max(0.,exp(-.84*dot(spark,spark))-.005);
+        vec3 core = heat*vec3(1.54,.72,.53) + vec3(.35,.7,.65)*heat.g*(1.-smoothstep(.06,.61,d));
+        gl_FragColor = vec4(core,body);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb = gl_FragColor.rgb*body + glow*(1.-.6*body)*vec3(.383,.226,.12)*heat;
+      }
+    `,
+  });
+}
 
 /** Sparks and cinders, pooled: one instanced draw. */
 export class TitanEmbers {
@@ -24,9 +65,8 @@ export class TitanEmbers {
   private shown = true;
 
   constructor() {
-    const geometry = new THREE.OctahedronGeometry(1, 0);
-    const material = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    this.mesh = new THREE.InstancedMesh(geometry, material, EMBER_COUNT);
+    const geometry = new THREE.PlaneGeometry(2, 2);
+    this.mesh = new THREE.InstancedMesh(geometry, emberPaint(), EMBER_COUNT);
     this.mesh.name = 'Titan embers';
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -82,9 +122,11 @@ export class TitanEmbers {
       const age = 1 - left / Math.max(1e-3, this.span[i]);
       _p.set(this.prev[k] + (this.pos[k] - this.prev[k]) * alpha, this.prev[k + 1] + (this.pos[k + 1] - this.prev[k + 1]) * alpha,
         this.prev[k + 2] + (this.pos[k + 2] - this.prev[k + 2]) * alpha);
-      _q.setFromEuler(_e.set(i * 1.7 + age * 6, i * .9, i * 2.3 + age * 4));
+      const speed = _velocity.fromArray(this.vel, k).length();
+      if (speed > .0001) _q.setFromUnitVectors(_axis, _velocity.multiplyScalar(1 / speed));
+      else _q.identity();
       const s = this.size[i] * (age < .1 ? .6 + 4 * age : 1 - .85 * (age - .1) / .9);
-      _m.compose(_p, _q, _s.setScalar(Math.max(0, s)));
+      _m.compose(_p, _q, _s.set(s, s + Math.min(2.7*s, speed*.046), s));
       this.mesh.setMatrixAt(i, _m);
       if (age < .35) _c.copy(HOT).lerp(WARM, age / .35); else _c.copy(WARM).lerp(COLD, (age - .35) / .65);
       this.mesh.setColorAt(i, _c);
@@ -127,7 +169,7 @@ export class MagmaBomb {
   private spin = 0;
   private spinRate = 0;
   private boomT = 0;
-  private readonly rock: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly rock: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly halo: THREE.Sprite;
   private readonly flash: THREE.Sprite;
   private readonly texture: THREE.CanvasTexture;
@@ -136,7 +178,7 @@ export class MagmaBomb {
 
   constructor(private readonly embers: TitanEmbers) {
     this.group.name = 'Titan magma rock';
-    this.rock = new THREE.Mesh(rockGeometry(BOMB_RADIUS), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    this.rock = new THREE.Mesh(rockGeometry(BOMB_RADIUS), moltenCrust());
     this.rock.name = 'Magma rock';
     this.texture = glowTexture();
     const halo = new THREE.SpriteMaterial({ map: this.texture, color: 0xff7a1e, transparent: true, depthWrite: false,
@@ -228,7 +270,7 @@ export class MagmaBomb {
     const back = this.state === 'back';
     const pulse = .85 + .15 * Math.sin(time * (back ? 30 : 14));
     // White hot on its way back; red hot coming in.
-    this.rock.material.color.setRGB(back ? 1.9 : 1.15, back ? 1.6 : .95, back ? 1.25 : .85);
+    this.rock.material.uniforms.returned.value = back ? 1 : 0;
     this.halo.material.color.setHex(back ? 0xffd27a : 0xff6a14);
     this.halo.material.opacity = (back ? .95 : .75) * pulse;
     this.halo.scale.setScalar(size * (back ? 6.2 : 5.2) * pulse);
@@ -242,7 +284,62 @@ export class MagmaBomb {
   }
 }
 
-/** A lumpy rock of flat faces: dark crust lit from above, a third of its faces glowing seams. */
+/** Give the original faces hot, irregular seams that turn with the rock. */
+function moltenCrust(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { returned: { value: 0 } },
+    toneMapped: false,
+    vertexShader: /* glsl */`
+      varying vec3 surface, face;
+      void main() {
+        surface = position;
+        face = normalMatrix * normal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float returned;
+      varying vec3 surface, face;
+      // Angular plates with continuous, warped edges in object space. The
+      // gap between the nearest two sites closes along a fissure.
+      float crust(vec3 p) {
+        vec3 cell = floor(p), local = fract(p);
+        vec2 best = vec2(8.);
+        for (int i=-1;i<=1;i++) for (int j=-1;j<=1;j++) for (int k=-1;k<=1;k++) {
+          vec3 corner = vec3(i,j,k);
+          vec3 q = fract((cell+corner+vec3(9.,14.,7.))*vec3(.1737,.1357,.1461));
+          q += dot(q, q.zxy+22.17);
+          vec3 offset = corner + .12 + .76*fract((q.xxy+q.yxx)*q.zyz) - local;
+          float d = dot(offset,offset);
+          best = vec2(min(best.x,d),min(best.y,max(best.x,d)));
+        }
+        return sqrt(best.y)-sqrt(best.x);
+      }
+      void main() {
+        vec3 n = normalize(face);
+        float light = dot(n,normalize(vec3(-.7,.74,.47)));
+        float rim = pow(1.-abs(n.z),2.);
+        vec3 p = surface * 6.4;
+        float fissure = dot(sin(p+sin(p.zxy*1.9)),vec3(.52,.36,.46));
+        float flow = max(-.68, fissure + .58*sin(p.y*.45+p.z));
+        float edge = crust(1.25*surface + .091*sin(p.zxy*.94 + .91*sin(p)) + .034*sin(2.24*p));
+        float d = edge - .056 - .064*flow;
+        float aa = clamp(.44*fwidth(d),.004,.074);
+        float crack = 1.-smoothstep(-aa,aa,d);
+        float lava = 1.-smoothstep(-.024,.26,d);
+        vec3 ash = mix(vec3(.012,.003,.011),vec3(.131,.065,.081),smoothstep(-.49,1.,light));
+        ash *= 1. + .31*fissure;
+        vec3 rock = ash + lava*lava*vec3(.87,.038,.004);
+        vec3 fire = mix(vec3(1.9,.41,.019),vec3(2.,.986,.32),smoothstep(-.51,1.28,flow));
+        vec3 col = mix(rock, fire, crack) + rim * vec3(.98,.21,.012);
+        col += returned * (vec3(.084,.029,.001) + lava*vec3(.52,.53,.19) + crack*vec3(.67,.69,.74));
+        gl_FragColor = vec4(col,1.);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
 function rockGeometry(radius: number): THREE.BufferGeometry {
   const base = new THREE.IcosahedronGeometry(radius, 1);
   // Jitter each shared corner once, so the faces stay closed.
@@ -259,19 +356,6 @@ function rockGeometry(radius: number): THREE.BufferGeometry {
   const geometry = base.index ? base.toNonIndexed() : base;
   if (geometry !== base) base.dispose();
   geometry.computeVertexNormals();
-  const p = geometry.getAttribute('position') as THREE.BufferAttribute;
-  const colors = new Float32Array(p.count * 3);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-  const light = new THREE.Vector3(.35, .85, .4).normalize();
-  for (let f = 0; f < p.count; f += 3) {
-    a.fromBufferAttribute(p, f); b.fromBufferAttribute(p, f + 1); c.fromBufferAttribute(p, f + 2);
-    n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
-    const seam = ((f / 3) * 7919) % 11 < 4;
-    const lit = .45 + .55 * Math.max(0, n.dot(light));
-    const col = seam ? [1, .5 + .2 * random(), .1] : [.2 * lit, .12 * lit, .09 * lit];
-    for (let v = 0; v < 3; v++) colors.set(col, (f + v) * 3);
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geometry;
 }
 

@@ -21,7 +21,7 @@ Inactive slots keep their grey pads, landmarks and place on each island’s rout
 | | Waterfall Climb | `waterfall-climb` |
 | | Uga Ambush | Former Carlisle Coast · `test` |
 | | The Merchant Wreck | The Drowned Crown · `drowned-crown` |
-| | High Chief Uga Ha ku — boss | Caldera Vert · `caldera-vert` (a side-on halfpipe stage that a titan rocks, tilts in one hand and tosses, fought in grey box over three rounds, with waves of his imps between them, a heave that throws the stage far over his head, and an eruption of spat rocks to finish, after which he drops the stage onto the rock below; the slot keeps its saved progress key `crab-chief`) |
+| | Monkey Luke — boss | `caldera-vert` · A giant ape rocks, tilts and tosses a temple halfpipe above a tropical lagoon. Survive three rounds and waves of imps, then send his rocks back at him. The slot keeps its saved progress key `crab-chief`. |
 | Spooky Shores | Deadwater Park | Deadwater Park · `waterpark` |
 | | Haunted Hassle | Haunted Hassle · `codex-lab` |
 | | Rusty Rails — boss | Rusty Rails · `rusty-rails` (a chase down a ruined sea viaduct, seen from behind the rider, after the gorgon Madame Petra Fye and her vanity wagon; only grinding hurts her, over three rounds with snake broods between them and a finale fought through her mirror; the slot keeps its saved progress key `ghost-train`) |
@@ -113,7 +113,7 @@ The offline integration has joined `main`. Completed changes now use the default
 - `tools/test-map-archipelago.mjs`: geography, source asset coverage, budget and map migration.
 - `tools/test-map-scenery-browser.mjs <url>`: native 2× full-render captures at every stop, every route in both directions, 777 terrain/reciprocity samples, moving clouds and portrait framing. It disables fixed pre-CRT resolution and asserts a 3840×2160 drawing buffer before capture.
 - `tools/test-six-island-browser.mjs <dev-url>`: six actual island meshes, every supported hub, 407 reciprocal finite route samples, real keyboard travel through every destination, placeholder entry guards and a real touch course launch.
-- `tools/test-six-island-production.mjs <preview-url>`: the production build in lite/full rendering, fresh-save concealment, progression-based reveals, all six unlocked pages, actual Uga Ambush and High Chief entry, and the renamed boss health HUD.
+- `tools/test-six-island-production.mjs <preview-url>`: the production build in lite/full rendering, fresh-save concealment, progression-based reveals, all six unlocked pages, actual Uga Ambush and Monkey Luke entry, and the renamed boss health HUD.
 - Browser menu review at 390×844, 844×390, 1024×768 and full-render 1280×720. Fixed screen regions, bounded list scrolling, pre-CRT rendering and touch targets are checked; screenshots are visually reviewed. Browser console errors: zero.
 
 Set `PLAYWRIGHT_MODULE` to an existing local Playwright module and `ISLAND_REVIEW_DIR` for local evidence. Browser fixtures use isolated ephemeral progress, including simulated future boss wins solely to inspect the complete map. The full `check:all` suite is not part of this task.

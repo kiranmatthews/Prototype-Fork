@@ -47,9 +47,9 @@ try{
    await page.getByRole('button',{name:'SWITCH LEVEL',exact:true}).click();
    await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='caldera-vert'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
    assert.ok(await page.evaluate(()=>window.__game.getBossDiagnostics()));
-   assert.equal(await page.locator('.boss-name').textContent(),'HIGH CHIEF UGA HA KU');
+   assert.equal(await page.locator('.boss-name').textContent(),'MONKEY LUKE');
    await page.keyboard.press('p');await page.waitForTimeout(400);
-   assert.match(await page.locator('.game-panel-subtitle').textContent(),/High Chief Uga Ha ku/);
+   assert.match(await page.locator('.game-panel-subtitle').textContent(),/Monkey Luke/);
    checks.push({renamedCourse:'test',renamedBoss:'crab-chief',bossRuntime:true});
   }
   if(!lite){
@@ -57,9 +57,9 @@ try{
    await page.getByRole('button',{name:'Next island',exact:true}).click();
    await page.locator('[data-level-key="crab-chief"]').dblclick();
    await page.waitForFunction(()=>window.__game.getCurrentLevel().id==='caldera-vert'&&!window.__game.gameFlow.blocksGameplay,null,{timeout:120000});
-   assert.equal(await page.locator('.boss-name').textContent(),'HIGH CHIEF UGA HA KU');
+   assert.equal(await page.locator('.boss-name').textContent(),'MONKEY LUKE');
    await page.waitForTimeout(500);await page.screenshot({path:output+'/production-chief-full.png'});
-   checks.push({render:'full',bossName:'High Chief Uga Ha ku',healthHUD:true});
+   checks.push({render:'full',bossName:'Monkey Luke',healthHUD:true});
   }
   await page.close();
  }

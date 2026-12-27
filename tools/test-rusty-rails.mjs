@@ -200,7 +200,7 @@ await withBlockworksRuntime(async r => {
   assert.equal(registry.findLevel(SLOT), null, 'no level answers to the slot key');
   const slot = campaign.campaignLevelByKey(SLOT);
   assert.equal(slot.levelId, ID); assert.equal(slot.boss, true); assert.equal(slot.islandId, 'island-3'); assert.equal(!!slot.placeholder, false);
-  assert.equal(campaign.campaignLevelByKey('crab-chief').levelId, 'caldera-vert', 'High Chief Uga Haku keeps his own');
+  assert.equal(campaign.campaignLevelByKey('crab-chief').levelId, 'caldera-vert', 'Monkey Luke keeps his own');
   assert.equal(l.isBossLevel, true); assert.equal(l.allowsCrystal, false); assert.equal(l.allowsBonus, false);
   assert.notEqual(l.alwaysSkate, true, 'the rider gets on and off his board');
   assert.equal(r.source.encounter, 'gorgon'); assert.ok(boss, 'the level owns its encounter');

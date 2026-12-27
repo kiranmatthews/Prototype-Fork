@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { withBlockworksRuntime } from './blockworks-runner.mjs';
 
-// Caldera Vert: the Uga Isles boss, side on. A halfpipe stage with a deck either side, and the titan
+// Monkey Luke, the Uga Isles boss, side on. A halfpipe stage with a deck either side, and the titan
 // behind it who rocks it on its pillar, tears it off and tilts it in one hand, then throws and catches
 // it. The whole fight runs on the production Level and Player; the stage never moves in level space,
 // the encounter hands the rider the pull its motion would give him.
@@ -29,13 +29,15 @@ await withBlockworksRuntime(async r => {
   const { p, l } = r, boss = l.boss, dt = r.dt;
   const registry = await r.server.ssrLoadModule('/src/level.ts');
   const campaign = await r.server.ssrLoadModule('/src/campaign.ts');
-  const { TITAN_LIP_X: LIP, TITAN_DECK_Y: DECK } = r.sourceModule;
+  const { TITAN_LIP_X: LIP, TITAN_DECK_Y: DECK, TITAN_STAGE } = r.sourceModule;
 
   // The slot keeps its durable progress key; the level in it has an id of its own.
   assert.ok(registry.normalizeCustomLevelData(r.source), 'the source must survive the import rules');
   assert.equal(registry.findLevel(ID)?.data, r.source, 'the registry serves the source itself');
   assert.equal(registry.findLevel(SLOT), null, 'no level answers to the slot key');
   const slot = campaign.campaignLevelByKey(SLOT);
+  assert.equal(r.source.name, 'Monkey Luke');
+  assert.equal(slot.name, r.source.name);
   assert.equal(slot.levelId, ID); assert.equal(slot.boss, true);
   assert.equal(campaign.campaignLevelById(ID), slot);
   assert.equal(campaign.campaignLevelById(SLOT), null, 'a saved copy of a retired fight cannot open here');
@@ -61,16 +63,65 @@ await withBlockworksRuntime(async r => {
   assert.ok(p.pos.x < -LIP && Math.abs(p.pos.y - DECK) < .3, 'on the west deck');
   const spawn = p.pos.clone();
 
+  // A portrait lens backs out far enough to lose the separation of a
+  // fingertip and its nail. Keep the extra precision local to this shot.
+  const { ColossusCamera } = await r.server.ssrLoadModule('/src/boss/colossusCamera.ts');
+  const lens = new ColossusCamera();
+  for (const aspect of [16/9, .45]) {
+    const camera = new r.THREE.PerspectiveCamera(49, aspect, .17, r.source.atmosphere.drawDistance);
+    const original = camera.projectionMatrix.clone();
+    lens.apply(camera, boss, spawn, dt, true);
+    assert.ok(camera.near >= 4 && camera.near < camera.position.z / 10);
+    const shot = camera.projectionMatrix.clone();
+    lens.restore(camera);
+    assert.ok(original.equals(camera.projectionMatrix));
+    lens.hold(camera, boss, dt);
+    assert.ok(shot.equals(camera.projectionMatrix));
+    lens.restore(camera);
+    assert.ok(original.equals(camera.projectionMatrix));
+  }
+
   const tuning = JSON.stringify(r.TUNING), events = [], seen = { 1: new Set(), 2: new Set(), 3: new Set() };
   const round = v => +v.toFixed(2), time = () => round(r.frame * dt);
   let last = { move: '', health: 9, round: 1, state: p.state, vulnerable: false, board: p.freeSkate }, worstRho = 0;
   const feet = { walked: 0, rode: 0, mounts: 0, dismounts: 0 };
   const heave = { caught: null, downAt: null, top: -Infinity }, drop = { landed: null, rest: null }, flicks = [];
+  const head = p.pos.clone(), fixedPosition = p.group.position.clone(), fixedTurn = p.group.quaternion.clone();
+  const up = p.pos.clone(), wall = p.pos.clone();
+  let lowHops = 0, knockdowns = 0;
   /** One fixed step, with everything the fight did in it written down and its standing rules checked. */
   const step = sample => {
     const before = boss.diagnostics;
+    p.beginFixedStep();
     r.tick(sample);
     const d = boss.diagnostics, pos = p.pos.toArray().map(round);
+    // A quick hop across the flat can arrive at the other wall before
+    // the drawn pipe tilt has settled. The belly of the curve also catches
+    // the ragdoll after the toss. Check an in-between frame of each.
+    const hopping = p.rideRulesView?.liningUp && !p.isBailing && p.pos.y < 1;
+    const fallen = p.isBailing && heave.caught !== null && time()-heave.caught < 3;
+    if ((hopping || fallen) && Math.abs(p.pos.x) < LIP) {
+      fixedPosition.copy(p.group.position);
+      fixedTurn.copy(p.group.quaternion);
+      p.applyRenderInterpolation(.5);
+      p.headM.getWorldPosition(head);
+      if (hopping && p.lieOwn) {
+        const { x, y } = p.group.position;
+        const run = Math.sign(x) * Math.max(0, Math.abs(x) - TITAN_STAGE.flatHalf);
+        wall.set(-run, DECK - y, 0).normalize();
+        up.set(0, 1, 0).applyQuaternion(p.group.quaternion);
+        assert.ok(up.dot(wall) > Math.cos(8 * Math.PI / 180),
+          `the board turns into the opposite wall before landing (${d.move} at ${time()} s)`);
+        lowHops++;
+      }
+      p.restoreRenderPose();
+      assert.ok(p.group.position.equals(fixedPosition), 'drawing must restore the simulated position');
+      assert.ok(p.group.quaternion.equals(fixedTurn), 'drawing must restore the simulated orientation');
+      const x = Math.max(0, Math.abs(head.x) - TITAN_STAGE.flatHalf);
+      assert.ok(head.y >= DECK || Math.hypot(x, DECK - head.y) < TITAN_STAGE.wall - .25,
+        `the rider clears the pipe (${d.move} at ${time()} s)`);
+      if (fallen) knockdowns++;
+    }
     assert.ok(pos.every(Number.isFinite), 'the rider is somewhere');
     assert.ok([d.pose.x, d.pose.y, d.pose.rho].every(Number.isFinite), 'the stage is somewhere');
     assert.notEqual(d.support, 'none', `nothing holds the stage up (${d.move} at ${d.moveT} s, beat ${d.beat})`);
@@ -275,6 +326,8 @@ await withBlockworksRuntime(async r => {
   // Eight stomps took him to his last point, and three rocks spun back into his face took that. (A death gives
   // a round's points back and they are struck again, so count the blows that took him to a new low.)
   const hits = events.filter(e => 'hit' in e), stomps = hits.filter(e => !e.rock), rocks = hits.filter(e => e.rock);
+  assert.ok(lowHops > 0, 'the ride included low board airs');
+  assert.ok(knockdowns > 0, 'the rider went down inside the pipe');
   const lows = list => list.filter((e, i) => list.slice(0, i).every(h => h.hit > e.hit)).map(e => round(e.hit));
   assert.deepEqual(lows(stomps), [8, 7, 6, 5, 4, 3, 2, 1], `eight stomps (${JSON.stringify(stomps.map(e => e.hit))})`);
   assert.deepEqual(lows(rocks), [.67, .33, 0], `three rocks (${JSON.stringify(rocks.map(e => e.hit))})`);
@@ -304,5 +357,5 @@ await withBlockworksRuntime(async r => {
   assert.ok(drop.landed !== null && drop.rest !== null && drop.rest >= drop.landed, `the stage landed and settled (${JSON.stringify(drop)})`);
   assert.ok(report.drop.finished - drop.rest >= 1.5, `a beat before the results (${JSON.stringify(report.drop)})`);
   assert.equal(JSON.stringify(r.TUNING), tuning, 'the pilot is input only');
-  console.log('PASS Caldera Vert: the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
+  console.log('PASS Monkey Luke in the boss slot and its side-on stage, a blow for an idle rider, the round and finale stops, and an input-only win on foot and on the board over all three rounds, both broods and the finale.');
 }, { modulePath: '/src/levels/caldera-vert.ts', source: m => m.CALDERA_VERT_LEVEL, levelId: ID, endlessDeaths: true, maxFrames: 40000 });

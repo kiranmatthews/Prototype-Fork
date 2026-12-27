@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { colourTarget, MonkeyLuke } from './monkeyLuke';
 import { solveTwoBoneIk } from '../animation/ik';
 import { characterElasticityAmplitudes } from '../animation/elasticity';
 import { RIG_SCHEMA, RIG_SCHEMA_VERSION, type RigDefinition, type RigJointDefinition } from '../animation/types';
 
-// THE TITAN RIG: a real bone skeleton with greybox segments, built to be skinned later.
+// THE TITAN RIG: Monkey Luke's skeleton, animation controllers and hit volumes.
 //
 // Every joint is a THREE.Bone with a conventional name (pelvis, spine_01..03, neck_01, head, jaw,
 // clavicle_l, upperarm_l, lowerarm_l, hand_l, index_metacarpal_l, index_01_l..03_l, thumb_01_l..03_l
@@ -13,11 +13,8 @@ import { RIG_SCHEMA, RIG_SCHEMA_VERSION, type RigDefinition, type RigJointDefini
 // open hands: the bind pose an artist models a skin around. `skeleton` binds a SkinnedMesh as it is
 // (`mesh.bind(rig.skeleton)`) and `definition` describes the same joints to the animation system.
 //
-// The greybox is three instanced draws (segments, joint caps, claws) plus the head: every segment is
-// a box drawn from its bone's world matrix, so a skin can replace it without touching the animation.
-//
 // Squash and stretch never scale a bone. A segment's length is a control (1 = rest): its children are
-// moved down its +Y and only its own greybox is scaled, thinner as it lengthens (volume kept). The
+// moved down its +Y and only its own skin is scaled, thinner as it lengthens (volume kept). The
 // amplitudes are the shared character elasticity profiles (src/animation/elasticity.ts).
 //
 // Animation is layered each update: body lean and breath, look-at, segment lengths, two-bone arm IK to
@@ -335,22 +332,10 @@ interface ElasticSegment {
   max: number;
   /** Children, with their rest local positions. */
   children: { bone: THREE.Bone; rest: THREE.Vector3 }[];
-  /** The length scale after the last two steps, and the one drawn between them (only the greybox reads it). */
+  /** The length scale after the last two steps, and the one drawn between them (only the skin reads it). */
   s0: number;
   s1: number;
   shown: number;
-}
-
-interface Segment {
-  bone: THREE.Bone;
-  length: number;
-  draw: number;
-  half: [number, number];
-  /** Drawn by the square trunk mesh or the tapered limb mesh, at this instance. */
-  mesh: 'trunk' | 'limb';
-  instance: number;
-  elastic: ElasticSegment | null;
-  kind: SegmentKind;
 }
 
 interface DigitRig {
@@ -399,10 +384,9 @@ interface HandRig {
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
-const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _inv = new THREE.Matrix4();
+const _m = new THREE.Matrix4(), _inv = new THREE.Matrix4();
 const _p = new THREE.Vector3(), _target = new THREE.Vector3(), _pole = new THREE.Vector3();
-const _m3 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _euler = new THREE.Euler(0, 0, 0, 'YXZ');
-const _color = new THREE.Color();
+const _q4 = new THREE.Quaternion(), _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ta = new THREE.Vector3(), _td = new THREE.Vector3(), _hm = new THREE.Matrix4();
 const _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _dv = new THREE.Vector3();
 const _mouthA = new THREE.Vector3(), _mouthB = new THREE.Vector3();
@@ -447,7 +431,7 @@ const WRIST_ACCEL = 900;
 export interface TitanRigOptions {
   /** Metres per unit of the joint table (1 = about 12 m waist to crown). */
   size?: number;
-  colors?: Partial<Record<'body' | 'limb' | 'hand' | 'joint' | 'claw' | 'eye' | 'target', number>>;
+  colors?: { target?: number };
 }
 
 export class TitanRig {
@@ -469,30 +453,15 @@ export class TitanRig {
   private readonly rest = new Map<string, { position: THREE.Vector3; quaternion: THREE.Quaternion }>();
   /** Every bone's local pose after the last two fixed steps: a frame is drawn between them (present). */
   private readonly kept: { bone: THREE.Bone; p0: THREE.Vector3; q0: THREE.Quaternion; p1: THREE.Vector3; q1: THREE.Quaternion }[] = [];
-  private readonly segments: Segment[] = [];
+  private readonly skin: MonkeyLuke;
+  readonly ready: Promise<void>;
   private readonly elastic: ElasticSegment[] = [];
   private readonly elasticById = new Map<string, ElasticSegment>();
   private readonly handRigs: Record<Side, HandRig>;
-  private readonly trunkMesh: THREE.InstancedMesh;
-  private readonly limbMesh: THREE.InstancedMesh;
-  private readonly capMesh: THREE.InstancedMesh;
-  private readonly clawMesh: THREE.InstancedMesh;
-  private readonly caps: { bone: THREE.Bone; radius: number; at: 'head' | 'tail'; length: number }[] = [];
-  private readonly claws: THREE.Bone[] = [];
-  private readonly headMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly jawMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  /** Magma pooled on his tongue: seen only with the jaw open. */
-  private readonly mawMesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
-  private readonly eyeMeshes: THREE.Mesh[] = [];
   private readonly palmTargets: Record<Side, THREE.Mesh>;
   private readonly backTargets: Record<Side, THREE.Mesh>;
   /** A ring round each back gem, swelling out from it: the bullseye on a hand that can be stomped. */
   private readonly backRings: Record<Side, THREE.Mesh>;
-  /** Every drawn piece of each hand (palm, fingers, knuckles, claws) and its own colour: the whole hand
-   * glows hot while its gem is lit. */
-  private readonly handTint: Record<Side, { mesh: THREE.InstancedMesh; instance: number; base: THREE.Color }[]> = { l: [], r: [] };
-  private readonly tintShown = { l: 0, r: 0 };
-  private readonly hot = new THREE.Color();
   private readonly materials: THREE.Material[] = [];
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly amplitude = { torso: .065, upper: .03, fore: .05 };
@@ -539,6 +508,7 @@ export class TitanRig {
     }
     this.root = this.bones.get('root')!;
     this.object.add(this.root);
+    this.object.updateMatrixWorld(true);
     this.skeleton = new THREE.Skeleton([...this.bones.values()]);
     this.definition = this.buildDefinition();
     const profile = characterElasticityAmplitudes('slam');
@@ -562,138 +532,32 @@ export class TitanRig {
       this.elasticById.set(spec.id, segment);
     }
 
-    // Greybox.
-    const colors = {
-      body: 0x56606a, limb: 0x606b76, hand: 0x8a949e, joint: 0x343b42, claw: 0xd3d7db, eye: 0xffb04a, target: 0xff5a1f,
-      ...options.colors,
-    };
-    const trunkGeometry = roundedSegment(0), limbGeometry = roundedSegment(.2);
-    const capGeometry = new THREE.SphereGeometry(1, 14, 10);
-    const clawGeometry = new THREE.ConeGeometry(1, 1, 7, 1).translate(0, .5, 0);
-    this.geometries.push(trunkGeometry, limbGeometry, capGeometry, clawGeometry);
-    const surface = (color: number): THREE.MeshStandardMaterial => {
-      const material = new THREE.MeshStandardMaterial({ color, roughness: .82, metalness: 0 });
-      this.materials.push(material);
-      return material;
-    };
-    const white = surface(0xffffff);
-    let trunkCount = 0, limbCount = 0;
-    for (const spec of this.specs) {
-      if (spec.kind === 'none' || !spec.half) continue;
-      const bone = this.bone(spec.id);
-      const length = Math.hypot(spec.tail[0] - spec.head[0], spec.tail[1] - spec.head[1], spec.tail[2] - spec.head[2]) * S;
-      // A segment that narrows to its far end takes the tapered box, drawn at its near end's width.
-      const mesh = (spec.taper ?? 1) < .97 ? 'limb' : 'trunk';
-      this.segments.push({ bone, length, draw: spec.draw ?? 1, half: [spec.half[0] * S, spec.half[1] * S], mesh,
-        instance: mesh === 'trunk' ? trunkCount++ : limbCount++, elastic: this.elasticById.get(spec.id) ?? null, kind: spec.kind });
-      if (spec.cap) this.caps.push({ bone, radius: spec.cap * S, at: 'head', length });
-      if ((spec.tags ?? []).includes('phalanx-3')) {
-        this.claws.push(bone);
-        this.caps.push({ bone, radius: (spec.half[0] * .9) * S, at: 'tail', length });
-      }
-    }
-    this.trunkMesh = new THREE.InstancedMesh(trunkGeometry, white, Math.max(1, trunkCount));
-    this.trunkMesh.name = 'Titan trunk segments';
-    this.limbMesh = new THREE.InstancedMesh(limbGeometry, white, Math.max(1, limbCount));
-    this.limbMesh.name = 'Titan limb segments';
-    const color = new THREE.Color();
-    for (const segment of this.segments) {
-      const c = segment.kind === 'trunk' ? colors.body : segment.kind === 'limb' ? colors.limb : colors.hand;
-      (segment.mesh === 'trunk' ? this.trunkMesh : this.limbMesh).setColorAt(segment.instance, color.setHex(c));
-    }
-    // (white, with each cap's colour its own: on the joint's near-black albedo a hot hand's tint scaled the black
-    // and its caps stayed dark between glowing bones)
-    this.capMesh = new THREE.InstancedMesh(capGeometry, white, this.caps.length);
-    this.capMesh.name = 'Titan joints';
-    this.clawMesh = new THREE.InstancedMesh(clawGeometry, surface(colors.claw), this.claws.length);
-    this.clawMesh.name = 'Titan claws';
-    // The hands' pieces, for their glow (knuckles and claws take a colour each now, so the shader they are
-    // drawn with is the one a hot hand needs: nothing compiles mid-fight).
-    color.setHex(colors.joint);
-    for (let i = 0; i < this.caps.length; i++) this.capMesh.setColorAt(i, color);
-    color.setRGB(1, 1, 1);
-    for (let i = 0; i < this.claws.length; i++) this.clawMesh.setColorAt(i, color);
-    const kindOf = new Map(this.specs.map(spec => [spec.id, spec.kind]));
-    const handPiece = (bone: THREE.Bone): Side | null => {
-      const kind = kindOf.get(bone.name);
-      if (kind !== 'palm' && kind !== 'finger') return null;
-      return bone.name.endsWith('_l') ? 'l' : bone.name.endsWith('_r') ? 'r' : null;
-    };
-    for (const segment of this.segments) {
-      const side = handPiece(segment.bone);
-      if (!side) continue;
-      const mesh = segment.mesh === 'trunk' ? this.trunkMesh : this.limbMesh;
-      this.handTint[side].push({ mesh, instance: segment.instance, base: new THREE.Color(colors.hand) });
-    }
-    this.caps.forEach((cap, i) => {
-      const side = handPiece(cap.bone);
-      if (side) this.handTint[side].push({ mesh: this.capMesh, instance: i, base: new THREE.Color(colors.joint) });
-    });
-    this.claws.forEach((bone, i) => {
-      const side = handPiece(bone);
-      if (side) this.handTint[side].push({ mesh: this.clawMesh, instance: i, base: new THREE.Color(1, 1, 1) });
-    });
-    this.hot.setHex(colors.target).multiplyScalar(2.4);
-    for (const mesh of [this.trunkMesh, this.limbMesh, this.capMesh, this.clawMesh]) {
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      mesh.castShadow = true;
-      this.object.add(mesh);
-    }
-    // The head: a blocky idol's skull on the head bone, the jaw on its own bone. Greybox, not a skin.
-    const headGeometry = buildHeadGeometry(S), jawGeometry = buildJawGeometry(S);
-    this.geometries.push(headGeometry, jawGeometry);
-    this.headMesh = new THREE.Mesh(headGeometry, surface(colors.body));
-    this.headMesh.name = 'Titan head';
-    this.headMesh.castShadow = true;
-    this.bone('head').add(this.headMesh);
-    this.jawMesh = new THREE.Mesh(jawGeometry, surface(colors.limb));
-    this.jawMesh.name = 'Titan jaw';
-    this.jawMesh.castShadow = true;
-    this.bone('jaw').add(this.jawMesh);
-    // (jaw bone frame: +Y forward and down to the chin, +Z up: a flat pool on top of the jaw, inside the head
-    // while the jaw is shut)
-    const mawGeometry = new THREE.SphereGeometry(.95 * S, 20, 12);
-    this.geometries.push(mawGeometry);
-    const mawMaterial = new THREE.MeshBasicMaterial({ color: 0xff8a24, toneMapped: false, transparent: true, opacity: 0 });
-    this.materials.push(mawMaterial);
-    this.mawMesh = new THREE.Mesh(mawGeometry, mawMaterial);
-    this.mawMesh.name = 'Titan maw';
-    this.mawMesh.position.set(0, 1.75 * S, .5 * S);
-    this.mawMesh.scale.set(1.45, 1, .5);
-    this.mawMesh.visible = false;
-    this.bone('jaw').add(this.mawMesh);
-    const eyeGeometry = new THREE.SphereGeometry(.42 * S, 16, 12);
-    this.geometries.push(eyeGeometry);
-    for (const sx of SIDES) {
-      const material = new THREE.MeshBasicMaterial({ color: colors.eye, toneMapped: false });
-      this.materials.push(material);
-      const eye = new THREE.Mesh(eyeGeometry, material);
-      eye.name = `Titan eye ${sx}`;
-      this.bone(`eye_${sx}`).add(eye);
-      this.eyeMeshes.push(eye);
-    }
+    this.skin = new MonkeyLuke(this);
+    this.ready = this.skin.ready;
+    const targetColor = options.colors?.target ?? 0xff5a1f;
     // A weak point in each palm: a glowing disc on the palm side of the hand.
-    const targetGeometry = new THREE.CircleGeometry(.8 * S, 24);
+    const targetGeometry = new THREE.RingGeometry(0, .8 * S, 48, 7);
+    colourTarget(targetGeometry, targetColor, false);
     this.geometries.push(targetGeometry);
     const palmTarget = (sx: Side): THREE.Mesh => {
-      const material = new THREE.MeshBasicMaterial({ color: colors.target, toneMapped: false, transparent: true, opacity: 0,
+      const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0,
         side: THREE.DoubleSide, depthWrite: false });
       this.materials.push(material);
       const disc = new THREE.Mesh(targetGeometry, material);
       disc.name = `Titan palm eye ${sx}`;
       // Bone frame: +Y along the hand, +Z out of its back. The disc faces out of the palm (-Z).
-      disc.position.set(0, PALM_LENGTH * .55 * S, -(.46 * S + .04));
+      disc.position.set(0, PALM_LENGTH * .55 * S, -(.50 * S + .04));
       disc.rotation.x = Math.PI;
       this.bone(`hand_${sx}`).add(disc);
       return disc;
     };
     this.palmTargets = { l: palmTarget('l'), r: palmTarget('r') };
     // A gem on the back of each hand: a dome, so it reads from the side when the hand lies flat.
-    const gemGeometry = new THREE.SphereGeometry(.62 * S, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+    const gemGeometry = new THREE.SphereGeometry(.62 * S, 72, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+    colourTarget(gemGeometry, targetColor, true);
     this.geometries.push(gemGeometry);
     const backTarget = (sx: Side): THREE.Mesh => {
-      const material = new THREE.MeshBasicMaterial({ color: colors.target, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
+      const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
       this.materials.push(material);
       const gem = new THREE.Mesh(gemGeometry, material);
       gem.name = `Titan back gem ${sx}`;
@@ -705,16 +569,27 @@ export class TitanRig {
       return gem;
     };
     this.backTargets = { l: backTarget('l'), r: backTarget('r') };
-    const ringGeometry = new THREE.RingGeometry(.92 * S, 1.22 * S, 40);
+    const ringGeometry = new THREE.RingGeometry(.92 * S, 1.22 * S, 64, 6);
+    const rings = ringGeometry.getAttribute('position');
+    const glints = new THREE.Float32BufferAttribute(new Float32Array(4*rings.count),4);
+    for (let i = 0; i < rings.count; i++) {
+      const x = rings.getX(i), y = rings.getY(i);
+      const t = (Math.hypot(x,y)/S-.92)/.3;
+      const ray = (.5+.5*Math.cos(8*Math.atan2(y,x)))**3;
+      const edge = THREE.MathUtils.smoothstep(t,.48,.85);
+      glints.setXYZW(i,1,.541+edge*.379,.103+edge*.467,
+        (1-THREE.MathUtils.smoothstep(t,.849,1))*(edge+.53*ray*(1-edge)));
+    }
+    ringGeometry.setAttribute('color',glints);
     this.geometries.push(ringGeometry);
     const backRing = (sx: Side): THREE.Mesh => {
-      const material = new THREE.MeshBasicMaterial({ color: colors.target, toneMapped: false, transparent: true, opacity: 0,
+      const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0,
         side: THREE.DoubleSide, depthWrite: false });
       this.materials.push(material);
       const ring = new THREE.Mesh(ringGeometry, material);
       ring.name = `Titan back ring ${sx}`;
       // Bone frame: flat on the back of the hand (+Z), round the gem.
-      ring.position.set(0, PALM_LENGTH * .5 * S, .47 * S + .05);
+      ring.position.set(0, PALM_LENGTH * .5 * S, .543 * S + .05);
       ring.visible = false;
       this.bone(`hand_${sx}`).add(ring);
       return ring;
@@ -852,7 +727,7 @@ export class TitanRig {
    * drawn (StageFrame.present). Drawn at the step's own pose, a hand gripping a stage that moves 16 m/s
    * shook against it by up to a step's travel on any screen faster than the step. Only the drawing moves:
    * each step starts again from the rest pose, and the colliders are the step's own. */
-  present(alpha: number): void {
+  present(alpha: number, deckFromWorld?: THREE.Matrix4, defeat = 0, rider?: THREE.Vector3, head?: THREE.Vector3): void {
     const k = THREE.MathUtils.clamp(alpha, 0, 1);
     for (const kept of this.kept) {
       kept.bone.position.lerpVectors(kept.p0, kept.p1, k);
@@ -860,8 +735,11 @@ export class TitanRig {
     }
     for (const segment of this.elastic) segment.shown = segment.s0 + (segment.s1 - segment.s0) * k;
     this.object.updateMatrixWorld(true);
-    this.drawSegments();
+    this.skin.present(this.elasticById, deckFromWorld, defeat, rider, head);
   }
+
+  /** Palms and finger pads for the stonework's contact shading, in the stage frame. */
+  get palmShadows() { return this.skin.palms; }
 
   /** Keep this step's pose to draw from; a step that is not blended from the last (a cut) starts afresh. */
   private keepStep(blend: boolean): void {
@@ -954,29 +832,19 @@ export class TitanRig {
     this.object.updateMatrixWorld(true);
     this.keepStep(live);
     this.settled = true;
-    // 6. Greybox and colliders.
-    this.drawSegments();
+    // 6. Measure each fixed step. Fit the skin at presentation time,
+    // and on a reset so the first pose can be drawn immediately.
+    if (!live) this.skin.present(this.elasticById);
     this.measure(toWorld);
     // Glow.
     this.glow.flash = Math.max(0, this.glow.flash - dt * 3);
     const eyeHeat = THREE.MathUtils.clamp(this.glow.eyes + this.glow.flash * .8, 0, 1.6);
     // The magma in his mouth shows as the jaw drops.
     const maw = THREE.MathUtils.clamp(this.glow.maw, 0, 1) * THREE.MathUtils.smoothstep(this.jawOpen, .08, .3);
-    this.mawMesh.visible = maw > .01;
-    this.mawMesh.material.opacity = maw;
-    this.mawMesh.material.color.setRGB(1, .45 + .35 * Math.sin(this.time * 11) ** 2 * maw, .1);
-    // His head runs hot with rage on a heartbeat, a hard thump and a softer echo, between which the stone
-    // cools back toward its grey: a steady tint would read as a different material rather than heat.
     const beat = (this.time * 1.6) % 1;
     const thump = Math.exp(-(((beat - .08) / .07) ** 2)) + .55 * Math.exp(-(((beat - .3) / .08) ** 2));
-    const rage = THREE.MathUtils.clamp(this.glow.rage, 0, 1) * (.1 + .72 * thump) + this.glow.flash * .35;
-    this.headMesh.material.emissive.setRGB(rage * .62, rage * .13, rage * .02);
-    this.jawMesh.material.emissive.setRGB(rage * .62, rage * .13, rage * .02);
-    for (const eye of this.eyeMeshes) {
-      const material = eye.material as THREE.MeshBasicMaterial;
-      material.color.setRGB(1, .45 + .4 * Math.min(1, eyeHeat), .18 + .5 * Math.max(0, eyeHeat - 1));
-      eye.scale.setScalar(.75 + .35 * Math.min(1, eyeHeat));
-    }
+    const rage = THREE.MathUtils.clamp(this.glow.rage, 0, 1) * (.1 + .72 * thump);
+    this.skin.expression(this.time, this.look, eyeHeat, rage, maw);
     for (const side of SIDES) {
       const disc = this.palmTargets[side], material = disc.material as THREE.MeshBasicMaterial;
       const heat = this.glow.palm[side];
@@ -996,15 +864,6 @@ export class TitanRig {
       ring.visible = back > .01;
       ring.scale.setScalar(.85 + .75 * swell);
       ringMaterial.opacity = Math.min(1, back) * (1 - swell) * .95;
-      // The whole hand runs hot with it, throbbing on the gem's beat.
-      const hot = back > .01 ? Math.min(1, back) * (.72 + .28 * Math.sin(this.time * 10)) : 0;
-      if (hot !== this.tintShown[side]) {
-        this.tintShown[side] = hot;
-        for (const piece of this.handTint[side]) {
-          piece.mesh.setColorAt(piece.instance, _color.copy(piece.base).lerp(this.hot, hot * .8));
-          piece.mesh.instanceColor!.needsUpdate = true;
-        }
-      }
     }
   }
 
@@ -1209,40 +1068,6 @@ export class TitanRig {
     }
   }
 
-  private drawSegments(): void {
-    _inv.copy(this.object.matrixWorld).invert();
-    for (const segment of this.segments) {
-      const s = segment.elastic?.shown ?? 1;
-      const across = 1 / Math.sqrt(s);
-      _m.copy(_inv).multiply(segment.bone.matrixWorld);
-      _m2.makeScale(segment.half[0] * 2 * across, segment.length * s * segment.draw, segment.half[1] * 2 * across);
-      _m.multiply(_m2);
-      (segment.mesh === 'trunk' ? this.trunkMesh : this.limbMesh).setMatrixAt(segment.instance, _m);
-    }
-    this.trunkMesh.instanceMatrix.needsUpdate = true;
-    this.limbMesh.instanceMatrix.needsUpdate = true;
-    this.caps.forEach((cap, i) => {
-      _m.copy(_inv).multiply(cap.bone.matrixWorld);
-      if (cap.at === 'tail') {
-        const s = this.elasticById.get(cap.bone.name)?.shown ?? 1;
-        _m.multiply(_m2.makeTranslation(0, cap.length * s, 0));
-      }
-      _m.multiply(_m2.makeScale(cap.radius, cap.radius, cap.radius));
-      this.capMesh.setMatrixAt(i, _m);
-    });
-    this.capMesh.instanceMatrix.needsUpdate = true;
-    this.claws.forEach((bone, i) => {
-      const segment = this.segments.find(seg => seg.bone === bone)!;
-      const s = segment.elastic?.shown ?? 1;
-      _m.copy(_inv).multiply(bone.matrixWorld)
-        .multiply(_m2.makeTranslation(0, segment.length * s * .96, -segment.half[1] * .25))
-        .multiply(_m3.makeRotationX(-.32))
-        .multiply(_m2.makeScale(segment.half[0] * .62, segment.half[0] * 2.4, segment.half[1] * .5));
-      this.clawMesh.setMatrixAt(i, _m);
-    });
-    this.clawMesh.instanceMatrix.needsUpdate = true;
-  }
-
   /** Read the collision volumes back out, in parent space. */
   private measure(toWorld: THREE.Matrix4): void {
     _inv.copy(toWorld).invert();
@@ -1333,10 +1158,9 @@ export class TitanRig {
   get diagnostics() {
     return {
       bones: this.bones.size,
-      segments: this.segments.length,
-      caps: this.caps.length,
-      claws: this.claws.length,
-      drawCalls: 4 + 2 + this.eyeMeshes.length + 6,
+      segments: this.elastic.length,
+      skins: this.skin.meshes.length,
+      drawCalls: this.skin.meshes.reduce((n, mesh) => n + Math.max(1,mesh.geometry.groups.length), 0) + 2 + 6,
     };
   }
 
@@ -1344,89 +1168,7 @@ export class TitanRig {
     this.object.removeFromParent();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
-    this.trunkMesh.dispose(); this.limbMesh.dispose(); this.capMesh.dispose(); this.clawMesh.dispose();
+    this.skin.dispose();
+    this.skeleton.dispose();
   }
 }
-
-/** A unit box from y = 0 to 1 with rounded edges, its far end narrowed by `taper` (shared by a mesh). */
-function roundedSegment(taper: number): THREE.BufferGeometry {
-  const geometry = new RoundedBoxGeometry(1, 1, 1, 2, .16);
-  geometry.translate(0, .5, 0);
-  const position = geometry.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < position.count; i++) {
-    const y = position.getY(i);
-    const t = 1 - taper * y;
-    position.setX(i, position.getX(i) * t);
-    position.setZ(i, position.getZ(i) * t);
-  }
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
-/** The skull, in the head bone's frame (+Y up the head, +Z out of the face). Blocks only. */
-function buildHeadGeometry(S: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const block = (w: number, h: number, d: number, x: number, y: number, z: number, radius = .25, rx = 0): void => {
-    const g = new RoundedBoxGeometry(w * S, h * S, d * S, 2, radius * S);
-    if (rx) g.rotateX(rx);
-    g.translate(x * S, y * S, z * S);
-    parts.push(g);
-  };
-  // Head bone frame: +Y up the head from the top of the neck, +Z out of the face. The eyes (their own
-  // bones) sit at y 2.1, z 2.9, in the hollow under the brow.
-  block(5.2, 4.0, 4.0, 0, 2.0, -.2, .7);           // cranium
-  block(4.8, 1.7, .9, 0, 1.4, 2.05, .35);          // the face: a flat mask below the eyes, over the mouth
-  for (const x of [-1.5, -.5, .5, 1.5]) block(.5, .42, .5, x, .44, 2.2, .1); // the upper teeth, hung from it
-  block(5.6, .95, 1.5, 0, 2.95, 2.25, .4);         // brow shelf, overhanging the eyes
-  block(.9, 1.5, .9, 0, 1.6, 2.65, .3);            // nose ridge between them
-  block(1.5, .5, .8, 1.25, 1.42, 2.45, .2);        // the sockets' lower rims
-  block(1.5, .5, .8, -1.25, 1.42, 2.45, .2);
-  block(3.6, 1.2, 3.4, 0, 4.25, -.5, .5);          // crown
-  block(1.1, 2.6, 2.6, 2.8, 1.7, -.4, .45);        // temples / ears
-  block(1.1, 2.6, 2.6, -2.8, 1.7, -.4, .45);
-  const merged = mergeParts(parts);
-  for (const part of parts) part.dispose();
-  return merged;
-}
-
-function buildJawGeometry(S: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const block = (w: number, h: number, d: number, x: number, y: number, z: number, radius = .25): void => {
-    const g = new RoundedBoxGeometry(w * S, h * S, d * S, 2, radius * S);
-    g.translate(x * S, y * S, z * S);
-    parts.push(g);
-  };
-  // Jaw bone frame: +Y forward and down to the chin, +Z up.
-  block(4.0, 2.6, 1.2, 0, 1.3, -.2, .4);           // jaw slab
-  block(4.3, .8, 1.5, 0, 2.45, -.1, .35);          // chin
-  for (const x of [-1.5, -.5, .5, 1.5]) block(.5, .45, .7, x, 2.2, .75, .12); // teeth along the lip
-  block(.55, .5, 1.3, 1.85, 2.15, .9, .12);        // tusks
-  block(.55, .5, 1.3, -1.85, 2.15, .9, .12);
-  const merged = mergeParts(parts);
-  for (const part of parts) part.dispose();
-  return merged;
-}
-
-function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  let count = 0, indexCount = 0;
-  for (const part of parts) { count += part.getAttribute('position').count; indexCount += part.index ? part.index.count : 0; }
-  const position = new Float32Array(count * 3), normal = new Float32Array(count * 3);
-  const index: number[] = [];
-  let offset = 0;
-  for (const part of parts) {
-    const p = part.getAttribute('position') as THREE.BufferAttribute, n = part.getAttribute('normal') as THREE.BufferAttribute;
-    position.set(p.array as Float32Array, offset * 3);
-    normal.set(n.array as Float32Array, offset * 3);
-    if (part.index) for (let i = 0; i < part.index.count; i++) index.push(part.index.getX(i) + offset);
-    else for (let i = 0; i < p.count; i++) index.push(i + offset);
-    offset += p.count;
-  }
-  void indexCount;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  geometry.setIndex(index);
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-

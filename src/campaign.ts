@@ -353,7 +353,7 @@ const LEGACY_CAMPAIGN_MAP_HUBS: readonly CampaignLevelDefinition[] = [
     islandId: "hidden-shores", mapPath: "main", mapPosition: [322, 3, 14], unlockAfter: [] },
   // The Uga Isles boss slot. Its durable progress key predates the fight that now fills it; the
   // level has its own id so a saved copy of the retired encounter can never open in its place.
-  { progressKey: "crab-chief", levelId: "caldera-vert", name: "Caldera Vert · Uga Ha ku", relicTime: 240,
+  { progressKey: "crab-chief", levelId: "caldera-vert", name: "Monkey Luke", relicTime: 240,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [350, 2, 14], unlockAfter: [], boss: true },
   { progressKey: "ghost-train", levelId: "ghost-train", name: "Ghost Train", relicTime: 340,
     islandId: "hidden-shores", mapPath: "main", mapPosition: [322, 6, 34], unlockAfter: [] },
@@ -379,7 +379,7 @@ const ASSIGNMENTS: Record<string, Partial<CampaignLevelDefinition> & { name: str
   'waterfall-climb': {name:'Waterfall Climb',levelId:'waterfall-climb',previewKey:'waterfall-climb',relicTime:480},
   'test-course': {name:'Uga Ambush',fallbackLevelId:undefined},
   'drowned-crown': {name:'The Merchant Wreck'},
-  'crab-chief': {name:'High Chief Uga Ha ku',previewKey:'caldera-vert',boss:true},
+  'crab-chief': {name:'Monkey Luke',previewKey:'caldera-vert',boss:true},
   waterpark: {name:'Deadwater Park'},
   'codex-switchback': {name:'Haunted Hassle'},
   // The Spooky Shores boss. The slot keeps the key of the course it first held (deleted 17 December 2026); the fight

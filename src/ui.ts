@@ -1522,7 +1522,7 @@ export class UI {
         showScore: false,
       };
     }
-    // A level with no boxes (the Caldera Vert boss fight) has no box tally to open: never show 0/0.
+    // Keep the box tally closed in levels without crates, including Monkey Luke.
     if (!s.bonusMode && s.cratesTotal <= 0 && nextVisibility.showBoxes)
       nextVisibility = { ...nextVisibility, showBoxes: false };
     this.hudVisibilityFrame = nextVisibility;

@@ -102,7 +102,7 @@ upright, eased in and eased out (in a shorter air, over four fifths of the time 
 down, and never in under 0.18 s), and goes on doing so across a touchdown that comes sooner. The first
 frame of that air turns him a degree or two; left to the ease that lays him onto a wall it turned him
 18° to 36°, his board half a metre to a metre from where it had been against his hips.
-On both decks of High Chief's stage and in the lab, the pop-out keeps the hang's reduced limb
+On both decks of Monkey Luke's stage and in the lab, the pop-out keeps the hang's reduced limb
 stretch until touchdown. Clearing the lip therefore leaves the legs moving through one continuous air.
 
 On the wall the whole of him lies on the ground his board is riding, and it is that ground which turns

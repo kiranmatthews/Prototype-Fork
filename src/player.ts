@@ -5989,6 +5989,10 @@ export class Player {
     for (const spark of this.invincibilitySparks)
       if (spark.life > 0) objects.push(spark.sprite);
     this.renderInterpolator.capture(objects);
+    level.boss?.pipePose?.capture(this.group, this.rootSurfaceAlignment,
+      this.lieOwn && this.rideRules?.liningUp ? this.alignNormal : null,
+      this.lieOnPipe ? this.lieSurface : this.vertAir || this.pipeHang ? this.alignNormal : null,
+      this.renderSnapVersion, this.isBailing && this.articulated?.active ? this.riderG : null);
     this.renderPosition.copy(this.pos);
   }
 
@@ -6035,6 +6039,8 @@ export class Player {
       if ((flick || sweep) && this.renderInterpolator.isInterpolating(this.boardG))
         this.skateAnimation?.fitDrawnDeck(this.stance);
     }
+    if (posed) this.runLevel?.boss?.pipePose?.present(this.group, alpha,
+      this.renderInterpolator.isInterpolating(this.group), this.headVisualCenter ?? this.headM);
   }
 
   /**

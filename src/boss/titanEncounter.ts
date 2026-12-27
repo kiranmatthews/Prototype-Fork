@@ -5,6 +5,8 @@ import { TITAN_DECK_Y, TITAN_END_X, TITAN_LIP_X, TITAN_STAGE } from '../levels/c
 import { colossusVoice as voice } from './calderaVoice';
 import { sfx } from '../audio';
 import type { BossEncounter, EncounterRider, EncounterShot } from './encounter';
+import { prepareLukePortrait } from './plate';
+import { TitanPipePose } from './titanPipePose';
 import { TITAN_SHELF, TitanArena, type TitanMark } from './titanArena';
 import { TitanBrood, type ImpPace } from './titanBrood';
 import { MagmaBomb, TitanEmbers } from './titanMagma';
@@ -312,6 +314,8 @@ const _p2: Vec2 = { x: 0, y: 0 }, _q2: Vec2 = { x: 0, y: 0 }, _f2: Vec2 = { x: 0
 const _carry = new THREE.Vector3(), _wait = new THREE.Vector3();
 
 export class TitanEncounter implements BossEncounter {
+  readonly ready: Promise<void>;
+  readonly pipePose = new TitanPipePose();
   readonly maxHealth = MAX_HEALTH;
   health = MAX_HEALTH;
   vulnerable = false;
@@ -348,6 +352,7 @@ export class TitanEncounter implements BossEncounter {
 
   // The rider, as last seen.
   private readonly riderPos = new THREE.Vector3();
+  private readonly drawnRider = new THREE.Vector3();
   private readonly riderPrev = new THREE.Vector3();
   private readonly riderVel = new THREE.Vector3();
   private riderFresh = true;
@@ -474,7 +479,13 @@ export class TitanEncounter implements BossEncounter {
     this.world.matrixAutoUpdate = false;
     this.rig = new TitanRig({ size: SIZE });
     this.rig.object.position.copy(HOME);
-    this.arena = new TitanArena();
+    this.arena = new TitanArena(root, this.rig);
+    this.ready = Promise.all([this.rig.ready, this.arena.ready, prepareLukePortrait()]).then(() => undefined);
+    // The original pipe, slab and kerbs stay in the raycast sets. Hide just their
+    // render surfaces. The moving scenery never contributes to collision or grinding.
+    root.traverse(object => {
+      if ((object as THREE.Mesh).isMesh && data?.components[object.userData.editorIdx]?.grp === 1) object.visible = false;
+    });
     this.world.add(this.arena.world, this.rig.object);
     this.brood = new TitanBrood(titanSurfaceY, this.embers, { lip: LIP, end: END });
     this.bomb = new MagmaBomb(this.embers);
@@ -528,13 +539,15 @@ export class TitanEncounter implements BossEncounter {
 
   present(alpha: number): void {
     this.frame.present(alpha);
-    this.rig.present(alpha);
+    const rider = this.riderDead || this.riderFresh ? undefined : this.drawnRider.copy(this.riderPos)
+      .addScaledVector(this.riderVel, (clamp(alpha, 0, 1) - 1) * this.stepDt);
+    this.rig.present(alpha, this.frame.inverse, this.move.kind === 'defeat' ? this.move.t : 0, rider, this.pipePose.head);
     this.world.matrix.copy(this.frame.inverse);
     this.world.matrixWorldNeedsUpdate = true;
     const now = performance.now() / 1000;
     const dt = this.lastPresent > 0 ? Math.min(.1, Math.max(0, now - this.lastPresent)) : 0;
     this.lastPresent = now;
-    this.arena.present(dt);
+    this.arena.present(dt, rider, this.pipePose.head);
     this.brood.present(alpha);
     this.bomb.present(alpha, now);
     this.embers.present(alpha);
@@ -566,7 +579,9 @@ export class TitanEncounter implements BossEncounter {
     const cy = _p2.y + (this.round === 3 ? 8.5 : 7) + above * (flying ? .45 : .3) + this.stageVel.y * lead;
     target.set(cx, cy, 0);
     eye.set(cx, cy + distance * .05, distance);
-    return { fov, response: flying ? FLY_RESPONSE : 2.4 };
+    // The lens stays at least 72 m away. Use the empty foreground for
+    // depth precision between the nails and skin on long portrait shots.
+    return { fov, response: flying ? FLY_RESPONSE : 2.4, near: 4.25 };
   }
 
   worldDirectionToLevel(direction: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
@@ -892,7 +907,7 @@ export class TitanEncounter implements BossEncounter {
     this.measureFace();
     this.support = this.supportNow();
     this.toLevel(this.rig.colliders.mouth, this.mouth);
-    this.arena.update(dt);
+    this.arena.update(dt, this.move.kind === 'defeat' ? this.move.t : 0);
     this.hideCheckpoints();
     this.vulnerable = this.windowKind !== null && this.window > 0;
     this.rig.glow.eyes = THREE.MathUtils.lerp(this.rig.glow.eyes, this.defeated ? .05 : this.finale ? 1 : .55, 1 - Math.exp(-dt * 6));
@@ -2116,6 +2131,7 @@ export class TitanEncounter implements BossEncounter {
       this.toWorld(0, DECK + 6, 0, this.lookWant);
       if (m.t - m.since < HEAVE_THRUST) return;
       m.beat = 2; m.since += HEAVE_THRUST;
+      this.arena.scatterLeaves(HOLD_LIFT+HEAVE_RELEASE, HEAVE_SPEED, G_WORLD);
       this.shake = Math.max(this.shake, .7);
       sfx.play('woosh', .9, .55, .05);
     }
@@ -2154,6 +2170,7 @@ export class TitanEncounter implements BossEncounter {
       this.toWorld(0, DECK, 0, this.lookWant);
       if (m.t - m.since < HEAVE_CATCH) return;
       m.beat = 4; m.since += HEAVE_CATCH;
+      this.arena.scatterLeaves(HOLD_LIFT+HEAVE_GIVE_Y, 0, G_WORLD);
       this.tossY = HEAVE_GIVE_Y; this.tossRate = 0;
     }
     // Caught: it rises back to the hold, heavy in his hands. Then the fury.

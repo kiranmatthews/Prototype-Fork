@@ -14,11 +14,13 @@ export class ColossusCamera {
   private readonly baseQuaternion = new THREE.Quaternion();
   private readonly baseUp = new THREE.Vector3();
   private baseFov = 49;
+  private baseNear = .1;
   private active: BossEncounter | null = null;
   // The shot, in the world.
   private readonly eye = new THREE.Vector3();
   private readonly target = new THREE.Vector3();
   private fov = 62;
+  private near = .1;
   private readonly wantEye = new THREE.Vector3();
   private readonly wantTarget = new THREE.Vector3();
   /** Where the shot's anchor was a frame ago: what it has moved since, the lens has too. */
@@ -36,7 +38,10 @@ export class ColossusCamera {
   restore(camera: THREE.PerspectiveCamera): void {
     if (!this.applied) return;
     camera.position.copy(this.basePosition); camera.quaternion.copy(this.baseQuaternion); camera.up.copy(this.baseUp);
-    if (camera.fov !== this.baseFov) { camera.fov = this.baseFov; camera.updateProjectionMatrix(); }
+    if (camera.fov !== this.baseFov || camera.near !== this.baseNear) {
+      camera.fov = this.baseFov; camera.near = this.baseNear;
+      camera.updateProjectionMatrix();
+    }
     this.applied = false;
   }
 
@@ -50,6 +55,7 @@ export class ColossusCamera {
     this.clock += seconds;
     this.riderWorld.copy(subject).applyMatrix4(boss.frameMatrix);
     const shot = boss.shot(this.riderWorld, this.wantEye, this.wantTarget, camera.aspect);
+    this.near = shot.near ?? this.baseNear;
     if (cut) { this.eye.copy(this.wantEye); this.target.copy(this.wantTarget); this.fov = shot.fov; }
     else {
       if (shot.anchor && this.anchored) { this.travel.subVectors(shot.anchor, this.anchor); this.eye.add(this.travel); this.target.add(this.travel); }
@@ -72,7 +78,7 @@ export class ColossusCamera {
 
   private save(camera: THREE.PerspectiveCamera): void {
     this.basePosition.copy(camera.position); this.baseQuaternion.copy(camera.quaternion); this.baseUp.copy(camera.up);
-    this.baseFov = camera.fov; this.applied = true;
+    this.baseFov = camera.fov; this.baseNear = camera.near; this.applied = true;
   }
 
   private write(camera: THREE.PerspectiveCamera, boss: BossEncounter): void {
@@ -90,7 +96,10 @@ export class ColossusCamera {
     // The horizon stays the world's: the stage tilts in frame, the arena does not.
     camera.up.copy(UP).applyQuaternion(this.inverse);
     camera.lookAt(this.levelTarget);
-    if (Math.abs(camera.fov - this.fov) > 1e-3) { camera.fov = this.fov; camera.updateProjectionMatrix(); }
+    if (Math.abs(camera.fov - this.fov) > 1e-3 || camera.near !== this.near) {
+      camera.fov = this.fov; camera.near = this.near;
+      camera.updateProjectionMatrix();
+    }
     camera.updateMatrixWorld(true);
   }
 

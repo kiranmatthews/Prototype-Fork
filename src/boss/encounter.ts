@@ -3,6 +3,7 @@ import type { WipeoutCause } from '../character/wipeoutPolicy';
 import type { Checkpoint } from '../level';
 import type { Rail } from '../rails';
 import type { BossPlate } from './plate';
+import type { TitanPipePose } from './titanPipePose';
 
 // What the game asks of a boss encounter, and what an encounter may see and do to the rider.
 //
@@ -108,7 +109,7 @@ export interface EncounterRider {
 
 /** One frame of the camera, solved in the world. `anchor` is a point the shot travels with: the lens eases about it
  * instead of trailing it, for a chase whose rider never stops. */
-export interface EncounterShot { fov: number; response: number; anchor?: THREE.Vector3; }
+export interface EncounterShot { fov: number; response: number; anchor?: THREE.Vector3; near?: number; }
 
 /** The light an encounter wants this frame, in place of the level's own: hemisphere, key and fill (with where each comes
  * from, level space) and the fog, which is also what lies behind everything. */
@@ -120,7 +121,11 @@ export interface EncounterMood {
 
 /** What main, level and player call on an encounter. */
 export interface BossEncounter {
-  /** Who the health bar is made out to: the High Chief, if it does not say. */
+  /** Include the cast and scenery in the level reveal. */
+  readonly ready?: Promise<void>;
+  /** Draw-only support on the moving halfpipe. */
+  readonly pipePose?: TitanPipePose;
+  /** Who the health bar is made out to: Monkey Luke by default. */
   readonly plate?: BossPlate;
   /** The fight is a chase: the lens goes on with him through every hop, and only stops for a bail or a death. */
   readonly chase?: boolean;
