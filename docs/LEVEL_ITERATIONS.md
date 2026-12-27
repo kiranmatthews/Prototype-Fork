@@ -20455,3 +20455,25 @@ crystal and the clear gem. There were no deaths or console errors.
 In a separate run, a fall after the first checkpoint kept the ten
 banked boxes. Level validation, the saved-edit test, the production
 build and the hosting size check passed.
+
+## 2026-12-27 — Sunset Safari (Grey Box)
+
+**About 2 h 42 min from prompt to the revised playable course** (10:56 to
+13:38 UTC, including a pause for environment access). The first blockout
+took about 34 minutes. Following the direction to give Safari its own
+sequence, the replacement took 22 minutes to reach the game and another
+three to complete a continuous all-box run.
+
+[Sunset Safari](SUNSET_SAFARI_GREYBOX.md) follows the changing waterline.
+A swim saves a missed ferry. Water columns carry the player to nesting
+ledges, a herd crosses the mud flat, and two falling pools reveal different
+routes to Willowmill. The wheels, folding locks and uphill millstone lead
+to the waterfall descent. Three final throws leave the player on a rock
+42.3 m above a swimmable pool. All of it uses existing level components.
+
+The 60 Hz input runs on the updated movement code finished without a death
+in 4:23.25 on the lower routes and 4:37.42 with the crystal, all 187 river
+boxes and all 27 in Willowmill Cache. All 19 restarts settled on safe ground.
+Testing missed jumps led to a shallower dock approach, raised takeoffs
+over the herd and a longer trigger through the second riverbed checkpoint.
+The campaign and its rewards are unchanged.
