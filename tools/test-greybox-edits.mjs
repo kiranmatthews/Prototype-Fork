@@ -13,14 +13,14 @@ try {
   /** `data` as an edit of this level, saved, and read by the page when it is opened again. */
   const kept = async (entry, data) => { store.clear(); (await page()).saveUserLevel({ id: entry.id, name: entry.name, data }); const back = (await page()).getUserLevels().find(level => level.id === entry.id)?.data; if (!back) throw Error(`${entry.name}: the edit was not kept`); return back; };
   const plain = { v: 1, name: 'An edit', spawn: [0, .1, 0], killY: -9, components: [{ t: 'platform', p: [0, -.5, 0], s: [6, 1, 6] }] };
-  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'motu-beach-invitational-greybox']) {
+  for (const id of ['treehouse-trail-greybox', 'banana-bay-greybox', 'jungle-ruins-greybox', 'ripcord-river-greybox', 'motu-beach-invitational-greybox', 'waterfall-climb-greybox']) {
     const { entry, outdated } = await loadGreyboxLevel(id), data = entry.data, half = { ...data, components: data.components.slice(data.components.length >> 1) };
     check(outdated(await kept(entry, plain)), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(await kept(entry, data)) && !outdated(await kept(entry, half)), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
   const motu = await loadGreyboxLevel('motu-beach-invitational-greybox'), before = { ...motu.entry.data, groups: motu.entry.data.groups.filter(group => group.nm !== 'Coast') };
   check(motu.outdated(await kept(motu.entry, before)), `${motu.entry.name}: an edit of the park from before the town stood round it moves aside`);
-  const { entry, outdated } = await loadGreyboxLevel('waterfall-climb-greybox');
+  const { entry, outdated } = await loadGreyboxLevel('tribal-run-greybox');
   check(!outdated(await kept(entry, plain)) && !outdated(await kept(entry, entry.data)), `${entry.name}: its layout was never replaced, so every edit stays`);
 } finally { await server.close(); }
 process.exit(wrong ? 1 : 0);
