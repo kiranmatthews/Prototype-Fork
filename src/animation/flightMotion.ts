@@ -27,30 +27,37 @@ function strain(pose: PoseBuffer, profile: string, torso: number, arms: number, 
   }
 }
 
+// The sole takes the impact first. The chest follows it down, then overshoots
+// once while the support leg is straightening into the next stride.
+const landingBend = curve([[0, 0], [.018, .38], [.062, 1], [.12, .32], [.163, 0]]);
+const landingChest = curve([[0, 0], [.024, -.28], [.071, -.76], [.144, .38], [.215, 0]]);
+
 /** The last stride folds up to sit on the high rim. Keep both heels out
  * in front of the wall as the knees open, then take the weight on one
  * foot. The normal running landing supplies the next step and arm swing. */
 export function stepOffPose(base: PoseBuffer, weight: number, fall: number, landed: number, hipsY: number, push: number): PoseBuffer {
   // The shoulders rise while the hands are still behind the hips.
   // Let the arms trail after release before resuming the running swing.
-  const brace = 1 - smoothstep(push, 0, .55);
-  const reachBack = 1 - smoothstep(push, .12, 1.35);
-  const open = smoothstep(fall, .08, 1);
-  const load = smoothstep(landed, 0, .055) * (1 - smoothstep(landed, .055, .16));
-  const pitch = -19 + 24 * open + 5 * load;
-  const pelvis = .065 + .445 * fall - .045 * load;
+  const brace = 1 - smoothstep(push, .04, .68);
+  const open = smoothstep(fall, 0, .95);
+  const reachBack = 1 - .7 * smoothstep(push, .04, 1.08) - .3 * open;
+  const drive = (1 - brace) * (1 - smoothstep(fall, .31, 1));
+  const load = landingBend(landed);
+  const chest = landingChest(landed);
+  const pitch = -19 + 24 * open + 8 * load;
+  const pelvis = .13 + .38 * fall - .09 * load;
   const pose: PoseBuffer = { joints: { root: { position: [0, pelvis - hipsY, 0] } }, scalars: { ...base.scalars } };
   for (const [id] of ELASTIC_LENGTH_CONTROLS) pose.scalars[id] = 1;
   turn(pose, 'hips', pitch);
   turn(pose, 'torsoRoot', 0);
-  turn(pose, 'spine', 17 - 12 * open + 6 * brace);
-  turn(pose, 'chest', 12 - 6 * open, -5 * open);
-  turn(pose, 'neck', 6 - 13 * open);
-  turn(pose, 'head', 0);
+  turn(pose, 'spine', 17 - 12 * open + 10 * brace - 4 * drive + 5 * load);
+  turn(pose, 'chest', 12 - 6 * open + 3 * brace + 4 * load, -5 * open);
+  turn(pose, 'neck', 3 - 10 * open - 9 * load);
+  turn(pose, 'head', 3 * brace - 5 * drive - 5 * chest);
   for (const [side, sign] of sides) {
     const lead = side === 'Left';
-    const reach = lead ? -92 + 72 * open - 19 * load : -101 + 59 * open - 17 * load;
-    const knee = lead ? 74 - 59 * open + 37 * load : 94 - 26 * open + 25 * load;
+    const reach = lead ? -92 + 72 * open - 24 * load : -101 + 59 * open - 20 * load;
+    const knee = lead ? 74 - 59 * open + 47 * load : 94 - 26 * open + 32 * load;
     turn(pose, 'hip' + side, reach - pitch, 0, sign * (9 - 5 * open));
     turn(pose, 'knee' + side, knee);
     turn(pose, 'ankle' + side, -reach - knee);
@@ -62,8 +69,9 @@ export function stepOffPose(base: PoseBuffer, weight: number, fall: number, land
     turn(pose, 'wrist' + side, 0);
   }
   const stretch = Math.sin(Math.PI * open);
-  strain(pose, 'step-off', -.23 * (1 - open) - .77 * brace + .14 * stretch - .19 * load,
-    1 - smoothstep(push, .08, 1) + .045 * stretch, -.22 * (1 - open) + .28 * stretch - .35 * load);
+  strain(pose, 'step-off', -brace + .48 * drive + chest,
+    1 - smoothstep(push, .08, 1) + .08 * stretch - .13 * load,
+    -.25 * (1 - open) + .54 * stretch - .48 * load);
   return blendPoses(base, pose, weight);
 }
 
