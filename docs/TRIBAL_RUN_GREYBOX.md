@@ -65,13 +65,15 @@ again from the final checkpoint.
 
 ## Playtest routes
 
-There are **144** on the main course, including 17 checkpoint boxes. The vault accounts for another
+There are **144 boxes** on the main course, including 17 checkpoint boxes. The vault accounts for another
 52. One ride through the main course can take all 144 and the crystal. A death between switches
 restores their unbanked boxes. You can retry from the checkpoint. For the trial, steer left into
 the clock at the start. The local gold, silver and bronze times are 1:38, 2:05 and 2:45.
 
-These checks drive the game’s Player on the checked-in JSON with normal stick and button inputs.
-The driver knows the turns of this version and will need new marks after a layout edit.
+These checks drive the game’s Player on the checked-in JSON. Use `--keys` to steer with digital
+directions and `--late=6` to delay jumps, grinds, spins and rail transfers by a tenth of a second.
+The driver uses the game's stick limits and rounding. It knows the turns of this version and
+will need new marks after a layout edit.
 
 ```sh
 node tools/tribal-run-greybox/bot.mjs

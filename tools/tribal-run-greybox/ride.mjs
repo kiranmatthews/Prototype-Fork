@@ -62,7 +62,11 @@ export function ride(plan, p, level, options = {}) {
       const want = input();
       buffer.push(want);
       const { jump, grind, spin, right } = buffer.length > delay ? buffer.shift() : {};
-      return { x: right && onRail ? 1 : want.x, y: want.y, jump, grind, spin };
+      // Match Input.update's unit-length limit and two decimal places. In
+      // particular, W+D gives (.71, .71) even when charging a jump.
+      const x = right && onRail ? 1 : want.x, y = want.y;
+      const scale = Math.max(1, Math.hypot(x, y));
+      return { x: Math.round(x / scale * 100) / 100, y: Math.round(y / scale * 100) / 100, jump, grind, spin };
     },
   };
 }

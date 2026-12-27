@@ -132,5 +132,21 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   if (!args.includes('--draft')) args.push('--source');
   const data = load(args);
-  await withSkateRuntime(env => run(env, data, args), { levelEntry: { id, name: data.name, data } });
+  // The headless DOM answers asset requests with an empty URL and 404.
+  // Summarise just those repeated notices, keeping real loader errors visible.
+  const warn = console.warn;
+  let standIns = 0;
+  console.warn = (...values) => {
+    const response = values[1]?.response;
+    if (response?.status === 404 && response.url === '' &&
+        /^(Crate|Metal|Explosive) sculpt could not load/.test(values[0])) standIns++;
+    else warn(...values);
+  };
+  try {
+    await withSkateRuntime(env => run(env, data, args), { levelEntry: { id, name: data.name, data } });
+    await new Promise(resolve => setImmediate(resolve));
+  } finally {
+    console.warn = warn;
+    if (standIns) console.log('Headless mock assets:', standIns, 'crate visuals used their built-in fallback.');
+  }
 }
