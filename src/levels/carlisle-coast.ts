@@ -57,11 +57,17 @@ const protectedPoints: [number,number,number][]=[...boxLayout.components,...[...
 // Preserve the straight start from the checkpoint to the lift approach.
 protectedPoints.push([-4,-13,-1542], [-4,-12,-1548], [-4,-11,-1553],
  [-4,-19,-1567], [-4,-19,-1573], [-4,-19,-1579]);
+// A runner can turn towards the elevator or spring as soon as the
+// landing starts. Keep both paths open past the guard's shoulders.
+protectedPoints.push([4.9,-19,-1603], [4.9,-19,-1608], [4.9,-19,-1613]);
 // Keep the natural cliff edge outside the approach to the spur rail.
 protectedPoints.push([-4.9,-13,-1484], [-4.9,-13,-1489], [-4.9,-13,-1494]);
 // Leave the whole S through the presses open to a runner who makes the
 // lane change immediately. The slower line reaches the edge much earlier.
 protectedPoints.push([149,-26,-1817], [149,-26,-1822], [155,-26,-1852], [155,-26,-1858]);
+// A long diagonal ollie off the right stall still carries left after
+// the timber ends. Keep that run-out continuous into the left pier.
+protectedPoints.push([146,-26,-2037], [146,-26,-2043], [146,-26,-2049], [146,-26,-2054]);
 const sculpted:CustomComponent[]=[];
 const floorAtNative=(c:CustomComponent,x:number,z:number):number|null=>{
  if(c.t==='platform'&&c.s&&Math.abs(x-c.p[0])<=c.s[0]/2+.01&&Math.abs(z-c.p[2])<=c.s[2]/2+.01)return c.p[1]+c.s[1]/2;

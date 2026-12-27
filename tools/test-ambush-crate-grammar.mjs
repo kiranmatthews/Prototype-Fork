@@ -91,7 +91,7 @@ await withBlockworksRuntime(async r=>{
   const d=-p.pos.z,lean=p.balance+p.balanceVel*.12;
   const tap=at=>d>=at&&d<at+.45;
   return {moveY:1,moveX:p.state==='grind'&&p.balanceAge>.08&&Math.abs(lean)>.05?-Math.sign(lean):0,
-   jumpHeld:[1090.7,1095.9,1105.5].some(tap),spinHeld:[1085.9,1111.9].some(tap),grindHeld:d>=1097&&d<1106};
+   jumpHeld:[1090.7,1096.7,1106.9].some(tap),spinHeld:[1085.9,1111.9].some(tap),grindHeld:d>=1097&&d<1107.4};
  },{maxFrames:420,label:'market roof'});
  check('Market roof',[...group('Market · breakable bridge'),...group('Market · roof')],9);
  // The remote detonator should credit the warehouse payload and both

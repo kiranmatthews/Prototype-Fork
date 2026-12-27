@@ -108,7 +108,7 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   row('Market · first stall', 1, -22, 1031, ['wood','wood','wood']);
   switchFor(9201, 'Market · unfold the stall', [-2.8,-22,-1088.6]);
   for (let i = 0; i < 6; i++)
-    box('Market · breakable bridge', [-2.8,-20.3,-1100.6-i*G], 'wood', 9201, true);
+    box('Market · breakable bridge', [-2.8,-20.3,-1102-i*G], 'wood', 9201, true);
   row('Market · roof', -2.8, -18.7, 1114.6, ['wood','life','wood']);
 
   section('06 Over the boulder', 'mixed');

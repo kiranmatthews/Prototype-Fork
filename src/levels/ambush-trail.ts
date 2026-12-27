@@ -36,8 +36,10 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
     return c;
   }
   function board(nm: string, a: number, b: number, x: number, w: number, y: number, shake?: number) {
-    extra.push({ t: shake ? 'crumble' : 'platform', p: [x, shake ? y : r(y - .35), r(-(a + b) / 2)],
-      s: [w,.7,r(b - a)], tex: 'coast-timber', color: '#cd965f', shake, nm });
+    const c: CustomComponent = { t: shake ? 'crumble' : 'platform', p: [x, shake ? y : r(y - .35), r(-(a + b) / 2)],
+      s: [w,.7,r(b - a)], tex: 'coast-timber', color: '#cd965f', shake, nm };
+    extra.push(c);
+    return c;
   }
   function net(nm: string, a: number, b: number, x: number, w: number, y: number, bounce: number) {
     extra.push({ t: 'trampoline', p: [x,y,r(-(a + b) / 2)], s: [w,.3,r(b - a)],
@@ -261,12 +263,13 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   pit('Market · ravine', 998, 1081, -29);
 
   // The second ! builds a breakable bridge out to the stall roof.
-  // A jump from the first booth also reaches it without the boxes.
-  board('Market · booth', 1093.5, 1099.5, -3, 4.2, -20.55);
-  board('Market · canopy', 1107.5, 1118.8, -3.05, 4.85, -18.7);
+  // Keep Grind on the new bridge instead of pulling the player onto
+  // the booth's long edge. Leave room for a second jump after landing.
+  board('Market · booth', 1093.5, 1100.9, -3, 4.2, -20.55).edgeGrinding = false;
+  board('Market · canopy', 1108.9, 1118.8, -3.05, 4.85, -18.7);
   swing('Market · low bell', 1106, 4.5, -22, 0, .46);
   trail([1094,-2.8,-18.7], [1098,-2.8,-19.35], [1103,-2.8,-16.8],
-    [1108,-2.8,-17.5], [1119,-2.5,-17.5], [1123,-1.3,-19.3]);
+    [1109.4,-2.8,-17.5], [1119,-2.5,-17.5], [1123,-1.3,-19.3]);
   // Both crests sit in front of the rolling-stone run. The downhill
   // rail rider can see the right-hand refuge as soon as the road dips.
   floor(32, 1125, 1150, 0, 12, -22);
@@ -386,7 +389,8 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
     [1787,152.5,-20.1], [1794,154.7,-22.96], [1798,154.7,-24.6]);
   trail([1736,152,-15.8], [1743,152,-17], [1749,151,-18], [1756,150.5,-19.6],
     [1763,150,-21.2], [1770,150,-21.4], [1777,151,-21.6], [1784,152,-22.6],
-    [1791,153,-23.6], [1798,153.8,-24.5], [1747,155,-17.6], [1752,156,-16.9], [1757,156,-14.9]);
+    [1791,153,-23.6], [1798,153.8,-24.5], [1737,155.15,-15.9], [1742,156,-16.8],
+    [1747,156,-17.6], [1752,156,-16.9], [1757,156,-14.9]);
   floor(58, 1800, 1855, 152, 12, -26);
   guard(392, 'grunt', 1844.6, 152, -26, 2, 2.8);
 
@@ -475,7 +479,7 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   grade('Sanctuary · rise', 2175, 2185, 149.5, 5, -26, -23.4);
   floor('Sanctuary · takeoff', 2185, 2192, 149.5, 5, -23.4).edgeGrinding = false;
   grind('Sanctuary · last dive', [2190,149.5,-22.1], [2202,148.5,-21.85], [2217,148.5,-21.85],
-    [2230,154.7,-23.6], [2239,154.7,-25]).wobble = .55;
+    [2230,154.7,-23.6], [2239,153.15,-25]).wobble = .55;
   for (const i of [503,504]) {
     const c = at(i);
     c.p = [152.5,-20,i === 503 ? -2204 : -2215.2];
