@@ -91,6 +91,24 @@ await withBlockworksRuntime(async r=>{
    report.push({label:'low route from middle checkpoint',...retry});
   }
  }
+ // The automatic bonus position used to catch a runner by the hands
+ // when turning towards the shelter. Play the fork both ways.
+ for(const bonus of [false,true]){
+  stage([-1.1,-21.9,-1172]);
+  r.until(()=>bonus ? p.grounded&&l.bonusPlatformAt(p.pos) : -p.pos.z>1206,()=>{
+   const d=-p.pos.z, x=bonus ? (d<1182?-1.1:-3.95) : (d<1185?-1.1:2.35);
+   return {moveY:1,moveX:Math.max(-1,Math.min(1,(x-p.pos.x)*.64)),
+    spinHeld:d>=1174.2&&d<1174.65,jumpHeld:bonus&&d>=1183.3&&d<1183.75};
+  },{maxFrames:290,label:bonus?'Quayside pad':'shelter'});
+  assert.ok(p.grounded&&p.cratesBroken===4);
+  assert.ok(Math.abs(p.pos.y-(bonus?-20.95:-20.4))<.1);
+  report.push({label:bonus?'Quayside pad':'shelter',position:p.pos.toArray()});
+ }
+ stage(l.bonusReturnPoint().toArray());
+ r.until(()=>-p.pos.z>=1226,()=>({moveY:1,moveX:Math.max(-1,Math.min(1,(2.5-p.pos.x)*.64)),
+  spinHeld:-p.pos.z>=1207.2&&-p.pos.z<1207.65}),{maxFrames:280,label:'return over the boulder'});
+ assert.ok(p.grounded&&p.cratesBroken===2);
+ report.push({label:'bonus return',position:p.pos.toArray()});
  stage([146.5,-25.9,-2089.8]);report.push({label:'dock arrow gap',...runInputPilot(r,runAmbushDock).result});
  for(const side of ['right','left']){
   const boxes=l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm==='Channel · steer '+side);
