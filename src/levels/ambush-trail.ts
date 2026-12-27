@@ -414,13 +414,19 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   // Then cross the market diagonally between the two staggered stalls.
   guard(393, 'grunt', 1971, 152, -26, .25, .5, 9);
   guard(398, 'spiker', 2001, 155.8, -26, 1.7, 2.4);
-  guard(399, 'turtle', 2024, 148, -26, 1.8, 2.4);
+  guard(399, 'turtle', 2019.3, 148, -26, 1.8, 2.4);
   grade('Harbour · right stall', 2004, 2011, 155.8, 6.8, -26, -23.7);
   floor('Harbour · high stall', 2011, 2017, 155.8, 6.8, -23.7);
-  board('Harbour · left stall', 2027, 2037, 148.1, 6, -24.3);
+  // An ollie from the top of the first stall flies diagonally over
+  // the turtle. Shorter flights meet the apron on the way back up.
+  extra.push({ t: 'ramp', p: [148.2,-26,-2023.3], w: 6.4, len: 5, rise: 1.7,
+    tex: 'wood', nm: 'Harbour · stall apron' });
+  extra.push({ t: 'platform', p: [148.2,-25.25,-2031.4], s: [6.4,1.9,11.2],
+    tex: 'coast-timber', color: '#cd965f', nm: 'Harbour · left stall' });
   trail([1963,152,-24.8], [1991,153,-24.8], [1997,154.4,-24.8], [2006,155.8,-24.1],
-    [2014,155.8,-22.5], [2018,153,-22.5], [2022,150,-24.8], [2027,148,-22.2],
-    [2032,148,-23.1], [2041,150,-24.8], [2046,151.6,-24.8]);
+    [2015,154.6,-22.5], [2019,153.3,-21.2], [2023,151.8,-20.8], [2027,150.5,-21.4],
+    [2030,149.4,-23.1], [2021,148,-24.6], [2025,148,-23.35], [2037,148.6,-23.1],
+    [2041,147.6,-24.8], [2045,149.6,-24.8], [2048,151.2,-24.8]);
 
   // Three silhouettes on the docks. The long arrow jump on the left,
   // a broken hump of sinking timbers up the middle and a short launch
@@ -435,7 +441,8 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   ties.forEach(([d,x,y,len], i) => {
     const c = at(179 + i);
     c.p = [x,y,-d];
-    c.s = [4.3,.8,len];
+    // Catch a late change of pier straight off the diagonal landing.
+    c.s = [i === 0 ? 7.2 : 4.3,.8,len];
     c.shake = r(len / 9 + .32);
     trail([d,x,y + 1.2]);
   });
