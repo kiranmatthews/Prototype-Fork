@@ -1,7 +1,8 @@
 // Rebuild the ten fitted skins and render both menu images on a fresh checkout.
 // No authoring dependencies or source textures are served to players.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
@@ -124,7 +125,20 @@ async function cards() {
       await stopped;
     }
     await app.close();
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    // Chrome helpers can finish writing their caches after the browser exits.
+    // Retry the full directory walk rather than repeatedly removing a busy parent.
+    for (let attempt = 1; ; ++attempt) {
+      try {
+        await rm(profile, { recursive: true, force: true });
+        break;
+      } catch (err) {
+        if (attempt === 6 || !['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(err.code)) {
+          console.warn('Temporary Chrome profile cleanup:', err.message);
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 250 * attempt));
+      }
+    }
   }
 }
 
