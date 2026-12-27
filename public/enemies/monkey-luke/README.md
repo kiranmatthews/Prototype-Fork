@@ -31,7 +31,7 @@ The lagoon and its shoreline, cascades and impact spray are in
 ## Rebuilding the skins
 
 The first `npm run build` or `npm run dev` on a clean checkout prepares the
-assets. Use Python 3.10–3.13 with pip and Chrome or Chromium. Set `PYTHON`
+assets. Use Python 3.10–3.14 with pip and Chrome or Chromium. Set `PYTHON`
 and `CHROME_PATH` if they are outside the usual search paths. If NumPy and
 SciPy are unavailable, the exporter installs their wheels in a private cache
 under `node_modules`. The hosted game needs none of these tools.

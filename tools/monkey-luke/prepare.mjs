@@ -24,7 +24,10 @@ function fit() {
   if (probe.status !== 0) {
     // Isolate the compiler dependencies from the system Python installation.
     execFileSync(python, ['-m', 'pip', 'install', '--disable-pip-version-check', '--no-input',
-      '--only-binary=:all:', '--target', cache, 'numpy==2.2.6', 'scipy==1.15.3'], { stdio: 'inherit' });
+      '--only-binary=:all:', '--target', cache,
+      'numpy==2.2.6; python_version < "3.11"', 'scipy==1.15.3; python_version < "3.11"',
+      'numpy==2.3.5; python_version >= "3.11"', 'scipy==1.16.3; python_version >= "3.11"'],
+    { stdio: 'inherit' });
   }
   execFileSync(python, [here + '/dress.py'], { env, stdio: 'inherit' });
 }
