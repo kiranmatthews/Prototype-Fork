@@ -136,12 +136,13 @@ export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,ollieA
 
 /** Staged approach, then a normal held-arrow bounce and double across the dock. */
 export function* runAmbushDock(r){
- const c=puzzleControls(r),{p,l}=r,arrow=l.crates.find(b=>b.metalBounce),q=[146.5,-26,-2107];
+ const c=puzzleControls(r),{p,l}=r,arrow=l.crates.find(b=>b.metalBounce),q=[146.5,-25.94,-2104.75];
  yield* c.stepFor(20);yield* c.charge();yield* c.tick({jumpReleased:true});
  yield* c.until(()=>p.bounceJump&&p.vVel>15,()=>({...c.steer(arrow.mesh.position.toArray()),jumpHeld:p.vVel<0}),{limit:220,label:'held dock arrow contact'});
  yield* c.until(()=>p.vVel<.65,()=>({...c.steer(q),jumpHeld:true}),{limit:120,label:'dock bounce apex'});
  yield* c.tick({});yield* c.tick({...c.steer(q),jumpHeld:true});yield* c.tick({...c.steer(q),jumpReleased:true});
  yield* c.until(()=>p.grounded,()=>({...c.steer(q),jumpHeld:p.state==='hang'}),{limit:300,label:'land on the far dock'});
- c.check(Math.abs(p.pos.y-q[1])<.3&&c.distance(q)<2,'dock receiver landing');c.check(p.totalDeaths===0,'dock crossing used a reset');
+ c.check(-p.pos.z>2103.25&&Math.abs(p.pos.y-q[1])<.1&&c.distance(q)<1,'dock receiver landing');
+ c.check(p.totalDeaths===0&&arrow.alive,'dock crossing used a reset or spent the arrow');
  return {position:p.pos.toArray(),deaths:p.totalDeaths,arrowAlive:arrow.alive};
 }
