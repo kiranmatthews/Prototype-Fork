@@ -99,6 +99,7 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
       { level: module.SUNSET_SAFARI_GREYBOX_LEVEL, bonus: module.SUNSET_SAFARI_GREYBOX_BONUS })) },
   { id: 'waterfall-climb-greybox', name: 'Waterfall Climb (Grey Box)', parentKey: 'waterfall-climb',
     bonusName: 'Bonus: The Hidden Spillway (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/waterfall-climb-greybox').then(module => (
       { level: module.WATERFALL_CLIMB_GREYBOX_LEVEL, bonus: module.WATERFALL_CLIMB_GREYBOX_BONUS })) },
   { id: 'tribal-run-greybox', name: 'Tribal Run (Grey Box)', parentKey: 'tribal-run',

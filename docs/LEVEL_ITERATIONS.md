@@ -20398,6 +20398,64 @@ The production build passed the hosting size check. At MAX/native the
 mill replay showed the walk and run folding into the landing, with the
 shoes clearing the floor as the next stride took over.
 
+## 2026-12-27 — Sit on the departing edge and land on foot
+
+**About 15 minutes from the clarification to the first playable pass.**
+The earlier animation put the seat on the lower floor. The last stride
+now folds over the upper rim. His hips brush the edge, his heels clear
+the face and his legs extend to take the landing. The leading shoe checks
+the rising slab in Ripcord River before the body gets there.
+
+A slow walker leaving a taller platform could get pushed forward by its
+own side wall. The controller now lets the back of the body clear that
+one face as he moves away. Recordings through version 14 keep their old
+wall response. The four mill drops take ten ticks each with the updated
+rules. Horizontal position and speed matched the original recording on
+all 6,998 frames.
+
+Frame checks covered the shorts and both shoes on square and sloping
+edges, including diagonal approaches, a turn back into a climb, stairs
+and a late jump. Each mill landing put a sole within 6 mm of the floor.
+MAX/native Chromium showed both contacts in profile and from an angle.
+The checkpoint, pit respawn and gate checks passed with no console errors.
+
+## 2026-12-27 — Waterfall Climb on moving lily pads
+
+**About 26 minutes from the brief to the first playable run.** The
+[Waterfall Climb greybox](WATERFALL_CLIMB_GREYBOX.md) now follows two rivers
+and climbs two waterfall faces. The 19 scenes gain 160.7 m in 1,717 m.
+Only the independent greybox changed. The campaign and the greybox's
+Hidden Spillway bonus room keep their layouts.
+
+The first stretch of moss runs out on stone. Later the player has to
+brake on a moving leaf, steer between the teeth of the comb and take a
+slide that falls into place during a jump. Of 55 moving leaves, 33 carry
+the player and 22 spring them up. The last three springs in the fountain
+make one continuous climb. The route uses 19 slippery surfaces and 29
+water pits.
+
+The first eddy teaches a trip to the middle for a life. In the figure
+eight the trip to the lower island fills the boxes on the upper one.
+A fall resets the switch and all five outlines. The crystal sits above
+the descent at the eye of the falls. A boosted bounce back left gets
+it, and the same flower takes the player out to the right. The checkpoint
+kept the crystal through a fall and the player carried it to the gate.
+
+At 23.4 m/s a rider cutting across both rows of boxes could still slide
+off the far side of the landing stage. The two moss lanes now flare after
+the last stack and the dry bank is 22 m wide. Moving the outside boxes in
+slightly lets the player take all three clusters on one carve. Both the
+board and foot routes reached the gate with 100 main boxes and the crystal.
+All 19 scene starts passed five variations of the timing and controls.
+The moving pad checks cover the full sweep of each leaf over its own pool.
+
+The MAX/native Chromium run took all 12 downhill boxes on the board,
+kept the 46 from The Hidden Spillway and finished with 146/146, the
+crystal and the clear gem. There were no deaths or console errors.
+In a separate run, a fall after the first checkpoint kept the ten
+banked boxes. Level validation, the saved-edit test, the production
+build and the hosting size check passed.
+
 ## 2026-12-27 — The Drumline, Tribal Run on a skateboard
 
 **About 45 minutes from the prompt to the first playable end-to-end ride.**
@@ -20419,7 +20477,7 @@ lanes in Z. The side-loop regression covers both sides of the corridor.
 In MAX/native Chromium the rider took all 144 main-course boxes including
 17 checkpoints, bounced on eight drums, completed the loop and took the
 crystal through the gate on the board with no deaths or console errors.
-The keyboard trial with six frames of button delay clocked 1:34.80.
+The keyboard trial with six frames of button delay clocked 1:34.13.
 Separate checks covered the lower routes, water respawn, resetting the
 switches and bridge after a death, and keeping a collected crystal for
 the lower ride home. The 52 bonus boxes remain in the separate vault.
