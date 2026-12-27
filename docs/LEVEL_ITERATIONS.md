@@ -20477,3 +20477,32 @@ boxes and all 27 in Willowmill Cache. All 19 restarts settled on safe ground.
 Testing missed jumps led to a shallower dock approach, raised takeoffs
 over the herd and a longer trigger through the second riverbed checkpoint.
 The campaign and its rewards are unchanged.
+
+## 2026-12-27 — Uga Ambush, the ravine crossing
+
+**About 13 minutes from the brief to the first playable crossing.**
+
+The turn out of the crystal court counts in with one, two and three
+crates at Pier Pressure’s 28-frame interval. At a run that is 4.2 m.
+A tap every other beat carries the player across stone, timber and a net.
+The net throws them onto the checkpoint shelf. The second crossing uses
+the same count over a moving plank, with a grind overhead. The shelf is
+wide enough to hold Grind on approach without catching a stone edge.
+
+Past the spiker, hop onto the next net for two crates then one on the
+bridge, or run across it and jump underneath. A rolling ollie clears the
+net on the low route. The side camera shows two landings ahead and eases
+out at the downhill turn. Paired stacks mark the safe lane before each
+crusher. The lower of two checkpoints around the short crest ramp moved
+to the entry court. Uga keeps its 14 checkpoints and 205-crate total.
+
+The first four contacts on foot landed 56 simulation frames apart.
+Early, on-time and late taps cleared each of eight sampled lift phases.
+Starting a retry dead centre exposed a collision with the rail nose, so
+the bar now sits 62 cm behind the jumping line. The entry checkpoint gives
+two beats of runway before the first stack. Extending the timber a metre
+towards the rider keeps its far edge on the same beat for runners. Seven
+ollies from the checkpoint landed at 20.8–21.1 m/s without climbing. The
+next checkpoint catches the rider coming down from the net, even after a
+late second ollie. The access test checks the camera against actual landings
+and plays through missed jumps and retries on foot and on the board.

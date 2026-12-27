@@ -1,5 +1,6 @@
 import type {CustomComponent,CustomGroup,CustomLevelData} from '../level';
 import type {CarlisleBoxSection} from './carlisle-boxes';
+import {AMBUSH_LINE, AMBUSH_STRIDE} from './ambush-crossing';
 
 /** Run only after sculpting: the original cargo/patrol anchors also seed rock geometry. */
 export function arrangeAmbushCrates(data:CustomLevelData,original:CustomLevelData){
@@ -45,8 +46,14 @@ export function arrangeAmbushCrates(data:CustomLevelData,original:CustomLevelDat
  section('07 Short crest connection','mixed',()=>{column(37,-2.8,-1373,3);column(39,-2.8,-1397,3);});
  section('08 Upper street choices','mixed',()=>{column(39,-2.8,-1414,3);column(40,-3,-1485,3,'wood');column(41,3,-1535,4);});
  section('09 Lift district ledge','mixed',()=>{column(43,0,-1587,3);column(43,2,-1614,3);column(44,5,-1622,4);});
- section('10 High lift and crystal plaza','mixed',()=>{column(45,-6.2,-1631.5,4,'life');column(46,-5,-1676,3);column(50,49,-1722.5,3);});
- section('11 Side-scroll upper choice','mixed',()=>{column(52,104,-1717.5,3,'wood');column(53,125,-1720,3);column(58,155,-1818,4);});
+ section('10 High lift and crystal plaza','mixed',()=>{column(45,-6.2,-1631.5,4,'life');column(46,-5,-1676,3);});
+ section('11 Side-scroll upper choice','mixed',()=>{
+  // One, two, three on the way in. The high line answers with two, one.
+  for(let i=0;i<3;i++)column(49,19+i*AMBUSH_STRIDE,AMBUSH_LINE,i+1);
+  column(53,130.2,AMBUSH_LINE,2);column(53,130.2+AMBUSH_STRIDE,AMBUSH_LINE,1);
+  // Paired stacks mark the safe side ahead of each downhill crusher.
+  column(58,154.7,-1806.3,2);column(58,149.3,-1829.4,2);
+ });
  section('12 Harbour shoulder count','mixed',()=>{column(60,156,-1963.5,3);column(60,146.5,-1960,3,'wood');column(60,156,-1972.5,4);});
  section('13 Harbour local reveal','foot',()=>{column(61,152,-1991,4);reveal(61,147.5,-2031,9201);});
  section('14 Both sides of the dock','foot',()=>{

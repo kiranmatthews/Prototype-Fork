@@ -144,6 +144,12 @@ export function buildCarlisleArt(native:readonly CustomComponent[],
  }
  // Side-view canyon has real deep-rooted ledges and permanent rear mass.
  // The near bank and foreground planting cut away without changing support.
+ // The wider turn shot sees over the entrance. Set its horizon well back
+ // from the court so the first checkpoint and ascending stacks stand out.
+ prop('coastv2buttress',[-6,-35,-1751],29,'Ambush distant west rim',-11,G.stone,false,'#bbb09c',false);
+ prop('coastv2buttress',[16,-38,-1761],26,'Ambush distant saddle',12,G.stone,false,'#a49f8d',false);
+ prop('coastv2buttress',[36,-36,-1755],28,'Ambush distant east rim',-27,G.stone,false,'#bbb09c',false);
+ prop('coasttree',[1,-13,-1750],22,'Ambush court canopy',19,G.garden,false,'#b8b89b',false);
  for(let x=6,i=0;x<164;x+=19+rnd(i+51)*3,i++)for(const side of [-1,1]){
   const y=x<40?-19:-16,cutaway=side>0,width=21+rnd(i)*4;
   // Leave both turning courts open above their floor. The old 21–25m rear

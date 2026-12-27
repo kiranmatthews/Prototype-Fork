@@ -4,14 +4,16 @@ import {buildCarlisleArt,CARLISLE_ART_GROUPS} from './carlisle-coast-art';
 import {buildCarlisleRockTerrain} from './carlisle-rock-terrain';
 import {buildCarlisleChannelRock} from './carlisle-channel-rock';
 import {arrangeAmbushCrates} from './ambush-crate-arrangement';
+import {buildAmbushCrossing} from './ambush-crossing';
 import originalEntry from '../../tools/carlisle-coast/original-course.json';
 
-// Retain the supported traversal lane while rebuilding the native ground
-// volume. Cargo and encounter changes run after this fixed sculpting pass.
+// Shape the crossing before sculpting so collision, grass and roots use
+// the same footprints. Cargo and encounter changes run after sculpting.
 const original=originalEntry.data as unknown as CustomLevelData;
 const range=(a:number,b:number)=>Array.from({length:b-a+1},(_,i)=>a+i);
 export const CARLISLE_REMOVED_PARK_INDICES=[1,...range(20,30),...range(71,86),...range(121,123),175,176,...range(242,253),276,490,493,499,502];
-const removed=new Set(CARLISLE_REMOVED_PARK_INDICES);
+// The crossing owns the fruit from the turn to the crusher approach.
+const removed=new Set([...CARLISLE_REMOVED_PARK_INDICES,...range(433,455)]);
 export const CARLISLE_ORIGINAL_INDICES=original.components.map((_,i)=>i).filter(i=>!removed.has(i)&&original.components[i].t!=='crate'&&original.components[i].t!=='comboorb');
 const C:CustomComponent[]=CARLISLE_ORIGINAL_INDICES.map(index=>{
  const c=JSON.parse(JSON.stringify(original.components[index])) as CustomComponent;
@@ -32,6 +34,7 @@ const C:CustomComponent[]=CARLISLE_ORIGINAL_INDICES.map(index=>{
  return c;
 });
 
+const crossing=buildAmbushCrossing(index=>C[CARLISLE_ORIGINAL_INDICES.indexOf(index)]);
 const boxLayout=buildCarlisleBoxes(original);
 export const CARLISLE_CRATE_SECTIONS=boxLayout.sections;
 export const CARLISLE_CRATES=boxLayout.components;
@@ -68,6 +71,8 @@ for(let i=0;i<C.length;i++){
  // The reusable worn-board kit follows each native timber collider. Keep the
  // original wood marker during sculpting so these never become rock solids.
  if(native.tex==='wood'||native.t==='mover'||native.t==='pendulum')C[i].tex='coast-timber';
+ // The bridge kit leaves the playable low route clear of foreground stilts.
+ if(CARLISLE_ORIGINAL_INDICES[i]===53)C[i].tex='bridge-timber';
 }
 export const CARLISLE_SCULPTED_SURFACES=C.filter(c=>c.t==='mesh');
 export const CARLISLE_SCULPTED_DRESSING=sculpted;
@@ -88,7 +93,7 @@ const renderedDress=sculpted.flatMap(c=>{
  for(const k of selected){let id=map.get(k);if(id===undefined){id=map.size;map.set(k,id);vertices.push(...c.vertices.slice(k*3,k*3+3));normals.push(...c.normals!.slice(k*3,k*3+3));uvs.push(...c.uvs!.slice(k*2,k*2+2));colors.push(...c.colors!.slice(k*3,k*3+3));}ids.push(id);}
  return [{...c,vertices,normals,uvs,colors,indices:ids,nm:`Carlisle torn turf lip ${i}`}];
 });
-C.push(...boxLayout.components,...renderedDress,...art);
+C.push(...crossing,...boxLayout.components,...renderedDress,...art);
 
 export const CARLISLE_COAST_LEVEL:CustomLevelData={
  ...JSON.parse(JSON.stringify(original)),name:'Carlisle Coast',
