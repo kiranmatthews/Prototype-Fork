@@ -37,6 +37,14 @@ await withBlockworksRuntime(async r=>{
   assert.equal(result.crates,crates,label);
   assert.equal(result.launches.length,route==='underpass'?1:2,label);
   assert.equal(result.grinding>=60,route==='rail'||route==='board',label);
+  if(route==='underpass'){
+   // The head can overlap the timbers while the movement collider still fits.
+   // Leave room under both the boards and the ropes holding them up.
+   const roof=r.source.components.find(c=>c.nm==='Test Course 53');
+   const {SUSPENSION_BEARER_Y,SUSPENSION_BEARER_RADIUS}=await r.server.ssrLoadModule('/src/carlisleTimber.ts');
+   const underside=roof.p[1]+roof.s[1]/2+SUSPENSION_BEARER_Y-SUSPENSION_BEARER_RADIUS;
+   assert.ok(Number.isFinite(result.underpassPeak)&&result.underpassPeak<underside-.1,'headroom on the lower jump');
+  }
   // Holding Grind on the approach must never pull the rider onto a rock rim.
   const grinds=r.trace.slice(start).filter(frame=>frame.state==='grind');
   assert.equal(grinds.length,result.grinding,label);

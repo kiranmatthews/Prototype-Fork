@@ -95,11 +95,13 @@ export function buildAmbushCrossing(at: (index: number) => CustomComponent): Cus
   timber(122, 127.15, -11.65, 'Ambush · loose balcony', .72);
   shelf(53, 127.25, 136.7, -11.65, 5, .32);
   at(53).tex = 'wood';
-  shelf(54, 120.4, 132.6, -17.05);
-  shelf(55, 135.6, 142.5, -16.45);
+  // A running jump under the balcony needs room for the head and
+  // the two cross ropes. Bring the next lip in to catch the higher step.
+  shelf(54, 120.4, 132.6, -17.75);
+  shelf(55, 135.3, 142.5, -16.45);
   arc([114,-14.8], [116.1,-13.4], [117.7,-12.4], [119.9,-14.4],
       [121.8,-11.6], [124.3,-8.8], [127,-9.6], [129,-10.45],
-      [123.7,-15.85], [127.9,-15.85], [132.1,-15.85], [134.2,-14.25],
+      [123.7,-16.55], [127.9,-16.55], [132.1,-16.55], [134.2,-14.45],
       [136.1,-15.25], [137.5,-10.45], [139.5,-12.3]);
   extra.push({ t: 'pit', p: [82, -25.5, line], s: [120, 1, 12], invisible: true, nm: 'Ambush · ravine' });
 

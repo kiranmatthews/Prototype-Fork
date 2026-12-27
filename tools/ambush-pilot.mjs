@@ -94,6 +94,7 @@ export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,ollieA
  while(jump[0]<p.pos.x)jump.shift();
  while(spin[0]<p.pos.x-.4)spin.shift();
  let jumpUntil=0,spinUntil=0,grinding=0,frames=0,lastX=p.pos.x,usedSpar=false;
+ let underpassPeak=-Infinity;
  const landings=[],launches=[],breaks=[],taps=[];
  const finishZ=hill?-1854:-1740;
  while(p.pos.z>finishZ){
@@ -126,12 +127,14 @@ export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,ollieA
   const ground=p.grounded,spring=p.trampolineAir,cargo=p.cratesBroken;
   lastX=x;
   yield input;
+  if(low&&p.pos.x>129&&p.pos.x<136.7)
+   underpassPeak=Math.max(underpassPeak,p.interactionBoundsDiagnostics.max[1]);
   if(!ground&&p.grounded)landings.push(frames);
   if(!spring&&p.trampolineAir)launches.push(frames);
   if(p.cratesBroken!==cargo)breaks.push(frames);
  }
  return {deaths:p.totalDeaths,crates:p.cratesBroken,checkpoints:l.checkpoints.filter(c=>c.active).length,
-  position:p.pos.toArray(),grinding,taps,landings,launches,breaks};
+  position:p.pos.toArray(),grinding,taps,landings,launches,breaks,underpassPeak:low?underpassPeak:undefined};
 }
 
 /** Staged approach, then a normal held-arrow bounce and double across the dock. */
