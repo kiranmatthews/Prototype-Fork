@@ -49,36 +49,39 @@ export function buildAmbushCrossing(at: (index: number) => CustomComponent): Cus
   // then drop to the suspended spar and hop back up to the checkpoint.
   shelf(49, 13, 24.8, -19, 8);
   timber(27.6, 33.2, -18.3, 'Ambush · loose toe board', .65);
-  net(35.8, 41.1, -19.35, 20.4, 'Ambush · slingshot');
-  shelf(50, 43.1, 51.6, -15.6, 7);
-  timber(54.5, 60, -17.25, 'Ambush · hanging spar');
+  net(34.85, 42.4, -18.65, 20.2, 'Ambush · slingshot');
+  // A slower ollie catches the back of the net. Allow for the rider's
+  // rising wheels at the near face as well as the early foot landing.
+  shelf(50, 44.5, 51.6, -15.6, 7);
+  timber(54.5, 60.25, -16.32, 'Ambush · hanging spar');
   shelf(51, 62.7, 77.8, -16, 12);
   arc([24.4,-17.8], [26.5,-16.1], [28.6,-16.8],
       [32.8,-17.1], [35,-15.5], [37,-16.5],
       [39.4,-16.7], [41.4,-13.4], [43.4,-12.4], [45.5,-13.4],
-      [51.1,-14.4], [53.5,-12.9], [56,-14.5], [59.6,-16],
+      [51.1,-14.4], [53.5,-12.9], [56,-14.2], [59.6,-15.12],
       [61.7,-14.1], [63.8,-14.5]);
 
   // The player gets to choose the shape of the next crossing. Make the
   // high line a real arch with the cargo visible against the sky. Its
   // nose sits behind the foot lane so even a full jump can pass it.
-  const rail = at(146), railLine = line - .8;
+  const rail = at(146), railLine = line - 1.18;
   rail.p = [78.25, -13.55, railLine];
-  rail.pts = [[0,0,0,0], [4,0,0,1.55], [9,0,0,2.5], [14,0,0,2.5],
-    [20,0,0,1.45], [26,0,0,-.85]];
+  rail.pts = [[0,0,0,0], [5,0,0,-.55], [11,0,0,-.25], [16,0,0,.25],
+    [21,0,0,-.15], [26,0,0,-1.25]];
+  rail.wobble = .55;
   rail.color = '#ecae55';
   fruit(78.7, -12.1, railLine);
-  fruit(86.5, -9.9, railLine);
-  fruit(94.9, -10.1, railLine);
-  fruit(103.3, -12.8, railLine);
+  fruit(86.5, -12.65, railLine);
+  fruit(94.9, -12.1, railLine);
+  fruit(103.3, -13.45, railLine);
   // Below, the lift bobs to the count of four. The first pad falls away,
   // so a missed lift is caught by the LOW end of the next rise.
-  timber(80.6, 86.25, -16.9, 'Ambush · dropping rung', .65);
+  timber(80.6, 86.25, -17.35, 'Ambush · dropping rung', .65);
   const lift = at(492);
-  lift.p = [91.6, -17.3, line];
+  lift.p = [91.6, -17.4, line];
   lift.s = [6.2, .8, 5];
   lift.axis = 'y';
-  lift.amp = .85;
+  lift.amp = .55;
   lift.speed = Math.PI / (4 * AMBUSH_BEAT);
   shelf(52, 97, 116.8, -16);
   arc([77.25,-14.8], [79.35,-13.5], [81.45,-14.4], [85.7,-15.7],
@@ -86,18 +89,18 @@ export function buildAmbushCrossing(at: (index: number) => CustomComponent): Cus
       [102.4,-14.8], [106.6,-14.8]);
 
   // Spin past the guard, leap onto the second net, then use the loose
-  // half of the bridge to climb onto its fixed crown. Carry speed *over*
-  // the net instead to slip underneath, where the exit skips a step.
+  // half of the bridge as a foothold. At speed the same throw
+  // lands on the solid half. Clear the net to slip underneath instead.
   net(116.8, 120.4, -16.2, 21, 'Ambush · loft spring');
-  timber(122, 127.8, -11.65, 'Ambush · loose balcony', .72);
-  shelf(53, 129.8, 136.7, -10.6, 5, .4);
+  timber(122, 127.15, -11.65, 'Ambush · loose balcony', .72);
+  shelf(53, 127.25, 136.7, -11.65, 5, .32);
   at(53).tex = 'wood';
   shelf(54, 120.4, 132.6, -17.05);
   shelf(55, 135.6, 142.5, -16.45);
   arc([114,-14.8], [116.1,-13.4], [117.7,-12.4], [119.9,-14.4],
-      [121.8,-11.6], [124.3,-8.8], [127,-9.2], [129,-8.2],
+      [121.8,-11.6], [124.3,-8.8], [127,-9.6], [129,-10.45],
       [123.7,-15.85], [127.9,-15.85], [132.1,-15.85], [134.2,-14.25],
-      [136.1,-15.25], [137.5,-9.6], [139.5,-12.3]);
+      [136.1,-15.25], [137.5,-10.45], [139.5,-12.3]);
   extra.push({ t: 'pit', p: [82, -25.5, line], s: [120, 1, 12], invisible: true, nm: 'Ambush · ravine' });
 
   // Sweep both entries onto the same line. Give the rail just enough
@@ -108,7 +111,7 @@ export function buildAmbushCrossing(at: (index: number) => CustomComponent): Cus
       invisible: true, containment: true, collisionHeight: 60, nm,
       pts: path.map(([x, z]) => [r(x - x0), r(z - z0), 0, 0]) });
   };
-  fence([[-5.5,10], [-5.5,4.5], [.5,-1], [73,-1], [78,-1.72], [104.5,-1.72], [109,-1],
+  fence([[-5.5,10], [-5.5,4.5], [.5,-1], [73,-1], [78,-2.1], [104.5,-2.1], [109,-1],
     [141,-1], [146.5,-6.5], [146.5,-11]], 'Ambush · far bank');
   fence([[6.5,13], [6.5,9], [7.5,4], [9.5,2], [13.5,1], [152,1], [157.5,-4.5], [157.5,-11]], 'Ambush · near bank');
   const from = 7, to = 145;

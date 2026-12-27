@@ -70,7 +70,7 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   bar('Depot · snake', 46, [2]);
   bar('Depot · snake', 59, [1,1]);
   row('Pass · outside of the stamp', 2.5, -5, 91.2, ['wood','wood']);
-  wedge('Pass · pins', 0, -5, 124, 3);
+  rack('Pass · pins', 0, -5, 124);
 
   section('02 The high steps', 'mixed');
   box('Steps · take off', [3.35,-3.75,-195.6], 'bouncy');
@@ -97,8 +97,9 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   wedge('Channel · steer left', -1.3, -13.5, 788);
   // On the centre bar the switch shows both landings. A charged jump
   // over the green box works too. The straight right bar has no cargo.
-  bar(119, 841, [2]);
-  switchFor(9200, 'Grind · changeover', onBar(119,845));
+  // Lead with the switch so the approach sees its face above the rail.
+  switchFor(9200, 'Grind · changeover', onBar(119,840.8));
+  bar(119, 844.6, [1,1]);
   box('Grind · centre hurdle', onBar(119,875), 'nitro');
   bar(118, 876, [2,1], 9200);
   bar(119, 906, [2,1], 9200);
@@ -130,7 +131,7 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   row('Lift · tall way', -5, -9, 1631.5, ['wood','life']);
 
   section('10 Crystal court', 'mixed');
-  wedge('Court · out of the turn', 0, -19, 1684.4);
+  wedge('Court · at the brow', 0, -19, 1693);
 
   section('11 Ravine and chute', 'mixed');
   // Two quick strokes before the falling board. Three more on the
@@ -143,12 +144,13 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   box('Ravine · heel', [17.25 + AMBUSH_STRIDE,-19,AMBUSH_LINE]);
   // The first spring drops the player on this row. A spin on approach
   // clears the rock and leaves a full stride before the spar.
-  for (const i of [-1,0,1]) box('Ravine · first fall', [46.5 + i*G,-15.6,AMBUSH_LINE]);
-  bar(146, 82, [1,1]);
+  for (const i of [0,1]) box('Ravine · first fall', [49.65 + i*G,-15.6,AMBUSH_LINE]);
+  bar(146, 83.5, [1,1]);
   bar(146, 90, [2,1]);
-  bar(146, 99, [1,1]);
-  box('Ravine · balcony', [132,-10.6,AMBUSH_LINE], 'life');
-  box('Ravine · balcony', [132+G,-10.6,AMBUSH_LINE]);
+  bar(146, 98, [1,1]);
+  box('Ravine · behind the spiker', [113.65,-16,AMBUSH_LINE]);
+  box('Ravine · balcony', [132,-11.65,AMBUSH_LINE], 'life');
+  box('Ravine · balcony', [132+G,-11.65,AMBUSH_LINE]);
   bar('Chute · flyover', 1774, [1,1]);
   for (const [x,d] of [[154.7,1806.3], [149.3,1829.4]]) row('Chute · safe hand', x, -26, d, ['wood','wood']);
 
@@ -164,9 +166,9 @@ export function buildAmbushCargo(course: CustomComponent[]) {
   section('14 Broken docks', 'foot');
   // Harvest one dock and come back via the other. The steel spring
   // stays in place even after every wooden crate has been spent.
-  row('Dock · near load', 146.5, -26, 2066, ['wood','wood']);
-  box('Dock · retained arrow', [146.5,-26,-2092.2], 'metalbounce');
-  row('Dock · far load', 146.5, -26, 2114.5, ['wood','wood']);
+  row('Dock · near load', 146.5, -25.94, 2066, ['wood','wood']);
+  box('Dock · retained arrow', [146.5,-25.94,-2092.2], 'metalbounce');
+  row('Dock · far load', 146.5, -25.94, 2114.5, ['wood','wood']);
   row('Dock · loft', 157.5, -22.65, 2101, ['life','wood']);
   row('Dock · last step', 157.5, -25.45, 2136, ['wood','wood']);
 

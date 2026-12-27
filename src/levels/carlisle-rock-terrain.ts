@@ -124,7 +124,10 @@ function shelfOutline(core: P[], hx: number, hz: number, cx: number, cz: number,
       : Math.abs(Math.abs(core[i][0]) - cx) < .00002;
     const along = joinAxis === 'z' ? point.z : point.x;
     const joined = along >= 0 ? joins.near : joins.far;
-    const joinWidth = joined ? Math.min(2.5, (joinAxis === 'z' ? hx : hz) * .47)
+    // Join the full flat portion of a shared northbound edge. The chute
+    // and bowl carry riders through these seams several metres off centre.
+    // Corners and the outer ends of isolated shelves stay eroded.
+    const joinWidth = joined ? (joinAxis === 'z' ? hx - radius : Math.min(2.5, hz * .47))
       : Math.min(1.75, sectionAt(Math.sign(along) * (joinAxis === 'z' ? hz : hx)).half * .82);
     let join = onTravelCap ? smooth((joinWidth + .6 - across) / .6) : 0;
     if (incomingOffset !== undefined && onTravelCap && point.z > 0)

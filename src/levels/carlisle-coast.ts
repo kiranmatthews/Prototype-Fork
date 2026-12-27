@@ -42,13 +42,26 @@ const boxLayout=buildAmbushCargo([...C,...extra]);
 export const CARLISLE_CRATE_SECTIONS=boxLayout.sections;
 export const CARLISLE_CRATES=boxLayout.components;
 export const CARLISLE_NATIVE_TERRAIN=C.map(c=>JSON.parse(JSON.stringify(c)) as CustomComponent);
-const protectedPoints: [number,number,number][]=[...boxLayout.components,...C.filter(c=>['enemy','checkpoint','gate','crystal','clock','stone','crusher'].includes(c.t))].flatMap(c=>{
+const protectedPoints: [number,number,number][]=[...boxLayout.components,...[...C,...extra,...crossing].filter(c=>
+ ['enemy','checkpoint','gate','crystal','clock','stone','crusher','wumpa'].includes(c.t))].flatMap(c=>{
  const points: [number,number,number][]=[c.p];
  if(c.t==='enemy')for(const side of [-1,1])points.push([c.p[0]+side*(c.range??2.5),c.p[1],c.p[2]]);
+ // Follow the full patrol. A protected centre alone still leaves a
+ // rolling stone going through air at the scallops on either end.
+ if(c.t==='stone'&&c.range)for(let z=-c.range;z<=c.range;z+=3)
+  points.push([c.p[0],c.p[1],c.p[2]+z]);
  // Respawn resolves the checkpoint crate by stepping one metre to its left.
  if(c.t==='checkpoint')points.push([c.p[0]-1.05,c.p[1],c.p[2]]);
  return points;
 });
+// Preserve the straight start from the checkpoint to the lift approach.
+protectedPoints.push([-4,-13,-1542], [-4,-12,-1548], [-4,-11,-1553],
+ [-4,-19,-1567], [-4,-19,-1573], [-4,-19,-1579]);
+// Keep the natural cliff edge outside the approach to the spur rail.
+protectedPoints.push([-4.9,-13,-1484], [-4.9,-13,-1489], [-4.9,-13,-1494]);
+// Leave the whole S through the presses open to a runner who makes the
+// lane change immediately. The slower line reaches the edge much earlier.
+protectedPoints.push([149,-26,-1817], [149,-26,-1822], [155,-26,-1852], [155,-26,-1858]);
 const sculpted:CustomComponent[]=[];
 const floorAtNative=(c:CustomComponent,x:number,z:number):number|null=>{
  if(c.t==='platform'&&c.s&&Math.abs(x-c.p[0])<=c.s[0]/2+.01&&Math.abs(z-c.p[2])<=c.s[2]/2+.01)return c.p[1]+c.s[1]/2;
@@ -79,7 +92,7 @@ for(let i=0;i<C.length;i++){
 }
 export const CARLISLE_SCULPTED_SURFACES=C.filter(c=>c.t==='mesh');
 export const CARLISLE_SCULPTED_DRESSING=sculpted;
-const art=buildCarlisleArt(CARLISLE_NATIVE_TERRAIN,C,sculpted);
+const art=buildCarlisleArt(CARLISLE_NATIVE_TERRAIN,nativeIndices,sculpted);
 art.push(...CARLISLE_NATIVE_TERRAIN.filter(c=>c.t==='vertramp').flatMap(buildCarlisleChannelRock));
 // The solid rock carries the grass/stone blend. Retain only the genuinely
 // overhanging tongues from the authoring cap; no flat duplicated paint plane.
@@ -100,6 +113,9 @@ C.push(...crossing,...extra,...boxLayout.components,...renderedDress,...art);
 
 export const CARLISLE_COAST_LEVEL:CustomLevelData={
  ...JSON.parse(JSON.stringify(original)),name:'Carlisle Coast',crateLayoutRevision:1,
+ // A wider trail view keeps the far lip of a drop and the next rail
+ // together. The crossing's long lens takes over at the two bends.
+ cameraRig:{camDist:8.4,camHeight:5.8,camPitch:19,camFov:56},cameraAirLift:.5,
  sky:'day',jungleAtmosphere:true,jungleDepthFade:false,jungleStyle:'painterly',keepPlayFog:true,
  atmosphere:{fogEnabled:true,fogNear:24,fogFar:102,fogColor:'#aea99a',
   ambientSky:'#d7daca',ambientGround:'#6d624d',ambientIntensity:1.3,

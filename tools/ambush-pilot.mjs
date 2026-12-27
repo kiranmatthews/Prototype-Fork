@@ -36,47 +36,79 @@ export function* runQuaysideBonus(r){
  return {state:p.state,gemEarned:p.gemEarned,totalCrates:l.totalCrates,cratesBroken:p.cratesBroken,deaths:p.totalDeaths};
 }
 
-/** Native opening sample up to the first traversal transition. */
+/** From the actual start pad. The first sweep should take one spin, then
+ * the first ramp should feed the rider onto the snake without an ollie. */
 export function* runAmbushOpening(r){
- const {p,l}=r;let frame=0;
- const steer=(target,pace=1)=>{
-  const dx=target[0]-p.pos.x,dz=target[2]-p.pos.z,n=Math.hypot(dx,dz);
-  return {moveX:n>.04?dx/n*pace:0,moveY:n>.04?-dz/n*pace:0,spinHeld:frame%24<12};
- };
- for(const target of [[-3,0,-18]]){
-  let ticks=0;
-  while(Math.hypot(p.pos.x-target[0],p.pos.z-target[2])>.35||!p.grounded){
-   if(++ticks>3600||p.state==='dead')throw Error('opening traversal failed at '+JSON.stringify(p.pos.toArray()));
-   const sample=steer(target,Math.hypot(p.pos.x-target[0],p.pos.z-target[2])<2?.4:1);frame++;yield sample;
-  }
-  for(let i=0;i<40;i++){frame++;yield {spinHeld:frame%24<12};}
+ const {p}=r;
+ let frames=0;
+ while(-p.pos.z<14){
+  if(++frames>180||p.state==='dead'||p.isBailing)throw Error('Missed depot ramp');
+  yield {moveY:1,spinHeld:-p.pos.z>=5.7&&-p.pos.z<6.25};
  }
+ yield* runAmbushRail(r,{entry:19.5,end:85});
  return {crates:p.cratesBroken,deaths:p.totalDeaths,position:p.pos.toArray()};
+}
+
+/** A held run into a visible rail, a tap to correct balance and a short
+ * sideways push just before releasing a charged transfer. Each parameter
+ * is a world-space mark on the actual course. No rail selection by ID. */
+export function* runAmbushRail({p},{entry,end,turns=[],charge=false,spinAt}){
+ let frames=0,leg=0,cooldown=0,correction=0,remaining=0,release=0;
+ const rides=[];
+ while(-p.pos.z<end){
+  if(++frames>1800||p.state==='dead'||p.state==='hang'||p.isBailing)
+   throw Error('Missed rail route at '+p.pos.toArray()+' in '+p.state);
+  const d=-p.pos.z;
+  const input={moveY:1,moveX:0,jumpHeld:charge&&leg===0,grindHeld:d>=entry&&release--<=0,
+   spinHeld:d>=spinAt&&d<spinAt+3};
+  if(p.state==='grind'){
+   if(rides.at(-1)!==p.grindRail)rides.push(p.grindRail);
+   input.grindHeld=false;
+   const lean=p.balance+p.balanceVel*.09;
+   if(cooldown--<=0&&Math.abs(lean)>.38){
+    correction=-Math.sign(lean);remaining=6;cooldown=11;
+   }
+   if(remaining-->0)input.moveX=correction;
+   if(leg<turns.length){
+    const [at,dir]=turns[leg];
+    input.jumpHeld=d<at;
+    if(at-d<=p.speed*4/60){input.moveX=dir;input.moveY=0;}
+    if(!input.jumpHeld){leg++;release=12;}
+   }
+  }else if(rides.length>leg)input.grindHeld=false;
+  yield input;
+ }
+ return {frames,railCount:rides.length,transfers:leg};
 }
 
 /** From the crystal court to the downhill turn. Only device samples after
  * staging. A late press shifts the whole foot pattern by that many ticks. */
-export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,retry=false,ollieAt=34.6}={}){
- const board=route==='board',rail=board||route==='rail',low=board||route==='underpass';
+export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,ollieAt=23.5}={}){
+ const board=route==='board',rail=board||route==='rail',low=route==='underpass';
  const shift=late*.15;
- // A rolling start can double straight to the net. With less runway
- // after a checkpoint, take the second ollie from the timber instead.
- const jump=board?[ollieAt,retry?50.5:43,75.2,115.1,131.2]:[
-  34.6,43,51.4,...(rail?[76]:[76.6,85,93.4]),low?131.2:112.7,
+ const jump=board?[31.9,76,112.7]:[
+  23.5,31.9,50.3,58.7,...(rail?[76.05]:[76.4,84.8,93.2]),low?131.2:112.7,
  ].map(x=>x+shift);
- const spin=[7.8,16.2,20.4,24.6,70.4,106.3,...(low?[]:[127.4,131.6])].map(x=>x+shift);
- let jumpUntil=0,spinUntil=0,grinding=0,frames=0,lastX=p.pos.x;
+ const spin=[8.8,14.7,18.9,47.25,68.3,106.65,110.8,...(low?[]:[129.6])];
+ // A checkpoint restart may begin part way through the sequence.
+ while(jump[0]<p.pos.x)jump.shift();
+ while(spin[0]<p.pos.x-.4)spin.shift();
+ let jumpUntil=0,spinUntil=0,grinding=0,frames=0,lastX=p.pos.x,usedSpar=false;
  const landings=[],launches=[],breaks=[],taps=[];
  const finishZ=hill?-1854:-1740;
  while(p.pos.z>finishZ){
   const {x,z}=p.pos;
   if(++frames>2500||p.isBailing||p.state==='dead'||p.state==='hang')
    throw Error('Ambush crossing stopped at '+p.pos.toArray()+' in '+p.state);
-  if(x>=jump[0]){jump.shift();jumpUntil=frames+3;taps.push(frames);}
+  // At speed a crate rebound clears the spar. An ollie from the
+  // checkpoint can skip that crate and land directly on the timber.
+  if(board&&!usedSpar&&p.grounded&&x>=58.4&&x<60){
+   usedSpar=true;jumpUntil=frames+3;taps.push(frames);
+  }else if(x>=jump[0]){jump.shift();jumpUntil=frames+3;taps.push(frames);}
   if(x>=spin[0]){spin.shift();spinUntil=frames+3;}
   const input={moveX:1,moveY:0,jumpHeld:frames<jumpUntil||board&&x<ollieAt,
-   spinHeld:frames<spinUntil,grindHeld:rail&&x>=74&&x<99};
-  if(!board&&z>-1717.5){input.moveX=0;input.moveY=1;}
+   spinHeld:frames<spinUntil,grindHeld:rail&&x>=74&&x<104};
+  if(z>-1717.5){input.moveX=0;input.moveY=1;}
   if(p.state==='grind'){
    const lean=p.balance+p.balanceVel*.12;
    input.moveX=p.balanceAge<.08||Math.abs(lean)<.05?0:-Math.sign(lean);
