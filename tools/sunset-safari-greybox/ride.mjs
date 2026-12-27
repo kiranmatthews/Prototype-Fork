@@ -1,361 +1,251 @@
-// Tap Spin at a box on the intended path, or on approach to a vulnerable
-// animal. Leave jumps, board tricks and avoidance of live charges to the route.
-// This is just input selection. Work from the player's last step at 60 Hz.
-export function respond(p, level, want, memory) {
-  const here = p.pos;
-  const step = here.clone().sub(memory.position ?? here);
-  memory.position = here.clone();
-  if (want.spin !== undefined || p.spinning || p.spinCd > .01 || p.swimming) return want;
-  const close = c => c.box.distanceToPoint(here) < 4;
-  if (level.crates.some(c => c.alive && !c.pending && (c.nitro || c.tnt) && close(c))) return want;
-  const chest = here.clone();
-  for (const animal of level.enemies) {
-    if (!animal.alive || !animal.spinKill || animal.box.distanceToPoint(here) > 12) continue;
-    for (let t = 0; t <= 10; t += 2) {
-      chest.copy(here).addScaledVector(step, t);
-      chest.y += .82;
-      if (animal.box.distanceToPoint(chest) < 1.1) return { ...want, spin: true };
-    }
-  }
-  if (!p.grounded || p.freeSkate || want.jump) return want;
-  const dx = want.x ?? 0, dz = -(want.y ?? 0);
-  const inLine = ({ mesh }) => {
-    const offset = mesh.position.clone().sub(here);
-    const ahead = offset.x * dx + offset.z * dz;
-    return ahead > 0 && ahead < 2.65 && Math.abs(offset.y) < 1.45 &&
-      Math.abs(offset.x * dz - offset.z * dx) < 1.05;
+// Lines are [metres along the path, metres right]. Jump entries give the lip,
+// charge frames, optional double-jump delay and optional takeoff margin.
+export const checkpoints = [87.5,159.5,279,372,445,641.7,779,888.7,963.8,1046,1155,1235,1389,1486,1583.5,1702.5,1774,1873.5,1989.5,2147,2216,2281.75];
+
+const routes = [
+  // Spawn
+  {
+    line: [[0,0], [9,-1.4], [14.8,-2.4], [23.6,1.75], [33,4.3], [41,3], [49,1.3], [57,0.5], [70,-1.4], [76,-4], [87.5,-1.4]],
+    jumps: [8.7,17.8,26.7,36.5,47.6,61,69.55,79],
+  },
+  // Checkpoint 1
+  {
+    line: [[87.5,-1.4], [95.2,3.45], [105,3.5], [109.5,3.2], [119,-2], [125,-3.35], [132,-3.3], [145,-1.6], [159.5,0.25]],
+    jumps: [102.8,[113,13],122.25],
+  },
+  // Checkpoint 2
+  {
+    line: [[159.5,0.25], [165,4.3], [175,6.8], [184,4.75], [193,-3.35], [197.75,-6], [201.7,-5], [211,-2.85], [231,-0.7], [236.5,4], [241.6,5.15], [250.6,6.9], [256,6.65], [264,-1.45], [270,1.4], [279,0]],
+    jumps: [[236.87,8], [244.35,11],252.55,267.7],
+  },
+  // Checkpoint 3
+  {
+    line: [[279,0], [294,1.9], [302,2.5], [313,6.9], [325,8.6], [337.5,6.5], [347,2.4], [357.8,4.2], [365,2.7], [372,0]],
+    jumps: [[294.7,8], [305.9,9], [316,10], [328.4,11], [340.3,10], [350.7,8], [361.5,10]],
+  },
+  // Checkpoint 4
+  {
+    line: [[372,0], [389,0], [396,-2], [404,-5.7], [415,-5.8], [428,0], [445,0]],
+    jumps: [[413.75,13]],
+  },
+  // Checkpoint 5
+  {
+    line: [[445,0], [476,0], [491,-1], [508,0], [533,-3.4], [555,-8.5], [580,-9.05], [605,-6.3], [623,-0.65], [632,0], [642,0]],
+    jump: [[480,487.9]],
+  },
+  // Checkpoint 6
+  {
+    line: [[642,0], [663,-7], [680,-8], [694,-7.25], [698,-6.9], [708,-3.3], [720,0], [750,0], [779,0]],
+    brake: [[756,787]],
+  },
+  // Checkpoint 7
+  {
+    line: [[779,0], [820,0], [887,0]],
+    jumps: [806,819.4,866.45],
+  },
+  // Checkpoint 8
+  {
+    line: [[888,0], [944,0], [964,0]],
+    jumps: [893.6,940.3],
+  },
+  // Checkpoint 9
+  {
+    line: [[964,0], [971,3.7], [975,3.7], [983,0.3], [993,0], [1000,-1], [1009,0.4], [1016,2.3], [1026,1.5], [1046,0.9]],
+    jumps: [994.7,1003.2,1011.65,1019.8],
+    mute: [[967,979]],
+  },
+  // Checkpoint 10
+  {
+    line: [[1046,0.9], [1058,-1], [1080,-1], [1098,-2.75], [1115,-2.75], [1128,-3], [1144,-0.9], [1155,0]],
+    jumps: [[1065,12], [1109,12],1127.7],
+  },
+  // Checkpoint 11
+  {
+    line: [[1155,0], [1173,4.8], [1183,3], [1194,-1.65], [1205,-5.7], [1215,-2], [1224,2], [1235,0]],
+    jumps: [1164,1177,1186.8,1198,1208,1218.9],
+  },
+  // Checkpoint 12
+  {
+    line: [[1235,0], [1255,0], [1285,5.8], [1298,5.25], [1314,2.7], [1327,4.35], [1335,2.4], [1347,-1], [1377,0.8], [1389,0]],
+    jump: [[1309.3,1315.5]],
+    brake: [[1359.35,1392]],
+  },
+  // Checkpoint 13
+  {
+    line: [[1389,0], [1400,-2.55], [1408,-5.65], [1416,-8.5], [1425,-11.5], [1436,-11], [1452,-11.8], [1469,-7.2], [1486,0]],
+    jumps: [1437.8,1458.8],
+  },
+  // Checkpoint 14
+  {
+    line: [[1486,0], [1509.75,-0.3], [1515,4.75], [1522,7.1], [1543,7.1], [1557,1.2], [1561,1.2], [1583,0]],
+    jumps: [[1535.9,11]],
+  },
+  // Checkpoint 15
+  {
+    line: [[1583,0], [1594,0], [1606,-1.7], [1618,2.9], [1624,5.8], [1631.8,6.7], [1639,-3.2], [1651,-5.15], [1663,-2], [1666,-0.9], [1670,-5.2], [1683,-6.5], [1690,-5.3], [1699,0], [1702,0]],
+    jumps: [1622.85,[1634.45,11], [1643.95,11], [1653.2,10], [1682.7,11],1692.25],
+  },
+  // Checkpoint 16
+  {
+    line: [[1702,0], [1729,1.2], [1734.5,0.05], [1737.1,0], [1744,-3.1], [1752,-4.1], [1762,0.8], [1774,1.3]],
+    jumps: [1744.7,[1755.8,11],1766.25],
+  },
+  // Checkpoint 17
+  {
+    line: [[1774,1.3], [1781,1.05], [1797,-2.6], [1810,-1.5], [1820,0.2], [1832,-4.3], [1847,-6.2], [1860,-3.2], [1873,1.9]],
+    jumps: [1805.85,[1842.85,9], [1850.65,9]],
+  },
+  // Checkpoint 18
+  {
+    line: [[1873,1.9], [1889,1.1], [1900,0.65], [1927,3.2], [1937,4.9], [1953,-0.8], [1966,-1.2], [1989,0]],
+    jumps: [[1919.3,17,17], [1930.3,17,19],1958.7,1969.6],
+  },
+  // Checkpoint 19
+  {
+    line: [[1989,0], [2055,-1], [2067,-1.5], [2074,-1.5], [2087,3.3], [2100,2.4], [2119,0], [2147,0]],
+    jump: [[2059,2067.6]],
+    brake: [[2137,2156]],
+  },
+  // Checkpoint 20
+  {
+    line: [[2147,0], [2159,-1], [2174,-6.1], [2179,-5.9], [2184,-3.1], [2193.3,1.8], [2204,3.3], [2216,-0.85]],
+    jumps: [2178.7,2186.6,2197.25],
+  },
+  // Checkpoint 21
+  {
+    line: [[2216,-0.85], [2225,-3.4], [2229,-3.4], [2237,-0.3], [2270,-0.45], [2282,0.25]],
+  },
+  // Checkpoint 22
+  {
+    line: [[2282,0.25], [2304,0], [2347,0]],
+  },
+];
+
+// Optional lines replace the approach from the preceding checkpoint.
+const detours = {
+  0: {
+    line: [[0,0], [9,-1.4], [14.8,-2.4], [23.6,1.75], [33,4.3], [42,4.7], [49,9.1], [57.6,11.95], [61.5,12.65], [67.6,6.45], [76,-4], [87.5,-1.4]],
+    jumps: [8.7,17.8,26.7,36.5,[68.25,15,30], [79,7]],
+  },
+  2: {
+    line: [[159,0.25], [166,-3], [174,-5.5], [182,-4], [193,4.4], [196,5.5], [202.5,5.1], [212,0], [231,-0.7], [235,-2.7], [256,-2.7], [264,-1.5], [270,1.4], [279,0]],
+    jumps: [195.65,205.2,267.7],
+    spin: [[235,237]],
+  },
+  3: {
+    line: [[279,0], [291,-4.65], [301,-11.2], [311,-13.4], [322,-11.8], [334,-11.4], [342,-9.9], [353,-7.4], [361,-5.7], [369,-1], [372,0]],
+    jumps: [[310.94,11,20], [326.92,10,19], [337.85,13,18], [362.8,8]],
+  },
+  4: {
+    line: [[372,0], [385,0.32], [390,2.35], [397,5.15], [407.5,6.5], [418,4], [431,0.5], [445,0]],
+    jump: [[386.1,391]],
+    jumps: [[400.55,9], [411.35,11,21]],
+  },
+  6: {
+    line: [[642,0], [658,7.8], [674,9.4], [689,10.05], [696,10.05], [708,9.5], [725,6.3], [740,-1.3], [754,-5.4], [761,-6.25], [767.4,-8.45], [773,-0.5], [779,0]],
+    jump: [[685,692.05]],
+    brake: [[745,774]],
+    jumps: [762.8],
+  },
+  7: {
+    line: [[779,0], [805,0], [813,1.75], [819,3.35], [830,8.6], [845,10.7], [860,8.6], [870,2.7], [878,0], [888.7,0]],
+    jumps: [806,[819.5,12,22], [834,9], [849.7,9], [864.25,11,23]],
+  },
+  8: {
+    line: [[888.7,0], [893,-3.2], [904,-8.6], [919,-10.7], [934,-8.6], [944,-2.7], [951,0], [964,0]],
+    jumps: [[893.65,12,22], [908,9], [923.7,9], [938.25,11,23]],
+  },
+  9: {
+    line: [[964,0], [969,-1.6], [973,-1.7], [978,-0.7], [984,-0.7], [989.8,-1.65], [1000,-1], [1009,0.4], [1016,2.3], [1026,1.5], [1046,0.9]],
+    jumps: [[967.7,6],994.7,1003.2,1011.65,1019.8],
+    mute: [[966,982]],
+    pause: [[977.3,124]],
+    spin: [[987.05,990.45]],
+  },
+  10: {
+    line: [[1046,0.9], [1054,8], [1065,12.4], [1077,13.25], [1087,11.45], [1091.95,7.86], [1096.93,1.25], [1099.6,0.3], [1101.05,-0.37], [1104,-2.75], [1116,-2.75], [1128,-3], [1144,-0.9], [1155,0]],
+    jumps: [[1109,12],1127.7],
+  },
+  11: {
+    line: [[1155,0], [1173,4.8], [1183,3], [1194,-1.65], [1199.55,-12.25], [1201.25,-11.65], [1205,-5.7], [1215,-2], [1224,2], [1235,0]],
+    jumps: [1164,1177,1186.8,[1196.2,12], [1202.65,9],1208,1218.9],
+    spin: [[1198.5,1201.75]],
+  },
+  12: {
+    line: [[1235,0], [1253,0], [1269,-4.6], [1288,-5.1], [1293,-5.1], [1308,0.85], [1317,2.5], [1327,4.35], [1335,2.4], [1347,-1], [1377,0.8], [1389,0]],
+    jump: [[1309.3,1315.5]],
+    brake: [[1359.35,1392]],
+  },
+  13: {
+    line: [[1389,0], [1415,-0.4], [1423,2], [1433.4,6.3], [1445,8.65], [1456.8,6.2], [1468.65,3.6], [1480,-0.1], [1486,0]],
+    jumps: [[1415.65,9], [1426.7,11], [1436.85,12], [1448.9,11], [1460,11], [1472.4,9]],
+  },
+  14: {
+    line: [[1486,0], [1509,-0.35], [1517,-5.6], [1526,-7.1], [1543.4,-7.1], [1548,-5.55], [1556,2.75], [1565,1.7], [1583,0]],
+    jumps: [[1534.55,8]],
+    spin: [[1540.93,1544.4]],
+  },
+  15: {
+    line: [[1583,0], [1594,0], [1606,-1.7], [1618,2.9], [1624,5.8], [1631.8,6.7], [1642,7.45], [1649.4,7.55], [1657.85,6.25], [1664,1.15], [1669,0.1], [1676.7,2.9], [1687.75,6.2], [1689.6,6.05], [1699,0], [1702,0]],
+    jumps: [1622.85,1643.1,1651.75,1660.2,[1669.2,11], [1680.34,13], [1691.4,10]],
+    spin: [[1685.55,1688.9]],
+  },
+  17: {
+    line: [[1774,1.3], [1781,1.05], [1797,-2.6], [1810,-1.5], [1820,0.2], [1821.65,0.15], [1825,4.25], [1833.8,7.6], [1846.1,9.7], [1858.2,6.45], [1873,1.9]],
+    jumps: [1805.85,[1825.8,10], [1837.25,11], [1850.1,10], [1862.1,10]],
+  },
+  18: {
+    line: [[1873,1.9], [1889,1.1], [1900,0.65], [1919,-4.75], [1926.5,-5.7], [1935,-7.7], [1944.25,-7.5], [1953,-0.8], [1966,-1.2], [1989,0]],
+    jumps: [[1919.85,15,20], [1929.48,11], [1938.1,14,20], [1947.95,15,23],1958.7,1969.6],
+  },
+  19: {
+    line: [[1989,0], [2011,0], [2030,3.3], [2047,10.2], [2059,12], [2073.3,12.25], [2089,16.6], [2104,15.75], [2121,8], [2134,1.75], [2147,0]],
+    brake: [[2132.3,2157]],
+    jump: [],
+  },
+  21: {
+    line: [[2216,-0.85], [2225,-3.4], [2229,-3.8], [2236.6,-6.15], [2244.75,-10.75], [2253.7,-12.15], [2261.9,-8.85], [2270,-0.45], [2282,0.25]],
+    jump: [[2225.5,2231]],
+    jumps: [[2239.6,10], [2247.3,9], [2256,8]],
+  },
+};
+
+// Each named grind is a standalone run from the nearest checkpoint.
+export function railRoute(id) {
+  if (id === 'horn') return {
+    stretch: 6, grind: [[532,619]], jump: [[480,487.9]],
+    line: [[445,0], [476,0], [491,-1], [508,0], [526,3.35], [537,4.3], [545,5.45], [553,7.3], [564,9.2], [575,10.6], [586,10.8], [597,9.5], [607,8.15], [617,6.75], [625,5.1], [632,0.2], [642,0]],
   };
-  if (level.checkpoints.some(c => !c.active && inLine(c)) ||
-    level.crates.some(c => c.alive && !c.metal && !c.metalBounce && !c.bangUsed && !c.pending && close(c) && inLine(c))) {
-    return { ...want, spin: true };
-  }
-  return want;
+  if (id === 'whisker') return {
+    stretch: 20, grind: [[2044,2126]], brake: [[2130,2156]],
+    line: [[1989,0], [2011,0], [2030,-3.5], [2046,-7.8], [2050,-8.25], [2058,-9.3], [2067,-10.75], [2076,-12.75], [2088,-14.3], [2101,-12.4], [2115,-8.1], [2126,-4.2], [2147,0]],
+  };
+  if (id !== 'left' && id !== 'right') throw Error('Choose horn, whisker, left or right');
+  const d = id === 'left' ? -1 : 1;
+  return {
+    stretch: 23, grind: [[2281,2309]],
+    line: [[2281.75,.25], [2284.15,4.85*d], [2288.25,7.9*d], [2293.2,10.15*d], [2298.4,10.6*d],
+      [2308.45,7.6*d], [2319,5*d], [2335,0], [2345,0]],
+  };
 }
 
-// Inputs for Sunset Safari. The same directions and buttons are used in the game and the headless check.
-// There are no changes to the player, the level clock or the camera in this file.
-export function* ride(p, level, options = {}) {
-  const { all = false, from = 1, to = Infinity, high = all, early = .65, delay = 0 } = options;
-  let name, x, z, side;
-  const at = () => side ? p.pos.x - x : z - p.pos.z;
-  const across = () => side ? p.pos.z - z : p.pos.x - x;
-  function reach(startX, startZ, east = false) { x = startX; z = startZ; side = east; }
-  const follow = (u, distance = 2.2) => {
-    if (side) return { x: 1 };
-    const dx = u - across(), len = Math.hypot(dx, distance);
-    return { x: dx / len, y: distance / len };
-  };
-  const where = s => Math.round(s * 100) / 100;
-  function* until(test, input, max = 350, what = 'target') {
-    for (let i = 0; i < max; i++) {
-      if (test(i)) return;
-      yield typeof input === 'function' ? input(i) : input;
+export function route(from, to, all, margin) {
+  const config = {};
+  for (let i = from - 1; i < to; i++) {
+    const part = (all && detours[i]) || routes[i];
+    for (const [key, entries] of Object.entries(part)) {
+      const list = config[key] ??= [];
+      for (const v of entries) {
+        if (key === 'line' && list.length && list.at(-1)[0] >= v[0]) continue;
+        if (key !== 'jumps') list.push(v);
+        else {
+          const [edge, hold = 6, pop = 0, early = margin] = Array.isArray(v) ? v : [v];
+          list.push([edge, hold, pop, early]);
+        }
+      }
     }
-    throw Error(name + ': missed ' + what + ' at ' + [at(), p.pos.y, across()].map(where).join(' / '));
   }
-  function* run(s, u = 0, flags, distance) {
-    yield* until(() => at() >= s, () => ({ ...follow(u, distance), ...flags }), 600, s);
-  }
-  function* jump(edge, u = 0, flags = {}, hold = 3) {
-    yield* run(edge - early - hold * .15, u, flags);
-    for (let i = 0; i < hold; i++) yield { ...follow(u), ...flags, jump: true };
-    yield { ...follow(u), ...flags };
-  }
-  function* bounce(u = 0, flags = {}, distance) {
-    const id = p.trampolineLaunchId;
-    yield* until(() => p.trampolineLaunchId !== id, () => ({ ...follow(u, distance), ...flags }), 300, 'spring');
-  }
-  function* section(n, title, fn) {
-    if (from > n || to < n) return;
-    name = title;
-    options.mark?.(n, title);
-    yield* fn();
-  }
-  if (delay) for (let i = 0; i < delay; i++) yield {};
-  reach(0, 0);
-  yield* section(1, 'The watering hole', function*() {
-    if (all) {
-      yield* jump(13);
-      yield* jump(24, -1.85);
-      yield* run(33, -2.8);
-      yield* jump(35, -2.5);
-      yield* run(47);
-      yield* run(55, 5.9);
-      yield* jump(58, 5.9, {}, 9);
-      yield* run(74, 5.9);
-      yield* jump(74.5, 5.9);
-    } else {
-      yield* run(12);
-      yield* run(25, 6.5);
-      yield* run(35, 2.8);
-      yield* run(56);
-      yield* run(66, -2.2);
-      yield* jump(68, -2, { spin: true }, 7);
-      yield* run(75, -1);
-    }
-    yield* run(91, 1.2);
-    yield* run(94);
-  });
-  yield* section(2, 'Flood marks', function*() {
-    yield* jump(110);
-    yield* run(131);
-    yield* bounce();
-    yield* run(145);
-    yield* run(166, 3.9);
-    yield* jump(176, 3.15);
-    yield* run(185, -.2);
-    yield* run(195);
-  });
-  yield* section(3, 'Split millrace', function*() {
-    yield* run(207);
-    if (high) {
-      yield* until(() => !p.grounded, { y: 1 });
-      yield* bounce(0, { jump: true });
-      yield* run(225, -5.35);
-      yield* jump(229, -5.2);
-      yield* run(235, -4.6);
-      yield* jump(237.8, -4.15);
-      yield* run(247, -3.75);
-    } else {
-      yield* bounce();
-      yield* run(226, 3);
-      yield* bounce(4.7);
-      yield* run(244, 2.7);
-    }
-    yield* run(253, -2.2);
-    yield* run(258, -2.2);
-    yield* run(290);
-    yield* until(() => p.pos.z < -295.4, follow(0));
-    yield* until(() => p.pos.x > 12, { x: 1 });
-  });
-  reach(0, -296, true);
-  const surface = nm => {
-    const m = level.movers.find(m => m.mesh.name === nm);
-    if (!m) throw Error('Missing mover ' + nm);
-    return m;
-  };
-  function* lift(nm, edge, low, high, near, far, detour = false) {
-    const m = surface(nm);
-    const top = () => m.mesh.position.y - m.base.y + (low + high) / 2;
-    yield* run(edge - 2);
-    yield* until(() => top() < low + 1.1 && m.lastDelta.y < 0, {}, 460, 'boarding ' + nm);
-    yield* jump(edge);
-    yield* run(near + 1.8);
-    if (detour) {
-      yield* until(() => p.pos.y > 22.35, {}, 300, 'shelf');
-      for (let i = 0; i < 4; i++) yield { x: -1, jump: true };
-      yield* until(() => at() < 234, { x: -1 }, 135, 'nest');
-      yield* run(235.65);
-      yield* until(() => top() < 23 && m.lastDelta.y < 0, {}, 460, 'return');
-      yield* jump(237.8);
-    }
-    yield* run(far - 1.4);
-    yield* until(() => p.grounded && p.pos.y >= high - 1.33, {}, 460, 'crest of ' + nm);
-    yield* jump(far);
-  }
-  yield* section(4, 'White Falls', function*() {
-    const boat = surface('First ferry');
-    yield* run(38.7);
-    yield* until(() => boat.mesh.position.x < 53.8 && boat.lastDelta.x < 0, {}, 390, 'first ferry');
-    yield* jump(44);
-    yield* until(() => at() >= boat.mesh.position.x + 4.2, { x: 1 }, 210, 'bow');
-    yield* until(() => boat.mesh.position.x > 66.2, {}, 300, 'far dock');
-    yield* jump(boat.mesh.position.x + 6.3);
-    yield* lift('The first blowhole', 99, .2, 4.5, 101.5, 109.3);
-    yield* run(131);
-  });
-  yield* section(5, 'The drinking line', function*() {
-    yield* jump(142.95);
-    yield* jump(152, 0, { spin: false });
-    yield* run(156.7, 0, { spin: false });
-    yield* run(159, 0, { spin: true });
-    yield* lift('Kingfisher vent', 164, 3.8, 10.2, 166.6, 175.6);
-    yield* run(192);
-    yield* bounce();
-    yield* run(222);
-  });
-  yield* section(6, 'The great blowhole', function*() {
-    yield* lift('Blowhole · main vent', 238, 10.6, 34, 240.4, 252.2, all);
-    yield* run(264);
-  });
-  yield* section(7, 'Sun crown', function*() {
-    yield* run(280);
-    if (high) {
-      yield* until(() => !p.grounded, { x: 1 });
-      yield* bounce(0, { jump: true });
-      yield* jump(296);
-      yield* jump(302.8);
-      yield* jump(309.6);
-    } else {
-      yield* run(305);
-      yield* jump(307.7, 0, { spin: false });
-    }
-    yield* run(330);
-  });
-  yield* section(8, 'Behind the veil', function*() {
-    if (all) yield* jump(349);
-    yield* run(393.6);
-    yield* until(() => p.pos.z < -316, { y: 1 });
-  });
-  reach(394, -316);
-  yield* section(9, 'The migration', function*() {
-    yield* run(42);
-    if (all) {
-      yield* jump(54.38);
-      yield* run(72);
-      yield* jump(78.38);
-      yield* run(95);
-    } else {
-      yield* run(48, -7.2, {}, 3.3);
-      yield* run(87, -11);
-      yield* run(96, -4);
-    }
-    yield* run(105);
-  });
-  yield* section(10, 'Water under the wheels', function*() {
-    yield* run(115);
-    if (all) {
-      yield* run(131, -5, {}, 8);
-      yield* jump(134, -5, {}, 8);
-      yield* run(149, -5);
-    } else {
-      yield* run(145, .55, {}, 8);
-      yield* jump(147, 1, { spin: true }, 5);
-    }
-    yield* run(157, 0, {}, 8);
-    yield* run(188, 0, {}, 8);
-    yield* run(199, 0, { jump: true });
-    yield* run(224);
-    if (p.paddleboarding) yield { y: 1, grab: true };
-    yield* run(248);
-    yield* until(() => !p.freeSkate, { grab: true }, 120, 'step off');
-    yield* run(253);
-  });
-  yield* section(11, 'The river falls away', function*() {
-    yield* run(270);
-    yield* run(284, -2);
-    yield* jump(285.6, -2);
-    yield* run(303, -3);
-    yield* jump(307, -1.9);
-    yield* run(323, .6);
-    yield* jump(324, .6);
-    yield* run(339);
-  });
-  yield* section(12, 'The dry fork', function*() {
-    yield* run(352);
-    const line = all ? -5.55 : 5.55;
-    yield* run(382, line, {}, 4);
-    yield* jump(385, line);
-    yield* run(390, Math.sign(line) * 3.55);
-    yield* run(435);
-    yield* jump(438);
-    yield* run(446);
-    if (options.bonus) {
-      yield* run(450, -2.4);
-      yield* jump(455.8, -7.7);
-      yield* run(459.25, -7.7);
-      // Breathe on the pad or on the return landing.
-      for (let i = 0; i < 15; i++) yield {};
-    }
-    yield* run(460);
-    yield* run(470.8);
-    yield* until(() => p.pos.x > 406, { x: 1 });
-  });
-  reach(394, -787, true);
-  yield* section(13, 'Willowmill', function*() {
-    yield* run(41.2);
-    const paddles = level.movers.filter(m => Math.abs(m.base.x - 448) < .1);
-    yield* until(() => paddles.some(m => m.mesh.position.x < 442.8 &&
-      m.mesh.position.y > 6.25 && m.mesh.position.y < 7.4), {}, 175, 'paddle');
-    yield* jump(44);
-    yield* run(48.2);
-    yield* until(() => p.grounded, {}, 110, 'land on wheel');
-    yield* until(() => at() >= 55, {}, 300, 'ride up');
-    yield* jump(58.6);
-    yield* run(83);
-    yield* bounce();
-    yield* bounce();
-    yield* run(118);
-  });
-  yield* section(14, 'Break the dam', function*() {
-    yield* run(128);
-    yield* jump(131, 0, { spin: false });
-    yield* run(151, 0, { spin: false });
-    yield* bounce();
-    yield* run(162.7);
-    yield* run(164.3, 0, { spin: true });
-    for (const edge of [184, 192.3, 200.5, 208.7]) yield* jump(edge);
-    yield* run(216);
-  });
-  yield* section(15, 'The log drive', function*() {
-    yield* jump(248.7, 0, {}, 8);
-    yield* run(287);
-  });
-  yield* section(16, 'The flood tide', function*() {
-    const jet = surface('The great surge');
-    yield* run(300);
-    yield* until(() => jet.mesh.position.y - jet.base.y < -12.75 && jet.lastDelta.y < 0, {}, 390, 'tide');
-    yield* jump(302);
-    yield* until(() => p.pos.x > jet.mesh.position.x + 4.35, { x: 1 }, 200, 'bow of the surge');
-    yield* until(() => p.pos.y >= 63.6 && p.grounded, {}, 365, 'surge');
-    yield* jump(jet.mesh.position.x - 394 + 5.7);
-    yield* run(349.85);
-    yield* until(() => p.pos.z < -795, { y: 1 });
-  });
-  reach(744, -787);
-  const fan = (u, flags, distance = 5) => bounce(u, flags, distance);
-  yield* section(17, 'The fan', function*() {
-    yield* fan(0);
-    yield* fan(-6.7);
-    yield* run(64, -.6, {}, 5);
-    yield* fan(3.2);
-    yield* run(97.8, 2.45, {}, 4);
-    yield* jump(101, .35);
-    yield* run(106.35, .2);
-    yield* jump(108.8, -1.9);
-    yield* run(114, -3.35);
-    yield* jump(117.15, -3.35);
-    yield* run(125, -3.1);
-    yield* run(130);
-  });
-  yield* section(18, 'Birds of a feather', function*() {
-    yield* run(142);
-    if (high) {
-      yield* until(() => !p.grounded, { y: 1 });
-      yield* fan(0, { jump: true });
-      yield* run(164, -7.2, {}, 5);
-      yield* jump(168.5, -6.8);
-      yield* fan(-6.2);
-    } else {
-      yield* fan(0);
-      yield* fan(6.3);
-      yield* fan(5.25);
-    }
-    yield* fan(-1.6);
-    yield* run(209, 0, {}, 5);
-    yield* run(227, 0);
-  });
-  yield* section(19, 'Racing the flock', function*() {
-    yield* fan(0);
-    yield* fan(6);
-    yield* fan(9.8);
-    yield* fan(5);
-    yield* run(325, 3.45, {}, 5);
-    yield* jump(329, 1);
-    yield* run(335, .9);
-    yield* jump(337.6, -1.45);
-    yield* jump(346.1, -2);
-    yield* run(356, -1.9);
-    yield* run(360, 0);
-  });
-  yield* section(20, 'Through the sun', function*() {
-    yield* fan(0);
-    yield* fan(-7.3, {}, 6);
-    yield* fan(1.9, {}, 7);
-    yield* run(440, 0, {}, 6);
-    yield* run(508);
-    yield* run(519);
-  });
+  return config;
 }
 
 // Willowmill Cache has two short crossings and a suspended life on the second.

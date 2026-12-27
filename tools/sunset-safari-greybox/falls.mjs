@@ -1,149 +1,137 @@
 import { C } from './kit.mjs';
 
-// Past the mill the whole river drops away. Each terrace is another
-// starting line. A missed back resets at the water right beneath it.
+function rideHome(k) {
+  const { scene, water, ribbon, stripe, trail, add, yaw, row, rail, stack, cp } = k;
+  scene(18, 'The last run of the sun');
+  const skate = { color: C.ground, side: C.ledge, line: C.rim, sweptLanding: true, depth: 6.2, ds: 2 };
+  // This high channel ends well before the first ford. The next
+  // stretch shares XZ with the start, so use shallow reset volumes there.
+  water(2002, 2163, 28, 57);
+  ribbon('Backlit limb', [[1996, 62.3, -10.4, 10.7], [2009, 62.3, -10.75, 11.2], [2020, 60.6, -11, 11.85, -.12],
+    [2034, 56.5, -12.2, 13.1, -.26], [2047, 54.2, -12.8, 11.2, -.19],
+    [2051.5, 54.15, -12.65, 15.6, -.13]], skate);
+  // Split a single bank across its width. Match the height and cross
+  // slope on both halves so a fast deck cannot hit a vertical seam.
+  ribbon('Top of the cut', [[2051.5, 54.644, -12.65, 8, -.13],
+    [2058, 54.2, -12.5, 9.4, -.045], [2068, 55.95, -10.2, 9.2]], { ...skate, openFront: true });
+  add('speedpad', 'Ride the last light', 2002, 62.34, 0, { yaw: yaw(2002), s: [21, .2, 4], boards: true, speed: 23, cycle: 1.33 });
+  row('On the ridge', 2010.2, 62.2, 0, 4);
+  stripe(2068, 55.95, -.5, 19.2, C.orange, .94);
+  // The low bank peels away first. It dives beneath the raised landing
+  // and meets the far end of the opposite bank after the turn.
+  ribbon('Undercut', [[2051.5, 52.80775, 8, 15.6, -.13], [2060, 51.3, 8.7, 18],
+    [2073, 47.2, 8.75, 20, .06], [2088, 44.9, 11.75, 21.6, .1],
+    [2102, 43.3, 12.55, 20.7], [2119, 45.4, 6.85, 14.45]],
+    { ...skate, openFront: true, color: C.stone, side: C.clay, depth: 13 });
+  ribbon('Across the light', [[2076.2, 53.55, -12.3, 9.35], [2087, 51, -12.7, 11.8, .18],
+    [2100, 47.9, -12, 12.8, .24], [2110, 46, -11.6, 12, .14], [2119, 45.4, -10.55, 10.4]], skate);
+  // The low route exits wider. Give the board a full turn to merge.
+  ribbon('Runout', [[2119, 45.4, -10.55, 14.45], [2126, 45.4, -10.7, 13.25],
+    [2135, 45.4, -10.6, 10.3]], { ...skate, openFront: true });
+  const hair = [[2050, 56.2, -8.25], [2058, 56.8, -9.3], [2067, 58.4, -10.75],
+    [2076, 59.05, -12.75], [2088, 55.25, -14.3], [2101, 49.25, -12.4],
+    [2115, 46.9, -8.1], [2126.6, 45.85, -4.2]];
+  rail('Whisker', hair);
+  for (const [s, y, u] of hair) k.fruit(s, y + 1, u);
+  stack('The lower cut', 2073.3, 47.2, 12.25, 3, 'life');
+  trail([1995.3, 63.2], [2007, 63.2], [2018, 61.65], [2027, 59.8, 2.35], [2037, 56.7, 3.4],
+    [2047, 55.1, .15], [2057, 55.1, -1.25], [2064.5, 56.3, -1.75], [2069, 58.3, -1.9],
+    [2074.3, 59.1, -1.95], [2080, 56.9, .25], [2088, 52.6, 3.2],
+    [2100, 49.15, 2.55], [2111, 46.93, .4], [2121, 46.3], [2131, 46.3]);
+  trail([2044, 54.3, 7.35], [2052, 53.75, 10.6], [2061.4, 51.7, 12.5], [2082, 46.8, 15.45],
+    [2093, 45.4, 15.95], [2105, 44.6, 15.15], [2117, 46, 10.2]);
+  ribbon('Tail brush', [[2135, 45.4, -10.6, 10.3], [2147, 45.4, -9.5, 9.7],
+    [2156, 45.4, -7.7, 8.8]], { ...skate, feetOnly: true, edges: false });
+  cp(2147, 45.4);
+}
+
+function sunback(k) {
+  const { scene, ribbon, crumble, step, stripe, stack, trail, foe, yaw, cp, add, spring, row } = k;
+  scene(19, 'Up the tail');
+  for (let s = 2159; s <= 2279; s += 24)
+    add('pit', 'Below the back', s, 27.3, 0, { s: [64, 1, 31], yaw: yaw(s), invisible: true });
+  const rock = { color: C.ground, side: C.ledge, depth: 5.4 };
+  ribbon('Tail', [[2156, 45.4, -7.7, 8.8], [2163, 44.25, -6.5, 2.7],
+    [2171, 42.65, -9.1, -3.5], [2179, 42.65, -9.15, -2.75]], { ...rock, color: C.rim, depth: 2.35 });
+  stripe(2179, 42.65, -5.95, 6);
+  crumble('Loose scales', 2184.4, 43.15, -3.1, 6.6, 5.7, .74);
+  step('Tail knot', 2193.3, 43.95, 1.8, 8.85, 8.75, { side: C.ledge });
+  stack('A turn in the tail', 2193.3, 43.95, 1.8, 2);
+  ribbon('Spine', [[2200.35, 43.95, -.73, 7.85], [2206, 44.85, -3, 9.4], [2214, 44.85, -8.7, 10.65],
+    [2225, 44.85, -10, 8.8]], rock);
+  foe('Sunbird', 'airlane', 2209.4, 46.4, 2.85, 2.6, 2.7, { aloft: true, yaw: yaw(2209.4), wake: 14 });
+  trail([2153, 46.3, -.2], [2161, 45.55, -1.2], [2168.5, 44, -5.35], [2176, 43.55, -6],
+    [2180.3, 45.95, -5.3], [2184.4, 44.05, -3.1], [2189, 46.3, -.45],
+    [2198.65, 47, 2.75], [2204.8, 45.55, 3.65], [2213, 45.75, .55]);
+  cp(2216, 44.85, -.85);
+
+  scene(20, 'The sun in the ear');
+  // Both bounces use the same tray. The ordinary one drops into the
+  // saddle. For the crystal hold Jump on contact and aim left.
+  stripe(2225, 44.85, -3.4, 10.4, C.orange, .89);
+  spring('The eardrum', 2228.55, 42.45, -3.4, 11.3, 7.6, 28);
+  ribbon('Sunback · saddle', [[2234.4, 44.85, -11.85, 6.75], [2244, 44.85, -14.55, 8.5],
+    [2256.3, 44.85, -15.05, 8.4], [2267, 43.9, -12.8, 6.2], [2274, 43.9, -8.4, 7.95]], { ...rock, depth: 4.45 });
+  ribbon('Right ear · retry', [[2222, 44.81, 4.1, 9.65], [2230, 44.85, 4.2, 10.1], [2236, 44.81, 4.1, 9.25]],
+    { color: C.stone, side: C.ledge, depth: 3.2 });
+  const ear = { color: C.nest, side: C.leaf, depth: 1.65 };
+  step('Ear · fold', 2236.6, 55.7, -6.15, 6.8, 7.4, ear);
+  step('Ear · notch', 2244.75, 56.95, -10.75, 5.9, 6.15, ear);
+  step('Ear · tip', 2253.7, 58.4, -12.15, 5.45, 5.9, ear);
+  step('Ear · sun', 2261.9, 59.25, -8.85, 6.7, 6.2, { ...ear, color: '#ffda78' });
+  add('crystal', 'The sun in the ear', 2261.9, 59.25, -8.85);
+  trail([2220.7, 45.75, -2.35], [2224, 45.75, -3.4], [2228.55, 43.35, -3.4],
+    [2230.3, 48.8, -2.45], [2233.2, 52.1, -1.2], [2237.3, 45.75, -.55],
+    [2243, 45.75], [2249.9, 45.75, 1.35], [2257.5, 45.65, 2.1], [2264, 45.05, 1.1]);
+  trail([2229.9, 49.4, -5.2], [2231.4, 54.1, -5.6], [2233.9, 57.65, -5.95], [2236.5, 56.6, -6.1],
+    [2240.5, 59, -8.55], [2244.75, 57.85, -10.75], [2249.2, 60.35, -11.6],
+    [2253.7, 59.3, -12.15], [2257.9, 61.45, -10.6], [2265.55, 58.7, -6.85], [2268, 53.3, -4.15]);
+  row('In the saddle', 2270, 43.9, -.45, 4);
+}
+
+function tusks(k) {
+  const { scene, cp, ribbon, stripe, trail, rail, pool, water, add, yaw, cache, shot } = k;
+  scene(21, 'Follow the tusks');
+  ribbon('Forehead', [[2274, 43.9, -8.4, 7.95], [2280.2, 42.6, -10.75, 11.4], [2285.4, 42.6, -9.3, 10.3]],
+    { color: C.ground, side: C.ledge, depth: 9, line: C.rim });
+  cp(2281.75, 42.6, .25);
+  // Grinds leave the face on opposite sides. Between them the trunk
+  // slopes down and curls back up over the diving pool.
+  for (const d of [-1, 1]) {
+    // The upsweep spends the speed gained on the fall. A flatter tip
+    // throws a balanced rider right over the pool onto the dry bank.
+    const way = [[2284.15, 43.3, 4.85 * d], [2288.25, 41.1, 7.9 * d],
+      [2293.2, 35.35, 10.15 * d], [2296.65, 32.6, 10.6 * d], [2298.4, 32.15, 10.6 * d],
+      [2299.95, 32.55, 10.38 * d], [2301.45, 33.65, 10.05 * d],
+      [2305, 36.9, 8.8 * d], [2308.45, 40.5, 7.6 * d]];
+    rail(d < 0 ? 'Left tusk' : 'Right tusk', way, C.gold);
+    ribbon('Ivory', way.map(([s, y, u], j) => {
+      const w = 2.1 - j * .165;
+      return [s, y - .64, u - w, u + w];
+    }), { color: '#fff3c7', side: '#eab576', depth: 1.9, edges: false, sweptLanding: true });
+    trail(...way.filter((_, i) => i !== 3 && i !== 5).map(([s, y, u]) => [s, y + 1.05, u]));
+  }
+  ribbon('Bridge of the trunk', [[2285.4, 42.6, -4.6, 4.85], [2295.4, 37.45, -3.2, 4.6],
+    [2302, 33.45, -4.6, 3.7], [2306, 33.45, -4.9, 3.55], [2309, 34.05, -4.25, 4.35]],
+    { color: C.ground, side: C.ledge, depth: 6.2, line: C.rim, sweptLanding: true });
+  cache('Last load', 2303.3, 33.45);
+  stripe(2309, 34.05, 0, 8.5, C.foam, 1);
+  trail([2286, 43.2, .4], [2292.2, 39.95, .9], [2299.4, 35.95], [2308.7, 34.9], [2311.14, 31.46],
+    [2312.93, 23.33], [2314.13, 16.4], [2315.93, 6]);
+  shot('Look down into the sun pool', 2279, 2339, 17, 1.55, 17.85, 81.5, 61, 20, 96, 72);
+  water(2278, 2356, -9.5, 56);
+  // Leave deep water under both landings. Roll out almost flush with
+  // the surface so a paddleboard can keep moving towards the gate.
+  pool('The sun pool', [[2282, -11, 12], [2296, -17, 16.4], [2307, -19, 19],
+    [2319, -17.6, 17.55], [2322, -17.6, 17.1], [2328.25, -13.75, 13.9, -1.18], [2333, -10.6, 11]], -.75, 2322, -.48);
+  ribbon('Sunset Safari', [[2333, -.48, -10.6, 11], [2340, -.48, -9.6, 10.5], [2350, -.48, -10, 10]],
+    { base: -11, color: C.ground, side: C.stone });
+  trail([2319, -2.15], [2324, -1.06], [2328, -.84], [2332, .14], [2336, .42]);
+  add('gate', 'Sunset Safari', 2342, -.48, 0, { yaw: yaw(2342) });
+}
+
 export function falls(k) {
-  const { scene, add, deck, ledge, stripe, spring, crumble, cp, box, stack, cache, row, trail,
-    foe, breach, water, lane } = k;
-  scene(17, 'The fan');
-  cp(13, 64);
-  deck('First brink', 21, 32, 64, 0, 10);
-  cache('Over the edge', 23, 64);
-  stripe(32, 64, 0, 10);
-  water(28, 40, 53, 100);
-  water(40, 54, 46, 100);
-  water(54, 66, 41, 100);
-  water(66, 92, 31, 100);
-  spring('Fan · diving off', 36.4, 61.6, 0, 11, 8.8, 30);
-  spring('Fan · left', 45.6, 54, -6.7, 8.4, 9, 32);
-  // Break the fall on a projecting tongue of rock. Cut across it,
-  // past the hoard, to set up a single long throw over the next lip.
-  deck('Basalt tongue', 54.4, 67.25, 49, -.65, 14.8);
-  row('Fishers’ supplies', 62.5, 49, -.6, 3);
-  stripe(67.25, 49, 1.9, 9.4);
-  spring('Across the mist', 71.6, 46.6, 3.2, 10.8, 8.7, 33);
-  trail([28, 64.9], [31, 64.9], [34.1, 62.6], [37.1, 70.5, -2.8], [40, 75.9, -5.4], [43, 70, -6.3], [45.6, 54.9, -6.7],
-    [48.6, 65, -4.2], [51.5, 70, -1.6], [54.5, 65, -.8], [57.4, 50, -.65], [65, 49.9, .6], [68, 49.9, 2.7],
-    [70, 49.3, 3], [73, 58.9, 3.1], [76.4, 63.8, 3.2], [80, 61.4, 2.7], [83, 48.9, 2.45], [86, 37.9, 2.45]);
-  deck('A shingle beach', 79.2, 101, 37, 2.45, 10);
-  lane(90, 37);
-  water(92, 149, 29, 90);
-  foe('Landing patrol', 'grunt', 92.5, 37, 2.4, 1.5, 2.2, { wake: 13 });
-  row('The pins', 96.4, 37, 2.45, 3);
-  stripe(101, 37, 2.45, 10, C.orange);
-  crumble('Loose shale', 106.25, 37, .2, 5.8, 5.1, .8);
-  crumble('Last bit of shale', 114.45, 37, -3.35, 5.8, 5.4, .8);
-  breach('A flash in the rapids', 110.4, 37.75, 29, -1.6, 5.8, { wake: 15, phase: 1.6 });
-  deck('Far spit', 120, 129, 37, -3, 7);
-  trail([100, 37.9, 1.6], [102.5, 39.8, .75], [106.3, 37.9, .2], [110.4, 40, -1.6], [114.45, 37.9, -3.35],
-    [118.5, 39.9, -3.2], [122, 37.9, -3]);
-  stack('Last deposits', 124.55, 37, -3.1);
-
-  scene(18, 'Birds of a feather');
-  deck('The high country', 129, 142, 37, 0, 9.5);
-  lane(132, 37);
-  k.forkShot(120, 152, 37, 5.5, 17, 10);
-  cp(132, 37);
-  stripe(142, 37, 0, 9.5);
-  water(149, 164, 17, 92);
-  water(164, 180, 10, 92);
-  water(180, 228, 0, 92);
-  spring('Skim or soar', 146, 34.6, 0, 10.5, 8, 32);
-  // High ledges to the left. Their dive lands in the same place as
-  // the running herd to the right. Nothing on the low path is counted.
-  ledge('Nest · back to the sun', 153.25, 168.5, 54.3, -7.2, 6.4);
-  row('Nest · down the back', 161, 54.3, -7.2, 4);
-  stripe(168.5, 54.3, -7.2, 6.4, C.orange);
-  ledge('Nest · the leap of faith', 171.6, 179.1, 53.4, -6.2, 7);
-  stack('Nest · the last egg', 175.65, 53.4, -6.2, 3, 'life');
-  stripe(179.1, 53.4, -6.2, 7);
-  spring('Nest · tip of the wing', 182.3, 50.8, -6.2, 7.4, 6.4, 18);
-  spring('Skim · lead back', 156.8, 25, 6.3, 9.65, 11, 34);
-  spring('Skim · head downstream', 172.6, 20, 5.25, 9.65, 12.6, 33, { axis: 'y', amp: 1.5, speed: 1.65 });
-  foe('Low over the spray', 'airlane', 165, 42.1, 6.1, 1.65, 1.32, { wake: 20, aloft: true });
-  spring('All together again', 190, 12, -1.6, 13.8, 17.6, 39);
-  trail([138, 37.9], [141, 37.9], [144, 35.5], [146, 44.5, 1.35], [150, 50.8, 4.45], [154, 45.4, 5.95], [157, 25.9, 6.3],
-    [160, 36.8, 6.2], [164.2, 42.8, 6], [169, 40.8, 5.55], [172.6, 20.9, 5.2], [176, 32, 3],
-    [179.6, 37, -.3], [183.2, 31, -1.3], [188, 13, -1.6],
-    [146.5, 46, -2.65], [150, 55, -5.3], [154, 59.5, -7], [157.6, 55.2, -7.2], [166.8, 55.2, -7.1],
-    [170, 57.2, -6.7], [174, 54.3, -6.2], [178.3, 54.3, -6.2], [181, 51.7, -6.2], [184, 55, -4.1], [187, 54, -2.55], [189, 42, -2.2], [191, 26, -1.95],
-    [192, 27, -1.25], [196, 34.6, -.55], [200, 35, -.25], [204, 23.5], [206, 10]);
-  deck('The watering hole', 199, 230, 8, 0, 12);
-  lane(210, 8);
-  foe('Court of the king', 'grunt', 217, 8, .5, 1.6, 2.3, { wake: 10 });
-  cache('Nest on dry land', 223.5, 8, 0);
-  lane(237, 8);
-
-  scene(19, 'Racing the flock');
-  deck('The runway', 230, 246, 8, 0, 9);
-  cp(232, 8);
-  row('On the wing', 239, 8, 0, 3);
-  stripe(246, 8, 0, 9);
-  water(228, 254, -3, 100);
-  water(254, 273, -11, 100);
-  water(273, 292, -20, 100);
-  water(292, 304, -28, 100);
-  water(304, 368, -39, 100);
-  // A single broad arc across the valley. The moving receivers drift
-  // WITH the river. Success means easing the turn as it comes round.
-  spring('The flock · take off', 250, 5.6, 0, 9.4, 8, 30);
-  spring('The flock · outer bank', 260.4, 1, 6, 7.9, 8.3, 33, { axis: 'z', amp: 1.32, speed: 1.96 });
-  spring('The flock · far bend', 275.25, -5.4, 9.8, 8.8, 10.6, 37);
-  spring('The flock · sweep back', 291.5, -14, 5, 10.5, 12.2, 37, { axis: 'y', amp: 1.74, speed: 1.55, phase: .1 });
-  trail([244, 8.9], [248, 6.5], [251, 13.8, 2.9], [254.4, 19.75, 5.1], [257.5, 14.6, 5.5], [260.4, 1.9, 6],
-    [263.3, 11.2, 7.4], [267.8, 18, 9.1], [271, 14.9, 9.6], [274, 2.7, 9.7], [275.2, -4.5, 9.8],
-    [279, 8.75, 7.2], [283, 15.8, 5.7], [287, 11.8, 5.45], [290, -2.5, 5], [291.5, -13, 5],
-    [295, -1, 4.1], [299, 6.7, 3.6], [303, 7.1, 3.5], [306, -1.2, 3.45], [309, -16, 3.4], [312, -27.1, 3.45]);
-  foe('The first bird', 'airlane', 268, 17.5, 9, 2.45, 2.05, { wake: 13, aloft: true });
-  foe('Guarding the spit', 'airlane', 300, 6.9, 3.65, 2.3, 2.05, { wake: 16, aloft: true });
-  deck('The island', 306.1, 329, -28, 3.45, 10);
-  lane(314, -28);
-  cache('The last nest', 322, -28, 3.45);
-  stripe(329, -28, 3.45, 10, C.orange);
-  deck('Between streams', 332.1, 337.6, -27.1, .9, 5.6);
-  stripe(337.6, -27.1, .9, 5.6, C.orange);
-  crumble('One last loose step', 343.3, -27.1, -2.1, 5.8, 5.6, .75);
-  breach('Against the tide', 347.5, -26.45, -39, -1.9, 5.8, { wake: 14.5, phase: 1.4 });
-  deck('The sun deck', 349, 360, -28, -1.5, 8.5);
-  stack('Beyond the fish', 354.4, -28, -1.9, 3);
-  trail([327, -27.1, 2.2], [330.55, -25, 1.25], [334.8, -26.2, .9], [339, -24.2, -.7], [343.3, -26.2, -2.1],
-    [347.5, -24.1, -2], [350.4, -27.1, -1.9]);
-
-  scene(20, 'Through the sun');
-  deck('Last light', 360, 379, -28, 0, 10);
-  lane(365, -28);
-  cp(363, -28);
-  foe('The sentry', 'grunt', 371, -28, 0, 2, 2.25, { wake: 13 });
-  cache('One for the road', 374, -28);
-  stripe(379, -28, 0, 10);
-  water(368, 389, -41, 116);
-  water(389, 406, -51, 116);
-  water(406, 429, -63, 116);
-  water(429, 446, -74, 116);
-  water(446, 547, -99, 116);
-  spring('Last light · cast off', 384, -30.4, 0, 11, 10, 36);
-  spring('Last light · outward', 396, -40, -7.3, 9.5, 12, 38);
-  spring('Last light · pass the sun', 412.3, -50, 1.9, 10.6, 13.6, 32);
-  // After the last arc there is dry land to stop on. The warm circle
-  // below is a reflection, not a spring. Even a slow step ends in water.
-  deck('The diving rock', 420.4, 447, -44.5, 0, 14);
-  lane(431, -44.5);
-  k.forkShot(429, 475, -66, 1.2, 17.5, 80, 'Look into the sun pool');
-  stripe(447, -44.5, 0, 14, C.foam, 1.1);
-  trail([378, -27.1], [381, -29.5], [384, -18.8, -2.5], [389, -10.3, -5.65], [392, -14, -6.7],
-    [395, -29, -7.2], [396, -39.1, -7.3], [399, -25, -4.55], [403, -18.8, -1], [406, -18.2, .45],
-    [409, -24.4, 1.4], [412, -44, 1.85], [413, -49.1, 1.9], [416, -36.5, 1.1], [419, -34.4, .6], [423, -39, .25],
-    [428, -43.6], [433, -43.6], [440, -43.6], [445, -43.6], [449, -47], [451, -53], [453, -65], [455, -79]);
-  k.pool('The sun pool', 445.9, 487, -86.8, 41);
-  k.beach('Trail out of the sun', 474, 487, -90.75, -86, 40);
-  trail([457, -86.25], [461, -86.25], [465, -86.25], [469, -86.25], [473, -86.25],
-    [477, -86.25], [481, -86.25], [485, -85.85], [488, -85.1]);
-  deck('Home bank', 487, 500, -86, 0, 17);
-  lane(481, -86);
-  row('Touchdown', 493, -86, 0, 4);
-  deck('The last crossing', 500, 524, -86, 0, 10);
-  box('Clear the sluice', 504, -86, 0, 'nitrobang');
-  trail([495, -85.1], [499, -85.1], [509, -85.1], [512, -85.1], [515, -85.1]);
-  add('gate', 'Sunset Safari', 518, -86);
-  lane(524, -86);
+  rideHome(k);
+  sunback(k);
+  tusks(k);
 }

@@ -18,6 +18,13 @@ try {
     check(outdated(await kept(entry, plain)), `${entry.name}: an edit of the layout before it moves aside`);
     check(!outdated(await kept(entry, data)) && !outdated(await kept(entry, half)), `${entry.name}: an edit of the present layout stays, even with half of it deleted`);
   }
+  const safari = await loadGreyboxLevel('sunset-safari-greybox');
+  const banks = { ...safari.entry.data, groups: safari.entry.data.groups.map(group =>
+    group.id === 1 ? { ...group, nm: '01 · The watering hole' } : group) };
+  check(safari.outdated(await kept(safari.entry, banks)), 'Sunset Safari keeps old riverbank edits separately');
+  const renamed = { ...safari.entry.data, groups: safari.entry.data.groups.map(group =>
+    group.id === 1 ? { ...group, nm: 'Ford' } : group) };
+  check(!safari.outdated(await kept(safari.entry, renamed)), 'Sunset Safari allows renaming the opening group');
   const motu = await loadGreyboxLevel('motu-beach-invitational-greybox'), before = { ...motu.entry.data, groups: motu.entry.data.groups.filter(group => group.nm !== 'Coast') };
   check(motu.outdated(await kept(motu.entry, before)), `${motu.entry.name}: an edit of the park from before the town stood round it moves aside`);
   const { entry, outdated } = await loadGreyboxLevel('beach-street-greybox');

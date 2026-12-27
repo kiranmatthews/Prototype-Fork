@@ -4,16 +4,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { layout } from './kit.mjs';
-import { bluffs } from './bluffs.mjs';
-import { race } from './race.mjs';
-import { markings, movingFaces } from './markings.mjs';
-import { landmarks } from './landmarks.mjs';
-import { valley, galleries } from './valley.mjs';
-import { falls } from './falls.mjs';
-import { mill } from './mill.mjs';
-import { banks } from './banks.mjs';
-import { crossings } from './river.mjs';
+import { course } from './course.mjs';
+
 const published = fileURLToPath(new URL('../../src/levels/sunset-safari-greybox.json', import.meta.url));
 const mark = new URL('./built.sha256', import.meta.url);
 const hash = data => createHash('sha256').update(data).digest('hex');
@@ -23,19 +15,7 @@ if (file === published && existsSync(file) &&
   throw Error('The grey box was edited. Edit the level JSON directly or supply a separate output path.');
 }
 
-const k = layout();
-Object.assign(k, crossings(k));
-banks(k);
-bluffs(k);
-race(k);
-mill(k);
-falls(k);
-markings(k);
-movingFaces(k);
-valley(k);
-galleries(k);
-landmarks(k);
-const { components, groups, ...head } = k.finish();
+const { components, groups, ...head } = course();
 const lines = items => items.map(c => '    ' + JSON.stringify(c)).join(',\n');
 const data = JSON.stringify(head, null, 2).slice(0, -2) + ',\n  "groups": [\n' + lines(groups) +
   '\n  ],\n  "components": [\n' + lines(components) + '\n  ]\n}\n';

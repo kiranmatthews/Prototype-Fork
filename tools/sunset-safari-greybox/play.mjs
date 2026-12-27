@@ -1,25 +1,30 @@
 // Run the published data through the real Level and Player. See docs/SUNSET_SAFARI_GREYBOX.md.
-// node tools/sunset-safari-greybox/play.mjs [--all] [--early=0.65] [--from=1] [--to=20] [--delay=0]
+// node tools/sunset-safari-greybox/play.mjs [--all] [--rail=horn|whisker|left|right] [--early=0.52] [--from=1] [--to=23] [--delay=0]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
-import { respond, ride, willowmill } from './ride.mjs';
+import { driver, respond } from './driver.mjs';
+import { checkpoints, route, railRoute, willowmill } from './ride.mjs';
+import { sightlines } from './survey.mjs';
 
 const { values: args } = parseArgs({
   options: {
-    all: { type: 'boolean' }, early: { type: 'string' },
+    all: { type: 'boolean' }, rail: { type: 'string' }, early: { type: 'string' },
     from: { type: 'string' }, to: { type: 'string' }, delay: { type: 'string' },
   }
 });
-const from = Number(args.from ?? 1), to = Number(args.to ?? 20), delay = Number(args.delay ?? 0);
-assert(Number.isInteger(from) && Number.isInteger(to) && 1 <= from && from <= to && to <= 20);
+const rail = args.rail === undefined ? null : railRoute(args.rail);
+assert(!rail || (!args.all && !args.from && !args.to), 'Use --rail on its own');
+const from = rail?.stretch ?? Number(args.from ?? 1), to = rail?.stretch ?? Number(args.to ?? checkpoints.length + 1);
+const delay = Number(args.delay ?? 0);
+assert(Number.isInteger(from) && Number.isInteger(to) && 1 <= from && from <= to && to <= checkpoints.length + 1);
 assert(Number.isInteger(delay) && delay >= 0 && delay <= 3600);
-const early = Number(args.early ?? .65);
+const early = Number(args.early ?? .52);
 assert(Number.isFinite(early) && early >= 0 && early <= 2);
 const id = 'sunset-safari-greybox';
 const data = JSON.parse(readFileSync(new URL('../../src/levels/sunset-safari-greybox-bonus.json', import.meta.url)));
-const bonus = !!args.all && from <= 12 && to >= 12;
+const bonus = !!args.all && from <= 7 && to >= 7;
 
 // The headless DOM has no URLs for the decorative sculpts. Collapse identical
 // 404 warnings from the fallback crates. Preserve every other diagnostic.
@@ -32,7 +37,10 @@ console.warn = (message, ...details) => {
   } else warn(message, ...details);
 };
 
-await withSkateRuntime(async ({ server, scene, Level, level: room, player: p, CONST }) => {
+await withSkateRuntime(async ({ THREE, server, scene, Level, level: room, player: p, CONST }) => {
+  const rig = await server.ssrLoadModule('/src/cameraRig.ts');
+  const shots = await server.ssrLoadModule('/src/cameraViews.ts');
+  const { LaunchCamera } = await server.ssrLoadModule('/src/launchCamera.ts');
   const { loadGreyboxLevel } = await server.ssrLoadModule('/src/greyboxLevels.ts');
   const { registerBonusLevel, resolveBonusLevel } = await server.ssrLoadModule('/src/levels/themed-bonuses.ts');
   const { entry, bonus: linked } = await loadGreyboxLevel(id);
@@ -40,19 +48,45 @@ await withSkateRuntime(async ({ server, scene, Level, level: room, player: p, CO
   assert.deepEqual(resolveBonusLevel(id), data);
   room.setActive(false);
   const course = new Level(scene, entry);
+  const camera = sightlines(THREE, rig, shots, LaunchCamera, entry.data, course);
+  const labels = entry.data.components.filter(c => c.t === 'checkpoint').map(c => c.nm.split(' · ')[1]);
   // Restore the baseline the animation clips would write each frame in a browser.
   const hips = p.animationRig?.jointsById.get('hips')?.node, rest = hips?.position.clone();
   const dt = CONST.fixedStep;
-  let frames = 0, bonusDone = false, paddle = 0, swim = 0;
+  let frames = 0, bonusDone = false, paddle = 0, swim = 0, grinding = 0;
   const seconds = () => (frames * dt).toFixed(2) + 's';
   const mark = (n, title) => console.log(seconds(), String(n).padStart(2, '0'), title, p.cratesBroken + p.bonusCrates);
   const buttons = ['jump', 'spin', 'grind', 'grab', 'transfer'];
 
-  function play(level, route) {
+  function* run() {
+    const pilot = driver(p, course, rail ?? route(from, to, args.all, early), checkpoints[from - 2] ?? 0);
+    for (let i = 0; i < delay; i++) yield {};
+    let next = from, best = -Infinity, moved = 0, roots;
+    for (let frame = 0; frame < 60 * 600; frame++) {
+      const track = pilot.record();
+      if (track.s > best + .25) { best = track.s; moved = frame; }
+      assert(frame - moved < 360, 'Stuck at ' + track.s.toFixed(1));
+      if (frame % 4 === 0) camera.sample(p.pos, track.s, 4 * dt, p.launchCameraPresentation);
+      if (next <= checkpoints.length && track.s >= checkpoints[next - 1] + 1.1) {
+        mark(next, labels[next - 1]);
+        if (next === 17) roots = camera.turn;
+        if (next === 19 && roots !== undefined) {
+          const spiral = Math.round(camera.turn - roots);
+          assert(Math.abs(spiral - 360) < 18, 'Lost the turn around the baobab at ' + spiral + ' degrees');
+        }
+        assert(course.checkpoints[next - 1].active, 'Missed checkpoint ' + next);
+        if (next++ === to) return;
+      }
+      yield pilot.next(track);
+    }
+    throw Error('Run stalled at ' + pilot.record().s.toFixed(1));
+  }
+
+  function play(level, moves) {
     const mind = {};
     let previous = {};
-    for (const want of route) {
-      const w = respond(p, level, want, mind);
+    for (const want of moves) {
+      const w = level === course ? want : respond(p, level, want, mind);
       const input = makeInput({ moveX: w.x ?? 0, moveY: w.y ?? 0 });
       for (const k of buttons) {
         input[k + 'Held'] = !!w[k];
@@ -67,6 +101,7 @@ await withSkateRuntime(async ({ server, scene, Level, level: room, player: p, CO
       p.flushLevelCrateRewards(level);
       p.commitRenderStep(level);
       frames++;
+      if (p.state === 'grind') grinding++;
       if (p.paddleboarding) paddle++;
       else if (p.swimming) swim++;
       assert(!p.isBailing && p.state !== 'dead' && p.state !== 'gameover',
@@ -122,31 +157,42 @@ await withSkateRuntime(async ({ server, scene, Level, level: room, player: p, CO
     p.endlessDeaths = true;
     p.setCampaignRelics({ crystal: false, gem: false, combo: false });
     p.respawn(course, true);
-    assert.equal(course.checkpoints.length, 19);
+    assert.equal(course.checkpoints.length, checkpoints.length);
     assert.equal(course.bonusCrateTotal, room.totalCrates);
     for (let i = 1; i < from; i++) assert(p.warpCheckpoint(course, 1));
     if (from > 1) p.respawn(course);
-    play(course, settle(ride(p, course, { ...args, from, to, delay, early, bonus, mark })));
+    if (from === 7) assert(p.freeSkate, 'Lost the board on a Giraffe Gate retry');
+    play(course, run());
     assert.equal(bonusDone, bonus);
-    // A checkpoint skip can put the player past an approach trigger. The
-    // shelf is solid even when hidden, so surviving alone can't catch it.
-    const rivers = course.setPieces.bodies.filter(b => b.mesh.name === 'The receding river');
-    for (const section of [11, 12]) {
-      if (from <= section && section <= to) {
-        assert.equal(rivers[section - 11]?.phase, 'done', 'River still covers section ' + section);
-      }
+    if (rail) {
+      assert(grinding > (rail.stretch === 23 ? 75 : 135), 'Missed the grind');
+      if (rail.stretch === 23) assert(paddle > 10, 'Missed the pool');
     }
-    if (to === 20) assert.equal(p.state, 'finished', 'Missed the finish gate');
-    if (from === 1 && to === 20) {
+    if (from <= 14 && to >= 14) {
+      const river = course.setPieces.bodies.find(b => b.mesh.name === 'Draining the bend');
+      assert.equal(river?.phase, 'done', 'Flood still covers the heel');
+    }
+    if (to > checkpoints.length) assert.equal(p.state, 'finished', 'Missed the finish gate');
+    console.log('Camera rotation', Math.round(camera.degrees), 'degrees, peak yaw and pitch',
+      Math.round(camera.peakYaw), Math.round(camera.peakPitch), 'degrees/s');
+    assert.deepEqual(camera.gaps.slice(0, 4), [], 'Camera jumped');
+    assert.deepEqual(camera.frame.slice(0, 4), [], 'Lost the player');
+    assert.deepEqual(camera.blocked.slice(0, 4), [], 'Static mesh hides the player');
+    if (from === 1 && to > checkpoints.length) {
       assert(paddle > 30 && swim > 30, 'Expected both swimming and paddleboarding');
+      assert(camera.degrees > 1800, 'Lost the bends in the steering lane');
       assert(course.checkpoints.every(c => c.active), 'Missed a checkpoint');
       assert.equal(p.hasCrystal, !!args.all);
-      if (args.all) assert.equal(p.cratesBroken + p.bonusCrates, course.totalCrates, 'Left a box behind');
-      else assert(p.cratesBroken < course.totalCrates - course.bonusCrateTotal);
+      if (args.all) {
+        const live = course.crates.filter(c => c.alive && !c.metal && !c.metalBounce && !c.bang && !c.nitroBang);
+        const left = live.map(c => c.mesh.position.toArray().map(n => n.toFixed(1)).join(', '));
+        assert.equal(p.cratesBroken + p.bonusCrates, course.totalCrates, 'Left boxes at ' + left.join(' / '));
+      } else assert(p.cratesBroken < course.totalCrates - course.bonusCrateTotal);
     }
     console.log('PASS', seconds(), p.state, p.cratesBroken, '+', p.bonusCrates, 'of', course.totalCrates,
       'boxes, crystal', p.hasCrystal);
   } finally {
+    camera.dispose();
     course.dispose();
   }
 }, { levelEntry: { id: 'bonus:' + id, name: data.name, data } }).finally(() => { console.warn = warn; });

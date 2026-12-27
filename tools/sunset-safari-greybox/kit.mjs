@@ -1,7 +1,29 @@
-// Metres along a reach, height of the feet, offset to the right.
-// The only things shared with Ripcord are the offline mesh primitives and colour packing.
-import { Body, slim, shade, rad } from '../ripcord-river-greybox/kit.mjs';
-export { Body, shade, rad };
+// Coordinates are [distance along the route, feet height, metres right].
+// Crossings use the same XZ at different heights.
+import { Body, Plan, slim, shade, rad, lerp, hash } from '../ripcord-river-greybox/kit.mjs';
+export { Body, shade, rad, hash, lerp };
+
+// Degrees clockwise from -Z. Ease into each bend except on the two
+// wheel rims, where the camera follows an exact circle.
+export const turns = [
+  [26, -26], [41, 57], [24, -31], [29, -9], [30, 9],
+  [76, -62], [11, -4], [18, 0], [7, 4], [19, -10],
+  [94, 129], [60, -57], [25, 12], [36, -24], [29, 12],
+  [110, 91], [78, -49], [69, 48], [39, -55], [48, 110, true],
+  [26, 0], [48, -110, true], [28, 55], [55, -21], [95, 68],
+  [58, -15], [62, 47], [47, 33], [61, -70], [41, 48],
+  [96, 85], [90, -85], [61, 10], [92, 80], [23, -11],
+  [17, 11], [224, 360], [60, 26], [47, -51], [51, 25],
+  [42, 11], [42, -11], [30, -13], [26, 13], [24, 28], [28, -28],
+];
+export function bearing() {
+  const plan = new Plan();
+  for (const [len, turn, circular] of turns) {
+    if (!circular) plan.go(len, turn);
+    else for (let j = 0; j < len * 2; j++) plan.go(.5, turn / (len * 2));
+  }
+  return plan;
+}
 
 export const C = {
   ground: '#f2cb8e', stone: '#d98c59', rim: '#ffe1a3', dark: '#583d51', clay: '#a45546',
@@ -12,49 +34,60 @@ const grid = .96;
 const round = n => Math.round(n * 1000) / 1000;
 
 export function layout() {
-  const components = [], groups = [], waterlines = [];
-  let group, section, startX, startZ, east, number = 0;
-  const reach = (x, z, side = false) => { startX = x; startZ = z; east = side; };
-  const scene = (id, name) => {
+  const plan = bearing();
+  const components = [], groups = [];
+  let group, section, number = 0;
+  const yaw = s => (-plan.at(s).h % 360 + 540) % 360 - 180;
+  const p = (s, y, u = 0) => {
+    const [x, z] = plan.world(s, u);
+    return [x, y, z];
+  };
+  function scene(id, name) {
     section = name;
     group = id;
     groups.push({ id, nm: String(id).padStart(2, '0') + ' · ' + name, editorOnly: true });
-  };
+  }
   const wire = (id, nm) => { groups.push({ id, nm }); return id; };
-  const p = (s, y, u = 0) => east ? [startX + s, y, startZ + u] : [startX + u, y, startZ - s];
-  const size = (w, h, len) => east ? [len, h, w] : [w, h, len];
   function put(part) {
     const c = { grp: group, ...part };
     components.push(c);
     return c;
   }
   function add(t, nm, s, y, u = 0, extra) { return put({ t, nm, p: p(s, y, u), ...extra }); }
-  function emit(body, props) { for (const part of body.emit(props)) put(slim(part)); }
-  function deck(nm, a, b, y, u = 0, w = 6, options = {}) {
-    const { thick = 1.6, color = C.ground, ...props } = options;
-    if (b <= a || w <= 0 || thick <= 0) throw new Error(nm);
-    // Only the floors seen in profile sit behind line walls. A grind on their long edges
-    // would take him through the wall and off the line. Ordinary banks retain their edges.
-    return add('platform', nm, (a + b) / 2, y - thick / 2, u, {
-      s: size(w, thick, b - a), tex: 'solid', color, ...(east && { edgeGrinding: false }), ...props,
-    });
+
+  // Skirts and tops use separate vertices so smoothing the bank cannot
+  // pitch a board down over its edge.
+  function normals({ vertices: v, indices: ix }) {
+    const n = v.map(() => 0);
+    for (let j = 0; j < ix.length; j += 3) {
+      const a = ix[j] * 3, b = ix[j + 1] * 3, c = ix[j + 2] * 3;
+      const x = v[b] - v[a], y = v[b + 1] - v[a + 1], z = v[b + 2] - v[a + 2];
+      const i = v[c] - v[a], l = v[c + 1] - v[a + 1], m = v[c + 2] - v[a + 2];
+      for (const k of [a, b, c]) {
+        n[k] += y * m - z * l; n[k + 1] += z * i - x * m; n[k + 2] += x * l - y * i;
+      }
+    }
+    for (let k = 0; k < n.length; k += 3) {
+      const length = Math.hypot(n[k], n[k + 1], n[k + 2]) || 1;
+      for (let j = 0; j < 3; j++) n[k + j] /= length;
+    }
+    return n;
   }
-  function wall(nm, a, b, y0, y, u, w, color = C.dark, props) {
-    return add('wall', nm, (a + b) / 2, y0, u, { s: size(w, y - y0, b - a), color, tex: 'solid', ...props });
-  }
-  function ledge(nm, a, b, y, u = 0, w = 6, options = {}) {
-    return deck(nm, a, b, y, u, w, { color: C.nest, thick: .85, ...options });
+  function emit(body, props) {
+    for (const part of body.emit(props)) {
+      if (part.smoothCollision) part.normals = normals(part);
+      put(slim(part));
+    }
   }
   function spring(nm, s, y, u, w, len, bounce, movement) {
     return add(movement ? 'mover' : 'trampoline', nm, s, y, u, {
-      s: size(w, .36, len), color: C.orange, tex: 'solid', bounce, amp: 1.25, ...movement,
+      s: [w, .36, len], yaw: yaw(s), color: C.orange, tex: 'solid', bounce, amp: 1.25, ...movement,
     });
   }
   function crumble(nm, s, y, u = 0, w = 5, len = 5, shake = .85) {
-    return add('crumble', nm, s, y, u, { s: size(w, .8, len), shake, speed: 36, color: C.red, tex: 'solid' });
+    return add('crumble', nm, s, y, u, { s: [w, .8, len], yaw: yaw(s), shake, speed: 36, color: C.red, tex: 'solid' });
   }
   function box(nm, s, y, u = 0, kind = 'wood', extra) { return add('crate', nm, s, y, u, { kind, ...extra }); }
-  // A stack makes one target in plan. A file can be run through or ground along.
   function stack(nm, s, y, u = 0, height = 2, kind = 'wood', extra) {
     for (let i = 0; i < height; i++) box(nm, s, y + i * grid, u, i === height - 1 ? kind : 'wood', extra);
   }
@@ -68,71 +101,178 @@ export function layout() {
   function trail(...points) { for (const point of points) fruit(...point); }
   function cp(s, y, u = 0, extra) { return add('checkpoint', 'Checkpoint ' + ++number + ' · ' + section, s, y, u, extra); }
   function foe(nm, foe, s, y, u, range, speed, options) { return add('enemy', nm, s, y, u, { foe, range, speed, ...options }); }
-  function breach(nm, s, height, waterY, u, range, options) {
+  function breach(nm, height, waterY, s, u, range, options) {
     return foe(nm, 'leaper', s, height, u, range, 0, { amp: height - waterY, cycle: 2.8, wake: 14, ...options });
   }
-  function water(a, b, y, span = 78, u = 0) {
-    waterlines.push({ x: startX, z: startZ, east, a, b, y, span, u });
-    // The pit and its solid waterline travel together. A fallen skater can be briefly invulnerable.
-    add('pit', 'River · reset', (a + b) / 2, y, u, { s: size(span, 1, b - a), invisible: true });
-    const surface = new Body('River · surface');
-    surface.box(p((a + b) / 2, y - .22, u), size(span, .4, b - a), 0, C.water);
-    emit(surface, { solid: true, lethal: true, castShadow: false });
+
+  // [station, centre height, left, right, bank (dy/dx)]. Interpolate
+  // across the bend. Weld the top to avoid interior grinds at seams.
+  function ribbon(nm, rows, opts = {}) {
+    const { color = C.ground, side = C.stone, depth = 3.8, base, ds = 3,
+      edges = true, line, openFront = false, ...extra } = opts;
+    const body = new Body(nm), v = [], i = [], skirt = [], faces = [];
+    const sections = [];
+    for (let j = 1; j < rows.length; j++) {
+      const a = rows[j - 1], b = rows[j];
+      if (b[0] <= a[0] || b[3] <= b[2] || a[3] <= a[2]) throw Error(nm);
+      const n = Math.max(1, Math.ceil((b[0] - a[0]) / ds));
+      for (let l = 0; l < n; l++) sections.push([0, 1, 2, 3, 4].map(k => lerp(a[k] ?? 0, b[k] ?? 0, l / n)));
+    }
+    sections.push(rows.at(-1));
+    for (const [s, h, l, r, bank = 0] of sections) {
+      const k = v.length;
+      for (const u of [l, r]) {
+        const y = h + (u - (l + r) / 2) * bank;
+        const point = p(s, y, u);
+        v.push(point);
+        skirt.push(point, p(s, base ?? y - depth, u));
+      }
+      if (k) {
+        i.push(k - 2, k - 1, k + 1, k - 2, k + 1, k);
+        const t = 2 * k;
+        faces.push(t, t + 1, t - 3, t, t - 3, t - 4,
+                   t - 2, t - 1, t + 3, t - 2, t + 3, t + 2);
+      }
+    }
+    const e = skirt.length - 4;
+    if (!openFront) faces.push(0, 1, 3, 0, 3, 2);
+    faces.push(e + 2, e + 3, e + 1, e + 2, e + 1, e);
+    body.add(v, i, color).add(skirt, faces, side);
+    emit(body, { solid: true, edges, grindTopTriangles: i.length / 3, smoothCollision: true, ...extra });
+    if (line) {
+      const paint = new Body(nm + ' · lip');
+      for (const d of [0, 1]) {
+        const mark = (j, t) => v[j + d].map((x, k) => lerp(x, v[j + 1 - d][k], t) + (k === 1 ? .025 : 0));
+        for (let j = 2; j < v.length; j += 2)
+          paint.quad(mark(j - 2, 0), mark(j - 2, .04), mark(j, .04), mark(j, 0), line);
+      }
+      emit(paint, { castShadow: false, doubleSided: true, depthBias: -1 });
+    }
   }
-  // A thin stripe on the ground is read at speed. No collision even on the very edge.
+  function ledge(nm, a, b, y, u = 0, w = 6, opts = {}) {
+    ribbon(nm, [[a, y, u - w / 2, u + w / 2], [b, y, u - w / 2, u + w / 2]], opts);
+  }
+  function step(nm, s, y, u, w, len, opts = {}) {
+    const { color = C.ground, side = C.stone, depth = 3.6, sides = 10,
+      edges = false, ...props } = opts;
+    const body = new Body(nm), a = rad(yaw(s)), [x, , z] = p(s, y, u);
+    const ring = (h, t) => Array.from({ length: sides }, (_, j) => {
+      const v = Math.PI * 2 * j / sides;
+      const b = .5 * t * w * Math.cos(v), d = .5 * t * len * Math.sin(v);
+      return [x + b * Math.cos(a) - d * Math.sin(a), h, z - b * Math.sin(a) - d * Math.cos(a)];
+    });
+    const cap = ring(y, 1), lip = ring(y - .49, 1.03), bottom = ring(y - depth, .8);
+    const idx = [], walls = [];
+    for (let j = 1; j < sides - 1; j++) idx.push(0, j, j + 1);
+    for (let j = 0; j < sides; j++) {
+      const k = (j + 1) % sides;
+      walls.push(j, j + sides, k + sides, j, k + sides, k);
+    }
+    body.add(cap, idx, color).add([...cap, ...lip], walls, shade(color, -.16)).add([...lip, ...bottom], walls, side);
+    emit(body, { solid: true, edges, grindTopTriangles: sides - 2, ...props });
+  }
+  function rail(nm, points, color = C.gold) {
+    const q = points.map(t => p(...t)), [x, y, z] = q[0];
+    const pts = q.map(([a, b, c]) => [a - x, c - z, 0, b - y]);
+    put({ t: 'rail', nm, p: q[0], pts, tex: 'solid', color });
+  }
+  function glide(nm, s, y, u, w, len, dx, dy, dz, speed = 1, phase = 0, opts = {}) {
+    const axis = dx ? 'x' : dy ? 'y' : 'z';
+    return add('mover', nm, s, y, u, { s: [w, .85, len], yaw: yaw(s), axis, amp: dx || dy || dz, speed, phase,
+      tex: 'solid', color: C.gold, edgeGrinding: false, ...opts });
+  }
+
+  // Give shallow water a bed rising continuously through the exit.
+  function pool(nm, rows, y, exit, top) {
+    const sheet = new Body(nm), foam = new Body(nm + ' · waterline');
+    for (let j = 1; j < rows.length; j++) {
+      const a = rows[j - 1], b = rows[j];
+      const at = ([s, l, r], f, dy = 0) => p(s, y + dy, lerp(l, r, f));
+      sheet.quad(at(a, 0), at(a, 1), at(b, 1), at(b, 0), '#3ed6cb');
+      for (const u of [.045, .93])
+        foam.quad(at(a, u, .055), at(a, u + .012, .055), at(b, u + .018, .055), at(b, u, .055), C.foam);
+    }
+    emit(sheet, { materialStyle: 'water', swimDepth: 5, doubleSided: true, castShadow: false, opacity: .79 });
+    emit(foam, { castShadow: false, doubleSided: true });
+    const end = rows.at(-1)[0], low = y - 3.85;
+    ribbon(nm + ' · ford', rows.map(([s, l, r, bed]) => [
+      s, bed ?? lerp(low, top, Math.max(0, (s - exit) / (end - exit))), l - .18, r + .18
+    ]), { color: '#409d9d', side: C.water, depth: 1.3, edges: false });
+  }
+  function water(a, b, y, span = 64) {
+    // A pit backs up the sheet for momentarily invulnerable players.
+    const count = Math.ceil((b - a) / 22);
+    for (let j = 0; j < count; j++)
+      add('pit', 'River · reset', lerp(a, b, (j + .5) / count), y, 0, { s: [span, 1, span], invisible: true });
+    const body = new Body('Deep channel'), banks = new Body('Cut banks');
+    const n = Math.ceil((b - a) / 5);
+    for (let j = 0; j < n; j++) {
+      const x = lerp(a, b, j / n), z = lerp(a, b, (j + 1) / n);
+      const at = (s, d, h = y - .02) => p(s, h, d * span / 2);
+      body.quad(at(x, -1), at(x, 1), at(z, 1), at(z, -1), C.water);
+      for (const side of [-1, 1]) {
+        const d = s => side * (1.25 + .13 * Math.sin(s / 24 + side * 2));
+        const q = s => at(s, d(s), y + .24);
+        banks.quad(at(x, side), at(z, side), q(z), q(x), C.leaf);
+        banks.quad(q(x), q(z), at(z, d(z) + side * .12, -14), at(x, d(x) + side * .12, -14), C.clay);
+      }
+      if (!j || j === n - 1) {
+        const s = j ? b : a;
+        banks.quad(at(s, -1.4), at(s, 1.4), at(s, 1.4, -14), at(s, -1.4, -14), C.falls);
+      }
+    }
+    emit(body, { solid: true, lethal: true, castShadow: false });
+    emit(banks, { doubleSided: true, castShadow: false });
+  }
   function stripe(s, y, u, w, color = C.rim, d = .45) {
     const at = (a, b) => p(s + a * d, y + .018, u + b * w / 2);
     emit(new Body('Edge').add([at(0, -1), at(0, 1), at(-1, 1), at(-1, -1)], [0, 2, 1, 0, 3, 2], color),
       { castShadow: false, doubleSided: true, depthBias: -1 });
   }
   function lane(s, y, u = 0, radius = 0) { add('camnode', 'Travel', s, y, u, { radius }); }
-  function profile(a, b, low, high, feather = 12, fov = 21, distance = 50) {
-    const mid = (a + b) / 2, y = (high + low) / 2;
-    add('zone', 'East along the cliff', mid, y, 0, { s: [b - a, 1, 10], dir: 'E', sideOn: true });
-    for (const u of [-1.08, 1.08]) wall('Line wall', a + 1.6, b, low - 12, high + 46, u, .6, C.dark, { invisible: true, containment: true });
-    frame(a, b, low, high, feather, fov, distance);
-  }
-  function frame(a, b, low, high, feather = 12, fov = 21, distance = 50, lead = .32, height = 2.1) {
-    const mid = (a + b) / 2, y = (high + low) / 2;
-    const pitch = rad(8);
-    add('camnode', 'Long lens', mid, y, 0, {
-      s: [b - a, high - low + 120, 2 * feather + 14], cameraView: true, cameraPresentationOnly: true,
-      cameraKeepDistance: true, cameraTelephoto: true, cameraFov: fov, cameraAspect: 16 / 9,
-      cameraTarget: p(mid, y), cameraPosition: p(mid, y + distance * Math.sin(pitch), distance * Math.cos(pitch)),
-      cameraFollowTargetHeight: height, cameraFollowLead: lead, cameraFollowDistance: distance, radius: feather,
-    });
-  }
-  // Show the split or the plunge while there is still ground to stop on.
-  // The heading and controls stay with the river.
-  function forkShot(a, b, y, height, distance, tilt, name = 'Look up to the nest') {
-    const s = (a + b) * .5, turn = rad(tilt);
-    add('camnode', name, s, y, 0, {
+  // Presentation only. Keep the input axes on the course tangent.
+  function shot(nm, a, b, y, height, distance, pitch, fov = 59, feather = 10, vertical = 44, width = 46) {
+    const s = (a + b) / 2, t = rad(pitch), h = rad(-yaw(s));
+    const target = p(s, y + height);
+    add('camnode', nm, s, y, 0, {
       cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true,
-      cameraFollowDistance: distance, cameraFollowTargetHeight: height, cameraFov: 59, cameraAspect: 16 / 9,
-      cameraPosition: p(s - distance * Math.cos(turn), y + height + distance * Math.sin(turn)),
-      cameraTarget: p(s, y + height), s: [50, 85, b - a], radius: 11,
+      cameraFollowDistance: distance, cameraFollowTargetHeight: height, cameraFov: fov, cameraAspect: 16 / 9,
+      cameraPosition: [target[0] - Math.sin(h) * distance * Math.cos(t), target[1] + distance * Math.sin(t),
+        target[2] + Math.cos(h) * distance * Math.cos(t)], cameraTarget: target,
+      yaw: yaw(s), s: [width, vertical, b - a], radius: feather,
     });
+  }
+  function spine(profile) {
+    for (let i = 1; i < profile.length; i++) {
+      const [a, lo] = profile[i - 1], [b, hi] = profile[i];
+      const n = Math.ceil((b - a) / 2.75);
+      for (let j = 0; j < n; j++) lane(lerp(a, b, j / n), lerp(lo, hi, j / n));
+    }
+    lane(...profile.at(-1));
   }
   function finish() {
     const data = {
-      v: 1, name: 'Sunset Safari (Grey Box)', spawn: [0, .12, 0], killY: -160, startWarpPad: false,
+      v: 1, name: 'Sunset Safari (Grey Box)', spawn: [0, .12, 0], killY: -26, startWarpPad: false,
       hugeDropBail: false, sky: 'sunset', jungleStyle: 'greybox', jungleDepthFade: false,
       greyboxColours: true, batchedBlocks: true, keepPlayFog: true,
-      cameraRig: { camDist: 9.6, camHeight: 6.5, camPitch: 22, camFov: 59 }, cameraAirLift: 1, cameraLookAhead: 4,
-      trampolineCamera: { weight: .6, sideTilt: 14 },
+      cameraRig: { camDist: 10.4, camHeight: 6.7, camPitch: 21, camFov: 61 }, cameraAirLift: 1, cameraLookAhead: 8,
+      // Keep the base turn visible during a bounce. A stronger lift loses
+      // the high landing on ascent and unwinds the bend on touchdown.
+      trampolineCamera: { weight: .32, sideTilt: 14 },
       atmosphere: {
-        backdrop: 'fog', fallbackRidges: false, fallbackTop: '#9c7191', fallbackBottom: '#ffcc83',
-        fallbackFog: '#f8b782', fogEnabled: true, fogColor: '#f9ad80', fogNear: 43, fogFar: 220,
+        backdrop: 'fog', fallbackRidges: false, fallbackTop: '#946698', fallbackBottom: '#ffcc83',
+        fallbackFog: '#f8b782', fogEnabled: true, fogColor: '#efa485', fogNear: 53, fogFar: 273,
         ambientSky: '#f5efff', ambientGround: '#bb9293', ambientIntensity: 1.3,
         sunDirection: [-.48, .72, .45], sunColor: '#ffdfb8', sunIntensity: 2.05, fillColor: '#dbe9ff',
         fillIntensity: .57, shadowStrength: .72, drawDistance: 295,
       },
-      medalTimes: { gold: 260, silver: 310, bronze: 390 }, groups, components,
+      medalTimes: { gold: 272, silver: 340, bronze: 445 }, groups, components,
     };
     return JSON.parse(JSON.stringify(data, (_key, v) => typeof v === 'number' ? round(v) : v));
   }
   return {
-    parts: components, waterlines, reach, scene, wire, p, size, add, emit, deck, wall, ledge, spring, crumble, box, stack, row,
-    cache, fruit, trail, cp, foe, breach, water, stripe, lane, frame, forkShot, profile, finish
+    plan, parts: components, scene, wire, p, yaw, add, emit, ledge, spring, crumble,
+    box, stack, row, cache, fruit, trail, cp, foe, breach, water, stripe, shot, spine,
+    ribbon, step, rail, pool, glide, finish,
   };
 }

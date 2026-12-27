@@ -1,105 +1,79 @@
-import { C } from './kit.mjs';
+import { Body, C } from './kit.mjs';
 
-// A dry path is faster. For the first two crossings, a miss just puts the
-// player in the pool. The last ledge has a beach to walk back out on.
+// Forty metres above the ford is the way home.
 export function banks(k) {
-  const { reach, scene, add, deck, ledge, wall, stripe, spring, cp, stack, cache, row,
-    trail, foe, breach, water, lane, bar, pool, beach, ferry } = k;
-  reach(0, 0);
-  scene(1, 'The watering hole');
-  lane(-10, 0);
-  deck('Lookout', -6, 13, 0, 0, 10);
-  water(-12, 98, -6.5);
-  add('clock', 'Time trial', 4, 0, 3.4);
-  cache('First spin', 7, 0);
-  stripe(13, 0, 0, 10, C.orange);
-  pool('Still water', 12, 45, -.5, 23);
-  ferry('Driftwood', 19.8, -.1, 0, 7.6, 8.6, 'x', 2.1, .85);
-  bar('Heron island', 26.9, 35.4, .42, -2.8, 7.9, -5);
-  cache('Dry feet', 31.2, .42, -2.8);
-  beach('Sand shallows', 35, 45, -4.35, .9, 22);
-  deck('The bathing spot', 45, 58, .9, 0, 15);
-  trail([10, .9], [14, 2.1], [19, 1], [24.9, 2, -.8], [28.8, 1.4, -2.35],
-    [35, 1.7, -2.8], [40, .1, -1.9], [45, 1.8, -.8], [51, 1.8]);
-  // Shorter, deeper and occupied. A jump or an early stroke towards
-  // the far shoal evades the first rush. Watch its outline from shore.
-  pool('Ripple pool', 57, 86, .35, 22);
-  foe('The first wake', 'skimmer', 69, .35, -1.75, 4.1, 2.7, { aloft: true });
-  bar('Heron roost', 61.55, 74.6, 1.3, 5.9, 6.4, -4);
-  row('Out of the reach of the wake', 69.2, 1.3, 5.9, 4);
-  beach('Far shallows', 76, 86, -3.5, .9, 22);
-  trail([53, 1.8, 2], [57, 1.8, 4.6], [61, 3.65, 5.55], [65.8, 2.2, 5.9],
-    [74, 2.2, 5.6], [78, .9, 4.4], [82, .9, 3.25], [87, 1.8, 1.4]);
-  deck('On the opposite bank', 86, 106, .9, 0, 13);
-  stack('Between the prints', 90, .9, 1.2, 3);
+  const { scene, shot, water, ribbon, pool, step, glide, cache, stack, row, cp,
+    trail, stripe, add, p, emit, foe } = k;
+  scene(1, 'The first print');
+  water(-14, 166, -8, 58);
+  shot('Through the legs', -15, 9, 1, 4.75, 15.15, 1.3, 61, 9, 21);
+  // Keep the lens near bank height through the splash, then turn
+  // towards the shallows. The toes and the dry banks run above the shot.
+  shot('Into the first print', 5, 24, -5.5, 6.4, 9.6, 25.75, 61, 4.35, 11);
+  ribbon('Broken rim', [[-10, 0, -7, 9], [-2, 0, -8, 7], [5, 0, -11, 5], [9, 0, -11.5, 6.5]],
+    { base: -9 });
+  stripe(9, 0, .3, 6);
+  pool('Heel pool', [[9, -7, 6.5], [13, -9, 9], [22, -11, 11], [28, -9.5, 10], [39, -6, 8]], -1.45, 28, .4);
+  // The left arc breaks once. Its last slope pitches you inwards.
+  ribbon('High instep', [[8.97, 0, -11.5, -6], [15, .85, -14, -8.1], [21, 1.65, -15, -9]],
+    { line: C.rim, base: -9 });
+  ribbon('Broken heel', [[24.3, 1.7, -14, -9], [30, 1.7, -13, -7.5], [39, .4, -10, -4.2]], { base: -9 });
+  ribbon('Cut bank', [[9, 0, 6.3, 9], [15, .5, 8, 12.8], [22, 1.4, 10.3, 14],
+    [28, 1.3, 9, 15], [39, .4, 7.6, 12]], { base: -9, color: C.stone, side: C.clay });
+  step('Toe · little', 14.8, .8, -2.4, 6.75, 6.8, { depth: 6.8 });
+  step('Toe · middle', 23.6, 1.7, 1.75, 7.8, 7, { depth: 7.7 });
+  step('Toe · long', 33.3, 1.15, 4.3, 6.7, 7.3, { depth: 5 });
+  cache('In the footprint', 23.7, 1.7, 1.75);
+  trail([3, .9, -.45], [7, .9, -1.5], [11.2, 3, -2.25], [15, 1.7, -2.4],
+    [19.3, 4, -.2], [28.4, 4.1, 3], [33.2, 2.05, 4.3], [38.7, 1.3, 3.8]);
+  trail([6.4, .92, -6.4], [12, 1.4, -9.7], [17, 2.1, -11.5],
+    [22.5, 4.5, -11], [27, 2.6, -10.1], [32, 2.32, -8.6]);
+  ribbon('Bar between the prints', [[39, .4, -10, 12], [44, .4, -8, 10], [48, 1.15, -6, 12]], { base: -9 });
+  foe('In from the reeds', 'grunt', 42.3, .4, 3.2, 2.2, 2, { wake: 12 });
 
-  scene(2, 'Flood marks');
-  lane(94, .9);
-  cp(96, .9);
-  water(98, 190, -6.5);
-  // A pulse shows how to leave the ground before the ring reaches you.
-  // The next has room to go around it to the outside of the spit.
-  bar('Mud flat', 105, 131, .9, -.5, 13.5, -8);
-  foe('Drum under the sand', 'pulse', 113, .9, 0, 0, 0);
-  cache('Tucked behind', 123, .9);
-  trail([103, 1.8], [108, 2.1], [111, 3.7], [115, 4.3], [118, 1.8], [127, 1.8]);
-  // The first ordinary throw climbs out of the channel. The second
-  // version at the next checkpoint will have a high exit as well.
-  stripe(130.9, .9, -.5, 6.6);
-  spring('First spout', 134.1, -1.5, 0, 9.4, 6.6, 24.8);
-  bar('Up the bank', 139.1, 161, 4, 1, 12, -8);
-  trail([132, -.6], [134, 4], [137, 8.6], [140, 7.45], [144, 4.9], [148, 4.9, 1]);
-  foe('At the outside edge', 'pulse', 152, 4, .2, 0, 0);
-  stack('Low nest', 155.6, 4, 3.9);
-  // Two fingers of land almost touch. The pool below this one is dark.
-  bar('Heron bill', 159, 176, 4, 3.4, 7.6, -8);
-  stripe(175.8, 4, 3.4, 3.75, C.orange);
-  breach('Whiskers', 177.8, 4.8, -6.5, 1.5, 6.3, { wake: 15, phase: 1.35 });
-  bar('Near reeds', 179, 194.3, 4, -.25, 9.2, -8);
-  trail([158, 4.9, 3.9], [165, 4.9, 3.4], [171, 4.9, 3.3], [175, 5.6, 2.9],
-    [177.8, 6.9, 1.48], [181.2, 4.95, .5], [188, 4.95, 0]);
-  scene(3, 'Split millrace');
-  lane(198, 4);
-  k.forkShot(182, 217, 4, 3.4, 14, 14);
-  water(190, 314, -5, 56, -11);
-  // An underlap outside the bend keeps the upper bank's downward view
-  // over water all the way to the distant bluff at White Falls.
-  water(181, 294, -7.1, 132, 80);
-  deck('The split', 194, 207, 4, 0, 8);
-  cp(197, 4);
-  stripe(207, 4, 0, 8);
-  spring('Choose a bank', 210, 1.6, 0, 8.4, 6, 25);
-  // A miss to the left drops onto a spring. It can be tried again or steered to the right bank.
-  spring('Try the high bank again', 217.5, 1.45, -1.6, 2.8, 7.2, 25);
-  ledge('Nest · high bank', 215.35, 229, 13.3, -5.45, 4.6);
-  cache('Nest · first clutch', 224, 13.3, -5.35);
-  ledge('Nest · across', 232, 237.8, 13.8, -4.6, 4.6);
-  stripe(229, 13.3, -5.35, 4.8, C.orange);
-  ledge('Nest · last branch', 240.7, 248.2, 13.3, -3.75, 4.6);
-  stripe(237.8, 13.8, -4.6, 4.6, C.orange);
-  stack('Nest · the highest egg', 244.4, 13.3, -3.75, 2, 'life');
-  stripe(248.2, 13.3, -3.75, 4.6);
-  trail([211, 8.1, -1.2], [213, 13.2, -2.75], [216, 16.9, -4.4], [219, 15.2, -5.35],
-    [230.5, 16.2, -5], [235, 14.7, -4.6], [239.2, 16.7, -4.2], [248.5, 13, -3.5]);
-  deck('Millrace · fast bank', 215.2, 230, 4, 3, 6.2);
-  spring('Millrace · against the flow', 233.4, 1.6, 4.5, 6.8, 6.8, 23, { axis: 'x', amp: 1.7, speed: 1.23, phase: .3 });
-  deck('Millrace · shoal', 238.2, 247, 4, 2.7, 6);
-  stripe(230, 4, 3, 6.2);
-  trail([204.5, 4.9], [209, 2.6], [211, 7.8, .75], [215, 11.7, 2.25], [219.2, 5.4, 3.1], [225, 4.9, 3.5],
-    [229, 4.9, 4], [234, 4, 4.4], [238, 10, 3.5], [242, 4.3, 2.7]);
-  deck('Where the water meets', 247, 271, 4, 0, 11);
-  stripe(271, 4, 0, 11);
-  foe('Along the bank', 'turtle', 257, 4, 0, .82, 1.8, { yaw: 90, wake: 14 });
-  cache('Beyond the shell', 264, 4);
-  spring('From the bluff to the ledge', 274.6, 1.6, 0, 11.8, 7.2, 26);
-  deck('The lookout', 282, 291, 6, 0, 9);
-  trail([251.6, 4.9, -2.4], [255.2, 6.9, -.5], [261, 4.9], [269.2, 4.9],
-    [273, 2.5], [276, 9.6], [280, 12.5], [283.8, 6.9]);
-  lane(288, 6);
-  // The waterfall stops forward motion. An eastward drop leaves this court behind.
-  deck('Bend below White Falls', 291, 301, 6, 2, 15);
-  wall('The falls', 301, 304.5, -6, 23, .5, 19, C.falls);
-  wall('Near bank', 291, 301, -6, 17, -6.5, 2, C.clay);
-  trail([292, 6.9], [296, 6.9, .2], [296, 6.9, 3.5], [296, 6.9, 7]);
-  add('zone', 'Face the falls', 279, 5, -2.5, { dir: 'S', s: [43, 1, 50] });
+  scene(2, 'A track still filling');
+  shot('Into the second print', 44, 64, -5.05, 6.57, 9.35, 26.5, 61, 5, 12);
+  pool('Rain in the track', [[48, -6, 7], [54, -12, 9], [64, -14, 11], [70, -12, 10], [81, -8, 6]], -.5, 70, 2.1);
+  ribbon('Wet clay', [[48, 1.15, -10, -5.9], [54, 1.15, -15, -11.6], [64, 1.15, -17, -13.6],
+    [70, 1.15, -16, -11.6], [81, 2.1, -11, -7.6]], { base: -9, color: C.stone, side: C.clay });
+  // The high bank dies out. Cut back over the moving toe or drop into the shallows.
+  ribbon('Rind', [[48, 1.15, 6.6, 12], [55.5, 3.7, 8.8, 15.8], [61, 3.7, 9.2, 15.65],
+    [64, 3.7, 7.4, 13.5], [68.5, 3.7, 4.9, 10.5]], { color: C.nest, side: C.leaf, base: -9, line: C.rim });
+  step('Outer toe', 57, 1.5, .5, 8.5, 9.5, { depth: 7 });
+  row('First marks', 57.75, 3.7, 11.95, 3);
+  glide('An unsettled toe', 67.1, 2.2, -1.2, 7.3, 6.5, 2.4, 0, 0, 1.24, -.45);
+  step('Dry toe', 76, 2.75, -3.45, 9.35, 7.4, { depth: 6.6 });
+  stack('Above the wash', 76, 2.75, -4, 2);
+  stripe(48, 1.15, 1.35, 5.8, C.orange, .65);
+  trail([44.5, 1.45, 2.9], [47.2, 2.05, 1.8], [51.2, 4.25, 1.2], [54.4, 2.4, .75],
+    [62.15, 4.6, -.4], [67.1, 3.1, -1.2], [71.7, 5.1, -2.8], [79, 3.65, -3.2]);
+  trail([50.2, 2.65, 9.4], [54.1, 4.1, 11.35], [60, 4.6, 12.3], [64, 4.6, 10.7],
+    [67.2, 4.6, 6.85], [71.45, 7.25, 1.3]);
+  k.box('Silk moth', 61.5, 3.7, 12.65, 'life');
+
+  scene(3, 'Walk between the feet');
+  ribbon('Ankle', [[81, 2.1, -11, 8], [85, 3, -10, 7], [89, 3, -8, 8], [103, 3, -7, 7]], { base: -9 });
+  cp(87.5, 3, -1.4);
+  const scars = new Body('Where the feet fall');
+  for (const [s, d, phase] of [[98, -1, .1], [128, 1, .61]]) {
+    add('crusher', 'Stamp', s, 3, 3.9 * d, { s: [9.4, 18, 6.4], cycle: 3.45, phase, color: C.ledge, tex: 'solid' });
+    for (let j = 0; j < 7; j++)
+      scars.box(p(s - 3.7, 3.018, 3.9 * d + (j - 3) * 1.23), [.62, .025, .86], -32, C.red);
+  }
+  emit(scars, { castShadow: false });
+  step('Ball of the foot', 109.5, 4.45, 3.2, 8, 8.7, { depth: 13 });
+  step('Cross step', 118.8, 3.85, -2, 7.5, 8.25, { depth: 13 });
+  stack('Above the ankle', 109.5, 4.45, 3.2);
+  trail([92, 3.9, 2], [97.8, 3.9, 3.85], [102, 3.9, 4.1], [104.6, 6.1, 3.9],
+    [114.6, 7, .35], [119.6, 4.75, -2], [124, 5.9, -3], [128, 3.9, -3.6], [133, 3.9, -3]);
+  stripe(103, 3, 3.5, 5.4);
+  ribbon('Inside ankle', [[102.9, 2.98, -7, -2], [108, .4, -10, -5], [113, .4, -10, -5.7]],
+    { color: C.nest, side: C.leaf, base: -9 });
+  ribbon('Under the heel', [[116, .8, -10.4, -6], [120, 1.4, -10.5, -6.1], [125, 3, -8.3, -4.4]],
+    { color: C.nest, side: C.leaf, base: -9 });
+  trail([101, 3.9, -4.3], [107, 1.8, -7.1], [111, 1.3, -8], [114.6, 3.6, -8.4], [119.1, 2.1, -8.6]);
+  ribbon('Last footfall', [[124.6, 3, -8.3, 7.9], [134, 3, -7, 8], [141, 4.5, -9.4, 6.2],
+    [150, 4.5, -8.6, 5]], { base: -9 });
+  row('Sun-dried clay', 145, 4.5, -1.6, 4);
+  trail([138.6, 4.9, -2.2], [142.5, 5.4, -1.65], [149, 5.4, -1.55]);
 }

@@ -1,177 +1,111 @@
 import { Body, C, rad } from './kit.mjs';
 
-// Behind the water. The paddles are level movers, not decoration animated
-// over a stationary floor. Only the axle and spokes are scenery.
-function wheel(k, s, y, r, count, rate, b) {
-  const { p, add, emit } = k;
-  const hub = p(s, y - .35, -3.45);
-  const mill = new Body('Wheel · spokes');
-  const pt = (i, d, z) => p(s + d * Math.cos(i), y - .35 + d * Math.sin(i), z);
-  for (let i = 0; i < count; i++) {
-    const angle = i * 360 / count, a = rad(angle);
-    add('mover', b ? 'Casting wheel · net' : 'Lifting wheel · paddle', s, y, 0, {
-      axis: 'z', amp: 0, orbit: [r, r], speed: -rate, phase: a, s: [b ? 5.45 : 5.1, .7, 5.4],
-      edgeGrinding: false, color: b ? C.orange : C.gold, tex: 'solid', ...(b ? { bounce: b } : {}),
+// Each wheel turns out of the approach and into the exit. Stand on the
+// outer rim to ride or jump along the shorter, stationary inside shelves.
+function millstone(k, start, d, top, speed, count) {
+  const { add, p, emit, step, trail } = k;
+  const r = 48 / rad(110), u = d * r, y = top - .95;
+  const centre = p(start, y, u), angle = rad(-k.yaw(start)) + (d > 0 ? Math.PI : 0);
+  const degrees = -speed * 180 / Math.PI;
+  const at = (t, radius, h) => [centre[0] + Math.cos(t) * radius, y + h, centre[2] + Math.sin(t) * radius];
+  const arc = Math.PI * 2 / count;
+  // Size each tread at the pitch circle. Gaps open on the outside edge.
+  const pitch = 2 * (r + (d > 0 ? 1.4 : .5)) * Math.tan(arc / 2);
+  const wheel = new Body('Willowmill · revolving paddles');
+  for (let j = 0; j < count; j++) {
+    const a = angle + j * arc, heading = -a * 180 / Math.PI;
+    add('mover', 'Willowmill · tread ' + (j + 1), start, y, u, {
+      s: [6.8, .67, pitch], axis: 'y', amp: 0, orbit: [r, r], speed, phase: a, spin: degrees, yaw: heading,
+      tex: 'solid', color: j % 2 ? C.gold : '#e3903d', edgeGrinding: false,
+      depthBias: j === count - 1 && count % 2 ? 1 : -(j % 2),
     });
-    mill.box(pt(a, r * .5, -3.45), [r, .52, .72], 0, C.clay, { roll: angle });
-    mill.box(pt(a, r, -3.05), [.87, .87, 1.25], 0, C.dark, { roll: angle });
-    mill.box(pt(a, r, -2.56), [.49, .49, 1], 0, C.rim, { roll: angle });
-    const side = 2 * r * Math.sin(Math.PI / count), mid = a + Math.PI / count;
-    mill.box(pt(mid, r * Math.cos(Math.PI / count), -3.45), [.52, side, .72], 0, C.stone, { roll: angle + 180 / count });
+    wheel.box(at(a, 13.2, -1.62), [23.9, 1.2, 1.7], heading, C.clay);
+    wheel.box(at(a, r, -1.05), [5.7, 1.04, 6.3], heading, C.ledge);
+    wheel.box(at(a, r + 3.48, -1.85), [1.2, 2.72, 6.85], heading, C.stone);
+    const m = a + arc / 2;
+    wheel.box(at(m, 19.8 * Math.cos(arc / 2), -1.4), [1.65, 1.5, 39.6 * Math.sin(arc / 2) + .2],
+      -m * 180 / Math.PI, C.rim);
   }
-  mill.box(hub, [2.3, 2.3, 1.4], 0, C.dark, { roll: 45 });
-  mill.box(p(s, y - .35, -2.7), [1.5, 1.5, .4], 0, C.gold);
-  emit(mill, { origin: hub, turning: { axis: [0, 0, 1], speed: -rate * 180 / Math.PI }, castShadow: false });
+  emit(wheel, { origin: centre, turning: { axis: [0, 1, 0], speed: degrees } });
+  const hub = new Body('Millstone · spindle');
+  const axis = a => [centre[0], a, centre[2]];
+  hub.drum(axis(1), 9.1, 7.9, y - 1, 12, C.clay);
+  hub.drum(axis(y), 10.1, 10.1, 1.65, 12, C.stone);
+  hub.drum(axis(y + 1.65), 8.8, 7, 1.8, 12, C.rim);
+  hub.drum(axis(y + 3.45), 3.55, 2.4, d > 0 ? 7 : 12.6, 8, C.ledge);
+  emit(hub, { solid: true });
+  for (let j = 0; j < 3; j++) {
+    const s = start + 9 + j * 15;
+    step('Reed shelf', s, top + (j === 1 ? 1.55 : .65), d * (j === 1 ? 10.7 : 8.6),
+      7.3, 7, { color: C.nest, side: C.leaf, depth: 2.05, sides: 9 });
+  }
+  for (let j = 1; j < 8; j++) k.fruit(start + j * 6, y + .93);
+  trail([start + 8.6, top + 1.55, d * 8.6], [start + 17, top + 4.2, d * 10.25],
+    [start + 31, top + 4.2, d * 9.8], [start + 39, top + 1.55, d * 8.6]);
 }
 
 export function mill(k) {
-  const { reach, scene, add, deck, wall, stripe, spring, cp, box, stack, cache, row, trail,
-    foe, breach, water, lane, profile, p, emit } = k;
-  reach(394, -787, true);
-  scene(13, 'Willowmill');
-  deck('Past the mill door', 10, 22, 14, 0, 11);
-  for (const d of [-1, 1]) {
-    add('wallpath', 'Splayed entrance', 8, 10, 0, {
-      pts: [[0, d * 5.55], [9.25, d * 1.5], [11.2, d * 1.05], [12.85, d * .965], [14, d * .965]],
-      w: .62, rise: 25, containment: true, invisible: true,
-    });
-  }
-  stripe(22, 14, 0, 6);
-  trail([13, 14.9], [17, 14.9], [21, 14.9], [24, 13.4], [27, 10.9]);
-  lane(19, 14);
-  k.frame(285, 350, 31, 82, 13, 28, 55, .29, 3.8);
-  profile(20, 344, -7, 82, 11, 24, 53);
-  water(20.5, 78, -.5, 42);
-  deck('On the sill', 22, 44, 10);
-  cp(31, 10);
-  cache('Before the wheel', 37, 10);
-  stripe(44, 10, 0, 6, C.orange);
-  wheel(k, 54, 8.5, 6, 5, .68);
-  // An even tread across the crest, with room to ride a paddle all the way over.
-  trail([42, 10.9], [46, 12.85], [49.1, 12.8], [50.7, 14.75], [54, 15.4], [57.3, 14.75], [61, 16.2], [65, 13.5]);
-  deck('The weir', 63.1, 83, 12.6);
-  row('Between wheels', 71, 12.6, 0, 4);
-  stripe(83, 12.6, 0, 6);
-  water(78, 121, 2, 42);
-  spring('Onto the mill', 86.2, 10.2, 0, 5.5, 6.4, 26);
-  wheel(k, 96, 13, 4.9, 5, .78, 26);
-  trail([80, 13.5], [85, 11.1], [87.2, 16.7], [90, 20.45], [93, 19.7],
-    [96, 18.9], [99, 22.5], [102.3, 24.5], [105, 19.7]);
-  deck('Above the mill', 103.45, 127, 18.8);
-  lane(115, 18.8);
-  cache('Above the wheel', 114, 18.8);
+  const { scene, water, ribbon, row, stack, cp, stripe, trail, p, yaw, emit, spring, foe, cache, box } = k;
+  scene(8, 'Willowmill');
+  water(803, 963, 2, 43);
+  ribbon('Forebay', [[782, 14, -10, 9], [793, 14, -9.4, 6.5], [802, 15.8, -6.4, 6.3],
+    [806.5, 15.8, -6, 6]], { base: .45, feetOnly: true });
+  ribbon('Feed channel', [[809.4, 14, -5.9, 5.9], [819.8, 14, -4.45, 4.45]], { depth: .82 });
+  row('Against the grain', 789, 14, -.45, 4);
+  trail([785, 14.9, -.45], [794.5, 15.2], [801, 16.5], [805.5, 16.7], [808.6, 18.6], [813.7, 14.9], [819, 14.9]);
+  stripe(819.8, 14, 0, 8.8);
+  millstone(k, 821, 1, 14, .294, 14);
+  cache('Kingfisher landing', 845, 15.55, 10.7);
+  ribbon('The waist', [[870.1, 14, -5, 5], [877, 14, -6, 6], [886, 16.5, -6, 6], [893.9, 16.5, -5, 5]],
+    { depth: .88, line: C.rim });
+  foe('Mill guard', 'grunt', 874.2, 14, .4, 1.75, 2.3, { wake: 11, yaw: yaw(874.2) });
+  cp(888.7, 16.5);
+  trail([866.2, 15.9], [869.4, 16.4], [872, 14.9], [880, 15.7], [885, 17.15], [892.8, 17.4]);
+  stripe(893.9, 16.5, 0, 9.85);
+  millstone(k, 895, -1, 16.5, -.363, 13);
+  stack('The inside turn', 919, 18.05, -10.7, 3, 'life');
+  ribbon('Tailrace', [[944.2, 16.5, -5.5, 5.5], [952, 16.5, -6.75, 6.75],
+    [963, 18.8, -7.5, 7.5], [980, 18.8, -7, 6.7]], { depth: .85 });
+  trail([940, 17.95], [942.8, 18.7], [946, 17.4], [953, 17.9], [959, 18.9], [964.8, 19.7]);
 
-  scene(14, 'Break the dam');
-  cp(121, 18.8);
-  water(121, 180, 10, 42);
-  deck('Powder store', 127, 157, 18.8);
-  // Stomp the TNT, then leave it. Its fuse clears the two wooden boxes
-  // and trips the yellow ! that fills in the outlines over the spring.
-  const key = k.wire(51, 'Powder store · switch and boxes');
-  box('Powder store · timber', 133.56, 18.8);
-  for (const s of [134.52, 135.48]) box('Powder store · fuse', s, 18.8, 0, 'tnt');
-  box('Powder store · wake the nest', 136.44, 18.8, 0, 'bang', { grp: key });
-  box('Powder store · timber', 137.4, 18.8);
-  trail([127, 19.7], [129.5, 19.7], [131, 21.1], [133, 21.9], [135, 21], [138.4, 23.1], [141.5, 22], [145, 19.7], [148, 19.7]);
-  const gate = new Body('Powder store · floodgate');
-  for (let i = 0; i < 7; i++) gate.box(p(154, 19.35 + i * 1.1), [.67, 1.05, 6.6], 0, i % 3 ? C.stone : C.clay);
-  for (const u of [-2.2, 2.2]) gate.box(p(153.5, 22.3, u), [.4, 8, .34], 0, C.gold);
-  emit(gate, {
-    solid: true,
-    cue: {
-      by: 'runner', zone: [...p(146, 22), 6, 28, 11], delay: .16, shake: .16,
-      to: { move: [0, 14, 0] }, seconds: .71, ease: 'slide', quake: .22, dust: .4,
-    },
-  });
-  stripe(157, 18.8, 0, 6);
-  spring('Above the spill', 160.1, 16.4, 0, 5.45, 6.2, 24);
-  row('The floating nest', 165, 25.1, 0, 3, { grp: key, outline: true });
-  trail([152, 19.7], [156, 19.7], [159, 17.3], [161, 22.4], [168, 23.8], [172, 21.5]);
-  deck('Before the locks', 166.2, 184, 20.6);
-  foe('Watching the locks', 'grunt', 177.4, 20.6, 0, 1.85, 2.6, { wake: 13 });
-  stripe(184, 20.6, 0, 6, C.orange);
-  water(180, 224, 12, 42);
-  // Each lock falls flat ahead of the rider. After opening it stays down.
-  const pivots = new Body('Lock pivots');
-  for (let i = 0; i < 3; i++) {
-    const a = 186.9 + i * 8.2, y = 21.3 + i * .7, lock = new Body('Falling lock ' + (i + 1));
-    for (let j = 0; j < 5; j++) lock.box(p(a + .54 + j * 1.08, y - .45), [1.08, .9, 5.25], 0, j === 4 ? C.orange : C.ground);
-    for (const u of [-1.9, 1.9]) lock.box(p(a + 2.7, y - 1.02, u), [5.4, .27, .56], 0, C.clay);
-    emit(lock, {
-      solid: true, cue: {
-        by: 'runner', zone: [...p(a - 12, y), 7, 40, 14],
-        from: { axis: [0, 0, 1], pivot: p(a + 5.4, y), turn: -86 }, seconds: .78, ease: 'fall', quake: .13, dust: .25
-      }
-    });
-    // Recess the supports behind the far edge of each folding lock.
-    for (const u of [-1.9, 1.9]) {
-      pivots.box(p(a + 4.7, (y + 10) * .5, u), [1.3, y - 12.8, .8], 0, C.ledge);
-      pivots.box(p(a + 5, y - .78, u), [1.8, .66, 1.2], 0, C.clay);
-      pivots.box(p(a + 5.13, y - .7, u), [.68, .68, 1.28], 0, C.gold, { roll: 45 });
+  scene(9, 'Open the sluices');
+  water(963, 1038, 7, 51);
+  cp(963.8, 18.8);
+  const key = k.wire(51, 'Powder and ghost boxes');
+  const [x, y, z] = p(972.4, 18.8, -1.7);
+  // A fuse in a straight file, clear of the outside line.
+  for (const [i, kind] of ['wood', 'tnt', 'tnt', 'bang', 'wood'].entries())
+    k.parts.push({ t: 'crate', nm: 'Powder', p: [x + (i - 2) * .96, y, z], kind, grp: kind === 'bang' ? key : 9 });
+  trail([967.8, 19.7, 2.35], [972, 19.7, 3.7], [976, 19.7, 2.7], [979, 19.7, 1.5]);
+  stripe(980, 18.8, .3, 9, C.orange);
+  spring('Jet below the lock', 983.6, 16.4, .3, 9.5, 7.7, 26);
+  // A level row across the apex. Spin through from the spring.
+  for (const u of [-2.61, -1.65, -.69])
+    box('Flood debris', 989.55, 26.18, u, 'wood', { grp: key, outline: true });
+  ribbon('Locks', [[989.6, 20.6, -7, 6.8], [995, 20.6, -7, 7]], { base: 6 });
+  trail([983.6, 17.3, .3], [985, 22.3], [987.8, 25.1], [991.5, 21.5, .4], [994, 21.5]);
+  // Set the hinge across each local tangent so the lock doors fan
+  // out on the bend. A second player arriving late gets the same walk.
+  const pivots = new Body('Sluice pivots');
+  for (const [i, u] of [-1, .4, 2.3].entries()) {
+    const s = 1000.2 + 8.35 * i, height = 21.45 + .85 * i;
+    const lock = new Body('Falling lock ' + (i + 1)), a = rad(-yaw(s));
+    for (let j = 0; j < 5; j++)
+      lock.box(p(s + (j - 2) * 1.16, height - .45, u), [6.6, .9, 1.21], yaw(s), j === 4 ? C.rim : C.ground);
+    for (const v of [u - 2.55, u + 2.55]) {
+      lock.box(p(s, height - 1, v), [.52, .36, 5.92], yaw(s), C.clay);
+      pivots.drum(p(s + 2.15, 6, v), .85, .6, height - 7.1, 6, C.ledge);
+      pivots.box(p(s + 2.15, height - .85, v), [1.6, 1.23, 1.35], yaw(s), C.gold);
     }
-    trail([a - 1.45, y + 2.3], [a + 2.65, y + .9]);
+    emit(lock, { solid: true, cue: {
+      by: 'runner', zone: [...p(s - 14, height), 17, 34, 17],
+      from: { axis: [Math.cos(a), 0, Math.sin(a)], pivot: p(s + 2.9, height, u), turn: -84 },
+      seconds: .8, ease: 'fall', dust: .18, quake: .09,
+    } });
+    trail([s - 4.35, height + 2.45, u], [s, height + .9, u]);
   }
-  breach('Let loose', 210.1, 23, 12, 0, 4.15, { yaw: 90, wake: 13.5, phase: 1.6 });
-  emit(pivots, { castShadow: false });
-  trail([210.1, 25.5], [213, 24.9]);
-  deck('Inner lock', 211.6, 231, 24);
-  lane(217, 24);
-
-  scene(15, 'The log drive');
-  cp(220, 24);
-  water(224, 254, 15, 42);
-  // Against the current. The belt brings a stack to the player even
-  // when they wait. The millstone rolls down the incline into the wash.
-  add('conveyor', 'Incoming timber', 238.5, 24, 0, { s: [15, .7, 5.9], axis: 'x', speed: -3.3, color: C.leaf });
-  stack('Returned timber', 235, 24, 0, 3);
-  row('Rolling stock', 243, 24, 0, 3);
-  deck('Below the slip', 246, 257, 24);
-  water(254, 292, 19, 42);
-  stripe(248.7, 24, 0, 5.65, C.orange, .72);
-  k.beach('Up the spillway', 257, 284, 24, 37.8, 6, 0, true);
-  const roll = s => p(s, 24 + .51111 * (s - 257));
-  add('stone', 'Loose millstone', 272, 31.67, 0, {
-    pts: [roll(272), roll(257), p(246, 24), p(241, 21, -6), p(238, 16, -11)], radius: .7, speed: 11.5,
-    cue: { by: 'runner', zone: [...p(245.45, 26), 7, 14, 8], delay: .18, quake: .13 },
-  });
-  trail([226, 24.9], [230, 24.9], [235, 24.9], [241, 24.9], [246, 24.9], [248, 25.1], [251.4, 27.15], [254.5, 25.45],
-    [257, 24.9], [261, 26.95], [266, 29.5], [269, 31], [272, 32.55], [278, 35.65], [283, 38.15]);
-  deck('Highest quay', 284, 302, 37.8);
-  lane(289, 37.8);
-
-  scene(16, 'The flood tide');
-  cp(290, 37.8);
-  water(292, 328, 28, 42);
-  cache('Under the fall', 296, 37.8);
-  stripe(302, 37.8, 0, 6, C.orange);
-  // A single fountain now carries the player sideways as well as up.
-  // Its moving crest parts the fall and reveals the way downriver.
-  const bore = k.spout('The great surge', 311, 36.8, 64.8, 0, 6.1, 12, 6.1, 0);
-  Object.assign(bore, { axis: 'z', amp: 0, orbit: [3.6, 14] });
-  trail([302, 38.7], [305.6, 40.4], [310, 39.7], [313, 44.6], [314, 49.6], [314, 54.6],
-    [314, 59.6], [315.5, 64.8], [319.4, 66.4], [323, 65.8], [327, 64.9]);
-  for (const sign of [-1, 1]) {
-    const wash = new Body('The parting fall');
-    for (let j = 0; j < 5; j++) wash.box(p(310 + sign * (1.37 + 2.75 * j), 62, -4.2), [2.76, 28 - j, 1], 0, j % 2 ? C.water : C.falls);
-    wash.box(p(310 + sign * 6.87, 74.5, -3.9), [13.77, 1.2, 1.1], 0, C.foam);
-    emit(wash, {
-      castShadow: false, cue: {
-        by: 'runner', zone: [...p(311, 58), 26, 7, 9],
-        to: { move: [sign * 18, -7, -2] }, seconds: 1.3, ease: 'slide', quake: .09
-      }
-    });
-  }
-  deck('At the crest', 319.85, 344, 64);
-  water(328, 344, 52, 45);
-  foe('Last guard', 'grunt', 331.7, 64, 0, 1.3, 2.15, { wake: 11.8 });
-  cache('Out in the light', 336.8, 64);
-  lane(339, 64);
-  deck('Look down', 344, 356, 64, 0, 11);
-  wall('Look out', 356, 359, 51, 69, .1, 12, C.clay);
-  trail([342, 64.9], [347, 64.9], [350, 64.9], [350, 64.9, -3.5]);
-  reach(744, -787);
-  lane(0, 64);
-  add('zone', 'Over the ridge', 16, 64, 11, { dir: 'S', s: [34, 1, 60] });
-  deck('The last bend', 5.5, 21, 64, 0, 10);
-  water(-10, 28, 52, 44, 16);
+  emit(pivots);
+  ribbon('Last lock', [[1022.5, 24, -2, 7.7], [1030, 24, -5.5, 8], [1040, 22, -8, 7.5]], { base: 6 });
+  trail([1021.25, 26.3, 1.8], [1024, 24.9, 1.7], [1036, 23.7, 1.1]);
+  cache('Last grains', 1029.2, 24, 1.8);
 }

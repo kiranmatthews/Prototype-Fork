@@ -92,11 +92,11 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
     outdated: edit => !edit.components.some(part => /^(Tide Gate|Pillar Ravine|Gate Shrine|Ruined Streets|Net Wall|Rampart|Great Temple|High Causeway|Sea Wall and Home Gate): /.test(part.nm ?? '')),
     load: () => import('./levels/jungle-ruins-greybox').then(module => (
       { level: module.JUNGLE_RUINS_GREYBOX_LEVEL, bonus: module.JUNGLE_RUINS_GREYBOX_BONUS })) },
-  // Sunset Safari still uses Custard Creek's progress key. The replacement layout
-  // is a coloured grey box. Keep edits of the old monochrome copy separately.
+  // Keep edits of both the monochrome port and the straight riverbanks
+  // separately. The crossing over the ford starts with The first print.
   { id: 'sunset-safari-greybox', name: 'Sunset Safari (Grey Box)', parentKey: 'custard-creek',
     bonusName: 'Bonus: Willowmill Cache (Grey Box)',
-    outdated: edit => !edit.greyboxColours,
+    outdated: edit => !edit.greyboxColours || !!edit.groups?.some(group => group.nm === '01 · The watering hole'),
     load: () => import('./levels/sunset-safari-greybox').then(module => (
       { level: module.SUNSET_SAFARI_GREYBOX_LEVEL, bonus: module.SUNSET_SAFARI_GREYBOX_BONUS })) },
   { id: 'waterfall-climb-greybox', name: 'Waterfall Climb (Grey Box)', parentKey: 'waterfall-climb',

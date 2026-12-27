@@ -1,109 +1,94 @@
-import { C } from './kit.mjs';
+import { Body, C } from './kit.mjs';
 
-// The rim of the gorge, seen across the water. The landing for the high
-// crossing comes into view while the player is still on the rising column.
 export function bluffs(k) {
-  const { reach, scene, add, deck, ledge, stripe, spring, cp, stack, cache, row, trail,
-    foe, breach, water, lane, profile, ferry, spout, pool, beach } = k;
-  reach(0, -296, true);
-  scene(4, 'White Falls');
-  // Close down to one line before the one-way drop.
-  deck('Throat', 9.5, 21, 6, 0, 10);
-  for (const side of [-1, 1]) {
-    add('wallpath', 'Throat guide', 7.5, 4, 0, {
-      pts: [[0, side * 5.3], [8.9, side * 1.55], [10.7, side * 1.08], [12.35, side * .965], [13.5, side * .965]],
-      w: .62, rise: 22, containment: true, invisible: true,
-    });
-  }
-  stripe(21, 6, 0, 6);
-  lane(19, 6);
-  // On the runway the eye of the sun should pass BELOW the lives counter
-  // and be in the picture before the player's feet leave the bank.
-  k.frame(214, 348, 2, 65, 10, 33, 63, .575, 6.35);
-  profile(19, 383, -6, 58, 12, 23, 52);
-  water(17, 141, -5.8, 42);
-  deck('The gallery', 21, 44, 1);
-  cp(30, 1);
-  trail([12, 6.9], [16, 6.9], [20, 6.9], [23, 4.4], [26, 1.9]);
-  cache('Ferry fare', 36, 1);
-  // The ferry shuttles past a low fruit line. The pool under it has a
-  // beach. Miss the ferry here and the water delivers you to the same dock.
-  pool('Ferry pool', 43.6, 76.8, .1, 26, -9, true);
-  ferry('First ferry', 59, 1.12, 0, 5.9, 13, 'x', 8.4, 1.1);
-  beach('Landing slip', 67.8, 76.8, -3.9, 1, 7.2, 0, true);
-  trail([43, 1.9], [47, 3.1], [51.5, 2.1], [56, 2.1], [61, 2.1], [65, 2.1], [70, 2.1], [74, 2.1]);
-  deck('The mooring', 76.8, 99, 1);
-  foe('Chase them onto the sand', 'hunter', 87, 1, 0, 4, 2, { wake: 11 });
-  stack('A wall to knock down', 92, 1, 0, 3);
-  stripe(99, 1, 0, 6, C.orange);
-  // Water carries a whole heavy slab. This short stroke lets a normal
-  // jump get across even if the rider leaves a little before the crest.
-  spout('The first blowhole', 105.4, .2, 4.5, 0, 5.7, 7.8, 4.6);
-  trail([97, 1.9], [101, 3.7], [105.4, 5.5], [110, 6.2], [114, 5.6]);
-  deck('Above the blowhole', 111.8, 142, 4.7);
-  cache('On the sunning ledge', 120, 4.7);
+  const { scene, ribbon, stack, cp, trail, cache, step, box, row, crumble, spring,
+    water, p, yaw, add, emit, stripe, foe, glide } = k;
+  scene(4, 'A fork in the tree');
+  water(166, 231, -2, 56);
+  ribbon('Root ball', [[150, 4.5, -8.6, 5], [157, 5.9, -7, 7], [165, 5.9, -6, 9]], { base: -9 });
+  cp(159.5, 5.9, .25);
+  const log = { color: C.rim, side: C.clay, depth: 2.35, line: C.stone };
+  // The left limb rises, crosses the other one on the bend and snaps
+  // off. The low limb passes right underneath it.
+  ribbon('Split trunk · high fork', [[165, 5.9, -6, .3], [173, 8.8, -8.4, -3],
+    [182, 12.9, -6.7, -1.2], [190, 14.85, -.4, 4.6], [196, 14.45, 3.5, 8.5]], log);
+  ribbon('Split trunk · low fork', [[165, 5.9, .4, 9], [174, 4.8, 4, 10],
+    [184, 4.8, 1.5, 7.6], [193, 5.1, -6.6, -.65], [198, 5.95, -9, -3.3]], log);
+  step('Broken bough', 202.4, 13.15, 5.1, 6.4, 6.9, { color: C.nest, side: C.leaf });
+  stack('The weaver nest', 202.6, 13.15, 5.15, 3, 'life');
+  stripe(198, 5.95, -6.1, 5.5, C.orange);
+  spring('Spring in the hollow', 201.7, 3.55, -5, 8, 7.7, 26);
+  ribbon('Crotch', [[207, 10, -7.5, 7.8], [214, 10, -9, 8],
+    [222, 12.8, -6, 7], [228, 13.5, -7, 6.2], [237, 13.5, -7, 6.4]], { base: -4 });
+  trail([165, 6.8, -2.9], [171, 9, -5.3], [178, 12, -5.1], [185, 14.5, -1.8],
+    [191, 15.7, 2.8], [195, 15.45, 5.6], [197.7, 17.1, 5.7], [205.3, 13.9, 4.75], [209, 10.9, 2.6]);
+  trail([165, 6.8, 4.3], [172, 6, 6.8], [179, 5.7, 6.1], [185, 5.7, 3.5], [191, 5.9, -1.9],
+    [197, 6.7, -6], [201, 4.7, -5], [203, 10, -4.7], [206, 12.3, -4], [210, 10.9, -2.9]);
+  foe('Fork lookout', 'grunt', 212, 10, 0, 2.6, 2.25, { wake: 14 });
+  cache('The two limbs meet', 231.4, 13.5, -.8);
 
-  scene(5, 'The drinking line');
-  cp(133, 4.7);
-  water(141, 221, -2.9, 42);
-  // The burrow breaks up a long approach. Its warning comes up under a
-  // line of fruit. A shell beyond the burrow can be kept for a second try.
-  deck('Soft ground', 142, 164, 4.7);
-  foe('Underfoot', 'burrower', 145, 4.7, 0, 0, 0, { wake: 10.8 });
-  trail([140, 5.6], [144.9, 6.8], [148.6, 5.6], [152, 5.6]);
-  foe('Mobile spring', 'turtle', 156, 4.7, 0, .8, 1.6, { yaw: 90, wake: 9 });
-  row('Out of reach', 158.9, 10.85, 0, 3);
-  stripe(164, 4.7, 0, 6, C.orange);
-  // A quicker stroke after the moving shell. This one raises the rider
-  // past a jump's reach before the next crossing.
-  spout('Kingfisher vent', 171.1, 3.8, 10.2, 0, 6.2, 9, 4, 1.2);
-  deck('Bedrock', 178, 195, 9.3);
-  stack('At the neck', 185, 9.3);
-  trail([163, 5.6], [166, 7.4], [171.1, 10.8], [176, 11.8], [181, 10.2]);
-  stripe(195, 9.3, 0, 6);
-  spring('A breach in the ledge', 198.5, 6.9, 0, 6, 7, 26);
-  breach('From the waterfall', 203.6, 13.8, -2.9, 0, 4.5, { yaw: 90, wake: 13, phase: 1.7 });
-  trail([194, 10.2], [197, 7.8], [200.2, 15.6], [204, 18], [207, 14.8], [210, 12.5]);
-  deck('Foot of the cataract', 205.4, 238, 11.6);
-  cache('The catch', 215, 11.6);
-  scene(6, 'The great blowhole');
-  cp(224, 11.6);
-  lane(232, 11.6);
-  water(221, 265, 3.5, 42);
-  stripe(238, 11.6, 0, 6, C.orange);
-  spout('Blowhole · main vent', 246.3, 10.6, 34, 0, 6.1, 11.8, 6.5, .6);
-  // A shelf ABOVE the entry, visible throughout the ride up. Leave the
-  // rising water to the left for the life. The spout comes back for you.
-  ledge('Osprey shelf', 226.6, 237.8, 23, 0, 5);
-  stack('Osprey eggs', 232.65, 23, 0, 3, 'life');
-  trail([230, 12.5], [235.5, 12.5], [239, 14.3], [245.6, 15.3], [245.6, 19.5],
-    [245.6, 24], [241, 25.4], [236.5, 23.9], [245.6, 29.5], [248, 34.7], [253.4, 35.7], [259, 34.1]);
-  deck('Head of the cataract', 254.2, 280, 33.2);
-  water(265, 349, 23, 42);
+  // Spin to lay down a limb or skip the hinge via the two loose rafts.
+  water(231, 297, 4.6, 52);
+  add('spinbridge', 'Split out the heartwood', 236.9, 13.5, -2.7, {
+    yaw: 90 + yaw(237), s: [16.2, .87, 5.7], cycle: .72, color: C.gold, tex: 'solid',
+  });
+  for (const [s, y, u] of [[241.6, 13, 5.15], [250.6, 13.5, 6.9]]) crumble('Sloughing bark', s, y, u, 6, 6, .93);
+  ribbon('Broken end', [[253, 13.5, -6.5, 8.6], [261, 14.3, -7, 9.5], [268, 14.3, -6, 7]], { base: 3 });
+  for (let i = 0; i < 4; i++) box('The broken ring', 264, 14.3, -2.7 + .96 * i);
+  box('Above the crack', 264, 15.26, -1.74);
+  ribbon('Next ring', [[271.4, 15.4, -2, 7.8], [277, 16.9, -4, 8.5], [283, 16.9, -6, 7.5]], { base: 2 });
+  stripe(268, 14.3, 1.7, 5.4);
+  cp(279, 16.9);
+  trail([221, 13.35, .7], [227, 14.4, -.8], [235, 14.4, -2.6], [240, 14.4, -2.7], [246, 14.4, -2.7],
+    [251, 14.4, -2.7], [257, 14.8, -2], [267.3, 15.2, .9], [269.6, 17.3, 1.45], [274, 17, 2.25]);
 
-  scene(7, 'Sun crown');
-  lane(266, 33.2);
-  cp(266, 33.2);
-  cache('At the base of the crown', 271, 33.2);
-  stripe(280, 33.2, 0, 6);
-  spring('High or low', 283.1, 30.8, 0, 5.6, 6.2, 26);
-  // The upper way is entered on a held bounce. The ordinary arc passes
-  // BELOW the balcony. It always has a safe path straight through.
-  deck('Through the eye', 288.6, 328, 33.2);
-  ledge('Sun crown · rim', 289.75, 296, 44.5, 0, 4.5);
-  stack('Sun crown · clutch', 293.6, 44.5);
-  ledge('Sun crown · tooth', 299.1, 302.8, 45.6, 0, 4.3);
-  ledge('Sun crown · far tooth', 306, 309.6, 44, 0, 4);
-  ledge('Sun crown · setting', 312.7, 318.5, 45.2, 0, 4.4);
-  add('crystal', 'The eye of the sun', 315.6, 45.2);
-  stripe(296, 44.5, 0, 4.5, C.orange);
-  stripe(302.8, 45.6, 0, 4.3, C.orange);
-  stripe(309.6, 44, 0, 4, C.orange);
-  stripe(318.5, 45.2, 0, 4.4);
-  trail([281.9, 31.7], [285.2, 39.6], [288, 41.6], [292, 34.1],
-    [287, 45.1], [289.5, 47.3], [297.5, 47.4], [301, 46.55], [304.4, 48.55], [307.8, 44.9],
-    [311, 46.9], [319.5, 44.7], [321.2, 41.6], [322.7, 36.8]);
-  foe('Under the crown', 'grunt', 300, 33.2, 0, 2, 2.2, { wake: 11 });
-  foe('Across the door', 'turtle', 311, 33.2, 0, .8, 1.2, { wake: 10 });
-  trail([297, 34.1], [303, 34.1], [308, 36.1], [312, 37.7], [316, 34.1]);
+  scene(5, 'The oxbow');
+  // The outside route is a seam in the rock. A pair of lifts on
+  // the inside cuts across the water and shortens the 129 degree climb.
+  water(297, 377, 9, 52);
+  ribbon('Overhang', [[283, 16.9, -6, 7.5], [289, 17.75, -10, 8], [295, 17.75, -11, 6]], { base: 7 });
+  ribbon('Ochre seam', [[295, 17.75, -11, -4.8], [304, 19.8, -15, -9.5], [311, 20, -16, -10.8]],
+    { base: 8, line: C.rim });
+  ribbon('Saddle', [[313, 20.8, -16, -10], [320, 21.3, -15.4, -8.4], [327, 21.3, -15, -8]], { base: 8 });
+  step('Stone fig', 334, 22.4, -11.4, 8.45, 12.25, { depth: 15 });
+  ribbon('Around the falls', [[340, 23.6, -13, -7.3], [349, 26.1, -11, -4.7],
+    [357, 26.1, -10, -3.9], [363, 26.6, -9, -2.6]], { base: 8, line: C.rim });
+  stack('A clutch in the spray', 352.7, 26.1, -7.4, 3, 'life');
+  const curtain = new Body('The parting falls');
+  for (let j = 0; j < 8; j++)
+    curtain.box(p(348.3, 33.1, -12.2 + j * 1.27), [1.31, 15.2, .72], yaw(348.3), [C.water, C.falls, C.foam, C.falls][j % 4]);
+  emit(curtain, { doubleSided: true, castShadow: false,
+    cue: { by: 'runner', zone: [...p(340.5, 24, -10), 13, 22, 13], to: { move: [0, 13, 0] }, seconds: .68, ease: 'slide' } });
+  trail([289.3, 18.65, -4], [295, 18.65, -7.8], [302, 20.3, -11.7], [308, 20.8, -13.3],
+    [312, 23.6, -13.8], [317, 21.95, -12.1], [325.5, 22.2, -11.2], [328.2, 24.5, -11.7],
+    [332.6, 23.3, -11.6], [338, 25.5, -11], [343.5, 25.5, -9], [349, 27, -7.85], [360, 27.2, -6.4]);
+  step('First basin', 302, 18.65, 2.5, 7.7, 8.7, { depth: 11 });
+  glide('Rising water', 313, 19.3, 6.9, 6.1, 6.2, 0, 1.65, 0, 1.5, 1);
+  step('Second basin', 325, 21, 8.6, 9, 8, { depth: 13 });
+  glide('Full spring', 337.5, 22.35, 6.5, 6.7, 6.9, 0, 1.85, 0, 1.8, 3);
+  step('Overflow', 347, 24.2, 2.4, 7.9, 8.1, { depth: 17 });
+  step('Above the falls', 357.8, 25, 4.2, 7, 9, { depth: 17 });
+  trail([287, 18.4, 1], [294, 18.65, 1.65], [296.7, 20.7, 2.15], [302, 19.55, 2.5],
+    [307.6, 22.1, 4.5], [313, 21.8, 6.9], [319.8, 24, 7.95], [325, 21.9, 8.6],
+    [331.6, 24.8, 7.8], [337.5, 25.2, 6.5], [342.5, 27.4, 4.5], [347, 25.1, 2.4],
+    [352.4, 27.4, 3.1], [357.8, 25.9, 4.2], [363, 28.1, 3.7]);
+  ribbon('Spill lip', [[365, 26.6, -9, 7], [372, 26.6, -7.2, 7], [385.5, 26.6, -6, 6.5]], { base: 7 });
+  cp(372, 26.6);
+  row('Flood debris', 379, 26.6, 0, 4);
+  stripe(385.5, 26.6, -.45, 7, C.orange);
+  water(377, 450, 17, 55);
+  // A dry run for the ear. A normal bounce reaches the left ledge,
+  // a held bounce reaches the high shelf on the right.
+  spring('Over the dam', 389.1, 24.2, 0, 9, 7.9, 28);
+  ribbon('The lower step', [[395, 29.7, -7.4, 2], [400, 29.7, -9.7, .6],
+    [410, 32.9, -11, -2.6], [414, 32.9, -10.5, -2.9]], { base: 15 });
+  step('Sunward', 397.3, 37.25, 5.1, 6.85, 7.85, { color: C.nest, side: C.leaf, depth: 20 });
+  step('Fig crown', 407.35, 38.45, 6.6, 7.2, 9.6, { color: C.nest, side: C.leaf, depth: 22 });
+  stack('The high fig', 407.5, 38.45, 6.5, 2, 'life');
+  ribbon('Dam crown', [[417, 34.7, -8.5, 9], [421, 34.7, -7.7, 9.5],
+    [435, 39.5, -8.8, 10.3]], { base: 16, line: C.rim });
+  trail([384.5, 27.5], [389.1, 25.1], [390.7, 30, -.9], [393.5, 33.3, -1.7],
+    [398, 30.6, -3.7], [405, 32.3, -6.1], [412, 33.8, -6.7], [415.5, 36.1, -6.2], [420, 35.6, -4]);
+  trail([389.9, 30.7, 2.85], [392, 36, 3.9], [394.6, 39, 4.4], [398, 38.15, 5.2],
+    [402.7, 41.4, 5.8], [411.8, 41, 5.6], [418.5, 35.6, 3.2], [425, 37, .8], [431, 39, 0]);
 }
