@@ -14,100 +14,137 @@ float inkDistance(vec2 p, float mip) {
   return (artwork(p,mip).a - .5) * .125;
 }
 
-// A slit at the edge of a letter casts a widening plane of light away
-// from the lamp. Keep a defined edge, a narrow hot caustic and a soft skirt.
-// Distances here are fractions of the face's half-width.
-vec3 shaft(vec2 p, vec2 lamp, vec2 root, float width, float aa) {
-  vec2 delta = p - root;
-  vec2 v = root - lamp;
-  float len = max(length(v),.05);
-  v /= len;
-  float along = dot(delta,v);
-  float across = dot(delta,vec2(-v.y,v.x));
-  float w = width * (1. + max(0.,along)/len);
-  float plane = 1. - smoothstep(w-aa,w+aa,abs(across));
-  float filament = 1. - smoothstep(-aa,aa,abs(across+.71*w) - w * .074);
-  float skirt = w / (w + 4. * abs(across));
-  float exposure = smoothstep(-.028,.019,along) / (1. + 4.7 * max(0.,along));
-  return exposure * vec3(plane,filament,skirt*skirt);
+// Project a slit across the painted edge. The two ends subtend different
+// angles as the lamp moves, so each fan opens, narrows to a line and turns.
+float cross2(vec2 a, vec2 b) { return a.x*b.y - a.y*b.x; }
+
+float stripe(float x, float width, float pixel) {
+  return clamp((width - abs(x) + pixel) / (2.*pixel),0.,min(1.,width/pixel));
+}
+
+// The return channels are white, cyan and diffuse blue in linear light.
+vec3 fan(vec2 p, vec2 lamp, vec2 a, vec2 b, float aa, float comb) {
+  vec2 slit = b-a;
+  vec2 axis = (a+b)*.5 - lamp;
+  vec2 ray = p-lamp;
+  float span = cross2(axis,slit);
+  float projected = cross2(ray,slit);
+  if (projected*span <= 0. || abs(span) < .00001) return vec3(0.,0.,0.);
+  float scale = projected/span;
+  float halfW = max(.5,.5*(uExtent.x-.125));
+  float distanceOut = (scale-1.) * length(vec2(halfW*axis.x,axis.y));
+  float along = max(0.,distanceOut);
+  float x = cross2(axis,ray) / projected;
+  float pixel = max(.001,aa * length(vec2(ray.x,ray.y/halfW)) / abs(projected));
+  float open = smoothstep(-.036,.009,distanceOut) * smoothstep(.007,.090,abs(span)/length(slit));
+  // Each strip has an oblique end. The far tips clear first on the
+  // snap forward, while the short streaks linger close to the lettering.
+  if (uBeam < 1.) {
+    float reach = (1.94 + .73*comb + .6*clamp(x,-.7,.7)) * uBeam/max(.01,1.-uBeam);
+    open *= 1. - smoothstep(reach-.028,reach+.028,along);
+  }
+  float panel = stripe(x,.5,pixel) * clamp(.64-.84*x,.06,1.);
+  float hot = stripe(x+.43,.07,pixel);
+  float threads = stripe(x+.78,.016,pixel) + stripe(x+.97,.006,pixel)
+                + stripe(x-1.21,.026,pixel);
+  float detail = comb * threads * smoothstep(.0,.115,along)*smoothstep(.25,.65,length(axis));
+  float glow = 1. / (1. + 2.2*x*x);
+  float beam = panel + .34*hot + detail;
+  float cyan = beam / (1. + 1.42*along*along);
+  float white = (2.1*panel + 1.16*hot + 1.9*detail) / (1. + 23.*along*along) + .22*detail;
+  return vec3(white,cyan,(glow+.57*beam)/(1.+.56*along)) * open;
+}
+
+// A pair of stops on the outside of the mark cut through the scattered light.
+float gap(vec2 p, vec2 source, vec2 opening, float width) {
+  vec2 ray = p-source;
+  float side = sign(opening.x);
+  float dx = (opening.x-source.x)*side;
+  if (dx <= 0. || (p.x-opening.x)*side <= 0.) return 0.;
+  float t = dx / (side*ray.x);
+  float projected = source.y + t*ray.y;
+  float weight = smoothstep(.0,.16,dx)*smoothstep(.0,.049,(p.x-opening.x)*side);
+  return weight * (1.-smoothstep(width-.003,width+.003,abs(projected-opening.y)));
 }
 
 vec3 shafts(vec2 p, float halfW, float aa, float mip, out vec3 spill) {
-  vec2 xy = p / halfW;
-  float travel = cos(3.141593 * uSweep + .1 * sin(3.141593 * uSweep));
-  vec2 lamp = vec2(1.16 * travel, (.05 - .285 * travel) / halfW);
-  vec2 q = xy - lamp;
-  float pixel = aa / halfW;
-  // Trace from the fragment back through the actual logo. Filter wider
-  // along the ray to integrate the intervening letter silhouettes.
-  float fog = 0.;
-  float fill = 0.;
-  float stepSize = length(q) * halfW * markHeight() * .035;
-  for (int i = 0; i < 18; i++) {
-    float t = (float(i)+.5)/18.;
-    vec2 sampleP = p - q * halfW * t * t;
-    float level = max(mip,log2(max(1.,stepSize * t * 1.35)));
-    vec2 outside = abs(sampleP) - .5 * uExtent;
-    float clipMask = 1. - smoothstep(-.03,.09,max(outside.x,outside.y));
-    float coverage = artwork(sampleP,level).a * clipMask;
-    fog += coverage * (.11 - .05*t);
-    fill = max(fill,coverage);
+  float travel = mix(1.-2.*uSweep,cos(3.141593*uSweep),.83);
+  vec2 lamp = vec2(1.24*travel, .035-.175*travel);
+  vec2 xy = vec2(p.x/halfW,p.y);
+  // The shafts use face-relative anchors and the same perspective as the art.
+  vec3 r = vec3(0.,0.,0.);
+  r += fan(xy,lamp,vec2(-.933,.273),vec2(-.840,.466),aa,.8);
+  r += fan(xy,lamp,vec2(-.961,.052),vec2(-.844,.11),aa,1.);
+  r += fan(xy,lamp,vec2(-.943,-.051),vec2(-.886,.012),aa,0.);
+  r += fan(xy,lamp,vec2(-.816,-.138),vec2(-.809,-.151),aa,.0);
+  r += fan(xy,lamp,vec2(-.982,-.329),vec2(-.821,-.405),aa,.34);
+  r += fan(xy,lamp,vec2(-.687,.230),vec2(-.578,.415),aa,.4);
+  r += fan(xy,lamp,vec2(-.630,-.385),vec2(-.535,-.270),aa,1.);
+  r += fan(xy,lamp,vec2(-.334,.347),vec2(-.428,.254),aa,0.);
+  r += fan(xy,lamp,vec2(-.200,-.314),vec2(-.228,-.413),aa,.92);
+  r += fan(xy,lamp,vec2(-.050,.361),vec2(-.041,.344),aa,.05);
+  r += fan(xy,lamp,vec2(-.024,-.353),vec2(-.012,-.385),aa,1.);
+  r += fan(xy,lamp,vec2(.297,.359),vec2(.359,.412),aa,.62);
+  r += fan(xy,lamp,vec2(.336,-.297),vec2(.380,-.417),aa,.93);
+  r += fan(xy,lamp,vec2(.617,.394),vec2(.485,.259),aa,0.);
+  r += fan(xy,lamp,vec2(.592,-.390),vec2(.551,-.347),aa,.3);
+  r += fan(xy,lamp,vec2(.787,.368),vec2(.974,.322),aa,.93);
+  r += fan(xy,lamp,vec2(.938,.152),vec2(.967,.135),aa,.3);
+  r += fan(xy,lamp,vec2(.811,-.036),vec2(.935,-.091),aa,.78);
+  r += fan(xy,lamp,vec2(.790,-.276),vec2(.911,-.404),aa,.95);
+
+  // Fine openings on the top and bottom edges.
+  r += fan(xy,lamp,vec2(-.262,.360),vec2(-.249,.381),aa,.6);
+  r += fan(xy,lamp,vec2(.119,.339),vec2(.143,.358),aa,.6);
+  r += fan(xy,lamp,vec2(.197,.364),vec2(.208,.329),aa,1.);
+  r += fan(xy,lamp,vec2(.779,-.316),vec2(.797,-.337),aa,.8);
+  r += fan(xy,lamp,vec2(-.419,-.354),vec2(-.407,-.384),aa,.9);
+  r += fan(xy,lamp,vec2(-.130,-.339),vec2(-.112,-.377),aa,.6);
+  r += fan(xy,lamp,vec2(.096,-.389),vec2(.103,-.386),aa,.9);
+  r += fan(xy,lamp,vec2(.135,-.359),vec2(.149,-.358),aa,.86);
+
+  // Gather the light that scatters around the real silhouette. The taps
+  // stop short of the lamp so open gaps can stay completely black.
+  vec2 delta = p - vec2(lamp.x*halfW,lamp.y);
+  float haze = 0.;
+  float lod = max(mip,log2(max(1.,length(delta)*markHeight()*.014)));
+  for (int i=0; i<16; ++i) {
+    float t = (float(i)+.5)/16.;
+    vec2 sampleP = p - delta*(.67*t);
+    vec2 bounds = abs(sampleP) - .5*uExtent;
+    float mask = 1.-smoothstep(-.04,.09,max(bounds.x,bounds.y));
+    haze += artwork(sampleP,lod).a * mask * (.19-.14*t);
   }
-
-  // The wide and narrow openings sit at different heights on the rim.
-  // Moving the lamp changes each plane's heading and apparent width.
-  vec3 rays = vec3(0.,0.,0.);
-  rays += shaft(xy,lamp,vec2(-.993, .094/halfW),.014,pixel);
-  rays += shaft(xy,lamp,vec2(-.947, .315/halfW),.044,pixel);
-  rays += shaft(xy,lamp,vec2(-.853, .414/halfW),.009,pixel);
-  rays += shaft(xy,lamp,vec2(-.687, .236/halfW),.021,pixel);
-  rays += shaft(xy,lamp,vec2(-.577, .400/halfW),.070,pixel);
-  rays += shaft(xy,lamp,vec2(-.398, .277/halfW),.007,pixel);
-  rays += shaft(xy,lamp,vec2(-.192, .380/halfW),.022,pixel);
-  rays += shaft(xy,lamp,vec2( .006, .279/halfW),.043,pixel);
-  rays += shaft(xy,lamp,vec2( .098, .371/halfW),.009,pixel);
-  rays += shaft(xy,lamp,vec2( .252, .326/halfW),.011,pixel);
-  rays += shaft(xy,lamp,vec2( .350, .379/halfW),.054,pixel);
-  rays += shaft(xy,lamp,vec2( .612, .347/halfW),.017,pixel);
-  rays += shaft(xy,lamp,vec2( .772, .288/halfW),.046,pixel);
-  rays += shaft(xy,lamp,vec2( .983,-.358/halfW),.019,pixel);
-  rays += shaft(xy,lamp,vec2( .953, .365/halfW),.026,pixel);
-  rays += shaft(xy,lamp,vec2(-.969,-.369/halfW),.042,pixel);
-  rays += shaft(xy,lamp,vec2(-.872,-.395/halfW),.030,pixel);
-  rays += shaft(xy,lamp,vec2(-.623,-.330/halfW),.010,pixel);
-  rays += shaft(xy,lamp,vec2(-.735,-.294/halfW),.012,pixel);
-  rays += shaft(xy,lamp,vec2(-.445,-.376/halfW),.046,pixel);
-  rays += shaft(xy,lamp,vec2(-.311,-.399/halfW),.012,pixel);
-  rays += shaft(xy,lamp,vec2(-.126,-.374/halfW),.044,pixel);
-  rays += shaft(xy,lamp,vec2( .040,-.399/halfW),.019,pixel);
-  rays += shaft(xy,lamp,vec2( .156,-.416/halfW),.007,pixel);
-  rays += shaft(xy,lamp,vec2( .385,-.358/halfW),.055,pixel);
-  rays += shaft(xy,lamp,vec2( .624,-.403/halfW),.036,pixel);
-  rays += shaft(xy,lamp,vec2( .905,-.266/halfW),.018,pixel);
-
-  float nearFace = exp(-5.4 * max(0.,abs(xy.y) - .118)) * (1. - smoothstep(.94,1.36,abs(xy.x)));
-  float diffuse = clamp(fog * 1.18 + .09 * fill,0.,1.);
-  float shaftLight = rays.x + .97*rays.y;
-  float energy = .93 * diffuse + 1.72 * rays.z;
-  vec3 blue = vec3(.0012,.027,1.29) * energy;
-  vec3 cyan = vec3(.003,.92,2.95) * shaftLight;
-  vec3 white = vec3(.89,.92,1.) * nearFace * nearFace * (energy*.61 + shaftLight*2.15);
-  white += vec3(.65,.57,.8) * max(0.,shaftLight - .66);
-  vec3 light = blue + cyan + white;
-  // Soft blue scatter stays close to the departing edge. The larger
-  // blue envelope peaks as the source crosses the middle of the mark.
-  float halo = exp(-3.9 * dot(xy,xy)) * (1. - travel*travel);
-  light += vec3(.078,.176,.88) * halo;
-  // Contact glow moves across the painted rim, not across the ray origin.
-  float crest = xy.x + .061*p.y - .94 * travel;
-  float band = exp(-10. * crest*crest) * (.08 + .92 * travel*travel);
-  float edge = smoothstep(.02,.39,abs(p.y));
-  float sparks = band * (.14 + .73 * edge + .64 * shaftLight);
-  // The opposite edge catches a narrow reflection of the departing lamp.
-  sparks += .44 * smoothstep(.62,.99,abs(xy.x)) * edge * min(1.,shaftLight);
-  spill = (vec3(.085,.32,1.4) * sparks + vec3(1.,.87,1.) * max(0.,sparks-.42)*1.6)
-    * uBeam * uStrength;
-  return light * uBeam;
+  float side = abs(xy.x);
+  float rise = abs(p.y);
+  float rim = length(vec2(max(0.,(side-.75)*2.4),xy.y+.054*sin(17.*xy.x)));
+  float air = min(1.,haze) * smoothstep(-.072,.57,rim);
+  float tail = max(0.,rise-.36);
+  float centre = (1.-travel*travel) * exp(-1.15*xy.x*xy.x);
+  air += centre * smoothstep(.12,.64,rise) * 1.045;
+  vec3 diffuse = vec3(.258,.305,1.04)*air*air / (1.+3.7*tail*tail);
+  diffuse += vec3(.001,.024,.77)*air;
+  float fanGlow = exp(-.74*tail*tail) * smoothstep(-.41,.73,-travel*xy.x);
+  diffuse += vec3(.003,.02,.71)*fanGlow*smoothstep(.10,.69,rim);
+  vec3 direct = vec3(.001,.023,.61)*r.z + vec3(.008,1.22,2.3)*r.y + vec3(.89,.95,1.)*r.x;
+  float gapL = gap(xy,lamp,vec2(-.86,.191),.060-.029*travel);
+  float gapR = gap(xy,lamp,vec2(.923,-.176),.073+.041*travel);
+  float stop = 1.-max(gapL,gapR)*.993;
+  float falloff = length(vec2(.65*xy.x,p.y)) - .36;
+  diffuse *= 1.-smoothstep(1.8*uBeam*uBeam-.39,1.8*uBeam*uBeam+.37,falloff);
+  vec3 light = (diffuse + direct*smoothstep(-.015,.36,rim))*stop;
+  float facing = travel*xy.x;
+  float cap = .964 + .62*(1.-abs(travel)) - max(0.,p.y-.30)*.32
+            + max(0.,-p.y-.4)*.14 - .12*max(0.,.31-abs(p.y));
+  light *= 1.-smoothstep(cap-.003,cap+.003,facing);
+  float edge = smoothstep(.16,.41,rim);
+  float offset = xy.x-.763*travel;
+  float sweep = exp(-18.*offset*offset)*travel*travel;
+  float glint = (r.x+.28*r.y)*(.21+.79*edge)*(.18+.43*side*side+.67*sweep);
+  float caustic = smoothstep(.14,.215,abs(p.y+.29*travel-.54*xy.x));
+  float flare = sweep*(.06+.48*edge+.93*caustic);
+  spill = (vec3(.95,1.,1.7)*glint + vec3(.62,.82,2.63)*flare) * uBeam*uStrength;
+  return light*uBeam;
 }
 
 // Unequal pieces of the dark backing pass between the camera and the
@@ -137,8 +174,7 @@ float reveal(vec2 p) {
   return opening * (1. - cover);
 }
 
-// The glint is anchored to the paint. Its core is occluded outside the
-// face while its small bloom can extend over the black silhouette.
+// A small glint follows the lit points on the paint.
 float glint(vec2 p, vec2 anchor, float head, float halfW, float mip) {
   vec2 tip = vec2(anchor.x * halfW,anchor.y);
   float pass = 1. - smoothstep(.0,.154,abs(head - anchor.x));
@@ -168,27 +204,17 @@ vec3 logo(vec3 background) {
   vec4 paint = artwork(p,mip);
   float d = (paint.a - .5) * .125;
   float face = smoothstep(-aa,aa,d);
-  // Sample parallel sections through the extruded black silhouette. Even at
-  // an oblique angle the back recedes toward the same perspective centre.
-  vec2 offset = vec2(.28 * sin(rot.x) - .010,-.028) - p * .018;
-  float shell = max(d,inkDistance(p-offset,mip));
-  for (int j=1; j<4; j++) shell = max(shell,inkDistance(p-offset*(.25*float(j)),mip));
-  float ink = smoothstep(-.043-aa,-.043+aa,shell);
   float bevel = 1. - smoothstep(.008-aa,.011+aa,d);
-  float edge = smoothstep(-.50,.64,(dFdy(d) - dFdx(d)) / aa);
   float x = p.x / aspect;
   float sun = .87 - .33*x + .14*sin(8.*x - 2.8*rot.x);
   vec3 bronze = paint.rgb * vec3(.97,.41,.19) * sun;
-  vec3 faceColour = mix(bronze,paint.rgb,uMenu*.83);
-  vec3 highlight = mix(vec3(.36,.087,.018),vec3(1.15,.97,.71),edge);
-  vec3 colour = mix(faceColour,highlight,bevel);
+  vec3 colour = mix(bronze,paint.rgb,uMenu);
   colour *= mix(vec3(1.,1.,1.),vec3(.57,.54,.70),uSkyTime.y);
   float track = x - p.y*.064 - mix(-.78,.78,uShine);
   float glimmer = exp(-abs(track)*34.) * (.24 + .58*paint.g + bevel);
   float chase = x - .56 + uSweep * 1.12 + p.y*.075;
   glimmer += uBeam * exp(-abs(chase)*16.) * (.12 + .94*bevel + .18*paint.g);
   colour += vec3(1.,.88,.63) * glimmer * uStrength * .74;
-  vec3 result = mix(background,vec3(0.,0.,0.),ink);
   float head = mix(1.12 - 2.24*uSweep,mix(-1.56,1.56,uShine),uMenu);
   float flash = 0.;
   if (uStrength > 0. && (uBeam > 0. || uMenu > 0.)) {
@@ -198,18 +224,11 @@ vec3 logo(vec3 background) {
       + glint(p,vec2(.959,.392),head,aspect*.5,mip);
   }
   vec3 shine = mix(vec3(.58,.81,1.),vec3(1.,.94,.75),uMenu);
-  return mix(result,colour,face) + spill * ink
+  return mix(background,colour + spill,face)
     + shine * (flash*uStrength*(uBeam+.63*uMenu));
 }
 
 vec3 titleColour(vec3 colour) {
   vec2 screen = (vUv - .5) * vec2(min(uAspect,1.78),1.);
-  colour *= reveal(screen);
-  if (uMenu > 0.) {
-    vec2 local = (vUv - uActions.xy) / max(uActions.zw,vec2(.0001,.0001));
-    float shade = 1. - smoothstep(.46,1.31,pow(dot(local*local,local*local),.25));
-    float blue = smoothstep(.08,.35,colour.b - colour.r);
-    colour *= 1. - uMenu * vec3(.942,.904,.76) * shade * (1. - .58 * blue);
-  }
-  return logo(colour);
+  return logo(colour * reveal(screen));
 }

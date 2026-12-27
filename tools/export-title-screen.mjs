@@ -36,7 +36,7 @@ function logo(t) {
 
 const number = n => Number(n.toFixed(6)).toString();
 
-// Keep one source for the paint, lighting, action shade and reveal.
+// Keep one source for the paint, lighting and reveal.
 // Only sampling, input conventions and intrinsic spellings differ.
 async function material() {
   const template = await readFile('tools/title-material.hlsl', 'utf8');

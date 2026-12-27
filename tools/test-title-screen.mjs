@@ -88,13 +88,15 @@ try {
   assert.equal(sample(0,0)[3],0);
 
   run('export-title-screen', out);
-  const { stillCamera } = JSON.parse(await readFile(join(out, 'sequence.json'), 'utf8'));
+  const { stillCamera, version } = JSON.parse(await readFile(join(out, 'sequence.json'), 'utf8'));
+  assert.equal(version, 4);
   const hold = titleCamera(0, 16/9);
   near(stillCamera.X, -100 * hold.z); near(stillCamera.Y, 100 * hold.x); near(stillCamera.Z, 100 * hold.y);
   assert.equal(stillCamera.WorldReveal, 1);
   assert.deepEqual(await readFile(join(out, texture)), await readFile('src/title/' + texture));
   const node = await readFile(join(out, 'BoneManTitle.hlsl'), 'utf8');
   assert.ok(node.includes('float3 titleColour(') && node.includes('float3 shafts('));
+  assert.doesNotMatch(node, /\b(?:ActionBox|uActions)\b/, 'Menu rows must not shade the island');
   assert.doesNotMatch(node, /@shared-math|@art-settings|\b(?:vec[234]|mix|dFdx|dFdy|textureLod)\b/);
   // If installed, compile the Custom node inside a material-style pixel
   // shader with the same texture/sampler pair and dynamic inputs as Unreal.
@@ -103,16 +105,16 @@ try {
     await writeFile(shader, `
       Texture2D Art;
       SamplerState ArtSampler;
-      float4 Heading, Actions, Transform, Light;
+      float4 Heading, Transform, Light;
       float3 Sky;
       float2 Size;
       float3 Material(Texture2D Mark, SamplerState MarkSampler, float2 ScreenUV,
-        float2 ViewSize, float4 LogoBox, float4 ActionBox, float4 Pose,
+        float2 ViewSize, float4 LogoBox, float4 Pose,
         float4 Lighting, float3 SkyTime, float MenuProgress, float WorldReveal, float3 Background) {
         ${node}
       }
       float4 main(float2 uv : TEXCOORD0, float3 colour : COLOR0) : SV_Target {
-        return float4(Material(Art, ArtSampler, uv, Size, Heading, Actions,
+        return float4(Material(Art, ArtSampler, uv, Size, Heading,
           Transform, Light, Sky, Light.w, Sky.x, colour), 1.);
       }`);
     execFileSync(process.env.DXC, ['-WX', '-T', 'ps_6_0', '-E', 'main', shader, '-Fo', join(out, 'proof.dxil')]);

@@ -42,7 +42,7 @@ export class TitleScreen {
     uRayMatrix: { value: new THREE.Matrix3() }, uLens: { value: 1 }, uAspect: { value: 1 },
     uSeconds: { value: 0 }, uWorld: { value: 0 }, uMark: { value: this.mark },
     uExtent: { value: new THREE.Vector2() }, uPose: { value: new THREE.Vector4() },
-    uBox: { value: new THREE.Vector4() }, uActions: { value: new THREE.Vector4() },
+    uBox: { value: new THREE.Vector4() },
     uBeam: { value: 0 }, uSweep: { value: 0 }, uStrength: { value: 0 },
     uShine: { value: 0 }, uMenu: { value: 0 },
     uSkyTime: { value: new THREE.Vector3() },
@@ -143,15 +143,13 @@ export class TitleScreen {
       u.uWorld.value = ready ? pose.visibility : 0;
       u.uSeconds.value = this.seconds;
       u.uSkyTime.value.set(pose.dusk,pose.night,pose.dawn);
-      const layout = flow.titleLayout(!!this.mark.image, light.menu);
+      const logo = flow.titleLayout(!!this.mark.image, light.menu);
       u.uPose.value.set(0,0,0,0);
       u.uBeam.value = 0;
       u.uMenu.value = light.menu;
       u.uShine.value = light.shine;
-      if (layout) {
-        const { logo, actions } = layout;
+      if (logo) {
         u.uBox.value.set(logo.x, logo.y, logo.width, logo.height);
-        u.uActions.value.set(actions.x, actions.y, Math.min(.56,.34 / aspect), actions.height * .81);
         if (this.mark.image) {
           u.uExtent.value.set(1.125 * this.mark.image.width / this.mark.image.height, 1.125);
           u.uPose.value.set(light.scale,light.centreY,light.yaw,light.roll);

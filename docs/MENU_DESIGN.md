@@ -74,6 +74,8 @@ Home opens on black. The original one-line Bone Man logo catches sweeping blue
 light and its black backing breaks away over the live Motu Motu flight.
 As the logo settles into its heading, the launch actions and input hints
 appear automatically below it. A tap or menu input can skip the opening.
+Preserve the painted silhouette without an outer stroke. Draw the actions
+directly over the unshaded scenery without text shadows or a dark plate.
 Fade the list and footer together below CRT. The
 [title screen guide](TITLE_SCREEN.md) covers the replacement logo and Unreal export.
 Home subpages and loading retain their existing vortex.

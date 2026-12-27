@@ -1,6 +1,5 @@
 varying vec2 vUv;
 uniform float uSeconds, uAspect, uWorld;
-uniform vec4 uActions;
 uniform vec3 uSkyTime;
 #include <coast>
 #include <mark>

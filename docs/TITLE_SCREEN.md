@@ -22,11 +22,13 @@ title clip. The artwork and island are Bone Man's.
 | 6.35–7.24 | The launch actions and footer fade in below the logo automatically |
 | 10–31 | The camera passes the treehouse, banks out over the sea at dusk and returns through the palms at dawn |
 
-The lamps project from the rim of the actual lettering. The camera-facing
-material uses a perspective transform, a black extruded shell, a warm front
-bevel and specular glints. The idle reflection travels along the painted
-face and back over 7.2 seconds. The 36-second flight continues around the
-far coast and joins the opening position at the same velocity.
+Each slit projects a fan of light from a pair of points on the lettering.
+As the light moves, the fans change width and angle. Fine cyan streaks
+separate from the white centres and the tips retract during the lunge.
+The original paint defines the full silhouette, with no extra outline.
+Perspective and a reflection that travels across the face and back over
+7.2 seconds give the lettering depth. The 36-second flight returns to the
+opening position at the same velocity.
 
 The scenery clock starts at 5.515 seconds or when Motu Motu finishes
 streaming, whichever comes later. On a slow connection the menu still
@@ -40,8 +42,7 @@ clocks while a submenu covers the shot.
 ## Replace the artwork
 
 Use a transparent PNG containing just the painted face. Keep transparent
-holes between strokes. The material builds the dark shell and moving light
-from that silhouette. Run from the repository root after `npm ci`.
+holes between strokes. Run from the repository root after `npm ci`.
 
 ```sh
 node tools/bake-title-logo.mjs /path/to/painted-face.png
@@ -54,13 +55,14 @@ image must fit within 4096 pixels per axis. RGB is sRGB paint. Alpha stores
 a linear signed distance with the front edge at 0.5. Keep the original
 transparent master for future edits. Check both the full-height reveal and
 the smaller menu heading after replacing the texture. For a very different
-silhouette, retune the slit and glint coordinates in `mark.glsl`. They use
-X as a fraction of half the face width and Y in face heights above centre.
-The shell and backlight coverage update from the replacement alpha.
+silhouette, retune the `fan`, `gap` and `glint` coordinates in `mark.glsl`.
+They use X as a fraction of half the face width and Y in face heights
+above centre. The diffuse light follows the replacement alpha.
 
 ## Unreal handoff
 
-Export the version 3 package for the target aspect ratio.
+Export the version 4 package for the target aspect ratio. When upgrading
+from version 3, remove the `ActionBox` input from the Custom expression.
 
 ```sh
 node tools/export-title-screen.mjs ../BoneMan-Title 1920 1080
@@ -100,8 +102,8 @@ scene depth and convert centimetres to metres for the shallows.
 Import `boneman.png` as UI2D (RGBA) with sRGB on, alpha retained, mipmaps
 enabled and addressing clamped. Use an unlit full-screen material with
 linear scene colour. Paste `BoneManTitle.hlsl` into a Custom expression
-with a Float3 output. The exporter generates the lighting, projection,
-black silhouette and reveal from the same functions the browser runs.
+with a Float3 output. The exporter generates the lighting, projection
+and reveal from the same functions the browser runs.
 
 | Input | Type | Connection |
 | --- | --- | --- |
@@ -110,16 +112,16 @@ black silhouette and reveal from the same functions the browser runs.
 | `ScreenUV` | Float2 | Top-left viewport UV from (0, 0) to (1, 1) |
 | `ViewSize` | Float2 | Viewport width and height in pixels |
 | `LogoBox` | Float4 | Menu heading centre X, centre Y, width and height in viewport UV |
-| `ActionBox` | Float4 | Visible list region in the same units, including its scroll clip |
 | `Pose` | Float4 | Height, CentreY, Yaw and Roll from the logo table. CentreY is measured up from the bottom |
 | `Lighting` | Float4 | Beam, Sweep and Shine from the logo table, then the player’s shimmer strength from zero to one |
 | `SkyTime` | Float3 | Dusk, Night and Dawn from the camera table |
 | `WorldReveal` | Float | WorldReveal from the camera table. Hold at zero until the scenery clock starts |
 | `MenuProgress` | Float | MenuOpacity from the logo table |
 
-Measure LogoBox and ActionBox from the UMG layout. On a 16∶9 display
+Measure LogoBox from the UMG layout. On a 16∶9 display
 reserve 66.4% of the viewport width and 26% of its height for the final
-heading. Place the real action list beneath it. Use MenuOpacity for the
+heading. Place the real action list beneath it. Leave the background
+exposure unchanged and set the UMG text shadow offset to zero. Use MenuOpacity for the
 list and footer, and composite both above the material before the final
 CRT pass. Block action selection while MenuOpacity is below 0.25. On an
 early skip, jump to the end of LogoEntry, set MenuProgress to one and

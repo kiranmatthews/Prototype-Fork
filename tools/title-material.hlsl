@@ -4,7 +4,7 @@ struct FBoneManTitle {
   Texture2D uMark;
   SamplerState uSampler;
   float2 vUv, uExtent;
-  float4 uBox, uActions, uPose;
+  float4 uBox, uPose;
   float3 uSkyTime;
   float uHeight, uAspect, uBeam, uSweep, uShine, uStrength, uWorld, uMenu;
 
@@ -35,7 +35,6 @@ ink.uStrength = Lighting.w;
 ink.uMenu = MenuProgress;
 ink.uSkyTime = SkyTime;
 
-// Both boxes use centre X, centre Y, width, height in top-left viewport UV.
+// Centre X, centre Y, width, height in top-left viewport UV.
 ink.uBox = float4(LogoBox.x, 1. - LogoBox.y, LogoBox.zw);
-ink.uActions = float4(ActionBox.x, 1. - ActionBox.y, min(.56, .34 / ink.uAspect), .81 * ActionBox.w);
 return ink.titleColour(Background);

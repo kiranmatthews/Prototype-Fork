@@ -384,23 +384,19 @@ export class GameFlowUI {
   titleLayout(hasArt: boolean, opacity: number) {
     this.titleOpacity = opacity;
     const heading = this.panel.querySelector('.game-logo');
-    const actions = this.panel.querySelector('.game-launch-card > .game-menu-list');
-    if (!heading || !actions) return null;
+    if (!heading) return null;
     if (hasArt !== this.titleArt) {
       this.titleArt = hasArt;
       this.invalidatePreCrt();
     }
     const display = presentationCssViewport();
-    const measure = (node: Element) => {
-      const box = node.getBoundingClientRect();
-      return {
-        x: (box.left - display.left + box.width / 2) / display.width,
-        y: 1 - (box.top - display.top + box.height / 2) / display.height,
-        width: box.width / display.width,
-        height: box.height / display.height,
-      };
+    const box = heading.getBoundingClientRect();
+    return {
+      x: (box.left - display.left + box.width / 2) / display.width,
+      y: 1 - (box.top - display.top + box.height / 2) / display.height,
+      width: box.width / display.width,
+      height: box.height / display.height,
     };
-    return { logo: measure(heading), actions: measure(actions) };
   }
 
   private skipTitleIntro(): boolean {

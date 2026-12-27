@@ -20312,3 +20312,23 @@ sweep, breakaway and flight at MAX/native with the real island and menu.
 The [title screen guide](TITLE_SCREEN.md) covers replacing the artwork
 and exporting the camera, lighting and menu curves for Unreal. DXC
 compiled the exported material outside the engine.
+
+## 2026-12-26 — Bone Man title, light streaks and clean letter edges
+
+**About 13 minutes from the follow-up to the revised playable title**
+(23:41 to 23:54 UTC in Chromium at MAX/native).
+
+The logo keeps the painted edge through the zoom and the island flight.
+The menu floats directly over Motu Motu. I removed the darkening behind
+the list and kept the original menu lettering, focus animation and hit areas.
+
+I compared the sweep with the supplied clip between 1.9 and 5.5 seconds.
+A moving light now projects broad blue fans and fine white and cyan lines
+through slits on the letter tips. The angle between each pair of tips
+determines how the streak opens and closes. Their ends pull back as the
+logo rushes forward.
+
+A WebGL pixel comparison with four test logos found no changes outside
+the paint, including in the transparent holes. DXC compiled the version 4
+[Unreal material](TITLE_SCREEN.md#unreal-handoff) with the menu bounds
+input removed.
