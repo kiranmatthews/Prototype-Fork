@@ -92,6 +92,7 @@ export function buildCarlisleArt(native:readonly CustomComponent[],
   if(z>-44)width=9.4+wave(z)*.65;
   if(z<-178&&z>-242)width=7.6;
   if(z<-1078&&z>-1130)width=8.2;
+  if(z<-1175&&z>-1205)width=7.2;
   if(z<-1530&&z>-1586)width=6.7;
   if(z<-1598&&z>-1700)width=8.8;
   if(z<-1738&&z>-1868)width=7;

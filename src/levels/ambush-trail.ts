@@ -279,6 +279,10 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   floor('Precipice · bowling green', 1171, 1190, -1, 10, -22);
   guard(386, 'grunt', 1177, -1.1, -22, .25, .6, 8);
   floor(33, 1190, 1231, 0, 12, -22);
+  // Split after the pins. The bonus sits in its own left pocket so
+  // riders turning right for the shelter can't grab the pad's lip.
+  extra.push({ t: 'bonusplatform', p: [-3.95,-22,-1189.3], to: [.5,-21.9,-1192.35],
+    nm: 'Precipice · Quayside landing' });
   // A restart here needs the same run-up as a rider carried by the dip.
   at(406).p = [0,-22,-1229.5];
   floor('Ascent · distributor', 1231, 1245, 0, 12, -22).edgeGrinding = false;
@@ -291,7 +295,7 @@ export function buildAmbushTrail(at: (i: number) => CustomComponent) {
   grade('Precipice · dip', 1217, 1226, 2.65, 4.8, -20.4, -22);
   trail([1130,0,-20.8], [1136,1,-20.8], [1149,1,-20.8], [1157,1,-19.4],
     [1160,1,-17.5], [1164,.3,-19.95], [1169,-.3,-18.4], [1173,-1,-20.8],
-    [1193,.6,-20.8], [1200,2.3,-20.1], [1206,2.6,-19.2], [1214,2.6,-19.2],
+    [1185.6,-2.9,-20.8], [1187.2,-3.6,-19.7], [1193,.6,-20.8], [1200,2.3,-20.1], [1206,2.6,-19.2], [1214,2.6,-19.2],
     [1221,2.5,-20], [1228,1.4,-20.8], [1233,.6,-20.8]);
 
   // Up the hill the choice is inverted. Stay low and cut through the

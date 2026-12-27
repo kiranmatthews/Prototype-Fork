@@ -54,6 +54,8 @@ const protectedPoints: [number,number,number][]=[...boxLayout.components,...[...
  if(c.t==='checkpoint')points.push([c.p[0]-1.05,c.p[1],c.p[2]]);
  return points;
 });
+// A broad left shelf holds the complete Quayside stone and its approach.
+protectedPoints.push([-4.95,-22,-1187], [-4.95,-22,-1191.5]);
 // Preserve the straight start from the checkpoint to the lift approach.
 protectedPoints.push([-4,-13,-1542], [-4,-12,-1548], [-4,-11,-1553],
  [-4,-19,-1567], [-4,-19,-1573], [-4,-19,-1579]);
