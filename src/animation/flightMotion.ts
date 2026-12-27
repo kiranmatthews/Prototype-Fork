@@ -30,7 +30,11 @@ function strain(pose: PoseBuffer, profile: string, torso: number, arms: number, 
 /** The last stride folds up to sit on the high rim. Keep both heels out
  * in front of the wall as the knees open, then take the weight on one
  * foot. The normal running landing supplies the next step and arm swing. */
-export function stepOffPose(base: PoseBuffer, weight: number, fall: number, landed: number, hipsY: number): PoseBuffer {
+export function stepOffPose(base: PoseBuffer, weight: number, fall: number, landed: number, hipsY: number, push: number): PoseBuffer {
+  // The shoulders rise while the hands are still behind the hips.
+  // Let the arms trail after release before resuming the running swing.
+  const brace = 1 - smoothstep(push, 0, .55);
+  const reachBack = 1 - smoothstep(push, .12, 1.35);
   const open = smoothstep(fall, .08, 1);
   const load = smoothstep(landed, 0, .055) * (1 - smoothstep(landed, .055, .16));
   const pitch = -19 + 24 * open + 5 * load;
@@ -39,7 +43,7 @@ export function stepOffPose(base: PoseBuffer, weight: number, fall: number, land
   for (const [id] of ELASTIC_LENGTH_CONTROLS) pose.scalars[id] = 1;
   turn(pose, 'hips', pitch);
   turn(pose, 'torsoRoot', 0);
-  turn(pose, 'spine', 17 - 12 * open);
+  turn(pose, 'spine', 17 - 12 * open + 6 * brace);
   turn(pose, 'chest', 12 - 6 * open, -5 * open);
   turn(pose, 'neck', 6 - 13 * open);
   turn(pose, 'head', 0);
@@ -51,13 +55,15 @@ export function stepOffPose(base: PoseBuffer, weight: number, fall: number, land
     turn(pose, 'knee' + side, knee);
     turn(pose, 'ankle' + side, -reach - knee);
     turn(pose, 'toe' + side, 0);
-    turn(pose, 'clavicle' + side, 0);
-    turn(pose, 'shoulder' + side, -28 + 24 * open + sign * (8 + 29 * open), 0, sign * (43 - 24 * open));
-    turn(pose, 'elbow' + side, -37 - 23 * open);
+    turn(pose, 'clavicle' + side, 0, 0, -sign * 21 * brace);
+    const swing = -28 + 24 * open + sign * (8 + 29 * open);
+    turn(pose, 'shoulder' + side, MathUtils.lerp(swing, 33, reachBack), 0, sign * (43 - 24 * open - 16 * reachBack + 16 * brace));
+    turn(pose, 'elbow' + side, MathUtils.lerp(-37 - 23 * open, -36 - 9 * brace, reachBack));
     turn(pose, 'wrist' + side, 0);
   }
   const stretch = Math.sin(Math.PI * open);
-  strain(pose, 'jak-slide', -.48 * (1 - open) + .28 * stretch - .4 * load, .22 * stretch, -.22 * (1 - open) + .28 * stretch - .35 * load);
+  strain(pose, 'step-off', -.23 * (1 - open) - .77 * brace + .14 * stretch - .19 * load,
+    1 - smoothstep(push, .08, 1) + .045 * stretch, -.22 * (1 - open) + .28 * stretch - .35 * load);
   return blendPoses(base, pose, weight);
 }
 

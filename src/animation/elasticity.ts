@@ -40,6 +40,8 @@ const PROFILES:Record<string,Amplitudes> = {
   'jak-flip':[.18,.10,.18,.16,.22], 'jak-jump':[.06,.10,.18,.16,.22], 'jak-double-jump':[.06,.10,.18,.16,.22],
   // Keyed D slide: a whip onto the hip, a spring to the feet and a loose split jump.
   'jak-slide':[.12,.10,.16,.12,.16], 'jak-slide-jump':[.12,.10,.18,.16,.22],
+  // Compress into the rim and reach past the hips with both hands.
+  'step-off':[.25,.61,.69,.12,.16],
   // Keyed D skid to a halt and standing jump charge: loose arms over legs that are working.
   'jak-skid':[.10,.10,.16,.07,.10], 'jak-charge':[.12,.08,.14,.08,.12],
   'jak-ledge-catch':[.065,0,0,.035,.045], // hands stay planted while the hanging body rebounds

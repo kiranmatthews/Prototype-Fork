@@ -4432,6 +4432,7 @@ export class Player {
           teeterCatch: this.teeterCaught ? 1 : 0,
           strideDrop: this.strideDropProgress(),
           dropApproach: this.dropLip?.approach ?? 0,
+          dropPush: this.dropPushPhase(),
           ropeHop: this.tightropeJumpRail && this.state === 'air' ? 1 : 0,
           starAge: this.starTimer > 0 && !this.slideJumpAir ? .6 - this.starTimer : -1,
           pancakeSlamTail:this.slamTailT,
@@ -32091,6 +32092,16 @@ export class Player {
     return drop ? (drop.top - this.pos.y) / (drop.top - drop.floor.y) : -1;
   }
 
+  /** Start pressing on departure. Let go by arm's reach at a run and
+   * by time at a walk, even if the player releases the stick mid-drop. */
+  private dropPushPhase(): number {
+    const lip = this.dropLip;
+    if (!lip || (lip.crossed && !this.strideDrop)) return 2;
+    if (!lip.crossed) return 0;
+    const travel = (this.pos.x - lip.x) * lip.dx + (this.pos.z - lip.z) * lip.dz;
+    return Math.max(travel / .94, this.airborneT / .13, this.strideDropProgress());
+  }
+
   /** Find the high rim before the last foot leaves it. The ground probe
    * under the player only sees the back face once he has passed the rim.
    * This is a pose cue only. A jump or a change of direction can interrupt it. */
@@ -32159,6 +32170,11 @@ export class Player {
           const slope = steep && outward ? face.normal.y / length : 0;
           const target = 1 - THREE.MathUtils.smoothstep(lo, .02, Math.max(.03, reach));
           const approach = Math.min(target, (last?.approach ?? 0) + dt * 11);
+          // Keep the palm marks fixed once loaded, including on a diagonal.
+          if (sameEdge && last.approach >= .8 && Math.hypot(x - last.x, z - last.z) < .15) {
+            this.dropLip = {...last, approach};
+            return;
+          }
           this.dropLip = {x, z, dx: outward ? normal.x / length : dx, dz: outward ? normal.z / length : dz,
             top, slope, approach, crossed: false};
           return;
@@ -32166,6 +32182,63 @@ export class Player {
       }
     }
     if (last && last.approach > dt * 7) this.dropLip = {...last, approach: last.approach - dt * 7};
+  }
+
+  /** Brace either side of the seat in world space. Fit after the pelvis
+   * clears the corner, so the elbows open as the body passes the palms. */
+  private plantDropHands(top: number): void {
+    const lip = this.dropLip, push = this.dropPushPhase();
+    const weight = THREE.MathUtils.smoothstep(this.dropSoleFit, .27, .92) *
+      (1 - THREE.MathUtils.smoothstep(push, .21, 1));
+    if (!lip || weight <= 0) return;
+    const { dx, dz } = lip;
+    _plantInv.copy(this.bodyGroup.matrixWorld).invert();
+    for (const [root, mid, wrist, glove, side] of [
+      [this.armR, this.elbowR, this.wristR, this.gloveLeft, 1],
+      [this.armL, this.elbowL, this.wristL, this.gloveRight, -1],
+    ] as const) {
+      if (!root || !mid || !wrist || !glove) continue;
+      const across = WP_ALONG.set(side * dz, 0, -side * dx);
+      const target = WP_TARGET.set(lip.x - dx * .19, top, lip.z - dz * .19).addScaledVector(across, .455);
+      setCartoonGlovePose(glove, blendCartoonGlovePose(CARTOON_GLOVE_POSES.relaxed, CARTOON_GLOVE_POSES.open, weight));
+
+      // The grip socket points +Z out of the back of the hand, -Y along
+      // the fingers. Spread the fingers forward over the corner.
+      this.bodyTurn(wrist, WP_Q);
+      WP_Q3.copy(WP_Q).invert().multiply(this.bodyTurn(glove.gripSocket, WP_Q2));
+      WP_Y.set(-dx, .47, -dz).addScaledVector(across, -.32).transformDirection(_plantInv);
+      WP_Z.copy(_soleUp).transformDirection(_plantInv);
+      WP_X.crossVectors(WP_Y, WP_Z).normalize();
+      WP_Z.crossVectors(WP_X, WP_Y).normalize();
+      WP_Q2.setFromRotationMatrix(WP_M.makeBasis(WP_X, WP_Y, WP_Z)).multiply(WP_Q3.invert());
+      WP_Q.slerp(WP_Q2, weight);
+      const layPalm = () => {
+        wrist.quaternion.copy(this.bodyTurn(mid, WP_Q3).invert().multiply(WP_Q));
+        wrist.updateWorldMatrix(true, true);
+      };
+      layPalm();
+
+      // Measure the posed glove relative to the wrist at its proposed
+      // position. Let fingertips round the rim, then lift as they peel off.
+      const from = wrist.getWorldPosition(WP_A);
+      target.y += .17;
+      target.lerp(from, 1 - weight);
+      const ahead = (target.x - lip.x) * dx + (target.z - lip.z) * dz;
+      const inside = (p: THREE.Vector3) => (p.x - from.x) * dx + (p.z - from.z) * dz + ahead <= 0;
+      const deck = this.interactionMeasure.sampledPlaneDistance(glove.root, _soleUp, from,
+        undefined, undefined, false, Infinity, inside);
+      const rim = this.interactionMeasure.sampledPlaneDistance(glove.root, WP_FACE.set(dx, 1, dz), from,
+        undefined, undefined, false, Infinity, p => !inside(p));
+      target.y = Math.max(target.y, top + .008 - Math.min(deck, rim + ahead));
+      if (lip.crossed) target.y += .28 * weight * (1 - weight);
+      const pole = root.getWorldPosition(WP_POLE).addScaledVector(across, .55);
+      pole.x -= dx * .7;
+      pole.z -= dz * .7;
+      pole.lerp(mid.getWorldPosition(WP_B), 1 - weight);
+      solveTwoBoneIk({ root, mid, end: wrist, target, pole, weight: 1, accountForParentScale: true,
+        tolerance: .001, solveSpace: this.bodyGroup });
+      layPalm();
+    }
   }
 
   /** The rim has two sides. Before the seat, lift the trailing shoe onto
@@ -32207,6 +32280,7 @@ export class Player {
         if (push > 0) this.offsetPosedRider(dx * push, 0, dz * push);
       }
     }
+    this.plantDropHands(top);
     for (const [root, mid, end] of [[this.legL, this.kneeL, this.ankleL], [this.legR, this.kneeR, this.ankleR]]) {
       if (!root || !mid || !end) continue;
       const sockets = soleSockets(end);

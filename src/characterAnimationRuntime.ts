@@ -1434,7 +1434,7 @@ export class CharacterAnimationRuntime {
         const hipsY = this.binding.definition.joints.find(j => j.id === 'hips')!.rest.position[1];
         const fall = falling ? Math.min(1, motion.inputs!.strideDrop) : landing ? 1 : 0;
         pose = stepOffPose(withControlDefaults(canonicalizePose(pose, this.binding), this.controlDefaults),
-          dropFit, fall, elapsed, hipsY);
+          dropFit, fall, elapsed, hipsY, motion.inputs?.dropPush ?? 2);
       }
     }
     this.player.setLowPoseCarry(this.lowCarry && this.inertia.active ? this.inertia.rootLeft : null, this.lowCarrySerial,
