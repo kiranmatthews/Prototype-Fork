@@ -20312,3 +20312,11 @@ sweep, breakaway and flight at MAX/native with the real island and menu.
 The [title screen guide](TITLE_SCREEN.md) covers replacing the artwork
 and exporting the camera, lighting and menu curves for Unreal. DXC
 compiled the exported material outside the engine.
+
+## 2026-12-26 — A running jump at the edge
+
+**About 11 minutes from the brief to the first local gameplay comparison** at 60 Hz in Chromium. The [on-foot movement study](ON_FOOT_PLATFORMING_STUDY.md) compares Florence’s published controller with the current game. The timing, shoe clearance and landing experiments ran only in the capture session.
+
+Two starts 2 cm apart produced a 50-tick difference at the top of the same block. Queuing Jump during the catch recovered 38 of those ticks. A one-tick look ahead selected the existing short clamber. A closer view also showed where the shoes went through the lip.
+
+The box-clamber checks and 25 grip and recovery cases passed. At MAX/native in Flats & Pipes the browser check covered supported spawn, wall contact, the edge stance, jumping, both checkpoints, pit recovery and the finish gate. The console logged no errors. This entry and the study document the findings without changing the game.
