@@ -88,10 +88,14 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
     const pace = tick(stick, { moveX });
     let air = 0, landed = 0, seated = false, maxChange = 0, lastHip;
     let previousHands, planted = false, released = false;
+    let tucked = Infinity, extended = 0, compressed = Infinity, rebound = 0;
+    const hips = p.animationRig.jointsById.get('hips').node, neck = p.animationRig.jointsById.get('neck').node;
+    const neckPosition = new THREE.Vector3();
     for (let i = 0; i < 180 && landed < 40; i++) {
       const speed = tick(stick, { moveX });
       assert.ok(Math.abs(speed - pace) < 1e-6, `pace changed from ${pace} to ${speed} at ${p.pos.z}`);
-      const hip = p.animationRig.jointsById.get('hips').node.getWorldPosition(v).y;
+      const hip = hips.getWorldPosition(v).y;
+      const torso = neck.getWorldPosition(neckPosition).distanceTo(v);
       if (lastHip !== undefined) maxChange = Math.max(maxChange, Math.abs(hip - lastHip));
       lastHip = hip;
       const { seat, shoe, floor } = contacts(x, height);
@@ -111,6 +115,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
           hands.every(h => h.up > .85 && h.pad < .06 && h.at.z > 0 && h.at.z < .35);
         if (braced && seated && previousHands &&
             hands.every((h, i) => h.at.distanceTo(previousHands[i].at) < .025)) planted = true;
+        if (braced && seated) tucked = Math.min(tucked, torso);
         previousHands = braced ? hands : undefined;
         if (planted && !p.grounded && hands.every(h => h.gap > .08)) released = true;
       }
@@ -118,11 +123,16 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
       assert.ok(seated, `missed the high seat ${where}`);
       assert.ok(!p.isBailing && !p.freeSkate && !p.sliding);
       if (!p.grounded) {
+        extended = Math.max(extended, torso);
         assert.equal(landed, 0, 'left the floor again');
         assert.ok(p.pos.y <= p.prevPos.y && p.pos.y >= 0);
         assert.ok(p.prevPos.y - p.pos.y < (height > 1 ? .25 : .2), 'snapped down the lip');
         air++;
       } else {
+        // Measure the posed torso so a root bob alone cannot pass. Give it
+        // the same time to absorb the impact at walking and running speeds.
+        if (landed < 6) compressed = Math.min(compressed, torso);
+        if (landed >= 7 && landed <= 10) rebound = Math.max(rebound, torso);
         assert.ok(Math.abs(p.pos.y - lowerY(x, p.pos.z)) < .001, 'planted on a steep face');
         if (landed++ === 0) {
           assert.ok(Math.abs(floor) < .03, `feet missed touchdown by ${floor} ${where}`);
@@ -132,6 +142,9 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
       }
     }
     assert.ok(planted && released, `hand plant ${planted}, release ${released} at x=${x}, pace=${pace}`);
+    assert.ok(extended > tucked * 1.35, `missing push stretch at x=${x}, pace=${pace}`);
+    assert.ok(compressed < extended * .8 && rebound > compressed * 1.1,
+      `missing landing squash or rebound at x=${x}, pace=${pace}`);
     assert.ok(air >= 7 && landed === 40, `fall ${air}, recovery ${landed}`);
     assert.ok(maxChange < .26, `hip moved ${maxChange} in one tick at x=${x}, pace=${pace}`);
     assert.equal(p.animationRuntime.activeClipId, 'player.run');
@@ -185,4 +198,4 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
   try { follow(0, 1); follow(80, .88); }
   finally { setGeometryReplayPolicy(GEOMETRY_POLICY); }
 }, { levelEntry, animationScheme: 'D' });
-console.log('PASS upper rim seat, planted palms and push-off, heel clearance, feet-first landing, stride continuity, late jump, steps, stairs, board and replay compatibility');
+console.log('PASS upper rim seat, planted palms, push-off stretch, heel clearance, feet-first landing, squash and rebound, stride continuity, late jump, steps, stairs, board and replay compatibility');

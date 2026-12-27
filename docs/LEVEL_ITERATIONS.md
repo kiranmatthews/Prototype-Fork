@@ -20604,3 +20604,22 @@ steps, including joint poses, stretch, gaze, jaw, rider movement and
 fight events. The winning run stomped eight hands and returned three
 rocks. Frame checks covered the low hops, hand strikes, bite, catch,
 recovery and splashdown.
+
+## 2026-12-27 — A softer push and landing on foot
+
+**About three minutes from the request to the first playable pass.**
+He reaches earlier, takes the weight through his palms and rolls off
+his fingertips as his torso lengthens. The knees give first on landing.
+His chest follows, then rebounds once into the next stride. The landing
+uses elapsed time so speeding up the run cycle cannot rush the rebound.
+
+On a full run off the 0.88 m test ledge, the biggest vertical move of the
+head in one tick fell from 16 cm to 10 cm. The drop test now measures
+torso length at the seat, push, compression and rebound. Both hands and
+shoes cleared the stone on all four drops near the end of the Ripcord
+River recording.
+
+MAX/native Chromium held 1.5 m/s at a walk and 9 m/s at a run through
+touchdown. Both gloves cleared the stone. Spawn, the checkpoint, pit
+respawn and the finish passed without console errors. The production
+build and release size check passed.

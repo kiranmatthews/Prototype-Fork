@@ -32105,7 +32105,7 @@ export class Player {
     if (!lip || (lip.crossed && !this.strideDrop)) return 2;
     if (!lip.crossed) return 0;
     const travel = (this.pos.x - lip.x) * lip.dx + (this.pos.z - lip.z) * lip.dz;
-    return Math.max(travel / .94, this.airborneT / .13, this.strideDropProgress());
+    return Math.max(travel / 1.22, this.airborneT / .14, this.strideDropProgress());
   }
 
   /** Find the high rim before the last foot leaves it. The ground probe
@@ -32141,7 +32141,7 @@ export class Player {
       // Don't start sitting during a coast that will stop short of the rim.
       const braking = !input.moveX && !input.moveY && TUNING.walkSlowdownTime > 0;
       const stop = braking ? .5 * speed * speed * TUNING.walkSlowdownTime / TUNING.walkSpeed : Infinity;
-      const reach = Math.min(.17 * speed + .1, stop);
+      const reach = Math.min(.22 * speed + .09, stop);
       const sample = (d: number) => this.queryGround(level, dx * d, dz * d, hit.y + STAIR_RISE);
       const ahead = sample(reach + .3);
       if (ahead && ahead.y < hit.y - .12 && (ahead.y < hit.y - FOOT_STEP || ahead.normal.dot(hit.normal) < .99)) {
@@ -32194,8 +32194,8 @@ export class Player {
    * clears the corner, so the elbows open as the body passes the palms. */
   private plantDropHands(top: number): void {
     const lip = this.dropLip, push = this.dropPushPhase();
-    const weight = THREE.MathUtils.smoothstep(this.dropSoleFit, .27, .92) *
-      (1 - THREE.MathUtils.smoothstep(push, .21, 1));
+    const weight = THREE.MathUtils.smoothstep(this.dropSoleFit, .14, .92) *
+      (1 - THREE.MathUtils.smoothstep(push, .16, .95));
     if (!lip || (weight <= 0 && !this.strideDrop)) return;
     const { dx, dz } = lip;
     _plantInv.copy(this.bodyGroup.matrixWorld).invert();
@@ -32232,6 +32232,13 @@ export class Player {
       const from = wrist.getWorldPosition(WP_A);
       target.y += .17;
       target.lerp(from, 1 - weight);
+      // Roll from the heel of each palm towards the fingertips. Start the
+      // swing as the hands unweight, before the moving shoulders pull ahead.
+      if (lip.crossed) {
+        const roll = .52 * weight * (1 - weight);
+        target.x += dx * roll;
+        target.z += dz * roll;
+      }
       const ahead = (target.x - lip.x) * dx + (target.z - lip.z) * dz;
       const inside = (p: THREE.Vector3) => (p.x - from.x) * dx + (p.z - from.z) * dz + ahead <= 0;
       const deck = this.interactionMeasure.sampledPlaneDistance(glove.root, _soleUp, from,
