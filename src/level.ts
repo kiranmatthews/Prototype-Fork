@@ -11073,7 +11073,13 @@ export class Level {
     // a travel ZONE is a deliberate LOCAL override of the camera spine:
     // inside its rectangle the zone owns the course frame (side-scroll /
     // run-at-camera), and the lane resumes where the zone ends
-    if (this.zoneAt(x, z)) return null;
+    if (this.zoneAt(x, z)) {
+      // The lane is suspended here. Carrying its entry station through
+      // a long side view biases the first free frame toward a bend the
+      // rider has already passed. Reacquire by position on the way out.
+      if (cursor && !this.railChoices) cursor.s = -1;
+      return null;
+    }
     if(this.railChoices){
       const at=cursor??{s:-1},point=new THREE.Vector3(x,y,z);
       this.railChoices.update(point,at);

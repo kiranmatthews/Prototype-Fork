@@ -1,13 +1,10 @@
 import { reach } from './kit.mjs';
-import { BEND } from './river.mjs';
-import { CREST } from './face.mjs';
-import { HEAD } from './source.mjs';
+import { CROWN, LOCK, FOUNTAIN, heading } from './course.mjs';
 
 export function crown(level) {
-  const { scene, add, point, rock, block, post, moss, lily, pool, falls, fruit, cp, boxes, fish, sluice, profile } = reach(level, CREST, -BEND - HEAD, true);
+  const { scene, add, point, rock, block, post, moss, lily, pool, falls, fruit, cp, boxes, fish, sluice, shift, chevron } = reach(level, CROWN, true);
   scene(15, 'Salmon run');
-  profile(15.5, 412, 80, 185, 82.4);
-  rock('The high steps', 14.5, 34, 82.4, 6, 0, 78);
+  rock('The high steps', 15, 34, 82.4, 6, 0, 78);
   cp(22, 82.4);
   pool('Salmon run', 24.5, 81, 80);
   moss('Salmon run', [[34, 82.4, 6], [40, 81.15, 5.6], [45, 81.15, 5.6]]);
@@ -39,34 +36,49 @@ export function crown(level) {
   pool('The hanging shelf', 123, 164, 95.15);
   moss('Needle', [[133.6, 97.45, 5.2], [140, 97.45, 4.2], [146, 96.6, 5.2]]);
   lily('Off the needle', 151.5, 95.67, 0, 7.4, 6, { along: 1, period: 4, bounce: 30 });
-  rock('The last gate', 158.25, 176, 106.15, 6, 0, 93);
+  rock('The last gate', 158.25, 166, 106.15, 7, 0, 93);
   fruit([132.4, 99], [137, 98.25], [143.6, 97.7], [148.35, 99], [153, 100],
     [154.9, 104.2], [157, 108], [159.3, 109.7], [161.6, 107.45]);
 
   scene(17, 'Two falling doors');
   cp(164.6, 106.15);
+  // A smaller echo of the mill. The inside line around the pillar is
+  // shorter, the outside shows the two doors and their landing at once.
+  pool('Behind the curtain', 164, 196, 104.85, 26);
+  rock('Back of the needle', 166, 196, 106.15, 9, 0, 101);
+  post('Needle core', 169, 191, 100, 4.5, -10, 33);
+  falls('Spray off the needle', 171, 188, 104.85, 130, -7.6);
+  chevron(169, 106.15, 0, 0, true); chevron(188, 106.15, 0, 0, true);
+  fruit([168, 107], [174, 107, -.5], [180, 107, -1], [186, 107, -.5], [192, 107]);
+  shift(LOCK - CROWN);
+  rock('Behind the first door', 164, 176, 106.15, 8.5, 0, 102);
   pool('High lock', 164, 213, 104.85);
-  sluice('Door one · a spin in the air', 175.65, 107.45, 0, 10, 5.2, 4);
-  lily('Under the door', 191, 105.37, 0, 7.4, 6.6, { along: 1.15, phase: .2, period: 4.6 });
-  lily('The second door', 200.8, 105.37, 0, 7.6, 6.5, { along: 1.15, phase: .2, period: 4.6, bounce: 28 });
-  rock('The hinge', 206.65, 218, 114.15, 6, 0, 103);
+  sluice('Door one · a spin in the air', 175.65, 107.45, 0, 9.55, 5.2, 4);
+  lily('Under the door', 191.3, 105.37, 0, 7.5, 8.5, { along: .85, phase: .2, period: 4.6 });
+  lily('The second door', 200.8, 105.37, 0, 7.8, 8.7, { along: 1.15, phase: .2, period: 4.6, bounce: 28 });
+  rock('The hinge', 206.65, 218, 114.15, 9, 0, 103);
   pool('The breach', 213, 264, 108.75);
-  moss('The door is a slide', [[218, 114.15, 6], [224, 113.35, 6], [233.5, 110.25, 6]], .54, .24);
+  moss('The door is a slide', [[218, 114.15, 9], [224, 113.35, 9, 0, -.45], [233.95, 110.25, 9]], .54, .24);
   // The upright slide is set down in front of him while the leaf throws him up to it.
   level.components.at(-1).cue = {
-    by: 'runner', zone: [...point(195, 109), 8, 24, 14], seconds: 1.25, ease: 'fall', dust: 2,
-    from: { turn: 91, axis: [0, 0, 1], pivot: point(218, 114.15) },
+    by: 'runner', zone: [...point(195, 109), 13, 24, 9], seconds: 1.25, ease: 'fall', dust: 2,
+    from: { turn: 91, axis: [Math.cos(heading(LOCK + 218) * Math.PI / 180), 0, Math.sin(heading(LOCK + 218) * Math.PI / 180)], pivot: point(218, 114.15) },
   };
-  lily('The long brake', 242, 109.27, 0, 12.4, 7.5, { along: .9, period: 4 });
-  lily('The bell', 254, 109.27, 0, 7.5, 6.4, { along: .9, period: 4, bounce: 31 });
-  rock('Belfry', 260.7, 276, 120.5, 6, 0, 107);
+  lily('The long brake', 242, 109.27, 0, 12.4, 9.4, { along: .9, period: 4 });
+  lily('The bell', 254, 109.27, 0, 7.7, 8.5, { along: .9, period: 4, bounce: 31 });
+  rock('Belfry', 260.7, 294, 120.5, 10, 0, 107);
+  chevron(268, 120.5, 0, 0, true); chevron(285, 120.5, 0, 0, true);
+  fruit([265, 121.35], [271, 121.35], [277, 121.35], [283, 121.35], [289, 121.35]);
   boxes('Ring the bell', 260, 129.7, 0, ['w', 'wL']);
   fruit([172.8, 107.7], [176.5, 109.45], [181.5, 108.35], [187.3, 109.85], [195.7, 107.8], [202.1, 110],
     [204, 113.85], [206, 116.9], [208.1, 118], [211, 115], [218.4, 115], [224, 114.2], [229, 112.55], [232.8, 111.45],
     [236.4, 112.35], [242, 110.1], [249, 111.65], [255.35, 113.6], [257.35, 118.2], [259, 121.3], [261.6, 124.1]);
 
   scene(18, 'The fountain');
-  cp(267.5, 120.5);
+  pool('Around the bell', 264, 290, 119.1, 27);
+  shift(FOUNTAIN - LOCK);
+  rock('Fountain approach', 268, 276, 120.5, 7.5, 0, 110);
+  cp(270, 120.5);
   // One tap, three springs. The pockets of water rise with the player. Their upstream
   // boundary is far enough back for the previous flower to lift him clear of the lip.
   pool('Fountain · first', 264, 286.05, 119.1);
@@ -75,7 +87,7 @@ export function crown(level) {
   lily('Fountain II', 290.9, 126.12, 0, 8.1, 6.7, { along: .55, period: 4, phase: .75, bounce: 28 });
   pool('Fountain · third', 297.4, 316, 133.75, 22, 125.6);
   lily('Fountain III', 303.1, 134.27, 0, 10.75, 8.5, { along: .28, period: 4, phase: .5, bounce: 35.5 });
-  rock('Fountain rim', 311.4, 337, 145.85, 7, 0, 132);
+  rock('Fountain rim', 310.25, 337, 145.85, 7, 0, 132);
   fruit([273, 121.35], [277.75, 122.8], [282.5, 123.45], [284, 127.1], [286, 129.75], [288.2, 130],
     [291.1, 129], [292.6, 133.3], [295, 137.6], [297.3, 138.7], [299, 137.85],
     [301.7, 139], [303.55, 144.1], [305.6, 148.7], [308.3, 152.2], [310.7, 153.75], [313, 151.6], [316, 146.7]);
@@ -98,14 +110,19 @@ export function crown(level) {
     [376, 163.35], [382, 163.35], [392, 163.35], [396, 163.35]);
 
   scene(104, 'Curtains · high falls');
+  shift(CROWN - FOUNTAIN);
   for (const [a, b, y, h, u] of [[19, 42, 77, 122, -12], [46, 72, 78, 146, -7],
     [83, 97, 83, 124, -12], [106, 122, 85, 130, -12], [134, 156, 92, 154, -7],
     [168, 184, 103, 133, -11], [187, 209, 101, 169, -8], [220, 237, 107, 165, -9],
     [245, 263, 105, 141, -8], [270, 286, 117, 164, -7], [286, 296, 124, 164, -9],
-    [296, 311, 131, 164, -11], [332, 354, 142, 163, -8]]) falls('Veil', a, b, y, h, u);
-  for (const [a, b, y, h] of [[18, 82, 77, 132], [82, 134, 82, 123], [134, 190, 92, 145],
-    [190, 268, 101, 150], [268, 353, 110, 163]]) post('Basalt face', a, b, y - 10, 5, -15, h - y + 10);
+    [296, 311, 131, 164, -11], [332, 354, 142, 163, -8]]) {
+    const extra = a < 164 ? 0 : a < 268 ? LOCK - CROWN : FOUNTAIN - CROWN;
+    falls('Veil', a + extra, b + extra, y, h, u);
+  }
+  for (const [a, b, y, h] of [[18, 82, 77, 132], [82, 134, 82, 123], [134, 165, 92, 145],
+    [197, 295, 101, 150], [326, 411, 110, 163]]) post('Basalt face', a, b, y - 10, 5, -15, h - y + 10);
   post('Eye · dark recess', 97, 106, 87, 2.5, -8, 31);
+  shift(FOUNTAIN - CROWN);
   // The water comes from under the gate. Beyond its lip there is only sky.
   post('The spring · left jamb', 392.5, 395, 159, 4, -8, 18);
   post('The spring · right jamb', 405, 407.5, 159, 4, -8, 18);

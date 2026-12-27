@@ -1,8 +1,8 @@
 # Waterfall Climb (Grey Box)
 
 Play [Waterfall Climb](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=waterfall-climb-greybox)
-or choose **Waterfall Climb (Grey Box)** in MENU. The 1,717 m route climbs 160.7 m from the first
-stone to the gate. The view follows the river twice and turns sideways for each climb.
+or choose **Waterfall Climb (Grey Box)** in MENU. The 1,815 m route climbs 160.7 m from the first
+stone to the gate. The chase camera follows the bends, pulling out for three climbs along the cliff.
 With debug controls visible, K and L move between checkpoints.
 
 The first slide ends on dry ground. Try letting go of the stick on the moss, then on the stone.
@@ -19,10 +19,26 @@ By the time the player reaches the mill, the place to brake is another moving le
 | Orange door | Spin by the hinge to drop a bridge. Jump and spin for a raised hinge. |
 | Blue pool | A fall costs a life in Classic. The pale vertical sheets behind the ledges mark the falls. |
 
-## Four stretches of river
+## Following the bends
+
+Hold Up along the river. The camera looks nine metres ahead on the bend while steering
+follows the channel underfoot. The first slide turns right, the paired leaves bend back
+to the left and the ferry crosses the current at its widest point.
+
+At the gold arrows the camera holds its bearing. Follow the fruit round the rim, rolling
+the stick from Up to Right as the first waterfall opens. Run right along the cliff. At the
+mill the camera moves in again and the path curls away. Roll back to Up before the slide.
+The same move returns at the high veil, the needle and the bell.
+
+The mill pond, Window and downhill comb turn together through half a circle. The outer
+wall stays on the same shoulder through the first flight. Look through the Window for
+the first tooth of the comb. After the boats, the river curls back through the opposing
+eddies. The short left-right bend at the falling doors brings both hinges into view.
+
+## From the fishing step to the source
 
 Each numbered scene has an editor group. The distances below follow the centre of the course
-and start at spawn or the scene's checkpoint. The route bends at 470, 875 and 1,317 m.
+and start at spawn or the scene’s checkpoint. They measure horizontal travel along the curve.
 
 | Metres | Scene | Line through it |
 |---:|---|---|
@@ -35,16 +51,16 @@ and start at spawn or the scene's checkpoint. The route bends at 470, 875 and 1,
 | 571 | 7. The spill stair | Drop a timed bridge, cross to the flower and work back up to a short slick shelf. Spin past the fish on the drop. |
 | 666 | 8. On the lip | A spring lands you on a moving green leaf in the next pool. Jump to the second spring. A keeper guards the rest before the two fins. |
 | 747 | 9. Mill slide | Carry speed down the chute. The long green leaf gives room to slow before the spring and the raised lock. |
-| 839 | 10. Window in the falls | One tall flight onto a broad sill. Turn upstream at the gold arrow. |
-| 889 | 11. The comb | Carve left, then right round the teeth on foot or on the board. Stay right for speed or cross left for five boxes. Brake on the landing stage. |
-| 1,032 | 12. Two boats | The boats run in opposite phases. The fish and four boxes are on the left. Either boat leads to the same landing. |
-| 1,111 | 13. Figure eight | Two currents turn opposite ways. Ride the outside for a quick crossing. For the boxes, leave both orbits and visit their centres. |
-| 1,186 | 14. Underflow | Drop the lock, slide left to a drifting leaf and take the opposite bank right into the light. |
-| 1,339 | 15. Salmon run | Two fish leap between three leaves. Spin across the seams, then let the last flower throw you to the overlook. |
-| 1,401 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves back left. |
-| 1,482 | 17. Two falling doors | Knock the first door down in the air. The second falls into place as a moss slide while you rise. Brake on the long leaf for a shot at the high life. |
-| 1,585 | 18. The fountain | One jump starts three consecutive launches. Keep moving right. Both normal and boosted bounces clear the cascade. |
-| 1,645 | 19. The source | The highest spring throws you over the river's lip. Spin through the hanging three, slide home and take the last four on the stone. |
+| 879 | 10. Window in the falls | One tall flight onto a curved sill. The gold arrow leads into the downhill carve. |
+| 929 | 11. The comb | Carve left, then right round the teeth on foot or on the board. Stay right for speed or cross left for five boxes. Brake on the landing stage. |
+| 1,072 | 12. Two boats | The boats run in opposite phases. The fish and four boxes are on the left. Either boat leads to the same landing. |
+| 1,151 | 13. Figure eight | Two currents turn opposite ways. Ride the outside for a quick crossing. For the boxes, leave both orbits and visit their centres. |
+| 1,226 | 14. Underflow | Drop the lock, slide left to a drifting leaf and take the opposite bank right into the light. |
+| 1,379 | 15. Salmon run | Two fish leap between three leaves. Spin across the seams, then let the last flower throw you to the overlook. |
+| 1,441 | 16. Eye of the falls | Look for the crystal above the steps before descending. A normal bounce carries you right. The upper branch of fruit curves back left. |
+| 1,522 | 17. Two falling doors | Knock the first door down in the air. The second falls into place as a moss slide while you rise. Brake on the long leaf for a shot at the high life. |
+| 1,685 | 18. The fountain | One jump starts three consecutive launches. Keep moving right. Both normal and boosted bounces clear the cascade. |
+| 1,743 | 19. The source | The highest spring throws you over the river's lip. Spin through the hanging three, slide home and take the last four on the stone. |
 
 ## Three optional lines
 
@@ -73,23 +89,32 @@ stay outside campaign progress.
 Turn back left at the start to touch the stopwatch. Spin through numbered boxes to freeze
 the clock. Take the right lane out of the comb on the board and brake on the stone for the
 right-hand ferry. Ride the outside of both eddies and keep going right at the eye.
-That line clocked **2:58.02** against a **3:10** gold target.
+The targets for the longer route are **3:25** for gold, **4:10** for silver and **5:15** for bronze.
 
 ## Editing and testing
 
 Edit [the level data](../src/levels/waterfall-climb-greybox.json) directly or export it from
 the editor. Earlier local copies move aside as **Old Waterfall Climb**. The
 [bonus room](../src/levels/waterfall-climb-greybox-bonus.json) is a separate file.
-Groups 101–104 hold the riverbanks and the curtains behind the two climbs.
+Groups 101–104 hold the riverbanks and curtains. Group 105 contains the steering lane,
+the five camera views and the boundaries between river and cliff. Moving the ordinary
+lane nodes affects steering. The five named views change framing only.
 
 Keep a leaf's top 0.52 m above the pool. A mover takes its top height in `p.y`.
 The 0.68 m skirt sits 0.16 m below the waterline. The water sheet is level with the
 top of its pit, 0.25 m above the pit's `p.y`. Check both ends of the leaf's travel
 before raising the next pool.
 
-The [original drawing](../tools/waterfall-climb-greybox/draw.mjs) records the dimensions and
+The [drawing](../tools/waterfall-climb-greybox/draw.mjs) records the dimensions and
 timings for the port. It prints to stdout and has no part in the build. Keep subsequent hand
-edits in the level data. The tests read that data through the game.
+edits in the level data. [Course](../tools/waterfall-climb-greybox/course.mjs) maps running
+metres and lateral offsets to the banks, moss, water and moving pads. [Camera](../tools/waterfall-climb-greybox/camera.mjs)
+places the follow lane and the five views.
+
+The tests read the level data through the game. Before driving, the main-course pilot
+checks every leaf against its water polygon at 48 phases and follows the same camera
+cursor through all of the turns at three heights. The latter catches a bad first frame
+when leaving a long side view.
 
 From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with any of these options.
 

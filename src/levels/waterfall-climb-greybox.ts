@@ -1,5 +1,5 @@
 // Waterfall Climb (Grey Box) is an independent layout for playtesting and the Unreal port.
-// Two river runs towards -Z alternate with two climbs across the falls towards +X.
+// A curved steering lane follows the river between three side-on climbs.
 // Edit waterfall-climb-greybox.json by hand or export it from the editor. Its numbered
 // groups, colour key and movement tests are described in docs/WATERFALL_CLIMB_GREYBOX.md.
 //

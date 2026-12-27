@@ -1,14 +1,34 @@
+import { FALLS, MILL, UPPER, CROWN, LOCK, FOUNTAIN, frame, project } from './course.mjs';
+
 // Distances in leap() name the take-off edge. The stick follows the live platform
 // positions. A missed ferry comes round again on its own clock.
 const clamp = (n, max = 1) => Math.min(max, Math.max(-max, n));
 const val = v => typeof v === 'function' ? v() : v;
 
 function* play(p, l, { from = 1, all = false, board = false, keys = false, high = false, late = 0, mark = () => {} } = {}) {
-  let east = false, x0 = 0, z0 = 0;
-  const s = () => east ? p.pos.x - x0 : z0 - p.pos.z, u = () => east ? p.pos.z - z0 : p.pos.x - x0;
+  // Read positions in metres along and across the same bends as the water.
+  // Only the actual projected position advances the pilot. On the turning
+  // aprons a held Up is north, not down the river, so roll the stick too.
+  let origin = 0;
+  let pos = project(p.pos.x, p.pos.z, 0, -12, FOUNTAIN + 412);
+  const locate = () => {
+    if (pos.x !== p.pos.x || pos.z !== p.pos.z) {
+      pos = { ...project(p.pos.x, p.pos.z, pos.d), x: p.pos.x, z: p.pos.z };
+    }
+    return pos;
+  };
+  const s = () => locate().d - origin, u = () => locate().u;
+  const drift = () => {
+    const { tx, tz } = frame(locate().d);
+    return -tz * p.lastVelX + tx * p.lastVelZ;
+  };
   const stick = (a, b = 0) => {
     const scale = 1 / Math.max(1, Math.hypot(a, b));
-    return { x: (east ? a : b) * scale, y: (east ? -b : a) * scale };
+    const zone = l.zoneAt(p.pos.x, p.pos.z);
+    if (!zone) return { x: b * scale, y: a * scale };
+    if (zone.dir === 'E') return { x: a * scale, y: -b * scale };
+    const { tx, tz } = frame(locate().d);
+    return { x: (tx * a - tz * b) * scale, y: -(tz * a + tx * b) * scale };
   };
   const go = (v = 0) => stick(1, clamp((val(v) - u()) * .65, .75));
   const aim = (a, b) => stick((val(a) - s()) * .68, (val(b) - u()) * .68);
@@ -55,8 +75,13 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     }), 160);
   }
   const m = nm => l.movers.find(k => k.mesh.name.endsWith('· ' + nm));
-  const along = q => east ? q.mesh.position.x - x0 : z0 - q.mesh.position.z;
-  const across = q => east ? q.mesh.position.z - z0 : q.mesh.position.x - x0;
+  const ferry = q => project(q.mesh.position.x, q.mesh.position.z, locate().d);
+  const along = q => ferry(q).d - origin;
+  const across = q => ferry(q).u;
+  const approaching = q => {
+    const { tx, tz } = frame(ferry(q).d);
+    return q.lastDelta.x * tx + q.lastDelta.z * tz < 0;
+  };
   const ride = (q, a = 0, b = 0) => aim(along(q) + a, across(q) + b);
   // The centre of each whirlpool is a two-way excursion. Wait on the rock
   // for a passing leaf at the far side to get back into the current.
@@ -92,7 +117,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     yield* run(133, -3.2);
     const q = m('Bank to bank');
     yield* stop(141, -5);
-    yield* until(() => across(q) < -1.2 && q.lastDelta.x < 0, () => ({}));
+    yield* until(() => across(q) < -1.2 && q.lastDelta.x * -frame(149.7).tz + q.lastDelta.z * frame(149.7).tx < 0, () => ({}));
     yield* leap(144, -5, () => across(q));
     yield* until(() => across(q) > 3.5, () => ride(q, .35));
     yield* leap(153, () => across(q), 5);
@@ -104,7 +129,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     mark(3);
     const q = m('Returning boat');
     yield* stop(223);
-    yield* until(() => along(q) < 233.2 && q.lastDelta.z > 0, () => ({}));
+    yield* until(() => along(q) < 233.2 && approaching(q), () => ({}));
     yield* leap(226);
     yield* until(() => along(q) > 241, () => ride(q, .2));
     yield* leap(() => along(q) + 3.4);
@@ -127,9 +152,9 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     if (all) q = yield* heart(q, 423, 'Clock ', 1);
     yield* until(() => along(q) > 429 && across(q) > -4, () => ride(q, .4));
     yield* leap(() => along(q) + 3.1, () => across(q), 0, { twice: true });
-    yield* stop(470);
+    yield* run(FALLS);
   }
-  east = true; z0 = -470;
+  origin = FALLS;
   if (from <= 6) {
     mark(6);
     yield* leap(50); yield* leap(58.5);
@@ -148,17 +173,20 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
   }
   if (from <= 9) {
     mark(9);
+    yield* run(280);
+    origin = MILL;
     yield* leap(306.5); yield* leap(320);
     yield* run(348.7);
     for (let i = 0; i < 6; i++) yield { ...go(), jump: true };
     for (let i = 0; i < 28; i++) yield { ...go(), spin: i < 5 };
     yield* leap(360.1);
   }
+  origin = MILL;
   if (from <= 10) {
     mark(10);
-    yield* leap(380); yield* stop(405);
+    yield* leap(380); yield* run(405);
   }
-  east = false; x0 = 405;
+  origin = UPPER;
   if (from <= 11) {
     mark(11);
     if (board) {
@@ -173,12 +201,12 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
         const turning = s() >= (all ? 73 : 72);
         const lane = s() < 49 ? -3.6 : turning ? exit : second;
         const lead = all && turning ? straighten : .55;
-        return { ...go(lane - lead * p.lastVelX), jump: true };
+        return { ...go(lane - lead * drift()), jump: true };
       }, 1200);
       yield* until(() => !p.freeSkate, () => ({ jump: true, grab: true }));
       if (all) yield* stop(157);
     } else {
-      yield* run(17); yield* run(44, -3.5); yield* run(62, -3.3);
+      yield* run(17); yield* run(25, -3.1); yield* run(44, -3.5); yield* run(62, -3.3);
       yield* run(74, 1.9); yield* run(91, 4.2); yield* run(105, all ? 4.65 : 3.5);
       yield* run(119, all ? -4.6 : 4.6); yield* run(145, all ? -5.5 : 5);
     }
@@ -188,7 +216,7 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     yield* run(159);
     const q = m(all ? 'Port' : 'Starboard'), side = all ? -4.25 : 4.25;
     yield* stop(166, side);
-    yield* until(() => along(q) < 176 && q.lastDelta.z > 0, () => ({}));
+    yield* until(() => along(q) < 176 && approaching(q), () => ({}));
     yield* leap(169, side);
     yield* until(() => along(q) > 184, () => ride(q, .4));
     yield* leap(() => along(q) + 3.5, side, side, { spin: true });
@@ -217,9 +245,9 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     yield* run(349, -2.6); yield* leap(357, -3.8, -3.6);
     yield* leap(366.4, -3.2, -2.1); yield* leap(381, 2.4, 2.9);
     yield* run(402, 2.7); yield* leap(411, 1.3); yield* leap(419.5, 1, 0);
-    yield* stop(442);
+    yield* run(442);
   }
-  east = true; z0 = -912;
+  origin = CROWN;
   if (from <= 15) {
     mark(15);
     yield* leap(45); yield* leap(53.9, 0, 0, { spin: true }); yield* leap(62.8, 0, 0, { spin: true });
@@ -232,16 +260,18 @@ function* play(p, l, { from = 1, all = false, board = false, keys = false, high 
     }
     yield* leap(105.5); yield* leap(131); yield* leap(146);
   }
+  origin = LOCK;
   if (from <= 17) {
     mark(17);
     yield* run(173.75);
     for (let i = 0; i < 6; i++) yield { ...go(), jump: true };
     for (let i = 0; i < 28; i++) yield { ...go(), spin: i < 5 };
-    yield* leap(185.65); yield* leap(194.4);
+    yield* leap(185.2); yield* leap(194.4);
     yield* leap(233.5);
     if (all) yield* boost(247.8, 254, 129.7);
     else yield* leap(247.8);
   }
+  origin = FOUNTAIN;
   if (from <= 18) {
     mark(18);
     if (high) {

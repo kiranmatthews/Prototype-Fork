@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { withBlockworksRuntime } from '../blockworks-runner.mjs';
 import { runWaterfallBonus } from '../waterfall-climb-pilot.mjs';
 import { inputs } from './line.mjs';
+import { project, frame, FOUNTAIN } from './course.mjs';
+import { checkPools, checkTurns } from './survey.mjs';
 
 const args = process.argv.slice(2);
 const number = (name, fallback) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback);
@@ -33,18 +35,11 @@ await withBlockworksRuntime(async r => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   assert.ok(normalizeCustomLevelData(structuredClone(source)), 'Must survive the level editor');
   assert.equal(source.components.filter(c => c.t === 'gate').length, 1);
-  // Check the full extent of every moving pad, including the two extremes of
-  // each ferry. The skirt dips into the pool and the rideable top stays dry.
-  for (const m of l.movers.filter(m => /^(Lily|Bloom) · /.test(m.mesh.name))) {
-    const sweep = m.mesh.geometry.boundingBox.clone().translate(m.base);
-    const dx = m.orbit?.[0] ?? Math.abs(m.axisV.x * m.amp);
-    const dz = m.orbit?.[1] ?? Math.abs(m.axisV.z * m.amp);
-    assert.ok(m.speed && (dx || dz), 'Stationary pad ' + m.mesh.name);
-    sweep.expandByVector(new r.THREE.Vector3(dx, 0, dz));
-    assert.ok(l.pitBoxes.some(pool =>
-      pool.min.x <= sweep.min.x && sweep.max.x <= pool.max.x &&
-      pool.min.z <= sweep.min.z && sweep.max.z <= pool.max.z &&
-      sweep.min.y < pool.max.y && pool.max.y < sweep.max.y), 'Pad outside its pool ' + m.mesh.name);
+  if (!bonus) {
+    const { kineticPose } = await server.ssrLoadModule('/src/kineticPlatforms.ts');
+    const { cameraViewAt } = await server.ssrLoadModule('/src/cameraViews.ts');
+    checkPools(l, r.THREE, kineticPose);
+    checkTurns(l, r.THREE, cameraViewAt);
   }
   r.report = { actions: [], evidence: [] };
   const position = () => p.pos.toArray().map(n => n.toFixed(2)).join(' ');
@@ -57,10 +52,11 @@ await withBlockworksRuntime(async r => {
   if (from > 1 && !bonus) {
     const start = source.components.find(c => c.t === 'checkpoint' && c.grp === from);
     assert.ok(start, 'No checkpoint for scene ' + from);
-    const east = (from >= 6 && from <= 10) || from >= 15;
+    const { d } = project(start.p[0], start.p[2], 0, -12, FOUNTAIN + 412);
+    const { tx, tz } = frame(d);
     const position = new r.THREE.Vector3(...start.p);
     position.y += .1;
-    p.respawn(l, true, false, { position, heading: new r.THREE.Vector3(east ? 1 : 0, 0, east ? 0 : -1) });
+    p.respawn(l, true, false, { position, heading: new r.THREE.Vector3(tx, 0, tz) });
   }
   // The only optional placement and clock change are before the first input.
   l.time = clock;

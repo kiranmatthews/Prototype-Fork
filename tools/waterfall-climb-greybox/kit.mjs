@@ -1,28 +1,48 @@
 import { mossShape, leaf, sheets, round } from './shapes.mjs';
+import { place, cuts, heading, frame } from './course.mjs';
 
 const TAU = 2 * Math.PI;
 const stone = '#e7d5ac', basalt = '#435468', iron = '#234558';
 const wood = '#ee994c';
 const grid = 1.152;
 
-/** A reach goes upstream (-Z) or across the falls (+X). Its coordinates are metres
- * along, absolute height, metres right. In profile the third coordinate is towards the viewer. */
-export function reach(level, x, z, side = false) {
+/** The drawing calls everything in river coordinates (distance, height, right).
+ * A turn changes the position and orientation of every cross section, including
+ * its water contact, background, wakes, crates and moving surfaces. */
+export function reach(level, origin, side = false) {
   let grp;
-  const point = (s, y, u = 0) => side ? [x + s, y, z + u] : [x + u, y, z - s];
+  const point = (s, y, u = 0) => place(origin + s, y, u);
+  const section = (a, b, step) => cuts(origin + a, origin + b, step).map(d => d - origin);
   const size = (l, h, w) => side ? [l, h, w] : [w, h, l];
+  const yaw = s => (side ? 90 : 0) - heading(origin + s);
+  const shift = (distance, inProfile = side) => { origin += distance; side = inProfile; };
   const add = (t, nm, args) => level.components.push({ t, nm, grp, ...args });
   function scene(id, name) {
     grp = id;
     level.groups.push({ id, nm: id < 100 ? id + '. ' + name : name, editorOnly: true });
   }
   const mesh = (nm, shape, extra) => add('mesh', nm, { ...shape, color: '#ffffff', tex: 'solid', ...extra });
-  const panels = (nm, faces, extra) => mesh(nm, sheets(faces), extra);
-  const flat = (rgb, a, b, y, l, r) => [rgb, point(a, y, l), point(a, y, r), point(b, y, r), point(b, y, l)];
+  const panels = (nm, faces, extra) => mesh(nm, sheets(faces.flatMap(f => f.strips ?? [f])), extra);
+  const strips = (a, b, draw) => {
+    const stations = section(a, b);
+    return { strips: stations.slice(1).map((end, i) => draw(stations[i], end)) };
+  };
+  const flat = (rgb, a, b, y, l, r) => strips(a, b, (x, z) => [rgb, point(x, y, l), point(x, y, r), point(z, y, r), point(z, y, l)]);
   const front = (rgb, s, bot, top, l, r) => [rgb, point(s, bot, l), point(s, bot, r), point(s, top, r), point(s, top, l)];
-  const flank = (rgb, a, b, bot, top, u) => [rgb, point(a, bot, u), point(b, bot, u), point(b, top, u), point(a, top, u)];
+  const flank = (rgb, a, b, bot, top, u) => strips(a, b, (x, z) => [rgb, point(x, bot, u), point(z, bot, u), point(z, top, u), point(x, top, u)]);
+
+  function slab(a, b, y, w, u, h) {
+    const p = point((a + b) / 2, y, u), s = size(b - a, h, w);
+    const stations = section(a, b);
+    if (stations.length === 2 && !yaw(a)) return { p, s };
+    const edge = (d, offset) => {
+      const q = point(d, y, u + offset);
+      return [q[0] - p[0], q[2] - p[2]];
+    };
+    return { p, s, pts: [...stations.map(d => edge(d, -w / 2)), ...stations.reverse().map(d => edge(d, w / 2))] };
+  }
   const block = (nm, a, b, y, w, u = 0, h = 2, color = stone) =>
-    add('platform', nm, { p: point((a + b) / 2, y - h / 2, u), s: size(b - a, h, w), tex: 'solid', color });
+    add('platform', nm, { ...slab(a, b, y - h / 2, w, u, h), tex: 'solid', color });
   // A single collision volume down to the water. Paint the sides below the cap
   // without adding a second grindable rim or a lip to catch a hanging player.
   function rock(nm, a, b, y, w = 7, u = 0, bottom = y - 2.4, color = stone) {
@@ -35,26 +55,61 @@ export function reach(level, x, z, side = false) {
       front(0x32475d, b + .012, bottom, y - .66, l, r),
     ]);
   }
-  const post = (nm, a, b, y, w, u, h) =>
-    add('wall', nm, { p: point((a + b) / 2, y, u), s: size(b - a, h, w), tex: 'solid', color: iron });
+  function post(nm, a, b, y, w, u, h) {
+    const stations = section(a, b);
+    if (stations.length <= 2) {
+      add('wall', nm, { p: point((a + b) / 2, y, u), s: size(b - a, h, w), yaw: yaw(a), tex: 'solid', color: iron });
+      return;
+    }
+    const p = point(a, y, u);
+    const pts = stations.map(s => {
+      const q = point(s, y, u);
+      return [q[0] - p[0], q[2] - p[2]];
+    });
+    add('wallpath', nm, { p, w, rise: h, pts, curve: 'corner', tex: 'solid', color: iron });
+  }
   function moss(nm, rows, gravity = .65, grip = .18) {
-    mesh('Moss · ' + nm, mossShape(rows, point), { slip: true, iceGrip: grip, slipGravity: gravity });
+    const dense = [rows[0]];
+    for (let i = 1; i < rows.length; i++) {
+      const a = rows[i - 1], b = rows[i];
+      for (const s of section(a[0], b[0], 1.6).slice(1)) {
+        const t = (s - a[0]) / (b[0] - a[0]);
+        dense.push([s, ...[1, 2, 3, 4].map(j => (a[j] ?? 0) * (1 - t) + (b[j] ?? 0) * t)]);
+      }
+    }
+    mesh('Moss · ' + nm, mossShape(dense, point), { slip: true, iceGrip: grip, slipGravity: gravity });
   }
   // The skirt of a pink pad identifies a spring even when seen edge-on.
   function lily(nm, s, y, u, length, w, { along = 0, across = 0, period = 4, phase = 0, bounce, spin } = {}) {
-    const orbit = !!along && !!across;
     const [width, , depth] = size(length, .68, w);
+    const f = frame(s + origin);
+    let motion;
+    if (along && across) {
+      // The eddies are broad, still camera beats. Turn their whole clock
+      // with the river, including the phase at which a pad meets the bank.
+      if (f.angle % 90) throw Error('Eddy must have cardinal axes');
+      const swap = f.angle % 180;
+      motion = { axis: 'y', amp: 0, orbit: swap ? [along, across] : [across, along],
+        phase: phase * TAU + f.angle * TAU / 360 };
+    } else {
+      // KineticPose adds the sine component of an orbit to the main
+      // translation. Sharing the phase makes a single diagonal ferry.
+      const longitudinal = side ? along : -along;
+      const x = -across * f.tz + longitudinal * f.tx, z = across * f.tx + longitudinal * f.tz;
+      const linear = Math.abs(z) < .0001 || Math.abs(x) < .0001;
+      const sign = v => v < 0 ? -1 : 1;
+      motion = linear
+        ? { axis: Math.abs(x) > Math.abs(z) ? 'x' : 'z', amp: Math.hypot(x, z), travelSign: sign(x + z), phase: phase * TAU }
+        : { axis: 'x', amp: Math.abs(x), travelSign: sign(x * z), orbit: [0, Math.abs(z)], phase: phase * TAU + (z < 0 ? Math.PI : 0) };
+    }
     add('mover', (bounce ? 'Bloom' : 'Lily') + ' · ' + nm, {
       p: point(s, y, u), s: [width, .68, depth], tex: 'solid', color: '#ffffff',
-      axis: orbit ? 'y' : (side === !!along ? 'x' : 'z'),
-      amp: orbit ? 0 : along || across, speed: TAU / period, phase: phase * TAU,
-      ...(orbit ? { orbit: side ? [along, across] : [across, along] } : {}),
-      spin, bounce, ...leaf(width, depth, !!bounce, side),
+      ...motion, speed: TAU / period, yaw: yaw(s), spin, bounce, ...leaf(width, depth, !!bounce, side),
     });
   }
   function pool(nm, a, b, y, width = side ? 22 : 45, spillTo) {
-    // The top of a pit's hit box is .25 above p. The blue sheet meets it exactly.
-    add('pit', nm + ' · water contact', { p: point((a + b) / 2, y - .25), s: size(b - a, 1, width), invisible: true });
+    // The rendered sheet and the polygonal pit use identical cross-sections.
+    add('pit', nm + ' · water contact', { ...slab(a, b, y - .25, width, 0, 1), invisible: true });
     const left = -width / 2, right = width / 2;
     const quads = [flat(0x238ed0, a, b, y, left, right), front(0x196aab, a, y - 28, y, left, right)];
     for (const sign of [-1, 1]) {
@@ -155,37 +210,25 @@ export function reach(level, x, z, side = false) {
   // Rows are across a river lane, along the line in profile. Revision 1 writes actual 1.152 m boxes.
   function boxes(nm, s, y, u, columns, options = {}) {
     columns.forEach((col, i) => {
-      const delta = grid * (i - (columns.length - 1) / 2);
+      // Crates stay world-aligned. Make the touching faces meet on
+      // the dominant axis, even halfway around a diagonal bend.
+      const { tx, tz } = frame(origin + s);
+      const delta = grid * (i - (columns.length - 1) / 2) / Math.max(Math.abs(tx), Math.abs(tz));
       for (const [j, letter] of [...col].entries()) {
         const kind = ({ w: 'wood', L: 'life', '!': 'bang' })[letter];
         if (!kind) throw Error('Unknown box ' + letter);
-        add('crate', nm, { kind, p: point(s + (side ? delta : 0), y + j * grid, u + (side ? 0 : delta)), ...options });
+        const p = point(s, y + j * grid, u);
+        p[0] += delta * (side ? tx : -tz);
+        p[2] += delta * (side ? tz : tx);
+        add('crate', nm, { kind, p, ...options });
       }
     });
   }
   const fish = (nm, s, water, u, leap, range, phase, wake = 20, cycle = 3.4) =>
-    add('enemy', nm, { p: point(s, water + leap, u), foe: 'leaper', range, amp: leap, cycle, phase, wake, yaw: side ? 90 : 0, aloft: true });
+    add('enemy', nm, { p: point(s, water + leap, u), foe: 'leaper', range, amp: leap, cycle, phase, wake, yaw: heading(origin + s), aloft: true });
   const shove = (nm, s, y, u = 0) => add('enemy', nm, { p: point(s, y, u), foe: 'shover', range: 0, speed: 0, windup: .7, recovery: 1.5, wake: 18 });
-  const sluice = (nm, s, y, u, l, w, hold) => add('spinbridge', nm, { p: point(s, y, u), s: [l, .4, w], yaw: side ? 0 : 90, cycle: .35, hold, tex: 'solid', color: wood });
-  function profile(start, end, low, high, lip) {
-    const mid = (start + end) / 2, span = end - start;
-    // The court is wide enough for the turn to be made early or late. Its two low
-    // kerbs converge onto the play plane before the side-view controls take over.
-    for (const sign of [-1, 1]) {
-      add('wallpath', 'Ledge guide', {
-        p: point(6.4, lip - .35), w: .5, rise: .75, collisionHeight: 14, tex: 'solid', color: '#cb9140',
-        pts: [[0, sign * 6.8], [start - 6.4, sign * .99], [start - 4.2, sign * .99]],
-        curve: 'corner', containment: true,
-      });
-    }
-    add('zone', 'East along the face', { p: point(mid, low), s: [span, 1, 12], dir: 'E', sideOn: true });
-    for (const u of [-1.25, 1.25]) add('wall', 'Play plane', { p: point(mid + .8, low - 30, u), s: [span - 1.6, high - low + 80, .6], invisible: true, containment: true });
-    add('camnode', 'Across the face', { p: point(mid, (low + high) / 2), s: [span + 8, high - low + 90, 50],
-      cameraView: true, cameraPresentationOnly: true, cameraKeepDistance: true, cameraTelephoto: true,
-      cameraPosition: point(mid, low + 10, 28), cameraTarget: point(mid, low + 2), cameraFollowDistance: 36.5,
-      cameraFov: 38, cameraAspect: 16 / 9, cameraFollowLead: .32, cameraFollowTargetHeight: 4, radius: 13 });
-  }
-  return { add, scene, point, rock, block, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, fish, shove, sluice, profile };
+  const sluice = (nm, s, y, u, l, w, hold) => add('spinbridge', nm, { p: point(s, y, u), s: [l, .4, w], yaw: 90 - heading(origin + s), cycle: .35, hold, tex: 'solid', color: wood });
+  return { add, scene, point, rock, block, post, moss, lily, pool, wake, eddy, falls, bank, arch, chevron, fruit, cp, boxes, fish, shove, sluice, shift };
 }
 
 export function json(level) {
