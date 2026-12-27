@@ -163,6 +163,15 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST, T
   assert.ok(Math.abs(loop.laneZ(FOOT - SPAN, 'entry') - loop.lineZ) < 1e-6 && Math.abs(loop.laneZ(FOOT + SPAN, 'exit') - loop.lineZ) < 1e-6 && loop.laneZ(FOOT - SPAN - 0.01, 'entry') === null,
     'its lanes meet the line at the ends of their stretch');
 
+  // The westbound bridge in Tribal Run shares the loop's x, hundreds of metres away in z.
+  // A rider there must get neither the lane correction nor the side camera's target.
+  for (const z of [-40, 40]) {
+    p.respawn(level, true, false, { position: new THREE.Vector3(FOOT - 2, 0.15, z), heading: new THREE.Vector3(1, 0, 0) });
+    for (let i = 0; i < 4; i++) tick(makeInput());
+    assert.equal(p.sideLaneZ, null, 'the loop cannot drag another corridor onto its line');
+    assert.ok(Math.abs(p.pos.z - z) < 0.01 && !p.sideLoopSubject);
+  }
+
   // ---- its lanes ---------------------------------------------------------------------------------------
   const walkIn = play(() => ({ moveX: 1 }), { from: -40, seconds: 6, until: q => q.pos.x > FOOT - 0.6 });
   const farOut = zNear(walkIn, -40, -GAP - 0.5), held = zNear(walkIn, FOOT - RADIUS - 1, FOOT - 0.7);

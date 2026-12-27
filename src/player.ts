@@ -10967,7 +10967,7 @@ export class Player {
    */
   private stepSideLanes(dt: number, level: Level): void {
     const loops = sideLoopsOf(level.loopMeshes);
-    const loop = loops.length ? loops.find(each => each.holds(this.pos.x)) ?? null : null;
+    const loop = loops.length ? loops.find(each => each.holds(this.pos)) ?? null : null;
     if (!loop || this.loopRide || this.vertRun || this.state === 'dead' || this.state === 'finished' ||
         this.state === 'hang' || this.state === 'rope' || this.state === 'grind' || this.state === 'swim') { this.sideLane = null; return; }
     // The lane of the quarter he stands on; on any other ground, by which side of the feet he is; in the air,
@@ -11001,7 +11001,7 @@ export class Player {
     if (this.loopRide || this.vertRun || this.state === 'dead' || this.state === 'finished' || this.state === 'hang' ||
         this.state === 'rope' || this.state === 'grind' || this.state === 'swim') return;
     const loops = sideLoopsOf(level.loopMeshes);
-    const loop = loops.length ? loops.find(each => each.holds(this.pos.x)) ?? null : null;
+    const loop = loops.length ? loops.find(each => each.holds(this.pos)) ?? null : null;
     if (!loop || loop.behind(this.pos) <= 0) return;
     const shape = loop.shape, r = shape.radius, local = loop.mesh.worldToLocal(SIDE_LOCAL.copy(this.pos));
     const dy = local.y - r, dz = local.z, d = Math.hypot(dy, dz) || 1, on = r - 0.02;
@@ -11052,9 +11052,9 @@ export class Player {
     if (this.loopRide?.side) return this.pos.z;
     if (this.sideLane) return this.sideLane.z - this.sideLane.residual;
     // (the run-up keeps him in the lane it began in)
-    if (this.vertRun && this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(each => each.holds(this.pos.x))) return this.vertRun.oz;
+    if (this.vertRun && this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(each => each.holds(this.pos))) return this.vertRun.oz;
     // (between steps that held no lane, as when a ride has just ended: where the lanes want him)
-    const loop = this.runLevel ? sideLoopsOf(this.runLevel.loopMeshes).find(each => each.holds(this.pos.x)) ?? null : null;
+    const loop = this.runLevel ? sideLoopsOf(this.runLevel.loopMeshes).find(each => each.holds(this.pos)) ?? null : null;
     if (!loop) return null;
     const onRibbon = this.grounded && this.groundHit?.mesh === loop.mesh;
     return loop.laneZ(this.pos.x, loop.laneFor(this.pos.x, onRibbon ? loop.angleAt(loop.mesh.worldToLocal(SIDE_LOCAL.copy(this.pos))) : null));
@@ -25917,7 +25917,7 @@ export class Player {
    */
   private keepDrawnInsideSideLoop(dt: number): void {
     const level = this.runLevel, parent = this.bodyGroup.parent;
-    const loop = level && parent ? sideLoopsOf(level.loopMeshes).find(each => each.holds(this.pos.x)) ?? null : null;
+    const loop = level && parent ? sideLoopsOf(level.loopMeshes).find(each => each.holds(this.pos)) ?? null : null;
     const watching = !!loop && !!parent && !this.loopRide && !this.vertRun && loop.outOfRing(this.pos) < 0.05;
     if (watching && !this.sideLoopWatch) {
       const names = ['hips', 'chest', 'head', 'wrist-left', 'wrist-right', 'elbow-left', 'elbow-right', 'knee-left', 'knee-right',
@@ -34308,7 +34308,7 @@ export class Player {
     if (physicalPose && this.crateBailContact && activeRig)
       activeRig.recordCrateImpact(this.ragdollPoseJoints(), physicalPose, this.pos, dt);
     if (this.isBailing && this.bailRecoverT >= 0 && this.riderG && !this.playerAnimationBridge.previewActive) {
-      if (activeRig && (headRise || this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos.x) && loop.outOfRing(this.pos) < .05))) {
+      if (activeRig && (headRise || this.runLevel && sideLoopsOf(this.runLevel.loopMeshes).some(loop => loop.holds(this.pos) && loop.outOfRing(this.pos) < .05))) {
         // After a head strike or a rise on a curved bank, turn into the first
         // stride from the final planted pose, including its world orientation.
         this.handoverWas = 'planted-rise';

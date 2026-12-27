@@ -79,8 +79,12 @@ export class SideLoop {
   /** Signed metres along the way round from the feet: negative short of them (the entry side), positive past them. */
   along(x: number): number { return (x - this.footX) * this.dir; }
 
-  /** Is this x where the lanes are kept (the loop's reach and the way back to the line, both sides)? */
-  holds(x: number): boolean { return Math.abs(this.along(x)) <= this.reach + SIDE_LOOP_LANES.ease; }
+  /** Hold only the corridor around both lanes. A return road can pass the same x far from the loop. */
+  holds(pos: THREE.Vector3): boolean {
+    const halfDepth = (Math.abs(this.exitZ - this.entryZ) + this.shape.width) / 2;
+    return Math.abs(this.along(pos.x)) <= this.reach + SIDE_LOOP_LANES.ease &&
+      Math.abs(pos.z - this.lineZ) <= halfDepth + SIDE_LOOP_LANES.margin;
+  }
 
   /** The lane a body needs: the lane of the quarter it stands on, or by which side of the feet it is. */
   laneFor(x: number, ribbonAngle: number | null): SideLane {
