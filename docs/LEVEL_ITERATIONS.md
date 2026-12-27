@@ -20470,6 +20470,10 @@ for the crystal. Between them come wet banks, two side-on halfpipes,
 rail hurdles, a loop, eight folding bridge keys and a lateral transfer.
 The last crossing looks down on the first one.
 
+A hard keyboard carve ran wide just before the life crate at the vault.
+The left bank now opens out by 2.5 m and the court follows the turn.
+The rider can take both outside stacks and turn back to the checkpoint.
+
 The bridge exposed a shared bug. Standing at the loop's X coordinate
 pulled the rider 530 m across the map. The loop now holds only its own
 lanes in Z. The side-loop regression covers both sides of the corridor.

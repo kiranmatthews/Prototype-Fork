@@ -66,11 +66,18 @@ export const cuts = [[316, 0], [349, 2.5], [385, 4], [427, -4], [474, 4], [505, 
 export function rainwash(c) {
   c.scene(316, '03  Rainwash');
   const at = s => sample(cuts, s);
+  // Follow the last bend all the way into the court. A full keyboard carve
+  // needs room to straighten out on the left of the life crate. The right
+  // bank carries the line to the bonus stone without a seam across the turn.
+  const court = s => [
+    sample([[487, -10], [502, -12.5], [521, -12.5], [534, -11.5]], s),
+    sample([[487, 10], [504, 11.5]], s),
+  ];
   const section = (a, b, wet = false) => {
     const narrower = s => [[385, -1], [427, 1], [474, -1]].reduce((w, [tooth, side]) => {
       w[side < 0 ? 0 : 1] -= side * 11 * smooth((15 - Math.abs(s - tooth)) / 11);
       return w;
-    }, [-10, 10]);
+    }, court(s));
     c.road(wet ? 'Moss chute' : 'The broken bank', a, b, 20, { edge: narrower, cols: 7,
       color: wet ? C.ice : C.stone, extra: wet ? { slip: true, iceGrip: .64, slipGravity: .65 } : {} });
   };
@@ -83,7 +90,8 @@ export function rainwash(c) {
     c.object('wall', 'Broken gatepost', s, -Math.sign(at(s)) * 2.9, c.y(s) - 10,
       { s: [6.2, 15, 5], yaw: c.yaw(s), color: C.dark, tex: 'solid' });
   }
-  c.slab('Court of the vault', 504, 552, 23, -15);
+  c.road('Court of the vault', 504, 534, 23, { edge: court, cols: 7 });
+  c.slab('End of the court', 534, 552, 23, -15);
   // At the bottom of the chute the road opens into a court. Stay straight for
   // the checkpoint, take the bonus on the right, or carve out left for the life.
   c.fruitAt('Outside the green pair', 483, 513, 5, s => sample(shoal, s));
