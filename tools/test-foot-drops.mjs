@@ -64,6 +64,22 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
     }
     return { seat, shoe, floor };
   }
+  function handContact(glove, x, height) {
+    const palm = glove.root.getObjectByName('glove-palm-' + glove.side);
+    const up = new THREE.Vector3(0, 0, 1).transformDirection(glove.gripSocket.matrixWorld).y;
+    const at = palm.getWorldPosition(new THREE.Vector3());
+    let gap = Infinity, pad = Infinity;
+    glove.root.traverseVisible(mesh => {
+      if (!mesh.isMesh) return;
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+        mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
+        const dy = v.y - height;
+        gap = Math.min(gap, Math.max(dy, -v.z + dy * (x === 80 ? .25 : 0) / height));
+        if (mesh === palm && v.z >= 0) pad = Math.min(pad, dy);
+      }
+    });
+    return { at, gap, pad, up };
+  }
   for (const [x, height, stick, moveX = 0] of [
     [0, 1, 1], [20, .65, .65], [20, .65, .2], [80, .88, 1], [80, .88, 1/3], [80, .88, .2],
     [120, 1.8, 1/3], [120, 1.8, .3, .16], [80, .88, .3, -.16], [140, .88, 1],
@@ -71,6 +87,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
     start(x, height, 1.5);
     const pace = tick(stick, { moveX });
     let air = 0, landed = 0, seated = false, maxChange = 0, lastHip;
+    let previousHands, planted = false, released = false;
     for (let i = 0; i < 180 && landed < 40; i++) {
       const speed = tick(stick, { moveX });
       assert.ok(Math.abs(speed - pace) < 1e-6, `pace changed from ${pace} to ${speed} at ${p.pos.z}`);
@@ -85,6 +102,18 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
         assert.ok(floor > -.02, `shoe went through the lower floor by ${-floor} ${where}`);
       }
       if (!air && Math.abs(p.pos.z) < .32 && seat < .06 && hip - height < .56) seated = true;
+      if (!landed && p.dropSoleFit > 0) {
+        const hands = [p.gloveLeft, p.gloveRight].map(glove => handContact(glove, x, height));
+        for (const { gap } of hands) assert.ok(gap >= -.01, `glove clipped the edge by ${-gap} ${where}`);
+        // The palms must bear on the upper surface together, not follow
+        // the moving hips or catch the side of the stone with a fingertip.
+        const braced = hands[0].at.x < p.pos.x - .25 && hands[1].at.x > p.pos.x + .25 &&
+          hands.every(h => h.up > .85 && h.pad < .06 && h.at.z > 0 && h.at.z < .35);
+        if (braced && seated && previousHands &&
+            hands.every((h, i) => h.at.distanceTo(previousHands[i].at) < .025)) planted = true;
+        previousHands = braced ? hands : undefined;
+        if (planted && !p.grounded && hands.every(h => h.gap > .08)) released = true;
+      }
       if (p.pos.z >= 0) continue;
       assert.ok(seated, `missed the high seat ${where}`);
       assert.ok(!p.isBailing && !p.freeSkate && !p.sliding);
@@ -102,6 +131,7 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
         assert.ok(hip > .76, `sat on the lower floor ${where}`);
       }
     }
+    assert.ok(planted && released, `hand plant ${planted}, release ${released} at x=${x}, pace=${pace}`);
     assert.ok(air >= 7 && landed === 40, `fall ${air}, recovery ${landed}`);
     assert.ok(maxChange < .26, `hip moved ${maxChange} in one tick at x=${x}, pace=${pace}`);
     assert.equal(p.animationRuntime.activeClipId, 'player.run');
@@ -155,4 +185,4 @@ await withSkateRuntime(async ({ THREE, player: p, level, server, CONST, TUNING }
   try { follow(0, 1); follow(80, .88); }
   finally { setGeometryReplayPolicy(GEOMETRY_POLICY); }
 }, { levelEntry, animationScheme: 'D' });
-console.log('PASS upper rim seat, heel clearance, feet-first landing, stride continuity, late jump, steps, stairs, board and replay compatibility');
+console.log('PASS upper rim seat, planted palms and push-off, heel clearance, feet-first landing, stride continuity, late jump, steps, stairs, board and replay compatibility');

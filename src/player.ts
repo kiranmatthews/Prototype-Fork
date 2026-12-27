@@ -32190,7 +32190,7 @@ export class Player {
     const lip = this.dropLip, push = this.dropPushPhase();
     const weight = THREE.MathUtils.smoothstep(this.dropSoleFit, .27, .92) *
       (1 - THREE.MathUtils.smoothstep(push, .21, 1));
-    if (!lip || weight <= 0) return;
+    if (!lip || (weight <= 0 && !this.strideDrop)) return;
     const { dx, dz } = lip;
     _plantInv.copy(this.bodyGroup.matrixWorld).invert();
     for (const [root, mid, wrist, glove, side] of [
@@ -32202,6 +32202,7 @@ export class Player {
       const target = WP_TARGET.set(lip.x - dx * .19, top, lip.z - dz * .19).addScaledVector(across, .455);
       setCartoonGlovePose(glove, blendCartoonGlovePose(CARTOON_GLOVE_POSES.relaxed, CARTOON_GLOVE_POSES.open, weight));
 
+      this.riggedCartoonHands?.[glove.side].syncFrom(glove);
       // The grip socket points +Z out of the back of the hand, -Y along
       // the fingers. Spread the fingers forward over the corner.
       this.bodyTurn(wrist, WP_Q);
@@ -32214,7 +32215,9 @@ export class Player {
       WP_Q.slerp(WP_Q2, weight);
       const layPalm = () => {
         wrist.quaternion.copy(this.bodyTurn(mid, WP_Q3).invert().multiply(WP_Q));
-        wrist.updateWorldMatrix(true, true);
+        // Refresh the artist gloves' skinned bind inverses after rotating.
+        wrist.updateWorldMatrix(true, false);
+        wrist.updateMatrixWorld(true);
       };
       layPalm();
 
@@ -32230,7 +32233,9 @@ export class Player {
       const rim = this.interactionMeasure.sampledPlaneDistance(glove.root, WP_FACE.set(dx, 1, dz), from,
         undefined, undefined, false, Infinity, p => !inside(p));
       target.y = Math.max(target.y, top + .008 - Math.min(deck, rim + ahead));
-      if (lip.crossed) target.y += .28 * weight * (1 - weight);
+      if (lip.crossed) target.y += .12 * THREE.MathUtils.smoothstep(push, .23, .64) *
+        (1 - THREE.MathUtils.smoothstep(push, .64, 1.12));
+      if (!weight && target.y <= from.y) continue;
       const pole = root.getWorldPosition(WP_POLE).addScaledVector(across, .55);
       pole.x -= dx * .7;
       pole.z -= dz * .7;
