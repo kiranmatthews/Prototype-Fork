@@ -19,6 +19,7 @@ import {BLOCKWORKS_ASSET_KINDS, type BlockworksAssetKind} from './blockworksAsse
 import * as THREE from "three";
 import {ENEMY_KINDS} from './enemies/types';
 import {ENEMY_NAMES,ENEMY_ROSTER} from './enemies/catalog';
+import {enemyQuarter, enemyFacingLabel, isDirectionalEnemy} from './enemies/direction';
 import { EditorEnvironment } from "./editorEnvironment";
 import { THORN_DEFAULT_SIZE, THORN_DEFAULT_COLOR } from "./proceduralThorns";
 import { LADDER, RIGGING } from "./ladder";
@@ -41,6 +42,7 @@ import {
   migrateCustomLevel,
   normalizeCustomLevelData,
   CARRIED_KINDS,
+  FOLLOWS_LANE_FLOOR,
   type CarriedKind,
   prepareUserLevelChange,
   commitPreparedUserLevelChange,
@@ -106,6 +108,7 @@ interface Hooks {
 type Draw = (x: CanvasRenderingContext2D) => void;
 interface PalItem {
   label: string;
+  keywords?: string;
   icon?: Draw;
   thumbnail?: string;
   make?: (at: THREE.Vector3) => CustomComponent;
@@ -1568,12 +1571,15 @@ const PALETTE_SECTIONS: { title: string; items: PalItem[] }[] = [
     items: [
       ...ENEMY_KINDS.map((kind):PalItem=>({
         label: ENEMY_NAMES[kind],
+        keywords: `enemy ${kind}`,
         make: at=>({t:'enemy',p:[at.x,at.y+(kind==='skimmer'?0:.5),at.z],foe:kind,
           range: ENEMY_ROSTER[kind].range, speed: ENEMY_ROSTER[kind].speed,
+          ...(kind==='runner'?{yaw:90}:{}),
         }),
       })),
       {
         label: "Moving grind rail",
+        keywords: "enemy grindosaurus",
         make: (at) => ({
           t: "grindosaurus",
           p: [at.x, at.y, at.z],
@@ -3649,8 +3655,9 @@ export class Editor {
     const objs = this.objectsFor(idx);
     if (objs.length === 0) return null;
     const box = new THREE.Box3();
-    for (const o of objs) box.expandByObject(o);
-    return box;
+    // The projection of a shot can extend across the entire encounter.
+    for (const o of objs) if (!o.userData.enemySignal) box.expandByObject(o);
+    return box.isEmpty() ? null : box;
   }
 
   // Cast the pointer into the real level geometry and return the nearest
@@ -3948,7 +3955,7 @@ export class Editor {
         if (c.amp != null) c.amp *= sy;
         break;
       case "enemy":
-        if (c.range != null) c.range *= sLocX; // patrol span scales with the ground
+        if (c.range != null) c.range *= c.foe === "pursuer" ? sLocZ : sLocX; // local direction of travel
         break;
       case "pendulum":
         if (c.len != null) c.len = Math.max(1, c.len * sy); // arm length is vertical
@@ -4672,7 +4679,10 @@ export class Editor {
       if (!c.pts) c.len = c.len ?? 30;
     } else if (c.t === "rail" || c.t === "trickrail" || c.t === "rope")
       c.len = c.len ?? 12;
-    else if (c.t === "enemy") c.range = c.range ?? 5;
+    else if (c.t === "enemy") {
+      const role = ENEMY_ROSTER[c.foe ?? "grunt"];
+      if (role.movement !== "post") c.range ??= role.range;
+    }
     else if (c.t === "pendulum") c.len = c.len ?? 5;
     else if (c.t === "ladder" || c.t === "ropeladder" || c.t === "rigging") {
       c.len ??= LADDER.length;
@@ -5122,13 +5132,13 @@ export class Editor {
           cc.rise = Math.max(0.5, orig.rise! + d);
         },
       });
-    } else if (c.t === "enemy") {
-      const r = c.range ?? 5;
-      const enemyYaw = (((c.yaw ?? 0) % 180) + 180) % 180;
-      const patrol =
-        enemyYaw >= 45 && enemyYaw < 135
-          ? new THREE.Vector3(0, 0, 1)
-          : new THREE.Vector3(1, 0, 0);
+    } else if (c.t === "enemy" && ENEMY_ROSTER[c.foe ?? "grunt"].movement !== "post") {
+      const r = c.range ?? ENEMY_ROSTER[c.foe ?? "grunt"].range;
+      const quarter = enemyQuarter(c.yaw);
+      const chase = c.foe === "pursuer";
+      const alongZ = (quarter % 2 === 1) !== chase;
+      const patrol = alongZ ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+      if (chase && quarter < 2) patrol.negate();
       span(
         patrol,
         P.clone().addScaledVector(patrol, r).setY(P.y + 0.4),
@@ -5136,7 +5146,7 @@ export class Editor {
         0,
         false,
       );
-      span(
+      if (!chase) span(
         patrol.clone().negate(),
         P.clone().addScaledVector(patrol, -r).setY(P.y + 0.4),
         "range",
@@ -6430,7 +6440,7 @@ export class Editor {
           b.blur();
         });
         pal.appendChild(b);
-        items.push({ button: b, text: `${sect.title} ${p.label}`.toLowerCase() });
+        items.push({ button: b, text: `${sect.title} ${p.label} ${p.keywords ?? ""}`.toLowerCase() });
       }
       popAdd.appendChild(pal);
     }
@@ -6969,7 +6979,7 @@ export class Editor {
     if (c.t === "returnportal") return "return portal";
     if (c.t === "trampoline") return "trampoline pad";
     if (c.t === "speedpad") return "speed pad";
-    if (c.t === "grindosaurus") return "Grindosaurus";
+    if (c.t === "grindosaurus") return "foe · Moving grind rail";
     if (c.t === "decor")
       return DECOR_LABELS[(c.dkind ?? "fern") as DecorKind] ?? "decor";
     if (c.t === "wall" && c.invisible) return "invis wall";
@@ -7393,7 +7403,10 @@ export class Editor {
           c.yaw = ((((c.yaw ?? 0) + deg) % 360) + 360) % 360;
         else if (c.s) c.s = [c.s[2], c.s[1], c.s[0]];
       } else if (yawable.has(c.t)) {
-        c.yaw = ((((c.yaw ?? 0) + deg) % 360) + 360) % 360;
+        // The wire’s original two bearings follow +X then +Z. Preserve both
+        // while rotating its extended tip with the selected geometry.
+        const turn = c.t === "enemy" && c.foe === "cable" ? -deg : deg;
+        c.yaw = ((((c.yaw ?? 0) + turn) % 360) + 360) % 360;
       }
       // Transform the signed travel vector, including an omitted default X.
       // Merely swapping X/Z changes which side of the course a ferry occupies
@@ -7812,16 +7825,17 @@ export class Editor {
         brow("width", () => prim.w ?? RIGGING.width,
           (cc, v) => (cc.w = THREE.MathUtils.clamp(v, RIGGING.minWidth, RIGGING.maxWidth)), .1);
       }
-      if (all.every((cc) => cc.t === "enemy")) {
-        brow(
+      if (all.every(cc => cc.t === "enemy" && ENEMY_ROSTER[cc.foe ?? "grunt"].movement !== "post")) {
+        const role = ENEMY_ROSTER[prim.foe ?? "grunt"];
+        if (all.every(cc => cc.foe !== "leaper")) brow(
           "speed",
-          () => prim.speed ?? 3,
-          (cc, v) => (cc.speed = Math.max(0.5, v)),
+          () => prim.speed ?? role.speed,
+          (cc, v) => (cc.speed = Math.max(0, v)),
         );
         brow(
-          "patrol range",
-          () => prim.range ?? 5,
-          (cc, v) => (cc.range = Math.max(0.5, v)),
+          "range (m)",
+          () => prim.range ?? role.range,
+          (cc, v) => (cc.range = Math.max(0, v)),
         );
       }
       if (all.every((cc) => cc.t === "wallpath")) {
@@ -9483,7 +9497,7 @@ export class Editor {
       sel.addEventListener("change", () => {
         c.foe = sel.value as EnemyKind;
         const next = ENEMY_ROSTER[c.foe];
-        if (next.movement !== role.movement) {
+        if (next.movement !== role.movement || (c.range===role.range && c.speed===role.speed)) {
           c.range = next.range;
           c.speed = next.speed;
         }
@@ -9503,12 +9517,12 @@ export class Editor {
       const fish = role.movement === "leap";
       const stationary = role.movement === "post";
       const radial = role.movement === "radius";
-      const alongZ =
-        (((c.yaw ?? 0) % 180) + 180) % 180 >= 45 &&
-        (((c.yaw ?? 0) % 180) + 180) % 180 < 135;
+      const quarter = enemyQuarter(c.yaw);
+      const alongZ = quarter % 2 === 1;
       if (!stationary) {
         num(
-          role.movement === "pool" ? "swim radius" : radial ? "chase radius" : fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
+          role.movement === "pool" ? "swim radius" : role.movement === "chase" ? "chase length (m)" :
+            c.foe === "orbit" ? "loop radius (m)" : radial ? "reach (m)" : fish ? (alongZ ? "leap ±z" : "leap ±x") : alongZ ? "patrol ±z" : "patrol ±x",
           () => c.range ?? role.range,
           (v) => (c.range = Math.max(0, v)),
         );
@@ -9535,7 +9549,7 @@ export class Editor {
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
-      if (c.foe && ['guard','striker','shover','hunter'].includes(c.foe)) {
+      if (c.foe && ['guard','striker','shover','hunter','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','heavy','pursuer'].includes(c.foe)) {
         for (const key of ['windup','recovery'] as const) {
           num(key + ' s (0 = default)', () => c[key] ?? 0, v => {
             if (v <= 0) delete c[key];
@@ -9546,14 +9560,29 @@ export class Editor {
       given("wakes within m", "wake", 1, 200);
       given("round begun s", "phase", 0.1, 60);
       if (role.timed) given("round s", "cycle", 0.1, 60);
-      if (!fish) boolRow("keeps its height", () => c.aloft === true, (v) => { if (v) c.aloft = true; else delete c.aloft; });
-      if (!stationary && !radial) {
+      if (!fish && role.movement !== "pool") {
+        boolRow("keeps its height", () => c.aloft === true, v => {
+          if (v) c.aloft = true;
+          else delete c.aloft;
+          this.renderProps();
+        });
+        if (!c.aloft && (FOLLOWS_LANE_FLOOR.has(c.foe ?? "grunt") || c.foe === "airlane" || c.foe === "sweeper")) {
+          boolRow("follow slopes", () => c.terrainSupports === true, v => {
+            if (v) c.terrainSupports = true;
+            else delete c.terrainSupports;
+          });
+        }
+      }
+      const directional = isDirectionalEnemy(c.foe);
+      if (directional || !stationary && !radial && role.movement !== "pool") {
         const axisBtn = document.createElement("button");
         axisBtn.className = "ed-btn";
-        axisBtn.textContent = `patrol: along ${alongZ ? "Z" : "X"}`;
-        axisBtn.title = "the walk is axis-bound — rotation comes in 90° steps";
+        axisBtn.textContent = directional
+          ? `${c.foe === 'orbit' ? 'Starts at' : 'Faces'} ${enemyFacingLabel(c.foe!, c.yaw)}`
+          : `Patrol along ${alongZ ? "Z" : "X"}`;
+        axisBtn.title = directional ? "Turn the attack by 90°" : "Switch patrol axis";
         axisBtn.addEventListener("click", () => {
-          c.yaw = alongZ ? 0 : 90;
+          c.yaw = directional ? (quarter + 1) % 4 * 90 : alongZ ? 0 : 90;
           this.commit();
           this.renderProps();
         });

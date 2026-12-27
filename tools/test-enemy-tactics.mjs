@@ -11,17 +11,17 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
   const mod=name=>server.ssrLoadModule('/src/enemies/'+name+'.ts');
   const {ENEMY_KINDS}=await mod('types');
   const {ENEMY_ROSTER}=await mod('catalog');
-  const {enemyAttackHits,crossesEnemyTop}=await mod('combat');
+  const {enemyAttackHits,crossesEnemyTop,deflectSpin}=await mod('combat');
   const {createRig}=await mod('rig');
   const {createEnemyVisual}=await mod('runtime');
-  const {deflectSpin}=await mod('tactics');
   await checkCatalog({server,ENEMY_KINDS,ENEMY_ROSTER,data});
   for(const k of [...ENEMY_KINDS,'grindosaurus'])checkRig(k,{createRig,createEnemyVisual,T});
   stock.dispose();
   const list=ENEMY_KINDS.map((foe,i)=>({t:'enemy',foe,p:[0,0,-i*56],...(foe==='striker'?{windup:.76,recovery:1.4}:{})}));
+  const end=56*list.length;
   const level=new Level(scene,{id:'counters',name:data.name,data:{...data,components:[
-    {t:'platform',p:[0,-.5,-570],s:[18,1,1200]},...list,
-    {t:'grindosaurus',p:[0,0,18],yaw:90,range:0,speed:0},{t:'gate',p:[0,0,-1150]},
+    {t:'platform',p:[0,-.5,-end/2],s:[18,1,end+72]},...list,
+    {t:'grindosaurus',p:[0,0,18],yaw:90,range:0,speed:0},{t:'gate',p:[0,0,-end]},
   ]}});
   scene.updateMatrixWorld(true);
   const dt=CONST.fixedStep;

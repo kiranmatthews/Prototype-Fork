@@ -52,9 +52,11 @@ transitions. Open **MENU** to pick a level. If you select several destinations
 while the game is loading, the last selection opens when the current load ends.
 An early M press takes effect as soon as the controls are ready.
 
-Pick **Enemy Lab** for the practice wharf. Press **M** to show the debug controls
-and **K** or **L** to move between checkpoints. The [encounter guide](docs/ENEMY_ENCOUNTERS.md)
-covers all 21 behaviours and the moving grind rail. In the [movement lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover)
+Pick [**Enemy Lab**](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab)
+for the practice wharf. The bottom card shows the current enemy, its next move and
+your counters. Press **M** and open **MENU** to jump straight to an encounter or
+retry it. **K** and **L** move between checkpoints. The [encounter guide](docs/ENEMY_ENCOUNTERS.md)
+covers all 39 behaviours and the moving grind rail. In the [movement lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover)
 you can move a test player, add cover, step through an attack, inspect the
 skeleton and combat volumes, or [export a bind pose for skinning](tools/enemies/README.md).
 

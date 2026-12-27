@@ -243,9 +243,9 @@ export function makeCourseBot({ p, level, CONST, lab, makeInput, parts }) {
       grindAge = p.state === 'grind' ? grindAge + 1 : 0;
       if (balance === 'neutral' && grindAge > 0) moveX = 0;
       else if (balance && grindAge > 0) { const lead = p.balance + p.balanceVel * 0.12; moveX = grindAge < 4 || Math.abs(lead) < 0.05 ? 0 : -Math.sign(lead); }
-      // an aerial crossing passes over a walker's head: a jump-spin takes it
-      const crossing = spin && level.enemies.find(e => e.alive && e.kind === 'airlane' && e.group.position.x - x < 2.4 && e.group.position.x - x > 1.2 &&
-        Math.abs(e.group.position.y - y) < 2.5);
+      // Jump early enough to reach the flier above the runner’s head.
+      const crossing = spin && level.enemies.find(e => e.alive && e.kind === 'airlane' && e.group.position.x - x < 3.2 && e.group.position.x - x > 1.2 &&
+        Math.abs(e.baseY - y) < 2.5);
       if (crossing && walking && jump === 0) startJump(3);
       // Ease off over the intended landing. Holding right through the
       // longer flight grabs the perch on the low line or overshoots it high.

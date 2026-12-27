@@ -1648,6 +1648,7 @@ const launchReview = import.meta.env.DEV && playtestParams.has('launchReview')
   ? {rate:1,advance:0,beforeStep:null as (()=>void)|null,
     restoreCamera:null as (()=>void)|null,afterCamera:null as (()=>void)|null} : null;
 const playtestRequested = playtestParams.has("playtest");
+let requestedEnemy=playtestRequested&&playtestParams.get('level')==='enemy-lab'?playtestParams.get('foe'):null;
 // Local playtests are an inspection sandbox; durable campaigns keep their unlocks.
 const playtestUnlockAll = playtestRequested && !playtestParams.has("lockedProgression")
   && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -3866,6 +3867,13 @@ function editLevel(
     2600,
   );
 }
+ui.onEnemyLesson = role => {
+  if(current.id!=='enemy-lab' || !gameFlow.developerChromeVisible || gameFlow.blocksGameplay ||
+      paused || editor.active || replayer.active || level.runMode || player.state==='dead' ||
+      player.state==='gameover' || player.state==='finished')return false;
+  input.enemyLabRole=role;
+  return true;
+};
 ui.onLevelEdit = (id: string) => {
   if (!downloadGreyboxThen(id, () => ui.onLevelEdit?.(id))) whenEditorLoaded(() => editLevel(id));
 };
@@ -5105,8 +5113,7 @@ function advanceFrame(nowMs: number): void {
   bossUI.render(level.boss, gameFlow.blocksGameplay || editor.active || paused);
   // (a take plays back without him: it already holds whatever he pressed)
   coach?.frame(dt, paused, gameFlow.blocksGameplay || editor.active || replayer.active);
-  ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&
-    player.state !== 'dead' && player.state !== 'finished' ? level : undefined, player.pos.z);
+  if (gameFlow.blocksGameplay || editor.active || paused) ui.setEnemyLab();
   const inSoundLab = current.id === SOUND_CHECK_ID;
   if ((inSoundLab || soundTraceEnabled) && !gameFlow.blocksGameplay && !editor.active && !paused) {
     if (soundCheckHud && soundCheckHud.inLab !== inSoundLab) {
@@ -5325,6 +5332,10 @@ function advanceFrame(nowMs: number): void {
     // Snapshot the controls before movement can remap them. The HUD-dependent
     // competition finish neither consumes playback nor extends the recording.
     const recording = gameplayStep && !replayer.active;
+    if(recording && requestedEnemy){
+      if(current.id==='enemy-lab')input.enemyLabRole=ui.selectEnemyLesson(requestedEnemy);
+      requestedEnemy=null;
+    }
     if (recording) { coach?.lend(input); recorder.record(input, player.camDir); }
     // The board's wall kick as the Shopify park draws it, wherever its rules hold (takes from before wallPlantBody.ts).
     player.shopifyBoardWallPlant = parkRiderPose !== null && level.boardRules;
@@ -5492,6 +5503,11 @@ function advanceFrame(nowMs: number): void {
   // main water draw and coast-only post chain. In lite mode the ocean's
   // quality switch makes these hooks a cheap feature-disable path.
   coach?.place(camera, player, dt);
+  // Read the final physics step. Conversions, deaths and checkpoint jumps
+  // must change the card on the very frame the player sees them.
+  ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&
+    player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished' ? level : undefined,
+    player.pos.z, player.pos.x);
   renderGameplayScene(dt, true, level.hudMode !== "hub");
   // Fruit, icons and the HUD were composed together above.
     frameStats.cameraTargetX = camTarget.x;

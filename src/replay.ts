@@ -92,6 +92,7 @@ const CHANNELS = [
 type InputLike = { moveAnalog?: boolean; moveX: number; moveY: number; jumpCancelled?: boolean;
   replayBail?: BailFeedback;
   warpForwardPressed?: boolean; warpBackPressed?: boolean; brakeHeld?: boolean;
+  enemyLabRole?: number;
   spinDirection?: { x: number; y: number }; grabDirection?: { x: number; y: number } } &
   Record<Exclude<(typeof CHANNELS)[number], null | 'jumpCancelled' | 'moveAnalog' | 'warpForwardPressed' | 'warpBackPressed' | 'brakeHeld'>, boolean>;
 // player.camDir, structurally — replay.ts stays free of a three.js import
@@ -185,6 +186,9 @@ export interface ReplayFile {
 const MAX_FRAMES = 60 * 60 * 20; // 20 min @ 60Hz rolling window; oldest ticks are discarded when full
 const MAX_START_POSES = 4096; // a reveal is about half a second; any display rate fits
 const MAX_BUTTON_MASK = (1 << CHANNELS.length) - 1;
+// Reserve six bits above the ordinary button channels for one-shot Enemy
+// Lab selections. Files for all other levels retain their original bounds.
+const LAB_SHIFT=20, LAB_MASK=63<<LAB_SHIFT;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -246,7 +250,8 @@ export function isReplayFile(value: unknown): value is ReplayFile {
     return false;
   if (!value.my.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= -1 && n <= 1))
     return false;
-  if (!value.b.every((n) => Number.isInteger(n) && n >= 0 && n <= MAX_BUTTON_MASK))
+  const allowedMask=value.level==='enemy-lab'?MAX_BUTTON_MASK|LAB_MASK:MAX_BUTTON_MASK;
+  if (!value.b.every((n) => Number.isInteger(n) && n >= 0 && n <= allowedMask))
     return false;
   if (
     value.cy !== undefined &&
@@ -363,7 +368,7 @@ export class Recorder {
         this.tuningPrev[k] = t[k];
       }
     }
-    let mask = 0;
+    let mask = this.level==='enemy-lab'?((input.enemyLabRole??0)<<LAB_SHIFT)&LAB_MASK:0;
     for (let i = 0; i < CHANNELS.length; i++) {
       const channel = CHANNELS[i];
       if (channel && input[channel]) mask |= 1 << i;
@@ -602,6 +607,7 @@ export class Replayer {
       this.nextBail++;
     }
     const mask = d.b[this.frame];
+    if(d.level==='enemy-lab')input.enemyLabRole=(mask&LAB_MASK)>>>LAB_SHIFT;
     for (let i = 0; i < CHANNELS.length; i++) {
       const channel = CHANNELS[i];
       if (channel) input[channel] = (mask & (1 << i)) !== 0;

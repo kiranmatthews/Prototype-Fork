@@ -212,8 +212,10 @@ export function phrases(b, course) {
     *'count*'() {
       const t = m.count;
       for (let i = 0; i < 3; i++) { yield* b.to(t[`edge${i}`] - 1); yield* b.jump(2); yield* b.land(); }
-      yield* b.to(t.edge3 - 2.2); yield* b.spin({}); yield* b.hold({}, 26); yield* spouting(32.9, 28); yield* b.jump(2, {}); yield* b.until(() => p.pos.x > 32.5, { x: 1 }, 30, 'the middle of the gap');
-      yield* b.until(() => p.vVel > 13, {}, 60, 'its back'); yield* b.hold({}, 22); yield* b.jump(3, {}); yield* b.until(() => p.vVel < 0, {}, 60, 'the bait');
+      yield* b.to(t.edge3 - 2.2); yield* b.spin({}); yield* b.hold({}, 26); yield* spouting(32.9, 28);
+      yield* b.jump(2, { spin:false }); yield* b.until(() => p.pos.x > 32.5, { x: 1, spin:false }, 30, 'the middle of the gap');
+      // Save the airborne spin for later. The reflex would now hit the spread fins before the landing pad.
+      yield* b.until(() => p.vVel > 13, { spin:false }, 60, 'its back'); yield* b.hold({}, 22); yield* b.jump(3, {}); yield* b.until(() => p.vVel < 0, {}, 60, 'the bait');
       yield* b.land(); yield* F.sprung(() => { const five = level.crates.find(c => c.multiHit && Math.abs(c.mesh.position.x - t.spring) < 1.2); return b.until(() => !five.alive, () => ({ x: Math.max(-1, Math.min(1, (five.mesh.position.x - p.pos.x) * 2)) }), 400, 'the fifth hit'); });
     },
     *refrain() { yield* b.enter(m.refrain.lip); yield* b.popOut(m.refrain.out - 3); yield* b.land(); },

@@ -22,9 +22,13 @@ export function checkRig(kind,{createRig,createEnemyVisual,T}){
   assert.deepEqual(vis.skeleton.bones.map(b=>b.name),skeleton.bones.map(b=>b.name));
   const foot=new T.Vector3(), prev=new T.Vector3();
   let planted=false,contacts=0;
+  // Side-step and leap rigs plan their own world-space root curves. Exercise
+  // their grounded holds here. Their live curves are sampled in role tests.
+  const speed=['intercept','pounce','heavy','pursuer','orbit'].includes(kind)?0:kind==='runner'?6.4:1;
+  const state=kind==='runner'?'sprint':speed?'patrol':'watch';
   for(let i=0;i<100;i++){
-    vis.group.position.z=i/60;
-    vis.update(1/60,{time:i/60,state:'patrol',stateTime:i/60,speed:1,verticalVelocity:0});
+    vis.group.position.z=i*speed/60;
+    vis.update(1/60,{time:i/60,state,stateTime:i/60,speed,verticalVelocity:0});
     vis.group.updateMatrixWorld(true);
     for(const b of vis.skeleton.bones)assert.ok(b.matrixWorld.elements.every(Number.isFinite));
     assert.equal(vis.group.scale.x,1);
@@ -38,6 +42,21 @@ export function checkRig(kind,{createRig,createEnemyVisual,T}){
     planted=vis.planted[joint.name];prev.copy(foot);
   }
   if(rest.legs.length)assert.ok(contacts>15,kind+' planted stance');
-  vis.reset();vis.dispose();
+  // Reset must produce the exact same pose as spawning a fresh rig. In
+  // particular a decomposed 180° yaw can invert a child on the next pitch.
+  const fresh=createEnemyVisual(kind);
+  const frame={time:0,state,stateTime:0,speed:0,verticalVelocity:0};
+  vis.group.position.set(0,0,0);
+  vis.reset();
+  for(const obj of [fresh,vis]){
+    obj.update(0,frame);
+    obj.group.updateMatrixWorld(true);
+  }
+  for(const bone of fresh.skeleton.bones){
+    const actual=vis.joints[bone.name].matrixWorld.elements;
+    const error=Math.max(...bone.matrixWorld.elements.map((x,i)=>Math.abs(x-actual[i])));
+    assert.ok(error<1e-5,kind+' retry changed '+bone.name+' by '+error);
+  }
+  fresh.dispose();vis.dispose();
   skeleton.dispose();geometry.dispose();rest.mesh.material.dispose();
 }

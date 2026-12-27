@@ -1,6 +1,6 @@
 import { ENEMY_KINDS, type EnemyKind } from './types';
 
-type Movement = 'lane' | 'post' | 'radius' | 'leap' | 'pool';
+type Movement = 'lane' | 'post' | 'radius' | 'leap' | 'pool' | 'chase';
 type Rig = 'biped' | 'quadruped' | 'turret' | 'rotor' | 'piston' | 'swimmer' | 'glider';
 export type Attack = 'spin' | 'stomp' | 'slide' | 'slam';
 const all: Attack[] = ['spin','stomp','slide','slam'];
@@ -23,8 +23,8 @@ export const ENEMY_ROSTER = {
     'Slide through the exposed legs. The upper armour rejects spins and punishes landings.'),
   turtle:role('Mobile spring','quadruped',[1.3,.9],'patrol','lane',4,2.4,all,
     'Any hit leaves a spring. Bounce repeatedly or launch the spring with another spin.'),
-  airlane:role('Aerial crossing','glider',[1.18,.68],'patrol','lane',4,3.1,['spin','stomp'],
-    'Crosses at a fixed height. Run below, jump-spin, or use the top to chain a second jump.'),
+  airlane:role('Aerial crossing','glider',[1.18,.4],'patrol','lane',4,3.1,['spin','stomp'],
+    'Run under it or jump-spin. Use a crouch jump or double jump to land on the level pad.'),
   guard:role('Directional guard','biped',[1.36,1.65],'watch','post',0,0,all,
     'Bait the shield thrust. Flank after the turn locks, stomp from above or hit during recovery.'),
   shover:role('Shove · no damage','biped',[1.2,1.67],'watch','post',0,0,all,
@@ -32,7 +32,7 @@ export const ENEMY_ROSTER = {
   striker:role('Reach patrol','biped',[1.22,2.06],'patrol','lane',3,1.65,all,
     'Patrols until approached. Back out of the long punch, duck the fist or attack the open body.'),
   hunter:role('Pursue and strike','biped',[1.14,1.86],'watch','radius',7,3.6,all,
-    'Follows within its leash. Break sight to shake it or sidestep its committed lunge. The fist is dangerous.'),
+    'Break sight to end the chase. Sidestep the club or jump its low swing. Strike during recovery.'),
   burrower:role('Ground ambush','piston',[1.28,1.58],'buried','post',0,0,['slide'],
     'Clear the shaking floor. Slide through the base once fully extended, before it sinks.'),
   dropper:role('Vertical trap','piston',[1.44,1.35],'raised','post',0,0,all,
@@ -52,11 +52,47 @@ export const ENEMY_ROSTER = {
   carrier:role('Crate carrier','biped',[1,1.48],'patrol','lane',4,2,all,
     'Attack the rear or top. Breaking the shield pushes it back. Ride spring cargo or bait a lit fuse.'),
   leaper:role('Timed breach','swimmer',[.85,.85],'under','leap',3,0,['spin','stomp'],
-    'The spout warns of a vertical crossing. Spin in flight or land on the back as it turns down.',true),
+    'The spout marks the start of a leap. Spin in flight or land on the back as it turns down.',true),
   skimmer:role('Surface intercept','swimmer',[.98,.88],'swim','pool',3.3,2.65,['spin'],
-    'Circles a pool. When it rises, move off the locked rush line or jump-spin its back.'),
+    'Circles a pool. When it rises, move off the locked rush line or jump-spin the body.'),
+  shutters:role('Switching armour','biped',[1.36,1.6],'pad','lane',2.6,1.55,['stomp','slide'],
+    'Stomp the uncovered pad. Slide through the boots when the plates lift. Either works as they move.',true),
+  ram:role('Armoured rush','quadruped',[1.38,1.27],'watch','radius',7,10,all,
+    'Sidestep after the tracks lock. Bait a crash into cover for a longer opening.'),
+  bounder:role('Vaulting patrol','biped',[1.15,1.37],'plant','lane',3.4,4.6,all,
+    'Run under the high arc. Avoid the landing mark or attack as the legs fold.'),
+  press:role('Slam armour','quadruped',[1.46,1.02],'patrol','lane',2.15,1.35,['slam'],
+    'Land on the plate to bounce. Tap crouch in midair to slam down and break it.'),
+  runner:role('Fleeing target','biped',[1.08,1.46],'watch','lane',8,6.4,all,
+    'Cut off its escape or catch it when it runs out of breath. Contact is harmless.'),
+  swoop:role('Diving flier','glider',[1.34,.8],'hover','radius',6,8, ['spin','stomp'],
+    'Step off the marked flight path after it locks. Jump-spin or land on the low pass.'),
+  intercept:role('Lane interceptor','biped',[1.29,1.82],'watch','lane',3.45,5.2,['slide','stomp'],
+    'Feint to one side, then cut back. Slide through its stance or stomp the top.'),
+  pounce:role('Targeted leap','quadruped',[1.3,1.23],'watch','radius',5.6,6,all,
+    'Move out of the landing ring after takeoff. Catch it during the landing pause.'),
+  disc:role('Return shot','turret',[1.37,1.42],'track','post',0,0,all,
+    'Spin the solid disc back to the launcher. Keep the return path clear of cover.'),
+  seeker:role('Guided shot','turret',[1.23,1.43],'track','post',0,0,all,
+    'Spin away the hollow shot or dodge late. Rush the open launcher after it fires.'),
+  cable:role('High tripwire','turret',[1.04,1.48],'idle','post',0,0,all,
+    'Slide under the taut line, jump over it or hit the post to cut power.'),
+  clamps:role('Closing gate','piston',[1.22,1.48],'open','post',0,0,all,
+    'Jump the closing jaws or take the outside lane. Hit the post to stop both.',true),
+  nest:role('Drone launcher','piston',[1.28,1.32],'idle','post',0,0,all,
+    'Spin the pursuing drone to clear space. Break the post to stop the next launch.'),
+  fuse:role('Proximity fuse','quadruped',[1.16,1.05],'patrol','lane',2.4,1.65,all,
+    'Spin it away before the fuse runs down or step outside the marked blast.'),
+  duelist:role('Spin counter','biped',[1.28,1.82],'watch','post',0,0,['stomp','slide'],
+    'A blocked spin provokes a counter. Sidestep the reply and strike again, or attack low.'),
+  orbit:role('Loop patrol','quadruped',[1.18,1.1],'patrol','radius',2.5,3.6,all,
+    'Cut through the clear centre. Spin or slide into the flank, or lead a stomp onto the inside pad.'),
+  pursuer:role('Rear pursuit','quadruped',[1.6,1.5],'watch','chase',22,12,all,
+    'Pass the line and keep running or step outside the lane. Stomp the roof or attack after it brakes.'),
+  heavy:role('Two-stage heavy','biped',[1.68,1.95],'watch','post',0,0,['stomp'],
+    'Jump the paired impacts. Stomp the top to break the armour, then spin the exposed core.'),
 } satisfies Record<EnemyKind,ReturnType<typeof role>>;
 export const ENEMY_NAMES = Object.fromEntries(ENEMY_KINDS.map(k=>[k,ENEMY_ROSTER[k].name])) as Record<EnemyKind,string>;
 export const BOARD_OPPONENTS = {
-  grindosaurus:{name:'Moving grind rail',counter:'Grind the full length. Stay clear of the body below the rail.'},
+  grindosaurus:{name:'Moving grind rail',counter:'Stay on the moving rail to meet its grind target. Avoid the body below it.'},
 } as const;

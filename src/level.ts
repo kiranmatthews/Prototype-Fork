@@ -89,10 +89,37 @@ import * as THREE from "three";
 import { createTreehouseStairPath, type TreehouseStairPath } from './treehouseStairGuide';
 import { attachTrialClockModel, type TrialClockVisual } from "./trialClockModel";
 import { createEnemyVisual } from "./enemies/runtime";
+import { stepShutters } from './enemies/shutters';
+import { stepRam } from './enemies/ram';
+import { stepBounder } from './enemies/bounder';
+import { stepSentry } from './enemies/sentry';
+import { stepSweeper, reclipSweeperCrates } from './enemies/sweeper';
+import { stepSpinner } from './enemies/spinner';
+import { stepPulse } from './enemies/pulse';
+import { stepDropper } from './enemies/dropper';
+import { stepBurrower } from './enemies/burrower';
+import { stepHunter } from './enemies/hunter';
+import { stepAirlane } from './enemies/airlane';
+import { stepStompOnly } from './enemies/stompOnly';
+import { stepDuelist } from './enemies/duelist';
+import { stepFuse } from './enemies/fuse';
+import { stepNest, reclipNestCrates } from './enemies/nest';
+import { stepClamps } from './enemies/clamps';
+import { reclipCableCrates, stepCable } from './enemies/cable';
+import { stepSeeker, createSeeker, steerSeeker } from './enemies/seeker';
+import { stepDisc, createDisc, returnDisc } from './enemies/disc';
+import { stepPounce } from './enemies/pounce';
+import { stepIntercept } from './enemies/intercept';
+import { stepSwoop } from './enemies/swoop';
+import { stepRunner } from './enemies/runner';
+import { stepPress } from './enemies/press';
+import { stepOrbit } from './enemies/orbit';
+import { stepPursuer } from './enemies/pursuer';
+import { stepHeavy } from './enemies/heavy';
 import { Grindosaurus } from "./enemies/board";
 import { TempleFireTiki } from "./templeFireTiki";
 import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
-import { stepSkimmer } from "./enemies/specialists";
+import { stepSkimmer } from "./enemies/skimmer";
 import {playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { CARRIER, type CarrierState, carryBox, dropBox, newCarrier, stepCarrier } from "./enemies/carrier";
 import { LEAPER, type LeaperState, awaitLeaper, bonkLeaper, endLeaper, newLeaper, stepLeaper } from "./enemies/leaper";
@@ -104,10 +131,12 @@ import { ROOFTOP_KOOK_TEXTURES, applyKookPolygonUVs } from './rooftopKookAssets'
 import {HeightFog} from './heightFog';
 import { ENEMY_KINDS, type EnemyKind, type EnemyVisual } from "./enemies/types";
 import { ENEMY_ROSTER } from "./enemies/catalog";
-import { bowlEnemy, clipMeleeToCover, updateCombatBoxes } from "./enemies/combat";
+import { enemyQuarter, isDirectionalEnemy } from "./enemies/direction";
+import { stepFlungEnemy } from "./enemies/bowling";
+import { clipMeleeToCover, updateCombatBoxes } from "./enemies/combat";
 import { EnemySignal } from "./enemies/signals";
-import { EnemyMind, BEATS, LOB_GRAVITY, aimLob, bladeTravel, enter, faceYaw, lobDuration,
-  stepBurrower, stepHunter, stepMortar, stepPulse, stepReach, stepTrap, stepSweeper } from "./enemies/tactics";
+import { EnemyMind, enter, faceYaw, stepReach } from "./enemies/tactics";
+import { LOB_GRAVITY, aimLob, stepMortar, mortarLands } from "./enemies/mortar";
 export type { EnemyKind } from "./enemies/types";
 import { resolveLevelAtmosphere, validAtmosphere, CUSTOM_LEVEL_THEME, JUNGLE_THEME_OVERRIDES, NIGHTWORKS_THEME_OVERRIDES,
   SKY_BRIDGE_FOG_NEAR, SKY_BRIDGE_FOG_FAR, type CustomAtmosphereData } from "./levelAtmosphere";
@@ -334,6 +363,10 @@ function crateStraps(size: number): THREE.Group {
 // the level's update owns each FSM and publishes per-frame combat flags
 // (spinKill/stompKill/...) that the player's collision simply reads.
 
+export const FOLLOWS_LANE_FLOOR: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
+  'grunt','spiker','stompOnly','slider','turtle','striker','carrier','shutters','press',
+]);
+
 export interface Enemy {
   group: THREE.Group;
   box: THREE.Box3;
@@ -347,6 +380,7 @@ export interface Enemy {
   dir: number;
   speed: number;
   axis?: "x" | "z";
+  attackSign?: 1 | -1; // authored heading for an asymmetric attack
   // Spun enemies ping away ballistically and can smash what they hit.
   flungVel?: THREE.Vector3;
   flungT?: number;
@@ -386,6 +420,7 @@ export interface Enemy {
 }
 /** What the authored data may say about an enemy besides its patrol. */
 interface EnemyOptions {
+  attackSign?: 1 | -1;
   terrainSupports?: boolean;
   aloft?: boolean; // stays at its authored height: no floor is looked for
   windup?: number; // seconds before a committed melee strike
@@ -410,12 +445,14 @@ const carriedKind = (c: Crate): CarriedKind => c.tnt ? "tnt" : c.metal ? "metal"
  */
 type Spine = (wz: number) => { dx: number; dy: number };
 
-interface Projectile {
-  mesh: SentryFireball;
+export interface Projectile {
+  mesh: THREE.Object3D & {update(dt:number):void;dispose():void};
   vel: THREE.Vector3;
   life: number;
   box: THREE.Box3;
-  owner: Enemy;
+  readonly owner: Enemy;
+  previous: THREE.Vector3;
+  mode?: 'disc'|'return'|'seeker'|'straight';
   lob?: boolean;
 }
 
@@ -423,15 +460,14 @@ const MILK_IDLE_VELOCITY = new THREE.Vector3();
 const PROJECTILE_PATH_DIR = new THREE.Vector3();
 const COAST_PLACE = new THREE.Vector3();
 const PROJECTILE_PATH_HIT = new THREE.Vector3();
-const PROJECTILE_PREVIOUS = new THREE.Vector3();
-const FLUNG_PREVIOUS = new THREE.Vector3();
+
 const PROJECTILE_PATH_RAY = new THREE.Ray();
 const PROJECTILE_PATH_RAYCASTER = new THREE.Raycaster();
 const SENTRY_MUZZLE = new THREE.Vector3(), SENTRY_ORIGIN = new THREE.Vector3();
 const SHOT_FORWARD = new THREE.Vector3(0, 0, 1);
 const SHOT_DIRECTION = new THREE.Vector3();
+const DRONE_OFFSET = new THREE.Vector3();
 const SHOT_SIZE = new THREE.Vector3().setScalar(.7);
-const SENTRY_ATTACK_RANGE = 32; // source stays inside the readable gameplay frame
 
 interface ContinuousCoastSegment {
   ax: number;
@@ -4929,6 +4965,15 @@ export class Level {
   walls: THREE.Box3[] = []; // solid barriers: bump = full stop, never break
   readonly invisibleWalls = new WeakSet<THREE.Box3>();
   isInvisibleWall(box: THREE.Box3): boolean { return this.invisibleWalls.has(box); }
+  /** A long, invisible containment slab on each side of a side view
+   * keeps the rider on the line. Targets can sit just beyond that line. */
+  isLaneGuide(box: THREE.Box3): boolean {
+    if (!this.invisibleWalls.has(box) || !this.boundaryWalls.has(box)) return false;
+    const zone = this.zoneAt((box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2);
+    if (!zone?.line) return false;
+    const runsAlongX = box.max.x - box.min.x > box.max.z - box.min.z;
+    return runsAlongX === (zone.dir === "E" || zone.dir === "W");
+  }
   /** A solid that an encounter puts in the rider's way and moves itself (a head that has come down on the stage). It stops
    * him; there is nothing to kick off, and its top is no ledge. */
   addEncounterWall(box: THREE.Box3): void { this.walls.push(box); this.invisibleWalls.add(box); this.unplantableWalls.add(box); }
@@ -5031,6 +5076,8 @@ export class Level {
   // Boulder-chase machinery (Boulder Dash). player.step reports its position
   // here each step so the chase can trigger, rubber-band, and reset fairly.
   playerPos = new THREE.Vector3(0, 0, -1e9);
+  // In motion review a manually positioned probe is the live target.
+  enemyTargetLive = true;
   chaseCam = false; // high, pulled-back framing: the player runs AT the lens
   boulder: {
     course?: BoulderChase;
@@ -6695,6 +6742,7 @@ export class Level {
 
   grindSurfaceEdge(rail: Rail,position=this.playerPos,rider:object=rail): void {
     this.ropeBridges.pressEdge(rail,position,rider);
+    this.grindosaurusByRail.get(rail)?.loadRail();
     const id = this.surfaceEdgeOwners.get(rail)?.userData.crumbleId;
     if (typeof id === 'number') this.touchCrumble(id);
   }
@@ -8076,7 +8124,7 @@ export class Level {
               speed: r2(e.speed),
               terrainSupports: e.terrainSupports || undefined,
               foe,
-              yaw: 90,
+              yaw: e.attackSign === -1 ? 270 : 90,
               ...round,
             }
           : {
@@ -8090,6 +8138,7 @@ export class Level {
               speed: r2(e.speed),
               terrainSupports: e.terrainSupports || undefined,
               foe,
+              yaw: e.attackSign === -1 ? 180 : undefined,
               ...round,
             },
       );
@@ -9589,14 +9638,13 @@ export class Level {
             const foe = RENAMED_FOES.get(c.foe ?? '') ?? c.foe ?? "grunt";
             if (REMOVED_FOES.includes(foe)) return;
             const r = c.range ?? ENEMY_ROSTER[foe].range;
-            // yaw 90/270 turns the patrol onto the Z axis (the walk is
-            // axis-bound; the editor exposes it as a patrol-direction toggle)
-            const eYaw = (((c.yaw ?? 0) % 360) + 360) % 360;
+            const quarter = enemyQuarter(c.yaw);
             const options: EnemyOptions = {
+              attackSign: isDirectionalEnemy(foe) && quarter >= 2 ? -1 : 1,
               terrainSupports: c.terrainSupports, aloft: c.aloft,
               windup: c.windup, recovery: c.recovery, wake: c.wake, phase: c.phase, cycle: c.cycle, leap: c.amp, carry: c.carry,
             };
-            if (eYaw % 180 >= 45 && eYaw % 180 < 135) {
+            if (quarter % 2) {
               this.enemy(
                 c.p[2] - r,
                 c.p[2] + r,
@@ -11197,37 +11245,8 @@ export class Level {
     // one broke, one finished settling somewhere new, or a respawn put them
     // all back. Nothing recomputes this per frame.
     if (this.crateRailsDirty) this.rebuildCrateRails();
-    // Spun-away enemies: ballistic movement; anything they hit, breaks.
     for (const e of this.enemies) {
-      if (e.flungT === undefined || !e.flungVel) continue;
-      FLUNG_PREVIOUS.copy(e.group.position);
-      e.flungT += dt;
-      e.flungVel.y -= 30 * dt;
-      e.group.position.addScaledVector(e.flungVel, dt);
-      if (bowlEnemy(this, e, FLUNG_PREVIOUS)) this.bowlingHits++;
-      for (const c of this.crates) {
-        if (
-          !c.alive ||
-          c.bouncy ||
-          c.metalBounce ||
-          c.bang ||
-          c.nitroBang ||
-          c.pending
-        )
-          continue;
-        if (e.group.position.distanceTo(c.mesh.position) < 1.5) {
-          if (c.nitro || c.tnt) this.detonate(c);
-          else {
-            this.breakCrate(c);
-            if (!c.alive) this.blastBroken.push(c); // intact steel earns no reward
-          }
-        }
-      }
-      if (e.flungT > 1.4) {
-        e.flungT = undefined;
-        e.flungVel = undefined;
-        e.group.visible = false;
-      }
+      if (stepFlungEnemy(this, e, dt, this.blastBroken)) this.bowlingHits++;
     }
 
     // Rolling stones: back and forth along the course, always turning.
@@ -11789,6 +11808,12 @@ export class Level {
     }
 
     this.ropeBridges.updateCrates();
+    // Newly settled cargo may have entered a live line after the enemy tick.
+    if(this.crates.length)for(const e of this.enemies){
+      if(e.kind==='sweeper'&&reclipSweeperCrates(e,this))this.updateEnemyVisual(e,0,0);
+      if(e.kind==='cable'&&reclipCableCrates(e,this))this.updateEnemyVisual(e,0,0);
+      if(e.kind==='nest'&&reclipNestCrates(e,this))this.updateEnemyVisual(e,0,0);
+    }
 
     // Expanding blasts: chain explosives, break crates, kill enemies.
     for (const ex of this.explosions) {
@@ -12248,7 +12273,9 @@ export class Level {
   }
 
   killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp"): boolean {
-    if(!enemy.alive)return false;
+    if(!enemy.alive || (enemy.kind === 'press' && !slamToken))return false;
+    if (enemy.kind === 'heavy' && (!enemy.spinKill || !spinToken || spinToken === enemy.mind.blockedSpin || slamToken || cause))
+      return false;
     // A landing on a marlin's back only sends it home.
     if (cause === "stomp" && enemy.fish) {
       playEnemySound(enemy, "recover", this.playerPos);
@@ -12288,6 +12315,12 @@ export class Level {
       return true;
     }
     enter(enemy, cause === "stomp" ? "stomped" : "removed");
+    enemy.mind.warning=enemy.mind.radius=0;
+    enemy.mind.locked=enemy.mind.sweeping=false;
+    if (enemy.kind==='sweeper'||enemy.kind==='spinner'||enemy.kind==='pulse'||enemy.kind==='cable'||
+        enemy.kind==='clamps'||enemy.kind==='nest'||enemy.kind==='fuse'){
+      this.updateEnemyVisual(enemy,0,0);
+    }
     const pays = !enemy.fish || endLeaper(enemy);
     // Only a live secondary projectile stays in the world after the hit.
     enemy.group.visible = !!fling;
@@ -20596,8 +20629,9 @@ export class Level {
       speed,
       axis,
       kind,
+      attackSign: options.attackSign,
       mind: new EnemyMind(),
-      signal: ["mortar","pulse","dropper","burrower","skimmer","leaper"].includes(kind) ? new EnemySignal(this.root) : undefined,
+      signal: ["mortar","pulse","dropper","burrower","skimmer","leaper","ram","bounder","pounce","swoop","fuse","intercept","disc","seeker","nest","duelist","spinner","sentry","burst","guard","shover","hunter","airlane","heavy","pursuer"].includes(kind) ? new EnemySignal(this.root) : undefined,
       slamKill: true,
       state: ENEMY_ROSTER[kind].start,
       stateT: 0,
@@ -20693,14 +20727,22 @@ export class Level {
       // What it has behind it when the round begins it did with nobody near: so it begins alike wherever he has fallen.
       const he = this.playerPos.clone();
       this.playerPos.set(e.group.position.x, e.group.position.y + 1000, e.group.position.z);
-      for (let n = Math.round(e.headStart / CONST.fixedStep); n > 0; n--) this.stepEnemy(e, CONST.fixedStep);
-      this.playerPos.copy(he);
+      // Phase describes the pose at which it waits. Advance on the live
+      // support path, then freeze at that position until the first wake.
+      e.asleep = false;
+      try {
+        for (let n = Math.round(e.headStart / CONST.fixedStep); n > 0; n--)
+          this.advanceEnemy(e, CONST.fixedStep);
+      } finally {
+        this.playerPos.copy(he);
+        e.asleep = e.wake !== undefined;
+      }
     }
-    carryBox(e, true);
     this.stepEnemy(e,0);
+    carryBox(e, true);
     this.updateEnemyVisual(e,0,0);
     updateCombatBoxes(e);
-    e.signal?.update(e);
+    e.signal?.update(e,this);
   }
 
   // Facing yaw for an axis-bound walker given travel direction.
@@ -20751,23 +20793,11 @@ export class Level {
         if (e.homePosition!.distanceToSquared(this.playerPos) >= e.wake! ** 2) continue;
         e.asleep = false;
       }
-      const p = e.group.position, beforeX = p.x, beforeZ = p.z;
-      this.stepEnemy(e,dt);
-      if (e.terrainSupports && !e.aloft && ENEMY_ROSTER[e.kind].movement === "lane" &&
-          (beforeX !== p.x || beforeZ !== p.z)) {
-        const lift=p.y-e.baseY;
-        const floor=this.nearbyFloorY(p.x,p.z,e.baseY);
-        if (floor === null || Math.abs(floor-e.baseY)>.48) {
-          p.x=beforeX; p.z=beforeZ; e.dir *= -1;
-        } else e.baseY=floor;
-        p.y=e.baseY+lift;
-        if(e.bot)carryBox(e);
-      }
-      const speed = dt > 0 ? Math.hypot(p.x-beforeX,p.z-beforeZ)/dt : 0;
+      const speed = this.advanceEnemy(e, dt);
       this.updateEnemyVisual(e,dt,speed);
       updateCombatBoxes(e);
       clipMeleeToCover(e,this);
-      e.signal?.update(e);
+      e.signal?.update(e,this);
       // Shoved out over the edge with its last strength, a cargo bot goes overboard.
       if (e.state === "overboard") {
         const over = new THREE.Vector3(0, 2.5, 0);
@@ -20787,6 +20817,28 @@ export class Level {
     e.fish = round; e.asleep = false; e.state = "under";
   }
 
+  /** Shared by authored phase and live play so even a patrol starting
+   * halfway up a slope is seated on the same floor on every retry. */
+  private advanceEnemy(e: Enemy, dt: number): number {
+    const p = e.group.position, x = p.x, z = p.z;
+    this.stepEnemy(e, dt);
+    if (e.terrainSupports && !e.aloft && FOLLOWS_LANE_FLOOR.has(e.kind) &&
+        (x !== p.x || z !== p.z)) {
+      const lift = p.y - e.baseY;
+      const floor = this.nearbyFloorY(p.x, p.z, e.baseY);
+      if (floor === null || Math.abs(floor - e.baseY) > .48) {
+        p.x = x;
+        p.z = z;
+        e.dir *= -1;
+      } else e.baseY = floor;
+      p.y = e.baseY + lift;
+    }
+    // Seat cargo once, after accepting or rejecting the move. Its delta
+    // carries a rider standing on the crate through this same step.
+    if (e.bot) carryBox(e);
+    return dt > 0 ? Math.hypot(p.x - x, p.z - z) / dt : 0;
+  }
+
   /** The final state on this step owns the flags, including the very first
    * frame of an attack or recovery. Combat shapes follow the resulting pose. */
   private stepEnemy(e: Enemy, dt: number): void {
@@ -20798,44 +20850,64 @@ export class Level {
     e.spinRecoil = false;
     e.mind.observe(this.playerPos,dt);
     switch (e.kind) {
-      case 'grunt': case 'turtle': case 'spiker': case 'slider': case 'stompOnly': case 'airlane':
+      case 'stompOnly': if(stepStompOnly(e,dt))this.patrolStep(e,dt); break;
+      case 'airlane': stepAirlane(e,this,dt); break;
+      case 'grunt': case 'turtle': case 'spiker': case 'slider':
         e.stateT+=dt;
-        if (e.state==='tuck' && e.stateT>=BEATS.tuck) enter(e,'patrol');
-        if (e.state==='patrol') this.patrolStep(e,dt);
-        if (e.kind==='airlane') e.group.position.y=e.baseY+(e.aloft?0:1.55);
-        e.touchHurt=e.state!=='tuck';
-        e.spinRecoil=e.kind==='stompOnly';
+        this.patrolStep(e,dt);
         break;
       case 'striker': case 'guard': case 'shover':
         if(e.state==='patrol') this.patrolStep(e,dt);
         stepReach(e,this,dt);
         break;
-      case 'dropper': stepTrap(e,this,dt); break;
+      case 'dropper': stepDropper(e,this,dt); break;
+      case 'shutters': this.patrolStep(e,dt); stepShutters(e,dt); break;
+      case 'ram': stepRam(e,this,dt); break;
+      case 'bounder': stepBounder(e,this,dt); break;
+      case 'fuse': stepFuse(e,this,dt); break;
+      case 'duelist': stepDuelist(e,this,dt); break;
+      case 'nest': stepNest(e,this,dt); break;
+      case 'clamps': stepClamps(e,this,dt); break;
+      case 'cable': stepCable(e,this,dt); break;
+      case 'pounce': stepPounce(e,this,dt); break;
+      case 'intercept': stepIntercept(e,this,dt); break;
+      case 'swoop': stepSwoop(e,this,dt); break;
+      case 'runner': stepRunner(e,this,dt); break;
+      case 'orbit': stepOrbit(e,this,dt); break;
+      case 'pursuer': stepPursuer(e,this,dt); break;
+      case 'heavy': stepHeavy(e,this,dt); break;
+      case 'press': this.patrolStep(e,dt); stepPress(e,dt); break;
       case 'pulse': stepPulse(e,this,dt); break;
-      case 'sentry': case 'burst': this.sentryStep(e,dt); break;
-      case 'spinner': this.spinnerStep(e,dt); break;
+      case 'sentry': case 'burst':
+        if(stepSentry(e,this,dt,this.enemyCanAim(e)))this.spawnProjectile(e,e.mind.origin,e.mind.target);
+        break;
+      case 'disc': if (stepDisc(e,this,dt)) this.fireCounterShot(e); break;
+      case 'seeker': if (stepSeeker(e,this,dt)) this.fireCounterShot(e); break;
+      case 'spinner': stepSpinner(e,dt); break;
       case "carrier": {
         const key = e.axis === "z" ? "z" : "x", was = e.group.position[key];
         stepCarrier(e, dt, this.playerPos);
         if (e.state === "reel" && e.group.position[key] !== was && this.stopsCarrier(e)) e.group.position[key] = was;
-        carryBox(e);
         break;
       }
       case "leaper": stepLeaper(e, dt); break;
       case "burrower": stepBurrower(e, this, dt); break;
       case "hunter": stepHunter(e, this, dt); break;
       case "skimmer": stepSkimmer(e, this, dt); break;
-      case "sweeper":
-        if (e.state === "high" || e.state === "low") this.patrolStep(e, dt);
-        stepSweeper(e, dt);
-        break;
+      case 'sweeper': stepSweeper(e,this,dt); break;
       case "mortar": {
-        const fire = stepMortar(e, this, dt);
-        this.aimMortar(e, fire, dt);
+        const duration = stepMortar(e, this, dt, this.enemyCanAim(e));
+        if (duration) this.spawnProjectile(e, e.mind.origin, e.mind.target, duration);
         break;
       }
     }
-    e.slamKill = e.meleeKill && attacks.includes('slam');
+    e.slamKill = attacks.includes('slam') && (e.kind === 'press' || e.meleeKill);
+  }
+
+  // A player standing at the next lesson or checkpoint must not wake a
+  // gun behind the camera. Already released shots finish their normal arc.
+  private enemyCanAim(e:Enemy):boolean {
+    return this.id!=='enemy-lab'||this.playerPos.z>e.group.position.z;
   }
 
   private updateEnemyVisual(e: Enemy, dt: number, speed: number): void {
@@ -20843,13 +20915,16 @@ export class Level {
     e.visual.update(dt,{
       state:e.state,stateTime:e.shell?.bounceT ?? (e.shell ? 1 : e.stateT),time:this.time,
       speed,verticalVelocity:e.vy,warning:m.warning,aimPitch:m.pitch,blades:m.blades,
-      guardRecoil:m.recoil,holding:e.cargo?.held && e.cargo.alive,
+      guardRecoil:m.recoil,holding:e.cargo?.held && e.cargo.alive,aloft:e.aloft,
+      drone:e.kind==='nest'?DRONE_OFFSET.subVectors(m.origin,e.group.position):undefined,droneYaw:m.pathDirection,
+      windup:e.windup,recovery:e.recovery,cycle:e.cycle,locked:m.locked,volley:m.volley,flight:m.pathPhase,
       lookYaw:Math.atan2(this.playerPos.x-e.group.position.x,this.playerPos.z-e.group.position.z)-e.group.rotation.y,
       alert:e.asleep ? 0 : Math.max(0,1-e.group.position.distanceTo(this.playerPos)/7),
     });
     updateEnemySounds(e,dt,speed,this.playerPos);
   }
-  private enemyMuzzle(e: Enemy): THREE.Vector3 {
+  /** Sample the launch socket at the simulation pose, including recoil. */
+  enemyMuzzle(e: Enemy): THREE.Vector3 {
     this.updateEnemyVisual(e, 0, 0);
     const muzzle = SENTRY_MUZZLE;
     if (!e.visual.getMuzzlePosition(muzzle)) muzzle.set(
@@ -20858,87 +20933,18 @@ export class Level {
     return muzzle;
   }
 
-  // Stop tracking before the shot. Crossing behind a charging turret no
-  // longer fires a projectile through the back of its own barrel.
-  private sentryStep(e: Enemy, dt: number): void {
-    e.stateT += dt;
-    if (e.roundT !== undefined) e.roundT += dt;
-    const m = e.mind, head = e.body, p = e.group.position;
-    if (e.state === "fire") {
-      if (e.kind === 'burst' && m.volley < 3) {
-        if (e.stateT >= .24) {
-          const muzzle=this.enemyMuzzle(e);
-          if (!this.projectilePathBlocked(SENTRY_ORIGIN.copy(p).setY(muzzle.y),muzzle) &&
-              !this.projectilePathBlocked(muzzle,m.target)) this.spawnProjectile(e,muzzle,m.target);
-          m.volley++;
-          e.stateT=0;
-        }
-      } else if (e.stateT > .15) enter(e, "cooldown");
+  private fireCounterShot(e:Enemy):void {
+    const muzzle=this.enemyMuzzle(e), m=e.mind;
+    // An animated muzzle must clear both sides of any crate or wall
+    // that arrived after lock. No phantom shot, discharge or recoil.
+    if (!this.enemyTargetLive || this.projectilePathBlocked(SENTRY_ORIGIN.copy(e.group.position).setY(muzzle.y),muzzle) ||
+        this.projectilePathBlocked(muzzle,m.target)) {
+      enter(e,'cooldown');
+      m.locked=false;
+      m.volley=0;
       return;
     }
-    if (e.state === "cooldown") {
-      if (e.stateT > (e.kind === "burst" ? 1.22 : .7)) { enter(e, "track"); m.locked = false; }
-      return;
-    }
-    if (e.state === "charge") {
-      m.warning=THREE.MathUtils.smoothstep(e.stateT,0,.55);
-      if(e.stateT>=.32) m.locked=true;
-    }
-    if (!m.locked) m.target.copy(this.playerPos).y += .7;
-    m.pitch = Math.atan2(m.target.y-p.y-ENEMY_ROSTER[e.kind].size[1]*.61,Math.max(.1,Math.hypot(m.target.x-p.x,m.target.z-p.z)));
-    const dy = Math.atan2(m.target.x - p.x, m.target.z - p.z) - head.rotation.y;
-    head.rotation.y += Math.atan2(Math.sin(dy), Math.cos(dy)) * Math.min(1, dt * 9);
-    const ready = e.cycle && e.roundT !== undefined ? e.roundT > e.cycle - 34.5 / 60 : e.stateT > 1.3;
-    if (!dt || (e.state === "track" ? !ready : e.stateT <= .55)) return;
-    if (m.target.distanceToSquared(p) > (SENTRY_ATTACK_RANGE + 2) ** 2 && e.state === "track") return;
-    const muzzle = this.enemyMuzzle(e);
-    const target = m.target;
-    const inRange = muzzle.distanceTo(target) < SENTRY_ATTACK_RANGE && Math.abs(target.y - muzzle.y) < 10;
-    const clear = inRange && !this.projectilePathBlocked(muzzle, target) &&
-      !this.projectilePathBlocked(SENTRY_ORIGIN.copy(p).setY(muzzle.y),muzzle);
-    if (e.state === "track") {
-      if (clear) enter(e, "charge");
-    } else if (clear) {
-      enter(e, "fire");
-      m.volley = 1;
-      e.roundT = 0;
-      this.spawnProjectile(e, muzzle, target);
-    } else {
-      m.locked = false;
-      enter(e, "track");
-    }
-  }
-
-  private aimMortar(e: Enemy, fire: boolean, dt: number): void {
-    const m = e.mind;
-    if (e.state === "track") m.pitch = .5;
-    else if (e.state === "charge" || fire) {
-      const d = Math.hypot(m.target.x - e.group.position.x, m.target.z - e.group.position.z);
-      const duration = lobDuration(d);
-      const slope = (.5 * LOB_GRAVITY * duration ** 2 + m.target.y - e.baseY - 1) / Math.max(1, d - .9);
-      m.pitch = THREE.MathUtils.lerp(.5, Math.atan(slope), THREE.MathUtils.smoothstep(e.stateT, 0, .45));
-      if (fire) {
-        m.pitch = Math.atan(slope);
-        this.spawnProjectile(e, this.enemyMuzzle(e), m.target, duration);
-      }
-    } else if (e.state === "cooldown") m.pitch = THREE.MathUtils.damp(m.pitch, .5, 8, dt);
-  }
-
-  private spinnerStep(e: Enemy, dt: number): void {
-    e.stateT += dt;
-    const steps = e.cycle ? Math.max(2, Math.round(e.cycle / CONST.fixedStep)) : 0;
-    const open = Math.round(steps * .62);
-    const outTime = steps ? (open - .5) * CONST.fixedStep : 2.2;
-    const inTime = steps ? (steps - open - .5) * CONST.fixedStep : 1.35;
-    if (e.state === "out" && e.stateT > outTime) {
-      enter(e, "in");
-      e.mind.firstPass = false;
-    } else if (e.state === "in" && e.stateT > inTime) enter(e, "out");
-    const active = e.state === "out";
-    e.mind.blades = active && e.mind.firstPass ? 1 : bladeTravel(active, e.stateT);
-    e.mind.warning = active ? 0 : THREE.MathUtils.smoothstep(e.stateT, Math.max(0, inTime - .36), inTime);
-    e.touchHurt = active && e.mind.blades >= .45;
-    e.spinKill = e.stompKill = e.meleeKill = !e.touchHurt;
+    this.spawnProjectile(e,muzzle,m.target);
   }
 
   projectilePathBlocked(
@@ -20976,13 +20982,14 @@ export class Level {
     if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
     if (lobTime) aimLob(dir, from, target, lobTime);
     else dir.normalize().multiplyScalar(SENTRY_FIREBALL_SPEED);
-    const mesh = new SentryFireball(dir, this.time * 3.7);
+    const mode = owner.kind==='disc'||owner.kind==='seeker'?owner.kind:undefined;
+    const mesh = mode==='disc'?createDisc(dir):mode==='seeker'?createSeeker(dir):new SentryFireball(dir, this.time * 3.7);
     mesh.position.copy(from);
     this.root.add(mesh);
     this.projectiles.push({
-      mesh,
+      mesh, previous:from.clone(),
       vel: dir,
-      life: lobTime ?? 3.4, lob: !!lobTime,
+      life: mode==='disc'?2.4:mode==='seeker'?2.6:lobTime ?? 3.4, lob: !!lobTime, mode,
       box: new THREE.Box3(),
       owner,
     });
@@ -20993,7 +21000,8 @@ export class Level {
       const pr = this.projectiles[i];
       const step = Math.min(pr.life, dt);
       pr.life -= step;
-      PROJECTILE_PREVIOUS.copy(pr.mesh.position);
+      pr.previous.copy(pr.mesh.position);
+      if (pr.mode==='seeker')steerSeeker(pr,this,step);
       pr.mesh.position.addScaledVector(pr.vel, step);
       if (pr.lob) {
         pr.mesh.position.y -= .5 * LOB_GRAVITY * step ** 2;
@@ -21003,9 +21011,16 @@ export class Level {
       pr.mesh.update(step);
       pr.box.setFromCenterAndSize(pr.mesh.position, SHOT_SIZE);
       const blocked = pr.mesh.position.y < this.killY - 4 ||
-        this.projectilePathBlocked(PROJECTILE_PREVIOUS, pr.mesh.position);
-      if (blocked || pr.life <= 1e-6) {
-        if (pr.lob && !blocked && pr.owner.alive) {
+        this.projectilePathBlocked(pr.previous, pr.mesh.position);
+      if (pr.mode==='return' && !blocked && pr.owner.alive && this.enemyTargetLive &&
+          pr.owner.box.distanceToPoint(pr.mesh.position)<=.3) {
+        // Only a real arrival scores. Removing the owner disposes its
+        // one in-flight disc, including this entry, exactly once.
+        if (this.killEnemy(pr.owner)) this.bowlingHits++;
+        continue;
+      }
+      if (blocked || pr.life <= 1e-6 || ((pr.mode || pr.lob) && !this.enemyTargetLive)) {
+        if (pr.lob && !blocked && mortarLands(pr,this)) {
           enter(pr.owner, "burst");
           const at = pr.mesh.position;
           puffs.burst("enemyPoof", at.x, at.y, at.z, {});
@@ -21013,6 +21028,13 @@ export class Level {
         this.removeProjectile(i);
       }
     }
+  }
+
+  /** The solid wheel reverses once. A guided ring breaks on interception. */
+  parryProjectile(index:number):void {
+    const pr=this.projectiles[index];
+    if(pr.mode==='disc')returnDisc(pr);
+    else if(pr.mode==='seeker'||pr.mode==='straight')this.removeProjectile(index);
   }
 
   // Clear every in-flight sentry orb (respawn / level switch).
@@ -21030,7 +21052,11 @@ export class Level {
     const pr = this.projectiles[index];
     if (!pr) return;
     if (pr.owner.alive && (pr.owner.state === "flight" || pr.owner.state === "fire")) {
-      if (pr.lob) enter(pr.owner, "cooldown");
+      if (pr.lob) {
+        pr.owner.mind.locked=false;
+        pr.owner.signal?.hide();
+        enter(pr.owner, "cooldown");
+      }
     }
     pr.mesh.dispose();
     this.projectiles.splice(index, 1);

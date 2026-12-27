@@ -1,11 +1,39 @@
 import * as THREE from 'three';
 import type { Enemy, Level } from '../level';
-import { guardsFront } from './tactics';
+import { BEATS, enter, guardsFront } from './tactics';
 import { ENEMY_ROSTER } from './catalog';
-import { leaperBox } from './leaper';
+import { leaperBox, fitLeaperBoxes, touchesLeaper } from './leaper';
+import { fitSkimmerBoxes, touchesSkimmer } from './skimmer';
+import { isMeleeLive } from './highPunch';
+import { fitBounderBox } from './bounder';
+import { fitSweeperBoxes, touchesSweeper } from './sweeper';
+import { fitSpinnerBoxes, touchesSpinner, spinnerHits } from './spinner';
+import { fitMortarBox, mortarHits } from './mortar';
+import { fitPulseBoxes, pulseHits } from './pulse';
+import { fitDropperBoxes, touchesDropper } from './dropper';
+import { fitBurrowerBoxes, touchesBurrower } from './burrower';
+import { fitHunterBox, fitHunterBoxes, hunterHits } from './hunter';
+import { fitShoverBox, fitShoverBoxes, shoverHits } from './shover';
+import { fitAirlaneBoxes } from './airlane';
+import { fitGuardBox, fitGuardBoxes, guardHits } from './guard';
+import { fitSliderBox, touchesSlider } from './slider';
+import { crossesSpikerTop, fitSpikerBoxes, touchesSpiker } from './spiker';
+import { fitStompOnlyBox } from './stompOnly';
+import { fitDuelistBox, fitDuelistBoxes, provokeDuelist } from './duelist';
+import { fitFuseBox, fuseHits } from './fuse';
+import { fitNestBox } from './nest';
+import { fitClampBoxes } from './clamps';
+import { fitCableBox } from './cable';
+import { fitPounceBox } from './pounce';
+import { fitInterceptBox } from './intercept';
+import { fitSwoopBox } from './swoop';
+import { fitRunnerBox } from './runner';
+import { fitPressBox } from './press';
+import { fitOrbitBoxes, touchesOrbit, crossesOrbitTop } from './orbit';
+import { fitPursuerBoxes } from './pursuer';
+import { fitHeavyBoxes, heavyHits } from './heavy';
 
 const size = new THREE.Vector3(), centre = new THREE.Vector3(), tip = new THREE.Vector3();
-const hands = ['Right','Left'] as const;
 
 // The movement hull is 1 m wide. The vulnerable core is 80 cm wide.
 // A landing needs 8 cm of sole on a lid, or just 2 cm on a spring.
@@ -20,8 +48,61 @@ export function enemyHurtBox(out: THREE.Box3, body: THREE.Box3): THREE.Box3 {
   return out.copy(body).expandByVector(HURT_INSET);
 }
 
-export function enemyProjectileHits(player: THREE.Box3, projectile: Level['projectiles'][number]): boolean {
-  return player.intersectsBox(projectile.box) && player.distanceToPoint(projectile.mesh.position) <= .32;
+const relative=new THREE.Vector3(), motion=new THREE.Vector3(), nearest=new THREE.Vector3(), sample=new THREE.Vector3();
+
+/** Player and projectile each moved once. Work in the current player's
+ * frame. Clip broad misses first, then minimize distance to the rounded
+ * corners of the contact volume. A returned wheel has no player contact. */
+export function enemyProjectileHits(player:THREE.Box3,pr:Level['projectiles'][number],
+    before?:THREE.Vector3, after?:THREE.Vector3, spin=false):boolean {
+  if(pr.mode==='return'||(spin&&!pr.mode))return false;
+  const p=pr.mesh.position;
+  if(!pr.mode)return player.intersectsBox(pr.box)&&player.distanceToPoint(p)<=.32;
+  const r=spin?.4:.30;
+  if(player.distanceToPoint(p)<=r)return true;
+  if(!before||!after||before.distanceToSquared(after)>4||!pr.previous)return false;
+  relative.subVectors(after,before).add(pr.previous);
+  for(const k of ['x','y','z'] as const){
+    if(Math.max(p[k],relative[k])+r<player.min[k]||Math.min(p[k],relative[k])-r>player.max[k])return false;
+  }
+  if(player.distanceToPoint(relative)<=r)return true;
+  motion.subVectors(p,relative);
+  let lo=0,hi=1;
+  for(let i=0;i<10;i++){
+    const u=(lo+hi)/2;
+    sample.copy(relative).addScaledVector(motion,u);
+    player.clampPoint(sample,nearest);
+    if(nearest.distanceToSquared(sample)<=r*r)return true;
+    if(nearest.sub(sample).dot(motion)>0)lo=u;
+    else hi=u;
+  }
+  return false;
+}
+
+export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
+  if(!e.touchHurt)return false;
+  if(e.kind==='leaper')return touchesLeaper(e,hurt);
+  if(e.kind==='skimmer')return touchesSkimmer(e,hurt);
+  if(e.kind==='spiker')return touchesSpiker(e,hurt);
+  if(e.kind==='orbit')return touchesOrbit(e,hurt);
+  if(e.kind==='slider')return touchesSlider(e,hurt);
+  if(e.kind==='sweeper')return touchesSweeper(e,hurt);
+  if(e.kind==='spinner')return touchesSpinner(e,hurt);
+  if(e.kind==='dropper')return touchesDropper(e,hurt);
+  if(e.kind==='burrower')return touchesBurrower(e,hurt);
+  return hurt.intersectsBox(e.mind.contactBox);
+}
+
+export function deflectSpin(e: Enemy, token: object): boolean {
+  if (e.mind.blockedSpin === token) return false;
+  e.mind.blockedSpin = token;
+  e.mind.recoil = BEATS.parry;
+  if (e.kind === 'duelist')provokeDuelist(e);
+  if (e.kind === 'stompOnly' && e.state !== 'tuck') {
+    enter(e, 'tuck');
+    e.touchHurt = false;
+  }
+  return true;
 }
 
 export function updateCombatBoxes(e: Enemy): void {
@@ -30,49 +111,55 @@ export function updateCombatBoxes(e: Enemy): void {
   const [w,h]=ENEMY_ROSTER[e.kind].size;
   const y=e.kind==='skimmer'?0:h/2;
   e.box.setFromCenterAndSize(centre.copy(p).setY(p.y+y),size.set(w,h,w));
+  if(e.kind==='bounder')fitBounderBox(e);
+  if(e.kind==='pounce')fitPounceBox(e);
+  if(e.kind==='intercept')fitInterceptBox(e);
+  if(e.kind==='swoop')fitSwoopBox(e);
+  if(e.kind==='runner')fitRunnerBox(e);
+  if(e.kind==='guard')fitGuardBox(e);
+  if(e.kind==='hunter')fitHunterBox(e);
+  if(e.kind==='shover')fitShoverBox(e);
+  if(e.kind==='press')fitPressBox(e);
+  if(e.kind==='stompOnly')fitStompOnlyBox(e);
+  if(e.kind==='duelist')fitDuelistBox(e);
   if(e.fish)e.box.setFromCenterAndSize(p,leaperBox(e,size));
-  if(e.kind==='burrower'){
-    if(!e.touchHurt)e.box.makeEmpty();
-    else e.box.min.y=Math.max(e.baseY,e.box.min.y);
-  }
   if(e.fish && e.state!=='leap')e.box.makeEmpty();
   m.contactBox.copy(e.box).expandByScalar(-.09);
   m.targetBox.copy(e.box).expandByVector(TARGET_PADDING);
-  if(e.kind==='skimmer'){
-    const d=e.state==='rush'?1.86:1.52;
-    const sin=Math.sin(e.group.rotation.y), cos=Math.cos(e.group.rotation.y);
-    m.contactBox.setFromCenterAndSize(centre.copy(p).setY(p.y-.23),
-      size.set(Math.hypot(.7*cos,d*sin),1.18,Math.hypot(.7*sin,d*cos)));
-  }
+  if(e.kind==='airlane')fitAirlaneBoxes(e);
+  if(e.kind==='orbit')fitOrbitBoxes(e);
+  if(e.kind==='pursuer')fitPursuerBoxes(e);
+  if(e.kind==='spiker')fitSpikerBoxes(e);
+  if(e.kind==='slider')fitSliderBox(e);
+  if(e.kind==='dropper')fitDropperBoxes(e);
+  if(e.kind==='burrower')fitBurrowerBoxes(e);
+  if(e.kind==='skimmer')fitSkimmerBoxes(e);
+  if(e.kind==='leaper')fitLeaperBoxes(e);
   e.attackBox?.makeEmpty();
   m.otherHand.makeEmpty();
-  const strike=(e.state==='swipe'||e.state==='strike') && e.stateT>=.055 && e.stateT<=.26 && !m.spent;
-  if(strike){
-    const count=e.kind==='shover'||e.kind==='guard'?2:1;
-    for(let i=0;i<count;i++){
-      if(!e.visual.getAttackPosition(tip,hands[i]))continue;
-      const box=i===0?(e.attackBox??=new THREE.Box3()):m.otherHand;
-      box.setFromCenterAndSize(tip,size.setScalar(e.kind==='shover'?.76:.64));
-      if(m.sweeping)box.expandByPoint(m.lastTips[i]);
-      m.lastTips[i].copy(tip);
+  const strike=isMeleeLive(e.state,e.stateT) && !m.spent;
+  if(e.kind==='guard')fitGuardBoxes(e);
+  else if(e.kind==='shover')fitShoverBoxes(e);
+  else if(e.kind==='hunter')fitHunterBoxes(e);
+  else {
+    if(strike&&e.visual.getAttackPosition(tip,'Right')){
+      const box=e.attackBox??=new THREE.Box3();
+      box.setFromCenterAndSize(tip,size.setScalar(.64));
+      if(m.sweeping)box.expandByPoint(m.lastTips[0]);
+      m.lastTips[0].copy(tip);
     }
+    m.sweeping=strike;
   }
-  m.sweeping=strike;
-  if (e.kind === 'spinner' || e.kind === 'sweeper') {
-    const scale = e.kind === 'sweeper' ? .82 : 1;
-    m.contactBox.setFromCenterAndSize(centre.copy(p).setY(p.y + .77 * scale), size.setScalar(1.13 * scale));
-    if (e.touchHurt) {
-      const r = (.46 + 1.42 * m.blades) * scale;
-      m.radius = r;
-      (e.attackBox ??= new THREE.Box3()).setFromCenterAndSize(
-        centre.copy(p).setY(p.y + .94 * scale), size.set(2*r, .34 * scale, 2*r));
-    }
-  } else if ((e.kind === 'pulse' || e.kind === 'mortar') && m.radius > 0) {
-    const at = e.kind === 'mortar' ? m.target : p;
-    const h = e.kind === 'mortar' ? .87 : .38;
-    (e.attackBox ??= new THREE.Box3()).setFromCenterAndSize(
-      centre.copy(at).setY(at.y + h / 2), size.set(m.radius * 2, h, m.radius * 2));
-  }
+  if(e.kind==='duelist')fitDuelistBoxes(e);
+  if(e.kind==='heavy')fitHeavyBoxes(e);
+  if(e.kind==='nest')fitNestBox(e);
+  if(e.kind==='clamps')fitClampBoxes(e);
+  if(e.kind==='cable')fitCableBox(e);
+  if(e.kind==='pulse')fitPulseBoxes(e);
+  if(e.kind==='sweeper')fitSweeperBoxes(e);
+  if(e.kind==='spinner')fitSpinnerBoxes(e);
+  if(e.kind==='mortar')fitMortarBox(e);
+  if(e.kind==='fuse')fitFuseBox(e);
 }
 
 /** If a swinging limb actually reaches behind a solid, the part on that
@@ -93,14 +180,24 @@ const upright = new THREE.Box3();
 
 /** A thin annulus leaves safe space behind a travelling shock front.
  * A spinning rotor cannot hit someone in a corner of its enclosing square. */
-export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0, origin?:THREE.Vector3): boolean {
+export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0,
+    origin?:THREE.Vector3, world?: Pick<Level,'projectilePathBlocked'> & Partial<Pick<Level,'nearbyFloorY'>>): boolean {
+  if(e.kind==='spinner')return spinnerHits(e,player,origin,world);
+  if(e.kind==='heavy')return heavyHits(e,player,origin,world);
+  if(e.kind==='mortar')return mortarHits(e,player,world,origin);
+  if(e.kind==='pulse')return pulseHits(e,player,world,origin);
+  if(e.kind==='fuse')return fuseHits(e,player,world,origin);
   // The ordinary collision hull is deliberately short for platforming.
   // Only raised weapons can catch the visible torso above that hull.
-  if (torsoHeight > 0 && (e.kind === 'sweeper' && e.state === 'high' ||
+  if (torsoHeight > 0 && (e.kind === 'cable' || e.kind === 'dropper' || e.kind === 'sweeper' && e.state === 'high' ||
       e.mind.sweeping)) {
     player = upright.copy(player);
     player.max.y = Math.max(player.max.y, player.min.y + torsoHeight - 2 * VERTICAL_INSET);
   }
+  if(e.kind==='hunter')return hunterHits(e,player,origin,world);
+  if(e.kind==='dropper')return e.touchHurt&&touchesDropper(e,player);
+  if(e.kind==='guard')return guardHits(e,player,origin,world);
+  if(e.kind==='shover')return shoverHits(e,player,origin,world);
   if (e.mind?.otherHand.intersectsBox(player)) {
     if(origin)e.mind.otherHand.getCenter(origin);
     return true;
@@ -113,56 +210,48 @@ export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0, o
   box.getCenter(centre);
   const dx = Math.max(player.min.x - centre.x, 0, centre.x - player.max.x);
   const dz = Math.max(player.min.z - centre.z, 0, centre.z - player.max.z);
-  if (dx * dx + dz * dz > radius * radius) return false;
-  if (e.kind !== 'pulse') return true;
-  const x = Math.max(Math.abs(player.min.x - centre.x), Math.abs(player.max.x - centre.x));
-  const z = Math.max(Math.abs(player.min.z - centre.z), Math.abs(player.max.z - centre.z));
-  return Math.hypot(x, z) >= radius - .34;
+  return dx * dx + dz * dz <= radius * radius;
 }
 
-const bowlingRay = new THREE.Ray(), impact = new THREE.Vector3(), swept = new THREE.Box3();
-const launch = new THREE.Vector3(), finish = new THREE.Vector3();
-
-/** A thrown body can make a single follow-up hit during its first 8.4 m
- * at normal spin speed. An armoured target or intervening cover spends it.
- * Follow the segment, including a target nearer than one simulation step. */
-export function bowlEnemy(world: Pick<Level, 'projectilePathBlocked' | 'enemies' | 'killEnemy'>,
-    source: Enemy, previous: THREE.Vector3): boolean {
-  const m = source.mind;
-  if (!m.bowling) return false;
-  if ((source.flungT ?? Infinity) > .2 + 1e-6) { m.bowling = false; return false; }
-  launch.copy(previous).y += .35;
-  finish.copy(source.group.position).y += .35;
-  bowlingRay.origin.copy(launch);
-  bowlingRay.direction.subVectors(finish, launch);
-  let nearest = bowlingRay.direction.lengthSq();
-  if (nearest < 1e-12) return false;
-  bowlingRay.direction.normalize();
-  let first: Enemy | undefined;
-  for (const e of world.enemies) {
-    if (!e.alive || e.asleep || e.mind.targetBox.isEmpty()) continue;
-    swept.copy(e.mind.targetBox).expandByScalar(.38);
-    if (swept.containsPoint(launch)) impact.copy(launch);
-    else if (!bowlingRay.intersectBox(swept, impact)) continue;
-    const d = launch.distanceToSquared(impact);
-    if (d > nearest) continue;
-    first = e;
-    nearest = d;
-    finish.copy(impact);
-  }
-  if (world.projectilePathBlocked(launch, finish)) { m.bowling = false; return false; }
-  if (!first) return false;
-  m.bowling = false;
-  const vulnerable = first.kind === 'guard' ? !guardsFront(first, launch) : first.spinKill;
-  return vulnerable && world.killEnemy(first);
+/** Attack boxes reach 1.5 cm above the early landing band. Give the
+ * descending sole priority there, including on a moving spring that
+ * grows taller when converted. A lateral spin keeps its full reach. */
+export function aboveEnemyLid(e: Enemy, feet: THREE.Vector3): boolean {
+  const {min, max} = e.box;
+  const reach = e.kind === 'turtle' ? SPRING_SOLE : SOLE;
+  return feet.y > max.y + .05 && feet.x >= min.x - reach && feet.x <= max.x + reach &&
+    feet.z >= min.z - reach && feet.z <= max.z + reach;
 }
 
 /** A converted spring is stationary and has its own, higher landing plane.
  * A spiked crown never inherits the player's extra reach or timing window. */
 export function crossesEnemyTop(e: Enemy, before: THREE.Vector3, after: THREE.Vector3): boolean {
-  if (e.kind === 'spiker') return crossesMovingTop(e.box, e.mind.previousBox, before, after, .14);
+  if (e.kind === 'spiker') return crossesSpikerTop(e,before,after,SIDE_INSET);
   const sole = e.kind === 'turtle' ? SPRING_SOLE : SOLE;
+  if (e.kind === 'orbit') return crossesOrbitTop(e,before,after,sole,LANDING_DEPTH);
   return crossesMovingTop(e.shell?.box ?? e.box, e.shell ? undefined : e.mind.previousBox, before, after, sole, LANDING_DEPTH);
+}
+
+/** Find the first actual top along a descent. Resolve it before incidental
+ * body overlaps below it, independently of the order labels were placed.
+ * A descending player still has to clear a spiked crown on the way down. */
+export function firstEnemyLanding(enemies:readonly Enemy[],before:THREE.Vector3,after:THREE.Vector3,slam:boolean):number {
+  let selected=-1, earliest=Infinity, highest=-Infinity;
+  for(let i=0;i<enemies.length;i++){
+    const e=enemies[i];
+    if(!e.alive&&!e.shell)continue;
+    const spike=e.kind==='spiker';
+    if(!spike&&!e.shell&&!(slam?(e.kind==='guard'?!guardsFront(e,after):e.slamKill):e.stompKill||e.kind==='press'))continue;
+    const lid=e.shell?.box??e.box;
+    if(after.y>lid.max.y+.05000001||!crossesEnemyTop(e,before,after))continue;
+    const old=e.shell||e.mind.previousBox.isEmpty()?lid:e.mind.previousBox;
+    const a=before.y-old.max.y,b=after.y-lid.max.y;
+    const t=THREE.MathUtils.clamp(a/(a-b),0,1);
+    if(t<earliest||t===earliest&&(lid.max.y>highest||lid.max.y===highest&&spike)){
+      selected=i;earliest=t;highest=lid.max.y;
+    }
+  }
+  return selected;
 }
 
 /** Clip one relative descent to the top of the lid. The sole and the lid
@@ -172,11 +261,15 @@ export function crossesMovingTop(lid: THREE.Box3, previous: THREE.Box3 | undefin
     before: THREE.Vector3, after: THREE.Vector3, margin = 0, depth = 0): boolean {
   if (lid.isEmpty() || after.y >= before.y) return false;
   const old = !previous || previous.isEmpty() ? lid : previous;
+  // Inclusive edges stay inclusive at large course coordinates and after
+  // subtracting a moving top. This is far below a millimetre.
+  const epsilon=1e-8;
   const start = before.y - old.max.y, end = after.y - lid.max.y;
-  if (start < -Math.max(.05, depth) || end > .05 || end >= start) return false;
+  if (start < -Math.max(.05, depth)-epsilon || end > .05+epsilon || end >= start) return false;
+  margin+=epsilon;
   const crossing = THREE.MathUtils.clamp(start / (start - end), 0, 1);
-  let enter = depth ? Math.max(0, (start - .05) / (start - end)) : crossing;
-  let exit = depth ? Math.min(1, (start + depth) / (start - end)) : crossing;
+  let enter = depth ? Math.max(0, (start - .05 - epsilon) / (start - end)) : crossing;
+  let exit = depth ? Math.min(1, (start + depth + epsilon) / (start - end)) : crossing;
   for (const axis of horizontal) {
     // Each distance is positive on the inside. Clip against both moving
     // faces separately because a turning leaper can also change width.

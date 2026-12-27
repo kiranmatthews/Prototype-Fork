@@ -12,7 +12,9 @@ import { LIFE_PORTRAITS, lifePortraitUrl, setLifePortraitStyle } from './lifePor
 import { BonusPayout } from "./bonusPayout";
 import { BonusTitleAnimation } from "./bonusTitle";
 import {BonusTransferHud} from './bonusTransferHud';
-import { EnemyLabHud, wharfOpponent } from './enemies/labHud';
+import { EnemyLabHud } from './enemies/labHud';
+import { levelSources, levelSourcesLoaded } from './levelSources';
+import { labRoleId } from './enemies/types';
 import type {BonusTransferFrame} from './bonusTransfer';
 import {loadBalanceMeterAssets,paintBalanceElement} from './balanceMeter';
 import { sfx } from "./audio";
@@ -217,6 +219,9 @@ export class UI {
   private bonusTitleAnimation!: BonusTitleAnimation;
   private bonusTransferHud!: BonusTransferHud;
   private enemyLabHud?: EnemyLabHud;
+  private readonly enemyLabMenu=document.createElement('div');
+  private readonly enemyLabPicker=document.createElement('select');
+  onEnemyLesson?: (role:number)=>boolean;
   private bonusTransferFrame: BonusTransferFrame|null=null;
   private bonusRevealStartedAt=-Infinity;
   private scoreLabelEl!: HTMLElement;
@@ -326,6 +331,38 @@ export class UI {
 
     // ---- LEFT side panel (level menu + debug), behind a collapsible tab ----
     const statsWrap = div("hud-stats");
+    const menu=this.enemyLabMenu, picker=this.enemyLabPicker;
+    menu.hidden=true;menu.lang='en';menu.translate=false;menu.id='enemy-lab-menu';
+    const heading=document.createElement('label');
+    heading.htmlFor=picker.id='enemy-lab-picker';
+    heading.textContent='ENEMY LAB  /  JUMP TO ENCOUNTER';
+    heading.className='hud-secttitle';
+    heading.style.cssText='display:block;margin-top:0';
+    const row=div('hud-levelactions');
+    picker.className='hud-levelbtn';
+    picker.style.cssText='flex:1 1 auto;min-width:0;padding:7px;font-size:12px;color:#d7ede8';
+    let group:HTMLOptGroupElement|undefined;
+    for(const a of levelSourcesLoaded()?levelSources().LAB_APPROACHES:[]){
+      if(group?.label!==a.family){
+        group=document.createElement('optgroup');
+        group.label=a.family;
+        picker.append(group);
+      }
+      const option=document.createElement('option');
+      option.value=String(labRoleId(a.kind));
+      option.textContent=a.name;
+      group.append(option);
+    }
+    const retry=document.createElement('button');
+    retry.id='enemy-lab-retry';retry.type='button';retry.textContent='RETRY';
+    retry.className='hud-levelbtn hud-leveledit';retry.style.flex='0 0 58px';
+    const jump=()=>{
+      if(!this.onEnemyLesson?.(Number(picker.value)))return;
+      picker.blur();retry.blur();this.sideGroups.left.close();
+    };
+    picker.addEventListener('change',jump);
+    retry.addEventListener('click',jump);
+    row.append(picker,retry);menu.append(heading,row);statsWrap.append(menu);
     const directory = document.createElement("a");
     directory.className = "hud-levelbtn";
     directory.textContent = "ALL LABS & TOOLS ↗";
@@ -566,7 +603,11 @@ export class UI {
     addSection("OTHER", leftovers);
 
     this.sideGroups = {
-      left: new DebugSidePanelGroup('left', 'menu', () => this.onSideTab?.('left')),
+      left: new DebugSidePanelGroup('left', 'menu', () => {
+        const kind=this.enemyLabHud?.currentKind;
+        if(kind)this.selectEnemyLesson(kind);
+        this.onSideTab?.('left');
+      }),
       right: new DebugSidePanelGroup('right', 'tuner', () => this.onSideTab?.('right')),
     };
     this.sideGroups.left.add({ id: 'menu', label: 'MENU', element: statsWrap, width: 330 });
@@ -914,13 +955,21 @@ export class UI {
     this.gameHudLayer.toggleAttribute("data-precrt-composited", composited);
   }
 
-  setEnemyLab(level?: Level, z = 0): void {
-    if (!level || !this.debugMessagesEnabled) {
+  selectEnemyLesson(kind:string):number {
+    const stop=levelSources().LAB_APPROACHES.find(a=>a.kind===kind);
+    if(!stop)return 0;
+    const role=labRoleId(stop.kind);
+    this.enemyLabPicker.value=String(role);
+    return role;
+  }
+
+  setEnemyLab(level?: Level, z = 0, x = 0): void {
+    if (!level) {
       this.enemyLabHud?.update();
       return;
     }
     this.enemyLabHud ??= new EnemyLabHud(this.gameHudLayer);
-    this.enemyLabHud.update(wharfOpponent(level, z));
+    this.enemyLabHud.update(level, z, x);
   }
 
   /** Draw the complete gameplay HUD into the current pre-CRT colour target. */
@@ -1743,6 +1792,8 @@ export class UI {
     inventoryHeld = false,
   ): void {
     this.currentLevelId = id;
+    this.enemyLabMenu.hidden=id!=='enemy-lab';
+    this.setEnemyLab();
     this.hudMode = hudMode;
     this.scoringHudEnabled = hudMode === "competition";
     this.bonusMode = hudMode === "bonus";
@@ -1880,7 +1931,6 @@ export class UI {
     if (this.debugMessagesEnabled && !enabled) this.messageGeneration++;
     this.debugMessagesEnabled = enabled;
     if (!enabled) {
-      this.enemyLabHud?.update();
       this.hideMessage();
       this.showDeathScreen(false);
     }

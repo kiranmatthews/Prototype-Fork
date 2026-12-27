@@ -5,8 +5,10 @@ import {sfx} from '../audio';
 
 type Actor=Pick<Enemy,'kind'|'group'|'state'|'stateT'|'alive'>;
 const cues:Record<string,string>={
-  guard:'enemyArmour',notice:'enemyClockwork',brace:'enemyBrace',gather:'enemyBrace',
-  strike:'enemySwipe',swipe:'enemySwipe',charge:'enemySentryCharge',fire:'enemySentryFire',
+  guard:'enemyArmour',stagger:'enemyArmour',load:'enemyBrace',cut:'enemySwipe',glance:'enemyClockwork',vault:'enemyBreach',notice:'enemyClockwork',brace:'enemyBrace',gather:'enemyBrace',
+  dive:'enemyDive',pounce:'broodLaunch',live:'enemyOpenBlades',closed:'enemyArmour',compress:'enemyArmour',
+  chamber:'enemyBrace',counter:'enemySwipe',strike:'enemySwipe',swipe:'enemySwipe',charge:'enemySentryCharge',fire:'enemySentryFire',
+  hoist:'enemyBrace',pound:'enemyGroundPound',crack:'enemyArmour',brake:'enemyShellTuck',
   burst:'enemyBurst',wave:'enemyGroundPound',grounded:'enemyGroundPound',lock:'enemyClockwork',
   tremor:'enemySand',erupt:'enemyQuills',flare:'enemyBubbles',leap:'enemyBreach',rush:'enemyBreach',
   out:'enemyOpenBlades',in:'enemySpinnerClose',tuck:'enemyShellTuck',defeat:'enemyDown',
@@ -17,12 +19,21 @@ export function prepareEnemySounds(actors:readonly {kind:EnemyKind}[]){
   const names=new Set(['enemyDown','footstep2','enemyArmour']);
   for(const actor of actors){
     if(actor.kind==='mortar')names.add('enemyLob');
-    if(actor.kind==='sentry'||actor.kind==='burst')names.add('enemySentryFire');
+    if(['sentry','burst','disc','seeker','mortar'].includes(actor.kind)){
+      names.add('enemySentryFire');names.add('enemySentryCharge');
+    }
+    if(actor.kind==='pursuer'||actor.kind==='heavy'){names.add('enemyBrace');names.add('enemyGroundPound');}
+    if(actor.kind==='swoop')names.add('enemyDive');
+    if(actor.kind==='pounce'){names.add('broodLaunch');names.add('broodLanding');}
   }
   return sfx.prepare([...names]);
 }
 export function playEnemySound(e:Actor,event:string,player:Vector3){
-  const sound=event==='fire'&&e.kind==='mortar'?'enemyLob':cues[event];
+  const sound=event==='fire'&&e.kind==='mortar'?'enemyLob':
+    event==='chase'&&e.kind==='pursuer'?'enemyGroundPound':
+    event==='rush'&&e.kind==='ram'?'enemySwipe':
+    event==='plant'&&e.kind==='intercept'?'enemyArmour':
+    event==='recover'&&e.kind==='pounce'?'broodLanding':cues[event];
   const gain=Math.max(0,1-e.group.position.distanceTo(player)/23);
   if(sound && gain)sfx.play(sound,gain*.62,1,.025);
 }
@@ -31,7 +42,7 @@ export function updateEnemySounds(e:Actor,dt:number,speed:number,player:Vector3)
   const prev=last.get(e)??{state:'',time:0,distance:0};
   if(prev.state!==e.state||prev.time>e.stateT)playEnemySound(e,e.state,player);
   prev.state=e.state;prev.time=e.stateT;
-  if(speed && (e.state==='patrol'||e.state==='chase') && e.kind!=='airlane'){
+  if(speed && (e.state==='patrol'||e.state==='chase'||e.state==='sprint') && e.kind!=='airlane'){
     prev.distance+=speed*dt;
     if(prev.distance>.89){
       prev.distance%=.89;

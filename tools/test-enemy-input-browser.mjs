@@ -9,6 +9,7 @@ const browser=await chromium.launch({
 });
 const page=await browser.newPage({viewport:{width:1600,height:900}});
 const errors=[];
+await page.addInitScript(()=>localStorage.setItem('solProtoDebugChrome','hidden'));
 page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,180));}});
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.message);});
 page.setDefaultTimeout(720000);
@@ -29,12 +30,22 @@ try {
     return {native:!g.renderQualitySettings.enabled,gl:g.renderer.getContext().getError(),
       stamp:document.querySelector('.hud-build')?.textContent,
       kinds:[...new Set(l.enemies.map(e=>e.kind))],rigs:l.enemies.every(e=>e.visual.skeleton.bones.length>2),
-      z:g.player.pos.z};
+      panel:document.querySelector('#enemy-lab-hud')?.getAttribute('aria-label'),
+      visible:g.gameFlow.developerChromeVisible,z:g.player.pos.z};
   });
   console.log('Loaded',initial);
   assert.ok(initial.native && initial.rigs);
-  assert.equal(initial.gl,0);assert.equal(initial.kinds.length,21);assert.match(initial.stamp,/Codex\/sol fork/);
+  assert.equal(initial.gl,0);assert.equal(initial.kinds.length,39);assert.match(initial.stamp,/Codex\/sol fork/);
+  assert.match(initial.panel,/Walker.*Patrol.*Any attack/i);
+  assert.ok(!initial.visible);
+  const panel=page.locator('#enemy-lab-hud');
+  const readPanel=()=>panel.getAttribute('aria-label');
+  await page.keyboard.press('KeyL');
   if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+  assert.ok(await page.evaluate(()=>Math.abs(window.__game.player.pos.z)<2));
+  assert.ok(await panel.evaluate(node=>node.width>0&&node.style.display==='block'&&node.getContext('2d').getImageData(200,125,1,1).data[3]>0));
+  console.log('PASS normal-play teaching card, M hidden and L gated');
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(z=>window.__game.player.pos.z<z-.12,initial.z);
   await page.keyboard.up('ArrowUp');
@@ -73,7 +84,13 @@ try {
   await page.keyboard.press('KeyL');
   await page.waitForFunction(()=>window.__game.player.pos.z < -50);
   await page.waitForFunction(()=>window.__game.player.grounded);
-  console.log('Checkpoint reached');
+  console.log('Checkpoint reached',await readPanel());
+  assert.match(await readPanel(),/stomp only/i);
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(()=>!window.__game.gameFlow.developerChromeVisible);
+  assert.match(await readPanel(),/stomp only/i);
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(()=>window.__game.gameFlow.developerChromeVisible);
   await page.evaluate(()=>{
     const g=window.__game,p=g.player;
     p.pos.y=g.getLevel().killY-2;p.prevPos.copy(p.pos);p.grounded=false;p.vVel=-6;
@@ -81,11 +98,29 @@ try {
   await page.waitForFunction(()=>window.__game.player.state==='dead');
   await page.waitForFunction(()=>{const p=window.__game.player;return p.state==='ride' && p.grounded && p.pos.z<-50;});
   console.log('Pit respawned at checkpoint');
+  const menu=page.locator('#debug-tab-menu');
+  if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
+  const picker=page.locator('#enemy-lab-picker');
+  assert.equal(await picker.locator('option').count(),40);
+  assert.match(await picker.locator('option:checked').textContent(),/stomp only/i);
+  await picker.selectOption({label:'Armoured rush'});
+  await page.waitForFunction(()=>Math.abs(window.__game.player.pos.z+720)<1&&window.__game.player.grounded);
+  await page.waitForFunction(()=>document.querySelector('#enemy-lab-hud').getAttribute('aria-label').includes('Armoured rush'));
+  assert.equal(await menu.getAttribute('aria-expanded'),'false');
+  if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE.replace(/\.png$/,'-ram.png')});
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(()=>window.__game.player.pos.z<-721);
+  await page.keyboard.up('ArrowUp');
+  await menu.click();
+  await page.locator('#enemy-lab-retry').click();
+  await page.waitForFunction(()=>Math.abs(window.__game.player.pos.z+720)<.1&&window.__game.player.grounded);
+  console.log('PASS jump to role, close drawer and repeat encounter');
   await page.evaluate(()=>{
     const g=window.__game,p=g.player,b=g.getLevel().finishGlow;
     b.getCenter(p.pos);p.prevPos.copy(p.pos);p.grounded=false;p.vVel=-1;
   });
   await page.waitForFunction(()=>window.__game.player.state==='finished');
+  await page.waitForFunction(()=>document.querySelector('#enemy-lab-hud').style.display==='none');
   assert.deepEqual(errors,[]);
   console.log('PASS native gameplay, movement, collision, respawn, checkpoint, pit and finish');
 }finally{clearInterval(progress);await browser.close();}

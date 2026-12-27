@@ -13,16 +13,41 @@ try{
   await page.goto(new URL('tools/enemies/motion-review.html',process.env.BASE_URL??'http://127.0.0.1:5291/').href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#time')?.textContent.includes(' s'));
   const kinds=await page.locator('#role option').evaluateAll(options=>options.map(o=>o.value));
-  assert.equal(kinds.length,21);
+  assert.equal(kinds.length,40);
+  assert.ok(kinds.includes('grindosaurus'));
   await page.click('#play');
   for(const k of kinds){
     await page.selectOption('#role',k);
+    assert.equal(await page.locator('#play-encounter').getAttribute('href'),'../../?playtest&level=enemy-lab&foe='+k);
     await page.click('#step');
     await page.waitForFunction(()=>document.querySelector('#time').textContent!=='0.00 s');
-    if(k==='hunter'||k==='guard'||k==='spiker'||k==='burst'){
+    const overflow=await page.locator('aside').evaluate(node=>node.scrollHeight-node.clientHeight);
+    assert.ok(overflow<=1,k+' controls overflow '+overflow+' px at 1600×900');
+    if(k==='hunter'||k==='guard'||k==='spiker'||k==='burst'||k==='orbit'){
       await page.locator('#bones').setChecked(k==='hunter');
       await page.locator('#boxes').setChecked(k==='hunter');
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
+    }
+    if(k==='cable'){
+      // The post is to the left of a standing probe. Break the first
+      // active frame, then clear it by ducking and by lifting the feet.
+      await page.locator('#z').fill('0');
+      await page.check('#freeze');
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
+      assert.match(await page.textContent('#state'),/^live/);
+      assert.match(await page.textContent('#contact'),/^Attack contact/);
+      const freeze=await page.textContent('#time');
+      await page.check('#low');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='false');
+      await page.uncheck('#low');
+      await page.locator('#y').fill('1.65');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='false');
+      assert.equal(await page.textContent('#time'),freeze);
+      await page.locator('#y').fill('0');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='true');
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-cable.png'});
+      await page.uncheck('#freeze');
     }
     if(k==='shover'){
       await page.click('#near');
@@ -40,6 +65,68 @@ try{
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-bind.png'});
       await page.uncheck('#bind');
     }
+    if(k==='duelist'||k==='stompOnly'||k==='turtle'||k==='press'){
+      await page.click('#reaction');
+      const state={duelist:'chamber',stompOnly:'tuck',turtle:'shell',press:'compress'}[k];
+      await page.waitForFunction(s=>document.querySelector('#state').textContent.startsWith(s),state);
+      if(k==='turtle'){
+        assert.match(await page.textContent('#moves'),/Bounce/);
+        await page.click('#reaction');
+      }
+    }
+    if(k==='grindosaurus'){
+      await page.click('#reaction');
+      assert.equal(await page.getAttribute('#reaction','aria-pressed'),'true');
+      await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('loaded'));
+      await page.click('#reaction');
+      assert.equal(await page.getAttribute('#reaction','aria-pressed'),'false');
+    }
+    if(k==='pursuer'){
+      await page.click('#reaction');
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('chase'));
+      await page.click('#play');
+      assert.ok(parseFloat(await page.inputValue('#z'))<-6,'chase starts behind a running probe');
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-pursuer.png'});
+      await page.click('#reset');
+      assert.equal(await page.inputValue('#z'),'3.5');
+    }
+    if(k==='heavy'){
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('#state').textContent.includes('locked'));
+      await page.click('#play');
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-heavy.png'});
+      await page.click('#reaction');
+      await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('crack'));
+      assert.ok(await page.isDisabled('#reaction'));
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('#state').textContent.startsWith('expose'));
+      await page.click('#play');
+      assert.equal(await page.textContent('#moves'),'Spin');
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-core.png'});
+    }
+    if(k==='skimmer'){
+      assert.equal(await page.inputValue('#y'),'-1.65');
+      await page.check('#freeze');
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
+      const stopped=await page.textContent('#time');
+      await page.locator('#y').fill('-2.5');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='false');
+      await page.locator('#y').fill('-1.65');
+      await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='true');
+      assert.equal(await page.textContent('#time'),stopped);
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-skimmer.png'});
+      await page.uncheck('#freeze');
+    }
+    if(k==='disc'||k==='seeker'){
+      await page.click('#play');
+      await page.waitForFunction(()=>!document.querySelector('#reaction').disabled);
+      await page.click('#play');
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
+      await page.click('#reaction');
+      await page.waitForFunction(()=>document.querySelector('#reaction').disabled);
+    }
     if(k==='sentry'){
       await page.check('#cover');
       await page.click('#play');
@@ -55,6 +142,26 @@ try{
     const skin=scene.getObjectByName('Proxy');
     assert.ok(skin.isSkinnedMesh&&skin.skeleton.bones.length>=3);
     assert.ok(skin.geometry.index.count/3<=30000);
+    const {bones,boneInverses}=skin.skeleton;
+    assert.equal(bones.length,new Set(bones.map(b=>b.name)).size,k+' unique sockets');
+    assert.equal(bones.length,boneInverses.length);
+    scene.updateMatrixWorld(true);
+    for(const [i,bone] of bones.entries()){
+      assert.ok(bone.name&&bone.matrixWorld.elements.every(Number.isFinite)&&boneInverses[i].elements.every(Number.isFinite));
+      const identity=bone.matrixWorld.clone().multiply(boneInverses[i]).elements;
+      assert.ok(identity.every((n,index)=>Math.abs(n-(index%5===0?1:0))<1e-5),k+' bind mismatch at '+bone.name);
+    }
+    const {skinWeight:weights,skinIndex:indices,position}=skin.geometry.attributes;
+    assert.equal(weights.count,position.count);
+    for(let i=0;i<position.count;i++){
+      let total=0;
+      for(let axis=0;axis<4;axis++){
+        const weight=weights.getComponent(i,axis),index=indices.getComponent(i,axis);
+        assert.ok(weight>=0&&index>=0&&index<bones.length&&Number.isInteger(index));
+        total+=weight;
+      }
+      assert.ok(Math.abs(total-1)<1e-5);
+    }
     console.log(k,skin.skeleton.bones.length,skin.geometry.index.count/3);
     await download.delete();
   }

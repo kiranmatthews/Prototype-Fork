@@ -54,6 +54,7 @@ export class Input {
    * take records it on the step it happened in and plays it back there (replay.ts). */
   warpForwardPressed = false;
   warpBackPressed = false;
+  enemyLabRole = 0;
   pausePressed = false;
   // World-map-only semantic edges. Gameplay ignores them; keeping them here
   // lets keyboard taps survive a render frame exactly like jump/pause edges.
@@ -434,6 +435,7 @@ export class Input {
     this.transferPressed = false;
     this.restartPressed = false;
     this.warpForwardPressed = this.warpBackPressed = false;
+    this.enemyLabRole = 0;
     this.pausePressed = false;
     this.confirmPressed = false;
     this.mapLevelSelectPressed = false;
