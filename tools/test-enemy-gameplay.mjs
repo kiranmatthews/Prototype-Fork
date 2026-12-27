@@ -37,22 +37,23 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
     p.airJumpUsed=true;
     p.collide(level);
   };
-  const closed=['spiker','slider','burrower','skimmer'];
+  const closed=['spiker','slider','burrower','skimmer','crossing'];
   for(const foe of level.enemies){
     reset();
     if(foe.kind==='leaper'){until(foe,'leap');step(30);}
     if(foe.kind==='dropper'){at(foe,0,1);until(foe,'grounded');}
     if(foe.kind==='spinner')until(foe,'in');
+    if(foe.kind==='seeker'){at(foe,0,3);until(foe,'cooldown');}
     if(foe.kind==='sweeper')until(foe,'rise');
     if(foe.kind==='burrower'){at(foe,1,1);until(foe,'exposed');}
     const canLand=!closed.includes(foe.kind);
-    assert.equal(foe.stompKill,canLand,foe.kind+' setup');
+    assert.equal(foe.stompKill,canLand && foe.kind!=='press',foe.kind+' setup');
     assert.ok(!foe.box.isEmpty(),foe.kind);
     const top=foe.box.max.y;
     descend(foe.box,canLand ? .38 : 0,.14,-.19);
     if(canLand){
       assert.ok(p.state==='air'&&p.vVel>0&&!p.airJumpUsed,foe.kind+' missed edge bounce');
-      assert.ok(!foe.alive||foe.state==='bonk',foe.kind);
+      assert.ok(!foe.alive||foe.state==='bonk'||foe.kind==='press'&&foe.state==='compress'||foe.kind==='heavy'&&foe.state==='crack',foe.kind);
       assert.equal(p.pos.y,(foe.shell?.box.max.y??top)+.02);
       assert.ok(Math.abs(p.playerBox.min.y-p.pos.y)<1e-6,'stale damage position after '+foe.kind);
     }else{
@@ -68,6 +69,7 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
     assert.ok(foe.alive&&p.state==='dead',kind+' active attack');
   }
   for(const [gap,from,to,result] of [
+    [.48,.11,-.18,'bounce'],[.4,.19,.05,'bounce'],[0,-.17,-.31,'bounce'],
     [.46,.11,-.18,'bounce'],[.3,-.1,-.29,'bounce'],[.43,.02,-.84,'bounce'],
     [.51,.1,-.21,'miss'],[.35,-.25,-.39,'miss'],[.25,-.23,-.38,'dead'],[0,-.39,-.23,'dead'],
   ]){
@@ -111,7 +113,7 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
     assert.ok(rail.alive&&rail.touches(p.spinBox));
     assert.equal(p.state==='dead',distance<.4,'moving rail graze '+distance);
   }
-  console.log('PASS all 21 landing rules, closed windows, grazes, deep sides, slide reach, orbs, rail and repeat spring edges');
+  console.log('PASS all landing rules, closed windows, grazes, deep sides, slide reach, orbs, rail and repeat spring edges');
   reset();const e=actor('shover');
   at(e,0,1.55);until(e,'strike');step(Math.ceil(.12/dt));
   const pt=e.attackBox.getCenter(new T.Vector3());
@@ -123,7 +125,11 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
   reset();
   for(const foe of level.enemies){
     assert.ok(!foe.mind.spent&&!foe.mind.sweeping&&foe.alive);
-    assert.ok(!foe.attackBox||foe.attackBox.isEmpty()||foe.kind==='spinner');
+    if(foe.kind==='clamps'){
+      assert.equal(foe.state,'open');
+      assert.ok(!foe.attackBox.isEmpty()&&!foe.mind.otherHand.isEmpty());
+      assert.ok(!foe.attackBox.intersectsBox(foe.mind.otherHand),'gap between reset jaws');
+    }else assert.ok(!foe.attackBox||foe.attackBox.isEmpty()||foe.kind==='spinner',foe.kind+' stale weapon after reset');
   }
   console.log('PASS real player counters, single non-damaging shove and clean reset');
 }

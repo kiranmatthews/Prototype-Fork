@@ -11,24 +11,39 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
   const mod=name=>server.ssrLoadModule('/src/enemies/'+name+'.ts');
   const {ENEMY_KINDS}=await mod('types');
   const {ENEMY_ROSTER}=await mod('catalog');
-  const {enemyAttackHits,crossesEnemyTop}=await mod('combat');
+  const {enemyAttackHits,crossesEnemyTop,deflectSpin}=await mod('combat');
   const {createRig}=await mod('rig');
   const {createEnemyVisual}=await mod('runtime');
-  const {deflectSpin}=await mod('tactics');
   await checkCatalog({server,ENEMY_KINDS,ENEMY_ROSTER,data});
   for(const k of [...ENEMY_KINDS,'grindosaurus'])checkRig(k,{createRig,createEnemyVisual,T});
   stock.dispose();
   const list=ENEMY_KINDS.map((foe,i)=>({t:'enemy',foe,p:[0,0,-i*56],...(foe==='striker'?{windup:.76,recovery:1.4}:{})}));
+  const end=56*list.length;
   const level=new Level(scene,{id:'counters',name:data.name,data:{...data,components:[
-    {t:'platform',p:[0,-.5,-570],s:[18,1,1200]},...list,
-    {t:'grindosaurus',p:[0,0,18],yaw:90,range:0,speed:0},{t:'gate',p:[0,0,-1150]},
+    {t:'platform',p:[0,-.5,-end/2],s:[18,1,end+72]},...list,
+    {t:'grindosaurus',p:[0,0,18],yaw:90,range:0,speed:0},{t:'gate',p:[0,0,-end]},
   ]}});
   scene.updateMatrixWorld(true);
   const dt=CONST.fixedStep;
   const actor=kind=>level.enemies.find(e=>e.kind===kind);
   const at=(e,x,z,y=0)=>level.playerPos.copy(e.homePosition).add(new T.Vector3(x,y,z));
   const step=(n=1)=>{
-    for(let i=0;i<n;i++){level.time+=dt;level.updateEnemies(dt);level.updateProjectiles(dt);}
+    for(let i=0;i<n;i++){
+      level.time+=dt;
+      level.updateEnemies(dt);
+      level.updateProjectiles(dt);
+      for(const e of level.enemies)if(e.signal?.visible){
+        const geo=e.signal.mesh.geometry, count=geo.drawRange.count;
+        assert.ok(count>0&&count%3===0&&count<=geo.attributes.position.count,e.kind+' signal buffer');
+        for(const attr of [geo.attributes.position,geo.attributes.color]){
+          assert.deepEqual(attr.updateRanges,[{start:0,count:count*attr.itemSize}],e.kind+' signal upload');
+        }
+        const xyz=geo.attributes.position.array, r2=geo.boundingSphere.radius**2;
+        for(let j=0;j<count*3;j+=3){
+          assert.ok(xyz[j]**2+xyz[j+1]**2+xyz[j+2]**2<=r2,e.kind+' signal outside culling sphere');
+        }
+      }
+    }
   };
   const until=(e,state,max=5)=>{
     let t=0;
@@ -48,6 +63,17 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
   try{
     assert.equal(level.enemies.length,ENEMY_KINDS.length);
     assert.deepEqual(level.captureData().components.filter(c=>c.t==='enemy').map(c=>c.foe??'grunt'),ENEMY_KINDS);
+    reset();
+    level.enemyTargetLive=false;
+    for(const kind of ['guard','shover','striker','runner','ram','intercept','heavy','swoop','pounce','hunter','skimmer','antiAir']){
+      const e=actor(kind);
+      at(e,0,1.7,kind==='skimmer'?-1.65:0);
+      for(let i=0;i<70;i++){
+        level.stepEnemy(e,dt);
+        assert.equal(e.state,ENEMY_ROSTER[kind].start,kind+' acquired an inactive player');
+      }
+    }
+    level.enemyTargetLive=true;
     reset();
     for(const k of ['grunt','spiker','stompOnly','slider','turtle','airlane']){
       const e=actor(k);

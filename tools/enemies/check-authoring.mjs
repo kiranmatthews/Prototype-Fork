@@ -1,0 +1,222 @@
+// node tools/enemies/check-authoring.mjs
+import assert from 'node:assert/strict';
+import { withSkateRuntime } from '../jungle-cup-harness.mjs';
+
+// Parallel lanes on the same 1:4 ramp and a pair of fuses on flat ground.
+// Each sleeping actor should resume at the same step as its unphased twin.
+const foe=(kind,z,options)=>({t:'enemy',foe:kind,p:[0,0,z],...options});
+const data={v:1,name:'Enemy authoring',spawn:[0,.1,-1020],killY:-12,components:[
+  {t:'ramp',p:[0,-2,-6],w:20,len:16,rise:4,yaw:-90},
+  {t:'platform',p:[0,-.5,-1040],s:[20,1,60]},
+  foe('grunt',0,{terrainSupports:true}),
+  foe('grunt',-4,{terrainSupports:true,phase:1,wake:10}),
+  foe('carrier',-8,{terrainSupports:true}),
+  foe('carrier',-12,{terrainSupports:true,phase:1,wake:10}),
+  foe('fuse',-1044),
+  foe('fuse',-1058,{phase:.5,wake:17}),
+  {t:'gate',p:[0,0,-1066]},
+]};
+const vitePlugins=[{name:'no-hmr',config:()=>({publicDir:false,server:{hmr:false,ws:false},optimizeDeps:{noDiscovery:true}})}];
+const near=(actual,expected,label)=>assert.ok(Math.abs(actual-expected)<1e-6,`${label}: ${actual} vs ${expected}`);
+
+// Give the headless runtime's elements the input events and simple container
+// operations used by the real palette and inspector. Keep canvas drawing intact.
+function installEditorInputs(){
+  const make=document.createElement.bind(document);
+  document.createElement=tag=>{
+    const el=make(tag),events=new Map();
+    Object.assign(el,{
+      dataset:{},blur(){},
+      setAttribute(name,value){this[name]=value;},
+      querySelector(tag){return this.children.find(child=>child.tagName===tag.toUpperCase());},
+      replaceChildren(...children){this.children=children;},
+      addEventListener(type,fn){events.set(type,[...(events.get(type)??[]),fn]);},
+      dispatch(type){for(const fn of events.get(type)??[])fn({target:this});},
+    });
+    Object.defineProperty(el,'innerHTML',{set(html){
+      const tag=html.match(/^<(\w+)/)?.[1];
+      this.firstElementChild=tag?document.createElement(tag):null;
+      this.replaceChildren(...(tag?[this.firstElementChild]:[]));
+    }});
+    return el;
+  };
+  return ()=>{document.createElement=make;};
+}
+
+await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
+  const {Editor}=await server.ssrLoadModule('/src/editor.ts');
+  const {ENEMY_ROSTER:roles}=await server.ssrLoadModule('/src/enemies/catalog.ts');
+  const [walker,phased,bot,carrier,live,fuse]=level.enemies;
+  const editor=Object.assign(Object.create(Editor.prototype),{
+    data:structuredClone(data),targetId:level.id,getLevel:()=>level,
+    sel:[data.components.findIndex(c=>c.foe==='fuse'&&c.wake)],selVtxs:new Set(),resizeIdx:-1,
+    controls:{target:new T.Vector3()},camera:new T.PerspectiveCamera(),onPointerCancel(){},
+    numberGetters:new WeakMap(),viewBtns:{},injectStyle(){},commit(){return true;},
+  });
+  function checkFrame(){
+    const box=editor.selectionBounds(),body=new T.Box3().setFromObject(fuse.group);
+    assert.ok(box?.equals(body),'selection includes a transient ground projection');
+    assert.ok(box.getSize(new T.Vector3()).z<3,'selection extends outside the fuse');
+    editor.frameSelection();
+    near(editor.controls.target.z,-1058,'frame target');
+    assert.ok(editor.camera.position.distanceTo(editor.controls.target)<20,'camera framed the course');
+  }
+  function tick(n){
+    for(let i=0;i<n;i++){level.time+=CONST.fixedStep;level.updateEnemies(CONST.fixedStep);}
+  }
+  function compare(a,b){
+    assert.equal(a.state,b.state,a.kind);
+    assert.equal(a.dir,b.dir,a.kind);
+    near(a.stateT,b.stateT,a.kind+' clock');
+    near(a.baseY,b.baseY,a.kind+' floor');
+    near(a.group.position.x,b.group.position.x,a.kind+' patrol');
+    near(a.group.position.y,b.group.position.y,a.kind+' height');
+    if(a.cargo){
+      near(a.cargo.box.min.y,b.cargo.box.min.y,'held crate floor');
+      near(a.cargo.mesh.position.x,b.cargo.mesh.position.x,'held crate lead');
+    }
+  }
+  assert.equal(CONST.fixedStep,1/60);
+  for(const hard of [false,true]){
+    level.playerPos.copy(level.spawnPos);
+    level.reset(hard);
+    assert.ok(phased.asleep&&carrier.asleep&&fuse.asleep&&!fuse.signal.visible);
+    near(phased.stateT,1,'initial walker clock');
+    near(fuse.stateT,.5,'initial fuse clock');
+    near(carrier.cargo.lastDelta.lengthSq(),0,'crate starts at rest');
+    checkFrame();
+    tick(30);
+    assert.ok(fuse.asleep&&live.group.position.x>.5,'fuse must wait partway along its patrol');
+    compare(fuse,live);
+    level.playerPos.copy(fuse.homePosition).z+=6;
+    tick(1);
+    assert.ok(!fuse.asleep);
+    compare(fuse,live);
+    tick(29);
+    assert.ok(phased.asleep&&carrier.asleep);
+    near(walker.group.position.x,3,'live patrol');
+    near(walker.group.position.y,.75,'live grade');
+    compare(phased,walker);
+    compare(carrier,bot);
+    level.playerPos.set(0,0,-7);
+    tick(1);
+    assert.ok(!phased.asleep&&!carrier.asleep);
+    compare(phased,walker);
+    compare(carrier,bot);
+    near(carrier.cargo.lastDelta.x,carrier.speed*CONST.fixedStep,'crate rider movement');
+    level.playerPos.copy(fuse.group.position).z+=2;
+    tick(1);
+    assert.ok(fuse.signal.visible,'expected the blast warning');
+    checkFrame();
+  }
+
+  const restore=installEditorInputs();
+  try {
+    let added;
+    editor.addComponent=c=>{added=c;};
+    editor.buildPanel();
+    const search=editor.popAdd.children.find(c=>c.type==='search');
+    const buttons=editor.popAdd.children.flatMap(row=>row.children.filter(c=>c.tagName==='BUTTON'));
+    function results(query){
+      search.value=query;
+      search.dispatch('input');
+      return buttons.filter(b=>b.style.display!=='none');
+    }
+    const byKind=new Map();
+    for(const b of results('enemy')){
+      added=undefined;
+      b.dispatch('click');
+      assert.ok(added,'palette click must add a component');
+      const c=added,kind=c.foe??c.t;
+      byKind.set(kind,b);
+      if(c.t==='enemy'){
+        assert.equal(c.range,roles[kind].range,kind);
+        assert.equal(c.speed,roles[kind].speed,kind);
+      }
+    }
+    const kinds=[...Object.keys(roles),'grindosaurus'];
+    assert.equal(results('enemy').length,kinds.length);
+    for(const kind of kinds)assert.ok(results('FOES '+kind).includes(byKind.get(kind)),'missing '+kind);
+
+    // Inspector-only edits use a separate working copy, without a preview rebuild.
+    editor.selectionBounds=()=>null;
+    function inspect(...components){
+      editor.data.components=components;
+      editor.sel=components.map((_,i)=>i);
+      const before=structuredClone(components);
+      editor.renderProps();
+      assert.deepEqual(components,before,'opening the inspector wrote defaults');
+    }
+    const field=label=>editor.propsEl.children.find(c=>c.children[0]?.textContent===label)?.children[1];
+    const runner=foe('runner',0,{yaw:90});
+    inspect(runner);
+    assert.deepEqual(editor.handleDefsFor(runner).map(h=>h.pos.z).sort((a,b)=>a-b),[-8,8]);
+    editor.applyScaleNoCommit(3,1,2,new T.Vector3());
+    assert.equal(runner.range,16,'runner span scaled along the authored axis');
+    for(const [kind,role] of Object.entries(roles)){
+      if(role.movement==='post')assert.equal(editor.handleDefsFor(foe(kind,0)).length,0,kind);
+    }
+    for(const [yaw,dx,dz] of [[0,0,-1],[90,-1,0],[180,0,1],[270,1,0]]){
+      const chase=foe('pursuer',0,{yaw});
+      inspect(chase);
+      const r=roles.pursuer.range;
+      assert.equal(Number(field('chase length (m)').value),r);
+      const h=editor.handleDefsFor(chase);
+      assert.equal(h.length,1,'one-way chase distance');
+      near(h[0].pos.x,dx*r,'chase handle X');
+      near(h[0].pos.z,dz*r,'chase handle Z');
+      editor.applyScaleNoCommit(3,1,2,new T.Vector3());
+      near(chase.range,(dx?3:2)*r,'local distance follows travel');
+    }
+    inspect(foe('orbit',0));
+    assert.equal(Number(field('loop radius (m)').value),roles.orbit.range);
+    for(const k of ['heavy','antiAir']){
+      inspect(foe(k,0));
+      assert.ok(field('windup s (0 = default)')&&field('recovery s (0 = default)'));
+    }
+    inspect(foe('jet',0));
+    assert.ok(field('round s')&&!field('speed'));
+    const pair=[foe('grunt',0),foe('runner',3)];
+    inspect(...pair);
+    for(const [key,label] of [['speed','speed'],['range','range (m)']]){
+      const input=field(label);
+      assert.equal(Number(input.value),roles.runner[key]);
+      input.value='0';input.dispatch('change');
+      assert.ok(pair.every(c=>c[key]===0),label+' should accept zero');
+    }
+    inspect(runner,foe('leaper',1));
+    assert.ok(!field('speed')&&field('range (m)'));
+    inspect(runner,foe('disc',1));
+    assert.ok(!field('speed')&&!field('range (m)'));
+    for(const kind of ['grunt','carrier','airlane','sweeper']){
+      const c=foe(kind,0);
+      inspect(c);
+      const slopes=field('follow slopes');
+      slopes.checked=true;slopes.dispatch('change');
+      assert.equal(c.terrainSupports,true,kind);
+    }
+    inspect(foe('skimmer',0));
+    assert.ok(!field('keeps its height'));
+    for(const kind of ['disc','seeker','intercept','clamps','cable','orbit','pursuer','jet']){
+      const c=foe(kind,0);
+      inspect(c);
+      const labels=kind==='cable'?['+X','+Z','-X','-Z']:
+        kind==='pursuer'?['-Z','-X','+Z','+X']:['+Z','+X','-Z','-X'];
+      const prefix=kind==='orbit'?'Starts at ':'Faces ';
+      for(const label of labels){
+        const button=editor.propsEl.children.find(b=>b.textContent===prefix+label);
+        assert.ok(button,kind+' '+label);
+        button.dispatch('click');
+      }
+      assert.equal(c.yaw,0,kind);
+    }
+    const disc=foe('disc',-3,{yaw:0}),wire=foe('cable',3,{yaw:0});
+    inspect(disc,wire);
+    editor.rotateSelection(90);
+    assert.deepEqual([disc.p,disc.yaw,wire.p,wire.yaw],[[-3,0,0],90,[3,0,0],270]);
+    editor.rotateSelection(-90);
+    assert.deepEqual([disc.p,disc.yaw,wire.p,wire.yaw],[[0,0,-3],0,[0,0,3],0]);
+    console.log(`PASS ${kinds.length} searchable presets, inspector and group turns, phased ramp and fuse retries, signal framing`);
+  } finally { restore(); }
+},{levelEntry:{id:'enemy-authoring',name:data.name,data},vitePlugins,
+  prepareRuntime(){window.location.search='';window.location.href='http://headless.invalid/';}});

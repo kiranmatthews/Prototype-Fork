@@ -48,7 +48,7 @@ import { WALLPLANT_LAB_LEVEL } from "./levels/wallplant-lab";
 import { SPIN_GLIDE_LAB_LEVEL } from "./levels/spin-glide-lab";
 import { EMBER_COURT_LEVEL } from './levels/ember-court';
 import { SIDE_PIPE_LAB_FORWARD_LEVEL, SIDE_PIPE_LAB_LEVEL } from './levels/side-pipe-lab';
-import { ENEMY_LAB_LEVEL } from './levels/enemy-lab';
+import { ENEMY_LAB_LEVEL, LAB_APPROACHES } from './levels/enemy-lab';
 import { SIDE_PLATFORM_LAB_LEVEL } from './levels/side-platform-lab';
 import { PIER_PRESSURE_LEVEL } from './levels/pier-pressure';
 import { LOW_ROAD_COAST_LEVEL } from './levels/low-road-coast';
@@ -133,7 +133,7 @@ export const BUILTIN_LEVELS: LevelEntry[] = [
 
 // What the toolkit and the presentation modules read once this is attached.
 const sources = {
-  BUILTIN_LEVELS,
+  BUILTIN_LEVELS, LAB_APPROACHES,
   // src/level.ts
   GouraudVortex,
   PUZZLE_LEVELS, RUMBLEWATER_RUN_LEVEL, SKY_BRIDGE_LEVEL, NIGHTWORKS_LEVEL, bonusCrateCount,

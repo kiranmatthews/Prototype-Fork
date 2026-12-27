@@ -20456,6 +20456,84 @@ In a separate run, a fall after the first checkpoint kept the ten
 banked boxes. Level validation, the saved-edit test, the production
 build and the hosting size check passed.
 
+## 2026-12-27 — Sunset Safari (Grey Box)
+
+**About 2 h 42 min from prompt to the revised playable course** (10:56 to
+13:38 UTC, including a pause for environment access). The first blockout
+took about 34 minutes. Following the direction to give Safari its own
+sequence, the replacement took 22 minutes to reach the game and another
+three to complete a continuous all-box run.
+
+[Sunset Safari](SUNSET_SAFARI_GREYBOX.md) follows the changing waterline.
+A swim saves a missed ferry. Water columns carry the player to nesting
+ledges, a herd crosses the mud flat, and two falling pools reveal different
+routes to Willowmill. The wheels, folding locks and uphill millstone lead
+to the waterfall descent. Three final throws leave the player on a rock
+42.3 m above a swimmable pool. All of it uses existing level components.
+
+The 60 Hz input runs on the updated movement code finished without a death
+in 4:23.25 on the lower routes and 4:37.42 with the crystal, all 187 river
+boxes and all 27 in Willowmill Cache. All 19 restarts settled on safe ground.
+Testing missed jumps led to a shallower dock approach, raised takeoffs
+over the herd and a longer trigger through the second riverbed checkpoint.
+The campaign and its rewards are unchanged.
+
+## 2026-12-27 — Uga Ambush, the ravine crossing
+
+**About 13 minutes from the brief to the first playable crossing.**
+
+The turn out of the crystal court counts in with one, two and three
+crates at Pier Pressure’s 28-frame interval. At a run that is 4.2 m.
+A tap every other beat carries the player across stone, timber and a net.
+The net throws them onto the checkpoint shelf. The second crossing uses
+the same count over a moving plank, with a grind overhead. The shelf is
+wide enough to hold Grind on approach without catching a stone edge.
+
+Past the spiker, hop onto the next net for two crates then one on the
+bridge, or run across it and jump underneath. A rolling ollie clears the
+net on the low route. The side camera shows two landings ahead and eases
+out at the downhill turn. Paired stacks mark the safe lane before each
+crusher. The lower of two checkpoints around the short crest ramp moved
+to the entry court. Uga keeps its 14 checkpoints and 205-crate total.
+
+The first four contacts on foot landed 56 simulation frames apart.
+Early, on-time and late taps cleared each of eight sampled lift phases.
+Starting a retry dead centre exposed a collision with the rail nose, so
+the bar now sits 62 cm behind the jumping line. The entry checkpoint gives
+two beats of runway before the first stack. Extending the timber a metre
+towards the rider keeps its far edge on the same beat for runners. Seven
+ollies from the checkpoint landed at 20.8–21.1 m/s without climbing. The
+next checkpoint catches the rider coming down from the net, even after a
+late second ollie. The access test checks the camera against actual landings
+and plays through missed jumps and retries on foot and on the board.
+
+## 2026-12-27 — Enemy Lab, 43 practice starts
+
+The first 15 encounters were playable locally 1 h 16 min after the brief.
+The complete route was playable in simulation at 3 h 35 min. The first
+MAX/native browser pass across all 43 starts finished at 4 h 02 min.
+
+The wharf pairs 42 enemy behaviours with a separate moving grind rail.
+A straight shot lets the player pick a side once. A returning shot asks
+them to check the lane again on the way back. Other stops teach approach
+angle, changing height, breaking sight, baiting a committed attack and
+controlling where a shove will land you. The [encounter guide](ENEMY_ENCOUNTERS.md)
+links every start to its practice run and frame-by-frame motion inspector.
+
+The bottom panel follows the active threat, shows its current opening and
+changes the suggested moves when you mount the board. Press **M** and
+open **MENU** to select or retry a single encounter. **K** and **L** move
+between checkpoints. The mobile spring checks the path of both feet and
+pad before applying side damage. Two centimetres of overlap on a descending
+edge landing count, including after the spring becomes a reusable pad.
+
+Checked every role, mixed encounters, a continuous route to the gate without
+a takedown, checkpoint and fall retries, and the panel on desktop and touch
+screens. Pier Pressure and Uga Ambush also passed their route checks. The
+procedural bodies are weighted for later skinning. Reopened all 43 bind
+poses and their example takes in Blender and compared 42,307 surface points
+against the game across 11,075 frames.
+
 ## 2026-12-27 — The Drumline, Tribal Run on a skateboard
 
 **About 45 minutes from the prompt to the first playable end-to-end ride.**

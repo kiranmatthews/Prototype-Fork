@@ -412,24 +412,28 @@ to check the open side and the frame when an attack locks.
 
 | Lesson | Enemy types |
 |---|---|
-| Pick the approach | Walker, spin-only walker with a deadly top, stomp-only walker, slide-only walker, mobile spring, aerial crossing |
-| Control position | Directional guard, non-damaging shove, high punch from patrol, pursuit with a committed lunge, crate carrier |
-| Choose when to enter | Ground ambush, vertical drop, timed rotor, alternating low and high sweep, expanding ground wave |
-| Read a shot | Direct fire, three-shot burst on a locked line, indirect fire at a marked point |
+| Pick the approach | Walker, spin-only walker with a deadly top, stomp-only walker, slide-only walker, mobile spring, aerial crossing, switching armour, slam plate, two-stage heavy |
+| Read a route | Loop patrol, fixed vault, fleeing target, lane interceptor, targeted leap, diving flier, rear pursuit, unbreakable crossing, jump interceptor |
+| Control position | Directional guard, non-damaging shove, high punch from patrol, pursuit with a committed lunge, crate carrier, armoured rush, spin counter |
+| Choose when to enter | Ground ambush, vertical drop, timed rotor, alternating low and high sweep, expanding ground wave, high tripwire, closing jaws, proximity fuse, sweeping jet |
+| Read a shot | Direct fire, locked three-shot burst, indirect fire at a marked point, returnable disc, guided ring, drone launcher |
 | Read water and board movement | Timed breach, surface intercept, moving grind rail |
 
 Place `{t:'enemy', foe, p, range, speed}`. A patrol travels `range` metres each
-side of `p` on X, or Z at 90° yaw. Pursuit uses the range as a leash around
-home. The speed is in m/s. Posts stay still. Use `aloft` to keep the authored
+side of `p` on X, or Z at 90° yaw. The hunter uses it as a leash around
+home. It sets the radius of a loop patrol and the forward travel of a rear
+pursuit. Keep a clear side lane for a player who stops during that chase.
+The speed is in m/s. Posts stay still. Use `aloft` to keep the authored
 height. Set `carry` for a crate shield and `amp` for the breach height. The
 board encounter is a separate `grindosaurus` component with a live moving
 rail and a required `coverage` fraction.
 
 Set `wake` in metres to delay the first movement. Advance an initial patrol or
 cycle with `phase` in seconds. Use `cycle` for the period on timed encounters.
-For guard, shove, reach patrol and pursuit, tune `windup` (0.25–5 s) and
-`recovery` (0.25–8 s) independently. Clearing either override restores its
-type default. Keep room to stop, sidestep or go around the first example.
+For [roles with editable timing](ENEMY_ENCOUNTERS.md#authoring-and-verification),
+tune `windup` (0.25–5 s) and `recovery` (0.25–8 s) independently. Clearing
+either override restores its type default. Keep room to stop, sidestep or
+go around the first example.
 
 Inspect each approach from the play camera at running speed. Check a slow
 approach, a reversal after lock, a descent from above and a second attempt

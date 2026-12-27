@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 export async function checkCatalog({server,ENEMY_KINDS,ENEMY_ROSTER,data}){
   const {normalizeCustomLevelData}=await server.ssrLoadModule('/src/level.ts');
-  const {ENEMY_LAB_LEVEL:lab}=await server.ssrLoadModule('/src/levels/enemy-lab.ts');
+  const {ENEMY_LAB_LEVEL:lab,LAB_APPROACHES}=await server.ssrLoadModule('/src/levels/enemy-lab.ts');
   assert.ok(normalizeCustomLevelData(lab));
-  assert.equal(lab.components.filter(c=>c.t==='checkpoint').length,9);
+  assert.equal(lab.components.filter(c=>c.t==='checkpoint').length,18);
   assert.equal(lab.components.filter(c=>c.t==='gate').length,1);
   assert.ok(!lab.components.some(c=>c.t==='crystal'));
   const kinds=new Set(ENEMY_KINDS);
+  assert.equal(LAB_APPROACHES.length,kinds.size+1);
+  assert.deepEqual(new Set(LAB_APPROACHES.map(a=>a.kind)),new Set([...kinds,'grindosaurus']));
+  assert.equal(new Set(LAB_APPROACHES.map(a=>a.name)).size,LAB_APPROACHES.length);
   assert.deepEqual(new Set(Object.keys(ENEMY_ROSTER)),kinds);
   assert.deepEqual(new Set(lab.components.filter(c=>c.t==='enemy').map(c=>c.foe)),kinds);
   const old=['charger','hopper','pouncer','floater','diver','shade','keeper'];

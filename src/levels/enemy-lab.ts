@@ -1,6 +1,17 @@
 import type { CustomComponent, CustomGroup, CustomLevelData, EnemyKind } from '../level';
-import { ENEMY_ROSTER } from '../enemies/catalog';
+import { BOARD_OPPONENTS, ENEMY_ROSTER } from '../enemies/catalog';
 import { BAY_ATMOSPHERE, bayBoardwalk, bayPalm, bayProp } from './banana-bay-theme';
+
+/** The first encounter with each role owns its approach. The menu and URL
+ * use these same entries, including the dry approaches to the water lessons. */
+export interface LabApproach {
+  kind:EnemyKind|'grindosaurus';
+  name:string;
+  family:string;
+  x:number;
+  distance:number;
+}
+export const LAB_APPROACHES:LabApproach[]=[];
 
 /** One uninterrupted wharf. The centre is the lesson, the two outside lanes
  * are the bypass. Each checkpoint gives a clear look at the next family
@@ -11,14 +22,14 @@ function enemyLab(): CustomLevelData {
     { id: 70, nm: 'Training wharf', editorOnly: true },
     { id: 80, nm: 'Lagoon and landmarks', editorOnly: true },
   ];
-  const end = 652;
+  const end = 1279;
   const deck = bayBoardwalk([[0,0,9],[0,0,-557]], 12, 'The training wharf', 70);
   components.push({...deck, seed: 898, rails:false, supportBaseY:-4.5, baySpacing:5.6});
   components.push({ t:'pit', p:[0,-3.35,-end/2], s:[65,.7,end+50], invisible:true, nm:'Below the pier', grp:70 });
 
-  let grp=0;
+  let grp=0, family='';
   function station(distance:number, name:string):void {
-    grp++;
+    grp++;family=name;
     groups.push({id:grp,nm:name,editorOnly:true});
     if (distance) components.push({t:'checkpoint',p:[0,0,-distance],grp,nm:name});
     for (const side of [-1,1]) {
@@ -26,8 +37,10 @@ function enemyLab(): CustomLevelData {
       components.push(bayProp('baybox',[side*5.92,-.05,-distance-2.5],[2.6,1.02,1.14],side*90,'Planter'));
     }
   }
-  function enemy(kind:EnemyKind, distance:number, x=0, props:Partial<CustomComponent>={}):void {
+  function enemy(kind:EnemyKind, distance:number, x=0, props:Partial<CustomComponent>={},
+      approach=distance-12, lane=0):void {
     const {name,range,speed}=ENEMY_ROSTER[kind];
+    if(!LAB_APPROACHES.some(a=>a.kind===kind))LAB_APPROACHES.push({kind,name,family,x:lane,distance:approach});
     components.push({t:'enemy',p:[x,0,-distance],foe:kind,range,speed,grp,nm:name,...props});
   }
   function box(distance:number,x:number,kind:CustomComponent['kind']='wood'):void {
@@ -40,14 +53,22 @@ function enemyLab(): CustomLevelData {
   }
 
   station(0,'First contact');
-  enemy('grunt',14,0,{range:2.25,speed:2.25});
+  enemy('grunt',14,0,{range:2.25,speed:2.25},0);
   box(21,0);
-  enemy('spiker',31,0,{range:2.7,speed:2.2});
+  enemy('spiker',31,0,{range:2.7,speed:2.2},22.6);
   enemy('turtle',48,0,{range:2.15});
-  trail(48,0,2.55);
+  // Two payoffs for the same hit. Ride the pad to the high fruit or
+  // give it a fresh spin, aimed down the middle at the wooden box.
+  for (const side of [-1,1]) {
+    components.push({t:'wumpa',p:[0,.93,-48 + side*3.4],grp,nm:'Spring approach'});
+    components.push({t:'wumpa',p:[0,3.45,-48 + side*1.55],grp,nm:'Spring rebound'});
+  }
+  for (const y of [5.7,7.65,10.65])
+    components.push({t:'wumpa',p:[0,y,-48],grp,nm:'Held spring bounce'});
+  box(54,0);
 
   station(61,'Armour and angles');
-  enemy('stompOnly',76,0,{range:2.1});
+  enemy('stompOnly',76,0,{range:2.1,wake:10,phase:.9});
   trail(76,0,2.2);
   enemy('guard',94);
   trail(94,2.4);
@@ -56,13 +77,13 @@ function enemyLab(): CustomLevelData {
 
   station(125,'Read the windup');
   enemy('shover',139);
-  enemy('striker',156);
+  enemy('striker',156,0,{wake:10,phase:3.4});
   enemy('hunter',176,0,{range:5.5});
   // A breakable flank to cut sight, with room on either side.
   box(171,2.75);
   box(171,3.902);
-  enemy('slider',201,0,{range:2.8});
-  trail(201,-3.3);
+  enemy('slider',201,0,{range:2.8,wake:10,phase:2});
+  trail(201,0);
 
   station(222,'Change height');
   enemy('airlane',236,0,{range:3.6});
@@ -82,12 +103,19 @@ function enemyLab(): CustomLevelData {
   for(const d of [363,367]) enemy('grunt',d,-3.652,{range:0,speed:0,yaw:90});
   box(371,-2.5);
   box(371,-3.652);
-  enemy('sentry',388,1.1);
-  enemy('mortar',413,-1.2);
-  trail(407,2.5);
+  // Preload the tracking beat so a sustained run still meets the shot.
+  enemy('sentry',388,1.1,{wake:16,phase:1.15},371.5);
+  // A pair of low boxes can shelter the left lane against direct fire.
+  // The same cover on the right is no protection from the arc.
+  box(381,-1.25);box(381,-2.402);
+  enemy('mortar',413,-1.2,{wake:19,phase:.7},394);
+  box(406,1.25);box(406,2.402);
+  trail(407,-2.5);
 
   station(426,'Cargo and surf');
-  enemy('carrier',439,0,{range:3.35,carry:'wood'});
+  // Approach the actual crate first. The first spin breaks the wood and
+  // the recoil makes room for a second deliberate attack.
+  enemy('carrier',439,0,{range:2.1,yaw:90,wake:10,carry:'wood'},428);
   // Both ends of the leap lie beyond the gunwales. The back just clears
   // the planks at the apex, and the spout is in open water at either end.
   enemy('leaper',456,0,{p:[0,1.32,-456],range:8.6,amp:4.42,cycle:2.7});
@@ -97,11 +125,12 @@ function enemyLab(): CustomLevelData {
   // Leave the two grindable approach edges outside the centre catch.
   components.push({t:'ramp',p:[0,0,-481],w:5.5,len:5,rise:1.1,tex:'plank',grp,nm:'Spine approach'});
   components.push({t:'platform',p:[0,.55,-484.6],s:[5.5,1.1,2.4],tex:'plank',grp,nm:'Jump onto the spine'});
+  LAB_APPROACHES.push({kind:'grindosaurus',name:BOARD_OPPONENTS.grindosaurus.name,family,x:0,distance:473.4});
   components.push({t:'grindosaurus',p:[0,0,-491],yaw:90,range:2.35,speed:1.5,coverage:.65,grp,nm:'Moving grind rail'});
   for(const d of [488,490,492,494])components.push({t:'wumpa',p:[0,3.17,-d],grp,nm:'Spine line'});
   components.push({t:'vertramp',p:[0,.04,-521],vkind:'half',len:23,w:3.25,rise:2.75,
     tex:'pavement',color:'#78c5cf',grp,nm:'Rolling lane'});
-  enemy('airlane',521,0,{range:2.6,aloft:true,p:[0,1.86,-521]});
+  enemy('airlane',521,0,{range:2.6,aloft:true,p:[0,3.09,-521]});
   station(543,'Still waters');
   // The ramps keep the swimming lane continuous at both ends. Outside
   // walkways let players watch a complete circuit before taking the plunge.
@@ -116,22 +145,98 @@ function enemyLab(): CustomLevelData {
   components.push({t:'mesh',p:[0,-.24,-569.5],vertices:[-3.9,0,-12.1,3.9,0,-12.1,3.9,0,12.1,-3.9,0,12.1],
     indices:[0,2,1,0,3,2],solid:false,vert:false,materialStyle:'water',swimDepth:3,
     opacity:.65,tex:'solid',color:'#2babc7',grp,nm:'Training pool'});
-  enemy('skimmer',569.5,0,{p:[0,-.24,-569.5],range:2.82,speed:2.7,aloft:true});
+  enemy('skimmer',569.5,0,{p:[0,-.24,-569.5],range:2.82,speed:2.7,aloft:true},550);
   trail(569.5,0,1.35);
   components.push({...bayBoardwalk([[0,0,-582],[0,0,-end]],12,'Last pier',70),
     rails:false,seed:899,supportBaseY:-4.5,baySpacing:5.6});
 
   station(590,'Crossfire and cover');
-  enemy('burst',608,1.7,{wake:16});
-  box(601,1.7);
+  enemy('burst',608,1.1,{wake:16,phase:1.3},591.5);
+  box(601,2.2);
   enemy('guard',630,-1);
   enemy('striker',633,2.8,{range:1.35});
   trail(625,-2.65);
-  components.push({t:'gate',p:[0,0,-645],grp,nm:'End of the wharf'});
+
+  station(647,'Read the armour');
+  enemy('shutters',663,0,{cycle:3.3,wake:14,phase:2.25,range:2.95},648.5);
+  trail(663,0,1.85);
+  enemy('press',683,0,{range:1.85,wake:10,phase:1.4});
+  trail(683,0,3.1);
+  enemy('duelist',703,0,{},689);
+  trail(703,2.4);
+
+  station(718,'Commit and evade');
+  enemy('ram',739,0,{wake:20},720);
+  // A shoulder can clip these even when the centre line is clear.
+  box(734,-2.05);box(734,-3.202);
+  trail(736,2.65);
+  // The restart is beyond the previous rush and just outside the
+  // interceptor's sight line, even if the player stops to read.
+  enemy('intercept',762,0,{wake:16},749);
+  trail(762,-2.6);
+  enemy('runner',782,1.65,{yaw:90,wake:18},766,1.65);
+  trail(789,1.65);
+
+  station(805,'Cross the arc');
+  enemy('bounder',823,0,{wake:15,phase:2.25},807);
+  trail(823,0);
+  enemy('pounce',847,0,{wake:19},830);
+  trail(847,2.8);
+  enemy('swoop',874,0,{wake:21},855);
+  trail(874,-2.6);
+
+  station(890,'Read the shot');
+  enemy('disc',912,-.85,{wake:19},892,-.85);
+  box(904,1.5);box(904,2.652);
+  trail(906,-.85);
+  enemy('seeker',942,1.25,{wake:20},921);
+  box(934,-2.1);
+  trail(938,-3.3);
+
+  station(956,'Cross the line');
+  enemy('cable',974,-2.8,{wake:16},958);
+  trail(974,1.65);
+  // At a normal run, show both jaws fully shut at the crossing.
+  enemy('clamps',998,0,{wake:18,phase:.65},980);
+  trail(998,-2.85);
+
+  station(1014,'Stop the source');
+  enemy('nest',1034,0,{wake:18},1016);
+  trail(1034,2.7);
+  enemy('fuse',1058,0,{wake:17},1041);
+  // Choose between a pair of previously learned encounters.
+  enemy('shutters',1077,-2.3,{range:1,cycle:3.2,wake:15});
+  enemy('bounder',1079,2.3,{range:1.35,speed:2.2,wake:16});
+  trail(1076,0);
+  station(1093,'Read the route');
+  // The inside of the circuit is a safe place to stop and watch.
+  enemy('orbit',1110,0,{wake:17},1094.5);
+  trail(1110,0);
+  // A run of fruit leads straight off the start mark. The attack is
+  // committed to this strip and the outside lanes stay clear.
+  enemy('pursuer',1130,0,{wake:16},1117);
+  for (const d of [1134,1139,1144,1149])
+    components.push({t:'wumpa',p:[0,.93,-d],grp,nm:'Run through the chase'});
+
+  station(1160,'Break the armour');
+  enemy('heavy',1175,0,{wake:15},1161.5);
+  trail(1175,0,3.1);
+
+  // Jump, stay low, then choose the side the stream has already swept.
+  // Keep the outside lane open for players who want to watch a full cycle.
+  station(1195,'Choose your height');
+  enemy('crossing',1214,0,{range:2.85,wake:12,phase:.95},1198);
+  trail(1214,0,2.85);
+  enemy('antiAir',1237,0,{wake:14},1222);
+  trail(1237,0);
+  enemy('jet',1260,0,{wake:14.5},1244);
+  box(1256.7,2.1);
+  trail(1260,-2.6);
+  components.push({t:'gate',p:[0,0,-(end-7)],grp,nm:'End of the wharf'});
 
   // Offset headlands leave open water beside the breach and keep every
   // player approach clear. These are existing full-resolution scenery assets.
-  for(let i=0;i<25;i++){
+  for(let i=0;i<Math.ceil((end+5)/27);i++){
     const side=i%2?1:-1, x=side*(14+i%3*2.6), z=5-i*27, height=5.3+i%4*.83;
     components.push(bayProp('sunnycliff',[x,-4.6,z],[14,height,17],i*39,'Sandstone islet'));
     components.push(...bayPalm([x,.7*height-4.15,z],.95+i%4*.12,side<0?15:160));
@@ -144,9 +249,9 @@ function enemyLab(): CustomLevelData {
     sky:'coast', jungleStyle:'painterly', jungleDepthFade:false, keepPlayFog:true,
     atmosphere:{...BAY_ATMOSPHERE,fogNear:53,fogFar:156,drawDistance:185},
     cameraRig:{camHeight:5.1,camDist:7.65,camPitch:22.5,camFov:58}, cameraLookAhead:5,
-    ocean:{look:'sunny-beach',geometryVersion:2,p:[-85,-3.1,-298],length:760,seaward:1,width:210,overlap:8,
-      longitudinalSegments:120,lateralSegments:72,sourceCoordinates:'three',shoreGeometry:'ground',
-      shore:[[0,380,1,0],[0,190,1,0],[0,0,1,0],[0,-190,1,0],[0,-380,1,0]],extendTails:true},
+    ocean:{look:'sunny-beach',geometryVersion:2,p:[-85,-3.1,-570],length:1300,seaward:1,width:210,overlap:8,
+      longitudinalSegments:190,lateralSegments:72,sourceCoordinates:'three',shoreGeometry:'ground',
+      shore:[[0,650,1,0],[0,325,1,0],[0,0,1,0],[0,-325,1,0],[0,-650,1,0]],extendTails:true},
   };
 }
 export const ENEMY_LAB_LEVEL=enemyLab();

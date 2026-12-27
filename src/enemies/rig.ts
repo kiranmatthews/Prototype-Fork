@@ -1,20 +1,58 @@
+import { type Form, type XYZ as Pos, frame, shell, pad, tool, metal as seam } from './proxy';
 import * as T from 'three';
 import { ENEMY_ROSTER } from './catalog';
+import { addSpringPad } from './spring';
+import { buildShutters } from './shutters';
+import { buildRam } from './ram';
+import { buildOrbit } from './orbit';
+import { buildPursuer } from './pursuer';
+import { buildCrossing } from './crossing';
+import { buildAntiAir } from './antiAir';
+import { buildJet } from './jet';
+import { buildHeavy } from './heavy';
+import { buildBounder } from './bounder';
+import { buildBurst } from './burst';
+import { buildSentry } from './sentry';
+import { buildSweeper } from './sweeper';
+import { buildSpinner } from './spinner';
+import { buildPulse } from './pulse';
+import { buildDropper } from './dropper';
+import { buildBurrower } from './burrower';
+import { buildHunter, HUNTER } from './hunter';
+import { buildShover } from './shover';
+import { buildAirlane } from './airlane';
+import { buildGuard } from './guard';
+import { buildSlider } from './slider';
+import { buildSpiker } from './spiker';
+import { buildStompOnly } from './stompOnly';
+import { buildDuelist, DUELIST } from './duelist';
+import { buildFuse } from './fuse';
+import { buildNest } from './nest';
+import { buildClamps } from './clamps';
+import { buildCable } from './cable';
+import { buildSeeker } from './seeker';
+import { buildGrindosaurus, SHELL_BODY } from './grindosaurus';
+import { buildLeaper } from './leaper';
+import { buildSkimmer } from './skimmer';
+import { buildMortar } from './mortar';
+import { buildDisc } from './disc';
+import { buildPounce } from './pounce';
+import { buildIntercept } from './intercept';
+import { buildSwoop } from './swoop';
+import { buildRunner } from './runner';
+import { buildPress } from './press';
 import type { RigKind } from './types';
 
 // Functional colours are consistent across silhouettes. Cyan marks a contact
 // surface, ochre an attack, vermilion a hazard and graphite an armoured joint.
-const frame=0x263651, shell=0xe0e7ef, pad=0x39e1ce, hazard=0xf14b3d, tool=0xffb632, seam=0x647a95;
 const sides=['Left','Right'] as const;
-type Form = 'round'|'box'|'pin'|'tip';
-type Pos = [number,number,number];
 
 /** One mesh in bind space. Each rigid proxy part is weighted to its joint.
  * A replacement skin can blend the same indices without changing the driver. */
 export function createRig(kind:RigKind) {
   const group=new T.Group(), body=new T.Group();
   group.name=kind; body.name='Bearing'; group.add(body);
-  const spec=kind==='grindosaurus'?{size:[2.14,2],rig:'quadruped'}:ENEMY_ROSTER[kind];
+  const spec=kind==='grindosaurus'?{size:[SHELL_BODY.width,SHELL_BODY.height],rig:'quadruped'}:ENEMY_ROSTER[kind];
   const [w,h]=spec.size, rig=spec.rig;
   const joints:Record<string,T.Bone>={}, bones:T.Bone[]=[];
   const positions:number[]=[], normals:number[]=[], colours:number[]=[], indices:number[]=[], weights:number[]=[], faces:number[]=[];
@@ -42,25 +80,30 @@ export function createRig(kind:RigKind) {
   const root=joint('Root',body);
   const legs:{hip:T.Bone;knee:T.Bone;ankle:T.Bone;toe:T.Bone;phase:number}[]=[];
   const quad=rig==='quadruped', rail=kind==='grindosaurus', small=kind==='grunt';
-  const length=rail?3.36:quad?w*1.15:w;
+  const length=rail?SHELL_BODY.length:quad?w*1.15:w;
   const ankleY=h*.06, hipY=h*(quad?.41:.47), boneLength=(hipY-ankleY)*.576;
-  const armLength=kind==='striker'?.74:kind==='shover'?.61:kind==='guard'?.55:h*.255;
+  const armLength=kind==='duelist'?DUELIST.arm:kind==='hunter'?HUNTER.arm:kind==='striker'?.74:kind==='shover'?.61:kind==='guard'?.55:kind==='carrier'?.54:h*.255;
   if(rig==='biped'||quad){
     const pelvis=joint('Pelvis',root,0,hipY);
     const spine=joint('Spine',pelvis,0,.095*h);
     const chest=joint('Chest',spine,0,.105*h);
-    const neck=joint('Neck',chest,0,(quad?.025:.115)*h,quad?length*.38:0);
+    const neck=joint('Neck',chest,0,(quad?.025:.115)*h,kind==='ram'?w*.2:quad?length*.38:0);
     const head=joint('Head',neck,0,(quad?.015:.085)*h,quad?length*.058:0);
     part(pelvis,'round',frame,[w*.62,h*.21,length*.4]);
     part(spine,'pin',seam,[w*.43,h*.2,w*.37]);
     part(chest,'round',shell,[w*(quad?.91:.73),h*(quad?.43:.34),length*(quad?.82:.5)]);
     part(head,'round',frame,[w*(small?.54:.45),h*.23,w*.39]);
-    part(head,'box',pad,[w*.28,h*.05,w*.045],[0,.01*h,w*.185]);
+    if(!rail)part(head,'box',pad,[w*.28,h*.05,w*.045],[0,.01*h,w*.185]);
+    if(small){
+      const cap=joint('Crown',root,0,h);
+      part(cap,'pin',frame,[.57*w,.072*h,.51*w],[0,-.062*h,0]);
+      part(cap,'pin',pad,[.53*w,.034*h,.47*w],[0,-.017*h,0]);
+    }
     for(const side of sides){
       const sign=side==='Left'?1:-1;
       for(const pair of quad?['Front','Hind']:['']){
         const label=pair+side;
-        const hip=joint(label+'Hip',pelvis,sign*w*(quad?.32:.19),0,pair?length*(pair==='Front'?.25:-.25):0);
+        const hip=joint(label+'Hip',pelvis,sign*w*(quad?.32:.19),0,pair?length*(pair==='Front'?.25:-.25):kind==='guard'?sign*.105:kind==='shover'?sign*.115:0);
         const knee=joint(label+'Knee',hip,0,-boneLength);
         const ankle=joint(label+'Ankle',knee,0,-boneLength);
         const toe=joint(label+'Toe',ankle,0,0,w*.095);
@@ -69,9 +112,10 @@ export function createRig(kind:RigKind) {
         hip.rotation.x=ankle.rotation.x=angle;
         knee.rotation.x=-2*angle;
         const r=w*(quad?.145:.17);
-        part(hip,'pin',kind==='slider'?pad:seam,[r,boneLength,r],[0,-boneLength*.5,0]);
-        part(knee,'round',frame,[r*1.2,r*1.2,r*1.2]);
-        part(knee,'pin',kind==='slider'?pad:shell,[r*.9,boneLength,r*.9],[0,-boneLength*.5,0]);
+        const shaft=kind==='heavy'?h*.114:kind==='press'||kind==='fuse'||kind==='stompOnly'||kind==='pursuer'?h*.125:r;
+        part(hip,'pin',kind==='slider'?pad:seam,[shaft,boneLength,shaft],[0,-boneLength*.5,0]);
+        part(knee,'round',frame,[shaft*1.2,shaft*1.2,shaft*1.2]);
+        part(knee,'pin',kind==='slider'?pad:shell,[shaft*.9,boneLength,shaft*.9],[0,-boneLength*.5,0]);
         part(ankle,'box',frame,[r*1.44,ankleY*2,r*1.5]);
         part(toe,'box',kind==='slider'?pad:seam,[r*1.48,ankleY*1.54,r],[0,-ankleY*.23,r*.39]);
         legs.push({hip,knee,ankle,toe,phase:(side==='Left')!==(pair==='Hind')?0:.5});
@@ -89,72 +133,80 @@ export function createRig(kind:RigKind) {
         part(shoulder,'pin',seam,[r*.76,armLength,r*.76],[0,-armLength*.5,0]);
         part(elbow,'round',frame,[r,r,r]);
         part(elbow,'pin',shell,[r,armLength,r],[0,-armLength*.5,0]);
-        const punch=side==='Right' && (kind==='striker'||kind==='hunter');
-        if(kind==='guard'||kind==='shover'){
-          part(hand,'box',kind==='guard'?frame:pad,[w*.45,h*(kind==='guard'?.55:.34),.23]);
-          part(hand,'box',tool,[w*.45,.1,.25]);
-        }else part(hand,'round',punch?tool:frame,punch?[.52,.52,.52]:[r*1.45,r*1.5,r*1.45]);
+        const punch=side==='Right' && kind==='striker';
+        if(kind==='guard'||kind==='shover')continue;
+        part(hand,'round',punch?tool:frame,punch?[.52,.52,.52]:[r*1.45,r*1.5,r*1.45]);
       }
     }
-    if(quad){
-      const back=joint('Back',chest,0,.18*h);
-      part(back,'pin',kind==='spiker'?hazard:rail?frame:pad,[w*.81,h*.12,length*.77]);
-      if(kind==='spiker')for(let i=-1;i<=1;i++)for(const side of [-1,1])
-        part(back,'tip',hazard,[.25,h*.25,.25],[i*w*.24,.12*h,side*.165*length]);
-      if(kind==='stompOnly')part(chest,'pin',frame,[w*.99,h*.29,length*.91]);
-      if(rail)part(back,'box',tool,[w*.38,h*.22,length*.87],[0,.006,0]);
+    if(kind==='turtle'){
+      addSpringPad(joint('Back',root,0,h*.94),joint('SpringPost',root),part,w,h);
+    }else if(kind==='ram'){
+      buildRam(joints,part,w,h,joint);
+    }else if(kind==='press'){
+      buildPress(joints,part,w,h,joint);
+    }else if(kind==='stompOnly'){
+      buildStompOnly(joints,part,w,h,joint);
+    }else if(kind==='fuse'){
+      buildFuse(joints,part,w,h,joint);
+    }else if(kind==='pounce'){
+      buildPounce(joints,part,w,h,joint);
+    }else if(kind==='spiker'){
+      buildSpiker(joints,part,w,h,joint);
+    }else if(rail){
+      buildGrindosaurus(joints,part,w,h,joint);
     }
-    if(kind==='slider'){
-      part(chest,'pin',frame,[w*1.06,h*.36,w*.88],[0,.09*h,0]);
-      part(chest,'pin',hazard,[w*1.08,h*.06,w*.9],[0,-.074*h,0]);
-    }
-  }else if(rig==='turret'){
-    part(root,'pin',frame,[w,.23*h,w],[0,.115*h,0]);
-    const yaw=joint('Turntable',root,0,h*.32);
-    const mount=joint('Trunnion',yaw,0,h*.29);
-    const barrel=joint('Barrel',mount,0,0,w*.26);
-    joint('Muzzle',barrel,0,0,w*.58);
-    part(yaw,'pin',seam,[w*.58,h*.41,w*.58]);
-    part(mount,'round',shell,[w*.96,h*.74,w*.96]);
-    part(barrel,'pin',frame,[w*.38,w*.57,w*.38],[0,0,w*.25],Math.PI/2);
-    part(barrel,'pin',tool,[w*.45,w*.12,w*.45],[0,0,w*.52],Math.PI/2);
-    part(barrel,'pin',hazard,[w*.32,w*.016,w*.32],[0,0,w*.58],Math.PI/2);
-    for(let i=0;i<(kind==='burst'?3:1);i++)
-      part(mount,'box',tool,[w*.085,h*.14,w*.16],[(i-Number(kind==='burst'))*.16*w,h*.31,0]);
-  }else if(rig==='rotor'){
-    const scale=kind==='sweeper'?.82:1;
-    const hub=joint('Hub',root,0,.94*scale);
-    part(root,'pin',frame,[w*.63,h*.84,w*.63],[0,h*.42,0]);
-    part(hub,'round',shell,[w,h*.42,w]);
-    for(let i=0;i<4;i++){
-      const pivot=joint('Pivot'+i,hub);pivot.rotation.y=i*Math.PI/2;
-      const blade=joint('Arm'+i,pivot,0,0,.35*scale);
-      part(blade,'box',hazard,[.26*scale,.22*scale,1.53*scale],[0,0,.765*scale]);
-      part(blade,'box',tool,[.29*scale,.24*scale,.13*scale],[0,0,1.45*scale]);
-    }
-  }else if(rig==='piston'){
-    const shaft=joint('Shaft',root,0,.26*h);
-    const cap=joint('Cap',shaft,0,.47*h);
-    part(root,'pin',kind==='dropper'?hazard:frame,[w,.25*h,w],[0,.125*h,0]);
-    part(shaft,'pin',kind==='burrower'?pad:seam,[w*.59,h*.52,w*.59],[0,h*.19,0]);
-    part(cap,'pin',shell,[w*.98,h*.42,w*.98]);
-    part(cap,'pin',kind==='burrower'?hazard:tool,[w,h*.12,w],[0,.18*h,0]);
-    if(kind==='burrower')for(const k of [-1,0,1])part(cap,'tip',hazard,[.36,.32,.36],[k*.34,.34,0]);
-  }else{
-    const flight=rig==='glider', centre=joint('Centre',root,0,flight?h/2:0);
-    const head=joint('Head',centre,0,0,flight?.23:.57);
-    part(centre,'round',shell,[w*.86,h,flight?.9:1.62]);
-    part(head,'round',frame,[w*.72,h*.67,flight?.54:.79]);
-    part(head,'box',tool,[w*.47,.085,.09],[0,0,flight?.22:.35]);
-    for(const i of [-1,1]){
-      const fin=joint(i===1?'LeftFin':'RightFin',centre,i*w*.32);
-      part(fin,'box',pad,[w*(flight?.55:.24),.087,.44],[w*i*(flight?.25:.1),0,0]);
-    }
-    if(!flight){
-      const tail=joint('Tail',centre,0,0,-.42);
-      part(tail,'round',seam,[.39,.38,.74],[0,0,-.23]);
-      part(joint('TailTip',tail,0,0,-.57),'box',tool,[.118,.56,.37]);
-    }else part(centre,'pin',pad,[.76,.08,.76],[0,.29,0]);
+    if(kind==='hunter')buildHunter(joints,part,w,h,joint);
+    if(kind==='guard')buildGuard(joints,part,w,h,joint);
+    if(kind==='shover')buildShover(joints,part,w,h,joint);
+    if(kind==='slider')buildSlider(joints,part,w,h,joint);
+    if(kind==='shutters')buildShutters(joints,part,w,h,joint);
+    if(kind==='bounder')buildBounder(joints,part,w,h,joint);
+    if(kind==='intercept')buildIntercept(joints,part,w,h,joint);
+    if(kind==='duelist')buildDuelist(joints,part,w,h,joint);
+    if(kind==='runner')buildRunner(joints,part,w,h,joint);
+    if(kind==='orbit')buildOrbit(joints,part,w,h,joint);
+    if(kind==='pursuer')buildPursuer(joints,part,w,h,joint);
+    if(kind==='heavy')buildHeavy(joints,part,w,h,joint);
+  }else if(kind==='seeker'){
+    buildSeeker(joints,part,w,h,joint);
+  }else if(kind==='crossing'){
+    buildCrossing(joints,part,w,h,joint);
+  }else if(kind==='jet'){
+    buildJet(joints,part,w,h,joint);
+  }else if(kind==='antiAir'){
+    buildAntiAir(joints,part,w,h,joint);
+  }else if(kind==='cable'){
+    buildCable(joints,part,w,h,joint);
+  }else if(kind==='clamps'){
+    buildClamps(joints,part,w,h,joint);
+  }else if(kind==='nest'){
+    buildNest(joints,part,w,h,joint);
+  }else if(kind==='disc'){
+    buildDisc(joints,part,w,h,joint);
+  }else if(kind==='sentry'){
+    buildSentry(joints,part,w,h,joint);
+  }else if(kind==='burst'){
+    buildBurst(joints,part,w,h,joint);
+  }else if(kind==='mortar'){
+    buildMortar(joints,part,w,h,joint);
+  }else if(kind==='spinner'){
+    buildSpinner(joints,part,w,h,joint);
+  }else if(kind==='sweeper'){
+    buildSweeper(joints,part,w,h,joint);
+  }else if(kind==='burrower'){
+    buildBurrower(joints,part,w,h,joint);
+  }else if(kind==='dropper'){
+    buildDropper(joints,part,w,h,joint);
+  }else if(kind==='pulse'){
+    buildPulse(joints,part,w,h,joint);
+  }else if(kind==='airlane'){
+    buildAirlane(joints,part,w,h,joint);
+  }else if(kind==='swoop'){
+    buildSwoop(joints,part,w,h,joint);
+  }else if(kind==='leaper'){
+    buildLeaper(joints,part,w,h,joint);
+  }else if(kind==='skimmer'){
+    buildSkimmer(joints,part,w,h,joint);
   }
   const geo=new T.BufferGeometry();
   geo.setIndex(faces);
@@ -169,6 +221,6 @@ export function createRig(kind:RigKind) {
   const skeleton=new T.Skeleton(bones);
   mesh.bind(skeleton);
   // Rotating hands and blades can move outside the initial rest bounds.
-  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(3,h*2));
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(kind==='cable'||kind==='jet'?6.5:kind==='clamps'?4:kind==='nest'?21:3,h*2));
   return {group,body,mesh,skeleton,joints,legs,rig,w,h,hipY,ankleY,boneLength,armLength};
 }
