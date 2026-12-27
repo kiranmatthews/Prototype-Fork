@@ -20563,3 +20563,20 @@ The keyboard trial with six frames of button delay clocked 1:34.13.
 Separate checks covered the lower routes, water respawn, resetting the
 switches and bridge after a death, and keeping a collected crystal for
 the lower ride home. The 52 bonus boxes remain in the separate vault.
+
+## 2026-12-27 — Push off the upper ledge with both hands
+
+**About six minutes from the request to the first playable pass.**
+The rider plants an open palm on each side of his hips as he sits on
+the lip. His shoulders dip, his elbows extend and the fingers lift clear
+before his arms swing back into stride. The hands hold their spots while
+his hips move forward. A separate elasticity profile controls how far his
+shoulders compress and his arms reach.
+
+Both palms planted on all four mill drops in the Ripcord River greybox.
+Position, speed and movement state matched the previous edge drop on all
+6,998 replay frames. Ten approaches covered square and sloping edges,
+including slow and diagonal walks. In MAX/native Chromium, holding the
+stick kept the rider at 1.5 m/s walking and 9 m/s running through touchdown.
+Spawn, checkpoint, pit respawn and finish passed with no console errors.
+The production build and release size check passed.
