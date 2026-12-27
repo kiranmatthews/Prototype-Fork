@@ -54,6 +54,54 @@ export function* runAmbushOpening(r){
  return {crates:p.cratesBroken,deaths:p.totalDeaths,position:p.pos.toArray()};
 }
 
+/** From the crystal court to the downhill turn. Only device samples after
+ * staging. A late press shifts the whole foot pattern by that many ticks. */
+export function* runAmbushCrossing({p,l},{route='steps',late=0,hill=false,retry=false,ollieAt=34.6}={}){
+ const board=route==='board',rail=board||route==='rail',low=board||route==='underpass';
+ const shift=late*.15;
+ // A rolling start can double straight to the net. With less runway
+ // after a checkpoint, take the second ollie from the timber instead.
+ const jump=board?[ollieAt,retry?50.5:43,75.2,115.1,131.2]:[
+  34.6,43,51.4,...(rail?[76]:[76.6,85,93.4]),low?131.2:112.7,
+ ].map(x=>x+shift);
+ const spin=[7.8,16.2,20.4,24.6,70.4,106.3,...(low?[]:[127.4,131.6])].map(x=>x+shift);
+ let jumpUntil=0,spinUntil=0,grinding=0,frames=0,lastX=p.pos.x;
+ const landings=[],launches=[],breaks=[],taps=[];
+ const finishZ=hill?-1854:-1740;
+ while(p.pos.z>finishZ){
+  const {x,z}=p.pos;
+  if(++frames>2500||p.isBailing||p.state==='dead'||p.state==='hang')
+   throw Error('Ambush crossing stopped at '+p.pos.toArray()+' in '+p.state);
+  if(x>=jump[0]){jump.shift();jumpUntil=frames+3;taps.push(frames);}
+  if(x>=spin[0]){spin.shift();spinUntil=frames+3;}
+  const input={moveX:1,moveY:0,jumpHeld:frames<jumpUntil||board&&x<ollieAt,
+   spinHeld:frames<spinUntil,grindHeld:rail&&x>=74&&x<99};
+  if(!board&&z>-1717.5){input.moveX=0;input.moveY=1;}
+  if(p.state==='grind'){
+   const lean=p.balance+p.balanceVel*.12;
+   input.moveX=p.balanceAge<.08||Math.abs(lean)<.05?0:-Math.sign(lean);
+   grinding++;
+  }
+  if(x>=151||z<-1731){
+   const d=-z;
+   const target=d<1786?152:d<1800?153.4:d<1812.4?154.7:d<1835.4?149.3:152;
+   // Countersteer before the board reaches the opposite shoulder.
+   const drift=p.freeSkate&&d>1805?(x-lastX)*14:0;
+   input.moveX=d<1731?0:Math.max(-1,Math.min(1,(target-x-drift)*.7));
+   input.moveY=1;
+   input.spinHeld=[1803.5,1826.6,1843,1849].some(at=>d>=at&&d<at+1.1);
+  }
+  const ground=p.grounded,spring=p.trampolineAir,cargo=p.cratesBroken;
+  lastX=x;
+  yield input;
+  if(!ground&&p.grounded)landings.push(frames);
+  if(!spring&&p.trampolineAir)launches.push(frames);
+  if(p.cratesBroken!==cargo)breaks.push(frames);
+ }
+ return {deaths:p.totalDeaths,crates:p.cratesBroken,checkpoints:l.checkpoints.filter(c=>c.active).length,
+  position:p.pos.toArray(),grinding,taps,landings,launches,breaks};
+}
+
 /** Staged approach, then a normal held-arrow bounce and double across the dock. */
 export function* runAmbushDock(r){
  const c=puzzleControls(r),{p,l}=r,arrow=l.crates.find(b=>b.metalBounce),q=[146.5,-26,-2107];
