@@ -68,6 +68,13 @@ The course has 82 breakable boxes in 23 clusters plus 18 checkpoint boxes. The s
 not count. The original greybox bonus adds 46 for **146 total**. All pickups and times
 stay outside campaign progress.
 
+## Racing for gold
+
+Turn back left at the start to touch the stopwatch. Spin through numbered boxes to freeze
+the clock. Take the right lane out of the comb on the board and brake on the stone for the
+right-hand ferry. Ride the outside of both eddies and keep going right at the eye.
+That line clocked **2:58.02** against a **3:10** gold target.
+
 ## Editing and testing
 
 Edit [the level data](../src/levels/waterfall-climb-greybox.json) directly or export it from
@@ -91,6 +98,7 @@ From the repository root, run `node tools/waterfall-climb-greybox/bot.mjs` with 
 | No options | Direct route from spawn to gate, skipping the crystal |
 | `--all` | All 100 main boxes and the crystal |
 | `--all --board` | The same full route with all three downhill clusters taken on the board |
+| `--trial` | Touch the stopwatch, ride the board down the right lane and beat the gold time |
 | `--bonus` | All 46 boxes and the return gate in the separate room |
 | `--from=11 --to=12 --board` | Board carve into the right lane, dismount and ferries. Add `--all` for the cargo lane. |
 | `--keys --high --clock=1.4` | Digital directions, a held fountain chain and a different starting phase |

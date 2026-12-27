@@ -8,10 +8,12 @@ import { inputs } from './line.mjs';
 const args = process.argv.slice(2);
 const number = (name, fallback) => Number(args.find(a => a.startsWith('--' + name + '='))?.split('=')[1] ?? fallback);
 const from = number('from', 1), to = number('to', 19), late = number('late', 0), clock = number('clock', 0);
-const all = args.includes('--all'), bonus = args.includes('--bonus'), board = args.includes('--board');
+const all = args.includes('--all'), bonus = args.includes('--bonus'), trial = args.includes('--trial');
+const board = trial || args.includes('--board');
 const keys = args.includes('--keys'), high = args.includes('--high'), trace = args.includes('--trace');
 assert(Number.isInteger(from) && Number.isInteger(to) && from >= 1 && from <= to && to <= 19);
 assert(Number.isFinite(clock) && Number.isInteger(late) && late >= -4 && late <= 5);
+if (trial) assert(!bonus && !all && from === 1 && to === 19, 'Use --trial for a full race from spawn');
 const id = 'waterfall-climb-greybox';
 
 // The runner's DOM stub deliberately gives every model request an empty 404.
@@ -67,6 +69,15 @@ await withBlockworksRuntime(async r => {
     r.stepFor(20);
     assert.ok(p.grounded, 'Unsupported start');
   }
+  if (trial) {
+    // Run back to the stopwatch. The game swaps in the numbered boxes and
+    // removes the bonus and checkpoints when the player touches it.
+    const target = l.clockPickup.box.getCenter(new r.THREE.Vector3());
+    for (let i = 0; i < 120 && !p.ttActive; i++) {
+      r.tick({ moveX: target.x - p.pos.x, moveY: p.pos.z - target.z });
+    }
+    assert.ok(p.ttActive && l.timeTrial, 'Missed the stopwatch');
+  }
   const samples = bonus ? runWaterfallBonus(r) : inputs(p, l, { from, all, board, keys, high, late, mark });
   const cargo = () => p.cratesBroken - l.checkpoints.filter(cp => cp.active).length;
   let mounted = false, boardBoxes = 0;
@@ -81,6 +92,7 @@ await withBlockworksRuntime(async r => {
     }
     if (trace && r.frame % 10 === 0) log(position(), pose.state, pose.ground, p.cratesBroken);
     assert.ok(!pose.bailing && pose.state !== 'dead' && pose.state !== 'gameover', 'Lost at ' + position());
+    if (trial) assert.ok(p.ttActive || pose.state === 'finished', 'Lost the time trial');
   }
   if (board && !bonus && from <= 11 && to >= 11) {
     assert.ok(mounted, 'Missed the board descent');
@@ -95,7 +107,10 @@ await withBlockworksRuntime(async r => {
     if (bonus || (from === 1 && all)) assert.equal(p.cratesBroken, total, 'Missed a box');
     if (!bonus && from <= 16) assert.equal(p.hasCrystal, all, 'Check the crystal detour');
   }
-  log('PASS', source.name, p.cratesBroken + '/' + total, 'boxes', p.hasCrystal ? 'and crystal' : '');
+  if (trial) {
+    assert.ok(p.ttTime > 0 && p.ttTime <= l.medalTimes.gold, 'Missed gold at ' + p.ttTime.toFixed(2));
+    log('PASS', source.name, 'gold in', p.ttTime.toFixed(2), 'seconds');
+  } else log('PASS', source.name, p.cratesBroken + '/' + total, 'boxes', p.hasCrystal ? 'and crystal' : '');
 }, {
   modulePath: '/src/levels/waterfall-climb-greybox.ts',
   levelId: bonus ? 'bonus-' + id : id,
