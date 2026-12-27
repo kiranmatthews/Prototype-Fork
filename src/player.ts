@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyTeeterReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -1095,6 +1095,8 @@ const CRAWL_AXIS_Y = new THREE.Vector3();
 const CRAWL_AXIS_Z = new THREE.Vector3();
 /** A seam narrower than this (m) is a crack, stepped over: no foot or board fits down it. */
 const CRACK = .2;
+// A lower floor within a body length can take the next stride.
+const STRIDE_DROP_HEIGHT = 2;
 const TEETER_PUSH_SECONDS = .25;
 const TEETER_PUSH_INPUT = .35;
 const TEETER_SOLE_CLEARANCE = .006;
@@ -1547,7 +1549,7 @@ const TAKE_START_FIELDS: readonly string[] = [
   'keyedHoldKind', 'keyedHoldTime', 'keyedEntering', 'keyedStanding', 'keyedSeatFrom', 'keyedSeatCarry', 'keyedSoleMarks',
   'keyedSoleHold', 'keyedLegTurns', 'keyedLegsHeld', 'keyedLegsFreeT', 'keyedSeatHold', 'keyedSkidTake', 'keyedSkidWay',
   'keyedSkidWayWorld', 'keyedSkidUnit', 'keyedSkidSeconds', 'keyedSkidSeatT', 'keyedSkidDusty', 'keyedSoleFit',
-  'keyedSoleFitWas', 'keyedSeatHeld', 'stickySoleFit', 'stickyEntryLean', 'stickyPeel', 'stickyPeelTime',
+  'keyedSoleFitWas', 'keyedSeatHeld', 'dropSoleFit', 'stickySoleFit', 'stickyEntryLean', 'stickyPeel', 'stickyPeelTime',
   'stickyJumpSeat', 'stickyJumpTime',
   // on-foot seating (the serials start over with the animation runtime's: CharacterAnimationRuntime.restartForTake)
   'lowPoseCarry', 'lowPoseCarrySerial', 'lowPoseGathering', 'footSeatDrop', 'footSeatSerial', 'footSeatFrom',
@@ -2087,6 +2089,7 @@ export class Player {
   private footSeatStanding: number | null = null;
   private footSeatSlack = 0;
   private keyedSoleFit = false;
+  private dropSoleFit = 0;
   private stickySoleFit: number | null = null;
   private stickyEntryLean = 0;
   private stickyPeelTime = -1;
@@ -3346,6 +3349,7 @@ export class Player {
   private grindLatched = false;
   private respawnTimer = 0;
   private gameOverPending = false; // latched when this death began at zero lives
+  private strideDrop: { top: number; floor: GroundHit } | null = null;
   private coyoteTimer = 0; // jump grace after running off a ledge
   private coyoteReleaseT = 0; // an on-time coyote press may finish after edge grace expires
   private coyotePressOpenThisStep = false; // preserve the final pre-decrement grace tick
@@ -4413,6 +4417,7 @@ export class Player {
           swimSlamAge: this.swimming ? this.swimSlamAge : -1,
           airAge: this.airborneT,
           teeterCatch: this.teeterCaught ? 1 : 0,
+          strideDrop: this.strideDrop ? (this.strideDrop.top - this.pos.y) / (this.strideDrop.top - this.strideDrop.floor.y) : -1,
           ropeHop: this.tightropeJumpRail && this.state === 'air' ? 1 : 0,
           starAge: this.starTimer > 0 && !this.slideJumpAir ? .6 - this.starTimer : -1,
           pancakeSlamTail:this.slamTailT,
@@ -5224,8 +5229,9 @@ export class Player {
   /** A keyed clip that stands on its soles while he is still moving (the skid
    * out of a run, a planted jump charge) asks for the floor fit whole: its
    * lower sole on the floor, whichever way that moves him, at any speed. */
-  setKeyedSoleFit(active: boolean, stickyWeight: number | null = null): void {
+  setKeyedSoleFit(active: boolean, stickyWeight: number | null = null, dropWeight = 0): void {
     this.keyedSoleFit = active;
+    this.dropSoleFit = dropWeight;
     if (this.stickySoleFit !== null && stickyWeight === null && !this.grounded && this.animationClipHint === 'player.jump') {
       this.stickyJumpSeat = this.footSeatApplied;
       this.stickyJumpTime = 0;
@@ -8589,6 +8595,7 @@ export class Player {
     this.coyotePressOpenThisStep = this.coyoteTimer > 0;
     this.coyoteReleaseOpenThisStep = this.coyoteReleaseT > 0;
     this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    if (this.coyoteTimer === 0 || this.isBailing || this.airSpinGlideActive) this.strideDrop = null;
     this.coyoteReleaseT = this.grounded
       ? 0
       : Math.max(0, this.coyoteReleaseT - dt);
@@ -10258,6 +10265,7 @@ export class Player {
   }
 
   private clearCoyoteJumpWindow(): void {
+    this.strideDrop = null;
     this.coyoteTimer = 0;
     this.coyoteReleaseT = 0;
     this.coyotePressOpenThisStep = false;
@@ -11851,6 +11859,77 @@ export class Player {
     return true;
   }
 
+  private advanceWalkRamp(dt: number): void {
+    this.walkRamp = TUNING.walkRampTime > 0 ? Math.min(1, this.walkRamp + dt / TUNING.walkRampTime) : 1;
+  }
+
+  private targetWalk(input: Input, footSpeed: number, runScale: number, planted: boolean): void {
+    // Map the combined stick and ramp once, before steering and collision.
+    // Preserve direction and cap rounded digital diagonals at full run.
+    let scale = runScale;
+    if (this.useGroundStride) {
+      const magnitude = Math.hypot(input.moveX, input.moveY);
+      if (magnitude > 0) scale = groundSpeedForGait(Math.min(1, magnitude) * runScale) / magnitude;
+    }
+    const targetForward = planted ? 0 : input.moveY * footSpeed * scale;
+    const targetLateral = planted ? 0 : input.moveX * footSpeed * scale;
+    this.walkTarget
+      .copy(this.axisF)
+      .multiplyScalar(targetForward)
+      .addScaledVector(this.axisL, targetLateral);
+  }
+
+  /** A short fall continues the same acceleration, turn and release as a level stride. */
+  private steerWalk(dt: number, walkDir: boolean): void {
+    if (!walkDir) {
+      this.walkTurnaround = false;
+      this.walkIntent.set(0, 0, 0);
+      const speed = this.walkVelocity.length();
+      const maxChange =
+        TUNING.walkSlowdownTime > 0
+          ? (TUNING.walkSpeed * dt) / TUNING.walkSlowdownTime
+          : speed;
+      if (speed <= maxChange || speed <= 1e-6) this.walkVelocity.set(0, 0, 0);
+      else this.walkVelocity.multiplyScalar((speed - maxChange) / speed);
+      if (TUNING.walkSpeed > 0) {
+        // Pressing again during the coast must resume at the carried pace.
+        const coast = this.walkRampForSpeed(this.walkVelocity.length());
+        this.walkRamp = this.useGroundStride ? coast : Math.min(this.walkRamp, coast);
+      }
+    } else {
+      const previousSpeed = this.walkVelocity.length();
+      const targetSpeed = this.walkTarget.length();
+      const startsTurnaround =
+        TUNING.walkSlowdownTime > 0 &&
+        previousSpeed >= TUNING.walkSpeed * 0.5 &&
+        targetSpeed >= TUNING.walkSpeed * 0.5 &&
+        this.walkVelocity.dot(this.walkTarget) / Math.max(previousSpeed * targetSpeed, 1e-6) < 0.95;
+      if ((this.walkTurnaround || startsTurnaround) && targetSpeed > 1e-6) {
+        this.walkTurnaround = true;
+        this.walkIntent.copy(this.walkTarget).multiplyScalar(1 / targetSpeed);
+        const dx = this.walkTarget.x - this.walkVelocity.x;
+        const dz = this.walkTarget.z - this.walkVelocity.z;
+        const delta = Math.hypot(dx, dz);
+        const maxChange =
+          TUNING.walkSlowdownTime > 0
+            ? (2 * TUNING.walkSpeed * dt) / TUNING.walkSlowdownTime
+            : delta;
+        if (delta <= maxChange || delta <= 1e-6) {
+          this.walkVelocity.copy(this.walkTarget);
+          this.walkTurnaround = false;
+          this.walkIntent.set(0, 0, 0);
+        } else {
+          this.walkVelocity.x += (dx / delta) * maxChange;
+          this.walkVelocity.z += (dz / delta) * maxChange;
+        }
+      } else {
+        this.walkVelocity.copy(this.walkTarget);
+        this.walkTurnaround = false;
+        this.walkIntent.set(0, 0, 0);
+      }
+    }
+  }
+
   private stepRide(dt: number, input: Input, level: Level, atBrink: 'contact' | 'warning' | null): void {
     this.parkBraking = false;
     this.pushClimbing = false;
@@ -12264,9 +12343,7 @@ export class Player {
         this.brinkPressure(input) > TEETER_PUSH_INPUT) this.walkRamp = 0;
     if (this.freeSkate || this.crawling || slamFlat || this.slideTimer > 0) this.walkRamp = 0;
     else if (this.directFootStudy && !this.onFootJumpStudy?.nativeLocomotion && !slickWalk) this.walkRamp = walkDir ? 1 : 0;
-    else if (walkDir && TUNING.walkRampTime > 0)
-      this.walkRamp = Math.min(1, this.walkRamp + dt / TUNING.walkRampTime);
-    else if (walkDir) this.walkRamp = 1;
+    else if (walkDir) this.advanceWalkRamp(dt);
     // Rain keeps the ordinary run envelope through brief key/stick releases,
     // so pressing the opposite direction can immediately commit a run pivot.
     // Ice retains its own fresh-push envelope and scrabbling presentation.
@@ -12352,19 +12429,7 @@ export class Player {
       // A planted charge remains pinned exactly as before.
       const planted = this.charging && this.chargePlanted;
       const footSpeed = this.directFootStudy && !this.onFootJumpStudy?.nativeLocomotion ? this.onFootJumpStudy?.runSpeed ?? TUNING.walkSpeed : TUNING.walkSpeed;
-      // Map the combined stick and ramp once, before steering and collision.
-      // Preserve direction and cap rounded digital diagonals at full run.
-      let scale = runScale;
-      if (walkDir && this.useGroundStride) {
-        const magnitude = Math.hypot(input.moveX, input.moveY);
-        scale = groundSpeedForGait(Math.min(1, magnitude) * runScale) / magnitude;
-      }
-      const targetForward = planted ? 0 : input.moveY * footSpeed * scale;
-      const targetLateral = planted ? 0 : input.moveX * footSpeed * scale;
-      this.walkTarget
-        .copy(this.axisF)
-        .multiplyScalar(targetForward)
-        .addScaledVector(this.axisL, targetLateral);
+      this.targetWalk(input, footSpeed, runScale, planted);
 
       if (this.boardRunCarry && !planted) {
         // Keep the exact impact velocity, then give the ordinary foot target
@@ -12404,53 +12469,7 @@ export class Player {
         const thrust = jakFootThrust(this.walkVelocity.length(), this.walkTarget.length(), input.moveY, false);
         this.walkVelocity.lerp(this.walkTarget, Math.min(1, thrust * dt / Math.max(1e-8, delta)));
         this.walkTurnaround = false; this.walkIntent.set(0, 0, 0);
-      } else if (!walkDir) {
-        this.walkTurnaround = false;
-        this.walkIntent.set(0, 0, 0);
-        const speed = this.walkVelocity.length();
-        const maxChange =
-          TUNING.walkSlowdownTime > 0
-            ? (TUNING.walkSpeed * dt) / TUNING.walkSlowdownTime
-            : speed;
-        if (speed <= maxChange || speed <= 1e-6) this.walkVelocity.set(0, 0, 0);
-        else this.walkVelocity.multiplyScalar((speed - maxChange) / speed);
-        if (TUNING.walkSpeed > 0) {
-          // Pressing again during the coast must resume at the carried pace.
-          const coast = this.walkRampForSpeed(this.walkVelocity.length());
-          this.walkRamp = this.useGroundStride ? coast : Math.min(this.walkRamp, coast);
-        }
-      } else {
-        const previousSpeed = this.walkVelocity.length();
-        const targetSpeed = this.walkTarget.length();
-        const startsTurnaround =
-          TUNING.walkSlowdownTime > 0 &&
-          previousSpeed >= TUNING.walkSpeed * 0.5 &&
-          targetSpeed >= TUNING.walkSpeed * 0.5 &&
-          this.walkVelocity.dot(this.walkTarget) / Math.max(previousSpeed * targetSpeed, 1e-6) < 0.95;
-        if ((this.walkTurnaround || startsTurnaround) && targetSpeed > 1e-6) {
-          this.walkTurnaround = true;
-          this.walkIntent.copy(this.walkTarget).multiplyScalar(1 / targetSpeed);
-          const dx = this.walkTarget.x - this.walkVelocity.x;
-          const dz = this.walkTarget.z - this.walkVelocity.z;
-          const delta = Math.hypot(dx, dz);
-          const maxChange =
-            TUNING.walkSlowdownTime > 0
-              ? (2 * TUNING.walkSpeed * dt) / TUNING.walkSlowdownTime
-              : delta;
-          if (delta <= maxChange || delta <= 1e-6) {
-            this.walkVelocity.copy(this.walkTarget);
-            this.walkTurnaround = false;
-            this.walkIntent.set(0, 0, 0);
-          } else {
-            this.walkVelocity.x += (dx / delta) * maxChange;
-            this.walkVelocity.z += (dz / delta) * maxChange;
-          }
-        } else {
-          this.walkVelocity.copy(this.walkTarget);
-          this.walkTurnaround = false;
-          this.walkIntent.set(0, 0, 0);
-        }
-      }
+      } else this.steerWalk(dt, walkDir);
       // Authored tilted slicks accelerate the existing physical walk vector.
       // Keep the earned slide on foot; deliberate hold-to-mount still works.
       if (slickWalk && !planted && this.groundHit?.slipGravity) {
@@ -13350,10 +13369,6 @@ export class Player {
       previousNormalY > .9 &&
       hit?.vert === true && hit.normal.y < .5;
     // (and a rider who came over a side-on pipe's lip flat out is not reached for at all: he has left it, in the air)
-    // On foot on a compound closed solid mesh, keep step-down ground follow within
-    // walkable stair/slope range (0.56 m) so stepping off any box, bench, or ledge
-    // taller than a step detaches naturally into air instead of snapping down across
-    // a 1+ m drop on the same mesh (while preserving legacy platform/ramp downWindow).
     // Let the wheels roll into an air off a metal lid. The regular 1.4 m
     // ground snap would put the board back at floor height in one frame.
     const leavingMetal = this.freeSkate && previousGroundHit?.crate && metalCrate(previousGroundHit.crate);
@@ -13366,6 +13381,23 @@ export class Player {
       leavingMetal || leavingMeshRim || leavingAuthoredVertDeck || this.dropInFlewOff ? .25 : steepHit ? TUNING.wallStick : 1.4;
     let downWindow = !this.freeSkate && !steepHit && previousGroundHit?.mesh?.userData.solidSides
       ? Math.min(baseDownWindow, FOOT_STEP) : baseDownWindow;
+    // A downward step must be walkable in the other direction too. Keep the
+    // wider follow for a real flight of stairs below, and the tighter mesh rims.
+    const walking = !legacyFootDropReplay() && onFoot && this.grounded && previousGroundHit &&
+      !this.crawling && !this.sliding && !slamFlat && !footSlip && !previousGroundHit.vert && !previousGroundHit.halfpipe;
+    let lower = hit;
+    if (walking && hit && !hit.vert && !hit.halfpipe && hit.y < this.pos.y) {
+      downWindow = Math.min(downWindow, FOOT_STEP);
+      // A short, steep back face can fall away in slices smaller than a
+      // step (the stone in Ripcord's mill). Look a shoe ahead on entry.
+      if (hit.normal.y < TUNING.footGrip && previousGroundHit.normal.y >= CONST.steepSnapNormal) {
+        const dx = this.pos.x - stepFromX, dz = this.pos.z - stepFromZ, travel = Math.hypot(dx, dz);
+        if (travel > 1e-5) {
+          lower = this.queryGround(level, dx * .35 / travel, dz * .35 / travel, this.pos.y + FOOT_STEP);
+          if (!lower || lower.y < this.pos.y - FOOT_STEP) downWindow = 0;
+        }
+      }
+    }
     if (!legacyGeometryReplay() && hit && !this.freeSkate && !this.isBailing && (!this.crawling || !legacyStepReplay()) &&
         previousNormalY > .94 && hit.normal.y > .94 && !hit.vert && !previousGroundHit?.vert &&
         this.pos.y - hit.y > downWindow && this.pos.y - hit.y <= STAIR_RISE &&
@@ -13550,6 +13582,10 @@ export class Player {
       if (!this.freeSkate && !legacyTeeterReplay()) {
         this.teeterDirection.set(this.pos.x - stepFromX, 0, this.pos.z - stepFromZ).normalize();
       }
+      this.strideDrop = walking && lower && lower.normal.y >= TUNING.footGrip && !lower.lethal && !lower.outOfBounds &&
+        !lower.vert && !lower.halfpipe && this.useGroundStride &&
+        this.pos.y - lower.y > FOOT_STEP && this.pos.y - lower.y <= STRIDE_DROP_HEIGHT && this.walkVelocity.lengthSq() > 0
+        ? {top: this.pos.y, floor: lower} : null;
       this.teeterPushT = 0;
       this.state = 'air';
       this.grounded = false;
@@ -14213,6 +14249,9 @@ export class Player {
             ? TUNING.rampFallGravity // ramp/downhill launch: ballistic fall, THPS-style
             : TUNING.boardFallGravity
           : TUNING.fallGravity;
+    // A step into air starts from rest. Ease the drop between the two
+    // foot gravities, without softening a jump's fast downward arc.
+    if (this.strideDrop && !board && verticalSpeed <= 0) flatG = Math.sqrt(TUNING.riseGravity * TUNING.fallGravity);
     // Ease short springs through the apex. Switching from 33 to 119 at
     // zero vertical speed made the downward half look like a slam.
     if (verticalSpeed <= 0 && this.springTiming.rounding > 0) {
@@ -14754,7 +14793,14 @@ export class Player {
           diag = input.moveX !== 0 && input.moveY !== 0 ? Math.SQRT1_2 : 1;
         else diag = 1 / Math.max(1, Math.hypot(input.moveX, input.moveY));
       }
-      if (footAir) {
+      const carryStride = footAir && this.strideDrop !== null && !this.airSpinGlideActive;
+      if (carryStride) {
+        const moving = input.moveX !== 0 || input.moveY !== 0;
+        if (moving) this.advanceWalkRamp(dt);
+        this.targetWalk(input, TUNING.walkSpeed, this.walkRamp, false);
+        this.steerWalk(dt, moving);
+        this.speed = this.walkVelocity.dot(this.axisF);
+      } else if (footAir) {
         // On-foot air control is DIRECT DRIVE like the walk: zero inertia, so
         // precision hops (bouncy crates!) never drift. After a double jump the
         // same direct authority follows the editable traversal retention.
@@ -14802,7 +14848,7 @@ export class Player {
       // Every spring allows a sidestep on the board. Only tall arcs need
       // the extra lateral speed and braking authority.
       // Neutral input adds no drift and leaves carried forward speed intact.
-      if (study || footAir && this.releasedLadder && ladderReachEnabled()) {
+      if (carryStride || study || footAir && this.releasedLadder && ladderReachEnabled()) {
         this.pos.addScaledVector(this.axisL, this.walkVelocity.dot(this.axisL) * travelDt);
       } else if ((footAir || (springAir && (!legacyTrampolineReplay() || springControl > 0))) && Math.abs(input.moveX) > 0.05) {
         this.pos.addScaledVector(
@@ -14987,6 +15033,15 @@ export class Player {
           this.pos.y <= reachable.y + 0.05 &&
           (this.prevPos.y >= reachable.y - 0.05 || this.pos.y >= reachable.y - landGive);
       }
+    }
+    // A slow walk can brush the back of the obstacle on the way down.
+    // Respect the face but don't plant on it and get a burst of slip speed.
+    if (landNow && hit && this.strideDrop && !hit.vert && !hit.lethal && !hit.outOfBounds &&
+        hit.normal.y < TUNING.footGrip && hit.y > this.strideDrop.floor.y && hit.y < this.prevPos.y &&
+        this.walkVelocity.dot(hit.normal) > 0) {
+      this.pos.y = Math.max(this.pos.y, hit.y);
+      this.vVel = (this.pos.y - this.prevPos.y) / dt;
+      landNow = false;
     }
     // ON FOOT, the steep of a vert is nowhere to land. A body that flies into it (a jump at the
     // wall, a drop from its lip) takes the lip if the lip is there to take, and otherwise goes
@@ -33359,6 +33414,9 @@ export class Player {
         this.stickyJumpTime += dt;
       }
     }
+    // Release the planted shoe with the outgoing stride. Removing its
+    // floor fit all at once would pop a slow walker up at the lip.
+    if (this.strideDrop) apply = Math.min(this.footSeatDrop * Math.exp(-dt / .065), fit ?? Infinity);
     this.footSeatDrop = apply;
     const kept = 1 - Math.max(this.keyedSeatHold, ...this.slideSoleHold), applied = apply * kept + this.keyedSeatCarry;
     this.footSeatApplied = applied;
@@ -33379,12 +33437,13 @@ export class Player {
    * stands on its soles. */
   private onFootSeatDrop(): number | null {
     const rg = this.riderG;
-    if (!rg?.parent || this.proceduralFootwear.length !== 2 || !this.grounded || this.freeSkate ||
+    const floor = this.dropSoleFit > 0 ? this.strideDrop?.floor : null;
+    if (!rg?.parent || this.proceduralFootwear.length !== 2 || (!this.grounded && !floor) || this.freeSkate ||
         this.tightropePose > 0.01) return null;
     const hint = this.animationClipHint;
     // (a slope glide and both ice gaits keep both shoes on the surface: they are seated on it both ways, at full weight)
     const slopeGlide = hint === SLOPE_SLIDE_CLIP_ID || hint === ICE_WALK_CLIP_ID || hint === ICE_GLIDE_CLIP_ID || hint === STICKY_WALK_CLIP_ID;
-    if (hint !== 'player.idle' && hint !== 'player.run' && hint !== JUMP_CHARGE_CLIP_ID && !slopeGlide) return null;
+    if (!floor && hint !== 'player.idle' && hint !== 'player.run' && hint !== JUMP_CHARGE_CLIP_ID && !slopeGlide) return null;
     // At a goo seam the surface changes before the supporting shoe does.
     // Ease the fit with the actual stride, leaving the running flight free.
     const walkWeight = this.stickySoleFit ?? (hint === 'player.idle' || hint === JUMP_CHARGE_CLIP_ID || slopeGlide ? 1 :
@@ -33398,9 +33457,9 @@ export class Player {
     // blends into the native idle. Keep its floor correction through that mix.
     const directContact = this.directFootStudy &&
       (hint === 'player.idle' || this.authoredClip(hint)?.metadata?.jakDirect);
-    if (weight <= 0.002 && !directContact && !this.keyedSoleFit) return null;
+    if (weight <= 0.002 && !directContact && !this.keyedSoleFit && !floor) return null;
 
-    const normal = this.rideNormal.y >= 0.5 ? this.rideNormal : THREE.Object3D.DEFAULT_UP;
+    const normal = floor?.normal ?? (this.rideNormal.y >= 0.5 ? this.rideNormal : THREE.Object3D.DEFAULT_UP);
     if (normal.y < 0.1) return null;
     let clearance = Infinity;
     // The rounded outsole's lowest vertex changes as a foot rolls. Read its
@@ -33419,6 +33478,7 @@ export class Player {
       }
     }
     if (!Number.isFinite(clearance)) return null;
+    if (floor) return clearance + this.pos.y - floor.y - .006;
 
     // The first dry stride has an airborne beat too. Fit the shoe through
     // the push-off but never chase the rising heel up into the heel flick.
@@ -35109,6 +35169,7 @@ export class Player {
     // grace right after rolling off — the visual cue that a jump still saves you.
     const edgeGrace =
       this.state === 'air' &&
+      !this.strideDrop &&
       this.coyoteTimer > 0 &&
       this.vVel <= 0 &&
       !this.isBailing &&
@@ -37642,6 +37703,9 @@ export class Player {
     if (tightropeSample && this.tightropePose > 0 && this.grounded)
       this.plantTightropeFeet(this.tightropePose, tightropeSample);
     this.presentJakSlide(dt);
+    const dropFloor = this.strideDrop?.floor ?? this.groundHit;
+    if (this.dropSoleFit > 0 && dropFloor && dropFloor.normal.y >= CONST.steepSnapNormal)
+      this.skimSoles(dropFloor, [this.dropSoleFit, this.dropSoleFit]);
     this.advanceKeyedSoles(dt);
     this.footSeatSeconds = dt > 0 ? dt : 0;
     const stepWeight = onFootTeeter && teeterFree && this.brinkSupported && this.teeterPose < 1 &&

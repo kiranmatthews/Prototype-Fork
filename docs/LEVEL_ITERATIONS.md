@@ -20376,3 +20376,24 @@ skating, ladders, all three Low Road routes and enemy encounters. MAX/native
 Chromium travelled from the vortex through Ember Court to Enemy Lab via
 the level picker, including a spring bounce, a hit, checkpoint, pit respawn
 and finish. The production build passed the hosting size check.
+
+## 2026-12-27 — Walking and running off the mill stone
+
+**About 21 minutes from the report to the first playable landing.** The
+Ripcord River greybox replay crosses the same 0.88 m drop four times. The
+stone's steep back used to pull the player down by as much as 0.53 m in
+one tick. He now falls for ten ticks, touches down on his hip and gets his
+feet back under him as he moves. The pose uses the slide's keyed hip and
+leg motion without starting a slide.
+
+On foot, a drop greater than a normal step and up to 2 m deep carries
+the current stride, including steering, acceleration and coasting. Real
+stairs keep their existing support rules. All 6,998 replay frames matched
+the original horizontal position and speed with the new rules. Replaying
+the original version 13 file also matched the previous vertical path.
+
+The focused checks covered slow analog input, running, a midair turn,
+jumping during edge grace, ordinary steps, stairs, boards and banks.
+The production build passed the hosting size check. At MAX/native the
+mill replay showed the walk and run folding into the landing, with the
+shoes clearing the floor as the next stride took over.
