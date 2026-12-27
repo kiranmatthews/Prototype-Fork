@@ -19,7 +19,7 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   const { hookRung } = await load('animation/ladderCatch');
   const { Replayer, Recorder, isReplayFile } = await load('replay');
   const { legacyLadderReplay, ladderReachEnabled } = await load('boardRulesPolicy');
-  const { legacySupportReplay } = await load('footMovementPolicy');
+  const { GEOMETRY_POLICY, legacySupportReplay, legacyTeeterReplay } = await load('footMovementPolicy');
   const { LADDERS } = await load('levels/side-pipe-lab');
   const { fixedStep: dt } = CONST;
   const up = { moveY: 1 }, down = { moveY: -1 }, left = { moveX: -1 }, right = { moveX: 1 };
@@ -170,13 +170,17 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
   recorder.start('side-pipe-lab');
   recorder.record(makeInput(up));
   const file = recorder.export();
-  assert.ok(isReplayFile(file) && file.ladderPolicy === 2 && file.geometryPolicy === 10);
+  assert.ok(isReplayFile(file));
+  assert.equal(file.ladderPolicy, 2);
+  assert.equal(file.geometryPolicy, GEOMETRY_POLICY);
   assert.equal(isReplayFile({ ...file, ladderPolicy: 3 }), false);
-  const original = { ...file, ladderPolicy: 1 };
+  // The original rigging recordings predate the new edge saves.
+  const original = { ...file, ladderPolicy: 1, geometryPolicy: 10 };
   assert.ok(isReplayFile(original));
   player.begin(original);
   try {
     assert.ok(!legacyLadderReplay() && !ladderReachEnabled(), 'existing rigging recordings keep their spin input');
+    assert.ok(!legacySupportReplay() && legacyTeeterReplay(), 'version 10 keeps its support and edge rules');
     assert.equal(catchAt(.92, 1.4, from.z)?.entry, 'save');
   } finally { player.end(); }
   player.begin({ ...file, ladderPolicy: undefined, geometryPolicy: 9 });
@@ -184,7 +188,7 @@ await withSkateRuntime(async ({ server, scene, Level, player: p, level: stock, C
     assert.ok(legacyLadderReplay() && legacySupportReplay());
     assert.equal(catchAt(.92, 1.4, from.z), null, 'old takes preserve their misses');
   } finally { player.end(); }
-  assert.ok(ladderReachEnabled() && !legacyLadderReplay() && !legacySupportReplay());
+  assert.ok(ladderReachEnabled() && !legacyLadderReplay() && !legacySupportReplay() && !legacyTeeterReplay());
 
   // Enter the real forward practice bay down the centre and steer to
   // either rail. A digital stick all the way out must still find a hold.

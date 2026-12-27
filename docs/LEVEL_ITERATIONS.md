@@ -20359,3 +20359,20 @@ air rescues, swimming and six moving rail start times. The 645 m route
 also passes with every enemy alive. The MAX/native Chromium run verified
 both spring forms, protection, damage, respawns, checkpoint and finish
 on the production build. No layout or movement tuning changed.
+
+## 2026-12-27 — Prototype Fork release coordination
+
+**About 12 minutes from the request to a playable production build.**
+The 62 remote heads included one detached line of development. Low Road
+at `ba187bf7a` matched the published `ca3580704` file for file. Merge
+`6a4b1576a` preserves the original commits and the exact file tree of
+`3048f20f3`, including the newer asset loader and both journal entries
+from the title and movement study.
+
+The ladder test now checks new recordings against the current geometry
+version and verifies the previous support and edge rules on old takes.
+The 13 focused checks covered title timing, fire, the vortex, edge saves,
+skating, ladders, all three Low Road routes and enemy encounters. MAX/native
+Chromium travelled from the vortex through Ember Court to Enemy Lab via
+the level picker, including a spring bounce, a hit, checkpoint, pit respawn
+and finish. The production build passed the hosting size check.
