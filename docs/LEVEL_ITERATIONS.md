@@ -20506,3 +20506,30 @@ ollies from the checkpoint landed at 20.8–21.1 m/s without climbing. The
 next checkpoint catches the rider coming down from the net, even after a
 late second ollie. The access test checks the camera against actual landings
 and plays through missed jumps and retries on foot and on the board.
+
+## 2026-12-27 — Enemy Lab, 43 practice starts
+
+The first 15 encounters were playable locally 1 h 16 min after the brief.
+The complete route was playable in simulation at 3 h 35 min. The first
+MAX/native browser pass across all 43 starts finished at 4 h 02 min.
+
+The wharf pairs 42 enemy behaviours with a separate moving grind rail.
+A straight shot lets the player pick a side once. A returning shot asks
+them to check the lane again on the way back. Other stops teach approach
+angle, changing height, breaking sight, baiting a committed attack and
+controlling where a shove will land you. The [encounter guide](ENEMY_ENCOUNTERS.md)
+links every start to its practice run and frame-by-frame motion inspector.
+
+The bottom panel follows the active threat, shows its current opening and
+changes the suggested moves when you mount the board. Press **M** and
+open **MENU** to select or retry a single encounter. **K** and **L** move
+between checkpoints. The mobile spring checks the path of both feet and
+pad before applying side damage. Two centimetres of overlap on a descending
+edge landing count, including after the spring becomes a reusable pad.
+
+Checked every role, mixed encounters, a continuous route to the gate without
+a takedown, checkpoint and fall retries, and the panel on desktop and touch
+screens. Pier Pressure and Uga Ambush also passed their route checks. The
+procedural bodies are weighted for later skinning. Reopened all 43 bind
+poses and their example takes in Blender and compared 42,307 surface points
+against the game across 11,075 frames.

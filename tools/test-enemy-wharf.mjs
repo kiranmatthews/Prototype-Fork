@@ -140,6 +140,30 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     }
     const view=(k,state,overrides={})=>describeEncounter({...enemy(k),asleep:false,state,...overrides});
     assert.ok(view('burrower','erupt',{touchHurt:true}).hot);
+    assert.ok(view('bounder','vault').hot);
+    assert.match(view('seeker','track',{spinKill:false}).hint,/6 m/);
+    // Prioritise a patrol in the player's path over a distant warning,
+    // then restore the warning once the player has cleared the patrol.
+    const patrol={...enemy('grunt'),alive:true,asleep:false,touchHurt:true};
+    const {x,z}=patrol.group.position;
+    const center=patrol.group.position.clone();
+    patrol.mind={...patrol.mind,contactBox:patrol.box.clone().setFromCenterAndSize(center,center.clone().set(1,1,1))};
+    const distant={...gun,alive:true,asleep:false,state:'charge',group:{position:{x,z:z-3.5}},
+      mind:{...gun.mind,warning:1},touchHurt:false};
+    const opposing={enemies:[distant,patrol],grindosauri:[],projectiles:[]};
+    assert.equal(wharfOpponent(opposing,z,x,distant),patrol);
+    assert.equal(wharfOpponent(opposing,z-2,x,patrol),distant);
+    const board=(k,state)=>describeEncounter({...enemy(k),asleep:false,state},undefined,true);
+    for(const e of level.enemies){
+      for(const state of new Set([e.state,'brace','strike','recover','live','chamber','feet','high','compress','tremor','exposed'])){
+        const {moves,hint}=board(e.kind,state);
+        assert.doesNotMatch(moves+' '+hint,/\b(slide|slam|duck|crouch)\b/i,e.kind+' on board in '+state);
+      }
+    }
+    assert.equal(board('press','compress').moves,'Bounce · Pass');
+    assert.equal(board('striker','strike').moves,'Swerve');
+    assert.equal(board('sweeper','high').moves,'Wait');
+    assert.equal(board('slider','patrol').moves,'Jump · Pass');
     assert.equal(view('carrier','patrol',{cargo:undefined}).action,'Unshielded');
     assert.equal(view('crossing','patrol').moves,'Jump · Wait');
     assert.equal(view('antiAir','perch').moves,'Run underneath');
@@ -147,6 +171,28 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.ok(!view('jet','live',{mind:{...enemy('jet').mind,locked:false}}).hot);
     assert.ok(view('jet','live',{mind:{...enemy('jet').mind,locked:true}}).hot);
     console.log('PASS live counters, area warnings behind the player and shot selection.');
+  }
+  function boardAdvice(){
+    // Approach the plate along its outside lane. Hold the real mount
+    // chord, then reset from the selector without releasing a stored move.
+    spawn(665,3.75);
+    const plate=enemy('press');
+    const read=()=>describeEncounter(plate,undefined,p.boardCombat).moves;
+    assert.equal(read(),'Slam');
+    let mounted=0;
+    for(let i=0;i<115&&distance()<682;i++){
+      tick({moveY:1,jumpPressed:i===21,jumpHeld:i>=21});
+      if(p.boardCombat){
+        assert.equal(read(),'Bounce · Pass');
+        mounted++;
+      }
+      assert.notEqual(p.state,'dead');
+    }
+    assert.ok(mounted>3,'mount before the plate');
+    tick({enemyLabRole:labRoleId('press')});
+    assert.ok(!p.boardCombat,'selector returns to foot');
+    assert.equal(read(),'Slam');
+    console.log('PASS a board approach shows the bounce, retry restores the on-foot attack.');
   }
   function resting(){
     const failures=[];
@@ -269,6 +315,42 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.deepEqual(failed,[]);
     console.log('PASS running counters on first approach, vault clearance, two hits on cargo and one spin through two walkers into wood.');
   }
+  function firingPasses(){
+    const results=[];
+    for(const [kind,move] of [
+      ['burst','run'],['burst','swerve'],['disc','run'],['disc','return'],['seeker','run'],['seeker','break'],
+      ['cable','run'],['cable','slide'],['clamps','run'],['clamps','jump'],
+    ]){
+      const a=LAB_APPROACHES.find(a=>a.kind===kind),e=enemy(kind),end=-e.homePosition.z;
+      spawn(a.distance,a.x);
+      let press=-1,incoming=false,parried=false,active=false,cross=false,body=-1;
+      for(let i=0;i<250&&p.state!=='dead'&&e.alive&&distance()<end+2;i++){
+        const remaining=end-distance(),shot=level.projectiles.find(pr=>pr.owner===e);
+        if(shot&&shot.mode!=='return')incoming=true;
+        if((move==='break'&&incoming&&!shot)||shot?.mode==='return')parried=true;
+        if(press<0&&(
+             move==='slide'&&remaining<=3.2||move==='jump'&&remaining<=5.2||
+             move==='swerve'&&e.mind.locked||
+             (move==='return'||move==='break')&&shot&&shot.mesh.position.distanceTo(p.pos)<2.2))press=i;
+        if(move==='break'&&parried&&body<0&&remaining<1.8)body=i;
+        const t=press<0?-1:i-press,jump=move==='jump',slide=move==='slide',spin=body<0?t:i-body;
+        tick({moveY:1,moveX:move==='swerve'&&t>=0&&p.pos.x>-3?-1:0,
+          spinPressed:(move==='return'||move==='break')&&spin===0,spinHeld:(move==='return'||move==='break')&&spin>=0&&spin<3,
+          jumpPressed:jump&&t===0,jumpHeld:jump&&t>=0&&t<2,jumpReleased:jump&&t===2,
+          grabPressed:slide&&t===0,grabHeld:slide&&t>=0&&t<24});
+        active||=e.state==='live'||e.state==='closed';
+        if(move==='slide'&&Math.abs(end-distance())<.18)cross=p.sliding&&e.state==='live';
+        if(move==='jump'&&Math.abs(end-2.6-distance())<.18)cross||=e.state==='closed'&&p.pos.y>e.attackBox.max.y;
+      }
+      const shotTest=['disc','seeker','burst'].includes(kind);
+      const ok=(shotTest?incoming:active)&&(move==='run'?p.state==='dead':
+        p.state!=='dead'&&(move==='break'||move==='return'?parried&&!e.alive:move==='swerve'?distance()>=end+2:cross));
+      if(!ok)results.push([kind,move,p.state,distance(),p.pos.x,p.pos.y,e.state,e.alive,incoming,parried,active,cross,press,body]);
+    }
+    if(results.length)console.log('Lane tests',JSON.stringify(results));
+    assert.deepEqual(results,[]);
+    console.log('PASS volley dodge, disc return, guided ring break, slide under the wire and jump through the closed gate.');
+  }
   function lastStation(){
     const results=[];
     for(const [kind,choice] of [
@@ -283,7 +365,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
         if(start<0&&!e.asleep)start=i;
         const since=start<0?-1:i-start,remaining=end-distance();
         if(press<0&&choice!=='run'&&choice!=='flank'&&
-          (air?remaining<=4:kind==='jet'?since===54:remaining<=2.9))press=i;
+          (air?remaining<=7.75:kind==='jet'?since===54:remaining<=2.9))press=i;
         const j=press<0?-1:i-press,spin=choice==='spin'?j-charge:-1;
         tick({moveY:1,moveX:choice==='flank'&&since>=18&&p.pos.x>=-4.2?-1:0,
           jumpPressed:j===0,jumpHeld:j>=0&&j<charge,jumpReleased:j===charge,
@@ -395,7 +477,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.equal(level.checkpoints.length,18);
     const only=process.argv.slice(2).map(k=>k==='late'?'bypass':k);
     for(const [name,test] of Object.entries({
-      guidance,lessons,resting,spring,firingLines,teaching,circuits,chase,armour,lastStation,swim:()=>['contact','attack','evade'].forEach(swim),
+      guidance,lessons,boardAdvice,resting,spring,firingLines,teaching,circuits,chase,armour,lastStation,firingPasses,swim:()=>['contact','attack','evade'].forEach(swim),
       grind:()=>[0,1,2,3,4,5].forEach(grind),bypass:()=>bypass(process.argv.includes('late')?805:0),
     }))if(!only.length||only.includes(name))test();
   }finally{level.dispose();}

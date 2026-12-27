@@ -28,7 +28,22 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
   const actor=kind=>level.enemies.find(e=>e.kind===kind);
   const at=(e,x,z,y=0)=>level.playerPos.copy(e.homePosition).add(new T.Vector3(x,y,z));
   const step=(n=1)=>{
-    for(let i=0;i<n;i++){level.time+=dt;level.updateEnemies(dt);level.updateProjectiles(dt);}
+    for(let i=0;i<n;i++){
+      level.time+=dt;
+      level.updateEnemies(dt);
+      level.updateProjectiles(dt);
+      for(const e of level.enemies)if(e.signal?.visible){
+        const geo=e.signal.mesh.geometry, count=geo.drawRange.count;
+        assert.ok(count>0&&count%3===0&&count<=geo.attributes.position.count,e.kind+' signal buffer');
+        for(const attr of [geo.attributes.position,geo.attributes.color]){
+          assert.deepEqual(attr.updateRanges,[{start:0,count:count*attr.itemSize}],e.kind+' signal upload');
+        }
+        const xyz=geo.attributes.position.array, r2=geo.boundingSphere.radius**2;
+        for(let j=0;j<count*3;j+=3){
+          assert.ok(xyz[j]**2+xyz[j+1]**2+xyz[j+2]**2<=r2,e.kind+' signal outside culling sphere');
+        }
+      }
+    }
   };
   const until=(e,state,max=5)=>{
     let t=0;

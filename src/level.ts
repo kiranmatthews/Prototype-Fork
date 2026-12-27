@@ -117,7 +117,7 @@ import { stepOrbit } from './enemies/orbit';
 import { stepPursuer } from './enemies/pursuer';
 import { stepAntiAir } from './enemies/antiAir';
 import { stepCrossing } from './enemies/crossing';
-import { reclipJetCrates, stepJet } from './enemies/jet';
+import { reclipJetCrates, reclipJetCover, stepJet } from './enemies/jet';
 import { stepHeavy } from './enemies/heavy';
 import { Grindosaurus } from "./enemies/board";
 import { TempleFireTiki } from "./templeFireTiki";
@@ -5081,6 +5081,8 @@ export class Level {
   playerPos = new THREE.Vector3(0, 0, -1e9);
   // In motion review a manually positioned probe is the live target.
   enemyTargetLive = true;
+  // The free inspection probe has no controller to report a landing.
+  enemyTargetGrounded?: boolean;
   chaseCam = false; // high, pulled-back framing: the player runs AT the lens
   boulder: {
     course?: BoulderChase;
@@ -20918,6 +20920,15 @@ export class Level {
   // gun behind the camera. Already released shots finish their normal arc.
   private enemyCanAim(e:Enemy):boolean {
     return this.id!=='enemy-lab'||this.playerPos.z>e.group.position.z;
+  }
+
+  /** Inspector walls can move while the timeline is paused. Refit only the
+   * projection and its rendered stream, preserving the current combat tick. */
+  refreshJetCover(e: Enemy): void {
+    if(e.kind!=='jet')return;
+    reclipJetCover(e,this);
+    this.updateEnemyVisual(e,0,0);
+    e.signal?.update(e,this);
   }
 
   private updateEnemyVisual(e: Enemy, dt: number, speed: number): void {

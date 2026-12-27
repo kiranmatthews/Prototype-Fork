@@ -49,7 +49,7 @@ try{
         ['intercept','cut','Passed',{spent:true}],
         ['hunter','gather','Swing locked',{locked:true}],
         ['shover','recover','Shove spent',{spent:true}],
-        ['shutters','feet','Slide through'],
+        ['shutters','feet','Slide through'],['shutters','pad','top is open'],
         ['skimmer','flare','Rush locked',{locked:true}],
         ['nest','dive','Spin the drone'],['cable','live','Line live'],
         ['fuse','burst','Detonated'],['intercept','cut','Lane locked'],
@@ -57,6 +57,9 @@ try{
         ['pursuer','brace','Behind you'],['pursuer','chase','Closing in'],
         ['heavy','hoist','Paired impact'],['heavy','crack','Armour broken',{volley:1}],
         ['heavy','pound','Staggered hits',{volley:1}],
+        ['crossing','turn','Jump · Wait'],['antiAir','lock','Jump spotted'],['antiAir','cut','Cutting across'],
+        ['jet','charge','Jet priming',{locked:true}],['jet','live','Sweeping',{locked:true}],
+        ['jet','live','Blocked',{locked:false}],['jet','recover','Nozzle down'],
       ];
       let current;
       ctx.fillText=function(s,x,y,limit){
@@ -70,7 +73,7 @@ try{
           current=e.kind;
           hud.update({enemies:e.rail?[]:[e],grindosauri:e.rail?[e]:[],projectiles:[]},1e4,0);
           if(hud.currentKind!==current)bad.push([current,'wrong kind',hud.currentKind]);
-          const icon=hud.portraits.get(current);
+          const icon=hud.portraits.get(current)??(current==='shutters'&&hud.portraits.get('shutters-feet'));
           if(!icon)bad.push([current,'missing portrait']);
           else {
             const data=icon.getContext('2d').getImageData(0,0,icon.width,icon.height).data;
@@ -89,7 +92,14 @@ try{
           hud.update({enemies:[e],grindosauri:[],projectiles},1e4,0);
           const card=hud.canvas.getAttribute('aria-label');
           if(!card.includes(expected))bad.push([current,'missing action',expected,card]);
+          hud.update({enemies:[e],grindosauri:[],projectiles},1e4,0,true);
+          const mounted=hud.canvas.getAttribute('aria-label');
+          if(kind==='press'&&!mounted.includes('Bounce · Pass'))bad.push([current,'missing mounted action',mounted]);
+          if(/\b(duck|slide|slam|crouch)\b/i.test(mounted.slice(mounted.indexOf(' · ')+3)))
+            bad.push([current,'unavailable move on board',mounted]);
         }
+        const base=hud.portraits.get('shutters'),covered=hud.portraits.get('shutters-feet');
+        if(!base||!covered||base.toDataURL()===covered.toDataURL())bad.push(['armour pose unchanged']);
         hud.update({enemies:[],grindosauri:[],projectiles:[]});
         if(!hud.canvas.getAttribute('aria-label').includes('End of the wharf'))bad.push(['missing finish card']);
       }finally{

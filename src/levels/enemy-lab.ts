@@ -170,8 +170,10 @@ function enemyLab(): CustomLevelData {
   // A shoulder can clip these even when the centre line is clear.
   box(734,-2.05);box(734,-3.202);
   trail(736,2.65);
-  enemy('intercept',760,0,{wake:16},746);
-  trail(760,-2.6);
+  // The restart is beyond the previous rush and just outside the
+  // interceptor's sight line, even if the player stops to read.
+  enemy('intercept',762,0,{wake:16},749);
+  trail(762,-2.6);
   enemy('runner',782,1.65,{yaw:90,wake:18},766,1.65);
   trail(789,1.65);
 
@@ -194,7 +196,8 @@ function enemyLab(): CustomLevelData {
   station(956,'Cross the line');
   enemy('cable',974,-2.8,{wake:16},958);
   trail(974,1.65);
-  enemy('clamps',998,0,{wake:18},980);
+  // At a normal run, show both jaws fully shut at the crossing.
+  enemy('clamps',998,0,{wake:18,phase:.65},980);
   trail(998,-2.85);
 
   station(1014,'Stop the source');

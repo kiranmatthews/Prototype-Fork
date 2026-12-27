@@ -5,9 +5,9 @@ Use the [motion inspector](https://kiranmatthews.github.io/Prototype-Fork/tools/
 ## Inspect a pose
 
 1. Select a behaviour. Move the blue player with the sliders or use **Approach**, **Sidestep** and **Retreat**. Add the wall at 3 m to break sight. The simulation runs the same level and state updates as the game. The blue player tests passive contact. Raise its feet, toggle **Crouching** or choose **Pause on first contact**. The sliders show distances in metres. For swimmers the grid marks the surface. The intercept starts with the test player immersed at the normal idle depth. A red probe shows body, attack, projectile or shove contact on the indicated simulation frame. You can reposition the probe while paused. Use the wharf for moving landings, player attacks, damage, jumping and riding. **Play this encounter** loads the selected type on the [practice wharf](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab) with a supported approach and the live counter card.
-2. Enable **Combat volumes** and **Show skeleton**. Cyan is the target for player attacks. Yellow is dangerous contact. Red bounds a weapon, wave or impact. Both hands are independent. Circular and ring attacks perform a second radial test inside the red bounds.
+2. Enable **Combat volumes** and **Show skeleton**. Cyan marks an active spin, slide or slam target. Violet bounds the top that accepts a landing or gives a bounce. In play the feet sweep through this plane with a small allowance at the edge. Yellow is dangerous contact. Red bounds a weapon, wave or impact. Both hands are independent. Circular and ring attacks perform a second radial test inside the red bounds.
 3. Pause when the bearing locks. Move the probe across the attack, then **Step** one physics tick at a time. Compare both hands with the active red boxes and check the recovery from behind. The extra button beside playback can provoke a counter, stop the armoured patrol, convert the spring, press the slam plate or intercept a shot. For the moving spine use **Load rail** and **Release rail** to check the suspension while the rail turns. **Break armour** folds the heavy’s plates. Watch the core and the separate hand impacts on the next attack. For rear pursuit choose **Run past** to send the probe across the start at running speed. Use **Stop run** to check the advancing front. The camera follows the pursuer, preserving your angle and zoom. With the jump interceptor, **Jump in lane** moves the probe through a held jump. Try **Pause on first contact** with the probe standing beneath it, then play the jump to see the cut. Check reach and timing on the wharf. Drag to orbit and scroll to zoom.
-4. **Bind pose** displays a fresh unanimated skeleton. **Export bind pose · GLB** writes that skeleton and its weighted proxy even if the simulation is in mid-strike.
+4. **Bind pose** displays a fresh unanimated skeleton. **Export bind · GLB** writes that skeleton and its weighted proxy even if the simulation is in mid-strike. **All rigs · ZIP** collects one GLB for each role, skinning notes and a `rigs.json` index with joint numbers and parent names. Each rig is built fresh for export. The current simulation keeps its camera and pose.
 
 ## Skinning handoff
 
@@ -18,6 +18,18 @@ Use the [motion inspector](https://kiranmatthews.github.io/Prototype-Fork/tools/
 - Turrets use `Turntable`, `Trunnion`, `Barrel` and `Muzzle`. Keep the socket at the barrel exit. Keep each rotor arm and the piston cap separate from the hub. The breaching swimmer has a deployable dorsal pad. The swimming attacker drives its paired fins and tail from the turn and stroke. On the moving grind rail, keep `RailStart` and `RailEnd` on the counter-rotating `Back` bearing so the rail stays aligned as the body turns.
 - Test soles through starts, reversals and recovery. Look along a locked strike and check clearance at shoulder, elbow and wrist. Check muzzle clearance from both sides with the wall enabled. Inspect the fully compressed spine or shaft. A skin change does not adjust the target, contact or movement rules.
 - The moving grind rail uses a separate quadruped with the board contact owned by the live rail. The mobile spring changes into a level-owned bounce surface. Carried crates use the actual crate collision and art.
+
+## Check a skin in Blender
+
+The inspector's GLBs can be imported directly. For a complete local library, download **All 43 · ZIP** from the matching revision. With Blender 4.3.2 on the path, run the optional tool from the repository root. Use a new directory outside the checkout. Set `BLENDER` to the executable path if needed.
+
+```sh
+node tools/enemies/sample-motion.mjs ~/Downloads/enemy-lab-rigs.zip ~/EnemyLab
+```
+
+The tool simulates one example per role. Blender writes separate files to `Bind/` and `Motion/`, reopens them, checks bone names, rest positions and skin weights, then compares sampled points on the moving surface with the game. `index.csv` lists the files, frame numbers and links to the playable encounters.
+
+Start with `Motion/hunter.blend`. Frame 0 is the bind pose. Play from frame 1 at 60 fps or jump between timeline markers for notice, chase, wind-up, swipe and recovery. The outer object carries travel. Keep it and the `Bearing` armature when replacing the proxy surface. Use the clean `Bind/` copy to export a skin without the preview actions. Leave the runtime in charge of attack timing and movement. Shots, held crates, the converted spring and the grind rail are separate game objects.
 
 ## Where to work
 

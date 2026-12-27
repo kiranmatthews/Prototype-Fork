@@ -4,7 +4,7 @@ import type {Vector3} from 'three';
 import {sfx} from '../audio';
 import { HEAVY } from './heavy';
 
-type Actor=Pick<Enemy,'kind'|'group'|'state'|'stateT'|'alive'|'mind'>;
+type Actor=Pick<Enemy,'kind'|'group'|'state'|'stateT'|'alive'> & {mind?:Pick<Enemy['mind'],'volley'>};
 const cues:Record<string,string>={
   guard:'enemyArmour',stagger:'enemyArmour',load:'enemyBrace',cut:'enemySwipe',glance:'enemyClockwork',vault:'enemyBreach',notice:'enemyClockwork',brace:'enemyBrace',gather:'enemyBrace',
   dive:'enemyDive',pounce:'broodLaunch',live:'enemyOpenBlades',closed:'enemyArmour',compress:'enemyArmour',
@@ -48,7 +48,7 @@ export function updateEnemySounds(e:Actor,dt:number,speed:number,player:Vector3)
     const before=changed?-1:prev.time+1e-6,after=e.stateT+1e-6;
     if(before<HEAVY.start&&after>=HEAVY.start)playEnemySound(e,'pound',player);
     const second=HEAVY.start+HEAVY.delay;
-    if(e.mind.volley&&before<second&&after>=second)playEnemySound(e,'pound',player);
+    if(e.mind?.volley&&before<second&&after>=second)playEnemySound(e,'pound',player);
   }else if(changed)playEnemySound(e,e.state,player);
   prev.state=e.state;prev.time=e.stateT;
   if(speed && (e.state==='patrol'||e.state==='chase'||e.state==='sprint') && e.kind!=='airlane'){

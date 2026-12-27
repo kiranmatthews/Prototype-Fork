@@ -5507,7 +5507,7 @@ function advanceFrame(nowMs: number): void {
   // must change the card on the very frame the player sees them.
   ui.setEnemyLab(current.id === 'enemy-lab' && !gameFlow.blocksGameplay && !editor.active && !paused &&
     player.state !== 'dead' && player.state !== 'gameover' && player.state !== 'finished' ? level : undefined,
-    player.pos.z, player.pos.x);
+    player.pos.z, player.pos.x, player.boardCombat);
   renderGameplayScene(dt, true, level.hudMode !== "hub");
   // Fruit, icons and the HUD were composed together above.
     frameStats.cameraTargetX = camTarget.x;

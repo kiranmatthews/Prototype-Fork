@@ -1,6 +1,7 @@
 // Run with a local Vite server or BASE_URL for the production bundle.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {unzipSync,strFromU8} from 'three/examples/jsm/libs/fflate.module.js';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
@@ -16,6 +17,20 @@ try{
   assert.equal(kinds.length,43);
   assert.ok(kinds.includes('grindosaurus'));
   await page.click('#play');
+  // Batch export is a single download. Compare every entry byte for byte
+  // with that role's export after the viewer has moved away from rest.
+  const [all]=await Promise.all([page.waitForEvent('download'),page.click('#export-all')]);
+  assert.equal(all.suggestedFilename(),'enemy-lab-rigs.zip');
+  const files=unzipSync(await readFile(await all.path()));
+  if(process.env.ARCHIVE)await all.saveAs(process.env.ARCHIVE);
+  await all.delete();
+  const index=JSON.parse(strFromU8(files['rigs.json']));
+  assert.match(strFromU8(files['README.txt']),/Root/);
+  assert.equal(Object.keys(files).length,kinds.length+2);
+  assert.deepEqual(index.rigs.map(r=>r.kind),kinds);
+  assert.equal(index.units,'metres');
+  assert.equal(await page.textContent('#play'),'Play');
+  assert.equal(await page.locator('#export-error').isVisible(),false);
   for(const k of kinds){
     await page.selectOption('#role',k);
     assert.equal(await page.locator('#play-encounter').getAttribute('href'),'../../?playtest&level=enemy-lab&foe='+k);
@@ -26,6 +41,7 @@ try{
     if(k==='hunter'||k==='guard'||k==='spiker'||k==='burst'||k==='orbit'){
       await page.locator('#bones').setChecked(k==='hunter');
       await page.locator('#boxes').setChecked(k==='hunter');
+      if(k==='hunter')assert.match(await page.innerText('#keys'),/Landing/);
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
     }
     if(k==='cable'){
@@ -102,6 +118,13 @@ try{
       await page.click('#play');
       await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
       assert.match(await page.textContent('#state'),k==='jet'?/^live/:/^cut/);
+      if(k==='jet'){
+        const now=await page.textContent('#time');
+        await page.check('#cover');
+        await page.waitForFunction(()=>document.querySelector('#contact').dataset.hit==='false');
+        assert.equal(await page.textContent('#time'),now,'cover advances the simulation');
+        await page.uncheck('#cover');
+      }
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
       await page.uncheck('#freeze');
       await page.click('#reset');
@@ -154,6 +177,9 @@ try{
     }
     const [download]=await Promise.all([page.waitForEvent('download'),page.click('#export')]);
     const bytes=await readFile(await download.path());
+    const record=index.rigs.find(r=>r.kind===k);
+    assert.equal(download.suggestedFilename(),record.file);
+    assert.ok(bytes.equals(files[record.file]),k+' differs between batch and individual exports');
     const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
     const skin=scene.getObjectByName('Proxy');
     assert.ok(skin.isSkinnedMesh&&skin.skeleton.bones.length>=3);
@@ -161,9 +187,12 @@ try{
     const {bones,boneInverses}=skin.skeleton;
     assert.equal(bones.length,new Set(bones.map(b=>b.name)).size,k+' unique sockets');
     assert.equal(bones.length,boneInverses.length);
+    assert.equal(record.triangles,skin.geometry.index.count/3);
+    assert.deepEqual(record.joints,bones.map((bone,index)=>({index,name:bone.name,parent:bone.parent?.name})));
     scene.updateMatrixWorld(true);
     for(const [i,bone] of bones.entries()){
       assert.ok(bone.name&&bone.matrixWorld.elements.every(Number.isFinite)&&boneInverses[i].elements.every(Number.isFinite));
+      assert.ok(bone.scale.toArray().every(n=>Math.abs(n-1)<1e-6),k+' non-unit bind scale at '+bone.name);
       const identity=bone.matrixWorld.clone().multiply(boneInverses[i]).elements;
       assert.ok(identity.every((n,index)=>Math.abs(n-(index%5===0?1:0))<1e-5),k+' bind mismatch at '+bone.name);
     }
@@ -182,5 +211,5 @@ try{
     await download.delete();
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS native review and GLB round trip for all roles');
+  console.log('PASS native review, archive and GLB round trip for all roles');
 }finally{await browser.close();}

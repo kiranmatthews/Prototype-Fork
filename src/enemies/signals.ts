@@ -28,6 +28,7 @@ export class EnemySignal {
     vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
   }));
   private count = 0;
+  private extent = 0;
   private footprint?: PulseFootprint;
   private readonly guide=new THREE.Vector3();
   private readonly offset=new THREE.Vector3();
@@ -37,13 +38,14 @@ export class EnemySignal {
     this.mesh.userData.enemySignal = true;
     this.mesh.raycast = () => {}; // a transient projection has no selectable surface
     this.mesh.visible = false;
-    this.mesh.frustumCulled = false;
+    this.mesh.geometry.boundingSphere = new THREE.Sphere();
     this.mesh.geometry.setAttribute('position', this.positions);
     this.mesh.geometry.setAttribute('color', this.colours);
     root.add(this.mesh);
   }
 
   private point(theta: number, radius: number, height: number, colour: THREE.Color, alpha: number): void {
+    this.extent=Math.max(this.extent,Math.abs(radius)+Math.abs(height)+this.offset.manhattanLength());
     this.positions.setXYZ(this.count, this.offset.x + radius * Math.sin(theta),
       this.offset.y + height, this.offset.z + radius * Math.cos(theta));
     this.colours.setXYZW(this.count++, colour.r, colour.g, colour.b, alpha);
@@ -80,6 +82,7 @@ export class EnemySignal {
     const p=this.mesh.position, dx=to.x-p.x, dz=to.z-p.z;
     const length=Math.hypot(dx,dz);
     if(length<.05)return;
+    this.extent=Math.max(this.extent,length+Math.abs(to.y-p.y)+width+.16);
     const s=dx/length, c=dz/length, rise=(to.y-p.y)/length;
     const point=(x:number,z:number,colour:THREE.Color,alpha:number)=>{
       this.positions.setXYZ(this.count,c*x+s*z,z*rise,c*z-s*x);
@@ -120,13 +123,20 @@ export class EnemySignal {
     if (!this.mesh.visible) return;
     this.mesh.position.copy(at).setY(y + .036);
     this.mesh.geometry.setDrawRange(0, this.count);
+    this.mesh.geometry.boundingSphere!.radius=this.extent+.001;
+    // Invisible marks can go many frames between draws. Keep only the
+    // latest range and exclude unused vertices left by a longer mark.
+    this.positions.clearUpdateRanges();
+    this.colours.clearUpdateRanges();
+    this.positions.addUpdateRange(0,this.count*3);
+    this.colours.addUpdateRange(0,this.count*4);
     this.positions.needsUpdate = this.colours.needsUpdate = true;
   }
 
   update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'fish'|'alive'|'asleep'|'attackBox'>, level?: Level): void {
     const p = this.mesh.position.copy(e.group.position).setY(e.baseY);
     if (!e.alive || e.asleep) { this.hide(); return; }
-    this.count = 0;
+    this.count = this.extent = 0;
     const { kind, state, stateT: t, mind: m } = e;
     if (kind==='pursuer'&&m.locked&&(state==='brace'||state==='chase')){
       this.tracks(m.target,PURSUER.halfWidth,state==='chase',true);

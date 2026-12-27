@@ -7,7 +7,7 @@ import { frame, light, metal, pad, shell, tool, type Joint, type Joints, type Pa
 import { enter } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-type World=Pick<Level,'playerPos'|'enemyTargetLive'|'walls'|'crates'|'projectilePathBlocked'>;
+type World=Pick<Level,'playerPos'|'enemyTargetLive'|'enemyTargetGrounded'|'walls'|'crates'|'projectilePathBlocked'>;
 const {size:[width,height]}=ENEMY_ROSTER.antiAir;
 const HIGH=3.1, TELL=19/60, STOP=.2, TURN=.57, REST=.85, EPS=1e-6;
 const from=new Vector3(),to=new Vector3(),next=new Vector3(),sweep=new Box3();
@@ -94,10 +94,13 @@ export function stepAntiAir(e:Enemy,world:World,dt:number){
   }
   if(dt>0&&!e.asleep){
     e.stateT+=dt;
-    if(world.playerPos.y-p.y+HIGH<.4)m.spent=false;
+    // A custom flight height doesn't tell us where the ground is. The
+    // controller knows when the player has landed, even on a raised deck.
+    const grounded=world.enemyTargetGrounded??(world.playerPos.y-p.y+HIGH<.4);
+    if(grounded)m.spent=false;
     if(e.state==='perch'){
       m.blades=Math.sin(e.stateT*3.7);
-      acquire(e,world,dt);
+      if(!grounded)acquire(e,world,dt);
     }else if(e.state==='brake'){
       const reverse=Math.abs(p[k]-end(e,-e.dir))>.1;
       const turn=ease((e.stateT-.06)/(TURN-.06));

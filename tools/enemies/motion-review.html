@@ -16,12 +16,12 @@ aside{border-left:1px solid var(--rule);padding:22px;background:#1b2533;overflow
 p{color:var(--soft);line-height:1.57;margin-top:9px}hr{border:none;border-top:1px solid var(--rule);margin:20px 0}
 label{display:flex;align-items:center;gap:8px}button,select{background:#263447;color:inherit;font:inherit;font-weight:550;padding:9px 12px;border:1px solid #40536a;border-radius:7px;cursor:pointer}
 button:hover,select:hover{border-color:var(--mint)}input{margin:0;accent-color:var(--mint)}input[type=range]{width:100%;margin:9px 0 15px}
-select#role,#export{width:100%}#play,#export{background:var(--mint);color:#132c30;border:1px solid transparent;font-weight:750}
-#play{min-width:80px}#export{margin-top:16px}#time{color:var(--soft);margin-left:auto;font:13px monospace}
+select#role{width:100%}#exports{display:flex;gap:8px;margin-top:16px}#exports button{flex:auto;padding-inline:6px}#play,#export{background:var(--mint);color:#132c30;border:1px solid transparent;font-weight:750}
+#play{min-width:80px}#time{color:var(--soft);margin-left:auto;font:13px monospace}
 #card{position:absolute;top:21px;left:24px;pointer-events:none}#card h2{text-shadow:0 2px 5px #0e1725}
 small,.tag{display:block;color:var(--mint);font:600 11px/1.6 monospace;letter-spacing:1.45px;text-transform:uppercase;margin:0 0 7px}
 #state{margin-top:9px;display:inline-block;border-radius:5px;background:#142131cc;padding:6px 11px;color:#f8c669;font:600 14px monospace}
-#notes{display:grid;gap:11px}#keys{position:absolute;bottom:16px;left:20px;font-size:12px;background:#111b28d9;padding:9px 13px;border-radius:6px;display:flex;gap:16px;pointer-events:none}
+#notes{display:grid;gap:11px}#keys{position:absolute;bottom:16px;left:20px;font-size:12px;background:#111b28d9;padding:9px 13px;border-radius:6px;display:flex;flex-wrap:wrap;max-width:calc(100% - 40px);gap:5px 16px;pointer-events:none}
 #keys b::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px}
 #contact{color:var(--mint);font-weight:700;font-size:13px;line-height:1.5}
 #contact[data-hit=true]{color:#ff9277}
@@ -33,7 +33,7 @@ button:disabled{cursor:default;opacity:.5}
 footer{border-top:1px solid var(--rule);padding:14px 18px}
 @media(min-width:801px) and (max-height:1000px){
   aside{padding:15px 18px}hr{margin:13px 0}input[type=range]{margin:5px 0 11px}
-  #sample,#notes{gap:8px}#sample{padding-top:11px}#export{margin-top:10px}
+  #sample,#notes{gap:8px}#sample{padding-top:11px}#exports{margin-top:10px}
   #hint,#rig,aside p{margin-top:6px;line-height:1.44}
 }
 @media(min-width:801px) and (max-height:820px){
@@ -43,7 +43,7 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
   #notes label{gap:5px;font-size:13px}
   small{margin-bottom:5px}
 }
-@media(max-width:800px){main{display:block;height:auto}#stage{flex:none;height:52vh}aside{border:0}header,footer{padding:12px 14px;gap:7px}#card{left:14px;top:14px}#keys{font-size:10px;left:10px;gap:9px}#time{display:none}}
+@media(max-width:800px){main{display:block;height:auto}#stage{flex:none;height:52vh}aside{border:0}header,footer{padding:12px 14px;gap:7px}#card{left:14px;top:14px}#keys{font-size:10px;left:10px;max-width:calc(100% - 20px);gap:5px 9px}#time{display:none}}
 </style>
 </head>
 <body>
@@ -52,7 +52,7 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
 <section>
 <div id="stage">
 <div id="card"><small id="number">Loading simulation</small><h2 id="name"></h2><span id="state">Preparing rig</span></div>
-<div id="keys"><b style="color:#74fbe1">Target</b><b style="color:#f4ca4f">Contact</b><b style="color:#ff7861">Attack</b><b style="color:#9fc2ff">Test player</b></div>
+<div id="keys"><b style="color:#74fbe1">Target</b><b style="color:#d999ff">Landing</b><b style="color:#f4ca4f">Contact</b><b style="color:#ff7861">Attack</b><b style="color:#9fc2ff">Test player</b></div>
 </div>
 <footer><button id="play">Pause</button><button id="step">Step</button><button id="reset">Reset</button>
 <select id="rate" aria-label="Playback speed"><option value=".25">¼ speed</option><option value=".5">½ speed</option><option value="1" selected>1× speed</option></select>
@@ -78,7 +78,10 @@ footer{border-top:1px solid var(--rule);padding:14px 18px}
 <label><input type="checkbox" id="cover">Place cover at 3 m</label>
 </div>
 <p>Drag to orbit. Scroll to zoom.</p><p id="rig"></p>
-<button id="export">Export bind pose · GLB</button>
+<div id="exports">
+<button id="export" title="Download the current rig in its bind pose">Export bind · GLB</button>
+<button id="export-all" title="Download every rig, joint hierarchy and skinning notes" aria-live="polite">All rigs · ZIP</button>
+</div><output id="export-error" role="alert" hidden></output>
 </aside></main>
 <script type="module" src="../../src/enemies/review.ts"></script>
 </body></html>

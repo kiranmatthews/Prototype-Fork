@@ -40,6 +40,7 @@ export class EnemyMind {
   blades = 0;
   radius = 0;
   pathPhase = 0;
+  jetClearance = 0;
   pathDirection = 1;
   hoverFrom = 1.1;
   blockedSpin?: object;

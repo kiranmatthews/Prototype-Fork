@@ -69,12 +69,12 @@ const probe=new T.Mesh(new T.CapsuleGeometry(.40,upper-.80,6,18),new T.MeshStand
 const cover=new T.Mesh(new T.BoxGeometry(2.8,1.5,.42),new T.MeshStandardMaterial({color:0x57677f}));
 cover.position.set(0,.75,3);cover.castShadow=true;
 const wall=new T.Box3().setFromObject(cover);
-const opening=new T.Box3();
+const opening=new T.Box3(), landingPlane=new T.Box3();
 const probeBody=new T.Box3(), probeHurt=new T.Box3(), feet=new T.Vector3();
 const contact=el('contact');
 let lastHit=false;
 scene.add(key,rim,new T.HemisphereLight(0xffffff,0xc6d0e5,1.65),floor,grid,probe,cover);
-const helpers=[0x74fbe1,0xf4ca4f,0xff7861,0xff7861].map(color=>{
+const helpers=[0x74fbe1,0xf4ca4f,0xff7861,0xff7861,0xd999ff].map(color=>{
   const helper=new T.Box3Helper(new T.Box3(),color);
   scene.add(helper);
   return helper;
@@ -169,6 +169,7 @@ function setCover(){
   const i=level.walls.indexOf(wall);
   if(i>=0)level.walls.splice(i,1);
   if(cover.visible)level.walls.push(wall);
+  if(kind==='jet')level.refreshJetCover(level.enemies[0]);
 }
 function toggleBind(){
   const bind=input('bind').checked;
@@ -257,8 +258,14 @@ function draw(){
   if(foe?.shell)reaction.textContent='Bounce on spring';
   const target=foe?.kind==='slider'?sliderOpening(foe,opening):
     foe?.kind==='burrower'?burrowerOpening(foe,opening):foe?.shell?.box??m?.targetBox;
-  const shapes=foe?[target,foe.touchHurt?m.contactBox:null,foe.attackBox,m.otherHand]:
-    [null,level.grindosauri[0].body];
+  // A receptive top and a hittable body are independent. Keep the nominal
+  // lid separate from the forgiving sweep of the player's feet.
+  const lid=foe?.shell?.box??(foe?.alive&&(foe.stompKill||foe.kind==='press')?foe.box:null);
+  const landing=lid&&!lid.isEmpty()?landingPlane.copy(lid):null;
+  if(landing)landing.min.y=landing.max.y-.014;
+  const open=foe?.alive&&(foe.spinKill||foe.meleeKill||foe.slamKill);
+  const shapes=foe?[foe.shell||open?target:null,foe.alive&&foe.touchHurt?m.contactBox:null,
+    foe.attackBox,m.otherHand,landing]:[null,level.grindosauri[0].body,null,null,null];
   for(const pr of level.projectiles)if(pr.mode!=='return')shapes.push(pr.box);
   while(helpers.length<shapes.length){
     const helper=new T.Box3Helper(new T.Box3(),0xff7861);
@@ -314,7 +321,7 @@ reaction.onclick=()=>{
     jumpTime=0;
     for(const axis of ['x','y','z'])input(axis).value='0';
     input('low').checked=false;
-    tick();
+    if(running)tick();
   }else if(kind==='pursuer'){
     if(runZ!==undefined)stopRun();
     else{
@@ -344,14 +351,74 @@ input('y').oninput=()=>{jumpTime=-1;};
 el('near').onclick=()=>{stopRun();input('x').value='0';input('z').value='1.4';};
 el('dodge').onclick=()=>{input('x').value=Number(input('x').value)>0?'-3':'3';};
 el('far').onclick=()=>{stopRun();input('z').value='11';};
-el('export').onclick=async()=>{
-  const filename=kind+'-bind.glb';
-  const bytes=await new GLTFExporter().parseAsync(preview.group,{binary:true,onlyVisible:false}) as ArrayBuffer;
-  const a=document.createElement('a');
-  a.download=filename;
-  a.href=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-};
+const saveOne=el('export') as HTMLButtonElement, saveAll=el('export-all') as HTMLButtonElement;
+const archiveTitle='All '+roles.length+' · ZIP';
+saveAll.textContent=archiveTitle;
+const filename=(k:RigKind)=>k+'-bind.glb';
+
+function saveFile(name:string,blob:Blob){
+  const link=document.createElement('a');
+  link.download=name;
+  link.href=URL.createObjectURL(blob);
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+
+// Generate each armature independently of the viewer. This keeps
+// the active pose, the test player, helper geometry and cover out of the GLB.
+async function exportRigs(all:boolean){
+  const error=el('export-error');
+  error.hidden=true;
+  saveOne.disabled=saveAll.disabled=true;
+  try{
+    const exporter=new GLTFExporter();
+    const files:Record<string,Uint8Array>={},rigs=[];
+    const selected=all?roles:[kind];
+    for(const [i,k] of selected.entries()){
+      if(all)saveAll.textContent=(i+1)+' / '+roles.length;
+      const rig=createRig(k);
+      try{
+        const bytes=await exporter.parseAsync(rig.group,{binary:true,onlyVisible:false}) as ArrayBuffer;
+        if(!all){
+          saveFile(filename(k),new Blob([bytes],{type:'model/gltf-binary'}));
+          return;
+        }
+        files[filename(k)]=new Uint8Array(bytes);
+        const role=info(k);
+        rigs.push({
+          kind:k,name:role.name,file:filename(k),rig:role.rig,movement:role.movement,counter:role.counter,
+          triangles:rig.mesh.geometry.index!.count/3,
+          joints:rig.skeleton.bones.map((bone,index)=>({index,name:bone.name,parent:bone.parent?.name})),
+        });
+      }finally{
+        rig.mesh.geometry.dispose();
+        rig.mesh.material.dispose();
+        rig.skeleton.dispose();
+      }
+    }
+    const {zipSync,strToU8}=await import('three/examples/jsm/libs/fflate.module.js');
+    files['rigs.json']=strToU8(JSON.stringify({units:'metres',up:'+Y',forward:'+Z',rigs},null,2)+'\n');
+    files['README.txt']=strToU8([
+      'Enemy Lab   /   Bind poses for skinning','',
+      'Each GLB holds one original skeleton and its weighted Proxy mesh.',
+      'The game animates the joints at runtime. Each file opens in the bind pose.',
+      'Units are metres. Local +Y points up, +Z forward and +X to the character’s left.','',
+      'Keep the outer group and Bearing transform. Root is the first bone.',
+      'Preserve joint names, local axes, hierarchy and inverse bind matrices.',
+      'Bind your new surface to these bones. Use Proxy for clearance and remove it once the new skin fits.',
+      'Check feet, wrists, muzzle and landing pads through a full cycle before changing any contacts.',
+      'Use rigs.json to match each joint index to its parent and each rig to its encounter.','',
+    ].join('\n'));
+    saveFile('enemy-lab-rigs.zip',new Blob([zipSync(files,{level:4})],{type:'application/zip'}));
+  }catch(err){
+    error.textContent='Could not export the bind pose. '+(err instanceof Error?err.message:String(err));
+    error.hidden=false;
+  }finally{
+    saveOne.disabled=saveAll.disabled=false;
+    saveAll.textContent=archiveTitle;
+  }
+}
+saveOne.onclick=()=>exportRigs(false);
+saveAll.onclick=()=>exportRigs(true);
 build();
 renderer.setAnimationLoop(draw);

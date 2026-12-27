@@ -44,10 +44,13 @@ function obstruction(world: World, from: Vector3, to: Vector3, query: typeof bod
   const fraction = distance <= length ? distance / length : Infinity;
   // Side-view guide boxes are already handled above, including their
   // deliberate exception. Ignore their duplicate indexed meshes too.
-  return world.worldSolids.cast(from, to, { ...query, ignore: s =>
+  const blocked = world.worldSolids.cast(from, to, { ...query, ignore: s =>
     s.owner instanceof Box3 && !!world.isLaneGuide?.(s.owner),
-  }, contact, false)
-    ? Math.min(fraction, contact.fraction) : fraction;
+  }, contact, false);
+  // The scratch contact outlives this level. Do not keep the hit mesh
+  // and its world binding alive after the flight has ended.
+  contact.surface = null;
+  return blocked ? Math.min(fraction, contact.fraction) : fraction;
 }
 
 const launch = new Vector3(), finish = new Vector3(), target = new Vector3();

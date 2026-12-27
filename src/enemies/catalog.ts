@@ -20,7 +20,7 @@ export const ENEMY_ROSTER = {
   stompOnly:role('Walker · stomp only','quadruped',[1.36,1.18],'patrol','lane',3.5,2.1,['stomp'],
     'Spin to stop it briefly, then land on the pad. Side hits and ground shock do no damage.'),
   slider:role('Walker · slide only','biped',[1.1,1.8],'patrol','lane',3,1.8,['slide'],
-    'Slide through the exposed legs. The upper armour rejects spins and punishes landings.'),
+    'Slide through the exposed legs. A spin cannot protect you on contact. Keep off the top.'),
   turtle:role('Mobile spring','quadruped',[1.3,.9],'patrol','lane',4,2.4,all,
     'Any hit leaves a spring. Bounce repeatedly or launch the spring with another spin.'),
   airlane:role('Aerial crossing','glider',[1.18,.4],'patrol','lane',4,3.1,['spin','stomp'],

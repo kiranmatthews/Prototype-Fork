@@ -58,7 +58,7 @@ your counters. Press **M** and open **MENU** to jump straight to an encounter or
 retry it. **K** and **L** move between checkpoints. The [encounter guide](docs/ENEMY_ENCOUNTERS.md)
 covers all 42 behaviours and the moving grind rail. In the [movement lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover)
 you can move a test player, add cover, step through an attack, inspect the
-skeleton and combat volumes, or [export a bind pose for skinning](tools/enemies/README.md).
+skeleton and combat volumes, or [export one bind pose or all 43 rigs for skinning](tools/enemies/README.md).
 
 Bookmark **[the full tools directory](https://kiranmatthews.github.io/Prototype-Fork/labs/)**
 (`labs/` on the development server). It lists every project-owned HTML review,

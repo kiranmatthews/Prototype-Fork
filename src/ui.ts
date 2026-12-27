@@ -963,13 +963,13 @@ export class UI {
     return role;
   }
 
-  setEnemyLab(level?: Level, z = 0, x = 0): void {
+  setEnemyLab(level?: Level, z = 0, x = 0, mounted = false): void {
     if (!level) {
       this.enemyLabHud?.update();
       return;
     }
     this.enemyLabHud ??= new EnemyLabHud(this.gameHudLayer);
-    this.enemyLabHud.update(level, z, x);
+    this.enemyLabHud.update(level, z, x, mounted);
   }
 
   /** Draw the complete gameplay HUD into the current pre-CRT colour target. */

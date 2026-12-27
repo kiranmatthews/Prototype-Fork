@@ -37,7 +37,8 @@ function stop(box:Box3,p:Vector3,side:number,facing:EnemyFacing,limit:number){
 function clearSpan(e:Enemy,world:World,jaw:number,want:number,last:number,dt:number){
   const p=e.group.position, facing=enemyFacing(e), side=jaw*facing.sideSign;
   let limit=WIDE;
-  for(const wall of world.walls)limit=stop(wall,p,side,facing,limit);
+  for(const wall of world.walls)if(wall.max.y>p.y+HEIGHT-HALF&&wall.min.y<p.y+HEIGHT+HALF)
+    limit=stop(wall,p,side,facing,limit);
   for(const c of world.crates)if(c.alive&&!c.pending)limit=stop(c.box,p,side,facing,limit);
   // Don't mount a jaw that cannot leave the centre open. Losing cover
   // must never pop an armed shoe back onto a passing player.

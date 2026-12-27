@@ -103,6 +103,9 @@ try {
   const picker=page.locator('#enemy-lab-picker');
   assert.equal(await picker.locator('option').count(),43);
   assert.match(await picker.locator('option:checked').textContent(),/stomp only/i);
+  await page.waitForFunction(()=>document.querySelector('#enemy-lab-hud').getBoundingClientRect().left>=
+    document.querySelector('.side-wrap.left').getBoundingClientRect().right);
+  if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE.replace(/\.png$/,'-chooser.png')});
   await picker.selectOption({label:'Armoured rush'});
   await page.waitForFunction(()=>Math.abs(window.__game.player.pos.z+720)<1&&window.__game.player.grounded);
   await page.waitForFunction(()=>document.querySelector('#enemy-lab-hud').getAttribute('aria-label').includes('Armoured rush'));

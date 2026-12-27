@@ -60,7 +60,8 @@ function clipCrates(crates:World['crates'],end:number){
 // passing over the mouth can interrupt even an established stream.
 function clip(world:World,end:number){
   end=clipCrates(world.crates,end);
-  for(const wall of world.walls)end=Math.min(end,entry(wall,base,direction,0,end,RADIUS));
+  for(const wall of world.walls)if(wall.max.y>=base.y-RADIUS&&wall.min.y<=base.y+RADIUS)
+    end=Math.min(end,entry(wall,base,direction,0,end,RADIUS));
   for(const mesh of world.groundMeshes){
     if(end<=FOLDED)break;
     if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
@@ -126,21 +127,36 @@ export function stepJet(e:Enemy,world:World,dt:number){
   let end=m.pathPhase;
   if(!charge&&!live)end=e.state==='recover'&&t<RETRACT?Math.min(end,OUTLET):0;
   else if(dt>0){
-    // Once the sweep leaves its stop, limit fresh exposure behind moving
-    // cover. A broken crate cannot reveal the entire hot line in one tick.
+    // The warning marks the unobstructed reach before ignition. Track it
+    // separately from the extending flame, so breaking cover can expose
+    // at most 20 cm on any live tick, even during the first six frames.
+    m.jetClearance=clip(world,charge?REACH:Math.min(REACH,m.jetClearance+12*dt));
     const release=OUTLET+(REACH-OUTLET)*ease((LIVE-t)/STOP);
     const ignition=OUTLET+(REACH-OUTLET)*ease((t+dt)/STOP);
-    end=clip(world,charge?REACH:Math.min(ignition,release,t<=STOP?REACH:end+12*dt));
+    end=charge?m.jetClearance:Math.min(ignition,release,m.jetClearance);
   }
   setEnd(e,end);
+}
+
+/** Re-evaluate the current displayed line after placing inspection cover.
+ * Only shorten a live stream here. Newly clear space grows on the next
+ * simulation tick, at the same rate as a crate lifting out of its path. */
+export function reclipJetCover(e:Enemy,world:World){
+  if(!e.alive||e.asleep||(e.state!=='live'&&e.state!=='charge'))return;
+  aim(e);
+  const m=e.mind;
+  m.jetClearance=clip(world,e.state==='charge'?REACH:m.jetClearance);
+  setEnd(e,e.state==='charge'?m.jetClearance:Math.min(m.jetClearance,m.pathPhase));
+  fitJetBoxes(e);
 }
 
 /** Crates and cargo finish their move after the enemy step. Shorten
  * the displayed line and the damaging span together on that frame. */
 export function reclipJetCrates(e:Enemy,world:Pick<World,'crates'>){
-  if(!e.alive||!e.mind.locked)return false;
+  if(!e.alive||e.asleep||(e.state!=='live'&&e.state!=='charge'))return false;
   aim(e);
-  const end=clipCrates(world.crates,e.mind.pathPhase);
+  e.mind.jetClearance=clipCrates(world.crates,e.mind.jetClearance);
+  const end=Math.min(e.mind.jetClearance,e.mind.pathPhase);
   if(end>=e.mind.pathPhase-EPS)return false;
   setEnd(e,end);
   fitJetBoxes(e);

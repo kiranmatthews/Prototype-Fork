@@ -14,6 +14,8 @@ export function checkRig(kind,{createRig,createEnemyVisual,T}){
   }
   assert.ok(geometry.index.count/3<=30000);
   assert.equal(new Set(skeleton.bones.map(b=>b.name)).size,skeleton.bones.length);
+  for(const b of skeleton.bones)assert.ok(b.scale.distanceTo(new T.Vector3(1,1,1))<1e-6,
+    kind+' '+b.name+' needs unit bind scale for skinning');
   for(let i=0;i<skinIndex.count;i++){
     assert.equal(skinWeight.getX(i),1);
     assert.ok(skinIndex.getX(i)<skeleton.bones.length);

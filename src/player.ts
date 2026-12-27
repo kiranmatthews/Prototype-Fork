@@ -6115,6 +6115,12 @@ export class Player {
     return this.freeSkate;
   }
 
+  /** Landing ends an airborne deck attack. airFromSkate alone can outlive
+   * that landing, so the lab must stop hiding on-foot moves at dismount. */
+  get boardCombat(): boolean {
+    return this.freeSkate || (this.state === 'air' && this.airFromSkate) || this.state === 'grind';
+  }
+
   // Sound alone bridges tiny native floor-contact gaps. Otherwise overlapping
   // supports can restart the wheel loop and fire a landing clack every other
   // tick. A real jump, fall, grind or dismount still ends the rolling sound.
@@ -7625,6 +7631,7 @@ export class Player {
     if (this.sideLane && input.moveY !== 0) input = { ...input, moveY: 0 } as Input;
     this.stepSimulation(dt, input, level);
     level.enemyTargetLive=this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished';
+    level.enemyTargetGrounded=this.grounded;
     if (this.trampolineAir && this.regularBounce) {
       // Ease out on steering and keep an already committed turn on its own pose.
       const target = this.trampolineSomersaultStart < 0 ? this.bounceBalanceTarget(input) : 0;

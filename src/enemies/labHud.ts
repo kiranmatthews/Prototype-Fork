@@ -35,6 +35,7 @@ function threatening(e:Enemy){
   if(e.kind==='intercept'&&e.mind.spent)return false;
   if(e.kind==='jet')return e.mind.locked&&(e.state==='live'||e.state==='charge');
   if(e.kind==='antiAir')return e.state==='cut'||e.state==='lock';
+  if(e.kind==='bounder'&&e.state==='vault')return true;
   return danger.has(e.state)||e.mind.warning>.02||e.mind.sweeping||
     !!e.attackBox&&!e.attackBox.isEmpty()||!e.mind.otherHand.isEmpty()||
     e.touchHurt&&(e.state==='erupt'||e.kind==='intercept');
@@ -58,6 +59,11 @@ export function wharfOpponent(level:Wharf,z:number,x=0,previous?:Opponent):Oppon
     if(!e.alive&&!e.shell)continue;
     const hot=threatening(e);
     const at=e.group.position;
+    // A patrol entering the player's path takes priority over a distant
+    // wind-up. Use the live damage box, including for off-centre rigs.
+    const body=e.mind.contactBox;
+    if(e.alive&&!e.asleep&&e.touchHurt&&x>=body.min.x-.5&&x<=body.max.x+.5&&
+       z>=body.min.z-.5&&z<=body.max.z+.5)consider(e,{x,z},true);
     const reach=e.kind==='pulse'&&(e.state==='brace'||e.state==='wave')?PULSE.radius:
       e.kind==='fuse'&&(e.state==='charge'||e.state==='burst')?FUSE.radius:0;
     if(reach&&(x-at.x)**2+(z-at.z)**2<=(reach+.5)**2)consider(e,at,true,true);
@@ -86,14 +92,14 @@ const states:Record<string,string>={
   sink:'Sinking',drop:'Falling',out:'Arms out',in:'Arms folded',lower:'Lowering',rise:'Rising',
   flare:'Taking aim',plant:'Landed',pad:'Pad open',feet:'Legs open',sprint:'Escaping',grounded:'Grounded',
 };
-export function describeEncounter(e:Opponent|undefined,shot?:Shot){
+export function describeEncounter(e:Opponent|undefined,shot?:Shot,mounted=false){
   if(!e)return {name:'End of the wharf',action:'Route clear',moves:'Finish',hint:'Head through the gate or open the debug menu to practise another encounter.',hot:false};
   if(e.kind==='grindosaurus')return {name:BOARD_OPPONENTS.grindosaurus.name,action:e.state==='turn'?'Turning':'Patrol',
     moves:'Grind',hint:`Grind ${Math.round(e.requiredCoverage*100)}% of the spine. Stay clear of the body below the rail.`,hot:false};
   if(e.shell)return {name:'Mobile spring',action:'Spring ready',moves:'Bounce · Spin',hint:'Hold jump as you land for the high fruit. Spin again to launch the pad at the box.',hot:false};
   const {kind,state,mind:m}=e,role=ENEMY_ROSTER[kind];
   const hot=threatening(e)||!!shot&&shot.mode!=='return';
-  const moves=[e.spinKill&&'Spin',e.stompKill&&'Stomp',e.meleeKill&&'Slide',e.slamKill&&'Slam'].filter(Boolean);
+  const moves=[e.spinKill&&'Spin',e.stompKill&&'Stomp',!mounted&&e.meleeKill&&'Slide',!mounted&&e.slamKill&&'Slam'].filter(Boolean);
   let action=e.asleep?'Waiting':states[state]??state.replace(/([a-z])([A-Z])/g,'$1 $2');
   let counter=m.targetBox.isEmpty()?'Wait':moves.length===4?'Any attack':moves.join(' · ')||'Dodge';
   let hint=role.counter;
@@ -163,7 +169,7 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot){
   if(kind==='sweeper'&&(state==='high'||state==='low'))counter=state==='high'?'Crouch':'Jump';
   if(kind==='shutters'){
     if(state==='pad')hint='The top is open. Land on the pad before the armour rises.';
-    else if(state==='feet')hint='The top is covered. Slide into the exposed legs.';
+    else if(state==='feet')hint='Slide through the exposed legs. The top is covered and a spin deflects.';
     else {action='Switching';hint='Both openings count while the plates move.';}
   }
   if(kind==='bounder'&&state==='vault')hint='Run under the high arc. Keep clear of the landing ring or land on the top.';
@@ -285,9 +291,63 @@ export function describeEncounter(e:Opponent|undefined,shot?:Shot){
       action='Core open';
       hint='The plates are apart. Attack the launcher before it closes.';
     }else{
-      counter='Dodge late';
-      hint='Wait for the ring to leave. Spin it away or sidestep once it flies straight.';
+      counter='Close in · Dodge';
+      hint='Get within 6 m to open the plates. If it fires, spin the ring away or dodge once it flies straight.';
     }
+  }
+  // The board keeps spin and landing attacks. Teach a viable path through
+  // the same pose when a low hit or a downward strike requires a dismount.
+  if(mounted)switch(kind){
+    case 'slider':
+      counter='Jump · Pass';
+      hint='Clear the whole body or ride around it. Only an on-foot hit to the legs works.';
+      break;
+    case 'spiker':
+      hint='Spin from the side. A falling spin still loses to the spikes on top.';
+      break;
+    case 'airlane':
+      counter='Ride under · Spin';
+      hint='Stay low and ride underneath, or spin as you jump into its flight path.';
+      break;
+    case 'burrower':
+      counter=state==='buried'?'Ride past':'Go around';
+      hint='Ride around the shaking floor. The exposed base needs a low hit on foot.';
+      break;
+    case 'press':
+      counter='Bounce · Pass';
+      hint='Bounce off the plate or ride around it. Break it with a downward strike on foot.';
+      break;
+    case 'shutters':
+      if(!e.stompKill){
+        counter='Wait · Pass';
+        hint='The plates cover the top. Wait for the pad to open or ride around it.';
+      }else hint='The top is open. Land on the pad before the plates close.';
+      break;
+    case 'striker':
+      if(state==='brace'||state==='strike')counter='Swerve';
+      hint='Swerve out of reach, then hit the body as the fist pulls back.';
+      break;
+    case 'sweeper':
+      if(state==='high')counter='Wait';
+      hint='Jump the low pass. Wait out the high pass and hit the hub as the arms fold.';
+      break;
+    case 'duelist':
+      if(state==='chamber'||state==='counter'){
+        counter='Swerve';
+        hint='Ride off the marked line. Spin again when the arm drops.';
+      }else hint=state==='recover'?'The guard is open. Spin again or land on top.':
+        'Stomp the top or bait a counter with a spin. Swerve out of the reply and strike again.';
+      break;
+    case 'intercept':
+      hint='Draw the block to one side and cut back, or land on top. A spin deflects.';
+      break;
+    case 'cable':
+      if(state==='charge'||state==='live')counter='Jump';
+      if(state!=='recover')hint='Jump the wire or spin the post to cut the power.';
+      break;
+    case 'orbit':
+      hint='Ride through the clear centre. Spin from the side or lead a stomp onto the inside pad.';
+      break;
   }
   return {name:role.name,action,moves:counter,hint,hot};
 }
@@ -320,7 +380,7 @@ export class EnemyLabHud {
     layer.append(this.canvas);
   }
 
-  update(level?:Wharf,z=0,x=0):void {
+  update(level?:Wharf,z=0,x=0,mounted=false):void {
     if(!level){
       if(this.active)this.canvas.style.display='none';
       this.previous=undefined;
@@ -329,7 +389,7 @@ export class EnemyLabHud {
     }
     const enemy=this.previous=wharfOpponent(level,z,x,this.previous);
     const shot=closestShot(level,enemy,z,x);
-    const {name,hint,action,moves,hot}=describeEncounter(enemy,shot);
+    const {name,hint,action,moves,hot}=describeEncounter(enemy,shot,mounted);
     const home=document.documentElement.hasAttribute('data-home-screen');
     const w=this.vw=(home&&this.viewport?.clientWidth)||window.innerWidth;
     const h=this.vh=(home&&this.viewport?.clientHeight)||window.innerHeight;
@@ -350,7 +410,10 @@ export class EnemyLabHud {
     if(!this.active)this.canvas.style.display='block';
     this.active=true;
     const text=[name,action,moves,hint].join(' · ');
-    const key=[text,hot,this.left,this.bottom,width,compact,column].join('|');
+    const form=enemy?.kind==='turtle'&&enemy.shell?'spring':
+      enemy?.kind==='heavy'&&enemy.mind.volley&&enemy.spinKill?'core':
+      enemy?.kind==='shutters'&&(enemy.state==='feet'||enemy.state==='lower')?'shutters-feet':enemy?.kind;
+    const key=[form,text,hot,this.left,this.bottom,width,compact,column].join('|');
     if(this.last===key)return;
     this.last=key;
     Object.assign(this.canvas.style,{left:this.left+'px',bottom:this.bottom+'px',width:width+'px'});
@@ -376,13 +439,16 @@ export class EnemyLabHud {
     c.fillStyle=bg;c.fill();c.strokeStyle='#060e1c';c.lineWidth=3;c.stroke();
     c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);
     c.fillStyle='#31526a';c.fill();c.lineWidth=2;c.strokeStyle=hot?'#ffad54':'#82c4cf';c.stroke();
-    if(enemy){
-      const form=enemy.kind==='turtle'&&enemy.shell?'spring':
-        enemy.kind==='heavy'&&enemy.mind.volley&&enemy.spinKill?'core':enemy.kind;
+    if(enemy&&form){
       let icon=this.portraits.get(form);
       if(!icon){
         // Hidden ambushes need a recognisable preview before they surface.
-        const preview=enemy.kind==='burrower'?createEnemyVisual(enemy.kind):undefined;
+        // Show the stable armoured poses even if the first sighting happens
+        // halfway through the transfer between them.
+        const preview=enemy.kind==='burrower'||enemy.kind==='shutters'?createEnemyVisual(enemy.kind):undefined;
+        if(enemy.kind==='shutters')preview?.update(0,{
+          state:form==='shutters-feet'?'feet':'pad',stateTime:.45,time:0,speed:0,verticalVelocity:0,
+        });
         icon=rigPortrait(preview??enemy.visual);
         preview?.dispose();
         this.portraits.set(form,icon);

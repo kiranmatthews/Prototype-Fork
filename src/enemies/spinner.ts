@@ -175,8 +175,9 @@ export function buildSpinner(j:Joints,part:Part,w:number,h:number,joint:Joint){
   part(lock,'box',frame,[w*.105,.028,w*.63],[0,-.016,0]);
   // The collar carries the same change of state on side approaches.
   const band=joint('Band',lift,0,-.093);
-  band.scale.setScalar(.91);
-  part(band,'box',pad,[w,.059,w]);
+  // Keep bind transforms at unit scale. Some importers reconstruct
+  // bone rest matrices from translation and rotation only.
+  part(band,'box',pad,[w*.91,.059*.91,w*.91]);
   for(const {angle,pivot,arm,sleeve,tip,cutter,rim} of arms){
     const axis=joint(pivot,hub);
     axis.rotation.set(0,angle,0,'YXZ');
@@ -210,7 +211,7 @@ export function poseSpinner(j:Joints,f:EnemyAnimationFrame){
   j.Crown.position.y=roof+.46*squash;
   j.Pad.position.y=live?-.075:0;
   j.Lock.position.y=live?0:-.075;
-  j.Band.scale.setScalar(live?.91:1);
+  j.Band.scale.setScalar(live?1:1/.91);
   const slide=stroke*travel;
   const tuck=f.state==='in'?-.38*ease(t/.12)*(1-ease((t-.12)/.14)):0;
   for(const {angle,pivot,arm,sleeve,tip,cutter,rim} of arms){

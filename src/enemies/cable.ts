@@ -36,7 +36,8 @@ function clipCrates(world:Pick<World,'crates'>,at:T.Vector3,facing:EnemyFacing,l
 function clip(world:World,at:T.Vector3,facing:EnemyFacing,length:number){
   const {forward:axis,sign}=facing;
   length=clipCrates(world,at,facing,length);
-  for(const box of world.walls)length=limit(box,at,facing,length);
+  for(const box of world.walls)if(box.max.y>=at.y-RADIUS&&box.min.y<=at.y+RADIUS)
+    length=limit(box,at,facing,length);
   ray.ray.origin.copy(at)[axis]-=sign*SOCKET;
   ray.ray.direction.set(0,0,0)[axis]=sign;
   for(const mesh of world.groundMeshes){

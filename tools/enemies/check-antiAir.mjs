@@ -169,6 +169,30 @@ await withSkateRuntime(async({THREE:T,level,server,player:p,step,CONST,TUNING})=
   tick();assert.equal(cross.state,'perch');
   cross.windup=cross.recovery=undefined;
 
+  // Flight height can be authored independently of the support. A floor
+  // at 0 m should rearm the same 2.6 m perch on consecutive landings.
+  const oldBase=asleep.homePosition.y;
+  asleep.homePosition.y=2.6;
+  reset(asleep);
+  feet.set(-14,0,0);level.enemyTargetGrounded=true;
+  tick();
+  for(let i=0;i<2;i++){
+    assert.equal(asleep.state,'perch');
+    assert.ok(!asleep.mind.spent);
+    level.enemyTargetGrounded=false;
+    for(let n=0;n<8;n++){feet.y+=.16;tick();}
+    assert.equal(asleep.state,'lock');
+    feet.y=0;level.enemyTargetGrounded=true;
+    tick(145);
+  }
+  asleep.homePosition.y=1.3;
+  reset(asleep);
+  feet.set(-14,0,6);
+  for(let n=0;n<35;n++){feet.z-=.15;tick();}
+  assert.equal(asleep.state,'perch','a high floor triggered a low authored lane');
+  asleep.homePosition.y=oldBase;
+  level.enemyTargetGrounded=undefined;
+
   // Real controller timing, including the one-tick delay between publishing
   // a new enemy pose and the next player contact pass.
   function start(x,z){

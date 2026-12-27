@@ -138,6 +138,17 @@ await withSkateRuntime(async ({level,player:p,CONST,TUNING,step,THREE:T,server})
   wall.min.set(-1,0,.72);wall.max.set(1,1,.8);level.walls.push(wall);tick();
   assert.ok(!post.signal.visible&&post.attackBox.isEmpty());near(j.Terminal.position.z,0);
   level.walls.pop();
+  // At ignition a removed wall or broken crate cannot reveal a long
+  // damaging line in a single step, even while the stream is growing.
+  const screen=new T.Box3(new T.Vector3(-2,0,1.25),new T.Vector3(2,1.1,1.4));
+  for(const frame of [41,42,44,46,48]){
+    level.walls.push(screen);start(frame);
+    const old=post.mind.jetClearance;
+    assert.ok(old<2&&post.mind.pathPhase<=old,'cover limits ignition');
+    level.walls.pop();tick();
+    assert.ok(post.mind.jetClearance<=old+12*dt+1e-6&&post.mind.pathPhase<=post.mind.jetClearance,
+      'instant ignition through cover at '+frame);
+  }
   // The lab crate stands off-axis. The near edge of the slanted jet,
   // including its width, must stop at the face of the box.
   wall.setFromCenterAndSize(at.set(2.1,.48,3.3),size.setScalar(.96));
