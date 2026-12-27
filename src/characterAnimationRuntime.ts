@@ -1426,8 +1426,10 @@ export class CharacterAnimationRuntime {
     if (this.manualClipId === null && clip.metadata?.jakDirect) {
       const falling = (motion.inputs?.strideDrop ?? -1) >= 0 && clip.id === 'player.fall';
       const landing = this.transient?.strideDrop && motion.grounded;
-      const elapsed = landing ? this.timelineTime - clip.range.start : 0;
-      dropFit = falling ? 1 : landing ? 1 - smoothstep01((elapsed - .04) / .17) : 0;
+      // The running clip accelerates after its first 50 ms. Keep the
+      // compression and recovery on the contact clock through that speedup.
+      const elapsed = landing ? this.elapsedSeconds : 0;
+      dropFit = falling ? 1 : landing ? 1 - smoothstep01((elapsed - .035) / .18) : 0;
       if (motion.grounded && (clip.id === 'player.run' || this.transient?.kind === 'landing'))
         dropFit = Math.max(dropFit, motion.inputs?.dropApproach ?? 0);
       if (dropFit > 0) {
