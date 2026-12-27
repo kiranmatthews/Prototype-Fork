@@ -9549,7 +9549,7 @@ export class Editor {
       // (0 stands for "not given": the round is the kind's own, and begins with the level)
       const given = (label: string, key: "wake" | "phase" | "cycle", step: number, most: number): void =>
         num(label, () => c[key] ?? 0, (v) => { if (v > 0) c[key] = Math.min(most, v); else delete c[key]; }, step);
-      if (c.foe && ['guard','striker','shover','hunter','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','heavy','pursuer'].includes(c.foe)) {
+      if (c.foe && ['guard','striker','shover','hunter','swoop','bounder','runner','intercept','pounce','duelist','nest','cable','dropper','heavy','pursuer','antiAir'].includes(c.foe)) {
         for (const key of ['windup','recovery'] as const) {
           num(key + ' s (0 = default)', () => c[key] ?? 0, v => {
             if (v <= 0) delete c[key];

@@ -17,7 +17,7 @@ import { fitShoverBox, fitShoverBoxes, shoverHits } from './shover';
 import { fitAirlaneBoxes } from './airlane';
 import { fitGuardBox, fitGuardBoxes, guardHits } from './guard';
 import { fitSliderBox, touchesSlider } from './slider';
-import { crossesSpikerTop, fitSpikerBoxes, touchesSpiker } from './spiker';
+import { spikerTopTime, fitSpikerBoxes, touchesSpiker } from './spiker';
 import { fitStompOnlyBox } from './stompOnly';
 import { fitDuelistBox, fitDuelistBoxes, provokeDuelist } from './duelist';
 import { fitFuseBox, fuseHits } from './fuse';
@@ -29,8 +29,11 @@ import { fitInterceptBox } from './intercept';
 import { fitSwoopBox } from './swoop';
 import { fitRunnerBox } from './runner';
 import { fitPressBox } from './press';
-import { fitOrbitBoxes, touchesOrbit, crossesOrbitTop } from './orbit';
+import { fitOrbitBoxes, touchesOrbit, orbitTopTime } from './orbit';
 import { fitPursuerBoxes } from './pursuer';
+import { fitCrossingBoxes, touchesCrossing } from './crossing';
+import { fitAntiAirBoxes } from './antiAir';
+import { fitJetBoxes, jetHits } from './jet';
 import { fitHeavyBoxes, heavyHits } from './heavy';
 
 const size = new THREE.Vector3(), centre = new THREE.Vector3(), tip = new THREE.Vector3();
@@ -84,6 +87,7 @@ export function enemyBodyHits(e:Enemy, hurt:THREE.Box3):boolean {
   if(e.kind==='leaper')return touchesLeaper(e,hurt);
   if(e.kind==='skimmer')return touchesSkimmer(e,hurt);
   if(e.kind==='spiker')return touchesSpiker(e,hurt);
+  if(e.kind==='crossing')return touchesCrossing(e,hurt);
   if(e.kind==='orbit')return touchesOrbit(e,hurt);
   if(e.kind==='slider')return touchesSlider(e,hurt);
   if(e.kind==='sweeper')return touchesSweeper(e,hurt);
@@ -152,6 +156,9 @@ export function updateCombatBoxes(e: Enemy): void {
   }
   if(e.kind==='duelist')fitDuelistBoxes(e);
   if(e.kind==='heavy')fitHeavyBoxes(e);
+  if(e.kind==='crossing')fitCrossingBoxes(e);
+  if(e.kind==='jet')fitJetBoxes(e);
+  if(e.kind==='antiAir')fitAntiAirBoxes(e);
   if(e.kind==='nest')fitNestBox(e);
   if(e.kind==='clamps')fitClampBoxes(e);
   if(e.kind==='cable')fitCableBox(e);
@@ -183,6 +190,7 @@ const upright = new THREE.Box3();
 export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0,
     origin?:THREE.Vector3, world?: Pick<Level,'projectilePathBlocked'> & Partial<Pick<Level,'nearbyFloorY'>>): boolean {
   if(e.kind==='spinner')return spinnerHits(e,player,origin,world);
+  if(e.kind==='jet')return jetHits(e,player,origin,world);
   if(e.kind==='heavy')return heavyHits(e,player,origin,world);
   if(e.kind==='mortar')return mortarHits(e,player,world,origin);
   if(e.kind==='pulse')return pulseHits(e,player,world,origin);
@@ -226,10 +234,14 @@ export function aboveEnemyLid(e: Enemy, feet: THREE.Vector3): boolean {
 /** A converted spring is stationary and has its own, higher landing plane.
  * A spiked crown never inherits the player's extra reach or timing window. */
 export function crossesEnemyTop(e: Enemy, before: THREE.Vector3, after: THREE.Vector3): boolean {
-  if (e.kind === 'spiker') return crossesSpikerTop(e,before,after,SIDE_INSET);
+  return enemyTopTime(e,before,after)!==Infinity;
+}
+
+function enemyTopTime(e: Enemy, before: THREE.Vector3, after: THREE.Vector3): number {
+  if (e.kind === 'spiker') return spikerTopTime(e,before,after,SIDE_INSET);
   const sole = e.kind === 'turtle' ? SPRING_SOLE : SOLE;
-  if (e.kind === 'orbit') return crossesOrbitTop(e,before,after,sole,LANDING_DEPTH);
-  return crossesMovingTop(e.shell?.box ?? e.box, e.shell ? undefined : e.mind.previousBox, before, after, sole, LANDING_DEPTH);
+  if (e.kind === 'orbit') return orbitTopTime(e,before,after,sole,LANDING_DEPTH);
+  return movingTopTime(e.shell?.box ?? e.box, e.shell ? undefined : e.mind.previousBox, before, after, sole, LANDING_DEPTH);
 }
 
 /** Find the first actual top along a descent. Resolve it before incidental
@@ -243,10 +255,9 @@ export function firstEnemyLanding(enemies:readonly Enemy[],before:THREE.Vector3,
     const spike=e.kind==='spiker';
     if(!spike&&!e.shell&&!(slam?(e.kind==='guard'?!guardsFront(e,after):e.slamKill):e.stompKill||e.kind==='press'))continue;
     const lid=e.shell?.box??e.box;
-    if(after.y>lid.max.y+.05000001||!crossesEnemyTop(e,before,after))continue;
-    const old=e.shell||e.mind.previousBox.isEmpty()?lid:e.mind.previousBox;
-    const a=before.y-old.max.y,b=after.y-lid.max.y;
-    const t=THREE.MathUtils.clamp(a/(a-b),0,1);
+    if(after.y>lid.max.y+.05000001)continue;
+    const t=enemyTopTime(e,before,after);
+    if(t===Infinity)continue;
     if(t<earliest||t===earliest&&(lid.max.y>highest||lid.max.y===highest&&spike)){
       selected=i;earliest=t;highest=lid.max.y;
     }
@@ -259,13 +270,18 @@ export function firstEnemyLanding(enemies:readonly Enemy[],before:THREE.Vector3,
  * A late toe catch is possible only in the shallow band below the top. */
 export function crossesMovingTop(lid: THREE.Box3, previous: THREE.Box3 | undefined,
     before: THREE.Vector3, after: THREE.Vector3, margin = 0, depth = 0): boolean {
-  if (lid.isEmpty() || after.y >= before.y) return false;
+  return movingTopTime(lid,previous,before,after,margin,depth)!==Infinity;
+}
+
+function movingTopTime(lid: THREE.Box3, previous: THREE.Box3 | undefined,
+    before: THREE.Vector3, after: THREE.Vector3, margin: number, depth: number): number {
+  if (lid.isEmpty() || after.y >= before.y) return Infinity;
   const old = !previous || previous.isEmpty() ? lid : previous;
   // Inclusive edges stay inclusive at large course coordinates and after
   // subtracting a moving top. This is far below a millimetre.
   const epsilon=1e-8;
   const start = before.y - old.max.y, end = after.y - lid.max.y;
-  if (start < -Math.max(.05, depth)-epsilon || end > .05+epsilon || end >= start) return false;
+  if (start < -Math.max(.05, depth)-epsilon || end > .05+epsilon || end >= start) return Infinity;
   margin+=epsilon;
   const crossing = THREE.MathUtils.clamp(start / (start - end), 0, 1);
   let enter = depth ? Math.max(0, (start - .05 - epsilon) / (start - end)) : crossing;
@@ -275,12 +291,12 @@ export function crossesMovingTop(lid: THREE.Box3, previous: THREE.Box3 | undefin
     // faces separately because a turning leaper can also change width.
     const a = before[axis] - old.min[axis] + margin, b = after[axis] - lid.min[axis] + margin;
     const c = old.max[axis] - before[axis] + margin, d = lid.max[axis] - after[axis] + margin;
-    if ((a < 0 && b < 0) || (c < 0 && d < 0)) return false;
+    if ((a < 0 && b < 0) || (c < 0 && d < 0)) return Infinity;
     if (a < 0) enter = Math.max(enter, a / (a - b));
     if (b < 0) exit = Math.min(exit, a / (a - b));
     if (c < 0) enter = Math.max(enter, c / (c - d));
     if (d < 0) exit = Math.min(exit, c / (c - d));
-    if (enter > exit) return false;
+    if (enter > exit) return Infinity;
   }
-  return true;
+  return THREE.MathUtils.clamp(crossing,enter,exit);
 }

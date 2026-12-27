@@ -25,10 +25,27 @@ const levelEntry={id:'mixed-contacts',name:'Mixed contacts',data:{
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
 await withSkateRuntime(async({THREE:T,level,player:p,step,server,CONST,TUNING})=>{
-  const {crossesEnemyTop,enemyAttackHits,enemyBodyHits,enemyHurtBox}=await server.ssrLoadModule('/src/enemies/combat.ts');
+  const {crossesEnemyTop,firstEnemyLanding,enemyAttackHits,enemyBodyHits,enemyHurtBox}=await server.ssrLoadModule('/src/enemies/combat.ts');
   const {SHOVER}=await server.ssrLoadModule('/src/enemies/shover.ts');
   const dt=CONST.fixedStep;
   const [spring,spiker,solo,grunt,push,fuse,wallPush,boxPush,shutters,intercept,duelist,guard]=level.enemies;
+  // A higher spring is reached only by the last 2 cm of the shoe after
+  // the lower platform was already underfoot. Resolve the actual contact,
+  // including when both are placed in the opposite order in the editor.
+  {
+    const top=(kind,x,y)=>({kind,alive:true,stompKill:true,slamKill:true,
+      mind:{previousBox:new T.Box3()},box:new T.Box3(new T.Vector3(x,0,-.5),new T.Vector3(x+1,y,.5))});
+    const low=top('grunt',0,1),late=top('turtle',1.04,1.1);
+    const before=new T.Vector3(0,1.2,0),after=new T.Vector3(.9,.8,0);
+    for(const slam of [true,false]){
+      assert.ok(crossesEnemyTop(late,before,after));
+      assert.equal(firstEnemyLanding([late,low],before,after,slam),1);
+      assert.equal(firstEnemyLanding([low,late],before,after,slam),0);
+      late.mind.previousBox.copy(late.box).translate(new T.Vector3(-.6,0,0));
+      assert.equal(firstEnemyLanding([late,low],before,after,slam),0);
+      late.mind.previousBox.makeEmpty();
+    }
+  }
   function reset(x,y,z){
     level.time=0;
     p.rawInput=makeInput();

@@ -1,11 +1,44 @@
 import type { Enemy, Grindosaurus, Level } from '../level';
 import { BOARD_OPPONENTS, ENEMY_ROSTER } from './catalog';
 import { rigPortrait } from './portrait';
+import { holdsBox } from './carrier';
+import { droneActive } from './nest';
+import { PULSE } from './pulse';
+import { FUSE } from './fuse';
 import { createEnemyVisual } from './runtime';
 
 type Opponent = Enemy | Grindosaurus;
 type Wharf = Pick<Level,'enemies'|'grindosauri'|'projectiles'>;
 const danger = new Set(['chase','swipe','strike','rush','wave','drop','flight','pass','dive','fire','burst','pounce','close','closed','live','blast']);
+
+type Shot=Level['projectiles'][number];
+function showShot(shot:Shot,z:number,x:number):boolean{
+  // Return trips and arcs have a destination worth seeing. A straight
+  // volley stops owning the card once it has passed the player's body.
+  if(shot.mode==='return'||shot.lob||shot.mode==='seeker')return true;
+  const p=shot.mesh.position,v=shot.vel,dx=x-p.x,dz=z-p.z;
+  return dx*dx+dz*dz<=1 || dx*v.x+dz*v.z>0;
+}
+
+export function closestShot(level:Pick<Level,'projectiles'>,enemy:Opponent|undefined,z:number,x:number){
+  let best=Infinity,nearest:Shot|undefined;
+  for(const shot of level.projectiles){
+    if(shot.owner!==enemy||!showShot(shot,z,x))continue;
+    const p=shot.mesh.position,d=(x-p.x)**2+(z-p.z)**2;
+    if(d<best){best=d;nearest=shot;}
+  }
+  return nearest;
+}
+
+function threatening(e:Enemy){
+  if(e.asleep)return false;
+  if(e.kind==='intercept'&&e.mind.spent)return false;
+  if(e.kind==='jet')return e.mind.locked&&(e.state==='live'||e.state==='charge');
+  if(e.kind==='antiAir')return e.state==='cut'||e.state==='lock';
+  return danger.has(e.state)||e.mind.warning>.02||e.mind.sweeping||
+    !!e.attackBox&&!e.attackBox.isEmpty()||!e.mind.otherHand.isEmpty()||
+    e.touchHurt&&(e.state==='erupt'||e.kind==='intercept');
+}
 
 /** The wharf runs down -Z. A passing patrol shouldn't steal focus from an
  * imminent attack, or swap labels every frame when two lanes cross. */
@@ -23,7 +56,11 @@ export function wharfOpponent(level:Wharf,z:number,x=0,previous?:Opponent):Oppon
   }
   for(const e of level.enemies){
     if(!e.alive&&!e.shell)continue;
-    const hot=!e.asleep&&(e.mind.warning>.05||danger.has(e.state)||e.mind.sweeping);
+    const hot=threatening(e);
+    const at=e.group.position;
+    const reach=e.kind==='pulse'&&(e.state==='brace'||e.state==='wave')?PULSE.radius:
+      e.kind==='fuse'&&(e.state==='charge'||e.state==='burst')?FUSE.radius:0;
+    if(reach&&(x-at.x)**2+(z-at.z)**2<=(reach+.5)**2)consider(e,at,true,true);
     // A distant wire charging behind the player cannot hit them. Follow
     // a mobile threat still giving chase or a shot crossing the camera.
     const chasing=e.state==='chase'||e.state==='rush'||e.state==='pass'||e.state==='swipe';
@@ -32,12 +69,12 @@ export function wharfOpponent(level:Wharf,z:number,x=0,previous?:Opponent):Oppon
     if(e.kind==='pursuer'&&(e.state==='brace'||chasing)&&z>=e.mind.target.z-.5&&
         Math.abs(e.group.position.x-x)<2.3)consider(e,{z,x:e.group.position.x},true);
     else consider(e,e.fish&&e.homePosition?e.homePosition:e.group.position,hot,chasing);
-    if(e.kind==='nest'&&['pursue','orbit','lock','dive'].includes(e.state))consider(e,e.mind.origin,true,true);
+    if(e.kind==='nest'&&droneActive(e.state))consider(e,e.mind.origin,true,true);
     if(e.kind==='mortar'&&(e.state==='flight'||e.state==='burst'))consider(e,e.mind.target,true);
   }
   for(const e of level.grindosauri)if(e.alive)consider(e,e.position);
   for(const shot of level.projectiles){
-    if(shot.owner.alive)consider(shot.owner,shot.mesh.position,true,true);
+    if(shot.owner.alive&&showShot(shot,z,x))consider(shot.owner,shot.mesh.position,shot.mode!=='return',true);
   }
   return opponent;
 }
@@ -49,13 +86,13 @@ const states:Record<string,string>={
   sink:'Sinking',drop:'Falling',out:'Arms out',in:'Arms folded',lower:'Lowering',rise:'Rising',
   flare:'Taking aim',plant:'Landed',pad:'Pad open',feet:'Legs open',sprint:'Escaping',grounded:'Grounded',
 };
-function describe(e:Opponent|undefined,shot?:Level['projectiles'][number]){
+export function describeEncounter(e:Opponent|undefined,shot?:Shot){
   if(!e)return {name:'End of the wharf',action:'Route clear',moves:'Finish',hint:'Head through the gate or open the debug menu to practise another encounter.',hot:false};
   if(e.kind==='grindosaurus')return {name:BOARD_OPPONENTS.grindosaurus.name,action:e.state==='turn'?'Turning':'Patrol',
     moves:'Grind',hint:`Grind ${Math.round(e.requiredCoverage*100)}% of the spine. Stay clear of the body below the rail.`,hot:false};
   if(e.shell)return {name:'Mobile spring',action:'Spring ready',moves:'Bounce · Spin',hint:'Hold jump as you land for the high fruit. Spin again to launch the pad at the box.',hot:false};
   const {kind,state,mind:m}=e,role=ENEMY_ROSTER[kind];
-  const hot=!e.asleep&&(m.warning>.02||!!e.attackBox&&!e.attackBox.isEmpty()||!m.otherHand.isEmpty()||!!shot&&shot.mode!=='return'||danger.has(state));
+  const hot=threatening(e)||!!shot&&shot.mode!=='return';
   const moves=[e.spinKill&&'Spin',e.stompKill&&'Stomp',e.meleeKill&&'Slide',e.slamKill&&'Slam'].filter(Boolean);
   let action=e.asleep?'Waiting':states[state]??state.replace(/([a-z])([A-Z])/g,'$1 $2');
   let counter=m.targetBox.isEmpty()?'Wait':moves.length===4?'Any attack':moves.join(' · ')||'Dodge';
@@ -63,7 +100,19 @@ function describe(e:Opponent|undefined,shot?:Level['projectiles'][number]){
   if(m.locked&&['brace','charge','lock','gather','aim'].includes(state))action='Aim locked';
   if(kind==='guard'&&!e.spinKill&&state!=='recover')hint='The shield blocks front hits. Stomp the top or sidestep the thrust and hit the back.';
   if(kind==='shover'&&m.spent){action='Shove spent';hint='The push is over. Pass safely or hit the exposed body.';}
-  if(kind==='carrier'&&e.cargo?.held)counter='Flank · Stomp';
+  if(kind==='carrier'){
+    if(holdsBox(e)){
+      counter='Break box · Flank';
+      hint='Spin the wood, then use a fresh spin after the pushback. You can also hit the back or stomp the top.';
+    }else{
+      action=state==='reel'?'Shield broken':'Unshielded';
+      hint=e.spinKill?'The box is gone. Spin the body now or land on top.':'Wait for the recoil, then spin again. The first spin only breaks the box.';
+    }
+  }
+  if(kind==='striker'&&(state==='brace'||state==='strike')){
+    counter='Duck · Slide';
+    hint='Stay low until the fist retracts. Slide under the glove to hit the body.';
+  }
   if(kind==='spinner'){
     if(!e.touchHurt)action=m.warning>0?'Arming':state==='in'&&m.blades>0?'Folding arms':'Hub exposed';
     else counter='Jump or wait';
@@ -158,7 +207,36 @@ function describe(e:Opponent|undefined,shot?:Level['projectiles'][number]){
       hint='Both weights land together. Jump the rings and land on the top plate.';
     }
   }
-  if(kind==='press')counter='Slam';
+  if(kind==='press'){
+    counter=state==='compress'?'Slam now':'Slam';
+    if(state==='compress'){
+      action='Rebound';
+      hint='Tap crouch on the way up to slam back onto the plate. A regular bounce leaves it intact.';
+    }
+  }
+  if(kind==='crossing'){
+    counter='Jump · Wait';
+    if(!e.asleep)action=state==='turn'?'Turning':state==='wait'?'Stopped':'Crossing';
+  }
+  if(kind==='antiAir'){
+    if(state==='perch'){action='Watching above';counter='Run underneath';}
+    if(state==='lock'||state==='cut'){
+      action=state==='lock'?'Jump spotted':'Cutting across';
+      counter='Drop · Spin';
+      hint='It holds this height for one pass. Drop under it or spin in the air.';
+    }
+    if(state==='brake'){
+      action='Turning back';
+      hint='The pass is over. Run underneath or jump-spin while it turns.';
+    }
+  }
+  if(kind==='jet'){
+    if(state==='charge'||state==='live'){
+      action=state==='charge'?'Jet priming':'Sweeping';
+      if(!m.locked){action='Blocked';hint='Cover is stopping the jet. Hit the post before the path opens.';}
+      else{counter='Jump · Flank';hint='Jump over the low stream or follow behind the sweep. Any hit breaks the post.';}
+    }else if(state==='recover'){action='Nozzle down';hint='The stream is off. Close in now or watch for the return sweep.';}
+  }
   if(kind==='cable'){
     if(state==='charge'){action='Line arming';counter='Duck · Jump';}
     if(state==='live'){action='Line live';counter='Duck · Jump';}
@@ -181,13 +259,14 @@ function describe(e:Opponent|undefined,shot?:Level['projectiles'][number]){
     if(state==='brace'||state==='close'){action='Closing';counter='Jump · Flank';}
     if(state==='closed')counter='Jump · Flank';
   }
-  if(kind==='nest'&&['pursue','orbit','lock','dive'].includes(state)){
+  if(kind==='nest'&&droneActive(state)){
     counter='Spin the drone';
     if(state==='lock'||state==='dive')hint='Leave the marked spot or spin the drone. Break the launcher to stop the next one.';
   }
   if(kind==='intercept'){
-    if(state==='plant')action=m.spent?'Passed':'Blocking';
-    if(state==='load'||state==='cut')action='Lane locked';
+    if(m.spent&&(state==='plant'||state==='cut'||state==='load'))action='Passed';
+    else if(state==='plant')action='Blocking';
+    else if(state==='load'||state==='cut')action='Lane locked';
   }
   if(kind==='pounce'&&state==='pounce')action='In the air';
   if(kind==='swoop'&&state==='pass')action='Low pass';
@@ -249,8 +328,8 @@ export class EnemyLabHud {
       return;
     }
     const enemy=this.previous=wharfOpponent(level,z,x,this.previous);
-    const shot=level.projectiles.find(s=>s.owner===enemy);
-    const {name,hint,action,moves,hot}=describe(enemy,shot);
+    const shot=closestShot(level,enemy,z,x);
+    const {name,hint,action,moves,hot}=describeEncounter(enemy,shot);
     const home=document.documentElement.hasAttribute('data-home-screen');
     const w=this.vw=(home&&this.viewport?.clientWidth)||window.innerWidth;
     const h=this.vh=(home&&this.viewport?.clientHeight)||window.innerHeight;

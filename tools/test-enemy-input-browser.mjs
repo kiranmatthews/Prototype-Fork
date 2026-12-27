@@ -35,7 +35,7 @@ try {
   });
   console.log('Loaded',initial);
   assert.ok(initial.native && initial.rigs);
-  assert.equal(initial.gl,0);assert.equal(initial.kinds.length,39);assert.match(initial.stamp,/Codex\/sol fork/);
+  assert.equal(initial.gl,0);assert.equal(initial.kinds.length,42);assert.match(initial.stamp,/Codex\/sol fork/);
   assert.match(initial.panel,/Walker.*Patrol.*Any attack/i);
   assert.ok(!initial.visible);
   const panel=page.locator('#enemy-lab-hud');
@@ -101,7 +101,7 @@ try {
   const menu=page.locator('#debug-tab-menu');
   if(await menu.getAttribute('aria-expanded')!=='true')await menu.click();
   const picker=page.locator('#enemy-lab-picker');
-  assert.equal(await picker.locator('option').count(),40);
+  assert.equal(await picker.locator('option').count(),43);
   assert.match(await picker.locator('option:checked').textContent(),/stomp only/i);
   await picker.selectOption({label:'Armoured rush'});
   await page.waitForFunction(()=>Math.abs(window.__game.player.pos.z+720)<1&&window.__game.player.grounded);

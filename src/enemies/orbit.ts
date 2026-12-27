@@ -307,28 +307,34 @@ export function touchesOrbit(e:Enemy,hurt:Box3){
 /** Clip to the same vertical toe band as other moving tops. In the
  * relative frame the sole is stationary. A round lid can meet either
  * a flat edge or a corner of that square, never its padded AABB alone. */
-export function crossesOrbitTop(e:Enemy,before:Vector3,after:Vector3,sole:number,depth:number){
+export function orbitTopTime(e:Enemy,before:Vector3,after:Vector3,sole:number,depth:number){
   const box=e.box,old=e.mind.previousBox.isEmpty()?box:e.mind.previousBox;
   const a=before.y-old.max.y,b=after.y-box.max.y;
-  if(box.isEmpty()||after.y>=before.y||a< -depth-EPS||b>.05+EPS||b>=a)return false;
+  if(box.isEmpty()||after.y>=before.y||a< -depth-EPS||b>.05+EPS||b>=a)return Infinity;
   const start=Math.max(0,(a-.05-EPS)/(a-b)),end=Math.min(1,(a+depth+EPS)/(a-b));
   const x=before.x-old.min.x-LID,z=before.z-old.min.z-LID;
   const dx=after.x-box.min.x-LID-x,dz=after.z-box.min.z-LID-z;
-  const d=dx*dx+dz*dz,r=LID+EPS;
-  for(let i=0;i<2;i++){
-    const t=i?end:start;
-    const u=Math.max(0,Math.abs(x+dx*t)-sole),v=Math.max(0,Math.abs(z+dz*t)-sole);
-    if(u*u+v*v<=r*r)return true;
-  }
-  if(d<EPS*EPS)return false;
+  const plane=Math.max(0,Math.min(1,a/(a-b))), r=LID+EPS, side=sole+r;
+  const u=Math.max(0,Math.abs(x+dx*plane)-sole),v=Math.max(0,Math.abs(z+dz*plane)-sole);
+  if(u*u+v*v<=r*r)return plane;
+
+  // A toe can catch the edge just before leaving or just after crossing
+  // the plane. Choose the closest valid time on the rounded rectangle.
+  const d=dx*dx+dz*dz;
+  if(d<EPS*EPS)return Infinity;
+  let best=Infinity;
   for(let i=-1;i<=1;i+=2){
-    const tx=(i*sole-x)/dx,tz=(i*sole-z)/dz;
-    if(tx>=start&&tx<=end&&Math.abs(z+dz*tx)<=sole+r)return true;
-    if(tz>=start&&tz<=end&&Math.abs(x+dx*tz)<=sole+r)return true;
+    const tx=(i*side-x)/dx,tz=(i*side-z)/dz;
+    if(tx>=start&&tx<=end&&Math.abs(z+dz*tx)<=sole&&Math.abs(tx-plane)<Math.abs(best-plane))best=tx;
+    if(tz>=start&&tz<=end&&Math.abs(x+dx*tz)<=sole&&Math.abs(tz-plane)<Math.abs(best-plane))best=tz;
     for(let k=-1;k<=1;k+=2){
-      const u=x-i*sole,v=z-k*sole,t=-(u*dx+v*dz)/d;
-      if(t>=start&&t<=end&&(u+dx*t)**2+(v+dz*t)**2<=r*r)return true;
+      const cx=x-i*sole,cz=z-k*sole,along=-(cx*dx+cz*dz)/d;
+      const distanceSq=(cx+dx*along)**2+(cz+dz*along)**2;
+      if(distanceSq>r*r)continue;
+      const half=Math.sqrt((r*r-distanceSq)/d);
+      const t=Math.max(along-half,Math.min(along+half,plane));
+      if(t>=start&&t<=end&&Math.abs(t-plane)<Math.abs(best-plane))best=t;
     }
   }
-  return false;
+  return best;
 }

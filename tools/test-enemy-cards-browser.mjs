@@ -44,7 +44,9 @@ try{
         ['disc','fire','Returning',{},'return'],
         ['seeker','fire','Ring locked',{},'straight'],
         ['mortar','charge','Target marked',{locked:true}],
-        ['pulse','wave','Wave moving'],['press','patrol','Slam'],
+        ['pulse','wave','Wave moving'],['press','compress','Slam now'],
+        ['striker','strike','Duck · Slide'],['carrier','reel','Shield broken'],
+        ['intercept','cut','Passed',{spent:true}],
         ['hunter','gather','Swing locked',{locked:true}],
         ['shover','recover','Shove spent',{spent:true}],
         ['shutters','feet','Slide through'],
@@ -81,7 +83,8 @@ try{
         for(const [kind,state,expected,mind,mode] of poses){
           const actor=actors.find(e=>e.kind===kind);
           const e={...actor,state,asleep:false,mind:{...actor.mind,...mind}};
-          const projectiles=mode?[{owner:e,mode,mesh:e.group}]:[];
+          if(kind==='carrier')e.cargo={held:true,alive:false};
+          const projectiles=mode?[{owner:e,mode,mesh:e.group,vel:{x:0,z:10.5}}]:[];
           current=kind+' / '+state;
           hud.update({enemies:[e],grindosauri:[],projectiles},1e4,0);
           const card=hud.canvas.getAttribute('aria-label');
@@ -109,11 +112,11 @@ try{
       return {count:actors.length,states:poses.length,bad,box:[r.x,r.y,r.width,r.height],native:!g.renderQualitySettings.enabled};
     });
     console.log(width+'×'+height,result);
-    assert.equal(result.count,40);
+    assert.equal(result.count,43);
     assert.ok(result.native);
     assert.deepEqual(result.bad,[]);
     if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+width+'.png'});
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS 40 rig portraits, live counters, text bounds, pre-CRT mirror and direct lesson bookmark');
+  console.log('PASS 43 rig portraits, live counters, text bounds, pre-CRT mirror and direct lesson bookmark');
 }finally{await browser.close();}

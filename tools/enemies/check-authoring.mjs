@@ -170,8 +170,12 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     }
     inspect(foe('orbit',0));
     assert.equal(Number(field('loop radius (m)').value),roles.orbit.range);
-    inspect(foe('heavy',0));
-    assert.ok(field('windup s (0 = default)')&&field('recovery s (0 = default)'));
+    for(const k of ['heavy','antiAir']){
+      inspect(foe(k,0));
+      assert.ok(field('windup s (0 = default)')&&field('recovery s (0 = default)'));
+    }
+    inspect(foe('jet',0));
+    assert.ok(field('round s')&&!field('speed'));
     const pair=[foe('grunt',0),foe('runner',3)];
     inspect(...pair);
     for(const [key,label] of [['speed','speed'],['range','range (m)']]){
@@ -193,7 +197,7 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     }
     inspect(foe('skimmer',0));
     assert.ok(!field('keeps its height'));
-    for(const kind of ['disc','seeker','intercept','clamps','cable','orbit','pursuer']){
+    for(const kind of ['disc','seeker','intercept','clamps','cable','orbit','pursuer','jet']){
       const c=foe(kind,0);
       inspect(c);
       const labels=kind==='cable'?['+X','+Z','-X','-Z']:

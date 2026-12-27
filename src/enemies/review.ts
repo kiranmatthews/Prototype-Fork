@@ -8,6 +8,8 @@ import { createRig } from './rig';
 import { deflectSpin, enemyAttackHits, enemyBodyHits, enemyHurtBox, enemyProjectileHits } from './combat';
 import { landPress } from './press';
 import { landHeavy } from './heavy';
+import { describeEncounter, closestShot } from './labHud';
+import { droneActive } from './nest';
 import { sliderOpening } from './slider';
 import { burrowerOpening } from './burrower';
 import { BOARD_OPPONENTS, ENEMY_ROSTER } from './catalog';
@@ -28,7 +30,7 @@ menu.value=roles.includes(query)?query:'hunter';
 const reaction=el('reaction') as HTMLButtonElement;
 const actions:Partial<Record<RigKind,string>>={
   guard:'Block spin',duelist:'Provoke counter',stompOnly:'Block spin',press:'Bounce on plate',
-  heavy:'Break armour',pursuer:'Run past',turtle:'Convert to spring',disc:'Return disc',seeker:'Break ring',grindosaurus:'Load rail',
+  antiAir:'Jump in lane',heavy:'Break armour',pursuer:'Run past',turtle:'Convert to spring',disc:'Return disc',seeker:'Break ring',grindosaurus:'Load rail',
 };
 const stage=el('stage');
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.06,110);
@@ -80,7 +82,7 @@ const helpers=[0x74fbe1,0xf4ca4f,0xff7861,0xff7861].map(color=>{
 let level:Level, kind:RigKind, bones:T.SkeletonHelper;
 let preview:ReturnType<typeof createRig>;
 let time=0, accumulator=0, running=true, railLoad=false;
-let runZ:number|undefined, cameraZ=0;
+let runZ:number|undefined, cameraZ=0, jumpTime=-1;
 function stopRun(){
   runZ=undefined;
   if(kind==='pursuer')reaction.textContent=actions.pursuer!;
@@ -94,6 +96,7 @@ function build(){
     level.dispose();
   }
   time=accumulator=0;
+  jumpTime=-1;
   kind=menu.value as RigKind;
   const role=info(kind);
   const aquatic=kind==='skimmer'||kind==='leaper';
@@ -146,14 +149,14 @@ function build(){
   lastHit=false;
   const distances:Partial<Record<RigKind,number>>={
     sentry:6,burst:6,mortar:7,disc:10,seeker:10,nest:6,runner:5,pounce:4.5,intercept:3.2,
-    pursuer:3.5,orbit:0,dropper:1.2,ram:6,swoop:4.5,grindosaurus:4,cable:3,clamps:2.6,duelist:1.4,
+    crossing:0,jet:4,antiAir:0,pursuer:3.5,orbit:0,dropper:1.2,ram:6,swoop:4.5,grindosaurus:4,cable:3,clamps:2.6,duelist:1.4,
   };
   input('z').min=kind==='pursuer'?'-25':'-5';
   input('z').value=String(distances[kind]??1.7);
-  const wide=['sentry','burst','disc','seeker','nest','mortar','ram','pounce','swoop','bounder','cable','clamps','runner','grindosaurus','orbit'].includes(kind);
-  const along=['disc','seeker','swoop','ram','nest','mortar'].includes(kind);
+  const wide=['sentry','burst','disc','seeker','nest','mortar','ram','pounce','swoop','bounder','cable','clamps','runner','grindosaurus','orbit','crossing','antiAir'].includes(kind);
+  const along=['disc','seeker','swoop','ram','nest','mortar','jet'].includes(kind);
   const scale=kind==='leaper'?Math.max(1.55,role.range/3):wide?1.82:Math.max(['pulse','dropper'].includes(kind)?1.55:1,role.movement==='lane'?role.range/3:1);
-  controls.target.set(0,kind==='skimmer'?0:kind==='dropper'||kind==='swoop'||kind==='bounder'||kind==='airlane'?2:1,along?2.8:kind==='runner'?-2.5:0);
+  controls.target.set(0,kind==='skimmer'?0:kind==='dropper'||kind==='swoop'||kind==='bounder'||kind==='airlane'||kind==='antiAir'?2:1,along?2.8:kind==='runner'?-2.5:0);
   camera.position.set(along?6.3:4,3.1,along?3.2:5.2).multiplyScalar(scale).add(controls.target);
   if(kind==='pursuer')camera.position.set(12,6,3).add(controls.target);
   controls.update();
@@ -208,6 +211,16 @@ function tick(){
     input('z').value=String(runZ);
     if(runZ<=-25)stopRun();
   }
+  if(jumpTime>=0){
+    // The interceptor reacts to a rise, so sweep the probe through a
+    // held jump instead of teleporting it into the detection band.
+    jumpTime+=CONST.fixedStep;
+    const up=TUNING.jumpVelocity/TUNING.riseGravity;
+    const y=jumpTime<up?jumpTime*(TUNING.jumpVelocity-.5*TUNING.riseGravity*jumpTime):
+      .5*TUNING.jumpVelocity*up-.5*TUNING.fallGravity*(jumpTime-up)**2;
+    input('y').value=String(Math.max(0,y));
+    if(y<=0)jumpTime=-1;
+  }
   level.playerPos.copy(placeProbe());
   if(railLoad)level.grindosauri[0].loadRail();
   level.update(CONST.fixedStep);time+=CONST.fixedStep;
@@ -236,6 +249,8 @@ function draw(){
     if(node.textContent!==value)node.textContent=value;
   }
   reaction.disabled=bind||(!e.alive&&!foe?.shell)||
+    (kind==='antiAir'&&(jumpTime>=0||e.state!=='perch'))||
+    (kind==='duelist'&&e.state!=='watch')||
     (kind==='heavy'&&!!m?.volley)||(kind==='pursuer'&&runZ===undefined&&e.state!=='watch')||
     (kind==='disc'||kind==='seeker')&&!level.projectiles.some(pr=>pr.mode&&pr.mode!=='return')||
     (kind==='duelist'||kind==='guard'||kind==='stompOnly')&&!foe?.spinRecoil;
@@ -244,7 +259,7 @@ function draw(){
     foe?.kind==='burrower'?burrowerOpening(foe,opening):foe?.shell?.box??m?.targetBox;
   const shapes=foe?[target,foe.touchHurt?m.contactBox:null,foe.attackBox,m.otherHand]:
     [null,level.grindosauri[0].body];
-  for(const pr of level.projectiles)shapes.push(pr.box);
+  for(const pr of level.projectiles)if(pr.mode!=='return')shapes.push(pr.box);
   while(helpers.length<shapes.length){
     const helper=new T.Box3Helper(new T.Box3(),0xff7861);
     scene.add(helper);
@@ -267,9 +282,14 @@ function draw(){
   const status=railLoad?'  ·  loaded':m?.locked && kind!=='airlane'?'  ·  locked':'';
   el('state').textContent=bind?'Bind pose':e.state+status+'   '+e.stateT.toFixed(2)+' s';
   el('time').textContent=time.toFixed(2)+' s';
-  el('moves').textContent=bind?'—':!foe?'Grind 65% of the rail':foe.shell?'Bounce · Spin · Slam':
-    m.targetBox.isEmpty()?'Out of reach':
+  // The same call supplies the bottom card and this frame's description.
+  // Keep the complete core move list here, separate from remote targets.
+  const hint=bind?info(kind).counter:describeEncounter(e,closestShot(level,e,feet.z,feet.x)).hint;
+  if(el('hint').textContent!==hint)el('hint').textContent=hint;
+  const moves=bind?'—':!foe?'Grind 65% of the rail':foe.shell?'Bounce · Spin · Slam':
+    kind==='crossing'?'Jump · Wait':m.targetBox.isEmpty()?'Out of reach':
     [foe.spinKill&&'Spin',foe.stompKill&&'Stomp',foe.meleeKill&&'Slide',foe.slamKill&&'Slam'].filter(Boolean).join(' · ')||'Evade';
+  el('moves').textContent=kind==='nest'&&!bind&&droneActive(e.state)?'Drone · Spin  /  Post · '+moves:moves;
   if(kind==='pursuer'){
     // Follow the actor while leaving the user's orbit and zoom alone.
     // Bring the inspection camera home for the bind pose and after reset.
@@ -290,6 +310,11 @@ reaction.onclick=()=>{
     railLoad=!railLoad;
     reaction.setAttribute('aria-pressed',String(railLoad));
     reaction.textContent=railLoad?'Release rail':'Load rail';
+  }else if(kind==='antiAir'){
+    jumpTime=0;
+    for(const axis of ['x','y','z'])input(axis).value='0';
+    input('low').checked=false;
+    tick();
   }else if(kind==='pursuer'){
     if(runZ!==undefined)stopRun();
     else{
@@ -315,6 +340,7 @@ el('reset').onclick=build;
 input('bind').onchange=toggleBind;
 input('cover').onchange=setCover;
 input('z').oninput=stopRun;
+input('y').oninput=()=>{jumpTime=-1;};
 el('near').onclick=()=>{stopRun();input('x').value='0';input('z').value='1.4';};
 el('dodge').onclick=()=>{input('x').value=Number(input('x').value)>0?'-3':'3';};
 el('far').onclick=()=>{stopRun();input('z').value='11';};

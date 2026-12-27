@@ -1,7 +1,7 @@
 import { ENEMY_KINDS, type EnemyKind } from './types';
 
 type Movement = 'lane' | 'post' | 'radius' | 'leap' | 'pool' | 'chase';
-type Rig = 'biped' | 'quadruped' | 'turret' | 'rotor' | 'piston' | 'swimmer' | 'glider';
+type Rig = 'biped' | 'quadruped' | 'turret' | 'rotor' | 'piston' | 'swimmer' | 'glider' | 'crawler';
 export type Attack = 'spin' | 'stomp' | 'slide' | 'slam';
 const all: Attack[] = ['spin','stomp','slide','slam'];
 function role(name:string, rig:Rig, size:[width:number,height:number], start:string,
@@ -91,6 +91,12 @@ export const ENEMY_ROSTER = {
     'Pass the line and keep running or step outside the lane. Stomp the roof or attack after it brakes.'),
   heavy:role('Two-stage heavy','biped',[1.68,1.95],'watch','post',0,0,['stomp'],
     'Jump the paired impacts. Stomp the top to break the armour, then spin the exposed core.'),
+  crossing:role('Unbreakable crossing','crawler',[1.14,1.04],'patrol','lane',3.6,3.4,[],
+    'Jump the full train or wait for the tail to pass. Attacks cannot break it.'),
+  jet:role('Sweeping jet','turret',[1.30,1.46],'idle','post',0,0,all,
+    'Jump the stream, slip behind it or rush the nozzle as it folds.',true),
+  antiAir:role('Jump interceptor','glider',[1.24,.64],'perch','lane',3.2,8,['spin','stomp'],
+    'Run underneath. Jumping wakes it. Drop low or jump-spin into its crossing.'),
 } satisfies Record<EnemyKind,ReturnType<typeof role>>;
 export const ENEMY_NAMES = Object.fromEntries(ENEMY_KINDS.map(k=>[k,ENEMY_ROSTER[k].name])) as Record<EnemyKind,string>;
 export const BOARD_OPPONENTS = {

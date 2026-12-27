@@ -413,9 +413,9 @@ to check the open side and the frame when an attack locks.
 | Lesson | Enemy types |
 |---|---|
 | Pick the approach | Walker, spin-only walker with a deadly top, stomp-only walker, slide-only walker, mobile spring, aerial crossing, switching armour, slam plate, two-stage heavy |
-| Read a route | Loop patrol, fixed vault, fleeing target, lane interceptor, targeted leap, diving flier, rear pursuit |
+| Read a route | Loop patrol, fixed vault, fleeing target, lane interceptor, targeted leap, diving flier, rear pursuit, unbreakable crossing, jump interceptor |
 | Control position | Directional guard, non-damaging shove, high punch from patrol, pursuit with a committed lunge, crate carrier, armoured rush, spin counter |
-| Choose when to enter | Ground ambush, vertical drop, timed rotor, alternating low and high sweep, expanding ground wave, high tripwire, closing jaws, proximity fuse |
+| Choose when to enter | Ground ambush, vertical drop, timed rotor, alternating low and high sweep, expanding ground wave, high tripwire, closing jaws, proximity fuse, sweeping jet |
 | Read a shot | Direct fire, locked three-shot burst, indirect fire at a marked point, returnable disc, guided ring, drone launcher |
 | Read water and board movement | Timed breach, surface intercept, moving grind rail |
 

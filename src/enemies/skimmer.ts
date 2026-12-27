@@ -10,7 +10,7 @@ import type { EnemyAnimationFrame } from './types';
 
 export const FIN = {track:.2, warning:.75, rush:.6, recovery:.8, rearm:1.18, reach:6.2} as const;
 
-type World = Pick<Level,'playerPos'|'projectilePathBlocked'|'swimmingSurfaceAt'|'walls'|'crates'>;
+type World = Pick<Level,'enemyTargetLive'|'playerPos'|'projectilePathBlocked'|'swimmingSurfaceAt'|'walls'|'crates'>;
 const {lerp,damp}=MathUtils, EPS=1e-6, TAU=2*Math.PI;
 const [width,height]=ENEMY_ROSTER.skimmer.size;
 const target=new Vector3(), from=new Vector3(), to=new Vector3(), next=new Vector3();
@@ -55,6 +55,7 @@ function clearSight(e:Enemy,world:World,at:Vector3){
 }
 
 function aim(e:Enemy,world:World){
+  if(world.enemyTargetLive===false)return false;
   const m=e.mind, p=e.group.position, player=world.playerPos;
   const depth=e.baseY-player.y;
   if(depth>SWIMMING.idleImmersion+.43||depth<-.65)return false;

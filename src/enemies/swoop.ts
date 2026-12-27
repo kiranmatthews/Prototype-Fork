@@ -7,7 +7,7 @@ import { ease } from './motion';
 import { enter, faceYaw, withinPost } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-type World = Pick<Level,'playerPos'|'walls'|'crates'|'nearbyFloorY'|'projectilePathBlocked'|'cameraDirAt'|'zoneAt'>;
+type World = Pick<Level,'enemyTargetLive'|'playerPos'|'walls'|'crates'|'nearbyFloorY'|'projectilePathBlocked'|'cameraDirAt'|'zoneAt'>;
 const {clamp,lerp}=MathUtils;
 const HIGH=3.15, LOW=.38, LIFT=.37, HALF=ENEMY_ROSTER.swoop.size[0]/2;
 const WIND=.5, DIVE=.45, BANK=1.5, REST=.85;
@@ -106,6 +106,7 @@ function ahead(world:World,home:Vector3){
 }
 
 function acquire(e:Enemy,world:World,range:number){
+  if(world.enemyTargetLive===false)return false;
   const m=e.mind, player=world.playerPos, home=e.homePosition!, p=e.group.position;
   const d=distance(home,player), floor=high(e)-HIGH;
   const arrival=wind(e)+DIVE, length=Math.min(3.35,range*.58,range-2*HALF);

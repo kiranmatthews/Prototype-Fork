@@ -13,7 +13,7 @@ try{
   await page.goto(new URL('tools/enemies/motion-review.html',process.env.BASE_URL??'http://127.0.0.1:5291/').href,{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#time')?.textContent.includes(' s'));
   const kinds=await page.locator('#role option').evaluateAll(options=>options.map(o=>o.value));
-  assert.equal(kinds.length,40);
+  assert.equal(kinds.length,43);
   assert.ok(kinds.includes('grindosaurus'));
   await page.click('#play');
   for(const k of kinds){
@@ -69,6 +69,7 @@ try{
       await page.click('#reaction');
       const state={duelist:'chamber',stompOnly:'tuck',turtle:'shell',press:'compress'}[k];
       await page.waitForFunction(s=>document.querySelector('#state').textContent.startsWith(s),state);
+      if(k==='duelist')assert.ok(await page.isDisabled('#reaction'));
       if(k==='turtle'){
         assert.match(await page.textContent('#moves'),/Bounce/);
         await page.click('#reaction');
@@ -90,6 +91,20 @@ try{
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-pursuer.png'});
       await page.click('#reset');
       assert.equal(await page.inputValue('#z'),'3.5');
+    }
+    if(k==='crossing'){
+      assert.equal(await page.textContent('#moves'),'Jump · Wait');
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-crossing.png'});
+    }
+    if(k==='antiAir'||k==='jet'){
+      if(k==='antiAir')await page.click('#reaction');
+      await page.check('#freeze');
+      await page.click('#play');
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Play'&&document.querySelector('#contact').dataset.hit==='true');
+      assert.match(await page.textContent('#state'),k==='jet'?/^live/:/^cut/);
+      if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
+      await page.uncheck('#freeze');
+      await page.click('#reset');
     }
     if(k==='heavy'){
       await page.click('#play');
@@ -126,6 +141,7 @@ try{
       if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+'-'+k+'.png'});
       await page.click('#reaction');
       await page.waitForFunction(()=>document.querySelector('#reaction').disabled);
+      if(k==='disc')assert.match(await page.textContent('#hint'),/safe now/);
     }
     if(k==='sentry'){
       await page.check('#cover');

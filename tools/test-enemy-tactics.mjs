@@ -49,6 +49,17 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
     assert.equal(level.enemies.length,ENEMY_KINDS.length);
     assert.deepEqual(level.captureData().components.filter(c=>c.t==='enemy').map(c=>c.foe??'grunt'),ENEMY_KINDS);
     reset();
+    level.enemyTargetLive=false;
+    for(const kind of ['guard','shover','striker','runner','ram','intercept','heavy','swoop','pounce','hunter','skimmer','antiAir']){
+      const e=actor(kind);
+      at(e,0,1.7,kind==='skimmer'?-1.65:0);
+      for(let i=0;i<70;i++){
+        level.stepEnemy(e,dt);
+        assert.equal(e.state,ENEMY_ROSTER[kind].start,kind+' acquired an inactive player');
+      }
+    }
+    level.enemyTargetLive=true;
+    reset();
     for(const k of ['grunt','spiker','stompOnly','slider','turtle','airlane']){
       const e=actor(k);
       for(const [action,flag] of [['spin','spinKill'],['stomp','stompKill'],['slide','meleeKill'],['slam','slamKill']])

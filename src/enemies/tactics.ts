@@ -10,7 +10,7 @@ export const BEATS = {
   burrower: { tremor: .65, erupt: .36, expose: 1.15, sink: .38, rest: .95 },
 } as const;
 
-type World = Pick<Level, 'playerPos' | 'nearbyFloorY' | 'projectilePathBlocked'>;
+type World = Pick<Level, 'playerPos' | 'nearbyFloorY' | 'projectilePathBlocked'> & Partial<Pick<Level,'enemyTargetLive'>>;
 const { clamp, lerp } = THREE.MathUtils;
 const from = new THREE.Vector3(), to = new THREE.Vector3(), trial = new THREE.Vector3();
 const distanceXZ = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -79,7 +79,7 @@ function face(e: Enemy, at: THREE.Vector3, dt: number, rate?: number): void {
 /** Test from chest to chest, not foot to foot through a wavy floor. */
 export function sees(e: Enemy, world: World, range: number, height = 2.4, eye = 1): boolean {
   const p = e.group.position, player = world.playerPos;
-  return Math.abs(player.y - e.baseY) <= height && distanceXZ(p, player) <= range &&
+  return world.enemyTargetLive !== false && Math.abs(player.y - e.baseY) <= height && distanceXZ(p, player) <= range &&
     !world.projectilePathBlocked(from.copy(p).setY(p.y + eye), to.copy(player).setY(player.y + .7));
 }
 

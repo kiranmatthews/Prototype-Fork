@@ -7361,7 +7361,10 @@ export class Player {
     const stop=levelSources().LAB_APPROACHES.find(a=>labRoleId(a.kind)===role);
     if(!stop)return;
     const position=new THREE.Vector3(stop.x,.15,-stop.distance);
-    this.respawn(level,true,false,{position,heading:new THREE.Vector3(0,0,-1)});
+    // A developer retry may be using an active Classic save. Bank fruit
+    // already in flight and keep the inventory, including the last attempt.
+    this.bankFlyingFruit();
+    this.respawn(level,true,true,{position,heading:new THREE.Vector3(0,0,-1)});
     level.currentSpawn.copy(position);
   }
 
@@ -7416,6 +7419,7 @@ export class Player {
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
+    if (level.id==='enemy-lab' && stop.cp) stop.cp.mesh.visible=false;
     if(level.boulder?.course){
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
@@ -22091,7 +22095,7 @@ export class Player {
         (this.slideTimer>0||(this.slideContactLatch&&this.slideGraceHold&&this.pos.distanceToSquared(this.prevPos)>1e-12))&&
         (low?!this.freeSkate&&(e.kind==='slider'?slideHitsSlider:slideHitsBurrower)(e,this.feetBox,this.prevPos,this.pos,level)
           :this.playerBox.intersectsBox(target));
-      const meleeHit=slideHit||(this.invincible&&e.kind!=='heavy'&&this.playerBox.intersectsBox(target));
+      const meleeHit=slideHit||(this.invincible&&e.kind!=='heavy'&&e.kind!=='crossing'&&this.playerBox.intersectsBox(target));
       if (!feetFirst && (!meleeHit || e.spinKill) && this.spinning && this.spinBox.intersectsBox(target) &&
           !(falling && canStomp && aboveEnemyLid(e, this.pos))) {
         if (e.spinKill && e.mind?.blockedSpin !== this.debrisSpinToken) {

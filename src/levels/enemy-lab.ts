@@ -22,7 +22,7 @@ function enemyLab(): CustomLevelData {
     { id: 70, nm: 'Training wharf', editorOnly: true },
     { id: 80, nm: 'Lagoon and landmarks', editorOnly: true },
   ];
-  const end = 1194;
+  const end = 1279;
   const deck = bayBoardwalk([[0,0,9],[0,0,-557]], 12, 'The training wharf', 70);
   components.push({...deck, seed: 898, rails:false, supportBaseY:-4.5, baySpacing:5.6});
   components.push({ t:'pit', p:[0,-3.35,-end/2], s:[65,.7,end+50], invisible:true, nm:'Below the pier', grp:70 });
@@ -68,7 +68,7 @@ function enemyLab(): CustomLevelData {
   box(54,0);
 
   station(61,'Armour and angles');
-  enemy('stompOnly',76,0,{range:2.1});
+  enemy('stompOnly',76,0,{range:2.1,wake:10,phase:.9});
   trail(76,0,2.2);
   enemy('guard',94);
   trail(94,2.4);
@@ -77,13 +77,13 @@ function enemyLab(): CustomLevelData {
 
   station(125,'Read the windup');
   enemy('shover',139);
-  enemy('striker',156);
+  enemy('striker',156,0,{wake:10,phase:3.4});
   enemy('hunter',176,0,{range:5.5});
   // A breakable flank to cut sight, with room on either side.
   box(171,2.75);
   box(171,3.902);
-  enemy('slider',201,0,{range:2.8});
-  trail(201,-3.3);
+  enemy('slider',201,0,{range:2.8,wake:10,phase:2});
+  trail(201,0);
 
   station(222,'Change height');
   enemy('airlane',236,0,{range:3.6});
@@ -104,12 +104,18 @@ function enemyLab(): CustomLevelData {
   box(371,-2.5);
   box(371,-3.652);
   // Preload the tracking beat so a sustained run still meets the shot.
-  enemy('sentry',388,1.1,{wake:20,phase:.9},371.5);
-  enemy('mortar',413,-1.2,{wake:19},394);
-  trail(407,2.5);
+  enemy('sentry',388,1.1,{wake:16,phase:1.15},371.5);
+  // A pair of low boxes can shelter the left lane against direct fire.
+  // The same cover on the right is no protection from the arc.
+  box(381,-1.25);box(381,-2.402);
+  enemy('mortar',413,-1.2,{wake:19,phase:.7},394);
+  box(406,1.25);box(406,2.402);
+  trail(407,-2.5);
 
   station(426,'Cargo and surf');
-  enemy('carrier',439,0,{range:3.35,carry:'wood'},428);
+  // Approach the actual crate first. The first spin breaks the wood and
+  // the recoil makes room for a second deliberate attack.
+  enemy('carrier',439,0,{range:2.1,yaw:90,wake:10,carry:'wood'},428);
   // Both ends of the leap lie beyond the gunwales. The back just clears
   // the planks at the apex, and the spout is in open water at either end.
   enemy('leaper',456,0,{p:[0,1.32,-456],range:8.6,amp:4.42,cycle:2.7});
@@ -145,17 +151,17 @@ function enemyLab(): CustomLevelData {
     rails:false,seed:899,supportBaseY:-4.5,baySpacing:5.6});
 
   station(590,'Crossfire and cover');
-  enemy('burst',608,1.1,{wake:16,phase:1.15},591.5);
+  enemy('burst',608,1.1,{wake:16,phase:1.3},591.5);
   box(601,2.2);
   enemy('guard',630,-1);
   enemy('striker',633,2.8,{range:1.35});
   trail(625,-2.65);
 
   station(647,'Read the armour');
-  enemy('shutters',663,0,{cycle:3.3,wake:16},648.5);
+  enemy('shutters',663,0,{cycle:3.3,wake:14,phase:2.25,range:2.95},648.5);
   trail(663,0,1.85);
-  enemy('press',683,0,{range:1.85});
-  trail(683,-2.55);
+  enemy('press',683,0,{range:1.85,wake:10,phase:1.4});
+  trail(683,0,3.1);
   enemy('duelist',703,0,{},689);
   trail(703,2.4);
 
@@ -170,7 +176,7 @@ function enemyLab(): CustomLevelData {
   trail(789,1.65);
 
   station(805,'Cross the arc');
-  enemy('bounder',823,0,{wake:16},807);
+  enemy('bounder',823,0,{wake:15,phase:2.25},807);
   trail(823,0);
   enemy('pounce',847,0,{wake:19},830);
   trail(847,2.8);
@@ -212,6 +218,17 @@ function enemyLab(): CustomLevelData {
   station(1160,'Break the armour');
   enemy('heavy',1175,0,{wake:15},1161.5);
   trail(1175,0,3.1);
+
+  // Jump, stay low, then choose the side the stream has already swept.
+  // Keep the outside lane open for players who want to watch a full cycle.
+  station(1195,'Choose your height');
+  enemy('crossing',1214,0,{range:2.85,wake:12,phase:.95},1198);
+  trail(1214,0,2.85);
+  enemy('antiAir',1237,0,{wake:14},1222);
+  trail(1237,0);
+  enemy('jet',1260,0,{wake:14.5},1244);
+  box(1256.7,2.1);
+  trail(1260,-2.6);
   components.push({t:'gate',p:[0,0,-(end-7)],grp,nm:'End of the wharf'});
 
   // Offset headlands leave open water beside the breach and keep every

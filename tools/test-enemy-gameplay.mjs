@@ -37,7 +37,7 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
     p.airJumpUsed=true;
     p.collide(level);
   };
-  const closed=['spiker','slider','burrower','skimmer'];
+  const closed=['spiker','slider','burrower','skimmer','crossing'];
   for(const foe of level.enemies){
     reset();
     if(foe.kind==='leaper'){until(foe,'leap');step(30);}

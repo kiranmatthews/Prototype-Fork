@@ -20,17 +20,17 @@ export function fitSpikerBoxes(e:Enemy){
 /** Sample both axes at actual tip contact in the moving walker's frame.
  * A spin can reach in from outside the ring. A player already descending
  * on the points cannot skip through them to the strip in one fast tick. */
-export function crossesSpikerTop(e:Enemy,before:Vector3,after:Vector3,sideInset:number){
+export function spikerTopTime(e:Enemy,before:Vector3,after:Vector3,sideInset:number){
   const box=e.box, m=e.mind;
-  if(box.isEmpty()||after.y>=before.y)return false;
+  if(box.isEmpty()||after.y>=before.y)return Infinity;
   const old=m.previousBox.isEmpty()?box:m.previousBox;
   const a=before.y-old.max.y, b=after.y-box.max.y;
-  if(b>0||b>=a||a<=m.targetBox.max.y-box.max.y)return false;
+  if(b>0||b>=a||a<=m.targetBox.max.y-box.max.y)return Infinity;
   const t=Math.max(0,a/(a-b));
   const x=before.x-(old.min.x+old.max.x)/2, z=before.z-(old.min.z+old.max.z)/2;
   const dx=x*(1-t)+(after.x-e.group.position.x)*t, dz=z*(1-t)+(after.z-e.group.position.z)*t;
   const r=rim*(box.max.x-box.min.x)+CONST.playerHalf.x-sideInset;
-  return dx*dx+dz*dz<r*r;
+  return dx*dx+dz*dz<r*r?t:Infinity;
 }
 
 /** A diagonal graze of the square bounds misses the round chassis. Above

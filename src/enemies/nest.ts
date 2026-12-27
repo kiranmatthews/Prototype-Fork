@@ -19,7 +19,7 @@ const clearance=new T.Vector3();
 const distance=(a:T.Vector3,b:T.Vector3)=>Math.hypot(a.x-b.x,a.z-b.z);
 const ahead=(a:T.Vector3,b:T.Vector3)=>(a.x-b.x)*forward.x+(a.z-b.z)*forward.z;
 const lockTime=(e:Enemy)=>Math.max(.3,e.windup??LOCK);
-const live=(state:string)=>state==='pursue'||state==='orbit'||state==='lock'||state==='dive';
+export const droneActive=(state:string)=>state==='pursue'||state==='orbit'||state==='lock'||state==='dive';
 const spread=(state:string,t:number,windup=LOCK)=>state==='hatch'?ease((t-.32)/.18):
   state==='pursue'||state==='orbit'?1:state==='lock'?1-ease(t/Math.max(.3,windup)):0;
 
@@ -108,7 +108,7 @@ function blocked(world:World,from:T.Vector3,to:T.Vector3,wings=0){
 }
 
 export function reclipNestCrates(e:Enemy,world:Pick<World,'crates'>){
-  if(!e.alive||!live(e.state)&&e.state!=='hatch')return false;
+  if(!e.alive||!droneActive(e.state)&&e.state!=='hatch')return false;
   const m=e.mind, to=m.locked?impact.copy(m.target).setY(m.target.y+HEIGHT):m.origin;
   const wings=spread(e.state,e.stateT,e.windup);
   const clipped=clipsCrate(world,setSweep(m.origin,to,m.locked?0:wings))||
@@ -240,7 +240,7 @@ export function fitNestBox(e:Enemy){
 
 export function spinDrone(e:Enemy,world:Pick<Level,'projectilePathBlocked'>,spin:T.Box3,token:object,at:T.Vector3){
   const m=e.mind;
-  if(!e.alive||e.asleep||!live(e.state)||m.blockedSpin===token||spin.distanceToPoint(m.origin)>RADIUS+.08||
+  if(!e.alive||e.asleep||!droneActive(e.state)||m.blockedSpin===token||spin.distanceToPoint(m.origin)>RADIUS+.08||
       world.projectilePathBlocked(spin.getCenter(goal),m.origin))return false;
   at.copy(m.origin);
   retire(e);
@@ -287,7 +287,7 @@ export function buildNest(j:Joints,part:Part,w:number,h:number,joint:Joint){
 
 export function poseNest(j:Joints,f:EnemyAnimationFrame){
   const t=f.stateTime, state=f.state, hatch=state==='hatch', lock=state==='lock', dive=state==='dive';
-  const fold=state==='recover'&&t<FOLD, deployed=live(state)||hatch||fold;
+  const fold=state==='recover'&&t<FOLD, deployed=droneActive(state)||hatch||fold;
   const open=hatch?ease(t/.13)*(1-ease((t-.37)/.13)):0;
   const shove=hatch?ease((t-.13)/.135)*(1-ease((t-.285)/.20)):0;
   const recoil=hatch?enemyElasticPulse(t,HATCH):state==='recover'?enemyElasticPulse(t,.4):0;

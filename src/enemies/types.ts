@@ -8,6 +8,7 @@ export const ENEMY_KINDS = [
   'shutters','ram','bounder','press','runner','swoop','intercept','pounce',
   'disc','seeker','cable','clamps','nest','fuse','duelist',
   'orbit','pursuer','heavy',
+  'crossing','jet','antiAir',
 ] as const;
 export type EnemyKind = typeof ENEMY_KINDS[number];
 export type RigKind = EnemyKind | 'grindosaurus';

@@ -1,7 +1,7 @@
 import type { Enemy } from '../level';
 
 export function isDirectionalEnemy(kind?:string){
-  return kind==='disc'||kind==='seeker'||kind==='intercept'||kind==='clamps'||kind==='cable'||kind==='pursuer'||kind==='orbit';
+  return kind==='disc'||kind==='seeker'||kind==='intercept'||kind==='clamps'||kind==='cable'||kind==='pursuer'||kind==='orbit'||kind==='jet';
 }
 
 /** Preserve the original 45° and 135° lane boundaries, including negative yaw. */

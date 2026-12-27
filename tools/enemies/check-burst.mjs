@@ -179,7 +179,7 @@ await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
         if(!hit&&level.projectiles.some(ball=>enemyProjectileHits(bounds,ball)))hit=n;
       }
     }finally{level.crates.pop();}
-    if(x===start.x){assert.deepEqual(shots,[46,61]);assert.equal(hit,71);}
+    if(x===start.x){assert.deepEqual(shots,[38,53,68]);assert.equal(hit,66);}
     else if(x===cover.p[0])assert.deepEqual(shots,[]);
     else assert.ok(!hit&&shots.length===3,'outside lane');
   }

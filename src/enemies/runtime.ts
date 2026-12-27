@@ -34,6 +34,9 @@ import { poseSwoop } from './swoop';
 import { createRunner } from './runner';
 import { createOrbit } from './orbit';
 import { createPursuer } from './pursuer';
+import { poseCrossing } from './crossing';
+import { poseAntiAir } from './antiAir';
+import { poseJet } from './jet';
 import { poseHeavy } from './heavy';
 import { posePress } from './press';
 import type { EnemyAnimationFrame, EnemyVisual, RigKind } from './types';
@@ -167,6 +170,9 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
         planted.LeftAnkle=planted.RightAnkle=state!=='vault';
       }
     }
+    else if(kind==='crossing')poseCrossing(j,f,planted);
+    else if(kind==='antiAir')poseAntiAir(j,f);
+    else if(kind==='jet')poseJet(j,f);
     else if(kind==='cable')poseCable(j,f);
     else if(kind==='clamps')poseClamps(j,f);
     else if(kind==='nest')poseNest(j,f);

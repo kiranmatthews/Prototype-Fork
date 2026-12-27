@@ -130,6 +130,9 @@ export class EnemySignal {
     const { kind, state, stateT: t, mind: m } = e;
     if (kind==='pursuer'&&m.locked&&(state==='brace'||state==='chase')){
       this.tracks(m.target,PURSUER.halfWidth,state==='chase',true);
+    } else if(kind==='jet'&&m.locked){
+      this.guide.copy(m.target).setY(p.y);
+      this.tracks(this.guide,.21,state==='live');
     } else if(kind==='heavy'&&m.locked&&(state==='hoist'||state==='pound')){
       const clock=state==='hoist'?-1:t;
       this.weight(m.origin,clock,!m.otherHand.isEmpty());

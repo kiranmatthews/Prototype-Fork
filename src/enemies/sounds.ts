@@ -2,8 +2,9 @@ import type {Enemy} from '../level';
 import type {EnemyKind} from './types';
 import type {Vector3} from 'three';
 import {sfx} from '../audio';
+import { HEAVY } from './heavy';
 
-type Actor=Pick<Enemy,'kind'|'group'|'state'|'stateT'|'alive'>;
+type Actor=Pick<Enemy,'kind'|'group'|'state'|'stateT'|'alive'|'mind'>;
 const cues:Record<string,string>={
   guard:'enemyArmour',stagger:'enemyArmour',load:'enemyBrace',cut:'enemySwipe',glance:'enemyClockwork',vault:'enemyBreach',notice:'enemyClockwork',brace:'enemyBrace',gather:'enemyBrace',
   dive:'enemyDive',pounce:'broodLaunch',live:'enemyOpenBlades',closed:'enemyArmour',compress:'enemyArmour',
@@ -23,6 +24,8 @@ export function prepareEnemySounds(actors:readonly {kind:EnemyKind}[]){
       names.add('enemySentryFire');names.add('enemySentryCharge');
     }
     if(actor.kind==='pursuer'||actor.kind==='heavy'){names.add('enemyBrace');names.add('enemyGroundPound');}
+    if(actor.kind==='antiAir'){names.add('enemyClockwork');names.add('enemySwipe');names.add('enemyShellTuck');}
+    if(actor.kind==='jet'){names.add('enemySentryCharge');names.add('enemyOpenBlades');}
     if(actor.kind==='swoop')names.add('enemyDive');
     if(actor.kind==='pounce'){names.add('broodLaunch');names.add('broodLanding');}
   }
@@ -40,7 +43,13 @@ export function playEnemySound(e:Actor,event:string,player:Vector3){
 export function updateEnemySounds(e:Actor,dt:number,speed:number,player:Vector3){
   if(!dt||!e.alive)return;
   const prev=last.get(e)??{state:'',time:0,distance:0};
-  if(prev.state!==e.state||prev.time>e.stateT)playEnemySound(e,e.state,player);
+  const changed=prev.state!==e.state||prev.time>e.stateT;
+  if(e.kind==='heavy'&&e.state==='pound'){
+    const before=changed?-1:prev.time+1e-6,after=e.stateT+1e-6;
+    if(before<HEAVY.start&&after>=HEAVY.start)playEnemySound(e,'pound',player);
+    const second=HEAVY.start+HEAVY.delay;
+    if(e.mind.volley&&before<second&&after>=second)playEnemySound(e,'pound',player);
+  }else if(changed)playEnemySound(e,e.state,player);
   prev.state=e.state;prev.time=e.stateT;
   if(speed && (e.state==='patrol'||e.state==='chase'||e.state==='sprint') && e.kind!=='airlane'){
     prev.distance+=speed*dt;

@@ -6,6 +6,9 @@ import { buildShutters } from './shutters';
 import { buildRam } from './ram';
 import { buildOrbit } from './orbit';
 import { buildPursuer } from './pursuer';
+import { buildCrossing } from './crossing';
+import { buildAntiAir } from './antiAir';
+import { buildJet } from './jet';
 import { buildHeavy } from './heavy';
 import { buildBounder } from './bounder';
 import { buildBurst } from './burst';
@@ -166,6 +169,12 @@ export function createRig(kind:RigKind) {
     if(kind==='heavy')buildHeavy(joints,part,w,h,joint);
   }else if(kind==='seeker'){
     buildSeeker(joints,part,w,h,joint);
+  }else if(kind==='crossing'){
+    buildCrossing(joints,part,w,h,joint);
+  }else if(kind==='jet'){
+    buildJet(joints,part,w,h,joint);
+  }else if(kind==='antiAir'){
+    buildAntiAir(joints,part,w,h,joint);
   }else if(kind==='cable'){
     buildCable(joints,part,w,h,joint);
   }else if(kind==='clamps'){
@@ -212,6 +221,6 @@ export function createRig(kind:RigKind) {
   const skeleton=new T.Skeleton(bones);
   mesh.bind(skeleton);
   // Rotating hands and blades can move outside the initial rest bounds.
-  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(kind==='cable'?6.5:kind==='clamps'?4:kind==='nest'?21:3,h*2));
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(kind==='cable'||kind==='jet'?6.5:kind==='clamps'?4:kind==='nest'?21:3,h*2));
   return {group,body,mesh,skeleton,joints,legs,rig,w,h,hipY,ankleY,boneLength,armLength};
 }

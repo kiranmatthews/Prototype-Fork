@@ -115,6 +115,9 @@ import { stepRunner } from './enemies/runner';
 import { stepPress } from './enemies/press';
 import { stepOrbit } from './enemies/orbit';
 import { stepPursuer } from './enemies/pursuer';
+import { stepAntiAir } from './enemies/antiAir';
+import { stepCrossing } from './enemies/crossing';
+import { reclipJetCrates, stepJet } from './enemies/jet';
 import { stepHeavy } from './enemies/heavy';
 import { Grindosaurus } from "./enemies/board";
 import { TempleFireTiki } from "./templeFireTiki";
@@ -11812,6 +11815,10 @@ export class Level {
     if(this.crates.length)for(const e of this.enemies){
       if(e.kind==='sweeper'&&reclipSweeperCrates(e,this))this.updateEnemyVisual(e,0,0);
       if(e.kind==='cable'&&reclipCableCrates(e,this))this.updateEnemyVisual(e,0,0);
+      if(e.kind==='jet'&&reclipJetCrates(e,this)){
+        this.updateEnemyVisual(e,0,0);
+        e.signal?.update(e,this);
+      }
       if(e.kind==='nest'&&reclipNestCrates(e,this))this.updateEnemyVisual(e,0,0);
     }
 
@@ -12273,7 +12280,7 @@ export class Level {
   }
 
   killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp"): boolean {
-    if(!enemy.alive || (enemy.kind === 'press' && !slamToken))return false;
+    if(!enemy.alive || enemy.kind==='crossing' || (enemy.kind === 'press' && !slamToken))return false;
     if (enemy.kind === 'heavy' && (!enemy.spinKill || !spinToken || spinToken === enemy.mind.blockedSpin || slamToken || cause))
       return false;
     // A landing on a marlin's back only sends it home.
@@ -12318,7 +12325,7 @@ export class Level {
     enemy.mind.warning=enemy.mind.radius=0;
     enemy.mind.locked=enemy.mind.sweeping=false;
     if (enemy.kind==='sweeper'||enemy.kind==='spinner'||enemy.kind==='pulse'||enemy.kind==='cable'||
-        enemy.kind==='clamps'||enemy.kind==='nest'||enemy.kind==='fuse'){
+        enemy.kind==='clamps'||enemy.kind==='jet'||enemy.kind==='nest'||enemy.kind==='fuse'){
       this.updateEnemyVisual(enemy,0,0);
     }
     const pays = !enemy.fish || endLeaper(enemy);
@@ -20631,7 +20638,7 @@ export class Level {
       kind,
       attackSign: options.attackSign,
       mind: new EnemyMind(),
-      signal: ["mortar","pulse","dropper","burrower","skimmer","leaper","ram","bounder","pounce","swoop","fuse","intercept","disc","seeker","nest","duelist","spinner","sentry","burst","guard","shover","hunter","airlane","heavy","pursuer"].includes(kind) ? new EnemySignal(this.root) : undefined,
+      signal: ["mortar","pulse","dropper","burrower","skimmer","leaper","ram","bounder","pounce","swoop","fuse","intercept","disc","seeker","nest","duelist","spinner","sentry","burst","guard","shover","hunter","airlane","heavy","pursuer","jet"].includes(kind) ? new EnemySignal(this.root) : undefined,
       slamKill: true,
       state: ENEMY_ROSTER[kind].start,
       stateT: 0,
@@ -20790,7 +20797,7 @@ export class Level {
         continue;
       }
       if (e.asleep) {
-        if (e.homePosition!.distanceToSquared(this.playerPos) >= e.wake! ** 2) continue;
+        if (!this.enemyTargetLive || e.homePosition!.distanceToSquared(this.playerPos) >= e.wake! ** 2) continue;
         e.asleep = false;
       }
       const speed = this.advanceEnemy(e, dt);
@@ -20875,6 +20882,9 @@ export class Level {
       case 'runner': stepRunner(e,this,dt); break;
       case 'orbit': stepOrbit(e,this,dt); break;
       case 'pursuer': stepPursuer(e,this,dt); break;
+      case 'crossing': stepCrossing(e,this,dt); break;
+      case 'antiAir': stepAntiAir(e,this,dt); break;
+      case 'jet': stepJet(e,this,dt); break;
       case 'heavy': stepHeavy(e,this,dt); break;
       case 'press': this.patrolStep(e,dt); stepPress(e,dt); break;
       case 'pulse': stepPulse(e,this,dt); break;
