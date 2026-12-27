@@ -20,7 +20,8 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
   stock.dispose();
   const list=ENEMY_KINDS.map((foe,i)=>({t:'enemy',foe,p:[0,0,-i*56],...(foe==='striker'?{windup:.76,recovery:1.4}:{})}));
   const level=new Level(scene,{id:'counters',name:data.name,data:{...data,components:[
-    {t:'platform',p:[0,-.5,-570],s:[18,1,1200]},...list,{t:'gate',p:[0,0,-1150]},
+    {t:'platform',p:[0,-.5,-570],s:[18,1,1200]},...list,
+    {t:'grindosaurus',p:[0,0,18],yaw:90,range:0,speed:0},{t:'gate',p:[0,0,-1150]},
   ]}});
   scene.updateMatrixWorld(true);
   const dt=CONST.fixedStep;
@@ -52,8 +53,14 @@ await withSkateRuntime(async ({THREE:T,Level,scene,level:stock,CONST,player:p,se
       const e=actor(k);
       for(const [action,flag] of [['spin','spinKill'],['stomp','stompKill'],['slide','meleeKill'],['slam','slamKill']])
         assert.equal(e[flag],ENEMY_ROSTER[k].attacks.includes(action),k+' '+action);
-      assert.ok(crossesEnemyTop(e,e.group.position.clone().setY(e.box.max.y+.6),e.group.position,.12));
+      assert.ok(crossesEnemyTop(e,e.group.position.clone().setY(e.box.max.y+.6),e.group.position));
     }
+    const spring=actor('turtle');
+    const corner=(x,y,z)=>spring.box.max.clone().add(new T.Vector3(x,y,z));
+    assert.ok(crossesEnemyTop(spring,corner(.55,.09,.31),corner(.33,-.24,.59)),'diagonal toe crossing');
+    assert.ok(!crossesEnemyTop(spring,corner(.64,.09,.36),corner(.39,-.24,.6)),'diagonal clears both edges at different times');
+    assert.ok(!crossesEnemyTop(spring,corner(.67,.04,0),corner(.32,-.64,0)),'already below the lip when the foot arrives');
+    assert.ok(!crossesEnemyTop(spring,corner(.25,-.12,0),corner(.25,.08,0)),'upward pass');
     const skim=actor('skimmer'), breach=actor('leaper');
     assert.ok(skim.spinKill&&!skim.stompKill&&!skim.meleeKill);
     until(breach,'leap');

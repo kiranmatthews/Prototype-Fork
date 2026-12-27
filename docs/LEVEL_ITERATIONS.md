@@ -20340,3 +20340,22 @@ A WebGL pixel comparison with four test logos found no changes outside
 the paint, including in the transparent holes. DXC compiled the version 4
 [Unreal material](TITLE_SCREEN.md#unreal-handoff) with the menu bounds
 input removed.
+
+## 2026-12-27 — Enemy landings and contact forgiveness
+
+**About 16 minutes from the report to the first playable fix.** On the
+training wharf, a running jump from 41.9 m hit the front of the moving
+spring at 48 m. A later jump clipped its retreating side. Both runs used
+to kill the player one tick after crossing the top. Both now bounce.
+
+The [landing rules](ENEMY_ENCOUNTERS.md#what-counts-as-a-landing) use
+overlap during the descent, including repeat spring bounces. The game
+updates contact boxes at the rebound height. Enemy damage uses a smaller
+part of the player than movement does. Spin reach and the extra reach
+under a grinding board no longer count as body contact.
+
+Checked all 21 types, attack windows, side approaches, repeat bounces,
+air rescues, swimming and six moving rail start times. The 645 m route
+also passes with every enemy alive. The MAX/native Chromium run verified
+both spring forms, protection, damage, respawns, checkpoint and finish
+on the production build. No layout or movement tuning changed.

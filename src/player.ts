@@ -337,11 +337,11 @@ import {
 
 import { createStormHead, type StormHead, type StormHeadDesign } from './character/stormHead';
 import { FieldSnapshot } from './fieldSnapshot';
-import { CARRIER } from './enemies/carrier';
-import { crossesEnemyTop, enemyAttackHits } from './enemies/combat';
+import {
+  crossesEnemyTop, enemyAttackHits, enemyHurtBox, enemyProjectileHits,
+} from './enemies/combat';
 import { deflectSpin } from './enemies/tactics';
 import { playEnemySound } from './enemies/sounds';
-import { LEAPER } from './enemies/leaper';
 
 const CHARACTER_TAIL_VISIBILITY_STORAGE_KEY = 'solProtoCharacterTailVisibleV1';
 const CHARACTER_HEAD_STYLE_STORAGE_KEY = 'solProtoCharacterHeadStyleV1';
@@ -1059,6 +1059,7 @@ const LEDGE_FRAME_DIRECTIONS = [
   [Math.SQRT1_2, -Math.SQRT1_2],
 ] as const;
 const HANG_BOX = new THREE.Box3();
+const ENEMY_HURT_BOX = new THREE.Box3();
 const SWIM_CONTACT = new THREE.Box3();
 const ROPE_P = new THREE.Vector3();
 const ROCK_CONTACT = new THREE.Vector3();
@@ -21925,17 +21926,20 @@ export class Player {
     // Typed foes publish per-frame flags (see Level.updateEnemies): spinKill /
     // stompKill / meleeKill / touchHurt / spinRecoil. The rules below read them
     // so each kind's "which attack works" is data, not a special case here.
+    // Spin reach and the extra crate reach below a grind never take damage.
+    const hurt = enemyHurtBox(ENEMY_HURT_BOX, this.feetBox);
     for (const e of level.enemies) {
+      const falling = this.state === 'air' && this.vVel < 0;
       if (!e.alive) {
         if (e.shell) {
           const shell = e.shell, box = shell.box;
-          const stomp = this.isStomping(box) && this.pos.y <= box.max.y + .05;
+          const stomp = falling && crossesEnemyTop(e, this.prevPos, this.pos);
           if ((this.spinning && shell.lastSpin !== this.debrisSpinToken && this.spinBox.intersectsBox(box)) ||
               (this.slamActive && shell.lastSlam !== this.debrisSlamToken && stomp)) {
             this.flingTurtleShell(level, e);
           } else if (stomp && !this.slamActive) {
             const perfect = this.rawInput.jumpHeld;
-            this.pos.y = box.max.y + .02;
+            this.snapFeetToEnemy(box.max.y);
             this.vVel = TUNING.arrowBounce * (perfect ? TUNING.arrowBoostMult : 1);
             this.state = 'air'; this.grounded = false;
             this.bounceRefresh(); shell.bounceT = 0;
@@ -21943,14 +21947,14 @@ export class Player {
             sfx.play('bouncyBounce', .9, perfect ? 1.3 : 1);
           } else if (this.playerBox.intersectsBox(box) && !this.slamActive) {
             this.pushOutOfCrate(box);
+            enemyHurtBox(hurt, this.feetBox);
           }
         }
         continue;
       }
-      const edge = e.fish ? LEAPER.beside : e.bot ? CARRIER.head : .14;
-      const falling = this.state === 'air' && this.vVel < 0;
-      const landing = falling && crossesEnemyTop(e, this.prevPos, this.pos, edge);
-      const validStomp = landing && (this.slamActive ? e.slamKill : e.stompKill);
+      const canStomp = this.slamActive ? e.slamKill : e.stompKill;
+      const landing = falling && (canStomp || e.kind === 'spiker') && crossesEnemyTop(e, this.prevPos, this.pos);
+      const validStomp = landing && canStomp;
       // The crown wins a vertical approach. A spin reaching sideways stays safe.
       const deadlyTop = e.kind === 'spiker' && falling && (landing ||
         (this.prevPos.y >= e.box.max.y - .04 && this.pos.y > e.box.max.y - .19 &&
@@ -21982,54 +21986,35 @@ export class Player {
       // The swimmer's feet are 1.53–1.65 m underwater. Reach the shoulders
       // for surface fish without expanding the hull used on land or while
       // diving below the fish. A water jump immediately uses the air hull.
-      let body = this.playerBox;
+      let body = hurt;
       if (e.kind === 'skimmer' && this.swimming && !this.paddleboarding) {
         body = SWIM_CONTACT.copy(body);
-        body.max.y = body.min.y + this.swimImmersion + .12;
+        body.max.y = this.playerBox.min.y + this.swimImmersion + .12;
       }
       const bodyHit = e.touchHurt && (body.intersectsBox(e.mind.contactBox) || (deadlyTop && landing));
       const torsoHeight = this.crawling || this.sliding || this.isBailing ? 0 :
         (this.freeSkate ? 2 : 2.25) * this.hitboxHalf.y / CONST.playerHalf.y;
-      if (validStomp || meleeHit || bodyHit || enemyAttackHits(e, this.playerBox, torsoHeight)) {
+      if (validStomp || meleeHit || bodyHit || enemyAttackHits(e, hurt, torsoHeight)) {
         const rescueStomp =
           validStomp &&
           (this.isBailing || this.emergencyEjectLandingPending);
-        if (rescueStomp) {
-          const top = e.box.max.y;
-          if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp"))
-            this.score(CONST.ptsEnemy, 'Bonk');
-          this.pos.y = (e.shell?.box.max.y ?? top) + 0.02;
-          this.vVel = TUNING.crateBounce;
-          this.state = 'air';
-          this.grounded = false;
-          this.bounceRefresh();
-          sfx.play('crateBounce', 0.7);
-          continue;
-        }
         if (!feetFirst && meleeHit) {
           // Uber plows through; Crash 3 rules: the slide takes out enemies too.
           if (level.killEnemy(e, undefined, this.debrisSpinToken))
             this.score(CONST.ptsEnemy, 'Takedown');
         } else if (validStomp) {
-          // Crash rules: jumping on an enemy squashes it and bounces you
-          // (slams punch straight through instead).
+          // Resolve at the landing surface, including a spring that rises
+          // during conversion. A slam punches through unless it rescues a bail.
+          const top = e.box.max.y;
           if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp"))
             this.score(CONST.ptsEnemy, 'Bonk');
-          if (!this.slamActive) {
-            // The overturned turtle is taller than its live combat box. Start
-            // above its new belly so the rising bounce cannot side-eject.
-            if (e.shell) this.pos.y = e.shell.box.max.y + .02;
+          if (rescueStomp || !this.slamActive) {
+            this.snapFeetToEnemy(e.shell?.box.max.y ?? top);
             this.vVel = TUNING.crateBounce;
             sfx.play('crateBounce', 0.7);
             this.state = 'air';
             this.grounded = false;
-            // Was hand-rolling airGrav='foot' and calling itself "the same rule
-            // as bounceRefresh" while skipping the rest of it — so an enemy
-            // stomp, alone among the six bounce handlers, never re-armed the
-            // double jump. Use the real thing.
             this.bounceRefresh();
-            this.charging = false;
-            this.chargeTimer = 0;
           }
         } else {
           // A travelling wave or extended weapon cannot be defeated by a
@@ -22049,10 +22034,9 @@ export class Player {
     }
 
     for (const value of level.grindosauri) {
-      if (!value.touches(this.playerBox) && !(this.spinning && value.touches(this.spinBox))) continue;
-      // Its spine has exactly one safe interaction: an upright, top-side
-      // grind on that same moving rail. Every body attack remains lethal; the
-      // creature is retired only by riding enough of the spine off an endpoint.
+      if (!value.touches(hurt)) continue;
+      // An actual body hit below the spine is lethal unless riding it.
+      // Spin reach alone cannot take damage.
       if (
         this.state === 'grind' &&
         this.grindRail === value.rail
@@ -22068,7 +22052,7 @@ export class Player {
     // Sentry orbs: contact hurts (temporary protection blocks it); the orb pops.
     for (let i = level.projectiles.length - 1; i >= 0; i--) {
       const pr = level.projectiles[i];
-      if (!this.playerBox.intersectsBox(pr.box) || this.playerBox.distanceToPoint(pr.mesh.position) > .32) continue;
+      if (!enemyProjectileHits(hurt, pr)) continue;
       level.popProjectile(i);
       if (this.invincible || this.invulnTimer > 0) continue;
       if (level.gentle) { this.bumpedBack(pr.mesh.position); return; }
@@ -22906,6 +22890,15 @@ export class Player {
     this.translateCollisionBoxes(0, this.pos.y - oldY, 0);
   }
 
+  // Resolve the rest of this tick (nearby bodies, orbs, hazards) at the
+  // rebound height instead of the position reached part-way through a lid.
+  private snapFeetToEnemy(top: number): void {
+    const oldY = this.pos.y;
+    this.pos.y = top + .02;
+    this.translateCollisionBoxes(0, this.pos.y - oldY, 0);
+    enemyHurtBox(ENEMY_HURT_BOX, this.feetBox);
+  }
+
   private canStandOnCrate(box: THREE.Box3): boolean {
     const retainedRide = this.state === 'ride' && this.grounded;
     const walkedOffGroundOntoLid =
@@ -23596,7 +23589,7 @@ export class Player {
   // is deep enough that a max-speed fall can't step past it in one tick. A
   // height-only test called high side scrapes stomps; the feet must overlap
   // the lid and must have approached from its top side. Wooden crates allow
-  // a small sole overlap; enemies and typed solid/hazard boxes keep zero margin.
+  // a small sole overlap. Enemy and spring landings use their own sweep.
   private isStomping(box: THREE.Box3, lidMargin = 0, rise = 0): boolean {
     return (
       this.state === 'air' &&
@@ -27600,12 +27593,13 @@ export class Player {
       if(level.boulder?.course){this.die('crush',cr.box.getCenter(BLAST_AT));return true;}
       hit = true; cause = 'crush'; origin = cr.box.getCenter(BLAST_AT); break;
     }
+    const hurt = enemyHurtBox(ENEMY_HURT_BOX, HANG_BOX);
     if (!hit) for (const e of level.enemies) {
-      if (e.alive && e.kind !== 'shover' && ((e.touchHurt && e.mind.contactBox.intersectsBox(HANG_BOX)) || enemyAttackHits(e, HANG_BOX))) {
+      if (e.alive && e.kind !== 'shover' && ((e.touchHurt && e.mind.contactBox.intersectsBox(hurt)) || enemyAttackHits(e, hurt))) {
         hit = true; origin = e.group.position; break;
       }
     }
-    if (!hit) for (const pr of level.projectiles) if (pr.box.intersectsBox(HANG_BOX)) {
+    if (!hit) for (const pr of level.projectiles) if (enemyProjectileHits(hurt, pr)) {
       hit = true; origin = pr.mesh.position; break;
     }
     if (!hit) for (const tiki of level.fireTikis) {

@@ -38,6 +38,23 @@ try {
   await page.keyboard.down('ArrowUp');
   await page.waitForFunction(z=>window.__game.player.pos.z<z-.12,initial.z);
   await page.keyboard.up('ArrowUp');
+  const spring=await page.evaluate(()=>{
+    const g=window.__game,l=g.getLevel(),p=g.player,e=l.enemies.find(e=>e.kind==='turtle');
+    p.invulnTimer=p.uberTimer=p.spinTimer=p.slideTimer=0;
+    const land=(box,margin)=>{
+      // Freeze a single descent on the receding lip in the live level.
+      p.state='air';p.grounded=false;p.vVel=-14;p.airJumpUsed=true;
+      box.getCenter(p.pos);p.pos.z=box.max.z+margin;p.pos.y=box.max.y-.18;
+      p.prevPos.copy(p.pos);p.prevPos.y+=.24;
+      p.collide(l);
+      return p.state==='air'&&p.vVel>0&&!p.airJumpUsed;
+    };
+    const first=land(e.box,.36);
+    const again=!!e.shell&&land(e.shell.box,.44);
+    return {first,again,converted:!e.alive&&!!e.shell};
+  });
+  assert.deepEqual(spring,{first:true,again:true,converted:true});
+  console.log('PASS mobile spring edge conversion and repeat bounce');
   const result=await page.evaluate(()=>{
     const g=window.__game,l=g.getLevel(),p=g.player;
     const e=l.enemies.find(e=>e.kind==='grunt');

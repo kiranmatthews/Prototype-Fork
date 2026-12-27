@@ -16,8 +16,8 @@ export const LEAPER = {
   length: 2.3, girth: .85,
   /** The forward speed its path is drawn with (m/s): how sharply it turns over at the top. */
   carry: 13,
-  /** Its back is up from this much of the climb left (m/s) on, and he may land this far beside it. */
-  back: 9, beside: .3,
+  /** Its back becomes available at this much remaining climb speed (m/s). */
+  back: 9,
   /** Rounds that begin without one: after he has landed on its back, and after a Spin was the end of it. */
   rest: 2, next: 3,
 } as const;

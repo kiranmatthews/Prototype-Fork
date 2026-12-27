@@ -32,6 +32,24 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     tick({moveY:1,jumpHeld:jump>=0&&jump<2,jumpPressed:jump===0,jumpReleased:jump===2,
       spinHeld:spin>=0&&spin<3,spinPressed:spin===0,...other});
   }
+  function spring(){
+    // Both jumps used to kill the runner one tick after their feet passed
+    // the moving back. Approach its front lip, then its receding side.
+    for(const [x,takeoff] of [[0,41.9],[.18,42.9]]){
+      spawn(36,x);
+      const e=enemy('turtle');
+      let j=-99;
+      for(let k=0;k<130&&e.alive;k++){
+        if(distance()>=takeoff&&j<0)j=k;
+        act(k-j,-99);
+        assert.notEqual(p.state,'dead','spring edge at '+takeoff);
+      }
+      assert.ok(j>=0&&e.shell&&p.vVel>0&&!p.airJumpUsed,'first landing converts and launches');
+      assert.equal(p.pos.y,e.shell.box.max.y+.02);
+      assert.equal(p.invulnTimer,0);
+    }
+    console.log('PASS running jumps onto front and receding side of mobile spring.');
+  }
   function bypass(){
     spawn();
     let j=-99,s=-99;
@@ -89,7 +107,7 @@ await withSkateRuntime(async ({server,scene,Level,level:stock,player:p,CONST})=>
     assert.equal(level.checkpoints.length,9);
     const only=process.argv.slice(2);
     for(const [name,test] of Object.entries({
-      swim:()=>['contact','attack','evade'].forEach(swim),
+      spring,swim:()=>['contact','attack','evade'].forEach(swim),
       grind:()=>[0,1,2,3,4,5].forEach(grind),bypass,
     }))if(!only.length||only.includes(name))test();
   }finally{level.dispose();}

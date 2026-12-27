@@ -10,6 +10,12 @@
 
 The following defaults use metres and seconds. The code key in each row is for level authors. A counter describes the ordinary player without invulnerability. **Open** means the core accepts a spin, a descending stomp, a running slide or a slam. An outstretched fist, projectile or blade is a separate threat. Hitting empty air beside one does not hit the core.
 
+### What counts as a landing
+
+A descending player needs 8 cm of foot overlap on each axis. The mobile spring accepts 2 cm, both as it moves and after it becomes a reusable pad. The game checks both paths together, from 5 cm above the top to 17 cm below. A fast descent can cross the entire band in one tick. The rebound starts just above the surface, with the air jump refreshed. A side hit below the band, an upward pass, spikes and a closed attack window cannot earn this bounce.
+
+Against enemies, the area that can take damage sits 10 cm inside each side of the player and 6 cm inside the top and bottom. Spins and slides still use their full reach and can hit 12 cm beyond an enemy's sides. Only body contact counts against the moving grind rail. Crates, terrain and the jump arc use their existing rules.
+
 ### Movement and attack choice
 
 | Type | Motion and commitment | Counter and consequence | First use |

@@ -6,6 +6,24 @@ import { leaperBox } from './leaper';
 
 const size = new THREE.Vector3(), centre = new THREE.Vector3(), tip = new THREE.Vector3();
 const hands = ['Right','Left'] as const;
+
+// The movement hull is 1 m wide. The vulnerable core is 80 cm wide.
+// A landing needs 8 cm of sole on a lid, or just 2 cm on a spring.
+const SIDE_INSET = .1, VERTICAL_INSET = .06;
+const HURT_INSET = new THREE.Vector3(-SIDE_INSET, -VERTICAL_INSET, -SIDE_INSET);
+const TARGET_PADDING = new THREE.Vector3(.12, .065, .12);
+const SOLE = .42, SPRING_SOLE = .48;
+const LANDING_DEPTH = .17;
+const horizontal = ['x','z'] as const;
+
+export function enemyHurtBox(out: THREE.Box3, body: THREE.Box3): THREE.Box3 {
+  return out.copy(body).expandByVector(HURT_INSET);
+}
+
+export function enemyProjectileHits(player: THREE.Box3, projectile: Level['projectiles'][number]): boolean {
+  return player.intersectsBox(projectile.box) && player.distanceToPoint(projectile.mesh.position) <= .32;
+}
+
 export function updateCombatBoxes(e: Enemy): void {
   const m=e.mind, p=e.group.position;
   m.previousBox.copy(e.box);
@@ -19,7 +37,7 @@ export function updateCombatBoxes(e: Enemy): void {
   }
   if(e.fish && e.state!=='leap')e.box.makeEmpty();
   m.contactBox.copy(e.box).expandByScalar(-.09);
-  m.targetBox.copy(e.box).expandByScalar(.065);
+  m.targetBox.copy(e.box).expandByVector(TARGET_PADDING);
   if(e.kind==='skimmer'){
     const d=e.state==='rush'?1.86:1.52;
     const sin=Math.sin(e.group.rotation.y), cos=Math.cos(e.group.rotation.y);
@@ -81,7 +99,7 @@ export function enemyAttackHits(e: Enemy, player: THREE.Box3, torsoHeight = 0, o
   if (torsoHeight > 0 && (e.kind === 'sweeper' && e.state === 'high' ||
       e.mind.sweeping)) {
     player = upright.copy(player);
-    player.max.y = Math.max(player.max.y, player.min.y + torsoHeight);
+    player.max.y = Math.max(player.max.y, player.min.y + torsoHeight - 2 * VERTICAL_INSET);
   }
   if (e.mind?.otherHand.intersectsBox(player)) {
     if(origin)e.mind.otherHand.getCenter(origin);
@@ -139,21 +157,37 @@ export function bowlEnemy(world: Pick<Level, 'projectilePathBlocked' | 'enemies'
   return vulnerable && world.killEnemy(first);
 }
 
-/** Work in relative motion so a fast descent can cross even a rising lid.
- * A side graze, upward pass, respawn or dive onto spikes is never a stomp. */
-export function crossesEnemyTop(e: Enemy, before: THREE.Vector3, after: THREE.Vector3, margin: number): boolean {
-  return crossesMovingTop(e.box, e.mind?.previousBox, before, after, margin);
+/** A converted spring is stationary and has its own, higher landing plane.
+ * A spiked crown never inherits the player's extra reach or timing window. */
+export function crossesEnemyTop(e: Enemy, before: THREE.Vector3, after: THREE.Vector3): boolean {
+  if (e.kind === 'spiker') return crossesMovingTop(e.box, e.mind.previousBox, before, after, .14);
+  const sole = e.kind === 'turtle' ? SPRING_SOLE : SOLE;
+  return crossesMovingTop(e.shell?.box ?? e.box, e.shell ? undefined : e.mind.previousBox, before, after, sole, LANDING_DEPTH);
 }
 
+/** Clip one relative descent to the top of the lid. The sole and the lid
+ * must overlap at the SAME time on both axes, even on a fast diagonal.
+ * A late toe catch is possible only in the shallow band below the top. */
 export function crossesMovingTop(lid: THREE.Box3, previous: THREE.Box3 | undefined,
-    before: THREE.Vector3, after: THREE.Vector3, margin = 0): boolean {
+    before: THREE.Vector3, after: THREE.Vector3, margin = 0, depth = 0): boolean {
   if (lid.isEmpty() || after.y >= before.y) return false;
   const old = !previous || previous.isEmpty() ? lid : previous;
   const start = before.y - old.max.y, end = after.y - lid.max.y;
-  if (start < -.05 || end > .05 || end >= start) return false;
-  const t = THREE.MathUtils.clamp(start / (start - end), 0, 1);
-  const lerp = THREE.MathUtils.lerp;
-  const x = lerp(before.x, after.x, t), z = lerp(before.z, after.z, t);
-  return x >= lerp(old.min.x, lid.min.x, t) - margin && x <= lerp(old.max.x, lid.max.x, t) + margin &&
-    z >= lerp(old.min.z, lid.min.z, t) - margin && z <= lerp(old.max.z, lid.max.z, t) + margin;
+  if (start < -Math.max(.05, depth) || end > .05 || end >= start) return false;
+  const crossing = THREE.MathUtils.clamp(start / (start - end), 0, 1);
+  let enter = depth ? Math.max(0, (start - .05) / (start - end)) : crossing;
+  let exit = depth ? Math.min(1, (start + depth) / (start - end)) : crossing;
+  for (const axis of horizontal) {
+    // Each distance is positive on the inside. Clip against both moving
+    // faces separately because a turning leaper can also change width.
+    const a = before[axis] - old.min[axis] + margin, b = after[axis] - lid.min[axis] + margin;
+    const c = old.max[axis] - before[axis] + margin, d = lid.max[axis] - after[axis] + margin;
+    if ((a < 0 && b < 0) || (c < 0 && d < 0)) return false;
+    if (a < 0) enter = Math.max(enter, a / (a - b));
+    if (b < 0) exit = Math.min(exit, a / (a - b));
+    if (c < 0) enter = Math.max(enter, c / (c - d));
+    if (d < 0) exit = Math.min(exit, c / (c - d));
+    if (enter > exit) return false;
+  }
+  return true;
 }

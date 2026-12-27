@@ -18,8 +18,6 @@ export const CARRIER = {
   lead: 1.16, lift: .34,
   /** Its own body. No higher than its box, so that landing on the one never meets the other. */
   width: 1, height: 1.48,
-  /** How far beside its head he may still land on it. */
-  head: .3,
   /** It turns on the spot in one beat; with a lit fuse in its arms it is quicker. */
   turn: 28 / 60, spinRound: 12 / 60,
   /** As its box goes it is shoved back for a beat, out of the way of whoever comes on at the speed he had, and is dizzy for
