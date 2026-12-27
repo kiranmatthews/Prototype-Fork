@@ -20418,3 +20418,40 @@ edges, including diagonal approaches, a turn back into a climb, stairs
 and a late jump. Each mill landing put a sole within 6 mm of the floor.
 MAX/native Chromium showed both contacts in profile and from an angle.
 The checkpoint, pit respawn and gate checks passed with no console errors.
+
+## 2026-12-27 — Waterfall Climb on moving lily pads
+
+**About 26 minutes from the brief to the first playable run.** The
+[Waterfall Climb greybox](WATERFALL_CLIMB_GREYBOX.md) now follows two rivers
+and climbs two waterfall faces. The 19 scenes gain 160.7 m in 1,717 m.
+Only the independent greybox changed. The campaign and the greybox's
+Hidden Spillway bonus room keep their layouts.
+
+The first stretch of moss runs out on stone. Later the player has to
+brake on a moving leaf, steer between the teeth of the comb and take a
+slide that falls into place during a jump. Of 55 moving leaves, 33 carry
+the player and 22 spring them up. The last three springs in the fountain
+make one continuous climb. The route uses 19 slippery surfaces and 29
+water pits.
+
+The first eddy teaches a trip to the middle for a life. In the figure
+eight the trip to the lower island fills the boxes on the upper one.
+A fall resets the switch and all five outlines. The crystal sits above
+the descent at the eye of the falls. A boosted bounce back left gets
+it, and the same flower takes the player out to the right. The checkpoint
+kept the crystal through a fall and the player carried it to the gate.
+
+At 23.4 m/s a rider cutting across both rows of boxes could still slide
+off the far side of the landing stage. The two moss lanes now flare after
+the last stack and the dry bank is 22 m wide. Moving the outside boxes in
+slightly lets the player take all three clusters on one carve. Both the
+board and foot routes reached the gate with 100 main boxes and the crystal.
+All 19 scene starts passed five variations of the timing and controls.
+The moving pad checks cover the full sweep of each leaf over its own pool.
+
+The MAX/native Chromium run took all 12 downhill boxes on the board,
+kept the 46 from The Hidden Spillway and finished with 146/146, the
+crystal and the clear gem. There were no deaths or console errors.
+In a separate run, a fall after the first checkpoint kept the ten
+banked boxes. Level validation, the saved-edit test, the production
+build and the hosting size check passed.
