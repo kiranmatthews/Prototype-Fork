@@ -20397,3 +20397,29 @@ jumping during edge grace, ordinary steps, stairs, boards and banks.
 The production build passed the hosting size check. At MAX/native the
 mill replay showed the walk and run folding into the landing, with the
 shoes clearing the floor as the next stride took over.
+
+## 2026-12-27 — The Drumline, Tribal Run on a skateboard
+
+**About 45 minutes from the prompt to the first playable end-to-end ride.**
+The [new grey box](TRIBAL_RUN_GREYBOX.md) occupies Tribal Run's existing
+development slot. The campaign course and the Resonance Vault are unchanged.
+An old browser edit moves aside so both layouts remain available.
+
+The board follows 2.62 km of river. Grind a rim, drop onto a drum, catch
+the next rim. The first one has a dry recovery lane. Later the same move
+crosses a moving drum, links two rising hoops and reaches the high rail
+for the crystal. Between them come wet banks, two side-on halfpipes,
+rail hurdles, a loop, eight folding bridge keys and a lateral transfer.
+The last crossing looks down on the first one.
+
+The bridge exposed a shared bug. Standing at the loop's X coordinate
+pulled the rider 530 m across the map. The loop now holds only its own
+lanes in Z. The side-loop regression covers both sides of the corridor.
+
+In MAX/native Chromium the rider took all 144 main-course boxes including
+17 checkpoints, bounced on eight drums, completed the loop and took the
+crystal through the gate on the board with no deaths or console errors.
+The keyboard trial with six frames of button delay clocked 1:34.80.
+Separate checks covered the lower routes, water respawn, resetting the
+switches and bridge after a death, and keeping a collected crystal for
+the lower ride home. The 52 bonus boxes remain in the separate vault.
