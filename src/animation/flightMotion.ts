@@ -27,6 +27,40 @@ function strain(pose: PoseBuffer, profile: string, torso: number, arms: number, 
   }
 }
 
+/** The last stride folds up to sit on the high rim. Keep both heels out
+ * in front of the wall as the knees open, then take the weight on one
+ * foot. The normal running landing supplies the next step and arm swing. */
+export function stepOffPose(base: PoseBuffer, weight: number, fall: number, landed: number, hipsY: number): PoseBuffer {
+  const open = smoothstep(fall, .08, 1);
+  const load = smoothstep(landed, 0, .055) * (1 - smoothstep(landed, .055, .16));
+  const pitch = -19 + 24 * open + 5 * load;
+  const pelvis = .065 + .445 * fall - .045 * load;
+  const pose: PoseBuffer = { joints: { root: { position: [0, pelvis - hipsY, 0] } }, scalars: { ...base.scalars } };
+  for (const [id] of ELASTIC_LENGTH_CONTROLS) pose.scalars[id] = 1;
+  turn(pose, 'hips', pitch);
+  turn(pose, 'torsoRoot', 0);
+  turn(pose, 'spine', 17 - 12 * open);
+  turn(pose, 'chest', 12 - 6 * open, -5 * open);
+  turn(pose, 'neck', 6 - 13 * open);
+  turn(pose, 'head', 0);
+  for (const [side, sign] of sides) {
+    const lead = side === 'Left';
+    const reach = lead ? -92 + 72 * open - 19 * load : -101 + 59 * open - 17 * load;
+    const knee = lead ? 74 - 59 * open + 37 * load : 94 - 26 * open + 25 * load;
+    turn(pose, 'hip' + side, reach - pitch, 0, sign * (9 - 5 * open));
+    turn(pose, 'knee' + side, knee);
+    turn(pose, 'ankle' + side, -reach - knee);
+    turn(pose, 'toe' + side, 0);
+    turn(pose, 'clavicle' + side, 0);
+    turn(pose, 'shoulder' + side, -28 + 24 * open + sign * (8 + 29 * open), 0, sign * (43 - 24 * open));
+    turn(pose, 'elbow' + side, -37 - 23 * open);
+    turn(pose, 'wrist' + side, 0);
+  }
+  const stretch = Math.sin(Math.PI * open);
+  strain(pose, 'jak-slide', -.48 * (1 - open) + .28 * stretch - .4 * load, .22 * stretch, -.22 * (1 - open) + .28 * stretch - .35 * load);
+  return blendPoses(base, pose, weight);
+}
+
 // Seconds from splash. The pelvis follows the swimmer's actual buoyancy.
 // Lead with the chin, draw the heels in as the hips come over, then sweep
 // down past the shoulders and kick to meet the live surface stroke.

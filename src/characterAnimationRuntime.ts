@@ -1,12 +1,11 @@
 import type { Player, PlayerAnimationClipHint } from './player';
 import { MathUtils } from 'three';
 import { JakAirPoseSpring } from './jakAirMotion';
-import { fallThrough, plungePose, plummet, starJump } from './animation/flightMotion';
+import { fallThrough, plungePose, plummet, starJump, stepOffPose } from './animation/flightMotion';
 import { PoseInertia, WeightInertia } from './animation/poseInertia';
 import type { InertiaShape } from './animation/poseInertia';
 import type { JakLowCuts } from './animation/jakLowMotion';
 import { ledgeRebound } from './animation/ledgeMotion';
-import { JAK_SLIDE } from './animation/jakSlide';
 import { characterElasticityAmplitudes, ELASTIC_LENGTH_CONTROLS } from './animation/elasticity';
 import { JUMP_CHARGE_CLIP_ID } from './animation/jumpCharge';
 import { ICE_GLIDE_CLIP_ID, ICE_WALK_CLIP_ID } from './animation/iceWalk';
@@ -664,7 +663,7 @@ export class CharacterAnimationRuntime {
 
     if (this.manualClipId === null && presentation === 'gameplay') {
       const canSkid = grounded && (hint === 'player.run' || hint === 'player.idle') &&
-        (intent.motion.inputs?.charge ?? 0) < .01 && !intent.motion.inputs?.teeterCatch;
+        (intent.motion.inputs?.charge ?? 0) < .01 && !intent.motion.inputs?.teeterCatch && !intent.motion.inputs?.dropApproach;
       if (this.transient?.kind === 'run-stop' && (!canSkid || moveIntent > .05)) this.cancelTransient();
       // Enter/exit are presentation one-shots. A jump, slide, bail, or renewed
       // crouch interrupts them immediately; they never delay gameplay input.
@@ -681,7 +680,7 @@ export class CharacterAnimationRuntime {
         const directLanding = this.findPlayableClip(LAND_CLIP_ID)?.metadata?.jakDirect;
         const directMovingLanding = directLanding && moveIntent > .05 && (intent.motion.inputs?.footSpeed ?? 0) > 3;
         const strideDrop = !!directLanding && (this.motionContext?.inputs?.strideDrop ?? -1) >= 0;
-        const landing = strideDrop ? 'player.jak-run-land' : directMovingLanding
+        const landing = strideDrop ? 'player.jak-run-land-weak' : directMovingLanding
           ? (intent.motion.inputs?.jakImpact ?? 0) > 15 ? 'player.jak-run-land' : 'player.jak-run-land-weak'
           : directLanding && intent.motion.inputs?.jakFlip ? 'player.jak-flip-land'
           : directLanding && (intent.motion.inputs?.jakFrame ?? 40) < 38
@@ -1259,26 +1258,6 @@ export class CharacterAnimationRuntime {
         : (this.timelineTime - clip.range.start) / Math.max(1e-6, clip.range.end - clip.range.start);
       pose = this.recoverDirectLocomotion(clip, pose, motion, phase, dt);
     } else this.directRecovery = null;
-    // Fold into the slide's keyed hip contact on the way down. Skip its
-    // skid and horizontal setback. The running landing underneath already
-    // tracks the live stride, including a release or turn during the fall.
-    const drop = motion.inputs?.strideDrop ?? -1;
-    const folding = clip.id === 'player.fall' && drop >= 0;
-    let dropFit = 0;
-    if (this.manualClipId === null && clip.metadata?.jakDirect && (folding || this.transient?.strideDrop)) {
-      const slide = this.findPlayableClip('player.slide');
-      const elapsed = this.timelineTime - clip.range.start;
-      const seat = folding ? 1 : 1 - smoothstep01((elapsed - .09) / .20);
-      dropFit = folding ? 1 : 1 - smoothstep01((elapsed - .27) / .12);
-      if (slide?.metadata?.jakSlide && seat > 0) {
-        const time = folding ? .14 * Math.min(1, drop) : JAK_SLIDE.rise + elapsed;
-        const contact = this.samplePoseAt(slide, time, motion, true);
-        const root = contact.joints.root?.position;
-        if (root) root[2] = 0;
-        const canonical = (sample: PoseBuffer) => withControlDefaults(canonicalizePose(sample, this.binding), this.controlDefaults);
-        pose = seat === 1 ? canonical(contact) : blendPoses(canonical(pose), canonical(contact), seat);
-      }
-    }
     // Complete the revolution, then recover into the locomotion actually
     // being performed. Releasing the stick can settle into Idle; the roll
     // must never manufacture a final running stride on a stationary player.
@@ -1410,7 +1389,7 @@ export class CharacterAnimationRuntime {
       else if (starAge >= 0 && clip.id === 'player.jump') starJump(pose, starAge);
       else if (motion.inputs.ropeHop && clip.id === 'player.jump') fallThrough(pose, airAge, 10);
       else if (clip.id === 'player.double-jump' || clip.id === 'player.native-air-double-jump' ||
-          clip.id === 'player.native-air-fall' || clip.id === 'player.fall' && !folding)
+          clip.id === 'player.native-air-fall' || (clip.id === 'player.fall' && (motion.inputs.strideDrop ?? -1) < 0))
         fallThrough(pose, airAge, -motion.verticalVelocity);
     }
     const directLandingSpring = clip.metadata?.jakDirect && this.transient?.kind === 'landing';
@@ -1440,6 +1419,23 @@ export class CharacterAnimationRuntime {
       }
       this.inertiaCut = null;
       pose = this.inertia.apply(pose, dt, travel);
+    }
+    // Keep the rim contact outside the airborne spring. Lagging a planted
+    // hip by even two frames puts it past the edge at full running speed.
+    let dropFit = 0;
+    if (this.manualClipId === null && clip.metadata?.jakDirect) {
+      const falling = (motion.inputs?.strideDrop ?? -1) >= 0 && clip.id === 'player.fall';
+      const landing = this.transient?.strideDrop && motion.grounded;
+      const elapsed = landing ? this.timelineTime - clip.range.start : 0;
+      dropFit = falling ? 1 : landing ? 1 - smoothstep01((elapsed - .04) / .17) : 0;
+      if (motion.grounded && (clip.id === 'player.run' || this.transient?.kind === 'landing'))
+        dropFit = Math.max(dropFit, motion.inputs?.dropApproach ?? 0);
+      if (dropFit > 0) {
+        const hipsY = this.binding.definition.joints.find(j => j.id === 'hips')!.rest.position[1];
+        const fall = falling ? Math.min(1, motion.inputs!.strideDrop) : landing ? 1 : 0;
+        pose = stepOffPose(withControlDefaults(canonicalizePose(pose, this.binding), this.controlDefaults),
+          dropFit, fall, elapsed, hipsY);
+      }
     }
     this.player.setLowPoseCarry(this.lowCarry && this.inertia.active ? this.inertia.rootLeft : null, this.lowCarrySerial,
       this.transient?.kind === 'crawl-rise', this.lowCarry && this.inertia.active ? this.inertia.feet : null);

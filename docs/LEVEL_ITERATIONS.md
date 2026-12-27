@@ -20397,3 +20397,24 @@ jumping during edge grace, ordinary steps, stairs, boards and banks.
 The production build passed the hosting size check. At MAX/native the
 mill replay showed the walk and run folding into the landing, with the
 shoes clearing the floor as the next stride took over.
+
+## 2026-12-27 — Sit on the departing edge and land on foot
+
+**About 15 minutes from the clarification to the first playable pass.**
+The earlier animation put the seat on the lower floor. The last stride
+now folds over the upper rim. His hips brush the edge, his heels clear
+the face and his legs extend to take the landing. The leading shoe checks
+the rising slab in Ripcord River before the body gets there.
+
+A slow walker leaving a taller platform could get pushed forward by its
+own side wall. The controller now lets the back of the body clear that
+one face as he moves away. Recordings through version 14 keep their old
+wall response. The four mill drops take ten ticks each with the updated
+rules. Horizontal position and speed matched the original recording on
+all 6,998 frames.
+
+Frame checks covered the shorts and both shoes on square and sloping
+edges, including diagonal approaches, a turn back into a climb, stairs
+and a late jump. Each mill landing put a sole within 6 mm of the floor.
+MAX/native Chromium showed both contacts in profile and from an angle.
+The checkpoint, pit respawn and gate checks passed with no console errors.
