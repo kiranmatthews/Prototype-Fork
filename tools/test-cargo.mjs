@@ -1,7 +1,7 @@
-// The cargo bot and the marlin (src/enemies/carrier.ts, leaper.ts), and the four fields that put any enemy in time with him
+// The cargo bot (src/enemies/carrier.ts), and the four fields that put any enemy in time with him
 // (`wake`, `phase`, `cycle`, `aloft`), played with the real Player in the real Level.
 //
-//   node tools/test-cargo-marlin.mjs        (part of npm run check:enemies)
+//   node tools/test-cargo.mjs        (part of npm run check:enemies)
 //
 // What is asserted:
 //   · THE FIELDS: an enemy with `wake` stands at the start of its round until he is that near, in every attempt; `phase` is
@@ -11,8 +11,6 @@
 //     only a second one the bot; between the two it hurts nobody; from behind one is enough; close to an edge the first one
 //     sends it overboard, a wall behind it stops it, and hit late in a turn it does not jump; an arrow in its arms throws him and goes on throwing; steel carries him along; a burning TNT comes
 //     after him; and a death gives everything back;
-//   · THE MARLIN gives a beat's warning; it kills on the way up; from the top on its back throws him, pays once and only sends
-//     it home for a round; a Spin is the end of it, and three rounds later another one leaps in its time.
 import assert from 'node:assert/strict';
 import { withSkateRuntime, makeInput } from './jungle-cup-harness.mjs';
 
@@ -20,7 +18,6 @@ const BEAT = 28;
 await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, CONST }) => {
   const { normalizeCustomLevelData } = await server.ssrLoadModule('/src/level.ts');
   const { CARRIER } = await server.ssrLoadModule('/src/enemies/carrier.ts');
-  const { LEAPER } = await server.ssrLoadModule('/src/enemies/leaper.ts');
   const DT = CONST.fixedStep, made = [];
   stock.dispose(); p.competitionMode = false;
   const deck = (z0, z1) => ({ t: 'platform', p: [0, -.5, (z0 + z1) / 2], s: [40, 1, Math.abs(z1 - z0)] });
@@ -77,11 +74,11 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
   // ---- the cargo bot --------------------------------------------------------
   const V = 8 / (4 * BEAT / 60), bot = extra => ({ t: 'enemy', foe: 'carrier', p: [0, 0, -30], range: 4, speed: V, yaw: 90, ...extra });
   {
-    const level = build([bot({ carry: 'multihit', phase: .5, wake: 30 }), { t: 'crate', p: [6, 0, -10], kind: 'wood' }, { t: 'enemy', foe: 'leaper', p: [0, 2, -80], range: 3, amp: 9, cycle: 2 }]), [e] = level.enemies;
+    const level = build([bot({ carry: 'multihit', phase: .5, wake: 30 }), { t: 'crate', p: [6, 0, -10], kind: 'wood' }]), [e] = level.enemies;
     assert.equal(level.crates.length, 2); assert.equal(level.totalCrates, 2, 'the box in its arms is one of the level\'s'); assert.equal(e.cargo, level.crates.find(c => c.multiHit));
     const back = level.captureData();
     { const foes = back.components.filter(c => c.t === 'enemy'); assert.equal(back.components.filter(c => c.t === 'crate').length, 1, 'read back out of the game its box is part of the bot');
-      assert.deepEqual([foes[0].foe, foes[0].carry, foes[0].phase, foes[0].wake, foes[1].foe, foes[1].amp, foes[1].cycle], ['carrier', 'multihit', .5, 30, 'leaper', 9, 2]); }
+      assert.deepEqual([foes[0].foe, foes[0].carry, foes[0].phase, foes[0].wake], ['carrier', 'multihit', .5, 30]); }
   }
   {
     const level = build([bot()]), [e] = level.enemies, marks = [];
@@ -185,32 +182,6 @@ await withSkateRuntime(async ({ THREE, server, Level, player: p, level: stock, C
     for (let n = 0; n < 30; n++) step(level); assert.ok(!e.alive, '...and takes the bot with it');
   }
 
-  // ---- the marlin -----------------------------------------------------------
-  {
-    const level = build([{ t: 'enemy', foe: 'leaper', p: [0, 2.2, -30], range: 0, amp: 11, yaw: 90, cycle: 4 * BEAT / 60 }], deck(40, -26)), [e] = level.enemies;
-    start(level, 6, { run: false });
-    const marks = []; let top = -99;
-    for (let n = 0, last = e.state; n < 500; n++) { step(level); top = Math.max(top, e.group.position.y); if (e.state !== last) { marks.push([e.state, n]); last = e.state; } }
-    const spouts = marks.filter(m => m[0] === 'spout').map(m => m[1]), leaps = marks.filter(m => m[0] === 'leap').map(m => m[1]);
-    near(top, 2.2, .01, 'it leaps as high as it was told to'); near(leaps[1] - leaps[0], 4 * BEAT, 0, 'once a round'); near(leaps[1] - spouts.filter(n => n < leaps[1]).pop(), BEAT, 0, 'a beat after its spout');
-    /** He is there at step `at` of its leap: falling on it, in its way, or spinning. */
-    const meet = (how, at) => {
-      start(level, 6, { run: false }); for (let n = 0; n < 400 && !(e.state === 'leap' && Math.round(e.stateT * 60) === at); n++) step(level);
-      drop(e.group.position.z + (how === 'fall' ? .3 : how === 'touch' ? 1.2 : 1.7), how === 'fall' ? e.box.max.y + .25 : e.group.position.y - .5, how === 'fall' ? -8 : 0);
-      for (let k = 0; k < 40; k++) { step(level, { y: how === 'touch' ? 1 : 0, spin: how === 'spin' && k < 3 }); if (dead()) return 'dead'; if (e.state === 'bonk') return p.vVel > 12 ? 'thrown' : 'bonk'; if (!e.alive) return 'down'; }
-      return 'nothing';
-    };
-    for (const at of [2, 8, 14, 20]) assert.equal(meet('fall', at), 'dead', `on the way up it is all bill (${at})`);
-    for (const at of [26, 30, 34, 38]) assert.equal(meet('fall', at), 'thrown', `from the top on its back throws him (${at})`);
-    for (const at of [5, 20, 32, 44]) { assert.equal(meet('touch', at), 'dead', `in its way he dies (${at})`); assert.equal(meet('spin', at), 'down', `a Spin beats it (${at})`); }
-    meet('fall', 30); assert.ok(e.alive, 'landed on, it is only sent home'); const was = [];
-    for (let n = 0, last = e.state; n < 5 * 112; n++) { step(level); p.pos.set(0, 1, 6); if (e.state !== last) { was.push([e.state, n]); last = e.state; } }
-    const next = was.find(m => m[0] === 'leap')[1]; assert.ok(next > 4 * BEAT && next < 9 * BEAT, `and is back after a round's rest (${next})`);
-    assert.equal(meet('spin', 20), 'down'); { const begun = Math.round((e.fish.t - LEAPER.warn) * 60); let n = 0;
-      for (; n < 9 * 4 * BEAT && !(e.alive && e.state === 'leap'); n++) { step(level); p.pos.set(0, 1, 6); }
-      near(n + begun, 3 * 4 * BEAT, 1, 'after a Spin another one leaps three rounds later, in time'); near(e.group.rotation.x, 0, 1e-9, '(and does not tumble)'); assert.ok(e.group.visible); }
-    level.reset(true); assert.equal(level.killEnemy(e, undefined, undefined, undefined, 'stomp'), true, 'the first landing pays'); assert.equal(level.killEnemy(e, undefined, undefined, undefined, 'stomp'), false, '...and no other');
-  }
   for (const old of made) old.dispose();
-  console.log('PASS cargo bot and marlin: shield, one-two, overboard, spring, step, burning TNT; spout, leap, back and Spin; wake, phase, cycle, aloft and their limits.');
+  console.log('PASS cargo bot: shield, one-two, overboard, spring, step, burning TNT; wake, phase, cycle, aloft and their limits.');
 });

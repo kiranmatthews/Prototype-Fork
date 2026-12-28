@@ -88,6 +88,12 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
 
     // ---- the controllers: (station, a = its x0, t = its floor height) -> what to hold this step -------
     const run = () => ({ moveX: 1 });
+    // Select by the post, then time the spin against the advancing striker.
+    const passStriker = post => {
+      const striker = enemyNear(post, 'striker');
+      if (striker?.alive && Math.abs(striker.group.position.x - p.pos.x) < 2.4) api.spin();
+      return run();
+    };
     /** Onto the board from his feet: Jump held with a direction until the board is under him (it is the hold that mounts, not the release). */
     const mount = () => ({ moveX: 1, jump: true, mounting: true });
     /** Stand at `x` (within a hand's breadth), facing east. */
@@ -389,11 +395,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
       // (a running tap leaves the ground 0.9 m after the press and lands 4.95 m after that: pressed 3.4 m short of a patch's middle)
       thorns: s => { const M = s.marks; api.plan([tap(M.thorn1 - 3.4), tap(M.thorn2 - 3.4), tap(M.thorn3 - 3.4)]); return run(); },
 
-      pursuer: s => {
-        const actor = enemyNear(s.marks.pursuer, 'hunter');
-        if (actor?.alive && Math.abs(actor.group.position.x-p.pos.x)<2.3) api.spin();
-        return run();
-      },
+      pursuer: s => passStriker(s.marks.pursuer),
 
       // over the steel; into each hole while an orb is in flight, and out when it has passed overhead; in the
       // open an orb is jumped (the top of a tap is over it as they pass); the turret is spun
@@ -429,11 +431,7 @@ export function makeLabBot({ p, level, lab, CONST, makeInput }) {
         return run();
       },
 
-      bird: s => {
-        const striker = enemyNear(s.marks.striker, 'striker');
-        if (striker && striker.alive && Math.abs(striker.group.position.x - p.pos.x) < 2.4) api.spin();
-        return run();
-      },
+      bird: s => passStriker(s.marks.striker),
 
       // a tap jump at each rope and the Grind button; on it, the stick leans against the needle
       rope: s => {

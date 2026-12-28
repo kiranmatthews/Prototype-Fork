@@ -37,15 +37,13 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
     p.airJumpUsed=true;
     p.collide(level);
   };
-  const closed=['spiker','slider','burrower','skimmer','crossing'];
+  const closed=['spiker','slider','crossing'];
   for(const foe of level.enemies){
     reset();
-    if(foe.kind==='leaper'){until(foe,'leap');step(30);}
     if(foe.kind==='dropper'){at(foe,0,1);until(foe,'grounded');}
     if(foe.kind==='spinner')until(foe,'in');
     if(foe.kind==='seeker'){at(foe,0,3);until(foe,'cooldown');}
     if(foe.kind==='sweeper')until(foe,'rise');
-    if(foe.kind==='burrower'){at(foe,1,1);until(foe,'exposed');}
     const canLand=!closed.includes(foe.kind);
     assert.equal(foe.stompKill,canLand && foe.kind!=='press',foe.kind+' setup');
     assert.ok(!foe.box.isEmpty(),foe.kind);
@@ -53,14 +51,14 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
     descend(foe.box,canLand ? .38 : 0,.14,-.19);
     if(canLand){
       assert.ok(p.state==='air'&&p.vVel>0&&!p.airJumpUsed,foe.kind+' missed edge bounce');
-      assert.ok(!foe.alive||foe.state==='bonk'||foe.kind==='press'&&foe.state==='compress'||foe.kind==='heavy'&&foe.state==='crack',foe.kind);
+      assert.ok(!foe.alive||foe.state==='bonk'||foe.kind==='press'&&foe.state==='compress',foe.kind);
       assert.equal(p.pos.y,(foe.shell?.box.max.y??top)+.02);
       assert.ok(Math.abs(p.playerBox.min.y-p.pos.y)<1e-6,'stale damage position after '+foe.kind);
     }else{
       assert.ok(foe.alive&&p.state==='dead',foe.kind+' must remain dangerous');
     }
   }
-  for(const [kind,stage] of [['spinner','out'],['sweeper','low'],['dropper','drop'],['leaper','leap']]){
+  for(const [kind,stage] of [['spinner','out'],['sweeper','low'],['dropper','drop']]){
     reset();const foe=actor(kind);
     if(kind==='dropper')at(foe,0,1);
     until(foe,stage);step(10);
@@ -124,11 +122,10 @@ export async function checkPlayer({T,p,dt,level,at,actor,step,until,reset}){
   assert.deepEqual([p.totalDeaths,p.lives,p.bumps],[before[0],before[1],before[2]+1]);
   reset();
   for(const foe of level.enemies){
-    assert.ok(!foe.mind.spent&&!foe.mind.sweeping&&foe.alive);
-    if(foe.kind==='clamps'){
-      assert.equal(foe.state,'open');
+    assert.ok(!foe.mind.spent&&foe.mind.sweeping===(foe.kind==='guard')&&foe.alive);
+    if(foe.kind==='guard'){
+      assert.equal(foe.state,'block');
       assert.ok(!foe.attackBox.isEmpty()&&!foe.mind.otherHand.isEmpty());
-      assert.ok(!foe.attackBox.intersectsBox(foe.mind.otherHand),'gap between reset jaws');
     }else assert.ok(!foe.attackBox||foe.attackBox.isEmpty()||foe.kind==='spinner',foe.kind+' stale weapon after reset');
   }
   console.log('PASS real player counters, single non-damaging shove and clean reset');

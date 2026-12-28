@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
 
-const kinds=['grunt','spiker','stompOnly','slider','turtle','press','shutters','striker'];
+const kinds=['grunt','spiker','stompOnly','slider','turtle','press','shutters'];
 const components=[{t:'platform',p:[0,-.5,-50],s:[48,1,138]}];
 for(const [i,foe] of kinds.entries())for(const yaw of [0,90]){
   components.push({t:'enemy',foe,yaw,p:[yaw?10:-10,0,-14*i]});

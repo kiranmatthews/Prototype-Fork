@@ -1,6 +1,6 @@
 """Original, deterministic placeholder foley; no recordings or external assets.
 
-Run with Python + NumPy. 24 kHz mono PCM keeps all 22 cues under 500 KiB.
+Run with Python + NumPy to write the 24 kHz mono PCM effects.
 Attack layers, filtered noise and inharmonic resonances avoid bare UI bleeps.
 """
 from pathlib import Path
@@ -69,10 +69,17 @@ cue('spiker-snuffle', .54, lambda t: (noise(t, 750)*.7 + tone(t, 145+18*np.sin(t
 cue('turtle-step', .23, lambda t: hit(t, 0, 90, .07) + .3*hit(t, .048, 165, .06) + noise(t, 950)*np.exp(-t/.07)*.5)
 cue('turtle-grumble', .66, lambda t: tone(t, 82+12*np.sin(t*8), (1,.5,.3)) * np.sin(np.pi*t/.66)**2
     * (.7+.3*np.sin(t*52)) + noise(t, 350)*np.sin(np.pi*t/.66)*.2)
+# Keep the original deterministic noise sequence for the carrier and posts.
+# These retired sounds consumed this many seconds of mono noise.
+for seconds in (.18 * 2, .54, .40 * 2, .46 * 3):
+    RNG.standard_normal(round(seconds * RATE))
 cue('launch', .27, lambda t: tone(t, 160+750*(1-np.exp(-t*14)), (1,.10))
     * np.sin(np.pi*t/.27)**2 * np.exp(-t*5) + noise(t, 1900)*np.sin(np.pi*t/.27)*.15)
 cue('landing', .28, lambda t: tone(t, 90+520*np.exp(-t*29), (1,.28)) * np.exp(-t*19)
     + .35*hit(t, .045, 290, .038) + noise(t, 2100)*np.exp(-t*32)*.25)
+cue('carrier-dizzy', .44, lambda t: (tone(t, 280+35*np.sin(t*13), (1,.15,.04))*.5+noise(t, 1400)*.18)
+    * np.sin(np.pi*t/.44)**2 * (.7+.3*np.sin(t*85)))
+RNG.standard_normal(round(.78 * RATE))  # Former swoop effect.
 cue('sentry-charge', .55, lambda t: (tone(t, 230+800*(t/.55)**1.6, (1,.18,.04))*.6+noise(t, 2000)*.14)
     * np.sin(np.pi*t/.55)**.75 * (.85+.15*np.sin(t*(35+160*t))))
 cue('sentry-fire', .24, lambda t: tone(t, 140+640*np.exp(-t*35), (1,.24)) * np.exp(-t*25)

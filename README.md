@@ -56,9 +56,15 @@ Pick [**Enemy Lab**](https://kiranmatthews.github.io/Prototype-Fork/?playtest&le
 for the practice wharf. The bottom card shows the current enemy, its next move and
 your counters. Press **M** and open **MENU** to jump straight to an encounter or
 retry it. **K** and **L** move between checkpoints. The [encounter guide](docs/ENEMY_ENCOUNTERS.md)
-covers all 42 behaviours and the moving grind rail. In the [movement lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover)
+covers 38 enemy types, the moving grind rail and 42 practice starts. Try the
+[board blocker](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab&foe=roadblock),
+[shoulder check](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab&foe=sideswipe)
+and [rail rider](https://kiranmatthews.github.io/Prototype-Fork/?playtest&level=enemy-lab&foe=railRider)
+to practise carving, braking and defending a grind. These starts put you on the board.
+
+In the [movement lab](https://kiranmatthews.github.io/Prototype-Fork/tools/enemies/motion-review.html?kind=shover)
 you can move a test player, add cover, step through an attack, inspect the
-skeleton and combat volumes, or [export one bind pose or all 43 rigs for skinning](tools/enemies/README.md).
+skeleton and combat volumes, or [export one bind pose or all 39 rigs for skinning](tools/enemies/README.md).
 
 Bookmark **[the full tools directory](https://kiranmatthews.github.io/Prototype-Fork/labs/)**
 (`labs/` on the development server). It lists every project-owned HTML review,

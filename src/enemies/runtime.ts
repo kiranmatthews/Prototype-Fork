@@ -1,10 +1,9 @@
 import * as T from 'three';
 import { createRig } from './rig';
-import { createCarrierGrip } from './carrierGrip';
+import { createCarrierVisual } from './carrierVisual';
 import { createHighPunch } from './highPunch';
 import { createSpring } from './spring';
 import { poseShutters } from './shutters';
-import { poseRam } from './ram';
 import { poseBounder } from './bounder';
 import { poseBurst } from './burst';
 import { poseSentry } from './sentry';
@@ -12,8 +11,6 @@ import { poseSweeper } from './sweeper';
 import { poseSpinner } from './spinner';
 import { posePulse } from './pulse';
 import { poseDropper } from './dropper';
-import { poseBurrower } from './burrower';
-import { createHunter } from './hunter';
 import { createShover } from './shover';
 import { poseAirlane } from './airlane';
 import { createGuard } from './guard';
@@ -23,7 +20,6 @@ import { poseStompOnly } from './stompOnly';
 import { createDuelist } from './duelist';
 import { poseFuse } from './fuse';
 import { poseNest } from './nest';
-import { poseClamps } from './clamps';
 import { poseCable } from './cable';
 import { poseSeeker } from './seeker';
 import { poseMortar } from './mortar';
@@ -33,17 +29,17 @@ import { createIntercept } from './intercept';
 import { poseSwoop } from './swoop';
 import { createRunner } from './runner';
 import { createOrbit } from './orbit';
-import { createPursuer } from './pursuer';
 import { poseCrossing } from './crossing';
 import { poseAntiAir } from './antiAir';
+import { createSideswipe } from './sideswipe';
+import { poseRailRider } from './railRider';
+import { poseRoadblock } from './roadblock';
 import { poseJet } from './jet';
-import { poseHeavy } from './heavy';
 import { posePress } from './press';
 import type { EnemyAnimationFrame, EnemyVisual, RigKind } from './types';
 import { flex, enemyElasticPulse } from './elasticity';
 import { ease } from './motion';
 import { poseGrindosaurus } from './grindosaurus';
-import { poseLeaper } from './leaper';
 import { poseSkimmer } from './skimmer';
 import { createStride } from './stride';
 
@@ -73,18 +69,17 @@ function solve(a:T.Bone,b:T.Bone,end:T.Bone,goal:T.Vector3,length:number,pole:nu
 }
 
 export function createEnemyVisual(kind:RigKind):EnemyVisual {
+  if(kind==='carrier')return createCarrierVisual();
   const {group,body,mesh,skeleton,joints:j,legs,rig,w,h,hipY,ankleY,boneLength,armLength}=createRig(kind);
-  const grip=kind==='carrier'?createCarrierGrip(group,j,w):undefined;
-  const hunter=kind==='hunter'?createHunter(group,j,armLength,solve):undefined;
   const guard=kind==='guard'?createGuard(group,j,armLength,solve):undefined;
   const shover=kind==='shover'?createShover(group,j,armLength,solve):undefined;
   const duelist=kind==='duelist'?createDuelist(group,j,armLength,solve):undefined;
   const punch=kind==='striker'?createHighPunch(group,j):undefined;
   const planted:Record<string,boolean>={};
-  const specialist=kind==='runner'?createRunner(group,j,planted,solve):
+  const specialist=kind==='sideswipe'?createSideswipe(group,j,planted,solve):
+    kind==='runner'?createRunner(group,j,planted,solve):
     kind==='intercept'?createIntercept(group,j,planted,solve):
     kind==='orbit'?createOrbit(group,j,planted,solve):
-    kind==='pursuer'?createPursuer(group,j,planted,solve):
     kind==='pounce'?createPounce(group,j,planted,solve):undefined;
   const stride=legs.length&&!specialist?createStride(kind,group,j,legs,planted,solve,w,h,hipY,ankleY,boneLength):undefined;
   let gaze=0;
@@ -118,20 +113,18 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
     j.Neck.rotation.set(-.12*motion+.22*wind,gaze*(1-drive),-.07*sway);
     j.Head.rotation.x=.045*idle+.08*impulse;
     if(kind==='press')posePress(j,f);
-    if(kind==='heavy')poseHeavy(j,f,solve);
     punch?.pose(f);
     spring?.alignPad();
 
     if(kind==='fuse')poseFuse(j,f);
     if(kind==='stompOnly')poseStompOnly(j,f);
     if(kind==='slider')poseSlider(j,f,solve,wave,sway,motion,turn);
-    guard?.(f);
-    hunter?.(f,wave,sway,motion,turn,drop);
+    guard?.(f,sway,motion,turn,drop);
     shover?.(f);
     duelist?.(f);
     if(kind==='grindosaurus')poseGrindosaurus(j,f);
     stride!.plant(f);
-    if(duelist||guard||shover||hunter||kind==='slider'||kind==='heavy')return;
+    if(duelist||guard||shover||kind==='slider')return;
     if(rig==='quadruped')return;
     if(kind==='shutters')return poseShutters(j,f,solve);
     for(const side of sides){
@@ -144,7 +137,7 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
       target.z+=armLength*(.17+.59*wave*motion*sign-.33*wind);
       target.y=T.MathUtils.lerp(target.y,a.position.y-.18,power);
       target.z=T.MathUtils.lerp(target.z,1.93*armLength,power);
-      const held=grip?.(f,side,target)??punch?.arm(side,target)??0;
+      const held=punch?.arm(side,target)??0;
       solve(a,b,hand,target,armLength,sign,true,punch?.pole(side));
       hand.rotation.y+=sign*.1*(1-power)*(1-held);
     }
@@ -164,7 +157,6 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
     if(legs.length){
       walk(dt,f,punch?0:wind,punch?0:impulse);
       if(kind==='spiker')poseSpiker(j,f);
-      if(kind==='ram')poseRam(j,f);
       if(kind==='bounder'&&state!=='patrol'){
         poseBounder(j,f);
         planted.LeftAnkle=planted.RightAnkle=state!=='vault';
@@ -172,9 +164,10 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
     }
     else if(kind==='crossing')poseCrossing(j,f,planted);
     else if(kind==='antiAir')poseAntiAir(j,f);
+    else if(kind==='railRider')poseRailRider(j,f);
+    else if(kind==='roadblock')poseRoadblock(j,f);
     else if(kind==='jet')poseJet(j,f);
     else if(kind==='cable')poseCable(j,f);
-    else if(kind==='clamps')poseClamps(j,f);
     else if(kind==='nest')poseNest(j,f);
     else if(kind==='disc')poseDisc(j,f);
     else if(kind==='seeker')poseSeeker(j,f);
@@ -185,8 +178,6 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
       poseSpinner(j,f);
     }else if(kind==='sweeper'){
       poseSweeper(j,f);
-    }else if(kind==='burrower'){
-      poseBurrower(j,f,mesh);
     }else if(kind==='dropper'){
       poseDropper(j,f);
     }else if(kind==='pulse'){
@@ -195,8 +186,6 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
       poseAirlane(j,f);
     }else if(kind==='swoop'){
       poseSwoop(j,f);
-    }else if(kind==='leaper'){
-      poseLeaper(j,f);
     }else if(kind==='skimmer'){
       poseSkimmer(j,f);
     }
@@ -209,7 +198,7 @@ export function createEnemyVisual(kind:RigKind):EnemyVisual {
   }
   return {group,body,joints:j,skeleton,planted,reset,update,ready:Promise.resolve(),
     getMuzzlePosition:at=>sample('Muzzle',at),
-    getAttackPosition:(at,side='Right')=>sample(hunter&&side==='Right'?'Club':side+'Hand',at),
+    getAttackPosition:(at,side='Right')=>sample(side+'Hand',at),
     dispose(){
       skeleton.dispose();
       group.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}});

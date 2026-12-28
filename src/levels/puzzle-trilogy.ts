@@ -58,7 +58,7 @@ function course(index:number,name:string,end:number) {
     for(let i=0;i<=4;i++){const t=i/4;fruit(a+(b-a)*t,y+.9+Math.sin(t*Math.PI)*rise);}
   };
   const enemy=(x:number,y:number,foe:Foe,range:number,speed=1.7)=>{
-    add({t:'enemy',p:[x,y,0],foe,range,speed,grp:2,nm:`${foe}: ${foe==='turtle'?'stomp the shell':foe==='spiker'?'spin, avoid the spikes':foe==='spinner'?'wait for retraction':foe==='hunter'?'read the windup':foe==='airlane'?'jump and spin across the flight lane':'read and attack'}`});
+    add({t:'enemy',p:[x,y,0],foe,yaw:foe==='sentry'?270:undefined,range,speed,grp:2,nm:`${foe}: ${foe==='turtle'?'stomp the shell':foe==='spiker'?'spin, avoid the spikes':foe==='spinner'?'wait for retraction':foe==='striker'?'read the windup':foe==='airlane'?'jump and spin across the flight lane':'read and attack'}`});
     actions.push({kind:'enemy',x,y,foe,note:'Patrol stays entirely on its supported terrace.'});
   };
   const checkpoint=(x:number,y:number)=>add({t:'checkpoint',p:[x,y,0],grp:1,nm:'Safe puzzle bank and retry point'});
@@ -187,8 +187,8 @@ b.bridge(151,169,2.8,147,2.8,11,'Independent workshop circuit');
 b.add({t:'mesh',p:[141.5,10.9,0],s:[7,.6,5.4],...CUBE,outline:true,tex:'stone',color:'#e3ac65',grp:11,nm:'Return gallery appears only after the outward switch'});
 for(const x of [140,142,144])b.crate(x,12.4,'wood','New upper row: activate, backtrack, bounce, clear',11);
 b.actions.push({kind:'bounce',x:136,y:2.8,to:141,top:11.2,note:'First go right to !147, then return to the conserved arrow136, collect the newly materialized high row, descend, and clear the arrow last.'});
-b.section('5 · Windup and cleanup',169,196,2.8,'A pursuer’s windup precedes a Nitro field and a safe clear switch.');
-b.deck(169,196,2.8,'Pursuit recovery apron');b.enemy(177,2.8,'hunter',3.2,1.8);b.clear(184,2.8);
+b.section('5 · Windup and cleanup',169,196,2.8,'A patrol’s windup precedes a Nitro field and a safe clear switch.');
+b.deck(169,196,2.8,'Pursuit recovery apron');b.enemy(177,2.8,'striker',3.2,1.8);b.clear(184,2.8);
 for(const x of [189,190,191,192])b.crate(x,2.8,'nitro','Later Nitro field; same green rule');
 b.section('6 · Finite footing finale',196,228,2.8,'Crumble landing, step up, then an attack-rule reprise.');
 b.add({t:'crumble',p:[199,2.8,0],s:[3.6,.6,5.4],shake:1.1,tex:'wood',color:'#c3a56c',grp:4,nm:'Warning-before-collapse crossing'});
@@ -218,7 +218,7 @@ c.flip(110,1.66,6,'Phase relay return shortcut — spin open once',180);
 c.flip(122,2.86,6,'Upper phase return shortcut — spin open once',180);
 c.actions.push({kind:'phase',x:102,y:1.6,to:112,top:1.6,note:'Wait on permanent floor; use each lit solid window and depart before its warning ends, with a separate rest island.'});
 c.actions.push({kind:'phase',x:114,y:1.6,to:124,top:2.8,note:'The offset phase prevents one memorised input cadence from solving both crossings.'});
-c.enemy(136,2.8,'hunter',3.4,2);
+c.enemy(136,2.8,'striker',3.4,2);
 c.section('5 · Lift and second circuit',145,191,2.8,'A vertical receiver feeds a higher blade room and a separately wired bridge.');
 c.add({t:'mover',p:[150,3.4,0],s:[4,.6,5.4],axis:'y',amp:1.2,speed:.75,phase:0,tex:'stone',color:'#daa960',grp:4,nm:'Vertical receiver between different deck heights'});
 c.actions.push({kind:'mover',x:143,y:2.8,to:157,top:4,note:'Board the lift low, leave near the high deck, then wait for the spinner opening.'});

@@ -5,6 +5,11 @@ export const flex = {
   walk:characterElasticityAmplitudes('walk'),
   impulse:characterElasticityAmplitudes('jump'),
 };
+// Original tracked carrier. Each channel is a local deformation, in
+// addition to its mechanism and contact constraints.
+export const carrierElasticity = {
+  idle:.7, walk:.9, anticipation:1, rebound:1.4, landing:1, defeat:1,
+};
 const keys:readonly (readonly [number,number])[]=[[0,0],[.24,-1],[.55,.55],[.78,-.15],[1,0]];
 /** Finite compression, rebound and settle. Exactly zero at and past duration. */
 export function enemyElasticPulse(time:number,duration:number):number {

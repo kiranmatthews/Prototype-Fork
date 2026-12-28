@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import {withBlockworksRuntime} from './blockworks-runner.mjs';
 await withBlockworksRuntime(async r=>{
  const {creekLedgeSection,creekCapStation,creekLedgeDrop}=await r.server.ssrLoadModule('/src/levels/custard-ledge-profile.ts');
@@ -32,7 +33,7 @@ await withBlockworksRuntime(async r=>{
  for(const gap of m.CUSTARD_CREEK_GAPS)for(let s=gap.a+.2;s<gap.b-.2;s+=.5)for(const u of [-2.4,0,2.4]){report.gaps.expected++;const p=m.custardPoint(s,m.custardHeight(s),gap.u+u),hit=floor(p,statics,.3,10);report.gaps.probes++;if(hit){const sample={name:gap.name,s,u,p,y:hit.point.y,mesh:hit.object.name};if((s-gap.a<.9||gap.b-s<.9)&&hit.object.name.startsWith('Measured Custard broken bank root'))report.visibleGapCaps.push(sample);else report.gaps.failures.push(sample);}}
  for(const rail of l.rails){const c=source.components[rail.object.userData.editorIdx];if(c?.t!=='rail')continue;const steps=Math.ceil(rail.totalLength/.5),q={name:c.nm,expected:steps+1,probes:0,minClearance:Infinity,failures:[]};for(let i=0;i<=steps;i++){const p=rail.pointAt(rail.totalLength*i/steps),hit=floor(p.toArray());q.probes++;if(hit){const clear=p.y-hit.point.y;q.minClearance=Math.min(q.minClearance,clear);if(clear<.25)q.failures.push({p:vec(p),clear});}}if(!Number.isFinite(q.minClearance))q.minClearance=null;report.rails.push(q);}
  for(const [i,e] of l.enemies.entries()){
-  const q={i,kind:e.kind,range:e.x1-e.x0,speed:e.speed,expected:81,probes:0,maxHeightError:0,failures:[]};
+  const q={i,s:m.custardProgress(e.homePosition),kind:e.kind,range:e.x1-e.x0,speed:e.speed,expected:81,probes:0,maxHeightError:0,failures:[]};
   for(let j=0;j<81;j++){const t=e.x0+(e.x1-e.x0)*j/80,p=e.axis==='x'?[t,e.baseY,e.cross]:[e.cross,e.baseY,t],hit=floor(p);q.probes++;if(hit)q.maxHeightError=Math.max(q.maxHeightError,Math.abs(hit.point.y-e.baseY));if(!hit||Math.abs(hit.point.y-e.baseY)>.16)q.failures.push({p,y:hit?.point.y??null});}
   report.enemies.push(q);
  }
@@ -64,11 +65,18 @@ await withBlockworksRuntime(async r=>{
   }isolated.dispose();
  }
  for(const mover of l.movers){const c=source.components[mover.mesh.userData.editorIdx];if(c?.nm!=='Reedbed ferry')continue;const positions=[-1,1].map(sign=>mover.base.clone().addScaledVector(mover.axisV,mover.amp*sign));report.ferry.push({axis:vec(mover.axisV),ends:[1622,1662].map(s=>{const p=m.custardPoint(s);return{s,minGap:Math.min(...positions.map(q=>Math.hypot(Math.max(0,Math.abs(p[0]-q.x)-5),Math.max(0,Math.abs(p[2]-q.z)-5))))};})});}
- await writeFile('/private/tmp/custard-audit-geometry.json',JSON.stringify(report,null,2));
+ await writeFile(`${tmpdir()}/custard-audit-geometry.json`,JSON.stringify(report,null,2));
  console.log(JSON.stringify({inventory:report.inventory,route:report.route,roads:{probes:report.roads.probes,failures:report.roads.failures.slice(0,8)},pipe:{probes:report.pipe.probes,failures:report.pipe.failures.slice(0,8)},gaps:{probes:report.gaps.probes,failures:report.gaps.failures.slice(0,8)},enemies:report.enemies.map(q=>({...q,failures:q.failures.slice(0,4)})),stones:report.stones.map(q=>({...q,failures:q.failures.slice(0,4)})),rails:report.rails,camera:{...report.camera,failures:report.camera.failures.slice(0,8)},contacts:{...report.contacts,failures:report.contacts.failures.slice(0,8)},ferry:report.ferry},null,2));
  assert.ok(report.route.headingReversals>=3);assert.ok(m.CUSTARD_CREEK_END>=2200&&m.CUSTARD_CREEK_END<=2700);assert.ok(report.route.heightRange[1]>=16&&report.route.heightRange[0]<=-8);
  for(const name of ['roads','pipe','gaps','camera']){assert.equal(report[name].probes,report[name].expected);assert.deepEqual(report[name].failures,[],name+' probes must all pass');}
- assert.ok(report.enemies.every(q=>q.probes===q.expected&&q.failures.length===0));assert.ok(report.enemies.filter(q=>q.kind==='hunter').every(q=>q.speed>0&&q.range>0));assert.ok(report.stones.every(q=>q.probes===q.expected&&q.failures.length===0));
+ assert.ok(report.enemies.every(q=>q.probes===q.expected&&q.failures.length===0));
+ // Sunset Safari's final arrangement turns both shoulder patrols into turtles.
+ for(const s of [618,1898]){
+  const patrol=report.enemies.find(q=>Math.abs(q.s-s)<1);
+  assert.equal(patrol?.kind,'turtle',`Creek patrol at ${s} m`);
+  assert.ok(patrol.speed>0&&Math.abs(patrol.range-4)<1e-6,`patrol at ${s} m can move 2 m either side of its post`);
+ }
+ assert.ok(report.stones.every(q=>q.probes===q.expected&&q.failures.length===0));
  assert.equal(report.rails.length,source.components.filter(c=>c.t==='rail').length);assert.ok(report.rails.every(q=>q.probes===q.expected&&q.failures.length===0));
  assert.equal(report.contacts.tops,report.contacts.expectedTops);assert.equal(report.contacts.sides,report.contacts.expectedSides);assert.deepEqual(report.contacts.failures,[]);
 },{modulePath:'/src/levels/custard-creek.ts',levelId:'custard-creek',source:m=>m.CUSTARD_CREEK_LEVEL});

@@ -3,36 +3,34 @@ import type { Enemy, Level } from '../level';
 import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
 import { ease } from './motion';
+import { enemyFacing, shortestTurn } from './direction';
+import { LASER, laserVisible, traceLaser } from './laser';
 import { frame, shell, metal, pad, hazard, tool, light, type Joints, type Joint, type Part } from './proxy';
 import { enter } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'|'enemyMuzzle'>;
+type World=Pick<Level,'playerPos'|'enemyTargetLive'|'projectilePathBlocked'|'enemyMuzzle'|'walls'|'crates'|'groundMeshes'>;
 const {clamp}=T.MathUtils;
-// Preserve the effective fixed-step beats, including the authored rounds
-// in Pier Pressure. The last fourteen ticks of the tell are a true hold.
-export const DIRECT={lock:20/60,charge:34/60,slot:15/60,kick:10/60,pivot:.61} as const;
-const {lock:LOCK,charge:CHARGE,slot:SLOT,kick:KICK,pivot:PIVOT}=DIRECT;
-const TRACK=78/60, RANGE=32, HEIGHT=10, EPS=1e-6;
-// A metre of barrel and at least 4.8 m of clear approach. At 10.5 m/s
-// a stationary player has over .6 s from lock to first possible contact.
+const {lock:LOCK,pivot:PIVOT,range:RANGE}=LASER;
+// Direct fire keeps the fixed-step beats in Pier Pressure. Its orb's
+// travel supplies the rest of the dodge window after the 14-tick hold.
+const TRACK=78/60, CHARGE=34/60, KICK=10/60, HEIGHT=10, EPS=1e-6;
 const MIN=5.8, CLEARANCE=4.8;
 const pivot=new T.Vector3(), aim=new T.Vector3(), delta=new T.Vector3();
 
 function cancel(e:Enemy,dt:number){
   const m=e.mind;
   m.blades=Math.max(0,e.stateT-dt);
-  m.warning=0;
+  m.warning=m.pathPhase=0;
   m.locked=false;
   enter(e,'cooldown');
 }
 
-/** Test the release pose even if the previous slot was obstructed. Only
- * the successful pose reaches the audio driver and starts a recoil. */
+/** Check the actual release pose on both sides of the socket. Obstructed
+ * shots return to rest without firing, recoiling or making a sound. */
 function release(e:Enemy,world:World):boolean {
-  const m=e.mind, state=e.state, t=e.stateT;
+  const m=e.mind, t=e.stateT;
   enter(e,'fire');
-  m.volley++;
   const muzzle=world.enemyMuzzle(e);
   const depth=delta.subVectors(m.target,muzzle).dot(m.velocity);
   const valid=depth>=CLEARANCE && depth<RANGE && Math.abs(delta.y)<HEIGHT &&
@@ -41,77 +39,70 @@ function release(e:Enemy,world:World):boolean {
     delta.x*m.velocity.x+delta.z*m.velocity.z>EPS &&
     !world.projectilePathBlocked(pivot,muzzle) && !world.projectilePathBlocked(muzzle,m.target);
   if(!valid){
-    e.state=state;
     e.stateT=t;
-    m.volley--;
     return false;
   }
   m.origin.copy(muzzle);
   return true;
 }
 
-/** Direct and burst share one physical line from trunnion to target.
- * pathPhase counts scheduled slots, volley counts real discharges, and
- * stateT in fire is always the age of the last real shot. */
-export function stepSentry(e:Enemy,world:World,dt:number,canAim=true):boolean {
-  const m=e.mind, p=e.group.position, burst=e.kind==='burst';
+/** Both posts have a limited slew rate and freeze the barrel at lock.
+ * Only a direct-fire release asks the level to spawn a projectile. */
+export function stepSentry(e:Enemy,world:World,dt:number,canAim=true,rearReach=Infinity):boolean {
+  const m=e.mind, p=e.group.position, laser=e.kind==='burst';
+  const charge=laser?LASER.charge:CHARGE, facing=enemyFacing(e);
+  e.group.rotation.y=facing.yaw;
   if(dt<=0){
-    if(e.state==='charge')m.warning=ease(e.stateT/CHARGE);
+    if(e.state==='charge')m.warning=ease(e.stateT/charge);
     return false;
   }
   e.stateT+=dt;
   if(e.roundT!==undefined)e.roundT+=dt;
   if(e.state==='cooldown'){
-    if(e.stateT>=(burst?74/60:42/60)-EPS){
+    if(e.stateT>=(laser?LASER.rest:42/60)-EPS){
       m.volley=m.pathPhase=m.blades=0;
       enter(e,'track');
     }
     return false;
   }
+  if(e.state==='fire'){
+    if(e.stateT>=(laser?LASER.live:KICK)-EPS||!world.enemyTargetLive){
+      m.locked=false;
+      enter(e,'cooldown');
+    }else if(laser)traceLaser(e,world,m.pathPhase);
+    return false;
+  }
   pivot.copy(p).y+=PIVOT*ENEMY_ROSTER[e.kind].size[1];
   aim.copy(world.playerPos).y+=.7;
   const dx=aim.x-p.x, dz=aim.z-p.z, dy=aim.y-pivot.y, d=Math.hypot(dx,dz);
-  const close=!canAim||!world.enemyTargetLive||d<.01||aim.distanceToSquared(pivot)<MIN**2;
-  if(e.state==='fire'){
-    m.lost+=dt;
-    if(burst && m.pathPhase<3){
-      // A rush past the post spends the rest of the volley. Cover only
-      // spends the current slot. Neither banks a shot for the next tick.
-      if(close||dx*m.velocity.x+dz*m.velocity.z<=0)m.spent=true;
-      if(m.lost<SLOT-EPS)return false;
-      m.pathPhase++;
-      m.lost=0;
-      return !m.spent&&release(e,world);
-    }
-    if(m.lost>=KICK-EPS){
-      m.locked=false;
-      enter(e,'cooldown');
-    }
-    return false;
-  }
-  const charging=e.state==='charge';
-  if(close || (!m.locked && (Math.abs(dy)>=HEIGHT+1 || d>RANGE+1))){
+  const charging=e.state==='charge', depth=aim.distanceTo(pivot);
+  const behind=!e.omni&&(aim[facing.forward]-p[facing.forward])*facing.sign<=0;
+  const close=!canAim||!world.enemyTargetLive||d<.01||depth<MIN;
+  if(close||!m.locked&&(behind||Math.abs(dy)>=HEIGHT+1||(laser?depth>RANGE:d>RANGE+1))){
     if(charging)cancel(e,dt);
+    else if(!e.omni){
+      e.body.rotation.y+=clamp(-e.body.rotation.y,-12*dt,12*dt);
+      m.pitch+=clamp(-m.pitch,-6*dt,6*dt);
+    }
     return false;
   }
-  if(!m.locked){
-    const yaw=Math.atan2(dx,dz)-e.body.rotation.y;
-    const turn=Math.atan2(Math.sin(yaw),Math.cos(yaw)), pitch=Math.atan2(dy,d)-m.pitch;
+  const tracking=!m.locked;
+  if(tracking){
+    const turn=shortestTurn(Math.atan2(dx,dz)-facing.yaw-e.body.rotation.y);
+    const pitch=Math.atan2(dy,d)-m.pitch;
     e.body.rotation.y+=clamp(turn,-12*dt,12*dt);
     m.pitch+=clamp(pitch,-6*dt,6*dt);
+    const bore=facing.yaw+e.body.rotation.y;
+    m.velocity.set(Math.sin(bore)*Math.cos(m.pitch),Math.sin(m.pitch),Math.cos(bore)*Math.cos(m.pitch));
     m.target.copy(aim);
     m.origin.copy(pivot);
-    m.velocity.subVectors(aim,pivot).normalize();
     if(!charging){
-      const ready=e.cycle&&e.roundT!==undefined?e.roundT>e.cycle-CHARGE-.5/60:e.stateT>=TRACK-EPS;
+      const ready=e.cycle&&e.roundT!==undefined?e.roundT>e.cycle-charge-.5/60:e.stateT>=TRACK-EPS;
       if(!ready||m.cooldown>EPS)return false;
       if(world.projectilePathBlocked(pivot,aim)){m.cooldown=.08;return false;}
       enter(e,'charge');
-      return false;
-    }
-    if(e.stateT>=LOCK-EPS){
-      // A discontinuous target cannot pull the barrel across the whole
-      // stage on the commitment frame.
+    }else if(e.stateT>=LOCK-EPS){
+      // Reject a discontinuous target instead of snapping to it.
       if(Math.abs(turn)>12*dt+EPS||Math.abs(pitch)>6*dt+EPS||world.projectilePathBlocked(pivot,aim)){
         cancel(e,dt);
         return false;
@@ -119,20 +110,51 @@ export function stepSentry(e:Enemy,world:World,dt:number,canAim=true):boolean {
       m.locked=true;
     }
   }
-  if(e.stateT<CHARGE-EPS){
-    m.warning=ease(e.stateT/CHARGE);
+  if(laser){
+    const limit=m.velocity.z<0?Math.min(RANGE,-rearReach/m.velocity.z):RANGE;
+    traceLaser(e,world,tracking?limit:m.pathPhase);
+    if(tracking&&m.locked&&m.pathPhase<depth-EPS){
+      cancel(e,dt);
+      return false;
+    }
+  }
+  if(e.stateT<charge-EPS){
+    m.warning=ease(e.stateT/charge);
     return false;
   }
-  m.pathPhase=1;
-  if(!release(e,world)){
-    m.pathPhase=0;
+  if(laser){
+    if(!laserVisible(e)){cancel(e,dt);return false;}
+    enter(e,'fire');
+  }else if(!release(e,world)){
     cancel(e,dt);
     return false;
   }
-  m.lost=0;
-  m.spent=false;
+  m.volley=1;
   if(e.roundT!==undefined)e.roundT=0;
-  return true;
+  return !laser;
+}
+
+/** The full-circle variant exposes a striped bearing around the entire
+ * pedestal. On directional posts it sits inside the dark housing. */
+export function buildTurretBase(j:Joints,part:Part,w:number,h:number,joint:Joint){
+  part(j.Root,'pin',frame,[w,.16*h,w],[0,.08*h,0]);
+  const ring=joint('Azimuth',j.Root,0,.083*h);
+  for(let i=0;i<12;i++){
+    const a=(i+.5)*Math.PI/6;
+    const stripe=joint('Marker'+i,ring,.481*w*Math.sin(a),0,.481*w*Math.cos(a));
+    stripe.rotation.y=a;
+    part(stripe,'box',tool,[.18*w,.078*h,.05*w]);
+    part(stripe,'box',light,[.054*w,.078*h,.055*w]);
+  }
+  const yaw=joint('Turntable',j.Root,0,.2*h);
+  part(yaw,'pin',metal,[.82*w,.095*h,.82*w]);
+  part(yaw,'pin',frame,[.76*w,.17*h,.76*w],[0,.09*h,0]);
+  return yaw;
+}
+
+export function poseTurretBase(j:Joints,f:EnemyAnimationFrame){
+  const radius=f.omni?1:.8;
+  j.Azimuth.scale.set(radius,1,radius);
 }
 
 const REST=.62, DRAW=.45, RELEASE=.745;
@@ -141,10 +163,7 @@ const sights=['TopSight','LeftSight','BottomSight','RightSight'] as const;
 /** A single telescopic barrel. Four radial sight blades turn from a
  * diagonal to a cross at lock. The landing pad is fixed to the yoke. */
 export function buildSentry(j:Joints,part:Part,w:number,h:number,joint:Joint){
-  part(j.Root,'pin',frame,[w,.16*h,w],[0,.08*h,0]);
-  const yaw=joint('Turntable',j.Root,0,.2*h);
-  part(yaw,'pin',metal,[.82*w,.095*h,.82*w]);
-  part(yaw,'pin',frame,[.76*w,.17*h,.76*w],[0,.09*h,0]);
+  const yaw=buildTurretBase(j,part,w,h,joint);
   const cap=joint('Pad',yaw,0,.8*h);
   part(cap,'pin',frame,[.94*w,.085*h,.86*w],[0,-.0925*h,0]);
   part(cap,'pin',pad,[.83*w,.05*h,.76*w],[0,-.025*h,0]);
@@ -177,6 +196,7 @@ export function buildSentry(j:Joints,part:Part,w:number,h:number,joint:Joint){
 }
 
 export function poseSentry(j:Joints,f:EnemyAnimationFrame){
+  poseTurretBase(j,f);
   const t=f.stateTime, fire=f.state==='fire', abort=f.state==='cooldown'&&!f.volley;
   const wind=fire?CHARGE:abort?f.blades??0:f.state==='charge'?t:0;
   const hold=fire?1-ease(t/.12):abort?1-ease(t/.24):1;

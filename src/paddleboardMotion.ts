@@ -322,7 +322,7 @@ export class PaddleboardPose {
     this.applied = false;
   }
 
-  apply(m: PaddleboardMotion, body: THREE.Object3D): void {
+  apply(m: PaddleboardMotion, body: THREE.Object3D, spinAngle = 0): void {
     const deck = this.deck, rider = this.hips.parent!;
     const top = Number(deck.userData.gripTop);
     const { phase, tuck, handBrace: brace, armStroke: stroke, weight, dip, kick, kickPhase } = m;
@@ -361,7 +361,8 @@ export class PaddleboardPose {
       deck.quaternion.identity();
     } else if (m.afloat || m.jumping) {
       body.position.set(0, 0, 0);
-      body.rotation.set(0, m.yaw, 0);
+      // Turn the rider and deck together without steering the paddle stroke.
+      body.rotation.set(0, m.yaw + spinAngle, 0);
       deck.visible = true;
       // Custom decks share the same physics and place their own grip at
       // the simulated waterline. Unbank as the right hand lifts the rail.

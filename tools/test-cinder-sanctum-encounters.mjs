@@ -8,9 +8,11 @@ await withBlockworksRuntime(async r=>{
  const {p,l,THREE}=r,route=r.sourceModule.CINDER_SANCTUM_ROUTE,report=[];
  const specs=route.data.components.filter(c=>c.t==='enemy'),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
  assert.equal(specs.length,12);
- assert.deepEqual([...new Set(specs.map(c=>c.foe))].sort(),['grunt','hunter','sentry','spiker','turtle'],'five enemy types');
+ assert.deepEqual([...new Set(specs.map(c=>c.foe))].sort(),['grunt','sentry','spiker','striker','turtle'],'five enemy types');
  for(let index=0;index<specs.length;index++){
   const spec=specs[index],enemy=l.enemies[index],[s,,x]=route.toLocal(spec.p);
+  assert.equal(enemy.kind,spec.foe,spec.nm);
+  if(enemy.kind==='striker')assert.ok(Math.abs(enemy.x1-enemy.x0-36)<1e-6&&enemy.speed>0,'the terrace patrol can chase 18 m from its post');
   for(let i=0;i<=20;i++){const q=new THREE.Vector3(...spec.p);q[enemy.axis]=enemy.x0+(enemy.x1-enemy.x0)*i/20;ray.set(q.clone().add(new THREE.Vector3(0,2,0)),down);ray.far=4;assert.ok(ray.intersectObjects(l.groundMeshes,false).length,`Unsupported ${spec.foe} patrol endpoint ${i}`);}
   const candidates=[[s-4,x],[s,x-1.6],[s,x+1.6],[s-1.6,x],[s+1.6,x]];
   const spot=candidates.find(([cs,cx])=>{const y=route.floorAt(cs,cx);return y!==undefined&&Math.abs(y-spec.p[1])<.5;})??candidates[0];

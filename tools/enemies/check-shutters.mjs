@@ -10,7 +10,7 @@ const levelEntry={id:'shutter-test',name:'Armour',data:{
     {t:'gate',p:[0,0,-21]},
   ]}};
 const vitePlugins=[{name:'no-hmr',config:()=>({server:{hmr:false,ws:false}})}];
-await withSkateRuntime(async ({THREE:T,level,player:p,CONST})=>{
+await withSkateRuntime(async ({THREE:T,server,scene,Level,level,player:p,CONST,TUNING})=>{
   const dt=CONST.fixedStep,[actor,fast]=level.enemies;
   assert.equal(dt,1/60);
   assert.equal(actor.axis,'x');
@@ -21,88 +21,129 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST})=>{
     level.time+=dt;
     level.updateEnemies(dt);
   }
-  function check(e,n,hold){
-    // The default 192-step cycle and minimum 138-step cycle both preserve
-    // the complete 18-step transfer. Check both boundary ticks and all poses.
-    const i=n%(2*hold+36);
-    const state=i<hold?'pad':i<hold+18?'lift':i<2*hold+18?'feet':'lower';
-    assert.equal(e.state,state,'state at tick '+n);
-    assert.equal(e.stompKill,state!=='feet');
-    assert.equal(e.meleeKill,state!=='pad');
-    assert.ok(!e.spinKill&&!e.slamKill&&e.spinRecoil&&e.touchHurt);
-    assert.ok(!e.mind.sweeping&&!e.mind.contactBox.isEmpty());
+
+  // Both the default and shortest permitted cycle give a full 36-tick
+  // warning. Neither a turn nor the plate motion can suspend the patrol.
+  for(const [e,open,cycle] of [[actor,96,192],[fast,63,144]]){
+    level.reset(true);
     const {joints:j,group}=e.visual,mesh=group.getObjectByName('Proxy');
-    group.updateMatrixWorld(true);
-    let top=-Infinity;
-    for(let k=0;k<mesh.geometry.attributes.position.count;k++){
-      mesh.getVertexPosition(k,a);
-      top=Math.max(top,a.y);
+    const {position,skinIndex}=mesh.geometry.attributes;
+    assert.ok(mesh.geometry.index.count/3<=30000);
+    let x=group.position[e.axis],dir=e.dir,turns=0;
+    for(let n=0;n<420;n++){
+      if(n)tick();
+      const i=n%cycle, state=i<open?'open':i<open+36?'brace':'sealed';
+      const sealed=state==='sealed';
+      assert.equal(e.state,state,'state at tick '+n);
+      for(const flag of ['spinKill','stompKill','meleeKill','slamKill'])assert.equal(e[flag],!sealed,flag+' at '+n);
+      assert.ok(e.touchHurt&&!e.spinRecoil&&!e.mind.sweeping&&!e.mind.contactBox.isEmpty());
+      if(state!=='brace')assert.equal(e.mind.warning,0);
+      if(i===open+18)assert.ok(Math.abs(e.mind.warning-.5)<1e-6);
+      if(n)x+=dir*e.speed*dt;
+      if(x>e.x1||x<e.x0){x=dir>0?e.x1:e.x0;dir=-dir;turns++;}
+      assert.ok(Math.abs(x-group.position[e.axis])<1e-6&&e.dir===dir);
+      assert.ok(Object.values(e.visual.planted).some(Boolean));
+
+      // Sample the real skinned cap and points. A sealed profile reaches
+      // the same roof and both limits of the body, in either travel axis.
+      group.updateMatrixWorld(true);
+      let roof=-Infinity,points=-Infinity,side=0,end=0;
+      for(let k=0;k<position.count;k++){
+        const bone=mesh.skeleton.bones[skinIndex.getX(k)];
+        mesh.getVertexPosition(k,a);
+        roof=Math.max(roof,a.y);
+        if(bone===j.CrownSpikes)points=Math.max(points,a.y);
+        if(bone===j.LeftSpikes||bone===j.RightSpikes)side=Math.max(side,Math.abs(a.x));
+        if(bone===j.LeftTeeth||bone===j.RightTeeth)end=Math.max(end,Math.abs(a.z));
+      }
+      topError=Math.max(topError,Math.abs(roof+group.position.y-e.box.max.y));
+      assert.ok(topError<1e-5,'visible roof left the collision plane at '+n);
+      assert.equal(Math.abs(points-roof)<1e-5,sealed);
+      assert.equal(Math.abs(side-.68)<1e-5,sealed);
+      assert.equal(Math.abs(end-.68)<1e-5,sealed);
+      assert.equal(j.LandingPad.scale.x===1,!sealed);
+      for(const name of ['Left','Right']){
+        const hand=j[name+'Hand'],grip=j[name+'Grip'],plate=j[name+'Plates'];
+        gripError=Math.max(gripError,hand.getWorldPosition(a).distanceTo(grip.getWorldPosition(b)));
+        assert.ok(gripError<1e-5,'lost grip at '+n);
+        if(!n||i===16)assert.ok(plate.scale.x<.01);
+        if(sealed||i===open+35)assert.ok(plate.scale.x>.99);
+      }
+      frames++;
     }
-    topError=Math.max(topError,Math.abs(top+group.position.y-e.box.max.y));
-    assert.ok(topError<1e-5,'visible roof left the collision plane at '+n);
-    for(const side of ['Left','Right']){
-      const hand=j[side+'Hand'],grip=j[side+'Grip'],plate=j[side+'Shutter'];
-      gripError=Math.max(gripError,hand.getWorldPosition(a).distanceTo(grip.getWorldPosition(b)));
-      assert.ok(gripError<1e-5,'lost grip at '+n);
-      if(state==='pad')assert.ok(plate.position.y<.25&&plate.rotation.z===0&&j.LandingPad.scale.x===1);
-      if(state==='feet')assert.ok(plate.position.y>1.4&&Math.abs(plate.rotation.z)===Math.PI/2&&j[side+'Cuff'].scale.x===1);
-    }
-    frames++;
-  }
-  for(let n=0;n<420;n++){
-    if(n)tick();
-    check(actor,n,78);
-    check(fast,n,51);
+    assert.ok(turns>=2);
   }
 
   function reset(phase){
     actor.headStart=phase*dt;
-    level.reset(true);
-    p.state='ride';p.grounded=true;p.crawling=p.slamActive=false;
-    p.invulnTimer=p.uberTimer=p.slideTimer=p.spinTimer=p.vVel=0;
-    p.rawInput=makeInput();p.debrisSpinToken={};
+    p.respawn(level,true);
+    p.invulnTimer=p.uberTimer=0;
+    p.rawInput=makeInput();
     assert.ok(actor.alive&&!actor.mind.blockedSpin&&!actor.mind.recoil);
   }
-  function hit(mode){
-    p.pos.copy(actor.group.position);p.prevPos.copy(p.pos);
-    if(mode==='stomp'||mode==='slam'||mode==='over'){
-      p.state='air';p.grounded=false;p.vVel=-9;p.airJumpUsed=true;
-      p.pos.y=actor.box.max.y+(mode==='over'?.18:-.19);
-      p.prevPos.y=actor.box.max.y+.32;
-      p.slamActive=mode==='slam';
+  // Exercise actual collision at both edges of the warning, the lock and
+  // the release. A spin at reach is safe. Spinning into the points is not.
+  for(const phase of [0,95,96,114,131,132,162,191,192]){
+    for(const mode of ['contact','spin','stomp','slide','slam','over','reach','uber']){
+      reset(phase);
+      const sealed=phase>=132&&phase<192;
+      if(sealed)assert.equal(level.killEnemy(actor,new T.Vector3(4,0,0),{},{}),false);
+      p.pos.copy(actor.group.position);
+      if(mode==='reach')p.pos.z+=1.4;
+      p.prevPos.copy(p.pos);
+      if(mode==='stomp'||mode==='slam'||mode==='over'){
+        p.state='air';p.grounded=false;p.vVel=-9;p.airJumpUsed=true;
+        p.pos.y=actor.box.max.y+(mode==='over'?.18:-.19);
+        p.prevPos.y=actor.box.max.y+.32;
+        p.slamActive=mode==='slam';
+      }else {p.state='ride';p.grounded=true;}
+      if(mode==='spin'||mode==='reach')p.spinTimer=.2;
+      if(mode==='slide')p.slideTimer=.2;
+      if(mode==='uber')p.uberTimer=.2;
+      p.collide(level);
+      const wins=!sealed&&mode!=='contact'&&mode!=='over',label=mode+' at '+phase;
+      assert.equal(!actor.alive,wins,label);
+      assert.equal(p.state==='dead',!wins&&!['over','reach','uber'].includes(mode),label);
+      if(wins&&mode==='stomp')assert.ok(p.vVel===TUNING.crateBounce&&!p.airJumpUsed,label+' lost rebound');
+      counters++;
     }
-    if(mode==='spin')p.spinTimer=.2;
-    if(mode==='slide')p.slideTimer=.2;
-    p.collide(level);
   }
-  for(const [first,last] of [[0,77],[78,95],[96,173],[174,191]]){
-    for(const phase of [first,Math.round((first+last)/2),last]){
-      for(const mode of ['contact','spin','stomp','slide','slam','over']){
-        reset(phase);
-        check(actor,phase,78);
-        const wins=mode==='stomp'?actor.stompKill:mode==='slide'&&actor.meleeKill;
-        hit(mode);
-        const label=mode+' at '+phase;
-        assert.equal(!actor.alive,wins,label);
-        assert.equal(p.state==='dead',!wins&&mode!=='spin'&&mode!=='over',label);
-        if(wins&&mode==='stomp')assert.ok(p.vVel>0&&!p.airJumpUsed,label+' lost rebound');
-        counters++;
+
+  // Replay the first Lab approach on a flat deck using its source timings,
+  // wake distance and spawn. Only ordinary player input after each retry.
+  const {LAB_APPROACHES,ENEMY_LAB_LEVEL}=await server.ssrLoadModule('/src/levels/enemy-lab.ts');
+  const {distance,x}=LAB_APPROACHES.find(a=>a.kind==='shutters');
+  const foe=ENEMY_LAB_LEVEL.components.find(c=>c.foe==='shutters');
+  const lane=new Level(scene,{id:'armour-lane',name:'First approach',data:{
+    v:1,name:'First approach',spawn:[x,.1,-distance],killY:-12,components:[
+      {t:'platform',p:[0,-.5,foe.p[2]],s:[12,1,48]},foe,{t:'gate',p:[0,0,foe.p[2]-18]},
+    ]}});
+  try{
+    const [e]=lane.enemies;
+    for(const action of ['run','spin','slide','stomp','slam']){
+      p.respawn(lane,true);
+      const step=input=>{p.step(dt,makeInput(input),lane);lane.update(dt);};
+      for(let n=0;n<20;n++)step();
+      assert.ok(p.grounded&&e.asleep&&e.state==='sealed');
+      const jump=action==='stomp'||action==='slam';
+      let start=-1,slammed=false;
+      for(let n=0;n<165&&p.state!=='dead'&&e.alive;n++){
+        if(start<0&&-p.pos.z>=(jump?658.75:660)){
+          start=n;
+          assert.ok(!e.asleep&&e.state==='open');
+        }
+        const t=start<0?-1:n-start;
+        const grab=action==='slide'&&t===0||action==='slam'&&t===18;
+        step({moveY:1,jumpPressed:jump&&t===0,jumpHeld:jump&&t>=0&&t<2,jumpReleased:jump&&t===2,
+          spinPressed:action==='spin'&&t===0,spinHeld:action==='spin'&&t>=0&&t<3,grabPressed:grab,grabHeld:grab});
+        if(p.slamActive)slammed=true;
       }
+      assert.equal(e.alive,action==='run',action);
+      assert.equal(p.state==='dead',action==='run',action);
+      if(action==='stomp')assert.ok(p.vVel>0&&!p.airJumpUsed);
+      if(action==='slam')assert.ok(slammed&&p.vVel<=0);
     }
-  }
-  // A single spin spanning the whole change deflects only once. Neither
-  // that token nor the recoil can persist through a checkpoint replay.
-  reset(77);
-  for(let n=77;n<=97;n++){
-    if(n!==77)tick();
-    hit('spin');
-    assert.equal(actor.mind.blockedSpin,p.debrisSpinToken);
-    assert.ok(actor.alive&&p.state!=='dead');
-  }
-  assert.equal(actor.state,'feet');
-  assert.equal(actor.mind.recoil,0);
-  reset(0);
-  check(actor,0,78);
-  console.log('PASS '+frames+' shutter poses, '+counters+' player contacts, held spin and replay, '+
+  }finally{lane.dispose();}
+  console.log('PASS '+frames+' armour poses, '+counters+' contacts, four running attacks, '+
     topError.toExponential(2)+' m roof error, '+gripError.toExponential(2)+' m grip error');
 },{levelEntry,vitePlugins});

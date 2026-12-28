@@ -160,7 +160,7 @@ export function addActionBays(components: Part[], first: number, length: number)
         enemy(-1,14,'grunt'); enemy(-1,28,'spiker'); enemy(1,14,'turtle'); enemy(1,28,'spinner');
         break;
       case 'attack':
-        enemy(-1,14,'hunter'); enemy(-1,28,'grunt'); enemy(1,14,'airlane'); enemy(1,28,'sentry');
+        enemy(-1,14,'striker'); enemy(-1,28,'grunt'); enemy(1,14,'airlane'); enemy(1,28,'sentry');
         break;
       case 'striker':
         enemy(-1,20,'striker'); enemy(1,20,'striker');

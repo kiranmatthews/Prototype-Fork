@@ -52,10 +52,21 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    },{label:name,limit:160});
    yield* c.until(()=>p.grounded,()=>c.steer([e.x1+2,e.baseY,0]),{label:`land after ${name}`,limit:180});
    r.report.evidence.push({action:name,kind:e.kind,alive:e.alive});
+  }else if(e.kind==='striker'){
+   // A patrol pursues on sight. Draw out the punch, stop before crouching
+   // so the button cannot trigger a slide, then spin during recovery.
+   const target=()=>[e.group.position.x,e.baseY,e.group.position.z];
+   yield* c.until(()=>e.state==='brace'&&e.mind.locked,()=>c.steer(target,.4),{label:`${name} draw punch`,limit:360});
+   yield* c.until(()=>Math.abs(p.speed)<.08,{},{label:`${name} stop`,limit:30});
+   let ducked=false;
+   yield* c.until(()=>e.state==='recover',()=>{
+    ducked||=e.mind.sweeping&&p.crawling;
+    return {grabHeld:true};
+   },{label:`${name} duck`,limit:90});
+   c.check(ducked,`${name} did not duck the punch`);
+   yield* c.until(()=>!e.alive,()=>({...c.steer(target),spinHeld:c.distance(target)<2.1}),{label:`${name} counter`,limit:50});
+   r.report.evidence.push({action:name,kind:e.kind,alive:e.alive,ducked,position:p.pos.toArray()});
   }else{
-   // A reach patrol at the near end of its lane strikes whoever walks up to it. Approach while it is in the far half,
-   // whatever moment the route reaches it (the timed steps before it decide that).
-   if(e.kind==='striker')yield* c.until(()=>e.group.position.x>(e.x0+e.x1)/2,{},{label:`${name} turns away`,limit:600});
    yield* c.enemy(e,name);
   }
  };
@@ -150,8 +161,13 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* fight(723,'orchard spin-only walker');yield* walk(733,8);yield* hop(741.4,9.2,'orchard walker branch');
    yield* fight(747,'orchard walker');yield* walk(753,9.2);yield* hop(761.5,7.5,'orchard crossing branch');
    yield* fight(768,'orchard Aerial crossing');yield* walk(773,7.5);yield* hop(781.5,8.5,'orchard shell branch');
-   yield* fight(787,'orchard Mobile spring');yield* walk(793,8.5);yield* hop(802.6,6,'pursuit arrival');
-   yield* fight(816,'bait the pursuer and punish recovery');yield* hit('Pursuer refuge offering');yield* checkpoint(835);
+   yield* fight(787,'orchard Mobile spring');yield* walk(793,8.5);yield* hop(802.6,6,'orchard patrol arrival');
+   yield* fight(816,'bait the orchard patrol and punish recovery');yield* hit('Patrol refuge offering');yield* checkpoint(835);
+   // The supply pass replaces the single offering with a stack at 830.
+   if(!trial){
+    const boxes=l.crates.filter(b=>r.source.components[b.mesh.userData.editorIdx]?.nm?.startsWith('Gates supplies / section 7 / cache 2 /'));
+    c.check(boxes.length===5&&boxes.every(b=>!b.alive),'clear the patrol refuge supplies');
+   }
   }else if(section===7){
    yield* walk(856,6,'read the lantern fire mouth');
    yield* c.until(()=>{const q=(l.time+.15)%4.5;return q<.3;},{},{label:'fresh cool fire-mouth window',limit:600});
@@ -175,7 +191,7 @@ function* runAncientGatesRoute(r,{from,to,stopAtBonus,trial,resumeAfterBonus,req
    yield* windBell(963,10);yield* walk(971,10);yield* hop(979.2,11,'first wind-bell tooth');
    yield* walk(984,11);yield* hop(991.9,12,'second wind-bell tooth');yield* windBell(995,12,1.8);
    yield* walk(998,12);yield* hop(1006.3,13,'third wind-bell tooth');yield* walk(1011,13);yield* hop(1018.9,14,'crown wind-bell tooth');
-   yield* windBell(1022,14,1.8);yield* walk(1025,14);yield* hop(1034.3,13,'wind-bell refuge');yield* fight(1043,'bell keeper reach patrol');yield* checkpoint(1055);
+   yield* windBell(1022,14,1.8);yield* walk(1025,14);yield* hop(1034.3,13,'wind-bell refuge');yield* fight(1043,'bell keeper patrol');yield* checkpoint(1055);
   }else if(section===9){
    if(!resumeAfterBonus){
    yield* walk(1062.7,13,'sunken court descent');yield* hop(1068,10,'drop into the sunken court',{double:false});yield* hit('Sunken masonry seal');

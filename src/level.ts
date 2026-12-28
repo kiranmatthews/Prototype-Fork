@@ -90,42 +90,41 @@ import { createTreehouseStairPath, type TreehouseStairPath } from './treehouseSt
 import { attachTrialClockModel, type TrialClockVisual } from "./trialClockModel";
 import { createEnemyVisual } from "./enemies/runtime";
 import { stepShutters } from './enemies/shutters';
-import { stepRam } from './enemies/ram';
 import { stepBounder } from './enemies/bounder';
+import { reclipLaserCover } from './enemies/laser';
+import { stepSideswipe } from './enemies/sideswipe';
+import { stepRailRider } from './enemies/railRider';
+import { stepRoadblock } from './enemies/roadblock';
+import { stepStriker } from './enemies/highPunch';
 import { stepSentry } from './enemies/sentry';
 import { stepSweeper, reclipSweeperCrates } from './enemies/sweeper';
 import { stepSpinner } from './enemies/spinner';
 import { stepPulse } from './enemies/pulse';
 import { stepDropper } from './enemies/dropper';
-import { stepBurrower } from './enemies/burrower';
-import { stepHunter } from './enemies/hunter';
 import { stepAirlane } from './enemies/airlane';
 import { stepStompOnly } from './enemies/stompOnly';
 import { stepDuelist } from './enemies/duelist';
 import { stepFuse } from './enemies/fuse';
 import { stepNest, reclipNestCrates } from './enemies/nest';
-import { stepClamps } from './enemies/clamps';
 import { reclipCableCrates, stepCable } from './enemies/cable';
 import { stepSeeker, createSeeker, steerSeeker } from './enemies/seeker';
 import { stepDisc, createDisc, returnDisc } from './enemies/disc';
 import { stepPounce } from './enemies/pounce';
 import { stepIntercept } from './enemies/intercept';
+import { stepGuard } from './enemies/guard';
 import { stepSwoop } from './enemies/swoop';
 import { stepRunner } from './enemies/runner';
 import { stepPress } from './enemies/press';
 import { stepOrbit } from './enemies/orbit';
-import { stepPursuer } from './enemies/pursuer';
 import { stepAntiAir } from './enemies/antiAir';
 import { stepCrossing } from './enemies/crossing';
 import { reclipJetCrates, reclipJetCover, stepJet } from './enemies/jet';
-import { stepHeavy } from './enemies/heavy';
 import { Grindosaurus } from "./enemies/board";
 import { TempleFireTiki } from "./templeFireTiki";
 import { SentryFireball, SENTRY_FIREBALL_SPEED } from "./enemies/fireball";
 import { stepSkimmer } from "./enemies/skimmer";
 import {playEnemySound,prepareEnemySounds,resetEnemySounds,updateEnemySounds} from "./enemies/sounds";
 import { CARRIER, type CarrierState, carryBox, dropBox, newCarrier, stepCarrier } from "./enemies/carrier";
-import { LEAPER, type LeaperState, awaitLeaper, bonkLeaper, endLeaper, newLeaper, stepLeaper } from "./enemies/leaper";
 import {BlockworksSurfaces,BLOCKWORKS_SURFACE_KINDS,BLOCKWORKS_SURFACE_LABELS,isBlockworksSurface} from './blockworksSurfaces';
 import { BlockworksAssetKit, BLOCKWORKS_ASSET_KINDS, BLOCKWORKS_ASSET_LABELS, isBlockworksAsset } from './blockworksAssets';
 import { BlockworksMattes, BLOCKWORKS_MATTE_KINDS, BLOCKWORKS_MATTE_LABELS } from './blockworksMattes';
@@ -367,7 +366,7 @@ function crateStraps(size: number): THREE.Group {
 // (spinKill/stompKill/...) that the player's collision simply reads.
 
 export const FOLLOWS_LANE_FLOOR: ReadonlySet<EnemyKind> = new Set<EnemyKind>([
-  'grunt','spiker','stompOnly','slider','turtle','striker','carrier','shutters','press',
+  'grunt','spiker','stompOnly','slider','turtle','carrier','shutters','press',
 ]);
 
 export interface Enemy {
@@ -383,6 +382,7 @@ export interface Enemy {
   dir: number;
   speed: number;
   axis?: "x" | "z";
+  omni?: boolean;
   attackSign?: 1 | -1; // authored heading for an asymmetric attack
   // Spun enemies ping away ballistically and can smash what they hit.
   flungVel?: THREE.Vector3;
@@ -419,10 +419,10 @@ export interface Enemy {
   aloft?: boolean; // it was not seated on a floor
   cargo?: Crate; // cargo bot: the level's own box, held out in front of it
   bot?: CarrierState;
-  fish?: LeaperState;
 }
 /** What the authored data may say about an enemy besides its patrol. */
 interface EnemyOptions {
+  omni?: boolean;
   attackSign?: 1 | -1;
   terrainSupports?: boolean;
   aloft?: boolean; // stays at its authored height: no floor is looked for
@@ -431,7 +431,6 @@ interface EnemyOptions {
   wake?: number;
   phase?: number;
   cycle?: number;
-  leap?: number; // marlin: how high over the water its leap goes
   carry?: CarriedKind;
 }
 /** What a cargo bot can hold. */
@@ -1088,6 +1087,7 @@ export interface CustomComponent {
   strapped?: boolean; // wood crate: held shut by iron straps, so that only a body slam breaks it (and the ones strapped beside it)
   range?: number;
   speed?: number;
+  omni?: boolean; // acquire a target behind the gun as well as ahead
   foe?: EnemyKind; // behaviour type
   windup?: number; // seconds before a committed melee strike
   recovery?: number; // seconds exposed after the strike
@@ -1648,7 +1648,7 @@ function migrateRetiredCrate(c: CustomComponent): void {
     c.kind = 'wood';
 }
 
-const REMOVED_FOES = ['car','charger','hopper','floater','diver','pouncer','shade','keeper'];
+const REMOVED_FOES = ['car','charger','hopper','floater','diver','pouncer','shade','keeper','hunter','leaper','burrower','pursuer','heavy','ram','clamps'];
 const RENAMED_FOES = new Map<string,EnemyKind>([['moa','striker'],['snapper','guard'],['ironback','stompOnly']]);
 
 export function migrateCustomLevel(d: CustomLevelData, { crateLayout = true } = {}): CustomLevelData {
@@ -3074,7 +3074,7 @@ const COMPONENT_DATA_KEYS = new Set([
   "minefieldTrap", "t", "p", "s", "to", "bridgeSpan", "pts", "widths", "artProxy", "checkpointTrip", "openFloor", "collisionHeight", "wallHeights", "slip", "iceGrip", "slipGravity", "groundSpeedLimit", "feetOnly", "containment",
   "edgeGrinding", "ridgeGrinding", "flatShading", "grindTopTriangles", "cameraView", "cameraPresentationOnly", "cameraPosition", "cameraTarget", "cameraFov", "cameraAspect", "cameraFollowDistance", "cameraKeepDistance", "cameraTelephoto", "cameraFollowTargetHeight", "cameraFollowLead", "cameraIntroDistance", "cameraCutaway", "len", "rise", "w", "yaw", "axis", "travelSign", "travelPhase", "vkind", "arc", "arcSteps", "deck",
   "closed", "bank", "curve", "vert", "lipRise", "outerBank", "depthBias", "shake", "kind", "dkind", "vr", "tn",
-  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
+  "lit", "pickupLift", "berms", "n", "outline", "strapped", "range", "speed", "foe", "omni", "wake", "windup", "recovery", "aloft", "boards", "carry", "kookRole", "alertGroup", "invisible", "solid", "scenerySolid", "solidSides", "sweptLanding", "hangLock", "sideOn", "wallRise", "wallDeck",
   "cycle", "beats", "beat", "slide", "hold", "phase", "amp", "seed", "scaffold", "supports", "rails", "coping", "trip", "wobble", "spacing",
   "baySpacing", "supportDepth", "supportBaseY", "terrainSupports", "structureStyle",
   "plankPalette", "polePalette", "shoreProfile", "shoreSeaLevel", "shorePhase",
@@ -3532,7 +3532,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
   const booleanKeys: (keyof CustomComponent)[] = [
     "artProxy", "fog", "hangLock", "sideOn", "checkpointTrip", "openFloor", "flatShading",
     "slip", "closed", "vert", "lit", "pickupLift", "berms", "outline", "strapped", "feetOnly", "invisible", "containment",
-    "scaffold", "supports", "rails", "terrainSupports", "aloft", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
+    "scaffold", "supports", "rails", "terrainSupports", "aloft", "omni", "boards", "airOnly", "solid", "scenerySolid", "solidSides", "sweptLanding", "lk",
     "shoreProfile", "cameraView", "cameraPresentationOnly", "cameraKeepDistance", "cameraTelephoto", "cameraCutaway", "edgeGrinding", "ridgeGrinding", "trafficRoad", "doubleSided", "smoothCollision", "castShadow", "beachSand", "cloudRoad", "gravityTrack", "lethal", "skateCamera", "outOfBounds", "loopSide",
   ];
   let aggregateNodes = source.ocean?.shore?.length ?? 0;
@@ -3658,6 +3658,7 @@ function normalizeLevelDataFields(value: unknown, migrate = true, options: { cra
       (component.vkind !== undefined && !vertKinds.has(component.vkind)) ||
       (component.kind !== undefined && !kinds.has(component.kind)) ||
       (component.dkind !== undefined && !decorKinds.has(component.dkind)) ||
+      (component.omni !== undefined && (component.t !== "enemy" || (component.foe !== "sentry" && component.foe !== "burst"))) ||
       (component.foe !== undefined && !foes.has(component.foe)) ||
       (component.carry !== undefined && (component.foe !== "carrier" || !CARRIED_KINDS.includes(component.carry))) ||
       ((component.wake !== undefined || component.aloft !== undefined || component.windup !== undefined || component.recovery !== undefined) && component.t !== "enemy") ||
@@ -5083,6 +5084,11 @@ export class Level {
   enemyTargetLive = true;
   // The free inspection probe has no controller to report a landing.
   enemyTargetGrounded?: boolean;
+  /** Practice retries keep their stance until a checkpoint or a fresh start. */
+  enemyLessonMounted=false;
+  enemyTargetBoard=false;
+  enemyGrindRail: Rail | null=null;
+  readonly enemyBoardVelocity=new THREE.Vector3();
   chaseCam = false; // high, pulled-back framing: the player runs AT the lens
   boulder: {
     course?: BoulderChase;
@@ -5285,6 +5291,7 @@ export class Level {
   private readonly greenEcoVents: GreenEcoVent[] = [];
   private pops: { obj: THREE.Object3D; t: number }[] = [];
   private time = 0;
+  get enemyTime():number { return this.time; }
   private thornClusters: ProceduralThornCluster[] = [];
   private tropicalPlants: TropicalPlantKit | null = null;
   private jungleAssets: JungleAssetKit | null = null;
@@ -8112,9 +8119,8 @@ export class Level {
       const range = r2(Math.abs((e.x1 - e.x0) / 2));
       const foe = e.kind !== "grunt" ? e.kind : undefined;
       const round = {
-        windup: e.windup, recovery: e.recovery, wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined,
+        windup: e.windup, recovery: e.recovery, wake: e.wake, phase: e.headStart, cycle: e.cycle, aloft: e.aloft || undefined, omni:e.omni || undefined,
         carry: e.cargo ? carriedKind(e.cargo) : undefined,
-        amp: e.fish ? r2(e.fish.top - e.fish.water) : undefined,
       };
       C.push(
         e.axis === "z"
@@ -9646,8 +9652,8 @@ export class Level {
             const quarter = enemyQuarter(c.yaw);
             const options: EnemyOptions = {
               attackSign: isDirectionalEnemy(foe) && quarter >= 2 ? -1 : 1,
-              terrainSupports: c.terrainSupports, aloft: c.aloft,
-              windup: c.windup, recovery: c.recovery, wake: c.wake, phase: c.phase, cycle: c.cycle, leap: c.amp, carry: c.carry,
+              terrainSupports: c.terrainSupports, aloft: c.aloft, omni:c.omni,
+              windup: c.windup, recovery: c.recovery, wake: c.wake, phase: c.phase, cycle: c.cycle, carry: c.carry,
             };
             if (quarter % 2) {
               this.enemy(
@@ -11823,6 +11829,7 @@ export class Level {
     if(this.crates.length)for(const e of this.enemies){
       if(e.kind==='sweeper'&&reclipSweeperCrates(e,this))this.updateEnemyVisual(e,0,0);
       if(e.kind==='cable'&&reclipCableCrates(e,this))this.updateEnemyVisual(e,0,0);
+      if(e.kind==='burst'&&reclipLaserCover(e,this,true))e.signal?.update(e,this);
       if(e.kind==='jet'&&reclipJetCrates(e,this)){
         this.updateEnemyVisual(e,0,0);
         e.signal?.update(e,this);
@@ -12287,15 +12294,11 @@ export class Level {
     return b;
   }
 
-  killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp"): boolean {
+  killEnemy(enemy: Enemy, fling?: THREE.Vector3, spinToken?: object, slamToken?: object, cause?: "stomp" | "slide"): boolean {
     if(!enemy.alive || enemy.kind==='crossing' || (enemy.kind === 'press' && !slamToken))return false;
-    if (enemy.kind === 'heavy' && (!enemy.spinKill || !spinToken || spinToken === enemy.mind.blockedSpin || slamToken || cause))
-      return false;
-    // A landing on a marlin's back only sends it home.
-    if (cause === "stomp" && enemy.fish) {
-      playEnemySound(enemy, "recover", this.playerPos);
-      return bonkLeaper(enemy);
-    }
+    if (enemy.kind==='shutters' && enemy.state==='sealed')return false;
+    // The guard also stops thrown foes, blasts and environmental crushes.
+    if (enemy.kind==='guard' && (slamToken || (cause!=='stomp' && cause!=='slide'))) return false;
     enemy.alive = false;
     enemy.touchHurt=enemy.spinRecoil=enemy.slamKill=enemy.spinKill=enemy.meleeKill=enemy.stompKill=false;
     enemy.box.makeEmpty();
@@ -12329,23 +12332,23 @@ export class Level {
       this.updateEnemyVisual(enemy,0,0);
       return true;
     }
-    enter(enemy, cause === "stomp" ? "stomped" : "removed");
+    enter(enemy, enemy.state==="overboard" ? "overboard" : cause === "stomp" ? "stomped" : "removed");
     enemy.mind.warning=enemy.mind.radius=0;
     enemy.mind.locked=enemy.mind.sweeping=false;
     if (enemy.kind==='sweeper'||enemy.kind==='spinner'||enemy.kind==='pulse'||enemy.kind==='cable'||
-        enemy.kind==='clamps'||enemy.kind==='jet'||enemy.kind==='nest'||enemy.kind==='fuse'){
+        enemy.kind==='jet'||enemy.kind==='nest'||enemy.kind==='fuse'){
       this.updateEnemyVisual(enemy,0,0);
     }
-    const pays = !enemy.fish || endLeaper(enemy);
-    // Only a live secondary projectile stays in the world after the hit.
-    enemy.group.visible = !!fling;
+    // Only a live secondary projectile keeps interacting after the hit.
+    enemy.group.visible = !!fling || !!enemy.bot;
+    if (enemy.bot && !fling) puffs.burst("enemyPoof",enemy.group.position.x,enemy.baseY+.35,enemy.group.position.z,{});
     if (fling) {
       enemy.mind.bowling = spinToken !== undefined;
       enemy.flungVel = fling.clone();
       enemy.flungT = 0;
       sfx.play("fruitSpun", .8);
     }
-    return pays;
+    return true;
   }
   /** A fresh attack removes the trampoline and reuses ordinary enemy debris. */
   flingTurtleShell(enemy: Enemy, velocity: THREE.Vector3): void {
@@ -12370,6 +12373,7 @@ export class Level {
     const firstHit = !cp.active;
     cp.active = true;
     Object.assign(cp, this.bankCheckpointSnapshot(cp.spawnPos, cratesBroken, fruit, points));
+    this.enemyLessonMounted=false;
     this.activeCheckpoint = cp;
     if (impact === 'silent') return; // Lab navigation is not a physical contact.
     if (firstHit && impact === 'smash' && cp.art) {
@@ -12626,6 +12630,7 @@ export class Level {
 
     if (hard) {
       this.activeCheckpoint = null;
+      this.enemyLessonMounted=false;
       this.currentSpawn.copy(this.spawnPos);
       this.setBonusPlatformLocked(false);
     }
@@ -20626,7 +20631,7 @@ export class Level {
     const mid = (a0 + a1) / 2;
     const gx = axis === "z" ? cross : mid;
     const gz = axis === "z" ? mid : cross;
-    const aloft = options.aloft === true || kind === "leaper"; // (a marlin has the sea under it, and nothing else)
+    const aloft = options.aloft === true || kind==="railRider";
     const gy = kind === "skimmer" ? this.swimmingSurfaceAt(gx, gz) ?? deckY :
       aloft ? deckY : this.enemyRestSurface(gx, gz, deckY);
     group.position.set(gx, gy, gz);
@@ -20644,9 +20649,9 @@ export class Level {
       speed,
       axis,
       kind,
-      attackSign: options.attackSign,
+      attackSign: options.attackSign, omni:options.omni,
       mind: new EnemyMind(),
-      signal: ["mortar","pulse","dropper","burrower","skimmer","leaper","ram","bounder","pounce","swoop","fuse","intercept","disc","seeker","nest","duelist","spinner","sentry","burst","guard","shover","hunter","airlane","heavy","pursuer","jet"].includes(kind) ? new EnemySignal(this.root) : undefined,
+      signal: ["mortar","pulse","dropper","skimmer","bounder","pounce","swoop","fuse","intercept","disc","seeker","nest","duelist","spinner","sentry","burst","shover","striker","airlane","jet","roadblock","sideswipe","railRider"].includes(kind) ? new EnemySignal(this.root) : undefined,
       slamKill: true,
       state: ENEMY_ROSTER[kind].start,
       stateT: 0,
@@ -20669,7 +20674,6 @@ export class Level {
       aloft: options.aloft,
     };
     this.enemies.push(enemy);
-    if (kind === "leaper") enemy.fish = newLeaper(deckY, options.leap ?? LEAPER.depth, options.cycle ?? LEAPER.cycle);
     if (kind === "carrier") {
       enemy.bot = newCarrier([a0, a1]);
       const carry = options.carry ?? "wood";
@@ -20737,7 +20741,6 @@ export class Level {
       if (e.cargo) { e.cargo.held = true; e.bot.had = e.cargo.alive; }
       carryBox(e, true);
     }
-    if (e.fish) e.fish = newLeaper(e.fish.top, e.fish.top - e.fish.water, e.fish.cycle);
     if (e.headStart) {
       // What it has behind it when the round begins it did with nobody near: so it begins alike wherever he has fallen.
       const he = this.playerPos.clone();
@@ -20757,6 +20760,7 @@ export class Level {
     carryBox(e, true);
     this.updateEnemyVisual(e,0,0);
     updateCombatBoxes(e);
+    clipMeleeToCover(e,this);
     e.signal?.update(e,this);
   }
 
@@ -20795,8 +20799,14 @@ export class Level {
 
   private updateEnemies(dt: number): void {
     for (const e of this.enemies) {
-      if (!e.alive && e.fish && awaitLeaper(e,dt)) this.nextLeaper(e);
       if (!e.alive) {
+        if (e.bot && e.group.visible) {
+          // The original robot squashes for seven ticks, or tumbles for
+          // as long as its existing bowling flight remains in the world.
+          e.stateT+=dt;
+          this.updateEnemyVisual(e,dt,0);
+          if(e.flungT===undefined&&e.stateT>=.12)e.group.visible=false;
+        }
         if (e.shell?.bounceT !== undefined) {
           e.shell.bounceT += dt;
           this.updateEnemyVisual(e,dt,0);
@@ -20820,16 +20830,6 @@ export class Level {
         this.killEnemy(e, over);
       }
     }
-  }
-
-  /** Another marlin takes the place of the one he has beaten, in the same round. */
-  private nextLeaper(e: Enemy): void {
-    const round = e.fish!;
-    e.alive = e.group.visible = true;
-    e.flungT = undefined; e.flungVel = undefined;
-    if (e.homePosition) e.group.position.copy(e.homePosition);
-    this.resetEnemyVisual(e);
-    e.fish = round; e.asleep = false; e.state = "under";
   }
 
   /** Shared by authored phase and live play so even a patrol starting
@@ -20871,33 +20871,33 @@ export class Level {
         e.stateT+=dt;
         this.patrolStep(e,dt);
         break;
-      case 'striker': case 'guard': case 'shover':
-        if(e.state==='patrol') this.patrolStep(e,dt);
+      case 'guard': stepGuard(e,this,dt); break;
+      case 'sideswipe': stepSideswipe(e,this,dt); break;
+      case 'railRider': stepRailRider(e,this,dt); break;
+      case 'roadblock': stepRoadblock(e,this,dt); break;
+      case 'striker': stepStriker(e,this,dt); break;
+      case 'shover':
         stepReach(e,this,dt);
         break;
       case 'dropper': stepDropper(e,this,dt); break;
       case 'shutters': this.patrolStep(e,dt); stepShutters(e,dt); break;
-      case 'ram': stepRam(e,this,dt); break;
       case 'bounder': stepBounder(e,this,dt); break;
       case 'fuse': stepFuse(e,this,dt); break;
       case 'duelist': stepDuelist(e,this,dt); break;
       case 'nest': stepNest(e,this,dt); break;
-      case 'clamps': stepClamps(e,this,dt); break;
       case 'cable': stepCable(e,this,dt); break;
       case 'pounce': stepPounce(e,this,dt); break;
       case 'intercept': stepIntercept(e,this,dt); break;
       case 'swoop': stepSwoop(e,this,dt); break;
       case 'runner': stepRunner(e,this,dt); break;
       case 'orbit': stepOrbit(e,this,dt); break;
-      case 'pursuer': stepPursuer(e,this,dt); break;
       case 'crossing': stepCrossing(e,this,dt); break;
       case 'antiAir': stepAntiAir(e,this,dt); break;
       case 'jet': stepJet(e,this,dt); break;
-      case 'heavy': stepHeavy(e,this,dt); break;
       case 'press': this.patrolStep(e,dt); stepPress(e,dt); break;
       case 'pulse': stepPulse(e,this,dt); break;
       case 'sentry': case 'burst':
-        if(stepSentry(e,this,dt,this.enemyCanAim(e)))this.spawnProjectile(e,e.mind.origin,e.mind.target);
+        if(stepSentry(e,this,dt,this.enemyCanAim(e),this.labRearReach(e)))this.spawnProjectile(e,e.mind.origin,e.mind.target);
         break;
       case 'disc': if (stepDisc(e,this,dt)) this.fireCounterShot(e); break;
       case 'seeker': if (stepSeeker(e,this,dt)) this.fireCounterShot(e); break;
@@ -20908,9 +20908,6 @@ export class Level {
         if (e.state === "reel" && e.group.position[key] !== was && this.stopsCarrier(e)) e.group.position[key] = was;
         break;
       }
-      case "leaper": stepLeaper(e, dt); break;
-      case "burrower": stepBurrower(e, this, dt); break;
-      case "hunter": stepHunter(e, this, dt); break;
       case "skimmer": stepSkimmer(e, this, dt); break;
       case 'sweeper': stepSweeper(e,this,dt); break;
       case "mortar": {
@@ -20922,17 +20919,22 @@ export class Level {
     e.slamKill = attacks.includes('slam') && (e.kind === 'press' || e.meleeKill);
   }
 
-  // A player standing at the next lesson or checkpoint must not wake a
-  // gun behind the camera. Already released shots finish their normal arc.
+  // The wharf gives a 360° post twelve metres of live space after the
+  // player passes it. Its warned line and released orbs must end before
+  // the next lesson, even when approached without a respawn.
+  private labRearReach(e:Enemy):number {
+    return this.id==='enemy-lab'?(e.omni?12:0):Infinity;
+  }
   private enemyCanAim(e:Enemy):boolean {
-    return this.id!=='enemy-lab'||this.playerPos.z>e.group.position.z;
+    return this.playerPos.z>e.group.position.z-this.labRearReach(e);
   }
 
   /** Inspector walls can move while the timeline is paused. Refit only the
    * projection and its rendered stream, preserving the current combat tick. */
   refreshJetCover(e: Enemy): void {
-    if(e.kind!=='jet')return;
-    reclipJetCover(e,this);
+    if(e.kind==='burst')reclipLaserCover(e,this);
+    else if(e.kind==='jet')reclipJetCover(e,this);
+    else return;
     this.updateEnemyVisual(e,0,0);
     e.signal?.update(e,this);
   }
@@ -20941,8 +20943,9 @@ export class Level {
     const m=e.mind;
     e.visual.update(dt,{
       state:e.state,stateTime:e.shell?.bounceT ?? (e.shell ? 1 : e.stateT),time:this.time,
-      speed,verticalVelocity:e.vy,warning:m.warning,aimPitch:m.pitch,blades:m.blades,
+      speed,verticalVelocity:e.vy,warning:m.warning,omni:e.omni,aimPitch:m.pitch,blades:m.blades,
       guardRecoil:m.recoil,holding:e.cargo?.held && e.cargo.alive,aloft:e.aloft,
+      alive:e.alive,flung:e.flungT!==undefined,burning:e.cargo?.fuse!==undefined,
       drone:e.kind==='nest'?DRONE_OFFSET.subVectors(m.origin,e.group.position):undefined,droneYaw:m.pathDirection,
       windup:e.windup,recovery:e.recovery,cycle:e.cycle,locked:m.locked,volley:m.volley,flight:m.pathPhase,
       lookYaw:Math.atan2(this.playerPos.x-e.group.position.x,this.playerPos.z-e.group.position.z)-e.group.rotation.y,
@@ -21016,7 +21019,9 @@ export class Level {
     this.projectiles.push({
       mesh, previous:from.clone(),
       vel: dir,
-      life: mode==='disc'?2.4:mode==='seeker'?2.6:lobTime ?? 3.4, lob: !!lobTime, mode,
+      life: mode==='disc'?2.4:mode==='seeker'?2.6:lobTime ??
+        (owner.omni&&dir.z<0?Math.min(3.4,(owner.group.position.z-this.labRearReach(owner)-from.z)/dir.z):3.4),
+      lob: !!lobTime, mode,
       box: new THREE.Box3(),
       owner,
     });

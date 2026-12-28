@@ -32,10 +32,16 @@ export function createStride(kind:RigKind,group:Group,j:Readonly<Record<string,B
   const p=group.position, previous=new Vector3(), travel=new Vector3(), target=new Vector3();
   const grade=new Vector3(), normal=new Vector3(), tilt=new Quaternion();
   const prints=[new Footprint(),new Footprint()];
-  const feet=legs.map(leg=>({...leg,print:prints[leg.phase?1:0],pole:leg.hip.name.startsWith('Hind')?-1:1}));
-  const radius=Math.max(...feet.map(({hip})=>Math.hypot(hip.position.x,hip.position.z)));
+  // The guard shuffles sideways. Plant wide and a little behind the hips
+  // so the closing foot clears its partner and the knees stay behind the plates.
+  const feet=legs.map(leg=>{
+    const hip=leg.hip.position;
+    return {...leg,print:prints[leg.phase?1:0],pole:leg.hip.name.startsWith('Hind')?-1:1,
+      offset:kind==='guard'?new Vector3(Math.sign(hip.x)*w*.35,0,hip.z-.12):hip};
+  });
+  const radius=Math.max(...feet.map(({offset})=>Math.hypot(offset.x,offset.z)));
   // Reserve knee bend for the stance-side sway and a change of heading.
-  const span=length*1.62, maxPivot=.72;
+  const span=kind==='guard'?length:length*1.62, maxPivot=.72;
   const pose={wave:0,sway:0,motion:0,drop:0,turn:0};
   let began=false, yaw=0, stance=0, phase=0, turn=0, glance=0, stop=1;
 
@@ -138,10 +144,10 @@ export function createStride(kind:RigKind,group:Group,j:Readonly<Record<string,B
       pelvis.y=hipY+h*(-.021-.032*step+.006*Math.sin(3.6*f.time)+.019*settle);
     }
     const c=Math.cos(yaw),s=Math.sin(yaw);
-    for(const {hip,knee,ankle,toe,print,pole} of feet){
+    for(const {hip,knee,ankle,toe,print,pole,offset} of feet){
       const dx=print.at.x-p.x,dz=print.at.z-p.z;
       let angle=wrap(print.yaw-yaw),lift=print.lift;
-      const cos=Math.cos(angle),sin=Math.sin(angle),x=hip.position.x,z=hip.position.z;
+      const cos=Math.cos(angle),sin=Math.sin(angle),{x,z}=offset;
       target.set(c*dx-s*dz+cos*x+sin*z,ankleY+print.at.y-p.y,s*dx+c*dz-sin*x+cos*z);
       // Keep the sole tangent to the footprint's plane. Resolve the uphill
       // offset in the recorded boot frame so a later pivot cannot twist it.

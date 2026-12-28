@@ -1,26 +1,24 @@
 import * as THREE from 'three';
 import type { Enemy, Level } from '../level';
-import { BEATS } from './tactics';
-import { GUARD } from './guard';
+import { STRIKER } from './highPunch';
 import { SHOVER } from './shover';
-import { HUNTER } from './hunter';
-import { HEAVY } from './heavy';
-import { PURSUER } from './pursuer';
 import { DROPPER } from './dropper';
 import { MORTAR } from './mortar';
 import { PULSE, PulseFootprint } from './pulse';
 import { SPINNER } from './spinner';
 import { FUSE } from './fuse';
+import { LASER, laserRim, laserVisible } from './laser';
 import { ease } from './motion';
 
 const HOT = new THREE.Color(0xff6331), GOLD = new THREE.Color(0xffc332), LIGHT = new THREE.Color(0xfff6ba);
-const SAND = new THREE.Color(0xda8c46), INK = new THREE.Color(0x552132);
+const INK = new THREE.Color(0x552132);
 const FOAM = new THREE.Color(0xb8fffa);
+const RUBY = new THREE.Color(0xff1749), WHITE = new THREE.Color(0xfffdf6);
 const TAU = Math.PI * 2;
 
 /** One world-space draw, only for the duration of a tell or ground strike.
- * A tightening broken circle locks into a solid rim. Expanding shock fronts
- * leave a hollow centre. Neither needs a HUD, text or colour recognition. */
+ * A tightening broken circle locks into a solid rim. The wave fills the
+ * ground inside its growing edge. Both work without text or a HUD. */
 export class EnemySignal {
   private readonly positions = new THREE.BufferAttribute(new Float32Array(900 * 3), 3).setUsage(THREE.DynamicDrawUsage);
   private readonly colours = new THREE.BufferAttribute(new Float32Array(900 * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -31,7 +29,6 @@ export class EnemySignal {
   private extent = 0;
   private footprint?: PulseFootprint;
   private readonly guide=new THREE.Vector3();
-  private readonly offset=new THREE.Vector3();
 
   constructor(root: THREE.Object3D) {
     this.mesh.name = 'Enemy ground signal';
@@ -45,9 +42,9 @@ export class EnemySignal {
   }
 
   private point(theta: number, radius: number, height: number, colour: THREE.Color, alpha: number): void {
-    this.extent=Math.max(this.extent,Math.abs(radius)+Math.abs(height)+this.offset.manhattanLength());
-    this.positions.setXYZ(this.count, this.offset.x + radius * Math.sin(theta),
-      this.offset.y + height, this.offset.z + radius * Math.cos(theta));
+    this.extent=Math.max(this.extent,Math.abs(radius)+Math.abs(height));
+    this.positions.setXYZ(this.count, radius * Math.sin(theta),
+      height, radius * Math.cos(theta));
     this.colours.setXYZW(this.count++, colour.r, colour.g, colour.b, alpha);
   }
 
@@ -65,20 +62,9 @@ export class EnemySignal {
     }
   }
 
-  /** A centre and a rim per hand fit in the same draw as a single tell.
-   * A split strike keeps the second mark after the first weight lifts. */
-  private weight(at: THREE.Vector3, clock: number, live: boolean): void {
-    if (clock > HEAVY.end + 1e-6 || clock >= HEAVY.start - 1e-6 && !live) return;
-    this.offset.subVectors(at, this.mesh.position);
-    this.band(0, HEAVY.radius, live ? LIGHT : INK, live ? .8 : .55, 0, false, 0, .55);
-    this.band(HEAVY.radius - (live ? .115 : .065), HEAVY.radius,
-      live || clock >= 0 ? HOT : GOLD, 1, clock * 3, clock < 0, .035);
-    this.offset.set(0,0,0);
-  }
-
   /** Trace the committed path only as far as the first obstruction. Marks
    * are in the actor's ground plane, independent of its animated pose. */
-  private tracks(to:THREE.Vector3, width:number, active:boolean, pursuit=false):void {
+  private tracks(to:THREE.Vector3, width:number, active:boolean):void {
     const p=this.mesh.position, dx=to.x-p.x, dz=to.z-p.z;
     const length=Math.hypot(dx,dz);
     if(length<.05)return;
@@ -100,13 +86,7 @@ export class EnemySignal {
       bar(x-.014,x+.014,0,length,LIGHT,.9);
     }
     bar(-width,width,length-.045,length,LIGHT,1);
-    // Face away from the pursuer and its arrows still advance with it.
-    // The broad bar follows the leading edge of the live contact box.
-    if(pursuit && active) {
-      const front=Math.min(length,PURSUER.front);
-      bar(-width,width,front-.12,front,LIGHT,1);
-    }
-    const first=pursuit ? length-.28-(length-.56)%1.24 : length-.28;
+    const first=length-.28;
     for(let z=first;z>.28&&this.count<860;z-=1.24){
       for(const side of [-1,1]){
         point(0,z,LIGHT,1);point(side*width*.59,z-.28,ink,1);point(0,z-.14,ink,1);
@@ -114,14 +94,51 @@ export class EnemySignal {
     }
   }
 
+  /** Broken focus rings close around a thin sight. Only the solid,
+   * white-cored tube is dangerous. Both use the actual pitched socket
+   * and the same twelve-sided section and clipped ends as contact. */
+  private laser(m:Enemy['mind'],t:number,live:boolean):void {
+    const d=m.velocity, rim=laserRim(d), end=m.origin.distanceTo(m.target);
+    this.extent=end+.5;
+    const point=(i:number,z:number,r:number,colour:THREE.Color,alpha:number)=>{
+      const v=rim[i], k=r/LASER.radius;
+      this.positions.setXYZ(this.count,z*d.x+k*v.x,z*d.y+k*v.y,z*d.z+k*v.z);
+      this.colours.setXYZW(this.count++,colour.r,colour.g,colour.b,alpha);
+    };
+    const shell=(a:number,b:number,r:number,s:number,colour:THREE.Color,alpha:number,gaps=false)=>{
+      for(let i=0;i<rim.length;i++){
+        if(gaps&&i%3===0)continue;
+        const j=(i+1)%rim.length;
+        point(i,a,r,colour,alpha);point(j,a,r,colour,alpha);point(j,b,s,colour,alpha);
+        point(i,a,r,colour,alpha);point(j,b,s,colour,alpha);point(i,b,s,colour,alpha);
+      }
+    };
+    if(!live){
+      const u=ease((t-LASER.lock)/(LASER.charge-LASER.lock));
+      const r=.38-.22*u;
+      shell(0,end,.055,.055,m.locked?RUBY:GOLD,.29);
+      shell(0,end,.021,.021,m.locked?HOT:LIGHT,.95);
+      for(let z=.45;z<end;z+=4.1)shell(z,z,r-.052,r,m.locked?HOT:GOLD,1,!m.locked);
+      return;
+    }
+    const r=LASER.radius, core=.059+.006*Math.cos(t*39);
+    shell(0,end,r*1.53,r*1.53,RUBY,.12);
+    shell(0,end,r,r,RUBY,.91);
+    shell(0,end,core,core,WHITE,1);
+    shell(0,0,core,.27,WHITE,.88);
+    shell(end,end,0,r,WHITE,1);
+    const travel=t*15%5;
+    for(let z=travel;z<end;z+=5)shell(z,Math.min(z+.10,end),r,r*1.15,LIGHT,.82);
+  }
+
   hide(): void { this.mesh.visible = false; }
   get visible(): boolean { return this.mesh.visible; }
   dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 
-  private show(at: THREE.Vector3, y: number): void {
+  private show(at: THREE.Vector3, y: number, lift=.036): void {
     this.mesh.visible = this.count > 0;
     if (!this.mesh.visible) return;
-    this.mesh.position.copy(at).setY(y + .036);
+    this.mesh.position.copy(at).setY(y + lift);
     this.mesh.geometry.setDrawRange(0, this.count);
     this.mesh.geometry.boundingSphere!.radius=this.extent+.001;
     // Invisible marks can go many frames between draws. Keep only the
@@ -133,22 +150,25 @@ export class EnemySignal {
     this.positions.needsUpdate = this.colours.needsUpdate = true;
   }
 
-  update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'fish'|'alive'|'asleep'|'attackBox'>, level?: Level): void {
+  update(e: Pick<Enemy,'kind'|'state'|'stateT'|'mind'|'baseY'|'group'|'alive'|'asleep'|'attackBox'>, level?: Level): void {
     const p = this.mesh.position.copy(e.group.position).setY(e.baseY);
     if (!e.alive || e.asleep) { this.hide(); return; }
     this.count = this.extent = 0;
     const { kind, state, stateT: t, mind: m } = e;
-    if (kind==='pursuer'&&m.locked&&(state==='brace'||state==='chase')){
-      this.tracks(m.target,PURSUER.halfWidth,state==='chase',true);
-    } else if(kind==='jet'&&m.locked){
+    if(kind==='railRider'&&m.locked&&!m.spent){
+      p.copy(m.origin);
+      this.tracks(m.target,.32,state==='rush');
+    }else if((kind==='roadblock'||kind==='sideswipe')&&m.locked&&!m.spent){
+      p.copy(m.origin);
+      this.tracks(m.target,kind==='roadblock'?.24:.55,state==='block'||state==='cut');
+    }else if(kind==='jet'&&m.locked){
       this.guide.copy(m.target).setY(p.y);
       this.tracks(this.guide,.21,state==='live');
-    } else if(kind==='heavy'&&m.locked&&(state==='hoist'||state==='pound')){
-      const clock=state==='hoist'?-1:t;
-      this.weight(m.origin,clock,!m.otherHand.isEmpty());
-      this.weight(m.target,clock-(m.volley?HEAVY.delay:0),!!e.attackBox&&!e.attackBox.isEmpty());
-    } else if ((kind==='sentry'||kind==='burst')&&
-        (state==='charge'||kind==='burst'&&state==='fire'&&m.pathPhase<3&&!m.spent)){
+    } else if (kind==='burst'&&laserVisible(e)){
+      this.laser(m,t,state==='fire');
+      this.show(m.origin,m.origin.y,0);
+      return;
+    } else if (kind==='sentry'&&state==='charge'){
       this.guide.copy(m.target).setY(p.y);
       this.tracks(this.guide,m.locked?.30:.43,m.locked);
     } else if ((kind==='disc'||kind==='seeker') && state==='charge') {
@@ -160,8 +180,6 @@ export class EnemySignal {
       p.y=m.origin.y;
       this.band(0,.57,INK,.30,0,false,0,.3);
       this.band(.52,.59,FOAM,.85);
-    } else if (kind === 'ram' && m.locked) {
-      this.tracks(m.target,.69,state==='rush');
     } else if (kind === 'intercept' && m.locked) {
       if(state==='plant'||m.origin.distanceToSquared(m.target)<.0025){
         p.copy(m.target);
@@ -173,13 +191,10 @@ export class EnemySignal {
     } else if (kind === 'swoop' && m.locked) {
       p.copy(m.origin);
       this.tracks(m.target,.67,state==='dive'||state==='pass');
-    } else if ((kind==='guard'||kind==='shover')&&!m.spent&&m.locked&&(state==='brace'||state==='strike')){
-      const yaw=e.group.rotation.y, strike=kind==='guard'?GUARD:SHOVER;
+    } else if ((kind==='shover'||kind==='striker')&&!m.spent&&m.locked&&(state==='brace'||state==='strike')){
+      const yaw=e.group.rotation.y, strike=kind==='shover'?SHOVER:STRIKER;
       this.guide.set(Math.sin(yaw),0,Math.cos(yaw)).multiplyScalar(strike.reach).add(p);
       this.tracks(this.guide,strike.halfWidth,m.sweeping);
-    } else if (kind==='hunter'&&m.locked){
-      p.copy(m.origin);
-      this.tracks(m.target,HUNTER.halfWidth,m.sweeping);
     } else if (kind==='duelist'&&m.locked){
       this.tracks(m.target,.30,state==='counter');
     } else if (kind==='fuse'&&(state==='charge'||state==='burst')){
@@ -213,11 +228,6 @@ export class EnemySignal {
       this.band(.58,.63,LIGHT,.9);
       const r=1.18-u*.56;
       this.band(r-.062,r,LIGHT,.9,-t,true,.035);
-    } else if (kind === 'leaper' && state==='spout' && e.fish) {
-      p.y=e.fish.water;
-      const spout=(.35+.65*ease(m.warning))*Math.max(1.4,e.fish.top-e.fish.water-.35);
-      this.band(.18,.43,FOAM,.95,t*6,true,spout);
-      this.band(.42,.79,FOAM,.6,t*4,true,.1);
     } else if (kind === 'skimmer') {
       const flare = state === 'flare';
       if(m.locked&&(flare||state==='rush')){
@@ -234,18 +244,6 @@ export class EnemySignal {
         const r = .49 + .67 * u;
         this.band(r - .062, r, FOAM, .9 * (1 - u), t, true, .03);
         this.band(.38, .44, FOAM, .6, -t * 2, true, .055);
-      }
-    } else if (kind === 'burrower' && (state === 'buried' || state === 'tremor' || state === 'erupt' || state === 'sink')) {
-      const erupts = state === 'erupt', strength = m.warning;
-      const r = erupts ? .85 + t * 2 : .76 + strength * .22;
-      const alpha = erupts ? 1 - ease(t / BEATS.burrower.erupt) : 1;
-      this.band(0, r, INK, .45 * alpha, 0, false, 0, .25);
-      this.band(r - .18, r, m.locked ? HOT : SAND, .94 * alpha, 0, true, .065);
-      for (let i = 0; i < 12; i++) {
-        const a = TAU * i / 12, lift = erupts ? .65 * Math.sin(t * 8.6) : .08 + strength * (.26 + .14 * Math.sin(i * 4 + t * 22));
-        this.point(a - .22, r - .21, .02, SAND, alpha);
-        this.point(a, r - .03, lift, LIGHT, alpha);
-        this.point(a + .17, r, .02, SAND, alpha);
       }
     } else if(kind==='spinner'&&m.warning>0){
       const edge=SPINNER.radius, r=.54+(edge-.54)*m.warning;
@@ -275,6 +273,16 @@ export class EnemySignal {
     } else if(kind==='pulse'&&state==='wave'&&m.radius>0){
       const r=m.radius, inner=Math.max(0,r-PULSE.band);
       const limit=level?(this.footprint??=new PulseFootprint()).sample(level,p,false):undefined;
+      // Keep the interior visible right up to the cover on each spoke,
+      // even where the brighter outer edge has long since been clipped.
+      for(let i=0;i<36;i++){
+        const reach=limit?Math.min(r,limit[i]):r;
+        if(reach<=0)continue;
+        const a=TAU*i/36,b=TAU*(i+1)/36;
+        this.point(a,0,.012,HOT,.52);
+        this.point(a,reach,.018,HOT,.63);
+        this.point(b,reach,.018,HOT,.63);
+      }
       this.band(inner,r,HOT,.95,0,false,.05,.3,limit);
       this.band(Math.max(inner,r-.07),r,LIGHT,.96,0,false,.08,1,limit);
       for(let i=0;i<36;i++){

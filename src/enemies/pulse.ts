@@ -7,10 +7,10 @@ import { frame, metal, shell, pad, tool, light, type Joint, type Joints, type Pa
 import { enter, sees } from './tactics';
 import type { EnemyAnimationFrame } from './types';
 
-// The inside edge starts at the shoes. Even the first live frame has a
-// safe centre. On a 12 m pier both outside lanes clear the last crest.
+// The entire surface stays live from the feet of the piston out to the
+// advancing rim. The two outside lanes of a 12 m wharf still clear it.
 export const PULSE={
-  sense:6.5, wind:.8, travel:.75, cycle:3, start:.94, radius:4.54, band:.34, height:.32,
+  sense:6.5, wind:.8, travel:.45, cycle:3, start:.94, radius:4.54, band:.34, height:.32,
 } as const;
 const p=PULSE, eps=1e-6, relief=.10, stride=.4;
 const [,height]=ENEMY_ROSTER.pulse.size;
@@ -117,7 +117,8 @@ export function stepPulse(e:Enemy,world:World,dt:number){
       m.cooldown=Math.max(p.wind+p.travel+.9,e.cycle??p.cycle);
       enter(e,'brace');
     }else if(e.state==='brace'&&e.stateT>=p.wind-eps)enter(e,'wave');
-    // Show the outer limit for one tick, then clear the entire front.
+    // A short jump can stay airborne through the full disk. Keep the
+    // maximum radius visible for one tick, then clear every spoke.
     else if(e.state==='wave'&&e.stateT>p.travel+eps)enter(e,'recover');
     else if(e.state==='recover'&&m.cooldown<=dt+eps)enter(e,'idle');
   }
@@ -151,10 +152,10 @@ export function pulseHits(e:Enemy,player:Box3,world?:Cover,origin?:Vector3){
   player.getCenter(to);
   const dx=to.x-at.x,dz=to.z-at.z,d=Math.hypot(dx,dz);
   const sole=.5*Math.min(player.max.x-player.min.x,player.max.z-player.min.z);
-  if(d-sole>r+eps||d+sole<r-p.band-eps)return false;
+  if(d-sole>r+eps)return false;
   to.y=at.y+p.height*.5;
   from.copy(at).y=to.y;
-  if(world?.projectilePathBlocked(from,to))return false;
+  if(d>eps&&world?.projectilePathBlocked(from,to))return false;
   if(world?.nearbyFloorY){
     const floor=world.nearbyFloorY(to.x,to.z,at.y);
     if(!supported(floor,at.y)||player.min.y<floor-.02)return false;

@@ -173,7 +173,7 @@
     {"t":"crate","p":[237,4,0],"kind":"tnt","grp":2,"nm":"Final selective fuse"},
     {"t":"crate","p":[239.4,4,0],"kind":"multihit","grp":2,"nm":"Commit to five bounces only when the enemy window allows"},
     {"t":"crate","p":[241.8,4,0],"kind":"tnt","grp":2,"nm":"Second final fuse"},
-    {"t":"enemy","p":[249,4,0],"foe":"sentry","range":0,"speed":1,"grp":2,"nm":"sentry: read and attack"},
+    {"t":"enemy","p":[249,4,0],"foe":"sentry","yaw":270,"range":0,"speed":1,"grp":2,"nm":"sentry: read and attack"},
     {"t":"crumble","p":[259,4,0],"s":[4,0.6,5.4],"shake":0.85,"tex":"solid","color":"#8f8678","grp":4,"nm":"Final finite landing, familiar mechanic"},
     {"t":"wumpa","p":[254,4.9,0],"grp":2,"nm":"Visible route breadcrumb"},
     {"t":"wumpa","p":[255.25,5.960660171779821,0],"grp":2,"nm":"Visible route breadcrumb"},

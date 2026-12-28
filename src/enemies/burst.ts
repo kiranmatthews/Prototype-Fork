@@ -1,21 +1,20 @@
 import { ENEMY_ROSTER } from './catalog';
 import { enemyElasticPulse, flex } from './elasticity';
+import { LASER } from './laser';
 import { ease } from './motion';
 import { frame, shell, metal, pad, hazard, tool, light, type Joints, type Joint, type Part } from './proxy';
-import { DIRECT } from './sentry';
+import { buildTurretBase, poseTurretBase } from './sentry';
 import type { EnemyAnimationFrame } from './types';
 
-const REST=.62, DRAW=.49, RELEASE=.755;
-const STEP=2*Math.PI/3, SINK=4/60, SLOTS=['Round1','Round2','Round3'] as const;
-const {lock,charge,slot,kick,pivot}=DIRECT;
+const REST=.62, DRAW=.52, RELEASE=.735;
+const {pivot,charge,lock}=LASER;
+const leaves=Array.from({length:6},(_,i)=>'Leaf'+i);
+const step=2*Math.PI/leaves.length;
 
-/** Three plungers around one bore. Bright crowns physically disappear
- * inside their dark sleeves. The stomp pad stays level as the drum aims. */
+/** The legacy burst key now drives a single lens. Six focusing leaves
+ * close at lock and open together around the live aperture. */
 export function buildBurst(j:Joints,part:Part,w:number,h:number,joint:Joint){
-  part(j.Root,'pin',frame,[w,.15*h,w],[0,.075*h,0]);
-  const yaw=joint('Turntable',j.Root,0,.2*h);
-  part(yaw,'pin',metal,[.83*w,.12*h,.83*w]);
-  part(yaw,'pin',frame,[.73*w,.15*h,.73*w],[0,.11*h,0]);
+  const yaw=buildTurretBase(j,part,w,h,joint);
   const cap=joint('Pad',yaw,0,.8*h,-.12*w);
   part(cap,'pin',frame,[.92*w,.088*h,.65*w],[0,-.094*h,0]);
   part(cap,'pin',pad,[.84*w,.055*h,.61*w],[0,-.0275*h,0]);
@@ -29,57 +28,47 @@ export function buildBurst(j:Joints,part:Part,w:number,h:number,joint:Joint){
   part(mount,'round',frame,[.69*w,.58*h,.68*w]);
   part(mount,'pin',metal,[.48*w,.32*w,.48*w],[0,0,.18*w],Math.PI/2);
   const barrel=joint('Barrel',mount);
-  part(barrel,'pin',frame,[.256*w,(REST-.07)*w,.256*w],[0,0,(REST-.07)*w*.5],Math.PI/2);
+  part(barrel,'pin',frame,[.35*w,REST*w,.35*w],[0,0,REST*w*.5],Math.PI/2);
+  for(const z of [.31,.38,.45]){
+    part(barrel,'pin',tool,[.39*w,.035*w,.39*w],[0,0,z*w],Math.PI/2);
+  }
   const muzzle=joint('Muzzle',barrel,0,0,REST*w);
-  part(muzzle,'pin',shell,[.316*w,.1*w,.316*w],[0,0,-.076*w],Math.PI/2);
-  part(muzzle,'pin',frame,[.274*w,.04*w,.274*w],[0,0,-.032*w],Math.PI/2);
-  part(muzzle,'pin',hazard,[.218*w,.028*w,.218*w],[0,0,-.02*w],Math.PI/2);
-  part(joint('Flash',muzzle),'pin',light,[.2*w,.02*w,.2*w],[0,0,-.01*w],Math.PI/2);
-  const drum=joint('Drum',muzzle,0,0,-.24*w);
-  part(drum,'pin',metal,[.58*w,.2*w,.58*w],[0,0,-.045*w],Math.PI/2);
-  for(let i=0;i<3;i++){
-    const angle=i*STEP;
-    const sleeve=joint('Chamber'+(i+1),drum,-Math.sin(angle)*.28*w,Math.cos(angle)*.28*w);
-    part(sleeve,'pin',shell,[.238*w,.245*w,.238*w],[0,0,-.013*w],Math.PI/2);
-    part(sleeve,'pin',frame,[.219*w,.068*w,.219*w],[0,0,.105*w],Math.PI/2);
-    const round=joint(SLOTS[i],sleeve,0,0,.15*w);
-    part(round,'pin',tool,[.193*w,.11*w,.193*w],[0,0,0],Math.PI/2);
-    part(round,'pin',light,[.107*w,.024*w,.107*w],[0,0,.057*w],Math.PI/2);
+  part(muzzle,'pin',metal,[.49*w,.12*w,.49*w],[0,0,-.101*w],Math.PI/2);
+  part(muzzle,'pin',frame,[.435*w,.057*w,.435*w],[0,0,-.054*w],Math.PI/2);
+  part(muzzle,'pin',hazard,[.344*w,.03*w,.344*w],[0,0,-.024*w],Math.PI/2);
+  part(joint('Lens',muzzle),'pin',light,[.248*w,.028*w,.248*w],[0,0,-.014*w],Math.PI/2);
+  const iris=joint('Iris',muzzle);
+  for(let i=0;i<leaves.length;i++){
+    const leaf=joint(leaves[i],iris,-Math.sin(i*step)*.25*w,Math.cos(i*step)*.25*w);
+    leaf.rotation.z=i*step;
+    part(leaf,'box',shell,[.17*w,.117*w,.225*w],[0,0,-.124*w]);
+    part(leaf,'box',frame,[.137*w,.083*w,.04*w],[0,0,-.018*w]);
+    part(leaf,'box',tool,[.10*w,.036*w,.045*w],[0,0,-.015*w]);
   }
 }
 
 export function poseBurst(j:Joints,f:EnemyAnimationFrame){
+  poseTurretBase(j,f);
   const t=f.stateTime, fire=f.state==='fire', rest=f.state==='cooldown';
-  const reload=rest&&!!f.volley;
-  const wind=fire||reload?charge:rest?f.blades??0:f.state==='charge'?t:0;
-  const hold=rest?1-ease(t/.28):1;
-  const draw=ease(wind/lock)*hold, launch=ease((wind-charge+.15)/.15)*hold;
-  const pulse=fire?enemyElasticPulse(t,kick):0;
-  const reach=REST+(DRAW-REST)*draw+(RELEASE-DRAW)*launch+.117*pulse;
-  const strain=flex.impulse[2]*(draw-launch-pulse);
+  const wind=fire||rest&&f.volley?charge:rest?f.blades??0:f.state==='charge'?t:0;
+  const hold=rest?1-ease(t/.30):1;
+  const draw=ease(wind/lock)*hold, open=ease((wind-charge+.19)/.19)*hold;
+  const pulse=fire?enemyElasticPulse(t,.23):rest&&f.volley?enemyElasticPulse(t-.27,.23):0;
+  const reach=REST+(DRAW-REST)*draw+(RELEASE-DRAW)*open+.074*pulse;
+  const strain=flex.impulse[2]*(draw-open-pulse);
   j.Trunnion.rotation.x=-(f.aimPitch??0);
   j.Barrel.scale.set(1+.5*strain,1+.5*strain,reach/REST);
-  // Protect the circular drum and the local +Z release axis from squash.
+  // Keep the optical assembly circular during barrel compression.
   j.Muzzle.scale.setScalar(1).divide(j.Barrel.scale);
-  j.Flash.scale.setScalar(.16+.31*draw+(fire?.53*(1-ease(t/.085)):0));
+  j.Lens.scale.setScalar(.25+.32*draw+.43*open-.16*pulse);
   const brace=flex.impulse[0]*(draw*.7-pulse);
   j.LeftBrace.scale.z=j.RightBrace.scale.z=1+brace;
   j.LeftBrace.scale.x=j.RightBrace.scale.x=1-.44*brace;
-
-  // A covered slot still indexes the drum. The clock only resets for a
-  // real shot, so a missed slot can start at one or two full intervals.
-  const attempt=f.flight||f.volley||1;
-  const age=fire?Math.max(0,t-Math.floor((t+1e-6)/slot)*slot):0;
-  const turn=attempt<3?ease((age-3/60)/(slot-4/60)):0;
-  const index=fire?attempt-1+turn:reload?2+ease(t/slot):0;
-  j.Drum.rotation.z=(1-draw)*Math.PI/3-index*STEP;
-  const [w]=ENEMY_ROSTER.burst.size;
-  for(let i=0;i<3;i++){
-    const round=j[SLOTS[i]], seat=t-.27-.18*i;
-    const empty=fire?ease(((attempt-1-i)*slot+age)/SINK):reload?1-ease(seat/.16):0;
-    const bounce=reload?enemyElasticPulse(seat-.16,.14):0;
-    round.position.z=w*(.15+.013*draw-.119*empty-.014*bounce);
-    const stretch=flex.impulse[1]*(draw-empty+bounce);
-    round.scale.set(1-.45*stretch,1-.45*stretch,1+stretch);
+  j.Iris.rotation.z=step*(.5-draw+.5*open);
+  const radius=ENEMY_ROSTER.burst.size[0]*(.25-.106*draw+.14*open+.02*pulse);
+  for(let i=0;i<leaves.length;i++){
+    const leaf=j[leaves[i]];
+    leaf.position.set(-Math.sin(i*step)*radius,Math.cos(i*step)*radius,0);
+    leaf.scale.x=1-.32*(draw-open);
   }
 }

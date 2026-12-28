@@ -130,6 +130,7 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
       const c=added,kind=c.foe??c.t;
       byKind.set(kind,b);
       if(c.t==='enemy'){
+        if(kind==='railRider')assert.equal(c.p[1],editor.controls.target.y,'place on the selected rail');
         assert.equal(c.range,roles[kind].range,kind);
         assert.equal(c.speed,roles[kind].speed,kind);
       }
@@ -156,21 +157,35 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     for(const [kind,role] of Object.entries(roles)){
       if(role.movement==='post')assert.equal(editor.handleDefsFor(foe(kind,0)).length,0,kind);
     }
-    for(const [yaw,dx,dz] of [[0,0,-1],[90,-1,0],[180,0,1],[270,1,0]]){
-      const chase=foe('pursuer',0,{yaw});
-      inspect(chase);
-      const r=roles.pursuer.range;
-      assert.equal(Number(field('chase length (m)').value),r);
-      const h=editor.handleDefsFor(chase);
-      assert.equal(h.length,1,'one-way chase distance');
-      near(h[0].pos.x,dx*r,'chase handle X');
-      near(h[0].pos.z,dz*r,'chase handle Z');
+    for(const yaw of [0,90,180,270]){
+      const guard=foe('guard',0,{yaw});
+      inspect(guard);
+      const z=yaw%180===90, r=roles.guard.range;
+      assert.equal(Number(field(z?'block ±z':'block ±x').value),r);
+      const h=editor.handleDefsFor(guard);
+      assert.deepEqual(h.map(f=>f.pos[z?'z':'x']).sort((a,b)=>a-b),[-r,r]);
       editor.applyScaleNoCommit(3,1,2,new T.Vector3());
-      near(chase.range,(dx?3:2)*r,'local distance follows travel');
+      near(guard.range,(z?2:3)*r,'shield patrol follows the authored lane');
     }
+    for(const kind of ['sentry','burst']){
+      const gun=foe(kind,0);
+      inspect(gun);
+      const aim=field('360° aim');
+      assert.ok(aim&&!aim.checked);
+      aim.checked=true;aim.dispatch('change');
+      assert.equal(gun.omni,true);
+      aim.checked=false;aim.dispatch('change');
+      assert.ok(!('omni' in gun));
+    }
+    const patrol=foe('striker',0);
+    inspect(patrol);
+    editor.propsEl.children.find(b=>b.textContent==='Patrol along X').dispatch('click');
+    assert.equal(patrol.yaw,90);
+    assert.equal(Number(field('chase radius (m)').value),roles.striker.range);
+    assert.ok(!field('360° aim'));
     inspect(foe('orbit',0));
     assert.equal(Number(field('loop radius (m)').value),roles.orbit.range);
-    for(const k of ['heavy','antiAir']){
+    for(const k of ['striker','roadblock','sideswipe','railRider','antiAir']){
       inspect(foe(k,0));
       assert.ok(field('windup s (0 = default)')&&field('recovery s (0 = default)'));
     }
@@ -184,8 +199,6 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
       input.value='0';input.dispatch('change');
       assert.ok(pair.every(c=>c[key]===0),label+' should accept zero');
     }
-    inspect(runner,foe('leaper',1));
-    assert.ok(!field('speed')&&field('range (m)'));
     inspect(runner,foe('disc',1));
     assert.ok(!field('speed')&&!field('range (m)'));
     for(const kind of ['grunt','carrier','airlane','sweeper']){
@@ -197,11 +210,10 @@ await withSkateRuntime(async({server,level,CONST,THREE:T})=>{
     }
     inspect(foe('skimmer',0));
     assert.ok(!field('keeps its height'));
-    for(const kind of ['disc','seeker','intercept','clamps','cable','orbit','pursuer','jet']){
+    for(const kind of ['disc','seeker','intercept','sentry','burst','roadblock','sideswipe','cable','orbit','guard','jet']){
       const c=foe(kind,0);
       inspect(c);
-      const labels=kind==='cable'?['+X','+Z','-X','-Z']:
-        kind==='pursuer'?['-Z','-X','+Z','+X']:['+Z','+X','-Z','-X'];
+      const labels=kind==='cable'?['+X','+Z','-X','-Z']:['+Z','+X','-Z','-X'];
       const prefix=kind==='orbit'?'Starts at ':'Faces ';
       for(const label of labels){
         const button=editor.propsEl.children.find(b=>b.textContent===prefix+label);

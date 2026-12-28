@@ -7,13 +7,21 @@ import { ease } from './motion';
 export const BEATS = {
   parry: .25,
   tuck: .85,
-  burrower: { tremor: .65, erupt: .36, expose: 1.15, sink: .38, rest: .95 },
 } as const;
 
 type World = Pick<Level, 'playerPos' | 'nearbyFloorY' | 'projectilePathBlocked'> & Partial<Pick<Level,'enemyTargetLive'>>;
 const { clamp, lerp } = THREE.MathUtils;
 const from = new THREE.Vector3(), to = new THREE.Vector3(), trial = new THREE.Vector3();
 const distanceXZ = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** Check the counter at contact height, so reaching out through a thin
+ * wall cannot hit a shield, a skater or a buffer on the next rail. */
+export function canReachEnemy(e:Enemy,body:THREE.Box3,world?:Pick<Level,'projectilePathBlocked'>){
+  if(!world)return true;
+  body.getCenter(from);
+  from.y=clamp(from.y,e.box.min.y+.08,e.box.max.y-.08);
+  return !world.projectilePathBlocked(from,to.copy(e.group.position).setY(from.y));
+}
 
 /** One scratchpad per actor. No target, recoil or buffered intent survives a reset. */
 export class EnemyMind {
@@ -44,7 +52,7 @@ export class EnemyMind {
   pathDirection = 1;
   hoverFrom = 1.1;
   blockedSpin?: object;
-  blockedSlide=false;
+  guardContact=false; // One impact per continuous overlap, including against a wall.
   bowling = false;
   recoil = 0;
 
@@ -106,27 +114,17 @@ function approaching(e:Enemy,player:THREE.Vector3,reach:number,wind:number):bool
 /** The first interval tracks bearing. The remaining warning, travel and
  * recovery keep it frozen, including when the player crosses behind. */
 export const reach = {
-  guard:   {range:2.35, track:.18, wind:.80, active:.34, rest:1.22},
   shover:  {range:2.25, track:.18, wind:.80, active:.34, rest:1.05},
-  striker: {range:2.64, track:.16, wind:.48, active:.34, rest:.84},
 };
-export function guardsFront(e:Enemy, point:THREE.Vector3):boolean {
-  if(e.kind!=='guard'||e.state==='recover')return false;
-  const p=e.group.position, a=e.group.rotation.y;
-  return (point.x-p.x)*Math.sin(a)+(point.z-p.z)*Math.cos(a) >= distanceXZ(p,point)*.25;
-}
-
 export function stepReach(e:Enemy, world:World, dt:number):void {
-  const t=reach[e.kind as keyof typeof reach], m=e.mind;
-  // Leave time for a sidestep from rest after the bearing freezes.
-  const roam=e.kind==='striker', idle=roam?'patrol':'watch';
-  const windup=Math.max(roam?0:t.wind,e.windup??t.wind);
+  const t=reach.shover, m=e.mind;
+  const windup=Math.max(t.wind,e.windup??t.wind);
   e.stateT+=dt;
-  if(e.state===idle){
-    if(!roam && dt>0){
+  if(e.state==='watch'){
+    if(dt>0){
       const d=distanceXZ(e.group.position,world.playerPos);
       if(d>.85&&sees(e,world,6))face(e,world.playerPos,dt,3.4);
-      if(e.kind==='shover'&&m.spent){
+      if(m.spent){
         if(d<=t.range+.25){e.touchHurt=false;return;}
         m.spent=false;
       }
@@ -139,9 +137,7 @@ export function stepReach(e:Enemy, world:World, dt:number):void {
   }else if(e.state==='brace'){
     if(!m.locked){
       if(sees(e,world,t.range+7))m.target.copy(world.playerPos);
-      if(!roam){
-        if(dt>0&&distanceXZ(e.group.position,m.target)>.85)face(e,m.target,dt,4.8);
-      }else face(e,m.target,dt,Math.max(12,Math.PI*t.wind/(windup*t.track)));
+      if(dt>0&&distanceXZ(e.group.position,m.target)>.85)face(e,m.target,dt,4.8);
     }
     m.locked=e.stateT>=windup*t.track/t.wind;
     m.warning=ease(e.stateT/windup);
@@ -151,12 +147,8 @@ export function stepReach(e:Enemy, world:World, dt:number):void {
   }else if(e.stateT>=(e.recovery??t.rest)){
     m.locked=false;
     m.cooldown=.25;
-    enter(e,idle);
+    enter(e,'watch');
   }
   // A torso is never a second, invisible punch.
   e.touchHurt=false;
-  if(guardsFront(e,world.playerPos)){
-    e.spinKill=e.meleeKill=false;
-    e.spinRecoil=true;
-  }
 }

@@ -54,6 +54,12 @@
       "rms": 0.1939
     },
     {
+      "file": "carrier-dizzy.wav",
+      "seconds": 0.44,
+      "peak": 0.74,
+      "rms": 0.2186
+    },
+    {
       "file": "sentry-charge.wav",
       "seconds": 0.55,
       "peak": 0.74,

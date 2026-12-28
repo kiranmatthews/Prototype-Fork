@@ -1,15 +1,16 @@
 import { type Form, type XYZ as Pos, frame, shell, pad, tool, metal as seam } from './proxy';
 import * as T from 'three';
 import { ENEMY_ROSTER } from './catalog';
+import { carrierBindGeometry } from './carrierVisual';
 import { addSpringPad } from './spring';
 import { buildShutters } from './shutters';
-import { buildRam } from './ram';
 import { buildOrbit } from './orbit';
-import { buildPursuer } from './pursuer';
 import { buildCrossing } from './crossing';
 import { buildAntiAir } from './antiAir';
+import { buildSideswipe } from './sideswipe';
+import { buildRailRider } from './railRider';
+import { buildRoadblock } from './roadblock';
 import { buildJet } from './jet';
-import { buildHeavy } from './heavy';
 import { buildBounder } from './bounder';
 import { buildBurst } from './burst';
 import { buildSentry } from './sentry';
@@ -17,8 +18,6 @@ import { buildSweeper } from './sweeper';
 import { buildSpinner } from './spinner';
 import { buildPulse } from './pulse';
 import { buildDropper } from './dropper';
-import { buildBurrower } from './burrower';
-import { buildHunter, HUNTER } from './hunter';
 import { buildShover } from './shover';
 import { buildAirlane } from './airlane';
 import { buildGuard } from './guard';
@@ -28,11 +27,9 @@ import { buildStompOnly } from './stompOnly';
 import { buildDuelist, DUELIST } from './duelist';
 import { buildFuse } from './fuse';
 import { buildNest } from './nest';
-import { buildClamps } from './clamps';
 import { buildCable } from './cable';
 import { buildSeeker } from './seeker';
 import { buildGrindosaurus, SHELL_BODY } from './grindosaurus';
-import { buildLeaper } from './leaper';
 import { buildSkimmer } from './skimmer';
 import { buildMortar } from './mortar';
 import { buildDisc } from './disc';
@@ -82,12 +79,12 @@ export function createRig(kind:RigKind) {
   const quad=rig==='quadruped', rail=kind==='grindosaurus', small=kind==='grunt';
   const length=rail?SHELL_BODY.length:quad?w*1.15:w;
   const ankleY=h*.06, hipY=h*(quad?.41:.47), boneLength=(hipY-ankleY)*.576;
-  const armLength=kind==='duelist'?DUELIST.arm:kind==='hunter'?HUNTER.arm:kind==='striker'?.74:kind==='shover'?.61:kind==='guard'?.55:kind==='carrier'?.54:h*.255;
+  const armLength=kind==='duelist'?DUELIST.arm:kind==='striker'?.74:kind==='shover'?.61:kind==='guard'?.55:h*.255;
   if(rig==='biped'||quad){
     const pelvis=joint('Pelvis',root,0,hipY);
     const spine=joint('Spine',pelvis,0,.095*h);
     const chest=joint('Chest',spine,0,.105*h);
-    const neck=joint('Neck',chest,0,(quad?.025:.115)*h,kind==='ram'?w*.2:quad?length*.38:0);
+    const neck=joint('Neck',chest,0,(quad?.025:.115)*h,quad?length*.38:0);
     const head=joint('Head',neck,0,(quad?.015:.085)*h,quad?length*.058:0);
     part(pelvis,'round',frame,[w*.62,h*.21,length*.4]);
     part(spine,'pin',seam,[w*.43,h*.2,w*.37]);
@@ -112,7 +109,7 @@ export function createRig(kind:RigKind) {
         hip.rotation.x=ankle.rotation.x=angle;
         knee.rotation.x=-2*angle;
         const r=w*(quad?.145:.17);
-        const shaft=kind==='heavy'?h*.114:kind==='press'||kind==='fuse'||kind==='stompOnly'||kind==='pursuer'?h*.125:r;
+        const shaft=kind==='press'||kind==='fuse'||kind==='stompOnly'?h*.125:r;
         part(hip,'pin',kind==='slider'?pad:seam,[shaft,boneLength,shaft],[0,-boneLength*.5,0]);
         part(knee,'round',frame,[shaft*1.2,shaft*1.2,shaft*1.2]);
         part(knee,'pin',kind==='slider'?pad:shell,[shaft*.9,boneLength,shaft*.9],[0,-boneLength*.5,0]);
@@ -140,8 +137,6 @@ export function createRig(kind:RigKind) {
     }
     if(kind==='turtle'){
       addSpringPad(joint('Back',root,0,h*.94),joint('SpringPost',root),part,w,h);
-    }else if(kind==='ram'){
-      buildRam(joints,part,w,h,joint);
     }else if(kind==='press'){
       buildPress(joints,part,w,h,joint);
     }else if(kind==='stompOnly'){
@@ -155,7 +150,6 @@ export function createRig(kind:RigKind) {
     }else if(rail){
       buildGrindosaurus(joints,part,w,h,joint);
     }
-    if(kind==='hunter')buildHunter(joints,part,w,h,joint);
     if(kind==='guard')buildGuard(joints,part,w,h,joint);
     if(kind==='shover')buildShover(joints,part,w,h,joint);
     if(kind==='slider')buildSlider(joints,part,w,h,joint);
@@ -163,22 +157,23 @@ export function createRig(kind:RigKind) {
     if(kind==='bounder')buildBounder(joints,part,w,h,joint);
     if(kind==='intercept')buildIntercept(joints,part,w,h,joint);
     if(kind==='duelist')buildDuelist(joints,part,w,h,joint);
+    if(kind==='sideswipe')buildSideswipe(joints,part,w,h,joint);
     if(kind==='runner')buildRunner(joints,part,w,h,joint);
     if(kind==='orbit')buildOrbit(joints,part,w,h,joint);
-    if(kind==='pursuer')buildPursuer(joints,part,w,h,joint);
-    if(kind==='heavy')buildHeavy(joints,part,w,h,joint);
   }else if(kind==='seeker'){
     buildSeeker(joints,part,w,h,joint);
   }else if(kind==='crossing'){
     buildCrossing(joints,part,w,h,joint);
+  }else if(kind==='railRider'){
+    buildRailRider(joints,part,w,h,joint);
+  }else if(kind==='roadblock'){
+    buildRoadblock(joints,part,w,h,joint);
   }else if(kind==='jet'){
     buildJet(joints,part,w,h,joint);
   }else if(kind==='antiAir'){
     buildAntiAir(joints,part,w,h,joint);
   }else if(kind==='cable'){
     buildCable(joints,part,w,h,joint);
-  }else if(kind==='clamps'){
-    buildClamps(joints,part,w,h,joint);
   }else if(kind==='nest'){
     buildNest(joints,part,w,h,joint);
   }else if(kind==='disc'){
@@ -193,8 +188,6 @@ export function createRig(kind:RigKind) {
     buildSpinner(joints,part,w,h,joint);
   }else if(kind==='sweeper'){
     buildSweeper(joints,part,w,h,joint);
-  }else if(kind==='burrower'){
-    buildBurrower(joints,part,w,h,joint);
   }else if(kind==='dropper'){
     buildDropper(joints,part,w,h,joint);
   }else if(kind==='pulse'){
@@ -203,24 +196,24 @@ export function createRig(kind:RigKind) {
     buildAirlane(joints,part,w,h,joint);
   }else if(kind==='swoop'){
     buildSwoop(joints,part,w,h,joint);
-  }else if(kind==='leaper'){
-    buildLeaper(joints,part,w,h,joint);
   }else if(kind==='skimmer'){
     buildSkimmer(joints,part,w,h,joint);
   }
-  const geo=new T.BufferGeometry();
-  geo.setIndex(faces);
-  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
-  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
-  geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
-  geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+  const geo=kind==='carrier'?carrierBindGeometry(root,joint):new T.BufferGeometry();
+  if(kind!=='carrier'){
+    geo.setIndex(faces);
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
+    geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4));
+    geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+  }
   const mesh=new T.SkinnedMesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.68}));
   mesh.name='Proxy';mesh.castShadow=mesh.receiveShadow=true;
   body.add(mesh);group.updateMatrixWorld(true);
   const skeleton=new T.Skeleton(bones);
   mesh.bind(skeleton);
   // Rotating hands and blades can move outside the initial rest bounds.
-  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(kind==='cable'||kind==='jet'?6.5:kind==='clamps'?4:kind==='nest'?21:3,h*2));
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(0,h/2,0),Math.max(kind==='cable'||kind==='jet'?6.5:kind==='nest'?21:3,h*2));
   return {group,body,mesh,skeleton,joints,legs,rig,w,h,hipY,ankleY,boneLength,armLength};
 }

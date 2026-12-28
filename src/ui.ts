@@ -604,7 +604,7 @@ export class UI {
 
     this.sideGroups = {
       left: new DebugSidePanelGroup('left', 'menu', () => {
-        const kind=this.enemyLabHud?.currentKind;
+        const kind=this.enemyLabHud?.currentLesson;
         if(kind)this.selectEnemyLesson(kind);
         this.onSideTab?.('left');
       }),

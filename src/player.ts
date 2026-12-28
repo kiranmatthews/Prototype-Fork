@@ -340,13 +340,12 @@ import { FieldSnapshot } from './fieldSnapshot';
 import {
   aboveEnemyLid, crossesEnemyTop, firstEnemyLanding, deflectSpin, enemyAttackHits, enemyBodyHits, enemyHurtBox, enemyProjectileHits,
 } from './enemies/combat';
-import { guardContact } from './enemies/guard';
+import { guardHits, guardShove, GUARD_LIFT } from './enemies/guard';
+import { canReachEnemy } from './enemies/tactics';
 import { SHOVER, shoveVelocity } from './enemies/shover';
 import { spinDrone } from './enemies/nest';
 import { slideHitsSlider } from './enemies/slider';
-import { slideHitsBurrower } from './enemies/burrower';
 import { landPress } from './enemies/press';
-import { landHeavy } from './enemies/heavy';
 import { labRoleId } from './enemies/types';
 import { levelSources } from './levelSources';
 import { playEnemySound } from './enemies/sounds';
@@ -1071,6 +1070,7 @@ const GRIP_TARGET = new THREE.Vector3();
 const GRIP_ORIGIN = new THREE.Vector3();
 const ENEMY_HURT_BOX = new THREE.Box3();
 const SWIM_CONTACT = new THREE.Box3();
+const SWIM_SPIN = new THREE.Box3();
 const ROPE_P = new THREE.Vector3();
 const ROCK_CONTACT = new THREE.Vector3();
 const ROPE_V = new THREE.Vector3();
@@ -6718,6 +6718,9 @@ export class Player {
     level.reset(hard);
     this.pos.copy(placement?.position ?? (hard ? level.spawnPos : level.currentSpawn));
     level.enemyTargetLive=true;
+    level.enemyTargetBoard=false;
+    level.enemyGrindRail=null;
+    level.enemyBoardVelocity.set(0,0,0);
     level.playerPos.copy(this.pos); // keep the boulder trigger honest across respawns
     if (hard) this.runTime = 0;
     // Box and score state follows the checkpoint. Wumpa is global campaign
@@ -6734,11 +6737,8 @@ export class Player {
     }
     if (endlessScore !== null) this.points = endlessScore;
     this.settle(level, placement?.heading);
-    if (!hard && !placement && level.activeCheckpoint?.boards) {
-      // (what comes next can only be ridden)
-      this.freeSkate = this.airFromSkate = this.keepBoardAtRest = true;
-      this.skatePose = this.sidePose = this.deckPose = 1;
-    }
+    if(!hard&&!placement&&(level.activeCheckpoint?.boards||level.enemyLessonMounted))
+      this.startMounted(level.id==='enemy-lab');
     // After a fall down a hill road he is put back already rolling: it is the going down it that he wants to try again.
     if (!hard && !placement && level.downhillRoad && this.freeSkate) { this.standOnArrival = false; this.speed = DOWNHILL.again; }
     this.recoveryAnchor.copy(level.spawnPos);this.recoveryCandidate.copy(level.spawnPos);
@@ -7375,6 +7375,12 @@ export class Player {
   // so it keeps working after you have skated, died or warped — there is no
   // index to fall out of step with where you actually are.
   //
+  private startMounted(standing:boolean):void {
+    this.freeSkate=this.airFromSkate=this.keepBoardAtRest=true;
+    this.skatePose=this.sidePose=this.deckPose=1;
+    if(standing)this.standOnArrival=true;
+  }
+
   /** Give each encounter a fresh, authored approach. This is also the
    * respawn point until the next checkpoint. No preceding crate is banked. */
   private startEnemyLesson(level:Level,role:number):void {
@@ -7386,7 +7392,18 @@ export class Player {
     // already in flight and keep the inventory, including the last attempt.
     this.bankFlyingFruit();
     this.respawn(level,true,true,{position,heading:new THREE.Vector3(0,0,-1)});
+    if(stop.mounted){
+      // The practice box immediately behind the board would hide the
+      // rider's legs. Clear it just as a K/L arrival does, without a reward.
+      const cp=level.checkpoints.find(c=>c.boards&&c.spawnPos.distanceToSquared(position)<4);
+      if(cp){
+        level.activateCheckpoint(cp,this.cratesBroken,this.fruit,this.points,'silent');
+        cp.mesh.visible=false;
+      }
+      this.startMounted(true);
+    }
     level.currentSpawn.copy(position);
+    level.enemyLessonMounted=!!stop.mounted;
   }
 
   // Arriving BANKS the checkpoint exactly as smashing it would: you are now
@@ -7435,12 +7452,17 @@ export class Player {
     if (lost?.waiting && stops.slice(0, i).some(s => s.at.distanceTo(stop.at) > Math.max(s.at.distanceTo(lost.position), lost.position.distanceTo(stop.at)))) lost.give();
     this.settle(level);
     if (level.boss) level.boss.debugRound(i + 1); // the round banks its own checkpoint
-    else if (stop.cp && !stop.cp.active)
+    else if (stop.cp && (!stop.cp.active || level.id==='enemy-lab'))
       level.activateCheckpoint(stop.cp, this.cratesBroken, this.fruit, this.points, inLab ? 'silent' : 'pop');
     else if (stop.cp) level.currentSpawn.copy(stop.cp.spawnPos);
     else if (inLab) level.currentSpawn.copy(level.spawnPos);
     if (inLab) level.currentSpawn.x = this.pos.x;
-    if (level.id==='enemy-lab' && stop.cp) stop.cp.mesh.visible=false;
+    if (level.id==='enemy-lab') {
+      level.enemyLessonMounted=false;
+      if(stop.cp)stop.cp.mesh.visible=false;
+      else level.activeCheckpoint=null;
+      if(stop.cp?.boards)this.startMounted(true);
+    }
     if(level.boulder?.course){
       level.boulder.course.reset(this.pos);level.boulder.st=level.boulder.course.stone;
       level.boulder.active=false;level.boulder.falling=false;
@@ -7643,6 +7665,13 @@ export class Player {
     this.stepSimulation(dt, input, level);
     level.enemyTargetLive=this.state!=='dead'&&this.state!=='gameover'&&this.state!=='finished';
     level.enemyTargetGrounded=this.grounded;
+    level.enemyTargetBoard=level.enemyTargetLive&&this.boardCombat&&!this.isBailing;
+    level.enemyGrindRail=this.state==='grind'?this.grindRail:null;
+    // Use displacement, including carves and banked approaches. Suppress
+    // checkpoint warps and never carry a previous run into a fresh lesson.
+    const board=level.enemyBoardVelocity;
+    if(level.enemyTargetBoard&&dt>0)board.subVectors(this.pos,this.prevPos).setY(0).multiplyScalar(1/dt);
+    if(!level.enemyTargetBoard||dt<=0||board.lengthSq()>50*50)board.set(0,0,0);
     if (this.trampolineAir && this.regularBounce) {
       // Ease out on steering and keep an already committed turn on its own pose.
       const target = this.trampolineSomersaultStart < 0 ? this.bounceBalanceTarget(input) : 0;
@@ -8334,7 +8363,8 @@ export class Player {
       if ((this.paddleboarding || this.carryingPaddleboard) && input.grabPressed) this.discardPaddleboard();
       input = { ...input,
         ...(legacySwimmingReplay() ? { jumpHeld: false, jumpPressed: false, jumpReleased: false } : {}),
-        grabHeld: false, grabPressed: false, spinHeld: false, spinPressed: false,
+        grabHeld: false, grabPressed: false,
+        ...(!this.swimming || legacySwimmingReplay() ? { spinHeld: false, spinPressed: false } : {}),
         ...(!this.waterRailApproach ? { grindHeld: false, grindPressed: false } : {}),
         transferHeld: false, transferPressed: false } as Input;
       this.rawInput = input;
@@ -9502,7 +9532,7 @@ export class Player {
     this.clearCoyoteJumpWindow();
     resetVertBoardRelease(this.vertBoardRelease);
     this.vertAir = this.pipeHang = this.pipeEndFly = this.wallriding = false;
-    this.rollOffT = this.flipTimer = this.flipT = this.spinTimer = 0;
+    this.rollOffT = this.flipTimer = this.flipT = this.spinTimer = this.spinAngle = 0;
     this.lipStallT = this.manualArmT = this.manualArmed = 0;
     this.lipPipe = null; this.authoredLip = null;
     this.landingAlignPose = this.alignPose = this.slopePose = this.slopeRoll = this.wallridePose = 0; this.cameraLieOwn = false;
@@ -16978,7 +17008,6 @@ export class Player {
         if (e.shell.lastSpin !== this.debrisSpinToken) this.flingTurtleShell(level, e);
         continue;
       }
-      if (e.kind === 'guard') guardContact(e, this.pos, false);
       if (e.spinKill && e.mind.blockedSpin !== this.debrisSpinToken) {
         if (level.killEnemy(e, undefined, this.debrisSpinToken)) this.scoreEnemy(e,'Takedown');
       } else if (e.spinRecoil && deflectSpin(e, this.debrisSpinToken)) {
@@ -20680,7 +20709,8 @@ export class Player {
     const canSpin =
       !this.isBailing &&
       !this.tightropeRail &&
-      (this.state === 'ride' || this.state === 'air' || this.state === 'grind' || this.state === 'rope' || this.state === 'hang');
+      !this.carryingPaddleboard &&
+      (this.swimming || this.state === 'ride' || this.state === 'air' || this.state === 'grind' || this.state === 'rope' || this.state === 'hang');
     const boardAir = this.state === 'air' && this.airFromSkate && !this.isBailing;
     this.ollieDeckTrickBufferT = Math.max(0, this.ollieDeckTrickBufferT - dt);
     if(this.queuedFlip){this.queuedFlip.time-=dt;if(this.queuedFlip.time<=0)this.queuedFlip=null;}
@@ -20740,6 +20770,7 @@ export class Player {
       }
       this.debrisSpinToken = {};
       sfx.play(['spin1', 'spin2', 'spin3'][Math.floor(Math.random() * 3)], 0.5);
+      if (this.swimming) this.swimEffects?.ripple(this.pos, .86);
       if (this.isOnFootAirSpinEligible()) {
         if (this.airSpinGlideFuel > 0.02) {
           if (spinGlideHoldOnly()) {
@@ -22084,7 +22115,9 @@ export class Player {
     const hurt = enemyHurtBox(ENEMY_HURT_BOX, this.feetBox);
     const first=this.state==='air'&&this.vVel<0
       ? firstEnemyLanding(level.enemies,this.prevPos,this.pos,this.slamActive) : -1;
-    let push:Enemy|undefined;
+    // Collect contacts before moving the board. A rail exit must not
+    // turn into a ground hit later in the same pass over the enemies.
+    let push:Enemy|undefined, boardHit:Enemy|undefined;
     for (let i=first>=0?-1:0;i<level.enemies.length;i++) {
       if(i===first)continue;
       const e=level.enemies[i<0?first:i];
@@ -22111,7 +22144,6 @@ export class Player {
         }
         continue;
       }
-      if(e.kind==='guard')guardContact(e,this.pos,this.sliding&&this.playerBox.intersectsBox(e.mind.targetBox));
       const canStomp = this.slamActive ? e.slamKill : e.stompKill || e.kind === 'press';
       const landing = falling && (canStomp || e.kind === 'spiker') && crossesEnemyTop(e, this.prevPos, this.pos);
       const validStomp = landing && canStomp;
@@ -22121,14 +22153,56 @@ export class Player {
       const target = e.mind?.targetBox ?? e.box;
       // A valid slide under armour still wins if a spin has started.
       // Test only the ground travel actually belonging to the slide.
-      const low=e.kind==='slider'||e.kind==='burrower';
-      const slideHit=this.sliding&&e.meleeKill&&this.state==='ride'&&this.grounded&&
-        (this.slideTimer>0||(this.slideContactLatch&&this.slideGraceHold&&this.pos.distanceToSquared(this.prevPos)>1e-12))&&
-        (low?!this.freeSkate&&(e.kind==='slider'?slideHitsSlider:slideHitsBurrower)(e,this.feetBox,this.prevPos,this.pos,level)
-          :this.playerBox.intersectsBox(target));
-      const meleeHit=slideHit||(this.invincible&&e.kind!=='heavy'&&e.kind!=='crossing'&&this.playerBox.intersectsBox(target));
-      if (!feetFirst && (!meleeHit || e.spinKill) && this.spinning && this.spinBox.intersectsBox(target) &&
-          !(falling && canStomp && aboveEnemyLid(e, this.pos))) {
+      const low=e.kind==='slider';
+      const slide=this.sliding&&e.meleeKill&&this.state==='ride'&&this.grounded&&
+        (this.slideTimer>0||(this.slideContactLatch&&this.slideGraceHold&&this.pos.distanceToSquared(this.prevPos)>1e-12));
+      if(e.kind==='guard'&&!validStomp){
+        // A moving kick wins even if a simultaneous spin reaches the shield
+        // first. The guard never offers a vulnerable back or an idle window.
+        const body=guardHits(e,hurt,undefined,level);
+        const kick=slide&&!this.freeSkate;
+        if(kick&&(body||this.feetBox.intersectsBox(target)&&canReachEnemy(e,this.feetBox,level))){
+          if(level.killEnemy(e,undefined,this.debrisSpinToken,undefined,'slide'))this.scoreEnemy(e,'Takedown');
+          continue;
+        }
+        const spin=!kick&&this.spinning&&this.spinBox.intersectsBox(target)&&
+          !(falling&&aboveEnemyLid(e,this.pos))&&canReachEnemy(e,this.spinBox,level);
+        // One impulse per impact. Stay solid if the player is pinned against
+        // scenery, and accept a new contact immediately after separation.
+        if(!body&&!spin){
+          if(e.mind.guardContact&&!this.feetBox.intersectsBox(target)&&
+              !e.attackBox?.intersectsBox(this.feetBox)&&!e.mind.otherHand.intersectsBox(this.feetBox))
+            e.mind.guardContact=false;
+          continue;
+        }
+        if(!e.mind.guardContact||spin&&e.mind.blockedSpin!==this.debrisSpinToken){
+          push=e;
+          if(spin)e.mind.blockedSpin=this.debrisSpinToken;
+        }else if(body&&this.grounded){
+          this.pushOutOfCrate(e.mind.contactBox);
+          enemyHurtBox(hurt,this.feetBox);
+        }
+        e.mind.guardContact=true;
+        continue;
+      }
+      const groundBoardFoe=e.kind==='roadblock'||e.kind==='sideswipe';
+      const boardFoe=groundBoardFoe||e.kind==='railRider';
+      const slideHit=slide&&(low?!this.freeSkate&&
+        slideHitsSlider(e,this.feetBox,this.prevPos,this.pos,level)
+          :this.playerBox.intersectsBox(target)&&(!boardFoe||canReachEnemy(e,this.feetBox,level)));
+      const meleeHit=slideHit||(this.invincible&&e.kind!=='crossing'&&!(e.kind==='shutters'&&e.state==='sealed')&&this.playerBox.intersectsBox(target));
+      // The swimmer's shoulders sit 1.53–1.65 m above the feet. Let the
+      // spin reach the same fish that can bite them. Both volumes follow
+      // a plunge, and neither changes crate reach or the airborne hull.
+      let body = hurt, spin = this.spinBox;
+      if (e.kind === 'skimmer' && this.swimming && !this.paddleboarding) {
+        body = SWIM_CONTACT.copy(hurt);
+        body.max.y = this.playerBox.min.y + this.swimImmersion + .12;
+        spin = SWIM_SPIN.copy(this.spinBox);
+        spin.max.y = body.max.y;
+      }
+      if (!feetFirst && (!meleeHit || e.spinKill) && this.spinning && spin.intersectsBox(target) &&
+          !(falling && canStomp && aboveEnemyLid(e, this.pos))&&(!boardFoe||canReachEnemy(e,spin,level))) {
         if (e.spinKill && e.mind?.blockedSpin !== this.debrisSpinToken) {
           // Spin PINGS the enemy away — it can smash crates it happens to hit.
           const fling = e.group.position.clone().sub(this.pos).setY(0);
@@ -22154,14 +22228,6 @@ export class Player {
         playEnemySound(e, 'guard', this.pos);
         puffs.burst('spark', PUFF_C.x, PUFF_C.y, PUFF_C.z, {count: 8, strength: 1});
       }
-      // The swimmer's feet are 1.53–1.65 m underwater. Reach the shoulders
-      // for surface fish without expanding the hull used on land or while
-      // diving below the fish. A water jump immediately uses the air hull.
-      let body = hurt;
-      if (e.kind === 'skimmer' && this.swimming && !this.paddleboarding) {
-        body = SWIM_CONTACT.copy(body);
-        body.max.y = this.playerBox.min.y + this.swimImmersion + .12;
-      }
       const bodyHit = enemyBodyHits(e,body) || (deadlyTop && e.touchHurt);
       const torsoHeight = this.crawling || this.sliding || this.isBailing ? 0 :
         (this.freeSkate ? 2 : 2.25) * this.hitboxHalf.y / CONST.playerHalf.y;
@@ -22178,7 +22244,6 @@ export class Player {
           // during conversion. A slam punches through unless it rescues a bail.
           const top = e.box.max.y;
           if (e.kind === 'press' && !this.slamActive) landPress(e);
-          else if (e.kind === 'heavy') landHeavy(e, this.debrisSpinToken);
           else if (level.killEnemy(e, undefined, this.debrisSpinToken, this.slamActive ? this.debrisSlamToken : undefined, "stomp"))
             this.scoreEnemy(e,'Bonk');
           if (rescueStomp || !this.slamActive) {
@@ -22193,6 +22258,23 @@ export class Player {
           // A travelling wave or extended weapon cannot be defeated by a
           // slide through empty space. Only the core accepts a counter.
           if (this.invincible || this.invulnTimer > 0) continue;
+          if (boardFoe) {
+            // Accept a last-tick dismount, jump or rail transfer. Consume
+            // every overlapping weapon but apply only one penalty. A bar at
+            // the wheels takes priority over a shove towards the edge.
+            const onRail=this.state==='grind';
+            if(!this.boardCombat||this.isBailing||e.mind.spent)continue;
+            if(groundBoardFoe?onRail:!onRail||!this.grindRail||this.grindRail!==level.enemyGrindRail)continue;
+            e.mind.spent=true;
+            e.attackBox?.makeEmpty();
+            e.signal?.hide();
+            if(!boardHit||e.kind==='roadblock')boardHit=e;
+            else if(boardHit.kind==='sideswipe'){
+              const delta=e.group.position.distanceToSquared(this.pos)-boardHit.group.position.distanceToSquared(this.pos);
+              if(delta<0||delta===0&&e.dir<boardHit.dir)boardHit=e;
+            }
+            continue;
+          }
           if (e.kind === 'shover') {
             // A harmless shove cannot mask another actor's one-tick hit.
             if(!e.mind.spent)push??=e;
@@ -22234,7 +22316,24 @@ export class Player {
       return;
     }
 
-    if(push)this.bumpedBack(push.group.position,shoveVelocity(push,level,this.playerBox,this.enemyBump));
+    if(push?.kind==='guard'){
+      // Keep ordinary hazards live and finish testing other enemies before
+      // applying the shove. An active glide must not erase it on the next tick.
+      this.endAirSpinGlide(false);
+      const impulse=guardShove(push,level,this.feetBox,this.enemyBump);
+      playEnemySound(push,'guard',this.pos);
+      push.mind.contactBox.clampPoint(this.feetBox.getCenter(PUFF_C),PUFF_C);
+      puffs.burst('spark',PUFF_C.x,PUFF_C.y,PUFF_C.z,{count:6,strength:.85});
+      this.bumpedBack(push.group.position,impulse,GUARD_LIFT);
+    }else if(push)this.bumpedBack(push.group.position,shoveVelocity(push,level,this.playerBox,this.enemyBump));
+    else if(boardHit){
+      if(boardHit.kind==='railRider'){
+        this.exitGrind(3.8,level);
+        // The extra 35 cm of crate reach must never clip a pit.
+        this.playerBox.copy(this.feetBox);
+      }
+      this.boardEnemyImpact(boardHit);
+    }
 
     // Chase-course boulders are fatal mass: temporary protection cannot stop them.
     for (const st of level.stones) {
@@ -27780,7 +27879,7 @@ export class Player {
       this.spinBox.copy(HANG_BOX).expandByVector(GRIP_TARGET.set(CONST.spinReach, 0, CONST.spinReach));
     }
     for (const e of level.enemies) {
-      if (e.alive && e.kind !== 'shover' && (enemyBodyHits(e, hurt) || enemyAttackHits(e, hurt, 0, undefined, level)))
+      if (e.alive && e.kind !== 'shover' && e.kind !== 'guard' && e.kind !== 'roadblock' && e.kind !== 'sideswipe' && e.kind !== 'railRider' && (enemyBodyHits(e, hurt) || enemyAttackHits(e, hurt, 0, undefined, level)))
         return e.group.position;
     }
     for (let i = level.projectiles.length - 1; i >= 0; i--) {
@@ -31194,9 +31293,38 @@ export class Player {
     return !!this.kiteStage?.end(drama.fatalKind!, drama.fatalSide, BAIL_TARGET, origin);
   }
 
-  /** On a first-steps course an enemy takes no try from him. It knocks him back the way he came, on his feet, and he can have
-   * another go. */
-  private bumpedBack(from: THREE.Vector3, shove?: THREE.Vector3): void {
+  /** Apply the single board contact selected in collide(). */
+  private boardEnemyImpact(e:Enemy):void {
+    this.endManual();
+    const obstacle=e.kind!=='sideswipe';
+    // Preserve the deck, the player's input, and the vertical arc. A wheel
+    // strike scrubs speed. The shoulder pushes across the existing heading
+    // and never adds speed to a downhill run.
+    if(obstacle) {
+      this.speed*=e.kind==='railRider'?.60:.36;
+    }else{
+      const k=e.axis??'x', speed=Math.abs(this.speed);
+      const v=this.enemyBump.copy(this.axisF).multiplyScalar(this.speed);
+      v[k]+=Math.sign(e.dir)*Math.min(10,Math.max(5,speed*.82));
+      this.speed=Math.min(speed,v.length());
+      if(v.lengthSq()>.01){
+        this.axisF.copy(v).normalize();
+        this.axisL.set(this.axisF.z,0,-this.axisF.x);
+      }
+    }
+    // Leave the wall rebound filter inactive so a corrective carve or
+    // brake can take effect on the very next frame.
+    this.softSkateImpactNormal.set(0,0,0);
+    this.softSkateImpactT=SOFT_SKATE_IMPACT_SECONDS;
+    this.softSkateImpactWood=false;
+    this.softSkateImpactSide=Math.sign(e.dir)||1;
+    this.bumps++;
+    sfx.play(obstacle?'skateHalt':'enemyArmour',.58,obstacle?.9:1.12);
+    this.emitSparks(10,0xffd166,1);
+  }
+
+  /** A gentle course or a shoving enemy gives the player another go on foot. */
+  private bumpedBack(from: THREE.Vector3, shove?: THREE.Vector3, lift:number=SHOVER.lift): void {
     const away = shove ?? this.enemyBump.subVectors(this.pos, from).setY(0);
     if (!shove) {
       if (away.lengthSq() < .01) away.copy(this.axisF).multiplyScalar(-Math.sign(this.speed || 1));
@@ -31217,7 +31345,7 @@ export class Player {
     this.freeSkate = this.airFromSkate = false; this.stepOff = true;
     this.speed = away.dot(this.axisF); this.slideAirLat = away.dot(this.axisL);
     this.walkVelocity.copy(away); this.walkIntent.set(0, 0, 0);
-    this.vVel = shove ? SHOVER.lift : 6; this.state = 'air'; this.grounded = false;
+    this.vVel = shove ? lift : 6; this.state = 'air'; this.grounded = false;
     this.airGrav = 'foot'; this.airMomentum = true; // (nothing he holds shortens it)
     this.clearCoyoteJumpWindow();
     if (!shove) { this.airJumpUsed = true; this.invulnTimer = .9; }
@@ -37051,7 +37179,8 @@ export class Player {
         this.state === 'dead' || this.state === 'gameover';
       const active = this.spinning && !reset;
       const bodyVisible = this.bodyGroup.visible;
-      const boardAttached = this.boardG?.visible ?? false;
+      // The paddle pose seats the rider and reveals the deck later this frame.
+      const boardAttached = this.paddleboarding || this.carryingPaddleboard || (this.boardG?.visible ?? false);
       const wasSculptureVisible = this.spinEffects.sculptureVisible;
       const groundedSkate = groundedSkateSpinEligible({
         active,
@@ -37075,7 +37204,7 @@ export class Player {
         // rider reappears facing travel, even on an early release.
         this.glideDrawYaw = 0;
       } else if (wasSculptureVisible && !reset && !boardAttached && !this.freeSkate &&
-          (this.state === 'ride' || this.state === 'air' && !this.airFromSkate)) {
+          (this.swimming || this.state === 'ride' || this.state === 'air' && !this.airFromSkate)) {
         // Visibility already resets the body root. Hold its joints on the
         // reveal too, or a fractional frame can pull the gloves and feet
         // a metre from a hidden spin pose into the running or airborne pose.
@@ -38273,7 +38402,7 @@ export class Player {
     if (skateContactOwned || this.ladderSpot || this.reachRecovery.active || this.ladderGrip || this.ladderCrossing || this.ladderPush || lineHeld)
       this.characterProportionLayer.refreshHeadPlacement();
     if (!this.playerAnimationBridge.previewActive) {
-      if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup);
+      if (paddlePose) this.paddlePose?.apply(this.paddle, this.bodyGroup, this.spinAngle);
       else if (this.paddle.exit === 'drop' && tightropeActive) this.paddlePose?.applyRailDrop(this.paddle);
     }
     // (going up a ledge: what is kept out of it is kept out of it in the pose as it will be drawn)

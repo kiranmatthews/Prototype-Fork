@@ -2,187 +2,238 @@
 import assert from 'node:assert/strict';
 import { makeInput, withSkateRuntime } from '../jungle-cup-harness.mjs';
 
-const data={v:1,name:'Burst fire',spawn:[0,.1,10],killY:-12,components:[
-  {t:'platform',p:[0,-.5,0],s:[50,1,64]},
+const data={v:1,name:'Laser beam',spawn:[0,.1,10],killY:-12,components:[
+  {t:'platform',p:[0,-.5,0],s:[160,1,96]},
   {t:'enemy',foe:'burst',p:[0,0,0]},
-  {t:'gate',p:[0,0,-28]},
+  {t:'enemy',foe:'burst',p:[50,0,0],yaw:180,omni:true},
+  {t:'platform',p:[-50,1,0],s:[2,2,2]},
+  {t:'enemy',foe:'burst',p:[-50,2,0],yaw:90},
+  {t:'gate',p:[0,0,-42]},
 ]};
 await withSkateRuntime(async({level,player:p,step,CONST,THREE:T,server})=>{
-  const [e]=level.enemies, j=e.visual.joints, dt=CONST.fixedStep;
-  const mesh=e.group.getObjectByName('Proxy'), triangles=mesh.geometry.index.count/3;
-  const at=new T.Vector3(), forward=new T.Vector3(), bounds=new T.Box3();
-  const near=(a,b,label='')=>assert.ok(Math.abs(a-b)<1e-6,label+' '+a+' vs '+b);
+  const {enemyAttackHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
+  const [post,omni,high]=level.enemies, j=post.visual.joints, dt=CONST.fixedStep;
+  const mesh=post.group.getObjectByName('Proxy'), triangles=mesh.geometry.index.count/3;
+  const at=new T.Vector3(), forward=new T.Vector3(), right=new T.Vector3(), size=new T.Vector3();
+  const bounds=new T.Box3(), origin=new T.Vector3();
+  const near=(a,b,label='')=>assert.ok(Math.abs(a-b)<1e-5,label+' '+a+' vs '+b);
   const tick=(n=1)=>{
     for(let i=0;i<n;i++){
-      level.time+=dt;
-      level.updateEnemies(dt);level.updateProjectiles(dt);
+      level.time+=dt;level.updateEnemies(dt);level.updateProjectiles(dt);
+      assert.equal(level.projectiles.length,0,'a laser cannot spawn a shot');
     }
   };
   const reset=(x=0,y=0,z=10,hard=true)=>{
-    p.respawn(level,hard);level.enemyTargetLive=true;
+    p.rawInput=makeInput();p.respawn(level,hard);level.enemyTargetLive=true;
     level.playerPos.set(x,y,z);
-    assert.ok(e.alive&&e.state==='track'&&!e.mind.locked&&!e.mind.volley&&!e.mind.pathPhase);
-    assert.ok(!level.projectiles.length&&!e.signal.visible);
+    for(const e of level.enemies){
+      assert.ok(e.alive&&e.state==='track'&&!e.mind.locked&&!e.mind.volley&&!e.mind.pathPhase);
+      assert.ok(!e.signal.visible&&(!e.attackBox||e.attackBox.isEmpty()));
+    }
   };
-  const origin=()=>j.Muzzle.getWorldPosition(new T.Vector3());
   const wall=z=>new T.Box3(new T.Vector3(-1,0,z),new T.Vector3(1,2,z+.012));
+  function probe(e,depth,offset=0,up=0,half=.0001){
+    const m=e.mind,d=m.velocity;
+    right.set(d.z,0,-d.x).normalize();
+    at.copy(m.origin).addScaledVector(d,depth).addScaledVector(right,offset);
+    at.y+=up;
+    bounds.setFromCenterAndSize(at,size.setScalar(2*half));
+    return enemyAttackHits(e,bounds,0,origin,level);
+  }
+  // Inspect the actual uploaded triangles through the whole wrist stroke.
+  // The warning, contact and illuminated core span the same pitched line.
+  function checkLine(e){
+    const m=e.mind, socket=e.visual.joints.Muzzle;
+    near(socket.getWorldPosition(at).distanceTo(m.origin),0,'socket');
+    near(socket.getWorldDirection(forward).distanceTo(m.velocity),0,'bearing');
+    const signal=e.signal.mesh,{attributes:{position},drawRange}=signal.geometry;
+    near(signal.position.distanceTo(m.origin),0,'light starts at socket');
+    assert.ok(drawRange.count>0&&drawRange.count<=position.count);
+    let start=Infinity,end=-Infinity;
+    for(let i=0;i<drawRange.count;i++){
+      const z=at.fromBufferAttribute(position,i).dot(forward);
+      start=Math.min(start,z);end=Math.max(end,z);
+      assert.ok(at.length()<=signal.geometry.boundingSphere.radius);
+    }
+    near(start,0,'first vertex');near(end,m.origin.distanceTo(m.target),'last vertex');
+  }
   assert.ok(triangles<30000);
-
-  // Count actual exposed crowns against the skinned sleeve faces, including
-  // any inherited drum rotation, axial stroke or non-uniform scale.
-  const ids=mesh.geometry.attributes.skinIndex, bones=mesh.skeleton.bones;
-  function rounds(){
-    e.group.updateMatrixWorld(true);
-    j.Muzzle.getWorldDirection(forward);
-    const depth=new Array(bones.length).fill(-Infinity);
-    for(let i=0;i<ids.count;i++){
-      const id=ids.getX(i);
-      const z=mesh.getVertexPosition(i,at).applyMatrix4(mesh.matrixWorld).dot(forward);
-      depth[id]=Math.max(depth[id],z);
-    }
-    const front=name=>depth[bones.indexOf(j[name])];
-    return [1,2,3].map(i=>front('Round'+i)>front('Chamber'+i)).map(Number).join('');
-  }
   reset();
-  assert.equal(rounds(),'111');
-  let line,aim,socket;
-  for(let n=1;n<=226;n++){
+  let ray,mark;
+  for(let n=1;n<=244;n++){
     tick();
-    e.group.updateMatrixWorld(true);
+    post.group.updateMatrixWorld(true);
     bounds.setFromObject(mesh,true);
-    near(bounds.min.y,0,'planted');near(bounds.max.y,e.box.max.y,'stomp plane');
-    assert.ok(e.spinKill&&e.stompKill&&e.meleeKill&&e.slamKill&&e.touchHurt&&!e.spinRecoil);
-    assert.equal(e.signal.visible,n>=78&&n<142);
+    near(bounds.min.y,0,'planted');near(bounds.max.y,post.box.max.y,'stomp plane');
+    assert.ok(post.spinKill&&post.stompKill&&post.meleeKill&&post.slamKill&&post.touchHurt);
+    const live=n>=134&&n<170;
+    assert.equal(post.state,n<78||n===244?'track':n<134?'charge':live?'fire':'cooldown','tick '+n);
+    assert.equal(post.signal.visible,n>=78&&n<170);
+    assert.equal(post.mind.locked,n>=98&&n<170);
     if(n===98){
-      line=e.mind.velocity.clone();aim=e.mind.target.clone();
-      assert.ok(e.mind.locked&&origin().z<.63);near(j.Drum.rotation.z,0,'chamber aligned');
+      ray=post.mind.velocity.clone();mark=post.mind.target.clone();
+      assert.ok(j.Leaf0.position.y<.19,'iris failed to close');
     }
-    if(n>=98&&n<152)assert.ok(e.mind.locked&&e.mind.target.equals(aim));
-    if(n>=112&&n<152){
-      const i=Math.floor((n-112)/15), age=(n-112)%15;
-      assert.equal(e.mind.pathPhase,i+1);
-      assert.equal(level.projectiles.length,i+1);
-      if(!age){
-        const shot=level.projectiles[i];
-        socket??=origin();
-        near(shot.previous.distanceTo(socket),0,'launch from fixed socket');
-        near(shot.vel.distanceTo(line.clone().multiplyScalar(10.5)),0,'fixed velocity');
-        near(j.Muzzle.getWorldDirection(forward).distanceTo(line),0,'barrel');
-        near(j.Drum.rotation.z,-i*2*Math.PI/3,'next chamber');
-        near(j.Flash.scale.x,1,'release flash');
-      }
-      if(age===2)assert.ok(origin().z<socket.z-.11,'missing kick');
-      if(age===6){
-        assert.ok(origin().z>socket.z+.05,'missing return');
-        assert.equal(rounds(),['011','001','000'][i]);
-      }
-      if(age===10)near(origin().distanceTo(socket),0,'settle before next shot');
+    if(post.signal.visible)checkLine(post);
+    if(post.mind.locked){
+      assert.ok(post.mind.target.equals(mark)&&post.mind.velocity.equals(ray));
+      near(post.mind.pathPhase,32,'reach');
     }
-    if([111,112,126,127,142,153].includes(n)){
-      const before=origin(), loaded=rounds(), count=level.projectiles.length;
+    assert.equal(probe(post,9),live,'continuous damage on tick '+n);
+    if(live){
+      assert.ok(j.Leaf0.position.y>.30,'iris obstructs lens');
+      assert.ok(probe(post,9,.139)&&!probe(post,9,.141));
+      assert.ok(probe(post,9,0,.139)&&!probe(post,9,0,.141));
+      assert.ok(!probe(post,9,.12,.12),'square corner');
+      assert.ok(!probe(post,-.01)&&!probe(post,post.mind.origin.distanceTo(mark)+.01),'beyond end caps');
+      assert.ok(probe(post,9,.539,0,.4)&&!probe(post,9,.541,0,.4),'player edge');
+    }
+    if([90,98,133,134,137,169,170].includes(n)){
+      const before=j.Muzzle.getWorldPosition(at).clone(), warning=post.mind.warning;
       level.updateEnemies(0);
-      near(origin().distanceTo(before),0,'paused socket');
-      assert.equal(rounds(),loaded);assert.equal(level.projectiles.length,count);
+      near(j.Muzzle.getWorldPosition(at).distanceTo(before),0,'paused socket');
+      near(post.mind.warning,warning,'paused warning');
+      assert.equal(probe(post,9),live);
     }
-    if(n===152)assert.equal(rounds(),'000');
-    if(n===179)assert.equal(rounds(),'100');
-    if(n===190)assert.equal(rounds(),'110');
-    if(n===201)assert.equal(rounds(),'111');
+    if(n===134)near(j.Barrel.scale.z,.735/.62);
+    if(n===137)assert.ok(j.Barrel.scale.z<1.10,'missing compression');
+    if(n===142)assert.ok(j.Barrel.scale.z>1.20,'missing rebound');
   }
-  assert.equal(e.state,'track');near(j.Barrel.scale.z,1);
+  near(j.Barrel.scale.z,1);near(j.LeftBrace.scale.x,1);
+  tick(134);assert.equal(post.state,'fire','default repeat');
 
-  // The target can change height and cross the lane after commitment.
-  for(const [x,y,z] of [[-6,2,-10],[9,1,3],[7,0,-9]]){
+  // The standard post cannot swivel into its blind half. The side post
+  // still pitches down from its plinth and the all-around post can face
+  // directly away from its authored heading.
+  for(const [e,x,z] of [[post,0,-10],[high,-60,0]]){
+    reset(x,0,z);tick(170);
+    assert.ok(e.state==='track'&&!e.signal.visible);
+  }
+  assert.ok(omni.omni&&!post.omni&&omni.visual.joints.Azimuth.scale.x>j.Azimuth.scale.x);
+  for(const [e,x,y,z] of [[post,9,2,9],[high,-39,0,1],[omni,50,0,12],[omni,42,1,-8],[omni,58,2,-5],[omni,59,0,5]]){
     reset(x,y,z);tick(98);
-    const mark=e.mind.target.clone(), ray=e.mind.velocity.clone();
-    level.playerPos.add(new T.Vector3(1.7,1,-1.8));
-    let first;
-    for(const gap of [14,15,15]){
-      tick(gap);
-      const shot=level.projectiles.at(-1);
-      first??=origin();
-      assert.ok(e.mind.target.equals(mark));
-      near(shot.previous.distanceTo(first),0,'oblique socket');
-      near(shot.vel.clone().normalize().distanceTo(ray),0,'oblique bearing');
-      near(j.Muzzle.getWorldDirection(forward).distanceTo(ray),0,'oblique bore');
-    }
-    assert.equal(level.projectiles.length,3);
+    assert.ok(e.mind.locked);
+    const {mind:m}=e,line=m.velocity.clone(), end=m.target.clone();
+    level.playerPos.add(new T.Vector3(1.8,1.4,-1.5));tick(36);
+    assert.equal(e.state,'fire');checkLine(e);
+    assert.ok(line.equals(m.velocity)&&end.equals(m.target));
+    assert.ok(probe(e,7,.13)&&!probe(e,7,.16),'oblique edge');
+    assert.ok(probe(e,7)&&origin.distanceTo(at)<.001,'contact location');
+    if(e===high)assert.ok(m.target.y>0&&m.target.y<.15,'deck clips downward shot');
   }
 
-  // Cover consumes its slot without recoil, flash, sound or a deferred shot.
-  const {sfx}=await server.ssrLoadModule('/src/audio.ts'), play=sfx.play;
+  // Cover tests the entire profile. Walls can appear before lock, during
+  // the hold, at ignition, inside the muzzle or mid-beam. A broken wall
+  // cannot expose an unmarked part of the line on the next tick.
+  const {sfx}=await server.ssrLoadModule('/src/audio.ts'),play=sfx.play;
   let sounds=0;
   sfx.play=name=>{if(name==='enemySentryFire')sounds++;};
   try{
-    for(const z of [.4,1.8]){
-      reset();sounds=0;tick(126);
-      level.walls.push(wall(z));tick();level.walls.pop();
-      assert.equal(e.mind.pathPhase,2);assert.equal(e.mind.volley,1);
-      for(let n=127;n<142;n++){
-        near(origin().distanceTo(socket),0,'phantom recoil');
-        assert.ok(j.Flash.scale.x<.5);
-        assert.equal(level.projectiles.length,1);assert.equal(sounds,1);
-        if(n===134)assert.equal(rounds(),'001');
-        tick();
-      }
-      assert.equal(sounds,2);assert.equal(level.projectiles.length,2);
-      near(level.projectiles[1].previous.distanceTo(socket),0);
-      tick(2);assert.ok(origin().z<socket.z-.11);
+    reset();tick(170);assert.equal(sounds,1);
+    for(const z of [.4,4]){
+      reset();sounds=0;level.walls.push(wall(z));tick(150);
+      assert.equal(post.state,'track');level.walls.pop();
+      tick(8);assert.equal(post.state,'charge');
+      level.walls.push(wall(z));tick(25);level.walls.pop();
+      assert.equal(post.state,'cooldown');assert.equal(sounds,0);
+      tick(26);near(j.Barrel.scale.z,1,'aborted charge settled');
     }
-    reset();sounds=0;tick(111);level.walls.push(wall(2));tick();level.walls.pop();
-    assert.equal(e.state,'cooldown');assert.equal(sounds,0);
-    tick(30);assert.equal(rounds(),'111');near(j.Barrel.scale.z,1);
-    for(const z of [-7,4]){
-      reset();sounds=0;tick(112);level.playerPos.z=z;tick();level.playerPos.z=10;tick(39);
-      assert.equal(sounds,1);assert.equal(level.projectiles.length,1);
-      assert.equal(e.state,'cooldown');assert.equal(rounds(),'000');
+    reset();sounds=0;tick(133);
+    level.walls.push(wall(.4));tick();level.walls.pop();
+    assert.ok(!post.signal.visible&&!post.mind.locked&&!sounds);
+    for(const n of [99,133,147]){
+      reset();tick(n);
+      level.walls.push(wall(4));tick();
+      assert.ok(post.signal.visible);checkLine(post);
+      assert.ok(post.mind.target.z<=4&&post.mind.target.z>3.99);
+      level.walls.pop();tick(Math.max(1,149-n));
+      assert.ok(probe(post,2)&&!probe(post,4));
+      assert.ok(post.mind.target.z<=4);
+      level.walls.push(wall(.3));tick();level.walls.pop();
+      assert.ok(!post.signal.visible&&post.attackBox.isEmpty());
     }
   }finally{sfx.play=play;}
+  reset(8,0,8);tick(140);
+  const screen=wall(4);screen.min.x=3;screen.max.x=5;level.walls.push(screen);
+  level.refreshJetCover(post);
+  near(post.mind.target.z+.14*Math.SQRT1_2,4,'angled face contact');
+  assert.ok(probe(post,2)&&!probe(post,6));
+  checkLine(post);level.walls.pop();
+  reset();tick(140);
+  const face=new T.Mesh(new T.BoxGeometry(1,1.5,.2),new T.MeshBasicMaterial());
+  face.position.set(0,.75,3);face.updateMatrixWorld();
+  level.groundMeshes.push(face);tick();level.groundMeshes.pop();
+  assert.ok(post.mind.target.z>2.89&&post.mind.target.z<=2.90);checkLine(post);
+  face.geometry.dispose();face.material.dispose();
 
-  // From rest on the centreline, a 24-tick sidestep stops just inside
-  // the .72 m edge. One tick longer clears all three. Spin cannot parry.
-  for(const [side,held] of [[-1,24],[-1,25],[1,25],[0,0]]){
-    reset();const input=makeInput();
-    for(let n=1;n<=202;n++){
-      input.moveX=n>102&&n<=102+held?side:0;
-      input.spinPressed=input.spinHeld=!side&&n===154;
+  // A falling crate settles after the enemy step. Its near side trims
+  // the very same frame of light and contact before the next player step.
+  reset();tick(140);
+  const crate={alive:true,box:new T.Box3(),mesh:new T.Group(),fallVel:6};
+  crate.mesh.userData.groundBaseY=0;crate.mesh.position.set(0,1.51,3);
+  crate.box.setFromCenterAndSize(crate.mesh.position,size.setScalar(.96));
+  level.crates.push(crate);level.update(dt);
+  assert.ok(post.mind.target.z>2.51&&post.mind.target.z<2.53,'falling crate');
+  assert.ok(probe(post,1)&&!probe(post,3));checkLine(post);
+  level.crates.pop();
+  reset();tick(140);reset(0,0,10,false);tick(110);
+  assert.ok(!probe(post,9),'soft reset');
+  level.playerPos.z=4.5;tick();
+  assert.ok(!post.signal.visible&&post.state==='cooldown','close before release');
+
+  // Exercise actual movement, rear hits and a late crossing. A spin can
+  // defeat the post, but cannot parry its light in the middle of the lane.
+  for(const action of ['idle','spin','rear','left','right']){
+    const x=action==='rear'?50:0;
+    reset(x);p.pos.x=p.prevPos.x=x;
+    const input=makeInput();
+    let death=0;
+    for(let n=1;n<=180;n++){
+      input.moveX=n>105&&n<134?(action==='left'?-1:action==='right'?1:0):0;
+      input.spinPressed=input.spinHeld=action==='spin'&&n===130;
       step(input);
-      if(p.state==='dead')break;
+      if(p.state==='dead'){death=n;break;}
     }
-    assert.equal(p.state==='dead',held<25,'controller '+side+' '+held+' at '+p.pos.toArray());
+    assert.equal(death,action==='left'||action==='right'?0:135,'controller '+action);
   }
-  reset();tick(130);const old=level.projectiles.slice();
-  reset(0,0,10,false);assert.ok(old.every(pr=>!pr.mesh.parent));
-  tick(111);assert.ok(!level.projectiles.length);tick(16);
+  for(const n of [154,169,170]){
+    reset();tick(120);level.playerPos.x=2;tick(n-120);
+    p.pos.set(0,0,10);p.prevPos.copy(p.pos);p.collide(level);
+    assert.equal(p.state==='dead',n<170,'cross back '+n);
+  }
+  reset();tick(140);
   p.pos.set(0,0,1.4);p.prevPos.copy(p.pos);p.spinTimer=.2;p.collide(level);
-  assert.ok(!e.alive&&!level.projectiles.length&&p.points===CONST.ptsEnemy,'body counter');
+  assert.ok(!post.alive&&post.attackBox.isEmpty()&&!post.signal.visible&&p.points===CONST.ptsEnemy,'body counter');
 
-  // Reproduce the wharf sight lines on this flat deck using source placements.
+  // Mirror both wharf lessons including their actual start, wake, post,
+  // heading and cover. An uninterrupted run down the middle is caught.
   const {ENEMY_LAB_LEVEL:lab,LAB_APPROACHES}=await server.ssrLoadModule('/src/levels/enemy-lab.ts');
-  const {CRATE_SIZE:size}=await server.ssrLoadModule('/src/crateDimensions.ts');
-  const {enemyProjectileHits}=await server.ssrLoadModule('/src/enemies/combat.ts');
-  const gun=lab.components.find(c=>c.foe==='burst');
-  const cover=lab.components.find(c=>c.t==='crate'&&c.grp===gun.grp);
-  const start=LAB_APPROACHES.find(a=>a.kind==='burst');
-  const box=new T.Box3().setFromCenterAndSize(new T.Vector3(cover.p[0],size/2,cover.p[2]-gun.p[2]),
-    new T.Vector3(size,size,size));
-  e.headStart=gun.phase;e.wake=gun.wake;e.homePosition.x=gun.p[0];
-  for(const x of [start.x,-3,cover.p[0]]){
-    reset();const shots=[];let hit=0;
-    level.crates.push({alive:true,box});
-    try{
-      for(let n=1;n<=110;n++){
-        const z=-start.distance-gun.p[2]-n*9*dt;
-        level.playerPos.set(x,0,z);tick();
-        if(e.mind.volley>shots.length)shots.push(n);
-        bounds.min.set(x-.4,.06,z-.4);bounds.max.set(x+.4,.86,z+.4);
-        if(!hit&&level.projectiles.some(ball=>enemyProjectileHits(bounds,ball)))hit=n;
-      }
-    }finally{level.crates.pop();}
-    if(x===start.x){assert.deepEqual(shots,[38,53,68]);assert.equal(hit,66);}
-    else if(x===cover.p[0])assert.deepEqual(shots,[]);
-    else assert.ok(!hit&&shots.length===3,'outside lane');
+  const {CRATE_SIZE:r}=await server.ssrLoadModule('/src/crateDimensions.ts');
+  for(const [e,lesson] of [[post,'burst'],[omni,'laser360']]){
+    const gun=lab.components.find(c=>c.foe==='burst'&&!!c.omni===!!e.omni);
+    const cover=lab.components.find(c=>c.t==='crate'&&c.grp===gun.grp);
+    const start=LAB_APPROACHES.find(a=>a.kind===lesson);
+    const box=new T.Box3().setFromCenterAndSize(new T.Vector3(cover.p[0],r/2,cover.p[2]-gun.p[2]),size.setScalar(r));
+    assert.equal(gun.yaw??0,e.omni?180:0);
+    e.headStart=gun.phase;e.wake=gun.wake;e.homePosition.x=gun.p[0];
+    for(const x of [start.x,-3,cover.p[0]]){
+      reset();let hit=0,fire=0;
+      level.crates.push({alive:true,box});
+      try{
+        for(let n=1;n<=110;n++){
+          const z=-start.distance-gun.p[2]-n*9*dt;
+          level.playerPos.set(x,0,z);tick();
+          if(!fire&&e.state==='fire')fire=n;
+          bounds.min.set(x-.4,.06,z-.4);bounds.max.set(x+.4,.86,z+.4);
+          if(!hit&&enemyAttackHits(e,bounds,0,origin,level))hit=n;
+        }
+      }finally{level.crates.pop();}
+      if(x===start.x)assert.ok(fire>0&&hit===fire,lesson+' centre '+[fire,hit]);
+      else if(x===cover.p[0])assert.equal(fire,0,lesson+' cover');
+      else assert.ok(!hit&&fire,lesson+' outside');
+    }
+    e.homePosition.x=e===post?0:50;e.wake=e.headStart=undefined;
   }
-  console.log('PASS burst, '+triangles+' triangles, ticks 112/127/142, dry slots, locked ray, '+
-    'recoil, reload, spin, sidesteps, soft reset, 9 m/s wharf centre, cover and bypass');
+  console.log('PASS laser beam, '+triangles+' triangles, 36 live frames, no projectiles, pitched contact, '+
+    'cover, spin, both wharf lessons, rear hits, sidesteps, late crossing and reset');
 },{levelEntry:{id:'check-burst',name:data.name,data}});

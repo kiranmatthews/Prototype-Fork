@@ -32,34 +32,37 @@ async function capture(dir){
    const {ENEMY_KINDS}=await mod('types');
    const {ENEMY_ROSTER,BOARD_OPPONENTS}=await mod('catalog');
    const {deflectSpin}=await mod('combat');
-   const {landHeavy}=await mod('heavy');
+   const {sampleCarrierPose}=await mod('carrierVisual');
    const {landPress}=await mod('press');
    const {createRig}=await mod('rig');
    const dt=CONST.fixedStep;
-   const distances={sentry:6,burst:6,mortar:7,disc:10,seeker:10,nest:6,runner:2.65,pounce:4.5,intercept:3.2, hunter:6,
-     crossing:0,jet:4,antiAir:0,pursuer:3.5,orbit:0,dropper:1.2,ram:6,swoop:4.5,grindosaurus:4,cable:3,clamps:2.6,duelist:1.4,heavy:1.8,skimmer:3};
+   const distances={sentry:6,burst:6,mortar:7,disc:10,seeker:10,nest:6,runner:2.65,pounce:4.5,intercept:3.2, striker:6,
+     crossing:0,jet:4,antiAir:0,sideswipe:21,roadblock:22,railRider:22,orbit:0,dropper:1.2,swoop:4.5,grindosaurus:4,cable:3,duelist:1.4,skimmer:3};
    // Match the inspection floor. Move the probe to elicit specific reactions.
-   const duration={heavy:335,pursuer:290,orbit:295,runner:362,sweeper:320,jet:333,ram:330,grindosaurus:365,intercept:285};
+   const duration={sideswipe:280,roadblock:280,orbit:295,runner:362,sweeper:320,jet:333,grindosaurus:365,intercept:285};
    const local=b=>[...b.position.toArray(),...b.quaternion.toArray(),...b.scale.toArray()];
    for(const kind of [...ENEMY_KINDS,'grindosaurus']){
-    const role=ENEMY_ROSTER[kind]||BOARD_OPPONENTS[kind],aqua=kind==='skimmer'||kind==='leaper';
+    const role=ENEMY_ROSTER[kind]||BOARD_OPPONENTS[kind],aqua=kind==='skimmer';
     const rail=kind==='grindosaurus';
     const world=new T.Scene();
     const level=new Level(world,{id:'enemy-test',name:'Inspection',data:{
       v:1,name:'Inspection',spawn:[0,.1,8],killY:-18,components:[
         {t:'platform',p:[0,aqua?-3.3:-.5,0],s:[42,1,64]},
+        ...(kind==='railRider'?[{t:'rail',p:[0,.8,5],len:40}]:[]),
         rail?{t:'grindosaurus',p:[0,0,0],range:role.range,speed:role.speed,coverage:.65}:
-        {t:'enemy',foe:kind,p:[0,kind==='leaper'?2.6:0,0],amp:kind==='leaper'?2.6:undefined,
-          range:role.range,speed:role.speed,aloft:kind==='skimmer',yaw:kind==='runner'?90:0},
+        {t:'enemy',foe:kind,p:[kind==='sideswipe'?2.6:0,kind==='railRider'?.8:0,0],
+          range:role.range,speed:role.speed,aloft:kind==='skimmer',yaw:kind==='runner'?90:kind==='sideswipe'?180:0},
         {t:'gate',p:[0,0,-17]},
       ],
     }});
     const bind=createRig(kind);
-    const e=level.enemies[0]??level.grindosauri[0],b=e.visual.skeleton.bones;
-    const top=e.visual.group, bearing=e.visual.body, mesh=top.getObjectByName('Proxy');
+    const e=level.enemies[0]??level.grindosauri[0];
+    const visual=kind==='carrier'?bind:e.visual,b=visual.skeleton.bones;
+    const top=visual.group, bearing=visual.body, mesh=top.getObjectByName('Proxy');
     assert.equal(mesh.parent,bearing);
     const nodes=[top,bearing,...b],rest=[bind.group,bind.body,...bind.skeleton.bones];
     assert.deepEqual(nodes.map(o=>o.name),rest.map(o=>o.name));
+    const neutral=rest.map(local);
     const frameCount=duration[kind]??240;
     // Keep the world-space probes independent of the Blender action.
     const frames=[],keys=[],probes=[];
@@ -73,14 +76,26 @@ async function capture(dir){
         level.playerPos.y=Math.max(0,t<up?t*(TUNING.jumpVelocity-.5*TUNING.riseGravity*t):
           .5*TUNING.jumpVelocity*up-.5*TUNING.fallGravity*(t-up)**2);
       }
-      if(kind==='pursuer')level.playerPos.z=Math.max(-25,3.5-Math.max(0,i-10)*TUNING.walkSpeed*dt);
-      if(kind==='hunter'&&i>116)level.playerPos.x=3.75;
+      if(kind==='roadblock'||kind==='sideswipe'||kind==='railRider'){
+        level.enemyTargetBoard=i>=10;
+        if(kind==='railRider'){
+          level.playerPos.y=.8;
+          level.enemyGrindRail=i>=10?level.rails[0]:null;
+        }
+        level.enemyBoardVelocity.set(0,0,level.enemyTargetBoard?-14:0);
+        level.playerPos.z=Math.max(-25,distances[kind]-Math.max(0,i-10)*14*dt);
+      }
+      if(kind==='guard'){
+        level.playerPos.x=i<48?2:i<120?-2:0;
+        if(i===155){deflectSpin(e,{});keys.push([i+1,'Shield contact']);}
+      }
+      if(kind==='striker'&&i>116)level.playerPos.x=3.75;
       if(i===40&&(kind==='stompOnly'||kind==='duelist')&&e.spinRecoil)deflectSpin(e,{});
-      if(kind==='heavy'&&i===100)landHeavy(e,{});
       if(kind==='press'&&(i===58||i===158))landPress(e);
       if(kind==='grindosaurus'&&i>=58&&i<138){e.loadRail();if(!marked){keys.push([i+1,'Rail load']);marked=true;}}
       level.update(dt);
       world.updateMatrixWorld(true);
+      if(kind==='carrier')sampleCarrierPose(bind,e.visual);
       const row=nodes.map(local);
       assert.ok(row.flat().every(Number.isFinite),kind+' on frame '+i);
       frames.push(row);
@@ -97,7 +112,7 @@ async function capture(dir){
     }
     assert.ok(keys.length>1||['grunt','spiker','slider','turtle','airlane','orbit'].includes(kind),kind+' never left '+state);
     console.log(kind,keys.map(([f,s])=>s+'@'+f).join(' '));
-    writeFileSync(join(dir,kind+'.json'),JSON.stringify({kind,state:keys,bind:rest.map(local),names:rest.map(o=>o.name),frames,probes},
+    writeFileSync(join(dir,kind+'.json'),JSON.stringify({kind,state:keys,bind:neutral,names:rest.map(o=>o.name),frames,probes},
       (key,v)=>typeof v==='number'?+v.toFixed(8):v));
     bind.mesh.geometry.dispose();bind.mesh.material.dispose();bind.skeleton.dispose();
     level.dispose();

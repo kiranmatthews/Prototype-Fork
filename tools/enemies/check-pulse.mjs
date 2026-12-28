@@ -54,7 +54,7 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
   reset();mark(e,2);
   for(let age=0;age<=180;age++){
     tick();
-    const brace=age<48||age===180,wave=age>=48&&age<=93;
+    const brace=age<48||age===180,wave=age>=48&&age<=75;
     assert.equal(e.state,brace?'brace':wave?'wave':age===179?'idle':'recover','tick '+age);
     near(e.mind.warning,age<48?age/48:0);
     assert.ok(!e.touchHurt&&e.group.position.equals(e.homePosition)&&e.group.scale.equals(size.setScalar(1)));
@@ -80,20 +80,24 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
         min=Math.min(min,r);max=Math.max(max,r);high=Math.max(high,v.getY(i));
       }
       near(max,wave?e.mind.radius:PULSE.radius,'outer warning');
-      if(wave){near(min,e.mind.radius-PULSE.band,'trailing edge');near(high,PULSE.height);}
+      if(wave){near(min,0,'filled all the way to the centre');near(high,PULSE.height);}
     }
     if(wave){
       const r=e.mind.radius;
-      near(r,.94+(age-48)*.08,'crest');
-      assert.ok(!hit(e,0)&&hit(e,r-.1)&&!hit(e,r-.1,0,.321));
+      near(r,.94+(age-48)*3.6/27,'crest');
+      assert.ok(hit(e,0)&&hit(e,r-.1)&&!hit(e,r-.1,0,.321));
       near(origin.y,PULSE.height*.5);
-      assert.ok(!hit(e,r-PULSE.band-.401)&&hit(e,r-PULSE.band-.399));
+      for(const fraction of [0,.1,.25,.5,.75,1]){
+        assert.ok(hit(e,r*fraction)&&hit(e,-r*fraction),'entire radius is live');
+        assert.ok(!hit(e,r*fraction,0,PULSE.height+.001),'jump clears the whole surface');
+      }
+      assert.ok(!hit(e,r+.401)&&hit(e,r+.399));
       for(const side of [-1,1]){
         const clear=(r+.401)*Math.SQRT1_2,clip=(r+.399)*Math.SQRT1_2;
         assert.ok(!hit(e,clear,side*clear)&&hit(e,clip,side*clip),'diagonal graze');
       }
     }else assert.ok(!e.mind.radius&&(!e.attackBox||e.attackBox.isEmpty()));
-    if([0,47,48,65,93,94].includes(age)){
+    if([0,47,48,65,75,76].includes(age)){
       const box=e.box.clone(),r=e.mind.radius,foot=j.FrontShoe.position.y;
       level.updateEnemies(0);
       assert.ok(e.box.equals(box));near(e.mind.radius,r);near(j.FrontShoe.position.y,foot);
@@ -106,7 +110,7 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
   const wall=new T.Box3(new T.Vector3(-2,0,1.05),new T.Vector3(2,2,1.15));
   reset();mark(e,3);level.walls.push(wall);tick(60);
   assert.equal(e.state,'idle');level.walls.pop();tick(6);assert.equal(e.state,'brace');
-  mark(e,-9);tick(69);assert.equal(e.state,'wave');assert.ok(hit(e,3));
+  mark(e,-9);tick(63);assert.equal(e.state,'wave');assert.ok(hit(e,3));
   wall.max.y=.22;
   level.walls.push(wall);assert.ok(!hit(e,3)&&hit(e,-3));
   level.updateEnemies(0);assert.ok(front(e)<1.3,'no wave drawn through cover');
@@ -122,7 +126,7 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
   level.enemyTargetLive=true;mark(e,2,0,3);tick(60);assert.equal(e.state,'idle');
   reset();mark(upper,-2);tick(58);
   assert.ok(!hit(upper,1.5)&&hit(upper,-1.5),'no strike over open air');
-  tick(14);assert.ok(!hit(upper,2.7)&&hit(upper,-2.7),'no strike across a break');
+  tick(9);assert.ok(!hit(upper,2.7)&&hit(upper,-2.7),'no strike across a break');
 
   assert.ok(front(upper)<1.55,'no wave drawn beyond a break');
 
@@ -136,17 +140,17 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
       mark(e,z,side);tick();
       if(hit(e,z,side)){hitAt=d;break;}
     }
-    assert.ok(speed===23?hitAt===0:hitAt>2&&hitAt<3.6,'approach '+[speed,x,sign,hitAt]);
+    assert.ok(speed===23?hitAt===0:hitAt>2&&hitAt<4.1,'approach '+[speed,x,sign,hitAt]);
   }
-  for(const age of [22,48,93,109]){
+  for(const age of [22,48,75,109]){
     reset();mark(e,2);tick(age+1);
     level.activateBonusCheckpoint(point.set(0,.1,14),0,0,0);reset(false);
   }
   // A spin or slide cannot erase a passing crest. A counter on the core
   // before the last warning or on the first recovery frame pays only once.
-  for(const action of ['spin','slide','stomp','slam'])for(const age of [47,48,93,94]){
+  for(const action of ['spin','slide','stomp','slam'])for(const age of [47,48,75,76]){
     reset();mark(e,2);tick(age+1);
-    const before=score(),open=age===47||age===94;
+    const before=score(),open=age===47||age===76;
     p.pos.copy(e.group.position);p.prevPos.copy(p.pos);
     if(action==='spin')p.spinTimer=.2;
     if(action==='slide')p.slideTimer=.2;
@@ -156,7 +160,8 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
     }
     p.collide(level);
     assert.equal(!e.alive,open,action+' at '+age);
-    assert.notEqual(p.state,'dead','safe centre');
+    const grounded=action==='spin'||action==='slide';
+    assert.equal(p.state==='dead',grounded&&!open,action+' at centre on tick '+age);
     if(open){
       if(action==='stomp')assert.ok(p.vVel>0&&!p.airJumpUsed);
       p.collide(level);
@@ -171,7 +176,7 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
   // Hold forward using the actual player controller. Start both at cruise
   // approach distance and at the shorter 12 m practice reset.
   for(const [z,mode,jump=-9] of [[18,'run'],[18,'left'],[18,'right'],[18,'early',38],
-    [18,'clear',48],[18,'bonk',60],[18,'late',68],[12,'run'],[12,'clear',38],[4,'spin'],[4,'slide']]){
+    [18,'clear',45],[18,'bonk',60],[18,'late',68],[12,'run'],[12,'clear',46],[4,'spin'],[4,'slide']]){
     p.respawn(level,true,false,{position:point.set(0,.1,z),heading:size.set(0,0,-1)});
     p.invulnTimer=0;
     const input=makeInput({moveY:1}),side=mode==='left'?-1:mode==='right'?1:0,before=score();
@@ -195,8 +200,8 @@ await withSkateRuntime(async ({THREE:T,level,player:p,CONST,step,server})=>{
     if(side)assert.ok(side*p.pos.x>4.94);
     if(!lose&&!win)assert.ok(p.pos.z<-6);
     if(mode==='bonk')assert.ok(p.vVel>0&&!p.airJumpUsed);
-    if(mode==='run'&&z===18)assert.ok(notice>13&&age>=69&&age<=71);
+    if(mode==='run'&&z===18)assert.ok(notice>13&&age>=64&&age<=67);
   }
-  console.log('PASS Ground wave, 48 tell / 46 crest / 86 open, both axes, 9/12/23 m/s, cover, ledge, jump, sidestep, counters, checkpoint,',
+  console.log('PASS Ground wave, 48 tell / 28 filled disk / 104 open, both axes, 9/12/23 m/s, cover, ledge, jump, sidestep, counters, checkpoint,',
     triangles,'triangles, lift',stroke,'max contact error',error);
 },{levelEntry:{id:'pulse-test',name:data.name,data},vitePlugins});

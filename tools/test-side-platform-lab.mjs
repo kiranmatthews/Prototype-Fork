@@ -3,13 +3,14 @@
 // makes about an object is read off the game's own state rather than assumed.
 //
 //   node tools/test-side-platform-lab.mjs        (npm run check:side-platform)
+//   node tools/test-side-platform-lab.mjs --patrols   (both striker stations only)
 //
 // What is asserted:
 //   · the level data survives the same normaliser an imported level does; it is one east travel
 //     zone on one line, with one gate, one stopwatch behind the spawn, and a checkpoint opening
 //     every station;
 //   · THE VOCABULARY: between them the two labs carry every component type the game has (but for
-//     the five named below), every crate kind and every enemy kind, and this lab carries each of
+//     the five named below), every crate kind and eight enemy kinds, and this lab carries each of
 //     the fields that make an object a different object (ice, a sticky floor, water to swim, water
 //     and lava that kill, a wheel, a springboard, a turntable, a lit lift, rope bridges, a rope
 //     whose anchor travels, a rail that travels, a door only the air goes through...). A new
@@ -18,7 +19,7 @@
 //     for was DONE there: the pool swum, the steel arrow's held bounce taken, the TNT's four
 //     neighbours gone and every nitro cleared by the green !, both leaves spun down, both rotten
 //     boards shaken, four ropes swung on, the wheel ridden under, the springboard's bounce
-//     taken, the pursuer and the bird beaten, orbs fired and the turret beaten, both
+//     taken, both patrols beaten, orbs fired and the turret beaten, both
 //     ropes ground, the pad's 22 m/s reached and the wall of boxes ridden through, the ferrying
 //     rail ground, the kickflip opening the gate and the heelflip making the rail real, the
 //     spine's back ground, the ball beaten, three panes broken and the board taken away, and in
@@ -29,8 +30,8 @@
 //     clock run on by other amounts, so that each is met at other points of its round;
 //   · THE HAZARDS ARE HAZARDS: a player who only holds right dies at the kicker's gap, the lethal
 //     water, a nitro, the second rope swing's pit, the wheel's pit, a pendulum, the rolling stone,
-//     the fire, the first thorns and in the turret's corridor; stood on the pursuer's floor he is
-//     run down; and the turret fires at a body in the open of its corridor, but not at one behind
+//     the fire, the first thorns and in the turret's corridor; both patrols chase and punch a
+//     target inside their reach; the turret fires in the open, but not at a body behind
 //     the steel, in a hole, or at the next station's checkpoint;
 //   · THE WHOLE COURSE, spawn to gate, is finished in one run without a death, visiting the
 //     twenty-eight stations in order.
@@ -112,9 +113,10 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   for (const kind of ['wood', 'bouncy', 'metalbounce', 'metal', 'nitro', 'tnt', 'life', 'multihit', 'bang', 'nitrobang', 'empty'])
     assert.ok(crateKinds.has(kind), `the crate kind "${kind}" is in one of the two labs`);
   const foeKinds = new Set([...kindsOf(parts, 'enemy', 'foe'), ...kindsOf(pipeParts, 'enemy', 'foe')]);
-  for (const foe of ['grunt', 'spiker', 'turtle', 'hunter', 'shover', 'airlane', 'sentry', 'spinner', 'striker'])
+  for (const foe of ['grunt', 'spiker', 'turtle', 'shover', 'airlane', 'sentry', 'spinner', 'striker'])
     assert.ok(foeKinds.has(foe), `the enemy "${foe}" is in one of the two labs`);
-  assert.deepEqual([...kindsOf(parts, 'enemy', 'foe')].sort(), ['hunter', 'sentry', 'shover', 'striker'], 'this lab has the four enemies the other lacks');
+  assert.deepEqual(parts.filter(c => c.t === 'enemy').map(c => c.foe).sort(),
+    ['sentry', 'shover', 'striker', 'striker'], 'this lab has a sentry, a shover and two patrols');
   // what makes an object a different object is often a field, not a type: each of these is on this course
   const has = (label, test) => assert.ok(parts.some(test), `this lab carries ${label}`);
   has('a ramp that rises east and one that falls east', c => c.t === 'ramp' && c.yaw === -90);
@@ -228,9 +230,9 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       assert.ok(log.maxZ < 0.05, `holding a chain that swings across the line, he stays on the line (${log.maxZ} m off it)`); },
     stones: () => {}, fire: () => {},
     thorns: log => assert.equal(log.bails, 0, 'the three patches are jumped without a fall'),
-    pursuer: (log, e) => assert.equal(e.foes, 1, 'the pursuer is beaten'),
+    pursuer: (log, e) => assert.equal(e.foes, 1, 'the long-range patrol is beaten'),
     turret: (log, e) => { assert.ok(log.facts.orbsFired >= 1, 'the turret fires'); assert.ok(log.facts.orbsDucked >= 1, 'an orb is let pass over a hole'); assert.ok(log.facts.sentryDown && e.foes === 1, 'the turret is beaten'); },
-    bird: (log, e) => assert.equal(e.foes, 1, 'the bird is beaten'),
+    bird: (log, e) => assert.equal(e.foes, 1, 'the short-range patrol is beaten'),
     rope: (log, e) => assert.equal(e.grinds, 2, 'both ropes are ground'),
     speed: (log, e) => { assert.ok(log.facts.padSpeed >= 20, `the pad gives its speed (${log.facts.padSpeed} m/s)`); assert.equal(e.boxes, 4, 'the wall of boxes is ridden through'); },
     loop: log => { assert.equal(log.facts.rings, 2, 'both rings are ridden round');
@@ -247,14 +249,55 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
       assert.ok(log.facts.cloud && log.facts.gem && log.facts.bonusStone && log.facts.crystal && log.finished, 'the cloud, the gem, the bonus stone, the crystal and the gate'); },
   };
   assert.deepEqual(Object.keys(DONE), STATIONS.map(s => s.id), 'a check for every station, in course order');
-  const alone = {};
-  for (const s of STATIONS) {
-    const log = bot.play({ station: s.id });
-    assert.ok(log.ok, `${s.id}: crossed from its checkpoint (${told(log)})`);
+  const crossStation = (s, warm = 0) => {
+    const log = bot.play({ station: s.id, warm });
+    assert.ok(log.ok, `${s.id}: crossed from its checkpoint after ${warm} s (${told(log)})`);
     assert.ok(log.maxZ < 0.6, `${s.id}: on the play line throughout (|z| ${log.maxZ.toFixed(2)})`);
     DONE[s.id](log, log.evidence[s.id] ?? {});
-    alone[s.id] = log;
+    return log;
+  };
+  const stand = (x, y, seconds, patrol) => {
+    level.reset(true); level.time = 0;
+    p.respawn(level, true, false, { position: p.pos.clone().set(x, y + 0.15, 0), heading: p.pos.clone().set(1, 0, 0) });
+    const idle = makeInput();
+    let fired = 0, died = false;
+    const phases = new Set();
+    for (let i = 0; i < seconds * 60 && !died; i++) {
+      bot.tick(idle);
+      fired = Math.max(fired, level.projectiles.length);
+      died = p.state === 'dead';
+      if (patrol) phases.add(patrol.state);
+    }
+    return { fired, died, phases };
+  };
+
+  const patrolsOnly = process.argv.includes('--patrols');
+  const patrols = [
+    { station: S.pursuer, post: S.pursuer.marks.pursuer, range: 9, inside: 5, outside: 13, warm: 3.4 },
+    { station: S.bird, post: S.bird.marks.striker, range: 2.2, inside: 3, outside: 5, warm: 5.1 },
+  ];
+  // Five metres from home is inside the long patrol's reach and outside the short one's.
+  for (const { station, post, range, inside, outside, warm } of patrols) {
+    const patrol = level.enemies.find(e => e.kind === 'striker' && Math.abs(e.homeX - post) < .01);
+    assert.ok(patrol && Math.abs((patrol.x1 - patrol.x0) / 2 - range) < .01, `${station.id} has a ${range} m patrol`);
+    const close = stand(post - inside, station.top, 10, patrol);
+    assert.ok(close.died && ['chase', 'brace', 'strike'].every(phase => close.phases.has(phase)),
+      `${station.id} chases, winds up and lands a punch at ${inside} m (saw ${[...close.phases]})`);
+    const far = stand(post - outside, station.top, 10, patrol);
+    assert.ok(!far.died && !far.phases.has('chase'), `${station.id} leaves a player at ${outside} m alone`);
+    if (patrolsOnly) {
+      crossStation(station);
+      crossStation(station, warm);
+    }
   }
+  if (patrolsOnly) {
+    level.dispose();
+    console.log('PASS Side Platform Lab patrols at both ranges and two starting times');
+    return;
+  }
+
+  const alone = {};
+  for (const s of STATIONS) alone[s.id] = crossStation(s);
   console.log(`  ${STATIONS.length} stations crossed from their own checkpoints (${Object.values(alone).reduce((n, log) => n + log.seconds, 0).toFixed(0)} s of play)`);
   // the finale's plain way: past both arrows and under the ledge, to the gate
   const plain = bot.play({ station: 'finale', plain: true });
@@ -296,12 +339,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
 
   // ---- whatever the clock says ---------------------------------------------------------
   for (const [id, warms] of [['swings', [1.3, 2.9, 7]], ['decks', [2.3, 4.7]], ['pendulums', [1.7, 2.6]], ['stones', [3.4]], ['fire', [3.4]], ['turret', [3.4]],
-    ['bird', [5.1]], ['ferry', [1.7, 5.1]], ['spine', [5.1]], ['pursuer', [3.4]]]) {
-    for (const warm of warms) {
-      const log = bot.play({ station: id, warm });
-      assert.ok(log.ok, `${id}: crossed with the clock run on ${warm} s (${told(log)})`);
-      DONE[id](log, log.evidence[id] ?? {});
-    }
+    ['ferry', [1.7, 5.1]], ['spine', [5.1]], ...patrols.map(({ station, warm }) => [station.id, [warm]])]) {
+    for (const warm of warms) crossStation(S[id], warm);
   }
   console.log('  the stations that move are crossed at other points of their rounds');
 
@@ -324,14 +363,7 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
   naive('turret', 'an orb, in its corridor', S.turret.marks.cover, S.turret.marks.sentry);
   // the turret sees the far end of its own corridor, and not the next station's checkpoint
   {
-    const idle = makeInput(), sentry = level.enemies.find(e => e.kind === 'sentry');
-    const stand = (x, y, seconds) => {
-      level.reset(true); level.time = 0;
-      p.respawn(level, true, false, { position: p.pos.clone().set(x, y + 0.15, 0), heading: p.pos.clone().set(1, 0, 0) });
-      let fired = 0, died = false;
-      for (let i = 0; i < seconds * 60 && !died; i++) { bot.tick(idle); fired = Math.max(fired, level.projectiles.length); died = p.state === 'dead'; }
-      return { fired, died };
-    };
+    const sentry = level.enemies.find(e => e.kind === 'sentry');
     const open = stand(S.turret.marks.cover + 3, S.turret.top, 6);
     assert.ok(open.fired >= 1 && open.died, 'stood in the open of its corridor, 22 m off, he is fired at and hit');
     const hidden = stand(S.turret.marks.cover - 2, S.turret.top, 6);
@@ -340,13 +372,8 @@ await withSkateRuntime(async ({ server, scene, player: p, level: stock, CONST })
     assert.ok(holed.fired === 0 && !holed.died, 'stood in a hole, against the wall nearest it, he is not fired at');
     const next = stand(S.bird.checkpoints[0][0] + 1.3, S.bird.top, 6);
     assert.ok(sentry.alive && next.fired === 0 && !next.died, "stood at the next station's checkpoint, behind the turret, he is not fired at");
-    // A stationary target inside the leash must draw a committed, lethal strike.
     const under = stand(S.pendulums.marks.along, S.pendulums.top, 6);
     assert.ok(under.died, 'stood under the pendulum that swings along the line, he is struck');
-    const penned = stand(S.pursuer.marks.pen + 5, S.pursuer.top, 10);
-    assert.ok(penned.died, "stood on the pursuer's floor, he is run down");
-    const watching = stand(S.pursuer.marks.pen - 3, S.pursuer.top, 10);
-    assert.ok(!watching.died, '...and stood off it, he is left alone');
   }
   console.log('  hazards kill a player who only holds right; the turret sees its corridor and no further');
 

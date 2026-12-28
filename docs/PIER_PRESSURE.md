@@ -37,16 +37,16 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 
 | # | Phrase | What is strung together | Beats |
 |---|---|---|---|
-| 1 | Count-in | three stacks of boxes and a crab to bowl with; then four pads, a marlin in each of the two deep gaps, and a spring where a fifth hop comes down | a box every 1, a landing every 2, off the spring 1¾ |
+| 1 | Count-in | three stacks of boxes and a crab to bowl with; then four pads, a high life over the second deep gap, and a spring where a fifth hop comes down | a box every 1, a landing every 2, off the spring 1¾ |
 | 2 | The refrain | one pipe, and out over its far lip, a box at the top | 2½ across, 2 in the air |
 | 3 | Three in a row | three pipes that share two ridges, a box over each lip and in the middle pipe | a lip every 4 |
-| 4 | Pipe, net, pipe | the net between them catches the pop; beside the top of its throw a watcher | 2 to the net, 3 to the next floor |
-| 5 | Pipe, ladder, pipe | a swinging rope ladder in the net's place, a marlin under it; the board stays under him | caught at 1¼, left ½ later, down in 2 |
+| 4 | Pipe, net, pipe | the net between them catches the pop; beside the top of its throw an aerial crossing | 2 to the net, 3 to the next floor |
+| 5 | Pipe, ladder, pipe | a swinging rope ladder and two low boxes, with the board still underfoot | caught at 1¼, left ½ later, down in 2 |
 | 6 | Pipe, rail, pipe | out of the hang onto a falling rail over a low deck, and on along two lines of boxes | 1½ to the rail, 2 on it, then a line every 1½ |
-| 7 | The long chain | pipe, net, ladder, net, pipe, each link higher; a watcher over the second net | 2, 1½, ½, 2, 3 |
+| 7 | The long chain | pipe, net, ladder, net, pipe, each link higher; an aerial crossing over the second net | 2, 1½, ½, 2, 3 |
 | 8 | The bend | a rail from the last lip out across the view and round into the screen, a `!` on it that fills in the rest | 8 on the rail: the `!` after 3, then a box every 1 |
-| 9 | Slalom | four rails that change sides, the third of them a line of boxes; under the first two a pit with a bull | a hop every 2: 1 on, 1 off |
-| 10 | Thrown at a rope | a pipe throws him at two ropes, a net under each; a box hangs low beside the one, beside the other a watcher with a box behind it | 2 in the air, 2½ on a rope, 1 across, 2 on the next |
+| 9 | Slalom | four rails that change sides, the third of them a line of boxes; under the first two a lower deck with a patrol | a hop every 2: 1 on, 1 off |
+| 10 | Thrown at a rope | a pipe throws him at two ropes, a net under each; a box hangs low beside the one, beside the other an aerial crossing with a box behind it | 2 in the air, 2½ on a rope, 1 across, 2 on the next |
 | 11 | Zig-zag | an alley with a crab in it and six boxes at its end; then four nets, left and right, each 1.5 m up; at the top of the throws a box, a box and a TNT | the crab on 2½, the first net on 5¾, then a throw every 3 |
 | 12 | The wave | the count-in's hops again, a ball swinging into every gap, the last pad a bed of arrows; then three whirlers on a plank, a fuse of Nitros beside it | a landing every 2, then a whirler every 1 |
 | 13 | The wall | five swinging ladders up a harbour wall, left, right; a sentry shoots at where he was | 1 on a ladder, 1 to the next |
@@ -57,7 +57,7 @@ it, a rail caught and left. The numbers are the beats between them on the bot's 
 | 18 | Ride the balls | along a row of boxes that reaches out over the edge, up the chain of one ball and across to the next, off the last on to a steel arrow that throws him up a step six metres high; to the left of the way a balcony, where a robot's arrow throws him at three boxes | 2 a ball, 1½ from the arrow to the top; on the robot's arrow ¾ up, ¾ down |
 | 19 | The tower | a box of TNT, carried to meet him, throws him at the first of four nets, right and left up a chimney | a throw every 2½ |
 | 20 | The shaft | over a wall that walks, past a gunner, through a door with a canopy, then two bare walls | a kick every 1 |
-| 21 | Encore | pipe, ladder, net, a watcher over it, ball; then two steel arrows that throw him up at a cargo net, rope, a rail that is too short, five boxes where it should have gone on, pipe | all of the above |
+| 21 | Encore | pipe, ladder, net, an aerial crossing over it, ball; then two steel arrows that throw him up at a cargo net, rope, a rail that is too short, five boxes where it should have gone on, pipe | all of the above |
 | 22 | The last bounce | the last pipe throws him onto the biggest net, and that up to the lighthouse, past three boxes and a bell | 2¼ down, 3 up |
 
 **The fruit is the metronome.** The game has no level music, so the course's own sounds are its music. A
@@ -78,30 +78,28 @@ them without a Spin; the exceptions are named below.
 - **The count-in counts.** Three stacks of boxes, one, two and three high, stand a beat apart; a breath, and
   on the fifth beat a crab. Spun, it is a ball, and beside the lane on the next two pads stand its pins, three
   and two; the one on the last pad is his own. Stepped on, it throws him over the first gap and leaves them all
-  to him. In the two deep gaps marlins leap in one round that his own running sets going: he clears the foam of
-  the first and the splash of the second. Whoever stops can read it, a beat of foam and two of leap. No jump
-  reaches the life over the second one. The fish does. (Spun, it is gone for three rounds, and then another one
-  leaps in its time.) Where a fifth hop would come down stands a spring: three arrows that throw him higher than he
+  to him. Clear both deep gaps with the ordinary hop. For the life above the second gap, spin the last pin
+  on landing and hold Jump longer on the fourth hop. The box sits at x 32.6, y 6.75. The fifth hop lands on
+  a spring made of three arrows. The arrows throw him higher than he
   can jump, without a button. Over it hangs a box of five hits, and for whoever lets go of the stick the spring
   plays it, one hit a beat.
 - **The refrain has one box**, at the top of its hang, and three in a row repeats it over every lip, a little
   higher each time. Two more hang over the first ridge for whoever stays in the middle pipe for one swing more.
-- **Beside the top of the net's throw hangs a watcher**, an arm's length out of the way. One Spin there and it
+- **Beside the top of the net's throw hangs an aerial crossing**, an arm's length out of the way. One Spin there and it
   is the second ball of the course, its pin the box over the next pipe. With Jump held on the net he goes over
   it, through a box at the very top; with a Spin on the way up he gets all three, and pays with a flat landing
   and one more swing. That box is above the picture until he is up there; two fruit over the top of the plain throw
   point to it.
-- **Under the rope ladder a marlin snaps at his heels** and cannot reach him where he is caught. The two boxes
-  in the gap stand in the way of the leap from the last rungs only: let it snap, climb down, and be gone before
-  it is back.
+- **Under the swinging rope ladder**, two boxes hang below the fast route. Climb to the bottom rung,
+  wait for the forward swing and jump through them on the way to the next pipe.
 - **Where the rail over the low deck ends, the ride does not.** Two lines of boxes go on with it, and one Grind,
   held from the hang to the wall, takes all three. Under the rail a cargo bot holds a box out to whoever comes
   down there instead, and the same held Grind lifts him from it onto the rail's end: nobody who holds on has
   missed anything. The wall after it takes the speed of the drop: for whoever has lost that on the low deck there
   is a pad at its foot, and who has kept it flies over.
-- **Over the second net of the long chain hovers a watcher.** A Spin as the net throws him, and it is gone; this
+- **Over the second net of the long chain hovers an aerial crossing.** A Spin as the net throws him, and it is gone; this
   one hits whoever does nothing. From the ladder, the one place where he can look before he leaps, there is
-  another answer: the `!` behind it fills in a line over the watcher's head, and a leap with Grind held rides
+  another answer: the `!` behind it fills in a line over the crossing, and a leap with Grind held rides
   across.
 - **The bend teaches the `!`.** Its rail is two bars long. The first is for looking: near its end a `!` stands on the
   rail, still in the side view, and beyond it the outlines of four boxes. It goes off by itself as he rides into it,
@@ -112,10 +110,9 @@ them without a Spin; the exceptions are named below.
 It is seen from behind him, where depth is hard to judge. So what he has to answer stands on a deck or right
 beside his line, and he sees it two beats before it matters.
 
-- **The bull in the slalom's pit** is there for whoever goes straight on: a Spin while it is dizzy sends it into a
-  pyramid of boxes, and a ramp leads back up to the third rail.
-- **Beside the second rope hangs a watcher, and behind it what it watches**: at the very end of the swing one Spin has
-  both.
+- **The patrol below the slalom rails** closes in on whoever takes the low route. Spin it into the pyramid
+  of boxes and take the ramp back to the third rail.
+- **A flying enemy guards the box beside the second rope.** Spin at the end of the swing to hit both.
 - **The crab in the alley is the question of the pier.** He has seen it from the second rope: a crab, and six boxes
   behind it before the first net. Spun from straight behind, it takes all six, and he runs on through where they
   stood. Stepped on, it throws him past them; jumped over, it leaves them to him; and there is room to go round it. A
@@ -164,7 +161,7 @@ about.
   he has seen somebody and every four from then on, the way to him is one: come through the doorway spinning, or sliding. Whoever stops has the steel to stand
   behind. The gunner can be jumped as well, but then it is straight up the shaft without a stop: whoever
   falls back lands on him.
-- **The encore has a watcher over its first net**, beside the way as in the front.
+- **The encore has an aerial crossing over its first net**, beside the way as in the front.
 - **On the perch of the encore two steel arrows are the way itself**: a hop onto them, and they throw him over the hem
   of the cargo net into the middle of it, where a jump of his own only gets him to its near edge. Whoever comes down
   behind them runs off the end of the perch into the same net; whoever holds Jump on them is sent down on it by the
@@ -178,20 +175,20 @@ about.
 What a box is for depends on where it stands. **On the way** a box is a beat: at the top of a hang, on a rail, at the
 end of a rope's swing. **A line of boxes is a rail**: two of them go on where the rail over the low deck ends, the third
 rail of the slalom is one, and Grind, still held, takes him over it. **Off the way** stand 63 of the 174, each group in
-sight from it and each with a way back into the ride. (What a detour costs is measured on one ride for all of them, 60 s
-longer than the clean one. Where he has to wait for something that swings, it can be two or three seconds more or less.)
+sight from it and each with a way back into the ride. The clean run takes 148.8 s. Collecting all 174 took 200 s leading with the left foot and 197.4 s
+leading with the right. Swing timing changes the exact cost of a detour.
 
 | Where | What is to be done | Longer by |
 |---|---|---|
-| Count-in | spin the crab, not step on it, and it bowls over the pins; ride the marlin up to the life; let go of the stick on the spring, which plays the box of five hits | 4.6 s |
+| Count-in | spin the crab into the pins, hold Jump for the fourth hop to the life and let the spring play the box of five hits | 2.3 s |
 | Three in a row | no Jump at the second ridge: one swing more in the middle pipe | 5.6 s |
 | Pipe, net, pipe | Jump held on the net, a Spin on the way up | 2.3 s |
-| Pipe, ladder, pipe | let the marlin snap, climb down, and off the last rungs | 4.9 s |
+| Pipe, ladder, pipe | drop to the last rung and jump through both boxes | 4.9 s |
 | Pipe, rail, pipe | leave the rail out, and Grind held through the robot's box onto its end | 1.8 s |
 | The long chain | Spin the `!` from the ladder, and leap with Grind held along the line it makes | - |
 | The bend | under the rail, and with a jump and Grind back up to it | - |
-| Slalom | straight on, down to the bull | 1.7 s |
-| Thrown at a rope | climb down the first rope to the box at the far end of its swing; at the end of the second one Spin for the watcher and the box behind it | 7.9 s |
+| Slalom | take the low route to the patrol | 1.7 s |
+| Thrown at a rope | climb down the first rope to the box at the far end of its swing; at the end of the second one Spin for the crossing and the box behind it | 7.9 s |
 | Zig-zag | at the top of the third throw come down on the TNT | 0.7 s |
 | The wave | the TNT at the corner, and off the deck before the Nitros go | 8.1 s |
 | The wall | round to the back of the sentry | 2.5 s |
