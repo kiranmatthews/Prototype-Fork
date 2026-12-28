@@ -20893,3 +20893,25 @@ one life and returned the rider to the launch checkpoint. The retry
 linked two catches. The upper run linked three and reached the next
 checkpoint off the flower. The rail inspector round trip, restore and
 finish gate passed with no console errors.
+
+## 2026-12-28 — Upright conveyor chutes and suspended crates
+
+About 5 minutes from the request to the first playable version.
+
+On a loaded belt, the crate lane curves towards the back at each end.
+The boxes travel level through upright rubber curtains. The housings fit the
+tallest stack, and the straight strip across the front carries the player
+past both doors. A rider steps off before reaching the curtain.
+
+In the editor, choose **Moving & Fire → conveyor belt**. Leave **crate
+chutes** checked to carry resting crates. Clear it to keep the crates at
+their placed positions while the player still moves. A belt with only
+hovering crates also stays straight automatically.
+
+Both Side Pipe Lab routes reached the gate. MAX/native Chromium showed
+the two-high Lab stack and the three-high Sunset Safari (Grey Box) stack
+fully behind the curtains at transfer. The Lab crossing, spin, checkpoint,
+pit respawn and finish passed with no console errors. In an editor test,
+disabling chutes survived undo, redo and reimport. The player crossed
+under five stationary boxes. The conveyor regression also checks a rotated
+Z belt, breaking a support on a bend and releasing a rider.
