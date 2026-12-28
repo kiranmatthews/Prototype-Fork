@@ -4603,6 +4603,10 @@ export class Player {
 
   get breakApartDiagnostics() { return this.breakApart?.diagnostics ?? null; }
 
+  /** A held boss shot can normally clip several metres out. Leave the
+   * forward half of a flick's landing depth clear for his skull and gloves. */
+  get lensNearLimit(): number | undefined { return this.lensRun ? this.lensRun.stop * .5 : undefined; }
+
   /** A death by a boss's flick: the body flies out of the play plane at the lens (eye, looking along view, in
    * the level's space) and cracks it. Null for any other death. */
   beginLensRun(eye: THREE.Vector3, view: THREE.Vector3): BodyLensRun | null {

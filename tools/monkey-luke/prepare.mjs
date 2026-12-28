@@ -119,7 +119,7 @@ async function cards() {
     }
   } finally {
     clearTimeout(timer);
-    if (browser?.pid && browser.exitCode === null) {
+    if (browser?.pid && browser.exitCode === null && browser.signalCode === null) {
       const stopped = new Promise(resolve => browser.once('exit', resolve));
       browser.kill();
       await stopped;

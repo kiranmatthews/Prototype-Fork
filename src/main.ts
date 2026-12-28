@@ -5422,7 +5422,7 @@ function advanceFrame(nowMs: number): void {
     level.boss?.setViewport(fixedResolutionActive() ? renderQualitySizes.inputHeight : renderer.domElement.height);
     level.boss?.present(renderAlpha);
     if (!level.boulder?.course?.cameraRun && (player.waterDeathSurface!==null||(player.state !== "dead" && player.state !== "gameover"))) updateCamera(dt);
-    else bossCamera.hold(camera, level.boss, dt);
+    else bossCamera.hold(camera, level.boss, dt, player.lensNearLimit);
     launchReview?.afterCamera?.();
     if(crackedDisplay.frame(camera))ui.deathFade(true,0);
     // A flicked body on the lens goes with the shot as it is drawn, knock and all (its steps placed it a frame earlier).

@@ -69,11 +69,11 @@ export class ColossusCamera {
   }
 
   /** Keep the last shot fixed in the world while the ordinary rig is not running (a death watch). */
-  hold(camera: THREE.PerspectiveCamera, boss: BossEncounter | null, dt: number): void {
+  hold(camera: THREE.PerspectiveCamera, boss: BossEncounter | null, dt: number, nearLimit = Infinity): void {
     if (!boss || this.active !== boss) return;
     if (!this.applied) this.save(camera);
     this.clock += Math.max(0, Math.min(dt, 0.1));
-    this.write(camera, boss);
+    this.write(camera, boss, Math.min(this.near, nearLimit));
   }
 
   private save(camera: THREE.PerspectiveCamera): void {
@@ -81,7 +81,7 @@ export class ColossusCamera {
     this.baseFov = camera.fov; this.baseNear = camera.near; this.applied = true;
   }
 
-  private write(camera: THREE.PerspectiveCamera, boss: BossEncounter): void {
+  private write(camera: THREE.PerspectiveCamera, boss: BossEncounter, near = this.near): void {
     // Impacts shake the lens, never the simulation.
     const trauma = boss.shake * boss.shake, t = this.clock;
     this.shakenEye.copy(this.eye); this.shakenTarget.copy(this.target);
@@ -96,8 +96,8 @@ export class ColossusCamera {
     // The horizon stays the world's: the stage tilts in frame, the arena does not.
     camera.up.copy(UP).applyQuaternion(this.inverse);
     camera.lookAt(this.levelTarget);
-    if (Math.abs(camera.fov - this.fov) > 1e-3 || camera.near !== this.near) {
-      camera.fov = this.fov; camera.near = this.near;
+    if (Math.abs(camera.fov - this.fov) > 1e-3 || camera.near !== near) {
+      camera.fov = this.fov; camera.near = near;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld(true);

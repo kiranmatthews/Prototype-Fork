@@ -20667,3 +20667,25 @@ the gate without getting off the board. A second run visited the Resonance Vault
 cleared its 52 boxes on foot, then came back for the left pocket. The gate
 awarded the box gem at 203/203 with the crystal, no deaths and no console errors.
 Deliberate deaths at both switch rows, the bridge and the crown checked recovery.
+
+## 2026-12-28 — Monkey Luke wipes his nose
+
+The first playable MAX/native pass took 45 min 26 s from the brief.
+Luke rubs his nose with a closed fist before each of the four waves.
+His knuckles carry a strand of slime away from his nostril. As the hand
+opens, the drops run down his fingers and stretch toward the pipe.
+The original imps keep their bodies, eyes, grins and spring motion.
+Their new shader adds trapped bubbles, a dark green core and wet highlights.
+
+All eight hand strikes and three returned rocks pull the corners of his
+mouth down, pinch the brows and flare the nostrils. The jaw and shoulders
+follow the vowels in his calls and laughter. On a flick, the held camera
+now keeps Bone Man in view right up to the glass. It cracks once, then
+Luke's laugh comes back into view as Bone Man slides off.
+
+Two independent frame reviews led to changes to the eyelids, wrist path,
+finger contact and the way a strand breaks on the long sideways throws.
+The same inputs reproduced the original movement and underlying joint
+poses for 9,364 steps. The browser run cleared all three rounds with no
+deaths or console errors. Separate runs checked the flick, a slime kill,
+the lost reserve and the return to the checkpoint.
