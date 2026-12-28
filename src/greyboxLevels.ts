@@ -118,8 +118,10 @@ const GREYBOX_LEVELS: readonly GreyboxLevel[] = [
       { level: module.UGA_AMBUSH_GREYBOX_LEVEL, bonus: module.UGA_AMBUSH_GREYBOX_BONUS })) },
   // The Merchant Wreck's campaign entry keeps the level id and progress key of its earlier name, The
   // Drowned Crown.
+  // The quay and the cutaway hold replaced the plain copy in December 2026.
   { id: 'merchant-wreck-greybox', name: 'The Merchant Wreck (Grey Box)', parentKey: 'drowned-crown',
     bonusName: 'Bonus: The Captain’s Last Ledger (Grey Box)',
+    outdated: edit => !edit.greyboxColours,
     load: () => import('./levels/merchant-wreck-greybox').then(module => (
       { level: module.MERCHANT_WRECK_GREYBOX_LEVEL, bonus: module.MERCHANT_WRECK_GREYBOX_BONUS })) },
   // Beach Street's campaign entry has the progress key 'coastal'.

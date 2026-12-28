@@ -1,0 +1,346 @@
+// Controller inputs for the first layout. No geometry or state changes.
+// The line is a list of targets on each axis, not a list of positions to set.
+const quay = [
+  [0, 0], [8, -.28], [20, -1.35], [26, -1.7], [32, -.75], [36, -.52], [41, 1.12],
+  [50, 1.34], [56, .4], [62, .26], [70, -.8], [78, -.5], [84, 0],
+  [106, 0], [118, -1.55], [126, -1.53], [134, .63], [141, 1.05], [154, 1.7],
+  [164, 1.7], [170, .52], [181, -.34], [188, -.35], [195, -.65], [211, 0], [255, 0],
+  [264, -2], [272, -1.7], [278, -1.75], [282, -.91], [287, 1.05], [292, 1], [297, -.88],
+  [302, -.92], [308, -.26], [322, 0], [332, 0], [352, -4.7], [363, -4.24],
+  [376, 3.65], [383, 3.55], [401, 1.45], [416, 1.45], [437, 5], [448, 5],
+  [461, 2.55], [475, 2.1], [493, 4.38], [498, 4.22], [519, 0], [560, 0],
+];
+const freight = [
+  [0, -1.15], [8, -1.15], [20, -1.35], [27, -3.25], [31, -3.25], [36, -.52],
+  [41, 1.12], [50, 2.4], [55, 2.4], [62, .26], [70, -3.1], [77, -3.1], [84, 0],
+  [102, 0], [108, 3.3], [111.5, 3.3], [118, -1.55], [126, -1.53], [134, .63],
+  [139, 2.38], [145, 2.38], [154, 1.7], [164, 1.7], [170, .52], [178, -2.7], [182, -2.7],
+  [190, .6], [198, -3], [205, -3], [210, 0], [250, -.5], [257, -5.6], [264.5, -5.45], [270.5, -1.7],
+  ...quay.filter(([s]) => s >= 272 && s <= 308), [312, -3.6], [317, -3.45], [323, 0],
+  ...quay.filter(([s]) => s >= 332 && s <= 401),
+  [413, -.5], [428, -5.3], [434, -5.2], [448, -4.6], [461, -.6], [475, 1.8],
+  [493, 4.4], [498, 4.22], [519, 0], [535, 0], [545, -4.1], [548, -4.1], [557, 0],
+];
+const hawser = [[246,0],[251,1.46],[256,3.12],[267,3.76],[270,4.42],[313,1.36],[322,0],[331,0]];
+const jumps = [21, 36.4, 63, 119, 128.6, 153.5, 164.1, 188.6, 229, 238.6, 247, 273, 282.6, 292.6, 301.8];
+const spins = [6, 29, 48, 53, 74, 104, 142, 176, 181, 212, 324];
+const clamp = (n, lim) => Math.max(-lim, Math.min(lim, n));
+export function line(path, s) {
+  const i = path.findIndex(p => p[0] > s);
+  if (i < 0) return path.at(-1)[1];
+  if (!i) return path[0][1];
+  const [a, x] = path[i - 1], [b, y] = path[i];
+  return x + (y - x) * (s - a) / (b - a);
+}
+
+// The slipway turns twice. Project onto the line between the six-metre
+// survey marks. Use this for the rider and for cues painted on the road.
+export function slipwayPosition(l, { x, z }) {
+  if (-z - 560 <= 310) return { s: -z - 560, u: x - 450 };
+  const lane = l.lanePts;
+  const i = Math.max(1, lane.findIndex(pt => pt.z < z));
+  const a = lane[i - 1], dx = lane[i].x - a.x, dz = lane[i].z - a.z;
+  const f = ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz);
+  return { s: (i - 1 + f) * 6, u: ((z - a.z) * dx - (x - a.x) * dz) / Math.hypot(dx, dz) };
+}
+
+export function pilot({ early = 1.1, hold = 5, double = 22, ollie = 0, boxes = false, crystal = false, rails = false, trial = false, rideOut = false } = {}) {
+  let step = 0, pop = -1, twice = -1, release = -1, lastSpin = -55;
+  const done = new Set();
+  function tap(s, at, key, when, fn) {
+    if (s >= at && s < at + 2 && !done.has(key) && when) {
+      done.add(key);
+      fn();
+    }
+  }
+  function walk(p, s, edges, loads, side) {
+    for (const item of edges) {
+      const [edge, two, before = early] = Array.isArray(item) ? item : [item];
+      tap(s, edge - before - hold * .15, 'jump' + side + edge, p.grounded && step > pop, () => {
+        pop = step + hold;
+        twice = two ? pop + double : -1;
+      });
+    }
+    for (const at of loads) tap(s, at - 2.25, 'spin' + side + at, step > lastSpin + 17, () => { lastSpin = step; });
+    return { jump: step < pop || step >= twice && step < twice + 3 && twice >= 0, spin: step < lastSpin + 6 };
+  }
+  function ride(s, u, path, edges) {
+    for (const at of edges) tap(s, at + ollie, 'ollie' + at, true, () => { release = step + 6; });
+    const x = clamp((line(path, s + 16) - u) * .105, .83);
+    return { x, y: Math.sqrt(1 - x*x), jump: step >= release && !done.has('ollie' + edges.at(-1)) };
+  }
+  // Turn across the pier and back again. On the dispatch boat, catch the switch on
+  // the approach, pass on its forward side and spin the stack beyond it.
+  function detour(p, s, u, port) {
+    const name = port ? 'papers' : 'skiff';
+    const cross = port ? -u : u;
+    const across = name + 'landed';
+    if (done.has(name) || (!done.has(name + 'out') && (s < (port ? 18.5 : 181.5) || s > (port ? 30 : 186)))) return;
+    done.add(name + 'out');
+    if (p.grounded && cross >= (port ? 11.3 : 9.2) && !done.has(across)) {
+      if (port && s < 26) {
+        if (step > lastSpin + 36) lastSpin = step;
+        return { x: clamp((cross - 12.7) / 1.5, .55), y: 1, spin: step < lastSpin + 6 };
+      }
+      done.add(across);
+    }
+    const returning = done.has(across);
+    if (returning && p.grounded && cross < (port ? 6.8 : 4.9)) {
+      done.add(name);
+      return;
+    }
+    const dir = returning ? -1 : 1;
+    const goal = port ? (returning ? 26.92 : 23.03) : (returning ? 183.4 : 180.6);
+    const ahead = clamp((goal - s) / 2.3, .58);
+    const before = returning ? (port ? 11.28 : 8.8) : (port ? 5.5 : 3.25);
+    if (dir * (cross - before) >= 0 && p.grounded && !done.has(name + dir)) {
+      done.add(name + dir);
+      pop = step + 5;
+      twice = -1;
+    }
+    const spin = !returning && cross > (port ? 11.18 : 8.45);
+    if (spin && step > lastSpin + 36) lastSpin = step;
+    return { x: (port ? -1 : 1) * dir * Math.sqrt(1 - ahead*ahead), y: ahead, jump: step < pop, spin: step < lastSpin + 6 };
+  }
+  // From the moving sling go back three yards. Wait for the return and drop back onto it.
+  let perch = 0, landed = 0;
+  function climb(p, l, x) {
+    const lift = l.movers[3];
+    if (!perch && x >= 315.8 && p.pos.y >= 10 && !done.has('off')) {
+      if (lift.mesh.position.y < 13.25) return {};
+      perch = 1;
+    }
+    if (!perch || perch === 7) return null;
+    const [dir, edge, goal, h, two] = [
+      [], [-1, 314.9, 308.25, 21.2, true], [-1, 306.1, 300, 23.2, true],
+      [-1, 297.8, 289.4, 25.5, true], [1, 293.1, 299.5, 23.2, true],
+      [1, 302, 308, 21.2, false], [1, 310.55, 317.2, 18, false],
+    ][perch];
+    if (perch === 6 && !done.has('back')) {
+      if (lift.mesh.position.y < 8.4 || lift.lastDelta.y < 0) return {};
+      done.add('back');
+    }
+    if (step < landed + 10) return {};
+    if (done.has('yard' + perch) && p.grounded && step > pop + 9 && dir * (goal - x) < 2.65 && (perch === 6 || p.pos.y > h - .1)) {
+      if (perch === 3 && !l.crystalPickup.collected) return { x: -.65 };
+      if (perch === 6) {
+        // A late return can land on the downstroke. Stay on the hoist until it rises again.
+        if (lift.mesh.position.y < 14.65 || lift.lastDelta.y < 0) return {};
+        done.add('off');
+      }
+      perch++; landed = step;
+      return {};
+    }
+    if (p.grounded && !done.has('yard' + perch) && dir * (edge - x) < 1.55) {
+      done.add('yard' + perch);
+      pop = step + 5;
+      twice = two ? pop + 22 : -1;
+    }
+    return { x: p.grounded ? dir : clamp((goal - x) * .89, 1),
+      jump: step < pop || step >= twice && step < twice + 3 && twice >= 0 };
+  }
+
+  function broadside(p, l, x) {
+    if (crystal && x > 280 && x < 324) {
+      const up = climb(p, l, x);
+      if (up) return up;
+    }
+    const lift = l.movers[3];
+    // Start the run-up on the downstroke so the jump meets the load at its bottom.
+    if (x >= 306 && x < 309 && !done.has('up')) {
+      if (lift.mesh.position.y > 15.65 || lift.mesh.position.y < 9.65 || lift.lastDelta.y > 0) return {};
+      done.add('up');
+    }
+    if (x >= 315.8 && x < 319.2 && !done.has('off')) {
+      if (lift.mesh.position.y < 14.65) return {};
+      done.add('off');
+    }
+    // Aim at the centre of the first stack. A spin at the leading corner
+    // breaks the cases but can finish before it reaches the hinge.
+    const go = { x: 1, ...walk(p, x, [
+      ...(boxes ? [[41.72, true, .82]] : []), 62, 76.8, [205, true], 224, 232.9, 242, 250.75, 311, 321.3, 369.45,
+      [407, true], 421.3,
+    ], [14.8, 29.75, 52.1, 87.5, 99.5, 179.65, 190, 268.6, 291, 298.5, 331.4, 340.35, 396.55], 'b') };
+    if (p.freeSkate) return { grab: true };
+    for (const guard of l.enemies) {
+      if (!guard.alive || guard.flungVel || guard.kind !== 'grunt') continue;
+      const at = guard.group.position;
+      // On the loft, save the spin for the boxes. The patrol is on the deck below.
+      if (Math.abs(at.y - p.pos.y) > 1.8) continue;
+      if (Math.abs(at.z - p.pos.z) < 1.5 && at.x > x && at.x - x < 2.9 && step > lastSpin + 28) {
+        lastSpin = step;
+        go.spin = true;
+      }
+    }
+    // Hit a raised bridge with a spin on contact. The gate holds the runner at the bank.
+    for (const leaf of l.spinBridges) {
+      const delta = leaf.pivot.position.x - x;
+      if (delta > 0 && delta < 1.7 && !leaf.activated && step > lastSpin + 21) {
+        lastSpin = step;
+        go.spin = true;
+      }
+    }
+    // Make one decision at the winch, then hold Right through all three weights.
+    const c = l.crushers[0];
+    if (x >= c.x - 6.9 && x < c.x && !done.has(c)) {
+      const phase = ((l.time + c.phase) % c.cycle) / c.cycle;
+      const running = p.speed > 8.5 && x < c.x - 6.5;
+      if (running ? phase >= .70 || phase < .065 : phase >= .788 && phase < .90) done.add(c);
+      else return {};
+    }
+    return go;
+  }
+  const high = [
+    [0,0], [14,0], [23,1.9], [30,4.48], [44,4.48], [53,2.7], [63,4.5], [72,1.1],
+    [80,-2.38], [84,-2.38], [95,0], [105,0], [113,-1.6], [125,-1.6], [134,-.2], [145,-.9],
+    [152,-1.87], [156,-.87], [162,.68], [165,.72], [171,-1.15], [180,-.18], [193,0], [201,0],
+  ];
+  const cache = [[0,0],[14,0],[20,-3.7],[30,-4.3],[38,-4.75],[44,-5.35],
+    [48,-5.35],[58,-3.6],[67,-2.4],[71,-1.8],[80,-2.3],[86,4.8],[94,4.65],[96,3.1],
+    [102,0],[113,-1.6],[125,-1.6],[133,-2.65],[140,-2.6], ...high.filter(([s]) => s >= 145 && s <= 180),
+    [186,-4.1],[189,-4.1],[195,0],[201,0]];
+  const slip = [[200,0],[228,4.12],[236,3.9],[253,0],[295,0],[318,-4.7],[326,-4.7],
+    [361,4.33],[370,4.33],[392,boxes ? 3.58 : 0],[405,boxes ? 3.58 : 0],[450,0],[468,-2],[487,-4.3],[497,-3.9],[534,-3.45],[543,-3],[557,0],[593,0]];
+  const last = [[590,0],[614,0],[628,1.85],[634,2],[638,1],[644,-1.46],[651,-1.3],[665,-1.38],
+    [670,-2.49],[676,-1.9],[686,0],[702,0]];
+  const settle = [[590,0],[610,0],[616,-3.8],[619,-3.75],[627.7,1.8],
+    ...last.filter(([s]) => s > 629 && s <= 665), [668,-1.6],[674,5.1],[677,4.6],[684,-1.5],[694,0]];
+  function grind(p) {
+    return { grind: true, x: clamp(-p.balance * 3.2 - p.balanceVel * .18, .9), y: 1 };
+  }
+  const stay = [[113,-1.6],[125,-1.6],[131,1.15],[136,2.45],[144,3.8],[156,7.84],[175,7.84],[189.3,2.19],[194,0],[200,0]];
+  const tow = [[350,4.7],[368,5.55],[387,6.82],[472,-4.4],[485,-4.66],[510,-3.6]];
+  const bank = [[616,0],[626,-1.49],[672,-1.49],[688,0]];
+  function escape(p, l) {
+    const { s, u } = slipwayPosition(l, p.pos);
+    // Release Grind for the hop. The second catch needs a new press.
+    if (rails && s>=157.8 && s<172.7) return { grind: s < 159.6 || s > 165.7, y: 1, jump: s < 160.4 + ollie };
+    if (rails && p.state === 'grind') return { ...grind(p), jump: s>310 || (s>=149 && s<157.8) };
+    if (rails && s > 346 && s < 472 && p.freeSkate)
+      return { ...ride(s, u, tow, []), grind: s >= 370.8 && s < 469 };
+    if (s > 198 && s < 588 && p.freeSkate) return ride(s, u, slip, [418, 560.45]);
+    if (rideOut && s >= 588 && p.freeSkate) {
+      // Stay near the middle for the last checkpoint. Charge as it breaks.
+      // Tap again alongside the loose load, then ollie off the lighter.
+      const x = clamp((line(bank, s + 16) - u) * .105, .83);
+      const jump = (s >= 610 && s < 627.45) || (s >= 634.4 && s < 637.4) || (s >= 648.8 && s < 651.8);
+      return { x, y: Math.sqrt(1 - x*x), jump };
+    }
+    if (s >= 588 && p.freeSkate && p.grounded) return { grab: true };
+    const lift = l.movers[5];
+    if (s >= 109.12 && s < 112.5 && !done.has('yardlift')) {
+      if (lift.mesh.position.y > 18.5 || lift.mesh.position.y < 17.1 || lift.lastDelta.y > 0) return {};
+      done.add('yardlift');
+    }
+    if (s > 119.4 && s < 122.5 && !done.has('leaveyard')) {
+      if (lift.mesh.position.y < 20.32) return {};
+      done.add('leaveyard');
+    }
+    if (boxes) {
+      const across = detour(p, s, u, true);
+      if (across) return across;
+    }
+    // Aim just beyond the row. Swing through the edge of the switch and
+    // carry the turn round its far side instead of running into its face.
+    if (boxes && s >= 673 && !done.has('tally')) {
+      if (u > -2.74) {
+        if (step > lastSpin + 22) lastSpin = step;
+        return { x: -1, y: clamp((675.7 - s) / 2.4, .63), spin: step < lastSpin + 6 };
+      }
+      done.add('tally');
+    }
+    if (rails && s > 189 && s < 198 && p.freeSkate) return { y: 1 };
+    if (rails && s > 125 && s < 198) {
+      const lateral = clamp((line(stay,s+2.2)-u)/2.43,.76);
+      return { x: lateral, y: Math.sqrt(1-lateral*lateral), grind: s >= 136 && s < 190.5, spin: s>193 && p.grounded && !p.freeSkate };
+    }
+    const path = s > 500 ? boxes ? settle : last : boxes ? cache : high;
+    const xStick = clamp((line(path, s + 2.2) - u) / 3, .72);
+    // Only the collection line turns left into the five boxes. A spin from
+    // the direct line could just graze the last pair as the rider passed.
+    return { x: xStick, y: Math.sqrt(1 - xStick*xStick), ...walk(p, s, [
+      36.2, ...boxes ? [52.4, [91.6, false, 4.12]] : [47.4, 57], 66.7, 114, 125.4, 146, 156.25, 166, 175.62,
+      628.55, 638.5, [652.9,true],
+    ], [12.4, 30.6, 45.9, 104, 136, ...(boxes ? [187] : []), 195.5, 610, 618.25, 675], 'e') };
+  }
+
+  return function press(p, l) {
+    step++;
+    const { x, y, z } = p.pos, s = -z;
+    if (trial && s < 14) {
+      const aim = line([[0,0],[4,3.14],[6.3,3.14],[11,.1],[14,-1.12]],s+2.2);
+      const steer = clamp((aim-x)/2.57,.68);
+      return { x: steer, y: Math.sqrt(1-steer*steer), spin: s>5 && s<8.6 };
+    }
+    if (x > 449 || x > 320 && s > 565) return escape(p, l);
+    if (x > 4 && s > 559.4) return broadside(p, l, x);
+    if (s > 559.6 && x <= 4) return { x: 1 };
+    if (rails && p.state === 'grind') return grind(p);
+    if (rails && s > 247.5 && s < 325) {
+      const lateral = clamp((line(hawser,s+2.3)-x)/2.51,.73);
+      return { x: lateral, y: Math.sqrt(1-lateral*lateral), grind: s >= 256.45 && s < 313, spin: s>321 && p.grounded && !p.freeSkate };
+    }
+    if (s > 327 && s < 527 && p.freeSkate) return ride(s, x, boxes ? freight : quay, [398.8, 459.6]);
+    if (s >= 527) {
+      if (p.freeSkate && p.grounded && s < 539) return { grab: true };
+      if (s >= 540.5 && p.grounded && p.freeSkate) return { grab: true };
+      if (boxes && s >= 540) {
+        const steer = clamp((line(freight, s + 3.25) - x) / 2.6, .77);
+        return { x: steer, y: Math.sqrt(1-steer*steer), ...walk(p, s, [], [546], 'q') };
+      }
+      return { y: 1 };
+    }
+    // Wait on fixed ground for the descending sling. Jump off it on the way up.
+    const lift = l.movers[1];
+    if (s >= 148.7 && s < 151 && (lift.mesh.position.y > 3.36 || lift.lastDelta.y > 0) && !done.has('board')) return {};
+    if (s >= 148.7) done.add('board');
+    if (s > 158.3 && s < 161 && lift.mesh.position.y < 4.75 && !done.has('leave')) return {};
+    if (s >= 158.3) done.add('leave');
+    if (boxes) {
+      const across = detour(p, s, x, false);
+      if (across) return across;
+    }
+    const steer = clamp((line(boxes ? freight : quay, s + 2.2) - x) / 3, .68);
+    return { x: steer, y: Math.sqrt(1 - steer*steer), ...walk(p, s, boxes ? [...jumps, [262, false, 4.45]] : jumps, boxes ? [...spins, 110, 202.8, 314] : spins, 'q') };
+  };
+}
+
+// A second check on the direct route with keyboard directions. Reconsider the
+// bearing every tenth of a second. The two turns on the mole are simple holds.
+export function keyboardPilot() {
+  const guide = pilot();
+  let next = 0, x = 0, y = 0, left = 0, right = 0;
+  const forward = side => side ? [side * Math.SQRT1_2, Math.SQRT1_2] : [0, 1];
+  return (p, l) => {
+    const q = guide(p, l);
+    const s = -p.pos.z;
+    if (p.freeSkate && s > 322 && s < 540) {
+      let side = 0;
+      if (s >= 329 && s < 355 && left++ < 18) side = -1;
+      if (s >= 355 && right++ < 35) side = 1;
+      [x, y] = forward(side);
+      next = 0;
+    } else if (!q.x && !q.y) {
+      x = y = next = 0;
+    } else if (p.freeSkate && !p.grounded) {
+      [x, y] = forward(0);
+      next = 0;
+    } else if (next-- <= 0) {
+      next = 5;
+      if (p.freeSkate) {
+        // Take account of the board's current heading as the slipway bends.
+        const up = p.boardInputBasis(l);
+        const heading = -up.z * p.axisF.x + up.x * p.axisF.z;
+        const error = (q.x ?? 0) - heading * .81;
+        [x, y] = forward(Math.abs(error) < .124 ? 0 : Math.sign(error));
+      } else {
+        const u = q.x ?? 0, v = q.y ?? 0;
+        const threshold = Math.max(Math.abs(u), Math.abs(v)) * Math.tan(Math.PI / 8);
+        x = Math.abs(u) >= threshold ? Math.sign(u) : 0;
+        y = Math.abs(v) >= threshold ? Math.sign(v) : 0;
+        if (x && y) { x *= Math.SQRT1_2; y *= Math.SQRT1_2; }
+      }
+    }
+    return { ...q, x, y };
+  };
+}

@@ -28,7 +28,7 @@ import { legacySpinGlideReplay, spinGlideHoldOnly } from './spinGlidePolicy';
 import { legacyBoardEjectReplay, legacyVertLandingReplay, legacyVertReleaseReplay } from './boardEjectPolicy';
 import { legacyParkStartReplay, legacySideSpinReplay, legacyBoardClimbReplay, legacySlopeMountReplay, legacySkateMotionReplay, legacySkateBrakeReplay, legacyLipRollReplay, legacyPipeCarveReplay, legacyRampCatchReplay, legacyNetCatchReplay, legacyContactReplay, legacyLadderReplay, ladderReachEnabled } from './boardRulesPolicy';
 import { FOOT_STEP, STAIR_RISE, crawlTreads, walkableRiser } from './footSteps';
-import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
+import { legacyBailReplay, legacyFarFaceReplay, legacyGrabReleaseReplay, legacyGeometryReplay, legacyLedgeReplay, legacyStepReplay, legacyBoardSeamReplay, legacyBoardSupportReplay, legacyCrackReplay, legacyDropWallReplay, legacyFootDropReplay, legacyTeeterReplay, legacyRisingLiftReplay, legacyRisingBankReplay, legacySlantedLipReplay, legacySupportReplay, legacyFootMovementReplay, legacyRopeLeapReplay, legacyTightropeReplay, linearStrideReplay } from './footMovementPolicy';
 import { RAIL_TIGHTROPE, sampleTightropeMotion, tightropeStepLength, type TightropeMotionSample } from './railTightropeMotion';
 import { SkateBalanceArms, SKATE_REVERT_DURATION, sampleSkateRevert } from './skateBodyMotion';
 import { ELASTIC_LENGTH_CONTROLS, kiteGrabElasticity, skateVertAirElasticity, skateGrabTweakElasticity, skateRailVaultElasticity, skateBoardLedgeElasticity, skate900Elasticity, skateBackflipElasticity, skateFootFlipElasticity, skateImpossibleElasticity, skateRevertElasticity, skateGroundSpinElasticity, skateVertElasticity, SKATE_ARM_REACH_LIMIT } from './animation/elasticity';
@@ -15107,12 +15107,20 @@ export class Player {
     // A gentle bank can also rise past both allowances: coming down at 20 m/s and running at 20 m/s into
     // 15 degrees of it, he is 7 cm under its new height a step ago and 40 cm under it now, and went on
     // down through the road. He was over this same ground before the step: he has landed on it.
-    const risen = !legacyRisingBankReplay() && hit !== null && over !== null && hit.mesh !== undefined && hit.mesh === over.mesh &&
-      hit.y > over.y && this.prevPos.y >= over.y - 0.05 &&
-      hit.y - over.y <= 1.2 * Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z);
+    const atFeet = hit;
+    const sameRise = atFeet !== null && over !== null && atFeet.mesh !== undefined && atFeet.mesh === over.mesh && atFeet.y > over.y;
+    // A lift can catch a vertical drop or overtake a jump before its apex. Require the
+    // same flat top to rise by the lift's own displacement. A higher tier cannot qualify.
+    const risingLift = sameRise && !legacyRisingLiftReplay() && atFeet.moverId !== undefined && atFeet.moverId === over.moverId &&
+      atFeet.normal.y > .999 && over.normal.y > .999 && Math.abs(atFeet.y - over.y - level.moverDelta(atFeet.moverId).y) < 1e-4;
+    const risen = sameRise && !legacyRisingBankReplay() && this.prevPos.y >= over.y - 0.05 &&
+      (risingLift || atFeet.y - over.y <= 1.2 * Math.hypot(this.pos.x - this.prevPos.x, this.pos.z - this.prevPos.z));
+    // While rising, use only a real crossing from above, without the step allowance.
+    const overtaken = risingLift && this.vVel > 0 && !this.isBailing && this.prevPos.y > over.y &&
+      this.pos.y > this.prevPos.y && this.pos.y <= atFeet.y;
     let landNow =
       hit !== null &&
-      (pipeCatch !== null || transitionCatch !== null || rampCatch || // swept contacts already resolved the contact exactly
+      (pipeCatch !== null || transitionCatch !== null || rampCatch || overtaken || // swept contacts already resolved the contact exactly
         (this.vVel <= landMaxVy &&
           this.pos.y <= hit.y + 0.05 + onBank &&
           (this.prevPos.y >= hit.y - 0.05 || this.pos.y >= hit.y - landGive || risen)));

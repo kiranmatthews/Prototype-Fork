@@ -21128,3 +21128,121 @@ all reached the next checkpoint. Each ride struck the drum once.
 The vault run entered with 39 boxes and brought back 52. At the gate
 above the first drum it earned the gem with 203/203, the crystal, all
 17 checkpoints and no deaths or browser errors.
+
+## 2026-12-28 — The Merchant Wreck, from customs quay to counting house
+
+**25 minutes from the prompt to the first playable crossing.** The first controller
+run reached the gate at 11:28 UTC on 27 December. The timing and camera reviews
+followed that pass.
+
+The [independent greybox](MERCHANT_WRECK_GREYBOX.md) is one continuous 1.71 km
+crossing in fourteen scenes. Ride a crane’s dropped load, jump the middle of a
+falling mast and take a falling bowsprit out to sea. You keep control through all
+three. The twelve saves follow travel order. A miss above the hoist lands on the
+mast foot, where you can try for the crystal again.
+
+At the first cable I tried three turn points, three lengths of button press and
+twelve releases. Bringing the island 75 cm closer gave 108 clean landings in
+place of 75. A short test counted ten grinds on the edge of the island as cable
+catches. All ten fell into the water. Widening the shoulder and bringing the
+anchor forward 1.1 m let all 84 keyboard approaches take the cable to the far deck.
+
+The fruit used to fork after the first shot. I followed each branch with three
+look-ahead distances, three steering intervals and three jump releases. Five
+right runs and ten left runs failed. Moving the fork to the takeoff brought all
+54 to the net. The left runs took the three extra crates for about a second each.
+The brass guides also caught all 48 riders who got past the mast in a separate
+steering test. Lowering the gun port sill let all 24 approaches run through the
+turn at 9 m/s.
+
+One spin clears the cases and opens the first gangplank. Two pairs of boxes in
+the hanging loft let an early spin clear all four. Aligning the three weights to
+the 20.55 m and 15.3 m runs took continuous passes from 45 to 109 out of 204.
+All 109 who passed the first weight at full speed cleared the next two. Advancing
+the weights, lifts and slings together gives all three recorded routes the full
+56 m under the weights at 9 m/s.
+
+Across the broken bowsprit, twelve pairs of keyboard turns cleared the
+windlass and its broken foot. Eighteen more runs followed just the lower
+fruit to the bank, looking 12, 16 or 20 m ahead. They reached the bank
+at 23.9–24.2 m/s coasting and 27.8–28.1 m/s with Jump held.
+
+At the broken hull I took my cue for the first jump from the paint and then
+played the other three by counting seconds. All 27 runs at this tempo landed
+four times. I varied the start by four ticks in either direction and held each
+press for three, five or eight ticks.
+
+An early release off the last yard needed a pull-up. Across 44 points in the
+cycle and five sets of inputs, 176 crossings were clean, 38 needed a pull-up
+and six fell short. Carrying the deck 42 cm farther out gave 220 clean crossings.
+All 176 previously clean runs still ended at the same positions.
+
+Moving the Nitro beyond the first shield and widening the two decks left a
+metre or more between the rider’s centre and the edge after all 232 shoves.
+At the treasury I brought the green switch level with the five cases. Of 70
+running spins, 66 caught it, up from 48. All five lines also let the player
+pass without slowing down. Coming off the last lighter, 36 double jumps into
+the turn took all five and cleared the remaining Nitro.
+
+The quickest board run hid a slower approach to the orange ramp. Taking all six
+cases and charging at the first bar gave a full ollie, but only 14.63 m/s of
+speed. The rider hit the front of the landing. I brought the first bar back
+4.96 m to the last case. Using the same release target gave 17.71 m/s and
+3.30 m of landing. All six releases now reach the sand with all ten boxes
+on that bend and the next. I tried letting go on the last thin bar and on each
+of the following 24 ticks. The original stripes gave ten clean landings, nine
+pull-ups and six falls. Starting earlier and tightening the last bars gave
+25 clean landings, including twelve rides straight off the lip. The jump itself
+is the same length.
+
+On the final diagonal, keyboard steering had just 25 cm to spare. With
+nine release points, three turn timings and four ways to steer left, 70
+landed cleanly, 37 needed a pull-up and one fell. Bringing the lighter
+72 cm closer gave 108 clean landings. All 70 previously clean runs kept
+their landing and run-out positions. The final takeoff stayed put.
+There is also a line that stays mounted. Charge at the last checkpoint,
+tap again alongside the falling load and ollie off the lighter to pass left
+of the shield. With all four grinds this took 2:31.60.
+
+I tried 201 starts at each of the three lifts. On the first sling a single
+late press missed between two clean landings. Bringing the near edge 12 cm
+closer exchanged the earliest landing for a pull-up and removed the fall.
+The three uninterrupted runs of clean starts last 2.07, 0.88 and 1.43 seconds.
+
+A double jump back from the crystal exposed a missed contact. In one tick the
+rider fell 86 cm while the lift rose 20 cm. The landing check now accounts for
+the same flat top rising by the lift’s own movement. All 68 returns from the
+lower yard succeeded. All 96 drops across 48 heights on foot and on the board
+landed. The hoist also used to go through a player who was still rising when
+the deck overtook their feet. In 144 jumps near the bottom of the stroke, the
+revised contact kept all 53 clean landings and recovered 27 more. It caught
+24 rising riders on foot and on the board. A rider already below the top stayed
+below. Replays through geometry policy 15 keep the old contact decisions.
+
+The cable run took 2:36.53, keyboard steering took 2:43.92 and both skiffs, the
+loft, all 147 main boxes and the crystal took 3:02.43. All three triggered the
+75 cues without a ledge grab. All 27 variations reached the gate. Separate runs
+recovered from four misses above the hoist and from 13 deaths, one before the
+first save and one after each checkpoint. Both finished with all 147 and the
+crystal. On the recovery run the fourth case before the last wash broke
+a tick earlier in Chromium. I held the brake for another tenth of a second
+to finish stepping off on the sand. In MAX/native Chromium the rider came
+back from the Ledger with another 35, collected the white gem and finished
+with 182/182.
+
+Three raised openings, a shorter stack at the guns and posts behind the winch
+keep the rider in view. Across the three runs I checked 15 views before
+each of 136 jumps. All five points across a 1.6 m strip at the destination
+stayed in frame and clear of fixed scenery. Of ten drops and three rail exits,
+only the white lip at the net hid a landing, in one view.
+
+The first skiff’s life crate used to leave the frame during the spin
+on the other side of the quay. Pulling the camera back for the turn kept
+all eight corners on screen in 83 views down to takeoff. A crane post
+crosses its centre for three views, 2.2 seconds before the jump.
+
+The hatch shakes its ironwork so the warning can’t move the rider between
+frames. It opens away from the player.
+
+The level, saved edit, lift, production build and release size checks passed.
+The campaign course, bonus room and movement tuning are unchanged.

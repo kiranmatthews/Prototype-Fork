@@ -22,8 +22,8 @@ export function legacyRopeLeapReplay(): boolean { return legacyRopeLeap; }
 // Preserve the contact decisions of recordings made before rounded wall
 // slides, stair following, passive roll-off steering and the crack step.
 // Version 1 also treated the hedge guide meshes as solid park geometry.
-export const GEOMETRY_POLICY = 15;
-export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | typeof GEOMETRY_POLICY;
+export const GEOMETRY_POLICY = 16;
+export type GeometryPolicy = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | typeof GEOMETRY_POLICY;
 let geometry: GeometryPolicy | undefined = GEOMETRY_POLICY;
 export function setGeometryReplayPolicy(value: GeometryPolicy | undefined): void { geometry = value; }
 export function legacyGeometryReplay(): boolean { return geometry === undefined; }
@@ -58,3 +58,5 @@ export function legacyTeeterReplay(): boolean { return (geometry ?? 0) < 13; }
 export function legacyFootDropReplay(): boolean { return (geometry ?? 0) < 14; }
 // A slow step off a platform could be pushed forward by its own wall.
 export function legacyDropWallReplay(): boolean { return (geometry ?? 0) < 15; }
+// A rising lift could pass through a vertical drop or overtake an airborne rider.
+export function legacyRisingLiftReplay(): boolean { return (geometry ?? 0) < 16; }
