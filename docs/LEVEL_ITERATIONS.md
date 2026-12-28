@@ -20689,3 +20689,72 @@ The same inputs reproduced the original movement and underlying joint
 poses for 9,364 steps. The browser run cleared all three rounds with no
 deaths or console errors. Separate runs checked the flick, a slime kill,
 the lost reserve and the return to the checkpoint.
+
+## 2026-12-27 — Uga Ambush, from the depot to the docks
+
+**About 33 minutes from the follow-up brief to the first playable pass,
+including a workspace outage. The first complete crossing took about 38 minutes.**
+
+The first ramp shows three ways down. Aim left for the net, hop the
+timber to the right or grind the bend through six boxes. The next time
+a rail dives off a ledge, four short jumps put you above the boulder.
+Spin the top pair and ride through three more crates. A net below the
+rail throws you back into the next three.
+
+The trestle and the gully share a bend. Under the trestle there's one
+spring. In the deeper gully there are two, with an island in between.
+The end of the rail now passes to the left of the second landing.
+The channel asks for a swerve in each direction before the switch
+reveals the route around the Nitro. The market switch builds a six-box
+bridge to the roof. After the next bowling shot, go left for the
+Quayside bonus or right to ride over the boulder. The old automatic
+bonus site caught riders by the hands as they turned into the right
+lane. Returning from the bonus puts the player just past the pad,
+facing the boulder and its ramp. At the lift the upper route descends
+over the bowl to the crystal. The lower route rolls straight through.
+
+The ravine uses Pier Pressure’s 28-frame beat at a run. Two taps 56
+frames apart lead to a net that throws the runner onto a rock. A
+charged ollie from the same lip clears the loose board in one jump.
+Shortening the board by 53 cm and lowering the net by 30 cm let the
+early rider and the late runner catch the same spring. The second
+pair of taps drops onto a hanging plank and climbs to the checkpoint.
+Three more taps cross a falling board and a lift. The arch above
+carries seven crates. After the guard, catch the loose balcony on
+foot, land on the solid half at speed or take the lower crossing.
+
+The long side view shows the next landing before each jump. Changes
+of angle show the hurdle behind the switch, the uphill transfer,
+the top of the lift and the crosswalks between the piers. The high
+harbour rail and the lower sweep both line up a shot at four pins.
+An ollie from the right stall lands on the left one. Short jumps
+meet a rising timber apron. The first loose plank lets a late turn
+reach either pier. The middle pier climbs and falls, the left keeps
+its steel arrow and the right springs the player up to a loft.
+
+Of 170 main-course boxes, 67 ride on 14 of the 16 visible rails.
+The finish switch credits the warehouse load and both Nitro hurdles.
+The HUD total stays at 205 including 14 checkpoints and 25 bonus boxes.
+
+The carved pillars now stand on the bowl floor. The lower fruit
+trail clears the closest corner by 1.6 metres. From the top of the
+lift the descending timbers looked joined. The camera now tips down
+on the high route, keeping the player’s feet at the same height in
+the frame. An extra 1.25 metres of stone at the lift gives the first
+jump a run-up. Pulling the crystal platform back 90 cm lets the
+runner see both edges from the sinking board. Three jumps 8.4 metres
+apart reached the crystal on time, five frames early and five frames
+late. The rider below keeps the forward view through the pillars.
+
+In the ravine the lower shelf leaves room for the runner’s head under
+the balcony ropes. The moving board took 24 landings across eight
+phases at the same three timings. Both pits returned the player to
+the right checkpoint with room to clear the crossing on the next try.
+
+`node tools/test-ambush-run.mjs` uses ordinary controls from the
+depot to the gate. In 3:24.28 the runner took 15 rails and collected
+the crystal, all 14 checkpoints and all 180 main-course boxes. The
+separate Quayside run earned its gem with 25 out of 25. With `--fast`
+the rider kept the board from the bowl through both presses and
+finished in 2:20.05 with 154 boxes. Neither full run used a checkpoint
+skip or lost a life.
