@@ -238,10 +238,10 @@ export class River extends Course {
       [x, , z] = this.p(middle);
     this.group = this.groupAt(middle);
     this.put({ t: 'zone', p: [x, 0, z], s: [span, 1, 18], dir: 'E', sideOn: true, nm: 'Across the gorge' });
-    // One profile shot with different eases at each end. Leave the stripe
-    // face-on until the third takeoff. Turn with the landing, so the camera
-    // is almost broadside when the controls change. The much faster exit
-    // needs a longer sweep. Both volumes have full weight over the first cup.
+    // Follow the last ollie past its apex before asking for Right.
+    // The shallow start of the pan keeps a stick following the shot in
+    // the safe range until touchdown. Reach profile by the green pad.
+    // The faster exit has its own longer sweep over the answering drum.
     const profile = (nm, from, to, radius) => this.put({
       t: 'camnode',
       p: [n2(x + (from + to) / 2 - middle), 0, z],
@@ -260,7 +260,7 @@ export class River extends Course {
       radius,
       nm,
     });
-    profile('Across the last key', 822, 967, 20);
+    profile('Across the last key', 828, 967, 17);
     profile('Drumworks in profile', 877, 1140, 35);
     // The first shot holds the brow and the two closed eyes above the
     // rider. The normal chase tilt returns before the bottom of the roof.

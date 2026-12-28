@@ -12,9 +12,10 @@ into a chain of grinds, spring landings and transfers on the way back to the cro
 ## First ride
 
 Hold **Up / W** into the bends and steer across the lane. The chase camera turns with the
-course. Stay on Up through the three broken keys until the wheels touch the last lever.
-Steering sideways before touchdown spins the board. Roll over the green pad and follow
-the double arrow to **Right / D** as you bounce into profile.
+course. Stay on Up through the three jumps at the broken keys. Watch for the **turquoise
+lever** rising out of the water. As the wheels touch it, roll from Up to **Right / D**.
+The wet key carries the board forward while the camera turns. You can also wait for the
+green pad and follow the double arrow over the drum. Turning in the air can spin the board.
 At the drum beyond the loop, roll back to **Up / W** as the camera comes behind you. You can
 hold the two directions together through either change. Let the drums do the jumping.
 
@@ -64,14 +65,15 @@ controls visible, use **K** and **L** during play to move between restarts.
 * At 298 m look down into the well. The dark arch below leads to the vault fork. The lane
   carries the board around 395° between 304 and 545 m. The rail and the lower slalom come
   out underneath the entrance.
-* At 732 m watch where the three landings point. The board turns most while it has ground
-  under it. The pan begins at 822 m, after the last stripe. When the side controls take
-  over at 839 m the camera is nearly in profile. Keep the guides continuous through the first cup.
-  A free end in the lane can turn a fast board back towards the water.
+* At 732 m watch where the three landings point. The pan begins at 828 m, just past the top
+  of the last ollie. The wet key lets an early Right press slide towards the pad. The side
+  controls take over at 842.5 m on the dry runway. The camera is fully in profile at 845 m.
+  Keep the guides continuous through the first cup. A free end in the lane can turn a fast
+  board back towards the water.
 * At 1051 m ride through the loop. The return drum sends the board past the end of the
   side zone at 1110 m. The camera trails that change, allowing time to see the first anvil.
   Two overlapping views hold the same shot through the pipes. Their separate blends give
-  the faster return turn 35 m to develop and the entrance 20 m.
+  the faster return turn 35 m to develop and the entrance 17 m.
 * At 1129 m the lens looks across the bend. The hammer comes up to the left of the
   balance meter, then the Nitro to the right. The two high piers trade sides as the
   line curves under the camera. Ride straight into the hammer to check the recovery
@@ -119,6 +121,10 @@ beyond the checkpoint. Both should play the drum once. The brake check holds Lef
 to neutral at a stop, then presses Right. The marks in
 [ride.mjs](../tools/tribal-run-greybox/ride.mjs) belong to this layout.
 
+Use `--follow-pan` from the broken keys to roll a stick with the estimated camera turn.
+The test uses the current view weight and the lane tangent, with no delay. Any off-balance
+landing on the wet key fails the check. Use `--lead` to vary the release distance in metres.
+
 At both control changes the test samples the game's camera volumes at the board. At least
 90% of the shot should already be in profile. A smaller contribution lets the underlying
 chase camera pull the picture round as the input axis changes. Check the turn at speed as
@@ -132,6 +138,9 @@ node tools/tribal-run-greybox/bot.mjs --from=165 --all --keys --retry=296 --to=3
 node tools/tribal-run-greybox/bot.mjs --all --vault --keys
 node tools/tribal-run-greybox/bot.mjs --from=316 --all --vault --keys
 node tools/tribal-run-greybox/bot.mjs --from-vault --all --keys --to=542
+node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --lead=1 --to=912
+node tools/tribal-run-greybox/bot.mjs --from=732 --follow-pan --lead=3 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=830 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=835 --to=912
 node tools/tribal-run-greybox/bot.mjs --from=732 --keys --enter=902 --to=912

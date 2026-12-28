@@ -4,6 +4,7 @@
 //   --from=316 --vault --keys      take the right fork onto the bonus stone
 //   --from-vault --all --to=540    return for the life crate and bank it
 //   --from=732 --enter=873 --to=910 change from Up to Right during flight
+//   --from=732 --follow-pan --to=912 roll a stick toward Right as the shot turns
 //   --from=898 --early-grind       stall on the lip, then use Transfer
 //   --from=898 --to=1061 --low     start on the actual checkpoint and pop out twice
 //   --from=1129 --to=1195 --hammer=hit  take the hit and use the lower deck
@@ -19,7 +20,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { withSkateRuntime, makeInput } from '../jungle-cup-harness.mjs';
-import { plan } from './course.mjs';
+import { plan, SIDE } from './course.mjs';
 import { ride } from './ride.mjs';
 import { build } from './layout.mjs';
 
@@ -45,6 +46,7 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     trace = opt('trace'),
     deathAt = opt('retry');
   const fall = has('pit');
+  const followPan = has('follow-pan');
   // Across the well several stations share a bearing. Pick the actual box
   // at this station, even when a different restart lies on the same radial.
   const at = plan.at(from);
@@ -139,6 +141,16 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
     );
   while (frame < 18000) {
     const want = frame < 0 || (fall && deaths) || (injected && !retry) ? {} : bot.next();
+    if (followPan && frame >= 0 && bot.s >= 732 && bot.s < 898) {
+      // A rider following the picture holds Up over the keys, then turns
+      // the stick with the lens. Approximate the pan from the live view
+      // weight and lane tangent, without giving the rider any reaction lag.
+      const { x, y, z } = p.pos;
+      const shot = cameraViewAt(level.cameraPresentationViews, x, y, z);
+      const angle = bot.s < 820 ? 0 : ((plan.at(bot.s).h % 360) * Math.PI / 180) * (shot?.weight ?? 0);
+      want.x = Math.round(Math.sin(angle) * 100) / 100;
+      want.y = Math.round(Math.cos(angle) * 100) / 100;
+    }
     const input = makeInput({ moveX: want.x ?? 0, moveY: want.y ?? 0 });
     for (const k of ['jump', 'spin', 'grind', 'grab', 'transfer']) {
       input[k + 'Held'] = !!want[k];
@@ -175,12 +187,18 @@ export async function run({ player: p, level, CONST, server, scene }, data, args
       continue;
     }
     if (s >= 810 && s < 1140) {
+      if (followPan && s >= 820 && s < SIDE[0])
+        assert.ok(p.sketchyT <= 0 && !p.isBailing, `camera invited an early spin at ${s} m`);
       const { x, y, z } = p.pos;
       const across = level.zoneAt(x, z)?.line === true;
       // At half weight the old shot let a sudden change of chase heading
       // through on the first side frame. Keep at least 90% of the profile
       // composition at each handoff, including the return over the drum.
       const change = side !== undefined && side !== across;
+      if (followPan && change && across) {
+        assert.ok(visits.has('Last lever'), 'land on the wet key');
+        assert.ok(p.grounded && p.surfaceName === 'Release', 'change controls on the dry runway');
+      }
       const inPipes = s >= 898 && s <= 1095;
       if (inPipes) assert.ok(across, `side controls lost at ${s} m`);
       if (change || inPipes) {

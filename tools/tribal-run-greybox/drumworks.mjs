@@ -53,7 +53,9 @@ export function drumworks(c) {
   tile(c, 800, -19, 9, 1, 'Loose key');
   tile(c, 809, -19, 9, 1, 'Looser key');
   c.slab('Firm lip', 813.5, 820, 12, -19);
-  lever(c, 'Last lever', 826, 837, -19.6, 6, 805, 0.52);
+  // The last key comes up wet. Carry the takeoff heading while the
+  // rider rolls from Up to Right, clear of the near guide.
+  lever(c, 'Last lever', 826, 837, -19.6, 6, 805, 0.52, 0.1);
   c.road('Release', 837, 851, 12, { y: release });
   for (const s of [760, 790, 820]) {
     // The last key gives 6.5 m of firm ground. Centre the release

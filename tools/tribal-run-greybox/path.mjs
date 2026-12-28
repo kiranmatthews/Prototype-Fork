@@ -44,9 +44,9 @@ function trace() {
 }
 
 export const plan = trace();
-// Start on the solid runway beyond the last hinge. A change in the
-// air would leave the stick turning the board until it touches down.
-export const SIDE = [839, 1110];
+// The rider lands on the wet key, then slides into profile. Lock to
+// the line on the dry runout, just before the green pad.
+export const SIDE = [842.5, 1110];
 
 export function straight(a, b) {
   return (

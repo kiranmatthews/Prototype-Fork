@@ -1,6 +1,6 @@
 import { Body, n2, rad, range, smooth } from '../ripcord-river-greybox/kit.mjs';
 import { frame, trigger, piece, beam, roundel, jade, cedar, clay, flax, ink, plum, enamel, cream } from './workshop.mjs';
-import { sample } from './course.mjs';
+import { C, sample } from './course.mjs';
 
 // The guide walls and the coloured inlays share the same profile as
 // the landing and release. Move either piece without leaving a seam.
@@ -17,7 +17,7 @@ export const overlook = s => -15.26 + 2.26 * smooth((s - 1107) / 13);
 
 // Lift a key onto its rest. The transverse seams follow the curve so a
 // fast landing never meets a standing triangle at the bend.
-export function lever(c, name, a, b, y, w, at, seconds) {
+export function lever(c, name, a, b, y, w, at, seconds, iceGrip) {
   const pivot = c.p(b, 0, 0, y),
     angle = rad(c.yaw(b));
   const axis = [Math.cos(angle), 0, -Math.sin(angle)].map(n2);
@@ -25,6 +25,7 @@ export function lever(c, name, a, b, y, w, at, seconds) {
   const plate = new Body(name);
   const under = new Body(name + ' · rocker');
   const stops = range(a, b, 2.2);
+  const stripes = iceGrip === undefined ? ['#b7dbcc', '#cae0cb'] : [C.ice, '#a4e5db'];
   const face = (s, t, l, r) =>
     c.foot([
       [s, l],
@@ -35,7 +36,7 @@ export function lever(c, name, a, b, y, w, at, seconds) {
   for (let i = 1; i < stops.length; i++) {
     const lo = stops[i - 1],
       hi = stops[i];
-    plate.prism(face(lo, hi, -w, w), y - 1.25, y, i % 2 ? '#cae0cb' : '#b7dbcc', { capBottom: true });
+    plate.prism(face(lo, hi, -w, w), y - 1.25, y, stripes[i % 2], { capBottom: true });
     for (const sign of [-1, 1]) {
       beam(under, c.p(lo, sign * (w - 0.48), -1.54, y), c.p(hi, sign * (w - 0.48), -1.54, y), 0.77, 0.78, plum);
       under.prism(face(lo, hi, sign * w, sign * (w - 0.38)), y - 1.04, y + 0.045, flax);
@@ -56,7 +57,8 @@ export function lever(c, name, a, b, y, w, at, seconds) {
     ]);
   }
   piece(c, a, braces);
-  piece(c, a, plate, { solid: true, edges: true, cue });
+  const wet = iceGrip === undefined ? {} : { slip: true, iceGrip };
+  piece(c, a, plate, { solid: true, edges: true, cue, ...wet });
   piece(c, a, under, { cue: { ...cue, dust: 0 }, castShadow: false });
 }
 

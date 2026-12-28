@@ -21071,3 +21071,46 @@ In Chromium at MAX, the three crossings ended at checkpoints 1, 12 and
 13 to 14. In separate controller runs I waited two waves at the bend.
 Taking the rim collected one of the three wooden boxes and taking the
 toes collected the other two. Both paths led back to checkpoint 14.
+
+## 2026-12-28 — Tribal Run, steering with the camera
+
+The wet key was playable 7 h 31 min after the review resumed. The
+first 151-box ride with it reached the gate nine minutes later.
+
+Changing from Up to Right on the drum worked. Following the picture
+with a stick could turn the board in the air and spoil the landing
+at 832.5 m. Waiting longer to move the camera helped that rider but
+left an early Right press steering into the guide.
+
+The camera now waits until just past the apex of the last jump. The
+final lever comes up wet and carries the takeoff heading through the
+start of the turn. The control change falls on the dry runway, with
+the pad and the rebound visible together. The board uses the same
+traction and air controls as elsewhere in the game.
+
+All 32 steering trials from the broken keys reached the far bank.
+The two quickest turns at 830 m still cost speed. Both began in the
+air. Turning as the wheels touched down kept the landing clean.
+The [camera check](TRIBAL_RUN_GREYBOX.md#playtest-routes) reproduced
+the old landing error and passed the new entry with releases 0.5, 1,
+2 and 3 m before each edge.
+
+The trial ride broke all 134 boxes and scored 1:17.05. In Chromium
+at MAX, the low route left at least 150 ms between steering inputs.
+Staying on the wrong bar at Echo switch cost 40% of the speed. The
+deck caught the board. The ride finished on the lower bridge with
+69 boxes, all 17 checkpoints and no deaths.
+
+In two MAX browser runs, a simulated gamepad turned with the view
+drawn on the previous frame. The 4:3 and 16:9 runs matched at all 139
+samples on the approach and all 71 through the loop and exit. At the
+last landing the stick was 13° off Up. It reached Right on the boost.
+The return turn put the board down on the overlook before the anvils.
+
+On the production build, switching from W to D on the lever at 836.5 m,
+rolling through W+D over the drum and waiting for the far bank at 887 m
+all reached the next checkpoint. Each ride struck the drum once.
+
+The vault run entered with 39 boxes and brought back 52. At the gate
+above the first drum it earned the gem with 203/203, the crystal, all
+17 checkpoints and no deaths or browser errors.
